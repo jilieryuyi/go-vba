@@ -63,3 +63,120 @@ func ResolveExpression(expression ast.Expression, scope *Scope) []IdentifierBind
 	visit(expression)
 	return bindings
 }
+
+ 
+// ResolveStatements collects lexical references from statement bodies. It does
+// not create loop variables or infer declarations; missing names remain
+// unresolved for later Option Explicit and assignment-semantics checks.
+func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBinding {
+	var bindings []IdentifierBinding
+	addExpression := func(expression ast.Expression) {
+		bindings = append(bindings, ResolveExpression(expression, scope)...)
+	}
+	addName := func(name string, node ast.Node) {
+		if name == "" {
+			return
+		}
+		var symbol *Symbol
+		if scope != nil {
+			symbol, _ = scope.Lookup(name)
+		}
+		bindings = append(bindings, IdentifierBinding{Name: name, Node: node, Symbol: symbol})
+	}
+	var visit func(ast.Statement)
+	visit = func(statement ast.Statement) {
+		if statement == nil {
+			return
+		}
+		switch node := statement.(type) {
+		case *ast.AssignmentStatement:
+			addExpression(node.Target)
+			addExpression(node.Value)
+		case *ast.ExpressionStatement:
+			addExpression(node.Expression)
+		case *ast.IfStatement:
+			for _, branch := range node.Branches {
+				if branch == nil {
+					continue
+				}
+				addExpression(branch.Condition)
+				for _, child := range branch.Body {
+					visit(child)
+				}
+			}
+			for _, child := range node.ElseBody {
+				visit(child)
+			}
+		case *ast.ForStatement:
+			addName(node.Variable, node)
+			addExpression(node.From)
+			addExpression(node.To)
+			addExpression(node.Step)
+			for _, child := range node.Body {
+				visit(child)
+			}
+		case *ast.ForEachStatement:
+			addName(node.Variable, node)
+			addExpression(node.Collection)
+			for _, child := range node.Body {
+				visit(child)
+			}
+		case *ast.DoStatement:
+			addExpression(node.PreCondition)
+			addExpression(node.PostCondition)
+			for _, child := range node.Body {
+				visit(child)
+			}
+		case *ast.WhileStatement:
+			addExpression(node.Condition)
+			for _, child := range node.Body {
+				visit(child)
+			}
+		case *ast.SelectStatement:
+			addExpression(node.Expression)
+			for _, clause := range node.Cases {
+				if clause == nil {
+					continue
+				}
+				for _, test := range clause.Tests {
+					addExpression(test)
+				}
+				for _, child := range clause.Body {
+					visit(child)
+				}
+			}
+		case *ast.WithStatement:
+			addExpression(node.Receiver)
+			for _, child := range node.Body {
+				visit(child)
+			}
+		case *ast.RaiseEventStatement:
+			for _, argument := range node.Arguments {
+				if argument != nil {
+					addExpression(argument.Value)
+				}
+			}
+		case *ast.ReDimStatement:
+			for _, target := range node.Targets {
+				if target == nil {
+					continue
+				}
+				addName(target.Name, target)
+				for _, bound := range target.Dimensions {
+					if bound != nil {
+						addExpression(bound.Lower)
+						addExpression(bound.Upper)
+					}
+				}
+			}
+		case *ast.EraseStatement:
+			for _, name := range node.Names {
+				addName(name, node)
+			}
+		}
+	}
+	for _, statement := range statements {
+		visit(statement)
+	}
+	return bindings
+}
