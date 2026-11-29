@@ -264,7 +264,9 @@ func TestResolveQualifiedModuleMemberEnforcesVisibility(t *testing.T) {
 		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Save"},
 	}}, "")
 	scopes, err := BuildProjectScopes(model)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if symbol, ok := scopes.ResolveQualifiedModuleMember("Client", "Library", "Open"); !ok || symbol.Name != "Open" {
 		t.Fatalf("public qualified lookup = %#v, %v", symbol, ok)
 	}
