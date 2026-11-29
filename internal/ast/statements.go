@@ -83,6 +83,8 @@ type DoStatement struct {
 	NodeBase
 	PreCondition  Expression
 	PostCondition Expression
+	PreUntil      bool
+	PostUntil     bool
 	Until         bool
 	Body          []Statement
 }
