@@ -27,12 +27,12 @@ func (p *Parser) parseEventDeclaration() ast.Declaration {
 		p.advance()
 	}
 	if !p.matchKeyword("event") {
-		p.errorAt(p.peek(), "PAR270", "expected Event")
+		p.errorAt(p.peek(), diagPAR270, "expected Event")
 		return nil
 	}
 	name := p.peek()
 	if name.Kind != token.Identifier {
-		p.errorAt(name, "PAR271", "expected event name")
+		p.errorAt(name, diagPAR271, "expected event name")
 		return nil
 	}
 	p.advance()
@@ -45,7 +45,7 @@ func (p *Parser) parseEventDeclaration() ast.Declaration {
 		}
 	}
 	if p.peek().Kind != token.Newline && p.peek().Kind != token.Colon && p.peek().Kind != token.EOF && p.peek().Kind != token.Comment {
-		p.errorAt(p.peek(), "PAR272", "unexpected token after Event declaration")
+		p.errorAt(p.peek(), diagPAR272, "unexpected token after Event declaration")
 	}
 	return decl
 }
