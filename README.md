@@ -22,6 +22,8 @@ The project is developed from the language specification upward. It is not a mac
 - Go module and root package: **initialized**
 - Local baseline: **Go 1.23.2 tests, vet, and formatting checks passed**
 - CI workflow: **committed; first hosted run pending**
+- Source coordinates, diagnostics, and token model: **implemented; validation pending**
+- Lexer / parser execution: **not started**
 - Runtime implementation: **not started**
 - Lexer/parser implementation: **not started**
 - Automated compatibility suite: **not started**
