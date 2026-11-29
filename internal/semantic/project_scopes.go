@@ -153,7 +153,7 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 	return nil
 }
 
- 
+
 // indexProcedureLocals collects declarations throughout a procedure body.
 // VBA procedure variables have procedure scope even when their declaration
 // appears inside a control-flow block.
@@ -182,12 +182,18 @@ func indexProcedureLocals(scope *Scope, statements []ast.Statement) error {
 		case *ast.IfStatement:
 			for _, branch := range node.Branches {
 				if branch != nil {
-					if err := indexProcedureLocals(scope, branch.Body); err != nil { return err }
+					if err := indexProcedureLocals(scope, branch.Body); err != nil {
+						return err
+					}
 				}
 			}
-			if err := indexProcedureLocals(scope, node.ElseBody); err != nil { return err }
+			if err := indexProcedureLocals(scope, node.ElseBody); err != nil {
+				return err
+			}
 		case *ast.ForStatement:
-			if err := indexProcedureLocals(scope, node.Body); err != nil { return err }
+			if err := indexProcedureLocals(scope, node.Body); err != nil {
+				return err
+			}
 		case *ast.ForEachStatement:
 			if err := indexProcedureLocals(scope, node.Body); err != nil { return err }
 		case *ast.DoStatement:
@@ -197,13 +203,17 @@ func indexProcedureLocals(scope *Scope, statements []ast.Statement) error {
 		case *ast.SelectStatement:
 			for _, clause := range node.Cases {
 				if clause != nil {
-					if err := indexProcedureLocals(scope, clause.Body); err != nil { return err }
+					if err := indexProcedureLocals(scope, clause.Body); err != nil {
+						return err
+					}
 				}
 			}
 		case *ast.WithStatement:
 			if err := indexProcedureLocals(scope, node.Body); err != nil { return err }
 		case *ast.BlockStatement:
-			if err := indexProcedureLocals(scope, node.Statements); err != nil { return err }
+			if err := indexProcedureLocals(scope, node.Statements); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
