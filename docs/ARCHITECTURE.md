@@ -108,3 +108,8 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 ## 10. 语义符号层边界
 
 `internal/semantic` 管理符号声明和作用域，不修改 AST 节点，也不承载运行时值。名称键按 VBA 语言规则进行大小写不敏感规范化；作用域查找先查当前作用域，再沿父作用域向上查找。局部遮蔽由查找顺序体现；同一作用域的重复声明由 Declare 操作拒绝，Property Get/Let/Set 是受约束的同名访问器组。Project 层负责组织模块，Semantic 层负责把声明映射为符号并执行名称解析。
+
+
+## 11. 当前语义层实现边界
+
+`internal/semantic` 已提供基础 Scope/Symbol 和 Project 声明索引。它目前只建立可见性链和声明索引，不执行 VBA 类型检查、Option Explicit 检查、调用签名匹配或运行时值读写。过程参数进入过程作用域；模块级声明进入模块作用域；UDT 字段进入独立类型作用域。局部变量语句解析和过程内声明收集补齐后，再扩展为完整过程作用域构建。
