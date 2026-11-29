@@ -1,0 +1,119 @@
+package parser
+
+import (
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/source"
+	"github.com/jilieryuyi/go-vba/internal/token"
+)
+
+// ParseModule parses a module's option statements, declarations, and procedures.
+// The module name and kind are supplied by the host project loader.
+func (p *Parser) ParseModule(name string, kind ast.ModuleKind) (*ast.Module, []source.Diagnostic) {
+	module := p.parseModule(name, kind)
+	return module, append([]source.Diagnostic(nil), p.diagnostics...)
+}
+
+func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
+	module := &ast.Module{Name: name, Kind: kind}
+	var first, last source.Position
+	for p.peek().Kind != token.EOF {
+		p.skipSeparators()
+		if p.peek().Kind == token.EOF {
+			break
+		}
+		start := p.peek()
+		if first.Line == 0 {
+			first = start.Span.Start
+		}
+		switch strings.ToLower(start.Lexeme) {
+		case "option":
+			option := p.parseOptionStatement()
+			if option != nil {
+				module.Options = append(module.Options, option)
+				last = option.GetSpan().End
+			}
+		case "public", "private", "friend", "global", "dim", "static", "const", "withevents":
+			if p.looksLikeProcedureDeclaration() {
+				proc := p.parseProcedureDeclaration()
+				if proc != nil {
+					module.Declarations = append(module.Declarations, proc)
+					last = proc.GetSpan().End
+				}
+			} else {
+				decl := p.parseDeclaration()
+				if decl != nil {
+					module.Declarations = append(module.Declarations, decl)
+					last = decl.GetSpan().End
+				}
+			}
+		case "sub", "function", "property":
+			proc := p.parseProcedureDeclaration()
+			if proc != nil {
+				module.Declarations = append(module.Declarations, proc)
+				last = proc.GetSpan().End
+			}
+		default:
+			p.errorAt(start, "PAR230", "unexpected token in module declaration section")
+			p.synchronizeModule()
+		}
+		if p.peek().Kind != token.EOF && p.peek().Kind != token.Newline && p.peek().Kind != token.Colon {
+			p.errorAt(p.peek(), "PAR231", "unexpected trailing token after module declaration")
+			p.synchronizeModule()
+		}
+	}
+	if first.Line != 0 {
+		module.NodeBase = ast.NodeBase{Span: source.Span{Start: first, End: last}}
+	}
+	return module
+}
+
+func (p *Parser) parseOptionStatement() *ast.OptionStatement {
+	start := p.advance()
+	name := p.peek()
+	if name.Kind != token.Keyword && name.Kind != token.Identifier {
+		p.errorAt(name, "PAR232", "expected option name")
+		return nil
+	}
+	p.advance()
+	option := &ast.OptionStatement{Name: name.Lexeme}
+	end := name.Span.End
+	if p.peek().Kind != token.Newline && p.peek().Kind != token.EOF && p.peek().Kind != token.Colon {
+		value := p.peek()
+		if value.Kind == token.Keyword || value.Kind == token.Identifier {
+			p.advance()
+			option.Value = &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: value.Span}, Name: value.Lexeme}
+			end = value.Span.End
+		} else {
+			option.Value = p.parse(0)
+			if option.Value != nil {
+				end = option.Value.GetSpan().End
+			}
+		}
+	}
+	option.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
+	return option
+}
+
+func (p *Parser) looksLikeProcedureDeclaration() bool {
+	i := 0
+	switch strings.ToLower(p.peekN(i).Lexeme) {
+	case "public", "private", "friend", "global":
+		i++
+	}
+	if strings.EqualFold(p.peekN(i).Lexeme, "static") {
+		i++
+	}
+	word := strings.ToLower(p.peekN(i).Lexeme)
+	return word == "sub" || word == "function" || word == "property"
+}
+
+func (p *Parser) synchronizeModule() {
+	for p.peek().Kind != token.EOF && p.peek().Kind != token.Newline {
+		p.advance()
+	}
+	if p.peek().Kind == token.Newline {
+		p.advance()
+	}
+}
