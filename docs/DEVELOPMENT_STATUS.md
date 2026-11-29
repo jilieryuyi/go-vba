@@ -10,7 +10,7 @@
 | 总体完成度 | 工程基础已建立；Lexer 部分实现；表达式 Parser、语句 Parser 初始子集及过程声明 Parser 初始子集已提交 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
-| Parser / AST | 表达式 Parser 初始子集已实现；语句解析支持赋值、表达式语句、If、标签、GoTo；新增 Sub/Function/Property、Enum、Type、Declare 外部过程声明解析、变量/常量声明和模块级解析入口 |
+| Parser / AST | 表达式 Parser 初始子集已实现；语句解析支持赋值、表达式语句、If、标签、GoTo；新增 Sub/Function/Property、Enum、Type、Declare 外部过程和 Event 声明解析、变量/常量声明和模块级解析入口 |
 | Semantic Analyzer | 未开始 |
 | Interpreter | 未开始 |
 | VBA Runtime / Variant | 未开始 |
@@ -132,7 +132,7 @@
 - 模块恢复：遇到未知模块级内容时产生诊断，并尝试按行同步。
 - 测试新增：变量多声明、WithEvents、Static 变量、数组维度、Const、模块 Option/声明/过程集成、Static Function、模块错误恢复。
 - 验证：GitHub connector 已确认文件和提交写入；尚未取得本轮 Go CI 检查结果，未声称 go test/go vet 通过。
-- 限制：Attribute、Event 等模块声明尚未解析；Enum/Type/Declare 目前仅完成初始语法解析；Option 语义验证、完整数组声明规则及模块/过程声明顺序约束待补充。
+- 限制：Attribute 等模块声明尚未解析；Enum/Type/Declare/Event 目前仅完成初始语法解析；Option 语义验证、完整数组声明规则及模块/过程声明顺序约束待补充。
 - 下一步：取得并执行 CI 验证，修复编译/格式问题；继续完善 Enum/Type/Declare/Event 与 Option 规则，再实现 For/Do/Select/With 控制流。
 
 
@@ -173,3 +173,11 @@
 - 修复提交：`ba72b917220a4397d97f01a3ecc2cc0225e69cc3`。
 - GitHub Actions run `46275960930`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 首轮失败 run：`46275854597`；失败已定位并修复，不代表最终提交状态。
+
+
+### 2026-11-29 — P1-06 Event 声明解析
+- 交付：新增 `internal/parser/event_declarations.go`、`event_declarations_test.go`；扩展模块声明分派。
+- 能力：解析默认及 Public/Private/Friend/Global 访问级别的 Event 声明；复用过程参数解析器，支持参数类型、ByVal/ByRef、Optional 和默认值。
+- 测试：覆盖 Public Event 的多参数声明、Private Event 无参数声明。
+- 限制：仅完成 Event 声明语法；RaiseEvent 语句、事件绑定/分发、WithEvents 语义及宿主事件桥接尚未实现。
+- 验证：新增文件和模块集成已提交；对应 GitHub Actions 正在执行，结果待补录。
