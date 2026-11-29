@@ -15,7 +15,7 @@ type Token struct {
 // IsValid reports whether the token has a known kind and a valid source span.
 // EOF may have an empty span at the end of the source.
 func (t Token) IsValid() bool {
-	if t.Kind == Illegal || t.Kind > GreaterEqual || !t.Span.IsValid() {
+	if t.Kind == Illegal || t.Kind > CompilerDirective || !t.Span.IsValid() {
 		return false
 	}
 	if t.Kind == EOF {
