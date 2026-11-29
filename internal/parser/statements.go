@@ -171,10 +171,8 @@ func (p *Parser) parseIfStatement() ast.Statement {
 		p.skipSeparators()
 		elseBody = p.parseStatementList(map[string]bool{"end": true})
 	}
-	if !p.matchKeyword("end") {
+	if !p.matchEndBlock("if") {
 		p.errorAt(p.peek(), "PAR105", "expected End If")
-	} else if !p.matchKeyword("if") {
-		p.errorAt(p.peek(), "PAR105", "expected If after End")
 	}
 	end := p.tokens[p.current-1].Span.End
 	return &ast.IfStatement{
@@ -495,6 +493,19 @@ func (p *Parser) parseSimpleStatement() ast.Statement {
 		NodeBase:   ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: target.GetSpan().End}},
 		Expression: target,
 	}
+}
+
+// matchEndBlock consumes an exact "End <block>" pair. On a mismatched
+// terminator it leaves both tokens untouched so an enclosing parser can
+// recover using its own block terminator.
+func (p *Parser) matchEndBlock(block string) bool {
+	if p.peek().Kind != token.Keyword || !strings.EqualFold(p.peek().Lexeme, "end") ||
+		p.peekN(1).Kind != token.Keyword || !strings.EqualFold(p.peekN(1).Lexeme, block) {
+		return false
+	}
+	p.advance()
+	p.advance()
+	return true
 }
 
 // atStatementBoundary reports whether parsing is already at a separator,
