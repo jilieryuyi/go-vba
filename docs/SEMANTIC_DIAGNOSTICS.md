@@ -16,6 +16,7 @@ This document records the initial semantic diagnostic contract. Semantic diagnos
 | SEM008 | Friend is used outside a class/form procedure declaration |
 | SEM009 | A class/form module constant is not Private |
 | SEM010 | Property Get/Let/Set access levels do not match |
+| SEM011 | Option Private must be followed by Module |
 
 ## Contract
 
