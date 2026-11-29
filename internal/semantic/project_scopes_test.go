@@ -280,3 +280,54 @@ func TestResolveQualifiedModuleMemberEnforcesVisibility(t *testing.T) {
 		t.Fatal("class member incorrectly resolved as a standard module member")
 	}
 }
+
+
+func TestResolveClassInstanceMemberHonorsPublicFriendAndPrivate(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, _ = model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Save", Kind: ast.SubProcedure},
+		&ast.ProcedureDeclaration{Access: ast.FriendAccess, Name: "InternalAPI", Kind: ast.SubProcedure},
+		&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Name: "Reset", Kind: ast.SubProcedure},
+		&ast.ProcedureDeclaration{Access: ast.DefaultAccess, Name: "Unspecified", Kind: ast.SubProcedure},
+	}}, "")
+	_, _ = model.AddModule(&ast.Module{Name: "Client", Kind: ast.StandardModule}, "")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"save", "INTERNALAPI"} {
+		if symbol, ok := scopes.ResolveClassInstanceMember("client", "customer", name); !ok || symbol == nil {
+			t.Errorf("external class instance lookup for %q = %#v, %v", name, symbol, ok)
+		}
+	}
+	for _, name := range []string{"Reset", "Unspecified"} {
+		if symbol, ok := scopes.ResolveClassInstanceMember("Client", "Customer", name); ok {
+			t.Errorf("non-public class member %q unexpectedly visible: %#v", name, symbol)
+		}
+	}
+	if symbol, ok := scopes.ResolveClassInstanceMember("CUSTOMER", "customer", "Reset"); !ok || symbol.Access != ast.PrivateAccess {
+		t.Fatalf("same-class private lookup = %#v, %v", symbol, ok)
+	}
+}
+
+func TestResolveClassInstanceMemberRejectsNonClassAndInvalidFriendSymbol(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, _ = model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Access: ast.FriendAccess, Variables: []*ast.VariableDeclarator{{Name: "FriendField"}}},
+	}}, "")
+	_, _ = model.AddModule(&ast.Module{Name: "Utilities", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Run"},
+	}}, "")
+	_, _ = model.AddModule(&ast.Module{Name: "Client", Kind: ast.StandardModule}, "")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := scopes.ResolveClassInstanceMember("Client", "Utilities", "Run"); ok {
+		t.Fatal("standard module was accepted as a class instance target")
+	}
+	if _, ok := scopes.ResolveClassInstanceMember("Client", "Customer", "FriendField"); ok {
+		t.Fatal("Friend field was exposed; Friend visibility is limited to procedures")
+	}
+}
