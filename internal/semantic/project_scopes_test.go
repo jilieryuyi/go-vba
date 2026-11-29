@@ -1,0 +1,105 @@
+package semantic
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+)
+
+func TestBuildProjectScopesIndexesModuleDeclarations(t *testing.T) {
+	model, _ := project.New("Sample")
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Calculate",
+		Kind: ast.FunctionProcedure,
+		Parameters: []*ast.Parameter{
+			{Name: "factor"},
+		},
+	}
+	module, err := model.AddModule(&ast.Module{
+		Name: "Core",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "total"}}},
+			&ast.ConstantDeclaration{Name: "Limit"},
+			procedure,
+			&ast.EnumDeclaration{Name: "Mode", Members: []*ast.EnumMember{{Name: "Fast"}}},
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{{Name: "Code"}}},
+			&ast.EventDeclaration{Name: "Changed"},
+			&ast.ExternalDeclaration{Name: "Sleep"},
+		},
+	}, "Core.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = module
+
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moduleScope, ok := scopes.ModuleScope("cOrE")
+	if !ok {
+		t.Fatal("module scope lookup failed")
+	}
+	for _, name := range []string{"total", "limit", "calculate", "mode", "fast", "record", "changed", "sleep"} {
+		if _, ok := moduleScope.Lookup(name); !ok {
+			t.Errorf("module scope cannot resolve %q", name)
+		}
+	}
+	procedureScope, ok := scopes.ProcedureScope(procedure)
+	if !ok {
+		t.Fatal("procedure scope missing")
+	}
+	if symbol, ok := procedureScope.Lookup("FACTOR"); !ok || symbol.Kind != ParameterSymbol {
+		t.Fatalf("parameter lookup = %#v, %v", symbol, ok)
+	}
+	if symbol, ok := procedureScope.Lookup("TOTAL"); !ok || symbol.Kind != VariableSymbol {
+		t.Fatalf("parent module lookup = %#v, %v", symbol, ok)
+	}
+	typeScope := scopes.Types[model.Modules[0].Syntax.Declarations[4].(*ast.UserTypeDeclaration)]
+	if symbol, ok := typeScope.LookupLocal("code"); !ok || symbol.Kind != VariableSymbol {
+		t.Fatalf("user type field lookup = %#v, %v", symbol, ok)
+	}
+}
+
+func TestBuildProjectScopesCreatesClassSymbol(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, err := model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule}, "Customer.cls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	symbol, ok := scopes.Project.Lookup("customer")
+	if !ok || symbol.Kind != ClassSymbol {
+		t.Fatalf("class module symbol = %#v, %v", symbol, ok)
+	}
+}
+
+func TestBuildProjectScopesRejectsDuplicateDeclarations(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, err := model.AddModule(&ast.Module{
+		Name: "Broken",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Value"}}},
+			&ast.ConstantDeclaration{Name: "value"},
+			},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := BuildProjectScopes(model); !errors.Is(err, ErrDuplicateSymbol) {
+		t.Fatalf("duplicate declaration error = %v", err)
+	}
+}
+
+func TestBuildProjectScopesRejectsNilProject(t *testing.T) {
+	if _, err := BuildProjectScopes(nil); !errors.Is(err, ErrNilProject) {
+		t.Fatalf("nil project error = %v", err)
+	}
+}
