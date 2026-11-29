@@ -48,7 +48,8 @@ const (
 type Symbol struct {
 	Name string
 	Kind SymbolKind
-	Node ast.Node
+	Node      ast.Node
+	IsStatic  bool
 }
 
 // Scope stores declarations local to one lexical environment.
