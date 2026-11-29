@@ -48,7 +48,7 @@
 - 新增：`internal/parser/procedures.go`、`internal/parser/procedures_test.go`。
 - 已实现：Public/Private/Friend/Global/默认访问级别的 Sub、Function、Property Get/Let/Set 声明识别；参数列表中的 ByVal、ByRef、Optional、ParamArray、As 类型和默认值；Function/Property Get 返回类型；过程主体语句收集及 End Sub/Function/Property 终止符检查。
 - 测试：Sub 声明、Function 参数和返回类型、Property Get、错误的过程结束标记。
-- 限制：过程声明入口目前独立为 `ParseProcedureDeclaration`，尚未集成完整 Module Parser；参数数组边界、Optional/ParamArray 约束、外部声明和完整 VBA 语法仍未覆盖。Property Let/Set 解析路径已实现但仍需补充专门测试。
+- 限制：过程声明入口目前独立为 `ParseProcedureDeclaration`，尚未集成完整 Module Parser；参数数组边界、Optional/ParamArray 约束、外部声明和完整 VBA 语法仍未覆盖。Property Let/Set 解析路径及对应测试已补充；仍需验证参数约束和完整语法边界。
 
 ### P1-05 — 表达式解析初始子集
 - 状态：部分完成
@@ -68,7 +68,7 @@
 
 - 既有提交：GitHub Actions run `46272905452` 对表达式 Parser 相关提交执行 gofmt、go test ./...、go vet ./...，全部通过。
 - 本轮新增提交：语句 Parser 与测试已写入仓库；新增 Go 文件已执行 gofmt 格式化。
-- 本轮 Parser 代码与测试最后一次更新提交：`bc078e47e27fee7974684455353e5b4a7ff8c9f2`。状态文档和计划文档另有后续提交。
+- 本轮 Parser 代码与测试最后一次更新提交：`eef72e4dedebedcde9350cc0cc090fc4b80ce50a`。状态文档和 README 另有后续提交。
 - 最新提交的 GitHub commit status 查询暂未返回检查项；因此本轮新增代码尚不能记为 CI 已通过。
 - 当前执行环境未提供该仓库的本地工作树，不能声称已在本地执行 Go 测试。
 
@@ -120,6 +120,6 @@
 ### 2026-11-29 — P1-06 过程声明解析初始实现
 - 交付：新增 `internal/parser/procedures.go` 与 `procedures_test.go`。
 - 能力：Sub、Function、Property Get/Let/Set 声明；访问级别；ByVal/ByRef/Optional/ParamArray 参数修饰；参数类型和默认值；函数返回类型；过程主体收集；结束标记匹配检查。
-- 测试：Sub、Function 参数/返回类型、Property Get 和不匹配结束标记。
+- 测试：Sub、Function 参数/返回类型、Property Get/Let/Set 和不匹配结束标记。
 - 验证：代码已提交；GitHub commit status 未返回检查项，PR workflow 查询亦未返回关联运行；当前未能在本地工作树执行 gofmt/go test/go vet，因此测试状态为待验证。
 - 后续：先获取 CI 结果并修复问题，再补充 Property Let/Set 与参数约束测试，继续实现模块声明和局部变量声明。
