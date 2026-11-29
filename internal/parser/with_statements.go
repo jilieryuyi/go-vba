@@ -27,18 +27,10 @@ func (p *Parser) parseWithStatement() ast.Statement {
 	body := p.parseStatementList(map[string]bool{"end": true})
 	p.withDepth--
 
-	if !p.matchKeyword("end") {
+	if !p.matchEndBlock("with") {
 		p.errorAt(p.peek(), "PAR140", "expected End With")
 		return &ast.WithStatement{
 			NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: lastStatementEnd(receiver.GetSpan().End, body)}},
-			Receiver: receiver,
-			Body:     body,
-		}
-	}
-	if !p.matchKeyword("with") {
-		p.errorAt(p.peek(), "PAR140", "expected With after End")
-		return &ast.WithStatement{
-			NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: p.tokens[p.current-1].Span.End}},
 			Receiver: receiver,
 			Body:     body,
 		}
