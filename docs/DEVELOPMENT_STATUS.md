@@ -498,7 +498,7 @@
 - Parser 已有的 Option 语句通用路径可承载该语法，无需增加新的 AST 节点；测试通过 lexer/parser 的完整模块入口验证实际源码。
 - 新增测试覆盖有效声明、缺失 Module 的诊断及诊断有效性。
 - 修改文件：internal/semantic/options.go、internal/semantic/options_test.go、docs/SEMANTIC_DIAGNOSTICS.md。
-- 提交：实现 `fac6a50`，测试 `8ab72ad`，诊断文档 `ea789ca`。
+- 提交：实现 `838e8f7`，测试 `8ab72ad`，诊断文档 `ea789ca`。
 - 语义边界：PrivateModule 当前仅作为模块配置被保留；跨项目引用/导出解析尚未实现，因此不能声称已阻止外部项目访问。
 - 验证状态：本轮提交尚无可见 GitHub Actions/commit status；未声称测试通过。
 - 下一步：继续完善跨项目引用模型及 Option Private Module 导出过滤，并补充 Property 访问器签名一致性检查。
