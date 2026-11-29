@@ -418,8 +418,8 @@
 ### 2026-11-30 — P2-02 过程局部声明解析与符号收集（进行中）
 - 目标：将过程体内的 Dim、Static、Const 声明纳入 AST 和 ProcedureScope，使局部名称参与词法查找，并与参数/模块成员执行重复声明检查。
 - 已提交：新增 `ast.LocalDeclarationStatement`；语句解析器识别过程体中的 Dim、Static、Const；语义构建器递归扫描 If、For、For Each、Do、While、Select Case、With 和 Block 语句，将局部变量/常量登记到过程作用域。
-- 测试新增：过程内多变量 Dim、Static、Const 解析；嵌套控制流内局部声明收集；常量/变量符号分类；参数与局部变量重名冲突。
-- 代码提交：`60f6244`（AST）、`371d720`（Parser）、`6f28572`（Semantic）、`2392ffe`（Parser tests）、`87fa4bc`（Semantic tests）；随后修正 gofmt 并提交 `5b58ca0`。
-- 验证：最终代码提交 `5b58ca0a14e701be96e9b7f3cd23eded21c45199` 对应 GitHub Actions run `46315948610`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前中间提交因 gofmt 检查失败，已修复；未将中间失败状态视为最终结果。
+- 测试新增：过程内多变量 Dim、Static、Const 解析；嵌套控制流内局部声明收集；常量/变量符号分类；Static 标志保留在语义 Symbol 上；参数与局部变量重名冲突。
+- 代码提交：`60f6244`（AST）、`371d720`（Parser）、`6f28572`（Semantic）、`2392ffe`（Parser tests）、`87fa4bc`（Semantic tests）；随后修正 gofmt 并提交 `5b58ca0`；为 Static 局部变量补充语义元数据的提交为 `83351d9`。
+- 验证：最终代码提交 `83351d9b1d08a03342889144b105f46c9d8bdf8e` 对应 GitHub Actions run `46316107147`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前中间提交曾因 gofmt 和 Static 元数据来源问题失败，均已修复；未将中间失败状态视为最终结果。
 - 限制：过程内声明目前支持 Dim/Static/Const 的初始语法路径；局部声明位置约束、Static 生命周期、过程内访问修饰符非法组合、声明类型检查及 Option Explicit 诊断仍未实现。
 - 下一步：继续实现 Public/Private/Friend/Global 可见性及跨模块名称解析，避免在可见性规则确定前错误地把所有模块成员视为全局可见。
