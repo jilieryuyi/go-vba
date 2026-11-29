@@ -133,7 +133,9 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 
 语义 Symbol 保存声明的 AccessModifier 和所属模块名。当前模块查找优先使用本模块声明；跨标准模块的非限定查找仅纳入显式 Public/Global 成员，并在多个模块导出同名标识符时返回歧义错误。标准模块限定查找允许同模块访问 Private 成员，跨模块仅允许公开成员。Class/Document/Form 模块不参与标准模块的全局导出；类成员必须通过对象实例进行成员解析，不能按模块级全局名称处理。
 
-当前实现有意采用保守的显式访问级别策略：DefaultAccess 的 VBA 隐式默认规则、Friend 的项目内类实例访问、属性访问器组访问级别一致性、引用项目解析优先级尚未纳入此查找 API，必须结合 VBA 参考行为和测试用例逐项补齐。该层仍不解析对象成员或调用宿主对象。
+符号索引现在通过 `EffectiveAccess` 计算默认可见性：模块级变量和常量默认 Private；Sub/Function/Property 默认 Public；Enum、UDT、Event 与 Declare 当前按 Public 默认值建模；显式修饰符保持不变。标准模块跨模块非限定解析使用计算后的访问级别，因而默认 Public 过程可见、默认 Private 变量/常量不可见。该默认规则依据 Microsoft VBA 作用域文档建立，其他声明类别仍需持续以参考行为样例校验。
+
+`DiagnoseDeclarationAccess` 增加两类结构性诊断：SEM008 限制 Friend 只能修饰类/窗体模块过程；SEM009 限制类/窗体模块常量为 Private。项目级 `AnalyzeProjectSemantics` 汇总这些诊断。Friend 的实例访问和类实例成员解析仍依赖上游提供目标类类型；Option Private Module、事件过程自动 Private、引用项目访问控制及 Property Get/Let/Set 访问级别一致性尚未实现。该层仍不解析对象成员或调用宿主对象。
 
 ## 16. 类实例成员可见性解析
 
@@ -157,3 +159,12 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 `RegisterVBABuiltins` 当前登记常用内置类型、常量和函数名称；这是一份用于名称解析的保守清单，不包含完整参数签名、重载规则、版本差异或函数实现。名称出现在该清单中只意味着语义分析不会把它直接判为未声明，不意味着解释器能够执行该函数。引用项目和 Type Library 的名称导入尚未接入项目级分析入口。
 
 项目级诊断覆盖模块级变量类型和数组边界、常量类型及初始化表达式、Enum 成员值、UDT 字段类型和数组边界、过程返回类型/参数类型/默认值/数组边界、Event/Declare 参数，以及过程体和局部声明中的表达式。当前仍不执行完整的类型检查、调用签名校验、跨项目引用绑定或运行时隐式变量创建。
+
+
+## 20. 默认访问级别与声明修饰符验证
+
+`EffectiveAccess(moduleKind, declaration)` 将 AST 中的 DefaultAccess 转换为用于名称解析的有效访问级别。当前规则：模块级变量和常量默认为 Private；普通过程默认为 Public；Enum、UDT、Event 与 Declare 当前按 Public 默认值处理。显式 Public、Private、Friend、Global 不在此步骤改写。
+
+`DiagnoseDeclarationAccess` 对已知非法组合生成 SEM008/SEM009。Friend 只能用于类模块或窗体模块中的过程；Friend 变量、常量和标准模块过程均报告 SEM008。类模块和窗体模块中的常量必须为 Private，显式 Public/Global 报告 SEM009。项目级分析会统一汇总这些诊断。
+
+事件处理过程的自动 Private 默认规则需要结合宿主事件元数据/属性信息识别，当前 AST 尚无可靠标记，暂不根据过程名猜测。Option Private Module、跨项目引用的导出可见性和 Property 访问器组访问级别一致性仍待实现。
