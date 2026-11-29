@@ -167,14 +167,14 @@ func TestLineContinuationPreservesSourceCoordinates(t *testing.T) {
 	if len(tokens) != 6 {
 		t.Fatalf("got %d tokens, want 6: %+v", len(tokens), tokens)
 	}
-	if tokens[4].Kind != token.Plus || tokens[5].Kind != token.IntegerLiteral {
+	if tokens[3].Kind != token.Plus || tokens[4].Kind != token.IntegerLiteral {
 		t.Fatalf("unexpected continued expression tokens: %+v", tokens[3:])
 	}
-	if tokens[4].Span.Start.Line != 2 || tokens[5].Span.Start.Line != 2 {
-		t.Fatalf("continued tokens should retain physical line 2 coordinates: %+v", tokens[4:])
+	if tokens[3].Span.Start.Line != 2 || tokens[4].Span.Start.Line != 2 {
+		t.Fatalf("continued tokens should retain physical line 2 coordinates: %+v", tokens[3:5])
 	}
-	if tokens[5].Span.Start.Column != 4 {
-		t.Fatalf("continued literal starts at column %d, want 4", tokens[5].Span.Start.Column)
+	if tokens[4].Span.Start.Column != 4 {
+		t.Fatalf("continued literal starts at column %d, want 4", tokens[4].Span.Start.Column)
 	}
 }
 
