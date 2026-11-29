@@ -275,3 +275,12 @@
 - CI 复盘：首个测试提交发生在 With 解析器文件提交之前，因 `parseWithStatement` 尚未入库而失败；随后完整代码状态暴露 `with_statements.go` 的 gofmt 对齐问题。首次格式调整未覆盖第二处分支结构体字段，Actions run `46311000390` 再次报告 gofmt 失败；已完整修正并提交 `d1751e51f928c278f1b27dbab8a121b2113751e1`。该提交的 Actions run `46311069540` 正在执行，最终 gofmt、`go test ./...`、`go vet ./...` 结果尚未确认。
 - 限制：本任务仅实现语法与 AST 表达；隐式接收者绑定、对象成员存在性/可访问性、默认成员解析、对象引用语义及运行时执行仍未实现。
 - 下一步：确认最终 CI；修复发现的问题后进入 P1-07，集中处理语句级同步点、嵌套块错误恢复和诊断定位稳定性。
+
+
+### CI 复盘与修复 — With 前导点号错误恢复
+- CI 结果：With 格式修复提交 d1751e51f928c278f1b27dbab8a121b2113751e1 对应 run 46311069540，以及状态文档提交 96bdfc45529befe3b2b5b416e75d098f1cda4fcd 对应 run 46311094592 均未通过完整测试。失败不是格式问题：TestLeadingDotOutsideWithReportsDiagnostic 发现非法 `.Name = ...` 在产生诊断后，成员名 Name 仍被外层解析器当作独立赋值目标，错误 AST 未被抑制。
+- 修复：在语句入口识别 With 外部的前导点号，发出 PAR141 并同步到当前换行/冒号边界，避免将同一非法语句的剩余 token 误解析为新语句；同步点不吞掉分隔符，以便外层循环正常恢复。
+- 回归测试：新增 TestLeadingDotRecoveryPreservesFollowingStatement，验证非法行不会生成 AST，同时下一行合法赋值仍被保留。
+- 修复提交：解析器 4e5be625bed6b692c5f83c45d1ff49cf9cb0ee7c；测试 ccbe21bc41fe6d8d25254e070f4f51573314cc5b。
+- 验证状态：修复已推送，新的 GitHub Actions 结果待确认；在 CI 完成前，P1-06 With 仍标记为部分完成。
+- 下一步：检查修复提交 CI；通过后继续 P1-07，系统化覆盖语句边界同步、嵌套块终止符恢复、错误后有效语句保留和诊断稳定性。
