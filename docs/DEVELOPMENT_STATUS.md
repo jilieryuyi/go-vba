@@ -450,5 +450,5 @@
 - 新增 `AnalyzeProjectOptions`：按模块分别计算选项，避免将模块级设置错误地提升为项目全局设置。
 - 语义边界：Database 比较模式只保留为配置枚举，实际排序/区域规则交由宿主提供；尚未接入字符串比较执行路径和数组分配器；已新增 `DiagnoseUndeclaredIdentifiers` 与 `ResolveAndDiagnoseOptionExplicit`：Option Explicit On 时对未解析词法引用产生 SEM007，Off 时不产生该诊断；Me 作为内建类引用排除。内置函数/常量和引用项目符号仍需由调用方先注册到作用域，完整模块/声明表达式遍历尚未接入。
 - 测试：覆盖默认值、Explicit、Compare 三种模式、Base 0/1、大小写不敏感、重复/未知/非法选项、模块间设置隔离及诊断结构。
-- 验证：初始实现提交 `57e472125ed23c276c721733a4855c8faaca7947` 对应 Actions run `46318173022` 已通过 gofmt、`go test ./...`、`go vet ./...`；此前 CI 揭示的整数解析类型不匹配已修复。文档更新提交 `86a6e584` 对应 run `46318230489` 也已通过。
+- 验证：Option 配置初始实现提交 `57e472125ed23c276c721733a4855c8faaca7947` 对应 run `46318173022` 已通过 gofmt、`go test ./...`、`go vet ./...`；Option Explicit 诊断及测试最终提交 `060ef6f852bb97760112cceec2d054e45b830a41` 对应 run `46318490788` 同样全部通过。此前整数解析类型不匹配及测试文件重复导入问题均已修复。
 - 下一步：将模块选项接入项目语义上下文；扩展声明初始化器/数组边界等表达式引用收集，并建立内置符号注册表，降低 Option Explicit 的误报风险。
