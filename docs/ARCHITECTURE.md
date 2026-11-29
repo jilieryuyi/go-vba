@@ -178,3 +178,10 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 ## 22. Option Private Module 配置边界
 
 `ModuleOptions.PrivateModule` 保留 Option Private Module 的模块级配置。当前 Parser 的通用 OptionStatement 结构可表示 Option Private Module（名称为 Private、值为 Module），语义分析负责校验其完整形式并报告 SEM011。该标志目前仅被计算并保存在 ProjectAnalysis.ModuleOptions 中；项目引用解析、跨项目公开成员导出过滤尚未实现，因此不能将此配置解释为已经实施了外部访问隔离。
+
+
+## 23. 已加载项目引用图
+
+`project.Reference` 可选择持有 `Target *Project`，表示当前进程中已经加载的 VBA Project；`Reference.Name` 是导入方使用的引用别名，不要求与目标项目显示名称一致。通过 `AddProjectReference` 注册该关系，`FindReference` 按 VBA 标识符大小写不敏感规则查找。引用图允许出现环，因为项目间引用关系不应由容器层擅自拒绝；语义遍历必须维护 visited 集合，避免递归循环。
+
+该模型只建立引用图，不意味着目标项目符号已导入当前项目。下一阶段由 Semantic 层建立跨项目导出视图：先过滤目标模块的有效访问级别和 `Option Private Module`，再执行引用优先级、限定项目名解析和歧义检测。无 `Target` 的 Reference 继续表示尚未加载的外部项目或 Type Library 元数据。Project 层不解析类型库文件，也不依赖 Office 内核。
