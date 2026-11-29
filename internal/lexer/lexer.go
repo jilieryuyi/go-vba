@@ -1,4 +1,3 @@
-// Package lexer converts VBA source text into a token stream.
 package lexer
 
 import (
@@ -10,7 +9,6 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
-// Lexer scans one source unit. It is not safe for concurrent use.
 type Lexer struct {
 	input          string
 	offset         int
@@ -21,13 +19,10 @@ type Lexer struct {
 	diagnostics    []source.Diagnostic
 }
 
-// New creates a lexer for input. Line and column coordinates start at 1.
 func New(input string) *Lexer {
 	return &Lexer{input: input, line: 1, column: 1, statementStart: true}
 }
 
-// Scan tokenizes the complete input and returns an EOF token.
-// Lexical errors are reported as diagnostics; scanning continues where possible.
 func (l *Lexer) Scan() ([]token.Token, []source.Diagnostic) {
 	for !l.atEnd() {
 		r := l.peek()
@@ -56,53 +51,50 @@ func (l *Lexer) Scan() ([]token.Token, []source.Diagnostic) {
 }
 
 func (l *Lexer) atEnd() bool { return l.offset >= len(l.input) }
-
 func (l *Lexer) position() source.Position {
 	return source.Position{Offset: l.offset, Line: l.line, Column: l.column}
 }
-
 func (l *Lexer) peek() rune {
-	if l.atEnd() { return 0 }
+	if l.atEnd() {
+		return 0
+	}
 	r, _ := utf8.DecodeRuneInString(l.input[l.offset:])
 	return r
 }
-
 func (l *Lexer) peekNext() rune {
-	if l.atEnd() { return 0 }
+	if l.atEnd() {
+		return 0
+	}
 	_, size := utf8.DecodeRuneInString(l.input[l.offset:])
 	next := l.offset + size
-	if next >= len(l.input) { return 0 }
+	if next >= len(l.input) {
+		return 0
+	}
 	r, _ := utf8.DecodeRuneInString(l.input[next:])
 	return r
 }
-
 func (l *Lexer) advance() rune {
-	if l.atEnd() { return 0 }
+	if l.atEnd() {
+		return 0
+	}
 	r, size := utf8.DecodeRuneInString(l.input[l.offset:])
 	l.offset += size
 	l.column++
 	return r
 }
-
 func (l *Lexer) emit(kind token.Kind, lexeme string, start source.Position) {
-	l.tokens = append(l.tokens, token.Token{
-		Kind: kind, Lexeme: lexeme,
-		Span: source.Span{Start: start, End: l.position()},
-	})
+	l.tokens = append(l.tokens, token.Token{Kind: kind, Lexeme: lexeme, Span: source.Span{Start: start, End: l.position()}})
 }
-
 func (l *Lexer) diagnose(code, message string, start source.Position) {
-	l.diagnostics = append(l.diagnostics, source.Diagnostic{
-		Code: code, Severity: source.SeverityError, Message: message,
-		Span: source.Span{Start: start, End: l.position()},
-	})
+	l.diagnostics = append(l.diagnostics, source.Diagnostic{Code: code, Severity: source.SeverityError, Message: message, Span: source.Span{Start: start, End: l.position()}})
 }
-
 func (l *Lexer) scanNewline() {
 	start, offset := l.position(), l.offset
 	if l.peek() == '\r' {
 		l.advance()
-		if l.peek() == '\n' { l.advance() }
+		if l.peek() == '\n' {
+			l.advance()
+		}
 	} else {
 		l.advance()
 	}
@@ -111,56 +103,50 @@ func (l *Lexer) scanNewline() {
 	l.emit(token.Newline, l.input[offset:l.offset], start)
 	l.statementStart = true
 }
-
 func (l *Lexer) scanComment() {
 	start, offset := l.position(), l.offset
-	for !l.atEnd() && l.peek() != '\r' && l.peek() != '\n' { l.advance() }
+	for !l.atEnd() && l.peek() != '\r' && l.peek() != '\n' {
+		l.advance()
+	}
 	l.emit(token.Comment, l.input[offset:l.offset], start)
 }
-
 func (l *Lexer) scanIdentifierOrRem() {
 	start, offset := l.position(), l.offset
 	l.advance()
-	for !l.atEnd() && isIdentifierPart(l.peek()) { l.advance() }
-	// VBA type-declaration characters are part of the identifier spelling.
-	if strings.ContainsRune("%&@!#$", l.peek()) { l.advance() }
+	for !l.atEnd() && isIdentifierPart(l.peek()) {
+		l.advance()
+	}
+	if strings.ContainsRune("%&@!#$", l.peek()) {
+		l.advance()
+	}
 	lexeme := l.input[offset:l.offset]
 	if l.statementStart && strings.EqualFold(lexeme, "Rem") {
-		for !l.atEnd() && l.peek() != '\r' && l.peek() != '\n' { l.advance() }
+		for !l.atEnd() && l.peek() != '\r' && l.peek() != '\n' {
+			l.advance()
+		}
 		l.emit(token.Comment, l.input[offset:l.offset], start)
 		return
 	}
 	kind := token.Identifier
-	if isKeyword(lexeme) { kind = token.Keyword }
+	if isKeyword(lexeme) {
+		kind = token.Keyword
+	}
 	l.emit(kind, lexeme, start)
 	l.statementStart = false
 }
-
 func isIdentifierStart(r rune) bool { return r == '_' || unicode.IsLetter(r) }
-func isIdentifierPart(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
-
-func isKeyword(s string) bool {
-	_, ok := keywords[strings.ToLower(s)]
-	return ok
-}
+func isIdentifierPart(r rune) bool  { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
+func isKeyword(s string) bool       { _, ok := keywords[strings.ToLower(s)]; return ok }
 
 var keywords = map[string]struct{}{
-	"and": {}, "as": {}, "boolean": {}, "byref": {}, "byval": {},
-	"call": {}, "case": {}, "class": {}, "const": {}, "currency": {},
-	"date": {}, "declare": {}, "dim": {}, "do": {}, "double": {},
-	"each": {}, "else": {}, "elseif": {}, "end": {}, "enum": {},
-	"eqv": {}, "erase": {}, "error": {}, "event": {}, "exit": {},
-	"explicit": {}, "false": {}, "for": {}, "friend": {}, "function": {},
-	"get": {}, "global": {}, "goto": {}, "if": {}, "imp": {},
-	"integer": {}, "is": {}, "let": {}, "like": {}, "long": {},
-	"loop": {}, "me": {}, "mod": {}, "new": {}, "next": {},
-	"not": {}, "nothing": {}, "object": {}, "on": {}, "option": {},
-	"optional": {}, "or": {}, "paramarray": {}, "preserve": {},
-	"private": {}, "property": {}, "public": {}, "raiseevent": {},
-	"redim": {}, "resume": {}, "select": {}, "set": {}, "single": {},
-	"static": {}, "step": {}, "stop": {}, "string": {}, "sub": {},
-	"then": {}, "to": {}, "true": {}, "type": {}, "until": {},
-	"variant": {}, "wend": {}, "while": {}, "with": {}, "withevents": {},
+	"and": {}, "as": {}, "boolean": {}, "byref": {}, "byval": {}, "call": {}, "case": {}, "class": {}, "const": {}, "currency": {},
+	"date": {}, "declare": {}, "dim": {}, "do": {}, "double": {}, "each": {}, "else": {}, "elseif": {}, "end": {}, "enum": {},
+	"eqv": {}, "erase": {}, "error": {}, "event": {}, "exit": {}, "explicit": {}, "false": {}, "for": {}, "friend": {}, "function": {},
+	"get": {}, "global": {}, "goto": {}, "if": {}, "imp": {}, "integer": {}, "is": {}, "let": {}, "like": {}, "long": {},
+	"loop": {}, "me": {}, "mod": {}, "new": {}, "next": {}, "not": {}, "nothing": {}, "object": {}, "on": {}, "option": {},
+	"optional": {}, "or": {}, "paramarray": {}, "preserve": {}, "private": {}, "property": {}, "public": {}, "raiseevent": {},
+	"redim": {}, "resume": {}, "select": {}, "set": {}, "single": {}, "static": {}, "step": {}, "stop": {}, "string": {}, "sub": {},
+	"then": {}, "to": {}, "true": {}, "type": {}, "until": {}, "variant": {}, "wend": {}, "while": {}, "with": {}, "withevents": {},
 	"write": {}, "xor": {}, "empty": {}, "null": {},
 }
 
@@ -171,8 +157,13 @@ func (l *Lexer) scanNumber() {
 		l.advance()
 		base := l.advance()
 		digits := 0
-		for !l.atEnd() && isBaseDigit(l.peek(), base) { l.advance(); digits++ }
-		if digits == 0 { l.diagnose("LEX002", "expected digits after hexadecimal or octal prefix", start) }
+		for !l.atEnd() && isBaseDigit(l.peek(), base) {
+			l.advance()
+			digits++
+		}
+		if digits == 0 {
+			l.diagnose("LEX002", "expected digits after hexadecimal or octal prefix", start)
+		}
 		l.consumeNumericSuffix()
 		l.emit(kind, l.input[offset:l.offset], start)
 		l.statementStart = false
@@ -181,40 +172,52 @@ func (l *Lexer) scanNumber() {
 	if l.peek() == '.' {
 		kind = token.FloatingLiteral
 		l.advance()
-		for unicode.IsDigit(l.peek()) { l.advance() }
+		for unicode.IsDigit(l.peek()) {
+			l.advance()
+		}
 	} else {
-		for unicode.IsDigit(l.peek()) { l.advance() }
+		for unicode.IsDigit(l.peek()) {
+			l.advance()
+		}
 		if l.peek() == '.' {
 			kind = token.FloatingLiteral
 			l.advance()
-			for unicode.IsDigit(l.peek()) { l.advance() }
+			for unicode.IsDigit(l.peek()) {
+				l.advance()
+			}
 		}
 	}
 	if l.peek() == 'e' || l.peek() == 'E' {
 		kind = token.FloatingLiteral
 		expStart := l.position()
 		l.advance()
-		if l.peek() == '+' || l.peek() == '-' { l.advance() }
+		if l.peek() == '+' || l.peek() == '-' {
+			l.advance()
+		}
 		digits := 0
-		for unicode.IsDigit(l.peek()) { l.advance(); digits++ }
-		if digits == 0 { l.diagnose("LEX003", "expected exponent digits", expStart) }
+		for unicode.IsDigit(l.peek()) {
+			l.advance()
+			digits++
+		}
+		if digits == 0 {
+			l.diagnose("LEX003", "expected exponent digits", expStart)
+		}
 	}
 	l.consumeNumericSuffix()
 	l.emit(kind, l.input[offset:l.offset], start)
 	l.statementStart = false
 }
-
 func isBaseDigit(r, base rune) bool {
 	if base == 'H' || base == 'h' {
 		return unicode.IsDigit(r) || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'
 	}
-	return r == '0' || r == '1'
+	return r >= '0' && r <= '7'
 }
-
 func (l *Lexer) consumeNumericSuffix() {
-	if strings.ContainsRune("%&^!#@", l.peek()) { l.advance() }
+	if strings.ContainsRune("%&^!#@", l.peek()) {
+		l.advance()
+	}
 }
-
 func (l *Lexer) scanString() {
 	start, offset := l.position(), l.offset
 	l.advance()
@@ -223,7 +226,11 @@ func (l *Lexer) scanString() {
 		switch l.peek() {
 		case '"':
 			l.advance()
-			if l.peek() == '"' { l.advance() } else { closed = true }
+			if l.peek() == '"' {
+				l.advance()
+			} else {
+				closed = true
+			}
 		case '\r', '\n':
 			l.diagnose("LEX004", "newline in string literal", start)
 			l.emit(token.StringLiteral, l.input[offset:l.offset], start)
@@ -232,17 +239,22 @@ func (l *Lexer) scanString() {
 		default:
 			l.advance()
 		}
-		if closed { break }
+		if closed {
+			break
+		}
 	}
-	if !closed { l.diagnose("LEX005", "unterminated string literal", start) }
+	if !closed {
+		l.diagnose("LEX005", "unterminated string literal", start)
+	}
 	l.emit(token.StringLiteral, l.input[offset:l.offset], start)
 	l.statementStart = false
 }
-
 func (l *Lexer) scanDate() {
 	start, offset := l.position(), l.offset
 	l.advance()
-	for !l.atEnd() && l.peek() != '#' && l.peek() != '\r' && l.peek() != '\n' { l.advance() }
+	for !l.atEnd() && l.peek() != '#' && l.peek() != '\r' && l.peek() != '\n' {
+		l.advance()
+	}
 	if l.peek() == '#' {
 		l.advance()
 	} else {
@@ -251,26 +263,40 @@ func (l *Lexer) scanDate() {
 	l.emit(token.DateLiteral, l.input[offset:l.offset], start)
 	l.statementStart = false
 }
-
 func (l *Lexer) scanOperatorOrIllegal() {
 	start, offset := l.position(), l.offset
 	r := l.advance()
 	kind := token.Illegal
 	switch r {
-	case ',': kind = token.Comma
-	case '.': kind = token.Dot
-	case ':': kind = token.Colon; l.statementStart = true
-	case ';': kind = token.Semicolon
-	case '(': kind = token.LeftParen
-	case ')': kind = token.RightParen
-	case '{': kind = token.LeftBrace
-	case '}': kind = token.RightBrace
-	case '+': kind = token.Plus
-	case '-': kind = token.Minus
-	case '*': kind = token.Star
-	case '/': kind = token.Slash
-	case '\\': kind = token.Backslash
-	case '^': kind = token.Caret
+	case ',':
+		kind = token.Comma
+	case '.':
+		kind = token.Dot
+	case ':':
+		kind = token.Colon
+		l.statementStart = true
+	case ';':
+		kind = token.Semicolon
+	case '(':
+		kind = token.LeftParen
+	case ')':
+		kind = token.RightParen
+	case '{':
+		kind = token.LeftBrace
+	case '}':
+		kind = token.RightBrace
+	case '+':
+		kind = token.Plus
+	case '-':
+		kind = token.Minus
+	case '*':
+		kind = token.Star
+	case '/':
+		kind = token.Slash
+	case '\\':
+		kind = token.Backslash
+	case '^':
+		kind = token.Caret
 	case '&':
 		if l.peek() == 'H' || l.peek() == 'h' || l.peek() == 'O' || l.peek() == 'o' {
 			l.offset = offset
@@ -279,17 +305,32 @@ func (l *Lexer) scanOperatorOrIllegal() {
 			return
 		}
 		kind = token.Ampersand
-	case '=': kind = token.Equal
+	case '=':
+		kind = token.Equal
 	case '<':
-		if l.peek() == '=' { l.advance(); kind = token.LessEqual
-		} else if l.peek() == '>' { l.advance(); kind = token.NotEqual
-		} else { kind = token.Less }
+		if l.peek() == '=' {
+			l.advance()
+			kind = token.LessEqual
+		} else if l.peek() == '>' {
+			l.advance()
+			kind = token.NotEqual
+		} else {
+			kind = token.Less
+		}
 	case '>':
-		if l.peek() == '=' { l.advance(); kind = token.GreaterEqual
-		} else { kind = token.Greater }
+		if l.peek() == '=' {
+			l.advance()
+			kind = token.GreaterEqual
+		} else {
+			kind = token.Greater
+		}
 	}
 	lexeme := l.input[offset:l.offset]
 	l.emit(kind, lexeme, start)
-	if kind == token.Illegal { l.diagnose("LEX001", "unexpected character "+lexeme, start) }
-	if kind != token.Colon { l.statementStart = false }
+	if kind == token.Illegal {
+		l.diagnose("LEX001", "unexpected character "+lexeme, start)
+	}
+	if kind != token.Colon {
+		l.statementStart = false
+	}
 }
