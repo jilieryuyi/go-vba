@@ -513,3 +513,9 @@
 - 验证：通过 GitHub connector 确认源码和测试文件已写入；本轮未在本地运行 gofmt、`go test ./...` 或 `go vet ./...`，且尚未取得对应 GitHub Actions 结果，故测试状态为待验证。
 - 当前边界：`Project.Reference.Target` 仅表达已加载项目之间的引用边；`BuildProjectScopes`、`ResolveUnqualified` 和 `AnalyzeProjectSemantics` 尚未导入目标项目符号；`Option Private Module` 尚未参与外部导出过滤；引用优先级、限定项目名解析和歧义诊断均未实现。
 - 下一步：实现独立的跨项目导出视图，先按目标项目的模块访问级别及 Option Private Module 过滤，再定义引用优先级与同名冲突规则；补充语义集成测试后接入项目级分析入口。
+
+
+### CI 缺陷修复记录 — 2026-11-30
+- Project Reference 基础模型的首次 CI（run `46325564159`）通过 gofmt，但 `go test ./...` 发现 `isPropertyAccessor` 在 `scope.go` 与本轮 `access.go` 重复定义，导致 semantic 包无法编译。
+- 修复：删除 `access.go` 中重复的私有辅助函数，复用已有实现；修复提交 `08fb653`。
+- 当前修复提交的 GitHub Actions 尚在排队/运行中；在最终结果返回前，不将测试记录为通过。
