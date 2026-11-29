@@ -67,3 +67,18 @@ func TestProcedureTerminatorMustMatch(t *testing.T) {
 		t.Fatal("expected mismatched terminator diagnostic")
 	}
 }
+
+func TestParsePropertyLetAndSet(t *testing.T) {
+	for _, tc := range []struct {
+		source string
+		kind   ast.ProcedureKind
+	}{
+		{"Public Property Let Name(ByVal value As String)\nEnd Property", ast.PropertyLetProcedure},
+		{"Public Property Set Item(ByVal value As Object)\nEnd Property", ast.PropertySetProcedure},
+	} {
+		proc := parseProcedure(t, tc.source)
+		if proc.Kind != tc.kind {
+			t.Fatalf("source %q: got kind %v, want %v", tc.source, proc.Kind, tc.kind)
+		}
+	}
+}
