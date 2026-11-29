@@ -150,8 +150,3 @@ func declarationAccess(declaration ast.Declaration) ast.AccessModifier {
 	}
 }
 
-func isPropertyAccessor(kind ast.ProcedureKind) bool {
-	return kind == ast.PropertyGetProcedure ||
-		kind == ast.PropertyLetProcedure ||
-		kind == ast.PropertySetProcedure
-}
