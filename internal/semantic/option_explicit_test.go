@@ -5,6 +5,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/source"
+	"github.com/jilieryuyi/go-vba/internal/source"
 )
 
 func TestDiagnoseUndeclaredIdentifiersRequiresOptionExplicit(t *testing.T) {
@@ -42,10 +43,11 @@ func TestResolveAndDiagnoseOptionExplicitCollectsStatementReferences(t *testing.
 	if err := scope.Declare(&Symbol{Name: "known", Kind: VariableSymbol}); err != nil {
 		t.Fatal(err)
 	}
+	span := source.Span{Start: source.Position{Line: 1, Column: 9}, End: source.Position{Line: 1, Column: 16}}
 	statements := []ast.Statement{
 		&ast.AssignmentStatement{
 			Target: &ast.IdentifierExpression{Name: "known"},
-			Value:  &ast.IdentifierExpression{Name: "missing"},
+			Value:  &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "missing"},
 		},
 	}
 	diagnostics := ResolveAndDiagnoseOptionExplicit(statements, scope, ModuleOptions{Explicit: true})
