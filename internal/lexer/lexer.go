@@ -33,6 +33,8 @@ func (l *Lexer) Scan() ([]token.Token, []source.Diagnostic) {
 			l.scanNewline()
 		case r == '\'':
 			l.scanComment()
+		case r == '_' && l.isLineContinuation():
+			l.scanLineContinuation()
 		case isIdentifierStart(r):
 			l.scanIdentifierOrRem()
 		case unicode.IsDigit(r) || r == '.' && unicode.IsDigit(l.peekNext()):
@@ -259,7 +261,7 @@ func (l *Lexer) isCompilerDirective() bool {
 	for _, directive := range []string{"If", "ElseIf", "Else", "End If", "Const"} {
 		if len(rest) >= len(directive) && strings.EqualFold(rest[:len(directive)], directive) {
 			end := len(directive)
-			if len(rest) == end || rest[end] == ' ' || rest[end] == '\t' {
+			if len(rest) == end || rest[end] == ' ' || rest[end] == '\t' || rest[end] == '\r' || rest[end] == '\n' {
 				return true
 			}
 		}
