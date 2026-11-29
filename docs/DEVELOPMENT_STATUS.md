@@ -16,7 +16,7 @@
 | VBA Runtime / Variant | 未开始 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、源码模型、表达式 Parser 和新增语句 Parser 单元测试已建立 |
-| CI | 既有提交通过；本轮最新提交尚未获得 GitHub Actions 结果确认 |
+| CI | Enum/Type Parser 最新代码及测试提交已通过 GitHub Actions；文档同步提交的检查正在执行 |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。本轮增加的是语法前端能力，不是解释执行器。
 
@@ -148,5 +148,12 @@
 - 能力：解析带访问修饰符的 `Enum...End Enum`，支持成员显式常量表达式及隐式值成员；解析 `Type...End Type`，支持字段名称、As 类型及数组边界。
 - 错误处理：缺少结束标记、成员/字段格式错误均产生定位诊断；结构化声明内部错误按行恢复，并验证后续模块声明仍可解析。
 - 测试：枚举访问级别/成员值、自定义类型字段和数组字段、错误恢复、缺失 End Enum。
-- 验证：代码与测试已提交 GitHub；等待 Actions 对最新提交执行 gofmt、go test ./...、go vet ./...。
+- 验证：代码与测试已提交 GitHub；GitHub Actions run `46275635301` 对 README 同步前的完整代码状态执行 gofmt、go test ./...、go vet ./...，全部通过。
 - 限制：尚未实现 Enum 自动递增值的语义计算、UDT 字段布局/约束校验、Declare/Event/Attribute；当前仅为 AST 语法解析。
+
+
+### CI 验证补充 — Enum 与 Type Parser
+- 代码与测试最终提交：`15a149da453abe3a3d12fd5ffba2dfa72bc8ad39`。
+- GitHub Actions run `46275599698`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- README 同步提交 `d8c2f13b0dd95edd8c061ade37a705e450f200be` 的 run `46275635301`：全部检查通过。
+- 中间提交 `e79f6666d12fb9c941aff2e338b1bedc2ead8bf5` 曾因模块分派先于解析器文件提交而暂时无法编译；随后补齐解析器文件及测试，最终代码提交和后续完整状态均通过 CI。该失败属于分步提交期间的中间状态，不是最终代码状态。
