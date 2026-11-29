@@ -118,3 +118,8 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 ## 12. 名称解析当前边界
 
 当前 `ResolveExpression` 只绑定词法标识符和 `New` 的类型名；未解析引用保留为空绑定，供 Option Explicit 和语义诊断阶段判定。MemberExpression 的成员名不进入词法作用域查找：只解析显式接收者，成员存在性、可访问性、默认成员和宿主成员解析由后续对象语义与 Host Adapter 处理。限定模块成员通过模块作用域本地索引查询，不自动回退到项目级同名项。
+
+
+## 13. 语句引用收集边界
+
+`ResolveStatements` 递归收集当前 AST 已支持语句中的词法引用。循环变量、ReDim/Erase 名称被记录为待解析引用，不在此阶段隐式声明。With 的首层隐式成员 Receiver 为 nil，因此不会被误判为局部标识符；宿主成员解析仍在对象语义层完成。由于过程体内局部声明语法尚未完整进入 AST，当前过程作用域的符号集合仅包含已建模的参数和上层声明。
