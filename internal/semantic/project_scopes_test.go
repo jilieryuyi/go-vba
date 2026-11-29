@@ -171,7 +171,9 @@ func TestBuildProjectScopesIndexesProcedureLocalDeclarations(t *testing.T) {
 		t.Fatal(err)
 	}
 	scopes, err := BuildProjectScopes(model)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	scope, ok := scopes.ProcedureScope(procedure)
 	if !ok {
 		t.Fatal("procedure scope missing")
@@ -199,7 +201,9 @@ func TestBuildProjectScopesRejectsLocalParameterNameCollision(t *testing.T) {
 		}},
 	}
 	_, err := model.AddModule(&ast.Module{Name: "Core", Declarations: []ast.Declaration{procedure}}, "")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := BuildProjectScopes(model); !errors.Is(err, ErrDuplicateSymbol) {
 		t.Fatalf("parameter/local collision error = %v", err)
 	}
