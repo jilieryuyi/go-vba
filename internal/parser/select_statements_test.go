@@ -76,3 +76,18 @@ func TestSelectCaseMissingEndSelectReportsDiagnostic(t *testing.T) {
 		t.Fatalf("statements=%#v diagnostics=%d", statements, count)
 	}
 }
+
+func TestMismatchedNestedBlockTerminatorRemainsForParent(t *testing.T) {
+	input := "Select Case choice\nCase 1\nIf flag Then\n    result = 1\nEnd Select"
+	statements, count := parseSelectSource(t, input)
+	if count == 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d, want outer Select preserved with missing inner End If diagnostic", statements, count)
+	}
+	outer, ok := statements[0].(*ast.SelectStatement)
+	if !ok || len(outer.Cases) != 1 || len(outer.Cases[0].Body) != 1 {
+		t.Fatalf("outer Select = %#v", statements[0])
+	}
+	if _, ok := outer.Cases[0].Body[0].(*ast.IfStatement); !ok {
+		t.Fatalf("nested statement = %#v, want IfStatement", outer.Cases[0].Body[0])
+	}
+}
