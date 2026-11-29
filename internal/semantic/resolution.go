@@ -64,7 +64,6 @@ func ResolveExpression(expression ast.Expression, scope *Scope) []IdentifierBind
 	return bindings
 }
 
- 
 // ResolveStatements collects lexical references from statement bodies. It does
 // not create loop variables or infer declarations; missing names remain
 // unresolved for later Option Explicit and assignment-semantics checks.
