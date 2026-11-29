@@ -386,3 +386,12 @@
 - 目标：建立独立于 AST 和 Project 的语义符号层；实现局部声明、父作用域查找、VBA 大小写不敏感名称规则和重复声明检测。
 - 首步范围：Scope/ Symbol 基础模型、嵌套作用域查找、局部遮蔽规则、Property Get/Let/Set 同名访问器组；随后再把 Project/Module/Procedure 声明映射为符号。
 - 状态：进行中。
+
+
+### P2-02 初始交付 — 符号表、嵌套作用域与 Project 映射
+- 新增 `internal/semantic/scope.go`：Scope/ Symbol 基础模型；项目、模块、类、过程、块、UDT 字段作用域类型；名称大小写不敏感；局部遮蔽；父作用域查找；确定性本地符号快照。
+- 声明规则：同一作用域重复名称报错；不同 Property Get/Let/Set 访问器允许组成同名组，重复同类访问器拒绝；`LookupAll` 返回最近作用域的完整同名组。
+- 新增 `BuildProjectScopes`：将 Project/Module AST 声明映射为项目、模块、过程、UDT 字段作用域；索引变量、常量、过程、参数、Enum/成员、UDT/字段、Event、Declare 和 Class 模块。
+- 测试覆盖：大小写不敏感查找、父作用域回退、局部遮蔽、重复声明、属性访问器组、Project 声明映射、参数与模块变量可见性、UDT 字段作用域、Class 模块符号。
+- 最新测试提交 `1b538bf756a9d07cc491eca0c556367707bce32a` 对应 Actions run `46313875937`：gofmt、`go test ./...`、`go vet ./...` 全部通过。中间测试提交因一处复合字面量缩进未通过 gofmt，已修正。
+- 限制：尚未完成 VBA 过程级局部变量声明解析、Option Explicit 未声明名称诊断、默认成员/内置符号注册、跨模块限定名称与引用项目解析；当前为 P2-02 的基础符号与作用域层。
