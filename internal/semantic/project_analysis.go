@@ -33,6 +33,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		options, optionDiagnostics := AnalyzeModuleOptions(module.Syntax)
 		result.ModuleOptions[key] = options
 		result.Diagnostics = append(result.Diagnostics, optionDiagnostics...)
+		result.Diagnostics = append(result.Diagnostics, DiagnoseDeclarationAccess(module.Syntax)...)
 
 		moduleScope, ok := scopes.ModuleScope(module.Name)
 		if !ok {
