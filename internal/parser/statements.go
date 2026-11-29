@@ -58,6 +58,8 @@ func (p *Parser) parseStatement() ast.Statement {
 			return p.parseIfStatement()
 		case "for":
 			return p.parseForStatement()
+		case "do":
+			return p.parseDoStatement()
 		case "let", "set":
 			return p.parseAssignmentStatement()
 		case "goto":
@@ -254,6 +256,50 @@ func (p *Parser) parseForStatement() ast.Statement {
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
 		Variable: variable.Lexeme, From: from, To: to, Step: step, Body: body,
 	}
+}
+
+// parseDoStatement parses both pre-test and post-test Do...Loop forms.
+func (p *Parser) parseDoStatement() ast.Statement {
+	start := p.advance()
+	var preCondition ast.Expression
+	until := false
+	if p.matchKeyword("while") || p.matchKeyword("until") {
+		until = strings.EqualFold(p.tokens[p.current-1].Lexeme, "until")
+		preCondition = p.parse(0)
+		if preCondition == nil {
+			p.errorAt(p.peek(), "PAR124", "expected condition after Do While/Until")
+			return nil
+		}
+	}
+	p.skipSeparators()
+	body := p.parseStatementList(map[string]bool{"loop": true})
+	if !p.matchKeyword("loop") {
+		p.errorAt(p.peek(), "PAR125", "expected Loop to terminate Do block")
+		return &ast.DoStatement{
+			NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: lastStatementEnd(start.Span.End, body)}},
+			PreCondition: preCondition, Until: until, Body: body,
+		}
+	}
+	var postCondition ast.Expression
+	if p.matchKeyword("while") || p.matchKeyword("until") {
+		until = strings.EqualFold(p.tokens[p.current-1].Lexeme, "until")
+		postCondition = p.parse(0)
+		if postCondition == nil {
+			p.errorAt(p.peek(), "PAR126", "expected condition after Loop While/Until")
+		}
+	}
+	end := p.tokens[p.current-1].Span.End
+	return &ast.DoStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+		PreCondition: preCondition, PostCondition: postCondition, Until: until, Body: body,
+	}
+}
+
+func lastStatementEnd(fallback source.Position, body []ast.Statement) source.Position {
+	if len(body) == 0 {
+		return fallback
+	}
+	return body[len(body)-1].GetSpan().End
 }
 
 func (p *Parser) parseAssignmentStatement() ast.Statement {
