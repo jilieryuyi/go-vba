@@ -1,0 +1,52 @@
+package parser
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+)
+
+func parseWhileSource(t *testing.T, input string) ([]ast.Statement, int) {
+	t.Helper()
+	tokens, lexDiagnostics := lexer.New(input).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, diagnostics := New(tokens).ParseStatements()
+	return statements, len(diagnostics)
+}
+
+func TestParseWhileWendBlock(t *testing.T) {
+	statements, diagnosticCount := parseWhileSource(t, "While count < 10\n    count = count + 1\nWend")
+	if diagnosticCount != 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d", statements, diagnosticCount)
+	}
+	loop, ok := statements[0].(*ast.WhileStatement)
+	if !ok || loop.Condition == nil || len(loop.Body) != 1 {
+		t.Fatalf("unexpected While AST: %#v", statements[0])
+	}
+}
+
+func TestParseNestedWhileWendBlocks(t *testing.T) {
+	source := "While outerReady\n    While innerReady\n        innerReady = False\n    Wend\n    outerReady = False\nWend"
+	statements, diagnosticCount := parseWhileSource(t, source)
+	if diagnosticCount != 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d", statements, diagnosticCount)
+	}
+	outer := statements[0].(*ast.WhileStatement)
+	if len(outer.Body) != 2 {
+		t.Fatalf("outer body has %d statements", len(outer.Body))
+	}
+	inner, ok := outer.Body[0].(*ast.WhileStatement)
+	if !ok || len(inner.Body) != 1 {
+		t.Fatalf("unexpected nested While AST: %#v", outer.Body[0])
+	}
+}
+
+func TestWhileWendMissingTerminatorReportsDiagnostic(t *testing.T) {
+	statements, diagnosticCount := parseWhileSource(t, "While ready\n    ready = False")
+	if len(statements) != 1 || diagnosticCount == 0 {
+		t.Fatalf("statements=%#v diagnostics=%d, want AST and missing Wend diagnostic", statements, diagnosticCount)
+	}
+}
