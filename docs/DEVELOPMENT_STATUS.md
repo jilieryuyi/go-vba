@@ -7,10 +7,10 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P1 — 源码模型与语言前端 |
-| 总体完成度 | 工程基础已建立；Lexer 部分实现；表达式 Parser 初始子集和语句 Parser 初始子集已提交 |
+| 总体完成度 | 工程基础已建立；Lexer 部分实现；表达式 Parser、语句 Parser 初始子集及过程声明 Parser 初始子集已提交 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
-| Parser / AST | 表达式 Parser 初始子集已实现；新增赋值、表达式语句、If、标签、GoTo 解析 |
+| Parser / AST | 表达式 Parser 初始子集已实现；语句解析支持赋值、表达式语句、If、标签、GoTo；新增 Sub/Function/Property 声明解析 |
 | Semantic Analyzer | 未开始 |
 | Interpreter | 未开始 |
 | VBA Runtime / Variant | 未开始 |
@@ -25,7 +25,7 @@
 | 工作包 | 状态 | 说明 |
 |---|---|---|
 | P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
-| P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句解析初始子集已提交；P1-07 未开始 |
+| P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句与过程声明解析初始子集已提交；P1-07 未开始 |
 | P2 语义分析与执行骨架 | 未开始 | 无执行器实现 |
 | P3 值系统与类型语义 | 未开始 | 无 Variant 运行时 |
 | P4 过程、控制流与错误处理 | 未开始 | 无实现 |
@@ -42,6 +42,13 @@
 - 测试：赋值与表达式语句、块 If/Else、单行 If、标签与 GoTo；验证块 If 分支源码 Span。
 - 未实现：Sub/Function/Property 声明、参数和局部变量声明、模块声明区、For/For Each/Do/While/Select Case、With、错误处理语句、过程级无括号调用、完整语法错误恢复。
 - 兼容性限制：当前为可运行的初始语法子集，不代表 VBA7 语法完整兼容；调用语法和语义歧义仍需后续处理。
+
+### P1-06 — 过程声明解析（初始子集）
+- 状态：部分实现
+- 新增：`internal/parser/procedures.go`、`internal/parser/procedures_test.go`。
+- 已实现：Public/Private/Friend/Global/默认访问级别的 Sub、Function、Property Get/Let/Set 声明识别；参数列表中的 ByVal、ByRef、Optional、ParamArray、As 类型和默认值；Function/Property Get 返回类型；过程主体语句收集及 End Sub/Function/Property 终止符检查。
+- 测试：Sub 声明、Function 参数和返回类型、Property Get、错误的过程结束标记。
+- 限制：过程声明入口目前独立为 `ParseProcedureDeclaration`，尚未集成完整 Module Parser；参数数组边界、Optional/ParamArray 约束、外部声明和完整 VBA 语法仍未覆盖。Property Let/Set 解析路径已实现但仍需补充专门测试。
 
 ### P1-05 — 表达式解析初始子集
 - 状态：部分完成
@@ -68,10 +75,11 @@
 ## 5. 下一步执行顺序
 
 1. 验证本轮语句 Parser 的 Go 编译、gofmt、go test ./...、go vet ./...；修复 CI 暴露的问题。
-2. 扩展 P1-06：Sub/Function/Property 声明、参数列表、Dim/Const/Static 声明及模块结构。
-3. 扩展常用控制流：For、For Each、Do、While、Select Case、With。
-4. 推进 P1-07：语法错误恢复、同步点和诊断稳定性测试。
-5. P1 阶段验收后再进入 P2 语义分析和最小解释器，不提前实现 Office 对象模型。
+2. 验证本轮过程声明 Parser；补充 Property Let/Set、参数数组及参数约束测试。
+3. 扩展 P1-06：Dim/Const/Static 声明、模块结构和完整 Module Parser。
+4. 扩展常用控制流：For、For Each、Do、While、Select Case、With。
+5. 推进 P1-07：语法错误恢复、同步点和诊断稳定性测试。
+6. P1 阶段验收后再进入 P2 语义分析和最小解释器，不提前实现 Office 对象模型。
 
 ## 6. 架构边界与风险
 
@@ -107,3 +115,11 @@
 ## 8. 更新规则
 
 每次开发会话追加日期、任务 ID、交付文件、测试命令及真实结果、未完成事项和下一步。未执行的测试不得记录为通过；部分实现不得标记为已完成。
+
+
+### 2026-11-29 — P1-06 过程声明解析初始实现
+- 交付：新增 `internal/parser/procedures.go` 与 `procedures_test.go`。
+- 能力：Sub、Function、Property Get/Let/Set 声明；访问级别；ByVal/ByRef/Optional/ParamArray 参数修饰；参数类型和默认值；函数返回类型；过程主体收集；结束标记匹配检查。
+- 测试：Sub、Function 参数/返回类型、Property Get 和不匹配结束标记。
+- 验证：代码已提交；GitHub commit status 未返回检查项，PR workflow 查询亦未返回关联运行；当前未能在本地工作树执行 gofmt/go test/go vet，因此测试状态为待验证。
+- 后续：先获取 CI 结果并修复问题，再补充 Property Let/Set 与参数约束测试，继续实现模块声明和局部变量声明。
