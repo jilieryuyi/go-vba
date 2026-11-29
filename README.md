@@ -26,7 +26,7 @@ The project is developed from the language specification upward. It is not a mac
 - Statement parser: **initial subset implemented** (assignments, expression statements, If blocks, Select Case, With...End With, While...Wend, For/For Each and Do...Loop constructs, labels, GoTo, Exit, and RaiseEvent statements)
 - Procedure declarations: **initial subset implemented** (Sub, Function, Property Get/Let/Set, parameter modifiers, and return types)
 - Module parser: **initial subset implemented** (Option statements, module variables/constants, arrays, Enum, user-defined Type, Attribute, Declare Function/Sub and Event declarations, and procedure integration)
-- Semantic analyzer: **initial implementation in progress** (project/module/procedure scopes, declaration indexing, identifier reference collection, and module visibility resolution with VBA default access levels, Friend/Private/Public class-instance member visibility, and Friend/constant modifier diagnostics, plus per-module Option Explicit/Compare/Base analysis, a project-level Option Explicit diagnostic pass, and a conservative built-in name catalog (reference-library imports and runtime implementations remain in progress))
+- Semantic analyzer: **initial implementation in progress** (project/module/procedure scopes, declaration indexing, identifier reference collection, and module visibility resolution with VBA default access levels, Friend/Private/Public class-instance member visibility, Friend/constant modifier diagnostics, and Property accessor visibility consistency (SEM010), plus per-module Option Explicit/Compare/Base analysis, a project-level Option Explicit diagnostic pass, and a conservative built-in name catalog (reference-library imports and runtime implementations remain in progress))
 - Interpreter and VBA runtime: **not started**
 - Host adapter: **not started**
 - Latest verified CI: **P2 semantic access-level validation passed** (`gofmt`, `go test ./...`, `go vet ./...`; run `46324117236`); diagnostic contract and code ranges are documented; cross-block terminator recovery matrix is passing; same-kind nesting and colon recovery tests now pass; P1-07 parser recovery is complete; P2 project model, nested scopes, expression binding, statement reference collection, procedure-local Dim/Static/Const parsing/indexing, and integrated project-level Option Explicit analysis with a conservative built-in name catalog are implemented and CI-verified
@@ -59,6 +59,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Testing strategy](docs/TESTING.md) | Unit, semantic, differential, and regression testing |
 | [Language scope](docs/LANGUAGE_SCOPE.md) | Provisional VBA baseline, language scope, and host boundary |
 | [Fixture conventions](testdata/README.md) | Test case IDs, sample layout, and evidence template |
+| [Semantic diagnostics](docs/SEMANTIC_DIAGNOSTICS.md) | Semantic diagnostic codes and validation contract |
 
 ## Contributing
 
