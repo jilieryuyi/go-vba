@@ -53,8 +53,8 @@ func TestUnaryNotAndParentheses(t *testing.T) {
 	if !ok || unary.Operator.Lexeme != "Not" {
 		t.Fatalf("expression = %#v, want unary Not", expr)
 	}
-	if _, ok := unary.Operand.(*ast.ParenthesizedExpression); ok {
-		t.Fatal("parenthesized node should be explicit")
+	if _, ok := unary.Operand.(*ast.ParenthesizedExpression); !ok {
+		t.Fatalf("operand = %#v, want explicit parenthesized expression", unary.Operand)
 	}
 }
 
