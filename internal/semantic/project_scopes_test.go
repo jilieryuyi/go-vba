@@ -103,3 +103,48 @@ func TestBuildProjectScopesRejectsNilProject(t *testing.T) {
 		t.Fatalf("nil project error = %v", err)
 	}
 }
+
+func TestQualifiedModuleMemberLookupPreservesPropertyAccessors(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, err := model.AddModule(&ast.Module{
+		Name: "Customer",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "Value", Kind: ast.PropertyGetProcedure},
+			&ast.ProcedureDeclaration{Name: "Value", Kind: ast.PropertyLetProcedure},
+		},
+	}, "Customer.cls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	members, ok := scopes.ModuleMember("customer", "VALUE")
+	if !ok || len(members) != 2 {
+		t.Fatalf("qualified property members = %#v, %v", members, ok)
+	}
+	if members[0].Kind != ProcedureSymbol || members[1].Kind != ProcedureSymbol {
+		t.Fatalf("unexpected member kinds: %#v", members)
+	}
+	if _, ok := scopes.ModuleMember("customer", "missing"); ok {
+		t.Fatal("missing qualified member unexpectedly resolved")
+	}
+}
+
+func TestClassModuleUsesClassScope(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, err := model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule}, "Customer.cls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, ok := scopes.ModuleScope("Customer")
+	if !ok || scope.Kind != ClassScope {
+		t.Fatalf("class module scope = %#v", scope)
+	}
+}
