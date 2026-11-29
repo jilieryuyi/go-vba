@@ -117,3 +117,45 @@ func TestProjectReferencesAreUniqueCaseInsensitively(t *testing.T) {
 		t.Fatalf("empty reference error = %v", err)
 	}
 }
+
+
+func TestLoadedProjectReferencesResolveByAlias(t *testing.T) {
+	importer, _ := New("Client")
+	library, _ := New("SharedLibrary")
+	if err := importer.AddProjectReference("Shared", library); err != nil {
+		t.Fatal(err)
+	}
+	reference, ok := importer.FindReference("shared")
+	if !ok || reference.Target != library {
+		t.Fatalf("reference lookup = %#v, %v", reference, ok)
+	}
+	if reference.Name != "Shared" {
+		t.Fatalf("reference alias = %q", reference.Name)
+	}
+}
+
+func TestProjectReferenceRejectsNilAndDuplicateTargets(t *testing.T) {
+	importer, _ := New("Client")
+	if err := importer.AddProjectReference("Missing", nil); !errors.Is(err, ErrNilReferenceTarget) {
+		t.Fatalf("nil target error = %v", err)
+	}
+	first, _ := New("First")
+	second, _ := New("Second")
+	if err := importer.AddProjectReference("Shared", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := importer.AddProjectReference("shared", second); !errors.Is(err, ErrDuplicateReference) {
+		t.Fatalf("duplicate alias error = %v", err)
+	}
+}
+
+func TestProjectReferenceGraphAllowsCycles(t *testing.T) {
+	first, _ := New("First")
+	second, _ := New("Second")
+	if err := first.AddProjectReference("Second", second); err != nil {
+		t.Fatal(err)
+	}
+	if err := second.AddProjectReference("First", first); err != nil {
+		t.Fatalf("cyclic project reference should be represented, not rejected: %v", err)
+	}
+}
