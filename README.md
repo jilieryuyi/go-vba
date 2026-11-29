@@ -53,6 +53,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Roadmap](docs/ROADMAP.md) | Milestones and staged delivery |
 | [Decision log](docs/DECISIONS.md) | Durable architectural decisions and rationale |
 | [Testing strategy](docs/TESTING.md) | Unit, semantic, differential, and regression testing |
+| [Language scope](docs/LANGUAGE_SCOPE.md) | Provisional VBA baseline, language scope, and host boundary |
+| [Fixture conventions](testdata/README.md) | Test case IDs, sample layout, and evidence template |
 
 ## Contributing
 
