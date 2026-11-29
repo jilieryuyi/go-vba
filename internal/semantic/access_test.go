@@ -139,3 +139,34 @@ func TestAnalyzeProjectSemanticsReportsInvalidFriend(t *testing.T) {
 		t.Fatalf("diagnostics = %#v, want one SEM008", analysis.Diagnostics)
 	}
 }
+
+func TestDiagnosePropertyAccessorsRequireMatchingAccess(t *testing.T) {
+	module := &ast.Module{
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Value"},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Value", Access: ast.PrivateAccess},
+			&ast.ProcedureDeclaration{Kind: ast.PropertySetProcedure, Name: "Other", Access: ast.PrivateAccess},
+		},
+	}
+	diagnostics := DiagnoseDeclarationAccess(module)
+	if len(diagnostics) != 1 {
+		t.Fatalf("diagnostics = %#v, want one SEM010", diagnostics)
+	}
+	if diagnostics[0].Code != "SEM010" {
+		t.Fatalf("diagnostic code = %q, want SEM010", diagnostics[0].Code)
+	}
+}
+
+func TestDiagnosePropertyAccessorsAcceptDefaultAndExplicitPublic(t *testing.T) {
+	module := &ast.Module{
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Value"},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Value", Access: ast.PublicAccess},
+		},
+	}
+	if diagnostics := DiagnoseDeclarationAccess(module); len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %#v, want none", diagnostics)
+	}
+}
