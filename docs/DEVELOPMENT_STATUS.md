@@ -327,3 +327,12 @@
 - 覆盖范围现包括：While/For/Do 混合嵌套；内层 Do 缺少 Loop、内层 For 缺少 Next 时保留外层 Wend；诊断代码 PAR125/PAR122/PAR128 与 Diagnostic.IsValid；内层块 Span 不跨越外层终止符。
 - 两个中间测试提交 `460c786`、`53be8c4` 曾因测试文件 gofmt 字段对齐失败，格式修复后完整 CI 通过；这两个中间失败不是测试断言失败。
 - P1-07 仍为进行中：下一步继续梳理诊断代码与消息规范、错误位置策略，并补充跨控制结构错误输入矩阵；未完成前不进入“已完成”状态。
+
+
+### P1-07 诊断契约与编号分区
+- 新增 `docs/DIAGNOSTICS.md`，明确 Parser 诊断字段契约、编号责任域、已分配的控制流错误码和新增诊断的变更规则。
+- 统一契约：所有 Parser 诊断必须具有稳定 Code、Severity、Message 和有效 Span；当前错误统一由 `errorAt` 生成，消息统一附带实际 Token；RelatedInformation 暂保留为可选字段。
+- 新增 `internal/parser/diagnostics_test.go`，覆盖表达式、调用、If、For、Do、While、Select Case、With 等错误输入，逐项检查 `Diagnostic.IsValid()` 和 Error 严重级别。
+- 测试提交 `2cfa1eaed8a4aa5680c210248ff68b9bc02cbb67` 对应 run `46312850789`：gofmt、`go test ./...`、`go vet ./...` 全部通过；诊断规范文档提交 `479b7704d713b64362b4c6f306ef28658f14ef03` 已写入。
+- 限制：目前完成的是契约与编号分区文档化，不代表所有历史诊断代码已迁移为具名常量；Lexer/Semantic Analyzer 的编号空间和本地化消息仍待设计。
+- 后续：继续完成跨控制结构错误输入矩阵及恢复后的后续语句保留测试；再评估 P1-07 验收，不将“有统一文档”误报为全部诊断体系完成。
