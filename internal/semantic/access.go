@@ -64,16 +64,25 @@ func DiagnoseDeclarationAccess(module *ast.Module) []source.Diagnostic {
 			continue
 		}
 		access := declarationAccess(declaration)
-		if access != ast.FriendAccess {
-			continue
+		if access == ast.FriendAccess {
+			procedure, isProcedure := declaration.(*ast.ProcedureDeclaration)
+			if module.Kind == ast.StandardModule || !isProcedure || procedure == nil {
+				diagnostics = append(diagnostics, source.Diagnostic{
+					Code:     "SEM008",
+					Severity: source.SeverityError,
+					Message:  "Friend is valid only on procedures in class or form modules",
+					Span:     declaration.GetSpan(),
+				})
+			}
 		}
-		procedure, isProcedure := declaration.(*ast.ProcedureDeclaration)
-		if module.Kind == ast.StandardModule || !isProcedure || procedure == nil {
+		if constant, isConstant := declaration.(*ast.ConstantDeclaration); isConstant &&
+			module.Kind != ast.StandardModule &&
+			(access == ast.PublicAccess || access == ast.GlobalAccess) {
 			diagnostics = append(diagnostics, source.Diagnostic{
-				Code:     "SEM008",
+				Code:     "SEM009",
 				Severity: source.SeverityError,
-				Message:  "Friend is valid only on procedures in class or form modules",
-				Span:     declaration.GetSpan(),
+				Message:  "constants in class and form modules must be Private",
+				Span:     constant.GetSpan(),
 			})
 		}
 	}
