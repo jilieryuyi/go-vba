@@ -22,9 +22,10 @@ const (
 // The zero value matches VBA defaults: Option Explicit Off, Binary comparison,
 // and a zero-based default array lower bound.
 type ModuleOptions struct {
-	Explicit bool
-	Compare  CompareMode
-	Base     int
+	Explicit      bool
+	Compare       CompareMode
+	Base          int
+	PrivateModule bool
 }
 
 // AnalyzeModuleOptions validates and evaluates a module's Option statements.
@@ -58,6 +59,13 @@ func AnalyzeModuleOptions(module *ast.Module) (ModuleOptions, []source.Diagnosti
 		seen[name] = true
 
 		switch name {
+		case "private":
+			value, ok := optionWord(statement.Value)
+			if !ok || !strings.EqualFold(value, "module") {
+				diagnostics = append(diagnostics, optionDiagnostic("SEM011", "Option Private must be followed by Module", statement.GetSpan()))
+				continue
+			}
+			options.PrivateModule = true
 		case "explicit":
 			if statement.Value != nil {
 				diagnostics = append(diagnostics, optionDiagnostic("SEM003", "Option Explicit does not accept a value", statement.GetSpan()))
