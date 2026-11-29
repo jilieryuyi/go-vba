@@ -79,6 +79,27 @@ func (p *Parser) parsePrefix() ast.Expression {
 	case token.IntegerLiteral, token.FloatingLiteral, token.StringLiteral, token.DateLiteral:
 		p.advance()
 		return &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: t.Span}, Token: t}
+	case token.Plus, token.Minus:
+		p.advance()
+		operand := p.parse(80)
+		if operand == nil {
+			p.errorAt(p.peek(), "PAR003", "expected operand after unary operator")
+			return nil
+		}
+		return &ast.UnaryExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: operand.GetSpan().End}}, Operator: t, Operand: operand}
+	case token.LeftParen:
+		p.advance()
+		inner := p.parse(0)
+		if inner == nil {
+			return nil
+		}
+		close := p.peek()
+		if close.Kind != token.RightParen {
+			p.errorAt(close, "PAR007", "expected closing parenthesis")
+			return inner
+		}
+		p.advance()
+		return &ast.ParenthesizedExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: close.Span.End}}, Inner: inner}
 	case token.Keyword:
 		word := strings.ToLower(t.Lexeme)
 		switch word {
@@ -87,7 +108,9 @@ func (p *Parser) parsePrefix() ast.Expression {
 			return &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: t.Span}, Token: t}
 		case "not", "+", "-":
 			p.advance()
-			operand := p.parse(80)
+			precedence := 80
+			if word == "not" { precedence = 55 }
+			operand := p.parse(precedence)
 			if operand == nil {
 				p.errorAt(p.peek(), "PAR003", "expected operand after unary operator")
 				return nil
@@ -172,19 +195,9 @@ func (p *Parser) parseCallOrIndex(target ast.Expression) ast.Expression {
 	}
 	p.advance()
 	span := source.Span{Start: target.GetSpan().Start, End: close.Span.End}
-	if isIndexTarget(target) {
-		return &ast.IndexExpression{NodeBase: ast.NodeBase{Span: span}, Target: target, Indices: indices}
-	}
+	// VBA uses the same parenthesized postfix syntax for procedure calls and array
+	// access. Keep the syntax neutral here; semantic analysis resolves the target.
 	return &ast.CallExpression{NodeBase: ast.NodeBase{Span: span}, Callee: target, Arguments: args}
-}
-
-func isIndexTarget(e ast.Expression) bool {
-	switch e.(type) {
-	case *ast.IdentifierExpression, *ast.MemberExpression, *ast.IndexExpression:
-		return true
-	default:
-		return false
-	}
 }
 
 func argsEnd(target ast.Expression, args []*ast.Argument) source.Position {
