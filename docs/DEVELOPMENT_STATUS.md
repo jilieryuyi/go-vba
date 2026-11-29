@@ -252,3 +252,13 @@
 - 限制：仅完成语法解析；条件 Boolean 转换、Exit While（VBA 不提供该语句）、循环执行和运行时错误语义未实现。当前 AST 不代表循环执行语义已经完成。
 - CI：测试提交 `7debe778aaceecbde44e5f8e119471fa50d295fa` 首次因解析器文件缺少函数间空行而未通过 gofmt；修复提交 `40dc3ddbd15e628c8d148952900db2412cdd0008` 对应 run `46310309346`，格式检查、`go test ./...`、`go vet ./...` 全部通过。
 - 下一步：实现 Select Case 的 Case 表达式、范围与比较项 AST 表示，随后实现 With...End With。
+
+
+### 2026-11-30 — P1-06 Select Case 语句解析
+- 交付：新增 `internal/parser/select_statements.go` 与 `internal/parser/select_statements_test.go`；扩展 `internal/parser/statements.go` 的 Select 分派；扩展 `internal/ast/expressions.go`，增加 `CaseTestExpression` 与 `CaseTestKind`，复用既有 `SelectStatement` / `CaseClause`。
+- 能力：解析 `Select Case expression`、多个 `Case`、`Case Else`；支持逗号分隔的多个普通值、`Case Is <operator> expression` 比较项和 `Case lower To upper` 范围项；支持嵌套 Select Case、分支语句体和缺少 End Select 的诊断。
+- AST：Case 测试明确区分 `CaseValue`、`CaseComparison`、`CaseRange`；比较项保留运算符 Token，范围项分别保留上下界表达式，供后续语义分析与执行使用。
+- 测试：覆盖普通值及多值、Case Else、To 范围、Is 比较、嵌套 Select Case 和缺少 End Select。
+- 限制：仅完成语法解析；尚未实现 Case 值类型兼容、范围比较规则、Case 匹配顺序/互斥语义、重复或非末尾 Case Else 检查，以及 Select Case 运行时分支执行。
+- CI：早期提交因 gofmt 字段对齐检查失败；依据 Actions 输出修复 AST 与解析器文件格式。最终解析器格式修复提交 `0c34747c4d8b915889d627d7b28f86eac3d45562` 对应 run `46310633968`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 下一步：实现 With...End With 解析，重点处理点号成员引用与嵌套 With 的语法结构；随后进入 P1-07 错误恢复和诊断体系完善。
