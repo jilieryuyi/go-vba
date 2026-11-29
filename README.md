@@ -23,13 +23,13 @@ The project is developed from the language specification upward. It is not a mac
 - Lexer: **initial subset implemented; coverage remains incomplete**
 - AST: **foundational node model implemented**
 - Expression parser: **initial Pratt parser subset implemented**
-- Statement parser: **initial subset implemented** (assignments, expression statements, If blocks, For/For Each and Do...Loop constructs, labels, GoTo, Exit, and RaiseEvent statements)
+- Statement parser: **initial subset implemented** (assignments, expression statements, If blocks, While...Wend, For/For Each and Do...Loop constructs, labels, GoTo, Exit, and RaiseEvent statements)
 - Procedure declarations: **initial subset implemented** (Sub, Function, Property Get/Let/Set, parameter modifiers, and return types)
 - Module parser: **initial subset implemented** (Option statements, module variables/constants, arrays, Enum, user-defined Type, Attribute, Declare Function/Sub and Event declarations, and procedure integration)
 - Semantic analyzer: **not started**
 - Interpreter and VBA runtime: **not started**
 - Host adapter: **not started**
-- Latest verified CI: **For / For Each parser passed** (`gofmt`, `go test ./...`, `go vet ./...`); Do...Loop parser passed
+- Latest verified CI: **For / For Each parser passed** (`gofmt`, `go test ./...`, `go vet ./...`); Do...Loop and While...Wend parsers passed
 
 The authoritative progress record is [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). See [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
 
