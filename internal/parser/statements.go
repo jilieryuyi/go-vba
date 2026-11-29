@@ -163,7 +163,6 @@ func (p *Parser) parseIfStatement() ast.Statement {
 	}
 }
 
-
 func (p *Parser) parseForStatement() ast.Statement {
 	start := p.advance()
 	isEach := p.matchKeyword("each")
