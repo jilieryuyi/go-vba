@@ -54,7 +54,7 @@
 ### P2 — 语义分析与执行骨架
 - [x] P2-01 定义模块、过程、类等项目模型（已完成：独立 project 容器层、模块索引、过程索引、类模块视图与项目引用均有测试）
 - [ ] P2-02 实现符号表、作用域和名称解析（进行中：Scope/Symbol、Project 声明映射、模块/过程/UDT 作用域、大小写不敏感查找、Property 访问器组、限定模块成员查找、表达式与语句树引用收集已通过 CI；已补充过程体 Dim/Static/Const 的 AST 节点、解析及递归符号收集，并保留 Static 局部变量标志；已新增 Access/ModuleName 符号元数据、显式 Public/Global 标准模块导出、Private 隔离、限定模块查找和公开同名歧义检测（格式修复后的 gofmt、go test、go vet 均通过）；DefaultAccess 的隐式默认规则与引用项目优先级仍待实现；新增类实例成员查找 API，按 Public/Friend/Private 保守控制项目内可见性，尚未完成完整访问修饰符合法性诊断）
-- [ ] P2-03 实现 Option Explicit、Option Compare、Option Base 的模块语义
+- [ ] P2-03 实现 Option Explicit、Option Compare、Option Base 的模块语义（已新增 ModuleOptions 与模块/项目选项分析入口，覆盖默认值、Binary/Text/Database、Base 0/1 和选项诊断；尚未将 Explicit 接入未声明标识符检查，也未接入字符串比较和数组分配运行路径）
 - [ ] P2-04 实现执行上下文、调用栈和作用域生命周期
 - [ ] P2-05 实现表达式求值及基本语句执行
 - [ ] P2-06 建立解释器诊断与运行时错误模型
