@@ -89,7 +89,7 @@ func (p *Parser) parseCaseTests() []ast.Expression {
 				return tests
 			}
 			test = &ast.CaseTestExpression{
-				NodeBase: value.GetSpan(), Kind: ast.CaseValue, Value: value,
+				NodeBase: ast.NodeBase{Span: value.GetSpan()}, Kind: ast.CaseValue, Value: value,
 			}
 			if p.matchKeyword("to") {
 				upper := p.parse(0)
