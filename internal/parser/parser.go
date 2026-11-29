@@ -109,7 +109,9 @@ func (p *Parser) parsePrefix() ast.Expression {
 		case "not", "+", "-":
 			p.advance()
 			precedence := 80
-			if word == "not" { precedence = 55 }
+			if word == "not" {
+				precedence = 55
+			}
 			operand := p.parse(precedence)
 			if operand == nil {
 				p.errorAt(p.peek(), "PAR003", "expected operand after unary operator")
@@ -211,13 +213,20 @@ func binaryPrecedence(t token.Token) (int, bool, bool) {
 	word := strings.ToLower(t.Lexeme)
 	if t.Kind == token.Keyword {
 		switch word {
-		case "imp": return 10, false, true
-		case "eqv": return 20, false, true
-		case "xor": return 30, false, true
-		case "or": return 40, false, true
-		case "and": return 50, false, true
-		case "is", "like": return 60, false, true
-		case "mod": return 75, false, true
+		case "imp":
+			return 10, false, true
+		case "eqv":
+			return 20, false, true
+		case "xor":
+			return 30, false, true
+		case "or":
+			return 40, false, true
+		case "and":
+			return 50, false, true
+		case "is", "like":
+			return 60, false, true
+		case "mod":
+			return 75, false, true
 		}
 	}
 	switch t.Kind {
