@@ -201,9 +201,9 @@ func (p *Parser) parseTypeReference() *ast.TypeReference {
 	p.advance()
 	name := t.Lexeme
 	return &ast.TypeReference{
-		NodeBase: ast.NodeBase{Span: t.Span},
-		Name: name,
-		IsObject: strings.EqualFold(name, "object"),
+		NodeBase:  ast.NodeBase{Span: t.Span},
+		Name:      name,
+		IsObject:  strings.EqualFold(name, "object"),
 		IsVariant: strings.EqualFold(name, "variant"),
 	}
 }
