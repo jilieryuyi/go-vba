@@ -187,7 +187,7 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 				if variable == nil {
 					continue
 				}
-				if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable, IsStatic: item.IsStatic, Access: item.Access, ModuleName: module.Name}); err != nil {
+				if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable, IsStatic: item.IsStatic, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name}); err != nil {
 					return fmt.Errorf("variable %q: %w", variable.Name, err)
 				}
 			}
