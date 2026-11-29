@@ -8,9 +8,9 @@ import (
 
 // ProjectAnalysis is the result of the first integrated project semantic pass.
 type ProjectAnalysis struct {
-	Scopes       *ProjectScopes
+	Scopes        *ProjectScopes
 	ModuleOptions map[string]ModuleOptions
-	Diagnostics  []source.Diagnostic
+	Diagnostics   []source.Diagnostic
 }
 
 // AnalyzeProjectSemantics builds project scopes, evaluates per-module Option
