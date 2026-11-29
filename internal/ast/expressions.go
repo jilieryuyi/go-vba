@@ -36,6 +36,26 @@ type BinaryExpression struct {
 
 func (*BinaryExpression) expressionNode() {}
 
+
+// CaseTestExpression preserves the distinct matching forms used by Select Case.
+type CaseTestExpression struct {
+	NodeBase
+	Kind     CaseTestKind
+	Value    Expression
+	Upper    Expression
+	Operator token.Token
+}
+
+func (*CaseTestExpression) expressionNode() {}
+
+type CaseTestKind uint8
+
+const (
+	CaseValue CaseTestKind = iota
+	CaseComparison
+	CaseRange
+)
+
 type CallExpression struct {
 	NodeBase
 	Callee    Expression
