@@ -36,3 +36,11 @@
 - 决策：文件、网络、进程及宿主对象访问通过显式 capability 接口控制。
 - 原因：执行宏代码具有副作用风险，Go 进程内执行本身不构成沙箱。
 - 影响：标准库和 Host Adapter 不得绕过能力控制开放不受限系统访问。
+
+
+## ADR-0006：项目模型与 AST 分离
+- 日期：2026-11-30
+- 状态：已采纳
+- 决策：新增 `internal/project` 作为 AST 之上的项目组织层。Project 聚合 Module 与外部 Reference；Module 保留 AST 和源路径；Procedure/Class 是 AST 声明的索引视图。
+- 原因：AST 表达源码结构，不应同时承担项目加载、模块索引、语义符号和运行时状态。分离后可独立测试项目组织，并为 Semantic Analyzer 提供稳定输入。
+- 影响：项目层依赖 AST，但 AST 不依赖项目层；符号解析和作用域属于后续 `internal/semantic`，Office 对象仍只由 Host Adapter 提供。
