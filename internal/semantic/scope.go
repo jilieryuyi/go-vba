@@ -26,6 +26,7 @@ const (
 	ProcedureScope
 	BlockScope
 	TypeScope
+	BuiltinScope
 )
 
 // SymbolKind classifies declarations independently of their AST node type.
@@ -43,6 +44,7 @@ const (
 	UserTypeSymbol
 	EventSymbol
 	ExternalProcedureSymbol
+	BuiltinSymbol
 )
 
 // Symbol is a named declaration visible to semantic analysis.
