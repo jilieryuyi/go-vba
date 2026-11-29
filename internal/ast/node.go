@@ -1,5 +1,5 @@
 // Package ast defines the abstract syntax tree shared by the GoVBA front end.
-//
+
 // Nodes preserve source spans but do not encode parser or runtime state. The
 // AST is intentionally independent of any Office host object model.
 package ast
@@ -100,6 +100,7 @@ type ProcedureDeclaration struct {
 	ReturnType *TypeReference
 	Body       []Statement
 }
+
 func (*ProcedureDeclaration) declarationNode() {}
 
 type ProcedureKind uint8
