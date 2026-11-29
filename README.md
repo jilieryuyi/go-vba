@@ -1,6 +1,6 @@
 # GoVBA
 
-**GoVBA** is an independent VBA language implementation written in Go. It aims to provide a maintainable VBA front end, interpreter, runtime, and host-integration boundary without depending on Microsoft Office internals.
+**GoVBA** is an independent VBA language implementation written in Go. It provides a maintainable VBA front end, interpreter, runtime, and host-integration boundary without depending on Microsoft Office internals.
 
 The project is developed from the language specification upward. It is not a macro recorder, a VBA-to-Go transpiler, or a wrapper around Microsoft Office.
 
@@ -18,17 +18,16 @@ The project is developed from the language specification upward. It is not a mac
 
 ## Current status
 
-- Overall phase: **P0 — project foundation and language specification**
-- Go module and root package: **initialized**
-- Local baseline: **Go 1.23.2 tests, vet, and formatting checks passed**
-- CI workflow: **passing on GitHub Actions (Go 1.23, gofmt, tests, vet)**
-- Source coordinates, diagnostics, and token model: **implemented; validation pending**
-- Lexer: **initial tokenization subset implemented; coverage is still incomplete**
-- Parser / AST: **not started**
-- Runtime implementation: **not started**
-- Lexer/parser implementation: **not started**
-- Automated compatibility suite: **not started**
-- Current delivery: engineering documentation, Go skeleton, and CI configuration
+- Overall phase: **P1 — source model and language front end**
+- Go module and project foundation: **initialized**
+- Lexer: **initial subset implemented; coverage remains incomplete**
+- AST: **foundational node model implemented**
+- Expression parser: **initial Pratt parser subset implemented**
+- Statement parser: **initial subset implemented** (assignments, expression statements, If blocks, labels, GoTo, and Exit statements)
+- Semantic analyzer: **not started**
+- Interpreter and VBA runtime: **not started**
+- Host adapter: **not started**
+- Latest statement-parser CI validation: **pending**
 
 The authoritative progress record is [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). See [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
 
