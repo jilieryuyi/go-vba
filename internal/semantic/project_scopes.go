@@ -89,7 +89,7 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 				if variable == nil {
 					continue
 				}
-				if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable, IsStatic: declaration.IsStatic}); err != nil {
+				if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable, IsStatic: item.IsStatic}); err != nil {
 					return fmt.Errorf("variable %q: %w", variable.Name, err)
 				}
 			}
@@ -169,7 +169,7 @@ func indexProcedureLocals(scope *Scope, statements []ast.Statement) error {
 					if variable == nil {
 						continue
 					}
-					if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable}); err != nil {
+					if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable, IsStatic: declaration.IsStatic}); err != nil {
 						return fmt.Errorf("variable %q: %w", variable.Name, err)
 					}
 				}
