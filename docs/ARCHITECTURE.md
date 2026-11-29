@@ -98,3 +98,8 @@ Host Adapter 最终至少覆盖对象成员读取/写入、方法调用、默认
 ## 8. 依赖方向
 
 Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adapter 通过接口与运行时协作。避免循环依赖和全局可变状态。
+
+
+## 9. 项目模型边界
+
+`internal/project` 位于源码 AST 与语义分析之间，负责聚合一个 VBA Project 内的模块、项目引用和模块级元数据。Project/Module/Procedure/Class 是 AST 的组织视图，不负责名称解析、作用域、变量存储或运行时对象身份。模块保留原始 `*ast.Module` 与源文件路径；过程条目引用 `*ast.ProcedureDeclaration`；Class 视图只从 Class/Document/Form 模块派生。语义符号表由后续 `internal/semantic` 层建立，不反向修改 AST。
