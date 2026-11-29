@@ -1,0 +1,246 @@
+package parser
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/source"
+	"github.com/jilieryuyi/go-vba/internal/token"
+)
+
+// Parser parses VBA expressions from a token stream.
+type Parser struct {
+	tokens      []token.Token
+	current     int
+	diagnostics []source.Diagnostic
+}
+
+// New creates a parser. The input is copied so parsing does not mutate callers' slices.
+func New(tokens []token.Token) *Parser {
+	cp := append([]token.Token(nil), tokens...)
+	if len(cp) == 0 || cp[len(cp)-1].Kind != token.EOF {
+		var end source.Position
+		if len(cp) > 0 {
+			end = cp[len(cp)-1].Span.End
+		} else {
+			end = source.Position{Line: 1, Column: 1}
+		}
+		cp = append(cp, token.Token{Kind: token.EOF, Span: source.Span{Start: end, End: end}})
+	}
+	return &Parser{tokens: cp}
+}
+
+// ParseExpression parses one expression and returns diagnostics encountered.
+func (p *Parser) ParseExpression() (ast.Expression, []source.Diagnostic) {
+	expr := p.parse(0)
+	if p.peek().Kind != token.EOF && p.peek().Kind != token.Newline && p.peek().Kind != token.Comma && p.peek().Kind != token.RightParen {
+		p.errorAt(p.peek(), "PAR001", "unexpected token after expression")
+	}
+	return expr, append([]source.Diagnostic(nil), p.diagnostics...)
+}
+
+func (p *Parser) parse(minPrec int) ast.Expression {
+	left := p.parsePrefix()
+	if left == nil {
+		return nil
+	}
+	left = p.parsePostfix(left)
+	for {
+		op := p.peek()
+		prec, rightAssoc, ok := binaryPrecedence(op)
+		if !ok || prec < minPrec {
+			break
+		}
+		p.advance()
+		nextMin := prec + 1
+		if rightAssoc {
+			nextMin = prec
+		}
+		right := p.parse(nextMin)
+		if right == nil {
+			p.errorAt(p.peek(), "PAR002", "expected expression after operator")
+			return left
+		}
+		left = &ast.BinaryExpression{
+			NodeBase: ast.NodeBase{Span: ast.SpanOf(left, right)},
+			Left: left, Operator: op, Right: right,
+		}
+	}
+	return left
+}
+
+func (p *Parser) parsePrefix() ast.Expression {
+	t := p.peek()
+	switch t.Kind {
+	case token.Identifier:
+		p.advance()
+		return &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: t.Span}, Name: t.Lexeme}
+	case token.IntegerLiteral, token.FloatingLiteral, token.StringLiteral, token.DateLiteral:
+		p.advance()
+		return &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: t.Span}, Token: t}
+	case token.Keyword:
+		word := strings.ToLower(t.Lexeme)
+		switch word {
+		case "true", "false", "nothing", "empty", "null":
+			p.advance()
+			return &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: t.Span}, Token: t}
+		case "not", "+", "-":
+			p.advance()
+			operand := p.parse(80)
+			if operand == nil {
+				p.errorAt(p.peek(), "PAR003", "expected operand after unary operator")
+				return nil
+			}
+			return &ast.UnaryExpression{NodeBase: ast.NodeBase{Span: ast.SpanOf(&ast.NodeBase{Span: t.Span}, operand)}, Operator: t, Operand: operand}
+		case "new":
+			p.advance()
+			name := p.peek()
+			if name.Kind != token.Identifier && name.Kind != token.Keyword {
+				p.errorAt(name, "PAR004", "expected class name after New")
+				return nil
+			}
+			p.advance()
+			return &ast.NewExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: name.Span.End}}, TypeName: name.Lexeme}
+		}
+	}
+	p.errorAt(t, "PAR005", "expected expression")
+	if t.Kind != token.EOF && t.Kind != token.Newline {
+		p.advance()
+	}
+	return nil
+}
+
+func (p *Parser) parsePostfix(left ast.Expression) ast.Expression {
+	for {
+		switch p.peek().Kind {
+		case token.Dot:
+			p.advance()
+			name := p.peek()
+			if name.Kind != token.Identifier && name.Kind != token.Keyword {
+				p.errorAt(name, "PAR006", "expected member name after dot")
+				return left
+			}
+			p.advance()
+			left = &ast.MemberExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: left.GetSpan().Start, End: name.Span.End}}, Receiver: left, Name: name.Lexeme}
+		case token.LeftParen:
+			left = p.parseCallOrIndex(left)
+		default:
+			return left
+		}
+	}
+}
+
+func (p *Parser) parseCallOrIndex(target ast.Expression) ast.Expression {
+	p.advance()
+	args := make([]*ast.Argument, 0)
+	indices := make([]ast.Expression, 0)
+	if p.peek().Kind != token.RightParen {
+		for {
+			if p.peek().Kind == token.Comma {
+				missing := &ast.MissingExpression{NodeBase: ast.NodeBase{Span: p.peek().Span}}
+				args = append(args, &ast.Argument{NodeBase: ast.NodeBase{Span: missing.Span}, Value: missing})
+				indices = append(indices, missing)
+				p.advance()
+				continue
+			}
+			argStart := p.peek().Span.Start
+			name := ""
+			if p.peek().Kind == token.Identifier && p.peekN(1).Kind == token.Colon && p.peekN(2).Kind == token.Equal {
+				name = p.advance().Lexeme
+				p.advance()
+				p.advance()
+			}
+			value := p.parse(0)
+			if value == nil {
+				return target
+			}
+			arg := &ast.Argument{NodeBase: ast.NodeBase{Span: source.Span{Start: argStart, End: value.GetSpan().End}}, Name: name, Value: value}
+			args = append(args, arg)
+			indices = append(indices, value)
+			if p.peek().Kind != token.Comma {
+				break
+			}
+			p.advance()
+		}
+	}
+	close := p.peek()
+	if close.Kind != token.RightParen {
+		p.errorAt(close, "PAR007", "expected closing parenthesis")
+		end := argsEnd(target, args)
+		return &ast.CallExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: end}}, Callee: target, Arguments: args}
+	}
+	p.advance()
+	span := source.Span{Start: target.GetSpan().Start, End: close.Span.End}
+	if isIndexTarget(target) {
+		return &ast.IndexExpression{NodeBase: ast.NodeBase{Span: span}, Target: target, Indices: indices}
+	}
+	return &ast.CallExpression{NodeBase: ast.NodeBase{Span: span}, Callee: target, Arguments: args}
+}
+
+func isIndexTarget(e ast.Expression) bool {
+	switch e.(type) {
+	case *ast.IdentifierExpression, *ast.MemberExpression, *ast.IndexExpression:
+		return true
+	default:
+		return false
+	}
+}
+
+func argsEnd(target ast.Expression, args []*ast.Argument) source.Position {
+	if len(args) == 0 {
+		return target.GetSpan().End
+	}
+	return args[len(args)-1].GetSpan().End
+}
+
+func binaryPrecedence(t token.Token) (int, bool, bool) {
+	word := strings.ToLower(t.Lexeme)
+	if t.Kind == token.Keyword {
+		switch word {
+		case "imp": return 10, false, true
+		case "eqv": return 20, false, true
+		case "xor": return 30, false, true
+		case "or": return 40, false, true
+		case "and": return 50, false, true
+		case "is", "like": return 60, false, true
+		case "mod": return 75, false, true
+		}
+	}
+	switch t.Kind {
+	case token.Equal, token.NotEqual, token.Less, token.LessEqual, token.Greater, token.GreaterEqual:
+		return 60, false, true
+	case token.Ampersand:
+		return 65, false, true
+	case token.Plus, token.Minus:
+		return 70, false, true
+	case token.Star, token.Slash, token.Backslash:
+		return 75, false, true
+	case token.Caret:
+		return 90, true, true
+	default:
+		return 0, false, false
+	}
+}
+
+func (p *Parser) peek() token.Token { return p.peekN(0) }
+func (p *Parser) peekN(n int) token.Token {
+	i := p.current + n
+	if i >= len(p.tokens) {
+		return p.tokens[len(p.tokens)-1]
+	}
+	return p.tokens[i]
+}
+func (p *Parser) advance() token.Token {
+	t := p.peek()
+	if p.current < len(p.tokens)-1 {
+		p.current++
+	}
+	return t
+}
+func (p *Parser) errorAt(t token.Token, code, message string) {
+	p.diagnostics = append(p.diagnostics, source.Diagnostic{
+		Code: code, Severity: source.SeverityError,
+		Message: fmt.Sprintf("%s (found %q)", message, t.Lexeme), Span: t.Span,
+	})
+}
