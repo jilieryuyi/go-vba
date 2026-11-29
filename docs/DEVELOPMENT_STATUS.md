@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P2 — 语义分析与执行骨架（进行中） |
-| 总体完成度 | 工程基础已建立；Lexer 部分实现；表达式 Parser、语句 Parser 初始子集及过程声明 Parser 初始子集已提交；Do...Loop 解析已提交并待 CI 验证 |
+| 总体完成度 | 工程基础已建立；Lexer 部分实现；表达式 Parser、语句 Parser 初始子集及过程声明 Parser 初始子集已提交；Do...Loop 解析及 P1-07 已通过 CI 验证 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 表达式 Parser 初始子集已实现；语句解析支持赋值、表达式语句、If、For/For Each、Do...Loop、标签、GoTo；新增 Sub/Function/Property、Enum、Type、Declare 外部过程和 Event 声明解析、变量/常量声明和模块级解析入口 |
@@ -26,7 +26,7 @@
 |---|---|---|
 | P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
 | P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
-| P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 作用域与名称解析持续完善；P2-03 已具备模块 Option 配置、内置名称注册和项目级 Option Explicit 诊断入口 |
+| P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 作用域与名称解析持续完善；P2-03 已具备模块 Option 配置、内置名称注册和项目级 Option Explicit 诊断入口；P2-02 新增 Property 访问器访问级别一致性检查（SEM010） |
 | P3 值系统与类型语义 | 未开始 | 无 Variant 运行时 |
 | P4 过程、控制流与错误处理 | 未开始 | 无实现 |
 | P5 类与对象语义 | 未开始 | 无实现 |
@@ -477,3 +477,13 @@
 - 验证：最终代码/测试提交 `d3e184bd5de7b5cb74b647e9de09c25b6bdd8f0b` 对应 GitHub Actions run `46324117236`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 参考：Microsoft Learn — [Understanding scope and visibility](https://learn.microsoft.com/en-us/office/vba/language/concepts/getting-started/understanding-scope-and-visibility)、[Friend keyword](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/friend-keyword)、[Const statement](https://learn.microsoft.com/en-us/office/vba/Language/Reference/User-Interface-Help/const-statement)。
 - 边界：事件过程自动生成的 Private 规则尚不能仅凭当前 AST 的过程名可靠识别；Option Private Module 对跨项目可见性的影响、引用项目访问控制、属性 Get/Let/Set 访问级别一致性仍未实现。Enum/UDT 等其他声明类别的边界还需用更多 VBA 参考行为样例校验，不宣称全部访问修饰符语义已经完成。
+
+
+### 2026-11-30 — P2-02 Property 访问器访问级别一致性
+- 新增 `SEM010`：同名 Property Get/Let/Set 访问器必须使用一致的有效访问级别。
+- 默认访问级别先通过 `EffectiveAccess` 归一化，因此未显式修饰与显式 Public 的组合不会产生误报；Private/Public 混用会报告诊断。
+- 新增测试覆盖访问级别冲突、默认 Public 与显式 Public 等价，以及不同属性名称互不影响。
+- 修改文件：`internal/semantic/access.go`、`internal/semantic/access_test.go`。
+- 提交：`5757c63`（实现）、`b55ac10`（测试）。
+- 验证状态：已提交 GitHub；本记录写入时尚未取得对应 Actions 结果。不得将本轮测试标记为通过。
+- 下一步：检查 CI；继续补齐 Option Private Module、引用项目可见性与跨模块绑定，然后评估 P2-03 的 Compare/Base 与运行时接入边界。
