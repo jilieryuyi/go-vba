@@ -53,6 +53,7 @@ func (p *Parser) parseAttributeDeclaration() *ast.Attribute {
 	}
 	return &ast.Attribute{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
-		Name: fullName, Value: value,
+		Name:     fullName,
+		Value:    value,
 	}
 }
