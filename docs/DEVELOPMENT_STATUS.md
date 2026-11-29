@@ -10,7 +10,7 @@
 | 总体完成度 | 工程基础已建立；Lexer 部分实现；表达式 Parser、语句 Parser 初始子集及过程声明 Parser 初始子集已提交 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
-| Parser / AST | 表达式 Parser 初始子集已实现；语句解析支持赋值、表达式语句、If、标签、GoTo；新增 Sub/Function/Property 声明解析 |
+| Parser / AST | 表达式 Parser 初始子集已实现；语句解析支持赋值、表达式语句、If、标签、GoTo；新增 Sub/Function/Property 声明解析、变量/常量声明和模块级解析入口 |
 | Semantic Analyzer | 未开始 |
 | Interpreter | 未开始 |
 | VBA Runtime / Variant | 未开始 |
@@ -25,7 +25,7 @@
 | 工作包 | 状态 | 说明 |
 |---|---|---|
 | P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
-| P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句与过程声明解析初始子集已提交；P1-07 未开始 |
+| P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量声明初始子集已提交；P1-07 未开始 |
 | P2 语义分析与执行骨架 | 未开始 | 无执行器实现 |
 | P3 值系统与类型语义 | 未开始 | 无 Variant 运行时 |
 | P4 过程、控制流与错误处理 | 未开始 | 无实现 |
@@ -123,3 +123,14 @@
 - 测试：Sub、Function 参数/返回类型、Property Get/Let/Set 和不匹配结束标记。
 - 验证：代码已提交；GitHub commit status 未返回检查项，PR workflow 查询亦未返回关联运行；当前未能在本地工作树执行 gofmt/go test/go vet，因此测试状态为待验证。
 - 后续：先获取 CI 结果并修复问题，再补充 Property Let/Set 与参数约束测试，继续实现模块声明和局部变量声明。
+
+
+### 2026-11-29 — P1-06 模块与变量/常量声明解析
+- 交付：新增 `internal/parser/declarations.go`、`declarations_test.go`、`module.go`、`module_test.go`；扩展 `ast.ProcedureDeclaration.IsStatic`。
+- 能力：解析 Dim、多变量声明、访问修饰符变量声明、Static 局部变量、WithEvents 标记、As 类型、数组上下界、Const；新增 `ParseModule(name, kind)` 汇总 Option、模块声明和过程声明。
+- 过程扩展：支持 Static Sub/Function 修饰符并在 AST 中保留标记。
+- 模块恢复：遇到未知模块级内容时产生诊断，并尝试按行同步。
+- 测试新增：变量多声明、WithEvents、Static 变量、数组维度、Const、模块 Option/声明/过程集成、Static Function、模块错误恢复。
+- 验证：GitHub connector 已确认文件和提交写入；尚未取得本轮 Go CI 检查结果，未声称 go test/go vet 通过。
+- 限制：Attribute、Enum、Type、Declare、Event 等模块声明尚未解析；Option 语义验证、完整数组声明规则及模块/过程声明顺序约束待补充。
+- 下一步：取得并执行 CI 验证，修复编译/格式问题；继续完善 Enum/Type/Declare/Event 与 Option 规则，再实现 For/Do/Select/With 控制流。
