@@ -1,0 +1,149 @@
+// Package project organizes parsed VBA modules into project-level containers.
+// It deliberately does not perform semantic name resolution or runtime execution.
+package project
+
+import (
+	"errors"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+)
+
+var (
+	ErrEmptyProjectName    = errors.New("project name is empty")
+	ErrNilModule            = errors.New("module syntax is nil")
+	ErrEmptyModuleName      = errors.New("module name is empty")
+	ErrDuplicateModule      = errors.New("module name already exists in project")
+	ErrEmptyReferenceName   = errors.New("reference name is empty")
+	ErrDuplicateReference   = errors.New("reference name already exists in project")
+)
+
+// Project is the compilation unit containing VBA modules and project references.
+type Project struct {
+	Name       string
+	Modules    []*Module
+	References []Reference
+}
+
+// Module is a project-owned view over a parsed AST module.
+type Module struct {
+	Name       string
+	Kind       ast.ModuleKind
+	SourcePath string
+	Syntax     *ast.Module
+	Procedures []*Procedure
+	Class      *Class
+}
+
+// Procedure indexes a procedure declaration without copying its syntax tree.
+type Procedure struct {
+	Name        string
+	Kind        ast.ProcedureKind
+	Declaration *ast.ProcedureDeclaration
+	Module      *Module
+}
+
+// Class is a view of a class-like module. Standard modules do not produce one.
+type Class struct {
+	Name      string
+	Kind      ast.ModuleKind
+	Module    *Module
+	Procedures []*Procedure
+}
+
+// Reference describes an external VBA project or type-library reference.
+type Reference struct {
+	Name     string
+	Path     string
+	GUID     string
+	IsBuiltIn bool
+}
+
+// New creates an empty project with a stable, non-empty name.
+func New(name string) (*Project, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, ErrEmptyProjectName
+	}
+	return &Project{Name: name}, nil
+}
+
+// AddModule adds parsed module syntax and indexes its procedure declarations.
+func (p *Project) AddModule(syntax *ast.Module, sourcePath string) (*Module, error) {
+	if syntax == nil {
+		return nil, ErrNilModule
+	}
+	name := strings.TrimSpace(syntax.Name)
+	if name == "" {
+		return nil, ErrEmptyModuleName
+	}
+	if _, exists := p.FindModule(name); exists {
+		return nil, ErrDuplicateModule
+	}
+
+	module := &Module{
+		Name:       name,
+		Kind:       syntax.Kind,
+		SourcePath: sourcePath,
+		Syntax:     syntax,
+	}
+	for _, declaration := range syntax.Declarations {
+		procedure, ok := declaration.(*ast.ProcedureDeclaration)
+		if !ok || procedure == nil {
+			continue
+		}
+		module.Procedures = append(module.Procedures, &Procedure{
+			Name:        procedure.Name,
+			Kind:        procedure.Kind,
+			Declaration: procedure,
+			Module:      module,
+		})
+	}
+	if syntax.Kind != ast.StandardModule {
+		module.Class = &Class{
+			Name:       name,
+			Kind:       syntax.Kind,
+			Module:     module,
+			Procedures: module.Procedures,
+		}
+	}
+	p.Modules = append(p.Modules, module)
+	return module, nil
+}
+
+// FindModule resolves a module name using VBA's case-insensitive identifier rule.
+func (p *Project) FindModule(name string) (*Module, bool) {
+	for _, module := range p.Modules {
+		if module != nil && strings.EqualFold(module.Name, name) {
+			return module, true
+		}
+	}
+	return nil, false
+}
+
+// FindProcedures returns all declarations with the requested name. Multiple
+// entries are retained because Property Get/Let/Set accessors share a name.
+func (m *Module) FindProcedures(name string) []*Procedure {
+	var matches []*Procedure
+	for _, procedure := range m.Procedures {
+		if procedure != nil && strings.EqualFold(procedure.Name, name) {
+			matches = append(matches, procedure)
+		}
+	}
+	return matches
+}
+
+// AddReference adds an external project/type-library reference by its declared name.
+func (p *Project) AddReference(reference Reference) error {
+	reference.Name = strings.TrimSpace(reference.Name)
+	if reference.Name == "" {
+		return ErrEmptyReferenceName
+	}
+	for _, existing := range p.References {
+		if strings.EqualFold(existing.Name, reference.Name) {
+			return ErrDuplicateReference
+		}
+	}
+	p.References = append(p.References, reference)
+	return nil
+}
