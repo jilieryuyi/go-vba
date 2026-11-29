@@ -122,4 +122,9 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 
 ## 13. 语句引用收集边界
 
-`ResolveStatements` 递归收集当前 AST 已支持语句中的词法引用。循环变量、ReDim/Erase 名称被记录为待解析引用，不在此阶段隐式声明。With 的首层隐式成员 Receiver 为 nil，因此不会被误判为局部标识符；宿主成员解析仍在对象语义层完成。由于过程体内局部声明语法尚未完整进入 AST，当前过程作用域的符号集合仅包含已建模的参数和上层声明。
+`ResolveStatements` 递归收集当前 AST 已支持语句中的词法引用。循环变量、ReDim/Erase 名称被记录为待解析引用，不在此阶段隐式声明。With 的首层隐式成员 Receiver 为 nil，因此不会被误判为局部标识符；宿主成员解析仍在对象语义层完成。过程体内 Dim/Static/Const 现通过 LocalDeclarationStatement 进入 AST；语义构建器递归扫描控制流语句，将局部变量和常量登记到 ProcedureScope。Static 生命周期、声明位置限制、访问修饰符约束及 Option Explicit 诊断尚未实现。
+
+
+## 14. 过程局部声明建模
+
+过程体中的 `Dim`、`Static` 与 `Const` 由 `ast.LocalDeclarationStatement` 承载，其内部复用模块声明节点，以避免复制变量/常量声明的数据模型。语义阶段递归遍历过程体及嵌套控制流，将局部变量和常量注册到同一个 ProcedureScope；VBA 的过程局部声明不因其语法位置位于 If 或循环块内而形成独立词法作用域。该实现只建立静态符号索引，不代表 Static 变量的跨调用存储生命周期已经实现。
