@@ -67,6 +67,8 @@ func (p *Parser) parseStatement() ast.Statement {
 	}
 	if t.Kind == token.Keyword {
 		switch strings.ToLower(t.Lexeme) {
+		case "dim", "static", "const":
+			return p.parseLocalDeclarationStatement()
 		case "if":
 			return p.parseIfStatement()
 		case "for":
@@ -90,6 +92,21 @@ func (p *Parser) parseStatement() ast.Statement {
 		}
 	}
 	return p.parseSimpleStatement()
+}
+
+
+// parseLocalDeclarationStatement parses procedure-local Dim, Static, and Const
+// declarations and preserves them as statement nodes in the procedure body.
+func (p *Parser) parseLocalDeclarationStatement() ast.Statement {
+	start := p.peek()
+	declaration := p.parseDeclaration()
+	if declaration == nil {
+		return nil
+	}
+	return &ast.LocalDeclarationStatement{
+		NodeBase:    ast.NodeBase{Span: declaration.GetSpan()},
+		Declaration: declaration,
+	}
 }
 
 func (p *Parser) parseIfStatement() ast.Statement {
