@@ -38,6 +38,14 @@ func (p *Parser) parseStatementList(stop map[string]bool) []ast.Statement {
 
 func (p *Parser) parseStatement() ast.Statement {
 	t := p.peek()
+	// A leading dot is only valid inside a With block. Consume the entire
+	// malformed statement so its member name cannot be misread as a new
+	// standalone assignment (for example, ".Name = value").
+	if t.Kind == token.Dot && p.withDepth == 0 {
+		p.errorAt(t, "PAR141", "leading-dot member reference is only valid inside With")
+		p.synchronizeStatement()
+		return nil
+	}
 	if t.Kind == token.Comment {
 		p.advance()
 		return nil
@@ -481,6 +489,14 @@ func (p *Parser) parseSimpleStatement() ast.Statement {
 	return &ast.ExpressionStatement{
 		NodeBase:   ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: target.GetSpan().End}},
 		Expression: target,
+	}
+}
+
+// synchronizeStatement advances to the next statement boundary without
+// consuming it, allowing the outer statement loop to resume normally.
+func (p *Parser) synchronizeStatement() {
+	for p.peek().Kind != token.EOF && p.peek().Kind != token.Newline && p.peek().Kind != token.Colon {
+		p.advance()
 	}
 }
 
