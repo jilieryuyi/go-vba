@@ -19,6 +19,7 @@ func (p *Parser) ParseProcedureDeclaration() (*ast.ProcedureDeclaration, []sourc
 func (p *Parser) parseProcedureDeclaration() *ast.ProcedureDeclaration {
 	start := p.peek()
 	access := ast.DefaultAccess
+	isStatic := false
 	switch strings.ToLower(start.Lexeme) {
 	case "public":
 		access = ast.PublicAccess
@@ -31,6 +32,10 @@ func (p *Parser) parseProcedureDeclaration() *ast.ProcedureDeclaration {
 		p.advance()
 	case "global":
 		access = ast.GlobalAccess
+		p.advance()
+	}
+	if strings.EqualFold(p.peek().Lexeme, "static") {
+		isStatic = true
 		p.advance()
 	}
 
@@ -71,7 +76,7 @@ func (p *Parser) parseProcedureDeclaration() *ast.ProcedureDeclaration {
 	}
 	p.advance()
 
-	proc := &ast.ProcedureDeclaration{Access: access, Kind: kind, Name: name.Lexeme}
+	proc := &ast.ProcedureDeclaration{Access: access, IsStatic: isStatic, Kind: kind, Name: name.Lexeme}
 	if p.peek().Kind == token.LeftParen {
 		proc.Parameters = p.parseParameterList()
 	}
