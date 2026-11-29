@@ -56,20 +56,31 @@ func TestModuleReportsUnexpectedDeclarationToken(t *testing.T) {
 	}
 }
 
-
 func TestParseProcedureLocalDeclarations(t *testing.T) {
 	src := "Sub Work()\nDim count As Long, name As String\nStatic calls As Long\nConst Limit As Long = 10\ncount = count + 1\nEnd Sub"
 	tokens, lexDiags := lexer.New(src).Scan()
-	if len(lexDiags) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiags) }
+	if len(lexDiags) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiags)
+	}
 	proc, diags := New(tokens).ParseProcedureDeclaration()
-	if len(diags) != 0 { t.Fatalf("parser diagnostics: %+v", diags) }
-	if proc == nil || len(proc.Body) != 4 { t.Fatalf("procedure body = %#v", proc) }
+	if len(diags) != 0 {
+		t.Fatalf("parser diagnostics: %+v", diags)
+	}
+	if proc == nil || len(proc.Body) != 4 {
+		t.Fatalf("procedure body = %#v", proc)
+	}
 	first, ok := proc.Body[0].(*ast.LocalDeclarationStatement)
-	if !ok { t.Fatalf("first body node = %T, want local declaration", proc.Body[0]) }
+	if !ok {
+		t.Fatalf("first body node = %T, want local declaration", proc.Body[0])
+	}
 	vars, ok := first.Declaration.(*ast.VariableDeclaration)
-	if !ok || len(vars.Variables) != 2 { t.Fatalf("Dim declaration = %#v", first.Declaration) }
+	if !ok || len(vars.Variables) != 2 {
+		t.Fatalf("Dim declaration = %#v", first.Declaration)
+	}
 	second := proc.Body[1].(*ast.LocalDeclarationStatement).Declaration.(*ast.VariableDeclaration)
-	if !second.IsStatic || second.Variables[0].Name != "calls" { t.Fatalf("Static declaration = %#v", second) }
+	if !second.IsStatic || second.Variables[0].Name != "calls" {
+		t.Fatalf("Static declaration = %#v", second)
+	}
 	third := proc.Body[2].(*ast.LocalDeclarationStatement).Declaration.(*ast.ConstantDeclaration)
 	if third.Name != "Limit" { t.Fatalf("Const declaration = %#v", third) }
 }
