@@ -1,8 +1,6 @@
 package semantic
 
 import (
-	"strings"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/source"
 )
@@ -67,6 +65,7 @@ func DiagnoseDeclarationAccess(module *ast.Module) []source.Diagnostic {
 	propertySpans := make(map[string]source.Span)
 	propertySeen := make(map[string]bool)
 	propertyMismatch := make(map[string]bool)
+	propertyOrder := make([]string, 0)
 
 	for _, declaration := range module.Declarations {
 		if declaration == nil {
@@ -103,6 +102,7 @@ func DiagnoseDeclarationAccess(module *ast.Module) []source.Diagnostic {
 		effective := EffectiveAccess(module.Kind, procedure)
 		if !propertySeen[key] {
 			propertySeen[key] = true
+			propertyOrder = append(propertyOrder, key)
 			propertyAccess[key] = effective
 			propertySpans[key] = procedure.GetSpan()
 			continue
@@ -111,8 +111,8 @@ func DiagnoseDeclarationAccess(module *ast.Module) []source.Diagnostic {
 			propertyMismatch[key] = true
 		}
 	}
-	for name, mismatch := range propertyMismatch {
-		if mismatch {
+	for _, name := range propertyOrder {
+		if propertyMismatch[name] {
 			diagnostics = append(diagnostics, source.Diagnostic{
 				Code:     "SEM010",
 				Severity: source.SeverityError,
