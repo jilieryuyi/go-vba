@@ -442,3 +442,13 @@
 - 限制：此 API 假设上游已确定接收者类类型；尚未实现对象表达式类型推导、完整访问修饰符合法性诊断、DefaultAccess 语言默认规则、跨项目引用可见性和 Property 访问器组一致性检查。
 - 验证：代码和测试已提交 GitHub；最终提交 `79b063e127703d89a8619dcc08aa02b08af4fd54` 的 GitHub Actions run `46317542693` 已通过 gofmt、`go test ./...`、`go vet ./...`。
 - 下一步：根据 CI 结果修复问题；随后实现 Option Explicit/Compare/Base 的模块选项语义，并在符号解析完成后建立未声明标识符诊断。
+
+
+### 2026-11-30 — P2-03 模块 Option 语义初始实现（进行中）
+- 新增 `internal/semantic/options.go`：`ModuleOptions` 保存 Explicit、Compare 和 Base；未显式声明时采用 VBA 模块默认值（Explicit Off、Binary 比较、Base 0）。
+- 新增 `AnalyzeModuleOptions`：解析并验证 Option Explicit、Option Compare Binary/Text/Database、Option Base 0/1；选项名称不区分大小写；重复选项、未知选项、缺失/非法值产生带源码范围的 SEM 诊断。
+- 新增 `AnalyzeProjectOptions`：按模块分别计算选项，避免将模块级设置错误地提升为项目全局设置。
+- 语义边界：Database 比较模式只保留为配置枚举，实际排序/区域规则交由宿主提供；尚未接入字符串比较执行路径和数组分配器；Option Explicit 尚未驱动未声明标识符诊断。
+- 测试：覆盖默认值、Explicit、Compare 三种模式、Base 0/1、大小写不敏感、重复/未知/非法选项、模块间设置隔离及诊断结构。
+- 验证：模块选项实现和测试已提交；CI 曾发现整数解析的 Go 类型不匹配，已修复，最终验证结果待最新 Actions 完成后登记。
+- 下一步：将模块选项接入项目语义上下文；基于现有 ResolveExpression/ResolveStatements 引用收集实现 Option Explicit 未声明名称诊断，并排除 With 隐式成员、对象成员、内置符号等误报。
