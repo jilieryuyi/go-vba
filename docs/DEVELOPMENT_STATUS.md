@@ -40,7 +40,7 @@
 - 新增：`internal/parser/statements.go`、`internal/parser/statements_test.go`。
 - 已实现：赋值语句（含 Let/Set 前缀）、表达式语句、单行 If、块 If/ElseIf/Else/End If、数字或标识符标签、GoTo、Exit Sub/Function/Property/For/Do。
 - 测试：赋值与表达式语句、块 If/Else、单行 If、标签与 GoTo；验证块 If 分支源码 Span。
-- 未实现：Sub/Function/Property 声明、参数和局部变量声明、模块声明区、For/For Each/Do/While/Select Case、With、错误处理语句、过程级无括号调用、完整语法错误恢复。
+- 未实现：For/For Each/Do/While/Select Case、With、错误处理语句、过程级无括号调用、完整语法错误恢复。
 - 兼容性限制：当前为可运行的初始语法子集，不代表 VBA7 语法完整兼容；调用语法和语义歧义仍需后续处理。
 
 ### P1-06 — 过程声明解析（初始子集）
@@ -48,7 +48,7 @@
 - 新增：`internal/parser/procedures.go`、`internal/parser/procedures_test.go`。
 - 已实现：Public/Private/Friend/Global/默认访问级别的 Sub、Function、Property Get/Let/Set 声明识别；参数列表中的 ByVal、ByRef、Optional、ParamArray、As 类型和默认值；Function/Property Get 返回类型；过程主体语句收集及 End Sub/Function/Property 终止符检查。
 - 测试：Sub 声明、Function 参数和返回类型、Property Get、错误的过程结束标记。
-- 限制：过程声明入口目前独立为 `ParseProcedureDeclaration`，尚未集成完整 Module Parser；参数数组边界、Optional/ParamArray 约束、外部声明和完整 VBA 语法仍未覆盖。Property Let/Set 解析路径及对应测试已补充；仍需验证参数约束和完整语法边界。
+- 限制：过程声明入口可独立调用，也已集成至初始 Module Parser；参数数组边界、Optional/ParamArray 约束、外部声明和完整 VBA 语法仍未覆盖。Property Let/Set 解析路径及对应测试已补充；仍需验证参数约束和完整语法边界。
 
 ### P1-05 — 表达式解析初始子集
 - 状态：部分完成
@@ -68,8 +68,8 @@
 
 - 既有提交：GitHub Actions run `46272905452` 对表达式 Parser 相关提交执行 gofmt、go test ./...、go vet ./...，全部通过。
 - 本轮新增提交：语句 Parser 与测试已写入仓库；新增 Go 文件已执行 gofmt 格式化。
-- 本轮 Parser 代码与测试最后一次更新提交：`eef72e4dedebedcde9350cc0cc090fc4b80ce50a`。状态文档和 README 另有后续提交。
-- 最新提交的 GitHub commit status 查询暂未返回检查项；因此本轮新增代码尚不能记为 CI 已通过。
+- 本轮 Parser 代码与测试最后一次更新提交：`3e9b29342cf4d6a5512cea465e7f63165559e158`。
+- GitHub Actions run `46274649845` 对提交 `3e9b29342cf4d6a5512cea465e7f63165559e158` 执行 gofmt、go test ./...、go vet ./...，全部通过。此前发现并修复了 procedures.go 格式问题及模块错误恢复跳过下一行的问题。
 - 当前执行环境未提供该仓库的本地工作树，不能声称已在本地执行 Go 测试。
 
 ## 5. 下一步执行顺序
@@ -134,3 +134,10 @@
 - 验证：GitHub connector 已确认文件和提交写入；尚未取得本轮 Go CI 检查结果，未声称 go test/go vet 通过。
 - 限制：Attribute、Enum、Type、Declare、Event 等模块声明尚未解析；Option 语义验证、完整数组声明规则及模块/过程声明顺序约束待补充。
 - 下一步：取得并执行 CI 验证，修复编译/格式问题；继续完善 Enum/Type/Declare/Event 与 Option 规则，再实现 For/Do/Select/With 控制流。
+
+
+### CI 验证补充 — 2026-11-29
+- 首次 CI 暴露 `internal/parser/procedures.go` 未通过 gofmt；已按 gofmt 规范修正。
+- 随后的测试发现模块错误恢复会吞掉下一行的第一个合法声明；已调整同步策略，保留换行供模块主循环消费。
+- 最终 GitHub Actions run `46274649845`：格式检查、`go test ./...`、`go vet ./...` 全部成功。
+- 对应提交：`3e9b29342cf4d6a5512cea465e7f63165559e158`。
