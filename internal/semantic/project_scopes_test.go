@@ -245,7 +245,9 @@ func TestResolveUnqualifiedDetectsAmbiguousPublicMembers(t *testing.T) {
 	}
 	_, _ = model.AddModule(&ast.Module{Name: "Consumer", Kind: ast.StandardModule}, "")
 	scopes, err := BuildProjectScopes(model)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := scopes.ResolveUnqualified("Consumer", "mode"); !errors.Is(err, ErrAmbiguousName) {
 		t.Fatalf("ambiguous lookup error = %v", err)
 	}
