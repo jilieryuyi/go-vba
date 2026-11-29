@@ -1,0 +1,218 @@
+package parser
+
+import (
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/source"
+	"github.com/jilieryuyi/go-vba/internal/token"
+)
+
+// ParseProcedureDeclaration parses one Sub, Function, or Property procedure.
+// It is intentionally separate from ParseStatements because procedures are
+// module declarations, not executable statements.
+func (p *Parser) ParseProcedureDeclaration() (*ast.ProcedureDeclaration, []source.Diagnostic) {
+	proc := p.parseProcedureDeclaration()
+	return proc, append([]source.Diagnostic(nil), p.diagnostics...)
+}
+
+func (p *Parser) parseProcedureDeclaration() *ast.ProcedureDeclaration {
+	start := p.peek()
+	access := ast.DefaultAccess
+	switch strings.ToLower(start.Lexeme) {
+	case "public":
+		access = ast.PublicAccess
+		p.advance()
+	case "private":
+		access = ast.PrivateAccess
+		p.advance()
+	case "friend":
+		access = ast.FriendAccess
+		p.advance()
+	case "global":
+		access = ast.GlobalAccess
+		p.advance()
+	}
+
+	kindToken := p.peek()
+	var kind ast.ProcedureKind
+	switch strings.ToLower(kindToken.Lexeme) {
+	case "sub":
+		kind = ast.SubProcedure
+	case "function":
+		kind = ast.FunctionProcedure
+	case "property":
+		p.advance()
+		switch strings.ToLower(p.peek().Lexeme) {
+		case "get":
+			kind = ast.PropertyGetProcedure
+		case "let":
+			kind = ast.PropertyLetProcedure
+		case "set":
+			kind = ast.PropertySetProcedure
+		default:
+			p.errorAt(p.peek(), "PAR201", "expected Get, Let, or Set after Property")
+			return nil
+		}
+		kindToken = p.advance()
+	default:
+		p.errorAt(kindToken, "PAR200", "expected Sub, Function, or Property procedure")
+		return nil
+	}
+	if kindToken.Lexeme != "Property" && !strings.EqualFold(kindToken.Lexeme, "Get") &&
+		!strings.EqualFold(kindToken.Lexeme, "Let") && !strings.EqualFold(kindToken.Lexeme, "Set") {
+		p.advance()
+	}
+
+	name := p.peek()
+	if name.Kind != token.Identifier {
+		p.errorAt(name, "PAR202", "expected procedure name")
+		return nil
+	}
+	p.advance()
+
+	proc := &ast.ProcedureDeclaration{Access: access, Kind: kind, Name: name.Lexeme}
+	if p.peek().Kind == token.LeftParen {
+		proc.Parameters = p.parseParameterList()
+	}
+	if p.matchKeyword("as") {
+		proc.ReturnType = p.parseTypeReference()
+	}
+
+	p.skipSeparators()
+	body := p.parseStatementList(map[string]bool{"end": true})
+	proc.Body = body
+	if !p.matchKeyword("end") {
+		p.errorAt(p.peek(), "PAR203", "expected End followed by procedure kind")
+	} else {
+		endKind := p.peek()
+		if !p.matchKeyword(procedureEndKeyword(kind)) {
+			p.errorAt(endKind, "PAR204", "procedure terminator does not match declaration")
+		}
+	}
+	end := name.Span.End
+	if p.current > 0 {
+		end = p.tokens[p.current-1].Span.End
+	}
+	proc.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
+	return proc
+}
+
+func procedureEndKeyword(kind ast.ProcedureKind) string {
+	switch kind {
+	case ast.SubProcedure:
+		return "sub"
+	case ast.FunctionProcedure:
+		return "function"
+	case ast.PropertyGetProcedure:
+		return "property"
+	case ast.PropertyLetProcedure:
+		return "property"
+	case ast.PropertySetProcedure:
+		return "property"
+	default:
+		return ""
+	}
+}
+
+func (p *Parser) parseParameterList() []*ast.Parameter {
+	p.advance() // (
+	var params []*ast.Parameter
+	if p.peek().Kind == token.RightParen {
+		p.advance()
+		return params
+	}
+	for p.peek().Kind != token.EOF {
+		start := p.peek()
+		param := &ast.Parameter{Passing: ast.ByRef}
+		for {
+			switch strings.ToLower(p.peek().Lexeme) {
+			case "optional":
+				param.Optional = true
+				p.advance()
+			case "byval":
+				param.Passing = ast.ByVal
+				p.advance()
+			case "byref":
+				param.Passing = ast.ByRef
+				p.advance()
+			case "paramarray":
+				param.ParamArray = true
+				param.Passing = ast.ByVal
+				p.advance()
+			default:
+				goto modifiersDone
+			}
+		}
+	modifiersDone:
+		name := p.peek()
+		if name.Kind != token.Identifier {
+			p.errorAt(name, "PAR205", "expected parameter name")
+			return params
+		}
+		param.Name = name.Lexeme
+		p.advance()
+		if p.peek().Kind == token.LeftParen {
+			param.Dimensions = p.parseEmptyArrayDimensions()
+		}
+		if p.matchKeyword("as") {
+			param.Type = p.parseTypeReference()
+		}
+		if p.peek().Kind == token.Equal {
+			p.advance()
+			param.Default = p.parse(0)
+			if param.Default == nil {
+				p.errorAt(p.peek(), "PAR206", "expected optional parameter default value")
+				return params
+			}
+		}
+		end := name.Span.End
+		if param.Default != nil {
+			end = param.Default.GetSpan().End
+		} else if param.Type != nil {
+			end = param.Type.GetSpan().End
+		}
+		param.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
+		params = append(params, param)
+		if p.peek().Kind != token.Comma {
+			break
+		}
+		p.advance()
+	}
+	if p.peek().Kind != token.RightParen {
+		p.errorAt(p.peek(), "PAR207", "expected closing parenthesis after parameters")
+		return params
+	}
+	p.advance()
+	return params
+}
+
+func (p *Parser) parseTypeReference() *ast.TypeReference {
+	t := p.peek()
+	if t.Kind != token.Identifier && t.Kind != token.Keyword {
+		p.errorAt(t, "PAR208", "expected type name after As")
+		return nil
+	}
+	p.advance()
+	name := t.Lexeme
+	return &ast.TypeReference{
+		NodeBase: ast.NodeBase{Span: t.Span},
+		Name: name,
+		IsObject: strings.EqualFold(name, "object"),
+		IsVariant: strings.EqualFold(name, "variant"),
+	}
+}
+
+func (p *Parser) parseEmptyArrayDimensions() []*ast.ArrayBound {
+	p.advance()
+	if p.peek().Kind != token.RightParen {
+		p.errorAt(p.peek(), "PAR209", "only empty parameter array suffix is supported here")
+		for p.peek().Kind != token.RightParen && p.peek().Kind != token.EOF {
+			p.advance()
+		}
+	}
+	if p.peek().Kind == token.RightParen {
+		p.advance()
+	}
+	return nil
+}
