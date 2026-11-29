@@ -1,0 +1,69 @@
+package semantic
+
+import (
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+)
+
+// RegisterVBABuiltins installs the language-level names known to the current
+// front end. It deliberately does not claim to implement these functions;
+// runtime registration and host-provided type libraries remain separate.
+func RegisterVBABuiltins(scope *Scope) {
+	if scope == nil {
+		return
+	}
+	for _, name := range vbaBuiltinTypes {
+		_ = scope.Declare(&Symbol{Name: name, Kind: BuiltinSymbol})
+	}
+	for _, name := range vbaBuiltinConstants {
+		_ = scope.Declare(&Symbol{Name: name, Kind: BuiltinSymbol})
+	}
+	for _, name := range vbaBuiltinFunctions {
+		_ = scope.Declare(&Symbol{Name: name, Kind: BuiltinSymbol})
+	}
+}
+
+var vbaBuiltinTypes = []string{
+	"Boolean", "Byte", "Currency", "Date", "Decimal", "Double", "Integer",
+	"Long", "LongLong", "LongPtr", "Object", "Single", "String", "Variant",
+	"Collection", "ErrObject",
+}
+
+var vbaBuiltinConstants = []string{
+	"Empty", "Null", "Nothing", "True", "False", "vbCr", "vbCrLf", "vbLf",
+	"vbTab", "vbNullString", "vbBinaryCompare", "vbTextCompare",
+}
+
+var vbaBuiltinFunctions = []string{
+	"Abs", "Array", "Asc", "AscB", "AscW", "Atn", "CBool", "CByte",
+	"CCur", "CDate", "CDbl", "CDec", "CInt", "CLng", "CLngLng",
+	"CLngPtr", "CSng", "CStr", "Choose", "Chr", "ChrB", "ChrW",
+	"Cos", "CreateObject", "Date", "DateAdd", "DateDiff", "DatePart",
+	"DateSerial", "DateValue", "Day", "Environ", "EOF", "Error",
+	"Exp", "Fix", "Format", "GetAllSettings", "GetAttr", "Hex",
+	"Hour", "IIf", "InStr", "InStrRev", "Int", "IsArray", "IsDate",
+	"IsEmpty", "IsError", "IsMissing", "IsNull", "IsNumeric",
+	"IsObject", "Join", "LBound", "LCase", "Left", "Len", "LenB",
+	"Loc", "LOF", "Log", "LTrim", "Mid", "Minute", "Month",
+	"MonthName", "MsgBox", "Now", "Oct", "Replace", "RGB", "Right",
+	"Rnd", "Round", "RTrim", "Second", "Seek", "Sgn", "Sin", "Space",
+	"Split", "Sqr", "Str", "StrComp", "String", "Tan", "Time",
+	"Timer", "TimeSerial", "TimeValue", "Trim", "TypeName", "UBound",
+	"UCase", "Val", "VarType", "Weekday", "Year",
+}
+
+// IsVBABuiltin reports whether a name is in the conservative built-in catalog.
+func IsVBABuiltin(name string) bool {
+	key := strings.ToLower(strings.TrimSpace(name))
+	for _, group := range [][]string{vbaBuiltinTypes, vbaBuiltinConstants, vbaBuiltinFunctions} {
+		for _, candidate := range group {
+			if key == strings.ToLower(candidate) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+var _ ast.Node
