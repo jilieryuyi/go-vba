@@ -262,9 +262,12 @@ func (p *Parser) parseForStatement() ast.Statement {
 func (p *Parser) parseDoStatement() ast.Statement {
 	start := p.advance()
 	var preCondition ast.Expression
+	preUntil := false
+	postUntil := false
 	until := false
 	if p.matchKeyword("while") || p.matchKeyword("until") {
 		until = strings.EqualFold(p.tokens[p.current-1].Lexeme, "until")
+		preUntil = until
 		preCondition = p.parse(0)
 		if preCondition == nil {
 			p.errorAt(p.peek(), "PAR124", "expected condition after Do While/Until")
@@ -277,12 +280,13 @@ func (p *Parser) parseDoStatement() ast.Statement {
 		p.errorAt(p.peek(), "PAR125", "expected Loop to terminate Do block")
 		return &ast.DoStatement{
 			NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: lastStatementEnd(start.Span.End, body)}},
-			PreCondition: preCondition, Until: until, Body: body,
+			PreCondition: preCondition, PreUntil: preUntil, Until: until, Body: body,
 		}
 	}
 	var postCondition ast.Expression
 	if p.matchKeyword("while") || p.matchKeyword("until") {
 		until = strings.EqualFold(p.tokens[p.current-1].Lexeme, "until")
+		postUntil = until
 		postCondition = p.parse(0)
 		if postCondition == nil {
 			p.errorAt(p.peek(), "PAR126", "expected condition after Loop While/Until")
@@ -291,7 +295,7 @@ func (p *Parser) parseDoStatement() ast.Statement {
 	end := p.tokens[p.current-1].Span.End
 	return &ast.DoStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
-		PreCondition: preCondition, PostCondition: postCondition, Until: until, Body: body,
+		PreCondition: preCondition, PostCondition: postCondition, PreUntil: preUntil, PostUntil: postUntil, Until: until, Body: body,
 	}
 }
 
