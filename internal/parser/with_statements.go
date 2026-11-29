@@ -40,7 +40,7 @@ func (p *Parser) parseWithStatement() ast.Statement {
 		return &ast.WithStatement{
 			NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: p.tokens[p.current-1].Span.End}},
 			Receiver: receiver,
-			Body: body,
+			Body:     body,
 		}
 	}
 	end := p.tokens[p.current-1].Span.End
