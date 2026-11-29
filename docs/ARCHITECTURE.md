@@ -103,3 +103,8 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 ## 9. 项目模型边界
 
 `internal/project` 位于源码 AST 与语义分析之间，负责聚合一个 VBA Project 内的模块、项目引用和模块级元数据。Project/Module/Procedure/Class 是 AST 的组织视图，不负责名称解析、作用域、变量存储或运行时对象身份。模块保留原始 `*ast.Module` 与源文件路径；过程条目引用 `*ast.ProcedureDeclaration`；Class 视图只从 Class/Document/Form 模块派生。语义符号表由后续 `internal/semantic` 层建立，不反向修改 AST。
+
+
+## 10. 语义符号层边界
+
+`internal/semantic` 管理符号声明和作用域，不修改 AST 节点，也不承载运行时值。名称键按 VBA 语言规则进行大小写不敏感规范化；作用域查找先查当前作用域，再沿父作用域向上查找。局部遮蔽由查找顺序体现；同一作用域的重复声明由 Declare 操作拒绝，Property Get/Let/Set 是受约束的同名访问器组。Project 层负责组织模块，Semantic 层负责把声明映射为符号并执行名称解析。
