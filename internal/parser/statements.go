@@ -94,7 +94,6 @@ func (p *Parser) parseStatement() ast.Statement {
 	return p.parseSimpleStatement()
 }
 
-
 // parseLocalDeclarationStatement parses procedure-local Dim, Static, and Const
 // declarations and preserves them as statement nodes in the procedure body.
 func (p *Parser) parseLocalDeclarationStatement() ast.Statement {
