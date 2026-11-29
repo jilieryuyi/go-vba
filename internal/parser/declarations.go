@@ -37,9 +37,12 @@ func (p *Parser) parseDeclaration() ast.Declaration {
 		isStatic = true
 		p.advance()
 	}
-	if strings.EqualFold(p.peek().Lexeme, "dim") || strings.EqualFold(p.peek().Lexeme, "redim") {
+	if strings.EqualFold(p.peek().Lexeme, "dim") {
 		p.advance()
 		return p.parseVariableDeclaration(start, access, isStatic)
+	}
+	if isStatic && !strings.EqualFold(p.peek().Lexeme, "sub") && !strings.EqualFold(p.peek().Lexeme, "function") {
+		return p.parseVariableDeclaration(start, access, true)
 	}
 	if strings.EqualFold(p.peek().Lexeme, "const") {
 		p.advance()
