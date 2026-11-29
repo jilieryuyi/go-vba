@@ -152,7 +152,7 @@ func TestClassModuleUsesClassScope(t *testing.T) {
 func TestBuildProjectScopesIndexesProcedureLocalDeclarations(t *testing.T) {
 	model, _ := project.New("Sample")
 	procedure := &ast.ProcedureDeclaration{
-		Name: "Work",
+		Name:       "Work",
 		Parameters: []*ast.Parameter{{Name: "input"}},
 		Body: []ast.Statement{
 			&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
@@ -194,7 +194,7 @@ func TestBuildProjectScopesIndexesProcedureLocalDeclarations(t *testing.T) {
 func TestBuildProjectScopesRejectsLocalParameterNameCollision(t *testing.T) {
 	model, _ := project.New("Sample")
 	procedure := &ast.ProcedureDeclaration{
-		Name: "Work",
+		Name:       "Work",
 		Parameters: []*ast.Parameter{{Name: "value"}},
 		Body: []ast.Statement{&ast.LocalDeclarationStatement{
 			Declaration: &ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "VALUE"}}},
