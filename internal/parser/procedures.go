@@ -56,12 +56,12 @@ func (p *Parser) parseProcedureDeclaration() *ast.ProcedureDeclaration {
 		case "set":
 			kind = ast.PropertySetProcedure
 		default:
-			p.errorAt(p.peek(), "PAR201", "expected Get, Let, or Set after Property")
+			p.errorAt(p.peek(), diagPAR201, "expected Get, Let, or Set after Property")
 			return nil
 		}
 		kindToken = p.advance()
 	default:
-		p.errorAt(kindToken, "PAR200", "expected Sub, Function, or Property procedure")
+		p.errorAt(kindToken, diagPAR200, "expected Sub, Function, or Property procedure")
 		return nil
 	}
 	if kindToken.Lexeme != "Property" && !strings.EqualFold(kindToken.Lexeme, "Get") &&
@@ -71,7 +71,7 @@ func (p *Parser) parseProcedureDeclaration() *ast.ProcedureDeclaration {
 
 	name := p.peek()
 	if name.Kind != token.Identifier {
-		p.errorAt(name, "PAR202", "expected procedure name")
+		p.errorAt(name, diagPAR202, "expected procedure name")
 		return nil
 	}
 	p.advance()
@@ -88,11 +88,11 @@ func (p *Parser) parseProcedureDeclaration() *ast.ProcedureDeclaration {
 	body := p.parseStatementList(map[string]bool{"end": true})
 	proc.Body = body
 	if !p.matchKeyword("end") {
-		p.errorAt(p.peek(), "PAR203", "expected End followed by procedure kind")
+		p.errorAt(p.peek(), diagPAR203, "expected End followed by procedure kind")
 	} else {
 		endKind := p.peek()
 		if !p.matchKeyword(procedureEndKeyword(kind)) {
-			p.errorAt(endKind, "PAR204", "procedure terminator does not match declaration")
+			p.errorAt(endKind, diagPAR204, "procedure terminator does not match declaration")
 		}
 	}
 	end := name.Span.End
@@ -152,7 +152,7 @@ func (p *Parser) parseParameterList() []*ast.Parameter {
 	modifiersDone:
 		name := p.peek()
 		if name.Kind != token.Identifier {
-			p.errorAt(name, "PAR205", "expected parameter name")
+			p.errorAt(name, diagPAR205, "expected parameter name")
 			return params
 		}
 		param.Name = name.Lexeme
@@ -167,7 +167,7 @@ func (p *Parser) parseParameterList() []*ast.Parameter {
 			p.advance()
 			param.Default = p.parse(0)
 			if param.Default == nil {
-				p.errorAt(p.peek(), "PAR206", "expected optional parameter default value")
+				p.errorAt(p.peek(), diagPAR206, "expected optional parameter default value")
 				return params
 			}
 		}
@@ -185,7 +185,7 @@ func (p *Parser) parseParameterList() []*ast.Parameter {
 		p.advance()
 	}
 	if p.peek().Kind != token.RightParen {
-		p.errorAt(p.peek(), "PAR207", "expected closing parenthesis after parameters")
+		p.errorAt(p.peek(), diagPAR207, "expected closing parenthesis after parameters")
 		return params
 	}
 	p.advance()
@@ -195,7 +195,7 @@ func (p *Parser) parseParameterList() []*ast.Parameter {
 func (p *Parser) parseTypeReference() *ast.TypeReference {
 	t := p.peek()
 	if t.Kind != token.Identifier && t.Kind != token.Keyword {
-		p.errorAt(t, "PAR208", "expected type name after As")
+		p.errorAt(t, diagPAR208, "expected type name after As")
 		return nil
 	}
 	p.advance()
@@ -211,7 +211,7 @@ func (p *Parser) parseTypeReference() *ast.TypeReference {
 func (p *Parser) parseEmptyArrayDimensions() []*ast.ArrayBound {
 	p.advance()
 	if p.peek().Kind != token.RightParen {
-		p.errorAt(p.peek(), "PAR209", "only empty parameter array suffix is supported here")
+		p.errorAt(p.peek(), diagPAR209, "only empty parameter array suffix is supported here")
 		for p.peek().Kind != token.RightParen && p.peek().Kind != token.EOF {
 			p.advance()
 		}
