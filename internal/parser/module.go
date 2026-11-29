@@ -34,10 +34,12 @@ func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 				module.Options = append(module.Options, option)
 				last = option.GetSpan().End
 			}
-		case "public", "private", "friend", "global", "dim", "static", "const", "withevents", "enum", "type", "declare":
+		case "public", "private", "friend", "global", "dim", "static", "const", "withevents", "enum", "type", "declare", "event":
 			var decl ast.Declaration
 			if p.looksLikeExternalDeclaration() {
 				decl = p.parseExternalDeclaration()
+			} else if p.looksLikeEventDeclaration() {
+				decl = p.parseEventDeclaration()
 			} else if p.looksLikeProcedureDeclaration() {
 				decl = p.parseProcedureDeclaration()
 			} else if p.looksLikeStructuredDeclaration() {
@@ -95,6 +97,15 @@ func (p *Parser) parseOptionStatement() *ast.OptionStatement {
 	}
 	option.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
 	return option
+}
+
+func (p *Parser) looksLikeEventDeclaration() bool {
+	i := 0
+	switch strings.ToLower(p.peekN(i).Lexeme) {
+	case "public", "private", "friend", "global":
+		i++
+	}
+	return strings.EqualFold(p.peekN(i).Lexeme, "event")
 }
 
 func (p *Parser) looksLikeExternalDeclaration() bool {
