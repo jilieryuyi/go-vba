@@ -80,7 +80,7 @@ func TestAnalyzeProjectSemanticsChecksDeclarationTypesAndInitializers(t *testing
 				Type: &ast.TypeReference{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "UnknownType"},
 			}}},
 			&ast.ConstantDeclaration{
-				Name:  "Answer",
+				Name: "Answer",
 				Value: &ast.IdentifierExpression{
 					NodeBase: ast.NodeBase{Span: testSpan()},
 					Name:     "UnknownConstant",
