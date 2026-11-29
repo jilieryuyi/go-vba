@@ -15,7 +15,6 @@ const (
 	FloatingLiteral
 	StringLiteral
 	DateLiteral
-	CompilerDirective
 
 	// Punctuation and grouping.
 	Comma
@@ -41,6 +40,7 @@ const (
 	LessEqual
 	Greater
 	GreaterEqual
+	CompilerDirective
 )
 
 // String returns a stable diagnostic/debug name for k.
