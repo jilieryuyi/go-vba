@@ -39,7 +39,7 @@
 - 状态：部分实现
 - 新增：`internal/parser/statements.go`、`internal/parser/statements_test.go`。
 - 已实现：赋值语句（含 Let/Set 前缀）、表达式语句、单行 If、块 If/ElseIf/Else/End If、数字或标识符标签、GoTo、Exit Sub/Function/Property/For/Do。
-- 测试：赋值与表达式语句、块 If/Else、单行 If、标签与 GoTo。
+- 测试：赋值与表达式语句、块 If/Else、单行 If、标签与 GoTo；验证块 If 分支源码 Span。
 - 未实现：Sub/Function/Property 声明、参数和局部变量声明、模块声明区、For/For Each/Do/While/Select Case、With、错误处理语句、过程级无括号调用、完整语法错误恢复。
 - 兼容性限制：当前为可运行的初始语法子集，不代表 VBA7 语法完整兼容；调用语法和语义歧义仍需后续处理。
 
@@ -61,7 +61,7 @@
 
 - 既有提交：GitHub Actions run `46272905452` 对表达式 Parser 相关提交执行 gofmt、go test ./...、go vet ./...，全部通过。
 - 本轮新增提交：语句 Parser 与测试已写入仓库；新增 Go 文件已执行 gofmt 格式化。
-- 本轮 Parser 代码与测试最后一次更新提交：`80147995401dedae1fa9d888b34cc544760fbc65`。状态文档和计划文档另有后续提交。
+- 本轮 Parser 代码与测试最后一次更新提交：`bc078e47e27fee7974684455353e5b4a7ff8c9f2`。状态文档和计划文档另有后续提交。
 - 最新提交的 GitHub commit status 查询暂未返回检查项；因此本轮新增代码尚不能记为 CI 已通过。
 - 当前执行环境未提供该仓库的本地工作树，不能声称已在本地执行 Go 测试。
 
