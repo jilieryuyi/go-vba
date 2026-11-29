@@ -56,6 +56,8 @@ func (p *Parser) parseStatement() ast.Statement {
 		switch strings.ToLower(t.Lexeme) {
 		case "if":
 			return p.parseIfStatement()
+		case "for":
+			return p.parseForStatement()
 		case "let", "set":
 			return p.parseAssignmentStatement()
 		case "goto":
@@ -158,6 +160,100 @@ func (p *Parser) parseIfStatement() ast.Statement {
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
 		Branches: branches,
 		ElseBody: elseBody,
+	}
+}
+
+
+func (p *Parser) parseForStatement() ast.Statement {
+	start := p.advance()
+	isEach := p.matchKeyword("each")
+	variable := p.peek()
+	if variable.Kind != token.Identifier {
+		p.errorAt(variable, "PAR112", "expected loop variable after For")
+		return nil
+	}
+	p.advance()
+
+	if isEach {
+		if !strings.EqualFold(p.peek().Lexeme, "in") {
+			p.errorAt(p.peek(), "PAR113", "expected In after For Each variable")
+			return nil
+		}
+		p.advance()
+		collection := p.parse(0)
+		if collection == nil {
+			p.errorAt(p.peek(), "PAR114", "expected collection after In")
+			return nil
+		}
+		p.skipSeparators()
+		body := p.parseStatementList(map[string]bool{"next": true})
+		if !p.matchKeyword("next") {
+			p.errorAt(p.peek(), "PAR115", "expected Next to terminate For Each")
+		} else {
+			if p.peek().Kind == token.Identifier && p.peek().Kind != token.Newline {
+				if !strings.EqualFold(p.peek().Lexeme, variable.Lexeme) {
+					p.errorAt(p.peek(), "PAR116", "Next variable does not match For Each variable")
+				}
+				p.advance()
+			}
+		}
+		end := collection.GetSpan().End
+		if p.current > 0 {
+			end = p.tokens[p.current-1].Span.End
+		}
+		return &ast.ForEachStatement{
+			NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+			Variable: variable.Lexeme, Collection: collection, Body: body,
+		}
+	}
+
+	if p.peek().Kind != token.Equal {
+		p.errorAt(p.peek(), "PAR117", "expected '=' after For loop variable")
+		return nil
+	}
+	p.advance()
+	from := p.parse(0)
+	if from == nil {
+		p.errorAt(p.peek(), "PAR118", "expected initial value in For loop")
+		return nil
+	}
+	if !p.matchKeyword("to") {
+		p.errorAt(p.peek(), "PAR119", "expected To after For initial value")
+		return nil
+	}
+	to := p.parse(0)
+	if to == nil {
+		p.errorAt(p.peek(), "PAR120", "expected final value after To")
+		return nil
+	}
+	var step ast.Expression
+	if p.matchKeyword("step") {
+		step = p.parse(0)
+		if step == nil {
+			p.errorAt(p.peek(), "PAR121", "expected step expression after Step")
+			return nil
+		}
+	}
+	p.skipSeparators()
+	body := p.parseStatementList(map[string]bool{"next": true})
+	if !p.matchKeyword("next") {
+		p.errorAt(p.peek(), "PAR122", "expected Next to terminate For loop")
+	} else if p.peek().Kind == token.Identifier {
+		if !strings.EqualFold(p.peek().Lexeme, variable.Lexeme) {
+			p.errorAt(p.peek(), "PAR123", "Next variable does not match For variable")
+		}
+		p.advance()
+	}
+	end := to.GetSpan().End
+	if step != nil {
+		end = step.GetSpan().End
+	}
+	if p.current > 0 {
+		end = p.tokens[p.current-1].Span.End
+	}
+	return &ast.ForStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+		Variable: variable.Lexeme, From: from, To: to, Step: step, Body: body,
 	}
 }
 
