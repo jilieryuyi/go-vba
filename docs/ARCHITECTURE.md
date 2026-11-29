@@ -143,3 +143,8 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 ## 17. 模块级 Option 语义
 
 `semantic.ModuleOptions` 表示单个模块的 Option Explicit、Option Compare 和 Option Base 配置。`AnalyzeModuleOptions` 以 AST 中保留的 OptionStatement 为输入，验证重复项、未知选项和非法值，并返回带源码范围的语义诊断；`AnalyzeProjectOptions` 按模块分别计算配置。默认配置为 Explicit Off、Compare Binary、Base 0。Compare Database 作为独立模式保留，但实际数据库排序规则属于宿主能力，不由当前语义前端模拟。当前配置模型尚未接入字符串比较执行、数组分配和 Option Explicit 未声明名称诊断。
+
+
+## 18. Option Explicit 名称诊断边界
+
+`DiagnoseUndeclaredIdentifiers` 对名称绑定结果执行 Option Explicit 检查；仅在模块 Explicit 为 On 且词法引用未解析时生成 SEM007。`ResolveAndDiagnoseOptionExplicit` 将语句引用收集与该检查连接起来。Me 被视为内建类引用而排除。内置函数、常量、类型库及引用项目成员必须先进入相应作用域，否则会被视为未解析名称；因此在内置符号注册表和引用项目解析接入前，该诊断 API 只能用于已准备好符号环境的调用方。当前尚未遍历模块级常量初始化器、数组边界和所有声明表达式，也未实现 Option Explicit Off 下隐式变量的运行时创建。
