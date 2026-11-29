@@ -21,9 +21,10 @@ The project is developed from the language specification upward. It is not a mac
 - Overall phase: **P0 — project foundation and language specification**
 - Go module and root package: **initialized**
 - Local baseline: **Go 1.23.2 tests, vet, and formatting checks passed**
-- CI workflow: **committed; first hosted run pending**
+- CI workflow: **passing on GitHub Actions (Go 1.23, gofmt, tests, vet)**
 - Source coordinates, diagnostics, and token model: **implemented; validation pending**
-- Lexer / parser execution: **not started**
+- Lexer: **initial tokenization subset implemented; coverage is still incomplete**
+- Parser / AST: **not started**
 - Runtime implementation: **not started**
 - Lexer/parser implementation: **not started**
 - Automated compatibility suite: **not started**
