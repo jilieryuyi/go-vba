@@ -135,3 +135,89 @@ func TestCompilerDirectiveTokenIsValid(t *testing.T) {
 		t.Fatalf("compiler directive token is invalid: %+v", tokens[0])
 	}
 }
+
+
+func TestLineLabelsAndStatementSeparators(t *testing.T) {
+	input := "100: GoTo StartHere\r\nStartHere: value = 1: value = 2"
+	tokens, diagnostics := New(input).Scan()
+	if len(diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", diagnostics)
+	}
+	want := []token.Kind{
+		token.IntegerLiteral, token.Colon, token.Keyword, token.Identifier, token.Newline,
+		token.Identifier, token.Colon, token.Identifier, token.Equal, token.IntegerLiteral,
+		token.Colon, token.Identifier, token.Equal, token.IntegerLiteral, token.EOF,
+	}
+	if len(tokens) != len(want) {
+		t.Fatalf("got %d tokens, want %d: %+v", len(tokens), len(want), tokens)
+	}
+	for i, kind := range want {
+		if tokens[i].Kind != kind {
+			t.Errorf("token %d = %s (%q), want %s", i, tokens[i].Kind, tokens[i].Lexeme, kind)
+		}
+	}
+}
+
+func TestLineContinuationPreservesSourceCoordinates(t *testing.T) {
+	input := "result = 10 _  \r\n\t+ 20"
+	tokens, diagnostics := New(input).Scan()
+	if len(diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", diagnostics)
+	}
+	if len(tokens) != 6 {
+		t.Fatalf("got %d tokens, want 6: %+v", len(tokens), tokens)
+	}
+	if tokens[4].Kind != token.Plus || tokens[5].Kind != token.IntegerLiteral {
+		t.Fatalf("unexpected continued expression tokens: %+v", tokens[3:])
+	}
+	if tokens[4].Span.Start.Line != 2 || tokens[5].Span.Start.Line != 2 {
+		t.Fatalf("continued tokens should retain physical line 2 coordinates: %+v", tokens[4:])
+	}
+	if tokens[5].Span.Start.Column != 4 {
+		t.Fatalf("continued literal starts at column %d, want 4", tokens[5].Span.Start.Column)
+	}
+}
+
+func TestCompilerDirectiveRecognitionBoundaries(t *testing.T) {
+	input := "#Ifx = 1\n#ElseIf VBA7 Then\n#End If\nvalue = #1/2/2020#"
+	tokens, diagnostics := New(input).Scan()
+	if len(diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", diagnostics)
+	}
+	if tokens[0].Kind != token.Illegal {
+		t.Fatalf("#Ifx should not be treated as a compiler directive: %+v", tokens[:2])
+	}
+	foundElseIf, foundEndIf, foundDate := false, false, false
+	for _, tok := range tokens {
+		switch {
+		case tok.Kind == token.CompilerDirective && strings.EqualFold(tok.Lexeme, "#ElseIf VBA7 Then"):
+			foundElseIf = true
+		case tok.Kind == token.CompilerDirective && strings.EqualFold(tok.Lexeme, "#End If"):
+			foundEndIf = true
+		case tok.Kind == token.DateLiteral:
+			foundDate = true
+		}
+	}
+	if !foundElseIf || !foundEndIf || !foundDate {
+		t.Fatalf("directive/date recognition incomplete: elseIf=%v endIf=%v date=%v tokens=%+v", foundElseIf, foundEndIf, foundDate, tokens)
+	}
+}
+
+func TestCROnlyNewlines(t *testing.T) {
+	tokens, diagnostics := New("a = 1\rb = 2").Scan()
+	if len(diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", diagnostics)
+	}
+	newlines := 0
+	for _, tok := range tokens {
+		if tok.Kind == token.Newline {
+			newlines++
+			if tok.Lexeme != "\r" {
+				t.Errorf("CR-only newline lexeme = %q, want CR", tok.Lexeme)
+			}
+		}
+	}
+	if newlines != 1 {
+		t.Fatalf("got %d newline tokens, want 1", newlines)
+	}
+}
