@@ -38,3 +38,7 @@ Every new semantic diagnostic requires tests for:
 2. a nearby valid case that must not trigger;
 3. a valid source span;
 4. project-level aggregation when the diagnostic is part of the integrated analysis entry point.
+
+## SEM011 — Option Private Module
+
+The valid form is Option Private Module. The parser's generic OptionStatement representation stores Private as the option name and Module as its value; semantic analysis validates this pair and sets ModuleOptions.PrivateModule. Missing or unsupported values produce SEM011. The flag is currently retained as module metadata only; cross-project reference resolution and export filtering are not implemented.
