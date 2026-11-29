@@ -23,7 +23,7 @@ The project is developed from the language specification upward. It is not a mac
 - Lexer: **initial subset implemented; coverage remains incomplete**
 - AST: **foundational node model implemented**
 - Expression parser: **initial Pratt parser subset implemented**
-- Statement parser: **initial subset implemented** (assignments, expression statements, If blocks, Select Case, While...Wend, For/For Each and Do...Loop constructs, labels, GoTo, Exit, and RaiseEvent statements)
+- Statement parser: **initial subset implemented** (assignments, expression statements, If blocks, Select Case, With...End With, While...Wend, For/For Each and Do...Loop constructs, labels, GoTo, Exit, and RaiseEvent statements)
 - Procedure declarations: **initial subset implemented** (Sub, Function, Property Get/Let/Set, parameter modifiers, and return types)
 - Module parser: **initial subset implemented** (Option statements, module variables/constants, arrays, Enum, user-defined Type, Attribute, Declare Function/Sub and Event declarations, and procedure integration)
 - Semantic analyzer: **not started**
