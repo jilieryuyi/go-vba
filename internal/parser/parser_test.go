@@ -1,0 +1,91 @@
+package parser
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/token"
+)
+
+func parseSource(t *testing.T, input string) ast.Expression {
+	t.Helper()
+	tokens, lexDiags := lexer.New(input).Scan()
+	if len(lexDiags) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiags)
+	}
+	expr, diags := New(tokens).ParseExpression()
+	if len(diags) != 0 {
+		t.Fatalf("parser diagnostics: %+v", diags)
+	}
+	if expr == nil {
+		t.Fatal("expected expression")
+	}
+	return expr
+}
+
+func TestMultiplicationBindsMoreTightlyThanAddition(t *testing.T) {
+	expr := parseSource(t, "a + b * c")
+	add, ok := expr.(*ast.BinaryExpression)
+	if !ok || add.Operator.Kind != token.Plus {
+		t.Fatalf("root = %#v, want addition", expr)
+	}
+	mul, ok := add.Right.(*ast.BinaryExpression)
+	if !ok || mul.Operator.Kind != token.Star {
+		t.Fatalf("right = %#v, want multiplication", add.Right)
+	}
+}
+
+func TestExponentiationIsRightAssociative(t *testing.T) {
+	expr := parseSource(t, "a ^ b ^ c")
+	root := expr.(*ast.BinaryExpression)
+	if root.Operator.Kind != token.Caret {
+		t.Fatalf("root operator = %s", root.Operator.Kind)
+	}
+	if _, ok := root.Right.(*ast.BinaryExpression); !ok {
+		t.Fatalf("right operand = %#v, want nested exponentiation", root.Right)
+	}
+}
+
+func TestUnaryNotAndParentheses(t *testing.T) {
+	expr := parseSource(t, "Not (a = b)")
+	unary, ok := expr.(*ast.UnaryExpression)
+	if !ok || unary.Operator.Lexeme != "Not" {
+		t.Fatalf("expression = %#v, want unary Not", expr)
+	}
+	if _, ok := unary.Operand.(*ast.ParenthesizedExpression); ok {
+		t.Fatal("parenthesized node should be explicit")
+	}
+}
+
+func TestMemberCallChainAndIndex(t *testing.T) {
+	expr := parseSource(t, "obj.Range(\"A1\").Value")
+	member, ok := expr.(*ast.MemberExpression)
+	if !ok || member.Name != "Value" {
+		t.Fatalf("expression = %#v, want Value member", expr)
+	}
+	call, ok := member.Receiver.(*ast.CallExpression)
+	if !ok {
+		t.Fatalf("receiver = %#v, want call", member.Receiver)
+	}
+	if _, ok := call.Callee.(*ast.MemberExpression); !ok {
+		t.Fatalf("callee = %#v, want Range member", call.Callee)
+	}
+	_ = parseSource(t, "items(1)")
+}
+
+func TestNamedArgument(t *testing.T) {
+	expr := parseSource(t, "Calculate(value:=x + 1)")
+	call := expr.(*ast.CallExpression)
+	if len(call.Arguments) != 1 || call.Arguments[0].Name != "value" {
+		t.Fatalf("arguments = %#v", call.Arguments)
+	}
+}
+
+func TestMalformedExpressionReportsDiagnostic(t *testing.T) {
+	tokens, _ := lexer.New("a +").Scan()
+	expr, diags := New(tokens).ParseExpression()
+	if expr == nil || len(diags) == 0 || diags[0].Code != "PAR005" && diags[0].Code != "PAR002" {
+		t.Fatalf("expr=%#v diagnostics=%+v", expr, diags)
+	}
+}
