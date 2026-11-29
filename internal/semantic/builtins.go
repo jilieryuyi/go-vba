@@ -1,8 +1,6 @@
 package semantic
 
-import (
-	"strings"
-)
+import "strings"
 
 // RegisterVBABuiltins installs the language-level names known to the current
 // front end. It deliberately does not claim to implement these functions;
