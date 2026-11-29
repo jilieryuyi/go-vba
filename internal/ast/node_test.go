@@ -8,18 +8,12 @@ import (
 )
 
 func testSpan(start, end int) source.Span {
-	return source.Span{
-		Start: source.Position{Offset: start, Line: 1, Column: start + 1},
-		End:   source.Position{Offset: end, Line: 1, Column: end + 1},
-	}
+	return source.Span{Start: source.Position{Offset: start, Line: 1, Column: start + 1}, End: source.Position{Offset: end, Line: 1, Column: end + 1}}
 }
 
 func TestNodeSpanAndSpanOf(t *testing.T) {
 	left := &IdentifierExpression{NodeBase: NodeBase{Span: testSpan(2, 5)}, Name: "total"}
-	right := &LiteralExpression{
-		NodeBase: NodeBase{Span: testSpan(8, 10)},
-		Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "42", Span: testSpan(8, 10)},
-	}
+	right := &LiteralExpression{NodeBase: NodeBase{Span: testSpan(8, 10)}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "42", Span: testSpan(8, 10)}}
 	if !ValidateSpan(left) || !ValidateSpan(right) {
 		t.Fatal("expected valid expression spans")
 	}
@@ -49,17 +43,7 @@ func TestASTNodesImplementTheirCategories(t *testing.T) {
 }
 
 func TestModuleKeepsDeclarationsAndExecutableBodySeparate(t *testing.T) {
-	module := &Module{
-		NodeBase: NodeBase{Span: testSpan(0, 20)},
-		Name: "Module1",
-		Kind: StandardModule,
-		Declarations: []Declaration{
-			&VariableDeclaration{NodeBase: NodeBase{Span: testSpan(0, 10)}},
-		},
-		Body: []Statement{
-			&ExpressionStatement{NodeBase: NodeBase{Span: testSpan(11, 20)}},
-		},
-	}
+	module := &Module{NodeBase: NodeBase{Span: testSpan(0, 20)}, Name: "Module1", Kind: StandardModule, Declarations: []Declaration{&VariableDeclaration{NodeBase: NodeBase{Span: testSpan(0, 10)}}}, Body: []Statement{&ExpressionStatement{NodeBase: NodeBase{Span: testSpan(11, 20)}}}}
 	if len(module.Declarations) != 1 || len(module.Body) != 1 {
 		t.Fatalf("module sections not preserved: %+v", module)
 	}
