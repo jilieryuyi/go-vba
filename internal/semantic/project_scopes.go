@@ -13,6 +13,7 @@ var ErrNilProject = errors.New("project is nil")
 // ProjectScopes is the semantic scope index built from a parsed project.
 type ProjectScopes struct {
 	Project    *Scope
+	Builtins   *Scope
 	Modules    map[string]*Scope
 	Procedures map[*ast.ProcedureDeclaration]*Scope
 	Types      map[*ast.UserTypeDeclaration]*Scope
@@ -24,8 +25,11 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 	if model == nil {
 		return nil, ErrNilProject
 	}
+	builtins := NewScope("VBA built-ins", BuiltinScope, nil)
+	RegisterVBABuiltins(builtins)
 	result := &ProjectScopes{
-		Project:    NewScope(model.Name, ProjectScope, nil),
+		Builtins:   builtins,
+		Project:    NewScope(model.Name, ProjectScope, builtins),
 		Modules:    make(map[string]*Scope),
 		Procedures: make(map[*ast.ProcedureDeclaration]*Scope),
 		Types:      make(map[*ast.UserTypeDeclaration]*Scope),
