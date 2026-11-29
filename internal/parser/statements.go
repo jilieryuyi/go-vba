@@ -279,11 +279,11 @@ func (p *Parser) parseDoStatement() ast.Statement {
 	if !p.matchKeyword("loop") {
 		p.errorAt(p.peek(), "PAR125", "expected Loop to terminate Do block")
 		return &ast.DoStatement{
-			NodeBase:     ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: lastStatementEnd(start.Span.End, body)}},
-			PreCondition: preCondition,
-			PreUntil:     preUntil,
-			Until:        until,
-			Body:         body,
+			NodeBase:      ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: lastStatementEnd(start.Span.End, body)}},
+			PreCondition:  preCondition,
+			PreUntil:      preUntil,
+			Until:         until,
+			Body:          body,
 		}
 	}
 	var postCondition ast.Expression
@@ -298,12 +298,12 @@ func (p *Parser) parseDoStatement() ast.Statement {
 	end := p.tokens[p.current-1].Span.End
 	return &ast.DoStatement{
 		NodeBase:       ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
-		PreCondition:  preCondition,
-		PostCondition: postCondition,
-		PreUntil:      preUntil,
-		PostUntil:     postUntil,
-		Until:         until,
-		Body:          body,
+		PreCondition:   preCondition,
+		PostCondition:  postCondition,
+		PreUntil:       preUntil,
+		PostUntil:      postUntil,
+		Until:          until,
+		Body:           body,
 	}
 }
 
