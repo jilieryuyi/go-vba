@@ -57,9 +57,9 @@ func (p *Parser) parseSelectStatement() ast.Statement {
 	}
 	end := p.tokens[p.current-1].Span.End
 	return &ast.SelectStatement{
-		NodeBase:    ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
-		Expression:  selector,
-		Cases:       clauses,
+		NodeBase:   ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+		Expression: selector,
+		Cases:      clauses,
 	}
 }
 
@@ -80,10 +80,10 @@ func (p *Parser) parseCaseTests() []ast.Expression {
 				return tests
 			}
 			test = &ast.CaseTestExpression{
-				NodeBase:  ast.NodeBase{Span: source.Span{Start: operator.Span.Start, End: value.GetSpan().End}},
-				Kind:      ast.CaseComparison,
-				Operator:  operator,
-				Value:     value,
+				NodeBase: ast.NodeBase{Span: source.Span{Start: operator.Span.Start, End: value.GetSpan().End}},
+				Kind:     ast.CaseComparison,
+				Operator: operator,
+				Value:    value,
 			}
 		} else {
 			value := p.parse(0)
