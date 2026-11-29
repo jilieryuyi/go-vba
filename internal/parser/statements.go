@@ -26,6 +26,11 @@ func (p *Parser) parseStatementList(stop map[string]bool) []ast.Statement {
 		stmt := p.parseStatement()
 		if stmt != nil {
 			statements = append(statements, stmt)
+		} else if !p.atStatementBoundary(stop) {
+			// A failed statement may have consumed only its prefix. Discard the
+			// remaining tokens on that physical statement so they cannot be
+			// reinterpreted as unrelated statements.
+			p.synchronizeStatement()
 		}
 		if p.current == before {
 			p.errorAt(p.peek(), "PAR101", "unable to make progress while parsing statement")
@@ -490,6 +495,16 @@ func (p *Parser) parseSimpleStatement() ast.Statement {
 		NodeBase:   ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: target.GetSpan().End}},
 		Expression: target,
 	}
+}
+
+// atStatementBoundary reports whether parsing is already at a separator,
+// EOF, or a terminator owned by the enclosing block parser.
+func (p *Parser) atStatementBoundary(stop map[string]bool) bool {
+	t := p.peek()
+	if t.Kind == token.EOF || t.Kind == token.Newline || t.Kind == token.Colon || t.Kind == token.Comment {
+		return true
+	}
+	return stop != nil && stop[strings.ToLower(t.Lexeme)]
 }
 
 // synchronizeStatement advances to the next statement boundary without
