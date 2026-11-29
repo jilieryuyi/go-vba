@@ -132,6 +132,43 @@ func isExportedStandardModuleMember(symbol *Symbol) bool {
 	return symbol.Access == ast.PublicAccess || symbol.Access == ast.GlobalAccess
 }
 
+// ResolveClassInstanceMember resolves a member through a class instance whose
+// declared class module is targetClass. Public members are visible throughout
+// the current VBA project. Friend procedures are visible to other modules in
+// the same project, while Private and DefaultAccess members remain confined
+// to their declaring class module. Global is not treated as a valid class
+// instance visibility modifier. This API does not resolve the receiver type;
+// callers must supply the class module established by expression/type analysis.
+func (p *ProjectScopes) ResolveClassInstanceMember(fromModule, targetClass, memberName string) (*Symbol, bool) {
+	classScope, ok := p.ModuleScope(targetClass)
+	if !ok || classScope.Kind != ClassScope {
+		return nil, false
+	}
+	sameModule := normalizeName(fromModule) == normalizeName(targetClass)
+	for _, symbol := range classScope.LookupLocalAll(memberName) {
+		if sameModule {
+			return symbol, true
+		}
+		switch symbol.Access {
+		case ast.PublicAccess:
+			return symbol, true
+		case ast.FriendAccess:
+			if isFriendProcedure(symbol) {
+				return symbol, true
+			}
+		}
+	}
+	return nil, false
+}
+
+func isFriendProcedure(symbol *Symbol) bool {
+	if symbol == nil || symbol.Kind != ProcedureSymbol {
+		return false
+	}
+	procedure, ok := symbol.Node.(*ast.ProcedureDeclaration)
+	return ok && procedure != nil
+}
+
 // ProcedureScope returns the local scope associated with a procedure declaration.
 func (p *ProjectScopes) ProcedureScope(declaration *ast.ProcedureDeclaration) (*Scope, bool) {
 	scope, ok := p.Procedures[declaration]
