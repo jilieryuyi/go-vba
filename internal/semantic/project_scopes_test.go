@@ -149,7 +149,6 @@ func TestClassModuleUsesClassScope(t *testing.T) {
 	}
 }
 
-
 func TestBuildProjectScopesIndexesProcedureLocalDeclarations(t *testing.T) {
 	model, _ := project.New("Sample")
 	procedure := &ast.ProcedureDeclaration{
@@ -168,16 +167,26 @@ func TestBuildProjectScopesIndexesProcedureLocalDeclarations(t *testing.T) {
 		},
 	}
 	_, err := model.AddModule(&ast.Module{Name: "Core", Kind: ast.StandardModule, Declarations: []ast.Declaration{procedure}}, "")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	scopes, err := BuildProjectScopes(model)
 	if err != nil { t.Fatal(err) }
 	scope, ok := scopes.ProcedureScope(procedure)
-	if !ok { t.Fatal("procedure scope missing") }
-	for _, name := range []string{"input", "count", "buffer", "cached", "Limit"} {
-		if _, ok := scope.LookupLocal(name); !ok { t.Errorf("procedure-local name %q not indexed", name) }
+	if !ok {
+		t.Fatal("procedure scope missing")
 	}
-	if symbol, _ := scope.LookupLocal("Limit"); symbol.Kind != ConstantSymbol { t.Fatalf("Limit kind = %v", symbol.Kind) }
-	if symbol, _ := scope.LookupLocal("cached"); symbol.Kind != VariableSymbol { t.Fatalf("cached kind = %v", symbol.Kind) }
+	for _, name := range []string{"input", "count", "buffer", "cached", "Limit"} {
+		if _, ok := scope.LookupLocal(name); !ok {
+			t.Errorf("procedure-local name %q not indexed", name)
+		}
+	}
+	if symbol, _ := scope.LookupLocal("Limit"); symbol.Kind != ConstantSymbol {
+		t.Fatalf("Limit kind = %v", symbol.Kind)
+	}
+	if symbol, _ := scope.LookupLocal("cached"); symbol.Kind != VariableSymbol {
+		t.Fatalf("cached kind = %v", symbol.Kind)
+	}
 }
 
 func TestBuildProjectScopesRejectsLocalParameterNameCollision(t *testing.T) {
