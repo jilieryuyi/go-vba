@@ -51,7 +51,7 @@ func (p *Parser) parseDeclaration() ast.Declaration {
 	if access != ast.DefaultAccess && p.peek().Kind == token.Identifier {
 		return p.parseVariableDeclaration(start, access, isStatic)
 	}
-	p.errorAt(p.peek(), "PAR220", "expected Dim, Static, or Const declaration")
+	p.errorAt(p.peek(), diagPAR220, "expected Dim, Static, or Const declaration")
 	return nil
 }
 
@@ -67,7 +67,7 @@ func (p *Parser) parseVariableDeclaration(start token.Token, access ast.AccessMo
 		}
 		name := p.peek()
 		if name.Kind != token.Identifier {
-			p.errorAt(name, "PAR221", "expected variable name")
+			p.errorAt(name, diagPAR221, "expected variable name")
 			return decl
 		}
 		p.advance()
@@ -104,7 +104,7 @@ func (p *Parser) parseVariableDeclaration(start token.Token, access ast.AccessMo
 func (p *Parser) parseConstantDeclaration(start token.Token, access ast.AccessModifier) ast.Declaration {
 	name := p.peek()
 	if name.Kind != token.Identifier {
-		p.errorAt(name, "PAR222", "expected constant name")
+		p.errorAt(name, diagPAR222, "expected constant name")
 		return nil
 	}
 	p.advance()
@@ -113,13 +113,13 @@ func (p *Parser) parseConstantDeclaration(start token.Token, access ast.AccessMo
 		decl.Type = p.parseTypeReference()
 	}
 	if p.peek().Kind != token.Equal {
-		p.errorAt(p.peek(), "PAR223", "expected '=' in constant declaration")
+		p.errorAt(p.peek(), diagPAR223, "expected '=' in constant declaration")
 		return decl
 	}
 	p.advance()
 	decl.Value = p.parse(0)
 	if decl.Value == nil {
-		p.errorAt(p.peek(), "PAR224", "expected constant expression")
+		p.errorAt(p.peek(), diagPAR224, "expected constant expression")
 		return decl
 	}
 	end := decl.Value.GetSpan().End
@@ -142,7 +142,7 @@ func (p *Parser) parseArrayDimensions() []*ast.ArrayBound {
 			upper = first
 		}
 		if upper == nil {
-			p.errorAt(p.peek(), "PAR225", "expected array upper bound")
+			p.errorAt(p.peek(), diagPAR225, "expected array upper bound")
 			return bounds
 		}
 		bound := &ast.ArrayBound{Lower: lower, Upper: upper}
@@ -154,7 +154,7 @@ func (p *Parser) parseArrayDimensions() []*ast.ArrayBound {
 		p.advance()
 	}
 	if p.peek().Kind != token.RightParen {
-		p.errorAt(p.peek(), "PAR226", "expected closing parenthesis after array dimensions")
+		p.errorAt(p.peek(), diagPAR226, "expected closing parenthesis after array dimensions")
 		return bounds
 	}
 	p.advance()
