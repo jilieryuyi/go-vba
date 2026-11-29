@@ -395,3 +395,12 @@
 - 测试覆盖：大小写不敏感查找、父作用域回退、局部遮蔽、重复声明、属性访问器组、Project 声明映射、参数与模块变量可见性、UDT 字段作用域、Class 模块符号。
 - 最新测试提交 `1b538bf756a9d07cc491eca0c556367707bce32a` 对应 Actions run `46313875937`：gofmt、`go test ./...`、`go vet ./...` 全部通过。中间测试提交因一处复合字面量缩进未通过 gofmt，已修正。
 - 限制：尚未完成 VBA 过程级局部变量声明解析、Option Explicit 未声明名称诊断、默认成员/内置符号注册、跨模块限定名称与引用项目解析；当前为 P2-02 的基础符号与作用域层。
+
+
+### P2-02 补充交付 — 限定名称与表达式标识符绑定
+- ProjectScopes 新增模块成员限定查找接口 `ModuleMember(moduleName, memberName)`；返回模块本地同名声明组，不回退到项目级作用域，避免将限定查找与普通词法查找混为一谈。
+- Class/Document/Form 模块使用 ClassScope；标准模块使用 ModuleScope。新增 `LookupLocalAll` 保留 Property Get/Let/Set 同名访问器组。
+- 新增 `ResolveExpression`，遍历表达式 AST，收集 Identifier/New 表达式的符号绑定；未解析名称保留为 Symbol=nil，由后续 Option Explicit/语义规则决定是否报错；对象成员名不作为词法标识符解析，成员访问留给对象语义/Host Adapter。
+- 测试覆盖：限定模块成员查找、属性访问器组、ClassScope、跨父作用域表达式绑定、未解析名称保留、成员接收者与成员名区分、New 类名绑定。
+- 最新代码提交 `a479788f851033bc7ca17b6da8f6682309c897bf` 对应 Actions run `46314089761`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- P2-02 仍在进行中：尚未实现语句级引用遍历、过程体局部变量声明收集、模块公开成员导出/歧义处理、完整限定名称语义和未声明名称诊断；这些完成后再验收本任务。
