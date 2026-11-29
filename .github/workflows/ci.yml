@@ -24,10 +24,10 @@ jobs:
       - name: Check formatting
         run: |
           unformatted="$(gofmt -l .)"
-if [ -n "$unformatted" ]; then
-  echo "$unformatted"
-  exit 1
-fi
+          if [ -n "$unformatted" ]; then
+            echo "$unformatted"
+            exit 1
+          fi
       - name: Run tests
         run: go test ./...
       - name: Run vet
