@@ -1,0 +1,69 @@
+package parser
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+)
+
+func parseProcedure(t *testing.T, src string) *ast.ProcedureDeclaration {
+	t.Helper()
+	tokens, lexDiags := lexer.New(src).Scan()
+	if len(lexDiags) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiags)
+	}
+	proc, diags := New(tokens).ParseProcedureDeclaration()
+	if len(diags) != 0 {
+		t.Fatalf("parser diagnostics: %+v", diags)
+	}
+	if proc == nil {
+		t.Fatal("procedure is nil")
+	}
+	return proc
+}
+
+func TestParseSubProcedure(t *testing.T) {
+	proc := parseProcedure(t, "Public Sub Reset()\nvalue = 0\nEnd Sub")
+	if proc.Name != "Reset" || proc.Kind != ast.SubProcedure || proc.Access != ast.PublicAccess {
+		t.Fatalf("unexpected procedure: %#v", proc)
+	}
+	if len(proc.Body) != 1 {
+		t.Fatalf("got %d body statements", len(proc.Body))
+	}
+}
+
+func TestParseFunctionParametersAndReturnType(t *testing.T) {
+	src := "Private Function Sum(ByVal left As Long, Optional ByRef right As Long = 2) As Long\nSum = left + right\nEnd Function"
+	proc := parseProcedure(t, src)
+	if proc.Kind != ast.FunctionProcedure || proc.Access != ast.PrivateAccess || proc.Name != "Sum" {
+		t.Fatalf("unexpected procedure: %#v", proc)
+	}
+	if len(proc.Parameters) != 2 {
+		t.Fatalf("got %d parameters", len(proc.Parameters))
+	}
+	if proc.Parameters[0].Passing != ast.ByVal || proc.Parameters[0].Type.Name != "Long" {
+		t.Fatalf("unexpected first parameter: %#v", proc.Parameters[0])
+	}
+	if !proc.Parameters[1].Optional || proc.Parameters[1].Passing != ast.ByRef || proc.Parameters[1].Default == nil {
+		t.Fatalf("unexpected second parameter: %#v", proc.Parameters[1])
+	}
+	if proc.ReturnType == nil || proc.ReturnType.Name != "Long" {
+		t.Fatalf("unexpected return type: %#v", proc.ReturnType)
+	}
+}
+
+func TestParsePropertyGet(t *testing.T) {
+	proc := parseProcedure(t, "Public Property Get Count() As Long\nCount = 1\nEnd Property")
+	if proc.Kind != ast.PropertyGetProcedure || proc.Name != "Count" || proc.ReturnType == nil {
+		t.Fatalf("unexpected property: %#v", proc)
+	}
+}
+
+func TestProcedureTerminatorMustMatch(t *testing.T) {
+	tokens, _ := lexer.New("Sub Run()\nEnd Function").Scan()
+	_, diags := New(tokens).ParseProcedureDeclaration()
+	if len(diags) == 0 {
+		t.Fatal("expected mismatched terminator diagnostic")
+	}
+}
