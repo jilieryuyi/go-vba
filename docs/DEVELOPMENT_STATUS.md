@@ -262,3 +262,15 @@
 - 限制：仅完成语法解析；尚未实现 Case 值类型兼容、范围比较规则、Case 匹配顺序/互斥语义、重复或非末尾 Case Else 检查，以及 Select Case 运行时分支执行。
 - CI：早期提交因 gofmt 字段对齐检查失败；依据 Actions 输出修复 AST 与解析器文件格式。最终解析器格式修复提交 `0c34747c4d8b915889d627d7b28f86eac3d45562` 对应 run `46310633968`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 下一步：实现 With...End With 解析，重点处理点号成员引用与嵌套 With 的语法结构；随后进入 P1-07 错误恢复和诊断体系完善。
+
+
+### 2026-11-30 — P1-06 With...End With 语句解析
+- 状态：初始实现已提交，等待 GitHub Actions 对最终文档同步提交完成验证。
+- 交付：新增 `internal/parser/with_statements.go`、`with_statements_test.go`；扩展 `internal/parser/statements.go` 的 With 分派和 `internal/parser/parser.go` 的 With 上下文。
+- 能力：解析 `With expression ... End With`；支持嵌套 With；支持 With 块内以点号开头的隐式成员引用，以及后续成员链和调用表达式（例如 `.Range("A1").Value`）。
+- AST 约定：复用既有 `ast.WithStatement`；With 块内的点号成员以 `ast.MemberExpression` 表示，首层 `Receiver == nil`，由后续语义分析绑定到最近的 With 接收者；嵌套 With 的接收者可引用外层 With 的隐式成员。
+- 诊断：缺少接收对象表达式、缺少 `End With`、结束标记不完整及 With 外部的前导点号均产生语法诊断。
+- 测试：覆盖普通 With、隐式成员赋值、成员链/调用、嵌套 With、缺少 End With 和 With 外部点号拒绝。
+- 验证：实现提交已写入 GitHub；对应 Actions runs `46310901209`、`46310906245`、`46310910002`、`46310912740` 已创建，最终结果待确认。未声称本地执行 Go 测试。
+- 限制：本任务仅实现语法与 AST 表达；隐式接收者绑定、对象成员存在性/可访问性、默认成员解析、对象引用语义及运行时执行仍未实现。
+- 下一步：确认最终 CI；修复发现的问题后进入 P1-07，集中处理语句级同步点、嵌套块错误恢复和诊断定位稳定性。
