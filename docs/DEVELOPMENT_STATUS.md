@@ -448,7 +448,7 @@
 - 新增 `internal/semantic/options.go`：`ModuleOptions` 保存 Explicit、Compare 和 Base；未显式声明时采用 VBA 模块默认值（Explicit Off、Binary 比较、Base 0）。
 - 新增 `AnalyzeModuleOptions`：解析并验证 Option Explicit、Option Compare Binary/Text/Database、Option Base 0/1；选项名称不区分大小写；重复选项、未知选项、缺失/非法值产生带源码范围的 SEM 诊断。
 - 新增 `AnalyzeProjectOptions`：按模块分别计算选项，避免将模块级设置错误地提升为项目全局设置。
-- 语义边界：Database 比较模式只保留为配置枚举，实际排序/区域规则交由宿主提供；尚未接入字符串比较执行路径和数组分配器；Option Explicit 尚未驱动未声明标识符诊断。
+- 语义边界：Database 比较模式只保留为配置枚举，实际排序/区域规则交由宿主提供；尚未接入字符串比较执行路径和数组分配器；已新增 `DiagnoseUndeclaredIdentifiers` 与 `ResolveAndDiagnoseOptionExplicit`：Option Explicit On 时对未解析词法引用产生 SEM007，Off 时不产生该诊断；Me 作为内建类引用排除。内置函数/常量和引用项目符号仍需由调用方先注册到作用域，完整模块/声明表达式遍历尚未接入。
 - 测试：覆盖默认值、Explicit、Compare 三种模式、Base 0/1、大小写不敏感、重复/未知/非法选项、模块间设置隔离及诊断结构。
 - 验证：初始实现提交 `57e472125ed23c276c721733a4855c8faaca7947` 对应 Actions run `46318173022` 已通过 gofmt、`go test ./...`、`go vet ./...`；此前 CI 揭示的整数解析类型不匹配已修复。文档更新提交 `86a6e584` 对应 run `46318230489` 也已通过。
-- 下一步：将模块选项接入项目语义上下文；基于现有 ResolveExpression/ResolveStatements 引用收集实现 Option Explicit 未声明名称诊断，并排除 With 隐式成员、对象成员、内置符号等误报。
+- 下一步：将模块选项接入项目语义上下文；扩展声明初始化器/数组边界等表达式引用收集，并建立内置符号注册表，降低 Option Explicit 的误报风险。
