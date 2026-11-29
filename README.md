@@ -24,10 +24,11 @@ The project is developed from the language specification upward. It is not a mac
 - AST: **foundational node model implemented**
 - Expression parser: **initial Pratt parser subset implemented**
 - Statement parser: **initial subset implemented** (assignments, expression statements, If blocks, labels, GoTo, and Exit statements)
+- Procedure declarations: **initial subset implemented** (Sub, Function, Property Get/Let/Set, parameter modifiers, and return types)
 - Semantic analyzer: **not started**
 - Interpreter and VBA runtime: **not started**
 - Host adapter: **not started**
-- Latest statement-parser CI validation: **pending**
+- Latest parser changes CI validation: **pending**
 
 The authoritative progress record is [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). See [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
 
