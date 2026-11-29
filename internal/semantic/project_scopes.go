@@ -75,6 +75,63 @@ func (p *ProjectScopes) ModuleMember(moduleName, memberName string) ([]*Symbol, 
 	return members, len(members) > 0
 }
 
+// ResolveUnqualified resolves a name from a module. Local module declarations
+// take precedence; otherwise only explicitly Public/Global members of standard
+// modules are candidates. More than one exported candidate is ambiguous.
+func (p *ProjectScopes) ResolveUnqualified(moduleName, name string) (*Symbol, error) {
+	moduleScope, ok := p.ModuleScope(moduleName)
+	if !ok {
+		return nil, nil
+	}
+	if symbol, found := moduleScope.LookupLocal(name); found {
+		return symbol, nil
+	}
+	var candidates []*Symbol
+	for key, scope := range p.Modules {
+		if key == normalizeName(moduleName) || scope.Kind != ModuleScope {
+			continue
+		}
+		for _, symbol := range scope.LookupLocalAll(name) {
+			if isExportedStandardModuleMember(symbol) {
+				candidates = append(candidates, symbol)
+			}
+		}
+	}
+	switch len(candidates) {
+	case 0:
+		return nil, nil
+	case 1:
+		return candidates[0], nil
+	default:
+		return nil, fmt.Errorf("%w: %s", ErrAmbiguousName, name)
+	}
+}
+
+// ResolveQualifiedModuleMember resolves ModuleName.MemberName. Private members
+// remain accessible from their declaring module but are hidden from other
+// modules. Class members are intentionally excluded: they require an instance
+// receiver and are resolved by object/member semantics, not module lookup.
+func (p *ProjectScopes) ResolveQualifiedModuleMember(fromModule, targetModule, memberName string) (*Symbol, bool) {
+	target, ok := p.ModuleScope(targetModule)
+	if !ok || target.Kind != ModuleScope {
+		return nil, false
+	}
+	members := target.LookupLocalAll(memberName)
+	for _, symbol := range members {
+		if normalizeName(fromModule) == normalizeName(targetModule) || isExportedStandardModuleMember(symbol) {
+			return symbol, true
+		}
+	}
+	return nil, false
+}
+
+func isExportedStandardModuleMember(symbol *Symbol) bool {
+	if symbol == nil {
+		return false
+	}
+	return symbol.Access == ast.PublicAccess || symbol.Access == ast.GlobalAccess
+}
+
 // ProcedureScope returns the local scope associated with a procedure declaration.
 func (p *ProjectScopes) ProcedureScope(declaration *ast.ProcedureDeclaration) (*Scope, bool) {
 	scope, ok := p.Procedures[declaration]
@@ -89,16 +146,16 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 				if variable == nil {
 					continue
 				}
-				if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable, IsStatic: item.IsStatic}); err != nil {
+				if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable, IsStatic: item.IsStatic, Access: item.Access, ModuleName: module.Name}); err != nil {
 					return fmt.Errorf("variable %q: %w", variable.Name, err)
 				}
 			}
 		case *ast.ConstantDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ConstantSymbol, Node: item}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ConstantSymbol, Node: item, Access: item.Access, ModuleName: module.Name}); err != nil {
 				return fmt.Errorf("constant %q: %w", item.Name, err)
 			}
 		case *ast.ProcedureDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ProcedureSymbol, Node: item}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ProcedureSymbol, Node: item, Access: item.Access, ModuleName: module.Name}); err != nil {
 				return fmt.Errorf("procedure %q: %w", item.Name, err)
 			}
 			procedureScope := scope.Child(item.Name, ProcedureScope)
@@ -115,19 +172,19 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 			}
 			result.Procedures[item] = procedureScope
 		case *ast.EnumDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: EnumSymbol, Node: item}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: EnumSymbol, Node: item, Access: item.Access, ModuleName: module.Name}); err != nil {
 				return fmt.Errorf("enum %q: %w", item.Name, err)
 			}
 			for _, member := range item.Members {
 				if member == nil {
 					continue
 				}
-				if err := scope.Declare(&Symbol{Name: member.Name, Kind: EnumMemberSymbol, Node: member}); err != nil {
+				if err := scope.Declare(&Symbol{Name: member.Name, Kind: EnumMemberSymbol, Node: member, Access: item.Access, ModuleName: module.Name}); err != nil {
 					return fmt.Errorf("enum member %q: %w", member.Name, err)
 				}
 			}
 		case *ast.UserTypeDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: UserTypeSymbol, Node: item}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: UserTypeSymbol, Node: item, Access: item.Access, ModuleName: module.Name}); err != nil {
 				return fmt.Errorf("user type %q: %w", item.Name, err)
 			}
 			typeScope := scope.Child(item.Name, TypeScope)
@@ -141,11 +198,11 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 			}
 			result.Types[item] = typeScope
 		case *ast.EventDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: EventSymbol, Node: item}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: EventSymbol, Node: item, Access: item.Access, ModuleName: module.Name}); err != nil {
 				return fmt.Errorf("event %q: %w", item.Name, err)
 			}
 		case *ast.ExternalDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ExternalProcedureSymbol, Node: item}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ExternalProcedureSymbol, Node: item, Access: item.Access, ModuleName: module.Name}); err != nil {
 				return fmt.Errorf("external procedure %q: %w", item.Name, err)
 			}
 		}
