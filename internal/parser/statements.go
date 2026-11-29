@@ -1,0 +1,206 @@
+package parser
+
+import (
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/source"
+	"github.com/jilieryuyi/go-vba/internal/token"
+)
+
+// ParseStatements parses a sequence of VBA statements up to EOF. Newlines and
+// colons are statement separators; comments are ignored by the parser.
+func (p *Parser) ParseStatements() ([]ast.Statement, []source.Diagnostic) {
+	statements := p.parseStatementList(nil)
+	return statements, append([]source.Diagnostic(nil), p.diagnostics...)
+}
+
+func (p *Parser) parseStatementList(stop map[string]bool) []ast.Statement {
+	var statements []ast.Statement
+	p.skipSeparators()
+	for p.peek().Kind != token.EOF {
+		if stop != nil && stop[strings.ToLower(p.peek().Lexeme)] {
+			break
+		}
+		before := p.current
+		stmt := p.parseStatement()
+		if stmt != nil {
+			statements = append(statements, stmt)
+		}
+		if p.current == before {
+			p.errorAt(p.peek(), "PAR101", "unable to make progress while parsing statement")
+			p.advance()
+		}
+		p.skipSeparators()
+	}
+	return statements
+}
+
+func (p *Parser) parseStatement() ast.Statement {
+	t := p.peek()
+	if t.Kind == token.Comment {
+		p.advance()
+		return nil
+	}
+	if t.Kind == token.Identifier || t.Kind == token.IntegerLiteral {
+		if p.peekN(1).Kind == token.Colon {
+			p.advance()
+			colon := p.advance()
+			return &ast.LabelStatement{
+				NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: colon.Span.End}},
+				Name: t.Lexeme,
+			}
+		}
+	}
+	if t.Kind == token.Keyword {
+		switch strings.ToLower(t.Lexeme) {
+		case "if":
+			return p.parseIfStatement()
+		case "let", "set":
+			return p.parseAssignmentStatement()
+		case "goto":
+			return p.parseGoToStatement()
+		case "exit":
+			return p.parseExitStatement()
+		}
+	}
+	return p.parseSimpleStatement()
+}
+
+func (p *Parser) parseIfStatement() ast.Statement {
+	start := p.advance()
+	condition := p.parse(0)
+	if condition == nil {
+		p.errorAt(p.peek(), "PAR102", "expected condition after If")
+		return nil
+	}
+	if !p.matchKeyword("then") {
+		p.errorAt(p.peek(), "PAR103", "expected Then after If condition")
+		return nil
+	}
+
+	// A newline after Then begins a block If. Otherwise parse a single-line If.
+	if p.peek().Kind != token.Newline && p.peek().Kind != token.EOF {
+		body := p.parseStatementList(map[string]bool{"else": true})
+		var elseBody []ast.Statement
+		if p.matchKeyword("else") {
+			elseBody = p.parseStatementList(nil)
+		}
+		end := condition.GetSpan().End
+		if len(body) > 0 {
+			end = body[len(body)-1].GetSpan().End
+		}
+		if len(elseBody) > 0 {
+			end = elseBody[len(elseBody)-1].GetSpan().End
+		}
+		branch := &ast.IfBranch{NodeBase: ast.NodeBase{Span: source.Span{Start: condition.GetSpan().Start, End: end}}, Condition: condition, Body: body}
+		return &ast.IfStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}, Branches: []*ast.IfBranch{branch}, ElseBody: elseBody}
+	}
+
+	p.skipSeparators()
+	branch := &ast.IfBranch{Condition: condition, Body: p.parseStatementList(map[string]bool{"elseif": true, "else": true, "end": true})}
+	branches := []*ast.IfBranch{branch}
+	for p.matchKeyword("elseif") {
+		branchStart := p.tokens[p.current-1]
+		cond := p.parse(0)
+		if cond == nil || !p.matchKeyword("then") {
+			p.errorAt(p.peek(), "PAR104", "expected ElseIf condition and Then")
+			break
+		}
+		p.skipSeparators()
+		body := p.parseStatementList(map[string]bool{"elseif": true, "else": true, "end": true})
+		end := cond.GetSpan().End
+		if len(body) > 0 { end = body[len(body)-1].GetSpan().End }
+		branches = append(branches, &ast.IfBranch{NodeBase: ast.NodeBase{Span: source.Span{Start: branchStart.Span.Start, End: end}}, Condition: cond, Body: body})
+	}
+	var elseBody []ast.Statement
+	if p.matchKeyword("else") {
+		p.skipSeparators()
+		elseBody = p.parseStatementList(map[string]bool{"end": true})
+	}
+	if !p.matchKeyword("end") {
+		p.errorAt(p.peek(), "PAR105", "expected End If")
+	} else if !p.matchKeyword("if") {
+		p.errorAt(p.peek(), "PAR105", "expected If after End")
+	}
+	end := p.tokens[p.current-1].Span.End
+	return &ast.IfStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}, Branches: branches, ElseBody: elseBody}
+}
+
+func (p *Parser) parseAssignmentStatement() ast.Statement {
+	start := p.advance()
+	target := p.parsePrefix()
+	if target == nil { return nil }
+	target = p.parsePostfix(target)
+	if p.peek().Kind != token.Equal {
+		p.errorAt(p.peek(), "PAR106", "expected '=' in assignment")
+		return nil
+	}
+	p.advance()
+	value := p.parse(0)
+	if value == nil {
+		p.errorAt(p.peek(), "PAR107", "expected assignment value")
+		return nil
+	}
+	kind := ast.LetAssignment
+	if strings.EqualFold(start.Lexeme, "set") { kind = ast.SetAssignment }
+	return &ast.AssignmentStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: value.GetSpan().End}}, Target: target, Value: value, Kind: kind}
+}
+
+func (p *Parser) parseGoToStatement() ast.Statement {
+	start := p.advance()
+	label := p.peek()
+	if label.Kind != token.Identifier && label.Kind != token.IntegerLiteral {
+		p.errorAt(label, "PAR108", "expected label after GoTo")
+		return nil
+	}
+	p.advance()
+	return &ast.GoToStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: label.Span.End}}, Label: label.Lexeme}
+}
+
+func (p *Parser) parseExitStatement() ast.Statement {
+	start := p.advance()
+	target := p.peek()
+	var kind ast.ExitTarget
+	switch strings.ToLower(target.Lexeme) {
+	case "sub": kind = ast.ExitSub
+	case "function": kind = ast.ExitFunction
+	case "property": kind = ast.ExitProperty
+	case "for": kind = ast.ExitFor
+	case "do": kind = ast.ExitDo
+	default:
+		p.errorAt(target, "PAR109", "expected Sub, Function, Property, For, or Do after Exit")
+		return nil
+	}
+	p.advance()
+	return &ast.ExitStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.Span.End}}, Target: kind}
+}
+
+func (p *Parser) parseSimpleStatement() ast.Statement {
+	start := p.current
+	target := p.parsePrefix()
+	if target == nil { return nil }
+	target = p.parsePostfix(target)
+	if p.peek().Kind == token.Equal {
+		p.advance()
+		value := p.parse(0)
+		if value == nil {
+			p.errorAt(p.peek(), "PAR107", "expected assignment value")
+			return nil
+		}
+		return &ast.AssignmentStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: value.GetSpan().End}}, Target: target, Value: value, Kind: ast.LetAssignment}
+	}
+	return &ast.ExpressionStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: target.GetSpan().End}}, Expression: target}
+}
+
+func (p *Parser) skipSeparators() {
+	for p.peek().Kind == token.Newline || p.peek().Kind == token.Colon || p.peek().Kind == token.Comment {
+		p.advance()
+	}
+}
+
+func (p *Parser) matchKeyword(word string) bool {
+	if p.peek().Kind != token.Keyword || !strings.EqualFold(p.peek().Lexeme, word) { return false }
+	p.advance()
+	return true
+}
