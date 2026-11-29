@@ -90,3 +90,18 @@ func TestLeadingDotRecoveryPreservesFollowingStatement(t *testing.T) {
 		t.Fatalf("following assignment target = %#v, want value", assignment.Target)
 	}
 }
+
+func TestMalformedStatementRecoveryPreservesFollowingStatement(t *testing.T) {
+	statements, count := parseWithSource(t, "If flag junk = 1\nvalue = 42")
+	if count == 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d, want one valid statement after malformed If", statements, count)
+	}
+	assignment, ok := statements[0].(*ast.AssignmentStatement)
+	if !ok {
+		t.Fatalf("following statement = %#v, want assignment", statements[0])
+	}
+	identifier, ok := assignment.Target.(*ast.IdentifierExpression)
+	if !ok || identifier.Name != "value" {
+		t.Fatalf("following assignment target = %#v, want value", assignment.Target)
+	}
+}
