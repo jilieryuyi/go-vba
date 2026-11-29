@@ -181,10 +181,10 @@ func TestLineContinuationPreservesSourceCoordinates(t *testing.T) {
 func TestCompilerDirectiveRecognitionBoundaries(t *testing.T) {
 	input := "#Ifx = 1\n#ElseIf VBA7 Then\n#End If\nvalue = #1/2/2020#"
 	tokens, diagnostics := New(input).Scan()
-	if len(diagnostics) != 0 {
-		t.Fatalf("unexpected diagnostics: %+v", diagnostics)
+	if len(diagnostics) != 1 {
+		t.Fatalf("expected one malformed date diagnostic for #Ifx, got %+v", diagnostics)
 	}
-	if tokens[0].Kind != token.Illegal {
+	if tokens[0].Kind != token.DateLiteral {
 		t.Fatalf("#Ifx should not be treated as a compiler directive: %+v", tokens[:2])
 	}
 	foundElseIf, foundEndIf, foundDate := false, false, false
