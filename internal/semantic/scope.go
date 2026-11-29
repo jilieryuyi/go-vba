@@ -24,6 +24,7 @@ const (
 	ClassScope
 	ProcedureScope
 	BlockScope
+	TypeScope
 )
 
 // SymbolKind classifies declarations independently of their AST node type.
