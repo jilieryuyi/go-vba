@@ -134,3 +134,7 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 语义 Symbol 保存声明的 AccessModifier 和所属模块名。当前模块查找优先使用本模块声明；跨标准模块的非限定查找仅纳入显式 Public/Global 成员，并在多个模块导出同名标识符时返回歧义错误。标准模块限定查找允许同模块访问 Private 成员，跨模块仅允许公开成员。Class/Document/Form 模块不参与标准模块的全局导出；类成员必须通过对象实例进行成员解析，不能按模块级全局名称处理。
 
 当前实现有意采用保守的显式访问级别策略：DefaultAccess 的 VBA 隐式默认规则、Friend 的项目内类实例访问、属性访问器组访问级别一致性、引用项目解析优先级尚未纳入此查找 API，必须结合 VBA 参考行为和测试用例逐项补齐。该层仍不解析对象成员或调用宿主对象。
+
+## 16. 类实例成员可见性解析
+
+`ProjectScopes.ResolveClassInstanceMember` 以调用方模块、目标类模块和成员名为输入，专门处理通过类实例访问成员时的项目内可见性：Public 成员可由项目内其他模块访问；Friend 仅在目标为类过程声明时对同项目模块开放；Private 与 DefaultAccess 当前仅允许声明类模块自身访问。该 API 要求上游已确定接收者的类模块，不负责推导表达式类型，也不代表完整对象成员解析已经实现。Global 不作为类实例成员的跨模块导出修饰符。DefaultAccess 的 VBA 默认规则、非法修饰符诊断、跨项目可见性及属性访问器组一致性仍待实现。
