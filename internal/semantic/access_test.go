@@ -170,3 +170,42 @@ func TestDiagnosePropertyAccessorsAcceptDefaultAndExplicitPublic(t *testing.T) {
 		t.Fatalf("diagnostics = %#v, want none", diagnostics)
 	}
 }
+
+func TestDiagnosePropertyAccessorsPreservesDeclarationOrder(t *testing.T) {
+	module := &ast.Module{
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Zulu"},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Zulu", Access: ast.PrivateAccess},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Alpha"},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Alpha", Access: ast.PrivateAccess},
+		},
+	}
+	diagnostics := DiagnoseDeclarationAccess(module)
+	if len(diagnostics) != 2 {
+		t.Fatalf("diagnostics = %#v, want two SEM010 diagnostics", diagnostics)
+	}
+	if diagnostics[0].Message != "Property Get/Let/Set access levels must match: zulu" ||
+		diagnostics[1].Message != "Property Get/Let/Set access levels must match: alpha" {
+		t.Fatalf("diagnostics are not in declaration order: %#v", diagnostics)
+	}
+}
+
+func TestAnalyzeProjectSemanticsIncludesPropertyAccessDiagnostics(t *testing.T) {
+	model, _ := project.New("PropertyAccess")
+	_, _ = model.AddModule(&ast.Module{
+		Name: "Widget",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Value"},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Value", Access: ast.PrivateAccess},
+		},
+	}, "")
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.Diagnostics) != 1 || analysis.Diagnostics[0].Code != "SEM010" {
+		t.Fatalf("diagnostics = %#v, want one SEM010", analysis.Diagnostics)
+	}
+}
