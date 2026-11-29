@@ -196,3 +196,11 @@
 - 测试：覆盖 VB_Name、VB_Description、成员限定属性，以及缺少等号时报告诊断并恢复解析后续 Dim 声明。
 - 限制：目前只解析属性语法并保存 AST；尚未验证属性名与模块类型的合法组合、属性值类型/取值约束、导入导出语义，也未实现属性驱动的运行时行为。
 - CI 过程：首轮检查发现新解析器文件未通过 gofmt；已格式化并推送修复提交 `c640f250610d911285bee1e8609a5426125396bc`。该提交对应 GitHub Actions run `46276366917`，结果待确认。
+
+
+### 2026-11-29 — P1-06 RaiseEvent 事件触发语句解析
+- 交付：扩展 `internal/parser/statements.go`；新增 `internal/parser/raise_event_test.go`。复用既有 AST `RaiseEventStatement`。
+- 能力：解析 `RaiseEvent EventName` 与 `RaiseEvent EventName(argumentList)`；保留事件名、成员限定事件名及参数 AST。
+- 测试：覆盖带参数、不带参数及非法事件目标。
+- 限制：仅完成语法解析；事件名称解析、WithEvents 连接、事件接收器查找、事件参数签名校验和运行时分发尚未实现。
+- 验证：代码提交 `d1965ceef678338ffcbec4136f0cf6672e4d2a3e` 对应 run `46276476390` 已通过；测试提交 `d724829478d4fc685a3997bcd74bea7d70de6e1c` 对应 run `46276490215` 正在执行，尚未记录为通过。
