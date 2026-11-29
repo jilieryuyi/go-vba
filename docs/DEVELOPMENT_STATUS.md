@@ -403,7 +403,7 @@
 - 新增 `ResolveExpression`，遍历表达式 AST，收集 Identifier/New 表达式的符号绑定；未解析名称保留为 Symbol=nil，由后续 Option Explicit/语义规则决定是否报错；对象成员名不作为词法标识符解析，成员访问留给对象语义/Host Adapter。
 - 测试覆盖：限定模块成员查找、属性访问器组、ClassScope、跨父作用域表达式绑定、未解析名称保留、成员接收者与成员名区分、New 类名绑定。
 - 最新代码提交 `a479788f851033bc7ca17b6da8f6682309c897bf` 对应 Actions run `46314089761`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
-- P2-02 仍在进行中：尚未实现语句级引用遍历、过程体局部变量声明收集、模块公开成员导出/歧义处理、完整限定名称语义和未声明名称诊断；这些完成后再验收本任务。
+- P2-02 仍在进行中：尚未实现 Option Explicit 未声明名称诊断、完整默认访问级别推导、Friend 类成员的实例级访问检查和引用项目解析；这些完成后再验收本任务。
 
 
 ### P2-02 补充交付 — 语句树引用收集
@@ -423,3 +423,14 @@
 - 验证：最终代码提交 `83351d9b1d08a03342889144b105f46c9d8bdf8e` 对应 GitHub Actions run `46316107147`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前中间提交曾因 gofmt 和 Static 元数据来源问题失败，均已修复；未将中间失败状态视为最终结果。
 - 限制：过程内声明目前支持 Dim/Static/Const 的初始语法路径；局部声明位置约束、Static 生命周期、过程内访问修饰符非法组合、声明类型检查及 Option Explicit 诊断仍未实现。
 - 下一步：继续实现 Public/Private/Friend/Global 可见性及跨模块名称解析，避免在可见性规则确定前错误地把所有模块成员视为全局可见。
+
+### 2026-11-30 — P2-02 模块可见性与跨模块名称解析（进行中）
+- 目标：将 AST 声明中的 AccessModifier 映射到语义符号，并提供受模块可见性约束的跨模块查找，避免把 Private 成员错误导出。
+- 实现：Symbol 新增 Access、ModuleName 元数据；BuildProjectScopes 为变量、常量、过程、Enum/成员、UDT、Event、Declare 保留声明访问级别。
+- 新增 API：ResolveUnqualified 从当前模块开始查找；当前模块本地声明优先，随后只考虑其他标准模块中显式 Public/Global 成员；多处公开同名声明返回 ErrAmbiguousName。ResolveQualifiedModuleMember 支持标准模块限定查找，跨模块仅公开成员可见，同模块仍可访问 Private 成员。
+- 类模块成员不作为标准模块限定名称导出；其访问需通过对象实例成员语义处理，避免把类成员错误当作全局过程。
+- 测试：Public/Private 跨模块可见性、同模块 Private 查找、多个公开成员歧义、限定模块名称的可见性和类模块排除。
+- 代码提交：77f89f49（符号访问级别元数据）、ec2c8598（解析 API）、6f23931d（测试）；格式修正提交：1679d89c、b2c1d391。
+- 验证：中间提交因 gofmt 失败；格式修复后的最终代码 CI run 待确认，未提前标记通过。
+- 语义边界：本阶段只将显式 Public/Global 作为标准模块跨模块导出条件；DefaultAccess 的隐式规则、Friend 的类实例可访问性、属性访问器组合的可见性一致性、引用项目优先级与歧义规则仍待专门实现和参考行为验证。
+- 下一步：验证本轮 CI；继续实现 Friend/Class 访问模型与声明访问级别一致性，再进入 Option Explicit 未声明名称诊断。
