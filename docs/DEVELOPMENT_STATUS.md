@@ -77,7 +77,7 @@
 1. 验证本轮语句 Parser 的 Go 编译、gofmt、go test ./...、go vet ./...；修复 CI 暴露的问题。
 2. 验证本轮过程声明 Parser；补充 Property Let/Set、参数数组及参数约束测试。
 3. 扩展 P1-06：补齐 Declare/Event/Attribute 与模块声明顺序、Option 约束。
-4. 扩展常用控制流：While/Wend、Select Case、With；补齐循环语句的语义校验。
+4. 扩展常用控制流：Select Case、With；补齐循环语句的语义校验。
 5. 推进 P1-07：语法错误恢复、同步点和诊断稳定性测试。
 6. P1 阶段验收后再进入 P2 语义分析和最小解释器，不提前实现 Office 对象模型。
 
@@ -243,3 +243,12 @@
 - 根据 gofmt 的字段对齐规则修复 DoStatement 两处复合字面量；最终代码提交 `de8fe967f47dd9bf441715efa51baa6f2e52933b`。
 - GitHub Actions run `46277514294`：格式检查、`go test ./...`、`go vet ./...` 全部成功。
 - 失败 runs `46277169086`、`46277189673`、`46277194193`、`46277213847`、`46277260765`、`46277363834` 均为格式修复前的中间提交；最终代码状态已通过完整检查。
+
+
+### 2026-11-30 — P1-06 While...Wend 循环语句解析
+- 交付：扩展 `internal/parser/statements.go`；新增 `internal/parser/while_statements_test.go`；复用既有 `ast.WhileStatement`。
+- 能力：解析 `While condition ... Wend`；支持嵌套 While 块、循环体语句收集，并在缺少 Wend 时保留可用 AST 同时产生诊断。
+- 测试：覆盖基本 While...Wend、嵌套 While...Wend 和缺少 Wend。
+- 限制：仅完成语法解析；条件 Boolean 转换、Exit While（VBA 不提供该语句）、循环执行和运行时错误语义未实现。当前 AST 不代表循环执行语义已经完成。
+- CI：测试提交 `7debe778aaceecbde44e5f8e119471fa50d295fa` 首次因解析器文件缺少函数间空行而未通过 gofmt；修复提交 `40dc3ddbd15e628c8d148952900db2412cdd0008` 对应 run `46310309346`，格式检查、`go test ./...`、`go vet ./...` 全部通过。
+- 下一步：实现 Select Case 的 Case 表达式、范围与比较项 AST 表示，随后实现 With...End With。
