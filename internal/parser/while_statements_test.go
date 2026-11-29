@@ -99,3 +99,37 @@ func TestMixedNestedLoopKinds(t *testing.T) {
 		t.Fatalf("Do body = %#v", forLoop.Body[0])
 	}
 }
+
+func TestLoopRecoveryDiagnosticsHaveStableCodesAndSpans(t *testing.T) {
+	cases := []struct {
+		name string
+		source string
+		code string
+	}{
+		{name: "missing Loop", source: "Do While ready\n    ready = False\nWend", code: "PAR125"},
+		{name: "missing Next", source: "For i = 1 To 2\n    value = i\nWend", code: "PAR122"},
+		{name: "missing Wend", source: "While ready\n    ready = False", code: "PAR128"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tokens, lexDiagnostics := lexer.New(tc.source).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			_, diagnostics := New(tokens).ParseStatements()
+			found := false
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code != tc.code {
+					continue
+				}
+				found = true
+				if !diagnostic.IsValid() {
+					t.Errorf("invalid diagnostic: %+v", diagnostic)
+				}
+			}
+			if !found {
+				t.Fatalf("diagnostics=%+v, want code %s", diagnostics, tc.code)
+			}
+		})
+	}
+}
