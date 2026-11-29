@@ -1,7 +1,6 @@
 package semantic
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -35,9 +34,13 @@ func AnalyzeModuleOptions(module *ast.Module) (ModuleOptions, []source.Diagnosti
 	options := ModuleOptions{Compare: CompareBinary, Base: 0}
 	if module == nil {
 		return options, []source.Diagnostic{{
-			Code: "SEM001", Severity: source.SeverityError,
-			Message: "cannot analyze options of a nil module",
-			Span: source.Span{Start: source.Position{Line: 1, Column: 1}, End: source.Position{Line: 1, Column: 1}},
+			Code:     "SEM001",
+			Severity: source.SeverityError,
+			Message:  "cannot analyze options of a nil module",
+			Span: source.Span{
+				Start: source.Position{Line: 1, Column: 1},
+				End:   source.Position{Line: 1, Column: 1},
+			},
 		}}
 	}
 
@@ -136,5 +139,5 @@ func optionInteger(expression ast.Expression) (int, bool) {
 }
 
 func optionDiagnostic(code, message string, span source.Span) source.Diagnostic {
-	return source.Diagnostic{Code: code, Severity: source.SeverityError, Message: fmt.Sprintf("%s", message), Span: span}
+	return source.Diagnostic{Code: code, Severity: source.SeverityError, Message: message, Span: span}
 }
