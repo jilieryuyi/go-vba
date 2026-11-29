@@ -297,13 +297,13 @@ func (p *Parser) parseDoStatement() ast.Statement {
 	}
 	end := p.tokens[p.current-1].Span.End
 	return &ast.DoStatement{
-		NodeBase:       ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
-		PreCondition:   preCondition,
-		PostCondition:  postCondition,
-		PreUntil:       preUntil,
-		PostUntil:      postUntil,
-		Until:          until,
-		Body:           body,
+		NodeBase:      ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+		PreCondition:  preCondition,
+		PostCondition: postCondition,
+		PreUntil:      preUntil,
+		PostUntil:     postUntil,
+		Until:         until,
+		Body:          body,
 	}
 }
 
