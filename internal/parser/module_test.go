@@ -1,0 +1,57 @@
+package parser
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+)
+
+func TestParseModuleOptionsDeclarationsAndProcedures(t *testing.T) {
+	src := "Option Explicit\nOption Base 1\nPrivate count As Long\nPublic Const Limit As Long = 20\nPublic Sub Reset()\ncount = 0\nEnd Sub"
+	tokens, lexDiags := lexer.New(src).Scan()
+	if len(lexDiags) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiags)
+	}
+	module, diags := New(tokens).ParseModule("Module1", ast.StandardModule)
+	if len(diags) != 0 {
+		t.Fatalf("parser diagnostics: %+v", diags)
+	}
+	if module.Name != "Module1" || module.Kind != ast.StandardModule {
+		t.Fatalf("unexpected module identity: %#v", module)
+	}
+	if len(module.Options) != 2 || module.Options[0].Name != "Explicit" || module.Options[1].Name != "Base" {
+		t.Fatalf("unexpected options: %#v", module.Options)
+	}
+	if len(module.Declarations) != 3 {
+		t.Fatalf("got %d declarations", len(module.Declarations))
+	}
+	if _, ok := module.Declarations[0].(*ast.VariableDeclaration); !ok {
+		t.Fatalf("first declaration = %T, want variable", module.Declarations[0])
+	}
+	if _, ok := module.Declarations[1].(*ast.ConstantDeclaration); !ok {
+		t.Fatalf("second declaration = %T, want constant", module.Declarations[1])
+	}
+	if proc, ok := module.Declarations[2].(*ast.ProcedureDeclaration); !ok || proc.Name != "Reset" {
+		t.Fatalf("third declaration = %#v, want Reset procedure", module.Declarations[2])
+	}
+}
+
+func TestParseStaticProcedure(t *testing.T) {
+	tokens, _ := lexer.New("Static Function NextId() As Long\nEnd Function").Scan()
+	proc, diags := New(tokens).ParseProcedureDeclaration()
+	if len(diags) != 0 || proc == nil || !proc.IsStatic {
+		t.Fatalf("proc=%#v diagnostics=%+v", proc, diags)
+	}
+}
+
+func TestModuleReportsUnexpectedDeclarationToken(t *testing.T) {
+	tokens, _ := lexer.New("nonsense\nDim value As Long").Scan()
+	module, diags := New(tokens).ParseModule("Broken", ast.StandardModule)
+	if module == nil || len(diags) == 0 {
+		t.Fatalf("module=%#v diagnostics=%+v", module, diags)
+	}
+	if len(module.Declarations) != 1 {
+		t.Fatalf("got %d declarations after recovery", len(module.Declarations))
+	}
+}
