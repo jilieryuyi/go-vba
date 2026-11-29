@@ -153,7 +153,6 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 	return nil
 }
 
-
 // indexProcedureLocals collects declarations throughout a procedure body.
 // VBA procedure variables have procedure scope even when their declaration
 // appears inside a control-flow block.
