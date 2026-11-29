@@ -148,3 +148,50 @@ func TestClassModuleUsesClassScope(t *testing.T) {
 		t.Fatalf("class module scope = %#v", scope)
 	}
 }
+
+
+func TestBuildProjectScopesIndexesProcedureLocalDeclarations(t *testing.T) {
+	model, _ := project.New("Sample")
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Work",
+		Parameters: []*ast.Parameter{{Name: "input"}},
+		Body: []ast.Statement{
+			&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
+				Variables: []*ast.VariableDeclarator{{Name: "count"}, {Name: "buffer"}},
+			}},
+			&ast.IfStatement{Branches: []*ast.IfBranch{{Body: []ast.Statement{
+				&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
+					IsStatic: true, Variables: []*ast.VariableDeclarator{{Name: "cached"}},
+				}},
+			}}}},
+			&ast.LocalDeclarationStatement{Declaration: &ast.ConstantDeclaration{Name: "Limit"}},
+		},
+	}
+	_, err := model.AddModule(&ast.Module{Name: "Core", Kind: ast.StandardModule, Declarations: []ast.Declaration{procedure}}, "")
+	if err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	scope, ok := scopes.ProcedureScope(procedure)
+	if !ok { t.Fatal("procedure scope missing") }
+	for _, name := range []string{"input", "count", "buffer", "cached", "Limit"} {
+		if _, ok := scope.LookupLocal(name); !ok { t.Errorf("procedure-local name %q not indexed", name) }
+	}
+	if symbol, _ := scope.LookupLocal("Limit"); symbol.Kind != ConstantSymbol { t.Fatalf("Limit kind = %v", symbol.Kind) }
+	if symbol, _ := scope.LookupLocal("cached"); symbol.Kind != VariableSymbol { t.Fatalf("cached kind = %v", symbol.Kind) }
+}
+
+func TestBuildProjectScopesRejectsLocalParameterNameCollision(t *testing.T) {
+	model, _ := project.New("Sample")
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Work",
+		Parameters: []*ast.Parameter{{Name: "value"}},
+		Body: []ast.Statement{&ast.LocalDeclarationStatement{
+			Declaration: &ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "VALUE"}}},
+		}},
+	}
+	_, err := model.AddModule(&ast.Module{Name: "Core", Declarations: []ast.Declaration{procedure}}, "")
+	if err != nil { t.Fatal(err) }
+	if _, err := BuildProjectScopes(model); !errors.Is(err, ErrDuplicateSymbol) {
+		t.Fatalf("parameter/local collision error = %v", err)
+	}
+}
