@@ -71,7 +71,6 @@ func TestUnicodeCoordinates(t *testing.T) {
 	}
 }
 
-
 func TestExplicitLineContinuation(t *testing.T) {
 	tokens, diagnostics := New("total = 1 + _\r\n  2").Scan()
 	if len(diagnostics) != 0 {
@@ -123,7 +122,6 @@ func TestUnderscoreIdentifierIsNotContinuation(t *testing.T) {
 		t.Fatalf("first token = %+v, want _value identifier", tokens[0])
 	}
 }
-
 
 func TestCompilerDirectiveTokenIsValid(t *testing.T) {
 	tokens, diagnostics := New("#If VBA7 Then").Scan()
