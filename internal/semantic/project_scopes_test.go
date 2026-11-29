@@ -209,7 +209,6 @@ func TestBuildProjectScopesRejectsLocalParameterNameCollision(t *testing.T) {
 	}
 }
 
-
 func TestResolveUnqualifiedHonorsModuleVisibility(t *testing.T) {
 	model, _ := project.New("Sample")
 	_, _ = model.AddModule(&ast.Module{Name: "PublicAPI", Kind: ast.StandardModule, Declarations: []ast.Declaration{
@@ -219,14 +218,22 @@ func TestResolveUnqualifiedHonorsModuleVisibility(t *testing.T) {
 	}}, "")
 	_, _ = model.AddModule(&ast.Module{Name: "Consumer", Kind: ast.StandardModule}, "")
 	scopes, err := BuildProjectScopes(model)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	got, err := scopes.ResolveUnqualified("Consumer", "sharedvalue")
-	if err != nil || got == nil || got.ModuleName != "PublicAPI" { t.Fatalf("public lookup = %#v, %v", got, err) }
+	if err != nil || got == nil || got.ModuleName != "PublicAPI" {
+		t.Fatalf("public lookup = %#v, %v", got, err)
+	}
 	got, err = scopes.ResolveUnqualified("Consumer", "hiddenvalue")
-	if err != nil || got != nil { t.Fatalf("private lookup = %#v, %v; want unresolved", got, err) }
+	if err != nil || got != nil {
+		t.Fatalf("private lookup = %#v, %v; want unresolved", got, err)
+	}
 	got, err = scopes.ResolveUnqualified("PublicAPI", "hiddenvalue")
-	if err != nil || got == nil || got.Access != ast.PrivateAccess { t.Fatalf("same-module private lookup = %#v, %v", got, err) }
+	if err != nil || got == nil || got.Access != ast.PrivateAccess {
+		t.Fatalf("same-module private lookup = %#v, %v", got, err)
+	}
 }
 
 func TestResolveUnqualifiedDetectsAmbiguousPublicMembers(t *testing.T) {
