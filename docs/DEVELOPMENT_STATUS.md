@@ -7,16 +7,16 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P2 — 语义分析与执行骨架（进行中） |
-| 总体完成度 | 工程基础已建立；Lexer 部分实现；表达式 Parser、语句 Parser 初始子集及过程声明 Parser 初始子集已提交；Do...Loop 解析及 P1-07 已通过 CI 验证 |
+| 总体完成度 | P1 前端已覆盖较广语法子集；P2 项目模型、项目内作用域/可见性、模块 Option 与部分语义诊断已实现；跨项目引用绑定和 Runtime 尚未完成 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
-| Parser / AST | 表达式 Parser 初始子集已实现；语句解析支持赋值、表达式语句、If、For/For Each、Do...Loop、标签、GoTo；新增 Sub/Function/Property、Enum、Type、Declare 外部过程和 Event 声明解析、变量/常量声明和模块级解析入口 |
+| Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增，完整类型检查/引用项目解析仍未完成 |
 | Interpreter | 未开始 |
 | VBA Runtime / Variant | 未开始 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、源码模型、表达式 Parser 和新增语句 Parser 单元测试已建立 |
-| CI | For / For Each 与 Do...Loop 最终代码及测试提交均已通过 GitHub Actions |
+| CI | 历史若干阶段提交通过 GitHub Actions；最近 SEM010、SEM011 及本轮 Project Reference 变更尚未取得可确认的最新 Actions 结果 |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。本轮增加的是语法前端能力，不是解释执行器。
 
@@ -26,7 +26,7 @@
 |---|---|---|
 | P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
 | P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
-| P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 作用域与名称解析持续完善；P2-03 已具备模块 Option 配置、内置名称注册和项目级 Option Explicit 诊断入口；P2-02 新增 Property 访问器访问级别一致性检查（SEM010） |
+| P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011，但跨项目导出过滤仍未实现；本轮增加已加载项目引用图基础模型 |
 | P3 值系统与类型语义 | 未开始 | 无 Variant 运行时 |
 | P4 过程、控制流与错误处理 | 未开始 | 无实现 |
 | P5 类与对象语义 | 未开始 | 无实现 |
@@ -502,3 +502,14 @@
 - 语义边界：PrivateModule 当前仅作为模块配置被保留；跨项目引用/导出解析尚未实现，因此不能声称已阻止外部项目访问。
 - 验证状态：本轮提交尚无可见 GitHub Actions/commit status；未声称测试通过。
 - 下一步：继续完善跨项目引用模型及 Option Private Module 导出过滤，并补充 Property 访问器签名一致性检查。
+
+
+### 2026-11-30 — P2-02-REF-01 已加载项目引用图基础模型
+- 目标：为跨项目名称解析建立显式、可测试的项目引用关系；本任务不提前实现跨项目符号导入。
+- 修改：`internal/project/model.go` 为 `Reference` 增加 `Target *Project`；新增 `AddProjectReference`，通过引用别名注册已加载项目；新增 `FindReference`，按 VBA 不区分大小写规则查找别名。
+- 约束：拒绝 nil 目标和重复别名；允许循环引用图存在，由后续语义解析阶段处理遍历去重和循环依赖；保留既有无目标的 Type Library/外部引用元数据模型。
+- 测试：新增已加载引用别名查找、nil/重复引用拒绝、循环引用图保留测试。
+- 提交：实现 `0e1b0d3`；测试 `29f800b`。
+- 验证：通过 GitHub connector 确认源码和测试文件已写入；本轮未在本地运行 gofmt、`go test ./...` 或 `go vet ./...`，且尚未取得对应 GitHub Actions 结果，故测试状态为待验证。
+- 当前边界：`Project.Reference.Target` 仅表达已加载项目之间的引用边；`BuildProjectScopes`、`ResolveUnqualified` 和 `AnalyzeProjectSemantics` 尚未导入目标项目符号；`Option Private Module` 尚未参与外部导出过滤；引用优先级、限定项目名解析和歧义诊断均未实现。
+- 下一步：实现独立的跨项目导出视图，先按目标项目的模块访问级别及 Option Private Module 过滤，再定义引用优先级与同名冲突规则；补充语义集成测试后接入项目级分析入口。
