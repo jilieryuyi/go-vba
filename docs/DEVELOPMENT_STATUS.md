@@ -10,7 +10,7 @@
 | 总体完成度 | 工程基础已建立；Lexer 部分实现；表达式 Parser、语句 Parser 初始子集及过程声明 Parser 初始子集已提交 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
-| Parser / AST | 表达式 Parser 初始子集已实现；语句解析支持赋值、表达式语句、If、标签、GoTo；新增 Sub/Function/Property 声明解析、变量/常量声明和模块级解析入口 |
+| Parser / AST | 表达式 Parser 初始子集已实现；语句解析支持赋值、表达式语句、If、标签、GoTo；新增 Sub/Function/Property、Enum、Type 声明解析、变量/常量声明和模块级解析入口 |
 | Semantic Analyzer | 未开始 |
 | Interpreter | 未开始 |
 | VBA Runtime / Variant | 未开始 |
@@ -25,7 +25,7 @@
 | 工作包 | 状态 | 说明 |
 |---|---|---|
 | P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
-| P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量声明初始子集已提交；P1-07 未开始 |
+| P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 未开始 |
 | P2 语义分析与执行骨架 | 未开始 | 无执行器实现 |
 | P3 值系统与类型语义 | 未开始 | 无 Variant 运行时 |
 | P4 过程、控制流与错误处理 | 未开始 | 无实现 |
@@ -76,7 +76,7 @@
 
 1. 验证本轮语句 Parser 的 Go 编译、gofmt、go test ./...、go vet ./...；修复 CI 暴露的问题。
 2. 验证本轮过程声明 Parser；补充 Property Let/Set、参数数组及参数约束测试。
-3. 扩展 P1-06：Dim/Const/Static 声明、模块结构和完整 Module Parser。
+3. 扩展 P1-06：补齐 Declare/Event/Attribute 与模块声明顺序、Option 约束。
 4. 扩展常用控制流：For、For Each、Do、While、Select Case、With。
 5. 推进 P1-07：语法错误恢复、同步点和诊断稳定性测试。
 6. P1 阶段验收后再进入 P2 语义分析和最小解释器，不提前实现 Office 对象模型。
@@ -132,7 +132,7 @@
 - 模块恢复：遇到未知模块级内容时产生诊断，并尝试按行同步。
 - 测试新增：变量多声明、WithEvents、Static 变量、数组维度、Const、模块 Option/声明/过程集成、Static Function、模块错误恢复。
 - 验证：GitHub connector 已确认文件和提交写入；尚未取得本轮 Go CI 检查结果，未声称 go test/go vet 通过。
-- 限制：Attribute、Enum、Type、Declare、Event 等模块声明尚未解析；Option 语义验证、完整数组声明规则及模块/过程声明顺序约束待补充。
+- 限制：Attribute、Declare、Event 等模块声明尚未解析；Enum/Type 目前仅完成初始语法解析；Option 语义验证、完整数组声明规则及模块/过程声明顺序约束待补充。
 - 下一步：取得并执行 CI 验证，修复编译/格式问题；继续完善 Enum/Type/Declare/Event 与 Option 规则，再实现 For/Do/Select/With 控制流。
 
 
@@ -141,3 +141,12 @@
 - 随后的测试发现模块错误恢复会吞掉下一行的第一个合法声明；已调整同步策略，保留换行供模块主循环消费。
 - 最终 GitHub Actions run `46274649845`：格式检查、`go test ./...`、`go vet ./...` 全部成功。
 - 对应提交：`3e9b29342cf4d6a5512cea465e7f63165559e158`。
+
+
+### 2026-11-29 — P1-06 Enum 与用户定义类型声明解析
+- 交付：新增 `internal/parser/structured_declarations.go`、`structured_declarations_test.go`；扩展 `module.go` 的模块级声明分派。
+- 能力：解析带访问修饰符的 `Enum...End Enum`，支持成员显式常量表达式及隐式值成员；解析 `Type...End Type`，支持字段名称、As 类型及数组边界。
+- 错误处理：缺少结束标记、成员/字段格式错误均产生定位诊断；结构化声明内部错误按行恢复，并验证后续模块声明仍可解析。
+- 测试：枚举访问级别/成员值、自定义类型字段和数组字段、错误恢复、缺失 End Enum。
+- 验证：代码与测试已提交 GitHub；等待 Actions 对最新提交执行 gofmt、go test ./...、go vet ./...。
+- 限制：尚未实现 Enum 自动递增值的语义计算、UDT 字段布局/约束校验、Declare/Event/Attribute；当前仅为 AST 语法解析。
