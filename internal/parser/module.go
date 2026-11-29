@@ -64,11 +64,11 @@ func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 				last = proc.GetSpan().End
 			}
 		default:
-			p.errorAt(start, "PAR230", "unexpected token in module declaration section")
+			p.errorAt(start, diagPAR230, "unexpected token in module declaration section")
 			p.synchronizeModule()
 		}
 		if p.peek().Kind != token.EOF && p.peek().Kind != token.Newline && p.peek().Kind != token.Colon {
-			p.errorAt(p.peek(), "PAR231", "unexpected trailing token after module declaration")
+			p.errorAt(p.peek(), diagPAR231, "unexpected trailing token after module declaration")
 			p.synchronizeModule()
 		}
 	}
@@ -82,7 +82,7 @@ func (p *Parser) parseOptionStatement() *ast.OptionStatement {
 	start := p.advance()
 	name := p.peek()
 	if name.Kind != token.Keyword && name.Kind != token.Identifier {
-		p.errorAt(name, "PAR232", "expected option name")
+		p.errorAt(name, diagPAR232, "expected option name")
 		return nil
 	}
 	p.advance()
