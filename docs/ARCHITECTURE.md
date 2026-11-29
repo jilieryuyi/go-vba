@@ -168,3 +168,8 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 `DiagnoseDeclarationAccess` 对已知非法组合生成 SEM008/SEM009。Friend 只能用于类模块或窗体模块中的过程；Friend 变量、常量和标准模块过程均报告 SEM008。类模块和窗体模块中的常量必须为 Private，显式 Public/Global 报告 SEM009。项目级分析会统一汇总这些诊断。
 
 事件处理过程的自动 Private 默认规则需要结合宿主事件元数据/属性信息识别，当前 AST 尚无可靠标记，暂不根据过程名猜测。Option Private Module、跨项目引用的导出可见性和 Property 访问器组访问级别一致性仍待实现。
+
+
+## 21. Property 访问器可见性一致性
+
+同一模块中同名的 Property Get/Let/Set 由 Scope 层组成一个受约束的访问器组。语义分析使用 `EffectiveAccess` 比较访问器的有效访问级别，而不是直接比较 AST 中的修饰符，因此省略访问修饰符的默认 Public 与显式 Public 等价。访问级别不一致时报告 SEM010。该检查仅覆盖可见性一致性，不代表已完成 Property 参数类型、索引参数、Let/Set 最后一个值参数或 Get 返回类型的兼容性检查。
