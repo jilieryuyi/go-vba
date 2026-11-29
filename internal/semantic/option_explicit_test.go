@@ -5,7 +5,6 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/source"
-	"github.com/jilieryuyi/go-vba/internal/source"
 )
 
 func TestDiagnoseUndeclaredIdentifiersRequiresOptionExplicit(t *testing.T) {
