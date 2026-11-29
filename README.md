@@ -19,10 +19,13 @@ The project is developed from the language specification upward. It is not a mac
 ## Current status
 
 - Overall phase: **P0 — project foundation and language specification**
+- Go module and root package: **initialized**
+- Local baseline: **Go 1.23.2 tests, vet, and formatting checks passed**
+- CI workflow: **committed; first hosted run pending**
 - Runtime implementation: **not started**
 - Lexer/parser implementation: **not started**
 - Automated compatibility suite: **not started**
-- Current delivery: engineering documentation and initial project setup
+- Current delivery: engineering documentation, Go skeleton, and CI configuration
 
 The authoritative progress record is [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). See [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
 
