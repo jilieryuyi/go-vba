@@ -39,8 +39,12 @@ func (l *Lexer) Scan() ([]token.Token, []source.Diagnostic) {
 			l.scanNumber()
 		case r == '"':
 			l.scanString()
-		case r == '#':
+		case r == '#' && l.statementStart && l.isCompilerDirective():
+			l.scanCompilerDirective()
+		case r == '#' :
 			l.scanDate()
+		case r == '_' && l.isLineContinuation():
+			l.scanLineContinuation()
 		default:
 			l.scanOperatorOrIllegal()
 		}
@@ -249,6 +253,57 @@ func (l *Lexer) scanString() {
 	l.emit(token.StringLiteral, l.input[offset:l.offset], start)
 	l.statementStart = false
 }
+
+func (l *Lexer) isCompilerDirective() bool {
+	rest := strings.TrimLeft(l.input[l.offset+1:], " \t")
+	for _, directive := range []string{"If", "ElseIf", "Else", "End If", "Const"} {
+		if len(rest) >= len(directive) && strings.EqualFold(rest[:len(directive)], directive) {
+			end := len(directive)
+			if len(rest) == end || rest[end] == ' ' || rest[end] == '\t' {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (l *Lexer) scanCompilerDirective() {
+	start, offset := l.position(), l.offset
+	for !l.atEnd() && l.peek() != '\r' && l.peek() != '\n' {
+		l.advance()
+	}
+	l.emit(token.CompilerDirective, l.input[offset:l.offset], start)
+	l.statementStart = false
+}
+
+func (l *Lexer) isLineContinuation() bool {
+	if l.offset == 0 || (l.input[l.offset-1] != ' ' && l.input[l.offset-1] != '\t') {
+		return false
+	}
+	next := l.offset + 1
+	for next < len(l.input) && (l.input[next] == ' ' || l.input[next] == '\t') {
+		next++
+	}
+	return next < len(l.input) && (l.input[next] == '\r' || l.input[next] == '\n')
+}
+
+func (l *Lexer) scanLineContinuation() {
+	l.advance()
+	for l.peek() == ' ' || l.peek() == '\t' {
+		l.advance()
+	}
+	if l.peek() == '\r' {
+		l.advance()
+		if l.peek() == '\n' {
+			l.advance()
+		}
+	} else if l.peek() == '\n' {
+		l.advance()
+	}
+	l.line++
+	l.column = 1
+}
+
 func (l *Lexer) scanDate() {
 	start, offset := l.position(), l.offset
 	l.advance()
