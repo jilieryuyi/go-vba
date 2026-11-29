@@ -27,7 +27,7 @@ func (p *Parser) parseExternalDeclaration() ast.Declaration {
 		p.advance()
 	}
 	if !p.matchKeyword("declare") {
-		p.errorAt(p.peek(), "PAR260", "expected Declare")
+		p.errorAt(p.peek(), diagPAR260, "expected Declare")
 		return nil
 	}
 	isPtrSafe := false
@@ -37,7 +37,7 @@ func (p *Parser) parseExternalDeclaration() ast.Declaration {
 	}
 	kind := strings.ToLower(p.peek().Lexeme)
 	if kind != "function" && kind != "sub" {
-		p.errorAt(p.peek(), "PAR261", "expected Function or Sub after Declare")
+		p.errorAt(p.peek(), diagPAR261, "expected Function or Sub after Declare")
 		return nil
 	}
 	isFunction := kind == "function"
@@ -45,7 +45,7 @@ func (p *Parser) parseExternalDeclaration() ast.Declaration {
 
 	name := p.peek()
 	if name.Kind != token.Identifier {
-		p.errorAt(name, "PAR262", "expected external procedure name")
+		p.errorAt(name, diagPAR262, "expected external procedure name")
 		return nil
 	}
 	p.advance()
@@ -54,13 +54,13 @@ func (p *Parser) parseExternalDeclaration() ast.Declaration {
 	}
 	decl.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: name.Span.End}}
 	if !strings.EqualFold(p.peek().Lexeme, "lib") {
-		p.errorAt(p.peek(), "PAR263", "expected Lib clause in Declare statement")
+		p.errorAt(p.peek(), diagPAR263, "expected Lib clause in Declare statement")
 		return decl
 	}
 	p.advance()
 	library := p.peek()
 	if library.Kind != token.StringLiteral {
-		p.errorAt(library, "PAR264", "expected library string after Lib")
+		p.errorAt(library, diagPAR264, "expected library string after Lib")
 		return decl
 	}
 	decl.Library = unquoteVBAString(library.Lexeme)
@@ -70,7 +70,7 @@ func (p *Parser) parseExternalDeclaration() ast.Declaration {
 		p.advance()
 		alias := p.peek()
 		if alias.Kind != token.StringLiteral {
-			p.errorAt(alias, "PAR265", "expected alias string after Alias")
+			p.errorAt(alias, diagPAR265, "expected alias string after Alias")
 			return decl
 		}
 		decl.Alias = unquoteVBAString(alias.Lexeme)
@@ -82,7 +82,7 @@ func (p *Parser) parseExternalDeclaration() ast.Declaration {
 	if isFunction && p.matchKeyword("as") {
 		decl.ReturnType = p.parseTypeReference()
 	} else if !isFunction && p.matchKeyword("as") {
-		p.errorAt(p.peek(), "PAR266", "Declare Sub cannot specify a return type")
+		p.errorAt(p.peek(), diagPAR266, "Declare Sub cannot specify a return type")
 		p.parseTypeReference()
 	}
 	end := name.Span.End
@@ -95,7 +95,7 @@ func (p *Parser) parseExternalDeclaration() ast.Declaration {
 	}
 	decl.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
 	if p.peek().Kind != token.Newline && p.peek().Kind != token.Colon && p.peek().Kind != token.EOF && p.peek().Kind != token.Comment {
-		p.errorAt(p.peek(), "PAR267", "unexpected token after Declare statement")
+		p.errorAt(p.peek(), diagPAR267, "unexpected token after Declare statement")
 	}
 	return decl
 }
