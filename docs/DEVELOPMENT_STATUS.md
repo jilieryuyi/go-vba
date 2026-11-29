@@ -394,7 +394,7 @@
 - 新增 `BuildProjectScopes`：将 Project/Module AST 声明映射为项目、模块、过程、UDT 字段作用域；索引变量、常量、过程、参数、Enum/成员、UDT/字段、Event、Declare 和 Class 模块。
 - 测试覆盖：大小写不敏感查找、父作用域回退、局部遮蔽、重复声明、属性访问器组、Project 声明映射、参数与模块变量可见性、UDT 字段作用域、Class 模块符号。
 - 最新测试提交 `1b538bf756a9d07cc491eca0c556367707bce32a` 对应 Actions run `46313875937`：gofmt、`go test ./...`、`go vet ./...` 全部通过。中间测试提交因一处复合字面量缩进未通过 gofmt，已修正。
-- 限制：尚未完成 VBA 过程级局部变量声明解析、Option Explicit 未声明名称诊断、默认成员/内置符号注册、跨模块限定名称与引用项目解析；当前为 P2-02 的基础符号与作用域层。
+- 限制：尚未完成 Option Explicit 未声明名称诊断、默认成员/内置符号注册、跨模块限定名称与引用项目解析；当前为 P2-02 的基础符号与作用域层。
 
 
 ### P2-02 补充交付 — 限定名称与表达式标识符绑定
@@ -419,7 +419,7 @@
 - 目标：将过程体内的 Dim、Static、Const 声明纳入 AST 和 ProcedureScope，使局部名称参与词法查找，并与参数/模块成员执行重复声明检查。
 - 已提交：新增 `ast.LocalDeclarationStatement`；语句解析器识别过程体中的 Dim、Static、Const；语义构建器递归扫描 If、For、For Each、Do、While、Select Case、With 和 Block 语句，将局部变量/常量登记到过程作用域。
 - 测试新增：过程内多变量 Dim、Static、Const 解析；嵌套控制流内局部声明收集；常量/变量符号分类；参数与局部变量重名冲突。
-- 代码提交：`60f6244`（AST）、`371d720`（Parser）、`6f28572`（Semantic）、`2392ffe`（Parser tests）、`87fa4bc`（Semantic tests）、`25fd5a6`（Parser 修正）。
-- 验证：GitHub Actions run `46315634340` 对最终代码提交执行中；当前尚未取得最终结论，不记录为通过。此前测试提交 run `46315624535` 亦在执行。
+- 代码提交：`60f6244`（AST）、`371d720`（Parser）、`6f28572`（Semantic）、`2392ffe`（Parser tests）、`87fa4bc`（Semantic tests）；随后修正 gofmt 并提交 `5b58ca0`。
+- 验证：最终代码提交 `5b58ca0a14e701be96e9b7f3cd23eded21c45199` 对应 GitHub Actions run `46315948610`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前中间提交因 gofmt 检查失败，已修复；未将中间失败状态视为最终结果。
 - 限制：过程内声明目前支持 Dim/Static/Const 的初始语法路径；局部声明位置约束、Static 生命周期、过程内访问修饰符非法组合、声明类型检查及 Option Explicit 诊断仍未实现。
-- 下一步：以 CI 结果为准修复问题；随后实现 Public/Private/Friend/Global 可见性及跨模块名称解析，避免在可见性规则确定前错误地把所有模块成员视为全局可见。
+- 下一步：继续实现 Public/Private/Friend/Global 可见性及跨模块名称解析，避免在可见性规则确定前错误地把所有模块成员视为全局可见。
