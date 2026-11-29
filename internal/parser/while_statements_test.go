@@ -133,3 +133,19 @@ func TestLoopRecoveryDiagnosticsHaveStableCodesAndSpans(t *testing.T) {
 		})
 	}
 }
+
+func TestMissingInnerTerminatorKeepsASTSpanBeforeOuterTerminator(t *testing.T) {
+	source := "While outerReady\n    Do While innerReady\n        innerReady = False\nWend"
+	statements, diagnosticCount := parseWhileSource(t, source)
+	if diagnosticCount == 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d", statements, diagnosticCount)
+	}
+	outer := statements[0].(*ast.WhileStatement)
+	inner := outer.Body[0].(*ast.DoStatement)
+	if inner.GetSpan().End.Line != 3 {
+		t.Errorf("inner Do ends at line %d, want line 3 (last body statement)", inner.GetSpan().End.Line)
+	}
+	if outer.GetSpan().End.Line != 4 {
+		t.Errorf("outer While ends at line %d, want line 4 (Wend)", outer.GetSpan().End.Line)
+	}
+}
