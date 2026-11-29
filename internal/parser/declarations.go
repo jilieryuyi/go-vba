@@ -48,6 +48,9 @@ func (p *Parser) parseDeclaration() ast.Declaration {
 		p.advance()
 		return p.parseConstantDeclaration(start, access)
 	}
+	if access != ast.DefaultAccess && p.peek().Kind == token.Identifier {
+		return p.parseVariableDeclaration(start, access, isStatic)
+	}
 	p.errorAt(p.peek(), "PAR220", "expected Dim, Static, or Const declaration")
 	return nil
 }
