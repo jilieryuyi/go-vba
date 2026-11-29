@@ -149,4 +149,3 @@ func declarationAccess(declaration ast.Declaration) ast.AccessModifier {
 		return ast.DefaultAccess
 	}
 }
-
