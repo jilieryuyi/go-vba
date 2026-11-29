@@ -16,7 +16,7 @@
 | VBA Runtime / Variant | 未开始 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、源码模型、表达式 Parser 和新增语句 Parser 单元测试已建立 |
-| CI | For / For Each 最终代码与测试提交已通过；Do...Loop 最新格式修复提交的 CI 正在执行 |
+| CI | For / For Each 与 Do...Loop 最终代码及测试提交均已通过 GitHub Actions |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。本轮增加的是语法前端能力，不是解释执行器。
 
@@ -234,5 +234,12 @@
 - 能力：解析无条件 `Do...Loop`、`Do While/Until condition...Loop`、`Do...Loop While/Until condition`；支持嵌套循环、循环体语句收集和缺少 Loop 的诊断。
 - 测试：覆盖前置 While/Until、后置 While/Until、无条件循环、嵌套 Do 以及缺少 Loop。
 - 限制：仅完成语法解析；条件表达式的 Boolean 转换、Exit Do 控制流、循环执行及错误处理尚未实现。当前 AST 保留条件表达式与前置/后置 Until 标志，不代表运行时语义已完成。
-- CI 过程：首轮 Do 解析提交因 `statements.go` 未通过 gofmt；已修正格式并重新触发 CI。格式修复提交 `75f7ae26e6940f1ed29f99e704ec9ed3203fa3ae` 对应 run `46277260765`，提交时仍在执行，最终结果待确认。
+- CI 过程：首轮 Do 解析提交因 `statements.go` 未通过 gofmt；已修正格式并重新触发 CI。格式修复期间连续两次因结构体字段空格未与 gofmt 对齐而失败，已依据 CI 输出逐项修正。最终提交 `de8fe967f47dd9bf441715efa51baa6f2e52933b` 对应 run `46277514294`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 下一步：确认本轮 CI 全部通过后，继续实现 While...Wend；随后推进 Select Case 与 With。
+
+
+### CI 验证补充 — Do...Loop
+- 首轮解析提交及其 AST/测试/文档同步提交均未通过 gofmt；CI 明确指出 `internal/parser/statements.go` 未格式化。
+- 根据 gofmt 的字段对齐规则修复 DoStatement 两处复合字面量；最终代码提交 `de8fe967f47dd9bf441715efa51baa6f2e52933b`。
+- GitHub Actions run `46277514294`：格式检查、`go test ./...`、`go vet ./...` 全部成功。
+- 失败 runs `46277169086`、`46277189673`、`46277194193`、`46277213847`、`46277260765`、`46277363834` 均为格式修复前的中间提交；最终代码状态已通过完整检查。
