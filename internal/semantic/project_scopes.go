@@ -1,0 +1,136 @@
+package semantic
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+)
+
+var ErrNilProject = errors.New("project is nil")
+
+// ProjectScopes is the semantic scope index built from a parsed project.
+type ProjectScopes struct {
+	Project    *Scope
+	Modules    map[string]*Scope
+	Procedures map[*ast.ProcedureDeclaration]*Scope
+	Types      map[*ast.UserTypeDeclaration]*Scope
+}
+
+// BuildProjectScopes creates project, module, procedure and user-type scopes.
+// It reports duplicate declarations instead of silently replacing symbols.
+func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
+	if model == nil {
+		return nil, ErrNilProject
+	}
+	result := &ProjectScopes{
+		Project:    NewScope(model.Name, ProjectScope, nil),
+		Modules:    make(map[string]*Scope),
+		Procedures: make(map[*ast.ProcedureDeclaration]*Scope),
+		Types:      make(map[*ast.UserTypeDeclaration]*Scope),
+	}
+	for _, module := range model.Modules {
+		if module == nil || module.Syntax == nil {
+			continue
+		}
+		moduleKind := ModuleSymbol
+		if module.Class != nil {
+			moduleKind = ClassSymbol
+		}
+		if err := result.Project.Declare(&Symbol{
+			Name: module.Name,
+			Kind: moduleKind,
+			Node: module.Syntax,
+		}); err != nil {
+			return nil, fmt.Errorf("project module %q: %w", module.Name, err)
+		}
+		moduleScope := result.Project.Child(module.Name, ModuleScope)
+		result.Modules[normalizeName(module.Name)] = moduleScope
+		if err := indexModuleDeclarations(result, module, moduleScope); err != nil {
+			return nil, fmt.Errorf("module %q: %w", module.Name, err)
+		}
+	}
+	return result, nil
+}
+
+// ModuleScope returns the indexed scope for a module name.
+func (p *ProjectScopes) ModuleScope(name string) (*Scope, bool) {
+	scope, ok := p.Modules[normalizeName(name)]
+	return scope, ok
+}
+
+// ProcedureScope returns the local scope associated with a procedure declaration.
+func (p *ProjectScopes) ProcedureScope(declaration *ast.ProcedureDeclaration) (*Scope, bool) {
+	scope, ok := p.Procedures[declaration]
+	return scope, ok
+}
+
+func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scope *Scope) error {
+	for _, declaration := range module.Syntax.Declarations {
+		switch item := declaration.(type) {
+		case *ast.VariableDeclaration:
+			for _, variable := range item.Variables {
+				if variable == nil {
+					continue
+				}
+				if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable}); err != nil {
+					return fmt.Errorf("variable %q: %w", variable.Name, err)
+				}
+			}
+		case *ast.ConstantDeclaration:
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ConstantSymbol, Node: item}); err != nil {
+				return fmt.Errorf("constant %q: %w", item.Name, err)
+			}
+		case *ast.ProcedureDeclaration:
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ProcedureSymbol, Node: item}); err != nil {
+				return fmt.Errorf("procedure %q: %w", item.Name, err)
+			}
+			procedureScope := scope.Child(item.Name, ProcedureScope)
+			for _, parameter := range item.Parameters {
+				if parameter == nil {
+					continue
+				}
+				if err := procedureScope.Declare(&Symbol{Name: parameter.Name, Kind: ParameterSymbol, Node: parameter}); err != nil {
+					return fmt.Errorf("procedure %q parameter %q: %w", item.Name, parameter.Name, err)
+				}
+			}
+			result.Procedures[item] = procedureScope
+		case *ast.EnumDeclaration:
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: EnumSymbol, Node: item}); err != nil {
+				return fmt.Errorf("enum %q: %w", item.Name, err)
+			}
+			for _, member := range item.Members {
+				if member == nil {
+					continue
+				}
+				if err := scope.Declare(&Symbol{Name: member.Name, Kind: EnumMemberSymbol, Node: member}); err != nil {
+					return fmt.Errorf("enum member %q: %w", member.Name, err)
+				}
+			}
+		case *ast.UserTypeDeclaration:
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: UserTypeSymbol, Node: item}); err != nil {
+				return fmt.Errorf("user type %q: %w", item.Name, err)
+			}
+			typeScope := scope.Child(item.Name, TypeScope)
+			for _, field := range item.Fields {
+				if field == nil {
+					continue
+				}
+				if err := typeScope.Declare(&Symbol{Name: field.Name, Kind: VariableSymbol, Node: field}); err != nil {
+					return fmt.Errorf("type %q field %q: %w", item.Name, field.Name, err)
+				}
+			}
+			result.Types[item] = typeScope
+		case *ast.EventDeclaration:
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: EventSymbol, Node: item}); err != nil {
+				return fmt.Errorf("event %q: %w", item.Name, err)
+			}
+		case *ast.ExternalDeclaration:
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ExternalProcedureSymbol, Node: item}); err != nil {
+				return fmt.Errorf("external procedure %q: %w", item.Name, err)
+			}
+		}
+	}
+	return nil
+}
