@@ -440,5 +440,5 @@
 - 规则：Public 对同一 VBA Project 内其他模块开放；Friend 仅对类过程符号开放项目内访问；Private 与 DefaultAccess 暂按仅声明类模块可见处理；标准模块不能作为类实例目标。
 - 测试：覆盖 Public/Friend/Private/DefaultAccess、大小写不敏感、同类 Private 访问、非类目标拒绝，以及 Friend 非过程成员不跨模块开放。
 - 限制：此 API 假设上游已确定接收者类类型；尚未实现对象表达式类型推导、完整访问修饰符合法性诊断、DefaultAccess 语言默认规则、跨项目引用可见性和 Property 访问器组一致性检查。
-- 验证：代码和测试已提交 GitHub；等待 GitHub Actions 对最终提交执行 gofmt、`go test ./...`、`go vet ./...`。
+- 验证：代码和测试已提交 GitHub；最终提交 `79b063e127703d89a8619dcc08aa02b08af4fd54` 的 GitHub Actions run `46317542693` 已通过 gofmt、`go test ./...`、`go vet ./...`。
 - 下一步：根据 CI 结果修复问题；随后实现 Option Explicit/Compare/Base 的模块选项语义，并在符号解析完成后建立未声明标识符诊断。
