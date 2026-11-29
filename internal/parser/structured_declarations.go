@@ -32,7 +32,7 @@ func (p *Parser) parseStructuredDeclaration() ast.Declaration {
 	case "type":
 		return p.parseUserTypeDeclaration(start, access)
 	default:
-		p.errorAt(p.peek(), "PAR240", "expected Enum or Type declaration")
+		p.errorAt(p.peek(), diagPAR240, "expected Enum or Type declaration")
 		return nil
 	}
 }
@@ -41,12 +41,12 @@ func (p *Parser) parseEnumDeclaration(start token.Token, access ast.AccessModifi
 	p.advance()
 	name := p.peek()
 	if name.Kind != token.Identifier {
-		p.errorAt(name, "PAR241", "expected enum name")
+		p.errorAt(name, diagPAR241, "expected enum name")
 		return nil
 	}
 	p.advance()
 	if p.peek().Kind != token.Newline && p.peek().Kind != token.EOF {
-		p.errorAt(p.peek(), "PAR242", "unexpected token after enum name")
+		p.errorAt(p.peek(), diagPAR242, "unexpected token after enum name")
 		p.synchronizeModule()
 	}
 	p.skipSeparators()
@@ -55,7 +55,7 @@ func (p *Parser) parseEnumDeclaration(start token.Token, access ast.AccessModifi
 	for p.peek().Kind != token.EOF {
 		if p.matchKeyword("end") {
 			if !p.matchKeyword("enum") {
-				p.errorAt(p.peek(), "PAR243", "expected Enum after End")
+				p.errorAt(p.peek(), diagPAR243, "expected Enum after End")
 			}
 			end := p.tokens[p.current-1].Span.End
 			decl.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
@@ -67,7 +67,7 @@ func (p *Parser) parseEnumDeclaration(start token.Token, access ast.AccessModifi
 		}
 		memberToken := p.peek()
 		if memberToken.Kind != token.Identifier {
-			p.errorAt(memberToken, "PAR244", "expected enum member name or End Enum")
+			p.errorAt(memberToken, diagPAR244, "expected enum member name or End Enum")
 			p.synchronizeModule()
 			p.skipSeparators()
 			continue
@@ -79,7 +79,7 @@ func (p *Parser) parseEnumDeclaration(start token.Token, access ast.AccessModifi
 			p.advance()
 			member.Value = p.parse(0)
 			if member.Value == nil {
-				p.errorAt(p.peek(), "PAR245", "expected enum member value")
+				p.errorAt(p.peek(), diagPAR245, "expected enum member value")
 			} else {
 				end = member.Value.GetSpan().End
 			}
@@ -87,12 +87,12 @@ func (p *Parser) parseEnumDeclaration(start token.Token, access ast.AccessModifi
 		member.NodeBase = ast.NodeBase{Span: source.Span{Start: memberToken.Span.Start, End: end}}
 		decl.Members = append(decl.Members, member)
 		if p.peek().Kind != token.Newline && p.peek().Kind != token.Colon && p.peek().Kind != token.Comment && p.peek().Kind != token.EOF {
-			p.errorAt(p.peek(), "PAR246", "unexpected token after enum member")
+			p.errorAt(p.peek(), diagPAR246, "unexpected token after enum member")
 			p.synchronizeModule()
 		}
 		p.skipSeparators()
 	}
-	p.errorAt(p.peek(), "PAR247", "expected End Enum")
+	p.errorAt(p.peek(), diagPAR247, "expected End Enum")
 	end := name.Span.End
 	if len(decl.Members) > 0 {
 		end = decl.Members[len(decl.Members)-1].GetSpan().End
@@ -105,12 +105,12 @@ func (p *Parser) parseUserTypeDeclaration(start token.Token, access ast.AccessMo
 	p.advance()
 	name := p.peek()
 	if name.Kind != token.Identifier {
-		p.errorAt(name, "PAR248", "expected user-defined type name")
+		p.errorAt(name, diagPAR248, "expected user-defined type name")
 		return nil
 	}
 	p.advance()
 	if p.peek().Kind != token.Newline && p.peek().Kind != token.EOF {
-		p.errorAt(p.peek(), "PAR249", "unexpected token after Type name")
+		p.errorAt(p.peek(), diagPAR249, "unexpected token after Type name")
 		p.synchronizeModule()
 	}
 	p.skipSeparators()
@@ -119,7 +119,7 @@ func (p *Parser) parseUserTypeDeclaration(start token.Token, access ast.AccessMo
 	for p.peek().Kind != token.EOF {
 		if p.matchKeyword("end") {
 			if !p.matchKeyword("type") {
-				p.errorAt(p.peek(), "PAR250", "expected Type after End")
+				p.errorAt(p.peek(), diagPAR250, "expected Type after End")
 			}
 			end := p.tokens[p.current-1].Span.End
 			decl.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
@@ -132,7 +132,7 @@ func (p *Parser) parseUserTypeDeclaration(start token.Token, access ast.AccessMo
 		fieldStart := p.peek()
 		fieldName := p.peek()
 		if fieldName.Kind != token.Identifier {
-			p.errorAt(fieldName, "PAR251", "expected field declaration or End Type")
+			p.errorAt(fieldName, diagPAR251, "expected field declaration or End Type")
 			p.synchronizeModule()
 			p.skipSeparators()
 			continue
@@ -143,7 +143,7 @@ func (p *Parser) parseUserTypeDeclaration(start token.Token, access ast.AccessMo
 			field.Dimensions = p.parseArrayDimensions()
 		}
 		if !p.matchKeyword("as") {
-			p.errorAt(p.peek(), "PAR252", "expected As and a field type")
+			p.errorAt(p.peek(), diagPAR252, "expected As and a field type")
 		} else {
 			field.Type = p.parseTypeReference()
 		}
@@ -157,12 +157,12 @@ func (p *Parser) parseUserTypeDeclaration(start token.Token, access ast.AccessMo
 		field.NodeBase = ast.NodeBase{Span: source.Span{Start: fieldStart.Span.Start, End: end}}
 		decl.Fields = append(decl.Fields, field)
 		if p.peek().Kind != token.Newline && p.peek().Kind != token.Colon && p.peek().Kind != token.Comment && p.peek().Kind != token.EOF {
-			p.errorAt(p.peek(), "PAR253", "unexpected token after user-defined type field")
+			p.errorAt(p.peek(), diagPAR253, "unexpected token after user-defined type field")
 			p.synchronizeModule()
 		}
 		p.skipSeparators()
 	}
-	p.errorAt(p.peek(), "PAR254", "expected End Type")
+	p.errorAt(p.peek(), diagPAR254, "expected End Type")
 	end := name.Span.End
 	if len(decl.Fields) > 0 {
 		end = decl.Fields[len(decl.Fields)-1].GetSpan().End
