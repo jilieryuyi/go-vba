@@ -434,3 +434,11 @@
 - 验证：中间提交因 gofmt 失败；最终代码提交 `26bed7b7d884a6be7de301cca5696ea87a3b12e7` 对应 Actions run `46316658862`：gofmt、`go test ./...`、`go vet ./...` 全部通过。此前中间提交因测试文件 gofmt 未通过，已修复。
 - 语义边界：本阶段只将显式 Public/Global 作为标准模块跨模块导出条件；DefaultAccess 的隐式规则、Friend 的类实例可访问性、属性访问器组合的可见性一致性、引用项目优先级与歧义规则仍待专门实现和参考行为验证。
 - 下一步：验证本轮 CI；继续实现 Friend/Class 访问模型与声明访问级别一致性，再进入 Option Explicit 未声明名称诊断。
+
+### 2026-11-30 — P2-02 类实例成员可见性
+- 交付：`ProjectScopes.ResolveClassInstanceMember`，按调用方模块、目标类模块和成员名执行实例成员可见性查找。
+- 规则：Public 对同一 VBA Project 内其他模块开放；Friend 仅对类过程符号开放项目内访问；Private 与 DefaultAccess 暂按仅声明类模块可见处理；标准模块不能作为类实例目标。
+- 测试：覆盖 Public/Friend/Private/DefaultAccess、大小写不敏感、同类 Private 访问、非类目标拒绝，以及 Friend 非过程成员不跨模块开放。
+- 限制：此 API 假设上游已确定接收者类类型；尚未实现对象表达式类型推导、完整访问修饰符合法性诊断、DefaultAccess 语言默认规则、跨项目引用可见性和 Property 访问器组一致性检查。
+- 验证：代码和测试已提交 GitHub；等待 GitHub Actions 对最终提交执行 gofmt、`go test ./...`、`go vet ./...`。
+- 下一步：根据 CI 结果修复问题；随后实现 Option Explicit/Compare/Base 的模块选项语义，并在符号解析完成后建立未声明标识符诊断。
