@@ -12,12 +12,12 @@ import (
 func (p *Parser) parseSelectStatement() ast.Statement {
 	start := p.advance()
 	if !p.matchKeyword("case") {
-		p.errorAt(p.peek(), "PAR129", "expected Case after Select")
+		p.errorAt(p.peek(), diagPAR129, "expected Case after Select")
 		return nil
 	}
 	selector := p.parse(0)
 	if selector == nil {
-		p.errorAt(p.peek(), "PAR130", "expected Select Case expression")
+		p.errorAt(p.peek(), diagPAR130, "expected Select Case expression")
 		return nil
 	}
 	p.skipSeparators()
@@ -25,7 +25,7 @@ func (p *Parser) parseSelectStatement() ast.Statement {
 	var clauses []*ast.CaseClause
 	for p.peek().Kind != token.EOF && !p.isEndSelect() {
 		if !p.matchKeyword("case") {
-			p.errorAt(p.peek(), "PAR131", "expected Case or End Select")
+			p.errorAt(p.peek(), diagPAR131, "expected Case or End Select")
 			p.synchronizeSelectCase()
 			continue
 		}
@@ -36,7 +36,7 @@ func (p *Parser) parseSelectStatement() ast.Statement {
 		} else {
 			clause.Tests = p.parseCaseTests()
 			if len(clause.Tests) == 0 {
-				p.errorAt(p.peek(), "PAR132", "expected Case value, comparison, or range")
+				p.errorAt(p.peek(), diagPAR132, "expected Case value, comparison, or range")
 			}
 		}
 		p.skipSeparators()
@@ -51,7 +51,7 @@ func (p *Parser) parseSelectStatement() ast.Statement {
 		clauses = append(clauses, clause)
 	}
 	if !p.matchEndBlock("select") {
-		p.errorAt(p.peek(), "PAR133", "expected End Select")
+		p.errorAt(p.peek(), diagPAR133, "expected End Select")
 	}
 	end := p.tokens[p.current-1].Span.End
 	return &ast.SelectStatement{
@@ -68,13 +68,13 @@ func (p *Parser) parseCaseTests() []ast.Expression {
 		if p.matchKeyword("is") {
 			operator := p.peek()
 			if !isCaseComparisonOperator(operator.Kind) {
-				p.errorAt(operator, "PAR134", "expected comparison operator after Is in Case clause")
+				p.errorAt(operator, diagPAR134, "expected comparison operator after Is in Case clause")
 				return tests
 			}
 			p.advance()
 			value := p.parse(0)
 			if value == nil {
-				p.errorAt(p.peek(), "PAR135", "expected comparison value after Case Is operator")
+				p.errorAt(p.peek(), diagPAR135, "expected comparison value after Case Is operator")
 				return tests
 			}
 			test = &ast.CaseTestExpression{
@@ -96,7 +96,7 @@ func (p *Parser) parseCaseTests() []ast.Expression {
 			if p.matchKeyword("to") {
 				upper := p.parse(0)
 				if upper == nil {
-					p.errorAt(p.peek(), "PAR136", "expected upper bound after To in Case range")
+					p.errorAt(p.peek(), diagPAR136, "expected upper bound after To in Case range")
 					return tests
 				}
 				test.Kind = ast.CaseRange
