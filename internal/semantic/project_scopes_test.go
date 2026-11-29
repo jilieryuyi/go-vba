@@ -186,8 +186,8 @@ func TestBuildProjectScopesIndexesProcedureLocalDeclarations(t *testing.T) {
 	if symbol, _ := scope.LookupLocal("Limit"); symbol.Kind != ConstantSymbol {
 		t.Fatalf("Limit kind = %v", symbol.Kind)
 	}
-	if symbol, _ := scope.LookupLocal("cached"); symbol.Kind != VariableSymbol {
-		t.Fatalf("cached kind = %v", symbol.Kind)
+	if symbol, _ := scope.LookupLocal("cached"); symbol.Kind != VariableSymbol || !symbol.IsStatic {
+		t.Fatalf("cached symbol = %#v, want static variable", symbol)
 	}
 }
 
