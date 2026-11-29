@@ -27,3 +27,8 @@
 
 ## 5. 基础质量门禁
 随工程逐步启用：`gofmt`、`go test ./...`、`go vet ./...`、静态检查与 CI、关键运行时路径覆盖率和基准测试。初始阶段不设未经测量的性能门槛；先建立可重复基准。
+
+
+## 6. Fixture 文档
+
+测试样例目录结构、用例 ID、YAML 说明模板和参考证据状态见 [testdata/README.md](../testdata/README.md)。
