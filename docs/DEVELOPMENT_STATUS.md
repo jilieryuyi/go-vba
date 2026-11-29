@@ -180,4 +180,11 @@
 - 能力：解析默认及 Public/Private/Friend/Global 访问级别的 Event 声明；复用过程参数解析器，支持参数类型、ByVal/ByRef、Optional 和默认值。
 - 测试：覆盖 Public Event 的多参数声明、Private Event 无参数声明。
 - 限制：仅完成 Event 声明语法；RaiseEvent 语句、事件绑定/分发、WithEvents 语义及宿主事件桥接尚未实现。
-- 验证：新增文件和模块集成已提交；对应 GitHub Actions 正在执行，结果待补录。
+- 验证：新增文件和模块集成已提交；GitHub Actions run `46276079814` 对测试提交执行 gofmt、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### CI 验证补充 — Event Parser
+- 测试提交：`77f3ed5c894b327776b378b4175a7dff56327f53`。
+- GitHub Actions run `46276079814`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- Event 模块分派提交 `8defafa88e887c9b59f100ba4ea160bc5abe2e22` 对应 run `46276066562` 通过；事件声明解析文件提交 `c3c373b7e923c36d4e375e2d1c9531eb0e98d856` 对应 run `46276054420` 通过。
+- 本轮同步开发状态文档和计划文档的 run `46276107694`、`46276114053` 均通过。
