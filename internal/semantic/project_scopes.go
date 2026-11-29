@@ -192,11 +192,11 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 				}
 			}
 		case *ast.ConstantDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ConstantSymbol, Node: item, Access: item.Access, ModuleName: module.Name}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ConstantSymbol, Node: item, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name}); err != nil {
 				return fmt.Errorf("constant %q: %w", item.Name, err)
 			}
 		case *ast.ProcedureDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ProcedureSymbol, Node: item, Access: item.Access, ModuleName: module.Name}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ProcedureSymbol, Node: item, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name}); err != nil {
 				return fmt.Errorf("procedure %q: %w", item.Name, err)
 			}
 			procedureScope := scope.Child(item.Name, ProcedureScope)
@@ -213,19 +213,19 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 			}
 			result.Procedures[item] = procedureScope
 		case *ast.EnumDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: EnumSymbol, Node: item, Access: item.Access, ModuleName: module.Name}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: EnumSymbol, Node: item, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name}); err != nil {
 				return fmt.Errorf("enum %q: %w", item.Name, err)
 			}
 			for _, member := range item.Members {
 				if member == nil {
 					continue
 				}
-				if err := scope.Declare(&Symbol{Name: member.Name, Kind: EnumMemberSymbol, Node: member, Access: item.Access, ModuleName: module.Name}); err != nil {
+				if err := scope.Declare(&Symbol{Name: member.Name, Kind: EnumMemberSymbol, Node: member, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name}); err != nil {
 					return fmt.Errorf("enum member %q: %w", member.Name, err)
 				}
 			}
 		case *ast.UserTypeDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: UserTypeSymbol, Node: item, Access: item.Access, ModuleName: module.Name}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: UserTypeSymbol, Node: item, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name}); err != nil {
 				return fmt.Errorf("user type %q: %w", item.Name, err)
 			}
 			typeScope := scope.Child(item.Name, TypeScope)
@@ -239,11 +239,11 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 			}
 			result.Types[item] = typeScope
 		case *ast.EventDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: EventSymbol, Node: item, Access: item.Access, ModuleName: module.Name}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: EventSymbol, Node: item, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name}); err != nil {
 				return fmt.Errorf("event %q: %w", item.Name, err)
 			}
 		case *ast.ExternalDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ExternalProcedureSymbol, Node: item, Access: item.Access, ModuleName: module.Name}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ExternalProcedureSymbol, Node: item, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name}); err != nil {
 				return fmt.Errorf("external procedure %q: %w", item.Name, err)
 			}
 		}
