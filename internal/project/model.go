@@ -10,12 +10,12 @@ import (
 )
 
 var (
-	ErrEmptyProjectName    = errors.New("project name is empty")
-	ErrNilModule            = errors.New("module syntax is nil")
-	ErrEmptyModuleName      = errors.New("module name is empty")
-	ErrDuplicateModule      = errors.New("module name already exists in project")
-	ErrEmptyReferenceName   = errors.New("reference name is empty")
-	ErrDuplicateReference   = errors.New("reference name already exists in project")
+	ErrEmptyProjectName  = errors.New("project name is empty")
+	ErrNilModule         = errors.New("module syntax is nil")
+	ErrEmptyModuleName   = errors.New("module name is empty")
+	ErrDuplicateModule   = errors.New("module name already exists in project")
+	ErrEmptyReferenceName = errors.New("reference name is empty")
+	ErrDuplicateReference = errors.New("reference name already exists in project")
 )
 
 // Project is the compilation unit containing VBA modules and project references.
@@ -45,17 +45,17 @@ type Procedure struct {
 
 // Class is a view of a class-like module. Standard modules do not produce one.
 type Class struct {
-	Name      string
-	Kind      ast.ModuleKind
-	Module    *Module
+	Name       string
+	Kind       ast.ModuleKind
+	Module     *Module
 	Procedures []*Procedure
 }
 
 // Reference describes an external VBA project or type-library reference.
 type Reference struct {
-	Name     string
-	Path     string
-	GUID     string
+	Name      string
+	Path      string
+	GUID      string
 	IsBuiltIn bool
 }
 
