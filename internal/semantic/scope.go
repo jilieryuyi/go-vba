@@ -103,6 +103,11 @@ func (s *Scope) LookupLocal(name string) (*Symbol, bool) {
 	return entries[0], true
 }
 
+// LookupLocalAll returns every declaration with the name in this scope.
+func (s *Scope) LookupLocalAll(name string) []*Symbol {
+	return append([]*Symbol(nil), s.symbols[normalizeName(name)]...)
+}
+
 // Lookup resolves the nearest visible declaration, walking parent scopes.
 func (s *Scope) Lookup(name string) (*Symbol, bool) {
 	for scope := s; scope != nil; scope = scope.Parent {
