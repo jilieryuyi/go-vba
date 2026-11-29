@@ -113,3 +113,8 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 ## 11. 当前语义层实现边界
 
 `internal/semantic` 已提供基础 Scope/Symbol 和 Project 声明索引。它目前只建立可见性链和声明索引，不执行 VBA 类型检查、Option Explicit 检查、调用签名匹配或运行时值读写。过程参数进入过程作用域；模块级声明进入模块作用域；UDT 字段进入独立类型作用域。局部变量语句解析和过程内声明收集补齐后，再扩展为完整过程作用域构建。
+
+
+## 12. 名称解析当前边界
+
+当前 `ResolveExpression` 只绑定词法标识符和 `New` 的类型名；未解析引用保留为空绑定，供 Option Explicit 和语义诊断阶段判定。MemberExpression 的成员名不进入词法作用域查找：只解析显式接收者，成员存在性、可访问性、默认成员和宿主成员解析由后续对象语义与 Host Adapter 处理。限定模块成员通过模块作用域本地索引查询，不自动回退到项目级同名项。
