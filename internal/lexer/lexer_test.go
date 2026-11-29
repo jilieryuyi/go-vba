@@ -70,3 +70,56 @@ func TestUnicodeCoordinates(t *testing.T) {
 		t.Fatalf("equal offset = %d", tokens[1].Span.Start.Offset)
 	}
 }
+
+
+func TestExplicitLineContinuation(t *testing.T) {
+	tokens, diagnostics := New("total = 1 + _\r\n  2").Scan()
+	if len(diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", diagnostics)
+	}
+	want := []token.Kind{token.Identifier, token.Equal, token.IntegerLiteral, token.Plus, token.IntegerLiteral, token.EOF}
+	if len(tokens) != len(want) {
+		t.Fatalf("got %d tokens, want %d: %+v", len(tokens), len(want), tokens)
+	}
+	for i, kind := range want {
+		if tokens[i].Kind != kind {
+			t.Errorf("token %d = %s, want %s", i, tokens[i].Kind, kind)
+		}
+	}
+	if tokens[4].Span.Start.Line != 2 {
+		t.Errorf("continued token starts on line %d, want 2", tokens[4].Span.Start.Line)
+	}
+}
+
+func TestCompilerDirectivesAndDateLiteral(t *testing.T) {
+	input := "#If VBA7 Then\r\n#Const Feature = True\r\n#Else\r\n#End If\r\nvalue = #1/2/2020#"
+	tokens, diagnostics := New(input).Scan()
+	if len(diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", diagnostics)
+	}
+	want := []token.Kind{
+		token.CompilerDirective, token.Newline,
+		token.CompilerDirective, token.Newline,
+		token.CompilerDirective, token.Newline,
+		token.CompilerDirective, token.Newline,
+		token.Identifier, token.Equal, token.DateLiteral, token.EOF,
+	}
+	if len(tokens) != len(want) {
+		t.Fatalf("got %d tokens, want %d: %+v", len(tokens), len(want), tokens)
+	}
+	for i, kind := range want {
+		if tokens[i].Kind != kind {
+			t.Errorf("token %d = %s (%q), want %s", i, tokens[i].Kind, tokens[i].Lexeme, kind)
+		}
+	}
+}
+
+func TestUnderscoreIdentifierIsNotContinuation(t *testing.T) {
+	tokens, diagnostics := New("_value = 1").Scan()
+	if len(diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", diagnostics)
+	}
+	if tokens[0].Kind != token.Identifier || tokens[0].Lexeme != "_value" {
+		t.Fatalf("first token = %+v, want _value identifier", tokens[0])
+	}
+}
