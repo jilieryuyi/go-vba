@@ -113,7 +113,5 @@ func (p *Parser) synchronizeModule() {
 	for p.peek().Kind != token.EOF && p.peek().Kind != token.Newline {
 		p.advance()
 	}
-	if p.peek().Kind == token.Newline {
-		p.advance()
-	}
+	// Leave the newline for the module loop to consume as a separator.
 }
