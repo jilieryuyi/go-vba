@@ -285,6 +285,7 @@ func (p *Parser) parseWhileStatement() ast.Statement {
 		Body:      body,
 	}
 }
+
 // parseDoStatement parses both pre-test and post-test Do...Loop forms.
 func (p *Parser) parseDoStatement() ast.Statement {
 	start := p.advance()
