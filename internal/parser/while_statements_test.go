@@ -65,3 +65,18 @@ func TestNestedDoMissingLoopPreservesOuterWend(t *testing.T) {
 		t.Fatalf("nested statement = %#v, want DoStatement", outer.Body[0])
 	}
 }
+
+func TestNestedForMissingNextPreservesOuterWend(t *testing.T) {
+	source := "While outerReady\n    For i = 1 To 3\n        value = i\nWend"
+	statements, diagnosticCount := parseWhileSource(t, source)
+	if diagnosticCount == 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d, want outer While and missing Next diagnostic", statements, diagnosticCount)
+	}
+	outer, ok := statements[0].(*ast.WhileStatement)
+	if !ok || len(outer.Body) != 1 {
+		t.Fatalf("outer statement = %#v", statements[0])
+	}
+	if _, ok := outer.Body[0].(*ast.ForStatement); !ok {
+		t.Fatalf("nested statement = %#v, want ForStatement", outer.Body[0])
+	}
+}
