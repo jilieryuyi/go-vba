@@ -1,0 +1,78 @@
+package parser
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+)
+
+func parseSelectSource(t *testing.T, input string) ([]ast.Statement, int) {
+	t.Helper()
+	tokens, lexDiagnostics := lexer.New(input).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, diagnostics := New(tokens).ParseStatements()
+	return statements, len(diagnostics)
+}
+
+func TestParseSelectCaseValuesAndElse(t *testing.T) {
+	source := "Select Case score\nCase 1, 2\n    result = \"low\"\nCase Else\n    result = \"other\"\nEnd Select"
+	statements, count := parseSelectSource(t, source)
+	if count != 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d", statements, count)
+	}
+	selectStmt := statements[0].(*ast.SelectStatement)
+	if len(selectStmt.Cases) != 2 || len(selectStmt.Cases[0].Tests) != 2 || !selectStmt.Cases[1].IsElse {
+		t.Fatalf("unexpected Select AST: %#v", selectStmt)
+	}
+	first := selectStmt.Cases[0].Tests[0].(*ast.CaseTestExpression)
+	if first.Kind != ast.CaseValue || first.Value == nil {
+		t.Fatalf("unexpected value test: %#v", first)
+	}
+}
+
+func TestParseSelectCaseRange(t *testing.T) {
+	statements, count := parseSelectSource(t, "Select Case score\nCase 90 To 100\n    result = \"high\"\nEnd Select")
+	if count != 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d", statements, count)
+	}
+	test := statements[0].(*ast.SelectStatement).Cases[0].Tests[0].(*ast.CaseTestExpression)
+	if test.Kind != ast.CaseRange || test.Value == nil || test.Upper == nil {
+		t.Fatalf("unexpected range test: %#v", test)
+	}
+}
+
+func TestParseSelectCaseIsComparison(t *testing.T) {
+	statements, count := parseSelectSource(t, "Select Case score\nCase Is >= 60\n    result = \"pass\"\nEnd Select")
+	if count != 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d", statements, count)
+	}
+	test := statements[0].(*ast.SelectStatement).Cases[0].Tests[0].(*ast.CaseTestExpression)
+	if test.Kind != ast.CaseComparison || test.Operator.Lexeme != ">=" || test.Value == nil {
+		t.Fatalf("unexpected comparison test: %#v", test)
+	}
+}
+
+func TestParseNestedSelectCase(t *testing.T) {
+	source := "Select Case outerValue\nCase 1\n    Select Case innerValue\n    Case 2\n        result = 2\n    End Select\nCase Else\n    result = 0\nEnd Select"
+	statements, count := parseSelectSource(t, source)
+	if count != 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d", statements, count)
+	}
+	outer := statements[0].(*ast.SelectStatement)
+	if len(outer.Cases) != 2 || len(outer.Cases[0].Body) != 1 {
+		t.Fatalf("unexpected outer Select: %#v", outer)
+	}
+	if _, ok := outer.Cases[0].Body[0].(*ast.SelectStatement); !ok {
+		t.Fatalf("nested statement = %#v, want SelectStatement", outer.Cases[0].Body[0])
+	}
+}
+
+func TestSelectCaseMissingEndSelectReportsDiagnostic(t *testing.T) {
+	statements, count := parseSelectSource(t, "Select Case score\nCase 1\n    result = 1")
+	if len(statements) != 1 || count == 0 {
+		t.Fatalf("statements=%#v diagnostics=%d", statements, count)
+	}
+}
