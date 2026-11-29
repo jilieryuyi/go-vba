@@ -83,6 +83,30 @@ func TestModuleAndDeclarationDiagnosticsFollowCommonContract(t *testing.T) {
 				return diagnostics
 			},
 		},
+		{
+			name: "enum declaration",
+			src:  "Enum\nEnd Enum",
+			parse: func(tokens []token.Token) []source.Diagnostic {
+				_, diagnostics := New(tokens).ParseModule("EnumModule", ast.StandardModule)
+				return diagnostics
+			},
+		},
+		{
+			name: "user-defined type",
+			src:  "Type\nEnd Type",
+			parse: func(tokens []token.Token) []source.Diagnostic {
+				_, diagnostics := New(tokens).ParseModule("TypeModule", ast.StandardModule)
+				return diagnostics
+			},
+		},
+		{
+			name: "event declaration",
+			src:  "Event\n",
+			parse: func(tokens []token.Token) []source.Diagnostic {
+				_, diagnostics := New(tokens).ParseModule("EventModule", ast.StandardModule)
+				return diagnostics
+			},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
