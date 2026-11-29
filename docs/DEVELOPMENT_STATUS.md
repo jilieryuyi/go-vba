@@ -132,7 +132,7 @@
 - 模块恢复：遇到未知模块级内容时产生诊断，并尝试按行同步。
 - 测试新增：变量多声明、WithEvents、Static 变量、数组维度、Const、模块 Option/声明/过程集成、Static Function、模块错误恢复。
 - 验证：GitHub connector 已确认文件和提交写入；尚未取得本轮 Go CI 检查结果，未声称 go test/go vet 通过。
-- 限制：Attribute 等模块声明尚未解析；Enum/Type/Declare/Event 目前仅完成初始语法解析；Option 语义验证、完整数组声明规则及模块/过程声明顺序约束待补充。
+- 限制：Attribute 模块属性声明已有初始语法解析；Enum/Type/Declare/Event 目前仅完成初始语法解析；Option 语义验证、完整数组声明规则及模块/过程声明顺序约束待补充。
 - 下一步：取得并执行 CI 验证，修复编译/格式问题；继续完善 Enum/Type/Declare/Event 与 Option 规则，再实现 For/Do/Select/With 控制流。
 
 
@@ -188,3 +188,11 @@
 - GitHub Actions run `46276079814`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - Event 模块分派提交 `8defafa88e887c9b59f100ba4ea160bc5abe2e22` 对应 run `46276066562` 通过；事件声明解析文件提交 `c3c373b7e923c36d4e375e2d1c9531eb0e98d856` 对应 run `46276054420` 通过。
 - 本轮同步开发状态文档和计划文档的 run `46276107694`、`46276114053` 均通过。
+
+
+### 2026-11-29 — P1-06 Attribute 模块属性声明解析
+- 交付：新增 `internal/parser/attribute_declarations.go`、`attribute_declarations_test.go`；接入 `ParseModule` 并填充既有 `Module.Attributes`。
+- 能力：解析 `Attribute Name = expression`；支持字符串、布尔值、数值等表达式值；支持 `Member.VB_Description` 形式的成员限定属性名。
+- 测试：覆盖 VB_Name、VB_Description、成员限定属性，以及缺少等号时报告诊断并恢复解析后续 Dim 声明。
+- 限制：目前只解析属性语法并保存 AST；尚未验证属性名与模块类型的合法组合、属性值类型/取值约束、导入导出语义，也未实现属性驱动的运行时行为。
+- CI 过程：首轮检查发现新解析器文件未通过 gofmt；已格式化并推送修复提交 `c640f250610d911285bee1e8609a5426125396bc`。该提交对应 GitHub Actions run `46276366917`，结果待确认。
