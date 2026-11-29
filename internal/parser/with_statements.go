@@ -15,11 +15,11 @@ func (p *Parser) parseWithStatement() ast.Statement {
 	start := p.advance()
 	receiver := p.parse(0)
 	if receiver == nil {
-		p.errorAt(p.peek(), "PAR138", "expected object expression after With")
+		p.errorAt(p.peek(), diagPAR138, "expected object expression after With")
 		return nil
 	}
 	if p.peek().Kind != token.Newline && p.peek().Kind != token.Colon && p.peek().Kind != token.EOF {
-		p.errorAt(p.peek(), "PAR139", "expected statement separator after With expression")
+		p.errorAt(p.peek(), diagPAR139, "expected statement separator after With expression")
 	}
 
 	p.skipSeparators()
@@ -28,7 +28,7 @@ func (p *Parser) parseWithStatement() ast.Statement {
 	p.withDepth--
 
 	if !p.matchEndBlock("with") {
-		p.errorAt(p.peek(), "PAR140", "expected End With")
+		p.errorAt(p.peek(), diagPAR140, "expected End With")
 		return &ast.WithStatement{
 			NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: lastStatementEnd(receiver.GetSpan().End, body)}},
 			Receiver: receiver,
