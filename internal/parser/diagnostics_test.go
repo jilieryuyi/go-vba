@@ -3,7 +3,9 @@ package parser
 import (
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/source"
 )
 
 func TestParserDiagnosticsFollowCommonContract(t *testing.T) {
@@ -36,6 +38,64 @@ func TestParserDiagnosticsFollowCommonContract(t *testing.T) {
 				}
 				if diagnostic.Severity.String() != "error" {
 					t.Errorf("severity = %q, want error", diagnostic.Severity.String())
+				}
+			}
+		})
+	}
+}
+
+func TestModuleAndDeclarationDiagnosticsFollowCommonContract(t *testing.T) {
+	cases := []struct {
+		name  string
+		src   string
+		parse func([]token.Token) []source.Diagnostic
+	}{
+		{
+			name: "module attribute",
+			src:  "Attribute VB_Name \"Broken\"\nDim count As Long",
+			parse: func(tokens []token.Token) []source.Diagnostic {
+				_, diagnostics := New(tokens).ParseModule("Broken", ast.StandardModule)
+				return diagnostics
+			},
+			},
+			{
+				name: "variable declaration",
+				src:  "Dim = 1",
+				parse: func(tokens []token.Token) []source.Diagnostic {
+					_, diagnostics := New(tokens).ParseDeclaration()
+					return diagnostics
+				},
+			},
+			{
+				name: "procedure terminator",
+				src:  "Sub Run()\nEnd Function",
+				parse: func(tokens []token.Token) []source.Diagnostic {
+					_, diagnostics := New(tokens).ParseProcedureDeclaration()
+					return diagnostics
+				},
+			},
+			{
+				name: "external declaration",
+				src:  "Declare Function MissingLib() As Long",
+				parse: func(tokens []token.Token) []source.Diagnostic {
+					_, diagnostics := New(tokens).ParseModule("External", ast.StandardModule)
+					return diagnostics
+				},
+			},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tokens, lexDiagnostics := lexer.New(tc.src).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			diagnostics := tc.parse(tokens)
+			if len(diagnostics) == 0 {
+				t.Fatal("expected parser diagnostic")
+			}
+			for _, diagnostic := range diagnostics {
+				if !diagnostic.IsValid() {
+					t.Errorf("diagnostic violates common contract: %+v", diagnostic)
 				}
 			}
 		})
