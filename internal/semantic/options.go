@@ -128,14 +128,15 @@ func optionInteger(expression ast.Expression) (int, bool) {
 		return 0, false
 	}
 	parsed, err := strconv.ParseInt(strings.ReplaceAll(value.Token.Lexeme, "_", ""), 0, 32)
-	if err != nil {
-		// Decimal integer literals are commonly tokenized without a base prefix.
-		parsed, err = strconv.Atoi(value.Token.Lexeme)
+	if err == nil {
+		return int(parsed), true
 	}
+	// Decimal integer literals are commonly tokenized without a base prefix.
+	decimal, err := strconv.Atoi(value.Token.Lexeme)
 	if err != nil {
 		return 0, false
 	}
-	return parsed, true
+	return decimal, true
 }
 
 func optionDiagnostic(code, message string, span source.Span) source.Diagnostic {
