@@ -465,3 +465,15 @@
 - CI：项目分析测试最终提交 `0db3d5f8a5a2dd32de8d121b58e2592c28afebf2` 对应 Actions run `46319955594`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前多个中间提交仅因 gofmt 检查发现格式问题而失败；最终提交已通过完整检查。
 - 当前限制：内置名称表是保守且不完整的清单；尚未建立引用项目/Type Library 符号导入、跨模块公开名称在项目级分析入口中的完整绑定、VBA 版本差异和完整标准库签名；Option Compare 尚未进入字符串比较执行路径，Option Base 尚未进入数组默认下界计算。
 - 下一步：完善声明访问修饰符和默认可见性语义，随后把 Option Compare/Option Base 配置接入 Runtime 设计；之后启动 Variant/值系统，不开发 Office 文档内核。
+
+
+### 2026-11-30 — P2-02 默认访问级别与访问修饰符约束
+
+- 依据 Microsoft VBA 文档补齐默认访问级别：模块级变量和常量默认 Private；Sub/Function/Property 过程默认 Public；Enum、UDT、Event 和 Declare 当前按模块级 Public 默认值建模。显式声明的访问修饰符保持原值。
+- 新增 `EffectiveAccess(moduleKind, declaration)`，由项目作用域构建阶段统一计算符号有效访问级别；标准模块的跨模块非限定解析和类实例成员解析现在使用有效访问级别，而不是把 DefaultAccess 误当成不可见。
+- 新增 `DiagnoseDeclarationAccess`：SEM008 检查 Friend 只能用于类/窗体模块中的过程；SEM009 检查类/窗体模块常量必须为 Private。项目级 `AnalyzeProjectSemantics` 已纳入这组诊断。
+- 测试覆盖：模块变量/常量默认 Private；过程默认 Public；显式 Private/Friend 保留；Friend 在标准模块和变量/常量上的非法用法；类模块 Friend 与 Public 常量限制；默认 Public 过程可跨模块解析，默认 Private 变量/常量不可跨模块解析。
+- 重要修正：原有类实例可见性测试曾将 DefaultAccess 过程视为私有；按 VBA 规则修正为默认 Public。中间提交曾因默认访问级别尚未应用到全部声明类型导致测试失败，随后修正索引映射并更新回归用例。
+- 验证：最终代码/测试提交 `d3e184bd5de7b5cb74b647e9de09c25b6bdd8f0b` 对应 GitHub Actions run `46324108339`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 参考：Microsoft Learn — [Understanding scope and visibility](https://learn.microsoft.com/en-us/office/vba/language/concepts/getting-started/understanding-scope-and-visibility)、[Friend keyword](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/friend-keyword)、[Const statement](https://learn.microsoft.com/en-us/office/vba/Language/Reference/User-Interface-Help/const-statement)。
+- 边界：事件过程自动生成的 Private 规则尚不能仅凭当前 AST 的过程名可靠识别；Option Private Module 对跨项目可见性的影响、引用项目访问控制、属性 Get/Let/Set 访问级别一致性仍未实现。Enum/UDT 等其他声明类别的边界还需用更多 VBA 参考行为样例校验，不宣称全部访问修饰符语义已经完成。
