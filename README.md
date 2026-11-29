@@ -26,10 +26,10 @@ The project is developed from the language specification upward. It is not a mac
 - Statement parser: **initial subset implemented** (assignments, expression statements, If blocks, Select Case, With...End With, While...Wend, For/For Each and Do...Loop constructs, labels, GoTo, Exit, and RaiseEvent statements)
 - Procedure declarations: **initial subset implemented** (Sub, Function, Property Get/Let/Set, parameter modifiers, and return types)
 - Module parser: **initial subset implemented** (Option statements, module variables/constants, arrays, Enum, user-defined Type, Attribute, Declare Function/Sub and Event declarations, and procedure integration)
-- Semantic analyzer: **not started**
+- Semantic analyzer: **initial implementation in progress** (project/module/procedure scopes, declaration indexing, identifier reference collection)
 - Interpreter and VBA runtime: **not started**
 - Host adapter: **not started**
-- Latest verified CI: **With parser and P1-07 loop-terminator recovery tests passed** (`gofmt`, `go test ./...`, `go vet ./...`); diagnostic contract and code ranges are documented; cross-block terminator recovery matrix is passing; same-kind nesting and colon recovery tests now pass; P1-07 parser recovery is complete; P2 project model, nested scopes, expression binding and statement reference collection are implemented and CI-verified
+- Latest verified CI: **With parser and P1-07 loop-terminator recovery tests passed** (`gofmt`, `go test ./...`, `go vet ./...`); diagnostic contract and code ranges are documented; cross-block terminator recovery matrix is passing; same-kind nesting and colon recovery tests now pass; P1-07 parser recovery is complete; P2 project model, nested scopes, expression binding and statement reference collection are implemented; procedure-local declaration parsing and indexing are being added
 
 The authoritative progress record is [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). See [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
 
