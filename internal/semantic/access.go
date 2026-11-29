@@ -63,6 +63,7 @@ func DiagnoseDeclarationAccess(module *ast.Module) []source.Diagnostic {
 	var diagnostics []source.Diagnostic
 	propertyAccess := make(map[string]ast.AccessModifier)
 	propertySpans := make(map[string]source.Span)
+	propertyNames := make(map[string]string)
 	propertySeen := make(map[string]bool)
 	propertyMismatch := make(map[string]bool)
 	propertyOrder := make([]string, 0)
@@ -99,12 +100,16 @@ func DiagnoseDeclarationAccess(module *ast.Module) []source.Diagnostic {
 			continue
 		}
 		key := normalizeName(procedure.Name)
+		if key == "" {
+			continue
+		}
 		effective := EffectiveAccess(module.Kind, procedure)
 		if !propertySeen[key] {
 			propertySeen[key] = true
 			propertyOrder = append(propertyOrder, key)
 			propertyAccess[key] = effective
 			propertySpans[key] = procedure.GetSpan()
+			propertyNames[key] = procedure.Name
 			continue
 		}
 		if propertyAccess[key] != effective {
@@ -116,7 +121,7 @@ func DiagnoseDeclarationAccess(module *ast.Module) []source.Diagnostic {
 			diagnostics = append(diagnostics, source.Diagnostic{
 				Code:     "SEM010",
 				Severity: source.SeverityError,
-				Message:  "Property Get/Let/Set access levels must match: " + name,
+				Message:  "Property Get/Let/Set access levels must match: " + propertyNames[name],
 				Span:     propertySpans[name],
 			})
 		}
