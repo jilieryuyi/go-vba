@@ -123,3 +123,17 @@ func TestUnderscoreIdentifierIsNotContinuation(t *testing.T) {
 		t.Fatalf("first token = %+v, want _value identifier", tokens[0])
 	}
 }
+
+
+func TestCompilerDirectiveTokenIsValid(t *testing.T) {
+	tokens, diagnostics := New("#If VBA7 Then").Scan()
+	if len(diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", diagnostics)
+	}
+	if len(tokens) != 2 || tokens[0].Kind != token.CompilerDirective {
+		t.Fatalf("unexpected tokens: %+v", tokens)
+	}
+	if !tokens[0].IsValid() {
+		t.Fatalf("compiler directive token is invalid: %+v", tokens[0])
+	}
+}
