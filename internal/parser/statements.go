@@ -19,7 +19,7 @@ func (p *Parser) parseStatementList(stop map[string]bool) []ast.Statement {
 	var statements []ast.Statement
 	p.skipSeparators()
 	for p.peek().Kind != token.EOF {
-		if stop != nil && stop[strings.ToLower(p.peek().Lexeme)] {
+		if stop != nil && (stop[strings.ToLower(p.peek().Lexeme)] || p.isBlockTerminator()) {
 			break
 		}
 		before := p.current
@@ -508,6 +508,29 @@ func (p *Parser) matchEndBlock(block string) bool {
 	return true
 }
 
+// isBlockTerminator identifies structural terminators that must not be
+// consumed as ordinary expressions by a nested block of another kind.
+func (p *Parser) isBlockTerminator() bool {
+	t := p.peek()
+	if t.Kind != token.Keyword {
+		return false
+	}
+	switch strings.ToLower(t.Lexeme) {
+	case "next", "loop", "wend":
+		return true
+	case "end":
+		next := p.peekN(1)
+		if next.Kind != token.Keyword {
+			return false
+		}
+		switch strings.ToLower(next.Lexeme) {
+		case "if", "select", "with":
+			return true
+		}
+	}
+	return false
+}
+
 // atStatementBoundary reports whether parsing is already at a separator,
 // EOF, or a terminator owned by the enclosing block parser.
 func (p *Parser) atStatementBoundary(stop map[string]bool) bool {
@@ -515,7 +538,7 @@ func (p *Parser) atStatementBoundary(stop map[string]bool) bool {
 	if t.Kind == token.EOF || t.Kind == token.Newline || t.Kind == token.Colon || t.Kind == token.Comment {
 		return true
 	}
-	return stop != nil && stop[strings.ToLower(t.Lexeme)]
+	return p.isBlockTerminator() || (stop != nil && stop[strings.ToLower(t.Lexeme)])
 }
 
 // synchronizeStatement advances to the next statement boundary without
