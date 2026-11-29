@@ -17,6 +17,13 @@ type IdentifierBinding struct {
 // or the Host Adapter.
 func ResolveExpression(expression ast.Expression, scope *Scope) []IdentifierBinding {
 	var bindings []IdentifierBinding
+	lookup := func(name string) *Symbol {
+		if scope == nil {
+			return nil
+		}
+		symbol, _ := scope.Lookup(name)
+		return symbol
+	}
 	var visit func(ast.Expression)
 	visit = func(current ast.Expression) {
 		if current == nil {
@@ -24,11 +31,9 @@ func ResolveExpression(expression ast.Expression, scope *Scope) []IdentifierBind
 		}
 		switch node := current.(type) {
 		case *ast.IdentifierExpression:
-			symbol, _ := scope.Lookup(node.Name)
-			bindings = append(bindings, IdentifierBinding{Name: node.Name, Node: node, Symbol: symbol})
+			bindings = append(bindings, IdentifierBinding{Name: node.Name, Node: node, Symbol: lookup(node.Name)})
 		case *ast.NewExpression:
-			symbol, _ := scope.Lookup(node.TypeName)
-			bindings = append(bindings, IdentifierBinding{Name: node.TypeName, Node: node, Symbol: symbol})
+			bindings = append(bindings, IdentifierBinding{Name: node.TypeName, Node: node, Symbol: lookup(node.TypeName)})
 		case *ast.UnaryExpression:
 			visit(node.Operand)
 		case *ast.BinaryExpression:
