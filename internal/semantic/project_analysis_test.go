@@ -72,7 +72,7 @@ func TestAnalyzeProjectSemanticsUsesBuiltinsAndDiagnosesUnknownNames(t *testing.
 func TestAnalyzeProjectSemanticsChecksDeclarationTypesAndInitializers(t *testing.T) {
 	model, _ := project.New("Demo")
 	module := &ast.Module{
-		Name: "Module1",
+		Name:    "Module1",
 		Options: []*ast.OptionStatement{{Name: "Explicit"}},
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
@@ -83,7 +83,7 @@ func TestAnalyzeProjectSemanticsChecksDeclarationTypesAndInitializers(t *testing
 				Name:  "Answer",
 				Value: &ast.IdentifierExpression{
 					NodeBase: ast.NodeBase{Span: testSpan()},
-					Name: "UnknownConstant",
+					Name:     "UnknownConstant",
 				},
 			},
 		},
