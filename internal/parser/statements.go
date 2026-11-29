@@ -81,10 +81,11 @@ func (p *Parser) parseIfStatement() ast.Statement {
 
 	// A newline after Then begins a block If. Otherwise parse a single-line If.
 	if p.peek().Kind != token.Newline && p.peek().Kind != token.EOF {
-		body := p.parseStatementList(map[string]bool{"else": true})
+		var body []ast.Statement
+		if stmt := p.parseStatement(); stmt != nil { body = append(body, stmt) }
 		var elseBody []ast.Statement
 		if p.matchKeyword("else") {
-			elseBody = p.parseStatementList(nil)
+			if stmt := p.parseStatement(); stmt != nil { elseBody = append(elseBody, stmt) }
 		}
 		end := condition.GetSpan().End
 		if len(body) > 0 {
@@ -177,7 +178,6 @@ func (p *Parser) parseExitStatement() ast.Statement {
 }
 
 func (p *Parser) parseSimpleStatement() ast.Statement {
-	start := p.current
 	target := p.parsePrefix()
 	if target == nil { return nil }
 	target = p.parsePostfix(target)
