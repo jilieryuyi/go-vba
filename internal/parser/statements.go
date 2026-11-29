@@ -62,6 +62,8 @@ func (p *Parser) parseStatement() ast.Statement {
 			return p.parseDoStatement()
 		case "while":
 			return p.parseWhileStatement()
+		case "select":
+			return p.parseSelectStatement()
 		case "let", "set":
 			return p.parseAssignmentStatement()
 		case "goto":
