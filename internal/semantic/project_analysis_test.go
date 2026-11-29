@@ -1,0 +1,113 @@
+package semantic
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/source"
+)
+
+func TestAnalyzeProjectSemanticsUsesBuiltinsAndDiagnosesUnknownNames(t *testing.T) {
+	model, err := project.New("Demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Name:     "Run",
+		Body: []ast.Statement{
+			&ast.ExpressionStatement{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Expression: &ast.CallExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Callee: &ast.IdentifierExpression{
+						NodeBase: ast.NodeBase{Span: testSpan()},
+						Name: "Len",
+					},
+					Arguments: []*ast.Argument{{
+						NodeBase: ast.NodeBase{Span: testSpan()},
+						Value: &ast.IdentifierExpression{
+							NodeBase: ast.NodeBase{Span: testSpan()},
+							Name: "missingValue",
+						},
+					}},
+				},
+			},
+		},
+	}
+	module := &ast.Module{
+		Name: "Module1",
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "count",
+				Type: &ast.TypeReference{Name: "Long"},
+			}}},
+			procedure,
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := analysis.ModuleOptions["module1"]; !got.Explicit {
+		t.Fatalf("Option Explicit = false, want true")
+	}
+	if len(analysis.Diagnostics) != 1 {
+		t.Fatalf("diagnostics = %d, want 1: %#v", len(analysis.Diagnostics), analysis.Diagnostics)
+	}
+	if analysis.Diagnostics[0].Code != "SEM007" || analysis.Diagnostics[0].Message != "variable or type is not declared: missingValue" {
+		t.Fatalf("unexpected diagnostic: %#v", analysis.Diagnostics[0])
+	}
+	if !IsVBABuiltin("lEn") || IsVBABuiltin("notAFunction") {
+		t.Fatal("built-in catalog lookup is not case-insensitive or accepted an unknown name")
+	}
+}
+
+func TestAnalyzeProjectSemanticsChecksDeclarationTypesAndInitializers(t *testing.T) {
+	model, _ := project.New("Demo")
+	module := &ast.Module{
+		Name: "Module1",
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "item",
+				Type: &ast.TypeReference{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "UnknownType"},
+			}}},
+			&ast.ConstantDeclaration{
+				Name: "Answer",
+				Value: &ast.IdentifierExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Name: "UnknownConstant",
+				},
+			},
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.Diagnostics) != 2 {
+		t.Fatalf("diagnostics = %d, want 2: %#v", len(analysis.Diagnostics), analysis.Diagnostics)
+	}
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code != "SEM007" {
+			t.Fatalf("diagnostic code = %q, want SEM007", diagnostic.Code)
+		}
+	}
+}
+
+func testSpan() source.Span {
+	return source.Span{
+		Start: source.Position{Line: 1, Column: 1},
+		End:   source.Position{Line: 1, Column: 8},
+	}
+}
