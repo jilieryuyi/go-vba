@@ -29,7 +29,7 @@ The project is developed from the language specification upward. It is not a mac
 - Semantic analyzer: **not started**
 - Interpreter and VBA runtime: **not started**
 - Host adapter: **not started**
-- Latest verified CI: **With parser and initial statement-recovery fixes passed**; P1-07 nested block recovery is under CI validation
+- Latest verified CI: **With parser and initial statement-recovery fixes passed**; P1-07 loop-terminator recovery is under CI validation
 
 The authoritative progress record is [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). See [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
 
