@@ -29,7 +29,7 @@ The project is developed from the language specification upward. It is not a mac
 - Semantic analyzer: **not started**
 - Interpreter and VBA runtime: **not started**
 - Host adapter: **not started**
-- Latest parser changes CI validation: **passed** (`gofmt`, `go test ./...`, `go vet ./...`)
+- Latest parser changes CI validation: **passed** (`gofmt`, `go test ./...`, `go vet ./...`); Declare parser added
 
 The authoritative progress record is [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). See [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
 
