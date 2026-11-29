@@ -413,3 +413,13 @@
 - 新增语句引用测试：验证模块/过程作用域绑定、循环变量和未声明名称收集，以及 With 接收者/隐式成员处理。
 - 最新格式修复提交 `08e8ff0dd5b8cfc7b77420614904003a8bd9323f` 对应 Actions run `46314237268`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 限制：当前只收集引用，不生成未声明变量诊断；过程内 Dim/Static/Const 声明尚未完整进入 AST，因此过程局部符号收集仍有待解析器补齐。
+
+
+### 2026-11-30 — P2-02 过程局部声明解析与符号收集（进行中）
+- 目标：将过程体内的 Dim、Static、Const 声明纳入 AST 和 ProcedureScope，使局部名称参与词法查找，并与参数/模块成员执行重复声明检查。
+- 已提交：新增 `ast.LocalDeclarationStatement`；语句解析器识别过程体中的 Dim、Static、Const；语义构建器递归扫描 If、For、For Each、Do、While、Select Case、With 和 Block 语句，将局部变量/常量登记到过程作用域。
+- 测试新增：过程内多变量 Dim、Static、Const 解析；嵌套控制流内局部声明收集；常量/变量符号分类；参数与局部变量重名冲突。
+- 代码提交：`60f6244`（AST）、`371d720`（Parser）、`6f28572`（Semantic）、`2392ffe`（Parser tests）、`87fa4bc`（Semantic tests）、`25fd5a6`（Parser 修正）。
+- 验证：GitHub Actions run `46315634340` 对最终代码提交执行中；当前尚未取得最终结论，不记录为通过。此前测试提交 run `46315624535` 亦在执行。
+- 限制：过程内声明目前支持 Dim/Static/Const 的初始语法路径；局部声明位置约束、Static 生命周期、过程内访问修饰符非法组合、声明类型检查及 Option Explicit 诊断仍未实现。
+- 下一步：以 CI 结果为准修复问题；随后实现 Public/Private/Friend/Global 可见性及跨模块名称解析，避免在可见性规则确定前错误地把所有模块成员视为全局可见。
