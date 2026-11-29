@@ -6,6 +6,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/lexer"
 	"github.com/jilieryuyi/go-vba/internal/source"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 func TestParserDiagnosticsFollowCommonContract(t *testing.T) {
@@ -57,31 +58,31 @@ func TestModuleAndDeclarationDiagnosticsFollowCommonContract(t *testing.T) {
 				_, diagnostics := New(tokens).ParseModule("Broken", ast.StandardModule)
 				return diagnostics
 			},
+		},
+		{
+			name: "variable declaration",
+			src:  "Dim = 1",
+			parse: func(tokens []token.Token) []source.Diagnostic {
+				_, diagnostics := New(tokens).ParseDeclaration()
+				return diagnostics
 			},
-			{
-				name: "variable declaration",
-				src:  "Dim = 1",
-				parse: func(tokens []token.Token) []source.Diagnostic {
-					_, diagnostics := New(tokens).ParseDeclaration()
-					return diagnostics
-				},
+		},
+		{
+			name: "procedure terminator",
+			src:  "Sub Run()\nEnd Function",
+			parse: func(tokens []token.Token) []source.Diagnostic {
+				_, diagnostics := New(tokens).ParseProcedureDeclaration()
+				return diagnostics
 			},
-			{
-				name: "procedure terminator",
-				src:  "Sub Run()\nEnd Function",
-				parse: func(tokens []token.Token) []source.Diagnostic {
-					_, diagnostics := New(tokens).ParseProcedureDeclaration()
-					return diagnostics
-				},
+		},
+		{
+			name: "external declaration",
+			src:  "Declare Function MissingLib() As Long",
+			parse: func(tokens []token.Token) []source.Diagnostic {
+				_, diagnostics := New(tokens).ParseModule("External", ast.StandardModule)
+				return diagnostics
 			},
-			{
-				name: "external declaration",
-				src:  "Declare Function MissingLib() As Long",
-				parse: func(tokens []token.Token) []source.Diagnostic {
-					_, diagnostics := New(tokens).ParseModule("External", ast.StandardModule)
-					return diagnostics
-				},
-			},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
