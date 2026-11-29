@@ -1,6 +1,8 @@
 package semantic
 
 import (
+	"strings"
+
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/source"
 )
@@ -53,12 +55,19 @@ func EffectiveAccess(moduleKind ast.ModuleKind, declaration ast.Declaration) ast
 }
 
 // DiagnoseDeclarationAccess validates access modifiers whose legality depends
-// on the containing VBA module. SEM008 is reserved for illegal Friend use.
+// on the containing VBA module. SEM008 is reserved for illegal Friend use;
+// SEM009 covers class/form constants; SEM010 enforces a consistent access
+// level across a Property Get/Let/Set accessor group.
 func DiagnoseDeclarationAccess(module *ast.Module) []source.Diagnostic {
 	if module == nil {
 		return nil
 	}
 	var diagnostics []source.Diagnostic
+	propertyAccess := make(map[string]ast.AccessModifier)
+	propertySpans := make(map[string]source.Span)
+	propertySeen := make(map[string]bool)
+	propertyMismatch := make(map[string]bool)
+
 	for _, declaration := range module.Declarations {
 		if declaration == nil {
 			continue
@@ -85,6 +94,32 @@ func DiagnoseDeclarationAccess(module *ast.Module) []source.Diagnostic {
 				Span:     constant.GetSpan(),
 			})
 		}
+
+		procedure, isProcedure := declaration.(*ast.ProcedureDeclaration)
+		if !isProcedure || procedure == nil || !isPropertyAccessor(procedure.Kind) {
+			continue
+		}
+		key := normalizeName(procedure.Name)
+		effective := EffectiveAccess(module.Kind, procedure)
+		if !propertySeen[key] {
+			propertySeen[key] = true
+			propertyAccess[key] = effective
+			propertySpans[key] = procedure.GetSpan()
+			continue
+		}
+		if propertyAccess[key] != effective {
+			propertyMismatch[key] = true
+		}
+	}
+	for name, mismatch := range propertyMismatch {
+		if mismatch {
+			diagnostics = append(diagnostics, source.Diagnostic{
+				Code:     "SEM010",
+				Severity: source.SeverityError,
+				Message:  "Property Get/Let/Set access levels must match: " + name,
+				Span:     propertySpans[name],
+			})
+		}
 	}
 	return diagnostics
 }
@@ -108,4 +143,10 @@ func declarationAccess(declaration ast.Declaration) ast.AccessModifier {
 	default:
 		return ast.DefaultAccess
 	}
+}
+
+func isPropertyAccessor(kind ast.ProcedureKind) bool {
+	return kind == ast.PropertyGetProcedure ||
+		kind == ast.PropertyLetProcedure ||
+		kind == ast.PropertySetProcedure
 }
