@@ -102,9 +102,9 @@ func TestMixedNestedLoopKinds(t *testing.T) {
 
 func TestLoopRecoveryDiagnosticsHaveStableCodesAndSpans(t *testing.T) {
 	cases := []struct {
-		name string
+		name   string
 		source string
-		code string
+		code   string
 	}{
 		{name: "missing Loop", source: "Do While ready\n    ready = False\nWend", code: "PAR125"},
 		{name: "missing Next", source: "For i = 1 To 2\n    value = i\nWend", code: "PAR122"},
