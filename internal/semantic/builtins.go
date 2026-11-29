@@ -2,8 +2,6 @@ package semantic
 
 import (
 	"strings"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
 )
 
 // RegisterVBABuiltins installs the language-level names known to the current
@@ -66,4 +64,3 @@ func IsVBABuiltin(name string) bool {
 	return false
 }
 
-var _ ast.Node
