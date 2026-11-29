@@ -219,4 +219,11 @@
 - 能力：解析 `For variable = start To end [Step step]`、`For Each variable In collection`；支持可省略的 Next 变量名、嵌套循环和循环体语句收集；对 Next 指定的变量名不匹配给出诊断。
 - 测试：覆盖带 Step、无 Step、无 Next 变量名、嵌套 For、For Each 和 Next 变量不匹配。
 - 限制：仅完成语法解析；循环变量类型/可写性、Step 零值、迭代对象协议、Exit For 控制流语义及运行时执行尚未实现。For Each 的 In 当前按词面值识别，因为 Lexer 尚未将 In 纳入关键字集合。
-- CI：初次提交因多余空行未通过 gofmt；已修复格式并提交 `9cd9bf11e1b7ff51ab7e2706b9c0b337ff4d14a8`，对应 run `46276768328` 正在执行，测试结果待确认。
+- CI：初次提交因多余空行未通过 gofmt，修复后测试暴露两个测试样例误用了尚未支持的无括号过程调用语法；已将样例调整为当前支持的赋值语句。最终提交 `6c2f575977ec3f2c637f8ac4367d7f6aea5b4f64` 对应 run `46276825173` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+
+
+### CI 验证补充 — For / For Each
+- 首轮代码提交 `8dacdda426bab35557dd3e42368f8f6aa0217f00`、测试提交 `204613507f4f5dce24fd8c476fce5a66fe08a593` 未通过：先是新增解析器文件存在多余空行；格式修复后，两个测试使用了当前尚不支持的无括号过程调用形式，导致测试把一条调用拆成两个表达式语句。
+- 已明确将测试输入改为当前语句解析器支持的赋值语句，不扩大本轮任务到无括号调用语法。
+- 最终测试提交：`6c2f575977ec3f2c637f8ac4367d7f6aea5b4f64`。
+- GitHub Actions run `46276825173`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
