@@ -50,3 +50,18 @@ func TestWhileWendMissingTerminatorReportsDiagnostic(t *testing.T) {
 		t.Fatalf("statements=%#v diagnostics=%d, want AST and missing Wend diagnostic", statements, diagnosticCount)
 	}
 }
+
+func TestNestedDoMissingLoopPreservesOuterWend(t *testing.T) {
+	source := "While outerReady\n    Do While innerReady\n        innerReady = False\nWend"
+	statements, diagnosticCount := parseWhileSource(t, source)
+	if diagnosticCount == 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d, want outer While and missing Loop diagnostic", statements, diagnosticCount)
+	}
+	outer, ok := statements[0].(*ast.WhileStatement)
+	if !ok || len(outer.Body) != 1 {
+		t.Fatalf("outer statement = %#v", statements[0])
+	}
+	if _, ok := outer.Body[0].(*ast.DoStatement); !ok {
+		t.Fatalf("nested statement = %#v, want DoStatement", outer.Body[0])
+	}
+}
