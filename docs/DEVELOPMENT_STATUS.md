@@ -519,3 +519,5 @@
 - Project Reference 基础模型的首次 CI（run `46325564159`）通过 gofmt，但 `go test ./...` 发现 `isPropertyAccessor` 在 `scope.go` 与本轮 `access.go` 重复定义，导致 semantic 包无法编译。
 - 修复：删除 `access.go` 中重复的私有辅助函数，复用已有实现；修复提交 `08fb653`。
 - 当前修复提交的 GitHub Actions 尚在排队/运行中；在最终结果返回前，不将测试记录为通过。
+
+- CI 验证补充：修复重复的 `isPropertyAccessor` 声明并清理文件尾部格式后，提交 `4a35f6e82a29dd80818ad08f22c59a2d3d2e95ef` 对应 Actions run `46325697839` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。该结果验证了当前 Project Reference 基础模型及现有仓库测试。
