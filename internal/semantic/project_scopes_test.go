@@ -88,7 +88,7 @@ func TestBuildProjectScopesRejectsDuplicateDeclarations(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Value"}}},
 			&ast.ConstantDeclaration{Name: "value"},
-			},
+		},
 	}, "")
 	if err != nil {
 		t.Fatal(err)
