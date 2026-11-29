@@ -294,3 +294,12 @@
 - 提交：实现 be9157068990b0ccd64b9033020222e6fd129793；测试 7bc971edf95c7f01259e81bbe96d163033a2cb56。
 - CI：实现 run 46311545684、测试 run 46311548487 已启动，最终结果待确认。
 - 后续：补充嵌套 If/For/Do/Select/With 的错误终止符恢复测试，检查错误是否跨越块边界；统一诊断编号和位置策略，再评估 P1-07 验收。
+
+
+### 2026-11-30 — P1-07 嵌套块终止符保护
+- 问题：原 If/Select/With 结束标记解析先消费 `End`，再检查后续关键字；当内层块缺少自己的结束标记、却遇到外层 `End Select` 或 `End With` 时，内层解析器会吞掉外层终止符，导致父级块无法恢复。
+- 修复：新增 matchEndBlock，只有精确匹配 `End If`、`End Select` 或 `End With` 时才消费两个 Token；不匹配时保留 Token 给外层解析器。If、Select Case、With 的结束标记解析均改为精确匹配。
+- 测试：新增 TestMismatchedNestedBlockTerminatorRemainsForParent，验证缺少 End If 的 If 位于 Select Case 内时，内层产生诊断，但外层 End Select 仍能正确结束，且 AST 保留外层 Select 和内层 If。
+- 提交：通用匹配与 If 修复 aaf511ada5228d88e3f938bc2533849914ff36cf；Select 修复 052b8d95a58cf3543546f3f6037b3b6063c9282b；With 修复 4014a3e7734b32afe138bede0a706967e4b05688；回归测试 f7deb8f8ae71ad66bfbb3eb378081374001b34f2。
+- CI：上述提交的 Actions runs 46311628727、46311631724、46311635288、46311638558 正在执行；目前格式检查已通过，测试及 vet 最终状态待确认。
+- 后续：扩展到 For/Do/While 的终止符错配场景；检查块解析器在缺少终止符时的 Span 终点；统一诊断代码与错误恢复策略后再验收 P1-07。
