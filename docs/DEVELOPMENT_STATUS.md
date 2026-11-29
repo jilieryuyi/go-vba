@@ -303,3 +303,12 @@
 - 提交：通用匹配与 If 修复 aaf511ada5228d88e3f938bc2533849914ff36cf；Select 修复 052b8d95a58cf3543546f3f6037b3b6063c9282b；With 修复 4014a3e7734b32afe138bede0a706967e4b05688；回归测试 f7deb8f8ae71ad66bfbb3eb378081374001b34f2。
 - CI：上述提交的 Actions runs 46311628727、46311631724、46311635288、46311638558 正在执行；目前格式检查已通过，测试及 vet 最终状态待确认。
 - 后续：扩展到 For/Do/While 的终止符错配场景；检查块解析器在缺少终止符时的 Span 终点；统一诊断代码与错误恢复策略后再验收 P1-07。
+
+
+### 2026-11-30 — P1-07 循环块异类终止符恢复
+- 问题：For/For Each、Do...Loop、While...Wend 的语句体解析器只识别自身结束标记。内层循环缺少 Next/Loop 时，遇到外层循环的 Wend/Loop/Next 可能将该 Token 当作普通表达式消费，破坏外层块结构。
+- 修复：新增 isBlockTerminator，识别 Next、Loop、Wend 及 End If/End Select/End With；嵌套语句列表在遇到非本层的结构终止符时停止消费，将 Token 留给外层解析器。atStatementBoundary 同步纳入结构终止符判断。
+- 测试：新增嵌套 Do 缺少 Loop、嵌套 For 缺少 Next 两项回归测试，均验证外层 While 能消费自己的 Wend，内层 AST 保留且产生缺少终止符诊断。
+- 提交：解析器 9d8fc5d8b29a0830122ccbc8b7747d5773510d0f；Do 场景测试 1330517352bfe627d30841da4f00fdcdbdb8d490；For 场景测试 c48d62e9ab984aa1def62b6108b380059005a220。
+- CI：相关 GitHub Actions 已触发，最终格式、测试和 vet 结果待确认。
+- 后续：继续验证混合循环嵌套（For/Do/While 相互嵌套）、错误块后的同级语句恢复，以及块节点 Span 在缺失结束标记时的边界；之后统一诊断编号与消息结构。
