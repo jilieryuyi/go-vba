@@ -1,0 +1,100 @@
+# GoVBA 架构设计
+
+## 1. 设计目标
+
+GoVBA 是独立的 VBA 语言实现。架构应支持逐步扩展语言能力、验证语义兼容性，并在不依赖 Office 文档内核的前提下接入不同宿主。
+
+首阶段采用 Tree-Walk Interpreter。先保证语义模型清晰、错误可定位、测试可验证，不提前引入字节码 VM。
+
+## 2. 总体处理链路
+
+```text
+VBA Project / Source Files
+          |
+          v
+     Project Loader
+          |
+          v
+        Lexer
+          |
+          v
+        Parser ------> AST + Diagnostics
+          |
+          v
+   Semantic Analyzer
+          |
+          v
+      Interpreter
+          |
+          +------ Runtime (Values / Types / Arrays / Objects)
+          |
+          +------ Standard Library
+          |
+          +------ Host Adapter Interface
+                         |
+                         v
+                External Host Objects
+                (Excel / Word / custom host)
+```
+
+## 3. 分层职责
+
+- **Project Loader：** 加载项目、模块、引用和模块属性；维护模块来源及编译选项。文件系统访问通过可替换接口提供。
+- **Lexer：** 将源码转换为带源位置的 Token，处理 VBA 行结构、续行、注释、字符串转义、日期字面量、类型声明字符、编译指令和语句分隔规则。
+- **Parser / AST：** 将 Token 转换为结构化 AST。AST 保留源码位置以支持诊断、调试和测试，不承载运行时状态。
+- **Semantic Analyzer：** 负责符号声明、作用域、名称解析、模块选项、调用签名和静态语义检查。
+- **Interpreter：** 按 VBA 语义执行 AST。执行上下文包含调用栈、模块环境、局部变量、错误处理状态和宿主调用上下文。
+- **Runtime：** 提供明确的值类型、类型转换、引用存储、数组、对象身份、过程调用和运行时错误。
+- **Standard Library：** 以注册机制提供 VBA 内置函数、常量和运行时对象；区分纯语言能力与外部权限能力。
+- **Host Adapter：** 为外部对象模型提供统一边界。核心只依赖抽象接口，不直接依赖 Excel、Word 或具体 Office 内核。
+
+## 4. 关键语义模型
+
+以下是设计要求，不代表已经实现：
+
+- **值分类：** Empty、Null、Nothing、Error 必须与普通值明确区分。
+- **Variant：** 保留子类型信息和 VBA 转换行为，不能简单映射为 Go 的 `any`。
+- **引用：** ByRef 需要可寻址存储单元（Cell/Reference）模型，不能仅传递值副本。
+- **数组：** 表达维度、上下界、动态状态及模块 Option Base 影响。
+- **对象：** 对象引用、对象身份、默认成员和 Nothing 语义必须显式建模。
+- **错误处理：** On Error 状态与调用过程相关；Resume 行为需要保留执行位置。
+- **日期和数值：** Currency、Decimal、Date 的精度、范围和转换规则按兼容性证据实现。
+
+## 5. 宿主边界
+
+Host Adapter 最终至少覆盖对象成员读取/写入、方法调用、默认成员访问、枚举器/集合访问、宿主事件回调、宿主异常到 VBA Err 的映射，以及宿主能力声明与授权。
+
+语言核心不负责实现 Worksheet、Range、Document、Paragraph 等 Office 对象。宿主适配器不得绕过解释器直接修改 AST 或运行时内部状态。
+
+## 6. 安全模型
+
+宏代码视为不可信输入。Go 解释器进程本身不是安全沙箱。文件、网络、进程、反射、宿主对象等外部能力必须经由可审计的 capability 接口显式授予，并支持资源限制、取消和调用审计。
+
+## 7. 目录结构建议
+
+```text
+.
+├── cmd/                  # CLI / 示例宿主入口（按需）
+├── docs/                 # 架构、计划、状态和兼容性文档
+├── internal/
+│   ├── source/           # 源码文件、位置和诊断
+│   ├── token/            # Token 定义
+│   ├── lexer/            # 词法分析
+│   ├── ast/              # AST 节点
+│   ├── parser/           # 语法分析
+│   ├── semantic/         # 符号、作用域和语义分析
+│   ├── interpreter/      # AST 解释执行
+│   ├── runtime/          # 值、类型、数组、对象和调用
+│   ├── stdlib/           # VBA 内置能力
+│   └── host/             # Host Adapter 抽象
+├── testdata/             # 语法、语义和回归样例
+├── tests/                # 集成与兼容性测试
+├── go.mod
+└── README.md
+```
+
+目录可随实现调整，但不得因目录拆分破坏分层职责。
+
+## 8. 依赖方向
+
+Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adapter 通过接口与运行时协作。避免循环依赖和全局可变状态。
