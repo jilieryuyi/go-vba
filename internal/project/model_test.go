@@ -118,7 +118,6 @@ func TestProjectReferencesAreUniqueCaseInsensitively(t *testing.T) {
 	}
 }
 
-
 func TestLoadedProjectReferencesResolveByAlias(t *testing.T) {
 	importer, _ := New("Client")
 	library, _ := New("SharedLibrary")
