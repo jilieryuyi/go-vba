@@ -137,7 +137,6 @@ func TestCompilerDirectiveTokenIsValid(t *testing.T) {
 	}
 }
 
-
 func TestLineLabelsAndStatementSeparators(t *testing.T) {
 	input := "100: GoTo StartHere\r\nStartHere: value = 1: value = 2"
 	tokens, diagnostics := New(input).Scan()
