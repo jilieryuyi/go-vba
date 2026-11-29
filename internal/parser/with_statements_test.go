@@ -120,3 +120,18 @@ func TestMissingEndIfPreservesOuterEndWith(t *testing.T) {
 		t.Fatalf("nested statement = %#v, want IfStatement", outer.Body[0])
 	}
 }
+
+func TestLeadingDotRecoveryPreservesColonSeparatedStatement(t *testing.T) {
+	statements, count := parseWithSource(t, ".Name = 1: value = 42")
+	if count == 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d, want one statement after malformed colon segment", statements, count)
+	}
+	assignment, ok := statements[0].(*ast.AssignmentStatement)
+	if !ok {
+		t.Fatalf("statement = %#v, want assignment", statements[0])
+	}
+	identifier, ok := assignment.Target.(*ast.IdentifierExpression)
+	if !ok || identifier.Name != "value" {
+		t.Fatalf("assignment target = %#v, want value", assignment.Target)
+	}
+}
