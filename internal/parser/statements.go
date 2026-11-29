@@ -33,7 +33,7 @@ func (p *Parser) parseStatementList(stop map[string]bool) []ast.Statement {
 			p.synchronizeStatement()
 		}
 		if p.current == before {
-			p.errorAt(p.peek(), "PAR101", "unable to make progress while parsing statement")
+			p.errorAt(p.peek(), diagPAR101, "unable to make progress while parsing statement")
 			p.advance()
 		}
 		p.skipSeparators()
@@ -47,7 +47,7 @@ func (p *Parser) parseStatement() ast.Statement {
 	// malformed statement so its member name cannot be misread as a new
 	// standalone assignment (for example, ".Name = value").
 	if t.Kind == token.Dot && p.withDepth == 0 {
-		p.errorAt(t, "PAR141", "leading-dot member reference is only valid inside With")
+		p.errorAt(t, diagPAR141, "leading-dot member reference is only valid inside With")
 		p.synchronizeStatement()
 		return nil
 	}
@@ -96,11 +96,11 @@ func (p *Parser) parseIfStatement() ast.Statement {
 	start := p.advance()
 	condition := p.parse(0)
 	if condition == nil {
-		p.errorAt(p.peek(), "PAR102", "expected condition after If")
+		p.errorAt(p.peek(), diagPAR102, "expected condition after If")
 		return nil
 	}
 	if !p.matchKeyword("then") {
-		p.errorAt(p.peek(), "PAR103", "expected Then after If condition")
+		p.errorAt(p.peek(), diagPAR103, "expected Then after If condition")
 		return nil
 	}
 
@@ -151,7 +151,7 @@ func (p *Parser) parseIfStatement() ast.Statement {
 		branchStart := p.tokens[p.current-1]
 		cond := p.parse(0)
 		if cond == nil || !p.matchKeyword("then") {
-			p.errorAt(p.peek(), "PAR104", "expected ElseIf condition and Then")
+			p.errorAt(p.peek(), diagPAR104, "expected ElseIf condition and Then")
 			break
 		}
 		p.skipSeparators()
@@ -172,7 +172,7 @@ func (p *Parser) parseIfStatement() ast.Statement {
 		elseBody = p.parseStatementList(map[string]bool{"end": true})
 	}
 	if !p.matchEndBlock("if") {
-		p.errorAt(p.peek(), "PAR105", "expected End If")
+		p.errorAt(p.peek(), diagPAR105, "expected End If")
 	}
 	end := p.tokens[p.current-1].Span.End
 	return &ast.IfStatement{
@@ -187,30 +187,30 @@ func (p *Parser) parseForStatement() ast.Statement {
 	isEach := p.matchKeyword("each")
 	variable := p.peek()
 	if variable.Kind != token.Identifier {
-		p.errorAt(variable, "PAR112", "expected loop variable after For")
+		p.errorAt(variable, diagPAR112, "expected loop variable after For")
 		return nil
 	}
 	p.advance()
 
 	if isEach {
 		if !strings.EqualFold(p.peek().Lexeme, "in") {
-			p.errorAt(p.peek(), "PAR113", "expected In after For Each variable")
+			p.errorAt(p.peek(), diagPAR113, "expected In after For Each variable")
 			return nil
 		}
 		p.advance()
 		collection := p.parse(0)
 		if collection == nil {
-			p.errorAt(p.peek(), "PAR114", "expected collection after In")
+			p.errorAt(p.peek(), diagPAR114, "expected collection after In")
 			return nil
 		}
 		p.skipSeparators()
 		body := p.parseStatementList(map[string]bool{"next": true})
 		if !p.matchKeyword("next") {
-			p.errorAt(p.peek(), "PAR115", "expected Next to terminate For Each")
+			p.errorAt(p.peek(), diagPAR115, "expected Next to terminate For Each")
 		} else {
 			if p.peek().Kind == token.Identifier && p.peek().Kind != token.Newline {
 				if !strings.EqualFold(p.peek().Lexeme, variable.Lexeme) {
-					p.errorAt(p.peek(), "PAR116", "Next variable does not match For Each variable")
+					p.errorAt(p.peek(), diagPAR116, "Next variable does not match For Each variable")
 				}
 				p.advance()
 			}
@@ -226,39 +226,39 @@ func (p *Parser) parseForStatement() ast.Statement {
 	}
 
 	if p.peek().Kind != token.Equal {
-		p.errorAt(p.peek(), "PAR117", "expected '=' after For loop variable")
+		p.errorAt(p.peek(), diagPAR117, "expected '=' after For loop variable")
 		return nil
 	}
 	p.advance()
 	from := p.parse(0)
 	if from == nil {
-		p.errorAt(p.peek(), "PAR118", "expected initial value in For loop")
+		p.errorAt(p.peek(), diagPAR118, "expected initial value in For loop")
 		return nil
 	}
 	if !p.matchKeyword("to") {
-		p.errorAt(p.peek(), "PAR119", "expected To after For initial value")
+		p.errorAt(p.peek(), diagPAR119, "expected To after For initial value")
 		return nil
 	}
 	to := p.parse(0)
 	if to == nil {
-		p.errorAt(p.peek(), "PAR120", "expected final value after To")
+		p.errorAt(p.peek(), diagPAR120, "expected final value after To")
 		return nil
 	}
 	var step ast.Expression
 	if p.matchKeyword("step") {
 		step = p.parse(0)
 		if step == nil {
-			p.errorAt(p.peek(), "PAR121", "expected step expression after Step")
+			p.errorAt(p.peek(), diagPAR121, "expected step expression after Step")
 			return nil
 		}
 	}
 	p.skipSeparators()
 	body := p.parseStatementList(map[string]bool{"next": true})
 	if !p.matchKeyword("next") {
-		p.errorAt(p.peek(), "PAR122", "expected Next to terminate For loop")
+		p.errorAt(p.peek(), diagPAR122, "expected Next to terminate For loop")
 	} else if p.peek().Kind == token.Identifier {
 		if !strings.EqualFold(p.peek().Lexeme, variable.Lexeme) {
-			p.errorAt(p.peek(), "PAR123", "Next variable does not match For variable")
+			p.errorAt(p.peek(), diagPAR123, "Next variable does not match For variable")
 		}
 		p.advance()
 	}
@@ -280,13 +280,13 @@ func (p *Parser) parseWhileStatement() ast.Statement {
 	start := p.advance()
 	condition := p.parse(0)
 	if condition == nil {
-		p.errorAt(p.peek(), "PAR127", "expected condition after While")
+		p.errorAt(p.peek(), diagPAR127, "expected condition after While")
 		return nil
 	}
 	p.skipSeparators()
 	body := p.parseStatementList(map[string]bool{"wend": true})
 	if !p.matchKeyword("wend") {
-		p.errorAt(p.peek(), "PAR128", "expected Wend to terminate While block")
+		p.errorAt(p.peek(), diagPAR128, "expected Wend to terminate While block")
 		return &ast.WhileStatement{
 			NodeBase:  ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: lastStatementEnd(condition.GetSpan().End, body)}},
 			Condition: condition,
@@ -313,14 +313,14 @@ func (p *Parser) parseDoStatement() ast.Statement {
 		preUntil = until
 		preCondition = p.parse(0)
 		if preCondition == nil {
-			p.errorAt(p.peek(), "PAR124", "expected condition after Do While/Until")
+			p.errorAt(p.peek(), diagPAR124, "expected condition after Do While/Until")
 			return nil
 		}
 	}
 	p.skipSeparators()
 	body := p.parseStatementList(map[string]bool{"loop": true})
 	if !p.matchKeyword("loop") {
-		p.errorAt(p.peek(), "PAR125", "expected Loop to terminate Do block")
+		p.errorAt(p.peek(), diagPAR125, "expected Loop to terminate Do block")
 		return &ast.DoStatement{
 			NodeBase:     ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: lastStatementEnd(start.Span.End, body)}},
 			PreCondition: preCondition,
@@ -335,7 +335,7 @@ func (p *Parser) parseDoStatement() ast.Statement {
 		postUntil = until
 		postCondition = p.parse(0)
 		if postCondition == nil {
-			p.errorAt(p.peek(), "PAR126", "expected condition after Loop While/Until")
+			p.errorAt(p.peek(), diagPAR126, "expected condition after Loop While/Until")
 		}
 	}
 	end := p.tokens[p.current-1].Span.End
@@ -365,13 +365,13 @@ func (p *Parser) parseAssignmentStatement() ast.Statement {
 	}
 	target = p.parsePostfix(target)
 	if p.peek().Kind != token.Equal {
-		p.errorAt(p.peek(), "PAR106", "expected '=' in assignment")
+		p.errorAt(p.peek(), diagPAR106, "expected '=' in assignment")
 		return nil
 	}
 	p.advance()
 	value := p.parse(0)
 	if value == nil {
-		p.errorAt(p.peek(), "PAR107", "expected assignment value")
+		p.errorAt(p.peek(), diagPAR107, "expected assignment value")
 		return nil
 	}
 	kind := ast.LetAssignment
@@ -390,13 +390,13 @@ func (p *Parser) parseRaiseEventStatement() ast.Statement {
 	start := p.advance()
 	target := p.parsePrefix()
 	if target == nil {
-		p.errorAt(p.peek(), "PAR110", "expected event name after RaiseEvent")
+		p.errorAt(p.peek(), diagPAR110, "expected event name after RaiseEvent")
 		return nil
 	}
 	target = p.parsePostfix(target)
 	name, ok := eventExpressionName(target)
 	if !ok {
-		p.errorAt(start, "PAR111", "RaiseEvent target must be an event name")
+		p.errorAt(start, diagPAR111, "RaiseEvent target must be an event name")
 		return nil
 	}
 	var arguments []*ast.Argument
@@ -433,7 +433,7 @@ func (p *Parser) parseGoToStatement() ast.Statement {
 	start := p.advance()
 	label := p.peek()
 	if label.Kind != token.Identifier && label.Kind != token.IntegerLiteral {
-		p.errorAt(label, "PAR108", "expected label after GoTo")
+		p.errorAt(label, diagPAR108, "expected label after GoTo")
 		return nil
 	}
 	p.advance()
@@ -459,7 +459,7 @@ func (p *Parser) parseExitStatement() ast.Statement {
 	case "do":
 		kind = ast.ExitDo
 	default:
-		p.errorAt(target, "PAR109", "expected Sub, Function, Property, For, or Do after Exit")
+		p.errorAt(target, diagPAR109, "expected Sub, Function, Property, For, or Do after Exit")
 		return nil
 	}
 	p.advance()
@@ -479,7 +479,7 @@ func (p *Parser) parseSimpleStatement() ast.Statement {
 		p.advance()
 		value := p.parse(0)
 		if value == nil {
-			p.errorAt(p.peek(), "PAR107", "expected assignment value")
+			p.errorAt(p.peek(), diagPAR107, "expected assignment value")
 			return nil
 		}
 		return &ast.AssignmentStatement{
