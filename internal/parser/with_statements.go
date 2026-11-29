@@ -32,7 +32,7 @@ func (p *Parser) parseWithStatement() ast.Statement {
 		return &ast.WithStatement{
 			NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: lastStatementEnd(receiver.GetSpan().End, body)}},
 			Receiver: receiver,
-			Body: body,
+			Body:     body,
 		}
 	}
 	if !p.matchKeyword("with") {
@@ -47,7 +47,7 @@ func (p *Parser) parseWithStatement() ast.Statement {
 	return &ast.WithStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
 		Receiver: receiver,
-		Body: body,
+		Body:     body,
 	}
 }
 
