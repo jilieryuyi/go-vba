@@ -74,12 +74,12 @@
 
 ## 5. 下一步执行顺序
 
-1. 验证本轮语句 Parser 的 Go 编译、gofmt、go test ./...、go vet ./...；修复 CI 暴露的问题。
-2. 验证本轮过程声明 Parser；补充 Property Let/Set、参数数组及参数约束测试。
-3. 扩展 P1-06：补齐 Declare/Event/Attribute 与模块声明顺序、Option 约束。
-4. 扩展常用控制流：Select Case、With；补齐循环语句的语义校验。
-5. 推进 P1-07：语法错误恢复、同步点和诊断稳定性测试。
-6. P1 阶段验收后再进入 P2 语义分析和最小解释器，不提前实现 Office 对象模型。
+1. 完成 P2-02-REF-02：从被引用项目建立跨项目导出视图，执行有效访问级别与 Option Private Module 过滤。
+2. 完成 P2-02-REF-03：定义项目引用优先级、项目别名限定查找及同名导出歧义诊断。
+3. 将跨项目绑定接入 `AnalyzeProjectSemantics`，确保 Option Explicit 不会把已正确导入的名称误判为未声明。
+4. 补齐 Property Get/Let/Set 参数列表、索引参数、Let/Set 值参数及 Get 返回类型兼容性检查。
+5. 完善事件处理过程的自动访问级别规则和声明类别边界测试。
+6. 在 P2 语义边界稳定后启动 P3 Variant 值系统；Office 文档内核继续由既有宿主提供。
 
 ## 6. 架构边界与风险
 
