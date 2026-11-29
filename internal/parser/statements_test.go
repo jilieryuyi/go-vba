@@ -17,7 +17,7 @@ func parseStatements(t *testing.T, src string) []ast.Statement {
 }
 
 func TestParseAssignmentAndExpressionStatements(t *testing.T) {
-	stmts := parseStatements(t, "x = 1\nPrint x")
+	stmts := parseStatements(t, "x = 1\nx")
 	if len(stmts) != 2 { t.Fatalf("got %d statements", len(stmts)) }
 	if _, ok := stmts[0].(*ast.AssignmentStatement); !ok { t.Fatalf("first = %#v", stmts[0]) }
 	if _, ok := stmts[1].(*ast.ExpressionStatement); !ok { t.Fatalf("second = %#v", stmts[1]) }
