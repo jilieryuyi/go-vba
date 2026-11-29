@@ -14,7 +14,7 @@
 | `Span` | 指向触发诊断的 Token 源码范围，不使用整段源码或任意 AST 范围代替 |
 | `Related` | 可选的关联位置；仅在后续需要指出声明位置、匹配块起点等上下文时使用 |
 
-`Diagnostic.IsValid()` 是诊断对外展示前的最低有效性检查：Code、Message、Severity 和 Span 均必须有效。Parser 通过统一的 `errorAt` 构造诊断，避免各语法分支自行拼接不同结构。
+`Diagnostic.IsValid()` 是诊断对外展示前的最低有效性检查：Code、Message、Severity 和 Span 均必须有效。Parser 通过统一的 `errorAt` 构造诊断，避免各语法分支自行拼接不同结构。已分配的 Parser 编号集中定义在 `internal/parser/diagnostic_codes.go`，解析器实现应引用常量，不再散落硬编码编号。
 
 ## 2. 编号分区
 
