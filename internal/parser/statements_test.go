@@ -46,6 +46,9 @@ func TestParseBlockIfElse(t *testing.T) {
 	if len(stmt.Branches) != 1 || len(stmt.Branches[0].Body) != 1 || len(stmt.ElseBody) != 1 {
 		t.Fatalf("unexpected If structure: %#v", stmt)
 	}
+	if !stmt.Branches[0].GetSpan().IsValid() {
+		t.Fatalf("If branch has invalid source span: %#v", stmt.Branches[0])
+	}
 }
 
 func TestParseSingleLineIf(t *testing.T) {
