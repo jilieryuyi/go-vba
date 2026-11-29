@@ -208,3 +208,64 @@ func TestBuildProjectScopesRejectsLocalParameterNameCollision(t *testing.T) {
 		t.Fatalf("parameter/local collision error = %v", err)
 	}
 }
+
+
+func TestResolveUnqualifiedHonorsModuleVisibility(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, _ = model.AddModule(&ast.Module{Name: "PublicAPI", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "SharedValue"}}},
+		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Run", Kind: ast.SubProcedure},
+		&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "HiddenValue"}}},
+	}}, "")
+	_, _ = model.AddModule(&ast.Module{Name: "Consumer", Kind: ast.StandardModule}, "")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+
+	got, err := scopes.ResolveUnqualified("Consumer", "sharedvalue")
+	if err != nil || got == nil || got.ModuleName != "PublicAPI" { t.Fatalf("public lookup = %#v, %v", got, err) }
+	got, err = scopes.ResolveUnqualified("Consumer", "hiddenvalue")
+	if err != nil || got != nil { t.Fatalf("private lookup = %#v, %v; want unresolved", got, err) }
+	got, err = scopes.ResolveUnqualified("PublicAPI", "hiddenvalue")
+	if err != nil || got == nil || got.Access != ast.PrivateAccess { t.Fatalf("same-module private lookup = %#v, %v", got, err) }
+}
+
+func TestResolveUnqualifiedDetectsAmbiguousPublicMembers(t *testing.T) {
+	model, _ := project.New("Sample")
+	for _, moduleName := range []string{"First", "Second"} {
+		_, _ = model.AddModule(&ast.Module{Name: moduleName, Kind: ast.StandardModule, Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{Access: ast.PublicAccess, Name: "Mode"},
+		}}, "")
+	}
+	_, _ = model.AddModule(&ast.Module{Name: "Consumer", Kind: ast.StandardModule}, "")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	if _, err := scopes.ResolveUnqualified("Consumer", "mode"); !errors.Is(err, ErrAmbiguousName) {
+		t.Fatalf("ambiguous lookup error = %v", err)
+	}
+}
+
+func TestResolveQualifiedModuleMemberEnforcesVisibility(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, _ = model.AddModule(&ast.Module{Name: "Library", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Open"},
+		&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Name: "Internal"},
+	}}, "")
+	_, _ = model.AddModule(&ast.Module{Name: "Client", Kind: ast.StandardModule}, "")
+	_, _ = model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Save"},
+	}}, "")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	if symbol, ok := scopes.ResolveQualifiedModuleMember("Client", "Library", "Open"); !ok || symbol.Name != "Open" {
+		t.Fatalf("public qualified lookup = %#v, %v", symbol, ok)
+	}
+	if _, ok := scopes.ResolveQualifiedModuleMember("Client", "Library", "Internal"); ok {
+		t.Fatal("private member unexpectedly visible to another module")
+	}
+	if symbol, ok := scopes.ResolveQualifiedModuleMember("Library", "Library", "Internal"); !ok || symbol.Name != "Internal" {
+		t.Fatalf("same-module private lookup = %#v, %v", symbol, ok)
+	}
+	if _, ok := scopes.ResolveQualifiedModuleMember("Client", "Customer", "Save"); ok {
+		t.Fatal("class member incorrectly resolved as a standard module member")
+	}
+}
