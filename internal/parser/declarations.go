@@ -93,7 +93,10 @@ func (p *Parser) parseVariableDeclaration(start token.Token, access ast.AccessMo
 		}
 		p.advance()
 	}
-	end := decl.Variables[len(decl.Variables)-1].GetSpan().End
+	end := start.Span.End
+	if len(decl.Variables) > 0 {
+		end = decl.Variables[len(decl.Variables)-1].GetSpan().End
+	}
 	decl.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
 	return decl
 }
