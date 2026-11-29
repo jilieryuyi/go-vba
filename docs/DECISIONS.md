@@ -44,3 +44,11 @@
 - 决策：新增 `internal/project` 作为 AST 之上的项目组织层。Project 聚合 Module 与外部 Reference；Module 保留 AST 和源路径；Procedure/Class 是 AST 声明的索引视图。
 - 原因：AST 表达源码结构，不应同时承担项目加载、模块索引、语义符号和运行时状态。分离后可独立测试项目组织，并为 Semantic Analyzer 提供稳定输入。
 - 影响：项目层依赖 AST，但 AST 不依赖项目层；符号解析和作用域属于后续 `internal/semantic`，Office 对象仍只由 Host Adapter 提供。
+
+
+## ADR-0007：符号表与词法作用域模型
+- 日期：2026-11-30
+- 状态：已采纳
+- 决策：语义符号与 AST/Project 分离，使用显式 Scope 父子链管理名称可见性；名称查找不区分大小写；同一作用域拒绝重复声明，Property Get/Let/Set 作为唯一受控的同名过程组。
+- 原因：VBA 标识符不区分大小写，过程/模块/局部变量有不同可见范围；语法树应保持纯源码结构，避免符号状态污染 AST。
+- 影响：Semantic Analyzer 将 Project 模型映射到 Scope/Symbol；运行时变量存储另由后续 Runtime/Interpreter 层负责。
