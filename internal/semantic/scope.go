@@ -13,6 +13,7 @@ var (
 	ErrNilSymbol       = errors.New("symbol is nil")
 	ErrEmptySymbolName = errors.New("symbol name is empty")
 	ErrDuplicateSymbol = errors.New("symbol already declared in scope")
+	ErrAmbiguousName   = errors.New("name is ambiguous across modules")
 )
 
 // ScopeKind identifies the semantic environment represented by a scope.
@@ -48,8 +49,10 @@ const (
 type Symbol struct {
 	Name     string
 	Kind     SymbolKind
-	Node     ast.Node
-	IsStatic bool
+	Node       ast.Node
+	IsStatic   bool
+	Access     ast.AccessModifier
+	ModuleName string
 }
 
 // Scope stores declarations local to one lexical environment.
