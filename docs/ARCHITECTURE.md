@@ -138,3 +138,8 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 ## 16. 类实例成员可见性解析
 
 `ProjectScopes.ResolveClassInstanceMember` 以调用方模块、目标类模块和成员名为输入，专门处理通过类实例访问成员时的项目内可见性：Public 成员可由项目内其他模块访问；Friend 仅在目标为类过程声明时对同项目模块开放；Private 与 DefaultAccess 当前仅允许声明类模块自身访问。该 API 要求上游已确定接收者的类模块，不负责推导表达式类型，也不代表完整对象成员解析已经实现。Global 不作为类实例成员的跨模块导出修饰符。DefaultAccess 的 VBA 默认规则、非法修饰符诊断、跨项目可见性及属性访问器组一致性仍待实现。
+
+
+## 17. 模块级 Option 语义
+
+`semantic.ModuleOptions` 表示单个模块的 Option Explicit、Option Compare 和 Option Base 配置。`AnalyzeModuleOptions` 以 AST 中保留的 OptionStatement 为输入，验证重复项、未知选项和非法值，并返回带源码范围的语义诊断；`AnalyzeProjectOptions` 按模块分别计算配置。默认配置为 Explicit Off、Compare Binary、Base 0。Compare Database 作为独立模式保留，但实际数据库排序规则属于宿主能力，不由当前语义前端模拟。当前配置模型尚未接入字符串比较执行、数组分配和 Option Explicit 未声明名称诊断。
