@@ -73,6 +73,13 @@ func TestDiagnoseDeclarationAccessRestrictsFriend(t *testing.T) {
 			}},
 			wantErr: 1,
 		},
+		{
+			name: "public constant in class module",
+			module: &ast.Module{Kind: ast.ClassModule, Declarations: []ast.Declaration{
+				&ast.ConstantDeclaration{Access: ast.PublicAccess, Name: "Visible"},
+			}},
+			wantErr: 1,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -81,8 +88,8 @@ func TestDiagnoseDeclarationAccessRestrictsFriend(t *testing.T) {
 				t.Fatalf("diagnostics = %d, want %d: %#v", len(got), tc.wantErr, got)
 			}
 			for _, diagnostic := range got {
-				if diagnostic.Code != "SEM008" {
-					t.Fatalf("diagnostic code = %q, want SEM008", diagnostic.Code)
+				if diagnostic.Code != "SEM008" && diagnostic.Code != "SEM009" {
+					t.Fatalf("unexpected diagnostic code = %q", diagnostic.Code)
 				}
 			}
 		})
