@@ -14,6 +14,7 @@ type Parser struct {
 	tokens      []token.Token
 	current     int
 	diagnostics []source.Diagnostic
+	withDepth   int
 }
 
 // New creates a parser. The input is copied so parsing does not mutate callers' slices.
@@ -76,6 +77,18 @@ func (p *Parser) parsePrefix() ast.Expression {
 	case token.Identifier:
 		p.advance()
 		return &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: t.Span}, Name: t.Lexeme}
+	case token.Dot:
+		if p.withDepth == 0 {
+			break
+		}
+		p.advance()
+		name := p.peek()
+		if name.Kind != token.Identifier && name.Kind != token.Keyword {
+			p.errorAt(name, "PAR137", "expected member name after leading dot in With block")
+			return nil
+		}
+		p.advance()
+		return &ast.MemberExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: name.Span.End}}, Name: name.Lexeme}
 	case token.IntegerLiteral, token.FloatingLiteral, token.StringLiteral, token.DateLiteral:
 		p.advance()
 		return &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: t.Span}, Token: t}
