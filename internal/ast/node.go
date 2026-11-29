@@ -176,6 +176,7 @@ func (*EventDeclaration) declarationNode() {}
 type ExternalDeclaration struct {
 	NodeBase
 	Access     AccessModifier
+	IsPtrSafe  bool
 	IsFunction bool
 	Name       string
 	Alias      string
