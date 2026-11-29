@@ -491,3 +491,14 @@
 - 后续修正：SEM010 多属性组诊断按源码声明顺序输出，避免 map 遍历导致诊断顺序不稳定；新增顺序与项目级集成测试。最新实现修正提交 `45ec1b9`，测试扩展提交 `738f835`；CI 状态仍待 GitHub Actions 确认。
 
 - SEM010 诊断进一步保留属性声明的原始大小写名称，并跳过空名称；新增诊断测试使用有效源码 Span。实现提交 `1a045d4`，测试提交 `1a29b50`。CI 尚未返回状态。
+
+
+### 2026-11-30 — P2-03 Option Private Module 语义
+- ModuleOptions 新增 PrivateModule 标志；AnalyzeModuleOptions 识别 Option Private Module，并对缺少 Module 或非法值报告 SEM011。
+- Parser 已有的 Option 语句通用路径可承载该语法，无需增加新的 AST 节点；测试通过 lexer/parser 的完整模块入口验证实际源码。
+- 新增测试覆盖有效声明、缺失 Module 的诊断及诊断有效性。
+- 修改文件：internal/semantic/options.go、internal/semantic/options_test.go、docs/SEMANTIC_DIAGNOSTICS.md。
+- 提交：实现 `fac6a50`，测试 `8ab72ad`，诊断文档 `ea789ca`。
+- 语义边界：PrivateModule 当前仅作为模块配置被保留；跨项目引用/导出解析尚未实现，因此不能声称已阻止外部项目访问。
+- 验证状态：本轮提交尚无可见 GitHub Actions/commit status；未声称测试通过。
+- 下一步：继续完善跨项目引用模型及 Option Private Module 导出过滤，并补充 Property 访问器签名一致性检查。
