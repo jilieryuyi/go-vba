@@ -29,7 +29,7 @@ The project is developed from the language specification upward. It is not a mac
 - Semantic analyzer: **not started**
 - Interpreter and VBA runtime: **not started**
 - Host adapter: **not started**
-- Latest verified CI: **For / For Each parser passed** (`gofmt`, `go test ./...`, `go vet ./...`); Do...Loop, While...Wend, and Select Case parsers passed
+- Latest verified CI: **With parser validation is pending**; a CI-discovered leading-dot recovery defect has been fixed and a regression test added
 
 The authoritative progress record is [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). See [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
 
