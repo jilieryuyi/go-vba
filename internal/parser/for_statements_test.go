@@ -1,0 +1,67 @@
+package parser
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+)
+
+func TestParseForNextLoop(t *testing.T) {
+	stmts := parseStatements(t, "For i = 1 To 10 Step 2\n    total = total + i\nNext i")
+	if len(stmts) != 1 {
+		t.Fatalf("got %d statements", len(stmts))
+	}
+	loop, ok := stmts[0].(*ast.ForStatement)
+	if !ok {
+		t.Fatalf("statement type = %T", stmts[0])
+	}
+	if loop.Variable != "i" || loop.Step == nil || len(loop.Body) != 1 {
+		t.Fatalf("unexpected For AST: %#v", loop)
+	}
+	if _, ok := loop.From.(*ast.LiteralExpression); !ok {
+		t.Fatalf("From type = %T", loop.From)
+	}
+}
+
+func TestParseForNextWithoutStepOrVariable(t *testing.T) {
+	stmts := parseStatements(t, "For index = 0 To count\n    Process index\nNext")
+	loop, ok := stmts[0].(*ast.ForStatement)
+	if !ok || loop.Step != nil || len(loop.Body) != 1 {
+		t.Fatalf("unexpected For AST: %#v", stmts[0])
+	}
+}
+
+func TestParseNestedForLoops(t *testing.T) {
+	stmts := parseStatements(t, "For i = 1 To 2\n    For j = 1 To 3\n        total = total + 1\n    Next j\nNext i")
+	outer, ok := stmts[0].(*ast.ForStatement)
+	if !ok || len(outer.Body) != 1 {
+		t.Fatalf("unexpected outer loop: %#v", stmts[0])
+	}
+	inner, ok := outer.Body[0].(*ast.ForStatement)
+	if !ok || inner.Variable != "j" || len(inner.Body) != 1 {
+		t.Fatalf("unexpected inner loop: %#v", outer.Body[0])
+	}
+}
+
+func TestParseForEachNextLoop(t *testing.T) {
+	stmts := parseStatements(t, "For Each item In items\n    Process item\nNext item")
+	loop, ok := stmts[0].(*ast.ForEachStatement)
+	if !ok {
+		t.Fatalf("statement type = %T", stmts[0])
+	}
+	if loop.Variable != "item" || len(loop.Body) != 1 {
+		t.Fatalf("unexpected For Each AST: %#v", loop)
+	}
+	if collection, ok := loop.Collection.(*ast.IdentifierExpression); !ok || collection.Name != "items" {
+		t.Fatalf("unexpected collection: %#v", loop.Collection)
+	}
+}
+
+func TestForNextMismatchedVariableReportsDiagnostic(t *testing.T) {
+	tokens, _ := lexer.New("For i = 1 To 3\nNext j").Scan()
+	_, diagnostics := New(tokens).ParseStatements()
+	if len(diagnostics) == 0 {
+		t.Fatal("expected mismatched Next variable diagnostic")
+	}
+}
