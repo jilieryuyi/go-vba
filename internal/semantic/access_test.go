@@ -144,9 +144,9 @@ func TestDiagnosePropertyAccessorsRequireMatchingAccess(t *testing.T) {
 	module := &ast.Module{
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Value"},
-			&ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Value", Access: ast.PrivateAccess},
-			&ast.ProcedureDeclaration{Kind: ast.PropertySetProcedure, Name: "Other", Access: ast.PrivateAccess},
+			&ast.ProcedureDeclaration{NodeBase: ast.NodeBase{Span: testSpan()}, Kind: ast.PropertyGetProcedure, Name: "Value"},
+			&ast.ProcedureDeclaration{NodeBase: ast.NodeBase{Span: testSpan()}, Kind: ast.PropertyLetProcedure, Name: "Value", Access: ast.PrivateAccess},
+			&ast.ProcedureDeclaration{NodeBase: ast.NodeBase{Span: testSpan()}, Kind: ast.PropertySetProcedure, Name: "Other", Access: ast.PrivateAccess},
 		},
 	}
 	diagnostics := DiagnoseDeclarationAccess(module)
@@ -175,18 +175,18 @@ func TestDiagnosePropertyAccessorsPreservesDeclarationOrder(t *testing.T) {
 	module := &ast.Module{
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Zulu"},
-			&ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Zulu", Access: ast.PrivateAccess},
-			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Alpha"},
-			&ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Alpha", Access: ast.PrivateAccess},
+			&ast.ProcedureDeclaration{NodeBase: ast.NodeBase{Span: testSpan()}, Kind: ast.PropertyGetProcedure, Name: "Zulu"},
+			&ast.ProcedureDeclaration{NodeBase: ast.NodeBase{Span: testSpan()}, Kind: ast.PropertyLetProcedure, Name: "Zulu", Access: ast.PrivateAccess},
+			&ast.ProcedureDeclaration{NodeBase: ast.NodeBase{Span: testSpan()}, Kind: ast.PropertyGetProcedure, Name: "Alpha"},
+			&ast.ProcedureDeclaration{NodeBase: ast.NodeBase{Span: testSpan()}, Kind: ast.PropertyLetProcedure, Name: "Alpha", Access: ast.PrivateAccess},
 		},
 	}
 	diagnostics := DiagnoseDeclarationAccess(module)
 	if len(diagnostics) != 2 {
 		t.Fatalf("diagnostics = %#v, want two SEM010 diagnostics", diagnostics)
 	}
-	if diagnostics[0].Message != "Property Get/Let/Set access levels must match: zulu" ||
-		diagnostics[1].Message != "Property Get/Let/Set access levels must match: alpha" {
+	if diagnostics[0].Message != "Property Get/Let/Set access levels must match: Zulu" ||
+		diagnostics[1].Message != "Property Get/Let/Set access levels must match: Alpha" {
 		t.Fatalf("diagnostics are not in declaration order: %#v", diagnostics)
 	}
 }
