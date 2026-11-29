@@ -173,3 +173,8 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 ## 21. Property 访问器可见性一致性
 
 同一模块中同名的 Property Get/Let/Set 由 Scope 层组成一个受约束的访问器组。语义分析使用 `EffectiveAccess` 比较访问器的有效访问级别，而不是直接比较 AST 中的修饰符，因此省略访问修饰符的默认 Public 与显式 Public 等价。访问级别不一致时报告 SEM010。该检查仅覆盖可见性一致性，不代表已完成 Property 参数类型、索引参数、Let/Set 最后一个值参数或 Get 返回类型的兼容性检查。
+
+
+## 22. Option Private Module 配置边界
+
+`ModuleOptions.PrivateModule` 保留 Option Private Module 的模块级配置。当前 Parser 的通用 OptionStatement 结构可表示 Option Private Module（名称为 Private、值为 Module），语义分析负责校验其完整形式并报告 SEM011。该标志目前仅被计算并保存在 ProjectAnalysis.ModuleOptions 中；项目引用解析、跨项目公开成员导出过滤尚未实现，因此不能将此配置解释为已经实施了外部访问隔离。
