@@ -1,0 +1,168 @@
+package semantic
+
+import (
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/source"
+)
+
+// ProjectAnalysis is the result of the first integrated project semantic pass.
+type ProjectAnalysis struct {
+	Scopes       *ProjectScopes
+	ModuleOptions map[string]ModuleOptions
+	Diagnostics  []source.Diagnostic
+}
+
+// AnalyzeProjectSemantics builds project scopes, evaluates per-module Option
+// settings, and applies Option Explicit to procedure bodies and declaration
+// expressions. It does not perform full type checking or runtime validation.
+func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		return nil, err
+	}
+	result := &ProjectAnalysis{
+		Scopes:        scopes,
+		ModuleOptions: make(map[string]ModuleOptions, len(model.Modules)),
+	}
+	for _, module := range model.Modules {
+		if module == nil || module.Syntax == nil {
+			continue
+		}
+		key := normalizeName(module.Name)
+		options, optionDiagnostics := AnalyzeModuleOptions(module.Syntax)
+		result.ModuleOptions[key] = options
+		result.Diagnostics = append(result.Diagnostics, optionDiagnostics...)
+
+		moduleScope, ok := scopes.ModuleScope(module.Name)
+		if !ok {
+			continue
+		}
+		var declarationBindings []IdentifierBinding
+		for _, declaration := range module.Syntax.Declarations {
+			declarationBindings = append(declarationBindings, resolveDeclarationExpressions(declaration, moduleScope)...)
+			if procedure, ok := declaration.(*ast.ProcedureDeclaration); ok && procedure != nil {
+				if procedureScope, found := scopes.ProcedureScope(procedure); found {
+					bindings := ResolveStatements(procedure.Body, procedureScope)
+					result.Diagnostics = append(result.Diagnostics, DiagnoseUndeclaredIdentifiers(bindings, options)...)
+					result.Diagnostics = append(result.Diagnostics, diagnoseLocalDeclarationExpressions(procedure.Body, procedureScope, options)...)
+				}
+			}
+		}
+		declarationBindings = append(declarationBindings, ResolveStatements(module.Syntax.Body, moduleScope)...)
+		result.Diagnostics = append(result.Diagnostics, DiagnoseUndeclaredIdentifiers(declarationBindings, options)...)
+	}
+	return result, nil
+}
+
+func resolveDeclarationExpressions(declaration ast.Declaration, scope *Scope) []IdentifierBinding {
+	var bindings []IdentifierBinding
+	addExpression := func(expression ast.Expression) {
+		bindings = append(bindings, ResolveExpression(expression, scope)...)
+	}
+	addType := func(reference *ast.TypeReference) {
+		if reference == nil || reference.Name == "" {
+			return
+		}
+		var symbol *Symbol
+		if scope != nil {
+			symbol, _ = scope.Lookup(reference.Name)
+		}
+		bindings = append(bindings, IdentifierBinding{Name: reference.Name, Node: reference, Symbol: symbol})
+	}
+	addBounds := func(bounds []*ast.ArrayBound) {
+		for _, bound := range bounds {
+			if bound != nil {
+				addExpression(bound.Lower)
+				addExpression(bound.Upper)
+			}
+		}
+	}
+	addParameters := func(parameters []*ast.Parameter) {
+		for _, parameter := range parameters {
+			if parameter == nil {
+				continue
+			}
+			addType(parameter.Type)
+			addExpression(parameter.Default)
+			addBounds(parameter.Dimensions)
+		}
+	}
+	switch node := declaration.(type) {
+	case *ast.VariableDeclaration:
+		for _, variable := range node.Variables {
+			if variable != nil {
+				addType(variable.Type)
+				addBounds(variable.Dimensions)
+			}
+		}
+	case *ast.ConstantDeclaration:
+		addType(node.Type)
+		addExpression(node.Value)
+	case *ast.ProcedureDeclaration:
+		addType(node.ReturnType)
+		addParameters(node.Parameters)
+	case *ast.EnumDeclaration:
+		for _, member := range node.Members {
+			if member != nil {
+				addExpression(member.Value)
+			}
+		}
+	case *ast.UserTypeDeclaration:
+		for _, field := range node.Fields {
+			if field != nil {
+				addType(field.Type)
+				addBounds(field.Dimensions)
+			}
+		}
+	case *ast.EventDeclaration:
+		addParameters(node.Parameters)
+	case *ast.ExternalDeclaration:
+		addParameters(node.Parameters)
+		addType(node.ReturnType)
+	}
+	return bindings
+}
+
+func diagnoseLocalDeclarationExpressions(statements []ast.Statement, scope *Scope, options ModuleOptions) []source.Diagnostic {
+	var diagnostics []source.Diagnostic
+	var visit func([]ast.Statement)
+	visit = func(items []ast.Statement) {
+		for _, statement := range items {
+			switch node := statement.(type) {
+			case *ast.LocalDeclarationStatement:
+				if node != nil && node.Declaration != nil {
+					bindings := resolveDeclarationExpressions(node.Declaration, scope)
+					diagnostics = append(diagnostics, DiagnoseUndeclaredIdentifiers(bindings, options)...)
+				}
+			case *ast.BlockStatement:
+				visit(node.Statements)
+			case *ast.IfStatement:
+				for _, branch := range node.Branches {
+					if branch != nil {
+						visit(branch.Body)
+					}
+				}
+				visit(node.ElseBody)
+			case *ast.ForStatement:
+				visit(node.Body)
+			case *ast.ForEachStatement:
+				visit(node.Body)
+			case *ast.DoStatement:
+				visit(node.Body)
+			case *ast.WhileStatement:
+				visit(node.Body)
+			case *ast.SelectStatement:
+				for _, clause := range node.Cases {
+					if clause != nil {
+						visit(clause.Body)
+					}
+				}
+			case *ast.WithStatement:
+				visit(node.Body)
+			}
+		}
+	}
+	visit(statements)
+	return diagnostics
+}
