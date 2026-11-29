@@ -29,7 +29,7 @@ The project is developed from the language specification upward. It is not a mac
 - Semantic analyzer: **not started**
 - Interpreter and VBA runtime: **not started**
 - Host adapter: **not started**
-- Latest verified CI: **With parser and P1-07 loop-terminator recovery tests passed** (`gofmt`, `go test ./...`, `go vet ./...`); diagnostic normalization remains in progress
+- Latest verified CI: **With parser and P1-07 loop-terminator recovery tests passed** (`gofmt`, `go test ./...`, `go vet ./...`); diagnostic contract and code ranges are documented; recovery matrix remains in progress
 
 The authoritative progress record is [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). See [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
 
