@@ -75,3 +75,18 @@ func TestLeadingDotOutsideWithReportsDiagnostic(t *testing.T) {
 		t.Fatalf("statements=%#v diagnostics=%d, want leading dot rejected outside With", statements, count)
 	}
 }
+
+func TestLeadingDotRecoveryPreservesFollowingStatement(t *testing.T) {
+	statements, count := parseWithSource(t, ".Name = \"Sheet1\"\nvalue = 42")
+	if count == 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d, want one valid statement after malformed leading dot", statements, count)
+	}
+	assignment, ok := statements[0].(*ast.AssignmentStatement)
+	if !ok {
+		t.Fatalf("following statement = %#v, want assignment", statements[0])
+	}
+	identifier, ok := assignment.Target.(*ast.IdentifierExpression)
+	if !ok || identifier.Name != "value" {
+		t.Fatalf("following assignment target = %#v, want value", assignment.Target)
+	}
+}
