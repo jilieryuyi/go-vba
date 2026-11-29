@@ -100,6 +100,8 @@ type ProcedureDeclaration struct {
 	ReturnType *TypeReference
 	Body       []Statement
 }
+func (*ProcedureDeclaration) declarationNode() {}
+
 type ProcedureKind uint8
 
 const (
