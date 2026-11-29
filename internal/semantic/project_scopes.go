@@ -110,6 +110,9 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 					return fmt.Errorf("procedure %q parameter %q: %w", item.Name, parameter.Name, err)
 				}
 			}
+			if err := indexProcedureLocals(procedureScope, item.Body); err != nil {
+				return fmt.Errorf("procedure %q local declaration: %w", item.Name, err)
+			}
 			result.Procedures[item] = procedureScope
 		case *ast.EnumDeclaration:
 			if err := scope.Declare(&Symbol{Name: item.Name, Kind: EnumSymbol, Node: item}); err != nil {
@@ -145,6 +148,62 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 			if err := scope.Declare(&Symbol{Name: item.Name, Kind: ExternalProcedureSymbol, Node: item}); err != nil {
 				return fmt.Errorf("external procedure %q: %w", item.Name, err)
 			}
+		}
+	}
+	return nil
+}
+
+ 
+// indexProcedureLocals collects declarations throughout a procedure body.
+// VBA procedure variables have procedure scope even when their declaration
+// appears inside a control-flow block.
+func indexProcedureLocals(scope *Scope, statements []ast.Statement) error {
+	for _, statement := range statements {
+		if statement == nil {
+			continue
+		}
+		switch node := statement.(type) {
+		case *ast.LocalDeclarationStatement:
+			switch declaration := node.Declaration.(type) {
+			case *ast.VariableDeclaration:
+				for _, variable := range declaration.Variables {
+					if variable == nil {
+						continue
+					}
+					if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable}); err != nil {
+						return fmt.Errorf("variable %q: %w", variable.Name, err)
+					}
+				}
+			case *ast.ConstantDeclaration:
+				if err := scope.Declare(&Symbol{Name: declaration.Name, Kind: ConstantSymbol, Node: declaration}); err != nil {
+					return fmt.Errorf("constant %q: %w", declaration.Name, err)
+				}
+			}
+		case *ast.IfStatement:
+			for _, branch := range node.Branches {
+				if branch != nil {
+					if err := indexProcedureLocals(scope, branch.Body); err != nil { return err }
+				}
+			}
+			if err := indexProcedureLocals(scope, node.ElseBody); err != nil { return err }
+		case *ast.ForStatement:
+			if err := indexProcedureLocals(scope, node.Body); err != nil { return err }
+		case *ast.ForEachStatement:
+			if err := indexProcedureLocals(scope, node.Body); err != nil { return err }
+		case *ast.DoStatement:
+			if err := indexProcedureLocals(scope, node.Body); err != nil { return err }
+		case *ast.WhileStatement:
+			if err := indexProcedureLocals(scope, node.Body); err != nil { return err }
+		case *ast.SelectStatement:
+			for _, clause := range node.Cases {
+				if clause != nil {
+					if err := indexProcedureLocals(scope, clause.Body); err != nil { return err }
+				}
+			}
+		case *ast.WithStatement:
+			if err := indexProcedureLocals(scope, node.Body); err != nil { return err }
+		case *ast.BlockStatement:
+			if err := indexProcedureLocals(scope, node.Statements); err != nil { return err }
 		}
 	}
 	return nil
