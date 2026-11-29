@@ -1,17 +1,17 @@
 # GoVBA 开发状态
 
-> 本文件是项目当前进度的唯一事实来源。每次开发会话开始时先读取本文件；每次会话结束时更新本文件。最后更新：2026-11-29。
+> 本文件是项目当前进度的唯一事实来源。每次开发会话开始时先读取本文件；每次会话结束时更新本文件。最后更新：2026-11-30。
 
 ## 1. 总体状态
 
 | 项目 | 当前状态 |
 |---|---|
-| 项目阶段 | P2 — 语义分析与执行骨架（启动） |
+| 项目阶段 | P2 — 语义分析与执行骨架（进行中） |
 | 总体完成度 | 工程基础已建立；Lexer 部分实现；表达式 Parser、语句 Parser 初始子集及过程声明 Parser 初始子集已提交；Do...Loop 解析已提交并待 CI 验证 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 表达式 Parser 初始子集已实现；语句解析支持赋值、表达式语句、If、For/For Each、Do...Loop、标签、GoTo；新增 Sub/Function/Property、Enum、Type、Declare 外部过程和 Event 声明解析、变量/常量声明和模块级解析入口 |
-| Semantic Analyzer | 未开始 |
+| Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增，完整类型检查/引用项目解析仍未完成 |
 | Interpreter | 未开始 |
 | VBA Runtime / Variant | 未开始 |
 | Host Adapter | 未开始 |
@@ -26,7 +26,7 @@
 |---|---|---|
 | P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
 | P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
-| P2 语义分析与执行骨架 | 进行中 | P2-01 项目/模块/过程/类模型已完成；P2-02 符号表、作用域与名称解析启动 |
+| P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 作用域与名称解析持续完善；P2-03 已具备模块 Option 配置、内置名称注册和项目级 Option Explicit 诊断入口 |
 | P3 值系统与类型语义 | 未开始 | 无 Variant 运行时 |
 | P4 过程、控制流与错误处理 | 未开始 | 无实现 |
 | P5 类与对象语义 | 未开始 | 无实现 |
@@ -452,3 +452,16 @@
 - 测试：覆盖默认值、Explicit、Compare 三种模式、Base 0/1、大小写不敏感、重复/未知/非法选项、模块间设置隔离及诊断结构。
 - 验证：Option 配置初始实现提交 `57e472125ed23c276c721733a4855c8faaca7947` 对应 run `46318173022` 已通过 gofmt、`go test ./...`、`go vet ./...`；Option Explicit 诊断及测试最终提交 `060ef6f852bb97760112cceec2d054e45b830a41` 对应 run `46318490788` 同样全部通过。此前整数解析类型不匹配及测试文件重复导入问题均已修复。
 - 下一步：将模块选项接入项目语义上下文；扩展声明初始化器/数组边界等表达式引用收集，并建立内置符号注册表，降低 Option Explicit 的误报风险。
+
+
+### 2026-11-30 — P2-03 项目级 Option Explicit 分析集成
+
+- 交付：新增 `internal/semantic/builtins.go`、`project_analysis.go` 及对应测试；扩展 `ScopeKind` / `SymbolKind`，并在 `BuildProjectScopes` 中建立独立 VBA 内置名称父作用域。
+- 内置名称：登记一批常用 VBA 基础类型、常量和内置函数名称，按 VBA 不区分大小写规则查找。该目录仅用于语义名称识别，不代表这些函数已经有运行时实现；宿主类型库、引用项目和完整 VBA 标准库仍需后续扩充。
+- 项目级入口：新增 `AnalyzeProjectSemantics(*project.Project)`，一次性构建项目作用域、分析各模块 Option Explicit/Compare/Base 配置，并汇总语义诊断。
+- Option Explicit 覆盖：过程体表达式引用、模块级变量/常量/Enum/UDT/过程/Event/Declare 声明中的类型引用、常量初始化器、数组上下界、参数默认值，以及过程体内 Dim/Static/Const 声明的表达式和类型引用。
+- 诊断规则：Option Explicit On 时，未解析的词法名称生成 SEM007；内置目录中已登记的名称不再误报；Me 仍按内建类引用排除。Option Explicit Off 仅跳过未声明名称诊断，不创建运行时隐式变量。
+- 测试：覆盖内置 Len、Long 类型识别、过程体未知变量诊断，以及声明类型/常量初始化器中的未知名称诊断。
+- CI：项目分析测试最终提交 `0db3d5f8a5a2dd32de8d121b58e2592c28afebf2` 对应 Actions run `46319955594`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前多个中间提交仅因 gofmt 检查发现格式问题而失败；最终提交已通过完整检查。
+- 当前限制：内置名称表是保守且不完整的清单；尚未建立引用项目/Type Library 符号导入、跨模块公开名称在项目级分析入口中的完整绑定、VBA 版本差异和完整标准库签名；Option Compare 尚未进入字符串比较执行路径，Option Base 尚未进入数组默认下界计算。
+- 下一步：完善声明访问修饰符和默认可见性语义，随后把 Option Compare/Option Base 配置接入 Runtime 设计；之后启动 Variant/值系统，不开发 Office 文档内核。
