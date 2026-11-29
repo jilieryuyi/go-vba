@@ -212,3 +212,11 @@
 - RaiseEvent 实现提交 `d1965ceef678338ffcbec4136f0cf6672e4d2a3e`：run `46276476390` 通过；测试提交 `d724829478d4fc685a3997bcd74bea7d70de6e1c`：run `46276490215` 通过。
 - RaiseEvent 文档同步提交的 CI 正在执行；不影响已通过的实现与测试提交结论。
 - 首轮 Attribute 实现因 gofmt 检查失败；格式化修复后全量检查通过。首轮失败 runs `46276293853`、`46276302645`、`46276317139` 属于修复前提交。
+
+
+### 2026-11-29 — P1-06 For / For Each 循环语句解析
+- 交付：扩展 `internal/parser/statements.go`；新增 `internal/parser/for_statements_test.go`；复用既有 `ast.ForStatement` 与 `ast.ForEachStatement`。
+- 能力：解析 `For variable = start To end [Step step]`、`For Each variable In collection`；支持可省略的 Next 变量名、嵌套循环和循环体语句收集；对 Next 指定的变量名不匹配给出诊断。
+- 测试：覆盖带 Step、无 Step、无 Next 变量名、嵌套 For、For Each 和 Next 变量不匹配。
+- 限制：仅完成语法解析；循环变量类型/可写性、Step 零值、迭代对象协议、Exit For 控制流语义及运行时执行尚未实现。For Each 的 In 当前按词面值识别，因为 Lexer 尚未将 In 纳入关键字集合。
+- CI：初次提交因多余空行未通过 gofmt；已修复格式并提交 `9cd9bf11e1b7ff51ab7e2706b9c0b337ff4d14a8`，对应 run `46276768328` 正在执行，测试结果待确认。
