@@ -25,7 +25,7 @@ func TestParseForNextLoop(t *testing.T) {
 }
 
 func TestParseForNextWithoutStepOrVariable(t *testing.T) {
-	stmts := parseStatements(t, "For index = 0 To count\n    Process index\nNext")
+	stmts := parseStatements(t, "For index = 0 To count\n    seen = index\nNext")
 	loop, ok := stmts[0].(*ast.ForStatement)
 	if !ok || loop.Step != nil || len(loop.Body) != 1 {
 		t.Fatalf("unexpected For AST: %#v", stmts[0])
@@ -45,7 +45,7 @@ func TestParseNestedForLoops(t *testing.T) {
 }
 
 func TestParseForEachNextLoop(t *testing.T) {
-	stmts := parseStatements(t, "For Each item In items\n    Process item\nNext item")
+	stmts := parseStatements(t, "For Each item In items\n    result = item\nNext item")
 	loop, ok := stmts[0].(*ast.ForEachStatement)
 	if !ok {
 		t.Fatalf("statement type = %T", stmts[0])
