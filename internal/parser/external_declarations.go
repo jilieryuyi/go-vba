@@ -52,10 +52,12 @@ func (p *Parser) parseExternalDeclaration() ast.Declaration {
 	decl := &ast.ExternalDeclaration{
 		Access: access, IsPtrSafe: isPtrSafe, IsFunction: isFunction, Name: name.Lexeme,
 	}
-	if !p.matchKeyword("lib") {
+	decl.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: name.Span.End}}
+	if !strings.EqualFold(p.peek().Lexeme, "lib") {
 		p.errorAt(p.peek(), "PAR263", "expected Lib clause in Declare statement")
 		return decl
 	}
+	p.advance()
 	library := p.peek()
 	if library.Kind != token.StringLiteral {
 		p.errorAt(library, "PAR264", "expected library string after Lib")
