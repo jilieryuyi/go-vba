@@ -50,10 +50,8 @@ func (p *Parser) parseSelectStatement() ast.Statement {
 		clause.NodeBase = ast.NodeBase{Span: source.Span{Start: caseToken.Span.Start, End: end}}
 		clauses = append(clauses, clause)
 	}
-	if !p.matchKeyword("end") {
+	if !p.matchEndBlock("select") {
 		p.errorAt(p.peek(), "PAR133", "expected End Select")
-	} else if !p.matchKeyword("select") {
-		p.errorAt(p.peek(), "PAR133", "expected Select after End")
 	}
 	end := p.tokens[p.current-1].Span.End
 	return &ast.SelectStatement{
