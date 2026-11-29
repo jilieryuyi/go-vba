@@ -91,3 +91,22 @@ func TestAnalyzeModuleOptionsNilModuleReturnsDiagnostic(t *testing.T) {
 		t.Fatalf("diagnostics = %+v", diagnostics)
 	}
 }
+
+func TestAnalyzeModuleOptionsSupportsPrivateModule(t *testing.T) {
+	module := parseOptionsModule(t, "PrivateModule", "Option Private Module")
+	options, diagnostics := AnalyzeModuleOptions(module)
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics: %+v", diagnostics)
+	}
+	if !options.PrivateModule {
+		t.Fatalf("PrivateModule = false, want true")
+	}
+}
+
+func TestAnalyzeModuleOptionsRejectsIncompletePrivateOption(t *testing.T) {
+	module := parseOptionsModule(t, "InvalidPrivate", "Option Private")
+	_, diagnostics := AnalyzeModuleOptions(module)
+	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM011" || !diagnostics[0].IsValid() {
+		t.Fatalf("diagnostics = %+v, want one valid SEM011", diagnostics)
+	}
+}
