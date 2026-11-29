@@ -215,3 +215,12 @@ type RawStatement struct {
 }
 
 func (*RawStatement) statementNode() {}
+
+// LocalDeclarationStatement represents a Dim, Static, or Const declaration
+// within a procedure body. The declaration belongs to the procedure scope.
+type LocalDeclarationStatement struct {
+	NodeBase
+	Declaration Declaration
+}
+
+func (*LocalDeclarationStatement) statementNode() {}
