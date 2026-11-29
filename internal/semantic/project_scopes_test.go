@@ -281,7 +281,6 @@ func TestResolveQualifiedModuleMemberEnforcesVisibility(t *testing.T) {
 	}
 }
 
-
 func TestResolveClassInstanceMemberHonorsPublicFriendAndPrivate(t *testing.T) {
 	model, _ := project.New("Sample")
 	_, _ = model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule, Declarations: []ast.Declaration{
