@@ -36,7 +36,7 @@ func New(tokens []token.Token) *Parser {
 func (p *Parser) ParseExpression() (ast.Expression, []source.Diagnostic) {
 	expr := p.parse(0)
 	if p.peek().Kind != token.EOF && p.peek().Kind != token.Newline && p.peek().Kind != token.Comma && p.peek().Kind != token.RightParen {
-		p.errorAt(p.peek(), "PAR001", "unexpected token after expression")
+		p.errorAt(p.peek(), diagPAR001, "unexpected token after expression")
 	}
 	return expr, append([]source.Diagnostic(nil), p.diagnostics...)
 }
@@ -60,7 +60,7 @@ func (p *Parser) parse(minPrec int) ast.Expression {
 		}
 		right := p.parse(nextMin)
 		if right == nil {
-			p.errorAt(p.peek(), "PAR002", "expected expression after operator")
+			p.errorAt(p.peek(), diagPAR002, "expected expression after operator")
 			return left
 		}
 		left = &ast.BinaryExpression{
@@ -84,7 +84,7 @@ func (p *Parser) parsePrefix() ast.Expression {
 		p.advance()
 		name := p.peek()
 		if name.Kind != token.Identifier && name.Kind != token.Keyword {
-			p.errorAt(name, "PAR137", "expected member name after leading dot in With block")
+			p.errorAt(name, diagPAR137, "expected member name after leading dot in With block")
 			return nil
 		}
 		p.advance()
@@ -96,7 +96,7 @@ func (p *Parser) parsePrefix() ast.Expression {
 		p.advance()
 		operand := p.parse(80)
 		if operand == nil {
-			p.errorAt(p.peek(), "PAR003", "expected operand after unary operator")
+			p.errorAt(p.peek(), diagPAR003, "expected operand after unary operator")
 			return nil
 		}
 		return &ast.UnaryExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: operand.GetSpan().End}}, Operator: t, Operand: operand}
@@ -108,7 +108,7 @@ func (p *Parser) parsePrefix() ast.Expression {
 		}
 		close := p.peek()
 		if close.Kind != token.RightParen {
-			p.errorAt(close, "PAR007", "expected closing parenthesis")
+			p.errorAt(close, diagPAR007, "expected closing parenthesis")
 			return inner
 		}
 		p.advance()
@@ -130,7 +130,7 @@ func (p *Parser) parsePrefix() ast.Expression {
 			}
 			operand := p.parse(precedence)
 			if operand == nil {
-				p.errorAt(p.peek(), "PAR003", "expected operand after unary operator")
+				p.errorAt(p.peek(), diagPAR003, "expected operand after unary operator")
 				return nil
 			}
 			return &ast.UnaryExpression{NodeBase: ast.NodeBase{Span: ast.SpanOf(&ast.NodeBase{Span: t.Span}, operand)}, Operator: t, Operand: operand}
@@ -138,14 +138,14 @@ func (p *Parser) parsePrefix() ast.Expression {
 			p.advance()
 			name := p.peek()
 			if name.Kind != token.Identifier && name.Kind != token.Keyword {
-				p.errorAt(name, "PAR004", "expected class name after New")
+				p.errorAt(name, diagPAR004, "expected class name after New")
 				return nil
 			}
 			p.advance()
 			return &ast.NewExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: name.Span.End}}, TypeName: name.Lexeme}
 		}
 	}
-	p.errorAt(t, "PAR005", "expected expression")
+	p.errorAt(t, diagPAR005, "expected expression")
 	if t.Kind != token.EOF && t.Kind != token.Newline {
 		p.advance()
 	}
@@ -159,7 +159,7 @@ func (p *Parser) parsePostfix(left ast.Expression) ast.Expression {
 			p.advance()
 			name := p.peek()
 			if name.Kind != token.Identifier && name.Kind != token.Keyword {
-				p.errorAt(name, "PAR006", "expected member name after dot")
+				p.errorAt(name, diagPAR006, "expected member name after dot")
 				return left
 			}
 			p.advance()
@@ -207,7 +207,7 @@ func (p *Parser) parseCallOrIndex(target ast.Expression) ast.Expression {
 	}
 	close := p.peek()
 	if close.Kind != token.RightParen {
-		p.errorAt(close, "PAR007", "expected closing parenthesis")
+		p.errorAt(close, diagPAR007, "expected closing parenthesis")
 		end := argsEnd(target, args)
 		return &ast.CallExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: end}}, Callee: target, Arguments: args}
 	}
