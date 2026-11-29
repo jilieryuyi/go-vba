@@ -28,6 +28,12 @@ func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 			first = start.Span.Start
 		}
 		switch strings.ToLower(start.Lexeme) {
+		case "attribute":
+			attribute := p.parseAttributeDeclaration()
+			if attribute != nil {
+				module.Attributes = append(module.Attributes, attribute)
+				last = attribute.GetSpan().End
+			}
 		case "option":
 			option := p.parseOptionStatement()
 			if option != nil {
