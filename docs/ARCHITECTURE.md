@@ -127,4 +127,4 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 
 ## 14. 过程局部声明建模
 
-过程体中的 `Dim`、`Static` 与 `Const` 由 `ast.LocalDeclarationStatement` 承载，其内部复用模块声明节点，以避免复制变量/常量声明的数据模型。语义阶段递归遍历过程体及嵌套控制流，将局部变量和常量注册到同一个 ProcedureScope；VBA 的过程局部声明不因其语法位置位于 If 或循环块内而形成独立词法作用域。该实现只建立静态符号索引，不代表 Static 变量的跨调用存储生命周期已经实现。
+过程体中的 `Dim`、`Static` 与 `Const` 由 `ast.LocalDeclarationStatement` 承载，其内部复用模块声明节点，以避免复制变量/常量声明的数据模型。语义阶段递归遍历过程体及嵌套控制流，将局部变量和常量注册到同一个 ProcedureScope；VBA 的过程局部声明不因其语法位置位于 If 或循环块内而形成独立词法作用域。语义 Symbol 保留局部声明的 Static 标志，供后续执行环境选择正确的存储策略；该实现只建立静态符号索引，不代表 Static 变量的跨调用存储生命周期已经实现。
