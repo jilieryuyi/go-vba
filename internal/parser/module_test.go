@@ -82,5 +82,7 @@ func TestParseProcedureLocalDeclarations(t *testing.T) {
 		t.Fatalf("Static declaration = %#v", second)
 	}
 	third := proc.Body[2].(*ast.LocalDeclarationStatement).Declaration.(*ast.ConstantDeclaration)
-	if third.Name != "Limit" { t.Fatalf("Const declaration = %#v", third) }
+	if third.Name != "Limit" {
+		t.Fatalf("Const declaration = %#v", third)
+	}
 }
