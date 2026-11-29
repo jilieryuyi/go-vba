@@ -15,6 +15,7 @@ const (
 	FloatingLiteral
 	StringLiteral
 	DateLiteral
+	CompilerDirective
 
 	// Punctuation and grouping.
 	Comma
@@ -65,6 +66,8 @@ func (k Kind) String() string {
 		return "StringLiteral"
 	case DateLiteral:
 		return "DateLiteral"
+	case CompilerDirective:
+		return "CompilerDirective"
 	case Comma:
 		return "Comma"
 	case Dot:
