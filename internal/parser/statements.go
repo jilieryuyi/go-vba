@@ -111,9 +111,15 @@ func (p *Parser) parseIfStatement() ast.Statement {
 	}
 
 	p.skipSeparators()
+	body := p.parseStatementList(map[string]bool{"elseif": true, "else": true, "end": true})
+	branchEnd := condition.GetSpan().End
+	if len(body) > 0 {
+		branchEnd = body[len(body)-1].GetSpan().End
+	}
 	branch := &ast.IfBranch{
+		NodeBase:  ast.NodeBase{Span: source.Span{Start: condition.GetSpan().Start, End: branchEnd}},
 		Condition: condition,
-		Body:      p.parseStatementList(map[string]bool{"elseif": true, "else": true, "end": true}),
+		Body:      body,
 	}
 	branches := []*ast.IfBranch{branch}
 	for p.matchKeyword("elseif") {
