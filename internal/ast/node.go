@@ -94,6 +94,7 @@ func (*ConstantDeclaration) declarationNode() {}
 type ProcedureDeclaration struct {
 	NodeBase
 	Access     AccessModifier
+	IsStatic   bool
 	Kind       ProcedureKind
 	Name       string
 	Parameters []*Parameter
