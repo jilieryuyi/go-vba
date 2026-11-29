@@ -149,3 +149,33 @@ func TestMissingInnerTerminatorKeepsASTSpanBeforeOuterTerminator(t *testing.T) {
 		t.Errorf("outer While ends at line %d, want line 4 (Wend)", outer.GetSpan().End.Line)
 	}
 }
+
+func TestMissingNextPreservesOuterLoop(t *testing.T) {
+	source := "Do While ready\n    For i = 1 To 2\n        value = i\nLoop"
+	statements, diagnosticCount := parseWhileSource(t, source)
+	if diagnosticCount == 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d", statements, diagnosticCount)
+	}
+	outer, ok := statements[0].(*ast.DoStatement)
+	if !ok || len(outer.Body) != 1 {
+		t.Fatalf("outer statement = %#v", statements[0])
+	}
+	if _, ok := outer.Body[0].(*ast.ForStatement); !ok {
+		t.Fatalf("nested statement = %#v, want ForStatement", outer.Body[0])
+	}
+}
+
+func TestMissingLoopPreservesOuterNext(t *testing.T) {
+	source := "For i = 1 To 2\n    Do While ready\n        value = i\nNext i"
+	statements, diagnosticCount := parseWhileSource(t, source)
+	if diagnosticCount == 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d", statements, diagnosticCount)
+	}
+	outer, ok := statements[0].(*ast.ForStatement)
+	if !ok || len(outer.Body) != 1 {
+		t.Fatalf("outer statement = %#v", statements[0])
+	}
+	if _, ok := outer.Body[0].(*ast.DoStatement); !ok {
+		t.Fatalf("nested statement = %#v, want DoStatement", outer.Body[0])
+	}
+}
