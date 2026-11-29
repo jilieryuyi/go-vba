@@ -16,6 +16,7 @@ var (
 	ErrDuplicateModule    = errors.New("module name already exists in project")
 	ErrEmptyReferenceName = errors.New("reference name is empty")
 	ErrDuplicateReference = errors.New("reference name already exists in project")
+	ErrNilReferenceTarget = errors.New("project reference target is nil")
 )
 
 // Project is the compilation unit containing VBA modules and project references.
@@ -57,6 +58,7 @@ type Reference struct {
 	Path      string
 	GUID      string
 	IsBuiltIn bool
+	Target    *Project
 }
 
 // New creates an empty project with a stable, non-empty name.
@@ -109,6 +111,27 @@ func (p *Project) AddModule(syntax *ast.Module, sourcePath string) (*Module, err
 	}
 	p.Modules = append(p.Modules, module)
 	return module, nil
+}
+
+// AddProjectReference registers a reference to another loaded VBA project.
+// The reference name is the importing project's alias; it need not match the
+// referenced project's display name. Cyclic references are retained as graph
+// edges and are handled by the semantic analysis layer.
+func (p *Project) AddProjectReference(name string, target *Project) error {
+	if target == nil {
+		return ErrNilReferenceTarget
+	}
+	return p.AddReference(Reference{Name: name, Target: target})
+}
+
+// FindReference resolves a reference alias using VBA's case-insensitive name rule.
+func (p *Project) FindReference(name string) (*Reference, bool) {
+	for i := range p.References {
+		if strings.EqualFold(p.References[i].Name, name) {
+			return &p.References[i], true
+		}
+	}
+	return nil, false
 }
 
 // FindModule resolves a module name using VBA's case-insensitive identifier rule.
