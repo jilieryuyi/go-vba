@@ -23,13 +23,13 @@ func TestAnalyzeProjectSemanticsUsesBuiltinsAndDiagnosesUnknownNames(t *testing.
 					NodeBase: ast.NodeBase{Span: testSpan()},
 					Callee: &ast.IdentifierExpression{
 						NodeBase: ast.NodeBase{Span: testSpan()},
-						Name: "Len",
+						Name:     "Len",
 					},
 					Arguments: []*ast.Argument{{
 						NodeBase: ast.NodeBase{Span: testSpan()},
 						Value: &ast.IdentifierExpression{
 							NodeBase: ast.NodeBase{Span: testSpan()},
-							Name: "missingValue",
+							Name:     "missingValue",
 						},
 					}},
 				},
@@ -37,7 +37,7 @@ func TestAnalyzeProjectSemanticsUsesBuiltinsAndDiagnosesUnknownNames(t *testing.
 		},
 	}
 	module := &ast.Module{
-		Name: "Module1",
+		Name:    "Module1",
 		Options: []*ast.OptionStatement{{Name: "Explicit"}},
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
@@ -80,7 +80,7 @@ func TestAnalyzeProjectSemanticsChecksDeclarationTypesAndInitializers(t *testing
 				Type: &ast.TypeReference{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "UnknownType"},
 			}}},
 			&ast.ConstantDeclaration{
-				Name: "Answer",
+				Name:  "Answer",
 				Value: &ast.IdentifierExpression{
 					NodeBase: ast.NodeBase{Span: testSpan()},
 					Name: "UnknownConstant",
