@@ -64,7 +64,7 @@ func (p *Parser) parse(minPrec int) ast.Expression {
 		}
 		left = &ast.BinaryExpression{
 			NodeBase: ast.NodeBase{Span: ast.SpanOf(left, right)},
-			Left: left, Operator: op, Right: right,
+			Left:     left, Operator: op, Right: right,
 		}
 	}
 	return left
@@ -103,6 +103,9 @@ func (p *Parser) parsePrefix() ast.Expression {
 	case token.Keyword:
 		word := strings.ToLower(t.Lexeme)
 		switch word {
+		case "me":
+			p.advance()
+			return &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: t.Span}, Name: t.Lexeme}
 		case "true", "false", "nothing", "empty", "null":
 			p.advance()
 			return &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: t.Span}, Token: t}
