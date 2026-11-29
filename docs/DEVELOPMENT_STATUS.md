@@ -164,4 +164,12 @@
 - 能力：解析 Public/Private/Friend/Global/默认访问级别的 Declare Function/Sub；识别 PtrSafe、Lib 字符串、可选 Alias 字符串、参数列表及 Function 返回类型；Lib/Alias 字符串按 VBA 双引号转义规则解码。
 - 测试：覆盖 PtrSafe Function + Alias + ByVal/ByRef 参数、Public Declare Sub、缺少 Lib、Sub 非法返回类型。
 - 限制：当前仅完成声明语法；未验证平台位数、PtrSafe 版本约束、外部调用 ABI、参数类型兼容性及真实 DLL 调用；Declare 语义检查和执行后端仍待实现。
-- 验证：代码、模块集成和测试已提交；最新测试提交的 GitHub Actions 正在执行，结果确认后补录。
+- 验证：代码、模块集成和测试已提交；最终修复提交的 GitHub Actions run `46275960930` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+
+
+### CI 验证补充 — Declare Parser
+- 首轮集成测试发现 `Lib` 在当前词法器中属于 Identifier，而非 Keyword；最初实现误用关键字匹配函数，导致两项合法 Declare 测试失败。
+- 已修正为按不区分大小写的词面值识别 `Lib`，并在解析中途诊断时保留声明的基础源码 Span。
+- 修复提交：`ba72b917220a4397d97f01a3ecc2cc0225e69cc3`。
+- GitHub Actions run `46275960930`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 首轮失败 run：`46275854597`；失败已定位并修复，不代表最终提交状态。
