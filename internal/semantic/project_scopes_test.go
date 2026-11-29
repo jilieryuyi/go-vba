@@ -295,12 +295,12 @@ func TestResolveClassInstanceMemberHonorsPublicFriendAndPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, name := range []string{"save", "INTERNALAPI"} {
+	for _, name := range []string{"save", "INTERNALAPI", "Unspecified"} {
 		if symbol, ok := scopes.ResolveClassInstanceMember("client", "customer", name); !ok || symbol == nil {
 			t.Errorf("external class instance lookup for %q = %#v, %v", name, symbol, ok)
 		}
 	}
-	for _, name := range []string{"Reset", "Unspecified"} {
+	for _, name := range []string{"Reset"} {
 		if symbol, ok := scopes.ResolveClassInstanceMember("Client", "Customer", name); ok {
 			t.Errorf("non-public class member %q unexpectedly visible: %#v", name, symbol)
 		}
