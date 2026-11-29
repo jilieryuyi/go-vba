@@ -7,16 +7,16 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P1 — 源码模型与语言前端 |
-| 总体完成度 | 工程基础已建立；Lexer 部分实现；表达式 Parser、语句 Parser 初始子集及过程声明 Parser 初始子集已提交 |
+| 总体完成度 | 工程基础已建立；Lexer 部分实现；表达式 Parser、语句 Parser 初始子集及过程声明 Parser 初始子集已提交；Do...Loop 解析已提交并待 CI 验证 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
-| Parser / AST | 表达式 Parser 初始子集已实现；语句解析支持赋值、表达式语句、If、标签、GoTo；新增 Sub/Function/Property、Enum、Type、Declare 外部过程和 Event 声明解析、变量/常量声明和模块级解析入口 |
+| Parser / AST | 表达式 Parser 初始子集已实现；语句解析支持赋值、表达式语句、If、For/For Each、Do...Loop、标签、GoTo；新增 Sub/Function/Property、Enum、Type、Declare 外部过程和 Event 声明解析、变量/常量声明和模块级解析入口 |
 | Semantic Analyzer | 未开始 |
 | Interpreter | 未开始 |
 | VBA Runtime / Variant | 未开始 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、源码模型、表达式 Parser 和新增语句 Parser 单元测试已建立 |
-| CI | Enum/Type Parser 最新代码及测试提交已通过 GitHub Actions；文档同步提交的检查正在执行 |
+| CI | For / For Each 最终代码与测试提交已通过；Do...Loop 最新格式修复提交的 CI 正在执行 |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。本轮增加的是语法前端能力，不是解释执行器。
 
@@ -40,7 +40,7 @@
 - 新增：`internal/parser/statements.go`、`internal/parser/statements_test.go`。
 - 已实现：赋值语句（含 Let/Set 前缀）、表达式语句、单行 If、块 If/ElseIf/Else/End If、数字或标识符标签、GoTo、Exit Sub/Function/Property/For/Do。
 - 测试：赋值与表达式语句、块 If/Else、单行 If、标签与 GoTo；验证块 If 分支源码 Span。
-- 未实现：For/For Each/Do/While/Select Case、With、错误处理语句、过程级无括号调用、完整语法错误恢复。
+- 未实现：While/Wend、Select Case、With、错误处理语句、过程级无括号调用、完整语法错误恢复。
 - 兼容性限制：当前为可运行的初始语法子集，不代表 VBA7 语法完整兼容；调用语法和语义歧义仍需后续处理。
 
 ### P1-06 — 过程声明解析（初始子集）
@@ -77,7 +77,7 @@
 1. 验证本轮语句 Parser 的 Go 编译、gofmt、go test ./...、go vet ./...；修复 CI 暴露的问题。
 2. 验证本轮过程声明 Parser；补充 Property Let/Set、参数数组及参数约束测试。
 3. 扩展 P1-06：补齐 Declare/Event/Attribute 与模块声明顺序、Option 约束。
-4. 扩展常用控制流：For、For Each、Do、While、Select Case、With。
+4. 扩展常用控制流：While/Wend、Select Case、With；补齐循环语句的语义校验。
 5. 推进 P1-07：语法错误恢复、同步点和诊断稳定性测试。
 6. P1 阶段验收后再进入 P2 语义分析和最小解释器，不提前实现 Office 对象模型。
 
@@ -227,3 +227,12 @@
 - 已明确将测试输入改为当前语句解析器支持的赋值语句，不扩大本轮任务到无括号调用语法。
 - 最终测试提交：`6c2f575977ec3f2c637f8ac4367d7f6aea5b4f64`。
 - GitHub Actions run `46276825173`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-11-29 — P1-06 Do...Loop 循环语句解析
+- 交付：扩展 `internal/parser/statements.go`；扩展 `internal/ast/statements.go`，为前置与后置 Until 条件分别保留模式；新增 `internal/parser/do_statements_test.go`。
+- 能力：解析无条件 `Do...Loop`、`Do While/Until condition...Loop`、`Do...Loop While/Until condition`；支持嵌套循环、循环体语句收集和缺少 Loop 的诊断。
+- 测试：覆盖前置 While/Until、后置 While/Until、无条件循环、嵌套 Do 以及缺少 Loop。
+- 限制：仅完成语法解析；条件表达式的 Boolean 转换、Exit Do 控制流、循环执行及错误处理尚未实现。当前 AST 保留条件表达式与前置/后置 Until 标志，不代表运行时语义已完成。
+- CI 过程：首轮 Do 解析提交因 `statements.go` 未通过 gofmt；已修正格式并重新触发 CI。格式修复提交 `75f7ae26e6940f1ed29f99e704ec9ed3203fa3ae` 对应 run `46277260765`，提交时仍在执行，最终结果待确认。
+- 下一步：确认本轮 CI 全部通过后，继续实现 While...Wend；随后推进 Select Case 与 With。
