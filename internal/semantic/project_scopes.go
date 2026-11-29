@@ -195,11 +195,17 @@ func indexProcedureLocals(scope *Scope, statements []ast.Statement) error {
 				return err
 			}
 		case *ast.ForEachStatement:
-			if err := indexProcedureLocals(scope, node.Body); err != nil { return err }
+			if err := indexProcedureLocals(scope, node.Body); err != nil {
+				return err
+			}
 		case *ast.DoStatement:
-			if err := indexProcedureLocals(scope, node.Body); err != nil { return err }
+			if err := indexProcedureLocals(scope, node.Body); err != nil {
+				return err
+			}
 		case *ast.WhileStatement:
-			if err := indexProcedureLocals(scope, node.Body); err != nil { return err }
+			if err := indexProcedureLocals(scope, node.Body); err != nil {
+				return err
+			}
 		case *ast.SelectStatement:
 			for _, clause := range node.Cases {
 				if clause != nil {
@@ -209,7 +215,9 @@ func indexProcedureLocals(scope *Scope, statements []ast.Statement) error {
 				}
 			}
 		case *ast.WithStatement:
-			if err := indexProcedureLocals(scope, node.Body); err != nil { return err }
+			if err := indexProcedureLocals(scope, node.Body); err != nil {
+				return err
+			}
 		case *ast.BlockStatement:
 			if err := indexProcedureLocals(scope, node.Statements); err != nil {
 				return err
