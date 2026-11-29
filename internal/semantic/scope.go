@@ -46,10 +46,10 @@ const (
 
 // Symbol is a named declaration visible to semantic analysis.
 type Symbol struct {
-	Name string
-	Kind SymbolKind
-	Node      ast.Node
-	IsStatic  bool
+	Name     string
+	Kind     SymbolKind
+	Node     ast.Node
+	IsStatic bool
 }
 
 // Scope stores declarations local to one lexical environment.
