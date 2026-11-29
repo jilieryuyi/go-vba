@@ -45,7 +45,11 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 		}); err != nil {
 			return nil, fmt.Errorf("project module %q: %w", module.Name, err)
 		}
-		moduleScope := result.Project.Child(module.Name, ModuleScope)
+		scopeKind := ModuleScope
+		if module.Class != nil {
+			scopeKind = ClassScope
+		}
+		moduleScope := result.Project.Child(module.Name, scopeKind)
 		result.Modules[normalizeName(module.Name)] = moduleScope
 		if err := indexModuleDeclarations(result, module, moduleScope); err != nil {
 			return nil, fmt.Errorf("module %q: %w", module.Name, err)
@@ -58,6 +62,17 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 func (p *ProjectScopes) ModuleScope(name string) (*Scope, bool) {
 	scope, ok := p.Modules[normalizeName(name)]
 	return scope, ok
+}
+
+// ModuleMember returns declarations owned by a module, without falling back
+// to project-level names. This is the basis for qualified module-member lookup.
+func (p *ProjectScopes) ModuleMember(moduleName, memberName string) ([]*Symbol, bool) {
+	moduleScope, ok := p.ModuleScope(moduleName)
+	if !ok {
+		return nil, false
+	}
+	members := moduleScope.LookupLocalAll(memberName)
+	return members, len(members) > 0
 }
 
 // ProcedureScope returns the local scope associated with a procedure declaration.
