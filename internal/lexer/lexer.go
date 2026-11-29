@@ -45,8 +45,6 @@ func (l *Lexer) Scan() ([]token.Token, []source.Diagnostic) {
 			l.scanCompilerDirective()
 		case r == '#':
 			l.scanDate()
-		case r == '_' && l.isLineContinuation():
-			l.scanLineContinuation()
 		default:
 			l.scanOperatorOrIllegal()
 		}
