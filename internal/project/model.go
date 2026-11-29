@@ -10,10 +10,10 @@ import (
 )
 
 var (
-	ErrEmptyProjectName  = errors.New("project name is empty")
-	ErrNilModule         = errors.New("module syntax is nil")
-	ErrEmptyModuleName   = errors.New("module name is empty")
-	ErrDuplicateModule   = errors.New("module name already exists in project")
+	ErrEmptyProjectName   = errors.New("project name is empty")
+	ErrNilModule          = errors.New("module syntax is nil")
+	ErrEmptyModuleName    = errors.New("module name is empty")
+	ErrDuplicateModule    = errors.New("module name already exists in project")
 	ErrEmptyReferenceName = errors.New("reference name is empty")
 	ErrDuplicateReference = errors.New("reference name already exists in project")
 )
