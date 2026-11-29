@@ -147,4 +147,13 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 
 ## 18. Option Explicit 名称诊断边界
 
-`DiagnoseUndeclaredIdentifiers` 对名称绑定结果执行 Option Explicit 检查；仅在模块 Explicit 为 On 且词法引用未解析时生成 SEM007。`ResolveAndDiagnoseOptionExplicit` 将语句引用收集与该检查连接起来。Me 被视为内建类引用而排除。内置函数、常量、类型库及引用项目成员必须先进入相应作用域，否则会被视为未解析名称；因此在内置符号注册表和引用项目解析接入前，该诊断 API 只能用于已准备好符号环境的调用方。当前尚未遍历模块级常量初始化器、数组边界和所有声明表达式，也未实现 Option Explicit Off 下隐式变量的运行时创建。
+`DiagnoseUndeclaredIdentifiers` 对名称绑定结果执行 Option Explicit 检查；仅在模块 Explicit 为 On 且词法引用未解析时生成 SEM007。`ResolveAndDiagnoseOptionExplicit` 将语句引用收集与该检查连接起来。Me 被视为内建类引用而排除。项目级入口 `AnalyzeProjectSemantics` 会构建独立的 VBA 内置名称父作用域，并将模块 Option 配置、声明表达式和过程体引用诊断汇总到同一结果。当前内置目录只登记一批常见基础类型、常量和函数名，用于避免明显的未声明名称误报；它不提供函数签名或运行时实现。引用项目/Type Library 导入、完整标准库目录、跨模块公开成员在该项目级入口中的完整名称绑定仍待实现。Option Explicit Off 目前只跳过 SEM007，不代表运行时已支持隐式变量创建。
+
+
+## 19. 项目级 Option Explicit 分析入口
+
+`AnalyzeProjectSemantics` 是当前项目语义分析的集成入口：先建立项目、模块、过程和 UDT 作用域，再为模块计算独立的 Option Explicit/Compare/Base 配置，最后对声明表达式和过程体引用执行 Option Explicit 诊断。模块作用域通过父链访问独立的 VBA 内置名称作用域，因此局部或模块声明仍可按正常遮蔽规则覆盖内置名称。
+
+`RegisterVBABuiltins` 当前登记常用内置类型、常量和函数名称；这是一份用于名称解析的保守清单，不包含完整参数签名、重载规则、版本差异或函数实现。名称出现在该清单中只意味着语义分析不会把它直接判为未声明，不意味着解释器能够执行该函数。引用项目和 Type Library 的名称导入尚未接入项目级分析入口。
+
+项目级诊断覆盖模块级变量类型和数组边界、常量类型及初始化表达式、Enum 成员值、UDT 字段类型和数组边界、过程返回类型/参数类型/默认值/数组边界、Event/Declare 参数，以及过程体和局部声明中的表达式。当前仍不执行完整的类型检查、调用签名校验、跨项目引用绑定或运行时隐式变量创建。
