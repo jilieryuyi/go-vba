@@ -60,6 +60,8 @@ func (p *Parser) parseStatement() ast.Statement {
 			return p.parseAssignmentStatement()
 		case "goto":
 			return p.parseGoToStatement()
+		case "raiseevent":
+			return p.parseRaiseEventStatement()
 		case "exit":
 			return p.parseExitStatement()
 		}
@@ -185,6 +187,49 @@ func (p *Parser) parseAssignmentStatement() ast.Statement {
 		Target:   target,
 		Value:    value,
 		Kind:     kind,
+	}
+}
+
+func (p *Parser) parseRaiseEventStatement() ast.Statement {
+	start := p.advance()
+	target := p.parsePrefix()
+	if target == nil {
+		p.errorAt(p.peek(), "PAR110", "expected event name after RaiseEvent")
+		return nil
+	}
+	target = p.parsePostfix(target)
+	name, ok := eventExpressionName(target)
+	if !ok {
+		p.errorAt(start, "PAR111", "RaiseEvent target must be an event name")
+		return nil
+	}
+	var arguments []*ast.Argument
+	end := target.GetSpan().End
+	if call, ok := target.(*ast.CallExpression); ok {
+		arguments = call.Arguments
+		end = call.GetSpan().End
+	}
+	return &ast.RaiseEventStatement{
+		NodeBase:  ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+		Name:      name,
+		Arguments: arguments,
+	}
+}
+
+func eventExpressionName(expr ast.Expression) (string, bool) {
+	switch value := expr.(type) {
+	case *ast.IdentifierExpression:
+		return value.Name, true
+	case *ast.MemberExpression:
+		receiver, ok := eventExpressionName(value.Receiver)
+		if !ok {
+			return "", false
+		}
+		return receiver + "." + value.Name, true
+	case *ast.CallExpression:
+		return eventExpressionName(value.Callee)
+	default:
+		return "", false
 	}
 }
 
