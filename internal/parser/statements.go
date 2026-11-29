@@ -60,6 +60,8 @@ func (p *Parser) parseStatement() ast.Statement {
 			return p.parseForStatement()
 		case "do":
 			return p.parseDoStatement()
+		case "while":
+			return p.parseWhileStatement()
 		case "let", "set":
 			return p.parseAssignmentStatement()
 		case "goto":
@@ -258,6 +260,31 @@ func (p *Parser) parseForStatement() ast.Statement {
 	}
 }
 
+// parseWhileStatement parses a While...Wend block.
+func (p *Parser) parseWhileStatement() ast.Statement {
+	start := p.advance()
+	condition := p.parse(0)
+	if condition == nil {
+		p.errorAt(p.peek(), "PAR127", "expected condition after While")
+		return nil
+	}
+	p.skipSeparators()
+	body := p.parseStatementList(map[string]bool{"wend": true})
+	if !p.matchKeyword("wend") {
+		p.errorAt(p.peek(), "PAR128", "expected Wend to terminate While block")
+		return &ast.WhileStatement{
+			NodeBase:  ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: lastStatementEnd(condition.GetSpan().End, body)}},
+			Condition: condition,
+			Body:      body,
+		}
+	}
+	end := p.tokens[p.current-1].Span.End
+	return &ast.WhileStatement{
+		NodeBase:  ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+		Condition: condition,
+		Body:      body,
+	}
+}
 // parseDoStatement parses both pre-test and post-test Do...Loop forms.
 func (p *Parser) parseDoStatement() ast.Statement {
 	start := p.advance()
