@@ -48,7 +48,7 @@ func (p *Parser) parseStatement() ast.Statement {
 			colon := p.advance()
 			return &ast.LabelStatement{
 				NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: colon.Span.End}},
-				Name: t.Lexeme,
+				Name:     t.Lexeme,
 			}
 		}
 	}
@@ -82,10 +82,14 @@ func (p *Parser) parseIfStatement() ast.Statement {
 	// A newline after Then begins a block If. Otherwise parse a single-line If.
 	if p.peek().Kind != token.Newline && p.peek().Kind != token.EOF {
 		var body []ast.Statement
-		if stmt := p.parseStatement(); stmt != nil { body = append(body, stmt) }
+		if stmt := p.parseStatement(); stmt != nil {
+			body = append(body, stmt)
+		}
 		var elseBody []ast.Statement
 		if p.matchKeyword("else") {
-			if stmt := p.parseStatement(); stmt != nil { elseBody = append(elseBody, stmt) }
+			if stmt := p.parseStatement(); stmt != nil {
+				elseBody = append(elseBody, stmt)
+			}
 		}
 		end := condition.GetSpan().End
 		if len(body) > 0 {
@@ -94,12 +98,23 @@ func (p *Parser) parseIfStatement() ast.Statement {
 		if len(elseBody) > 0 {
 			end = elseBody[len(elseBody)-1].GetSpan().End
 		}
-		branch := &ast.IfBranch{NodeBase: ast.NodeBase{Span: source.Span{Start: condition.GetSpan().Start, End: end}}, Condition: condition, Body: body}
-		return &ast.IfStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}, Branches: []*ast.IfBranch{branch}, ElseBody: elseBody}
+		branch := &ast.IfBranch{
+			NodeBase:  ast.NodeBase{Span: source.Span{Start: condition.GetSpan().Start, End: end}},
+			Condition: condition,
+			Body:      body,
+		}
+		return &ast.IfStatement{
+			NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+			Branches: []*ast.IfBranch{branch},
+			ElseBody: elseBody,
+		}
 	}
 
 	p.skipSeparators()
-	branch := &ast.IfBranch{Condition: condition, Body: p.parseStatementList(map[string]bool{"elseif": true, "else": true, "end": true})}
+	branch := &ast.IfBranch{
+		Condition: condition,
+		Body:      p.parseStatementList(map[string]bool{"elseif": true, "else": true, "end": true}),
+	}
 	branches := []*ast.IfBranch{branch}
 	for p.matchKeyword("elseif") {
 		branchStart := p.tokens[p.current-1]
@@ -111,8 +126,14 @@ func (p *Parser) parseIfStatement() ast.Statement {
 		p.skipSeparators()
 		body := p.parseStatementList(map[string]bool{"elseif": true, "else": true, "end": true})
 		end := cond.GetSpan().End
-		if len(body) > 0 { end = body[len(body)-1].GetSpan().End }
-		branches = append(branches, &ast.IfBranch{NodeBase: ast.NodeBase{Span: source.Span{Start: branchStart.Span.Start, End: end}}, Condition: cond, Body: body})
+		if len(body) > 0 {
+			end = body[len(body)-1].GetSpan().End
+		}
+		branches = append(branches, &ast.IfBranch{
+			NodeBase:  ast.NodeBase{Span: source.Span{Start: branchStart.Span.Start, End: end}},
+			Condition: cond,
+			Body:      body,
+		})
 	}
 	var elseBody []ast.Statement
 	if p.matchKeyword("else") {
@@ -125,13 +146,19 @@ func (p *Parser) parseIfStatement() ast.Statement {
 		p.errorAt(p.peek(), "PAR105", "expected If after End")
 	}
 	end := p.tokens[p.current-1].Span.End
-	return &ast.IfStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}, Branches: branches, ElseBody: elseBody}
+	return &ast.IfStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+		Branches: branches,
+		ElseBody: elseBody,
+	}
 }
 
 func (p *Parser) parseAssignmentStatement() ast.Statement {
 	start := p.advance()
 	target := p.parsePrefix()
-	if target == nil { return nil }
+	if target == nil {
+		return nil
+	}
 	target = p.parsePostfix(target)
 	if p.peek().Kind != token.Equal {
 		p.errorAt(p.peek(), "PAR106", "expected '=' in assignment")
@@ -144,8 +171,15 @@ func (p *Parser) parseAssignmentStatement() ast.Statement {
 		return nil
 	}
 	kind := ast.LetAssignment
-	if strings.EqualFold(start.Lexeme, "set") { kind = ast.SetAssignment }
-	return &ast.AssignmentStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: value.GetSpan().End}}, Target: target, Value: value, Kind: kind}
+	if strings.EqualFold(start.Lexeme, "set") {
+		kind = ast.SetAssignment
+	}
+	return &ast.AssignmentStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: value.GetSpan().End}},
+		Target:   target,
+		Value:    value,
+		Kind:     kind,
+	}
 }
 
 func (p *Parser) parseGoToStatement() ast.Statement {
@@ -156,7 +190,10 @@ func (p *Parser) parseGoToStatement() ast.Statement {
 		return nil
 	}
 	p.advance()
-	return &ast.GoToStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: label.Span.End}}, Label: label.Lexeme}
+	return &ast.GoToStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: label.Span.End}},
+		Label:    label.Lexeme,
+	}
 }
 
 func (p *Parser) parseExitStatement() ast.Statement {
@@ -164,22 +201,32 @@ func (p *Parser) parseExitStatement() ast.Statement {
 	target := p.peek()
 	var kind ast.ExitTarget
 	switch strings.ToLower(target.Lexeme) {
-	case "sub": kind = ast.ExitSub
-	case "function": kind = ast.ExitFunction
-	case "property": kind = ast.ExitProperty
-	case "for": kind = ast.ExitFor
-	case "do": kind = ast.ExitDo
+	case "sub":
+		kind = ast.ExitSub
+	case "function":
+		kind = ast.ExitFunction
+	case "property":
+		kind = ast.ExitProperty
+	case "for":
+		kind = ast.ExitFor
+	case "do":
+		kind = ast.ExitDo
 	default:
 		p.errorAt(target, "PAR109", "expected Sub, Function, Property, For, or Do after Exit")
 		return nil
 	}
 	p.advance()
-	return &ast.ExitStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.Span.End}}, Target: kind}
+	return &ast.ExitStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.Span.End}},
+		Target:   kind,
+	}
 }
 
 func (p *Parser) parseSimpleStatement() ast.Statement {
 	target := p.parsePrefix()
-	if target == nil { return nil }
+	if target == nil {
+		return nil
+	}
 	target = p.parsePostfix(target)
 	if p.peek().Kind == token.Equal {
 		p.advance()
@@ -188,9 +235,17 @@ func (p *Parser) parseSimpleStatement() ast.Statement {
 			p.errorAt(p.peek(), "PAR107", "expected assignment value")
 			return nil
 		}
-		return &ast.AssignmentStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: value.GetSpan().End}}, Target: target, Value: value, Kind: ast.LetAssignment}
+		return &ast.AssignmentStatement{
+			NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: value.GetSpan().End}},
+			Target:   target,
+			Value:    value,
+			Kind:     ast.LetAssignment,
+		}
 	}
-	return &ast.ExpressionStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: target.GetSpan().End}}, Expression: target}
+	return &ast.ExpressionStatement{
+		NodeBase:   ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: target.GetSpan().End}},
+		Expression: target,
+	}
 }
 
 func (p *Parser) skipSeparators() {
@@ -200,7 +255,9 @@ func (p *Parser) skipSeparators() {
 }
 
 func (p *Parser) matchKeyword(word string) bool {
-	if p.peek().Kind != token.Keyword || !strings.EqualFold(p.peek().Lexeme, word) { return false }
+	if p.peek().Kind != token.Keyword || !strings.EqualFold(p.peek().Lexeme, word) {
+		return false
+	}
 	p.advance()
 	return true
 }
