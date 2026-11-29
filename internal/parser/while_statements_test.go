@@ -80,3 +80,22 @@ func TestNestedForMissingNextPreservesOuterWend(t *testing.T) {
 		t.Fatalf("nested statement = %#v, want ForStatement", outer.Body[0])
 	}
 }
+
+func TestMixedNestedLoopKinds(t *testing.T) {
+	source := "While outerReady\n    For i = 1 To 2\n        Do Until finished\n            finished = True\n        Loop\n    Next i\nWend"
+	statements, diagnosticCount := parseWhileSource(t, source)
+	if diagnosticCount != 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d, want valid mixed nested loops", statements, diagnosticCount)
+	}
+	outer, ok := statements[0].(*ast.WhileStatement)
+	if !ok || len(outer.Body) != 1 {
+		t.Fatalf("outer = %#v", statements[0])
+	}
+	forLoop, ok := outer.Body[0].(*ast.ForStatement)
+	if !ok || len(forLoop.Body) != 1 {
+		t.Fatalf("For body = %#v", outer.Body[0])
+	}
+	if _, ok := forLoop.Body[0].(*ast.DoStatement); !ok {
+		t.Fatalf("Do body = %#v", forLoop.Body[0])
+	}
+}
