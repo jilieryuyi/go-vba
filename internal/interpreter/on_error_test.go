@@ -34,8 +34,8 @@ func TestOnErrorResumeNextIsScopedToExecutionContextAndCanBeDisabled(t *testing.
 	if err := ctx.Execute(statements); !errors.Is(err, ErrUnknownIdentifier) {
 		t.Fatalf("error after On Error GoTo 0 = %v, want unknown identifier", err)
 	}
-	if !ctx.resumeNext {
-		t.Fatal("Resume Next mode should remain disabled")
+	if ctx.resumeNext {
+		t.Fatal("Resume Next mode should be disabled")
 	}
 }
 
