@@ -79,7 +79,7 @@
 ### P4 — 过程、控制流与错误处理
 - [ ] P4-01 实现 Sub、Function 和返回值语义
 - [ ] P4-02 实现 Property Get/Let/Set
-- [ ] P4-03 实现 If、Select Case、循环及过程退出语句（块级 If/ElseIf/Else、Select Case（值/比较/范围匹配及 Case Else）、For...Next 与 Exit For 已接入执行首版；For Each、Do/While/Wend 及过程级退出待实现）
+- [ ] P4-03 实现 If、Select Case、循环及过程退出语句（块级 If/ElseIf/Else、Select Case（值/比较/范围匹配及 Case Else）、For...Next 与 Exit For 已接入执行首版；For Each、While/Wend 及过程级退出待实现；Do...Loop（前置/后置 While/Until、Exit Do）已接入执行首版）
 - [ ] P4-04 实现 On Error、Resume、Resume Next 和错误传播
 - [ ] P4-05 实现 Err 对象及错误编号、描述和清除行为
 - [ ] P4-06 实现递归、调用栈和过程级状态隔离

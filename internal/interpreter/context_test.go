@@ -583,3 +583,89 @@ func TestForStatementEvaluatesBoundsOnce(t *testing.T) {
 		t.Fatalf("count = %v, want 3 (To expression evaluated once)", value)
 	}
 }
+
+
+func TestDoLoopExecutesPreconditionWhileAndUntil(t *testing.T) {
+	for _, tc := range []struct {
+		name, source string
+		want int64
+	}{
+		{"pre while", "Do While i < 3\n i = i + 1\nLoop", 3},
+		{"pre until", "Do Until i = 3\n i = i + 1\nLoop", 3},
+		{"pre false skips body", "Do While False\n i = i + 1\nLoop", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			_ = ctx.DeclareVariable("i", runtime.Long(0))
+			if err := ctx.Execute(parseStatementsForContext(tc.source)); err != nil {
+				t.Fatal(err)
+			}
+			got, _ := ctx.Variables.Get("i")
+			value, _ := got.Float64()
+			if int64(value) != tc.want {
+				t.Fatalf("i = %v, want %d", value, tc.want)
+			}
+		})
+	}
+}
+
+func TestDoLoopExecutesPostconditionWhileAndUntil(t *testing.T) {
+	for _, tc := range []struct {
+		name, source string
+		want int64
+	}{
+		{"post while", "Do\n i = i + 1\nLoop While i < 3", 3},
+		{"post until", "Do\n i = i + 1\nLoop Until i = 3", 3},
+		{"post test executes body once", "Do\n i = i + 1\nLoop While False", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			_ = ctx.DeclareVariable("i", runtime.Long(0))
+			if err := ctx.Execute(parseStatementsForContext(tc.source)); err != nil {
+				t.Fatal(err)
+			}
+			got, _ := ctx.Variables.Get("i")
+			value, _ := got.Float64()
+			if int64(value) != tc.want {
+				t.Fatalf("i = %v, want %d", value, tc.want)
+			}
+		})
+	}
+}
+
+func TestDoLoopSupportsExitDoAndNestedLoops(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("i", runtime.Long(0))
+	source := "Do While i < 2\n Do\n  i = i + 1\n  Exit Do\n Loop\n i = i + 1\nLoop"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("i")
+	value, _ := got.Float64()
+	if value != 2 {
+		t.Fatalf("nested Exit Do result = %v, want 2", value)
+	}
+
+	ctx = NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("i", runtime.Long(0))
+	if err := ctx.Execute(parseStatementsForContext("Do\n i = i + 1\n Exit Do\nLoop")); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = ctx.Variables.Get("i")
+	value, _ = got.Float64()
+	if value != 1 {
+		t.Fatalf("unconditional Do result = %v, want 1", value)
+	}
+}
+
+func TestDoLoopPropagatesConditionAndBodyErrors(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.Execute(parseStatementsForContext("Do While missing\nLoop")); !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("condition error = %v", err)
+	}
+	ctx = NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("i", runtime.Long(0))
+	if err := ctx.Execute(parseStatementsForContext("Do\n i = missing\nLoop While False")); !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("body error = %v", err)
+	}
+}

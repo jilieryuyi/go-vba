@@ -231,6 +231,8 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executeSelect(node)
 	case *ast.ForStatement:
 		return c.executeFor(node)
+	case *ast.DoStatement:
+		return c.executeDo(node)
 	case *ast.ExitStatement:
 		return &controlFlowSignal{target: node.Target}
 	default:
@@ -330,6 +332,60 @@ func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
 			return err
 		}
 	}
+}
+
+
+func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
+	if statement == nil {
+		return ErrUnsupportedStatement
+	}
+	for {
+		if statement.PreCondition != nil {
+			matched, err := c.evaluateLoopCondition(statement.PreCondition)
+			if err != nil {
+				return err
+			}
+			if statement.PreUntil {
+				matched = !matched
+			}
+			if !matched {
+				return nil
+			}
+		}
+
+		if err := c.Execute(statement.Body); err != nil {
+			var signal *controlFlowSignal
+			if errors.As(err, &signal) && signal.target == ast.ExitDo {
+				return nil
+			}
+			return err
+		}
+
+		if statement.PostCondition != nil {
+			matched, err := c.evaluateLoopCondition(statement.PostCondition)
+			if err != nil {
+				return err
+			}
+			if statement.PostUntil {
+				matched = !matched
+			}
+			if !matched {
+				return nil
+			}
+		}
+	}
+}
+
+func (c *EvaluationContext) evaluateLoopCondition(expression ast.Expression) (bool, error) {
+	value, err := c.Evaluate(expression)
+	if err != nil {
+		return false, err
+	}
+	value, err = runtime.CBool(value)
+	if err != nil {
+		return false, err
+	}
+	return value.Bool()
 }
 
 func (c *EvaluationContext) executeSelect(statement *ast.SelectStatement) error {

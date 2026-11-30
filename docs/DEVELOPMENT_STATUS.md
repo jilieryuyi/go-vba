@@ -741,3 +741,14 @@
 - 测试覆盖显式/缺省 Step、负 Step、零次执行、Exit For、嵌套循环、Step=0、表达式错误传播及 End 表达式只求值一次。
 - 边界：当前不实现 For Each、Do/While/Wend、过程级 Exit Sub/Function/Property；控制流信号尚未与过程调用栈集成。数值类型提升、溢出及极端浮点循环边界仍需与 Microsoft VBA 参考环境差分验证。
 - 验证：等待本次提交对应 GitHub Actions 的 gofmt、\`go test ./...\`、\`go vet ./...\` 结果；CI 完成前不标记验收通过。
+
+
+### 2026-11-30 — P4-03 Do...Loop 执行首版
+
+- 接入 `ast.DoStatement`，支持无条件 Do、前置 Do While/Until、后置 Loop While/Until。
+- 前置条件在每次迭代开始前求值；后置条件在循环体执行后求值，因此后置形式至少执行一次。While 按真值继续，Until 按假值继续。
+- 接入 Exit Do 内部控制流信号；当前 Do 循环消费自身范围内的 Exit Do，其他控制流信号继续向外传播，嵌套循环由最近一层消费。
+- 统一使用 VBA CBool 转换条件；条件及循环体错误向上传播。
+- 测试覆盖前置/后置 While/Until、前置条件不满足、后置至少执行一次、无条件循环 Exit Do、嵌套 Exit Do 和错误传播。
+- 边界：Do 循环执行首版不代表完整 VBA 错误处理、GoTo/Resume、过程级 Exit 语义已实现；While...Wend、For Each 仍待接入执行。无条件 Do 若无 Exit Do 将按 VBA 语义持续运行，宿主执行预算/取消机制尚未接入。
+- 验证：等待对应 Actions 完成后记录 gofmt、`go test ./...`、`go vet ./...` 结果。
