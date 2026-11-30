@@ -373,6 +373,65 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 	return o.writeArrayField(name, indices, value, ast.SetAssignment)
 }
 
+
+ 
+// assignPropertyWithArguments binds indexed Property Let/Set arguments from
+// their AST nodes, preserving names and caller storage for ByRef parameters.
+func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast.Argument, value runtime.Variant, kind ast.AssignmentKind, caller *EvaluationContext) error {
+	if err := o.ensureAlive(); err != nil { return err }
+	procedureKind := ast.PropertyLetProcedure
+	if kind == ast.SetAssignment { procedureKind = ast.PropertySetProcedure }
+	procedure := o.findProcedure(name, procedureKind)
+	if procedure == nil {
+		if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) { return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name) }
+		values, err := caller.evaluateIndexedArguments(supplied); if err != nil { return err }
+		indices, err := arrayArgumentIndices(values); if err != nil { return err }
+		return o.writeArrayField(name, indices, value, kind)
+	}
+	if caller == nil { return ErrUnsupportedArgument }
+	if err := o.checkProcedureAccess(procedure); err != nil { return err }
+	parameters := procedure.Parameters
+	if len(parameters) == 0 { return fmt.Errorf("%w: property setter %s has no value parameter", ErrUnsupportedArgument, name) }
+	indexCount := len(parameters)-1
+	arguments := make([]procedureArgument, len(parameters))
+	assigned := make([]bool, indexCount)
+	nextPosition, seenNamed := 0, false
+	for i, arg := range supplied {
+		if arg == nil || arg.Value == nil { return fmt.Errorf("%w: missing property index argument %d", ErrUnsupportedArgument, i+1) }
+		position := -1
+		if arg.Name != "" {
+			seenNamed = true
+			for j:=0; j<indexCount; j++ { if parameters[j]!=nil && strings.EqualFold(parameters[j].Name,arg.Name) { position=j; break } }
+			if position<0 { return fmt.Errorf("%w: %w: property %s has no index parameter named %q",ErrUnsupportedArgument,runtime.ErrNamedArgumentNotFound,name,arg.Name) }
+		} else {
+			if seenNamed { return fmt.Errorf("%w: %w: positional argument follows named property index",ErrUnsupportedArgument,runtime.ErrWrongNumberOfArguments) }
+			for nextPosition<indexCount && assigned[nextPosition] { nextPosition++ }; position=nextPosition
+		}
+		if position>=indexCount { return fmt.Errorf("%w: %w: too many property index arguments",ErrUnsupportedArgument,runtime.ErrWrongNumberOfArguments) }
+		if assigned[position] { return fmt.Errorf("%w: duplicate property index argument %s",ErrUnsupportedArgument,parameters[position].Name) }
+		p:=parameters[position]
+		if p==nil || p.ParamArray { return fmt.Errorf("%w: invalid property index parameter",ErrUnsupportedArgument) }
+		if _,missing:=arg.Value.(*ast.MissingExpression); missing {
+			if !p.Optional || !isVariantParameter(p) { return fmt.Errorf("%w: %w: omitted index %s must be Optional Variant",ErrUnsupportedArgument,runtime.ErrArgumentNotOptional,p.Name) }
+			arguments[position]=procedureArgument{value:runtime.Missing(),missing:true}
+		} else if p.Passing==ast.ByRef {
+			cell,err:=caller.resolveLValue(arg.Value); if err!=nil{return fmt.Errorf("%w: ByRef property index %s: %v",ErrUnsupportedArgument,p.Name,err)}
+			if cell.constant{return fmt.Errorf("%w: ByRef property index %s is constant",ErrUnsupportedArgument,p.Name)}
+			v,err:=cell.currentValue(); if err!=nil{return err}
+			arguments[position]=procedureArgument{value:v,cell:cell}
+		} else if p.Passing==ast.ByVal {
+			v,err:=caller.Evaluate(arg.Value); if err!=nil{return err}; arguments[position]=procedureArgument{value:v}
+		} else { return fmt.Errorf("%w: invalid property index passing mode",ErrUnsupportedArgument) }
+		assigned[position]=true
+	}
+	for i:=0;i<indexCount;i++ { if assigned[i]{continue}; p:=parameters[i]; if p==nil{return fmt.Errorf("%w: nil property index parameter",ErrUnsupportedArgument)}; if !p.Optional{return fmt.Errorf("%w: %w: missing property index argument %s",ErrUnsupportedArgument,runtime.ErrArgumentNotOptional,p.Name)}; if p.Default!=nil { v,err:=caller.Evaluate(p.Default); if err!=nil{return fmt.Errorf("optional property index %s: %w",p.Name,err)}; arguments[i]=procedureArgument{value:v} } else if isVariantParameter(p) { arguments[i]=procedureArgument{value:runtime.Missing(),missing:true} } else { return fmt.Errorf("%w: Optional parameter %s without a default must be Variant",ErrUnsupportedArgument,p.Name) } }
+	vp:=parameters[len(parameters)-1]
+	if vp==nil || vp.Optional || vp.ParamArray { return fmt.Errorf("%w: property setter %s must end with a required value parameter",ErrUnsupportedArgument,name) }
+	if vp.Passing!=ast.ByVal { return fmt.Errorf("%w: ByRef property value parameter is not supported by assignment binding",ErrUnsupportedArgument) }
+	arguments[len(parameters)-1]=procedureArgument{value:value}
+	_,err:=o.invokeBound(procedure,arguments); return err
+}
+
 // invokePropertySetter binds indexed-property arguments while reserving the
 // final supplied value for the final Property Let/Set parameter. This matters
 // when one or more leading index parameters are Optional and omitted.
