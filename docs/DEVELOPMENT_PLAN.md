@@ -82,7 +82,7 @@
 - [ ] P4-03 实现 If、Select Case、循环及过程退出语句（块级 If/ElseIf/Else、Select Case、For...Next、Do...Loop、While...Wend 已接入执行首版；For Each 已支持 Variant 一维数组迭代及 Exit For，Collection/宿主枚举器、多维数组和过程级退出待实现）
 - [ ] P4-04 实现 On Error、Resume、Resume Next 和错误传播（已实现 On Error Resume Next 与 On Error GoTo 0 的语句级首版；On Error GoTo label、Resume 处理程序跳转/重执行位置及过程级隔离待实现）
 - [ ] P4-05 实现 Err 对象及错误编号、描述和清除行为
-- [ ] P4-06 实现递归、调用栈和过程级状态隔离
+- [ ] P4-06 实现递归、调用栈和过程级状态隔离（已建立父子 Environment 作用域原语：父级读取、最近绑定赋值、局部声明遮蔽均有测试；尚未接入过程注册/调用帧/参数/返回值）
 **验收：** 控制流和错误处理覆盖正常、异常及嵌套场景。
 
 ### P5 — 类、对象与 VBA 对象语义
@@ -166,3 +166,11 @@
 - [x] 实现 On Error GoTo label 的错误转移、handler-active 防重入和 Resume Next 的后续语句恢复。
 - [ ] 扩展跳转作用域至嵌套块和过程执行帧；实现 Resume 原语句重试、Resume label、数字行号标签及 Err 对象。
 - **验收边界：** 未完成完整过程调用栈与 VBA 错误状态隔离前，不宣称完整错误处理兼容。
+
+
+### P4-06 过程帧作用域基础（增量）
+- [x] Environment 支持父作用域查找和最近已有绑定赋值。
+- [x] 子作用域声明独立存储，同名局部变量遮蔽父级变量。
+- [ ] 将父子 Environment 接入 Sub/Function 调用帧，实现递归与过程级状态隔离。
+- [ ] 实现参数绑定、ByVal/ByRef、Optional/ParamArray 与 Function 返回值。
+- **验收边界：** 当前仅为作用域基础原语，不代表过程调用已经可执行。
