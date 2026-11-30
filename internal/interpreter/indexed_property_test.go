@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -54,7 +55,6 @@ func TestClassModuleIndexedPropertyLetAndGet(t *testing.T) {
 		t.Fatalf("box.Item(2) = %d, want 73", number)
 	}
 }
-
 
 func TestClassIndexedReadOnlyPropertyAssignmentMapsTo451(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
