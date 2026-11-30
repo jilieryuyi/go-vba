@@ -1,0 +1,143 @@
+package runtime
+
+import (
+	"errors"
+	"testing"
+	"time"
+)
+
+func TestCompareValuesNumericAcrossSubtypes(t *testing.T) {
+	tests := []struct {
+		name  string
+		left  Variant
+		right Variant
+		op    ComparisonOperator
+		want  bool
+	}{
+		{"integer equals double", Long(4), Double(4), CompareEqual, true},
+		{"byte less than long", Byte(3), Long(4), CompareLess, true},
+		{"boolean true equals minus one", Boolean(true), Long(-1), CompareEqual, true},
+		{"empty equals zero", Empty(), Long(0), CompareEqual, true},
+		{"currency equals decimal", Currency(12500), mustDecimal(t, "1.25"), CompareEqual, true},
+		{"not equal", Long(2), Long(3), CompareNotEqual, true},
+		{"greater equal", Long(3), Long(3), CompareGreaterEqual, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := CompareValues(tc.left, tc.right, tc.op, CompareBinary)
+			if err != nil {
+				t.Fatal(err)
+			}
+			value, err := got.Bool()
+			if err != nil || value != tc.want {
+				t.Fatalf("got %v (%v), want %v", value, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestCompareValuesStringModes(t *testing.T) {
+	got, err := CompareValues(String("Alpha"), String("alpha"), CompareEqual, CompareBinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _ := got.Bool()
+	if value {
+		t.Fatal("binary comparison unexpectedly ignored case")
+	}
+	got, err = CompareValues(String("Alpha"), String("alpha"), CompareEqual, CompareText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _ = got.Bool()
+	if !value {
+		t.Fatal("text comparison should ignore case")
+	}
+	got, err = CompareValues(String("abc"), String("abd"), CompareLess, CompareBinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _ = got.Bool()
+	if !value {
+		t.Fatal("expected abc < abd")
+	}
+}
+
+func TestCompareValuesDateAndNumber(t *testing.T) {
+	date, err := DateFromOADate(2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := CompareValues(date, Long(2), CompareEqual, CompareBinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _ := got.Bool()
+	if !value {
+		t.Fatal("Date serial 2 should equal numeric 2 in current comparison subset")
+	}
+	later := Date(time.Date(1900, time.January, 2, 0, 0, 0, 0, time.UTC))
+	got, err = CompareValues(date, later, CompareLess, CompareBinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _ = got.Bool()
+	if !value {
+		t.Fatal("expected earlier date to compare less")
+	}
+}
+
+func TestCompareValuesSpecialValuesAndErrors(t *testing.T) {
+	got, err := CompareValues(Null(), Long(1), CompareEqual, CompareBinary)
+	if err != nil || got.Kind() != NullKind {
+		t.Fatalf("Null comparison = %v, %v", got.Kind(), err)
+	}
+	got, err = CompareValues(ErrorValue(2049), Long(1), CompareLess, CompareBinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, _ := got.ErrorCode()
+	if got.Kind() != ErrorKind || code != 2049 {
+		t.Fatalf("Error propagation = %v, code %d", got.Kind(), code)
+	}
+	_, err = CompareValues(Nothing(), Long(1), CompareEqual, CompareBinary)
+	var runtimeErr *RuntimeError
+	if !errors.As(err, &runtimeErr) || runtimeErr.Number != ErrNumberObjectNotSet {
+		t.Fatalf("Nothing comparison error = %v", err)
+	}
+	_, err = CompareValues(Array(nil), Array(nil), CompareEqual, CompareBinary)
+	if !errors.As(err, &runtimeErr) || runtimeErr.Number != ErrNumberTypeMismatch {
+		t.Fatalf("Array comparison error = %v", err)
+	}
+}
+
+func TestEvalBinaryDispatcher(t *testing.T) {
+	got, err := EvalBinary(BinaryAdd, Long(2), Long(3), CompareBinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := numericFloat64(got)
+	if err != nil || n != 5 {
+		t.Fatalf("addition dispatch = %v, %v", n, err)
+	}
+	got, err = EvalBinary(BinaryGreater, Long(5), Long(3), CompareBinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _ := got.Bool()
+	if !value {
+		t.Fatal("comparison dispatch returned false")
+	}
+	if _, err := EvalBinary(BinaryOperator(255), Long(1), Long(2), CompareBinary); err == nil {
+		t.Fatal("unknown operation should fail")
+	}
+}
+
+func mustDecimal(t *testing.T, value string) Variant {
+	t.Helper()
+	result, err := Decimal(decimalRat(t, value))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
+}
