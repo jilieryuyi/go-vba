@@ -232,3 +232,53 @@ func TestClassDefaultMemberAssignmentPreservesNamedByRefArguments(t *testing.T) 
 		t.Fatalf("default member value = %v, want 9", value)
 	}
 }
+
+
+func TestObjectValuedPropertyGetDelegatesIndexedCallToReturnedDefaultMember(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	childModule := &ast.Module{
+		Name: "ChildItem",
+		Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: longType,
+				Body: parseStatementsForContext("Item = index * 10"),
+			},
+		},
+	}
+	parentModule := &ast.Module{
+		Name: "ChildContainer",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Child",
+				ReturnType: &ast.TypeReference{Name: "ChildItem", IsObject: true},
+				Body: parseStatementsForContext("Child = New ChildItem"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(childModule); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(parentModule); err != nil {
+		t.Fatal(err)
+	}
+	parent, err := ctx.Evaluate(parseExpressionForContext("New ChildContainer"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("parent", parent); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("parent.Child(7)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 70 {
+		t.Fatalf("delegated default member result = %v, want 70", got)
+	}
+}
