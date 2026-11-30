@@ -1040,6 +1040,11 @@
 - **实现**：新增 `EvaluationContext.ResetModuleStaticLocals(moduleName)`，按模块丢弃该模块所有标准模块过程的 Static Environment；后续过程调用时惰性创建新的持久环境。
 - **隔离边界**：只重置指定标准模块的过程级 Static 局部存储；不重置模块级变量、不影响其他模块，也不修改类实例 Static 环境。该 API 不宣称等同于 VBA IDE 的完整 Project Reset。
 - **测试**：新增 `TestResetModuleStaticLocalsRestartsProcedureStorage`，覆盖跨调用递增、大小写不敏感模块名、重置后从初始值重新开始及未知模块错误。
-- **提交**：实现 `1d1e7c4`；测试 `200319d`；架构文档 `c95a750`。
+- **提交**：实现 `1d1e7c4`；测试 `200319d`；执行期间保护 `5109532`；保护测试 `208dc4e`；架构文档 `c95a750`、`0e618fc`；计划 `aa2df9a`。
 - **验证**：此前基线提交 `2963b5a` 的 CI run `46416092430` 已通过；本轮新增提交的 gofmt、`go test ./...`、`go vet ./...` 尚未取得 CI 结果，不记录为通过。
 - **下一步**：扩展过程级错误状态与 Err 对象，随后设计完整 Project Reset 的对象释放与模块变量重初始化语义。
+
+### P4-06-STATIC-RESET 补充 — 执行期间的重置保护
+- `ResetModuleStaticLocals` 在 `executeDepth` 或 `callDepth` 非零时返回 `ErrResetDuringExecution`，避免执行中的过程帧继续引用旧 Static Environment，而嵌套调用已切换到新环境。
+- 新增测试覆盖执行期间拒绝重置；正常空闲状态下仍可重置并在下次调用时重新初始化。
+- 最新提交：`aa2df9a7b3805cfa68cc0b9d481153625afe2de8`。GitHub commit status 当前未返回检查项，因此本轮 CI 仍标记为待验证。
