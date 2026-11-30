@@ -1244,3 +1244,13 @@
 - 测试：新增只读标量 Property Get 赋值返回 451、普通不存在成员不被误分类、On Error Resume Next 后 Err.Number 为 451 的执行级回归测试。
 - CI 纠正记录：首轮 CI 发现测试对未知成员原有分类的断言不准确，后续 CI 又发现测试文件缺少 errors 导入；均已按日志修正。最终提交 3cfd8c39d417bc9c7679a4f5bdfc41b00c857e82 对应 GitHub Actions run 46520593435（Go 1.23）已完成 Check formatting、go test ./...、go vet ./...，全部成功。
 - 边界：Property Set 缺失、对象返回 Getter 的赋值语义、Getter/Let/Set 参数签名和默认成员委派仍未完成；本次不宣称完整实现 VBA 属性赋值规则。
+
+
+### 2026-12-01 — P4-14 索引属性错误语义与参数数量分类
+
+- 统一普通属性与索引属性的只读标量 Getter 判定：缺少 Property Let 时，仅当存在明确的非对象返回 Property Get 且无同名字段，才映射 VBA 451；修复索引属性路径此前使用更宽泛判断的问题。
+- Class Module Property Let 直接参数绑定补齐超量实参分类：参数过多映射 VBA 450；必需参数缺失继续映射 VBA 449。
+- 新增执行级测试：索引只读属性赋值返回 451；索引 Property Let 缺少索引参数映射 449；超量索引/赋值参数映射 450。
+- 代码提交：e798dbc5ef5da187526324d7515f71f7030b38cf；测试提交：0bc290568ca33306621fb892bf84fac37baf2993。
+- CI：GitHub Actions run 46521096680（Go 1.23）已完成，Check formatting、go test ./...、go vet ./... 全部成功。
+- 边界：本轮完善的是已解析 Property Let 调用的实参数量错误；命名参数、ByRef 索引参数和 Property Set 对象语义仍需独立覆盖。
