@@ -112,11 +112,15 @@ const (
 	BinaryLessEqual
 	BinaryGreater
 	BinaryGreaterEqual
+	BinaryAnd
+	BinaryOr
+	BinaryXor
+	BinaryEqv
+	BinaryImp
 )
 
 // EvalBinary dispatches an AST-level binary operation to the runtime primitive.
-// Logical operators are intentionally excluded until VBA bitwise/three-valued
-// Boolean semantics are implemented.
+// Logical operators use the currently supported Boolean/integer subset.
 func EvalBinary(op BinaryOperator, left, right Variant, mode CompareMode) (Variant, error) {
 	switch op {
 	case BinaryAdd:
@@ -147,6 +151,16 @@ func EvalBinary(op BinaryOperator, left, right Variant, mode CompareMode) (Varia
 		return CompareValues(left, right, CompareGreater, mode)
 	case BinaryGreaterEqual:
 		return CompareValues(left, right, CompareGreaterEqual, mode)
+	case BinaryAnd:
+		return LogicalBinary(LogicalAnd, left, right)
+	case BinaryOr:
+		return LogicalBinary(LogicalOr, left, right)
+	case BinaryXor:
+		return LogicalBinary(LogicalXor, left, right)
+	case BinaryEqv:
+		return LogicalBinary(LogicalEqv, left, right)
+	case BinaryImp:
+		return LogicalBinary(LogicalImp, left, right)
 	default:
 		return Variant{}, ErrTypeMismatch
 	}
