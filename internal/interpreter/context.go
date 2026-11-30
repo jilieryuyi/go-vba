@@ -316,6 +316,18 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 	if !ok || identifier == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: procedure target %T", ErrUnsupportedExpression, call.Callee)
 	}
+	if arrayValue, arrayErr := c.Variables.Get(identifier.Name); arrayErr == nil && arrayValue.Kind() == runtime.ArrayKind {
+		if len(call.Arguments) != 1 || call.Arguments[0] == nil || call.Arguments[0].Value == nil || call.Arguments[0].Name != "" {
+			return runtime.Variant{}, fmt.Errorf("%w: array access requires exactly one positional index", ErrUnsupportedArgument)
+		}
+		indexValue, err := c.Evaluate(call.Arguments[0].Value)
+		if err != nil { return runtime.Variant{}, err }
+		converted, err := runtime.Convert(indexValue, runtime.LongKind)
+		if err != nil { return runtime.Variant{}, err }
+		index, err := converted.Int64()
+		if err != nil || index < 0 || int64(int(index)) != index { return runtime.Variant{}, fmt.Errorf("%w: invalid array index", ErrInvalidAssignment) }
+		return arrayValue.Element(int(index))
+	}
 	if strings.EqualFold(identifier.Name, "IsMissing") {
 		if len(call.Arguments) != 1 || call.Arguments[0] == nil || call.Arguments[0].Value == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: IsMissing expects exactly one argument", ErrUnsupportedArgument)
@@ -666,7 +678,23 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			return writer.LetMember(target.Name, value)
 		case *ast.CallExpression:
 			member, ok := target.Callee.(*ast.MemberExpression)
-			if !ok || member == nil || member.Receiver == nil {
+			if !ok {
+				identifier, isIdentifier := target.Callee.(*ast.IdentifierExpression)
+				if !isIdentifier || identifier == nil {
+					return fmt.Errorf("%w: indexed assignment target %T", ErrInvalidAssignment, target.Callee)
+				}
+				receiver, resolveErr := c.Variables.Get(identifier.Name)
+				if resolveErr != nil { return resolveErr }
+				object, objectErr := receiver.Object()
+				if objectErr != nil { return fmt.Errorf("%w: %s is not a default-member object", ErrUnsupportedMember, identifier.Name) }
+				instance, isClass := object.(*classInstance)
+				if !isClass || instance.class.defaultMember == "" { return fmt.Errorf("%w: %s has no default indexed member", ErrUnsupportedMember, identifier.Name) }
+				arguments, argsErr := c.evaluateIndexedArguments(target.Arguments)
+				if argsErr != nil { return argsErr }
+				if node.Kind == ast.SetAssignment { return instance.SetMemberWithArguments(instance.class.defaultMember, arguments, value) }
+				return instance.LetMemberWithArguments(instance.class.defaultMember, arguments, value)
+			}
+			if member == nil || member.Receiver == nil {
 				return fmt.Errorf("%w: indexed assignment target %T", ErrInvalidAssignment, target.Callee)
 			}
 			receiver, err := c.Evaluate(member.Receiver)
