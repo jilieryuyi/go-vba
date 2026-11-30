@@ -12,17 +12,17 @@ import (
 )
 
 const (
-	ErrNumberApplicationDefined  = 5
-	ErrNumberSubscriptOutOfRange = 9
-	ErrNumberDivisionByZero      = 11
-	ErrNumberTypeMismatch        = 13
-	ErrNumberOverflow            = 6
-	ErrNumberObjectNotSet        = 91
-	ErrNumberInvalidUseNull      = 94
-	ErrNumberObjectRequired      = 424
-	ErrNumberObjectDoesNotSupport = 438
-	ErrNumberArgumentNotOptional = 449
-	ErrNumberWrongNumberOfArguments = 450
+	ErrNumberApplicationDefined       = 5
+	ErrNumberSubscriptOutOfRange      = 9
+	ErrNumberDivisionByZero           = 11
+	ErrNumberTypeMismatch             = 13
+	ErrNumberOverflow                 = 6
+	ErrNumberObjectNotSet             = 91
+	ErrNumberInvalidUseNull           = 94
+	ErrNumberObjectRequired           = 424
+	ErrNumberObjectDoesNotSupport     = 438
+	ErrNumberArgumentNotOptional      = 449
+	ErrNumberWrongNumberOfArguments   = 450
 )
 
 // ErrorFrame describes one active VBA procedure invocation.
