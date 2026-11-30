@@ -18,6 +18,9 @@ func DiagnoseUndeclaredIdentifiers(bindings []IdentifierBinding, options ModuleO
 	}
 	var diagnostics []source.Diagnostic
 	for _, binding := range bindings {
+		if _, isTypeReference := binding.Node.(*ast.TypeReference); isTypeReference {
+			continue
+		}
 		if binding.Symbol != nil || strings.EqualFold(strings.TrimSpace(binding.Name), "Me") || binding.Node == nil {
 			continue
 		}
