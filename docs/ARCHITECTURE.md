@@ -223,3 +223,12 @@ Property Get 在无参数成员读取时执行，并将过程名作为返回变�
 
 
 索引属性写入通过 IndexedMemberLetWriter / IndexedMemberSetWriter 能力接口接入。解释器对 `obj.Item(index) = value` 先求值接收对象和索引实参，再将赋值 RHS 作为访问器最后一个参数传递；类实例据此执行对应 Property Let/Set。该能力与普通成员写入接口分离，宿主对象可按需实现。
+
+
+## 27. Class Module 生命周期与类类型引用
+
+实例化过程在字段环境创建并完成字段默认值初始化后调用无参数 `Class_Initialize`。初始化过程抛出运行时错误时，New 表达式失败，不会向调用方暴露半初始化实例。已注册类名可用于类字段、局部变量及过程返回类型；此类引用默认值为 Nothing，引用赋值仍使用 Set 语义。
+
+GoVBA 当前通过 `EvaluationContext.ReleaseObject` 提供确定性显式释放。释放会至多调用一次无参数 `Class_Terminate`，并将实例标记为 disposed；之后所有经成员协议进行的读、写和调用都会失败。重复释放安全且无副作用。
+
+该 API 是当前解释器生命周期管理的明确边界，不宣称实现了 VBA/COM 的完整引用计数、最后引用释放、循环引用回收或宿主终结时机。运行时不依赖 Go finalizer 模拟 VBA 语义，因为 finalizer 的执行时间和顺序不可保证。宿主集成层应负责在对象所有权确定后调用 ReleaseObject；将来若要支持 VBA 变量别名和自动 Set Nothing 释放，必须先建立显式对象引用/所有权模型。
