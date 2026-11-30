@@ -591,7 +591,7 @@ func (p *Parser) parseEraseStatement() ast.Statement {
 	end := p.tokens[p.current-1].Span.End
 	return &ast.EraseStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
-		Names: names,
+		Names:    names,
 	}
 }
 
