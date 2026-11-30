@@ -1083,3 +1083,11 @@
 - 最终代码/测试提交：`566045ba9dd6de2b5f9f66dbec21caf8b9b6600f`。
 - GitHub Actions run `46435901064`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
 - 回归覆盖 Err.Raise 三字段传递、Err.Number/Description/Source 写入、Err.Clear 清理、不同 EvaluationContext 隔离，以及不带括号的 `Err.Clear` 语句调用。
+
+
+### 2026-11-30 — P4-05 Err 帮助属性扩展
+- 新增 Err.HelpFile、Err.HelpContext 读写属性，并新增只读 Err.LastDllError（当前 Declare/DLL 调用子系统尚未实现，读取为 0）。
+- Err.Raise 扩展为最多五个位置参数，支持 HelpFile 和 HelpContext；runtime.RuntimeError 新增对应元数据字段。
+- Err.Clear 现在清除 HelpFile/HelpContext，并保留 LastDllError 的只读占位值。
+- 新增帮助属性读写、Raise 传递、Clear 清理及 LastDllError 不可写测试。
+- CI：本次代码和测试已提交，GitHub Actions 正在执行；最终结果待核验。
