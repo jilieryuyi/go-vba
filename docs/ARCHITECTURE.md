@@ -237,3 +237,8 @@ GoVBA 当前通过 `EvaluationContext.ReleaseObject` 提供确定性显式释放
 ### 类成员调用参数绑定补充
 
 类实例方法调用走独立的 AST 参数绑定路径：位置参数和命名参数按参数声明匹配；Optional 参数的默认表达式在调用方上下文求值；Optional Variant 无默认值时传递 Missing。ByRef 参数目前要求实参为简单标识符，并绑定调用方 Environment 中稳定的变量单元，因此过程体中的写入会回写调用方。属性表达式、数组元素、成员链和任意表达式暂不作为 ByRef lvalue 接受；ParamArray 暂不支持。此限制是有意的，避免将 ByRef 错误实现为值复制。
+
+
+### Me 当前实例上下文
+
+执行类实例成员过程时，EvaluationContext 临时绑定当前对象；`Me` 通过该上下文解析为当前 classInstance。成员过程返回后恢复先前的对象上下文，因此嵌套的同上下文类调用不会覆盖外层 Me。类外访问 Me 会报未知标识符错误。当前 Me 通过已有成员协议进行访问；默认成员、WithEvents 事件接收器和跨执行流上下文隔离仍未实现。
