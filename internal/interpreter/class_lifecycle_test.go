@@ -23,13 +23,21 @@ func TestClassInitializeAndTerminateLifecycle(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "Class_Terminate",
-				Body: parseStatementsForContext("mState = 2"),
+				Body: parseStatementsForContext("mState = 2\nMe.State = 3"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind:       ast.PropertyGetProcedure,
 				Name:       "State",
 				ReturnType: &ast.TypeReference{Name: "Long"},
 				Body:       parseStatementsForContext("State = mState"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "State",
+				Parameters: []*ast.Parameter{
+					{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mState = value"),
 			},
 		},
 	}
@@ -59,8 +67,8 @@ func TestClassInitializeAndTerminateLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if number, _ := terminated.Int64(); number != 2 {
-		t.Fatalf("Class_Terminate state = %v, want 2", terminated)
+	if number, _ := terminated.Int64(); number != 3 {
+		t.Fatalf("Class_Terminate state after Me.State write = %v, want 3", terminated)
 	}
 	if err := ctx.ReleaseObject(value); err != nil {
 		t.Fatalf("second release must be idempotent: %v", err)
