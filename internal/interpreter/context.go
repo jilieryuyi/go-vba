@@ -767,10 +767,10 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 		}
 	}
 	if len(call.Arguments) < required {
-		return runtime.Variant{}, fmt.Errorf("%w: %s requires at least %d arguments, got %d", runtime.ErrArgumentNotOptional, procedure.Name, required, len(call.Arguments))
+		return runtime.Variant{}, fmt.Errorf("%w: %w: %s requires at least %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, procedure.Name, required, len(call.Arguments))
 	}
 	if paramArrayIndex < 0 && len(call.Arguments) > len(parameters) {
-		return runtime.Variant{}, fmt.Errorf("%w: %s accepts at most %d arguments, got %d", runtime.ErrWrongNumberOfArguments, procedure.Name, len(parameters), len(call.Arguments))
+		return runtime.Variant{}, fmt.Errorf("%w: %w: %s accepts at most %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(parameters), len(call.Arguments))
 	}
 	paramArrayValues := make([]runtime.Variant, 0)
 
@@ -790,11 +790,11 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				}
 			}
 			if position < 0 {
-				return runtime.Variant{}, fmt.Errorf("%w: %s has no parameter named %q", runtime.ErrNamedArgumentNotFound, procedure.Name, argument.Name)
+				return runtime.Variant{}, fmt.Errorf("%w: %w: %s has no parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, procedure.Name, argument.Name)
 			}
 		} else {
 			if seenNamed {
-				return runtime.Variant{}, fmt.Errorf("%w: positional argument follows named argument", runtime.ErrWrongNumberOfArguments)
+				return runtime.Variant{}, fmt.Errorf("%w: %w: positional argument follows named argument", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
 			}
 			for nextPosition < len(parameters) && assigned[nextPosition] {
 				nextPosition++
@@ -813,11 +813,11 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			position = nextPosition
 			nextPosition++
 			if position >= len(parameters) {
-				return runtime.Variant{}, fmt.Errorf("%w: too many arguments", runtime.ErrWrongNumberOfArguments)
+				return runtime.Variant{}, fmt.Errorf("%w: %w: too many arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
 			}
 		}
 		if assigned[position] {
-			return runtime.Variant{}, fmt.Errorf("%w: parameter %s supplied more than once", runtime.ErrWrongNumberOfArguments, parameters[position].Name)
+			return runtime.Variant{}, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameters[position].Name)
 		}
 		parameter := parameters[position]
 		if parameter == nil || parameter.ParamArray {
@@ -825,7 +825,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 		}
 		if _, omitted := argument.Value.(*ast.MissingExpression); omitted {
 			if !parameter.Optional || !isVariantParameter(parameter) {
-				return runtime.Variant{}, fmt.Errorf("%w: omitted argument %s must be an Optional Variant", runtime.ErrArgumentNotOptional, parameter.Name)
+				return runtime.Variant{}, fmt.Errorf("%w: %w: omitted argument %s must be an Optional Variant", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 			}
 			arguments[position] = procedureArgument{value: runtime.Missing(), missing: true}
 			assigned[position] = true
@@ -867,7 +867,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			return runtime.Variant{}, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
 		}
 		if !parameter.Optional {
-			return runtime.Variant{}, fmt.Errorf("%w: omitted required parameter %s", runtime.ErrArgumentNotOptional, parameter.Name)
+			return runtime.Variant{}, fmt.Errorf("%w: %w: omitted required parameter %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
 		if parameter.Default == nil {
 			if !isVariantParameter(parameter) {
@@ -983,7 +983,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		return runtime.Variant{}, ErrProcedureDepth
 	}
 	if len(arguments) != len(procedure.Parameters) {
-		return runtime.Variant{}, fmt.Errorf("%w: %s expects %d arguments, got %d", runtime.ErrWrongNumberOfArguments, procedure.Name, len(procedure.Parameters), len(arguments))
+		return runtime.Variant{}, fmt.Errorf("%w: %w: %s expects %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(procedure.Parameters), len(arguments))
 	}
 	staticEnvironment := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
 	frame := NewChildEnvironment(staticEnvironment)
