@@ -103,3 +103,15 @@ The payload remains a `big.Rat` for exact finite-decimal representation after no
 - Null propagates as Null. Error values propagate without losing their error code. Nothing produces error 91. `Concat` converts supported operands through `CStr`; Empty therefore contributes an empty string.
 
 This is an initial operator layer, not full VBA expression semantics. In particular, VBA's complete subtype promotion matrix, `+` string/date coercion, locale-aware comparison, Decimal/Currency overflow and rounding details, `Power` edge cases, and exact `IDiv`/`Mod` behavior still require reference-environment differential tests. The parser/evaluator has not yet been wired to these functions.
+
+
+## Variant comparisons and binary dispatch (initial subset)
+
+`internal/runtime/comparison.go` adds `CompareValues(left, right, op, mode)` and the shared `EvalBinary(op, left, right, mode)` dispatcher. Relational operations cover equality, inequality, less/less-equal, greater/greater-equal. The dispatcher routes the arithmetic and concatenation primitives introduced earlier as well as these comparisons.
+
+- Numeric scalar subtypes compare by numeric value rather than requiring identical Variant tags. The current numeric conversion path therefore gives Boolean its VBA -1/0 representation and Empty numeric zero.
+- Two String values compare lexically. `CompareBinary` is case-sensitive; `CompareText` currently applies Unicode lower-casing, not locale-aware collation.
+- Two Date values compare by civil date/time. Date compared with a numeric scalar uses its OLE Automation serial value.
+- Null propagates as Null; Error propagates with its code; Nothing raises error 91. Arrays, UDTs and objects are not comparable in this subset.
+
+This implementation is deliberately bounded. Mixed string/numeric/date coercion follows only the current invariant numeric parser, not complete VBA implicit-conversion rules. `Option Compare` is not yet connected to module execution context; locale-aware text comparison, object identity/default members, array/UDT comparison and Microsoft VBA differential validation remain outstanding. `EvalBinary` currently excludes `And`, `Or`, `Xor`, `Eqv`, `Imp` and `Is` until their distinct semantics are modeled.
