@@ -365,6 +365,14 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		if key == "" {
 			return fmt.Errorf("%w: empty procedure name", ErrUnknownProcedure)
 		}
+		if strings.TrimSpace(module.Name) == "" {
+			if _, exists := c.procedures[key]; exists {
+				return fmt.Errorf("%w: %s", ErrDuplicateProcedure, procedure.Name)
+			}
+			if c.ambiguousProcedures[key] {
+				return fmt.Errorf("%w: %s", ErrDuplicateProcedure, procedure.Name)
+			}
+		}
 		if _, exists := pending[key]; exists {
 			return fmt.Errorf("%w: %s", ErrDuplicateProcedure, procedure.Name)
 		}
