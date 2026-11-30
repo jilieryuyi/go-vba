@@ -185,3 +185,10 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 `project.Reference` 可选择持有 `Target *Project`，表示当前进程中已经加载的 VBA Project；`Reference.Name` 是导入方使用的引用别名，不要求与目标项目显示名称一致。通过 `AddProjectReference` 注册该关系，`FindReference` 按 VBA 标识符大小写不敏感规则查找。引用图允许出现环，因为项目间引用关系不应由容器层擅自拒绝；语义遍历必须维护 visited 集合，避免递归循环。
 
 该模型只建立引用图，不意味着目标项目符号已导入当前项目。下一阶段由 Semantic 层建立跨项目导出视图：先过滤目标模块的有效访问级别和 `Option Private Module`，再执行引用优先级、限定项目名解析和歧义检测。无 `Target` 的 Reference 继续表示尚未加载的外部项目或 Type Library 元数据。Project 层不解析类型库文件，也不依赖 Office 内核。
+
+
+## 24. 跨项目导出视图
+
+Semantic 层通过 `BuildProjectExportView` 从项目内部作用域构建独立的对外符号视图。该视图只收录标准模块中的 Public/Global 声明，并依据 `EffectiveAccess` 处理默认访问级别；`Option Private Module` 会排除整个模块的跨项目导出，但不修改模块自身的 Scope。类模块成员不作为项目级 unqualified 导出，因为其访问需要对象实例语义。
+
+导出视图目前是只读快照，尚未接入引用方的名称解析。引用项目绑定、引用顺序、同名冲突诊断及限定项目别名解析仍属于后续任务。
