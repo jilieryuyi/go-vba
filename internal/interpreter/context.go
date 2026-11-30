@@ -26,8 +26,10 @@ func (s *controlFlowSignal) Error() string {
 }
 
 type EvaluationContext struct {
-	Options   semantic.ModuleOptions
-	Variables *Environment
+	Options       semantic.ModuleOptions
+	Variables     *Environment
+	resumeNext    bool
+	lastError     error
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
@@ -237,6 +239,26 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executeWhile(node)
 	case *ast.ForEachStatement:
 		return c.executeForEach(node)
+	case *ast.OnErrorStatement:
+		if node.Mode == ast.OnErrorResumeNext {
+			c.resumeNext = true
+			c.lastError = nil
+			return nil
+		}
+		if node.Mode == ast.OnErrorDisable {
+			c.resumeNext = false
+			c.lastError = nil
+			return nil
+		}
+		return fmt.Errorf("%w: On Error handler mode %d", ErrUnsupportedStatement, node.Mode)
+	case *ast.ResumeStatement:
+		if node.Mode == ast.ResumeNextStatement && c.lastError != nil {
+			// Resume Next is meaningful only while an error is active. The current
+			// statement-list executor already advances past the failed statement.
+			c.lastError = nil
+			return nil
+		}
+		return fmt.Errorf("%w: Resume without an active error", ErrUnsupportedStatement)
 	case *ast.ExitStatement:
 		return &controlFlowSignal{target: node.Target}
 	default:
@@ -561,6 +583,14 @@ func caseComparisonOperator(kind token.Kind) (runtime.ComparisonOperator, error)
 func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	for _, statement := range statements {
 		if err := c.ExecuteStatement(statement); err != nil {
+			var signal *controlFlowSignal
+			if errors.As(err, &signal) {
+				return err
+			}
+			if c.resumeNext {
+				c.lastError = err
+				continue
+			}
 			return err
 		}
 	}
