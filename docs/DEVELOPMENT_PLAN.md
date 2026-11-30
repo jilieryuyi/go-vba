@@ -67,7 +67,7 @@
 
 - [x] P3-00 建立声明类型名称解析第一阶段；已提供 Enum 成员/UDT 字段查询 API；P2-02 Property Get/Let/Set 基础签名检查（SEM017–SEM019）已实现；补充 Enum 成员和 UDT 字段查询 API（尚未接入一般 MemberExpression 绑定）（Intrinsic/Variant/Object/Enum/UDT/Class、模块可见性、加载项目引用类型和 SEM014–SEM016；不包含完整表达式类型推导）
 
-- [ ] P3-01 设计 Variant 与明确的子类型表示（已建立首版 tagged value 模型与设计文档；标量子类型、特殊值、Decimal/Array/UDT 存储已实现初稿，待 CI 与语义边界测试验收）
+- [ ] P3-01 设计 Variant 与明确的子类型表示（部分完成：首版 tagged value 模型、特殊值标签、标量子类型、Decimal/Array/UDT 存储与受检访问已实现；run `46338323300` 的 gofmt、`go test ./...`、`go vet ./...` 通过；隐式转换、完整 Decimal/Date 语义、数组维度及对象比较仍未实现）
 - [ ] P3-02 区分 Empty、Null、Nothing、Error 和普通值
 - [ ] P3-03 实现数值、字符串、布尔值及日期等转换规则
 - [ ] P3-04 评估并实现 Currency、Decimal、Date 等专用表示
