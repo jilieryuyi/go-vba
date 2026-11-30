@@ -80,7 +80,7 @@ func TestBuildProjectExportViewDoesNotChangeLocalPrivateModuleScope(t *testing.T
 
 func TestBuildProjectExportViewRejectsNilInputs(t *testing.T) {
 	model, _ := project.New("Library")
-	if _, err := BuildProjectExportView(nil, NewScope("x", ProjectScope, nil)); err != ErrNilProject {
+	if _, err := BuildProjectExportView(nil, nil); err != ErrNilProject {
 		t.Fatalf("nil project error = %v", err)
 	}
 	if _, err := BuildProjectExportView(model, nil); err != ErrNilProjectScopes {
