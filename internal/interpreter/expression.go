@@ -78,6 +78,27 @@ func evaluateExpression(expression ast.Expression, resolve Resolver, options sem
 			return runtime.Variant{}, fmt.Errorf("%w: procedure call requires an evaluation context", ErrUnsupportedExpression)
 		}
 		return call(node)
+	case *ast.MemberExpression:
+		if node.Receiver == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: unqualified member %s requires a With receiver", ErrUnsupportedExpression, node.Name)
+		}
+		receiver, err := evaluateExpression(node.Receiver, resolve, options, call)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		object, err := receiver.Object()
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("%w: member receiver %s is not an object", ErrUnsupportedExpression, node.Name)
+		}
+		reader, ok := object.(runtime.MemberReader)
+		if !ok {
+			return runtime.Variant{}, fmt.Errorf("%w: host object does not expose readable member %s", ErrUnsupportedExpression, node.Name)
+		}
+		value, err := reader.ReadMember(node.Name)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		return value.Clone(), nil
 	case *ast.BinaryExpression:
 		left, err := evaluateExpression(node.Left, resolve, options, call)
 		if err != nil {
