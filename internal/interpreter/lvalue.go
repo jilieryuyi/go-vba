@@ -116,6 +116,9 @@ func (c *EvaluationContext) arrayElementCell(name string, arguments []*ast.Argum
 			if err != nil {
 				return err
 			}
+			if err := validateArrayAssignment(kind, value); err != nil {
+				return err
+			}
 			if err := array.SetArrayAt(copied, value); err != nil {
 				return err
 			}

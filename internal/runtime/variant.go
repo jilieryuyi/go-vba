@@ -210,6 +210,22 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 	if offset >= len(v.array) {
 		return fmt.Errorf("VBA array storage is inconsistent with its bounds")
 	}
+	if v.arrayDefault != nil {
+		switch v.arrayDefault.Kind() {
+		case NothingKind:
+			if value.Kind() != ObjectKind && value.Kind() != NothingKind {
+				return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+			}
+		case EmptyKind, MissingKind:
+			// Variant arrays preserve the incoming subtype.
+		default:
+			converted, err := Convert(value, v.arrayDefault.Kind())
+			if err != nil {
+				return err
+			}
+			value = converted
+		}
+	}
 	v.array[offset] = value.Clone()
 	return nil
 }

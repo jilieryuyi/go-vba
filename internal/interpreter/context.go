@@ -740,6 +740,9 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 					if cellErr != nil {
 						return cellErr
 					}
+					if err := validateArrayAssignment(node.Kind, value); err != nil {
+						return err
+					}
 					if err := receiver.SetArrayAt(indices, value); err != nil {
 						return err
 					}
