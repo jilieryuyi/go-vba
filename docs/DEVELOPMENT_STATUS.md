@@ -7,11 +7,11 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P2 — 语义分析与执行骨架（进行中） |
-| 总体完成度 | P1 前端已覆盖较广语法子集；P2 项目模型、项目内作用域/可见性、模块 Option 与部分语义诊断已实现；跨项目引用绑定和 Runtime 尚未完成 |
+| 总体完成度 | P1 前端已覆盖较广语法子集；P2 项目模型、项目内作用域/可见性、模块 Option 与部分语义诊断已实现；加载项目的未限定名称导入已接入项目级分析，限定成员链绑定和 Runtime 尚未完成 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
-| Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增，完整类型检查/引用项目解析仍未完成 |
+| Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定、源位置歧义诊断和完整类型检查仍未完成 |
 | Interpreter | 未开始 |
 | VBA Runtime / Variant | 未开始 |
 | Host Adapter | 未开始 |
@@ -26,7 +26,7 @@
 |---|---|---|
 | P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
 | P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
-| P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图基础模型及跨项目导出视图初版已实现，引用绑定和歧义解析仍未实现 |
+| P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定及源位置歧义诊断待完成 |
 | P3 值系统与类型语义 | 未开始 | 无 Variant 运行时 |
 | P4 过程、控制流与错误处理 | 未开始 | 无实现 |
 | P5 类与对象语义 | 未开始 | 无实现 |
@@ -535,3 +535,12 @@
 - CI 过程记录：首次测试提交 `6f50cf0` 的 gofmt 通过，但测试编译发现 nil 输入测试传入了错误的参数类型；已在 `238ee80` 修正测试调用。修复提交对应 Actions run `46326947527` 当前正在执行，最终结果待确认。
 
 - CI 最终结果：修正提交 `238ee80d8657a61343697d2330d8e04d71cbb131` 对应 Actions run `46326947527` 已完成；gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-11-30 — P2-02-REF-03 跨项目引用解析初版
+- 交付：新增 `internal/semantic/project_references.go` 与 `project_references_test.go`；新增 `ProjectReferenceSymbol`；扩展 `ProjectAnalysis` 并将每个模块的引用导入作用域接入名称查找链。
+- 能力：按 `Project.References` 顺序解析未限定导入名称；首个匹配引用具有优先级；同一引用项目导出同名符号时返回明确歧义错误；提供 `ResolveQualified(alias, module, member)` API；引用别名可被 Option Explicit 识别；支持未加载引用保留元数据、重复目标别名及引用环。
+- 测试：新增引用导入、限定查询、优先级、同项目歧义、项目级 Option Explicit 集成和循环/未加载引用测试。
+- 验证：GitHub Actions 对早期提交 `3e090496`、`6750dc77` 的格式检查失败；已修正字段格式并提交 `ff78011`，其 CI 尚待完成。当前不得记录 go test/go vet 通过。
+- 限制：限定查询 API 尚未接入 MemberExpression 链；歧义结果目前是 Go error，尚未转换为带源码 Span 的 SEM 诊断；Type Library 加载未实现。
+- 下一步：先确认最新 CI 结果并修复；再实现 MemberExpression 限定链绑定和源位置诊断。
