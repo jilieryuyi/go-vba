@@ -217,3 +217,62 @@ func TestAnalyzeProjectSemanticsDiagnosesUnknownQualifiedReferenceMember(t *test
 		t.Fatalf("diagnostic span = %#v, want qualified expression span %#v", diagnostic.Span, qualified.GetSpan())
 	}
 }
+
+func TestAnalyzeProjectSemanticsDiagnosesAmbiguousUnqualifiedReference(t *testing.T) {
+	library, _ := project.New("Library")
+	for _, moduleName := range []string{"API1", "API2"} {
+		_, err := library.AddModule(&ast.Module{
+			Name: moduleName,
+			Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Run", Kind: ast.SubProcedure},
+			},
+		}, moduleName+".bas")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	consumer, _ := project.New("Consumer")
+	if err := consumer.AddProjectReference("LibAlias", library); err != nil {
+		t.Fatal(err)
+	}
+	callName := &ast.IdentifierExpression{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Name:     "Run",
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Main",
+		Kind: ast.SubProcedure,
+		Body: []ast.Statement{
+			&ast.ExpressionStatement{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Expression: &ast.CallExpression{
+					Callee: callName,
+				},
+			},
+		},
+	}
+	_, err := consumer.AddModule(&ast.Module{
+		Name:         "Main",
+		Kind:         ast.StandardModule,
+		Options:      []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{procedure},
+	}, "Main.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.Diagnostics) != 1 {
+		t.Fatalf("diagnostics = %#v, want one ambiguity diagnostic", analysis.Diagnostics)
+	}
+	diagnostic := analysis.Diagnostics[0]
+	if diagnostic.Code != "SEM013" {
+		t.Fatalf("diagnostic code = %q, want SEM013", diagnostic.Code)
+	}
+	if diagnostic.Span != callName.GetSpan() {
+		t.Fatalf("diagnostic span = %#v, want identifier span %#v", diagnostic.Span, callName.GetSpan())
+	}
+}
