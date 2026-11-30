@@ -191,12 +191,10 @@ func (c *EvaluationContext) recordRuntimeError(err error) {
 		c.errState.helpContext = int32(vbaErr.HelpContext)
 		return
 	}
-	// The first mapping layer keeps common language failures recognizable.
-	number, description := int32(5), err.Error()
-	if errors.Is(err, runtime.ErrObjectNotSet) {
-		number, description = runtime.ErrNumberObjectNotSet, "Object variable or With block variable not set"
-	} else if errors.Is(err, runtime.ErrTypeMismatch) {
-		number, description = runtime.ErrNumberTypeMismatch, "Type mismatch"
-	}
-	c.errState.number, c.errState.description, c.errState.source = number, description, ""
+	mapped := runtime.MapError(err)
+	c.errState.number = int32(mapped.Number)
+	c.errState.description = mapped.Description
+	c.errState.source = mapped.Source
+	c.errState.helpFile = mapped.HelpFile
+	c.errState.helpContext = int32(mapped.HelpContext)
 }
