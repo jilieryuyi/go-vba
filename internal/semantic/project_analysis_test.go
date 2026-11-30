@@ -98,10 +98,12 @@ func TestAnalyzeProjectSemanticsChecksDeclarationTypesAndInitializers(t *testing
 	if len(analysis.Diagnostics) != 2 {
 		t.Fatalf("diagnostics = %d, want 2: %#v", len(analysis.Diagnostics), analysis.Diagnostics)
 	}
+	codes := map[string]int{}
 	for _, diagnostic := range analysis.Diagnostics {
-		if diagnostic.Code != "SEM014" {
-			t.Fatalf("diagnostic code = %q, want SEM014", diagnostic.Code)
-		}
+		codes[diagnostic.Code]++
+	}
+	if codes["SEM014"] != 1 || codes["SEM007"] != 1 {
+		t.Fatalf("diagnostic codes = %#v, want one SEM014 and one SEM007", codes)
 	}
 }
 
