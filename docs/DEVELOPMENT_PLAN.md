@@ -241,3 +241,15 @@
 - [x] 增加跨过程集成测试，覆盖调用方 GoTo Handler + Resume Next、调用方 Resume Next、子过程 Resume Next 隔离，以及子过程处理程序自身失败。
 - [ ] 后续补充 Err 状态生命周期、跨层错误源/调用栈、错误编号映射和宿主错误分类测试。
 - **边界：** Resume 仅能恢复当前仍在执行的过程语句列表；不支持调用方 Resume 回到已退出子过程的内部语句。该增量不代表完整 VBA 错误处理兼容。
+
+
+### P4-08 结构化错误上下文与调用栈
+
+- [x] RuntimeError 增加源位置 Location 和结构化 CallStack。
+- [x] 定义 ErrorFrame：Module、Procedure、CallSite。
+- [x] 过程调用进入/退出时维护调用帧，覆盖模块过程及类实例过程入口。
+- [x] 执行语句失败时记录 AST 源范围；错误携带调用栈快照。
+- [x] 保留 Err.Raise 显式 Number、Description、Source、HelpFile、HelpContext；普通 Go 错误转换为 RuntimeError 5 并保留 Cause。
+- [x] 未显式提供 Source 时，以最内层过程名补充。
+- [ ] 下一步扩展错误编号映射、宿主错误转换策略、属性过程/事件回调等调用入口的调用链覆盖。
+- **限制：** Span 无效的 AST 不会产生伪造行列号；CallStack 是错误快照，不支持跨过程 Resume。
