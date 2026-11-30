@@ -340,7 +340,6 @@ func TestRuntimeErrorPreservesExplicitErrRaiseSourceAndNumberWithCallStack(t *te
 	}
 }
 
-
 func TestUnknownProcedureMapsToErrNumber35DuringExecution(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("captured", runtime.Long(0)); err != nil {
