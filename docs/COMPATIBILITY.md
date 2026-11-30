@@ -79,7 +79,7 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 2026-11-30 新增 `Convert(value, target)`，并通过自动化测试覆盖 Empty、Null、Nothing、Error 的部分转换边界，以及 Boolean、整数、Currency、Decimal 的初始转换路径。该测试证明的是当前实现的确定性行为，不代表完整 VBA 兼容：
 
 - Empty 转数值零、Boolean False、空字符串。
-- Null/Nothing/Error 转换错误分别使用当前定义的错误号 94/91/13。
+- Null/Nothing/Error 转换错误分别使用当前定义的错误号 94/91/13；数值溢出使用错误 6。
 - Boolean 数值输入采用 -1/0。
 - 整数和 Currency 转换使用中点舍入到偶数；整数目标检查相应范围。
 - Decimal 从字符串/数值转换时保留精确有理数表示。
