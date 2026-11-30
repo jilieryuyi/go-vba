@@ -308,7 +308,11 @@ func TestClassIndexedPropertyNamedArgumentsAndByRefWriteBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n, convErr := row.Int64()
+	convertedRow, err := runtime.Convert(row, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, convErr := convertedRow.Int64()
 	if convErr != nil || n != 4 {
 		t.Fatalf("ByRef row index = %v (kind %v, conversion %v), want 4", row, row.Kind(), convErr)
 	}
