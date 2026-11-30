@@ -243,6 +243,11 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 	return nil
 }
 
+type procedureArgument struct {
+	value runtime.Variant
+	cell  *variable
+}
+
 func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Variant, error) {
 	if call == nil {
 		return runtime.Variant{}, ErrUnsupportedExpression
@@ -251,21 +256,48 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 	if !ok || identifier == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: procedure target %T", ErrUnsupportedExpression, call.Callee)
 	}
-	arguments := make([]runtime.Variant, len(call.Arguments))
+	procedure, exists := c.procedures[normalizeIdentifier(identifier.Name)]
+	if !exists {
+		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownProcedure, identifier.Name)
+	}
+	if len(call.Arguments) != len(procedure.Parameters) {
+		return runtime.Variant{}, fmt.Errorf("%w: %s expects %d arguments, got %d", ErrUnsupportedArgument, procedure.Name, len(procedure.Parameters), len(call.Arguments))
+	}
+	arguments := make([]procedureArgument, len(call.Arguments))
 	for i, argument := range call.Arguments {
 		if argument == nil || argument.Value == nil || argument.Name != "" {
 			return runtime.Variant{}, fmt.Errorf("%w: named or missing argument at position %d", ErrUnsupportedArgument, i+1)
+		}
+		parameter := procedure.Parameters[i]
+		if parameter == nil || parameter.ParamArray || parameter.Optional {
+			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
+		}
+		if parameter.Passing == ast.ByRef {
+			target, ok := argument.Value.(*ast.IdentifierExpression)
+			if !ok || target == nil {
+				return runtime.Variant{}, fmt.Errorf("%w: ByRef argument %d must be a variable identifier", ErrUnsupportedArgument, i+1)
+			}
+			cell, err := c.Variables.findVariable(target.Name)
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("%w: ByRef argument %s: %v", ErrUnsupportedArgument, target.Name, err)
+			}
+			if cell.constant {
+				return runtime.Variant{}, fmt.Errorf("%w: ByRef argument %s is constant", ErrUnsupportedArgument, target.Name)
+			}
+			arguments[i].cell = cell
+			arguments[i].value = cell.value.Clone()
+			continue
 		}
 		value, err := c.Evaluate(argument.Value)
 		if err != nil {
 			return runtime.Variant{}, err
 		}
-		arguments[i] = value
+		arguments[i].value = value
 	}
 	return c.invokeProcedure(identifier.Name, arguments)
 }
 
-func (c *EvaluationContext) invokeProcedure(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureArgument) (runtime.Variant, error) {
 	procedure, ok := c.procedures[normalizeIdentifier(name)]
 	if !ok {
 		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownProcedure, name)
@@ -278,10 +310,32 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []runtime.Var
 	}
 	frame := NewChildEnvironment(c.Variables)
 	for i, parameter := range procedure.Parameters {
-		if parameter == nil || parameter.ParamArray || parameter.Optional || parameter.Passing != ast.ByVal {
-			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s (only required ByVal parameters are supported)", ErrUnsupportedArgument, i+1, procedure.Name)
+		if parameter == nil || parameter.ParamArray || parameter.Optional {
+			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s (Optional and ParamArray are not supported)", ErrUnsupportedArgument, i+1, procedure.Name)
 		}
-		value := arguments[i]
+		argument := arguments[i]
+		if parameter.Passing == ast.ByRef {
+			if argument.cell == nil {
+				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires a variable argument", ErrUnsupportedArgument, parameter.Name)
+			}
+			if parameter.Type != nil {
+				_, expectedKind, typed, err := variableDefault(parameter.Type)
+				if err != nil {
+					return runtime.Variant{}, err
+				}
+				if typed && argument.cell.hasDeclaredKind && argument.cell.declaredKind != expectedKind {
+					return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrUnsupportedArgument, parameter.Name, expectedKind, argument.cell.declaredKind)
+				}
+			}
+			if err := frame.BindReference(parameter.Name, argument.cell); err != nil {
+				return runtime.Variant{}, err
+			}
+			continue
+		}
+		if parameter.Passing != ast.ByVal {
+			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
+		}
+		value := argument.value
 		if parameter.Type != nil {
 			_, kind, typed, err := variableDefault(parameter.Type)
 			if err != nil {
