@@ -137,13 +137,19 @@ func (v Variant) arrayDefaultValue() Variant {
 }
 
 func Array(v []Variant) Variant {
+	return ArrayWithLowerBound(v, 0)
+}
+
+// ArrayWithLowerBound constructs a one-dimensional Variant array with the
+// requested lower bound. It is used by the VBA Array function under Option Base.
+func ArrayWithLowerBound(v []Variant, lower int64) Variant {
 	out := make([]Variant, len(v))
 	for i := range v {
 		out[i] = v[i].Clone()
 	}
 	return Variant{
 		kind: ArrayKind, array: out,
-		arrayBounds:  []ArrayBound{{Lower: 0, Upper: int64(len(out)) - 1}},
+		arrayBounds:  []ArrayBound{{Lower: lower, Upper: lower + int64(len(out)) - 1}},
 		arrayDefault: variantPointer(Empty()),
 	}
 }
