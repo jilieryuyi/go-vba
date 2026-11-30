@@ -253,7 +253,9 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			c.resumeNext, c.errorLabel, c.handlerActive = false, "", false
 			return nil
 		case ast.OnErrorGoToLabel:
-			if strings.TrimSpace(node.Label) == "" { return fmt.Errorf("%w: empty error-handler label", ErrUnsupportedStatement) }
+			if strings.TrimSpace(node.Label) == "" {
+				return fmt.Errorf("%w: empty error-handler label", ErrUnsupportedStatement)
+			}
 			c.resumeNext, c.errorLabel, c.handlerActive = false, node.Label, false
 			return nil
 		}
@@ -591,33 +593,53 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	for i, statement := range statements {
 		if label, ok := statement.(*ast.LabelStatement); ok && label != nil {
 			key := strings.ToLower(label.Name)
-			if _, exists := labels[key]; exists { return fmt.Errorf("duplicate label %q", label.Name) }
+			if _, exists := labels[key]; exists {
+				return fmt.Errorf("duplicate label %q", label.Name)
+			}
 			labels[key] = i
 		}
 	}
+
 	for pc := 0; pc < len(statements); {
 		statement := statements[pc]
 		err := c.ExecuteStatement(statement)
-		if err == nil { pc++; continue }
+		if err == nil {
+			pc++
+			continue
+		}
+
 		var exit *controlFlowSignal
-		if errors.As(err, &exit) { return err }
+		if errors.As(err, &exit) {
+			return err
+		}
 		var jump *jumpSignal
 		if errors.As(err, &jump) {
 			target, ok := labels[strings.ToLower(jump.label)]
-			if !ok { return fmt.Errorf("label not found: %s", jump.label) }
+			if !ok {
+				return fmt.Errorf("label not found: %s", jump.label)
+			}
 			pc = target
 			continue
 		}
 		var resume *resumeSignal
 		if errors.As(err, &resume) {
-			if resume.next { pc = c.resumeIndex + 1 } else { pc = c.resumeIndex }
+			if resume.next {
+				pc = c.resumeIndex + 1
+			} else {
+				pc = c.resumeIndex
+			}
 			c.handlerActive = false
 			continue
 		}
-		if c.resumeNext { pc++; continue }
+		if c.resumeNext {
+			pc++
+			continue
+		}
 		if c.errorLabel != "" && !c.handlerActive {
 			target, ok := labels[strings.ToLower(c.errorLabel)]
-			if !ok { return fmt.Errorf("error handler label not found: %s (original error: %w)", c.errorLabel, err) }
+			if !ok {
+				return fmt.Errorf("error handler label not found: %s (original error: %w)", c.errorLabel, err)
+			}
 			c.resumeIndex, c.handlerActive = pc, true
 			pc = target
 			continue
