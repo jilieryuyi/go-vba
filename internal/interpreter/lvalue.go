@@ -21,6 +21,11 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 		if node == nil || node.Receiver == nil {
 			return nil, ErrInvalidAssignment
 		}
+		if moduleIdentifier, ok := node.Receiver.(*ast.IdentifierExpression); ok {
+			if module := c.modules[normalizeIdentifier(moduleIdentifier.Name)]; module != nil {
+				return c.moduleMemberCell(module, node.Name)
+			}
+		}
 		receiver, err := c.Evaluate(node.Receiver)
 		if err != nil {
 			return nil, err
@@ -40,6 +45,15 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 		if member, ok := node.Callee.(*ast.MemberExpression); ok {
 			if member == nil || member.Receiver == nil {
 				return nil, ErrInvalidAssignment
+			}
+			if moduleIdentifier, isModule := member.Receiver.(*ast.IdentifierExpression); isModule {
+				if module := c.modules[normalizeIdentifier(moduleIdentifier.Name)]; module != nil {
+					base, err := c.moduleMemberCell(module, member.Name)
+					if err != nil {
+						return nil, err
+					}
+					return c.arrayElementCellFromBase(member.Name, base, node.Arguments)
+				}
 			}
 			receiver, err := c.Evaluate(member.Receiver)
 			if err != nil {
@@ -93,11 +107,18 @@ func (c *EvaluationContext) evaluateIndexedArguments(arguments []*ast.Argument) 
 }
 
 func (c *EvaluationContext) arrayElementCell(name string, arguments []*ast.Argument) (*variable, error) {
-	indices, err := c.evaluateArrayArguments(arguments)
+	base, err := c.Variables.findVariable(name)
 	if err != nil {
 		return nil, err
 	}
-	base, err := c.Variables.findVariable(name)
+	return c.arrayElementCellFromBase(name, base, arguments)
+}
+
+func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable, arguments []*ast.Argument) (*variable, error) {
+	if base == nil {
+		return nil, ErrInvalidAssignment
+	}
+	indices, err := c.evaluateArrayArguments(arguments)
 	if err != nil {
 		return nil, err
 	}
