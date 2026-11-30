@@ -1,7 +1,6 @@
 package interpreter
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -177,7 +176,14 @@ func TestClassPropertyGetOnlyDoesNotMaskMissingMember(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = ctx.Execute(parseStatementsForContext("item.Missing = 20"))
-	if !errors.Is(err, ErrUnknownVariable) {
-		t.Fatalf("missing member error = %v, want ErrUnknownVariable", err)
+	var vbaErr *runtime.RuntimeError
+	if !errors.As(err, &vbaErr) {
+		t.Fatalf("missing member error = %v, want RuntimeError", err)
+	}
+	if vbaErr.Number == 451 {
+		t.Fatalf("missing member was incorrectly classified as Property Let not defined: %+v", vbaErr)
+	}
+	if vbaErr.Number != 35 {
+		t.Fatalf("missing member error number = %d, want existing unknown-member mapping 35", vbaErr.Number)
 	}
 }
