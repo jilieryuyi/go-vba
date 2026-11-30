@@ -49,7 +49,7 @@ func DateToOADate(value Variant) (float64, error) {
 	}
 
 	civil := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC)
-	days := int64(civil.Sub(oaEpoch) / (24 * time.Hour))
+	days := civil.Unix()/86400 - oaEpoch.Unix()/86400
 	milliseconds := int64(date.Hour())*3600000 + int64(date.Minute())*60000 +
 		int64(date.Second())*1000 + int64(date.Nanosecond())/int64(time.Millisecond)
 	fraction := float64(milliseconds) / oaMillisecondsPerDay
