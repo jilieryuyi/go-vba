@@ -1302,3 +1302,11 @@
 - ByRef 索引实参通过 `resolveLValue` 获取调用方存储单元，属性过程修改参数后写回原变量。
 - 默认成员赋值路径、ByRef 最终 Value 参数及宿主对象命名索引参数仍待扩展。
 - 验收：GitHub Actions gofmt、`go test ./...`、`go vet ./...` 待执行。
+ 
+### P4-15 — 索引 Property Let 命名参数与 ByRef 写回（2026-12-01）
+
+- 新增 AST 驱动的类属性赋值绑定入口，保留索引实参的参数名。
+- 索引 Property Let 支持命名索引参数、位置/命名参数混用、重复/未知参数检查及 Optional 默认值/Missing。
+- ByRef 索引实参通过 `resolveLValue` 获取调用方存储单元，属性过程修改参数后写回原变量。
+- 默认成员赋值路径、ByRef 最终 Value 参数及宿主对象命名索引参数仍待扩展。
+- 验收：GitHub Actions gofmt、`go test ./...`、`go vet ./...` 待执行。
