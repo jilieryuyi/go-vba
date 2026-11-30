@@ -288,7 +288,6 @@ func TestQualifiedModulePublicVariableCanBePassedByRef(t *testing.T) {
 	}
 }
 
-
 func TestPublicModuleVariablesResolveUnqualifiedAcrossModules(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
@@ -302,10 +301,10 @@ func TestPublicModuleVariablesResolveUnqualifiedAcrossModules(t *testing.T) {
 				},
 			},
 			&ast.ProcedureDeclaration{
-				Kind: ast.FunctionProcedure,
-				Name: "ReadGlobalCounter",
+				Kind:       ast.FunctionProcedure,
+				Name:       "ReadGlobalCounter",
 				ReturnType: longType,
-				Body: parseStatementsForContext("ReadGlobalCounter = GlobalCounter"),
+				Body:       parseStatementsForContext("ReadGlobalCounter = GlobalCounter"),
 			},
 		},
 	}
@@ -313,16 +312,16 @@ func TestPublicModuleVariablesResolveUnqualifiedAcrossModules(t *testing.T) {
 		Name: "GlobalService",
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
-				Kind: ast.SubProcedure,
-				Name: "IncrementGlobal",
+				Kind:       ast.SubProcedure,
+				Name:       "IncrementGlobal",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByRef}},
-				Body: parseStatementsForContext("value = value + 1"),
+				Body:       parseStatementsForContext("value = value + 1"),
 			},
 			&ast.ProcedureDeclaration{
-				Kind: ast.FunctionProcedure,
-				Name: "ReadGlobalFromService",
+				Kind:       ast.FunctionProcedure,
+				Name:       "ReadGlobalFromService",
 				ReturnType: longType,
-				Body: parseStatementsForContext("ReadGlobalFromService = GlobalCounter"),
+				Body:       parseStatementsForContext("ReadGlobalFromService = GlobalCounter"),
 			},
 		},
 	}
@@ -382,7 +381,6 @@ func TestUnqualifiedDuplicatePublicModuleVariablesAreAmbiguous(t *testing.T) {
 	}
 }
 
-
 func TestPublicModuleDynamicArrayWorksAcrossModuleExecution(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	data := &ast.Module{
@@ -417,10 +415,10 @@ func TestPublicModuleDynamicArrayWorksAcrossModuleExecution(t *testing.T) {
 				Body: parseStatementsForContext("value = value + 1"),
 			},
 			&ast.ProcedureDeclaration{
-				Kind: ast.FunctionProcedure,
-				Name: "ReadFirst",
+				Kind:       ast.FunctionProcedure,
+				Name:       "ReadFirst",
 				ReturnType: &ast.TypeReference{Name: "Long"},
-				Body: parseStatementsForContext("ReadFirst = SharedValues(1)"),
+				Body:       parseStatementsForContext("ReadFirst = SharedValues(1)"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
