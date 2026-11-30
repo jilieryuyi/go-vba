@@ -17,8 +17,13 @@ var (
  ErrInvalidForStep = errors.New("VBA For loop step cannot be zero")
 )
 
-type controlFlowSignal struct { target ast.ExitTarget }
-func (s *controlFlowSignal) Error() string { return fmt.Sprintf("VBA control flow exit: %d", s.target) }
+type controlFlowSignal struct {
+	target ast.ExitTarget
+}
+
+func (s *controlFlowSignal) Error() string {
+	return fmt.Sprintf("VBA control flow exit: %d", s.target)
+}
 
 type EvaluationContext struct {
 	Options   semantic.ModuleOptions
@@ -235,52 +240,96 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 
 
 func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
-	if statement == nil || statement.From == nil || statement.To == nil { return ErrUnsupportedStatement }
+	if statement == nil || statement.From == nil || statement.To == nil {
+		return ErrUnsupportedStatement
+	}
 	initial, err := c.Evaluate(statement.From)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	final, err := c.Evaluate(statement.To)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	step := runtime.Long(1)
 	if statement.Step != nil {
 		step, err = c.Evaluate(statement.Step)
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 	}
 	zeroComparison, err := runtime.CompareValues(step, runtime.Long(0), runtime.CompareEqual, runtime.CompareBinary)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	zero, err := runtime.CBool(zeroComparison)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	isZero, err := zero.Bool()
-	if err != nil { return err }
-	if isZero { return ErrInvalidForStep }
+	if err != nil {
+		return err
+	}
+	if isZero {
+		return ErrInvalidForStep
+	}
 	direction, err := runtime.CompareValues(step, runtime.Long(0), runtime.CompareGreater, runtime.CompareBinary)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	positiveValue, err := runtime.CBool(direction)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	positive, err := positiveValue.Bool()
-	if err != nil { return err }
-	if err := c.assign(statement.Variable, initial, ast.LetAssignment); err != nil { return err }
+	if err != nil {
+		return err
+	}
+	if err := c.assign(statement.Variable, initial, ast.LetAssignment); err != nil {
+		return err
+	}
 	for {
 		current, err := c.Resolve(statement.Variable)
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		operator := runtime.CompareLessEqual
-		if !positive { operator = runtime.CompareGreaterEqual }
+		if !positive {
+			operator = runtime.CompareGreaterEqual
+		}
 		comparison, err := runtime.CompareValues(current, final, operator, runtime.CompareBinary)
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		condition, err := runtime.CBool(comparison)
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		shouldRun, err := condition.Bool()
-		if err != nil { return err }
-		if !shouldRun { return nil }
+		if err != nil {
+			return err
+		}
+		if !shouldRun {
+			return nil
+		}
 		if err := c.Execute(statement.Body); err != nil {
 			var signal *controlFlowSignal
-			if errors.As(err, &signal) && signal.target == ast.ExitFor { return nil }
+			if errors.As(err, &signal) && signal.target == ast.ExitFor {
+				return nil
+			}
 			return err
 		}
 		current, err = c.Resolve(statement.Variable)
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		next, err := runtime.Add(current, step)
-		if err != nil { return err }
-		if err := c.assign(statement.Variable, next, ast.LetAssignment); err != nil { return err }
+		if err != nil {
+			return err
+		}
+		if err := c.assign(statement.Variable, next, ast.LetAssignment); err != nil {
+			return err
+		}
 	}
 }
 
