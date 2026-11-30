@@ -218,6 +218,69 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 		}
 		arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
 	}
+	return o.invokeBound(procedure, arguments)
+}
+
+func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller *EvaluationContext) (runtime.Variant, error) {
+	procedure := o.findProcedure(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
+	if procedure == nil {
+		return runtime.Variant{}, fmt.Errorf("%w: class member %s", ErrUnknownProcedure, name)
+	}
+	if call == nil || caller == nil {
+		return runtime.Variant{}, ErrUnsupportedArgument
+	}
+	if len(call.Arguments) > len(procedure.Parameters) {
+		return runtime.Variant{}, fmt.Errorf("%w: too many arguments for %s", ErrUnsupportedArgument, name)
+	}
+	arguments := make([]procedureArgument, len(procedure.Parameters))
+	for i, parameter := range procedure.Parameters {
+		if parameter == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
+		}
+		if i < len(call.Arguments) {
+			argument := call.Arguments[i]
+			if argument == nil || argument.Value == nil || argument.Name != "" {
+				return runtime.Variant{}, fmt.Errorf("%w: class member arguments must be positional (argument %d)", ErrUnsupportedArgument, i+1)
+			}
+			if parameter.ParamArray {
+				return runtime.Variant{}, fmt.Errorf("%w: ParamArray in class members is not yet supported", ErrUnsupportedArgument)
+			}
+			if parameter.Passing == ast.ByRef {
+				identifier, ok := argument.Value.(*ast.IdentifierExpression)
+				if !ok || identifier == nil {
+					return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires a variable argument", ErrUnsupportedArgument, parameter.Name)
+				}
+				cell, err := caller.Variables.findVariable(identifier.Name)
+				if err != nil {
+					return runtime.Variant{}, err
+				}
+				arguments[i] = procedureArgument{value: cell.value.Clone(), cell: cell}
+				continue
+			}
+			value, err := caller.Evaluate(argument.Value)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			arguments[i] = procedureArgument{value: value}
+			continue
+		}
+		if !parameter.Optional {
+			return runtime.Variant{}, fmt.Errorf("%w: missing class member argument %s", ErrUnsupportedArgument, parameter.Name)
+		}
+		if parameter.Default != nil {
+			value, err := caller.Evaluate(parameter.Default)
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("optional argument %s: %w", parameter.Name, err)
+			}
+			arguments[i] = procedureArgument{value: value}
+		} else {
+			arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
+		}
+	}
+	return o.invokeBound(procedure, arguments)
+}
+
+func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, arguments []procedureArgument) (runtime.Variant, error) {
 	ctx := o.context
 	previousVariables, previousProcedures := ctx.Variables, ctx.procedures
 	merged := make(map[string]*ast.ProcedureDeclaration, len(previousProcedures)+len(o.class.procedures))
