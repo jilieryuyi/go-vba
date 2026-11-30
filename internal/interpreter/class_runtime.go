@@ -247,6 +247,9 @@ func (o *classInstance) dispose() error {
 		return nil
 	}
 	o.disposed = true
+	if !o.initialized {
+		return nil
+	}
 	terminator := o.findProcedure("Class_Terminate", ast.SubProcedure)
 	if terminator == nil {
 		return nil
