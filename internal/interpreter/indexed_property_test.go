@@ -138,3 +138,34 @@ func TestClassIndexedPropertyLetArgumentFailuresMapToVBAErrors(t *testing.T) {
 		})
 	}
 }
+
+
+func TestClassReadOnlyScalarPropertySetAssignmentMapsTo451(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "ReadOnlySetValue",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Value",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body:       parseStatementsForContext("Value = 10"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	item, err := ctx.Evaluate(parseExpressionForContext("New ReadOnlySetValue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", item); err != nil {
+		t.Fatal(err)
+	}
+	err = ctx.Execute(parseStatementsForContext("Set item.Value = Nothing"))
+	if got := runtime.MapError(err).Number; got != 451 {
+		t.Fatalf("Set assignment error = %d, want 451; err=%v", got, err)
+	}
+}
