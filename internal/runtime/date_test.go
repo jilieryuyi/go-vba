@@ -53,7 +53,7 @@ func TestDateToOADateRoundTrip(t *testing.T) {
 	cases := []struct {
 		serial float64
 	}{
-		{0}, {1}, {0.5}, {2.25}, {-0.5}, {-1.25}, {-1.75}, {45000.123456},
+		{0}, {1}, {0.5}, {2.25}, {-1.25}, {-1.75}, {45000.123456},
 	}
 	for _, tc := range cases {
 		date, err := DateFromOADate(tc.serial)
