@@ -1,0 +1,91 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestWithEventsAutomaticallyBindsAndUnbindsClassEvents(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceClass := &ast.Module{
+		Name: "ObservedSource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{
+				Access: ast.PublicAccess,
+				Name: "Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Fire",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("RaiseEvent Changed(value)"),
+			},
+		},
+	}
+	sinkClass := &ast.Module{
+		Name: "EventSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "ObservedSource", IsObject: true}}},
+			},
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "mLast", Type: longType}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess,
+				Kind: ast.SubProcedure,
+				Name: "source_Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("mLast = value"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Attach",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "ObservedSource", IsObject: true}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set source = item"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Detach",
+				Body: parseStatementsForContext("Set source = Nothing"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertyGetProcedure,
+				Name: "LastValue",
+				ReturnType: longType,
+				Body: parseStatementsForContext("LastValue = mLast"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceClass); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterClassModule(sinkClass); err != nil { t.Fatal(err) }
+	source, err := ctx.Evaluate(parseExpressionForContext("New ObservedSource"))
+	if err != nil { t.Fatal(err) }
+	sink, err := ctx.Evaluate(parseExpressionForContext("New EventSink"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("source", source); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("sink", sink); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("sink.Attach(source)")); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("source.Fire(17)")); err != nil { t.Fatal(err) }
+	last, err := ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+	if err != nil { t.Fatal(err) }
+	if number, _ := last.Int64(); number != 17 { t.Fatalf("event handler value = %v, want 17", last) }
+	if err := ctx.Execute(parseStatementsForContext("sink.Detach()")); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("source.Fire(99)")); err != nil { t.Fatal(err) }
+	last, err = ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+	if err != nil { t.Fatal(err) }
+	if number, _ := last.Int64(); number != 17 { t.Fatalf("detached event handler value = %v, want 17", last) }
+}

@@ -14,8 +14,9 @@ type classDefinition struct {
 	fields        []*ast.VariableDeclarator
 	fieldAccess   map[string]ast.AccessModifier
 	procedures    map[string][]*ast.ProcedureDeclaration
-	events        map[string]*ast.EventDeclaration
-	defaultMember string
+	events          map[string]*ast.EventDeclaration
+	withEventsFields map[string]bool
+	defaultMember   string
 }
 
 type classInstance struct {
@@ -25,8 +26,10 @@ type classInstance struct {
 	initialized  bool
 	terminating  bool
 	disposed     bool
-	listeners    map[string]map[uint64]EventHandler
-	nextListener uint64
+	listeners             map[string]map[uint64]EventHandler
+	nextListener          uint64
+	withEventsUnsubs      map[string][]func()
+	withEventsGeneration  map[string]uint64
 }
 
 func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
@@ -37,20 +40,30 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 	if _, exists := c.classes[key]; exists {
 		return fmt.Errorf("%w: class %s", ErrDuplicateProcedure, module.Name)
 	}
-	definition := &classDefinition{module: module, fieldAccess: make(map[string]ast.AccessModifier), procedures: make(map[string][]*ast.ProcedureDeclaration), events: make(map[string]*ast.EventDeclaration)}
+	definition := &classDefinition{
+		module: module,
+		fieldAccess: make(map[string]ast.AccessModifier),
+		procedures: make(map[string][]*ast.ProcedureDeclaration),
+		events: make(map[string]*ast.EventDeclaration),
+		withEventsFields: make(map[string]bool),
+	}
 	for _, declaration := range module.Declarations {
 		switch item := declaration.(type) {
 		case *ast.VariableDeclaration:
 			if item == nil {
 				continue
 			}
-			if item.IsWithEvents {
-				return fmt.Errorf("%w: WithEvents class field %s", ErrUnsupportedStatement, module.Name)
-			}
 			definition.fields = append(definition.fields, item.Variables...)
 			for _, field := range item.Variables {
 				if field != nil {
-					definition.fieldAccess[normalizeIdentifier(field.Name)] = item.Access
+					fieldKey := normalizeIdentifier(field.Name)
+					definition.fieldAccess[fieldKey] = item.Access
+					if item.IsWithEvents {
+						if field.IsArray || len(field.Dimensions) > 0 {
+							return fmt.Errorf("%w: WithEvents field %s cannot be an array", ErrUnsupportedStatement, field.Name)
+						}
+						definition.withEventsFields[fieldKey] = true
+					}
 				}
 			}
 		case *ast.ProcedureDeclaration:
@@ -110,7 +123,14 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 	if !ok {
 		return runtime.Variant{}, fmt.Errorf("%w: class %s", ErrUnknownProcedure, name)
 	}
-	instance := &classInstance{context: c, class: definition, fields: NewChildEnvironment(c.projectEnvironment()), listeners: make(map[string]map[uint64]EventHandler)}
+	instance := &classInstance{
+		context: c,
+		class: definition,
+		fields: NewChildEnvironment(c.projectEnvironment()),
+		listeners: make(map[string]map[uint64]EventHandler),
+		withEventsUnsubs: make(map[string][]func()),
+		withEventsGeneration: make(map[string]uint64),
+	}
 	for _, field := range definition.fields {
 		if field == nil {
 			continue
@@ -130,6 +150,22 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 		if err != nil {
 			return runtime.Variant{}, err
 		}
+		if definition.withEventsFields[normalizeIdentifier(field.Name)] {
+			storage, storageErr := instance.fields.findVariable(field.Name)
+			if storageErr != nil {
+				return runtime.Variant{}, storageErr
+			}
+			fieldName := field.Name
+			instance.fields.values[normalizeIdentifier(field.Name)] = &variable{
+				name: fieldName,
+				readValue: func() (runtime.Variant, error) {
+					return storage.currentValue()
+				},
+				writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+					return instance.bindWithEvents(fieldName, storage, value, kind)
+				},
+			}
+		}
 	}
 	if initializer := instance.findProcedure("Class_Initialize", ast.SubProcedure); initializer != nil {
 		if len(initializer.Parameters) != 0 {
@@ -137,6 +173,7 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 		}
 		if _, err := instance.invoke(initializer, nil); err != nil {
 			instance.disposed = true
+			instance.detachWithEvents()
 			return runtime.Variant{}, fmt.Errorf("Class_Initialize %s: %w", name, err)
 		}
 	}
@@ -531,6 +568,7 @@ func (o *classInstance) dispose() error {
 	_, err := o.invoke(terminator, nil)
 	o.terminating = false
 	o.disposed = true
+	o.detachWithEvents()
 	o.listeners = nil
 	if err != nil {
 		return fmt.Errorf("Class_Terminate %s: %w", o.class.module.Name, err)

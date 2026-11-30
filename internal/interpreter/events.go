@@ -20,38 +20,129 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 	if err != nil {
 		return nil, err
 	}
-	instance, ok := object.(*classInstance)
+	eventSource, ok := object.(runtime.EventSource)
 	if !ok {
-		return nil, fmt.Errorf("%w: event source is not a GoVBA class instance", ErrUnsupportedMember)
+		return nil, fmt.Errorf("%w: object does not expose event subscriptions", ErrUnsupportedMember)
 	}
-	if err := instance.ensureAlive(); err != nil {
+	return eventSource.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
+		copied := make([]runtime.Variant, len(arguments))
+		for i := range arguments {
+			copied[i] = arguments[i].Clone()
+		}
+		return handler(copied)
+	})
+}
+
+
+func (o *classInstance) SubscribeEvent(eventName string, handler func([]runtime.Variant) error) (func(), error) {
+	if err := o.ensureAlive(); err != nil {
 		return nil, err
 	}
-	event := instance.class.events[normalizeIdentifier(eventName)]
+	if handler == nil {
+		return nil, fmt.Errorf("%w: event handler is nil", ErrUnsupportedArgument)
+	}
+	event := o.class.events[normalizeIdentifier(eventName)]
 	if event == nil {
-		return nil, fmt.Errorf("%w: event %s.%s", ErrUnknownProcedure, instance.class.module.Name, eventName)
+		return nil, fmt.Errorf("%w: event %s.%s", ErrUnknownProcedure, o.class.module.Name, eventName)
 	}
-	if event.Access == ast.PrivateAccess && !instance.isInternalCaller() {
-		return nil, fmt.Errorf("%w: event %s.%s", ErrMemberNotAccessible, instance.class.module.Name, event.Name)
+	if event.Access == ast.PrivateAccess && !o.isInternalCaller() {
+		return nil, fmt.Errorf("%w: event %s.%s", ErrMemberNotAccessible, o.class.module.Name, event.Name)
 	}
-	key := normalizeIdentifier(eventName)
-	instance.nextListener++
-	id := instance.nextListener
-	if instance.listeners[key] == nil {
-		instance.listeners[key] = make(map[uint64]EventHandler)
+	key := normalizeIdentifier(event.Name)
+	o.nextListener++
+	id := o.nextListener
+	if o.listeners[key] == nil {
+		o.listeners[key] = make(map[uint64]EventHandler)
 	}
-	instance.listeners[key][id] = handler
+	o.listeners[key][id] = EventHandler(handler)
 	removed := false
 	return func() {
 		if removed {
 			return
 		}
 		removed = true
-		delete(instance.listeners[key], id)
-		if len(instance.listeners[key]) == 0 {
-			delete(instance.listeners, key)
+		delete(o.listeners[key], id)
+		if len(o.listeners[key]) == 0 {
+			delete(o.listeners, key)
 		}
 	}, nil
+}
+
+func (o *classInstance) bindWithEvents(fieldName string, storage *variable, value runtime.Variant, kind ast.AssignmentKind) error {
+	if kind != ast.SetAssignment {
+		return fmt.Errorf("%w: WithEvents field %s requires Set assignment", ErrInvalidAssignment, fieldName)
+	}
+	key := normalizeIdentifier(fieldName)
+	nextGeneration := o.withEventsGeneration[key] + 1
+	var nextUnsubs []func()
+	if value.Kind() == runtime.ObjectKind {
+		object, err := value.Object()
+		if err != nil {
+			return err
+		}
+		source, ok := object.(runtime.EventSource)
+		if !ok {
+			return fmt.Errorf("%w: WithEvents source %s does not expose events", ErrUnsupportedMember, fieldName)
+		}
+		prefix := key + "_"
+		for _, declaration := range o.class.module.Declarations {
+			procedure, ok := declaration.(*ast.ProcedureDeclaration)
+			if !ok || procedure == nil || procedure.Kind != ast.SubProcedure {
+				continue
+			}
+			procedureName := normalizeIdentifier(procedure.Name)
+			if !strings.HasPrefix(procedureName, prefix) || len(procedureName) == len(prefix) {
+				continue
+			}
+			eventName := procedure.Name[len(fieldName)+1:]
+			handler := procedure
+			generation := nextGeneration
+			unsubscribe, err := source.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
+				if o.disposed || o.withEventsGeneration[key] != generation {
+					return nil
+				}
+				if err := o.ensureAlive(); err != nil {
+					return err
+				}
+				_, invokeErr := o.invoke(handler, arguments)
+				return invokeErr
+			})
+			if err != nil {
+				for _, remove := range nextUnsubs {
+					remove()
+				}
+				return fmt.Errorf("WithEvents %s.%s: %w", fieldName, eventName, err)
+			}
+			nextUnsubs = append(nextUnsubs, unsubscribe)
+		}
+	}
+	if err := storage.assignValue(value, ast.SetAssignment); err != nil {
+		for _, remove := range nextUnsubs {
+			remove()
+		}
+		return err
+	}
+	for _, remove := range o.withEventsUnsubs[key] {
+		remove()
+	}
+	o.withEventsGeneration[key] = nextGeneration
+	o.withEventsUnsubs[key] = nextUnsubs
+	return nil
+}
+
+func (o *classInstance) detachWithEvents() {
+	if o == nil {
+		return
+	}
+	for key, subscriptions := range o.withEventsUnsubs {
+		for _, unsubscribe := range subscriptions {
+			if unsubscribe != nil {
+				unsubscribe()
+			}
+		}
+		delete(o.withEventsUnsubs, key)
+		o.withEventsGeneration[key]++
+	}
 }
 
 func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement) error {
