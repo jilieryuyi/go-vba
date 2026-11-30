@@ -484,14 +484,14 @@ func TestStaticLocalsAreIsolatedPerModuleAndClassInstance(t *testing.T) {
 	firstModule := &ast.Module{
 		Name: "StaticFirst",
 		Declarations: []ast.Declaration{
-			procedure("Next", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
 				"Static count As Long\ncount = count + 1\nNext = count"),
 		},
 	}
 	secondModule := &ast.Module{
 		Name: "StaticSecond",
 		Declarations: []ast.Declaration{
-			procedure("Next", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
 				"Static count As Long\ncount = count + 1\nNext = count"),
 		},
 	}
@@ -505,10 +505,10 @@ func TestStaticLocalsAreIsolatedPerModuleAndClassInstance(t *testing.T) {
 		expression string
 		want       int64
 	}{
-		{"StaticFirst.Next()", 1},
-		{"StaticSecond.Next()", 1},
-		{"StaticFirst.Next()", 2},
-		{"StaticSecond.Next()", 2},
+		{"StaticFirst.NextValue()", 1},
+		{"StaticSecond.NextValue()", 1},
+		{"StaticFirst.NextValue()", 2},
+		{"StaticSecond.NextValue()", 2},
 	} {
 		value, err := ctx.Evaluate(parseExpressionForContext(call.expression))
 		if err != nil {
@@ -523,7 +523,7 @@ func TestStaticLocalsAreIsolatedPerModuleAndClassInstance(t *testing.T) {
 		Name: "StaticCounter",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			procedure("Next", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
 				"Static count As Long\ncount = count + 1\nNext = count"),
 		},
 	}
@@ -548,10 +548,10 @@ func TestStaticLocalsAreIsolatedPerModuleAndClassInstance(t *testing.T) {
 		expression string
 		want       int64
 	}{
-		{"firstCounter.Next()", 1},
-		{"secondCounter.Next()", 1},
-		{"firstCounter.Next()", 2},
-		{"secondCounter.Next()", 2},
+		{"firstCounter.NextValue()", 1},
+		{"secondCounter.NextValue()", 1},
+		{"firstCounter.NextValue()", 2},
+		{"secondCounter.NextValue()", 2},
 	} {
 		value, err := ctx.Evaluate(parseExpressionForContext(call.expression))
 		if err != nil {
