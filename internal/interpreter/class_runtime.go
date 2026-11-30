@@ -10,26 +10,26 @@ import (
 )
 
 type classDefinition struct {
-	module        *ast.Module
-	fields        []*ast.VariableDeclarator
-	fieldAccess   map[string]ast.AccessModifier
-	procedures    map[string][]*ast.ProcedureDeclaration
-	events          map[string]*ast.EventDeclaration
+	module           *ast.Module
+	fields           []*ast.VariableDeclarator
+	fieldAccess      map[string]ast.AccessModifier
+	procedures       map[string][]*ast.ProcedureDeclaration
+	events           map[string]*ast.EventDeclaration
 	withEventsFields map[string]bool
-	defaultMember   string
+	defaultMember    string
 }
 
 type classInstance struct {
-	context      *EvaluationContext
-	class        *classDefinition
-	fields       *Environment
-	initialized  bool
-	terminating  bool
-	disposed     bool
-	listeners             map[string]map[uint64]EventHandler
-	nextListener          uint64
-	withEventsUnsubs      map[string][]func()
-	withEventsGeneration  map[string]uint64
+	context              *EvaluationContext
+	class                *classDefinition
+	fields               *Environment
+	initialized          bool
+	terminating          bool
+	disposed             bool
+	listeners            map[string]map[uint64]EventHandler
+	nextListener         uint64
+	withEventsUnsubs     map[string][]func()
+	withEventsGeneration map[string]uint64
 }
 
 func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
@@ -41,10 +41,10 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 		return fmt.Errorf("%w: class %s", ErrDuplicateProcedure, module.Name)
 	}
 	definition := &classDefinition{
-		module: module,
-		fieldAccess: make(map[string]ast.AccessModifier),
-		procedures: make(map[string][]*ast.ProcedureDeclaration),
-		events: make(map[string]*ast.EventDeclaration),
+		module:           module,
+		fieldAccess:      make(map[string]ast.AccessModifier),
+		procedures:       make(map[string][]*ast.ProcedureDeclaration),
+		events:           make(map[string]*ast.EventDeclaration),
 		withEventsFields: make(map[string]bool),
 	}
 	for _, declaration := range module.Declarations {
@@ -124,11 +124,11 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 		return runtime.Variant{}, fmt.Errorf("%w: class %s", ErrUnknownProcedure, name)
 	}
 	instance := &classInstance{
-		context: c,
-		class: definition,
-		fields: NewChildEnvironment(c.projectEnvironment()),
-		listeners: make(map[string]map[uint64]EventHandler),
-		withEventsUnsubs: make(map[string][]func()),
+		context:              c,
+		class:                definition,
+		fields:               NewChildEnvironment(c.projectEnvironment()),
+		listeners:            make(map[string]map[uint64]EventHandler),
+		withEventsUnsubs:     make(map[string][]func()),
 		withEventsGeneration: make(map[string]uint64),
 	}
 	for _, field := range definition.fields {

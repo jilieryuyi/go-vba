@@ -33,7 +33,6 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 	})
 }
 
-
 func (o *classInstance) SubscribeEvent(eventName string, handler func([]runtime.Variant) error) (func(), error) {
 	if err := o.ensureAlive(); err != nil {
 		return nil, err

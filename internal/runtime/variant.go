@@ -49,20 +49,20 @@ type Object interface{}
 // Variant is a tagged VBA value. Its fields are private so constructors and
 // accessors preserve the relationship between Kind and payload.
 type Variant struct {
-	kind     Kind
-	boolean  bool
-	signed   int64
-	unsigned uint64
-	real     float64
-	text     string
-	date     time.Time
-	decimal  *big.Rat
-	object   Object
+	kind         Kind
+	boolean      bool
+	signed       int64
+	unsigned     uint64
+	real         float64
+	text         string
+	date         time.Time
+	decimal      *big.Rat
+	object       Object
 	array        []Variant
 	arrayBounds  []ArrayBound
 	arrayDefault Variant
 	fields       map[string]Variant
-	errCode  int32
+	errCode      int32
 }
 
 // Empty returns the default, uninitialized Variant value.
@@ -116,6 +116,7 @@ func ObjectValue(v Object) Variant {
 	}
 	return Variant{kind: ObjectKind, object: v}
 }
+
 // ArrayBound describes an inclusive lower/upper bound for one dimension.
 type ArrayBound struct {
 	Lower int64
@@ -130,7 +131,7 @@ func Array(v []Variant) Variant {
 	}
 	return Variant{
 		kind: ArrayKind, array: out,
-		arrayBounds: []ArrayBound{{Lower: 0, Upper: int64(len(out)) - 1}},
+		arrayBounds:  []ArrayBound{{Lower: 0, Upper: int64(len(out)) - 1}},
 		arrayDefault: Empty(),
 	}
 }
@@ -155,7 +156,7 @@ func ArrayWithBounds(bounds []ArrayBound, initial Variant) (Variant, error) {
 	}
 	return Variant{
 		kind: ArrayKind, array: values,
-		arrayBounds: append([]ArrayBound(nil), bounds...),
+		arrayBounds:  append([]ArrayBound(nil), bounds...),
 		arrayDefault: initial.Clone(),
 	}, nil
 }

@@ -73,19 +73,31 @@ func TestWithEventsAutomaticallyBindsAndUnbindsClassEvents(t *testing.T) {
 	if err := ctx.RegisterClassModule(sourceClass); err != nil { t.Fatal(err) }
 	if err := ctx.RegisterClassModule(sinkClass); err != nil { t.Fatal(err) }
 	source, err := ctx.Evaluate(parseExpressionForContext("New ObservedSource"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	sink, err := ctx.Evaluate(parseExpressionForContext("New EventSink"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := ctx.DeclareVariable("source", source); err != nil { t.Fatal(err) }
 	if err := ctx.DeclareVariable("sink", sink); err != nil { t.Fatal(err) }
 	if err := ctx.Execute(parseStatementsForContext("sink.Attach(source)")); err != nil { t.Fatal(err) }
 	if err := ctx.Execute(parseStatementsForContext("source.Fire(17)")); err != nil { t.Fatal(err) }
 	last, err := ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
-	if err != nil { t.Fatal(err) }
-	if number, _ := last.Int64(); number != 17 { t.Fatalf("event handler value = %v, want 17", last) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := last.Int64(); number != 17 {
+		t.Fatalf("event handler value = %v, want 17", last)
+	}
 	if err := ctx.Execute(parseStatementsForContext("sink.Detach()")); err != nil { t.Fatal(err) }
 	if err := ctx.Execute(parseStatementsForContext("source.Fire(99)")); err != nil { t.Fatal(err) }
 	last, err = ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
-	if err != nil { t.Fatal(err) }
-	if number, _ := last.Int64(); number != 17 { t.Fatalf("detached event handler value = %v, want 17", last) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := last.Int64(); number != 17 {
+		t.Fatalf("detached event handler value = %v, want 17", last)
+	}
 }
