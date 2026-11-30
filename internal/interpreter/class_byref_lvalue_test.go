@@ -19,12 +19,12 @@ func TestClassByRefWritesBackToPropertyAndArrayElement(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
 				ReturnType: longType,
-				Body: parseStatementsForContext("Value = mValue"),
+				Body:       parseStatementsForContext("Value = mValue"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Value",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("mValue = value"),
+				Body:       parseStatementsForContext("mValue = value"),
 			},
 		},
 	}
@@ -35,7 +35,7 @@ func TestClassByRefWritesBackToPropertyAndArrayElement(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Increment",
 				Parameters: []*ast.Parameter{{Name: "target", Type: longType, Passing: ast.ByRef}},
-				Body: parseStatementsForContext("target = target + 1"),
+				Body:       parseStatementsForContext("target = target + 1"),
 			},
 		},
 	}
@@ -100,7 +100,7 @@ func TestClassMethodParamArrayBindsToVariantArray(t *testing.T) {
 				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "SumThree",
 				Parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true}},
 				ReturnType: longType,
-				Body: parseStatementsForContext("SumThree = values(0) + values(1) + values(2)"),
+				Body:       parseStatementsForContext("SumThree = values(0) + values(1) + values(2)"),
 			},
 		},
 	}
