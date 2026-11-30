@@ -36,7 +36,8 @@ type jumpSignal struct {
 }
 
 type resumeSignal struct {
-	next bool
+	next  bool
+	label string
 }
 
 func (s *jumpSignal) Error() string {
@@ -1315,7 +1316,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		if !c.handlerActive {
 			return fmt.Errorf("%w: Resume used outside an active error handler", ErrUnsupportedStatement)
 		}
-		return &resumeSignal{next: node.Mode == ast.ResumeNextStatement}
+		return &resumeSignal{next: node.Mode == ast.ResumeNextStatement, label: node.Label}
 	case *ast.ExitStatement:
 		return &controlFlowSignal{target: node.Target}
 	default:
@@ -1677,7 +1678,13 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 		}
 		var resume *resumeSignal
 		if errors.As(err, &resume) {
-			if resume.next {
+			if resume.label != "" {
+				target, ok := labels[strings.ToLower(resume.label)]
+				if !ok {
+					return fmt.Errorf("resume label not found: %s", resume.label)
+				}
+				pc = target
+			} else if resume.next {
 				pc = c.resumeIndex + 1
 			} else {
 				pc = c.resumeIndex
