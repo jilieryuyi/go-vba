@@ -1292,21 +1292,15 @@
 
 - 修正 `SetMemberWithArguments`：索引型 `Property Set` 与普通/索引 `Property Let`、普通 `Property Set` 一样统一经过 `invokePropertySetter`。
 - 保证最后一个形参始终绑定对象赋值值，前置 Optional 索引参数按默认表达式或 Missing 规则绑定；缺失必需索引参数与超量参数继续映射 VBA 449/450。
-- 该改动消除索引 Property Set 入口绕过专用绑定器的实现分叉；调用方 ByRef 索引参数写回、命名索引参数及 ParamArray 仍是后续工作。
-- 验收：以 GitHub Actions 对该提交执行 gofmt、`go test ./...`、`go vet ./...`；结果待 CI 回报。
+- 该改动消除索引 Property Set 入口绕过专用绑定器的实现分叉；后续 AST 绑定器已进一步覆盖类实例的命名索引参数与 ByRef 写回。
+- 验收：后续综合 CI run `46527118464` 全部通过。
  
-### P4-15 — 索引 Property Let 命名参数与 ByRef 写回（2026-12-01）
+### P4-15 — 索引 Property Let/Set 命名参数与 ByRef 写回（2026-12-01）
 
 - 新增 AST 驱动的类属性赋值绑定入口，保留索引实参的参数名。
-- 索引 Property Let 支持命名索引参数、位置/命名参数混用、重复/未知参数检查及 Optional 默认值/Missing。
+- 索引 Property Let/Set 支持命名索引参数、位置/命名参数顺序约束、重复/未知参数检查及 Optional 默认值/Missing。
 - ByRef 索引实参通过 `resolveLValue` 获取调用方存储单元，属性过程修改参数后写回原变量。
-- 默认成员赋值路径、ByRef 最终 Value 参数及宿主对象命名索引参数仍待扩展。
-- 验收：GitHub Actions gofmt、`go test ./...`、`go vet ./...` 待执行。
- 
-### P4-15 — 索引 Property Let 命名参数与 ByRef 写回（2026-12-01）
+- Property Let 命名参数和 ByRef 写回回归测试通过；Property Set 共用同一绑定器，但仍需补充专门回归测试。
+- 边界：默认成员赋值路径、ByRef 最终 Value 参数、宿主对象命名索引参数及 ParamArray 仍待扩展。
+- 验收：GitHub Actions run `46527118464`（commit `595eedf`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 
-- 新增 AST 驱动的类属性赋值绑定入口，保留索引实参的参数名。
-- 索引 Property Let 支持命名索引参数、位置/命名参数混用、重复/未知参数检查及 Optional 默认值/Missing。
-- ByRef 索引实参通过 `resolveLValue` 获取调用方存储单元，属性过程修改参数后写回原变量。
-- 默认成员赋值路径、ByRef 最终 Value 参数及宿主对象命名索引参数仍待扩展。
-- 验收：GitHub Actions gofmt、`go test ./...`、`go vet ./...` 待执行。
