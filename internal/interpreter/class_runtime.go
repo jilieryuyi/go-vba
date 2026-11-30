@@ -261,7 +261,11 @@ func (o *classInstance) InvokeMember(name string, arguments []runtime.Variant) (
 		}
 		return o.invoke(procedure, arguments)
 	}
-	return o.readArrayField(name, arrayArgumentIndices(arguments))
+	indices, err := arrayArgumentIndices(arguments)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	return o.readArrayField(name, indices)
 }
 
 func (o *classInstance) LetMember(name string, value runtime.Variant) error {
@@ -312,7 +316,11 @@ func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.
 		_, err := o.invoke(setter, values)
 		return err
 	}
-	return o.writeArrayField(name, arrayArgumentIndices(arguments), value, ast.LetAssignment)
+	indices, err := arrayArgumentIndices(arguments)
+	if err != nil {
+		return err
+	}
+	return o.writeArrayField(name, indices, value, ast.LetAssignment)
 }
 
 func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
@@ -329,7 +337,11 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 		_, err := o.invoke(setter, values)
 		return err
 	}
-	return o.writeArrayField(name, arrayArgumentIndices(arguments), value, ast.SetAssignment)
+	indices, err := arrayArgumentIndices(arguments)
+	if err != nil {
+		return err
+	}
+	return o.writeArrayField(name, indices, value, ast.SetAssignment)
 }
 
 func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []runtime.Variant) (runtime.Variant, error) {
@@ -363,22 +375,28 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 	return o.invokeBound(procedure, arguments)
 }
 
-func arrayArgumentIndices(arguments []runtime.Variant) []int64 {
+func arrayArgumentIndices(arguments []runtime.Variant) ([]int64, error) {
+	if len(arguments) == 0 {
+		return nil, fmt.Errorf("%w: array field access requires at least one subscript", ErrUnsupportedArgument)
+	}
 	indices := make([]int64, len(arguments))
 	for i, argument := range arguments {
 		converted, err := runtime.Convert(argument, runtime.LongKind)
 		if err != nil {
-			return nil
+			return nil, fmt.Errorf("array subscript %d: %w", i+1, err)
 		}
 		indices[i], err = converted.Int64()
 		if err != nil {
-			return nil
+			return nil, fmt.Errorf("array subscript %d: %w", i+1, err)
 		}
 	}
-	return indices
+	return indices, nil
 }
 
 func (o *classInstance) arrayFieldCell(name string) (*variable, error) {
+	if err := o.ensureAlive(); err != nil {
+		return nil, err
+	}
 	if err := o.checkFieldAccess(name); err != nil {
 		return nil, err
 	}
