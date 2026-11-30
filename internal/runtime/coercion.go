@@ -19,6 +19,10 @@ const (
 	ErrNumberOverflow            = 6
 	ErrNumberObjectNotSet        = 91
 	ErrNumberInvalidUseNull      = 94
+	ErrNumberObjectRequired      = 424
+	ErrNumberObjectDoesNotSupport = 438
+	ErrNumberArgumentNotOptional = 449
+	ErrNumberWrongNumberOfArguments = 450
 )
 
 // ErrorFrame describes one active VBA procedure invocation.
@@ -100,6 +104,10 @@ var (
 	ErrInvalidUseNull = errors.New("invalid use of Null")
 	ErrObjectNotSet   = errors.New("object variable or With block variable not set")
 	ErrDivisionByZero = errors.New("division by zero")
+	ErrObjectRequired = errors.New("object required")
+	ErrObjectDoesNotSupportMember = errors.New("object does not support this property or method")
+	ErrArgumentNotOptional = errors.New("argument not optional")
+	ErrWrongNumberOfArguments = errors.New("wrong number of arguments")
 )
 
 // Convert performs an explicit, deterministic subset of VBA Variant coercion.
