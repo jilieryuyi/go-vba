@@ -106,3 +106,29 @@ func TestErrStateIsIsolatedBetweenEvaluationContexts(t *testing.T) {
 		t.Fatalf("second context Err.Number = %d, want 0", number)
 	}
 }
+
+func TestErrCapturesRuntimeErrorNumberAndDescription(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Double(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\nresult = 1 / 0")); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	number, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotNumber, _ := number.Int64()
+	if gotNumber != runtime.ErrNumberDivisionByZero {
+		t.Fatalf("Err.Number = %d, want %d", gotNumber, runtime.ErrNumberDivisionByZero)
+	}
+	description, err := ctx.Evaluate(parseExpressionForContext("Err.Description"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotDescription, _ := description.Text()
+	if gotDescription != "Division by zero" {
+		t.Fatalf("Err.Description = %q, want Division by zero", gotDescription)
+	}
+}
