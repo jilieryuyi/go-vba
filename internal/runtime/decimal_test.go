@@ -56,13 +56,13 @@ func TestDecimalScale28AndTiesToEven(t *testing.T) {
 }
 
 func TestDecimalReducesScaleToFitCoefficient(t *testing.T) {
-	input := decimalRat(t, "123456789012345678901234567890.123456")
+	input := decimalRat(t, "12345678901234567890123456789.123456")
 	got, err := Decimal(input)
 	if err != nil {
 		t.Fatal(err)
 	}
 	actual, _ := got.DecimalValue()
-	if actual.Cmp(decimalRat(t, "123456789012345678901234567890")) != 0 {
+	if actual.Cmp(decimalRat(t, "12345678901234567890123456789")) != 0 {
 		t.Fatalf("large Decimal rounded unexpectedly: %s", actual.RatString())
 	}
 }
