@@ -1191,3 +1191,14 @@
 - 验证：当前 GitHub commit status 与关联 workflow 查询未返回检查项；本轮未执行本地 gofmt、`go test ./...` 或 `go vet ./...`，因此验证状态为待确认。
 - 边界：该函数提供 VBA-facing error conversion API，但尚未自动替换所有 Interpreter 内部错误返回点；上层在更新 Err 状态、返回宿主或对外暴露执行错误时应调用该转换。
 - 下一步：将转换统一接入语句执行错误分派和 Err 状态更新路径，并继续映射数组、属性及事件执行中的具体错误原因。
+
+
+### 2026-12-01 — P4-13 错误映射接入 Execute 统一分派
+- [x] 在 `EvaluationContext.Execute` 的语句错误分派点调用 `MapExecutionError`，使错误处理器、Resume Next 与最终返回值使用一致的 VBA RuntimeError 编号。
+- [x] `recordRuntimeError` 改用同一映射入口，避免 Err.Number 与 Execute 返回错误分类不一致。
+- [x] 未定义过程实际映射为 VBA 35；过程调用深度达到上限实际映射为 VBA 28。
+- [x] 保留已有 RuntimeError 的 Source；若错误没有来源信息才使用 GoVBA 作为来源；标准错误描述由错误目录提供。
+- [x] 新增执行级测试：On Error Resume Next 后读取 Err.Number、未处理错误返回 RuntimeError、过程深度超限的 Err.Number。
+- 代码提交：执行分派 `50c25b660de1e8553e045b4385b18518293348ae`；Err 状态 `eb2eafc5446b2364caf97cc08ab8d4b91a1caa60`；集成测试 `a7417b07abe2ad05a581ba0d07f450b74da1f9ae`；格式修正 `a7463aca927c31a8a4472ba45db94a5edc450548`、`593e2555e1fc9490311e1b3c4c8094a2eb52c872`；来源与描述优先级修正 `56e98ff6a7f2bbe1c40b3512196448312744fa9e`。
+- CI 纠正记录：本轮早期提交触发的 Actions run 因两个测试文件未通过 gofmt 检查而失败，测试与 vet 步骤因此被跳过；不是测试通过。已修正格式并继续触发 CI，最终提交的检查结果待确认。
+- 边界：该接线覆盖 Execute 语句级错误分派与 Err 状态更新，不代表所有宿主回调、类属性调用和事件异步入口都已覆盖；这些入口仍需单独审查。
