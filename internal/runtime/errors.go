@@ -12,6 +12,14 @@ type ErrorDefinition struct {
 	Description string
 }
 
+var (
+	ErrReturnWithoutGoSub    = errors.New("VBA Return without GoSub")
+	ErrOutOfStackSpace       = errors.New("VBA out of stack space")
+	ErrSubFunctionNotDefined = errors.New("VBA Sub or Function not defined")
+	ErrForLoopNotInitialized = errors.New("VBA For loop not initialized")
+	ErrPropertyLetNotDefined = errors.New("VBA Property Let procedure not defined")
+)
+
 // VBAErrorCatalog is the canonical set of common VBA runtime errors.
 var VBAErrorCatalog = map[int]ErrorDefinition{
 	3:   {Number: 3, Name: "ReturnWithoutGoSub", Description: "Return without GoSub"},
