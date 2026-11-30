@@ -330,6 +330,7 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, arguments []procedureArgument) (runtime.Variant, error) {
 	ctx := o.context
 	previousVariables, previousProcedures := ctx.Variables, ctx.procedures
+	previousObject := ctx.currentObject
 	merged := make(map[string]*ast.ProcedureDeclaration, len(previousProcedures)+len(o.class.procedures))
 	for key, item := range previousProcedures {
 		merged[key] = item
@@ -344,8 +345,10 @@ func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, argumen
 	}
 	merged[normalizeIdentifier(procedure.Name)] = procedure
 	ctx.Variables, ctx.procedures = o.fields, merged
+	ctx.currentObject = runtime.ObjectValue(o)
 	result, err := ctx.invokeProcedure(procedure.Name, arguments)
 	ctx.Variables, ctx.procedures = previousVariables, previousProcedures
+	ctx.currentObject = previousObject
 	return result, err
 }
 
