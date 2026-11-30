@@ -223,7 +223,6 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 	}
 }
 
-
 func (c *EvaluationContext) executeSelect(statement *ast.SelectStatement) error {
 	if statement == nil {
 		return ErrUnsupportedStatement

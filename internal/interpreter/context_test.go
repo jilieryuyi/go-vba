@@ -135,7 +135,6 @@ func TestEvaluationContextExecutesNestedBlocks(t *testing.T) {
 	}
 }
 
-
 func parseStatementsForContext(source string) []ast.Statement {
 	tokens, diagnostics := lexer.New(source).Scan()
 	if len(diagnostics) != 0 {
