@@ -404,9 +404,12 @@ func (c *EvaluationContext) ExecuteModule(moduleName string, statements []ast.St
 		return fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
 	}
 	previousVariables, previousOptions := c.Variables, c.Options
+	previousModule := c.currentModule
 	c.Variables, c.Options = moduleState.variables, moduleState.options
+	c.currentModule = moduleState
 	defer func() {
 		c.Variables, c.Options = previousVariables, previousOptions
+		c.currentModule = previousModule
 	}()
 	return c.Execute(statements)
 }
@@ -524,13 +527,23 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 		if c.ambiguousProcedures[procedureKey] {
 			return runtime.Variant{}, fmt.Errorf("%w: %s", ErrAmbiguousProcedure, identifier.Name)
 		}
-		var exists bool
-		procedure, exists = c.procedures[procedureKey]
-		if !exists {
+		owner := c.procedureModules[procedureKey]
+		if c.currentModule != nil {
+			if local := c.currentModule.procedures[procedureKey]; local != nil {
+				procedure, owner = local, c.currentModule
+			}
+		}
+		if procedure == nil {
+			if c.ambiguousProcedures[procedureKey] {
+				return runtime.Variant{}, fmt.Errorf("%w: %s", ErrAmbiguousProcedure, identifier.Name)
+			}
+			procedure = c.procedures[procedureKey]
+			owner = c.procedureModules[procedureKey]
+		}
+		if procedure == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownProcedure, identifier.Name)
 		}
-		if owner := c.procedureModules[procedureKey]; owner != nil &&
-			semantic.EffectiveAccess(owner.module.Kind, procedure) == ast.PrivateAccess && c.currentModule != owner {
+		if owner != nil && semantic.EffectiveAccess(owner.module.Kind, procedure) == ast.PrivateAccess && c.currentModule != owner {
 			return runtime.Variant{}, fmt.Errorf("%w: %s", ErrMemberNotAccessible, procedure.Name)
 		}
 	}
@@ -688,13 +701,42 @@ func isVariantParameter(parameter *ast.Parameter) bool {
 }
 
 func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureArgument) (runtime.Variant, error) {
-	procedureKey := normalizeIdentifier(name)
-	procedure, ok := c.procedures[procedureKey]
-	if !ok {
+	key := normalizeIdentifier(name)
+	if c.ambiguousProcedures[key] {
+		if c.currentModule != nil {
+			if local := c.currentModule.procedures[key]; local != nil {
+				return c.invokeProcedureDeclaration(local, c.currentModule, arguments)
+			}
+		}
+		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrAmbiguousProcedure, name)
+	}
+	procedure := c.procedures[key]
+	moduleState := c.procedureModules[key]
+	if c.currentModule != nil {
+		if local := c.currentModule.procedures[key]; local != nil {
+			procedure, moduleState = local, c.currentModule
+		}
+	}
+	if procedure == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownProcedure, name)
 	}
+	if moduleState != nil && semantic.EffectiveAccess(moduleState.module.Kind, procedure) == ast.PrivateAccess && c.currentModule != moduleState {
+		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrMemberNotAccessible, procedure.Name)
+	}
+	if object, err := c.currentObject.Object(); err == nil {
+		if instance, ok := object.(*classInstance); ok &&
+			instance.findProcedure(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure) == procedure {
+			moduleState = nil
+		}
+	}
+	return c.invokeProcedureDeclaration(procedure, moduleState, arguments)
+}
+
+func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureDeclaration, moduleState *moduleRuntime, arguments []procedureArgument) (runtime.Variant, error) {
+	if procedure == nil {
+		return runtime.Variant{}, ErrUnknownProcedure
+	}
 	parentEnvironment := c.Variables
-	moduleState := c.procedureModules[procedureKey]
 	if moduleState != nil {
 		parentEnvironment = moduleState.variables
 	}
@@ -779,10 +821,12 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 	}
 
 	previousVariables, previousOptions := c.Variables, c.Options
+	previousModule := c.currentModule
 	previousResumeNext, previousErrorLabel := c.resumeNext, c.errorLabel
 	previousHandlerActive, previousResumeIndex := c.handlerActive, c.resumeIndex
 	previousDepth := c.executeDepth
 	c.Variables = frame
+	c.currentModule = moduleState
 	if moduleState != nil {
 		c.Options = moduleState.options
 	}
@@ -792,6 +836,7 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 	err := c.Execute(procedure.Body)
 	c.callDepth--
 	c.Variables, c.Options = previousVariables, previousOptions
+	c.currentModule = previousModule
 	c.resumeNext, c.errorLabel = previousResumeNext, previousErrorLabel
 	c.handlerActive, c.resumeIndex = previousHandlerActive, previousResumeIndex
 	c.executeDepth = previousDepth
