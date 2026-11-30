@@ -77,7 +77,6 @@ func TestClassMethodByRefAndOptionalDefaultArguments(t *testing.T) {
 	}
 }
 
-
 func TestClassMethodArgumentFailuresMapToVBAErrors(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	classModule := &ast.Module{
