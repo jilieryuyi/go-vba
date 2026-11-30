@@ -3,7 +3,6 @@ package runtime
 import (
 	"math/big"
 	"strings"
-	"time"
 )
 
 // ComparisonOperator identifies a VBA relational operator.
@@ -38,7 +37,6 @@ func CompareValues(left, right Variant, op ComparisonOperator, mode CompareMode)
 	}
 
 	var ordering int
-	var err error
 	if left.kind == StringKind && right.kind == StringKind {
 		a, b := left.text, right.text
 		if mode == CompareText {
@@ -153,6 +151,3 @@ func EvalBinary(op BinaryOperator, left, right Variant, mode CompareMode) (Varia
 		return Variant{}, ErrTypeMismatch
 	}
 }
-
-// Keep time imported in this file's API documentation examples type-safe.
-var _ time.Time
