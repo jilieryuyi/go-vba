@@ -76,3 +76,48 @@ func TestClassMethodByRefAndOptionalDefaultArguments(t *testing.T) {
 		t.Fatalf("named class member argument result = %v, want 8", named)
 	}
 }
+
+
+func TestClassMethodArgumentFailuresMapToVBAErrors(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "ArgumentErrors",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Accept",
+				Parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	object, err := ctx.Evaluate(parseExpressionForContext("New ArgumentErrors"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("target", object); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		expression string
+		number     int
+	}{
+		{"target.Accept()", runtime.ErrNumberArgumentNotOptional},
+		{"target.Accept(1, 2)", runtime.ErrNumberWrongNumberOfArguments},
+		{"target.Accept(other:=1)", runtime.ErrNumberNamedArgumentNotFound},
+	}
+	for _, tc := range cases {
+		t.Run(tc.expression, func(t *testing.T) {
+			_, callErr := ctx.Evaluate(parseExpressionForContext(tc.expression))
+			if callErr == nil {
+				t.Fatal("expected argument binding error")
+			}
+			if got := runtime.MapError(callErr).Number; got != tc.number {
+				t.Fatalf("VBA error number = %d, want %d; error: %v", got, tc.number, callErr)
+			}
+		})
+	}
+}
