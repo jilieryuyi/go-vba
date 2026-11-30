@@ -193,7 +193,6 @@ func TestErrRaiseHelpMetadataAndReadOnlyLastDllError(t *testing.T) {
 	}
 }
 
-
 func TestErrStateUsesHostErrorAdapter(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	cause := errors.New("backing document is locked")
