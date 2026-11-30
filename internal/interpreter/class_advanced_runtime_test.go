@@ -165,13 +165,12 @@ func TestClassRaiseEventDispatchesToSubscribers(t *testing.T) {
 	}
 }
 
-
 func TestClassDefaultMemberAssignmentPreservesNamedByRefArguments(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	classModule := &ast.Module{
-		Name: "NamedDefaultMember",
-		Kind: ast.ClassModule,
+		Name:       "NamedDefaultMember",
+		Kind:       ast.ClassModule,
 		Attributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
