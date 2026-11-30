@@ -21,20 +21,25 @@ type controlFlowSignal struct {
 	target ast.ExitTarget
 }
 
-type jumpSignal struct { label string }
-type resumeSignal struct { next bool }
+type jumpSignal struct {
+	label string
+}
+
+type resumeSignal struct {
+	next bool
+}
 
 func (s *controlFlowSignal) Error() string {
 	return fmt.Sprintf("VBA control flow exit: %d", s.target)
 }
 
 type EvaluationContext struct {
-	Options semantic.ModuleOptions
-	Variables *Environment
-	resumeNext bool
-	errorLabel string
+	Options       semantic.ModuleOptions
+	Variables     *Environment
+	resumeNext    bool
+	errorLabel    string
 	handlerActive bool
-	resumeIndex int
+	resumeIndex   int
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
