@@ -97,3 +97,36 @@ func TestResolveTypeReferenceRejectsAmbiguousAndNonTypeNames(t *testing.T) {
 		t.Fatalf("unknown type error = %v, want ErrUnknownType", err)
 	}
 }
+
+func TestAnalyzeProjectSemanticsReportsUnknownTypeWithoutOptionExplicit(t *testing.T) {
+	model, _ := project.New("Consumer")
+	unknown := &ast.TypeReference{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Name:     "MissingRecord",
+	}
+	_, err := model.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "value", Type: unknown},
+			}},
+		},
+	}, "Main.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.Diagnostics) != 1 {
+		t.Fatalf("diagnostics = %#v, want one type diagnostic", analysis.Diagnostics)
+	}
+	diagnostic := analysis.Diagnostics[0]
+	if diagnostic.Code != "SEM014" {
+		t.Fatalf("diagnostic code = %q, want SEM014", diagnostic.Code)
+	}
+	if diagnostic.Span != unknown.GetSpan() {
+		t.Fatalf("diagnostic span = %#v, want type reference span %#v", diagnostic.Span, unknown.GetSpan())
+	}
+}
