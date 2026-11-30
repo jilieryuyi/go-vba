@@ -1732,6 +1732,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			continue
 		}
 		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.callStack)
+		err = MapExecutionError(err)
 		c.recordRuntimeError(err)
 		if c.resumeNext {
 			pc++
