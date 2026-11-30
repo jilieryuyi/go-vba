@@ -54,3 +54,87 @@ func TestClassModuleIndexedPropertyLetAndGet(t *testing.T) {
 		t.Fatalf("box.Item(2) = %d, want 73", number)
 	}
 }
+
+
+func TestClassIndexedReadOnlyPropertyAssignmentMapsTo451(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "IndexedReadOnly",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body:       parseStatementsForContext("Item = 10"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	item, err := ctx.Evaluate(parseExpressionForContext("New IndexedReadOnly"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", item); err != nil {
+		t.Fatal(err)
+	}
+	err = ctx.Execute(parseStatementsForContext("item.Item(1) = 20"))
+	if got := runtime.MapError(err).Number; got != 451 {
+		t.Fatalf("indexed read-only assignment error = %d, want 451; err=%v", got, err)
+	}
+}
+
+func TestClassIndexedPropertyLetArgumentFailuresMapToVBAErrors(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "IndexedArgumentErrors",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: longType,
+				Body:       parseStatementsForContext("Item = 0"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyLetProcedure,
+				Name:       "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "value", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	item, err := ctx.Evaluate(parseExpressionForContext("New IndexedArgumentErrors"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", item); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		statement string
+		want      int
+	}{
+		{"item.Item = 5", runtime.ErrNumberArgumentNotOptional},
+		{"item.Item(1, 2, 3) = 5", runtime.ErrNumberWrongNumberOfArguments},
+	}
+	for _, tc := range cases {
+		t.Run(tc.statement, func(t *testing.T) {
+			err := ctx.Execute(parseStatementsForContext(tc.statement))
+			if got := runtime.MapError(err).Number; got != tc.want {
+				t.Fatalf("VBA error number = %d, want %d; err=%v", got, tc.want, err)
+			}
+		})
+	}
+}
