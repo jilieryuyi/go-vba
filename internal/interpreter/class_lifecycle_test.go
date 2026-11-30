@@ -26,10 +26,10 @@ func TestClassInitializeAndTerminateLifecycle(t *testing.T) {
 				Body: parseStatementsForContext("mState = 2"),
 			},
 			&ast.ProcedureDeclaration{
-				Kind: ast.PropertyGetProcedure,
-				Name: "State",
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "State",
 				ReturnType: &ast.TypeReference{Name: "Long"},
-				Body: parseStatementsForContext("State = mState"),
+				Body:       parseStatementsForContext("State = mState"),
 			},
 		},
 	}
