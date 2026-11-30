@@ -68,3 +68,41 @@ Erase values
 		t.Fatalf("fixed array value after Erase = %v, want 0", value)
 	}
 }
+
+func TestArrayElementAssignmentUsesDeclaredTypeAndLetSetRules(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	source := `
+Dim numbers(0 To 1) As Long
+numbers(0) = "7"
+Dim values()
+ReDim values(0 To 0)
+`
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatal(err)
+	}
+	number, err := ctx.Evaluate(parseExpressionForContext("numbers(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, _ := number.Int64(); value != 7 {
+		t.Fatalf("typed array element = %v, want Long 7", number)
+	}
+
+	objectValue := runtime.ObjectValue(&struct{ ID int }{ID: 1})
+	if err := ctx.DeclareVariable("objectValue", objectValue); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Let values(0) = objectValue")); err == nil {
+		t.Fatal("Let assignment must reject an object reference in an array element")
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set values(0) = objectValue")); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := ctx.Evaluate(parseExpressionForContext("values(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Kind() != runtime.ObjectKind {
+		t.Fatalf("array element kind = %s, want Object", stored.Kind())
+	}
+}
