@@ -12,6 +12,9 @@ import (
 )
 
 const (
+	ErrNumberApplicationDefined = 5
+	ErrNumberSubscriptOutOfRange = 9
+	ErrNumberDivisionByZero = 11
 	ErrNumberTypeMismatch   = 13
 	ErrNumberOverflow       = 6
 	ErrNumberObjectNotSet   = 91
@@ -96,6 +99,7 @@ var (
 	ErrOverflow       = errors.New("overflow")
 	ErrInvalidUseNull = errors.New("invalid use of Null")
 	ErrObjectNotSet   = errors.New("object variable or With block variable not set")
+	ErrDivisionByZero = errors.New("division by zero")
 )
 
 // Convert performs an explicit, deterministic subset of VBA Variant coercion.
