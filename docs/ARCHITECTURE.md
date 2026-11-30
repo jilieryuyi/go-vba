@@ -404,10 +404,17 @@ Err 运行时对象现提供五个可写属性：`Number`、`Description`、`Sou
 
 ## 35. VBA 错误目录与宿主错误适配
 
-`internal/runtime/errors.go` 提供常见 VBA 错误编号目录、`ErrorDefinitionFor` 查询和 `MapError` 统一转换入口。当前目录覆盖应用程序/对象定义错误（5）、溢出（6）、下标越界（9）、除零（11）、类型不匹配（13）、对象未设置（91）和 Null 使用错误（94）。
+`internal/runtime/errors.go` 提供常见 VBA 错误编号目录、`ErrorDefinitionFor` 查询和 `MapError` 统一转换入口。当前目录覆盖应用程序/对象定义错误（5）、溢出（6）、下标越界（9）、除零（11）、类型不匹配（13）、对象未设置（91）、Null 使用错误（94）、对象必需（424）、对象不支持目标属性/方法（438）、参数非可选（449）及参数数量错误/无效属性赋值（450）。新增类别通过 sentinel cause 分类，调用方可使用 errors.Is 判断，不依赖错误文本。
 
-宿主通过 `runtime.NewHostError` 或 `runtime.HostError` 传入错误编号、描述、Source、帮助文件、帮助上下文和底层 Cause。非零编号及显式描述优先保留；编号为零时根据 Cause 分类。转换结果为 RuntimeError，Cause 仍可通过 `errors.Is` / `errors.As` 访问。该协议不依赖具体 Office 内核类型，适配层可以在宿主模块中完成映射。
+宿主通过 `runtime.NewHostError` 或 `runtime.HostError` 传入错误编号、描述、Source、帮助文件、帮助上下文和底层 Cause。宿主显式编号及描述优先于 Cause 中嵌套的 RuntimeError；宿主编号为零时继承嵌套 RuntimeError 的编号/描述，并合并宿主提供的 Source、HelpFile 和 HelpContext。转换结果为 RuntimeError，底层 Cause 仍可通过 `errors.Is` / `errors.As` 访问。MapError 会复制 CallStack，避免调用方修改映射结果时污染原始错误。该协议不依赖具体 Office 内核类型，适配层可以在宿主模块中完成映射。
 
 解释器的 Err 状态记录统一调用 `runtime.MapError`，不再自行维护一份局部分类规则。除零错误使用独立 Cause，避免误归类为溢出。
 
 目录是当前已实现错误的基础集合，不是 Microsoft VBA 全部错误编号的完整清单；未知错误仍回退到 5。具体宿主错误编号和描述应由宿主适配层明确提供。
+
+
+### P4-10 错误映射优先级与错误目录扩展
+
+错误归一化遵循以下优先级：最外层 HostError 的非零 VBA 编号和显式描述具有权威性，即使其 Cause 内部已经包含 RuntimeError；若 HostError.Number 为零，则优先继承嵌套 RuntimeError 的编号、描述和执行上下文，再用宿主提供的 Source/帮助元数据补充。没有嵌套 RuntimeError 时才根据 Cause sentinel 分类。这样可以避免宿主对象模型已经判定为“对象必需”（424），却因内部 Go/VBA 转换错误而被错误降级为“类型不匹配”（13）。
+
+新增错误目录编号 424、438、449、450，并为每类建立独立 sentinel。错误目录登记与解释器调用点接线是两件事：只有调用点实际返回对应 sentinel 或 HostError 时，才会产生相应 VBA 编号；不能仅凭目录存在就推断所有对象/参数错误均已完成映射。450 的含义需结合触发场景区分参数数量错误与无效属性赋值。
