@@ -84,8 +84,8 @@ func TestClassMethodArgumentFailuresMapToVBAErrors(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
-				Kind: ast.SubProcedure,
-				Name: "Accept",
+				Kind:       ast.SubProcedure,
+				Name:       "Accept",
 				Parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal}},
 			},
 		},
