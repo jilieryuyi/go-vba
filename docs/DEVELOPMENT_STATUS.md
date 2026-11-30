@@ -1125,3 +1125,12 @@
 - 最终代码/测试提交：`b2b7d089f9017a46c7960746523e96e2d59021e8`。
 - GitHub Actions run `46439753703`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
 - 中间迭代发现并修复两类问题：classDefinition 的模块名来自 module.Name；调用栈测试改用明确的 `Procedure()` 调用语法，避免把无括号标识符表达式误判为过程调用。
+
+
+### 2026-11-30 — P4-09 VBA 错误目录与宿主错误适配
+- 新增 `internal/runtime/errors.go`：VBAErrorCatalog、ErrorDefinitionFor、MapError、ErrorSummary。
+- 新增 HostError 与 NewHostError，宿主可传递 Number、Description、Source、HelpFile、HelpContext 和 Cause；非零编号优先保留，零编号按 Cause 分类。
+- EvaluationContext.recordRuntimeError 统一使用 runtime.MapError，移除重复的局部错误分类逻辑。
+- 除零错误使用独立 ErrDivisionByZero Cause，不再借用溢出错误标记。
+- 新增常见错误分类、宿主元数据保留、errors.Is Cause 链和 Err 属性状态集成测试。
+- 中间提交曾遇到格式检查失败，已按 CI 日志修正，最终提交待验收。
