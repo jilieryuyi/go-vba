@@ -436,7 +436,7 @@ func TestUnparenthesizedSubCallsExecuteAndForwardByRef(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := ctx.Variables.Get("value")
-	if n, _ := got.Int64(); n != 12 {
-		t.Fatalf("value = %d, want 12", n)
+	if n, _ := got.Float64(); n != 12 {
+		t.Fatalf("value = %v, want 12", n)
 	}
 }
