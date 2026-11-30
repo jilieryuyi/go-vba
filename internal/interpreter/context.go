@@ -9,6 +9,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 var ErrUnsupportedStatement = errors.New("unsupported VBA statement")
@@ -215,8 +216,126 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			}
 		}
 		return c.Execute(node.ElseBody)
+	case *ast.SelectStatement:
+		return c.executeSelect(node)
 	default:
 		return fmt.Errorf("%w: %T", ErrUnsupportedStatement, statement)
+	}
+}
+
+
+func (c *EvaluationContext) executeSelect(statement *ast.SelectStatement) error {
+	if statement == nil {
+		return ErrUnsupportedStatement
+	}
+	selector, err := c.Evaluate(statement.Expression)
+	if err != nil {
+		return err
+	}
+	compareMode, err := runtimeCompareMode(c.Options.Compare)
+	if err != nil {
+		return err
+	}
+	var elseBody []ast.Statement
+	for _, clause := range statement.Cases {
+		if clause == nil {
+			continue
+		}
+		if clause.IsElse {
+			elseBody = clause.Body
+			continue
+		}
+		for _, testExpression := range clause.Tests {
+			test, ok := testExpression.(*ast.CaseTestExpression)
+			if !ok || test == nil {
+				return fmt.Errorf("%w: Case test %T", ErrUnsupportedExpression, testExpression)
+			}
+			matched, matchErr := c.matchCaseTest(selector, test, compareMode)
+			if matchErr != nil {
+				return matchErr
+			}
+			if matched {
+				return c.Execute(clause.Body)
+			}
+		}
+	}
+	return c.Execute(elseBody)
+}
+
+func (c *EvaluationContext) matchCaseTest(selector runtime.Variant, test *ast.CaseTestExpression, mode runtime.CompareMode) (bool, error) {
+	value, err := c.Evaluate(test.Value)
+	if err != nil {
+		return false, err
+	}
+	var result runtime.Variant
+	switch test.Kind {
+	case ast.CaseValue:
+		result, err = runtime.CompareValues(selector, value, runtime.CompareEqual, mode)
+	case ast.CaseComparison:
+		operator, mapErr := caseComparisonOperator(test.Operator.Kind)
+		if mapErr != nil {
+			return false, mapErr
+		}
+		result, err = runtime.CompareValues(selector, value, operator, mode)
+	case ast.CaseRange:
+		upper, upperErr := c.Evaluate(test.Upper)
+		if upperErr != nil {
+			return false, upperErr
+		}
+		lowerMatch, lowerErr := runtime.CompareValues(selector, value, runtime.CompareGreaterEqual, mode)
+		if lowerErr != nil {
+			return false, lowerErr
+		}
+		upperMatch, upperErr := runtime.CompareValues(selector, upper, runtime.CompareLessEqual, mode)
+		if upperErr != nil {
+			return false, upperErr
+		}
+		lowerBool, lowerErr := runtime.CBool(lowerMatch)
+		if lowerErr != nil {
+			return false, lowerErr
+		}
+		upperBool, upperErr := runtime.CBool(upperMatch)
+		if upperErr != nil {
+			return false, upperErr
+		}
+		lowerOK, lowerErr := lowerBool.Bool()
+		if lowerErr != nil {
+			return false, lowerErr
+		}
+		upperOK, upperErr := upperBool.Bool()
+		if upperErr != nil {
+			return false, upperErr
+		}
+		return lowerOK && upperOK, nil
+	default:
+		return false, fmt.Errorf("%w: Case test kind %d", ErrUnsupportedExpression, test.Kind)
+	}
+	if err != nil {
+		return false, err
+	}
+	boolean, err := runtime.CBool(result)
+	if err != nil {
+		return false, err
+	}
+	return boolean.Bool()
+}
+
+func caseComparisonOperator(kind token.Kind) (runtime.ComparisonOperator, error) {
+	switch kind {
+	case token.Equal:
+		return runtime.CompareEqual, nil
+	case token.NotEqual:
+		return runtime.CompareNotEqual, nil
+	case token.Less:
+		return runtime.CompareLess, nil
+	case token.LessEqual:
+		return runtime.CompareLessEqual, nil
+	case token.Greater:
+		return runtime.CompareGreater, nil
+	case token.GreaterEqual:
+		return runtime.CompareGreaterEqual, nil
+	default:
+		return 0, fmt.Errorf("%w: Case comparison operator %d", ErrUnsupportedExpression, kind)
 	}
 }
 

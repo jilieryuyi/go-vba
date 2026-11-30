@@ -721,3 +721,12 @@
 - 测试：覆盖首个命中分支、Else 分支、无 Else、条件错误传播、数值条件转换及嵌套 If。
 - 边界：当前实现块级 If AST 执行；单行 If 语法是否映射到同一 AST 由 Parser 集成测试继续确认。Exit、GoTo、过程级控制流信号尚未实现。
 - 验证：最终代码提交 `c42f565edcc6b2898fb837a6f22578e9d927cfa7` 对应 Actions run `46366510554`，gofmt、`go test ./...`、`go vet ./...` 全部通过。中间提交 `df144e1` 因测试文件未 gofmt 失败；`1318862` 修复格式后，测试暴露测试夹具引用未声明标识符；后续修正测试赋值后通过。
+
+
+### 2026-11-30 — P4-03 Select Case 执行首版
+- 接入 `ast.SelectStatement`，Selector 只求值一次，按 Case 子句顺序匹配，命中后仅执行首个匹配子句。
+- 支持 `Case value[, value...]`、`Case lower To upper`（含上下界）、`Case Is <op> value` 和 `Case Else`。
+- 字符串比较遵循模块 `Option Compare Binary/Text`；Database 比较继续明确报错，不降级为 Binary。
+- Case 表达式、范围端点、Selector 的错误均向上传播；嵌套 Select 可递归执行。
+- 测试覆盖值匹配、范围匹配、Is 比较、Text 比较、首个命中子句、Case Else、错误传播和嵌套 Select。
+- 边界：Case 逻辑运算与 VBA 比较规则由现有 Runtime 比较原语提供；Option Compare Database 需要宿主排序规则提供者。Exit Select（VBA 本身无该语句）不实现；循环与过程级控制流仍待实现。

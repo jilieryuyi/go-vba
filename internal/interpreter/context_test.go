@@ -135,6 +135,122 @@ func TestEvaluationContextExecutesNestedBlocks(t *testing.T) {
 	}
 }
 
+
+func parseStatementsForContext(source string) []ast.Statement {
+	tokens, diagnostics := lexer.New(source).Scan()
+	if len(diagnostics) != 0 {
+		panic(diagnostics)
+	}
+	statements, diagnostics := parser.New(tokens).ParseStatements()
+	if len(diagnostics) != 0 {
+		panic(diagnostics)
+	}
+	return statements
+}
+
+func TestSelectStatementMatchesValuesAndCaseElse(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("score", runtime.Long(2)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("result", runtime.String("")); err != nil {
+		t.Fatal(err)
+	}
+	statements := parseStatementsForContext("Select Case score\nCase 1, 2\n result = \"low\"\nCase Else\n result = \"other\"\nEnd Select")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("result")
+	if got.Text() != "low" {
+		t.Fatalf("result = %q, want low", got.Text())
+	}
+}
+
+func TestSelectStatementMatchesInclusiveRange(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("score", runtime.Long(90))
+	_ = ctx.DeclareVariable("result", runtime.String(""))
+	statements := parseStatementsForContext("Select Case score\nCase 90 To 100\n result = \"high\"\nCase Else\n result = \"other\"\nEnd Select")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("result")
+	if got.Text() != "high" {
+		t.Fatalf("result = %q, want high", got.Text())
+	}
+}
+
+func TestSelectStatementMatchesIsComparison(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("score", runtime.Long(75))
+	_ = ctx.DeclareVariable("result", runtime.String(""))
+	statements := parseStatementsForContext("Select Case score\nCase Is >= 60\n result = \"pass\"\nCase Else\n result = \"fail\"\nEnd Select")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("result")
+	if got.Text() != "pass" {
+		t.Fatalf("result = %q, want pass", got.Text())
+	}
+}
+
+func TestSelectStatementUsesOptionCompareText(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Compare: semantic.CompareText, Explicit: true})
+	_ = ctx.DeclareVariable("choice", runtime.String("ALPHA"))
+	_ = ctx.DeclareVariable("result", runtime.Long(0))
+	statements := parseStatementsForContext("Select Case choice\nCase \"alpha\"\n result = 1\nEnd Select")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("result")
+	if value, _ := got.Int64(); value != 1 {
+		t.Fatalf("result = %v, want 1", got)
+	}
+}
+
+func TestSelectStatementStopsAfterFirstMatchingClause(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("choice", runtime.Long(1))
+	_ = ctx.DeclareVariable("result", runtime.Long(0))
+	statements := parseStatementsForContext("Select Case choice\nCase 1\n result = 10\nCase 1\n result = 20\nEnd Select")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("result")
+	if value, _ := got.Int64(); value != 10 {
+		t.Fatalf("result = %v, want 10", value)
+	}
+}
+
+func TestSelectStatementPropagatesSelectorAndTestErrors(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	statements := parseStatementsForContext("Select Case missing\nCase 1\nEnd Select")
+	if err := ctx.Execute(statements); !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("selector error = %v, want unknown identifier", err)
+	}
+	ctx = NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("choice", runtime.Long(1))
+	statements = parseStatementsForContext("Select Case choice\nCase missing\nEnd Select")
+	if err := ctx.Execute(statements); !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("case test error = %v, want unknown identifier", err)
+	}
+}
+
+func TestSelectStatementExecutesNestedSelect(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("outerValue", runtime.Long(1))
+	_ = ctx.DeclareVariable("innerValue", runtime.Long(2))
+	_ = ctx.DeclareVariable("result", runtime.Long(0))
+	statements := parseStatementsForContext("Select Case outerValue\nCase 1\n Select Case innerValue\n Case 2\n result = 42\n End Select\nEnd Select")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("result")
+	if value, _ := got.Int64(); value != 42 {
+		t.Fatalf("result = %v, want 42", value)
+	}
+}
+
 func TestIfStatementExecutesFirstMatchingBranch(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for _, name := range []string{"result", "hits"} {
