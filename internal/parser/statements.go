@@ -83,6 +83,10 @@ func (p *Parser) parseStatement() ast.Statement {
 			return p.parseWithStatement()
 		case "let", "set":
 			return p.parseAssignmentStatement()
+		case "on":
+			return p.parseOnErrorStatement()
+		case "resume":
+			return p.parseResumeStatement()
 		case "goto":
 			return p.parseGoToStatement()
 		case "raiseevent":
@@ -442,6 +446,43 @@ func eventExpressionName(expr ast.Expression) (string, bool) {
 	default:
 		return "", false
 	}
+}
+
+func (p *Parser) parseOnErrorStatement() ast.Statement {
+	start := p.advance()
+	if !p.matchKeyword("error") {
+		p.errorAt(p.peek(), diagPAR142, "expected Error after On")
+		return nil
+	}
+	if p.matchKeyword("resume") {
+		if !p.matchKeyword("next") {
+			p.errorAt(p.peek(), diagPAR143, "expected Next after On Error Resume")
+			return nil
+		}
+		end := p.tokens[p.current-1].Span.End
+		return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}, Mode: ast.OnErrorResumeNext}
+	}
+	if !p.matchKeyword("goto") {
+		p.errorAt(p.peek(), diagPAR144, "expected GoTo or Resume Next after On Error")
+		return nil
+	}
+	target := p.peek()
+	if target.Kind != token.IntegerLiteral || target.Lexeme != "0" {
+		p.errorAt(target, diagPAR145, "this interpreter version supports only On Error GoTo 0 and Resume Next")
+		return nil
+	}
+	p.advance()
+	return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.Span.End}}, Mode: ast.OnErrorDisable}
+}
+
+func (p *Parser) parseResumeStatement() ast.Statement {
+	start := p.advance()
+	if !p.matchKeyword("next") {
+		p.errorAt(p.peek(), diagPAR146, "only Resume Next is currently supported")
+		return nil
+	}
+	end := p.tokens[p.current-1].Span.End
+	return &ast.ResumeStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}, Mode: ast.ResumeNextStatement}
 }
 
 func (p *Parser) parseGoToStatement() ast.Statement {
