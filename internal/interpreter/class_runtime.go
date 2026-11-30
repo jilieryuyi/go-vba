@@ -281,10 +281,23 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
 	}
+	if o.findProcedure(name, ast.PropertyGetProcedure) != nil && !o.hasDeclaredField(name) {
+		return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name)
+	}
 	if err := o.checkFieldAccess(name); err != nil {
 		return err
 	}
 	return o.fields.Assign(name, value, ast.LetAssignment)
+}
+
+func (o *classInstance) hasDeclaredField(name string) bool {
+	key := normalizeIdentifier(name)
+	for _, field := range o.class.fields {
+		if field != nil && normalizeIdentifier(field.Name) == key {
+			return true
+		}
+	}
+	return false
 }
 
 func (o *classInstance) SetMember(name string, value runtime.Variant) error {
@@ -317,6 +330,9 @@ func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.
 		values = append(values, value)
 		_, err := o.invoke(setter, values)
 		return err
+	}
+	if o.findProcedure(name, ast.PropertyGetProcedure) != nil && !o.hasDeclaredField(name) {
+		return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name)
 	}
 	indices, err := arrayArgumentIndices(arguments)
 	if err != nil {
