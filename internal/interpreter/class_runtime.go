@@ -271,14 +271,19 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 	arguments := make([]procedureArgument, len(parameters))
 	assigned := make([]bool, len(parameters))
 	required := 0
+	paramArrayIndex := -1
 	nextPosition := 0
 	seenNamed := false
-	for _, parameter := range parameters {
+	for i, parameter := range parameters {
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: nil class member parameter", ErrUnsupportedArgument)
 		}
 		if parameter.ParamArray {
-			return runtime.Variant{}, fmt.Errorf("%w: ParamArray in class members is not yet supported", ErrUnsupportedArgument)
+			if paramArrayIndex >= 0 || i != len(parameters)-1 || parameter.Optional || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
+				return runtime.Variant{}, fmt.Errorf("%w: ParamArray must be the final ByVal Variant parameter", ErrUnsupportedArgument)
+			}
+			paramArrayIndex = i
+			continue
 		}
 		if parameter.Optional {
 			if parameter.Default == nil && !isVariantParameter(parameter) {
@@ -288,9 +293,10 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 			required++
 		}
 	}
-	if len(call.Arguments) < required || len(call.Arguments) > len(parameters) {
-		return runtime.Variant{}, fmt.Errorf("%w: %s expects at least %d and at most %d arguments, got %d", ErrUnsupportedArgument, name, required, len(parameters), len(call.Arguments))
+	if len(call.Arguments) < required || (paramArrayIndex < 0 && len(call.Arguments) > len(parameters)) {
+		return runtime.Variant{}, fmt.Errorf("%w: %s expects at least %d arguments, got %d", ErrUnsupportedArgument, name, required, len(call.Arguments))
 	}
+	paramArrayValues := make([]runtime.Variant, 0)
 	for i, argument := range call.Arguments {
 		if argument == nil || argument.Value == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: missing class member argument at position %d", ErrUnsupportedArgument, i+1)
@@ -307,12 +313,23 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 			if position < 0 {
 				return runtime.Variant{}, fmt.Errorf("%w: unknown named class member argument %q", ErrUnsupportedArgument, argument.Name)
 			}
+			if position == paramArrayIndex {
+				return runtime.Variant{}, fmt.Errorf("%w: ParamArray cannot be supplied by name", ErrUnsupportedArgument)
+			}
 		} else {
 			if seenNamed {
 				return runtime.Variant{}, fmt.Errorf("%w: positional argument follows named class member argument", ErrUnsupportedArgument)
 			}
 			for nextPosition < len(parameters) && assigned[nextPosition] {
 				nextPosition++
+			}
+			if paramArrayIndex >= 0 && nextPosition >= paramArrayIndex {
+				value, err := caller.Evaluate(argument.Value)
+				if err != nil {
+					return runtime.Variant{}, err
+				}
+				paramArrayValues = append(paramArrayValues, value)
+				continue
 			}
 			position = nextPosition
 			nextPosition++
@@ -344,6 +361,10 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 			return runtime.Variant{}, fmt.Errorf("%w: invalid class member parameter mode", ErrUnsupportedArgument)
 		}
 		assigned[position] = true
+	}
+	if paramArrayIndex >= 0 {
+		arguments[paramArrayIndex] = procedureArgument{value: runtime.Array(paramArrayValues)}
+		assigned[paramArrayIndex] = true
 	}
 	for i, parameter := range parameters {
 		if assigned[i] {
