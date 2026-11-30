@@ -290,18 +290,18 @@ func TestClassIndexedPropertyNamedArgumentsAndByRefWriteBack(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext("item.Item(column:=4, row:=rowIndex) = 5")); err != nil {
 		t.Fatal(err)
 	}
-	row, err := ctx.Resolve("rowIndex")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n, _ := row.Int64(); n != 4 {
-		t.Fatalf("ByRef row index = %d, want 4", n)
-	}
 	got, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n, _ := got.Int64(); n != 13 {
 		t.Fatalf("property value = %d, want 13", n)
+	}
+	row, err := ctx.Resolve("rowIndex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := row.Int64(); n != 4 {
+		t.Fatalf("ByRef row index = %d, want 4", n)
 	}
 }
