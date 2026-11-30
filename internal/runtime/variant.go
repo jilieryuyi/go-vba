@@ -33,6 +33,7 @@ const (
 	ObjectKind
 	ArrayKind
 	UserDefinedKind
+	MissingKind
 )
 
 var (
@@ -70,6 +71,10 @@ func Null() Variant { return Variant{kind: NullKind} }
 
 // Nothing returns the unassigned object-reference value.
 func Nothing() Variant { return Variant{kind: NothingKind} }
+
+// Missing represents an omitted Optional Variant argument. It is an internal
+// argument sentinel and is distinct from Empty, Null, and Nothing.
+func Missing() Variant { return Variant{kind: MissingKind} }
 
 // ErrorValue constructs a CVErr-style value while retaining its numeric code.
 func ErrorValue(code int32) Variant { return Variant{kind: ErrorKind, errCode: code} }
@@ -245,7 +250,7 @@ func (v Variant) Equal(other Variant) (bool, error) {
 		return false, nil
 	}
 	switch v.kind {
-	case EmptyKind, NullKind, NothingKind:
+	case EmptyKind, NullKind, NothingKind, MissingKind:
 		return true, nil
 	case ErrorKind:
 		return v.errCode == other.errCode, nil
@@ -275,7 +280,7 @@ func (v Variant) Equal(other Variant) (bool, error) {
 }
 
 func (k Kind) String() string {
-	names := [...]string{"Empty", "Null", "Nothing", "Error", "Boolean", "Byte", "Integer", "Long", "LongLong", "LongPtr", "Single", "Double", "Currency", "Decimal", "Date", "String", "Object", "Array", "UserDefined"}
+	names := [...]string{"Empty", "Null", "Nothing", "Error", "Boolean", "Byte", "Integer", "Long", "LongLong", "LongPtr", "Single", "Double", "Currency", "Decimal", "Date", "String", "Object", "Array", "UserDefined", "Missing"}
 	if int(k) >= len(names) {
 		return fmt.Sprintf("Kind(%d)", k)
 	}
