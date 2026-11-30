@@ -12,7 +12,7 @@
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 已建立表达式 evaluator 首版；支持字面量、标识符 Resolver、括号、一元/二元运算；语句执行、过程调用及成员访问尚未实现 |
+| Interpreter | 已建立表达式 evaluator 和基础语句执行；支持字面量、标识符、括号、一元/二元运算、赋值、局部标量 Dim/Const，以及块级 If/ElseIf/Else；Select/循环、过程调用及成员访问尚未实现 |
 | VBA Runtime / Variant | 进行中；Binary Dispatcher 已由 AST evaluator 调用，Option Compare Binary/Text 已按模块配置传入 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
@@ -713,3 +713,11 @@
 - 下一步：实现 If/ElseIf/Else 与 Select Case 的执行语义，随后补充 For/Do/While，并再处理数组存储。
 
 - CI 复核：首轮两次提交因新增测试文件未格式化而未进入测试阶段；修正重复测试片段并按 gofmt 整理后，最终提交 `fc9f46d` 对应 Actions run `46356114729` 已通过格式检查、`go test ./...` 与 `go vet ./...`。
+
+
+### 2026-11-30 — P2-05 / P4-03 块级 If 控制流执行首版
+- 交付：扩展 `internal/interpreter/context.go`，接入 `ast.IfStatement` 执行。
+- 执行规则：按 AST 分支顺序逐个求值；条件通过 `runtime.CBool` 执行 VBA Boolean 转换；仅执行第一个真分支；无分支命中时执行 ElseBody；无 Else 时正常结束；条件或分支执行错误立即传播。
+- 测试：覆盖首个命中分支、Else 分支、无 Else、条件错误传播、数值条件转换及嵌套 If。
+- 边界：当前实现块级 If AST 执行；单行 If 语法是否映射到同一 AST 由 Parser 集成测试继续确认。Exit、GoTo、过程级控制流信号尚未实现。
+- 验证：代码提交后以 GitHub Actions 的 gofmt、`go test ./...`、`go vet ./...` 结果为准；未完成的检查不标记为通过。

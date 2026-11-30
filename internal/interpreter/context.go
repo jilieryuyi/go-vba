@@ -193,6 +193,28 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.assign(target.Name, value, node.Kind)
 	case *ast.LocalDeclarationStatement:
 		return c.declareLocal(node.Declaration)
+	case *ast.IfStatement:
+		for _, branch := range node.Branches {
+			if branch == nil {
+				continue
+			}
+			condition, err := c.Evaluate(branch.Condition)
+			if err != nil {
+				return err
+			}
+			condition, err = runtime.CBool(condition)
+			if err != nil {
+				return err
+			}
+			matched, err := condition.Bool()
+			if err != nil {
+				return err
+			}
+			if matched {
+				return c.Execute(branch.Body)
+			}
+		}
+		return c.Execute(node.ElseBody)
 	default:
 		return fmt.Errorf("%w: %T", ErrUnsupportedStatement, statement)
 	}

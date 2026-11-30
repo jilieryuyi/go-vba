@@ -130,8 +130,141 @@ func TestEvaluationContextExecutesNestedBlocks(t *testing.T) {
 	if err := ctx.ExecuteStatement(block); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.ExecuteStatement(&ast.IfStatement{}); !errors.Is(err, ErrUnsupportedStatement) {
-		t.Fatalf("unsupported statement error = %v", err)
+ 	if err := ctx.ExecuteStatement(&ast.IfStatement{}); err != nil {
+		t.Fatalf("empty If statement: %v", err)
+	}
+}
+
+
+func TestIfStatementExecutesFirstMatchingBranch(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"result", "evaluated"} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	statement := &ast.IfStatement{
+		Branches: []*ast.IfBranch{
+			{Condition: parseExpressionForContext("False"), Body: []ast.Statement{
+				assignment("result", "1", ast.LetAssignment),
+			}},
+			{Condition: parseExpressionForContext("True"), Body: []ast.Statement{
+				assignment("result", "2", ast.LetAssignment),
+				assignment("evaluated", "evaluated + 1", ast.LetAssignment),
+			}},
+			{Condition: parseExpressionForContext("True"), Body: []ast.Statement{
+				assignment("result", "3", ast.LetAssignment),
+			}},
+		},
+		ElseBody: []ast.Statement{assignment("result", "4", ast.LetAssignment)},
+	}
+	if err := ctx.ExecuteStatement(statement); err != nil {
+		t.Fatal(err)
+	}
+	result, _ := ctx.Variables.Get("result")
+	if value, _ := result.Int64(); value != 2 {
+		t.Fatalf("result = %d, want 2", value)
+	}
+	evaluated, _ := ctx.Variables.Get("evaluated")
+	if value, _ := evaluated.Int64(); value != 1 {
+		t.Fatalf("evaluated = %d, want 1", value)
+	}
+}
+
+func TestIfStatementExecutesElseWhenNoBranchMatches(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	statement := &ast.IfStatement{
+		Branches: []*ast.IfBranch{
+			{Condition: parseExpressionForContext("False"), Body: []ast.Statement{
+				assignment("result", "1", ast.LetAssignment),
+			}},
+			{Condition: parseExpressionForContext("0"), Body: []ast.Statement{
+				assignment("result", "2", ast.LetAssignment),
+			}},
+		},
+		ElseBody: []ast.Statement{assignment("result", "9", ast.LetAssignment)},
+	}
+	if err := ctx.ExecuteStatement(statement); err != nil {
+		t.Fatal(err)
+	}
+	result, _ := ctx.Variables.Get("result")
+	if value, _ := result.Int64(); value != 9 {
+		t.Fatalf("result = %d, want 9", value)
+	}
+}
+
+func TestIfStatementWithoutElseDoesNothingWhenNoBranchMatches(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	statement := &ast.IfStatement{Branches: []*ast.IfBranch{
+		{Condition: parseExpressionForContext("False"), Body: []ast.Statement{
+			assignment("result", "1", ast.LetAssignment),
+		}},
+	}}
+	if err := ctx.ExecuteStatement(statement); err != nil {
+		t.Fatal(err)
+	}
+	result, _ := ctx.Variables.Get("result")
+	if value, _ := result.Int64(); value != 7 {
+		t.Fatalf("result = %d, want unchanged value 7", value)
+	}
+}
+
+func TestIfStatementPropagatesConditionErrors(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	statement := &ast.IfStatement{Branches: []*ast.IfBranch{
+		{Condition: parseExpressionForContext("missing = 1")},
+	}}
+	if err := ctx.ExecuteStatement(statement); !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("condition error = %v, want unknown identifier", err)
+	}
+}
+
+func TestIfStatementUsesVBAConditionCoercion(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	statement := &ast.IfStatement{
+		Branches: []*ast.IfBranch{
+			{Condition: parseExpressionForContext("2"), Body: []ast.Statement{
+				assignment("result", "1", ast.LetAssignment),
+			}},
+		},
+	}
+	if err := ctx.ExecuteStatement(statement); err != nil {
+		t.Fatal(err)
+	}
+	result, _ := ctx.Variables.Get("result")
+	if value, _ := result.Int64(); value != 1 {
+		t.Fatalf("result = %d, want 1", value)
+	}
+}
+
+func TestIfStatementExecutesNestedIf(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	inner := &ast.IfStatement{
+		Branches: []*ast.IfBranch{{Condition: parseExpressionForContext("True"), Body: []ast.Statement{
+			assignment("result", "42", ast.LetAssignment),
+		}}},
+	}
+	outer := &ast.IfStatement{
+		Branches: []*ast.IfBranch{{Condition: parseExpressionForContext("True"), Body: []ast.Statement{inner}}},
+	}
+	if err := ctx.ExecuteStatement(outer); err != nil {
+		t.Fatal(err)
+	}
+	result, _ := ctx.Variables.Get("result")
+	if value, _ := result.Int64(); value != 42 {
+		t.Fatalf("result = %d, want 42", value)
 	}
 }
 
