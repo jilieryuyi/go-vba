@@ -568,3 +568,15 @@
 - 过程修正：早期测试暴露了类型符号实际存储在模块作用域而非项目根作用域的问题，已改为遍历模块作用域并单独处理类模块符号；另将未知类型诊断与 Option Explicit 未声明名称诊断分离。中间失败 run 未作为验收依据，最终 run 已通过。
 - 限制：类型引用目前仍为单一名称；尚不支持显式限定的 `ReferenceAlias.TypeName` AST 语法、Type Library 类型加载、类型别名/类型库版本差异、数组元素/过程签名完整兼容性检查；`Decimal` 已按 VBA 规则排除在可声明类型之外；LongLong/LongPtr 的目标平台约束仍需配置化。该阶段不代表完整类型检查已经完成。
 - 下一步：继续实现 Enum/UDT 成员和字段访问的静态解析、Property accessor 签名一致性与参数/返回类型检查；随后建立 Variant 值表示和转换规则。
+
+
+### 2026-11-30 — P3-00 类型成员查询扩展
+
+- 新增 `internal/semantic/type_members.go`。
+- `ProjectScopes.ResolveEnumMember`：先解析可见 Enum 类型，再按 VBA 大小写不敏感规则查询枚举成员；支持本项目与已加载引用项目中的 Enum 声明。
+- `ProjectScopes.ResolveUDTField`：先解析可见 UDT，再查询字段；字段声明直接从 AST 读取，因此已加载引用项目中的 UDT 不需要复制或重建类型作用域。
+- 错误边界：分别区分非 Enum、非 UDT、未知 Enum 成员和未知 UDT 字段。
+- 测试：覆盖跨项目 Enum 成员、UDT 字段、大小写不敏感查询、缺失成员/字段，以及 Enum 被错误用作 UDT 的情况。
+- 验证：最终代码提交 `df7b99f6b9244159ffaf75b2dfc1f73a75829c70` 对应 Actions run `46336073781` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 限制：目前提供类型成员查询 API，尚未将一般表达式中的 `variable.Field` 或 `Enum.Member` 全面绑定到这些 API；接收者类型推导、成员表达式诊断和访问器签名检查仍待完成。
+- 下一步：为声明和过程参数建立类型签名模型，校验 Property Get/Let/Set 的参数数量、索引参数、值参数与返回类型；再将 UDT/Enum 成员解析接入表达式绑定。
