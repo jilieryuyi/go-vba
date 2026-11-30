@@ -129,9 +129,13 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 		}
 		if i < len(values) {
 			if parameter.Passing == ast.ByRef {
-				return runtime.Variant{}, fmt.Errorf("%w: class member ByRef arguments require lvalue binding", ErrUnsupportedArgument)
+				arguments[i].cell = &variable{name: parameter.Name, value: values[i].Clone()}
+				arguments[i].value = values[i].Clone()
+			} else if parameter.Passing == ast.ByVal {
+				arguments[i].value = values[i].Clone()
+			} else {
+				return runtime.Variant{}, fmt.Errorf("%w: invalid class member parameter mode", ErrUnsupportedArgument)
 			}
-			arguments[i].value = values[i].Clone()
 			continue
 		}
 		if !parameter.Optional {
