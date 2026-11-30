@@ -142,13 +142,13 @@
 
 - [ ] P3-R01 Variant 算术运算原语：Add/Sub/Mul/Div/IDiv/Mod/Power/Concat 已有首版 API 与单元测试；尚待完整 VBA 类型提升规则、参考环境差分测试和 AST evaluator 接入。
 - [ ] P3-R02 Variant 比较运算：待实现。
-- [ ] P3-R03 Null/Error 运算传播与三值逻辑：当前仅有算术/连接运算的初步传播规则，完整逻辑表达式语义待实现。
+- [ ] P3-R03 Null/Error 运算传播与三值逻辑：已有算术/连接和逻辑运算的初步传播规则；Null 逻辑细则及完整三值语义待差分验证。
 
 
 ### P3 Runtime 运算层扩展任务
 
 - [x] P3-R01 Variant 算术运算原语：Add/Sub/Mul/Div/IDiv/Mod/Power/Concat 已有首版 API 与单元测试；完整 VBA 类型提升、差分测试和 evaluator 接入仍待完成。
 - [x] P3-R02 Variant 比较运算与统一分派：六种关系运算和 `EvalBinary` 已实现首版；Option Compare、完整隐式转换、逻辑运算和 Is 尚未实现。
-- [ ] P3-R03 Variant 逻辑运算：And/Or/Xor/Eqv/Imp/Not 的位运算与 Null 语义。
+- [x] P3-R03 Variant 逻辑运算首版：And/Or/Xor/Eqv/Imp/Not 已实现受限 Boolean/整数子集；Null 当前统一传播，精确 Null 语义、隐式转换、VBA 差分测试及 evaluator 接入仍待完成。
 - [ ] P3-R04 对象身份比较：Is 运算符及 Object 引用语义。
 - [ ] P3-R05 AST evaluator 接入：将 AST 运算符映射到 runtime BinaryOperator，并保留模块级 Option Compare 等执行配置。
