@@ -99,3 +99,10 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 `Decimal` 构造和 `CDec` 目前统一应用 96-bit 最大系数 `79228162514264337593543950335` 与最大 scale 28 的约束。量化使用精确有理数和 midpoint-to-even；当系数无法容纳时降低 scale，scale=0 仍溢出则映射为 VBA 错误 6。自动化测试覆盖正负边界、超界、scale 28/29 和舍入中点。
 
 当前实现仍以 `big.Rat` 存储归一化后的十进制值，且浮点输入以精确二进制有理数作为量化源。该策略及 scale 自动降低规则尚未通过 Microsoft VBA 参考环境进行差分验证，因此状态为“部分兼容（内部边界测试）”，不代表完整 CDec/Decimal 运算兼容。
+
+
+## 12. Variant 算术运算初始子集
+
+新增 `Add`、`Sub`、`Mul`、`Div`、`IDiv`、`Mod`、`Power`、`Concat`。当前实现对数值输入使用现有精确有理数转换；Decimal 参与时应用当前 Decimal envelope，Currency/Currency 在缩放结果可表示时保留 Currency，其余普通算术结果暂用 Double。除零映射错误 11；Null 传播，Error 保留原错误码传播，Nothing 映射错误 91。Concat 通过当前 CStr 子集转换。
+
+这些 API 尚未接入 AST evaluator，也未通过 Microsoft VBA 差分测试。VBA 完整数值子类型提升、字符串与日期参与 `+`、Currency/Decimal 运算精度、`IDiv`/`Mod` 的全部边界及 Power 特殊值仍未确认。不得据此宣称完整 VBA 算术兼容。
