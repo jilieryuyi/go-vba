@@ -876,3 +876,12 @@
 - 解析器：补齐过程调用尾部逗号与连续逗号的 MissingExpression 节点保留，覆盖 Foo(1,)、Foo(,2)、Foo(,) 和 Foo(,,)。
 - CI：解析器提交 b1499b7 对应 run 46388651671 已通过 gofmt、go test ./...、go vet ./...；ParamArray 首轮测试发现零实参时未提前初始化数组参数；已修复为空 Variant 数组。最终完整状态提交 0fe7c6d4a0e98e614d809e27101f0d1563496c69 对应 Actions run 46388849755，gofmt、go test ./...、go vet ./... 全部通过。
 - 下一步：完成 ParamArray CI 验收；再推进无括号调用与 Property Get/Let/Set 执行。
+
+
+### 2026-11-30 — P4-06-04 无括号过程调用首版
+- 交付：扩展 internal/parser/statements.go，普通过程调用语句支持 `Foo a, b`、成员目标 `obj.Foo a`；显式 `Call` 支持 `Call Foo(a, b)`、`Call Foo a, b` 和 `Call Foo`；统一生成 CallExpression 并复用现有过程调用绑定与执行逻辑。
+- 语法边界：无括号调用仅在语句上下文解析，不把表达式中的 `Foo a` 当作函数表达式；单独标识符仍是普通表达式语句；目前无括号调用不支持遗漏参数占位符。
+- 测试：新增 Parser 测试覆盖一/多参数、成员调用、Call 有括号/无括号/无参数、尾随逗号诊断及单独标识符；Interpreter 集成测试验证无括号 Sub 调用、ByRef 转发和显式 Call 的实际执行。
+- CI：最终代码与测试提交 `bae1fb1e10cb118297168338d9b9074c9da0a020` 对应 GitHub Actions run `46389703575`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 中间修复：诊断码初次遗漏注册导致编译失败，已补齐 PAR150–PAR153；集成测试初版对 Long 加法结果错误地使用 Int64 读取，修正为 Float64 后全量通过。
+- 下一步：开始 Property Get/Let/Set 运行时设计。先补齐宿主对象成员访问契约与对象实例/类模块边界，再将 VBA Property accessor 的参数匹配、Get 读取、Let/Set 写入接入该契约；不得将宿主对象属性与 VBA 类模块自定义 Property 混为一谈。
