@@ -160,8 +160,12 @@ func TestSelectStatementMatchesValuesAndCaseElse(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := ctx.Variables.Get("result")
-	if got.Text() != "low" {
-		t.Fatalf("result = %q, want low", got.Text())
+	textValue, textErr := got.Text()
+	if textErr != nil {
+		t.Fatal(textErr)
+	}
+	if textValue != "low" {
+		t.Fatalf("result = %q, want low", textValue)
 	}
 }
 
@@ -174,8 +178,12 @@ func TestSelectStatementMatchesInclusiveRange(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := ctx.Variables.Get("result")
-	if got.Text() != "high" {
-		t.Fatalf("result = %q, want high", got.Text())
+	textValue, textErr := got.Text()
+	if textErr != nil {
+		t.Fatal(textErr)
+	}
+	if textValue != "high" {
+		t.Fatalf("result = %q, want high", textValue)
 	}
 }
 
@@ -188,8 +196,12 @@ func TestSelectStatementMatchesIsComparison(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := ctx.Variables.Get("result")
-	if got.Text() != "pass" {
-		t.Fatalf("result = %q, want pass", got.Text())
+	textValue, textErr := got.Text()
+	if textErr != nil {
+		t.Fatal(textErr)
+	}
+	if textValue != "pass" {
+		t.Fatalf("result = %q, want pass", textValue)
 	}
 }
 
