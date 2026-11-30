@@ -83,7 +83,7 @@
 - [ ] P4-04 实现 On Error、Resume、Resume Next 和错误传播（已实现 On Error Resume Next 与 On Error GoTo 0 的语句级首版；On Error GoTo label、Resume 处理程序跳转/重执行位置及过程级隔离待实现）
 - [ ] P4-05 实现 Err 对象及错误编号、描述和清除行为
 - [ ] P4-06 实现递归、调用栈和过程级状态隔离（已建立父子 Environment 并接入过程调用帧；递归与局部遮蔽有测试，调用深度限制为 256；错误处理状态在调用期间隔离后恢复；模块过程注册采用预检后原子提交，并覆盖重复名称与冲突回滚测试；Static 局部变量按模块/类实例持久化已有测试；完整错误恢复和调用栈诊断仍待实现）
-- [x] P4-06-STATIC-RESET 提供标准模块过程级 Static 存储重置 API（ResetModuleStaticLocals）；仅允许在解释器空闲时调用，重置后惰性初始化；不覆盖类实例 Static 与完整 Project Reset。
+- [x] P4-06-STATIC-RESET 提供标准模块过程级 Static 存储重置 API（ResetModuleStaticLocals / ResetAllModuleStaticLocals）；仅允许在解释器空闲时调用，重置后惰性初始化；不覆盖类实例 Static 与完整 Project Reset。
 **验收：** 控制流和错误处理覆盖正常、异常及嵌套场景。
 
 ### P5 — 类、对象与 VBA 对象语义
