@@ -41,4 +41,15 @@ Every new semantic diagnostic requires tests for:
 
 ## SEM011 — Option Private Module
 
-The valid form is Option Private Module. The parser's generic OptionStatement representation stores Private as the option name and Module as its value; semantic analysis validates this pair and sets ModuleOptions.PrivateModule. Missing or unsupported values produce SEM011. The flag is currently retained as module metadata only; cross-project reference resolution and export filtering are not implemented.
+The valid form is Option Private Module. The parser's generic OptionStatement representation stores Private as the option name and Module as its value; semantic analysis validates this pair and sets ModuleOptions.PrivateModule. Missing or unsupported values produce SEM011. The flag is retained as module metadata and is applied by the initial cross-project export view.
+
+
+## Project-reference resolver errors
+
+The loaded-project resolver currently exposes typed Go errors rather than source diagnostics for reference lookup:
+
+- `ErrUnknownProjectReference`: the alias has no loaded project target.
+- `ErrUnknownReferencedModule`: the requested module/member pair is not present in the export view.
+- `ErrAmbiguousReferencedName`: a referenced project exports multiple declarations with the same unqualified name.
+
+These errors are API-level resolution results, not SEM diagnostics. A future source-binding pass must attach the original expression span before promoting them to user-facing diagnostics.
