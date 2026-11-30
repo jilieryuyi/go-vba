@@ -614,7 +614,7 @@
 - 特殊值边界：Null 转换产生 VBA 错误 94；Nothing 转换产生错误 91；Error 值不被静默解包，当前转换失败映射为错误 13；数值范围超限使用 VBA 错误 6。Empty 在当前支持路径中转换为数值零、Boolean False 和空字符串。
 - 数值规则：Boolean 数值表示使用 VBA 的 -1/0 约定；整数转换采用精确有理数中点舍入到偶数，并校验 Byte/Integer/Long/LongLong/LongPtr 范围；Currency 以 10,000 为缩放因子并执行中点舍入到偶数和 64 位范围检查；Decimal 转换保留有理数精度。
 - 字符串规则：当前只提供不依赖区域设置的基础解析；不声称覆盖 VBA 的区域设置、日期字符串或所有内置转换函数。
-- 新增 `internal/runtime/coercion_test.go`：覆盖 Empty/Null/Nothing/Error、Boolean -1/0、整数中点舍入、整数边界、Currency 舍入/溢出和 Decimal 精确转换。
-- 验证：显式转换初版提交 `6098217f8d1856fdb0cecf293b7fcfdeb4d017d6` 对应 Actions run `46339190812` 已通过 gofmt、`go test ./...`、`go vet ./...`。之后补充错误 6 溢出映射和非有限 Boolean 输入拒绝，待最新 CI 验证。
-- 已知限制：当前为通用显式转换原语，不是完整 CInt/CLng/CDec 等函数集合；未实现 Date/OLE Automation、Decimal 精度/尺度约束、区域设置、隐式表达式转换、Null 三值逻辑、Error 传播和对象默认成员。
+- 新增 `internal/runtime/coercion_test.go`：覆盖 Empty/Null/Nothing/Error、Boolean -1/0、整数中点舍入、整数边界、Currency 舍入/溢出、Decimal 精确转换，以及 CBool/CByte/CInt/CLng/CLngLng/CLngPtr/CSng/CDbl/CCur/CDec/CStr 入口。
+- 验证：最终代码提交 `9d277ccadf6869aa89c62e927d00f5dda3a8eba7` 对应 Actions run `46339582749` 已通过 gofmt、`go test ./...`、`go vet ./...`。测试也覆盖 VBA 错误 6 的溢出映射和 NaN Boolean 转换拒绝。
+- 已知限制：当前命名转换入口共享通用转换原语，不代表对应 VBA 内置函数的所有边界行为；未实现 CDate/OLE Automation、Decimal 精度/尺度约束、区域设置、隐式表达式转换、Null 三值逻辑、Error 传播和对象默认成员。
 - 下一步：完成 CI 验证；修正发现的数值边界问题后，再拆分具体 VBA 转换函数，并设计日期序列和 Null 表达式语义。
