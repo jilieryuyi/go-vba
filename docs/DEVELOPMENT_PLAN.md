@@ -80,7 +80,7 @@
 - [ ] P4-01 实现 Sub、Function 和返回值语义
 - [ ] P4-02 实现 Property Get/Let/Set
 - [ ] P4-03 实现 If、Select Case、循环及过程退出语句（块级 If/ElseIf/Else、Select Case、For...Next、Do...Loop、While...Wend 已接入执行首版；For Each 已支持 Variant 一维数组迭代及 Exit For，Collection/宿主枚举器、多维数组和过程级退出待实现）
-- [ ] P4-04 实现 On Error、Resume、Resume Next 和错误传播
+- [ ] P4-04 实现 On Error、Resume、Resume Next 和错误传播（已实现 On Error Resume Next 与 On Error GoTo 0 的语句级首版；On Error GoTo label、Resume 处理程序跳转/重执行位置及过程级隔离待实现）
 - [ ] P4-05 实现 Err 对象及错误编号、描述和清除行为
 - [ ] P4-06 实现递归、调用栈和过程级状态隔离
 **验收：** 控制流和错误处理覆盖正常、异常及嵌套场景。
