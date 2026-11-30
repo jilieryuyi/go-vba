@@ -65,7 +65,7 @@
 
 ### P3 — VBA 值系统与类型语义
 
-- [x] P3-00 建立声明类型名称解析第一阶段；补充 Enum 成员和 UDT 字段查询 API（尚未接入一般 MemberExpression 绑定）（Intrinsic/Variant/Object/Enum/UDT/Class、模块可见性、加载项目引用类型和 SEM014–SEM016；不包含完整表达式类型推导）
+- [x] P3-00 建立声明类型名称解析第一阶段；已提供 Enum 成员/UDT 字段查询 API；P2-02 Property Get/Let/Set 基础签名检查（SEM017–SEM019）已实现；补充 Enum 成员和 UDT 字段查询 API（尚未接入一般 MemberExpression 绑定）（Intrinsic/Variant/Object/Enum/UDT/Class、模块可见性、加载项目引用类型和 SEM014–SEM016；不包含完整表达式类型推导）
 
 - [ ] P3-01 设计 Variant 与明确的子类型表示
 - [ ] P3-02 区分 Empty、Null、Nothing、Error 和普通值
