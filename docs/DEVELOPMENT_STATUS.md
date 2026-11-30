@@ -785,3 +785,12 @@
 - 明确限制：当前不支持 `On Error GoTo label`、标签处理程序、`Resume`/`Resume Next` 的错误处理程序重试/续执行位置、Err 对象和过程级错误状态隔离。`Resume Next` 语法已解析，但在缺少标签处理程序状态时执行会返回明确的未支持错误；不将其误报为完整 Resume 实现。
 - 验证：本轮提交后尚未取得 GitHub Actions 的 gofmt、`go test ./...`、`go vet ./...` 结果；CI 通过前不标记验收完成。
 - 下一步：完善错误处理程序标签跳转与语句位置模型，再实现 Resume/Resume Next 重执行语义及 Err 对象。
+
+
+### 2026-11-30 — P4-04 On Error GoTo 标签语法扩展
+
+- Parser 接受 `On Error GoTo <label>`（标识符或数字标签），并生成 `OnErrorGoToLabel` AST 节点，保留目标标签名称。
+- `On Error GoTo 0` 与 `On Error Resume Next` 的既有语法路径保持不变。
+- 本提交只完成语法与 AST 入口；标签索引、错误转移、handler-active 状态和 Resume 续执行模型尚未实现，因此该语句目前不具备可运行的错误跳转能力。
+- 验证：未执行本地 Go 测试；等待 GitHub Actions 状态确认。不得将 Parser 接受语法视为运行时支持。
+- 下一步：实现执行列表的标签索引和错误跳转，并避免错误处理程序自身错误触发递归处理。
