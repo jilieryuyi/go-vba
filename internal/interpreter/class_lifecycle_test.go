@@ -45,9 +45,6 @@ func TestClassInitializeAndTerminateLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	instance := object.(*classInstance)
-	state, err := ctx.Evaluate(parseExpressionForContext("GetState(value)"))
-	_ = state
-	_ = err
 	initial, err := instance.fields.Get("mState")
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +75,7 @@ func TestClassInitializeFailureDoesNotReturnInstance(t *testing.T) {
 	classModule := &ast.Module{
 		Name: "BrokenLifecycle",
 		Kind: ast.ClassModule,
-		Declarations: []*ast.ProcedureDeclaration{},
+		Declarations: []ast.Declaration{},
 	}
 	classModule.Declarations = append(classModule.Declarations,
 		&ast.ProcedureDeclaration{
