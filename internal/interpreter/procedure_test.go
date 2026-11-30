@@ -577,3 +577,42 @@ func TestStaticLocalsAreIsolatedPerModuleAndClassInstance(t *testing.T) {
 		t.Fatal("released class instance must clear Static local storage")
 	}
 }
+
+func TestResetModuleStaticLocalsRestartsProcedureStorage(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "Resettable",
+		Declarations: []ast.Declaration{
+			procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Static count As Long\ncount = count + 1\nNextValue = count"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []int64{1, 2} {
+		value, err := ctx.Evaluate(parseExpressionForContext("Resettable.NextValue()"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Fatalf("NextValue() = %v, want %d", value, want)
+		}
+	}
+
+	if err := ctx.ResetModuleStaticLocals("resettable"); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("Resettable.NextValue()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 1 {
+		t.Fatalf("NextValue() after reset = %v, want 1", value)
+	}
+
+	if err := ctx.ResetModuleStaticLocals("missing"); !errors.Is(err, ErrUnknownProcedure) {
+		t.Fatalf("unknown module reset error = %v, want ErrUnknownProcedure", err)
+	}
+}
