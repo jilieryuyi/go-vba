@@ -116,12 +116,18 @@ func convertBoolean(value Variant) (Variant, error) {
 			if err != nil {
 				return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
 			}
+			if math.IsNaN(n) || math.IsInf(n, 0) {
+				return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+			}
 			return Boolean(n != 0), nil
 		}
 	default:
 		n, err := numericFloat64(value)
 		if err != nil {
 			return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
+		}
+		if math.IsNaN(n) || math.IsInf(n, 0) {
+			return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
 		}
 		return Boolean(n != 0), nil
 	}
