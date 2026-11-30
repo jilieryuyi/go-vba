@@ -88,3 +88,15 @@ func TestScalarEqualityIsSubtypeSensitive(t *testing.T) {
 		t.Fatalf("expected non-comparable error, got %v", err)
 	}
 }
+
+func TestMissingIsDistinctFromEmptyNullAndNothing(t *testing.T) {
+	missing := Missing()
+	if missing.Kind() != MissingKind {
+		t.Fatalf("Missing kind = %s, want Missing", missing.Kind())
+	}
+	for _, value := range []Variant{Empty(), Null(), Nothing()} {
+		if equal, err := missing.Equal(value); err != nil || equal {
+			t.Fatalf("Missing must differ from %s: equal=%v err=%v", value.Kind(), equal, err)
+		}
+	}
+}
