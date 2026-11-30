@@ -885,3 +885,13 @@
 - CI：最终代码与测试提交 `bae1fb1e10cb118297168338d9b9074c9da0a020` 对应 GitHub Actions run `46389703575`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 中间修复：诊断码初次遗漏注册导致编译失败，已补齐 PAR150–PAR153；集成测试初版对 Long 加法结果错误地使用 Int64 读取，修正为 Float64 后全量通过。
 - 下一步：开始 Property Get/Let/Set 运行时设计。先补齐宿主对象成员访问契约与对象实例/类模块边界，再将 VBA Property accessor 的参数匹配、Get 读取、Let/Set 写入接入该契约；不得将宿主对象属性与 VBA 类模块自定义 Property 混为一谈。
+
+
+### 2026-11-30 — P4-09-01 Host 对象成员访问协议首版
+- 交付：新增 internal/runtime/members.go，定义可选能力接口 MemberReader、MemberInvoker、MemberLetWriter、MemberSetWriter；扩展 internal/interpreter/expression.go 与 context.go，接入宿主成员读取、成员调用以及 Let/Set 成员赋值；新增 host_member_test.go。
+- 能力：obj.Name 读取；obj.Method(args) 调用；obj.Name = value 写入；Set obj.Name = objectRef/Nothing 写入。对象仍以 runtime.Object 不透明持有，不依赖反射，不引入 Office 内核依赖。
+- 测试：覆盖成员读取、方法调用、Let 写入、Set 写入，以及当前拒绝宿主成员命名参数。
+- 文档：ARCHITECTURE.md 第 25 节明确接口职责和当前限制，并区分宿主对象成员与 VBA 类模块自定义 Property 访问器。
+- CI：核心代码提交 fee8bae 与测试提交 03e63b8 的完整状态对应 Actions run 46390062284，gofmt、go test ./...、go vet ./... 全部通过。
+- 限制：尚未支持索引属性赋值（obj.Item(1) = value）、宿主成员 ByRef/命名参数、默认成员和枚举器；此接口不代表 VBA Class Module 的 Property Get/Let/Set 已可执行。
+- 下一步：实现 VBA 类实例运行时模型（类声明注册、实例字段环境、New 分配、实例身份和生命周期），然后将 Property Get/Let/Set 访问器绑定到实例并执行签名检查。
