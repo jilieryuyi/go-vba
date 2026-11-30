@@ -1270,3 +1270,14 @@
 - 新增执行级回归测试：对只读标量 Property Get 使用 `Set item.Value = Nothing`，验证错误号为 451。
 - 修复记录：测试提交 `a238d217` 首次 CI 仅因测试文件多余空行未通过 gofmt；格式修正提交 `a6e72ee13172bb44de38fb380d0db6c589b919d9` 对应 run `46521995808`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 边界：当前错误映射覆盖明确的标量 Property Get；对象返回型 Getter 的对象赋值、Property Set 返回值及默认成员赋值委派仍需继续按 VBA 语义实现。
+
+
+### 2026-12-01 — P4-14 Optional 索引属性赋值参数绑定
+
+- 新增 `invokePropertySetter`，统一处理 Property Let / Property Set 的参数绑定：始终保留最后一个实参作为属性值，前置参数作为索引参数绑定。
+- 支持省略前置 Optional 索引参数并求值其 Default 表达式；无默认值的 Optional Variant 参数传递 Missing；缺少必需索引参数映射 449，索引实参数量过多映射 450。
+- 普通属性与索引属性的 Let/Set 赋值入口均接入专用绑定逻辑，避免将属性值错误绑定到第一个 Optional 索引参数。
+- 新增执行级测试：`item.Item = 5` 使用默认索引值；`item.Item(3) = 5` 使用显式索引值，两种方式均验证属性内部结果。
+- 实现提交 `e826946e`，标量 Set 接线提交 `972809f6`，测试及格式修正提交 `4f29f467`。CI run `46522787496`（Go 1.23）中 gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- CI 复盘：测试提交首轮仅因新增测试文件空行未通过 gofmt；格式修正后完整测试通过。实现提交 `e826946e` 对应 run `46522674122` 已独立通过全部检查；中间 run 的失败均为格式检查未通过，不代表最终状态。
+- 边界：默认值表达式目前在调用上下文求值；Property Let/Set 的命名索引参数、索引参数 ByRef 写回、ParamArray 以及对象返回 Getter 的完整赋值语义仍待实现。
