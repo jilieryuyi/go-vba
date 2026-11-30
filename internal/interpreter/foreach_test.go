@@ -60,7 +60,7 @@ func TestForEachEmptyArraySkipsBody(t *testing.T) {
 	count, _ := ctx.Variables.Get("count")
 	got, _ := count.Float64()
 	if got != 0 {
-		t.Fatalf("count = %d, want 0", got)
+		t.Fatalf("count = %v, want 0", got)
 	}
 }
 
