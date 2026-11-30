@@ -282,3 +282,68 @@ func TestObjectValuedPropertyGetDelegatesIndexedCallToReturnedDefaultMember(t *t
 		t.Fatalf("delegated default member result = %v, want 70", got)
 	}
 }
+
+
+func TestObjectValuedPropertyGetDelegatesIndexedLetAssignment(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	childType := &ast.TypeReference{Name: "ChildItem", IsObject: true}
+	childModule := &ast.Module{
+		Name: "ChildItem",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: longType, Body: parseStatementsForContext("Item = mValue + index"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mValue = newValue - index"),
+			},
+		},
+	}
+	parentModule := &ast.Module{
+		Name: "ChildContainerWithStableChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mChild", Type: childType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set mChild = New ChildItem"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Child",
+				ReturnType: childType, Body: parseStatementsForContext("Set Child = mChild"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(childModule); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(parentModule); err != nil {
+		t.Fatal(err)
+	}
+	parent, err := ctx.Evaluate(parseExpressionForContext("New ChildContainerWithStableChild"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("parent", parent); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("parent.Child(2) = 99")); err != nil {
+		t.Fatalf("indexed Let through object-valued Property Get: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("parent.Child(2)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 99 {
+		t.Fatalf("delegated indexed property value = %v, want 99", got)
+	}
+}
