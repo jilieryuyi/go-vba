@@ -131,6 +131,28 @@ func (o *classInstance) SetMember(name string, value runtime.Variant) error {
 	return o.fields.Assign(name, value, ast.SetAssignment)
 }
 
+func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
+	setter := o.findProcedure(name, ast.PropertyLetProcedure)
+	if setter == nil {
+		return fmt.Errorf("%w: Property Let %s", ErrUnknownProcedure, name)
+	}
+	values := append([]runtime.Variant(nil), arguments...)
+	values = append(values, value)
+	_, err := o.invoke(setter, values)
+	return err
+}
+
+func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
+	setter := o.findProcedure(name, ast.PropertySetProcedure)
+	if setter == nil {
+		return fmt.Errorf("%w: Property Set %s", ErrUnknownProcedure, name)
+	}
+	values := append([]runtime.Variant(nil), arguments...)
+	values = append(values, value)
+	_, err := o.invoke(setter, values)
+	return err
+}
+
 func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []runtime.Variant) (runtime.Variant, error) {
 	if procedure == nil || len(values) > len(procedure.Parameters) {
 		return runtime.Variant{}, fmt.Errorf("%w: invalid arguments for class member", ErrUnsupportedArgument)
