@@ -7,18 +7,18 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P2 — 语义分析与执行骨架（进行中） |
-| 总体完成度 | P1 前端已覆盖较广语法子集；P2 项目模型、项目内作用域/可见性、模块 Option 与部分语义诊断已实现；加载项目的未限定名称导入已接入项目级分析，限定成员链绑定、声明类型名称解析及 Property 签名基础检查已实现，Variant Runtime 尚未开始 |
+| 总体完成度 | P1 前端与 P2 项目/语义基础已实现较广子集；P3 Variant 值模型、显式转换、OA Date/CDate、Decimal 约束、算术/比较运算及 Binary Dispatcher 已有初始实现；完整 Interpreter、逻辑运算、变量/ByRef 与 Host Adapter 尚未实现 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 未开始 |
-| VBA Runtime / Variant | 未开始 |
+| Interpreter | 尚未形成完整执行器；runtime Binary Dispatcher 已可供后续 evaluator 接入 |
+| VBA Runtime / Variant | 进行中 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、源码模型、表达式 Parser 和新增语句 Parser 单元测试已建立 |
 | CI | 前一阶段提交 `36092b6` 的 gofmt、go test ./...、go vet ./... 通过；本轮最新语义代码提交 `d568d84` 对应 Actions run `46336306420` 已通过 gofmt、`go test ./...`、`go vet ./...` |
 
-**重要说明：** 当前仓库仍不具备完整 VBA 执行能力。本轮增加的是语法前端能力，不是解释执行器。
+**重要说明：** 当前仓库仍不具备完整 VBA 执行能力。Runtime 已有独立值模型与部分运算原语，但 AST evaluator 尚未接入，不能据此宣称可执行完整 VBA 程序。
 
 ## 2. 工作包状态
 
