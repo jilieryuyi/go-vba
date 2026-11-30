@@ -80,3 +80,15 @@ Named entry points are now exposed for CByte, CInt, CLng, CLngLng, CLngPtr, CSng
 - String parsing is deliberately restricted to unambiguous ISO-style forms (`YYYY-MM-DD` and ISO date/time variants). Locale-dependent forms such as `02/03/2024` are rejected rather than guessed.
 
 OLE Automation serials are not a reversible textual representation: -0.5 and +0.5 identify the same civil date/time, and conversion back emits the canonical positive half-day serial. This is a deliberately bounded implementation; locale-aware parsing, Date-to-String formatting, VBA date arithmetic and reference-environment differential validation remain open.
+
+
+## VBA Decimal numeric envelope (initial implementation)
+
+`Decimal` construction now passes through `normalizeDecimal` in `internal/runtime/decimal.go`:
+
+- The coefficient is bounded by the unsigned 96-bit maximum `79228162514264337593543950335`; the sign is stored by the rational numerator.
+- Scale is limited to 28 decimal places. Values are rounded using midpoint-to-even, consistent with the conversion policy used by the current numeric runtime subset.
+- When a value cannot fit at scale 28, the implementation reduces scale until the rounded coefficient fits. Values that cannot fit even at scale zero return VBA overflow error 6.
+- `Decimal` and `CDec` share this normalization path, so values cannot bypass the envelope through the public constructor.
+
+The payload remains a `big.Rat` for exact finite-decimal representation after normalization; it is not a native 96-bit storage implementation. Binary floating-point inputs are converted from their exact binary rational value before quantization. Differential checks against Microsoft VBA are still required to confirm every CDec rounding and scale-selection edge case.
