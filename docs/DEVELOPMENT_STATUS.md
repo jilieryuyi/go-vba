@@ -7,18 +7,18 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P2 — 语义分析与执行骨架（进行中） |
-| 总体完成度 | P1 前端与 P2 项目/语义基础已实现较广子集；P3 Variant 值模型、显式转换、OA Date/CDate、Decimal 约束、算术/比较运算及 Binary Dispatcher 已有初始实现；完整 Interpreter、逻辑运算、变量/ByRef 与 Host Adapter 尚未实现 |
+| 总体完成度 | P1 前端与 P2 项目/语义基础已实现较广子集；P3 Variant 值模型、显式转换、OA Date/CDate、Decimal 约束、算术/比较/逻辑运算及 AST 表达式 evaluator 已有初始实现；完整 Interpreter、语句执行、变量/ByRef 与 Host Adapter 尚未实现 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 尚未形成完整执行器；runtime Binary Dispatcher 已可供后续 evaluator 接入 |
-| VBA Runtime / Variant | 进行中 |
+| Interpreter | 已建立表达式 evaluator 首版；支持字面量、标识符 Resolver、括号、一元/二元运算；语句执行、过程调用及成员访问尚未实现 |
+| VBA Runtime / Variant | 进行中；Binary Dispatcher 已由 AST evaluator 调用，Option Compare Binary/Text 已按模块配置传入 |
 | Host Adapter | 未开始 |
-| 自动化测试 | Lexer、源码模型、表达式 Parser 和新增语句 Parser 单元测试已建立 |
-| CI | 前一阶段提交 `36092b6` 的 gofmt、go test ./...、go vet ./... 通过；本轮最新语义代码提交 `d568d84` 对应 Actions run `46336306420` 已通过 gofmt、`go test ./...`、`go vet ./...` |
+| 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
+| CI | P3-R05 实现提交 `25ad2dc` 的首轮 CI 暴露测试对 Runtime 数值结果子类型的错误假设；已修正测试。最新提交 `8c7cbd3` 对应 Actions run `46348513062` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过 |
 
-**重要说明：** 当前仓库仍不具备完整 VBA 执行能力。Runtime 已有独立值模型与部分运算原语，但 AST evaluator 尚未接入，不能据此宣称可执行完整 VBA 程序。
+**重要说明：** 当前仓库仍不具备完整 VBA 执行能力。已接入的 evaluator 仅覆盖表达式子集；过程调用、成员/索引访问、变量存储、语句控制流、错误处理和 Host Adapter 尚未形成完整执行链。
 
 ## 2. 工作包状态
 
@@ -27,7 +27,7 @@
 | P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
 | P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
 | P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定与 SEM012/SEM013 源位置诊断已初步实现 |
-| P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统和转换运行时尚未开始 |
+| P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统与显式转换已有首版；P3-R01–R04 运算原语和 P3-R05 AST evaluator 首版已接通，完整 VBA 类型语义仍在开发 |
 | P4 过程、控制流与错误处理 | 未开始 | 无实现 |
 | P5 类与对象语义 | 未开始 | 无实现 |
 | P6 标准库与 Host Adapter | 未开始 | 无适配器实现 |
@@ -678,3 +678,14 @@
 - 验证：本次提交触发的 GitHub Actions 结果待确认；未在 CI 完成前标记 gofmt、`go test ./...`、`go vet ./...` 通过。
 - 限制：尚未接入 AST evaluator；未实现 Class Module 实例化、对象变量/ByRef 存储、默认成员、宿主对象生命周期与释放协议，也未进行 Microsoft VBA 差分验证。
 - 下一步：P3-R05，核对 AST 中 BinaryExpression 的运算符表示，将 AST 运算符映射至 BinaryOperator，并把模块级 Option Compare 传入求值上下文。
+
+
+### 2026-11-30 — P3-R05 AST 表达式 evaluator 首版接入
+- 交付：新增 `internal/interpreter/expression.go` 与 `expression_test.go`；Runtime 保持不依赖 AST，依赖方向为 interpreter -> ast/runtime/semantic/token。
+- 能力：递归求值 ParenthesizedExpression、LiteralExpression、IdentifierExpression、UnaryExpression、BinaryExpression；覆盖数值/字符串/日期/Boolean/Empty/Null/Nothing 字面量；标识符通过外部 Resolver 解析；运算符映射覆盖算术、整数除法、Mod、幂、连接、六种比较、And/Or/Xor/Eqv/Imp 与 Is。
+- 模块选项：每次求值显式接收 ModuleOptions；Option Compare Binary/Text 转换为 Runtime 比较模式。Compare Database 因尚无宿主 Collation Provider 而明确返回 ErrUnsupportedCompare，不静默降级；非比较运算不受 Database 模式影响。
+- 求值规则：二元表达式左右操作数按顺序求值；And/Or 不采用 Go 短路规则。表达式错误按原样向上传播。
+- 测试：覆盖运算符优先级与括号、字面量/一元运算、标识符解析、对象 Is、Option Compare Binary/Text/Database 边界，以及 And 的右操作数确实执行。
+- CI：实现提交 `25ad2dc` 首轮检查发现测试错误地假设整数算术会保留 Long 子类型；根据现有 Runtime 契约修正测试为验证 Double 结果。最新测试提交 `8c7cbd3` 对应 Actions run `46348513062`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 限制：本次仅完成表达式求值首版；Call/Member/Index/New、数组访问、赋值、语句执行、过程调用、完整 Variant 隐式转换、Like、Option Compare Database Collation 和 VBA 差分验证未完成。
+- 下一步：建立 Evaluation Context 与变量环境；实现标识符读写和赋值语句执行，再逐步接入 If/Select/循环与过程调用。
