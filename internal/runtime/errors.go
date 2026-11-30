@@ -146,6 +146,8 @@ func classifyError(err error) int {
 	switch {
 	case err == nil:
 		return ErrNumberApplicationDefined
+	case errors.Is(err, ErrArrayNotAllocated), errors.Is(err, ErrArraySubscriptOutOfRange), errors.Is(err, ErrArrayDimensionMismatch):
+		return ErrNumberSubscriptOutOfRange
 	case errors.Is(err, ErrDivisionByZero):
 		return ErrNumberDivisionByZero
 	case errors.Is(err, ErrOverflow):
