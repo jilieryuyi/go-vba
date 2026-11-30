@@ -1,7 +1,6 @@
 package interpreter
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -112,7 +111,7 @@ func (c *EvaluationContext) evaluateIndexedArguments(arguments []*ast.Argument) 
 }
 
 func (c *EvaluationContext) arrayElementCell(name string, arguments []*ast.Argument) (*variable, error) {
-	base, err := c.Variables.findVariable(name)
+	base, err := c.findVisibleVariable(name)
 	if err != nil {
 		return nil, err
 	}
