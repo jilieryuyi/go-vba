@@ -774,3 +774,14 @@
 - 提交：解释器实现 `b7cf788c8394f0c060aa3d37e39871af17a936ec`；测试提交 `312551d11dd8645f6b0f8c8eae9e7f52c8f369a8`。
 - 验证：当前尚未取得该测试提交的 GitHub Actions 结果；未声称 gofmt、`go test ./...` 或 `go vet ./...` 通过。
 - 下一步：先核验 CI；再处理 For Each 控制变量的声明类型校验及数组维度/上下界模型，随后进入 On Error/Resume 执行状态设计。
+
+
+### 2026-11-30 — P4-04 On Error Resume Next 执行首版
+
+- Parser 新增 `On Error Resume Next`、`On Error GoTo 0` 和 `Resume Next` 的语法节点解析。
+- EvaluationContext 增加执行上下文级 Resume Next 开关；启用后，语句列表遇到普通运行时错误时跳过当前语句并继续执行后续语句；`On Error GoTo 0` 关闭该模式。
+- 控制流信号（例如 Exit For/Exit Do）不会被 Resume Next 当作普通错误吞掉。
+- 测试覆盖错误语句跳过、后续语句继续执行、GoTo 0 关闭处理模式、控制流信号传播，以及 Resume Next 语句当前不可独立执行的边界。
+- 明确限制：当前不支持 `On Error GoTo label`、标签处理程序、`Resume`/`Resume Next` 的错误处理程序重试/续执行位置、Err 对象和过程级错误状态隔离。`Resume Next` 语法已解析，但在缺少标签处理程序状态时执行会返回明确的未支持错误；不将其误报为完整 Resume 实现。
+- 验证：本轮提交后尚未取得 GitHub Actions 的 gofmt、`go test ./...`、`go vet ./...` 结果；CI 通过前不标记验收完成。
+- 下一步：完善错误处理程序标签跳转与语句位置模型，再实现 Resume/Resume Next 重执行语义及 Err 对象。
