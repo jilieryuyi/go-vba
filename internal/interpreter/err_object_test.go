@@ -3,7 +3,6 @@ package interpreter
 import (
 	"fmt"
 	"testing"
-	"fmt"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
