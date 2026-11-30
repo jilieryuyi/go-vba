@@ -9,6 +9,7 @@ import (
 // ProjectAnalysis is the result of the first integrated project semantic pass.
 type ProjectAnalysis struct {
 	Scopes        *ProjectScopes
+	References    *ProjectReferenceResolver
 	ModuleOptions map[string]ModuleOptions
 	Diagnostics   []source.Diagnostic
 }
@@ -21,8 +22,22 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 	if err != nil {
 		return nil, err
 	}
+	references, err := BuildProjectReferenceResolver(model)
+	if err != nil {
+		return nil, err
+	}
+	referenceScope := NewScope("project reference aliases", ProjectScope, scopes.Project)
+	for _, reference := range model.References {
+		if reference.Name == "" {
+			continue
+		}
+		if err := referenceScope.Declare(projectReferenceAliasSymbol(reference.Name)); err != nil {
+			return nil, err
+		}
+	}
 	result := &ProjectAnalysis{
 		Scopes:        scopes,
+		References:    references,
 		ModuleOptions: make(map[string]ModuleOptions, len(model.Modules)),
 	}
 	for _, module := range model.Modules {
@@ -39,6 +54,10 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		if !ok {
 			continue
 		}
+		// Resolution order is: current module, imported project symbols in
+		// declared reference order, known reference aliases, project scope,
+		// then VBA built-ins.
+		moduleScope.Parent = references.importScope(referenceScope)
 		var declarationBindings []IdentifierBinding
 		for _, declaration := range module.Syntax.Declarations {
 			declarationBindings = append(declarationBindings, resolveDeclarationExpressions(declaration, moduleScope)...)
