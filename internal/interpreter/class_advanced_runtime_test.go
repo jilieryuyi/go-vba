@@ -256,7 +256,7 @@ func TestObjectValuedPropertyGetDelegatesIndexedCallToReturnedDefaultMember(t *t
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Child",
 				ReturnType: &ast.TypeReference{Name: "ChildItem", IsObject: true},
-				Body:       parseStatementsForContext("Child = New ChildItem"),
+				Body:       parseStatementsForContext("Set Child = New ChildItem"),
 			},
 		},
 	}
