@@ -1037,11 +1037,14 @@
 - **语义依据与边界**：实现参照 Microsoft Learn VBA `Static statement` 对模块过程与类模块实例生命周期的区分；当前未实现 VBA `As New` 首次引用自动创建、模块 Reset/Reinitialize API、Static Property 访问器间更细粒度的静态存储语义，也未完成 UDT/固定长度字符串等全部 Static 类型初始化规则。
 
 ### 2026-11-30 — P4-06 Static 局部存储重置 API
-- **实现**：新增 `EvaluationContext.ResetModuleStaticLocals(moduleName)`，按模块丢弃该模块所有标准模块过程的 Static Environment；后续过程调用时惰性创建新的持久环境。
+- **实现**：新增 `EvaluationContext.ResetModuleStaticLocals(moduleName)` 与 `EvaluationContext.ResetAllModuleStaticLocals()`，分别重置单个或全部已注册标准模块过程的 Static Environment；后续过程调用时惰性创建新的持久环境。
 - **隔离边界**：只重置指定标准模块的过程级 Static 局部存储；不重置模块级变量、不影响其他模块，也不修改类实例 Static 环境。该 API 不宣称等同于 VBA IDE 的完整 Project Reset。
 - **测试**：新增 `TestResetModuleStaticLocalsRestartsProcedureStorage`，覆盖跨调用递增、大小写不敏感模块名、重置后从初始值重新开始及未知模块错误。
 - **提交**：实现 `1d1e7c4`；测试 `200319d`；执行期间保护 `5109532`；保护测试 `208dc4e`；架构文档 `c95a750`、`0e618fc`；计划 `aa2df9a`。
 - **验证**：此前基线提交 `2963b5a` 的 CI run `46416092430` 已通过；本轮新增提交的 gofmt、`go test ./...`、`go vet ./...` 尚未取得 CI 结果，不记录为通过。
+
+- **扩展测试**：新增 `TestResetAllModuleStaticLocalsResetsEveryStandardModule`，验证多个标准模块均被重置并重新从初始值执行；类实例 Static 环境不属于这两个 API 的重置范围。
+- **最新实现提交**：`3807827`；跨模块测试 `6e4defc`；架构/计划文档 `7ac8b13`、`180b9bd`。
 - **下一步**：扩展过程级错误状态与 Err 对象，随后设计完整 Project Reset 的对象释放与模块变量重初始化语义。
 
 ### P4-06-STATIC-RESET 补充 — 执行期间的重置保护
