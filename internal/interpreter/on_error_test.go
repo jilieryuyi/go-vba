@@ -339,3 +339,71 @@ func TestRuntimeErrorPreservesExplicitErrRaiseSourceAndNumberWithCallStack(t *te
 		t.Fatalf("call stack = %+v, want RaiseFromChild", vbaErr.CallStack)
 	}
 }
+
+
+func TestUnknownProcedureMapsToErrNumber35DuringExecution(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("captured", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	statements := parseStatementsForContext("On Error Resume Next\nMissingProcedure\ncaptured = Err.Number")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	value, err := ctx.Variables.Get("captured")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 35 {
+		t.Fatalf("Err.Number = %d, want 35", got)
+	}
+	if ctx.errState.number != 35 {
+		t.Fatalf("errState.number = %d, want 35", ctx.errState.number)
+	}
+}
+
+func TestUnknownProcedureReturnsMappedRuntimeError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	err := ctx.Execute(parseStatementsForContext("MissingProcedure"))
+	var mapped *runtime.RuntimeError
+	if !errors.As(err, &mapped) {
+		t.Fatalf("error = %T (%v), want RuntimeError", err, err)
+	}
+	if mapped.Number != 35 {
+		t.Fatalf("runtime error number = %d, want 35", mapped.Number)
+	}
+	if mapped.Description != "Sub or Function not defined" {
+		t.Fatalf("description = %q", mapped.Description)
+	}
+	if mapped.Source != "GoVBA" {
+		t.Fatalf("source = %q, want GoVBA", mapped.Source)
+	}
+	if !errors.Is(mapped.Cause, ErrUnknownProcedure) {
+		t.Fatalf("cause %v does not retain ErrUnknownProcedure", mapped.Cause)
+	}
+}
+
+func TestProcedureDepthMapsToErrNumber28DuringExecution(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("captured", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Name: "DepthMapping", Declarations: []ast.Declaration{
+		procedure("DepthTarget", ast.SubProcedure, nil, nil, ""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	ctx.callDepth = maxProcedureCallDepth
+	statements := parseStatementsForContext("On Error Resume Next\nDepthTarget\ncaptured = Err.Number")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	value, err := ctx.Variables.Get("captured")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 28 {
+		t.Fatalf("Err.Number = %d, want 28", got)
+	}
+}
