@@ -75,7 +75,7 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 		if len(field.Dimensions) != 0 {
 			return runtime.Variant{}, fmt.Errorf("%w: class array field %s", ErrUnsupportedStatement, field.Name)
 		}
-		initial, kind, typed, err := variableDefault(field.Type)
+		initial, kind, typed, err := c.variableDefault(field.Type)
 		if err != nil {
 			return runtime.Variant{}, err
 		}
