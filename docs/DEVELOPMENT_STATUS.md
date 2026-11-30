@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P4 — 过程、控制流与错误处理（进行中） |
-| 总体完成度 | P1 前端与 P2 项目/语义基础已实现较广子集；P3 Variant 值模型、显式转换、OA Date/CDate、Decimal 约束及表达式 evaluator 已有初始实现；P4 已接入 If、Select Case、For、Do、While 和数组版 For Each 执行；过程调用、完整数组/对象语义、错误处理及 Host Adapter 尚未实现 |
+| 总体完成度 | P1 前端与 P2 项目/语义基础已实现较广子集；P3 Variant 值模型、显式转换、OA Date/CDate、Decimal 约束及表达式 evaluator 已有初始实现；P4 已接入 If、Select Case、For、Do、While、数组版 For Each，以及 Sub/Function 首版调用；完整 ByRef、属性过程、数组/对象语义、Err 对象及 Host Adapter 尚未实现 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -16,7 +16,7 @@
 | VBA Runtime / Variant | 进行中；Binary Dispatcher 已由 AST evaluator 调用，Option Compare Binary/Text 已按模块配置传入 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
-| CI | 最近一次已确认完整通过的代码 CI：While...Wend 提交对应 Actions run `46370617354`，gofmt、`go test ./...`、`go vet ./...` 全部通过；For Each 变更的 CI 尚未取得结果 |
+| CI | 前序过程调用提交连续因 `context.go` 的 gofmt 缩进失败，测试与 vet 被跳过；已定位并修正 Resume handler 的多余缩进，当前最新 run 待确认 |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。已接入的 evaluator 仅覆盖表达式子集；过程调用、成员/索引访问、变量存储、语句控制流、错误处理和 Host Adapter 尚未形成完整执行链。
 
@@ -814,3 +814,11 @@
 - 状态：P4-06 部分实现。暂不支持 ByRef 引用回写、Optional/ParamArray/命名参数/遗漏参数、Property 访问器、无括号过程调用语法及模块级过程间可见性规则。
 - 验证：GitHub Actions run `46375293159` 对提交 `c3e8540499210d3d111cbc613f51e29a1bfbc767` 执行格式检查时失败，`go test ./...` 与 `go vet ./...` 因前置格式步骤失败而跳过。已修复 Resume 分支格式及过程声明区多余空行，但格式检查仍失败，尚未取得具体未格式化文件列表；不得将本轮测试记录为通过。
 - 下一步：补齐 ByRef 引用单元与回写语义，再实现 Optional/默认值、命名参数及无括号 Sub 调用；随后把过程错误处理状态与 Resume 语义完整绑定到调用帧。
+
+
+### 2026-11-30 — P4-06 调用注册健壮性与 CI 格式修复
+- 交付：修复 `internal/interpreter/context.go` 中 Resume handler 的多余缩进；修复错误变量声明块的 gofmt 对齐。
+- 过程注册：`RegisterModule` 改为两阶段提交，先验证模块内重复名称、已有注册冲突和空名称，再统一写入注册表，避免失败时留下部分过程。
+- 测试：扩展 `procedure_test.go`，覆盖模块内大小写不敏感重复过程检测、与既有注册冲突时的原子性。
+- CI 诊断：通过 Actions job 日志确认此前失败仅发生在 `gofmt -l .`，定位到 Resume handler 的多余缩进；此前 `go test ./...` 与 `go vet ./...` 未运行。
+- 当前验证：修复已提交；最新 CI run 需要以 Actions 最终结果为准，不能将待运行状态记为通过。
