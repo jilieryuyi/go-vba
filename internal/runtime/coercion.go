@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"reflect"
 	"strconv"
 	"strings"
 )
@@ -28,6 +29,12 @@ func (e *RuntimeError) Error() string {
 		return fmt.Sprintf("VBA error %d: %s: %v", e.Number, e.Description, e.Cause)
 	}
 	return fmt.Sprintf("VBA error %d: %s", e.Number, e.Description)
+}
+
+// Unwrap exposes the underlying language/runtime cause to errors.Is and errors.As
+// while retaining the VBA error number and description at the API boundary.
+func (e *RuntimeError) Unwrap() error {
+	return e.Cause
 }
 
 func conversionError(number int, description string, cause error) error {
@@ -353,7 +360,7 @@ func decimalScale(value *big.Rat) int {
 func CBool(value Variant) (Variant, error)   { return Convert(value, BooleanKind) }
 func CByte(value Variant) (Variant, error)   { return Convert(value, ByteKind) }
 func CInt(value Variant) (Variant, error)    { return Convert(value, IntegerKind) }
-func CLng(value Variant) (Variant, error)    { return Convert(value, LongKind) }
+func CLng(value Variant) (Variant, error)   { return Convert(value, LongKind) }
 func CLngLng(value Variant) (Variant, error) { return Convert(value, LongLongKind) }
 func CLngPtr(value Variant) (Variant, error) { return Convert(value, LongPtrKind) }
 func CSng(value Variant) (Variant, error)    { return Convert(value, SingleKind) }
