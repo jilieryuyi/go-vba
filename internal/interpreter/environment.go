@@ -27,6 +27,55 @@ type variable struct {
 	constant        bool
 	declaredKind    runtime.Kind
 	hasDeclaredKind bool
+	readValue       func() (runtime.Variant, error)
+	writeValue      func(runtime.Variant, ast.AssignmentKind) error
+}
+
+func (v *variable) currentValue() (runtime.Variant, error) {
+	if v == nil {
+		return runtime.Variant{}, ErrUnknownVariable
+	}
+	if v.readValue != nil {
+		value, err := v.readValue()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		return value.Clone(), nil
+	}
+	return v.value.Clone(), nil
+}
+
+func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) error {
+	if v == nil {
+		return ErrUnknownVariable
+	}
+	if v.constant {
+		return fmt.Errorf("%w: %s", ErrConstantAssignment, v.name)
+	}
+	switch kind {
+	case ast.LetAssignment:
+		if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind {
+			return fmt.Errorf("%w: Let cannot store an object reference", ErrInvalidAssignment)
+		}
+	case ast.SetAssignment:
+		if value.Kind() != runtime.ObjectKind && value.Kind() != runtime.NothingKind {
+			return fmt.Errorf("%w: Set requires an object reference or Nothing", ErrInvalidAssignment)
+		}
+	default:
+		return ErrInvalidAssignment
+	}
+	if v.hasDeclaredKind {
+		converted, err := runtime.Convert(value, v.declaredKind)
+		if err != nil {
+			return err
+		}
+		value = converted
+	}
+	if v.writeValue != nil {
+		return v.writeValue(value.Clone(), kind)
+	}
+	v.value = value.Clone()
+	return nil
 }
 
 func NewEnvironment() *Environment {
@@ -116,7 +165,7 @@ func (e *Environment) Get(name string) (runtime.Variant, error) {
 		}
 		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownVariable, name)
 	}
-	return item.value.Clone(), nil
+	return item.currentValue()
 }
 
 func (e *Environment) Assign(name string, value runtime.Variant, kind ast.AssignmentKind) error {
@@ -130,28 +179,5 @@ func (e *Environment) Assign(name string, value runtime.Variant, kind ast.Assign
 		}
 		return fmt.Errorf("%w: %s", ErrUnknownVariable, name)
 	}
-	if item.constant {
-		return fmt.Errorf("%w: %s", ErrConstantAssignment, name)
-	}
-	switch kind {
-	case ast.LetAssignment:
-		if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind {
-			return fmt.Errorf("%w: Let cannot store an object reference", ErrInvalidAssignment)
-		}
-	case ast.SetAssignment:
-		if value.Kind() != runtime.ObjectKind && value.Kind() != runtime.NothingKind {
-			return fmt.Errorf("%w: Set requires an object reference or Nothing", ErrInvalidAssignment)
-		}
-	default:
-		return ErrInvalidAssignment
-	}
-	if item.hasDeclaredKind {
-		converted, err := runtime.Convert(value, item.declaredKind)
-		if err != nil {
-			return err
-		}
-		value = converted
-	}
-	item.value = value.Clone()
-	return nil
+	return item.assignValue(value, kind)
 }
