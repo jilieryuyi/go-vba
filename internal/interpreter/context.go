@@ -343,8 +343,11 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 		if assigned[i] {
 			continue
 		}
-		if parameter == nil || !parameter.Optional || parameter.Default == nil || parameter.Passing == ast.ByRef {
-			return runtime.Variant{}, fmt.Errorf("%w: omitted parameter at position %d has no supported default", ErrUnsupportedArgument, i+1)
+		if parameter == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
+		}
+		if !parameter.Optional || parameter.Default == nil || parameter.Passing == ast.ByRef {
+			return runtime.Variant{}, fmt.Errorf("%w: omitted parameter %s has no supported default", ErrUnsupportedArgument, parameter.Name)
 		}
 		value, err := c.Evaluate(parameter.Default)
 		if err != nil {
