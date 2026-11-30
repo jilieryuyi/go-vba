@@ -23,6 +23,7 @@ var VBAErrorCatalog = map[int]ErrorDefinition{
 	94:  {Number: 94, Name: "InvalidUseOfNull", Description: "Invalid use of Null"},
 	424: {Number: 424, Name: "ObjectRequired", Description: "Object required"},
 	438: {Number: 438, Name: "ObjectDoesNotSupportMember", Description: "Object doesn't support this property or method"},
+	448: {Number: 448, Name: "NamedArgumentNotFound", Description: "Named argument not found"},
 	449: {Number: 449, Name: "ArgumentNotOptional", Description: "Argument not optional"},
 	450: {Number: 450, Name: "WrongNumberOfArguments", Description: "Wrong number of arguments or invalid property assignment"},
 }
@@ -161,6 +162,8 @@ func classifyError(err error) int {
 		return ErrNumberObjectDoesNotSupport
 	case errors.Is(err, ErrArgumentNotOptional):
 		return ErrNumberArgumentNotOptional
+	case errors.Is(err, ErrNamedArgumentNotFound):
+		return ErrNumberNamedArgumentNotFound
 	case errors.Is(err, ErrWrongNumberOfArguments):
 		return ErrNumberWrongNumberOfArguments
 	default:
