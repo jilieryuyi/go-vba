@@ -96,10 +96,18 @@ func MapError(err error) *RuntimeError {
 					copy.Description = definition.Description
 				}
 			}
-			if host.Source != "" { copy.Source = host.Source }
-			if host.HelpFile != "" { copy.HelpFile = host.HelpFile }
-			if host.HelpContext != 0 { copy.HelpContext = host.HelpContext }
-			if copy.Cause == nil { copy.Cause = host.Cause }
+			if host.Source != "" {
+				copy.Source = host.Source
+			}
+			if host.HelpFile != "" {
+				copy.HelpFile = host.HelpFile
+			}
+			if host.HelpContext != 0 {
+				copy.HelpContext = host.HelpContext
+			}
+			if copy.Cause == nil {
+				copy.Cause = host.Cause
+			}
 			return &copy
 		}
 
