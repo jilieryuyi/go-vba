@@ -1,0 +1,194 @@
+package interpreter
+
+import (
+	"fmt"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+// resolveLValue converts a supported VBA assignable expression into a stable
+// storage cell. The cell may proxy a property or an array element, so ByRef
+// writes flow back to the original target instead of a copied temporary.
+func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable, error) {
+	switch node := expression.(type) {
+	case *ast.IdentifierExpression:
+		if node == nil {
+			return nil, ErrInvalidAssignment
+		}
+		return c.Variables.findVariable(node.Name)
+	case *ast.MemberExpression:
+		if node == nil || node.Receiver == nil {
+			return nil, ErrInvalidAssignment
+		}
+		receiver, err := c.Evaluate(node.Receiver)
+		if err != nil {
+			return nil, err
+		}
+		object, err := receiver.Object()
+		if err != nil {
+			return nil, fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, node.Name)
+		}
+		if instance, ok := object.(*classInstance); ok {
+			return instance.memberCell(node.Name), nil
+		}
+		return hostMemberCell(object, node.Name)
+	case *ast.CallExpression:
+		if node == nil {
+			return nil, ErrInvalidAssignment
+		}
+		if member, ok := node.Callee.(*ast.MemberExpression); ok {
+			if member == nil || member.Receiver == nil {
+				return nil, ErrInvalidAssignment
+			}
+			receiver, err := c.Evaluate(member.Receiver)
+			if err != nil {
+				return nil, err
+			}
+			object, err := receiver.Object()
+			if err != nil {
+				return nil, fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
+			}
+			indices, err := c.evaluateIndexedArguments(node.Arguments)
+			if err != nil {
+				return nil, err
+			}
+			return indexedMemberCell(object, member.Name, indices)
+		}
+		if identifier, ok := node.Callee.(*ast.IdentifierExpression); ok {
+			return c.arrayElementCell(identifier.Name, node.Arguments)
+		}
+		return nil, fmt.Errorf("%w: unsupported ByRef call target %T", ErrInvalidAssignment, node.Callee)
+	case *ast.IndexExpression:
+		if node == nil {
+			return nil, ErrInvalidAssignment
+		}
+		identifier, ok := node.Target.(*ast.IdentifierExpression)
+		if !ok || identifier == nil {
+			return nil, fmt.Errorf("%w: array ByRef target must be a named array", ErrInvalidAssignment)
+		}
+		arguments := make([]*ast.Argument, len(node.Indices))
+		for i, index := range node.Indices {
+			arguments[i] = &ast.Argument{Value: index}
+		}
+		return c.arrayElementCell(identifier.Name, arguments)
+	default:
+		return nil, fmt.Errorf("%w: expression %T is not assignable", ErrInvalidAssignment, expression)
+	}
+}
+
+func (c *EvaluationContext) evaluateIndexedArguments(arguments []*ast.Argument) ([]runtime.Variant, error) {
+	values := make([]runtime.Variant, len(arguments))
+	for i, argument := range arguments {
+		if argument == nil || argument.Value == nil || argument.Name != "" {
+			return nil, fmt.Errorf("%w: indexed argument %d must be positional", ErrUnsupportedArgument, i+1)
+		}
+		value, err := c.Evaluate(argument.Value)
+		if err != nil {
+			return nil, err
+		}
+		values[i] = value
+	}
+	return values, nil
+}
+
+func (c *EvaluationContext) arrayElementCell(name string, arguments []*ast.Argument) (*variable, error) {
+	if len(arguments) != 1 {
+		return nil, fmt.Errorf("%w: current array runtime supports one-dimensional indexed ByRef arguments", ErrUnsupportedArgument)
+	}
+	indexValues, err := c.evaluateIndexedArguments(arguments)
+	if err != nil {
+		return nil, err
+	}
+	converted, err := runtime.Convert(indexValues[0], runtime.LongKind)
+	if err != nil {
+		return nil, err
+	}
+	index64, err := converted.Int64()
+	if err != nil {
+		return nil, err
+	}
+	if index64 < 0 || int64(int(index64)) != index64 {
+		return nil, fmt.Errorf("%w: invalid array index", ErrInvalidAssignment)
+	}
+	base, err := c.Variables.findVariable(name)
+	if err != nil {
+		return nil, err
+	}
+	index := int(index64)
+	return &variable{
+		name: name,
+		readValue: func() (runtime.Variant, error) {
+			value, err := base.currentValue()
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			return value.Element(index)
+		},
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+			array, err := base.currentValue()
+			if err != nil {
+				return err
+			}
+			if err := array.SetElement(index, value); err != nil {
+				return err
+			}
+			return base.assignValue(array, ast.LetAssignment)
+		},
+	}, nil
+}
+
+func hostMemberCell(object runtime.Object, name string) (*variable, error) {
+	reader, canRead := object.(runtime.MemberReader)
+	letWriter, canLet := object.(runtime.MemberLetWriter)
+	setWriter, canSet := object.(runtime.MemberSetWriter)
+	if !canRead || (!canLet && !canSet) {
+		return nil, fmt.Errorf("%w: member %s cannot be used ByRef", ErrUnsupportedMember, name)
+	}
+	return &variable{
+		name: name,
+		readValue: func() (runtime.Variant, error) {
+			return reader.ReadMember(name)
+		},
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+			if kind == ast.SetAssignment {
+				if !canSet {
+					return fmt.Errorf("%w: host member %s does not support Set", ErrUnsupportedMember, name)
+				}
+				return setWriter.SetMember(name, value)
+			}
+			if !canLet {
+				return fmt.Errorf("%w: host member %s does not support Let", ErrUnsupportedMember, name)
+			}
+			return letWriter.LetMember(name, value)
+		},
+	}, nil
+}
+
+func indexedMemberCell(object runtime.Object, name string, indices []runtime.Variant) (*variable, error) {
+	invoker, canRead := object.(runtime.MemberInvoker)
+	letWriter, canLet := object.(runtime.IndexedMemberLetWriter)
+	setWriter, canSet := object.(runtime.IndexedMemberSetWriter)
+	if !canRead || (!canLet && !canSet) {
+		return nil, fmt.Errorf("%w: indexed member %s cannot be used ByRef", ErrUnsupportedMember, name)
+	}
+	copied := append([]runtime.Variant(nil), indices...)
+	return &variable{
+		name: name,
+		readValue: func() (runtime.Variant, error) {
+			return invoker.InvokeMember(name, copied)
+		},
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+			if kind == ast.SetAssignment {
+				if !canSet {
+					return fmt.Errorf("%w: indexed member %s does not support Set", ErrUnsupportedMember, name)
+				}
+				return setWriter.SetMemberWithArguments(name, copied, value)
+			}
+			if !canLet {
+				return fmt.Errorf("%w: indexed member %s does not support Let", ErrUnsupportedMember, name)
+			}
+			return letWriter.LetMemberWithArguments(name, copied, value)
+		},
+	}, nil
+}
