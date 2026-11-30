@@ -580,3 +580,16 @@
 - 验证：最终代码提交 `df7b99f6b9244159ffaf75b2dfc1f73a75829c70` 对应 Actions run `46336073781` 已通过 gofmt、`go test ./...`、`go vet ./...`。
 - 限制：目前提供类型成员查询 API，尚未将一般表达式中的 `variable.Field` 或 `Enum.Member` 全面绑定到这些 API；接收者类型推导、成员表达式诊断和访问器签名检查仍待完成。
 - 下一步：为声明和过程参数建立类型签名模型，校验 Property Get/Let/Set 的参数数量、索引参数、值参数与返回类型；再将 UDT/Enum 成员解析接入表达式绑定。
+
+
+### 2026-11-30 — P2-02 Property Get/Let/Set 签名一致性检查
+
+- 新增 `internal/semantic/property_signatures.go`，并接入 `AnalyzeProjectSemantics`。
+- SEM017：Property Let/Set 缺少最终值参数，或 Get 与 Let/Set 的索引参数数量不一致。
+- SEM018：同一属性的索引参数在类型、ByRef/ByVal、Optional 或 ParamArray 契约上不一致。
+- SEM019：Property Get 返回类型与 Property Let/Set 最终值参数类型不一致。
+- 类型比较遵循 VBA 标识符大小写不敏感；未显式指定类型按 Variant 处理。Let 与 Set 共存时也会比较其索引参数契约。
+- 测试：覆盖合法 Get/Let 组合、索引参数数量/类型冲突、值参数类型冲突、缺失值参数，以及项目级诊断集成。
+- 验证：最终提交 `d568d84e0f3ce67514ede8eb8077b5f349394fa0` 对应 Actions run `46336306420` 已通过 gofmt、`go test ./...`、`go vet ./...`。新增诊断使旧的 SEM010 集成测试 fixture 暴露出无效的 Let 签名，已修正 fixture 后完整 CI 通过。
+- 限制：目前只校验参数契约的基础部分；尚未覆盖命名参数、默认值表达式可赋值性、ByRef 别名行为、属性访问器的完整声明规则，以及对象引用语义下 Let/Set 的运行时差异。
+- 下一步：把 UDT 字段和 Enum 成员查询接入一般 MemberExpression 的接收者类型解析；随后开始 Variant 值表示、子类型和转换规则。
