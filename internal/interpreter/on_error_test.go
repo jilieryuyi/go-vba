@@ -345,7 +345,7 @@ func TestUnknownProcedureMapsToErrNumber35DuringExecution(t *testing.T) {
 	if err := ctx.DeclareVariable("captured", runtime.Long(0)); err != nil {
 		t.Fatal(err)
 	}
-	statements := parseStatementsForContext("On Error Resume Next\nMissingProcedure\ncaptured = Err.Number")
+	statements := parseStatementsForContext("On Error Resume Next\nMissingProcedure()\ncaptured = Err.Number")
 	if err := ctx.Execute(statements); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -363,7 +363,7 @@ func TestUnknownProcedureMapsToErrNumber35DuringExecution(t *testing.T) {
 
 func TestUnknownProcedureReturnsMappedRuntimeError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	err := ctx.Execute(parseStatementsForContext("MissingProcedure"))
+	err := ctx.Execute(parseStatementsForContext("MissingProcedure()"))
 	var mapped *runtime.RuntimeError
 	if !errors.As(err, &mapped) {
 		t.Fatalf("error = %T (%v), want RuntimeError", err, err)
@@ -394,7 +394,7 @@ func TestProcedureDepthMapsToErrNumber28DuringExecution(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx.callDepth = maxProcedureCallDepth
-	statements := parseStatementsForContext("On Error Resume Next\nDepthTarget\ncaptured = Err.Number")
+	statements := parseStatementsForContext("On Error Resume Next\nDepthTarget()\ncaptured = Err.Number")
 	if err := ctx.Execute(statements); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
