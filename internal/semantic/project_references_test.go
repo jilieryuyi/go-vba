@@ -116,8 +116,16 @@ func TestAnalyzeProjectSemanticsRecognizesImportedNamesAndReferenceAliases(t *te
 				Callee: &ast.IdentifierExpression{Name: "ExternalFunc"},
 			}},
 			&ast.ExpressionStatement{Expression: &ast.MemberExpression{
-				Receiver: &ast.IdentifierExpression{Name: "LibAlias"},
-				Name:     "API",
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Receiver: &ast.MemberExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Receiver: &ast.IdentifierExpression{
+						NodeBase: ast.NodeBase{Span: testSpan()},
+						Name:     "LibAlias",
+					},
+					Name: "API",
+				},
+				Name: "ExternalFunc",
 			}},
 		},
 	}
@@ -154,5 +162,59 @@ func TestProjectReferenceResolverHandlesCyclesAndUnloadedReferences(t *testing.T
 	}
 	if _, err := resolver.ResolveQualified("UnloadedTypeLib", "AnyModule", "AnyMember"); !errors.Is(err, ErrUnknownProjectReference) {
 		t.Fatalf("unloaded reference should remain unresolved metadata: %v", err)
+	}
+}
+
+
+func TestAnalyzeProjectSemanticsDiagnosesUnknownQualifiedReferenceMember(t *testing.T) {
+	library := referenceProject(t, "Library", "API", "ExternalFunc", ast.PublicAccess)
+	consumer, _ := project.New("Consumer")
+	if err := consumer.AddProjectReference("LibAlias", library); err != nil {
+		t.Fatal(err)
+	}
+	qualified := &ast.MemberExpression{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Receiver: &ast.MemberExpression{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Receiver: &ast.IdentifierExpression{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Name:     "LibAlias",
+			},
+			Name: "API",
+		},
+		Name: "MissingMember",
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Run",
+		Kind: ast.SubProcedure,
+		Body: []ast.Statement{
+			&ast.ExpressionStatement{
+				NodeBase:   ast.NodeBase{Span: testSpan()},
+				Expression: &ast.CallExpression{Callee: qualified},
+			},
+		},
+	}
+	_, err := consumer.AddModule(&ast.Module{
+		Name:         "Main",
+		Kind:         ast.StandardModule,
+		Options:      []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{procedure},
+	}, "Main.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.Diagnostics) != 1 {
+		t.Fatalf("diagnostics = %#v, want one qualified-reference diagnostic", analysis.Diagnostics)
+	}
+	diagnostic := analysis.Diagnostics[0]
+	if diagnostic.Code != "SEM012" {
+		t.Fatalf("diagnostic code = %q, want SEM012", diagnostic.Code)
+	}
+	if diagnostic.Span != qualified.GetSpan() {
+		t.Fatalf("diagnostic span = %#v, want qualified expression span %#v", diagnostic.Span, qualified.GetSpan())
 	}
 }
