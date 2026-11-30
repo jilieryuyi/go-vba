@@ -51,11 +51,12 @@ func (s *controlFlowSignal) Error() string {
 }
 
 type moduleRuntime struct {
-	module     *ast.Module
-	variables  *Environment
-	options    semantic.ModuleOptions
-	procedures map[string]*ast.ProcedureDeclaration
-	members    map[string]ast.AccessModifier
+	module       *ast.Module
+	variables    *Environment
+	options      semantic.ModuleOptions
+	procedures   map[string]*ast.ProcedureDeclaration
+	members      map[string]ast.AccessModifier
+	staticLocals map[string]*Environment
 }
 
 type EvaluationContext struct {
@@ -70,9 +71,12 @@ type EvaluationContext struct {
 	procedureModules    map[string]*moduleRuntime
 	ambiguousProcedures map[string]bool
 	modules             map[string]*moduleRuntime
-	currentModule       *moduleRuntime
-	moduleSequence      uint64
-	classes             map[string]*classDefinition
+	currentModule          *moduleRuntime
+	currentStaticLocals    *Environment
+	currentProcedureStatic bool
+	staticLocals           map[*ast.ProcedureDeclaration]*Environment
+	moduleSequence         uint64
+	classes                map[string]*classDefinition
 	rootVariables       *Environment
 	currentObject       runtime.Variant
 	callDepth           int
@@ -88,6 +92,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		procedureModules:    make(map[string]*moduleRuntime),
 		ambiguousProcedures: make(map[string]bool),
 		modules:             make(map[string]*moduleRuntime),
+		staticLocals:        make(map[*ast.ProcedureDeclaration]*Environment),
 		classes:             make(map[string]*classDefinition),
 	}
 }
@@ -255,8 +260,17 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 		if node.IsWithEvents {
 			return fmt.Errorf("%w: WithEvents declaration", ErrUnsupportedStatement)
 		}
+		targetEnvironment := c.Variables
+		persistent := c.currentStaticLocals != nil && (c.currentProcedureStatic || node.IsStatic)
+		if persistent {
+			targetEnvironment = c.currentStaticLocals
+		}
 		for _, item := range node.Variables {
 			if item == nil {
+				continue
+			}
+			key := normalizeIdentifier(item.Name)
+			if persistent && targetEnvironment.values[key] != nil {
 				continue
 			}
 			initial, kind, typed, err := c.variableDefault(item.Type)
@@ -276,10 +290,10 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 						return fmt.Errorf("declare array %s: %w", item.Name, err)
 					}
 				}
-				if err := c.Variables.Declare(item.Name, arrayValue, false); err != nil {
+				if err := targetEnvironment.Declare(item.Name, arrayValue, false); err != nil {
 					return err
 				}
-				cell, err := c.Variables.findVariable(item.Name)
+				cell, err := targetEnvironment.findVariable(item.Name)
 				if err != nil {
 					return err
 				}
@@ -290,10 +304,10 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 				return fmt.Errorf("%w: dimensions on non-array declaration %s", ErrUnsupportedStatement, item.Name)
 			}
 			if typed {
-				if err := c.Variables.DeclareTyped(item.Name, initial, kind, false); err != nil {
+				if err := targetEnvironment.DeclareTyped(item.Name, initial, kind, false); err != nil {
 					return err
 				}
-			} else if err := c.Variables.Declare(item.Name, initial, false); err != nil {
+			} else if err := targetEnvironment.Declare(item.Name, initial, false); err != nil {
 				return err
 			}
 		}
@@ -859,6 +873,47 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 	return c.invokeProcedureDeclaration(procedure, moduleState, arguments)
 }
 
+func (c *EvaluationContext) procedureStaticEnvironment(procedure *ast.ProcedureDeclaration, parent *Environment, moduleState *moduleRuntime) *Environment {
+	if procedure == nil {
+		return NewChildEnvironment(parent)
+	}
+	key := normalizeIdentifier(procedure.Name)
+	if object, err := c.currentObject.Object(); err == nil {
+		if instance, ok := object.(*classInstance); ok &&
+			instance.findProcedure(procedure.Name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure) == procedure {
+			if instance.staticLocals == nil {
+				instance.staticLocals = make(map[string]*Environment)
+			}
+			if environment := instance.staticLocals[key]; environment != nil {
+				return environment
+			}
+			environment := NewChildEnvironment(instance.fields)
+			instance.staticLocals[key] = environment
+			return environment
+		}
+	}
+	if moduleState != nil {
+		if moduleState.staticLocals == nil {
+			moduleState.staticLocals = make(map[string]*Environment)
+		}
+		if environment := moduleState.staticLocals[key]; environment != nil {
+			return environment
+		}
+		environment := NewChildEnvironment(moduleState.variables)
+		moduleState.staticLocals[key] = environment
+		return environment
+	}
+	if c.staticLocals == nil {
+		c.staticLocals = make(map[*ast.ProcedureDeclaration]*Environment)
+	}
+	if environment := c.staticLocals[procedure]; environment != nil {
+		return environment
+	}
+	environment := NewChildEnvironment(parent)
+	c.staticLocals[procedure] = environment
+	return environment
+}
+
 func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureDeclaration, moduleState *moduleRuntime, arguments []procedureArgument) (runtime.Variant, error) {
 	if procedure == nil {
 		return runtime.Variant{}, ErrUnknownProcedure
@@ -873,7 +928,8 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	if len(arguments) != len(procedure.Parameters) {
 		return runtime.Variant{}, fmt.Errorf("%w: %s expects %d arguments, got %d", ErrUnsupportedArgument, procedure.Name, len(procedure.Parameters), len(arguments))
 	}
-	frame := NewChildEnvironment(parentEnvironment)
+	staticEnvironment := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
+	frame := NewChildEnvironment(staticEnvironment)
 	for i, parameter := range procedure.Parameters {
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
@@ -949,11 +1005,14 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 
 	previousVariables, previousOptions := c.Variables, c.Options
 	previousModule := c.currentModule
+	previousStaticLocals, previousProcedureStatic := c.currentStaticLocals, c.currentProcedureStatic
 	previousResumeNext, previousErrorLabel := c.resumeNext, c.errorLabel
 	previousHandlerActive, previousResumeIndex := c.handlerActive, c.resumeIndex
 	previousDepth := c.executeDepth
 	c.Variables = frame
 	c.currentModule = moduleState
+	c.currentStaticLocals = staticEnvironment
+	c.currentProcedureStatic = procedure.IsStatic
 	if moduleState != nil {
 		c.Options = moduleState.options
 	}
@@ -964,6 +1023,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	c.callDepth--
 	c.Variables, c.Options = previousVariables, previousOptions
 	c.currentModule = previousModule
+	c.currentStaticLocals, c.currentProcedureStatic = previousStaticLocals, previousProcedureStatic
 	c.resumeNext, c.errorLabel = previousResumeNext, previousErrorLabel
 	c.handlerActive, c.resumeIndex = previousHandlerActive, previousResumeIndex
 	c.executeDepth = previousDepth

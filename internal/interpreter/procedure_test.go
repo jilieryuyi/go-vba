@@ -440,3 +440,126 @@ func TestUnparenthesizedSubCallsExecuteAndForwardByRef(t *testing.T) {
 		t.Fatalf("value = %v, want 12", n)
 	}
 }
+
+
+func TestStaticLocalVariablePersistsAcrossProcedureCalls(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StaticLocals",
+		Declarations: []ast.Declaration{
+			procedure("NextStatic", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Static count As Long\ncount = count + 1\nNextStatic = count"),
+			procedure("NextDim", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Dim count As Long\ncount = count + 1\nNextDim = count"),
+			procedure("NextStaticProcedure", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Dim count As Long\ncount = count + 1\nNextStaticProcedure = count"),
+		},
+	}
+	module.Declarations[3].(*ast.ProcedureDeclaration).IsStatic = true
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		expression string
+		want       int64
+	}{
+		{"NextStatic()", 1},
+		{"NextStatic()", 2},
+		{"NextDim()", 1},
+		{"NextDim()", 1},
+		{"NextStaticProcedure()", 1},
+		{"NextStaticProcedure()", 2},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Fatalf("%s: %v", test.expression, err)
+		}
+		if number, _ := value.Int64(); number != test.want {
+			t.Fatalf("%s = %v, want %d", test.expression, value, test.want)
+		}
+	}
+}
+
+func TestStaticLocalsAreIsolatedPerModuleAndClassInstance(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	firstModule := &ast.Module{
+		Name: "StaticFirst",
+		Declarations: []ast.Declaration{
+			procedure("Next", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Static count As Long\ncount = count + 1\nNext = count"),
+		},
+	}
+	secondModule := &ast.Module{
+		Name: "StaticSecond",
+		Declarations: []ast.Declaration{
+			procedure("Next", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Static count As Long\ncount = count + 1\nNext = count"),
+		},
+	}
+	if err := ctx.RegisterModule(firstModule); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(secondModule); err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range []struct {
+		expression string
+		want       int64
+	}{
+		{"StaticFirst.Next()", 1},
+		{"StaticSecond.Next()", 1},
+		{"StaticFirst.Next()", 2},
+		{"StaticSecond.Next()", 2},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(call.expression))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if number, _ := value.Int64(); number != call.want {
+			t.Fatalf("%s = %v, want %d", call.expression, value, call.want)
+		}
+	}
+
+	classModule := &ast.Module{
+		Name: "StaticCounter",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			procedure("Next", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Static count As Long\ncount = count + 1\nNext = count"),
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	first, err := ctx.Evaluate(parseExpressionForContext("New StaticCounter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := ctx.Evaluate(parseExpressionForContext("New StaticCounter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("firstCounter", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("secondCounter", second); err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range []struct {
+		expression string
+		want       int64
+	}{
+		{"firstCounter.Next()", 1},
+		{"secondCounter.Next()", 1},
+		{"firstCounter.Next()", 2},
+		{"secondCounter.Next()", 2},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(call.expression))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if number, _ := value.Int64(); number != call.want {
+			t.Fatalf("%s = %v, want %d", call.expression, value, call.want)
+		}
+	}
+}

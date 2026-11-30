@@ -25,6 +25,7 @@ type classInstance struct {
 	context              *EvaluationContext
 	class                *classDefinition
 	fields               *Environment
+	staticLocals         map[string]*Environment
 	initialized          bool
 	terminating          bool
 	disposed             bool
@@ -138,6 +139,7 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 		context:              c,
 		class:                definition,
 		fields:               NewChildEnvironment(c.projectEnvironment()),
+		staticLocals:         make(map[string]*Environment),
 		listeners:            make(map[string]map[uint64]EventHandler),
 		withEventsUnsubs:     make(map[string][]func()),
 		withEventsGeneration: make(map[string]uint64),
