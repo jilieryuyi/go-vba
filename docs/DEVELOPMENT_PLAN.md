@@ -71,7 +71,7 @@
 - [ ] P3-02 区分 Empty、Null、Nothing、Error 和普通值（首批显式转换边界已实现：Empty 的零值转换、Null 错误 94、Nothing 错误 91、Error 当前映射错误 13；完整表达式传播语义仍待实现）
 - [ ] P3-03 实现数值、字符串、布尔值及日期等转换规则（初始 Convert 原语已支持数值/字符串/布尔值部分转换、整数中点舍入到偶数、Currency 缩放与边界检查、Decimal 精确输入；已新增 OLE Automation Date 序列双向转换与 CDate 初始入口（支持数值、Empty 和严格 ISO 日期/时间子集，负数序列、毫秒精度及 civil-time 时区策略有测试）；区域设置、日期字符串格式化和完整 VBA 转换边界仍未实现；已暴露 CBool/CByte/CInt/CLng/CLngLng/CLngPtr/CSng/CDbl/CCur/CDec/CStr 初始入口）
 - [ ] P3-04 评估并实现 Currency、Decimal、Date 等专用表示（Decimal 初始数值 envelope 已实现：96-bit 最大系数、scale 28、midpoint-to-even 舍入和溢出测试；VBA 差分验证及算术运算仍待完成）
-- [ ] P3-05 实现变量声明、常量、默认值和类型约束
+- [ ] P3-05 实现变量声明、常量、默认值和类型约束（已接入局部标量 Dim/Const、基础类型默认值及赋值转换；模块级变量、数组、UDT/Enum/Class 类型、Static 生命周期和完整类型语义待实现）
 - [ ] P3-06 实现 ByRef/ByVal、可选参数和参数默认值
 - [ ] P3-07 实现数组维度、上下界、动态数组及 ReDim/Preserve
 **验收：** 值和转换规则有边界测试；ByRef 修改行为可验证；数组上下界及维度语义有测试。
