@@ -345,7 +345,7 @@ func TestClassIndexedPropertySetNamedArgumentsAndByRefWriteBack(t *testing.T) {
 					{Name: "column", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")},
 					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
 				},
-				Body: parseStatementsForContext("row = row + 1\\nmIndex = row + column\\nSet mObject = newValue"),
+				Body: parseStatementsForContext("row = row + 1\nmIndex = row + column\nSet mObject = newValue"),
 			},
 		},
 	}
