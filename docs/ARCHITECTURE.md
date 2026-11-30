@@ -375,3 +375,10 @@ Err 是语言运行时对象，使用 `runtime.MemberReader`、`MemberLetWriter`
 
 
 Err 的无参数方法也支持 VBA 常见的无括号语句形式（例如 `Err.Clear`）。解释器将独立成员表达式语句作为无参数成员调用处理；这同时适用于遵循通用 MemberInvoker 协议的宿主对象，不是 Err 专属语法分支。
+
+
+## 32. Err 对象帮助信息扩展
+
+Err 运行时对象现提供五个可写属性：`Number`、`Description`、`Source`、`HelpFile`、`HelpContext`；`LastDllError` 提供只读值（当前没有 Declare/DLL 调用子系统，返回 0）。`Err.Raise` 支持最多五个位置参数，后两个参数分别填充帮助文件和帮助上下文。`Err.Clear` 清空 Number、Description、Source、HelpFile 和 HelpContext。`runtime.RuntimeError` 保留 HelpFile/HelpContext，使错误在过程和宿主边界传播时不丢失帮助元数据。
+
+当前仍未实现 Declare/DLL 调用，因此 LastDllError 只是只读占位语义，不应宣称已经能够报告真实系统 DLL 错误码。
