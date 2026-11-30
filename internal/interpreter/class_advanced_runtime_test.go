@@ -12,8 +12,8 @@ import (
 func TestClassRuntimeEnforcesPrivateAndPublicAccess(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	classModule := &ast.Module{
-		Name:         "AccessProbe",
-		Kind:         ast.ClassModule,
+		Name: "AccessProbe",
+		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mSecret", Type: &ast.TypeReference{Name: "Long"}}}},
 			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "Count", Type: &ast.TypeReference{Name: "Long"}}}},
@@ -56,8 +56,8 @@ func TestClassDefaultMemberGetAndLet(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	classModule := &ast.Module{
-		Name:       "IndexedDefault",
-		Kind:       ast.ClassModule,
+		Name: "IndexedDefault",
+		Kind: ast.ClassModule,
 		Attributes: []*ast.Attribute{
 			{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")},
 		},
@@ -115,8 +115,8 @@ func TestClassRaiseEventDispatchesToSubscribers(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.EventDeclaration{
-				Access:     ast.PublicAccess,
-				Name:       "Changed",
+				Access: ast.PublicAccess,
+				Name: "Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
 			},
 			&ast.ProcedureDeclaration{
