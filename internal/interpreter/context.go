@@ -21,14 +21,20 @@ type controlFlowSignal struct {
 	target ast.ExitTarget
 }
 
+type jumpSignal struct { label string }
+type resumeSignal struct { next bool }
+
 func (s *controlFlowSignal) Error() string {
 	return fmt.Sprintf("VBA control flow exit: %d", s.target)
 }
 
 type EvaluationContext struct {
-	Options       semantic.ModuleOptions
-	Variables     *Environment
+	Options semantic.ModuleOptions
+	Variables *Environment
 	resumeNext bool
+	errorLabel string
+	handlerActive bool
+	resumeIndex int
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
@@ -239,17 +245,26 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 	case *ast.ForEachStatement:
 		return c.executeForEach(node)
 	case *ast.OnErrorStatement:
-		if node.Mode == ast.OnErrorResumeNext {
-			c.resumeNext = true
+		switch node.Mode {
+		case ast.OnErrorResumeNext:
+			c.resumeNext, c.errorLabel, c.handlerActive = true, "", false
+			return nil
+		case ast.OnErrorDisable:
+			c.resumeNext, c.errorLabel, c.handlerActive = false, "", false
+			return nil
+		case ast.OnErrorGoToLabel:
+			if strings.TrimSpace(node.Label) == "" { return fmt.Errorf("%w: empty error-handler label", ErrUnsupportedStatement) }
+			c.resumeNext, c.errorLabel, c.handlerActive = false, node.Label, false
 			return nil
 		}
-		if node.Mode == ast.OnErrorDisable {
-			c.resumeNext = false
-				return nil
-		}
 		return fmt.Errorf("%w: On Error handler mode %d", ErrUnsupportedStatement, node.Mode)
+	case *ast.GoToStatement:
+		return &jumpSignal{label: node.Label}
+	case *ast.LabelStatement:
+		return nil
 	case *ast.ResumeStatement:
-		return fmt.Errorf("%w: Resume statements require label-based handler state, not yet implemented", ErrUnsupportedStatement)
+		if !c.handlerActive { return fmt.Errorf("%w: Resume used outside an active error handler", ErrUnsupportedStatement) }
+		return &resumeSignal{next: node.Mode == ast.ResumeNextStatement}
 	case *ast.ExitStatement:
 		return &controlFlowSignal{target: node.Target}
 	default:
@@ -572,17 +587,42 @@ func caseComparisonOperator(kind token.Kind) (runtime.ComparisonOperator, error)
 }
 
 func (c *EvaluationContext) Execute(statements []ast.Statement) error {
-	for _, statement := range statements {
-		if err := c.ExecuteStatement(statement); err != nil {
-			var signal *controlFlowSignal
-			if errors.As(err, &signal) {
-				return err
-			}
-			if c.resumeNext {
-				continue
-			}
-			return err
+	labels := make(map[string]int)
+	for i, statement := range statements {
+		if label, ok := statement.(*ast.LabelStatement); ok && label != nil {
+			key := strings.ToLower(label.Name)
+			if _, exists := labels[key]; exists { return fmt.Errorf("duplicate label %q", label.Name) }
+			labels[key] = i
 		}
+	}
+	for pc := 0; pc < len(statements); {
+		statement := statements[pc]
+		err := c.ExecuteStatement(statement)
+		if err == nil { pc++; continue }
+		var exit *controlFlowSignal
+		if errors.As(err, &exit) { return err }
+		var jump *jumpSignal
+		if errors.As(err, &jump) {
+			target, ok := labels[strings.ToLower(jump.label)]
+			if !ok { return fmt.Errorf("label not found: %s", jump.label) }
+			pc = target
+			continue
+		}
+		var resume *resumeSignal
+		if errors.As(err, &resume) {
+			if resume.next { pc = c.resumeIndex + 1 } else { pc = c.resumeIndex }
+			c.handlerActive = false
+			continue
+		}
+		if c.resumeNext { pc++; continue }
+		if c.errorLabel != "" && !c.handlerActive {
+			target, ok := labels[strings.ToLower(c.errorLabel)]
+			if !ok { return fmt.Errorf("error handler label not found: %s (original error: %w)", c.errorLabel, err) }
+			c.resumeIndex, c.handlerActive = pc, true
+			pc = target
+			continue
+		}
+		return err
 	}
 	return nil
 }
