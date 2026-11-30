@@ -139,7 +139,6 @@ func TestClassIndexedPropertyLetArgumentFailuresMapToVBAErrors(t *testing.T) {
 	}
 }
 
-
 func TestClassReadOnlyScalarPropertySetAssignmentMapsTo451(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	classModule := &ast.Module{
