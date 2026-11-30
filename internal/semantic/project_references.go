@@ -147,4 +147,3 @@ func (r *ProjectReferenceResolver) importScope(parent *Scope) *Scope {
 func projectReferenceAliasSymbol(alias string) *Symbol {
 	return &Symbol{Name: alias, Kind: ProjectReferenceSymbol}
 }
-
