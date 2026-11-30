@@ -372,3 +372,7 @@
 
 - [x] P4-15 — 类实例索引 Property Let/Set 支持命名索引参数、Optional 默认值/Missing 和调用方 ByRef 索引参数写回（Property Let 回归测试及 CI run 46527118464 通过）。
 - [ ] P4-15 后续 — 补齐默认成员赋值路径、Property Set 专项回归、ByRef 最终 Value 参数、宿主对象命名索引参数与 ParamArray 语义。
+
+
+- [x] P4-15-SET-REGRESSION — 为索引 Property Set 增加命名索引参数、Optional 默认值、ByRef 调用方写回及对象引用身份专项回归；与 Property Let 共用 AST 驱动 setter binder。
+- [ ] P4-16 — 将 `VB_UserMemId = 0` 默认成员元数据贯通到赋值/读取/调用三类表达式路径，并补齐对象返回 Property Get 的默认成员委派语义。
