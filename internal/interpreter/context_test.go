@@ -488,8 +488,6 @@ func TestLocalDeclarationRejectsUnsupportedArraysAndTypes(t *testing.T) {
 	}
 }
 
-
-
 func TestForStatementExecutesForwardAndDefaultStep(t *testing.T) {
 	for _, tc := range []struct {
 		name string
