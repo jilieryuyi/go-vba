@@ -61,3 +61,14 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 - [Microsoft Learn — Declared types (MS-VBAL)](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69)
 
 此证据只支持上述类型名称和显式类型成员查询范围，不代表已实现一般 MemberExpression 绑定、表达式类型推导、赋值兼容性、结构体布局、完整平台条件或运行时值约束。
+
+
+## 8. Variant 值模型初始实现
+
+截至 2026-11-30，`internal/runtime` 已提供首版 tagged Variant 表示，并由 GitHub Actions run `46338323300` 验证 gofmt、`go test ./...` 和 `go vet ./...`：
+
+- 类型标签区分 Empty、Null、Nothing、Error、Boolean、Byte、Integer、Long、LongLong、LongPtr、Single、Double、Currency、Decimal、Date、String、Object、Array 和 UDT。
+- Currency 使用四位小数缩放整数；Decimal 使用标准库有理数表示；Object 仅为不透明宿主引用。
+- 已测试特殊值标签区分、标量访问器、Decimal 精确存储和复合值深复制。
+
+该阶段验证的是 Go 内部数据结构和单元测试，不是 VBA 运行时行为兼容性。隐式转换、数值溢出/舍入、Decimal 精度/尺度、OLE Automation Date 序列、区域设置、数组边界、UDT 布局、对象身份及表达式求值仍未实现；L2 整体仍标记为未实现。
