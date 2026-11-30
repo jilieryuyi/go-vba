@@ -252,13 +252,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		}
 		return fmt.Errorf("%w: On Error handler mode %d", ErrUnsupportedStatement, node.Mode)
 	case *ast.ResumeStatement:
-		if node.Mode == ast.ResumeNextStatement && c.lastError != nil {
-			// Resume Next is meaningful only while an error is active. The current
-			// statement-list executor already advances past the failed statement.
-			c.lastError = nil
-			return nil
-		}
-		return fmt.Errorf("%w: Resume without an active error", ErrUnsupportedStatement)
+		return fmt.Errorf("%w: Resume statements require label-based handler state, not yet implemented", ErrUnsupportedStatement)
 	case *ast.ExitStatement:
 		return &controlFlowSignal{target: node.Target}
 	default:
