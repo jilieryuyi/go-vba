@@ -55,11 +55,12 @@ type EvaluationContext struct {
 	resumeIndex   int
 	executeDepth  int
 	procedures    map[string]*ast.ProcedureDeclaration
+	classes       map[string]*classDefinition
 	callDepth     int
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
-	return &EvaluationContext{Options: options, Variables: NewEnvironment(), procedures: make(map[string]*ast.ProcedureDeclaration)}
+	return &EvaluationContext{Options: options, Variables: NewEnvironment(), procedures: make(map[string]*ast.ProcedureDeclaration), classes: make(map[string]*classDefinition)}
 }
 
 func (c *EvaluationContext) DeclareVariable(name string, initial runtime.Variant) error {
@@ -79,6 +80,9 @@ func (c *EvaluationContext) DeclareConstant(name string, value runtime.Variant) 
 func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 	if c == nil || c.Variables == nil {
 		return runtime.Variant{}, ErrUnknownVariable
+	}
+	if strings.HasPrefix(strings.ToLower(name), "__new_class__:") {
+		return c.newClassInstance(name[len("__new_class__:"):])
 	}
 	value, err := c.Variables.Get(name)
 	if err == nil {
@@ -520,7 +524,7 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 			return runtime.Variant{}, err
 		}
 	}
-	if procedure.Kind == ast.FunctionProcedure {
+	if procedure.Kind == ast.FunctionProcedure || procedure.Kind == ast.PropertyGetProcedure {
 		initial, kind, typed, err := variableDefault(procedure.ReturnType)
 		if err != nil {
 			return runtime.Variant{}, err
@@ -556,7 +560,7 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 			if signal.target == ast.ExitSub && procedure.Kind == ast.SubProcedure {
 				return runtime.Empty(), nil
 			}
-			if signal.target == ast.ExitFunction && procedure.Kind == ast.FunctionProcedure {
+			if signal.target == ast.ExitFunction && procedure.Kind == ast.FunctionProcedure || signal.target == ast.ExitProperty && procedure.Kind == ast.PropertyGetProcedure {
 				err = nil
 			}
 		}
@@ -564,7 +568,7 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 			return runtime.Variant{}, err
 		}
 	}
-	if procedure.Kind == ast.FunctionProcedure {
+	if procedure.Kind == ast.FunctionProcedure || procedure.Kind == ast.PropertyGetProcedure {
 		return frame.Get(procedure.Name)
 	}
 	return runtime.Empty(), nil
