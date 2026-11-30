@@ -73,12 +73,21 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 		return ResolvedType{}, fmt.Errorf("%w: %s", ErrUnknownType, name)
 	}
 	var candidates []*Symbol
-	for _, symbol := range p.Project.LookupLocalAll(name) {
-		if symbol == nil || (symbol.Kind != EnumSymbol && symbol.Kind != UserTypeSymbol && symbol.Kind != ClassSymbol) {
-			continue
+	for moduleKey, scope := range p.Modules {
+		for _, symbol := range scope.LookupLocalAll(name) {
+			if symbol == nil || (symbol.Kind != EnumSymbol && symbol.Kind != UserTypeSymbol) {
+				continue
+			}
+			if moduleKey == normalizeName(moduleName) ||
+				symbol.Access == ast.PublicAccess || symbol.Access == ast.GlobalAccess {
+				candidates = append(candidates, symbol)
+			}
 		}
-		if normalizeName(symbol.ModuleName) == normalizeName(moduleName) ||
-			symbol.Access == ast.PublicAccess || symbol.Access == ast.GlobalAccess {
+	}
+	// Class modules are type names registered in the project scope rather
+	// than declarations inside their own member scopes.
+	for _, symbol := range p.Project.LookupLocalAll(name) {
+		if symbol != nil && symbol.Kind == ClassSymbol {
 			candidates = append(candidates, symbol)
 		}
 	}
