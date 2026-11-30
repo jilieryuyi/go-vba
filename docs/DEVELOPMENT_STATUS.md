@@ -1076,4 +1076,10 @@
 - runtime.RuntimeError 新增 Source 字段；通用对象协议接入，不引入 Office 依赖。
 - 新增 Raise 状态读取、Clear 清除与不同 EvaluationContext 状态隔离测试。
 - 限制：HelpFile/HelpContext/LastDllError、完整 VBA 错误号表、宿主异常分类和跨过程错误恢复仍待实现。
-- CI：Err 首版代码已触发 GitHub Actions；正在修正格式与首轮检查问题，最终结果以最新提交的 CI 为准。
+- CI：Err 首版最终代码与回归测试提交 `2b19ef8f45b00ae6d0d6a152a7e3c5758b78c569` 已由 GitHub Actions run `46435716598` 完成 gofmt、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### CI 验证补充 — P4-05 Err 对象首版
+- 最终代码/测试提交：`2b19ef8f45b00ae6d0d6a152a7e3c5758b78c569`。
+- GitHub Actions run `46435716598`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 回归覆盖 Err.Raise 三字段传递、Err.Number/Description/Source 写入、Err.Clear 清理、不同 EvaluationContext 隔离，以及不带括号的 `Err.Clear` 语句调用。
