@@ -273,7 +273,6 @@ func TestErrorRaisedInsideCalleeHandlerPropagatesToCallerHandler(t *testing.T) {
 	}
 }
 
-
 func TestRuntimeErrorCapturesNestedProcedureCallStackAndSource(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Name: "TraceModule", Declarations: []ast.Declaration{
