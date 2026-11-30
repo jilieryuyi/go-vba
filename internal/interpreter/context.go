@@ -17,6 +17,7 @@ var (
 	ErrUnsupportedMember    = errors.New("unsupported VBA host member")
 	ErrInvalidForStep       = errors.New("VBA For loop step cannot be zero")
 	ErrDuplicateProcedure   = errors.New("VBA procedure already registered")
+	ErrAmbiguousProcedure   = errors.New("ambiguous VBA procedure reference")
 	ErrUnknownProcedure     = errors.New("unknown VBA procedure")
 	ErrProcedureDepth       = errors.New("VBA procedure call depth exceeded")
 	ErrUnsupportedArgument  = errors.New("unsupported VBA procedure argument")
@@ -49,8 +50,10 @@ func (s *controlFlowSignal) Error() string {
 }
 
 type moduleRuntime struct {
+	module    *ast.Module
 	variables *Environment
 	options   semantic.ModuleOptions
+	procedures map[string]*ast.ProcedureDeclaration
 }
 
 type EvaluationContext struct {
@@ -61,9 +64,11 @@ type EvaluationContext struct {
 	handlerActive    bool
 	resumeIndex      int
 	executeDepth     int
-	procedures       map[string]*ast.ProcedureDeclaration
-	procedureModules map[string]*moduleRuntime
-	modules          map[string]*moduleRuntime
+	procedures          map[string]*ast.ProcedureDeclaration
+	procedureModules    map[string]*moduleRuntime
+	ambiguousProcedures map[string]bool
+	modules             map[string]*moduleRuntime
+	currentModule       *moduleRuntime
 	moduleSequence   uint64
 	classes          map[string]*classDefinition
 	rootVariables    *Environment
@@ -77,9 +82,10 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		Options:          options,
 		Variables:        variables,
 		rootVariables:    variables,
-		procedures:       make(map[string]*ast.ProcedureDeclaration),
-		procedureModules: make(map[string]*moduleRuntime),
-		modules:          make(map[string]*moduleRuntime),
+		procedures:          make(map[string]*ast.ProcedureDeclaration),
+		procedureModules:    make(map[string]*moduleRuntime),
+		ambiguousProcedures: make(map[string]bool),
+		modules:             make(map[string]*moduleRuntime),
 		classes:          make(map[string]*classDefinition),
 	}
 }
@@ -359,19 +365,28 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		if key == "" {
 			return fmt.Errorf("%w: empty procedure name", ErrUnknownProcedure)
 		}
-		if _, exists := c.procedures[key]; exists {
-			return fmt.Errorf("%w: %s", ErrDuplicateProcedure, procedure.Name)
-		}
 		if _, exists := pending[key]; exists {
 			return fmt.Errorf("%w: %s", ErrDuplicateProcedure, procedure.Name)
 		}
 		pending[key] = procedure
 	}
 
-	moduleState := &moduleRuntime{variables: moduleVariables, options: moduleOptions}
+	moduleState := &moduleRuntime{
+		module: module, variables: moduleVariables, options: moduleOptions,
+		procedures: pending,
+	}
 	c.modules[moduleKey] = moduleState
 	c.moduleSequence++
 	for key, procedure := range pending {
+		if _, exists := c.procedures[key]; exists {
+			delete(c.procedures, key)
+			delete(c.procedureModules, key)
+			c.ambiguousProcedures[key] = true
+			continue
+		}
+		if c.ambiguousProcedures[key] {
+			continue
+		}
 		c.procedures[key] = procedure
 		c.procedureModules[key] = moduleState
 	}
