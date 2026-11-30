@@ -78,7 +78,7 @@ func TestMapErrorCopiesCallStack(t *testing.T) {
 
 func TestMapErrorClassifiesArrayAccessFailures(t *testing.T) {
 	cases := []struct {
-		name string
+		name  string
 		cause error
 	}{
 		{"unallocated", ErrArrayNotAllocated},
