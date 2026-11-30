@@ -312,3 +312,11 @@
 - [x] 保留既有 RuntimeError 元数据及原始 Cause；增加 nil、已映射错误和 Interpreter 错误分类测试。
 - [ ] 将转换接入所有面向 VBA Err 状态和 Host Adapter 的执行错误出口。
 - [ ] 取得本轮 gofmt、go test ./...、go vet ./... 的 CI 结果后再验收。
+
+
+### P4-13 补充 — Execute 错误分派接线
+- [x] Execute 在语句失败后先补充源位置/调用栈，再通过 MapExecutionError 归一化错误，最后更新 Err 状态并执行 Resume Next/GoTo handler 策略。
+- [x] Err.Number 对未知过程返回 35、过程调用深度超限返回 28。
+- [x] 保留既有 RuntimeError 来源信息，并以错误目录的标准描述覆盖通用描述。
+- [ ] 验证最终提交的 gofmt、go test ./...、go vet ./...。
+- [ ] 将统一错误转换扩展到不经过 Execute 语句分派的宿主事件/回调边界。
