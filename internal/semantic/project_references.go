@@ -30,7 +30,7 @@ func BuildProjectReferenceResolver(owner *project.Project) (*ProjectReferenceRes
 		return nil, ErrNilProject
 	}
 	resolver := &ProjectReferenceResolver{
-		owner: owner,
+		owner:   owner,
 		aliases: make(map[string]*ProjectExportView),
 	}
 	// A project can be reached through a cycle. Each referenced project is
