@@ -1001,3 +1001,14 @@
 - **测试**：扩展 `internal/interpreter/module_namespace_test.go`，覆盖 Public 变量/常量/数组的限定读写、Private 变量/常量拒绝、模块内部 Private 访问和限定成员 ByRef 回写。
 - **CI**：GitHub Actions run `46408219948` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **边界**：暂不支持模块级 Property、ModuleName.UDT/Enum 限定成员、跨 Project 模块变量导入/导出、完整引用优先级和 Option Private Module 跨 Project 过滤。模块限定变量 API 仅限在同一 EvaluationContext 注册的模块。
+
+
+### 2026-11-30 — P3-05 / P4-01 Public 模块变量无限定解析与跨模块数组访问
+- **全局成员解析**：新增 EvaluationContext.findVisibleVariable；解析顺序为当前过程帧/词法父级（含当前模块变量）优先，其次检索已注册模块的 Public/Global 变量与常量。Private 模块成员不会进入跨模块候选集。
+- **歧义检测**：多个模块导出同名 Public/Global 变量时，未限定引用返回 ErrAmbiguousIdentifier，不按模块注册顺序任意选择；调用方当前过程/根环境中显式声明的同名局部或项目变量仍可遮蔽模块全局成员。
+- **普通读写**：无论通过表达式读取、赋值语句、循环控制变量还是函数参数求值，唯一 Public/Global 模块变量均解析到声明模块的真实存储单元；赋值仍经过变量单元，保留类型转换、常量不可写和 Let/Set 校验。
+- **数组访问**：无限定 Public 动态数组可以跨模块执行 ReDim、Erase、元素读取、元素赋值；数组元素 ByRef 代理绑定模块原始数组单元，写回能够更新声明模块中的数组数据。
+- **限定访问继续保留**：ModuleName.PublicVariable、ModuleName.PublicConstant 和 ModuleName.PublicArray(...) 仍经过模块成员访问目录检查；Private 成员仅在所属模块过程或 ExecuteModule 中可访问。
+- **测试**：扩展 internal/interpreter/module_namespace_test.go，覆盖两模块同名过程的模块内优先解析、唯一 Public 全局变量跨模块读取/赋值/ByRef、Public 动态数组跨模块 ReDim/Erase/下标赋值和元素 ByRef、重复 Public 变量的歧义错误。
+- **CI**：GitHub Actions run 46410366942 对提交 607e9a0 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：Public/Global 成员发现仅在同一 EvaluationContext 已注册模块范围内生效；未建立多个 VBA Project 之间的导入/导出绑定，Option Private Module 跨项目过滤仍由 Project Reference/export view 层承担。模块级 Property、UDT/Enum 及类型库成员解析仍待实现。

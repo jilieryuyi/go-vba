@@ -316,3 +316,14 @@ moduleRuntime 除过程表外还保存模块变量/常量的有效访问级别�
 模块变量赋值和常量写入复用变量单元的 `assignValue`，因此保留类型转换、Set/Let 约束和常量不可写规则。`ModuleName.Array(index...)` 读取复用 ArrayAt；对应赋值和 ByRef 左值通过同一模块变量单元构建数组元素代理，复用 bounds、元素类型和数组赋值语义。
 
 Private 模块成员只在 currentModule 与声明模块相同时开放；Public 成员可在当前 EvaluationContext 的其他已注册模块中限定访问。Option Private Module 是跨 Project 导出限制，不应阻止同一 Project 内的 Public 模块成员访问。由于当前 Runtime 还没有多个 Project 的执行身份，Option Private Module 的跨 Project 过滤尚未在此处实现，需交由 Project Reference/export view。
+
+
+## 35. Public 模块变量的无限定名称解析
+
+findVisibleVariable 将 Public/Global 模块成员的无限定查找集中在 Interpreter 层实现：先按当前 Environment 的父子链查找，确保过程局部变量、模块变量和宿主显式注入的项目变量优先；只有词法查找返回 ErrUnknownVariable 时，才扫描已注册模块的成员目录，收集同名 Public/Global 变量或常量。
+
+只有一个 Public/Global 候选时，返回该模块的真实变量单元；多个候选时返回 ErrAmbiguousIdentifier，不依赖 Go map 或模块注册顺序作隐式选择。Private 成员不参与跨模块候选查找；调用者处于其所属模块时，该 Private 单元仍可由当前模块 Environment 正常解析。
+
+普通表达式读取、赋值语句、数组调用、数组元素赋值、ByRef lvalue、ReDim 和 Erase 统一使用该可见变量解析器。数组元素代理捕获声明模块的原始变量单元，因此对数组元素的 ByRef 修改和重新分配仍写回正确的模块环境。常量单元继续由 Environment 的 constant 标志拒绝写入。
+
+该查找范围只覆盖一个 EvaluationContext 内已注册的模块。跨 Project 的引用优先级、Public 导出视图、Option Private Module 过滤和同名公共成员消歧尚未接入运行时；模块 Property、UDT/Enum 和外部 Type Library 成员也不由此机制覆盖。
