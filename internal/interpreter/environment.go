@@ -18,6 +18,7 @@ var (
 
 type Environment struct {
 	values map[string]*variable
+	parent *Environment
 }
 
 type variable struct {
@@ -30,6 +31,12 @@ type variable struct {
 
 func NewEnvironment() *Environment {
 	return &Environment{values: make(map[string]*variable)}
+}
+
+// NewChildEnvironment creates an isolated local scope that resolves names
+// through parent scopes without declaring new names in them.
+func NewChildEnvironment(parent *Environment) *Environment {
+	return &Environment{values: make(map[string]*variable), parent: parent}
 }
 
 func normalizeIdentifier(name string) string {
@@ -76,6 +83,9 @@ func (e *Environment) Get(name string) (runtime.Variant, error) {
 	}
 	item, ok := e.values[normalizeIdentifier(name)]
 	if !ok {
+		if e.parent != nil {
+			return e.parent.Get(name)
+		}
 		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownVariable, name)
 	}
 	return item.value.Clone(), nil
@@ -87,6 +97,9 @@ func (e *Environment) Assign(name string, value runtime.Variant, kind ast.Assign
 	}
 	item, ok := e.values[normalizeIdentifier(name)]
 	if !ok {
+		if e.parent != nil {
+			return e.parent.Assign(name, value, kind)
+		}
 		return fmt.Errorf("%w: %s", ErrUnknownVariable, name)
 	}
 	if item.constant {
