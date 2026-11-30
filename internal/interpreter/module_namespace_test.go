@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -284,5 +285,99 @@ func TestQualifiedModulePublicVariableCanBePassedByRef(t *testing.T) {
 	}
 	if number, _ := value.Int64(); number != 1 {
 		t.Fatalf("ByRef qualified module member = %v, want 1", value)
+	}
+}
+
+
+func TestPublicModuleVariablesResolveUnqualifiedAcrossModules(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	data := &ast.Module{
+		Name: "GlobalData",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PublicAccess,
+				Variables: []*ast.VariableDeclarator{
+					{Name: "GlobalCounter", Type: longType},
+				},
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "ReadGlobalCounter",
+				ReturnType: longType,
+				Body: parseStatementsForContext("ReadGlobalCounter = GlobalCounter"),
+			},
+		},
+	}
+	service := &ast.Module{
+		Name: "GlobalService",
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "IncrementGlobal",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("value = value + 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "ReadGlobalFromService",
+				ReturnType: longType,
+				Body: parseStatementsForContext("ReadGlobalFromService = GlobalCounter"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(data); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(service); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("GlobalService", parseStatementsForContext("GlobalCounter = 4")); err != nil {
+		t.Fatal(err)
+	}
+	read, err := ctx.Evaluate(parseExpressionForContext("GlobalService.ReadGlobalFromService()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := read.Int64(); number != 4 {
+		t.Fatalf("unqualified Public module read = %v, want 4", read)
+	}
+	if err := ctx.Execute(parseStatementsForContext("GlobalService.IncrementGlobal GlobalCounter")); err != nil {
+		t.Fatal(err)
+	}
+	read, err = ctx.Evaluate(parseExpressionForContext("GlobalData.ReadGlobalCounter()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := read.Int64(); number != 5 {
+		t.Fatalf("ByRef global module variable = %v, want 5", read)
+	}
+}
+
+func TestUnqualifiedDuplicatePublicModuleVariablesAreAmbiguous(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, module := range []*ast.Module{
+		{
+			Name: "GlobalOne",
+			Declarations: []ast.Declaration{
+				&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "SharedValue", Type: &ast.TypeReference{Name: "Long"}}}},
+			},
+		},
+		{
+			Name: "GlobalTwo",
+			Declarations: []ast.Declaration{
+				&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "SharedValue", Type: &ast.TypeReference{Name: "Long"}}}},
+			},
+		},
+	} {
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := ctx.Resolve("SharedValue"); !errors.Is(err, ErrAmbiguousIdentifier) {
+		t.Fatalf("duplicate Public module variable error = %v, want ErrAmbiguousIdentifier", err)
+	}
+	if err := ctx.assign("SharedValue", runtime.Long(1), ast.LetAssignment); !errors.Is(err, ErrAmbiguousIdentifier) {
+		t.Fatalf("duplicate Public module assignment error = %v, want ErrAmbiguousIdentifier", err)
 	}
 }
