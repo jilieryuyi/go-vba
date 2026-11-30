@@ -45,6 +45,7 @@ const (
 	EventSymbol
 	ExternalProcedureSymbol
 	BuiltinSymbol
+	ProjectReferenceSymbol
 )
 
 // Symbol is a named declaration visible to semantic analysis.
