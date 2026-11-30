@@ -21,6 +21,7 @@ var (
 	ErrProcedureDepth       = errors.New("VBA procedure call depth exceeded")
 	ErrUnsupportedArgument  = errors.New("unsupported VBA procedure argument")
 	ErrObjectDisposed       = errors.New("VBA object has been disposed")
+	ErrMemberNotAccessible   = errors.New("VBA member is not accessible")
 )
 
 type controlFlowSignal struct {
@@ -325,6 +326,20 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 		}
 		return runtime.Boolean(value.Kind() == runtime.MissingKind), nil
 	}
+	if c.currentObject.Kind() == runtime.ObjectKind {
+		if current, err := c.currentObject.Object(); err == nil {
+			if instance, ok := current.(*classInstance); ok && instance.findProcedure(identifier.Name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure) != nil {
+				return instance.invokeCall(identifier.Name, call, c)
+			}
+		}
+	}
+	if variableValue, variableErr := c.Variables.Get(identifier.Name); variableErr == nil && variableValue.Kind() == runtime.ObjectKind {
+		if object, objectErr := variableValue.Object(); objectErr == nil {
+			if instance, ok := object.(*classInstance); ok {
+				return instance.invokeDefault(call, c)
+			}
+		}
+	}
 	procedure, exists := c.procedures[normalizeIdentifier(identifier.Name)]
 	if !exists {
 		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownProcedure, identifier.Name)
@@ -416,19 +431,19 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 			continue
 		}
 		if parameter.Passing == ast.ByRef {
-			target, ok := argument.Value.(*ast.IdentifierExpression)
-			if !ok || target == nil {
-				return runtime.Variant{}, fmt.Errorf("%w: ByRef argument %d must be a variable identifier", ErrUnsupportedArgument, position+1)
-			}
-			cell, err := c.Variables.findVariable(target.Name)
+			cell, err := c.resolveLValue(argument.Value)
 			if err != nil {
-				return runtime.Variant{}, fmt.Errorf("%w: ByRef argument %s: %v", ErrUnsupportedArgument, target.Name, err)
+				return runtime.Variant{}, fmt.Errorf("%w: ByRef argument %d: %v", ErrUnsupportedArgument, position+1, err)
 			}
 			if cell.constant {
-				return runtime.Variant{}, fmt.Errorf("%w: ByRef argument %s is constant", ErrUnsupportedArgument, target.Name)
+				return runtime.Variant{}, fmt.Errorf("%w: ByRef argument %d is constant", ErrUnsupportedArgument, position+1)
+			}
+			value, err := cell.currentValue()
+			if err != nil {
+				return runtime.Variant{}, err
 			}
 			arguments[position].cell = cell
-			arguments[position].value = cell.value.Clone()
+			arguments[position].value = value
 		} else {
 			value, err := c.Evaluate(argument.Value)
 			if err != nil {
