@@ -81,6 +81,7 @@ type EvaluationContext struct {
 	classes                map[string]*classDefinition
 	rootVariables          *Environment
 	currentObject          runtime.Variant
+	errState               *errState
 	callDepth              int
 }
 
@@ -96,6 +97,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		modules:             make(map[string]*moduleRuntime),
 		staticLocals:        make(map[*ast.ProcedureDeclaration]*Environment),
 		classes:             make(map[string]*classDefinition),
+		errState:            &errState{},
 	}
 }
 
@@ -137,6 +139,9 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 	}
 	if strings.HasPrefix(strings.ToLower(name), "__new_class__:") {
 		return c.newClassInstance(name[len("__new_class__:"):])
+	}
+	if strings.EqualFold(name, "Err") {
+		return runtime.ObjectValue(&errObject{state: c.errState}), nil
 	}
 	if strings.EqualFold(name, "Me") {
 		if c.currentObject.Kind() != runtime.ObjectKind {
@@ -1660,6 +1665,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			continue
 		}
 
+		c.recordRuntimeError(err)
 		var exit *controlFlowSignal
 		if errors.As(err, &exit) {
 			return err
