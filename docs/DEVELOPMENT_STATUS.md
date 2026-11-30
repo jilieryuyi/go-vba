@@ -1344,3 +1344,13 @@
 - 提交：实现 ca264d76cc2bd431197c597fea98ce2d549dbb95；调用分派 9e5a48b64ed9c7cdb113faea2c6be6560547f472；测试 86003595b13c4cec8277ed1015327f367f6df611；Property Set 回归 c115fcdbdd3f92e5ff37efd180e98e5c2523567c。
 - 验证：当前尚未取得本轮 GitHub Actions 完整结果；gofmt、go test ./...、go vet ./... 均保持待验证，不标记为通过。
 - 限制：当前仅委派到 GoVBA classInstance 的默认成员；宿主对象索引 Let/Set 委派、跨多层对象返回链、Property Set 专项赋值回归及 VBA 差分验证仍待实现。
+
+
+### 2026-12-01 — P5-02 对象引用身份与 Nothing 执行级回归
+
+- 现有运行时能力复核：`internal/runtime/object_identity.go` 已实现 `ObjectIs`；`BinaryIs` 已接入 `EvalBinary`，解释器 `expression.go` 已将 VBA `Is` 映射到该运算符；`ObjectValue` 将 nil/typed-nil 指针规范化为 Nothing。
+- 本轮补充解释器级回归 `TestClassObjectReferenceIdentityAndNothing`：使用真实 GoVBA Class Module 实例验证 `Set alias = first` 后 `first Is alias` 为 True；两个独立实例比较为 False；未赋值对象引用与 Nothing 比较为 True；`Set alias = Nothing` 后别名解除但原引用仍有效。
+- 该测试补上了运行时单元测试与 VBA 表达式执行/对象赋值链之间的验证缺口；没有重复实现已经存在的 ObjectIs。
+- 测试提交：`b569619100206dba4e3827094f87e2374f750506`。
+- CI：GitHub Actions push run `46540929232` 已创建，首次查询时状态为 `in_progress`；需待完成后确认 gofmt、`go test ./...`、`go vet ./...`。
+- 当前边界：对象身份仍要求宿主对象由指针承载；尚未覆盖默认成员转换下的 Is 操作数解析、As New 延迟实例化及跨宿主引用所有权。`Is` 与普通 `=` 的类型规则还需扩展差分测试。
