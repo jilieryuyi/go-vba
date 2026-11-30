@@ -700,3 +700,14 @@
 - 限制：当前环境只有单一过程级存储区；尚未实现 Dim/Static/Const AST 声明执行、声明类型转换与默认值、模块/过程/全局作用域、ByRef 单元格别名、对象默认成员、成员/索引赋值、If/Select/循环、调用栈和过程调用。
 - 验证：首轮提交 `6799982` 的 Actions run `46355145555` 仅因新增文件未执行 gofmt 而在格式检查阶段停止；格式修复提交 `5de9ec3` 对应 Actions run `46355528040` 已通过 gofmt、`go test ./...`、`go vet ./...`。
 - 下一步：先根据 CI 结果修复问题；随后接入 LocalDeclarationStatement 与基础类型默认值/转换，再实现 If/Select Case 控制流。
+
+### 2026-11-30 — P2-05 / P3-05 局部标量声明执行首版
+
+- 接入 `LocalDeclarationStatement`，支持过程体内 `Dim`、`Static` 声明节点的标量变量首轮初始化，以及 `Const` 常量表达式求值和只读保护。
+- 增加基础类型默认值：Boolean、Byte、Integer、Long、LongLong、LongPtr、Single、Double、Currency、Decimal、Date、String、Variant、Object。
+- 为有明确标量类型的变量保存声明类型；后续 Let 赋值通过 Runtime `Convert` 转换到声明类型，转换失败时传播 VBA RuntimeError。
+- 对象类型变量初始值为 Nothing，仍要求通过 Set 赋值；Variant 默认 Empty。常量可带基础标量类型并在声明时转换。
+- 测试覆盖 Dim 多变量声明、Long 类型转换与舍入、String/Variant 默认值、Const 类型转换和不可重新赋值，以及数组/未知用户类型明确拒绝。
+- 限制：数组声明暂不分配存储；Static 当前仅识别声明节点，尚未跨过程调用保存值；WithEvents、用户定义类型/枚举/类变量初始化、固定长度字符串和类型后缀尚未支持。未实现内容返回明确错误，不静默按 Variant 处理。
+- 验证：本轮代码提交后的 gofmt、`go test ./...`、`go vet ./...` 结果以对应 GitHub Actions 为准。
+- 下一步：实现 If/ElseIf/Else 与 Select Case 的执行语义，随后补充 For/Do/While，并再处理数组存储。

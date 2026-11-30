@@ -10,22 +10,22 @@ import (
 )
 
 var (
-	ErrDuplicateVariable  = errors.New("VBA variable already declared")
-	ErrUnknownVariable    = errors.New("unknown VBA variable")
+	ErrDuplicateVariable = errors.New("VBA variable already declared")
+	ErrUnknownVariable = errors.New("unknown VBA variable")
 	ErrConstantAssignment = errors.New("cannot assign to VBA constant")
-	ErrInvalidAssignment  = errors.New("invalid VBA assignment kind or target")
+	ErrInvalidAssignment = errors.New("invalid VBA assignment kind or target")
 )
 
-// Environment stores procedure-local values. Names follow VBA's
-// case-insensitive identifier rules; values are cloned at the boundary.
 type Environment struct {
 	values map[string]*variable
 }
 
 type variable struct {
-	name     string
-	value    runtime.Variant
+	name string
+	value runtime.Variant
 	constant bool
+	declaredKind runtime.Kind
+	hasDeclaredKind bool
 }
 
 func NewEnvironment() *Environment {
@@ -37,6 +37,14 @@ func normalizeIdentifier(name string) string {
 }
 
 func (e *Environment) Declare(name string, initial runtime.Variant, constant bool) error {
+	return e.declare(name, initial, constant, 0, false)
+}
+
+func (e *Environment) DeclareTyped(name string, initial runtime.Variant, kind runtime.Kind, constant bool) error {
+	return e.declare(name, initial, constant, kind, true)
+}
+
+func (e *Environment) declare(name string, initial runtime.Variant, constant bool, kind runtime.Kind, typed bool) error {
 	if e == nil || normalizeIdentifier(name) == "" {
 		return ErrInvalidAssignment
 	}
@@ -44,7 +52,15 @@ func (e *Environment) Declare(name string, initial runtime.Variant, constant boo
 	if _, exists := e.values[key]; exists {
 		return fmt.Errorf("%w: %s", ErrDuplicateVariable, name)
 	}
-	e.values[key] = &variable{name: name, value: initial.Clone(), constant: constant}
+	value := initial.Clone()
+	if typed {
+		converted, err := runtime.Convert(value, kind)
+		if err != nil {
+			return err
+		}
+		value = converted
+	}
+	e.values[key] = &variable{name: name, value: value, constant: constant, declaredKind: kind, hasDeclaredKind: typed}
 	return nil
 }
 
@@ -81,6 +97,13 @@ func (e *Environment) Assign(name string, value runtime.Variant, kind ast.Assign
 		}
 	default:
 		return ErrInvalidAssignment
+	}
+	if item.hasDeclaredKind {
+		converted, err := runtime.Convert(value, item.declaredKind)
+		if err != nil {
+			return err
+		}
+		value = converted
 	}
 	item.value = value.Clone()
 	return nil
