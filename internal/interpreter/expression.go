@@ -47,6 +47,8 @@ func evaluateExpression(expression ast.Expression, resolve Resolver, options sem
 		return evaluateExpression(node.Inner, resolve, options, call)
 	case *ast.LiteralExpression:
 		return evaluateLiteral(node.Token)
+	case *ast.MissingExpression:
+		return runtime.Missing() , nil
 	case *ast.IdentifierExpression:
 		if resolve == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownIdentifier, node.Name)
