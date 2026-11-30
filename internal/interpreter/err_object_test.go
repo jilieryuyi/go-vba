@@ -35,7 +35,7 @@ func TestErrRaiseExposesNumberDescriptionAndSource(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		value, _ := textValue.StringValue()
+		value, _ := textValue.Text()
 		if value != want {
 			t.Fatalf("%s = %q, want %q", name, value, want)
 		}
@@ -49,7 +49,7 @@ func TestErrClearResetsStateAndErrPropertiesAreWritable(t *testing.T) {
 		t.Fatalf("Execute: %v", err)
 	}
 	for _, name := range []string{"Number", "Description", "Source"} {
-		value, err := ctx.Evaluate(parseExpressionForContext(t, "Err."+name))
+		value, err := ctx.Evaluate(parseExpressionForContext("Err."+name))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -59,7 +59,7 @@ func TestErrClearResetsStateAndErrPropertiesAreWritable(t *testing.T) {
 				t.Fatalf("Err.Number = %d after Clear, want 0", n)
 			}
 		} else {
-			s, _ := value.StringValue()
+			s, _ := value.Text()
 			if s != "" {
 				t.Fatalf("Err.%s = %q after Clear, want empty", name, s)
 			}
@@ -73,7 +73,7 @@ func TestErrStateIsIsolatedBetweenEvaluationContexts(t *testing.T) {
 	if err := first.Execute(parseStatementsForContext("On Error Resume Next\nmissing = 1")); err != nil {
 		t.Fatal(err)
 	}
-	value, err := second.Evaluate(parseExpressionForContext(t, "Err.Number"))
+	value, err := second.Evaluate(parseExpressionForContext("Err.Number"))
 	if err != nil {
 		t.Fatal(err)
 	}
