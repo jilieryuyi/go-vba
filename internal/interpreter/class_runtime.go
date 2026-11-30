@@ -729,8 +729,8 @@ func (o *classInstance) invokePropertyGetDefault(name string, call *ast.CallExpr
 
 // assignThroughPropertyGetDefault handles indexed assignment through a
 // zero-argument object-valued Property Get when the property itself has no
- // matching Let/Set accessor. The original AST arguments are forwarded so
- // named arguments and ByRef l-values retain their binding semantics.
+// matching Let/Set accessor. The original AST arguments are forwarded so
+// named arguments and ByRef l-values retain their binding semantics.
 func (o *classInstance) assignThroughPropertyGetDefault(name string, supplied []*ast.Argument, value runtime.Variant, kind ast.AssignmentKind, caller *EvaluationContext) (bool, error) {
 	if o == nil || caller == nil || len(supplied) == 0 {
 		return false, nil
