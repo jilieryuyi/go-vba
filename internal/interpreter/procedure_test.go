@@ -226,7 +226,6 @@ func TestByRefRejectsNonVariableAndConstants(t *testing.T) {
 	}
 }
 
-
 func TestOptionalParameterUsesDeclaredDefault(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
