@@ -165,7 +165,7 @@ func (c *EvaluationContext) moduleMemberCell(module *moduleRuntime, name string)
 	if !exists {
 		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownIdentifier, module.module.Name, name)
 	}
-	if (access == ast.PrivateAccess || module.options.PrivateModule) && c.currentModule != module {
+	if access == ast.PrivateAccess && c.currentModule != module {
 		return nil, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, module.module.Name, name)
 	}
 	cell := module.variables.values[key]
