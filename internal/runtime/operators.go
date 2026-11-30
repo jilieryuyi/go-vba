@@ -5,7 +5,6 @@ import (
 	"math/big"
 )
 
-
 func propagateBinary(left, right Variant) (Variant, bool, error) {
 	if left.kind == NullKind || right.kind == NullKind {
 		return Null(), true, nil
