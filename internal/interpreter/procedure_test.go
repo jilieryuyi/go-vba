@@ -362,4 +362,3 @@ func TestOptionalTypedParameterRequiresDefault(t *testing.T) {
 		t.Fatalf("typed Optional without default error = %v, want ErrUnsupportedArgument", err)
 	}
 }
-
