@@ -54,7 +54,11 @@ func TestClassMethodByRefAndOptionalDefaultArguments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if number, _ := counter.Int64(); number != 10 {
+	converted, err := runtime.CDbl(counter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := converted.Float64(); number != 10 {
 		t.Fatalf("ByRef counter = %v, want 10", counter)
 	}
 	result, err := ctx.Evaluate(parseExpressionForContext("service.DefaultValue()"))
