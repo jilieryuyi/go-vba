@@ -727,8 +727,7 @@ func (o *classInstance) invokePropertyGetDefault(name string, call *ast.CallExpr
 	return delegated, true, err
 }
 
-
- // assignThroughPropertyGetDefault handles indexed assignment through a
+// assignThroughPropertyGetDefault handles indexed assignment through a
  // zero-argument object-valued Property Get when the property itself has no
  // matching Let/Set accessor. The original AST arguments are forwarded so
  // named arguments and ByRef l-values retain their binding semantics.
