@@ -172,7 +172,7 @@
 - [x] Environment 支持父作用域查找和最近已有绑定赋值。
 - [x] 子作用域声明独立存储，同名局部变量遮蔽父级变量。
 - [ ] 将父子 Environment 接入 Sub/Function 调用帧，实现递归与过程级状态隔离。
-- [ ] 实现参数绑定、ByVal/ByRef、Optional/ParamArray 与 Function 返回值。
+- [ ] 实现 Optional/ParamArray 与完整参数语义；ByVal/ByRef 及 Function 返回值已有首版，ByRef 目前限标识符实参。
 - **验收边界：** 当前仅为作用域基础原语，不代表过程调用已经可执行。
 
 
@@ -182,7 +182,7 @@
 - [x] 建立父子 Environment 调用帧，支持递归和局部变量遮蔽。
 - [x] 支持必需 ByVal 参数、基础类型参数转换、Function 同名结果变量及 Exit Sub/Exit Function。
 - [x] 设置最大调用深度，避免无界递归耗尽栈。
-- [ ] 实现 ByRef 引用传递与回写、Optional/默认值、ParamArray、命名参数和遗漏参数。
+- [ ] 实现 Optional/默认值、ParamArray、命名参数和遗漏参数；ByRef 标识符引用传递与嵌套转发已有首版，复杂左值与兼容性仍待实现。
 - [ ] 支持无括号 Sub 调用、Property Get/Let/Set 调用和过程级静态变量。
 - **验收边界：** 当前仅为过程调用首版，不宣称完整 VBA 参数和过程调用兼容。
 
@@ -191,3 +191,12 @@
 - 将过程注册改为预检/提交两阶段，模块中任一声明冲突时不写入任何新过程。
 - 新增重复过程及已有过程冲突的原子性测试。
 - CI 曾因 `context.go` 中 Resume handler 的多余缩进失败；已依据 Actions 日志修复，并移除临时诊断命令。
+
+
+### P4-06 ByRef 引用参数首版（2026-11-30）
+- [x] 以 Environment 变量存储单元实现引用绑定，避免将 ByRef 降级为值拷贝。
+- [x] 调用实参按形参 PassingMode 分派；ByRef 仅接受标识符左值。
+- [x] 验证调用方回写、ByVal 隔离、嵌套 ByRef 转发、常量及非变量实参拒绝。
+- [ ] 扩展成员/索引左值，并补齐 VBA ByRef 精确类型兼容性规则。
+- [ ] 实现 Optional/默认值、ParamArray、命名参数与遗漏参数。
+- **验收边界：** 此增量仅覆盖标识符变量引用。ByRef 的最终兼容性结论须以 CI 和后续 VBA 参考行为测试为准。
