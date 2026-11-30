@@ -16,7 +16,7 @@
 | VBA Runtime / Variant | 进行中；Binary Dispatcher 已由 AST evaluator 调用，Option Compare Binary/Text 已按模块配置传入 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
-| CI | Run 730（提交 `5b40bdb`）格式检查、`go test ./...`、`go vet ./...` 全部通过；ByRef 新增提交 Run 733 尚在排队，待验收 |
+| CI | Run 737（提交 `a8f3451`）格式检查、`go test ./...`、`go vet ./...` 全部通过；ByRef 首版已通过 CI |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。已接入的 evaluator 仅覆盖表达式子集；过程调用、成员/索引访问、变量存储、语句控制流、错误处理和 Host Adapter 尚未形成完整执行链。
 
@@ -838,3 +838,10 @@
 - 新增测试：ByRef 回写、ByVal 不回写、嵌套 ByRef 转发、非变量/常量实参拒绝。
 - CI 基线：Run 730 对提交 `5b40bdb` 的格式检查、`go test ./...`、`go vet ./...` 全部通过。ByRef 代码与测试分别触发 Run 732/733；Run 733 尚待最终结果，当前不将 ByRef 增量标记为 CI 已通过。
 - 限制：ByRef 实参目前只接受标识符；成员/索引左值、完整 VBA ByRef 类型兼容性及属性参数仍未实现。
+
+
+### CI 验证补充 — P4-06 ByRef 首版
+- Run 733 因 `procedure_test.go` 多余空行未通过 gofmt；已修复。
+- Run 736 的 gofmt 已通过，`go test ./...` 发现 ByVal 测试使用 Float64 读取仍为 Long 的原值，测试断言本身错误；已改为 Int64 读取。该问题不是 ByVal 写回行为异常。
+- 最终提交：`a8f34510d4261f56789e773ecbb0190f6619fdc0`。
+- GitHub Actions Run 737：格式检查、`go test ./...`、`go vet ./...` 全部通过。
