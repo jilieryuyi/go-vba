@@ -400,3 +400,14 @@ Err 运行时对象现提供五个可写属性：`Number`、`Description`、`Sou
 解释器在过程调用入口压入帧，在过程退出时弹出；语句执行失败时将当前源范围和完整帧快照附加到错误。已有 RuntimeError 的编号、描述、显式 Source 和帮助信息会被保留；普通 Go 错误会包装为 VBA 通用错误 5，并通过 Cause 保留 errors.Is/errors.As 链。若错误未显式提供 Source，解释器以最内层过程名补充。
 
 该调用栈是错误发生时的快照，不是长期保存的调试跟踪器。无源码 Span 的 AST 节点可能没有 Location/CallSite；宿主适配器可以读取结构化字段，但本轮尚未定义宿主 UI 或日志输出协议。
+
+
+## 35. VBA 错误目录与宿主错误适配
+
+`internal/runtime/errors.go` 提供常见 VBA 错误编号目录、`ErrorDefinitionFor` 查询和 `MapError` 统一转换入口。当前目录覆盖应用程序/对象定义错误（5）、溢出（6）、下标越界（9）、除零（11）、类型不匹配（13）、对象未设置（91）和 Null 使用错误（94）。
+
+宿主通过 `runtime.NewHostError` 或 `runtime.HostError` 传入错误编号、描述、Source、帮助文件、帮助上下文和底层 Cause。非零编号及显式描述优先保留；编号为零时根据 Cause 分类。转换结果为 RuntimeError，Cause 仍可通过 `errors.Is` / `errors.As` 访问。该协议不依赖具体 Office 内核类型，适配层可以在宿主模块中完成映射。
+
+解释器的 Err 状态记录统一调用 `runtime.MapError`，不再自行维护一份局部分类规则。除零错误使用独立 Cause，避免误归类为溢出。
+
+目录是当前已实现错误的基础集合，不是 Microsoft VBA 全部错误编号的完整清单；未知错误仍回退到 5。具体宿主错误编号和描述应由宿主适配层明确提供。
