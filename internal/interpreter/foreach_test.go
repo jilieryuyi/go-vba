@@ -34,7 +34,7 @@ func TestForEachIteratesVariantArray(t *testing.T) {
 	}
 	got, _ := total.Float64()
 	if got != 10 {
-		t.Fatalf("total = %d, want 10", got)
+		t.Fatalf("total = %v, want 10", got)
 	}
 	item, err := ctx.Variables.Get("item")
 	if err != nil {
@@ -79,7 +79,7 @@ func TestForEachSupportsExitForAndPropagatesErrors(t *testing.T) {
 	count, _ := ctx.Variables.Get("count")
 	got, _ := count.Int64()
 	if got != 1 {
-		t.Fatalf("count = %d, want 1", got)
+		t.Fatalf("count = %v, want 1", got)
 	}
 
 	ctx = NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
