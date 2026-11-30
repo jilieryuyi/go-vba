@@ -33,7 +33,7 @@ func numericOperation(left, right Variant, op byte) (Variant, error) {
 		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
 	}
 	if (op == '/' || op == '%' || op == 'd') && b.Sign() == 0 {
-		return Variant{}, conversionError(ErrNumberDivisionByZero, "Division by zero", ErrOverflow)
+		return Variant{}, conversionError(ErrNumberDivisionByZero, "Division by zero", ErrDivisionByZero)
 	}
 	switch op {
 	case '+':
