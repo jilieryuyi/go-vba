@@ -9,9 +9,9 @@ import (
 
 func TestMapExecutionErrorClassifiesInterpreterFailures(t *testing.T) {
 	tests := []struct {
-		name string
-		err error
-		number int
+		name        string
+		err         error
+		number      int
 		description string
 	}{
 		{name: "procedure call depth", err: ErrProcedureDepth, number: 28, description: "Out of stack space"},
