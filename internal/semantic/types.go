@@ -45,7 +45,7 @@ var intrinsicTypeNames = map[string]bool{
 // across modules. The returned descriptor is metadata only and does not create
 // runtime values or Office host objects.
 func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.TypeReference) (ResolvedType, error) {
-	if reference == nil {
+	if p == nil || reference == nil {
 		return ResolvedType{}, ErrUnknownType
 	}
 	if reference.IsVariant || normalizeName(reference.Name) == "variant" {
@@ -59,7 +59,7 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 	if intrinsicTypeNames[key] {
 		return ResolvedType{Name: name, Kind: IntrinsicType}, nil
 	}
-	if key == "object" || key == "collection" || key == "erro bject" || key == "errobject" {
+	if key == "object" || key == "collection" || key == "errobject" {
 		return ResolvedType{Name: name, Kind: ObjectType}, nil
 	}
 
