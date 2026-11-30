@@ -299,3 +299,67 @@ func TestNamedArgumentsRejectUnknownAndDuplicateParameters(t *testing.T) {
 		}
 	}
 }
+
+func TestOptionalVariantIsMissingWhenOmitted(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("CheckMissing", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByRef, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, nil, "CheckMissing = IsMissing(value)"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("CheckMissing()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Bool(); !got {
+		t.Fatal("IsMissing must return True for an omitted Optional Variant")
+	}
+}
+
+func TestMissingArgumentPlaceholderAndEmptyAreDistinct(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("CheckFirstMissing", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "first", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "second", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, nil, "CheckFirstMissing = IsMissing(first)"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		expression string
+		want       bool
+	}{
+		{"CheckFirstMissing(, 2)", true},
+		{"CheckFirstMissing(Empty, 2)", false},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Fatalf("%s: %v", test.expression, err)
+		}
+		got, err := value.Bool()
+		if err != nil || got != test.want {
+			t.Fatalf("%s: IsMissing = %v, %v; want %v", test.expression, got, err, test.want)
+		}
+	}
+}
+
+func TestOptionalTypedParameterRequiresDefault(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("InvalidOptional", ast.SubProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Long"}},
+		}, nil, ""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("InvalidOptional()")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("typed Optional without default error = %v, want ErrUnsupportedArgument", err)
+	}
+}
+
