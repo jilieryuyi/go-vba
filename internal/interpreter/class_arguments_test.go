@@ -287,6 +287,11 @@ func TestClassIndexedPropertyNamedArgumentsAndByRefWriteBack(t *testing.T) {
 	if err := ctx.DeclareVariable("rowIndex", runtime.Long(3)); err != nil {
 		t.Fatal(err)
 	}
+	before, err := ctx.Resolve("rowIndex")
+	if err != nil { t.Fatal(err) }
+	if n, convErr := before.Int64(); convErr != nil || n != 3 {
+		t.Fatalf("initial ByRef row index = %v (kind %v, conversion %v), want 3", before, before.Kind(), convErr)
+	}
 	if err := ctx.Execute(parseStatementsForContext("item.Item(column:=4, row:=rowIndex) = 5")); err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +306,8 @@ func TestClassIndexedPropertyNamedArgumentsAndByRefWriteBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := row.Int64(); n != 4 {
-		t.Fatalf("ByRef row index = %d, want 4", n)
+	n, convErr := row.Int64()
+	if convErr != nil || n != 4 {
+		t.Fatalf("ByRef row index = %v (kind %v, conversion %v), want 4", row, row.Kind(), convErr)
 	}
 }
