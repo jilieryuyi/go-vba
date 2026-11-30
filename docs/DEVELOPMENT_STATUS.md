@@ -7,16 +7,16 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P2 — 语义分析与执行骨架（进行中） |
-| 总体完成度 | P1 前端已覆盖较广语法子集；P2 项目模型、项目内作用域/可见性、模块 Option 与部分语义诊断已实现；加载项目的未限定名称导入已接入项目级分析，限定成员链绑定已初步实现，Runtime 尚未开始 |
+| 总体完成度 | P1 前端已覆盖较广语法子集；P2 项目模型、项目内作用域/可见性、模块 Option 与部分语义诊断已实现；加载项目的未限定名称导入已接入项目级分析，限定成员链绑定、声明类型名称解析及 Property 签名基础检查已实现，Variant Runtime 尚未开始 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
-| Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；完整类型检查仍未完成 |
+| Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
 | Interpreter | 未开始 |
 | VBA Runtime / Variant | 未开始 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、源码模型、表达式 Parser 和新增语句 Parser 单元测试已建立 |
-| CI | 前一阶段提交 `36092b6` 的 gofmt、go test ./...、go vet ./... 通过；本轮最新代码提交 `d84029e` 对应 Actions run `46334899843` 已通过 gofmt、`go test ./...`、`go vet ./...` |
+| CI | 前一阶段提交 `36092b6` 的 gofmt、go test ./...、go vet ./... 通过；本轮最新语义代码提交 `d568d84` 对应 Actions run `46336306420` 已通过 gofmt、`go test ./...`、`go vet ./...` |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。本轮增加的是语法前端能力，不是解释执行器。
 
@@ -27,7 +27,7 @@
 | P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
 | P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
 | P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定与 SEM012/SEM013 源位置诊断已初步实现 |
-| P3 值系统与类型语义 | 未开始 | 无 Variant 运行时 |
+| P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统和转换运行时尚未开始 |
 | P4 过程、控制流与错误处理 | 未开始 | 无实现 |
 | P5 类与对象语义 | 未开始 | 无实现 |
 | P6 标准库与 Host Adapter | 未开始 | 无适配器实现 |
