@@ -183,6 +183,12 @@ func (p *Parser) parseCallOrIndex(target ast.Expression) ast.Expression {
 				args = append(args, &ast.Argument{NodeBase: ast.NodeBase{Span: missing.Span}, Value: missing})
 				indices = append(indices, missing)
 				p.advance()
+				if p.peek().Kind == token.RightParen {
+					trailing := &ast.MissingExpression{NodeBase: ast.NodeBase{Span: p.peek().Span}}
+					args = append(args, &ast.Argument{NodeBase: ast.NodeBase{Span: trailing.Span}, Value: trailing})
+					indices = append(indices, trailing)
+					break
+				}
 				continue
 			}
 			argStart := p.peek().Span.Start
@@ -203,6 +209,12 @@ func (p *Parser) parseCallOrIndex(target ast.Expression) ast.Expression {
 				break
 			}
 			p.advance()
+			if p.peek().Kind == token.RightParen {
+				missing := &ast.MissingExpression{NodeBase: ast.NodeBase{Span: p.peek().Span}}
+				args = append(args, &ast.Argument{NodeBase: ast.NodeBase{Span: missing.Span}, Value: missing})
+				indices = append(indices, missing)
+				break
+			}
 		}
 	}
 	close := p.peek()
