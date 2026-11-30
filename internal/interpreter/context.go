@@ -28,8 +28,7 @@ func (s *controlFlowSignal) Error() string {
 type EvaluationContext struct {
 	Options       semantic.ModuleOptions
 	Variables     *Environment
-	resumeNext    bool
-	lastError     error
+	resumeNext bool
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
@@ -242,13 +241,11 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 	case *ast.OnErrorStatement:
 		if node.Mode == ast.OnErrorResumeNext {
 			c.resumeNext = true
-			c.lastError = nil
 			return nil
 		}
 		if node.Mode == ast.OnErrorDisable {
 			c.resumeNext = false
-			c.lastError = nil
-			return nil
+				return nil
 		}
 		return fmt.Errorf("%w: On Error handler mode %d", ErrUnsupportedStatement, node.Mode)
 	case *ast.ResumeStatement:
@@ -582,7 +579,6 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				return err
 			}
 			if c.resumeNext {
-				c.lastError = err
 				continue
 			}
 			return err
