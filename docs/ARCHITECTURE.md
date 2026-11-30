@@ -382,3 +382,12 @@ Err 的无参数方法也支持 VBA 常见的无括号语句形式（例如 `Err
 Err 运行时对象现提供五个可写属性：`Number`、`Description`、`Source`、`HelpFile`、`HelpContext`；`LastDllError` 提供只读值（当前没有 Declare/DLL 调用子系统，返回 0）。`Err.Raise` 支持最多五个位置参数，后两个参数分别填充帮助文件和帮助上下文。`Err.Clear` 清空 Number、Description、Source、HelpFile 和 HelpContext。`runtime.RuntimeError` 保留 HelpFile/HelpContext，使错误在过程和宿主边界传播时不丢失帮助元数据。
 
 当前仍未实现 Declare/DLL 调用，因此 LastDllError 只是只读占位语义，不应宣称已经能够报告真实系统 DLL 错误码。
+
+
+## 33. 过程调用中的错误处理状态隔离
+
+`invokeProcedureDeclaration` 在进入被调用过程时保存调用方的 `On Error Resume Next`、错误处理标签、handler-active 标志、Resume 索引和执行深度；被调用过程以独立的错误处理状态执行，返回时恢复调用方状态。这样被调用过程的 `On Error Resume Next` 不会意外改变调用方后续语句的错误策略。
+
+未被子过程自身处理的运行时错误作为普通错误返回到调用表达式所在语句，由调用方当前活动的 `On Error` 策略决定是否捕获。子过程错误处理程序自身发生错误时，也会退出子过程并向调用方传播；调用方处理程序可继续接管。Err 对象状态仍属于同一个 `EvaluationContext`，因此错误信息可以跨过程边界观察。
+
+当前该行为以嵌套过程集成测试覆盖。Resume 的恢复点仍属于处理错误的当前过程语句列表；不支持从调用方处理程序直接恢复到已退出子过程内部的语句。完整 VBA 错误调用栈、源码位置链和宿主异常分类仍待实现。
