@@ -77,12 +77,12 @@
 **验收：** 值和转换规则有边界测试；ByRef 修改行为可验证；数组上下界及维度语义有测试。
 
 ### P4 — 过程、控制流与错误处理
-- [ ] P4-01 实现 Sub、Function 和返回值语义
+- [ ] P4-01 实现 Sub、Function 和返回值语义（首版：注册模块过程、CallExpression 调用、隔离调用帧、必需 ByVal 参数、Function 同名结果变量、Exit Sub/Function 与递归；无括号调用、ByRef/Optional/ParamArray、Property 及完整兼容性仍待实现）
 - [ ] P4-02 实现 Property Get/Let/Set
 - [ ] P4-03 实现 If、Select Case、循环及过程退出语句（块级 If/ElseIf/Else、Select Case、For...Next、Do...Loop、While...Wend 已接入执行首版；For Each 已支持 Variant 一维数组迭代及 Exit For，Collection/宿主枚举器、多维数组和过程级退出待实现）
 - [ ] P4-04 实现 On Error、Resume、Resume Next 和错误传播（已实现 On Error Resume Next 与 On Error GoTo 0 的语句级首版；On Error GoTo label、Resume 处理程序跳转/重执行位置及过程级隔离待实现）
 - [ ] P4-05 实现 Err 对象及错误编号、描述和清除行为
-- [ ] P4-06 实现递归、调用栈和过程级状态隔离（已建立父子 Environment 作用域原语：父级读取、最近绑定赋值、局部声明遮蔽均有测试；尚未接入过程注册/调用帧/参数/返回值）
+- [ ] P4-06 实现递归、调用栈和过程级状态隔离（已建立父子 Environment 并接入过程调用帧；递归与局部遮蔽有测试，调用深度限制为 256；错误处理状态在调用期间隔离后恢复；ByRef、Static 生命周期、完整错误恢复和调用栈诊断仍待实现）
 **验收：** 控制流和错误处理覆盖正常、异常及嵌套场景。
 
 ### P5 — 类、对象与 VBA 对象语义
@@ -174,3 +174,14 @@
 - [ ] 将父子 Environment 接入 Sub/Function 调用帧，实现递归与过程级状态隔离。
 - [ ] 实现参数绑定、ByVal/ByRef、Optional/ParamArray 与 Function 返回值。
 - **验收边界：** 当前仅为作用域基础原语，不代表过程调用已经可执行。
+
+
+### P4-01 / P4-06 Sub、Function 调用首版
+- [x] 注册模块中的 Sub/Function 声明并按不区分大小写的名称查找。
+- [x] 支持 CallExpression 形式的函数/过程调用。
+- [x] 建立父子 Environment 调用帧，支持递归和局部变量遮蔽。
+- [x] 支持必需 ByVal 参数、基础类型参数转换、Function 同名结果变量及 Exit Sub/Exit Function。
+- [x] 设置最大调用深度，避免无界递归耗尽栈。
+- [ ] 实现 ByRef 引用传递与回写、Optional/默认值、ParamArray、命名参数和遗漏参数。
+- [ ] 支持无括号 Sub 调用、Property Get/Let/Set 调用和过程级静态变量。
+- **验收边界：** 当前仅为过程调用首版，不宣称完整 VBA 参数和过程调用兼容。
