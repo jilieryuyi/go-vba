@@ -12,7 +12,7 @@ func TestModuleLevelArraysAndOptionBase(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	module := &ast.Module{
-		Name:    "ModuleArrayHost",
+		Name: "ModuleArrayHost",
 		Options: []*ast.OptionStatement{
 			{Name: "Base", Value: parseExpressionForContext("1")},
 		},
@@ -27,7 +27,7 @@ func TestModuleLevelArraysAndOptionBase(t *testing.T) {
 				Kind:       ast.FunctionProcedure,
 				Name:       "GetBounds",
 				ReturnType: longType,
-				Body:       parseStatementsForContext(
+				Body: parseStatementsForContext(
 					"ReDim dynamicValues(2 To 4)\n" +
 						"dynamicValues(2) = 5\n" +
 						"fixedValues(1) = 10\n" +
@@ -98,7 +98,7 @@ func TestRegisterModuleKeepsModuleVariablesIsolated(t *testing.T) {
 		return &ast.Module{
 			Name: name,
 			Declarations: []ast.Declaration{
-					&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}}},
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}}},
 				&ast.ProcedureDeclaration{
 					Kind:       ast.FunctionProcedure,
 					Name:       procedureName,
