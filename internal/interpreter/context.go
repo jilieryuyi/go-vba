@@ -8,6 +8,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/source"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"github.com/jilieryuyi/go-vba/internal/token"
 )
@@ -83,6 +84,8 @@ type EvaluationContext struct {
 	currentObject          runtime.Variant
 	errState               *errState
 	callDepth              int
+	callStack              []runtime.ErrorFrame
+	pendingCallSite        source.Span
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
@@ -585,6 +588,16 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 	if call == nil {
 		return runtime.Variant{}, ErrUnsupportedExpression
 	}
+	previousCallSite := c.pendingCallSite
+	c.pendingCallSite = call.GetSpan()
+	defer func() { c.pendingCallSite = previousCallSite }()
+	return c.evaluateCallAt(call)
+}
+
+func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Variant, error) {
+	if call == nil {
+		return runtime.Variant{}, ErrUnsupportedExpression
+	}
 	var moduleTarget *moduleRuntime
 	var moduleProcedure *ast.ProcedureDeclaration
 	var moduleMemberName string
@@ -1050,6 +1063,17 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	previousResumeNext, previousErrorLabel := c.resumeNext, c.errorLabel
 	previousHandlerActive, previousResumeIndex := c.handlerActive, c.resumeIndex
 	previousDepth := c.executeDepth
+	frameModule := ""
+	if moduleState != nil && moduleState.module != nil {
+		frameModule = moduleState.module.Name
+	} else if object, objectErr := c.currentObject.Object(); objectErr == nil {
+		if instance, ok := object.(*classInstance); ok && instance.class != nil {
+			frameModule = instance.class.name
+		}
+	}
+	c.callStack = append(c.callStack, runtime.ErrorFrame{
+		Module: frameModule, Procedure: procedure.Name, CallSite: c.pendingCallSite,
+	})
 	c.Variables = frame
 	c.currentModule = moduleState
 	c.currentStaticLocals = staticEnvironment
@@ -1062,6 +1086,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	c.callDepth++
 	err := c.Execute(procedure.Body)
 	c.callDepth--
+	if len(c.callStack) > 0 {
+		c.callStack = c.callStack[:len(c.callStack)-1]
+	}
 	c.Variables, c.Options = previousVariables, previousOptions
 	c.currentModule = previousModule
 	c.currentStaticLocals, c.currentProcedureStatic = previousStaticLocals, previousProcedureStatic
@@ -1701,6 +1728,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			c.handlerActive = false
 			continue
 		}
+		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.callStack)
 		c.recordRuntimeError(err)
 		if c.resumeNext {
 			pc++
