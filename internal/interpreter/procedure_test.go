@@ -665,7 +665,6 @@ func TestResetAllModuleStaticLocalsResetsEveryStandardModule(t *testing.T) {
 	}
 }
 
-
 func TestProcedureArgumentFailuresMapToVBAErrorNumbers(t *testing.T) {
 	tests := []struct {
 		name       string
