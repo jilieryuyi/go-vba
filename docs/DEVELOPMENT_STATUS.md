@@ -626,6 +626,6 @@
 - 新增 `CDate` 入口并接入 `Convert(..., DateKind)`：支持 Empty、数值 OA 序列和明确 ISO 日期/日期时间格式；歧义地区格式拒绝解析。
 - 时区策略：VBA Date 不携带时区；转换只读取/写入年月日时分秒字段，Go UTC 仅作中性存储位置，不执行时区换算。
 - 测试覆盖：OA epoch、正数/负数序列、半天、日期往返、CDate 数值与 ISO 文本、非法/歧义文本、特殊值和范围错误、非 UTC location 的 civil-time 保持。
-- CI：日期转换首轮 CI 曾暴露 `CDate` 与日期测试提交顺序的竞态；后续测试又确认 -0.5 与 +0.5 是同一 civil Date 的非唯一序列表示，已调整往返测试采用规范化序列。最终状态以本条提交对应的 Actions 结果为准。
+- CI：日期转换首轮 CI 曾暴露 `CDate` 与日期测试提交顺序的竞态；后续测试又确认 -0.5 与 +0.5 是同一 civil Date 的非唯一序列表示，已调整往返测试采用规范化序列。代码与测试最终提交 `f4edab557309352f9889872f7eab7584fd3de334` 对应 Actions run `46340325701` 已通过 gofmt、`go test ./...`、`go vet ./...`。
 - 限制：当前 ISO 子集不是 VBA locale-aware CDate；日期边界和毫秒舍入仍需与目标 VBA 环境差分验证；未实现日期运算、Date 到字符串转换和区域设置。
 - 下一步：继续完善 Decimal 的 96-bit/28 位有效数字与 scale 约束，再实现 Variant 运算和 Null/Error 传播。
