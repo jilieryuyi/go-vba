@@ -14,6 +14,7 @@ import (
 
 var (
 	ErrUnsupportedStatement = errors.New("unsupported VBA statement")
+	ErrUnsupportedMember    = errors.New("unsupported VBA host member")
 	ErrInvalidForStep       = errors.New("VBA For loop step cannot be zero")
 	ErrDuplicateProcedure   = errors.New("VBA procedure already registered")
 	ErrUnknownProcedure     = errors.New("unknown VBA procedure")
@@ -252,6 +253,34 @@ type procedureArgument struct {
 func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Variant, error) {
 	if call == nil {
 		return runtime.Variant{}, ErrUnsupportedExpression
+	}
+	if member, ok := call.Callee.(*ast.MemberExpression); ok {
+		if member == nil || member.Receiver == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: invalid member call target", ErrUnsupportedMember)
+		}
+		receiver, err := c.Evaluate(member.Receiver)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		object, err := receiver.Object()
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
+		}
+		invoker, ok := object.(runtime.MemberInvoker)
+		if !ok {
+			return runtime.Variant{}, fmt.Errorf("%w: host object cannot invoke member %s", ErrUnsupportedMember, member.Name)
+		}
+		arguments := make([]runtime.Variant, len(call.Arguments))
+		for i, argument := range call.Arguments {
+			if argument == nil || argument.Value == nil || argument.Name != "" {
+				return runtime.Variant{}, fmt.Errorf("%w: invalid host member argument %d", ErrUnsupportedArgument, i+1)
+			}
+			arguments[i], err = c.Evaluate(argument.Value)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+		}
+		return invoker.InvokeMember(member.Name, arguments)
 	}
 	identifier, ok := call.Callee.(*ast.IdentifierExpression)
 	if !ok || identifier == nil {
@@ -557,15 +586,45 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		_, err := c.Evaluate(node.Expression)
 		return err
 	case *ast.AssignmentStatement:
-		target, ok := node.Target.(*ast.IdentifierExpression)
-		if !ok || target == nil {
-			return fmt.Errorf("%w: assignment target %T", ErrInvalidAssignment, node.Target)
-		}
 		value, err := c.Evaluate(node.Value)
 		if err != nil {
 			return err
 		}
-		return c.assign(target.Name, value, node.Kind)
+		switch target := node.Target.(type) {
+		case *ast.IdentifierExpression:
+			if target == nil {
+				return ErrInvalidAssignment
+			}
+			return c.assign(target.Name, value, node.Kind)
+		case *ast.MemberExpression:
+			if target == nil || target.Receiver == nil {
+				return fmt.Errorf("%w: invalid host member assignment", ErrInvalidAssignment)
+			}
+			receiver, err := c.Evaluate(target.Receiver)
+			if err != nil {
+				return err
+			}
+			object, err := receiver.Object()
+			if err != nil {
+				return fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, target.Name)
+			}
+			switch node.Kind {
+			case ast.SetAssignment:
+				writer, ok := object.(runtime.MemberSetWriter)
+				if !ok {
+					return fmt.Errorf("%w: host object does not expose Set member %s", ErrUnsupportedMember, target.Name)
+				}
+				return writer.SetMember(target.Name, value)
+			default:
+				writer, ok := object.(runtime.MemberLetWriter)
+				if !ok {
+					return fmt.Errorf("%w: host object does not expose Let member %s", ErrUnsupportedMember, target.Name)
+				}
+				return writer.LetMember(target.Name, value)
+			}
+		default:
+			return fmt.Errorf("%w: assignment target %T", ErrInvalidAssignment, node.Target)
+		}
 	case *ast.LocalDeclarationStatement:
 		return c.declareLocal(node.Declaration)
 	case *ast.IfStatement:
