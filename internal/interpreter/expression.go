@@ -28,7 +28,7 @@ type Resolver func(name string) (runtime.Variant, error)
 // behavior. Module options are explicit so Option Compare cannot leak between
 // modules or depend on global interpreter state.
 func EvaluateExpression(expression ast.Expression, resolve Resolver, options semantic.ModuleOptions) (runtime.Variant, error) {
-	return evaluateExpression(expression, resolve, options, nil)
+	return evaluateExpression(expression, resolve, options, nil, nil)
 }
 
 // EvaluateExpressionWithCall evaluates expressions and delegates procedure calls
