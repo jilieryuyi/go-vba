@@ -20,6 +20,7 @@ var (
 	ErrUnknownProcedure     = errors.New("unknown VBA procedure")
 	ErrProcedureDepth       = errors.New("VBA procedure call depth exceeded")
 	ErrUnsupportedArgument  = errors.New("unsupported VBA procedure argument")
+	ErrObjectDisposed       = errors.New("VBA object has been disposed")
 )
 
 type controlFlowSignal struct {
