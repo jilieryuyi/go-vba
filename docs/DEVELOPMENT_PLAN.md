@@ -368,4 +368,7 @@
 - [x] Err 状态与 Execute 返回错误共用统一映射。
 - [x] Go 1.23 CI：gofmt 检查、go test ./...、go vet ./... 全部通过（run 46519736221，commit 30b6c3d）。
 
-- [ ] P4-14-SET-ARGS — 统一索引 Property Set 参数绑定（已接入专用 setter binder；Optional 索引参数默认值/Missing、最后 Value 参数位置和 449/450 错误映射复用 Property Let 规则；ByRef 索引实参写回与命名参数仍待实现及验证）
+- [x] P4-14-SET-ARGS — 统一索引 Property Set 参数绑定（复用专用 setter binder；Optional 索引参数默认值/Missing、最后 Value 参数位置和 449/450 错误映射复用 Property Let 规则；CI run 46523642499 成功）
+
+- [x] P4-15 — 类实例索引 Property Let/Set 支持命名索引参数、Optional 默认值/Missing 和调用方 ByRef 索引参数写回（Property Let 回归测试及 CI run 46527118464 通过）。
+- [ ] P4-15 后续 — 补齐默认成员赋值路径、Property Set 专项回归、ByRef 最终 Value 参数、宿主对象命名索引参数与 ParamArray 语义。
