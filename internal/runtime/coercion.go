@@ -21,6 +21,7 @@ const (
 	ErrNumberInvalidUseNull         = 94
 	ErrNumberObjectRequired         = 424
 	ErrNumberObjectDoesNotSupport   = 438
+	ErrNumberNamedArgumentNotFound = 448
 	ErrNumberArgumentNotOptional    = 449
 	ErrNumberWrongNumberOfArguments = 450
 )
@@ -107,6 +108,7 @@ var (
 	ErrObjectRequired             = errors.New("object required")
 	ErrObjectDoesNotSupportMember = errors.New("object does not support this property or method")
 	ErrArgumentNotOptional        = errors.New("argument not optional")
+	ErrNamedArgumentNotFound      = errors.New("named argument not found")
 	ErrWrongNumberOfArguments     = errors.New("wrong number of arguments")
 )
 
