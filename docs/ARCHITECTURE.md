@@ -268,7 +268,7 @@ EvaluationContext 保留项目根 Environment。类实例字段环境以项目�
 
 过程局部 Dim a() 创建未分配动态数组；带 bounds 的 Dim a(...) 创建固定数组。省略某一维 lower bound 时使用当前模块 Option Base。ReDim 仅适用于动态数组；ReDim Preserve 首版要求维度数和 lower bounds 保持不变，非最后一维 upper bound 不可变化，只允许调整最后一维 upper bound 并复制重叠元素。Erase 对固定数组恢复声明元素默认值、保留 bounds；对动态数组取消分配但保留元素默认类型。
 
-数组元素赋值先执行 VBA Let/Set 分流，再由数组默认元素类型执行值转换。Variant 数组保留输入子类型；Object/Nothing 元素要求 Set。当前数组声明入口只接入过程局部 Dim；模块级数组、类字段数组、完整 LBound/UBound/Array 函数、动态数组的完整语言边界和 SAFEARRAY/宿主数组互操作仍待接入。多维 ReDim Preserve 当前仅为有测试的受限子集。
+数组元素赋值先执行 VBA Let/Set 分流，再由数组默认元素类型执行值转换。Variant 数组保留输入子类型；Object/Nothing 元素要求 Set。数组声明入口已接入过程局部 Dim、标准模块变量和 Class Module 实例字段；每个类实例的数组字段拥有独立 bounds/storage，类模块 Option Base 用于缺省 lower bound。完整 LBound/UBound/Array 之外的 VBA 数组内置函数、外部语句直接以 obj.ArrayField 为 ReDim/Erase 目标、SAFEARRAY/宿主数组互操作和完整 VBA Preserve 兼容仍待接入。多维 ReDim Preserve 当前仅为有测试的受限子集。
 
 ## 30. WithEvents 与事件源能力协议
 
@@ -327,3 +327,14 @@ findVisibleVariable 将 Public/Global 模块成员的无限定查找集中在 In
 普通表达式读取、赋值语句、数组调用、数组元素赋值、ByRef lvalue、ReDim 和 Erase 统一使用该可见变量解析器。数组元素代理捕获声明模块的原始变量单元，因此对数组元素的 ByRef 修改和重新分配仍写回正确的模块环境。常量单元继续由 Environment 的 constant 标志拒绝写入。
 
 该查找范围只覆盖一个 EvaluationContext 内已注册的模块。跨 Project 的引用优先级、Public 导出视图、Option Private Module 过滤和同名公共成员消歧尚未接入运行时；模块 Property、UDT/Enum 和外部 Type Library 成员也不由此机制覆盖。
+
+
+## 36. Class Module 数组字段
+
+类定义保留 `VariableDeclarator.IsArray` 和各维 bounds。创建对象时，运行时临时安装该类实例字段 Environment 与类模块 Option，再初始化字段；因此显式 bounds 表达式和省略 lower bound 的 Option Base 都在类模块上下文中求值。动态数组字段保存未分配的 Array Variant 与元素默认类型；固定数组字段在实例化阶段分配 bounds 和元素存储。不同实例拥有不同字段 Environment 和不同数组存储。
+
+类方法执行期间，字段 Environment 是当前 Variables。既有 ReDim/Erase 执行器因此可以直接处理字段标识符：动态数组可重新分配或清空，固定数组不允许 ReDim，Erase 固定数组恢复声明元素默认值。`invokeCall` 对未匹配到过程/Property 的索引成员访问回退到数组字段读取；`InvokeMember`、`LetMemberWithArguments` 和 `SetMemberWithArguments` 对数组字段提供索引读取和 Let/Set 写入，并复用字段访问级别检查、Variant bounds 与元素类型转换。
+
+数组字段元素可通过 `resolveLValue` 建立 ByRef proxy。proxy 绑定数组字段的稳定 Environment variable cell；写入时读取当前数组 Variant、按索引更新元素，再将数组值写回原字段单元。因此即使调用过程中数组被重新分配，ByRef 写回仍作用于字段当前持有的数组，而不是某次读取的副本。
+
+当前边界：ReDim/Erase Parser 目标仍是简单标识符，外部调用方不能直接写 `ReDim obj.ArrayField(...)` 或 `Erase obj.ArrayField`；应通过类方法管理字段数组。类字段数组的整数组赋值/复制语义、默认属性/Property 与数组字段重名冲突、SAFEARRAY/Office Range 数组适配、完整 VBA Array/IsArray/Filter 等数组内置函数及完整 Preserve 兼容性仍待实现。WithEvents 字段仍禁止数组声明。

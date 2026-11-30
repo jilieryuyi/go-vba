@@ -1012,3 +1012,15 @@
 - **测试**：扩展 internal/interpreter/module_namespace_test.go，覆盖两模块同名过程的模块内优先解析、唯一 Public 全局变量跨模块读取/赋值/ByRef、Public 动态数组跨模块 ReDim/Erase/下标赋值和元素 ByRef、重复 Public 变量的歧义错误。
 - **CI**：GitHub Actions run 46410366942 对提交 607e9a0 的 gofmt、go test ./...、go vet ./... 全部通过。
 - **边界**：Public/Global 成员发现仅在同一 EvaluationContext 已注册模块范围内生效；未建立多个 VBA Project 之间的导入/导出绑定，Option Private Module 跨项目过滤仍由 Project Reference/export view 层承担。模块级 Property、UDT/Enum 及类型库成员解析仍待实现。
+
+
+### 2026-11-30 — P5-01 Class Module 固定/动态数组字段
+- **实例字段存储**：`newClassInstance` 为每个类实例独立创建字段 Environment；类字段声明通过当前类模块 `Option Base` 求值 bounds。`Dim values()` 建立未分配动态字段数组；带 bounds 的字段声明建立固定数组，支持多维和显式 lower bounds。
+- **实例隔离**：不同实例的同名数组字段分别存储，实例内修改不影响其他实例；数组元素类型/default value 取自字段声明类型。
+- **类内生命周期**：类方法执行时使用实例字段 Environment，可对动态数组字段执行既有 `ReDim`、受限 `ReDim Preserve` 和 `Erase` 语句；固定字段数组拒绝 ReDim，Erase 恢复声明元素默认值。
+- **索引访问**：类实例通过现有成员协议支持 `obj.ArrayField(index...)` 读取及 `obj.ArrayField(index...) = value` 写入；索引数量、bounds、元素类型和 Let/Set 语义复用 Variant Array 路径。Private/Default 字段仍经过类字段可见性检查。
+- **ByRef**：Public 数组字段的元素可以作为 ByRef 实参；代理 lvalue 持有实例原始字段变量单元，过程写回会更新正确对象实例中的数组元素。
+- **Option Base**：类字段声明中的隐式 lower bound 使用类模块 Option Base，而非创建对象时调用者模块的 Option Base。
+- **测试**：新增 `internal/interpreter/class_array_field_test.go`，覆盖两个实例的动态数组隔离、固定二维数组、Option Base、类方法内 ReDim/Erase、Public 数组成员索引读写以及跨模块过程对 Public 数组元素的 ByRef 回写。
+- **CI**：GitHub Actions run `46412091612` 对提交 `b3bc213` 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：尚未支持通过外部语句直接执行 `ReDim obj.ArrayField(...)` / `Erase obj.ArrayField`；当前 ReDim/Erase 目标语法仍是标识符，类数组生命周期操作需在实例方法内完成。整个数组字段的赋值/复制、SAFEARRAY 与 Office Range 数组桥接、完整 VBA 数组函数和 Preserve 的完整兼容行为仍待实现。WithEvents 字段仍禁止声明为数组。
