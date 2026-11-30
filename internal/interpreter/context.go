@@ -904,7 +904,7 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 	moduleState := c.procedureModules[key]
 	if object, err := c.currentObject.Object(); err == nil {
 		if instance, ok := object.(*classInstance); ok &&
-			instance.findProcedure(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure, ast.PropertyLetProcedure, ast.PropertySetProcedure) == procedure && procedure != nil {
+			instance.ownsProcedure(procedure) && procedure != nil {
 			return c.invokeProcedureDeclaration(procedure, nil, arguments)
 		}
 	}
@@ -937,7 +937,7 @@ func (c *EvaluationContext) procedureStaticEnvironment(procedure *ast.ProcedureD
 	key := normalizeIdentifier(procedure.Name)
 	if object, err := c.currentObject.Object(); err == nil {
 		if instance, ok := object.(*classInstance); ok &&
-			instance.findProcedure(procedure.Name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure, ast.PropertyLetProcedure, ast.PropertySetProcedure) == procedure {
+			instance.ownsProcedure(procedure) {
 			if instance.staticLocals == nil {
 				instance.staticLocals = make(map[string]*Environment)
 			}
