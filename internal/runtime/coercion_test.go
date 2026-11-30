@@ -176,7 +176,6 @@ func TestNamedConversionEntryPoints(t *testing.T) {
 	}
 }
 
-
 func TestMapErrorClassifiesCommonVBARuntimeFailures(t *testing.T) {
 	cases := []struct {
 		name string
