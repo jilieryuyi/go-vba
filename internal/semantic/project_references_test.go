@@ -117,13 +117,13 @@ func TestAnalyzeProjectSemanticsRecognizesImportedNamesAndReferenceAliases(t *te
 			}},
 			&ast.ExpressionStatement{Expression: &ast.MemberExpression{
 				Receiver: &ast.IdentifierExpression{Name: "LibAlias"},
-				Name: "API",
+				Name:     "API",
 			}},
 		},
 	}
 	_, err := consumer.AddModule(&ast.Module{
 		Name: "Main", Kind: ast.StandardModule,
-		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Options:      []*ast.OptionStatement{{Name: "Explicit"}},
 		Declarations: []ast.Declaration{procedure},
 	}, "Main.bas")
 	if err != nil {
