@@ -35,12 +35,12 @@ func evalSource(t *testing.T, source string, resolve Resolver, options semantic.
 
 func TestEvaluateExpressionArithmeticAndPrecedence(t *testing.T) {
 	got := evalSource(t, "1 + 2 * 3", nil, semantic.ModuleOptions{})
-	if n, _ := got.Int64(); n != 7 {
-		t.Fatalf("1 + 2 * 3 = %d, want 7", n)
+	if n, _ := got.Float64(); n != 7 {
+		t.Fatalf("1 + 2 * 3 = %v, want 7", n)
 	}
 	got = evalSource(t, "(1 + 2) * 3", nil, semantic.ModuleOptions{})
-	if n, _ := got.Int64(); n != 9 {
-		t.Fatalf("(1 + 2) * 3 = %d, want 9", n)
+	if n, _ := got.Float64(); n != 9 {
+		t.Fatalf("(1 + 2) * 3 = %v, want 9", n)
 	}
 }
 
@@ -48,15 +48,15 @@ func TestEvaluateExpressionOperatorsAndLiterals(t *testing.T) {
 	cases := []struct {
 		source  string
 		kind    runtime.Kind
-		number  int64
+		number  float64
 		text    string
 		boolean bool
 	}{
 		{`"A" & "B"`, runtime.StringKind, 0, "AB", false},
 		{"Not False", runtime.BooleanKind, 0, "", true},
 		{"True And False", runtime.BooleanKind, 0, "", false},
-		{"&H10 + 1", runtime.LongKind, 17, "", false},
-		{"-3 + 5", runtime.LongKind, 2, "", false},
+		{"&H10 + 1", runtime.DoubleKind, 17, "", false},
+		{"-3 + 5", runtime.DoubleKind, 2, "", false},
 	}
 	for _, tc := range cases {
 		got := evalSource(t, tc.source, nil, semantic.ModuleOptions{})
@@ -75,10 +75,10 @@ func TestEvaluateExpressionOperatorsAndLiterals(t *testing.T) {
 			if err != nil || value != tc.boolean {
 				t.Errorf("%s = %v (%v), want %v", tc.source, value, err, tc.boolean)
 			}
-		default:
-			value, err := got.Int64()
+		case runtime.DoubleKind:
+			value, err := got.Float64()
 			if err != nil || value != tc.number {
-				t.Errorf("%s = %d (%v), want %d", tc.source, value, err, tc.number)
+				t.Errorf("%s = %v (%v), want %v", tc.source, value, err, tc.number)
 			}
 		}
 	}
