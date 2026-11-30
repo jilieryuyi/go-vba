@@ -67,7 +67,7 @@ func TestClassDefaultMemberGetAndLet(t *testing.T) {
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
 				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
 				ReturnType: longType,
-				Body: parseStatementsForContext("Item = index + mValue"),
+				Body:       parseStatementsForContext("Item = index + mValue"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
@@ -115,8 +115,8 @@ func TestClassRaiseEventDispatchesToSubscribers(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.EventDeclaration{
-				Access: ast.PublicAccess,
-				Name: "Changed",
+				Access:     ast.PublicAccess,
+				Name:       "Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
 			},
 			&ast.ProcedureDeclaration{
