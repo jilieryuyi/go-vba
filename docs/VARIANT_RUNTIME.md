@@ -67,3 +67,16 @@ The first runtime increment provides tags, constructors, checked scalar accessor
 - String parsing is invariant-culture and intentionally does not claim locale-sensitive VBA behavior.
 
 Named entry points are now exposed for CByte, CInt, CLng, CLngLng, CLngPtr, CSng, CDbl, CCur, CDec, CBool and CStr. CDate remains deferred until OLE Automation Date semantics are implemented. These entry points currently share the same limited conversion core and do not yet reproduce every edge case of the corresponding VBA built-ins or the implicit coercion rules of every operator. Date conversion, Null propagation in expression evaluation, Error propagation, object default properties and locale-aware conversion remain unimplemented.
+
+
+## OLE Automation Date and CDate (initial subset)
+
+`internal/runtime/date.go` implements the serial conversion boundary independently of `time.Time.Unix()` timestamps:
+
+- The serial epoch is 1899-12-30. Whole-day offsets and the absolute fractional day are handled separately; negative serials therefore retain the OLE Automation time-of-day convention (for example, -1.25 means the prior day at 06:00).
+- Fractions are rounded to millisecond precision. `DateFromOADate` validates finite input and the supported Automation date range.
+- `DateToOADate` reads civil clock fields and ignores the Go location/offset. The returned Date uses UTC only as a neutral storage convention; VBA Date itself has no timezone.
+- `CDate` is exposed through `Convert(..., DateKind)`. Empty maps to serial zero; numeric values are interpreted as Automation serials.
+- String parsing is deliberately restricted to unambiguous ISO-style forms (`YYYY-MM-DD` and ISO date/time variants). Locale-dependent forms such as `02/03/2024` are rejected rather than guessed.
+
+OLE Automation serials are not a reversible textual representation: -0.5 and +0.5 identify the same civil date/time, and conversion back emits the canonical positive half-day serial. This is a deliberately bounded implementation; locale-aware parsing, Date-to-String formatting, VBA date arithmetic and reference-environment differential validation remain open.
