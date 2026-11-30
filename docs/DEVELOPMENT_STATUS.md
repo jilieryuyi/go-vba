@@ -895,3 +895,12 @@
 - CI：核心代码提交 fee8bae 与测试提交 03e63b8 的完整状态对应 Actions run 46390062284，gofmt、go test ./...、go vet ./... 全部通过。
 - 限制：尚未支持索引属性赋值（obj.Item(1) = value）、宿主成员 ByRef/命名参数、默认成员和枚举器；此接口不代表 VBA Class Module 的 Property Get/Let/Set 已可执行。
 - 下一步：实现 VBA 类实例运行时模型（类声明注册、实例字段环境、New 分配、实例身份和生命周期），然后将 Property Get/Let/Set 访问器绑定到实例并执行签名检查。
+
+
+### 2026-11-30 — P4-10-01/02/03 Property 运行时与类实例首版
+- 交付：新增 internal/interpreter/class_runtime.go；EvaluationContext 增加 Class Module 注册表；支持 RegisterClassModule、New ClassName、实例字段环境和独立实例身份。
+- Property：Property Get 通过成员读取执行；Property Let 通过普通成员赋值执行；Property Set 通过 Set 成员赋值执行；Property Get 返回变量按声明类型初始化。类实例实现既有 MemberReader/MemberInvoker/MemberLetWriter/MemberSetWriter 协议。
+- 测试：新增 class_runtime_test.go，覆盖 New 实例化、两个实例字段隔离、Property Get/Let 读写、Property Get/Set 对象引用传递。
+- 边界：目前只支持无索引参数的 Property Let/Set；类成员调用仅支持位置参数，ByRef 绑定以临时单元处理；Optional 默认表达式、ParamArray、类初始化/终止事件、默认属性、索引属性赋值、类字段访问修饰符和 WithEvents 尚未实现。Class Module 必须显式通过 RegisterClassModule 注册。
+- CI：类实例测试提交 11097a4 对应 Actions run 46391176681，正在执行；之前中间提交因新增测试未 gofmt 失败，已根据 CI 输出格式化，不能把中间失败记录为最终结果。
+- 下一步：验收 CI 并修复；实现 Property Let/Set 索引参数（将目标成员调用的索引参数与末尾 RHS 参数合并）；随后补齐类构造/终止生命周期和方法调用参数语义。
