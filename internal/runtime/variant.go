@@ -58,8 +58,10 @@ type Variant struct {
 	date     time.Time
 	decimal  *big.Rat
 	object   Object
-	array    []Variant
-	fields   map[string]Variant
+	array        []Variant
+	arrayBounds  []ArrayBound
+	arrayDefault Variant
+	fields       map[string]Variant
 	errCode  int32
 }
 
@@ -114,12 +116,193 @@ func ObjectValue(v Object) Variant {
 	}
 	return Variant{kind: ObjectKind, object: v}
 }
+// ArrayBound describes an inclusive lower/upper bound for one dimension.
+type ArrayBound struct {
+	Lower int64
+	Upper int64
+}
+
+// Array constructs a one-dimensional, zero-based Variant array.
 func Array(v []Variant) Variant {
 	out := make([]Variant, len(v))
 	for i := range v {
 		out[i] = v[i].Clone()
 	}
-	return Variant{kind: ArrayKind, array: out}
+	return Variant{
+		kind: ArrayKind, array: out,
+		arrayBounds: []ArrayBound{{Lower: 0, Upper: int64(len(out)) - 1}},
+		arrayDefault: Empty(),
+	}
+}
+
+// UnallocatedArray represents a dynamic array declared with empty parentheses.
+func UnallocatedArray() Variant { return UnallocatedArrayWithDefault(Empty()) }
+
+// UnallocatedArrayWithDefault preserves the element default type for later ReDim.
+func UnallocatedArrayWithDefault(initial Variant) Variant {
+	return Variant{kind: ArrayKind, arrayDefault: initial.Clone()}
+}
+
+// ArrayWithBounds allocates a row-major array with inclusive bounds.
+func ArrayWithBounds(bounds []ArrayBound, initial Variant) (Variant, error) {
+	total, err := arrayElementCount(bounds)
+	if err != nil {
+		return Variant{}, err
+	}
+	values := make([]Variant, total)
+	for i := range values {
+		values[i] = initial.Clone()
+	}
+	return Variant{
+		kind: ArrayKind, array: values,
+		arrayBounds: append([]ArrayBound(nil), bounds...),
+		arrayDefault: initial.Clone(),
+	}, nil
+}
+
+// ArrayBounds returns a defensive copy of the array's dimension bounds.
+func (v Variant) ArrayBounds() ([]ArrayBound, error) {
+	if v.kind != ArrayKind {
+		return nil, ErrKindMismatch
+	}
+	return append([]ArrayBound(nil), v.arrayBounds...), nil
+}
+
+// IsArrayAllocated reports whether an Array Variant has allocated dimensions.
+func (v Variant) IsArrayAllocated() bool {
+	return v.kind == ArrayKind && len(v.arrayBounds) > 0
+}
+
+// ArrayAt reads an element using its declared VBA subscripts.
+func (v Variant) ArrayAt(indices []int64) (Variant, error) {
+	offset, err := arrayOffset(v.arrayBounds, indices)
+	if err != nil {
+		return Variant{}, err
+	}
+	if offset >= len(v.array) {
+		return Variant{}, fmt.Errorf("VBA array storage is inconsistent with its bounds")
+	}
+	return v.array[offset].Clone(), nil
+}
+
+// SetArrayAt assigns an element using its declared VBA subscripts.
+func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
+	if v == nil || v.kind != ArrayKind {
+		return ErrKindMismatch
+	}
+	offset, err := arrayOffset(v.arrayBounds, indices)
+	if err != nil {
+		return err
+	}
+	if offset >= len(v.array) {
+		return fmt.Errorf("VBA array storage is inconsistent with its bounds")
+	}
+	v.array[offset] = value.Clone()
+	return nil
+}
+
+// ReDim returns a newly allocated array. Preserve copies overlapping elements
+// and permits only the final upper bound to change.
+func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
+	if v.kind != ArrayKind {
+		return Variant{}, ErrKindMismatch
+	}
+	next, err := ArrayWithBounds(bounds, v.arrayDefault)
+	if err != nil {
+		return Variant{}, err
+	}
+	if !preserve {
+		return next, nil
+	}
+	if len(v.arrayBounds) == 0 {
+		return Variant{}, fmt.Errorf("ReDim Preserve requires an already allocated array")
+	}
+	if len(v.arrayBounds) != len(bounds) || len(bounds) == 0 {
+		return Variant{}, fmt.Errorf("ReDim Preserve cannot change the number of array dimensions")
+	}
+	for i := range bounds {
+		if v.arrayBounds[i].Lower != bounds[i].Lower {
+			return Variant{}, fmt.Errorf("ReDim Preserve cannot change an array lower bound")
+		}
+		if i < len(bounds)-1 && v.arrayBounds[i].Upper != bounds[i].Upper {
+			return Variant{}, fmt.Errorf("ReDim Preserve can only change the final upper bound")
+		}
+	}
+	for flat, value := range v.array {
+		indices := arrayIndices(flat, v.arrayBounds)
+		if _, err := arrayOffset(bounds, indices); err == nil {
+			_ = next.SetArrayAt(indices, value)
+		}
+	}
+	return next, nil
+}
+
+// EraseArray clears fixed arrays to their declared element default and
+// deallocates dynamic arrays.
+func (v Variant) EraseArray(fixed bool) (Variant, error) {
+	if v.kind != ArrayKind {
+		return Variant{}, ErrKindMismatch
+	}
+	if !fixed {
+		return UnallocatedArrayWithDefault(v.arrayDefault), nil
+	}
+	if len(v.arrayBounds) == 0 {
+		return Variant{}, fmt.Errorf("cannot Erase an unallocated fixed array")
+	}
+	return ArrayWithBounds(v.arrayBounds, v.arrayDefault)
+}
+
+const maxArrayElements = 1 << 24
+
+func arrayElementCount(bounds []ArrayBound) (int, error) {
+	if len(bounds) == 0 || len(bounds) > 60 {
+		return 0, fmt.Errorf("VBA array must have between 1 and 60 dimensions")
+	}
+	total := uint64(1)
+	for _, bound := range bounds {
+		if bound.Upper < bound.Lower {
+			return 0, fmt.Errorf("invalid VBA array bounds %d To %d", bound.Lower, bound.Upper)
+		}
+		length := uint64(bound.Upper) - uint64(bound.Lower) + 1
+		if length == 0 || length > uint64(maxArrayElements)/total {
+			return 0, fmt.Errorf("VBA array exceeds the runtime element limit")
+		}
+		total *= length
+	}
+	return int(total), nil
+}
+
+func arrayOffset(bounds []ArrayBound, indices []int64) (int, error) {
+	if len(bounds) == 0 {
+		return 0, fmt.Errorf("array is not allocated")
+	}
+	if len(indices) != len(bounds) {
+		return 0, fmt.Errorf("VBA array expects %d subscripts, got %d", len(bounds), len(indices))
+	}
+	offset := uint64(0)
+	for i, bound := range bounds {
+		index := indices[i]
+		if index < bound.Lower || index > bound.Upper {
+			return 0, fmt.Errorf("VBA array subscript %d is outside %d To %d", index, bound.Lower, bound.Upper)
+		}
+		length := uint64(bound.Upper) - uint64(bound.Lower) + 1
+		offset = offset*length + uint64(index) - uint64(bound.Lower)
+	}
+	if offset >= uint64(maxArrayElements) {
+		return 0, fmt.Errorf("VBA array subscript exceeds runtime storage")
+	}
+	return int(offset), nil
+}
+
+func arrayIndices(flat int, bounds []ArrayBound) []int64 {
+	indices := make([]int64, len(bounds))
+	remaining := uint64(flat)
+	for i := len(bounds) - 1; i >= 0; i-- {
+		length := uint64(bounds[i].Upper) - uint64(bounds[i].Lower) + 1
+		indices[i] = bounds[i].Lower + int64(remaining%length)
+		remaining /= length
+	}
+	return indices
 }
 func UserDefined(fields map[string]Variant) Variant {
 	out := make(map[string]Variant, len(fields))
@@ -256,6 +439,10 @@ func (v Variant) Clone() Variant {
 			out.array[i] = v.array[i].Clone()
 		}
 	}
+	if v.arrayBounds != nil {
+		out.arrayBounds = append([]ArrayBound(nil), v.arrayBounds...)
+	}
+	out.arrayDefault = v.arrayDefault.Clone()
 	if v.fields != nil {
 		out.fields = make(map[string]Variant, len(v.fields))
 		for k, value := range v.fields {

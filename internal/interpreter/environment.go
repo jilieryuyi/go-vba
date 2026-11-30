@@ -27,6 +27,7 @@ type variable struct {
 	constant        bool
 	declaredKind    runtime.Kind
 	hasDeclaredKind bool
+	arrayFixed      bool
 	readValue       func() (runtime.Variant, error)
 	writeValue      func(runtime.Variant, ast.AssignmentKind) error
 }

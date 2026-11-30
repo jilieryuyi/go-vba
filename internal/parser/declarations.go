@@ -73,6 +73,7 @@ func (p *Parser) parseVariableDeclaration(start token.Token, access ast.AccessMo
 		p.advance()
 		variable := &ast.VariableDeclarator{Name: name.Lexeme}
 		if p.peek().Kind == token.LeftParen {
+			variable.IsArray = true
 			variable.Dimensions = p.parseArrayDimensions()
 		}
 		if p.matchKeyword("as") {

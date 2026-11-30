@@ -93,6 +93,10 @@ func (p *Parser) parseStatement() ast.Statement {
 			return p.parseGoToStatement()
 		case "raiseevent":
 			return p.parseRaiseEventStatement()
+		case "redim":
+			return p.parseReDimStatement()
+		case "erase":
+			return p.parseEraseStatement()
 		case "exit":
 			return p.parseExitStatement()
 		}
@@ -528,6 +532,66 @@ func (p *Parser) parseExitStatement() ast.Statement {
 	return &ast.ExitStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.Span.End}},
 		Target:   kind,
+	}
+}
+
+func (p *Parser) parseReDimStatement() ast.Statement {
+	start := p.advance()
+	preserve := p.matchKeyword("preserve")
+	var targets []*ast.RedimTarget
+	for {
+		name := p.peek()
+		if name.Kind != token.Identifier {
+			p.errorAt(name, diagPAR154, "expected array variable after ReDim")
+			return nil
+		}
+		p.advance()
+		if p.peek().Kind != token.LeftParen {
+			p.errorAt(p.peek(), diagPAR155, "expected array bounds after ReDim variable")
+			return nil
+		}
+		dimensions := p.parseArrayDimensions()
+		if len(dimensions) == 0 {
+			p.errorAt(name, diagPAR156, "ReDim requires at least one array dimension")
+			return nil
+		}
+		end := dimensions[len(dimensions)-1].GetSpan().End
+		targets = append(targets, &ast.RedimTarget{
+			NodeBase: ast.NodeBase{Span: source.Span{Start: name.Span.Start, End: end}},
+			Name: name.Lexeme, Dimensions: dimensions,
+		})
+		if p.peek().Kind != token.Comma {
+			break
+		}
+		p.advance()
+	}
+	end := targets[len(targets)-1].GetSpan().End
+	return &ast.ReDimStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+		Preserve: preserve, Targets: targets,
+	}
+}
+
+func (p *Parser) parseEraseStatement() ast.Statement {
+	start := p.advance()
+	var names []string
+	for {
+		name := p.peek()
+		if name.Kind != token.Identifier {
+			p.errorAt(name, diagPAR157, "expected array variable after Erase")
+			return nil
+		}
+		p.advance()
+		names = append(names, name.Lexeme)
+		if p.peek().Kind != token.Comma {
+			break
+		}
+		p.advance()
+	}
+	end := p.tokens[p.current-1].Span.End
+	return &ast.EraseStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+		Names: names,
 	}
 }
 

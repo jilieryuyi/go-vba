@@ -164,12 +164,35 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 			if item == nil {
 				continue
 			}
-			if len(item.Dimensions) != 0 {
-				return fmt.Errorf("%w: array declaration %s", ErrUnsupportedStatement, item.Name)
-			}
 			initial, kind, typed, err := c.variableDefault(item.Type)
 			if err != nil {
 				return fmt.Errorf("declare %s: %w", item.Name, err)
+			}
+			if item.IsArray {
+				arrayValue := runtime.UnallocatedArrayWithDefault(initial)
+				fixed := len(item.Dimensions) > 0
+				if fixed {
+					bounds, boundsErr := c.evaluateArrayBounds(item.Dimensions)
+					if boundsErr != nil {
+						return fmt.Errorf("declare array %s: %w", item.Name, boundsErr)
+					}
+					arrayValue, err = runtime.ArrayWithBounds(bounds, initial)
+					if err != nil {
+						return fmt.Errorf("declare array %s: %w", item.Name, err)
+					}
+				}
+				if err := c.Variables.Declare(item.Name, arrayValue, false); err != nil {
+					return err
+				}
+				cell, err := c.Variables.findVariable(item.Name)
+				if err != nil {
+					return err
+				}
+				cell.arrayFixed = fixed
+				continue
+			}
+			if len(item.Dimensions) != 0 {
+				return fmt.Errorf("%w: dimensions on non-array declaration %s", ErrUnsupportedStatement, item.Name)
 			}
 			if typed {
 				if err := c.Variables.DeclareTyped(item.Name, initial, kind, false); err != nil {
@@ -343,22 +366,11 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 		return runtime.Variant{}, fmt.Errorf("%w: procedure target %T", ErrUnsupportedExpression, call.Callee)
 	}
 	if arrayValue, arrayErr := c.Variables.Get(identifier.Name); arrayErr == nil && arrayValue.Kind() == runtime.ArrayKind {
-		if len(call.Arguments) != 1 || call.Arguments[0] == nil || call.Arguments[0].Value == nil || call.Arguments[0].Name != "" {
-			return runtime.Variant{}, fmt.Errorf("%w: array access requires exactly one positional index", ErrUnsupportedArgument)
-		}
-		indexValue, err := c.Evaluate(call.Arguments[0].Value)
+		indices, err := c.evaluateArrayArguments(call.Arguments)
 		if err != nil {
 			return runtime.Variant{}, err
 		}
-		converted, err := runtime.Convert(indexValue, runtime.LongKind)
-		if err != nil {
-			return runtime.Variant{}, err
-		}
-		index, err := converted.Int64()
-		if err != nil || index < 0 || int64(int(index)) != index {
-			return runtime.Variant{}, fmt.Errorf("%w: invalid array index", ErrInvalidAssignment)
-		}
-		return arrayValue.Element(int(index))
+		return arrayValue.ArrayAt(indices)
 	}
 	if strings.EqualFold(identifier.Name, "IsMissing") {
 		if len(call.Arguments) != 1 || call.Arguments[0] == nil || call.Arguments[0].Value == nil {
@@ -719,6 +731,20 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 				if resolveErr != nil {
 					return resolveErr
 				}
+				if receiver.Kind() == runtime.ArrayKind {
+					indices, indexErr := c.evaluateArrayArguments(target.Arguments)
+					if indexErr != nil {
+						return indexErr
+					}
+					cell, cellErr := c.Variables.findVariable(identifier.Name)
+					if cellErr != nil {
+						return cellErr
+					}
+					if err := receiver.SetArrayAt(indices, value); err != nil {
+						return err
+					}
+					return cell.assignValue(receiver, ast.LetAssignment)
+				}
 				object, objectErr := receiver.Object()
 				if objectErr != nil {
 					return fmt.Errorf("%w: %s is not a default-member object", ErrUnsupportedMember, identifier.Name)
@@ -808,6 +834,10 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executeForEach(node)
 	case *ast.RaiseEventStatement:
 		return c.executeRaiseEvent(node)
+	case *ast.ReDimStatement:
+		return c.executeReDim(node)
+	case *ast.EraseStatement:
+		return c.executeErase(node)
 	case *ast.OnErrorStatement:
 		switch node.Mode {
 		case ast.OnErrorResumeNext:

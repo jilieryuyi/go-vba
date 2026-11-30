@@ -93,44 +93,30 @@ func (c *EvaluationContext) evaluateIndexedArguments(arguments []*ast.Argument) 
 }
 
 func (c *EvaluationContext) arrayElementCell(name string, arguments []*ast.Argument) (*variable, error) {
-	if len(arguments) != 1 {
-		return nil, fmt.Errorf("%w: current array runtime supports one-dimensional indexed ByRef arguments", ErrUnsupportedArgument)
-	}
-	indexValues, err := c.evaluateIndexedArguments(arguments)
+	indices, err := c.evaluateArrayArguments(arguments)
 	if err != nil {
 		return nil, err
-	}
-	converted, err := runtime.Convert(indexValues[0], runtime.LongKind)
-	if err != nil {
-		return nil, err
-	}
-	index64, err := converted.Int64()
-	if err != nil {
-		return nil, err
-	}
-	if index64 < 0 || int64(int(index64)) != index64 {
-		return nil, fmt.Errorf("%w: invalid array index", ErrInvalidAssignment)
 	}
 	base, err := c.Variables.findVariable(name)
 	if err != nil {
 		return nil, err
 	}
-	index := int(index64)
+	copied := append([]int64(nil), indices...)
 	return &variable{
 		name: name,
 		readValue: func() (runtime.Variant, error) {
-			value, err := base.currentValue()
+			array, err := base.currentValue()
 			if err != nil {
 				return runtime.Variant{}, err
 			}
-			return value.Element(index)
+			return array.ArrayAt(copied)
 		},
 		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
 			array, err := base.currentValue()
 			if err != nil {
 				return err
 			}
-			if err := array.SetElement(index, value); err != nil {
+			if err := array.SetArrayAt(copied, value); err != nil {
 				return err
 			}
 			return base.assignValue(array, ast.LetAssignment)
