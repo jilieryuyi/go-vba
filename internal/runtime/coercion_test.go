@@ -145,3 +145,33 @@ func TestConvertOverflowUsesVBAErrorNumber(t *testing.T) {
 		t.Fatal("expected NaN Boolean conversion failure")
 	}
 }
+
+func TestNamedConversionEntryPoints(t *testing.T) {
+	cases := []struct {
+		name string
+		fn   func(Variant) (Variant, error)
+		kind Kind
+	}{
+		{"CBool", CBool, BooleanKind},
+		{"CByte", CByte, ByteKind},
+		{"CInt", CInt, IntegerKind},
+		{"CLng", CLng, LongKind},
+		{"CLngLng", CLngLng, LongLongKind},
+		{"CLngPtr", CLngPtr, LongPtrKind},
+		{"CSng", CSng, SingleKind},
+		{"CDbl", CDbl, DoubleKind},
+		{"CCur", CCur, CurrencyKind},
+		{"CDec", CDec, DecimalKind},
+		{"CStr", CStr, StringKind},
+	}
+	for _, tc := range cases {
+		got, err := tc.fn(Long(1))
+		if err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+			continue
+		}
+		if got.Kind() != tc.kind {
+			t.Errorf("%s returned %s, want %s", tc.name, got.Kind(), tc.kind)
+		}
+	}
+}
