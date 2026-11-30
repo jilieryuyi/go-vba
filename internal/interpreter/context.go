@@ -532,6 +532,22 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 	return nil
 }
 
+// ResetAllModuleStaticLocals discards procedure Static storage for every
+// registered standard module. Class-instance Static storage and module-level
+// variables are intentionally outside this operation.
+func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
+	if c == nil {
+		return ErrUnknownProcedure
+	}
+	if c.executeDepth > 0 || c.callDepth > 0 {
+		return ErrResetDuringExecution
+	}
+	for _, moduleState := range c.modules {
+		moduleState.staticLocals = make(map[string]*Environment)
+	}
+	return nil
+}
+
 // ExecuteModule executes a statement list in the registered module's variable
 // environment and Option settings, restoring the caller's context afterwards.
 func (c *EvaluationContext) ExecuteModule(moduleName string, statements []ast.Statement) error {
