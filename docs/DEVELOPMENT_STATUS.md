@@ -652,3 +652,17 @@
 - 限制：尚未实现 VBA 完整 subtype promotion matrix、`+` 的字符串/日期歧义规则、完整 Decimal/Currency 运算边界、幂运算所有边界、比较运算及解析器求值器接入；当前行为属于明确的首版子集。
 - 验证：代码与测试最终提交 `d5c5588ecf3ca1d7939fc59437c112c93088afed` 对应 Actions run `46341578425` 已通过 gofmt、`go test ./...`、`go vet ./...`。此前失败均由 gofmt 检查发现新文件格式问题，已修正并重新验证。
 - 下一步：实现比较运算及 Null 比较语义，随后抽取统一 BinaryOperator dispatcher 供 evaluator 调用。
+
+
+### 2026-11-30 — P3-R02 Variant 比较运算与 Binary Dispatcher 首批实现
+
+- 新增 `internal/runtime/comparison.go`：定义 `ComparisonOperator`、`CompareMode`、`CompareValues`，覆盖 Equal/NotEqual/Less/LessEqual/Greater/GreaterEqual。
+- 数值标量按数值进行跨 Variant 子类型比较；Boolean 沿用 VBA -1/0 表示，Empty 在当前数值路径按 0 参与比较。
+- 两个 String 按字典序比较；Binary 模式区分大小写，Text 模式当前使用 Unicode `strings.ToLower`，不等同于系统区域设置排序。
+- 两个 Date 按 civil date/time 比较；Date 与数值比较时使用 OLE Automation serial。
+- Null 传播为 Null，Error 保留错误码传播，Nothing 返回错误 91；Array/UDT/Object 暂不支持比较。
+- 新增 `EvalBinary` 与 `BinaryOperator`，统一分派已实现的算术、连接和关系运算；逻辑运算符及 Is 尚未纳入。
+- 新增 `internal/runtime/comparison_test.go`，覆盖跨子类型数值比较、Boolean/Empty、Currency/Decimal、字符串比较模式、Date 比较、特殊值传播和 dispatcher。
+- 验证：代码与测试提交 `20683040c163556fe50b03fa3f11b79828170578` 对应 Actions run `46341960535` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 已知限制：尚未将 Option Compare 配置传入执行上下文；Text 比较不具备 locale-aware collation；混合字符串/数值/日期比较只走当前显式数值解析子集；未实现完整 VBA 比较转换矩阵、对象身份、数组/UDT 比较和参考环境差分验证。
+- 下一步：为 BinaryOperator 补充逻辑运算符和对象 Is 比较语义，再与 AST evaluator 对接；在接入前先核对现有 AST operator 表达方式，避免重复定义或转换丢失。
