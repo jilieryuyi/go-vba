@@ -640,14 +640,14 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			}
 			object, err := receiver.Object()
 			if err != nil {
-				return runtime.Variant{}, fmt.Errorf("%w: %s receiver is not an object", runtime.ErrObjectRequired, member.Name)
+				return runtime.Variant{}, fmt.Errorf("%w: %w: %s receiver is not an object", ErrUnsupportedMember, runtime.ErrObjectRequired, member.Name)
 			}
 			if instance, ok := object.(*classInstance); ok {
 				return instance.invokeCall(member.Name, call, c)
 			}
 			invoker, ok := object.(runtime.MemberInvoker)
 			if !ok {
-				return runtime.Variant{}, fmt.Errorf("%w: host object does not support method %s", runtime.ErrObjectDoesNotSupportMember, member.Name)
+				return runtime.Variant{}, fmt.Errorf("%w: %w: host object does not support method %s", ErrUnsupportedMember, runtime.ErrObjectDoesNotSupportMember, member.Name)
 			}
 			arguments := make([]runtime.Variant, len(call.Arguments))
 			for i, argument := range call.Arguments {
