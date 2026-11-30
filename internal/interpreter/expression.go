@@ -49,6 +49,15 @@ func evaluateExpression(expression ast.Expression, resolve Resolver, options sem
 		return evaluateLiteral(node.Token)
 	case *ast.MissingExpression:
 		return runtime.Missing(), nil
+	case *ast.NewExpression:
+		if resolve == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: New %s requires an evaluation context", ErrUnsupportedExpression, node.TypeName)
+		}
+		value, err := resolve("__new_class__:" + node.TypeName)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		return value, nil
 	case *ast.IdentifierExpression:
 		if resolve == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownIdentifier, node.Name)
