@@ -381,6 +381,10 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 		assigned[position] = true
 	}
 
+	if paramArrayIndex >= 0 {
+		arguments[paramArrayIndex].value = runtime.Array(paramArrayValues)
+		assigned[paramArrayIndex] = true
+	}
 	for i, parameter := range parameters {
 		if assigned[i] {
 			continue
