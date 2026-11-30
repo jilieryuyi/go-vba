@@ -158,3 +158,11 @@
 
 - [x] Parser 接受 `On Error GoTo label` 并产出标签模式 AST（运行时调度仍待实现）。
 - [ ] 在语句列表执行器建立标签索引，支持错误转移、handler-active 防重入及 Resume 状态恢复；随后实现 Err 对象。
+
+
+### P4-05 标签跳转与错误处理执行首版
+
+- [x] 在单个语句列表中建立大小写不敏感标签索引，并实现 GoTo 跳转。
+- [x] 实现 On Error GoTo label 的错误转移、handler-active 防重入和 Resume Next 的后续语句恢复。
+- [ ] 扩展跳转作用域至嵌套块和过程执行帧；实现 Resume 原语句重试、Resume label、数字行号标签及 Err 对象。
+- **验收边界：** 未完成完整过程调用栈与 VBA 错误状态隔离前，不宣称完整错误处理兼容。
