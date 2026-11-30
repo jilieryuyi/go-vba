@@ -137,39 +137,39 @@ func TestQualifiedModulePublicMembersAndArrays(t *testing.T) {
 		Name: "QualifiedData",
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{
-				Access: ast.PublicAccess,
+				Access:    ast.PublicAccess,
 				Variables: []*ast.VariableDeclarator{
 					{Name: "Counter", Type: longType},
 					{Name: "Items", Type: longType, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("1"), Upper: parseExpressionForContext("2")}}},
 				},
 			},
 			&ast.VariableDeclaration{
-				Access: ast.PrivateAccess,
+				Access:    ast.PrivateAccess,
 				Variables: []*ast.VariableDeclarator{{Name: "Secret", Type: longType}},
 			},
 			&ast.ConstantDeclaration{
 				Access: ast.PublicAccess,
-				Name: "Limit",
-				Type: longType,
-				Value: parseExpressionForContext("99"),
+				Name:   "Limit",
+				Type:   longType,
+				Value:  parseExpressionForContext("99"),
 			},
 			&ast.ConstantDeclaration{
 				Access: ast.PrivateAccess,
-				Name: "PrivateLimit",
-				Type: longType,
-				Value: parseExpressionForContext("17"),
+				Name:   "PrivateLimit",
+				Type:   longType,
+				Value:  parseExpressionForContext("17"),
 			},
 			&ast.ProcedureDeclaration{
-				Kind: ast.FunctionProcedure,
-				Name: "ReadSecret",
+				Kind:       ast.FunctionProcedure,
+				Name:       "ReadSecret",
 				ReturnType: longType,
-				Body: parseStatementsForContext("ReadSecret = Secret + PrivateLimit"),
+				Body:       parseStatementsForContext("ReadSecret = Secret + PrivateLimit"),
 			},
 			&ast.ProcedureDeclaration{
-				Kind: ast.SubProcedure,
-				Name: "ChangeSecret",
+				Kind:       ast.SubProcedure,
+				Name:       "ChangeSecret",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("Secret = value"),
+				Body:       parseStatementsForContext("Secret = value"),
 			},
 		},
 	}
@@ -238,10 +238,10 @@ func TestQualifiedModulePublicVariableCanBePassedByRef(t *testing.T) {
 		Name: "RefService",
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
-				Kind: ast.SubProcedure,
-				Name: "Increment",
+				Kind:       ast.SubProcedure,
+				Name:       "Increment",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByRef}},
-				Body: parseStatementsForContext("value = value + 1"),
+				Body:       parseStatementsForContext("value = value + 1"),
 			},
 		},
 	}
