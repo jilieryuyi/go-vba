@@ -121,7 +121,6 @@ func TestClassMethodArgumentFailuresMapToVBAErrors(t *testing.T) {
 	}
 }
 
-
 func TestClassPropertyLetOptionalIndexDefaultsBeforeValue(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
