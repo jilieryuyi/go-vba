@@ -441,7 +441,6 @@ func TestUnparenthesizedSubCallsExecuteAndForwardByRef(t *testing.T) {
 	}
 }
 
-
 func TestStaticLocalVariablePersistsAcrossProcedureCalls(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
@@ -455,7 +454,7 @@ func TestStaticLocalVariablePersistsAcrossProcedureCalls(t *testing.T) {
 				"Dim count As Long\ncount = count + 1\nNextStaticProcedure = count"),
 		},
 	}
-	module.Declarations[3].(*ast.ProcedureDeclaration).IsStatic = true
+	module.Declarations[2].(*ast.ProcedureDeclaration).IsStatic = true
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
