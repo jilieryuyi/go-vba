@@ -13,8 +13,8 @@ import (
 )
 
 var (
- ErrUnsupportedStatement = errors.New("unsupported VBA statement")
- ErrInvalidForStep = errors.New("VBA For loop step cannot be zero")
+	ErrUnsupportedStatement = errors.New("unsupported VBA statement")
+	ErrInvalidForStep       = errors.New("VBA For loop step cannot be zero")
 )
 
 type controlFlowSignal struct {
@@ -237,7 +237,6 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return fmt.Errorf("%w: %T", ErrUnsupportedStatement, statement)
 	}
 }
-
 
 func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
 	if statement == nil || statement.From == nil || statement.To == nil {
