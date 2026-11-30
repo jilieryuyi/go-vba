@@ -89,7 +89,11 @@ func Decimal(v *big.Rat) (Variant, error) {
 	if v == nil {
 		return Variant{}, ErrNilDecimal
 	}
-	return Variant{kind: DecimalKind, decimal: new(big.Rat).Set(v)}, nil
+	normalized, err := normalizeDecimal(v)
+	if err != nil {
+		return Variant{}, err
+	}
+	return Variant{kind: DecimalKind, decimal: normalized}, nil
 }
 
 func Date(v time.Time) Variant { return Variant{kind: DateKind, date: v} }
