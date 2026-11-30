@@ -76,7 +76,9 @@ func (o *errObject) LetMember(name string, value runtime.Variant) error {
 		return err
 	case "helpcontext":
 		converted, err := runtime.CLng(value)
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		n, err := converted.Int64()
 		if err != nil { return err }
 		o.state.helpContext = int32(n)
@@ -154,7 +156,9 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 		}
 		if len(arguments) > 4 && arguments[4].Kind() != runtime.MissingKind && arguments[4].Kind() != runtime.EmptyKind {
 			converted, convertErr := runtime.CLng(arguments[4])
-			if convertErr != nil { return runtime.Variant{}, convertErr }
+			if convertErr != nil {
+				return runtime.Variant{}, convertErr
+			}
 			value, valueErr := converted.Int64()
 			if valueErr != nil {
 				return runtime.Variant{}, valueErr
