@@ -1312,3 +1312,12 @@
 - 同一测试验证 Optional 索引参数默认值绑定、对象赋值值落在最后一个 Value 形参，以及对象引用身份未被值化或替换。
 - Property Let 与 Property Set 现在均有独立的命名参数/ByRef 索引绑定回归；二者共用 AST 参数绑定器。
 - 本次提交的 CI 结果待 Actions 完成后补记；默认成员赋值委派、ByRef 最终 Value 参数及宿主对象命名索引参数仍列为后续工作。
+
+
+### 2026-12-01 — P4-15 Property Set 与默认成员赋值参数保真
+
+- 补齐索引 Property Set 专项测试：命名参数可乱序绑定，Optional 索引参数使用默认值，ByRef 索引参数修改后写回调用方，最后一个参数仍绑定对象 Value；并验证对象引用身份保持。
+- 修复默认成员索引赋值路径：`box(column:=4, row:=rowIndex) = 9` 不再先将 AST 参数压平成 Variant，而是直接复用 `assignPropertyWithArguments`，因此命名参数与 ByRef 左值信息不会丢失。
+- 新增默认成员执行级回归，覆盖 `VB_UserMemId = 0`、命名索引参数、ByRef 写回和属性结果。
+- GitHub Actions run `46538339615`（commit `0df4cca`）：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 边界：本次仅打通类实例默认成员的索引赋值参数委派；默认成员调用端的命名参数/ByRef 语义、对象返回 Getter 自动委派、宿主对象默认成员协议仍需继续实现。
