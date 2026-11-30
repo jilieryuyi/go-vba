@@ -54,8 +54,8 @@ func TestSubCallUsesIsolatedFrameAndCanUpdateModuleBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	total, _ := ctx.Variables.Get("total")
-	if got, _ := total.Int64(); got != 5 {
-		t.Fatalf("module total = %d, want 5", got)
+	if got, _ := total.Float64(); got != 5 {
+		t.Fatalf("module total = %v, want 5", got)
 	}
 	if _, err := ctx.Variables.Get("localOnly"); !errors.Is(err, ErrUnknownVariable) {
 		t.Fatalf("procedure local leaked into module scope: %v", err)
