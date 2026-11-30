@@ -244,8 +244,9 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 }
 
 type procedureArgument struct {
-	value runtime.Variant
-	cell  *variable
+	value   runtime.Variant
+	cell    *variable
+	missing bool
 }
 
 func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Variant, error) {
@@ -255,6 +256,16 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 	identifier, ok := call.Callee.(*ast.IdentifierExpression)
 	if !ok || identifier == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: procedure target %T", ErrUnsupportedExpression, call.Callee)
+	}
+	if strings.EqualFold(identifier.Name, "IsMissing") {
+		if len(call.Arguments) != 1 || call.Arguments[0] == nil || call.Arguments[0].Value == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: IsMissing expects exactly one argument", ErrUnsupportedArgument)
+		}
+		value, err := c.Evaluate(call.Arguments[0].Value)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		return runtime.Boolean(value.Kind() == runtime.MissingKind), nil
 	}
 	procedure, exists := c.procedures[normalizeIdentifier(identifier.Name)]
 	if !exists {
@@ -268,6 +279,9 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 	for _, parameter := range parameters {
 		if parameter == nil || parameter.ParamArray {
 			return runtime.Variant{}, fmt.Errorf("%w: ParamArray is not supported", ErrUnsupportedArgument)
+		}
+		if parameter.Optional && parameter.Default == nil && !isVariantParameter(parameter) {
+			return runtime.Variant{}, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
 		}
 		if !parameter.Optional {
 			required++
@@ -315,6 +329,14 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 		if parameter == nil || parameter.ParamArray {
 			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, position+1, procedure.Name)
 		}
+		if _, omitted := argument.Value.(*ast.MissingExpression); omitted {
+			if !parameter.Optional || !isVariantParameter(parameter) {
+				return runtime.Variant{}, fmt.Errorf("%w: omitted argument %s must be an Optional Variant", ErrUnsupportedArgument, parameter.Name)
+			}
+			arguments[position] = procedureArgument{value: runtime.Missing(), missing: true}
+			assigned[position] = true
+			continue
+		}
 		if parameter.Passing == ast.ByRef {
 			target, ok := argument.Value.(*ast.IdentifierExpression)
 			if !ok || target == nil {
@@ -346,8 +368,18 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
 		}
-		if !parameter.Optional || parameter.Default == nil || parameter.Passing == ast.ByRef {
-			return runtime.Variant{}, fmt.Errorf("%w: omitted parameter %s has no supported default", ErrUnsupportedArgument, parameter.Name)
+		if !parameter.Optional {
+			return runtime.Variant{}, fmt.Errorf("%w: omitted required parameter %s", ErrUnsupportedArgument, parameter.Name)
+		}
+		if parameter.Default == nil {
+			if !isVariantParameter(parameter) {
+				return runtime.Variant{}, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
+			}
+			arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
+			continue
+		}
+		if parameter.Passing == ast.ByRef {
+			return runtime.Variant{}, fmt.Errorf("%w: omitted Optional ByRef parameter %s with a default is not supported", ErrUnsupportedArgument, parameter.Name)
 		}
 		value, err := c.Evaluate(parameter.Default)
 		if err != nil {
@@ -356,6 +388,13 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 		arguments[i].value = value
 	}
 	return c.invokeProcedure(identifier.Name, arguments)
+}
+
+func isVariantParameter(parameter *ast.Parameter) bool {
+	if parameter == nil || parameter.Type == nil || parameter.Type.IsVariant {
+		return true
+	}
+	return strings.EqualFold(parameter.Type.Name, "Variant")
 }
 
 func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureArgument) (runtime.Variant, error) {
@@ -376,6 +415,12 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 		}
 		argument := arguments[i]
 		if parameter.Passing == ast.ByRef {
+			if argument.missing {
+				if err := frame.Declare(parameter.Name, runtime.Missing(), false); err != nil {
+					return runtime.Variant{}, err
+				}
+				continue
+			}
 			if argument.cell == nil {
 				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires a variable argument", ErrUnsupportedArgument, parameter.Name)
 			}
