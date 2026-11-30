@@ -233,6 +233,8 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executeFor(node)
 	case *ast.DoStatement:
 		return c.executeDo(node)
+	case *ast.WhileStatement:
+		return c.executeWhile(node)
 	case *ast.ExitStatement:
 		return &controlFlowSignal{target: node.Target}
 	default:
@@ -385,6 +387,25 @@ func (c *EvaluationContext) evaluateLoopCondition(expression ast.Expression) (bo
 		return false, err
 	}
 	return value.Bool()
+}
+
+
+func (c *EvaluationContext) executeWhile(statement *ast.WhileStatement) error {
+	if statement == nil || statement.Condition == nil {
+		return ErrUnsupportedStatement
+	}
+	for {
+		matched, err := c.evaluateLoopCondition(statement.Condition)
+		if err != nil {
+			return err
+		}
+		if !matched {
+			return nil
+		}
+		if err := c.Execute(statement.Body); err != nil {
+			return err
+		}
+	}
 }
 
 func (c *EvaluationContext) executeSelect(statement *ast.SelectStatement) error {

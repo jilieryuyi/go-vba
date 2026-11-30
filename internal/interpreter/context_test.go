@@ -668,3 +668,74 @@ func TestDoLoopPropagatesConditionAndBodyErrors(t *testing.T) {
 		t.Fatalf("body error = %v", err)
 	}
 }
+
+
+func TestWhileWendExecutesUntilConditionIsFalse(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("i", runtime.Long(0))
+	source := "While i < 4\n i = i + 1\nWend"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("i")
+	value, _ := got.Float64()
+	if value != 4 {
+		t.Fatalf("i = %v, want 4", value)
+	}
+}
+
+func TestWhileWendSkipsBodyWhenConditionIsFalse(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("i", runtime.Long(0))
+	if err := ctx.Execute(parseStatementsForContext("While False\n i = i + 1\nWend")); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("i")
+	value, _ := got.Float64()
+	if value != 0 {
+		t.Fatalf("i = %v, want 0", value)
+	}
+}
+
+func TestWhileWendSupportsNestedLoops(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("outer", runtime.Long(0))
+	_ = ctx.DeclareVariable("inner", runtime.Long(0))
+	_ = ctx.DeclareVariable("total", runtime.Long(0))
+	source := "While outer < 2\n outer = outer + 1\n inner = 0\n While inner < 3\n  inner = inner + 1\n  total = total + 1\n Wend\nWend"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("total")
+	value, _ := got.Float64()
+	if value != 6 {
+		t.Fatalf("total = %v, want 6", value)
+	}
+}
+
+func TestWhileWendPropagatesConditionAndBodyErrors(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.Execute(parseStatementsForContext("While missing\nWend")); !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("condition error = %v", err)
+	}
+	ctx = NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("ready", runtime.Boolean(true))
+	if err := ctx.Execute(parseStatementsForContext("While ready\n value = missing\nWend")); !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("body error = %v", err)
+	}
+}
+
+func TestWhileWendDoesNotConsumeOtherLoopExitSignals(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("i", runtime.Long(0))
+	_ = ctx.DeclareVariable("j", runtime.Long(0))
+	source := "For i = 1 To 2\n While True\n  j = j + 1\n  Exit For\n Wend\nNext i"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("j")
+	value, _ := got.Float64()
+	if value != 1 {
+		t.Fatalf("j = %v, want 1 (Exit For must pass through While)", value)
+	}
+}
