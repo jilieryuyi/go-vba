@@ -362,3 +362,55 @@ func TestOptionalTypedParameterRequiresDefault(t *testing.T) {
 		t.Fatalf("typed Optional without default error = %v, want ErrUnsupportedArgument", err)
 	}
 }
+
+func TestParamArrayPacksZeroAndMultipleArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("Collect", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, nil, "Collect = items"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		expression string
+		want       []runtime.Kind
+	}{
+		{"Collect()", []runtime.Kind{}},
+		{"Collect(1, \"two\", True)", []runtime.Kind{runtime.LongKind, runtime.StringKind, runtime.BooleanKind}},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Fatalf("%s: %v", test.expression, err)
+		}
+		elements, err := value.Elements()
+		if err != nil {
+			t.Fatalf("%s: result kind = %s, want Array: %v", test.expression, value.Kind(), err)
+		}
+		if len(elements) != len(test.want) {
+			t.Fatalf("%s: got %d elements, want %d", test.expression, len(elements), len(test.want))
+		}
+		for i, element := range elements {
+			if element.Kind() != test.want[i] {
+				t.Fatalf("%s: element %d kind = %s, want %s", test.expression, i, element.Kind(), test.want[i])
+			}
+		}
+	}
+}
+
+func TestParamArrayMustBeFinalVariantByValParameter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("InvalidParamArray", ast.SubProcedure, []*ast.Parameter{
+			{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "later", Passing: ast.ByVal},
+		}, nil, ""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("InvalidParamArray()")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("non-final ParamArray error = %v, want ErrUnsupportedArgument", err)
+	}
+}
