@@ -1246,14 +1246,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 				if !isClass || instance.class.defaultMember == "" {
 					return fmt.Errorf("%w: %s has no default indexed member", ErrUnsupportedMember, identifier.Name)
 				}
-				arguments, argsErr := c.evaluateIndexedArguments(target.Arguments)
-				if argsErr != nil {
-					return argsErr
-				}
-				if node.Kind == ast.SetAssignment {
-					return instance.SetMemberWithArguments(instance.class.defaultMember, arguments, value)
-				}
-				return instance.LetMemberWithArguments(instance.class.defaultMember, arguments, value)
+				return instance.assignPropertyWithArguments(instance.class.defaultMember, target.Arguments, value, node.Kind, c)
 			}
 			if member == nil || member.Receiver == nil {
 				return fmt.Errorf("%w: indexed assignment target %T", ErrInvalidAssignment, target.Callee)
