@@ -99,15 +99,15 @@ func conversionError(number int, description string, cause error) error {
 }
 
 var (
-	ErrTypeMismatch   = errors.New("type mismatch")
-	ErrOverflow       = errors.New("overflow")
-	ErrInvalidUseNull = errors.New("invalid use of Null")
-	ErrObjectNotSet   = errors.New("object variable or With block variable not set")
-	ErrDivisionByZero = errors.New("division by zero")
-	ErrObjectRequired = errors.New("object required")
+	ErrTypeMismatch               = errors.New("type mismatch")
+	ErrOverflow                   = errors.New("overflow")
+	ErrInvalidUseNull             = errors.New("invalid use of Null")
+	ErrObjectNotSet               = errors.New("object variable or With block variable not set")
+	ErrDivisionByZero             = errors.New("division by zero")
+	ErrObjectRequired             = errors.New("object required")
 	ErrObjectDoesNotSupportMember = errors.New("object does not support this property or method")
-	ErrArgumentNotOptional = errors.New("argument not optional")
-	ErrWrongNumberOfArguments = errors.New("wrong number of arguments")
+	ErrArgumentNotOptional        = errors.New("argument not optional")
+	ErrWrongNumberOfArguments     = errors.New("wrong number of arguments")
 )
 
 // Convert performs an explicit, deterministic subset of VBA Variant coercion.
