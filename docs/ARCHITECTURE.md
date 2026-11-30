@@ -338,3 +338,14 @@ findVisibleVariable 将 Public/Global 模块成员的无限定查找集中在 In
 数组字段元素可通过 `resolveLValue` 建立 ByRef proxy。proxy 绑定数组字段的稳定 Environment variable cell；写入时读取当前数组 Variant、按索引更新元素，再将数组值写回原字段单元。因此即使调用过程中数组被重新分配，ByRef 写回仍作用于字段当前持有的数组，而不是某次读取的副本。
 
 当前边界：ReDim/Erase Parser 目标仍是简单标识符，外部调用方不能直接写 `ReDim obj.ArrayField(...)` 或 `Erase obj.ArrayField`；应通过类方法管理字段数组。类字段数组的整数组赋值/复制语义、默认属性/Property 与数组字段重名冲突、SAFEARRAY/Office Range 数组适配、完整 VBA Array/IsArray/Filter 等数组内置函数及完整 Preserve 兼容性仍待实现。WithEvents 字段仍禁止数组声明。
+
+
+## 37. Procedure Static 局部存储
+
+每次过程调用仍创建独立的参数/返回值调用帧；Static 局部变量则放在一个持久 Environment 中，并作为该调用帧的父环境。这样 ByVal/ByRef 参数和 Function 结果不会意外跨调用残留，而 Static 变量可以通过普通词法查找访问。
+
+对于普通过程，只有 `Static` 声明的变量被放入持久环境；普通 `Dim` 声明仍进入本次调用帧。对于 `Static Sub` / `Static Function`，该过程体中的 `Dim` 和 `Static` 变量都会写入持久环境。持久环境中的变量在重复执行声明语句时不会重新初始化；Static 数组因此可以保留其分配状态和元素内容。
+
+存储归属由过程声明决定：标准模块过程的 Static Environment 保存在对应 moduleRuntime；Class Module 实例方法的 Static Environment 保存在该 classInstance；未绑定模块的宿主过程以 EvaluationContext 为生命周期边界。不同模块/类实例的同名过程不会共享 Static 数据。调用进入和退出时，EvaluationContext 保存/恢复当前 Static Environment 与 Static Procedure 标志，确保递归和嵌套调用采用正确的持久存储。
+
+该实现覆盖 VBA Static 变量与 Static Sub/Function 的基础存储生命周期。尚未实现模块 Reset 后重置 Static 的显式 API、`Static x As New Class` 首次引用自动实例化、全部 UDT/固定长度字符串初始化规则、完整 Static Property accessor 行为和宿主执行会话销毁策略。Microsoft Learn 对应参考：[Static statement (VBA)](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/static-statement) 与 [Understanding the lifetime of variables (VBA)](https://learn.microsoft.com/en-us/office/vba/language/concepts/getting-started/understanding-the-lifetime-of-variables)。

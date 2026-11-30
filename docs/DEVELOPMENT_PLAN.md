@@ -71,7 +71,7 @@
 - [ ] P3-02 区分 Empty、Null、Nothing、Error 和普通值（首批显式转换边界已实现：Empty 的零值转换、Null 错误 94、Nothing 错误 91、Error 当前映射错误 13；完整表达式传播语义仍待实现）
 - [ ] P3-03 实现数值、字符串、布尔值及日期等转换规则（初始 Convert 原语已支持数值/字符串/布尔值部分转换、整数中点舍入到偶数、Currency 缩放与边界检查、Decimal 精确输入；已新增 OLE Automation Date 序列双向转换与 CDate 初始入口（支持数值、Empty 和严格 ISO 日期/时间子集，负数序列、毫秒精度及 civil-time 时区策略有测试）；区域设置、日期字符串格式化和完整 VBA 转换边界仍未实现；已暴露 CBool/CByte/CInt/CLng/CLngLng/CLngPtr/CSng/CDbl/CCur/CDec/CStr 初始入口）
 - [ ] P3-04 评估并实现 Currency、Decimal、Date 等专用表示（Decimal 初始数值 envelope 已实现：96-bit 最大系数、scale 28、midpoint-to-even 舍入和溢出测试；VBA 差分验证及算术运算仍待完成）
-- [ ] P3-05 实现变量声明、常量、默认值和类型约束（已接入局部标量 Dim/Const、模块级变量/常量独立环境、基础类型默认值及赋值转换；同一 EvaluationContext 内支持 Public/Global 模块变量和常量的唯一名称无限定解析、重名歧义检查及 Private 边界；跨 Project 导出、UDT/Enum/Class 类型、Static 生命周期和完整类型语义待实现）
+- [ ] P3-05 实现变量声明、常量、默认值和类型约束（已接入局部标量 Dim/Const、模块级变量/常量独立环境、基础类型默认值及赋值转换；同一 EvaluationContext 内支持 Public/Global 模块变量和常量的唯一名称无限定解析、重名歧义检查及 Private 边界；已实现过程级 Static 局部变量和 Static Sub/Function 的局部变量持久化（模块过程按 moduleRuntime、类方法按类实例保存）；跨 Project 导出、UDT/Enum/Class 类型和完整类型语义仍待实现）
 - [ ] P3-06 实现 ByRef/ByVal、可选参数和参数默认值
 - [ ] P3-07 实现数组维度、上下界、动态数组及 ReDim/Preserve（已实现过程局部与模块级固定/动态数组、多维上下界、ReDim、受限 ReDim Preserve、Erase、Array/LBound/UBound 和元素类型/Let/Set 语义；完整 VBA 数组函数、SAFEARRAY/宿主数组互操作仍待实现；类字段数组已支持实例隔离、固定/动态、多维、类内 ReDim/Erase 和 Public 索引访问/ByRef 回写）
 **验收：** 值和转换规则有边界测试；ByRef 修改行为可验证；数组上下界及维度语义有测试。
@@ -82,7 +82,7 @@
 - [ ] P4-03 实现 If、Select Case、循环及过程退出语句（块级 If/ElseIf/Else、Select Case、For...Next、Do...Loop、While...Wend 已接入执行首版；For Each 已支持 Variant 一维数组迭代及 Exit For，Collection/宿主枚举器、多维数组和过程级退出待实现）
 - [ ] P4-04 实现 On Error、Resume、Resume Next 和错误传播（已实现 On Error Resume Next 与 On Error GoTo 0 的语句级首版；On Error GoTo label、Resume 处理程序跳转/重执行位置及过程级隔离待实现）
 - [ ] P4-05 实现 Err 对象及错误编号、描述和清除行为
-- [ ] P4-06 实现递归、调用栈和过程级状态隔离（已建立父子 Environment 并接入过程调用帧；递归与局部遮蔽有测试，调用深度限制为 256；错误处理状态在调用期间隔离后恢复；模块过程注册采用预检后原子提交，并覆盖重复名称与冲突回滚测试；ByRef、Static 生命周期、完整错误恢复和调用栈诊断仍待实现）
+- [ ] P4-06 实现递归、调用栈和过程级状态隔离（已建立父子 Environment 并接入过程调用帧；递归与局部遮蔽有测试，调用深度限制为 256；错误处理状态在调用期间隔离后恢复；模块过程注册采用预检后原子提交，并覆盖重复名称与冲突回滚测试；Static 局部变量按模块/类实例持久化已有测试；完整错误恢复和调用栈诊断仍待实现）
 **验收：** 控制流和错误处理覆盖正常、异常及嵌套场景。
 
 ### P5 — 类、对象与 VBA 对象语义
