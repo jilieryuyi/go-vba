@@ -554,3 +554,17 @@
 - 验证：提交 `d84029e26eb61112b0e5cb70bcdf1177045f5785` 对应 Actions run `46334899843` 已通过 gofmt、`go test ./...`、`go vet ./...`。
 - 当前限制：歧义判断依赖已加载项目导出视图；未加载 Type Library 不参与符号冲突分析。成员类别和引用优先级仍需更完整的 VBA 参考行为用例验证。
 - 下一步：扩展引用项目导出类别与声明约束测试，随后进入 Type Reference/UDT/Enum 类型解析和 Variant 值系统。
+
+
+### 2026-11-30 — P3-00 类型引用解析第一阶段
+
+- 目标：在 Variant 值系统和表达式类型推导之前，先建立独立的声明类型名称解析；本任务只产生静态类型元数据，不创建运行时值，也不实现 Office 对象。
+- 新增 `internal/semantic/types.go`：定义 `TypeKind`、`ResolvedType` 和 `ProjectScopes.ResolveTypeReference`。
+- 当前类别：Intrinsic、Variant、Object、Enum、UserDefined、ClassInstance。覆盖 Long/String/Date 等基础类型、Variant、Object、Collection/ErrObject，以及项目内 Enum、UDT 和类模块名称。
+- 可见性：同模块可解析本模块私有 Enum/UDT；其他模块只能解析 Public/Global 类型；加载项目引用的 Public Enum/UDT 可通过模块导入作用域解析。相同名称的公开类型冲突返回 `ErrAmbiguousType`；可见名称不是类型时返回 `ErrInvalidTypeTarget`；不可见或不存在的类型返回 `ErrUnknownType`。
+- 新增 `internal/semantic/type_diagnostics.go`：项目分析对模块声明和过程内局部声明的类型引用执行检查。SEM014 表示未知类型，SEM015 表示目标名称不是类型，SEM016 表示类型名称歧义；类型引用诊断不依赖 Option Explicit，避免把编译期类型错误误当作隐式变量问题。
+- 测试：覆盖 intrinsic/Variant/Object、Enum/UDT/Class、Private/Public 可见性、同名类型歧义、非类型名称、未知类型、项目级未知类型源码范围，以及跨项目引用的 Enum/UDT。
+- CI：最新代码提交 `431dab4b839b38ef76a535dd98e49f2e15aca1d6` 对应 Actions run `46335678198` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 过程修正：早期测试暴露了类型符号实际存储在模块作用域而非项目根作用域的问题，已改为遍历模块作用域并单独处理类模块符号；另将未知类型诊断与 Option Explicit 未声明名称诊断分离。中间失败 run 未作为验收依据，最终 run 已通过。
+- 限制：类型引用目前仍为单一名称；尚不支持显式限定的 `ReferenceAlias.TypeName` AST 语法、Type Library 类型加载、类型别名/类型库版本差异、数组元素/过程签名完整兼容性检查；`Decimal` 等特殊类型规则和 VBA 平台版本差异仍需进一步核对。该阶段不代表完整类型检查已经完成。
+- 下一步：继续实现 Enum/UDT 成员和字段访问的静态解析、Property accessor 签名一致性与参数/返回类型检查；随后建立 Variant 值表示和转换规则。
