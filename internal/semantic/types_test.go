@@ -15,7 +15,7 @@ func TestResolveTypeReferenceIntrinsicAndVariantTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"Long", "String", "Date", "Decimal"} {
+	for _, name := range []string{"Long", "String", "Date", "Currency"} {
 		got, err := scopes.ResolveTypeReference("Main", &ast.TypeReference{Name: name})
 		if err != nil || got.Kind != IntrinsicType {
 			t.Errorf("%s = %#v, %v; want intrinsic", name, got, err)
