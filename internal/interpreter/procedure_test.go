@@ -414,3 +414,29 @@ func TestParamArrayMustBeFinalVariantByValParameter(t *testing.T) {
 		t.Fatalf("non-final ParamArray error = %v, want ErrUnsupportedArgument", err)
 	}
 }
+
+func TestUnparenthesizedSubCallsExecuteAndForwardByRef(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("value", runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+			{Name: "target", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
+		}, nil, "target = target + 1"),
+		procedure("Forward", ast.SubProcedure, []*ast.Parameter{
+			{Name: "item", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
+		}, nil, "Increment item"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	statements := parseStatementsForContext("Forward value\nCall Increment(value)")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("value")
+	if n, _ := got.Int64(); n != 12 {
+		t.Fatalf("value = %d, want 12", n)
+	}
+}
