@@ -181,7 +181,6 @@ func TestClassPropertyLetOptionalIndexDefaultsBeforeValue(t *testing.T) {
 	}
 }
 
-
 func TestClassPropertySetOptionalIndexDefaultsBeforeObjectValue(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
