@@ -281,13 +281,18 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
 	}
-	if o.findProcedure(name, ast.PropertyGetProcedure) != nil && !o.hasDeclaredField(name) {
+	if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) {
 		return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name)
 	}
 	if err := o.checkFieldAccess(name); err != nil {
 		return err
 	}
 	return o.fields.Assign(name, value, ast.LetAssignment)
+}
+
+func (o *classInstance) hasReadOnlyScalarProperty(name string) bool {
+	getter := o.findProcedure(name, ast.PropertyGetProcedure)
+	return getter != nil && getter.ReturnType != nil && !getter.ReturnType.IsObject
 }
 
 func (o *classInstance) hasDeclaredField(name string) bool {
