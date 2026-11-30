@@ -202,7 +202,9 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
 	}
-	if err := o.checkFieldAccess(name); err != nil { return err }
+	if err := o.checkFieldAccess(name); err != nil {
+		return err
+	}
 	return o.fields.Assign(name, value, ast.LetAssignment)
 }
 
