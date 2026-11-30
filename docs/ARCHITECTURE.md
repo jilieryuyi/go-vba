@@ -211,3 +211,12 @@ Runtime 的 Object 保持不透明，不将 Office 类型或具体宿主依赖�
 - 成员写入暂不支持带索引参数的 Property Let/Set（例如 obj.Item(1) = value）。
 - 该协议是外部 Host Object Model 的接入边界，不等同于 VBA Class Module 中 Property Get/Let/Set 过程的实例化和执行。后者仍需要类实例、字段存储、访问器签名匹配和对象生命周期模型。
 - 不提供反射式任意 Go 方法调用；宿主必须显式实现并暴露允许的成员能力。
+
+
+## 26. VBA Class Module 实例与 Property 运行时（首版）
+
+Class Module 由宿主加载器解析后，通过 EvaluationContext.RegisterClassModule 注册；`New ClassName` 通过类注册表创建独立实例。每个实例持有独立 Environment，字段默认值及声明类型按变量声明初始化。实例以不透明 runtime.Object 暴露，并实现 MemberReader、MemberInvoker、MemberLetWriter、MemberSetWriter。
+
+Property Get 在无参数成员读取时执行，并将过程名作为返回变量；Property Let 由普通成员赋值触发；Property Set 由 Set 赋值触发。类内过程执行时临时安装实例字段环境和类成员过程视图，过程帧仍使用既有调用帧机制。Property Get/Let/Set 同名访问器允许共存，但同一访问器类别重复注册会报错。
+
+当前限制：类模块需显式注册；字段数组、WithEvents、Initialize/Terminate 生命周期事件、默认成员、索引 Property Let/Set、完整访问修饰符、Optional 默认表达式和类成员完整 ByRef 语义尚未实现。类实例通过所属 EvaluationContext 执行成员过程，因此同一 EvaluationContext 不支持并发执行；并发执行需每个执行流使用独立上下文或后续引入显式执行状态隔离。
