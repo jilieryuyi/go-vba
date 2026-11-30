@@ -22,14 +22,20 @@ func TestErrRaiseExposesNumberDescriptionAndSource(t *testing.T) {
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	for name, want := range map[string]string{"number":"513", "description":"boom", "source":"unit-test"} {
+	for name, want := range map[string]string{
+		"number":      "513",
+		"description": "boom",
+		"source":      "unit-test",
+	} {
 		got, err := ctx.Variables.Get(name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		text, err := runtime.CStr(got)
-		if err != nil { t.Fatal(err) }
-		value, _ := text.StringValue()
+		textValue, err := runtime.CStr(got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		value, _ := textValue.StringValue()
 		if value != want {
 			t.Fatalf("%s = %q, want %q", name, value, want)
 		}
@@ -39,13 +45,19 @@ func TestErrRaiseExposesNumberDescriptionAndSource(t *testing.T) {
 func TestErrClearResetsStateAndErrPropertiesAreWritable(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	program := parseStatementsForContext("Err.Number = 77\nErr.Description = \"manual\"\nErr.Source = \"test\"\nErr.Clear")
-	if err := ctx.Execute(program); err != nil { t.Fatalf("Execute: %v", err) }
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
 	for _, name := range []string{"Number", "Description", "Source"} {
 		value, err := ctx.Evaluate(parseExpressionForContext(t, "Err."+name))
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		if name == "Number" {
 			n, _ := value.Int64()
-			if n != 0 { t.Fatalf("Err.Number = %d after Clear, want 0", n) }
+			if n != 0 {
+				t.Fatalf("Err.Number = %d after Clear, want 0", n)
+			}
 		} else {
 			s, _ := value.StringValue()
 			if s != "" {
@@ -58,9 +70,13 @@ func TestErrClearResetsStateAndErrPropertiesAreWritable(t *testing.T) {
 func TestErrStateIsIsolatedBetweenEvaluationContexts(t *testing.T) {
 	first := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	second := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := first.Execute(parseStatementsForContext("On Error Resume Next\nmissing = 1")); err != nil { t.Fatal(err) }
+	if err := first.Execute(parseStatementsForContext("On Error Resume Next\nmissing = 1")); err != nil {
+		t.Fatal(err)
+	}
 	value, err := second.Evaluate(parseExpressionForContext(t, "Err.Number"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	number, _ := value.Int64()
 	if number != 0 {
 		t.Fatalf("second context Err.Number = %d, want 0", number)
