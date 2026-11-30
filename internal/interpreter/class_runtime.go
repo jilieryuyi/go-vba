@@ -479,6 +479,7 @@ func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, argumen
 	ctx := o.context
 	previousVariables, previousProcedures := ctx.Variables, ctx.procedures
 	previousOptions := ctx.Options
+	previousModule := ctx.currentModule
 	previousObject := ctx.currentObject
 	merged := make(map[string]*ast.ProcedureDeclaration, len(previousProcedures)+len(o.class.procedures))
 	for key, item := range previousProcedures {
@@ -495,10 +496,12 @@ func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, argumen
 	merged[normalizeIdentifier(procedure.Name)] = procedure
 	ctx.Variables, ctx.procedures = o.fields, merged
 	ctx.Options = o.class.options
+	ctx.currentModule = nil
 	ctx.currentObject = runtime.ObjectValue(o)
 	result, err := ctx.invokeProcedure(procedure.Name, arguments)
 	ctx.Variables, ctx.procedures = previousVariables, previousProcedures
 	ctx.Options = previousOptions
+	ctx.currentModule = previousModule
 	ctx.currentObject = previousObject
 	return result, err
 }
