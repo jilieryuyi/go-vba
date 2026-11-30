@@ -23,6 +23,7 @@ type classInstance struct {
 	class        *classDefinition
 	fields       *Environment
 	initialized  bool
+	terminating  bool
 	disposed     bool
 	listeners    map[string]map[uint64]EventHandler
 	nextListener uint64
@@ -155,7 +156,7 @@ func (o *classInstance) findProcedure(name string, kinds ...ast.ProcedureKind) *
 }
 
 func (o *classInstance) ensureAlive() error {
-	if o == nil || o.disposed {
+	if o == nil || (o.disposed && !(o.terminating && o.isInternalCaller())) {
 		return ErrObjectDisposed
 	}
 	return nil
@@ -509,21 +510,28 @@ func (o *classInstance) memberCell(name string) *variable {
 // dispose runs Class_Terminate at most once. Explicit release is deterministic;
 // automatic reference-counted destruction is intentionally not implied.
 func (o *classInstance) dispose() error {
-	if o == nil || o.disposed {
+	if o == nil || o.disposed || o.terminating {
 		return nil
 	}
-	o.disposed = true
 	if !o.initialized {
+		o.disposed = true
+		o.listeners = nil
 		return nil
 	}
 	terminator := o.findProcedure("Class_Terminate", ast.SubProcedure)
 	if terminator == nil {
+		o.disposed = true
+		o.listeners = nil
 		return nil
 	}
 	if len(terminator.Parameters) != 0 {
 		return fmt.Errorf("%w: Class_Terminate must not declare parameters", ErrUnsupportedArgument)
 	}
+	o.terminating = true
 	_, err := o.invoke(terminator, nil)
+	o.terminating = false
+	o.disposed = true
+	o.listeners = nil
 	if err != nil {
 		return fmt.Errorf("Class_Terminate %s: %w", o.class.module.Name, err)
 	}
