@@ -71,3 +71,18 @@ These diagnostics cover the initial name-resolution layer only. They do not impl
 
 
 SEM015 also covers reserved value subtypes that are not valid declared types. In particular, VBA Decimal values are represented as a Variant subtype and are created through conversion (for example, CDec); `As Decimal` is not a valid declaration type.
+
+
+## SEM017 — Property accessor parameter count
+
+A Property Let/Set declaration must include a final value parameter. When a Property Get accessor exists, its index parameter count must match the setter's parameter count minus that final value parameter. When both Let and Set exist, their index parameter counts must agree.
+
+## SEM018 — Property index parameter mismatch
+
+Corresponding index parameters in Property Get/Let/Set must have compatible declared types and matching ByRef/ByVal, Optional, and ParamArray modifiers.
+
+## SEM019 — Property value type mismatch
+
+The final value parameter of Property Let/Set must have the same declared type as the Property Get return type. An omitted type is treated as Variant for this initial signature comparison.
+
+These checks are an initial signature contract, not a complete implementation of VBA property invocation, named-argument binding, or object assignment semantics.
