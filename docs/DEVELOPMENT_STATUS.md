@@ -593,3 +593,16 @@
 - 验证：最终提交 `d568d84e0f3ce67514ede8eb8077b5f349394fa0` 对应 Actions run `46336306420` 已通过 gofmt、`go test ./...`、`go vet ./...`。新增诊断使旧的 SEM010 集成测试 fixture 暴露出无效的 Let 签名，已修正 fixture 后完整 CI 通过。
 - 限制：目前只校验参数契约的基础部分；尚未覆盖命名参数、默认值表达式可赋值性、ByRef 别名行为、属性访问器的完整声明规则，以及对象引用语义下 Let/Set 的运行时差异。
 - 下一步：把 UDT 字段和 Enum 成员查询接入一般 MemberExpression 的接收者类型解析；随后开始 Variant 值表示、子类型和转换规则。
+
+
+### 2026-11-30 — P3-01 Variant 值模型首版
+
+- 目标：建立不依赖 Office 宿主的 VBA 运行时值表示，明确 Variant 子类型身份与特殊值边界。
+- 新增 `internal/runtime/variant.go`：定义 tagged `Variant` 与 `Kind`，区分 Empty、Null、Nothing、Error、Boolean、Byte、Integer、Long、LongLong、LongPtr、Single、Double、Currency、Decimal、Date、String、Object、Array 和 UserDefined。
+- 表示约束：Currency 使用 10,000 倍缩放的有符号整数；Decimal 使用标准库 `math/big.Rat` 精确承载；Date 暂存为 `time.Time`，尚未实现 OLE Automation 日期序列转换；Object 是不透明宿主引用，不引入 Office 依赖。
+- API：提供各子类型构造函数、受检访问器、Decimal/Array/UDT 防御性复制、标量同子类型比较。Array 与 UDT/对象比较暂不定义；标量比较 API 不等同于 VBA 表达式的通用等号运算。
+- 新增 `internal/runtime/variant_test.go`：覆盖特殊值区分、标量构造/访问、Decimal 精确性与复制、复合值深复制、子类型敏感比较。
+- 新增 `docs/VARIANT_RUNTIME.md`：记录表示契约、已知边界与后续转换/数组/ByRef 工作顺序。
+- 验证状态：文件已提交 main；本记录生成时尚未取得 GitHub Actions 结果，不能据此宣称 gofmt、`go test ./...` 或 `go vet ./...` 通过。
+- 已知限制：尚未实现 VBA 隐式转换、数值溢出/舍入、Decimal 精度尺度限制、OLE Automation Date 序列、区域设置、数组维度/上下界、UDT 声明布局、对象身份比较、变量存储及 ByRef。
+- 下一步：先完成 CI 验证并修复问题；随后建立显式转换结果/错误模型，优先定义 Empty、Null、Nothing、Error 的转换行为，再实现数值转换。
