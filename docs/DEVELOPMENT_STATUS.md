@@ -1180,3 +1180,14 @@
 - 验证：已推送 GitHub；提交状态查询尚未返回 CI 检查项。当前不宣称 gofmt、`go test ./...` 或 `go vet ./...` 已通过。
 - 边界：本次建立错误目录和分类原语，尚未将所有错误接入具体 Interpreter 产生点；不得据此宣称相应 VBA 错误路径已经完整实现。
 - 下一步：将这些错误原因接入具体控制流/过程执行路径；继续完成 P4-12 数组、属性及事件错误编号映射，并增加真实解释器级回归测试。
+
+
+### 2026-12-01 — P4-13 Interpreter 错误边界映射增量
+- 新增 `internal/interpreter/runtime_errors.go`：提供 `MapExecutionError`，将过程调用深度耗尽映射为 VBA 28（Out of stack space），未知 Sub/Function 映射为 VBA 35（Sub or Function not defined）。
+- 映射通过 Runtime `HostError` 边界完成，未让 Runtime 依赖 Interpreter；既有 `RuntimeError` 的编号、描述和 Source 元数据继续保留。
+- 新增 `runtime_errors_test.go`：覆盖两类 Interpreter 错误、Cause 保留、既有 RuntimeError 元数据保留及 nil 输入。
+- 新增 `docs/ERROR_MAPPING.md`，说明映射边界与调用方责任。
+- 提交：实现 `6ebdd8d4a55382b964966493186a7df1a3d446d4`；测试 `991142c7579840e484be249fd08758a3549e1689`；设计说明 `e31c2a0a9907c3476ccecd78133acb3cc893be26`。
+- 验证：当前 GitHub commit status 与关联 workflow 查询未返回检查项；本轮未执行本地 gofmt、`go test ./...` 或 `go vet ./...`，因此验证状态为待确认。
+- 边界：该函数提供 VBA-facing error conversion API，但尚未自动替换所有 Interpreter 内部错误返回点；上层在更新 Err 状态、返回宿主或对外暴露执行错误时应调用该转换。
+- 下一步：将转换统一接入语句执行错误分派和 Err 状态更新路径，并继续映射数组、属性及事件执行中的具体错误原因。
