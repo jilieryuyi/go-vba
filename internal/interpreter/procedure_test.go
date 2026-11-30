@@ -561,4 +561,19 @@ func TestStaticLocalsAreIsolatedPerModuleAndClassInstance(t *testing.T) {
 			t.Fatalf("%s = %v, want %d", call.expression, value, call.want)
 		}
 	}
+
+	firstObject, err := first.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstInstance := firstObject.(*classInstance)
+	if len(firstInstance.staticLocals) == 0 {
+		t.Fatal("class instance should retain its Static local environment before release")
+	}
+	if err := ctx.ReleaseObject(first); err != nil {
+		t.Fatal(err)
+	}
+	if len(firstInstance.staticLocals) != 0 {
+		t.Fatal("released class instance must clear Static local storage")
+	}
 }

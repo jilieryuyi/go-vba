@@ -682,6 +682,7 @@ func (o *classInstance) dispose() error {
 		o.disposed = true
 		o.detachWithEvents()
 		o.listeners = nil
+		o.staticLocals = nil
 		return nil
 	}
 	terminator := o.findProcedure("Class_Terminate", ast.SubProcedure)
@@ -689,6 +690,7 @@ func (o *classInstance) dispose() error {
 		o.disposed = true
 		o.detachWithEvents()
 		o.listeners = nil
+		o.staticLocals = nil
 		return nil
 	}
 	if len(terminator.Parameters) != 0 {
@@ -700,6 +702,7 @@ func (o *classInstance) dispose() error {
 	o.disposed = true
 	o.detachWithEvents()
 	o.listeners = nil
+	o.staticLocals = nil
 	if err != nil {
 		return fmt.Errorf("Class_Terminate %s: %w", o.class.module.Name, err)
 	}
