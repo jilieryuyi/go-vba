@@ -56,14 +56,14 @@ func (o *errObject) LetMember(name string, value runtime.Variant) error {
 		if err != nil {
 			return err
 		}
-		o.state.description, err = converted.StringValue()
+		o.state.description, err = converted.Text()
 		return err
 	case "source":
 		converted, err := runtime.CStr(value)
 		if err != nil {
 			return err
 		}
-		o.state.source, err = converted.StringValue()
+		o.state.source, err = converted.Text()
 		return err
 	default:
 		return fmt.Errorf("%w: Err.%s", ErrUnsupportedMember, name)
@@ -103,7 +103,7 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 			if convertErr != nil {
 				return runtime.Variant{}, convertErr
 			}
-			source, err = converted.StringValue()
+			source, err = converted.Text()
 			if err != nil {
 				return runtime.Variant{}, err
 			}
@@ -113,7 +113,7 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 			if convertErr != nil {
 				return runtime.Variant{}, convertErr
 			}
-			description, err = converted.StringValue()
+			description, err = converted.Text()
 			if err != nil {
 				return runtime.Variant{}, err
 			}
