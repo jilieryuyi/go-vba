@@ -86,13 +86,13 @@ func TestClassMemberRemainsCallableWhenModuleProcedureNameIsAmbiguous(t *testing
 		{
 			Name: "ValueModuleA",
 			Declarations: []ast.Declaration{
-				&ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "Value", ReturnType: &ast.TypeReference{Name: "Long"}, Body:       parseStatementsForContext("Value = 1")},
+				&ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "Value", ReturnType: &ast.TypeReference{Name: "Long"}, Body: parseStatementsForContext("Value = 1")},
 			},
 		},
 		{
 			Name: "ValueModuleB",
 			Declarations: []ast.Declaration{
-				&ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "Value", ReturnType: &ast.TypeReference{Name: "Long"}, Body:       parseStatementsForContext("Value = 2")},
+				&ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "Value", ReturnType: &ast.TypeReference{Name: "Long"}, Body: parseStatementsForContext("Value = 2")},
 			},
 		},
 	} {
