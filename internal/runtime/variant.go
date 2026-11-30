@@ -199,6 +199,29 @@ func (v Variant) Object() (Object, error) {
 	return v.object, nil
 }
 
+// Element returns a copy of a zero-based Variant array element.
+func (v Variant) Element(index int) (Variant, error) {
+	if v.kind != ArrayKind {
+		return Variant{}, ErrKindMismatch
+	}
+	if index < 0 || index >= len(v.array) {
+		return Variant{}, fmt.Errorf("VBA array index %d is out of range", index)
+	}
+	return v.array[index].Clone(), nil
+}
+
+// SetElement updates a zero-based Variant array element in place.
+func (v *Variant) SetElement(index int, value Variant) error {
+	if v == nil || v.kind != ArrayKind {
+		return ErrKindMismatch
+	}
+	if index < 0 || index >= len(v.array) {
+		return fmt.Errorf("VBA array index %d is out of range", index)
+	}
+	v.array[index] = value.Clone()
+	return nil
+}
+
 func (v Variant) Elements() ([]Variant, error) {
 	if v.kind != ArrayKind {
 		return nil, ErrKindMismatch
