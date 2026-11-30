@@ -316,6 +316,9 @@ func (o *classInstance) SetMember(name string, value runtime.Variant) error {
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
 	}
+	if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) {
+		return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name)
+	}
 	if err := o.checkFieldAccess(name); err != nil {
 		return err
 	}
@@ -359,6 +362,9 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 		values = append(values, value)
 		_, err := o.invoke(setter, values)
 		return err
+	}
+	if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) {
+		return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name)
 	}
 	indices, err := arrayArgumentIndices(arguments)
 	if err != nil {
