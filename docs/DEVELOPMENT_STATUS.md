@@ -16,7 +16,7 @@
 | VBA Runtime / Variant | 进行中；Binary Dispatcher 已由 AST evaluator 调用，Option Compare Binary/Text 已按模块配置传入 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
-| CI | P3-R05 实现提交 `25ad2dc` 的首轮 CI 暴露测试对 Runtime 数值结果子类型的错误假设；已修正测试。最新提交 `8c7cbd3` 对应 Actions run `46348513062` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过 |
+| CI | 最近一次 If 控制流提交 `c42f565` 对应 Actions run `46366510554` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过；此前发现并修复了测试文件格式和测试夹具中的标识符错误 |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。已接入的 evaluator 仅覆盖表达式子集；过程调用、成员/索引访问、变量存储、语句控制流、错误处理和 Host Adapter 尚未形成完整执行链。
 
@@ -720,4 +720,4 @@
 - 执行规则：按 AST 分支顺序逐个求值；条件通过 `runtime.CBool` 执行 VBA Boolean 转换；仅执行第一个真分支；无分支命中时执行 ElseBody；无 Else 时正常结束；条件或分支执行错误立即传播。
 - 测试：覆盖首个命中分支、Else 分支、无 Else、条件错误传播、数值条件转换及嵌套 If。
 - 边界：当前实现块级 If AST 执行；单行 If 语法是否映射到同一 AST 由 Parser 集成测试继续确认。Exit、GoTo、过程级控制流信号尚未实现。
-- 验证：代码提交后以 GitHub Actions 的 gofmt、`go test ./...`、`go vet ./...` 结果为准；未完成的检查不标记为通过。
+- 验证：最终代码提交 `c42f565edcc6b2898fb837a6f22578e9d927cfa7` 对应 Actions run `46366510554`，gofmt、`go test ./...`、`go vet ./...` 全部通过。中间提交 `df144e1` 因测试文件未 gofmt 失败；`1318862` 修复格式后，测试暴露测试夹具引用未声明标识符；后续修正测试赋值后通过。
