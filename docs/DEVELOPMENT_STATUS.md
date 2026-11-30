@@ -1,6 +1,6 @@
 # GoVBA 开发状态
 
-> 本文件是项目当前进度的唯一事实来源。每次开发会话开始时先读取本文件；每次会话结束时更新本文件。最后更新：2026-11-30。
+> 本文件是项目当前进度的唯一事实来源。每次开发会话开始时先读取本文件；每次会话结束时更新本文件。最后更新：2026-12-01。
 
 ## 1. 总体状态
 
@@ -1139,3 +1139,13 @@
 ### P4-09 CI 验收补充 — VBA 错误目录与宿主适配
 - 最终代码/测试提交：`5eed85a6931644eb112b14ea4ff5eb205a1cf543`。
 - GitHub Actions run `46440887240`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-12-01 — P4-10 错误映射深化与宿主元数据优先级
+- 新增错误目录编号：424（Object required）、438（对象不支持目标属性/方法）、449（Argument not optional）、450（Wrong number of arguments or invalid property assignment）。
+- 新增对应 sentinel cause，MapError 使用 errors.Is 分类，不依赖错误字符串。
+- 修正 MapError 优先级：最外层 HostError 的非零 Number/显式 Description 优先于 Cause 中嵌套 RuntimeError；Number 为零时继承嵌套 RuntimeError 的错误编号和描述，并合并宿主 Source/HelpFile/HelpContext。
+- MapError 复制 RuntimeError.CallStack，避免映射结果与原始错误共享可变切片。
+- 新增 runtime/errors_test.go，覆盖目录、sentinel 分类、HostError 覆盖嵌套 RuntimeError、编号为零时继承、宿主元数据合并和调用栈防御性复制。
+- 本轮实现范围仅建立目录和分类原语；参数绑定、对象成员解析、属性过程及事件回调尚未逐一接入这些 sentinel，不能据此宣称全部运行时错误映射已完成。
+- 待 CI 验收后补录最终 run 和提交 SHA。
