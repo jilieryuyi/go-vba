@@ -96,10 +96,7 @@ func (c *EvaluationContext) Evaluate(expression ast.Expression) (runtime.Variant
 	if c == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
-	if call, ok := expression.(*ast.CallExpression); ok {
-		return c.evaluateCall(call)
-	}
-	return EvaluateExpression(expression, c.Resolve, c.Options)
+	return EvaluateExpressionWithCall(expression, c.Resolve, c.Options, c.evaluateCall)
 }
 
 func (c *EvaluationContext) assign(name string, value runtime.Variant, kind ast.AssignmentKind) error {
