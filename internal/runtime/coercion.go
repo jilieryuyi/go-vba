@@ -360,7 +360,7 @@ func decimalScale(value *big.Rat) int {
 func CBool(value Variant) (Variant, error)   { return Convert(value, BooleanKind) }
 func CByte(value Variant) (Variant, error)   { return Convert(value, ByteKind) }
 func CInt(value Variant) (Variant, error)    { return Convert(value, IntegerKind) }
-func CLng(value Variant) (Variant, error)   { return Convert(value, LongKind) }
+func CLng(value Variant) (Variant, error)    { return Convert(value, LongKind) }
 func CLngLng(value Variant) (Variant, error) { return Convert(value, LongLongKind) }
 func CLngPtr(value Variant) (Variant, error) { return Convert(value, LongPtrKind) }
 func CSng(value Variant) (Variant, error)    { return Convert(value, SingleKind) }
