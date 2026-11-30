@@ -584,7 +584,6 @@ func TestForStatementEvaluatesBoundsOnce(t *testing.T) {
 	}
 }
 
-
 func TestDoLoopExecutesPreconditionWhileAndUntil(t *testing.T) {
 	for _, tc := range []struct {
 		name, source string

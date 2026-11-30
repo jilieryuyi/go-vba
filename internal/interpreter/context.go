@@ -334,7 +334,6 @@ func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
 	}
 }
 
-
 func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 	if statement == nil {
 		return ErrUnsupportedStatement
