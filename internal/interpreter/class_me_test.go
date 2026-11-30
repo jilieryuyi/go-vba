@@ -52,7 +52,7 @@ func TestMeResolvesToActiveClassInstance(t *testing.T) {
 	if err := ctx.DeclareVariable("probe", instance); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("probe.WriteThroughMe")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("probe.WriteThroughMe()")); err != nil {
 		t.Fatal(err)
 	}
 	value, err := ctx.Evaluate(parseExpressionForContext("probe.ReadThroughMe()"))
