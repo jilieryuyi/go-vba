@@ -131,7 +131,6 @@ func TestProcedureRegistrationDoesNotPartiallyCommitOnExistingName(t *testing.T)
 	}
 }
 
-
 func TestByRefParameterWritesBackToCaller(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("value", runtime.Long(4)); err != nil {
