@@ -177,3 +177,99 @@ func TestOnErrorResumeRetriesFailingStatement(t *testing.T) {
 		t.Fatalf("result = %v, want 5", value)
 	}
 }
+
+
+func TestCallerHandlerReceivesUnhandledNestedProcedureError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Name: "NestedErrors", Declarations: []ast.Declaration{
+		procedure("FailingChild", ast.SubProcedure, nil, nil, "missing = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	statements := parseStatementsForContext("On Error GoTo Handler\nFailingChild\nresult = 10\nGoTo Done\nHandler:\nResume Next\nDone:\nresult = 42")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("caller should handle child error: %v", err)
+	}
+	value, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("result = %v, want 42", value)
+	}
+	if ctx.handlerActive {
+		t.Fatal("caller handler should be inactive after Resume Next")
+	}
+}
+
+func TestCalleeResumeNextDoesNotLeakIntoCaller(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "LocalErrorMode", Declarations: []ast.Declaration{
+		procedure("HandledChild", ast.SubProcedure, nil, nil, "On Error Resume Next\nmissingInChild = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.Execute(parseStatementsForContext("HandledChild\nmissingInCaller = 2"))
+	if !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("caller error = %v, want ErrUnknownIdentifier; child Resume Next must not leak", err)
+	}
+	if ctx.resumeNext {
+		t.Fatal("callee Resume Next state leaked into caller")
+	}
+}
+
+func TestCallerResumeNextHandlesUnhandledNestedProcedureError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Name: "ResumeNextChild", Declarations: []ast.Declaration{
+		procedure("FailingChild", ast.SubProcedure, nil, nil, "missingInChild = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	statements := parseStatementsForContext("On Error Resume Next\nFailingChild\nresult = 42")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("caller Resume Next should handle child error: %v", err)
+	}
+	value, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("result = %v, want 42", value)
+	}
+	if !ctx.resumeNext {
+		t.Fatal("caller Resume Next state should remain active after child returns")
+	}
+}
+
+func TestErrorRaisedInsideCalleeHandlerPropagatesToCallerHandler(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Name: "NestedHandlerFailure", Declarations: []ast.Declaration{
+		procedure("ChildWithFailingHandler", ast.SubProcedure, nil, nil, "On Error GoTo ChildHandler\nmissingInChild = 1\nGoTo ChildDone\nChildHandler:\nmissingInChildHandler = 2\nChildDone:"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	statements := parseStatementsForContext("On Error GoTo CallerHandler\nChildWithFailingHandler\nGoTo Done\nCallerHandler:\nResume Next\nDone:\nresult = 42")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("caller handler should receive error raised inside child handler: %v", err)
+	}
+	value, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("result = %v, want 42", value)
+	}
+}
