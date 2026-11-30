@@ -623,3 +623,44 @@ func TestResetModuleStaticLocalsRestartsProcedureStorage(t *testing.T) {
 		t.Fatalf("unknown module reset error = %v, want ErrUnknownProcedure", err)
 	}
 }
+
+func TestResetAllModuleStaticLocalsResetsEveryStandardModule(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"FirstReset", "SecondReset"} {
+		module := &ast.Module{
+			Name: name,
+			Declarations: []ast.Declaration{
+				procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+					"Static count As Long\ncount = count + 1\nNextValue = count"),
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, moduleName := range []string{"FirstReset", "SecondReset"} {
+		for _, want := range []int64{1, 2} {
+			value, err := ctx.Evaluate(parseExpressionForContext(moduleName + ".NextValue()"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := value.Int64(); got != want {
+				t.Fatalf("%s.NextValue() = %v, want %d", moduleName, value, want)
+			}
+		}
+	}
+
+	if err := ctx.ResetAllModuleStaticLocals(); err != nil {
+		t.Fatal(err)
+	}
+	for _, moduleName := range []string{"FirstReset", "SecondReset"} {
+		value, err := ctx.Evaluate(parseExpressionForContext(moduleName + ".NextValue()"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != 1 {
+			t.Fatalf("%s.NextValue() after reset = %v, want 1", moduleName, value)
+		}
+	}
+}
