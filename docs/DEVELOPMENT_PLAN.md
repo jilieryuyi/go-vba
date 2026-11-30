@@ -253,3 +253,16 @@
 - [x] 未显式提供 Source 时，以最内层过程名补充。
 - [ ] 下一步扩展错误编号映射、宿主错误转换策略、属性过程/事件回调等调用入口的调用链覆盖。
 - **限制：** Span 无效的 AST 不会产生伪造行列号；CallStack 是错误快照，不支持跨过程 Resume。
+
+
+### P4-09 VBA 错误目录与宿主错误适配
+
+- [x] 建立常见 VBA 错误目录与按编号查询 API。
+- [x] 建立统一 MapError，将 RuntimeError、HostError 和普通 Go error 归一化。
+- [x] 新增 HostError 边界协议，传递 Number、Description、Source、HelpFile、HelpContext、Cause。
+- [x] 宿主显式编号/描述优先；编号为零时根据 Cause 分类。
+- [x] Err 状态改为复用 runtime.MapError，统一错误编号和描述映射。
+- [x] 区分除零与溢出底层错误，避免错误分类串线。
+- [x] 增加错误分类、宿主元数据保留、Cause 链及 Err 属性回写测试。
+- [ ] 扩充数组越界、无效过程调用、参数数量错误等解释器错误到标准 VBA 编号；补齐宿主适配器与 Office 内核的实际桥接包。
+- **边界：** 当前目录仅覆盖常见错误，不宣称覆盖 VBA 全部错误编号；具体 Office 内核错误需由适配层显式转换为 HostError。
