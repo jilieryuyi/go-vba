@@ -28,13 +28,23 @@ type Resolver func(name string) (runtime.Variant, error)
 // behavior. Module options are explicit so Option Compare cannot leak between
 // modules or depend on global interpreter state.
 func EvaluateExpression(expression ast.Expression, resolve Resolver, options semantic.ModuleOptions) (runtime.Variant, error) {
+	return evaluateExpression(expression, resolve, options, nil)
+}
+
+// EvaluateExpressionWithCall evaluates expressions and delegates procedure calls
+// to the owning evaluation context, preserving recursive call support.
+func EvaluateExpressionWithCall(expression ast.Expression, resolve Resolver, options semantic.ModuleOptions, call func(*ast.CallExpression) (runtime.Variant, error)) (runtime.Variant, error) {
+	return evaluateExpression(expression, resolve, options, call)
+}
+
+func evaluateExpression(expression ast.Expression, resolve Resolver, options semantic.ModuleOptions, call func(*ast.CallExpression) (runtime.Variant, error)) (runtime.Variant, error) {
 	if expression == nil {
 		return runtime.Variant{}, ErrUnsupportedExpression
 	}
 
 	switch node := expression.(type) {
 	case *ast.ParenthesizedExpression:
-		return EvaluateExpression(node.Inner, resolve, options)
+		return evaluateExpression(node.Inner, resolve, options, call)
 	case *ast.LiteralExpression:
 		return evaluateLiteral(node.Token)
 	case *ast.IdentifierExpression:
@@ -47,7 +57,7 @@ func EvaluateExpression(expression ast.Expression, resolve Resolver, options sem
 		}
 		return value.Clone(), nil
 	case *ast.UnaryExpression:
-		value, err := EvaluateExpression(node.Operand, resolve, options)
+		value, err := evaluateExpression(node.Operand, resolve, options, call)
 		if err != nil {
 			return runtime.Variant{}, err
 		}
@@ -61,14 +71,19 @@ func EvaluateExpression(expression ast.Expression, resolve Resolver, options sem
 		default:
 			return runtime.Variant{}, fmt.Errorf("%w: unary operator %q", ErrUnsupportedExpression, node.Operator.Lexeme)
 		}
+	case *ast.CallExpression:
+		if call == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: procedure call requires an evaluation context", ErrUnsupportedExpression)
+		}
+		return call(node)
 	case *ast.BinaryExpression:
-		left, err := EvaluateExpression(node.Left, resolve, options)
+		left, err := evaluateExpression(node.Left, resolve, options, call)
 		if err != nil {
 			return runtime.Variant{}, err
 		}
 		// VBA logical operators are eager: evaluate the right operand even when
 		// the left operand alone would determine a Boolean result.
-		right, err := EvaluateExpression(node.Right, resolve, options)
+		right, err := evaluateExpression(node.Right, resolve, options, call)
 		if err != nil {
 			return runtime.Variant{}, err
 		}
