@@ -16,17 +16,17 @@ func TestQualifiedModuleProceduresAndAmbiguousUnqualifiedCalls(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure, Name: "Value",
 				ReturnType: &ast.TypeReference{Name: "Long"},
-				Body: parseStatementsForContext("Value = 11"),
+				Body:       parseStatementsForContext("Value = 11"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure, Name: "PrivateValue", Access: ast.PrivateAccess,
 				ReturnType: &ast.TypeReference{Name: "Long"},
-				Body: parseStatementsForContext("PrivateValue = 7"),
+				Body:       parseStatementsForContext("PrivateValue = 7"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure, Name: "ReadPrivate",
 				ReturnType: &ast.TypeReference{Name: "Long"},
-				Body: parseStatementsForContext("ReadPrivate = PrivateValue()"),
+				Body:       parseStatementsForContext("ReadPrivate = PrivateValue()"),
 			},
 		},
 	}
@@ -36,12 +36,12 @@ func TestQualifiedModuleProceduresAndAmbiguousUnqualifiedCalls(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure, Name: "Value",
 				ReturnType: &ast.TypeReference{Name: "Long"},
-				Body: parseStatementsForContext("Value = 22"),
+				Body:       parseStatementsForContext("Value = 22"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure, Name: "CallPrivate",
 				ReturnType: &ast.TypeReference{Name: "Long"},
-				Body: parseStatementsForContext("CallPrivate = FirstModule.PrivateValue()"),
+				Body:       parseStatementsForContext("CallPrivate = FirstModule.PrivateValue()"),
 			},
 		},
 	}
@@ -86,13 +86,13 @@ func TestClassMemberRemainsCallableWhenModuleProcedureNameIsAmbiguous(t *testing
 		{
 			Name: "ValueModuleA",
 			Declarations: []ast.Declaration{
-				&ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "Value", ReturnType: &ast.TypeReference{Name: "Long"}, Body: parseStatementsForContext("Value = 1")},
+				&ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "Value", ReturnType: &ast.TypeReference{Name: "Long"}, Body:       parseStatementsForContext("Value = 1")},
 			},
 		},
 		{
 			Name: "ValueModuleB",
 			Declarations: []ast.Declaration{
-				&ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "Value", ReturnType: &ast.TypeReference{Name: "Long"}, Body: parseStatementsForContext("Value = 2")},
+				&ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "Value", ReturnType: &ast.TypeReference{Name: "Long"}, Body:       parseStatementsForContext("Value = 2")},
 			},
 		},
 	} {
@@ -107,7 +107,7 @@ func TestClassMemberRemainsCallableWhenModuleProcedureNameIsAmbiguous(t *testing
 			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure, Name: "Value",
 				ReturnType: &ast.TypeReference{Name: "Long"},
-				Body: parseStatementsForContext("Value = 9"),
+				Body:       parseStatementsForContext("Value = 9"),
 			},
 		},
 	}
