@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -16,7 +17,11 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 		if node == nil {
 			return nil, ErrInvalidAssignment
 		}
-		return c.Variables.findVariable(node.Name)
+		cell, err := c.findVisibleVariable(node.Name)
+		if err != nil {
+			return nil, err
+		}
+		return cell, nil
 	case *ast.MemberExpression:
 		if node == nil || node.Receiver == nil {
 			return nil, ErrInvalidAssignment
