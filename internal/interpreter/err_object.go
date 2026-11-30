@@ -11,9 +11,9 @@ import (
 // errState is scoped to one EvaluationContext, matching VBA's per-project
 // runtime error object rather than sharing mutable state across interpreters.
 type errState struct {
-	number      int32
-	description string
-	source      string
+	number       int32
+	description  string
+	source       string
 	helpFile     string
 	helpContext  int32
 	lastDllError int32
@@ -80,7 +80,9 @@ func (o *errObject) LetMember(name string, value runtime.Variant) error {
 			return err
 		}
 		n, err := converted.Int64()
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		o.state.helpContext = int32(n)
 	case "source":
 		converted, err := runtime.CStr(value)
