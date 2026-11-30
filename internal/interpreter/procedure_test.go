@@ -485,14 +485,14 @@ func TestStaticLocalsAreIsolatedPerModuleAndClassInstance(t *testing.T) {
 		Name: "StaticFirst",
 		Declarations: []ast.Declaration{
 			procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
-				"Static count As Long\ncount = count + 1\nNext = count"),
+				"Static count As Long\ncount = count + 1\nNextValue = count"),
 		},
 	}
 	secondModule := &ast.Module{
 		Name: "StaticSecond",
 		Declarations: []ast.Declaration{
 			procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
-				"Static count As Long\ncount = count + 1\nNext = count"),
+				"Static count As Long\ncount = count + 1\nNextValue = count"),
 		},
 	}
 	if err := ctx.RegisterModule(firstModule); err != nil {
@@ -524,7 +524,7 @@ func TestStaticLocalsAreIsolatedPerModuleAndClassInstance(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
-				"Static count As Long\ncount = count + 1\nNext = count"),
+				"Static count As Long\ncount = count + 1\nNextValue = count"),
 		},
 	}
 	if err := ctx.RegisterClassModule(classModule); err != nil {
