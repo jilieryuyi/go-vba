@@ -317,3 +317,87 @@ func TestClassIndexedPropertyNamedArgumentsAndByRefWriteBack(t *testing.T) {
 		t.Fatalf("ByRef row index = %v (kind %v, conversion %v), want 4", row, row.Kind(), convErr)
 	}
 }
+
+
+func TestClassIndexedPropertySetNamedArgumentsAndByRefWriteBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	classModule := &ast.Module{
+		Name: "NamedByRefObjectProperty",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "mIndex", Type: longType},
+				{Name: "mObject", Type: objectType},
+			}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Index",
+				ReturnType: longType, Body: parseStatementsForContext("Index = mIndex"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Child",
+				ReturnType: objectType, Body: parseStatementsForContext("Set Child = mObject"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByRef},
+					{Name: "column", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("row = row + 1\\nmIndex = row + column\\nSet mObject = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	object, err := ctx.Evaluate(parseExpressionForContext("New NamedByRefObjectProperty"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", object); err != nil {
+		t.Fatal(err)
+	}
+	childObject := &testHostObject{}
+	child := runtime.ObjectValue(childObject)
+	if err := ctx.DeclareVariable("child", child); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("rowIndex", runtime.Long(3)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set item.Item(column:=4, row:=rowIndex) = child")); err != nil {
+		t.Fatal(err)
+	}
+	row, err := ctx.Resolve("rowIndex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	convertedRow, err := runtime.Convert(row, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, convErr := convertedRow.Int64(); convErr != nil || n != 4 {
+		t.Fatalf("Property Set ByRef row index = %v, want 4 (conversion error: %v)", row, convErr)
+	}
+	index, err := ctx.Evaluate(parseExpressionForContext("item.Index"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, convErr := index.Int64(); convErr != nil || n != 8 {
+		t.Fatalf("Property Set index = %v, want 8 (conversion error: %v)", index, convErr)
+	}
+	storedChild, err := ctx.Evaluate(parseExpressionForContext("item.Child"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	storedObject, err := storedChild.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if storedObject != childObject {
+		t.Fatalf("Property Set stored object %T, want original child %T", storedObject, childObject)
+	}
+}
