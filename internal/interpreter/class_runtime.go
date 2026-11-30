@@ -229,39 +229,86 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 	if call == nil || caller == nil {
 		return runtime.Variant{}, ErrUnsupportedArgument
 	}
-	if len(call.Arguments) > len(procedure.Parameters) {
-		return runtime.Variant{}, fmt.Errorf("%w: too many arguments for %s", ErrUnsupportedArgument, name)
-	}
-	arguments := make([]procedureArgument, len(procedure.Parameters))
-	for i, parameter := range procedure.Parameters {
+	parameters := procedure.Parameters
+	arguments := make([]procedureArgument, len(parameters))
+	assigned := make([]bool, len(parameters))
+	required := 0
+	nextPosition := 0
+	seenNamed := false
+	for _, parameter := range parameters {
 		if parameter == nil {
-			return runtime.Variant{}, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
+			return runtime.Variant{}, fmt.Errorf("%w: nil class member parameter", ErrUnsupportedArgument)
 		}
-		if i < len(call.Arguments) {
-			argument := call.Arguments[i]
-			if argument == nil || argument.Value == nil || argument.Name != "" {
-				return runtime.Variant{}, fmt.Errorf("%w: class member arguments must be positional (argument %d)", ErrUnsupportedArgument, i+1)
+		if parameter.ParamArray {
+			return runtime.Variant{}, fmt.Errorf("%w: ParamArray in class members is not yet supported", ErrUnsupportedArgument)
+		}
+		if parameter.Optional {
+			if parameter.Default == nil && !isVariantParameter(parameter) {
+				return runtime.Variant{}, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
 			}
-			if parameter.ParamArray {
-				return runtime.Variant{}, fmt.Errorf("%w: ParamArray in class members is not yet supported", ErrUnsupportedArgument)
-			}
-			if parameter.Passing == ast.ByRef {
-				identifier, ok := argument.Value.(*ast.IdentifierExpression)
-				if !ok || identifier == nil {
-					return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires a variable argument", ErrUnsupportedArgument, parameter.Name)
+		} else {
+			required++
+		}
+	}
+	if len(call.Arguments) < required || len(call.Arguments) > len(parameters) {
+		return runtime.Variant{}, fmt.Errorf("%w: %s expects at least %d and at most %d arguments, got %d", ErrUnsupportedArgument, name, required, len(parameters), len(call.Arguments))
+	}
+	for i, argument := range call.Arguments {
+		if argument == nil || argument.Value == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: missing class member argument at position %d", ErrUnsupportedArgument, i+1)
+		}
+		position := -1
+		if argument.Name != "" {
+			seenNamed = true
+			for j, parameter := range parameters {
+				if strings.EqualFold(parameter.Name, argument.Name) {
+					position = j
+					break
 				}
-				cell, err := caller.Variables.findVariable(identifier.Name)
-				if err != nil {
-					return runtime.Variant{}, err
-				}
-				arguments[i] = procedureArgument{value: cell.value.Clone(), cell: cell}
-				continue
 			}
+			if position < 0 {
+				return runtime.Variant{}, fmt.Errorf("%w: unknown named class member argument %q", ErrUnsupportedArgument, argument.Name)
+			}
+		} else {
+			if seenNamed {
+				return runtime.Variant{}, fmt.Errorf("%w: positional argument follows named class member argument", ErrUnsupportedArgument)
+			}
+			for nextPosition < len(parameters) && assigned[nextPosition] {
+				nextPosition++
+			}
+			position = nextPosition
+			nextPosition++
+		}
+		if position >= len(parameters) {
+			return runtime.Variant{}, fmt.Errorf("%w: too many class member arguments", ErrUnsupportedArgument)
+		}
+		if assigned[position] {
+			return runtime.Variant{}, fmt.Errorf("%w: class member parameter %s supplied more than once", ErrUnsupportedArgument, parameters[position].Name)
+		}
+		parameter := parameters[position]
+		if parameter.Passing == ast.ByRef {
+			identifier, ok := argument.Value.(*ast.IdentifierExpression)
+			if !ok || identifier == nil {
+				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires a variable argument", ErrUnsupportedArgument, parameter.Name)
+			}
+			cell, err := caller.Variables.findVariable(identifier.Name)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			arguments[position] = procedureArgument{value: cell.value.Clone(), cell: cell}
+		} else if parameter.Passing == ast.ByVal {
 			value, err := caller.Evaluate(argument.Value)
 			if err != nil {
 				return runtime.Variant{}, err
 			}
-			arguments[i] = procedureArgument{value: value}
+			arguments[position] = procedureArgument{value: value}
+		} else {
+			return runtime.Variant{}, fmt.Errorf("%w: invalid class member parameter mode", ErrUnsupportedArgument)
+		}
+		assigned[position] = true
+	}
+	for i, parameter := range parameters {
+		if assigned[i] {
 			continue
 		}
 		if !parameter.Optional {
