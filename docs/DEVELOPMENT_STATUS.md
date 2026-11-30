@@ -12,7 +12,7 @@
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 已建立表达式 evaluator 和语句执行器；支持赋值、局部标量 Dim/Const、If、Select Case、For、Do、While、Variant 一维数组 For Each；已实现同一语句列表内标签索引、GoTo 跳转、On Error GoTo 标签转移及 Resume Next 恢复；过程调用尚未实现；本轮新增父子 Environment 作用域原语，为局部帧隔离提供基础；跨嵌套块跳转、Resume 原语句重试、Err 对象、成员/索引访问、ByRef 和完整数组语义尚未实现 |
+| Interpreter | 已建立表达式 evaluator 和语句执行器；支持赋值、局部标量 Dim/Const、If、Select Case、For、Do、While、Variant 一维数组 For Each；已实现同一语句列表内标签索引、GoTo 跳转、On Error GoTo 标签转移及 Resume Next 恢复；已新增模块过程注册、Sub/Function 调用帧、函数结果变量及递归调用；当前仅支持必需 ByVal 参数，ByRef/Optional/ParamArray、过程调用语句无括号形式和属性过程仍未实现；跨嵌套块跳转、Resume 原语句重试、Err 对象、成员/索引访问、ByRef 和完整数组语义尚未实现 |
 | VBA Runtime / Variant | 进行中；Binary Dispatcher 已由 AST evaluator 调用，Option Compare Binary/Text 已按模块配置传入 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
@@ -28,7 +28,7 @@
 | P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
 | P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定与 SEM012/SEM013 源位置诊断已初步实现 |
 | P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统与显式转换已有首版；P3-R01–R04 运算原语和 P3-R05 AST evaluator 首版已接通，完整 VBA 类型语义仍在开发 |
-| P4 过程、控制流与错误处理 | 进行中 | If、Select Case、For、Do、While 已接入执行；For Each 仅支持 Variant 数组；Sub/Function 调用尚未实现；Environment 已新增父子作用域查找与最近已有绑定赋值，调用帧集成及 On Error 状态隔离尚未实现 |
+| P4 过程、控制流与错误处理 | 进行中 | If、Select Case、For、Do、While 已接入执行；For Each 仅支持 Variant 数组；Sub/Function 首版已接入：模块注册、隔离调用帧、必需 ByVal 参数、Function 返回值、Exit Sub/Function 和递归；ByRef/Optional/ParamArray、无括号调用、Property 过程及完整过程级错误状态仍待实现 |
 | P5 类与对象语义 | 未开始 | 无实现 |
 | P6 标准库与 Host Adapter | 未开始 | 无适配器实现 |
 | P7 兼容性验证与发布 | 未开始 | 无兼容性测试套件 |
@@ -805,10 +805,12 @@
 - 下一步：实现执行列表的标签索引和错误跳转，并避免错误处理程序自身错误触发递归处理。
 
 
-### 2026-11-30 — P4-06 过程帧作用域基础
+### 2026-11-30 — P4-06 过程调用与递归首版
 - 交付：扩展 `internal/interpreter/environment.go`，Environment 增加父作用域引用；新增 `NewChildEnvironment` 创建独立子作用域。
 - 语义：读取按当前作用域到父作用域逐级查找；赋值更新最近一个已声明绑定；新声明始终留在当前作用域；子作用域同名声明遮蔽父级绑定，不修改父级值。
 - 测试：新增 `internal/interpreter/environment_scope_test.go`，覆盖父级读取、大小写不敏感查找、局部遮蔽、父级绑定更新、局部绑定更新和未知名称赋值错误。
-- 状态：P4-06 部分实现。当前只建立 Environment 作用域原语，尚未接入 Sub/Function 调用、递归帧、参数绑定、Function 返回值或过程级错误处理状态。
+- 新增：Interpreter 模块过程注册、CallExpression 调用分派、独立过程 Environment、调用深度限制（256）、必需 ByVal 参数绑定、Function 同名结果变量、Exit Sub/Exit Function 处理和递归调用。过程错误处理状态在调用期间暂存/隔离，并在返回后恢复调用者状态。
+- 测试：新增 `internal/interpreter/procedure_test.go`，覆盖 Function 返回值、Sub 修改父作用域、局部变量不泄漏、递归阶乘、拒绝 ByRef 和重复注册。
+- 状态：P4-06 部分实现。暂不支持 ByRef 引用回写、Optional/ParamArray/命名参数/遗漏参数、Property 访问器、无括号过程调用语法及模块级过程间可见性规则。
 - 验证：GitHub 文件写入成功；本轮未能在该环境执行 `gofmt`、`go test ./...` 或 `go vet ./...`。GitHub Actions/commit status 尚待确认，不记录为通过。
-- 下一步：将 ProcedureDeclaration 注册到模块级过程表，建立独立调用帧；实现无参数 Sub 调用和 Function 返回值后，再逐步加入 ByVal/ByRef 参数。
+- 下一步：补齐 ByRef 引用单元与回写语义，再实现 Optional/默认值、命名参数及无括号 Sub 调用；随后把过程错误处理状态与 Resume 语义完整绑定到调用帧。
