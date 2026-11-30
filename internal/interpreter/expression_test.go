@@ -46,10 +46,10 @@ func TestEvaluateExpressionArithmeticAndPrecedence(t *testing.T) {
 
 func TestEvaluateExpressionOperatorsAndLiterals(t *testing.T) {
 	cases := []struct {
-		source string
-		kind   runtime.Kind
-		number int64
-		text   string
+		source  string
+		kind    runtime.Kind
+		number  int64
+		text    string
 		boolean bool
 	}{
 		{`"A" & "B"`, runtime.StringKind, 0, "AB", false},
