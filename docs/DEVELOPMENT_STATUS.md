@@ -618,3 +618,14 @@
 - 验证：最终代码提交 `9d277ccadf6869aa89c62e927d00f5dda3a8eba7` 对应 Actions run `46339582749` 已通过 gofmt、`go test ./...`、`go vet ./...`。测试也覆盖 VBA 错误 6 的溢出映射和 NaN Boolean 转换拒绝。
 - 已知限制：当前命名转换入口共享通用转换原语，不代表对应 VBA 内置函数的所有边界行为；未实现 CDate/OLE Automation、Decimal 精度/尺度约束、区域设置、隐式表达式转换、Null 三值逻辑、Error 传播和对象默认成员。
 - 下一步：完成 CI 验证；修正发现的数值边界问题后，再拆分具体 VBA 转换函数，并设计日期序列和 Null 表达式语义。
+
+
+### 2026-11-30 — P3-03 OLE Automation Date 与 CDate 初始实现
+
+- 新增 `internal/runtime/date.go`：实现 `DateFromOADate`、`DateToOADate`，采用 1899-12-30 基准日期、负数日期的小数日规则和毫秒精度；日数差使用 Unix civil-day ordinal 计算，避免 `time.Duration` 在远距离日期上饱和。
+- 新增 `CDate` 入口并接入 `Convert(..., DateKind)`：支持 Empty、数值 OA 序列和明确 ISO 日期/日期时间格式；歧义地区格式拒绝解析。
+- 时区策略：VBA Date 不携带时区；转换只读取/写入年月日时分秒字段，Go UTC 仅作中性存储位置，不执行时区换算。
+- 测试覆盖：OA epoch、正数/负数序列、半天、日期往返、CDate 数值与 ISO 文本、非法/歧义文本、特殊值和范围错误、非 UTC location 的 civil-time 保持。
+- CI：日期转换首轮 CI 曾暴露 `CDate` 与日期测试提交顺序的竞态；后续测试又确认 -0.5 与 +0.5 是同一 civil Date 的非唯一序列表示，已调整往返测试采用规范化序列。最终状态以本条提交对应的 Actions 结果为准。
+- 限制：当前 ISO 子集不是 VBA locale-aware CDate；日期边界和毫秒舍入仍需与目标 VBA 环境差分验证；未实现日期运算、Date 到字符串转换和区域设置。
+- 下一步：继续完善 Decimal 的 96-bit/28 位有效数字与 scale 约束，再实现 Variant 运算和 Null/Error 传播。
