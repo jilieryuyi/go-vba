@@ -643,6 +643,9 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				return runtime.Variant{}, fmt.Errorf("%w: %w: %s receiver is not an object", ErrUnsupportedMember, runtime.ErrObjectRequired, member.Name)
 			}
 			if instance, ok := object.(*classInstance); ok {
+				if value, delegated, delegateErr := instance.invokePropertyGetDefault(member.Name, call, c); delegated || delegateErr != nil {
+					return value, delegateErr
+				}
 				return instance.invokeCall(member.Name, call, c)
 			}
 			invoker, ok := object.(runtime.MemberInvoker)
