@@ -129,3 +129,136 @@ func TestClassMemberRemainsCallableWhenModuleProcedureNameIsAmbiguous(t *testing
 		t.Fatalf("class member Value = %v, want 9", result)
 	}
 }
+
+func TestQualifiedModulePublicMembersAndArrays(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "QualifiedData",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PublicAccess,
+				Variables: []*ast.VariableDeclarator{
+					{Name: "Counter", Type: longType},
+					{Name: "Items", Type: longType, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("1"), Upper: parseExpressionForContext("2")}}},
+				},
+			},
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "Secret", Type: longType}},
+			},
+			&ast.ConstantDeclaration{
+				Access: ast.PublicAccess,
+				Name: "Limit",
+				Type: longType,
+				Value: parseExpressionForContext("99"),
+			},
+			&ast.ConstantDeclaration{
+				Access: ast.PrivateAccess,
+				Name: "PrivateLimit",
+				Type: longType,
+				Value: parseExpressionForContext("17"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "ReadSecret",
+				ReturnType: longType,
+				Body: parseStatementsForContext("ReadSecret = Secret + PrivateLimit"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ChangeSecret",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Secret = value"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"QualifiedData.Counter = 8\n" +
+			"QualifiedData.Items(1) = 12\n" +
+			"QualifiedData.Items(2) = 14",
+	)); err != nil {
+		t.Fatal(err)
+	}
+	counter, err := ctx.Evaluate(parseExpressionForContext("QualifiedData.Counter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := counter.Int64(); number != 8 {
+		t.Fatalf("qualified module variable = %v, want 8", counter)
+	}
+	limit, err := ctx.Evaluate(parseExpressionForContext("QualifiedData.Limit"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := limit.Int64(); number != 99 {
+		t.Fatalf("qualified module constant = %v, want 99", limit)
+	}
+	item, err := ctx.Evaluate(parseExpressionForContext("QualifiedData.Items(2)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := item.Int64(); number != 14 {
+		t.Fatalf("qualified module array value = %v, want 14", item)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("QualifiedData.Secret")); !errors.Is(err, ErrMemberNotAccessible) {
+		t.Fatalf("Private module variable read error = %v, want ErrMemberNotAccessible", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("QualifiedData.PrivateLimit")); !errors.Is(err, ErrMemberNotAccessible) {
+		t.Fatalf("Private module constant read error = %v, want ErrMemberNotAccessible", err)
+	}
+	if err := ctx.ExecuteModule("QualifiedData", parseStatementsForContext("QualifiedData.Secret = 5")); err != nil {
+		t.Fatalf("module must be able to access its Private member: %v", err)
+	}
+	result, err := ctx.Evaluate(parseExpressionForContext("QualifiedData.ReadSecret()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := result.Int64(); number != 22 {
+		t.Fatalf("module Private member result = %v, want 22", result)
+	}
+}
+
+func TestQualifiedModulePublicVariableCanBePassedByRef(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "RefData",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PublicAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "Counter", Type: longType}},
+			},
+		},
+	}
+	service := &ast.Module{
+		Name: "RefService",
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Increment",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("value = value + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(service); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("RefService.Increment RefData.Counter")); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("RefData.Counter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := value.Int64(); number != 1 {
+		t.Fatalf("ByRef qualified module member = %v, want 1", value)
+	}
+}
