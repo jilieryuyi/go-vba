@@ -276,14 +276,14 @@ func TestErrorRaisedInsideCalleeHandlerPropagatesToCallerHandler(t *testing.T) {
 func TestRuntimeErrorCapturesNestedProcedureCallStackAndSource(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Name: "TraceModule", Declarations: []ast.Declaration{
-		procedure("TopLevel", ast.SubProcedure, nil, nil, "MiddleLevel"),
-		procedure("MiddleLevel", ast.SubProcedure, nil, nil, "FailingLeaf"),
+		procedure("TopLevel", ast.SubProcedure, nil, nil, "MiddleLevel()"),
+		procedure("MiddleLevel", ast.SubProcedure, nil, nil, "FailingLeaf()"),
 		procedure("FailingLeaf", ast.SubProcedure, nil, nil, "missingTraceTarget = 1"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
-	err := ctx.Execute(parseStatementsForContext("TopLevel"))
+	err := ctx.Execute(parseStatementsForContext("TopLevel()"))
 	if err == nil {
 		t.Fatal("expected nested procedure error")
 	}
@@ -327,7 +327,7 @@ func TestRuntimeErrorPreservesExplicitErrRaiseSourceAndNumberWithCallStack(t *te
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
-	err := ctx.Execute(parseStatementsForContext("RaiseFromChild"))
+	err := ctx.Execute(parseStatementsForContext("RaiseFromChild()"))
 	var vbaErr *runtime.RuntimeError
 	if !errors.As(err, &vbaErr) {
 		t.Fatalf("error = %v, want RuntimeError", err)
