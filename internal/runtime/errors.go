@@ -20,7 +20,11 @@ var VBAErrorCatalog = map[int]ErrorDefinition{
 	11: {Number: 11, Name: "DivisionByZero", Description: "Division by zero"},
 	13: {Number: 13, Name: "TypeMismatch", Description: "Type mismatch"},
 	91: {Number: 91, Name: "ObjectNotSet", Description: "Object variable or With block variable not set"},
-	94: {Number: 94, Name: "InvalidUseOfNull", Description: "Invalid use of Null"},
+	94:  {Number: 94, Name: "InvalidUseOfNull", Description: "Invalid use of Null"},
+	424: {Number: 424, Name: "ObjectRequired", Description: "Object required"},
+	438: {Number: 438, Name: "ObjectDoesNotSupportMember", Description: "Object doesn't support this property or method"},
+	449: {Number: 449, Name: "ArgumentNotOptional", Description: "Argument not optional"},
+	450: {Number: 450, Name: "WrongNumberOfArguments", Description: "Wrong number of arguments or invalid property assignment"},
 }
 
 // HostError is the stable boundary contract for errors raised by an embedding
@@ -73,13 +77,32 @@ func MapError(err error) *RuntimeError {
 	if err == nil {
 		return nil
 	}
-	var existing *RuntimeError
-	if errors.As(err, &existing) {
-		copy := *existing
-		return &copy
-	}
+
+	// A host adapter is authoritative when it supplies an explicit VBA number.
+	// Inspect it before RuntimeError so a wrapped host error cannot lose that
+	// number merely because its Cause already contains a RuntimeError.
 	var host *HostError
 	if errors.As(err, &host) {
+		var nested *RuntimeError
+		if errors.As(host.Cause, &nested) {
+			copy := *nested
+			if host.Number != 0 {
+				copy.Number = host.Number
+			}
+			if host.Description != "" {
+				copy.Description = host.Description
+			} else if copy.Description == "" {
+				if definition, ok := ErrorDefinitionFor(copy.Number); ok {
+					copy.Description = definition.Description
+				}
+			}
+			if host.Source != "" { copy.Source = host.Source }
+			if host.HelpFile != "" { copy.HelpFile = host.HelpFile }
+			if host.HelpContext != 0 { copy.HelpContext = host.HelpContext }
+			if copy.Cause == nil { copy.Cause = host.Cause }
+			return &copy
+		}
+
 		number := host.Number
 		if number == 0 {
 			number = classifyError(host.Cause)
@@ -93,6 +116,13 @@ func MapError(err error) *RuntimeError {
 			}
 		}
 		return &RuntimeError{Number: number, Description: description, Source: host.Source, HelpFile: host.HelpFile, HelpContext: host.HelpContext, Cause: host.Cause}
+	}
+
+	var existing *RuntimeError
+	if errors.As(err, &existing) {
+		copy := *existing
+		copy.CallStack = append([]ErrorFrame(nil), existing.CallStack...)
+		return &copy
 	}
 	number := classifyError(err)
 	definition, ok := ErrorDefinitionFor(number)
@@ -117,6 +147,14 @@ func classifyError(err error) int {
 		return ErrNumberInvalidUseNull
 	case errors.Is(err, ErrTypeMismatch):
 		return ErrNumberTypeMismatch
+	case errors.Is(err, ErrObjectRequired):
+		return ErrNumberObjectRequired
+	case errors.Is(err, ErrObjectDoesNotSupportMember):
+		return ErrNumberObjectDoesNotSupport
+	case errors.Is(err, ErrArgumentNotOptional):
+		return ErrNumberArgumentNotOptional
+	case errors.Is(err, ErrWrongNumberOfArguments):
+		return ErrNumberWrongNumberOfArguments
 	default:
 		return ErrNumberApplicationDefined
 	}
