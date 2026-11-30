@@ -12,11 +12,11 @@
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 已建立表达式 evaluator 和语句执行器；支持赋值、局部标量 Dim/Const、If、Select Case、For、Do、While、Variant 一维数组 For Each；已实现同一语句列表内标签索引、GoTo 跳转、On Error GoTo 标签转移及 Resume Next 恢复；已新增模块过程注册、Sub/Function 调用帧、函数结果变量及递归调用；当前仅支持必需 ByVal 参数，ByRef/Optional/ParamArray、过程调用语句无括号形式和属性过程仍未实现；跨嵌套块跳转、Resume 原语句重试、Err 对象、成员/索引访问、ByRef 和完整数组语义尚未实现 |
+| Interpreter | 已建立表达式 evaluator 和语句执行器；支持赋值、局部标量 Dim/Const、If、Select Case、For、Do、While、Variant 一维数组 For Each；已实现同一语句列表内标签索引、GoTo 跳转、On Error GoTo 标签转移及 Resume Next 恢复；已新增模块过程注册、Sub/Function 调用帧、函数结果变量及递归调用；已支持必需 ByVal 与 ByRef 标识符参数（引用回写及嵌套转发）；Optional/ParamArray、过程调用语句无括号形式和属性过程仍未实现；跨嵌套块跳转、Resume 原语句重试、Err 对象、成员/索引访问、ByRef 和完整数组语义尚未实现 |
 | VBA Runtime / Variant | 进行中；Binary Dispatcher 已由 AST evaluator 调用，Option Compare Binary/Text 已按模块配置传入 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
-| CI | 前序过程调用提交连续因 `context.go` 的 gofmt 缩进失败，测试与 vet 被跳过；已定位并修正 Resume handler 的多余缩进，当前最新 run 待确认 |
+| CI | Run 730（提交 `5b40bdb`）格式检查、`go test ./...`、`go vet ./...` 全部通过；ByRef 新增提交 Run 733 尚在排队，待验收 |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。已接入的 evaluator 仅覆盖表达式子集；过程调用、成员/索引访问、变量存储、语句控制流、错误处理和 Host Adapter 尚未形成完整执行链。
 
@@ -829,3 +829,12 @@
 - CI 已验证递归 Function 的嵌套调用错误消失。
 - 修正 For Each 与过程调用测试的数值读取断言：运行时加法按 VBA 数值提升规则返回 Double，原测试忽略 `Int64()` 的转换错误并将零值误判为执行失败；改用 `Float64()` 读取数值结果。该修改修正测试断言，不改变运行时算术行为。
 - 最近提交触发的 Actions run 尚在执行；待完整确认 `go test ./...` 与 `go vet ./...` 后更新验证状态。
+
+
+### 2026-11-30 — P4-06 ByRef 引用参数首版
+- Environment 新增最近作用域变量存储单元查找及引用绑定；ByRef 形参直接共享调用方变量单元，赋值通过原有类型转换/常量约束路径写回。
+- CallExpression 按形参 PassingMode 分别处理 ByVal 值求值与 ByRef 变量标识符绑定；拒绝表达式实参、常量实参、命名/缺失参数及 Optional/ParamArray。
+- 支持 ByRef 引用从外层过程继续转发到内层过程。
+- 新增测试：ByRef 回写、ByVal 不回写、嵌套 ByRef 转发、非变量/常量实参拒绝。
+- CI 基线：Run 730 对提交 `5b40bdb` 的格式检查、`go test ./...`、`go vet ./...` 全部通过。ByRef 代码与测试分别触发 Run 732/733；Run 733 尚待最终结果，当前不将 ByRef 增量标记为 CI 已通过。
+- 限制：ByRef 实参目前只接受标识符；成员/索引左值、完整 VBA ByRef 类型兼容性及属性参数仍未实现。
