@@ -89,3 +89,29 @@ func TestMalformedExpressionReportsDiagnostic(t *testing.T) {
 		t.Fatalf("expr=%#v diagnostics=%+v", expr, diags)
 	}
 }
+
+func TestOmittedCallArgumentsPreserveEveryPlaceholder(t *testing.T) {
+	for _, test := range []struct {
+		source string
+		count  int
+	}{
+		{"CallTarget(1,)", 2},
+		{"CallTarget(, 2)", 2},
+		{"CallTarget(,)", 2},
+		{"CallTarget(,,)", 3},
+	} {
+		expression := parseSource(t, test.source)
+		call, ok := expression.(*ast.CallExpression)
+		if !ok {
+			t.Fatalf("%s: expression = %T, want CallExpression", test.source, expression)
+		}
+		if len(call.Arguments) != test.count {
+			t.Fatalf("%s: got %d arguments, want %d", test.source, len(call.Arguments), test.count)
+		}
+		for i, argument := range call.Arguments {
+			if argument == nil || argument.Value == nil {
+				t.Fatalf("%s: argument %d is nil", test.source, i)
+			}
+		}
+	}
+}
