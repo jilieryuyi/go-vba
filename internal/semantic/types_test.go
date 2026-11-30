@@ -93,6 +93,9 @@ func TestResolveTypeReferenceRejectsAmbiguousAndNonTypeNames(t *testing.T) {
 	if _, err := scopes.ResolveTypeReference("Consumer", &ast.TypeReference{Name: "DoWork"}); !errors.Is(err, ErrInvalidTypeTarget) {
 		t.Fatalf("procedure as type error = %v, want ErrInvalidTypeTarget", err)
 	}
+	if _, err := scopes.ResolveTypeReference("Consumer", &ast.TypeReference{Name: "Decimal"}); !errors.Is(err, ErrInvalidTypeTarget) {
+		t.Fatalf("Decimal declared type error = %v, want ErrInvalidTypeTarget", err)
+	}
 	if _, err := scopes.ResolveTypeReference("Consumer", &ast.TypeReference{Name: "MissingType"}); !errors.Is(err, ErrUnknownType) {
 		t.Fatalf("unknown type error = %v, want ErrUnknownType", err)
 	}
