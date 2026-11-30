@@ -380,4 +380,4 @@
 
 - [x] P4-15-SET-REGRESSION — 索引 Property Set 命名索引参数、Optional 默认值、ByRef 写回及对象引用身份专项回归；CI run 46538339615 通过。
 - [x] P4-16-ASSIGN — 类实例默认成员索引赋值保留 AST 命名参数与 ByRef 左值，复用 Property Let/Set 绑定器；覆盖 VB_UserMemId=0 默认成员赋值回归。
-- [ ] P4-16 后续 — 默认成员读取/调用的完整命名参数和 ByRef 绑定、对象返回 Property Get 的多层委派、宿主对象默认成员协议与隐式默认成员转换。（已覆盖 GoVBA 类实例返回对象的默认成员读取/调用及索引 Let 赋值；索引 Set 与宿主对象路径仍待回归。）
+- [ ] P4-16 后续 — 默认成员读取/调用的完整命名参数和 ByRef 绑定、对象返回 Property Get 的多层委派、宿主对象默认成员协议与隐式默认成员转换。（已覆盖 GoVBA 类实例返回对象的默认成员读取/调用及索引 Let 赋值；GoVBA 类实例返回对象的索引 Let/Set 均已有回归；宿主对象路径与多层委派仍待实现。）
