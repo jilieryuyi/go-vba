@@ -198,7 +198,10 @@ func TestAnalyzeProjectSemanticsIncludesPropertyAccessDiagnostics(t *testing.T) 
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Value"},
-			&ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Value", Access: ast.PrivateAccess},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Value", Access: ast.PrivateAccess,
+				Parameters: []*ast.Parameter{{Name: "value"}},
+			},
 		},
 	}, "")
 	analysis, err := AnalyzeProjectSemantics(model)
