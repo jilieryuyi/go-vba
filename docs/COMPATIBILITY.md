@@ -40,3 +40,23 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 ## 6. 当前兼容性状态
 
 截至 2026-11-29，Lexer 已有初始实现，覆盖一部分标识符、字面量、注释、运算符、换行、显式续行和条件编译指令，并有自动化测试；数字/命名标签仍以普通 Token 序列表达，完整关键字表及大量边界行为尚未验证。Parser、Interpreter 和 VBA Runtime 尚未实现。因此 L1 目前只能标记为“部分前端基础已实现，整体语法兼容未建立”；L2 未实现；L3 尚未进入适配器实现阶段。后续按功能粒度更新，不提前承诺整体兼容等级。
+
+
+## 7. 类型名称解析初始证据
+
+当前语义层已建立声明类型名称解析的初始实现，并通过仓库自动化测试验证以下范围：
+
+- 内置声明类型名称：Boolean、Byte、Currency、Date、Double、Integer、Long、LongLong、Single、String。
+- Variant、Object 及当前目录中的 Collection/ErrObject 对象类别。
+- 当前项目中的 Enum、UDT 和类模块类型名称。
+- 当前模块 Private 类型与跨模块 Public/Global 类型可见性。
+- 已加载项目引用中的公开 Enum/UDT 导入。
+- 未知类型、非类型名称和可见类型歧义的 SEM014–SEM016 诊断。
+
+特别规则：Decimal 不是 VBA 可声明类型，只能作为 Variant 子类型通过 CDec 等路径产生；因此 `As Decimal` 应报告 SEM015。LongLong 仅适用于支持 64 位算术的 VBA 实现；LongPtr 与其他平台相关声明仍需后续引入目标环境配置。
+
+参考依据：
+- [Microsoft Learn — Decimal data type](https://learn.microsoft.com/en-us/office/vba/Language/Reference/User-Interface-Help/decimal-data-type)
+- [Microsoft Learn — Declared types (MS-VBAL)](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69)
+
+此证据只支持上述类型名称解析范围，不代表已实现表达式类型推导、赋值兼容性、结构体布局、完整平台条件或运行时值约束。
