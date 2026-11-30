@@ -69,7 +69,7 @@
 
 - [ ] P3-01 设计 Variant 与明确的子类型表示（部分完成：首版 tagged value 模型、特殊值标签、标量子类型、Decimal/Array/UDT 存储与受检访问已实现；run `46338323300` 的 gofmt、`go test ./...`、`go vet ./...` 通过；隐式转换、完整 Decimal/Date 语义、数组维度及对象比较仍未实现）
 - [ ] P3-02 区分 Empty、Null、Nothing、Error 和普通值（首批显式转换边界已实现：Empty 的零值转换、Null 错误 94、Nothing 错误 91、Error 当前映射错误 13；完整表达式传播语义仍待实现）
-- [ ] P3-03 实现数值、字符串、布尔值及日期等转换规则（初始 Convert 原语已支持数值/字符串/布尔值部分转换、整数中点舍入到偶数、Currency 缩放与边界检查、Decimal 精确输入；Date、区域设置及完整 VBA 转换边界仍未实现；已暴露 CBool/CByte/CInt/CLng/CLngLng/CLngPtr/CSng/CDbl/CCur/CDec/CStr 初始入口）
+- [ ] P3-03 实现数值、字符串、布尔值及日期等转换规则（初始 Convert 原语已支持数值/字符串/布尔值部分转换、整数中点舍入到偶数、Currency 缩放与边界检查、Decimal 精确输入；已新增 OLE Automation Date 序列双向转换与 CDate 初始入口（支持数值、Empty 和严格 ISO 日期/时间子集，负数序列、毫秒精度及 civil-time 时区策略有测试）；区域设置、日期字符串格式化和完整 VBA 转换边界仍未实现；已暴露 CBool/CByte/CInt/CLng/CLngLng/CLngPtr/CSng/CDbl/CCur/CDec/CStr 初始入口）
 - [ ] P3-04 评估并实现 Currency、Decimal、Date 等专用表示
 - [ ] P3-05 实现变量声明、常量、默认值和类型约束
 - [ ] P3-06 实现 ByRef/ByVal、可选参数和参数默认值
