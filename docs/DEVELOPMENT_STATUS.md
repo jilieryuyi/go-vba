@@ -6,7 +6,7 @@
 
 | 项目 | 当前状态 |
 |---|---|
-| 项目阶段 | P4 — 过程、控制流与错误处理（进行中） |
+| 项目阶段 | P4 — 过程、控制流与错误处理（进行中）；P5 类对象语义已有首版实现 |
 | 总体完成度 | P1–P2 已实现较广子集；P3 已实现 tagged Variant、转换/运算子集、数组与 Static 存储；P4 已实现主要控制流、过程调用、ByRef/Optional/ParamArray、过程级 Static 与部分错误处理；P5 已实现 Class Module、属性、对象生命周期、默认成员及类事件首版；P6 Host Adapter 仍需完善。完整 VBA 兼容性尚未达成 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
@@ -18,7 +18,7 @@
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
 | CI | 最近一次明确记录的完整验证：run `46416092430`（提交 `2963b5a`）gofmt、`go test ./...`、`go vet ./...` 全部通过。本轮 Resume 语义代码提交 `cdb2930dca52839eff13be14dc69cf2baf2e3a54` 已由 GitHub Actions run `46433878720` 完成 gofmt、`go test ./...`、`go vet ./...`，全部通过；后续仅文档记录提交 |
 
-**重要说明：** 当前仓库仍不具备完整 VBA 执行能力。已接入的 evaluator 仅覆盖表达式子集；过程调用、成员/索引访问、变量存储、语句控制流、错误处理和 Host Adapter 尚未形成完整执行链。
+**重要说明：** 当前仓库已形成可运行的分层解释执行链，覆盖受支持子集中的表达式、过程调用、变量/数组、主要控制流、错误处理、类实例、属性、默认成员和事件；但 VBA 语法、类型转换、对象模型、错误编号、标准库及 Office/COM 互操作仍有大量缺口。不得将当前实现描述为完整 VBA 执行器或完整 Office 兼容。
 
 ## 2. 工作包状态
 
@@ -1321,3 +1321,15 @@
 - 新增默认成员执行级回归，覆盖 `VB_UserMemId = 0`、命名索引参数、ByRef 写回和属性结果。
 - GitHub Actions run `46538339615`（commit `0df4cca`）：gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 边界：本次仅打通类实例默认成员的索引赋值参数委派；默认成员调用端的命名参数/ByRef 语义、对象返回 Getter 自动委派、宿主对象默认成员协议仍需继续实现。
+
+
+### 2026-12-01 — P4-16 默认成员对象返回委派（增量）
+
+- 目标：补齐 VB_UserMemId = 0 默认成员链中的对象返回 Property Get 场景。
+- 修改：internal/interpreter/class_runtime.go 新增 invokePropertyGetDefault。当成员调用目标是无索引参数的 Property Get，且该 Property Get 返回 GoVBA 类实例时，解释器先执行 getter，再将原始调用参数委派给返回实例的默认成员。
+- 集成：internal/interpreter/context.go 的类成员调用分派优先尝试该委派；普通方法调用、有索引参数的 Property Get、非类对象返回值仍走原有路径。
+- 回归：internal/interpreter/class_advanced_runtime_test.go 新增 TestObjectValuedPropertyGetDelegatesIndexedCallToReturnedDefaultMember，覆盖 parent.Child(7) → Property Get Child → 返回对象默认 Item(7) 的完整链路。
+- 提交：实现 b14be695d29c45b0ce1ae94e3c1567104da9f90c；调用分派 6ec67a6764a85a77852cea3f3ed8372964732ed9；回归测试 e896d2f3c8bd495334bdb6344f1c5b746c6a0411。
+- 验证：GitHub commit status 当前未返回检查项；尚未确认本轮 gofmt、go test ./...、go vet ./... 结果，因此本项保持待 CI 验证，不标记为已验收。
+- 限制：当前委派只覆盖返回 GoVBA classInstance 的零参数 Property Get；宿主对象默认成员元数据协议、Property Get 返回宿主对象后的默认成员委派、隐式默认成员值转换和更复杂的默认成员重载仍未实现。
+- 下一步：取得 CI 结果并修复问题；随后将默认成员能力抽象为 Runtime/Host Adapter 可选协议，再补齐对象返回宿主对象与隐式默认成员转换测试。
