@@ -82,7 +82,7 @@ func TestParseUnparenthesizedProcedureCalls(t *testing.T) {
 		"Call Foo(value)",
 		"Call Foo first, second",
 		"Call Foo",
-		"object.Run value",
+		"obj.Run value",
 	} {
 		statements := parseStatements(t, source)
 		if len(statements) != 1 {
