@@ -552,12 +552,14 @@ func (o *classInstance) dispose() error {
 	}
 	if !o.initialized {
 		o.disposed = true
+		o.detachWithEvents()
 		o.listeners = nil
 		return nil
 	}
 	terminator := o.findProcedure("Class_Terminate", ast.SubProcedure)
 	if terminator == nil {
 		o.disposed = true
+		o.detachWithEvents()
 		o.listeners = nil
 		return nil
 	}

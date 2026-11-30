@@ -122,3 +122,49 @@ func TestParseIdentifierExpressionIsNotMistakenForCall(t *testing.T) {
 		t.Fatalf("expression = %T, want IdentifierExpression", expression)
 	}
 }
+
+func TestParseReDimAndEraseStatements(t *testing.T) {
+	statements := parseStatements(t, "ReDim values(1 To 3, -2 To 2)\nReDim Preserve values(1 To 3, -2 To 4)\nErase values, cache")
+	if len(statements) != 3 {
+		t.Fatalf("got %d statements, want 3", len(statements))
+	}
+	first, ok := statements[0].(*ast.ReDimStatement)
+	if !ok || first.Preserve || len(first.Targets) != 1 {
+		t.Fatalf("first statement = %#v, want non-Preserve ReDim", statements[0])
+	}
+	if first.Targets[0].Name != "values" || len(first.Targets[0].Dimensions) != 2 {
+		t.Fatalf("first ReDim target = %#v, want two dimensions", first.Targets[0])
+	}
+	if first.Targets[0].Dimensions[0].Lower == nil || first.Targets[0].Dimensions[1].Lower == nil {
+		t.Fatalf("explicit lower bounds were not preserved: %#v", first.Targets[0].Dimensions)
+	}
+	second, ok := statements[1].(*ast.ReDimStatement)
+	if !ok || !second.Preserve || len(second.Targets) != 1 {
+		t.Fatalf("second statement = %#v, want ReDim Preserve", statements[1])
+	}
+	erase, ok := statements[2].(*ast.EraseStatement)
+	if !ok || len(erase.Names) != 2 || erase.Names[0] != "values" || erase.Names[1] != "cache" {
+		t.Fatalf("third statement = %#v, want Erase values, cache", statements[2])
+	}
+}
+
+func TestReDimAndEraseParserRejectInvalidTargets(t *testing.T) {
+	cases := []string{
+		"ReDim",
+		"ReDim values",
+		"Erase",
+		"Erase values,",
+	}
+	for _, source := range cases {
+		t.Run(source, func(t *testing.T) {
+			tokens, lexDiagnostics := lexer.New(source).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, diagnostics := New(tokens).ParseStatements()
+			if len(statements) != 0 || len(diagnostics) == 0 {
+				t.Fatalf("statements=%#v diagnostics=%+v, want a syntax diagnostic", statements, diagnostics)
+			}
+		})
+	}
+}
