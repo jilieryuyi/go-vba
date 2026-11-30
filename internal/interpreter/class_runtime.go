@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -9,17 +10,22 @@ import (
 )
 
 type classDefinition struct {
-	module     *ast.Module
-	fields     []*ast.VariableDeclarator
-	procedures map[string][]*ast.ProcedureDeclaration
+	module        *ast.Module
+	fields        []*ast.VariableDeclarator
+	fieldAccess   map[string]ast.AccessModifier
+	procedures    map[string][]*ast.ProcedureDeclaration
+	events        map[string]*ast.EventDeclaration
+	defaultMember string
 }
 
 type classInstance struct {
-	context     *EvaluationContext
-	class       *classDefinition
-	fields      *Environment
-	initialized bool
-	disposed    bool
+	context      *EvaluationContext
+	class        *classDefinition
+	fields       *Environment
+	initialized  bool
+	disposed     bool
+	listeners    map[string]map[uint64]EventHandler
+	nextListener uint64
 }
 
 func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
@@ -30,7 +36,7 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 	if _, exists := c.classes[key]; exists {
 		return fmt.Errorf("%w: class %s", ErrDuplicateProcedure, module.Name)
 	}
-	definition := &classDefinition{module: module, procedures: make(map[string][]*ast.ProcedureDeclaration)}
+	definition := &classDefinition{module: module, fieldAccess: make(map[string]ast.AccessModifier), procedures: make(map[string][]*ast.ProcedureDeclaration), events: make(map[string]*ast.EventDeclaration)}
 	for _, declaration := range module.Declarations {
 		switch item := declaration.(type) {
 		case *ast.VariableDeclaration:
@@ -41,6 +47,9 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 				return fmt.Errorf("%w: WithEvents class field %s", ErrUnsupportedStatement, module.Name)
 			}
 			definition.fields = append(definition.fields, item.Variables...)
+			for _, field := range item.Variables {
+				if field != nil { definition.fieldAccess[normalizeIdentifier(field.Name)] = item.Access }
+			}
 		case *ast.ProcedureDeclaration:
 			if item == nil {
 				continue
@@ -56,6 +65,25 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 				}
 			}
 			definition.procedures[procedureKey] = append(definition.procedures[procedureKey], item)
+		case *ast.EventDeclaration:
+			if item == nil { continue }
+			eventKey := normalizeIdentifier(item.Name)
+			if _, exists := definition.events[eventKey]; exists { return fmt.Errorf("%w: class event %s.%s", ErrDuplicateProcedure, module.Name, item.Name) }
+			definition.events[eventKey] = item
+		}
+	}
+	for _, attribute := range module.Attributes {
+		if attribute == nil || attribute.Value == nil { continue }
+		name := strings.TrimSpace(attribute.Name)
+		const suffix = ".VB_UserMemId"
+		if len(name) <= len(suffix) || !strings.EqualFold(name[len(name)-len(suffix):], suffix) { continue }
+		literal, ok := attribute.Value.(*ast.LiteralExpression)
+		if !ok || literal == nil { continue }
+		number, err := strconv.ParseFloat(strings.ReplaceAll(literal.Token.Lexeme, "&", ""), 64)
+		if err == nil && number == 0 {
+			memberName := name[:len(name)-len(suffix)]
+			if definition.defaultMember != "" && !strings.EqualFold(definition.defaultMember, memberName) { return fmt.Errorf("%w: multiple default members in class %s", ErrUnsupportedStatement, module.Name) }
+			definition.defaultMember = memberName
 		}
 	}
 	c.classes[key] = definition
@@ -67,7 +95,7 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 	if !ok {
 		return runtime.Variant{}, fmt.Errorf("%w: class %s", ErrUnknownProcedure, name)
 	}
-	instance := &classInstance{context: c, class: definition, fields: NewChildEnvironment(c.Variables)}
+	instance := &classInstance{context: c, class: definition, fields: NewChildEnvironment(c.Variables), listeners: make(map[string]map[uint64]EventHandler)}
 	for _, field := range definition.fields {
 		if field == nil {
 			continue
@@ -124,8 +152,10 @@ func (o *classInstance) ReadMember(name string) (runtime.Variant, error) {
 		return runtime.Variant{}, err
 	}
 	if getter := o.findProcedure(name, ast.PropertyGetProcedure); getter != nil {
+		if err := o.checkProcedureAccess(getter); err != nil { return runtime.Variant{}, err }
 		return o.invoke(getter, nil)
 	}
+	if err := o.checkFieldAccess(name); err != nil { return runtime.Variant{}, err }
 	return o.fields.Get(name)
 }
 
@@ -137,6 +167,7 @@ func (o *classInstance) InvokeMember(name string, arguments []runtime.Variant) (
 	if procedure == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: class member %s", ErrUnknownProcedure, name)
 	}
+	if err := o.checkProcedureAccess(procedure); err != nil { return runtime.Variant{}, err }
 	return o.invoke(procedure, arguments)
 }
 
@@ -145,9 +176,11 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 		return err
 	}
 	if setter := o.findProcedure(name, ast.PropertyLetProcedure); setter != nil {
+		if err := o.checkProcedureAccess(setter); err != nil { return err }
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
 	}
+	if err := o.checkFieldAccess(name); err != nil { return err }
 	return o.fields.Assign(name, value, ast.LetAssignment)
 }
 
@@ -156,9 +189,11 @@ func (o *classInstance) SetMember(name string, value runtime.Variant) error {
 		return err
 	}
 	if setter := o.findProcedure(name, ast.PropertySetProcedure); setter != nil {
+		if err := o.checkProcedureAccess(setter); err != nil { return err }
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
 	}
+	if err := o.checkFieldAccess(name); err != nil { return err }
 	return o.fields.Assign(name, value, ast.SetAssignment)
 }
 
@@ -170,6 +205,7 @@ func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.
 	if setter == nil {
 		return fmt.Errorf("%w: Property Let %s", ErrUnknownProcedure, name)
 	}
+	if err := o.checkProcedureAccess(setter); err != nil { return err }
 	values := append([]runtime.Variant(nil), arguments...)
 	values = append(values, value)
 	_, err := o.invoke(setter, values)
@@ -184,6 +220,7 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 	if setter == nil {
 		return fmt.Errorf("%w: Property Set %s", ErrUnknownProcedure, name)
 	}
+	if err := o.checkProcedureAccess(setter); err != nil { return err }
 	values := append([]runtime.Variant(nil), arguments...)
 	values = append(values, value)
 	_, err := o.invoke(setter, values)
@@ -226,6 +263,7 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 	if procedure == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: class member %s", ErrUnknownProcedure, name)
 	}
+	if err := o.checkProcedureAccess(procedure); err != nil { return runtime.Variant{}, err }
 	if call == nil || caller == nil {
 		return runtime.Variant{}, ErrUnsupportedArgument
 	}
@@ -350,6 +388,49 @@ func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, argumen
 	ctx.Variables, ctx.procedures = previousVariables, previousProcedures
 	ctx.currentObject = previousObject
 	return result, err
+}
+
+func (o *classInstance) isInternalCaller() bool {
+	if o == nil || o.context == nil || o.context.currentObject.Kind() != runtime.ObjectKind { return false }
+	object, err := o.context.currentObject.Object()
+	if err != nil { return false }
+	caller, ok := object.(*classInstance)
+	return ok && caller.class == o.class
+}
+
+func (o *classInstance) checkProcedureAccess(procedure *ast.ProcedureDeclaration) error {
+	if procedure == nil { return ErrUnknownProcedure }
+	if procedure.Access == ast.PrivateAccess && !o.isInternalCaller() {
+		return fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, o.class.module.Name, procedure.Name)
+	}
+	return nil
+}
+
+func (o *classInstance) checkFieldAccess(name string) error {
+	access, exists := o.class.fieldAccess[normalizeIdentifier(name)]
+	if !exists { return fmt.Errorf("%w: class field %s", ErrUnknownProcedure, name) }
+	if (access == ast.DefaultAccess || access == ast.PrivateAccess) && !o.isInternalCaller() {
+		return fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, o.class.module.Name, name)
+	}
+	return nil
+}
+
+func (o *classInstance) invokeDefault(call *ast.CallExpression, caller *EvaluationContext) (runtime.Variant, error) {
+	if o.class.defaultMember == "" {
+		return runtime.Variant{}, fmt.Errorf("%w: class %s has no default member", ErrUnknownProcedure, o.class.module.Name)
+	}
+	return o.invokeCall(o.class.defaultMember, call, caller)
+}
+
+func (o *classInstance) memberCell(name string) *variable {
+	return &variable{
+		name: name,
+		readValue: func() (runtime.Variant, error) { return o.ReadMember(name) },
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+			if kind == ast.SetAssignment { return o.SetMember(name, value) }
+			return o.LetMember(name, value)
+		},
+	}
 }
 
 // dispose runs Class_Terminate at most once. Explicit release is deterministic;
