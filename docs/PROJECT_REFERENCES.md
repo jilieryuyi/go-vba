@@ -37,11 +37,11 @@ The precedence among multiple referenced projects must be encoded as an explicit
 
 ## Current implementation
 
-The project container currently supports loaded project edges through `Reference.Target`, `AddProjectReference`, and case-insensitive `FindReference`. It rejects nil targets and duplicate aliases while permitting cycles. It does not yet import symbols into `ProjectScopes`, enforce `Option Private Module` across projects, or resolve qualified project names.
+The project container supports loaded project edges through `Reference.Target`, `AddProjectReference`, and case-insensitive `FindReference`. It rejects nil targets and duplicate aliases while permitting cycles. The semantic layer now has an initial `BuildProjectExportView`: it exports Public/Global declarations from standard modules and excludes modules marked `Option Private Module` and class-instance members. This view is not yet connected to importing-project resolution; qualified project names, reference precedence, and ambiguity diagnostics remain pending.
 
 ## Acceptance criteria for the next stages
 
-- Unit tests for export visibility, including Public, Private, default access and Option Private Module.
+- [x] Unit tests for export visibility, including Public, Private, default access and Option Private Module (initial declaration categories).
 - Tests proving local declarations take precedence over imported names.
 - Tests for deterministic reference priority and ambiguity diagnostics.
 - Tests for qualified alias/module/member lookup and inaccessible target members.
