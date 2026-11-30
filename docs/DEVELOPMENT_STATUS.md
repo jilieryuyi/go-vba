@@ -761,4 +761,4 @@
 - While 不消费其他循环控制信号；例如嵌套在 While 内的 Exit For 会继续传播到所属 For 循环处理。VBA While...Wend 没有 Exit While 语句。
 - 测试覆盖正常迭代、初始条件为 False、嵌套 While、条件/循环体错误传播，以及 Exit For 穿过 While 的控制流行为。
 - 限制：无条件成立且循环体不改变条件的 While 会持续运行；宿主执行预算与取消机制尚未接入。该实现不代表完整错误处理、GoTo/Resume 或过程级 Exit 已支持。
-- 验证：代码提交后的 GitHub Actions 结果待确认。
+- 验证：最终代码与格式修复提交 `ff39de431060c048969c77754ff8ce15fe6754f9` 对应 Actions run `46370617354` 已通过 gofmt、`go test ./...`、`go vet ./...`。首轮 run `46370468681` 仅因新增代码和测试多余空行未通过格式检查，已修复后完整通过。
