@@ -1,0 +1,96 @@
+package interpreter
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestClassInitializeAndTerminateLifecycle(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "LifecycleProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mState", Type: &ast.TypeReference{Name: "Long"}}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("mState = 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("mState = 2"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "State",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body: parseStatementsForContext("State = mState"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New LifecycleProbe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+	state, err := ctx.Evaluate(parseExpressionForContext("GetState(value)"))
+	_ = state
+	_ = err
+	initial, err := instance.fields.Get("mState")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := initial.Int64(); number != 1 {
+		t.Fatalf("Class_Initialize state = %v, want 1", initial)
+	}
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatal(err)
+	}
+	terminated, err := instance.fields.Get("mState")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := terminated.Int64(); number != 2 {
+		t.Fatalf("Class_Terminate state = %v, want 2", terminated)
+	}
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("second release must be idempotent: %v", err)
+	}
+	if _, err := instance.ReadMember("State"); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("member access after release error = %v, want ErrObjectDisposed", err)
+	}
+}
+
+func TestClassInitializeFailureDoesNotReturnInstance(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "BrokenLifecycle",
+		Kind: ast.ClassModule,
+		Declarations: []*ast.ProcedureDeclaration{},
+	}
+	classModule.Declarations = append(classModule.Declarations,
+		&ast.ProcedureDeclaration{
+			Kind: ast.SubProcedure,
+			Name: "Class_Initialize",
+			Body: parseStatementsForContext("missingVariable = 1"),
+		},
+	)
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("New BrokenLifecycle")); err == nil {
+		t.Fatal("expected Class_Initialize failure")
+	}
+}
