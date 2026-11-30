@@ -764,6 +764,8 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executeWhile(node)
 	case *ast.ForEachStatement:
 		return c.executeForEach(node)
+	case *ast.RaiseEventStatement:
+		return c.executeRaiseEvent(node)
 	case *ast.OnErrorStatement:
 		switch node.Mode {
 		case ast.OnErrorResumeNext:
