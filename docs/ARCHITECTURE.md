@@ -361,3 +361,14 @@ findVisibleVariable 将 Public/Global 模块成员的无限定查找集中在 In
 - `Resume label` 按大小写不敏感规则跳转到当前执行语句列表中的指定标签。
 
 三种形式都要求当前存在活动错误处理程序；执行 Resume 后处理程序退出活动状态。Resume label 若在当前执行语句列表中找不到目标，会返回明确的运行时错误。标签的作用域仍受当前 Execute 语句列表限制；跨过程 Resume 和完整 VBA Err 状态尚未实现。
+
+
+## 31. Err 运行时对象与错误状态
+
+每个 `EvaluationContext` 拥有独立的 Err 状态，避免多个解释器实例之间共享可变错误信息。通过内建标识符 `Err` 暴露对象成员：
+- `Number`、`Description`、`Source` 支持读取和赋值。
+- `Err.Raise number[, source[, description]]` 产生 `runtime.RuntimeError`，并记录 VBA 错误编号、来源和描述。
+- `Err.Clear` 清除上述三个字段。
+- 解释器捕获运行时错误时更新 Err；已有 `runtime.RuntimeError` 的编号、描述和 Source 被保留。当前通用 Go 错误映射只是首版策略，不代表完整 VBA 错误编号表。
+
+Err 是语言运行时对象，使用 `runtime.MemberReader`、`MemberLetWriter`、`MemberInvoker` 通用对象协议；Office Host Adapter 不需要直接依赖 Err 的实现。HelpFile、HelpContext、LastDllError、完整错误号映射以及宿主异常分类仍待后续迭代。
