@@ -21,3 +21,15 @@ type MemberLetWriter interface {
 type MemberSetWriter interface {
 	SetMember(name string, value Variant) error
 }
+
+
+// IndexedMemberLetWriter handles a Property Let assignment whose target has
+// index arguments, such as obj.Item(1) = value.
+type IndexedMemberLetWriter interface {
+	LetMemberWithArguments(name string, arguments []Variant, value Variant) error
+}
+
+// IndexedMemberSetWriter handles an indexed Property Set assignment.
+type IndexedMemberSetWriter interface {
+	SetMemberWithArguments(name string, arguments []Variant, value Variant) error
+}
