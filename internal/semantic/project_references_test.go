@@ -165,7 +165,6 @@ func TestProjectReferenceResolverHandlesCyclesAndUnloadedReferences(t *testing.T
 	}
 }
 
-
 func TestAnalyzeProjectSemanticsDiagnosesUnknownQualifiedReferenceMember(t *testing.T) {
 	library := referenceProject(t, "Library", "API", "ExternalFunc", ast.PublicAccess)
 	consumer, _ := project.New("Consumer")
