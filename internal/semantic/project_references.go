@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
 )
 
@@ -37,22 +36,27 @@ func BuildProjectReferenceResolver(owner *project.Project) (*ProjectReferenceRes
 	// A project can be reached through a cycle. Each referenced project is
 	// analyzed once per resolver; its own references are not recursively
 	// imported into the current project's namespace.
-	visited := map[*project.Project]bool{owner: true}
+	viewsByProject := make(map[*project.Project]*ProjectExportView)
 	for _, reference := range owner.References {
-		if reference.Target == nil || visited[reference.Target] {
+		if reference.Target == nil {
 			continue
 		}
-		visited[reference.Target] = true
-		scopes, err := BuildProjectScopes(reference.Target)
-		if err != nil {
-			return nil, fmt.Errorf("reference %q: %w", reference.Name, err)
+		view := viewsByProject[reference.Target]
+		if view == nil && reference.Target != owner {
+			scopes, err := BuildProjectScopes(reference.Target)
+			if err != nil {
+				return nil, fmt.Errorf("reference %q: %w", reference.Name, err)
+			}
+			view, err = BuildProjectExportView(reference.Target, scopes)
+			if err != nil {
+				return nil, fmt.Errorf("reference %q: %w", reference.Name, err)
+			}
+			viewsByProject[reference.Target] = view
+			resolver.views = append(resolver.views, view)
 		}
-		view, err := BuildProjectExportView(reference.Target, scopes)
-		if err != nil {
-			return nil, fmt.Errorf("reference %q: %w", reference.Name, err)
+		if view != nil {
+			resolver.aliases[normalizeName(reference.Name)] = view
 		}
-		resolver.views = append(resolver.views, view)
-		resolver.aliases[normalizeName(reference.Name)] = view
 	}
 	return resolver, nil
 }
@@ -137,4 +141,3 @@ func projectReferenceAliasSymbol(alias string) *Symbol {
 	return &Symbol{Name: alias, Kind: ProjectReferenceSymbol}
 }
 
-var _ = ast.StandardModule
