@@ -30,7 +30,7 @@ The project is developed from the language specification upward. It is not a mac
 - Interpreter: **not started**
 - VBA runtime: **initial tagged Variant value model implemented** (special values, scalar subtype tags, exact Decimal storage, opaque host object references, defensive copies for Array/UDT; initial explicit numeric/string/Boolean coercion primitives are implemented; locale/date conversions and expression execution remain unimplemented)
 - Host adapter: **not started**
-- Latest verified CI: **Variant runtime foundation passed** (`gofmt`, `go test ./...`, `go vet ./...`; run `46338323300`). Earlier verified milestones include parser recovery, project/reference semantic analysis, declaration type resolution, Enum/UDT member lookup, and Property accessor signature diagnostics. The runtime currently provides a tagged value model only; conversion, execution, arrays with VBA bounds, and ByRef semantics remain pending.
+- Latest verified CI: **Variant coercion and named conversion entry points passed** (`gofmt`, `go test ./...`, `go vet ./...`; run `46339582749`). Earlier verified milestones include parser recovery, project/reference semantic analysis, declaration type resolution, Enum/UDT member lookup, Property accessor signature diagnostics, and the initial tagged Variant value model. The runtime currently has an initial explicit conversion subset; locale/date conversion, full VBA coercion semantics and expression execution remain pending.
 
 The authoritative progress record is [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). See [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
 
