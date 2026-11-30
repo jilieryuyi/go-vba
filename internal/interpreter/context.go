@@ -1068,7 +1068,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		frameModule = moduleState.module.Name
 	} else if object, objectErr := c.currentObject.Object(); objectErr == nil {
 		if instance, ok := object.(*classInstance); ok && instance.class != nil {
-			frameModule = instance.class.name
+			frameModule = instance.class.module.Name
 		}
 	}
 	c.callStack = append(c.callStack, runtime.ErrorFrame{
