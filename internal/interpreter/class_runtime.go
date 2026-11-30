@@ -727,6 +727,44 @@ func (o *classInstance) invokePropertyGetDefault(name string, call *ast.CallExpr
 	return delegated, true, err
 }
 
+
+ // assignThroughPropertyGetDefault handles indexed assignment through a
+ // zero-argument object-valued Property Get when the property itself has no
+ // matching Let/Set accessor. The original AST arguments are forwarded so
+ // named arguments and ByRef l-values retain their binding semantics.
+func (o *classInstance) assignThroughPropertyGetDefault(name string, supplied []*ast.Argument, value runtime.Variant, kind ast.AssignmentKind, caller *EvaluationContext) (bool, error) {
+	if o == nil || caller == nil || len(supplied) == 0 {
+		return false, nil
+	}
+	procedureKind := ast.PropertyLetProcedure
+	if kind == ast.SetAssignment {
+		procedureKind = ast.PropertySetProcedure
+	}
+	if o.findProcedure(name, procedureKind) != nil {
+		return false, nil
+	}
+	getter := o.findProcedure(name, ast.PropertyGetProcedure)
+	if getter == nil || len(getter.Parameters) != 0 {
+		return false, nil
+	}
+	propertyValue, err := o.ReadMember(name)
+	if err != nil {
+		return true, err
+	}
+	object, err := propertyValue.Object()
+	if err != nil {
+		return false, nil
+	}
+	instance, ok := object.(*classInstance)
+	if !ok || instance.class == nil || instance.class.defaultMember == "" {
+		return false, nil
+	}
+	if err := instance.assignPropertyWithArguments(instance.class.defaultMember, supplied, value, kind, caller); err != nil {
+		return true, err
+	}
+	return true, nil
+}
+
 func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller *EvaluationContext) (runtime.Variant, error) {
 	if call == nil || caller == nil {
 		return runtime.Variant{}, ErrUnsupportedArgument
