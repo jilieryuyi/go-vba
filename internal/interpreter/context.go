@@ -389,7 +389,6 @@ func (c *EvaluationContext) evaluateLoopCondition(expression ast.Expression) (bo
 	return value.Bool()
 }
 
-
 func (c *EvaluationContext) executeWhile(statement *ast.WhileStatement) error {
 	if statement == nil || statement.Condition == nil {
 		return ErrUnsupportedStatement

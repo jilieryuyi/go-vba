@@ -669,7 +669,6 @@ func TestDoLoopPropagatesConditionAndBodyErrors(t *testing.T) {
 	}
 }
 
-
 func TestWhileWendExecutesUntilConditionIsFalse(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	_ = ctx.DeclareVariable("i", runtime.Long(0))
