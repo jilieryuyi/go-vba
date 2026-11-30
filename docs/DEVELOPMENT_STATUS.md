@@ -954,3 +954,18 @@
 - **CI 验证**：GitHub Actions run `46397832260` 对提交 `280906d` 执行 gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **边界**：尚未实现 VBA `WithEvents` 声明自动绑定/事件处理过程发现、COM/Office 宿主事件连接、COM 引用计数和自动终结；默认成员的完整隐式求值/属性重载规则、多维/带下界数组及多维 ByRef 左值仍待实现。类过程仍通过同一 EvaluationContext 临时安装实例状态，因此单个 EvaluationContext 并发执行仍不安全。
 - **下一阶段**：建立 WithEvents/事件处理过程绑定模型、完善默认成员上下文求值和数组维度/下界模型；随后处理 Static 生命周期、Err 对象与 Resume retry 语义。
+
+
+### 2026-11-30 — P3-07 / P5-04 数组与 WithEvents 运行时首版
+- **数组元数据**：runtime.Variant 数组新增每维 inclusive lower/upper bounds 和元素默认值；数组按 row-major 方式展平存储，提供 ArrayBounds、IsArrayAllocated、ArrayAt、SetArrayAt。
+- **多维访问**：解释器支持多个位置下标的数组读取、赋值和 ByRef 左值；校验下标数量与上下界，数组元素数量设置运行时上限。
+- **固定/动态声明**：过程局部 Dim a() 创建未分配动态数组；Dim a(1 To 3, -1 To 2) As Long 直接分配固定多维数组；无显式 lower bound 时使用当前 EvaluationContext 的 Options.Base。
+- **ReDim / Preserve**：新增 ReDimStatement/EraseStatement Parser 路径和执行器；支持多目标 ReDim、ReDim Preserve、数组 bounds 表达式求值。Preserve 首版只允许维度数量和 lower bounds 保持不变、非最后维度 upper bounds 不变，最后一维 upper bound 可扩展/收缩，并复制交集元素。
+- **Erase**：固定数组恢复声明元素默认值并保留 bounds；动态数组变为未分配状态，但保留后续 ReDim 所需的元素默认类型。
+- **元素类型与赋值语义**：数组元素写入执行声明元素类型转换；Variant 数组写入明确区分 Let/Set，Object/Nothing 只能通过 Set 存储，普通标量不能通过 Set 存储。
+- **WithEvents 自动绑定**：新增 runtime.EventSource 接口；Class Module 中声明的 WithEvents 字段在执行 Set 对象源时，按字段名_事件名发现同类 Sub 处理过程并订阅；重新赋值、Set Nothing、Class_Initialize 失败以及对象 ReleaseObject 均清理订阅。
+- **事件源边界**：GoVBA 类实例已实现 EventSource；其他宿主事件源需要由 Host Adapter 显式实现该接口。回调复用事件参数检查并在同步回调时通过类过程调用帧执行。
+- **测试**：新增 internal/runtime/array_bounds_test.go、internal/interpreter/array_runtime_test.go、internal/interpreter/with_events_test.go；扩展 internal/parser/statements_test.go 覆盖 ReDim/Erase AST 和非法语法。
+- **CI**：GitHub Actions run 46401647009 对提交 dd19a4a 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：数组运行时当前仅接入过程局部数组声明；模块级数组、类字段数组、完整 SAFEARRAY/Office 数组互操作和完整 VBA 数组内置函数尚未实现。ReDim Preserve 仅实现最后维度 upper bound 调整。WithEvents 当前限于 Class Module，事件处理过程按字段名_事件名约定发现；Document/Form/标准模块自动处理过程发现和 Office/COM 事件连接未实现。COM 引用计数和自动析构未实现，类实例仍由宿主显式 ReleaseObject。
+- **下一步**：模块级变量/数组环境及项目生命周期整合；继续完善默认成员隐式转换、LBound/UBound/Array、SAFEARRAY adapter；随后推进 Static、Err 和 Resume retry。

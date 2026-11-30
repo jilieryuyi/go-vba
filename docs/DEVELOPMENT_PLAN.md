@@ -73,7 +73,7 @@
 - [ ] P3-04 评估并实现 Currency、Decimal、Date 等专用表示（Decimal 初始数值 envelope 已实现：96-bit 最大系数、scale 28、midpoint-to-even 舍入和溢出测试；VBA 差分验证及算术运算仍待完成）
 - [ ] P3-05 实现变量声明、常量、默认值和类型约束（已接入局部标量 Dim/Const、基础类型默认值及赋值转换；模块级变量、数组、UDT/Enum/Class 类型、Static 生命周期和完整类型语义待实现）
 - [ ] P3-06 实现 ByRef/ByVal、可选参数和参数默认值
-- [ ] P3-07 实现数组维度、上下界、动态数组及 ReDim/Preserve
+- [ ] P3-07 实现数组维度、上下界、动态数组及 ReDim/Preserve（已实现过程局部固定/动态数组、多维上下界、ReDim、受限 ReDim Preserve、Erase 和元素类型/Let/Set 语义；模块级数组声明及完整 VBA 数组函数、SAFEARRAY/宿主数组互操作仍待实现）
 **验收：** 值和转换规则有边界测试；ByRef 修改行为可验证；数组上下界及维度语义有测试。
 
 ### P4 — 过程、控制流与错误处理
@@ -89,7 +89,7 @@
 - [ ] P5-01 实现 Class Module、实例生命周期和字段
 - [ ] P5-02 实现对象引用、Nothing 和对象身份
 - [ ] P5-03 实现默认成员与属性访问规则
-- [ ] P5-04 实现接口、事件及 WithEvents 所需语义
+- [ ] P5-04 实现接口、事件及 WithEvents 所需语义（GoVBA Class Module 已支持 Event/RaiseEvent、runtime.EventSource 和 WithEvents 字段按字段名_事件名自动绑定、重绑定/Set Nothing/释放时取消订阅；标准模块/文档模块事件处理过程发现、Office/COM 事件连接及完整签名兼容仍待实现）
 - [ ] P5-05 实现集合与枚举等必要语言运行时抽象
 - [ ] P5-06 明确对象释放、循环引用和宿主对象所有权策略
 **验收：** 类实例、对象引用、属性调用和对象生命周期具备独立测试。
@@ -206,3 +206,18 @@
 - 代码与测试提交：`a8f34510d4261f56789e773ecbb0190f6619fdc0`。
 - GitHub Actions Run 737：gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 该验收仅覆盖标识符变量 ByRef、ByVal 隔离、嵌套引用转发和非法实参拒绝；不代表成员/索引实参或全部 VBA 类型兼容规则已完成。
+
+
+### P3-07 / P5-04 数组与 WithEvents 运行时增量（2026-11-30）
+
+- [x] Variant 数组维度模型：新增 runtime.ArrayBound，保存每一维 inclusive lower/upper bounds；数组按 row-major 顺序存储，支持多维下标、越界和下标数量检查，并限制最大元素数。
+- [x] 局部数组声明：区分 Dim values() 动态数组和带维度的固定数组；固定数组按声明类型初始化元素，动态数组保留元素默认类型供后续 ReDim 使用。
+- [x] ReDim：Parser/AST/Interpreter 接入 ReDim、ReDim Preserve；支持一条语句中的多个目标，数组 bounds 表达式在执行时求值，默认下界使用当前模块 Option Base。
+- [x] ReDim Preserve：保留重叠元素；当前限制为维度数量与所有 lower bound 不变，只允许最后一维 upper bound 改变。该规则不覆盖 VBA 所有数组/SAFEARRAY 互操作边界。
+- [x] Erase：固定数组重置为声明元素默认值并保留 bounds；动态数组释放分配并保留未来 ReDim 的元素默认类型。
+- [x] 数组元素赋值：按声明元素类型执行转换；Variant 数组的元素写入区分 Let 和 Set，拒绝 Let 存储对象引用及 Set 存储普通值；多维数组元素也可作为 ByRef lvalue。
+- [x] WithEvents：新增 runtime.EventSource 能力接口。Class Module 的 WithEvents 字段在 Set 对象源时扫描同类 Sub 字段名_事件名 处理过程并订阅；字段重新 Set、Set Nothing、接收对象 ReleaseObject 或初始化失败时取消订阅。
+- [x] 事件回调：复用事件声明和 RaiseEvent 签名检查；订阅令牌按字段保存，重新绑定采用新订阅成功后再替换旧订阅，失效 generation 阻止旧回调继续执行。
+- 测试：增加 internal/runtime/array_bounds_test.go、internal/interpreter/array_runtime_test.go、internal/interpreter/with_events_test.go；扩展 internal/parser/statements_test.go 覆盖 ReDim/Erase AST 和非法输入。
+- CI：Actions run 46401647009（提交 dd19a4a）的 gofmt、go test ./...、go vet ./... 全部通过。
+- 限制：数组声明/分配当前接入过程局部 Dim；模块级数组、类字段数组、Option Base 与项目/模块装载器的全链路绑定、完整多维 Preserve/UBound/LBound/Array 函数和 SAFEARRAY 互操作仍待实现。WithEvents 当前仅覆盖 GoVBA Class Module，事件源需实现 runtime.EventSource；不代表标准模块、Document/Form 模块及 Office/COM 事件已接通。对象引用仍采用显式 ReleaseObject，不实现 COM 引用计数或自动 Set Nothing 析构。
