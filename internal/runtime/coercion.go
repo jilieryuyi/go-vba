@@ -59,6 +59,8 @@ func Convert(value Variant, target Kind) (Variant, error) {
 	}
 
 	switch target {
+	case DateKind:
+		return convertDate(value)
 	case StringKind:
 		return convertString(value)
 	case BooleanKind:
@@ -67,6 +69,21 @@ func Convert(value Variant, target Kind) (Variant, error) {
 		return convertNumeric(value, target)
 	default:
 		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+	}
+}
+
+func convertDate(value Variant) (Variant, error) {
+	switch value.kind {
+	case EmptyKind:
+		return DateFromOADate(0)
+	case StringKind:
+		return parseCDateText(strings.TrimSpace(value.text))
+	default:
+		n, err := numericFloat64(value)
+		if err != nil {
+			return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
+		}
+		return DateFromOADate(n)
 	}
 }
 
@@ -344,3 +361,4 @@ func CDbl(value Variant) (Variant, error)    { return Convert(value, DoubleKind)
 func CCur(value Variant) (Variant, error)    { return Convert(value, CurrencyKind) }
 func CDec(value Variant) (Variant, error)    { return Convert(value, DecimalKind) }
 func CStr(value Variant) (Variant, error)    { return Convert(value, StringKind) }
+func CDate(value Variant) (Variant, error)   { return Convert(value, DateKind) }
