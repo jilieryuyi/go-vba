@@ -24,6 +24,7 @@ var (
 	ErrUnsupportedArgument  = errors.New("unsupported VBA procedure argument")
 	ErrObjectDisposed       = errors.New("VBA object has been disposed")
 	ErrMemberNotAccessible  = errors.New("VBA member is not accessible")
+	ErrResetDuringExecution = errors.New("cannot reset VBA Static storage during execution")
 )
 
 type controlFlowSignal struct {
@@ -519,6 +520,9 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 	if c == nil {
 		return ErrUnknownProcedure
+	}
+	if c.executeDepth > 0 || c.callDepth > 0 {
+		return ErrResetDuringExecution
 	}
 	moduleState := c.modules[normalizeIdentifier(moduleName)]
 	if moduleState == nil {
