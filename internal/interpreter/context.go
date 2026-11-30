@@ -1270,10 +1270,14 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 				return instance.assignPropertyWithArguments(member.Name, target.Arguments, value, node.Kind, c)
 			}
 			arguments, argsErr := c.evaluateIndexedArguments(target.Arguments)
-			if argsErr != nil { return argsErr }
+			if argsErr != nil {
+				return argsErr
+			}
 			if node.Kind == ast.SetAssignment {
 				writer, ok := object.(runtime.IndexedMemberSetWriter)
-				if !ok { return fmt.Errorf("%w: host object does not expose indexed Set member %s", ErrUnsupportedMember, member.Name) }
+				if !ok {
+					return fmt.Errorf("%w: host object does not expose indexed Set member %s", ErrUnsupportedMember, member.Name)
+				}
 				return writer.SetMemberWithArguments(member.Name, arguments, value)
 			}
 			writer, ok := object.(runtime.IndexedMemberLetWriter)
