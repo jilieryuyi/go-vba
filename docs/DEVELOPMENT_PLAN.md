@@ -230,3 +230,14 @@
 - [x] 支持 ModuleName.PublicArray(index...) 多维数组读取、写入和作为 ByRef 实参；索引与转换复用统一数组路径。
 - [x] Private 模块变量/常量只能在所属模块的过程或 ExecuteModule 期间访问；当前 Project 内 Public 成员不受 Option Private Module 限制，该选项仅影响跨 Project 导出，后者待项目引用层实现。
 - [ ] 模块级 Property、跨 Project 的变量导出过滤、限定模块 UDT/Enum 成员以及完整 VBA 名称解析仍待实现。
+
+
+### P4-07 过程级错误处理状态与跨过程传播
+
+- [x] 调用进入时保存调用方 On Error Resume Next、错误标签、handler-active、Resume 索引和执行深度。
+- [x] 被调用过程拥有独立错误处理状态；过程返回后恢复调用方状态，防止子过程的 Resume Next/GoTo handler 配置泄漏。
+- [x] 子过程未处理错误传播到调用表达式所在语句，由调用方当前错误处理策略接管。
+- [x] 子过程自身错误处理程序发生错误时，错误退出子过程并可由调用方处理程序接管。
+- [x] 增加跨过程集成测试，覆盖调用方 GoTo Handler + Resume Next、调用方 Resume Next、子过程 Resume Next 隔离，以及子过程处理程序自身失败。
+- [ ] 后续补充 Err 状态生命周期、跨层错误源/调用栈、错误编号映射和宿主错误分类测试。
+- **边界：** Resume 仅能恢复当前仍在执行的过程语句列表；不支持调用方 Resume 回到已退出子过程的内部语句。该增量不代表完整 VBA 错误处理兼容。
