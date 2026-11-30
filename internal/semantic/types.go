@@ -68,8 +68,14 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 		if local := moduleScope.LookupLocalAll(name); len(local) > 0 {
 			return resolvedDeclaredType(name, local)
 		}
+		// The integrated project analysis places loaded project-reference
+		// exports between the local module and owning project scopes.
+		if imported, found := moduleScope.Lookup(name); found &&
+			(imported.Kind == EnumSymbol || imported.Kind == UserTypeSymbol || imported.Kind == ClassSymbol) {
+			return resolvedDeclaredType(name, []*Symbol{imported})
+		}
 	}
-	if p == nil || p.Project == nil {
+	if p.Project == nil {
 		return ResolvedType{}, fmt.Errorf("%w: %s", ErrUnknownType, name)
 	}
 	var candidates []*Symbol
