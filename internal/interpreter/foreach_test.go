@@ -77,7 +77,7 @@ func TestForEachSupportsExitForAndPropagatesErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	count, _ := ctx.Variables.Get("count")
-	got, _ := count.Int64()
+	got, _ := count.Float64()
 	if got != 1 {
 		t.Fatalf("count = %v, want 1", got)
 	}
