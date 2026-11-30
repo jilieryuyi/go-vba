@@ -531,3 +531,5 @@
 - 测试：覆盖 Public/Private/默认访问、Option Private Module、类成员排除、nil 输入，以及 Private Module 内部仍可见。
 - 验证：代码与测试已写入 main；待 GitHub Actions 对本轮提交执行 gofmt、`go test ./...`、`go vet ./...`。未声称测试通过。
 - 下一步：将有序引用项目的导出视图接入跨项目 unqualified resolver，明确本地优先、引用顺序及歧义策略，再加入项目别名限定查找。
+
+- CI 过程记录：首次测试提交 `6f50cf0` 的 gofmt 通过，但测试编译发现 nil 输入测试传入了错误的参数类型；已在 `238ee80` 修正测试调用。修复提交对应 Actions run `46326947527` 当前正在执行，最终结果待确认。
