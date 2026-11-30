@@ -16,7 +16,7 @@ import (
 var (
 	ErrUnsupportedExpression = errors.New("unsupported VBA expression")
 	ErrUnknownIdentifier     = errors.New("unknown VBA identifier")
-	ErrUnsupportedCompare   = errors.New("Option Compare Database requires a host collation provider")
+	ErrUnsupportedCompare    = errors.New("Option Compare Database requires a host collation provider")
 )
 
 // Resolver supplies values for identifiers. The evaluator never reaches into a
