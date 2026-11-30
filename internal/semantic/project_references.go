@@ -18,9 +18,9 @@ var (
 // references declared by one project. Reference slice order is significant:
 // the first reference that exports an unqualified name has precedence.
 type ProjectReferenceResolver struct {
-	owner  *project.Project
-	views  []*ProjectExportView
-	aliases map[string]*ProjectExportView
+	owner	*project.Project
+	views	[]*ProjectExportView
+	aliases	map[string]*ProjectExportView
 }
 
 // BuildProjectReferenceResolver resolves only loaded project references.
@@ -122,21 +122,24 @@ func (r *ProjectReferenceResolver) importScope(parent *Scope) *Scope {
 	seen := make(map[string]bool)
 	for _, view := range r.views {
 		for name, symbols := range view.Symbols {
-			if seen[name] || len(symbols) != 1 {
+			if seen[name] {
 				continue
 			}
-			// The first reference with a name wins. Keep the original symbol
-			// pointer so diagnostics and later binding retain declaration identity.
-			imports.symbols[name] = []*Symbol{symbols[0]}
 			seen[name] = true
+			if len(symbols) != 1 {
+				// An ambiguous export from the highest-priority reference must
+				// not silently fall through to a lower-priority reference.
+				continue
+			}
+			// Keep the original symbol pointer so later binding retains identity.
+			imports.symbols[name] = []*Symbol{symbols[0]}
 		}
 	}
 	return imports
 }
 
-// isQualifiedProjectRoot recognizes the leftmost identifier in a dotted
-// expression. Alias symbols are registered in a dedicated scope so Option
-// Explicit does not misclassify a known project alias as an undeclared name.
+// projectReferenceAliasSymbol registers an alias so Option Explicit does
+// not misclassify a known (including currently unloaded) reference as unknown.
 func projectReferenceAliasSymbol(alias string) *Symbol {
 	return &Symbol{Name: alias, Kind: ProjectReferenceSymbol}
 }
