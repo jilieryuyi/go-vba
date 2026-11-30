@@ -92,3 +92,14 @@ OLE Automation serials are not a reversible textual representation: -0.5 and +0.
 - `Decimal` and `CDec` share this normalization path, so values cannot bypass the envelope through the public constructor.
 
 The payload remains a `big.Rat` for exact finite-decimal representation after normalization; it is not a native 96-bit storage implementation. Binary floating-point inputs are converted from their exact binary rational value before quantization. Differential checks against Microsoft VBA are still required to confirm every CDec rounding and scale-selection edge case.
+
+
+## Variant arithmetic operators (initial subset)
+
+`internal/runtime/operators.go` introduces host-independent entry points `Add`, `Sub`, `Mul`, `Div`, `IDiv`, `Mod`, `Power` and `Concat`.
+
+- Numeric operands are read through the existing exact-rational conversion path. Decimal participation retains the Decimal subtype and therefore enforces its current precision envelope; Currency + Currency and Currency - Currency / multiplication paths retain Currency where the scaled result fits. Other arithmetic results currently use Double.
+- `/` and `^` return Double. `\`-style integer division is exposed as `IDiv`; `Mod` and `IDiv` first round operands to integers using the runtime's current midpoint-to-even primitive. Division by zero maps to runtime error 11.
+- Null propagates as Null. Error values propagate without losing their error code. Nothing produces error 91. `Concat` converts supported operands through `CStr`; Empty therefore contributes an empty string.
+
+This is an initial operator layer, not full VBA expression semantics. In particular, VBA's complete subtype promotion matrix, `+` string/date coercion, locale-aware comparison, Decimal/Currency overflow and rounding details, `Power` edge cases, and exact `IDiv`/`Mod` behavior still require reference-environment differential tests. The parser/evaluator has not yet been wired to these functions.
