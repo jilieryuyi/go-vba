@@ -673,12 +673,12 @@ func TestProcedureArgumentFailuresMapToVBAErrorNumbers(t *testing.T) {
 		wantNumber int
 	}{
 		{
-			name: "missing required argument",
+			name:       "missing required argument",
 			parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal}},
 			wantNumber: runtime.ErrNumberArgumentNotOptional,
 		},
 		{
-			name: "too many arguments",
+			name:       "too many arguments",
 			parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal}},
 			arguments: []*ast.Argument{
 				{Value: parseExpressionForContext("1")},
@@ -687,9 +687,9 @@ func TestProcedureArgumentFailuresMapToVBAErrorNumbers(t *testing.T) {
 			wantNumber: runtime.ErrNumberWrongNumberOfArguments,
 		},
 		{
-			name: "unknown named argument",
+			name:       "unknown named argument",
 			parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal}},
-			arguments: []*ast.Argument{{Name: "other", Value: parseExpressionForContext("1")}},
+			arguments:  []*ast.Argument{{Name: "other", Value: parseExpressionForContext("1")}},
 			wantNumber: runtime.ErrNumberNamedArgumentNotFound,
 		},
 	}
@@ -703,7 +703,7 @@ func TestProcedureArgumentFailuresMapToVBAErrorNumbers(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err := ctx.Evaluate(&ast.CallExpression{
-				Callee: &ast.IdentifierExpression{Name: "Accept"},
+				Callee:    &ast.IdentifierExpression{Name: "Accept"},
 				Arguments: tc.arguments,
 			})
 			if err == nil {
