@@ -142,8 +142,8 @@ func TestErrRaiseHelpMetadataAndReadOnlyLastDllError(t *testing.T) {
 		t.Fatalf("Execute: %v", err)
 	}
 	for name, want := range map[string]string{
-		"HelpFile": "help.chm",
-		"HelpContext": "42",
+		"HelpFile":     "help.chm",
+		"HelpContext":  "42",
 		"LastDllError": "0",
 	} {
 		value, err := ctx.Evaluate(parseExpressionForContext("Err." + name))
@@ -169,14 +169,18 @@ func TestErrRaiseHelpMetadataAndReadOnlyLastDllError(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]string{
-		"HelpFile": "",
+		"HelpFile":    "",
 		"HelpContext": "0",
 	} {
 		value, err := ctx.Evaluate(parseExpressionForContext("Err." + name))
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		if name == "HelpFile" {
 			got, _ := value.Text()
-			if got != want { t.Fatalf("Err.%s after Clear = %q, want empty", name, got) }
+			if got != want {
+				t.Fatalf("Err.%s after Clear = %q, want empty", name, got)
+			}
 		} else {
 			got, _ := value.Int64()
 			if got != 0 {
