@@ -467,12 +467,16 @@ func (p *Parser) parseOnErrorStatement() ast.Statement {
 		return nil
 	}
 	target := p.peek()
-	if target.Kind != token.IntegerLiteral || target.Lexeme != "0" {
-		p.errorAt(target, diagPAR145, "this interpreter version supports only On Error GoTo 0 and Resume Next")
+	if target.Kind == token.IntegerLiteral && target.Lexeme == "0" {
+		p.advance()
+		return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.Span.End}}, Mode: ast.OnErrorDisable}
+	}
+	if target.Kind != token.Identifier && target.Kind != token.IntegerLiteral {
+		p.errorAt(target, diagPAR145, "expected label or 0 after On Error GoTo")
 		return nil
 	}
 	p.advance()
-	return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.Span.End}}, Mode: ast.OnErrorDisable}
+	return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.Span.End}}, Mode: ast.OnErrorGoToLabel, Label: target.Lexeme}
 }
 
 func (p *Parser) parseResumeStatement() ast.Statement {
