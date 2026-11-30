@@ -127,7 +127,8 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 		arguments[i] = value
 	}
 	listeners := instance.listeners[normalizeIdentifier(event.Name)]
-	for id := uint64(1); id <= instance.nextListener; id++ {
+	listenerLimit := instance.nextListener
+	for id := uint64(1); id <= listenerLimit; id++ {
 		handler := listeners[id]
 		if handler == nil {
 			continue
