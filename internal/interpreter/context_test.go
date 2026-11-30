@@ -137,7 +137,7 @@ func TestEvaluationContextExecutesNestedBlocks(t *testing.T) {
 
 func TestIfStatementExecutesFirstMatchingBranch(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	for _, name := range []string{"result", "evaluated"} {
+	for _, name := range []string{"result", "hits"} {
 		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
 			t.Fatal(err)
 		}
@@ -149,7 +149,7 @@ func TestIfStatementExecutesFirstMatchingBranch(t *testing.T) {
 			}},
 			{Condition: parseExpressionForContext("True"), Body: []ast.Statement{
 				assignment("result", "2", ast.LetAssignment),
-				assignment("evaluated", "evaluated + 1", ast.LetAssignment),
+				assignment("hits", "evaluated + 1", ast.LetAssignment),
 			}},
 			{Condition: parseExpressionForContext("True"), Body: []ast.Statement{
 				assignment("result", "3", ast.LetAssignment),
@@ -164,9 +164,9 @@ func TestIfStatementExecutesFirstMatchingBranch(t *testing.T) {
 	if value, _ := result.Int64(); value != 2 {
 		t.Fatalf("result = %d, want 2", value)
 	}
-	evaluated, _ := ctx.Variables.Get("evaluated")
+	evaluated, _ := ctx.Variables.Get("hits")
 	if value, _ := evaluated.Int64(); value != 1 {
-		t.Fatalf("evaluated = %d, want 1", value)
+		t.Fatalf("hits = %d, want 1", value)
 	}
 }
 
