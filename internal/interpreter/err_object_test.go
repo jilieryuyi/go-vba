@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"testing"
+	"fmt"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -130,5 +131,42 @@ func TestErrCapturesRuntimeErrorNumberAndDescription(t *testing.T) {
 	gotDescription, _ := description.Text()
 	if gotDescription != "Division by zero" {
 		t.Fatalf("Err.Description = %q, want Division by zero", gotDescription)
+	}
+}
+
+func TestErrRaiseHelpMetadataAndReadOnlyLastDllError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	program := parseStatementsForContext("On Error GoTo Handler\nErr.Raise 700, \"host\", \"failed\", \"help.chm\", 42\nGoTo Done\nHandler:\nResume Next\nDone:")
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	for name, want := range map[string]string{"HelpFile":"help.chm", "HelpContext":"42", "LastDllError":"0"} {
+		value, err := ctx.Evaluate(parseExpressionForContext("Err." + name))
+		if err != nil { t.Fatal(err) }
+		if name == "HelpFile" {
+			got, _ := value.Text()
+			if got != want { t.Fatalf("Err.%s = %q, want %q", name, got, want) }
+		} else {
+			got, _ := value.Int64()
+			if fmt.Sprint(got) != want { t.Fatalf("Err.%s = %d, want %s", name, got, want) }
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("Err.HelpFile = \"manual.chm\"\nErr.HelpContext = 99")); err != nil {
+		t.Fatalf("write help metadata: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Err.Clear")); err != nil { t.Fatal(err) }
+	for name, want := range map[string]string{"HelpFile":"", "HelpContext":"0"} {
+		value, err := ctx.Evaluate(parseExpressionForContext("Err." + name))
+		if err != nil { t.Fatal(err) }
+		if name == "HelpFile" {
+			got, _ := value.Text()
+			if got != want { t.Fatalf("Err.%s after Clear = %q, want empty", name, got) }
+		} else {
+			got, _ := value.Int64()
+			if got != 0 { t.Fatalf("Err.%s after Clear = %d, want 0", name, got) }
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("Err.LastDllError = 1")); err == nil {
+		t.Fatal("Err.LastDllError assignment unexpectedly succeeded")
 	}
 }
