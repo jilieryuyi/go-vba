@@ -333,14 +333,14 @@ func decimalScale(value *big.Rat) int {
 	return len(s) - strings.IndexByte(s, '.') - 1
 }
 
-func CBool(value Variant) (Variant, error)   { return Convert(value, BooleanKind) }
-func CByte(value Variant) (Variant, error)   { return Convert(value, ByteKind) }
-func CInt(value Variant) (Variant, error)    { return Convert(value, IntegerKind) }
-func CLng(value Variant) (Variant, error)    { return Convert(value, LongKind) }
+func CBool(value Variant) (Variant, error) { return Convert(value, BooleanKind) }
+func CByte(value Variant) (Variant, error) { return Convert(value, ByteKind) }
+func CInt(value Variant) (Variant, error) { return Convert(value, IntegerKind) }
+func CLng(value Variant) (Variant, error) { return Convert(value, LongKind) }
 func CLngLng(value Variant) (Variant, error) { return Convert(value, LongLongKind) }
 func CLngPtr(value Variant) (Variant, error) { return Convert(value, LongPtrKind) }
-func CSng(value Variant) (Variant, error)    { return Convert(value, SingleKind) }
-func CDbl(value Variant) (Variant, error)    { return Convert(value, DoubleKind) }
-func CCur(value Variant) (Variant, error)    { return Convert(value, CurrencyKind) }
-func CDec(value Variant) (Variant, error)    { return Convert(value, DecimalKind) }
-func CStr(value Variant) (Variant, error)    { return Convert(value, StringKind) }
+func CSng(value Variant) (Variant, error) { return Convert(value, SingleKind) }
+func CDbl(value Variant) (Variant, error) { return Convert(value, DoubleKind) }
+func CCur(value Variant) (Variant, error) { return Convert(value, CurrencyKind) }
+func CDec(value Variant) (Variant, error) { return Convert(value, DecimalKind) }
+func CStr(value Variant) (Variant, error) { return Convert(value, StringKind) }
