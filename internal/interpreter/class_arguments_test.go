@@ -318,7 +318,6 @@ func TestClassIndexedPropertyNamedArgumentsAndByRefWriteBack(t *testing.T) {
 	}
 }
 
-
 func TestClassIndexedPropertySetNamedArgumentsAndByRefWriteBack(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
