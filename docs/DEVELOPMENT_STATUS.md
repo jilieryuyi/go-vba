@@ -1218,3 +1218,11 @@
 - 修复提交：89d478734e78edba38ff2663882267cef23b53f7。
 - 回归用例继续覆盖未知过程 35、过程深度超限 28，以及 Resume Next 下读取 Err.Number。
 - Actions run 46519523438 已触发，结果待确认。
+
+
+### 2026-12-01 — P4-13 执行错误映射回归验证通过
+- 最终代码提交：30b6c3ded9a64d47a08a4f9f0fb9c68db42f86c8。
+- GitHub Actions run 46519736221（Go 1.23）已完成：Check formatting、go test ./...、go vet ./... 全部成功。
+- 测试验证了显式过程调用的未定义过程错误映射 35、调用深度上限错误映射 28，以及 On Error Resume Next 后通过 Err.Number 读取映射结果。
+- 语法边界：回归测试使用显式 CallExpression（过程名后带括号），避免把未声明标识符表达式与过程调用错误混为一类。
+- 先前失败的 Actions 记录仍保留在 GitHub；本条只记录修复后指定提交的实际通过结果。
