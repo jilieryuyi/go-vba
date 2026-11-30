@@ -34,17 +34,35 @@ func EvaluateExpression(expression ast.Expression, resolve Resolver, options sem
 // EvaluateExpressionWithCall evaluates expressions and delegates procedure calls
 // to the owning evaluation context, preserving recursive call support.
 func EvaluateExpressionWithCall(expression ast.Expression, resolve Resolver, options semantic.ModuleOptions, call func(*ast.CallExpression) (runtime.Variant, error)) (runtime.Variant, error) {
-	return evaluateExpression(expression, resolve, options, call)
+	return EvaluateExpressionWithCallAndMember(expression, resolve, options, call, nil)
 }
 
-func evaluateExpression(expression ast.Expression, resolve Resolver, options semantic.ModuleOptions, call func(*ast.CallExpression) (runtime.Variant, error)) (runtime.Variant, error) {
+// EvaluateExpressionWithCallAndMember delegates calls and host/module member
+// resolution to the owning evaluation context.
+func EvaluateExpressionWithCallAndMember(
+	expression ast.Expression,
+	resolve Resolver,
+	options semantic.ModuleOptions,
+	call func(*ast.CallExpression) (runtime.Variant, error),
+	member func(*ast.MemberExpression) (runtime.Variant, bool, error),
+) (runtime.Variant, error) {
+	return evaluateExpression(expression, resolve, options, call, member)
+}
+
+func evaluateExpression(
+	expression ast.Expression,
+	resolve Resolver,
+	options semantic.ModuleOptions,
+	call func(*ast.CallExpression) (runtime.Variant, error),
+	member func(*ast.MemberExpression) (runtime.Variant, bool, error),
+) (runtime.Variant, error) {
 	if expression == nil {
 		return runtime.Variant{}, ErrUnsupportedExpression
 	}
 
 	switch node := expression.(type) {
 	case *ast.ParenthesizedExpression:
-		return evaluateExpression(node.Inner, resolve, options, call)
+		return evaluateExpression(node.Inner, resolve, options, call, member)
 	case *ast.LiteralExpression:
 		return evaluateLiteral(node.Token)
 	case *ast.MissingExpression:
@@ -68,7 +86,7 @@ func evaluateExpression(expression ast.Expression, resolve Resolver, options sem
 		}
 		return value.Clone(), nil
 	case *ast.UnaryExpression:
-		value, err := evaluateExpression(node.Operand, resolve, options, call)
+		value, err := evaluateExpression(node.Operand, resolve, options, call, member)
 		if err != nil {
 			return runtime.Variant{}, err
 		}
@@ -88,10 +106,16 @@ func evaluateExpression(expression ast.Expression, resolve Resolver, options sem
 		}
 		return call(node)
 	case *ast.MemberExpression:
+		if member != nil {
+			value, handled, err := member(node)
+			if err != nil || handled {
+				return value, err
+			}
+		}
 		if node.Receiver == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: unqualified member %s requires a With receiver", ErrUnsupportedExpression, node.Name)
 		}
-		receiver, err := evaluateExpression(node.Receiver, resolve, options, call)
+		receiver, err := evaluateExpression(node.Receiver, resolve, options, call, member)
 		if err != nil {
 			return runtime.Variant{}, err
 		}
@@ -109,13 +133,13 @@ func evaluateExpression(expression ast.Expression, resolve Resolver, options sem
 		}
 		return value.Clone(), nil
 	case *ast.BinaryExpression:
-		left, err := evaluateExpression(node.Left, resolve, options, call)
+		left, err := evaluateExpression(node.Left, resolve, options, call, member)
 		if err != nil {
 			return runtime.Variant{}, err
 		}
 		// VBA logical operators are eager: evaluate the right operand even when
 		// the left operand alone would determine a Boolean result.
-		right, err := evaluateExpression(node.Right, resolve, options, call)
+		right, err := evaluateExpression(node.Right, resolve, options, call, member)
 		if err != nil {
 			return runtime.Variant{}, err
 		}

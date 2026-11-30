@@ -54,6 +54,7 @@ type moduleRuntime struct {
 	variables  *Environment
 	options    semantic.ModuleOptions
 	procedures map[string]*ast.ProcedureDeclaration
+	members    map[string]ast.AccessModifier
 }
 
 type EvaluationContext struct {
@@ -152,7 +153,47 @@ func (c *EvaluationContext) Evaluate(expression ast.Expression) (runtime.Variant
 	if c == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
-	return EvaluateExpressionWithCall(expression, c.Resolve, c.Options, c.evaluateCall)
+	return EvaluateExpressionWithCallAndMember(expression, c.Resolve, c.Options, c.evaluateCall, c.evaluateModuleMember)
+}
+
+
+func (c *EvaluationContext) moduleMemberCell(module *moduleRuntime, name string) (*variable, error) {
+	if c == nil || module == nil {
+		return nil, ErrUnknownVariable
+	}
+	key := normalizeIdentifier(name)
+	access, exists := module.members[key]
+	if !exists {
+		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownIdentifier, module.module.Name, name)
+	}
+	if (access == ast.PrivateAccess || module.options.PrivateModule) && c.currentModule != module {
+		return nil, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, module.module.Name, name)
+	}
+	cell := module.variables.values[key]
+	if cell == nil {
+		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownIdentifier, module.module.Name, name)
+	}
+	return cell, nil
+}
+
+func (c *EvaluationContext) evaluateModuleMember(member *ast.MemberExpression) (runtime.Variant, bool, error) {
+	if member == nil || member.Receiver == nil {
+		return runtime.Variant{}, false, nil
+	}
+	identifier, ok := member.Receiver.(*ast.IdentifierExpression)
+	if !ok || identifier == nil {
+		return runtime.Variant{}, false, nil
+	}
+	module := c.modules[normalizeIdentifier(identifier.Name)]
+	if module == nil {
+		return runtime.Variant{}, false, nil
+	}
+	cell, err := c.moduleMemberCell(module, member.Name)
+	if err != nil {
+		return runtime.Variant{}, true, err
+	}
+	value, err := cell.currentValue()
+	return value, true, err
 }
 
 func (c *EvaluationContext) assign(name string, value runtime.Variant, kind ast.AssignmentKind) error {
@@ -379,9 +420,28 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		pending[key] = procedure
 	}
 
+	moduleMembers := make(map[string]ast.AccessModifier)
+	for _, declaration := range module.Declarations {
+		switch item := declaration.(type) {
+		case *ast.VariableDeclaration:
+			if item == nil {
+				continue
+			}
+			access := semantic.EffectiveAccess(module.Kind, item)
+			for _, variable := range item.Variables {
+				if variable != nil {
+					moduleMembers[normalizeIdentifier(variable.Name)] = access
+				}
+			}
+		case *ast.ConstantDeclaration:
+			if item != nil {
+				moduleMembers[normalizeIdentifier(item.Name)] = semantic.EffectiveAccess(module.Kind, item)
+			}
+		}
+	}
 	moduleState := &moduleRuntime{
 		module: module, variables: moduleVariables, options: moduleOptions,
-		procedures: pending,
+		procedures: pending, members: moduleMembers,
 	}
 	c.modules[moduleKey] = moduleState
 	c.moduleSequence++
@@ -899,6 +959,15 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			if target == nil || target.Receiver == nil {
 				return fmt.Errorf("%w: invalid host member assignment", ErrInvalidAssignment)
 			}
+			if moduleIdentifier, ok := target.Receiver.(*ast.IdentifierExpression); ok {
+				if module := c.modules[normalizeIdentifier(moduleIdentifier.Name)]; module != nil {
+					cell, err := c.moduleMemberCell(module, target.Name)
+					if err != nil {
+						return err
+					}
+					return cell.assignValue(value, node.Kind)
+				}
+			}
 			receiver, err := c.Evaluate(target.Receiver)
 			if err != nil {
 				return err
@@ -921,6 +990,34 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			return writer.LetMember(target.Name, value)
 		case *ast.CallExpression:
 			member, ok := target.Callee.(*ast.MemberExpression)
+			if ok && member != nil && member.Receiver != nil {
+				if moduleIdentifier, isModule := member.Receiver.(*ast.IdentifierExpression); isModule {
+					if module := c.modules[normalizeIdentifier(moduleIdentifier.Name)]; module != nil {
+						cell, err := c.moduleMemberCell(module, member.Name)
+						if err != nil {
+							return err
+						}
+						array, err := cell.currentValue()
+						if err != nil {
+							return err
+						}
+						if array.Kind() != runtime.ArrayKind {
+							return fmt.Errorf("%w: %s.%s is not an array", ErrInvalidAssignment, moduleIdentifier.Name, member.Name)
+						}
+						indices, err := c.evaluateArrayArguments(target.Arguments)
+						if err != nil {
+							return err
+						}
+						if err := validateArrayAssignment(node.Kind, value); err != nil {
+							return err
+						}
+						if err := array.SetArrayAt(indices, value); err != nil {
+							return err
+						}
+						return cell.assignValue(array, ast.LetAssignment)
+					}
+				}
+			}
 			if !ok {
 				identifier, isIdentifier := target.Callee.(*ast.IdentifierExpression)
 				if !isIdentifier || identifier == nil {
