@@ -232,3 +232,8 @@ Property Get 在无参数成员读取时执行，并将过程名作为返回变�
 GoVBA 当前通过 `EvaluationContext.ReleaseObject` 提供确定性显式释放。释放会至多调用一次无参数 `Class_Terminate`，并将实例标记为 disposed；之后所有经成员协议进行的读、写和调用都会失败。重复释放安全且无副作用。
 
 该 API 是当前解释器生命周期管理的明确边界，不宣称实现了 VBA/COM 的完整引用计数、最后引用释放、循环引用回收或宿主终结时机。运行时不依赖 Go finalizer 模拟 VBA 语义，因为 finalizer 的执行时间和顺序不可保证。宿主集成层应负责在对象所有权确定后调用 ReleaseObject；将来若要支持 VBA 变量别名和自动 Set Nothing 释放，必须先建立显式对象引用/所有权模型。
+
+
+### 类成员调用参数绑定补充
+
+类实例方法调用走独立的 AST 参数绑定路径：位置参数和命名参数按参数声明匹配；Optional 参数的默认表达式在调用方上下文求值；Optional Variant 无默认值时传递 Missing。ByRef 参数目前要求实参为简单标识符，并绑定调用方 Environment 中稳定的变量单元，因此过程体中的写入会回写调用方。属性表达式、数组元素、成员链和任意表达式暂不作为 ByRef lvalue 接受；ParamArray 暂不支持。此限制是有意的，避免将 ByRef 错误实现为值复制。
