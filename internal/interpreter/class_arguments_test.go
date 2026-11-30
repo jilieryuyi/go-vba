@@ -120,3 +120,64 @@ func TestClassMethodArgumentFailuresMapToVBAErrors(t *testing.T) {
 		})
 	}
 }
+
+
+func TestClassPropertyLetOptionalIndexDefaultsBeforeValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "OptionalIndexedProperty",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Value",
+				ReturnType: longType,
+				Body:       parseStatementsForContext("Value = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mValue = index + newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	item, err := ctx.Evaluate(parseExpressionForContext("New OptionalIndexedProperty"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", item); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		statement string
+		want      int64
+	}{
+		{"item.Item = 5", 7},
+		{"item.Item(3) = 5", 8},
+	}
+	for _, tc := range cases {
+		if err := ctx.Execute(parseStatementsForContext(tc.statement)); err != nil {
+			t.Fatalf("%s: %v", tc.statement, err)
+		}
+		value, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := value.Int64()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != tc.want {
+			t.Fatalf("%s produced %d, want %d", tc.statement, got, tc.want)
+		}
+	}
+}
