@@ -7,11 +7,11 @@ import (
 
 func TestVariantArithmeticBasic(t *testing.T) {
 	tests := []struct {
-		name       string
-		fn         func(Variant, Variant) (Variant, error)
-		left       Variant
-		right      Variant
-		want       float64
+		name  string
+		fn    func(Variant, Variant) (Variant, error)
+		left  Variant
+		right Variant
+		want  float64
 	}{
 		{"add", Add, Long(7), Long(5), 12},
 		{"sub", Sub, Long(7), Long(5), 2},
