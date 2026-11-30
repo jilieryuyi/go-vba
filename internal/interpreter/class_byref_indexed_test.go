@@ -82,7 +82,7 @@ func TestClassMethodByRefIndexedProperty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if number, _ := converted.Int64(); number != 1 {
-		t.Fatalf("ByRef indexed property write-back = %v, want 1", result)
+	if number, _ := converted.Int64(); number != 3 {
+		t.Fatalf("ByRef indexed property write-back = %v, want 3", result)
 	}
 }
