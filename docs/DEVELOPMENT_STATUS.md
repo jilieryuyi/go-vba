@@ -12,7 +12,7 @@
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 已实现表达式/语句执行、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：Err 对象与完整 Resume 语义、As New、项目级 Reset、完整数组/对象/类型兼容性 |
+| Interpreter | 已实现表达式/语句执行、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label/Err.Number/Description/Source/Raise/Clear、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：完整 Err 错误编号/宿主映射与跨过程 Resume、As New、项目级 Reset、完整数组/对象/类型兼容性 |
 | VBA Runtime / Variant | 已有 tagged Variant、特殊值、Decimal/OA Date 子集、转换/算术/比较/逻辑分派；完整 Null/隐式转换/区域设置语义仍待实现 |
 | Host Adapter | 已有不透明对象成员读写/调用、索引属性写入及 EventSource 能力接口；Office 专用适配器、枚举器、capability 授权策略尚待实现 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
@@ -1067,3 +1067,13 @@
 - GitHub Actions run `46433878720`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
 - 测试注意：除法表达式返回 Double，断言使用 `Float64()`，不能用只接受整型的 `Int64()`；此前失败来自测试读取器选择错误，不是 Resume 执行路径缺陷。
 - 本轮中间诊断提交曾暂时扩展 CI 日志输出；最终已恢复原始 `.github/workflows/ci.yml` 检查脚本。
+
+
+### 2026-11-30 — P4-05 Err 运行时对象首版
+- 新增每个 EvaluationContext 独立的 Err 状态，提供 Number、Description、Source 三个可读写成员。
+- 实现 Err.Raise number[, source[, description]]，产生带编号、描述和来源的 runtime.RuntimeError；实现 Err.Clear。
+- 解释器在错误处理分派前更新 Err 状态，保留已有 RuntimeError 的编号/描述/Source；Type mismatch 与 Object not set 有初始编号映射，其余 Go 错误当前回退为 5。
+- runtime.RuntimeError 新增 Source 字段；通用对象协议接入，不引入 Office 依赖。
+- 新增 Raise 状态读取、Clear 清除与不同 EvaluationContext 状态隔离测试。
+- 限制：HelpFile/HelpContext/LastDllError、完整 VBA 错误号表、宿主异常分类和跨过程错误恢复仍待实现。
+- CI：Err 首版代码已触发 GitHub Actions；正在修正格式与首轮检查问题，最终结果以最新提交的 CI 为准。
