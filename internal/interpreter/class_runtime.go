@@ -15,9 +15,11 @@ type classDefinition struct {
 }
 
 type classInstance struct {
-	context *EvaluationContext
-	class   *classDefinition
-	fields  *Environment
+	context   *EvaluationContext
+	class     *classDefinition
+	fields    *Environment
+	initialized bool
+	disposed    bool
 }
 
 func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
@@ -86,6 +88,16 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 			return runtime.Variant{}, err
 		}
 	}
+	if initializer := instance.findProcedure("Class_Initialize", ast.SubProcedure); initializer != nil {
+		if len(initializer.Parameters) != 0 {
+			return runtime.Variant{}, fmt.Errorf("%w: Class_Initialize must not declare parameters", ErrUnsupportedArgument)
+		}
+		if _, err := instance.invoke(initializer, nil); err != nil {
+			instance.disposed = true
+			return runtime.Variant{}, fmt.Errorf("Class_Initialize %s: %w", name, err)
+		}
+	}
+	instance.initialized = true
 	return runtime.ObjectValue(instance), nil
 }
 
@@ -100,7 +112,17 @@ func (o *classInstance) findProcedure(name string, kinds ...ast.ProcedureKind) *
 	return nil
 }
 
+func (o *classInstance) ensureAlive() error {
+	if o == nil || o.disposed {
+		return ErrObjectDisposed
+	}
+	return nil
+}
+
 func (o *classInstance) ReadMember(name string) (runtime.Variant, error) {
+	if err := o.ensureAlive(); err != nil {
+		return runtime.Variant{}, err
+	}
 	if getter := o.findProcedure(name, ast.PropertyGetProcedure); getter != nil {
 		return o.invoke(getter, nil)
 	}
@@ -108,6 +130,9 @@ func (o *classInstance) ReadMember(name string) (runtime.Variant, error) {
 }
 
 func (o *classInstance) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := o.ensureAlive(); err != nil {
+		return runtime.Variant{}, err
+	}
 	procedure := o.findProcedure(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
 	if procedure == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: class member %s", ErrUnknownProcedure, name)
@@ -116,6 +141,9 @@ func (o *classInstance) InvokeMember(name string, arguments []runtime.Variant) (
 }
 
 func (o *classInstance) LetMember(name string, value runtime.Variant) error {
+	if err := o.ensureAlive(); err != nil {
+		return err
+	}
 	if setter := o.findProcedure(name, ast.PropertyLetProcedure); setter != nil {
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
@@ -124,6 +152,9 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 }
 
 func (o *classInstance) SetMember(name string, value runtime.Variant) error {
+	if err := o.ensureAlive(); err != nil {
+		return err
+	}
 	if setter := o.findProcedure(name, ast.PropertySetProcedure); setter != nil {
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
@@ -132,6 +163,9 @@ func (o *classInstance) SetMember(name string, value runtime.Variant) error {
 }
 
 func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
+	if err := o.ensureAlive(); err != nil {
+		return err
+	}
 	setter := o.findProcedure(name, ast.PropertyLetProcedure)
 	if setter == nil {
 		return fmt.Errorf("%w: Property Let %s", ErrUnknownProcedure, name)
@@ -143,6 +177,9 @@ func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.
 }
 
 func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
+	if err := o.ensureAlive(); err != nil {
+		return err
+	}
 	setter := o.findProcedure(name, ast.PropertySetProcedure)
 	if setter == nil {
 		return fmt.Errorf("%w: Property Set %s", ErrUnknownProcedure, name)
@@ -200,4 +237,43 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 	result, err := ctx.invokeProcedure(procedure.Name, arguments)
 	ctx.Variables, ctx.procedures = previousVariables, previousProcedures
 	return result, err
+}
+
+
+// dispose runs Class_Terminate at most once. Explicit release is deterministic;
+// automatic reference-counted destruction is intentionally not implied.
+func (o *classInstance) dispose() error {
+	if o == nil || o.disposed {
+		return nil
+	}
+	o.disposed = true
+	terminator := o.findProcedure("Class_Terminate", ast.SubProcedure)
+	if terminator == nil {
+		return nil
+	}
+	if len(terminator.Parameters) != 0 {
+		return fmt.Errorf("%w: Class_Terminate must not declare parameters", ErrUnsupportedArgument)
+	}
+	_, err := o.invoke(terminator, nil)
+	if err != nil {
+		return fmt.Errorf("Class_Terminate %s: %w", o.class.module.Name, err)
+	}
+	return nil
+}
+
+// ReleaseObject deterministically releases a GoVBA class instance and runs its
+// Class_Terminate procedure. Non-GoVBA host objects are left untouched.
+func (c *EvaluationContext) ReleaseObject(value runtime.Variant) error {
+	object, err := value.Object()
+	if err != nil {
+		if value.Kind() == runtime.NothingKind {
+			return nil
+		}
+		return err
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		return nil
+	}
+	return instance.dispose()
 }
