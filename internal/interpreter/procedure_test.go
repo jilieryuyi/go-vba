@@ -130,3 +130,99 @@ func TestProcedureRegistrationDoesNotPartiallyCommitOnExistingName(t *testing.T)
 		t.Fatal("failed module registration left NewProcedure registered")
 	}
 }
+
+
+func TestByRefParameterWritesBackToCaller(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("value", runtime.Long(4)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("Increment", ast.SubProcedure,
+			[]*ast.Parameter{{Name: "item", Passing: ast.ByRef}},
+			nil, "item = item + 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute([]ast.Statement{&ast.ExpressionStatement{Expression: parseExpressionForContext("Increment(value)")}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := got.Float64(); n != 5 {
+		t.Fatalf("ByRef caller value = %v, want 5", n)
+	}
+}
+
+func TestByValParameterDoesNotWriteBackToCaller(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("value", runtime.Long(4)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("IncrementCopy", ast.SubProcedure,
+			[]*ast.Parameter{{Name: "item", Passing: ast.ByVal}},
+			nil, "item = item + 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute([]ast.Statement{&ast.ExpressionStatement{Expression: parseExpressionForContext("IncrementCopy(value)")}}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("value")
+	if n, _ := got.Float64(); n != 4 {
+		t.Fatalf("ByVal caller value = %v, want 4", n)
+	}
+}
+
+func TestByRefCanBeForwardedThroughAnotherProcedure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("value", runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("InnerIncrement", ast.SubProcedure,
+			[]*ast.Parameter{{Name: "target", Passing: ast.ByRef}},
+			nil, "target = target + 1"),
+		procedure("ForwardIncrement", ast.SubProcedure,
+			[]*ast.Parameter{{Name: "source", Passing: ast.ByRef}},
+			nil, "InnerIncrement(source)"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute([]ast.Statement{&ast.ExpressionStatement{Expression: parseExpressionForContext("ForwardIncrement(value)")}}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := ctx.Variables.Get("value")
+	if n, _ := got.Float64(); n != 11 {
+		t.Fatalf("forwarded ByRef caller value = %v, want 11", n)
+	}
+}
+
+func TestByRefRejectsNonVariableAndConstants(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("value", runtime.Long(1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareConstant("fixed", runtime.Long(2)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("Touch", ast.SubProcedure,
+			[]*ast.Parameter{{Name: "item", Passing: ast.ByRef}}, nil, "item = 3"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	for _, expression := range []string{"Touch(value + 1)", "Touch(fixed)"} {
+		_, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if !errors.Is(err, ErrUnsupportedArgument) {
+			t.Fatalf("%s error = %v, want ErrUnsupportedArgument", expression, err)
+		}
+	}
+}
