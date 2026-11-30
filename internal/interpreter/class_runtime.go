@@ -360,7 +360,7 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 		}
 		values := append([]runtime.Variant(nil), arguments...)
 		values = append(values, value)
-		_, err := o.invoke(setter, values)
+		_, err := o.invokePropertySetter(setter, values)
 		return err
 	}
 	if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) {
