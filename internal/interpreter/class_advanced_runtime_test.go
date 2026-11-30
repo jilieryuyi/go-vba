@@ -347,3 +347,73 @@ func TestObjectValuedPropertyGetDelegatesIndexedLetAssignment(t *testing.T) {
 		t.Fatalf("delegated indexed property value = %v, want 99", got)
 	}
 }
+
+
+func TestObjectValuedPropertyGetDelegatesIndexedSetAssignment(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	childType := &ast.TypeReference{Name: "ChildObjectItem", IsObject: true}
+	childModule := &ast.Module{
+		Name: "ChildObjectItem",
+		Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mObject", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: objectType, Body: parseStatementsForContext("Set Item = mObject"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("Set mObject = newValue"),
+			},
+		},
+	}
+	parentModule := &ast.Module{
+		Name: "ObjectChildContainer",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mChild", Type: childType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Class_Initialize", Body: parseStatementsForContext("Set mChild = New ChildObjectItem")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Child", ReturnType: childType, Body: parseStatementsForContext("Set Child = mChild")},
+		},
+	}
+	if err := ctx.RegisterClassModule(childModule); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(parentModule); err != nil {
+		t.Fatal(err)
+	}
+	parent, err := ctx.Evaluate(parseExpressionForContext("New ObjectChildContainer"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("parent", parent); err != nil {
+		t.Fatal(err)
+	}
+	childObject := runtime.ObjectValue(&testHostObject{})
+	if err := ctx.DeclareVariable("childObject", childObject); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set parent.Child(3) = childObject")); err != nil {
+		t.Fatalf("indexed Set through object-valued Property Get: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("parent.Child(3)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotObject, err := got.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantObject, _ := childObject.Object()
+	if gotObject != wantObject {
+		t.Fatalf("delegated indexed Property Set object = %T, want same object %T", gotObject, wantObject)
+	}
+}
