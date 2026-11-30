@@ -139,6 +139,41 @@ func convertNumeric(value Variant, target Kind) (Variant, error) {
 		return result, nil
 	}
 
+	if target == CurrencyKind {
+		r, err := numericRat(value)
+		if err != nil {
+			return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
+		}
+		r.Mul(r, big.NewRat(10000, 1))
+		integer, err := roundRatToInt64(r)
+		if err != nil {
+			return Variant{}, conversionError(ErrNumberTypeMismatch, "Overflow", ErrOverflow)
+		}
+		return Currency(integer), nil
+	}
+	if target == ByteKind || target == IntegerKind || target == LongKind || target == LongLongKind || target == LongPtrKind {
+		r, err := numericRat(value)
+		if err != nil {
+			return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
+		}
+		integer, err := roundRatToInt64(r)
+		if err != nil || !integerInRange(integer, target) {
+			return Variant{}, conversionError(ErrNumberTypeMismatch, "Overflow", ErrOverflow)
+		}
+		switch target {
+		case ByteKind:
+			return Byte(byte(integer)), nil
+		case IntegerKind:
+			return Integer(int16(integer)), nil
+		case LongKind:
+			return Long(int32(integer)), nil
+		case LongLongKind:
+			return LongLong(integer), nil
+		default:
+			return LongPtr(integer), nil
+		}
+	}
+
 	n, err := numericFloat64(value)
 	if err != nil {
 		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
@@ -255,29 +290,42 @@ func numericRat(value Variant) (*big.Rat, error) {
 	}
 }
 
-func minInteger(kind Kind) float64 {
-	switch kind {
-	case ByteKind:
-		return 0
-	case IntegerKind:
-		return math.MinInt16
-	case LongKind:
-		return math.MinInt32
-	default:
-		return math.MinInt64
+func roundRatToInt64(value *big.Rat) (int64, error) {
+	if value == nil {
+		return 0, ErrTypeMismatch
 	}
+	numerator := new(big.Int).Set(value.Num())
+	denominator := new(big.Int).Set(value.Denom())
+	negative := numerator.Sign() < 0
+	if negative {
+		numerator.Abs(numerator)
+	}
+	quotient, remainder := new(big.Int), new(big.Int)
+	quotient.QuoRem(numerator, denominator, remainder)
+	doubledRemainder := new(big.Int).Lsh(remainder, 1)
+	comparison := doubledRemainder.Cmp(denominator)
+	if comparison > 0 || (comparison == 0 && quotient.Bit(0) == 1) {
+		quotient.Add(quotient, big.NewInt(1))
+	}
+	if negative {
+		quotient.Neg(quotient)
+	}
+	if !quotient.IsInt64() {
+		return 0, ErrOverflow
+	}
+	return quotient.Int64(), nil
 }
 
-func maxInteger(kind Kind) float64 {
-	switch kind {
+func integerInRange(value int64, target Kind) bool {
+	switch target {
 	case ByteKind:
-		return math.MaxUint8
+		return value >= 0 && value <= math.MaxUint8
 	case IntegerKind:
-		return math.MaxInt16
+		return value >= math.MinInt16 && value <= math.MaxInt16
 	case LongKind:
-		return math.MaxInt32
+		return value >= math.MinInt32 && value <= math.MaxInt32
 	default:
-		return math.MaxInt64
+		return true
 	}
 }
 
