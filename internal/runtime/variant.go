@@ -60,7 +60,7 @@ type Variant struct {
 	object       Object
 	array        []Variant
 	arrayBounds  []ArrayBound
-	arrayDefault Variant
+	arrayDefault *Variant
 	fields       map[string]Variant
 	errCode      int32
 }
@@ -124,6 +124,18 @@ type ArrayBound struct {
 }
 
 // Array constructs a one-dimensional, zero-based Variant array.
+func variantPointer(value Variant) *Variant {
+	copied := value.Clone()
+	return &copied
+}
+
+func (v Variant) arrayDefaultValue() Variant {
+	if v.arrayDefault == nil {
+		return Empty()
+	}
+	return v.arrayDefault.Clone()
+}
+
 func Array(v []Variant) Variant {
 	out := make([]Variant, len(v))
 	for i := range v {
@@ -132,7 +144,7 @@ func Array(v []Variant) Variant {
 	return Variant{
 		kind: ArrayKind, array: out,
 		arrayBounds:  []ArrayBound{{Lower: 0, Upper: int64(len(out)) - 1}},
-		arrayDefault: Empty(),
+		arrayDefault: variantPointer(Empty()),
 	}
 }
 
@@ -141,7 +153,7 @@ func UnallocatedArray() Variant { return UnallocatedArrayWithDefault(Empty()) }
 
 // UnallocatedArrayWithDefault preserves the element default type for later ReDim.
 func UnallocatedArrayWithDefault(initial Variant) Variant {
-	return Variant{kind: ArrayKind, arrayDefault: initial.Clone()}
+	return Variant{kind: ArrayKind, arrayDefault: variantPointer(initial)}
 }
 
 // ArrayWithBounds allocates a row-major array with inclusive bounds.
@@ -157,7 +169,7 @@ func ArrayWithBounds(bounds []ArrayBound, initial Variant) (Variant, error) {
 	return Variant{
 		kind: ArrayKind, array: values,
 		arrayBounds:  append([]ArrayBound(nil), bounds...),
-		arrayDefault: initial.Clone(),
+		arrayDefault: variantPointer(initial),
 	}, nil
 }
 
@@ -208,7 +220,7 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 	if v.kind != ArrayKind {
 		return Variant{}, ErrKindMismatch
 	}
-	next, err := ArrayWithBounds(bounds, v.arrayDefault)
+	next, err := ArrayWithBounds(bounds, v.arrayDefaultValue())
 	if err != nil {
 		return Variant{}, err
 	}
@@ -245,12 +257,12 @@ func (v Variant) EraseArray(fixed bool) (Variant, error) {
 		return Variant{}, ErrKindMismatch
 	}
 	if !fixed {
-		return UnallocatedArrayWithDefault(v.arrayDefault), nil
+		return UnallocatedArrayWithDefault(v.arrayDefaultValue()), nil
 	}
 	if len(v.arrayBounds) == 0 {
 		return Variant{}, fmt.Errorf("cannot Erase an unallocated fixed array")
 	}
-	return ArrayWithBounds(v.arrayBounds, v.arrayDefault)
+	return ArrayWithBounds(v.arrayBounds, v.arrayDefaultValue())
 }
 
 const maxArrayElements = 1 << 24
@@ -443,7 +455,9 @@ func (v Variant) Clone() Variant {
 	if v.arrayBounds != nil {
 		out.arrayBounds = append([]ArrayBound(nil), v.arrayBounds...)
 	}
-	out.arrayDefault = v.arrayDefault.Clone()
+	if v.arrayDefault != nil {
+		out.arrayDefault = variantPointer(*v.arrayDefault)
+	}
 	if v.fields != nil {
 		out.fields = make(map[string]Variant, len(v.fields))
 		for k, value := range v.fields {
