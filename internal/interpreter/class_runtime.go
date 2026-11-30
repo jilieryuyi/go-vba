@@ -229,6 +229,21 @@ func (o *classInstance) findProcedure(name string, kinds ...ast.ProcedureKind) *
 	return nil
 }
 
+// ownsProcedure reports whether the exact declaration belongs to this class.
+// Name lookup alone is insufficient because Property Get/Let/Set overloads
+// intentionally share one member name.
+func (o *classInstance) ownsProcedure(procedure *ast.ProcedureDeclaration) bool {
+	if o == nil || o.class == nil || procedure == nil {
+		return false
+	}
+	for _, candidate := range o.class.procedures[normalizeIdentifier(procedure.Name)] {
+		if candidate == procedure {
+			return true
+		}
+	}
+	return false
+}
+
 func (o *classInstance) ensureAlive() error {
 	if o == nil || (o.disposed && !(o.terminating && o.isInternalCaller())) {
 		return ErrObjectDisposed
