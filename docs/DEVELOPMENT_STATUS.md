@@ -874,5 +874,5 @@
 - 约束：ParamArray 必须是最后一个参数，且为 ByVal Variant；暂不允许命名传递 ParamArray，也不允许将遗漏占位符作为 ParamArray 元素；无括号过程调用语法仍未实现。
 - 测试：覆盖零实参、多种 Variant 元素打包、ParamArray 非末尾拒绝；runtime Missing 与 Empty/Null/Nothing 的差异测试已补充。
 - 解析器：补齐过程调用尾部逗号与连续逗号的 MissingExpression 节点保留，覆盖 Foo(1,)、Foo(,2)、Foo(,) 和 Foo(,,)。
-- CI：解析器提交 b1499b7 对应 run 46388651671 已通过 gofmt、go test ./...、go vet ./...；ParamArray 代码与测试提交的 CI 仍在执行，待结果确认后更新状态。
+- CI：解析器提交 b1499b7 对应 run 46388651671 已通过 gofmt、go test ./...、go vet ./...；ParamArray 首轮测试发现零实参时未提前初始化数组参数；已修复为空 Variant 数组。最终完整状态提交 0fe7c6d4a0e98e614d809e27101f0d1563496c69 对应 Actions run 46388849755，gofmt、go test ./...、go vet ./... 全部通过。
 - 下一步：完成 ParamArray CI 验收；再推进无括号调用与 Property Get/Let/Set 执行。
