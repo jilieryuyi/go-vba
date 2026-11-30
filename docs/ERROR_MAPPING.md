@@ -1,24 +1,38 @@
 # Interpreter Execution Error Mapping
 
-GoVBA separates language-level runtime error representation from interpreter
-implementation details. The internal/runtime package owns RuntimeError,
-HostError, the VBA error catalog, and generic Go-error classification.
-The internal/interpreter package owns execution-specific failures such as
-unknown procedures and procedure call-depth exhaustion.
+GoVBA keeps language-level error representation in internal/runtime and
+execution-specific failure classification in internal/interpreter.
 
-The interpreter MapExecutionError function is the package boundary between
-these layers:
+## Mapping table
 
 | Interpreter failure | VBA error | Description |
 |---|---:|---|
 | Procedure call depth exceeded | 28 | Out of stack space |
 | Unknown Sub/Function | 35 | Sub or Function not defined |
 
-Existing runtime.RuntimeError and runtime.HostError metadata is preserved
-through runtime.MapError. Other errors continue through the runtime's generic
-classification rules.
+## Execution flow
 
-This helper does not by itself change every internal execution return path.
-Callers that expose an execution failure to VBA-facing Err state, an Office
-Host Adapter, or an external API should use this conversion at that boundary.
-The interpreter remains independent of any particular Office kernel.
+The Execute statement dispatcher applies the following sequence when a
+statement fails:
+
+1. Attach the statement source span and current procedure call-stack snapshot.
+2. Convert interpreter-specific failures through MapExecutionError.
+3. Update the context's Err object from the same mapped RuntimeError.
+4. Apply the current On Error Resume Next or On Error GoTo policy.
+5. Return the mapped RuntimeError if no active handler consumes the failure.
+
+The Err-state recorder uses MapExecutionError as well, so Err.Number and the
+error returned to the embedding caller share the same classification.
+
+MapExecutionError uses the Runtime HostError boundary. It does not make the
+runtime package depend on interpreter internals. Existing RuntimeError source
+metadata is retained; GoVBA is used as a fallback source only when none exists.
+The standard description comes from the Runtime VBA error catalog.
+
+## Coverage boundary
+
+This integration covers errors that pass through EvaluationContext.Execute's
+statement dispatcher and Err-state update path. It does not yet claim complete
+coverage of host callbacks, asynchronous event delivery, every class-property
+accessor path, or every public API that can return an error without going
+through Execute. Those boundaries must be connected and tested separately.
