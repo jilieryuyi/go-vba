@@ -18,6 +18,7 @@ var (
 	ErrInvalidForStep       = errors.New("VBA For loop step cannot be zero")
 	ErrDuplicateProcedure   = errors.New("VBA procedure already registered")
 	ErrAmbiguousProcedure   = errors.New("ambiguous VBA procedure reference")
+	ErrAmbiguousIdentifier  = errors.New("ambiguous VBA identifier reference")
 	ErrUnknownProcedure     = errors.New("unknown VBA procedure")
 	ErrProcedureDepth       = errors.New("VBA procedure call depth exceeded")
 	ErrUnsupportedArgument  = errors.New("unsupported VBA procedure argument")
@@ -136,9 +137,12 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 		}
 		return c.currentObject.Clone(), nil
 	}
-	value, err := c.Variables.Get(name)
+	cell, err := c.findVisibleVariable(name)
 	if err == nil {
-		return value, nil
+		return cell.currentValue()
+	}
+	if errors.Is(err, ErrAmbiguousIdentifier) {
+		return runtime.Variant{}, err
 	}
 	if !errors.Is(err, ErrUnknownVariable) || c.Options.Explicit {
 		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownIdentifier, name)
@@ -154,6 +158,39 @@ func (c *EvaluationContext) Evaluate(expression ast.Expression) (runtime.Variant
 		return runtime.Variant{}, ErrUnknownVariable
 	}
 	return EvaluateExpressionWithCallAndMember(expression, c.Resolve, c.Options, c.evaluateCall, c.evaluateModuleMember)
+}
+
+// findVisibleVariable resolves the nearest lexical variable first, then a
+// unique Public/Global module variable. Private module members are visible
+// through their owning module environment, never through this project lookup.
+func (c *EvaluationContext) findVisibleVariable(name string) (*variable, error) {
+	if c == nil || c.Variables == nil {
+		return nil, ErrUnknownVariable
+	}
+	cell, err := c.Variables.findVariable(name)
+	if err == nil || !errors.Is(err, ErrUnknownVariable) {
+		return cell, err
+	}
+	key := normalizeIdentifier(name)
+	var found *variable
+	for _, module := range c.modules {
+		access, exists := module.members[key]
+		if !exists || (access != ast.PublicAccess && access != ast.GlobalAccess) {
+			continue
+		}
+		candidate := module.variables.values[key]
+		if candidate == nil {
+			continue
+		}
+		if found != nil && found != candidate {
+			return nil, fmt.Errorf("%w: %s", ErrAmbiguousIdentifier, name)
+		}
+		found = candidate
+	}
+	if found == nil {
+		return nil, fmt.Errorf("%w: %s", ErrUnknownVariable, name)
+	}
+	return found, nil
 }
 
 func (c *EvaluationContext) moduleMemberCell(module *moduleRuntime, name string) (*variable, error) {
@@ -196,7 +233,7 @@ func (c *EvaluationContext) evaluateModuleMember(member *ast.MemberExpression) (
 }
 
 func (c *EvaluationContext) assign(name string, value runtime.Variant, kind ast.AssignmentKind) error {
-	_, err := c.Variables.Get(name)
+	cell, err := c.findVisibleVariable(name)
 	if errors.Is(err, ErrUnknownVariable) {
 		if c.Options.Explicit {
 			return fmt.Errorf("%w: %s", ErrUnknownIdentifier, name)
@@ -204,10 +241,12 @@ func (c *EvaluationContext) assign(name string, value runtime.Variant, kind ast.
 		if declareErr := c.Variables.Declare(name, runtime.Empty(), false); declareErr != nil {
 			return declareErr
 		}
-	} else if err != nil {
+		cell, err = c.Variables.findVariable(name)
+	}
+	if err != nil {
 		return err
 	}
-	return c.Variables.Assign(name, value, kind)
+	return cell.assignValue(value, kind)
 }
 
 func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
@@ -566,12 +605,20 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 		}
 	}
 	if moduleTarget == nil {
-		if arrayValue, arrayErr := c.Variables.Get(identifier.Name); arrayErr == nil && arrayValue.Kind() == runtime.ArrayKind {
-			indices, err := c.evaluateArrayArguments(call.Arguments)
-			if err != nil {
-				return runtime.Variant{}, err
+		if arrayCell, arrayErr := c.findVisibleVariable(identifier.Name); arrayErr == nil {
+			arrayValue, valueErr := arrayCell.currentValue()
+			if valueErr != nil {
+				return runtime.Variant{}, valueErr
 			}
-			return arrayValue.ArrayAt(indices)
+			if arrayValue.Kind() == runtime.ArrayKind {
+				indices, err := c.evaluateArrayArguments(call.Arguments)
+				if err != nil {
+					return runtime.Variant{}, err
+				}
+				return arrayValue.ArrayAt(indices)
+			}
+		} else if errors.Is(arrayErr, ErrAmbiguousIdentifier) {
+			return runtime.Variant{}, arrayErr
 		}
 		if value, handled, err := c.evaluateArrayBuiltin(identifier.Name, call.Arguments); handled {
 			return value, err
