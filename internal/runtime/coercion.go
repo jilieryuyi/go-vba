@@ -20,12 +20,19 @@ const (
 type RuntimeError struct {
 	Number      int
 	Description string
+	Source      string
 	Cause       error
 }
 
 func (e *RuntimeError) Error() string {
 	if e.Cause != nil {
+		if e.Source != "" {
+			return fmt.Sprintf("VBA error %d: %s (%s): %v", e.Number, e.Description, e.Source, e.Cause)
+		}
 		return fmt.Sprintf("VBA error %d: %s: %v", e.Number, e.Description, e.Cause)
+	}
+	if e.Source != "" {
+		return fmt.Sprintf("VBA error %d: %s (%s)", e.Number, e.Description, e.Source)
 	}
 	return fmt.Sprintf("VBA error %d: %s", e.Number, e.Description)
 }
