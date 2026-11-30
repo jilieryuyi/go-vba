@@ -200,7 +200,6 @@ func variableDefault(reference *ast.TypeReference) (runtime.Variant, runtime.Kin
 	}
 }
 
-
 const maxProcedureCallDepth = 256
 
 // RegisterModule makes the module's Sub and Function declarations callable
