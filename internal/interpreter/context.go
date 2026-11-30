@@ -21,7 +21,7 @@ var (
 	ErrProcedureDepth       = errors.New("VBA procedure call depth exceeded")
 	ErrUnsupportedArgument  = errors.New("unsupported VBA procedure argument")
 	ErrObjectDisposed       = errors.New("VBA object has been disposed")
-	ErrMemberNotAccessible   = errors.New("VBA member is not accessible")
+	ErrMemberNotAccessible  = errors.New("VBA member is not accessible")
 )
 
 type controlFlowSignal struct {
@@ -321,11 +321,17 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 			return runtime.Variant{}, fmt.Errorf("%w: array access requires exactly one positional index", ErrUnsupportedArgument)
 		}
 		indexValue, err := c.Evaluate(call.Arguments[0].Value)
-		if err != nil { return runtime.Variant{}, err }
+		if err != nil {
+			return runtime.Variant{}, err
+		}
 		converted, err := runtime.Convert(indexValue, runtime.LongKind)
-		if err != nil { return runtime.Variant{}, err }
+		if err != nil {
+			return runtime.Variant{}, err
+		}
 		index, err := converted.Int64()
-		if err != nil || index < 0 || int64(int(index)) != index { return runtime.Variant{}, fmt.Errorf("%w: invalid array index", ErrInvalidAssignment) }
+		if err != nil || index < 0 || int64(int(index)) != index {
+			return runtime.Variant{}, fmt.Errorf("%w: invalid array index", ErrInvalidAssignment)
+		}
 		return arrayValue.Element(int(index))
 	}
 	if strings.EqualFold(identifier.Name, "IsMissing") {
@@ -684,14 +690,24 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 					return fmt.Errorf("%w: indexed assignment target %T", ErrInvalidAssignment, target.Callee)
 				}
 				receiver, resolveErr := c.Variables.Get(identifier.Name)
-				if resolveErr != nil { return resolveErr }
+				if resolveErr != nil {
+					return resolveErr
+				}
 				object, objectErr := receiver.Object()
-				if objectErr != nil { return fmt.Errorf("%w: %s is not a default-member object", ErrUnsupportedMember, identifier.Name) }
+				if objectErr != nil {
+					return fmt.Errorf("%w: %s is not a default-member object", ErrUnsupportedMember, identifier.Name)
+				}
 				instance, isClass := object.(*classInstance)
-				if !isClass || instance.class.defaultMember == "" { return fmt.Errorf("%w: %s has no default indexed member", ErrUnsupportedMember, identifier.Name) }
+				if !isClass || instance.class.defaultMember == "" {
+					return fmt.Errorf("%w: %s has no default indexed member", ErrUnsupportedMember, identifier.Name)
+				}
 				arguments, argsErr := c.evaluateIndexedArguments(target.Arguments)
-				if argsErr != nil { return argsErr }
-				if node.Kind == ast.SetAssignment { return instance.SetMemberWithArguments(instance.class.defaultMember, arguments, value) }
+				if argsErr != nil {
+					return argsErr
+				}
+				if node.Kind == ast.SetAssignment {
+					return instance.SetMemberWithArguments(instance.class.defaultMember, arguments, value)
+				}
 				return instance.LetMemberWithArguments(instance.class.defaultMember, arguments, value)
 			}
 			if member == nil || member.Receiver == nil {
