@@ -7,16 +7,16 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P4 — 过程、控制流与错误处理（进行中） |
-| 总体完成度 | P1 前端与 P2 项目/语义基础已实现较广子集；P3 Variant 值模型、显式转换、OA Date/CDate、Decimal 约束及表达式 evaluator 已有初始实现；P4 已接入 If、Select Case、For、Do、While、数组版 For Each，以及 Sub/Function 首版调用；完整 ByRef、属性过程、数组/对象语义、Err 对象及 Host Adapter 尚未实现 |
+| 总体完成度 | P1–P2 已实现较广子集；P3 已实现 tagged Variant、转换/运算子集、数组与 Static 存储；P4 已实现主要控制流、过程调用、ByRef/Optional/ParamArray、过程级 Static 与部分错误处理；P5 已实现 Class Module、属性、对象生命周期、默认成员及类事件首版；P6 Host Adapter 仍需完善。完整 VBA 兼容性尚未达成 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 已建立表达式 evaluator 和语句执行器；支持赋值、局部标量 Dim/Const、If、Select Case、For、Do、While、Variant 一维数组 For Each；已实现同一语句列表内标签索引、GoTo 跳转、On Error GoTo 标签转移及 Resume Next 恢复；已新增模块过程注册、Sub/Function 调用帧、函数结果变量及递归调用；已支持必需 ByVal 与 ByRef 标识符参数（引用回写及嵌套转发）；Optional 默认值、命名参数、Optional Variant 的 Missing/IsMissing 及 ParamArray 首版已实现；过程调用语句无括号形式和属性过程仍未实现；跨嵌套块跳转、Resume 原语句重试、Err 对象、成员/索引访问、ByRef 和完整数组语义尚未实现 |
-| VBA Runtime / Variant | 进行中；Binary Dispatcher 已由 AST evaluator 调用，Option Compare Binary/Text 已按模块配置传入 |
-| Host Adapter | 未开始 |
+| Interpreter | 已实现表达式/语句执行、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume Next、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：Err 对象与完整 Resume 语义、As New、项目级 Reset、完整数组/对象/类型兼容性 |
+| VBA Runtime / Variant | 已有 tagged Variant、特殊值、Decimal/OA Date 子集、转换/算术/比较/逻辑分派；完整 Null/隐式转换/区域设置语义仍待实现 |
+| Host Adapter | 已有不透明对象成员读写/调用、索引属性写入及 EventSource 能力接口；Office 专用适配器、枚举器、capability 授权策略尚待实现 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
-| CI | Run 737（提交 `a8f3451`）格式检查、`go test ./...`、`go vet ./...` 全部通过；ByRef 首版已通过 CI |
+| CI | 最近一次明确记录的完整验证：run `46416092430`（提交 `2963b5a`）gofmt、`go test ./...`、`go vet ./...` 全部通过。本轮新增提交的 CI 尚待 GitHub Actions 回报 |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。已接入的 evaluator 仅覆盖表达式子集；过程调用、成员/索引访问、变量存储、语句控制流、错误处理和 Host Adapter 尚未形成完整执行链。
 
@@ -29,8 +29,8 @@
 | P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定与 SEM012/SEM013 源位置诊断已初步实现 |
 | P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统与显式转换已有首版；P3-R01–R04 运算原语和 P3-R05 AST evaluator 首版已接通，完整 VBA 类型语义仍在开发 |
 | P4 过程、控制流与错误处理 | 进行中 | If、Select Case、For、Do、While 已接入执行；For Each 仅支持 Variant 数组；Sub/Function 首版已接入：模块注册、隔离调用帧、必需 ByVal 参数、Function 返回值、Exit Sub/Function 和递归；ByRef 已支持标识符实参及嵌套转发；Optional 默认值和命名参数首版已接入；ParamArray、无括号调用、Property 过程及完整过程级错误状态仍待实现 |
-| P5 类与对象语义 | 未开始 | 无实现 |
-| P6 标准库与 Host Adapter | 未开始 | 无适配器实现 |
+| P5 类与对象语义 | 部分完成 | Class Module、实例字段/数组、Property、Me、默认成员、事件与 WithEvents 首版已实现；COM 引用计数、跨线程调度及完整 VBA 对象语义仍未实现 |
+| P6 标准库与 Host Adapter | 部分启动 | 已建立基础宿主对象协议；内置函数目录、Office Adapter、能力策略和模拟宿主验收仍待实现 |
 | P7 兼容性验证与发布 | 未开始 | 无兼容性测试套件 |
 
 ## 3. 本轮交付
@@ -1035,3 +1035,11 @@
 - **测试**：扩展 `internal/interpreter/procedure_test.go`，覆盖普通 Static 局部变量跨调用保留、普通 Dim 每次调用重置、Static Function 中 Dim 持久化、不同模块同名过程的 Static 状态隔离、不同类实例的 Static 状态隔离。扩展 `internal/parser/procedures_test.go` 验证 `Static Sub` / `Static Function` 修饰符解析；已有 `declarations_test.go` 覆盖 `Static variable` 声明标志。
 - **CI**：GitHub Actions run `46416092430` 对提交 `2963b5a` 的 gofmt、go test ./...、go vet ./... 全部通过。
 - **语义依据与边界**：实现参照 Microsoft Learn VBA `Static statement` 对模块过程与类模块实例生命周期的区分；当前未实现 VBA `As New` 首次引用自动创建、模块 Reset/Reinitialize API、Static Property 访问器间更细粒度的静态存储语义，也未完成 UDT/固定长度字符串等全部 Static 类型初始化规则。
+
+### 2026-11-30 — P4-06 Static 局部存储重置 API
+- **实现**：新增 `EvaluationContext.ResetModuleStaticLocals(moduleName)`，按模块丢弃该模块所有标准模块过程的 Static Environment；后续过程调用时惰性创建新的持久环境。
+- **隔离边界**：只重置指定标准模块的过程级 Static 局部存储；不重置模块级变量、不影响其他模块，也不修改类实例 Static 环境。该 API 不宣称等同于 VBA IDE 的完整 Project Reset。
+- **测试**：新增 `TestResetModuleStaticLocalsRestartsProcedureStorage`，覆盖跨调用递增、大小写不敏感模块名、重置后从初始值重新开始及未知模块错误。
+- **提交**：实现 `1d1e7c4`；测试 `200319d`；架构文档 `c95a750`。
+- **验证**：此前基线提交 `2963b5a` 的 CI run `46416092430` 已通过；本轮新增提交的 gofmt、`go test ./...`、`go vet ./...` 尚未取得 CI 结果，不记录为通过。
+- **下一步**：扩展过程级错误状态与 Err 对象，随后设计完整 Project Reset 的对象释放与模块变量重初始化语义。
