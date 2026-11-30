@@ -52,6 +52,4 @@ The resolver API continues to expose typed errors (`ErrUnknownProjectReference`,
 
 ## SEM013 — Ambiguous qualified project-reference member
 
-If a qualified lookup still identifies more than one exported declaration within the selected module, project analysis emits SEM013 over the complete qualified member expression. This code is reserved for ambiguity, distinct from missing alias/module/member failures.
-
-Unqualified imported-name ambiguity is not yet promoted to a source diagnostic. The import scope prevents a lower-priority reference from silently replacing an ambiguous higher-priority export, but the source binding pass still needs to retain the relevant identifier span.
+If a qualified lookup still identifies more than one exported declaration within the selected module, project analysis emits SEM013 over the complete qualified member expression. The same code is emitted over the identifier span when an unqualified name is absent from the local/project/built-in scope but is ambiguous in the loaded project references. In that case SEM007 is suppressed so the user receives one precise ambiguity diagnostic rather than a misleading undeclared-name error.
