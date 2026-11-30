@@ -288,7 +288,9 @@ func TestClassIndexedPropertyNamedArgumentsAndByRefWriteBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	before, err := ctx.Resolve("rowIndex")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if n, convErr := before.Int64(); convErr != nil || n != 3 {
 		t.Fatalf("initial ByRef row index = %v (kind %v, conversion %v), want 3", before, before.Kind(), convErr)
 	}
