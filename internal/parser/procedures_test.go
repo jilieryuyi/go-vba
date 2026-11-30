@@ -83,7 +83,6 @@ func TestParsePropertyLetAndSet(t *testing.T) {
 	}
 }
 
-
 func TestParseStaticProcedureModifier(t *testing.T) {
 	for _, source := range []string{
 		"Static Sub CountCalls()\nDim total As Long\nEnd Sub",
