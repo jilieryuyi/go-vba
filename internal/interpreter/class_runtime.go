@@ -197,8 +197,8 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 	}
 	if setter := o.findProcedure(name, ast.PropertyLetProcedure); setter != nil {
 		if err := o.checkProcedureAccess(setter); err != nil {
-		return err
-	}
+			return err
+		}
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
 	}
@@ -493,8 +493,8 @@ func (o *classInstance) invokeDefault(call *ast.CallExpression, caller *Evaluati
 
 func (o *classInstance) memberCell(name string) *variable {
 	return &variable{
-		name:       name,
-		readValue:  func() (runtime.Variant, error) {
+		name: name,
+		readValue: func() (runtime.Variant, error) {
 			return o.ReadMember(name)
 		},
 		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
