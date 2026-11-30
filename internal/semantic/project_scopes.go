@@ -43,9 +43,10 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 			moduleKind = ClassSymbol
 		}
 		if err := result.Project.Declare(&Symbol{
-			Name: module.Name,
-			Kind: moduleKind,
-			Node: module.Syntax,
+			Name:       module.Name,
+			Kind:       moduleKind,
+			Node:       module.Syntax,
+			ModuleName: module.Name,
 		}); err != nil {
 			return nil, fmt.Errorf("project module %q: %w", module.Name, err)
 		}
