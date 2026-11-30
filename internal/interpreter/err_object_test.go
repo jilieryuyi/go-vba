@@ -44,9 +44,33 @@ func TestErrRaiseExposesNumberDescriptionAndSource(t *testing.T) {
 
 func TestErrClearResetsStateAndErrPropertiesAreWritable(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	program := parseStatementsForContext("Err.Number = 77\nErr.Description = \"manual\"\nErr.Source = \"test\"\nErr.Clear")
+	program := parseStatementsForContext("Err.Number = 77\nErr.Description = \"manual\"\nErr.Source = \"test\"")
 	if err := ctx.Execute(program); err != nil {
-		t.Fatalf("Execute: %v", err)
+		t.Fatalf("assign Err properties: %v", err)
+	}
+	for name, want := range map[string]string{
+		"Number":      "77",
+		"Description": "manual",
+		"Source":      "test",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext("Err." + name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "Number" {
+			n, _ := value.Int64()
+			if n != 77 {
+				t.Fatalf("Err.Number = %d, want 77", n)
+			}
+		} else {
+			text, _ := value.Text()
+			if text != want {
+				t.Fatalf("Err.%s = %q, want %q", name, text, want)
+			}
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("Err.Clear")); err != nil {
+		t.Fatalf("Err.Clear: %v", err)
 	}
 	for _, name := range []string{"Number", "Description", "Source"} {
 		value, err := ctx.Evaluate(parseExpressionForContext("Err." + name))
@@ -59,9 +83,9 @@ func TestErrClearResetsStateAndErrPropertiesAreWritable(t *testing.T) {
 				t.Fatalf("Err.Number = %d after Clear, want 0", n)
 			}
 		} else {
-			s, _ := value.Text()
-			if s != "" {
-				t.Fatalf("Err.%s = %q after Clear, want empty", name, s)
+			text, _ := value.Text()
+			if text != "" {
+				t.Fatalf("Err.%s = %q after Clear, want empty", name, text)
 			}
 		}
 	}
