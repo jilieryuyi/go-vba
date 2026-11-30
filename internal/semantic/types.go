@@ -36,7 +36,7 @@ var (
 
 var intrinsicTypeNames = map[string]bool{
 	"boolean": true, "byte": true, "currency": true, "date": true,
-	"decimal": true, "double": true, "integer": true, "long": true,
+	"double": true, "integer": true, "long": true,
 	"longlong": true, "longptr": true, "single": true, "string": true,
 }
 
@@ -58,6 +58,10 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 	}
 	if intrinsicTypeNames[key] {
 		return ResolvedType{Name: name, Kind: IntrinsicType}, nil
+	}
+	// Decimal is a Variant subtype created by CDec, not a declared VBA type.
+	if key == "decimal" {
+		return ResolvedType{}, fmt.Errorf("%w: Decimal is only valid as a Variant subtype", ErrInvalidTypeTarget)
 	}
 	if key == "object" || key == "collection" || key == "errobject" {
 		return ResolvedType{Name: name, Kind: ObjectType}, nil
