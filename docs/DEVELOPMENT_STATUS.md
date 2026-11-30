@@ -698,5 +698,5 @@
 - 语句执行：支持 AssignmentStatement（目标限 IdentifierExpression）、ExpressionStatement 和嵌套 BlockStatement；按 AST AssignmentKind 区分 Let/Set，并传播表达式及赋值错误。
 - 测试：覆盖变量名称大小写不敏感、重复声明、常量不可写、Let/Set 类型边界、赋值后表达式读取、Option Explicit 开关、嵌套块及不支持语句错误。
 - 限制：当前环境只有单一过程级存储区；尚未实现 Dim/Static/Const AST 声明执行、声明类型转换与默认值、模块/过程/全局作用域、ByRef 单元格别名、对象默认成员、成员/索引赋值、If/Select/循环、调用栈和过程调用。
-- 验证：本次提交后的 GitHub Actions 结果待确认；只有 gofmt、`go test ./...` 和 `go vet ./...` 全部通过后，才将首版记录为 CI 验收通过。
+- 验证：首轮提交 `6799982` 的 Actions run `46355145555` 仅因新增文件未执行 gofmt 而在格式检查阶段停止；格式修复提交 `5de9ec3` 对应 Actions run `46355528040` 已通过 gofmt、`go test ./...`、`go vet ./...`。
 - 下一步：先根据 CI 结果修复问题；随后接入 LocalDeclarationStatement 与基础类型默认值/转换，再实现 If/Select Case 控制流。
