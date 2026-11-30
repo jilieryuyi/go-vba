@@ -114,7 +114,7 @@ func TestAnalyzeProjectSemanticsRecognizesImportedNamesAndReferenceAliases(t *te
 			}},
 			&ast.ExpressionStatement{Expression: &ast.MemberExpression{
 				Receiver: &ast.IdentifierExpression{Name: "LibAlias"},
-				Member: "API",
+				Name: "API",
 			}},
 		},
 	}
