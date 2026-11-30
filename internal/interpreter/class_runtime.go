@@ -214,8 +214,8 @@ func (o *classInstance) SetMember(name string, value runtime.Variant) error {
 	}
 	if setter := o.findProcedure(name, ast.PropertySetProcedure); setter != nil {
 		if err := o.checkProcedureAccess(setter); err != nil {
-		return err
-	}
+			return err
+		}
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
 	}
@@ -234,8 +234,8 @@ func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.
 		return fmt.Errorf("%w: Property Let %s", ErrUnknownProcedure, name)
 	}
 	if err := o.checkProcedureAccess(setter); err != nil {
-			return err
-		}
+		return err
+	}
 	values := append([]runtime.Variant(nil), arguments...)
 	values = append(values, value)
 	_, err := o.invoke(setter, values)
