@@ -106,3 +106,10 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 新增 `Add`、`Sub`、`Mul`、`Div`、`IDiv`、`Mod`、`Power`、`Concat`。当前实现对数值输入使用现有精确有理数转换；Decimal 参与时应用当前 Decimal envelope，Currency/Currency 在缩放结果可表示时保留 Currency，其余普通算术结果暂用 Double。除零映射错误 11；Null 传播，Error 保留原错误码传播，Nothing 映射错误 91。Concat 通过当前 CStr 子集转换。
 
 这些 API 尚未接入 AST evaluator，也未通过 Microsoft VBA 差分测试。VBA 完整数值子类型提升、字符串与日期参与 `+`、Currency/Decimal 运算精度、`IDiv`/`Mod` 的全部边界及 Power 特殊值仍未确认。不得据此宣称完整 VBA 算术兼容。
+
+
+## 13. Variant 比较与统一分派初始子集
+
+`CompareValues` 当前支持六种关系运算，`EvalBinary` 将已实现的算术、连接和关系运算集中分派。跨数值子类型比较按当前数值转换原语比较；Boolean 使用 -1/0，Empty 在数值比较中按 0。字符串二元比较提供大小写敏感的 Binary 模式及基于 Unicode 小写转换的 Text 模式；两个 Date 按 civil date/time 比较，Date 与数值按 OA serial 比较。Null/Error/Nothing 分别按当前传播规则处理。
+
+限制：Text 模式不是 locale-aware collation，Option Compare 尚未连接模块执行上下文；混合字符串/数值/日期比较并非完整 VBA 隐式转换；Object/Array/UDT 比较未实现；逻辑运算符和 Is 尚未进入 dispatcher。当前只有 Go 单元测试证据，未通过 Microsoft VBA 参考环境差分验证，不应标记为完整 VBA 比较兼容。
