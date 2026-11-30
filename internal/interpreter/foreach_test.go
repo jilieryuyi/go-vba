@@ -19,6 +19,9 @@ func TestForEachIteratesVariantArray(t *testing.T) {
 	if err := ctx.DeclareVariable("total", runtime.Long(0)); err != nil {
 		t.Fatal(err)
 	}
+	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := ctx.Execute(parseStatementsForContext(
 		"For Each item In items\n total = total + item\nNext item",
@@ -47,6 +50,7 @@ func TestForEachEmptyArraySkipsBody(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	_ = ctx.DeclareVariable("items", runtime.Array(nil))
 	_ = ctx.DeclareVariable("count", runtime.Long(0))
+	_ = ctx.DeclareVariable("item", runtime.Empty())
 
 	if err := ctx.Execute(parseStatementsForContext(
 		"For Each item In items\n count = count + 1\nNext",
@@ -66,6 +70,7 @@ func TestForEachSupportsExitForAndPropagatesErrors(t *testing.T) {
 		runtime.Long(1), runtime.Long(2), runtime.Long(3),
 	}))
 	_ = ctx.DeclareVariable("count", runtime.Long(0))
+	_ = ctx.DeclareVariable("item", runtime.Empty())
 	if err := ctx.Execute(parseStatementsForContext(
 		"For Each item In items\n count = count + 1\n Exit For\nNext",
 	)); err != nil {
