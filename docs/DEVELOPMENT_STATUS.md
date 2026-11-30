@@ -1148,4 +1148,4 @@
 - MapError 复制 RuntimeError.CallStack，避免映射结果与原始错误共享可变切片。
 - 新增 runtime/errors_test.go，覆盖目录、sentinel 分类、HostError 覆盖嵌套 RuntimeError、编号为零时继承、宿主元数据合并和调用栈防御性复制。
 - 本轮实现范围仅建立目录和分类原语；参数绑定、对象成员解析、属性过程及事件回调尚未逐一接入这些 sentinel，不能据此宣称全部运行时错误映射已完成。
-- 待 CI 验收后补录最终 run 和提交 SHA。
+- 最终代码提交：`3d5027a37072da278c6aadc031daa7446e313364`；GitHub Actions run `46510472064`（Go 1.23）中 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
