@@ -16,7 +16,7 @@
 | VBA Runtime / Variant | 未开始 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、源码模型、表达式 Parser 和新增语句 Parser 单元测试已建立 |
-| CI | Project Reference 引用图基础模型与跨项目导出视图修正提交 `238ee80` 的 gofmt、go test ./...、go vet ./... 均通过（Actions run `46326947527`） |
+| CI | 前一阶段提交 `36092b6` 的 gofmt、go test ./...、go vet ./... 通过；本轮新增引用解析代码的最新 Actions run `46333879778` 在格式检查阶段失败，测试和 vet 被跳过，格式问题尚未定位 |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。本轮增加的是语法前端能力，不是解释执行器。
 
@@ -541,6 +541,6 @@
 - 交付：新增 `internal/semantic/project_references.go` 与 `project_references_test.go`；新增 `ProjectReferenceSymbol`；扩展 `ProjectAnalysis` 并将每个模块的引用导入作用域接入名称查找链。
 - 能力：按 `Project.References` 顺序解析未限定导入名称；首个匹配引用具有优先级；同一引用项目导出同名符号时返回明确歧义错误；提供 `ResolveQualified(alias, module, member)` API；引用别名可被 Option Explicit 识别；支持未加载引用保留元数据、重复目标别名及引用环。
 - 测试：新增引用导入、限定查询、优先级、同项目歧义、项目级 Option Explicit 集成和循环/未加载引用测试。
-- 验证：GitHub Actions 对早期提交 `3e090496`、`6750dc77` 的格式检查失败；已修正字段格式并提交 `ff78011`，其 CI 尚待完成。当前不得记录 go test/go vet 通过。
-- 限制：限定查询 API 尚未接入 MemberExpression 链；歧义结果目前是 Go error，尚未转换为带源码 Span 的 SEM 诊断；Type Library 加载未实现。
-- 下一步：先确认最新 CI 结果并修复；再实现 MemberExpression 限定链绑定和源位置诊断。
+- 验证：GitHub Actions runs `46333319352`、`46333302004`、`46333510496`、`46333767238`、`46333879778` 均在 `Check formatting` 阶段失败；`go test ./...` 和 `go vet ./...` 均被跳过。虽已修正若干字段对齐，最新检查仍未通过，必须继续定位 gofmt 差异。当前不得记录 go test/go vet 通过。
+- 限制：限定查询 API 尚未接入 MemberExpression 链；歧义结果目前是 Go error，尚未转换为带源码 Span 的 SEM 诊断；导入作用域遇到歧义名称会阻止低优先级引用覆盖，但集成分析尚未报告专用歧义诊断；Type Library 加载未实现。
+- 下一步：先定位并修复 `gofmt -l .` 报告的文件，取得 `go test ./...`、`go vet ./...` 的真实结果；再实现 MemberExpression 限定链绑定和源位置歧义诊断。
