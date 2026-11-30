@@ -911,3 +911,14 @@
 - classInstance 将 Property Let/Set 的索引参数按声明顺序绑定，最后一个参数接收 RHS；Property Get 的索引读取复用 MemberInvoker。
 - 新增 indexed_property_test.go，覆盖 `New`、`Property Get Item(index)`、`Property Let Item(index, value)` 的完整往返。
 - CI：索引属性最终代码提交 722942e 对应 run 46391883092，gofmt、go test ./...、go vet ./... 全部通过；中间提交曾暴露赋值分支插入位置错误及格式问题，已修复后通过完整 CI。
+
+
+### 2026-11-30 — P4-10-05/06/07 类对象生命周期与类类型字段
+- 交付：扩展 `internal/interpreter/class_runtime.go`、`context.go`；新增 `class_lifecycle_test.go`、`class_typed_field_test.go`。
+- 生命周期：`New ClassName` 完成字段默认初始化后自动执行无参数 `Class_Initialize`；初始化失败时不返回实例，并保留带类名的错误上下文。
+- 释放：新增 `EvaluationContext.ReleaseObject(value)`，显式释放 GoVBA 类实例时最多执行一次无参数 `Class_Terminate`；释放后成员读/写/调用返回 `ErrObjectDisposed`；重复释放幂等。
+- 设计边界：当前没有引用计数/自动析构，不能把 Go GC finalizer 当作 VBA 确定性生命周期；调用方/宿主需在确认对象不再使用后显式 ReleaseObject。释放操作目前是 GoVBA API，不等同于 VBA 的完整 COM 引用计数行为。
+- 类类型字段：已注册的 Class Module 可用于字段、局部变量和过程返回类型声明；未初始化引用默认 Nothing；支持通过 Property Set 存储另一个 GoVBA 类实例。
+- 测试：覆盖 Initialize 执行、Terminate 单次执行、重复释放、释放后访问拒绝、Initialize 失败、类类型字段默认 Nothing 与 Set 赋值。
+- 验证：GitHub Actions run `46392903940`（提交 `8305975`）gofmt、`go test ./...`、`go vet ./...` 全部通过。此前若干中间提交曾因 gofmt 失败，已修正；最终该代码状态通过完整 CI。
+- 下一步：补齐类方法 ByRef 的真实 lvalue 绑定与 Optional 默认值；再实现 Me/类内部私有访问控制及事件源基础设施。自动引用计数与 COM/Office 事件桥接需单独设计。
