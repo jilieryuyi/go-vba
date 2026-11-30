@@ -1,0 +1,97 @@
+package runtime
+
+import (
+	"errors"
+	"math"
+	"testing"
+)
+
+func TestConvertSpecialValues(t *testing.T) {
+	if got, err := Convert(Empty(), LongKind); err != nil {
+		t.Fatal(err)
+	} else if n, _ := got.Int64(); n != 0 {
+		t.Fatalf("Empty to Long = %d, want 0", n)
+	}
+	if got, err := Convert(Empty(), StringKind); err != nil {
+		t.Fatal(err)
+	} else if s, _ := got.Text(); s != "" {
+		t.Fatalf("Empty to String = %q, want empty", s)
+	}
+	for _, tc := range []struct {
+		value Variant
+		number int
+	}{{Null(), ErrNumberInvalidUseNull}, {Nothing(), ErrNumberObjectNotSet}, {ErrorValue(2042), ErrNumberTypeMismatch}} {
+		_, err := Convert(tc.value, LongKind)
+		var runtimeErr *RuntimeError
+		if !errors.As(err, &runtimeErr) || runtimeErr.Number != tc.number {
+			t.Fatalf("Convert(%s) error = %#v, want VBA error %d", tc.value.Kind(), err, tc.number)
+		}
+	}
+}
+
+func TestConvertBooleanUsesVBAIntegerConvention(t *testing.T) {
+	for _, tc := range []struct {
+		value Variant
+		want  bool
+	}{{Long(0), false}, {Long(1), true}, {Long(-1), true}, {Empty(), false}, {String("True"), true}, {String("false"), false}} {
+		got, err := Convert(tc.value, BooleanKind)
+		if err != nil {
+			t.Fatalf("Convert(%s): %v", tc.value.Kind(), err)
+		}
+		actual, _ := got.Bool()
+		if actual != tc.want {
+			t.Fatalf("Convert(%s) = %v, want %v", tc.value.Kind(), actual, tc.want)
+		}
+	}
+}
+
+func TestConvertNumericRoundingAndOverflow(t *testing.T) {
+	for _, tc := range []struct {
+		input float64
+		want  int64
+	}{{2.5, 2}, {3.5, 4}, {-2.5, -2}, {-3.5, -4}} {
+		got, err := Convert(Double(tc.input), LongKind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		actual, _ := got.Int64()
+		if actual != tc.want {
+			t.Fatalf("round(%v) = %d, want %d", tc.input, actual, tc.want)
+		}
+	}
+	if _, err := Convert(Double(math.MaxFloat64), IntegerKind); err == nil {
+		t.Fatal("expected integer overflow")
+	}
+	if _, err := Convert(Double(math.NaN()), LongKind); err == nil {
+		t.Fatal("expected NaN conversion failure")
+	}
+}
+
+func TestConvertStringAndCurrency(t *testing.T) {
+	if got, err := Convert(Boolean(true), StringKind); err != nil {
+		t.Fatal(err)
+	} else if s, _ := got.Text(); s != "True" {
+		t.Fatalf("Boolean string = %q", s)
+	}
+	if got, err := Convert(Currency(123456), StringKind); err != nil {
+		t.Fatal(err)
+	} else if s, _ := got.Text(); s != "12.3456" {
+		t.Fatalf("Currency string = %q", s)
+	}
+	if got, err := Convert(String("12.34565"), CurrencyKind); err != nil {
+		t.Fatal(err)
+	} else if n, _ := got.Int64(); n != 123456 {
+		t.Fatalf("Currency rounding scaled = %d, want 123456", n)
+	}
+}
+
+func TestConvertDecimalPreservesExactText(t *testing.T) {
+	got, err := Convert(String("123456789.125"), DecimalKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := got.DecimalValue()
+	if r.RatString() != "987654313/8" {
+		t.Fatalf("Decimal = %s", r.RatString())
+	}
+}
