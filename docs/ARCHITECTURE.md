@@ -192,3 +192,22 @@ Parser 不依赖 Interpreter；Runtime 不依赖具体 Office 对象；Host Adap
 Semantic 层通过 `BuildProjectExportView` 从项目内部作用域构建独立的对外符号视图。该视图只收录标准模块中的 Public/Global 声明，并依据 `EffectiveAccess` 处理默认访问级别；`Option Private Module` 会排除整个模块的跨项目导出，但不修改模块自身的 Scope。类模块成员不作为项目级 unqualified 导出，因为其访问需要对象实例语义。
 
 导出视图目前是只读快照，尚未接入引用方的名称解析。引用项目绑定、引用顺序、同名冲突诊断及限定项目别名解析仍属于后续任务。
+
+
+## 25. Host 对象成员访问协议（首版）
+
+Runtime 的 Object 保持不透明，不将 Office 类型或具体宿主依赖引入语言核心。宿主对象可按能力实现以下可选接口：
+
+- runtime.MemberReader：无索引参数的成员读取，对应 obj.Name。
+- runtime.MemberInvoker：方法调用或带索引参数的成员调用，对应 obj.Run(...)、obj.Item(...)；参数表达式由解释器求值，成员解析/重载由宿主适配器负责。
+- runtime.MemberLetWriter：值语义成员写入，对应 obj.Name = value / Let obj.Name = value。
+- runtime.MemberSetWriter：对象引用成员写入，对应 Set obj.Name = objectRef。
+
+接口按能力拆分，宿主对象不必实现其不支持的操作。解释器负责 VBA 表达式求值、Let/Set 语义分流和错误传播；适配器负责名称解析、宿主类型转换、索引器/默认成员映射、Office 对象行为与权限检查。
+
+当前首版限制：
+- 仅支持无参数点成员读取；参数化属性读取通过 MemberInvoker。
+- 成员调用暂不支持命名参数和 ByRef 参数。
+- 成员写入暂不支持带索引参数的 Property Let/Set（例如 obj.Item(1) = value）。
+- 该协议是外部 Host Object Model 的接入边界，不等同于 VBA Class Module 中 Property Get/Let/Set 过程的实例化和执行。后者仍需要类实例、字段存储、访问器签名匹配和对象生命周期模型。
+- 不提供反射式任意 Go 方法调用；宿主必须显式实现并暴露允许的成员能力。
