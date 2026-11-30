@@ -48,29 +48,39 @@ func (s *controlFlowSignal) Error() string {
 	return fmt.Sprintf("VBA control flow exit: %d", s.target)
 }
 
+type moduleRuntime struct {
+	variables *Environment
+	options   semantic.ModuleOptions
+}
+
 type EvaluationContext struct {
-	Options       semantic.ModuleOptions
-	Variables     *Environment
-	resumeNext    bool
-	errorLabel    string
-	handlerActive bool
-	resumeIndex   int
-	executeDepth  int
-	procedures    map[string]*ast.ProcedureDeclaration
-	classes       map[string]*classDefinition
-	rootVariables *Environment
-	currentObject runtime.Variant
-	callDepth     int
+	Options          semantic.ModuleOptions
+	Variables        *Environment
+	resumeNext       bool
+	errorLabel       string
+	handlerActive    bool
+	resumeIndex      int
+	executeDepth     int
+	procedures       map[string]*ast.ProcedureDeclaration
+	procedureModules map[string]*moduleRuntime
+	modules          map[string]*moduleRuntime
+	moduleSequence   uint64
+	classes          map[string]*classDefinition
+	rootVariables    *Environment
+	currentObject    runtime.Variant
+	callDepth        int
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 	variables := NewEnvironment()
 	return &EvaluationContext{
-		Options:       options,
-		Variables:     variables,
-		rootVariables: variables,
-		procedures:    make(map[string]*ast.ProcedureDeclaration),
-		classes:       make(map[string]*classDefinition),
+		Options:          options,
+		Variables:        variables,
+		rootVariables:    variables,
+		procedures:       make(map[string]*ast.ProcedureDeclaration),
+		procedureModules: make(map[string]*moduleRuntime),
+		modules:          make(map[string]*moduleRuntime),
+		classes:          make(map[string]*classDefinition),
 	}
 }
 
@@ -290,6 +300,51 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 	if c == nil || module == nil {
 		return ErrUnknownProcedure
 	}
+	moduleKey := normalizeIdentifier(module.Name)
+	if moduleKey == "" {
+		moduleKey = fmt.Sprintf("__anonymous_module_%d", c.moduleSequence+1)
+	}
+	if _, exists := c.modules[moduleKey]; exists {
+		return fmt.Errorf("%w: module %s", ErrDuplicateProcedure, module.Name)
+	}
+
+	moduleOptions := c.Options
+	if len(module.Options) > 0 {
+		analyzed, diagnostics := semantic.AnalyzeModuleOptions(module)
+		if len(diagnostics) > 0 {
+			return fmt.Errorf("module %s options: %s", module.Name, diagnostics[0].Message)
+		}
+		moduleOptions = analyzed
+	}
+	moduleVariables := NewChildEnvironment(c.projectEnvironment())
+
+	// Build declarations in an isolated environment first. The module and
+	// procedure registries remain unchanged if validation fails.
+	previousVariables, previousOptions := c.Variables, c.Options
+	c.Variables, c.Options = moduleVariables, moduleOptions
+	declarationErr := func() error {
+		for _, declaration := range module.Declarations {
+			if _, ok := declaration.(*ast.VariableDeclaration); !ok {
+				continue
+			}
+			if err := c.declareLocal(declaration); err != nil {
+				return err
+			}
+		}
+		for _, declaration := range module.Declarations {
+			if _, ok := declaration.(*ast.ConstantDeclaration); !ok {
+				continue
+			}
+			if err := c.declareLocal(declaration); err != nil {
+				return err
+			}
+		}
+		return nil
+	}()
+	c.Variables, c.Options = previousVariables, previousOptions
+	if declarationErr != nil {
+		return fmt.Errorf("module %s declarations: %w", module.Name, declarationErr)
+	}
 
 	pending := make(map[string]*ast.ProcedureDeclaration)
 	for _, declaration := range module.Declarations {
@@ -300,7 +355,6 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		if procedure.Kind != ast.SubProcedure && procedure.Kind != ast.FunctionProcedure {
 			continue
 		}
-
 		key := normalizeIdentifier(procedure.Name)
 		if key == "" {
 			return fmt.Errorf("%w: empty procedure name", ErrUnknownProcedure)
@@ -314,10 +368,32 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		pending[key] = procedure
 	}
 
+	moduleState := &moduleRuntime{variables: moduleVariables, options: moduleOptions}
+	c.modules[moduleKey] = moduleState
+	c.moduleSequence++
 	for key, procedure := range pending {
 		c.procedures[key] = procedure
+		c.procedureModules[key] = moduleState
 	}
 	return nil
+}
+
+// ExecuteModule executes a statement list in the registered module's variable
+// environment and Option settings, restoring the caller's context afterwards.
+func (c *EvaluationContext) ExecuteModule(moduleName string, statements []ast.Statement) error {
+	if c == nil {
+		return ErrUnknownProcedure
+	}
+	moduleState := c.modules[normalizeIdentifier(moduleName)]
+	if moduleState == nil {
+		return fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
+	}
+	previousVariables, previousOptions := c.Variables, c.Options
+	c.Variables, c.Options = moduleState.variables, moduleState.options
+	defer func() {
+		c.Variables, c.Options = previousVariables, previousOptions
+	}()
+	return c.Execute(statements)
 }
 
 type procedureArgument struct {
@@ -371,6 +447,9 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 			return runtime.Variant{}, err
 		}
 		return arrayValue.ArrayAt(indices)
+	}
+	if value, handled, err := c.evaluateArrayBuiltin(identifier.Name, call.Arguments); handled {
+		return value, err
 	}
 	if strings.EqualFold(identifier.Name, "IsMissing") {
 		if len(call.Arguments) != 1 || call.Arguments[0] == nil || call.Arguments[0].Value == nil {
@@ -551,9 +630,15 @@ func isVariantParameter(parameter *ast.Parameter) bool {
 }
 
 func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureArgument) (runtime.Variant, error) {
-	procedure, ok := c.procedures[normalizeIdentifier(name)]
+	procedureKey := normalizeIdentifier(name)
+	procedure, ok := c.procedures[procedureKey]
 	if !ok {
 		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownProcedure, name)
+	}
+	parentEnvironment := c.Variables
+	moduleState := c.procedureModules[procedureKey]
+	if moduleState != nil {
+		parentEnvironment = moduleState.variables
 	}
 	if c.callDepth >= maxProcedureCallDepth {
 		return runtime.Variant{}, ErrProcedureDepth
@@ -561,7 +646,7 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 	if len(arguments) != len(procedure.Parameters) {
 		return runtime.Variant{}, fmt.Errorf("%w: %s expects %d arguments, got %d", ErrUnsupportedArgument, procedure.Name, len(procedure.Parameters), len(arguments))
 	}
-	frame := NewChildEnvironment(c.Variables)
+	frame := NewChildEnvironment(parentEnvironment)
 	for i, parameter := range procedure.Parameters {
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
@@ -635,17 +720,20 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 		}
 	}
 
-	previousVariables := c.Variables
+	previousVariables, previousOptions := c.Variables, c.Options
 	previousResumeNext, previousErrorLabel := c.resumeNext, c.errorLabel
 	previousHandlerActive, previousResumeIndex := c.handlerActive, c.resumeIndex
 	previousDepth := c.executeDepth
 	c.Variables = frame
+	if moduleState != nil {
+		c.Options = moduleState.options
+	}
 	c.resumeNext, c.errorLabel, c.handlerActive, c.resumeIndex = false, "", false, 0
 	c.executeDepth = 0
 	c.callDepth++
 	err := c.Execute(procedure.Body)
 	c.callDepth--
-	c.Variables = previousVariables
+	c.Variables, c.Options = previousVariables, previousOptions
 	c.resumeNext, c.errorLabel = previousResumeNext, previousErrorLabel
 	c.handlerActive, c.resumeIndex = previousHandlerActive, previousResumeIndex
 	c.executeDepth = previousDepth

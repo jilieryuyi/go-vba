@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -135,4 +136,65 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 		}
 	}
 	return nil
+}
+
+func (c *EvaluationContext) evaluateArrayBuiltin(name string, arguments []*ast.Argument) (runtime.Variant, bool, error) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "array":
+		values := make([]runtime.Variant, len(arguments))
+		for i, argument := range arguments {
+			if argument == nil || argument.Value == nil || argument.Name != "" {
+				return runtime.Variant{}, true, fmt.Errorf("%w: Array accepts positional values only", ErrUnsupportedArgument)
+			}
+			value, err := c.Evaluate(argument.Value)
+			if err != nil {
+				return runtime.Variant{}, true, err
+			}
+			values[i] = value
+		}
+		return runtime.ArrayWithLowerBound(values, int64(c.Options.Base)), true, nil
+	case "lbound", "ubound":
+		if len(arguments) < 1 || len(arguments) > 2 || arguments[0] == nil || arguments[0].Value == nil || arguments[0].Name != "" {
+			return runtime.Variant{}, true, fmt.Errorf("%w: %s expects an array and optional dimension", ErrUnsupportedArgument, name)
+		}
+		value, err := c.Evaluate(arguments[0].Value)
+		if err != nil {
+			return runtime.Variant{}, true, err
+		}
+		bounds, err := value.ArrayBounds()
+		if err != nil {
+			return runtime.Variant{}, true, fmt.Errorf("%w: %s requires an array", ErrUnsupportedArgument, name)
+		}
+		if len(bounds) == 0 {
+			return runtime.Variant{}, true, fmt.Errorf("%w: %s cannot inspect an unallocated array", ErrUnsupportedArgument, name)
+		}
+		dimension := int64(1)
+		if len(arguments) == 2 {
+			if arguments[1] == nil || arguments[1].Value == nil || arguments[1].Name != "" {
+				return runtime.Variant{}, true, fmt.Errorf("%w: invalid %s dimension argument", ErrUnsupportedArgument, name)
+			}
+			indexValue, evalErr := c.Evaluate(arguments[1].Value)
+			if evalErr != nil {
+				return runtime.Variant{}, true, evalErr
+			}
+			converted, convertErr := runtime.Convert(indexValue, runtime.LongKind)
+			if convertErr != nil {
+				return runtime.Variant{}, true, convertErr
+			}
+			dimension, err = converted.Int64()
+			if err != nil {
+				return runtime.Variant{}, true, err
+			}
+		}
+		if dimension < 1 || dimension > int64(len(bounds)) {
+			return runtime.Variant{}, true, fmt.Errorf("%w: %s dimension %d is outside 1 To %d", ErrUnsupportedArgument, name, dimension, len(bounds))
+		}
+		bound := bounds[dimension-1].Lower
+		if strings.EqualFold(name, "UBound") {
+			bound = bounds[dimension-1].Upper
+		}
+		result, err := runtime.Convert(runtime.LongLong(bound), runtime.LongKind)
+		return result, true, err
+	}
+	return runtime.Variant{}, false, nil
 }

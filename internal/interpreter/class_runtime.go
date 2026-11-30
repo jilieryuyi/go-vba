@@ -7,10 +7,12 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 type classDefinition struct {
 	module           *ast.Module
+	options          semantic.ModuleOptions
 	fields           []*ast.VariableDeclarator
 	fieldAccess      map[string]ast.AccessModifier
 	procedures       map[string][]*ast.ProcedureDeclaration
@@ -40,8 +42,17 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 	if _, exists := c.classes[key]; exists {
 		return fmt.Errorf("%w: class %s", ErrDuplicateProcedure, module.Name)
 	}
+	classOptions := c.Options
+	if len(module.Options) > 0 {
+		analyzed, diagnostics := semantic.AnalyzeModuleOptions(module)
+		if len(diagnostics) > 0 {
+			return fmt.Errorf("class module %s options: %s", module.Name, diagnostics[0].Message)
+		}
+		classOptions = analyzed
+	}
 	definition := &classDefinition{
 		module:           module,
+		options:          classOptions,
 		fieldAccess:      make(map[string]ast.AccessModifier),
 		procedures:       make(map[string][]*ast.ProcedureDeclaration),
 		events:           make(map[string]*ast.EventDeclaration),
@@ -467,6 +478,7 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, arguments []procedureArgument) (runtime.Variant, error) {
 	ctx := o.context
 	previousVariables, previousProcedures := ctx.Variables, ctx.procedures
+	previousOptions := ctx.Options
 	previousObject := ctx.currentObject
 	merged := make(map[string]*ast.ProcedureDeclaration, len(previousProcedures)+len(o.class.procedures))
 	for key, item := range previousProcedures {
@@ -482,9 +494,11 @@ func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, argumen
 	}
 	merged[normalizeIdentifier(procedure.Name)] = procedure
 	ctx.Variables, ctx.procedures = o.fields, merged
+	ctx.Options = o.class.options
 	ctx.currentObject = runtime.ObjectValue(o)
 	result, err := ctx.invokeProcedure(procedure.Name, arguments)
 	ctx.Variables, ctx.procedures = previousVariables, previousProcedures
+	ctx.Options = previousOptions
 	ctx.currentObject = previousObject
 	return result, err
 }

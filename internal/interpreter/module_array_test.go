@@ -1,0 +1,134 @@
+package interpreter
+
+import (
+	"strconv"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestModuleLevelArraysAndOptionBase(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "ModuleArrayHost",
+		Options: []*ast.OptionStatement{
+			{Name: "Base", Value: parseExpressionForContext("1")},
+		},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Variables: []*ast.VariableDeclarator{
+					{Name: "dynamicValues", Type: longType, IsArray: true},
+					{Name: "fixedValues", Type: longType, IsArray: true, Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("3")}}},
+				},
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "GetBounds",
+				ReturnType: longType,
+				Body: parseStatementsForContext(
+					"ReDim dynamicValues(2 To 4)\n" +
+						"dynamicValues(2) = 5\n" +
+						"fixedValues(1) = 10\n" +
+						"GetBounds = LBound(fixedValues) * 100 + UBound(fixedValues) * 10 + UBound(dynamicValues)",
+				),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "GetArrayFunctionBounds",
+				ReturnType: longType,
+				Body: parseStatementsForContext("GetArrayFunctionBounds = LBound(Array(10, 20)) * 10 + UBound(Array(10, 20))"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	result, err := ctx.Evaluate(parseExpressionForContext("GetBounds()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := result.Int64(); number != 134 {
+		t.Fatalf("module array bounds result = %v, want 134", result)
+	}
+	arrayBounds, err := ctx.Evaluate(parseExpressionForContext("GetArrayFunctionBounds()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := arrayBounds.Int64(); number != 12 {
+		t.Fatalf("Array/LBound/UBound result = %v, want 12", arrayBounds)
+	}
+	if err := ctx.ExecuteModule("ModuleArrayHost", parseStatementsForContext("fixedValues(3) = 30")); err != nil {
+		t.Fatal(err)
+	}
+	updated, err := ctx.Evaluate(parseExpressionForContext("GetBounds()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := updated.Int64(); number != 134 {
+		t.Fatalf("module array bounds after ExecuteModule = %v, want 134", updated)
+	}
+}
+
+func TestArrayBuiltinUsesCurrentOptionBaseAndRejectsInvalidDimension(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 1})
+	array, err := ctx.Evaluate(parseExpressionForContext("Array(3, 4, 5)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := array.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0].Lower != 1 || bounds[0].Upper != 3 {
+		t.Fatalf("Array bounds = %+v, want 1 To 3", bounds)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("LBound(Array(1), 2)")); err == nil {
+		t.Fatal("expected invalid dimension error")
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("UBound(Array())")); err != nil {
+		t.Fatalf("UBound of an empty Array result should expose its upper bound: %v", err)
+	}
+}
+
+func TestRegisterModuleKeepsModuleVariablesIsolated(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	makeModule := func(name, procedureName string, initial int32) *ast.Module {
+		return &ast.Module{
+			Name: name,
+			Declarations: []ast.Declaration{
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}}},
+				&ast.ProcedureDeclaration{
+					Kind: ast.FunctionProcedure,
+					Name: procedureName,
+					ReturnType: &ast.TypeReference{Name: "Long"},
+					Body: parseStatementsForContext(procedureName + " = value + " + strconv.FormatInt(int64(initial), 10)),
+				},
+			},
+		}
+	}
+	if err := ctx.RegisterModule(makeModule("ModuleOne", "ReadModuleOne", 1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(makeModule("ModuleTwo", "ReadModuleTwo", 10)); err != nil {
+		t.Fatal(err)
+	}
+	one, err := ctx.Evaluate(parseExpressionForContext("ReadModuleOne()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	two, err := ctx.Evaluate(parseExpressionForContext("ReadModuleTwo()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := one.Int64(); a != 1 {
+		t.Fatalf("module one value = %v, want 1", one)
+	}
+	if b, _ := two.Int64(); b != 10 {
+		t.Fatalf("module two value = %v, want 10", two)
+	}
+	if _, err := ctx.Variables.Get("value"); err == nil {
+		t.Fatal("module variable must not leak into project root")
+	}
+}
