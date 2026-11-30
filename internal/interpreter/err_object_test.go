@@ -49,7 +49,7 @@ func TestErrClearResetsStateAndErrPropertiesAreWritable(t *testing.T) {
 		t.Fatalf("Execute: %v", err)
 	}
 	for _, name := range []string{"Number", "Description", "Source"} {
-		value, err := ctx.Evaluate(parseExpressionForContext("Err."+name))
+		value, err := ctx.Evaluate(parseExpressionForContext("Err." + name))
 		if err != nil {
 			t.Fatal(err)
 		}
