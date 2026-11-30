@@ -100,7 +100,9 @@ func TestMapErrorClassifiesArrayAccessFailures(t *testing.T) {
 
 func TestInvalidReDimPreserveHasDistinctCause(t *testing.T) {
 	array, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}, {Lower: 0, Upper: 1}}, Empty())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	_, err = array.ReDim([]ArrayBound{{Lower: 0, Upper: 2}, {Lower: 0, Upper: 1}}, true)
 	if !errors.Is(err, ErrInvalidArrayPreserve) {
 		t.Fatalf("ReDim Preserve error = %v, want ErrInvalidArrayPreserve", err)
