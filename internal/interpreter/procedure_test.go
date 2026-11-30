@@ -97,16 +97,36 @@ func TestProcedureCallRejectsUnsupportedParameterModes(t *testing.T) {
 	}
 }
 
-func TestProcedureRegistrationRejectsDuplicateNames(t *testing.T) {
+func TestProcedureRegistrationRejectsDuplicateNamesAtomically(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	module := &ast.Module{Declarations: []ast.Declaration{
 		procedure("Work", ast.SubProcedure, nil, nil, ""),
 		procedure("work", ast.SubProcedure, nil, nil, ""),
 	}}
-	if err := ctx.RegisterModule(module); err != nil {
-		t.Fatal(err)
-	}
 	if err := ctx.RegisterModule(module); !errors.Is(err, ErrDuplicateProcedure) {
 		t.Fatalf("duplicate procedure registration error = %v", err)
+	}
+	if _, exists := ctx.procedures[normalizeIdentifier("Work")]; exists {
+		t.Fatal("failed module registration left a partially registered procedure")
+	}
+}
+
+func TestProcedureRegistrationDoesNotPartiallyCommitOnExistingName(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+		procedure("Existing", ast.SubProcedure, nil, nil, ""),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+		procedure("NewProcedure", ast.SubProcedure, nil, nil, ""),
+		procedure("existing", ast.SubProcedure, nil, nil, ""),
+	}})
+	if !errors.Is(err, ErrDuplicateProcedure) {
+		t.Fatalf("duplicate procedure registration error = %v", err)
+	}
+	if _, exists := ctx.procedures[normalizeIdentifier("NewProcedure")]; exists {
+		t.Fatal("failed module registration left NewProcedure registered")
 	}
 }
