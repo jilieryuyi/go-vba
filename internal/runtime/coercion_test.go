@@ -18,7 +18,7 @@ func TestConvertSpecialValues(t *testing.T) {
 		t.Fatalf("Empty to String = %q, want empty", s)
 	}
 	for _, tc := range []struct {
-		value Variant
+		value  Variant
 		number int
 	}{{Null(), ErrNumberInvalidUseNull}, {Nothing(), ErrNumberObjectNotSet}, {ErrorValue(2042), ErrNumberTypeMismatch}} {
 		_, err := Convert(tc.value, LongKind)
