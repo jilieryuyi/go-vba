@@ -137,7 +137,7 @@ func TestQualifiedModulePublicMembersAndArrays(t *testing.T) {
 		Name: "QualifiedData",
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{
-				Access:    ast.PublicAccess,
+				Access: ast.PublicAccess,
 				Variables: []*ast.VariableDeclarator{
 					{Name: "Counter", Type: longType},
 					{Name: "Items", Type: longType, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("1"), Upper: parseExpressionForContext("2")}}},
@@ -229,7 +229,7 @@ func TestQualifiedModulePublicVariableCanBePassedByRef(t *testing.T) {
 		Name: "RefData",
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{
-				Access: ast.PublicAccess,
+				Access:    ast.PublicAccess,
 				Variables: []*ast.VariableDeclarator{{Name: "Counter", Type: longType}},
 			},
 		},
