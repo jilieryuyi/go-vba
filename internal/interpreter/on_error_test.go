@@ -169,15 +169,11 @@ func TestOnErrorResumeRetriesFailingStatement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, _ := got.Int64()
+	value, err := got.Float64()
+	if err != nil {
+		t.Fatalf("result kind/value: %v", err)
+	}
 	if value != 5 {
-		divisor, _ := ctx.Variables.Get("divisor")
-		quotient, _ := ctx.Variables.Get("quotient")
-		d, _ := divisor.Int64()
-		q, _ := quotient.Int64()
-		manualErr := ctx.Execute(parseStatementsForContext("quotient = 10 / divisor"))
-		quotient, _ = ctx.Variables.Get("quotient")
-		qAfterManual, _ := quotient.Int64()
-		t.Fatalf("result = %d, want 5 (divisor=%d quotient=%d manualRetry=%d err=%v resumeIndex=%d handlerActive=%t)", value, d, q, qAfterManual, manualErr, ctx.resumeIndex, ctx.handlerActive)
+		t.Fatalf("result = %v, want 5", value)
 	}
 }
