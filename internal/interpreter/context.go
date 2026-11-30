@@ -619,7 +619,44 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 					return fmt.Errorf("%w: host object does not expose Set member %s", ErrUnsupportedMember, target.Name)
 				}
 				return writer.SetMember(target.Name, value)
+			case *ast.CallExpression:
+			member, ok := target.Callee.(*ast.MemberExpression)
+			if !ok || member == nil || member.Receiver == nil {
+				return fmt.Errorf("%w: indexed assignment target %T", ErrInvalidAssignment, target.Callee)
+			}
+			receiver, err := c.Evaluate(member.Receiver)
+			if err != nil {
+				return err
+			}
+			object, err := receiver.Object()
+			if err != nil {
+				return fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
+			}
+			arguments := make([]runtime.Variant, len(target.Arguments))
+			for i, argument := range target.Arguments {
+				if argument == nil || argument.Value == nil || argument.Name != "" {
+					return fmt.Errorf("%w: indexed property argument %d", ErrUnsupportedArgument, i+1)
+				}
+				arguments[i], err = c.Evaluate(argument.Value)
+				if err != nil {
+					return err
+				}
+			}
+			switch node.Kind {
+			case ast.SetAssignment:
+				writer, ok := object.(runtime.IndexedMemberSetWriter)
+				if !ok {
+					return fmt.Errorf("%w: host object does not expose indexed Set member %s", ErrUnsupportedMember, member.Name)
+				}
+				return writer.SetMemberWithArguments(member.Name, arguments, value)
 			default:
+				writer, ok := object.(runtime.IndexedMemberLetWriter)
+				if !ok {
+					return fmt.Errorf("%w: host object does not expose indexed Let member %s", ErrUnsupportedMember, member.Name)
+				}
+				return writer.LetMemberWithArguments(member.Name, arguments, value)
+			}
+		default:
 				writer, ok := object.(runtime.MemberLetWriter)
 				if !ok {
 					return fmt.Errorf("%w: host object does not expose Let member %s", ErrUnsupportedMember, target.Name)
