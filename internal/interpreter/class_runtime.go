@@ -110,7 +110,7 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 	if !ok {
 		return runtime.Variant{}, fmt.Errorf("%w: class %s", ErrUnknownProcedure, name)
 	}
-	instance := &classInstance{context: c, class: definition, fields: NewChildEnvironment(c.Variables), listeners: make(map[string]map[uint64]EventHandler)}
+	instance := &classInstance{context: c, class: definition, fields: NewChildEnvironment(c.projectEnvironment()), listeners: make(map[string]map[uint64]EventHandler)}
 	for _, field := range definition.fields {
 		if field == nil {
 			continue
