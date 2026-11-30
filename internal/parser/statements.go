@@ -83,6 +83,8 @@ func (p *Parser) parseStatement() ast.Statement {
 			return p.parseWithStatement()
 		case "let", "set":
 			return p.parseAssignmentStatement()
+		case "call":
+			return p.parseCallStatement()
 		case "on":
 			return p.parseOnErrorStatement()
 		case "resume":
@@ -549,6 +551,9 @@ func (p *Parser) parseSimpleStatement() ast.Statement {
 			Kind:     ast.LetAssignment,
 		}
 	}
+	if p.startsArgumentExpression(p.peek()) {
+		return p.parseUnparenthesizedCall(target)
+	}
 	return &ast.ExpressionStatement{
 		NodeBase:   ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: target.GetSpan().End}},
 		Expression: target,
@@ -621,4 +626,80 @@ func (p *Parser) matchKeyword(word string) bool {
 	}
 	p.advance()
 	return true
+}
+
+
+// parseCallStatement handles the explicit Call keyword. Unlike an ordinary
+// expression statement, Call may be followed by either parenthesized or
+// unparenthesized arguments.
+func (p *Parser) parseCallStatement() ast.Statement {
+	start := p.advance()
+	target := p.parsePrefix()
+	if target == nil {
+		p.errorAt(p.peek(), diagPAR150, "expected procedure name after Call")
+		return nil
+	}
+	target = p.parsePostfix(target)
+	if call, ok := target.(*ast.CallExpression); ok {
+		return &ast.ExpressionStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: call.GetSpan().End}}, Expression: call}
+	}
+	if p.startsArgumentExpression(p.peek()) {
+		statement := p.parseUnparenthesizedCall(target)
+		if expression, ok := statement.(*ast.ExpressionStatement); ok {
+			expression.Span.Start = start.Span.Start
+		}
+		return statement
+	}
+	call := &ast.CallExpression{NodeBase: ast.NodeBase{Span: target.GetSpan()}, Callee: target}
+	return &ast.ExpressionStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.GetSpan().End}}, Expression: call}
+}
+
+func (p *Parser) parseUnparenthesizedCall(target ast.Expression) ast.Statement {
+	arguments := make([]*ast.Argument, 0, 2)
+	for p.peek().Kind != token.EOF && p.peek().Kind != token.Newline && p.peek().Kind != token.Colon && p.peek().Kind != token.Comment {
+		if p.peek().Kind == token.Comma {
+			p.errorAt(p.peek(), diagPAR151, "omitted arguments in unparenthesized calls are not supported")
+			return nil
+		}
+		start := p.peek().Span.Start
+		name := ""
+		if p.peek().Kind == token.Identifier && p.peekN(1).Kind == token.Colon && p.peekN(2).Kind == token.Equal {
+			name = p.advance().Lexeme
+			p.advance()
+			p.advance()
+		}
+		value := p.parse(0)
+		if value == nil {
+			p.errorAt(p.peek(), diagPAR152, "expected argument expression")
+			return nil
+		}
+		arguments = append(arguments, &ast.Argument{NodeBase: ast.NodeBase{Span: source.Span{Start: start, End: value.GetSpan().End}}, Name: name, Value: value})
+		if p.peek().Kind != token.Comma {
+			break
+		}
+		p.advance()
+		if p.peek().Kind == token.EOF || p.peek().Kind == token.Newline || p.peek().Kind == token.Colon {
+			p.errorAt(p.peek(), diagPAR153, "expected argument after comma")
+			return nil
+		}
+	}
+	end := target.GetSpan().End
+	if len(arguments) > 0 {
+		end = arguments[len(arguments)-1].GetSpan().End
+	}
+	call := &ast.CallExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: end}}, Callee: target, Arguments: arguments}
+	return &ast.ExpressionStatement{NodeBase: ast.NodeBase{Span: call.GetSpan()}, Expression: call}
+}
+
+func (p *Parser) startsArgumentExpression(t token.Token) bool {
+	switch t.Kind {
+	case token.Identifier, token.IntegerLiteral, token.FloatingLiteral, token.StringLiteral, token.DateLiteral, token.LeftParen, token.Dot:
+		return true
+	case token.Keyword:
+		switch strings.ToLower(t.Lexeme) {
+		case "true", "false", "nothing", "empty", "null", "new", "not":
+			return true
+		}
+	}
+	return false
 }
