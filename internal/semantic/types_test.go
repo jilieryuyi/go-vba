@@ -181,3 +181,51 @@ func TestAnalyzeProjectSemanticsResolvesImportedEnumAndUserType(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveImportedEnumMembersAndUDTFields(t *testing.T) {
+	library, _ := project.New("Library")
+	_, err := library.AddModule(&ast.Module{
+		Name: "API", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Color", Members: []*ast.EnumMember{
+				{Name: "Red"}, {Name: "Blue"},
+			}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Point", Fields: []*ast.VariableDeclarator{
+				{Name: "X", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "Y", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+		},
+	}, "API.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer, _ := project.New("Consumer")
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	_, err = consumer.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enumMember, err := analysis.Scopes.ResolveEnumMember("Main", "Color", "red")
+	if err != nil || enumMember.Name != "Red" || enumMember.Kind != EnumMemberSymbol {
+		t.Fatalf("imported Enum member = %#v, %v", enumMember, err)
+	}
+	field, err := analysis.Scopes.ResolveUDTField("Main", "Point", "x")
+	if err != nil || field.Name != "X" || field.Kind != VariableSymbol {
+		t.Fatalf("imported UDT field = %#v, %v", field, err)
+	}
+	if _, err := analysis.Scopes.ResolveEnumMember("Main", "Color", "Green"); !errors.Is(err, ErrUnknownEnumMember) {
+		t.Fatalf("unknown Enum member error = %v", err)
+	}
+	if _, err := analysis.Scopes.ResolveUDTField("Main", "Point", "Z"); !errors.Is(err, ErrUnknownUDTField) {
+		t.Fatalf("unknown UDT field error = %v", err)
+	}
+	if _, err := analysis.Scopes.ResolveUDTField("Main", "Color", "Red"); !errors.Is(err, ErrNotUserDefinedType) {
+		t.Fatalf("Enum used as UDT error = %v", err)
+	}
+}
