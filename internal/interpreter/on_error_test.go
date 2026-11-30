@@ -178,7 +178,6 @@ func TestOnErrorResumeRetriesFailingStatement(t *testing.T) {
 	}
 }
 
-
 func TestCallerHandlerReceivesUnhandledNestedProcedureError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
