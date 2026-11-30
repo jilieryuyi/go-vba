@@ -587,7 +587,7 @@ func TestForStatementEvaluatesBoundsOnce(t *testing.T) {
 func TestDoLoopExecutesPreconditionWhileAndUntil(t *testing.T) {
 	for _, tc := range []struct {
 		name, source string
-		want int64
+		want         int64
 	}{
 		{"pre while", "Do While i < 3\n i = i + 1\nLoop", 3},
 		{"pre until", "Do Until i = 3\n i = i + 1\nLoop", 3},
@@ -611,7 +611,7 @@ func TestDoLoopExecutesPreconditionWhileAndUntil(t *testing.T) {
 func TestDoLoopExecutesPostconditionWhileAndUntil(t *testing.T) {
 	for _, tc := range []struct {
 		name, source string
-		want int64
+		want         int64
 	}{
 		{"post while", "Do\n i = i + 1\nLoop While i < 3", 3},
 		{"post until", "Do\n i = i + 1\nLoop Until i = 3", 3},
