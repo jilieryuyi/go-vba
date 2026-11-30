@@ -72,3 +72,16 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 - 已测试特殊值标签区分、标量访问器、Decimal 精确存储和复合值深复制。
 
 该阶段验证的是 Go 内部数据结构和单元测试，不是 VBA 运行时行为兼容性。隐式转换、数值溢出/舍入、Decimal 精度/尺度、OLE Automation Date 序列、区域设置、数组边界、UDT 布局、对象身份及表达式求值仍未实现；L2 整体仍标记为未实现。
+
+
+## 9. 显式 Variant 转换原语初始实现
+
+2026-11-30 新增 `Convert(value, target)`，并通过自动化测试覆盖 Empty、Null、Nothing、Error 的部分转换边界，以及 Boolean、整数、Currency、Decimal 的初始转换路径。该测试证明的是当前实现的确定性行为，不代表完整 VBA 兼容：
+
+- Empty 转数值零、Boolean False、空字符串。
+- Null/Nothing/Error 转换错误分别使用当前定义的错误号 94/91/13。
+- Boolean 数值输入采用 -1/0。
+- 整数和 Currency 转换使用中点舍入到偶数；整数目标检查相应范围。
+- Decimal 从字符串/数值转换时保留精确有理数表示。
+
+尚未验证或实现：完整 VBA 内置转换函数、隐式表达式转换、Decimal 精度/尺度限制、Date/OLE Automation 日期、区域设置、Null 三值表达式传播、Error 值传播和对象默认属性转换。不要将该原语视为完整 VBA 转换语义。
