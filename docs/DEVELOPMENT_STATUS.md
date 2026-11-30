@@ -689,3 +689,14 @@
 - CI：实现提交 `25ad2dc` 首轮检查发现测试错误地假设整数算术会保留 Long 子类型；根据现有 Runtime 契约修正测试为验证 Double 结果。最新测试提交 `8c7cbd3` 对应 Actions run `46348513062`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 限制：本次仅完成表达式求值首版；Call/Member/Index/New、数组访问、赋值、语句执行、过程调用、完整 Variant 隐式转换、Like、Option Compare Database Collation 和 VBA 差分验证未完成。
 - 下一步：建立 Evaluation Context 与变量环境；实现标识符读写和赋值语句执行，再逐步接入 If/Select/循环与过程调用。
+
+### 2026-11-30 — P2-04 / P2-05 执行上下文与基础语句执行首版
+
+- 新增 `internal/interpreter/environment.go`：提供大小写不敏感的变量环境、重复声明检查、常量保护、Variant 值复制，以及 Let/Set 的首批对象引用边界检查。
+- 新增 `internal/interpreter/context.go`：提供 `EvaluationContext`，显式持有模块 `ModuleOptions` 与当前过程变量环境；通过上下文 Resolver 接入表达式 evaluator。
+- Option Explicit：开启时，未声明标识符的读取和赋值返回未知标识符错误；关闭时，首次读取/赋值会创建 Empty Variant 隐式变量。此处是执行层基础行为，尚未替代项目级语义诊断。
+- 语句执行：支持 AssignmentStatement（目标限 IdentifierExpression）、ExpressionStatement 和嵌套 BlockStatement；按 AST AssignmentKind 区分 Let/Set，并传播表达式及赋值错误。
+- 测试：覆盖变量名称大小写不敏感、重复声明、常量不可写、Let/Set 类型边界、赋值后表达式读取、Option Explicit 开关、嵌套块及不支持语句错误。
+- 限制：当前环境只有单一过程级存储区；尚未实现 Dim/Static/Const AST 声明执行、声明类型转换与默认值、模块/过程/全局作用域、ByRef 单元格别名、对象默认成员、成员/索引赋值、If/Select/循环、调用栈和过程调用。
+- 验证：本次提交后的 GitHub Actions 结果待确认；只有 gofmt、`go test ./...` 和 `go vet ./...` 全部通过后，才将首版记录为 CI 验收通过。
+- 下一步：先根据 CI 结果修复问题；随后接入 LocalDeclarationStatement 与基础类型默认值/转换，再实现 If/Select Case 控制流。
