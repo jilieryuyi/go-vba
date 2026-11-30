@@ -73,8 +73,8 @@ func TestClassInitializeAndTerminateLifecycle(t *testing.T) {
 func TestClassInitializeFailureDoesNotReturnInstance(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	classModule := &ast.Module{
-		Name: "BrokenLifecycle",
-		Kind: ast.ClassModule,
+		Name:         "BrokenLifecycle",
+		Kind:         ast.ClassModule,
 		Declarations: []ast.Declaration{},
 	}
 	classModule.Declarations = append(classModule.Declarations,
