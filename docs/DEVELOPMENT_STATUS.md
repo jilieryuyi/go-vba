@@ -1354,3 +1354,11 @@
 - 测试提交：`b569619100206dba4e3827094f87e2374f750506`。
 - CI：GitHub Actions push run `46540929232` 已创建，首次查询时状态为 `in_progress`；需待完成后确认 gofmt、`go test ./...`、`go vet ./...`。
 - 当前边界：对象身份仍要求宿主对象由指针承载；尚未覆盖默认成员转换下的 Is 操作数解析、As New 延迟实例化及跨宿主引用所有权。`Is` 与普通 `=` 的类型规则还需扩展差分测试。
+
+
+### P5-02 验收记录补充 — 格式检查修复过程（2026-12-01）
+
+- 首次解释器级身份回归提交触发 Actions run `46540929232`，检查在 gofmt 阶段失败；原因是此前对象返回 Property Get 测试/委派 helper 及本轮新增测试存在格式差异，测试和 vet 未执行。
+- 根据 Actions 输出修正 `class_advanced_runtime_test.go`、`class_runtime.go`、`class_typed_field_test.go` 的空行、注释缩进与结构体字段对齐；格式修正提交：`60c740c5`、`c6f60ad1`、`91be3747`、`dc39569c`、`a28859e3`、`5ad5253f`。
+- 多轮检查仍发现 `class_runtime.go` 注释后两行前置空格，已在 `5ad5253f` 最终修正；其对应 Actions run `46541241065` 在记录时仍为 queued，故尚未宣称 gofmt、go test 或 go vet 通过。
+- 处理原则：格式检查失败时不把后续测试标记为失败或通过；必须以最终修正提交的完整 CI 结果作为验收依据。
