@@ -23,6 +23,7 @@ jobs:
           cache: true
       - name: Check formatting
         run: |
+          gofmt -d internal/interpreter/context.go
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then
             echo "$unformatted"
