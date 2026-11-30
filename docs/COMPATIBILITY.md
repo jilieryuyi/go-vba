@@ -113,3 +113,4 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 `CompareValues` 当前支持六种关系运算，`EvalBinary` 将已实现的算术、连接和关系运算集中分派。跨数值子类型比较按当前数值转换原语比较；Boolean 使用 -1/0，Empty 在数值比较中按 0。字符串二元比较提供大小写敏感的 Binary 模式及基于 Unicode 小写转换的 Text 模式；两个 Date 按 civil date/time 比较，Date 与数值按 OA serial 比较。Null/Error/Nothing 分别按当前传播规则处理。
 
 限制：Text 模式不是 locale-aware collation，Option Compare 尚未连接模块执行上下文；混合字符串/数值/日期比较并非完整 VBA 隐式转换；Object/Array/UDT 比较未实现；逻辑运算符和 Is 尚未进入 dispatcher。当前只有 Go 单元测试证据，未通过 Microsoft VBA 参考环境差分验证，不应标记为完整 VBA 比较兼容。
+\n\n## 14. Variant 逻辑运算初始子集\n\n新增 `LogicalBinary` 与 `EvalUnary`：支持 And、Or、Xor、Eqv、Imp、Not。Boolean 采用 -1/0 表示，两个 Boolean 输入返回 Boolean；Byte/Integer/Long/LongLong/LongPtr 整数输入执行 64 位补码位运算并返回 LongLong。Null 当前统一传播，Error 保留错误码，Nothing 映射错误 91。\n\n当前不接受浮点、Currency、Decimal、String、Date、Object、Array、UDT 的逻辑隐式转换；Null 与确定值组合的特殊判定规则尚未通过 Microsoft VBA 参考环境确认。该功能状态为“部分兼容（受限输入子集、Go 单元测试）”，不是完整 VBA 逻辑运算兼容。逻辑运算已加入 EvalBinary；一元 Not 使用独立 EvalUnary。\n
