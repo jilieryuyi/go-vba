@@ -1263,6 +1263,9 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 				return fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
 			}
 			if instance, isClass := object.(*classInstance); isClass {
+				if delegated, delegateErr := instance.assignThroughPropertyGetDefault(member.Name, target.Arguments, value, node.Kind, c); delegated || delegateErr != nil {
+					return delegateErr
+				}
 				return instance.assignPropertyWithArguments(member.Name, target.Arguments, value, node.Kind, c)
 			}
 			arguments, argsErr := c.evaluateIndexedArguments(target.Arguments)
