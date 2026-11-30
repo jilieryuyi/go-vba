@@ -276,9 +276,17 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 	arguments := make([]procedureArgument, len(parameters))
 	assigned := make([]bool, len(parameters))
 	required := 0
-	for _, parameter := range parameters {
-		if parameter == nil || parameter.ParamArray {
-			return runtime.Variant{}, fmt.Errorf("%w: ParamArray is not supported", ErrUnsupportedArgument)
+	paramArrayIndex := -1
+	for i, parameter := range parameters {
+		if parameter == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
+		}
+		if parameter.ParamArray {
+			if paramArrayIndex >= 0 || i != len(parameters)-1 || parameter.Optional || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
+				return runtime.Variant{}, fmt.Errorf("%w: ParamArray must be the final ByVal Variant parameter", ErrUnsupportedArgument)
+			}
+			paramArrayIndex = i
+			continue
 		}
 		if parameter.Optional && parameter.Default == nil && !isVariantParameter(parameter) {
 			return runtime.Variant{}, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
@@ -287,9 +295,10 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 			required++
 		}
 	}
-	if len(call.Arguments) < required || len(call.Arguments) > len(parameters) {
-		return runtime.Variant{}, fmt.Errorf("%w: %s requires %d to %d arguments, got %d", ErrUnsupportedArgument, procedure.Name, required, len(parameters), len(call.Arguments))
+	if len(call.Arguments) < required || (paramArrayIndex < 0 && len(call.Arguments) > len(parameters)) {
+		return runtime.Variant{}, fmt.Errorf("%w: %s requires at least %d arguments, got %d", ErrUnsupportedArgument, procedure.Name, required, len(call.Arguments))
 	}
+	paramArrayValues := make([]runtime.Variant, 0)
 
 	nextPosition := 0
 	seenNamed := false
@@ -315,6 +324,17 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 			}
 			for nextPosition < len(parameters) && assigned[nextPosition] {
 				nextPosition++
+			}
+			if paramArrayIndex >= 0 && nextPosition >= paramArrayIndex {
+				if _, omitted := argument.Value.(*ast.MissingExpression); omitted {
+					return runtime.Variant{}, fmt.Errorf("%w: omitted placeholders are not valid ParamArray elements", ErrUnsupportedArgument)
+				}
+				value, err := c.Evaluate(argument.Value)
+				if err != nil {
+					return runtime.Variant{}, err
+				}
+				paramArrayValues = append(paramArrayValues, value)
+				continue
 			}
 			position = nextPosition
 			nextPosition++
@@ -410,10 +430,19 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 	}
 	frame := NewChildEnvironment(c.Variables)
 	for i, parameter := range procedure.Parameters {
-		if parameter == nil || parameter.ParamArray {
-			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s (ParamArray is not supported)", ErrUnsupportedArgument, i+1, procedure.Name)
+		if parameter == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
 		}
 		argument := arguments[i]
+		if parameter.ParamArray {
+			if i != len(procedure.Parameters)-1 || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
+				return runtime.Variant{}, fmt.Errorf("%w: invalid ParamArray parameter %s", ErrUnsupportedArgument, parameter.Name)
+			}
+			if err := frame.Declare(parameter.Name, argument.value, false); err != nil {
+				return runtime.Variant{}, err
+			}
+			continue
+		}
 		if parameter.Passing == ast.ByRef {
 			if argument.missing {
 				if err := frame.Declare(parameter.Name, runtime.Missing(), false); err != nil {
