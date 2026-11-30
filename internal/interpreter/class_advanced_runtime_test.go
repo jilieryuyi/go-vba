@@ -233,20 +233,19 @@ func TestClassDefaultMemberAssignmentPreservesNamedByRefArguments(t *testing.T) 
 	}
 }
 
-
 func TestObjectValuedPropertyGetDelegatesIndexedCallToReturnedDefaultMember(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	childModule := &ast.Module{
-		Name: "ChildItem",
-		Kind: ast.ClassModule,
+		Name:       "ChildItem",
+		Kind:       ast.ClassModule,
 		Attributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
 				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
 				ReturnType: longType,
-				Body: parseStatementsForContext("Item = index * 10"),
+				Body:       parseStatementsForContext("Item = index * 10"),
 			},
 		},
 	}
@@ -257,7 +256,7 @@ func TestObjectValuedPropertyGetDelegatesIndexedCallToReturnedDefaultMember(t *t
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Child",
 				ReturnType: &ast.TypeReference{Name: "ChildItem", IsObject: true},
-				Body: parseStatementsForContext("Child = New ChildItem"),
+				Body:       parseStatementsForContext("Child = New ChildItem"),
 			},
 		},
 	}
@@ -347,15 +346,14 @@ func TestObjectValuedPropertyGetDelegatesIndexedLetAssignment(t *testing.T) {
 	}
 }
 
-
 func TestObjectValuedPropertyGetDelegatesIndexedSetAssignment(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
 	childType := &ast.TypeReference{Name: "ChildObjectItem", IsObject: true}
 	childModule := &ast.Module{
-		Name: "ChildObjectItem",
-		Kind: ast.ClassModule,
+		Name:       "ChildObjectItem",
+		Kind:       ast.ClassModule,
 		Attributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mObject", Type: objectType}}},
