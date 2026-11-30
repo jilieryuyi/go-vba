@@ -16,7 +16,7 @@
 | VBA Runtime / Variant | 已有 tagged Variant、特殊值、Decimal/OA Date 子集、转换/算术/比较/逻辑分派；完整 Null/隐式转换/区域设置语义仍待实现 |
 | Host Adapter | 已有不透明对象成员读写/调用、索引属性写入及 EventSource 能力接口；Office 专用适配器、枚举器、capability 授权策略尚待实现 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
-| CI | 最近一次明确记录的完整验证：run `46416092430`（提交 `2963b5a`）gofmt、`go test ./...`、`go vet ./...` 全部通过。本轮新增提交的 CI 尚待 GitHub Actions 回报 |
+| CI | 最近一次明确记录的完整验证：run `46416092430`（提交 `2963b5a`）gofmt、`go test ./...`、`go vet ./...` 全部通过。本轮 Resume 语义代码提交 `cdb2930dca52839eff13be14dc69cf2baf2e3a54` 已由 GitHub Actions run `46433878720` 完成 gofmt、`go test ./...`、`go vet ./...`，全部通过；后续仅文档记录提交 |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。已接入的 evaluator 仅覆盖表达式子集；过程调用、成员/索引访问、变量存储、语句控制流、错误处理和 Host Adapter 尚未形成完整执行链。
 
@@ -1060,3 +1060,10 @@
 - 限制：Resume label 暂限定于当前 Execute 语句列表；Err 对象、跨过程恢复、错误编号/描述/来源传播仍未实现。
 - 验证：代码与测试已写入 main；本轮尚未取得 GitHub Actions 的 gofmt、`go test ./...` 和 `go vet ./...` 结果，不能标记为验证通过。
 - 后续：先以 CI 验证本轮变更并修复问题；再实现 Err 对象状态、Err.Raise/Err.Clear 和宿主错误映射。
+
+
+### CI 验证补充 — P4-04 Resume 恢复语义
+- 最终代码提交：`cdb2930dca52839eff13be14dc69cf2baf2e3a54`。
+- GitHub Actions run `46433878720`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 测试注意：除法表达式返回 Double，断言使用 `Float64()`，不能用只接受整型的 `Int64()`；此前失败来自测试读取器选择错误，不是 Resume 执行路径缺陷。
+- 本轮中间诊断提交曾暂时扩展 CI 日志输出；最终已恢复原始 `.github/workflows/ci.yml` 检查脚本。
