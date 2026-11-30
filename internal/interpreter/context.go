@@ -15,6 +15,10 @@ import (
 var (
 	ErrUnsupportedStatement = errors.New("unsupported VBA statement")
 	ErrInvalidForStep       = errors.New("VBA For loop step cannot be zero")
+	ErrDuplicateProcedure   = errors.New("VBA procedure already registered")
+	ErrUnknownProcedure     = errors.New("unknown VBA procedure")
+	ErrProcedureDepth       = errors.New("VBA procedure call depth exceeded")
+	ErrUnsupportedArgument = errors.New("unsupported VBA procedure argument")
 )
 
 type controlFlowSignal struct {
@@ -41,10 +45,12 @@ type EvaluationContext struct {
 	handlerActive bool
 	resumeIndex   int
 	executeDepth  int
+	procedures    map[string]*ast.ProcedureDeclaration
+	callDepth     int
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
-	return &EvaluationContext{Options: options, Variables: NewEnvironment()}
+	return &EvaluationContext{Options: options, Variables: NewEnvironment(), procedures: make(map[string]*ast.ProcedureDeclaration)}
 }
 
 func (c *EvaluationContext) DeclareVariable(name string, initial runtime.Variant) error {
@@ -81,6 +87,9 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 func (c *EvaluationContext) Evaluate(expression ast.Expression) (runtime.Variant, error) {
 	if c == nil {
 		return runtime.Variant{}, ErrUnknownVariable
+	}
+	if call, ok := expression.(*ast.CallExpression); ok {
+		return c.evaluateCall(call)
 	}
 	return EvaluateExpression(expression, c.Resolve, c.Options)
 }
@@ -189,6 +198,140 @@ func variableDefault(reference *ast.TypeReference) (runtime.Variant, runtime.Kin
 	default:
 		return runtime.Variant{}, 0, false, fmt.Errorf("unsupported declaration type %q", reference.Name)
 	}
+}
+
+
+const maxProcedureCallDepth = 256
+
+// RegisterModule makes the module's Sub and Function declarations callable
+// from this evaluation context. Other declaration kinds remain host concerns.
+func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
+	if c == nil || module == nil {
+		return ErrUnknownProcedure
+	}
+	for _, declaration := range module.Declarations {
+		procedure, ok := declaration.(*ast.ProcedureDeclaration)
+		if !ok || procedure == nil {
+			continue
+		}
+		if procedure.Kind != ast.SubProcedure && procedure.Kind != ast.FunctionProcedure {
+			continue
+		}
+		key := normalizeIdentifier(procedure.Name)
+		if key == "" {
+			return fmt.Errorf("%w: empty procedure name", ErrUnknownProcedure)
+		}
+		if _, exists := c.procedures[key]; exists {
+			return fmt.Errorf("%w: %s", ErrDuplicateProcedure, procedure.Name)
+		}
+		c.procedures[key] = procedure
+	}
+	return nil
+}
+
+func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Variant, error) {
+	if call == nil {
+		return runtime.Variant{}, ErrUnsupportedExpression
+	}
+	identifier, ok := call.Callee.(*ast.IdentifierExpression)
+	if !ok || identifier == nil {
+		return runtime.Variant{}, fmt.Errorf("%w: procedure target %T", ErrUnsupportedExpression, call.Callee)
+	}
+	arguments := make([]runtime.Variant, len(call.Arguments))
+	for i, argument := range call.Arguments {
+		if argument == nil || argument.Value == nil || argument.Name != "" {
+			return runtime.Variant{}, fmt.Errorf("%w: named or missing argument at position %d", ErrUnsupportedArgument, i+1)
+		}
+		value, err := c.Evaluate(argument.Value)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		arguments[i] = value
+	}
+	return c.invokeProcedure(identifier.Name, arguments)
+}
+
+func (c *EvaluationContext) invokeProcedure(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	procedure, ok := c.procedures[normalizeIdentifier(name)]
+	if !ok {
+		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownProcedure, name)
+	}
+	if c.callDepth >= maxProcedureCallDepth {
+		return runtime.Variant{}, ErrProcedureDepth
+	}
+	if len(arguments) != len(procedure.Parameters) {
+		return runtime.Variant{}, fmt.Errorf("%w: %s expects %d arguments, got %d", ErrUnsupportedArgument, procedure.Name, len(procedure.Parameters), len(arguments))
+	}
+	frame := NewChildEnvironment(c.Variables)
+	for i, parameter := range procedure.Parameters {
+		if parameter == nil || parameter.ParamArray || parameter.Optional || parameter.Passing != ast.ByVal {
+			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s (only required ByVal parameters are supported)", ErrUnsupportedArgument, i+1, procedure.Name)
+		}
+		value := arguments[i]
+		if parameter.Type != nil {
+			_, kind, typed, err := variableDefault(parameter.Type)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if typed {
+				value, err = runtime.Convert(value, kind)
+				if err != nil {
+					return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
+				}
+			}
+		}
+		if err := frame.Declare(parameter.Name, value, false); err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	if procedure.Kind == ast.FunctionProcedure {
+		initial, kind, typed, err := variableDefault(procedure.ReturnType)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		if typed {
+			err = frame.DeclareTyped(procedure.Name, initial, kind, false)
+		} else {
+			err = frame.Declare(procedure.Name, initial, false)
+		}
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+
+	previousVariables := c.Variables
+	previousResumeNext, previousErrorLabel := c.resumeNext, c.errorLabel
+	previousHandlerActive, previousResumeIndex := c.handlerActive, c.resumeIndex
+	previousDepth := c.executeDepth
+	c.Variables = frame
+	c.resumeNext, c.errorLabel, c.handlerActive, c.resumeIndex = false, "", false, 0
+	c.executeDepth = 0
+	c.callDepth++
+	err := c.Execute(procedure.Body)
+	c.callDepth--
+	c.Variables = previousVariables
+	c.resumeNext, c.errorLabel = previousResumeNext, previousErrorLabel
+	c.handlerActive, c.resumeIndex = previousHandlerActive, previousResumeIndex
+	c.executeDepth = previousDepth
+
+	if err != nil {
+		var signal *controlFlowSignal
+		if errors.As(err, &signal) {
+			if signal.target == ast.ExitSub && procedure.Kind == ast.SubProcedure {
+				return runtime.Empty(), nil
+			}
+			if signal.target == ast.ExitFunction && procedure.Kind == ast.FunctionProcedure {
+				err = nil
+			}
+		}
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	if procedure.Kind == ast.FunctionProcedure {
+		return frame.Get(procedure.Name)
+	}
+	return runtime.Empty(), nil
 }
 
 func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
