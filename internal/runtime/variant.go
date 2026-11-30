@@ -40,6 +40,10 @@ var (
 	ErrKindMismatch  = errors.New("VBA Variant subtype mismatch")
 	ErrNotComparable = errors.New("VBA value is not comparable")
 	ErrNilDecimal    = errors.New("Decimal value is nil")
+	ErrArrayNotAllocated = errors.New("VBA array is not allocated")
+	ErrArraySubscriptOutOfRange = errors.New("VBA array subscript is out of range")
+	ErrArrayDimensionMismatch = errors.New("VBA array dimension count mismatch")
+	ErrInvalidArrayPreserve = errors.New("invalid VBA ReDim Preserve operation")
 )
 
 // Object is deliberately opaque to the language runtime. A Host Adapter may
@@ -250,17 +254,17 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 		return next, nil
 	}
 	if len(v.arrayBounds) == 0 {
-		return Variant{}, fmt.Errorf("ReDim Preserve requires an already allocated array")
+		return Variant{}, fmt.Errorf("%w: array must already be allocated", ErrInvalidArrayPreserve)
 	}
 	if len(v.arrayBounds) != len(bounds) || len(bounds) == 0 {
-		return Variant{}, fmt.Errorf("ReDim Preserve cannot change the number of array dimensions")
+		return Variant{}, fmt.Errorf("%w: cannot change the number of dimensions", ErrInvalidArrayPreserve)
 	}
 	for i := range bounds {
 		if v.arrayBounds[i].Lower != bounds[i].Lower {
-			return Variant{}, fmt.Errorf("ReDim Preserve cannot change an array lower bound")
+			return Variant{}, fmt.Errorf("%w: cannot change a lower bound", ErrInvalidArrayPreserve)
 		}
 		if i < len(bounds)-1 && v.arrayBounds[i].Upper != bounds[i].Upper {
-			return Variant{}, fmt.Errorf("ReDim Preserve can only change the final upper bound")
+			return Variant{}, fmt.Errorf("%w: only the final upper bound may change", ErrInvalidArrayPreserve)
 		}
 	}
 	for flat, value := range v.array {
@@ -309,16 +313,16 @@ func arrayElementCount(bounds []ArrayBound) (int, error) {
 
 func arrayOffset(bounds []ArrayBound, indices []int64) (int, error) {
 	if len(bounds) == 0 {
-		return 0, fmt.Errorf("array is not allocated")
+		return 0, ErrArrayNotAllocated
 	}
 	if len(indices) != len(bounds) {
-		return 0, fmt.Errorf("VBA array expects %d subscripts, got %d", len(bounds), len(indices))
+		return 0, fmt.Errorf("%w: expected %d subscripts, got %d", ErrArrayDimensionMismatch, len(bounds), len(indices))
 	}
 	offset := uint64(0)
 	for i, bound := range bounds {
 		index := indices[i]
 		if index < bound.Lower || index > bound.Upper {
-			return 0, fmt.Errorf("VBA array subscript %d is outside %d To %d", index, bound.Lower, bound.Upper)
+			return 0, fmt.Errorf("%w: %d is outside %d To %d", ErrArraySubscriptOutOfRange, index, bound.Lower, bound.Upper)
 		}
 		length := uint64(bound.Upper) - uint64(bound.Lower) + 1
 		offset = offset*length + uint64(index) - uint64(bound.Lower)
