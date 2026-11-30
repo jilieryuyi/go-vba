@@ -1111,3 +1111,11 @@
 - 最终代码/测试提交：`9d2feb21dc86c8165f0a4dd4bbdfb762dbd1532b`。
 - GitHub Actions run `46438107490`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
 - 中间提交 `b76bee8` 的 CI 曾因测试文件空行格式检查失败；修正格式后，最终提交的三个检查全部成功。
+
+
+### 2026-11-30 — P4-08 结构化错误上下文与调用栈
+- RuntimeError 新增 Location 和 CallStack；ErrorFrame 记录模块、过程和调用点 Span。
+- EvaluationContext 在过程调用期间维护帧栈；执行失败时捕获当前语句 Span 和调用栈快照。
+- 普通 Go 错误包装为 VBA 通用错误 5，Cause 保留底层错误链；已有 RuntimeError 的编号、描述、显式 Source 和帮助属性保持不变。未指定 Source 时以最内层过程名补充。
+- 新增三层过程调用栈、源位置、调用点以及显式 Err.Raise 元数据保留测试。
+- 本轮 CI：格式修正后的最新提交正在验证，待最终结果。
