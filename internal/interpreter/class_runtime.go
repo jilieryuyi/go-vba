@@ -142,18 +142,42 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 		withEventsUnsubs:     make(map[string][]func()),
 		withEventsGeneration: make(map[string]uint64),
 	}
+	previousVariables, previousOptions := c.Variables, c.Options
+	c.Variables, c.Options = instance.fields, definition.options
+	defer func() {
+		c.Variables, c.Options = previousVariables, previousOptions
+	}()
 	for _, field := range definition.fields {
 		if field == nil {
 			continue
-		}
-		if len(field.Dimensions) != 0 {
-			return runtime.Variant{}, fmt.Errorf("%w: class array field %s", ErrUnsupportedStatement, field.Name)
 		}
 		initial, kind, typed, err := c.variableDefault(field.Type)
 		if err != nil {
 			return runtime.Variant{}, err
 		}
-		if typed {
+		isArray := field.IsArray || len(field.Dimensions) > 0
+		if isArray {
+			arrayValue := runtime.UnallocatedArrayWithDefault(initial)
+			fixed := len(field.Dimensions) > 0
+			if fixed {
+				bounds, boundsErr := c.evaluateArrayBounds(field.Dimensions)
+				if boundsErr != nil {
+					return runtime.Variant{}, fmt.Errorf("declare class array %s: %w", field.Name, boundsErr)
+				}
+				arrayValue, err = runtime.ArrayWithBounds(bounds, initial)
+				if err != nil {
+					return runtime.Variant{}, err
+				}
+			}
+			err = instance.fields.Declare(field.Name, arrayValue, false)
+			if err == nil {
+				var cell *variable
+				cell, err = instance.fields.findVariable(field.Name)
+				if err == nil {
+					cell.arrayFixed = fixed
+				}
+			}
+		} else if typed {
 			err = instance.fields.DeclareTyped(field.Name, initial, kind, false)
 		} else {
 			err = instance.fields.Declare(field.Name, initial, false)
@@ -231,13 +255,13 @@ func (o *classInstance) InvokeMember(name string, arguments []runtime.Variant) (
 		return runtime.Variant{}, err
 	}
 	procedure := o.findProcedure(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
-	if procedure == nil {
-		return runtime.Variant{}, fmt.Errorf("%w: class member %s", ErrUnknownProcedure, name)
+	if procedure != nil {
+		if err := o.checkProcedureAccess(procedure); err != nil {
+			return runtime.Variant{}, err
+		}
+		return o.invoke(procedure, arguments)
 	}
-	if err := o.checkProcedureAccess(procedure); err != nil {
-		return runtime.Variant{}, err
-	}
-	return o.invoke(procedure, arguments)
+	return o.readArrayField(name, arrayArgumentIndices(arguments))
 }
 
 func (o *classInstance) LetMember(name string, value runtime.Variant) error {
@@ -279,16 +303,16 @@ func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.
 		return err
 	}
 	setter := o.findProcedure(name, ast.PropertyLetProcedure)
-	if setter == nil {
-		return fmt.Errorf("%w: Property Let %s", ErrUnknownProcedure, name)
-	}
-	if err := o.checkProcedureAccess(setter); err != nil {
+	if setter != nil {
+		if err := o.checkProcedureAccess(setter); err != nil {
+			return err
+		}
+		values := append([]runtime.Variant(nil), arguments...)
+		values = append(values, value)
+		_, err := o.invoke(setter, values)
 		return err
 	}
-	values := append([]runtime.Variant(nil), arguments...)
-	values = append(values, value)
-	_, err := o.invoke(setter, values)
-	return err
+	return o.writeArrayField(name, arrayArgumentIndices(arguments), value, ast.LetAssignment)
 }
 
 func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
@@ -296,16 +320,16 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 		return err
 	}
 	setter := o.findProcedure(name, ast.PropertySetProcedure)
-	if setter == nil {
-		return fmt.Errorf("%w: Property Set %s", ErrUnknownProcedure, name)
-	}
-	if err := o.checkProcedureAccess(setter); err != nil {
+	if setter != nil {
+		if err := o.checkProcedureAccess(setter); err != nil {
+			return err
+		}
+		values := append([]runtime.Variant(nil), arguments...)
+		values = append(values, value)
+		_, err := o.invoke(setter, values)
 		return err
 	}
-	values := append([]runtime.Variant(nil), arguments...)
-	values = append(values, value)
-	_, err := o.invoke(setter, values)
-	return err
+	return o.writeArrayField(name, arrayArgumentIndices(arguments), value, ast.SetAssignment)
 }
 
 func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []runtime.Variant) (runtime.Variant, error) {
@@ -339,16 +363,83 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 	return o.invokeBound(procedure, arguments)
 }
 
+func arrayArgumentIndices(arguments []runtime.Variant) []int64 {
+	indices := make([]int64, len(arguments))
+	for i, argument := range arguments {
+		converted, err := runtime.Convert(argument, runtime.LongKind)
+		if err != nil {
+			return nil
+		}
+		indices[i], err = converted.Int64()
+		if err != nil {
+			return nil
+		}
+	}
+	return indices
+}
+
+func (o *classInstance) arrayFieldCell(name string) (*variable, error) {
+	if err := o.checkFieldAccess(name); err != nil {
+		return nil, err
+	}
+	cell := o.fields.values[normalizeIdentifier(name)]
+	if cell == nil {
+		return nil, fmt.Errorf("%w: class field %s", ErrUnknownVariable, name)
+	}
+	value, err := cell.currentValue()
+	if err != nil {
+		return nil, err
+	}
+	if value.Kind() != runtime.ArrayKind {
+		return nil, fmt.Errorf("%w: class member %s is not an array field", ErrUnsupportedMember, name)
+	}
+	return cell, nil
+}
+
+func (o *classInstance) readArrayField(name string, indices []int64) (runtime.Variant, error) {
+	cell, err := o.arrayFieldCell(name)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	value, err := cell.currentValue()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	return value.ArrayAt(indices)
+}
+
+func (o *classInstance) writeArrayField(name string, indices []int64, value runtime.Variant, kind ast.AssignmentKind) error {
+	cell, err := o.arrayFieldCell(name)
+	if err != nil {
+		return err
+	}
+	arrayValue, err := cell.currentValue()
+	if err != nil {
+		return err
+	}
+	if err := validateArrayAssignment(kind, value); err != nil {
+		return err
+	}
+	if err := arrayValue.SetArrayAt(indices, value); err != nil {
+		return err
+	}
+	return cell.assignValue(arrayValue, ast.LetAssignment)
+}
+
 func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller *EvaluationContext) (runtime.Variant, error) {
+	if call == nil || caller == nil {
+		return runtime.Variant{}, ErrUnsupportedArgument
+	}
 	procedure := o.findProcedure(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
 	if procedure == nil {
-		return runtime.Variant{}, fmt.Errorf("%w: class member %s", ErrUnknownProcedure, name)
+		indices, err := caller.evaluateArrayArguments(call.Arguments)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		return o.readArrayField(name, indices)
 	}
 	if err := o.checkProcedureAccess(procedure); err != nil {
 		return runtime.Variant{}, err
-	}
-	if call == nil || caller == nil {
-		return runtime.Variant{}, ErrUnsupportedArgument
 	}
 	parameters := procedure.Parameters
 	arguments := make([]procedureArgument, len(parameters))
