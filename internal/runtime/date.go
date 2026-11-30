@@ -1,0 +1,85 @@
+package runtime
+
+import (
+	"math"
+	"time"
+)
+
+const (
+	oaMillisecondsPerDay = 86400000
+	oaMinSerial          = -657435.0
+	oaMaxSerial          = 2958466.0
+)
+
+var oaEpoch = time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)
+
+// DateFromOADate converts an OLE Automation serial into a timezone-neutral
+// civil date represented with UTC as a storage convention. The fractional
+// part is interpreted as a time of day, including for negative serials.
+func DateFromOADate(serial float64) (Variant, error) {
+	if math.IsNaN(serial) || math.IsInf(serial, 0) || serial < oaMinSerial || serial >= oaMaxSerial+1 {
+		return Variant{}, conversionError(ErrNumberOverflow, "Overflow", ErrOverflow)
+	}
+
+	day := math.Trunc(serial)
+	fraction := math.Abs(serial - day)
+	milliseconds := int64(math.Round(fraction * oaMillisecondsPerDay))
+	if milliseconds >= oaMillisecondsPerDay {
+		day++
+		milliseconds = 0
+	}
+
+	date := oaEpoch.AddDate(0, 0, int(day)).Add(time.Duration(milliseconds) * time.Millisecond)
+	if date.Year() < 100 || date.Year() > 9999 {
+		return Variant{}, conversionError(ErrNumberOverflow, "Overflow", ErrOverflow)
+	}
+	return Date(date), nil
+}
+
+// DateToOADate converts the civil components of a Date to an OLE Automation
+// serial. A Date has no timezone semantics; its location is deliberately
+// ignored and the wall-clock fields are used as stored.
+func DateToOADate(value Variant) (float64, error) {
+	date, err := value.Time()
+	if err != nil {
+		return 0, err
+	}
+	if date.Year() < 100 || date.Year() > 9999 {
+		return 0, conversionError(ErrNumberOverflow, "Overflow", ErrOverflow)
+	}
+
+	civil := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC)
+	days := int64(civil.Sub(oaEpoch) / (24 * time.Hour))
+	milliseconds := int64(date.Hour())*3600000 + int64(date.Minute())*60000 +
+		int64(date.Second())*1000 + int64(date.Nanosecond())/int64(time.Millisecond)
+	fraction := float64(milliseconds) / oaMillisecondsPerDay
+
+	serial := float64(days)
+	if days < 0 {
+		serial -= fraction
+	} else {
+		serial += fraction
+	}
+	if serial < oaMinSerial || serial >= oaMaxSerial+1 {
+		return 0, conversionError(ErrNumberOverflow, "Overflow", ErrOverflow)
+	}
+	return serial, nil
+}
+
+func parseCDateText(value string) (Variant, error) {
+	layouts := []string{
+		"2006-01-02",
+		"2006-01-02 15:04",
+		"2006-01-02 15:04:05",
+		"2006-01-02 15:04:05.999999999",
+		"2006-01-02T15:04",
+		"2006-01-02T15:04:05",
+		"2006-01-02T15:04:05.999999999",
+	}
+	for _, layout := range layouts {
+		if parsed, err := time.ParseInLocation(layout, value, time.UTC); err == nil {
+			return Date(parsed), nil
+		}
+	}
+	return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+}
