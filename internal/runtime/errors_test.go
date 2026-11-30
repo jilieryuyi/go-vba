@@ -22,7 +22,7 @@ func TestErrorCatalogIncludesArgumentAndObjectErrors(t *testing.T) {
 
 func TestMapErrorClassifiesArgumentAndObjectCauses(t *testing.T) {
 	cases := []struct {
-		cause error
+		cause  error
 		number int
 	}{
 		{ErrObjectRequired, ErrNumberObjectRequired},
