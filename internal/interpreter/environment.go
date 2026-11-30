@@ -77,6 +77,34 @@ func (e *Environment) declare(name string, initial runtime.Variant, constant boo
 	return nil
 }
 
+// findVariable returns the nearest storage cell for a name. The returned
+// pointer is stable for the lifetime of the declaring environment and can be
+// shared by a ByRef parameter binding.
+func (e *Environment) findVariable(name string) (*variable, error) {
+	if e == nil {
+		return nil, ErrUnknownVariable
+	}
+	if item, ok := e.values[normalizeIdentifier(name)]; ok {
+		return item, nil
+	}
+	if e.parent != nil {
+		return e.parent.findVariable(name)
+	}
+	return nil, fmt.Errorf("%w: %s", ErrUnknownVariable, name)
+}
+
+func (e *Environment) BindReference(name string, target *variable) error {
+	if e == nil || target == nil || normalizeIdentifier(name) == "" {
+		return ErrInvalidAssignment
+	}
+	key := normalizeIdentifier(name)
+	if _, exists := e.values[key]; exists {
+		return fmt.Errorf("%w: %s", ErrDuplicateVariable, name)
+	}
+	e.values[key] = target
+	return nil
+}
+
 func (e *Environment) Get(name string) (runtime.Variant, error) {
 	if e == nil {
 		return runtime.Variant{}, ErrUnknownVariable
