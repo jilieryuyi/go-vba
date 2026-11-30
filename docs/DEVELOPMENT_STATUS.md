@@ -730,3 +730,14 @@
 - Case 表达式、范围端点、Selector 的错误均向上传播；嵌套 Select 可递归执行。
 - 测试覆盖值匹配、范围匹配、Is 比较、Text 比较、首个命中子句、Case Else、错误传播和嵌套 Select。
 - 边界：Case 逻辑运算与 VBA 比较规则由现有 Runtime 比较原语提供；Option Compare Database 需要宿主排序规则提供者。Exit Select（VBA 本身无该语句）不实现；循环与过程级控制流仍待实现。
+
+
+### 2026-11-30 — P4-03 For...Next 执行首版
+
+- 接入 \`ast.ForStatement\`，实现正向/反向计数循环、缺省 Step=1、循环边界判断和 Next 增量。
+- Start、End、Step 表达式在进入循环前分别求值一次；正 Step 使用小于等于边界，负 Step 使用大于等于边界；初始值不满足边界时执行零次。
+- Step=0 明确返回 \`ErrInvalidForStep\`，避免无限循环；循环变量通过现有 Environment 赋值路径写入，保留已声明类型转换和常量保护。
+- 引入内部控制流信号；For 消费自身范围内的 Exit For，其他 Exit 信号向外传播，嵌套 For 的 Exit For 由最近一层循环处理。
+- 测试覆盖显式/缺省 Step、负 Step、零次执行、Exit For、嵌套循环、Step=0、表达式错误传播及 End 表达式只求值一次。
+- 边界：当前不实现 For Each、Do/While/Wend、过程级 Exit Sub/Function/Property；控制流信号尚未与过程调用栈集成。数值类型提升、溢出及极端浮点循环边界仍需与 Microsoft VBA 参考环境差分验证。
+- 验证：等待本次提交对应 GitHub Actions 的 gofmt、\`go test ./...\`、\`go vet ./...\` 结果；CI 完成前不标记验收通过。

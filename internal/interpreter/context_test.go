@@ -487,3 +487,68 @@ func TestLocalDeclarationRejectsUnsupportedArraysAndTypes(t *testing.T) {
 		t.Fatal("expected unsupported user-defined type error")
 	}
 }
+
+
+func TestForStatementExecutesForwardAndDefaultStep(t *testing.T) {
+	for _, tc := range []struct { name, src string; want int64 }{
+		{"explicit step", "For i = 1 To 5 Step 2\n total = total + i\nNext i", 9},
+		{"default step", "For i = 1 To 4\n total = total + i\nNext", 10},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			_ = ctx.DeclareVariable("total", runtime.Long(0))
+			if err := ctx.Execute(parseStatementsForContext(tc.src)); err != nil { t.Fatal(err) }
+			got, _ := ctx.Variables.Get("total")
+			value, _ := got.Float64()
+			if int64(value) != tc.want { t.Fatalf("total = %v, want %d", value, tc.want) }
+		})
+	}
+}
+
+func TestForStatementExecutesNegativeStepAndZeroIterations(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("total", runtime.Long(0))
+	if err := ctx.Execute(parseStatementsForContext("For i = 5 To 1 Step -2\n total = total + i\nNext")); err != nil { t.Fatal(err) }
+	got, _ := ctx.Variables.Get("total")
+	value, _ := got.Float64()
+	if value != 9 { t.Fatalf("negative-step total = %v, want 9", value) }
+
+	ctx = NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("total", runtime.Long(0))
+	if err := ctx.Execute(parseStatementsForContext("For i = 5 To 1\n total = total + 1\nNext")); err != nil { t.Fatal(err) }
+	got, _ = ctx.Variables.Get("total")
+	value, _ = got.Float64()
+	if value != 0 { t.Fatalf("zero-iteration total = %v, want 0", value) }
+}
+
+func TestForStatementSupportsExitForAndNestedLoops(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("total", runtime.Long(0))
+	src := "For i = 1 To 5\n For j = 1 To 5\n  total = total + 1\n  Exit For\n Next j\nNext i"
+	if err := ctx.Execute(parseStatementsForContext(src)); err != nil { t.Fatal(err) }
+	got, _ := ctx.Variables.Get("total")
+	value, _ := got.Float64()
+	if value != 5 { t.Fatalf("nested Exit For total = %v, want 5", value) }
+}
+
+func TestForStatementRejectsZeroStepAndPropagatesExpressionErrors(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.Execute(parseStatementsForContext("For i = 1 To 3 Step 0\nNext")); !errors.Is(err, ErrInvalidForStep) {
+		t.Fatalf("zero Step error = %v", err)
+	}
+	ctx = NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.Execute(parseStatementsForContext("For i = missing To 3\nNext")); !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("bound expression error = %v", err)
+	}
+}
+
+func TestForStatementEvaluatesBoundsOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("limit", runtime.Long(3))
+	_ = ctx.DeclareVariable("count", runtime.Long(0))
+	src := "For i = 1 To limit\n limit = 0\n count = count + 1\nNext"
+	if err := ctx.Execute(parseStatementsForContext(src)); err != nil { t.Fatal(err) }
+	count, _ := ctx.Variables.Get("count")
+	value, _ := count.Float64()
+	if value != 3 { t.Fatalf("count = %v, want 3 (To expression evaluated once)", value) }
+}
