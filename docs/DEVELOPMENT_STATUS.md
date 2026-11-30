@@ -922,3 +922,13 @@
 - 测试：覆盖 Initialize 执行、Terminate 单次执行、重复释放、释放后访问拒绝、Initialize 失败、类类型字段默认 Nothing 与 Set 赋值。
 - 验证：GitHub Actions run `46392903940`（提交 `8305975`）gofmt、`go test ./...`、`go vet ./...` 全部通过。此前若干中间提交曾因 gofmt 失败，已修正；最终该代码状态通过完整 CI。
 - 下一步：补齐类方法 ByRef 的真实 lvalue 绑定与 Optional 默认值；再实现 Me/类内部私有访问控制及事件源基础设施。自动引用计数与 COM/Office 事件桥接需单独设计。
+
+
+### 2026-11-30 — P4-10-08 类成员参数绑定增强
+- 交付：扩展 `internal/interpreter/class_runtime.go` 和 `context.go`；新增/扩展 `class_arguments_test.go`。
+- ByRef：类 Sub/Function/Property Get 方法调用现在可将简单标识符实参绑定到调用方真实变量单元；过程内部赋值会回写调用方变量。非标识符 ByRef 实参（成员属性、数组元素、表达式）仍明确拒绝，不再静默复制。
+- Optional：类成员调用支持 Optional 参数的默认表达式；无默认值的 Optional Variant 传入 Missing。
+- Named arguments：支持类成员命名参数、大小写不敏感匹配、重复参数检测、未知参数检测，以及命名参数后禁止继续传位置参数。
+- 限制：类成员 ParamArray 暂不支持；ByRef 当前仅支持标识符变量；索引属性访问器的 ByRef 实参绑定尚未接入本次调用绑定器。
+- CI：提交 `796600f` 对应 run `46393437089` 正在执行，待最终验收；前序 ByRef 测试曾因错误地要求 Int64 读取浮点运算结果而失败，测试已改为通过 CDbl/Float64 验证数值，属于测试断言修正。
+- 下一步：完善类成员 ParamArray、ByRef 成员/数组 lvalue；随后实现 Me 与类内部成员可见性运行时强制。
