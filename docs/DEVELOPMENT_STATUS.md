@@ -629,3 +629,14 @@
 - CI：日期转换首轮 CI 曾暴露 `CDate` 与日期测试提交顺序的竞态；后续测试又确认 -0.5 与 +0.5 是同一 civil Date 的非唯一序列表示，已调整往返测试采用规范化序列。代码与测试最终提交 `f4edab557309352f9889872f7eab7584fd3de334` 对应 Actions run `46340325701` 已通过 gofmt、`go test ./...`、`go vet ./...`。
 - 限制：当前 ISO 子集不是 VBA locale-aware CDate；日期边界和毫秒舍入仍需与目标 VBA 环境差分验证；未实现日期运算、Date 到字符串转换和区域设置。
 - 下一步：继续完善 Decimal 的 96-bit/28 位有效数字与 scale 约束，再实现 Variant 运算和 Null/Error 传播。
+
+
+### 2026-11-30 — P3-04 Decimal 96-bit / scale 28 约束初始实现
+
+- 新增 `internal/runtime/decimal.go`：定义 Decimal 最大系数 `79228162514264337593543950335`，限制小数 scale 不超过 28。
+- Decimal 构造函数统一经过 `normalizeDecimal`；`CDec` 通过同一构造路径，避免绕过范围约束。
+- 使用精确有理数乘以 10^scale，再执行 midpoint-to-even 舍入；优先保留更高 scale，若 96-bit 系数无法容纳则逐级降低 scale；scale=0 仍无法容纳时返回 VBA Overflow 6。
+- 新增测试覆盖正负 96-bit 边界、超界溢出、scale 28、scale 29 舍入中点、正负 ties-to-even、较大整数自动降低 scale，以及 CDec 路径。
+- 实现说明：内部仍以 `big.Rat` 保存归一化后的有限十进制值，目的是精确表达和便于运算；并非原生 96-bit payload。浮点输入按其精确二进制有理数进行量化，需后续与 Microsoft VBA 做差分确认。
+- 验证状态：本轮 CI 需以最新代码提交对应的 Actions 结果为准；尚未宣称与 VBA 所有 Decimal 舍入边界完全一致。
+- 下一步：完成 Decimal 运算测试后，进入 Variant 算术/比较运算原语与 Null/Error 传播。
