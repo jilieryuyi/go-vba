@@ -1082,7 +1082,11 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 				if !isIdentifier || identifier == nil {
 					return fmt.Errorf("%w: indexed assignment target %T", ErrInvalidAssignment, target.Callee)
 				}
-				receiver, resolveErr := c.Variables.Get(identifier.Name)
+				cell, resolveErr := c.findVisibleVariable(identifier.Name)
+				if resolveErr != nil {
+					return resolveErr
+				}
+				receiver, resolveErr := cell.currentValue()
 				if resolveErr != nil {
 					return resolveErr
 				}
@@ -1090,10 +1094,6 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 					indices, indexErr := c.evaluateArrayArguments(target.Arguments)
 					if indexErr != nil {
 						return indexErr
-					}
-					cell, cellErr := c.Variables.findVariable(identifier.Name)
-					if cellErr != nil {
-						return cellErr
 					}
 					if err := validateArrayAssignment(node.Kind, value); err != nil {
 						return err
