@@ -16,7 +16,7 @@
 | VBA Runtime / Variant | 未开始 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、源码模型、表达式 Parser 和新增语句 Parser 单元测试已建立 |
-| CI | 历史若干阶段提交通过 GitHub Actions；最近 SEM010、SEM011 及本轮 Project Reference 变更尚未取得可确认的最新 Actions 结果 |
+| CI | Project Reference 引用图基础模型提交 `4a35f6e` 的 gofmt、go test ./...、go vet ./... 已通过；本轮跨项目导出视图待 CI 验证 |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。本轮增加的是语法前端能力，不是解释执行器。
 
@@ -26,7 +26,7 @@
 |---|---|---|
 | P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
 | P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
-| P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011，但跨项目导出过滤仍未实现；本轮增加已加载项目引用图基础模型 |
+| P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图基础模型及跨项目导出视图初版已实现，引用绑定和歧义解析仍未实现 |
 | P3 值系统与类型语义 | 未开始 | 无 Variant 运行时 |
 | P4 过程、控制流与错误处理 | 未开始 | 无实现 |
 | P5 类与对象语义 | 未开始 | 无实现 |
@@ -521,3 +521,13 @@
 - 当前修复提交的 GitHub Actions 尚在排队/运行中；在最终结果返回前，不将测试记录为通过。
 
 - CI 验证补充：修复重复的 `isPropertyAccessor` 声明并清理文件尾部格式后，提交 `4a35f6e82a29dd80818ad08f22c59a2d3d2e95ef` 对应 Actions run `46325697839` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。该结果验证了当前 Project Reference 基础模型及现有仓库测试。
+
+
+### 2026-11-30 — P2-02-REF-02 跨项目导出视图初版
+- 目标：将项目内部作用域与对外可见符号分离，落实标准模块成员的跨项目可见性边界。
+- 新增：`internal/semantic/project_exports.go`、`project_exports_test.go`。
+- 规则：只导出标准模块的 Public/Global 过程、变量、常量、枚举/枚举成员、UDT、事件和外部过程；类模块成员不进入项目级导出视图；模块变量/常量等默认访问级别由 `EffectiveAccess` 决定；`Option Private Module` 模块不导出任何成员。
+- 边界：导出视图不修改本项目内的 ModuleScope，因此 Option Private Module 只影响跨项目视图；当前未将视图绑定到引用项目的名称解析，也未实现引用优先级、限定项目别名查找或歧义诊断。
+- 测试：覆盖 Public/Private/默认访问、Option Private Module、类成员排除、nil 输入，以及 Private Module 内部仍可见。
+- 验证：代码与测试已写入 main；待 GitHub Actions 对本轮提交执行 gofmt、`go test ./...`、`go vet ./...`。未声称测试通过。
+- 下一步：将有序引用项目的导出视图接入跨项目 unqualified resolver，明确本地优先、引用顺序及歧义策略，再加入项目别名限定查找。
