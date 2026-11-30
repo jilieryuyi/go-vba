@@ -12,7 +12,7 @@ func TestModuleLevelArraysAndOptionBase(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	module := &ast.Module{
-		Name: "ModuleArrayHost",
+		Name:    "ModuleArrayHost",
 		Options: []*ast.OptionStatement{
 			{Name: "Base", Value: parseExpressionForContext("1")},
 		},
@@ -24,10 +24,10 @@ func TestModuleLevelArraysAndOptionBase(t *testing.T) {
 				},
 			},
 			&ast.ProcedureDeclaration{
-				Kind: ast.FunctionProcedure,
-				Name: "GetBounds",
+				Kind:       ast.FunctionProcedure,
+				Name:       "GetBounds",
 				ReturnType: longType,
-				Body: parseStatementsForContext(
+				Body:       parseStatementsForContext(
 					"ReDim dynamicValues(2 To 4)\n" +
 						"dynamicValues(2) = 5\n" +
 						"fixedValues(1) = 10\n" +
@@ -35,10 +35,10 @@ func TestModuleLevelArraysAndOptionBase(t *testing.T) {
 				),
 			},
 			&ast.ProcedureDeclaration{
-				Kind: ast.FunctionProcedure,
-				Name: "GetArrayFunctionBounds",
+				Kind:       ast.FunctionProcedure,
+				Name:       "GetArrayFunctionBounds",
 				ReturnType: longType,
-				Body: parseStatementsForContext("GetArrayFunctionBounds = LBound(Array(10, 20)) * 10 + UBound(Array(10, 20))"),
+				Body:       parseStatementsForContext("GetArrayFunctionBounds = LBound(Array(10, 20)) * 10 + UBound(Array(10, 20))"),
 			},
 		},
 	}
@@ -98,12 +98,12 @@ func TestRegisterModuleKeepsModuleVariablesIsolated(t *testing.T) {
 		return &ast.Module{
 			Name: name,
 			Declarations: []ast.Declaration{
-				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}}},
+					&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}}},
 				&ast.ProcedureDeclaration{
-					Kind: ast.FunctionProcedure,
-					Name: procedureName,
+					Kind:       ast.FunctionProcedure,
+					Name:       procedureName,
 					ReturnType: &ast.TypeReference{Name: "Long"},
-					Body: parseStatementsForContext(procedureName + " = value + " + strconv.FormatInt(int64(initial), 10)),
+					Body:       parseStatementsForContext(procedureName + " = value + " + strconv.FormatInt(int64(initial), 10)),
 				},
 			},
 		}
