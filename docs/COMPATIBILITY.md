@@ -84,4 +84,4 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 - 整数和 Currency 转换使用中点舍入到偶数；整数目标检查相应范围。
 - Decimal 从字符串/数值转换时保留精确有理数表示。
 
-尚未验证或实现：完整 VBA 内置转换函数、隐式表达式转换、Decimal 精度/尺度限制、Date/OLE Automation 日期、区域设置、Null 三值表达式传播、Error 值传播和对象默认属性转换。不要将该原语视为完整 VBA 转换语义。
+当前已提供 CBool/CByte/CInt/CLng/CLngLng/CLngPtr/CSng/CDbl/CCur/CDec/CStr 初始入口，但尚未验证其全部 VBA 边界行为。仍未实现：CDate/OLE Automation 日期、隐式表达式转换、Decimal 精度/尺度限制、区域设置、Null 三值表达式传播、Error 值传播和对象默认属性转换。不要将该原语视为完整 VBA 转换语义。
