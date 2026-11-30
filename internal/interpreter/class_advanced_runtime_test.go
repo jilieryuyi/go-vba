@@ -17,8 +17,8 @@ func TestClassRuntimeEnforcesPrivateAndPublicAccess(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mSecret", Type: &ast.TypeReference{Name: "Long"}}}},
 			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "Count", Type: &ast.TypeReference{Name: "Long"}}}},
-			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "Hidden", Body: parseStatementsForContext("mSecret = 31")},
-			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "CallHidden", Body: parseStatementsForContext("Me.Hidden()")},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "Hidden", Body:       parseStatementsForContext("mSecret = 31")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "CallHidden", Body:       parseStatementsForContext("Me.Hidden()")},
 		},
 	}
 	if err := ctx.RegisterClassModule(classModule); err != nil {
@@ -75,7 +75,7 @@ func TestClassDefaultMemberGetAndLet(t *testing.T) {
 					{Name: "index", Type: longType, Passing: ast.ByVal},
 					{Name: "value", Type: longType, Passing: ast.ByVal},
 				},
-				Body: parseStatementsForContext("mValue = value + index"),
+				Body:       parseStatementsForContext("mValue = value + index"),
 			},
 		},
 	}
@@ -121,7 +121,7 @@ func TestClassRaiseEventDispatchesToSubscribers(t *testing.T) {
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire",
-				Body: parseStatementsForContext("RaiseEvent Changed(7)"),
+				Body:       parseStatementsForContext("RaiseEvent Changed(7)"),
 			},
 		},
 	}
