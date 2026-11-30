@@ -296,3 +296,12 @@
 - [ ] 定义事件订阅/派发失败的错误包装约定，保留事件源、回调过程、原始 Cause 与调用栈；没有实际执行路径的能力不得标记为已实现。
 - [ ] 增加 Host Adapter 错误契约测试，验证宿主错误编号与上下文进入 VBA Err 对象。
 - **本轮进展：** 数组未分配、下标越界、维度数量不匹配已建立独立 sentinel，并映射为 VBA 错误 9；非法 ReDim Preserve 使用独立 sentinel 并保留应用定义错误分类。详见 `DEVELOPMENT_STATUS.md` 的 2026-12-01 P4-12 记录。
+
+
+### P4-13 — VBA 控制流与过程错误目录扩展
+
+- [x] 增加 Return without GoSub、Out of memory、Out of stack space、Sub or Function not defined、For loop not initialized、Property Let procedure not defined 的错误定义。
+- [x] 为可由语言核心和宿主适配器产生的错误定义独立 sentinel，并通过 errors.Is 分类。
+- [x] 增加错误编号、目录项及描述映射测试。
+- [ ] 将 sentinel 接入具体 Interpreter 执行失败路径；目录存在不代表执行器已经产生该错误。
+- [ ] 在 CI 通过后记录 gofmt、go test ./...、go vet ./... 的真实结果。
