@@ -1,0 +1,155 @@
+package semantic
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+)
+
+func referenceProject(t *testing.T, name, moduleName, memberName string, access ast.AccessModifier) *project.Project {
+	t.Helper()
+	model, err := project.New(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = model.AddModule(&ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: access, Name: memberName, Kind: ast.FunctionProcedure},
+		},
+	}, moduleName+".bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return model
+}
+
+func TestProjectReferenceResolverImportsAndQualifiesExports(t *testing.T) {
+	library := referenceProject(t, "Library", "PublicAPI", "ExternalFunc", ast.PublicAccess)
+	consumer, _ := project.New("Consumer")
+	if err := consumer.AddProjectReference("LibAlias", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := resolver.ResolveUnqualified("externalfunc")
+	if err != nil || got == nil || got.Name != "ExternalFunc" {
+		t.Fatalf("unqualified resolution = %#v, %v", got, err)
+	}
+	got, err = resolver.ResolveQualified("libalias", "publicapi", "EXTERNALFUNC")
+	if err != nil || got == nil || got.Name != "ExternalFunc" {
+		t.Fatalf("qualified resolution = %#v, %v", got, err)
+	}
+	if _, err := resolver.ResolveQualified("wrongAlias", "PublicAPI", "ExternalFunc"); !errors.Is(err, ErrUnknownProjectReference) {
+		t.Fatalf("unknown alias error = %v", err)
+	}
+	if _, err := resolver.ResolveQualified("LibAlias", "PublicAPI", "Missing"); !errors.Is(err, ErrUnknownReferencedModule) {
+		t.Fatalf("unknown member error = %v", err)
+	}
+}
+
+func TestProjectReferenceResolverUsesDeclaredReferencePriority(t *testing.T) {
+	first := referenceProject(t, "First", "API", "Open", ast.PublicAccess)
+	second := referenceProject(t, "Second", "API", "Open", ast.PublicAccess)
+	consumer, _ := project.New("Consumer")
+	_ = consumer.AddProjectReference("FirstAlias", first)
+	_ = consumer.AddProjectReference("SecondAlias", second)
+
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := resolver.ResolveUnqualified("Open")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.ModuleName != "API" || resolver.views[0].ProjectName != "First" {
+		t.Fatalf("first reference did not retain priority: %#v", got)
+	}
+}
+
+func TestProjectReferenceResolverRejectsAmbiguousExportsWithinReference(t *testing.T) {
+	library, _ := project.New("Library")
+	for _, moduleName := range []string{"API1", "API2"} {
+		_, err := library.AddModule(&ast.Module{
+			Name: moduleName, Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Run", Kind: ast.SubProcedure},
+			},
+		}, moduleName+".bas")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	consumer, _ := project.New("Consumer")
+	_ = consumer.AddProjectReference("Lib", library)
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := resolver.ResolveUnqualified("Run"); !errors.Is(err, ErrAmbiguousReferencedName) {
+		t.Fatalf("ambiguous export error = %v", err)
+	}
+	if _, err := resolver.ResolveQualified("Lib", "API1", "Run"); err != nil {
+		t.Fatalf("qualified lookup should disambiguate module: %v", err)
+	}
+}
+
+func TestAnalyzeProjectSemanticsRecognizesImportedNamesAndReferenceAliases(t *testing.T) {
+	library := referenceProject(t, "Library", "API", "ExternalFunc", ast.PublicAccess)
+	consumer, _ := project.New("Consumer")
+	if err := consumer.AddProjectReference("LibAlias", library); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Run", Kind: ast.SubProcedure,
+		Body: []ast.Statement{
+			&ast.ExpressionStatement{Expression: &ast.CallExpression{
+				Callee: &ast.IdentifierExpression{Name: "ExternalFunc"},
+			}},
+			&ast.ExpressionStatement{Expression: &ast.MemberExpression{
+				Receiver: &ast.IdentifierExpression{Name: "LibAlias"},
+				Member: "API",
+			}},
+		},
+	}
+	_, err := consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{procedure},
+	}, "Main.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.Diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics for imported name and known alias: %#v", analysis.Diagnostics)
+	}
+}
+
+func TestProjectReferenceResolverHandlesCyclesAndUnloadedReferences(t *testing.T) {
+	first, _ := project.New("First")
+	second, _ := project.New("Second")
+	_ = first.AddProjectReference("SecondAlias", second)
+	_ = second.AddProjectReference("FirstAlias", first)
+	_ = first.AddReference(project.Reference{Name: "UnloadedTypeLib", GUID: "{00000000-0000-0000-0000-000000000000}"})
+
+	resolver, err := BuildProjectReferenceResolver(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolver == nil {
+		t.Fatal("resolver is nil")
+	}
+	if _, err := resolver.ResolveQualified("UnloadedTypeLib", "AnyModule", "AnyMember"); !errors.Is(err, ErrUnknownProjectReference) {
+		t.Fatalf("unloaded reference should remain unresolved metadata: %v", err)
+	}
+}
