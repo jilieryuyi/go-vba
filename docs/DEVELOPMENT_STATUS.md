@@ -751,4 +751,4 @@
 - 统一使用 VBA CBool 转换条件；条件及循环体错误向上传播。
 - 测试覆盖前置/后置 While/Until、前置条件不满足、后置至少执行一次、无条件循环 Exit Do、嵌套 Exit Do 和错误传播。
 - 边界：Do 循环执行首版不代表完整 VBA 错误处理、GoTo/Resume、过程级 Exit 语义已实现；While...Wend、For Each 仍待接入执行。无条件 Do 若无 Exit Do 将按 VBA 语义持续运行，宿主执行预算/取消机制尚未接入。
-- 验证：等待对应 Actions 完成后记录 gofmt、`go test ./...`、`go vet ./...` 结果。
+- 验证：最终代码与测试提交 `23ffebe85083e09b4fa71300b0c68dba07818221` 对应 Actions run `46370108631` 已通过 gofmt、`go test ./...`、`go vet ./...`。此前两轮 CI 仅暴露格式问题，已按 gofmt 修正后重新验证。
