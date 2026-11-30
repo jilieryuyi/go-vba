@@ -313,7 +313,7 @@ func (o *classInstance) SetMember(name string, value runtime.Variant) error {
 		if err := o.checkProcedureAccess(setter); err != nil {
 			return err
 		}
-		_, err := o.invoke(setter, []runtime.Variant{value})
+		_, err := o.invokePropertySetter(setter, []runtime.Variant{value})
 		return err
 	}
 	if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) {
