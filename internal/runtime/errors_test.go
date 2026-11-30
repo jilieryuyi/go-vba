@@ -75,3 +75,37 @@ func TestMapErrorCopiesCallStack(t *testing.T) {
 		t.Fatal("MapError must not share mutable call stack storage")
 	}
 }
+
+func TestMapErrorClassifiesArrayAccessFailures(t *testing.T) {
+	cases := []struct {
+		name string
+		cause error
+	}{
+		{"unallocated", ErrArrayNotAllocated},
+		{"subscript", ErrArraySubscriptOutOfRange},
+		{"dimension count", ErrArrayDimensionMismatch},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			mapped := MapError(tc.cause)
+			if mapped.Number != ErrNumberSubscriptOutOfRange {
+				t.Fatalf("MapError(%v).Number = %d, want %d", tc.cause, mapped.Number, ErrNumberSubscriptOutOfRange)
+			}
+			if !errors.Is(mapped, tc.cause) {
+				t.Fatalf("mapped error lost cause %v", tc.cause)
+			}
+		})
+	}
+}
+
+func TestInvalidReDimPreserveHasDistinctCause(t *testing.T) {
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}, {Lower: 0, Upper: 1}}, Empty())
+	if err != nil { t.Fatal(err) }
+	_, err = array.ReDim([]ArrayBound{{Lower: 0, Upper: 2}, {Lower: 0, Upper: 1}}, true)
+	if !errors.Is(err, ErrInvalidArrayPreserve) {
+		t.Fatalf("ReDim Preserve error = %v, want ErrInvalidArrayPreserve", err)
+	}
+	if got := MapError(err).Number; got != ErrNumberApplicationDefined {
+		t.Fatalf("invalid Preserve maps to %d, want application-defined 5", got)
+	}
+}
