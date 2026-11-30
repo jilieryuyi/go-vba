@@ -21,7 +21,7 @@ const (
 	ErrNumberInvalidUseNull         = 94
 	ErrNumberObjectRequired         = 424
 	ErrNumberObjectDoesNotSupport   = 438
-	ErrNumberNamedArgumentNotFound = 448
+	ErrNumberNamedArgumentNotFound  = 448
 	ErrNumberArgumentNotOptional    = 449
 	ErrNumberWrongNumberOfArguments = 450
 )
