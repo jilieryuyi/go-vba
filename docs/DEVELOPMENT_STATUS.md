@@ -1097,3 +1097,10 @@
 - 最终代码/测试提交：`9b5cbe0605a35fb981048974a66733ec07b6f3a3`。
 - GitHub Actions run `46437133974`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
 - 之前的中间提交曾因格式检查失败，已按 gofmt 修正；重复 fmt import 也已清理。最终提交的三个检查全部成功。
+
+
+### 2026-11-30 — P4-07 过程级错误处理状态与跨过程传播
+- 检查 invokeProcedureDeclaration 的调用帧：进入子过程时独立初始化 On Error 状态，返回时恢复调用方的 Resume Next、错误标签、handler-active、Resume 索引和执行深度。
+- 新增四组跨过程集成测试：调用方标签处理器接管子过程未处理错误；子过程 Resume Next 不泄漏到调用方；调用方 Resume Next 接管子过程错误且自身设置保持；子过程错误处理程序内再次出错时向调用方处理器传播。
+- 本轮未改变错误调度算法和 Resume 的作用域边界，避免把“跨过程错误传播”误称为“跨过程 Resume”。
+- 代码/测试提交：`b76bee8396e20cbd8e4bc812dca3c1de49380b3c`。CI 待验证。
