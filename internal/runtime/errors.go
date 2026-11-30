@@ -14,12 +14,12 @@ type ErrorDefinition struct {
 
 // VBAErrorCatalog is the canonical set of common VBA runtime errors.
 var VBAErrorCatalog = map[int]ErrorDefinition{
-	5:  {Number: 5, Name: "ApplicationDefined", Description: "Application-defined or object-defined error"},
-	6:  {Number: 6, Name: "Overflow", Description: "Overflow"},
-	9:  {Number: 9, Name: "SubscriptOutOfRange", Description: "Subscript out of range"},
-	11: {Number: 11, Name: "DivisionByZero", Description: "Division by zero"},
-	13: {Number: 13, Name: "TypeMismatch", Description: "Type mismatch"},
-	91: {Number: 91, Name: "ObjectNotSet", Description: "Object variable or With block variable not set"},
+	5:   {Number: 5, Name: "ApplicationDefined", Description: "Application-defined or object-defined error"},
+	6:   {Number: 6, Name: "Overflow", Description: "Overflow"},
+	9:   {Number: 9, Name: "SubscriptOutOfRange", Description: "Subscript out of range"},
+	11:  {Number: 11, Name: "DivisionByZero", Description: "Division by zero"},
+	13:  {Number: 13, Name: "TypeMismatch", Description: "Type mismatch"},
+	91:  {Number: 91, Name: "ObjectNotSet", Description: "Object variable or With block variable not set"},
 	94:  {Number: 94, Name: "InvalidUseOfNull", Description: "Invalid use of Null"},
 	424: {Number: 424, Name: "ObjectRequired", Description: "Object required"},
 	438: {Number: 438, Name: "ObjectDoesNotSupportMember", Description: "Object doesn't support this property or method"},
