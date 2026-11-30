@@ -331,3 +331,10 @@
 ### P4-13 补充 — 错误上下文与分类顺序
 - [x] 先分类原始 Interpreter 错误，再添加 RuntimeError 源位置与调用栈，避免 Cause 在包装阶段不可见。
 - [ ] 确认新增集成测试通过，并执行 go vet ./...。
+
+
+### P4-13 验收结果
+- [x] 补齐五个 Runtime sentinel 定义。
+- [x] Execute 统一分派先映射原始错误，再附加 RuntimeError 源位置和调用栈。
+- [x] Err 状态与 Execute 返回错误共用统一映射。
+- [x] Go 1.23 CI：gofmt 检查、go test ./...、go vet ./... 全部通过（run 46519736221，commit 30b6c3d）。
