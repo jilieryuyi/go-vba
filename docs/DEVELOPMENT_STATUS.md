@@ -1340,7 +1340,7 @@
 - 修改：classInstance 新增 assignThroughPropertyGetDefault。当成员没有与当前赋值类型匹配的 Property Let/Set、存在零参数 Property Get 且其结果为 GoVBA 类实例时，将原始 AST 索引参数和值委派给返回实例的默认成员。
 - 集成：类成员索引赋值分派先尝试该委派；如果属性自身存在对应 Let/Set，或 Getter 不是零参数/未返回 GoVBA 类实例，则保持原有路径。
 - 参数保真：直接转交 []*ast.Argument，保留命名参数、Optional/Missing 和 ByRef 左值绑定信息，不提前压平为 Variant 切片。
-- 回归：新增 TestObjectValuedPropertyGetDelegatesIndexedLetAssignment，覆盖 parent.Child(2) = 99 经 Child Property Get 委派到返回对象的默认 Property Let，并验证后续读取结果。
-- 提交：实现 ca264d76cc2bd431197c597fea98ce2d549dbb95；调用分派 9e5a48b64ed9c7cdb113faea2c6be6560547f472；测试 86003595b13c4cec8277ed1015327f367f6df611。
+- 回归：新增 TestObjectValuedPropertyGetDelegatesIndexedLetAssignment 与 TestObjectValuedPropertyGetDelegatesIndexedSetAssignment，分别覆盖 parent.Child(2) = 99 的默认 Property Let 委派，以及 Set parent.Child(3) = childObject 的默认 Property Set 委派，并验证读取值/对象身份。
+- 提交：实现 ca264d76cc2bd431197c597fea98ce2d549dbb95；调用分派 9e5a48b64ed9c7cdb113faea2c6be6560547f472；测试 86003595b13c4cec8277ed1015327f367f6df611；Property Set 回归 c115fcdbdd3f92e5ff37efd180e98e5c2523567c。
 - 验证：当前尚未取得本轮 GitHub Actions 完整结果；gofmt、go test ./...、go vet ./... 均保持待验证，不标记为通过。
 - 限制：当前仅委派到 GoVBA classInstance 的默认成员；宿主对象索引 Let/Set 委派、跨多层对象返回链、Property Set 专项赋值回归及 VBA 差分验证仍待实现。
