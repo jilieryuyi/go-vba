@@ -127,3 +127,51 @@ func TestOuterErrorHandlerReceivesNestedBlockFailure(t *testing.T) {
 		t.Fatalf("result = %d, want 42", value)
 	}
 }
+
+
+func TestOnErrorResumeLabelTransfersToNamedLabel(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	statements := parseStatementsForContext("On Error GoTo Handler\nmissing = 1\nGoTo Done\nHandler:\nResume Retry\nRetry:\nresult = 42\nDone:")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	got, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _ := got.Int64()
+	if value != 42 {
+		t.Fatalf("result = %d, want 42", value)
+	}
+	if ctx.handlerActive {
+		t.Fatal("handler should be inactive after Resume label")
+	}
+}
+
+func TestOnErrorResumeRetriesFailingStatement(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"result": runtime.Long(0),
+		"quotient": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	statements := parseStatementsForContext("On Error GoTo Handler\nquotient = 10 / divisor\nGoTo Done\nHandler:\ndivisor = 2\nResume\nDone:\nresult = quotient")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	got, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _ := got.Int64()
+	if value != 5 {
+		t.Fatalf("result = %d, want 5", value)
+	}
+}
