@@ -39,6 +39,20 @@ func DiagnoseProjectReferenceStatements(statements []ast.Statement, scope *Scope
 			}
 		}
 		switch node := expression.(type) {
+		case *ast.IdentifierExpression:
+			if scope != nil {
+				if _, found := scope.Lookup(node.Name); !found {
+					_, err := resolver.ResolveUnqualified(node.Name)
+					if errors.Is(err, ErrAmbiguousReferencedName) {
+						diagnostics = append(diagnostics, source.Diagnostic{
+							Code:     "SEM013",
+							Severity: source.SeverityError,
+							Message:  fmt.Sprintf("unqualified project reference name %q is ambiguous: %v", node.Name, err),
+							Span:     node.GetSpan(),
+						})
+					}
+				}
+			}
 		case *ast.UnaryExpression:
 			visitExpression(node.Operand)
 		case *ast.BinaryExpression:
