@@ -487,12 +487,23 @@ func (p *Parser) parseOnErrorStatement() ast.Statement {
 
 func (p *Parser) parseResumeStatement() ast.Statement {
 	start := p.advance()
-	if !p.matchKeyword("next") {
-		p.errorAt(p.peek(), diagPAR146, "only Resume Next is currently supported")
-		return nil
+	mode := ast.ResumeCurrent
+	label := ""
+	end := start.Span.End
+	if p.matchKeyword("next") {
+		mode = ast.ResumeNextStatement
+		end = p.tokens[p.current-1].Span.End
+	} else if p.peek().Kind == token.Identifier || p.peek().Kind == token.IntegerLiteral {
+		target := p.advance()
+		mode = ast.ResumeLabel
+		label = target.Lexeme
+		end = target.Span.End
 	}
-	end := p.tokens[p.current-1].Span.End
-	return &ast.ResumeStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}, Mode: ast.ResumeNextStatement}
+	return &ast.ResumeStatement{
+		NodeBase: source.Span{Start: start.Span.Start, End: end},
+		Mode: mode,
+		Label: label,
+	}
 }
 
 func (p *Parser) parseGoToStatement() ast.Statement {
