@@ -10,10 +10,10 @@ import (
 )
 
 var (
-	ErrDuplicateVariable = errors.New("VBA variable already declared")
-	ErrUnknownVariable = errors.New("unknown VBA variable")
+	ErrDuplicateVariable  = errors.New("VBA variable already declared")
+	ErrUnknownVariable    = errors.New("unknown VBA variable")
 	ErrConstantAssignment = errors.New("cannot assign to VBA constant")
-	ErrInvalidAssignment = errors.New("invalid VBA assignment kind or target")
+	ErrInvalidAssignment  = errors.New("invalid VBA assignment kind or target")
 )
 
 type Environment struct {
@@ -21,10 +21,10 @@ type Environment struct {
 }
 
 type variable struct {
-	name string
-	value runtime.Variant
-	constant bool
-	declaredKind runtime.Kind
+	name            string
+	value           runtime.Variant
+	constant        bool
+	declaredKind    runtime.Kind
 	hasDeclaredKind bool
 }
 
@@ -60,7 +60,13 @@ func (e *Environment) declare(name string, initial runtime.Variant, constant boo
 		}
 		value = converted
 	}
-	e.values[key] = &variable{name: name, value: value, constant: constant, declaredKind: kind, hasDeclaredKind: typed}
+	e.values[key] = &variable{
+		name:            name,
+		value:           value,
+		constant:        constant,
+		declaredKind:    kind,
+		hasDeclaredKind: typed,
+	}
 	return nil
 }
 

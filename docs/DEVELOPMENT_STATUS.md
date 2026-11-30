@@ -709,5 +709,5 @@
 - 对象类型变量初始值为 Nothing，仍要求通过 Set 赋值；Variant 默认 Empty。常量可带基础标量类型并在声明时转换。
 - 测试覆盖 Dim 多变量声明、Long 类型转换与舍入、String/Variant 默认值、Const 类型转换和不可重新赋值，以及数组/未知用户类型明确拒绝。
 - 限制：数组声明暂不分配存储；Static 当前仅识别声明节点，尚未跨过程调用保存值；WithEvents、用户定义类型/枚举/类变量初始化、固定长度字符串和类型后缀尚未支持。未实现内容返回明确错误，不静默按 Variant 处理。
-- 验证：本轮代码提交后的 gofmt、`go test ./...`、`go vet ./...` 结果以对应 GitHub Actions 为准。
+- 验证：首轮提交 `a198a19` 的 Actions run `46355903136` 在 gofmt 检查阶段发现三个新增/修改文件未格式化；已按 gofmt 规范整理，后续提交重新执行完整 CI。
 - 下一步：实现 If/ElseIf/Else 与 Select Case 的执行语义，随后补充 For/Do/While，并再处理数组存储。
