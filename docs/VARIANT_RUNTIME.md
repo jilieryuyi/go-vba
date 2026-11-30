@@ -58,7 +58,7 @@ The first runtime increment provides tags, constructors, checked scalar accessor
 
 - Error 94 is used for conversion from Null (Invalid use of Null).
 - Error 91 is used for conversion from Nothing (Object variable or With block variable not set).
-- Error 13 is used for unsupported or invalid conversions (Type mismatch); numeric range failures are currently reported with the same error number and an Overflow description pending a complete VBA error taxonomy.
+- Error 13 is used for unsupported or invalid conversions (Type mismatch); numeric range failures use VBA error 6 (Overflow).
 - Empty converts to numeric zero, Boolean False, and an empty String in the supported conversion paths.
 - Boolean numeric representation follows VBA's -1/0 convention.
 - Integer conversions use exact rational arithmetic and round midpoint values to even; Byte, Integer and Long enforce their storage ranges.
