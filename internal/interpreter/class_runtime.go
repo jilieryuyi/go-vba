@@ -11,7 +11,7 @@ import (
 type classDefinition struct {
 	module     *ast.Module
 	fields     []*ast.VariableDeclarator
-	procedures map[string]*ast.ProcedureDeclaration
+	procedures map[string][]*ast.ProcedureDeclaration
 }
 
 type classInstance struct {
@@ -28,7 +28,7 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 	if _, exists := c.classes[key]; exists {
 		return fmt.Errorf("%w: class %s", ErrDuplicateProcedure, module.Name)
 	}
-	definition := &classDefinition{module: module, procedures: make(map[string]*ast.ProcedureDeclaration)}
+	definition := &classDefinition{module: module, procedures: make(map[string][]*ast.ProcedureDeclaration)}
 	for _, declaration := range module.Declarations {
 		switch item := declaration.(type) {
 		case *ast.VariableDeclaration:
@@ -48,10 +48,12 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 				continue
 			}
 			procedureKey := normalizeIdentifier(item.Name)
-			if _, exists := definition.procedures[procedureKey]; exists {
-				return fmt.Errorf("%w: class member %s.%s", ErrDuplicateProcedure, module.Name, item.Name)
+			for _, existing := range definition.procedures[procedureKey] {
+				if existing.Kind == item.Kind {
+					return fmt.Errorf("%w: class member %s.%s", ErrDuplicateProcedure, module.Name, item.Name)
+				}
 			}
-			definition.procedures[procedureKey] = item
+			definition.procedures[procedureKey] = append(definition.procedures[procedureKey], item)
 		}
 	}
 	c.classes[key] = definition
@@ -87,23 +89,34 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 	return runtime.ObjectValue(instance), nil
 }
 
+func (o *classInstance) findProcedure(name string, kinds ...ast.ProcedureKind) *ast.ProcedureDeclaration {
+	for _, procedure := range o.class.procedures[normalizeIdentifier(name)] {
+		for _, kind := range kinds {
+			if procedure.Kind == kind {
+				return procedure
+			}
+		}
+	}
+	return nil
+}
+
 func (o *classInstance) ReadMember(name string) (runtime.Variant, error) {
-	if getter := o.class.procedures[normalizeIdentifier(name)]; getter != nil && getter.Kind == ast.PropertyGetProcedure {
+	if getter := o.findProcedure(name, ast.PropertyGetProcedure); getter != nil {
 		return o.invoke(getter, nil)
 	}
 	return o.fields.Get(name)
 }
 
 func (o *classInstance) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
-	procedure := o.class.procedures[normalizeIdentifier(name)]
-	if procedure == nil || (procedure.Kind != ast.SubProcedure && procedure.Kind != ast.FunctionProcedure && procedure.Kind != ast.PropertyGetProcedure) {
+	procedure := o.findProcedure(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
+	if procedure == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: class member %s", ErrUnknownProcedure, name)
 	}
 	return o.invoke(procedure, arguments)
 }
 
 func (o *classInstance) LetMember(name string, value runtime.Variant) error {
-	if setter := o.class.procedures[normalizeIdentifier(name)]; setter != nil && setter.Kind == ast.PropertyLetProcedure {
+	if setter := o.findProcedure(name, ast.PropertyLetProcedure); setter != nil {
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
 	}
@@ -111,7 +124,7 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 }
 
 func (o *classInstance) SetMember(name string, value runtime.Variant) error {
-	if setter := o.class.procedures[normalizeIdentifier(name)]; setter != nil && setter.Kind == ast.PropertySetProcedure {
+	if setter := o.findProcedure(name, ast.PropertySetProcedure); setter != nil {
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
 	}
@@ -152,9 +165,15 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 	for key, item := range previousProcedures {
 		merged[key] = item
 	}
-	for key, item := range o.class.procedures {
-		merged[key] = item
+	for key, items := range o.class.procedures {
+		for _, item := range items {
+			if item.Kind == ast.SubProcedure || item.Kind == ast.FunctionProcedure || item.Kind == ast.PropertyGetProcedure {
+				merged[key] = item
+				break
+			}
+		}
 	}
+	merged[normalizeIdentifier(procedure.Name)] = procedure
 	ctx.Variables, ctx.procedures = o.fields, merged
 	result, err := ctx.invokeProcedure(procedure.Name, arguments)
 	ctx.Variables, ctx.procedures = previousVariables, previousProcedures
