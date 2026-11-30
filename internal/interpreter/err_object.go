@@ -191,7 +191,7 @@ func (c *EvaluationContext) recordRuntimeError(err error) {
 		c.errState.helpContext = int32(vbaErr.HelpContext)
 		return
 	}
-	mapped := runtime.MapError(err)
+	mapped := MapExecutionError(err)
 	c.errState.number = int32(mapped.Number)
 	c.errState.description = mapped.Description
 	c.errState.source = mapped.Source
