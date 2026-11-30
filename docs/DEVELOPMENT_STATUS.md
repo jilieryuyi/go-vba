@@ -7,16 +7,16 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P2 — 语义分析与执行骨架（进行中） |
-| 总体完成度 | P1 前端已覆盖较广语法子集；P2 项目模型、项目内作用域/可见性、模块 Option 与部分语义诊断已实现；加载项目的未限定名称导入已接入项目级分析，限定成员链绑定和 Runtime 尚未完成 |
+| 总体完成度 | P1 前端已覆盖较广语法子集；P2 项目模型、项目内作用域/可见性、模块 Option 与部分语义诊断已实现；加载项目的未限定名称导入已接入项目级分析，限定成员链绑定已初步实现，Runtime 尚未开始 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
-| Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定、源位置歧义诊断和完整类型检查仍未完成 |
+| Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；完整类型检查仍未完成 |
 | Interpreter | 未开始 |
 | VBA Runtime / Variant | 未开始 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、源码模型、表达式 Parser 和新增语句 Parser 单元测试已建立 |
-| CI | 前一阶段提交 `36092b6` 的 gofmt、go test ./...、go vet ./... 通过；本轮新增引用解析代码的最新 Actions run `46333879778` 在格式检查阶段失败，测试和 vet 被跳过，格式问题尚未定位 |
+| CI | 前一阶段提交 `36092b6` 的 gofmt、go test ./...、go vet ./... 通过；本轮最新代码提交 `d84029e` 对应 Actions run `46334899843` 已通过 gofmt、`go test ./...`、`go vet ./...` |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。本轮增加的是语法前端能力，不是解释执行器。
 
@@ -26,7 +26,7 @@
 |---|---|---|
 | P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
 | P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
-| P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定及源位置歧义诊断待完成 |
+| P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定与 SEM012/SEM013 源位置诊断已初步实现 |
 | P3 值系统与类型语义 | 未开始 | 无 Variant 运行时 |
 | P4 过程、控制流与错误处理 | 未开始 | 无实现 |
 | P5 类与对象语义 | 未开始 | 无实现 |
@@ -544,3 +544,13 @@
 - 验证：GitHub Actions runs `46333319352`、`46333302004`、`46333510496`、`46333767238`、`46333879778` 均在 `Check formatting` 阶段失败；`go test ./...` 和 `go vet ./...` 均被跳过。虽已修正若干字段对齐，最新检查仍未通过，必须继续定位 gofmt 差异。当前不得记录 go test/go vet 通过。
 - 限制：限定查询 API 尚未接入 MemberExpression 链；歧义结果目前是 Go error，尚未转换为带源码 Span 的 SEM 诊断；导入作用域遇到歧义名称会阻止低优先级引用覆盖，但集成分析尚未报告专用歧义诊断；Type Library 加载未实现。
 - 下一步：先定位并修复 `gofmt -l .` 报告的文件，取得 `go test ./...`、`go vet ./...` 的真实结果；再实现 MemberExpression 限定链绑定和源位置歧义诊断。
+
+
+### 2026-11-30 — P2-02-REF-03 未限定导入歧义诊断
+
+- 交付：项目级语义分析在 Option Explicit 下区分“未声明名称”和“多个引用项目导出同名名称”两种情况。
+- 行为：当当前模块/项目/内置作用域均无法解析某个标识符，而引用 resolver 返回 `ErrAmbiguousReferencedName` 时，不再将其错误归类为 SEM007；诊断遍历在该标识符的 AST Span 上报告 SEM013。
+- 测试：构造两个被引用项目模块同时导出同名过程，验证调用点只产生一条 SEM013，不产生重复 SEM007，并验证源码范围。
+- 验证：提交 `d84029e26eb61112b0e5cb70bcdf1177045f5785` 对应 Actions run `46334899843` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 当前限制：歧义判断依赖已加载项目导出视图；未加载 Type Library 不参与符号冲突分析。成员类别和引用优先级仍需更完整的 VBA 参考行为用例验证。
+- 下一步：扩展引用项目导出类别与声明约束测试，随后进入 Type Reference/UDT/Enum 类型解析和 Variant 值系统。
