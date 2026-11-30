@@ -501,7 +501,7 @@ func (p *Parser) parseResumeStatement() ast.Statement {
 	}
 	return &ast.ResumeStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
-		Mode: mode,
+		Mode:  mode,
 		Label: label,
 	}
 }
