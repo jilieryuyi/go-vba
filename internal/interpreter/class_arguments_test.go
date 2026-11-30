@@ -254,30 +254,54 @@ func TestClassPropertySetOptionalIndexDefaultsBeforeObjectValue(t *testing.T) {
 	}
 }
 
-
 func TestClassIndexedPropertyNamedArgumentsAndByRefWriteBack(t *testing.T) {
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
-	longType := &ast.TypeReference{Name:"Long"}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
 	classModule := &ast.Module{
-		Name:"NamedByRefProperty", Kind:ast.ClassModule,
-		Declarations:[]ast.Declaration{
-			&ast.VariableDeclaration{Access:ast.PrivateAccess,Variables:[]*ast.VariableDeclarator{{Name:"mValue",Type:longType}}},
-			&ast.ProcedureDeclaration{Access:ast.PublicAccess,Kind:ast.PropertyGetProcedure,Name:"Value",ReturnType:longType,Body:parseStatementsForContext("Value = mValue")},
-			&ast.ProcedureDeclaration{Access:ast.PublicAccess,Kind:ast.PropertyLetProcedure,Name:"Item",Parameters:[]*ast.Parameter{
-				{Name:"row",Type:longType,Passing:ast.ByRef},
-				{Name:"column",Type:longType,Passing:ast.ByVal,Optional:true,Default:parseExpressionForContext("2")},
-				{Name:"newValue",Type:longType,Passing:ast.ByVal},
-			},Body:parseStatementsForContext("row = row + 1\nmValue = row + column + newValue")},
+		Name: "NamedByRefProperty",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType, Body: parseStatementsForContext("Value = mValue")},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByRef},
+					{Name: "column", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("row = row + 1\nmValue = row + column + newValue"),
 			},
 		},
 	}
-	if err:=ctx.RegisterClassModule(classModule); err!=nil {t.Fatal(err)}
-	object,err:=ctx.Evaluate(parseExpressionForContext("New NamedByRefProperty")); if err!=nil {t.Fatal(err)}
-	if err:=ctx.DeclareVariable("item",object); err!=nil {t.Fatal(err)}
-	if err:=ctx.DeclareVariable("rowIndex",runtime.Long(3)); err!=nil {t.Fatal(err)}
-	if err:=ctx.Execute(parseStatementsForContext("item.Item(column:=4, row:=rowIndex) = 5")); err!=nil {t.Fatal(err)}
-	row,err:=ctx.Resolve("rowIndex"); if err!=nil {t.Fatal(err)}
-	if n,_:=row.Int64(); n!=4 {t.Fatalf("ByRef row index = %d, want 4",n)}
-	got,err:=ctx.Evaluate(parseExpressionForContext("item.Value")); if err!=nil {t.Fatal(err)}
-	if n,_:=got.Int64(); n!=13 {t.Fatalf("property value = %d, want 13",n)}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	object, err := ctx.Evaluate(parseExpressionForContext("New NamedByRefProperty"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", object); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("rowIndex", runtime.Long(3)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("item.Item(column:=4, row:=rowIndex) = 5")); err != nil {
+		t.Fatal(err)
+	}
+	row, err := ctx.Resolve("rowIndex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := row.Int64(); n != 4 {
+		t.Fatalf("ByRef row index = %d, want 4", n)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := got.Int64(); n != 13 {
+		t.Fatalf("property value = %d, want 13", n)
+	}
 }
