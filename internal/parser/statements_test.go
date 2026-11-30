@@ -169,7 +169,6 @@ func TestReDimAndEraseParserRejectInvalidTargets(t *testing.T) {
 	}
 }
 
-
 func TestParseResumeModes(t *testing.T) {
 	for _, tc := range []struct {
 		source string
