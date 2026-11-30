@@ -1304,3 +1304,11 @@
 - 边界：默认成员赋值路径、ByRef 最终 Value 参数、宿主对象命名索引参数及 ParamArray 仍待扩展。
 - 验收：GitHub Actions run `46527118464`（commit `595eedf`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 
+
+
+### 2026-12-01 — P4-15 Property Set 命名索引参数与 ByRef 写回
+
+- 新增 Property Set 专项执行级回归：以命名参数重排 `column:=4, row:=rowIndex` 调用索引属性，验证 ByRef 索引参数修改后写回调用方变量。
+- 同一测试验证 Optional 索引参数默认值绑定、对象赋值值落在最后一个 Value 形参，以及对象引用身份未被值化或替换。
+- Property Let 与 Property Set 现在均有独立的命名参数/ByRef 索引绑定回归；二者共用 AST 参数绑定器。
+- 本次提交的 CI 结果待 Actions 完成后补记；默认成员赋值委派、ByRef 最终 Value 参数及宿主对象命名索引参数仍列为后续工作。
