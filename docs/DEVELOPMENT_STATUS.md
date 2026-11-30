@@ -1160,3 +1160,12 @@
 - 为保持现有 API 兼容，新分类错误同时保留原有 ErrUnsupportedArgument / ErrUnsupportedMember 的 errors.Is 可识别性；调用方可按新旧两种语义判断。
 - 最终代码提交：`14c54ce97d1ffefe0f38ce74bde493d3b9bb7886`；GitHub Actions run `46512819704`（Go 1.23）中 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
 - 尚未接入的范围：Property Get/Let/Set 参数签名、数组未分配/越界/维度错误、事件回调错误的完整 VBA 编号映射。
+
+
+### 2026-12-01 — P4-12 数组运行时错误分类首批
+- 交付：`internal/runtime/variant.go` 新增 `ErrArrayNotAllocated`、`ErrArraySubscriptOutOfRange`、`ErrArrayDimensionMismatch` 与 `ErrInvalidArrayPreserve`，将数组未分配、下标越界、维度数量不匹配及 ReDim Preserve 约束错误从普通字符串提升为可识别错误原因。
+- 错误映射：数组未分配/下标越界/维度不匹配统一映射到 VBA 运行时错误 9（Subscript out of range）；非法 ReDim Preserve 保留为应用定义错误 5，不错误地归类为下标错误。
+- 测试：新增 MapError 对三类数组访问错误的编号及 `errors.Is` 因果链测试；新增 ReDim Preserve 维度约束测试。
+- 代码提交：`d92a2945132dc4c21b614a74a80f100b1cc556fd`、`501b7062b63cdd4328cae83118517afdaa8eb304`、`0ab6828d790f278b30bdb4320e4ac6b94f2d739f`。
+- CI：run `46513398425` 正在执行；在完成前不记录为通过。
+- 未完成：数组类型错误、LBound/UBound 对未分配数组的具体语义、ReDim Preserve 更多非法情形及宿主 SAFEARRAY 映射仍需逐项验证。Property Get/Let/Set 签名与赋值错误也仍在 P4-12 后续范围内。
