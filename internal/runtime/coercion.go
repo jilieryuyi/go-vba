@@ -11,6 +11,7 @@ import (
 
 const (
 	ErrNumberTypeMismatch   = 13
+	ErrNumberOverflow       = 6
 	ErrNumberObjectNotSet   = 91
 	ErrNumberInvalidUseNull = 94
 )
@@ -147,7 +148,7 @@ func convertNumeric(value Variant, target Kind) (Variant, error) {
 		r.Mul(r, big.NewRat(10000, 1))
 		integer, err := roundRatToInt64(r)
 		if err != nil {
-			return Variant{}, conversionError(ErrNumberTypeMismatch, "Overflow", ErrOverflow)
+			return Variant{}, conversionError(ErrNumberOverflow, "Overflow", ErrOverflow)
 		}
 		return Currency(integer), nil
 	}
