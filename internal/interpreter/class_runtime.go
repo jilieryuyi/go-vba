@@ -490,8 +490,8 @@ func (o *classInstance) invokeDefault(call *ast.CallExpression, caller *Evaluati
 
 func (o *classInstance) memberCell(name string) *variable {
 	return &variable{
-		name: name,
-		readValue: func() (runtime.Variant, error) {
+		name:       name,
+		readValue:  func() (runtime.Variant, error) {
 			return o.ReadMember(name)
 		},
 		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
