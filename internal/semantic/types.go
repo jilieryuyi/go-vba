@@ -1,0 +1,120 @@
+package semantic
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+)
+
+// TypeKind identifies the language-level category of a resolved VBA type.
+type TypeKind uint8
+
+const (
+	InvalidType TypeKind = iota
+	IntrinsicType
+	VariantType
+	ObjectType
+	EnumType
+	UserDefinedType
+	ClassInstanceType
+)
+
+// ResolvedType is a stable semantic description of a VBA type reference.
+// It deliberately contains no Office/runtime object implementation.
+type ResolvedType struct {
+	Name   string
+	Kind   TypeKind
+	Symbol *Symbol
+}
+
+var (
+	ErrUnknownType       = errors.New("unknown VBA type")
+	ErrAmbiguousType     = errors.New("ambiguous VBA type")
+	ErrInvalidTypeTarget = errors.New("name does not denote a type")
+)
+
+var intrinsicTypeNames = map[string]bool{
+	"boolean": true, "byte": true, "currency": true, "date": true,
+	"decimal": true, "double": true, "integer": true, "long": true,
+	"longlong": true, "longptr": true, "single": true, "string": true,
+}
+
+// ResolveTypeReference resolves an AST type reference in the context of a
+// module. Local declarations take precedence; public project types are visible
+// across modules. The returned descriptor is metadata only and does not create
+// runtime values or Office host objects.
+func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.TypeReference) (ResolvedType, error) {
+	if reference == nil {
+		return ResolvedType{}, ErrUnknownType
+	}
+	if reference.IsVariant || normalizeName(reference.Name) == "variant" {
+		return ResolvedType{Name: "Variant", Kind: VariantType}, nil
+	}
+	name := reference.Name
+	key := normalizeName(name)
+	if key == "" {
+		return ResolvedType{}, fmt.Errorf("%w: empty type name", ErrUnknownType)
+	}
+	if intrinsicTypeNames[key] {
+		return ResolvedType{Name: name, Kind: IntrinsicType}, nil
+	}
+	if key == "object" || key == "collection" || key == "erro bject" || key == "errobject" {
+		return ResolvedType{Name: name, Kind: ObjectType}, nil
+	}
+
+	moduleScope, moduleExists := p.ModuleScope(moduleName)
+	if moduleExists {
+		if local := moduleScope.LookupLocalAll(name); len(local) > 0 {
+			return resolvedDeclaredType(name, local)
+		}
+	}
+	if p == nil || p.Project == nil {
+		return ResolvedType{}, fmt.Errorf("%w: %s", ErrUnknownType, name)
+	}
+	var candidates []*Symbol
+	for _, symbol := range p.Project.LookupLocalAll(name) {
+		if symbol == nil || (symbol.Kind != EnumSymbol && symbol.Kind != UserTypeSymbol && symbol.Kind != ClassSymbol) {
+			continue
+		}
+		if normalizeName(symbol.ModuleName) == normalizeName(moduleName) ||
+			symbol.Access == ast.PublicAccess || symbol.Access == ast.GlobalAccess {
+			candidates = append(candidates, symbol)
+		}
+	}
+	if len(candidates) == 0 {
+		return ResolvedType{}, fmt.Errorf("%w: %s", ErrUnknownType, name)
+	}
+	return resolvedDeclaredType(name, candidates)
+}
+
+func resolvedDeclaredType(name string, symbols []*Symbol) (ResolvedType, error) {
+	var selected *Symbol
+	for _, symbol := range symbols {
+		if symbol == nil {
+			continue
+		}
+		switch symbol.Kind {
+		case EnumSymbol, UserTypeSymbol, ClassSymbol:
+		default:
+			continue
+		}
+		if selected != nil {
+			return ResolvedType{}, fmt.Errorf("%w: %s", ErrAmbiguousType, name)
+		}
+		selected = symbol
+	}
+	if selected == nil {
+		return ResolvedType{}, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, name)
+	}
+	kind := InvalidType
+	switch selected.Kind {
+	case EnumSymbol:
+		kind = EnumType
+	case UserTypeSymbol:
+		kind = UserDefinedType
+	case ClassSymbol:
+		kind = ClassInstanceType
+	}
+	return ResolvedType{Name: selected.Name, Kind: kind, Symbol: selected}, nil
+}
