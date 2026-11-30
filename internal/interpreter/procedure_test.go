@@ -664,3 +664,56 @@ func TestResetAllModuleStaticLocalsResetsEveryStandardModule(t *testing.T) {
 		}
 	}
 }
+
+
+func TestProcedureArgumentFailuresMapToVBAErrorNumbers(t *testing.T) {
+	tests := []struct {
+		name       string
+		parameters []*ast.Parameter
+		arguments  []*ast.Argument
+		wantNumber int
+	}{
+		{
+			name: "missing required argument",
+			parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal}},
+			wantNumber: runtime.ErrNumberArgumentNotOptional,
+		},
+		{
+			name: "too many arguments",
+			parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal}},
+			arguments: []*ast.Argument{
+				{Value: parseExpressionForContext("1")},
+				{Value: parseExpressionForContext("2")},
+			},
+			wantNumber: runtime.ErrNumberWrongNumberOfArguments,
+		},
+		{
+			name: "unknown named argument",
+			parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal}},
+			arguments: []*ast.Argument{{Name: "other", Value: parseExpressionForContext("1")}},
+			wantNumber: runtime.ErrNumberNamedArgumentNotFound,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{Declarations: []ast.Declaration{
+				procedure("Accept", ast.SubProcedure, tc.parameters, nil, ""),
+			}}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatal(err)
+			}
+			_, err := ctx.Evaluate(&ast.CallExpression{
+				Callee: &ast.IdentifierExpression{Name: "Accept"},
+				Arguments: tc.arguments,
+			})
+			if err == nil {
+				t.Fatal("expected argument binding error")
+			}
+			mapped := runtime.MapError(err)
+			if mapped.Number != tc.wantNumber {
+				t.Fatalf("mapped VBA error = %d (%s), want %d; cause: %v", mapped.Number, mapped.Description, tc.wantNumber, err)
+			}
+		})
+	}
+}
