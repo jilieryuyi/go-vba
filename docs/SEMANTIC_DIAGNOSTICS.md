@@ -53,3 +53,18 @@ The resolver API continues to expose typed errors (`ErrUnknownProjectReference`,
 ## SEM013 — Ambiguous qualified project-reference member
 
 If a qualified lookup still identifies more than one exported declaration within the selected module, project analysis emits SEM013 over the complete qualified member expression. The same code is emitted over the identifier span when an unqualified name is absent from the local/project/built-in scope but is ambiguous in the loaded project references. In that case SEM007 is suppressed so the user receives one precise ambiguity diagnostic rather than a misleading undeclared-name error.
+
+
+## SEM014 — Unknown type name
+
+A declared type reference does not resolve to an intrinsic type, Variant/Object category, visible project Enum/UDT/Class declaration, or loaded project-reference Enum/UDT export. This diagnostic is independent of Option Explicit because type references are compile-time declarations.
+
+## SEM015 — Type reference does not name a type
+
+The identifier is visible but resolves to a declaration category that cannot be used as a type, such as a procedure or variable.
+
+## SEM016 — Ambiguous type name
+
+More than one visible Enum or UDT declaration has the requested type name. The analyzer reports the type reference span rather than selecting a declaration by module iteration order.
+
+These diagnostics cover the initial name-resolution layer only. They do not imply full expression type inference, field/member checking, Type Library loading, or runtime type enforcement.
