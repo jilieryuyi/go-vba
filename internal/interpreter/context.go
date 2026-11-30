@@ -58,12 +58,38 @@ type EvaluationContext struct {
 	executeDepth  int
 	procedures    map[string]*ast.ProcedureDeclaration
 	classes       map[string]*classDefinition
+	rootVariables *Environment
 	currentObject runtime.Variant
 	callDepth     int
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
-	return &EvaluationContext{Options: options, Variables: NewEnvironment(), procedures: make(map[string]*ast.ProcedureDeclaration), classes: make(map[string]*classDefinition)}
+	variables := NewEnvironment()
+	return &EvaluationContext{
+		Options:       options,
+		Variables:     variables,
+		rootVariables: variables,
+		procedures:    make(map[string]*ast.ProcedureDeclaration),
+		classes:       make(map[string]*classDefinition),
+	}
+}
+
+func (c *EvaluationContext) projectEnvironment() *Environment {
+	if c == nil {
+		return nil
+	}
+	if c.rootVariables != nil {
+		return c.rootVariables
+	}
+	if c.Variables == nil {
+		return nil
+	}
+	root := c.Variables
+	for root.parent != nil {
+		root = root.parent
+	}
+	c.rootVariables = root
+	return root
 }
 
 func (c *EvaluationContext) DeclareVariable(name string, initial runtime.Variant) error {
