@@ -77,7 +77,7 @@
 **验收：** 值和转换规则有边界测试；ByRef 修改行为可验证；数组上下界及维度语义有测试。
 
 ### P4 — 过程、控制流与错误处理
-- [ ] P4-01 实现 Sub、Function 和返回值语义（已实现模块注册、模块变量环境及过程所属模块绑定；调用时继承所属模块变量和 Option，支持 CallExpression、隔离调用帧、ByVal/ByRef、Optional、命名参数、ParamArray、Function 同名结果变量、Exit Sub/Function 与递归。仍缺少跨模块限定名称、Public/Private 模块变量完整可见性、过程重名命名空间、完整 VBA 兼容性）
+- [ ] P4-01 实现 Sub、Function 和返回值语义（已实现模块注册、模块变量环境及过程所属模块绑定；调用时继承所属模块变量和 Option，支持 CallExpression、隔离调用帧、ByVal/ByRef、Optional、命名参数、ParamArray、Function 同名结果变量、Exit Sub/Function 与递归。已支持 ModuleName.Procedure 限定过程调用、有名模块同名过程隔离及 Private 过程跨模块拒绝；仍缺少模块变量限定读取/写入、Public/Private 模块变量完整可见性、跨项目导出和完整 VBA 兼容性）
 - [ ] P4-02 实现 Property Get/Let/Set
 - [ ] P4-03 实现 If、Select Case、循环及过程退出语句（块级 If/ElseIf/Else、Select Case、For...Next、Do...Loop、While...Wend 已接入执行首版；For Each 已支持 Variant 一维数组迭代及 Exit For，Collection/宿主枚举器、多维数组和过程级退出待实现）
 - [ ] P4-04 实现 On Error、Resume、Resume Next 和错误传播（已实现 On Error Resume Next 与 On Error GoTo 0 的语句级首版；On Error GoTo label、Resume 处理程序跳转/重执行位置及过程级隔离待实现）

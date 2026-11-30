@@ -294,3 +294,16 @@ Interpreter 对 Array(...) 进行实参求值并创建一维 Variant Array；其
 LBound(array[, dimension]) 和 UBound(array[, dimension]) 从数组保存的多维 bounds 获取指定维度的 lower/upper bound，dimension 从 1 开始且省略时默认为 1。未分配动态数组、非数组实参、维度越界和非法实参会返回运行时错误。
 
 目前该内置函数集合只覆盖 Array/LBound/UBound 的基础位置参数子集；尚未实现 IsArray、Array 与 SAFEARRAY/Excel Range 的互操作、命名/缺省参数完整规则、动态数组全部边界行为，以及将内置函数统一迁入完整标准库签名注册表。
+
+
+## 33. 模块过程命名空间与可见性
+
+有名模块在 moduleRuntime 中保存自己的过程声明表。注册时先在模块内检查同名声明，再把过程加入其所属模块；不同模块可声明相同过程名。限定调用 ModuleName.Procedure(...) 直接选择指定模块的过程声明和 moduleRuntime，随后复用通用参数绑定器与过程帧执行器。
+
+为保留现有的简写调用体验，EvaluationContext 仍维护唯一名称的快捷索引。注册到第二个模块的同名过程会从快捷索引移除，并标记为 ambiguous；未限定调用此名称会报告 ErrAmbiguousProcedure。当前模块内部过程调用优先当前 moduleRuntime 的本地声明，因此同模块 Private 过程可正常调用。若名称不在当前模块定义，则再查唯一快捷索引，并根据 EffectiveAccess 检查目标过程是否允许跨模块访问。
+
+Private 模块过程只能由其所属模块调用；Public/Global 按模块默认访问规则允许跨模块调用。匿名模块没有可写入源代码的限定名，因此继续拒绝跨匿名模块的同名过程注册，避免出现无法消歧的隐藏命名空间。
+
+模块调用帧设置 currentModule，嵌套调用时恢复调用方身份。执行类实例成员过程时清除标准模块 currentModule，避免将标准模块的 Private 访问权错误带入类对象上下文；类自身成员依然由 classInstance 的实例可见性逻辑处理。
+
+当前模块命名空间只覆盖过程调用，未覆盖 ModuleName.Variable、常量读取/赋值、Property 或完整的 Public/Private 模块符号导出。项目引用优先级、Option Private Module 运行时导出过滤和跨 Project 限定名称仍待实现。快捷未限定索引也不是完整 VBA 名称解析器；它只对唯一过程名称提供当前项目上下文中的简写调用。

@@ -980,3 +980,13 @@
 - **测试**：新增 internal/interpreter/module_array_test.go，覆盖模块级固定/动态数组、模块 Option Base、模块过程访问模块变量、Array/LBound/UBound、ExecuteModule 写入和不同模块同名变量隔离。
 - **CI**：GitHub Actions run 46403871271 对提交 ff9e13f 的 gofmt、go test ./...、go vet ./... 全部通过。
 - **边界**：目前模块过程名称仍由 EvaluationContext 全局不区分大小写表登记，跨模块同名过程仍冲突；未实现 ModuleName.Procedure 限定调用、Public/Private 模块变量跨模块可见性和项目引用导出规则。模块变量在其所属过程以及 ExecuteModule 中可见，尚不能作为公共成员供其他模块直接解析。数组当前尚未实现类字段数组、完整 SAFEARRAY/宿主互操作以及完整数组内置函数集。
+
+
+### 2026-11-30 — P4-01 模块限定过程调用与访问控制
+- **过程命名空间**：有名模块分别保存自身过程表；不同模块可以声明同名 Sub/Function，注册时不再把二者合并为一个全局过程。通过 ModuleName.Procedure(...) 可执行限定调用。
+- **未限定调用**：唯一名称仍可按现有过程表调用；当多个有名模块导出同名过程时，未限定调用返回 ErrAmbiguousProcedure，不按注册顺序任意选择。匿名模块没有限定名称，保留匿名模块之间的同名过程冲突检测，以兼容既有调用模型。
+- **访问控制**：过程通过 EffectiveAccess 计算模块默认访问级别；Private 过程可由所属模块内部调用，其他模块无论限定或未限定调用均返回 ErrMemberNotAccessible。Public/Global 过程可跨模块调用；类实例内部仍优先解析类成员。
+- **执行上下文**：模块过程执行期间记录当前 moduleRuntime；嵌套模块调用和返回时恢复原模块。ExecuteModule 入口也安装当前模块身份；进入 Class Module 方法时清除标准模块身份，离开后恢复。
+- **测试**：新增 internal/interpreter/module_namespace_test.go，覆盖同名过程的限定调用、未限定调用歧义、同模块 Private 调用、跨模块 Private 拒绝，以及模块过程歧义存在时类成员调用仍可用。
+- **CI**：GitHub Actions run 46406147051 对提交 8058bb6 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：尚未支持 ModuleName.PublicVariable 限定读写、模块级变量 Public/Private 导出视图和跨项目引用解析。模块过程的未限定名称解析是单个 EvaluationContext 范围，尚未实现完整 VBA 作用域/引用优先级和 Option Private Module 导出过滤。
