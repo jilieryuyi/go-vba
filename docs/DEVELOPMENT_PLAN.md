@@ -82,7 +82,7 @@
 - [ ] P4-03 实现 If、Select Case、循环及过程退出语句（块级 If/ElseIf/Else、Select Case、For...Next、Do...Loop、While...Wend 已接入执行首版；For Each 已支持 Variant 一维数组迭代及 Exit For，Collection/宿主枚举器、多维数组和过程级退出待实现）
 - [ ] P4-04 实现 On Error、Resume、Resume Next 和错误传播（已实现 On Error Resume Next 与 On Error GoTo 0 的语句级首版；On Error GoTo label、Resume 处理程序跳转/重执行位置及过程级隔离待实现）
 - [ ] P4-05 实现 Err 对象及错误编号、描述和清除行为
-- [ ] P4-06 实现递归、调用栈和过程级状态隔离（已建立父子 Environment 并接入过程调用帧；递归与局部遮蔽有测试，调用深度限制为 256；错误处理状态在调用期间隔离后恢复；ByRef、Static 生命周期、完整错误恢复和调用栈诊断仍待实现）
+- [ ] P4-06 实现递归、调用栈和过程级状态隔离（已建立父子 Environment 并接入过程调用帧；递归与局部遮蔽有测试，调用深度限制为 256；错误处理状态在调用期间隔离后恢复；模块过程注册采用预检后原子提交，并覆盖重复名称与冲突回滚测试；ByRef、Static 生命周期、完整错误恢复和调用栈诊断仍待实现）
 **验收：** 控制流和错误处理覆盖正常、异常及嵌套场景。
 
 ### P5 — 类、对象与 VBA 对象语义
@@ -185,3 +185,9 @@
 - [ ] 实现 ByRef 引用传递与回写、Optional/默认值、ParamArray、命名参数和遗漏参数。
 - [ ] 支持无括号 Sub 调用、Property Get/Let/Set 调用和过程级静态变量。
 - **验收边界：** 当前仅为过程调用首版，不宣称完整 VBA 参数和过程调用兼容。
+
+
+### 2026-11-30 — P4-06 注册原子性与格式门禁
+- 将过程注册改为预检/提交两阶段，模块中任一声明冲突时不写入任何新过程。
+- 新增重复过程及已有过程冲突的原子性测试。
+- CI 曾因 `context.go` 中 Resume handler 的多余缩进失败；已依据 Actions 日志修复，并移除临时诊断命令。
