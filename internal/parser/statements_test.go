@@ -168,3 +168,25 @@ func TestReDimAndEraseParserRejectInvalidTargets(t *testing.T) {
 		})
 	}
 }
+
+
+func TestParseResumeModes(t *testing.T) {
+	for _, tc := range []struct {
+		source string
+		mode ast.ResumeMode
+		label string
+	}{
+		{source: "Resume", mode: ast.ResumeCurrent},
+		{source: "Resume Next", mode: ast.ResumeNextStatement},
+		{source: "Resume Retry", mode: ast.ResumeLabel, label: "Retry"},
+	} {
+		statements := parseStatements(t, tc.source)
+		if len(statements) != 1 {
+			t.Fatalf("%q: got %d statements", tc.source, len(statements))
+		}
+		got, ok := statements[0].(*ast.ResumeStatement)
+		if !ok || got.Mode != tc.mode || got.Label != tc.label {
+			t.Fatalf("%q: got %#v, want mode=%d label=%q", tc.source, statements[0], tc.mode, tc.label)
+		}
+	}
+}
