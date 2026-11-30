@@ -698,6 +698,35 @@ func (o *classInstance) writeArrayField(name string, indices []int64, value runt
 	return cell.assignValue(arrayValue, ast.LetAssignment)
 }
 
+// invokePropertyGetDefault handles VBA's indexed default-member syntax on an
+// object-valued Property Get. For example, parent.Child(1) first evaluates a
+// zero-argument Property Get Child, then dispatches the original arguments to
+// the returned class instance's default member. A Property Get with declared
+// index parameters remains an ordinary indexed property and is not rewritten.
+func (o *classInstance) invokePropertyGetDefault(name string, call *ast.CallExpression, caller *EvaluationContext) (runtime.Variant, bool, error) {
+	if o == nil || call == nil || caller == nil || len(call.Arguments) == 0 {
+		return runtime.Variant{}, false, nil
+	}
+	getter := o.findProcedure(name, ast.PropertyGetProcedure)
+	if getter == nil || len(getter.Parameters) != 0 {
+		return runtime.Variant{}, false, nil
+	}
+	value, err := o.ReadMember(name)
+	if err != nil {
+		return runtime.Variant{}, true, err
+	}
+	object, err := value.Object()
+	if err != nil {
+		return runtime.Variant{}, false, nil
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		return runtime.Variant{}, false, nil
+	}
+	delegated, err := instance.invokeDefault(call, caller)
+	return delegated, true, err
+}
+
 func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller *EvaluationContext) (runtime.Variant, error) {
 	if call == nil || caller == nil {
 		return runtime.Variant{}, ErrUnsupportedArgument
