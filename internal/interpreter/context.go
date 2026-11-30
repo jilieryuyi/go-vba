@@ -14,7 +14,7 @@ var ErrUnsupportedStatement = errors.New("unsupported VBA statement")
 // EvaluationContext owns the module options and the active procedure
 // environment for one execution. It deliberately has no Office dependencies.
 type EvaluationContext struct {
-	Options semantic.ModuleOptions
+	Options   semantic.ModuleOptions
 	Variables *Environment
 }
 

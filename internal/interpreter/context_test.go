@@ -18,8 +18,8 @@ func identifier(name string) *ast.IdentifierExpression {
 func assignment(name, source string, kind ast.AssignmentKind) *ast.AssignmentStatement {
 	return &ast.AssignmentStatement{
 		Target: identifier(name),
-		Value: parseExpressionForContext(source),
-		Kind: kind,
+		Value:  parseExpressionForContext(source),
+		Kind:   kind,
 	}
 }
 
@@ -35,7 +35,7 @@ func parseExpressionForContext(source string) ast.Expression {
 	return expression
 }
 
-func TestEnvironmentUsesCaseInsensitiveNamesAndCopiesValues(t *testing.T) {
+func TestEnvironmentUsesCaseInsensitiveNames(t *testing.T) {
 	env := NewEnvironment()
 	if err := env.Declare("Total", runtime.Long(4), false); err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestEvaluationContextOptionExplicitControlsImplicitVariables(t *testing.T) 
 	}
 }
 
-func TestEvaluationContextExecutesNestedBlocksAndPropagatesErrors(t *testing.T) {
+func TestEvaluationContextExecutesNestedBlocks(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	block := &ast.BlockStatement{Statements: []ast.Statement{
 		assignment("x", "5", ast.LetAssignment),

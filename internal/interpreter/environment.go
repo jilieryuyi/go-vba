@@ -10,10 +10,10 @@ import (
 )
 
 var (
-	ErrDuplicateVariable = errors.New("VBA variable already declared")
-	ErrUnknownVariable = errors.New("unknown VBA variable")
+	ErrDuplicateVariable  = errors.New("VBA variable already declared")
+	ErrUnknownVariable    = errors.New("unknown VBA variable")
 	ErrConstantAssignment = errors.New("cannot assign to VBA constant")
-	ErrInvalidAssignment = errors.New("invalid VBA assignment kind or target")
+	ErrInvalidAssignment  = errors.New("invalid VBA assignment kind or target")
 )
 
 // Environment stores procedure-local values. Names follow VBA's
@@ -23,8 +23,8 @@ type Environment struct {
 }
 
 type variable struct {
-	name string
-	value runtime.Variant
+	name     string
+	value    runtime.Variant
 	constant bool
 }
 
