@@ -1287,3 +1287,10 @@
 
 - 新增 Property Set 执行级测试，覆盖 `Set item.Item = child` 使用 Optional 索引默认值，以及 `Set item.Item(8) = child` 使用显式索引值；同时验证对象值始终绑定到最后一个 Property Set 参数。
 - 首次测试提交因 gofmt 检查未通过（仅测试文件格式问题），格式修正提交 `7aa5ae4b1c11c818d7fb3457ee0138c51ad9515b` 对应 GitHub Actions run `46523112255`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+### P4-14 — Property Set 索引参数绑定路径统一（2026-12-01）
+
+- 修正 `SetMemberWithArguments`：索引型 `Property Set` 与普通/索引 `Property Let`、普通 `Property Set` 一样统一经过 `invokePropertySetter`。
+- 保证最后一个形参始终绑定对象赋值值，前置 Optional 索引参数按默认表达式或 Missing 规则绑定；缺失必需索引参数与超量参数继续映射 VBA 449/450。
+- 该改动消除索引 Property Set 入口绕过专用绑定器的实现分叉；调用方 ByRef 索引参数写回、命名索引参数及 ParamArray 仍是后续工作。
+- 验收：以 GitHub Actions 对该提交执行 gofmt、`go test ./...`、`go vet ./...`；结果待 CI 回报。
