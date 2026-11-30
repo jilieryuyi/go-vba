@@ -21,6 +21,8 @@ type RuntimeError struct {
 	Number      int
 	Description string
 	Source      string
+	HelpFile    string
+	HelpContext int
 	Cause       error
 }
 
