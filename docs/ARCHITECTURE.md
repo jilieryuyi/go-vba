@@ -219,4 +219,7 @@ Class Module 由宿主加载器解析后，通过 EvaluationContext.RegisterClas
 
 Property Get 在无参数成员读取时执行，并将过程名作为返回变量；Property Let 由普通成员赋值触发；Property Set 由 Set 赋值触发。类内过程执行时临时安装实例字段环境和类成员过程视图，过程帧仍使用既有调用帧机制。Property Get/Let/Set 同名访问器允许共存，但同一访问器类别重复注册会报错。
 
-当前限制：类模块需显式注册；字段数组、WithEvents、Initialize/Terminate 生命周期事件、默认成员、索引 Property Let/Set、完整访问修饰符、Optional 默认表达式和类成员完整 ByRef 语义尚未实现。类实例通过所属 EvaluationContext 执行成员过程，因此同一 EvaluationContext 不支持并发执行；并发执行需每个执行流使用独立上下文或后续引入显式执行状态隔离。
+当前限制：类模块需显式注册；字段数组、WithEvents、Initialize/Terminate 生命周期事件、默认成员、完整访问修饰符、Optional 默认表达式和类成员完整 ByRef 语义尚未实现。索引 Property Get/Let/Set 已有初始执行路径，但暂不支持命名索引参数、缺省索引参数及多态重载解析。类实例通过所属 EvaluationContext 执行成员过程，因此同一 EvaluationContext 不支持并发执行；并发执行需每个执行流使用独立上下文或后续引入显式执行状态隔离。
+
+
+索引属性写入通过 IndexedMemberLetWriter / IndexedMemberSetWriter 能力接口接入。解释器对 `obj.Item(index) = value` 先求值接收对象和索引实参，再将赋值 RHS 作为访问器最后一个参数传递；类实例据此执行对应 Property Let/Set。该能力与普通成员写入接口分离，宿主对象可按需实现。
