@@ -57,13 +57,13 @@ type moduleRuntime struct {
 }
 
 type EvaluationContext struct {
-	Options          semantic.ModuleOptions
-	Variables        *Environment
-	resumeNext       bool
-	errorLabel       string
-	handlerActive    bool
-	resumeIndex      int
-	executeDepth     int
+	Options             semantic.ModuleOptions
+	Variables           *Environment
+	resumeNext          bool
+	errorLabel          string
+	handlerActive       bool
+	resumeIndex         int
+	executeDepth        int
 	procedures          map[string]*ast.ProcedureDeclaration
 	procedureModules    map[string]*moduleRuntime
 	ambiguousProcedures map[string]bool
@@ -79,9 +79,9 @@ type EvaluationContext struct {
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 	variables := NewEnvironment()
 	return &EvaluationContext{
-		Options:          options,
-		Variables:        variables,
-		rootVariables:    variables,
+		Options:             options,
+		Variables:           variables,
+		rootVariables:       variables,
 		procedures:          make(map[string]*ast.ProcedureDeclaration),
 		procedureModules:    make(map[string]*moduleRuntime),
 		ambiguousProcedures: make(map[string]bool),
