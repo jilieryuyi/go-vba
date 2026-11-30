@@ -338,3 +338,10 @@
 - [x] Execute 统一分派先映射原始错误，再附加 RuntimeError 源位置和调用栈。
 - [x] Err 状态与 Execute 返回错误共用统一映射。
 - [x] Go 1.23 CI：gofmt 检查、go test ./...、go vet ./... 全部通过（run 46519736221，commit 30b6c3d）。
+
+
+### P4-13 最终验收
+- [x] 补齐五个 Runtime sentinel 定义。
+- [x] Execute 统一分派先映射原始错误，再附加 RuntimeError 源位置和调用栈。
+- [x] Err 状态与 Execute 返回错误共用统一映射。
+- [x] Go 1.23 CI：gofmt 检查、go test ./...、go vet ./... 全部通过（run 46519736221，commit 30b6c3d）。
