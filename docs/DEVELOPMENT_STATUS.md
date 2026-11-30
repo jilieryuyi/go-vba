@@ -640,3 +640,15 @@
 - 实现说明：内部仍以 `big.Rat` 保存归一化后的有限十进制值，目的是精确表达和便于运算；并非原生 96-bit payload。浮点输入按其精确二进制有理数进行量化，需后续与 Microsoft VBA 做差分确认。
 - 验证：代码及测试最终提交 `26414dc7c5e4e66f956685d42c6439ed3fd32355` 对应 Actions run `46340848642` 已通过 gofmt、`go test ./...`、`go vet ./...`；尚未宣称与 VBA 所有 Decimal 舍入边界完全一致。
 - 下一步：完成 Decimal 运算测试后，进入 Variant 算术/比较运算原语与 Null/Error 传播。
+
+
+### 2026-11-30 — P3-05 Variant 运算原语首批实现
+
+- 新增 `internal/runtime/operators.go`：提供 `Add`、`Sub`、`Mul`、`Div`、`IDiv`、`Mod`、`Power`、`Concat` 独立运算入口。
+- 数值运算复用精确有理数读取；Decimal 参与运算时仍经 Decimal 构造约束；Currency 与 Currency 的结果在可表示时保留 Currency；其他基础算术结果暂以 Double 表示。
+- `/` 和 `Power` 返回 Double；`IDiv`/`Mod` 使用当前中点舍入原语将操作数转换为整数；除零映射错误 11。
+- 特殊值首批规则：Null 传播为 Null；Error 原样传播并保留错误码；Nothing 产生错误 91；Concat 通过 CStr 转换，Empty 按空字符串参与。
+- 新增 `internal/runtime/operators_test.go`，覆盖基础算术、整数除法、取模、除零、Null/Error/Nothing、Concat、Decimal 子类型保留。
+- 限制：尚未实现 VBA 完整 subtype promotion matrix、`+` 的字符串/日期歧义规则、完整 Decimal/Currency 运算边界、幂运算所有边界、比较运算及解析器求值器接入；当前行为属于明确的首版子集。
+- CI：代码与测试最终提交对应 Actions run 需以本条之后的最新状态为准；此前失败均为 gofmt 检查发现新文件格式问题，已修正并重新触发。
+- 下一步：实现比较运算及 Null 比较语义，随后抽取统一 BinaryOperator dispatcher 供 evaluator 调用。
