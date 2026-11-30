@@ -30,8 +30,8 @@ func TestLogicalIntegerBitwise(t *testing.T) {
 		op   LogicalOperator
 		want int64
 	}{
-		{LogicalAnd, 0x0c}, {LogicalOr, 0x3c}, {LogicalXor, 0x30},
-		{LogicalEqv, ^int64(0x30)}, {LogicalImp, ^int64(0x0c) | 0x30},
+		{LogicalAnd, 0x0c}, {LogicalOr, 0x3f}, {LogicalXor, 0x33},
+		{LogicalEqv, ^int64(0x33)}, {LogicalImp, ^int64(0x3c) | 0x0f},
 	}
 	for _, tc := range cases {
 		got, err := LogicalBinary(tc.op, Long(0x3c), Long(0x0f))
