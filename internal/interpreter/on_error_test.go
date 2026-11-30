@@ -406,3 +406,39 @@ func TestProcedureDepthMapsToErrNumber28DuringExecution(t *testing.T) {
 		t.Fatalf("Err.Number = %d, want 28", got)
 	}
 }
+
+func TestOnErrorResumeNextRecordsPropertyLetNotDefinedAs451(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "ReadOnlyForResumeNext",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Value",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body:       parseStatementsForContext("Value = 10"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New ReadOnlyForResumeNext"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\nitem.Value = 20")); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := value.Int64(); number != 451 {
+		t.Fatalf("Err.Number = %d, want 451", number)
+	}
+}
