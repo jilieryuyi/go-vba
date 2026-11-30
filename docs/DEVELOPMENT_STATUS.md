@@ -1090,4 +1090,10 @@
 - Err.Raise 扩展为最多五个位置参数，支持 HelpFile 和 HelpContext；runtime.RuntimeError 新增对应元数据字段。
 - Err.Clear 现在清除 HelpFile/HelpContext，并保留 LastDllError 的只读占位值。
 - 新增帮助属性读写、Raise 传递、Clear 清理及 LastDllError 不可写测试。
-- CI：本次代码和测试已提交，GitHub Actions 正在执行；最终结果待核验。
+- CI：最终代码/测试提交 `9b5cbe0605a35fb981048974a66733ec07b6f3a3` 的 GitHub Actions run `46437133974` 已完成 gofmt、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### CI 验证补充 — Err 帮助属性扩展
+- 最终代码/测试提交：`9b5cbe0605a35fb981048974a66733ec07b6f3a3`。
+- GitHub Actions run `46437133974`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 之前的中间提交曾因格式检查失败，已按 gofmt 修正；重复 fmt import 也已清理。最终提交的三个检查全部成功。
