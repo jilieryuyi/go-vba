@@ -15,10 +15,10 @@ func TestObjectIsIdentity(t *testing.T) {
 	other := &identityTestObject{value: 1}
 
 	tests := []struct {
-		name string
-		left Variant
+		name  string
+		left  Variant
 		right Variant
-		want bool
+		want  bool
 	}{
 		{"same reference", ObjectValue(first), ObjectValue(alias), true},
 		{"different references with equal contents", ObjectValue(first), ObjectValue(other), false},
