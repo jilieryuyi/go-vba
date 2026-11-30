@@ -1,0 +1,88 @@
+package semantic
+
+import (
+	"errors"
+	"sort"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+)
+
+var ErrNilProjectScopes = errors.New("project scopes are nil")
+
+// ProjectExportView contains declarations that another VBA project may import.
+// It is deliberately separate from local scopes: Option Private Module changes
+// cross-project visibility without changing visibility inside the owning project.
+type ProjectExportView struct {
+	ProjectName string
+	Symbols     map[string][]*Symbol
+}
+
+// BuildProjectExportView creates the externally visible symbol set for a
+// loaded project. Only standard-module declarations with Public/Global
+// effective access are exported; class members require an object instance.
+// Modules marked Option Private Module contribute no exported symbols.
+func BuildProjectExportView(model *project.Project, scopes *ProjectScopes) (*ProjectExportView, error) {
+	if model == nil {
+		return nil, ErrNilProject
+	}
+	if scopes == nil {
+		return nil, ErrNilProjectScopes
+	}
+
+	view := &ProjectExportView{
+		ProjectName: model.Name,
+		Symbols:     make(map[string][]*Symbol),
+	}
+	for _, module := range model.Modules {
+		if module == nil || module.Syntax == nil || module.Kind != ast.StandardModule {
+			continue
+		}
+		options, _ := AnalyzeModuleOptions(module.Syntax)
+		if options.PrivateModule {
+			continue
+		}
+		moduleScope, ok := scopes.ModuleScope(module.Name)
+		if !ok || moduleScope.Kind != ModuleScope {
+			continue
+		}
+		for _, symbol := range moduleScope.LocalSymbols() {
+			if !isProjectExport(symbol) {
+				continue
+			}
+			key := normalizeName(symbol.Name)
+			view.Symbols[key] = append(view.Symbols[key], symbol)
+		}
+	}
+	for key := range view.Symbols {
+		sort.SliceStable(view.Symbols[key], func(i, j int) bool {
+			left, right := view.Symbols[key][i], view.Symbols[key][j]
+			if normalizeName(left.ModuleName) != normalizeName(right.ModuleName) {
+				return normalizeName(left.ModuleName) < normalizeName(right.ModuleName)
+			}
+			return left.Name < right.Name
+		})
+	}
+	return view, nil
+}
+
+// Lookup returns all exported declarations with the requested VBA identifier.
+func (v *ProjectExportView) Lookup(name string) []*Symbol {
+	if v == nil {
+		return nil
+	}
+	return append([]*Symbol(nil), v.Symbols[normalizeName(name)]...)
+}
+
+func isProjectExport(symbol *Symbol) bool {
+	if symbol == nil || (symbol.Access != ast.PublicAccess && symbol.Access != ast.GlobalAccess) {
+		return false
+	}
+	switch symbol.Kind {
+	case ProcedureSymbol, VariableSymbol, ConstantSymbol, EnumSymbol,
+		EnumMemberSymbol, UserTypeSymbol, EventSymbol, ExternalProcedureSymbol:
+		return true
+	default:
+		return false
+	}
+}
