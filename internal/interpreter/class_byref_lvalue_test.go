@@ -84,7 +84,11 @@ func TestClassByRefWritesBackToPropertyAndArrayElement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if number, _ := elements[0].Int64(); number != 11 {
+	converted, err := runtime.Convert(elements[0], runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := converted.Int64(); number != 11 {
 		t.Fatalf("ByRef array element write-back = %v, want 11", elements[0])
 	}
 }
