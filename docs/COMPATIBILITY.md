@@ -92,3 +92,10 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 当前 `internal/runtime/date.go` 实现 OA serial 与 `Date` 之间的确定性转换，并由单元测试覆盖 epoch、正负小数日、毫秒精度、范围和 civil-time 时区处理。`CDate` 支持数值 OA serial、Empty 和明确 ISO 日期/日期时间文本；地区歧义文本被拒绝。负数序列按整数日偏移与绝对小数日分开解释；因此 -0.5 与 +0.5 可映射到同一 civil Date，反向转换采用规范化表示。
 
 这属于 Go 内部实现行为测试，不代表已在 Microsoft VBA 环境完成差分验证。Locale-aware 日期解析、Date 字符串格式化、日期运算及全部 OA 边界兼容仍未验证；L2 整体状态不因此改变。
+
+
+## 11. Decimal 数值范围初始实现
+
+`Decimal` 构造和 `CDec` 目前统一应用 96-bit 最大系数 `79228162514264337593543950335` 与最大 scale 28 的约束。量化使用精确有理数和 midpoint-to-even；当系数无法容纳时降低 scale，scale=0 仍溢出则映射为 VBA 错误 6。自动化测试覆盖正负边界、超界、scale 28/29 和舍入中点。
+
+当前实现仍以 `big.Rat` 存储归一化后的十进制值，且浮点输入以精确二进制有理数作为量化源。该策略及 scale 自动降低规则尚未通过 Microsoft VBA 参考环境进行差分验证，因此状态为“部分兼容（内部边界测试）”，不代表完整 CDec/Decimal 运算兼容。
