@@ -61,16 +61,19 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		var declarationBindings []IdentifierBinding
 		for _, declaration := range module.Syntax.Declarations {
 			declarationBindings = append(declarationBindings, resolveDeclarationExpressions(declaration, moduleScope)...)
+			result.Diagnostics = append(result.Diagnostics, DiagnoseDeclarationTypes(module.Name, declaration, scopes)...)
 			if procedure, ok := declaration.(*ast.ProcedureDeclaration); ok && procedure != nil {
 				if procedureScope, found := scopes.ProcedureScope(procedure); found {
 					bindings := ResolveStatements(procedure.Body, procedureScope)
 					result.Diagnostics = append(result.Diagnostics, DiagnoseUndeclaredIdentifiersWithReferences(bindings, options, references)...)
 					result.Diagnostics = append(result.Diagnostics, DiagnoseProjectReferenceStatements(procedure.Body, procedureScope, references)...)
 					result.Diagnostics = append(result.Diagnostics, diagnoseLocalDeclarationExpressions(procedure.Body, procedureScope, options)...)
+					result.Diagnostics = append(result.Diagnostics, DiagnoseLocalDeclarationTypes(module.Name, procedure.Body, scopes)...)
 				}
 			}
 		}
 		declarationBindings = append(declarationBindings, ResolveStatements(module.Syntax.Body, moduleScope)...)
+		result.Diagnostics = append(result.Diagnostics, DiagnoseLocalDeclarationTypes(module.Name, module.Syntax.Body, scopes)...)
 		result.Diagnostics = append(result.Diagnostics, DiagnoseUndeclaredIdentifiersWithReferences(declarationBindings, options, references)...)
 		result.Diagnostics = append(result.Diagnostics, DiagnoseProjectReferenceStatements(module.Syntax.Body, moduleScope, references)...)
 	}
