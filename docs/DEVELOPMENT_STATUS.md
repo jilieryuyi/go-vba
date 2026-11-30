@@ -1080,6 +1080,6 @@
 
 
 ### CI 验证补充 — P4-05 Err 对象首版
-- 最终代码/测试提交：`2b19ef8f45b00ae6d0d6a152a7e3c5758b78c569`。
-- GitHub Actions run `46435716598`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 最终代码/测试提交：`566045ba9dd6de2b5f9f66dbec21caf8b9b6600f`。
+- GitHub Actions run `46435901064`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
 - 回归覆盖 Err.Raise 三字段传递、Err.Number/Description/Source 写入、Err.Clear 清理、不同 EvaluationContext 隔离，以及不带括号的 `Err.Clear` 语句调用。
