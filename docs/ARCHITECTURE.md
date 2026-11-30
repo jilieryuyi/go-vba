@@ -348,4 +348,6 @@ findVisibleVariable 将 Public/Global 模块成员的无限定查找集中在 In
 
 存储归属由过程声明决定：标准模块过程的 Static Environment 保存在对应 moduleRuntime，并按规范化过程名索引；Class Module 实例方法的 Static Environment 保存在该 classInstance，并按过程名索引；未绑定模块的宿主过程以 EvaluationContext 和过程声明指针为生命周期边界。不同模块/类实例的同名过程不会共享 Static 数据。`ReleaseObject` 在执行完 Class_Terminate 后清空该实例的 Static Environment。调用进入和退出时，EvaluationContext 保存/恢复当前 Static Environment 与 Static Procedure 标志，确保递归和嵌套调用采用正确的持久存储。
 
+标准模块可通过 `EvaluationContext.ResetModuleStaticLocals(moduleName)` 显式丢弃该模块所有过程的 Static 局部环境。下一次调用会惰性创建新的存储；该操作不重置模块级变量，也不影响其他模块或类实例的 Static 状态。此 API 是模块过程存储的窄范围重置原语，不等同于 VBA IDE 的完整 Project Reset 行为。
+
 该实现覆盖 VBA Static 变量与 Static Sub/Function 的基础存储生命周期。尚未实现模块 Reset 后重置 Static 的显式 API、`Static x As New Class` 首次引用自动实例化、全部 UDT/固定长度字符串初始化规则、完整 Static Property Let/Set accessor 行为和宿主执行会话销毁策略。Microsoft Learn 对应参考：[Static statement (VBA)](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/static-statement) 与 [Understanding the lifetime of variables (VBA)](https://learn.microsoft.com/en-us/office/vba/language/concepts/getting-started/understanding-the-lifetime-of-variables)。
