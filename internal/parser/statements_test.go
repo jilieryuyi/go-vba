@@ -173,8 +173,8 @@ func TestReDimAndEraseParserRejectInvalidTargets(t *testing.T) {
 func TestParseResumeModes(t *testing.T) {
 	for _, tc := range []struct {
 		source string
-		mode ast.ResumeMode
-		label string
+		mode   ast.ResumeMode
+		label  string
 	}{
 		{source: "Resume", mode: ast.ResumeCurrent},
 		{source: "Resume Next", mode: ast.ResumeNextStatement},
