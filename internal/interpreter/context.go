@@ -18,7 +18,7 @@ var (
 	ErrDuplicateProcedure   = errors.New("VBA procedure already registered")
 	ErrUnknownProcedure     = errors.New("unknown VBA procedure")
 	ErrProcedureDepth       = errors.New("VBA procedure call depth exceeded")
-	ErrUnsupportedArgument = errors.New("unsupported VBA procedure argument")
+	ErrUnsupportedArgument  = errors.New("unsupported VBA procedure argument")
 )
 
 type controlFlowSignal struct {
@@ -208,6 +208,8 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 	if c == nil || module == nil {
 		return ErrUnknownProcedure
 	}
+
+	pending := make(map[string]*ast.ProcedureDeclaration)
 	for _, declaration := range module.Declarations {
 		procedure, ok := declaration.(*ast.ProcedureDeclaration)
 		if !ok || procedure == nil {
@@ -216,6 +218,7 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		if procedure.Kind != ast.SubProcedure && procedure.Kind != ast.FunctionProcedure {
 			continue
 		}
+
 		key := normalizeIdentifier(procedure.Name)
 		if key == "" {
 			return fmt.Errorf("%w: empty procedure name", ErrUnknownProcedure)
@@ -223,6 +226,13 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		if _, exists := c.procedures[key]; exists {
 			return fmt.Errorf("%w: %s", ErrDuplicateProcedure, procedure.Name)
 		}
+		if _, exists := pending[key]; exists {
+			return fmt.Errorf("%w: %s", ErrDuplicateProcedure, procedure.Name)
+		}
+		pending[key] = procedure
+	}
+
+	for key, procedure := range pending {
 		c.procedures[key] = procedure
 	}
 	return nil
