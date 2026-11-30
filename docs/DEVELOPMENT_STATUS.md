@@ -910,4 +910,4 @@
 - Runtime 新增 IndexedMemberLetWriter / IndexedMemberSetWriter；Interpreter 将 `obj.Item(index) = value` 的索引实参与赋值 RHS 合并，交给类实例访问器执行。
 - classInstance 将 Property Let/Set 的索引参数按声明顺序绑定，最后一个参数接收 RHS；Property Get 的索引读取复用 MemberInvoker。
 - 新增 indexed_property_test.go，覆盖 `New`、`Property Get Item(index)`、`Property Let Item(index, value)` 的完整往返。
-- CI：索引属性最终代码提交 722942e 对应 run 46391883092，结果待确认；中间提交曾暴露赋值分支插入位置错误及格式问题，已修复后重新运行。
+- CI：索引属性最终代码提交 722942e 对应 run 46391883092，gofmt、go test ./...、go vet ./... 全部通过；中间提交曾暴露赋值分支插入位置错误及格式问题，已修复后通过完整 CI。
