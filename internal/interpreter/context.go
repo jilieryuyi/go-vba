@@ -285,6 +285,9 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 		if err != nil {
 			return runtime.Variant{}, fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
 		}
+		if instance, ok := object.(*classInstance); ok {
+			return instance.invokeCall(member.Name, call, c)
+		}
 		invoker, ok := object.(runtime.MemberInvoker)
 		if !ok {
 			return runtime.Variant{}, fmt.Errorf("%w: host object cannot invoke member %s", ErrUnsupportedMember, member.Name)
