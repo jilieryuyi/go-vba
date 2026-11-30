@@ -179,7 +179,7 @@ func TestNamedConversionEntryPoints(t *testing.T) {
 func TestMapErrorClassifiesCommonVBARuntimeFailures(t *testing.T) {
 	cases := []struct {
 		name string
-		err error
+		err  error
 		want int
 	}{
 		{"division", ErrDivisionByZero, ErrNumberDivisionByZero},
