@@ -822,3 +822,10 @@
 - 测试：扩展 `procedure_test.go`，覆盖模块内大小写不敏感重复过程检测、与既有注册冲突时的原子性。
 - CI 诊断：通过 Actions job 日志确认此前失败仅发生在 `gofmt -l .`，定位到 Resume handler 的多余缩进；此前 `go test ./...` 与 `go vet ./...` 未运行。
 - 当前验证：修复已提交；最新 CI run 需要以 Actions 最终结果为准，不能将待运行状态记为通过。
+
+
+### 2026-11-30 — P4-06 嵌套过程调用与数值断言校正
+- 表达式求值器新增上下文调用回调：递归表达式树中的 `CallExpression` 现在会交由当前 `EvaluationContext` 分派，支持如 `n * Factorial(n - 1)` 的嵌套/递归 Function 调用。
+- CI 已验证递归 Function 的嵌套调用错误消失。
+- 修正 For Each 与过程调用测试的数值读取断言：运行时加法按 VBA 数值提升规则返回 Double，原测试忽略 `Int64()` 的转换错误并将零值误判为执行失败；改用 `Float64()` 读取数值结果。该修改修正测试断言，不改变运行时算术行为。
+- 最近提交触发的 Actions run 尚在执行；待完整确认 `go test ./...` 与 `go vet ./...` 后更新验证状态。
