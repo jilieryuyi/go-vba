@@ -638,5 +638,5 @@
 - 使用精确有理数乘以 10^scale，再执行 midpoint-to-even 舍入；优先保留更高 scale，若 96-bit 系数无法容纳则逐级降低 scale；scale=0 仍无法容纳时返回 VBA Overflow 6。
 - 新增测试覆盖正负 96-bit 边界、超界溢出、scale 28、scale 29 舍入中点、正负 ties-to-even、较大整数自动降低 scale，以及 CDec 路径。
 - 实现说明：内部仍以 `big.Rat` 保存归一化后的有限十进制值，目的是精确表达和便于运算；并非原生 96-bit payload。浮点输入按其精确二进制有理数进行量化，需后续与 Microsoft VBA 做差分确认。
-- 验证状态：本轮 CI 需以最新代码提交对应的 Actions 结果为准；尚未宣称与 VBA 所有 Decimal 舍入边界完全一致。
+- 验证：代码及测试最终提交 `26414dc7c5e4e66f956685d42c6439ed3fd32355` 对应 Actions run `46340848642` 已通过 gofmt、`go test ./...`、`go vet ./...`；尚未宣称与 VBA 所有 Decimal 舍入边界完全一致。
 - 下一步：完成 Decimal 运算测试后，进入 Variant 算术/比较运算原语与 Null/Error 传播。
