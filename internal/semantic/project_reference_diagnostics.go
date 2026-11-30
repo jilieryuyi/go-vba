@@ -16,7 +16,7 @@ func DiagnoseProjectReferenceStatements(statements []ast.Statement, scope *Scope
 		return nil
 	}
 	var diagnostics []source.Diagnostic
-	addExpression := func(expression ast.Expression) {}
+	var addExpression func(ast.Expression)
 	var visitExpression func(ast.Expression)
 	visitExpression = func(expression ast.Expression) {
 		if expression == nil {
@@ -24,7 +24,11 @@ func DiagnoseProjectReferenceStatements(statements []ast.Statement, scope *Scope
 		}
 		if member, ok := expression.(*ast.MemberExpression); ok {
 			if alias, parts, ok := projectReferenceMemberPath(member); ok && len(parts) == 2 {
-				symbol, found := scope.Lookup(alias)
+				var symbol *Symbol
+				var found bool
+				if scope != nil {
+					symbol, found = scope.Lookup(alias)
+				}
 				if found && symbol.Kind == ProjectReferenceSymbol {
 					_, err := resolver.ResolveQualified(alias, parts[0], parts[1])
 					if err != nil {
@@ -112,6 +116,18 @@ func DiagnoseProjectReferenceStatements(statements []ast.Statement, scope *Scope
 				for _, argument := range node.Arguments {
 					if argument != nil {
 						addExpression(argument.Value)
+					}
+				}
+			case *ast.ReDimStatement:
+				for _, target := range node.Targets {
+					if target == nil {
+						continue
+					}
+					for _, bound := range target.Dimensions {
+						if bound != nil {
+							addExpression(bound.Lower)
+							addExpression(bound.Upper)
+						}
 					}
 				}
 			case *ast.BlockStatement:
