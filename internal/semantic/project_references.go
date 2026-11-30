@@ -18,9 +18,9 @@ var (
 // references declared by one project. Reference slice order is significant:
 // the first reference that exports an unqualified name has precedence.
 type ProjectReferenceResolver struct {
-	owner	*project.Project
-	views	[]*ProjectExportView
-	aliases	map[string]*ProjectExportView
+	owner   *project.Project
+	views   []*ProjectExportView
+	aliases map[string]*ProjectExportView
 }
 
 // BuildProjectReferenceResolver resolves only loaded project references.
