@@ -14,18 +14,24 @@ type ErrorDefinition struct {
 
 // VBAErrorCatalog is the canonical set of common VBA runtime errors.
 var VBAErrorCatalog = map[int]ErrorDefinition{
+	3:   {Number: 3, Name: "ReturnWithoutGoSub", Description: "Return without GoSub"},
 	5:   {Number: 5, Name: "ApplicationDefined", Description: "Application-defined or object-defined error"},
 	6:   {Number: 6, Name: "Overflow", Description: "Overflow"},
+	7:   {Number: 7, Name: "OutOfMemory", Description: "Out of memory"},
 	9:   {Number: 9, Name: "SubscriptOutOfRange", Description: "Subscript out of range"},
 	11:  {Number: 11, Name: "DivisionByZero", Description: "Division by zero"},
 	13:  {Number: 13, Name: "TypeMismatch", Description: "Type mismatch"},
+	28:  {Number: 28, Name: "OutOfStackSpace", Description: "Out of stack space"},
+	35:  {Number: 35, Name: "SubOrFunctionNotDefined", Description: "Sub or Function not defined"},
 	91:  {Number: 91, Name: "ObjectNotSet", Description: "Object variable or With block variable not set"},
+	92:  {Number: 92, Name: "ForLoopNotInitialized", Description: "For loop not initialized"},
 	94:  {Number: 94, Name: "InvalidUseOfNull", Description: "Invalid use of Null"},
 	424: {Number: 424, Name: "ObjectRequired", Description: "Object required"},
 	438: {Number: 438, Name: "ObjectDoesNotSupportMember", Description: "Object doesn't support this property or method"},
 	448: {Number: 448, Name: "NamedArgumentNotFound", Description: "Named argument not found"},
 	449: {Number: 449, Name: "ArgumentNotOptional", Description: "Argument not optional"},
 	450: {Number: 450, Name: "WrongNumberOfArguments", Description: "Wrong number of arguments or invalid property assignment"},
+	451: {Number: 451, Name: "PropertyLetNotDefined", Description: "Property let procedure not defined and property get procedure did not return an object"},
 }
 
 // HostError is the stable boundary contract for errors raised by an embedding
@@ -146,6 +152,16 @@ func classifyError(err error) int {
 	switch {
 	case err == nil:
 		return ErrNumberApplicationDefined
+	case errors.Is(err, ErrReturnWithoutGoSub):
+		return 3
+	case errors.Is(err, ErrOutOfStackSpace):
+		return 28
+	case errors.Is(err, ErrSubFunctionNotDefined):
+		return 35
+	case errors.Is(err, ErrForLoopNotInitialized):
+		return 92
+	case errors.Is(err, ErrPropertyLetNotDefined):
+		return 451
 	case errors.Is(err, ErrArrayNotAllocated), errors.Is(err, ErrArraySubscriptOutOfRange), errors.Is(err, ErrArrayDimensionMismatch):
 		return ErrNumberSubscriptOutOfRange
 	case errors.Is(err, ErrDivisionByZero):
