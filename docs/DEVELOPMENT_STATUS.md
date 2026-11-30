@@ -1169,3 +1169,14 @@
 - 代码提交：`d92a2945132dc4c21b614a74a80f100b1cc556fd`、`501b7062b63cdd4328cae83118517afdaa8eb304`、`0ab6828d790f278b30bdb4320e4ac6b94f2d739f`。
 - CI：run `46513398425` 正在执行；在完成前不记录为通过。
 - 未完成：数组类型错误、LBound/UBound 对未分配数组的具体语义、ReDim Preserve 更多非法情形及宿主 SAFEARRAY 映射仍需逐项验证。Property Get/Let/Set 签名与赋值错误也仍在 P4-12 后续范围内。
+
+
+### 2026-12-01 — P4-13 VBA 控制流与过程错误目录扩展
+
+- 交付：扩展 `internal/runtime/errors.go`，增加 Return without GoSub（3）、Out of memory（7）、Out of stack space（28）、Sub or Function not defined（35）、For loop not initialized（92）及 Property Let procedure not defined（451）的标准错误目录定义。
+- 错误分类：新增对应 sentinel cause，并接入 `MapError`，使解释器和宿主适配层可以通过 `errors.Is` 稳定映射这些错误，而不依赖错误文本。
+- 测试：新增 `internal/runtime/errors_control_flow_test.go`，覆盖错误编号、目录定义及描述一致性。
+- 提交：实现 `084e35245d83902b625838673f37c75f7edf812b`；测试 `a816f5dce3da3305c7fd627de3f5243c98b32c1d`。
+- 验证：已推送 GitHub；提交状态查询尚未返回 CI 检查项。当前不宣称 gofmt、`go test ./...` 或 `go vet ./...` 已通过。
+- 边界：本次建立错误目录和分类原语，尚未将所有错误接入具体 Interpreter 产生点；不得据此宣称相应 VBA 错误路径已经完整实现。
+- 下一步：将这些错误原因接入具体控制流/过程执行路径；继续完成 P4-12 数组、属性及事件错误编号映射，并增加真实解释器级回归测试。
