@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -114,5 +115,69 @@ func TestClassModulePropertySetUsesObjectReference(t *testing.T) {
 	}
 	if _, ok := object.(*testHostObject); !ok {
 		t.Fatalf("Child object type = %T, want *testHostObject", object)
+	}
+}
+
+func TestClassPropertyGetOnlyRejectsLetAssignmentWithVBA451(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "ReadOnlyValue",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Value",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body:       parseStatementsForContext("Value = 10"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New ReadOnlyValue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	err = ctx.Execute(parseStatementsForContext("item.Value = 20"))
+	var vbaErr *runtime.RuntimeError
+	if !errors.As(err, &vbaErr) {
+		t.Fatalf("assignment error = %v, want RuntimeError", err)
+	}
+	if vbaErr.Number != 451 {
+		t.Fatalf("error number = %d, want 451: %+v", vbaErr.Number, vbaErr)
+	}
+}
+
+func TestClassPropertyGetOnlyDoesNotMaskMissingMember(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "ReadOnlyValueMissingMember",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Value",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body:       parseStatementsForContext("Value = 10"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New ReadOnlyValueMissingMember"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	err = ctx.Execute(parseStatementsForContext("item.Missing = 20"))
+	if !errors.Is(err, ErrUnknownVariable) {
+		t.Fatalf("missing member error = %v, want ErrUnknownVariable", err)
 	}
 }
