@@ -83,9 +83,9 @@ func TestClassModuleArrayFieldsHaveIndependentInstanceStorage(t *testing.T) {
 				),
 			},
 			&ast.ProcedureDeclaration{
-				Kind:       ast.SubProcedure,
-				Name:       "InitializePublicItems",
-				Body:       parseStatementsForContext("ReDim PublicItems(1 To 2)\nPublicItems(1) = 7"),
+				Kind: ast.SubProcedure,
+				Name: "InitializePublicItems",
+				Body: parseStatementsForContext("ReDim PublicItems(1 To 2)\nPublicItems(1) = 7"),
 			},
 		},
 	}
