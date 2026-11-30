@@ -175,6 +175,6 @@ func TestOnErrorResumeRetriesFailingStatement(t *testing.T) {
 		quotient, _ := ctx.Variables.Get("quotient")
 		d, _ := divisor.Int64()
 		q, _ := quotient.Int64()
-		t.Fatalf("result = %d, want 5 (divisor=%d quotient=%d)", value, d, q)
+		t.Fatalf("result = %d, want 5 (divisor=%d quotient=%d resumeIndex=%d handlerActive=%t)", value, d, q, ctx.resumeIndex, ctx.handlerActive)
 	}
 }
