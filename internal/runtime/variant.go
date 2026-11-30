@@ -37,13 +37,13 @@ const (
 )
 
 var (
-	ErrKindMismatch  = errors.New("VBA Variant subtype mismatch")
-	ErrNotComparable = errors.New("VBA value is not comparable")
-	ErrNilDecimal    = errors.New("Decimal value is nil")
-	ErrArrayNotAllocated = errors.New("VBA array is not allocated")
-	ErrArraySubscriptOutOfRange = errors.New("VBA array subscript is out of range")
-	ErrArrayDimensionMismatch = errors.New("VBA array dimension count mismatch")
-	ErrInvalidArrayPreserve = errors.New("invalid VBA ReDim Preserve operation")
+	ErrKindMismatch              = errors.New("VBA Variant subtype mismatch")
+	ErrNotComparable             = errors.New("VBA value is not comparable")
+	ErrNilDecimal                = errors.New("Decimal value is nil")
+	ErrArrayNotAllocated         = errors.New("VBA array is not allocated")
+	ErrArraySubscriptOutOfRange  = errors.New("VBA array subscript is out of range")
+	ErrArrayDimensionMismatch    = errors.New("VBA array dimension count mismatch")
+	ErrInvalidArrayPreserve      = errors.New("invalid VBA ReDim Preserve operation")
 )
 
 // Object is deliberately opaque to the language runtime. A Host Adapter may
