@@ -336,7 +336,7 @@ func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.
 		_, err := o.invoke(setter, values)
 		return err
 	}
-	if o.findProcedure(name, ast.PropertyGetProcedure) != nil && !o.hasDeclaredField(name) {
+	if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) {
 		return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name)
 	}
 	indices, err := arrayArgumentIndices(arguments)
@@ -368,8 +368,11 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 }
 
 func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []runtime.Variant) (runtime.Variant, error) {
-	if procedure == nil || len(values) > len(procedure.Parameters) {
-		return runtime.Variant{}, fmt.Errorf("%w: invalid arguments for class member", ErrUnsupportedArgument)
+	if procedure == nil {
+		return runtime.Variant{}, fmt.Errorf("%w: invalid class member procedure", ErrUnsupportedArgument)
+	}
+	if len(values) > len(procedure.Parameters) {
+		return runtime.Variant{}, fmt.Errorf("%w: %w: class member %s accepts at most %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(procedure.Parameters), len(values))
 	}
 	arguments := make([]procedureArgument, len(procedure.Parameters))
 	for i, parameter := range procedure.Parameters {
