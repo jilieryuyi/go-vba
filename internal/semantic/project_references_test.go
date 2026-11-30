@@ -48,7 +48,10 @@ func TestProjectReferenceResolverImportsAndQualifiesExports(t *testing.T) {
 	if _, err := resolver.ResolveQualified("wrongAlias", "PublicAPI", "ExternalFunc"); !errors.Is(err, ErrUnknownProjectReference) {
 		t.Fatalf("unknown alias error = %v", err)
 	}
-	if _, err := resolver.ResolveQualified("LibAlias", "PublicAPI", "Missing"); !errors.Is(err, ErrUnknownReferencedModule) {
+	if _, err := resolver.ResolveQualified("LibAlias", "MissingModule", "ExternalFunc"); !errors.Is(err, ErrUnknownReferencedModule) {
+		t.Fatalf("unknown module error = %v", err)
+	}
+	if _, err := resolver.ResolveQualified("LibAlias", "PublicAPI", "Missing"); !errors.Is(err, ErrUnknownReferencedMember) {
 		t.Fatalf("unknown member error = %v", err)
 	}
 }
