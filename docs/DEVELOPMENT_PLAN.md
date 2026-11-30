@@ -334,6 +334,9 @@
 
 
 ### P4-14 — Property Let 缺失与只读属性错误（进行中）
+- [x] Property Let/Set 统一保留最后一个实参作为属性值，支持 Optional 索引参数默认值和 Missing Variant；覆盖普通及索引属性赋值入口。
+- [x] 回归测试覆盖省略索引参数使用默认值、显式索引参数和属性值绑定；CI run 46522787496（Go 1.23）gofmt、go test ./...、go vet ./... 全部通过。
+
 
 - [x] 标量 Property Get 缺少 Property Set 时，普通及索引属性的 `Set` 赋值映射为 VBA 451；回归测试和 Go 1.23 CI 通过（run 46521995808，commit a6e72ee）。
 
