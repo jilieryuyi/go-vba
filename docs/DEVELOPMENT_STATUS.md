@@ -1118,4 +1118,10 @@
 - EvaluationContext 在过程调用期间维护帧栈；执行失败时捕获当前语句 Span 和调用栈快照。
 - 普通 Go 错误包装为 VBA 通用错误 5，Cause 保留底层错误链；已有 RuntimeError 的编号、描述、显式 Source 和帮助属性保持不变。未指定 Source 时以最内层过程名补充。
 - 新增三层过程调用栈、源位置、调用点以及显式 Err.Raise 元数据保留测试。
-- 本轮 CI：格式修正后的最新提交正在验证，待最终结果。
+- 本轮最终代码/测试提交 `b2b7d089f9017a46c7960746523e96e2d59021e8` 的 GitHub Actions run `46439753703` 已完成 Check formatting、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### P4-08 CI 验收补充 — 结构化错误上下文
+- 最终代码/测试提交：`b2b7d089f9017a46c7960746523e96e2d59021e8`。
+- GitHub Actions run `46439753703`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 中间迭代发现并修复两类问题：classDefinition 的模块名来自 module.Name；调用栈测试改用明确的 `Procedure()` 调用语法，避免把无括号标识符表达式误判为过程调用。
