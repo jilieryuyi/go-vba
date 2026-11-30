@@ -1029,9 +1029,9 @@
 ### 2026-11-30 — P3-05 / P4-06 过程级 Static 存储生命周期
 - **Static 局部声明**：普通过程中的 `Static name As Type` 写入该过程的持久局部 Environment；同一过程后续调用会复用原变量单元，不重新初始化。支持数组声明沿用同一变量存储路径。
 - **Static Sub/Function**：过程声明的 `IsStatic` 标记生效；此类过程中的普通 `Dim` 局部变量也写入持久环境。参数和 Function 返回值仍保存在每次调用独立的调用帧中，不随 Static 过程一起持久化。
-- **模块隔离**：标准模块过程的 Static 环境保存在所属 `moduleRuntime`，用过程声明身份区分；不同模块的同名过程各自持有独立状态。
-- **类实例隔离**：Class Module 实例维护自身 Static 局部环境；同一类的不同对象实例不共享 Static 局部变量。对象释放后该实例所持 Static 环境随实例生命周期结束。
+- **模块隔离**：标准模块过程的 Static 环境保存在所属 `moduleRuntime`，按规范化过程名分开保存；不同模块的同名过程各自持有独立状态。
+- **类实例隔离**：Class Module 实例维护自身 Static 局部环境；同一类的不同对象实例不共享 Static 局部变量。调用 `ReleaseObject` 后会清理该实例所持 Static Environment，避免已释放对象保留静态局部存储。
 - **状态恢复**：调用进入时临时安装当前过程 Static Environment 与 Static Procedure 标志；嵌套调用返回后恢复调用方状态，避免内部过程的 Static 上下文泄漏到外层过程。
 - **测试**：扩展 `internal/interpreter/procedure_test.go`，覆盖普通 Static 局部变量跨调用保留、普通 Dim 每次调用重置、Static Function 中 Dim 持久化、不同模块同名过程的 Static 状态隔离、不同类实例的 Static 状态隔离。扩展 `internal/parser/procedures_test.go` 验证 `Static Sub` / `Static Function` 修饰符解析；已有 `declarations_test.go` 覆盖 `Static variable` 声明标志。
-- **CI**：GitHub Actions run `46414672360` 对提交 `c888f31` 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **CI**：GitHub Actions run `46416092430` 对提交 `2963b5a` 的 gofmt、go test ./...、go vet ./... 全部通过。
 - **语义依据与边界**：实现参照 Microsoft Learn VBA `Static statement` 对模块过程与类模块实例生命周期的区分；当前未实现 VBA `As New` 首次引用自动创建、模块 Reset/Reinitialize API、Static Property 访问器间更细粒度的静态存储语义，也未完成 UDT/固定长度字符串等全部 Static 类型初始化规则。
