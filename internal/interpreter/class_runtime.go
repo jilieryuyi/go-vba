@@ -278,7 +278,7 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 		if err := o.checkProcedureAccess(setter); err != nil {
 			return err
 		}
-		_, err := o.invoke(setter, []runtime.Variant{value})
+		_, err := o.invokePropertySetter(setter, []runtime.Variant{value})
 		return err
 	}
 	if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) {
@@ -336,7 +336,7 @@ func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.
 		}
 		values := append([]runtime.Variant(nil), arguments...)
 		values = append(values, value)
-		_, err := o.invoke(setter, values)
+		_, err := o.invokePropertySetter(setter, values)
 		return err
 	}
 	if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) {
@@ -371,6 +371,75 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 		return err
 	}
 	return o.writeArrayField(name, indices, value, ast.SetAssignment)
+}
+
+// invokePropertySetter binds indexed-property arguments while reserving the
+// final supplied value for the final Property Let/Set parameter. This matters
+// when one or more leading index parameters are Optional and omitted.
+func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration, values []runtime.Variant) (runtime.Variant, error) {
+	if procedure == nil || (procedure.Kind != ast.PropertyLetProcedure && procedure.Kind != ast.PropertySetProcedure) {
+		return runtime.Variant{}, fmt.Errorf("%w: invalid property setter", ErrUnsupportedArgument)
+	}
+	if len(procedure.Parameters) == 0 {
+		return runtime.Variant{}, fmt.Errorf("%w: property setter %s has no value parameter", ErrUnsupportedArgument, procedure.Name)
+	}
+	if len(values) == 0 {
+		return runtime.Variant{}, fmt.Errorf("%w: %w: property setter %s requires a value", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, procedure.Name)
+	}
+	parameters := procedure.Parameters
+	indexCount := len(parameters) - 1
+	providedIndexCount := len(values) - 1
+	if providedIndexCount > indexCount {
+		return runtime.Variant{}, fmt.Errorf("%w: %w: property setter %s accepts at most %d index arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, indexCount, providedIndexCount)
+	}
+	arguments := make([]procedureArgument, len(parameters))
+	for i := 0; i < indexCount; i++ {
+		parameter := parameters[i]
+		if parameter == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: nil property setter parameter", ErrUnsupportedArgument)
+		}
+		if parameter.ParamArray {
+			return runtime.Variant{}, fmt.Errorf("%w: ParamArray is not supported in Property Let/Set index parameters", ErrUnsupportedArgument)
+		}
+		if i < providedIndexCount {
+			value := values[i].Clone()
+			if parameter.Passing == ast.ByRef {
+				arguments[i] = procedureArgument{value: value, cell: &variable{name: parameter.Name, value: value.Clone()}}
+			} else if parameter.Passing == ast.ByVal {
+				arguments[i] = procedureArgument{value: value}
+			} else {
+				return runtime.Variant{}, fmt.Errorf("%w: invalid property setter parameter mode", ErrUnsupportedArgument)
+			}
+			continue
+		}
+		if !parameter.Optional {
+			return runtime.Variant{}, fmt.Errorf("%w: %w: missing property setter index argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
+		}
+		if parameter.Default != nil {
+			value, err := o.context.Evaluate(parameter.Default)
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("optional property index %s: %w", parameter.Name, err)
+			}
+			arguments[i] = procedureArgument{value: value}
+		} else if isVariantParameter(parameter) {
+			arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
+		} else {
+			return runtime.Variant{}, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
+		}
+	}
+	valueParameter := parameters[len(parameters)-1]
+	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
+		return runtime.Variant{}, fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, procedure.Name)
+	}
+	value := values[len(values)-1].Clone()
+	if valueParameter.Passing == ast.ByRef {
+		arguments[len(parameters)-1] = procedureArgument{value: value, cell: &variable{name: valueParameter.Name, value: value.Clone()}}
+	} else if valueParameter.Passing == ast.ByVal {
+		arguments[len(parameters)-1] = procedureArgument{value: value}
+	} else {
+		return runtime.Variant{}, fmt.Errorf("%w: invalid property setter value parameter mode", ErrUnsupportedArgument)
+	}
+	return o.invokeBound(procedure, arguments)
 }
 
 func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []runtime.Variant) (runtime.Variant, error) {
