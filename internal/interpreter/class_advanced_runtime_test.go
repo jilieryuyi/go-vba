@@ -164,3 +164,72 @@ func TestClassRaiseEventDispatchesToSubscribers(t *testing.T) {
 		t.Fatalf("event handler calls after unsubscribe = %d, want 1", called)
 	}
 }
+
+
+func TestClassDefaultMemberAssignmentPreservesNamedByRefArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "NamedDefaultMember",
+		Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "mIndex", Type: longType},
+				{Name: "mValue", Type: longType},
+			}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Index", ReturnType: longType, Body: parseStatementsForContext("Index = mIndex")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType, Body: parseStatementsForContext("Value = mValue")},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByRef},
+					{Name: "column", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("row = row + 1\\nmIndex = row + column\\nmValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	object, err := ctx.Evaluate(parseExpressionForContext("New NamedDefaultMember"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("box", object); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("rowIndex", runtime.Long(3)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("box(column:=4, row:=rowIndex) = 9")); err != nil {
+		t.Fatal(err)
+	}
+	row, err := ctx.Resolve("rowIndex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, err = runtime.Convert(row, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := row.Int64(); n != 4 {
+		t.Fatalf("default member ByRef row = %v, want 4", row)
+	}
+	index, err := ctx.Evaluate(parseExpressionForContext("box.Index"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := index.Int64(); n != 8 {
+		t.Fatalf("default member index = %v, want 8", index)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("box.Value"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := value.Int64(); n != 9 {
+		t.Fatalf("default member value = %v, want 9", value)
+	}
+}
