@@ -15,9 +15,9 @@ type classDefinition struct {
 }
 
 type classInstance struct {
-	context   *EvaluationContext
-	class     *classDefinition
-	fields    *Environment
+	context     *EvaluationContext
+	class       *classDefinition
+	fields      *Environment
 	initialized bool
 	disposed    bool
 }
