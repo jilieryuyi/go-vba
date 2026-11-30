@@ -34,10 +34,10 @@ func conversionError(number int, description string, cause error) error {
 }
 
 var (
-	ErrTypeMismatch  = errors.New("type mismatch")
-	ErrOverflow      = errors.New("overflow")
+	ErrTypeMismatch   = errors.New("type mismatch")
+	ErrOverflow       = errors.New("overflow")
 	ErrInvalidUseNull = errors.New("invalid use of Null")
-	ErrObjectNotSet  = errors.New("object variable or With block variable not set")
+	ErrObjectNotSet   = errors.New("object variable or With block variable not set")
 )
 
 // Convert performs an explicit, deterministic subset of VBA Variant coercion.
