@@ -1133,4 +1133,9 @@
 - EvaluationContext.recordRuntimeError 统一使用 runtime.MapError，移除重复的局部错误分类逻辑。
 - 除零错误使用独立 ErrDivisionByZero Cause，不再借用溢出错误标记。
 - 新增常见错误分类、宿主元数据保留、errors.Is Cause 链和 Err 属性状态集成测试。
-- 中间提交曾遇到格式检查失败，已按 CI 日志修正，最终提交待验收。
+- 中间提交曾遇到格式检查失败，已按 CI 日志修正。最终代码/测试提交 `5eed85a6931644eb112b14ea4ff5eb205a1cf543` 的 GitHub Actions run `46440887240` 已完成 Check formatting、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### P4-09 CI 验收补充 — VBA 错误目录与宿主适配
+- 最终代码/测试提交：`5eed85a6931644eb112b14ea4ff5eb205a1cf543`。
+- GitHub Actions run `46440887240`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
