@@ -219,7 +219,7 @@ Class Module 由宿主加载器解析后，通过 EvaluationContext.RegisterClas
 
 Property Get 在无参数成员读取时执行，并将过程名作为返回变量；Property Let 由普通成员赋值触发；Property Set 由 Set 赋值触发。类内过程执行时临时安装实例字段环境和类成员过程视图，过程帧仍使用既有调用帧机制。Property Get/Let/Set 同名访问器允许共存，但同一访问器类别重复注册会报错。
 
-当前限制：类模块需显式注册；字段数组、WithEvents、Initialize/Terminate 生命周期事件、默认成员、完整访问修饰符、Optional 默认表达式和类成员完整 ByRef 语义尚未实现。索引 Property Get/Let/Set 已有初始执行路径，但暂不支持命名索引参数、缺省索引参数及多态重载解析。类实例通过所属 EvaluationContext 执行成员过程，因此同一 EvaluationContext 不支持并发执行；并发执行需每个执行流使用独立上下文或后续引入显式执行状态隔离。
+当前限制：类模块需显式注册；字段数组和 WithEvents 自动绑定尚未实现。类访问控制已在成员协议执行路径检查 Private/Default 与 Public/Friend；Friend 的可见范围目前等同于单个 EvaluationContext 的项目运行域，尚未建立多 Project 的 Friend 隔离。类方法已支持命名参数、Optional 默认值、ParamArray，以及标识符/成员/索引 Property/一维 Variant 数组元素的 ByRef 左值。默认成员通过 VB_UserMemId=0 识别，显式 obj(index) 读写已接入；VBA 完整隐式默认值求值、缺省索引参数和多态重载解析仍待实现。事件目前提供 GoVBA 类实例间的同步 RaiseEvent 与宿主 SubscribeEvent API，不等同于 VBA WithEvents 或 Office/COM 事件连接。类实例通过所属 EvaluationContext 执行成员过程，因此同一 EvaluationContext 不支持并发执行；并发执行需每个执行流使用独立上下文或后续引入显式执行状态隔离。
 
 
 索引属性写入通过 IndexedMemberLetWriter / IndexedMemberSetWriter 能力接口接入。解释器对 `obj.Item(index) = value` 先求值接收对象和索引实参，再将赋值 RHS 作为访问器最后一个参数传递；类实例据此执行对应 Property Let/Set。该能力与普通成员写入接口分离，宿主对象可按需实现。
@@ -242,3 +242,21 @@ GoVBA 当前通过 `EvaluationContext.ReleaseObject` 提供确定性显式释放
 ### Me 当前实例上下文
 
 执行类实例成员过程时，EvaluationContext 临时绑定当前对象；`Me` 通过该上下文解析为当前 classInstance。成员过程返回后恢复先前的对象上下文，因此嵌套的同上下文类调用不会覆盖外层 Me。类外访问 Me 会报未知标识符错误。当前 Me 通过已有成员协议进行访问；默认成员、WithEvents 事件接收器和跨执行流上下文隔离仍未实现。
+
+
+## 28. 类成员访问、ByRef 左值、默认成员与事件分发
+
+### 访问控制
+`classDefinition` 保留字段访问级别和过程声明。成员协议入口在外部读取/调用/赋值前执行访问检查：类字段省略修饰符按私有处理；Private 方法/Property 仅可由同类实例过程调用。检查依赖当前执行实例上下文，而不是只依赖语义阶段诊断，因此通过宿主 API 直接访问也受约束。Friend 当前按单个 EvaluationContext 的项目运行域开放；多 Project 的 Friend 边界仍需单独建模。
+
+### ByRef storage cell
+`Environment` 的变量单元可携带 read/write 回调。普通变量仍使用内存单元；Property、宿主成员、索引成员和数组元素通过 proxy cell 暴露稳定左值。过程帧用 BindReference 绑定该单元，写入时由 proxy 回调转发到原成员 Setter 或数组元素，避免以临时值冒充 ByRef。数组元素首版限一维零基 Variant Array；索引 Property/宿主对象需同时实现相应读取与写入能力。
+
+### ParamArray 与默认成员
+类过程参数绑定器与普通过程的规则保持一致：ParamArray 仅允许末尾 ByVal Variant，剩余位置实参封装为 Variant Array；Optional 默认表达式由调用方上下文求值，Optional Variant 无默认值时传递 Missing。类模块通过成员 Attribute 的 `VB_UserMemId=0` 声明默认成员；当前接入 `obj(index)` 读取和 `obj(index)=value` 写入，且实际仍走普通 Property Get/Let/Set 过程调用器。裸对象值在所有表达式上下文中的默认成员隐式转换尚未完成。
+
+### Event 声明与分发
+Class Module 注册 EventDeclaration 后，可由宿主通过 `EvaluationContext.SubscribeEvent` 订阅。类实例过程中的 `RaiseEvent` 根据声明签名检查参数并同步调用订阅者；订阅者收到 Variant 防御性副本，取消函数幂等。一次派发固定开始时的监听器 ID 上限，避免回调中新订阅者加入当前派发轮次。该接口用于 GoVBA 类对象的宿主侧订阅，并未实现 VBA `WithEvents` 字段、自动匹配事件处理过程、事件对象引用生命周期或 Office/COM 事件源桥接。
+
+### 实例作用域与终结
+EvaluationContext 保留项目根 Environment。类实例字段环境以项目根作用域为父级，不能捕获创建实例时的调用过程帧；因此对象在创建者过程返回后仍只看见项目级变量和自己的字段。Class_Terminate 执行期间实例保持可用，终结过程返回后才转入 disposed 并清理事件订阅。此处仍是显式 ReleaseObject 生命周期，不模拟 COM 引用计数。

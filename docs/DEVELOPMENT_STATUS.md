@@ -940,3 +940,17 @@
 - 测试：新增 `class_me_test.go`，覆盖 Me 写属性、读属性、类外 Me 拒绝。
 - CI：最终测试修复提交 `fc8b282` 对应 run `46393741924`，gofmt、`go test ./...`、`go vet ./...` 全部通过。首轮测试把无参数 Sub 写成了不带括号的成员读取表达式，导致被解释为属性读取；修正为 `probe.WriteThroughMe()` 后通过。
 - 下一步：运行时强制 Private 成员访问边界；随后补齐 ParamArray 与 ByRef 成员/数组 lvalue。
+
+
+### 2026-11-30 — P4-10-10 至 P4-10-17 类对象运行时集中增强
+- **运行时访问控制**：类字段按声明访问级别登记；Default/Private 字段对类外调用拒绝访问；Private Sub/Function/Property 仅允许同类实例过程访问；Public/Friend 访问在当前 EvaluationContext 项目运行域中开放。访问失败使用 `ErrMemberNotAccessible`。
+- **类方法参数绑定**：ParamArray 必须为末尾 ByVal Variant，额外位置实参打包为 Variant Array；支持类成员 Optional 默认表达式、Missing、大小写不敏感命名参数、重复/未知参数检测。
+- **ByRef 左值**：新增代理变量单元和 `resolveLValue`，支持标识符、对象字段/Property、支持读写能力接口的宿主成员、索引 Property，以及一维 Variant 数组元素。赋值通过原目标 getter/setter/数组单元回写；不支持的左值明确拒绝。
+- **默认成员**：从 `Member.VB_UserMemId = 0` 识别类默认成员；支持 `obj(index)` 读取与 `obj(index) = value` 写入，并复用 Property Get/Let/Set 绑定。当前只支持明确调用/索引语法，不宣称完整的 VBA 隐式默认值转换。
+- **事件基础设施**：注册类 Event 声明；新增 `SubscribeEvent` 与幂等取消订阅；类过程可通过 `RaiseEvent` 同步触发订阅者，事件参数检查类型/数量，回调参数采用 Variant 防御性副本。派发时固定本轮监听器上限，避免回调中新订阅者被当前派发意外调用。
+- **作用域隔离**：EvaluationContext 保留项目根环境；在过程帧中创建新类实例时，实例字段环境只连接项目根作用域，不捕获创建者的过程局部变量。实例方法仍可访问项目级变量。
+- **终止过程**：`Class_Terminate` 执行期间保持实例成员可访问；终止完成或失败后实例进入 disposed 状态并清理事件监听器。重复/递归释放不重复执行终止过程。
+- **测试**：新增 `class_advanced_runtime_test.go`、`class_byref_lvalue_test.go`、`class_byref_indexed_test.go`、`class_scope_test.go`；扩展生命周期测试，覆盖 Private/Public 边界、默认索引属性、事件订阅/取消、ParamArray、ByRef 属性/数组/索引属性回写、项目作用域隔离及 Terminate 中 Me 属性访问。
+- **CI 验证**：GitHub Actions run `46397832260` 对提交 `280906d` 执行 gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **边界**：尚未实现 VBA `WithEvents` 声明自动绑定/事件处理过程发现、COM/Office 宿主事件连接、COM 引用计数和自动终结；默认成员的完整隐式求值/属性重载规则、多维/带下界数组及多维 ByRef 左值仍待实现。类过程仍通过同一 EvaluationContext 临时安装实例状态，因此单个 EvaluationContext 并发执行仍不安全。
+- **下一阶段**：建立 WithEvents/事件处理过程绑定模型、完善默认成员上下文求值和数组维度/下界模型；随后处理 Static 生命周期、Err 对象与 Resume retry 语义。
