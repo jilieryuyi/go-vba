@@ -667,3 +667,14 @@
 - 已知限制：尚未将 Option Compare 配置传入执行上下文；Text 比较不具备 locale-aware collation；混合字符串/数值/日期比较只走当前显式数值解析子集；未实现完整 VBA 比较转换矩阵、对象身份、数组/UDT 比较和参考环境差分验证。
 - 下一步：为 BinaryOperator 补充逻辑运算符和对象 Is 比较语义，再与 AST evaluator 对接；在接入前先核对现有 AST operator 表达方式，避免重复定义或转换丢失。
 \n\n### 2026-11-30 — P3-R03 Variant 逻辑运算首批实现\n\n- 新增 `internal/runtime/logical.go`：实现 And、Or、Xor、Eqv、Imp 五种二元逻辑/位运算，以及独立的一元 Not 分派。\n- Boolean 输入采用 VBA -1/0 表示；Boolean/Boolean 结果返回 Boolean；Byte、Integer、Long、LongLong、LongPtr 整数输入执行 64 位补码位运算并返回 LongLong。\n- 将五种二元逻辑运算接入 `BinaryOperator` 与 `EvalBinary`；Not 通过 `UnaryOperator` 与 `EvalUnary` 暴露。\n- 特殊值：Null 当前统一传播，Error 保留原错误码，Nothing 返回错误 91。尚未实现 Null 与确定值组合的细粒度 VBA 逻辑结果。\n- 测试覆盖 Boolean 真值表、整数位运算、Not、Null/Error/Nothing 和不支持类型。\n- 限制：不接受浮点、Currency、Decimal、String、Date、Object、Array、UDT 的隐式转换；64 位结果类型和 Null 传播策略尚待 VBA 参考环境差分确认；尚未接入 AST evaluator。\n- 验证状态：代码已提交，等待 GitHub Actions 对 gofmt、`go test ./...`、`go vet ./...` 的执行结果；未完成 CI 前不标记验收通过。\n- 下一步：补充逻辑运算与比较/算术边界的参考行为用例，随后实现 Object 身份比较 Is，并推进 AST evaluator 运算符绑定。\n
+
+### 2026-11-30 — P3-R04 对象身份比较 Is 首版
+
+- 新增 `internal/runtime/object_identity.go`：实现 `ObjectIs(left, right)`，只比较宿主对象引用身份，不读取对象内容或调用 Go 值相等。
+- 语义：同一对象指针返回 True；不同对象即使字段内容相同也返回 False；Nothing Is Nothing 为 True；Nothing 与对象引用比较为 False。
+- 对象边界：Host Adapter 对象必须由指针承载；值类型宿主对象拒绝参与身份比较，避免将结构体值相等误当作引用身份。ObjectValue 收到 typed-nil 指针时规范化为 Nothing。
+- 分派：新增 `BinaryIs` 并接入 `EvalBinary`；既有 BinaryOperator 常量顺序保持不变。
+- 测试：覆盖同一引用、不同引用、Nothing 组合、非对象操作数、值类型宿主对象、typed-nil 以及 BinaryIs 分派。
+- 验证：本次提交触发的 GitHub Actions 结果待确认；未在 CI 完成前标记 gofmt、`go test ./...`、`go vet ./...` 通过。
+- 限制：尚未接入 AST evaluator；未实现 Class Module 实例化、对象变量/ByRef 存储、默认成员、宿主对象生命周期与释放协议，也未进行 Microsoft VBA 差分验证。
+- 下一步：P3-R05，核对 AST 中 BinaryExpression 的运算符表示，将 AST 运算符映射至 BinaryOperator，并把模块级 Option Compare 传入求值上下文。

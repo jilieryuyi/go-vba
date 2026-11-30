@@ -150,5 +150,5 @@
 - [x] P3-R01 Variant 算术运算原语：Add/Sub/Mul/Div/IDiv/Mod/Power/Concat 已有首版 API 与单元测试；完整 VBA 类型提升、差分测试和 evaluator 接入仍待完成。
 - [x] P3-R02 Variant 比较运算与统一分派：六种关系运算和 `EvalBinary` 已实现首版；Option Compare、完整隐式转换、逻辑运算和 Is 尚未实现。
 - [x] P3-R03 Variant 逻辑运算首版：And/Or/Xor/Eqv/Imp/Not 已实现受限 Boolean/整数子集；Null 当前统一传播，精确 Null 语义、隐式转换、VBA 差分测试及 evaluator 接入仍待完成。
-- [ ] P3-R04 对象身份比较：Is 运算符及 Object 引用语义。
+- [x] P3-R04 对象身份比较首版：`ObjectIs` / `BinaryIs` 已实现 Nothing 与 Nothing、对象引用身份比较；宿主对象要求指针承载，值类型宿主对象拒绝按值比较。完整 AST 绑定、对象生命周期及 Microsoft VBA 差分验证仍待完成。
 - [ ] P3-R05 AST evaluator 接入：将 AST 运算符映射到 runtime BinaryOperator，并保留模块级 Option Compare 等执行配置。

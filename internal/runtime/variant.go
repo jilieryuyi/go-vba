@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"reflect"
 	"time"
 )
 
@@ -100,6 +101,10 @@ func Date(v time.Time) Variant { return Variant{kind: DateKind, date: v} }
 func String(v string) Variant  { return Variant{kind: StringKind, text: v} }
 func ObjectValue(v Object) Variant {
 	if v == nil {
+		return Nothing()
+	}
+	value := reflect.ValueOf(v)
+	if value.Kind() == reflect.Ptr && value.IsNil() {
 		return Nothing()
 	}
 	return Variant{kind: ObjectKind, object: v}

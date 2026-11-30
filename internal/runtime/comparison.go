@@ -117,6 +117,7 @@ const (
 	BinaryXor
 	BinaryEqv
 	BinaryImp
+	BinaryIs
 )
 
 // EvalBinary dispatches an AST-level binary operation to the runtime primitive.
@@ -161,6 +162,8 @@ func EvalBinary(op BinaryOperator, left, right Variant, mode CompareMode) (Varia
 		return LogicalBinary(LogicalEqv, left, right)
 	case BinaryImp:
 		return LogicalBinary(LogicalImp, left, right)
+	case BinaryIs:
+		return ObjectIs(left, right)
 	default:
 		return Variant{}, ErrTypeMismatch
 	}

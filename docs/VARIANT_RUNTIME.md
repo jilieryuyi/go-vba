@@ -116,3 +116,9 @@ This is an initial operator layer, not full VBA expression semantics. In particu
 
 This implementation is deliberately bounded. Mixed string/numeric/date coercion follows only the current invariant numeric parser, not complete VBA implicit-conversion rules. `Option Compare` is not yet connected to module execution context; locale-aware text comparison, object identity/default members, array/UDT comparison and Microsoft VBA differential validation remain outstanding. `EvalBinary` currently excludes `And`, `Or`, `Xor`, `Eqv`, `Imp` and `Is` until their distinct semantics are modeled.
 \n\n## VBA 逻辑运算与一元 Not（初始子集）\n\n新增 `LogicalBinary`，覆盖 `And`、`Or`、`Xor`、`Eqv`、`Imp`；新增 `EvalUnary(UnaryNot, value)`。这些运算不是 Go 风格短路运算：当前实现按 VBA Boolean 的 -1/0 约定执行位运算。两个 Boolean 操作数返回 Boolean；整数型操作数（Byte、Integer、Long、LongLong、LongPtr）返回 LongLong。\n\n当前明确限制输入范围：不接受 Single/Double、Currency、Decimal、String、Date、Array、UDT 或 Object 的隐式转换；Null 目前统一传播为 Null，Error 保留错误码，Nothing 产生错误 91。Null 与确定值组合时的 VBA 特殊逻辑结果尚未完成参考环境验证，因此暂不实现三值逻辑简化。逻辑运算已纳入 `BinaryOperator` / `EvalBinary`；一元 `Not` 通过独立 `UnaryOperator` / `EvalUnary` 暴露。\n\n测试覆盖 Boolean 真值表、整数位运算、Not、Null/Error/Nothing 和不支持类型。该实现只证明受限子集的 Go 行为，不代表完整 VBA Variant 逻辑兼容；仍需 Microsoft VBA 差分测试、精确子类型提升规则及 AST evaluator 接入。\n
+
+## 对象身份比较 Is（首版）
+
+新增 `ObjectIs(left, right)`，并通过 `BinaryIs` 接入 `EvalBinary`。该运算比较对象引用身份，不读取或比较宿主对象字段；同一指针的两个 Variant 返回 True，即使两个不同对象的字段内容相同也返回 False。Nothing Is Nothing 返回 True，Nothing 与已赋值对象引用比较返回 False。
+
+为避免把 Go 值相等误当作对象身份，当前 Host Adapter 对象必须由非 nil 指针承载；值类型对象返回不可比较错误。通过 `ObjectValue` 传入的 typed-nil 指针会规范化为 Nothing。非对象、非 Nothing 操作数返回类型不匹配。该约束是当前运行时的明确边界，不代表已经实现 Class Module 实例化、对象变量存储、ByRef 或宿主对象生命周期管理。
