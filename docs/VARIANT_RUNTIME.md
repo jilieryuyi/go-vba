@@ -50,3 +50,20 @@ The first runtime increment provides tags, constructors, checked scalar accessor
 3. Implement OLE Automation Date conversion and establish timezone/locale policy.
 4. Add array dimensions/bounds and UDT declaration-backed field layouts.
 5. Add storage locations and ByRef aliasing without coupling to host objects.
+
+
+## Explicit conversion layer (initial subset)
+
+`internal/runtime/coercion.go` adds `Convert(value, target)` and a structured `RuntimeError` carrying VBA-style error numbers:
+
+- Error 94 is used for conversion from Null (Invalid use of Null).
+- Error 91 is used for conversion from Nothing (Object variable or With block variable not set).
+- Error 13 is used for unsupported or invalid conversions (Type mismatch); numeric range failures are currently reported with the same error number and an Overflow description pending a complete VBA error taxonomy.
+- Empty converts to numeric zero, Boolean False, and an empty String in the supported conversion paths.
+- Boolean numeric representation follows VBA's -1/0 convention.
+- Integer conversions use exact rational arithmetic and round midpoint values to even; Byte, Integer and Long enforce their storage ranges.
+- Currency scales by 10,000 and rounds midpoint values to even, with signed 64-bit range enforcement.
+- Decimal conversion preserves exact rational input. It does not yet enforce VBA Decimal's precision/scale envelope.
+- String parsing is invariant-culture and intentionally does not claim locale-sensitive VBA behavior.
+
+This API is an explicit conversion primitive, not yet the full set of VBA conversion functions (CByte, CInt, CLng, CLngLng, CLngPtr, CSng, CDbl, CCur, CDec, CBool, CStr, CDate) and not the implicit coercion rules of every operator. Date conversion, Null propagation in expression evaluation, Error propagation, object default properties and locale-aware conversion remain unimplemented.
