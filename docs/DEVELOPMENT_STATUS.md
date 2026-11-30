@@ -969,3 +969,14 @@
 - **CI**：GitHub Actions run 46401647009 对提交 dd19a4a 的 gofmt、go test ./...、go vet ./... 全部通过。
 - **边界**：数组运行时当前仅接入过程局部数组声明；模块级数组、类字段数组、完整 SAFEARRAY/Office 数组互操作和完整 VBA 数组内置函数尚未实现。ReDim Preserve 仅实现最后维度 upper bound 调整。WithEvents 当前限于 Class Module，事件处理过程按字段名_事件名约定发现；Document/Form/标准模块自动处理过程发现和 Office/COM 事件连接未实现。COM 引用计数和自动析构未实现，类实例仍由宿主显式 ReleaseObject。
 - **下一步**：模块级变量/数组环境及项目生命周期整合；继续完善默认成员隐式转换、LBound/UBound/Array、SAFEARRAY adapter；随后推进 Static、Err 和 Resume retry。
+
+
+### 2026-11-30 — P3-05 / P3-07 模块运行环境与数组内置函数
+- **模块独立环境**：RegisterModule 为每个具名模块建立独立变量环境，模块变量/常量在该环境中初始化；模块过程登记所属 moduleRuntime，调用帧继承所属模块环境，不再把所有模块级声明写入项目根全局环境。不同模块可持有同名变量而互不覆盖。
+- **模块 Option**：注册时读取并校验模块 Option；模块过程执行时临时应用所属模块的 Option 配置，结束后恢复调用方 Options。类模块同样保留自身 Options，类方法执行期间采用类模块设置。
+- **模块执行入口**：新增 EvaluationContext.ExecuteModule(moduleName, statements)，在注册模块变量环境与 Option 配置下执行语句并在退出后恢复上下文。
+- **数组函数**：新增解释器内置 Array(...)、LBound(array[, dimension])、UBound(array[, dimension])；Array 的一维下界遵循当前模块 Option Base，LBound/UBound 支持多维数组的 1-based dimension 参数，默认 dimension 为 1。
+- **运行时构造**：新增 runtime.ArrayWithLowerBound；原 runtime.Array 保持 0-based 语义，避免改变 ParamArray 与 Go 宿主 API 的既有行为。
+- **测试**：新增 internal/interpreter/module_array_test.go，覆盖模块级固定/动态数组、模块 Option Base、模块过程访问模块变量、Array/LBound/UBound、ExecuteModule 写入和不同模块同名变量隔离。
+- **CI**：GitHub Actions run 46403871271 对提交 ff9e13f 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：目前模块过程名称仍由 EvaluationContext 全局不区分大小写表登记，跨模块同名过程仍冲突；未实现 ModuleName.Procedure 限定调用、Public/Private 模块变量跨模块可见性和项目引用导出规则。模块变量在其所属过程以及 ExecuteModule 中可见，尚不能作为公共成员供其他模块直接解析。数组当前尚未实现类字段数组、完整 SAFEARRAY/宿主互操作以及完整数组内置函数集。

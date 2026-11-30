@@ -71,13 +71,13 @@
 - [ ] P3-02 区分 Empty、Null、Nothing、Error 和普通值（首批显式转换边界已实现：Empty 的零值转换、Null 错误 94、Nothing 错误 91、Error 当前映射错误 13；完整表达式传播语义仍待实现）
 - [ ] P3-03 实现数值、字符串、布尔值及日期等转换规则（初始 Convert 原语已支持数值/字符串/布尔值部分转换、整数中点舍入到偶数、Currency 缩放与边界检查、Decimal 精确输入；已新增 OLE Automation Date 序列双向转换与 CDate 初始入口（支持数值、Empty 和严格 ISO 日期/时间子集，负数序列、毫秒精度及 civil-time 时区策略有测试）；区域设置、日期字符串格式化和完整 VBA 转换边界仍未实现；已暴露 CBool/CByte/CInt/CLng/CLngLng/CLngPtr/CSng/CDbl/CCur/CDec/CStr 初始入口）
 - [ ] P3-04 评估并实现 Currency、Decimal、Date 等专用表示（Decimal 初始数值 envelope 已实现：96-bit 最大系数、scale 28、midpoint-to-even 舍入和溢出测试；VBA 差分验证及算术运算仍待完成）
-- [ ] P3-05 实现变量声明、常量、默认值和类型约束（已接入局部标量 Dim/Const、基础类型默认值及赋值转换；模块级变量、数组、UDT/Enum/Class 类型、Static 生命周期和完整类型语义待实现）
+- [ ] P3-05 实现变量声明、常量、默认值和类型约束（已接入局部标量 Dim/Const、模块级变量/常量独立环境、基础类型默认值及赋值转换；UDT/Enum/Class 类型、模块变量访问修饰符导出、Static 生命周期和完整类型语义待实现）
 - [ ] P3-06 实现 ByRef/ByVal、可选参数和参数默认值
-- [ ] P3-07 实现数组维度、上下界、动态数组及 ReDim/Preserve（已实现过程局部固定/动态数组、多维上下界、ReDim、受限 ReDim Preserve、Erase 和元素类型/Let/Set 语义；模块级数组声明及完整 VBA 数组函数、SAFEARRAY/宿主数组互操作仍待实现）
+- [ ] P3-07 实现数组维度、上下界、动态数组及 ReDim/Preserve（已实现过程局部与模块级固定/动态数组、多维上下界、ReDim、受限 ReDim Preserve、Erase、Array/LBound/UBound 和元素类型/Let/Set 语义；类字段数组、完整 VBA 数组函数、SAFEARRAY/宿主数组互操作仍待实现）
 **验收：** 值和转换规则有边界测试；ByRef 修改行为可验证；数组上下界及维度语义有测试。
 
 ### P4 — 过程、控制流与错误处理
-- [ ] P4-01 实现 Sub、Function 和返回值语义（首版：注册模块过程、CallExpression 调用、隔离调用帧、必需 ByVal 参数、Function 同名结果变量、Exit Sub/Function 与递归；无括号调用、ByRef/Optional/ParamArray、Property 及完整兼容性仍待实现）
+- [ ] P4-01 实现 Sub、Function 和返回值语义（已实现模块注册、模块变量环境及过程所属模块绑定；调用时继承所属模块变量和 Option，支持 CallExpression、隔离调用帧、ByVal/ByRef、Optional、命名参数、ParamArray、Function 同名结果变量、Exit Sub/Function 与递归。仍缺少跨模块限定名称、Public/Private 模块变量完整可见性、过程重名命名空间、完整 VBA 兼容性）
 - [ ] P4-02 实现 Property Get/Let/Set
 - [ ] P4-03 实现 If、Select Case、循环及过程退出语句（块级 If/ElseIf/Else、Select Case、For...Next、Do...Loop、While...Wend 已接入执行首版；For Each 已支持 Variant 一维数组迭代及 Exit For，Collection/宿主枚举器、多维数组和过程级退出待实现）
 - [ ] P4-04 实现 On Error、Resume、Resume Next 和错误传播（已实现 On Error Resume Next 与 On Error GoTo 0 的语句级首版；On Error GoTo label、Resume 处理程序跳转/重执行位置及过程级隔离待实现）

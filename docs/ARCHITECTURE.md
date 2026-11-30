@@ -277,3 +277,20 @@ runtime.EventSource 将事件订阅能力作为可选运行时接口暴露给解
 Class Module 的 WithEvents 字段只接受 Set 语义。字段绑定 EventSource 后，运行时按字段名_事件名在接收类声明中发现 Sub 处理过程，并把源事件回调路由到该接收实例的过程帧。新源绑定成功后才替换旧订阅；Set Nothing、源对象替换、接收实例初始化失败或 ReleaseObject 都会取消旧订阅。generation token 用于忽略已失效绑定的迟到回调。
 
 此实现是 GoVBA 类模块的事件自动绑定首版：不代表标准模块、Document Module、UserForm 的自动事件过程发现已完成；未实现 Office Type Library/COM 连接点、事件过程签名的完整 VBA 兼容校验、WithEvents 变量别名/引用计数，以及跨线程事件调度。同一 EvaluationContext 仍不支持并发执行。
+
+
+## 31. 模块运行环境与模块级变量
+
+RegisterModule 在注册每个具名模块时创建独立 moduleRuntime，其中保存模块变量 Environment 和经 AnalyzeModuleOptions 验证的模块 Options。模块变量与常量在该环境初始化；模块过程登记所属 moduleRuntime。执行过程时，新的过程帧以所属模块 Environment 为父环境，因此模块变量可被本模块过程读取和赋值，局部变量仍在过程帧中遮蔽模块变量。不同模块可拥有相同变量名而不发生存储冲突。
+
+ExecuteModule 为宿主提供显式执行模块语句列表的入口，临时安装该模块变量环境和 Options，并在结束或报错时恢复执行上下文。类模块也保存自己的 ModuleOptions，类成员过程执行时临时应用类模块选项。
+
+当前限制：过程名称仍保存在 EvaluationContext 的全局大小写不敏感过程表中，不同模块的同名过程仍会冲突；尚未实现 ModuleName.Procedure 限定调用、项目级 Public/Private 模块变量可见性导出、模块引用优先级和 Option Private Module 对运行时解析的过滤。模块环境的建立不等同于完整 VBA Project/Module 名称解析。
+
+## 32. Array、LBound 与 UBound
+
+Interpreter 对 Array(...) 进行实参求值并创建一维 Variant Array；其下界使用当前执行模块的 Option Base。为了避免改变既有 Go Runtime API，runtime.Array 仍保持零基数组构造，新增 ArrayWithLowerBound 提供可指定下界的构造入口。
+
+LBound(array[, dimension]) 和 UBound(array[, dimension]) 从数组保存的多维 bounds 获取指定维度的 lower/upper bound，dimension 从 1 开始且省略时默认为 1。未分配动态数组、非数组实参、维度越界和非法实参会返回运行时错误。
+
+目前该内置函数集合只覆盖 Array/LBound/UBound 的基础位置参数子集；尚未实现 IsArray、Array 与 SAFEARRAY/Excel Range 的互操作、命名/缺省参数完整规则、动态数组全部边界行为，以及将内置函数统一迁入完整标准库签名注册表。
