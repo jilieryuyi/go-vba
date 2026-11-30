@@ -166,7 +166,7 @@ func convertNumeric(value Variant, target Kind) (Variant, error) {
 		}
 		integer, err := roundRatToInt64(r)
 		if err != nil || !integerInRange(integer, target) {
-			return Variant{}, conversionError(ErrNumberTypeMismatch, "Overflow", ErrOverflow)
+			return Variant{}, conversionError(ErrNumberOverflow, "Overflow", ErrOverflow)
 		}
 		switch target {
 		case ByteKind:
