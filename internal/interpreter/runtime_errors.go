@@ -23,5 +23,12 @@ func MapExecutionError(err error) *runtime.RuntimeError {
 	if number == 0 {
 		return runtime.MapError(err)
 	}
-	return runtime.MapError(runtime.NewHostError(number, "", "GoVBA", "", 0, err))
+
+	definition, _ := runtime.ErrorDefinitionFor(number)
+	source := "GoVBA"
+	var existing *runtime.RuntimeError
+	if errors.As(err, &existing) && existing.Source != "" {
+		source = existing.Source
+	}
+	return runtime.MapError(runtime.NewHostError(number, definition.Description, source, "", 0, err))
 }
