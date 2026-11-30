@@ -381,3 +381,82 @@ func TestUnqualifiedDuplicatePublicModuleVariablesAreAmbiguous(t *testing.T) {
 		t.Fatalf("duplicate Public module assignment error = %v, want ErrAmbiguousIdentifier", err)
 	}
 }
+
+
+func TestPublicModuleDynamicArrayWorksAcrossModuleExecution(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	data := &ast.Module{
+		Name: "SharedArrayData",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PublicAccess,
+				Variables: []*ast.VariableDeclarator{
+					{Name: "SharedValues", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+				},
+			},
+		},
+	}
+	service := &ast.Module{
+		Name: "SharedArrayService",
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Setup",
+				Body: parseStatementsForContext(
+					"ReDim SharedValues(1 To 2)\n" +
+						"SharedValues(1) = 4\n" +
+						"Increment SharedValues(1)",
+				),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Increment",
+				Parameters: []*ast.Parameter{
+					{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("value = value + 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "ReadFirst",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body: parseStatementsForContext("ReadFirst = SharedValues(1)"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Reset",
+				Body: parseStatementsForContext(
+					"Erase SharedValues\n" +
+						"ReDim SharedValues(0 To 1)\n" +
+						"SharedValues(1) = 9",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(data); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(service); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("SharedArrayService.Setup()")); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("SharedArrayService.ReadFirst()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := value.Int64(); number != 5 {
+		t.Fatalf("cross-module Public array element after ByRef = %v, want 5", value)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("SharedArrayService.Reset()")); err != nil {
+		t.Fatal(err)
+	}
+	value, err = ctx.Evaluate(parseExpressionForContext("SharedArrayService.ReadFirst()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := value.Int64(); number != 9 {
+		t.Fatalf("cross-module Public array element after Erase/ReDim = %v, want 9", value)
+	}
+}
