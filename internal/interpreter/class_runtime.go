@@ -239,7 +239,6 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 	return result, err
 }
 
-
 // dispose runs Class_Terminate at most once. Explicit release is deterministic;
 // automatic reference-counted destruction is intentionally not implied.
 func (o *classInstance) dispose() error {
