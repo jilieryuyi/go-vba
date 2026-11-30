@@ -57,6 +57,7 @@ type EvaluationContext struct {
 	executeDepth  int
 	procedures    map[string]*ast.ProcedureDeclaration
 	classes       map[string]*classDefinition
+	currentObject runtime.Variant
 	callDepth     int
 }
 
@@ -84,6 +85,12 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 	}
 	if strings.HasPrefix(strings.ToLower(name), "__new_class__:") {
 		return c.newClassInstance(name[len("__new_class__:"):])
+	}
+	if strings.EqualFold(name, "Me") {
+		if c.currentObject.Kind() != runtime.ObjectKind {
+			return runtime.Variant{}, fmt.Errorf("%w: Me is only available inside a class instance procedure", ErrUnknownIdentifier)
+		}
+		return c.currentObject.Clone(), nil
 	}
 	value, err := c.Variables.Get(name)
 	if err == nil {
