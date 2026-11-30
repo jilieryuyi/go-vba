@@ -180,3 +180,77 @@ func TestClassPropertyLetOptionalIndexDefaultsBeforeValue(t *testing.T) {
 		}
 	}
 }
+
+
+func TestClassPropertySetOptionalIndexDefaultsBeforeObjectValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	classModule := &ast.Module{
+		Name: "OptionalIndexedObjectProperty",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "mIndex", Type: longType},
+				{Name: "mObject", Type: objectType},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Index",
+				ReturnType: longType,
+				Body:       parseStatementsForContext("Index = mIndex"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Item",
+				ReturnType: objectType,
+				Body:       parseStatementsForContext("Set Item = mObject"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("4")},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mIndex = index\nSet mObject = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	item, err := ctx.Evaluate(parseExpressionForContext("New OptionalIndexedObjectProperty"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", item); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("child", runtime.ObjectValue(&testHostObject{})); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		statement string
+		want      int64
+	}{
+		{"Set item.Item = child", 4},
+		{"Set item.Item(8) = child", 8},
+	}
+	for _, tc := range cases {
+		if err := ctx.Execute(parseStatementsForContext(tc.statement)); err != nil {
+			t.Fatalf("%s: %v", tc.statement, err)
+		}
+		value, err := ctx.Evaluate(parseExpressionForContext("item.Index"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := value.Int64()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != tc.want {
+			t.Fatalf("%s produced index %d, want %d", tc.statement, got, tc.want)
+		}
+	}
+}
