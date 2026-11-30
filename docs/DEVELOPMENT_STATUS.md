@@ -1210,3 +1210,11 @@
 - 已修正 runtime_errors_test.go 的 gofmt 格式；前序 Actions 失败记录保留，不将其改记为成功。
 - 修复提交：65d29697dfd8b36ec15f3a4dcb188baed815d06a。
 - 验证：该修复提交对应 Actions run 46519385632 已触发，最终 gofmt、go test ./...、go vet ./... 结果待工作流结束后确认。
+
+
+### 2026-12-01 — P4-13 错误映射顺序修正
+- 首次集成测试显示，若先调用 WithExecutionContext 再映射，RuntimeError 包装会使 Interpreter sentinel 无法在该边界被正确分类，实际 Err.Number 仍为 5。
+- 已调整 Execute 的统一分派顺序：先对原始执行错误调用 MapExecutionError，再补充语句源位置和调用栈。这样既保留错误 Cause，也确保错误编号在 Err 状态更新前已稳定。
+- 修复提交：89d478734e78edba38ff2663882267cef23b53f7。
+- 回归用例继续覆盖未知过程 35、过程深度超限 28，以及 Resume Next 下读取 Err.Number。
+- Actions run 46519523438 已触发，结果待确认。
