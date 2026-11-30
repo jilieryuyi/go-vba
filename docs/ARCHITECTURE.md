@@ -351,3 +351,13 @@ findVisibleVariable 将 Public/Global 模块成员的无限定查找集中在 In
 标准模块可通过 `EvaluationContext.ResetModuleStaticLocals(moduleName)` 重置单个模块，或通过 `EvaluationContext.ResetAllModuleStaticLocals()` 重置所有已注册标准模块的过程 Static 局部环境。下一次调用会惰性创建新的存储；这些操作不重置模块级变量，也不影响类实例的 Static 状态。为避免当前调用继续持有旧 Environment、而嵌套调用却切换到新 Environment，两个 API 在解释器语句执行或过程调用期间均返回 `ErrResetDuringExecution`。它们是模块过程存储的窄范围重置原语，不等同于 VBA IDE 的完整 Project Reset 行为。
 
 该实现覆盖 VBA Static 变量与 Static Sub/Function 的基础存储生命周期。尚未实现完整 Project Reset、`Static x As New Class` 首次引用自动实例化、全部 UDT/固定长度字符串初始化规则、完整 Static Property Let/Set accessor 行为和宿主执行会话销毁策略。Microsoft Learn 对应参考：[Static statement (VBA)](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/static-statement) 与 [Understanding the lifetime of variables (VBA)](https://learn.microsoft.com/en-us/office/vba/language/concepts/getting-started/understanding-the-lifetime-of-variables)。
+
+
+## 30. Resume 语句恢复语义
+
+`Resume`、`Resume Next` 与 `Resume label` 是三种不同的错误恢复位置：
+- `Resume` 将程序计数器恢复到触发错误的语句，允许处理程序先修正状态再重试。
+- `Resume Next` 从触发错误的语句之后继续执行。
+- `Resume label` 按大小写不敏感规则跳转到当前执行语句列表中的指定标签。
+
+三种形式都要求当前存在活动错误处理程序；执行 Resume 后处理程序退出活动状态。Resume label 若在当前执行语句列表中找不到目标，会返回明确的运行时错误。标签的作用域仍受当前 Execute 语句列表限制；跨过程 Resume 和完整 VBA Err 状态尚未实现。
