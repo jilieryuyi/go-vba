@@ -93,6 +93,10 @@ func (r *ProjectReferenceResolver) ResolveQualified(alias, moduleName, memberNam
 	if view == nil {
 		return nil, fmt.Errorf("%w: %s", ErrUnknownProjectReference, alias)
 	}
+	moduleKey := normalizeName(moduleName)
+	if !view.Modules[moduleKey] {
+		return nil, fmt.Errorf("%w: %s", ErrUnknownReferencedModule, moduleName)
+	}
 	matches := view.Lookup(memberName)
 	var found *Symbol
 	for _, symbol := range matches {
@@ -105,7 +109,7 @@ func (r *ProjectReferenceResolver) ResolveQualified(alias, moduleName, memberNam
 		found = symbol
 	}
 	if found == nil {
-		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownReferencedModule, moduleName, memberName)
+		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownReferencedMember, moduleName, memberName)
 	}
 	return found, nil
 }
