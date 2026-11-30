@@ -28,7 +28,7 @@
 | P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
 | P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定与 SEM012/SEM013 源位置诊断已初步实现 |
 | P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统与显式转换已有首版；P3-R01–R04 运算原语和 P3-R05 AST evaluator 首版已接通，完整 VBA 类型语义仍在开发 |
-| P4 过程、控制流与错误处理 | 进行中 | If、Select Case、For、Do、While 已接入执行；For Each 仅支持 Variant 数组；Sub/Function 首版已接入：模块注册、隔离调用帧、必需 ByVal 参数、Function 返回值、Exit Sub/Function 和递归；ByRef/Optional/ParamArray、无括号调用、Property 过程及完整过程级错误状态仍待实现 |
+| P4 过程、控制流与错误处理 | 进行中 | If、Select Case、For、Do、While 已接入执行；For Each 仅支持 Variant 数组；Sub/Function 首版已接入：模块注册、隔离调用帧、必需 ByVal 参数、Function 返回值、Exit Sub/Function 和递归；ByRef 已支持标识符实参及嵌套转发；Optional 默认值和命名参数首版已接入；ParamArray、无括号调用、Property 过程及完整过程级错误状态仍待实现 |
 | P5 类与对象语义 | 未开始 | 无实现 |
 | P6 标准库与 Host Adapter | 未开始 | 无适配器实现 |
 | P7 兼容性验证与发布 | 未开始 | 无兼容性测试套件 |
@@ -845,3 +845,16 @@
 - Run 736 的 gofmt 已通过，`go test ./...` 发现 ByVal 测试使用 Float64 读取仍为 Long 的原值，测试断言本身错误；已改为 Int64 读取。该问题不是 ByVal 写回行为异常。
 - 最终提交：`a8f34510d4261f56789e773ecbb0190f6619fdc0`。
 - GitHub Actions Run 737：格式检查、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-11-30 — P4-06 Optional 默认值与命名参数首版
+
+- 交付：扩展 `internal/interpreter/context.go` 的过程实参绑定；扩展 `internal/interpreter/procedure_test.go`。
+- Optional：支持带默认表达式的 Optional ByVal 参数在调用时省略；默认表达式由调用方上下文求值，随后沿既有形参类型转换路径绑定。Optional ByRef、无默认值的 Optional 以及 ParamArray 仍明确拒绝。
+- Named arguments：按 VBA 标识符大小写不敏感规则映射参数名；支持命名参数乱序绑定；拒绝未知参数、重复提供参数、命名参数之后再出现位置参数。
+- ByRef：保留现有变量单元引用绑定；命名实参也可绑定 ByRef 标识符，不放宽表达式实参限制。
+- 测试新增：Optional 默认值、命名参数乱序绑定、未知名称和重复参数拒绝；既有 ByRef/ByVal/递归测试继续作为回归覆盖。
+- 提交：实现 `b8988d8225f0b79d8ba413922616ee7f87771ded`；测试 `83ca253b44f06050c03b135e3515ebfaf57f8434`。
+- 验证：尚未取得这两个提交的 GitHub Actions 完整结果；未声称 gofmt、`go test ./...` 或 `go vet ./...` 通过。需优先检查 Parser 对命名实参的 AST 形状和 Optional 默认表达式的语义约束。
+- 已知限制：尚未实现遗漏参数占位符（如连续逗号）、Optional 无默认值的 Missing 语义、ParamArray 打包、命名参数语法的完整 VBA 边界、调用语句无括号形式，以及 ByRef 类型兼容性的完整规则。
+- 下一步：先验收 CI 并修复回归；随后实现遗漏参数占位符与 Missing Variant 语义，再实现 ParamArray 一维 Variant 数组绑定；完成后推进过程级 Err/Resume 状态。
