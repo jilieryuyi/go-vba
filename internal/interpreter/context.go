@@ -211,7 +211,6 @@ func variableDefault(reference *ast.TypeReference) (runtime.Variant, runtime.Kin
 	}
 }
 
-
 func (c *EvaluationContext) variableDefault(reference *ast.TypeReference) (runtime.Variant, runtime.Kind, bool, error) {
 	initial, kind, typed, err := variableDefault(reference)
 	if err == nil || reference == nil {
