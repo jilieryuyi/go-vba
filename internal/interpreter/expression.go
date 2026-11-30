@@ -1,0 +1,212 @@
+// Package interpreter evaluates VBA AST nodes using the independent runtime value model.
+package interpreter
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/token"
+)
+
+var (
+	ErrUnsupportedExpression = errors.New("unsupported VBA expression")
+	ErrUnknownIdentifier     = errors.New("unknown VBA identifier")
+	ErrUnsupportedCompare   = errors.New("Option Compare Database requires a host collation provider")
+)
+
+// Resolver supplies values for identifiers. The evaluator never reaches into a
+// project, module, Office object model, or host implementation directly.
+type Resolver func(name string) (runtime.Variant, error)
+
+// EvaluateExpression evaluates the supported expression AST subset. Binary
+// operands are evaluated eagerly, matching VBA's non-short-circuit And/Or
+// behavior. Module options are explicit so Option Compare cannot leak between
+// modules or depend on global interpreter state.
+func EvaluateExpression(expression ast.Expression, resolve Resolver, options semantic.ModuleOptions) (runtime.Variant, error) {
+	if expression == nil {
+		return runtime.Variant{}, ErrUnsupportedExpression
+	}
+
+	switch node := expression.(type) {
+	case *ast.ParenthesizedExpression:
+		return EvaluateExpression(node.Inner, resolve, options)
+	case *ast.LiteralExpression:
+		return evaluateLiteral(node.Token)
+	case *ast.IdentifierExpression:
+		if resolve == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownIdentifier, node.Name)
+		}
+		value, err := resolve(node.Name)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		return value.Clone(), nil
+	case *ast.UnaryExpression:
+		value, err := EvaluateExpression(node.Operand, resolve, options)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		switch {
+		case node.Operator.Kind == token.Plus:
+			return value, nil
+		case node.Operator.Kind == token.Minus:
+			return runtime.Sub(runtime.Long(0), value)
+		case node.Operator.Kind == token.Keyword && strings.EqualFold(node.Operator.Lexeme, "not"):
+			return runtime.EvalUnary(runtime.UnaryNot, value)
+		default:
+			return runtime.Variant{}, fmt.Errorf("%w: unary operator %q", ErrUnsupportedExpression, node.Operator.Lexeme)
+		}
+	case *ast.BinaryExpression:
+		left, err := EvaluateExpression(node.Left, resolve, options)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		// VBA logical operators are eager: evaluate the right operand even when
+		// the left operand alone would determine a Boolean result.
+		right, err := EvaluateExpression(node.Right, resolve, options)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		op, err := mapBinaryOperator(node.Operator)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		mode := runtime.CompareBinary
+		if op >= runtime.BinaryEqual && op <= runtime.BinaryGreaterEqual {
+			mode, err = runtimeCompareMode(options.Compare)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+		}
+		return runtime.EvalBinary(op, left, right, mode)
+	default:
+		return runtime.Variant{}, fmt.Errorf("%w: %T", ErrUnsupportedExpression, expression)
+	}
+}
+
+func runtimeCompareMode(mode semantic.CompareMode) (runtime.CompareMode, error) {
+	switch mode {
+	case semantic.CompareBinary:
+		return runtime.CompareBinary, nil
+	case semantic.CompareText:
+		return runtime.CompareText, nil
+	case semantic.CompareDatabase:
+		return runtime.CompareBinary, ErrUnsupportedCompare
+	default:
+		return runtime.CompareBinary, fmt.Errorf("invalid Option Compare mode %d", mode)
+	}
+}
+
+func mapBinaryOperator(operator token.Token) (runtime.BinaryOperator, error) {
+	if operator.Kind == token.Keyword {
+		switch strings.ToLower(operator.Lexeme) {
+		case "and":
+			return runtime.BinaryAnd, nil
+		case "or":
+			return runtime.BinaryOr, nil
+		case "xor":
+			return runtime.BinaryXor, nil
+		case "eqv":
+			return runtime.BinaryEqv, nil
+		case "imp":
+			return runtime.BinaryImp, nil
+		case "is":
+			return runtime.BinaryIs, nil
+		case "mod":
+			return runtime.BinaryModulo, nil
+		}
+	}
+	switch operator.Kind {
+	case token.Plus:
+		return runtime.BinaryAdd, nil
+	case token.Minus:
+		return runtime.BinarySubtract, nil
+	case token.Star:
+		return runtime.BinaryMultiply, nil
+	case token.Slash:
+		return runtime.BinaryDivide, nil
+	case token.Backslash:
+		return runtime.BinaryIntegerDivide, nil
+	case token.Caret:
+		return runtime.BinaryPower, nil
+	case token.Ampersand:
+		return runtime.BinaryConcat, nil
+	case token.Equal:
+		return runtime.BinaryEqual, nil
+	case token.NotEqual:
+		return runtime.BinaryNotEqual, nil
+	case token.Less:
+		return runtime.BinaryLess, nil
+	case token.LessEqual:
+		return runtime.BinaryLessEqual, nil
+	case token.Greater:
+		return runtime.BinaryGreater, nil
+	case token.GreaterEqual:
+		return runtime.BinaryGreaterEqual, nil
+	default:
+		return 0, fmt.Errorf("%w: binary operator %q", ErrUnsupportedExpression, operator.Lexeme)
+	}
+}
+
+func evaluateLiteral(value token.Token) (runtime.Variant, error) {
+	switch value.Kind {
+	case token.StringLiteral:
+		if len(value.Lexeme) < 2 || value.Lexeme[0] != '"' || value.Lexeme[len(value.Lexeme)-1] != '"' {
+			return runtime.Variant{}, fmt.Errorf("invalid string literal %q", value.Lexeme)
+		}
+		return runtime.String(strings.ReplaceAll(value.Lexeme[1:len(value.Lexeme)-1], "\"\"", "\"")), nil
+	case token.DateLiteral:
+		return runtime.CDate(runtime.String(strings.Trim(value.Lexeme, "#")))
+	case token.FloatingLiteral:
+		text := strings.TrimRight(value.Lexeme, "!#")
+		number, err := strconv.ParseFloat(text, 64)
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("invalid floating literal %q: %w", value.Lexeme, err)
+		}
+		return runtime.Double(number), nil
+	case token.IntegerLiteral:
+		return evaluateIntegerLiteral(value.Lexeme)
+	case token.Keyword:
+		switch strings.ToLower(value.Lexeme) {
+		case "true":
+			return runtime.Boolean(true), nil
+		case "false":
+			return runtime.Boolean(false), nil
+		case "nothing":
+			return runtime.Nothing(), nil
+		case "empty":
+			return runtime.Empty(), nil
+		case "null":
+			return runtime.Null(), nil
+		}
+	}
+	return runtime.Variant{}, fmt.Errorf("%w: literal %q", ErrUnsupportedExpression, value.Lexeme)
+}
+
+func evaluateIntegerLiteral(source string) (runtime.Variant, error) {
+	text := strings.ReplaceAll(source, "_", "")
+	text = strings.TrimRight(text, "%&^")
+	base := 10
+	digits := text
+	if len(text) > 2 && text[0] == '&' {
+		switch text[1] {
+		case 'H', 'h':
+			base, digits = 16, text[2:]
+		case 'O', 'o':
+			base, digits = 8, text[2:]
+		}
+	}
+	number, err := strconv.ParseInt(digits, base, 64)
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("invalid integer literal %q: %w", source, err)
+	}
+	if number >= -2147483648 && number <= 2147483647 {
+		return runtime.Long(int32(number)), nil
+	}
+	return runtime.LongLong(number), nil
+}
