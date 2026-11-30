@@ -12,7 +12,7 @@
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 已建立表达式 evaluator 和树遍历执行上下文；支持赋值、局部标量 Dim/Const、块级 If、Select Case、For...Next、Do...Loop、While...Wend，以及 Variant 一维数组 For Each 首版；过程调用、成员/索引访问、ByRef、完整数组语义和错误处理尚未实现 |
+| Interpreter | 已建立表达式 evaluator 和语句执行器；支持赋值、局部标量 Dim/Const、If、Select Case、For、Do、While、Variant 一维数组 For Each；已实现同一语句列表内标签索引、GoTo 跳转、On Error GoTo 标签转移及 Resume Next 恢复；过程调用、跨嵌套块跳转、Resume 原语句重试、Err 对象、成员/索引访问、ByRef 和完整数组语义尚未实现 |
 | VBA Runtime / Variant | 进行中；Binary Dispatcher 已由 AST evaluator 调用，Option Compare Binary/Text 已按模块配置传入 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
@@ -786,6 +786,15 @@
 - 验证：本轮提交后尚未取得 GitHub Actions 的 gofmt、`go test ./...`、`go vet ./...` 结果；CI 通过前不标记验收完成。
 - 下一步：完善错误处理程序标签跳转与语句位置模型，再实现 Resume/Resume Next 重执行语义及 Err 对象。
 
+
+### 2026-11-30 — P4-05 标签跳转与错误处理执行首版
+
+- Interpreter 为每个 `Execute` 语句序列建立大小写不敏感标签索引；`GoTo label` 可在当前语句列表中跳转，重复标签和未定义目标会返回明确错误。
+- `On Error GoTo label` 在当前执行列表遇到普通运行时错误时转移至指定标签；错误处理程序激活期间再次发生错误不会递归进入同一处理程序。
+- `Resume Next` 在活动错误处理程序中恢复到出错语句之后，并清除 handler-active 状态；在非活动处理程序中使用会返回明确的未支持错误。
+- 新增测试覆盖大小写不敏感 GoTo、错误处理标签转移、Resume Next 恢复及处理程序错误不重入。
+- 限制：标签索引按单次 `Execute` 的语句列表建立；尚不支持跨嵌套块/过程跳转、`Resume` 重试原语句、`Resume label`、数字行号标签、Err 对象及过程级错误状态隔离。该实现是可测试的首版控制流，不代表完整 VBA 错误处理兼容。
+- 验证：代码已提交；当前尚未取得 CI 结果，不记录 gofmt、`go test ./...` 或 `go vet ./...` 通过。
 
 ### 2026-11-30 — P4-04 On Error GoTo 标签语法扩展
 
