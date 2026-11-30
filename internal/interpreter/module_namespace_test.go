@@ -28,6 +28,11 @@ func TestQualifiedModuleProceduresAndAmbiguousUnqualifiedCalls(t *testing.T) {
 				ReturnType: &ast.TypeReference{Name: "Long"},
 				Body:       parseStatementsForContext("ReadPrivate = PrivateValue()"),
 			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "ReadFirstValue",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body:       parseStatementsForContext("ReadFirstValue = Value()"),
+			},
 		},
 	}
 	second := &ast.Module{
@@ -42,6 +47,11 @@ func TestQualifiedModuleProceduresAndAmbiguousUnqualifiedCalls(t *testing.T) {
 				Kind: ast.FunctionProcedure, Name: "CallPrivate",
 				ReturnType: &ast.TypeReference{Name: "Long"},
 				Body:       parseStatementsForContext("CallPrivate = FirstModule.PrivateValue()"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "ReadSecondValue",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body:       parseStatementsForContext("ReadSecondValue = Value()"),
 			},
 		},
 	}
@@ -67,6 +77,20 @@ func TestQualifiedModuleProceduresAndAmbiguousUnqualifiedCalls(t *testing.T) {
 	}
 	if _, err := ctx.Evaluate(parseExpressionForContext("Value()")); !errors.Is(err, ErrAmbiguousProcedure) {
 		t.Fatalf("unqualified duplicate procedure error = %v, want ErrAmbiguousProcedure", err)
+	}
+	firstLocal, err := ctx.Evaluate(parseExpressionForContext("FirstModule.ReadFirstValue()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := firstLocal.Int64(); number != 11 {
+		t.Fatalf("FirstModule local unqualified Value = %v, want 11", firstLocal)
+	}
+	secondLocal, err := ctx.Evaluate(parseExpressionForContext("SecondModule.ReadSecondValue()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := secondLocal.Int64(); number != 22 {
+		t.Fatalf("SecondModule local unqualified Value = %v, want 22", secondLocal)
 	}
 	privateValue, err := ctx.Evaluate(parseExpressionForContext("FirstModule.ReadPrivate()"))
 	if err != nil {
