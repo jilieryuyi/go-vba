@@ -62,7 +62,6 @@ func TestClassTypedFieldDefaultsToNothingAndAcceptsClassInstance(t *testing.T) {
 	}
 }
 
-
 func TestClassObjectReferenceIdentityAndNothing(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterClassModule(&ast.Module{Name: "IdentityNode", Kind: ast.ClassModule}); err != nil {
