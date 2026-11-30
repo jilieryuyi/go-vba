@@ -1281,3 +1281,9 @@
 - 实现提交 `e826946e`，标量 Set 接线提交 `972809f6`，测试及格式修正提交 `4f29f467`。CI run `46522787496`（Go 1.23）中 gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - CI 复盘：测试提交首轮仅因新增测试文件空行未通过 gofmt；格式修正后完整测试通过。实现提交 `e826946e` 对应 run `46522674122` 已独立通过全部检查；中间 run 的失败均为格式检查未通过，不代表最终状态。
 - 边界：默认值表达式目前在调用上下文求值；Property Let/Set 的命名索引参数、索引参数 ByRef 写回、ParamArray 以及对象返回 Getter 的完整赋值语义仍待实现。
+
+
+### P4-14 补充 — Optional Property Set 索引参数回归
+
+- 新增 Property Set 执行级测试，覆盖 `Set item.Item = child` 使用 Optional 索引默认值，以及 `Set item.Item(8) = child` 使用显式索引值；同时验证对象值始终绑定到最后一个 Property Set 参数。
+- 首次测试提交因 gofmt 检查未通过（仅测试文件格式问题），格式修正提交 `7aa5ae4b1c11c818d7fb3457ee0138c51ad9515b` 对应 GitHub Actions run `46523112255`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
