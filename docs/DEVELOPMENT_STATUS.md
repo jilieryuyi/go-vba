@@ -1157,4 +1157,6 @@
 - Class Module 实例方法的参数绑定采用相同分类，避免两套调用路径返回不同错误编号。
 - 对象成员调用接线：非对象接收者映射 424；宿主对象不支持方法调用映射 438。
 - 新增标准过程参数绑定测试、类方法参数绑定测试及错误目录测试。
-- 待 CI 验收后记录最终提交和 run。尚未接入的范围：Property Get/Let/Set 参数签名、数组未分配/越界/维度错误、事件回调错误的完整 VBA 编号映射。
+- 为保持现有 API 兼容，新分类错误同时保留原有 ErrUnsupportedArgument / ErrUnsupportedMember 的 errors.Is 可识别性；调用方可按新旧两种语义判断。
+- 最终代码提交：`14c54ce97d1ffefe0f38ce74bde493d3b9bb7886`；GitHub Actions run `46512819704`（Go 1.23）中 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 尚未接入的范围：Property Get/Let/Set 参数签名、数组未分配/越界/维度错误、事件回调错误的完整 VBA 编号映射。
