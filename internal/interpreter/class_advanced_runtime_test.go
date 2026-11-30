@@ -283,7 +283,6 @@ func TestObjectValuedPropertyGetDelegatesIndexedCallToReturnedDefaultMember(t *t
 	}
 }
 
-
 func TestObjectValuedPropertyGetDelegatesIndexedLetAssignment(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
