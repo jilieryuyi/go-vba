@@ -272,3 +272,71 @@ func TestErrorRaisedInsideCalleeHandlerPropagatesToCallerHandler(t *testing.T) {
 		t.Fatalf("result = %v, want 42", value)
 	}
 }
+
+
+func TestRuntimeErrorCapturesNestedProcedureCallStackAndSource(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "TraceModule", Declarations: []ast.Declaration{
+		procedure("TopLevel", ast.SubProcedure, nil, nil, "MiddleLevel"),
+		procedure("MiddleLevel", ast.SubProcedure, nil, nil, "FailingLeaf"),
+		procedure("FailingLeaf", ast.SubProcedure, nil, nil, "missingTraceTarget = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.Execute(parseStatementsForContext("TopLevel"))
+	if err == nil {
+		t.Fatal("expected nested procedure error")
+	}
+	var vbaErr *runtime.RuntimeError
+	if !errors.As(err, &vbaErr) {
+		t.Fatalf("error type = %T, want *runtime.RuntimeError: %v", err, err)
+	}
+	if vbaErr.Number != 5 {
+		t.Fatalf("error number = %d, want generic VBA error 5", vbaErr.Number)
+	}
+	if vbaErr.Source != "FailingLeaf" {
+		t.Fatalf("Err.Source = %q, want FailingLeaf", vbaErr.Source)
+	}
+	if !vbaErr.Location.IsValid() || vbaErr.Location.Start.Line != 1 {
+		t.Fatalf("source location = %+v, want valid line 1 span", vbaErr.Location)
+	}
+	want := []string{"TopLevel", "MiddleLevel", "FailingLeaf"}
+	if len(vbaErr.CallStack) != len(want) {
+		t.Fatalf("call stack length = %d, want %d: %+v", len(vbaErr.CallStack), len(want), vbaErr.CallStack)
+	}
+	for i, name := range want {
+		if vbaErr.CallStack[i].Procedure != name {
+			t.Fatalf("call stack[%d] = %q, want %q", i, vbaErr.CallStack[i].Procedure, name)
+		}
+	}
+	for i := 0; i < len(vbaErr.CallStack)-1; i++ {
+		if !vbaErr.CallStack[i].CallSite.IsValid() {
+			t.Fatalf("call stack[%d] missing call-site span: %+v", i, vbaErr.CallStack[i])
+		}
+	}
+	if len(ctx.callStack) != 0 {
+		t.Fatalf("call stack leaked after unwinding: %+v", ctx.callStack)
+	}
+}
+
+func TestRuntimeErrorPreservesExplicitErrRaiseSourceAndNumberWithCallStack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "RaisedErrors", Declarations: []ast.Declaration{
+		procedure("RaiseFromChild", ast.SubProcedure, nil, nil, "Err.Raise 777, \"Custom.Source\", \"raised\""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.Execute(parseStatementsForContext("RaiseFromChild"))
+	var vbaErr *runtime.RuntimeError
+	if !errors.As(err, &vbaErr) {
+		t.Fatalf("error = %v, want RuntimeError", err)
+	}
+	if vbaErr.Number != 777 || vbaErr.Source != "Custom.Source" || vbaErr.Description != "raised" {
+		t.Fatalf("explicit Err.Raise metadata changed: %+v", vbaErr)
+	}
+	if len(vbaErr.CallStack) != 1 || vbaErr.CallStack[0].Procedure != "RaiseFromChild" {
+		t.Fatalf("call stack = %+v, want RaiseFromChild", vbaErr.CallStack)
+	}
+}
