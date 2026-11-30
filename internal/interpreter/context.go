@@ -60,26 +60,26 @@ type moduleRuntime struct {
 }
 
 type EvaluationContext struct {
-	Options             semantic.ModuleOptions
-	Variables           *Environment
-	resumeNext          bool
-	errorLabel          string
-	handlerActive       bool
-	resumeIndex         int
-	executeDepth        int
-	procedures          map[string]*ast.ProcedureDeclaration
-	procedureModules    map[string]*moduleRuntime
-	ambiguousProcedures map[string]bool
-	modules             map[string]*moduleRuntime
+	Options                semantic.ModuleOptions
+	Variables              *Environment
+	resumeNext             bool
+	errorLabel             string
+	handlerActive          bool
+	resumeIndex            int
+	executeDepth           int
+	procedures             map[string]*ast.ProcedureDeclaration
+	procedureModules       map[string]*moduleRuntime
+	ambiguousProcedures    map[string]bool
+	modules                map[string]*moduleRuntime
 	currentModule          *moduleRuntime
 	currentStaticLocals    *Environment
 	currentProcedureStatic bool
 	staticLocals           map[*ast.ProcedureDeclaration]*Environment
 	moduleSequence         uint64
 	classes                map[string]*classDefinition
-	rootVariables       *Environment
-	currentObject       runtime.Variant
-	callDepth           int
+	rootVariables          *Environment
+	currentObject          runtime.Variant
+	callDepth              int
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
