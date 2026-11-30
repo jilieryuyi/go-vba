@@ -1234,3 +1234,13 @@
 - 回归测试覆盖显式过程调用的未定义过程错误 35、过程调用深度超限错误 28，以及 On Error Resume Next 后通过 Err.Number 读取映射结果。
 - 测试使用显式 CallExpression（过程名后带括号），明确区分过程调用与未声明标识符表达式。
 - 更早的失败工作流仍保留在 GitHub；本条只记录修复后指定提交的真实通过结果。
+
+
+### 2026-12-01 — P4-14 Property Let 缺失错误接入（首批）
+
+- 交付：Class Module 的普通属性赋值与带索引属性赋值，在缺少 Property Let、但存在标量 Property Get 且同名成员不是字段时，返回 runtime.ErrPropertyLetNotDefined，由统一错误目录映射为 VBA 451。
+- 语义边界：仅对声明了非对象返回类型的 Property Get 映射 451；对象返回类型及未明确返回类型的 Getter 不直接套用此错误号，避免忽略 VBA 451 描述中的“Property Get 未返回对象”条件。
+- 保留行为：同名实际字段仍走字段赋值路径；完全不存在的成员不误报为 451，继续沿既有未知成员错误路径处理。
+- 测试：新增只读标量 Property Get 赋值返回 451、普通不存在成员不被误分类、On Error Resume Next 后 Err.Number 为 451 的执行级回归测试。
+- CI 纠正记录：首轮 CI 发现测试对未知成员原有分类的断言不准确，后续 CI 又发现测试文件缺少 errors 导入；均已按日志修正。最终提交 3cfd8c39d417bc9c7679a4f5bdfc41b00c857e82 对应 GitHub Actions run 46520593435（Go 1.23）已完成 Check formatting、go test ./...、go vet ./...，全部成功。
+- 边界：Property Set 缺失、对象返回 Getter 的赋值语义、Getter/Let/Set 参数签名和默认成员委派仍未完成；本次不宣称完整实现 VBA 属性赋值规则。
