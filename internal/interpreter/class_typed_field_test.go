@@ -1,0 +1,63 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestClassTypedFieldDefaultsToNothingAndAcceptsClassInstance(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	childClass := &ast.Module{Name: "ChildNode", Kind: ast.ClassModule}
+	holderClass := &ast.Module{
+		Name: "NodeHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mChild", Type: &ast.TypeReference{Name: "ChildNode"}}}},
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Child",
+				ReturnType: &ast.TypeReference{Name: "ChildNode"},
+				Body:       parseStatementsForContext("Set Child = mChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertySetProcedure,
+				Name:       "Child",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "ChildNode"}, Passing: ast.ByVal}},
+				Body:       parseStatementsForContext("Set mChild = value"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(childClass); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(holderClass); err != nil {
+		t.Fatal(err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New NodeHolder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	initial, err := ctx.Evaluate(parseExpressionForContext("holder.Child"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if initial.Kind() != runtime.NothingKind {
+		t.Fatalf("uninitialized class reference kind = %s, want Nothing", initial.Kind())
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Child = New ChildNode")); err != nil {
+		t.Fatal(err)
+	}
+	child, err := ctx.Evaluate(parseExpressionForContext("holder.Child"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if child.Kind() != runtime.ObjectKind {
+		t.Fatalf("assigned class reference kind = %s, want Object", child.Kind())
+	}
+}
