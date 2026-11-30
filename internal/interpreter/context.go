@@ -606,13 +606,11 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 		procedure = moduleProcedure
 	} else {
 		procedureKey := normalizeIdentifier(identifier.Name)
-		if c.ambiguousProcedures[procedureKey] {
-			return runtime.Variant{}, fmt.Errorf("%w: %s", ErrAmbiguousProcedure, identifier.Name)
-		}
-		owner := c.procedureModules[procedureKey]
+		var owner *moduleRuntime
 		if c.currentModule != nil {
-			if local := c.currentModule.procedures[procedureKey]; local != nil {
-				procedure, owner = local, c.currentModule
+			procedure = c.currentModule.procedures[procedureKey]
+			if procedure != nil {
+				owner = c.currentModule
 			}
 		}
 		if procedure == nil {
