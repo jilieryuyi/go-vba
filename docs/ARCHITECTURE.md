@@ -372,3 +372,6 @@ findVisibleVariable 将 Public/Global 模块成员的无限定查找集中在 In
 - 解释器捕获运行时错误时更新 Err；已有 `runtime.RuntimeError` 的编号、描述和 Source 被保留。当前通用 Go 错误映射只是首版策略，不代表完整 VBA 错误编号表。
 
 Err 是语言运行时对象，使用 `runtime.MemberReader`、`MemberLetWriter`、`MemberInvoker` 通用对象协议；Office Host Adapter 不需要直接依赖 Err 的实现。HelpFile、HelpContext、LastDllError、完整错误号映射以及宿主异常分类仍待后续迭代。
+
+
+Err 的无参数方法也支持 VBA 常见的无括号语句形式（例如 `Err.Clear`）。解释器将独立成员表达式语句作为无参数成员调用处理；这同时适用于遵循通用 MemberInvoker 协议的宿主对象，不是 Err 专属语法分支。
