@@ -431,3 +431,8 @@ Err 运行时对象现提供五个可写属性：`Number`、`Description`、`Sou
 - 438：接收者是对象，但宿主对象未提供方法调用能力。
 
 标准模块过程和 Class Module 实例方法使用一致的 448/449/450 分类。错误仍保留过程名、形参名和实参位置等描述信息。为避免破坏既有调用方，新增分类错误同时保留旧版 ErrUnsupportedArgument / ErrUnsupportedMember 的 errors.Is 兼容性；新代码可检查 runtime sentinel 获取标准 VBA 编号，旧代码仍可按解释器内部错误类别处理。该分类不代表所有属性访问器、数组和事件回调都已接线；这些调用路径继续按各自任务逐项补齐。
+
+
+## 21. 数组运行时错误边界
+
+数组访问错误使用稳定的 runtime sentinel 表达，而不是在 `MapError` 中匹配错误文本。当前数组未分配、下标越界和维度数量不匹配均映射到 VBA 错误 9（Subscript out of range）；非法 `ReDim Preserve` 使用独立原因，当前归入应用定义错误 5。该映射是解释器内部错误契约，不代表所有 VBA 数组与 SAFEARRAY 边界行为已覆盖。宿主数组适配器应将可识别的宿主错误包装为 `HostError`，并保留 Cause、Source 和帮助上下文。
