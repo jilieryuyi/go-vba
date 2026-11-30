@@ -702,6 +702,14 @@ func isVariantParameter(parameter *ast.Parameter) bool {
 
 func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureArgument) (runtime.Variant, error) {
 	key := normalizeIdentifier(name)
+	procedure := c.procedures[key]
+	moduleState := c.procedureModules[key]
+	if object, err := c.currentObject.Object(); err == nil {
+		if instance, ok := object.(*classInstance); ok &&
+			instance.findProcedure(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure) == procedure && procedure != nil {
+			return c.invokeProcedureDeclaration(procedure, nil, arguments)
+		}
+	}
 	if c.ambiguousProcedures[key] {
 		if c.currentModule != nil {
 			if local := c.currentModule.procedures[key]; local != nil {
@@ -710,8 +718,6 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 		}
 		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrAmbiguousProcedure, name)
 	}
-	procedure := c.procedures[key]
-	moduleState := c.procedureModules[key]
 	if c.currentModule != nil {
 		if local := c.currentModule.procedures[key]; local != nil {
 			procedure, moduleState = local, c.currentModule
@@ -722,12 +728,6 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 	}
 	if moduleState != nil && semantic.EffectiveAccess(moduleState.module.Kind, procedure) == ast.PrivateAccess && c.currentModule != moduleState {
 		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrMemberNotAccessible, procedure.Name)
-	}
-	if object, err := c.currentObject.Object(); err == nil {
-		if instance, ok := object.(*classInstance); ok &&
-			instance.findProcedure(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure) == procedure {
-			moduleState = nil
-		}
 	}
 	return c.invokeProcedureDeclaration(procedure, moduleState, arguments)
 }
