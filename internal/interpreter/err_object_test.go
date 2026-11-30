@@ -191,3 +191,30 @@ func TestErrRaiseHelpMetadataAndReadOnlyLastDllError(t *testing.T) {
 		t.Fatal("Err.LastDllError assignment unexpectedly succeeded")
 	}
 }
+
+
+func TestErrStateUsesHostErrorAdapter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	cause := errors.New("backing document is locked")
+	ctx.recordRuntimeError(runtime.NewHostError(4605, "Document is locked", "Office.Document.Save", "office-help.chm", 88, cause))
+	for name, want := range map[string]string{
+		"Number": "4605", "Description": "Document is locked",
+		"Source": "Office.Document.Save", "HelpFile": "office-help.chm", "HelpContext": "88",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext("Err." + name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "Description" || name == "Source" || name == "HelpFile" {
+			got, _ := value.Text()
+			if got != want {
+				t.Fatalf("Err.%s = %q, want %q", name, got, want)
+			}
+		} else {
+			got, _ := value.Int64()
+			if fmt.Sprint(got) != want {
+				t.Fatalf("Err.%s = %d, want %s", name, got, want)
+			}
+		}
+	}
+}
