@@ -18,7 +18,7 @@ The project is developed from the language specification upward. It is not a mac
 
 ## Current status
 
-- Overall phase: **P2 — semantic analysis and execution foundation**
+- Overall phase: **P3 — VBA value model and runtime foundation**
 - Go module and project foundation: **initialized**
 - Lexer: **initial subset implemented; coverage remains incomplete**
 - AST: **foundational node model implemented**
@@ -27,9 +27,10 @@ The project is developed from the language specification upward. It is not a mac
 - Procedure declarations: **initial subset implemented** (Sub, Function, Property Get/Let/Set, parameter modifiers, and return types)
 - Module parser: **initial subset implemented** (Option statements, module variables/constants, arrays, Enum, user-defined Type, Attribute, Declare Function/Sub and Event declarations, and procedure integration)
 - Semantic analyzer: **initial implementation in progress** (project/module/procedure scopes, declaration indexing, identifier reference collection, and module visibility resolution with VBA default access levels, Friend/Private/Public class-instance member visibility, Friend/constant modifier diagnostics, Property accessor visibility consistency (SEM010), and Option Private Module recognition (SEM011), plus per-module Option Explicit/Compare/Base/Private Module analysis, a project-level Option Explicit diagnostic pass, and a conservative built-in name catalog, and an initial loaded-project reference resolver (ordered unqualified imports are integrated into project analysis; qualified AST chains are checked and produce SEM012/SEM013 source diagnostics; unqualified and qualified reference ambiguity now produce SEM013 source diagnostics))
-- Interpreter and VBA runtime: **not started**
+- Interpreter: **not started**
+- VBA runtime: **initial tagged Variant value model implemented** (special values, scalar subtype tags, exact Decimal storage, opaque host object references, defensive copies for Array/UDT; conversion and execution semantics remain unimplemented)
 - Host adapter: **not started**
-- Latest verified CI: **project reference graph foundation passed** (`gofmt`, `go test ./...`, `go vet ./...`; run `46325697839`); qualified project-reference AST binding and diagnostics are implemented in the initial form; latest verified CI run `46334764772` passed gofmt, `go test ./...`, and `go vet ./...`; diagnostic contract and code ranges are documented; cross-block terminator recovery matrix is passing; same-kind nesting and colon recovery tests now pass; P1-07 parser recovery is complete; P2 project model, nested scopes, expression binding, statement reference collection, procedure-local Dim/Static/Const parsing/indexing, and integrated project-level Option Explicit analysis, loaded project-reference resolution, and an initial declaration type-name resolver for intrinsic/Variant/Object/Enum/UDT/Class types, Enum/UDT member lookup APIs, and basic Property accessor signature diagnostics are implemented and CI-verified
+- Latest verified CI: **project reference graph foundation passed** (`gofmt`, `go test ./...`, `go vet ./...`; run `46325697839`); qualified project-reference AST binding and diagnostics are implemented in the initial form; latest verified CI run `46334764772` passed gofmt, `go test ./...`, and `go vet ./...`; diagnostic contract and code ranges are documented; cross-block terminator recovery matrix is passing; same-kind nesting and colon recovery tests now pass; P1-07 parser recovery is complete; P2 project model, nested scopes, expression binding, statement reference collection, procedure-local Dim/Static/Const parsing/indexing, and integrated project-level Option Explicit analysis, loaded project-reference resolution, and an initial declaration type-name resolver for intrinsic/Variant/Object/Enum/UDT/Class types, Enum/UDT member lookup APIs, basic Property accessor signature diagnostics, and the initial tagged Variant runtime value model are implemented and CI-verified
 
 The authoritative progress record is [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). See [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
 
