@@ -367,7 +367,7 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 			continue
 		}
 		if !parameter.Optional {
-			return runtime.Variant{}, fmt.Errorf("%w: missing class member argument %s", runtime.ErrArgumentNotOptional, parameter.Name)
+			return runtime.Variant{}, fmt.Errorf("%w: %w: missing class member argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
 		if parameter.Default != nil {
 			return runtime.Variant{}, fmt.Errorf("%w: optional class member defaults are not yet supported", ErrUnsupportedArgument)
@@ -488,10 +488,10 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 		}
 	}
 	if len(call.Arguments) < required {
-		return runtime.Variant{}, fmt.Errorf("%w: %s requires at least %d arguments, got %d", runtime.ErrArgumentNotOptional, name, required, len(call.Arguments))
+		return runtime.Variant{}, fmt.Errorf("%w: %w: %s requires at least %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, name, required, len(call.Arguments))
 	}
 	if paramArrayIndex < 0 && len(call.Arguments) > len(parameters) {
-		return runtime.Variant{}, fmt.Errorf("%w: %s accepts at most %d arguments, got %d", runtime.ErrWrongNumberOfArguments, name, len(parameters), len(call.Arguments))
+		return runtime.Variant{}, fmt.Errorf("%w: %w: %s accepts at most %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, name, len(parameters), len(call.Arguments))
 	}
 	paramArrayValues := make([]runtime.Variant, 0)
 	for i, argument := range call.Arguments {
@@ -508,14 +508,14 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 				}
 			}
 			if position < 0 {
-				return runtime.Variant{}, fmt.Errorf("%w: %s has no parameter named %q", runtime.ErrNamedArgumentNotFound, name, argument.Name)
+				return runtime.Variant{}, fmt.Errorf("%w: %w: %s has no parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, name, argument.Name)
 			}
 			if position == paramArrayIndex {
 				return runtime.Variant{}, fmt.Errorf("%w: ParamArray cannot be supplied by name", ErrUnsupportedArgument)
 			}
 		} else {
 			if seenNamed {
-				return runtime.Variant{}, fmt.Errorf("%w: positional argument follows named class member argument", runtime.ErrWrongNumberOfArguments)
+				return runtime.Variant{}, fmt.Errorf("%w: %w: positional argument follows named class member argument", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
 			}
 			for nextPosition < len(parameters) && assigned[nextPosition] {
 				nextPosition++
@@ -535,10 +535,10 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 			nextPosition++
 		}
 		if position >= len(parameters) {
-			return runtime.Variant{}, fmt.Errorf("%w: too many class member arguments", runtime.ErrWrongNumberOfArguments)
+			return runtime.Variant{}, fmt.Errorf("%w: %w: too many class member arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
 		}
 		if assigned[position] {
-			return runtime.Variant{}, fmt.Errorf("%w: class member parameter %s supplied more than once", runtime.ErrWrongNumberOfArguments, parameters[position].Name)
+			return runtime.Variant{}, fmt.Errorf("%w: %w: class member parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameters[position].Name)
 		}
 		parameter := parameters[position]
 		if parameter.Passing == ast.ByRef {
