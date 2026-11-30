@@ -197,8 +197,8 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 	}
 	if setter := o.findProcedure(name, ast.PropertyLetProcedure); setter != nil {
 		if err := o.checkProcedureAccess(setter); err != nil {
-			return err
-		}
+		return err
+	}
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
 	}
@@ -214,8 +214,8 @@ func (o *classInstance) SetMember(name string, value runtime.Variant) error {
 	}
 	if setter := o.findProcedure(name, ast.PropertySetProcedure); setter != nil {
 		if err := o.checkProcedureAccess(setter); err != nil {
-			return err
-		}
+		return err
+	}
 		_, err := o.invoke(setter, []runtime.Variant{value})
 		return err
 	}
