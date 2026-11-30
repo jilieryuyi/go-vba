@@ -102,8 +102,8 @@ func TestClassIndexedPropertyLetArgumentFailuresMapToVBAErrors(t *testing.T) {
 				Body:       parseStatementsForContext("Item = 0"),
 			},
 			&ast.ProcedureDeclaration{
-				Kind:       ast.PropertyLetProcedure,
-				Name:       "Item",
+				Kind: ast.PropertyLetProcedure,
+				Name: "Item",
 				Parameters: []*ast.Parameter{
 					{Name: "index", Type: longType, Passing: ast.ByVal},
 					{Name: "value", Type: longType, Passing: ast.ByVal},
