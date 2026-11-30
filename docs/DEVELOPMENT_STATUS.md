@@ -12,7 +12,7 @@
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 已建立表达式 evaluator 和语句执行器；支持赋值、局部标量 Dim/Const、If、Select Case、For、Do、While、Variant 一维数组 For Each；已实现同一语句列表内标签索引、GoTo 跳转、On Error GoTo 标签转移及 Resume Next 恢复；已新增模块过程注册、Sub/Function 调用帧、函数结果变量及递归调用；已支持必需 ByVal 与 ByRef 标识符参数（引用回写及嵌套转发）；Optional/ParamArray、过程调用语句无括号形式和属性过程仍未实现；跨嵌套块跳转、Resume 原语句重试、Err 对象、成员/索引访问、ByRef 和完整数组语义尚未实现 |
+| Interpreter | 已建立表达式 evaluator 和语句执行器；支持赋值、局部标量 Dim/Const、If、Select Case、For、Do、While、Variant 一维数组 For Each；已实现同一语句列表内标签索引、GoTo 跳转、On Error GoTo 标签转移及 Resume Next 恢复；已新增模块过程注册、Sub/Function 调用帧、函数结果变量及递归调用；已支持必需 ByVal 与 ByRef 标识符参数（引用回写及嵌套转发）；Optional 默认值、命名参数及 Optional Variant 的 Missing/IsMissing 已有首版实现；ParamArray、过程调用语句无括号形式和属性过程仍未实现；跨嵌套块跳转、Resume 原语句重试、Err 对象、成员/索引访问、ByRef 和完整数组语义尚未实现 |
 | VBA Runtime / Variant | 进行中；Binary Dispatcher 已由 AST evaluator 调用，Option Compare Binary/Text 已按模块配置传入 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
@@ -858,3 +858,12 @@
 - 验证：尚未取得这两个提交的 GitHub Actions 完整结果；未声称 gofmt、`go test ./...` 或 `go vet ./...` 通过。需优先检查 Parser 对命名实参的 AST 形状和 Optional 默认表达式的语义约束。
 - 已知限制：尚未实现遗漏参数占位符（如连续逗号）、Optional 无默认值的 Missing 语义、ParamArray 打包、命名参数语法的完整 VBA 边界、调用语句无括号形式，以及 ByRef 类型兼容性的完整规则。
 - 下一步：先验收 CI 并修复回归；随后实现遗漏参数占位符与 Missing Variant 语义，再实现 ParamArray 一维 Variant 数组绑定；完成后推进过程级 Err/Resume 状态。
+
+
+### 2026-11-30 — P4-06-02 Optional Variant Missing 与 IsMissing
+- 交付：internal/runtime/variant.go 增加独立的 MissingKind 与 Missing()；internal/interpreter/context.go 支持省略 Optional Variant 参数和命名/位置参数中的遗漏占位符；internal/interpreter/expression.go 支持 MissingExpression 求值；过程调用内置识别 IsMissing。
+- 语义：Missing 与 Empty、Null、Nothing 分离；Optional Variant 无默认值且未提供时绑定 Missing；显式遗漏占位符只允许绑定 Optional Variant；IsMissing 对 Missing 返回 True，对 Empty 等普通值返回 False；Optional 非 Variant 且无默认值拒绝执行。
+- 测试：新增 Optional Variant 省略、首参数遗漏占位符、Empty 与 Missing 区分、非法 Optional typed 参数测试。
+- CI：本轮最新代码提交后尚未取得 Actions 结果；此前发现并修复上轮 procedure_test.go 多余空行导致的 gofmt 失败（修复提交 7a1266d4098dd38b4f8d7981da6436f90516268a 对应 run 46387927986 已通过）。本轮新增代码尚未标记为通过。
+- 限制：IsMissing 当前作为解释器内置过程名处理，暂未加入完整标准库注册表；ParamArray、无括号调用、Missing 的完整语法位置约束和 VBA 差异测试仍待实现。
+- 下一步：检查本轮 CI；修复失败项后实现 ParamArray 的 Variant 数组打包、零实参/多实参和参数边界测试。
