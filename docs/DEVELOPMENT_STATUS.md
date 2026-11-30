@@ -1261,3 +1261,12 @@
 - 索引属性新增测试首个提交未通过 CI 的 gofmt 检查，测试与 vet 因此未执行；检查日志确认仅 `internal/interpreter/indexed_property_test.go` 格式未通过。
 - 已使用 Go 1.23 gofmt 规范化测试文件并重新提交：`dcb03ed4f5ae64cedea96a0fc4b7b5463d21cbe7`。
 - 最终验证：GitHub Actions run `46521481363`（commit `dcb03ed`）中 Check formatting、`go test ./...`、`go vet ./...` 全部成功。此前失败的 run 保留在 Actions 历史中，不视为通过。
+
+
+### 2026-12-01 — P4-14 Property Set 缺失访问器错误补齐
+
+- Class Module 对标量 Property Get 属性执行 `Set` 赋值时，如果不存在对应 Property Set，且同名成员不是实际字段，统一返回 `runtime.ErrPropertyLetNotDefined`，由错误目录映射为 VBA 451。
+- 普通属性与索引属性的 `Set` 赋值路径均接入该判定；字段赋值和已存在 Property Set 的调用路径保持不变。
+- 新增执行级回归测试：对只读标量 Property Get 使用 `Set item.Value = Nothing`，验证错误号为 451。
+- 修复记录：测试提交 `a238d217` 首次 CI 仅因测试文件多余空行未通过 gofmt；格式修正提交 `a6e72ee13172bb44de38fb380d0db6c589b919d9` 对应 run `46521995808`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 边界：当前错误映射覆盖明确的标量 Property Get；对象返回型 Getter 的对象赋值、Property Set 返回值及默认成员赋值委派仍需继续按 VBA 语义实现。
