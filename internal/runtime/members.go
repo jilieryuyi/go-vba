@@ -22,7 +22,6 @@ type MemberSetWriter interface {
 	SetMember(name string, value Variant) error
 }
 
-
 // IndexedMemberLetWriter handles a Property Let assignment whose target has
 // index arguments, such as obj.Item(1) = value.
 type IndexedMemberLetWriter interface {
