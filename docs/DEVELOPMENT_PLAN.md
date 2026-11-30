@@ -376,3 +376,8 @@
 
 - [x] P4-15-SET-REGRESSION — 为索引 Property Set 增加命名索引参数、Optional 默认值、ByRef 调用方写回及对象引用身份专项回归；与 Property Let 共用 AST 驱动 setter binder。
 - [ ] P4-16 — 将 `VB_UserMemId = 0` 默认成员元数据贯通到赋值/读取/调用三类表达式路径，并补齐对象返回 Property Get 的默认成员委派语义。
+
+
+- [x] P4-15-SET-REGRESSION — 索引 Property Set 命名索引参数、Optional 默认值、ByRef 写回及对象引用身份专项回归；CI run 46538339615 通过。
+- [x] P4-16-ASSIGN — 类实例默认成员索引赋值保留 AST 命名参数与 ByRef 左值，复用 Property Let/Set 绑定器；覆盖 VB_UserMemId=0 默认成员赋值回归。
+- [ ] P4-16 后续 — 默认成员读取/调用的完整命名参数和 ByRef 绑定、对象返回 Property Get 默认成员委派、宿主对象默认成员协议。
