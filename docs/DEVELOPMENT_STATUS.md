@@ -899,8 +899,15 @@
 
 ### 2026-11-30 — P4-10-01/02/03 Property 运行时与类实例首版
 - 交付：新增 internal/interpreter/class_runtime.go；EvaluationContext 增加 Class Module 注册表；支持 RegisterClassModule、New ClassName、实例字段环境和独立实例身份。
-- Property：Property Get 通过成员读取执行；Property Let 通过普通成员赋值执行；Property Set 通过 Set 成员赋值执行；Property Get 返回变量按声明类型初始化。类实例实现既有 MemberReader/MemberInvoker/MemberLetWriter/MemberSetWriter 协议。
+- Property：Property Get 通过成员读取/索引成员调用执行；Property Let/Set 支持普通成员赋值和索引属性赋值（`obj.Item(index) = value`）；Property Get 返回变量按声明类型初始化。类实例实现成员读/调用/普通写入/索引写入协议。
 - 测试：新增 class_runtime_test.go，覆盖 New 实例化、两个实例字段隔离、Property Get/Let 读写、Property Get/Set 对象引用传递。
 - 边界：目前只支持无索引参数的 Property Let/Set；类成员调用仅支持位置参数，ByRef 绑定以临时单元处理；Optional 默认表达式、ParamArray、类初始化/终止事件、默认属性、索引属性赋值、类字段访问修饰符和 WithEvents 尚未实现。Class Module 必须显式通过 RegisterClassModule 注册。
 - CI：最终类运行时修复提交 079dc47 对应 Actions run 46391375429，gofmt、go test ./...、go vet ./... 全部通过。中间测试提交曾发现同名 Property Get/Let/Set 被误判为重复成员；已改为按访问器类别分组，同名不同类别允许共存，同类别重复仍拒绝。
-- 下一步：验收 CI 并修复；实现 Property Let/Set 索引参数（将目标成员调用的索引参数与末尾 RHS 参数合并）；随后补齐类构造/终止生命周期和方法调用参数语义。
+- 下一步：验收索引属性 CI；随后补齐类构造/终止生命周期、默认属性、访问级别和方法调用参数语义。
+
+
+### P4-10-04 — 索引 Property Let/Set 首版（2026-11-30）
+- Runtime 新增 IndexedMemberLetWriter / IndexedMemberSetWriter；Interpreter 将 `obj.Item(index) = value` 的索引实参与赋值 RHS 合并，交给类实例访问器执行。
+- classInstance 将 Property Let/Set 的索引参数按声明顺序绑定，最后一个参数接收 RHS；Property Get 的索引读取复用 MemberInvoker。
+- 新增 indexed_property_test.go，覆盖 `New`、`Property Get Item(index)`、`Property Let Item(index, value)` 的完整往返。
+- CI：索引属性最终代码提交 722942e 对应 run 46391883092，结果待确认；中间提交曾暴露赋值分支插入位置错误及格式问题，已修复后重新运行。
