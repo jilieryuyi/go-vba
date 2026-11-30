@@ -95,3 +95,39 @@ func TestConvertDecimalPreservesExactText(t *testing.T) {
 		t.Fatalf("Decimal = %s", r.RatString())
 	}
 }
+
+func TestConvertUsesExactRationalForIntegerBoundaries(t *testing.T) {
+	got, err := Convert(String("9223372036854775807"), LongLongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := got.Int64(); n != int64(^uint64(0)>>1) {
+		t.Fatalf("LongLong max = %d", n)
+	}
+	if _, err := Convert(String("9223372036854775808"), LongLongKind); err == nil {
+		t.Fatal("expected LongLong overflow")
+	}
+	if got, err := Convert(String("2.5"), IntegerKind); err != nil {
+		t.Fatal(err)
+	} else if n, _ := got.Int64(); n != 2 {
+		t.Fatalf("2.5 converted to Integer = %d, want 2", n)
+	}
+}
+
+func TestConvertCurrencyRangeAndTiesToEven(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		want  int64
+	}{{"0.00005", 0}, {"0.00015", 2}, {"-0.00005", 0}, {"-0.00015", -2}} {
+		got, err := Convert(String(tc.input), CurrencyKind)
+		if err != nil {
+			t.Fatalf("Convert(%q): %v", tc.input, err)
+		}
+		if n, _ := got.Int64(); n != tc.want {
+			t.Fatalf("Currency(%s) scaled = %d, want %d", tc.input, n, tc.want)
+		}
+	}
+	if _, err := Convert(String("999999999999999.9999"), CurrencyKind); err == nil {
+		t.Fatal("expected Currency overflow")
+	}
+}
