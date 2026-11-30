@@ -628,7 +628,6 @@ func (p *Parser) matchKeyword(word string) bool {
 	return true
 }
 
-
 // parseCallStatement handles the explicit Call keyword. Unlike an ordinary
 // expression statement, Call may be followed by either parenthesized or
 // unparenthesized arguments.
