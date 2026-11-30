@@ -1202,3 +1202,11 @@
 - 代码提交：执行分派 `50c25b660de1e8553e045b4385b18518293348ae`；Err 状态 `eb2eafc5446b2364caf97cc08ab8d4b91a1caa60`；集成测试 `a7417b07abe2ad05a581ba0d07f450b74da1f9ae`；格式修正 `a7463aca927c31a8a4472ba45db94a5edc450548`、`593e2555e1fc9490311e1b3c4c8094a2eb52c872`；来源与描述优先级修正 `56e98ff6a7f2bbe1c40b3512196448312744fa9e`。
 - CI 纠正记录：本轮早期提交触发的 Actions run 因两个测试文件未通过 gofmt 检查而失败，测试与 vet 步骤因此被跳过；不是测试通过。已修正格式并继续触发 CI，最终提交的检查结果待确认。
 - 边界：该接线覆盖 Execute 语句级错误分派与 Err 状态更新，不代表所有宿主回调、类属性调用和事件异步入口都已覆盖；这些入口仍需单独审查。
+
+
+### 2026-12-01 — P4-13 CI 编译问题修复
+- 检查 Actions 日志后确认：此前 P4-13 错误分类代码引用了五个未定义的 Runtime sentinel（Return without GoSub、Out of stack space、Sub or Function not defined、For loop not initialized、Property Let not defined），导致 go test ./... 编译失败；此前工作流也曾因测试文件 gofmt 不通过而提前终止。
+- 已在 internal/runtime/errors.go 补齐五个 sentinel 定义，保持与既有 classifyError 和错误目录编号一致。
+- 已修正 runtime_errors_test.go 的 gofmt 格式；前序 Actions 失败记录保留，不将其改记为成功。
+- 修复提交：65d29697dfd8b36ec15f3a4dcb188baed815d06a。
+- 验证：该修复提交对应 Actions run 46519385632 已触发，最终 gofmt、go test ./...、go vet ./... 结果待工作流结束后确认。
