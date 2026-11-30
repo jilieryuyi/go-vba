@@ -305,3 +305,10 @@
 - [x] 增加错误编号、目录项及描述映射测试。
 - [ ] 将 sentinel 接入具体 Interpreter 执行失败路径；目录存在不代表执行器已经产生该错误。
 - [ ] 在 CI 通过后记录 gofmt、go test ./...、go vet ./... 的真实结果。
+
+
+### P4-13 补充 — Interpreter 错误转换边界
+- [x] 新增 Interpreter 到 Runtime 的错误转换入口，映射过程调用深度耗尽为 VBA 28、未知过程为 VBA 35。
+- [x] 保留既有 RuntimeError 元数据及原始 Cause；增加 nil、已映射错误和 Interpreter 错误分类测试。
+- [ ] 将转换接入所有面向 VBA Err 状态和 Host Adapter 的执行错误出口。
+- [ ] 取得本轮 gofmt、go test ./...、go vet ./... 的 CI 结果后再验收。
