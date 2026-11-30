@@ -44,12 +44,14 @@ Every new semantic diagnostic requires tests for:
 The valid form is Option Private Module. The parser's generic OptionStatement representation stores Private as the option name and Module as its value; semantic analysis validates this pair and sets ModuleOptions.PrivateModule. Missing or unsupported values produce SEM011. The flag is retained as module metadata and is applied by the initial cross-project export view.
 
 
-## Project-reference resolver errors
+## SEM012 — Qualified project-reference lookup failure
 
-The loaded-project resolver currently exposes typed Go errors rather than source diagnostics for reference lookup:
+A dotted expression rooted at a declared project-reference alias is resolved as `Alias.Module.Member`. If the alias has no loaded target, the module is not exported, or the member is absent from the module's export view, project analysis emits SEM012 over the complete qualified member expression. Ordinary object member access is not interpreted as a project reference unless its root resolves to a declared reference alias.
 
-- `ErrUnknownProjectReference`: the alias has no loaded project target.
-- `ErrUnknownReferencedModule`: the requested module/member pair is not present in the export view.
-- `ErrAmbiguousReferencedName`: a referenced project exports multiple declarations with the same unqualified name.
+The resolver API continues to expose typed errors (`ErrUnknownProjectReference`, `ErrUnknownReferencedModule`, and `ErrUnknownReferencedMember`) for callers that perform lookup outside the integrated source analysis.
 
-These errors are API-level resolution results, not SEM diagnostics. A future source-binding pass must attach the original expression span before promoting them to user-facing diagnostics.
+## SEM013 — Ambiguous qualified project-reference member
+
+If a qualified lookup still identifies more than one exported declaration within the selected module, project analysis emits SEM013 over the complete qualified member expression. This code is reserved for ambiguity, distinct from missing alias/module/member failures.
+
+Unqualified imported-name ambiguity is not yet promoted to a source diagnostic. The import scope prevents a lower-priority reference from silently replacing an ambiguous higher-priority export, but the source binding pass still needs to retain the relevant identifier span.
