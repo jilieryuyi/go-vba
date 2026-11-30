@@ -601,6 +601,13 @@ func TestResetModuleStaticLocalsRestartsProcedureStorage(t *testing.T) {
 		}
 	}
 
+	ctx.callDepth++
+	resetErr := ctx.ResetModuleStaticLocals("resettable")
+	ctx.callDepth--
+	if !errors.Is(resetErr, ErrResetDuringExecution) {
+		t.Fatalf("reset during procedure execution error = %v, want ErrResetDuringExecution", resetErr)
+	}
+
 	if err := ctx.ResetModuleStaticLocals("resettable"); err != nil {
 		t.Fatal(err)
 	}
