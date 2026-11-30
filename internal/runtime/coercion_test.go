@@ -131,3 +131,17 @@ func TestConvertCurrencyRangeAndTiesToEven(t *testing.T) {
 		t.Fatal("expected Currency overflow")
 	}
 }
+
+func TestConvertOverflowUsesVBAErrorNumber(t *testing.T) {
+	_, err := Convert(Double(math.MaxFloat64), IntegerKind)
+	var runtimeErr *RuntimeError
+	if !errors.As(err, &runtimeErr) {
+		t.Fatalf("expected RuntimeError, got %v", err)
+	}
+	if runtimeErr.Number != ErrNumberOverflow {
+		t.Fatalf("overflow number = %d, want %d", runtimeErr.Number, ErrNumberOverflow)
+	}
+	if _, err := Convert(Double(math.NaN()), BooleanKind); err == nil {
+		t.Fatal("expected NaN Boolean conversion failure")
+	}
+}
