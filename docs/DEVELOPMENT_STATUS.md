@@ -12,7 +12,7 @@
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 已实现表达式/语句执行、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume Next、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：Err 对象与完整 Resume 语义、As New、项目级 Reset、完整数组/对象/类型兼容性 |
+| Interpreter | 已实现表达式/语句执行、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：Err 对象与完整 Resume 语义、As New、项目级 Reset、完整数组/对象/类型兼容性 |
 | VBA Runtime / Variant | 已有 tagged Variant、特殊值、Decimal/OA Date 子集、转换/算术/比较/逻辑分派；完整 Null/隐式转换/区域设置语义仍待实现 |
 | Host Adapter | 已有不透明对象成员读写/调用、索引属性写入及 EventSource 能力接口；Office 专用适配器、枚举器、capability 授权策略尚待实现 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
@@ -1051,3 +1051,12 @@
 - `ResetModuleStaticLocals` 在 `executeDepth` 或 `callDepth` 非零时返回 `ErrResetDuringExecution`，避免执行中的过程帧继续引用旧 Static Environment，而嵌套调用已切换到新环境。
 - 新增测试覆盖执行期间拒绝重置；正常空闲状态下仍可重置并在下次调用时重新初始化。
 - 最新提交：`aa2df9a7b3805cfa68cc0b9d481153625afe2de8`。GitHub commit status 当前未返回检查项，因此本轮 CI 仍标记为待验证。
+
+
+### 2026-11-30 — P4-04 补齐 Resume 三种恢复位置
+- 交付：Parser 现可解析无参数 `Resume`、`Resume Next` 与 `Resume label`，并保留标签名和源码 Span。
+- 运行时：`Resume` 重试触发错误的原语句；`Resume Next` 跳过错误语句；`Resume label` 在当前语句列表内按大小写不敏感规则定位标签。三种 Resume 均要求活动错误处理程序，执行后清除 handlerActive。
+- 测试：新增三种 Resume 语法模式测试；新增 Resume label 错误恢复测试；新增处理程序修正除数后 Resume 原语句重试测试。
+- 限制：Resume label 暂限定于当前 Execute 语句列表；Err 对象、跨过程恢复、错误编号/描述/来源传播仍未实现。
+- 验证：代码与测试已写入 main；本轮尚未取得 GitHub Actions 的 gofmt、`go test ./...` 和 `go vet ./...` 结果，不能标记为验证通过。
+- 后续：先以 CI 验证本轮变更并修复问题；再实现 Err 对象状态、Err.Raise/Err.Clear 和宿主错误映射。
