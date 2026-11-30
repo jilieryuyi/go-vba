@@ -32,7 +32,7 @@ func TestForEachIteratesVariantArray(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _ := total.Int64()
+	got, _ := total.Float64()
 	if got != 10 {
 		t.Fatalf("total = %d, want 10", got)
 	}
@@ -58,7 +58,7 @@ func TestForEachEmptyArraySkipsBody(t *testing.T) {
 		t.Fatal(err)
 	}
 	count, _ := ctx.Variables.Get("count")
-	got, _ := count.Int64()
+	got, _ := count.Float64()
 	if got != 0 {
 		t.Fatalf("count = %d, want 0", got)
 	}
