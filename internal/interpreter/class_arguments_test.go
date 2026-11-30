@@ -64,4 +64,11 @@ func TestClassMethodByRefAndOptionalDefaultArguments(t *testing.T) {
 	if number, _ := result.Int64(); number != 3 {
 		t.Fatalf("Optional default result = %v, want 3", result)
 	}
+	named, err := ctx.Evaluate(parseExpressionForContext("service.DefaultValue(amount:=8)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := named.Int64(); number != 8 {
+		t.Fatalf("named class member argument result = %v, want 8", named)
+	}
 }
