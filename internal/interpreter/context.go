@@ -421,78 +421,118 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 	if call == nil {
 		return runtime.Variant{}, ErrUnsupportedExpression
 	}
+	var moduleTarget *moduleRuntime
+	var moduleProcedure *ast.ProcedureDeclaration
+	var moduleMemberName string
 	if member, ok := call.Callee.(*ast.MemberExpression); ok {
 		if member == nil || member.Receiver == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: invalid member call target", ErrUnsupportedMember)
 		}
-		receiver, err := c.Evaluate(member.Receiver)
-		if err != nil {
-			return runtime.Variant{}, err
-		}
-		object, err := receiver.Object()
-		if err != nil {
-			return runtime.Variant{}, fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
-		}
-		if instance, ok := object.(*classInstance); ok {
-			return instance.invokeCall(member.Name, call, c)
-		}
-		invoker, ok := object.(runtime.MemberInvoker)
-		if !ok {
-			return runtime.Variant{}, fmt.Errorf("%w: host object cannot invoke member %s", ErrUnsupportedMember, member.Name)
-		}
-		arguments := make([]runtime.Variant, len(call.Arguments))
-		for i, argument := range call.Arguments {
-			if argument == nil || argument.Value == nil || argument.Name != "" {
-				return runtime.Variant{}, fmt.Errorf("%w: invalid host member argument %d", ErrUnsupportedArgument, i+1)
+		if moduleIdentifier, ok := member.Receiver.(*ast.IdentifierExpression); ok {
+			moduleTarget = c.modules[normalizeIdentifier(moduleIdentifier.Name)]
+			if moduleTarget != nil {
+				moduleMemberName = member.Name
+				moduleProcedure = moduleTarget.procedures[normalizeIdentifier(member.Name)]
+				if moduleProcedure == nil {
+					return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrUnknownProcedure, moduleIdentifier.Name, member.Name)
+				}
+				if semantic.EffectiveAccess(moduleTarget.module.Kind, moduleProcedure) == ast.PrivateAccess && c.currentModule != moduleTarget {
+					return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleIdentifier.Name, member.Name)
+				}
 			}
-			arguments[i], err = c.Evaluate(argument.Value)
+		}
+		if moduleTarget == nil {
+			receiver, err := c.Evaluate(member.Receiver)
 			if err != nil {
 				return runtime.Variant{}, err
 			}
-		}
-		return invoker.InvokeMember(member.Name, arguments)
-	}
-	identifier, ok := call.Callee.(*ast.IdentifierExpression)
-	if !ok || identifier == nil {
-		return runtime.Variant{}, fmt.Errorf("%w: procedure target %T", ErrUnsupportedExpression, call.Callee)
-	}
-	if arrayValue, arrayErr := c.Variables.Get(identifier.Name); arrayErr == nil && arrayValue.Kind() == runtime.ArrayKind {
-		indices, err := c.evaluateArrayArguments(call.Arguments)
-		if err != nil {
-			return runtime.Variant{}, err
-		}
-		return arrayValue.ArrayAt(indices)
-	}
-	if value, handled, err := c.evaluateArrayBuiltin(identifier.Name, call.Arguments); handled {
-		return value, err
-	}
-	if strings.EqualFold(identifier.Name, "IsMissing") {
-		if len(call.Arguments) != 1 || call.Arguments[0] == nil || call.Arguments[0].Value == nil {
-			return runtime.Variant{}, fmt.Errorf("%w: IsMissing expects exactly one argument", ErrUnsupportedArgument)
-		}
-		value, err := c.Evaluate(call.Arguments[0].Value)
-		if err != nil {
-			return runtime.Variant{}, err
-		}
-		return runtime.Boolean(value.Kind() == runtime.MissingKind), nil
-	}
-	if c.currentObject.Kind() == runtime.ObjectKind {
-		if current, err := c.currentObject.Object(); err == nil {
-			if instance, ok := current.(*classInstance); ok && instance.findProcedure(identifier.Name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure) != nil {
-				return instance.invokeCall(identifier.Name, call, c)
+			object, err := receiver.Object()
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
 			}
-		}
-	}
-	if variableValue, variableErr := c.Variables.Get(identifier.Name); variableErr == nil && variableValue.Kind() == runtime.ObjectKind {
-		if object, objectErr := variableValue.Object(); objectErr == nil {
 			if instance, ok := object.(*classInstance); ok {
-				return instance.invokeDefault(call, c)
+				return instance.invokeCall(member.Name, call, c)
+			}
+			invoker, ok := object.(runtime.MemberInvoker)
+			if !ok {
+				return runtime.Variant{}, fmt.Errorf("%w: host object cannot invoke member %s", ErrUnsupportedMember, member.Name)
+			}
+			arguments := make([]runtime.Variant, len(call.Arguments))
+			for i, argument := range call.Arguments {
+				if argument == nil || argument.Value == nil || argument.Name != "" {
+					return runtime.Variant{}, fmt.Errorf("%w: invalid host member argument %d", ErrUnsupportedArgument, i+1)
+				}
+				arguments[i], err = c.Evaluate(argument.Value)
+				if err != nil {
+					return runtime.Variant{}, err
+				}
+			}
+			return invoker.InvokeMember(member.Name, arguments)
+		}
+	}
+	var identifier *ast.IdentifierExpression
+	if moduleTarget != nil {
+		identifier = &ast.IdentifierExpression{Name: moduleMemberName}
+	} else {
+		var ok bool
+		identifier, ok = call.Callee.(*ast.IdentifierExpression)
+		if !ok || identifier == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: procedure target %T", ErrUnsupportedExpression, call.Callee)
+		}
+	}
+	if moduleTarget == nil {
+		if arrayValue, arrayErr := c.Variables.Get(identifier.Name); arrayErr == nil && arrayValue.Kind() == runtime.ArrayKind {
+			indices, err := c.evaluateArrayArguments(call.Arguments)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			return arrayValue.ArrayAt(indices)
+		}
+		if value, handled, err := c.evaluateArrayBuiltin(identifier.Name, call.Arguments); handled {
+			return value, err
+		}
+		if strings.EqualFold(identifier.Name, "IsMissing") {
+			if len(call.Arguments) != 1 || call.Arguments[0] == nil || call.Arguments[0].Value == nil {
+				return runtime.Variant{}, fmt.Errorf("%w: IsMissing expects exactly one argument", ErrUnsupportedArgument)
+			}
+			value, err := c.Evaluate(call.Arguments[0].Value)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			return runtime.Boolean(value.Kind() == runtime.MissingKind), nil
+		}
+		if c.currentObject.Kind() == runtime.ObjectKind {
+			if current, err := c.currentObject.Object(); err == nil {
+				if instance, ok := current.(*classInstance); ok && instance.findProcedure(identifier.Name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure) != nil {
+					return instance.invokeCall(identifier.Name, call, c)
+				}
+			}
+		}
+		if variableValue, variableErr := c.Variables.Get(identifier.Name); variableErr == nil && variableValue.Kind() == runtime.ObjectKind {
+			if object, objectErr := variableValue.Object(); objectErr == nil {
+				if instance, ok := object.(*classInstance); ok {
+					return instance.invokeDefault(call, c)
+				}
 			}
 		}
 	}
-	procedure, exists := c.procedures[normalizeIdentifier(identifier.Name)]
-	if !exists {
-		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownProcedure, identifier.Name)
+	var procedure *ast.ProcedureDeclaration
+	if moduleTarget != nil {
+		procedure = moduleProcedure
+	} else {
+		procedureKey := normalizeIdentifier(identifier.Name)
+		if c.ambiguousProcedures[procedureKey] {
+			return runtime.Variant{}, fmt.Errorf("%w: %s", ErrAmbiguousProcedure, identifier.Name)
+		}
+		var exists bool
+		procedure, exists = c.procedures[procedureKey]
+		if !exists {
+			return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownProcedure, identifier.Name)
+		}
+		if owner := c.procedureModules[procedureKey]; owner != nil &&
+			semantic.EffectiveAccess(owner.module.Kind, procedure) == ast.PrivateAccess && c.currentModule != owner {
+			return runtime.Variant{}, fmt.Errorf("%w: %s", ErrMemberNotAccessible, procedure.Name)
+		}
 	}
 
 	parameters := procedure.Parameters
@@ -633,6 +673,9 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 			return runtime.Variant{}, fmt.Errorf("default for %s: %w", parameter.Name, err)
 		}
 		arguments[i].value = value
+	}
+	if moduleTarget != nil {
+		return c.invokeProcedureDeclaration(procedure, moduleTarget, arguments)
 	}
 	return c.invokeProcedure(identifier.Name, arguments)
 }
