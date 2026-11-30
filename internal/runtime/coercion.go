@@ -151,6 +151,7 @@ func convertNumeric(value Variant, target Kind) (Variant, error) {
 		}
 		return Currency(integer), nil
 	}
+
 	if target == ByteKind || target == IntegerKind || target == LongKind || target == LongLongKind || target == LongPtrKind {
 		r, err := numericRat(value)
 		if err != nil {
@@ -181,7 +182,6 @@ func convertNumeric(value Variant, target Kind) (Variant, error) {
 	if math.IsNaN(n) || math.IsInf(n, 0) {
 		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
 	}
-
 	switch target {
 	case DoubleKind:
 		return Double(n), nil
@@ -191,9 +191,6 @@ func convertNumeric(value Variant, target Kind) (Variant, error) {
 			return Variant{}, conversionError(ErrNumberTypeMismatch, "Overflow", ErrOverflow)
 		}
 		return Single(f), nil
-	default:
-			return LongPtr(i), nil
-		}
 	default:
 		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
 	}
