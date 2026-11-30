@@ -1731,8 +1731,8 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			c.handlerActive = false
 			continue
 		}
-		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.callStack)
 		err = MapExecutionError(err)
+		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.callStack)
 		c.recordRuntimeError(err)
 		if c.resumeNext {
 			pc++
