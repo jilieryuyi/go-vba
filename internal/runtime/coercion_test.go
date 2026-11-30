@@ -175,3 +175,58 @@ func TestNamedConversionEntryPoints(t *testing.T) {
 		}
 	}
 }
+
+
+func TestMapErrorClassifiesCommonVBARuntimeFailures(t *testing.T) {
+	cases := []struct {
+		name string
+		err error
+		want int
+	}{
+		{"division", ErrDivisionByZero, ErrNumberDivisionByZero},
+		{"overflow", ErrOverflow, ErrNumberOverflow},
+		{"type mismatch", ErrTypeMismatch, ErrNumberTypeMismatch},
+		{"object not set", ErrObjectNotSet, ErrNumberObjectNotSet},
+		{"invalid use of null", ErrInvalidUseNull, ErrNumberInvalidUseNull},
+		{"unknown", errors.New("host failure"), ErrNumberApplicationDefined},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := MapError(tc.err)
+			if got == nil || got.Number != tc.want {
+				t.Fatalf("MapError(%v) = %#v, want number %d", tc.err, got, tc.want)
+			}
+			if got.Cause == nil {
+				t.Fatal("mapped error must retain original cause")
+			}
+		})
+	}
+}
+
+func TestHostErrorPreservesExplicitVBAMetadata(t *testing.T) {
+	cause := errors.New("underlying storage failure")
+	got := MapError(NewHostError(4321, "workbook is read-only", "Office.Workbook.Save", "office.chm", 17, cause))
+	if got.Number != 4321 || got.Description != "workbook is read-only" || got.Source != "Office.Workbook.Save" || got.HelpFile != "office.chm" || got.HelpContext != 17 {
+		t.Fatalf("host metadata not preserved: %+v", got)
+	}
+	if !errors.Is(got, cause) {
+		t.Fatal("host cause is not reachable through errors.Is")
+	}
+}
+
+func TestHostErrorCanDelegateClassificationToRuntime(t *testing.T) {
+	got := MapError(NewHostError(0, "", "Office.Range.Value", "", 0, ErrObjectNotSet))
+	if got.Number != ErrNumberObjectNotSet || got.Description != "Object variable or With block variable not set" {
+		t.Fatalf("classified host error = %+v", got)
+	}
+}
+
+func TestErrorDefinitionLookup(t *testing.T) {
+	definition, ok := ErrorDefinitionFor(ErrNumberDivisionByZero)
+	if !ok || definition.Name != "DivisionByZero" || definition.Description != "Division by zero" {
+		t.Fatalf("division-by-zero definition = %+v, found=%v", definition, ok)
+	}
+	if _, ok := ErrorDefinitionFor(987654); ok {
+		t.Fatal("unknown error number unexpectedly found")
+	}
+}
