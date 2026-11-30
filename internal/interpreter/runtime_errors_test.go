@@ -42,9 +42,9 @@ func TestMapExecutionErrorClassifiesInterpreterFailures(t *testing.T) {
 
 func TestMapExecutionErrorPreservesExistingRuntimeError(t *testing.T) {
 	original := &runtime.RuntimeError{
-		Number: 440,
+		Number:      440,
 		Description: "Automation error",
-		Source: "TestHost",
+		Source:      "TestHost",
 	}
 	mapped := MapExecutionError(original)
 	if mapped == nil {
