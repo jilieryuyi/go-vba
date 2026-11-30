@@ -6,17 +6,17 @@
 
 | 项目 | 当前状态 |
 |---|---|
-| 项目阶段 | P2 — 语义分析与执行骨架（进行中） |
-| 总体完成度 | P1 前端与 P2 项目/语义基础已实现较广子集；P3 Variant 值模型、显式转换、OA Date/CDate、Decimal 约束、算术/比较/逻辑运算及 AST 表达式 evaluator 已有初始实现；完整 Interpreter、语句执行、变量/ByRef 与 Host Adapter 尚未实现 |
+| 项目阶段 | P4 — 过程、控制流与错误处理（进行中） |
+| 总体完成度 | P1 前端与 P2 项目/语义基础已实现较广子集；P3 Variant 值模型、显式转换、OA Date/CDate、Decimal 约束及表达式 evaluator 已有初始实现；P4 已接入 If、Select Case、For、Do、While 和数组版 For Each 执行；过程调用、完整数组/对象语义、错误处理及 Host Adapter 尚未实现 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 已建立表达式 evaluator 和基础语句执行；支持字面量、标识符、括号、一元/二元运算、赋值、局部标量 Dim/Const，以及块级 If/ElseIf/Else；Select/循环、过程调用及成员访问尚未实现 |
+| Interpreter | 已建立表达式 evaluator 和树遍历执行上下文；支持赋值、局部标量 Dim/Const、块级 If、Select Case、For...Next、Do...Loop、While...Wend，以及 Variant 一维数组 For Each 首版；过程调用、成员/索引访问、ByRef、完整数组语义和错误处理尚未实现 |
 | VBA Runtime / Variant | 进行中；Binary Dispatcher 已由 AST evaluator 调用，Option Compare Binary/Text 已按模块配置传入 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
-| CI | 最近一次 If 控制流提交 `c42f565` 对应 Actions run `46366510554` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过；此前发现并修复了测试文件格式和测试夹具中的标识符错误 |
+| CI | 最近一次已确认完整通过的代码 CI：While...Wend 提交对应 Actions run `46370617354`，gofmt、`go test ./...`、`go vet ./...` 全部通过；For Each 变更的 CI 尚未取得结果 |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。已接入的 evaluator 仅覆盖表达式子集；过程调用、成员/索引访问、变量存储、语句控制流、错误处理和 Host Adapter 尚未形成完整执行链。
 
@@ -28,7 +28,7 @@
 | P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
 | P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定与 SEM012/SEM013 源位置诊断已初步实现 |
 | P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统与显式转换已有首版；P3-R01–R04 运算原语和 P3-R05 AST evaluator 首版已接通，完整 VBA 类型语义仍在开发 |
-| P4 过程、控制流与错误处理 | 未开始 | 无实现 |
+| P4 过程、控制流与错误处理 | 进行中 | If、Select Case、For、Do、While 已接入执行；For Each 仅支持 Variant 数组；Sub/Function 调用和 On Error/Resume 尚未实现 |
 | P5 类与对象语义 | 未开始 | 无实现 |
 | P6 标准库与 Host Adapter | 未开始 | 无适配器实现 |
 | P7 兼容性验证与发布 | 未开始 | 无兼容性测试套件 |
