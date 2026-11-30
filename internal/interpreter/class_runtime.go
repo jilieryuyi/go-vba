@@ -251,8 +251,8 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 		return fmt.Errorf("%w: Property Set %s", ErrUnknownProcedure, name)
 	}
 	if err := o.checkProcedureAccess(setter); err != nil {
-			return err
-		}
+		return err
+	}
 	values := append([]runtime.Variant(nil), arguments...)
 	values = append(values, value)
 	_, err := o.invoke(setter, values)
