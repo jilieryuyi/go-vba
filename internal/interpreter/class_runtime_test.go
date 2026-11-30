@@ -17,13 +17,16 @@ func TestClassModuleNewAndPropertyGetLet(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
 			&ast.ProcedureDeclaration{
-				Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType,
-				Body: parseStatementsForContext("Value = mValue"),
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Value",
+				ReturnType: longType,
+				Body:       parseStatementsForContext("Value = mValue"),
 			},
 			&ast.ProcedureDeclaration{
-				Kind: ast.PropertyLetProcedure, Name: "Value",
+				Kind:       ast.PropertyLetProcedure,
+				Name:       "Value",
 				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("mValue = newValue"),
+				Body:       parseStatementsForContext("mValue = newValue"),
 			},
 		},
 	}
@@ -71,13 +74,16 @@ func TestClassModulePropertySetUsesObjectReference(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mObject", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
 			&ast.ProcedureDeclaration{
-				Kind: ast.PropertyGetProcedure, Name: "Child", ReturnType: &ast.TypeReference{Name: "Object", IsObject: true},
-				Body: parseStatementsForContext("Set Child = mObject"),
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Child",
+				ReturnType: &ast.TypeReference{Name: "Object", IsObject: true},
+				Body:       parseStatementsForContext("Set Child = mObject"),
 			},
 			&ast.ProcedureDeclaration{
-				Kind: ast.PropertySetProcedure, Name: "Child",
+				Kind:       ast.PropertySetProcedure,
+				Name:       "Child",
 				Parameters: []*ast.Parameter{{Name: "newValue", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("Set mObject = newValue"),
+				Body:       parseStatementsForContext("Set mObject = newValue"),
 			},
 		},
 	}
