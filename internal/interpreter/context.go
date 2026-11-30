@@ -33,6 +33,14 @@ type resumeSignal struct {
 	next bool
 }
 
+func (s *jumpSignal) Error() string {
+	return fmt.Sprintf("VBA jump to label: %s", s.label)
+}
+
+func (s *resumeSignal) Error() string {
+	return "VBA resume control flow"
+}
+
 func (s *controlFlowSignal) Error() string {
 	return fmt.Sprintf("VBA control flow exit: %d", s.target)
 }
