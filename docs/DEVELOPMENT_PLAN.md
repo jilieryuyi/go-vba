@@ -221,3 +221,11 @@
 - 测试：增加 internal/runtime/array_bounds_test.go、internal/interpreter/array_runtime_test.go、internal/interpreter/with_events_test.go；扩展 internal/parser/statements_test.go 覆盖 ReDim/Erase AST 和非法输入。
 - CI：Actions run 46401647009（提交 dd19a4a）的 gofmt、go test ./...、go vet ./... 全部通过。
 - 限制：数组声明/分配当前接入过程局部 Dim；模块级数组、类字段数组、Option Base 与项目/模块装载器的全链路绑定、完整多维 Preserve/UBound/LBound/Array 函数和 SAFEARRAY 互操作仍待实现。WithEvents 当前仅覆盖 GoVBA Class Module，事件源需实现 runtime.EventSource；不代表标准模块、Document/Form 模块及 Office/COM 事件已接通。对象引用仍采用显式 ReleaseObject，不实现 COM 引用计数或自动 Set Nothing 析构。
+
+
+### P4-01 模块限定成员访问增量（2026-11-30）
+- [x] 通过 MemberExpression 上下文回调解析 ModuleName.PublicVariable 与 ModuleName.PublicConstant。
+- [x] 支持对限定模块变量执行 Let/Set 赋值；常量沿 Environment 只读约束拒绝赋值。
+- [x] 支持 ModuleName.PublicArray(index...) 多维数组读取、写入和作为 ByRef 实参；索引与转换复用统一数组路径。
+- [x] Private 模块变量/常量只能在所属模块的过程或 ExecuteModule 期间访问；当前 Project 内 Public 成员不受 Option Private Module 限制，该选项仅影响跨 Project 导出，后者待项目引用层实现。
+- [ ] 模块级 Property、跨 Project 的变量导出过滤、限定模块 UDT/Enum 成员以及完整 VBA 名称解析仍待实现。

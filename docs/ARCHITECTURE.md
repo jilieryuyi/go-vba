@@ -306,4 +306,13 @@ Private 模块过程只能由其所属模块调用；Public/Global 按模块默�
 
 模块调用帧设置 currentModule，嵌套调用时恢复调用方身份。执行类实例成员过程时清除标准模块 currentModule，避免将标准模块的 Private 访问权错误带入类对象上下文；类自身成员依然由 classInstance 的实例可见性逻辑处理。
 
-当前模块命名空间只覆盖过程调用，未覆盖 ModuleName.Variable、常量读取/赋值、Property 或完整的 Public/Private 模块符号导出。项目引用优先级、Option Private Module 运行时导出过滤和跨 Project 限定名称仍待实现。快捷未限定索引也不是完整 VBA 名称解析器；它只对唯一过程名称提供当前项目上下文中的简写调用。
+模块命名空间现已覆盖 `ModuleName.Procedure(...)`、`ModuleName.PublicVariable`、`ModuleName.PublicConstant`、`ModuleName.PublicArray(index...)` 的读取和数组写入。Private 模块变量/常量只有当前模块过程或 ExecuteModule 可访问；常量写入由环境存储单元拒绝。数组元素 lvalue 也可用于 ByRef 绑定。模块级 Property、UDT/Enum 限定成员、跨 Project 模块变量导入/导出及引用优先级仍待实现。Option Private Module 不限制同一 Project 内的 Public 成员；跨 Project 导出过滤应由 Project Reference/export view 层实现，尚未接入运行时。快捷未限定索引也不是完整 VBA 名称解析器；它只对唯一过程名称提供当前项目上下文中的简写调用。
+
+
+## 34. 限定模块成员变量与数组
+
+moduleRuntime 除过程表外还保存模块变量/常量的有效访问级别。注册时按声明元数据建立成员目录，但值仍由该模块 Environment 的真实变量单元管理。表达式求值遇到 `ModuleName.Member` 时，EvaluationContext 的模块成员 resolver 先识别模块名，再按访问级别取得变量单元并读取其当前值；普通宿主对象成员解析仍走既有 Object 能力接口。
+
+模块变量赋值和常量写入复用变量单元的 `assignValue`，因此保留类型转换、Set/Let 约束和常量不可写规则。`ModuleName.Array(index...)` 读取复用 ArrayAt；对应赋值和 ByRef 左值通过同一模块变量单元构建数组元素代理，复用 bounds、元素类型和数组赋值语义。
+
+Private 模块成员只在 currentModule 与声明模块相同时开放；Public 成员可在当前 EvaluationContext 的其他已注册模块中限定访问。Option Private Module 是跨 Project 导出限制，不应阻止同一 Project 内的 Public 模块成员访问。由于当前 Runtime 还没有多个 Project 的执行身份，Option Private Module 的跨 Project 过滤尚未在此处实现，需交由 Project Reference/export view。

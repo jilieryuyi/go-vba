@@ -990,3 +990,14 @@
 - **测试**：新增 internal/interpreter/module_namespace_test.go，覆盖同名过程的限定调用、未限定调用歧义、同模块 Private 调用、跨模块 Private 拒绝，以及模块过程歧义存在时类成员调用仍可用。
 - **CI**：GitHub Actions run 46406147051 对提交 8058bb6 的 gofmt、go test ./...、go vet ./... 全部通过。
 - **边界**：尚未支持 ModuleName.PublicVariable 限定读写、模块级变量 Public/Private 导出视图和跨项目引用解析。模块过程的未限定名称解析是单个 EvaluationContext 范围，尚未实现完整 VBA 作用域/引用优先级和 Option Private Module 导出过滤。
+
+
+### 2026-11-30 — P4-01 模块成员变量、常量与数组限定访问
+- **限定成员读取**：扩展表达式求值器的 MemberExpression resolver；支持 `ModuleName.PublicVariable` 和 `ModuleName.PublicConstant`，并复用模块成员注册时保存的 EffectiveAccess 元数据。
+- **限定成员赋值**：支持对 Public 模块变量进行 Let/Set 赋值；常量由既有 Environment constant cell 拒绝写入。Private 模块变量/常量在模块外读取、赋值均返回 ErrMemberNotAccessible。
+- **限定数组读取/写入**：支持 `ModuleName.PublicArray(i, j)` 的多维读取和 `ModuleName.PublicArray(i, j) = value` 写入；数组下标、边界、元素类型和 Let/Set 规则均复用已实现的 Variant Array 路径。
+- **ByRef**：模块成员变量、模块数组元素接入 `resolveLValue`；限定模块变量可作为 ByRef 参数，过程内写入会回写所属模块的原始变量单元。
+- **Option Private Module 边界**：当前限定访问发生在同一已加载 Project 的模块间；Option Private Module 不应阻止同一 Project 的 Public 成员访问。跨 Project 导出过滤仍需在 Project Reference/export view 层实施。
+- **测试**：扩展 `internal/interpreter/module_namespace_test.go`，覆盖 Public 变量/常量/数组的限定读写、Private 变量/常量拒绝、模块内部 Private 访问和限定成员 ByRef 回写。
+- **CI**：GitHub Actions run `46408219948` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **边界**：暂不支持模块级 Property、ModuleName.UDT/Enum 限定成员、跨 Project 模块变量导入/导出、完整引用优先级和 Option Private Module 跨 Project 过滤。模块限定变量 API 仅限在同一 EvaluationContext 注册的模块。
