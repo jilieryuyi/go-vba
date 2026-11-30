@@ -73,14 +73,22 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 		return ResolvedType{}, fmt.Errorf("%w: %s", ErrUnknownType, name)
 	}
 	var candidates []*Symbol
+	visibleNonType := false
 	for moduleKey, scope := range p.Modules {
 		for _, symbol := range scope.LookupLocalAll(name) {
-			if symbol == nil || (symbol.Kind != EnumSymbol && symbol.Kind != UserTypeSymbol) {
+			if symbol == nil {
 				continue
 			}
-			if moduleKey == normalizeName(moduleName) ||
-				symbol.Access == ast.PublicAccess || symbol.Access == ast.GlobalAccess {
+			visible := moduleKey == normalizeName(moduleName) ||
+				symbol.Access == ast.PublicAccess || symbol.Access == ast.GlobalAccess
+			if !visible {
+				continue
+			}
+			switch symbol.Kind {
+			case EnumSymbol, UserTypeSymbol:
 				candidates = append(candidates, symbol)
+			default:
+				visibleNonType = true
 			}
 		}
 	}
@@ -92,6 +100,9 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 		}
 	}
 	if len(candidates) == 0 {
+		if visibleNonType {
+			return ResolvedType{}, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, name)
+		}
 		return ResolvedType{}, fmt.Errorf("%w: %s", ErrUnknownType, name)
 	}
 	return resolvedDeclaredType(name, candidates)
