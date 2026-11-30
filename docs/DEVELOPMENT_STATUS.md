@@ -650,5 +650,5 @@
 - 特殊值首批规则：Null 传播为 Null；Error 原样传播并保留错误码；Nothing 产生错误 91；Concat 通过 CStr 转换，Empty 按空字符串参与。
 - 新增 `internal/runtime/operators_test.go`，覆盖基础算术、整数除法、取模、除零、Null/Error/Nothing、Concat、Decimal 子类型保留。
 - 限制：尚未实现 VBA 完整 subtype promotion matrix、`+` 的字符串/日期歧义规则、完整 Decimal/Currency 运算边界、幂运算所有边界、比较运算及解析器求值器接入；当前行为属于明确的首版子集。
-- CI：代码与测试最终提交对应 Actions run 需以本条之后的最新状态为准；此前失败均为 gofmt 检查发现新文件格式问题，已修正并重新触发。
+- 验证：代码与测试最终提交 `d5c5588ecf3ca1d7939fc59437c112c93088afed` 对应 Actions run `46341578425` 已通过 gofmt、`go test ./...`、`go vet ./...`。此前失败均由 gofmt 检查发现新文件格式问题，已修正并重新验证。
 - 下一步：实现比较运算及 Null 比较语义，随后抽取统一 BinaryOperator dispatcher 供 evaluator 调用。
