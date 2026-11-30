@@ -373,8 +373,6 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 	return o.writeArrayField(name, indices, value, ast.SetAssignment)
 }
 
-
-
 // assignPropertyWithArguments binds indexed Property Let/Set arguments from
 // their AST nodes, preserving names and caller storage for ByRef parameters.
 func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast.Argument, value runtime.Variant, kind ast.AssignmentKind, caller *EvaluationContext) error {
