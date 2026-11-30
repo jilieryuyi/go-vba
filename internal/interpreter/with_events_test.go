@@ -103,8 +103,19 @@ func TestWithEventsAutomaticallyBindsAndUnbindsClassEvents(t *testing.T) {
 	if number, _ := last.Int64(); number != 17 {
 		t.Fatalf("event handler value = %v, want 17", last)
 	}
+	sourceObject, err := source.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceInstance := sourceObject.(*classInstance)
+	if len(sourceInstance.listeners["changed"]) != 1 {
+		t.Fatalf("source listeners before detach = %d, want 1", len(sourceInstance.listeners["changed"]))
+	}
 	if err := ctx.Execute(parseStatementsForContext("sink.Detach()")); err != nil {
 		t.Fatal(err)
+	}
+	if len(sourceInstance.listeners["changed"]) != 0 {
+		t.Fatalf("source listeners after Set Nothing = %d, want 0", len(sourceInstance.listeners["changed"]))
 	}
 	if err := ctx.Execute(parseStatementsForContext("source.Fire(99)")); err != nil {
 		t.Fatal(err)
@@ -115,5 +126,17 @@ func TestWithEventsAutomaticallyBindsAndUnbindsClassEvents(t *testing.T) {
 	}
 	if number, _ := last.Int64(); number != 17 {
 		t.Fatalf("detached event handler value = %v, want 17", last)
+	}
+	if err := ctx.Execute(parseStatementsForContext("sink.Attach(source)")); err != nil {
+		t.Fatal(err)
+	}
+	if len(sourceInstance.listeners["changed"]) != 1 {
+		t.Fatalf("source listeners before sink release = %d, want 1", len(sourceInstance.listeners["changed"]))
+	}
+	if err := ctx.ReleaseObject(sink); err != nil {
+		t.Fatal(err)
+	}
+	if len(sourceInstance.listeners["changed"]) != 0 {
+		t.Fatalf("source listeners after sink release = %d, want 0", len(sourceInstance.listeners["changed"]))
 	}
 }
