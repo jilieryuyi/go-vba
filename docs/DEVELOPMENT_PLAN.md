@@ -80,8 +80,8 @@
 - [ ] P4-01 实现 Sub、Function 和返回值语义（已实现模块注册、模块变量环境及过程所属模块绑定；调用时继承所属模块变量和 Option，支持 CallExpression、隔离调用帧、ByVal/ByRef、Optional、命名参数、ParamArray、Function 同名结果变量、Exit Sub/Function 与递归。已支持 ModuleName.Procedure 限定调用、有名模块同名过程隔离及 Private 过程跨模块拒绝；模块成员支持 ModuleName.PublicVariable/Constant/Array 限定访问；唯一 Public/Global 模块变量还可无限定读取、赋值、下标访问和 ByRef，重名时返回 ErrAmbiguousIdentifier，局部/当前模块变量优先。仍缺少模块级 Property、UDT/Enum 限定成员、跨 Project 导出及完整 VBA 兼容性）
 - [ ] P4-02 实现 Property Get/Let/Set
 - [ ] P4-03 实现 If、Select Case、循环及过程退出语句（块级 If/ElseIf/Else、Select Case、For...Next、Do...Loop、While...Wend 已接入执行首版；For Each 已支持 Variant 一维数组迭代及 Exit For，Collection/宿主枚举器、多维数组和过程级退出待实现）
-- [ ] P4-04 实现 On Error、Resume、Resume Next 和错误传播（已实现 On Error Resume Next 与 On Error GoTo 0 的语句级首版；On Error GoTo label、Resume 处理程序跳转/重执行位置及过程级隔离待实现）
-- [ ] P4-05 实现 Err 对象及错误编号、描述和清除行为
+- [ ] P4-04 实现 On Error、Resume、Resume Next 和错误传播（已实现 On Error Resume Next、On Error GoTo 0、On Error GoTo label；现已支持 Resume 原语句重试、Resume Next 继续及 Resume label 跳转。处理程序状态在过程调用期间隔离；跨过程 Resume、Err 对象和完整错误传播语义仍待实现）
+- [ ] P4-05 实现 Err 对象及错误编号、描述和清除行为（下一阶段：建立 Err.Number/Description/Source、Raise/Clear）
 - [ ] P4-06 实现递归、调用栈和过程级状态隔离（已建立父子 Environment 并接入过程调用帧；递归与局部遮蔽有测试，调用深度限制为 256；错误处理状态在调用期间隔离后恢复；模块过程注册采用预检后原子提交，并覆盖重复名称与冲突回滚测试；Static 局部变量按模块/类实例持久化已有测试；完整错误恢复和调用栈诊断仍待实现）
 - [x] P4-06-STATIC-RESET 提供标准模块过程级 Static 存储重置 API（ResetModuleStaticLocals / ResetAllModuleStaticLocals）；仅允许在解释器空闲时调用，重置后惰性初始化；不覆盖类实例 Static 与完整 Project Reset。
 **验收：** 控制流和错误处理覆盖正常、异常及嵌套场景。
