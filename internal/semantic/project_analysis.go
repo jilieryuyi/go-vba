@@ -65,12 +65,14 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 				if procedureScope, found := scopes.ProcedureScope(procedure); found {
 					bindings := ResolveStatements(procedure.Body, procedureScope)
 					result.Diagnostics = append(result.Diagnostics, DiagnoseUndeclaredIdentifiers(bindings, options)...)
+					result.Diagnostics = append(result.Diagnostics, DiagnoseProjectReferenceStatements(procedure.Body, procedureScope, references)...)
 					result.Diagnostics = append(result.Diagnostics, diagnoseLocalDeclarationExpressions(procedure.Body, procedureScope, options)...)
 				}
 			}
 		}
 		declarationBindings = append(declarationBindings, ResolveStatements(module.Syntax.Body, moduleScope)...)
 		result.Diagnostics = append(result.Diagnostics, DiagnoseUndeclaredIdentifiers(declarationBindings, options)...)
+		result.Diagnostics = append(result.Diagnostics, DiagnoseProjectReferenceStatements(module.Syntax.Body, moduleScope, references)...)
 	}
 	return result, nil
 }
