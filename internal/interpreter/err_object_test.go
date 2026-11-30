@@ -1,0 +1,52 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestErrRaiseExposesNumberDescriptionAndSource(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("number", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("description", runtime.String("")); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("source", runtime.String("")); err != nil { t.Fatal(err) }
+	program := parseStatementsForContext("On Error GoTo Handler\nErr.Raise 513, \"unit-test\", \"boom\"\nGoTo Done\nHandler:\nnumber = Err.Number\ndescription = Err.Description\nsource = Err.Source\nResume Next\nDone:")
+	if err := ctx.Execute(program); err != nil { t.Fatalf("Execute: %v", err) }
+	for name, want := range map[string]string{"number":"513", "description":"boom", "source":"unit-test"} {
+		got, err := ctx.Variables.Get(name)
+		if err != nil { t.Fatal(err) }
+		text, err := runtime.CStr(got)
+		if err != nil { t.Fatal(err) }
+		value, _ := text.StringValue()
+		if value != want { t.Fatalf("%s = %q, want %q", name, value, want) }
+	}
+}
+
+func TestErrClearResetsStateAndErrPropertiesAreWritable(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	program := parseStatementsForContext("Err.Number = 77\nErr.Description = \"manual\"\nErr.Source = \"test\"\nErr.Clear")
+	if err := ctx.Execute(program); err != nil { t.Fatalf("Execute: %v", err) }
+	for _, name := range []string{"Number", "Description", "Source"} {
+		value, err := ctx.Evaluate(parseExpressionForContext(t, "Err."+name))
+		if err != nil { t.Fatal(err) }
+		if name == "Number" {
+			n, _ := value.Int64()
+			if n != 0 { t.Fatalf("Err.Number = %d after Clear, want 0", n) }
+		} else {
+			s, _ := value.StringValue()
+			if s != "" { t.Fatalf("Err.%s = %q after Clear, want empty", name, s) }
+		}
+	}
+}
+
+func TestErrStateIsIsolatedBetweenEvaluationContexts(t *testing.T) {
+	first := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	second := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := first.Execute(parseStatementsForContext("On Error Resume Next\nmissing = 1")); err != nil { t.Fatal(err) }
+	value, err := second.Evaluate(parseExpressionForContext(t, "Err.Number"))
+	if err != nil { t.Fatal(err) }
+	number, _ := value.Int64()
+	if number != 0 { t.Fatalf("second context Err.Number = %d, want 0", number) }
+}
