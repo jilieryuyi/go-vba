@@ -376,15 +376,18 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 		}
 		parameter := parameters[position]
 		if parameter.Passing == ast.ByRef {
-			identifier, ok := argument.Value.(*ast.IdentifierExpression)
-			if !ok || identifier == nil {
-				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires a variable argument", ErrUnsupportedArgument, parameter.Name)
+			cell, err := caller.resolveLValue(argument.Value)
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s: %v", ErrUnsupportedArgument, parameter.Name, err)
 			}
-			cell, err := caller.Variables.findVariable(identifier.Name)
+			if cell.constant {
+				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s is constant", ErrUnsupportedArgument, parameter.Name)
+			}
+			value, err := cell.currentValue()
 			if err != nil {
 				return runtime.Variant{}, err
 			}
-			arguments[position] = procedureArgument{value: cell.value.Clone(), cell: cell}
+			arguments[position] = procedureArgument{value: value, cell: cell}
 		} else if parameter.Passing == ast.ByVal {
 			value, err := caller.Evaluate(argument.Value)
 			if err != nil {
