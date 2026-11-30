@@ -505,7 +505,22 @@ func (c *EvaluationContext) evaluateCall(call *ast.CallExpression) (runtime.Vari
 				moduleMemberName = member.Name
 				moduleProcedure = moduleTarget.procedures[normalizeIdentifier(member.Name)]
 				if moduleProcedure == nil {
-					return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrUnknownProcedure, moduleIdentifier.Name, member.Name)
+					cell, err := c.moduleMemberCell(moduleTarget, member.Name)
+					if err != nil {
+						return runtime.Variant{}, err
+					}
+					value, err := cell.currentValue()
+					if err != nil {
+						return runtime.Variant{}, err
+					}
+					if value.Kind() != runtime.ArrayKind {
+						return runtime.Variant{}, fmt.Errorf("%w: %s.%s is not a procedure or array", ErrUnknownProcedure, moduleIdentifier.Name, member.Name)
+					}
+					indices, err := c.evaluateArrayArguments(call.Arguments)
+					if err != nil {
+						return runtime.Variant{}, err
+					}
+					return value.ArrayAt(indices)
 				}
 				if semantic.EffectiveAccess(moduleTarget.module.Kind, moduleProcedure) == ast.PrivateAccess && c.currentModule != moduleTarget {
 					return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleIdentifier.Name, member.Name)
