@@ -130,3 +130,51 @@ func TestAnalyzeProjectSemanticsReportsUnknownTypeWithoutOptionExplicit(t *testi
 		t.Fatalf("diagnostic span = %#v, want type reference span %#v", diagnostic.Span, unknown.GetSpan())
 	}
 }
+
+func TestAnalyzeProjectSemanticsResolvesImportedEnumAndUserType(t *testing.T) {
+	library, _ := project.New("Library")
+	_, err := library.AddModule(&ast.Module{
+		Name: "API", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Color"},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Point"},
+		},
+	}, "API.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer, _ := project.New("Consumer")
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	colorType := &ast.TypeReference{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Color"}
+	pointType := &ast.TypeReference{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Point"}
+	_, err = consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "selectedColor", Type: colorType},
+				{Name: "origin", Type: pointType},
+			}},
+		},
+	}, "Main.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.Diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics for imported types: %#v", analysis.Diagnostics)
+	}
+	for _, reference := range []*ast.TypeReference{colorType, pointType} {
+		got, err := analysis.Scopes.ResolveTypeReference("Main", reference)
+		if err != nil {
+			t.Fatalf("resolve imported type %s: %v", reference.Name, err)
+		}
+		if got.Symbol == nil || got.Symbol.ModuleName != "API" {
+			t.Fatalf("resolved imported type = %#v, want API declaration", got)
+		}
+	}
+}
