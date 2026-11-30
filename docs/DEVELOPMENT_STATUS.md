@@ -1254,3 +1254,10 @@
 - 代码提交：e798dbc5ef5da187526324d7515f71f7030b38cf；测试提交：0bc290568ca33306621fb892bf84fac37baf2993。
 - CI：GitHub Actions run 46521096680（Go 1.23）已完成，Check formatting、go test ./...、go vet ./... 全部成功。
 - 边界：本轮完善的是已解析 Property Let 调用的实参数量错误；命名参数、ByRef 索引参数和 Property Set 对象语义仍需独立覆盖。
+
+
+### P4-14 验收补充 — 索引属性测试格式修正
+
+- 索引属性新增测试首个提交未通过 CI 的 gofmt 检查，测试与 vet 因此未执行；检查日志确认仅 `internal/interpreter/indexed_property_test.go` 格式未通过。
+- 已使用 Go 1.23 gofmt 规范化测试文件并重新提交：`dcb03ed4f5ae64cedea96a0fc4b7b5463d21cbe7`。
+- 最终验证：GitHub Actions run `46521481363`（commit `dcb03ed`）中 Check formatting、`go test ./...`、`go vet ./...` 全部成功。此前失败的 run 保留在 Actions 历史中，不视为通过。
