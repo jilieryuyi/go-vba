@@ -358,6 +358,9 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 				nextPosition++
 			}
 			if paramArrayIndex >= 0 && nextPosition >= paramArrayIndex {
+				if _, omitted := argument.Value.(*ast.MissingExpression); omitted {
+					return runtime.Variant{}, fmt.Errorf("%w: omitted placeholders are not valid ParamArray elements", ErrUnsupportedArgument)
+				}
 				value, err := caller.Evaluate(argument.Value)
 				if err != nil {
 					return runtime.Variant{}, err
