@@ -16,7 +16,7 @@
 | VBA Runtime / Variant | 未开始 |
 | Host Adapter | 未开始 |
 | 自动化测试 | Lexer、源码模型、表达式 Parser 和新增语句 Parser 单元测试已建立 |
-| CI | Project Reference 引用图基础模型提交 `4a35f6e` 的 gofmt、go test ./...、go vet ./... 已通过；本轮跨项目导出视图待 CI 验证 |
+| CI | Project Reference 引用图基础模型与跨项目导出视图修正提交 `238ee80` 的 gofmt、go test ./...、go vet ./... 均通过（Actions run `46326947527`） |
 
 **重要说明：** 当前仓库仍不具备完整 VBA 执行能力。本轮增加的是语法前端能力，不是解释执行器。
 
@@ -533,3 +533,5 @@
 - 下一步：将有序引用项目的导出视图接入跨项目 unqualified resolver，明确本地优先、引用顺序及歧义策略，再加入项目别名限定查找。
 
 - CI 过程记录：首次测试提交 `6f50cf0` 的 gofmt 通过，但测试编译发现 nil 输入测试传入了错误的参数类型；已在 `238ee80` 修正测试调用。修复提交对应 Actions run `46326947527` 当前正在执行，最终结果待确认。
+
+- CI 最终结果：修正提交 `238ee80d8657a61343697d2330d8e04d71cbb131` 对应 Actions run `46326947527` 已完成；gofmt、`go test ./...`、`go vet ./...` 全部通过。
