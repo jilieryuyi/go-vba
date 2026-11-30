@@ -191,28 +191,7 @@ func convertNumeric(value Variant, target Kind) (Variant, error) {
 			return Variant{}, conversionError(ErrNumberTypeMismatch, "Overflow", ErrOverflow)
 		}
 		return Single(f), nil
-	case CurrencyKind:
-		scaled := math.RoundToEven(n * 10000)
-		if math.IsInf(scaled, 0) || scaled > math.MaxInt64 || scaled < math.MinInt64 {
-			return Variant{}, conversionError(ErrNumberTypeMismatch, "Overflow", ErrOverflow)
-		}
-		return Currency(int64(scaled)), nil
-	case ByteKind, IntegerKind, LongKind, LongLongKind, LongPtrKind:
-		rounded := math.RoundToEven(n)
-		if rounded < minInteger(target) || rounded > maxInteger(target) {
-			return Variant{}, conversionError(ErrNumberTypeMismatch, "Overflow", ErrOverflow)
-		}
-		i := int64(rounded)
-		switch target {
-		case ByteKind:
-			return Byte(byte(i)), nil
-		case IntegerKind:
-			return Integer(int16(i)), nil
-		case LongKind:
-			return Long(int32(i)), nil
-		case LongLongKind:
-			return LongLong(i), nil
-		default:
+	default:
 			return LongPtr(i), nil
 		}
 	default:
