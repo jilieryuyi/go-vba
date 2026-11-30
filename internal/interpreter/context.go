@@ -1665,7 +1665,6 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			continue
 		}
 
-		c.recordRuntimeError(err)
 		var exit *controlFlowSignal
 		if errors.As(err, &exit) {
 			return err
@@ -1698,6 +1697,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			c.handlerActive = false
 			continue
 		}
+		c.recordRuntimeError(err)
 		if c.resumeNext {
 			pc++
 			continue
