@@ -235,6 +235,8 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executeDo(node)
 	case *ast.WhileStatement:
 		return c.executeWhile(node)
+	case *ast.ForEachStatement:
+		return c.executeForEach(node)
 	case *ast.ExitStatement:
 		return &controlFlowSignal{target: node.Target}
 	default:
@@ -334,6 +336,40 @@ func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
 			return err
 		}
 	}
+}
+
+func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) error {
+	if statement == nil || statement.Collection == nil || strings.TrimSpace(statement.Variable) == "" {
+		return ErrUnsupportedStatement
+	}
+	collection, err := c.Evaluate(statement.Collection)
+	if err != nil {
+		return err
+	}
+	if collection.Kind() != runtime.ArrayKind {
+		return fmt.Errorf("%w: For Each currently requires an Array value, got %s", ErrUnsupportedStatement, collection.Kind())
+	}
+	elements, err := collection.Elements()
+	if err != nil {
+		return err
+	}
+	for _, element := range elements {
+		kind := ast.LetAssignment
+		if element.Kind() == runtime.ObjectKind || element.Kind() == runtime.NothingKind {
+			kind = ast.SetAssignment
+		}
+		if err := c.assign(statement.Variable, element, kind); err != nil {
+			return err
+		}
+		if err := c.Execute(statement.Body); err != nil {
+			var signal *controlFlowSignal
+			if errors.As(err, &signal) && signal.target == ast.ExitFor {
+				return nil
+			}
+			return err
+		}
+	}
+	return nil
 }
 
 func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
