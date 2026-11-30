@@ -133,7 +133,7 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 			if len(item.Dimensions) != 0 {
 				return fmt.Errorf("%w: array declaration %s", ErrUnsupportedStatement, item.Name)
 			}
-			initial, kind, typed, err := variableDefault(item.Type)
+			initial, kind, typed, err := c.variableDefault(item.Type)
 			if err != nil {
 				return fmt.Errorf("declare %s: %w", item.Name, err)
 			}
@@ -152,7 +152,7 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 			return err
 		}
 		if node.Type != nil {
-			_, kind, typed, typeErr := variableDefault(node.Type)
+			_, kind, typed, typeErr := c.variableDefault(node.Type)
 			if typeErr != nil {
 				return typeErr
 			}
@@ -209,6 +209,21 @@ func variableDefault(reference *ast.TypeReference) (runtime.Variant, runtime.Kin
 	default:
 		return runtime.Variant{}, 0, false, fmt.Errorf("unsupported declaration type %q", reference.Name)
 	}
+}
+
+
+func (c *EvaluationContext) variableDefault(reference *ast.TypeReference) (runtime.Variant, runtime.Kind, bool, error) {
+	initial, kind, typed, err := variableDefault(reference)
+	if err == nil || reference == nil {
+		return initial, kind, typed, err
+	}
+	if _, exists := c.classes[normalizeIdentifier(reference.Name)]; exists {
+		if reference.IsObject {
+			return runtime.Nothing(), runtime.NothingKind, false, nil
+		}
+		return runtime.Nothing(), runtime.NothingKind, false, nil
+	}
+	return runtime.Variant{}, 0, false, err
 }
 
 const maxProcedureCallDepth = 256
@@ -492,7 +507,7 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires a variable argument", ErrUnsupportedArgument, parameter.Name)
 			}
 			if parameter.Type != nil {
-				_, expectedKind, typed, err := variableDefault(parameter.Type)
+				_, expectedKind, typed, err := c.variableDefault(parameter.Type)
 				if err != nil {
 					return runtime.Variant{}, err
 				}
@@ -510,7 +525,7 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 		}
 		value := argument.value
 		if parameter.Type != nil {
-			_, kind, typed, err := variableDefault(parameter.Type)
+			_, kind, typed, err := c.variableDefault(parameter.Type)
 			if err != nil {
 				return runtime.Variant{}, err
 			}
@@ -526,7 +541,7 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 		}
 	}
 	if procedure.Kind == ast.FunctionProcedure || procedure.Kind == ast.PropertyGetProcedure {
-		initial, kind, typed, err := variableDefault(procedure.ReturnType)
+		initial, kind, typed, err := c.variableDefault(procedure.ReturnType)
 		if err != nil {
 			return runtime.Variant{}, err
 		}
