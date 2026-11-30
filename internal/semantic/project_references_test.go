@@ -18,7 +18,7 @@ func referenceProject(t *testing.T, name, moduleName, memberName string, access 
 		Name: moduleName,
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			&ast.ProcedureDeclaration{Access: access, Name: memberName, Kind: ast.FunctionProcedure},
+			&ast.ProcedureDeclaration{Access: access, Name: memberName, Kind: ast.SubProcedure},
 		},
 	}, moduleName+".bas")
 	if err != nil {
