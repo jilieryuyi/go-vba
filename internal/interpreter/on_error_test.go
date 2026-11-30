@@ -154,8 +154,8 @@ func TestOnErrorResumeLabelTransfersToNamedLabel(t *testing.T) {
 func TestOnErrorResumeRetriesFailingStatement(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name, value := range map[string]runtime.Variant{
-		"divisor": runtime.Long(0),
-		"result": runtime.Long(0),
+		"divisor":  runtime.Long(0),
+		"result":   runtime.Long(0),
 		"quotient": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
