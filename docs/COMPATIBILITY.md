@@ -85,3 +85,10 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 - Decimal 从字符串/数值转换时保留精确有理数表示。
 
 当前已提供 CBool/CByte/CInt/CLng/CLngLng/CLngPtr/CSng/CDbl/CCur/CDec/CStr 初始入口，但尚未验证其全部 VBA 边界行为。仍未实现：CDate/OLE Automation 日期、隐式表达式转换、Decimal 精度/尺度限制、区域设置、Null 三值表达式传播、Error 值传播和对象默认属性转换。不要将该原语视为完整 VBA 转换语义。
+
+
+## 10. OLE Automation Date 与 CDate 初始子集
+
+当前 `internal/runtime/date.go` 实现 OA serial 与 `Date` 之间的确定性转换，并由单元测试覆盖 epoch、正负小数日、毫秒精度、范围和 civil-time 时区处理。`CDate` 支持数值 OA serial、Empty 和明确 ISO 日期/日期时间文本；地区歧义文本被拒绝。负数序列按整数日偏移与绝对小数日分开解释；因此 -0.5 与 +0.5 可映射到同一 civil Date，反向转换采用规范化表示。
+
+这属于 Go 内部实现行为测试，不代表已在 Microsoft VBA 环境完成差分验证。Locale-aware 日期解析、Date 字符串格式化、日期运算及全部 OA 边界兼容仍未验证；L2 整体状态不因此改变。
