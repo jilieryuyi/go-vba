@@ -496,6 +496,7 @@ func TestForStatementExecutesForwardAndDefaultStep(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			_ = ctx.DeclareVariable("i", runtime.Long(0))
 			_ = ctx.DeclareVariable("total", runtime.Long(0))
 			if err := ctx.Execute(parseStatementsForContext(tc.src)); err != nil { t.Fatal(err) }
 			got, _ := ctx.Variables.Get("total")
@@ -507,6 +508,7 @@ func TestForStatementExecutesForwardAndDefaultStep(t *testing.T) {
 
 func TestForStatementExecutesNegativeStepAndZeroIterations(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("i", runtime.Long(0))
 	_ = ctx.DeclareVariable("total", runtime.Long(0))
 	if err := ctx.Execute(parseStatementsForContext("For i = 5 To 1 Step -2\n total = total + i\nNext")); err != nil { t.Fatal(err) }
 	got, _ := ctx.Variables.Get("total")
@@ -514,6 +516,7 @@ func TestForStatementExecutesNegativeStepAndZeroIterations(t *testing.T) {
 	if value != 9 { t.Fatalf("negative-step total = %v, want 9", value) }
 
 	ctx = NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("i", runtime.Long(0))
 	_ = ctx.DeclareVariable("total", runtime.Long(0))
 	if err := ctx.Execute(parseStatementsForContext("For i = 5 To 1\n total = total + 1\nNext")); err != nil { t.Fatal(err) }
 	got, _ = ctx.Variables.Get("total")
@@ -523,6 +526,8 @@ func TestForStatementExecutesNegativeStepAndZeroIterations(t *testing.T) {
 
 func TestForStatementSupportsExitForAndNestedLoops(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("i", runtime.Long(0))
+	_ = ctx.DeclareVariable("j", runtime.Long(0))
 	_ = ctx.DeclareVariable("total", runtime.Long(0))
 	src := "For i = 1 To 5\n For j = 1 To 5\n  total = total + 1\n  Exit For\n Next j\nNext i"
 	if err := ctx.Execute(parseStatementsForContext(src)); err != nil { t.Fatal(err) }
@@ -533,10 +538,12 @@ func TestForStatementSupportsExitForAndNestedLoops(t *testing.T) {
 
 func TestForStatementRejectsZeroStepAndPropagatesExpressionErrors(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("i", runtime.Long(0))
 	if err := ctx.Execute(parseStatementsForContext("For i = 1 To 3 Step 0\nNext")); !errors.Is(err, ErrInvalidForStep) {
 		t.Fatalf("zero Step error = %v", err)
 	}
 	ctx = NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("i", runtime.Long(0))
 	if err := ctx.Execute(parseStatementsForContext("For i = missing To 3\nNext")); !errors.Is(err, ErrUnknownIdentifier) {
 		t.Fatalf("bound expression error = %v", err)
 	}
@@ -544,6 +551,7 @@ func TestForStatementRejectsZeroStepAndPropagatesExpressionErrors(t *testing.T) 
 
 func TestForStatementEvaluatesBoundsOnce(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("i", runtime.Long(0))
 	_ = ctx.DeclareVariable("limit", runtime.Long(3))
 	_ = ctx.DeclareVariable("count", runtime.Long(0))
 	src := "For i = 1 To limit\n limit = 0\n count = count + 1\nNext"
