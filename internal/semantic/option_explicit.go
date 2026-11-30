@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -28,6 +29,26 @@ func DiagnoseUndeclaredIdentifiers(bindings []IdentifierBinding, options ModuleO
 		})
 	}
 	return diagnostics
+}
+
+// DiagnoseUndeclaredIdentifiersWithReferences suppresses SEM007 for names
+// that are known to be ambiguous across loaded project references. The source
+// diagnostic pass reports those names as SEM013 instead.
+func DiagnoseUndeclaredIdentifiersWithReferences(bindings []IdentifierBinding, options ModuleOptions, resolver *ProjectReferenceResolver) []source.Diagnostic {
+	if resolver == nil {
+		return DiagnoseUndeclaredIdentifiers(bindings, options)
+	}
+	filtered := make([]IdentifierBinding, 0, len(bindings))
+	for _, binding := range bindings {
+		if binding.Symbol == nil && binding.Node != nil {
+			_, err := resolver.ResolveUnqualified(binding.Name)
+			if errors.Is(err, ErrAmbiguousReferencedName) {
+				continue
+			}
+		}
+		filtered = append(filtered, binding)
+	}
+	return DiagnoseUndeclaredIdentifiers(filtered, options)
 }
 
 // ResolveAndDiagnoseOptionExplicit collects references in a statement list
