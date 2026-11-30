@@ -40,6 +40,7 @@ type EvaluationContext struct {
 	errorLabel    string
 	handlerActive bool
 	resumeIndex   int
+	executeDepth  int
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
@@ -594,6 +595,8 @@ func caseComparisonOperator(kind token.Kind) (runtime.ComparisonOperator, error)
 }
 
 func (c *EvaluationContext) Execute(statements []ast.Statement) error {
+	c.executeDepth++
+	defer func() { c.executeDepth-- }()
 	labels := make(map[string]int)
 	for i, statement := range statements {
 		if label, ok := statement.(*ast.LabelStatement); ok && label != nil {
@@ -621,6 +624,9 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 		if errors.As(err, &jump) {
 			target, ok := labels[strings.ToLower(jump.label)]
 			if !ok {
+				if c.executeDepth > 1 {
+					return err
+				}
 				return fmt.Errorf("label not found: %s", jump.label)
 			}
 			pc = target
@@ -643,6 +649,9 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 		if c.errorLabel != "" && !c.handlerActive {
 			target, ok := labels[strings.ToLower(c.errorLabel)]
 			if !ok {
+				if c.executeDepth > 1 {
+					return err
+				}
 				return fmt.Errorf("error handler label not found: %s (original error: %w)", c.errorLabel, err)
 			}
 			c.resumeIndex, c.handlerActive = pc, true
