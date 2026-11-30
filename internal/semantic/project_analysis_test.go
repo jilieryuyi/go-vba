@@ -99,8 +99,8 @@ func TestAnalyzeProjectSemanticsChecksDeclarationTypesAndInitializers(t *testing
 		t.Fatalf("diagnostics = %d, want 2: %#v", len(analysis.Diagnostics), analysis.Diagnostics)
 	}
 	for _, diagnostic := range analysis.Diagnostics {
-		if diagnostic.Code != "SEM007" {
-			t.Fatalf("diagnostic code = %q, want SEM007", diagnostic.Code)
+		if diagnostic.Code != "SEM014" {
+			t.Fatalf("diagnostic code = %q, want SEM014", diagnostic.Code)
 		}
 	}
 }
