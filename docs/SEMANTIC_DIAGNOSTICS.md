@@ -68,3 +68,6 @@ The identifier is visible but resolves to a declaration category that cannot be 
 More than one visible Enum or UDT declaration has the requested type name. The analyzer reports the type reference span rather than selecting a declaration by module iteration order.
 
 These diagnostics cover the initial name-resolution layer only. They do not imply full expression type inference, field/member checking, Type Library loading, or runtime type enforcement.
+
+
+SEM015 also covers reserved value subtypes that are not valid declared types. In particular, VBA Decimal values are represented as a Variant subtype and are created through conversion (for example, CDec); `As Decimal` is not a valid declaration type.
