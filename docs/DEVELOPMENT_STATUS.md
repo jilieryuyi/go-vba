@@ -812,5 +812,5 @@
 - 新增：Interpreter 模块过程注册、CallExpression 调用分派、独立过程 Environment、调用深度限制（256）、必需 ByVal 参数绑定、Function 同名结果变量、Exit Sub/Exit Function 处理和递归调用。过程错误处理状态在调用期间暂存/隔离，并在返回后恢复调用者状态。
 - 测试：新增 `internal/interpreter/procedure_test.go`，覆盖 Function 返回值、Sub 修改父作用域、局部变量不泄漏、递归阶乘、拒绝 ByRef 和重复注册。
 - 状态：P4-06 部分实现。暂不支持 ByRef 引用回写、Optional/ParamArray/命名参数/遗漏参数、Property 访问器、无括号过程调用语法及模块级过程间可见性规则。
-- 验证：GitHub 文件写入成功；本轮未能在该环境执行 `gofmt`、`go test ./...` 或 `go vet ./...`。GitHub Actions/commit status 尚待确认，不记录为通过。
+- 验证：GitHub Actions run `46375293159` 对提交 `c3e8540499210d3d111cbc613f51e29a1bfbc767` 执行格式检查时失败，`go test ./...` 与 `go vet ./...` 因前置格式步骤失败而跳过。已修复 Resume 分支格式及过程声明区多余空行，但格式检查仍失败，尚未取得具体未格式化文件列表；不得将本轮测试记录为通过。
 - 下一步：补齐 ByRef 引用单元与回写语义，再实现 Optional/默认值、命名参数及无括号 Sub 调用；随后把过程错误处理状态与 Resume 语义完整绑定到调用帧。
