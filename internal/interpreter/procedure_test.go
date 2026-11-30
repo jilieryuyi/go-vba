@@ -225,3 +225,78 @@ func TestByRefRejectsNonVariableAndConstants(t *testing.T) {
 		}
 	}
 }
+
+
+func TestOptionalParameterUsesDeclaredDefault(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("AddOptional", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "left", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "right", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}, Optional: true, Default: parseExpressionForContext("7")},
+		}, &ast.TypeReference{Name: "Long"}, "AddOptional = left + right"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("AddOptional(5)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 12 {
+		t.Fatalf("optional default result = %d, want 12", got)
+	}
+}
+
+func TestNamedArgumentsBindByParameterName(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("Subtract", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "left", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "right", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+		}, &ast.TypeReference{Name: "Long"}, "Subtract = left - right"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	call := &ast.CallExpression{
+		Callee: &ast.IdentifierExpression{Name: "Subtract"},
+		Arguments: []*ast.Argument{
+			{Name: "right", Value: parseExpressionForContext("3")},
+			{Name: "left", Value: parseExpressionForContext("10")},
+		},
+	}
+	value, err := ctx.Evaluate(call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 7 {
+		t.Fatalf("named argument result = %d, want 7", got)
+	}
+}
+
+func TestNamedArgumentsRejectUnknownAndDuplicateParameters(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+		procedure("Pair", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "left", Passing: ast.ByVal},
+			{Name: "right", Passing: ast.ByVal},
+		}, nil, ""),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	cases := []*ast.CallExpression{
+		{Callee: &ast.IdentifierExpression{Name: "Pair"}, Arguments: []*ast.Argument{
+			{Name: "missing", Value: parseExpressionForContext("1")},
+			{Name: "right", Value: parseExpressionForContext("2")},
+		}},
+		{Callee: &ast.IdentifierExpression{Name: "Pair"}, Arguments: []*ast.Argument{
+			{Name: "left", Value: parseExpressionForContext("1")},
+			{Name: "left", Value: parseExpressionForContext("2")},
+		}},
+	}
+	for _, call := range cases {
+		if _, err := ctx.Evaluate(call); !errors.Is(err, ErrUnsupportedArgument) {
+			t.Fatalf("invalid named argument error = %v, want ErrUnsupportedArgument", err)
+		}
+	}
+}
