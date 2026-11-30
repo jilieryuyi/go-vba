@@ -553,14 +553,8 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 				if err != nil {
 					return runtime.Variant{}, err
 				}
-				if typed {
-					actualKind := argument.value.Kind()
-					if argument.cell.hasDeclaredKind {
-						actualKind = argument.cell.declaredKind
-					}
-					if actualKind != expectedKind {
-						return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrUnsupportedArgument, parameter.Name, expectedKind, actualKind)
-					}
+				if typed && argument.cell.hasDeclaredKind && argument.cell.declaredKind != expectedKind {
+					return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrUnsupportedArgument, parameter.Name, expectedKind, argument.cell.declaredKind)
 				}
 			}
 			if err := frame.BindReference(parameter.Name, argument.cell); err != nil {
