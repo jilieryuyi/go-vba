@@ -513,6 +513,21 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 	return nil
 }
 
+// ResetModuleStaticLocals discards the persistent local storage of procedures
+// declared by a registered standard module. The storage is recreated lazily
+// when each procedure is next invoked; module-level variables are unaffected.
+func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
+	if c == nil {
+		return ErrUnknownProcedure
+	}
+	moduleState := c.modules[normalizeIdentifier(moduleName)]
+	if moduleState == nil {
+		return fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
+	}
+	moduleState.staticLocals = make(map[string]*Environment)
+	return nil
+}
+
 // ExecuteModule executes a statement list in the registered module's variable
 // environment and Option settings, restoring the caller's context afterwards.
 func (c *EvaluationContext) ExecuteModule(moduleName string, statements []ast.Statement) error {
