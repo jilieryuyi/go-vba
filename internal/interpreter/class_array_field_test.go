@@ -92,6 +92,20 @@ func TestClassModuleArrayFieldsHaveIndependentInstanceStorage(t *testing.T) {
 	if err := ctx.RegisterClassModule(classModule); err != nil {
 		t.Fatal(err)
 	}
+	mutator := &ast.Module{
+		Name: "ArrayFieldMutator",
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind:       ast.SubProcedure,
+				Name:       "Increment",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByRef}},
+				Body:       parseStatementsForContext("value = value + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(mutator); err != nil {
+		t.Fatal(err)
+	}
 	first, err := ctx.Evaluate(parseExpressionForContext("New ArrayHolder"))
 	if err != nil {
 		t.Fatal(err)
@@ -144,6 +158,13 @@ func TestClassModuleArrayFieldsHaveIndependentInstanceStorage(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext("first.EraseAndResize()")); err != nil {
 		t.Fatal(err)
 	}
+	resizedValue, err := ctx.Evaluate(parseExpressionForContext("first.ReadValue(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := resizedValue.Int64(); number != 30 {
+		t.Fatalf("class dynamic array after Erase/ReDim = %v, want 30", resizedValue)
+	}
 	resized, err := ctx.Evaluate(parseExpressionForContext("first.values(0)"))
 	if err == nil {
 		t.Fatalf("Private class array field must not be readable from outside: %v", resized)
@@ -161,5 +182,15 @@ func TestClassModuleArrayFieldsHaveIndependentInstanceStorage(t *testing.T) {
 	}
 	if number, _ := publicValue.Int64(); number != 77 {
 		t.Fatalf("Public class array field value = %v, want 77", publicValue)
+	}
+	if err := ctx.Execute(parseStatementsForContext("ArrayFieldMutator.Increment first.PublicItems(1)")); err != nil {
+		t.Fatal(err)
+	}
+	publicValue, err = ctx.Evaluate(parseExpressionForContext("first.PublicItems(1)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := publicValue.Int64(); number != 78 {
+		t.Fatalf("ByRef class array field element = %v, want 78", publicValue)
 	}
 }
