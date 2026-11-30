@@ -130,11 +130,10 @@ func TestEvaluationContextExecutesNestedBlocks(t *testing.T) {
 	if err := ctx.ExecuteStatement(block); err != nil {
 		t.Fatal(err)
 	}
- 	if err := ctx.ExecuteStatement(&ast.IfStatement{}); err != nil {
+	if err := ctx.ExecuteStatement(&ast.IfStatement{}); err != nil {
 		t.Fatalf("empty If statement: %v", err)
 	}
 }
-
 
 func TestIfStatementExecutesFirstMatchingBranch(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
