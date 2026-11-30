@@ -37,8 +37,6 @@ type RuntimeError struct {
 	CallStack   []ErrorFrame
 }
 
-
-
 // WithExecutionContext enriches an error with the active VBA source location
 // and procedure stack. Existing VBA error metadata is preserved. Plain Go
 // errors are wrapped as the generic VBA application-defined error (5).
