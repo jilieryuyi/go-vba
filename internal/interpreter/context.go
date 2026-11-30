@@ -156,7 +156,6 @@ func (c *EvaluationContext) Evaluate(expression ast.Expression) (runtime.Variant
 	return EvaluateExpressionWithCallAndMember(expression, c.Resolve, c.Options, c.evaluateCall, c.evaluateModuleMember)
 }
 
-
 func (c *EvaluationContext) moduleMemberCell(module *moduleRuntime, name string) (*variable, error) {
 	if c == nil || module == nil {
 		return nil, ErrUnknownVariable
