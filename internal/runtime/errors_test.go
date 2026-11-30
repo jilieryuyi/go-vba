@@ -8,6 +8,7 @@ import (
 func TestErrorCatalogIncludesArgumentAndObjectErrors(t *testing.T) {
 	cases := map[int]string{
 		424: "ObjectRequired",
+		448: "NamedArgumentNotFound",
 		438: "ObjectDoesNotSupportMember",
 		449: "ArgumentNotOptional",
 		450: "WrongNumberOfArguments",
@@ -26,6 +27,7 @@ func TestMapErrorClassifiesArgumentAndObjectCauses(t *testing.T) {
 		number int
 	}{
 		{ErrObjectRequired, ErrNumberObjectRequired},
+		{ErrNamedArgumentNotFound, ErrNumberNamedArgumentNotFound},
 		{ErrObjectDoesNotSupportMember, ErrNumberObjectDoesNotSupport},
 		{ErrArgumentNotOptional, ErrNumberArgumentNotOptional},
 		{ErrWrongNumberOfArguments, ErrNumberWrongNumberOfArguments},
