@@ -173,7 +173,7 @@ func TestByValParameterDoesNotWriteBackToCaller(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := ctx.Variables.Get("value")
-	if n, _ := got.Float64(); n != 4 {
+	if n, _ := got.Int64(); n != 4 {
 		t.Fatalf("ByVal caller value = %v, want 4", n)
 	}
 }
