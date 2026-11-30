@@ -59,3 +59,28 @@ func TestResumeStatementIsParsedButNotExecutedWithoutLabelHandler(t *testing.T) 
 		t.Fatalf("Resume Next error = %v, want unsupported statement", err)
 	}
 }
+
+func TestGoToJumpsToCaseInsensitiveLabel(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil { t.Fatal(err) }
+	statements := parseStatementsForContext("GoTo Finish\nresult = 1\nfinish:\nresult = 42")
+	if err := ctx.Execute(statements); err != nil { t.Fatalf("Execute: %v", err) }
+	got, err := ctx.Variables.Get("result"); if err != nil { t.Fatal(err) }
+	value, _ := got.Int64(); if value != 42 { t.Fatalf("result = %d, want 42", value) }
+}
+
+func TestOnErrorGoToLabelAndResumeNext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil { t.Fatal(err) }
+	statements := parseStatementsForContext("On Error GoTo Handler\nmissing = 1\nGoTo Done\nhandler:\nResume Next\ndone:\nresult = 42")
+	if err := ctx.Execute(statements); err != nil { t.Fatalf("Execute: %v", err) }
+	got, err := ctx.Variables.Get("result"); if err != nil { t.Fatal(err) }
+	value, _ := got.Int64(); if value != 42 { t.Fatalf("result = %d, want 42", value) }
+	if ctx.handlerActive { t.Fatal("handler should be inactive after Resume Next") }
+}
+
+func TestOnErrorHandlerDoesNotReenterWhenHandlerFails(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	statements := parseStatementsForContext("On Error GoTo Handler\nmissing = 1\nGoTo Done\nHandler:\notherMissing = 2\nDone:")
+	if err := ctx.Execute(statements); !errors.Is(err, ErrUnknownIdentifier) { t.Fatalf("handler error = %v, want original runtime error", err) }
+}
