@@ -7,6 +7,8 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/source"
 )
 
 const (
@@ -16,6 +18,13 @@ const (
 	ErrNumberInvalidUseNull = 94
 )
 
+// ErrorFrame describes one active VBA procedure invocation.
+type ErrorFrame struct {
+	Module    string
+	Procedure string
+	CallSite  source.Span
+}
+
 // RuntimeError represents a VBA-style trappable runtime error.
 type RuntimeError struct {
 	Number      int
@@ -24,6 +33,41 @@ type RuntimeError struct {
 	HelpFile    string
 	HelpContext int
 	Cause       error
+	Location    source.Span
+	CallStack   []ErrorFrame
+}
+
+
+
+// WithExecutionContext enriches an error with the active VBA source location
+// and procedure stack. Existing VBA error metadata is preserved. Plain Go
+// errors are wrapped as the generic VBA application-defined error (5).
+func WithExecutionContext(err error, location source.Span, frames []ErrorFrame) error {
+	if err == nil {
+		return nil
+	}
+	var existing *RuntimeError
+	if errors.As(err, &existing) {
+		copy := *existing
+		if !copy.Location.IsValid() && location.IsValid() {
+			copy.Location = location
+		}
+		if len(copy.CallStack) == 0 && len(frames) > 0 {
+			copy.CallStack = append([]ErrorFrame(nil), frames...)
+		}
+		if copy.Source == "" && len(copy.CallStack) > 0 {
+			copy.Source = copy.CallStack[len(copy.CallStack)-1].Procedure
+		}
+		return &copy
+	}
+	wrapped := &RuntimeError{
+		Number: 5, Description: err.Error(), Cause: err,
+		Location: location, CallStack: append([]ErrorFrame(nil), frames...),
+	}
+	if len(wrapped.CallStack) > 0 {
+		wrapped.Source = wrapped.CallStack[len(wrapped.CallStack)-1].Procedure
+	}
+	return wrapped
 }
 
 func (e *RuntimeError) Error() string {
