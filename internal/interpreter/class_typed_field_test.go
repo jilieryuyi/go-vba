@@ -61,3 +61,47 @@ func TestClassTypedFieldDefaultsToNothingAndAcceptsClassInstance(t *testing.T) {
 		t.Fatalf("assigned class reference kind = %s, want Object", child.Kind())
 	}
 }
+
+
+func TestClassObjectReferenceIdentityAndNothing(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "IdentityNode", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	first, err := ctx.Evaluate(parseExpressionForContext("New IdentityNode"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := ctx.Evaluate(parseExpressionForContext("New IdentityNode"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range map[string]runtime.Variant{"first": first, "alias": first, "second": second, "emptyRef": runtime.Nothing()} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set alias = first")); err != nil {
+		t.Fatalf("Set alias = first: %v", err)
+	}
+	assertBoolean := func(source string, want bool) {
+		t.Helper()
+		got, evalErr := ctx.Evaluate(parseExpressionForContext(source))
+		if evalErr != nil {
+			t.Fatalf("evaluate %q: %v", source, evalErr)
+		}
+		actual, boolErr := got.Bool()
+		if boolErr != nil || actual != want {
+			t.Fatalf("%s = %v, %v; want %v", source, actual, boolErr, want)
+		}
+	}
+	assertBoolean("first Is alias", true)
+	assertBoolean("first Is second", false)
+	assertBoolean("emptyRef Is Nothing", true)
+	assertBoolean("first Is Nothing", false)
+	if err := ctx.Execute(parseStatementsForContext("Set alias = Nothing")); err != nil {
+		t.Fatalf("Set alias = Nothing: %v", err)
+	}
+	assertBoolean("first Is alias", false)
+	assertBoolean("alias Is Nothing", true)
+}
