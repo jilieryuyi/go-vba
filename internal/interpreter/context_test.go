@@ -149,7 +149,7 @@ func TestIfStatementExecutesFirstMatchingBranch(t *testing.T) {
 			}},
 			{Condition: parseExpressionForContext("True"), Body: []ast.Statement{
 				assignment("result", "2", ast.LetAssignment),
-				assignment("hits", "evaluated + 1", ast.LetAssignment),
+				assignment("hits", "1", ast.LetAssignment),
 			}},
 			{Condition: parseExpressionForContext("True"), Body: []ast.Statement{
 				assignment("result", "3", ast.LetAssignment),
