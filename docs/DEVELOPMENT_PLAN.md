@@ -367,3 +367,5 @@
 - [x] Execute 统一分派先映射原始错误，再附加 RuntimeError 源位置和调用栈。
 - [x] Err 状态与 Execute 返回错误共用统一映射。
 - [x] Go 1.23 CI：gofmt 检查、go test ./...、go vet ./... 全部通过（run 46519736221，commit 30b6c3d）。
+
+- [ ] P4-14-SET-ARGS — 统一索引 Property Set 参数绑定（已接入专用 setter binder；Optional 索引参数默认值/Missing、最后 Value 参数位置和 449/450 错误映射复用 Property Let 规则；ByRef 索引实参写回与命名参数仍待实现及验证）
