@@ -187,7 +187,7 @@ func TestClassDefaultMemberAssignmentPreservesNamedByRefArguments(t *testing.T) 
 					{Name: "column", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")},
 					{Name: "newValue", Type: longType, Passing: ast.ByVal},
 				},
-				Body: parseStatementsForContext("row = row + 1\\nmIndex = row + column\\nmValue = newValue"),
+				Body: parseStatementsForContext("row = row + 1\nmIndex = row + column\nmValue = newValue"),
 			},
 		},
 	}
