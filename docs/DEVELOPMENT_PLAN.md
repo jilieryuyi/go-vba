@@ -333,6 +333,17 @@
 - [ ] 确认新增集成测试通过，并执行 go vet ./...。
 
 
+### P4-14 — Property Let 缺失与只读属性错误（进行中）
+
+- [x] Class Module 普通属性赋值：无 Property Let、存在标量 Property Get 且无同名字段时，映射为 VBA 451。
+- [x] 带索引参数的属性 Let 赋值采用相同的缺失访问器分类入口。
+- [x] 保留同名字段赋值行为；普通不存在成员不误报为 451。
+- [x] On Error Resume Next 后 Err.Number 可读取 451。
+- [x] Go 1.23 CI：gofmt 检查、go test ./...、go vet ./... 全部通过（run 46520593435，commit 3cfd8c3）。
+- [ ] 完成 Property Set 缺失与对象返回 Property Get 的赋值语义，按 VBA 实际语义区分 451、438 及对象默认成员行为。
+- [ ] 完成 Property Get/Let/Set 参数签名、参数数量和索引参数绑定的 448/449/450 分类。
+- **边界：** 当前 451 映射只覆盖明确声明为非对象返回类型的 Property Get；未知返回类型和对象返回类型不套用 451。
+
 ### P4-13 验收结果
 - [x] 补齐五个 Runtime sentinel 定义。
 - [x] Execute 统一分派先映射原始错误，再附加 RuntimeError 源位置和调用栈。
