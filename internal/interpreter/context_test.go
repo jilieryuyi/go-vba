@@ -137,62 +137,6 @@ func TestEvaluationContextExecutesNestedBlocks(t *testing.T) {
 
 func TestLocalDeclarationExecutesDimAndTypedAssignments(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	declaration := &ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
-		Variables: []*ast.VariableDeclarator{
-			{Name: "count", Type: &ast.TypeReference{Name: "Long"}},
-			{Name: "title", Type: &ast.TypeReference{Name: "String"}},
-			{Name: "anything", Type: &ast.TypeReference{IsVariant: true}},
-		},
-	}}
-	if err := ctx.ExecuteStatement(declaration); err != nil { t.Fatal(err) }
-	if err := ctx.ExecuteStatement(assignment("count", "12.6", ast.LetAssignment)); err != nil { t.Fatal(err) }
-	if err := ctx.ExecuteStatement(assignment("title", "123", ast.LetAssignment)); err != nil { t.Fatal(err) }
-	count, err := ctx.Variables.Get("COUNT")
-	if err != nil { t.Fatal(err) }
-	if count.Kind() != runtime.LongKind { t.Fatalf("count kind = %v, want Long", count.Kind()) }
-	if value, _ := count.Int64(); value != 13 { t.Fatalf("count = %d, want 13", value) }
-	title, err := ctx.Variables.Get("title")
-	if err != nil { t.Fatal(err) }
-	if value, _ := title.Text(); value != "123" { t.Fatalf("title = %q, want 123", value) }
-	anything, err := ctx.Variables.Get("anything")
-	if err != nil { t.Fatal(err) }
-	if anything.Kind() != runtime.EmptyKind { t.Fatalf("Variant default kind = %v, want Empty", anything.Kind()) }
-}
-
-func TestLocalDeclarationExecutesConstAndRejectsReassignment(t *testing.T) {
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	statement := &ast.LocalDeclarationStatement{Declaration: &ast.ConstantDeclaration{
-		Name: "Answer",
-		Type: &ast.TypeReference{Name: "Long"},
-		Value: parseExpressionForContext("42.4"),
-	}}
-	if err := ctx.ExecuteStatement(statement); err != nil { t.Fatal(err) }
-	value, err := ctx.Variables.Get("answer")
-	if err != nil { t.Fatal(err) }
-	if number, _ := value.Int64(); number != 42 { t.Fatalf("constant = %d, want 42", number) }
-	if err := ctx.ExecuteStatement(assignment("answer", "43", ast.LetAssignment)); !errors.Is(err, ErrConstantAssignment) {
-		t.Fatalf("constant assignment error = %v", err)
-	}
-}
-
-func TestLocalDeclarationRejectsUnsupportedArraysAndTypes(t *testing.T) {
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	array := &ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
-		Variables: []*ast.VariableDeclarator{{Name: "items", Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("5")}}}},
-	}}
-	if err := ctx.ExecuteStatement(array); !errors.Is(err, ErrUnsupportedStatement) {
-		t.Fatalf("array declaration error = %v", err)
-	}
-	unknown := &ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
-		Variables: []*ast.VariableDeclarator{{Name: "custom", Type: &ast.TypeReference{Name: "Customer"}}},
-	}}
-	if err := ctx.ExecuteStatement(unknown); err == nil {
-		t.Fatal("expected unsupported user-defined type error")
-	}
-}
-
-func TestLocalDeclarationExecutesDimAndTypedAssignments(t *testing.T) {
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	declaration := &ast.LocalDeclarationStatement{
 		Declaration: &ast.VariableDeclaration{
 			Variables: []*ast.VariableDeclarator{
