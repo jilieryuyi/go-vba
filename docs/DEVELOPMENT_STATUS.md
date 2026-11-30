@@ -606,3 +606,15 @@
 - 验证：首轮 CI run `46338158401` 仅因新增 Go 文件未执行 gofmt 而在格式检查阶段停止；格式化修复后，最终提交 `3b752b3bfd2d27c6f7b6aedd2d006b4772d8f8e0` 对应 Actions run `46338323300` 已通过 gofmt、`go test ./...`、`go vet ./...`。
 - 已知限制：尚未实现 VBA 隐式转换、数值溢出/舍入、Decimal 精度尺度限制、OLE Automation Date 序列、区域设置、数组维度/上下界、UDT 声明布局、对象身份比较、变量存储及 ByRef。
 - 下一步：先完成 CI 验证并修复问题；随后建立显式转换结果/错误模型，优先定义 Empty、Null、Nothing、Error 的转换行为，再实现数值转换。
+
+
+### 2026-11-30 — P3-02/03 显式 Variant 转换层首批实现
+
+- 新增 `internal/runtime/coercion.go`：提供显式 `Convert(value, target)`，并以 `RuntimeError` 暴露错误编号、描述和底层原因。
+- 特殊值边界：Null 转换产生 VBA 错误 94；Nothing 转换产生错误 91；Error 值不被静默解包，当前转换失败映射为错误 13。Empty 在当前支持路径中转换为数值零、Boolean False 和空字符串。
+- 数值规则：Boolean 数值表示使用 VBA 的 -1/0 约定；整数转换采用精确有理数中点舍入到偶数，并校验 Byte/Integer/Long/LongLong/LongPtr 范围；Currency 以 10,000 为缩放因子并执行中点舍入到偶数和 64 位范围检查；Decimal 转换保留有理数精度。
+- 字符串规则：当前只提供不依赖区域设置的基础解析；不声称覆盖 VBA 的区域设置、日期字符串或所有内置转换函数。
+- 新增 `internal/runtime/coercion_test.go`：覆盖 Empty/Null/Nothing/Error、Boolean -1/0、整数中点舍入、整数边界、Currency 舍入/溢出和 Decimal 精确转换。
+- 验证状态：转换代码和测试已提交；需以对应 Actions run 的 gofmt、`go test ./...`、`go vet ./...` 全部成功作为验收依据。
+- 已知限制：当前为通用显式转换原语，不是完整 CInt/CLng/CDec 等函数集合；未实现 Date/OLE Automation、Decimal 精度/尺度约束、区域设置、隐式表达式转换、Null 三值逻辑、Error 传播和对象默认成员。
+- 下一步：完成 CI 验证；修正发现的数值边界问题后，再拆分具体 VBA 转换函数，并设计日期序列和 Null 表达式语义。
