@@ -18,7 +18,7 @@ The project is developed from the language specification upward. It is not a mac
 
 ## Current status
 
-- Overall phase: **P3 — VBA value model and runtime foundation**
+- Overall phase: **P4 — procedure, control-flow, and error-handling execution (in progress)**
 - Go module and project foundation: **initialized**
 - Lexer: **initial subset implemented; coverage remains incomplete**
 - AST: **foundational node model implemented**
@@ -27,11 +27,11 @@ The project is developed from the language specification upward. It is not a mac
 - Procedure declarations: **initial subset implemented** (Sub, Function, Property Get/Let/Set, parameter modifiers, and return types)
 - Module parser: **initial subset implemented** (Option statements, module variables/constants, arrays, Enum, user-defined Type, Attribute, Declare Function/Sub and Event declarations, and procedure integration)
 - Semantic analyzer: **initial implementation in progress** (project/module/procedure scopes, declaration indexing, identifier reference collection, and module visibility resolution with VBA default access levels, Friend/Private/Public class-instance member visibility, Friend/constant modifier diagnostics, Property accessor visibility consistency (SEM010), and Option Private Module recognition (SEM011), plus per-module Option Explicit/Compare/Base/Private Module analysis, a project-level Option Explicit diagnostic pass, and a conservative built-in name catalog, and an initial loaded-project reference resolver (ordered unqualified imports are integrated into project analysis; qualified AST chains are checked and produce SEM012/SEM013 source diagnostics; unqualified and qualified reference ambiguity now produce SEM013 source diagnostics))
-- Interpreter: **not started**
+- Interpreter: **initial tree-walk execution implemented** (expression evaluation; scalar Dim/Const; assignments; block If; Select Case; For...Next; Do...Loop; While...Wend; and For Each over Variant arrays. Procedure calls, full array semantics, object/member access, error handlers, and execution limits remain incomplete)
 - VBA runtime: **initial tagged Variant value model implemented** (special values, scalar subtype tags, bounded Decimal value storage (96-bit coefficient and scale-28 normalization), opaque host object references, defensive copies for Array/UDT; initial explicit numeric/string/Boolean coercion primitives and a bounded OLE Automation Date/CDate subset are implemented; locale-aware conversions and expression execution remain unimplemented)
 - Host adapter: **not started**
-- Variant runtime: **initial arithmetic, comparison, and binary dispatch subset implemented** (`Add`, `Sub`, `Mul`, `Div`, `IDiv`, `Mod`, `Power`, `Concat`, six relational comparisons, and `EvalBinary`). Null/Error propagation and division-by-zero mapping have unit coverage. Full VBA coercion, Option Compare integration, logical operators, and evaluator integration remain pending.
-- Latest verified CI: `gofmt`, `go test ./...`, and `go vet ./...` passed on run `46341960535` (Variant comparison and dispatcher tests, plus prior runtime tests). Earlier verified milestones include parser recovery, project/reference semantic analysis, declaration type resolution, Enum/UDT member lookup, and Property accessor signature diagnostics.
+- Variant runtime: **initial arithmetic, comparison, logical, object-identity, and binary dispatch subset implemented** (`Add`, `Sub`, `Mul`, `Div`, `IDiv`, `Mod`, `Power`, `Concat`, relational comparisons, `And`/`Or`/`Xor`/`Eqv`/`Imp`/`Not`, `Is`, and `EvalBinary`). The interpreter evaluator consumes this subset and applies module `Option Compare Binary/Text`; complete VBA coercion and Null semantics remain pending.
+- Latest verified CI before the current For Each change: run `46370617354` passed `gofmt`, `go test ./...`, and `go vet ./...` for While...Wend. The latest For Each implementation and tests are committed; their CI result is pending.
 
 The authoritative progress record is [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). See [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
 
