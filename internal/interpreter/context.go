@@ -1102,6 +1102,10 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		}
 		return nil
 	case *ast.ExpressionStatement:
+		if member, ok := node.Expression.(*ast.MemberExpression); ok && member != nil {
+			_, err := c.evaluateCall(&ast.CallExpression{Callee: member})
+			return err
+		}
 		_, err := c.Evaluate(node.Expression)
 		return err
 	case *ast.AssignmentStatement:
