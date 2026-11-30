@@ -82,7 +82,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		if target == nil {
 			return ErrUnsupportedStatement
 		}
-		cell, err := c.Variables.findVariable(target.Name)
+		cell, err := c.findVisibleVariable(target.Name)
 		if err != nil {
 			return err
 		}
@@ -116,7 +116,7 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 		return ErrUnsupportedStatement
 	}
 	for _, name := range statement.Names {
-		cell, err := c.Variables.findVariable(name)
+		cell, err := c.findVisibleVariable(name)
 		if err != nil {
 			return err
 		}
