@@ -10,9 +10,9 @@
 | 总体完成度 | P1–P2 已实现较广子集；P3 已实现 tagged Variant、转换/运算子集、数组与 Static 存储；P4 已实现主要控制流、过程调用、ByRef/Optional/ParamArray、过程级 Static 与部分错误处理；P5 已实现 Class Module、属性、对象生命周期、默认成员及类事件首版；P6 Host Adapter 仍需完善。完整 VBA 兼容性尚未达成 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
-| Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明等语法初始子集；完整 VBA 语法兼容性仍未完成 |
+| Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 已实现表达式/语句执行、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label/Err.Number/Description/Source/Raise/Clear、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：完整 Err 错误编号/宿主映射与跨过程 Resume、项目级 Reset、完整数组/对象/类型兼容性（对象变量/字段/过程参数与返回值的 Class Module 精确类型约束已补首版） |
+| Interpreter | 已实现表达式/语句执行、Open/Close 文件语句接入宿主文件流 API（Output/Input/Append/Binary/Random 模式及 Access 子句的初始解析；模式差异仍受底层 Provider 能力限制）、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label/Err.Number/Description/Source/Raise/Clear、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：完整 Err 错误编号/宿主映射与跨过程 Resume、项目级 Reset、完整数组/对象/类型兼容性（对象变量/字段/过程参数与返回值的 Class Module 精确类型约束已补首版） |
 | VBA Runtime / Variant | 已有 tagged Variant、特殊值、Decimal/OA Date 子集、转换/算术/比较/逻辑分派；完整 Null/隐式转换/区域设置语义仍待实现 |
 | Host Adapter | 已有不透明对象成员读写/调用、索引属性写入及 EventSource 能力接口；Office 专用适配器、枚举器、capability 授权策略尚待实现 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
@@ -1595,3 +1595,13 @@
 - `#If/#ElseIf/#Else/#End If/#Const` 编译指令仍优先识别。
 - 新增文件号标记与日期字面量回归测试。
 - **边界：** 这只是词法前置能力，不代表 Open/Close AST、Parser 或执行器已经实现；日期字面量完整语法及类型后缀歧义仍待验证。
+
+
+### 2026-12-01 — Open / Close 文件语句首版
+
+- AST 新增 `OpenFileStatement`、`CloseFileStatement`，以及文件模式和访问模式枚举。
+- Parser 支持 `Open path For Input|Output|Append|Binary|Random [Access Read|Write|Read Write] As #fileNumber`。
+- Parser 支持 `Close`（关闭全部）及 `Close #n[, #m ...]`。
+- Executor 将路径表达式转换为 String、文件号表达式转换为 Long，并接入现有 `OpenFileNumber` / `CloseFileNumber`。
+- 增加 Parser 成功/失败用例和从 VBA 源码执行 Open/Close 的宿主内存文件系统集成测试。
+- **兼容边界：** 当前不支持 Open 的 Lock、Len 子句；Random 记录长度语义、Lock 共享语义尚未实现；Provider 负责真实文件创建/截断/权限等行为。Print #、Write #、Input #、Line Input #、Get、Put 语句仍待实现。
