@@ -383,6 +383,7 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 					return err
 				}
 				cell.arrayFixed = fixed
+				cell.arrayElementDefault = initial.Clone()
 				continue
 			}
 			if len(item.Dimensions) != 0 {
@@ -1646,11 +1647,12 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if err != nil {
 		return err
 	}
-	cell, cellErr := c.findVisibleVariable(target.Name)
-	if cellErr != nil {
-		return cellErr
+	cell, err := c.findVisibleVariable(target.Name)
+	if err != nil {
+		return err
 	}
 	variantTarget := cell.declaredVariant
+	dynamicArray := current.Kind() == runtime.ArrayKind && !cell.arrayFixed
 	file := c.openFile(number, "Get")
 	if file == nil {
 		return fmt.Errorf("Get: file number %d is not open", number)
@@ -1658,22 +1660,24 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	size := 0
 	if !variantTarget {
 		if current.Kind() == runtime.ArrayKind {
-			elements, arrayErr := current.Elements()
-			if arrayErr != nil {
-				return arrayErr
-			}
-			for _, element := range elements {
-				width, widthErr := vbaFileValueSize(element.Kind())
-				if widthErr != nil {
-					return widthErr
+			if !(file.mode == VBAFileRandom && dynamicArray) {
+				elements, arrayErr := current.Elements()
+				if arrayErr != nil {
+					return arrayErr
 				}
-				if size > int(^uint(0)>>1)-width {
-					return fmt.Errorf("Get: array byte length overflow")
+				for _, element := range elements {
+					width, widthErr := vbaFileValueSize(element.Kind())
+					if widthErr != nil {
+						return widthErr
+					}
+					if size > int(^uint(0)>>1)-width {
+						return fmt.Errorf("Get: array byte length overflow")
+					}
+					size += width
 				}
-				size += width
-			}
-			if len(elements) == 0 {
-				return fmt.Errorf("Get: unallocated or empty arrays are not supported")
+				if len(elements) == 0 {
+					return fmt.Errorf("Get: unallocated or empty arrays are not supported in Binary or fixed-array mode")
+				}
 			}
 		} else if current.Kind() == runtime.StringKind {
 			if file.mode != VBAFileRandom {
@@ -1684,10 +1688,9 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 				size = len(text)
 			}
 		} else {
-			var sizeErr error
-			size, sizeErr = vbaFileValueSize(current.Kind())
-			if sizeErr != nil {
-				return sizeErr
+			size, err = vbaFileValueSize(current.Kind())
+			if err != nil {
+				return err
 			}
 		}
 	}
@@ -1766,15 +1769,16 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	var value runtime.Variant
 	if variantTarget {
 		value, _, err = decodeVBAFileVariant(current, data, file.mode == VBAFileRandom)
-	} else {
-		switch current.Kind() {
-		case runtime.ArrayKind:
+	} else if current.Kind() == runtime.ArrayKind {
+		if file.mode == VBAFileRandom && dynamicArray {
+			value, err = decodeVBAFileDynamicArray(current, cell.arrayElementDefault, data)
+		} else {
 			value, err = decodeVBAFileArray(current, data)
-		case runtime.StringKind:
-			value, err = decodeVBAFileString(current, data, file.mode == VBAFileRandom)
-		default:
-			value, _, err = decodeVBAFileValue(current.Kind(), data)
 		}
+	} else if current.Kind() == runtime.StringKind {
+		value, err = decodeVBAFileString(current, data, file.mode == VBAFileRandom)
+	} else {
+		value, _, err = decodeVBAFileValue(current.Kind(), data)
 	}
 	if err != nil {
 		return err
@@ -1796,13 +1800,14 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	if err != nil {
 		return err
 	}
-	variantValue := false
+	variantValue, dynamicArray := false, false
 	if identifier, ok := statement.Value.(*ast.IdentifierExpression); ok && identifier != nil {
 		cell, cellErr := c.findVisibleVariable(identifier.Name)
 		if cellErr != nil {
 			return cellErr
 		}
 		variantValue = cell.declaredVariant
+		dynamicArray = value.Kind() == runtime.ArrayKind && !cell.arrayFixed
 	}
 	file := c.openFile(number, "Put")
 	if file == nil {
@@ -1814,7 +1819,11 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	} else {
 		switch value.Kind() {
 		case runtime.ArrayKind:
-			data, err = encodeVBAFileArray(value)
+			if file.mode == VBAFileRandom && dynamicArray {
+				data, err = encodeVBAFileDynamicArray(value)
+			} else {
+				data, err = encodeVBAFileArray(value)
+			}
 		case runtime.StringKind:
 			data, err = encodeVBAFileString(value, file.mode == VBAFileRandom)
 		default:
