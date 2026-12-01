@@ -171,3 +171,60 @@ func TestInvokePublicProcedureRejectsPrivateProcedureAndInvalidByRef(t *testing.
 		t.Fatalf("Option Private Module call error = %v, want ErrMemberNotAccessible", err)
 	}
 }
+
+
+func TestRegisterProjectReferenceRoutesAndSharesExecutionCoordinator(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Answer", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Answer = 42"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if caller.projectExecution != target.projectExecution {
+		t.Fatal("caller and target do not share the project execution coordinator")
+	}
+	result, err := caller.InvokeReferencedPublicProcedure("lib", "Api", "Answer", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := result.Int64(); got != 42 {
+		t.Fatalf("referenced project result = %d, want 42", got)
+	}
+	if err := caller.RegisterProjectReference("LIB", target); !errors.Is(err, ErrAmbiguousProcedure) {
+		t.Fatalf("duplicate alias error = %v, want ErrAmbiguousProcedure", err)
+	}
+	if _, err := caller.InvokeReferencedPublicProcedure("Missing", "Api", "Answer", nil); !errors.Is(err, ErrUnknownProcedure) {
+		t.Fatalf("unknown alias error = %v, want ErrUnknownProcedure", err)
+	}
+}
+
+func TestProjectExecutionCoordinatorEnforcesSharedCallDepth(t *testing.T) {
+	coordinator := NewProjectExecutionCoordinator()
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Answer", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Answer = 42"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.UseProjectExecutionCoordinator(coordinator); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < maxProcedureCallDepth; i++ {
+		if err := coordinator.enter(runtime.ErrorFrame{Module: "Caller", Procedure: "Nested"}); err != nil {
+			t.Fatalf("enter frame %d: %v", i, err)
+		}
+	}
+	if _, err := target.InvokePublicProcedure("Api", "Answer", nil); !errors.Is(err, ErrProcedureDepth) {
+		t.Fatalf("shared depth error = %v, want ErrProcedureDepth", err)
+	}
+	for i := 0; i < maxProcedureCallDepth; i++ {
+		coordinator.leave()
+	}
+	if got := coordinator.depth(); got != 0 {
+		t.Fatalf("coordinator depth after unwind = %d, want 0", got)
+	}
+}
