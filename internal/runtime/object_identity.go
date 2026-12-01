@@ -27,9 +27,21 @@ func ObjectIs(left, right Variant) (Variant, error) {
 	return Boolean(leftID == rightID), nil
 }
 
+// ObjectIdentityProvider lets transparent object views preserve VBA Is identity.
+type ObjectIdentityProvider interface {
+	VBAObjectIdentity() Object
+}
+
 func objectIdentity(value Object) (uintptr, error) {
 	if value == nil {
 		return 0, nil
+	}
+	if provider, ok := value.(ObjectIdentityProvider); ok {
+		identity := provider.VBAObjectIdentity()
+		if identity == nil || identity == value {
+			return 0, nil
+		}
+		value = identity
 	}
 	ref := reflect.ValueOf(value)
 	if ref.Kind() != reflect.Ptr {
