@@ -511,5 +511,7 @@
 - [ ] 扩展声明类型识别到可验证的模块成员、属性/索引变量等路径；未识别的表达式继续拒绝 Variant 自动推断。
 - [x] 补齐 Decimal 与 Error payload codec：Error 使用 4-byte HRESULT；Decimal 使用 16-byte DECIMAL（96-bit coefficient + scale/sign），并增加 Random 文件级往返测试。
 - [x] 实现 Random 动态数组 descriptor（2-byte rank + 每维 4-byte size + 4-byte lower bound）及同类型标量数组数据区；区分动态数组变量、固定数组和普通 Binary 数组。
-- [ ] 扩展动态数组到 Variant 元素数组、String 数组、UDT/对象数组，并完成 Windows Office VBA 字节级差分验证。
+- [x] 扩展 Random 动态数组到 String 元素数组（逐元素 16-bit 长度 + ASCII 数据；支持 Erase 后 Get 恢复 bounds）。
+- [ ] 扩展动态数组到 Variant 元素数组、UDT/对象数组，并完成 Windows Office VBA 字节级差分验证。
+- [ ] Binary 动态 String 数组的逐元素长度/目标读取契约仍待定义；当前明确不支持。
 - [ ] 覆盖 Variant 数组与动态数组 descriptor（区分 Variant scalar containing array 与真正 Variant array）。
