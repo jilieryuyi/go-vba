@@ -94,7 +94,6 @@ func TestVBAFileVariantRejectsUnknownAndTruncatedDescriptors(t *testing.T) {
 	}
 }
 
-
 func TestVBAFileVariantErrorPayloadRoundTrip(t *testing.T) {
 	value := runtime.ErrorValue(0x800A0005)
 	encoded, err := encodeVBAFileVariant(value, false)
