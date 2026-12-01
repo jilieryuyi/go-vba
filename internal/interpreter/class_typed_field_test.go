@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -219,5 +220,67 @@ func TestAsNewClassFieldLazilyCreatesInstance(t *testing.T) {
 	same, err := sameValue.Bool()
 	if err != nil || !same {
 		t.Fatalf("class As New field should retain its instance: same=%v err=%v", same, err)
+	}
+}
+
+func TestTypedClassVariableRejectsIncompatibleObjectAndAcceptsNothing(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"ExpectedNode", "OtherNode"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim node As ExpectedNode")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set node = New ExpectedNode")); err != nil {
+		t.Fatalf("assign matching class: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set node = New OtherNode")); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("incompatible class assignment = %v, want ErrObjectTypeMismatch", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set node = Nothing")); err != nil {
+		t.Fatalf("assign Nothing to typed object variable: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("node"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value.Kind() != runtime.NothingKind {
+		t.Fatalf("typed object after Set Nothing = %v, want Nothing", value.Kind())
+	}
+}
+
+func TestTypedClassFieldRejectsIncompatibleObject(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"FieldExpected", "FieldOther"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	holder := &ast.Module{
+		Name: "TypedFieldHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "Child", Type: &ast.TypeReference{Name: "FieldExpected"}},
+			}},
+		},
+	}
+	if err := ctx.RegisterClassModule(holder); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New TypedFieldHolder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", value); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Child = New FieldOther")); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("incompatible field assignment = %v, want ErrObjectTypeMismatch", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Child = New FieldExpected")); err != nil {
+		t.Fatalf("matching field assignment: %v", err)
 	}
 }
