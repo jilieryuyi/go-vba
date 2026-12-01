@@ -2308,3 +2308,14 @@
 - 最终代码 CI Run 46668102529（Go 1.23）：Check formatting、Run tests、Run vet 全部通过。中间 CI 曾暴露格式问题及暂存上下文调用位置错误，均已修复；验收以最终提交及该 Run 为准。
 - 仍未完成：二级/多级 Project References 的依赖穿透；跨项目过程执行上下文；Public UDT ByVal/ByRef/Function 返回端到端调用。P3-19 不整体勾选完成。
 - 当前进度：255/409（62.3%），按 DEVELOPMENT_PLAN.md 显式复选框统计，仅代表已登记任务交付率。
+
+
+### 2026-12-01 — P3-19 多级 Project Reference 路径解析
+
+- ProjectExportView 保存来源 Project 的只读引用，语义层可以从当前 resolver 的某个 alias 进入该目标项目自己的 resolver。
+- 新增 ResolveQualifiedTypePath([]string{...}, module, type)：A 引用 B、B 引用 C 时，显式沿 A->B->C 的别名链逐跳解析最终类型；返回的 ResolvedType 仍属于 C，保留 C 的 ProjectIdentity 和原始 ModuleName。
+- 每一跳都使用对应项目自身的 Reference alias 和 Public export view；最终 Private 类型仍不可见，未知的中间 alias 返回 ErrUnknownProjectReference，重复项目路径返回 ErrCyclicProjectReference。
+- 测试覆盖 A->B->C Public 类型、Private 类型拒绝、第二跳 alias 不存在、循环路径拒绝。
+- 代码提交：ca109579c729f8c312188b81c0b3f0d6a1dda5c1、6ad83792d9176cf5d85a1c92c708a059a64d334e、17e2c83de88fb6b389ba8f7804cb50f71d06f680、d0e20043daa60dff98c003aada0ed1f63a409078。
+- 尚未完成：ImportReferencedUserTypeGraphFromResolver 仍使用单一 alias 解析依赖，没有接入该路径 API；跨项目过程执行上下文、ByVal/ByRef/Function 返回链未完成。本轮不勾选 P3-19 剩余任务。
+- 当前计划登记进度保持 255/409（62.3%）；本轮是未完成任务内的语义能力增量。
