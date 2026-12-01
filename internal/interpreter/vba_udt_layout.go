@@ -62,6 +62,10 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			if field.Kind != runtime.UserDefinedKind || field.Nested.Size < 1 || field.Nested.Name == "" {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: nested layout requires UserDefinedKind and a valid child layout", name, field.Name)
 			}
+			// Snapshot nested metadata so later mutations to the caller's child
+			// layout cannot silently change this already-validated parent.
+			nested := cloneVBAUDTLayout(*field.Nested)
+			field.Nested = &nested
 			if field.Size != 0 && field.Size != field.Nested.Size {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: nested layout size %d does not match declared size %d", name, field.Name, field.Nested.Size, field.Size)
 			}
@@ -148,6 +152,20 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 	return layout, nil
 }
 
+// cloneVBAUDTLayout makes a recursive snapshot of nested layout metadata.
+func cloneVBAUDTLayout(layout VBAUDTLayout) VBAUDTLayout {
+	cloned := VBAUDTLayout{Name: layout.Name, Size: layout.Size, Fields: make([]VBAUDTFieldLayout, len(layout.Fields))}
+	for i, field := range layout.Fields {
+		field.ArrayBounds = append([]runtime.ArrayBound(nil), field.ArrayBounds...)
+		if field.Nested != nil {
+			nested := cloneVBAUDTLayout(*field.Nested)
+			field.Nested = &nested
+		}
+		cloned.Fields[i] = field
+	}
+	return cloned
+}
+
 // Encode serializes field values into the validated UDT byte layout. Field
 // lookup is case-insensitive; omitted fields are rejected rather than silently
 // emitting a zero value. Explicit gaps remain zero-filled.
@@ -165,6 +183,15 @@ func (layout VBAUDTLayout) Encode(values map[string]runtime.Variant) ([]byte, er
 			return nil, fmt.Errorf("VBA UDT: duplicate value for field %q", name)
 		}
 		byName[key] = value
+	}
+	known := make(map[string]struct{}, len(layout.Fields))
+	for _, field := range layout.Fields {
+		known[strings.ToLower(field.Name)] = struct{}{}
+	}
+	for name := range byName {
+		if _, exists := known[name]; !exists {
+			return nil, fmt.Errorf("VBA UDT %s: unknown field %q", layout.Name, name)
+		}
 	}
 	data := make([]byte, layout.Size)
 	for _, field := range layout.Fields {
