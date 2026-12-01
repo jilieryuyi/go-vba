@@ -778,3 +778,13 @@
 - 首次提交 `a8ea08209ed7275bc9868e943aaefac74c4f537a` 的 Run `46647936522`：格式检查通过，但测试编译失败；原因是将 int64 传入 `runtime.Long`，而该构造器参数为 int32。
 - 修复提交 `7cb676f608dae807b9bb9234c8c35c7d0fd95ba5` 将计数值转换为 int32。
 - 修复提交对应 Run `46648070939` 已通过：gofmt、go test ./...、go vet ./... 全部成功。
+
+
+### P3-15 — 跨 Project 的限定 UDT 类型解析 API
+
+- [ ] 通过项目引用别名、模块名和类型名解析 Public UDT，并保留原始声明 Symbol 身份。
+- [ ] Private UDT 与 Option Private Module 中的类型不得从外部项目导出或限定访问。
+- [ ] 过程、变量等非类型符号不得被接受为限定类型。
+- **实现提交：** `8251873c3bd713742572359e68715bf6c27d6c1b`。
+- **测试提交：** `5a01a7e4d64620345d563ca1e18da19b0ca4b9e9`；Go 1.23 CI Run `46648905665` 待验收。
+- **边界：** 本 API 为语义解析层能力；Interpreter 中跨 Project UDT 实例化、参数传递和返回值绑定仍是后续独立工作包。
