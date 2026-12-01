@@ -82,19 +82,29 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		if target == nil {
 			return ErrUnsupportedStatement
 		}
-		cell, err := c.findVisibleVariable(target.Name)
+		var cell *variable
+		var err error
+		if target.Target != nil {
+			cell, err = c.resolveLValue(target.Target)
+		} else {
+			cell, err = c.findVisibleVariable(target.Name)
+		}
 		if err != nil {
 			return err
 		}
+		targetName := target.Name
+		if target.Target != nil {
+			targetName = target.Target.String()
+		}
 		if cell.arrayFixed {
-			return fmt.Errorf("%w: ReDim cannot resize fixed array %s", ErrInvalidAssignment, target.Name)
+			return fmt.Errorf("%w: ReDim cannot resize fixed array %s", ErrInvalidAssignment, targetName)
 		}
 		current, err := cell.currentValue()
 		if err != nil {
 			return err
 		}
 		if current.Kind() != runtime.ArrayKind {
-			return fmt.Errorf("%w: ReDim target %s is not an array", ErrInvalidAssignment, target.Name)
+			return fmt.Errorf("%w: ReDim target %s is not an array", ErrInvalidAssignment, targetName)
 		}
 		bounds, err := c.evaluateArrayBounds(target.Dimensions)
 		if err != nil {
@@ -102,7 +112,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		}
 		resized, err := current.ReDim(bounds, statement.Preserve)
 		if err != nil {
-			return fmt.Errorf("ReDim %s: %w", target.Name, err)
+			return fmt.Errorf("ReDim %s: %w", targetName, err)
 		}
 		if err := cell.assignValue(resized, ast.LetAssignment); err != nil {
 			return err
@@ -115,10 +125,27 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 	if statement == nil || len(statement.Names) == 0 {
 		return ErrUnsupportedStatement
 	}
-	for _, name := range statement.Names {
-		cell, err := c.findVisibleVariable(name)
+	targets := statement.Targets
+	if len(targets) == 0 {
+		for _, name := range statement.Names {
+			targets = append(targets, &ast.IdentifierExpression{Name: name})
+		}
+	}
+	for index, target := range targets {
+		var cell *variable
+		var err error
+		if target != nil {
+			cell, err = c.resolveLValue(target)
+		}
 		if err != nil {
 			return err
+		}
+		name := "array"
+		if index < len(statement.Names) {
+			name = statement.Names[index]
+		}
+		if cell == nil {
+			return ErrInvalidAssignment
 		}
 		current, err := cell.currentValue()
 		if err != nil {
