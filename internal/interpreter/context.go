@@ -185,8 +185,12 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 		className := name[len("__new_class__:"):]
 		if factory := c.objectFactories[normalizeIdentifier(className)]; factory != nil {
 			object, err := factory()
-			if err != nil { return runtime.Variant{}, err }
-			if object == nil { return runtime.Nothing(), nil }
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if object == nil {
+				return runtime.Nothing(), nil
+			}
 			return runtime.ObjectValue(object), nil
 		}
 		return c.newClassInstance(className)
