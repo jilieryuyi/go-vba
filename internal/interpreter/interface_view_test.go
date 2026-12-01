@@ -99,7 +99,7 @@ func TestImplementsInterfaceViewPropertyGetAndLet(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IValue_Value",
 				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("mValue = newValue"),
+				Body:       parseStatementsForContext("mValue = newValue"),
 			},
 		},
 	}
