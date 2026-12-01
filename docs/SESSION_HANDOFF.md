@@ -405,3 +405,34 @@
 
 用户要求每轮显著增加代码量和推进范围。后续“继续”默认推进上述多个相互关联的任务，优先完成可闭环的代码、集成测试和文档；避免只做单个小测试或单个接口。
 
+## 2026-12-02 — 项目引用图生命周期与跨项目 Panic 验收（最新交接）
+
+### 本轮完成
+
+- ProjectExecutionCoordinator 在第一次 `enter` 时冻结引用图；结束调用不会解除冻结。
+- `RegisterProjectReference` 在首次执行后拒绝新增引用，返回 `ErrProjectReferencesFrozen`；已存在 alias 的重复注册仍保留重复 alias 诊断。
+- 首次执行前允许多个 alias 指向同一个目标上下文；alias 路由仍共享同一个 coordinator。
+- 已执行的目标上下文不能加入另一个项目引用图。
+- `UseProjectExecutionCoordinator` 现在先验证整个可达引用图，再统一替换 coordinator，防止部分重绑定。
+- 跨项目 Go panic 注入测试覆盖 caller/target 两侧的 Variables、Options、currentModule、Static、On Error 状态、callDepth、executeDepth、callStack 和 coordinator frames 全部恢复。
+- 新增 coordinator 事务式重绑定失败测试。
+- 最终代码/测试提交：`102512816c2228f37b4326a64ba31379819c8239`；计划提交：`ad6182448463d195edb998d9e870c73c596b27e2`；状态提交：`4510ea79c89c17fd3df8a5dd693693b19d4ac3c7`。
+- Go 1.23 CI Run `46739192285` 全部通过：gofmt、`go test ./...`、`go vet ./...`。
+
+### 计划进度
+
+- `DEVELOPMENT_PLAN.md`：272/430（63.3%），只代表已登记任务的交付率。
+- P3-19 当前剩余 Windows Microsoft Office VBA 差分验证；Go panic 注入路径已完成内部恢复测试。
+
+### 下一轮大批量功能域
+
+1. **跨项目错误上下文完整性**：验证运行时错误携带的调用栈顺序、错误源项目/模块/过程、跨项目 `On Error` 传播边界，以及错误处理后连续调用不会残留旧帧。
+2. **Project Reference 解析一致性**：测试 alias 大小写不敏感、未知 alias、模块/过程缺失、Private/Option Private Module、多个 alias 与同一 target 的可见性结果一致；将语义解析器与 Interpreter 注册表组合成端到端加载测试。
+3. **跨项目参数/UDT 组合矩阵**：ByRef UDT 字段与数组元素 lvalue、ByVal 嵌套 UDT/Variant、Optional 默认值、ParamArray 空与多元素、错误绑定不进入目标过程体。
+4. **并发与重入边界**：明确一个 EvaluationContext 是否允许并发执行；若不支持，增加明确的运行时保护与文档，不允许 coordinator mutex 被误认为整个 Interpreter 并发安全。
+5. Windows Office 差分测试环境尚未确认可用；可继续完善可重复的 Go 语义测试，但不得标记 Office 差分通过。
+
+### 开发节奏
+
+继续遵守大批量完整功能链要求：一次覆盖解析/绑定/运行时/错误/回归相关的成组任务；用户说“继续”时直接推进，不拆成零碎小提交。
+
