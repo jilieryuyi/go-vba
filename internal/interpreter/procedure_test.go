@@ -1161,7 +1161,7 @@ func TestByValVariantArrayUsesIsolatedCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := array.Set(0, runtime.Long(7)); err != nil {
+	if err := array.SetArrayAt([]int64{0}, runtime.Long(7)); err != nil {
 		t.Fatal(err)
 	}
 	if err := ctx.Variables.DeclareVariant("payload", array, false); err != nil {
