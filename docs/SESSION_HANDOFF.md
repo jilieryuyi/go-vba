@@ -57,4 +57,11 @@
 
 - Run `46648905665` 的 gofmt 通过，但测试编译失败。原因是并行文件更新误将测试文件内容写入 `project_references.go`，导致 resolver 实现被覆盖。
 - 已在 `eda5d343ec507ef0bd8bd5c35840c324a550accd` 恢复完整 resolver 文件并保留新 API。
-- 修复提交 Run `46649136108` 正在执行；P3-15 暂未验收。
+- 修复提交 Run `46649136108` 已通过：Go 1.23 的 gofmt、`go test ./...`、`go vet ./...` 全部成功；P3-15 三项验收已完成。
+
+
+### P3-15 最终验收
+
+- 修复提交 `eda5d343ec507ef0bd8bd5c35840c324a550accd` 的 GitHub Actions Run `46649136108`（Go 1.23）已全部通过：gofmt、`go test ./...`、`go vet ./...`。
+- P3-15 三项计划任务已勾选完成。
+- 当前登记进度：239/388，约 61.6%。
