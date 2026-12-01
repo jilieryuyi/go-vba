@@ -1640,3 +1640,127 @@ Call Lib.Api.Mutate(invoice.Item)`),
 		t.Fatalf("nested UDT identity = %q, want %q", identity, want)
 	}
 }
+
+func TestSourceLevelCrossProjectByRefNestedUDTArrayFieldWriteBackAndTypeIsolation(t *testing.T) {
+	library, err := project.New("NestedArrayFieldLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{NESTED-ARRAY-FIELD-LIBRARY}"
+	types := &ast.Module{Name: "Types", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "LineItem", Fields: []*ast.VariableDeclarator{
+			{Name: "Values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+			{Name: "Labels", Type: &ast.TypeReference{Name: "String"}, IsArray: true},
+		}},
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Invoice", Fields: []*ast.VariableDeclarator{
+			udtField("Item", "LineItem"),
+		}},
+	}}
+	if _, err := library.AddModule(types, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.SetProjectIdentity(library.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(types); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "LongCalls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("MutateLongs", ast.SubProcedure, []*ast.Parameter{{
+			Name: "values", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("2")}},
+		}}, nil, "LongCalls = LongCalls + 1
+values(2) = values(2) + 11"),
+		procedure("MutateStrings", ast.SubProcedure, []*ast.Parameter{{
+			Name: "values", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "String"},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("2")}},
+		}}, nil, "values(2) = "changed""),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("NestedArrayFieldConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{NESTED-ARRAY-FIELD-CONSUMER}"
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ImportReferencedUserTypeGraphFromResolver(resolver, "Lib", "Types", "Invoice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "invoice", Type: &ast.TypeReference{Name: "Invoice"},
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"ReDim invoice.Item.Values(-1 To 2)
+invoice.Item.Values(2) = 31
+Call Lib.Api.MutateLongs(invoice.Item.Values)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("pass nested UDT array field ByRef across project: %v", err)
+	}
+	invoice, err := caller.modules["client"].variables.Get("invoice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, err := invoice.Field("Item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	values, err := item.Field("Values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := values.ArrayAt([]int64{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("invoice.Item.Values(2) = %d, want 42", got)
+	}
+	lower, err := values.ArrayAt([]int64{-1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := lower.Int64(); got != 0 {
+		t.Fatalf("invoice.Item.Values(-1) = %d, want 0", got)
+	}
+
+	// A nested Long() field must not bind to a String() ByRef array parameter.
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Call Lib.Api.MutateStrings(invoice.Item.Values)")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("Long() nested field passed to String() ByRef parameter error = %v, want ErrUnsupportedArgument", err)
+	}
+	calls, err := target.modules["api"].variables.Get("LongCalls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 1 {
+		t.Fatalf("target LongCalls = %d, want 1 (rejected call must not enter a procedure)", got)
+	}
+	value, err = values.ArrayAt([]int64{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("nested array value changed after rejected binding: got %d, want 42", got)
+	}
+}
+
