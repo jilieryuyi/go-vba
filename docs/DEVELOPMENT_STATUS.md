@@ -2473,7 +2473,7 @@
 - 新增 TestSourceLevelCrossProjectByRefArrayAndElementWriteBack：通过 ProjectAlias.Module.Procedure 源码调用，将声明数组整体按 ByRef 传递并在目标项目修改多个元素；同一链路还将数组元素 lvalue 作为 ByRef 实参，验证元素写回。
 - 新增 TestSourceLevelCrossProjectParenthesizedArrayByRefIsRejected：额外括号使整个数组成为临时值，不能满足 ByRef 数组形参；验证失败后调用方数组仍存在。
 - 本轮修复了测试夹具的两处问题：gofmt 尾部空行；测试数组声明必须显式设置 IsArray=true。中间 CI 已定位并修正，不作为最终验收。
-- 最新实现/测试提交：67a3fc378df2bb736545b68b93dd6b5c30df3df0；CI Run 46742724993 已触发，最终状态待核验。此前 46742466965 因测试夹具未标记 IsArray 而失败；46742064517 的格式检查失败也已修复。
+- 最新实现/测试提交：67a3fc378df2bb736545b68b93dd6b5c30df3df0；CI Run 46742724993（Go 1.23）已完成，Check formatting、go test ./...、go vet ./... 全部 success。此前 46742466965 因测试夹具未标记 IsArray 而失败；46742064517 的格式检查失败也已修复。
 - DEVELOPMENT_PLAN 新增 4 项数组参数验收任务，当前 274/436（62.8%）。完成数未提前增加；该比例只表示计划任务交付率。
 - Office VBA 差分测试仍未执行。当前 Go 回归只验证 GoVBA 内部行为，不构成 Microsoft Office 兼容性证据。
 
