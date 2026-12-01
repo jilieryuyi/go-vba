@@ -182,3 +182,29 @@
 4. 只有完整调用链与错误路径均通过后，才勾选 P3-19 第二、三项。
 
 **当前进度：** 252/404（62.4%），按 DEVELOPMENT_PLAN.md 任务复选框统计。
+
+
+## 2026-12-01 — P3-19 外部 UDT 嵌套依赖图导入
+
+### 本轮完成
+
+- 新增 `EvaluationContext.ImportReferencedUserTypeGraphFromResolver(resolver, alias, moduleName, typeName)`。
+- 从根 UDT 的字段类型出发，使用 resolver 在同一直接引用项目的导出模块中递归解析嵌套 UDT；Intrinsic/Variant/Object 字段不作为 UDT 依赖。
+- 使用来源 ProjectIdentity + 原始声明模块 + 类型名作为访问键；先导入依赖再导入根节点，避免类型声明校验阶段因依赖缺失而失败；重复依赖去重，检测循环依赖。
+- Public Parent -> Public Child 端到端测试通过：消费项目实例化 Parent，Nested 字段身份保持为来源项目 Child。
+- Public UDT 引用 Private 子类型的测试通过：resolver 不导出 Private 类型，导入被拒绝。
+
+### 提交与 CI
+
+- 实现：`f40962c6f5a6f0e0d566b3f40e5b4c3592737160`
+- 测试最终修正：`39d55b24fe5867130ab3447f3c5dc5996afd7742`
+- CI Run `46664101015`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+### 已知边界与下轮任务
+
+1. 依赖图目前只在一个直接引用项目的导出模块内解析，不会自动穿透该项目自己的二级 Project References；需要设计引用链路与身份保留规则。
+2. 当前导入函数逐节点提交；若后续某个分支依赖解析失败，可能留下此前已成功导入的依赖节点。下一轮应改为先收集、校验完整依赖图，再原子提交，保证失败不改变 EvaluationContext。
+3. 接着打通跨项目过程执行：目标过程必须在来源项目的模块、变量、类型身份和 Static 存储作用域下执行，不能只复制 AST。
+4. 以端到端测试完成 Public UDT ByVal/ByRef 参数、Function 返回值、Private 类型拒绝及跨项目错误诊断。
+
+**当前进度：** 252/404（62.4%），任务复选框完成率；本轮没有提前勾选 P3-19 完成项。
