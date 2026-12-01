@@ -46,3 +46,31 @@ func TestTypedUserDefinedCloneIsIndependent(t *testing.T) {
 		t.Fatalf("original X = %d, want 1", got)
 	}
 }
+
+
+func TestUserDefinedDeclarationIdentitySurvivesClone(t *testing.T) {
+	value := UserDefinedValueWithIdentity("Record", "project:module-a:record", map[string]Variant{
+		"Value": Long(7),
+	})
+	identity, err := value.UserDefinedTypeIdentity()
+	if err != nil || identity != "project:module-a:record" {
+		t.Fatalf("identity = %q, err = %v", identity, err)
+	}
+	clone := value.Clone()
+	cloneIdentity, err := clone.UserDefinedTypeIdentity()
+	if err != nil || cloneIdentity != identity {
+		t.Fatalf("cloned identity = %q, err = %v; want %q", cloneIdentity, err, identity)
+	}
+	other := UserDefinedValueWithIdentity("Record", "project:module-b:record", map[string]Variant{
+		"Value": Long(7),
+	})
+	otherIdentity, err := other.UserDefinedTypeIdentity()
+	if err != nil || otherIdentity == cloneIdentity {
+		t.Fatalf("same-named declarations must retain distinct identities: %q and %q", cloneIdentity, otherIdentity)
+	}
+	legacy := UserDefinedValue("Record", map[string]Variant{"Value": Long(7)})
+	legacyIdentity, err := legacy.UserDefinedTypeIdentity()
+	if err != nil || legacyIdentity != "" {
+		t.Fatalf("legacy constructor identity = %q, err = %v", legacyIdentity, err)
+	}
+}
