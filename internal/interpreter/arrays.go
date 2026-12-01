@@ -93,8 +93,8 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 			return err
 		}
 		targetName := target.Name
-		if target.Target != nil {
-			targetName = target.Target.String()
+		if target.Target != nil && targetName == "" {
+			targetName = "UDT array field"
 		}
 		if cell.arrayFixed {
 			return fmt.Errorf("%w: ReDim cannot resize fixed array %s", ErrInvalidAssignment, targetName)
