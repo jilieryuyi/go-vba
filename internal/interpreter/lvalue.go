@@ -183,10 +183,8 @@ func hostMemberCell(object runtime.Object, name string) (*variable, error) {
 	if !canRead || (!canLet && !canSet) {
 		return nil, fmt.Errorf("%w: member %s cannot be used ByRef", ErrUnsupportedMember, name)
 	}
-	declaredUDTType := c.declaredUDTType(declaredType)
 	return &variable{
-		name:            name,
-		declaredUDTType: declaredUDTType,
+		name: name,
 		readValue: func() (runtime.Variant, error) {
 			return reader.ReadMember(name)
 		},
@@ -291,8 +289,10 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 			}
 		}
 	}
+	declaredUDTType := c.declaredUDTType(declaredType)
 	return &variable{
-		name: name,
+		name:            name,
+		declaredUDTType: declaredUDTType,
 		readValue: func() (runtime.Variant, error) {
 			value, err := parent.currentValue()
 			if err != nil {
