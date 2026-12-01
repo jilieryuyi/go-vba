@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P4 — 过程、控制流与错误处理（进行中）；P5 类对象语义已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：228/374 项完成，约 61.0%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始|
+| 总体完成度 | 按当前开发计划显式复选框统计：229/376 项完成，约 60.9%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始|
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -2092,3 +2092,13 @@
 - **测试提交：** `ab6340b4f99d9900bcb69dfc342420eca6f2d323`。
 - **CI 验收：** Run `46642650854`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。初次提交仅因文件末尾多余空行未过格式检查，已修复；验收以修正后的提交和 Run 为准。
 - **当前边界：** 多维 Variant 数组 ByVal 与 ReDim Preserve 的隔离已覆盖；Variant 数组嵌套 UDT/对象元素、错误回滚、完整维数/类型约束和 Windows Office VBA 差分仍待推进。
+
+
+### 2026-12-01 — P3-08 / P3-12 Variant 复合值复制边界
+
+- 新增 Runtime 回归 `TestCloneDeepCopiesNestedUDTAndArrayButPreservesObjectIdentity`。
+- 验证 Variant.Clone 对嵌套 UDT、UDT 内部数组和多维数组中的 UDT 元素进行递归值复制；源值的嵌套字段/数组被修改后，克隆值保持独立。
+- 验证 UDT 对象字段在复制后保留相同 Host Object 指针身份；语言值复制不等于克隆宿主对象。
+- **代码提交：** `cec90d527aca83a6c2a6dd28a1cbad8fb13a4803`。
+- **CI 验收：** Run `46643359704`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。首次提交仅有 gofmt 对齐及尾部空行问题，已修正并以最终提交验收。
+- **剩余边界：** 需要在 Interpreter 级验证 ByVal Variant/UDT 参数携带对象字段时的成员调用和失败路径；仍需 Windows Office VBA 差分验证。
