@@ -197,13 +197,30 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 		p.errorAt(p.peek(), diagPAR102, "expected file number after #")
 		return nil
 	}
+	var recordLength ast.Expression
+	if p.matchWord("len") {
+		if p.peek().Kind != token.Equal {
+			p.errorAt(p.peek(), diagPAR102, "expected '=' after Len in Open statement")
+			return nil
+		}
+		p.advance()
+		recordLength = p.parse(0)
+		if recordLength == nil {
+			p.errorAt(p.peek(), diagPAR102, "expected record length after Len =")
+			return nil
+		}
+	}
 	end := number.GetSpan().End
+	if recordLength != nil {
+		end = recordLength.GetSpan().End
+	}
 	return &ast.OpenFileStatement{
 		NodeBase:   ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
 		Path:       path,
 		Mode:       mode,
 		Access:     access,
-		FileNumber: number,
+		FileNumber:   number,
+		RecordLength: recordLength,
 	}
 }
 
