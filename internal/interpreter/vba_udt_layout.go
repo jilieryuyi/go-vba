@@ -11,13 +11,13 @@ import (
 // explicit because VBA UDT alignment is target/ABI-sensitive. String fields
 // require an explicit fixed width and encoding; no host code page is inferred.
 type VBAUDTFieldLayout struct {
-	Name     string
-	Kind     runtime.Kind
-	Offset   int
-	Size     int
+	Name        string
+	Kind        runtime.Kind
+	Offset      int
+	Size        int
 	Encoding    string // currently "ASCII" for fixed-width String fields
-	Nested       *VBAUDTLayout
-	ArrayBounds  []runtime.ArrayBound
+	Nested      *VBAUDTLayout
+	ArrayBounds []runtime.ArrayBound
 	ElementKind runtime.Kind
 }
 
