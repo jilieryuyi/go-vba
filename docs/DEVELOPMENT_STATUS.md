@@ -1634,3 +1634,14 @@
 - **当前边界：** 这是 EvaluationContext 层的底层 API；尚未新增 `Get #`、`Put #`、`Seek #` 的 AST/Parser/Executor 接线，也尚未解析 `Open ... Len =`。Random 的 Loc/Seek 函数语义、VBA 默认记录长度、UDT 对齐/填充及类型序列化仍待实现。
 - **验收：** 代码提交 `b32e2034`、测试提交 `7b912316`、权限校验修正提交 `c755c7cc`；等待最新 GitHub Actions 对完整 main 状态执行 gofmt、`go test ./...`、`go vet ./...`。
 
+
+
+### 2026-12-01 — P6-11 Get / Put / Seek 文件语句解析首版
+
+- 新增 AST：`GetFileStatement`、`PutFileStatement`、`SeekFileStatement`。
+- Parser 新增 `Get #`、`Put #`、`Seek #` 识别；Get/Put 支持省略记录号（`Get #n,, target` / `Put #n,, value`）及显式记录号（`Get #n, record, target` / `Put #n, record, value`）。
+- 新增成功路径与缺失操作数诊断测试。
+- **当前边界：** 本轮只交付 AST/Parser，不代表文件语句可执行；Binary/Random 的数据编码、记录定位和执行器接线尚未实现。不得把 Go struct 内存布局直接当作 VBA 文件格式。
+- **提交：** AST `39d36f3205edffbf5d346a57926b013579233469`；Parser `fd221cd6ebf440ed4aec4d1129e9780b38325bd8`；Parser 测试 `296443ec4a4950f17357318999362383403ba92c`。
+- **验证：** 已提交 GitHub；本轮未在本地工作树执行 Go 测试，CI 结果待 Actions 返回，不能标记为通过。
+- **下一步：** 先检查本轮 CI；随后将三个 AST 节点接入 Interpreter，并明确 Random record 与 Binary byte-position 的差异。
