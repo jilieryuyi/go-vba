@@ -140,3 +140,102 @@ func TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord(t *testing.T) {
 	}
 	_ = ctx.CloseFileNumber(5)
 }
+
+
+func TestBinaryGetPutHomogeneousMultidimensionalArrayFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["matrix.bin"] = &memoryVBAStream{}
+	matrix, err := runtime.ArrayWithBounds([]runtime.ArrayBound{
+		{Lower: 1, Upper: 2},
+		{Lower: -1, Upper: 0},
+	}, runtime.Integer(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := []struct {
+		indices []int64
+		value   int16
+	}{
+		{[]int64{1, -1}, 11},
+		{[]int64{1, 0}, -12},
+		{[]int64{2, -1}, 23},
+		{[]int64{2, 0}, 34},
+	}
+	for _, item := range values {
+		if err := matrix.SetArrayAt(item.indices, runtime.Integer(item.value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Variables.Declare("matrix", matrix, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"matrix.bin\" For Binary Access Read Write As #6\nPut #6,, matrix\nmatrix(1, -1) = 0\nmatrix(1, 0) = 0\nmatrix(2, -1) = 0\nmatrix(2, 0) = 0\nSeek #6, 1\nGet #6,, matrix\nClose #6")
+	got, err := ctx.Variables.Get("matrix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotBounds, err := got.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotBounds) != 2 || gotBounds[0] != (runtime.ArrayBound{Lower: 1, Upper: 2}) || gotBounds[1] != (runtime.ArrayBound{Lower: -1, Upper: 0}) {
+		t.Fatalf("array bounds = %#v, want [[1,2],[-1,0]]", gotBounds)
+	}
+	for _, item := range values {
+		value, err := got.ArrayAt(item.indices)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, err := value.Int64()
+		if err != nil || n != int64(item.value) {
+			t.Fatalf("matrix%v = %d, %v; want %d", item.indices, n, err, item.value)
+		}
+	}
+	if size := len(fs.files["matrix.bin"].data); size != 8 {
+		t.Fatalf("file size = %d, want 8", size)
+	}
+}
+
+func TestRandomGetPutHomogeneousMultidimensionalArrayFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["matrix.dat"] = &memoryVBAStream{}
+	matrix, err := runtime.ArrayWithBounds([]runtime.ArrayBound{
+		{Lower: 0, Upper: 1},
+		{Lower: 3, Upper: 4},
+	}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = matrix.SetArrayAt([]int64{0, 3}, runtime.Long(101))
+	_ = matrix.SetArrayAt([]int64{0, 4}, runtime.Long(102))
+	_ = matrix.SetArrayAt([]int64{1, 3}, runtime.Long(201))
+	_ = matrix.SetArrayAt([]int64{1, 4}, runtime.Long(202))
+	if err := ctx.Variables.Declare("matrix", matrix, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"matrix.dat\" For Random As #7 Len = 16\nPut #7, 2, matrix\nmatrix(0, 3) = 0\nmatrix(0, 4) = 0\nmatrix(1, 3) = 0\nmatrix(1, 4) = 0\nGet #7, 2, matrix\nClose #7")
+	got, err := ctx.Variables.Get("matrix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		indices []int64
+		value   int64
+	}{
+		{[]int64{0, 3}, 101}, {[]int64{0, 4}, 102},
+		{[]int64{1, 3}, 201}, {[]int64{1, 4}, 202},
+	}
+	for _, item := range want {
+		value, err := got.ArrayAt(item.indices)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, err := value.Int64()
+		if err != nil || n != item.value {
+			t.Fatalf("matrix%v = %d, %v; want %d", item.indices, n, err, item.value)
+		}
+	}
+	if size := len(fs.files["matrix.dat"].data); size != 32 {
+		t.Fatalf("Random file size = %d, want 32", size)
+	}
+}
