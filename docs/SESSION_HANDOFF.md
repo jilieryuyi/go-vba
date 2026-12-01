@@ -297,3 +297,25 @@
 2. 接入源码级项目限定过程调用解析；通过 project alias resolver 找到目标 EvaluationContext，再调用其 Public procedure，保留 ByRef cell 和 UDT identity。
 3. 完成 Public/Private/Option Private、UDT ByVal/ByRef/Function 返回、多项目同名模块/过程冲突与错误传播端到端测试。
 4. 更新计划和状态后再考虑勾选源码级跨项目调用任务。
+
+
+## 2026-12-01 — 共享 Project 执行协调器与 alias 路由
+
+### 已交付
+- `internal/interpreter/project_coordinator.go` 新增 `ProjectExecutionCoordinator`：共享调用深度、运行时错误帧；enter/leave/snapshot 使用互斥保护。
+- `EvaluationContext.UseProjectExecutionCoordinator` 允许多个上下文加入同一执行图，并递归传播到已注册的引用后代。
+- `RegisterProjectReference(alias, target)` 绑定引用别名与目标 EvaluationContext；`InvokeReferencedPublicProcedure` 通过 alias 路由公共过程。
+- 目标过程仍由目标 EvaluationContext 执行，保留此前的目标模块变量、Static、Options、UDT identity、ByRef 引用语义。
+- 测试覆盖别名路由、大小写不敏感、重复/未知别名、后代 coordinator 传播、共享调用深度限制；既有 Err.Number 28 测试继续通过。
+
+### 最终验收
+- 最终代码 HEAD：`6885027ab806c7c580ea39e32e9592a10a174705`
+- CI Run `46677120565`：format、`go test ./...`、`go vet ./...` 全部 success。
+- P3-19 当前已交付 Host/Loader alias 路由和共享执行协调器；**尚未接入源码级三段项目限定调用**。
+
+### 下一轮优先级
+1. 追踪 AST `CallExpression.Callee` 的三段 `MemberExpression` 结构，在 Interpreter 的 call callback 中识别 `ProjectAlias.ModuleName.ProcedureName`；避免把它当作普通对象成员访问。
+2. 参数求值必须保留 ByRef lvalue 引用：不要先把所有实参求值为 Variant；沿用现有 lvalue/argument binder，支持 ByVal clone、ByRef cell、Optional Missing、命名参数和 ParamArray。
+3. 调用方需通过 alias registry 路由到目标 EvaluationContext，目标过程的参数/返回类型在目标模块作用域绑定；拒绝 Private 与 Option Private Module。
+4. 端到端覆盖 A->B->A、同名模块/过程、UDT ByVal/ByRef/Function 返回、错误传播和调用栈恢复。
+5. 对 panic/error 的 context 状态恢复做保护，避免错误退出后 currentModule/Variables/Options/Static 等运行状态残留。
