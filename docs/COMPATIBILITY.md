@@ -177,3 +177,9 @@ Runtime 已提供带可选声明类型名的 UDT 值、大小写不敏感字段�
 ### UDT 字段执行能力边界（2026-12-01）
 
 解释器现支持对运行时 UDT 值进行普通成员读取和赋值，包括嵌套字段路径。该能力尚不表示模块中的 `Type ... End Type` 声明已自动注册为运行时类型；字段声明类型强制、UDT 数组字段、自动 ABI 布局和 Get/Put 语句集成仍未完成。
+
+### UDT 固定长度字符串记录字段（2026-12-01）
+
+显式 `VBAUDTFieldLayout` 现在允许 `StringKind` 字段在调用方同时提供正数 `Size`（字节宽度）和 `Encoding: "ASCII"` 时参与 UDT Encode/Decode。编码将内容右侧补 ASCII 空格；超过字段宽度或包含非 ASCII 字节时拒绝，不截断、不替换、不调用系统代码页。解码将字段末尾的 ASCII 空格去除后恢复 String，因此该窄格式不能无损区分“内容本身以空格结尾”和“字段填充空格”。
+
+这是 GoVBA 显式布局 API 的受限 codec 策略，不宣称等同于所有 Microsoft VBA/Office 平台的固定长度 String 内存表示或 Put/Get 字节行为。UTF-8、Windows ANSI/OEM 代码页、UTF-16、终止符规则及 Windows Office 字节级差分仍未实现/验证。偏移、字段宽度和 Random record Len 仍由宿主明确配置；嵌套 UDT 与固定数组字段尚未支持。
