@@ -2113,3 +2113,11 @@
 - **CI：** Run `46644457959`；Go 1.23 的 gofmt、`go test ./...`、`go vet ./...` 已在日志中执行完成且未见错误，最终以 Run 完成状态为准。
 - **未覆盖：** ByVal 直接传递具名 UDT 参数与 ByVal Variant 承载 UDT 的声明差异、UDT 中数组与对象混合嵌套、多层过程转发、失败参数绑定原子性，以及 Windows Office VBA 差分仍待补充。
 - **进度：** 当前任务清单仍为 230/378，约 60.8%；本轮是 P3-06 的验证扩展，不将未完成的 ByVal/ByRef 总任务提前勾选。
+
+### 2026-12-01 — ByVal 具名 UDT 参数的嵌套数组隔离
+
+- 新增 `TestByValTypedUDTCopiesNestedArrayStorage`，直接以具名 UDT 类型作为 ByVal 参数，而非通过 Variant 承载 UDT。
+- 过程内同时修改 UDT 标量字段和动态数组字段；调用方两个字段均保持原值，验证 ByVal 复制覆盖 UDT 内部数组存储。
+- **测试提交：** `3c3fff2ce35465878f10e3bdd517ef3f270ad4f1`。
+- **CI：** Run `46645355469`；格式检查已通过，`go test ./...` 正在运行，尚未验收。
+- **覆盖边界：** 已有 ByVal Variant+UDT+Host Object 身份测试；本轮补充具名 UDT+数组隔离。UDT 数组内对象/UDT 复合元素、多个过程帧转发、绑定失败原子性及 Windows Office VBA 差分仍待补充。
