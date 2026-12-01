@@ -244,3 +244,24 @@
 
 边界：当前交付的是语义层显式多级路径解析 API，不代表 Interpreter 已完成多级依赖图导入或跨项目过程调用。
 进度：255/409（62.3%），任务复选框交付率；本轮没有新增完成项。
+
+
+## 2026-12-01 — 多项目 UDT 依赖图接入 Interpreter
+
+### 已实现
+
+- `ProjectExportView.ResolveType(name)` 只解析项目自身对外公开的 UDT。
+- `ProjectReferenceResolver.ReferencedProject(alias)` 返回 alias 对应的加载项目；`ResolveUnqualifiedType(name)` 返回直接引用导出的 UDT 及其真实声明项目。
+- `ImportReferencedUserTypeGraphFromResolver` 现在沿声明项目自身的引用图递归解析字段类型。B 的 UDT 字段引用 C 的 Public UDT 时，下一跳从 B 的 resolver 解析；C 的字段再引用 D 时，下一跳从 C 的 resolver 解析。不是简单复制 AST，也不将 C/D 的类型归属改写成 B。
+- 所有类型仍先在 staging maps 中完成递归导入与校验，成功后统一提交。
+- 测试新增 A->B->C->D 端到端依赖链、每个节点 ProjectIdentity 断言，以及深层 Private 依赖失败原子性断言。
+- 代码提交：cfae2f773a0956efa7fcded571bb735b6aa364d2、cc1e7aa90ea37ad3b9af5d13c0daa89253b60df0、5381ddea13d757078c6a6b5630fda3884557434f、50b01a434c33f5cdc091496d5ccffaadebf3abe0、df03acc6f1f1008aceca68417e44a309cb8fca1c、4b612179708c320b1729264b9aea5482c32fb635、5ab1c340d6bac21764c10e94ab601bf61355ac70、e5b909680a4cb8834eaf12bdcdff5778ebc0f0e0、5e5a7c4d44ff76b73bd49a6445aab45f71e055f6、f19cf0b5ee7db6baa3f5d83b242e0a1244d3330c。
+
+### 下一步
+
+1. 等待并确认最新 HEAD 的 GitHub Actions：format、`go test ./...`、`go vet ./...`。
+2. 增加同名 UDT 在多个项目间冲突、项目内 Private UDT 名称遮蔽引用类型、同项目 Public UDT 递归、循环字段依赖的边界测试；若发现歧义或遮蔽行为不正确，先修复语义再推进。
+3. 再推进 Project 级执行上下文：跨项目过程必须在目标项目模块/变量/Static/UDT identity 作用域执行，不可复制 AST 模拟。
+4. 完成 Public UDT ByVal、ByRef 与 Function 返回的端到端跨项目调用后，再勾选相应 P3-19 任务。
+
+**进度：** 255/409（62.3%）任务登记交付率；本轮未新增勾选项。当前代码实现范围不等于 Office VBA 兼容完成度。
