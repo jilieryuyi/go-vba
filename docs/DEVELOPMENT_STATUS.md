@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P4 — 过程、控制流与错误处理（进行中）；P5 类对象语义已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：220/362 项完成，约 60.8%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始|
+| 总体完成度 | 按当前开发计划显式复选框统计：228/373 项完成，约 61.1%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始|
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -2082,3 +2082,13 @@
 - **代码提交：** `16333ef2e856cd3b7aaca741ec19beb093dc4666`；回归测试及格式修正提交 `7f5499b395248a2196289e8a86ea214cdba4a4b8`、`81d852324b61be2bbae145a14ebc1a7086ae1f66`、`b0cdd0bee21ed4fc0ca019a4de9d14c61bfe0383`、`d0948ab1c611d9e4e193ae137e2e62d2cc679b6b`、`a9aeb9ca55d15368a981b1172cfa369158f2cbdc`、`7f37152b586d6a81a9f8c94e375f093565b23c6f`。
 - **最终 CI：** Run `46640431410` 成功，Go 1.23 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。中间提交的格式和测试失败已在后续提交修复，验收以最终 Run 为准。
 - **待验证边界：** `Call` 关键字形式、括号传递对象/UDT 的 Office 差分，以及额外括号数组实参的 Office 错误类别仍需补充。
+
+
+### P3-12 / P4-01 — Call 调用与数组参数组合回归（2026-12-01）
+
+- 新增 `TestCallKeywordPreservesForcedByValAndOrdinaryByRef`：通过源码 Parser + Interpreter 验证显式 `Call` 的两种实参行为。额外括号实参形成临时值，不回写调用方；普通括号参数仍按 ByRef 回写。
+- 新增 `TestByValVariantMultidimensionalArrayReDimPreserveIsIsolated`：二维 Variant 数组按值传入后，在过程内修改元素并执行 `ReDim Preserve`；被调过程观察到修改值及扩展后的上界，而调用方元素值、数组边界保持不变。
+- 新增 `TestByRefArrayParameterForwardsThroughMultipleProcedures`：ByRef 数组经过两层过程帧转发，最终元素写入回到调用方数组。
+- **测试提交：** `ab6340b4f99d9900bcb69dfc342420eca6f2d323`。
+- **CI 验收：** Run `46642650854`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。初次提交仅因文件末尾多余空行未过格式检查，已修复；验收以修正后的提交和 Run 为准。
+- **当前边界：** 多维 Variant 数组 ByVal 与 ReDim Preserve 的隔离已覆盖；Variant 数组嵌套 UDT/对象元素、错误回滚、完整维数/类型约束和 Windows Office VBA 差分仍待推进。
