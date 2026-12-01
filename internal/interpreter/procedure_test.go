@@ -1185,3 +1185,32 @@ func TestByValVariantArrayUsesIsolatedCopy(t *testing.T) {
 		t.Fatal("caller variable should retain Variant declaration metadata")
 	}
 }
+
+
+func TestVBARejectsWholeArrayByValParameter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("RejectArrayByVal", ast.SubProcedure, []*ast.Parameter{
+			{Name: "items", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}, Dimensions: []*ast.ArrayBound{{}}},
+		}, nil, ""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Long(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Variables.Declare("items", array, false); err != nil {
+		t.Fatal(err)
+	}
+	cell, err := ctx.Variables.findVariable("items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell.arrayDeclared = true
+	cell.arrayElementDefault = runtime.Long(0)
+	if _, err := ctx.Evaluate(parseExpressionForContext("RejectArrayByVal(items)")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("whole array ByVal error = %v, want ErrUnsupportedArgument", err)
+	}
+}
