@@ -1372,6 +1372,13 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			if err != nil {
 				return err
 			}
+			if receiver.Kind() == runtime.UserDefinedKind {
+				cell, cellErr := c.resolveLValue(target)
+				if cellErr != nil {
+					return cellErr
+				}
+				return cell.assignValue(value, node.Kind)
+			}
 			object, err := receiver.Object()
 			if err != nil {
 				return fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, target.Name)
