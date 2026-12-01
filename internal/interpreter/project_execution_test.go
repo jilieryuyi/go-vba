@@ -947,3 +947,231 @@ func TestSourceLevelCrossProjectArrayTypeMismatchDoesNotEnterCallee(t *testing.T
 		t.Fatalf("caller payload(0) = %q, want before after rejected binding", got)
 	}
 }
+
+
+func TestSourceLevelCrossProjectByRefMultidimensionalArrayPreservesNonZeroBounds(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	arrayParameter := &ast.Parameter{
+		Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+		Dimensions: []*ast.ArrayBound{
+			{Lower: parseExpressionForContext("-1"), Upper: parseExpressionForContext("1")},
+			{Lower: parseExpressionForContext("2"), Upper: parseExpressionForContext("3")},
+		},
+	}
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{arrayParameter}, nil,
+			"items(-1, 2) = items(-1, 2) + 10\nitems(1, 3) = items(1, 3) + 20"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "payload", Type: &ast.TypeReference{Name: "Long"}, IsArray: true,
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"ReDim payload(-1 To 1, 2 To 3)\npayload(-1, 2) = 5\npayload(1, 3) = 7\nCall Lib.Api.Mutate(payload)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("execute cross-project two-dimensional ByRef array: %v", err)
+	}
+	payload, err := caller.modules["client"].variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, check := range []struct {
+		indices []int64
+		want    int64
+	}{{[]int64{-1, 2}, 15}, {[]int64{1, 3}, 27}} {
+		value, valueErr := payload.ArrayAt(check.indices)
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		if got, _ := value.Int64(); got != check.want {
+			t.Errorf("payload%v = %d, want %d", check.indices, got, check.want)
+		}
+	}
+}
+
+func TestSourceLevelCrossProjectByRefArrayRankMismatchDoesNotEnterCallee(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{{
+			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+			Dimensions: []*ast.ArrayBound{
+				{Upper: parseExpressionForContext("1")},
+				{Upper: parseExpressionForContext("1")},
+			},
+		}}, nil, "Calls = Calls + 1\nitems(0, 0) = 99"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "payload", Type: &ast.TypeReference{Name: "Long"}, IsArray: true,
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"ReDim payload(0 To 1)\npayload(0) = 4\nCall Lib.Api.Mutate(payload)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("array rank mismatch error = %v, want ErrUnsupportedArgument", err)
+	}
+	calls, err := target.modules["api"].variables.Get("Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 0 {
+		t.Fatalf("callee Calls = %d, want 0 because rank binding must fail before procedure entry", got)
+	}
+	payload, err := caller.modules["client"].variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := payload.ArrayAt([]int64{0}); func() bool { n, _ := got.Int64(); return n != 4 }() {
+		t.Fatalf("caller array changed after rejected rank binding: %v", got)
+	}
+}
+
+func TestSourceLevelCrossProjectByRefUDTArrayPreservesForeignDeclarationIdentity(t *testing.T) {
+	library, err := project.New("UDTArrayLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{UDT-ARRAY-LIBRARY}"
+	typeModule := &ast.Module{Name: "Types", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+	}}
+	if _, err := library.AddModule(typeModule, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.SetProjectIdentity(library.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(typeModule); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Increment", ast.SubProcedure, []*ast.Parameter{{
+			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
+		}}, nil, "items(1).Count = items(1).Count + 5"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("UDTArrayConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{UDT-ARRAY-CONSUMER}"
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ImportReferencedUserTypeGraphFromResolver(resolver, "Lib", "Types", "Record"); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "items", Type: &ast.TypeReference{Name: "Record"}, IsArray: true,
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"ReDim items(0 To 1)\nitems(1).Count = 10\nCall Lib.Api.Increment(items)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("execute foreign UDT array ByRef call: %v", err)
+	}
+	items, err := caller.modules["client"].variables.Get("items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := items.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := record.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := count.Int64(); got != 15 {
+		t.Fatalf("foreign UDT array element Count = %d, want 15", got)
+	}
+	identity, err := record.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := library.Identity() + ".types.record"; identity != want {
+		t.Fatalf("UDT array element identity = %q, want %q", identity, want)
+	}
+}
+
+type crossProjectArrayHostCounter struct {
+	calls int
+}
+
+func (c *crossProjectArrayHostCounter) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	if !strings.EqualFold(name, "Increment") {
+		return runtime.Variant{}, ErrUnsupportedMember
+	}
+	if len(arguments) != 0 {
+		return runtime.Variant{}, ErrUnsupportedArgument
+	}
+	c.calls++
+	return runtime.Long(int32(c.calls)), nil
+}
+
+func TestSourceLevelCrossProjectByValVariantArrayPreservesObjectReferenceIdentity(t *testing.T) {
+	counter := &crossProjectArrayHostCounter{}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.DeclareVariable("payload", runtime.Array([]runtime.Variant{runtime.ObjectValue(counter)})); err != nil {
+		t.Fatal(err)
+	}
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Touch", ast.SubProcedure, []*ast.Parameter{{
+			Name: "items", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+		}}, nil, "items(0).Increment"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Run", ast.SubProcedure, nil, nil, "Call Lib.Api.Touch(payload)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("execute ByVal Variant array object-reference call: %v", err)
+	}
+	if counter.calls != 1 {
+		t.Fatalf("host object Increment calls = %d, want 1 (ByVal array clone must retain object identity)", counter.calls)
+	}
+}
