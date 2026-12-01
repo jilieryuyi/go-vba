@@ -141,7 +141,7 @@ func TestInvokePublicProcedurePreservesPublicUDTIdentityAcrossProjects(t *testin
 func TestInvokePublicProcedureRejectsPrivateProcedureAndInvalidByRef(t *testing.T) {
 	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
-		procedure("Hidden", ast.SubProcedure, nil, nil, ""),
+		func() *ast.ProcedureDeclaration { p := procedure("Hidden", ast.SubProcedure, nil, nil, ""); p.Access = ast.PrivateAccess; return p }(),
 		procedure("NeedsRef", ast.SubProcedure, []*ast.Parameter{{Name: "value", Passing: ast.ByRef}}, nil, ""),
 	}}); err != nil {
 		t.Fatal(err)
