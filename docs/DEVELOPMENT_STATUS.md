@@ -1733,7 +1733,8 @@
 - Get # 已接入 Variant 描述符解析：Binary 先读取两字节描述符，再根据子类型确定后续负载宽度；Random 从记录中读取描述符及负载，再恢复 Variant 子类型。
 - Random Variant String 采用 VarType descriptor + 16-bit string length + ANSI 字节；Binary Variant String 不带字符串长度，读取时必须预先将目标 Variant 当前值设为 String，并以其长度确定读取字节数。
 - 新增源码级集成测试，覆盖显式 Dim As Variant 声明、Random Long、Random String、Binary Long 的 Put/Get 往返和原始描述符字节。
-- Go 1.23 CI run 46598174495（commit f7e7fa55）通过 gofmt、go test ./...、go vet ./...。
+- 新增 Binary Variant String 源码级往返测试，验证 VarType descriptor 后直接写 ANSI 字节、不附加字符串长度前缀。
+- Go 1.23 CI run 46598362560（commit fde29117）通过 gofmt、go test ./...、go vet ./...。
 
 当前边界：
 - Variant 接线仅支持简单变量标识符，不对函数调用、成员表达式或任意表达式猜测声明类型。
