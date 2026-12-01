@@ -28,6 +28,7 @@ type variable struct {
 	constant           bool
 	declaredKind       runtime.Kind
 	hasDeclaredKind    bool
+	declaredVariant    bool
 	declaredObjectType string
 	arrayFixed         bool
 	readValue          func() (runtime.Variant, error)
@@ -138,6 +139,31 @@ func (e *Environment) Declare(name string, initial runtime.Variant, constant boo
 
 func (e *Environment) DeclareTyped(name string, initial runtime.Variant, kind runtime.Kind, constant bool) error {
 	return e.declare(name, initial, constant, kind, true)
+}
+
+// DeclareVariant records that a variable was declared As Variant. This is
+// distinct from its current runtime subtype and is required by VBA operations
+// whose representation depends on the declared type (for example Put #).
+func (e *Environment) DeclareVariant(name string, initial runtime.Variant, constant bool) error {
+	if err := e.Declare(name, initial, constant); err != nil {
+		return err
+	}
+	cell, err := e.findVariable(name)
+	if err != nil {
+		return err
+	}
+	cell.declaredVariant = true
+	return nil
+}
+
+// IsDeclaredVariant reports the declared type of the nearest variable cell.
+// It deliberately does not infer declaration metadata from the current value.
+func (e *Environment) IsDeclaredVariant(name string) (bool, error) {
+	cell, err := e.findVariable(name)
+	if err != nil {
+		return false, err
+	}
+	return cell.declaredVariant, nil
 }
 
 func (e *Environment) declare(name string, initial runtime.Variant, constant bool, kind runtime.Kind, typed bool) error {
