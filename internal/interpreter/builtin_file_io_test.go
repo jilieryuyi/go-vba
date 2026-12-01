@@ -302,7 +302,7 @@ func TestVBAOpenPrintCloseStatementsExecuteFromSource(t *testing.T) {
 
 func TestVBALineInputStatementExecutesFromSource(t *testing.T) {
 	ctx, _ := newFileIOContext()
-	if err := ctx.Variables.Declare("lineText", runtime.String("")); err != nil {
+	if err := ctx.Variables.Declare("lineText", runtime.String(""), false); err != nil {
 		t.Fatal(err)
 	}
 	source := "Open \"input.txt\" For Input As #1\nLine Input #1, lineText\nClose #1"
