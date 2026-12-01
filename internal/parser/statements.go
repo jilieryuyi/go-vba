@@ -275,7 +275,6 @@ func (p *Parser) parsePrintFileStatement() ast.Statement {
 	return stmt
 }
 
-
 func (p *Parser) parseWriteFileStatement() ast.Statement {
 	start := p.advance()
 	p.advance() // #
