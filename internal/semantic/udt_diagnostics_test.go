@@ -15,7 +15,8 @@ func TestAnalyzeProjectSemanticsReportsDuplicateUDTFieldsCaseInsensitively(t *te
 	first := &ast.VariableDeclarator{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}
 	duplicate := &ast.VariableDeclarator{
 		NodeBase: ast.NodeBase{Span: testSpan()},
-		Name: "value", Type: &ast.TypeReference{Name: "Double"},
+		Name:     "value",
+		Type:     &ast.TypeReference{Name: "Double"},
 	}
 	if _, err := model.AddModule(&ast.Module{
 		Name: "Types", Kind: ast.StandardModule,
