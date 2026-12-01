@@ -343,3 +343,30 @@ func TestGetPutSeekParserRejectsMissingOperands(t *testing.T) {
 		})
 	}
 }
+
+
+func TestParseReDimAndEraseUDTArrayFieldTargets(t *testing.T) {
+	statements := parseStatements(t, "ReDim record.Items(0 To 2)\nReDim Preserve record.Items(0 To 4)\nErase record.Items")
+	if len(statements) != 3 {
+		t.Fatalf("got %d statements, want 3", len(statements))
+	}
+	redim, ok := statements[0].(*ast.ReDimStatement)
+	if !ok || len(redim.Targets) != 1 || redim.Targets[0].Target == nil {
+		t.Fatalf("ReDim target = %#v", statements[0])
+	}
+	member, ok := redim.Targets[0].Target.(*ast.MemberExpression)
+	if !ok || member.Name != "Items" {
+		t.Fatalf("ReDim member target = %#v", redim.Targets[0].Target)
+	}
+	preserve, ok := statements[1].(*ast.ReDimStatement)
+	if !ok || !preserve.Preserve || preserve.Targets[0].Target == nil {
+		t.Fatalf("ReDim Preserve target = %#v", statements[1])
+	}
+	erase, ok := statements[2].(*ast.EraseStatement)
+	if !ok || len(erase.Targets) != 1 {
+		t.Fatalf("Erase target = %#v", statements[2])
+	}
+	if _, ok := erase.Targets[0].(*ast.MemberExpression); !ok {
+		t.Fatalf("Erase member target = %#v", erase.Targets[0])
+	}
+}
