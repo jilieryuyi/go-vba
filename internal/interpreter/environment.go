@@ -71,6 +71,13 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 		if err := validateObjectType(value, v.declaredObjectType); err != nil {
 			return fmt.Errorf("%w: variable %s: %v", err, v.name, err)
 		}
+		if v.declaredObjectType != "" && value.Kind() == runtime.ObjectKind {
+			viewed, err := interfaceViewValue(value, v.declaredObjectType)
+			if err != nil {
+				return fmt.Errorf("%w: variable %s: %v", ErrObjectTypeMismatch, v.name, err)
+			}
+			value = viewed
+		}
 	}
 	if v.hasDeclaredKind {
 		converted, err := runtime.Convert(value, v.declaredKind)
