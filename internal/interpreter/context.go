@@ -87,6 +87,7 @@ type EvaluationContext struct {
 	classes                map[string]*classDefinition
 	objectFactories        map[string]func() (runtime.Object, error)
 	fileSystem             FileSystem
+	openFiles              map[int]*vbaOpenFile
 	dirCursor              *directoryCursor
 	builtinFunctions       map[string]BuiltinFunction
 	rootVariables          *Environment
@@ -110,6 +111,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		staticLocals:        make(map[*ast.ProcedureDeclaration]*Environment),
 		classes:             make(map[string]*classDefinition),
 		objectFactories:     make(map[string]func() (runtime.Object, error)),
+		openFiles:           make(map[int]*vbaOpenFile),
 		builtinFunctions:    make(map[string]BuiltinFunction),
 		errState:            &errState{},
 	}
