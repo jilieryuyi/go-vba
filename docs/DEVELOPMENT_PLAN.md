@@ -1004,3 +1004,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 绑定阶段按 UDT declaration identity 而不是名称判断，返回 `ErrUDTTypeMismatch`；目标过程入口计数保持 0，调用方数组字段值保持原值。
 - 最终代码提交 `5ef0af0fa5f6905904ef1866d6bf04e693c3847f`；Go 1.23 CI Run `46771458628` 的 Check formatting、`go test ./...`、`go vet ./...` 全部 success。
 - 本次新增一项并完成，计划复选框统计为 **279/437（63.8%）**。此为登记任务交付率，不代表 Microsoft Office VBA 兼容率。
+
+### P3-19-NESTED-01 — 跨项目嵌套 UDT 字段 ByRef 写回（已完成）
+
+- [x] 验证 Public UDT 依赖图导入后，调用方嵌套 UDT 字段可作为 ByRef 实参传入引用项目。
+- [x] 验证被调用项目可修改嵌套 UDT 标量字段及其动态数组元素，调用方读取到完整写回。
+- [x] 验证嵌套 UDT 的 Project/Module/Type 声明身份在跨项目调用后保持不变。
+- [x] 通过 Go 1.23 CI 的 gofmt、go test ./...、go vet ./...。
