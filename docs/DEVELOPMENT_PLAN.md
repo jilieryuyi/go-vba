@@ -891,4 +891,4 @@
 - [ ] 继续支持被引用项目自身的二级/多级 Project References，保留每一跳的原始项目身份及引用别名诊断。
 - [ ] 接通跨项目过程执行上下文，完成 Public UDT ByVal/ByRef 参数与 Function 返回的端到端调用链。
 
-最终代码提交：00b73d0bf529b623d1b9cdea50400e11af9bf7bd；Go 1.23 CI Run 46668102529 的 gofmt、go test ./...、go vet ./... 全部通过。当前登记任务：253/405（62.5%），仅表示计划复选框交付率，不代表 VBA/Office 兼容率。
+最终代码提交：00b73d0bf529b623d1b9cdea50400e11af9bf7bd；Go 1.23 CI Run 46668102529 的 gofmt、go test ./...、go vet ./... 全部通过。当前登记任务：255/409（62.3%），仅表示计划复选框交付率，不代表 VBA/Office 兼容率。
