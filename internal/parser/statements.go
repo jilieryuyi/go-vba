@@ -355,7 +355,6 @@ func (p *Parser) parseLineInputFileStatement() ast.Statement {
 	}
 }
 
-
 func (p *Parser) parseGetFileStatement() ast.Statement {
 	start := p.advance()
 	p.advance() // #
