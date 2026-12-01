@@ -388,4 +388,6 @@
 - [x] 接口类型变量赋值时创建静态接口视图，保持具体对象身份。
 - [x] 接口视图将方法及 Property Get/Let/Set 映射至实现类的 `_IInterface_Member`。
 - [x] 同名成员通过静态接口名解析，支持一个类实现多个接口时的隔离分派。
-- [ ] 扩展到 AST 保真参数绑定、ByRef 接口引用、默认成员、事件接口及宿主 COM/Type Library 接口。
+- [x] 接口方法调用保留 AST 参数，支持命名参数、Optional/Missing、ParamArray 和 ByRef 左值绑定；命名参数按接口契约名称映射到实现过程的参数名称。
+- [x] 索引 Property Let/Set 通过 AST 保真路径分派，支持命名索引参数和调用方 ByRef 单元；具体类型变量接收接口视图时恢复底层 Class Module 引用。
+- [ ] 接口默认成员的隐式调用/赋值、接口变量作为 ByRef 参数的静态视图传递规则、事件接口及宿主 COM/Type Library 接口。
