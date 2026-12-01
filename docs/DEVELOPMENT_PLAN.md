@@ -859,3 +859,14 @@
 - 实现提交：`4e766824031be52a7eaf1bba68a96adc5c6c5669`；测试：`ca422fc1bfaa94cad65d73e567f6a8483b873a05`；格式修正：`756c3933fa9e9b95a50278dff562f4ca045be4b6`、`46ccfee2a2d7bcbd35a1a656548ffaba1b115755`、`cead02935c71a131cc2affe25de1737643f4e5c2`、`d0ada2b87ce978bad281ed885742ac9a22ac6539`。
 - 最终 CI：Run `46661389067`（Go 1.23）格式检查、`go test ./...`、`go vet ./...` 全部通过。
 - 当前计划统计仍为 252/404（62.4%）；新增实现是未完工作包的内部进展，不增加完成项。
+
+
+#### P3-19 — Resolver 驱动的外部 Public UDT 导入（2026-12-01）
+
+- 新增 `EvaluationContext.ImportReferencedUserTypeFromResolver(resolver, alias, module, type)`，直接调用 `ProjectReferenceResolver.ResolveQualifiedType`，再把解析结果交给运行时类型导入校验；调用方不再自行组装 `ResolvedType`。
+- 端到端测试验证：目标项目 Public UDT 通过引用别名导入后，可用于消费项目模块变量声明及默认值初始化；生成的 Variant identity 仍为来源项目 GUID + 原始声明模块 + 类型名。
+- 错误路径测试覆盖未知引用别名、未知模块、未知类型、Private UDT，以及 nil resolver；通过 `errors.Is` 保留语义层错误类别。
+- 实现提交：`169ee9eab969f55c6f27f8618245ac7fceb3a8f4`；端到端测试：`25256a2cc1eab89c36a42ac79e180510a3db9ab9`。
+- CI Run `46663099932`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **边界：** 当前完成单个已导出 UDT 的 resolver 驱动导入与变量实例化；嵌套外部 UDT 依赖递归导入、跨项目过程调用的 ByVal/ByRef/Function 返回值及调用上下文仍未完成。P3-19 第二、三项保持未勾选。
+- 计划完成率仍为 252/404（62.4%）；此项属于未完成工作包内的增量，不提前增加复选框完成数。
