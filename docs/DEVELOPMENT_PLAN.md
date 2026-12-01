@@ -941,8 +941,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 保留既有调用方参数绑定路径：调用方负责表达式求值与 ByRef lvalue 解析，目标上下文负责过程帧、模块变量、Option、Static 和 UDT 声明作用域。
 - [x] 源码级回归覆盖跨项目 Function 调用、标量 ByRef 写回、目标项目模块变量状态，以及 Private procedure / Option Private Module 拒绝。
 - [x] 补齐源码级跨项目 Public UDT ByVal/ByRef/Function 返回组合的端到端验收：导入目标项目类型声明，ByRef 修改写回，ByVal Function 返回保持原 Project/Module/Type identity，修改返回副本不污染源变量（Go 1.23 CI Run 46736559509 通过）。
-- [ ] 覆盖跨项目异常传播、错误帧完整性、panic/error 后上下文状态恢复，并进行 Windows Office VBA 差分验证。
+- [x] 覆盖跨项目命名参数重排、Optional Missing 占位和 ParamArray 尾参打包；调用方参数绑定结果由目标项目过程帧消费，Go 1.23 CI Run 46737664964 通过。
+- [x] 覆盖源码级 A→B→A 嵌套调用；A/B 项目含同名 Api 模块，验证 alias 路由、目标上下文隔离和共享调用深度/调用栈正常归零（Go 1.23 CI Run 46737664964 通过）。
+- [x] 覆盖目标项目运行时错误传播、调用帧 unwind，以及错误后继续执行后续正常跨项目过程（Go 1.23 CI Run 46737664964 通过）。
+- [ ] 为 Go panic 注入路径增加可控测试夹具，验证 defer 恢复 currentModule、Variables、Options、Static、错误处理状态和协调器帧；当前已实现 defer 保护，尚缺直接 panic 测试。
+- [ ] 在 Windows Microsoft Office VBA 中差分验证跨项目调用、命名参数、Optional/ParamArray、错误处理与可见性语义。
 
 实现提交：`9a06e7b7fb961a58d2fe0ccd4a617581d3fc08a5`；源码级测试提交：`4c9fa03a30865e035839540f54488ef7fd8158b8`；格式修正提交：`267af5a01c1546f103bf53197992aca98818c855`、`893143d3f0e3220c8236e7b59198bf24d1a4a824`。最终 CI Run `46735628366`（Go 1.23）Check formatting、`go test ./...`、`go vet ./...` 全部通过。
 
-当前任务登记统计：264/423（62.4%）。注意：本节拆分新增 5 项、完成 3 项；整体百分比只表示 DEVELOPMENT_PLAN 显式复选框交付率，不表示 VBA/Office 兼容率。
+当前任务登记统计：268/427（62.8%）。注意：本节拆分新增 5 项、完成 3 项；整体百分比只表示 DEVELOPMENT_PLAN 显式复选框交付率，不表示 VBA/Office 兼容率。
