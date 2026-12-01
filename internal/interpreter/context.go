@@ -1145,6 +1145,9 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			assigned[position] = true
 			continue
 		}
+		if parameter.Passing == ast.ByVal && len(parameter.Dimensions) > 0 {
+			return runtime.Variant{}, fmt.Errorf("%w: VBA array parameter %s cannot be passed ByVal; use a Variant parameter for value isolation", ErrUnsupportedArgument, parameter.Name)
+		}
 		if parameter.Passing == ast.ByRef {
 			cell, err := c.resolveLValue(argument.Value)
 			if err != nil {
