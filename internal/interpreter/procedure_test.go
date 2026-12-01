@@ -1145,3 +1145,43 @@ func TestByRefArrayParameterEnforcesArrayAndElementType(t *testing.T) {
 		t.Fatalf("scalar passed to array ByRef error = %v, want ErrUnsupportedArgument", err)
 	}
 }
+
+
+func TestByValVariantArrayUsesIsolatedCopy(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("MutateVariantArray", ast.SubProcedure, []*ast.Parameter{
+			{Name: "payload", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant"}},
+		}, nil, "payload(0) = 99"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.Set(0, runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Variables.DeclareVariant("payload", array, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("MutateVariantArray payload")); err != nil {
+		t.Fatalf("pass Variant array ByVal: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("payload(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := got.Int64(); n != 7 {
+		t.Fatalf("caller Variant array element = %v, want unchanged value 7", got)
+	}
+	declaredVariant, err := ctx.Variables.IsDeclaredVariant("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !declaredVariant {
+		t.Fatal("caller variable should retain Variant declaration metadata")
+	}
+}
