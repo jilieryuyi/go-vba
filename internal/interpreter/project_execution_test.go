@@ -1792,10 +1792,16 @@ func TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack(t *testi
 		t.Fatal(err)
 	}
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
-		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "TextCalls", Type: &ast.TypeReference{Name: "Long"}},
+		}},
 		procedure("MutateScalar", ast.SubProcedure, []*ast.Parameter{{
 			Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
 		}}, nil, "Calls = Calls + 1\nvalue = value + 9"),
+		procedure("MutateText", ast.SubProcedure, []*ast.Parameter{{
+			Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "String"},
+		}}, nil, "TextCalls = TextCalls + 1\nvalue = ""changed"""),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -1867,5 +1873,36 @@ func TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack(t *testi
 	}
 	if got, _ := calls.Int64(); got != 1 {
 		t.Fatalf("target Calls = %d, want 1", got)
+	}
+
+	// Invalid deep lvalues must fail before the referenced procedure is entered.
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Call Lib.Api.MutateScalar(root.Middle.Leaf.Values(99))")); !errors.Is(err, runtime.ErrArraySubscriptOutOfRange) {
+		t.Fatalf("out-of-range nested array element ByRef error = %v, want ErrArraySubscriptOutOfRange", err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Call Lib.Api.MutateText(root.Middle.Leaf.Values(2))")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("Long array element passed to String ByRef error = %v, want ErrUnsupportedArgument", err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Erase root.Middle.Leaf.Values")); err != nil {
+		t.Fatalf("erase nested dynamic array: %v", err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Call Lib.Api.MutateScalar(root.Middle.Leaf.Values(2))")); !errors.Is(err, runtime.ErrArrayNotAllocated) {
+		t.Fatalf("unallocated nested array element ByRef error = %v, want ErrArrayNotAllocated", err)
+	}
+	textCalls, err := target.modules["api"].variables.Get("TextCalls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := textCalls.Int64(); got != 0 {
+		t.Fatalf("target TextCalls = %d, want 0 (type-rejected call must not enter)", got)
+	}
+	calls, err = target.modules["api"].variables.Get("Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 1 {
+		t.Fatalf("target Calls = %d, want 1 (invalid lvalues must not enter)", got)
+	}
+	if caller.callDepth != 0 || len(caller.callStack) != 0 || caller.executeDepth != 0 {
+		t.Fatalf("caller execution state leaked after rejected ByRef binding: callDepth=%d callStack=%d executeDepth=%d", caller.callDepth, len(caller.callStack), caller.executeDepth)
 	}
 }
