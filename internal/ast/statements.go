@@ -283,3 +283,19 @@ type LineInputFileStatement struct {
 }
 
 func (*LineInputFileStatement) statementNode() {}
+
+type WriteFileStatement struct {
+	NodeBase
+	FileNumber Expression
+	Values     []Expression
+}
+
+func (*WriteFileStatement) statementNode() {}
+
+type InputFileStatement struct {
+	NodeBase
+	FileNumber Expression
+	Targets    []Expression
+}
+
+func (*InputFileStatement) statementNode() {}
