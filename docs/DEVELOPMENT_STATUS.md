@@ -2448,3 +2448,23 @@
 - 引用图冻结和 coordinator 生命周期是 GoVBA 内部运行时一致性约束，尚未做 Windows Office VBA 差分验证。
 - panic 注入验证的是 Go 层异常退出后的状态恢复，不代表 VBA Runtime Error、On Error、COM 异常或宿主回调 panic 的所有边界均已完全兼容。
 
+## 2026-12-02 — 跨项目错误帧快照与 Variant 数组 ByVal 隔离
+
+### 本轮实现
+
+- 新增 `TestCrossProjectErrorFrameSnapshotPreservesNestedCallOrder`：在目标项目过程内部触发宿主回调时，直接读取共享 coordinator 的活动错误帧，验证调用者 `Client.Run` 在外层、目标 `Api.Fail` 在内层；同时使用大小写混合的 `lIb.aPi` 验证 alias/module/procedure 路由不区分大小写。
+- 同一测试验证错误从目标项目传播后 coordinator depth 回到 0，错误帧快照不残留。
+- 新增 `TestCrossProjectByValVariantArrayIsIsolatedFromCaller`：调用方在 VBA 源码中构造 `Array(1, 2)`，通过 Project Reference 以 ByVal Variant 传给目标项目；目标过程修改 `items(0)` 后，调用方原数组仍保持 1，验证跨项目参数桥接沿用 Variant.Clone 的可变数组隔离语义。
+- 未改变解释器并发安全承诺；EvaluationContext 仍是单执行上下文，不应因 coordinator 内部 mutex 而被当作可并发执行对象。
+
+### 验收
+
+- 代码最终测试提交：`6b60adc30e683295cbed33633b37d80d8e5330c7`。
+- GitHub Actions Run `46740362121` 已完成，Go 1.23 的 Check formatting、`go test ./...`、`go vet ./...` 全部 success。
+- 中间失败 Run `46740177920` 是新增测试最初版本中的多行双引号字符串未闭合；修复为 raw string 后，Run `46740239386` 仅因文件末尾多余空行未通过格式检查；最终提交移除空行后由 Run `46740362121` 全量通过。中间失败均已修正，不作为最终验收结果。
+
+### 当前进度
+
+- `DEVELOPMENT_PLAN.md`：274/432（63.4%），仅代表已登记任务的交付率。
+- Office VBA 差分验证仍未完成；Go 测试仅证明当前实现的内部语义与回归，不代表 Microsoft Office 行为已被确认。
+
