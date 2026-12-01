@@ -1503,3 +1503,12 @@
 - 边界：本轮注册回调接收已求值 Variant，暂不保留命名参数/ByRef 左值；转换函数复用 runtime.Convert 的显式转换规则；`IsNumeric` 的字符串判断按 Go 浮点解析规则实现，区域性小数/千位分隔符尚未纳入；TypeName 对未提供 VBA 类型元数据的宿主对象返回 Object。
 - 回归：覆盖核心类型判断、TypeName/VarType 数值、数组标志、大小写不敏感的宿主函数注册与重复注册拒绝。
 - 核心判断函数验收：GitHub Actions run `46563571323`（commit `c831ca6c`）gofmt、`go test ./...`、`go vet ./...` 全部通过。\n- 转换函数扩展验收：GitHub Actions run `46563835642`（commit `1232c22b`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+### P6 — 字符串与数学标准函数扩展（2026-12-01）
+
+- 字符串函数：`Len`、`Left`、`Right`、`Mid`、`LCase`、`UCase`、`Trim`、`LTrim`、`RTrim`、`InStr`、`Replace`、`Split`、`Join`、`StrReverse`。
+- 数学函数：`Abs`、`Sgn`、`Int`、`Fix`、`Round`、`Sqr`、`Log`、`Exp`。
+- 参数与边界：覆盖 InStr 的两种参数形式（`InStr(string1, string2)` 与 `InStr(start, string1, string2[, compare])`）；Replace 支持 start/count/compare；Split 支持 delimiter/limit/compare 参数形态；Round 使用 ties-to-even 舍入。
+- 字符串索引当前以 Go Unicode code point 处理，尚未完全对齐 VBA BSTR 的 UTF-16 code-unit 索引；Split 的 TextCompare 目前仍需进一步补齐大小写不敏感分隔符语义。数学函数当前统一以 Double 计算，返回类型和区域性数值规则仍需继续校准。
+- 回归覆盖中文字符串长度、切片、大小写、Trim、InStr、Replace、Split/Join、反转、数学边界与银行家舍入。
+- 验收：GitHub Actions run `46564678193`（commit `a1ebbb20`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
