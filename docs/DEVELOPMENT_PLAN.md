@@ -742,6 +742,6 @@
 - [x] 复制 UDT/数组时保留其中 Host Object 的引用身份，不克隆宿主对象实例。
 - [ ] 补充 Interpreter 级 ByVal Variant/UDT 参数组合测试，覆盖嵌套 UDT 内对象字段的成员调用、失败路径及调用方隔离。
 - [ ] 在 Windows Office VBA 中差分验证对象字段身份、UDT 值复制与 Variant 数组 ByVal 的组合行为。
-- **代码提交：** `cec90d527aca83a6c2a6dd28a1cbad8fb13a4803`。
-- **CI：** Run `46643359704`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **代码提交：** `29df1ece50fdf5f9d785df6c4b28c5f52d094106`。
+- **CI：** Run `46643664729`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **语义边界：** 这是 Runtime Clone 契约测试；不能单独证明所有 Interpreter ByVal 调用路径或 Office VBA 的复合对象语义均兼容。
