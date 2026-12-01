@@ -94,7 +94,7 @@ type EvaluationContext struct {
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 	variables := NewEnvironment()
-	return &EvaluationContext{
+	context := &EvaluationContext{
 		Options:             options,
 		Variables:           variables,
 		rootVariables:       variables,
@@ -107,13 +107,13 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		objectFactories:     make(map[string]func() (runtime.Object, error)),
 		errState:            &errState{},
 	}
-	_ = c.registerBuiltInObjectFactories()
+	_ = context.registerBuiltInObjectFactories()
+	return context
 }
 
-
- // RegisterObjectFactory makes a host-independent or adapter-provided VBA
- // class constructor available to New expressions in this evaluation context.
- // Names are case-insensitive; factories are invoked for each construction.
+// RegisterObjectFactory makes a host-independent or adapter-provided VBA
+// class constructor available to New expressions in this evaluation context.
+// Names are case-insensitive; factories are invoked for each construction.
 func (c *EvaluationContext) RegisterObjectFactory(name string, factory func() (runtime.Object, error)) error {
 	if c == nil || strings.TrimSpace(name) == "" || factory == nil {
 		return ErrInvalidObjectFactory
@@ -132,10 +132,14 @@ func (c *EvaluationContext) RegisterObjectFactory(name string, factory func() (r
 func (c *EvaluationContext) registerBuiltInObjectFactories() error {
 	if err := c.RegisterObjectFactory("Collection", func() (runtime.Object, error) {
 		return runtime.NewCollection(), nil
-	}); err != nil { return err }
+	}); err != nil {
+		return err
+	}
 	if err := c.RegisterObjectFactory("Dictionary", func() (runtime.Object, error) {
 		return runtime.NewDictionary(), nil
-	}); err != nil { return err }
+	}); err != nil {
+		return err
+	}
 	return c.RegisterObjectFactory("Scripting.Dictionary", func() (runtime.Object, error) {
 		return runtime.NewDictionary(), nil
 	})
