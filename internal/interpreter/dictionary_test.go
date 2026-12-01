@@ -58,7 +58,9 @@ func TestBuiltInDictionaryAndObjectFactoryRegistry(t *testing.T) {
 
 	if err := ctx.RegisterObjectFactory("Host.Dictionary", func() (runtime.Object, error) {
 		return runtime.NewDictionary(), nil
-	}); err != nil { t.Fatal(err) }
+	}); err != nil {
+		t.Fatal(err)
+	}
 	hostValue, err := ctx.Resolve("__new_class__:Host.Dictionary")
 	if err != nil {
 		t.Fatal(err)
@@ -68,5 +70,7 @@ func TestBuiltInDictionaryAndObjectFactoryRegistry(t *testing.T) {
 	}
 	if err := ctx.RegisterObjectFactory("host.dictionary", func() (runtime.Object, error) {
 		return runtime.NewDictionary(), nil
-	}); err == nil { t.Fatal("duplicate case-insensitive factory registration should fail") }
+	}); err == nil {
+		t.Fatal("duplicate case-insensitive factory registration should fail")
+	}
 }
