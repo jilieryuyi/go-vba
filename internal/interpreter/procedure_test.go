@@ -1461,3 +1461,90 @@ func TestByValTypedUDTCopiesNestedArrayStorage(t *testing.T) {
 		}
 	}
 }
+
+func TestMixedByValAndByRefTypedUDTParametersKeepIndependentSemantics(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+		procedure("MutateBoth", ast.SubProcedure, []*ast.Parameter{
+			{Name: "copy", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Record"}},
+			{Name: "reference", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"}},
+		}, nil, "copy.Count = copy.Count + 10\nreference.Count = reference.Count + 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register mixed ByVal/ByRef UDT procedure: %v", err)
+	}
+	if err := ctx.DeclareVariable("record", runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"Count": runtime.Long(5),
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("MutateBoth record, record")); err != nil {
+		t.Fatalf("invoke mixed ByVal/ByRef UDT procedure: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("record.Count"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 6 {
+		t.Fatalf("caller UDT Count = %v, want 6 (ByVal write must stay local; ByRef write must commit)", value)
+	}
+}
+
+func TestByValTypedUDTForwardingThroughMultipleProceduresIsolatedAtEachFrame(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "Items", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+		}},
+		procedure("InnerMutateRecord", ast.SubProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Record"}},
+		}, nil, "value.Count = value.Count + 100\nvalue.Items(0) = value.Items(0) + 100"),
+		procedure("OuterForwardRecord", ast.SubProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Record"}},
+		}, nil, "InnerMutateRecord value\nobservedCount = value.Count\nobservedItem = value.Items(0)"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register nested ByVal UDT procedures: %v", err)
+	}
+	items, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := items.SetArrayAt([]int64{0}, runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("record", runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"Count": runtime.Long(3), "Items": items,
+	})); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"observedCount", "observedItem"} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("OuterForwardRecord record")); err != nil {
+		t.Fatalf("forward typed UDT through two ByVal frames: %v", err)
+	}
+	for _, tc := range []struct {
+		expression string
+		want       int64
+	}{
+		{"record.Count", 3},
+		{"record.Items(0)", 7},
+		{"observedCount", 3},
+		{"observedItem", 7},
+	} {
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if evalErr != nil {
+			t.Fatalf("%s: %v", tc.expression, evalErr)
+		}
+		if got, _ := value.Int64(); got != tc.want {
+			t.Fatalf("%s = %v, want %d; nested ByVal frame must not mutate its caller", tc.expression, value, tc.want)
+		}
+	}
+}
