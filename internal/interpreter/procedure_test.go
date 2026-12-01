@@ -1412,3 +1412,52 @@ func TestByValUDTClonesValueFieldsAndPreservesNestedObjectIdentity(t *testing.T)
 		t.Fatalf("nested host Collection.Count = %d, want shared object mutation 1", got)
 	}
 }
+
+func TestByValTypedUDTCopiesNestedArrayStorage(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "Items", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+		}},
+		procedure("MutateTypedRecord", ast.SubProcedure,
+			[]*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Record"}}},
+			nil,
+			"value.Count = value.Count + 1\nvalue.Items(0) = value.Items(0) + 10"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register typed UDT and procedure: %v", err)
+	}
+	items, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := items.SetArrayAt([]int64{0}, runtime.Long(5)); err != nil {
+		t.Fatal(err)
+	}
+	record := runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"Count": runtime.Long(2),
+		"Items": items,
+	})
+	if err := ctx.DeclareVariable("record", record); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("MutateTypedRecord record")); err != nil {
+		t.Fatalf("invoke ByVal typed UDT procedure: %v", err)
+	}
+	for _, tc := range []struct {
+		expression string
+		want       int64
+	}{
+		{"record.Count", 2},
+		{"record.Items(0)", 5},
+	} {
+		got, evalErr := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if evalErr != nil {
+			t.Fatalf("%s: %v", tc.expression, evalErr)
+		}
+		if n, _ := got.Int64(); n != tc.want {
+			t.Fatalf("%s = %v, want %d (ByVal must isolate nested array storage)", tc.expression, got, tc.want)
+		}
+	}
+}
