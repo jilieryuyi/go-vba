@@ -82,3 +82,8 @@
 - `Variant.Clone` 应递归复制语言运行时拥有的可变复合数据（数组、UDT 字段、嵌套 Variant），避免 ByVal 值副本与源值共享可变存储。
 - Clone 不应复制 Host Object 实例；对象字段应保留对象引用身份。ByVal 对象或含对象字段的 UDT/Variant，复制的是引用值而非宿主对象本体。
 - Runtime Clone 单元测试不能替代 Interpreter 参数绑定测试；需分别验证底层复制契约、ByVal/ByRef 调用行为和 Windows Office VBA 参考行为。
+
+### ByVal 复合值中的对象引用
+
+- 对 ByVal Variant/UDT 参数，必须分别验证语言拥有的可变值字段是否隔离，以及嵌套 Object 字段是否保留引用身份；不能把“深拷贝”简单理解为递归复制所有对象实例。
+- 端到端回归应同时观察调用方值字段不被修改、嵌套对象的成员调用仍作用于同一对象，并明确区分 Runtime.Clone 单测与 Interpreter 参数绑定测试。
