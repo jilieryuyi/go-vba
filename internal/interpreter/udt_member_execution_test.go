@@ -73,7 +73,6 @@ func TestUDTFieldAssignmentRejectsSetAndUnknownField(t *testing.T) {
 	}
 }
 
-
 func TestUDTDynamicArrayFieldReDimPreserveEraseLifecycle(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
