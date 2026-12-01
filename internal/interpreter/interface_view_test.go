@@ -70,6 +70,17 @@ func TestImplementsInterfaceViewDispatchAndIdentity(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext("Set concrete = reader")); err != nil {
 		t.Fatalf("assign interface view back to concrete type: %v", err)
 	}
+	concreteValue, err := ctx.Variables.Get("concrete")
+	if err != nil {
+		t.Fatal(err)
+	}
+	concreteObject, err := concreteValue.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := concreteObject.(*classInstance); !ok {
+		t.Fatalf("concrete typed variable stores %T, want *classInstance", concreteObject)
+	}
 }
 
 func TestImplementsInterfaceViewPropertyGetAndLet(t *testing.T) {
