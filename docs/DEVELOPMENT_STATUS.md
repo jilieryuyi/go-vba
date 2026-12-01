@@ -1419,5 +1419,8 @@
 - [x] 接口视图按接口契约将公开成员映射到实现类的 `_IInterface_Member` 成员；覆盖方法、Property Get/Let/Set 与索引属性赋值协议。
 - [x] 接口视图保留底层对象类型身份，并通过 Runtime ObjectIdentityProvider 让 `Is` 比较仍以具体对象为准。
 - [x] 多接口同名成员由接口变量的静态类型选择契约，不根据具体类上的成员名猜测。
-- [ ] 补齐解释器执行级接口视图测试、ByRef 接口变量与默认成员分派；宿主 COM/Type Library 接口视图仍待 Host Adapter。
-- **验证：** 本轮提交后以 GitHub Actions 的 gofmt、go test ./...、go vet ./... 结果为准。
+- [x] 补齐解释器执行级接口视图测试：方法调用、多个接口同名成员隔离、Property Get/Let、接口视图与具体对象的 Is 身份一致性。
+- [x] 接口方法调用保留原始 AST 参数，按接口契约参数名映射实现成员参数名；支持命名参数、Optional/Missing、ParamArray 与 ByRef 左值绑定的既有过程绑定路径。
+- [x] 索引 Property Let/Set 走 AST 保真路径，保留命名索引参数与调用方 ByRef 单元；具体类型变量接收接口视图时解包回原始 Class Module 实例。
+- **验收：** commit 218515260ef6c3eb6481ed82e56504bd05b61a27 对应 GitHub Actions run 46552197076（Go 1.23），Check formatting、go test ./...、go vet ./... 全部通过。
+- **边界：** 接口默认成员的隐式调用/赋值、事件接口、接口变量作为 ByRef 参数的静态视图传递规则，以及宿主 COM/Type Library 接口视图仍待实现。
