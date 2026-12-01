@@ -153,7 +153,6 @@ func (v *classInterfaceView) SetMemberWithArguments(name string, arguments []run
 	return err
 }
 
-
 // invokeCall preserves the original AST arguments so interface calls retain
 // named arguments, Optional/Missing values, ParamArray, and caller ByRef cells.
 func (v *classInterfaceView) invokeCall(name string, call *ast.CallExpression, caller *EvaluationContext) (runtime.Variant, error) {
