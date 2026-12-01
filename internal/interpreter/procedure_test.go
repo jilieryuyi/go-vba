@@ -755,7 +755,6 @@ func TestObjectParameterAndReturnTypesAreEnforced(t *testing.T) {
 	}
 }
 
-
 func TestByValUDTParameterUsesDeepValueCopy(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
