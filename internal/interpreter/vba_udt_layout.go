@@ -64,7 +64,10 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			}
 			// Snapshot nested metadata so later mutations to the caller's child
 			// layout cannot silently change this already-validated parent.
-			nested := cloneVBAUDTLayout(*field.Nested)
+			nested, cloneErr := cloneVBAUDTLayout(field.Nested, make(map[*VBAUDTLayout]bool))
+			if cloneErr != nil {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: %w", name, field.Name, cloneErr)
+			}
 			field.Nested = &nested
 			if field.Size != 0 && field.Size != field.Nested.Size {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: nested layout size %d does not match declared size %d", name, field.Name, field.Nested.Size, field.Size)
@@ -152,18 +155,30 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 	return layout, nil
 }
 
-// cloneVBAUDTLayout makes a recursive snapshot of nested layout metadata.
-func cloneVBAUDTLayout(layout VBAUDTLayout) VBAUDTLayout {
+// cloneVBAUDTLayout makes a recursive snapshot and rejects by-value cycles.
+func cloneVBAUDTLayout(layout *VBAUDTLayout, active map[*VBAUDTLayout]bool) (VBAUDTLayout, error) {
+	if layout == nil {
+		return VBAUDTLayout{}, fmt.Errorf("nested layout is nil")
+	}
+	if active[layout] {
+		return VBAUDTLayout{}, fmt.Errorf("recursive nested layout %q is not supported", layout.Name)
+	}
+	active[layout] = true
+	defer delete(active, layout)
+
 	cloned := VBAUDTLayout{Name: layout.Name, Size: layout.Size, Fields: make([]VBAUDTFieldLayout, len(layout.Fields))}
 	for i, field := range layout.Fields {
 		field.ArrayBounds = append([]runtime.ArrayBound(nil), field.ArrayBounds...)
 		if field.Nested != nil {
-			nested := cloneVBAUDTLayout(*field.Nested)
+			nested, err := cloneVBAUDTLayout(field.Nested, active)
+			if err != nil {
+				return VBAUDTLayout{}, err
+			}
 			field.Nested = &nested
 		}
 		cloned.Fields[i] = field
 	}
-	return cloned
+	return cloned, nil
 }
 
 // Encode serializes field values into the validated UDT byte layout. Field
