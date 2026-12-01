@@ -1559,6 +1559,10 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executeWriteFile(node)
 	case *ast.InputFileStatement:
 		return c.executeInputFile(node)
+	case *ast.GetFileStatement:
+		return c.executeGetFile(node)
+	case *ast.PutFileStatement:
+		return c.executePutFile(node)
 	case *ast.SeekFileStatement:
 		return c.executeSeekFile(node)
 	case *ast.OnErrorStatement:
@@ -1618,6 +1622,135 @@ func (c *EvaluationContext) evaluateFileNumber(expression ast.Expression) (int, 
 // executeSeekFile implements the Seek # statement. The file mode determines
 // whether the supplied position is a byte offset (Binary/other modes) or a
 // 1-based record number (Random mode).
+// executeGetFile reads a supported fixed-width scalar into a simple
+// identifier target. Binary positions are byte offsets; Random positions are
+// record numbers. Composite and variable-length values are rejected explicitly.
+func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) error {
+	if statement == nil || statement.FileNumber == nil || statement.Target == nil {
+		return ErrUnsupportedStatement
+	}
+	target, ok := statement.Target.(*ast.IdentifierExpression)
+	if !ok || target == nil {
+		return fmt.Errorf("Get: only scalar identifier targets are supported")
+	}
+	number, err := c.evaluateFileNumber(statement.FileNumber)
+	if err != nil {
+		return err
+	}
+	current, err := c.Evaluate(statement.Target)
+	if err != nil {
+		return err
+	}
+	size, err := vbaFileValueSize(current.Kind())
+	if err != nil {
+		return err
+	}
+	file := c.openFile(number, "Get")
+	if file == nil {
+		return fmt.Errorf("Get: file number %d is not open", number)
+	}
+	var data []byte
+	if file.mode == VBAFileRandom {
+		record := int64(0)
+		if statement.RecordNumber != nil {
+			record, err = c.evaluateFilePosition(statement.RecordNumber, "Get record")
+		} else {
+			record, err = c.SeekFileNumber(number, nil)
+		}
+		if err != nil {
+			return err
+		}
+		data, err = c.GetFileRecord(number, record)
+	} else {
+		var position *int64
+		if statement.RecordNumber != nil {
+			value, evalErr := c.evaluateFilePosition(statement.RecordNumber, "Get position")
+			if evalErr != nil {
+				return evalErr
+			}
+			position = &value
+		}
+		data, err = c.GetFileBytes(number, position, size)
+	}
+	if err != nil {
+		return err
+	}
+	value, _, err := decodeVBAFileValue(current.Kind(), data)
+	if err != nil {
+		return err
+	}
+	return c.assign(target.Name, value, ast.LetAssignment)
+}
+
+// executePutFile serializes a supported fixed-width scalar and writes it using
+// the file mode's native position unit.
+func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) error {
+	if statement == nil || statement.FileNumber == nil || statement.Value == nil {
+		return ErrUnsupportedStatement
+	}
+	number, err := c.evaluateFileNumber(statement.FileNumber)
+	if err != nil {
+		return err
+	}
+	value, err := c.Evaluate(statement.Value)
+	if err != nil {
+		return err
+	}
+	data, err := encodeVBAFileValue(value)
+	if err != nil {
+		return err
+	}
+	file := c.openFile(number, "Put")
+	if file == nil {
+		return fmt.Errorf("Put: file number %d is not open", number)
+	}
+	if file.mode == VBAFileRandom {
+		record := int64(0)
+		if statement.RecordNumber != nil {
+			record, err = c.evaluateFilePosition(statement.RecordNumber, "Put record")
+		} else {
+			record, err = c.SeekFileNumber(number, nil)
+		}
+		if err != nil {
+			return err
+		}
+		if int64(len(data)) > file.recordLen {
+			return fmt.Errorf("Put: scalar width %d exceeds Random record length %d", len(data), file.recordLen)
+		}
+		buffer := make([]byte, int(file.recordLen))
+		copy(buffer, data)
+		return c.PutFileRecord(number, record, buffer)
+	}
+	var position *int64
+	if statement.RecordNumber != nil {
+		value, evalErr := c.evaluateFilePosition(statement.RecordNumber, "Put position")
+		if evalErr != nil {
+			return evalErr
+		}
+		position = &value
+	}
+	return c.PutFileBytes(number, position, data)
+}
+
+func (c *EvaluationContext) evaluateFilePosition(expression ast.Expression, name string) (int64, error) {
+	value, err := c.Evaluate(expression)
+	if err != nil {
+		return 0, err
+	}
+	converted, err := runtime.CLng(value)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", name, err)
+	}
+	position, err := converted.Int64()
+	if err != nil {
+		return 0, err
+	}
+	if position < 1 || position > 2147483647 {
+		return 0, fmt.Errorf("%s must be in the range 1..2147483647", name)
+	}
+	return position, nil
+}
+
 func (c *EvaluationContext) executeSeekFile(statement *ast.SeekFileStatement) error {
 	if statement == nil || statement.FileNumber == nil || statement.Position == nil {
 		return ErrUnsupportedStatement
