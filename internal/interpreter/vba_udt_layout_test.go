@@ -144,3 +144,109 @@ func TestVBAUDTLayoutFixedStringRejectsUnspecifiedEncodingAndOverflow(t *testing
 		}
 	}
 }
+
+
+func TestVBAUDTLayoutNestedUDTRoundTrip(t *testing.T) {
+	address, err := NewVBAUDTLayout("Address", []VBAUDTFieldLayout{
+		{Name: "Zip", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Unit", Kind: runtime.IntegerKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	person, err := NewVBAUDTLayout("Person", []VBAUDTFieldLayout{
+		{Name: "ID", Kind: runtime.LongLongKind, Offset: 0},
+		{Name: "Home", Kind: runtime.UserDefinedKind, Offset: 8, Nested: &address},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := runtime.UserDefinedValue("Person", map[string]runtime.Variant{
+		"ID": runtime.LongLong(99),
+		"Home": runtime.UserDefinedValue("Address", map[string]runtime.Variant{
+			"Zip": runtime.Long(10001), "Unit": runtime.Integer(12),
+		}),
+	})
+	encoded, err := EncodeVBAUDTValue(person, value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := DecodeVBAUDTValue(person, encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, err := decoded.Field("Home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := home.UserDefinedTypeName(); got != "Address" {
+		t.Fatalf("nested type = %q, want Address", got)
+	}
+	zip, err := home.Field("Zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := zip.Int64(); got != 10001 {
+		t.Fatalf("nested Zip = %d, want 10001", got)
+	}
+}
+
+func TestVBAUDTLayoutFixedArrayRoundTripAndBoundsValidation(t *testing.T) {
+	layout, err := NewVBAUDTLayout("Samples", []VBAUDTFieldLayout{
+		{Name: "Values", Kind: runtime.ArrayKind, Offset: 0, ArrayBounds: []runtime.ArrayBound{{Lower: 1, Upper: 3}}, ElementKind: runtime.IntegerKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 3}}, runtime.Integer(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range []int16{10, 20, 30} {
+		if err := array.SetArrayAt([]int64{int64(i + 1)}, runtime.Integer(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Values": array})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := layout.Decode(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotArray, err := decoded["Values"].ArrayAt([]int64{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := gotArray.Int64(); got != 20 {
+		t.Fatalf("array element = %d, want 20", got)
+	}
+	wrongBounds, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 2}}, runtime.Integer(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := layout.Encode(map[string]runtime.Variant{"Values": wrongBounds}); err == nil {
+		t.Fatal("expected mismatched array bounds to be rejected")
+	}
+	if _, err := layout.Encode(map[string]runtime.Variant{"Values": runtime.UnallocatedArrayWithDefault(runtime.Integer(0))}); err == nil {
+		t.Fatal("expected unallocated dynamic array to be rejected")
+	}
+}
+
+func TestVBAUDTLayoutNestedTypeMismatchAndArrayMetadataValidation(t *testing.T) {
+	child, err := NewVBAUDTLayout("Child", []VBAUDTFieldLayout{{Name: "N", Kind: runtime.LongKind, Offset: 0}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, err := NewVBAUDTLayout("Parent", []VBAUDTFieldLayout{{Name: "Child", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &child}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parent.Encode(map[string]runtime.Variant{"Child": runtime.UserDefinedValue("Other", map[string]runtime.Variant{"N": runtime.Long(1)})}); err == nil {
+		t.Fatal("expected nested UDT type mismatch")
+	}
+	if _, err := NewVBAUDTLayout("BadArray", []VBAUDTFieldLayout{{Name: "Values", Kind: runtime.ArrayKind, Offset: 0}}); err == nil {
+		t.Fatal("expected array without fixed bounds to be rejected")
+	}
+}
