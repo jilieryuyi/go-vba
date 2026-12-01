@@ -110,6 +110,16 @@ func TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	executeFileSource(t, ctx, "Open \"array.dat\" For Random As #5 Len = 4")
-	executeFileSource(t, ctx, "Put #5, 1, tooLarge")
+	tokens, lexDiagnostics := lexer.New("Put #5, 1, tooLarge").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("expected oversized Random record to fail")
+	}
 	_ = ctx.CloseFileNumber(5)
 }
