@@ -1243,7 +1243,7 @@ func TestParenthesizedByRefArgumentForcesValueCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := got.Int64(); n != 11 {
-		t.Fatalf("caller value after ordinary ByRef call = %v, want 11", got)
+	if n, err := got.Float64(); err != nil || n != 11 {
+		t.Fatalf("caller value after ordinary ByRef call = %v (numeric value %v, error %v), want 11", got, n, err)
 	}
 }
