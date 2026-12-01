@@ -793,13 +793,26 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				}
 			}
 		}
-		if variableValue, variableErr := c.Variables.Get(identifier.Name); variableErr == nil && variableValue.Kind() == runtime.ObjectKind {
-			if object, objectErr := variableValue.Object(); objectErr == nil {
-				switch receiver := object.(type) {
-				case *classInterfaceView:
-					return receiver.invokeDefault(call, c)
-				case *classInstance:
-					return receiver.invokeDefault(call, c)
+		if variableCell, variableErr := c.findVisibleVariable(identifier.Name); variableErr == nil {
+			variableValue, valueErr := variableCell.currentValue()
+			if valueErr != nil {
+				return runtime.Variant{}, valueErr
+			}
+			if variableValue.Kind() == runtime.ObjectKind {
+				if object, objectErr := variableValue.Object(); objectErr == nil {
+					switch receiver := object.(type) {
+					case *classInterfaceView:
+						return receiver.invokeDefault(call, c)
+					case *classInstance:
+						return receiver.invokeDefault(call, c)
+					}
+					if invoker, ok := object.(runtime.DefaultMemberInvoker); ok {
+						arguments, argsErr := c.evaluateIndexedArguments(call.Arguments)
+						if argsErr != nil {
+							return runtime.Variant{}, argsErr
+						}
+						return invoker.InvokeDefault(arguments)
+					}
 				}
 			}
 		}
@@ -1374,7 +1387,22 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 					}
 					return receiver.assignPropertyWithArguments(receiver.class.defaultMember, target.Arguments, value, node.Kind, c)
 				default:
-					return fmt.Errorf("%w: %s has no default indexed member", ErrUnsupportedMember, identifier.Name)
+					arguments, argsErr := c.evaluateIndexedArguments(target.Arguments)
+					if argsErr != nil {
+						return argsErr
+					}
+					if node.Kind == ast.SetAssignment {
+						writer, ok := object.(runtime.DefaultMemberSetWriter)
+						if !ok {
+							return fmt.Errorf("%w: %s does not expose a default Set member", ErrUnsupportedMember, identifier.Name)
+						}
+						return writer.SetDefaultWithArguments(arguments, value)
+					}
+					writer, ok := object.(runtime.DefaultMemberLetWriter)
+					if !ok {
+						return fmt.Errorf("%w: %s does not expose a default Let member", ErrUnsupportedMember, identifier.Name)
+					}
+					return writer.LetDefaultWithArguments(arguments, value)
 				}
 			}
 			if member == nil || member.Receiver == nil {
