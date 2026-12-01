@@ -516,3 +516,41 @@ func TestRegisterModuleImportsPublicUDTIntoModuleTypeScope(t *testing.T) {
 		t.Fatalf("execute consumer using public UDT: %v", err)
 	}
 }
+
+
+func TestModulePrivateUDTShadowsProjectPublicUDT(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterModule(&ast.Module{Name: "PublicDefinitions", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Record", Fields: []*ast.VariableDeclarator{
+			udtField("PublicValue", "Long"),
+		}},
+	}}); err != nil {
+		t.Fatalf("register public Record: %v", err)
+	}
+	privateModule := &ast.Module{Name: "PrivateDefinitions", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "Record", Fields: []*ast.VariableDeclarator{
+			udtField("PrivateValue", "String"),
+		}},
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "privateRecord", Type: udtType("Record")}}},
+	}}
+	if err := ctx.RegisterModule(privateModule); err != nil {
+		t.Fatalf("register private shadowing Record: %v", err)
+	}
+	consumer := &ast.Module{Name: "PublicConsumer", Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "publicRecord", Type: udtType("Record")}}},
+	}}
+	if err := ctx.RegisterModule(consumer); err != nil {
+		t.Fatalf("register consumer of public Record: %v", err)
+	}
+	privateType := ctx.modules["privatedefinitions"].userTypes["record"]
+	publicType := ctx.modules["publicconsumer"].userTypes["record"]
+	if privateType == nil || publicType == nil || privateType == publicType {
+		t.Fatalf("private shadow did not preserve separate declarations: private=%p public=%p", privateType, publicType)
+	}
+	if err := ctx.ExecuteModule("PrivateDefinitions", parseStatementsForContext("privateRecord.PrivateValue = \"local\"")); err != nil {
+		t.Fatalf("execute private Record module: %v", err)
+	}
+	if err := ctx.ExecuteModule("PublicConsumer", parseStatementsForContext("publicRecord.PublicValue = 42")); err != nil {
+		t.Fatalf("execute public Record consumer: %v", err)
+	}
+}
