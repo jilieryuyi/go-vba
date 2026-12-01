@@ -1472,3 +1472,6 @@
 - **提交：** runtime 实现 6474ab5dfc91c4313444716071a72456388c0c15；内建构造器 643eba10f4bdc62bbe726ffd273155cffd137ed0；runtime 测试 b74e1cf0f0208670a5a782fe014db0e44b711ec1；解释器测试 ede6622de0176403e81ece6dfcf94424010836fd。
 - **验收状态：** 等待最新 GitHub Actions；本轮提交后尚未宣称测试通过。
 - **兼容性边界：** 当前覆盖 Collection 核心成员和枚举；命名参数、完整默认成员语法、COM `_NewEnum`/`IEnumVARIANT` 行为及区域性字符串比较仍需后续补齐。
+
+- **补充修正：** Collection 的 Before/After 锚点查找现在会传播 Key/索引错误，避免无效锚点被误当作首部插入；新增无效锚点不修改集合的回归测试。相关提交：635091d448e54a247855d2fac14de7fe172264e3、d1e9bac0701beedd41740685574e3b5f68c14d78。
+- **CI 记录：** `d1877643d77e77a2d5f2921eada2390842934e96` 的格式检查、`go test ./...`、`go vet ./...` 均通过；包含锚点错误传播及新增回归测试的最新提交仍待 CI 最终确认。
