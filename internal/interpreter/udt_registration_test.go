@@ -102,7 +102,7 @@ func TestRegisterModuleRejectsInvalidUDTAndRollsBackRegistry(t *testing.T) {
 	}{
 		{name: "unknown field type", field: udtField("Value", "MissingType")},
 		{name: "recursive value type", field: udtField("Next", "Node")},
-		{name: "array field", field: &ast.VariableDeclarator{Name: "Items", Type: udtType("Long"), IsArray: true}},
+		{name: "dimensions on scalar field", field: &ast.VariableDeclarator{Name: "Items", Type: udtType("Long"), Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("2")}}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -246,7 +246,7 @@ func TestRegisterModuleInitializesAndExecutesFixedArrayUDTFields(t *testing.T) {
 	}
 }
 
-func TestRegisterModuleRejectsDynamicUDTArrayFields(t *testing.T) {
+func TestRegisterModuleSupportsDynamicUDTArrayFields(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Name: "DynamicUDTArray", Declarations: []ast.Declaration{
 		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{{
@@ -254,11 +254,25 @@ func TestRegisterModuleRejectsDynamicUDTArrayFields(t *testing.T) {
 		}}},
 		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "record", Type: udtType("Record")}}},
 	}}
-	if err := ctx.RegisterModule(module); err == nil {
-		t.Fatal("expected UDT array without fixed bounds to be rejected")
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register UDT with dynamic array field: %v", err)
 	}
 	if _, exists := ctx.userTypes["record"]; exists {
-		t.Fatal("failed registration leaked UDT definition")
+		t.Fatal("unexpected UDT registry key")
+	}
+	if _, exists := ctx.userTypes["record"]; exists {
+		t.Fatal("UDT registration used variable name as type key")
+	}
+	value, err := ctx.modules["dynamicudtarray"].variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	array, err := value.Field("Values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if array.IsArrayAllocated() {
+		t.Fatal("dynamic UDT array field must be initially unallocated")
 	}
 }
 
