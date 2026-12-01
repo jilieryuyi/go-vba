@@ -98,7 +98,6 @@ func TestPublicUDTIdentityBelongsToDeclaringModule(t *testing.T) {
 	}
 }
 
-
 func TestSameNamedUDTsInDifferentProjectsHaveDistinctRuntimeIdentities(t *testing.T) {
 	newProjectContext := func(guid string) (*EvaluationContext, runtime.Variant) {
 		t.Helper()
