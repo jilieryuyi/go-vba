@@ -159,8 +159,9 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 	allowIdentitylessUDT := false
 	if elementDefault.Kind() == runtime.UserDefinedKind {
 		declaredUDTType, _ = elementDefault.UserDefinedTypeName()
-		declaredUDTIdentity, _ = elementDefault.UserDefinedTypeIdentity()
-		allowIdentitylessUDT = declaredUDTIdentity == "" && c.acceptsIdentitylessHostUDT(declaredUDTType, c.userTypeIdentity(declaredUDTType))
+		actualIdentity, _ := elementDefault.UserDefinedTypeIdentity()
+		declaredUDTIdentity = c.userTypeIdentity(declaredUDTType)
+		allowIdentitylessUDT = actualIdentity == "" && c.acceptsIdentitylessHostUDT(declaredUDTType, declaredUDTIdentity)
 	}
 	return &variable{
 		name: name, declaredKind: declaredKind, hasDeclaredKind: hasDeclaredKind,
@@ -303,19 +304,15 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		}
 	}
 	declaredUDTType := c.declaredUDTType(declaredType)
-	declaredUDTIdentity := ""
+	declaredUDTIdentity := c.userTypeIdentity(declaredUDTType)
 	allowIdentitylessUDT := false
 	if declaredUDTType != "" {
 		fieldValue, fieldErr := current.Field(name)
 		if fieldErr != nil {
 			return nil, fieldErr
 		}
-		if identity, identityErr := fieldValue.UserDefinedTypeIdentity(); identityErr == nil {
-			if identity != "" {
-				declaredUDTIdentity = c.userTypeIdentity(declaredUDTType)
-			} else {
-				allowIdentitylessUDT = c.acceptsIdentitylessHostUDT(declaredUDTType, c.userTypeIdentity(declaredUDTType))
-			}
+		if identity, identityErr := fieldValue.UserDefinedTypeIdentity(); identityErr == nil && identity == "" {
+			allowIdentitylessUDT = c.acceptsIdentitylessHostUDT(declaredUDTType, declaredUDTIdentity)
 		}
 	}
 	var arrayElementDefault runtime.Variant
