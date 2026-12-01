@@ -51,3 +51,10 @@
 - 实现提交 `8251873c3bd713742572359e68715bf6c27d6c1b`；测试提交 `5a01a7e4d64620345d563ca1e18da19b0ca4b9e9`。
 - CI Run `46648905665` 正在执行，尚未验收；待 gofmt、`go test ./...`、`go vet ./...` 全部成功后再勾选计划任务。
 - 限制：当前只提供语义层限定类型解析，不代表 Interpreter 已支持跨 Project UDT 变量实例化或参数传递。
+
+
+### P3-15 CI 修复补充
+
+- Run `46648905665` 的 gofmt 通过，但测试编译失败。原因是并行文件更新误将测试文件内容写入 `project_references.go`，导致 resolver 实现被覆盖。
+- 已在 `eda5d343ec507ef0bd8bd5c35840c324a550accd` 恢复完整 resolver 文件并保留新 API。
+- 修复提交 Run `46649136108` 正在执行；P3-15 暂未验收。
