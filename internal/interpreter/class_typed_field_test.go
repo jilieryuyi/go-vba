@@ -104,3 +104,57 @@ func TestClassObjectReferenceIdentityAndNothing(t *testing.T) {
 	assertBoolean("first Is alias", false)
 	assertBoolean("alias Is Nothing", true)
 }
+
+func TestAsNewVariableLazilyCreatesAndRecreatesClassInstance(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "AutoNode", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim node As New AutoNode")); err != nil {
+		t.Fatalf("declare As New variable: %v", err)
+	}
+	first, err := ctx.Evaluate(parseExpressionForContext("node"))
+	if err != nil {
+		t.Fatalf("first read: %v", err)
+	}
+	second, err := ctx.Evaluate(parseExpressionForContext("node"))
+	if err != nil {
+		t.Fatalf("second read: %v", err)
+	}
+	if same, compareErr := runtime.ObjectIs(first, second); compareErr != nil || !same {
+		t.Fatalf("repeated reads should return same instance: same=%v err=%v", same, compareErr)
+	}
+	if err := ctx.DeclareVariable("previous", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set node = Nothing")); err != nil {
+		t.Fatalf("Set node = Nothing: %v", err)
+	}
+	third, err := ctx.Evaluate(parseExpressionForContext("node"))
+	if err != nil {
+		t.Fatalf("read after Nothing: %v", err)
+	}
+	if same, compareErr := runtime.ObjectIs(first, third); compareErr != nil || same {
+		t.Fatalf("read after Nothing should create a new instance: same=%v err=%v", same, compareErr)
+	}
+	previous, err := ctx.Evaluate(parseExpressionForContext("previous"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same, compareErr := runtime.ObjectIs(previous, first); compareErr != nil || !same {
+		t.Fatalf("previous alias must retain original instance: same=%v err=%v", same, compareErr)
+	}
+}
+
+func TestAsNewVariableRejectsLetAssignment(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "AutoNode", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim node As New AutoNode")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("node = 1")); err == nil {
+		t.Fatal("expected Let assignment to As New variable to fail")
+	}
+}
