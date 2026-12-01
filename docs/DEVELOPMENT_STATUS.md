@@ -1797,3 +1797,12 @@
 - CI run `46605702469` 进入测试阶段后发现上述 Variant decode 缺陷；修复后的 CI 结果待确认。
 
 - **CI 跟踪补充：** UDT 测试首次提交触发的 run `46605813051` 因测试文件 map literal / 匿名结构体字段未 gofmt 而在格式门禁失败；已由提交 `a0f55202` 修正。该提交对应 run `46605886667` 正在执行，需以最终 Actions 结果验收。
+
+
+### 2026-12-01 — UDT 运行时值与记录布局桥接
+
+- `runtime.UserDefinedValue` 为 UDT 值增加可选声明类型名；`UserDefinedTypeName`、`Field`、`SetField` 提供大小写不敏感字段访问，字段读写和 Clone 保持值隔离。
+- `EncodeVBAUDTValue` / `DecodeVBAUDTValue` 将运行时 UDT 值与显式 `VBAUDTLayout` 连接；编码时校验 UDT 类型名、字段完整性和布局字段 Kind，解码后恢复带类型名的 UDT 值。
+- 语义分析新增 SEM017，检测同一 UDT 中大小写不敏感的重复字段名。
+- 新增 Runtime、Interpreter、Semantic 回归测试，覆盖字段访问、Clone 隔离、记录往返、类型不匹配、缺失字段和重复字段。
+- 当前边界：尚未把 UDT 字段访问接入普通表达式 Member evaluator，也未接入 `Get #` / `Put #` 的自动布局推断；数组字段、固定长度字符串、嵌套 UDT 和 ABI 对齐规则仍未实现。布局仍须由调用方显式提供。
