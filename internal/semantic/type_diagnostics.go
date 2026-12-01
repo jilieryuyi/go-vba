@@ -16,6 +16,7 @@ func DiagnoseDeclarationTypes(moduleName string, declaration ast.Declaration, sc
 		return nil
 	}
 	var references []*ast.TypeReference
+	var structuralDiagnostics []source.Diagnostic
 	add := func(reference *ast.TypeReference) {
 		if reference != nil {
 			references = append(references, reference)
@@ -41,6 +42,21 @@ func DiagnoseDeclarationTypes(moduleName string, declaration ast.Declaration, sc
 		add(node.ReturnType)
 		addParameters(node.Parameters)
 	case *ast.UserTypeDeclaration:
+		seenFields := make(map[string]bool, len(node.Fields))
+		for _, field := range node.Fields {
+			if field != nil {
+				key := normalizeName(field.Name)
+				if seenFields[key] {
+					structuralDiagnostics = append(structuralDiagnostics, source.Diagnostic{
+						Code: "SEM017", Severity: source.SeverityError,
+						Message: fmt.Sprintf("duplicate UDT field name %q (field names are case-insensitive)", field.Name),
+						Span: field.GetSpan(),
+					})
+				} else {
+					seenFields[key] = true
+				}
+			}
+		}
 		for _, field := range node.Fields {
 			if field != nil {
 				add(field.Type)
@@ -52,7 +68,7 @@ func DiagnoseDeclarationTypes(moduleName string, declaration ast.Declaration, sc
 		addParameters(node.Parameters)
 		add(node.ReturnType)
 	}
-	return diagnoseTypeReferenceList(moduleName, references, scopes)
+	return append(structuralDiagnostics, diagnoseTypeReferenceList(moduleName, references, scopes)...)
 }
 
 func diagnoseTypeReferenceList(moduleName string, references []*ast.TypeReference, scopes *ProjectScopes) []source.Diagnostic {
