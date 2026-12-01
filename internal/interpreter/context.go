@@ -63,6 +63,7 @@ func (s *controlFlowSignal) Error() string {
 type moduleRuntime struct {
 	module       *ast.Module
 	userTypes    map[string]*ast.UserTypeDeclaration
+	udtIdentities map[string]string
 	variables    *Environment
 	options      semantic.ModuleOptions
 	procedures   map[string]*ast.ProcedureDeclaration
@@ -89,6 +90,7 @@ type EvaluationContext struct {
 	moduleSequence         uint64
 	classes                map[string]*classDefinition
 	userTypes              map[string]*ast.UserTypeDeclaration
+	userTypeIdentities     map[string]string
 	udtLayouts             map[string]VBAUDTLayout
 	objectFactories        map[string]func() (runtime.Object, error)
 	fileSystem             FileSystem
@@ -116,6 +118,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		staticLocals:        make(map[*ast.ProcedureDeclaration]*Environment),
 		classes:             make(map[string]*classDefinition),
 		userTypes:           make(map[string]*ast.UserTypeDeclaration),
+		userTypeIdentities:  make(map[string]string),
 		udtLayouts:          make(map[string]VBAUDTLayout),
 		objectFactories:     make(map[string]func() (runtime.Object, error)),
 		openFiles:           make(map[int]*vbaOpenFile),
@@ -436,7 +439,9 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 			if len(item.Dimensions) != 0 {
 				return fmt.Errorf("%w: dimensions on non-array declaration %s", ErrUnsupportedStatement, item.Name)
 			}
-			if typed {
+			if udtType := c.declaredUDTType(item.Type); udtType != "" {
+				if err := targetEnvironment.DeclareUserDefinedType(item.Name, initial, udtType, c.userTypeIdentity(udtType), false); err != nil { return err }
+			} else if typed {
 				if err := targetEnvironment.DeclareTyped(item.Name, initial, kind, false); err != nil {
 					return err
 				}
@@ -454,13 +459,7 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 				}
 				cell.declaredObjectType = objectType
 			}
-			if udtType := c.declaredUDTType(item.Type); udtType != "" {
-				cell, err := targetEnvironment.findVariable(item.Name)
-				if err != nil {
-					return err
-				}
-				cell.declaredUDTType = udtType
-			}
+
 		}
 		return nil
 	case *ast.ConstantDeclaration:
@@ -538,6 +537,11 @@ func (c *EvaluationContext) lookupUserType(name string) *ast.UserTypeDeclaration
 		}
 	}
 	return c.userTypes[key]
+}
+
+func (c *EvaluationContext) userTypeIdentity(typeName string) string {
+	if c == nil { return "" }
+	return c.userTypeIdentities[normalizeIdentifier(typeName)]
 }
 
 func (c *EvaluationContext) declaredUDTType(reference *ast.TypeReference) string {
@@ -662,7 +666,11 @@ func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference,
 		}
 		fields[field.Name] = value
 	}
-	return runtime.UserDefinedValue(declaration.Name, fields), runtime.UserDefinedKind, false, nil
+	identity := c.userTypeIdentity(declaration.Name)
+	if identity == "" {
+		return runtime.Variant{}, 0, false, fmt.Errorf("VBA UDT %s has no registered declaration identity", declaration.Name)
+	}
+	return runtime.UserDefinedValueWithIdentity(declaration.Name, identity, fields), runtime.UserDefinedKind, false, nil
 }
 
 func validateUDTDeclarations(types map[string]*ast.UserTypeDeclaration, classes map[string]*classDefinition) error {
@@ -749,9 +757,11 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 	// kept in the project-wide registry and copied into each module's lookup
 	// view. A private declaration may shadow a public name in its own module.
 	stagedTypes := make(map[string]*ast.UserTypeDeclaration, len(c.userTypes))
-	for key, declaration := range c.userTypes {
-		stagedTypes[key] = declaration
-	}
+	for key, declaration := range c.userTypes { stagedTypes[key] = declaration }
+	publicIdentities := make(map[string]string, len(c.userTypeIdentities))
+	for key, identity := range c.userTypeIdentities { publicIdentities[key] = identity }
+	moduleTypeIdentities := make(map[string]string, len(c.userTypeIdentities))
+	for key, identity := range c.userTypeIdentities { moduleTypeIdentities[key] = identity }
 	moduleTypes := make(map[string]*ast.UserTypeDeclaration, len(c.userTypes))
 	for key, declaration := range c.userTypes {
 		moduleTypes[key] = declaration
@@ -774,7 +784,10 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 			return fmt.Errorf("VBA UDT %q conflicts with a class type", userType.Name)
 		}
 		access := semantic.EffectiveAccess(module.Kind, userType)
+		identity := moduleKey + "." + key
+		moduleTypeIdentities[key] = identity
 		if access == ast.PublicAccess || access == ast.GlobalAccess {
+			publicIdentities[key] = identity
 			if existing := stagedTypes[key]; existing != nil {
 				return fmt.Errorf("duplicate public VBA UDT declaration %q", userType.Name)
 			}
@@ -790,8 +803,8 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 
 	// Build declarations in an isolated environment first. The module and
 	// procedure registries remain unchanged if validation fails.
-	previousVariables, previousOptions, previousTypes := c.Variables, c.Options, c.userTypes
-	c.Variables, c.Options, c.userTypes = moduleVariables, moduleOptions, moduleTypes
+	previousVariables, previousOptions, previousTypes, previousIdentities := c.Variables, c.Options, c.userTypes, c.userTypeIdentities
+	c.Variables, c.Options, c.userTypes, c.userTypeIdentities = moduleVariables, moduleOptions, moduleTypes, moduleTypeIdentities
 	declarationErr := func() error {
 		for _, declaration := range module.Declarations {
 			if _, ok := declaration.(*ast.VariableDeclaration); !ok {
@@ -811,7 +824,7 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		}
 		return nil
 	}()
-	c.Variables, c.Options, c.userTypes = previousVariables, previousOptions, previousTypes
+	c.Variables, c.Options, c.userTypes, c.userTypeIdentities = previousVariables, previousOptions, previousTypes, previousIdentities
 	if declarationErr != nil {
 		return fmt.Errorf("module %s declarations: %w", module.Name, declarationErr)
 	}
@@ -863,11 +876,12 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		}
 	}
 	moduleState := &moduleRuntime{
-		module: module, userTypes: moduleTypes, variables: moduleVariables, options: moduleOptions,
+		module: module, userTypes: moduleTypes, udtIdentities: moduleTypeIdentities, variables: moduleVariables, options: moduleOptions,
 		procedures: pending, members: moduleMembers,
 	}
 	c.modules[moduleKey] = moduleState
 	c.userTypes = stagedTypes
+	c.userTypeIdentities = publicIdentities
 	c.moduleSequence++
 	for key, procedure := range pending {
 		if _, exists := c.procedures[key]; exists {
