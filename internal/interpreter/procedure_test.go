@@ -1110,8 +1110,8 @@ func TestByRefArrayParameterEnforcesArrayAndElementType(t *testing.T) {
 		}
 		cell, err := ctx.Variables.findVariable(name)
 		if err != nil {
-		t.Fatal(err)
-	}
+			t.Fatal(err)
+		}
 		cell.arrayDeclared = true
 		cell.arrayElementDefault = recordA.Clone()
 		if name == "recordsB" {
