@@ -6,8 +6,8 @@
 
 | 项目 | 当前状态 |
 |---|---|
-| 项目阶段 | P4 — 过程、控制流与错误处理（进行中）；P5 类对象语义已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：252/404 项完成，约 62.4%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
+| 项目阶段 | P6 — 标准库与 Host Adapter（进行中）；P4/P5 核心执行链已有首版实现 |
+| 总体完成度 | 按当前开发计划显式复选框统计：274/436 项完成，约 62.8%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -2467,4 +2467,13 @@
 
 - `DEVELOPMENT_PLAN.md`：274/432（63.4%），仅代表已登记任务的交付率。
 - Office VBA 差分验证仍未完成；Go 测试仅证明当前实现的内部语义与回归，不代表 Microsoft Office 行为已被确认。
+
+## 2026-12-02 — 跨项目数组 ByRef 源码调用验收推进
+
+- 新增 TestSourceLevelCrossProjectByRefArrayAndElementWriteBack：通过 ProjectAlias.Module.Procedure 源码调用，将声明数组整体按 ByRef 传递并在目标项目修改多个元素；同一链路还将数组元素 lvalue 作为 ByRef 实参，验证元素写回。
+- 新增 TestSourceLevelCrossProjectParenthesizedArrayByRefIsRejected：额外括号使整个数组成为临时值，不能满足 ByRef 数组形参；验证失败后调用方数组仍存在。
+- 本轮修复了测试夹具的两处问题：gofmt 尾部空行；测试数组声明必须显式设置 IsArray=true。中间 CI 已定位并修正，不作为最终验收。
+- 最新实现/测试提交：67a3fc378df2bb736545b68b93dd6b5c30df3df0；CI Run 46742724993 已触发，最终状态待核验。此前 46742466965 因测试夹具未标记 IsArray 而失败；46742064517 的格式检查失败也已修复。
+- DEVELOPMENT_PLAN 新增 4 项数组参数验收任务，当前 274/436（62.8%）。完成数未提前增加；该比例只表示计划任务交付率。
+- Office VBA 差分测试仍未执行。当前 Go 回归只验证 GoVBA 内部行为，不构成 Microsoft Office 兼容性证据。
 
