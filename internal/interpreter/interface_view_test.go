@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -14,7 +13,7 @@ func TestImplementsInterfaceViewDispatchAndIdentity(t *testing.T) {
 	for _, name := range []string{"IReader", "IWriter"} {
 		if err := ctx.RegisterClassModule(&ast.Module{
 			Name: name, Kind: ast.ClassModule,
-			Declarations: []ast.Declaration{{
+			Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Read",
 				ReturnType: longType,
 				Parameters: []*ast.Parameter{{Name: "offset", Type: longType, Passing: ast.ByVal}},
@@ -27,10 +26,10 @@ func TestImplementsInterfaceViewDispatchAndIdentity(t *testing.T) {
 		Name: "MultiReader", Kind: ast.ClassModule,
 		Implements: []string{"IReader", "IWriter"},
 		Declarations: []ast.Declaration{
-			{Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IReader_Read",
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IReader_Read",
 				ReturnType: longType, Parameters: []*ast.Parameter{{Name: "offset", Type: longType, Passing: ast.ByVal}},
 				Body: parseStatementsForContext(" _IReader_Read = offset + 1 ")},
-			{Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IWriter_Read",
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IWriter_Read",
 				ReturnType: longType, Parameters: []*ast.Parameter{{Name: "offset", Type: longType, Passing: ast.ByVal}},
 				Body: parseStatementsForContext(" _IWriter_Read = offset + 100 ")},
 		},
@@ -85,7 +84,7 @@ func TestImplementsInterfaceViewPropertyGetAndLet(t *testing.T) {
 	implementation := &ast.Module{
 		Name: "ValueStore", Kind: ast.ClassModule, Implements: []string{"IValue"},
 		Declarations: []ast.Declaration{
-			{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
 			{Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IValue_Value", ReturnType: longType,
 				Body: parseStatementsForContext("_IValue_Value = mValue")},
 			{Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IValue_Value",
@@ -105,6 +104,5 @@ func TestImplementsInterfaceViewPropertyGetAndLet(t *testing.T) {
 	}
 	if got, _ := value.Int64(); got != 37 {
 		t.Fatalf("item.Value = %d, want 37", got)
-	}
-	_ = runtime.Nothing() // keep this test's runtime dependency explicit for identity-related interface coverage.
+	} // keep this test's runtime dependency explicit for identity-related interface coverage.
 }
