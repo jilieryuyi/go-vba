@@ -77,6 +77,12 @@ func (p *Parser) parseStatement() ast.Statement {
 	if strings.EqualFold(t.Lexeme, "line") && strings.EqualFold(p.peekN(1).Lexeme, "input") {
 		return p.parseLineInputFileStatement()
 	}
+	if strings.EqualFold(t.Lexeme, "write") && p.peekN(1).Kind == token.Hash {
+		return p.parseWriteFileStatement()
+	}
+	if strings.EqualFold(t.Lexeme, "input") && p.peekN(1).Kind == token.Hash {
+		return p.parseInputFileStatement()
+	}
 	if t.Kind == token.Keyword {
 		switch strings.ToLower(t.Lexeme) {
 		case "dim", "static", "const":
@@ -265,6 +271,61 @@ func (p *Parser) parsePrintFileStatement() ast.Statement {
 	if len(stmt.Items) > 0 {
 		end = stmt.Items[len(stmt.Items)-1].GetSpan().End
 	}
+	stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
+	return stmt
+}
+
+
+func (p *Parser) parseWriteFileStatement() ast.Statement {
+	start := p.advance()
+	p.advance() // #
+	number := p.parse(0)
+	if number == nil || p.peek().Kind != token.Comma {
+		p.errorAt(p.peek(), diagPAR102, "expected file number followed by comma in Write #")
+		return nil
+	}
+	p.advance()
+	stmt := &ast.WriteFileStatement{FileNumber: number}
+	for {
+		value := p.parse(0)
+		if value == nil {
+			p.errorAt(p.peek(), diagPAR102, "expected value in Write # field list")
+			return nil
+		}
+		stmt.Values = append(stmt.Values, value)
+		if p.peek().Kind != token.Comma {
+			break
+		}
+		p.advance()
+	}
+	end := stmt.Values[len(stmt.Values)-1].GetSpan().End
+	stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
+	return stmt
+}
+
+func (p *Parser) parseInputFileStatement() ast.Statement {
+	start := p.advance()
+	p.advance() // #
+	number := p.parse(0)
+	if number == nil || p.peek().Kind != token.Comma {
+		p.errorAt(p.peek(), diagPAR102, "expected file number followed by comma in Input #")
+		return nil
+	}
+	p.advance()
+	stmt := &ast.InputFileStatement{FileNumber: number}
+	for {
+		target := p.parse(0)
+		if target == nil {
+			p.errorAt(p.peek(), diagPAR102, "expected target in Input # field list")
+			return nil
+		}
+		stmt.Targets = append(stmt.Targets, target)
+		if p.peek().Kind != token.Comma {
+			break
+		}
+		p.advance()
+	}
+	end := stmt.Targets[len(stmt.Targets)-1].GetSpan().End
 	stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
 	return stmt
 }
