@@ -771,3 +771,10 @@
 - [ ] 取得 Go 1.23 CI 证据（gofmt、go test ./...、go vet ./...）。
 - **提交：** `a8ea08209ed7275bc9868e943aaefac74c4f537a`；CI 待验收。
 - **边界：** 此测试使用 Host 注入的 UDT/Variant 复合值，不主张 VBA 源码 Type 声明允许任意对象字段；测试验证的是 Variant.Clone 与过程 ByVal 绑定的宿主对象身份契约。
+
+
+#### P3-14 CI 编译修正记录
+
+- 首次提交 `a8ea08209ed7275bc9868e943aaefac74c4f537a` 的 Run `46647936522`：格式检查通过，但测试编译失败；原因是将 int64 传入 `runtime.Long`，而该构造器参数为 int32。
+- 修复提交 `7cb676f608dae807b9bb9234c8c35c7d0fd95ba5` 将计数值转换为 int32。
+- 修复提交对应 Run `46648070939`：格式检查已通过，`go test ./...` 正在执行；待最终结果。
