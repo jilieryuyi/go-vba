@@ -436,3 +436,32 @@
 
 继续遵守大批量完整功能链要求：一次覆盖解析/绑定/运行时/错误/回归相关的成组任务；用户说“继续”时直接推进，不拆成零碎小提交。
 
+## 2026-12-02 — 跨项目错误帧与 Variant 数组 ByVal 验收（最新交接）
+
+### 本轮完成
+
+- 新增活动错误帧快照测试：目标过程执行期间可观察到共享帧顺序为调用者 `Client.Run` → 目标项目 `Api.Fail`；大小写混合的项目 alias、模块名和过程名仍正确路由。
+- 目标过程错误传播后，共享 coordinator depth 与 frame snapshot 均归零。
+- 新增跨项目 ByVal Variant 数组源码级测试：调用方用 `Array(1, 2)` 构造数组，目标过程修改 `items(0)`，调用方 `payload(0)` 保持原值，验证数组副本隔离。
+- 最终代码/测试提交：`6b60adc30e683295cbed33633b37d80d8e5330c7`。
+- Go 1.23 CI Run `46740362121` 全部通过：gofmt、`go test ./...`、`go vet ./...`。
+- 计划提交：`48ee76d342ebb87d343e88e5bc5605dbd5710104`；状态提交：`dcabf80c8aa82629c8a88d7b3148feb0f26344f6`。
+
+### 当前计划进度
+
+- `DEVELOPMENT_PLAN.md`：274/432（63.4%），是登记任务复选框交付率。
+- P3-19 尚未完成的主要外部验收项仍是 Windows Microsoft Office VBA 差分测试。
+
+### 下一轮扩大推进范围
+
+1. **跨项目数组 ByRef 完整链**：支持并验证声明数组作为整个数组 ByRef 参数、数组元素 lvalue ByRef、额外括号强制 ByVal 的差异；同时测试跨项目转发两层过程帧。
+2. **UDT/Variant 混合参数矩阵**：跨项目 ByVal 嵌套 UDT/Variant、ByRef UDT 字段与数组元素、同一实际参数同时绑定 ByVal/ByRef；验证身份保留与写回边界。
+3. **Optional / ParamArray 完整边界**：Optional 有默认值、Missing、显式 Empty/Null、ParamArray 0/1/N 元素与命名参数组合；错误参数绑定时目标过程体不得执行。
+4. **错误处理传播**：区分调用者 `On Error Resume Next` 与被调用项目自身处理器，验证 VBA 错误处理边界与 Go error 返回边界；错误对象 Source/Number/Description 保持稳定。
+5. **执行并发契约**：明确 EvaluationContext 的单执行实例线程安全边界。当前不能把 ProjectExecutionCoordinator 的 mutex 视为 EvaluationContext 并发安全；在设计可重入保护前先评估 Go 1.23 运行时 API 与宿主调用方式。
+6. Windows Office 差分仍未确认可用；所有 Go 语义测试必须明确标记为内部回归，不可宣称 Office 兼容通过。
+
+### 执行节奏
+
+继续按功能域大批量推进。优先完成跨项目数组参数、复合值身份、Optional/ParamArray 和错误处理的完整组合测试，不再只补单条测试。
+
