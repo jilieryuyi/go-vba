@@ -483,3 +483,6 @@
 - [ ] 扩展 VBA 文件序列化协议：当前已实现 Byte/Boolean/Integer/Long/LongLong/Single/Double/Currency/Date 固定宽度标量；String、Variant、Decimal、LongPtr、数组、UDT 的布局仍待实现。不得直接序列化 Go struct 内存布局。
 - [ ] 覆盖错误编号、短读、未分配缓冲区、UDT 固定布局、字符串长度及记录边界测试。
 - **当前边界：** AST/Parser 已覆盖 Get/Put/Seek，Lexer 文件号标记已修正；仅 Seek # 已接入执行器。Get/Put 尚不能执行，VBA 类型编码器仍待实现。
+
+- [x] `Get #` / `Put #` 支持一维、已分配、非空、同子类型数组的连续标量读写；Binary 按字节，Random 按固定记录，保留目标数组边界与元素子类型。
+- [ ] 扩展数组文件格式：多维数组、Variant 异构数组、String 数组及 SAFEARRAY/边界元数据；完成后再进入 UDT 字段布局。
