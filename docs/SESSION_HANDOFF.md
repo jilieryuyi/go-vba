@@ -77,3 +77,15 @@
 - 关键最终测试提交：`1e7a8c9ec5fcb1ced73aef9b7c2b7614eea988fa`。
 - 当前计划：242/391（61.9%）。
 - 下一步：项目内模块级 UDT 名称可见性与身份隔离；随后打通跨模块变量、参数和 Function 返回。需要先定义 Public/Private Type 在 VBA 模块/项目中的实际查找规则，避免仅靠类型名字符串匹配制造伪兼容。
+
+
+## 2026-12-01 — P3-17 模块级 UDT 注册表与可见性隔离
+
+- 已在 `moduleRuntime` 增加 `userTypes` 模块类型视图。
+- `EvaluationContext.userTypes` 现在只提交 Public/Global UDT；Private UDT 仅留在所属模块的类型视图。
+- 新增 `lookupUserType`：当前模块声明优先，项目公共类型其次。模块变量初始化、UDT 声明字段解析、字段 lvalue 类型校验已接入此解析路径。
+- 两个模块可以各自声明同名但字段结构不同的 Private Type；第三个模块不能因此解析到它们。Public Type 可在后续注册的其他模块中使用。
+- 最终代码树提交：`808a368384797967207f6309f4ef729a67241a47`。
+- CI Run `46651258654`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 当前计划统计：245/395（62.0%）。
+- 下一步：给 UDT 运行时值添加稳定声明身份，贯穿变量、嵌套字段、数组元素、ByVal/ByRef 和 Function 返回；同名不同模块的 Private UDT 必须判定为不同类型。
