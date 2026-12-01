@@ -1411,3 +1411,13 @@
 - 回归：新增 TestClassTerminateInvalidSignatureStillDisposesInstance，验证首次释放报告签名错误、第二次释放幂等成功、实例已标记释放且成员访问返回 ErrObjectDisposed。
 - 代码提交：a867d22b4099c87421a71f5aa78c85dbb234585d；测试提交：d557b609beef05c3468492005afe35c5810adc2d；gofmt 修正提交：75d07a3b5e9a31c3b3b8998759a1b537c9664fe7。
 - CI：早期测试提交和第一次格式修正提交因测试文件 gofmt 差异失败；最终格式修正后的提交 75d07a3b5e9a31c3b3b8998759a1b537c9664fe7 对应 run 46546945362，提交时正在执行，结果待最终确认。
+
+
+### P5-03 — Implements 接口视图与成员分派（2026-12-01）
+
+- [x] 对声明为接口类型的对象变量，在 Set 赋值验证后建立携带静态接口名的轻量视图；具体 Class Module 实例仍是唯一底层对象。
+- [x] 接口视图按接口契约将公开成员映射到实现类的 `_IInterface_Member` 成员；覆盖方法、Property Get/Let/Set 与索引属性赋值协议。
+- [x] 接口视图保留底层对象类型身份，并通过 Runtime ObjectIdentityProvider 让 `Is` 比较仍以具体对象为准。
+- [x] 多接口同名成员由接口变量的静态类型选择契约，不根据具体类上的成员名猜测。
+- [ ] 补齐解释器执行级接口视图测试、ByRef 接口变量与默认成员分派；宿主 COM/Type Library 接口视图仍待 Host Adapter。
+- **验证：** 本轮提交后以 GitHub Actions 的 gofmt、go test ./...、go vet ./... 结果为准。
