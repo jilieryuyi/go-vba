@@ -142,7 +142,11 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
 	if strings.HasPrefix(strings.ToLower(name), "__new_class__:") {
-		return c.newClassInstance(name[len("__new_class__:"):])
+		className := name[len("__new_class__:"):]
+		if strings.EqualFold(className, "Collection") {
+			return runtime.ObjectValue(runtime.NewCollection()), nil
+		}
+		return c.newClassInstance(className)
 	}
 	if strings.EqualFold(name, "Err") {
 		return runtime.ObjectValue(&errObject{state: c.errState}), nil
