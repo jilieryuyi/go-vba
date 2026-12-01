@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-
 )
 
 // VBAFileMode describes the access semantics requested by an Open statement.
