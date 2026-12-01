@@ -187,6 +187,24 @@ func (c *Collection) InvokeMember(name string, args []Variant) (Variant, error) 
 	}
 }
 
+// InvokeDefault exposes Item as the Collection's default member.
+func (c *Collection) InvokeDefault(arguments []Variant) (Variant, error) {
+	if len(arguments) != 1 {
+		return Variant{}, fmt.Errorf("Collection default member expects 1 argument")
+	}
+	return c.Item(arguments[0])
+}
+
+// LetDefaultWithArguments assigns an existing Collection item through Item.
+func (c *Collection) LetDefaultWithArguments(arguments []Variant, value Variant) error {
+	return c.LetMemberWithArguments("Item", arguments, value)
+}
+
+// SetDefaultWithArguments assigns an object reference through Item.
+func (c *Collection) SetDefaultWithArguments(arguments []Variant, value Variant) error {
+	return c.SetMemberWithArguments("Item", arguments, value)
+}
+
 // LetMemberWithArguments supports assignment through the default Item property.
 func (c *Collection) LetMemberWithArguments(name string, args []Variant, value Variant) error {
 	if !strings.EqualFold(name, "item") || len(args) != 1 {
