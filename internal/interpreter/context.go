@@ -136,6 +136,62 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 	return context
 }
 
+// ImportReferencedUserType installs one explicitly resolved Public UDT from a
+// referenced VBA project. Imports must be installed before local modules are
+// registered so every module receives the same immutable type view. The
+// semantic resolver remains responsible for reference alias, export and
+// visibility checks; this method preserves the target declaration identity.
+func (c *EvaluationContext) ImportReferencedUserType(resolved semantic.ResolvedType) error {
+	if c == nil || len(c.modules) != 0 {
+		return fmt.Errorf("referenced VBA UDT imports must be registered before local modules")
+	}
+	if resolved.Kind != semantic.UserDefinedType || resolved.Symbol == nil {
+		return fmt.Errorf("referenced type %q is not a user-defined type", resolved.Name)
+	}
+	symbol := resolved.Symbol
+	if symbol.Kind != semantic.UserTypeSymbol ||
+		(symbol.Access != ast.PublicAccess && symbol.Access != ast.GlobalAccess) {
+		return fmt.Errorf("referenced VBA UDT %q is not publicly exported", resolved.Name)
+	}
+	declaration, ok := symbol.Node.(*ast.UserTypeDeclaration)
+	if !ok || declaration == nil || !strings.EqualFold(declaration.Name, resolved.Name) {
+		return fmt.Errorf("referenced VBA UDT %q has no matching declaration", resolved.Name)
+	}
+	projectID := strings.TrimSpace(resolved.ProjectIdentity)
+	moduleName := strings.TrimSpace(resolved.ModuleName)
+	if projectID == "" || moduleName == "" {
+		return fmt.Errorf("referenced VBA UDT %q has incomplete project identity", resolved.Name)
+	}
+	key := normalizeIdentifier(declaration.Name)
+	if existing := c.userTypes[key]; existing != nil {
+		existingIdentity := c.userTypeIdentities[key]
+		if existingIdentity == projectID+"."+normalizeIdentifier(moduleName)+"."+key {
+			return nil
+		}
+		return fmt.Errorf("referenced VBA UDT %q conflicts with an existing declaration", declaration.Name)
+	}
+	// Validate against already imported declarations. Nested referenced UDTs
+	// must be imported first; silently resolving them by name would permit a
+	// same-name declaration from another project to capture the field.
+	staged := make(map[string]*ast.UserTypeDeclaration, len(c.userTypes)+1)
+	for name, item := range c.userTypes {
+		staged[name] = item
+	}
+	staged[key] = declaration
+	if err := validateUDTDeclarations(staged, c.classes); err != nil {
+		return fmt.Errorf("referenced VBA UDT %s.%s: %w", moduleName, declaration.Name, err)
+	}
+	if c.userTypes == nil {
+		c.userTypes = make(map[string]*ast.UserTypeDeclaration)
+	}
+	if c.userTypeIdentities == nil {
+		c.userTypeIdentities = make(map[string]string)
+	}
+	c.userTypes[key] = declaration
+	c.userTypeIdentities[key] = projectID+"."+normalizeIdentifier(moduleName)+"."+key
+	return nil
+}
+
 // RegisterVBAUDTLayout installs an explicit byte layout for a declared UDT.
 // Offsets and padding must come from the host/target VBA compatibility profile;
 // this method deliberately does not infer them from Go or declaration order.
