@@ -47,6 +47,7 @@ type vbaOpenFile struct {
 	path   string
 	mode   VBAFileMode
 	access VBAFileAccess
+	recordLen int64
 	stream VBAFileStream
 }
 
