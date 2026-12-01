@@ -190,3 +190,68 @@ func TestDeclaredUDTFieldRejectsWrongNestedUDTType(t *testing.T) {
 		t.Fatal("expected assigning a different UDT type to fail")
 	}
 }
+
+
+func TestRegisterModuleInitializesAndExecutesFixedArrayUDTFields(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTArrayFields",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Grid", Fields: []*ast.VariableDeclarator{
+				{
+					Name: "Values", Type: udtType("Long"), IsArray: true,
+					Dimensions: []*ast.ArrayBound{{
+						Lower: parseExpressionForContext("2"),
+						Upper: parseExpressionForContext("4"),
+					}},
+				},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "grid", Type: udtType("Grid")}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register UDT with fixed array field: %v", err)
+	}
+	if err := ctx.ExecuteModule("UDTArrayFields", parseStatementsForContext("grid.Values(2) = 17: grid.Values(4) = 29")); err != nil {
+		t.Fatalf("assign UDT array elements: %v", err)
+	}
+	value, err := ctx.modules["udtarrayfields"].variables.Get("grid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	values, err := value.Field("Values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := values.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 2, Upper: 4}) {
+		t.Fatalf("array bounds = %#v, want [2 To 4]", bounds)
+	}
+	for index, want := range map[int64]int64{2: 17, 3: 0, 4: 29} {
+		got, err := values.ArrayAt([]int64{index})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if number, _ := got.Int64(); number != want {
+			t.Errorf("Values(%d) = %d, want %d", index, number, want)
+		}
+	}
+}
+
+func TestRegisterModuleRejectsDynamicUDTArrayFields(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "DynamicUDTArray", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{{
+			Name: "Values", Type: udtType("Long"), IsArray: true,
+		}}}},
+	}}
+	if err := ctx.RegisterModule(module); err == nil {
+		t.Fatal("expected UDT array without fixed bounds to be rejected")
+	}
+	if _, exists := ctx.userTypes["record"]; exists {
+		t.Fatal("failed registration leaked UDT definition")
+	}
+}
