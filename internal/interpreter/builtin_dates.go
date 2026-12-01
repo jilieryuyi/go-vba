@@ -186,6 +186,9 @@ func builtinDateSerial(arguments []runtime.Variant) (runtime.Variant, error) {
 	if year < 100 || year > 9999 {
 		return runtime.Variant{}, fmt.Errorf("DateSerial: year out of range")
 	}
+	if month < -32768 || month > 32767 || day < -32768 || day > 32767 {
+		return runtime.Variant{}, fmt.Errorf("DateSerial: month or day component out of range")
+	}
 	// time.Date deliberately normalizes out-of-range month/day components,
 	// matching DateSerial's calendar rollover behavior.
 	result := time.Date(int(year), time.Month(month), int(day), 0, 0, 0, 0, time.Local)
