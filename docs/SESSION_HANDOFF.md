@@ -349,3 +349,28 @@
 3. 实现并测试 A->B->A 源码嵌套调用，覆盖同名模块/过程冲突、Private/Option Private 可见性、共享调用深度和错误帧。
 4. 审查 `invokeProcedureDeclaration` 的 defer 恢复边界，确保错误/panic 不遗留 currentModule、Variables、Options、Static、错误处理器和调用栈状态。
 5. 完成后再更新 P3-19 剩余任务与进度；Windows Office 差分作为单独兼容性验收，不得由 Go 单测替代。
+
+
+## 2026-12-02 — 源码级跨项目 Public UDT 调用链
+
+### 本轮交付
+- 新增 `TestSourceLevelProjectQualifiedCallsPreserveForeignUDTIdentity`。
+- 构造 Library 项目（GUID 固定）并导出 `Types.Record`；`Api.Increment` 接收 ByRef Record，`Api.CopyRecord` 接收 ByVal Record 并返回 Record。
+- Consumer 使用 ProjectReferenceResolver + `ImportReferencedUserTypeGraphFromResolver` 导入 Public UDT 声明，在模块注册前建立正确类型视图；注册 `Lib` alias 后通过真实源码 `Lib.Api.Increment(source)` 和 `Lib.Api.CopyRecord(source)` 执行。
+- 验证 ByRef 字段修改写回 Consumer 变量；ByVal Function 返回的类型 identity 仍为 Library 的 ProjectIdentity + Types + Record；对返回副本修改不影响源变量。
+- 代码提交：`fb964e0e4070cb0c5863a1374516f95286abe03f`；格式修正：`05397df33c815495616794812eb4073fa606b920`。
+- 最终 CI Run `46736559509`（Go 1.23）Check formatting、`go test ./...`、`go vet ./...` 全部 success。
+- DEVELOPMENT_PLAN 进度更新为 265/423（62.6%），只表示显式任务复选框交付率。
+
+### 尚未完成
+- 跨项目命名参数、Optional Missing、ParamArray 的端到端组合调用。
+- 源码级 A->B->A 嵌套调用与同名模块/过程隔离。
+- 跨项目异常传播、共享错误帧完整性，以及 error/panic 后 currentModule、Variables、Options、Static、错误处理状态的恢复。
+- Windows Office VBA 差分验证。
+
+### 下一轮优先级
+1. 优先增加一个跨项目调用参数绑定集成组：命名参数重排、Optional Missing、ParamArray 尾参打包；至少覆盖 ByRef lvalue 与 ByVal clone 不回退。
+2. 构建 A->B->A 三项目/双项目环形引用源码测试，验证每个目标上下文执行、相同过程名不串线、共享深度限制能中止无限递归并完整 unwind。
+3. 在测试中主动触发目标过程运行时错误，再执行后续正常过程，验证错误帧与各上下文模块/过程状态没有泄漏。
+4. 检查 `invokeProcedureDeclaration` 的恢复边界；如需修复，使用 defer 并补充 panic/error 双路径测试。
+5. 更新任务统计时重新计算 DEVELOPMENT_PLAN 复选框；不要将计划交付率表述成 Office 兼容率。
