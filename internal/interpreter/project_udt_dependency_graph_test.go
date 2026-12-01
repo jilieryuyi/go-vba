@@ -166,7 +166,6 @@ func TestImportReferencedUserTypeGraphIsAtomicWhenLaterDependencyFails(t *testin
 	}
 }
 
-
 func TestImportReferencedUserTypeGraphTraversesDeclaringProjectsReferences(t *testing.T) {
 	leafProject, err := project.New("LeafProject")
 	if err != nil {
