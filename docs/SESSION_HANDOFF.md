@@ -284,7 +284,7 @@
 ### 最终验收
 - 最终代码/测试 HEAD：`801c4b937ef8d3f218429548662f4509d12e67f5`
 - CI Run `46673619710`：Check formatting、`go test ./...`、`go vet ./...` 全部 success。
-- 计划复选框进度：258/415（62.2%）。这是新增一条已完成桥接里程碑及两项后续待办后的登记任务完成率，不是 VBA/Office 兼容率。
+- 计划复选框进度：259/416（62.3%）。这是新增一条已完成桥接里程碑及两项后续待办后的登记任务完成率，不是 VBA/Office 兼容率。
 
 ### 明确边界
 - 已有能力是 Host/Loader 显式调用 API，不是源码级 `ProjectName.ModuleName.ProcedureName` 自动解析与路由。
@@ -293,8 +293,7 @@
 - 不要把当前桥接 API 描述为完整跨项目 VBA 执行链已完成。
 
 ### 下一轮优先级
-1. 先修正并补测 Option Private Module 的外部调用拒绝。
-2. 为多项目上下文建立共享调用协调器：统一 call depth、循环/递归保护、错误帧链和 panic/error 恢复，确保嵌套 A->B->A 正常恢复。
-3. 接入源码级项目限定过程调用解析；通过 project alias resolver 找到目标 EvaluationContext，再调用其 Public procedure，保留 ByRef cell 和 UDT identity。
-4. 完成 Public/Private/Option Private、UDT ByVal/ByRef/Function 返回、多项目同名模块/过程冲突与错误传播端到端测试。
-5. 更新计划和状态后再考虑勾选源码级跨项目调用任务。
+1. 为多项目上下文建立共享调用协调器：统一 call depth、循环/递归保护、错误帧链和 panic/error 恢复，确保嵌套 A->B->A 正常恢复。
+2. 接入源码级项目限定过程调用解析；通过 project alias resolver 找到目标 EvaluationContext，再调用其 Public procedure，保留 ByRef cell 和 UDT identity。
+3. 完成 Public/Private/Option Private、UDT ByVal/ByRef/Function 返回、多项目同名模块/过程冲突与错误传播端到端测试。
+4. 更新计划和状态后再考虑勾选源码级跨项目调用任务。
