@@ -720,7 +720,17 @@
 ### P3-12 / P6-15 — VBA 数组 ByRef 与 Variant ByVal 隔离
 
 - [x] 按 VBA 规则拒绝声明数组直接传给 ByVal 数组参数；支持 Variant 参数承载数组并通过值复制隔离。
-- [ ] 验证 Variant 数组 ByVal 的多维数组、嵌套 UDT 元素和数组重分配边界。
+- [x] 验证 Variant 数组 ByVal 的多维数组元素修改与 ReDim Preserve 重分配隔离（Go 1.23 CI Run 46642650854）。
+- [ ] 验证 Variant 数组 ByVal 的嵌套 UDT 元素、对象引用和失败路径的复制边界。
 - [x] 验证嵌套 UDT 动态数组字段作为整个 ByRef 数组实参，包含 ReDim 后传递及过程间转发。
 - [x] 实现/验证在 ByRef 数组参数调用点使用括号强制按值传递的 VBA 行为。
 - [ ] 对照 Windows Office VBA 验证错误类别、参数传递和数组副本语义。
+
+
+### P3-12 / P4-01 — Call 调用与 ByRef 参数转发回归（2026-12-01）
+
+- [x] 覆盖显式 `Call` 形式下的额外括号强制 ByVal：`Call Increment((number))` 不回写调用方；`Call Increment(number)` 保持普通 ByRef 写回。
+- [x] 覆盖 ByRef 数组形参经过两层过程帧转发后仍绑定原数组存储，最终元素修改可由调用方观察。
+- **测试提交：** `ab6340b4f99d9900bcb69dfc342420eca6f2d323`。
+- **CI：** Run `46642650854`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **兼容性边界：** 当前是解释器内部回归验证；Call 命名参数、对象/UDT 括号传递及 Windows Office VBA 差分仍待补充。
