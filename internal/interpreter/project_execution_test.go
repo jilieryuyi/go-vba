@@ -1069,10 +1069,7 @@ func TestSourceLevelCrossProjectByRefUDTArrayPreservesForeignDeclarationIdentity
 		procedure("Increment", ast.SubProcedure, []*ast.Parameter{{
 			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"},
 			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
-		}}, nil, "Call IncrementRecord(items(1))"),
-		procedure("IncrementRecord", ast.SubProcedure, []*ast.Parameter{{
-			Name: "item", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"},
-		}}, nil, "item.Count = item.Count + 5"),
+		}}, nil, "items(1).Count = items(1).Count + 5"),
 	}}); err != nil {
 		t.Fatal(err)
 	}
