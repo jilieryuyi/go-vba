@@ -299,7 +299,6 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 	}, nil
 }
 
-
 // convertUDTFieldValue applies the declared field type when the receiver has
 // a registered Type declaration. Host-constructed UDT values without schema
 // metadata retain their permissive field behavior.
