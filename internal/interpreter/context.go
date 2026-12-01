@@ -192,6 +192,26 @@ func (c *EvaluationContext) ImportReferencedUserType(resolved semantic.ResolvedT
 	return nil
 }
 
+// ImportReferencedUserTypeFromResolver resolves an explicitly qualified
+// reference and imports its exported UDT declaration without requiring callers
+// to construct semantic metadata themselves.
+func (c *EvaluationContext) ImportReferencedUserTypeFromResolver(
+	resolver *semantic.ProjectReferenceResolver,
+	alias, moduleName, typeName string,
+) error {
+	if resolver == nil {
+		return fmt.Errorf("referenced VBA project resolver is nil")
+	}
+	resolved, err := resolver.ResolveQualifiedType(alias, moduleName, typeName)
+	if err != nil {
+		return fmt.Errorf("resolve referenced VBA UDT %s.%s.%s: %w", alias, moduleName, typeName, err)
+	}
+	if err := c.ImportReferencedUserType(resolved); err != nil {
+		return fmt.Errorf("import referenced VBA UDT %s.%s.%s: %w", alias, moduleName, typeName, err)
+	}
+	return nil
+}
+
 // RegisterVBAUDTLayout installs an explicit byte layout for a declared UDT.
 // Offsets and padding must come from the host/target VBA compatibility profile;
 // this method deliberately does not infer them from Go or declaration order.
