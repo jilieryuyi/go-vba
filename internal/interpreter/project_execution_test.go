@@ -681,4 +681,3 @@ func TestCoordinatorRebindingValidatesWholeReferenceGraphBeforeMutation(t *testi
 		t.Fatal("child coordinator changed despite graph validation failure")
 	}
 }
-
