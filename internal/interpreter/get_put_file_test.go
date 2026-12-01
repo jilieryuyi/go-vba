@@ -298,7 +298,6 @@ func TestVBAFileStringCodecRejectsNonASCIIAndOversize(t *testing.T) {
 	}
 }
 
-
 func TestRandomGetPutDeclaredVariantNumericFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["variant.dat"] = &memoryVBAStream{}
