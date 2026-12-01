@@ -2060,5 +2060,16 @@
 - [x] 增加嵌套 UDT 字段链 `invoice.Item.Values` 作为整个 ByRef 数组实参的端到端测试，过程内修改能写回字段数组。
 - **实现提交：** `52b51b872547bf1e3f910aeb089dfd1b307b17ca`（Variant 声明元数据）、`7f5fe2b00f0123d5c28334bcc8993dda83cd8dd4`（拒绝 ByVal 数组参数）。
 - **测试提交：** `023232006a39ff12bb78aee2ad9334b3c8874707`、`c7d37639b7e8ab2bb4cac51f5313a867a2377b6d`、`7b0aa5a8c23ce13cb09e86e32705d82cfdd20677`；格式修正提交 `f54c92515d5d82f047f1874bad58fd801a395ef6` 与 `770975bac2dde6fff659bc86e58ccf26238bfde6`。
-- **CI：** 最终代码树对应 Run `46639026220` 正在运行；早期测试提交的 CI 因新增测试文件末尾多余空行而在 gofmt 阶段失败，已修正格式，不能把早期失败记录标为通过。
+- **CI：** 最终代码树提交 `504786732804b2fd1c5428cd5a62946b304519f4` 对应 Run `46639150169` 已通过，Go 1.23 的 gofmt、`go test ./...`、`go vet ./...` 全部成功。早期提交曾因多余空行在 gofmt 阶段失败，修正后以最终 Run 为验收依据。
 - **下一步边界：** 调用点括号强制 ByVal、Variant 数组复制边界（包括多维/嵌套 UDT）、ReDim 局部副本、错误路径，以及 Windows Office VBA 差分仍需继续。
+
+
+### P3-12 / P6-15 — 数组 ByRef / Variant ByVal 与嵌套字段验收（CI 通过）
+
+- [x] ByVal Variant 参数保留 Variant 声明元数据；Variant 持有数组时，按值传递使用独立副本，过程内修改数组元素不会写回调用方。
+- [x] 按 VBA 规则拒绝将整个声明数组直接传入 ByVal 数组形态参数；数组整体 ByRef 仍保持引用写回。
+- [x] 嵌套 UDT 动态数组字段（`invoice.Item.Values`）可作为整个 ByRef 数组实参，过程内元素修改逐层写回 UDT 字段。
+- **最终代码树提交：** `504786732804b2fd1c5428cd5a62946b304519f4`。
+- **CI：** Run `46639150169`，Go 1.23 格式检查、`go test ./...`、`go vet ./...` 全部通过。
+- **文档规则：** `DEVELOPMENT_RULES.md` 已补充 VBA 数组 ByRef / Variant ByVal 的规则，避免混淆 VB.NET 等方言。
+- **待办：** 调用点括号强制 ByVal、Variant 数组多维/嵌套 UDT 深层副本边界、ReDim 局部副本行为和 Windows Office VBA 差分。
