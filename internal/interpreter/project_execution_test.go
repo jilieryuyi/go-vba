@@ -849,4 +849,3 @@ func TestSourceLevelCrossProjectParenthesizedArrayByRefIsRejected(t *testing.T) 
 		t.Fatalf("payload kind after rejected call = %s, want Array", payload.Kind())
 	}
 }
-
