@@ -1534,3 +1534,110 @@ func TestSourceLevelCrossProjectByRefUDTArrayRejectsSameNamedForeignDeclaration(
 		t.Fatalf("caller Record.Count = %d, want 7 after rejected binding", got)
 	}
 }
+
+func TestSourceLevelCrossProjectByRefNestedUDTFieldAndArrayWriteBack(t *testing.T) {
+	library, err := project.New("NestedUDTLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{NESTED-UDT-LIBRARY}"
+	types := &ast.Module{Name: "Types", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "LineItem", Fields: []*ast.VariableDeclarator{
+			{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "Values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+		}},
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Invoice", Fields: []*ast.VariableDeclarator{
+			udtField("Item", "LineItem"),
+		}},
+	}}
+	if _, err := library.AddModule(types, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.SetProjectIdentity(library.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(types); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{{
+			Name: "item", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "LineItem"},
+		}}, nil, "item.Count = item.Count + 4
+item.Values(2) = item.Values(2) + 8"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("NestedUDTConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{NESTED-UDT-CONSUMER}"
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ImportReferencedUserTypeGraphFromResolver(resolver, "Lib", "Types", "Invoice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "invoice", Type: &ast.TypeReference{Name: "Invoice"},
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"invoice.Item.Count = 3
+ReDim invoice.Item.Values(1 To 3)
+invoice.Item.Values(2) = 10
+Call Lib.Api.Mutate(invoice.Item)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("pass nested UDT field ByRef across project: %v", err)
+	}
+	invoice, err := caller.modules["client"].variables.Get("invoice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, err := invoice.Field("Item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := item.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := count.Int64(); got != 7 {
+		t.Fatalf("invoice.Item.Count = %d, want 7", got)
+	}
+	values, err := item.Field("Values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := values.ArrayAt([]int64{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 18 {
+		t.Fatalf("invoice.Item.Values(2) = %d, want 18", got)
+	}
+	identity, err := item.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := library.Identity() + ".types.lineitem"; identity != want {
+		t.Fatalf("nested UDT identity = %q, want %q", identity, want)
+	}
+}
+
