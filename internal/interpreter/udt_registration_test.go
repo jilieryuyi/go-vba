@@ -191,7 +191,6 @@ func TestDeclaredUDTFieldRejectsWrongNestedUDTType(t *testing.T) {
 	}
 }
 
-
 func TestRegisterModuleInitializesAndExecutesFixedArrayUDTFields(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
