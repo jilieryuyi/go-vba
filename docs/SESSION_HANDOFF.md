@@ -609,3 +609,13 @@
 - 当前计划复选框统计：288/446（64.6%）；这是任务登记交付率，不是 Microsoft Office VBA 兼容率。
 - 下一轮优先增加同一深层 lvalue 的拒绝路径：未分配数组元素、越界数组元素、类型不匹配实参；验证调用方数据、callee 入口计数、Static-local 与 call frame 状态不受影响。之后继续 Optional/Missing/Empty/Null/ParamArray 跨项目组合。
 - Windows Microsoft Office VBA 差分验证仍未执行。
+
+## 2026-12-02 — 深层 UDT 数组元素 ByRef 失败路径（最新交接）
+
+- 最新代码提交：bce4853d25977be13955836a15abde2f7654a2c4。
+- Go 1.23 CI Run 46773952355：Check formatting、go test ./...、go vet ./... 全部通过。
+- 扩展 TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack，验证三层 UDT 深层数组元素的越界、未分配及类型不匹配 ByRef 绑定失败。
+- 失败调用均不进入目标过程：Long 修改过程入口计数保持 1，String 过程入口计数保持 0；caller 的 callDepth、executeDepth、callStack 恢复。
+- 当前计划复选框统计：**292/450（64.9%）**；仅为开发计划交付率，不是 Office VBA 兼容率。
+- 下一轮：补齐 Static-local map 的失败绑定前后快照；然后进入跨项目 Optional/Missing/Empty/Null/ParamArray 参数组合，优先按完整调用链测试位置参数、命名参数、缺省值与 ByRef 写回的相互作用。
+- Windows Microsoft Office VBA 差分验证尚未执行。
