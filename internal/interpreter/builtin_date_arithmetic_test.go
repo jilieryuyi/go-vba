@@ -160,8 +160,9 @@ func TestVBADateAddRoundsFractionalIntervals(t *testing.T) {
 			t.Fatalf("DateAdd(%v): %v", test.number, err)
 		}
 		date, _ := got.Time()
-		if date.Day() != 1+test.want {
-			t.Errorf("DateAdd(%v) day = %d, want %d", test.number, date.Day(), 1+test.want)
+		want := time.Date(2024, time.January, 1+test.want, 0, 0, 0, 0, time.UTC)
+		if date.Year() != want.Year() || date.Month() != want.Month() || date.Day() != want.Day() {
+			t.Errorf("DateAdd(%v) = %v, want %v", test.number, date, want)
 		}
 	}
 }
