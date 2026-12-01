@@ -123,3 +123,13 @@
 - **文档提交：** P3-18 完成计划 `73eb44efe3aebcb12e53857f0542ad74eeaa9ce3`；状态 `84482e40ee4e163e103402659b57124e70c355c1`；Host 兼容规则 `b6ff1aa1d5f44f64abe9d3fe4268b6392b4ab6e1`。
 - **进度：** 251/404（62.1%），按 DEVELOPMENT_PLAN.md 显式复选框计算，仅表示任务交付率。
 - **下一工作包 P3-19：** 当前身份仅在单一 EvaluationContext 内按模块唯一。需要将 Project ID 纳入 identity，接通 ProjectReferenceResolver 的限定 Public UDT 解析与 Interpreter 跨 Project 实例化、参数、返回值路径，并验证跨项目 Private 可见性及同名冲突。
+
+## 2026-12-01 — P3-19 Project 身份与语义元数据基础
+
+- `project.Project` 新增 `GUID` 与 `Identity()`；GUID 优先、项目名回退。GUID 缺失时若同名项目可能并存，加载器必须补充稳定 GUID。
+- `EvaluationContext.SetProjectIdentity` 设置项目命名空间，必须早于 RegisterModule；设置后不可变。UDT identity 现在为 ProjectIdentity + ModuleName + TypeName。
+- Semantic `Symbol`、`ProjectScopes`、`ProjectExportView`、`ResolvedType` 保留 ProjectIdentity。`ResolveQualifiedType(alias,module,type)` 可返回原始目标项目 identity 和声明模块名。
+- 最终代码 CI Run `46658994947`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全通过。
+- 主要提交：Project 模型 `bbe3b699adc809abb36cae1cb2112fa9d57c0427`；Runtime context 项目身份 `35cbe744501c3d81d7a33330d7fddad80fc7d8c4`；语义类型身份 `8891ffc786c28bf21d70cb1a717331883941d242`、`6d4ea6f673bd3711592dc9d73fcf58c184f01f55`、`4c0fd961cadcf3eec1ddf74a201d406a6fd29e7e`、`712ba5e0ee6e905653086561112589896d11ce68`；测试 `1fb6fbd1e1b4c916916f961b3793a731bc1dafbd`、`b3951918fb0701c8f365023ba49f134f3ef1fe01`。
+- 当前进度 252/404（62.4%）；P3-19 第一项已完成，跨 Project UDT 的 Interpreter 实例化/ByVal/ByRef/Function 返回和可见性测试未完成。
+- 下一步完整功能链：使用 ProjectReferenceResolver 解析出的 ResolvedType.ProjectIdentity/ModuleName，在消费项目运行时建立只读导入的 Public UDT 类型视图；初始化外部 Public UDT 值时保留声明项目身份；验证跨项目 Public 参数和返回值可传递、Private 类型不可导入，以及同名项目/模块/类型不冲突。
