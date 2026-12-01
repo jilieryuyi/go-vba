@@ -1766,3 +1766,14 @@
 - [x] 修正 descriptor 编码边界：写入前同时验证 lower/upper bound 均可表示为 VBA Long，再计算维度长度，避免对越界 Go int64 bounds 进行不安全的差值运算。
 - **当前边界：** 本次仅开放 Random 动态 String 数组；Binary 动态 String 数组仍需在已知每个目标元素长度的前提下设计读取语义，暂不宣称支持。ANSI 编码仍限制 ASCII；Variant 元素数组、UDT/对象数组仍未支持。
 - **验证：** 本次代码提交 `3015f039`，测试提交 `e0b8f105`；GitHub Actions run `46604340533` 正在执行，完成后再记录最终验收结果。
+
+
+### 2026-12-01 — P6-14 补充：Random 动态 Variant() 数组
+
+- 已完成动态 Variant() 数组元素序列化：每个元素携带独立的 VarType descriptor，后接相应 Random payload，不再错误要求数组元素同一运行时子类型。
+- 已覆盖 Long、String、Null、Empty、Error 异构元素的编码/解码及数组 bounds 恢复；Decimal 和其他已支持标量复用既有 codec。
+- 对象等不支持子类型继续明确拒绝，未使用 Go struct 或 Host 对象内存布局。
+- 新增异构数组往返测试及对象元素拒绝测试。
+- **代码提交：** `4a264fa8`；**测试提交：** `0db6715c`；**计划文档：** `5b6d0f31`。
+- **验证状态：** GitHub Actions run `46604717827`（测试提交）待完成；在 run 成功前不标记本轮 CI 验收通过。
+- **下一步：** 扩展 Binary 动态 Variant 数组的读取边界设计；随后推进 UDT 字段布局（字段顺序、固定宽度、字符串与嵌套类型约束）及 Windows Office 字节级差分。
