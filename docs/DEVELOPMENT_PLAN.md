@@ -544,3 +544,6 @@
 - [ ] 增加固定长度 String、嵌套 UDT、数组字段描述器；每一类字段必须先明确 VBA/Office 字节布局和宿主代码页策略。
 - [ ] 在 Windows Office VBA 环境对照 Type ... End Type + Put/Get 的实际字节，确定字段对齐、填充及平台差异；未差分前不自动推导偏移。
 - **当前限制：** 目前是显式 offset 的固定宽度标量子集，不是完整 VBA UDT ABI 实现，也尚未接入语言层声明和 Get/Put。
+
+
+- CI 记录：UDT 测试格式问题已在 `a0f55202` 修复；对应 run `46605886667` 待验收。此前 Random Variant() 解码 Empty 元素前置校验也已在 `bce02c01` 修复。
