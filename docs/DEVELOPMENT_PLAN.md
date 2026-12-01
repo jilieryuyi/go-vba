@@ -715,3 +715,12 @@
 - [x] 对数组参数与标量参数进行形态校验，并对 Long 等基础元素类型及 UDT 元素类型执行约束。
 - [ ] 覆盖 UDT 数组同类型/异类型绑定、数组字段作为实参、ByVal 数组副本及错误路径。
 - [ ] 对照 Windows Office VBA 验证数组参数的边界、维数和 ByRef/ByVal 语义。
+
+
+### P3-12 / P6-15 — VBA 数组 ByRef 与 Variant ByVal 隔离
+
+- [ ] 按 VBA 规则拒绝声明数组直接传给 ByVal 数组参数；支持 Variant 参数承载数组并通过值复制隔离。
+- [ ] 验证 Variant 数组 ByVal 的多维数组、嵌套 UDT 元素和数组重分配边界。
+- [ ] 验证嵌套 UDT 动态数组字段作为整个 ByRef 数组实参，包含 ReDim 后传递及过程间转发。
+- [ ] 实现/验证在 ByRef 数组参数调用点使用括号强制按值传递的 VBA 行为。
+- [ ] 对照 Windows Office VBA 验证错误类别、参数传递和数组副本语义。
