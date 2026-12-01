@@ -102,7 +102,6 @@ func TestForEachRejectsNonArrayCollection(t *testing.T) {
 	}
 }
 
-
 type testForEachCollection struct {
 	values []runtime.Variant
 	err    error
