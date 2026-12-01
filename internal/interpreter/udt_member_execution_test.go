@@ -229,6 +229,14 @@ func TestNestedUDTDynamicArrayFieldLifecycle(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register nested UDT declarations: %v", err)
 	}
+	lineItem := runtime.UserDefinedValue("LineItem", map[string]runtime.Variant{
+		"Values": runtime.UnallocatedArrayWithDefault(runtime.Long(0)),
+	})
+	if err := ctx.DeclareVariable("invoice", runtime.UserDefinedValue("Invoice", map[string]runtime.Variant{
+		"Item": lineItem,
+	})); err != nil {
+		t.Fatalf("declare invoice UDT value: %v", err)
+	}
 
 	initial, err := ctx.Evaluate(parseExpressionForContext("invoice.Item.Values"))
 	if err != nil {
@@ -321,6 +329,14 @@ func TestNestedUDTDynamicMultidimensionalArrayPreserveLifecycle(t *testing.T) {
 	}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register nested UDT declarations: %v", err)
+	}
+	grid := runtime.UserDefinedValue("Grid", map[string]runtime.Variant{
+		"Cells": runtime.UnallocatedArrayWithDefault(runtime.Long(0)),
+	})
+	if err := ctx.DeclareVariable("doc", runtime.UserDefinedValue("Document", map[string]runtime.Variant{
+		"Grid": grid,
+	})); err != nil {
+		t.Fatalf("declare document UDT value: %v", err)
 	}
 
 	source := `
