@@ -681,3 +681,87 @@ func TestCoordinatorRebindingValidatesWholeReferenceGraphBeforeMutation(t *testi
 		t.Fatal("child coordinator changed despite graph validation failure")
 	}
 }
+
+func TestCrossProjectErrorFrameSnapshotPreservesNestedCallOrder(t *testing.T) {
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var captured []runtime.ErrorFrame
+	if err := target.RegisterBuiltinFunction("CaptureFramesAndFail", func([]runtime.Variant) (runtime.Variant, error) {
+		captured = caller.projectExecution.snapshot()
+		return runtime.Variant{}, errors.New("injected target failure")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Fail", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Fail = CaptureFramesAndFail()"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Run", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Run = lIb.aPi.Fail()"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := caller.Evaluate(parseExpressionForContext("Run()"))
+	if err == nil {
+		t.Fatal("expected injected target failure")
+	}
+	if len(captured) != 2 {
+		t.Fatalf("captured %d error frames, want caller and target frames: %+v", len(captured), captured)
+	}
+	if captured[0].Module != "Client" || captured[0].Procedure != "Run" {
+		t.Errorf("outer error frame = %s.%s, want Client.Run", captured[0].Module, captured[0].Procedure)
+	}
+	if captured[1].Module != "Api" || captured[1].Procedure != "Fail" {
+		t.Errorf("inner error frame = %s.%s, want Api.Fail", captured[1].Module, captured[1].Procedure)
+	}
+	if got := caller.projectExecution.depth(); got != 0 {
+		t.Errorf("coordinator depth after propagated error = %d, want 0", got)
+	}
+	if frames := caller.projectExecution.snapshot(); len(frames) != 0 {
+		t.Errorf("coordinator retained %d frames after propagated error", len(frames))
+	}
+}
+
+func TestCrossProjectByValVariantArrayIsIsolatedFromCaller(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+			{Name: "items", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, nil, "items(0) = items(0) + 10"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			{Name: "payload", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}},
+		procedure("Run", ast.SubProcedure, nil, nil, "Lib.Api.Mutate(payload)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("payload = Array(1, 2)
+Run()")); err != nil {
+		t.Fatalf("execute cross-project ByVal Variant array call: %v", err)
+	}
+	value, err := caller.modules["client"].variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := value.Index(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := first.Int64(); got != 1 {
+		t.Fatalf("caller payload(0) = %d, want 1 after callee ByVal mutation", got)
+	}
+}
+
