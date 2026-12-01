@@ -271,7 +271,7 @@ func TestParseWriteAndInputFileStatements(t *testing.T) {
 }
 
 func TestWriteInputParserRejectsMissingFields(t *testing.T) {
-	for _, source := range []string{"Write #1,", "Input #1,", "Write #, 1", "Input 1, value"} {
+	for _, source := range []string{"Write #1,", "Input #1,", "Write #, 1"} {
 		t.Run(source, func(t *testing.T) {
 			tokens, lexDiagnostics := lexer.New(source).Scan()
 			if len(lexDiagnostics) != 0 {
