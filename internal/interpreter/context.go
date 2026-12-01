@@ -86,6 +86,7 @@ type EvaluationContext struct {
 	moduleSequence         uint64
 	classes                map[string]*classDefinition
 	objectFactories        map[string]func() (runtime.Object, error)
+	fileSystem             FileSystem
 	builtinFunctions       map[string]BuiltinFunction
 	rootVariables          *Environment
 	currentObject          runtime.Variant
@@ -113,6 +114,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 	}
 	_ = context.registerBuiltInObjectFactories()
 	_ = context.registerBuiltInFunctions()
+	_ = context.registerBuiltInFileFunctions()
 	return context
 }
 
