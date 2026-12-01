@@ -109,3 +109,17 @@
 - 当前开发计划：246/401（61.3%）；本轮增加一个尚未完成的任务项，未提前勾选。
 - **尚未打通：** 模块声明身份生成；Public/Private UDT 身份归属；模块变量默认值/嵌套字段/数组元素身份传播；ByVal/ByRef 参数和 Function 返回值校验。
 - **下一步：** 在 `RegisterModule` 的 staging `moduleRuntime` 中构建声明身份表，确保 Public UDT 解析回指声明模块、Private UDT 使用本模块身份；随后将身份传入默认值/UDT layout 初始化及 lvalue 字段 schema，再把 identity 元数据接入模块变量声明和过程参数绑定。
+
+
+## 2026-12-01 — P3-18 UDT 稳定声明身份功能链完成
+
+- **身份生成：** RegisterModule 在 staging 模块类型作用域中为 UDT 生成稳定 identity。Private 使用所属模块身份；Public/Global 使用声明模块身份，后续模块引用时继承该 identity。
+- **身份传播：** UDT 默认值递归创建带身份 Variant；身份覆盖嵌套 UDT 字段、固定/动态数组的元素默认值与实际元素、ByVal 副本。UDT 字段和数组元素代理 lvalue 保存声明身份约束。
+- **类型约束：** Environment 变量单元增加声明身份；变量赋值、UDT 字段赋值、数组元素赋值以及 ByVal/ByRef 形参和 Function 返回值使用声明身份，而不只比较 UDT 名称。过程绑定前切换到 callee module 的类型作用域，避免 caller/callee 的同名 Private Type 混淆。
+- **Host 兼容：** 无身份 Host UDT 只在唯一声明名和明确 Host 兼容入口下允许；多模块同名声明时拒绝猜测。源码声明的强类型变量仍要求身份。
+- **测试：** 同名同结构 Private UDT 的 ByVal/ByRef 跨模块拒绝；同名异结构 Private UDT 的 Function 返回赋值拒绝；Public UDT 的 ByRef/ByVal 跨模块接受；Host identityless UDT 的旧兼容路径保留。
+- **最终 CI：** Run `46656951577`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过；Run `46656845402` 的扩展测试也全部通过。
+- **主要测试提交：** `91bd29b1a54ea3443a9a3a092a81a5301947c2b8`、`c36792a6ded65fa435f9f3058e3f6c6a658bbba8`。
+- **文档提交：** P3-18 完成计划 `73eb44efe3aebcb12e53857f0542ad74eeaa9ce3`；状态 `84482e40ee4e163e103402659b57124e70c355c1`；Host 兼容规则 `b6ff1aa1d5f44f64abe9d3fe4268b6392b4ab6e1`。
+- **进度：** 251/404（62.1%），按 DEVELOPMENT_PLAN.md 显式复选框计算，仅表示任务交付率。
+- **下一工作包 P3-19：** 当前身份仅在单一 EvaluationContext 内按模块唯一。需要将 Project ID 纳入 identity，接通 ProjectReferenceResolver 的限定 Public UDT 解析与 Interpreter 跨 Project 实例化、参数、返回值路径，并验证跨项目 Private 可见性及同名冲突。
