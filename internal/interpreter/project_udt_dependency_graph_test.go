@@ -138,7 +138,7 @@ func TestImportReferencedUserTypeGraphIsAtomicWhenLaterDependencyFails(t *testin
 				},
 			},
 			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Visible"},
-		}, 
+		},
 	}, "Types.bas")
 	if err != nil {
 		t.Fatal(err)
