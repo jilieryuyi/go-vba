@@ -716,3 +716,41 @@ func TestProcedureArgumentFailuresMapToVBAErrorNumbers(t *testing.T) {
 		})
 	}
 }
+
+func TestObjectParameterAndReturnTypesAreEnforced(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"ParameterExpected", "ParameterOther"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("ReplaceTyped", ast.SubProcedure,
+			[]*ast.Parameter{{Name: "node", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "ParameterExpected"}}},
+			nil, "Set node = New ParameterOther"),
+		procedure("TakeTyped", ast.SubProcedure,
+			[]*ast.Parameter{{Name: "node", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "ParameterExpected"}}},
+			nil, ""),
+		procedure("WrongTypedResult", ast.FunctionProcedure, nil,
+			&ast.TypeReference{Name: "ParameterExpected"},
+			"Set WrongTypedResult = New ParameterOther"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim node As ParameterExpected")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set node = New ParameterExpected")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("ReplaceTyped(node)")); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("ByRef object replacement error = %v, want ErrObjectTypeMismatch", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("TakeTyped(New ParameterOther)")); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("ByVal object argument error = %v, want ErrObjectTypeMismatch", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("WrongTypedResult()")); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("object function result error = %v, want ErrObjectTypeMismatch", err)
+	}
+}
