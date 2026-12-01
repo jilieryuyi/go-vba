@@ -108,16 +108,16 @@ type cloneIdentityObject struct {
 func TestCloneDeepCopiesNestedUDTAndArrayButPreservesObjectIdentity(t *testing.T) {
 	hostObject := &cloneIdentityObject{value: 1}
 	inner := UserDefinedValue("InnerRecord", map[string]Variant{
-		"Count": Long(7),
+		"Count":  Long(7),
 		"Values": Array([]Variant{Long(11), Long(12)}),
-		"Host": ObjectValue(hostObject),
+		"Host":   ObjectValue(hostObject),
 	})
 	matrix, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 1}, {Lower: 2, Upper: 3}}, inner)
 	if err != nil {
 		t.Fatal(err)
 	}
 	outer := UserDefinedValue("OuterRecord", map[string]Variant{
-		"Inner": inner,
+		"Inner":  inner,
 		"Matrix": matrix,
 	})
 	clone := outer.Clone()
@@ -185,4 +185,3 @@ func TestCloneDeepCopiesNestedUDTAndArrayButPreservesObjectIdentity(t *testing.T
 		t.Fatal("test host object mutation failed")
 	}
 }
-
