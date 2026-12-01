@@ -223,3 +223,62 @@ func TestImplementsInterfaceViewIndexedPropertyLetAndGet(t *testing.T) {
 		t.Fatalf("indexed interface property = %d, want 64", got)
 	}
 }
+
+
+func TestImplementsInterfaceViewDefaultIndexedMember(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IIndexedDefault", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item", ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "DefaultIndexedStore", Kind: ast.ClassModule, Implements: []string{"IIndexedDefault"},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IIndexedDefault_Item", ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("_IIndexedDefault_Item = mValue + position"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IIndexedDefault_Item",
+				Parameters: []*ast.Parameter{
+					{Name: "position", Type: longType, Passing: ast.ByVal},
+					{Name: "stored", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mValue = stored - position"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	source := "Dim item As IIndexedDefault\nSet item = New DefaultIndexedStore\nitem(3) = 40"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("item(3)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 40 {
+		t.Fatalf("default interface member item(3) = %d, want 40", got)
+	}
+}
