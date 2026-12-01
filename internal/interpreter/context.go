@@ -33,8 +33,8 @@ var (
 	ErrInvalidObjectFactory           = errors.New("invalid VBA object factory")
 	ErrDuplicateBuiltinFunction       = errors.New("VBA built-in function already registered")
 	ErrInvalidBuiltinFunction         = errors.New("invalid VBA built-in function")
-	ErrInvalidProjectIdentity        = errors.New("invalid VBA project identity")
-	ErrProjectIdentityImmutable      = errors.New("VBA project identity cannot change after module registration")
+	ErrInvalidProjectIdentity         = errors.New("invalid VBA project identity")
+	ErrProjectIdentityImmutable       = errors.New("VBA project identity cannot change after module registration")
 )
 
 type controlFlowSignal struct {
