@@ -651,6 +651,63 @@ func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference,
 	return runtime.UserDefinedValue(declaration.Name, fields), runtime.UserDefinedKind, false, nil
 }
 
+
+func validateUDTDeclarations(types map[string]*ast.UserTypeDeclaration, classes map[string]*classDefinition) error {
+	state := make(map[string]uint8, len(types))
+	var visit func(string) error
+	visit = func(key string) error {
+		switch state[key] {
+		case 1:
+			return fmt.Errorf("recursive VBA UDT value type %q", types[key].Name)
+		case 2:
+			return nil
+		}
+		declaration := types[key]
+		if declaration == nil {
+			return fmt.Errorf("unknown VBA UDT type %q", key)
+		}
+		state[key] = 1
+		fields := make(map[string]struct{}, len(declaration.Fields))
+		for _, field := range declaration.Fields {
+			if field == nil || strings.TrimSpace(field.Name) == "" || field.Type == nil {
+				return fmt.Errorf("VBA UDT %s contains an incomplete field declaration", declaration.Name)
+			}
+			fieldKey := normalizeIdentifier(field.Name)
+			if _, exists := fields[fieldKey]; exists {
+				return fmt.Errorf("VBA UDT %s contains duplicate field %q", declaration.Name, field.Name)
+			}
+			fields[fieldKey] = struct{}{}
+
+			reference := field.Type
+			if reference.IsVariant || reference.IsObject {
+				continue
+			}
+			if _, _, _, err := variableDefault(reference); err == nil {
+				continue
+			}
+			typeKey := normalizeIdentifier(reference.Name)
+			if classes[typeKey] != nil {
+				continue
+			}
+			if types[typeKey] == nil {
+				return fmt.Errorf("VBA UDT %s.%s references unknown type %q", declaration.Name, field.Name, reference.Name)
+			}
+			if err := visit(typeKey); err != nil {
+				return fmt.Errorf("VBA UDT %s.%s: %w", declaration.Name, field.Name, err)
+			}
+		}
+		state[key] = 2
+		return nil
+	}
+
+	for key := range types {
+		if err := visit(key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 const maxProcedureCallDepth = 256
 
 // RegisterModule makes the module's Sub and Function declarations callable
