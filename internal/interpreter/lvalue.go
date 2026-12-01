@@ -66,6 +66,15 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 					return c.arrayElementCellFromBase(member.Name, base, node.Arguments)
 				}
 			}
+			if parent, parentErr := c.resolveUDTFieldParent(member.Receiver); parentErr == nil {
+				field, err := c.udtFieldCell(parent, member.Name)
+				if err != nil {
+					return nil, err
+				}
+				return c.arrayElementCellFromBase(member.Name, field, node.Arguments)
+			} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
+				return nil, parentErr
+			}
 			receiver, err := c.Evaluate(member.Receiver)
 			if err != nil {
 				return nil, err
