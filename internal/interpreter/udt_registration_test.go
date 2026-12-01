@@ -432,3 +432,89 @@ func TestRegisterModuleValidatesForwardDeclaredNestedUDTGraph(t *testing.T) {
 		t.Fatal("Payload declaration was not committed")
 	}
 }
+
+
+func TestRegisterModulesIsolatesSameNamedPrivateUDTs(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	first := &ast.Module{Name: "FirstTypes", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "Record", Fields: []*ast.VariableDeclarator{
+			udtField("FirstValue", "Long"),
+		}},
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "firstRecord", Type: udtType("Record")}}},
+	}}
+	second := &ast.Module{Name: "SecondTypes", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "Record", Fields: []*ast.VariableDeclarator{
+			udtField("SecondValue", "String"),
+		}},
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "secondRecord", Type: udtType("Record")}}},
+	}}
+	if err := ctx.RegisterModule(first); err != nil {
+		t.Fatalf("register first module: %v", err)
+	}
+	if err := ctx.RegisterModule(second); err != nil {
+		t.Fatalf("register second module with same-named private UDT: %v", err)
+	}
+	firstType := ctx.modules["firsttypes"].userTypes["record"]
+	secondType := ctx.modules["secondtypes"].userTypes["record"]
+	if firstType == nil || secondType == nil || firstType == secondType {
+		t.Fatalf("module UDT identities were not isolated: first=%p second=%p", firstType, secondType)
+	}
+	if _, exported := ctx.userTypes["record"]; exported {
+		t.Fatal("Private UDT must not enter the project-wide public type registry")
+	}
+	if err := ctx.ExecuteModule("FirstTypes", parseStatementsForContext("firstRecord.FirstValue = 17")); err != nil {
+		t.Fatalf("execute first module with private Record: %v", err)
+	}
+	if err := ctx.ExecuteModule("SecondTypes", parseStatementsForContext("secondRecord.SecondValue = \"private\"")); err != nil {
+		t.Fatalf("execute second module with private Record: %v", err)
+	}
+	firstValue, err := ctx.modules["firsttypes"].variables.Get("firstRecord")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := firstValue.Field("FirstValue"); err != nil {
+		t.Fatalf("first module Record shape was not preserved: %v", err)
+	}
+	if _, err := firstValue.Field("SecondValue"); err == nil {
+		t.Fatal("first module unexpectedly resolved the second module's private field")
+	}
+	secondValue, err := ctx.modules["secondtypes"].variables.Get("secondRecord")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := secondValue.Field("SecondValue"); err != nil {
+		t.Fatalf("second module Record shape was not preserved: %v", err)
+	}
+	if _, err := secondValue.Field("FirstValue"); err == nil {
+		t.Fatal("second module unexpectedly resolved the first module's private field")
+	}
+	if err := ctx.RegisterModule(&ast.Module{Name: "NoPrivateAccess", Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "record", Type: udtType("Record")}}},
+	}}); err == nil {
+		t.Fatal("module without its own declaration must not resolve another module's Private UDT")
+	}
+}
+
+func TestRegisterModuleImportsPublicUDTIntoModuleTypeScope(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &ast.Module{Name: "SharedTypes", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "SharedRecord", Fields: []*ast.VariableDeclarator{
+			udtField("Value", "Long"),
+		}},
+	}}
+	consumer := &ast.Module{Name: "Consumer", Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "record", Type: udtType("SharedRecord")}}},
+	}}
+	if err := ctx.RegisterModule(library); err != nil {
+		t.Fatalf("register public type module: %v", err)
+	}
+	if err := ctx.RegisterModule(consumer); err != nil {
+		t.Fatalf("register consumer of public UDT: %v", err)
+	}
+	if ctx.modules["consumer"].userTypes["sharedrecord"] == nil {
+		t.Fatal("consumer module did not receive public UDT in its type scope")
+	}
+	if err := ctx.ExecuteModule("Consumer", parseStatementsForContext("record.Value = 23")); err != nil {
+		t.Fatalf("execute consumer using public UDT: %v", err)
+	}
+}
