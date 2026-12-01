@@ -2497,3 +2497,15 @@
 - 中间失败已通过 Actions 日志定位：首版 UDT 数组测试在数组元素字段赋值处暴露了 lvalue 解析缺口，已修复底层实现并保留直接字段写回测试；不以失败中间 Run 作为最终验收。
 - 当前计划统计：276/436（63.3%），仅表示已登记任务交付率，不是 Office VBA 兼容率。P3-19 数组类型矩阵及绑定失败后的完整上下文恢复仍待继续。
 - Windows Microsoft Office VBA 差分测试尚未执行。
+
+
+## 2026-12-02 — Variant 数组、未分配动态数组与绑定事务
+
+- ByRef Variant 数组绑定增加元素类型约束：Variant() 参数仅接受声明为 Variant 元素的数组，不再把 Long()/String()/UDT() 强类型数组误判为可兼容；Variant() → Variant() 正向调用保留数组元素的运行时子类型。
+- 新增未分配动态数组跨项目 ByRef 场景：调用方声明 Long() 后直接传递，callee 在参数引用上 ReDim 并写入，调用方验证相同数组存储已分配且数据可见。
+- 调整 invokeProcedureDeclaration 的事务顺序：先验证并绑定全部参数，再创建 procedure Static-local 环境；参数绑定失败不再污染 callee module/class Static-local registry。
+- 新增绑定失败状态快照回归：检查 caller/callee Variables、Options、currentModule、callDepth、callStack、共享 ProjectExecutionCoordinator depth/frames；验证 callee Static-local 未创建，callee 过程体未进入。
+- 相关代码/测试提交：5252d064b95c27b2d500a46d98d04eef264f3145、437b14bc7dbac5de7ea9d1a91dfa7c196ccb3dc4、87f5d1345fe354a85f26ed009d1cd3314130c150、628d60d31ec227723d3d7143a1ac1401d21ff924、9587203eb2b0c729aa199cb30242c1942e3d31ad。
+- CI Runs 46769726088、46769766242、46769845045、46769890169、46770052920 均通过 Go 1.23 format、go test ./...、go vet ./...。
+- 当前计划进度 277/436（63.5%），P3-19 的绑定失败状态隔离验收项已完成，数组类型矩阵仍在进行；此比例不是 Office VBA 兼容率。
+- Windows Microsoft Office VBA 差分测试尚未执行。
