@@ -245,10 +245,11 @@ const (
 
 type OpenFileStatement struct {
 	NodeBase
-	Path       Expression
-	Mode       VBAFileMode
-	Access     VBAFileAccess
-	FileNumber Expression
+	Path         Expression
+	Mode         VBAFileMode
+	Access       VBAFileAccess
+	FileNumber   Expression
+	RecordLength Expression
 }
 
 func (*OpenFileStatement) statementNode() {}
