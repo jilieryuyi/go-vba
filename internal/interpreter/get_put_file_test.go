@@ -374,7 +374,6 @@ func TestBinaryGetPutDeclaredVariantStringFromSource(t *testing.T) {
 	}
 }
 
-
 func TestRandomGetPutDeclaredVariantDecimalAndErrorFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["variant-decimal.dat"] = &memoryVBAStream{}
