@@ -1832,6 +1832,15 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				if argument.value.Kind() != runtime.ArrayKind || !argument.cell.arrayDeclared {
 					return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires a declared array argument", ErrUnsupportedArgument, parameter.Name)
 				}
+				// A declared array parameter fixes the rank, not the caller's
+				// lower/upper bounds. Compare rank only when the actual dynamic
+				// array has been allocated; an unallocated dynamic array has no
+				// runtime bounds to inspect yet.
+				if bounds, boundsErr := argument.value.ArrayBounds(); boundsErr != nil {
+					return runtime.Variant{}, fmt.Errorf("%w: inspect ByRef array parameter %s: %v", ErrUnsupportedArgument, parameter.Name, boundsErr)
+				} else if len(bounds) > 0 && len(bounds) != len(parameter.Dimensions) {
+					return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires %d dimensions, got %d", ErrUnsupportedArgument, parameter.Name, len(parameter.Dimensions), len(bounds))
+				}
 				if parameter.Type != nil {
 					_, expectedKind, typed, err := c.variableDefault(parameter.Type)
 					if err != nil {
