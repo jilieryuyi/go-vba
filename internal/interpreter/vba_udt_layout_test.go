@@ -272,7 +272,6 @@ func TestVBAUDTLayoutRejectsOverflowingFixedArrayBounds(t *testing.T) {
 	}
 }
 
-
 func TestVBAUDTLayoutSnapshotsNestedLayoutMetadata(t *testing.T) {
 	child, err := NewVBAUDTLayout("Child", []VBAUDTFieldLayout{
 		{Name: "Value", Kind: runtime.LongKind, Offset: 0},
