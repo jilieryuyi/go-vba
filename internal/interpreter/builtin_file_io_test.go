@@ -26,6 +26,7 @@ func (s *memoryVBAStream) Read(p []byte) (int, error) {
 	s.pos += int64(n)
 	return n, nil
 }
+
 func (s *memoryVBAStream) Write(p []byte) (int, error) {
 	if s.closed {
 		return 0, errors.New("stream closed")
@@ -38,6 +39,7 @@ func (s *memoryVBAStream) Write(p []byte) (int, error) {
 	s.pos = end
 	return len(p), nil
 }
+
 func (s *memoryVBAStream) Seek(offset int64, whence int) (int64, error) {
 	if s.closed {
 		return 0, errors.New("stream closed")
@@ -59,6 +61,7 @@ func (s *memoryVBAStream) Seek(offset int64, whence int) (int64, error) {
 	s.pos = next
 	return next, nil
 }
+
 func (s *memoryVBAStream) Close() error {
 	s.closed = true
 	return nil
@@ -72,6 +75,7 @@ type memoryIOFileSystem struct {
 	*testFileSystem
 	files map[string]*memoryVBAStream
 }
+
 func (fs *memoryIOFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
 	stream := fs.files[path]
 	if stream != nil && stream.closed {
@@ -85,13 +89,12 @@ func (fs *memoryIOFileSystem) OpenFile(path string, mode VBAFileMode, access VBA
 		stream = &memoryVBAStream{}
 		fs.files[path] = stream
 	}
-	if mode == VBAFileOutput {
+	switch mode {
+	case VBAFileOutput:
 		stream.data, stream.pos = nil, 0
-	}
-	if mode == VBAFileAppend {
+	case VBAFileAppend:
 		stream.pos = int64(len(stream.data))
-	}
-	if mode == VBAFileInput {
+	case VBAFileInput:
 		stream.pos = 0
 	}
 	return stream, nil
@@ -101,7 +104,9 @@ func newFileIOContext() (*EvaluationContext, *memoryIOFileSystem) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	fs := &memoryIOFileSystem{
 		testFileSystem: &testFileSystem{entries: map[string]VBAFileInfo{}, current: "/"},
-		files: map[string]*memoryVBAStream{"input.txt": {data: []byte("first\r\nsecond\nlast")}},
+		files: map[string]*memoryVBAStream{
+			"input.txt": {data: []byte("first\r\nsecond\nlast")},
+		},
 	}
 	ctx.SetFileSystem(fs)
 	return ctx, fs
