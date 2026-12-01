@@ -285,10 +285,16 @@ func TestVBAOpenPrintCloseStatementsExecuteFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	source := "Open \"out.txt\" For Output As #1\nPrint #1, \"alpha\"; \"beta\"\nPrint #1, 42\nClose #1"
 	tokens, lexDiagnostics := lexer.New(source).Scan()
-	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
 	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
-	if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
-	if err := ctx.Execute(statements); err != nil { t.Fatalf("execute: %v", err) }
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("execute: %v", err)
+	}
 	if got, want := string(fs.files["out.txt"].data), "alphabeta42\r\n"; got != want {
 		t.Fatalf("file output = %q, want %q", got, want)
 	}
@@ -296,7 +302,9 @@ func TestVBAOpenPrintCloseStatementsExecuteFromSource(t *testing.T) {
 
 func TestVBALineInputStatementExecutesFromSource(t *testing.T) {
 	ctx, _ := newFileIOContext()
-	if err := ctx.Variables.Declare("lineText", runtime.String("")); err != nil { t.Fatal(err) }
+	if err := ctx.Variables.Declare("lineText", runtime.String("")); err != nil {
+		t.Fatal(err)
+	}
 	source := "Open \"input.txt\" For Input As #1\nLine Input #1, lineText\nClose #1"
 	tokens, lexDiagnostics := lexer.New(source).Scan()
 	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
@@ -304,7 +312,11 @@ func TestVBALineInputStatementExecutesFromSource(t *testing.T) {
 	if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
 	if err := ctx.Execute(statements); err != nil { t.Fatalf("execute: %v", err) }
 	got, err := ctx.Variables.Get("lineText")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	text, err := got.Text()
-	if err != nil || text != "first" { t.Fatalf("lineText = %q, %v", text, err) }
+	if err != nil || text != "first" {
+		t.Fatalf("lineText = %q, %v", text, err)
+	}
 }
