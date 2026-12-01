@@ -40,6 +40,76 @@ func TestCrossModulePrivateUDTByValAndByRefParametersRejectSameNamedForeignType(
 	}
 }
 
+func TestCrossModulePrivateUDTFunctionReturnCannotAssignToSameNamedCallerType(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	caller := &ast.Module{
+		Name: "ReturnCaller",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "target", Type: udtType("Record")}}},
+		},
+	}
+	callee := &ast.Module{
+		Name: "ReturnCallee",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "source", Type: udtType("Record")}}},
+			procedure("BuildRecord", ast.FunctionProcedure, nil, udtType("Record"), "BuildRecord = source"),
+		},
+	}
+	if err := ctx.RegisterModule(caller); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(callee); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("ReturnCaller", parseStatementsForContext("target = ReturnCallee.BuildRecord()")); err == nil {
+		t.Fatal("same-named Private UDT Function result must not assign across module declarations")
+	}
+}
+
+func TestCrossModulePublicUDTByValParameterAcceptsSharedDeclaration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	provider := &ast.Module{
+		Name: "PublicByValTypes",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "SharedRecord", Access: ast.PublicAccess,
+				Fields: []*ast.VariableDeclarator{udtField("Value", "Long")},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "item", Type: udtType("SharedRecord")}}},
+		},
+	}
+	consumer := &ast.Module{
+		Name: "PublicByValConsumer",
+		Declarations: []ast.Declaration{
+			procedure("IncrementCopy", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: udtType("SharedRecord")}}, nil,
+				"value.Value = value.Value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(provider); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(consumer); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("PublicByValTypes", parseStatementsForContext("item.Value = 8: PublicByValConsumer.IncrementCopy(item)")); err != nil {
+		t.Fatalf("Public UDT ByVal call should share declaration identity: %v", err)
+	}
+	item, err := ctx.modules["publicbyvaltypes"].variables.Get("item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := item.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 8 {
+		t.Fatalf("ByVal mutation leaked into caller: item.Value = %d, want 8", got)
+	}
+}
+
 func TestCrossModulePublicUDTByRefParameterAcceptsSharedDeclaration(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	provider := &ast.Module{
