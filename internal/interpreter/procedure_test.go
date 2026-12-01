@@ -1057,7 +1057,6 @@ func TestUDTArrayElementPreservesDeclaredTypeForAssignmentAndByRef(t *testing.T)
 	}
 }
 
-
 func TestByRefArrayParameterSharesWholeArrayStorage(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
@@ -1098,7 +1097,9 @@ func TestByRefArrayParameterEnforcesArrayAndElementType(t *testing.T) {
 		t.Fatal(err)
 	}
 	arrayA, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, recordA)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	arrayB, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, recordB)
 	if err != nil { t.Fatal(err) }
 	for name, item := range map[string]runtime.Variant{"recordsA": arrayA, "recordsB": arrayB} {
@@ -1107,7 +1108,9 @@ func TestByRefArrayParameterEnforcesArrayAndElementType(t *testing.T) {
 		if err != nil { t.Fatal(err) }
 		cell.arrayDeclared = true
 		cell.arrayElementDefault = recordA.Clone()
-		if name == "recordsB" { cell.arrayElementDefault = recordB.Clone() }
+		if name == "recordsB" {
+			cell.arrayElementDefault = recordB.Clone()
+		}
 	}
 	if _, err := ctx.Evaluate(parseExpressionForContext("AcceptRecordAArray(recordsA)")); err != nil {
 		t.Fatalf("same UDT array type should bind: %v", err)
