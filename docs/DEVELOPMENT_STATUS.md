@@ -2298,3 +2298,13 @@
 - CI Run `46664101015`（Go 1.23）格式检查、`go test ./...`、`go vet ./...` 全通过。
 - 限制：当前依赖递归限定在一个直接引用项目内，不自动跟随该项目自己的二级引用；跨项目过程调用、ByVal/ByRef 和 Function 返回值链仍待完成。
 - 进度仍为 252/404（62.4%），按计划复选框统计。
+
+### 2026-12-01 — P3-19 外部 UDT 依赖图原子导入
+
+- 将 ImportReferencedUserTypeGraphFromResolver 改为事务式导入：先复制当前公共 UDT 声明表及 identity 表，在 staging EvaluationContext 中逐节点校验和注册。
+- 所有依赖解析、可见性检查和 UDT 声明图验证成功后，才将 staging 表发布到正式上下文；任何中途错误均不改变正式类型表。
+- 新增 TestImportReferencedUserTypeGraphIsAtomicWhenLaterDependencyFails，覆盖先解析 Public Child、后遇到 Private Hidden 的情况；断言 Child/Parent 均未残留，且上下文仍可继续导入合法类型。
+- 关键代码提交：3014f5d6d5224527f602907a5133afb5b70c9594；最终修正提交：00b73d0bf529b623d1b9cdea50400e11af9bf7bd；回归测试提交：d4a82262e1a328f2ea42f9e1489587e9e1fcb884（随后格式修正）。
+- 最终代码 CI Run 46668102529（Go 1.23）：Check formatting、Run tests、Run vet 全部通过。中间 CI 曾暴露格式问题及暂存上下文调用位置错误，均已修复；验收以最终提交及该 Run 为准。
+- 仍未完成：二级/多级 Project References 的依赖穿透；跨项目过程执行上下文；Public UDT ByVal/ByRef/Function 返回端到端调用。P3-19 不整体勾选完成。
+- 当前进度：253/405（62.5%），按 DEVELOPMENT_PLAN.md 显式复选框统计，仅代表已登记任务交付率。
