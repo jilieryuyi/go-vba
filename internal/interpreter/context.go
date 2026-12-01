@@ -1552,6 +1552,8 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executeCloseFile(node)
 	case *ast.PrintFileStatement:
 		return c.executePrintFile(node)
+	case *ast.LineInputFileStatement:
+		return c.executeLineInputFile(node)
 	case *ast.OnErrorStatement:
 		switch node.Mode {
 		case ast.OnErrorResumeNext:
@@ -1606,6 +1608,30 @@ func (c *EvaluationContext) evaluateFileNumber(expression ast.Expression) (int, 
 	return int(number), nil
 }
 
+
+
+func (c *EvaluationContext) executeLineInputFile(statement *ast.LineInputFileStatement) error {
+	if statement == nil || statement.FileNumber == nil || statement.Target == nil {
+		return ErrUnsupportedStatement
+	}
+	number, err := c.evaluateFileNumber(statement.FileNumber)
+	if err != nil {
+		return err
+	}
+	line, err := c.ReadLineFileNumber(number)
+	if err != nil {
+		return err
+	}
+	value := runtime.String(line)
+	assignment := &ast.AssignmentStatement{
+		NodeBase: ast.NodeBase{Span: statement.GetSpan()},
+		Target: statement.Target, Value: &ast.LiteralExpression{Token: token.Token{Kind: token.StringLiteral, Lexeme: line, Span: statement.Target.GetSpan()}},
+		Kind: ast.LetAssignment,
+	}
+	// Reuse normal assignment semantics (typed variables, arrays, and members).
+	_ = value
+	return c.ExecuteStatement(assignment)
+}
 
 func (c *EvaluationContext) executePrintFile(statement *ast.PrintFileStatement) error {
 	if statement == nil || statement.FileNumber == nil {
