@@ -316,3 +316,40 @@ func TestProjectReferenceResolverResolvesQualifiedUDTAndEnforcesExportBoundary(t
 		t.Fatalf("procedure as qualified type error = %v, want ErrInvalidTypeTarget", err)
 	}
 }
+
+
+func TestResolveQualifiedTypeRetainsReferencedProjectIdentity(t *testing.T) {
+	library, err := project.New("SharedTypes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{LIBRARY-GUID}"
+	_, err = library.AddModule(&ast.Module{
+		Name: "Types",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Point"},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer, _ := project.New("Consumer")
+	if err := consumer.AddProjectReference("Shared", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := resolver.ResolveQualifiedType("Shared", "Types", "Point")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved.Kind != UserDefinedType || resolved.ModuleName != "Types" {
+		t.Fatalf("resolved type metadata = %#v", resolved)
+	}
+	if resolved.ProjectIdentity != library.Identity() {
+		t.Fatalf("resolved ProjectIdentity = %q, want %q", resolved.ProjectIdentity, library.Identity())
+	}
+}
