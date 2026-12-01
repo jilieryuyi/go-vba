@@ -967,5 +967,5 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - TestSourceLevelCrossProjectByRefArrayAndElementWriteBack：同一跨项目调用链覆盖整个数组 ByRef 与数组元素 ByRef 写回。
 - TestSourceLevelCrossProjectParenthesizedArrayByRefIsRejected：覆盖额外括号数组实参拒绝路径。
 
-当前登记任务统计：274/434（63.1%）。新增两项待验收工作包，完成数保持 274；此统计仅表示计划任务交付率，不代表 Office VBA 兼容率。CI 以本节最终代码提交对应的 Go 1.23 Actions 为准。
+当前登记任务统计：274/436（62.8%）。新增两项待验收工作包，完成数保持 274；此统计仅表示计划任务交付率，不代表 Office VBA 兼容率。CI 以本节最终代码提交对应的 Go 1.23 Actions 为准。
 
