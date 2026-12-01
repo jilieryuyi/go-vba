@@ -1881,3 +1881,12 @@
 - 新增嵌套 UDT、类型不匹配、固定数组往返、bounds 不匹配、动态数组拒绝和数组元数据校验测试。
 - 兼容性边界：布局 offset、嵌套子布局和数组 bounds 由宿主显式提供；不推断 VBA ABI，不使用 SAFEARRAY 内存格式。Windows Office Put/Get 字节差分仍待完成。
 - 实现提交：99ff11c5；测试提交：5d741864；格式与边界修正：f4ac3258。
+
+
+### 2026-12-01 — Random 文件记录偏移溢出保护
+
+- `GetFileRecord`、`PutFileRecord` 与 `SeekFileRecord` 统一通过 `randomRecordOffset` 计算 1-based 记录对应的字节偏移。
+- 在执行乘法前校验 `(record-1) * recordLen` 是否超出 `int64`，避免极大记录号导致整数溢出后 Seek 到错误位置。
+- 新增边界测试，覆盖正常记录号、零记录号和 int64 偏移溢出。
+- 代码提交：`b70e36c6`；测试提交：`b306a796`。CI 验收待 Actions 完成。
+- 此修正只保护偏移计算，不改变 Random 记录格式，也不代表已完成 Windows Office 字节兼容性差分。
