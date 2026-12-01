@@ -1699,3 +1699,12 @@
 - **当前边界：** 多维数组、空/未分配数组、Variant 异构数组、String 数组、UDT/对象数组仍不支持；Get 目标仍限定简单标识符。数组文件布局不包含 SAFEARRAY 元数据或数组边界头。
 - **验证：** GitHub Actions run `46592855390` 成功，gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **提交：** Interpreter 数组读写接线 `fc17da30`；一维数组 codec `d8f42c34`；数组集成测试 `71b5bd67`、`52b7a451`、`43c09535`；gofmt `8faee565`；类型数组测试修正 `5e2036fb`。
+
+
+### P6-09 — 多维同类型数组 Get/Put（2026-12-01）
+
+- [x] 扩展 Binary / Random Get 与 Put 的数组 codec：支持已分配的多维同类型标量数组，按 Runtime 既有 row-major 元素顺序连续编码。
+- [x] Get 按目标数组现有维度和上下界恢复元素，不改变目标数组边界或元素子类型；无需在文件负载中重复保存数组边界元数据。
+- [x] 新增 Binary 二维 Integer 数组与 Random 二维 Long 数组往返测试，覆盖非零/负下界、元素位置、记录长度及写后清零再读回。
+- **兼容性边界：** 这是 GoVBA 当前文件 codec 的受限数组表示，不等同于 VBA/Office 对 UDT、Variant、SAFEARRAY 或动态数组描述符的完整原生文件布局。仍拒绝未分配/空数组、异构 Variant 数组、String 数组、UDT/对象数组。
+- **验证：** 本轮代码已提交；GitHub Actions 检查结果待确认。未声称本地运行测试。
