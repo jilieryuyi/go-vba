@@ -1552,3 +1552,13 @@
 - 新增回归：America/New_York 2024-03-10 春季 DST 跳变中 01:30 + 1 civil hour = 02:30，01:30 到 03:30 为 2 civil hours；小数 interval 的 ties-to-even 舍入；1899-12-30/31 周边界。
 - **实现边界：** 这是 VBA Gregorian/OLE civil date 算术的时区隔离，不等于完整的 Calendar/NLS 区域性实现。`vbUseSystem` 仍按现有约定回退 Sunday / FirstJan1，尚未接入宿主区域设置 Provider。
 - **验收：** 最终代码与测试提交 `fe9c19d3322c95385d2276e1992e4fa2fded1989` 对应 GitHub Actions run `46569757567`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。中间测试提交发现负日期结果断言只比较 day-of-month 的测试缺陷，已改为比较完整年月日后通过。
+
+
+### 2026-12-01 — P6-10 Host-backed 文件流运行时基础
+
+- 新增 `builtin_file_io.go`：定义 `VBAFileMode`（Input/Output/Append/Binary/Random）、`VBAFileAccess`、`VBAFileStream` 与可选 `FileSystemIO` Provider 能力。
+- EvaluationContext 新增独立文件号表及操作 API：`FreeFileNumber`、`OpenFileNumber`、`CloseFileNumber`、`CloseAllFiles`、`ReadFileNumber`、`WriteFileNumber`、`ReadLineFileNumber`、`EOF`、`LOF`、`Loc`、`SeekFileNumber`。
+- `SetFileSystem` 替换/撤销 Provider 时先尽力关闭现有流，避免旧 Provider 资源悬挂。旧 FileSystem 实现无需增加方法；只有启用文件 I/O 的 Provider 才实现可选 `FileSystemIO`。
+- 测试覆盖文件号 1–255 / 256–511、Input/Output/Append、CR/LF/CRLF 行读取、EOF、LOF、Loc、Seek、关闭和文件号复用、读写权限、缺少 IO capability 等。
+- **兼容边界：** 这是 Host Adapter 可接入的文件流运行时基础，不是完整 VBA 文件语句实现。当前尚未把 `Open ... For ... As #`、`Print #`、`Input #`、`Get/Put` 等语法接入 Parser/AST/Executor；Random 记录长度、Lock、编码、Office 错误号映射亦未完成。
+- **验收：** 文件流代码与测试提交 `d10ba24510b8c0441e8a98fe8392685f7623faa3` 对应 GitHub Actions run `46570515636`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。实现与测试中间提交曾因格式检查失败，已整理并由上述最终提交验收通过。
