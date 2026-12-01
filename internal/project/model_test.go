@@ -159,7 +159,6 @@ func TestProjectReferenceGraphAllowsCycles(t *testing.T) {
 	}
 }
 
-
 func TestProjectIdentityPrefersGUIDAndNormalizesIt(t *testing.T) {
 	project, err := New("Accounting")
 	if err != nil {
