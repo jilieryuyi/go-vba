@@ -262,7 +262,7 @@ func TestImplementsInterfaceViewDefaultIndexedMember(t *testing.T) {
 					{Name: "position", Type: longType, Passing: ast.ByVal},
 					{Name: "stored", Type: longType, Passing: ast.ByVal},
 				},
-				Body:       parseStatementsForContext("mValue = stored - position"),
+				Body: parseStatementsForContext("mValue = stored - position"),
 			},
 		},
 	}
