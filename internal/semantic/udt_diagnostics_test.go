@@ -7,8 +7,15 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/project"
 )
 
-func TestAnalyzeProjectSemanticsReportsDuplicateUDTFieldsCaseInsensitively(t *testing.T) {
+func TestDiagnoseDeclarationTypesReportsDuplicateUDTFieldsCaseInsensitively(t *testing.T) {
 	model, err := project.New("UDT")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.AddModule(&ast.Module{Name: "Types", Kind: ast.StandardModule}, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -18,28 +25,12 @@ func TestAnalyzeProjectSemanticsReportsDuplicateUDTFieldsCaseInsensitively(t *te
 		Name:     "value",
 		Type:     &ast.TypeReference{Name: "Double"},
 	}
-	if _, err := model.AddModule(&ast.Module{
-		Name: "Types", Kind: ast.StandardModule,
-		Declarations: []ast.Declaration{
-			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{first, duplicate}},
-		},
-	}, "Types.bas"); err != nil {
-		t.Fatal(err)
+	declaration := &ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{first, duplicate}}
+	diagnostics := DiagnoseDeclarationTypes("Types", declaration, analysis.Scopes)
+	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM017" {
+		t.Fatalf("diagnostics = %#v, want one SEM017 duplicate-field diagnostic", diagnostics)
 	}
-	analysis, err := AnalyzeProjectSemantics(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	found := false
-	for _, diagnostic := range analysis.Diagnostics {
-		if diagnostic.Code == "SEM017" {
-			found = true
-			if diagnostic.Span != duplicate.GetSpan() {
-				t.Fatalf("duplicate diagnostic span = %#v, want %#v", diagnostic.Span, duplicate.GetSpan())
-			}
-		}
-	}
-	if !found {
-		t.Fatalf("expected SEM017 duplicate UDT field diagnostic, got %#v", analysis.Diagnostics)
+	if diagnostics[0].Span != duplicate.GetSpan() {
+		t.Fatalf("duplicate diagnostic span = %#v, want %#v", diagnostics[0].Span, duplicate.GetSpan())
 	}
 }
