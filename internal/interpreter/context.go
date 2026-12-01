@@ -329,7 +329,6 @@ func resolveReferencedUDTFieldType(source *project.Project, name string) (semant
 	return resolver.ResolveUnqualifiedType(name)
 }
 
-
 // RegisterVBAUDTLayout installs an explicit byte layout for a declared UDT.
 // Offsets and padding must come from the host/target VBA compatibility profile;
 // this method deliberately does not infer them from Go or declaration order.
