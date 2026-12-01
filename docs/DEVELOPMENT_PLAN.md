@@ -586,3 +586,12 @@
 - [ ] 扩展嵌套 UDT 与固定边界数组字段描述器；动态数组仍须独立定义文件表示，不得复用 SAFEARRAY 内存布局。
 - [ ] 补充 Binary/Random Get/Put 源码级集成测试，覆盖固定字符串以及未来嵌套/数组字段组合。
 - [ ] 在 Windows Office VBA 环境对照固定长度 String 的实际 Put/Get 字节，确认编码、填充、尾随空格与平台差异；当前 ASCII codec 仅为显式配置格式，不是 VBA 默认 ABI 声明。
+
+### P6-16 增量 — 嵌套 UDT 与固定边界数组记录字段（2026-12-01）
+
+- [x] 嵌套 UDT 布局引用：显式子布局、递归 Encode/Decode、运行时 UDT 类型名校验。
+- [x] 固定边界数组字段：显式 bounds、ElementKind、连续 row-major 元素编码、维度/上下界/元素 Kind 校验。
+- [x] 动态或未分配数组拒绝；不复用 Variant SAFEARRAY 或 Go 内存布局。
+- [x] 测试嵌套 UDT 往返、类型名不匹配、固定数组往返、bounds 不匹配、动态数组拒绝及数组元数据缺失。
+- [ ] 补充 Binary/Random Get # / Put # 源码级集成测试，组合固定字符串、嵌套 UDT 和固定数组。
+- [ ] 对照 Windows Office VBA 的 Type/Put/Get 实际字节，验证 String 编码、数组布局、字段对齐与平台差异；当前仍只承诺显式布局 codec。
