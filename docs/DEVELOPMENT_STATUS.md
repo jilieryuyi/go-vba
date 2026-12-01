@@ -2264,3 +2264,15 @@
 - **最终 CI：** Run `46658994947`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **范围边界：** 目前完成 Project 身份模型与语义解析元数据传递；ProjectReferenceResolver 结果尚未自动驱动 Interpreter 创建外部项目 UDT 值，跨项目参数、返回值和 Public/Private 调用链仍待完成。
 - **当前进度：** 252/404（62.4%），按 DEVELOPMENT_PLAN.md 复选框统计。P3-19 第一项完成，第二、三项未完成；比例仅表示任务交付率。
+
+
+### 2026-12-01 — P3-19 Interpreter 外部 Public UDT 导入入口
+
+- 新增 `EvaluationContext.ImportReferencedUserType(semantic.ResolvedType)`，把语义解析层的 UDT 声明引入消费项目的运行时公共类型视图。
+- 导入校验类型类别、符号类别、Public/Global 访问级别、声明节点与 ProjectIdentity/ModuleName；身份由来源项目和原始声明模块决定，不改写成消费项目身份。
+- 拒绝不同来源项目的同名 UDT 覆盖；导入必须发生在消费项目注册模块之前，避免已创建模块的类型快照出现不一致。
+- 新增测试：外部声明身份保留、Private UDT 拒绝、不同项目同名 UDT 冲突拒绝、模块注册后禁止导入。
+- 实现/测试提交：`4e766824031be52a7eaf1bba68a96adc5c6c5669`、`ca422fc1bfaa94cad65d73e567f6a8483b873a05`；gofmt 修正提交：`756c3933fa9e9b95a50278dff562f4ca045be4b6`、`46ccfee2a2d7bcbd35a1a656548ffaba1b115755`、`cead02935c71a131cc2affe25de1737643f4e5c2`、`d0ada2b87ce978bad281ed885742ac9a22ac6539`。
+- CI Run `46661389067`（Go 1.23）已通过：gofmt、`go test ./...`、`go vet ./...`。
+- **未完成边界：** 该接口尚未自动接入 ProjectReferenceResolver；嵌套外部 UDT 依赖递归导入、限定类型引用绑定、跨项目过程调用的 ByVal/ByRef/Function 返回值仍未完成。P3-19 第二、三项继续保持未勾选。
+- **当前进度：** 252/404（62.4%）。按 DEVELOPMENT_PLAN.md 显式复选框计算；本轮没有提前增加完成项。
