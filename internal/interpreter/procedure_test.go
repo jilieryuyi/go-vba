@@ -912,7 +912,6 @@ func TestNestedUDTByValAndFunctionReturnAreIndependent(t *testing.T) {
 	}
 }
 
-
 func TestUDTDeclaredTypeConstraintsCoverAssignmentsParametersAndReturns(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
