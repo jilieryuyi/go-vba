@@ -110,3 +110,11 @@
 - Runtime UDT Variant 应携带稳定声明身份，Clone、嵌套字段、数组元素和 ByVal 副本必须保留身份。
 - Public UDT 身份归属于声明模块，所有引用模块应解析到同一身份；Private UDT 身份归属于其声明模块，其他模块不能解析或伪装成该类型。
 - 赋值、ByVal、ByRef、Function 返回均应校验身份，而不只比较类型名。宿主注入且无源码声明身份的 UDT 值必须有明确兼容策略，不能静默把空身份当成任意模块类型。
+
+
+### UDT 声明身份与 Environment 元数据
+
+- Environment 的强类型 UDT 变量必须保存声明身份，而不仅是类型名；声明初始化和后续赋值都要校验身份。
+- `DeclareUserDefinedType` 不得接受空 identity；没有源码声明身份的 Host 注入 UDT 不得自动满足具名 VBA UDT 声明。
+- ByRef 绑定共享原变量单元时，必须保留该单元的声明类型和身份约束；ByVal 副本则必须保留 Variant 中的 UDT identity。
+- 只有模块注册、嵌套字段、数组元素、参数和返回值全链路都使用相同的声明身份后，才可将 P3-18 对应任务标记完成。
