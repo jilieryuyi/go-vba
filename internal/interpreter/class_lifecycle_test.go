@@ -107,8 +107,8 @@ func TestClassTerminateInvalidSignatureStillDisposesInstance(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
-				Kind: ast.SubProcedure,
-				Name: "Class_Terminate",
+				Kind:       ast.SubProcedure,
+				Name:       "Class_Terminate",
 				Parameters: []*ast.Parameter{{Name: "unexpected", Passing: ast.ByVal}},
 			},
 			&ast.ProcedureDeclaration{
