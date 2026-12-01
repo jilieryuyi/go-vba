@@ -10,9 +10,9 @@
 | 总体完成度 | P1–P2 已实现较广子集；P3 已实现 tagged Variant、转换/运算子集、数组与 Static 存储；P4 已实现主要控制流、过程调用、ByRef/Optional/ParamArray、过程级 Static 与部分错误处理；P5 已实现 Class Module、属性、对象生命周期、默认成员及类事件首版；P6 Host Adapter 仍需完善。完整 VBA 兼容性尚未达成 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整 |
-| Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute 等语法初始子集；完整 VBA 语法兼容性仍未完成 |
+| Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 已实现表达式/语句执行、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label/Err.Number/Description/Source/Raise/Clear、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：完整 Err 错误编号/宿主映射与跨过程 Resume、As New、项目级 Reset、完整数组/对象/类型兼容性 |
+| Interpreter | 已实现表达式/语句执行、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label/Err.Number/Description/Source/Raise/Clear、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：完整 Err 错误编号/宿主映射与跨过程 Resume、项目级 Reset、完整数组/对象/类型兼容性 |
 | VBA Runtime / Variant | 已有 tagged Variant、特殊值、Decimal/OA Date 子集、转换/算术/比较/逻辑分派；完整 Null/隐式转换/区域设置语义仍待实现 |
 | Host Adapter | 已有不透明对象成员读写/调用、索引属性写入及 EventSource 能力接口；Office 专用适配器、枚举器、capability 授权策略尚待实现 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
@@ -29,7 +29,7 @@
 | P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定与 SEM012/SEM013 源位置诊断已初步实现 |
 | P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统与显式转换已有首版；P3-R01–R04 运算原语和 P3-R05 AST evaluator 首版已接通，完整 VBA 类型语义仍在开发 |
 | P4 过程、控制流与错误处理 | 进行中 | If、Select Case、For、Do、While 已接入执行；For Each 仅支持 Variant 数组；Sub/Function 首版已接入：模块注册、隔离调用帧、必需 ByVal 参数、Function 返回值、Exit Sub/Function 和递归；ByRef 已支持标识符实参及嵌套转发；Optional 默认值和命名参数首版已接入；ParamArray、无括号调用、Property 过程及完整过程级错误状态仍待实现 |
-| P5 类与对象语义 | 部分完成 | Class Module、实例字段/数组、Property、Me、默认成员、事件与 WithEvents 首版已实现；COM 引用计数、跨线程调度及完整 VBA 对象语义仍未实现 |
+| P5 类与对象语义 | 部分完成 | Class Module、实例字段/数组、Property、Me、默认成员、事件与 WithEvents 首版已实现；As New 局部/模块/类字段惰性实例化已接入；COM 引用计数、跨线程调度及完整 VBA 对象语义仍未实现 |
 | P6 标准库与 Host Adapter | 部分启动 | 已建立基础宿主对象协议；内置函数目录、Office Adapter、能力策略和模拟宿主验收仍待实现 |
 | P7 兼容性验证与发布 | 未开始 | 无兼容性测试套件 |
 
@@ -1371,3 +1371,14 @@
 - 最终修正提交 `995e7258f4c293844bf617d33a4a717d812f4b75` 对应 Actions run `46541621363` 在本记录时仍未完成；格式与全量测试结果待该 run 确认，未标记验收通过。
 
 - 最终验收：GitHub Actions run `46541621363`（commit `995e7258f4c293844bf617d33a4a717d812f4b75`，Go 1.23）已成功；Check formatting、`go test ./...`、`go vet ./...` 全部通过。此前失败 run 均已定位为格式或测试夹具问题，不作为最终验收结果。
+
+
+### P5-02 — As New 惰性实例化（2026-12-01）
+
+- [x] AST VariableDeclarator.IsAsNew 保留 As New 声明标记；Parser 识别 Dim x As New ClassName，数组形式产生诊断。
+- [x] Environment 变量单元支持惰性读取：变量当前为 Nothing 时首次读取创建类实例，后续读取复用实例。
+- [x] Set x = Nothing 不立即构造；下一次读取才创建新实例，旧别名继续指向旧对象。
+- [x] 过程局部变量、模块变量和 Class Module 字段复用同一惰性存储机制；WithEvents + As New 明确拒绝，避免两个字段绑定策略冲突。
+- [x] 回归覆盖 Parser、重复读取身份、Set Nothing 后重建、旧别名保留、Let 拒绝及类字段 Property Get。
+- **验收：** commit e25b2bcac511919d51ec9295c14a6c4ea7212d6c 对应 Actions run 46546261207（Go 1.23），gofmt、go test ./...、go vet ./... 全部通过。
+- **边界：** 当前 As New 只对已注册 GoVBA Class Module 生效；未知类在首次读取时返回错误。尚未实现 VBA 外部 COM/Type Library 类的 As New、宿主对象激活器、类类型赋值兼容检查及构造失败后的高级错误恢复。
