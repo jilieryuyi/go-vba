@@ -1381,7 +1381,7 @@ func TestSourceLevelCrossProjectStringArrayByRefTypeAndBoundsMatrix(t *testing.T
 		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{{
 			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "String"},
 			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("3")}},
-		}}, nil, "items(-2) = items(-2) & ""-updated""\nitems(1) = ""last"""),
+		}}, nil, "items(-2) = items(-2) & \"-updated\"\nitems(1) = \"last\""),
 		procedure("LongOnly", ast.SubProcedure, []*ast.Parameter{{
 			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
 			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("3")}},
@@ -1389,7 +1389,7 @@ func TestSourceLevelCrossProjectStringArrayByRefTypeAndBoundsMatrix(t *testing.T
 		procedure("ByValArray", ast.SubProcedure, []*ast.Parameter{{
 			Name: "items", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "String"},
 			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("3")}},
-		}}, nil, "items(0) = ""changed"""),
+		}}, nil, "items(0) = \"changed\""),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -1407,7 +1407,7 @@ func TestSourceLevelCrossProjectStringArrayByRefTypeAndBoundsMatrix(t *testing.T
 			Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("-2"), Upper: parseExpressionForContext("1")}},
 		}}},
 		procedure("Run", ast.SubProcedure, nil, nil,
-			"strings(-2) = ""first""\nstrings(1) = ""original""\nCall Lib.Api.Mutate(strings)"),
+			"strings(-2) = \"first\"\nstrings(1) = \"original\"\nCall Lib.Api.Mutate(strings)"),
 	}}); err != nil {
 		t.Fatal(err)
 	}
