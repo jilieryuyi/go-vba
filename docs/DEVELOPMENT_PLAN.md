@@ -532,3 +532,15 @@
 
 - 前一轮 CI run `46604809740` 失败原因为测试文件仍有三处未格式化的单行 if；Run Tests 与 Vet 因格式门禁失败而跳过。
 - 已在提交 `46be9511` 修正三处格式。后续以该提交对应的 Actions 结果为准。
+
+
+### P6-15 — UDT 显式布局与序列化基础
+
+- [x] 建立 UDT 字段布局模型：名称、Kind、显式 offset、固定宽度及总记录长度。
+- [x] 校验字段名称唯一性（大小写不敏感）、字段重叠、offset/size 合法性和固定宽度标量类型支持情况。
+- [x] 实现基于显式布局的 UDT Encode/Decode；允许显式 padding，编码时 padding 置零，不依赖 Go struct ABI。
+- [x] 增加 UDT 字段往返、显式 padding、非法布局、缺字段和短记录测试。
+- [ ] 将 UDT 布局与 Get/Put 语句执行链集成，并补充 Random record Len 边界校验。
+- [ ] 增加固定长度 String、嵌套 UDT、数组字段描述器；每一类字段必须先明确 VBA/Office 字节布局和宿主代码页策略。
+- [ ] 在 Windows Office VBA 环境对照 Type ... End Type + Put/Get 的实际字节，确定字段对齐、填充及平台差异；未差分前不自动推导偏移。
+- **当前限制：** 目前是显式 offset 的固定宽度标量子集，不是完整 VBA UDT ABI 实现，也尚未接入语言层声明和 Get/Put。
