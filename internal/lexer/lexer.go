@@ -310,14 +310,20 @@ func (l *Lexer) scanLineContinuation() {
 // physical line ends. A lone # in "Open ... As #1" is a file-number marker,
 // not the beginning of an unterminated date literal.
 func (l *Lexer) isFileNumberContext() bool {
-	if len(l.tokens) == 0 { return false }
+	if len(l.tokens) == 0 {
+		return false
+	}
 	// Only the syntactic file-number marker is a Hash token. Later #...#
 	// sequences on the same statement remain date literals.
 	last := l.tokens[len(l.tokens)-1]
 	first := len(l.tokens)-1
-	for first >= 0 && l.tokens[first].Kind != token.Newline && l.tokens[first].Kind != token.Colon { first-- }
+	for first >= 0 && l.tokens[first].Kind != token.Newline && l.tokens[first].Kind != token.Colon {
+		first--
+	}
 	first++
-	if first >= len(l.tokens) { return false }
+	if first >= len(l.tokens) {
+		return false
+	}
 	head := strings.ToLower(l.tokens[first].Lexeme)
 	switch head {
 	case "open":
