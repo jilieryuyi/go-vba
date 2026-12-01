@@ -200,11 +200,13 @@ func (*ReDimStatement) statementNode() {}
 type RedimTarget struct {
 	NodeBase
 	Name       string
+	Target     Expression
 	Dimensions []*ArrayBound
 }
 type EraseStatement struct {
 	NodeBase
-	Names []string
+	Names   []string
+	Targets []Expression
 }
 
 func (*EraseStatement) statementNode() {}
