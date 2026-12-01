@@ -600,4 +600,4 @@
 
 - [x] 在计算固定数组维度长度时，先检查 inclusive span 再执行加一，避免 MinInt64..MaxInt64 等范围的 uint64 回绕为零。
 - [x] 对完整 int64 范围、超限负区间和超限正区间增加回归测试。
-- [ ] 等待 GitHub Actions 完成 gofmt、go test ./... 与 go vet ./... 验收。
+- [x] GitHub Actions Run 46614955568 已通过 gofmt、go test ./... 与 go vet ./...。
