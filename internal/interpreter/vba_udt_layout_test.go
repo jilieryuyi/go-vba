@@ -249,3 +249,22 @@ func TestVBAUDTLayoutNestedTypeMismatchAndArrayMetadataValidation(t *testing.T) 
 		t.Fatal("expected array without fixed bounds to be rejected")
 	}
 }
+
+func TestVBAUDTLayoutRejectsOverflowingFixedArrayBounds(t *testing.T) {
+	bounds := []runtime.ArrayBound{
+		{Lower: -1 << 63, Upper: 1<<63 - 1},
+		{Lower: -1 << 63, Upper: -1<<63 + (1 << 24)},
+		{Lower: 0, Upper: 1 << 24},
+	}
+	for i, bound := range bounds {
+		t.Run(fmt.Sprintf("case-%d", i+1), func(t *testing.T) {
+			_, err := NewVBAUDTLayout("Overflow", []VBAUDTFieldLayout{{
+				Name: "Values", Kind: runtime.ArrayKind, Offset: 0,
+				ArrayBounds: []runtime.ArrayBound{bound}, ElementKind: runtime.ByteKind,
+			}})
+			if err == nil {
+				t.Fatalf("expected oversized bounds %d To %d to be rejected", bound.Lower, bound.Upper)
+			}
+		})
+	}
+}
