@@ -30,6 +30,9 @@ type FileSystem interface {
 // capability. Passing nil revokes it. The capability is scoped to this context.
 func (c *EvaluationContext) SetFileSystem(filesystem FileSystem) {
 	if c != nil {
+		// A provider change revokes the old stream capability. Best-effort close
+		// all handles before dropping the reference to the previous provider.
+		_ = c.CloseAllFiles()
 		c.fileSystem = filesystem
 		c.dirCursor = nil
 	}
