@@ -140,7 +140,6 @@ func TestRegisterModuleRejectsDuplicateUDTName(t *testing.T) {
 	}
 }
 
-
 func TestDeclaredUDTFieldAssignmentsApplyTypeConversion(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Name: "TypedUDT", Declarations: []ast.Declaration{
