@@ -749,9 +749,9 @@
 
 ### P3-13 — UDT ByVal / Function 返回链补充验收（2026-12-01）
 
-- [ ] 验证嵌套 UDT 经 ByVal 参数进入 Function、作为同类型 UDT 返回，并在调用方独立修改返回值时不污染源值。
-- [ ] 验证 Function UDT 返回变量拒绝写入不同声明类型的 UDT。
-- [ ] 取得上述回归测试的 Go 1.23 CI 证据（gofmt、go test ./...、go vet ./...）；CI 未通过前不得勾选完成。
+- [x] 验证嵌套 UDT 经 ByVal 参数进入 Function、作为同类型 UDT 返回，并在调用方独立修改返回值时不污染源值。
+- [x] 验证 Function UDT 返回变量拒绝写入不同声明类型的 UDT。
+- [x] 取得上述回归测试的 Go 1.23 CI 证据（gofmt、go test ./...、go vet ./...）；Run 46647632003 全部通过。
 - [ ] 后续补齐 UDT/Variant 中嵌套 Host Object 字段的引用身份与 ByVal 复合值隔离测试。
 - **当前提交：** `90ba1e45916269df180844efd2bffe8f85110b08`（测试代码；CI 尚无可见运行记录）。
 - **边界：** 新增测试覆盖解释器内部值语义，不构成 Windows Office VBA 差分证据。
@@ -761,4 +761,4 @@
 
 - 首次 Run `46647260233`：格式检查通过；`go test ./...` 因两条 ByRef UDT 测试使用宿主注入变量而缺少声明类型元数据失败。
 - 修复提交 `4032122c9c40456180c70097496eea3f3c7d085e`：改用模块级 VBA UDT 变量声明；增加宿主注入值的类型元数据边界测试。
-- 修复提交对应 Run `46647632003` 正在执行，待确认 gofmt、go test、go vet 全部通过后再完成本任务。
+- 修复提交对应 Run `46647632003` 已通过：gofmt、go test ./...、go vet ./... 全部成功。
