@@ -1,0 +1,140 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestByValNestedUDTFunctionReturnIsIndependent(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	inner := &ast.UserTypeDeclaration{
+		Name: "InnerRecord",
+		Fields: []*ast.VariableDeclarator{
+			{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+		},
+	}
+	outer := &ast.UserTypeDeclaration{
+		Name: "OuterRecord",
+		Fields: []*ast.VariableDeclarator{
+			{Name: "Inner", Type: &ast.TypeReference{Name: "InnerRecord"}},
+			{Name: "Label", Type: &ast.TypeReference{Name: "String"}},
+		},
+	}
+	module := &ast.Module{
+		Name: "UDTReturns",
+		Declarations: []ast.Declaration{
+			inner,
+			outer,
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "source", Type: &ast.TypeReference{Name: "OuterRecord"}},
+				{Name: "result", Type: &ast.TypeReference{Name: "OuterRecord"}},
+			}},
+			procedure("CopyRecord", ast.FunctionProcedure,
+				[]*ast.Parameter{{
+					Name: "value", Passing: ast.ByVal,
+					Type: &ast.TypeReference{Name: "OuterRecord"},
+				}},
+				&ast.TypeReference{Name: "OuterRecord"},
+				"CopyRecord = value"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register UDT module: %v", err)
+	}
+
+	if err := ctx.ExecuteModule("UDTReturns", parseStatementsForContext(`
+source.Inner.Count = 12
+source.Label = "original"
+result = CopyRecord(source)
+result.Inner.Count = 99
+result.Label = "changed"
+`)); err != nil {
+		t.Fatalf("execute UDT copy/return chain: %v", err)
+	}
+
+	source, err := ctx.modules[normalizeIdentifier("UDTReturns")].variables.Get("source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := ctx.modules[normalizeIdentifier("UDTReturns")].variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assertUDTLongField := func(value runtime.Variant, path []string, want int64) {
+		t.Helper()
+		for _, field := range path {
+			value, err = value.Field(field)
+			if err != nil {
+				t.Fatalf("read UDT field %s: %v", field, err)
+			}
+		}
+		got, convertErr := runtime.Convert(value, runtime.LongKind)
+		if convertErr != nil {
+			t.Fatalf("convert UDT field: %v", convertErr)
+		}
+		number, _ := got.Int64()
+		if number != want {
+			t.Fatalf("UDT field %v = %d, want %d", path, number, want)
+		}
+	}
+	assertUDTLongField(source, []string{"Inner", "Count"}, 12)
+	assertUDTLongField(result, []string{"Inner", "Count"}, 99)
+
+	sourceLabel, err := source.Field("Label")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if label, _ := sourceLabel.Text(); label != "original" {
+		t.Fatalf("source.Label = %q, want original", label)
+	}
+	resultLabel, err := result.Field("Label")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if label, _ := resultLabel.Text(); label != "changed" {
+		t.Fatalf("result.Label = %q, want changed", label)
+	}
+
+	typeName, err := result.UserDefinedTypeName()
+	if err != nil || typeName != "OuterRecord" {
+		t.Fatalf("result UDT type = %q, err = %v", typeName, err)
+	}
+}
+
+func TestUDTFunctionReturnRejectsWrongDeclaredType(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTReturnTypeGuard",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "FirstRecord",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Value", Type: &ast.TypeReference{Name: "Long"}},
+				},
+			},
+			&ast.UserTypeDeclaration{
+				Name: "SecondRecord",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Value", Type: &ast.TypeReference{Name: "Long"}},
+				},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "wrong", Type: &ast.TypeReference{Name: "SecondRecord"}},
+			}},
+			procedure("BuildFirst", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "FirstRecord"},
+				"BuildFirst = wrong"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register UDT return guard module: %v", err)
+	}
+	err := ctx.ExecuteModule("UDTReturnTypeGuard", parseStatementsForContext("BuildFirst()"))
+	if err == nil {
+		t.Fatal("expected assignment of a different UDT type to fail")
+	}
+}
