@@ -13,7 +13,7 @@ func TestRegisterModuleAssignsDistinctIdentitiesToSameNamedPrivateUDTs(t *testin
 		{
 			Name: "FirstModule",
 			Declarations: []ast.Declaration{
-				&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+				&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
 				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "item", Type: udtType("Record")}}},
 			},
 		},
