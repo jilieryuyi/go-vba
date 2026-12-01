@@ -374,3 +374,34 @@
 3. 在测试中主动触发目标过程运行时错误，再执行后续正常过程，验证错误帧与各上下文模块/过程状态没有泄漏。
 4. 检查 `invokeProcedureDeclaration` 的恢复边界；如需修复，使用 defer 并补充 panic/error 双路径测试。
 5. 更新任务统计时重新计算 DEVELOPMENT_PLAN 复选框；不要将计划交付率表述成 Office 兼容率。
+
+## 2026-12-02 — 跨项目过程调用闭环扩展（最新交接）
+
+### 本轮已完成
+
+- `invokeProcedureDeclaration` 现在用 `defer` 统一恢复调用帧状态；Go panic 会在状态清理后继续传播，不被吞掉。
+- 源码级 A→B→A 嵌套调用测试通过；A/B 同名 `Api` 模块不会发生目标上下文串线。
+- 跨项目目标过程运行时错误可正确 unwind 共享深度和双方 callStack；随后正常跨项目调用仍可执行。
+- 跨项目命名参数重排、Optional Missing 占位、ParamArray 尾参打包组合测试通过。
+- 已将每轮扩大为大批量完整功能链推进的要求写入 `docs/DEVELOPMENT_RULES.md`。
+- 代码最终提交：`9a07badefef768ae4ff2be05c994809fbb081e72`。
+- Go 1.23 CI Run `46737664964`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 开发规则提交：`568ba5ffe5b6b9a29fcfc67dc370d23223842699`；计划提交：`5051de6a8d43d536b009db8292d23b481e86ab61`；状态提交：`9817972cf697618750a035185a3f86554a77e030`。
+
+### 当前计划进度
+
+- `DEVELOPMENT_PLAN.md`：268/427（62.8%），为任务复选框交付率，不代表 Office VBA 兼容率。
+- P3-19 仍有两项未完成：可控 Go panic 注入测试；Windows Office VBA 差分验证。
+
+### 下一轮按完整功能域推进
+
+1. 设计受控 panic 注入点或内部测试钩子，不污染公开 API；验证 panic 经过跨项目 A→B→A 时，所有 EvaluationContext 的 currentModule、Variables、Options、Static、resume/error handler、callDepth、callStack 与 coordinator frames 均恢复。
+2. 将错误帧快照接入可观测的测试断言，验证错误发生时帧顺序包含调用者与目标项目；验证 `Err` 处理/传播后不会残留上一轮项目帧。
+3. 扩展跨项目组合参数矩阵：ByRef UDT 与字段/数组 lvalue、ByVal UDT/Variant 复合值、命名参数与 Optional default、ParamArray 空/多元素，以及错误参数绑定不应进入目标过程体。
+4. 检查 Project Reference 的生命周期与 coordinator 共享边界：执行开始后禁止变更引用图；同一目标被多个 alias 引用时明确是否允许；循环图注册与重复 coordinator 传播必须保持一致。
+5. Windows Office VBA 差分环境不可用时，继续扩展可复现的语义规范测试，但不得把这些测试标记为 Office 差分通过。
+
+### 继续开发约束
+
+用户要求每轮显著增加代码量和推进范围。后续“继续”默认推进上述多个相互关联的任务，优先完成可闭环的代码、集成测试和文档；避免只做单个小测试或单个接口。
+
