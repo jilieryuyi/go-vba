@@ -517,7 +517,6 @@ func TestRegisterModuleImportsPublicUDTIntoModuleTypeScope(t *testing.T) {
 	}
 }
 
-
 func TestModulePrivateUDTShadowsProjectPublicUDT(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterModule(&ast.Module{Name: "PublicDefinitions", Declarations: []ast.Declaration{
