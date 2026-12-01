@@ -1777,3 +1777,10 @@
 - **代码提交：** `4a264fa8`；**测试提交：** `0db6715c`；**计划文档：** `5b6d0f31`。
 - **验证状态：** GitHub Actions run `46604717827`（测试提交）待完成；在 run 成功前不标记本轮 CI 验收通过。
 - **下一步：** 扩展 Binary 动态 Variant 数组的读取边界设计；随后推进 UDT 字段布局（字段顺序、固定宽度、字符串与嵌套类型约束）及 Windows Office 字节级差分。
+
+
+### 2026-12-01 — P6-14 CI 格式修复
+
+- 检查 run 46604809740 后确认失败点仍为 `internal/interpreter/vba_binary_codec_test.go` 的 gofmt；测试与 vet 因格式检查失败而被跳过，并非测试失败。
+- 已在提交 `46be95115976020e0096f3b601514ea804c18dcf` 将全部三处单行 if 展开为 gofmt 格式。
+- 新提交的 CI 尚待 GitHub Actions 返回结果；在 gofmt、`go test ./...`、`go vet ./...` 全部成功前，不将本阶段标记为验收通过。
