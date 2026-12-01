@@ -72,7 +72,9 @@ func TestRandomDynamicVariantArrayRoundTrip(t *testing.T) {
 		}
 	}
 	encoded, err := encodeVBAFileDynamicArray(array, runtime.EmptyKind)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got := binary.LittleEndian.Uint16(encoded[:2]); got != 1 {
 		t.Fatalf("rank = %d, want 1", got)
 	}
