@@ -34,6 +34,9 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 	if file.mode != VBAFileBinary {
 		return nil, fmt.Errorf("Get: raw byte access requires Binary mode")
 	}
+	if file.access == VBAFileWrite {
+		return nil, fmt.Errorf("Get: file number %d is not readable", number)
+	}
 	if count < 0 {
 		return nil, fmt.Errorf("Get: byte count cannot be negative")
 	}
@@ -66,6 +69,9 @@ func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byt
 	if file.mode != VBAFileBinary {
 		return fmt.Errorf("Put: raw byte access requires Binary mode")
 	}
+	if file.access == VBAFileRead {
+		return fmt.Errorf("Put: file number %d is not writable", number)
+	}
 	if position != nil {
 		if *position < 1 {
 			return fmt.Errorf("Put: position must be greater than zero")
@@ -94,6 +100,9 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 	if file.mode != VBAFileRandom || file.recordLen < 1 {
 		return nil, fmt.Errorf("Get: Random mode requires a configured record length")
 	}
+	if file.access == VBAFileWrite {
+		return nil, fmt.Errorf("Get: file number %d is not readable", number)
+	}
 	if record < 1 {
 		return nil, fmt.Errorf("Get: record number must be greater than zero")
 	}
@@ -117,6 +126,9 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	}
 	if file.mode != VBAFileRandom || file.recordLen < 1 {
 		return fmt.Errorf("Put: Random mode requires a configured record length")
+	}
+	if file.access == VBAFileRead {
+		return fmt.Errorf("Put: file number %d is not writable", number)
 	}
 	if record < 1 {
 		return fmt.Errorf("Put: record number must be greater than zero")
