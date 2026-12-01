@@ -380,3 +380,40 @@ doc.Grid.Cells(2, 3) = 23
 		t.Fatal("Preserve must reject changing a non-final dimension through nested UDT fields")
 	}
 }
+
+
+func TestNestedUDTDynamicArrayFieldPassedWholeByRef(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "LineItem", Fields: []*ast.VariableDeclarator{
+			{Name: "Values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+		}},
+		&ast.UserTypeDeclaration{Name: "Invoice", Fields: []*ast.VariableDeclarator{
+			udtField("Item", "LineItem"),
+		}},
+		procedure("AddToArray", ast.SubProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}, Dimensions: []*ast.ArrayBound{{}}},
+		}, nil, "values(0) = values(0) + 3"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register nested UDT and procedure declarations: %v", err)
+	}
+	lineItem := runtime.UserDefinedValue("LineItem", map[string]runtime.Variant{
+		"Values": runtime.UnallocatedArrayWithDefault(runtime.Long(0)),
+	})
+	invoice := runtime.UserDefinedValue("Invoice", map[string]runtime.Variant{"Item": lineItem})
+	if err := ctx.DeclareVariable("invoice", invoice); err != nil {
+		t.Fatal(err)
+	}
+	source := "ReDim invoice.Item.Values(0 To 1)\ninvoice.Item.Values(0) = 7\nAddToArray invoice.Item.Values"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("pass nested UDT array field ByRef: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("invoice.Item.Values(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := got.Int64(); n != 10 {
+		t.Fatalf("nested UDT array field element = %v, want 10", got)
+	}
+}
