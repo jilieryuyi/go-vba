@@ -410,3 +410,68 @@ func TestRandomGetPutDeclaredVariantDecimalAndErrorFromSource(t *testing.T) {
 		t.Fatalf("Random record lengths: Decimal=%d Error=%d", len(fs.files["variant-decimal.dat"].data), len(fs.files["variant-error.dat"].data))
 	}
 }
+
+
+func TestRandomGetPutDynamicArrayDescriptorRoundTripFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["dynamic-array.dat"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Dim matrix() As Integer\nReDim matrix(1 To 2, -1 To 0)\nmatrix(1, -1) = 11\nmatrix(1, 0) = 12\nmatrix(2, -1) = 21\nmatrix(2, 0) = 22")
+	executeFileSource(t, ctx, "Open \"dynamic-array.dat\" For Random As #21 Len = 26\nPut #21, 1, matrix\nErase matrix\nGet #21, 1, matrix\nClose #21")
+
+	wantDescriptor := []byte{
+		2, 0, // rank
+		2, 0, 0, 0, 1, 0, 0, 0, // dimension 1: count 2, lower bound 1
+		2, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, // dimension 2: count 2, lower bound -1
+	}
+	if got := fs.files["dynamic-array.dat"].data[:len(wantDescriptor)]; string(got) != string(wantDescriptor) {
+		t.Fatalf("dynamic array descriptor = %v, want %v", got, wantDescriptor)
+	}
+
+	matrix, err := ctx.Variables.Get("matrix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := matrix.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: 1, Upper: 2}, {Lower: -1, Upper: 0}}
+	if len(bounds) != len(wantBounds) || bounds[0] != wantBounds[0] || bounds[1] != wantBounds[1] {
+		t.Fatalf("dynamic array bounds = %#v, want %#v", bounds, wantBounds)
+	}
+	for _, item := range []struct {
+		indices []int64
+		want    int64
+	}{
+		{[]int64{1, -1}, 11},
+		{[]int64{1, 0}, 12},
+		{[]int64{2, -1}, 21},
+		{[]int64{2, 0}, 22},
+	} {
+		value, err := matrix.ArrayAt(item.indices)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := value.Int64()
+		if err != nil || got != item.want {
+			t.Fatalf("matrix%v = %d, %v; want %d", item.indices, got, err, item.want)
+		}
+	}
+}
+
+func TestDynamicArrayDescriptorRejectsInvalidRankAndBounds(t *testing.T) {
+	if _, err := decodeVBAFileDynamicArray(runtime.Integer(0), []byte{0, 0}); err == nil {
+		t.Fatal("expected zero-rank descriptor to fail")
+	}
+	if _, err := decodeVBAFileDynamicArray(runtime.Integer(0), []byte{1, 0, 0, 0}); err == nil {
+		t.Fatal("expected truncated descriptor to fail")
+	}
+	overflowUpper := []byte{
+		1, 0,
+		2, 0, 0, 0,
+		0xff, 0xff, 0xff, 0x7f,
+	}
+	if _, err := decodeVBAFileDynamicArray(runtime.Integer(0), overflowUpper); err == nil {
+		t.Fatal("expected upper-bound overflow to fail")
+	}
+}
