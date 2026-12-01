@@ -577,3 +577,12 @@
 - [ ] 支持 UDT 局部变量、数组字段及类/项目模块类型可见性。
 - [x] 基于显式布局描述符接入 Binary/Random `Get #` / `Put #`，支持固定宽度标量 UDT 字段和显式 padding；不推断平台 ABI padding。
 - [ ] 扩展固定长度字符串、数组字段和嵌套 UDT 的显式记录布局，并补充目标 Office / 平台差分验证。
+
+### P6-15 增量 — 显式 ASCII 固定长度 String 字段（2026-12-01）
+
+- [x] UDT 布局支持 `StringKind` 固定宽度字段：必须显式指定正数 `Size`（字节）及 `Encoding: "ASCII"`。
+- [x] Encode 以 ASCII 空格补齐字段；超宽内容和非 ASCII 字符明确报错，不静默截断或依赖宿主代码页。
+- [x] Decode 按固定宽度读取并去除尾部 ASCII 填充空格；测试覆盖 padding、往返、编码缺省、超宽和非 ASCII 拒绝。
+- [ ] 扩展嵌套 UDT 与固定边界数组字段描述器；动态数组仍须独立定义文件表示，不得复用 SAFEARRAY 内存布局。
+- [ ] 补充 Binary/Random Get/Put 源码级集成测试，覆盖固定字符串以及未来嵌套/数组字段组合。
+- [ ] 在 Windows Office VBA 环境对照固定长度 String 的实际 Put/Get 字节，确认编码、填充、尾随空格与平台差异；当前 ASCII codec 仅为显式配置格式，不是 VBA 默认 ABI 声明。
