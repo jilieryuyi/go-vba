@@ -48,9 +48,10 @@ func DiagnoseDeclarationTypes(moduleName string, declaration ast.Declaration, sc
 				key := normalizeName(field.Name)
 				if seenFields[key] {
 					structuralDiagnostics = append(structuralDiagnostics, source.Diagnostic{
-						Code: "SEM017", Severity: source.SeverityError,
+						Code:    "SEM017",
+						Severity: source.SeverityError,
 						Message: fmt.Sprintf("duplicate UDT field name %q (field names are case-insensitive)", field.Name),
-						Span: field.GetSpan(),
+						Span:    field.GetSpan(),
 					})
 				} else {
 					seenFields[key] = true
