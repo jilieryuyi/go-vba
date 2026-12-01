@@ -21,8 +21,8 @@ func TestClassInitializeAndTerminateLifecycle(t *testing.T) {
 				Body: parseStatementsForContext("mState = 1"),
 			},
 			&ast.ProcedureDeclaration{
-				Kind: ast.SubProcedure,
-				Name: "Class_Terminate",
+				Kind:       ast.SubProcedure,
+				Name:       "Class_Terminate",
 				Body: parseStatementsForContext("mState = 2\nMe.State = 3"),
 			},
 			&ast.ProcedureDeclaration{
