@@ -764,3 +764,89 @@ Run()`)); err != nil {
 		t.Fatalf("caller payload(0) = %d, want 1 after callee ByVal mutation", got)
 	}
 }
+
+func TestSourceLevelCrossProjectByRefArrayAndElementWriteBack(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	arrayParameter := &ast.Parameter{
+		Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+		Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("2")}},
+	}
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("MutateArray", ast.SubProcedure, []*ast.Parameter{arrayParameter}, nil,
+			"items(0) = items(0) + 10\nitems(2) = items(2) + 20"),
+		procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
+		}, nil, "value = value + 1"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	arrayDeclaration := &ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+		Name: "payload", Type: &ast.TypeReference{Name: "Long"},
+		Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("2")}},
+	}}}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		arrayDeclaration,
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"payload(0) = 1\npayload(1) = 5\npayload(2) = 7\nLib.Api.MutateArray(payload)\nLib.Api.Increment(payload(1))"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("execute cross-project array ByRef chain: %v", err)
+	}
+	payload, err := caller.modules["client"].variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range []int64{11, 6, 27} {
+		value, valueErr := payload.ArrayAt([]int64{int64(index)})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		got, _ := value.Int64()
+		if got != want {
+			t.Errorf("payload(%d) = %d, want %d", index, got, want)
+		}
+	}
+}
+
+func TestSourceLevelCrossProjectParenthesizedArrayByRefIsRejected(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{{
+			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
+		}}, nil, "items(0) = 99"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "payload", Type: &ast.TypeReference{Name: "Long"},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil, "Lib.Api.Mutate((payload))"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("parenthesized whole-array ByRef error = %v, want ErrUnsupportedArgument", err)
+	}
+	payload, err := caller.modules["client"].variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload.Kind() != runtime.ArrayKind {
+		t.Fatalf("payload kind after rejected call = %s, want Array", payload.Kind())
+	}
+}
+
