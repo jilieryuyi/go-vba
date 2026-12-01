@@ -690,3 +690,9 @@
 - **代码提交：** `854e3687`、`24c72351`、`a1aa725b`、`5831415a`、`a2d92fa1`、`57e68deb`、`91a35eb4`、`db6365ec`、`6c90c206`、`82d8da0c`、`34b479b9`、`6d1badc2`、`f73a9fd0`、`bba90986`。
 - **CI 验收：** Run `46635095704`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。早期提交中格式门禁和测试预期曾失败，已逐项修正；最终以本 Run 为准。
 - **边界：** 目前只支持 UDT 成员字段链的 ReDim/Preserve/Erase；不代表 UDT 动态数组在所有 VBA 参数、模块、项目和 Office 文件 I/O 场景下均兼容。
+
+### P3-12 / P6-15 回归扩展 — 嵌套 UDT 动态数组字段
+
+- [x] 验证嵌套 UDT 成员链 `outer.Inner.Items` 的动态数组初始状态、ReDim、元素读写、Preserve、LBound/UBound、Erase 和重新分配。
+- [x] 通过 Parser + Interpreter 源码级执行覆盖完整生命周期，确保嵌套字段代理存储逐层写回。
+- [ ] 后续扩展嵌套多维 Preserve 边界、数组整体 ByRef 与 Binary/Random Get/Put 组合场景；对照 Windows Office VBA 参考行为。
