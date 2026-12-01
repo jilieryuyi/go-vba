@@ -84,7 +84,7 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 		}
 		if v.declaredUDTIdentity != "" {
 			identity, identityErr := value.UserDefinedTypeIdentity()
-			if identityErr != nil || identity != v.declaredUDTIdentity {
+			if identityErr != nil || (identity != v.declaredUDTIdentity && !(identity == "" && v.allowIdentitylessUDT)) {
 				return fmt.Errorf("%w: variable %s requires UDT declaration %s, got %s", ErrUDTTypeMismatch, v.name, v.declaredUDTIdentity, identity)
 			}
 		}
