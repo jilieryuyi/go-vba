@@ -145,14 +145,22 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 	copied := append([]int64(nil), indices...)
 	var declaredKind runtime.Kind
 	hasDeclaredKind := false
-	if array, arrayErr := base.currentValue(); arrayErr == nil {
-		if initial, defaultErr := array.ArrayElementDefault(); defaultErr == nil &&
-			initial.Kind() != runtime.EmptyKind && initial.Kind() != runtime.MissingKind {
-			declaredKind, hasDeclaredKind = initial.Kind(), true
-		}
+	var elementDefault runtime.Variant
+	if base.arrayDeclared {
+		elementDefault = base.arrayElementDefault.Clone()
+	} else if array, arrayErr := base.currentValue(); arrayErr == nil {
+		elementDefault, _ = array.ArrayElementDefault()
+	}
+	if elementDefault.Kind() != runtime.EmptyKind && elementDefault.Kind() != runtime.MissingKind {
+		declaredKind, hasDeclaredKind = elementDefault.Kind(), true
+	}
+	declaredUDTType := ""
+	if elementDefault.Kind() == runtime.UserDefinedKind {
+		declaredUDTType, _ = elementDefault.UserDefinedTypeName()
 	}
 	return &variable{
 		name: name, declaredKind: declaredKind, hasDeclaredKind: hasDeclaredKind,
+		declaredUDTType: declaredUDTType,
 		readValue: func() (runtime.Variant, error) {
 			array, err := base.currentValue()
 			if err != nil {
