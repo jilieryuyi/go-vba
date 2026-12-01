@@ -1221,6 +1221,53 @@ func TestSourceLevelCrossProjectByRefVariantArrayRejectsTypedArray(t *testing.T)
 	}
 }
 
+func TestSourceLevelCrossProjectByRefVariantArrayPreservesElementSubtypes(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{{
+			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
+		}}, nil, "items(0) = \"updated\"\nitems(1) = 99"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "payload", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, IsArray: true,
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"payload(0) = 7\npayload(1) = \"before\"\nCall Lib.Api.Mutate(payload)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("pass Variant array ByRef: %v", err)
+	}
+	payload, err := caller.modules["client"].variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := payload.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := first.Text(); got != "updated" {
+		t.Fatalf("payload(0) = %q, want updated", got)
+	}
+	second, err := payload.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := second.Int64(); got != 99 {
+		t.Fatalf("payload(1) = %d, want 99", got)
+	}
+}
+
 func TestSourceLevelCrossProjectArrayBindingFailureLeavesExecutionStateUntouched(t *testing.T) {
 	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
