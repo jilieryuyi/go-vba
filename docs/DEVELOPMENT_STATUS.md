@@ -2539,3 +2539,12 @@
 - 中间修复记录：2bf4c9b 因 Go 字符串字面量换行错误未通过格式阶段；dd98afe 因文件尾多余空行未通过格式阶段；均已在最终提交修复，不作为验收结果。
 - 当前计划统计：280/438（63.9%），仅代表任务复选框交付率，不代表 Office VBA 兼容率。
 - 未覆盖：嵌套 UDT 内部数组字段本身作为 ByRef 数组实参的所有 rank/类型组合、跨项目深层嵌套（3 层以上）及 Windows Office VBA 差分。
+
+## 2026-12-02 — 嵌套 UDT 数组字段跨项目 ByRef
+
+- 新增 TestSourceLevelCrossProjectByRefNestedUDTArrayFieldWriteBackAndTypeIsolation。
+- 在 Consumer 导入的 Invoice → LineItem 中，直接将 invoice.Item.Values 作为 ByRef Long() 参数传入 Library；目标过程修改 Values(2)，调用方读取到 42，且 Values(-1) 的负下界仍有效。
+- 增加拒绝路径：同一 Long() 字段传给 String() ByRef 数组形参，返回 ErrUnsupportedArgument；目标过程入口计数不增加，数组值不受影响。
+- 最终代码提交：98a2b91ca150d5218dfc55f24a1cc0df6f1bacf1；Go 1.23 CI Run 46772572088：Check formatting、go test ./...、go vet ./... 全通过。
+- 两个中间提交因测试源码字面量及文件尾格式问题失败，已修正；不作为验收结果。
+- 当前计划统计：281/439（64.0%），仅代表计划任务复选框交付率，不代表 Office VBA 兼容率。
