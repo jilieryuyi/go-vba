@@ -717,6 +717,9 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			if err != nil {
 				return runtime.Variant{}, fmt.Errorf("%w: %w: %s receiver is not an object", ErrUnsupportedMember, runtime.ErrObjectRequired, member.Name)
 			}
+			if view, ok := object.(*classInterfaceView); ok {
+				return view.invokeCall(member.Name, call, c)
+			}
 			if instance, ok := object.(*classInstance); ok {
 				if value, delegated, delegateErr := instance.invokePropertyGetDefault(member.Name, call, c); delegated || delegateErr != nil {
 					return value, delegateErr
@@ -1357,6 +1360,9 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			object, err := receiver.Object()
 			if err != nil {
 				return fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
+			}
+			if view, isInterface := object.(*classInterfaceView); isInterface {
+				return view.assignPropertyWithArguments(member.Name, target.Arguments, value, node.Kind, c)
 			}
 			if instance, isClass := object.(*classInstance); isClass {
 				if delegated, delegateErr := instance.assignThroughPropertyGetDefault(member.Name, target.Arguments, value, node.Kind, c); delegated || delegateErr != nil {
