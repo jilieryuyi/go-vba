@@ -93,7 +93,7 @@ func TestFilesystemBuiltinsUseInjectedCapability(t *testing.T) {
 
 func TestFilesystemBuiltinsRequireCapabilityAndValidatePaths(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if _, err := ctx.Evaluate(parseExpressionForContext("FileLen("x")")); err == nil {
+	if _, err := ctx.Evaluate(parseExpressionForContext("FileLen(\\"x\\")")); err == nil {
 		t.Fatal("FileLen without an injected filesystem must fail")
 	}
 
@@ -101,13 +101,13 @@ func TestFilesystemBuiltinsRequireCapabilityAndValidatePaths(t *testing.T) {
 		"folder": {IsDir: true},
 		"large":  {Size: 1 << 31},
 	}})
-	if _, err := ctx.Evaluate(parseExpressionForContext("FileLen("folder")")); err == nil {
+	if _, err := ctx.Evaluate(parseExpressionForContext("FileLen(\\"folder\\")")); err == nil {
 		t.Fatal("FileLen on a directory must fail")
 	}
-	if _, err := ctx.Evaluate(parseExpressionForContext("FileLen("large")")); err == nil {
+	if _, err := ctx.Evaluate(parseExpressionForContext("FileLen(\\"large\\")")); err == nil {
 		t.Fatal("FileLen outside VBA Long range must fail")
 	}
-	if _, err := ctx.Evaluate(parseExpressionForContext("GetAttr("missing")")); err == nil {
+	if _, err := ctx.Evaluate(parseExpressionForContext("GetAttr(\\"missing\\")")); err == nil {
 		t.Fatal("GetAttr for a missing path must propagate provider error")
 	}
 }
@@ -147,6 +147,9 @@ func TestDirEnumerationPatternAttributesAndReset(t *testing.T) {
 	}
 	if got := eval(`Dir("*.TXT")`); got != "alpha.txt" {
 		t.Fatalf("case-insensitive Dir = %q", got)
+	}
+	if got := eval(`Dir("")`); got != "" {
+		t.Fatalf("empty pathname Dir = %q", got)
 	}
 }
 
