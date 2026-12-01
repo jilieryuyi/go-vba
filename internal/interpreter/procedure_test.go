@@ -1006,7 +1006,6 @@ func TestUDTDeclaredTypeConstraintsCoverAssignmentsParametersAndReturns(t *testi
 	}
 }
 
-
 func TestUDTArrayElementPreservesDeclaredTypeForAssignmentAndByRef(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	recordA := runtime.UserDefinedValue("RecordA", map[string]runtime.Variant{"Value": runtime.Long(1)})
