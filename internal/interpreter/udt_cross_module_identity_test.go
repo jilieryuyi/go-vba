@@ -52,7 +52,7 @@ func TestCrossModulePrivateUDTFunctionReturnCannotAssignToSameNamedCallerType(t 
 	callee := &ast.Module{
 		Name: "ReturnCallee",
 		Declarations: []ast.Declaration{
-			&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("Label", "String")}},
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "source", Type: udtType("Record")}}},
 			procedure("BuildRecord", ast.FunctionProcedure, nil, udtType("Record"), "BuildRecord = source"),
 		},
