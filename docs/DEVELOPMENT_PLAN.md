@@ -617,8 +617,9 @@
 - [x] 固定边界数组字段初始化及默认元素值。
 - [x] UDT 字段数组的索引读取、元素赋值和父 UDT 写回。
 - [x] 数组元素类型转换与非法值拒绝。
-- [x] 动态数组字段无固定边界时明确拒绝并保证模块注册回滚。
-- [ ] UDT 数组字段的 ByRef 参数转发、嵌套多维数组、Erase/生命周期语义及 Binary/Random Get/Put ABI 差分测试。
+- [x] UDT 动态数组字段无固定边界时创建未分配数组，并保留元素声明默认值；模块注册失败仍保证回滚。
+- [x] UDT 数组字段的 Erase/生命周期语义：动态字段释放后可重新 ReDim，固定字段 Erase 重置元素并保留边界。
+- [ ] UDT 数组字段的完整 ByRef 参数兼容矩阵、嵌套多维动态数组及 Binary/Random Get/Put ABI 差分测试。
 
 
 ### P3-06 / P3-07 增量 — UDT 数组字段参数与多维索引
@@ -626,7 +627,8 @@
 - [x] UDT 固定数组元素作为 ByRef 实参并验证调用方回写。
 - [x] 数组元素声明类型在 ByRef 绑定时参与类型检查。
 - [x] UDT 固定数组字段的多维边界初始化、索引读取和写入。
-- [ ] 动态数组字段、字段数组 ReDim/Preserve/Erase、对象数组 ByRef、完整 ByRef 类型兼容矩阵和 Office 行为差分测试。
+- [x] 动态 UDT 数组字段及 ReDim/Preserve/Erase 已通过 P3-12 完整生命周期链覆盖。
+- [ ] 对象数组 ByRef、数组整体参数传递、完整 ByRef 类型兼容矩阵和 Office 行为差分测试。
 
 
 ### P3-08 增量 — UDT ByVal 参数复制边界
@@ -672,4 +674,19 @@
 - [x] 从数组声明的默认元素值提取 UDT 类型名，并将其写入数组元素 ByRef 单元的声明类型元数据。
 - [x] UDT 数组元素 Let 赋值复用 Environment UDT 类型校验，拒绝同为 UserDefinedKind 但类型名不同的值。
 - [x] 增加回归测试覆盖同类型 ByRef 成功、异类型 ByRef 拒绝、元素赋值正反向检查，并通过 Go 1.23 CI（Run 46622998493）。
-- [ ] 扩展动态 UDT 数组 ReDim/Preserve/Erase、数组参数整体传递及跨模块数组声明类型传播；在 Windows Office VBA 中进行行为差分。
+- [x] 动态 UDT 数组字段 ReDim/Preserve/Erase 已在 P3-12 实现并通过 CI。
+- [ ] 数组参数整体传递、跨模块数组声明类型传播；在 Windows Office VBA 中进行行为差分。
+
+
+### P3-12 — UDT 动态数组字段生命周期（2026-12-01）
+
+- [x] AST 为 ReDim/Erase 增加可赋值目标表达式，保留旧的 Name/Names 字段以兼容既有调用方。
+- [x] Parser 支持 `ReDim record.Items(...)`、`ReDim Preserve record.Items(...)` 和 `Erase record.Items` 形式的 UDT 成员目标。
+- [x] UDT 动态数组字段初始化为带元素默认类型的未分配数组；字段 lvalue 保留 `arrayDeclared`、`arrayFixed` 和元素默认值元数据。
+- [x] ReDim/Preserve/Erase 通过字段 lvalue 写回父 UDT；动态字段 Erase 后可重新分配，固定数组字段拒绝 ReDim、Erase 后保留 bounds 并重置元素。
+- [x] 回归测试覆盖动态字段初始未分配、ReDim、元素读写、Preserve 数据保留、LBound/UBound、Erase、重新 ReDim，以及固定数组字段的 ReDim 拒绝和 Erase 重置。
+- [ ] 扩展嵌套 UDT 中的动态数组字段、字段数组整体参数传递和完整多维 Preserve 边界测试。
+- [ ] 在 Windows Office VBA 中对照动态数组 UDT 字段的声明、分配、保留和 Erase 行为；未完成差分前不宣称 Office 兼容。
+- **代码提交：** `854e3687`、`24c72351`、`a1aa725b`、`5831415a`、`a2d92fa1`、`57e68deb`、`91a35eb4`、`db6365ec`、`6c90c206`、`82d8da0c`、`34b479b9`、`6d1badc2`、`f73a9fd0`、`bba90986`。
+- **CI 验收：** Run `46635095704`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。早期提交中格式门禁和测试预期曾失败，已逐项修正；最终以本 Run 为准。
+- **边界：** 目前只支持 UDT 成员字段链的 ReDim/Preserve/Erase；不代表 UDT 动态数组在所有 VBA 参数、模块、项目和 Office 文件 I/O 场景下均兼容。
