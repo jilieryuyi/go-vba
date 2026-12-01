@@ -106,7 +106,6 @@ func decodeVBAFileValue(kind runtime.Kind, data []byte) (runtime.Variant, int, e
 	}
 }
 
-
 // encodeVBAFileArray serializes a one-dimensional homogeneous array as
 // consecutive scalar values. This is an explicit supported subset; the
 // declared lower bound does not alter the physical element order.
