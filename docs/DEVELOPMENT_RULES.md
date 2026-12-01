@@ -69,3 +69,9 @@
 - 根据 Microsoft VBA 文档，Dim / ReDim / Static 声明的整个数组不能直接按 ByVal 传递；数组参数通常按 ByRef 传递。若需隔离数组元素修改，应通过 Variant 承载数组按值传递，或在 ByRef 参数调用点使用额外括号强制按值传递。
 - 参考：<https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/array-argument-must-be-byref>。
 - 对上述规则的实现必须分别测试“整个数组 ByRef”“Variant 持有数组 ByVal”“ByRef 调用点强制 ByVal”，不可混为一种深拷贝语义。
+
+### ByRef 实参的额外括号
+
+- 对过程调用中的 ByRef 实参，若实参表达式本身被额外括号包裹（例如 `Increment ((number))`），应先求值为临时值，不得将其解析为调用方变量的可写引用。
+- 不要把普通过程调用参数列表的外层括号误判为强制按值：`Increment(number)` 与 `Increment ((number))` 的语法层次不同。
+- 对数组形态 ByRef 参数，额外括号产生的临时值不得被当作原声明数组的整体 ByRef 引用；应按 VBA 兼容性规则报错，后续通过 Windows Office VBA 差分确认精确错误类别。
