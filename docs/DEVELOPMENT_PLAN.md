@@ -512,6 +512,17 @@
 - [x] 补齐 Decimal 与 Error payload codec：Error 使用 4-byte HRESULT；Decimal 使用 16-byte DECIMAL（96-bit coefficient + scale/sign），并增加 Random 文件级往返测试。
 - [x] 实现 Random 动态数组 descriptor（2-byte rank + 每维 4-byte size + 4-byte lower bound）及同类型标量数组数据区；区分动态数组变量、固定数组和普通 Binary 数组。
 - [x] 扩展 Random 动态数组到 String 元素数组（逐元素 16-bit 长度 + ASCII 数据；支持 Erase 后 Get 恢复 bounds）。
-- [ ] 扩展动态数组到 Variant 元素数组、UDT/对象数组，并完成 Windows Office VBA 字节级差分验证。
+- [x] 扩展 Random 动态数组到 Variant 元素数组：每个元素使用独立 2-byte VarType descriptor 与对应 payload，支持异构标量、Empty、Null、String、Decimal、Error；对象/数组等不支持子类型明确拒绝。
+- [ ] 扩展动态数组到 UDT/对象数组，并完成 Windows Office VBA 字节级差分验证。
 - [ ] Binary 动态 String 数组的逐元素长度/目标读取契约仍待定义；当前明确不支持。
 - [ ] 覆盖 Variant 数组与动态数组 descriptor（区分 Variant scalar containing array 与真正 Variant array）。
+
+
+### P6-14 补充 — Random 动态 Variant() 数组（2026-12-01）
+
+- [x] 对声明元素默认类型为 Variant 的动态数组（运行时以 Empty 默认值标识），每个元素按独立 Variant 记录序列化：2-byte VarType descriptor + 对应 Random payload。
+- [x] 支持异构标量元素，不要求所有元素具有相同运行时 Kind；覆盖 Long、String、Null、Empty、Error，并复用既有 Decimal / 数值子类型 codec。
+- [x] Get 按每个元素的 descriptor 解码并恢复原始子类型；数组 rank、维度长度和 lower bound 仍由动态数组 descriptor 恢复。
+- [x] 增加对象元素拒绝测试，避免把 Host 对象引用或 Go 内存布局写入文件。
+- **兼容性边界：** Variant 元素数组当前仅在 Random 动态数组路径启用；Variant 元素中的 Object、Array、Nothing/Missing 等未定义或不支持的子类型仍明确拒绝。Binary 动态 Variant 数组、Office 字节级差分验证尚未完成。
+- **提交：** codec `4a264fa8`；测试 `0db6715c`。CI 正在执行，结果以 Actions 为准。
