@@ -486,3 +486,9 @@
 
 - [x] `Get #` / `Put #` 支持一维、已分配、非空、同子类型数组的连续标量读写；Binary 按字节，Random 按固定记录，保留目标数组边界与元素子类型。
 - [ ] 扩展数组文件格式：多维数组、Variant 异构数组、String 数组及 SAFEARRAY/边界元数据；完成后再进入 UDT 字段布局。
+
+
+### P6-09 — 多维数组文件读写
+- [x] 在受限标量数组 codec 中支持已分配的多维同类型数组，沿 Runtime row-major 顺序连续编码；Get 保留目标 bounds 与元素 subtype。
+- [ ] 后续补充与 VBA 原生 Binary/Random 文件布局的兼容性对照；在验证之前不将该内部负载描述为 Office 原生 SAFEARRAY 格式。
+- [ ] 继续评估 Variant、String、UDT 的文件布局及字段/类型元数据。
