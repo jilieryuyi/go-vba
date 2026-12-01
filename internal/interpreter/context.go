@@ -116,6 +116,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 	_ = context.registerBuiltInObjectFactories()
 	_ = context.registerBuiltInFunctions()
 	_ = context.registerBuiltInFileFunctions()
+	_ = context.registerDirFunction()
 	return context
 }
 
