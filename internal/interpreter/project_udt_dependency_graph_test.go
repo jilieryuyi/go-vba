@@ -330,7 +330,6 @@ func TestImportReferencedUserTypeGraphIsAtomicAcrossNestedProjectReferenceFailur
 	}
 }
 
-
 func TestImportReferencedUserTypeGraphDoesNotBindPrivateLocalTypeToReferenceExport(t *testing.T) {
 	referenced, err := project.New("ReferencedTypeLibrary")
 	if err != nil {
