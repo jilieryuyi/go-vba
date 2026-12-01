@@ -43,8 +43,10 @@ func (l *Lexer) Scan() ([]token.Token, []source.Diagnostic) {
 			l.scanString()
 		case r == '#' && l.statementStart && l.isCompilerDirective():
 			l.scanCompilerDirective()
-		case r == '#':
+		case r == '#' && l.hasDateLiteralTerminator():
 			l.scanDate()
+		case r == '#':
+			l.scanHash()
 		default:
 			l.scanOperatorOrIllegal()
 		}
@@ -302,6 +304,29 @@ func (l *Lexer) scanLineContinuation() {
 	}
 	l.line++
 	l.column = 1
+}
+
+
+// hasDateLiteralTerminator reports whether a closing # occurs before the
+// physical line ends. A lone # in "Open ... As #1" is a file-number marker,
+// not the beginning of an unterminated date literal.
+func (l *Lexer) hasDateLiteralTerminator() bool {
+	for i := l.offset + 1; i < len(l.input); i++ {
+		switch l.input[i] {
+		case '#':
+			return true
+		case '\r', '\n':
+			return false
+		}
+	}
+	return false
+}
+
+func (l *Lexer) scanHash() {
+	start := l.position()
+	l.advance()
+	l.emit(token.Hash, "#", start)
+	l.statementStart = false
 }
 
 func (l *Lexer) scanDate() {
