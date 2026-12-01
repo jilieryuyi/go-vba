@@ -161,3 +161,6 @@
 - 深层 Public/Private 边界逐跳执行；任意一跳找不到公开类型、发生歧义或循环，都必须失败并保留引用链上下文。
 - 多项目依赖图继续使用 staging maps 原子导入；全部节点与字段验证成功后才能提交正式 EvaluationContext。
 - 端到端依赖图通过不代表跨项目过程执行完成；ByVal/ByRef/Function 返回必须另行验证。
+
+
+- 声明项目模块内的 Private 类型名称具有本地遮蔽效果；当 Public UDT 字段引用同名类型时，不得在 Private 本地类型不可导出的情况下，悄悄绑定到 Project Reference 中同名 Public 类型。必须给出可定位错误并保持导入原子性。
