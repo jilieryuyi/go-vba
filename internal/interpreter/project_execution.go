@@ -135,7 +135,6 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	return result, nil
 }
 
-
 // RegisterProjectReference binds a VBA project-reference alias to the target
 // project's independent EvaluationContext and joins both contexts to the
 // same call-depth/error-stack coordinator.
