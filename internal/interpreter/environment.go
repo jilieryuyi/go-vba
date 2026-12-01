@@ -15,6 +15,7 @@ var (
 	ErrConstantAssignment = errors.New("cannot assign to VBA constant")
 	ErrInvalidAssignment  = errors.New("invalid VBA assignment kind or target")
 	ErrObjectTypeMismatch = errors.New("VBA object type mismatch")
+	ErrUDTTypeMismatch    = errors.New("VBA user-defined type mismatch")
 )
 
 type Environment struct {
@@ -30,6 +31,7 @@ type variable struct {
 	hasDeclaredKind     bool
 	declaredVariant     bool
 	declaredObjectType  string
+	declaredUDTType     string
 	arrayFixed          bool
 	arrayDeclared       bool
 	arrayElementDefault runtime.Variant
@@ -69,6 +71,15 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 		}
 	default:
 		return ErrInvalidAssignment
+	}
+	if v.declaredUDTType != "" {
+		if value.Kind() != runtime.UserDefinedKind {
+			return fmt.Errorf("%w: variable %s requires UDT %s, got %s", ErrUDTTypeMismatch, v.name, v.declaredUDTType, value.Kind())
+		}
+		actual, err := value.UserDefinedTypeName()
+		if err != nil || !strings.EqualFold(actual, v.declaredUDTType) {
+			return fmt.Errorf("%w: variable %s requires UDT %s, got %s", ErrUDTTypeMismatch, v.name, v.declaredUDTType, actual)
+		}
 	}
 	if kind == ast.SetAssignment {
 		if err := validateObjectType(value, v.declaredObjectType); err != nil {
