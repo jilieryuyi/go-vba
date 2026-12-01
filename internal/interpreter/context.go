@@ -440,7 +440,9 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 				return fmt.Errorf("%w: dimensions on non-array declaration %s", ErrUnsupportedStatement, item.Name)
 			}
 			if udtType := c.declaredUDTType(item.Type); udtType != "" {
-				if err := targetEnvironment.DeclareUserDefinedType(item.Name, initial, udtType, c.userTypeIdentity(udtType), false); err != nil { return err }
+				if err := targetEnvironment.DeclareUserDefinedType(item.Name, initial, udtType, c.userTypeIdentity(udtType), false); err != nil {
+					return err
+				}
 			} else if typed {
 				if err := targetEnvironment.DeclareTyped(item.Name, initial, kind, false); err != nil {
 					return err
@@ -540,7 +542,9 @@ func (c *EvaluationContext) lookupUserType(name string) *ast.UserTypeDeclaration
 }
 
 func (c *EvaluationContext) userTypeIdentity(typeName string) string {
-	if c == nil { return "" }
+	if c == nil {
+		return ""
+	}
 	return c.userTypeIdentities[normalizeIdentifier(typeName)]
 }
 
@@ -757,11 +761,17 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 	// kept in the project-wide registry and copied into each module's lookup
 	// view. A private declaration may shadow a public name in its own module.
 	stagedTypes := make(map[string]*ast.UserTypeDeclaration, len(c.userTypes))
-	for key, declaration := range c.userTypes { stagedTypes[key] = declaration }
+	for key, declaration := range c.userTypes {
+		stagedTypes[key] = declaration
+	}
 	publicIdentities := make(map[string]string, len(c.userTypeIdentities))
-	for key, identity := range c.userTypeIdentities { publicIdentities[key] = identity }
+	for key, identity := range c.userTypeIdentities {
+		publicIdentities[key] = identity
+	}
 	moduleTypeIdentities := make(map[string]string, len(c.userTypeIdentities))
-	for key, identity := range c.userTypeIdentities { moduleTypeIdentities[key] = identity }
+	for key, identity := range c.userTypeIdentities {
+		moduleTypeIdentities[key] = identity
+	}
 	moduleTypes := make(map[string]*ast.UserTypeDeclaration, len(c.userTypes))
 	for key, declaration := range c.userTypes {
 		moduleTypes[key] = declaration
