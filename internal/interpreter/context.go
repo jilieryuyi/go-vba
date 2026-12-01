@@ -87,6 +87,7 @@ type EvaluationContext struct {
 	staticLocals           map[*ast.ProcedureDeclaration]*Environment
 	moduleSequence         uint64
 	classes                map[string]*classDefinition
+	userTypes              map[string]*ast.UserTypeDeclaration
 	objectFactories        map[string]func() (runtime.Object, error)
 	fileSystem             FileSystem
 	openFiles              map[int]*vbaOpenFile
@@ -112,6 +113,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		modules:             make(map[string]*moduleRuntime),
 		staticLocals:        make(map[*ast.ProcedureDeclaration]*Environment),
 		classes:             make(map[string]*classDefinition),
+		userTypes:           make(map[string]*ast.UserTypeDeclaration),
 		objectFactories:     make(map[string]func() (runtime.Object, error)),
 		openFiles:           make(map[int]*vbaOpenFile),
 		builtinFunctions:    make(map[string]BuiltinFunction),
@@ -534,17 +536,42 @@ func variableDefault(reference *ast.TypeReference) (runtime.Variant, runtime.Kin
 }
 
 func (c *EvaluationContext) variableDefault(reference *ast.TypeReference) (runtime.Variant, runtime.Kind, bool, error) {
+	return c.variableDefaultForType(reference, make(map[string]bool))
+}
+
+func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference, visiting map[string]bool) (runtime.Variant, runtime.Kind, bool, error) {
 	initial, kind, typed, err := variableDefault(reference)
 	if err == nil || reference == nil {
 		return initial, kind, typed, err
 	}
-	if _, exists := c.classes[normalizeIdentifier(reference.Name)]; exists {
-		if reference.IsObject {
-			return runtime.Nothing(), runtime.NothingKind, false, nil
-		}
+	key := normalizeIdentifier(reference.Name)
+	if _, exists := c.classes[key]; exists {
 		return runtime.Nothing(), runtime.NothingKind, false, nil
 	}
-	return runtime.Variant{}, 0, false, err
+	declaration := c.userTypes[key]
+	if declaration == nil {
+		return runtime.Variant{}, 0, false, err
+	}
+	if visiting[key] {
+		return runtime.Variant{}, 0, false, fmt.Errorf("recursive VBA UDT value type %q", declaration.Name)
+	}
+	visiting[key] = true
+	defer delete(visiting, key)
+	fields := make(map[string]runtime.Variant, len(declaration.Fields))
+	for _, field := range declaration.Fields {
+		if field == nil || strings.TrimSpace(field.Name) == "" || field.Type == nil {
+			return runtime.Variant{}, 0, false, fmt.Errorf("VBA UDT %s contains an incomplete field declaration", declaration.Name)
+		}
+		if field.IsArray || len(field.Dimensions) > 0 {
+			return runtime.Variant{}, 0, false, fmt.Errorf("VBA UDT %s.%s: array fields are not supported yet", declaration.Name, field.Name)
+		}
+		value, _, _, fieldErr := c.variableDefaultForType(field.Type, visiting)
+		if fieldErr != nil {
+			return runtime.Variant{}, 0, false, fmt.Errorf("VBA UDT %s.%s: %w", declaration.Name, field.Name, fieldErr)
+		}
+		fields[field.Name] = value
+	}
+	return runtime.UserDefinedValue(declaration.Name, fields), runtime.UserDefinedKind, false, nil
 }
 
 const maxProcedureCallDepth = 256
@@ -571,12 +598,36 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		}
 		moduleOptions = analyzed
 	}
+	// Stage user-defined types before variable initialization so declarations
+	// can refer to types declared later in the same module. Nothing is committed
+	// to the context until the entire module registration succeeds.
+	stagedTypes := make(map[string]*ast.UserTypeDeclaration, len(c.userTypes))
+	for key, declaration := range c.userTypes {
+		stagedTypes[key] = declaration
+	}
+	for _, declaration := range module.Declarations {
+		userType, ok := declaration.(*ast.UserTypeDeclaration)
+		if !ok || userType == nil {
+			continue
+		}
+		key := normalizeIdentifier(userType.Name)
+		if key == "" {
+			return fmt.Errorf("VBA UDT name cannot be empty")
+		}
+		if _, exists := stagedTypes[key]; exists {
+			return fmt.Errorf("duplicate VBA UDT declaration %q", userType.Name)
+		}
+		if c.classes[key] != nil {
+			return fmt.Errorf("VBA UDT %q conflicts with a class type", userType.Name)
+		}
+		stagedTypes[key] = userType
+	}
 	moduleVariables := NewChildEnvironment(c.projectEnvironment())
 
 	// Build declarations in an isolated environment first. The module and
 	// procedure registries remain unchanged if validation fails.
-	previousVariables, previousOptions := c.Variables, c.Options
-	c.Variables, c.Options = moduleVariables, moduleOptions
+	previousVariables, previousOptions, previousTypes := c.Variables, c.Options, c.userTypes
+	c.Variables, c.Options, c.userTypes = moduleVariables, moduleOptions, stagedTypes
 	declarationErr := func() error {
 		for _, declaration := range module.Declarations {
 			if _, ok := declaration.(*ast.VariableDeclaration); !ok {
@@ -596,7 +647,7 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		}
 		return nil
 	}()
-	c.Variables, c.Options = previousVariables, previousOptions
+	c.Variables, c.Options, c.userTypes = previousVariables, previousOptions, previousTypes
 	if declarationErr != nil {
 		return fmt.Errorf("module %s declarations: %w", module.Name, declarationErr)
 	}
@@ -652,6 +703,7 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		procedures: pending, members: moduleMembers,
 	}
 	c.modules[moduleKey] = moduleState
+	c.userTypes = stagedTypes
 	c.moduleSequence++
 	for key, procedure := range pending {
 		if _, exists := c.procedures[key]; exists {
