@@ -33,6 +33,7 @@ type variable struct {
 	declaredObjectType  string
 	declaredUDTType     string
 	declaredUDTIdentity string
+	allowIdentitylessUDT bool
 	arrayFixed          bool
 	arrayDeclared       bool
 	arrayElementDefault runtime.Variant
