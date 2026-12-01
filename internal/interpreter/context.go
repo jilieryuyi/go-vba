@@ -29,6 +29,8 @@ var (
 	ErrResetDuringExecution           = errors.New("cannot reset VBA Static storage during execution")
 	ErrDuplicateObjectFactory         = errors.New("VBA object factory already registered")
 	ErrInvalidObjectFactory           = errors.New("invalid VBA object factory")
+	ErrDuplicateBuiltinFunction       = errors.New("VBA built-in function already registered")
+	ErrInvalidBuiltinFunction         = errors.New("invalid VBA built-in function")
 )
 
 type controlFlowSignal struct {
@@ -84,6 +86,7 @@ type EvaluationContext struct {
 	moduleSequence         uint64
 	classes                map[string]*classDefinition
 	objectFactories        map[string]func() (runtime.Object, error)
+	builtinFunctions       map[string]BuiltinFunction
 	rootVariables          *Environment
 	currentObject          runtime.Variant
 	errState               *errState
@@ -105,9 +108,11 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		staticLocals:        make(map[*ast.ProcedureDeclaration]*Environment),
 		classes:             make(map[string]*classDefinition),
 		objectFactories:     make(map[string]func() (runtime.Object, error)),
+		builtinFunctions:    make(map[string]BuiltinFunction),
 		errState:            &errState{},
 	}
 	_ = context.registerBuiltInObjectFactories()
+	_ = context.registerBuiltInFunctions()
 	return context
 }
 
@@ -884,6 +889,9 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			owner = c.procedureModules[procedureKey]
 		}
 		if procedure == nil {
+			if value, handled, builtinErr := c.evaluateBuiltinFunction(identifier.Name, call.Arguments); handled {
+				return value, builtinErr
+			}
 			return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownProcedure, identifier.Name)
 		}
 		if owner != nil && semantic.EffectiveAccess(owner.module.Kind, procedure) == ast.PrivateAccess && c.currentModule != owner {
