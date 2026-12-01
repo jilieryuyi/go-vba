@@ -1,6 +1,7 @@
 # GoVBA 开发任务与实施大纲
 
 > 本文是任务分解基准。任务状态以 `docs/DEVELOPMENT_STATUS.md` 为准；本文件记录范围、依赖和验收条件。
+> 每轮开发执行规则与进度统计口径见 `docs/DEVELOPMENT_RULES.md`；每轮结束必须更新状态、计划并汇报累计进度。
 
 ## 1. 项目目标
 
