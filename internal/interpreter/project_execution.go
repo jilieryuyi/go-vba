@@ -134,3 +134,44 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	}
 	return result, nil
 }
+
+
+// RegisterProjectReference binds a VBA project-reference alias to the target
+// project's independent EvaluationContext and joins both contexts to the
+// same call-depth/error-stack coordinator.
+func (c *EvaluationContext) RegisterProjectReference(alias string, target *EvaluationContext) error {
+	if c == nil || target == nil || normalizeIdentifier(alias) == "" || target == c {
+		return ErrUnknownProcedure
+	}
+	if c.projectReferences == nil {
+		c.projectReferences = make(map[string]*EvaluationContext)
+	}
+	if _, exists := c.projectReferences[normalizeIdentifier(alias)]; exists {
+		return fmt.Errorf("%w: project reference alias %s", ErrAmbiguousProcedure, alias)
+	}
+	if target.projectExecution != c.projectExecution {
+		if err := target.UseProjectExecutionCoordinator(c.projectExecution); err != nil {
+			return err
+		}
+	}
+	c.projectReferences[normalizeIdentifier(alias)] = target
+	return nil
+}
+
+// InvokeReferencedPublicProcedure routes a fully qualified project-reference
+// call through the registered alias while keeping execution in the target
+// project's own EvaluationContext.
+func (c *EvaluationContext) InvokeReferencedPublicProcedure(alias, moduleName, procedureName string, supplied []ProjectProcedureArgument) (runtime.Variant, error) {
+	if c == nil {
+		return runtime.Variant{}, ErrUnknownProcedure
+	}
+	target := c.projectReferences[normalizeIdentifier(alias)]
+	if target == nil {
+		return runtime.Variant{}, fmt.Errorf("%w: project reference %s", ErrUnknownProcedure, alias)
+	}
+	result, err := target.InvokePublicProcedure(moduleName, procedureName, supplied)
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("project reference %s: %w", alias, err)
+	}
+	return result, nil
+}
