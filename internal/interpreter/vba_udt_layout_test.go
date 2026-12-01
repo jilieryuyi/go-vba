@@ -20,8 +20,8 @@ func TestVBAUDTLayoutRoundTripWithExplicitPadding(t *testing.T) {
 		t.Fatalf("layout size = %d, want 14", layout.Size)
 	}
 	encoded, err := layout.Encode(map[string]runtime.Variant{
-		"code": runtime.Integer(17),
-		"AMOUNT": runtime.Double(12.5),
+		"code":    runtime.Integer(17),
+		"AMOUNT":  runtime.Double(12.5),
 		"Enabled": runtime.Boolean(true),
 	})
 	if err != nil {
@@ -35,8 +35,8 @@ func TestVBAUDTLayoutRoundTripWithExplicitPadding(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]runtime.Variant{
-		"Code": runtime.Integer(17),
-		"Amount": runtime.Double(12.5),
+		"Code":    runtime.Integer(17),
+		"Amount":  runtime.Double(12.5),
 		"Enabled": runtime.Boolean(true),
 	} {
 		equal, equalErr := decoded[name].Equal(want)
@@ -48,7 +48,7 @@ func TestVBAUDTLayoutRoundTripWithExplicitPadding(t *testing.T) {
 
 func TestVBAUDTLayoutRejectsAmbiguousLayouts(t *testing.T) {
 	tests := []struct {
-		name string
+		name   string
 		fields []VBAUDTFieldLayout
 	}{
 		{"overlap", []VBAUDTFieldLayout{
