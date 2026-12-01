@@ -590,3 +590,13 @@
 - 当前计划复选框统计：280/438（63.9%）；该值是开发任务登记交付率，不是 Office 兼容率。
 - 下一轮优先完成复合 lvalue 组合：嵌套 UDT 字段内的数组元素直接 ByRef、嵌套数组整体 ByRef、3 层以上 UDT 字段链；同时覆盖类型/Rank 不匹配时目标过程不进入、调用状态与值不被污染。之后进入 Optional/Missing/Empty/Null 与 ParamArray 的跨项目组合。
 - Windows Microsoft Office VBA 差分测试仍未执行；Go CI 仅证明内部回归通过。
+
+## 2026-12-02 — 嵌套 UDT 数组字段 ByRef（最新交接）
+
+- 最新代码提交：98a2b91ca150d5218dfc55f24a1cc0df6f1bacf1。
+- Go 1.23 CI Run 46772572088 已通过 Check formatting、go test ./...、go vet ./...。
+- Consumer 的嵌套字段 invoice.Item.Values 可直接作为跨项目 ByRef Long() 实参；目标过程修改数组元素后调用方观察到写回，且负下界保持。
+- Long() → String() ByRef 嵌套数组字段错配在过程进入前拒绝；目标入口计数和调用方数组值均保持不变。
+- 当前任务统计：281/439（64.0%），该比例是开发计划登记任务交付率，不是 Microsoft Office VBA 兼容率。
+- 下一轮继续覆盖嵌套数组元素作为 ByRef 标量实参（invoice.Item.Values(2)）、三层以上 UDT 字段链，以及失败路径中的调用帧/Static-local 状态隔离。随后进入 Optional/Missing/Empty/Null/ParamArray 组合。
+- Windows Microsoft Office VBA 差分验证仍未执行。
