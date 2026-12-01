@@ -836,6 +836,16 @@
 
 ### P3-19 — 跨 VBA Project 的 UDT 运行时身份
 
-- [ ] 为运行时 UDT 声明身份加入 Project 身份维度，避免不同 VBA Project 中同名模块/类型发生碰撞。
-- [ ] 将 ProjectReferenceResolver 的限定 Public UDT 解析结果连接到 Interpreter 的跨 Project 类型实例化、参数和返回值路径。
+- [x] 为运行时 UDT 声明身份加入 Project 身份维度，避免不同 VBA Project 中同名模块/类型发生碰撞；Project GUID 优先，缺失时使用规范化项目名回退。
+- [ ] 将 ProjectReferenceResolver 的限定 Public UDT 解析结果连接到 Interpreter 的跨 Project 类型实例化、参数和返回值路径（语义层已将 ProjectIdentity/ModuleName 保留到 ResolvedType，运行时实例化与调用链待完成）。
 - [ ] 验证跨 Project Public UDT 引用、Private UDT 拒绝、同名类型冲突和引用链错误诊断。
+
+
+#### P3-19 进展 — Project 身份基础（2026-12-01）
+
+- `project.Project` 新增 GUID 元数据和 `Identity()`：优先返回规范化 GUID；无 GUID 时返回规范化项目名身份。若同名项目可能同时加载，加载器必须提供 GUID。
+- `EvaluationContext.SetProjectIdentity` 必须在模块注册前调用；项目身份设置后不可变。模块 UDT identity 现在采用 ProjectIdentity + ModuleName + TypeName。
+- `ProjectScopes`、`Symbol`、`ProjectExportView` 和 `ResolvedType` 保留 ProjectIdentity；`ResolveQualifiedType` 返回的 UDT 类型信息带有目标项目身份和声明模块名。
+- 测试覆盖 GUID 优先、大小写规范化、同名项目不同 GUID、运行时同名 UDT 跨项目身份隔离、限定项目引用类型身份保留。
+- 代码/测试提交：`bbe3b699adc809abb36cae1cb2112fa9d57c0427`、`43852d6314bcc88f7507b5fd991f56c00fe31b3e`、`35cbe744501c3d81d7a33330d7fddad80fc7d8c4`、`f59baae5a0fb8e9793acc615b732a86411f0deec`、`2062344686cd736f162aea386aa224a5a5514bd9`、`619bc05839646d62485493ed28618d16264c7157`、`8891ffc786c28bf21d70cb1a717331883941d242`、`6d4ea6f673bd3711592dc9d73fcf58c184f01f55`、`4c0fd961cadcf3eec1ddf74a201d406a6fd29e7e`、`712ba5e0ee6e905653086561112589896d11ce68`、`1fb6fbd1e1b4c916916f961b3793a731bc1dafbd`、`b3951918fb0701c8f365023ba49f134f3ef1fe01`、`85bd0397b3c1f5bbd87caa7d615ff034bbb422cc`、`bcd04bba56ee611951ae9b1644ac037829d5dcea`、`885692bf6e12e62de14ba4f6e7c7d6a38a51f187`、`1aa6927e09bbf31de0ec6a30eb2cdfcabe153e18`。
+- 最终 CI：Run `46658994947`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
