@@ -284,7 +284,7 @@
 ### 最终验收
 - 最终代码/测试 HEAD：`801c4b937ef8d3f218429548662f4509d12e67f5`
 - CI Run `46673619710`：Check formatting、`go test ./...`、`go vet ./...` 全部 success。
-- 计划复选框进度：256/412（62.1%）。这是新增一条已完成桥接里程碑及两项后续待办后的登记任务完成率，不是 VBA/Office 兼容率。
+- 计划复选框进度：258/415（62.2%）。这是新增一条已完成桥接里程碑及两项后续待办后的登记任务完成率，不是 VBA/Office 兼容率。
 
 ### 明确边界
 - 已有能力是 Host/Loader 显式调用 API，不是源码级 `ProjectName.ModuleName.ProcedureName` 自动解析与路由。
