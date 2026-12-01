@@ -23,17 +23,17 @@ type Environment struct {
 }
 
 type variable struct {
-	name               string
-	value              runtime.Variant
-	constant           bool
-	declaredKind       runtime.Kind
-	hasDeclaredKind    bool
-	declaredVariant    bool
-	declaredObjectType string
-	arrayFixed         bool
+	name                string
+	value               runtime.Variant
+	constant            bool
+	declaredKind        runtime.Kind
+	hasDeclaredKind     bool
+	declaredVariant     bool
+	declaredObjectType  string
+	arrayFixed          bool
 	arrayElementDefault runtime.Variant
-	readValue          func() (runtime.Variant, error)
-	writeValue         func(runtime.Variant, ast.AssignmentKind) error
+	readValue           func() (runtime.Variant, error)
+	writeValue          func(runtime.Variant, ast.AssignmentKind) error
 }
 
 func (v *variable) currentValue() (runtime.Variant, error) {
