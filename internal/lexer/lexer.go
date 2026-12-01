@@ -328,7 +328,7 @@ func (l *Lexer) isFileNumberContext() bool {
 	switch head {
 	case "open":
 		return strings.EqualFold(last.Lexeme, "as")
-	case "print", "write", "input":
+	case "print", "write", "input", "get", "put", "seek":
 		return first == len(l.tokens)-1
 	case "line":
 		return strings.EqualFold(last.Lexeme, "input")
