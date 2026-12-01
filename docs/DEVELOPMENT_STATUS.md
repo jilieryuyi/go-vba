@@ -1784,3 +1784,14 @@
 - 检查 run 46604809740 后确认失败点仍为 `internal/interpreter/vba_binary_codec_test.go` 的 gofmt；测试与 vet 因格式检查失败而被跳过，并非测试失败。
 - 已在提交 `46be95115976020e0096f3b601514ea804c18dcf` 将全部三处单行 if 展开为 gofmt 格式。
 - 新提交的 CI 尚待 GitHub Actions 返回结果；在 gofmt、`go test ./...`、`go vet ./...` 全部成功前，不将本阶段标记为验收通过。
+
+
+### 2026-12-01 — P6-15 UDT 显式字段布局基础
+
+- 新增 `VBAUDTFieldLayout` / `VBAUDTLayout`，支持按字段声明顺序描述字段名、Kind、显式 byte offset 和宽度。
+- 布局构造器校验空名称、大小写不敏感的重名、负 offset、字段宽度与标量 codec 不一致、字段重叠和整数溢出；允许显式间隙，并在编码时将间隙初始化为零。
+- Encode/Decode 复用现有固定宽度标量 codec，字段值按 VBA 名称规则大小写不敏感匹配；缺字段、类型不匹配、短记录均报错。
+- 当前仅支持已有固定宽度标量 Kind；String、Variant、数组、嵌套 UDT、对象及自动 ABI 对齐暂不支持。偏移量必须由调用方提供，不根据 Go 架构猜测 VBA 填充。
+- 新增显式 padding、字段 round-trip、重叠、重复字段、变长字段、错误宽度、缺字段及短记录测试。
+- 相关提交：UDT codec `dc73c318`，测试 `2ceaa9d0`。随后发现并修复 Random Variant() 解码前置校验误拒 Empty 元素的问题，修复提交 `bce02c01`。
+- CI run `46605702469` 进入测试阶段后发现上述 Variant decode 缺陷；修复后的 CI 结果待确认。
