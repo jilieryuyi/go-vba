@@ -153,17 +153,14 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 		switch strings.ToLower(p.peek().Lexeme) {
 		case "read":
 			p.advance()
-			access = ast.VBAFileRead
+			if p.matchKeyword("write") {
+				access = ast.VBAFileReadWrite
+			} else {
+				access = ast.VBAFileRead
+			}
 		case "write":
 			p.advance()
 			access = ast.VBAFileWrite
-		case "read":
-			p.advance()
-			if !p.matchKeyword("write") {
-				p.errorAt(p.peek(), diagPAR102, "expected Write after Access Read")
-				return nil
-			}
-			access = ast.VBAFileReadWrite
 		default:
 			p.errorAt(p.peek(), diagPAR102, "expected Read, Write, or Read Write after Access")
 			return nil
