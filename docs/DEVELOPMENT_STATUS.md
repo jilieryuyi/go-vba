@@ -1863,3 +1863,12 @@
 - 实现提交：0ad4bb5aba8ae83d5f8709fdb7a7f9983e5dbbab；测试提交：da0cd764ffd6c937e8b1e8bca49f09c3a3f63215；测试修正提交：f68c09a33a439dba44fa6255de0e8b76c242d466；格式修正提交：91ab60a3ec130b4de29dfb8a5bb89d31c22699cd。
 - CI：最终测试提交对应 Actions Run 46609988717 成功，gofmt、go test ./...、go vet ./... 全部通过。
 - 当前边界：自动从 Type 声明生成 ABI 布局尚未开放；固定长度字符串、数组字段、嵌套 UDT 记录布局仍需扩展。调用方须基于明确的目标 VBA 平台布局配置 offsets 与 record length。
+
+### 2026-12-01 — UDT 固定长度字符串字段 codec
+
+- `VBAUDTFieldLayout` 增加显式 `Encoding` 配置；`StringKind` 仅在正数 `Size` 和 `Encoding: "ASCII"` 同时提供时作为固定宽度字段接受。
+- Encode 将 ASCII 内容右侧补空格至字段字节宽度；超宽和非 ASCII 输入报错，不做截断、不推测 Windows 代码页。
+- Decode 按固定宽度恢复字符串并剥离尾部 ASCII 空格；因此内容自身尾随空格与填充空格目前不可区分。
+- 新增测试覆盖固定字符串与标量字段组合、padding、往返、缺失编码、超宽及非 ASCII 拒绝。
+- **兼容性边界：** 这是宿主显式选择的 ASCII 记录格式，不等于 Microsoft VBA 固定长度 String 的平台默认内存布局。UTF-8/ANSI/UTF-16、终止符、尾随空格保真和 Windows Office 字节差分未验证；嵌套 UDT 与数组字段仍待实现。
+- **实现提交：** `eb613d20`；**测试提交：** `4d8bd52e`。CI 状态以最新提交关联的 Actions 为准。
