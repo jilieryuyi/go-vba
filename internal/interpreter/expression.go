@@ -119,6 +119,13 @@ func evaluateExpression(
 		if err != nil {
 			return runtime.Variant{}, err
 		}
+		if receiver.Kind() == runtime.UserDefinedKind {
+			value, fieldErr := receiver.Field(node.Name)
+			if fieldErr != nil {
+				return runtime.Variant{}, fmt.Errorf("UDT member %s: %w", node.Name, fieldErr)
+			}
+			return value, nil
+		}
 		object, err := receiver.Object()
 		if err != nil {
 			return runtime.Variant{}, fmt.Errorf("%w: member receiver %s is not an object", ErrUnsupportedExpression, node.Name)
