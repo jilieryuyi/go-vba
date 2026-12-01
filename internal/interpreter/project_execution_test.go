@@ -186,6 +186,13 @@ func TestRegisterProjectReferenceRoutesAndSharesExecutionCoordinator(t *testing.
 	if caller.projectExecution != target.projectExecution {
 		t.Fatal("caller and target do not share the project execution coordinator")
 	}
+	grandchild := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterProjectReference("Nested", grandchild); err != nil {
+		t.Fatal(err)
+	}
+	if grandchild.projectExecution != caller.projectExecution {
+		t.Fatal("nested referenced project did not join the shared coordinator")
+	}
 	result, err := caller.InvokeReferencedPublicProcedure("lib", "Api", "Answer", nil)
 	if err != nil {
 		t.Fatal(err)
