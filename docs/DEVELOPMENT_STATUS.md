@@ -1566,7 +1566,7 @@
 - EvaluationContext 新增独立文件号表及操作 API：`FreeFileNumber`、`OpenFileNumber`、`CloseFileNumber`、`CloseAllFiles`、`ReadFileNumber`、`WriteFileNumber`、`ReadLineFileNumber`、`EOF`、`LOF`、`Loc`、`SeekFileNumber`。
 - `SetFileSystem` 替换/撤销 Provider 时先尽力关闭现有流，避免旧 Provider 资源悬挂。旧 FileSystem 实现无需增加方法；只有启用文件 I/O 的 Provider 才实现可选 `FileSystemIO`。
 - 测试覆盖文件号 1–255 / 256–511、Input/Output/Append、CR/LF/CRLF 行读取、EOF、LOF、Loc、Seek、关闭和文件号复用、读写权限、缺少 IO capability 等。
-- **兼容边界：** 这是 Host Adapter 可接入的文件流运行时基础，不是完整 VBA 文件语句实现。当前尚未把 `Open ... For ... As #`、`Print #`、`Input #`、`Get/Put` 等语法接入 Parser/AST/Executor；Random 记录长度、Lock、编码、Office 错误号映射亦未完成。
+- **兼容边界：** 这是 Host Adapter 可接入的文件流运行时基础，不是完整 VBA 文件语句实现。当前尚未把 `Open ... For ... As #`、`Print #`、`Input #`、`Get/Put` 等语法接入 Parser/AST/Executor；本轮另增加 UTF-8 文本记录写入原语 `WriteLineFileNumber`，可按需追加 CRLF，但不等同于 VBA `Print #` 语句。Random 记录长度、Lock、编码转换、Office 错误号映射亦未完成。
 - **验收：** 文件流代码与测试提交 `d10ba24510b8c0441e8a98fe8392685f7623faa3` 对应 GitHub Actions run `46570515636`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。实现与测试中间提交曾因格式检查失败，已整理并由上述最终提交验收通过。
 
 
@@ -1575,5 +1575,14 @@
 - 已注册 `FreeFile`、`EOF`、`LOF`、`Loc` 和 `Seek` 五个内置函数，连接上一轮的 EvaluationContext 文件流管理 API。
 - 对参数数量、文件号范围、文件句柄打开状态和 Long 返回范围执行检查。
 - 增加独立内置函数测试。
-- 当前 CI：GitHub Actions run `46576278588`，提交 `94ceb0dc950aa656e15951b8ab7459c10540d14e`，正在执行；完成后补录验收结论。
+- 验收：最终代码提交 `c5180d28d952e07f785709f3f38d69ddf027df58` 对应 GitHub Actions run `46576502306`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 下一步：实现文件语句 AST/parser/executor，优先覆盖 `Open ... For ... As #`、`Close`、`Print #` 和 `Line Input #`，并补充 VBA 错误编号映射。
+
+
+### 2026-12-01 — P6-10 文本记录写入原语
+
+- 新增 `WriteLineFileNumber(number, text, terminate)`，按 UTF-8 字节写入文本；`terminate=true` 时追加 CRLF，`false` 时不添加行终止符。
+- 该 API 复用现有文件号、权限和流写入检查，支持 Output 与 Append 模式。
+- 增加测试覆盖连续写入、显式 CRLF 和 Append 行为。
+- 兼容边界：该函数只是供未来 `Print #` 执行器复用的文本写入原语；尚未实现 Print # 的表达式格式化、逗号打印区、分号抑制换行、Tab/Spc、区域性格式和 VBA 文件语句语法。
+- 当前代码提交：`00a60b2f7570f18f57c471ae499b423b52620449`；CI 验收待完成。
