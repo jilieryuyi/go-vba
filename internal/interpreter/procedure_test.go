@@ -1124,12 +1124,16 @@ func TestByRefArrayParameterEnforcesArrayAndElementType(t *testing.T) {
 	if _, err := ctx.Evaluate(parseExpressionForContext("AcceptRecordAArray(recordsA)")); err != nil {
 		t.Fatalf("same UDT array type should bind: %v", err)
 	}
-	updated, err := ctx.Evaluate(parseExpressionForContext("recordsA(0).Value"))
+	updated, err := ctx.Evaluate(parseExpressionForContext("recordsA(0)"))
 	if err != nil {
 		t.Fatalf("read UDT array element after nested ByRef call: %v", err)
 	}
-	if got, _ := updated.Int64(); got != 9 {
-		t.Fatalf("UDT array element field = %v, want 9", updated)
+	field, err := updated.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := field.Int64(); got != 9 {
+		t.Fatalf("UDT array element field = %v, want 9", field)
 	}
 	if _, err := ctx.Evaluate(parseExpressionForContext("AcceptRecordAArray(recordsB)")); !errors.Is(err, ErrUDTTypeMismatch) {
 		t.Fatalf("different UDT array element type error = %v, want ErrUDTTypeMismatch", err)
