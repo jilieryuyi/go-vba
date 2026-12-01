@@ -2330,3 +2330,10 @@
 - 代码提交：cfae2f773a0956efa7fcded571bb735b6aa364d2、cc1e7aa90ea37ad3b9af5d13c0daa89253b60df0、5381ddea13d757078c6a6b5630fda3884557434f、50b01a434c33f5cdc091496d5ccffaadebf3abe0、df03acc6f1f1008aceca68417e44a309cb8fca1c、4b612179708c320b1729264b9aea5482c32fb635、5ab1c340d6bac21764c10e94ab601bf61355ac70、e5b909680a4cb8834eaf12bdcdff5778ebc0f0e0、5e5a7c4d44ff76b73bd49a6445aab45f71e055f6、f19cf0b5ee7db6baa3f5d83b242e0a1244d3330c。
 - CI 过程曾发现格式问题和遗漏 fmt 导入，均已修正；以最新 HEAD 对应 Actions Run 为最终验收依据，不能用早期失败 run 代表最新提交状态。
 - 计划统计仍为 255/409（62.3%）；本轮没有因代码路径实现而提前完成跨项目过程调用等任务。
+
+
+#### 多项目 UDT 名称遮蔽边界补充
+
+- 字段类型解析在检查声明项目 Public export surface 后，会继续检查声明模块的本地类型解析；若同名类型被 Private 本地 UDT 遮蔽，则明确拒绝，不会错误回退到某个 Project Reference 中的同名 Public UDT。
+- 新增 `TestImportReferencedUserTypeGraphDoesNotBindPrivateLocalTypeToReferenceExport`，覆盖拒绝和失败无残留。
+- 提交：3898748ff7c84f79fb449d70a73980a580a51027、bfbd01e826b7ed014184d60da059a3212e72a1fb。
