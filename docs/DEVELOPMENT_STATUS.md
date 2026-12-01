@@ -2509,3 +2509,14 @@
 - CI Runs 46769726088、46769766242、46769845045、46769890169、46770052920 均通过 Go 1.23 format、go test ./...、go vet ./...。
 - 当前计划进度 277/436（63.5%），P3-19 的绑定失败状态隔离验收项已完成，数组类型矩阵仍在进行；此比例不是 Office VBA 兼容率。
 - Windows Microsoft Office VBA 差分测试尚未执行。
+
+
+## 2026-12-02 — 跨项目 String 数组 ByRef 类型矩阵补齐
+
+- 新增源码级跨项目 String() ByRef 正向调用：调用方数组使用负下界，callee 在原始下界和上界元素写入，调用方观察到写回且 bounds 未被重建。
+- 增加反向类型错配：Long() 传入 Long() 参数成功，Long() 传入 String() 参数在过程体进入前拒绝。
+- 增加 VBA 数组参数声明边界：ByVal String() 形参拒绝，提示数组按值隔离应使用 Variant 参数。
+- 本轮与已有 Long/Variant/UDT 数组、二维 rank、未分配动态数组 ReDim、ByVal Variant 数组副本和对象引用身份测试合并，完成 P3-19 数组类型矩阵工作项。
+- 最终代码提交：`8e6a9c69ae874250217982aabc1f2debee937277`；Go 1.23 CI Run `46770898967` 的格式检查、`go test ./...`、`go vet ./...` 全部通过。
+- 计划进度：**278/436（63.8%）**。该数字仅代表当前计划复选框交付率，不代表 Office VBA 兼容率。
+- 尚未完成：Windows Microsoft Office VBA 差分验证；COM/Office 宿主互操作；完整 VBA 语言兼容验收。
