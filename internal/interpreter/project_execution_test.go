@@ -786,7 +786,7 @@ func TestSourceLevelCrossProjectByRefArrayAndElementWriteBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	arrayDeclaration := &ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
-		Name: "payload", Type: &ast.TypeReference{Name: "Long"},
+		Name: "payload", Type: &ast.TypeReference{Name: "Long"}, IsArray: true,
 		Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("2")}},
 	}}}
 	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
