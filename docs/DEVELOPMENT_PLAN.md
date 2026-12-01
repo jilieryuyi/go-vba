@@ -960,7 +960,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 - [x] 源码级跨项目调用支持声明数组整体 ByRef：目标过程可修改多个元素，调用方数组共享同一存储；覆盖固定/动态数组、多层过程转发及二维非零下界数组（Go 1.23 CI Run 46768939764 通过）。
 - [x] 源码级跨项目调用支持数组元素 lvalue ByRef，并验证额外括号强制按值与整个数组 ByRef 的区别；整个数组经额外括号不得被接受为 ByRef 数组；补齐 UDT 数组元素字段 lvalue（items(1).Count）写回（Go 1.23 CI Run 46768939764 通过）。
-- [ ] 扩展跨项目数组类型矩阵：Long/String/Variant/UDT 元素约束、上下界与维数不匹配、未声明数组、ByVal 声明数组拒绝、ByVal Variant 数组副本隔离。
+- [x] 扩展跨项目数组类型矩阵：Long/String/Variant/UDT 元素约束、上下界与维数不匹配、未声明数组、ByVal 声明数组拒绝、ByVal Variant 数组副本隔离；String() 正反向类型匹配、非零下界写回及 ByVal String() 拒绝由源码级跨项目回归覆盖（Go 1.23 CI Run 46770898967 通过）。
 - [x] 对数组参数绑定失败增加目标过程未进入断言，并验证 caller/callee/coordinator 状态无残留；同时检查 Variables、Options、currentModule、callStack、coordinator frames/depth 和 callee Static-local 未被污染（Go 1.23 CI Run 46770052920 通过）。
 
 本轮新增源码级测试：
@@ -986,3 +986,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 代码提交：Variant 数组约束 `5252d064b95c27b2d500a46d98d04eef264f3145`；动态数组/Variant 类型回归 `437b14bc7dbac5de7ea9d1a91dfa7c196ccb3dc4`；Static-local 延迟创建 `87f5d1345fe354a85f26ed009d1cd3314130c150`；状态回归 `628d60d31ec227723d3d7143a1ac1401d21ff924`；Variant 数组正向子类型回归 `9587203eb2b0c729aa199cb30242c1942e3d31ad`。
 - 对应 Go 1.23 CI Runs `46769726088`、`46769766242`、`46769845045`、`46769890169`、`46770052920` 均通过 format、`go test ./...`、`go vet ./...`。
 - P3-19 当前四项中前三项已完成，数组类型矩阵仍未完成；计划统计更新为 277/436（63.5%）。该比例只代表显式任务交付率，不代表 Office VBA 兼容率。
+
+
+#### P3-19 — 跨项目数组类型矩阵验收补充（2026-12-02）
+
+- 新增 `TestSourceLevelCrossProjectStringArrayByRefTypeAndBoundsMatrix`，补齐 String() 数组的 ByRef 正向写回、负下界/非零上界保持、Long() → String() 类型错配拒绝，以及 ByVal String() 声明数组拒绝。
+- 与已有 Long()、Variant()、Public UDT() 数组测试合并后，覆盖强类型数组与 Variant 数组的元素类型约束；已分配数组 rank 检查、未分配动态数组由 callee ReDim、ByVal Variant 数组副本隔离和宿主对象引用身份也有独立回归。
+- 最终代码提交：`8e6a9c69ae874250217982aabc1f2debee937277`；Go 1.23 CI Run `46770898967` 的 Check formatting、`go test ./...`、`go vet ./...` 全部 success。
+- 本项勾选后，计划统计为 **278/436（63.8%）**。这只是显式任务交付率，不是 Microsoft VBA/Office 兼容率。
