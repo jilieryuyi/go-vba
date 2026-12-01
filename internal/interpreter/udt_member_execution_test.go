@@ -3,6 +3,7 @@ package interpreter
 import (
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -69,5 +70,131 @@ func TestUDTFieldAssignmentRejectsSetAndUnknownField(t *testing.T) {
 	}
 	if err := ctx.Execute(parseStatementsForContext("record.Missing = 2")); err == nil {
 		t.Fatal("expected unknown UDT field assignment to fail")
+	}
+}
+
+
+func TestUDTDynamicArrayFieldReDimPreserveEraseLifecycle(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTArrayFields",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Items", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+				},
+			},
+			&ast.VariableDeclaration{
+				Variables: []*ast.VariableDeclarator{
+					{Name: "record", Type: &ast.TypeReference{Name: "Record"}},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module with dynamic UDT array field: %v", err)
+	}
+	initial, err := ctx.Evaluate(parseExpressionForContext("record.Items"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if initial.IsArrayAllocated() {
+		t.Fatal("UDT dynamic array field must begin unallocated")
+	}
+	source := `
+ReDim record.Items(1 To 2)
+record.Items(1) = 11
+record.Items(2) = 22
+ReDim Preserve record.Items(1 To 4)
+record.Items(4) = 44
+`
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("ReDim and Preserve UDT dynamic array field: %v", err)
+	}
+	for _, tc := range []struct {
+		expression string
+		want       int64
+	}{
+		{"record.Items(1)", 11},
+		{"record.Items(2)", 22},
+		{"record.Items(4)", 44},
+		{"LBound(record.Items)", 1},
+		{"UBound(record.Items)", 4},
+	} {
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if evalErr != nil {
+			t.Fatalf("%s: %v", tc.expression, evalErr)
+		}
+		number, convertErr := runtime.Convert(value, runtime.LongKind)
+		if convertErr != nil {
+			t.Fatalf("%s conversion: %v", tc.expression, convertErr)
+		}
+		got, _ := number.Int64()
+		if got != tc.want {
+			t.Fatalf("%s = %d, want %d", tc.expression, got, tc.want)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("Erase record.Items")); err != nil {
+		t.Fatalf("Erase UDT dynamic array field: %v", err)
+	}
+	erased, err := ctx.Evaluate(parseExpressionForContext("record.Items"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if erased.IsArrayAllocated() {
+		t.Fatal("Erase must return UDT dynamic array field to unallocated state")
+	}
+	if err := ctx.Execute(parseStatementsForContext("ReDim record.Items(0 To 1)\nrecord.Items(0) = 7")); err != nil {
+		t.Fatalf("ReDim after Erase: %v", err)
+	}
+	reused, err := ctx.Evaluate(parseExpressionForContext("record.Items(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := reused.Int64(); got != 7 {
+		t.Fatalf("reallocated UDT array field value = %v, want 7", reused)
+	}
+}
+
+func TestUDTFixedArrayFieldRejectsReDimAndEraseResets(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTFixedArrayFields",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "FixedRecord",
+				Fields: []*ast.VariableDeclarator{
+					{
+						Name: "Items", Type: &ast.TypeReference{Name: "Long"}, IsArray: true,
+						Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("1"), Upper: parseExpressionForContext("2")}},
+					},
+				},
+			},
+			&ast.VariableDeclaration{
+				Variables: []*ast.VariableDeclarator{
+					{Name: "record", Type: &ast.TypeReference{Name: "FixedRecord"}},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("record.Items(1) = 9")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("ReDim record.Items(1 To 3)")); err == nil {
+		t.Fatal("ReDim must reject a fixed UDT array field")
+	}
+	if err := ctx.Execute(parseStatementsForContext("Erase record.Items")); err != nil {
+		t.Fatalf("Erase fixed UDT array field: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("record.Items(1)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 0 {
+		t.Fatalf("fixed UDT array field after Erase = %v, want 0", value)
 	}
 }
