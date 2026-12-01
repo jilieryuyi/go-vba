@@ -149,11 +149,11 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 	} else if mode == ast.VBAFileBinary || mode == ast.VBAFileRandom {
 		access = ast.VBAFileReadWrite
 	}
-	if p.matchKeyword("access") {
+	if p.matchWord("access") {
 		switch strings.ToLower(p.peek().Lexeme) {
 		case "read":
 			p.advance()
-			if p.matchKeyword("write") {
+			if p.matchWord("write") {
 				access = ast.VBAFileReadWrite
 			} else {
 				access = ast.VBAFileRead
@@ -166,7 +166,7 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 			return nil
 		}
 	}
-	if !p.matchKeyword("as") || p.peek().Kind != token.Hash {
+	if !p.matchWord("as") || p.peek().Kind != token.Hash {
 		p.errorAt(p.peek(), diagPAR102, "expected As #file-number after Open mode")
 		return nil
 	}
@@ -802,6 +802,15 @@ func (p *Parser) skipSeparators() {
 	for p.peek().Kind == token.Newline || p.peek().Kind == token.Colon || p.peek().Kind == token.Comment {
 		p.advance()
 	}
+}
+
+
+func (p *Parser) matchWord(word string) bool {
+	if !strings.EqualFold(p.peek().Lexeme, word) {
+		return false
+	}
+	p.advance()
+	return true
 }
 
 func (p *Parser) matchKeyword(word string) bool {
