@@ -33,7 +33,6 @@ type IndexedMemberSetWriter interface {
 	SetMemberWithArguments(name string, arguments []Variant, value Variant) error
 }
 
-
 // DefaultMemberInvoker exposes a VBA object's default member for call syntax
 // such as value(index), without requiring the member name at the call site.
 type DefaultMemberInvoker interface {
