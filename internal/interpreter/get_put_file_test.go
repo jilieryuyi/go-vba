@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"math/big"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/lexer"
@@ -370,5 +371,43 @@ func TestBinaryGetPutDeclaredVariantStringFromSource(t *testing.T) {
 	text, err := value.Text()
 	if err != nil || text != "hello" {
 		t.Fatalf("Variant String = %q, %v; want hello", text, err)
+	}
+}
+
+
+func TestRandomGetPutDeclaredVariantDecimalAndErrorFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["variant-decimal.dat"] = &memoryVBAStream{}
+	fs.files["variant-error.dat"] = &memoryVBAStream{}
+	decimal, err := runtime.Decimal(big.NewRat(12345, 1000))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Variables.DeclareVariant("decimalValue", decimal, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Variables.DeclareVariant("errorValue", runtime.ErrorValue(0x800A0005), false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"variant-decimal.dat\" For Random As #12 Len = 18\nPut #12, 1, decimalValue\ndecimalValue = Empty\nGet #12, 1, decimalValue\nClose #12")
+	executeFileSource(t, ctx, "Open \"variant-error.dat\" For Random As #13 Len = 6\nPut #13, 1, errorValue\nerrorValue = Empty\nGet #13, 1, errorValue\nClose #13")
+	decimalResult, err := ctx.Variables.Get("decimalValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotDecimal, err := decimalResult.DecimalValue()
+	if err != nil || gotDecimal.Cmp(big.NewRat(12345, 1000)) != 0 {
+		t.Fatalf("Decimal result = %v, %v; want 12.345", gotDecimal, err)
+	}
+	errorResult, err := ctx.Variables.Get("errorValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := errorResult.ErrorCode()
+	if err != nil || code != 0x800A0005 {
+		t.Fatalf("Error result = 0x%08x, %v; want 0x800A0005", uint32(code), err)
+	}
+	if len(fs.files["variant-decimal.dat"].data) != 18 || len(fs.files["variant-error.dat"].data) != 6 {
+		t.Fatalf("Random record lengths: Decimal=%d Error=%d", len(fs.files["variant-decimal.dat"].data), len(fs.files["variant-error.dat"].data))
 	}
 }
