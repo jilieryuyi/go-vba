@@ -1448,7 +1448,6 @@ func TestSourceLevelCrossProjectStringArrayByRefTypeAndBoundsMatrix(t *testing.T
 	}
 }
 
-
 func TestSourceLevelCrossProjectByRefUDTArrayRejectsSameNamedForeignDeclaration(t *testing.T) {
 	library, err := project.New("SameNameLibrary")
 	if err != nil {
