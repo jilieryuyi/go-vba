@@ -301,9 +301,7 @@ func TestVBAFileStringCodecRejectsNonASCIIAndOversize(t *testing.T) {
 func TestRandomGetPutDeclaredVariantNumericFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["variant.dat"] = &memoryVBAStream{}
-	if err := ctx.Variables.DeclareVariant("value", runtime.Long(123456), false); err != nil {
-		t.Fatal(err)
-	}
+	executeFileSource(t, ctx, "Dim value As Variant\nvalue = 123456")
 	executeFileSource(t, ctx, "Open \"variant.dat\" For Random As #8 Len = 6\nPut #8, 1, value\nvalue = 0\nGet #8, 1, value\nClose #8")
 	if got := fs.files["variant.dat"].data[:2]; string(got) != string([]byte{0x03, 0x00}) {
 		t.Fatalf("Variant descriptor = %v, want Long descriptor [3 0]", got)
@@ -321,9 +319,7 @@ func TestRandomGetPutDeclaredVariantNumericFromSource(t *testing.T) {
 func TestRandomGetPutDeclaredVariantStringFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["variant-string.dat"] = &memoryVBAStream{}
-	if err := ctx.Variables.DeclareVariant("value", runtime.String("hello"), false); err != nil {
-		t.Fatal(err)
-	}
+	executeFileSource(t, ctx, "Dim value As Variant\nvalue = \"hello\"")
 	executeFileSource(t, ctx, "Open \"variant-string.dat\" For Random As #9 Len = 9\nPut #9, 1, value\nvalue = Empty\nGet #9, 1, value\nClose #9")
 	want := []byte{0x08, 0x00, 0x05, 0x00, 'h', 'e', 'l', 'l', 'o'}
 	if got := fs.files["variant-string.dat"].data[:len(want)]; string(got) != string(want) {
@@ -342,9 +338,7 @@ func TestRandomGetPutDeclaredVariantStringFromSource(t *testing.T) {
 func TestBinaryGetPutDeclaredVariantNumericFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["variant.bin"] = &memoryVBAStream{}
-	if err := ctx.Variables.DeclareVariant("value", runtime.Long(987654), false); err != nil {
-		t.Fatal(err)
-	}
+	executeFileSource(t, ctx, "Dim value As Variant\nvalue = 987654")
 	executeFileSource(t, ctx, "Open \"variant.bin\" For Binary Access Read Write As #10\nPut #10,, value\nvalue = 0\nSeek #10, 1\nGet #10,, value\nClose #10")
 	want := []byte{0x03, 0x00, 0x06, 0x12, 0x0f, 0x00}
 	if got := fs.files["variant.bin"].data; string(got) != string(want) {
