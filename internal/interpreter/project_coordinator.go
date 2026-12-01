@@ -71,12 +71,28 @@ func (s *ProjectExecutionCoordinator) snapshot() []runtime.ErrorFrame {
 // UseProjectExecutionCoordinator joins this context to a shared project call
 // graph. It must be configured before execution begins.
 func (c *EvaluationContext) UseProjectExecutionCoordinator(coordinator *ProjectExecutionCoordinator) error {
+	return c.useProjectExecutionCoordinator(coordinator, make(map[*EvaluationContext]bool))
+}
+
+func (c *EvaluationContext) useProjectExecutionCoordinator(coordinator *ProjectExecutionCoordinator, visited map[*EvaluationContext]bool) error {
 	if c == nil || coordinator == nil {
 		return ErrUnknownProcedure
 	}
+	if visited[c] {
+		return nil
+	}
+	visited[c] = true
 	if c.callDepth != 0 || c.executeDepth != 0 || coordinator.depth() != 0 {
 		return ErrResetDuringExecution
 	}
+	if c.projectExecution != nil && c.projectExecution.depth() != 0 {
+		return ErrResetDuringExecution
+	}
 	c.projectExecution = coordinator
+	for _, referenced := range c.projectReferences {
+		if err := referenced.useProjectExecutionCoordinator(coordinator, visited); err != nil {
+			return err
+		}
+	}
 	return nil
 }
