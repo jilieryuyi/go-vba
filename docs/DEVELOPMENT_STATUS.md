@@ -1756,3 +1756,13 @@
 - **兼容性边界：** 当前仅支持已分配、同类型且元素为现有标量 codec 支持类型的动态数组；Variant 元素数组、String 数组、UDT/对象元素仍明确拒绝。动态数组 descriptor 的 rank/size/lower-bound 结构参考 Microsoft FilePut/FileGet 文档；仍需在 Windows Office VBA 环境做字节级差分验证。
 - **规范依据：** Microsoft VBA Put/Get 说明动态数组 descriptor 长度为 2 + 8 × NumberOfDimensions；Microsoft Visual Basic FilePut 文档说明 descriptor 包含 rank、各维 size 与 lower bounds。
 - **验证：** GitHub Actions run 46603221141（commit 64e5c8f9）Go 1.23 的 gofmt、go test ./...、go vet ./... 全部通过。
+
+
+### P6-14 补充 — Random 动态 String 数组（2026-12-01）
+
+- [x] 扩展 Random 动态数组 codec，支持声明为 `String()` 的已分配动态数组；每个元素按 Random String 规则写入 2-byte little-endian 长度和 ASCII 字节，数组 descriptor 后按 row-major 顺序连续排列。
+- [x] Get 在目标数组已通过 `Erase` 释放后，依据 descriptor 恢复 rank/bounds，再逐项读取长度前缀并重建 String 元素。
+- [x] 新增源码级二维/一维边界覆盖中的一维 String 数组往返测试，验证负下界、空字符串、不同长度字符串、原始 descriptor 和记录总长度。
+- [x] 修正 descriptor 编码边界：写入前同时验证 lower/upper bound 均可表示为 VBA Long，再计算维度长度，避免对越界 Go int64 bounds 进行不安全的差值运算。
+- **当前边界：** 本次仅开放 Random 动态 String 数组；Binary 动态 String 数组仍需在已知每个目标元素长度的前提下设计读取语义，暂不宣称支持。ANSI 编码仍限制 ASCII；Variant 元素数组、UDT/对象数组仍未支持。
+- **验证：** 本次代码提交 `3015f039`，测试提交 `e0b8f105`；GitHub Actions run `46604340533` 正在执行，完成后再记录最终验收结果。
