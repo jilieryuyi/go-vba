@@ -36,7 +36,13 @@ func interfaceViewValue(value runtime.Variant, expected string) (runtime.Variant
 	default:
 		return value, nil
 	}
-	if instance == nil || !instance.ImplementsVBAType(expected) {
+	if instance == nil {
+		return value, nil
+	}
+	if strings.EqualFold(instance.VBATypeName(), expected) {
+		return runtime.ObjectValue(instance), nil
+	}
+	if !instance.ImplementsVBAType(expected) {
 		return value, nil
 	}
 	return runtime.ObjectValue(&classInterfaceView{instance: instance, interfaceName: expected}), nil
