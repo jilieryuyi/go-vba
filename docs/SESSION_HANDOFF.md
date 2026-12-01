@@ -319,3 +319,33 @@
 3. 调用方需通过 alias registry 路由到目标 EvaluationContext，目标过程的参数/返回类型在目标模块作用域绑定；拒绝 Private 与 Option Private Module。
 4. 端到端覆盖 A->B->A、同名模块/过程、UDT ByVal/ByRef/Function 返回、错误传播和调用栈恢复。
 5. 对 panic/error 的 context 状态恢复做保护，避免错误退出后 currentModule/Variables/Options/Static 等运行状态残留。
+
+
+## 2026-12-02 — 源码级 Project 限定过程调用基础接入
+
+### 本轮交付
+- 在 `internal/interpreter/context.go` 的 `evaluateCallAt` 中识别 `ProjectAlias.ModuleName.ProcedureName(...)`。
+- 仅当 alias 在当前 EvaluationContext 的 `projectReferences` 注册表中存在时进入跨项目路由；未注册的三段成员仍走原有对象/成员解析错误路径。
+- 被引用项目的模块与过程在目标 EvaluationContext 中解析。拒绝目标模块 `Option Private Module`、Private procedure、未知模块和未知过程。
+- 参数绑定复用调用方已有 binder：ByRef 使用调用方 `resolveLValue` cell，ByVal、Optional Missing、命名参数、ParamArray 仍沿原路径处理；最终在目标上下文调用 `invokeProcedureDeclaration`。
+- 新增源码级测试，覆盖跨项目 Function、标量 ByRef 写回、目标项目模块变量状态隔离，以及 Private/Option Private Module 拒绝。
+
+### 最终验收
+- 实现提交：`9a06e7b7fb961a58d2fe0ccd4a617581d3fc08a5`
+- 测试提交：`4c9fa03a30865e035839540f54488ef7fd8158b8`
+- 最终格式修正提交：`267af5a01c1546f103bf53197992aca98818c855`、`893143d3f0e3220c8236e7b59198bf24d1a4a824`
+- CI Run `46735628366`（Go 1.23）：Check formatting、`go test ./...`、`go vet ./...` 全部 success。
+- 计划进度：`264/423（62.4%）`，只代表任务登记交付率。
+
+### 重要边界
+- 本轮接通的是源码级三段项目限定调用基础链路，并已证明标量 ByRef 能从目标过程写回调用方。
+- **尚未完成**源码级跨项目 UDT ByVal/ByRef/Function 返回组合；虽然显式 Host/Loader API 已覆盖部分 UDT 身份链路，不能据此替代源码调用验收。
+- **尚未完成** A->B->A 源码级嵌套调用、跨项目异常传播与错误帧完整性、panic/error 后状态恢复、Windows Office VBA 差分。
+- DEVELOPMENT_PLAN 中仍保留这些待办项，不要提前整体勾选 P3-19。
+
+### 下一轮优先级
+1. 增加跨项目源码调用 UDT 正向链：Public UDT ByVal 参数、ByRef 参数写回、Function 返回值；验证目标声明 ProjectIdentity 在调用、赋值和返回全链保留。
+2. 补齐命名参数、Optional Missing、ParamArray 的跨项目调用测试；确认参数绑定仍在 caller 作用域求值、callee 作用域做类型绑定。
+3. 实现并测试 A->B->A 源码嵌套调用，覆盖同名模块/过程冲突、Private/Option Private 可见性、共享调用深度和错误帧。
+4. 审查 `invokeProcedureDeclaration` 的 defer 恢复边界，确保错误/panic 不遗留 currentModule、Variables、Options、Static、错误处理器和调用栈状态。
+5. 完成后再更新 P3-19 剩余任务与进度；Windows Office 差分作为单独兼容性验收，不得由 Go 单测替代。
