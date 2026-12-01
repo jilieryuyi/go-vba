@@ -50,6 +50,13 @@ var (
 // provide an implementation, but the core does not know Office object types.
 type Object interface{}
 
+// ObjectTypeProvider exposes the VBA-visible class or interface name used by
+// typed object variables. Host adapters can implement this without depending
+// on interpreter internals.
+type ObjectTypeProvider interface {
+	VBATypeName() string
+}
+
 // Variant is a tagged VBA value. Its fields are private so constructors and
 // accessors preserve the relationship between Kind and payload.
 type Variant struct {
