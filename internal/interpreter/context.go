@@ -106,6 +106,7 @@ type EvaluationContext struct {
 	errState               *errState
 	callDepth              int
 	projectExecution       *ProjectExecutionCoordinator
+	callStack              []runtime.ErrorFrame
 	projectReferences      map[string]*EvaluationContext
 	pendingCallSite        source.Span
 }
@@ -1956,9 +1957,11 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			frameModule = instance.class.module.Name
 		}
 	}
-	if err := c.projectExecution.enter(runtime.ErrorFrame{Module: frameModule, Procedure: procedure.Name, CallSite: c.pendingCallSite}); err != nil {
+	frameInfo := runtime.ErrorFrame{Module: frameModule, Procedure: procedure.Name, CallSite: c.pendingCallSite}
+	if err := c.projectExecution.enter(frameInfo); err != nil {
 		return runtime.Variant{}, err
 	}
+	c.callStack = append(c.callStack, frameInfo)
 	c.Variables = frame
 	c.currentModule = moduleState
 	c.currentStaticLocals = staticEnvironment
@@ -1972,6 +1975,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	err := c.Execute(procedure.Body)
 	c.callDepth--
 	c.projectExecution.leave()
+	if len(c.callStack) > 0 {
+		c.callStack = c.callStack[:len(c.callStack)-1]
+	}
 	c.Variables, c.Options = previousVariables, previousOptions
 	c.currentModule = previousModule
 	c.currentStaticLocals, c.currentProcedureStatic = previousStaticLocals, previousProcedureStatic
