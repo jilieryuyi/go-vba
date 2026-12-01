@@ -528,3 +528,37 @@
 3. 对参数绑定失败增加 caller/callee/currentModule/Variables/Options/Static/callStack/coordinator 的完整状态快照断言。
 4. 扩展 ByVal Variant 多层嵌套数组的可变值隔离，同时验证其中对象引用身份保留。
 5. 完成后重新计算计划复选框统计，更新本交接记录；Office 差分环境仍需独立验证。
+
+
+## 2026-12-02 — Variant 数组与参数绑定失败事务（最新交接）
+
+### 本轮新增实现
+
+- ByRef 数组类型检查现在区分 Variant() 与强类型数组：Variant() 参数要求实参的数组元素默认类型为 Variant（Empty default），Long()/String()/UDT() 等强类型数组不再误入；正向 Variant() → Variant() 仍保留元素子类型。
+- 未分配动态数组可以作为已声明动态数组 ByRef 实参传入；目标过程可以 ReDim 该引用，分配和元素写入会反映到调用方。
+- invokeProcedureDeclaration 不再在参数验证前调用 procedureStaticEnvironment。全部参数成功绑定后才创建 Static-local 环境，避免失败调用留下目标模块/类的 Static-local 状态。
+- 状态快照测试覆盖 caller/callee Variables、Options、currentModule、callDepth、callStack、共享 coordinator depth/frames，以及 callee Static-local 未创建和目标过程体未进入。
+
+### 本轮提交与 CI
+
+- Variant 数组类型约束：5252d064b95c27b2d500a46d98d04eef264f3145。
+- 未分配动态数组及 Variant 类型矩阵回归：437b14bc7dbac5de7ea9d1a91dfa7c196ccb3dc4。
+- Static-local 延迟创建：87f5d1345fe354a85f26ed009d1cd3314130c150。
+- 参数绑定状态快照：628d60d31ec227723d3d7143a1ac1401d21ff924。
+- Variant 数组正向子类型回归：9587203eb2b0c729aa199cb30242c1942e3d31ad。
+- CI Runs 46769726088、46769766242、46769845045、46769890169、46770052920 均通过 Go 1.23 format、go test ./...、go vet ./...。
+
+### 进度与剩余工作
+
+- DEVELOPMENT_PLAN.md 当前 277/436（63.5%）；此为计划任务交付率，不是 Microsoft Office VBA 兼容率。
+- P3-19 已完成：跨项目声明数组整体 ByRef（含固定/动态/二维/多层转发）、数组元素与 UDT 字段 lvalue 写回、参数绑定失败状态隔离。
+- P3-19 尚未完成：完整数组类型/边界矩阵，尤其是不同 Project 的同名 UDT 数组身份错配、更多数组上下界/Rank 组合、ByVal Variant 嵌套数组副本隔离。
+- Windows Microsoft Office VBA 差分测试仍未执行。
+
+### 下一轮优先级
+
+1. 完成不同 Project 同名 UDT 数组的 ByRef 拒绝测试，保证 UDT 声明 identity 不只按名称比较。
+2. 完成 Variant()、Long()、String()、UDT() 之间正/负向传递矩阵，覆盖固定/动态/已分配/未分配和 rank 变化。
+3. 为 ByVal Variant 嵌套数组补充副本隔离测试，同时验证嵌套对象引用身份保留。
+4. 如发现错误绑定状态残留，扩展快照到 module/class Static-local、Options、pendingCallSite 与 coordinator frame 序列。
+5. 完成后更新计划复选框统计；Office 参考环境差分测试继续单独跟踪。
