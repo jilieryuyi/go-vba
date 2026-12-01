@@ -121,7 +121,7 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 - 已注册 `FreeFile`、`EOF`、`LOF`、`Loc`、`Seek` 查询函数；其行为依赖宿主 FileSystemIO Provider。
 - `Loc` 当前返回零基字节偏移，不等同于完整 VBA Random/Sequential 记录位置语义。
 - `Seek(fileNumber)` 当前仅提供函数形式的当前位置查询；设置位置的 `Seek #` 语句尚未解析执行。
-- `Open`、`Close`、`Print #`、`Write #`、`Input #`、`Line Input #`、`Get`、`Put` 尚未接入语言执行链；不得据此宣称 VBA 文件 I/O 已兼容。
+- `Open`、`Close`、`Print #`、`Write #`、`Input #`、`Line Input #` 已接入初始语法执行子集；`Get #`、`Put #`、`Seek #` 尚未接入语言执行链。底层 Binary/Random 字节 API 不等于 VBA 语句兼容。
 
 
 ## 8. 文件号标记词法增量
@@ -160,3 +160,10 @@ Lexer 新增独立 Hash token：当 `#` 在同一物理行内没有后续闭合 
 - `Input #fileNumber, target[, target ...]`：读取一条文本记录，解析上述字段类型，并通过普通 Let 赋值规则写入变量/赋值目标。
 
 目前 Input # 只处理单条物理记录，不支持跨行字段；不支持对象、数组、Nothing、Missing、CVErr 的 Write # 序列化；日期及数值格式未完整实现区域设置和精度保持；额外字段暂不报错。此处是结构化读写初始子集，不能视为完整 Microsoft VBA 文件 I/O 兼容。
+
+### Binary / Random 文件访问原语（2026-12-01）
+
+当前 EvaluationContext 已提供 Binary 模式的原始字节读写 API，以及 Random 模式的固定长度记录读写/定位 API。Binary 显式位置使用 1-based 字节偏移；Random 记录号使用 1-based 编号，记录长度由显式 API 配置。读写操作检查模式与访问权限，Random Put 要求数据缓冲区长度严格等于记录长度。
+
+该实现只建立底层字节访问边界，不代表 VBA `Get #` / `Put #` / `Seek #` 语句已经接入。尚未实现 `Open ... Len =` 语法接线、VBA 类型布局编码、UDT 对齐/填充、Variant/String 特殊序列化、Random 模式 Loc/EOF 完整语义及 Office 参考环境差分测试。不得直接使用 Go struct 内存布局作为 VBA 文件格式。
+
