@@ -15,6 +15,7 @@ const (
 	FloatingLiteral
 	StringLiteral
 	DateLiteral
+	Hash // file-number marker (#) when not part of a date literal
 
 	// Punctuation and grouping.
 	Comma
@@ -66,6 +67,8 @@ func (k Kind) String() string {
 		return "StringLiteral"
 	case DateLiteral:
 		return "DateLiteral"
+	case Hash:
+		return "Hash"
 	case CompilerDirective:
 		return "CompilerDirective"
 	case Comma:
