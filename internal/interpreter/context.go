@@ -33,6 +33,8 @@ var (
 	ErrInvalidObjectFactory           = errors.New("invalid VBA object factory")
 	ErrDuplicateBuiltinFunction       = errors.New("VBA built-in function already registered")
 	ErrInvalidBuiltinFunction         = errors.New("invalid VBA built-in function")
+	ErrInvalidProjectIdentity        = errors.New("invalid VBA project identity")
+	ErrProjectIdentityImmutable      = errors.New("VBA project identity cannot change after module registration")
 )
 
 type controlFlowSignal struct {
@@ -88,6 +90,7 @@ type EvaluationContext struct {
 	currentProcedureStatic bool
 	staticLocals           map[*ast.ProcedureDeclaration]*Environment
 	moduleSequence         uint64
+	projectIdentity        string
 	classes                map[string]*classDefinition
 	userTypes              map[string]*ast.UserTypeDeclaration
 	userTypeIdentities     map[string]string
@@ -136,6 +139,20 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 // RegisterVBAUDTLayout installs an explicit byte layout for a declared UDT.
 // Offsets and padding must come from the host/target VBA compatibility profile;
 // this method deliberately does not infer them from Go or declaration order.
+// SetProjectIdentity scopes all subsequently registered UDT declaration
+// identities to one loaded VBA project. It must be called before any module is
+// registered so existing runtime values cannot be re-keyed underneath callers.
+func (c *EvaluationContext) SetProjectIdentity(identity string) error {
+	if c == nil || strings.TrimSpace(identity) == "" {
+		return ErrInvalidProjectIdentity
+	}
+	if len(c.modules) > 0 {
+		return ErrProjectIdentityImmutable
+	}
+	c.projectIdentity = strings.TrimSpace(identity)
+	return nil
+}
+
 func (c *EvaluationContext) RegisterVBAUDTLayout(layout VBAUDTLayout) error {
 	if c == nil {
 		return fmt.Errorf("VBA UDT layout: nil evaluation context")
@@ -852,7 +869,11 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 			return fmt.Errorf("VBA UDT %q conflicts with a class type", userType.Name)
 		}
 		access := semantic.EffectiveAccess(module.Kind, userType)
-		identity := moduleKey + "." + key
+		identityPrefix := moduleKey
+		if c.projectIdentity != "" {
+			identityPrefix = c.projectIdentity + "." + moduleKey
+		}
+		identity := identityPrefix + "." + key
 		moduleTypeIdentities[key] = identity
 		if access == ast.PublicAccess || access == ast.GlobalAccess {
 			publicIdentities[key] = identity
