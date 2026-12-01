@@ -32,6 +32,7 @@ type variable struct {
 	declaredVariant     bool
 	declaredObjectType  string
 	declaredUDTType     string
+	declaredUDTIdentity string
 	arrayFixed          bool
 	arrayDeclared       bool
 	arrayElementDefault runtime.Variant
@@ -79,6 +80,12 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 		actual, err := value.UserDefinedTypeName()
 		if err != nil || !strings.EqualFold(actual, v.declaredUDTType) {
 			return fmt.Errorf("%w: variable %s requires UDT %s, got %s", ErrUDTTypeMismatch, v.name, v.declaredUDTType, actual)
+		}
+		if v.declaredUDTIdentity != "" {
+			identity, identityErr := value.UserDefinedTypeIdentity()
+			if identityErr != nil || identity != v.declaredUDTIdentity {
+				return fmt.Errorf("%w: variable %s requires UDT declaration %s, got %s", ErrUDTTypeMismatch, v.name, v.declaredUDTIdentity, identity)
+			}
 		}
 	}
 	if kind == ast.SetAssignment {
@@ -152,6 +159,36 @@ func (e *Environment) Declare(name string, initial runtime.Variant, constant boo
 
 func (e *Environment) DeclareTyped(name string, initial runtime.Variant, kind runtime.Kind, constant bool) error {
 	return e.declare(name, initial, constant, kind, true)
+}
+
+// DeclareUserDefinedType declares a variable bound to one specific VBA Type
+// declaration. The stable identity prevents same-named UDTs from unrelated
+// modules from being treated as assignment-compatible.
+func (e *Environment) DeclareUserDefinedType(name string, initial runtime.Variant, typeName, identity string, constant bool) error {
+	if strings.TrimSpace(typeName) == "" || strings.TrimSpace(identity) == "" {
+		return ErrUDTTypeMismatch
+	}
+	if initial.Kind() != runtime.UserDefinedKind {
+		return fmt.Errorf("%w: initial value for %s is not a UDT", ErrUDTTypeMismatch, name)
+	}
+	actualName, err := initial.UserDefinedTypeName()
+	if err != nil || !strings.EqualFold(actualName, typeName) {
+		return fmt.Errorf("%w: variable %s requires UDT %s, got %s", ErrUDTTypeMismatch, name, typeName, actualName)
+	}
+	actualIdentity, err := initial.UserDefinedTypeIdentity()
+	if err != nil || actualIdentity != identity {
+		return fmt.Errorf("%w: variable %s requires UDT declaration %s, got %s", ErrUDTTypeMismatch, name, identity, actualIdentity)
+	}
+	if err := e.Declare(name, initial, constant); err != nil {
+		return err
+	}
+	cell, err := e.findVariable(name)
+	if err != nil {
+		return err
+	}
+	cell.declaredUDTType = typeName
+	cell.declaredUDTIdentity = identity
+	return nil
 }
 
 // DeclareVariant records that a variable was declared As Variant. This is
