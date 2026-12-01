@@ -1676,3 +1676,15 @@
 - **验证：** GitHub Actions run `46592045297` 成功，gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **提交：** AST `b356e441`；Parser `cada9db7`；Parser 测试 `919828ba`；Random 默认长度 `1c05f295`；Open Len Executor `465095b2`；集成测试 `126e0c5c`；格式修正 `c36f1c99`、`a44d1c11`。
 - **当前边界：** `Get #` / `Put #` 仍未接入执行器，VBA 类型序列化协议尚未实现；Open Lock 子句也未实现。
+
+
+### 2026-12-01 — Get # / Put # 固定宽度标量执行首版
+
+- 新增独立 VBA 文件标量编码器，明确采用 little-endian 字段布局，不使用 Go struct 内存布局。
+- 首批支持 Byte（1 字节）、Boolean（2 字节，True=-1）、Integer（2）、Long（4）、LongLong（8）、Single（4）、Double（8）、Currency（8，保留四位缩放整数）、Date（8，OLE Automation serial）。
+- `Get #` / `Put #` 已接入 Interpreter：Binary 模式按字节位置读写；Random 模式按记录号读写，Put 将标量编码写入记录并以零字节补足记录长度。
+- 支持无记录号时使用当前文件位置；Random 模式通过当前记录指针确定顺序读写记录。
+- 新增标量编码/解码 round-trip 测试，以及从 VBA 源码执行 Binary 和 Random Get/Put 的集成测试。
+- **明确未支持：** String、Variant、Decimal、LongPtr（需目标位数约束）、数组、UDT、对象和复合字段；Get 目标当前限定为简单标识符变量。尚未完成 UDT 对齐/填充、固定长度字符串及 Office 差分验证。
+- **验证：** GitHub Actions run `46592282651` 成功，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **提交：** Interpreter `57d00f92`；标量编码器 `fbb01ae9`；编码器测试 `53528ea9`；Binary/Random Get/Put 集成测试 `4dce2311`。
