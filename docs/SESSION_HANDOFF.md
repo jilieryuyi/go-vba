@@ -1,38 +1,44 @@
 # GoVBA 会话交接记录
 
-## 2026-12-01 20:30（UTC+8）— P3/P4 UDT 参数传递回归
+## 2026-12-01 — P3-13 UDT ByVal / Function 返回链补充回归
 
 ### 本轮目标
 
-沿着最近完成的 UDT 声明类型约束、ByVal 参数复制和多调用帧转发工作，补齐 ByRef UDT 参数的调用方写回验证。重点验证 ByRef 不是值复制，并且经中间过程转发后仍指向原始变量存储单元。
+在既有 UDT 声明类型约束、ByVal 复合值复制及 Function 返回值约束基础上，补齐嵌套 UDT 经 ByVal 参数进入 Function、再返回调用方的端到端测试，并验证错误返回类型被拒绝。
 
 ### 本轮交付
 
-- 新增 `internal/interpreter/udt_parameter_execution_test.go`。
-- `TestByRefUDTParameterMutatesCallerValue`：以声明类型为 UDT 的 ByRef 参数进入过程，在过程内修改多个字段，验证调用方 UDT 值同步更新。
-- `TestByRefUDTParameterCanBeForwardedAcrossCallFrames`：ByRef UDT 参数经 Forward 过程再次传递给 Increment，验证跨调用帧转发后字段修改仍写回最初调用方。
-- GitHub commit：`245451750e84545c040dec3c1f7d437dbbe8e662`。
+- 新增 `internal/interpreter/udt_return_execution_test.go`。
+- `TestByValNestedUDTFunctionReturnIsIndependent`：
+  - 使用模块 `Type` 声明定义嵌套 UDT，并通过模块变量声明建立类型元数据；
+  - 将 UDT 作为 ByVal 参数传入 Function；
+  - Function 返回同类型 UDT；
+  - 修改接收返回值的嵌套字段，验证源 UDT 的数值和字符串字段不受影响；
+  - 验证返回值保留 UDT 类型名。
+- `TestUDTFunctionReturnRejectsWrongDeclaredType`：验证 UDT Function 返回变量拒绝接收不同声明类型的 UDT。
+- GitHub commit：`90ba1e45916269df180844efd2bffe8f85110b08`。
 
 ### 验证状态
 
-- 已确认提交写入 `main`。
-- 本轮提交对应的 GitHub Actions workflow runs 查询暂未返回运行记录；commit status 也暂未返回检查项。
-- **不得将本轮测试描述为已通过。** 需要等待 Actions 运行结果，或在可用 Go 1.23 工作树中执行：
-  - `gofmt -w internal/interpreter/udt_parameter_execution_test.go`
-  - `go test ./...`
-  - `go vet ./...`
+- 测试代码已提交 `main`。
+- GitHub Actions workflow 查询暂未返回该提交的运行记录；commit status 暂无检查项。
+- **本轮测试尚未通过验收，不得宣称 go test 通过。**
+- 待验证命令：`gofmt -w internal/interpreter/udt_return_execution_test.go`、`go test ./...`、`go vet ./...`（Go 1.23）。
 
-### 兼容性边界
+### 进度
 
-本轮新增的是解释器内部 UDT ByRef 参数传递回归，不代表已实现完整 VBA UDT ABI、跨 Project UDT 可见性、SAFEARRAY/UDT 数组整体参数传递或 Office/COM 结构体互操作。
+- `docs/DEVELOPMENT_PLAN.md` 当前登记 379 项，其中 230 项完成，约 60.7%。
+- 本轮新增 P3-13 验收任务仍为未完成，CI 取得通过证据后再勾选。
+- 该比例仅表示登记任务交付率，不代表 VBA/Office 兼容率。
 
 ### 下一步完整功能链
 
-1. 取得本轮 CI 结果并修复可能的编译或行为问题。
-2. 扩展 UDT 参数传递矩阵：ByVal/ByRef、直接/转发、多字段/嵌套 UDT、数组字段、Function 返回值。
-3. 检查 UDT 变量的声明类型元数据在过程帧、ByRef 代理单元和跨模块调用中的一致性；区分宿主显式注入的运行时值与 VBA 源码声明变量。
-4. 在 UDT 值语义稳定后，推进数组整体参数传递与跨模块 UDT 类型可见性，不以零散补丁代替完整调用链验收。
+1. 取得本轮 Go 1.23 CI 结果；若失败，读取日志并修复根因，重新验收。
+2. 补齐 UDT/Variant 复合值内 Host Object 字段的 ByVal 复制边界：复合值字段隔离、Host Object 引用身份保留、内层成员调用作用于同一宿主对象。
+3. 扩展 UDT 跨模块可见性与类型名称解析，明确 Public/Private UDT 声明的模块边界。
+4. 补齐 UDT 数组整体 ByRef、ByVal Variant 数组、数组字段实参的正向/反向/错误路径矩阵。
+5. 在 Windows Office VBA 参考环境可用时执行差分验证；在此之前只报告解释器内部测试结果。
 
-### 进度口径
+### 兼容性边界
 
-仓库最近一次登记的计划任务交付率为 230/378（约 60.8%）。本轮新增回归测试尚未对应更新计划复选框，因此总体登记进度仍按 60.8% 报告；该数字不是 VBA 语言兼容率，也不因增加测试文件自动上调。
+本轮只增加解释器内部的 UDT 值传递与返回值测试，不代表已完成跨 Project UDT 可见性、SAFEARRAY/UDT 数组整体参数、完整 VBA UDT ABI 或 Office/COM 结构体互操作。
