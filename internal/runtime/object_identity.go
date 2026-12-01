@@ -38,7 +38,7 @@ func objectIdentity(value Object) (uintptr, error) {
 	}
 	if provider, ok := value.(ObjectIdentityProvider); ok {
 		identity := provider.VBAObjectIdentity()
-		if identity == nil || identity == value {
+		if identity == nil {
 			return 0, nil
 		}
 		value = identity
