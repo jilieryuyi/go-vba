@@ -71,6 +71,9 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 					fieldKey := normalizeIdentifier(field.Name)
 					definition.fieldAccess[fieldKey] = item.Access
 					if item.IsWithEvents {
+						if field.IsAsNew {
+							return fmt.Errorf("%w: WithEvents field %s cannot use As New", ErrUnsupportedStatement, field.Name)
+						}
 						if field.IsArray || len(field.Dimensions) > 0 {
 							return fmt.Errorf("%w: WithEvents field %s cannot be an array", ErrUnsupportedStatement, field.Name)
 						}
@@ -151,6 +154,15 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 	}()
 	for _, field := range definition.fields {
 		if field == nil {
+			continue
+		}
+		if field.IsAsNew {
+			if field.IsArray || len(field.Dimensions) > 0 {
+				return runtime.Variant{}, fmt.Errorf("%w: As New class field %s cannot be an array", ErrUnsupportedStatement, field.Name)
+			}
+			if err := c.declareAsNew(instance.fields, field); err != nil {
+				return runtime.Variant{}, err
+			}
 			continue
 		}
 		initial, kind, typed, err := c.variableDefault(field.Type)
