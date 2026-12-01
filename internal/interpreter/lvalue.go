@@ -143,8 +143,16 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 		return nil, err
 	}
 	copied := append([]int64(nil), indices...)
+	var declaredKind runtime.Kind
+	hasDeclaredKind := false
+	if array, arrayErr := base.currentValue(); arrayErr == nil {
+		if initial, defaultErr := array.ArrayElementDefault(); defaultErr == nil &&
+			initial.Kind() != runtime.EmptyKind && initial.Kind() != runtime.MissingKind {
+			declaredKind, hasDeclaredKind = initial.Kind(), true
+		}
+	}
 	return &variable{
-		name: name,
+		name: name, declaredKind: declaredKind, hasDeclaredKind: hasDeclaredKind,
 		readValue: func() (runtime.Variant, error) {
 			array, err := base.currentValue()
 			if err != nil {
