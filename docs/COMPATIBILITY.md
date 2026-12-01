@@ -129,3 +129,17 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 Lexer 新增独立 Hash token：当 `#` 在同一物理行内没有后续闭合 `#` 时，作为文件号标记 token；当存在闭合 `#` 时，沿用日期字面量扫描；编译指令识别仍具有更高优先级。该规则已覆盖 `Open "data.txt" For Input As #1`、`Close #1` 和 `#1/2/2020#` 的词法回归用例。
 
 该判别规则是文件语句解析的前置实现，不构成完整 VBA 日期字面量兼容保证。尤其复杂的日期/类型后缀组合仍需基于 Microsoft VBA 参考行为验证。Open、Close、Print # 等文件语句目前仍未接入 AST、Parser 和执行器。
+
+
+## 9. Open / Close 文件语句首版
+
+当前 AST、Parser 和 Executor 已接入以下语法子集：
+
+- `Open path For Input|Output|Append|Binary|Random As #fileNumber`
+- 可选 `Access Read`、`Access Write`、`Access Read Write`
+- `Close` 关闭当前 EvaluationContext 中全部已打开文件
+- `Close #n[, #m ...]` 关闭指定文件号
+
+执行器通过宿主提供的 FileSystemIO capability 打开流，不直接访问操作系统路径。路径表达式通过当前 String 转换子集处理；文件号表达式通过 Long 转换并限制在当前实现的 1..511 范围。
+
+尚未实现 Open 的 Lock/Len 子句、Random 文件记录长度语义、锁定共享语义，以及 Print #、Write #、Input #、Line Input #、Get、Put 语句。Output/Append 截断、创建和实际访问控制依赖 Provider 实现，不能据此推断所有文件系统行为与 Microsoft VBA 一致。
