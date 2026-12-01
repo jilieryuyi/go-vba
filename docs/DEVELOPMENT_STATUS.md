@@ -1521,4 +1521,4 @@
 - `Weekday` / `WeekdayName` 支持 firstdayofweek 0–7；0（vbUseSystem）目前回退到 Sunday，因为 Host Adapter 尚未提供系统区域设置。
 - 日期值目前使用 Go `time.Time` 和宿主进程本地时区；月份/星期名称当前固定为英文。尚未实现 VBA 区域性日期解析、宿主系统首周日配置、DateAdd/DateDiff/DatePart 和完整 OLE Automation Date 边界语义。
 - 回归覆盖闰年、两位数年份映射、DateSerial 月份归一化、TimeSerial 归一化、日期/时间提取、Weekday 首日参数、名称函数及参数边界。
-- **验收：** 本轮代码和测试已提交；GitHub Actions 检查结果待确认，未将其记录为通过。
+- **验收：** 最终代码与测试提交 `606b272ecea6840bcef930dc4d750a8d1b4ed5a4` 对应 GitHub Actions run `46565594487`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前数个中间提交先后暴露内建函数映射表 gofmt 对齐问题，以及参数校验测试使用不兼容表达式语法的问题；均已修正，最终提交通过完整检查。
