@@ -1,0 +1,62 @@
+package runtime
+
+import (
+	"errors"
+	"testing"
+)
+
+func TestDictionaryAddLookupAndOrderedViews(t *testing.T) {
+	d := NewDictionary()
+	if err := d.Add(String("first"), Long(10)); err != nil { t.Fatal(err) }
+	if err := d.Add(String("second"), Long(20)); err != nil { t.Fatal(err) }
+	if count := d.Count(); count != 2 { t.Fatalf("Count = %d, want 2", count) }
+	exists, err := d.Exists(String("first"))
+	if err != nil || !exists { t.Fatalf("Exists(first) = %v, %v", exists, err) }
+	item, err := d.Item(String("second"))
+	if err != nil { t.Fatal(err) }
+	if value, _ := item.Int64(); value != 20 { t.Fatalf("Item(second) = %d, want 20", value) }
+	keys := d.Keys()
+	first, err := keys.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	if value, _ := first.Text(); value != "first" { t.Fatalf("Keys()[0] = %q", value) }
+	items := d.Items()
+	second, err := items.ArrayAt([]int64{1})
+	if err != nil { t.Fatal(err) }
+	if value, _ := second.Int64(); value != 20 { t.Fatalf("Items()[1] = %d, want 20", value) }
+	if err := d.Add(String("first"), Long(30)); !errors.Is(err, ErrDictionaryKeyExists) {
+		t.Fatalf("duplicate Add error = %v", err)
+	}
+}
+
+func TestDictionaryCompareModeAndItemAssignment(t *testing.T) {
+	d := NewDictionary()
+	if err := d.SetCompareMode(1); err != nil { t.Fatal(err) }
+	if err := d.Add(String("Name"), String("Ada")); err != nil { t.Fatal(err) }
+	exists, err := d.Exists(String("name"))
+	if err != nil || !exists { t.Fatalf("text compare Exists = %v, %v", exists, err) }
+	if err := d.SetCompareMode(0); !errors.Is(err, ErrDictionaryCompareMode) {
+		t.Fatalf("changing populated CompareMode error = %v", err)
+	}
+	if err := d.SetItem(String("NAME"), String("Grace")); err != nil { t.Fatal(err) }
+	item, err := d.Item(String("name"))
+	if err != nil { t.Fatal(err) }
+	if value, _ := item.Text(); value != "Grace" { t.Fatalf("Item = %q, want Grace", value) }
+	if err := d.Remove(String("Name")); err != nil { t.Fatal(err) }
+	if d.Count() != 0 { t.Fatalf("Count after Remove = %d, want 0", d.Count()) }
+}
+
+func TestDictionaryForEachEnumeratesSnapshotKeys(t *testing.T) {
+	d := NewDictionary()
+	_ = d.Add(String("a"), Long(1))
+	_ = d.Add(String("b"), Long(2))
+	enumerator, err := d.VBAForEach()
+	if err != nil { t.Fatal(err) }
+	_ = d.Add(String("c"), Long(3))
+	for _, want := range []string{"a", "b"} {
+		value, ok, err := enumerator.Next()
+		if err != nil || !ok { t.Fatalf("Next() = %v, %v, %v", value, ok, err) }
+		got, _ := value.Text()
+		if got != want { t.Fatalf("Next() = %q, want %q", got, want) }
+	}
+	if _, ok, err := enumerator.Next(); err != nil || ok { t.Fatalf("end = %v, %v", ok, err) }
+}
