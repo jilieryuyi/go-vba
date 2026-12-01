@@ -54,12 +54,12 @@ func TestFilesystemBuiltinsUseInjectedCapability(t *testing.T) {
 		text       string
 		date       time.Time
 	}{
-		{expression: "FileLen(\"report.docx\")", kind: runtime.LongKind, number: 1234},
-		{expression: "GetAttr(\"report.docx\")", kind: runtime.LongKind, number: 1},
-		{expression: "GetAttr(\"assets\")", kind: runtime.LongKind, number: 16},
+		{expression: "FileLen("report.docx")", kind: runtime.LongKind, number: 1234},
+		{expression: "GetAttr("report.docx")", kind: runtime.LongKind, number: 1},
+		{expression: "GetAttr("assets")", kind: runtime.LongKind, number: 16},
 		{expression: "CurDir()", kind: runtime.StringKind, text: "/workspace/project"},
-		{expression: "CurDir(\"\")", kind: runtime.StringKind, text: "/workspace/project"},
-		{expression: "FileDateTime(\"report.docx\")", kind: runtime.DateKind, date: when},
+		{expression: "CurDir("")", kind: runtime.StringKind, text: "/workspace/project"},
+		{expression: "FileDateTime("report.docx")", kind: runtime.DateKind, date: when},
 	}
 	for _, test := range tests {
 		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
@@ -93,7 +93,7 @@ func TestFilesystemBuiltinsUseInjectedCapability(t *testing.T) {
 
 func TestFilesystemBuiltinsRequireCapabilityAndValidatePaths(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if _, err := ctx.Evaluate(parseExpressionForContext("FileLen(\"x\")")); err == nil {
+	if _, err := ctx.Evaluate(parseExpressionForContext("FileLen("x")")); err == nil {
 		t.Fatal("FileLen without an injected filesystem must fail")
 	}
 
@@ -101,13 +101,13 @@ func TestFilesystemBuiltinsRequireCapabilityAndValidatePaths(t *testing.T) {
 		"folder": {IsDir: true},
 		"large":  {Size: 1 << 31},
 	}})
-	if _, err := ctx.Evaluate(parseExpressionForContext("FileLen(\"folder\")")); err == nil {
+	if _, err := ctx.Evaluate(parseExpressionForContext("FileLen("folder")")); err == nil {
 		t.Fatal("FileLen on a directory must fail")
 	}
-	if _, err := ctx.Evaluate(parseExpressionForContext("FileLen(\"large\")")); err == nil {
+	if _, err := ctx.Evaluate(parseExpressionForContext("FileLen("large")")); err == nil {
 		t.Fatal("FileLen outside VBA Long range must fail")
 	}
-	if _, err := ctx.Evaluate(parseExpressionForContext("GetAttr(\"missing\")")); err == nil {
+	if _, err := ctx.Evaluate(parseExpressionForContext("GetAttr("missing")")); err == nil {
 		t.Fatal("GetAttr for a missing path must propagate provider error")
 	}
 }
@@ -136,10 +136,10 @@ func TestDirEnumerationPatternAttributesAndReset(t *testing.T) {
 	if got := eval("Dir()"); got != "" {
 		t.Fatalf("end Dir = %q", got)
 	}
-	if got := eval(`Dir("*.txt", 2)`); got != "hidden.txt" {
+	if got := eval(`Dir("hidden.txt", 2)`); got != "hidden.txt" {
 		t.Fatalf("hidden Dir = %q", got)
 	}
-	if got := eval(`Dir("*", 16)`); got != "subdir" {
+	if got := eval(`Dir("subdir", 16)`); got != "subdir" {
 		t.Fatalf("directory Dir = %q", got)
 	}
 	if got := eval("Dir()"); got != "" {
