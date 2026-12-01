@@ -224,3 +224,39 @@ type LocalDeclarationStatement struct {
 }
 
 func (*LocalDeclarationStatement) statementNode() {}
+
+type VBAFileMode uint8
+
+const (
+	VBAFileInput VBAFileMode = iota + 1
+	VBAFileOutput
+	VBAFileAppend
+	VBAFileBinary
+	VBAFileRandom
+)
+
+type VBAFileAccess uint8
+
+const (
+	VBAFileRead VBAFileAccess = iota + 1
+	VBAFileWrite
+	VBAFileReadWrite
+)
+
+type OpenFileStatement struct {
+	NodeBase
+	Path       Expression
+	Mode       VBAFileMode
+	Access     VBAFileAccess
+	FileNumber Expression
+}
+
+func (*OpenFileStatement) statementNode() {}
+
+type CloseFileStatement struct {
+	NodeBase
+	FileNumbers []Expression
+	All          bool
+}
+
+func (*CloseFileStatement) statementNode() {}
