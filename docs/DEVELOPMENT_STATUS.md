@@ -1718,3 +1718,21 @@
 - **兼容性边界：** 当前只接受 ASCII 子集（在 Windows ANSI 代码页之间字节表示一致）；非 ASCII 字符需要明确的宿主 Windows ANSI code page 配置，当前不猜测系统代码页。长度大于 65534 的字符串及扩展长度描述符暂不支持。固定长度 String、UDT 字段 String、Variant String 尚未接入。
 - **规范依据：** Microsoft VBA Put/Get 文档及 [MS-VBAL] Put Statement 类型布局说明。Binary/Random 的前缀差异按规范区分。
 - **验证：** GitHub Actions run `46596672822`（提交 `647cc0cc`）成功：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+
+## P6-13：Variant 声明类型元数据与文件描述符基础
+
+本阶段开始处理 Get/Put 的 Variant 声明类型语义，避免把运行时子类型误当成变量声明类型。
+
+已完成：
+- Environment 变量单元新增独立的 `declaredVariant` 元数据；赋值改变当前值的 Kind 时不会丢失声明身份。
+- 新增 `DeclareVariant` 与 `IsDeclaredVariant`，ByRef 共享变量单元时也自然保留该元数据。
+- VBA 局部/模块变量声明路径在未指定类型、显式 `As Variant` 或 Variant TypeReference 时记录 Variant 声明。
+- 新增 Variant 文件 codec：写入 MS-VBAL 两字节 VarType descriptor，并支持当前标量 codec 已覆盖的数值子类型、Empty、Null 与 String。
+- Random Variant String 采用 VarType descriptor + 16-bit string length + ANSI 字节；Binary Variant String 不带字符串长度，读取时必须有已知目标字符串长度。
+- 新增元数据、数值描述符、Random String 描述符、未知/截断描述符和对象拒绝测试。
+
+当前边界：
+- 本阶段完成的是声明元数据和独立 codec 基础，尚未把 Variant codec 接入 Get/Put 执行路径。
+- Decimal、Error 的 VarType descriptor 已登记，但其 payload codec 尚未实现；LongPtr、Byte、Object、UDT、数组等仍需按规范逐项处理或明确拒绝。
+- 非 ASCII 字符串仍受当前 ASCII-only ANSI policy 限制。
