@@ -891,6 +891,20 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			if err != nil {
 				return runtime.Variant{}, err
 			}
+			if receiver.Kind() == runtime.UserDefinedKind {
+				field, fieldErr := receiver.Field(member.Name)
+				if fieldErr != nil {
+					return runtime.Variant{}, fmt.Errorf("UDT array %s: %w", member.Name, fieldErr)
+				}
+				if field.Kind() != runtime.ArrayKind {
+					return runtime.Variant{}, fmt.Errorf("%w: UDT member %s is not an array", ErrUnknownProcedure, member.Name)
+				}
+				indices, indexErr := c.evaluateArrayArguments(call.Arguments)
+				if indexErr != nil {
+					return runtime.Variant{}, indexErr
+				}
+				return field.ArrayAt(indices)
+			}
 			object, err := receiver.Object()
 			if err != nil {
 				return runtime.Variant{}, fmt.Errorf("%w: %w: %s receiver is not an object", ErrUnsupportedMember, runtime.ErrObjectRequired, member.Name)
@@ -1591,6 +1605,19 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			}
 			if member == nil || member.Receiver == nil {
 				return fmt.Errorf("%w: indexed assignment target %T", ErrInvalidAssignment, target.Callee)
+			}
+			if parent, parentErr := c.resolveUDTFieldParent(member.Receiver); parentErr == nil {
+				field, fieldErr := c.udtFieldCell(parent, member.Name)
+				if fieldErr != nil {
+					return fieldErr
+				}
+				arrayCell, fieldErr := c.arrayElementCellFromBase(member.Name, field, target.Arguments)
+				if fieldErr != nil {
+					return fieldErr
+				}
+				return arrayCell.assignValue(value, node.Kind)
+			} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
+				return parentErr
 			}
 			receiver, err := c.Evaluate(member.Receiver)
 			if err != nil {
