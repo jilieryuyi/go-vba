@@ -958,14 +958,20 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 ### P3-19 — 跨项目数组 ByRef 参数语义扩展（2026-12-02）
 
-- [ ] 源码级跨项目调用支持声明数组整体 ByRef：目标过程可修改多个元素，调用方数组共享同一存储；覆盖固定/动态数组及多层过程转发。
-- [ ] 源码级跨项目调用支持数组元素 lvalue ByRef，并验证额外括号强制按值与整个数组 ByRef 的区别；整个数组经额外括号不得被接受为 ByRef 数组。
+- [x] 源码级跨项目调用支持声明数组整体 ByRef：目标过程可修改多个元素，调用方数组共享同一存储；覆盖固定/动态数组、多层过程转发及二维非零下界数组（Go 1.23 CI Run 46768939764 通过）。
+- [x] 源码级跨项目调用支持数组元素 lvalue ByRef，并验证额外括号强制按值与整个数组 ByRef 的区别；整个数组经额外括号不得被接受为 ByRef 数组；补齐 UDT 数组元素字段 lvalue（items(1).Count）写回（Go 1.23 CI Run 46768939764 通过）。
 - [ ] 扩展跨项目数组类型矩阵：Long/String/Variant/UDT 元素约束、上下界与维数不匹配、未声明数组、ByVal 声明数组拒绝、ByVal Variant 数组副本隔离。
 - [ ] 对数组参数绑定失败增加目标过程未进入断言，并验证 caller/callee/coordinator 状态无残留。
 
 本轮新增源码级测试：
 - TestSourceLevelCrossProjectByRefArrayAndElementWriteBack：同一跨项目调用链覆盖整个数组 ByRef 与数组元素 ByRef 写回。
 - TestSourceLevelCrossProjectParenthesizedArrayByRefIsRejected：覆盖额外括号数组实参拒绝路径。
+- TestSourceLevelCrossProjectByRefMultidimensionalArrayPreservesNonZeroBounds：覆盖二维数组、负下界和非零下界的跨项目 ByRef 写回。
+- TestSourceLevelCrossProjectByRefArrayRankMismatchDoesNotEnterCallee：数组秩不匹配在过程体进入前拒绝。
+- TestSourceLevelCrossProjectByRefUDTArrayPreservesForeignDeclarationIdentity：验证外部 Public UDT 数组 ByRef 的声明身份校验及字段写回。
+- TestSourceLevelCrossProjectByValVariantArrayPreservesObjectReferenceIdentity：验证 ByVal Variant 数组复制存储时保留宿主对象引用身份。
+- resolveUDTFieldParent 现在可通过 CallExpression/IndexExpression 解析数组元素 UDT 的字段存储，修复 items(1).Count 被误判为宿主对象成员的问题。
+- ByRef 数组绑定现在校验已分配数组的维数（rank）；只比较维数，不要求调用方数组的上下界与形参声明的示例边界一致；未分配动态数组暂时没有运行时 bounds，跳过此项 rank 检查。
 
-当前登记任务统计：274/436（62.8%）。本工作包新增 4 项待验收任务，完成数保持 274；此统计仅表示计划任务交付率，不代表 Office VBA 兼容率。基础固定数组/元素/括号测试提交 67a3fc378df2bb736545b68b93dd6b5c30df3df0 对应 Go 1.23 CI Run 46742724993 已通过；动态数组转发/错误绑定隔离补充提交 63c205ebfa5f00172e455c92545d527e88fd6951 对应 Run 46742954234 的 format、test、vet 全部通过。
+当前登记任务统计：276/436（63.3%）。本工作包四项中前两项已验收，数组类型矩阵及绑定失败后的完整状态无残留仍待完成；此统计仅表示计划任务交付率，不代表 Office VBA 兼容率。基础固定数组/元素/括号测试提交 67a3fc378df2bb736545b68b93dd6b5c30df3df0 对应 Go 1.23 CI Run 46742724993 已通过；动态数组转发/错误绑定隔离补充提交 63c205ebfa5f00172e455c92545d527e88fd6951 对应 Run 46742954234 的 format、test、vet 全部通过；本轮最终代码与测试提交 c3c01698439251faee7d2b90698bcc2c9f6d0506 对应 Go 1.23 CI Run 46768939764 的 format、test、vet 全部通过。
 
