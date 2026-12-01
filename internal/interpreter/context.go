@@ -453,6 +453,13 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 				}
 				cell.declaredObjectType = objectType
 			}
+			if udtType := c.declaredUDTType(item.Type); udtType != "" {
+				cell, err := targetEnvironment.findVariable(item.Name)
+				if err != nil {
+					return err
+				}
+				cell.declaredUDTType = udtType
+			}
 		}
 		return nil
 	case *ast.ConstantDeclaration:
@@ -517,6 +524,21 @@ func (c *EvaluationContext) declareAsNew(environment *Environment, declaration *
 	}
 	environment.values[key] = cell
 	return nil
+}
+
+
+func (c *EvaluationContext) declaredUDTType(reference *ast.TypeReference) string {
+	if c == nil || reference == nil || reference.IsVariant || reference.IsObject {
+		return ""
+	}
+	key := normalizeIdentifier(reference.Name)
+	if c.classes[key] != nil {
+		return ""
+	}
+	if declaration := c.userTypes[key]; declaration != nil {
+		return declaration.Name
+	}
+	return ""
 }
 
 func (c *EvaluationContext) declaredObjectType(reference *ast.TypeReference) string {
@@ -1314,6 +1336,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				if objectType := c.declaredObjectType(parameter.Type); objectType != "" && !strings.EqualFold(argument.cell.declaredObjectType, objectType) {
 					return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrObjectTypeMismatch, parameter.Name, objectType, argument.cell.declaredObjectType)
 				}
+				if udtType := c.declaredUDTType(parameter.Type); udtType != "" && !strings.EqualFold(argument.cell.declaredUDTType, udtType) {
+					return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires UDT %s, got %s", ErrUDTTypeMismatch, parameter.Name, udtType, argument.cell.declaredUDTType)
+				}
 			}
 			if err := frame.BindReference(parameter.Name, argument.cell); err != nil {
 				return runtime.Variant{}, err
@@ -1347,6 +1372,16 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				}
 			}
 		}
+		udtType := c.declaredUDTType(parameter.Type)
+		if udtType != "" {
+			if value.Kind() != runtime.UserDefinedKind {
+				return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s, got %s", parameter.Name, ErrUDTTypeMismatch, udtType, value.Kind())
+			}
+			actual, typeErr := value.UserDefinedTypeName()
+			if typeErr != nil || !strings.EqualFold(actual, udtType) {
+				return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s, got %s", parameter.Name, ErrUDTTypeMismatch, udtType, actual)
+			}
+		}
 		if err := frame.Declare(parameter.Name, value, false); err != nil {
 			return runtime.Variant{}, err
 		}
@@ -1356,6 +1391,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				return runtime.Variant{}, err
 			}
 			cell.declaredObjectType = objectType
+		}
+		if udtType != "" {
+			cell, err := frame.findVariable(parameter.Name)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			cell.declaredUDTType = udtType
 		}
 	}
 	if procedure.Kind == ast.FunctionProcedure || procedure.Kind == ast.PropertyGetProcedure {
@@ -1370,6 +1412,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		}
 		if err != nil {
 			return runtime.Variant{}, err
+		}
+		if udtType := c.declaredUDTType(procedure.ReturnType); udtType != "" {
+			cell, cellErr := frame.findVariable(procedure.Name)
+			if cellErr != nil {
+				return runtime.Variant{}, cellErr
+			}
+			cell.declaredUDTType = udtType
 		}
 		if objectType := c.declaredObjectType(procedure.ReturnType); objectType != "" {
 			cell, cellErr := frame.findVariable(procedure.Name)
