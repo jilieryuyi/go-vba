@@ -6,6 +6,8 @@ import (
 	"io"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/parser"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -254,5 +256,26 @@ func TestVBAFileWriteTextRecords(t *testing.T) {
 	}
 	if err := ctx.CloseAllFiles(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestVBAOpenCloseStatementsExecuteFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	tokens, lexDiagnostics := lexer.New("Open \"out.txt\" For Output As #1\nClose #1\nOpen \"out.txt\" For Append Access Write As #2\nClose").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("execute Open/Close statements: %v", err)
+	}
+	if fs.files["out.txt"] == nil || !fs.files["out.txt"].closed {
+		t.Fatal("expected Open/Close statements to create and close the host stream")
+	}
+	if len(ctx.openFiles) != 0 {
+		t.Fatalf("open file handles remain: %+v", ctx.openFiles)
 	}
 }
