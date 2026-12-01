@@ -284,3 +284,53 @@ func TestWriteInputParserRejectsMissingFields(t *testing.T) {
 		})
 	}
 }
+
+
+func TestParseGetPutSeekFileStatements(t *testing.T) {
+	statements := parseStatements(t, "Get #1, buffer\nGet #1, 2, buffer\nGet #1,, buffer\nPut #1, value\nPut #1, 2, value\nPut #1,, value\nSeek #1, 12")
+	if len(statements) != 7 {
+		t.Fatalf("got %d statements, want 7", len(statements))
+	}
+	get := statements[0].(*ast.GetFileStatement)
+	if get.RecordNumber != nil || get.Target == nil {
+		t.Fatalf("unexpected Get without record number: %#v", get)
+	}
+	get = statements[1].(*ast.GetFileStatement)
+	if get.RecordNumber == nil || get.Target == nil {
+		t.Fatalf("unexpected Get with record number: %#v", get)
+	}
+	get = statements[2].(*ast.GetFileStatement)
+	if get.RecordNumber != nil || get.Target == nil {
+		t.Fatalf("unexpected Get with omitted record number: %#v", get)
+	}
+	put := statements[3].(*ast.PutFileStatement)
+	if put.RecordNumber != nil || put.Value == nil {
+		t.Fatalf("unexpected Put without record number: %#v", put)
+	}
+	put = statements[4].(*ast.PutFileStatement)
+	if put.RecordNumber == nil || put.Value == nil {
+		t.Fatalf("unexpected Put with record number: %#v", put)
+	}
+	put = statements[5].(*ast.PutFileStatement)
+	if put.RecordNumber != nil || put.Value == nil {
+		t.Fatalf("unexpected Put with omitted record number: %#v", put)
+	}
+	if _, ok := statements[6].(*ast.SeekFileStatement); !ok {
+		t.Fatalf("last statement = %T, want SeekFileStatement", statements[6])
+	}
+}
+
+func TestGetPutSeekParserRejectsMissingOperands(t *testing.T) {
+	for _, source := range []string{"Get #1,", "Get #1,,", "Put #1,", "Put #1,,", "Seek #1,"} {
+		t.Run(source, func(t *testing.T) {
+			tokens, lexDiagnostics := lexer.New(source).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, diagnostics := New(tokens).ParseStatements()
+			if len(statements) != 0 || len(diagnostics) == 0 {
+				t.Fatalf("statements=%#v diagnostics=%+v, want syntax diagnostic", statements, diagnostics)
+			}
+		})
+	}
+}
