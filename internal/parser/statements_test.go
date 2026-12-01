@@ -189,3 +189,48 @@ func TestParseResumeModes(t *testing.T) {
 		}
 	}
 }
+
+func TestParseOpenCloseFileStatements(t *testing.T) {
+	statements := parseStatements(t, "Open \"input.txt\" For Input As #1\nOpen path For Binary Access Read Write As #FreeFile(0)\nClose #1, #2\nClose")
+	if len(statements) != 4 {
+		t.Fatalf("got %d statements, want 4", len(statements))
+	}
+	openInput, ok := statements[0].(*ast.OpenFileStatement)
+	if !ok || openInput.Mode != ast.VBAFileInput || openInput.Access != ast.VBAFileRead {
+		t.Fatalf("first statement = %#v", statements[0])
+	}
+	openBinary, ok := statements[1].(*ast.OpenFileStatement)
+	if !ok || openBinary.Mode != ast.VBAFileBinary || openBinary.Access != ast.VBAFileReadWrite {
+		t.Fatalf("second statement = %#v", statements[1])
+	}
+	closeSome, ok := statements[2].(*ast.CloseFileStatement)
+	if !ok || closeSome.All || len(closeSome.FileNumbers) != 2 {
+		t.Fatalf("third statement = %#v", statements[2])
+	}
+	closeAll, ok := statements[3].(*ast.CloseFileStatement)
+	if !ok || !closeAll.All {
+		t.Fatalf("fourth statement = %#v", statements[3])
+	}
+}
+
+func TestOpenFileParserRejectsIncompleteClauses(t *testing.T) {
+	for _, source := range []string{
+		"Open \"x\" Input As #1",
+		"Open \"x\" For Unknown As #1",
+		"Open \"x\" For Input As 1",
+		"Open \"x\" For Input As #",
+		"Close 1",
+		"Close #1,",
+	} {
+		t.Run(source, func(t *testing.T) {
+			tokens, lexDiagnostics := lexer.New(source).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, diagnostics := New(tokens).ParseStatements()
+			if len(statements) != 0 || len(diagnostics) == 0 {
+				t.Fatalf("statements=%#v diagnostics=%+v; expected parse error", statements, diagnostics)
+			}
+		})
+	}
+}
