@@ -86,3 +86,32 @@ func TestParseProcedureLocalDeclarations(t *testing.T) {
 		t.Fatalf("Const declaration = %#v", third)
 	}
 }
+
+func TestParseModuleImplementsStatements(t *testing.T) {
+	src := "Implements IReadable\nImplements IWritable\nPublic Sub Read()\nEnd Sub"
+	tokens, lexDiags := lexer.New(src).Scan()
+	if len(lexDiags) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiags)
+	}
+	module, diags := New(tokens).ParseModule("Document", ast.ClassModule)
+	if len(diags) != 0 {
+		t.Fatalf("parser diagnostics: %+v", diags)
+	}
+	if len(module.Implements) != 2 || module.Implements[0] != "IReadable" || module.Implements[1] != "IWritable" {
+		t.Fatalf("Implements declarations = %#v", module.Implements)
+	}
+	if len(module.Declarations) != 1 {
+		t.Fatalf("declarations = %d, want 1", len(module.Declarations))
+	}
+}
+
+func TestParseModuleRejectsMissingImplementsTarget(t *testing.T) {
+	tokens, _ := lexer.New("Implements\nDim value As Long").Scan()
+	module, diags := New(tokens).ParseModule("Broken", ast.ClassModule)
+	if module == nil || len(diags) == 0 {
+		t.Fatalf("module=%#v diagnostics=%+v, want missing target diagnostic", module, diags)
+	}
+	if len(module.Declarations) != 1 {
+		t.Fatalf("declarations after recovery = %d, want 1", len(module.Declarations))
+	}
+}
