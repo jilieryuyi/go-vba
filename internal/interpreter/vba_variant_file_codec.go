@@ -10,18 +10,18 @@ import (
 // vbaVariantTypeDescriptors are the MS-VBAL VarType descriptors used by Put
 // and Get when the variable's declared type is Variant.
 var vbaVariantTypeDescriptors = map[runtime.Kind]uint16{
-	runtime.EmptyKind: 0x0000,
-	runtime.NullKind: 0x0001,
-	runtime.IntegerKind: 0x0002,
-	runtime.LongKind: 0x0003,
-	runtime.SingleKind: 0x0004,
-	runtime.DoubleKind: 0x0005,
+	runtime.EmptyKind:    0x0000,
+	runtime.NullKind:     0x0001,
+	runtime.IntegerKind:  0x0002,
+	runtime.LongKind:     0x0003,
+	runtime.SingleKind:   0x0004,
+	runtime.DoubleKind:   0x0005,
 	runtime.CurrencyKind: 0x0006,
-	runtime.DateKind: 0x0007,
-	runtime.StringKind: 0x0008,
-	runtime.ErrorKind: 0x0010,
-	runtime.BooleanKind: 0x0011,
-	runtime.DecimalKind: 0x0014,
+	runtime.DateKind:     0x0007,
+	runtime.StringKind:   0x0008,
+	runtime.ErrorKind:    0x0010,
+	runtime.BooleanKind:  0x0011,
+	runtime.DecimalKind:  0x0014,
 	runtime.LongLongKind: 0x0020,
 }
 
