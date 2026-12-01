@@ -811,3 +811,104 @@ func TestByValUDTParameterUsesDeepValueCopy(t *testing.T) {
 		t.Fatalf("callee observed value = %d, want 176", got)
 	}
 }
+
+
+func TestNestedUDTByValAndFunctionReturnAreIndependent(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "NestedUDTValueFlow",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "InnerRecord", Fields: []*ast.VariableDeclarator{
+				udtField("Count", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
+				udtField("Inner", "InnerRecord"),
+				{
+					Name: "Values", Type: udtType("Long"), IsArray: true,
+					Dimensions: []*ast.ArrayBound{{
+						Lower: parseExpressionForContext("1"),
+						Upper: parseExpressionForContext("2"),
+					}},
+				},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "source", Type: udtType("OuterRecord")},
+				{Name: "result", Type: udtType("OuterRecord")},
+			}},
+			procedure("MakeOuter", ast.FunctionProcedure,
+				[]*ast.Parameter{{Name: "seed", Passing: ast.ByVal, Type: udtType("OuterRecord")}},
+				udtType("OuterRecord"),
+				"seed.Inner.Count = 90: seed.Values(1) = 91: MakeOuter.Inner.Count = seed.Inner.Count + 5: MakeOuter.Values(1) = seed.Values(1) + 2"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("NestedUDTValueFlow", parseStatementsForContext(
+		"source.Inner.Count = 10: source.Values(1) = 20: result = MakeOuter(source)")); err != nil {
+		t.Fatalf("execute nested UDT function value flow: %v", err)
+	}
+	state := ctx.modules["nestedudtvalueflow"].variables
+	source, err := state.Get("source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := state.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertField := func(owner runtime.Variant, path []string, want int64) {
+		t.Helper()
+		value := owner
+		for _, field := range path {
+			var fieldErr error
+			value, fieldErr = value.Field(field)
+			if fieldErr != nil {
+				t.Fatalf("read %v: %v", path, fieldErr)
+			}
+		}
+		got, convErr := value.Int64()
+		if convErr != nil || got != want {
+			t.Fatalf("field %v = %v (conversion error %v), want %d", path, value, convErr, want)
+		}
+	}
+	assertField(source, []string{"Inner", "Count"}, 10)
+	assertField(source, []string{"Values"}, 0) // replaced below by the indexed read
+	sourceValues, err := source.Field("Values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceFirst, err := sourceValues.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := sourceFirst.Int64(); got != 20 {
+		t.Fatalf("caller array element = %v, want 20", sourceFirst)
+	}
+	assertField(result, []string{"Inner", "Count"}, 95)
+	resultValues, err := result.Field("Values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resultFirst, err := resultValues.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := resultFirst.Int64(); got != 93 {
+		t.Fatalf("function result array element = %v, want 93", resultFirst)
+	}
+	if err := ctx.ExecuteModule("NestedUDTValueFlow", parseStatementsForContext(
+		"result.Inner.Count = 123: result.Values(1) = 124")); err != nil {
+		t.Fatalf("mutate returned UDT: %v", err)
+	}
+	source, _ = state.Get("source")
+	assertField(source, []string{"Inner", "Count"}, 10)
+	sourceValues, _ = source.Field("Values")
+	sourceFirst, err = sourceValues.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := sourceFirst.Int64(); got != 20 {
+		t.Fatalf("mutating returned value changed caller array element to %v", sourceFirst)
+	}
+}
