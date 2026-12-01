@@ -5,6 +5,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 func parseStatements(t *testing.T, src string) []ast.Statement {
@@ -232,5 +233,16 @@ func TestOpenFileParserRejectsIncompleteClauses(t *testing.T) {
 				t.Fatalf("statements=%#v diagnostics=%+v; expected parse error", statements, diagnostics)
 			}
 		})
+	}
+}
+
+func TestParsePrintFileStatement(t *testing.T) {
+	statements := parseStatements(t, "Print #1, \"hello\"; value, 42;")
+	if len(statements) != 1 {
+		t.Fatalf("got %d statements", len(statements))
+	}
+	stmt, ok := statements[0].(*ast.PrintFileStatement)
+	if !ok || len(stmt.Items) != 4 || stmt.TrailingSeparator != token.Semicolon {
+		t.Fatalf("Print statement = %#v", statements[0])
 	}
 }
