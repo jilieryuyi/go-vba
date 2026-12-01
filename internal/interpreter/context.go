@@ -1546,6 +1546,10 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executeReDim(node)
 	case *ast.EraseStatement:
 		return c.executeErase(node)
+	case *ast.OpenFileStatement:
+		return c.executeOpenFile(node)
+	case *ast.CloseFileStatement:
+		return c.executeCloseFile(node)
 	case *ast.OnErrorStatement:
 		switch node.Mode {
 		case ast.OnErrorResumeNext:
@@ -1576,6 +1580,71 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 	default:
 		return fmt.Errorf("%w: %T", ErrUnsupportedStatement, statement)
 	}
+}
+
+
+func (c *EvaluationContext) evaluateFileNumber(expression ast.Expression) (int, error) {
+	if expression == nil {
+		return 0, fmt.Errorf("%w: missing file number", ErrUnsupportedStatement)
+	}
+	value, err := c.Evaluate(expression)
+	if err != nil {
+		return 0, err
+	}
+	converted, err := runtime.CLng(value)
+	if err != nil {
+		return 0, err
+	}
+	number, err := converted.Int64()
+	if err != nil {
+		return 0, err
+	}
+	if number < 1 || number > 511 {
+		return 0, fmt.Errorf("file number %d is outside the supported range 1..511", number)
+	}
+	return int(number), nil
+}
+
+func (c *EvaluationContext) executeOpenFile(statement *ast.OpenFileStatement) error {
+	if statement == nil || statement.Path == nil || statement.FileNumber == nil {
+		return ErrUnsupportedStatement
+	}
+	pathValue, err := c.Evaluate(statement.Path)
+	if err != nil {
+		return err
+	}
+	pathText, err := runtime.CStr(pathValue)
+	if err != nil {
+		return err
+	}
+	path, err := pathText.Text()
+	if err != nil {
+		return err
+	}
+	number, err := c.evaluateFileNumber(statement.FileNumber)
+	if err != nil {
+		return err
+	}
+	return c.OpenFileNumber(number, path, VBAFileMode(statement.Mode), VBAFileAccess(statement.Access))
+}
+
+func (c *EvaluationContext) executeCloseFile(statement *ast.CloseFileStatement) error {
+	if statement == nil {
+		return ErrUnsupportedStatement
+	}
+	if statement.All {
+		return c.CloseAllFiles()
+	}
+	for _, expression := range statement.FileNumbers {
+		number, err := c.evaluateFileNumber(expression)
+		if err != nil {
+			return err
+		}
+		if err := c.CloseFileNumber(number); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
