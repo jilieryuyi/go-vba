@@ -1543,3 +1543,12 @@
 - 新增测试覆盖连续枚举、大小写不敏感匹配、隐藏文件与目录筛选、空路径、缺失目录枚举能力。
 - **兼容边界：** 当前通配符按 Go `path.Match` 规则处理，文件名比较使用 Unicode 小写转换；VBA/Windows 文件系统的完整通配符、短文件名、盘符、网络路径、卷标和平台属性行为仍待参考环境差分验证。Provider 负责返回目录项，不允许解释器绕过能力接口直接访问宿主文件系统。
 - **验收：** 最终代码提交 `7152edfd9385fe487fd66b95544b006f21d45733` 对应 GitHub Actions run `46569319938`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。此前 CI 暴露测试文件中的 Go 字符串转义问题，已修正后重新通过完整检查。
+
+
+### 2026-12-01 — P6-09 VBA Date 算术时区中立修正
+
+- 将 `DateAdd` 与 `DateDiff` 输入日期规范化为 UTC 承载的 civil date/time 字段，再执行日历和时分秒运算；VBA Date 不再因 Go `time.Location` 的 DST gap/fold 而被解释为绝对时间点。
+- `DateDiff` 的小时、分钟、秒边界使用 UTC civil boundary；`DateDiff("ww")` 使用基于日期序号的 floor division，避免 Go 对负 Unix 时间戳向零截断导致 1899 年附近周边界差异。
+- 新增回归：America/New_York 2024-03-10 春季 DST 跳变中 01:30 + 1 civil hour = 02:30，01:30 到 03:30 为 2 civil hours；小数 interval 的 ties-to-even 舍入；1899-12-30/31 周边界。
+- **实现边界：** 这是 VBA Gregorian/OLE civil date 算术的时区隔离，不等于完整的 Calendar/NLS 区域性实现。`vbUseSystem` 仍按现有约定回退 Sunday / FirstJan1，尚未接入宿主区域设置 Provider。
+- **验收：** 最终代码与测试提交 `fe9c19d3322c95385d2276e1992e4fa2fded1989` 对应 GitHub Actions run `46569757567`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。中间测试提交发现负日期结果断言只比较 day-of-month 的测试缺陷，已改为比较完整年月日后通过。
