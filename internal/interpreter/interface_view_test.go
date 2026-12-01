@@ -224,7 +224,6 @@ func TestImplementsInterfaceViewIndexedPropertyLetAndGet(t *testing.T) {
 	}
 }
 
-
 func TestImplementsInterfaceViewDefaultIndexedMember(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
@@ -255,7 +254,7 @@ func TestImplementsInterfaceViewDefaultIndexedMember(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IIndexedDefault_Item", ReturnType: longType,
 				Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("_IIndexedDefault_Item = mValue + position"),
+				Body:       parseStatementsForContext("_IIndexedDefault_Item = mValue + position"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IIndexedDefault_Item",
@@ -263,7 +262,7 @@ func TestImplementsInterfaceViewDefaultIndexedMember(t *testing.T) {
 					{Name: "position", Type: longType, Passing: ast.ByVal},
 					{Name: "stored", Type: longType, Passing: ast.ByVal},
 				},
-				Body: parseStatementsForContext("mValue = stored - position"),
+				Body:       parseStatementsForContext("mValue = stored - position"),
 			},
 		},
 	}
