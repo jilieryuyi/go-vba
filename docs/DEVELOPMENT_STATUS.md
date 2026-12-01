@@ -2049,3 +2049,16 @@
 - **最终代码提交：** `ca3de92a8f612940209a37b4b39cffe5a99849a6`（测试）；其所依赖的实现提交为 `d544ab5165735793c4174b8253899e345ca1717b` 与 `6640591a7cccb72c21600d2b11d20684a6c9f645`。
 - **最终 CI：** Run `46638309120`，Go 1.23 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **未覆盖边界：** ByVal 数组是否深拷贝、数组字段作为整个数组实参、参数维数/边界语义及 Windows Office VBA 差分仍未完成。
+
+
+### P3-12 / P6-15 — Variant 数组按值隔离与嵌套 UDT 字段 ByRef（2026-12-01，CI 待最终确认）
+
+- [x] 按 Microsoft VBA 数组传参规则收敛语义：声明数组不能直接传给 ByVal 数组形态参数；数组整体 ByRef 是默认的完整数组传递路径。
+- [x] 为 ByVal Variant 参数保留 `declaredVariant` 声明元数据，避免参数局部变量只保留当前值而丢失其 Variant 声明身份。
+- [x] 增加 Variant 持有数组时的 ByVal 隔离回归：过程内修改数组元素，调用方 Variant 中的原元素保持不变。
+- [x] 增加显式拒绝整个声明数组传给 ByVal 数组参数的回归测试。
+- [x] 增加嵌套 UDT 字段链 `invoice.Item.Values` 作为整个 ByRef 数组实参的端到端测试，过程内修改能写回字段数组。
+- **实现提交：** `52b51b872547bf1e3f910aeb089dfd1b307b17ca`（Variant 声明元数据）、`7f5fe2b00f0123d5c28334bcc8993dda83cd8dd4`（拒绝 ByVal 数组参数）。
+- **测试提交：** `023232006a39ff12bb78aee2ad9334b3c8874707`、`c7d37639b7e8ab2bb4cac51f5313a867a2377b6d`、`7b0aa5a8c23ce13cb09e86e32705d82cfdd20677`；格式修正提交 `f54c92515d5d82f047f1874bad58fd801a395ef6` 与 `770975bac2dde6fff659bc86e58ccf26238bfde6`。
+- **CI：** 最终代码树对应 Run `46639026220` 正在运行；早期测试提交的 CI 因新增测试文件末尾多余空行而在 gofmt 阶段失败，已修正格式，不能把早期失败记录标为通过。
+- **下一步边界：** 调用点括号强制 ByVal、Variant 数组复制边界（包括多维/嵌套 UDT）、ReDim 局部副本、错误路径，以及 Windows Office VBA 差分仍需继续。
