@@ -2174,3 +2174,12 @@
 - 修复提交 `7cb676f608dae807b9bb9234c8c35c7d0fd95ba5` 对应 GitHub Actions Run `46648070939`（Go 1.23）已通过：gofmt、go test ./...、go vet ./... 全部成功。
 - P3-14 三项验收任务已完成。该用例使用 Host 注入复合值，验证运行时 Clone/ByVal 契约，不扩张 VBA 源码 Type 字段合法性声明。
 - 当前计划统计：236/385，约 61.3%。
+
+
+### P3-15 实现进展（2026-12-01）
+
+- 新增 `ProjectReferenceResolver.ResolveQualifiedType(alias, moduleName, typeName)`。
+- API 复用既有导出视图和限定成员解析，接受 Enum、UDT、Class 类型符号；对过程/变量等非类型符号返回 `ErrInvalidTypeTarget`；Private 类型因不在导出视图中返回 `ErrUnknownReferencedMember`。
+- 新增回归覆盖 Public UDT 的限定解析、Private UDT 拒绝、非类型符号拒绝，并检查返回类型类别及原始模块身份。
+- 实现提交：`8251873c3bd713742572359e68715bf6c27d6c1b`；测试提交：`5a01a7e4d64620345d563ca1e18da19b0ca4b9e9`。
+- Go 1.23 CI Run `46648905665` 正在执行；最终 gofmt、`go test ./...`、`go vet ./...` 状态待确认。P3-15 验收项暂不勾选。
