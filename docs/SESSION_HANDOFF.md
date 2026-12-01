@@ -89,3 +89,13 @@
 - CI Run `46651258654` 已通过；补充 Private 类型遮蔽 Public 类型测试的最终提交 `7339eafe656ad14671060f81d317c8eadfb17226` 对应 Run `46651699584`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 当前计划统计：245/395（62.0%）。
 - 下一步：给 UDT 运行时值添加稳定声明身份，贯穿变量、嵌套字段、数组元素、ByVal/ByRef 和 Function 返回；同名不同模块的 Private UDT 必须判定为不同类型。
+
+
+## 2026-12-01 — P3-18 Runtime UDT 声明身份基础
+
+- `runtime.Variant` 新增 `udtIdentity` 字段。
+- 新增 `UserDefinedValueWithIdentity(typeName, identity, fields)` 和 `UserDefinedTypeIdentity()`；旧 `UserDefinedValue` 继续生成空身份，兼容尚未绑定源码声明的宿主值。
+- Variant.Clone 对身份字段自然保留；新增 Runtime 回归覆盖同名声明身份区分、Clone 保留和 legacy 空身份。
+- 最终测试提交：`b5268f20bb410f1c47513ec3125ce52186d3b248`；CI Run `46652874735`（Go 1.23）gofmt、go test、go vet 全通过。
+- 当前进度：246/400（61.5%）。
+- 下一步必须完成 Interpreter 身份生成与传播。生成策略：Public UDT 使用声明模块身份，在各模块统一引用；Private UDT 使用所属模块身份。将身份贯穿变量、嵌套字段、数组元素、赋值、ByVal/ByRef 和 Function 返回；同名不同模块 Private UDT 必须拒绝互相赋值/传参。
