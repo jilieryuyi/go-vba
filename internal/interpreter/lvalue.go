@@ -270,6 +270,22 @@ func (c *EvaluationContext) resolveUDTFieldParent(expression ast.Expression) (*v
 			return nil, err
 		}
 		return c.udtFieldCell(parent, node.Name)
+	case *ast.CallExpression, *ast.IndexExpression:
+		// Array elements can themselves be UDT values. Resolve the indexed
+		// expression to its storage cell before deciding whether a following
+		// member access is a UDT field (rather than a host-object member).
+		cell, err := c.resolveLValue(expression)
+		if err != nil {
+			return nil, err
+		}
+		value, err := cell.currentValue()
+		if err != nil {
+			return nil, err
+		}
+		if value.Kind() != runtime.UserDefinedKind {
+			return nil, ErrNotUDTFieldTarget
+		}
+		return cell, nil
 	default:
 		return nil, ErrNotUDTFieldTarget
 	}
