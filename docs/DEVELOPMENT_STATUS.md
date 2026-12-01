@@ -1448,3 +1448,15 @@
 - [x] 新增执行级回归：将具体类实例传入接口 ByVal 参数，过程体经接口视图调用显式接口实现，验证分派不丢失。
 - [ ] ByRef 接口形参的兼容规则仍需单独设计：必须同时保持引用单元写回、接口静态视图和声明类型约束，不能简单替换共享变量单元中的值。
 - **验收结果：** Go 1.23 CI run 46553786891（提交 `b01b6ff`）的 gofmt 检查、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### P4 / P6 — Host Object For Each Enumeration Protocol（2026-12-01）
+
+- [x] 新增 runtime.Enumerator 拉取式枚举接口：Next() 返回当前 Variant、是否仍有元素及错误；结束后实现应稳定返回序列结束。
+- [x] 新增 runtime.ForEachProvider 宿主对象协议：宿主对象通过 VBAForEach() 提供枚举器，语言核心不依赖 COM、IEnumVARIANT 或 Office 类型库。
+- [x] 扩展解释器 For Each：保留原有 Variant 数组路径；对象值通过协议迭代；非数组/非对象、未实现协议、nil 枚举器和枚举过程错误均有明确错误路径。
+- [x] 统一处理循环变量赋值：对象元素使用 Set 语义，标量元素使用 Let 语义；数组与宿主对象共享 Exit For 处理。
+- [x] 新增宿主对象枚举、Exit For 提前退出及枚举器错误传播回归测试。
+- **提交：** 协议 2645e819486f5bf1333fd9252f5b939454f935ec；解释器 886efdc2bdcd907288268314ed24bd80e6b6f200；Exit For 修正 edb8454fdedb123a814afa1d2c3021a5095af5b1；测试 d1f82b842f15278d80f1a32cfbb5458fe0afb74c。
+- **验收状态：** 等待 GitHub Actions 对本轮最终提交执行格式检查、go test ./... 和 go vet ./...；未将尚未返回的检查标记为通过。
+- **边界：** 这是宿主对象可实现的通用枚举协议，不等于已实现 VBA Collection、_NewEnum COM 自动化或 Office 集合语义。后续仍需实现语言内建 Collection，以及将真实宿主对象枚举桥接到此协议。
