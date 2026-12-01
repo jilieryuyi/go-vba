@@ -734,3 +734,14 @@
 - **测试提交：** `ab6340b4f99d9900bcb69dfc342420eca6f2d323`。
 - **CI：** Run `46642650854`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **兼容性边界：** 当前是解释器内部回归验证；Call 命名参数、对象/UDT 括号传递及 Windows Office VBA 差分仍待补充。
+
+
+### P3-08 / P3-12 — Variant 复合值复制与对象引用身份（2026-12-01）
+
+- [x] Runtime `Variant.Clone` 对嵌套 UDT、UDT 内部数组和多维数组中的 UDT 元素递归复制；修改源复合存储不污染副本。
+- [x] 复制 UDT/数组时保留其中 Host Object 的引用身份，不克隆宿主对象实例。
+- [ ] 补充 Interpreter 级 ByVal Variant/UDT 参数组合测试，覆盖嵌套 UDT 内对象字段的成员调用、失败路径及调用方隔离。
+- [ ] 在 Windows Office VBA 中差分验证对象字段身份、UDT 值复制与 Variant 数组 ByVal 的组合行为。
+- **代码提交：** `cec90d527aca83a6c2a6dd28a1cbad8fb13a4803`。
+- **CI：** Run `46643359704`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **语义边界：** 这是 Runtime Clone 契约测试；不能单独证明所有 Interpreter ByVal 调用路径或 Office VBA 的复合对象语义均兼容。
