@@ -1,7 +1,7 @@
 package interpreter
 
 import (
-	"fmt"
+	"errors"\n\t"fmt"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -29,6 +29,11 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			if module := c.modules[normalizeIdentifier(moduleIdentifier.Name)]; module != nil {
 				return c.moduleMemberCell(module, node.Name)
 			}
+		}
+		if parent, parentErr := c.resolveUDTFieldParent(node.Receiver); parentErr == nil {
+			return udtFieldCell(parent, node.Name)
+		} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
+			return nil, parentErr
 		}
 		receiver, err := c.Evaluate(node.Receiver)
 		if err != nil {
@@ -203,6 +208,76 @@ func indexedMemberCell(object runtime.Object, name string, indices []runtime.Var
 				return fmt.Errorf("%w: indexed member %s does not support Let", ErrUnsupportedMember, name)
 			}
 			return letWriter.LetMemberWithArguments(name, copied, value)
+		},
+	}, nil
+}
+
+var ErrNotUDTFieldTarget = errors.New("expression is not a UDT field storage target")
+
+// resolveUDTFieldParent returns the mutable storage cell that owns a UDT
+// value. Nested member expressions recurse so updates are written back through
+// every containing UDT rather than mutating a detached Variant clone.
+func (c *EvaluationContext) resolveUDTFieldParent(expression ast.Expression) (*variable, error) {
+	switch node := expression.(type) {
+	case *ast.IdentifierExpression:
+		cell, err := c.findVisibleVariable(node.Name)
+		if err != nil {
+			return nil, err
+		}
+		value, err := cell.currentValue()
+		if err != nil {
+			return nil, err
+		}
+		if value.Kind() != runtime.UserDefinedKind {
+			return nil, ErrNotUDTFieldTarget
+		}
+		return cell, nil
+	case *ast.MemberExpression:
+		parent, err := c.resolveUDTFieldParent(node.Receiver)
+		if err != nil {
+			return nil, err
+		}
+		return udtFieldCell(parent, node.Name)
+	default:
+		return nil, ErrNotUDTFieldTarget
+	}
+}
+
+func udtFieldCell(parent *variable, name string) (*variable, error) {
+	if parent == nil {
+		return nil, ErrInvalidAssignment
+	}
+	current, err := parent.currentValue()
+	if err != nil {
+		return nil, err
+	}
+	if current.Kind() != runtime.UserDefinedKind {
+		return nil, ErrNotUDTFieldTarget
+	}
+	if _, err := current.Field(name); err != nil {
+		return nil, err
+	}
+	return &variable{
+		name: name,
+		readValue: func() (runtime.Variant, error) {
+			value, err := parent.currentValue()
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			return value.Field(name)
+		},
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+			if kind == ast.SetAssignment {
+				return fmt.Errorf("%w: Set cannot assign a UDT value field", ErrInvalidAssignment)
+			}
+			container, err := parent.currentValue()
+			if err != nil {
+				return err
+			}
+			if err := container.SetField(name, value); err != nil {
+				return err
+			}
+			return parent.assignValue(container, ast.LetAssignment)
 		},
 	}, nil
 }
