@@ -289,6 +289,7 @@ func TestObjectValuedPropertyGetDelegatesIndexedLetAssignment(t *testing.T) {
 	childModule := &ast.Module{
 		Name: "ChildItem",
 		Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
 			&ast.ProcedureDeclaration{
