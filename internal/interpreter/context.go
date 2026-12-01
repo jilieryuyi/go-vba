@@ -1325,19 +1325,44 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			if argument.cell == nil {
 				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires a variable argument", ErrUnsupportedArgument, parameter.Name)
 			}
-			if parameter.Type != nil {
-				_, expectedKind, typed, err := c.variableDefault(parameter.Type)
-				if err != nil {
-					return runtime.Variant{}, err
+			isArrayParameter := len(parameter.Dimensions) > 0
+			if isArrayParameter {
+				if value.Kind() != runtime.ArrayKind || !argument.cell.arrayDeclared {
+					return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires a declared array argument", ErrUnsupportedArgument, parameter.Name)
 				}
-				if typed && argument.cell.hasDeclaredKind && argument.cell.declaredKind != expectedKind {
-					return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrUnsupportedArgument, parameter.Name, expectedKind, argument.cell.declaredKind)
+				if parameter.Type != nil {
+					_, expectedKind, typed, err := c.variableDefault(parameter.Type)
+					if err != nil {
+						return runtime.Variant{}, err
+					}
+					if typed && argument.cell.arrayElementDefault.Kind() != expectedKind {
+						return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires %s elements, got %s", ErrUnsupportedArgument, parameter.Name, expectedKind, argument.cell.arrayElementDefault.Kind())
+					}
+					if udtType := c.declaredUDTType(parameter.Type); udtType != "" {
+						actual, typeErr := argument.cell.arrayElementDefault.UserDefinedTypeName()
+						if typeErr != nil || !strings.EqualFold(actual, udtType) {
+							return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires UDT %s, got %s", ErrUDTTypeMismatch, parameter.Name, udtType, actual)
+						}
+					}
 				}
-				if objectType := c.declaredObjectType(parameter.Type); objectType != "" && !strings.EqualFold(argument.cell.declaredObjectType, objectType) {
-					return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrObjectTypeMismatch, parameter.Name, objectType, argument.cell.declaredObjectType)
+			} else {
+				if value.Kind() == runtime.ArrayKind {
+					return runtime.Variant{}, fmt.Errorf("%w: scalar ByRef parameter %s cannot receive an array", ErrUnsupportedArgument, parameter.Name)
 				}
-				if udtType := c.declaredUDTType(parameter.Type); udtType != "" && !strings.EqualFold(argument.cell.declaredUDTType, udtType) {
-					return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires UDT %s, got %s", ErrUDTTypeMismatch, parameter.Name, udtType, argument.cell.declaredUDTType)
+				if parameter.Type != nil {
+					_, expectedKind, typed, err := c.variableDefault(parameter.Type)
+					if err != nil {
+						return runtime.Variant{}, err
+					}
+					if typed && argument.cell.hasDeclaredKind && argument.cell.declaredKind != expectedKind {
+						return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrUnsupportedArgument, parameter.Name, expectedKind, argument.cell.declaredKind)
+					}
+					if objectType := c.declaredObjectType(parameter.Type); objectType != "" && !strings.EqualFold(argument.cell.declaredObjectType, objectType) {
+						return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrObjectTypeMismatch, parameter.Name, objectType, argument.cell.declaredObjectType)
+					}
+					if udtType := c.declaredUDTType(parameter.Type); udtType != "" && !strings.EqualFold(argument.cell.declaredUDTType, udtType) {
+						return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires UDT %s, got %s", ErrUDTTypeMismatch, parameter.Name, udtType, argument.cell.declaredUDTType)
+					}
 				}
 			}
 			if err := frame.BindReference(parameter.Name, argument.cell); err != nil {
