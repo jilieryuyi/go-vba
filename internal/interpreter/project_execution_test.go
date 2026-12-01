@@ -299,7 +299,6 @@ func TestSourceLevelProjectQualifiedCallRejectsPrivateExports(t *testing.T) {
 	}
 }
 
-
 func TestSourceLevelProjectQualifiedCallsPreserveForeignUDTIdentity(t *testing.T) {
 	library, err := project.New("UDTCallLibrary")
 	if err != nil {
