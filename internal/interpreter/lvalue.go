@@ -287,7 +287,7 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 	var declaredType *ast.TypeReference
 	declaredArray, declaredFixed := false, false
 	if typeName, typeErr := current.UserDefinedTypeName(); typeErr == nil {
-		if declaration := c.userTypes[normalizeIdentifier(typeName)]; declaration != nil {
+		if declaration := c.lookupUserType(typeName); declaration != nil {
 			for _, field := range declaration.Fields {
 				if field != nil && strings.EqualFold(field.Name, name) {
 					declaredType = field.Type
@@ -356,7 +356,7 @@ func (c *EvaluationContext) convertUDTFieldValue(reference *ast.TypeReference, v
 	if reference == nil || reference.IsVariant || strings.EqualFold(reference.Name, "Variant") {
 		return value.Clone(), nil
 	}
-	if nested := c.userTypes[normalizeIdentifier(reference.Name)]; nested != nil {
+	if nested := c.lookupUserType(reference.Name); nested != nil {
 		if value.Kind() != runtime.UserDefinedKind {
 			return runtime.Variant{}, fmt.Errorf("got %s, want UDT %s", value.Kind(), nested.Name)
 		}
