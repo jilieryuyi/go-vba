@@ -50,11 +50,11 @@ const (
 
 // Symbol is a named declaration visible to semantic analysis.
 type Symbol struct {
-	Name       string
-	Kind       SymbolKind
-	Node       ast.Node
-	IsStatic   bool
-	Access     ast.AccessModifier
+	Name            string
+	Kind            SymbolKind
+	Node            ast.Node
+	IsStatic        bool
+	Access          ast.AccessModifier
 	ModuleName      string
 	ProjectIdentity string
 }
