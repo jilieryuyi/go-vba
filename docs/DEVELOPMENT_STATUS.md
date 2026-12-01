@@ -1512,3 +1512,13 @@
 - 字符串索引当前以 Go Unicode code point 处理，尚未完全对齐 VBA BSTR 的 UTF-16 code-unit 索引；Split 的 TextCompare 目前仍需进一步补齐大小写不敏感分隔符语义。数学函数当前统一以 Double 计算，返回类型和区域性数值规则仍需继续校准。
 - 回归覆盖中文字符串长度、切片、大小写、Trim、InStr、Replace、Split/Join、反转、数学边界与银行家舍入。
 - 验收：GitHub Actions run `46564678193`（commit `a1ebbb20`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### P6 — 日期与时间标准函数扩展（2026-12-01）
+
+- 新增日期/时间函数：`Now`、`Date`、`Time`、`Year`、`Month`、`Day`、`Hour`、`Minute`、`Second`、`Weekday`、`MonthName`、`WeekdayName`、`DateSerial`、`TimeSerial`、`DateValue`、`TimeValue`。
+- `DateSerial` 支持 0–29 映射到 2000–2029、30–99 映射到 1930–1999，并通过日历归一化处理月份/日期溢出；`TimeSerial` 支持时、分、秒分量归一化。
+- `Weekday` / `WeekdayName` 支持 firstdayofweek 0–7；0（vbUseSystem）目前回退到 Sunday，因为 Host Adapter 尚未提供系统区域设置。
+- 日期值目前使用 Go `time.Time` 和宿主进程本地时区；月份/星期名称当前固定为英文。尚未实现 VBA 区域性日期解析、宿主系统首周日配置、DateAdd/DateDiff/DatePart 和完整 OLE Automation Date 边界语义。
+- 回归覆盖闰年、两位数年份映射、DateSerial 月份归一化、TimeSerial 归一化、日期/时间提取、Weekday 首日参数、名称函数及参数边界。
+- **验收：** 本轮代码和测试已提交；GitHub Actions 检查结果待确认，未将其记录为通过。
