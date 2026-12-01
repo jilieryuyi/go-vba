@@ -1,0 +1,303 @@
+package interpreter
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"math"
+
+)
+
+// VBAFileMode describes the access semantics requested by an Open statement.
+type VBAFileMode uint8
+
+const (
+	VBAFileInput VBAFileMode = iota + 1
+	VBAFileOutput
+	VBAFileAppend
+	VBAFileBinary
+	VBAFileRandom
+)
+
+// VBAFileAccess controls read/write permissions independently of file mode.
+type VBAFileAccess uint8
+
+const (
+	VBAFileRead VBAFileAccess = iota + 1
+	VBAFileWrite
+	VBAFileReadWrite
+)
+
+// VBAFileStream is the host-owned stream contract. Size must report the
+// current logical file length. The interpreter never opens OS paths itself.
+type VBAFileStream interface {
+	io.Reader
+	io.Writer
+	io.Seeker
+	io.Closer
+	Size() (int64, error)
+}
+
+// FileSystemIO is an optional capability layered on top of FileSystem.
+// Existing metadata-only providers remain source-compatible.
+type FileSystemIO interface {
+	OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error)
+}
+
+type vbaOpenFile struct {
+	path   string
+	mode   VBAFileMode
+	access VBAFileAccess
+	stream VBAFileStream
+}
+
+// FreeFileNumber returns the lowest unused VBA file number. rangeNumber 0
+// searches 1..255; rangeNumber 1 searches 256..511.
+func (c *EvaluationContext) FreeFileNumber(rangeNumber int) (int, error) {
+	if c == nil || (rangeNumber != 0 && rangeNumber != 1) {
+		return 0, fmt.Errorf("FreeFile: range must be 0 or 1")
+	}
+	start, end := 1, 255
+	if rangeNumber == 1 {
+		start, end = 256, 511
+	}
+	for number := start; number <= end; number++ {
+		if c.openFiles == nil || c.openFiles[number] == nil {
+			return number, nil
+		}
+	}
+	return 0, fmt.Errorf("FreeFile: no available file numbers in range %d", rangeNumber)
+}
+
+// OpenFileNumber associates a VBA file number with a host-provided stream.
+// Output truncation and append positioning are delegated to the provider.
+func (c *EvaluationContext) OpenFileNumber(number int, path string, mode VBAFileMode, access VBAFileAccess) error {
+	if c == nil || number < 1 || number > 511 || path == "" {
+		return fmt.Errorf("Open: invalid file number or path")
+	}
+	if c.openFiles == nil {
+		c.openFiles = make(map[int]*vbaOpenFile)
+	}
+	if c.openFiles[number] != nil {
+		return fmt.Errorf("Open: file number %d is already open", number)
+	}
+	if mode < VBAFileInput || mode > VBAFileRandom {
+		return fmt.Errorf("Open: invalid file mode %d", mode)
+	}
+	if access < VBAFileRead || access > VBAFileReadWrite {
+		return fmt.Errorf("Open: invalid access mode %d", access)
+	}
+	if mode == VBAFileInput && access == VBAFileWrite {
+		return fmt.Errorf("Open: Input mode cannot be write-only")
+	}
+	if mode == VBAFileOutput || mode == VBAFileAppend {
+		if access == VBAFileRead {
+			return fmt.Errorf("Open: Output/Append mode cannot be read-only")
+		}
+	}
+	fs, err := c.requireFileSystem("Open")
+	if err != nil {
+		return err
+	}
+	provider, ok := fs.(FileSystemIO)
+	if !ok {
+		return fmt.Errorf("Open: filesystem provider does not support file streams")
+	}
+	stream, err := provider.OpenFile(path, mode, access)
+	if err != nil {
+		return fmt.Errorf("Open %q: %w", path, err)
+	}
+	if stream == nil {
+		return fmt.Errorf("Open %q: provider returned a nil stream", path)
+	}
+	if mode == VBAFileAppend {
+		if _, err := stream.Seek(0, io.SeekEnd); err != nil {
+			_ = stream.Close()
+			return fmt.Errorf("Open %q: seek append position: %w", path, err)
+		}
+	}
+	c.openFiles[number] = &vbaOpenFile{path: path, mode: mode, access: access, stream: stream}
+	return nil
+}
+
+// CloseFileNumber closes one open file number. A failed close leaves the
+// number registered so callers can retry or inspect the provider failure.
+func (c *EvaluationContext) CloseFileNumber(number int) error {
+	file := c.openFile(number, "Close")
+	if file == nil {
+		return fmt.Errorf("Close: file number %d is not open", number)
+	}
+	if err := file.stream.Close(); err != nil {
+		return fmt.Errorf("Close %d: %w", number, err)
+	}
+	delete(c.openFiles, number)
+	return nil
+}
+
+// CloseAllFiles closes all streams owned by this context and returns the first
+// error while still attempting every close.
+func (c *EvaluationContext) CloseAllFiles() error {
+	if c == nil {
+		return nil
+	}
+	var first error
+	for number := range c.openFiles {
+		if err := c.CloseFileNumber(number); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+func (c *EvaluationContext) openFile(number int, operation string) *vbaOpenFile {
+	if c == nil || number < 1 || number > 511 || c.openFiles[number] == nil {
+		return nil
+	}
+	return c.openFiles[number]
+}
+
+// WriteFileNumber writes raw bytes, the primitive used by Print # and Put.
+func (c *EvaluationContext) WriteFileNumber(number int, data []byte) (int, error) {
+	file := c.openFile(number, "Write")
+	if file == nil {
+		return 0, fmt.Errorf("Write: file number %d is not open", number)
+	}
+	if file.access == VBAFileRead || file.mode == VBAFileInput {
+		return 0, fmt.Errorf("Write: file number %d is not writable", number)
+	}
+	n, err := file.stream.Write(data)
+	if err != nil {
+		return n, fmt.Errorf("Write %d: %w", number, err)
+	}
+	if n != len(data) {
+		return n, io.ErrShortWrite
+	}
+	return n, nil
+}
+
+// ReadFileNumber reads raw bytes, the primitive used by Input # and Get.
+func (c *EvaluationContext) ReadFileNumber(number int, data []byte) (int, error) {
+	file := c.openFile(number, "Read")
+	if file == nil {
+		return 0, fmt.Errorf("Read: file number %d is not open", number)
+	}
+	if file.access == VBAFileWrite || file.mode == VBAFileOutput {
+		return 0, fmt.Errorf("Read: file number %d is not readable", number)
+	}
+	n, err := file.stream.Read(data)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return n, fmt.Errorf("Read %d: %w", number, err)
+	}
+	return n, err
+}
+
+// ReadLineFileNumber reads one CR, LF, or CRLF terminated text record.
+func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
+	file := c.openFile(number, "Line Input")
+	if file == nil {
+		return "", fmt.Errorf("Line Input: file number %d is not open", number)
+	}
+	if file.access == VBAFileWrite || file.mode == VBAFileOutput {
+		return "", fmt.Errorf("Line Input: file number %d is not readable", number)
+	}
+	line := make([]byte, 0, 128)
+	var one [1]byte
+	for {
+		n, err := file.stream.Read(one[:])
+		if n == 1 {
+			switch one[0] {
+			case '\n':
+				return string(line), nil
+			case '\r':
+				position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+				if seekErr == nil {
+					var next [1]byte
+					if read, _ := file.stream.Read(next[:]); read == 1 && next[0] != '\n' {
+						_, _ = file.stream.Seek(position, io.SeekStart)
+					}
+				}
+				return string(line), nil
+			default:
+				line = append(line, one[0])
+			}
+		}
+		if errors.Is(err, io.EOF) || (n == 0 && err == nil) {
+			if len(line) == 0 {
+				return "", io.EOF
+			}
+			return string(line), nil
+		}
+		if err != nil {
+			return "", fmt.Errorf("Line Input %d: %w", number, err)
+		}
+	}
+}
+
+// EOF reports whether the current stream position has reached its length.
+func (c *EvaluationContext) EOF(number int) (bool, error) {
+	file := c.openFile(number, "EOF")
+	if file == nil {
+		return false, fmt.Errorf("EOF: file number %d is not open", number)
+	}
+	position, err := file.stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		return false, err
+	}
+	size, err := file.stream.Size()
+	if err != nil {
+		return false, err
+	}
+	return position >= size, nil
+}
+
+// LOF returns the stream length in the VBA Long range.
+func (c *EvaluationContext) LOF(number int) (int32, error) {
+	file := c.openFile(number, "LOF")
+	if file == nil {
+		return 0, fmt.Errorf("LOF: file number %d is not open", number)
+	}
+	size, err := file.stream.Size()
+	if err != nil {
+		return 0, err
+	}
+	if size < 0 || size > math.MaxInt32 {
+		return 0, fmt.Errorf("LOF: file length exceeds VBA Long range")
+	}
+	return int32(size), nil
+}
+
+// Loc returns the current zero-based byte offset. Random/binary VBA records
+// require record-length-aware semantics and are not yet modeled.
+func (c *EvaluationContext) Loc(number int) (int64, error) {
+	file := c.openFile(number, "Loc")
+	if file == nil {
+		return 0, fmt.Errorf("Loc: file number %d is not open", number)
+	}
+	position, err := file.stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		return 0, err
+	}
+	return position, nil
+}
+
+// SeekFileNumber gets the current 1-based position when position is nil, or
+// moves to a requested 1-based byte position when position is non-nil.
+func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, error) {
+	file := c.openFile(number, "Seek")
+	if file == nil {
+		return 0, fmt.Errorf("Seek: file number %d is not open", number)
+	}
+	if position != nil {
+		if *position < 1 {
+			return 0, fmt.Errorf("Seek: position must be greater than zero")
+		}
+		if _, err := file.stream.Seek(*position-1, io.SeekStart); err != nil {
+			return 0, err
+		}
+	}
+	current, err := file.stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		return 0, err
+	}
+	return current + 1, nil
+}
