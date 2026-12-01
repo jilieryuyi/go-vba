@@ -831,7 +831,7 @@ func TestSourceLevelCrossProjectParenthesizedArrayByRefIsRejected(t *testing.T) 
 	}
 	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
 		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
-			Name: "payload", Type: &ast.TypeReference{Name: "Long"},
+			Name: "payload", Type: &ast.TypeReference{Name: "Long"}, IsArray: true,
 			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
 		}}},
 		procedure("Run", ast.SubProcedure, nil, nil, "Call Lib.Api.Mutate((payload))"),
