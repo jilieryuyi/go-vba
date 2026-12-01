@@ -1,0 +1,62 @@
+package interpreter
+
+import (
+	"fmt"
+	"math"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+// registerBuiltInFileIOFunctions exposes file-handle query functions separately
+// from Open/Close/Print#/Input# statement grammar.
+func (c *EvaluationContext) registerBuiltInFileIOFunctions() error {
+	functions := map[string]BuiltinFunction{
+		"FreeFile": func(args []runtime.Variant) (runtime.Variant, error) {
+			if err := requireBuiltinArity("FreeFile", args, 0, 1); err != nil { return runtime.Variant{}, err }
+			rangeNumber := int64(0)
+			if len(args) == 1 {
+				value, err := runtime.Convert(args[0], runtime.IntegerKind)
+				if err != nil { return runtime.Variant{}, fmt.Errorf("FreeFile range: %w", err) }
+				rangeNumber, err = value.Int64()
+				if err != nil { return runtime.Variant{}, err }
+			}
+			number, err := c.FreeFileNumber(int(rangeNumber))
+			if err != nil { return runtime.Variant{}, err }
+			return runtime.Integer(int16(number)), nil
+		},
+		"EOF": func(args []runtime.Variant) (runtime.Variant, error) {
+			number, err := builtinFileNumberArgument("EOF", args); if err != nil { return runtime.Variant{}, err }
+			eof, err := c.EOF(number); if err != nil { return runtime.Variant{}, err }
+			return runtime.Boolean(eof), nil
+		},
+		"LOF": func(args []runtime.Variant) (runtime.Variant, error) {
+			number, err := builtinFileNumberArgument("LOF", args); if err != nil { return runtime.Variant{}, err }
+			length, err := c.LOF(number); if err != nil { return runtime.Variant{}, err }
+			return runtime.Long(length), nil
+		},
+		"Loc": func(args []runtime.Variant) (runtime.Variant, error) {
+			number, err := builtinFileNumberArgument("Loc", args); if err != nil { return runtime.Variant{}, err }
+			position, err := c.Loc(number); if err != nil { return runtime.Variant{}, err }
+			if position > math.MaxInt32 { return runtime.Variant{}, fmt.Errorf("Loc: position exceeds VBA Long range") }
+			return runtime.Long(int32(position)), nil
+		},
+		"Seek": func(args []runtime.Variant) (runtime.Variant, error) {
+			number, err := builtinFileNumberArgument("Seek", args); if err != nil { return runtime.Variant{}, err }
+			position, err := c.SeekFileNumber(number, nil); if err != nil { return runtime.Variant{}, err }
+			if position > math.MaxInt32 { return runtime.Variant{}, fmt.Errorf("Seek: position exceeds VBA Long range") }
+			return runtime.Long(int32(position)), nil
+		},
+	}
+	for name, function := range functions { if err := c.RegisterBuiltinFunction(name, function); err != nil { return err } }
+	return nil
+}
+
+func builtinFileNumberArgument(name string, args []runtime.Variant) (int, error) {
+	if err := requireBuiltinArity(name, args, 1, 1); err != nil { return 0, err }
+	value, err := runtime.Convert(args[0], runtime.LongKind)
+	if err != nil { return 0, fmt.Errorf("%s file number: %w", name, err) }
+	number, err := value.Int64()
+	if err != nil { return 0, fmt.Errorf("%s file number: %w", name, err) }
+	if number < 1 || number > 511 { return 0, fmt.Errorf("%s: file number must be between 1 and 511", name) }
+	return int(number), nil
+}
