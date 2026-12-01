@@ -1828,4 +1828,3 @@ func TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack(t *testi
 	if err != nil { t.Fatal(err) }
 	if got, _ := calls.Int64(); got != 1 { t.Fatalf("target Calls = %d, want 1", got) }
 }
-
