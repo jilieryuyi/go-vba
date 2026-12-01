@@ -133,6 +133,15 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 	return nil
 }
 
+// VBATypeName reports the declared VBA Class Module name for typed
+// object-variable checks and host-neutral adapter interoperability.
+func (o *classInstance) VBATypeName() string {
+	if o == nil || o.class == nil || o.class.module == nil {
+		return ""
+	}
+	return o.class.module.Name
+}
+
 func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, error) {
 	definition, ok := c.classes[normalizeIdentifier(name)]
 	if !ok {
@@ -198,6 +207,13 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 		}
 		if err != nil {
 			return runtime.Variant{}, err
+		}
+		if objectType := c.declaredObjectType(field.Type); objectType != "" {
+			storage, storageErr := instance.fields.findVariable(field.Name)
+			if storageErr != nil {
+				return runtime.Variant{}, storageErr
+			}
+			storage.declaredObjectType = objectType
 		}
 		if definition.withEventsFields[normalizeIdentifier(field.Name)] {
 			storage, storageErr := instance.fields.findVariable(field.Name)
