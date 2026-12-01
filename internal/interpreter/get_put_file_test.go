@@ -141,7 +141,6 @@ func TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord(t *testing.T) {
 	_ = ctx.CloseFileNumber(5)
 }
 
-
 func TestBinaryGetPutHomogeneousMultidimensionalArrayFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["matrix.bin"] = &memoryVBAStream{}
