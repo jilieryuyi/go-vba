@@ -246,3 +246,11 @@ func TestParsePrintFileStatement(t *testing.T) {
 		t.Fatalf("Print statement = %#v", statements[0])
 	}
 }
+
+func TestParseLineInputFileStatement(t *testing.T) {
+	statements := parseStatements(t, "Line Input #1, lineText")
+	stmt, ok := statements[0].(*ast.LineInputFileStatement)
+	if !ok || stmt.Target == nil || stmt.FileNumber == nil {
+		t.Fatalf("Line Input statement = %#v", statements[0])
+	}
+}
