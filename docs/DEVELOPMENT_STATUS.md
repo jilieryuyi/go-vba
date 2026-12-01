@@ -7,12 +7,12 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P4 — 过程、控制流与错误处理（进行中）；P5 类对象语义已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：200/334 项完成，约 59.9%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
+| 总体完成度 | 按当前开发计划显式复选框统计：203/338 项完成，约 60.1%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始|
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 已实现表达式/语句执行、Open/Close/Print #/Line Input # 文件语句接入宿主文件流 API（Output/Input/Append/Binary/Random 模式及 Access 子句的初始解析；模式差异仍受底层 Provider 能力限制）、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label/Err.Number/Description/Source/Raise/Clear、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：完整 Err 错误编号/宿主映射与跨过程 Resume、项目级 Reset、完整数组/对象/类型兼容性（Class Module 类型约束已有首版；UDT 声明类型约束正在补齐） |
+| Interpreter | 已实现表达式/语句执行、Open/Close/Print #/Line Input # 文件语句接入宿主文件流 API（Output/Input/Append/Binary/Random 模式及 Access 子句的初始解析；模式差异仍受底层 Provider 能力限制）、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label/Err.Number/Description/Source/Raise/Clear、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：完整 Err 错误编号/宿主映射与跨过程 Resume、项目级 Reset、完整数组/对象/类型兼容性（Class Module 类型约束已有首版；UDT 声明类型约束已覆盖模块变量、过程参数、Function 返回和 Class Module 字段/Property Get；跨模块可见性与数组元素类型传播仍待推进） |
 | VBA Runtime / Variant | 已有 tagged Variant、特殊值、Decimal/OA Date 子集、转换/算术/比较/逻辑分派；完整 Null/隐式转换/区域设置语义仍待实现 |
 | Host Adapter | 已有不透明对象成员读写/调用、索引属性写入及 EventSource 能力接口；Office 专用适配器、枚举器、capability 授权策略尚待实现 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
@@ -1968,3 +1968,13 @@
 - 代码提交：72918feb、e0002360、f249919d；测试提交：cc8302bb、ccc8a22b；格式修正：b777aff3、60bda2fc；测试夹具修正：87cf2686。
 - **验收：** 最终代码提交 87cf26864d0e66214b5039ed6c2808e6f4f622e 对应 GitHub Actions Run 46621284655，Go 1.23 的 gofmt、go test ./...、go vet ./... 全部通过。
 - **剩余边界：** UDT Property Get 返回、跨模块 UDT 可见性、数组元素声明类型传播、嵌套 UDT 字段的 ByRef 兼容矩阵，以及 Office VBA 差分测试尚未完成。
+
+
+### P3-10 — Class Module UDT 字段与 Property Get 返回链（2026-12-01）
+
+- 修复：Class Module 实例化 UDT 字段时此前只初始化了 UDT 值，没有将字段声明类型写入 Environment storage metadata；现补齐 `declaredUDTType`，使字段赋值拒绝不同 UDT。
+- 确认并覆盖：Class Module 的 Property Get 通过通用过程返回链初始化返回变量，并保留 UDT ReturnType 约束；新增正向和错误返回测试。
+- 测试：`TestClassUDTFieldsAndPropertyGetEnforceDeclaredTypes` 覆盖同类型字段赋值、异类型字段赋值拒绝、Property Get 正常返回、错误类型返回拒绝。
+- **实现提交：** `9b52818192b80cd22669a9ff9187a7e69080f1df`；**测试提交：** `277e1f860000b8b37fad6d36c5c20b81154b216e`。
+- **CI 验收：** Run `46622182736`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。此前的格式门禁和测试夹具失败已修复；最终提交以本 Run 为准。
+- **边界：** 尚未覆盖 Class Module UDT 字段 ByRef/Property Let/Set 兼容矩阵、跨模块 UDT 类型身份、数组元素类型传播和 Windows Office VBA 差分。
