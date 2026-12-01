@@ -1044,7 +1044,7 @@ func TestUDTArrayElementPreservesDeclaredTypeForAssignmentAndByRef(t *testing.T)
 		t.Fatalf("different-type UDT array element ByRef error = %v, want ErrUDTTypeMismatch", err)
 	}
 	element, err := ctx.arrayElementCellFromBase("items", base, []*ast.Argument{{
-		Value: &ast.LiteralExpression{Kind: ast.IntegerLiteral, Value: "0"},
+		Value: parseExpressionForContext("0"),
 	}})
 	if err != nil {
 		t.Fatal(err)
