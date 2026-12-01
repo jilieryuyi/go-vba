@@ -278,8 +278,9 @@ func (c *EvaluationContext) LOF(number int) (int32, error) {
 	return int32(size), nil
 }
 
-// Loc returns the current zero-based byte offset. Random/binary VBA records
-// require record-length-aware semantics and are not yet modeled.
+// Loc returns VBA's mode-aware logical position: Random files report the
+// current record index (zero before the first record); other modes report the
+// zero-based byte offset.
 func (c *EvaluationContext) Loc(number int) (int64, error) {
 	file := c.openFile(number, "Loc")
 	if file == nil {
@@ -289,15 +290,35 @@ func (c *EvaluationContext) Loc(number int) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if file.mode == VBAFileRandom {
+		if file.recordLen < 1 {
+			return 0, fmt.Errorf("Loc: Random mode requires a configured record length")
+		}
+		return position / file.recordLen, nil
+	}
 	return position, nil
 }
 
-// SeekFileNumber gets the current 1-based position when position is nil, or
-// moves to a requested 1-based byte position when position is non-nil.
+// SeekFileNumber gets the current 1-based logical position when position is
+// nil, or moves to a requested 1-based position. Random mode interprets the
+// position as a record number; other modes interpret it as a byte position.
 func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, error) {
 	file := c.openFile(number, "Seek")
 	if file == nil {
 		return 0, fmt.Errorf("Seek: file number %d is not open", number)
+	}
+	if file.mode == VBAFileRandom {
+		if file.recordLen < 1 {
+			return 0, fmt.Errorf("Seek: Random mode requires a configured record length")
+		}
+		if position != nil {
+			return c.SeekFileRecord(number, *position)
+		}
+		current, err := file.stream.Seek(0, io.SeekCurrent)
+		if err != nil {
+			return 0, err
+		}
+		return current/file.recordLen + 1, nil
 	}
 	if position != nil {
 		if *position < 1 {
