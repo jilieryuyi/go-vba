@@ -806,3 +806,15 @@
 - **测试/格式修正提交：** `45377c5c473525f042b831e3bbae24fb31ae8cb2`、`1418a22f82a597699b9133ab33feacba43d52ab3`、`1e7a8c9ec5fcb1ced73aef9b7c2b7614eea988fa`。
 - **验收：** GitHub Actions Run `46650153763`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **边界：** 本任务验证 UDT 声明图结构，不等于跨模块 Private/Public 类型身份已打通，也不提供 Office VBA 差分证据。
+
+
+### P3-17 — 模块级 UDT 注册表与可见性隔离（2026-12-01）
+
+- [x] 为每个 `moduleRuntime` 保存独立 UDT 类型作用域；模块私有声明不再进入项目级公共类型表。
+- [x] 将 Public/Global UDT 暴露到项目级类型注册表，并在模块类型解析中提供公共类型回退；允许 Private UDT 在本模块遮蔽同名公共类型。
+- [x] 变量默认值初始化、UDT 字段模式解析和嵌套字段类型校验使用当前模块作用域；不同模块同名 Private Type 可以并存。
+- [ ] 将 UDT 声明身份（项目、模块、类型）传播到运行时 Variant、变量单元、ByVal/ByRef 形参及 Function 返回，拒绝同名但不同声明的 UDT 互相赋值/传参。
+- **代码提交：** `fd00a099369270f2b38b9b06fab147cadd612264`、`e6ee088d28fe17ae90cb2483222603b2a8b76f2f`、`b474ec6b54ac9f4a4b2419c4a1624127fc39174b`。
+- **测试提交：** `3df3acfd8a27bfca8995abb5170fbea83acc0420`、`7020a54de80ff6a158d7ea818366aff469998100`、`808a368384797967207f6309f4ef729a67241a47`。
+- **CI 验收：** Run `46651258654`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **边界：** 当前运行时 UDT 值仍以类型名称标识；同名 Private UDT 的稳定声明身份及跨模块 ByRef/ByVal 类型安全尚未完成，保留为本工作包下一项未完成任务。
