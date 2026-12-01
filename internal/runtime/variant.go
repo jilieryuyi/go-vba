@@ -81,6 +81,7 @@ type Variant struct {
 	arrayDefault *Variant
 	fields       map[string]Variant
 	udtName      string
+	udtIdentity  string
 	errCode      int32
 }
 
@@ -373,11 +374,28 @@ func UserDefined(fields map[string]Variant) Variant {
 // UserDefinedValue constructs a typed UDT value. Field names are retained as
 // declared while lookups and assignments are case-insensitive.
 func UserDefinedValue(typeName string, fields map[string]Variant) Variant {
+	return UserDefinedValueWithIdentity(typeName, "", fields)
+}
+
+// UserDefinedValueWithIdentity constructs a typed UDT value with a stable
+// declaration identity. The identity distinguishes same-named declarations
+// from different VBA modules; an empty identity preserves legacy host-created
+// values that have not been associated with a declaration.
+func UserDefinedValueWithIdentity(typeName, identity string, fields map[string]Variant) Variant {
 	out := make(map[string]Variant, len(fields))
 	for k, v := range fields {
 		out[k] = v.Clone()
 	}
-	return Variant{kind: UserDefinedKind, udtName: typeName, fields: out}
+	return Variant{kind: UserDefinedKind, udtName: typeName, udtIdentity: identity, fields: out}
+}
+
+// UserDefinedTypeIdentity returns the stable declaration identity, or an
+// empty string when the value was created without declaration metadata.
+func (v Variant) UserDefinedTypeIdentity() (string, error) {
+	if v.kind != UserDefinedKind {
+		return "", ErrKindMismatch
+	}
+	return v.udtIdentity, nil
 }
 
 // UserDefinedTypeName returns the declared UDT name, or an empty name for an
