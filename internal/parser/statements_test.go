@@ -214,12 +214,22 @@ func TestParseOpenCloseFileStatements(t *testing.T) {
 	}
 }
 
+func TestParseOpenRandomFileRecordLength(t *testing.T) {
+	statements := parseStatements(t, "Open \"records.dat\" For Random As #3 Len = 16")
+	stmt, ok := statements[0].(*ast.OpenFileStatement)
+	if !ok || stmt.Mode != ast.VBAFileRandom || stmt.RecordLength == nil {
+		t.Fatalf("Random Open statement = %#v", statements[0])
+	}
+}
+
 func TestOpenFileParserRejectsIncompleteClauses(t *testing.T) {
 	for _, source := range []string{
 		"Open \"x\" Input As #1",
 		"Open \"x\" For Unknown As #1",
 		"Open \"x\" For Input As 1",
 		"Open \"x\" For Input As #",
+		"Open \"x\" For Random As #1 Len",
+		"Open \"x\" For Random As #1 Len =",
 		"Close 1",
 		"Close #1,",
 	} {
