@@ -1373,3 +1373,42 @@ func TestByRefArrayParameterForwardsThroughMultipleProcedures(t *testing.T) {
 		t.Fatalf("caller array element after nested ByRef forwarding = %v, want 41", value)
 	}
 }
+
+func TestByValUDTClonesValueFieldsAndPreservesNestedObjectIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	items := runtime.NewCollection()
+	record := runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"Count": runtime.Long(3),
+		"Items": runtime.ObjectValue(items),
+	})
+	if err := ctx.DeclareVariable("record", record); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("MutateRecordCopy", ast.SubProcedure,
+			[]*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}}},
+			nil,
+			"value.Count = value.Count + 1\nvalue.Items.Add 42"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("MutateRecordCopy record")); err != nil {
+		t.Fatalf("invoke ByVal UDT procedure: %v", err)
+	}
+
+	count, err := ctx.Evaluate(parseExpressionForContext("record.Count"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := count.Int64(); got != 3 {
+		t.Fatalf("caller UDT scalar field = %d, want isolated value 3", got)
+	}
+	itemCount, err := ctx.Evaluate(parseExpressionForContext("record.Items.Count"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := itemCount.Int64(); got != 1 {
+		t.Fatalf("nested host Collection.Count = %d, want shared object mutation 1", got)
+	}
+}
