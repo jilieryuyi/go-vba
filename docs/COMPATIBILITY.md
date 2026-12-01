@@ -142,7 +142,7 @@ Lexer 新增独立 Hash token：当 `#` 在同一物理行内没有后续闭合 
 
 执行器通过宿主提供的 FileSystemIO capability 打开流，不直接访问操作系统路径。路径表达式通过当前 String 转换子集处理；文件号表达式通过 Long 转换并限制在当前实现的 1..511 范围。
 
-尚未实现 Open 的 Lock/Len 子句、Random 文件记录长度语义、锁定共享语义，以及 Print #、Write #、Input #、Line Input #、Get、Put 语句。Output/Append 截断、创建和实际访问控制依赖 Provider 实现，不能据此推断所有文件系统行为与 Microsoft VBA 一致。
+尚未实现 Open 的 Lock/Len 子句、Random 文件记录长度语义、锁定共享语义，以及 Print # 的完整打印区语义、Get、Put 语句。Write # / Input # 目前仅覆盖单行结构化字段往返子集。Output/Append 截断、创建和实际访问控制依赖 Provider 实现，不能据此推断所有文件系统行为与 Microsoft VBA 一致。
 
 
 ## 10. Print # 与 Line Input # 初始子集
