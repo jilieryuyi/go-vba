@@ -50,6 +50,8 @@ func TestVBADateDiffBuiltins(t *testing.T) {
 		{`DateDiff("n", TimeSerial(10, 59, 0), TimeSerial(11, 1, 0))`, 2},
 		{`DateDiff("s", TimeSerial(10, 0, 0), TimeSerial(10, 0, 5))`, 5},
 		{`DateDiff("d", DateSerial(2024, 1, 31), DateSerial(2024, 1, 1))`, -30},
+		{`DateDiff("ww", DateSerial(1899, 12, 30), DateSerial(1899, 12, 31))`, 1},
+		{`DateDiff("ww", DateSerial(1899, 12, 31), DateSerial(1900, 1, 1))`, 0},
 	}
 	for _, test := range cases {
 		if got := evaluateNumberBuiltin(t, ctx, test.expression); got != test.want {
