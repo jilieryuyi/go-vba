@@ -347,7 +347,7 @@ func decodeVBAFileDynamicArray(elementDefault runtime.Variant, data []byte) (run
 		}
 		bounds[i] = runtime.ArrayBound{Lower: lower, Upper: upper}
 	}
-	if elementKind != runtime.StringKind {
+	if elementKind != runtime.StringKind && elementKind != runtime.EmptyKind {
 		if _, err := vbaFileValueSize(elementKind); err != nil {
 			return runtime.Variant{}, fmt.Errorf("VBA file I/O: unsupported dynamic array element type %s", elementKind)
 		}
