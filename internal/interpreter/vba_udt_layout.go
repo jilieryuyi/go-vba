@@ -15,10 +15,10 @@ type VBAUDTFieldLayout struct {
 	Kind     runtime.Kind
 	Offset   int
 	Size     int
-	Encoding     string // currently "ASCII" for fixed-width String fields
+	Encoding    string // currently "ASCII" for fixed-width String fields
 	Nested       *VBAUDTLayout
 	ArrayBounds  []runtime.ArrayBound
-	ElementKind  runtime.Kind
+	ElementKind runtime.Kind
 }
 
 // VBAUDTLayout is a validated byte layout for the supported UDT field subset.
@@ -87,12 +87,12 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: invalid array bounds %d To %d", name, field.Name, bound.Lower, bound.Upper)
 				}
 				length := uint64(bound.Upper) - uint64(bound.Lower) + 1
-				if length > uint64(int(^uint(0)>>1))/uint64(count) {
+				if length > uint64(1<<24)/uint64(count) {
 					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: array element count overflows int", name, field.Name)
 				}
 				count *= int(length)
 			}
-			if count > int(^uint(0)>>1)/elementWidth {
+			if count > (1<<24)/elementWidth {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: array byte width overflows int", name, field.Name)
 			}
 			width = count * elementWidth
@@ -109,7 +109,7 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String requires explicit Encoding \"ASCII\"", name, field.Name)
 			}
 			width = field.Size
-		} else if field.Nested == nil && field.Kind != runtime.ArrayKind {
+		} else {
 			if field.Encoding != "" {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: Encoding is only valid for fixed String fields", name, field.Name)
 			}
