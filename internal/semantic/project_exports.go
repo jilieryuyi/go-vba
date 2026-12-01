@@ -2,6 +2,7 @@ package semantic
 
 import (
 	"errors"
+	"fmt"
 	"sort"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
