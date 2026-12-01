@@ -12,7 +12,8 @@ var ErrNilProject = errors.New("project is nil")
 
 // ProjectScopes is the semantic scope index built from a parsed project.
 type ProjectScopes struct {
-	Project    *Scope
+	Project         *Scope
+	ProjectIdentity string
 	Builtins   *Scope
 	Modules    map[string]*Scope
 	Procedures map[*ast.ProcedureDeclaration]*Scope
@@ -28,6 +29,7 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 	builtins := NewScope("VBA built-ins", BuiltinScope, nil)
 	RegisterVBABuiltins(builtins)
 	result := &ProjectScopes{
+		ProjectIdentity: model.Identity(),
 		Builtins:   builtins,
 		Project:    NewScope(model.Name, ProjectScope, builtins),
 		Modules:    make(map[string]*Scope),
@@ -214,7 +216,7 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 			}
 			result.Procedures[item] = procedureScope
 		case *ast.EnumDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: EnumSymbol, Node: item, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: EnumSymbol, Node: item, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name, ProjectIdentity: result.ProjectIdentity}); err != nil {
 				return fmt.Errorf("enum %q: %w", item.Name, err)
 			}
 			for _, member := range item.Members {
@@ -226,7 +228,7 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 				}
 			}
 		case *ast.UserTypeDeclaration:
-			if err := scope.Declare(&Symbol{Name: item.Name, Kind: UserTypeSymbol, Node: item, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name}); err != nil {
+			if err := scope.Declare(&Symbol{Name: item.Name, Kind: UserTypeSymbol, Node: item, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name, ProjectIdentity: result.ProjectIdentity}); err != nil {
 				return fmt.Errorf("user type %q: %w", item.Name, err)
 			}
 			typeScope := scope.Child(item.Name, TypeScope)
