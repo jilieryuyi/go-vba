@@ -31,6 +31,7 @@ type variable struct {
 	declaredVariant    bool
 	declaredObjectType string
 	arrayFixed         bool
+	arrayElementDefault runtime.Variant
 	readValue          func() (runtime.Variant, error)
 	writeValue         func(runtime.Variant, ast.AssignmentKind) error
 }
