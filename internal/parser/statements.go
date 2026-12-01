@@ -950,7 +950,7 @@ func (p *Parser) parseReDimStatement() ast.Statement {
 		end := dimensions[len(dimensions)-1].GetSpan().End
 		targets = append(targets, &ast.RedimTarget{
 			NodeBase: ast.NodeBase{Span: source.Span{Start: name.Span.Start, End: end}},
-			Name: name.Lexeme, Target: target, Dimensions: dimensions,
+			Name:     name.Lexeme, Target: target, Dimensions: dimensions,
 		})
 		if p.peek().Kind != token.Comma {
 			break
@@ -996,7 +996,7 @@ func (p *Parser) parseEraseStatement() ast.Statement {
 	end := p.tokens[p.current-1].Span.End
 	return &ast.EraseStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
-		Names: names, Targets: targets,
+		Names:    names, Targets: targets,
 	}
 }
 
