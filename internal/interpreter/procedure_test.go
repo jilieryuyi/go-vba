@@ -910,3 +910,98 @@ func TestNestedUDTByValAndFunctionReturnAreIndependent(t *testing.T) {
 		t.Fatalf("mutating returned value changed caller array element to %v", sourceFirst)
 	}
 }
+
+
+func TestUDTDeclaredTypeConstraintsCoverAssignmentsParametersAndReturns(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTTypeConstraints",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "RecordA", Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "RecordB", Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "Container", Fields: []*ast.VariableDeclarator{
+				udtField("Item", "RecordA"),
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "a", Type: udtType("RecordA")},
+				{Name: "b", Type: udtType("RecordB")},
+				{Name: "holder", Type: udtType("Container")},
+			}},
+			procedure("AcceptA", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: udtType("RecordA")}},
+				nil, ""),
+			procedure("AcceptAByRef", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "value", Passing: ast.ByRef, Type: udtType("RecordA")}},
+				nil, ""),
+			procedure("CopyA", ast.FunctionProcedure,
+				[]*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: udtType("RecordA")}},
+				udtType("RecordA"), "CopyA = value"),
+			procedure("WrongResult", ast.FunctionProcedure, nil,
+				udtType("RecordA"), "WrongResult = b"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	state := ctx.modules["udttypeconstraints"]
+	tests := []struct {
+		name string
+		run  func() error
+	}{
+		{
+			name: "module variable assignment",
+			run: func() error {
+				return ctx.ExecuteModule("UDTTypeConstraints", parseStatementsForContext("a = b"))
+			},
+		},
+		{
+			name: "nested UDT field assignment",
+			run: func() error {
+				return ctx.ExecuteModule("UDTTypeConstraints", parseStatementsForContext("holder.Item = b"))
+			},
+		},
+		{
+			name: "ByVal parameter",
+			run: func() error {
+				return ctx.ExecuteModule("UDTTypeConstraints", parseStatementsForContext("AcceptA b"))
+			},
+		},
+		{
+			name: "ByRef parameter",
+			run: func() error {
+				return ctx.ExecuteModule("UDTTypeConstraints", parseStatementsForContext("AcceptAByRef b"))
+			},
+		},
+		{
+			name: "Function return assignment",
+			run: func() error {
+				_, err := ctx.Evaluate(parseExpressionForContext("WrongResult()"))
+				return err
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.run()
+			if !errors.Is(err, ErrUDTTypeMismatch) {
+				t.Fatalf("error = %v, want ErrUDTTypeMismatch", err)
+			}
+		})
+	}
+	// A correctly typed Function result remains assignable and preserves its
+	// UDT identity through the caller's declared storage cell.
+	if err := ctx.ExecuteModule("UDTTypeConstraints", parseStatementsForContext("a = CopyA(a)")); err != nil {
+		t.Fatalf("assign matching UDT function result: %v", err)
+	}
+	value, err := state.Get("a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name, err := value.UserDefinedTypeName(); err != nil || !strings.EqualFold(name, "RecordA") {
+		t.Fatalf("assigned UDT type = %q, %v; want RecordA", name, err)
+	}
+}
