@@ -433,7 +433,6 @@ func TestRegisterModuleValidatesForwardDeclaredNestedUDTGraph(t *testing.T) {
 	}
 }
 
-
 func TestRegisterModulesIsolatesSameNamedPrivateUDTs(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	first := &ast.Module{Name: "FirstTypes", Declarations: []ast.Declaration{
