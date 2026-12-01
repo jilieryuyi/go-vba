@@ -870,3 +870,15 @@
 - CI Run `46663099932`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **边界：** 当前完成单个已导出 UDT 的 resolver 驱动导入与变量实例化；嵌套外部 UDT 依赖递归导入、跨项目过程调用的 ByVal/ByRef/Function 返回值及调用上下文仍未完成。P3-19 第二、三项保持未勾选。
 - 计划完成率仍为 252/404（62.4%）；此项属于未完成工作包内的增量，不提前增加复选框完成数。
+
+
+#### P3-19 — 外部 Public UDT 嵌套依赖图导入（2026-12-01）
+
+- 新增 `EvaluationContext.ImportReferencedUserTypeGraphFromResolver`：以引用别名、声明模块和根类型为入口，递归解析 UDT 字段依赖；先导入依赖，再导入根类型。
+- 每个依赖都通过 `ProjectReferenceResolver.ResolveQualifiedType` 解析，因此只允许引用项目导出视图中的类型；嵌套 Private UDT 不会因为字段名可见而绕过项目边界。
+- 使用来源 ProjectIdentity + ModuleName + TypeName 识别节点，重复依赖去重，检测循环依赖并返回字段路径上下文。
+- 测试覆盖 Parent -> Child 嵌套 UDT 默认值实例化、Child 的来源项目身份，以及 Public 根类型引用 Private 子类型时拒绝导入。
+- 实现：`f40962c6f5a6f0e0d566b3f40e5b4c3592737160`；测试修正：`39d55b24fe5867130ab3447f3c5dc5996afd7742`。
+- CI Run `46664101015`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **边界：** 递归依赖目前限定在同一个直接引用项目的导出模块中；尚未穿透被引用项目自己的二级 Project References。跨项目过程调用和 UDT ByVal/ByRef/Function 返回链仍未完成。P3-19 后续验收项保持未勾选。
+- 计划完成率仍为 252/404（62.4%），本轮为未完成任务内的增量。
