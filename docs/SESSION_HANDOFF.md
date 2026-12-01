@@ -600,3 +600,12 @@
 - 当前任务统计：281/439（64.0%），该比例是开发计划登记任务交付率，不是 Microsoft Office VBA 兼容率。
 - 下一轮继续覆盖嵌套数组元素作为 ByRef 标量实参（invoice.Item.Values(2)）、三层以上 UDT 字段链，以及失败路径中的调用帧/Static-local 状态隔离。随后进入 Optional/Missing/Empty/Null/ParamArray 组合。
 - Windows Microsoft Office VBA 差分验证仍未执行。
+
+## 2026-12-02 — 三层 UDT 嵌套数组元素 ByRef（最新交接）
+
+- 最新代码提交：895a7a762b3fc2b974330f2276f83496317e1a70。
+- Go 1.23 CI Run 46773362044：Check formatting、go test ./...、go vet ./... 全部通过。
+- 新增端到端源码测试：Consumer 导入 Library 的 Root → Middle → Leaf UDT 声明图，将 root.Middle.Leaf.Values(2) 作为 ByRef Long 参数传给 Library；目标过程写入后，调用方读取到 42，负下界 -2 保持不变。
+- 当前计划复选框统计：288/446（64.6%）；这是任务登记交付率，不是 Microsoft Office VBA 兼容率。
+- 下一轮优先增加同一深层 lvalue 的拒绝路径：未分配数组元素、越界数组元素、类型不匹配实参；验证调用方数据、callee 入口计数、Static-local 与 call frame 状态不受影响。之后继续 Optional/Missing/Empty/Null/ParamArray 跨项目组合。
+- Windows Microsoft Office VBA 差分验证仍未执行。
