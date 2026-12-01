@@ -139,3 +139,55 @@ func TestRegisterModuleRejectsDuplicateUDTName(t *testing.T) {
 		t.Fatal("expected case-insensitive duplicate UDT name to fail")
 	}
 }
+
+
+func TestDeclaredUDTFieldAssignmentsApplyTypeConversion(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "TypedUDT", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Point", Fields: []*ast.VariableDeclarator{
+			udtField("X", "Long"), udtField("Caption", "String"),
+		}},
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "point", Type: udtType("Point")}}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("TypedUDT", parseStatementsForContext("point.X = \"27\"")); err != nil {
+		t.Fatalf("convert string to declared Long field: %v", err)
+	}
+	point, _ := ctx.modules["typedudt"].variables.Get("point")
+	x, _ := point.Field("X")
+	if x.Kind() != runtime.LongKind {
+		t.Fatalf("Point.X kind = %s, want Long", x.Kind())
+	}
+	if n, _ := x.Int64(); n != 27 {
+		t.Fatalf("Point.X = %d, want 27", n)
+	}
+	if err := ctx.ExecuteModule("TypedUDT", parseStatementsForContext("point.X = \"not-a-number\"")); err == nil {
+		t.Fatal("expected invalid conversion into Long field to fail")
+	}
+	point, _ = ctx.modules["typedudt"].variables.Get("point")
+	x, _ = point.Field("X")
+	if n, _ := x.Int64(); n != 27 {
+		t.Fatalf("failed assignment changed Point.X to %d; want 27", n)
+	}
+}
+
+func TestDeclaredUDTFieldRejectsWrongNestedUDTType(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "NestedTypedUDT", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Address", Fields: []*ast.VariableDeclarator{udtField("Zip", "Long")}},
+		&ast.UserTypeDeclaration{Name: "Person", Fields: []*ast.VariableDeclarator{udtField("Home", "Address")}},
+		&ast.UserTypeDeclaration{Name: "Company", Fields: []*ast.VariableDeclarator{udtField("Code", "Long")}},
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			{Name: "person", Type: udtType("Person")},
+			{Name: "company", Type: udtType("Company")},
+		}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("NestedTypedUDT", parseStatementsForContext("person.Home = company")); err == nil {
+		t.Fatal("expected assigning a different UDT type to fail")
+	}
+}
