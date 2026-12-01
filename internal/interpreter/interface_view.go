@@ -198,7 +198,6 @@ func (v *classInterfaceView) assignPropertyWithArguments(name string, supplied [
 	return v.instance.assignPropertyWithArguments(actual.Name, forwarded, value, kind, caller)
 }
 
-
 func (v *classInterfaceView) invokeDefault(call *ast.CallExpression, caller *EvaluationContext) (runtime.Variant, error) {
 	if v == nil || v.instance == nil {
 		return runtime.Variant{}, ErrObjectDisposed
