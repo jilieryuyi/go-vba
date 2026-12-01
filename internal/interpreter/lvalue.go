@@ -3,10 +3,10 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"strings"
 )
 
 // resolveLValue converts a supported VBA assignable expression into a stable
