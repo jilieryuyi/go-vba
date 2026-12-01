@@ -287,6 +287,15 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 			if err != nil {
 				return fmt.Errorf("declare %s: %w", item.Name, err)
 			}
+			if item.IsAsNew {
+				if item.Type == nil || item.IsArray || len(item.Dimensions) > 0 {
+					return fmt.Errorf("%w: As New requires a non-array class type", ErrUnsupportedStatement)
+				}
+				if err := c.declareAsNew(targetEnvironment, item); err != nil {
+					return err
+				}
+				continue
+			}
 			if item.IsArray {
 				arrayValue := runtime.UnallocatedArrayWithDefault(initial)
 				fixed := len(item.Dimensions) > 0
@@ -343,6 +352,46 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 	default:
 		return fmt.Errorf("%w: declaration %T", ErrUnsupportedStatement, declaration)
 	}
+}
+
+// declareAsNew installs a lazy object cell. Reading the variable creates an
+// instance when its current value is Nothing; assigning Set ... = Nothing
+// therefore causes the next read to create a fresh instance.
+func (c *EvaluationContext) declareAsNew(environment *Environment, declaration *ast.VariableDeclarator) error {
+	if environment == nil || declaration == nil || declaration.Type == nil {
+		return ErrInvalidAssignment
+	}
+	key := normalizeIdentifier(declaration.Name)
+	if _, exists := environment.values[key]; exists {
+		return fmt.Errorf("%w: %s", ErrDuplicateVariable, declaration.Name)
+	}
+	stored := runtime.Nothing()
+	cell := &variable{
+		name:  declaration.Name,
+		value: stored,
+		readValue: func() (runtime.Variant, error) {
+			if stored.Kind() == runtime.NothingKind {
+				created, err := c.newClassInstance(declaration.Type.Name)
+				if err != nil {
+					return runtime.Variant{}, err
+				}
+				stored = created.Clone()
+			}
+			return stored.Clone(), nil
+		},
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+			if kind != ast.SetAssignment {
+				return fmt.Errorf("%w: As New variables require Set assignment", ErrInvalidAssignment)
+			}
+			if value.Kind() != runtime.ObjectKind && value.Kind() != runtime.NothingKind {
+				return fmt.Errorf("%w: Set requires an object reference or Nothing", ErrInvalidAssignment)
+			}
+			stored = value.Clone()
+			return nil
+		},
+	}
+	environment.values[key] = cell
+	return nil
 }
 
 func variableDefault(reference *ast.TypeReference) (runtime.Variant, runtime.Kind, bool, error) {
