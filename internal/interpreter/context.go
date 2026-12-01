@@ -129,7 +129,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		openFiles:           make(map[int]*vbaOpenFile),
 		builtinFunctions:    make(map[string]BuiltinFunction),
 		errState:            &errState{},
-		projectExecution:     NewProjectExecutionCoordinator(),
+		projectExecution:    NewProjectExecutionCoordinator(),
 	}
 	_ = context.registerBuiltInObjectFactories()
 	_ = context.registerBuiltInFunctions()
