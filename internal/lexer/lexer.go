@@ -319,7 +319,7 @@ func (l *Lexer) isFileNumberContext() bool {
 		if t.Kind == token.Newline || t.Kind == token.Colon {
 			break
 		}
-		if strings.EqualFold(t.Lexeme, "open") || strings.EqualFold(t.Lexeme, "close") || strings.EqualFold(t.Lexeme, "print") {
+		if strings.EqualFold(t.Lexeme, "open") || strings.EqualFold(t.Lexeme, "close") || strings.EqualFold(t.Lexeme, "print") || strings.EqualFold(t.Lexeme, "line") {
 			return true
 		}
 	}
