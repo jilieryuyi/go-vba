@@ -745,3 +745,13 @@
 - **代码提交：** `29df1ece50fdf5f9d785df6c4b28c5f52d094106`。
 - **CI：** Run `46643664729`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **语义边界：** 这是 Runtime Clone 契约测试；不能单独证明所有 Interpreter ByVal 调用路径或 Office VBA 的复合对象语义均兼容。
+
+
+### P3-13 — UDT ByVal / Function 返回链补充验收（2026-12-01）
+
+- [ ] 验证嵌套 UDT 经 ByVal 参数进入 Function、作为同类型 UDT 返回，并在调用方独立修改返回值时不污染源值。
+- [ ] 验证 Function UDT 返回变量拒绝写入不同声明类型的 UDT。
+- [ ] 取得上述回归测试的 Go 1.23 CI 证据（gofmt、go test ./...、go vet ./...）；CI 未通过前不得勾选完成。
+- [ ] 后续补齐 UDT/Variant 中嵌套 Host Object 字段的引用身份与 ByVal 复合值隔离测试。
+- **当前提交：** `90ba1e45916269df180844efd2bffe8f85110b08`（测试代码；CI 尚无可见运行记录）。
+- **边界：** 新增测试覆盖解释器内部值语义，不构成 Windows Office VBA 差分证据。
