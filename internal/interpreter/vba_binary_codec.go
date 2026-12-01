@@ -105,3 +105,69 @@ func decodeVBAFileValue(kind runtime.Kind, data []byte) (runtime.Variant, int, e
 		return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: unsupported scalar subtype %s", kind)
 	}
 }
+
+
+// encodeVBAFileArray serializes a one-dimensional homogeneous array as
+// consecutive scalar values. This is an explicit supported subset; the
+// declared lower bound does not alter the physical element order.
+func encodeVBAFileArray(value runtime.Variant) ([]byte, error) {
+	bounds, err := value.ArrayBounds()
+	if err != nil {
+		return nil, err
+	}
+	if len(bounds) != 1 {
+		return nil, fmt.Errorf("VBA file I/O: only one-dimensional arrays are supported")
+	}
+	elements, err := value.Elements()
+	if err != nil {
+		return nil, err
+	}
+	if len(elements) == 0 {
+		return nil, fmt.Errorf("VBA file I/O: empty arrays cannot be serialized")
+	}
+	firstKind := elements[0].Kind()
+	encoded := make([]byte, 0)
+	for index, element := range elements {
+		if element.Kind() != firstKind {
+			return nil, fmt.Errorf("VBA file I/O: array element %d has subtype %s; expected homogeneous %s array", index, element.Kind(), firstKind)
+		}
+		part, encodeErr := encodeVBAFileValue(element)
+		if encodeErr != nil {
+			return nil, fmt.Errorf("VBA file I/O: array element %d: %w", index, encodeErr)
+		}
+		encoded = append(encoded, part...)
+	}
+	return encoded, nil
+}
+
+// decodeVBAFileArray preserves the destination array's bounds and element
+// subtype, replacing each element from a consecutive scalar byte sequence.
+func decodeVBAFileArray(destination runtime.Variant, data []byte) (runtime.Variant, error) {
+	bounds, err := destination.ArrayBounds()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if len(bounds) != 1 {
+		return runtime.Variant{}, fmt.Errorf("VBA file I/O: only one-dimensional arrays are supported")
+	}
+	elements, err := destination.Elements()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if len(elements) == 0 {
+		return runtime.Variant{}, fmt.Errorf("VBA file I/O: empty arrays cannot be deserialized")
+	}
+	updated := destination.Clone()
+	offset := 0
+	for index, element := range elements {
+		value, consumed, decodeErr := decodeVBAFileValue(element.Kind(), data[offset:])
+		if decodeErr != nil {
+			return runtime.Variant{}, fmt.Errorf("VBA file I/O: array element %d: %w", index, decodeErr)
+		}
+		if err := updated.SetElement(index, value); err != nil {
+			return runtime.Variant{}, err
+		}
+		offset += consumed
+	}
+	return updated, nil
+}
