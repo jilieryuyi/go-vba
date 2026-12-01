@@ -16,7 +16,7 @@
 | VBA Runtime / Variant | 已有 tagged Variant、特殊值、Decimal/OA Date 子集、转换/算术/比较/逻辑分派；完整 Null/隐式转换/区域设置语义仍待实现 |
 | Host Adapter | 已有不透明对象成员读写/调用、索引属性写入及 EventSource 能力接口；Office 专用适配器、枚举器、capability 授权策略尚待实现 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
-| CI | 本轮对象类型约束与过程参数/返回值测试提交 `162e7ff565b5fa47704fc8a780212307b5927144` 对应 GitHub Actions run `46547651030`（Go 1.23）已通过 gofmt、`go test ./...`、`go vet ./...` |
+| CI | 本轮 Implements 接口声明、实现签名校验及接口类型赋值提交 `431842902c4e4296226a5ba4813cd84191cf746e` 对应 GitHub Actions run `46548436322`（Go 1.23）已通过 gofmt、`go test ./...`、`go vet ./...` |
 
 **重要说明：** 当前仓库已形成可运行的分层解释执行链，覆盖受支持子集中的表达式、过程调用、变量/数组、主要控制流、错误处理、类实例、属性、默认成员和事件；但 VBA 语法、类型转换、对象模型、错误编号、标准库及 Office/COM 互操作仍有大量缺口。不得将当前实现描述为完整 VBA 执行器或完整 Office 兼容。
 
@@ -29,7 +29,7 @@
 | P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定与 SEM012/SEM013 源位置诊断已初步实现 |
 | P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统与显式转换已有首版；P3-R01–R04 运算原语和 P3-R05 AST evaluator 首版已接通，完整 VBA 类型语义仍在开发 |
 | P4 过程、控制流与错误处理 | 进行中 | If、Select Case、For、Do、While 已接入执行；For Each 仅支持 Variant 数组；Sub/Function 首版已接入：模块注册、隔离调用帧、必需 ByVal 参数、Function 返回值、Exit Sub/Function 和递归；ByRef 已支持标识符实参及嵌套转发；Optional 默认值和命名参数首版已接入；ParamArray、无括号调用、Property 过程及完整过程级错误状态仍待实现 |
-| P5 类与对象语义 | 部分完成 | Class Module、实例字段/数组、Property、Me、默认成员、事件与 WithEvents 首版已实现；As New 局部/模块/类字段惰性实例化已接入；自定义 Class Module 对象类型约束已覆盖变量、字段、ByVal/ByRef 参数和函数返回值；COM 引用计数、跨线程调度、Implements/接口赋值及完整 VBA 对象语义仍未实现 |
+| P5 类与对象语义 | 部分完成 | Class Module、实例字段/数组、Property、Me、默认成员、事件与 WithEvents 首版已实现；As New 局部/模块/类字段惰性实例化已接入；自定义 Class Module 对象类型约束已覆盖变量、字段、ByVal/ByRef 参数和函数返回值；已初步支持 Implements 声明、接口成员签名验证及接口类型变量接收实现类实例；接口视图成员调用分派、COM 引用计数、跨线程调度及完整 VBA 对象语义仍未实现 |
 | P6 标准库与 Host Adapter | 部分启动 | 已建立基础宿主对象协议；内置函数目录、Office Adapter、能力策略和模拟宿主验收仍待实现 |
 | P7 兼容性验证与发布 | 未开始 | 无兼容性测试套件 |
 
@@ -74,6 +74,16 @@
 - [x] 新增回归：匹配/不匹配类对象赋值、Nothing 赋值、类字段赋值、ByVal/ByRef 参数及对象函数返回类型。
 - **验收：** 代码和测试提交 162e7ff565b5fa47704fc8a780212307b5927144 对应 GitHub Actions run 46547651030（Go 1.23），gofmt、go test ./...、go vet ./... 全部通过。
 - **边界：** 当前采用 Class Module 名称精确匹配；尚未实现 Implements 接口兼容、派生/默认接口映射、Type Library 类型身份和宿主对象的多接口 QueryInterface 语义。Host 对象若要赋给具名类变量，需实现 ObjectTypeProvider 并返回对应 VBA 类型名。
+
+### P5-02 — Implements 契约与接口类型赋值（2026-12-01）
+
+- [x] AST 的 Module 增加 Implements 名称列表；模块 Parser 识别一个类模块中的多条 Implements 声明，并对缺少目标名产生诊断。
+- [x] Class Module 注册阶段解析 Implements 目标；目标接口类模块必须先注册，重复/空接口声明或不存在的接口类型会返回 ErrInvalidInterfaceImplementation。
+- [x] 以接口类模块的 Public/默认可见过程为契约；实现类必须提供 VBA 命名规则 `_IInterface_Member` 对应成员，检查过程种类、参数数量、参数类型、ByVal/ByRef、Optional/ParamArray 和返回类型。
+- [x] 新增 runtime.ObjectInterfaceProvider 可选协议；GoVBA 类实例报告其 Implements 列表，具名接口类型变量可以接收实现类实例，不兼容对象仍返回 ErrObjectTypeMismatch。
+- [x] 回归测试覆盖多条 Implements 语法、缺少接口目标、缺少实现成员、签名不兼容、合法接口赋值和不相关对象拒绝。
+- **验收：** 提交 `431842902c4e4296226a5ba4813cd84191cf746e` 对应 GitHub Actions run `46548436322`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **当前限制：** 当前接口契约复用 Class Module 的 Public 过程声明；接口视图上的成员名到 `_IInterface_Member` 的调用分派、Property 接口访问器组合、接口继承/多态歧义、延迟注册和 Type Library 接口尚未实现。接口类型赋值目前不等于完整的 VBA 接口调用兼容。
 ## 4. 验证记录
 
 - 既有提交：GitHub Actions run `46272905452` 对表达式 Parser 相关提交执行 gofmt、go test ./...、go vet ./...，全部通过。
