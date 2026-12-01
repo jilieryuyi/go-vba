@@ -214,6 +214,12 @@ func TestRegisterModuleInitializesAndExecutesFixedArrayUDTFields(t *testing.T) {
 	if err := ctx.ExecuteModule("UDTArrayFields", parseStatementsForContext("grid.Values(2) = 17: grid.Values(4) = 29")); err != nil {
 		t.Fatalf("assign UDT array elements: %v", err)
 	}
+	if err := ctx.ExecuteModule("UDTArrayFields", parseStatementsForContext("grid.Values(2) = \"31\"")); err != nil {
+		t.Fatalf("convert value assigned to typed UDT array element: %v", err)
+	}
+	if err := ctx.ExecuteModule("UDTArrayFields", parseStatementsForContext("grid.Values(2) = \"invalid\"")); err == nil {
+		t.Fatal("expected invalid value assigned to typed UDT array element to fail")
+	}
 	value, err := ctx.modules["udtarrayfields"].variables.Get("grid")
 	if err != nil {
 		t.Fatal(err)
@@ -229,7 +235,7 @@ func TestRegisterModuleInitializesAndExecutesFixedArrayUDTFields(t *testing.T) {
 	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 2, Upper: 4}) {
 		t.Fatalf("array bounds = %#v, want [2 To 4]", bounds)
 	}
-	for index, want := range map[int64]int64{2: 17, 3: 0, 4: 29} {
+	for index, want := range map[int64]int64{2: 31, 3: 0, 4: 29} {
 		got, err := values.ArrayAt([]int64{index})
 		if err != nil {
 			t.Fatal(err)
