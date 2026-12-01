@@ -1152,7 +1152,9 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 		if parameter.Passing == ast.ByRef {
 			if _, forced := argument.Value.(*ast.ParenthesizedExpression); forced {
 				value, err := c.Evaluate(argument.Value)
-				if err != nil { return runtime.Variant{}, err }
+				if err != nil {
+					return runtime.Variant{}, err
+				}
 				arguments[position].value = value
 				arguments[position].forcedByVal = true
 				assigned[position] = true
@@ -1329,22 +1331,46 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		}
 		if parameter.Passing == ast.ByRef {
 			if argument.forcedByVal {
-				if len(parameter.Dimensions) > 0 || argument.value.Kind() == runtime.ArrayKind { return runtime.Variant{}, fmt.Errorf("%w: parenthesized argument cannot satisfy ByRef array parameter %s", ErrUnsupportedArgument, parameter.Name) }
+				if len(parameter.Dimensions) > 0 || argument.value.Kind() == runtime.ArrayKind {
+					return runtime.Variant{}, fmt.Errorf("%w: parenthesized argument cannot satisfy ByRef array parameter %s", ErrUnsupportedArgument, parameter.Name)
+				}
 				value := argument.value
 				objectType := c.declaredObjectType(parameter.Type)
-				if err := validateObjectType(value, objectType); err != nil { return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err) }
+				if err := validateObjectType(value, objectType); err != nil {
+					return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
+				}
 				if parameter.Type != nil {
 					_, kind, typed, err := c.variableDefault(parameter.Type)
-					if err != nil { return runtime.Variant{}, err }
-					if typed { value, err = runtime.Convert(value, kind); if err != nil { return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err) } }
+					if err != nil {
+						return runtime.Variant{}, err
+					}
+					if typed {
+						value, err = runtime.Convert(value, kind)
+						if err != nil {
+							return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
+						}
+					}
 				}
 				udtType := c.declaredUDTType(parameter.Type)
-				if udtType != "" { actual, err := value.UserDefinedTypeName(); if err != nil || !strings.EqualFold(actual, udtType) { return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s, got %s", parameter.Name, ErrUDTTypeMismatch, udtType, actual) } }
-				if err := frame.Declare(parameter.Name, value, false); err != nil { return runtime.Variant{}, err }
+				if udtType != "" {
+					actual, err := value.UserDefinedTypeName()
+					if err != nil || !strings.EqualFold(actual, udtType) {
+						return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s, got %s", parameter.Name, ErrUDTTypeMismatch, udtType, actual)
+					}
+				}
+				if err := frame.Declare(parameter.Name, value, false); err != nil {
+					return runtime.Variant{}, err
+				}
 				cell, _ := frame.findVariable(parameter.Name)
-				if isVariantParameter(parameter) { cell.declaredVariant = true }
-				if objectType != "" { cell.declaredObjectType = objectType }
-				if udtType != "" { cell.declaredUDTType = udtType }
+				if isVariantParameter(parameter) {
+					cell.declaredVariant = true
+				}
+				if objectType != "" {
+					cell.declaredObjectType = objectType
+				}
+				if udtType != "" {
+					cell.declaredUDTType = udtType
+				}
 				continue
 			}
 			if argument.missing {
