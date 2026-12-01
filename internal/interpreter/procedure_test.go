@@ -1220,14 +1220,28 @@ func TestParenthesizedByRefArgumentForcesValueCopy(t *testing.T) {
 			{Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
 		}, nil, "value = value + 1"),
 	}}
-	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
-	if err := ctx.DeclareVariable("number", runtime.Long(10)); err != nil { t.Fatal(err) }
-	if err := ctx.Execute(parseStatementsForContext("Increment (number)")); err != nil { t.Fatalf("forced ByVal call: %v", err) }
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("number", runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Increment (number)")); err != nil {
+		t.Fatalf("forced ByVal call: %v", err)
+	}
 	got, err := ctx.Evaluate(parseExpressionForContext("number"))
-	if err != nil { t.Fatal(err) }
-	if n, _ := got.Int64(); n != 10 { t.Fatalf("caller value after parenthesized call = %v, want 10", got) }
-	if err := ctx.Execute(parseStatementsForContext("Increment number")); err != nil { t.Fatalf("ordinary ByRef call: %v", err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := got.Int64(); n != 10 {
+		t.Fatalf("caller value after parenthesized call = %v, want 10", got)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Increment number")); err != nil {
+		t.Fatalf("ordinary ByRef call: %v", err)
+	}
 	got, err = ctx.Evaluate(parseExpressionForContext("number"))
 	if err != nil { t.Fatal(err) }
-	if n, _ := got.Int64(); n != 11 { t.Fatalf("caller value after ordinary ByRef call = %v, want 11", got) }
+	if n, _ := got.Int64(); n != 11 {
+		t.Fatalf("caller value after ordinary ByRef call = %v, want 11", got)
+	}
 }
