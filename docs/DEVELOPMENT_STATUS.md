@@ -1708,3 +1708,13 @@
 - [x] 新增 Binary 二维 Integer 数组与 Random 二维 Long 数组往返测试，覆盖非零/负下界、元素位置、记录长度及写后清零再读回。
 - **兼容性边界：** 这是 GoVBA 当前文件 codec 的受限数组表示，不等同于 VBA/Office 对 UDT、Variant、SAFEARRAY 或动态数组描述符的完整原生文件布局。仍拒绝未分配/空数组、异构 Variant 数组、String 数组、UDT/对象数组。
 - **验证：** 初次 CI 仅因测试文件多余空行未通过 gofmt；已在提交 `c22c8ca7be3b20551253c8368249209ededf2053` 修正。该提交对应 GitHub Actions run `46594772961`，Go 1.23 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。未声称本地运行测试。
+
+
+### P6-12 — Binary / Random 变长字符串 Get/Put 子集（2026-12-01）
+
+- [x] `Put #` 对 String 标量按文件模式选择编码：Binary 不写长度前缀；Random 写入 2 字节 little-endian 长度描述符，再写入字符串数据。
+- [x] `Get #` 对 Binary String 使用目标变量当前字符串长度确定读取字节数；Random String 从记录开头读取长度描述符并恢复实际长度。
+- [x] 新增 Binary / Random 源码级往返测试，验证 Random 描述符字节、记录长度、数据恢复；新增非 ASCII 和超长字符串拒绝测试。
+- **兼容性边界：** 当前只接受 ASCII 子集（在 Windows ANSI 代码页之间字节表示一致）；非 ASCII 字符需要明确的宿主 Windows ANSI code page 配置，当前不猜测系统代码页。长度大于 65534 的字符串及扩展长度描述符暂不支持。固定长度 String、UDT 字段 String、Variant String 尚未接入。
+- **规范依据：** Microsoft VBA Put/Get 文档及 [MS-VBAL] Put Statement 类型布局说明。Binary/Random 的前缀差异按规范区分。
+- **验证：** 代码和测试已提交；本轮 GitHub Actions 结果待确认。
