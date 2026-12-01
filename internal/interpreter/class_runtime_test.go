@@ -188,3 +188,91 @@ func TestClassPropertyGetOnlyDoesNotMaskMissingMember(t *testing.T) {
 		t.Fatalf("missing member error number = %d, want existing unknown-member mapping 35", vbaErr.Number)
 	}
 }
+
+func TestImplementsInterfaceTypeAssignmentAndSignatureValidation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	contract := &ast.Module{
+		Name: "IReader",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Read",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Parameters: []*ast.Parameter{{Name: "offset", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "MemoryReader",
+		Kind: ast.ClassModule,
+		Implements: []string{"IReader"},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IReader_Read",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Parameters: []*ast.Parameter{{Name: "position", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatalf("register valid implementation: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "Unrelated", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim reader As IReader")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set reader = New MemoryReader")); err != nil {
+		t.Fatalf("assign implementing object to interface variable: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set reader = New Unrelated")); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("assign unrelated object = %v, want ErrObjectTypeMismatch", err)
+	}
+}
+
+func TestImplementsRejectsMissingOrIncompatibleMembers(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	contract := &ast.Module{
+		Name: "IWriter",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Write",
+				Parameters: []*ast.Parameter{{Name: "text", Type: &ast.TypeReference{Name: "String"}, Passing: ast.ByVal}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	missing := &ast.Module{Name: "MissingWriter", Kind: ast.ClassModule, Implements: []string{"IWriter"}}
+	if err := ctx.RegisterClassModule(missing); !errors.Is(err, ErrInvalidInterfaceImplementation) {
+		t.Fatalf("missing member error = %v, want ErrInvalidInterfaceImplementation", err)
+	}
+	wrongSignature := &ast.Module{
+		Name: "WrongWriter",
+		Kind: ast.ClassModule,
+		Implements: []string{"IWriter"},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "_IWriter_Write",
+				Parameters: []*ast.Parameter{{Name: "text", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(wrongSignature); !errors.Is(err, ErrInvalidInterfaceImplementation) {
+		t.Fatalf("signature mismatch error = %v, want ErrInvalidInterfaceImplementation", err)
+	}
+}
+
+func TestImplementsRequiresRegisteredInterfaceContract(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "NeedsContract", Kind: ast.ClassModule, Implements: []string{"INotLoaded"}}
+	if err := ctx.RegisterClassModule(module); !errors.Is(err, ErrInvalidInterfaceImplementation) {
+		t.Fatalf("missing contract error = %v, want ErrInvalidInterfaceImplementation", err)
+	}
+}
