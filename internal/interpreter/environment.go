@@ -98,14 +98,17 @@ func validateObjectType(value runtime.Variant, expected string) error {
 		return err
 	}
 	typed, ok := object.(runtime.ObjectTypeProvider)
-	if !ok || !strings.EqualFold(typed.VBATypeName(), expected) {
-		actual := "untyped host object"
-		if ok {
-			actual = typed.VBATypeName()
-		}
-		return fmt.Errorf("%w: expected %s, got %s", ErrObjectTypeMismatch, expected, actual)
+	if ok && strings.EqualFold(typed.VBATypeName(), expected) {
+		return nil
 	}
-	return nil
+	if interfaces, supported := object.(runtime.ObjectInterfaceProvider); supported && interfaces.ImplementsVBAType(expected) {
+		return nil
+	}
+	actual := "untyped host object"
+	if ok {
+		actual = typed.VBATypeName()
+	}
+	return fmt.Errorf("%w: expected %s, got %s", ErrObjectTypeMismatch, expected, actual)
 }
 
 func NewEnvironment() *Environment {
