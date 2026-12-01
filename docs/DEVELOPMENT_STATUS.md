@@ -1999,3 +1999,12 @@
 - **最终代码提交：** `bba909864e5856b9f66bada63b4ed36863de083c`。
 - **CI：** Run `46635095704`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **剩余边界：** 嵌套 UDT 动态数组字段、整体数组参数传递、多维 Preserve 完整边界及 Windows Office VBA 差分仍未完成。
+
+### P3-12 / P6-15 回归扩展 — 嵌套 UDT 动态数组字段（2026-12-01）
+
+- [x] 新增端到端回归：`Invoice.Item.Values` 多层 UDT 字段链上的动态数组初始未分配状态。
+- [x] 覆盖嵌套字段链上的 `ReDim`、元素写入、`ReDim Preserve`、原 lower bound 保留、`LBound/UBound`、`Erase` 和重新分配。
+- [x] 测试通过源码 Parser 与 Interpreter 执行真实 VBA 语句，而非仅调用 Runtime 数组 API。
+- **代码提交：** `22c0c91f7024901e0758c8f3699ea78f81349103`。
+- **CI：** 提交后 GitHub Actions 状态待确认；未取得运行结果前不标记为 CI 通过。
+- **边界：** 本测试验证嵌套 UDT 字段的动态数组生命周期，不覆盖嵌套多维 Preserve、UDT 数组整体 ByRef、Binary/Random 文件布局差分或 Office VBA 兼容性。
