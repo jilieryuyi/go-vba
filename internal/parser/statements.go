@@ -71,6 +71,9 @@ func (p *Parser) parseStatement() ast.Statement {
 	if strings.EqualFold(t.Lexeme, "close") {
 		return p.parseCloseFileStatement()
 	}
+	if strings.EqualFold(t.Lexeme, "print") && p.peekN(1).Kind == token.Hash {
+		return p.parsePrintFileStatement()
+	}
 	if t.Kind == token.Keyword {
 		switch strings.ToLower(t.Lexeme) {
 		case "dim", "static", "const":
@@ -213,6 +216,55 @@ func (p *Parser) parseCloseFileStatement() ast.Statement {
 	}
 	statement.Span = source.Span{Start: start.Span.Start, End: statement.FileNumbers[len(statement.FileNumbers)-1].GetSpan().End}
 	return statement
+}
+
+
+func (p *Parser) parsePrintFileStatement() ast.Statement {
+	start := p.advance()
+	p.advance() // #
+	number := p.parse(0)
+	if number == nil {
+		p.errorAt(p.peek(), diagPAR102, "expected file number after Print #")
+		return nil
+	}
+	if p.peek().Kind != token.Comma {
+		p.errorAt(p.peek(), diagPAR102, "expected comma after Print file number")
+		return nil
+	}
+	p.advance()
+	stmt := &ast.PrintFileStatement{FileNumber: number}
+	for p.peek().Kind != token.Newline && p.peek().Kind != token.Colon &&
+		p.peek().Kind != token.EOF && p.peek().Kind != token.Comment {
+		if p.peek().Kind == token.Comma || p.peek().Kind == token.Semicolon {
+			sep := p.advance()
+			stmt.Items = append(stmt.Items, &ast.PrintFileItem{Separator: sep.Kind, NodeBase: ast.NodeBase{Span: sep.Span}})
+			stmt.TrailingSeparator = sep.Kind
+			continue
+		}
+		expr := p.parse(0)
+		if expr == nil {
+			p.errorAt(p.peek(), diagPAR102, "expected expression in Print file output list")
+			return nil
+		}
+		item := &ast.PrintFileItem{Expression: expr, NodeBase: ast.NodeBase{Span: expr.GetSpan()}}
+		if p.peek().Kind == token.Comma || p.peek().Kind == token.Semicolon {
+			sep := p.advance()
+			item.Separator = sep.Kind
+			stmt.TrailingSeparator = sep.Kind
+		} else {
+			stmt.TrailingSeparator = token.Illegal
+		}
+		stmt.Items = append(stmt.Items, item)
+		if item.Separator == token.Illegal {
+			break
+		}
+	}
+	end := number.GetSpan().End
+	if len(stmt.Items) > 0 {
+		end = stmt.Items[len(stmt.Items)-1].GetSpan().End
+	}
+	stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
+	return stmt
 }
 
 func (p *Parser) parseLocalDeclarationStatement() ast.Statement {
