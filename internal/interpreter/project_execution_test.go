@@ -490,3 +490,42 @@ func TestSourceLevelProjectQualifiedRuntimeErrorUnwindsAndAllowsNextCall(t *test
 	}
 }
 
+func TestSourceLevelProjectQualifiedCallsReuseNamedOptionalAndParamArrayBinding(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	named := procedure("Named", ast.FunctionProcedure, []*ast.Parameter{
+		{Name: "left", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+		{Name: "right", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+	}, &ast.TypeReference{Name: "Long"}, "Named = left * 10 + right")
+	probe := procedure("Probe", ast.FunctionProcedure, []*ast.Parameter{
+		{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+		{Name: "optional", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		{Name: "rest", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+	}, &ast.TypeReference{Name: "Long"}, "If IsMissing(optional) Then\nProbe = first + rest(0) + rest(1)\nElse\nProbe = 0\nEnd If")
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{named, probe}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+
+	namedResult, err := caller.Evaluate(parseExpressionForContext("Lib.Api.Named(right:=4, left:=3)"))
+	if err != nil {
+		t.Fatalf("cross-project named argument call: %v", err)
+	}
+	if got, _ := namedResult.Int64(); got != 34 {
+		t.Fatalf("named argument result = %d, want 34", got)
+	}
+
+	paramArrayResult, err := caller.Evaluate(parseExpressionForContext("Lib.Api.Probe(10, , 2, 3)"))
+	if err != nil {
+		t.Fatalf("cross-project Optional Missing + ParamArray call: %v", err)
+	}
+	if got, _ := paramArrayResult.Int64(); got != 15 {
+		t.Fatalf("Optional Missing + ParamArray result = %d, want 15", got)
+	}
+	if got := caller.projectExecution.depth(); got != 0 {
+		t.Fatalf("shared call depth after argument binding = %d, want 0", got)
+	}
+}
+
