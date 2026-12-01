@@ -179,7 +179,10 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 	end := number.GetSpan().End
 	return &ast.OpenFileStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
-		Path: path, Mode: mode, Access: access, FileNumber: number,
+		Path:     path,
+		Mode:     mode,
+		Access:   access,
+		FileNumber: number,
 	}
 }
 
