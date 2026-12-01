@@ -185,7 +185,7 @@ func hostMemberCell(object runtime.Object, name string) (*variable, error) {
 	}
 	declaredUDTType := c.declaredUDTType(declaredType)
 	return &variable{
-		name: name,
+		name:            name,
 		declaredUDTType: declaredUDTType,
 		readValue: func() (runtime.Variant, error) {
 			return reader.ReadMember(name)
