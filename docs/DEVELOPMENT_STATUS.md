@@ -2337,3 +2337,15 @@
 - 字段类型解析在检查声明项目 Public export surface 后，会继续检查声明模块的本地类型解析；若同名类型被 Private 本地 UDT 遮蔽，则明确拒绝，不会错误回退到某个 Project Reference 中的同名 Public UDT。
 - 新增 `TestImportReferencedUserTypeGraphDoesNotBindPrivateLocalTypeToReferenceExport`，覆盖拒绝和失败无残留。
 - 提交：3898748ff7c84f79fb449d70a73980a580a51027、bfbd01e826b7ed014184d60da059a3212e72a1fb。
+
+
+### 2026-12-01 — P3-19 Project 级公共过程执行桥接
+
+- 新增 `ProjectProcedureArgument`、`VariableReference`、`ReferenceVariable`、`ReferenceModuleVariable` 与 `EvaluationContext.InvokePublicProcedure`。
+- 目标过程在目标 EvaluationContext 内执行：目标模块的变量环境、Option 设置、模块 Static 存储、UDT 声明作用域和返回值校验均由目标上下文负责；没有复制过程 AST 到调用方。
+- ByRef 参数可持有调用方 Environment 的变量单元引用，过程内赋值写回原单元；ByVal 参数使用现有调用绑定与 Variant.Clone/UDT identity 校验路径。
+- 测试覆盖：目标项目模块状态持续且不污染调用方同名变量；跨上下文 Long ByRef 写回；导入同一 Public UDT identity 后，跨项目 ByVal Function Echo 保留目标声明项目/模块/类型身份；Private 过程与缺少 ByRef 引用的调用被拒绝。
+- **代码提交：** 最终实现/测试提交 `801c4b937ef8d3f218429548662f4509d12e67f5`；前序提交及修复列表见 DEVELOPMENT_PLAN.md 的 P3-19 桥接条目。
+- **CI：** Run `46673619710`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **边界：** 当前是显式 Host/Loader API；尚未将项目引用 alias 和 `ProjectName.ModuleName.ProcedureName` 源码语法接入 Interpreter 自动路由。跨项目调用深度/错误栈尚未共享，Option Private Module 的外部可见性与 Windows Office 差分仍待验证。
+- **进度：** DEVELOPMENT_PLAN 新增 3 项，其中 1 项完成；当前复选框统计更新为 256/412（62.1%）。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。
