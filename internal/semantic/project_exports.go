@@ -14,7 +14,8 @@ var ErrNilProjectScopes = errors.New("project scopes are nil")
 // It is deliberately separate from local scopes: Option Private Module changes
 // cross-project visibility without changing visibility inside the owning project.
 type ProjectExportView struct {
-	ProjectName string
+	ProjectName     string
+	ProjectIdentity string
 	Modules     map[string]bool
 	Symbols     map[string][]*Symbol
 }
@@ -33,6 +34,7 @@ func BuildProjectExportView(model *project.Project, scopes *ProjectScopes) (*Pro
 
 	view := &ProjectExportView{
 		ProjectName: model.Name,
+		ProjectIdentity: model.Identity(),
 		Modules:     make(map[string]bool),
 		Symbols:     make(map[string][]*Symbol),
 	}
