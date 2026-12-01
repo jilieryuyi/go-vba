@@ -652,4 +652,16 @@
 - [x] ByVal UDT 参数在绑定时检查类型；ByRef UDT 参数检查调用方存储单元声明类型。
 - [x] Function UDT 返回变量在过程内部赋值时检查返回类型。
 - [x] 增加错误类型和同类型正向回归，并通过 Go 1.23 的 gofmt、go test ./...、go vet ./...（Run 46621284655）。
-- [ ] 后续扩展 Property Get、跨模块可见性、数组元素和 Office VBA 差分验证。
+- [ ] 后续扩展跨模块可见性、数组元素和 Office VBA 差分验证；Class Module Property Get 的 UDT 返回类型已在 P3-10 覆盖。
+
+
+### P3-10 — Class Module UDT 字段与 Property Get 返回链（2026-12-01）
+
+- [x] Class Module 实例化 UDT 字段时保留声明类型名，字段赋值复用变量单元的 UDT 类型校验，拒绝不同 UDT 类型。
+- [x] Property Get 返回 UDT 时保留 ReturnType 声明约束，错误类型赋值在 getter 内被拒绝。
+- [x] 增加端到端测试覆盖：同类型 class field 赋值、异类型 field 赋值拒绝、UDT Property Get 正常读取及错误返回拒绝。
+- [ ] 扩展 Class Module UDT 字段的 ByRef / Property Let / Property Set、跨模块可见性和 Office VBA 差分矩阵。
+- **实现提交：** `9b52818192b80cd22669a9ff9187a7e69080f1df`。
+- **测试提交：** `1a56977825e92c25a0158b18a84f509f208680b9`（格式及测试作用域修复后为 `277e1f860000b8b37fad6d36c5c20b81154b216e`）。
+- **CI 验收：** Run `46622182736`，Go 1.23 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界：** 本轮覆盖 Class Module 内的 UDT 字段与 Property Get 返回值，不代表 UDT 在不同 VBProject / 引用库间的类型身份已实现，也不替代 Office VBA 差分验证。
