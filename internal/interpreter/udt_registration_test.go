@@ -432,7 +432,6 @@ func TestRegisterModuleValidatesForwardDeclaredNestedUDTGraph(t *testing.T) {
 		t.Fatal("Payload declaration was not committed")
 	}
 }
-
 func TestRegisterModulesIsolatesSameNamedPrivateUDTs(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	first := &ast.Module{Name: "FirstTypes", Declarations: []ast.Declaration{
