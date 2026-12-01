@@ -470,7 +470,7 @@
 - [ ] 将 `Open ... Len =` 接入 AST/Parser/Executor，并将 Len 传给 Random record length primitive。
 - [ ] 将 `Get #`、`Put #`、`Seek #` 接入 AST/Parser/Executor，定义可支持的 VBA 类型序列化子集。
 - [ ] 明确 VBA 固定长度类型、String、Variant、UDT 的字段宽度、字节序、对齐与填充；与 Office VBA 参考环境差分验证。
-- [ ] 补齐 Random 模式 Loc/Seek/EOF 的记录编号语义与错误编号。
+- [x] 补齐 Random 模式 Loc/Seek 的记录编号语义；EOF 的 Random 模式语义与错误编号仍待实现。
 
 
 
@@ -481,4 +481,4 @@
 - [ ] 将 AST 接入执行器：Binary 模式按字节读取/写入；Random 模式按记录号读取/写入；Seek 语句设置当前文件位置。
 - [ ] 定义 VBA 数据类型与文件记录之间的序列化协议；不得直接序列化 Go struct 内存布局。
 - [ ] 覆盖错误编号、短读、未分配缓冲区、UDT 固定布局、字符串长度及记录边界测试。
-- **当前边界：** 本次只完成 AST 与 Parser，Get/Put/Seek 仍不能执行；执行器与 VBA 类型编码器是后续工作。
+- **当前边界：** AST/Parser 已覆盖 Get/Put/Seek；仅 Seek # 已接入执行器。Get/Put 尚不能执行，VBA 类型编码器仍待实现。
