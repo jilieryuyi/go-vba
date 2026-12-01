@@ -2102,3 +2102,14 @@
 - **代码提交：** `29df1ece50fdf5f9d785df6c4b28c5f52d094106`。
 - **CI 验收：** Run `46643664729`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。首次提交仅有 gofmt 对齐及尾部空行问题，已修正并以最终提交验收。
 - **剩余边界：** 需要在 Interpreter 级验证 ByVal Variant/UDT 参数携带对象字段时的成员调用和失败路径；仍需 Windows Office VBA 差分验证。
+
+### 2026-12-01 — P3-06 / P5-02 ByVal UDT 与嵌套 Host Object 身份验证
+
+- 新增解释器级端到端测试 `TestByValUDTClonesValueFieldsAndPreservesNestedObjectIdentity`。
+- 测试通过真实过程调用将含有 Long 字段和 Collection 对象字段的 UDT 作为 ByVal Variant 参数传入。
+- 过程内修改 UDT 标量字段，调用方原字段保持不变；过程内调用嵌套 Collection.Add，调用方观察到同一 Collection 的内容变化。
+- 该测试把 Runtime.Clone 的复制契约推进到 Interpreter 参数绑定、UDT 字段访问和宿主对象成员调用的完整路径。
+- **代码提交：** `44b055366aa7ac707f1d1784d8100dd247a3db6d`。
+- **CI：** Run `46644457959`；Go 1.23 的 gofmt、`go test ./...`、`go vet ./...` 已在日志中执行完成且未见错误，最终以 Run 完成状态为准。
+- **未覆盖：** ByVal 直接传递具名 UDT 参数与 ByVal Variant 承载 UDT 的声明差异、UDT 中数组与对象混合嵌套、多层过程转发、失败参数绑定原子性，以及 Windows Office VBA 差分仍待补充。
+- **进度：** 当前任务清单仍为 230/378，约 60.8%；本轮是 P3-06 的验证扩展，不将未完成的 ByVal/ByRef 总任务提前勾选。
