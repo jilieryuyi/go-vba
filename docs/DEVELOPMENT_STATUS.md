@@ -1423,4 +1423,7 @@
 - [x] 接口方法调用保留原始 AST 参数，按接口契约参数名映射实现成员参数名；支持命名参数、Optional/Missing、ParamArray 与 ByRef 左值绑定的既有过程绑定路径。
 - [x] 索引 Property Let/Set 走 AST 保真路径，保留命名索引参数与调用方 ByRef 单元；具体类型变量接收接口视图时解包回原始 Class Module 实例。
 - **验收：** commit 218515260ef6c3eb6481ed82e56504bd05b61a27 对应 GitHub Actions run 46552197076（Go 1.23），Check formatting、go test ./...、go vet ./... 全部通过。
-- **边界：** 接口默认成员的隐式调用/赋值、事件接口、接口变量作为 ByRef 参数的静态视图传递规则，以及宿主 COM/Type Library 接口视图仍待实现。
+- [x] 接口默认成员通过接口变量直接调用（如 `item(3)`），按接口契约中的 `VB_UserMemId = 0` 成员映射到实现类的私有成员。
+- [x] 接口默认索引属性赋值（如 `item(3) = value`）按接口契约分派到对应 Property Let/Set，并保留原始 AST 参数。
+- **验收：** commit c9ade051da5f91a9cf47cd82f3d6913c7e392a3b 对应 GitHub Actions run 46552901312（Go 1.23），Check formatting、go test ./...、go vet ./... 全部通过。
+- **边界：** 接口变量作为 ByRef 参数的静态视图传递规则、事件接口及宿主 COM/Type Library 接口视图仍待实现。
