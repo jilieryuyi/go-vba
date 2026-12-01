@@ -239,7 +239,7 @@ func (c *EvaluationContext) resolveUDTFieldParent(expression ast.Expression) (*v
 		if err != nil {
 			return nil, err
 		}
-		return udtFieldCell(parent, node.Name)
+		return c.udtFieldCell(parent, node.Name)
 	default:
 		return nil, ErrNotUDTFieldTarget
 	}
