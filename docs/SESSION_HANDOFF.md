@@ -99,3 +99,13 @@
 - 最终测试提交：`b5268f20bb410f1c47513ec3125ce52186d3b248`；CI Run `46652874735`（Go 1.23）gofmt、go test、go vet 全通过。
 - 当前进度：246/400（61.5%）。
 - 下一步必须完成 Interpreter 身份生成与传播。生成策略：Public UDT 使用声明模块身份，在各模块统一引用；Private UDT 使用所属模块身份。将身份贯穿变量、嵌套字段、数组元素、赋值、ByVal/ByRef 和 Function 返回；同名不同模块 Private UDT 必须拒绝互相赋值/传参。
+
+
+## 2026-12-01 — P3-18 Environment UDT 声明身份约束基础
+
+- 实现提交：`61bdabec9d8d66e291996743c72ef7b2c6368e21`。Environment 变量单元新增声明身份元数据；新增 `DeclareUserDefinedType`，声明时校验 UDT 名称和 identity，赋值时执行同一声明身份校验。
+- 测试提交：`8c9ff9911cc704f72170aea9b2543ddf1a4450e3`。新增环境层测试，覆盖同一声明赋值成功、同名异声明赋值失败、空身份 Host 值拒绝及空声明身份拒绝。
+- CI Run `46653782663` 目前为 `in_progress`；必须在后续会话确认最终状态。
+- 当前开发计划：246/401（61.3%）；本轮增加一个尚未完成的任务项，未提前勾选。
+- **尚未打通：** 模块声明身份生成；Public/Private UDT 身份归属；模块变量默认值/嵌套字段/数组元素身份传播；ByVal/ByRef 参数和 Function 返回值校验。
+- **下一步：** 在 `RegisterModule` 的 staging `moduleRuntime` 中构建声明身份表，确保 Public UDT 解析回指声明模块、Private UDT 使用本模块身份；随后将身份传入默认值/UDT layout 初始化及 lvalue 字段 schema，再把 identity 元数据接入模块变量声明和过程参数绑定。
