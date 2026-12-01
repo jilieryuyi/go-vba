@@ -68,6 +68,8 @@ func TestVBADatePartBuiltins(t *testing.T) {
 		{`DatePart("d", DateSerial(2024, 5, 1))`, 1},
 		{`DatePart("w", DateSerial(2024, 3, 3), 2)`, 7},
 		{`DatePart("ww", DateSerial(2024, 1, 1), 2, 2)`, 1},
+		{`DatePart("ww", DateSerial(2025, 1, 1), 2, 2)`, 1},
+		{`DatePart("ww", DateSerial(2025, 1, 1), 2, 3)`, 53},
 		{`DatePart("h", TimeSerial(13, 14, 15))`, 13},
 		{`DatePart("n", TimeSerial(13, 14, 15))`, 14},
 		{`DatePart("s", TimeSerial(13, 14, 15))`, 15},
