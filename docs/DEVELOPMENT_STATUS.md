@@ -1362,3 +1362,10 @@
 - 根据 Actions 输出修正 `class_advanced_runtime_test.go`、`class_runtime.go`、`class_typed_field_test.go` 的空行、注释缩进与结构体字段对齐；格式修正提交：`60c740c5`、`c6f60ad1`、`91be3747`、`dc39569c`、`a28859e3`、`5ad5253f`。
 - 多轮检查仍发现 `class_runtime.go` 注释后两行前置空格，已在 `5ad5253f` 最终修正；其对应 Actions run `46541241065` 在记录时仍为 queued，故尚未宣称 gofmt、go test 或 go vet 通过。
 - 处理原则：格式检查失败时不把后续测试标记为失败或通过；必须以最终修正提交的完整 CI 结果作为验收依据。
+
+
+### P5-02 对象身份集成回归 — CI 问题修复记录（2026-12-01）
+
+- GitHub Actions run `46541241065` 的 gofmt 已通过，但 `go test ./...` 揭示两项既有对象返回默认成员测试夹具问题：对象 Property Get 返回值使用 Let 而非 Set；另一个返回对象的类没有为 Item 属性声明 `VB_UserMemId = 0`，导致委派条件不成立。
+- 已修正对象返回 Property Get 测试为 `Set Child = New ChildItem`，并为索引 Let 回归中的 Item Property Get 补充默认成员属性元数据；相关提交 `0d209fa7`、`e156e616`，结构体格式修正 `995e7258`。
+- 最终修正提交 `995e7258f4c293844bf617d33a4a717d812f4b75` 对应 Actions run `46541621363` 在本记录时仍未完成；格式与全量测试结果待该 run 确认，未标记验收通过。
