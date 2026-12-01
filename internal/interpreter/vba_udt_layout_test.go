@@ -90,3 +90,58 @@ func TestVBAUDTLayoutRejectsMissingValuesAndShortRecords(t *testing.T) {
 		t.Fatal("expected short record error")
 	}
 }
+
+
+func TestVBAUDTLayoutFixedStringASCIIWithPadding(t *testing.T) {
+	layout, err := NewVBAUDTLayout("Person", []VBAUDTFieldLayout{
+		{Name: "Name", Kind: runtime.StringKind, Offset: 0, Size: 8, Encoding: "ASCII"},
+		{Name: "Age", Kind: runtime.IntegerKind, Offset: 8},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := layout.Encode(map[string]runtime.Variant{
+		"Name": runtime.String("Ada"),
+		"Age":  runtime.Integer(37),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(encoded[:8]), "Ada     "; got != want {
+		t.Fatalf("fixed string bytes = %q, want %q", got, want)
+	}
+	decoded, err := layout.Decode(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, err := decoded["Name"].Text()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name != "Ada" {
+		t.Fatalf("decoded Name = %q, want Ada", name)
+	}
+	age, err := decoded["Age"].Int64()
+	if err != nil || age != 37 {
+		t.Fatalf("decoded Age = %d, err=%v; want 37", age, err)
+	}
+}
+
+func TestVBAUDTLayoutFixedStringRejectsUnspecifiedEncodingAndOverflow(t *testing.T) {
+	if _, err := NewVBAUDTLayout("Bad", []VBAUDTFieldLayout{
+		{Name: "Text", Kind: runtime.StringKind, Offset: 0, Size: 4},
+	}); err == nil {
+		t.Fatal("expected missing encoding to be rejected")
+	}
+	layout, err := NewVBAUDTLayout("Fixed", []VBAUDTFieldLayout{
+		{Name: "Text", Kind: runtime.StringKind, Offset: 0, Size: 3, Encoding: "ASCII"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"long", "中"} {
+		if _, err := layout.Encode(map[string]runtime.Variant{"Text": runtime.String(value)}); err == nil {
+			t.Errorf("expected %q to be rejected", value)
+		}
+	}
+}
