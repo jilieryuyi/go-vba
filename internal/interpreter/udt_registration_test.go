@@ -286,6 +286,11 @@ func TestUDTArrayFieldElementCanBePassedByRef(t *testing.T) {
 	if err := ctx.ExecuteModule("UDTArrayByRef", parseStatementsForContext("grid.Values(2) = 40: IncrementValue grid.Values(2)")); err != nil {
 		t.Fatalf("pass UDT array element ByRef: %v", err)
 	}
+	ctx.procedures[normalizeIdentifier("IncrementText")] = procedure("IncrementText", ast.SubProcedure,
+		[]*ast.Parameter{{Name: "item", Passing: ast.ByRef, Type: udtType("String")}}, nil, `item = item & "x"`)
+	if _, err := ctx.Evaluate(parseExpressionForContext("IncrementText(grid.Values(2))")); err == nil {
+		t.Fatal("expected ByRef String parameter to reject Long array element")
+	}
 	grid, err := ctx.modules["udtarraybyref"].variables.Get("grid")
 	if err != nil {
 		t.Fatal(err)
