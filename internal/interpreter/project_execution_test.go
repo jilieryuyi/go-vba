@@ -1447,3 +1447,91 @@ func TestSourceLevelCrossProjectStringArrayByRefTypeAndBoundsMatrix(t *testing.T
 		t.Fatalf("ByVal String() parameter error = %v, want ErrUnsupportedArgument", err)
 	}
 }
+
+
+func TestSourceLevelCrossProjectByRefUDTArrayRejectsSameNamedForeignDeclaration(t *testing.T) {
+	library, err := project.New("SameNameLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{SAME-NAME-LIBRARY}"
+	libraryTypes := &ast.Module{Name: "Types", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+	}}
+	if _, err := library.AddModule(libraryTypes, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.SetProjectIdentity(library.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(libraryTypes); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{{
+			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
+		}}, nil, "Calls = Calls + 1\nitems(0).Count = 999"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("SameNameConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{SAME-NAME-CONSUMER}"
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	callerTypes := &ast.Module{Name: "Types", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+	}}
+	if err := caller.RegisterModule(callerTypes); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "items", Type: &ast.TypeReference{Name: "Record"}, IsArray: true,
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"ReDim items(0 To 1)\nitems(0).Count = 7\nCall Lib.Api.Mutate(items)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("same-named foreign UDT array binding error = %v, want ErrUDTTypeMismatch", err)
+	}
+	calls, err := target.modules["api"].variables.Get("Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 0 {
+		t.Fatalf("callee Calls = %d, want 0 because declaration identity mismatch must fail before entry", got)
+	}
+	items, err := caller.modules["client"].variables.Get("items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := items.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := record.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := count.Int64(); got != 7 {
+		t.Fatalf("caller Record.Count = %d, want 7 after rejected binding", got)
+	}
+}
