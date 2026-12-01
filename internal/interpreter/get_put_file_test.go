@@ -521,7 +521,6 @@ Close #22`)
 	}
 }
 
-
 func TestBinaryGetPutExplicitUDTLayoutFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["record.bin"] = &memoryVBAStream{}
