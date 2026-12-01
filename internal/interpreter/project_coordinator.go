@@ -12,12 +12,22 @@ type ProjectExecutionCoordinator struct {
 	mu         sync.Mutex
 	depthValue int
 	frames     []runtime.ErrorFrame
+	frozen     bool
 }
 
 // NewProjectExecutionCoordinator creates an isolated coordinator for one
 // connected set of VBA projects.
 func NewProjectExecutionCoordinator() *ProjectExecutionCoordinator {
 	return &ProjectExecutionCoordinator{}
+}
+
+func (s *ProjectExecutionCoordinator) isFrozen() bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.frozen
 }
 
 func (s *ProjectExecutionCoordinator) depth() int {
@@ -35,6 +45,9 @@ func (s *ProjectExecutionCoordinator) enter(frame runtime.ErrorFrame) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// The first procedure frame seals the project-reference graph. The graph
+	// must remain stable for the lifetime of every execution and error frame.
+	s.frozen = true
 	if s.depthValue >= maxProcedureCallDepth {
 		return ErrProcedureDepth
 	}
@@ -82,10 +95,10 @@ func (c *EvaluationContext) useProjectExecutionCoordinator(coordinator *ProjectE
 		return nil
 	}
 	visited[c] = true
-	if c.callDepth != 0 || c.executeDepth != 0 || coordinator.depth() != 0 {
+	if c.callDepth != 0 || c.executeDepth != 0 || coordinator.depth() != 0 || coordinator.isFrozen() {
 		return ErrResetDuringExecution
 	}
-	if c.projectExecution != nil && c.projectExecution.depth() != 0 {
+	if c.projectExecution != nil && (c.projectExecution.depth() != 0 || c.projectExecution.isFrozen()) {
 		return ErrResetDuringExecution
 	}
 	c.projectExecution = coordinator
