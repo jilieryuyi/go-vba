@@ -23,9 +23,11 @@ const (
 // ResolvedType is a stable semantic description of a VBA type reference.
 // It deliberately contains no Office/runtime object implementation.
 type ResolvedType struct {
-	Name   string
-	Kind   TypeKind
-	Symbol *Symbol
+	Name            string
+	Kind            TypeKind
+	Symbol          *Symbol
+	ProjectIdentity string
+	ModuleName      string
 }
 
 var (
@@ -146,5 +148,5 @@ func resolvedDeclaredType(name string, symbols []*Symbol) (ResolvedType, error) 
 	case ClassSymbol:
 		kind = ClassInstanceType
 	}
-	return ResolvedType{Name: selected.Name, Kind: kind, Symbol: selected}, nil
+	return ResolvedType{Name: selected.Name, Kind: kind, Symbol: selected, ProjectIdentity: selected.ProjectIdentity, ModuleName: selected.ModuleName}, nil
 }
