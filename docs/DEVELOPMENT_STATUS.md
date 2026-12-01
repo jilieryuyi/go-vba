@@ -1739,5 +1739,7 @@
 当前边界：
 - Variant 接线仅支持简单变量标识符，不对函数调用、成员表达式或任意表达式猜测声明类型。
 - Binary Variant String 的读取要求目标当前值已是 String 且长度与文件数据相符；Random Variant String 由文件长度描述符恢复长度。
-- Decimal、Error 的 VarType descriptor 已登记，但其 payload codec 尚未实现；LongPtr、Byte、Object、UDT、数组等仍需按规范逐项处理或明确拒绝。
+- Decimal 与 Error 的 Variant payload 已实现：Error 按 4-byte HRESULT 写入/读取；Decimal 按 16-byte MS-OAUT DECIMAL 结构（reserved、scale、sign、Hi32、Lo64）写入/读取，并校验 scale/sign/96-bit coefficient。测试覆盖负 HRESULT 位模式、12.345 Decimal、Random Get/Put 往返和非法 Decimal 结构。
+- Go 1.23 CI run 46599080529（commit 49d15365）通过 gofmt、go test ./...、go vet ./...。
+- Byte 当前没有在 MS-VBAL Variant descriptor 表中定义独立描述符，不能按运行时 ByteKind 擅自添加；LongPtr、Object、UDT、数组仍需按声明类型和规范布局逐项处理或明确拒绝。
 - 非 ASCII 字符串仍受当前 ASCII-only ANSI policy 限制。
