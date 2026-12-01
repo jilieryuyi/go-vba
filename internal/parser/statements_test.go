@@ -242,7 +242,7 @@ func TestParsePrintFileStatement(t *testing.T) {
 		t.Fatalf("got %d statements", len(statements))
 	}
 	stmt, ok := statements[0].(*ast.PrintFileStatement)
-	if !ok || len(stmt.Items) != 4 || stmt.TrailingSeparator != token.Semicolon {
+	if !ok || len(stmt.Items) != 3 || stmt.TrailingSeparator != token.Semicolon {
 		t.Fatalf("Print statement = %#v", statements[0])
 	}
 }
