@@ -282,14 +282,14 @@
 - 回归覆盖目标模块变量状态隔离、标量 ByRef 写回、Public UDT ByVal + Function 返回的 identity 保留、Private 过程拒绝和非法 ByRef 参数拒绝。
 
 ### 最终验收
-- 最终代码/测试 HEAD：`801c4b937ef8d3f218429548662f4509d12e67f5`
-- CI Run `46673619710`：Check formatting、`go test ./...`、`go vet ./...` 全部 success。
-- 计划复选框进度：259/416（62.3%）。这是新增一条已完成桥接里程碑及两项后续待办后的登记任务完成率，不是 VBA/Office 兼容率。
+- 核心桥接提交：`801c4b937ef8d3f218429548662f4509d12e67f5`；Option Private 补充最终代码提交：`00fbb2489f62183d2dd45f6d4fb8f9b014d7a885`
+- CI Run `46673619710` 与 Option Private 补充 Run `46674351048`：Check formatting、`go test ./...`、`go vet ./...` 全部 success。
+- 计划复选框进度：259/416（62.3%）。这是新增 7 项（4 项完成、3 项待办）后的登记任务完成率，不是 VBA/Office 兼容率。
 
 ### 明确边界
 - 已有能力是 Host/Loader 显式调用 API，不是源码级 `ProjectName.ModuleName.ProcedureName` 自动解析与路由。
 - 尚未统一多个 EvaluationContext 之间的调用深度、调用栈和错误帧。
-- `Option Private Module` 外部可见性必须在 API 路由中拒绝；Windows Office VBA 差分未做。
+- `Option Private Module` 外部可见性已在 API 路由中拒绝并通过测试；Windows Office VBA 差分未做。
 - 不要把当前桥接 API 描述为完整跨项目 VBA 执行链已完成。
 
 ### 下一轮优先级
