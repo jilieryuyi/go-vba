@@ -329,6 +329,13 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 			} else if err := targetEnvironment.Declare(item.Name, initial, false); err != nil {
 				return err
 			}
+			if objectType := c.declaredObjectType(item.Type); objectType != "" {
+				cell, err := targetEnvironment.findVariable(item.Name)
+				if err != nil {
+					return err
+				}
+				cell.declaredObjectType = objectType
+			}
 		}
 		return nil
 	case *ast.ConstantDeclaration:
@@ -367,8 +374,9 @@ func (c *EvaluationContext) declareAsNew(environment *Environment, declaration *
 	}
 	stored := runtime.Nothing()
 	cell := &variable{
-		name:  declaration.Name,
-		value: stored,
+		name:               declaration.Name,
+		value:              stored,
+		declaredObjectType: declaration.Type.Name,
 		readValue: func() (runtime.Variant, error) {
 			if stored.Kind() == runtime.NothingKind {
 				created, err := c.newClassInstance(declaration.Type.Name)
@@ -392,6 +400,23 @@ func (c *EvaluationContext) declareAsNew(environment *Environment, declaration *
 	}
 	environment.values[key] = cell
 	return nil
+}
+
+func (c *EvaluationContext) declaredObjectType(reference *ast.TypeReference) string {
+	if reference == nil || reference.IsVariant || reference.IsObject {
+		return ""
+	}
+	switch strings.ToLower(reference.Name) {
+	case "variant", "object", "boolean", "byte", "integer", "long", "longlong", "longptr", "single", "double", "currency", "date", "string", "decimal":
+		return ""
+	default:
+		if c != nil {
+			if _, exists := c.classes[normalizeIdentifier(reference.Name)]; exists {
+				return reference.Name
+			}
+		}
+	}
+	return ""
 }
 
 func variableDefault(reference *ast.TypeReference) (runtime.Variant, runtime.Kind, bool, error) {
