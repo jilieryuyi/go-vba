@@ -8,17 +8,17 @@ import (
 )
 
 var (
-	ErrDictionaryKeyExists = errors.New("Scripting.Dictionary key already exists")
-	ErrDictionaryKeyMissing = errors.New("Scripting.Dictionary key not found")
+	ErrDictionaryKeyExists   = errors.New("Scripting.Dictionary key already exists")
+	ErrDictionaryKeyMissing  = errors.New("Scripting.Dictionary key not found")
 	ErrDictionaryCompareMode = errors.New("Scripting.Dictionary CompareMode cannot be changed after adding data")
 )
 
 // Dictionary implements the host-independent core of Scripting.Dictionary.
 // Keys retain insertion order for Keys(), Items(), and For Each.
 type Dictionary struct {
-	mu sync.RWMutex
-	keys []Variant
-	values map[string]Variant
+	mu          sync.RWMutex
+	keys        []Variant
+	values      map[string]Variant
 	compareMode int32
 }
 
@@ -336,7 +336,7 @@ func (d *Dictionary) VBAForEach() (Enumerator, error) {
 }
 
 type dictionaryEnumerator struct {
-	keys []Variant
+	keys  []Variant
 	index int
 }
 
