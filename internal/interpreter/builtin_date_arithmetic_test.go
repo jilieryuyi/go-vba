@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
