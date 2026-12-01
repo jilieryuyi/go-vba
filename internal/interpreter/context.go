@@ -1928,7 +1928,37 @@ func (c *EvaluationContext) executeOpenFile(statement *ast.OpenFileStatement) er
 	if err != nil {
 		return err
 	}
-	return c.OpenFileNumber(number, path, VBAFileMode(statement.Mode), VBAFileAccess(statement.Access))
+	var recordLength int64
+	if statement.RecordLength != nil {
+		if statement.Mode != ast.VBAFileRandom {
+			return fmt.Errorf("Open Len: record length is only supported for Random mode")
+		}
+		value, err := c.Evaluate(statement.RecordLength)
+		if err != nil {
+			return err
+		}
+		converted, err := runtime.CLng(value)
+		if err != nil {
+			return fmt.Errorf("Open Len: %w", err)
+		}
+		recordLength, err = converted.Int64()
+		if err != nil {
+			return err
+		}
+		if recordLength < 1 || recordLength > 2147483647 {
+			return fmt.Errorf("Open Len: record length must be in the range 1..2147483647")
+		}
+	}
+	if err := c.OpenFileNumber(number, path, VBAFileMode(statement.Mode), VBAFileAccess(statement.Access)); err != nil {
+		return err
+	}
+	if statement.RecordLength != nil {
+		if err := c.SetRandomRecordLength(number, int(recordLength)); err != nil {
+			_ = c.CloseFileNumber(number)
+			return err
+		}
+	}
+	return nil
 }
 
 func (c *EvaluationContext) executeCloseFile(statement *ast.CloseFileStatement) error {
