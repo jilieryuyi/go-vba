@@ -289,6 +289,13 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 			}
 			storage.declaredObjectType = objectType
 		}
+		if udtType := c.declaredUDTType(field.Type); udtType != "" {
+			storage, storageErr := instance.fields.findVariable(field.Name)
+			if storageErr != nil {
+				return runtime.Variant{}, storageErr
+			}
+			storage.declaredUDTType = udtType
+		}
 		if definition.withEventsFields[normalizeIdentifier(field.Name)] {
 			storage, storageErr := instance.fields.findVariable(field.Name)
 			if storageErr != nil {
