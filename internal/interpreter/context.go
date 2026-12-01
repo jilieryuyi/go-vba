@@ -791,7 +791,7 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 	// Build declarations in an isolated environment first. The module and
 	// procedure registries remain unchanged if validation fails.
 	previousVariables, previousOptions, previousTypes := c.Variables, c.Options, c.userTypes
-	c.Variables, c.Options, c.userTypes = moduleVariables, moduleOptions, stagedTypes
+	c.Variables, c.Options, c.userTypes = moduleVariables, moduleOptions, moduleTypes
 	declarationErr := func() error {
 		for _, declaration := range module.Declarations {
 			if _, ok := declaration.(*ast.VariableDeclaration); !ok {
