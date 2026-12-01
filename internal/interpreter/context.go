@@ -1549,8 +1549,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				}
 				if udtType != "" {
 					cell.declaredUDTType = udtType
-					if identity, identityErr := value.UserDefinedTypeIdentity(); identityErr == nil && identity != "" {
-						cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
+					cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
+					if identity, identityErr := value.UserDefinedTypeIdentity(); identityErr == nil && identity == "" {
+						cell.allowIdentitylessUDT = c.acceptsIdentitylessHostUDT(udtType, cell.declaredUDTIdentity)
 					}
 				}
 				continue
@@ -1678,8 +1679,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				return runtime.Variant{}, err
 			}
 			cell.declaredUDTType = udtType
-			if identity, identityErr := value.UserDefinedTypeIdentity(); identityErr == nil && identity != "" {
-				cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
+			cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
+			if identity, identityErr := value.UserDefinedTypeIdentity(); identityErr == nil && identity == "" {
+				cell.allowIdentitylessUDT = c.acceptsIdentitylessHostUDT(udtType, cell.declaredUDTIdentity)
 			}
 		}
 	}
