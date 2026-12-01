@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P4 — 过程、控制流与错误处理（进行中）；P5 类对象语义已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：245/395 项完成，约 62.0%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始|
+| 总体完成度 | 按当前开发计划显式复选框统计：246/401 项完成，约 61.3%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -2230,3 +2230,14 @@
 - Go 1.23 CI Run `46652874735` 全部通过：gofmt、`go test ./...`、`go vet ./...`。
 - 本阶段只完成身份的 Runtime 承载，不代表 Interpreter 已按模块声明生成/校验身份；下一步将身份传播到变量、UDT 嵌套字段、数组、ByVal/ByRef 和 Function 返回。
 - 当前计划复选框统计：246/400（61.5%），仅代表登记任务交付率。
+
+
+### 2026-12-01 — P3-18 UDT 声明身份向 Environment 存储层推进
+
+- 新增 `Environment.DeclareUserDefinedType(name, initial, typeName, identity, constant)`，要求初始 Variant 同时匹配 UDT 名称和非空声明身份。
+- 变量单元增加 `declaredUDTIdentity`；已绑定声明身份的变量在后续 Let 赋值时检查 Variant 身份。相同类型名但不同模块身份、以及无身份的 Host 注入 UDT 值均被拒绝。
+- 新增 `environment_udt_identity_test.go`，覆盖同声明赋值、同名跨模块拒绝、身份丢失拒绝和空声明身份拒绝。
+- **提交：** 实现 `61bdabec9d8d66e291996743c72ef7b2c6368e21`；测试 `8c9ff9911cc704f72170aea9b2543ddf1a4450e3`。
+- **CI：** Run `46653782663` 已启动，当前 in_progress；尚未取得 gofmt、`go test ./...`、`go vet ./...` 最终结果，不能视为验收通过。
+- **范围边界：** 这是 Environment 层身份约束接口和存储元数据的首步，模块注册/变量默认值尚未生成身份；UDT 嵌套字段、数组元素、ByVal/ByRef 和 Function 返回链仍未接通，因此 P3-18 尚未完成。
+- **计划统计：** 本轮新增一项未完成任务后为 246/401（约 61.3%），只表示登记任务交付率。
