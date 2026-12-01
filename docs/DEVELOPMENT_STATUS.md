@@ -1717,4 +1717,4 @@
 - [x] 新增 Binary / Random 源码级往返测试，验证 Random 描述符字节、记录长度、数据恢复；新增非 ASCII 和超长字符串拒绝测试。
 - **兼容性边界：** 当前只接受 ASCII 子集（在 Windows ANSI 代码页之间字节表示一致）；非 ASCII 字符需要明确的宿主 Windows ANSI code page 配置，当前不猜测系统代码页。长度大于 65534 的字符串及扩展长度描述符暂不支持。固定长度 String、UDT 字段 String、Variant String 尚未接入。
 - **规范依据：** Microsoft VBA Put/Get 文档及 [MS-VBAL] Put Statement 类型布局说明。Binary/Random 的前缀差异按规范区分。
-- **验证：** 代码和测试已提交；本轮 GitHub Actions 结果待确认。
+- **验证：** GitHub Actions run `46596672822`（提交 `647cc0cc`）成功：gofmt、`go test ./...`、`go vet ./...` 全部通过。
