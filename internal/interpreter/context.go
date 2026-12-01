@@ -1745,7 +1745,7 @@ func decodeWriteRecord(line string) ([]runtime.Variant, error) {
 				field = runtime.Boolean(false)
 			default:
 				if strings.HasPrefix(raw, "#") && strings.HasSuffix(raw, "#") && len(raw) > 2 {
-					date, err := runtime.CDate(runtime.String(raw[1:len(raw)-1]))
+					date, err := runtime.CDate(runtime.String(raw[1 : len(raw)-1]))
 					if err != nil {
 						return nil, fmt.Errorf("Input #: invalid date field %q: %w", raw, err)
 					}
