@@ -301,7 +301,16 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		}
 	}
 	declaredUDTType := c.declaredUDTType(declaredType)
-	declaredUDTIdentity := c.userTypeIdentity(declaredUDTType)
+	declaredUDTIdentity := ""
+	if declaredUDTType != "" {
+		fieldValue, fieldErr := current.Field(name)
+		if fieldErr != nil {
+			return nil, fieldErr
+		}
+		if identity, identityErr := fieldValue.UserDefinedTypeIdentity(); identityErr == nil && identity != "" {
+			declaredUDTIdentity = c.userTypeIdentity(declaredUDTType)
+		}
+	}
 	var arrayElementDefault runtime.Variant
 	if declaredArray {
 		fieldValue, fieldErr := current.Field(name)
@@ -371,8 +380,8 @@ func (c *EvaluationContext) convertUDTFieldValue(reference *ast.TypeReference, v
 			return runtime.Variant{}, fmt.Errorf("got UDT %s, want %s", actual, nested.Name)
 		}
 		expectedIdentity := c.userTypeIdentity(nested.Name)
-		actualIdentity, identityErr := value.UserDefinedTypeIdentity()
-		if identityErr != nil || expectedIdentity == "" || actualIdentity != expectedIdentity {
+		if !c.matchesUDTValueIdentity(value, nested.Name, expectedIdentity) {
+			actualIdentity, _ := value.UserDefinedTypeIdentity()
 			return runtime.Variant{}, fmt.Errorf("%w: field requires UDT declaration %s, got %s", ErrUDTTypeMismatch, expectedIdentity, actualIdentity)
 		}
 		return value.Clone(), nil
