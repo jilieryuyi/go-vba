@@ -915,3 +915,18 @@
 
 
 - 多项目 UDT 解析补充边界：声明模块中的 Private 本地 UDT 会遮蔽同名引用导出，不能错误回退绑定到外部同名 Public UDT；新增拒绝及失败原子性测试。提交：3898748ff7c84f79fb449d70a73980a580a51027、bfbd01e826b7ed014184d60da059a3212e72a1fb。
+
+
+#### P3-19 — Project 级公共过程执行桥接（2026-12-01）
+
+- [x] 新增显式 Host/Loader 调用 API：目标 Public Sub/Function 在目标 EvaluationContext 的模块变量、Option、Static 与 UDT 类型作用域中执行；不复制外部过程 AST。
+- [x] 新增跨 EvaluationContext 的变量引用句柄，支持 ByRef 对调用方变量单元写回；ByVal 复用现有参数复制与类型身份校验。
+- [x] 端到端测试覆盖目标项目模块状态隔离、跨上下文标量 ByRef、Public UDT ByVal + Function 返回身份保持，以及 Private 过程拒绝。
+- [ ] 将项目引用 alias 与源码级 `ProjectName.ModuleName.ProcedureName` 调用解析接入 Interpreter，自动路由到目标 EvaluationContext。
+- [ ] 统一跨项目调用深度、调用栈/错误帧与递归保护；验证 A->B->A 嵌套调用和异常恢复。
+- [ ] 在 Windows Office VBA 中差分验证 Public/Private、Option Private Module、ByRef UDT、ByVal UDT 和 Function 返回规则。
+
+代码提交：`6128e16a13cfbe64d8c99e7425cf69d3c6495c4b`、`57863e0cd9b640e82b355ef7b1d0379b3951da56`、`9e46b30ce8f83cf398aed6a91158ce17156e423f`、`2013da21a8cd8059110d6acbea933d5953951c1f`、`e7cf2ca48b9935b4655741798f9ca527e2330a18`、`ea5acc3b455b9d973a8a2a40ed8f4617add417c6`、`6a7ccd952a61fb4d41b1a3cfec9d744ca10c88b9`、`0d244902559cfe626d76b837ff490ea469fa17b1`、`7f532aa1bd474b55fb50ba169b950a723e2383a5`、`801c4b937ef8d3f218429548662f4509d12e67f5`。
+CI Run `46673619710`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+边界：本里程碑交付的是显式 Host/Loader 桥接 API，不代表 VBA 源码中的跨项目限定调用已可执行；Option Private Module 的外部可见性、跨项目统一调用栈/深度及 Windows Office 差分仍待完成。
