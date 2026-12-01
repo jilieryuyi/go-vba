@@ -64,3 +64,14 @@ func TestParseConstantDeclaration(t *testing.T) {
 		t.Fatalf("unexpected constant declaration: %#v", decl)
 	}
 }
+
+func TestParseAsNewObjectVariable(t *testing.T) {
+	decl := parseDeclaration(t, "Dim node As New TreeNode").(*ast.VariableDeclaration)
+	if len(decl.Variables) != 1 {
+		t.Fatalf("got %d variables", len(decl.Variables))
+	}
+	variable := decl.Variables[0]
+	if !variable.IsAsNew || variable.Type == nil || variable.Type.Name != "TreeNode" {
+		t.Fatalf("unexpected As New declarator: %#v", variable)
+	}
+}
