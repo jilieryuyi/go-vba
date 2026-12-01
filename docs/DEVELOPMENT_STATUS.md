@@ -1492,3 +1492,14 @@
 - 兼容边界：当前 CompareMode 支持 BinaryCompare(0) 与 TextCompare(1)；DatabaseCompare(2) 暂不支持。键值规范化目前以字符串转换为基础，复杂 Variant 键类型的等价规则仍待完善；未实现 COM 的 ProgID/CreateObject 激活。
 - 测试：新增运行时字典行为、文本比较、重复键、快照枚举，以及解释器对象工厂注册和 VBA 调用语法测试。
 - 验证：GitHub Actions run `46561556549`（提交 `b0615afe`）已通过 gofmt、`go test ./...`、`go vet ./...`。此前格式检查失败均已修正，最终提交状态通过完整检查。
+
+### P6 — VBA 内建函数注册与核心类型判断函数（2026-12-01）
+
+- 新增 `EvaluationContext.RegisterBuiltinFunction`：按 VBA 标识符规则进行大小写不敏感注册；回调接收已求值的 Variant 参数，供运行时扩展和 Office Host Adapter 注入函数能力。
+- 调用优先级：当前可见的 VBA 用户过程优先于注册函数；注册函数作为未解析过程的后备入口，不改变现有模块过程和类成员调用分派。
+- 首批内建函数：`IsArray`、`IsObject`、`IsEmpty`、`IsNull`、`IsError`、`IsNumeric`、`TypeName`、`VarType`。
+- 与已有数组内建实现协作：`Array`、`LBound`、`UBound` 继续由数组运行时处理，未复制实现。
+- 类型信息：`TypeName` 支持基础 Variant 子类型、数组、Nothing、GoVBA Class Module 和实现 `runtime.ObjectTypeProvider` 的宿主对象；`VarType` 返回对应 VbVarType 数值，并为 Variant 数组设置 vbArray 标志。
+- 边界：本轮注册回调接收已求值 Variant，暂不保留命名参数/ByRef 左值；`IsNumeric` 的字符串判断按 Go 浮点解析规则实现，区域性小数/千位分隔符尚未纳入；TypeName 对未提供 VBA 类型元数据的宿主对象返回 Object。
+- 回归：覆盖核心类型判断、TypeName/VarType 数值、数组标志、大小写不敏感的宿主函数注册与重复注册拒绝。
+- 验收：GitHub Actions run `46563571323`（commit `c831ca6c`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
