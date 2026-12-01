@@ -1641,6 +1641,10 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if err != nil {
 		return err
 	}
+	file := c.openFile(number, "Get")
+	if file == nil {
+		return fmt.Errorf("Get: file number %d is not open", number)
+	}
 	size := 0
 	if current.Kind() == runtime.ArrayKind {
 		elements, arrayErr := current.Elements()
@@ -1660,16 +1664,20 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		if len(elements) == 0 {
 			return fmt.Errorf("Get: unallocated or empty arrays are not supported")
 		}
+	} else if current.Kind() == runtime.StringKind {
+		if file.mode != VBAFileRandom {
+			text, _ := current.Text()
+			if err := validateVBAFileANSI(text); err != nil {
+				return err
+			}
+			size = len(text)
+		}
 	} else {
 		var sizeErr error
 		size, sizeErr = vbaFileValueSize(current.Kind())
 		if sizeErr != nil {
 			return sizeErr
 		}
-	}
-	file := c.openFile(number, "Get")
-	if file == nil {
-		return fmt.Errorf("Get: file number %d is not open", number)
 	}
 	var data []byte
 	if file.mode == VBAFileRandom {
@@ -1698,9 +1706,12 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		return err
 	}
 	var value runtime.Variant
-	if current.Kind() == runtime.ArrayKind {
+	switch current.Kind() {
+	case runtime.ArrayKind:
 		value, err = decodeVBAFileArray(current, data)
-	} else {
+	case runtime.StringKind:
+		value, err = decodeVBAFileString(current, data, file.mode == VBAFileRandom)
+	default:
 		value, _, err = decodeVBAFileValue(current.Kind(), data)
 	}
 	if err != nil {
@@ -1709,8 +1720,8 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	return c.assign(target.Name, value, ast.LetAssignment)
 }
 
-// executePutFile serializes a supported fixed-width scalar and writes it using
-// the file mode's native position unit.
+// executePutFile serializes supported VBA values and writes them using the
+// file mode's native position unit and string representation.
 func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) error {
 	if statement == nil || statement.FileNumber == nil || statement.Value == nil {
 		return ErrUnsupportedStatement
@@ -1723,18 +1734,21 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	if err != nil {
 		return err
 	}
+	file := c.openFile(number, "Put")
+	if file == nil {
+		return fmt.Errorf("Put: file number %d is not open", number)
+	}
 	var data []byte
-	if value.Kind() == runtime.ArrayKind {
+	switch value.Kind() {
+	case runtime.ArrayKind:
 		data, err = encodeVBAFileArray(value)
-	} else {
+	case runtime.StringKind:
+		data, err = encodeVBAFileString(value, file.mode == VBAFileRandom)
+	default:
 		data, err = encodeVBAFileValue(value)
 	}
 	if err != nil {
 		return err
-	}
-	file := c.openFile(number, "Put")
-	if file == nil {
-		return fmt.Errorf("Put: file number %d is not open", number)
 	}
 	if file.mode == VBAFileRandom {
 		record := int64(0)
@@ -1747,7 +1761,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 			return err
 		}
 		if int64(len(data)) > file.recordLen {
-			return fmt.Errorf("Put: scalar width %d exceeds Random record length %d", len(data), file.recordLen)
+			return fmt.Errorf("Put: value width %d exceeds Random record length %d", len(data), file.recordLen)
 		}
 		buffer := make([]byte, int(file.recordLen))
 		copy(buffer, data)
