@@ -1656,7 +1656,9 @@ func encodeWriteField(value runtime.Variant) (string, error) {
 	case runtime.ObjectKind, runtime.ArrayKind, runtime.NothingKind, runtime.MissingKind, runtime.ErrorKind:
 		return "", fmt.Errorf("Write #: unsupported Variant subtype %s", value.Kind())
 	default:
-		return runtime.CStr(value).StringValue()
+		converted, err := runtime.CStr(value)
+		if err != nil { return "", err }
+		return converted.Text()
 	}
 }
 
