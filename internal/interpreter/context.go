@@ -36,6 +36,7 @@ var (
 	ErrInvalidBuiltinFunction         = errors.New("invalid VBA built-in function")
 	ErrInvalidProjectIdentity         = errors.New("invalid VBA project identity")
 	ErrProjectIdentityImmutable       = errors.New("VBA project identity cannot change after module registration")
+	ErrProjectReferencesFrozen        = errors.New("VBA project references cannot change after execution begins")
 )
 
 type controlFlowSignal struct {
