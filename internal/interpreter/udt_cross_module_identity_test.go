@@ -12,7 +12,7 @@ func TestCrossModulePrivateUDTByValAndByRefParametersRejectSameNamedForeignType(
 	first := &ast.Module{
 		Name: "CallerModule",
 		Declarations: []ast.Declaration{
-			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "item", Type: udtType("Record")}}},
 		},
 	}
