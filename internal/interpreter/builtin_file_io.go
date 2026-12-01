@@ -174,6 +174,18 @@ func (c *EvaluationContext) WriteFileNumber(number int, data []byte) (int, error
 	return n, nil
 }
 
+// WriteLineFileNumber writes UTF-8 text and optionally appends the VBA text
+// record terminator (CRLF). It is a low-level primitive for Print #; expression
+// formatting and Print # separator semantics belong to the language layer.
+func (c *EvaluationContext) WriteLineFileNumber(number int, text string, terminate bool) error {
+	data := []byte(text)
+	if terminate {
+		data = append(data, '\r', '\n')
+	}
+	_, err := c.WriteFileNumber(number, data)
+	return err
+}
+
 // ReadFileNumber reads raw bytes, the primitive used by Input # and Get.
 func (c *EvaluationContext) ReadFileNumber(number int, data []byte) (int, error) {
 	file := c.openFile(number, "Read")
