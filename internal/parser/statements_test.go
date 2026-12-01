@@ -285,7 +285,6 @@ func TestWriteInputParserRejectsMissingFields(t *testing.T) {
 	}
 }
 
-
 func TestParseGetPutSeekFileStatements(t *testing.T) {
 	statements := parseStatements(t, "Get #1, buffer\nGet #1, 2, buffer\nGet #1,, buffer\nPut #1, value\nPut #1, 2, value\nPut #1,, value\nSeek #1, 12")
 	if len(statements) != 7 {
