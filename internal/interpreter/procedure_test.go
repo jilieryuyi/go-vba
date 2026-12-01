@@ -812,7 +812,6 @@ func TestByValUDTParameterUsesDeepValueCopy(t *testing.T) {
 	}
 }
 
-
 func TestNestedUDTByValAndFunctionReturnAreIndependent(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
