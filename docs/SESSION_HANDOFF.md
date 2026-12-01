@@ -496,3 +496,35 @@
 3. 对 ByVal Variant 数组中的对象字段验证值存储隔离与对象引用身份保留。
 4. Windows Office VBA 差分仍未执行；Go 测试不能替代 Office 参考行为验证。
 
+
+## 2026-12-02 — 二维数组、UDT 数组与对象引用边界（最新交接）
+
+### 本轮实现
+
+- ByRef 数组参数绑定现在校验已分配数组的 rank；实参数组 rank 必须等于形参声明维数。上下界不要求相等，数组原有下界/上界和存储身份保持不变。未分配动态数组的 rank 尚无运行时 bounds，当前不做 rank 校验。
+- resolveUDTFieldParent 支持 CallExpression/IndexExpression 作为 UDT 字段的父级 lvalue，打通 items(1).Count 的字段读写链。
+- 新增跨项目二维 ByRef 数组测试，覆盖负下界和非零下界；新增 rank mismatch 拒绝且目标过程不进入的测试。
+- 新增 Public UDT 数组 ByRef 测试：跨 Project Reference 导入来源 UDT，检查数组元素 identity，并在目标项目修改 items(1).Count 后验证调用方写回。
+- 新增 ByVal Variant 数组中宿主对象引用身份测试：数组存储被复制，但宿主对象引用仍指向原对象。
+
+### 提交与 CI
+
+- Rank 校验实现：8f75196bcb5d7624306af3e58dfebd5b799bd45d，CI Run 46768446177 全部通过。
+- UDT 数组元素 lvalue 修复：e7da6dc4768e1efcf95cae04f58939de6bc09106，CI Run 46768901567 全部通过。
+- 最终测试提交：c3c01698439251faee7d2b90698bcc2c9f6d0506，CI Run 46768939764（Go 1.23）format、go test ./...、go vet ./... 全部通过。
+- 中间测试曾暴露 items(1).Count 被误判为 Host Object 成员的问题；已修复 lvalue resolver，并保留直接字段写回回归。
+
+### 当前计划进度与未完成项
+
+- DEVELOPMENT_PLAN.md：276/436（63.3%），任务复选框交付率，不代表 VBA/Office 兼容率。
+- P3-19 前两项已完成；剩余数组类型矩阵和绑定失败后的完整状态恢复仍待验收。
+- 尚需覆盖：Variant 数组 ByRef、不同 Project 的同名 UDT 数组拒绝、数组上下界/维数的更多负向矩阵、未分配动态数组传递语义、ByVal Variant 嵌套数组副本隔离、错误绑定后 callStack/coordinator/module 状态快照。
+- Windows Microsoft Office VBA 差分测试尚未执行，不能把 Go 回归表述为 Office 兼容性通过。
+
+### 下一轮优先级
+
+1. 完成 Variant 数组 ByRef 与 UDT 数组身份错配的正/负向组合；确保 Variant 元素默认类型不误用为静态强类型。
+2. 补齐未分配动态数组、不同 rank、上下界和 ReDim 后的参数绑定边界，并核对 VBA 参考语义；对不确定语义保持未验收。
+3. 对参数绑定失败增加 caller/callee/currentModule/Variables/Options/Static/callStack/coordinator 的完整状态快照断言。
+4. 扩展 ByVal Variant 多层嵌套数组的可变值隔离，同时验证其中对象引用身份保留。
+5. 完成后重新计算计划复选框统计，更新本交接记录；Office 差分环境仍需独立验证。
