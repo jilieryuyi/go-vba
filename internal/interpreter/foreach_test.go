@@ -101,3 +101,86 @@ func TestForEachRejectsNonArrayCollection(t *testing.T) {
 		t.Fatalf("collection type error = %v, want unsupported collection", err)
 	}
 }
+
+
+type testForEachCollection struct {
+	values []runtime.Variant
+	err    error
+}
+
+func (c *testForEachCollection) VBAForEach() (runtime.Enumerator, error) {
+	return &testForEachEnumerator{values: c.values, err: c.err}, nil
+}
+
+type testForEachEnumerator struct {
+	values []runtime.Variant
+	index  int
+	err    error
+}
+
+func (e *testForEachEnumerator) Next() (runtime.Variant, bool, error) {
+	if e.err != nil {
+		return runtime.Variant{}, false, e.err
+	}
+	if e.index >= len(e.values) {
+		return runtime.Empty(), false, nil
+	}
+	value := e.values[e.index]
+	e.index++
+	return value, true, nil
+}
+
+func TestForEachIteratesHostObject(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &testForEachCollection{values: []runtime.Variant{
+		runtime.Long(4), runtime.Long(6), runtime.Long(8),
+	}}
+	_ = ctx.DeclareVariable("items", runtime.ObjectValue(collection))
+	_ = ctx.DeclareVariable("total", runtime.Long(0))
+	_ = ctx.DeclareVariable("item", runtime.Empty())
+
+	if err := ctx.Execute(parseStatementsForContext(
+		"For Each item In items\n total = total + item\nNext item",
+	)); err != nil {
+		t.Fatal(err)
+	}
+	total, _ := ctx.Variables.Get("total")
+	got, _ := total.Int64()
+	if got != 18 {
+		t.Fatalf("total = %d, want 18", got)
+	}
+	item, _ := ctx.Variables.Get("item")
+	last, _ := item.Int64()
+	if last != 8 {
+		t.Fatalf("final item = %d, want 8", last)
+	}
+}
+
+func TestForEachHostObjectHonorsExitFor(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_ = ctx.DeclareVariable("items", runtime.ObjectValue(&testForEachCollection{values: []runtime.Variant{
+		runtime.Long(1), runtime.Long(2), runtime.Long(3),
+	}}))
+	_ = ctx.DeclareVariable("count", runtime.Long(0))
+	_ = ctx.DeclareVariable("item", runtime.Empty())
+	if err := ctx.Execute(parseStatementsForContext(
+		"For Each item In items\n count = count + 1\n Exit For\nNext",
+	)); err != nil {
+		t.Fatal(err)
+	}
+	count, _ := ctx.Variables.Get("count")
+	got, _ := count.Int64()
+	if got != 1 {
+		t.Fatalf("count = %d, want 1", got)
+	}
+}
+
+func TestForEachHostObjectPropagatesEnumeratorError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	expected := errors.New("enumeration failed")
+	_ = ctx.DeclareVariable("items", runtime.ObjectValue(&testForEachCollection{err: expected}))
+	_ = ctx.DeclareVariable("item", runtime.Empty())
+	if err := ctx.Execute(parseStatementsForContext("For Each item In items\nNext")); !errors.Is(err, expected) {
+		t.Fatalf("enumeration error = %v, want %v", err, expected)
+	}
+}
