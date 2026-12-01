@@ -1131,6 +1131,96 @@ func TestSourceLevelCrossProjectByRefUDTArrayPreservesForeignDeclarationIdentity
 	}
 }
 
+func TestSourceLevelCrossProjectByRefUnallocatedDynamicArrayCanBeAllocatedByCallee(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Initialize", ast.SubProcedure, []*ast.Parameter{{
+			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
+		}}, nil, "ReDim items(0 To 1)\nitems(0) = 41\nitems(1) = 42"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "payload", Type: &ast.TypeReference{Name: "Long"}, IsArray: true,
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil, "Call Lib.Api.Initialize(payload)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("pass unallocated dynamic array ByRef and allocate in callee: %v", err)
+	}
+	payload, err := caller.modules["client"].variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range []int64{41, 42} {
+		value, valueErr := payload.ArrayAt([]int64{int64(index)})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Errorf("payload(%d) = %d, want %d", index, got, want)
+		}
+	}
+}
+
+func TestSourceLevelCrossProjectByRefVariantArrayRejectsTypedArray(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "Calls", Type: &ast.TypeReference{Name: "Long"},
+		}}},
+		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{{
+			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
+		}}, nil, "Calls = Calls + 1\nitems(0) = \"changed\""),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "payload", Type: &ast.TypeReference{Name: "Long"}, IsArray: true,
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"payload(0) = 7\nCall Lib.Api.Mutate(payload)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("typed array passed to Variant() ByRef parameter error = %v, want ErrUnsupportedArgument", err)
+	}
+	calls, err := target.modules["api"].variables.Get("Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 0 {
+		t.Fatalf("callee Calls = %d, want 0 because Variant array binding must fail before procedure entry", got)
+	}
+	payload, err := caller.modules["client"].variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := payload.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 7 {
+		t.Fatalf("caller payload(0) = %v, want 7 after rejected binding", value)
+	}
+}
+
 type crossProjectArrayHostCounter struct {
 	calls int
 }
