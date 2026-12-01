@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P4 — 过程、控制流与错误处理（进行中）；P5 类对象语义已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：195/334 项完成，约 58.4%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
+| 总体完成度 | 按当前开发计划显式复选框统计：200/334 项完成，约 59.9%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -1965,6 +1965,6 @@
 - 实现：Environment 变量单元增加独立的 UDT 声明类型元数据；Let 赋值时检查 Variant 的 UDT kind 与类型名，不再仅依赖当前值形态。
 - 实现：模块级 UDT 变量、UDT 嵌套字段、ByVal/ByRef 过程参数和 Function 返回变量接入声明类型约束。
 - 测试：新增 TestUDTDeclaredTypeConstraintsCoverAssignmentsParametersAndReturns，覆盖模块变量错误赋值、嵌套字段错误赋值、ByVal/ByRef 参数不匹配、Function 返回变量类型不匹配，以及同类型 Function 返回成功。
-- 代码提交：72918feb、e0002360、f249919d；测试提交：cc8302bb、ccc8a22b；格式修正：b777aff3、60bda2fc。
-- **验证状态：** 最终格式修正后的代码 CI 尚待完成；不得将该批 UDT 类型约束标记为验收通过，待 Go 1.23 gofmt、go test ./...、go vet ./... 均通过后更新。
+- 代码提交：72918feb、e0002360、f249919d；测试提交：cc8302bb、ccc8a22b；格式修正：b777aff3、60bda2fc；测试夹具修正：87cf2686。
+- **验收：** 最终代码提交 87cf26864d0e66214b5039ed6c2808e6f4f622e 对应 GitHub Actions Run 46621284655，Go 1.23 的 gofmt、go test ./...、go vet ./... 全部通过。
 - **剩余边界：** UDT Property Get 返回、跨模块 UDT 可见性、数组元素声明类型传播、嵌套 UDT 字段的 ByRef 兼容矩阵，以及 Office VBA 差分测试尚未完成。
