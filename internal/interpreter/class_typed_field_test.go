@@ -121,8 +121,13 @@ func TestAsNewVariableLazilyCreatesAndRecreatesClassInstance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second read: %v", err)
 	}
-	if same, compareErr := runtime.ObjectIs(first, second); compareErr != nil || !same {
-		t.Fatalf("repeated reads should return same instance: same=%v err=%v", same, compareErr)
+	sameValue, compareErr := runtime.ObjectIs(first, second)
+	if compareErr != nil {
+		t.Fatal(compareErr)
+	}
+	same, boolErr := sameValue.Bool()
+	if boolErr != nil || !same {
+		t.Fatalf("repeated reads should return same instance: same=%v err=%v", same, boolErr)
 	}
 	if err := ctx.DeclareVariable("previous", first); err != nil {
 		t.Fatal(err)
@@ -134,15 +139,25 @@ func TestAsNewVariableLazilyCreatesAndRecreatesClassInstance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read after Nothing: %v", err)
 	}
-	if same, compareErr := runtime.ObjectIs(first, third); compareErr != nil || same {
-		t.Fatalf("read after Nothing should create a new instance: same=%v err=%v", same, compareErr)
+	sameValue, compareErr = runtime.ObjectIs(first, third)
+	if compareErr != nil {
+		t.Fatal(compareErr)
+	}
+	same, boolErr = sameValue.Bool()
+	if boolErr != nil || same {
+		t.Fatalf("read after Nothing should create a new instance: same=%v err=%v", same, boolErr)
 	}
 	previous, err := ctx.Evaluate(parseExpressionForContext("previous"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if same, compareErr := runtime.ObjectIs(previous, first); compareErr != nil || !same {
-		t.Fatalf("previous alias must retain original instance: same=%v err=%v", same, compareErr)
+	sameValue, compareErr = runtime.ObjectIs(previous, first)
+	if compareErr != nil {
+		t.Fatal(compareErr)
+	}
+	same, boolErr = sameValue.Bool()
+	if boolErr != nil || !same {
+		t.Fatalf("previous alias must retain original instance: same=%v err=%v", same, boolErr)
 	}
 }
 
