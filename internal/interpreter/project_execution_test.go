@@ -68,8 +68,8 @@ func TestInvokePublicProcedureSupportsCrossContextByRef(t *testing.T) {
 		t.Fatal(err)
 	}
 	value, _ := caller.Variables.Get("counter")
-	if got, _ := value.Int64(); got != 5 {
-		t.Fatalf("cross-context ByRef result = %d, want 5", got)
+	if got, _ := value.Float64(); got != 5 {
+		t.Fatalf("cross-context ByRef result = %v, want 5", got)
 	}
 }
 
