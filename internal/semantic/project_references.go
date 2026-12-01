@@ -133,6 +133,14 @@ func (r *ProjectReferenceResolver) ResolveQualifiedType(alias, moduleName, typeN
 	}
 }
 
+// OwnerIdentity returns the identity of the project whose references this resolver indexes.
+func (r *ProjectReferenceResolver) OwnerIdentity() string {
+	if r == nil || r.owner == nil {
+		return ""
+	}
+	return r.owner.Identity()
+}
+
 // ReferencedProject returns the loaded project behind an explicit reference alias.
 func (r *ProjectReferenceResolver) ReferencedProject(alias string) (*project.Project, error) {
 	if r == nil {
