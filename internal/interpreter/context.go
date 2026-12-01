@@ -1410,6 +1410,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		if err := frame.Declare(parameter.Name, value, false); err != nil {
 			return runtime.Variant{}, err
 		}
+		if isVariantParameter(parameter) {
+			cell, err := frame.findVariable(parameter.Name)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			cell.declaredVariant = true
+		}
 		if objectType != "" {
 			cell, err := frame.findVariable(parameter.Name)
 			if err != nil {
