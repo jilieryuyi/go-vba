@@ -435,3 +435,14 @@
 - [ ] Open Lock、Len 子句及完整 Random 记录语义
 - [ ] Print #、Write #、Input #、Line Input #、Get、Put 语句
 - [ ] 对照 Microsoft VBA 参考环境验证路径、权限、锁定和错误编号
+
+
+### P6 文件 I/O 语句进展（2026-12-01）
+
+- [x] Open / Close 语句 AST、Parser、Executor 初始实现
+- [x] Print # 输出表达式列表及分隔符初始实现
+- [x] Line Input # 文本行读取与赋值初始实现
+- [ ] Print # 固定 Print Zones、数值/日期格式及区域设置语义
+- [ ] Write #、Input # 结构化字段序列化/解析
+- [ ] Get / Put Binary 与 Random 记录语义
+- [ ] 对照 Microsoft VBA 参考环境验证错误编号、权限、锁定和 EOF 边界
