@@ -1005,3 +1005,55 @@ func TestUDTDeclaredTypeConstraintsCoverAssignmentsParametersAndReturns(t *testi
 		t.Fatalf("assigned UDT type = %q, %v; want RecordA", name, err)
 	}
 }
+
+
+func TestUDTArrayElementPreservesDeclaredTypeForAssignmentAndByRef(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	recordA := runtime.UserDefinedValue("RecordA", map[string]runtime.Variant{"Value": runtime.Long(1)})
+	recordB := runtime.UserDefinedValue("RecordB", map[string]runtime.Variant{"Value": runtime.Long(2)})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "RecordA", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+		&ast.UserTypeDeclaration{Name: "RecordB", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+		procedure("AcceptA", ast.SubProcedure, []*ast.Parameter{
+			{Name: "item", Passing: ast.ByRef, Type: udtType("RecordA")},
+		}, nil, ""),
+		procedure("AcceptB", ast.SubProcedure, []*ast.Parameter{
+			{Name: "item", Passing: ast.ByRef, Type: udtType("RecordB")},
+		}, nil, ""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register UDT procedures: %v", err)
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, recordA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Variables.Declare("items", array, false); err != nil {
+		t.Fatal(err)
+	}
+	base, err := ctx.Variables.findVariable("items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base.arrayDeclared = true
+	base.arrayElementDefault = recordA.Clone()
+
+	if _, err := ctx.Evaluate(parseExpressionForContext("AcceptA(items(0))")); err != nil {
+		t.Fatalf("same-type UDT array element ByRef: %v", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("AcceptB(items(0))")); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("different-type UDT array element ByRef error = %v, want ErrUDTTypeMismatch", err)
+	}
+	element, err := ctx.arrayElementCellFromBase("items", base, []*ast.Argument{{
+		Value: &ast.LiteralExpression{Kind: ast.IntegerLiteral, Value: "0"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := element.assignValue(recordB, ast.LetAssignment); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("different-type UDT array element assignment error = %v, want ErrUDTTypeMismatch", err)
+	}
+	if err := element.assignValue(recordA, ast.LetAssignment); err != nil {
+		t.Fatalf("same-type UDT array element assignment: %v", err)
+	}
+}
