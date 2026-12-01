@@ -118,3 +118,11 @@
 - `DeclareUserDefinedType` 不得接受空 identity；没有源码声明身份的 Host 注入 UDT 不得自动满足具名 VBA UDT 声明。
 - ByRef 绑定共享原变量单元时，必须保留该单元的声明类型和身份约束；ByVal 副本则必须保留 Variant 中的 UDT identity。
 - 只有模块注册、嵌套字段、数组元素、参数和返回值全链路都使用相同的声明身份后，才可将 P3-18 对应任务标记完成。
+
+
+### 无身份 Host UDT 的兼容边界补充
+
+- Host 注入的 legacy UDT Variant 可能没有源码声明身份；不得因此把空身份当作任意 Private/Public UDT 的通配符。
+- 仅当当前已注册类型中该名称对应唯一声明，且调用入口明确属于 Host 兼容路径时，才允许按名称兼容；若多个模块声明了同名 Private Type，空身份值必须拒绝推断。
+- 由 VBA 源码声明的强类型变量、模块变量、ByRef 标量实参和 Function 返回存储必须保留并校验声明身份；Host 兼容不能覆盖这些源码声明约束。
+- 复合值 Clone、数组元素默认值、嵌套 UDT 字段和 ByVal 副本均不得丢失已有身份。
