@@ -371,9 +371,13 @@ func TestProjectReferenceResolverTraversesMultiLevelTypePath(t *testing.T) {
 	}
 
 	second, _ := project.New("Second")
-	if err := second.AddProjectReference("ThirdAlias", third); err != nil { t.Fatal(err) }
+	if err := second.AddProjectReference("ThirdAlias", third); err != nil {
+		t.Fatal(err)
+	}
 	first, _ := project.New("First")
-	if err := first.AddProjectReference("SecondAlias", second); err != nil { t.Fatal(err) }
+	if err := first.AddProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
 
 	resolver, err := BuildProjectReferenceResolver(first)
 	if err != nil {
