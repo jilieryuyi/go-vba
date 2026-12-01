@@ -276,3 +276,73 @@ func TestImplementsRequiresRegisteredInterfaceContract(t *testing.T) {
 		t.Fatalf("missing contract error = %v, want ErrInvalidInterfaceImplementation", err)
 	}
 }
+
+
+func TestClassUDTFieldsAndPropertyGetEnforceDeclaredTypes(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTClassPropertyTypes",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "RecordA", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			&ast.UserTypeDeclaration{Name: "RecordB", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "validRecord", Type: udtType("RecordA")},
+				{Name: "wrongRecord", Type: udtType("RecordB")},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register UDT module: %v", err)
+	}
+	classModule := &ast.Module{
+		Name: "UDTPropertyHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PublicAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "RecordValue", Type: udtType("RecordA")}},
+			},
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Snapshot",
+				ReturnType: udtType("RecordA"),
+				Body:       parseStatementsForContext("Snapshot = RecordValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "WrongSnapshot",
+				ReturnType: udtType("RecordA"),
+				Body:       parseStatementsForContext("WrongSnapshot = wrongRecord"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New UDTPropertyHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.RecordValue = validRecord")); err != nil {
+		t.Fatalf("assign matching UDT class field: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.RecordValue = wrongRecord")); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("assign mismatched UDT class field error = %v, want ErrUDTTypeMismatch", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("validRecord = holder.Snapshot")); err != nil {
+		t.Fatalf("read matching UDT Property Get: %v", err)
+	}
+	snapshot, err := ctx.Evaluate(parseExpressionForContext("holder.Snapshot"))
+	if err != nil {
+		t.Fatalf("evaluate UDT Property Get: %v", err)
+	}
+	if name, err := snapshot.UserDefinedTypeName(); err != nil || name != "RecordA" {
+		t.Fatalf("Snapshot UDT type = %q, %v; want RecordA", name, err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("holder.WrongSnapshot")); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("wrong Property Get result error = %v, want ErrUDTTypeMismatch", err)
+	}
+}
