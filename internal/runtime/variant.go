@@ -57,6 +57,12 @@ type ObjectTypeProvider interface {
 	VBATypeName() string
 }
 
+// ObjectInterfaceProvider reports whether an object exposes a VBA Implements
+// contract. It is deliberately optional so existing host objects remain valid.
+type ObjectInterfaceProvider interface {
+	ImplementsVBAType(name string) bool
+}
+
 // Variant is a tagged VBA value. Its fields are private so constructors and
 // accessors preserve the relationship between Kind and payload.
 type Variant struct {
