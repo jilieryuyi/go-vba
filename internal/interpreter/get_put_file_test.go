@@ -66,7 +66,13 @@ func TestRandomGetPutScalarRoundTripFromSource(t *testing.T) {
 func TestBinaryGetPutHomogeneousArrayFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["array.bin"] = &memoryVBAStream{}
-	values := runtime.Array([]runtime.Variant{runtime.Integer(10), runtime.Integer(-20), runtime.Integer(300)})
+	values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 2}}, runtime.Integer(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = values.SetArrayAt([]int64{0}, runtime.Integer(10))
+	_ = values.SetArrayAt([]int64{1}, runtime.Integer(-20))
+	_ = values.SetArrayAt([]int64{2}, runtime.Integer(300))
 	if err := ctx.Variables.Declare("values", values, false); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +103,12 @@ func TestBinaryGetPutHomogeneousArrayFromSource(t *testing.T) {
 func TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["array.dat"] = &memoryVBAStream{}
-	values := runtime.Array([]runtime.Variant{runtime.Long(11), runtime.Long(22)})
+	values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = values.SetArrayAt([]int64{0}, runtime.Long(11))
+	_ = values.SetArrayAt([]int64{1}, runtime.Long(22))
 	if err := ctx.Variables.Declare("values", values, false); err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +116,13 @@ func TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord(t *testing.T) {
 	if len(fs.files["array.dat"].data) != 8 {
 		t.Fatalf("file size = %d, want 8", len(fs.files["array.dat"].data))
 	}
-	tooLarge := runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2), runtime.Long(3)})
+	tooLarge, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 2}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = tooLarge.SetArrayAt([]int64{0}, runtime.Long(1))
+	_ = tooLarge.SetArrayAt([]int64{1}, runtime.Long(2))
+	_ = tooLarge.SetArrayAt([]int64{2}, runtime.Long(3))
 	if err := ctx.Variables.Declare("tooLarge", tooLarge, false); err != nil {
 		t.Fatal(err)
 	}
