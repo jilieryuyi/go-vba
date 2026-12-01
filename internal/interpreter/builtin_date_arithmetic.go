@@ -39,6 +39,13 @@ func parseVBADateInterval(name string, value runtime.Variant) (vbaDateInterval, 
 	}
 }
 
+// vbaCivilDate strips host timezone semantics from a VBA Date value. OLE
+// Automation dates represent civil date/time fields, not an absolute instant.
+func vbaCivilDate(value time.Time) time.Time {
+	return time.Date(value.Year(), value.Month(), value.Day(), value.Hour(),
+		value.Minute(), value.Second(), value.Nanosecond(), time.UTC)
+}
+
 func validateVBAResultDate(name string, value time.Time) (runtime.Variant, error) {
 	if value.Year() < 100 || value.Year() > 9999 {
 		return runtime.Variant{}, fmt.Errorf("%s: result date out of range", name)
@@ -85,6 +92,7 @@ func builtinDateAdd(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err != nil {
 		return runtime.Variant{}, err
 	}
+	date = vbaCivilDate(date)
 	var result time.Time
 	switch interval {
 	case intervalYear:
@@ -160,11 +168,11 @@ func countWeekdayOccurrences(start, end time.Time, weekday time.Weekday) int64 {
 func dateTimeBoundary(date time.Time, interval vbaDateInterval) time.Time {
 	switch interval {
 	case intervalHour:
-		return time.Date(date.Year(), date.Month(), date.Day(), date.Hour(), 0, 0, 0, date.Location())
+		return time.Date(date.Year(), date.Month(), date.Day(), date.Hour(), 0, 0, 0, time.UTC)
 	case intervalMinute:
-		return time.Date(date.Year(), date.Month(), date.Day(), date.Hour(), date.Minute(), 0, 0, date.Location())
+		return time.Date(date.Year(), date.Month(), date.Day(), date.Hour(), date.Minute(), 0, 0, time.UTC)
 	default:
-		return time.Date(date.Year(), date.Month(), date.Day(), date.Hour(), date.Minute(), date.Second(), 0, date.Location())
+		return time.Date(date.Year(), date.Month(), date.Day(), date.Hour(), date.Minute(), date.Second(), 0, time.UTC)
 	}
 }
 
@@ -224,6 +232,7 @@ func builtinDateDiff(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err != nil {
 		return runtime.Variant{}, err
 	}
+	date1, date2 = vbaCivilDate(date1), vbaCivilDate(date2)
 	firstDayValue, firstWeekValue := int64(1), int64(1)
 	if len(arguments) > 3 {
 		firstDayValue, err = builtinIntegerArgument("DateDiff", arguments[3])
