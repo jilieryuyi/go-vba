@@ -391,6 +391,10 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 				if err := targetEnvironment.DeclareTyped(item.Name, initial, kind, false); err != nil {
 					return err
 				}
+			} else if item.Type == nil || item.Type.IsVariant || strings.EqualFold(item.Type.Name, "variant") {
+				if err := targetEnvironment.DeclareVariant(item.Name, initial, false); err != nil {
+					return err
+				}
 			} else if err := targetEnvironment.Declare(item.Name, initial, false); err != nil {
 				return err
 			}
