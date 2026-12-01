@@ -221,7 +221,6 @@ func (p *Parser) parseCloseFileStatement() ast.Statement {
 	return statement
 }
 
-
 func (p *Parser) parsePrintFileStatement() ast.Statement {
 	start := p.advance()
 	p.advance() // #
@@ -270,7 +269,6 @@ func (p *Parser) parsePrintFileStatement() ast.Statement {
 	return stmt
 }
 
-
 func (p *Parser) parseLineInputFileStatement() ast.Statement {
 	start := p.advance()
 	p.advance() // Input
@@ -291,8 +289,9 @@ func (p *Parser) parseLineInputFileStatement() ast.Statement {
 		return nil
 	}
 	return &ast.LineInputFileStatement{
-		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.GetSpan().End}},
-		FileNumber: number, Target: target,
+		NodeBase:   ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.GetSpan().End}},
+		FileNumber: number,
+		Target:     target,
 	}
 }
 
