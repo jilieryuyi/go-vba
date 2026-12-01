@@ -237,7 +237,7 @@ func TestVBAFileWriteTextRecords(t *testing.T) {
 	if err := ctx.WriteLineFileNumber(12, "beta", false); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := string(fs.files["records.txt"].data), "alpha\\r\\nbeta"; got != want {
+	if got, want := string(fs.files["records.txt"].data), "alpha\r\nbeta"; got != want {
 		t.Fatalf("written records = %q, want %q", got, want)
 	}
 	if err := ctx.CloseFileNumber(12); err != nil {
@@ -249,7 +249,7 @@ func TestVBAFileWriteTextRecords(t *testing.T) {
 	if err := ctx.WriteLineFileNumber(12, "gamma", true); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := string(fs.files["records.txt"].data), "alpha\\r\\nbetagamma\\r\\n"; got != want {
+	if got, want := string(fs.files["records.txt"].data), "alpha\r\nbetagamma\r\n"; got != want {
 		t.Fatalf("append records = %q, want %q", got, want)
 	}
 	if err := ctx.CloseAllFiles(); err != nil {
