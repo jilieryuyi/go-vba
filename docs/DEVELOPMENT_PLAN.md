@@ -446,3 +446,14 @@
 - [ ] Write #、Input # 结构化字段序列化/解析
 - [ ] Get / Put Binary 与 Random 记录语义
 - [ ] 对照 Microsoft VBA 参考环境验证错误编号、权限、锁定和 EOF 边界
+
+
+### P6 文件 I/O 语句进展（2026-12-01，第二批）
+
+- [x] Write #：结构化字段序列化（字符串引号转义、布尔、Null、Empty、日期和数值初始子集）
+- [x] Input #：单行字段解析、类型恢复及目标变量赋值初始子集
+- [x] Write # → Input # 源码级往返集成测试
+- [ ] Input # 跨行字段扫描、目标字段数严格语义、错误编号与恢复
+- [ ] Currency / Decimal / Single 精度保持及区域性数字/日期格式
+- [ ] Get / Put Binary 与 Random 记录语义
+- [ ] Office VBA 差分测试与文件锁定/共享访问
