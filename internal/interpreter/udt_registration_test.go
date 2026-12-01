@@ -246,7 +246,7 @@ func TestRegisterModuleRejectsDynamicUDTArrayFields(t *testing.T) {
 	module := &ast.Module{Name: "DynamicUDTArray", Declarations: []ast.Declaration{
 		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{{
 			Name: "Values", Type: udtType("Long"), IsArray: true,
-		}}}},
+		}}},
 	}}
 	if err := ctx.RegisterModule(module); err == nil {
 		t.Fatal("expected UDT array without fixed bounds to be rejected")
