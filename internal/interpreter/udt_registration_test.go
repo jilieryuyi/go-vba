@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"testing"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -352,5 +353,82 @@ func TestRegisterModuleInitializesMultidimensionalUDTArrayFields(t *testing.T) {
 	}
 	if number, _ := got.Int64(); number != 56 {
 		t.Fatalf("matrix.Cells(2, 4) = %d, want 56", number)
+	}
+}
+
+func TestRegisterModuleValidatesUnusedUDTDeclarations(t *testing.T) {
+	tests := []struct {
+		name string
+		types []*ast.UserTypeDeclaration
+		want string
+	}{
+		{
+			name: "unknown field type",
+			types: []*ast.UserTypeDeclaration{{
+				Name: "UnusedRecord",
+				Fields: []*ast.VariableDeclarator{udtField("Payload", "MissingRecord")},
+			}},
+			want: "references unknown type",
+		},
+		{
+			name: "duplicate field names",
+			types: []*ast.UserTypeDeclaration{{
+				Name: "DuplicateFields",
+				Fields: []*ast.VariableDeclarator{udtField("Value", "Long"), udtField("value", "String")},
+			}},
+			want: "duplicate field",
+		},
+		{
+			name: "recursive value type",
+			types: []*ast.UserTypeDeclaration{
+				{Name: "First", Fields: []*ast.VariableDeclarator{udtField("Next", "Second")}},
+				{Name: "Second", Fields: []*ast.VariableDeclarator{udtField("Previous", "First")}},
+			},
+			want: "recursive VBA UDT",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			err := ctx.RegisterModule(&ast.Module{Name: "InvalidTypes", Declarations: []ast.Declaration{
+				test.types[0],
+				func() ast.Declaration {
+					if len(test.types) > 1 {
+						return test.types[1]
+					}
+					return nil
+				}(),
+			}})
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("RegisterModule error = %v, want containing %q", err, test.want)
+			}
+			if ctx.modules["invalidtypes"] != nil {
+				t.Fatal("failed UDT validation must not register the module")
+			}
+			if len(ctx.userTypes) != 0 {
+				t.Fatal("failed UDT validation must not publish any types")
+			}
+		})
+	}
+}
+
+func TestRegisterModuleValidatesForwardDeclaredNestedUDTGraph(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ForwardUDTGraph",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Envelope", Fields: []*ast.VariableDeclarator{udtField("Body", "Payload")}},
+			&ast.UserTypeDeclaration{Name: "Payload", Fields: []*ast.VariableDeclarator{udtField("Count", "Long")}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register forward-declared UDT graph: %v", err)
+	}
+	if _, ok := ctx.userTypes["envelope"]; !ok {
+		t.Fatal("Envelope declaration was not committed")
+	}
+	if _, ok := ctx.userTypes["payload"]; !ok {
+		t.Fatal("Payload declaration was not committed")
 	}
 }
