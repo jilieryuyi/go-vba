@@ -344,7 +344,6 @@ func TestGetPutSeekParserRejectsMissingOperands(t *testing.T) {
 	}
 }
 
-
 func TestParseReDimAndEraseUDTArrayFieldTargets(t *testing.T) {
 	statements := parseStatements(t, "ReDim record.Items(0 To 2)\nReDim Preserve record.Items(0 To 4)\nErase record.Items")
 	if len(statements) != 3 {
