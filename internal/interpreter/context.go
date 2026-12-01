@@ -1771,7 +1771,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		value, _, err = decodeVBAFileVariant(current, data, file.mode == VBAFileRandom)
 	} else if current.Kind() == runtime.ArrayKind {
 		if file.mode == VBAFileRandom && dynamicArray {
-			value, err = decodeVBAFileDynamicArray(current, cell.arrayElementDefault, data)
+			value, err = decodeVBAFileDynamicArray(cell.arrayElementDefault, data)
 		} else {
 			value, err = decodeVBAFileArray(current, data)
 		}
@@ -1801,6 +1801,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		return err
 	}
 	variantValue, dynamicArray := false, false
+	dynamicElementKind := runtime.EmptyKind
 	if identifier, ok := statement.Value.(*ast.IdentifierExpression); ok && identifier != nil {
 		cell, cellErr := c.findVisibleVariable(identifier.Name)
 		if cellErr != nil {
@@ -1808,6 +1809,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		}
 		variantValue = cell.declaredVariant
 		dynamicArray = value.Kind() == runtime.ArrayKind && !cell.arrayFixed
+		dynamicElementKind = cell.arrayElementDefault.Kind()
 	}
 	file := c.openFile(number, "Put")
 	if file == nil {
@@ -1820,7 +1822,11 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		switch value.Kind() {
 		case runtime.ArrayKind:
 			if file.mode == VBAFileRandom && dynamicArray {
-				data, err = encodeVBAFileDynamicArray(value)
+				if dynamicElementKind == runtime.EmptyKind {
+					err = fmt.Errorf("Put: dynamic arrays with Variant elements are not yet supported")
+				} else {
+					data, err = encodeVBAFileDynamicArray(value, dynamicElementKind)
+				}
 			} else {
 				data, err = encodeVBAFileArray(value)
 			}
