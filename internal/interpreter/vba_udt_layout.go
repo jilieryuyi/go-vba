@@ -274,7 +274,6 @@ func encodeVBAUDTFixedString(value string, width int) ([]byte, error) {
 	return encoded, nil
 }
 
-
 // encodeVBAUDTFixedArray serializes an allocated fixed-bound array in the
 // runtime's row-major order. Dynamic/unallocated arrays are not file records.
 func encodeVBAUDTFixedArray(value runtime.Variant, field VBAUDTFieldLayout) ([]byte, error) {
