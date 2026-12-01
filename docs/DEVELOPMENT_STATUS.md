@@ -29,7 +29,7 @@
 | P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定与 SEM012/SEM013 源位置诊断已初步实现 |
 | P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统与显式转换已有首版；P3-R01–R04 运算原语和 P3-R05 AST evaluator 首版已接通，完整 VBA 类型语义仍在开发 |
 | P4 过程、控制流与错误处理 | 进行中 | If、Select Case、For、Do、While 已接入执行；For Each 仅支持 Variant 数组；Sub/Function 首版已接入：模块注册、隔离调用帧、必需 ByVal 参数、Function 返回值、Exit Sub/Function 和递归；ByRef 已支持标识符实参及嵌套转发；Optional 默认值和命名参数首版已接入；ParamArray、无括号调用、Property 过程及完整过程级错误状态仍待实现 |
-| P5 类与对象语义 | 部分完成 | Class Module、实例字段/数组、Property、Me、默认成员、事件与 WithEvents 首版已实现；As New 局部/模块/类字段惰性实例化已接入；自定义 Class Module 对象类型约束已覆盖变量、字段、ByVal/ByRef 参数和函数返回值；已初步支持 Implements 声明、接口成员签名验证及接口类型变量接收实现类实例；接口视图成员调用分派、COM 引用计数、跨线程调度及完整 VBA 对象语义仍未实现 |
+| P5 类与对象语义 | 部分完成 | Class Module、实例字段/数组、Property、Me、默认成员、事件与 WithEvents 首版已实现；As New 局部/模块/类字段惰性实例化已接入；自定义 Class Module 对象类型约束已覆盖变量、字段、ByVal/ByRef 参数和函数返回值；已支持 Implements 声明、接口成员签名验证、接口视图成员分派及按依赖顺序批量注册 Class Module；COM 引用计数、跨线程调度及完整 VBA 对象语义仍未实现 |
 | P6 标准库与 Host Adapter | 部分启动 | 已建立基础宿主对象协议；内置函数目录、Office Adapter、能力策略和模拟宿主验收仍待实现 |
 | P7 兼容性验证与发布 | 未开始 | 无兼容性测试套件 |
 
@@ -84,6 +84,17 @@
 - [x] 回归测试覆盖多条 Implements 语法、缺少接口目标、缺少实现成员、签名不兼容、合法接口赋值和不相关对象拒绝。
 - **验收：** 提交 `431842902c4e4296226a5ba4813cd84191cf746e` 对应 GitHub Actions run `46548436322`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **当前限制：** 当前接口契约复用 Class Module 的 Public 过程声明；接口视图上的成员名到 `_IInterface_Member` 的调用分派、Property 接口访问器组合、接口继承/多态歧义、延迟注册和 Type Library 接口尚未实现。接口类型赋值目前不等于完整的 VBA 接口调用兼容。
+### P5-07 — Class Module 依赖感知批量注册（2026-12-01）
+
+- [x] 新增 `EvaluationContext.RegisterClassModules`，允许一次提交多个 Class Module，输入顺序不再要求接口类先于实现类。
+- [x] 按 `Implements` 依赖执行拓扑排序，已注册的外部依赖可直接复用；同批次中的接口契约会先于实现类注册。
+- [x] 注册前检查空模块、非 Class Module、重名、重复项和缺失依赖；检测循环 Implements 依赖。
+- [x] 注册过程中发生错误时回滚本批次已写入的类定义，避免解释器留下部分注册状态。
+- [x] 新增回归测试：实现类先于接口类输入仍可完成注册和接口调用；循环依赖与缺失依赖均在注册前失败且不留下部分状态。
+- **提交：** `ab9e9a623e92247ef2d5c19f19768f02646d5240`（实现）、`a1725f9fdb978ea490bf4bc3d6e3248e9b9bd714`（测试）。
+- **验证状态：** 已查询最新测试提交的 GitHub Actions 和 commit status，当前尚未返回关联 workflow/status；本轮没有本地工作树，因此不宣称 gofmt、`go test ./...` 或 `go vet ./...` 已通过。
+- **边界：** 该 API 是显式批量注册入口，不改变单个 `RegisterClassModule` 的既有行为；不实现 COM Type Library 加载、接口继承或跨 Project 注册。
+
 ## 4. 验证记录
 
 - 既有提交：GitHub Actions run `46272905452` 对表达式 Parser 相关提交执行 gofmt、go test ./...、go vet ./...，全部通过。
@@ -94,7 +105,8 @@
 
 ## 5. 下一步执行顺序
 
-1. 完成 P2-02-REF-02：从被引用项目建立跨项目导出视图，执行有效访问级别与 Option Private Module 过滤。
+1. 验证 P5-07 批量注册提交的 CI；随后补充接口 Property Set、接口参数/返回值边界和多接口同名成员回归。
+2. 完成 P2-02-REF-02：从被引用项目建立跨项目导出视图，执行有效访问级别与 Option Private Module 过滤。
 2. 完成 P2-02-REF-03：定义项目引用优先级、项目别名限定查找及同名导出歧义诊断。
 3. 将跨项目绑定接入 `AnalyzeProjectSemantics`，确保 Option Explicit 不会把已正确导入的名称误判为未声明。
 4. 补齐 Property Get/Let/Set 参数列表、索引参数、Let/Set 值参数及 Get 返回类型兼容性检查。
