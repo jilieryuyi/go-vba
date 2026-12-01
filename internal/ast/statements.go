@@ -275,3 +275,11 @@ type PrintFileItem struct {
 	Expression Expression
 	Separator  token.Kind
 }
+
+type LineInputFileStatement struct {
+	NodeBase
+	FileNumber Expression
+	Target     Expression
+}
+
+func (*LineInputFileStatement) statementNode() {}
