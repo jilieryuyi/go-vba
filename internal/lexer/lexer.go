@@ -43,7 +43,7 @@ func (l *Lexer) Scan() ([]token.Token, []source.Diagnostic) {
 			l.scanString()
 		case r == '#' && l.statementStart && l.isCompilerDirective():
 			l.scanCompilerDirective()
-		case r == '#' && l.hasDateLiteralTerminator():
+		case r == '#' && (l.statementStart || l.hasDateLiteralTerminator()):
 			l.scanDate()
 		case r == '#':
 			l.scanHash()
@@ -311,9 +311,19 @@ func (l *Lexer) scanLineContinuation() {
 // not the beginning of an unterminated date literal.
 func (l *Lexer) hasDateLiteralTerminator() bool {
 	for i := l.offset + 1; i < len(l.input); i++ {
-		switch l.input[i] {
+		switch ch := l.input[i]; ch {
 		case '#':
-			return true
+			// A date/time literal contains a recognizable date or time
+			// separator, or a month/AM-PM word. This avoids treating
+			// "Close #1, #2" as one date literal.
+			for j := l.offset + 1; j < i; j++ {
+				b := l.input[j]
+				if b == '/' || b == ':' || b == '-' ||
+					(b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') {
+					return true
+				}
+			}
+			return false
 		case '\r', '\n':
 			return false
 		}
