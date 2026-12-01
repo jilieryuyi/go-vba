@@ -158,3 +158,28 @@ func TestProjectReferenceGraphAllowsCycles(t *testing.T) {
 		t.Fatalf("cyclic project reference should be represented, not rejected: %v", err)
 	}
 }
+
+
+func TestProjectIdentityPrefersGUIDAndNormalizesIt(t *testing.T) {
+	project, err := New("Accounting")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := project.Identity(), "name:accounting"; got != want {
+		t.Fatalf("fallback project identity = %q, want %q", got, want)
+	}
+	project.GUID = "  {ABCDEF-1234}  "
+	if got, want := project.Identity(), "guid:{abcdef-1234}"; got != want {
+		t.Fatalf("GUID project identity = %q, want %q", got, want)
+	}
+}
+
+func TestSameNamedProjectsCanUseDistinctGUIDIdentities(t *testing.T) {
+	first, _ := New("Shared")
+	second, _ := New("Shared")
+	first.GUID = "{PROJECT-A}"
+	second.GUID = "{PROJECT-B}"
+	if first.Identity() == second.Identity() {
+		t.Fatalf("same-named projects with different GUIDs share identity %q", first.Identity())
+	}
+}
