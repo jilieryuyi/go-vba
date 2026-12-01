@@ -86,10 +86,14 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 				if bound.Upper < bound.Lower {
 					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: invalid array bounds %d To %d", name, field.Name, bound.Lower, bound.Upper)
 				}
-				length := uint64(bound.Upper) - uint64(bound.Lower) + 1
-				if length > uint64(1<<24)/uint64(count) {
-					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: array element count overflows int", name, field.Name)
+				// Compare the inclusive span before adding one. For the full
+				// MinInt64..MaxInt64 range, span+1 would wrap uint64 to zero.
+				maxLength := uint64(1<<24) / uint64(count)
+				span := uint64(bound.Upper) - uint64(bound.Lower)
+				if span >= maxLength {
+					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: array element count exceeds the supported limit", name, field.Name)
 				}
+				length := span + 1
 				count *= int(length)
 			}
 			if count > (1<<24)/elementWidth {
