@@ -1274,12 +1274,41 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 	var moduleTarget *moduleRuntime
 	var moduleProcedure *ast.ProcedureDeclaration
 	var moduleMemberName string
+	var referencedProjectTarget *EvaluationContext
 	if member, ok := call.Callee.(*ast.MemberExpression); ok {
 		if member == nil || member.Receiver == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: invalid member call target", ErrUnsupportedMember)
 		}
-		if moduleIdentifier, ok := member.Receiver.(*ast.IdentifierExpression); ok {
-			moduleTarget = c.modules[normalizeIdentifier(moduleIdentifier.Name)]
+		// A project-qualified procedure has the shape
+		// ProjectAlias.ModuleName.ProcedureName. Resolve only this exact
+		// three-part form; ordinary object and module member calls retain
+		// their existing dispatch paths.
+		if modulePath, isModulePath := member.Receiver.(*ast.MemberExpression); isModulePath && modulePath != nil {
+			if aliasIdentifier, isAlias := modulePath.Receiver.(*ast.IdentifierExpression); isAlias {
+				referencedProjectTarget = c.projectReferences[normalizeIdentifier(aliasIdentifier.Name)]
+				if referencedProjectTarget != nil {
+					moduleTarget = referencedProjectTarget.modules[normalizeIdentifier(modulePath.Name)]
+					if moduleTarget == nil {
+						return runtime.Variant{}, fmt.Errorf("%w: project reference %s module %s", ErrUnknownProcedure, aliasIdentifier.Name, modulePath.Name)
+					}
+					moduleMemberName = member.Name
+					moduleProcedure = moduleTarget.procedures[normalizeIdentifier(member.Name)]
+					if moduleProcedure == nil {
+						return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrUnknownProcedure, modulePath.Name, member.Name)
+					}
+					if moduleTarget.options.PrivateModule {
+						return runtime.Variant{}, fmt.Errorf("%w: module %s is Option Private Module", ErrMemberNotAccessible, modulePath.Name)
+					}
+					access := semantic.EffectiveAccess(moduleTarget.module.Kind, moduleProcedure)
+					if access != ast.PublicAccess && access != ast.GlobalAccess {
+						return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, modulePath.Name, member.Name)
+					}
+				}
+			}
+		}
+		if referencedProjectTarget == nil {
+			if moduleIdentifier, ok := member.Receiver.(*ast.IdentifierExpression); ok {
+				moduleTarget = c.modules[normalizeIdentifier(moduleIdentifier.Name)]
 			if moduleTarget != nil {
 				moduleMemberName = member.Name
 				moduleProcedure = moduleTarget.procedures[normalizeIdentifier(member.Name)]
@@ -1304,6 +1333,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				if semantic.EffectiveAccess(moduleTarget.module.Kind, moduleProcedure) == ast.PrivateAccess && c.currentModule != moduleTarget {
 					return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleIdentifier.Name, member.Name)
 				}
+			}
 			}
 		}
 		if moduleTarget == nil {
@@ -1611,6 +1641,9 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 		arguments[i].value = value
 	}
 	if moduleTarget != nil {
+		if referencedProjectTarget != nil {
+			return referencedProjectTarget.invokeProcedureDeclaration(procedure, moduleTarget, arguments)
+		}
 		return c.invokeProcedureDeclaration(procedure, moduleTarget, arguments)
 	}
 	return c.invokeProcedure(identifier.Name, arguments)
