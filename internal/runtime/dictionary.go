@@ -227,10 +227,11 @@ func (d *Dictionary) SetMemberWithArguments(name string, args []Variant, value V
 
 func (d *Dictionary) VBAForEach() (Enumerator, error) {
 	if d == nil { return nil, ErrDictionaryKeyMissing }
-	keys := d.Keys()
-	values, err := keys.ArrayValues()
-	if err != nil { return nil, err }
-	return &dictionaryEnumerator{keys: values}, nil
+	d.mu.RLock()
+	keys := make([]Variant, len(d.keys))
+	for i := range d.keys { keys[i] = d.keys[i].Clone() }
+	d.mu.RUnlock()
+	return &dictionaryEnumerator{keys: keys}, nil
 }
 
 type dictionaryEnumerator struct {
