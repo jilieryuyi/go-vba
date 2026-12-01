@@ -80,3 +80,113 @@ func TestDynamicArrayEraseDeallocatesAndFixedArrayClears(t *testing.T) {
 		t.Fatalf("fixed Erase value = %v, want 0", value)
 	}
 }
+
+
+func TestMultidimensionalArrayPreserveKeepsRowMajorCoordinatesWhenGrowingAndShrinking(t *testing.T) {
+	value, err := ArrayWithBounds([]ArrayBound{
+		{Lower: 1, Upper: 2},
+		{Lower: -1, Upper: 2},
+	}, Long(-1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []struct {
+		indices []int64
+		value   int64
+	}{
+		{[]int64{1, -1}, 11},
+		{[]int64{1, 2}, 12},
+		{[]int64{2, 0}, 20},
+	} {
+		if err := value.SetArrayAt(item.indices, Long(item.value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	grown, err := value.ReDim([]ArrayBound{
+		{Lower: 1, Upper: 2},
+		{Lower: -1, Upper: 4},
+	}, true)
+	if err != nil {
+		t.Fatalf("grow final dimension: %v", err)
+	}
+	for _, item := range []struct {
+		indices []int64
+		want    int64
+	}{
+		{[]int64{1, -1}, 11},
+		{[]int64{1, 2}, 12},
+		{[]int64{2, 0}, 20},
+	} {
+		got, err := grown.ArrayAt(item.indices)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if number, _ := got.Int64(); number != item.want {
+			t.Fatalf("grown[%v] = %v, want %d", item.indices, got, item.want)
+		}
+	}
+
+	shrunk, err := grown.ReDim([]ArrayBound{
+		{Lower: 1, Upper: 2},
+		{Lower: -1, Upper: 0},
+	}, true)
+	if err != nil {
+		t.Fatalf("shrink final dimension: %v", err)
+	}
+	for _, item := range []struct {
+		indices []int64
+		want    int64
+	}{
+		{[]int64{1, -1}, 11},
+		{[]int64{2, 0}, 20},
+	} {
+		got, err := shrunk.ArrayAt(item.indices)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if number, _ := got.Int64(); number != item.want {
+			t.Fatalf("shrunk[%v] = %v, want %d", item.indices, got, item.want)
+		}
+	}
+	if _, err := shrunk.ArrayAt([]int64{1, 2}); err == nil {
+		t.Fatal("shrunk array must reject an index outside the new final bound")
+	}
+}
+
+func TestMultidimensionalArrayPreserveRejectsNonFinalDimensionChangesAtomically(t *testing.T) {
+	value, err := ArrayWithBounds([]ArrayBound{
+		{Lower: 1, Upper: 2},
+		{Lower: 0, Upper: 2},
+	}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := value.SetArrayAt([]int64{2, 1}, Long(21)); err != nil {
+		t.Fatal(err)
+	}
+
+	invalid := []struct {
+		name   string
+		bounds []ArrayBound
+	}{
+		{"first dimension upper", []ArrayBound{{Lower: 1, Upper: 3}, {Lower: 0, Upper: 2}}},
+		{"first dimension lower", []ArrayBound{{Lower: 0, Upper: 2}, {Lower: 0, Upper: 2}}},
+		{"final dimension lower", []ArrayBound{{Lower: 1, Upper: 2}, {Lower: -1, Upper: 2}}},
+		{"dimension count", []ArrayBound{{Lower: 1, Upper: 2}}},
+	}
+	for _, tc := range invalid {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := value.ReDim(tc.bounds, true); err == nil {
+				t.Fatal("expected ReDim Preserve boundary error")
+			}
+			got, err := value.ArrayAt([]int64{2, 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if number, _ := got.Int64(); number != 21 {
+				t.Fatalf("source array changed after rejected Preserve: %v", got)
+			}
+		})
+	}
+}
