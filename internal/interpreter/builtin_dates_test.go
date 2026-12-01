@@ -124,7 +124,7 @@ func TestVBADateBuiltinArgumentValidation(t *testing.T) {
 	for _, expression := range []string{
 		"Now(1)", "Date(1)", "Time(1)", "DateSerial(2024, 1)", "TimeSerial(1, 2, 3, 4)",
 		"Weekday(DateSerial(2024, 1, 1), 8)", "MonthName(13)", "WeekdayName(0)",
-		"DateSerial(99, 1, 1)",
+		"DateSerial(10000, 1, 1)",
 	} {
 		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
 			t.Errorf("%s: expected argument error", expression)
