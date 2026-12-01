@@ -79,6 +79,7 @@ type Variant struct {
 	arrayBounds  []ArrayBound
 	arrayDefault *Variant
 	fields       map[string]Variant
+	udtName      string
 	errCode      int32
 }
 
@@ -357,11 +358,54 @@ func arrayIndices(flat int, bounds []ArrayBound) []int64 {
 	return indices
 }
 func UserDefined(fields map[string]Variant) Variant {
+	return UserDefinedValue("", fields)
+}
+
+// UserDefinedValue constructs a typed UDT value. Field names are retained as
+// declared while lookups and assignments are case-insensitive.
+func UserDefinedValue(typeName string, fields map[string]Variant) Variant {
 	out := make(map[string]Variant, len(fields))
 	for k, v := range fields {
 		out[k] = v.Clone()
 	}
-	return Variant{kind: UserDefinedKind, fields: out}
+	return Variant{kind: UserDefinedKind, udtName: typeName, fields: out}
+}
+
+// UserDefinedTypeName returns the declared UDT name, or an empty name for an
+// untyped value created with UserDefined.
+func (v Variant) UserDefinedTypeName() (string, error) {
+	if v.kind != UserDefinedKind {
+		return "", ErrKindMismatch
+	}
+	return v.udtName, nil
+}
+
+// Field reads a UDT field by a case-insensitive name and returns a clone.
+func (v Variant) Field(name string) (Variant, error) {
+	if v.kind != UserDefinedKind {
+		return Variant{}, ErrKindMismatch
+	}
+	for fieldName, value := range v.fields {
+		if strings.EqualFold(fieldName, name) {
+			return value.Clone(), nil
+		}
+	}
+	return Variant{}, fmt.Errorf("unknown UDT field %q", name)
+}
+
+// SetField assigns a UDT field by a case-insensitive name. The declared field
+// spelling is preserved and composite values are copied at the boundary.
+func (v *Variant) SetField(name string, value Variant) error {
+	if v == nil || v.kind != UserDefinedKind {
+		return ErrKindMismatch
+	}
+	for fieldName := range v.fields {
+		if strings.EqualFold(fieldName, name) {
+			v.fields[fieldName] = value.Clone()
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown UDT field %q", name)
 }
 
 func (v Variant) Kind() Kind { return v.kind }
