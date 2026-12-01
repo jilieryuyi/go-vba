@@ -121,6 +121,9 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"TimeSerial":  builtinTimeSerial,
 		"DateValue":   builtinDateValue,
 		"TimeValue":   builtinTimeValue,
+		"DateAdd":     builtinDateAdd,
+		"DateDiff":    builtinDateDiff,
+		"DatePart":    builtinDatePartFunction,
 	}
 	for name, function := range functions {
 		if err := c.RegisterBuiltinFunction(name, function); err != nil {
