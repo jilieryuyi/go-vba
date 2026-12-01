@@ -30,7 +30,7 @@
 | P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统与显式转换已有首版；P3-R01–R04 运算原语和 P3-R05 AST evaluator 首版已接通，完整 VBA 类型语义仍在开发 |
 | P4 过程、控制流与错误处理 | 进行中 | If、Select Case、For、Do、While 已接入执行；For Each 仅支持 Variant 数组；Sub/Function 首版已接入：模块注册、隔离调用帧、必需 ByVal 参数、Function 返回值、Exit Sub/Function 和递归；ByRef 已支持标识符实参及嵌套转发；Optional 默认值和命名参数首版已接入；ParamArray、无括号调用、Property 过程及完整过程级错误状态仍待实现 |
 | P5 类与对象语义 | 部分完成 | Class Module、实例字段/数组、Property、Me、默认成员、事件与 WithEvents 首版已实现；As New 局部/模块/类字段惰性实例化已接入；自定义 Class Module 对象类型约束已覆盖变量、字段、ByVal/ByRef 参数和函数返回值；已支持 Implements 声明、接口成员签名验证、接口视图成员分派及按依赖顺序批量注册 Class Module；COM 引用计数、跨线程调度及完整 VBA 对象语义仍未实现 |
-| P6 标准库与 Host Adapter | 部分启动 | 已建立基础宿主对象协议；内置函数目录、Office Adapter、能力策略和模拟宿主验收仍待实现 |
+| P6 标准库与 Host Adapter | 部分启动 | 已建立基础宿主对象协议；已注册 FileLen/FileDateTime/GetAttr/CurDir/Dir，以及 FreeFile/EOF/LOF/Loc/Seek 查询函数；Office Adapter、能力策略和模拟宿主验收仍待实现 |
 | P7 兼容性验证与发布 | 未开始 | 无兼容性测试套件 |
 
 ## 3. 本轮交付
@@ -123,7 +123,13 @@
 
 ## 7. 会话交接记录
 
-### 2026-11-29 — P1-06 语句解析初始实现
+### 2026-12-01 — P6-08 文件句柄查询内置函数
+
+- 交付：新增 `internal/interpreter/builtin_file_io_functions.go` 与对应测试，并在 EvaluationContext 初始化时注册。
+- 新增 VBA 内置函数：`FreeFile([RangeNumber])`、`EOF(FileNumber)`、`LOF(FileNumber)`、`Loc(FileNumber)`、`Seek(FileNumber)`。
+- 参数检查：文件号要求 1–511；FreeFile 区间参数要求 0 或 1；对未打开文件返回运行时错误；Long 返回值执行范围检查。
+- 测试：覆盖 FreeFile 两个区间、EOF 初始状态、LOF、Loc、Seek、读取后位置、未打开句柄和非法参数。
+- **兼容性边界：** 这是查询类内置函数的首版注册；Loc 目前沿用运行时的零基字节偏移 API，尚未实现 VBA Random/Sequential 记录定位规则。Seek 目前仅支持函数形式读取当前位置，不支持 Seek 语句设置位置。Open/Close/Print#/Write#/Input#/Line Input#/Get/Put 仍未接入 Parser/AST/Executor。
 - 交付：新增 `internal/parser/statements.go` 和 `statements_test.go`。
 - 能力：赋值、表达式语句、单行/块 If、标签、GoTo 和 Exit 语句。
 - 测试：覆盖赋值/表达式语句、块 If/Else、单行 If、标签与 GoTo。
@@ -1562,3 +1568,12 @@
 - 测试覆盖文件号 1–255 / 256–511、Input/Output/Append、CR/LF/CRLF 行读取、EOF、LOF、Loc、Seek、关闭和文件号复用、读写权限、缺少 IO capability 等。
 - **兼容边界：** 这是 Host Adapter 可接入的文件流运行时基础，不是完整 VBA 文件语句实现。当前尚未把 `Open ... For ... As #`、`Print #`、`Input #`、`Get/Put` 等语法接入 Parser/AST/Executor；Random 记录长度、Lock、编码、Office 错误号映射亦未完成。
 - **验收：** 文件流代码与测试提交 `d10ba24510b8c0441e8a98fe8392685f7623faa3` 对应 GitHub Actions run `46570515636`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。实现与测试中间提交曾因格式检查失败，已整理并由上述最终提交验收通过。
+
+
+### 2026-12-01 — P6-08 文件句柄查询函数首版
+
+- 已注册 `FreeFile`、`EOF`、`LOF`、`Loc` 和 `Seek` 五个内置函数，连接上一轮的 EvaluationContext 文件流管理 API。
+- 对参数数量、文件号范围、文件句柄打开状态和 Long 返回范围执行检查。
+- 增加独立内置函数测试。
+- 当前 CI：GitHub Actions run `46576278588`，提交 `94ceb0dc950aa656e15951b8ab7459c10540d14e`，正在执行；完成后补录验收结论。
+- 下一步：实现文件语句 AST/parser/executor，优先覆盖 `Open ... For ... As #`、`Close`、`Print #` 和 `Line Input #`，并补充 VBA 错误编号映射。
