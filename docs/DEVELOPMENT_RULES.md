@@ -151,3 +151,13 @@
 - 每一跳均遵守对应项目的 Public/Global、Standard Module、Option Private Module 导出边界；不能因中间项目可访问某个类型就自动将其重新导出。
 - 引用路径应检测重复项目/循环，并保留可定位的 alias 链错误；未知中间 alias 不得退化为按类型名全局搜索。
 - 语义层路径解析 API 的存在不代表 Interpreter 依赖图已接通；只有 staging 导入、跨项目变量实例化和参数/返回端到端测试通过后，才可更新相应计划任务。
+
+
+### 跨项目 UDT 字段依赖解析规则
+
+- 解析一个外部 UDT 的字段类型时，必须从该 UDT 的声明项目开始解析；优先查声明项目自身的 Public 导出类型，再查该项目自身的直接 Project References。
+- 每次跨入一个引用项目，后续字段依赖解析必须切换到该新声明项目自己的 resolver；禁止始终使用最初调用方的 resolver，也禁止按类型名全局搜索。
+- 递归节点必须保留真实 `ProjectIdentity`、`ModuleName` 和原始 Symbol；类型声明归属不能因引用链而被中间项目覆盖。
+- 深层 Public/Private 边界逐跳执行；任意一跳找不到公开类型、发生歧义或循环，都必须失败并保留引用链上下文。
+- 多项目依赖图继续使用 staging maps 原子导入；全部节点与字段验证成功后才能提交正式 EvaluationContext。
+- 端到端依赖图通过不代表跨项目过程执行完成；ByVal/ByRef/Function 返回必须另行验证。
