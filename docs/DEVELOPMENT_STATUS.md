@@ -9,7 +9,7 @@
 | 项目阶段 | P4 — 过程、控制流与错误处理（进行中）；P5 类对象语义已有首版实现 |
 | 总体完成度 | P1–P2 已实现较广子集；P3 已实现 tagged Variant、转换/运算子集、数组与 Static 存储；P4 已实现主要控制流、过程调用、ByRef/Optional/ParamArray、过程级 Static 与部分错误处理；P5 已实现 Class Module、属性、对象生命周期、默认成员及类事件首版；P6 Host Adapter 仍需完善。完整 VBA 兼容性尚未达成 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
-| Lexer | 基础实现，词法覆盖仍不完整 |
+| Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明等语法初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
 | Interpreter | 已实现表达式/语句执行、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label/Err.Number/Description/Source/Raise/Clear、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：完整 Err 错误编号/宿主映射与跨过程 Resume、项目级 Reset、完整数组/对象/类型兼容性（对象变量/字段/过程参数与返回值的 Class Module 精确类型约束已补首版） |
@@ -1586,3 +1586,12 @@
 - 增加测试覆盖连续写入、显式 CRLF 和 Append 行为。
 - 兼容边界：该函数只是供未来 `Print #` 执行器复用的文本写入原语；尚未实现 Print # 的表达式格式化、逗号打印区、分号抑制换行、Tab/Spc、区域性格式和 VBA 文件语句语法。
 - 当前代码提交：`00a60b2f7570f18f57c471ae499b423b52620449`；CI 验收待完成。
+
+
+### 2026-12-01 — 文件号 Hash 词法边界
+
+- 新增 `token.Hash`，用于表示文件语句中的独立 `#` 文件号标记。
+- Lexer 仅在同一物理行存在闭合 `#` 时将其扫描为日期字面量；独立 `#` 扫描为 Hash。
+- `#If/#ElseIf/#Else/#End If/#Const` 编译指令仍优先识别。
+- 新增文件号标记与日期字面量回归测试。
+- **边界：** 这只是词法前置能力，不代表 Open/Close AST、Parser 或执行器已经实现；日期字面量完整语法及类型后缀歧义仍待验证。
