@@ -239,7 +239,6 @@ func TestRandomGetPutHomogeneousMultidimensionalArrayFromSource(t *testing.T) {
 	}
 }
 
-
 func TestBinaryGetPutStringRoundTripFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["string.bin"] = &memoryVBAStream{}
