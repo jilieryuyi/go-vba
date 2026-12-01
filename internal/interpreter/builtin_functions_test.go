@@ -1,0 +1,86 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestCoreVBABuiltInFunctions(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	tests := []struct {
+		expression string
+		wantText   string
+		wantNumber int64
+		wantBool   bool
+		kind       string
+	}{
+		{expression: "IsArray(Array(1, 2))", wantBool: true, kind: "bool"},
+		{expression: "IsArray(42)", wantBool: false, kind: "bool"},
+		{expression: "IsObject(Nothing)", wantBool: true, kind: "bool"},
+		{expression: "IsEmpty(Empty)", wantBool: true, kind: "bool"},
+		{expression: "IsNull(Null)", wantBool: true, kind: "bool"},
+		{expression: "IsNumeric(\"123.5\")", wantBool: true, kind: "bool"},
+		{expression: "IsNumeric(\"abc\")", wantBool: false, kind: "bool"},
+		{expression: "TypeName(123)", wantText: "Long", kind: "text"},
+		{expression: "TypeName(Null)", wantText: "Null", kind: "text"},
+		{expression: "TypeName(Array(1, 2))", wantText: "Variant()", kind: "text"},
+		{expression: "VarType(123)", wantNumber: 3, kind: "number"},
+		{expression: "VarType(True)", wantNumber: 11, kind: "number"},
+		{expression: "VarType(Array(1, 2))", wantNumber: 8204, kind: "number"},
+	}
+	for _, test := range tests {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Errorf("%s: %v", test.expression, err)
+			continue
+		}
+		switch test.kind {
+		case "bool":
+			got, err := value.Bool()
+			if err != nil || got != test.wantBool {
+				t.Errorf("%s = %v, want %v (err %v)", test.expression, got, test.wantBool, err)
+			}
+		case "text":
+			got, err := value.Text()
+			if err != nil || got != test.wantText {
+				t.Errorf("%s = %q, want %q (err %v)", test.expression, got, test.wantText, err)
+			}
+		case "number":
+			got, err := value.Int64()
+			if err != nil || got != test.wantNumber {
+				t.Errorf("%s = %d, want %d (err %v)", test.expression, got, test.wantNumber, err)
+			}
+		}
+	}
+}
+
+func TestRegisterBuiltinFunction(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterBuiltinFunction("HostSum", func(arguments []runtime.Variant) (runtime.Variant, error) {
+		var total int64
+		for _, argument := range arguments {
+			value, err := argument.Int64()
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			total += value
+		}
+		return runtime.Long(int32(total)), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("hostsum(10, 20, 12)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("HostSum = %d, want 42", got)
+	}
+	if err := ctx.RegisterBuiltinFunction("HOSTSUM", func([]runtime.Variant) (runtime.Variant, error) {
+		return runtime.Long(0), nil
+	}); err == nil {
+		t.Fatal("duplicate case-insensitive built-in registration should fail")
+	}
+}
