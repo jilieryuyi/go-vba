@@ -2099,6 +2099,6 @@
 - 新增 Runtime 回归 `TestCloneDeepCopiesNestedUDTAndArrayButPreservesObjectIdentity`。
 - 验证 Variant.Clone 对嵌套 UDT、UDT 内部数组和多维数组中的 UDT 元素进行递归值复制；源值的嵌套字段/数组被修改后，克隆值保持独立。
 - 验证 UDT 对象字段在复制后保留相同 Host Object 指针身份；语言值复制不等于克隆宿主对象。
-- **代码提交：** `cec90d527aca83a6c2a6dd28a1cbad8fb13a4803`。
-- **CI 验收：** Run `46643359704`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。首次提交仅有 gofmt 对齐及尾部空行问题，已修正并以最终提交验收。
+- **代码提交：** `29df1ece50fdf5f9d785df6c4b28c5f52d094106`。
+- **CI 验收：** Run `46643664729`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。首次提交仅有 gofmt 对齐及尾部空行问题，已修正并以最终提交验收。
 - **剩余边界：** 需要在 Interpreter 级验证 ByVal Variant/UDT 参数携带对象字段时的成员调用和失败路径；仍需 Windows Office VBA 差分验证。
