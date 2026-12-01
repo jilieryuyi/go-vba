@@ -2220,3 +2220,13 @@
 - CI Run `46651258654`（Go 1.23）已通过；补充私有类型遮蔽公共类型的最终测试提交 `7339eafe656ad14671060f81d317c8eadfb17226` 对应 Run `46651699584` 也已通过：gofmt、`go test ./...`、`go vet ./...` 全部成功。
 - 当前计划统计：245/395（62.0%），仅表示登记任务交付率。
 - 未完成边界：运行时 Variant 尚未携带 UDT 声明身份；同名 Private UDT 跨模块参数、赋值和返回的严格身份校验进入下一任务。
+
+
+### P3-18 — UDT 稳定声明身份（2026-12-01）
+
+- Runtime Variant 新增 `udtIdentity`，提供 `UserDefinedValueWithIdentity` 和 `UserDefinedTypeIdentity()`；原 `UserDefinedValue` 继续产生空身份以兼容既有宿主注入值。
+- Clone 通过值结构复制保留身份；新增测试验证身份读取、Clone 保留、同名不同声明身份区分，以及旧构造器空身份兼容。
+- Runtime 代码提交：`30613e076f63a755dad233cda49d2a0922e744ba`；测试最终提交：`b5268f20bb410f1c47513ec3125ce52186d3b248`。
+- Go 1.23 CI Run `46652874735` 全部通过：gofmt、`go test ./...`、`go vet ./...`。
+- 本阶段只完成身份的 Runtime 承载，不代表 Interpreter 已按模块声明生成/校验身份；下一步将身份传播到变量、UDT 嵌套字段、数组、ByVal/ByRef 和 Function 返回。
+- 当前计划复选框统计：246/400（61.5%），仅代表登记任务交付率。
