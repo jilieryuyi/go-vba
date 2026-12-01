@@ -212,6 +212,67 @@ func (c *EvaluationContext) ImportReferencedUserTypeFromResolver(
 	return nil
 }
 
+// ImportReferencedUserTypeGraphFromResolver imports a Public UDT and the
+// Public UDT declarations referenced by its fields. Dependencies are imported
+// before their consumers so the existing declaration validator never has to
+// guess which same-named type a field refers to.
+func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
+	resolver *semantic.ProjectReferenceResolver,
+	alias, moduleName, typeName string,
+) error {
+	if resolver == nil {
+		return fmt.Errorf("referenced VBA project resolver is nil")
+	}
+	visiting := make(map[string]bool)
+	imported := make(map[string]bool)
+	var visit func(string, string) error
+	visit = func(module, name string) error {
+		resolved, err := resolver.ResolveQualifiedType(alias, module, name)
+		if err != nil {
+			return fmt.Errorf("resolve referenced VBA UDT %s.%s.%s: %w", alias, module, name, err)
+		}
+		if resolved.Kind != semantic.UserDefinedType || resolved.Symbol == nil {
+			return fmt.Errorf("referenced field type %s.%s.%s is not a UDT", alias, module, name)
+		}
+		declaration, ok := resolved.Symbol.Node.(*ast.UserTypeDeclaration)
+		if !ok || declaration == nil {
+			return fmt.Errorf("referenced UDT %s.%s.%s has no declaration", alias, module, name)
+		}
+		identity := resolved.ProjectIdentity + "." + normalizeIdentifier(resolved.ModuleName) + "." + normalizeIdentifier(declaration.Name)
+		if imported[identity] {
+			return nil
+		}
+		if visiting[identity] {
+			return fmt.Errorf("cyclic referenced VBA UDT dependency at %s.%s.%s", alias, resolved.ModuleName, declaration.Name)
+		}
+		visiting[identity] = true
+		for _, field := range declaration.Fields {
+			if field == nil || field.Type == nil || field.Type.IsVariant || field.Type.IsObject {
+				continue
+			}
+			fieldType := strings.TrimSpace(field.Type.Name)
+			if fieldType == "" {
+				continue
+			}
+			switch normalizeIdentifier(fieldType) {
+			case "variant", "object", "boolean", "byte", "currency", "date",
+				"double", "integer", "long", "longlong", "longptr", "single", "string":
+				continue
+			}
+			if err := visit(resolved.ModuleName, fieldType); err != nil {
+				return fmt.Errorf("field %s.%s: %w", declaration.Name, field.Name, err)
+			}
+		}
+		delete(visiting, identity)
+		if err := c.ImportReferencedUserType(resolved); err != nil {
+			return fmt.Errorf("import referenced VBA UDT %s.%s.%s: %w", alias, resolved.ModuleName, declaration.Name, err)
+		}
+		imported[identity] = true
+		return nil
+	}
+	return visit(moduleName, typeName)
+}
+
 // RegisterVBAUDTLayout installs an explicit byte layout for a declared UDT.
 // Offsets and padding must come from the host/target VBA compatibility profile;
 // this method deliberately does not infer them from Go or declaration order.
