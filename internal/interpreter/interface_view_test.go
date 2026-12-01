@@ -1,0 +1,110 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestImplementsInterfaceViewDispatchAndIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	for _, name := range []string{"IReader", "IWriter"} {
+		if err := ctx.RegisterClassModule(&ast.Module{
+			Name: name, Kind: ast.ClassModule,
+			Declarations: []ast.Declaration{{
+				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Read",
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "offset", Type: longType, Passing: ast.ByVal}},
+			}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	implementation := &ast.Module{
+		Name: "MultiReader", Kind: ast.ClassModule,
+		Implements: []string{"IReader", "IWriter"},
+		Declarations: []ast.Declaration{
+			{Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IReader_Read",
+				ReturnType: longType, Parameters: []*ast.Parameter{{Name: "offset", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext(" _IReader_Read = offset + 1 ")},
+			{Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IWriter_Read",
+				ReturnType: longType, Parameters: []*ast.Parameter{{Name: "offset", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext(" _IWriter_Read = offset + 100 ")},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim concrete As MultiReader\nDim reader As IReader\nDim writer As IWriter\nSet concrete = New MultiReader\nSet reader = concrete\nSet writer = concrete")); err != nil {
+		t.Fatal(err)
+	}
+	readerValue, err := ctx.Evaluate(parseExpressionForContext("reader.Read(2)"))
+	if err != nil {
+		t.Fatalf("IReader dispatch: %v", err)
+	}
+	if got, _ := readerValue.Int64(); got != 3 {
+		t.Fatalf("reader.Read(2) = %d, want 3", got)
+	}
+	writerValue, err := ctx.Evaluate(parseExpressionForContext("writer.Read(2)"))
+	if err != nil {
+		t.Fatalf("IWriter dispatch: %v", err)
+	}
+	if got, _ := writerValue.Int64(); got != 102 {
+		t.Fatalf("writer.Read(2) = %d, want 102", got)
+	}
+	identity, err := ctx.Evaluate(parseExpressionForContext("concrete Is reader"))
+	if err != nil {
+		t.Fatalf("interface view identity: %v", err)
+	}
+	if got, _ := identity.Bool(); !got {
+		t.Fatal("concrete Is reader = False, want True")
+	}
+	// A view remains a typed reference to the original concrete class.
+	if err := ctx.Execute(parseStatementsForContext("Set concrete = reader")); err != nil {
+		t.Fatalf("assign interface view back to concrete type: %v", err)
+	}
+}
+
+func TestImplementsInterfaceViewPropertyGetAndLet(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IValue", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType},
+			{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByVal}}},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "ValueStore", Kind: ast.ClassModule, Implements: []string{"IValue"},
+		Declarations: []ast.Declaration{
+			{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			{Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IValue_Value", ReturnType: longType,
+				Body: parseStatementsForContext("_IValue_Value = mValue")},
+			{Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IValue_Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("mValue = newValue")},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim item As IValue\nSet item = New ValueStore\nitem.Value = 37")); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
+	if err != nil {
+		t.Fatalf("interface Property Get: %v", err)
+	}
+	if got, _ := value.Int64(); got != 37 {
+		t.Fatalf("item.Value = %d, want 37", got)
+	}
+	_ = runtime.Nothing() // keep this test's runtime dependency explicit for identity-related interface coverage.
+}
