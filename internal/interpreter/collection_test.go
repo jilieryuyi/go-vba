@@ -10,27 +10,55 @@ import (
 func TestBuiltInCollectionSupportsMembersAndForEach(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	value, err := ctx.Resolve("__new_class__:Collection")
-	if err != nil { t.Fatal(err) }
-	if err := ctx.DeclareVariable("items", value); err != nil { t.Fatal(err) }
-	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil { t.Fatal(err) }
-	if err := ctx.DeclareVariable("total", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("items", value); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("total", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
 
 	for _, expression := range []string{"items.Add(4, \"a\")", "items.Add(6, \"b\")"} {
-		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err != nil { t.Fatalf("%s: %v", expression, err) }
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err != nil {
+			t.Fatalf("%s: %v", expression, err)
+		}
 	}
 	count, err := ctx.Evaluate(parseExpressionForContext("items.Count"))
-	if err != nil { t.Fatal(err) }
-	if n, _ := count.Int64(); n != 2 { t.Fatalf("Count = %d, want 2", n) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := count.Int64(); n != 2 {
+		t.Fatalf("Count = %d, want 2", n)
+	}
 	item, err := ctx.Evaluate(parseExpressionForContext("items.Item(\"b\")"))
-	if err != nil { t.Fatal(err) }
-	if n, _ := item.Int64(); n != 6 { t.Fatalf("Item(key) = %d, want 6", n) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := item.Int64(); n != 6 {
+		t.Fatalf("Item(key) = %d, want 6", n)
+	}
 
-	if err := ctx.Execute(parseStatementsForContext("For Each item In items\n total = total + item\nNext item")); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("For Each item In items\n total = total + item\nNext item")); err != nil {
+		t.Fatal(err)
+	}
 	total, _ := ctx.Variables.Get("total")
-	if n, _ := total.Float64(); n != 10 { t.Fatalf("For Each total = %v, want 10", n) }
+	if n, _ := total.Float64(); n != 10 {
+		t.Fatalf("For Each total = %v, want 10", n)
+	}
 
-	if _, err := ctx.Evaluate(parseExpressionForContext("items.Remove(1)")); err != nil { t.Fatal(err) }
+	if _, err := ctx.Evaluate(parseExpressionForContext("items.Remove(1)")); err != nil {
+		t.Fatal(err)
+	}
 	count, err = ctx.Evaluate(parseExpressionForContext("items.Count"))
-	if err != nil { t.Fatal(err) }
-	if n, _ := count.Int64(); n != 1 { t.Fatalf("Count after Remove = %d, want 1", n) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := count.Int64(); n != 1 {
+		t.Fatalf("Count after Remove = %d, want 1", n)
+	}
 }
