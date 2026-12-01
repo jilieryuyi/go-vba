@@ -70,7 +70,7 @@ func TestBinaryGetPutHomogeneousArrayFromSource(t *testing.T) {
 	if err := ctx.Variables.Declare("values", values, false); err != nil {
 		t.Fatal(err)
 	}
-	executeFileSource(t, ctx, "Open \"array.bin\" For Binary Access Read Write As #3\nPut #3,, values\nSeek #3, 1\nGet #3,, values\nClose #3")
+	executeFileSource(t, ctx, "Open \"array.bin\" For Binary Access Read Write As #3\nPut #3,, values\nvalues(0) = 0\nvalues(1) = 0\nvalues(2) = 0\nSeek #3, 1\nGet #3,, values\nClose #3")
 	got, err := ctx.Variables.Get("values")
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord(t *testing.T) {
 	if err := ctx.Variables.Declare("values", values, false); err != nil {
 		t.Fatal(err)
 	}
-	executeFileSource(t, ctx, "Open \"array.dat\" For Random As #4 Len = 8\nPut #4, 1, values\nGet #4, 1, values\nClose #4")
+	executeFileSource(t, ctx, "Open \"array.dat\" For Random As #4 Len = 8\nPut #4, 1, values\nvalues(0) = 0\nvalues(1) = 0\nGet #4, 1, values\nClose #4")
 	if len(fs.files["array.dat"].data) != 8 {
 		t.Fatalf("file size = %d, want 8", len(fs.files["array.dat"].data))
 	}
