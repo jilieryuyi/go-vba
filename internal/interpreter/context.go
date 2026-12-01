@@ -1641,9 +1641,31 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if err != nil {
 		return err
 	}
-	size, err := vbaFileValueSize(current.Kind())
-	if err != nil {
-		return err
+	size := 0
+	if current.Kind() == runtime.ArrayKind {
+		elements, arrayErr := current.Elements()
+		if arrayErr != nil {
+			return arrayErr
+		}
+		for _, element := range elements {
+			width, widthErr := vbaFileValueSize(element.Kind())
+			if widthErr != nil {
+				return widthErr
+			}
+			if size > int(^uint(0)>>1)-width {
+				return fmt.Errorf("Get: array byte length overflow")
+			}
+			size += width
+		}
+		if len(elements) == 0 {
+			return fmt.Errorf("Get: unallocated or empty arrays are not supported")
+		}
+	} else {
+		var sizeErr error
+		size, sizeErr = vbaFileValueSize(current.Kind())
+		if sizeErr != nil {
+			return sizeErr
+		}
 	}
 	file := c.openFile(number, "Get")
 	if file == nil {
@@ -1675,7 +1697,12 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if err != nil {
 		return err
 	}
-	value, _, err := decodeVBAFileValue(current.Kind(), data)
+	var value runtime.Variant
+	if current.Kind() == runtime.ArrayKind {
+		value, err = decodeVBAFileArray(current, data)
+	} else {
+		value, _, err = decodeVBAFileValue(current.Kind(), data)
+	}
 	if err != nil {
 		return err
 	}
@@ -1696,7 +1723,12 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	if err != nil {
 		return err
 	}
-	data, err := encodeVBAFileValue(value)
+	var data []byte
+	if value.Kind() == runtime.ArrayKind {
+		data, err = encodeVBAFileArray(value)
+	} else {
+		data, err = encodeVBAFileValue(value)
+	}
 	if err != nil {
 		return err
 	}
