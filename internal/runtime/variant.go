@@ -206,6 +206,14 @@ func (v Variant) ArrayBounds() ([]ArrayBound, error) {
 	return append([]ArrayBound(nil), v.arrayBounds...), nil
 }
 
+// ArrayElementDefault returns the declared default value used to type array elements.
+func (v Variant) ArrayElementDefault() (Variant, error) {
+	if v.kind != ArrayKind {
+		return Variant{}, ErrKindMismatch
+	}
+	return v.arrayDefaultValue(), nil
+}
+
 // IsArrayAllocated reports whether an Array Variant has allocated dimensions.
 func (v Variant) IsArrayAllocated() bool {
 	return v.kind == ArrayKind && len(v.arrayBounds) > 0
