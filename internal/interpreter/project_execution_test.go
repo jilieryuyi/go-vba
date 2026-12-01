@@ -1221,6 +1221,67 @@ func TestSourceLevelCrossProjectByRefVariantArrayRejectsTypedArray(t *testing.T)
 	}
 }
 
+func TestSourceLevelCrossProjectArrayBindingFailureLeavesExecutionStateUntouched(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "Calls", Type: &ast.TypeReference{Name: "Long"},
+		}}},
+		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{{
+			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
+		}}, nil, "Calls = Calls + 1"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "payload", Type: &ast.TypeReference{Name: "String"}, IsArray: true,
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil, "Call Lib.Api.Mutate(payload)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	callerVariables, targetVariables := caller.Variables, target.Variables
+	callerModule, targetModule := caller.currentModule, target.currentModule
+	callerOptions, targetOptions := caller.Options, target.Options
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("binding failure = %v, want ErrUnsupportedArgument", err)
+	}
+	if caller.Variables != callerVariables || target.Variables != targetVariables {
+		t.Fatal("variable environment pointer changed after rejected cross-project binding")
+	}
+	if caller.currentModule != callerModule || target.currentModule != targetModule {
+		t.Fatal("current module was not restored after rejected cross-project binding")
+	}
+	if caller.Options != callerOptions || target.Options != targetOptions {
+		t.Fatal("module options changed after rejected cross-project binding")
+	}
+	if caller.callDepth != 0 || target.callDepth != 0 || len(caller.callStack) != 0 || len(target.callStack) != 0 {
+		t.Fatalf("call state leaked after binding failure: caller depth/stack=%d/%d target=%d/%d",
+			caller.callDepth, len(caller.callStack), target.callDepth, len(target.callStack))
+	}
+	if caller.projectExecution.depth() != 0 || target.projectExecution.depth() != 0 ||
+		len(caller.projectExecution.snapshot()) != 0 || len(target.projectExecution.snapshot()) != 0 {
+		t.Fatal("project execution coordinator retained a frame after rejected binding")
+	}
+	if module := target.modules["api"]; module == nil || len(module.staticLocals) != 0 {
+		t.Fatal("failed argument binding allocated callee Static-local state")
+	}
+	calls, err := target.modules["api"].variables.Get("Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 0 {
+		t.Fatalf("callee Calls = %d, want 0 because binding failed before procedure entry", got)
+	}
+}
+
 type crossProjectArrayHostCounter struct {
 	calls int
 }
