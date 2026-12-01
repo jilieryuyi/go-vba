@@ -1483,3 +1483,12 @@
 - [x] 为默认成员提供独立的 Let / Set 写入协议，避免将索引赋值误当作数组赋值。
 - [x] 内置 `Collection` 将 `Item` 暴露为默认成员，支持 `items(1)`、`items("key")` 和 `items(1) = value`。
 - [ ] 后续补齐 Collection 的命名参数、缺省参数位置语义及对象引用赋值边界，并扩展更多标准库对象。
+
+
+### 2026-12-01 — P6 标准对象工厂与 Scripting.Dictionary
+
+- 交付：为解释器增加 `RegisterObjectFactory`，统一注册内置对象和宿主适配对象构造器；内置注册 `Collection`、`Dictionary` 与 `Scripting.Dictionary`。
+- 运行时：新增 `internal/runtime/dictionary.go`，实现有序键值存储、`Count`、`Add`、`Exists`、`Item`、`Remove`、`RemoveAll`、`Keys`、`Items`、默认成员读取/写入、`CompareMode` 与 For Each 键枚举。
+- 兼容边界：当前 CompareMode 支持 BinaryCompare(0) 与 TextCompare(1)；DatabaseCompare(2) 暂不支持。键值规范化目前以字符串转换为基础，复杂 Variant 键类型的等价规则仍待完善；未实现 COM 的 ProgID/CreateObject 激活。
+- 测试：新增运行时字典行为、文本比较、重复键、快照枚举，以及解释器对象工厂注册和 VBA 调用语法测试。
+- 验证：本轮 GitHub Actions 尚待执行；在 CI 通过前不将本轮实现标记为验证完成。
