@@ -142,3 +142,12 @@
 - staging 必须复用与正式导入相同的类型声明验证逻辑；不得通过跳过验证或按简单类型名猜测来实现原子性。
 - 回归测试至少覆盖“前置 Public 依赖已成功暂存、后续 Private/无效依赖失败”的情形，并验证失败后上下文仍可用于后续合法导入。
 - 跨项目依赖穿透必须逐跳解析 Project Reference，并保留原始 ProjectIdentity、声明模块及引用链；禁止把二级依赖的类型身份改写为直接引用项目身份。
+
+
+### 多级 Project Reference 路径解析
+
+- A 引用 B、B 引用 C 时，必须使用显式 alias path 逐跳解析；每一跳都在该跳来源项目自己的 ProjectReferenceResolver 中查找下一层 alias。
+- 最终类型必须从最终项目的 Public export view 解析，ResolvedType.ProjectIdentity、声明模块和 Symbol 必须保留最终声明来源；不得把二级依赖的类型归属改写为直接引用项目。
+- 每一跳均遵守对应项目的 Public/Global、Standard Module、Option Private Module 导出边界；不能因中间项目可访问某个类型就自动将其重新导出。
+- 引用路径应检测重复项目/循环，并保留可定位的 alias 链错误；未知中间 alias 不得退化为按类型名全局搜索。
+- 语义层路径解析 API 的存在不代表 Interpreter 依赖图已接通；只有 staging 导入、跨项目变量实例化和参数/返回端到端测试通过后，才可更新相应计划任务。
