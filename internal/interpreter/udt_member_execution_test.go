@@ -84,15 +84,15 @@ func TestUDTDynamicArrayFieldReDimPreserveEraseLifecycle(t *testing.T) {
 					{Name: "Items", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
 				},
 			},
-			&ast.VariableDeclaration{
-				Variables: []*ast.VariableDeclarator{
-					{Name: "record", Type: &ast.TypeReference{Name: "Record"}},
-				},
-			},
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module with dynamic UDT array field: %v", err)
+	}
+	if err := ctx.DeclareVariable("record", runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"Items": runtime.UnallocatedArrayWithDefault(runtime.Long(0)),
+	})); err != nil {
+		t.Fatal(err)
 	}
 	initial, err := ctx.Evaluate(parseExpressionForContext("record.Items"))
 	if err != nil {
@@ -170,14 +170,18 @@ func TestUDTFixedArrayFieldRejectsReDimAndEraseResets(t *testing.T) {
 					},
 				},
 			},
-			&ast.VariableDeclaration{
-				Variables: []*ast.VariableDeclarator{
-					{Name: "record", Type: &ast.TypeReference{Name: "FixedRecord"}},
-				},
-			},
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	fixedItems, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("record", runtime.UserDefinedValue("FixedRecord", map[string]runtime.Variant{
+		"Items": fixedItems,
+	})); err != nil {
 		t.Fatal(err)
 	}
 	if err := ctx.Execute(parseStatementsForContext("record.Items(1) = 9")); err != nil {
