@@ -446,7 +446,8 @@
 - [x] Line Input # 文本行读取与赋值初始实现
 - [ ] Print # 固定 Print Zones、数值/日期格式及区域设置语义
 - [ ] Write #、Input # 结构化字段序列化/解析
-- [ ] Get / Put Binary 与 Random 记录语义
+- [x] Get / Put Binary 与 Random 底层字节/固定记录 API
+- [ ] Get / Put / Seek 语句 AST、Parser、Executor 及 VBA 类型布局
 - [ ] 对照 Microsoft VBA 参考环境验证错误编号、权限、锁定和 EOF 边界
 
 
@@ -459,3 +460,15 @@
 - [ ] Currency / Decimal / Single 精度保持及区域性数字/日期格式
 - [ ] Get / Put Binary 与 Random 记录语义
 - [ ] Office VBA 差分测试与文件锁定/共享访问
+
+### P6-10 — Binary / Random 文件访问原语（2026-12-01）
+
+- [x] Binary 模式原始字节 Get/Put API：支持显式 1-based 字节位置和当前文件位置。
+- [x] Random 模式固定记录长度配置及按 1-based 记录号 Get/Put/Seek API。
+- [x] 对 Get/Put 执行文件模式、读写权限、位置和记录长度检查；短读不返回部分成功记录。
+- [x] 使用字节缓冲区作为二进制边界，不依赖 Go struct 内存布局。
+- [ ] 将 `Open ... Len =` 接入 AST/Parser/Executor，并将 Len 传给 Random record length primitive。
+- [ ] 将 `Get #`、`Put #`、`Seek #` 接入 AST/Parser/Executor，定义可支持的 VBA 类型序列化子集。
+- [ ] 明确 VBA 固定长度类型、String、Variant、UDT 的字段宽度、字节序、对齐与填充；与 Office VBA 参考环境差分验证。
+- [ ] 补齐 Random 模式 Loc/Seek/EOF 的记录编号语义与错误编号。
+
