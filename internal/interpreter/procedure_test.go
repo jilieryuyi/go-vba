@@ -873,7 +873,6 @@ func TestNestedUDTByValAndFunctionReturnAreIndependent(t *testing.T) {
 		}
 	}
 	assertField(source, []string{"Inner", "Count"}, 10)
-	assertField(source, []string{"Values"}, 0) // replaced below by the indexed read
 	sourceValues, err := source.Field("Values")
 	if err != nil {
 		t.Fatal(err)
