@@ -345,3 +345,66 @@ func TestImplementsInterfaceViewByValParameterKeepsStaticDispatch(t *testing.T) 
 		t.Fatalf("consumer.Consume(reader) = %d, want 24", got)
 	}
 }
+
+
+func TestImplementsInterfaceFunctionReturnKeepsDeclaredView(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	readerContract := &ast.Module{
+		Name: "IReader", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Read",
+			ReturnType: longType,
+			Parameters: []*ast.Parameter{{Name: "offset", Type: longType, Passing: ast.ByVal}},
+		}},
+	}
+	if err := ctx.RegisterClassModule(readerContract); err != nil {
+		t.Fatal(err)
+	}
+	factoryContract := &ast.Module{
+		Name: "IReaderFactory", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Create",
+			ReturnType: &ast.TypeReference{Name: "IReader"},
+		}},
+	}
+	if err := ctx.RegisterClassModule(factoryContract); err != nil {
+		t.Fatal(err)
+	}
+	readerImplementation := &ast.Module{
+		Name: "ConcreteReader", Kind: ast.ClassModule,
+		Implements: []string{"IReader"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IReader_Read",
+			ReturnType: longType,
+			Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
+			Body:       parseStatementsForContext("_IReader_Read = position + 30"),
+		}},
+	}
+	if err := ctx.RegisterClassModule(readerImplementation); err != nil {
+		t.Fatal(err)
+	}
+	factoryImplementation := &ast.Module{
+		Name: "ReaderFactory", Kind: ast.ClassModule,
+		Implements: []string{"IReaderFactory"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IReaderFactory_Create",
+			ReturnType: &ast.TypeReference{Name: "IReader"},
+			Body:       parseStatementsForContext("Set _IReaderFactory_Create = New ConcreteReader"),
+		}},
+	}
+	if err := ctx.RegisterClassModule(factoryImplementation); err != nil {
+		t.Fatal(err)
+	}
+	source := "Dim factory As IReaderFactory\nDim reader As IReader\nSet factory = New ReaderFactory\nSet reader = factory.Create()"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("reader.Read(2)"))
+	if err != nil {
+		t.Fatalf("interface Function return dispatch: %v", err)
+	}
+	if got, _ := value.Int64(); got != 32 {
+		t.Fatalf("reader.Read(2) = %d, want 32", got)
+	}
+}
