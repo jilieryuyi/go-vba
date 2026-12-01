@@ -140,6 +140,17 @@ func dateWeekStart(date time.Time, firstDay time.Weekday) time.Time {
 	return dateAtMidnight(date).AddDate(0, 0, -day)
 }
 
+func dateTimeBoundary(date time.Time, interval vbaDateInterval) time.Time {
+	switch interval {
+	case intervalHour:
+		return time.Date(date.Year(), date.Month(), date.Day(), date.Hour(), 0, 0, 0, date.Location())
+	case intervalMinute:
+		return time.Date(date.Year(), date.Month(), date.Day(), date.Hour(), date.Minute(), 0, 0, date.Location())
+	default:
+		return time.Date(date.Year(), date.Month(), date.Day(), date.Hour(), date.Minute(), date.Second(), 0, date.Location())
+	}
+}
+
 func vbaFirstWeekStart(year int, firstDay time.Weekday, firstWeek int64) time.Time {
 	jan1 := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
 	offset := (int(firstDay) - int(jan1.Weekday()) + 7) % 7
@@ -229,11 +240,11 @@ func builtinDateDiff(arguments []runtime.Variant) (runtime.Variant, error) {
 	case intervalWeek:
 		difference = dateWeekStart(date2, firstDay).Unix()/604800 - dateWeekStart(date1, firstDay).Unix()/604800
 	case intervalHour:
-		difference = date2.UTC().Unix()/3600 - date1.UTC().Unix()/3600
+		difference = dateTimeBoundary(date2, intervalHour).Unix()/3600 - dateTimeBoundary(date1, intervalHour).Unix()/3600
 	case intervalMinute:
-		difference = date2.UTC().Unix()/60 - date1.UTC().Unix()/60
+		difference = dateTimeBoundary(date2, intervalMinute).Unix()/60 - dateTimeBoundary(date1, intervalMinute).Unix()/60
 	case intervalSecond:
-		difference = date2.UTC().Unix() - date1.UTC().Unix()
+		difference = dateTimeBoundary(date2, intervalSecond).Unix() - dateTimeBoundary(date1, intervalSecond).Unix()
 	}
 	if difference < -2147483648 || difference > 2147483647 {
 		return runtime.Variant{}, fmt.Errorf("DateDiff: result out of Long range")
