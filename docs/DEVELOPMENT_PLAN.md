@@ -480,6 +480,6 @@
 - [x] Parser 支持 Get # / Put # 的省略记录号形式，以及显式记录号形式；支持 Seek # 文件号与位置。
 - [x] Lexer 正确区分 Get/Put/Seek 的文件号 `#` 标记与 `#date#` 日期字面量。
 - [ ] 将 AST 接入执行器：Binary 模式按字节读取/写入；Random 模式按记录号读取/写入；Seek 语句设置当前文件位置。
-- [ ] 定义 VBA 数据类型与文件记录之间的序列化协议；不得直接序列化 Go struct 内存布局。
+- [ ] 扩展 VBA 文件序列化协议：当前已实现 Byte/Boolean/Integer/Long/LongLong/Single/Double/Currency/Date 固定宽度标量；String、Variant、Decimal、LongPtr、数组、UDT 的布局仍待实现。不得直接序列化 Go struct 内存布局。
 - [ ] 覆盖错误编号、短读、未分配缓冲区、UDT 固定布局、字符串长度及记录边界测试。
 - **当前边界：** AST/Parser 已覆盖 Get/Put/Seek，Lexer 文件号标记已修正；仅 Seek # 已接入执行器。Get/Put 尚不能执行，VBA 类型编码器仍待实现。
