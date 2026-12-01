@@ -3,6 +3,7 @@ package interpreter
 import (
 	"fmt"
 	"io"
+	"math"
 )
 
 // SetRandomRecordLength configures the fixed record size for a file opened in
@@ -92,6 +93,20 @@ func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byt
 
 // GetFileRecord reads one fixed-length Random-mode record. record is 1-based;
 // recordLength is configured through SetRandomRecordLength.
+func randomRecordOffset(record, recordLength int64) (int64, error) {
+	if record < 1 {
+		return 0, fmt.Errorf("record number must be greater than zero")
+	}
+	if recordLength < 1 {
+		return 0, fmt.Errorf("record length must be positive")
+	}
+	index := record - 1
+	if index > math.MaxInt64/recordLength {
+		return 0, fmt.Errorf("record %d offset overflows int64", record)
+	}
+	return index * recordLength, nil
+}
+
 func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, error) {
 	file := c.openFile(number, "Get")
 	if file == nil {
@@ -103,10 +118,10 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 	if file.access == VBAFileWrite {
 		return nil, fmt.Errorf("Get: file number %d is not readable", number)
 	}
-	if record < 1 {
-		return nil, fmt.Errorf("Get: record number must be greater than zero")
+	offset, err := randomRecordOffset(record, file.recordLen)
+	if err != nil {
+		return nil, fmt.Errorf("Get: %w", err)
 	}
-	offset := (record - 1) * file.recordLen
 	if _, err := file.stream.Seek(offset, io.SeekStart); err != nil {
 		return nil, fmt.Errorf("Get: seek record %d: %w", record, err)
 	}
@@ -130,13 +145,13 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	if file.access == VBAFileRead {
 		return fmt.Errorf("Put: file number %d is not writable", number)
 	}
-	if record < 1 {
-		return fmt.Errorf("Put: record number must be greater than zero")
+	offset, err := randomRecordOffset(record, file.recordLen)
+	if err != nil {
+		return fmt.Errorf("Put: %w", err)
 	}
 	if int64(len(data)) != file.recordLen {
 		return fmt.Errorf("Put: record has %d bytes; configured length is %d", len(data), file.recordLen)
 	}
-	offset := (record - 1) * file.recordLen
 	if _, err := file.stream.Seek(offset, io.SeekStart); err != nil {
 		return fmt.Errorf("Put: seek record %d: %w", record, err)
 	}
@@ -160,10 +175,11 @@ func (c *EvaluationContext) SeekFileRecord(number int, record int64) (int64, err
 	if file.mode != VBAFileRandom || file.recordLen < 1 {
 		return 0, fmt.Errorf("Seek: Random mode requires a configured record length")
 	}
-	if record < 1 {
-		return 0, fmt.Errorf("Seek: record number must be greater than zero")
+	offset, err := randomRecordOffset(record, file.recordLen)
+	if err != nil {
+		return 0, fmt.Errorf("Seek: %w", err)
 	}
-	if _, err := file.stream.Seek((record-1)*file.recordLen, io.SeekStart); err != nil {
+	if _, err := file.stream.Seek(offset, io.SeekStart); err != nil {
 		return 0, fmt.Errorf("Seek: %w", err)
 	}
 	return record, nil
