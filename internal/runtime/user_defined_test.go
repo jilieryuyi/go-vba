@@ -47,7 +47,6 @@ func TestTypedUserDefinedCloneIsIndependent(t *testing.T) {
 	}
 }
 
-
 func TestUserDefinedDeclarationIdentitySurvivesClone(t *testing.T) {
 	value := UserDefinedValueWithIdentity("Record", "project:module-a:record", map[string]Variant{
 		"Value": Long(7),
