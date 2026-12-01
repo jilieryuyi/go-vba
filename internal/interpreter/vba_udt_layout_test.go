@@ -271,3 +271,65 @@ func TestVBAUDTLayoutRejectsOverflowingFixedArrayBounds(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAUDTLayoutSnapshotsNestedLayoutMetadata(t *testing.T) {
+	child, err := NewVBAUDTLayout("Child", []VBAUDTFieldLayout{
+		{Name: "Value", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, err := NewVBAUDTLayout("Parent", []VBAUDTFieldLayout{
+		{Name: "Nested", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Mutating the original child after parent construction must not alter
+	// the parent's validated nested byte layout.
+	child.Fields[0].Offset = 4
+	child.Size = 8
+	value := runtime.UserDefinedValue("Parent", map[string]runtime.Variant{
+		"Nested": runtime.UserDefinedValue("Child", map[string]runtime.Variant{
+			"Value": runtime.Long(0x12345678),
+		}),
+	})
+	nested, err := value.Field("Nested")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := parent.Encode(map[string]runtime.Variant{"Nested": nested})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(encoded); got != 4 {
+		t.Fatalf("encoded parent size = %d, want 4 (original nested layout)", got)
+	}
+	decoded, err := parent.Decode(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decodedNested, err := decoded["Nested"].Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := decodedNested.Int64(); got != 0x12345678 {
+		t.Fatalf("nested value = %#x, want %#x", got, int64(0x12345678))
+	}
+}
+
+func TestVBAUDTLayoutRejectsUnknownValueFields(t *testing.T) {
+	layout, err := NewVBAUDTLayout("Pair", []VBAUDTFieldLayout{
+		{Name: "Left", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := layout.Encode(map[string]runtime.Variant{
+		"Left": runtime.Long(1), "Typo": runtime.Long(2),
+	}); err == nil {
+		t.Fatal("expected unknown field to be rejected")
+	}
+}
