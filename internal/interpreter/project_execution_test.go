@@ -234,3 +234,68 @@ func TestProjectExecutionCoordinatorEnforcesSharedCallDepth(t *testing.T) {
 		t.Fatalf("coordinator depth after unwind = %d, want 0", got)
 	}
 }
+
+
+func TestSourceLevelProjectQualifiedCallPreservesCallerByRefAndTargetScope(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Bump", ast.FunctionProcedure, []*ast.Parameter{{Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}}}, &ast.TypeReference{Name: "Long"}, "value = value + 1\nCalls = Calls + 1\nBump = value"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	client := &ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Counter", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Run", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Run = Lib.Api.Bump(Counter)"),
+	}}
+	if err := caller.RegisterModule(client); err != nil {
+		t.Fatal(err)
+	}
+	result, err := caller.Evaluate(parseExpressionForContext("Run()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := result.Int64(); got != 1 {
+		t.Fatalf("Run result = %d, want 1", got)
+	}
+	counter, _ := caller.modules["client"].variables.Get("Counter")
+	if got, _ := counter.Int64(); got != 1 {
+		t.Fatalf("caller Counter = %d, want ByRef write-through value 1", got)
+	}
+	calls, _ := target.modules["api"].variables.Get("Calls")
+	if got, _ := calls.Int64(); got != 1 {
+		t.Fatalf("target project Calls = %d, want 1", got)
+	}
+}
+
+func TestSourceLevelProjectQualifiedCallRejectsPrivateExports(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	privateProcedure := procedure("Hidden", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Hidden = 7")
+	privateProcedure.Access = ast.PrivateAccess
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{privateProcedure}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := caller.Evaluate(parseExpressionForContext("Lib.Api.Hidden()")); !errors.Is(err, ErrMemberNotAccessible) {
+		t.Fatalf("Private project procedure error = %v, want ErrMemberNotAccessible", err)
+	}
+
+	privateModule := &ast.Module{Name: "PrivateApi", Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "Private", Value: &ast.IdentifierExpression{Name: "Module"}}},
+		Declarations: []ast.Declaration{procedure("Visible", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Visible = 9")},
+	}
+	if err := target.RegisterModule(privateModule); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := caller.Evaluate(parseExpressionForContext("Lib.PrivateApi.Visible()")); !errors.Is(err, ErrMemberNotAccessible) {
+		t.Fatalf("Option Private Module error = %v, want ErrMemberNotAccessible", err)
+	}
+}
