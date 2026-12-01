@@ -961,7 +961,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 源码级跨项目调用支持声明数组整体 ByRef：目标过程可修改多个元素，调用方数组共享同一存储；覆盖固定/动态数组、多层过程转发及二维非零下界数组（Go 1.23 CI Run 46768939764 通过）。
 - [x] 源码级跨项目调用支持数组元素 lvalue ByRef，并验证额外括号强制按值与整个数组 ByRef 的区别；整个数组经额外括号不得被接受为 ByRef 数组；补齐 UDT 数组元素字段 lvalue（items(1).Count）写回（Go 1.23 CI Run 46768939764 通过）。
 - [ ] 扩展跨项目数组类型矩阵：Long/String/Variant/UDT 元素约束、上下界与维数不匹配、未声明数组、ByVal 声明数组拒绝、ByVal Variant 数组副本隔离。
-- [ ] 对数组参数绑定失败增加目标过程未进入断言，并验证 caller/callee/coordinator 状态无残留。
+- [x] 对数组参数绑定失败增加目标过程未进入断言，并验证 caller/callee/coordinator 状态无残留；同时检查 Variables、Options、currentModule、callStack、coordinator frames/depth 和 callee Static-local 未被污染（Go 1.23 CI Run 46770052920 通过）。
 
 本轮新增源码级测试：
 - TestSourceLevelCrossProjectByRefArrayAndElementWriteBack：同一跨项目调用链覆盖整个数组 ByRef 与数组元素 ByRef 写回。
@@ -975,3 +975,14 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 当前登记任务统计：276/436（63.3%）。本工作包四项中前两项已验收，数组类型矩阵及绑定失败后的完整状态无残留仍待完成；此统计仅表示计划任务交付率，不代表 Office VBA 兼容率。基础固定数组/元素/括号测试提交 67a3fc378df2bb736545b68b93dd6b5c30df3df0 对应 Go 1.23 CI Run 46742724993 已通过；动态数组转发/错误绑定隔离补充提交 63c205ebfa5f00172e455c92545d527e88fd6951 对应 Run 46742954234 的 format、test、vet 全部通过；本轮最终代码与测试提交 c3c01698439251faee7d2b90698bcc2c9f6d0506 对应 Go 1.23 CI Run 46768939764 的 format、test、vet 全部通过。
 
+
+
+### P3-19 追加验收记录（2026-12-02）
+
+- Variant 数组 ByRef 增加双向测试：Variant() 可接收 Variant 数组并保留元素子类型；Variant() 不接受 Long() 等强类型数组。类型不匹配在过程进入前拒绝。
+- 未分配动态数组 ByRef 增加跨项目测试：调用方声明 Long() 但尚未 ReDim，目标过程通过 ByRef 参数执行 ReDim 并写入，调用方观察到相同分配结果。
+- 修复过程绑定的副作用顺序：所有参数验证和绑定成功前，不再创建 module/class procedure Static-local 环境；失败调用不会留下空的 Static-local 条目。
+- 新增状态快照测试：参数绑定失败后验证 caller/callee 的 Variables、Options、currentModule、callDepth、callStack、共享 coordinator depth/frames 均恢复；callee Static-local 未创建，目标过程体未执行。
+- 代码提交：Variant 数组约束 `5252d064b95c27b2d500a46d98d04eef264f3145`；动态数组/Variant 类型回归 `437b14bc7dbac5de7ea9d1a91dfa7c196ccb3dc4`；Static-local 延迟创建 `87f5d1345fe354a85f26ed009d1cd3314130c150`；状态回归 `628d60d31ec227723d3d7143a1ac1401d21ff924`；Variant 数组正向子类型回归 `9587203eb2b0c729aa199cb30242c1942e3d31ad`。
+- 对应 Go 1.23 CI Runs `46769726088`、`46769766242`、`46769845045`、`46769890169`、`46770052920` 均通过 format、`go test ./...`、`go vet ./...`。
+- P3-19 当前四项中前三项已完成，数组类型矩阵仍未完成；计划统计更新为 277/436（63.5%）。该比例只代表显式任务交付率，不代表 Office VBA 兼容率。
