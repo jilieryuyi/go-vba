@@ -1,0 +1,125 @@
+package interpreter
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+// VariableReference is an explicit reference to a variable cell owned by an
+// EvaluationContext. It can be passed to another project's public procedure
+// as a ByRef argument without moving the variable into the callee's project.
+type VariableReference struct {
+	owner *EvaluationContext
+	cell  *variable
+}
+
+// ReferenceVariable returns a stable cell handle for a visible, non-constant
+// variable. The handle preserves declaration metadata and write-through
+// semantics when used by InvokePublicProcedure.
+func (c *EvaluationContext) ReferenceVariable(name string) (*VariableReference, error) {
+	if c == nil {
+		return nil, ErrUnknownVariable
+	}
+	cell, err := c.findVisibleVariable(name)
+	if err != nil {
+		return nil, err
+	}
+	if cell == nil || cell.constant {
+		return nil, fmt.Errorf("%w: ByRef argument %s", ErrUnsupportedArgument, name)
+	}
+	return &VariableReference{owner: c, cell: cell}, nil
+}
+
+// ProjectProcedureArgument supplies one already evaluated argument to a
+// public procedure in another VBA project. ByRef parameters require Reference;
+// ByVal parameters consume Value. Missing may be used only for an Optional
+// Variant parameter. ParamArray is supplied as one Array value.
+type ProjectProcedureArgument struct {
+	Value     runtime.Variant
+	Reference *VariableReference
+	Missing   bool
+}
+
+// InvokePublicProcedure executes a Public Sub or Function in this project's
+// own module, variable, Static, option, and UDT declaration scopes. It is an
+// explicit runtime bridge for project loaders/host adapters; it does not
+// resolve source-level ProjectName.Module.Procedure syntax.
+func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName string, supplied []ProjectProcedureArgument) (runtime.Variant, error) {
+	if c == nil {
+		return runtime.Variant{}, ErrUnknownProcedure
+	}
+	moduleState := c.modules[normalizeIdentifier(moduleName)]
+	if moduleState == nil {
+		return runtime.Variant{}, fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
+	}
+	procedure := moduleState.procedures[normalizeIdentifier(procedureName)]
+	if procedure == nil {
+		return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrUnknownProcedure, moduleName, procedureName)
+	}
+	if semantic.EffectiveAccess(moduleState.module.Kind, procedure) == 0 {
+		return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleName, procedureName)
+	}
+	if semantic.EffectiveAccess(moduleState.module.Kind, procedure) == 1 {
+		return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleName, procedureName)
+	}
+	if len(supplied) != len(procedure.Parameters) {
+		return runtime.Variant{}, fmt.Errorf("%w: %w: %s expects %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(procedure.Parameters), len(supplied))
+	}
+
+	arguments := make([]procedureArgument, len(procedure.Parameters))
+	for i, parameter := range procedure.Parameters {
+		if parameter == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
+		}
+		input := supplied[i]
+		if input.Missing {
+			if !parameter.Optional || !isVariantParameter(parameter) || input.Reference != nil {
+				return runtime.Variant{}, fmt.Errorf("%w: %w: parameter %s cannot be omitted", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
+			}
+			arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
+			continue
+		}
+		if parameter.Passing == 1 { // ast.ByRef; avoid exposing AST internals in the bridge contract.
+			if input.Reference == nil || input.Reference.cell == nil || input.Reference.owner == nil {
+				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires a VariableReference", ErrUnsupportedArgument, parameter.Name)
+			}
+			if input.Reference.cell.constant {
+				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s is constant", ErrUnsupportedArgument, parameter.Name)
+			}
+			value, err := input.Reference.cell.currentValue()
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			arguments[i] = procedureArgument{value: value, cell: input.Reference.cell}
+			continue
+		}
+		if input.Reference != nil {
+			if input.Reference.cell == nil {
+				return runtime.Variant{}, fmt.Errorf("%w: invalid variable reference for %s", ErrUnsupportedArgument, parameter.Name)
+			}
+			value, err := input.Reference.cell.currentValue()
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			arguments[i] = procedureArgument{value: value}
+		} else {
+			arguments[i] = procedureArgument{value: input.Value.Clone()}
+		}
+	}
+	result, err := c.invokeProcedureDeclaration(procedure, moduleState, arguments)
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("invoke public VBA procedure %s.%s: %w", moduleName, procedureName, err)
+	}
+	return result, nil
+}
+
+// ProjectIdentity reports the identity used for this context's UDT declarations.
+func (c *EvaluationContext) ProjectIdentity() string {
+	if c == nil {
+		return ""
+	}
+	return strings.TrimSpace(c.projectIdentity)
+}
