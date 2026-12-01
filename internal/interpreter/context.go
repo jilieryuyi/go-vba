@@ -2005,18 +2005,25 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	c.resumeNext, c.errorLabel, c.handlerActive, c.resumeIndex = false, "", false, 0
 	c.executeDepth = 0
 	c.callDepth++
-	err := c.Execute(procedure.Body)
-	c.callDepth--
-	c.projectExecution.leave()
-	if len(c.callStack) > 0 {
-		c.callStack = c.callStack[:len(c.callStack)-1]
-	}
-	c.Variables, c.Options = previousVariables, previousOptions
-	c.currentModule = previousModule
-	c.currentStaticLocals, c.currentProcedureStatic = previousStaticLocals, previousProcedureStatic
-	c.resumeNext, c.errorLabel = previousResumeNext, previousErrorLabel
-	c.handlerActive, c.resumeIndex = previousHandlerActive, previousResumeIndex
-	c.executeDepth = previousDepth
+	// Keep the execution frame transactional. VBA runtime errors are returned
+	// normally, while an unexpected Go panic must still unwind every piece of
+	// interpreter state before it propagates to the host.
+	err := func() (executionErr error) {
+		defer func() {
+			c.callDepth--
+			c.projectExecution.leave()
+			if len(c.callStack) > 0 {
+				c.callStack = c.callStack[:len(c.callStack)-1]
+			}
+			c.Variables, c.Options = previousVariables, previousOptions
+			c.currentModule = previousModule
+			c.currentStaticLocals, c.currentProcedureStatic = previousStaticLocals, previousProcedureStatic
+			c.resumeNext, c.errorLabel = previousResumeNext, previousErrorLabel
+			c.handlerActive, c.resumeIndex = previousHandlerActive, previousResumeIndex
+			c.executeDepth = previousDepth
+		}()
+		return c.Execute(procedure.Body)
+	}()
 
 	if err != nil {
 		var signal *controlFlowSignal
