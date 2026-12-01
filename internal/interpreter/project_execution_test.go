@@ -1,0 +1,158 @@
+package interpreter
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestInvokePublicProcedureUsesTargetProjectModuleState(t *testing.T) {
+	library, _ := project.New("ExecutionLibrary")
+	library.GUID = "{EXECUTION-LIBRARY}"
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.SetProjectIdentity(library.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Name: "Services", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("NextCall", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Calls = Calls + 1\nNextCall = Calls"),
+	}}
+	if err := target.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.DeclareVariable("Calls", runtime.Long(90)); err != nil {
+		t.Fatal(err)
+	}
+	first, err := target.InvokePublicProcedure("Services", "NextCall", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := target.InvokePublicProcedure("Services", "NextCall", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := first.Int64(); got != 1 {
+		t.Fatalf("first result = %d, want 1", got)
+	}
+	if got, _ := second.Int64(); got != 2 {
+		t.Fatalf("second result = %d, want 2", got)
+	}
+	callerValue, _ := caller.Variables.Get("Calls")
+	if got, _ := callerValue.Int64(); got != 90 {
+		t.Fatalf("caller Calls = %d, target module state leaked into caller", got)
+	}
+}
+
+func TestInvokePublicProcedureSupportsCrossContextByRef(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Increment", ast.SubProcedure, []*ast.Parameter{{Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}}}, nil, "value = value + 1"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.DeclareVariable("counter", runtime.Long(4)); err != nil {
+		t.Fatal(err)
+	}
+	reference, err := caller.ReferenceVariable("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := target.InvokePublicProcedure("Api", "Increment", []ProjectProcedureArgument{{Reference: reference}}); err != nil {
+		t.Fatal(err)
+	}
+	value, _ := caller.Variables.Get("counter")
+	if got, _ := value.Int64(); got != 5 {
+		t.Fatalf("cross-context ByRef result = %d, want 5", got)
+	}
+}
+
+func TestInvokePublicProcedurePreservesPublicUDTIdentityAcrossProjects(t *testing.T) {
+	library, _ := project.New("UDTExecutionLibrary")
+	library.GUID = "{UDT-EXECUTION-LIBRARY}"
+	typeModule := &ast.Module{Name: "Types", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Record", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+	}}
+	if _, err := library.AddModule(typeModule, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.SetProjectIdentity(library.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(typeModule); err != nil {
+		t.Fatal(err)
+	}
+	serviceModule := &ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Echo", ast.FunctionProcedure, []*ast.Parameter{{Name: "input", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Record"}}}, &ast.TypeReference{Name: "Record"}, "Echo = input"),
+	}}
+	if err := target.RegisterModule(serviceModule); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, _ := project.New("UDTExecutionConsumer")
+	consumer.GUID = "{UDT-EXECUTION-CONSUMER}"
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ImportReferencedUserTypeGraphFromResolver(resolver, "Lib", "Types", "Record"); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "item", Type: &ast.TypeReference{Name: "Record"}}}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	reference, err := caller.ReferenceVariable("item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := target.InvokePublicProcedure("Api", "Echo", []ProjectProcedureArgument{{Reference: reference}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Kind() != runtime.UserDefinedKind {
+		t.Fatalf("Echo result kind = %s, want UDT", result.Kind())
+	}
+	identity, err := result.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := library.Identity() + ".types.record"
+	if identity != want {
+		t.Fatalf("Echo result identity = %q, want %q", identity, want)
+	}
+}
+
+func TestInvokePublicProcedureRejectsPrivateProcedureAndInvalidByRef(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Hidden", ast.SubProcedure, nil, nil, ""),
+		procedure("NeedsRef", ast.SubProcedure, []*ast.Parameter{{Name: "value", Passing: ast.ByRef}}, nil, ""),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := target.InvokePublicProcedure("Api", "Hidden", nil); !errors.Is(err, ErrMemberNotAccessible) {
+		t.Fatalf("Private procedure error = %v, want ErrMemberNotAccessible", err)
+	}
+	if _, err := target.InvokePublicProcedure("Api", "NeedsRef", []ProjectProcedureArgument{{Value: runtime.Long(1)}}); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("ByRef value argument error = %v, want ErrUnsupportedArgument", err)
+	}
+	if _, err := target.InvokePublicProcedure("Api", "Missing", nil); !errors.Is(err, ErrUnknownProcedure) {
+		t.Fatalf("missing procedure error = %v, want ErrUnknownProcedure", err)
+	}
+}
