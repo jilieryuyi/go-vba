@@ -142,14 +142,14 @@ func (c *EvaluationContext) RegisterProjectReference(alias string, target *Evalu
 	if c == nil || target == nil || normalizeIdentifier(alias) == "" || target == c {
 		return ErrUnknownProcedure
 	}
-	if c.projectExecution != nil && c.projectExecution.isFrozen() {
-		return ErrProjectReferencesFrozen
-	}
 	if c.projectReferences == nil {
 		c.projectReferences = make(map[string]*EvaluationContext)
 	}
 	if _, exists := c.projectReferences[normalizeIdentifier(alias)]; exists {
 		return fmt.Errorf("%w: project reference alias %s", ErrAmbiguousProcedure, alias)
+	}
+	if c.projectExecution != nil && c.projectExecution.isFrozen() {
+		return ErrProjectReferencesFrozen
 	}
 	if target.projectExecution != c.projectExecution {
 		if err := target.UseProjectExecutionCoordinator(c.projectExecution); err != nil {
