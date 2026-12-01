@@ -223,3 +223,24 @@
 2. 建立 Project 级执行上下文/模块运行时归属，跨项目过程调用应在目标项目的变量、UDT identity、模块成员及 Static 存储作用域中执行。
 3. 以完整调用链验证 Public UDT ByVal/ByRef 参数和 Function 返回；同时覆盖 Private 类型拒绝、同名项目/模块/类型冲突和失败原子性。
 4. 只有端到端执行和错误路径完成、CI 通过后，才勾选 P3-19 剩余任务。
+
+
+## 2026-12-01 — P3-19 多级 Project Reference 路径解析
+
+### 本轮实现
+
+- ProjectExportView 增加来源 Project 的只读关联，保留导出快照和原始项目元数据之间的关系。
+- 新增 ProjectReferenceResolver.ResolveQualifiedTypePath(aliases, moduleName, typeName)。A -> B -> C 的引用路径由调用方按顺序传入 A 中的 B alias、B 中的 C alias；每一跳都重新基于目标项目构建 resolver。
+- 最终类型通过 C 的 export view 解析，ResolvedType.ProjectIdentity 与 ModuleName 保持 C 的真实来源，不将类型归属到 B。
+- 新增 Public 成功、Private 拒绝、第二跳 alias 缺失、重复项目循环检测测试。
+- 代码提交：ca109579c729f8c312188b81c0b3f0d6a1dda5c1、6ad83792d9176cf5d85a1c92c708a059a64d334e、17e2c83de88fb6b389ba8f7804cb50f71d06f680、d0e20043daa60dff98c003aada0ed1f63a409078。
+
+### 尚未完成与下一步
+
+1. 将 ResolveQualifiedTypePath 接入 Interpreter 的依赖图导入：每个节点必须携带来源 ProjectIdentity、当前 resolver 和完整 alias path，不能继续假设所有字段依赖都来自根节点的直接引用项目。
+2. 定义跨项目 UDT 字段类型引用如何从声明项目的 Project References 解析，并覆盖 C 引用 D、C 的 Public UDT 字段使用 D 的 Public UDT。
+3. 保持 staging 原子导入：多级链任意一跳失败时，消费 EvaluationContext 不得留下部分 UDT。
+4. 随后推进 Project 级执行上下文，完成跨项目过程的 Public UDT ByVal/ByRef/Function 返回端到端链路。
+
+边界：当前交付的是语义层显式多级路径解析 API，不代表 Interpreter 已完成多级依赖图导入或跨项目过程调用。
+进度：255/409（62.3%），任务复选框交付率；本轮没有新增完成项。
