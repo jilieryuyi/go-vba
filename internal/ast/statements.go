@@ -299,3 +299,32 @@ type InputFileStatement struct {
 }
 
 func (*InputFileStatement) statementNode() {}
+
+// GetFileStatement reads a value or record from a VBA file number.
+type GetFileStatement struct {
+	NodeBase
+	FileNumber   Expression
+	RecordNumber Expression
+	Target       Expression
+}
+
+func (*GetFileStatement) statementNode() {}
+
+// PutFileStatement writes a value or record to a VBA file number.
+type PutFileStatement struct {
+	NodeBase
+	FileNumber   Expression
+	RecordNumber Expression
+	Value        Expression
+}
+
+func (*PutFileStatement) statementNode() {}
+
+// SeekFileStatement changes the current position of a VBA file number.
+type SeekFileStatement struct {
+	NodeBase
+	FileNumber Expression
+	Position   Expression
+}
+
+func (*SeekFileStatement) statementNode() {}
