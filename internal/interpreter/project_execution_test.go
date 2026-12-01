@@ -159,4 +159,15 @@ func TestInvokePublicProcedureRejectsPrivateProcedureAndInvalidByRef(t *testing.
 	if _, err := target.InvokePublicProcedure("Api", "Missing", nil); !errors.Is(err, ErrUnknownProcedure) {
 		t.Fatalf("missing procedure error = %v, want ErrUnknownProcedure", err)
 	}
+	privateModule := &ast.Module{
+		Name: "PrivateApi", Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "Private", Value: &ast.IdentifierExpression{Name: "Module"}}},
+		Declarations: []ast.Declaration{procedure("VisibleInSource", ast.SubProcedure, nil, nil, "")},
+	}
+	if err := target.RegisterModule(privateModule); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := target.InvokePublicProcedure("PrivateApi", "VisibleInSource", nil); !errors.Is(err, ErrMemberNotAccessible) {
+		t.Fatalf("Option Private Module call error = %v, want ErrMemberNotAccessible", err)
+	}
 }
