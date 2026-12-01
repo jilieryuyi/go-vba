@@ -262,7 +262,6 @@ func TestRegisterModuleRejectsDynamicUDTArrayFields(t *testing.T) {
 	}
 }
 
-
 func TestUDTArrayFieldElementCanBePassedByRef(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
