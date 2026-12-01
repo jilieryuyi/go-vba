@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"strconv"
