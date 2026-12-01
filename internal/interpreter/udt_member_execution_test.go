@@ -251,7 +251,7 @@ invoice.Item.Values(5) = 15
 
 	for _, tc := range []struct {
 		expression string
-		want        int64
+		want       int64
 	}{
 		{"invoice.Item.Values(2)", 12},
 		{"invoice.Item.Values(3)", 13},
@@ -294,7 +294,6 @@ invoice.Item.Values(5) = 15
 		t.Fatalf("reallocated nested array element = %v, want 7", value)
 	}
 }
-
 
 func TestNestedUDTDynamicMultidimensionalArrayPreserveLifecycle(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
