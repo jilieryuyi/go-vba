@@ -1604,7 +1604,7 @@
 - Parser 支持 `Close`（关闭全部）及 `Close #n[, #m ...]`。
 - Executor 将路径表达式转换为 String、文件号表达式转换为 Long，并接入现有 `OpenFileNumber` / `CloseFileNumber`。
 - 增加 Parser 成功/失败用例和从 VBA 源码执行 Open/Close 的宿主内存文件系统集成测试。
-- **兼容边界：** 当前不支持 Open 的 Lock、Len 子句；Random 记录长度语义、Lock 共享语义尚未实现；Provider 负责真实文件创建/截断/权限等行为。Print #、Write #、Input #、Line Input #、Get、Put 语句仍待实现。
+- **兼容边界：** 当前不支持 Open 的 Lock、Len 子句；Random 记录长度语义、Lock 共享语义尚未实现；Provider 负责真实文件创建/截断/权限等行为。Print #、Write #、Input #、Line Input # 已有初始语法执行子集；Get、Put 仍待实现。
 
 
 ### 2026-12-01 — Print # 与 Line Input # 首版
