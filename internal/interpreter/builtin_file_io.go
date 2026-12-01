@@ -116,7 +116,7 @@ func (c *EvaluationContext) OpenFileNumber(number int, path string, mode VBAFile
 			return fmt.Errorf("Open %q: seek append position: %w", path, err)
 		}
 	}
-recordLen := int64(0)
+	recordLen := int64(0)
 	if mode == VBAFileRandom {
 		recordLen = 128 // VBA's default Random-mode record length.
 	}
