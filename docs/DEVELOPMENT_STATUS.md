@@ -1615,3 +1615,12 @@
 - 新增 `Line Input #` AST / Parser / Executor：读取一条 CR、LF 或 CRLF 记录，并通过常规赋值语义写入目标变量/成员。
 - 增加从源码执行 Open → Print # → Close，以及 Open → Line Input # → Close 的集成测试。
 - **兼容边界：** Print # 的逗号定位、数字/日期/对象格式化与区域设置尚未达到 VBA 完整语义；Line Input # 目前只覆盖单个目标表达式及文本行读取，错误编号和特殊目标行为仍待对照验证。
+
+
+### 2026-12-01 — Write # / Input # 结构化字段读写首版
+
+- AST / Parser / Executor 新增 `Write #` 和 `Input #`，支持文件号及多个字段表达式/赋值目标。
+- `Write #` 对字符串使用双引号包裹并将内部双引号加倍；布尔值写为 `#TRUE#` / `#FALSE#`；Null 写为 `#NULL#`；Empty 写为空字段；日期写为 `#yyyy-mm-dd hh:mm:ss#`；数值按当前 CStr 转换写出。
+- `Input #` 支持读取一条 CR/LF/CRLF 记录，解析引号字符串、转义双引号、整数、浮点数、布尔值、Null、Empty 和日期，并通过普通 Let 赋值规则写入目标。
+- 新增完整源码往返测试：含逗号的字符串、双引号转义、整数、布尔值。
+- **兼容边界：** 当前 Input # 按单行记录解析，不实现跨行字段扫描；Write # 不支持对象、数组、Nothing、Missing、CVErr；Currency/Decimal/Single 等数值的精度和格式目前依赖 CStr；日期格式与区域设置尚未对照 Office 验证；记录字段数超出目标数时暂时忽略多余字段。该实现属于可往返子集，不宣称完整 VBA Input/Write 兼容。
