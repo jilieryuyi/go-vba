@@ -47,7 +47,7 @@
 - [ ] P1-03 处理 VBA 续行、行号、语句分隔符和编译指令的词法边界（已有初步实现，边界测试与语义验证进行中）
 - [ ] P1-04 定义 AST 与节点位置信息（基础节点模型已提交，完整性与 CI 验收中）
 - [ ] P1-05 实现表达式解析与运算符优先级（Pratt Parser 初始子集已提交；完整覆盖与兼容性验证仍在进行）
-- [ ] P1-06 实现声明、过程、控制流及模块级语法（已提交赋值/表达式语句、If、标签、GoTo、Exit 及 Sub/Function/Property 声明的初始解析子集；已增加 Dim/Static/Const、数组边界、Option 与 Module 汇总入口初始实现；Enum 与 Type 声明已有初始语法解析；事件绑定、完整模块语义和更多控制流待实现；RaiseEvent、For/For Each、Do...Loop、While...Wend、Select Case、With...End With 语句已有初始语法解析；Attribute 已有初始语法解析；Declare Function/Sub 与 Event 声明已有初始语法解析）
+- [ ] P1-06 实现声明、过程、控制流及模块级语法（新增 Open/Close 文件语句 AST、Parser 和 Executor 首版；Print #、Write #、Input #、Line Input #、Get、Put 待实现）（已提交赋值/表达式语句、If、标签、GoTo、Exit 及 Sub/Function/Property 声明的初始解析子集；已增加 Dim/Static/Const、数组边界、Option 与 Module 汇总入口初始实现；Enum 与 Type 声明已有初始语法解析；事件绑定、完整模块语义和更多控制流待实现；RaiseEvent、For/For Each、Do...Loop、While...Wend、Select Case、With...End With 语句已有初始语法解析；Attribute 已有初始语法解析；Declare Function/Sub 与 Event 声明已有初始语法解析）
 - [x] P1-07 建立语法错误恢复和诊断测试（已完成：语句/块级恢复、跨控制结构与同类嵌套策略、换行/冒号同步、AST Span、Parser 诊断契约与编号常量化均有 CI 验证）
 **验收：** 词法与语法测试覆盖已声明范围；错误输入有定位明确的诊断；不以“解析成功”宣称运行时兼容。
 
@@ -425,3 +425,13 @@
 - 以同一物理行内是否存在闭合 `#` 作为日期字面量的词法判别条件；编译指令仍先于普通 Hash/Date 处理。
 - 回归用例覆盖 `Open ... As #1`、`Close #1` 与 `#1/2/2020#`。
 - 验收边界：尚未实现文件语句 AST、Parser 与 Executor；日期字面量与 VBA 类型后缀的完整歧义规则仍需继续完善。
+
+
+### P6 文件 I/O 语句首版（2026-12-01）
+
+- [x] 文件号 Hash token（独立文件号标记与日期字面量区分）
+- [x] Open 语句 AST / Parser / Executor 初始接入
+- [x] Close 全部及指定文件号列表 AST / Parser / Executor 初始接入
+- [ ] Open Lock、Len 子句及完整 Random 记录语义
+- [ ] Print #、Write #、Input #、Line Input #、Get、Put 语句
+- [ ] 对照 Microsoft VBA 参考环境验证路径、权限、锁定和错误编号
