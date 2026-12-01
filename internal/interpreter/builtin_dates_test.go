@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -131,5 +130,4 @@ func TestVBADateBuiltinArgumentValidation(t *testing.T) {
 			t.Errorf("%s: expected argument error", expression)
 		}
 	}
-	_ = runtime.Empty()
 }
