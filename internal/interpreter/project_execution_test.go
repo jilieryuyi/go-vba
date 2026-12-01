@@ -161,7 +161,7 @@ func TestInvokePublicProcedureRejectsPrivateProcedureAndInvalidByRef(t *testing.
 	}
 	privateModule := &ast.Module{
 		Name: "PrivateApi", Kind: ast.StandardModule,
-		Options: []*ast.OptionStatement{{Name: "Private", Value: &ast.IdentifierExpression{Name: "Module"}}},
+		Options:      []*ast.OptionStatement{{Name: "Private", Value: &ast.IdentifierExpression{Name: "Module"}}},
 		Declarations: []ast.Declaration{procedure("VisibleInSource", ast.SubProcedure, nil, nil, "")},
 	}
 	if err := target.RegisterModule(privateModule); err != nil {
