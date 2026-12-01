@@ -165,3 +165,168 @@ func TestImportReferencedUserTypeGraphIsAtomicWhenLaterDependencyFails(t *testin
 		t.Fatalf("context must remain usable after failed staged import: %v", err)
 	}
 }
+
+
+func TestImportReferencedUserTypeGraphTraversesDeclaringProjectsReferences(t *testing.T) {
+	leafProject, err := project.New("LeafProject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafProject.GUID = "{LEAF-PROJECT}"
+	_, err = leafProject.AddModule(&ast.Module{
+		Name: "LeafTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Leaf",
+				Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+		},
+	}, "LeafTypes.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	middleProject, err := project.New("MiddleProject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	middleProject.GUID = "{MIDDLE-PROJECT}"
+	_, err = middleProject.AddModule(&ast.Module{
+		Name: "MiddleTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Middle",
+				Fields: []*ast.VariableDeclarator{{Name: "Nested", Type: &ast.TypeReference{Name: "Leaf"}}},
+			},
+		},
+	}, "MiddleTypes.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := middleProject.AddProjectReference("LeafLib", leafProject); err != nil {
+		t.Fatal(err)
+	}
+
+	rootProject, err := project.New("RootProject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootProject.GUID = "{ROOT-PROJECT}"
+	_, err = rootProject.AddModule(&ast.Module{
+		Name: "RootTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Root",
+				Fields: []*ast.VariableDeclarator{{Name: "Nested", Type: &ast.TypeReference{Name: "Middle"}}},
+			},
+		},
+	}, "RootTypes.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rootProject.AddProjectReference("MiddleLib", middleProject); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("RootLib", rootProject); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := context.ImportReferencedUserTypeGraphFromResolver(resolver, "RootLib", "RootTypes", "Root"); err != nil {
+		t.Fatalf("multi-project UDT graph import: %v", err)
+	}
+
+	want := map[string]string{
+		"root":   rootProject.Identity() + ".roottypes.root",
+		"middle": middleProject.Identity() + ".middletypes.middle",
+		"leaf":   leafProject.Identity() + ".leaftypes.leaf",
+	}
+	for name, identity := range want {
+		if got := context.userTypeIdentities[name]; got != identity {
+			t.Errorf("%s identity = %q, want %q", name, got, identity)
+		}
+	}
+}
+
+func TestImportReferencedUserTypeGraphIsAtomicAcrossNestedProjectReferenceFailure(t *testing.T) {
+	privateProject, err := project.New("PrivateLeafProject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = privateProject.AddModule(&ast.Module{
+		Name: "PrivateTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "HiddenLeaf"},
+		},
+	}, "PrivateTypes.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	middleProject, err := project.New("MiddleWithPrivateDependency")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = middleProject.AddModule(&ast.Module{
+		Name: "MiddleTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Middle",
+				Fields: []*ast.VariableDeclarator{{Name: "Nested", Type: &ast.TypeReference{Name: "HiddenLeaf"}}},
+			},
+		},
+	}, "MiddleTypes.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := middleProject.AddProjectReference("PrivateLeaf", privateProject); err != nil {
+		t.Fatal(err)
+	}
+
+	rootProject, err := project.New("RootWithMiddleDependency")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = rootProject.AddModule(&ast.Module{
+		Name: "RootTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Root",
+				Fields: []*ast.VariableDeclarator{{Name: "Nested", Type: &ast.TypeReference{Name: "Middle"}}},
+			},
+		},
+	}, "RootTypes.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rootProject.AddProjectReference("MiddleLib", middleProject); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("AtomicNestedConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("RootLib", rootProject); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := context.ImportReferencedUserTypeGraphFromResolver(resolver, "RootLib", "RootTypes", "Root"); err == nil {
+		t.Fatal("expected inaccessible nested project dependency to fail")
+	}
+	if len(context.userTypes) != 0 || len(context.userTypeIdentities) != 0 {
+		t.Fatalf("failed multi-project import leaked staged types: types=%v identities=%v", context.userTypes, context.userTypeIdentities)
+	}
+}
