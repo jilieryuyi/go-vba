@@ -849,3 +849,13 @@
 - 测试覆盖 GUID 优先、大小写规范化、同名项目不同 GUID、运行时同名 UDT 跨项目身份隔离、限定项目引用类型身份保留。
 - 代码/测试提交：`bbe3b699adc809abb36cae1cb2112fa9d57c0427`、`43852d6314bcc88f7507b5fd991f56c00fe31b3e`、`35cbe744501c3d81d7a33330d7fddad80fc7d8c4`、`f59baae5a0fb8e9793acc615b732a86411f0deec`、`2062344686cd736f162aea386aa224a5a5514bd9`、`619bc05839646d62485493ed28618d16264c7157`、`8891ffc786c28bf21d70cb1a717331883941d242`、`6d4ea6f673bd3711592dc9d73fcf58c184f01f55`、`4c0fd961cadcf3eec1ddf74a201d406a6fd29e7e`、`712ba5e0ee6e905653086561112589896d11ce68`、`1fb6fbd1e1b4c916916f961b3793a731bc1dafbd`、`b3951918fb0701c8f365023ba49f134f3ef1fe01`、`85bd0397b3c1f5bbd87caa7d615ff034bbb422cc`、`bcd04bba56ee611951ae9b1644ac037829d5dcea`、`885692bf6e12e62de14ba4f6e7c7d6a38a51f187`、`1aa6927e09bbf31de0ec6a30eb2cdfcabe153e18`。
 - 最终 CI：Run `46658994947`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+
+#### P3-19 运行时导入接口推进（2026-12-01）
+
+- Interpreter 新增 `EvaluationContext.ImportReferencedUserType(ResolvedType)`：接收语义层已经解析并通过导出检查的 UDT 描述，校验 UserDefinedType / UserTypeSymbol / Public 或 Global / 声明节点 / ProjectIdentity / ModuleName。
+- 外部类型以目标项目身份 + 声明模块 + 类型名写入消费上下文的公共类型视图；同名但来自不同项目的外部类型拒绝覆盖。导入必须发生在消费项目 RegisterModule 之前，确保模块类型视图一致。
+- 明确边界：当前是受控的单类型导入入口，尚未自动调用 ProjectReferenceResolver，也未递归导入嵌套外部 UDT 依赖；限定 TypeReference 语法绑定、外部过程执行上下文与跨项目参数/返回链仍待完成。因此 P3-19 第二项保持未勾选。
+- 实现提交：`4e766824031be52a7eaf1bba68a96adc5c6c5669`；测试：`ca422fc1bfaa94cad65d73e567f6a8483b873a05`；格式修正：`756c3933fa9e9b95a50278dff562f4ca045be4b6`、`46ccfee2a2d7bcbd35a1a656548ffaba1b115755`、`cead02935c71a131cc2affe25de1737643f4e5c2`、`d0ada2b87ce978bad281ed885742ac9a22ac6539`。
+- 最终 CI：Run `46661389067`（Go 1.23）格式检查、`go test ./...`、`go vet ./...` 全部通过。
+- 当前计划统计仍为 252/404（62.4%）；新增实现是未完工作包的内部进展，不增加完成项。
