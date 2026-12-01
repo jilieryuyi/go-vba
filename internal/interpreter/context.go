@@ -545,7 +545,13 @@ func (c *EvaluationContext) userTypeIdentity(typeName string) string {
 	if c == nil {
 		return ""
 	}
-	return c.userTypeIdentities[normalizeIdentifier(typeName)]
+	key := normalizeIdentifier(typeName)
+	if c.currentModule != nil {
+		if identity := c.currentModule.udtIdentities[key]; identity != "" {
+			return identity
+		}
+	}
+	return c.userTypeIdentities[key]
 }
 
 func (c *EvaluationContext) declaredUDTType(reference *ast.TypeReference) string {
@@ -1414,6 +1420,14 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	if procedure == nil {
 		return runtime.Variant{}, ErrUnknownProcedure
 	}
+	// Resolve parameter and return declarations in the callee's module scope.
+	// This is essential when caller and callee each declare a same-named Private Type.
+	previousBindingModule := c.currentModule
+	if moduleState != nil {
+		c.currentModule = moduleState
+	}
+	defer func() { c.currentModule = previousBindingModule }()
+
 	parentEnvironment := c.Variables
 	if moduleState != nil {
 		parentEnvironment = moduleState.variables
