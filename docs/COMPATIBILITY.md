@@ -122,3 +122,10 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 - `Loc` 当前返回零基字节偏移，不等同于完整 VBA Random/Sequential 记录位置语义。
 - `Seek(fileNumber)` 当前仅提供函数形式的当前位置查询；设置位置的 `Seek #` 语句尚未解析执行。
 - `Open`、`Close`、`Print #`、`Write #`、`Input #`、`Line Input #`、`Get`、`Put` 尚未接入语言执行链；不得据此宣称 VBA 文件 I/O 已兼容。
+
+
+## 8. 文件号标记词法增量
+
+Lexer 新增独立 Hash token：当 `#` 在同一物理行内没有后续闭合 `#` 时，作为文件号标记 token；当存在闭合 `#` 时，沿用日期字面量扫描；编译指令识别仍具有更高优先级。该规则已覆盖 `Open "data.txt" For Input As #1`、`Close #1` 和 `#1/2/2020#` 的词法回归用例。
+
+该判别规则是文件语句解析的前置实现，不构成完整 VBA 日期字面量兼容保证。尤其复杂的日期/类型后缀组合仍需基于 Microsoft VBA 参考行为验证。Open、Close、Print # 等文件语句目前仍未接入 AST、Parser 和执行器。
