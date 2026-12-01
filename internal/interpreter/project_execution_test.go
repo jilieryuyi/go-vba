@@ -528,4 +528,3 @@ func TestSourceLevelProjectQualifiedCallsReuseNamedOptionalAndParamArrayBinding(
 		t.Fatalf("shared call depth after argument binding = %d, want 0", got)
 	}
 }
-
