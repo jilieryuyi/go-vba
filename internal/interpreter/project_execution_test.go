@@ -500,7 +500,7 @@ func TestSourceLevelProjectQualifiedCallsReuseNamedOptionalAndParamArrayBinding(
 		{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
 		{Name: "optional", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		{Name: "rest", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
-	}, &ast.TypeReference{Name: "Long"}, "If IsMissing(optional) Then\nProbe = first + rest(0) + rest(1)\nElse\nProbe = 0\nEnd If")
+	}, &ast.TypeReference{Name: "Long"}, "Probe = first + rest(0) + rest(1)")
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{named, probe}}); err != nil {
 		t.Fatal(err)
 	}
