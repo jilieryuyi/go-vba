@@ -16,8 +16,8 @@ var ErrNilProjectScopes = errors.New("project scopes are nil")
 type ProjectExportView struct {
 	ProjectName     string
 	ProjectIdentity string
-	Modules     map[string]bool
-	Symbols     map[string][]*Symbol
+	Modules         map[string]bool
+	Symbols         map[string][]*Symbol
 }
 
 // BuildProjectExportView creates the externally visible symbol set for a
@@ -33,10 +33,10 @@ func BuildProjectExportView(model *project.Project, scopes *ProjectScopes) (*Pro
 	}
 
 	view := &ProjectExportView{
-		ProjectName: model.Name,
+		ProjectName:     model.Name,
 		ProjectIdentity: model.Identity(),
-		Modules:     make(map[string]bool),
-		Symbols:     make(map[string][]*Symbol),
+		Modules:         make(map[string]bool),
+		Symbols:         make(map[string][]*Symbol),
 	}
 	for _, module := range model.Modules {
 		if module == nil || module.Syntax == nil || module.Kind != ast.StandardModule {
