@@ -260,6 +260,38 @@ func TestVBAFileWriteTextRecords(t *testing.T) {
 	}
 }
 
+func TestOpenRandomLenConfiguresRecordLengthFromSource(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	source := "Open \"records.dat\" For Random As #1 Len = 4\nSeek #1, 2"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("execute Random Open/Seek: %v", err)
+	}
+	if got := ctx.openFiles[1].recordLen; got != 4 {
+		t.Fatalf("record length = %d, want 4", got)
+	}
+	if got, err := ctx.SeekFileNumber(1, nil); err != nil || got != 2 {
+		t.Fatalf("current record = %d, %v; want 2", got, err)
+	}
+}
+
+func TestRandomOpenUsesVBAStandardRecordLength(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(8, "records.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if got := ctx.openFiles[8].recordLen; got != 128 {
+		t.Fatalf("default record length = %d, want 128", got)
+	}
+}
+
 func TestVBAOpenCloseStatementsExecuteFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	tokens, lexDiagnostics := lexer.New("Open \"out.txt\" For Output As #1\nClose #1\nOpen \"out.txt\" For Append Access Write As #2\nClose").Scan()
