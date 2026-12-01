@@ -27,6 +27,7 @@ type Module struct {
 	NodeBase
 	Name         string
 	Kind         ModuleKind
+	Implements   []string
 	Attributes   []*Attribute
 	Options      []*OptionStatement
 	Declarations []Declaration
