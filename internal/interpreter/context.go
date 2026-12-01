@@ -1814,9 +1814,9 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	} else {
 		switch value.Kind() {
 		case runtime.ArrayKind:
-		data, err = encodeVBAFileArray(value)
-	case runtime.StringKind:
-		data, err = encodeVBAFileString(value, file.mode == VBAFileRandom)
+			data, err = encodeVBAFileArray(value)
+		case runtime.StringKind:
+			data, err = encodeVBAFileString(value, file.mode == VBAFileRandom)
 		default:
 			data, err = encodeVBAFileValue(value)
 		}
