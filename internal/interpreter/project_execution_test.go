@@ -1763,9 +1763,12 @@ Call Lib.Api.MutateLongs(invoice.Item.Values)`),
 		t.Fatalf("nested array value changed after rejected binding: got %d, want 42", got)
 	}
 }
+
 func TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack(t *testing.T) {
 	library, err := project.New("DeepUDTLibrary")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	library.GUID = "{DEEP-UDT-LIBRARY}"
 	types := &ast.Module{Name: "Types", Kind: ast.StandardModule, Declarations: []ast.Declaration{
 		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Leaf", Fields: []*ast.VariableDeclarator{
@@ -1778,10 +1781,16 @@ func TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack(t *testi
 			udtField("Middle", "Middle"),
 		}},
 	}}
-	if _, err := library.AddModule(types, "Types.bas"); err != nil { t.Fatal(err) }
+	if _, err := library.AddModule(types, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
 	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := target.SetProjectIdentity(library.Identity()); err != nil { t.Fatal(err) }
-	if err := target.RegisterModule(types); err != nil { t.Fatal(err) }
+	if err := target.SetProjectIdentity(library.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(types); err != nil {
+		t.Fatal(err)
+	}
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
 		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
 		procedure("MutateScalar", ast.SubProcedure, []*ast.Parameter{{
@@ -1790,15 +1799,27 @@ func TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack(t *testi
 	}}); err != nil { t.Fatal(err) }
 
 	consumer, err := project.New("DeepUDTConsumer")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	consumer.GUID = "{DEEP-UDT-CONSUMER}"
-	if err := consumer.AddProjectReference("Lib", library); err != nil { t.Fatal(err) }
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
 	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := caller.SetProjectIdentity(consumer.Identity()); err != nil { t.Fatal(err) }
-	if err := caller.ImportReferencedUserTypeGraphFromResolver(resolver, "Lib", "Types", "Root"); err != nil { t.Fatal(err) }
-	if err := caller.RegisterProjectReference("Lib", target); err != nil { t.Fatal(err) }
+	if err := caller.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ImportReferencedUserTypeGraphFromResolver(resolver, "Lib", "Types", "Root"); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
 	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
 		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "root", Type: &ast.TypeReference{Name: "Root"}}}},
 		procedure("Run", ast.SubProcedure, nil, nil, "ReDim root.Middle.Leaf.Values(-2 To 2)\nroot.Middle.Leaf.Values(2) = 33\nCall Lib.Api.MutateScalar(root.Middle.Leaf.Values(2))"),
@@ -1807,24 +1828,40 @@ func TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack(t *testi
 		t.Fatalf("pass three-level nested UDT array element ByRef across project: %v", err)
 	}
 	root, err := caller.modules["client"].variables.Get("root")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	middle, err := root.Field("Middle")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	leaf, err := middle.Field("Leaf")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	values, err := leaf.Field("Values")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	value, err := values.ArrayAt([]int64{2})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got, _ := value.Int64(); got != 42 {
 		t.Fatalf("root.Middle.Leaf.Values(2) = %d, want 42", got)
 	}
 	lower, err := values.ArrayAt([]int64{-2})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got, _ := lower.Int64(); got != 0 {
 		t.Fatalf("root.Middle.Leaf.Values(-2) = %d, want 0", got)
 	}
 	calls, err := target.modules["api"].variables.Get("Calls")
-	if err != nil { t.Fatal(err) }
-	if got, _ := calls.Int64(); got != 1 { t.Fatalf("target Calls = %d, want 1", got) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 1 {
+		t.Fatalf(1)
+	}
 }
