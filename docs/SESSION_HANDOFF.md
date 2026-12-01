@@ -469,13 +469,13 @@
 
 - 新增源码级测试 TestSourceLevelCrossProjectByRefArrayAndElementWriteBack：声明数组整体 ByRef、目标过程修改多个元素、数组元素 lvalue ByRef 写回。
 - 新增 TestSourceLevelCrossProjectParenthesizedArrayByRefIsRejected：额外括号传递整个数组不得满足 ByRef 数组形参；调用失败不应破坏调用方数组。
-- 最终代码候选提交：67a3fc378df2bb736545b68b93dd6b5c30df3df0。Go 1.23 CI Run 46742724993 已触发，需在下一轮首先核验 gofmt、go test ./...、go vet ./...。
+- 最终代码候选提交：67a3fc378df2bb736545b68b93dd6b5c30df3df0。Go 1.23 CI Run 46742724993 已通过：Check formatting、go test ./...、go vet ./... 全部 success。
 - 中间失败已记录：46741763177 为尾部空行导致格式检查失败；46742064517/46742173980/46742398037/46742466965 的测试失败最终定位为第二个测试的数组声明遗漏 IsArray=true，已在 67a3fc 修正。不要把中间失败当作最终验收。
 - DEVELOPMENT_PLAN 当前登记统计 274/436（62.8%），本轮新增 4 个待验收项，尚未勾选；仅表示任务交付率。
 
 ### 下一轮必须完成
 
-1. 先核验 Run 46742724993；若失败，读取 workflow job logs 定位并修复，再以最终代码提交的 CI 为准。
+1. Run 46742724993 已通过（format/test/vet）；后续开发仍以最终代码提交对应 CI 为准。
 2. 完成跨项目数组参数矩阵：动态数组整体 ByRef、二维数组/非零下界、维数和元素类型不匹配、Variant/UDT 数组身份、ByRef 数组两层转发。
 3. 验证错误参数绑定不会进入目标过程体，并检查调用后 caller/callee/currentModule/Variables/Options/Static/coordinator 状态恢复。
 4. 扩展 ByVal Variant 数组与对象引用混合值的隔离矩阵；对象引用身份应保留，不应深拷贝宿主对象。
