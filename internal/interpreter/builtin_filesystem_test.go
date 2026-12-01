@@ -54,12 +54,12 @@ func TestFilesystemBuiltinsUseInjectedCapability(t *testing.T) {
 		text       string
 		date       time.Time
 	}{
-		{expression: "FileLen("report.docx")", kind: runtime.LongKind, number: 1234},
-		{expression: "GetAttr("report.docx")", kind: runtime.LongKind, number: 1},
-		{expression: "GetAttr("assets")", kind: runtime.LongKind, number: 16},
+		{expression: "FileLen(\"report.docx\")", kind: runtime.LongKind, number: 1234},
+		{expression: "GetAttr(\"report.docx\")", kind: runtime.LongKind, number: 1},
+		{expression: "GetAttr(\"assets\")", kind: runtime.LongKind, number: 16},
 		{expression: "CurDir()", kind: runtime.StringKind, text: "/workspace/project"},
-		{expression: "CurDir("")", kind: runtime.StringKind, text: "/workspace/project"},
-		{expression: "FileDateTime("report.docx")", kind: runtime.DateKind, date: when},
+		{expression: "CurDir(\"\")", kind: runtime.StringKind, text: "/workspace/project"},
+		{expression: "FileDateTime(\"report.docx\")", kind: runtime.DateKind, date: when},
 	}
 	for _, test := range tests {
 		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
