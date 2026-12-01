@@ -73,7 +73,7 @@
 - [ ] P3-03 实现数值、字符串、布尔值及日期等转换规则（初始 Convert 原语已支持数值/字符串/布尔值部分转换、整数中点舍入到偶数、Currency 缩放与边界检查、Decimal 精确输入；已新增 OLE Automation Date 序列双向转换与 CDate 初始入口（支持数值、Empty 和严格 ISO 日期/时间子集，负数序列、毫秒精度及 civil-time 时区策略有测试）；区域设置、日期字符串格式化和完整 VBA 转换边界仍未实现；已暴露 CBool/CByte/CInt/CLng/CLngLng/CLngPtr/CSng/CDbl/CCur/CDec/CStr 初始入口）
 - [ ] P3-04 评估并实现 Currency、Decimal、Date 等专用表示（Decimal 初始数值 envelope 已实现：96-bit 最大系数、scale 28、midpoint-to-even 舍入和溢出测试；VBA 差分验证及算术运算仍待完成）
 - [ ] P3-05 实现变量声明、常量、默认值和类型约束（已接入局部标量 Dim/Const、模块级变量/常量独立环境、基础类型默认值及赋值转换；同一 EvaluationContext 内支持 Public/Global 模块变量和常量的唯一名称无限定解析、重名歧义检查及 Private 边界；已实现过程级 Static 局部变量和 Static Sub/Function 的局部变量持久化（模块过程按 moduleRuntime、类方法按类实例保存）；跨 Project 导出、UDT/Enum/Class 类型和完整类型语义仍待实现）
-- [ ] P3-06 实现 ByRef/ByVal、可选参数和参数默认值（已补充 ByVal 具名 UDT 参数的嵌套数组隔离测试；完整参数模式、错误路径与 Office 差分仍待完成）（已覆盖额外括号强制 ByVal、Variant 多维数组副本隔离、UDT/数组复合值 Clone；解释器级新增 ByVal UDT 标量隔离与嵌套 Host Object 身份共享测试；完整类型/数组边界及 Windows Office VBA 差分仍待完成）
+- [ ] P3-06 实现 ByRef/ByVal、可选参数和参数默认值（已覆盖具名 UDT ByVal 数组隔离、混合 ByVal/ByRef 同一 UDT 实参、两层 ByVal UDT 转发；参数错误原子性与 Office 差分仍待完成）（已补充 ByVal 具名 UDT 参数的嵌套数组隔离测试；完整参数模式、错误路径与 Office 差分仍待完成）（已覆盖额外括号强制 ByVal、Variant 多维数组副本隔离、UDT/数组复合值 Clone；解释器级新增 ByVal UDT 标量隔离与嵌套 Host Object 身份共享测试；完整类型/数组边界及 Windows Office VBA 差分仍待完成）
 - [ ] P3-07 实现数组维度、上下界、动态数组及 ReDim/Preserve（已实现过程局部与模块级固定/动态数组、多维上下界、ReDim、受限 ReDim Preserve、Erase、Array/LBound/UBound 和元素类型/Let/Set 语义；完整 VBA 数组函数、SAFEARRAY/宿主数组互操作仍待实现；类字段数组已支持实例隔离、固定/动态、多维、类内 ReDim/Erase 和 Public 索引访问/ByRef 回写）
 **验收：** 值和转换规则有边界测试；ByRef 修改行为可验证；数组上下界及维度语义有测试。
 
