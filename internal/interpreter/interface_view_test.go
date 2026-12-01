@@ -281,3 +281,68 @@ func TestImplementsInterfaceViewDefaultIndexedMember(t *testing.T) {
 		t.Fatalf("default interface member item(3) = %d, want 40", got)
 	}
 }
+
+
+func TestImplementsInterfaceViewByValParameterKeepsStaticDispatch(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	readerContract := &ast.Module{
+		Name: "IReader", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Read",
+			ReturnType: longType,
+			Parameters: []*ast.Parameter{{Name: "offset", Type: longType, Passing: ast.ByVal}},
+		}},
+	}
+	if err := ctx.RegisterClassModule(readerContract); err != nil {
+		t.Fatal(err)
+	}
+	consumerContract := &ast.Module{
+		Name: "IConsumer", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Consume",
+			ReturnType: longType,
+			Parameters: []*ast.Parameter{{Name: "reader", Type: &ast.TypeReference{Name: "IReader", IsObject: true}, Passing: ast.ByVal}},
+		}},
+	}
+	if err := ctx.RegisterClassModule(consumerContract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "ReaderConsumer", Kind: ast.ClassModule,
+		Implements: []string{"IConsumer"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IConsumer_Consume",
+			ReturnType: longType,
+			Parameters: []*ast.Parameter{{Name: "source", Type: &ast.TypeReference{Name: "IReader", IsObject: true}, Passing: ast.ByVal}},
+			Body: parseStatementsForContext("_IConsumer_Consume = source.Read(4)"),
+		}},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	readerImplementation := &ast.Module{
+		Name: "ConcreteReader", Kind: ast.ClassModule,
+		Implements: []string{"IReader"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IReader_Read",
+			ReturnType: longType,
+			Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
+			Body: parseStatementsForContext("_IReader_Read = position + 20"),
+		}},
+	}
+	if err := ctx.RegisterClassModule(readerImplementation); err != nil {
+		t.Fatal(err)
+	}
+	source := "Dim reader As ConcreteReader\nDim consumer As IConsumer\nSet reader = New ConcreteReader\nSet consumer = New ReaderConsumer"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("consumer.Consume(reader)"))
+	if err != nil {
+		t.Fatalf("interface ByVal parameter dispatch: %v", err)
+	}
+	if got, _ := value.Int64(); got != 24 {
+		t.Fatalf("consumer.Consume(reader) = %d, want 24", got)
+	}
+}
