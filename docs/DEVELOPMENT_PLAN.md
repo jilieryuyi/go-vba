@@ -823,11 +823,19 @@
 ### P3-18 — UDT 稳定声明身份（2026-12-01）
 
 - [x] Runtime Variant 增加独立于 UDT 名称的声明身份字段；提供带身份构造器和读取 API，Clone 保留身份。
-- [ ] Interpreter 根据 UDT 声明所属模块生成稳定身份；Public UDT 在所有引用模块中使用其声明模块身份，Private UDT 使用所属模块身份。
-- [ ] 将声明身份元数据接入 Environment 变量单元；初始化和赋值均拒绝空身份或不同声明身份，且 ByRef 引用绑定必须保留目标单元的身份约束。
-- [ ] 将身份写入变量默认值、UDT 嵌套字段和数组元素，并在赋值时校验身份；同名不同模块的 Private UDT 必须拒绝互相赋值。
-- [ ] 将身份校验贯穿 ByVal、ByRef、Function 返回值和跨模块过程调用；保留无身份 Host 注入值的明确兼容策略。
-- [ ] 完成同名同结构/异结构 UDT 的跨模块赋值、参数、返回值正反向测试。
+- [x] Interpreter 根据 UDT 声明所属模块生成稳定身份；Public UDT 在所有引用模块中使用其声明模块身份，Private UDT 使用所属模块身份。
+- [x] 将声明身份元数据接入 Environment 变量单元；初始化和赋值均拒绝空身份或不同声明身份，且 ByRef 引用绑定保留目标单元的身份约束。
+- [x] 将身份写入变量默认值、UDT 嵌套字段和数组元素，并在赋值时校验身份；同名不同模块的 Private UDT 必须拒绝互相赋值。
+- [x] 将身份校验贯穿 ByVal、ByRef、Function 返回值和跨模块过程调用；无身份 Host 注入值仅在声明名唯一且符合明确兼容路径时允许。
+- [x] 完成同名同结构/异结构 UDT 的跨模块赋值、参数、返回值正反向测试。
 - **Runtime 提交：** `30613e076f63a755dad233cda49d2a0922e744ba`；测试/格式修正：`17f5122d46825cef172695c59b6be167bdf381e6`、`b5268f20bb410f1c47513ec3125ce52186d3b248`。
-- **CI 验收：** Run `46652874735`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
-- **范围说明：** 当前只完成 Runtime 身份承载与 Clone 保留；解释器尚未生成和传播身份，不得将本任务描述为完整类型身份校验。
+- **Interpreter 实现：** `2b0d5ae681979e8ea4e23db553e4a834700ea67b`、`9e71b2346d67155b2eea6222a60de3c5dd883ccc`、`5afb4c33eb0002332f5ea0a22fb9716be2522f2e`、`4ae26d4b915144442b170bb5bbb998c3012c4c5d`、`05c5b8f9ab282ebfce5d982b2eb913fe4fefad52`、`ebfe28635ed2dc23c642147aebe99af8dba4c72e`、`7365689a3e68b4c9e0d2f22c71cbe39f3453a850`、`26514c8882af7b2d518f755b0859fd08766dfd44`、`fd2ea8514bfdb0ecb79a7896d9d4dab3530a3250`、`3dd1bbb1adfa0a9aebe714e094b821edb2feb79e`、`620812d9e31529817f97d8afd6f450346bd0fc34`、`ba1c2c962785feab78f8448eccc9e9f05402ba2d`。
+- **跨模块测试：** `30fd4d791486e0525df60cdcc7012466bf39709f`、`1a76c5553de58d93dca1cf082ffba971f821eaac`、`06246f95db6d4f48224fafa7af67aa206acf43a7`、`2c6dc1c1d53f4a516d2e86772b002161dc43123c`、`568198a62ca257e17bc090153309bf915790e53e`、`0249f4305895cf5ca7fc011bf490caa508a65628`、`91bd29b1a54ea3443a9a3a092a81a5301947c2b8`、`c36792a6ded65fa435f9f3058e3f6c6a658bbba8`。
+- **最终 CI 验收：** Run `46656951577`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **语义边界：** 当前身份粒度为单一 EvaluationContext 内的模块声明身份；尚未加入 Project ID，因此跨 VBA Project 引用中的同名 UDT 运行时身份与实例化仍是后续工作。Host 注入且无身份的 UDT 只在唯一声明可判定的兼容路径中接受；同名 Private 声明有歧义时拒绝推断。
+
+### P3-19 — 跨 VBA Project 的 UDT 运行时身份
+
+- [ ] 为运行时 UDT 声明身份加入 Project 身份维度，避免不同 VBA Project 中同名模块/类型发生碰撞。
+- [ ] 将 ProjectReferenceResolver 的限定 Public UDT 解析结果连接到 Interpreter 的跨 Project 类型实例化、参数和返回值路径。
+- [ ] 验证跨 Project Public UDT 引用、Private UDT 拒绝、同名类型冲突和引用链错误诊断。
