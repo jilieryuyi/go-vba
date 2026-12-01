@@ -27,6 +27,8 @@ var (
 	ErrMemberNotAccessible            = errors.New("VBA member is not accessible")
 	ErrInvalidInterfaceImplementation = errors.New("invalid VBA interface implementation")
 	ErrResetDuringExecution           = errors.New("cannot reset VBA Static storage during execution")
+	ErrDuplicateObjectFactory         = errors.New("VBA object factory already registered")
+	ErrInvalidObjectFactory           = errors.New("invalid VBA object factory")
 )
 
 type controlFlowSignal struct {
@@ -81,6 +83,7 @@ type EvaluationContext struct {
 	staticLocals           map[*ast.ProcedureDeclaration]*Environment
 	moduleSequence         uint64
 	classes                map[string]*classDefinition
+	objectFactories        map[string]func() (runtime.Object, error)
 	rootVariables          *Environment
 	currentObject          runtime.Variant
 	errState               *errState
@@ -101,8 +104,41 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		modules:             make(map[string]*moduleRuntime),
 		staticLocals:        make(map[*ast.ProcedureDeclaration]*Environment),
 		classes:             make(map[string]*classDefinition),
+		objectFactories:     make(map[string]func() (runtime.Object, error)),
 		errState:            &errState{},
 	}
+	_ = c.registerBuiltInObjectFactories()
+}
+
+
+ // RegisterObjectFactory makes a host-independent or adapter-provided VBA
+ // class constructor available to New expressions in this evaluation context.
+ // Names are case-insensitive; factories are invoked for each construction.
+func (c *EvaluationContext) RegisterObjectFactory(name string, factory func() (runtime.Object, error)) error {
+	if c == nil || strings.TrimSpace(name) == "" || factory == nil {
+		return ErrInvalidObjectFactory
+	}
+	if c.objectFactories == nil {
+		c.objectFactories = make(map[string]func() (runtime.Object, error))
+	}
+	key := normalizeIdentifier(name)
+	if _, exists := c.objectFactories[key]; exists {
+		return fmt.Errorf("%w: %s", ErrDuplicateObjectFactory, name)
+	}
+	c.objectFactories[key] = factory
+	return nil
+}
+
+func (c *EvaluationContext) registerBuiltInObjectFactories() error {
+	if err := c.RegisterObjectFactory("Collection", func() (runtime.Object, error) {
+		return runtime.NewCollection(), nil
+	}); err != nil { return err }
+	if err := c.RegisterObjectFactory("Dictionary", func() (runtime.Object, error) {
+		return runtime.NewDictionary(), nil
+	}); err != nil { return err }
+	return c.RegisterObjectFactory("Scripting.Dictionary", func() (runtime.Object, error) {
+		return runtime.NewDictionary(), nil
+	})
 }
 
 func (c *EvaluationContext) projectEnvironment() *Environment {
@@ -143,8 +179,11 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 	}
 	if strings.HasPrefix(strings.ToLower(name), "__new_class__:") {
 		className := name[len("__new_class__:"):]
-		if strings.EqualFold(className, "Collection") {
-			return runtime.ObjectValue(runtime.NewCollection()), nil
+		if factory := c.objectFactories[normalizeIdentifier(className)]; factory != nil {
+			object, err := factory()
+			if err != nil { return runtime.Variant{}, err }
+			if object == nil { return runtime.Nothing(), nil }
+			return runtime.ObjectValue(object), nil
 		}
 		return c.newClassInstance(className)
 	}
