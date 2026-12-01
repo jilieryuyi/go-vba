@@ -1086,9 +1086,12 @@ func TestByRefArrayParameterEnforcesArrayAndElementType(t *testing.T) {
 	module := &ast.Module{Declarations: []ast.Declaration{
 		&ast.UserTypeDeclaration{Name: "RecordA", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
 		&ast.UserTypeDeclaration{Name: "RecordB", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+		procedure("ChangeRecord", ast.SubProcedure, []*ast.Parameter{
+			{Name: "item", Passing: ast.ByRef, Type: udtType("RecordA")},
+		}, nil, "item.Value = 9"),
 		procedure("AcceptRecordAArray", ast.SubProcedure, []*ast.Parameter{
 			{Name: "items", Passing: ast.ByRef, Type: udtType("RecordA"), Dimensions: []*ast.ArrayBound{{}}},
-		}, nil, "items(0).Value = 9"),
+		}, nil, "ChangeRecord items(0)"),
 		procedure("AcceptScalar", ast.SubProcedure, []*ast.Parameter{
 			{Name: "item", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
 		}, nil, ""),
@@ -1120,6 +1123,13 @@ func TestByRefArrayParameterEnforcesArrayAndElementType(t *testing.T) {
 	}
 	if _, err := ctx.Evaluate(parseExpressionForContext("AcceptRecordAArray(recordsA)")); err != nil {
 		t.Fatalf("same UDT array type should bind: %v", err)
+	}
+	updated, err := ctx.Evaluate(parseExpressionForContext("recordsA(0).Value"))
+	if err != nil {
+		t.Fatalf("read UDT array element after nested ByRef call: %v", err)
+	}
+	if got, _ := updated.Int64(); got != 9 {
+		t.Fatalf("UDT array element field = %v, want 9", updated)
 	}
 	if _, err := ctx.Evaluate(parseExpressionForContext("AcceptRecordAArray(recordsB)")); !errors.Is(err, ErrUDTTypeMismatch) {
 		t.Fatalf("different UDT array element type error = %v, want ErrUDTTypeMismatch", err)
