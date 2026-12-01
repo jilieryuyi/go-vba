@@ -4,6 +4,7 @@ import (
 	"math/big"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/lexer"
 	"github.com/jilieryuyi/go-vba/internal/parser"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -517,5 +518,122 @@ Close #22`)
 		if err != nil || got != want {
 			t.Fatalf("names(%d) = %q, %v; want %q", i-1, got, err, want)
 		}
+	}
+}
+
+
+func TestBinaryGetPutExplicitUDTLayoutFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["record.bin"] = &memoryVBAStream{}
+	layout, err := NewVBAUDTLayout("Record", []VBAUDTFieldLayout{
+		{Name: "ID", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Amount", Kind: runtime.DoubleKind, Offset: 8},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	record := runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"ID": runtime.Long(1234), "Amount": runtime.Double(12.5),
+	})
+	if err := ctx.Variables.Declare("record", record, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"record.bin\" For Binary Access Read Write As #31\nPut #31,, record\nrecord.ID = 0\nrecord.Amount = 0\nSeek #31, 1\nGet #31,, record\nClose #31")
+	got, err := ctx.Variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := got.Field("id")
+	if n, _ := id.Int64(); n != 1234 {
+		t.Fatalf("record.ID = %d, want 1234", n)
+	}
+	amount, _ := got.Field("Amount")
+	if n, _ := amount.Float64(); n != 12.5 {
+		t.Fatalf("record.Amount = %v, want 12.5", n)
+	}
+	if data := fs.files["record.bin"].data; len(data) != 16 {
+		t.Fatalf("Binary UDT byte length = %d, want explicit layout size 16", len(data))
+	}
+	for _, b := range fs.files["record.bin"].data[4:8] {
+		if b != 0 {
+			t.Fatalf("explicit padding bytes must be zero, got %v", fs.files["record.bin"].data[4:8])
+		}
+	}
+}
+
+func TestRandomGetPutExplicitUDTLayoutFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["record.dat"] = &memoryVBAStream{}
+	layout, err := NewVBAUDTLayout("Record", []VBAUDTFieldLayout{
+		{Name: "Code", Kind: runtime.IntegerKind, Offset: 0},
+		{Name: "Total", Kind: runtime.CurrencyKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	record := runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"Code": runtime.Integer(17), "Total": runtime.Currency(987654),
+	})
+	if err := ctx.Variables.Declare("record", record, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"record.dat\" For Random As #32 Len = 12\nPut #32, 2, record\nrecord.Code = 0\nrecord.Total = 0\nGet #32, 2, record\nClose #32")
+	got, err := ctx.Variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, _ := got.Field("Code")
+	if n, _ := code.Int64(); n != 17 {
+		t.Fatalf("record.Code = %d, want 17", n)
+	}
+	total, _ := got.Field("Total")
+	if n, _ := total.Int64(); n != 987654 {
+		t.Fatalf("record.Total = %d, want 987654", n)
+	}
+	data := fs.files["record.dat"].data
+	if len(data) != 24 {
+		t.Fatalf("Random UDT file size = %d, want 24", len(data))
+	}
+	if data[12] != 0 || data[13] != 0 {
+		t.Fatalf("Random record padding not zero-filled: %v", data[12:])
+	}
+}
+
+func TestUDTGetPutRequiresRegisteredExplicitLayout(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	ctx.Variables.Declare("record", runtime.UserDefinedValue("Unmapped", map[string]runtime.Variant{
+		"Value": runtime.Long(1),
+	}), false)
+	executeFileSource(t, ctx, "Open \"unmapped.bin\" For Binary Access Read Write As #33")
+	tokens, _ := lexer.New("Put #33,, record").Scan()
+	statements, diagnostics := parser.New(tokens).ParseStatements()
+	if len(diagnostics) != 0 {
+		t.Fatalf("parse diagnostics: %+v", diagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("expected Put of UDT without explicit layout to fail")
+	}
+	_ = ctx.CloseFileNumber(33)
+}
+
+func TestRegisterVBAUDTLayoutValidatesDeclaredTypeWhenAvailable(t *testing.T) {
+	ctx := NewEvaluationContext(ast.ModuleOptions{})
+	layout, err := NewVBAUDTLayout("Bad", []VBAUDTFieldLayout{
+		{Name: "Value", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err == nil {
+		t.Fatal("expected duplicate layout registration to fail")
 	}
 }
