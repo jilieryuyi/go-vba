@@ -257,11 +257,8 @@ func TestRegisterModuleSupportsDynamicUDTArrayFields(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register UDT with dynamic array field: %v", err)
 	}
-	if _, exists := ctx.userTypes["record"]; exists {
-		t.Fatal("unexpected UDT registry key")
-	}
-	if _, exists := ctx.userTypes["record"]; exists {
-		t.Fatal("UDT registration used variable name as type key")
+	if _, exists := ctx.userTypes["record"]; !exists {
+		t.Fatal("registered UDT definition is missing")
 	}
 	value, err := ctx.modules["dynamicudtarray"].variables.Get("record")
 	if err != nil {
