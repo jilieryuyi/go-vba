@@ -282,7 +282,6 @@ func TestImplementsInterfaceViewDefaultIndexedMember(t *testing.T) {
 	}
 }
 
-
 func TestImplementsInterfaceViewByValParameterKeepsStaticDispatch(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
@@ -315,7 +314,7 @@ func TestImplementsInterfaceViewByValParameterKeepsStaticDispatch(t *testing.T) 
 			Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IConsumer_Consume",
 			ReturnType: longType,
 			Parameters: []*ast.Parameter{{Name: "source", Type: &ast.TypeReference{Name: "IReader", IsObject: true}, Passing: ast.ByVal}},
-			Body: parseStatementsForContext("_IConsumer_Consume = source.Read(4)"),
+			Body:       parseStatementsForContext("_IConsumer_Consume = source.Read(4)"),
 		}},
 	}
 	if err := ctx.RegisterClassModule(implementation); err != nil {
@@ -328,7 +327,7 @@ func TestImplementsInterfaceViewByValParameterKeepsStaticDispatch(t *testing.T) 
 			Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IReader_Read",
 			ReturnType: longType,
 			Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
-			Body: parseStatementsForContext("_IReader_Read = position + 20"),
+			Body:       parseStatementsForContext("_IReader_Read = position + 20"),
 		}},
 	}
 	if err := ctx.RegisterClassModule(readerImplementation); err != nil {
