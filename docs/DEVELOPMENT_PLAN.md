@@ -892,3 +892,13 @@
 - [ ] 接通跨项目过程执行上下文，完成 Public UDT ByVal/ByRef 参数与 Function 返回的端到端调用链。
 
 最终代码提交：00b73d0bf529b623d1b9cdea50400e11af9bf7bd；Go 1.23 CI Run 46668102529 的 gofmt、go test ./...、go vet ./... 全部通过。当前登记任务：255/409（62.3%），仅表示计划复选框交付率，不代表 VBA/Office 兼容率。
+
+
+#### P3-19 — 多级 Project Reference 类型路径解析（2026-12-01）
+
+- 新增 ProjectExportView 对来源 project.Project 的只读关联，供显式引用路径逐跳构建下一层 resolver。
+- 新增 ProjectReferenceResolver.ResolveQualifiedTypePath(aliases, module, type)；例如 A -> B -> C 通过两个层级各自的引用别名逐级解析，最终类型从 C 的导出视图读取。
+- 结果保留 C 的 ProjectIdentity、原始声明模块与 Symbol；每一跳均按该项目自己的 Reference alias 查找，不将 C 的声明改写为 B 的声明。
+- 新增多级 Public 类型成功、最终 Private 类型拒绝、第二跳未知 alias、显式路径重复项目循环检测测试。
+- 代码提交：ca109579c729f8c312188b81c0b3f0d6a1dda5c1、6ad83792d9176cf5d85a1c92c708a059a64d334e、17e2c83de88fb6b389ba8f7804cb50f71d06f680、循环检测修正 d0e20043daa60dff98c003aada0ed1f63a409078。
+- 范围边界：这是语义层显式引用路径 API；Interpreter 的 UDT 依赖图递归尚未消费 alias path，也未自动推断/记录完整调用方引用路径。因此 P3-19 多级依赖图集成任务保持未勾选，不增加完成项。
