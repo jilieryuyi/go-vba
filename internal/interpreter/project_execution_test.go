@@ -298,3 +298,113 @@ func TestSourceLevelProjectQualifiedCallRejectsPrivateExports(t *testing.T) {
 		t.Fatalf("Option Private Module error = %v, want ErrMemberNotAccessible", err)
 	}
 }
+
+
+func TestSourceLevelProjectQualifiedCallsPreserveForeignUDTIdentity(t *testing.T) {
+	library, err := project.New("UDTCallLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{UDT-CALL-LIBRARY}"
+	typesModule := &ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record", Access: ast.PublicAccess,
+				Fields: []*ast.VariableDeclarator{{Name: "Count", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+		},
+	}
+	apiModule := &ast.Module{
+		Name: "Api", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "item", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"}}},
+				nil, "item.Count = item.Count + 1"),
+			procedure("CopyRecord", ast.FunctionProcedure,
+				[]*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Record"}}},
+				&ast.TypeReference{Name: "Record"}, "CopyRecord = value"),
+		},
+	}
+	if _, err := library.AddModule(typesModule, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.AddModule(apiModule, "Api.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.SetProjectIdentity(library.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(typesModule); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(apiModule); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("UDTCallConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ImportReferencedUserTypeGraphFromResolver(resolver, "Lib", "Types", "Record"); err != nil {
+		t.Fatalf("import referenced UDT declaration graph: %v", err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	clientModule := &ast.Module{
+		Name: "Client", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "source", Type: &ast.TypeReference{Name: "Record"}},
+				{Name: "copy", Type: &ast.TypeReference{Name: "Record"}},
+			}},
+			procedure("Run", ast.SubProcedure, nil, nil,
+				"Lib.Api.Increment(source)\ncopy = Lib.Api.CopyRecord(source)\ncopy.Count = copy.Count + 10"),
+		},
+	}
+	if err := caller.RegisterModule(clientModule); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("source.Count = 4\nRun()")); err != nil {
+		t.Fatalf("execute source-level foreign UDT call chain: %v", err)
+	}
+
+	for _, tc := range []struct {
+		name string
+		want int64
+	}{
+		{"source", 5},
+		{"copy", 15},
+	} {
+		value, getErr := caller.modules["client"].variables.Get(tc.name)
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		count, fieldErr := value.Field("Count")
+		if fieldErr != nil {
+			t.Fatalf("%s.Count: %v", tc.name, fieldErr)
+		}
+		if got, _ := count.Int64(); got != tc.want {
+			t.Errorf("%s.Count = %v, want %d", tc.name, count, tc.want)
+		}
+		identity, identityErr := value.UserDefinedTypeIdentity()
+		wantIdentity := library.Identity() + ".types.record"
+		if identityErr != nil || identity != wantIdentity {
+			t.Errorf("%s UDT identity = %q, err = %v; want %q", tc.name, identity, identityErr, wantIdentity)
+		}
+	}
+}
