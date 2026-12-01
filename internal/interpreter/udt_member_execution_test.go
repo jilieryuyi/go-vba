@@ -201,3 +201,96 @@ func TestUDTFixedArrayFieldRejectsReDimAndEraseResets(t *testing.T) {
 		t.Fatalf("fixed UDT array field after Erase = %v, want 0", value)
 	}
 }
+
+func TestNestedUDTDynamicArrayFieldLifecycle(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "NestedUDTArrayFields",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "LineItem",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+				},
+			},
+			&ast.UserTypeDeclaration{
+				Name: "Invoice",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Item", Type: &ast.TypeReference{Name: "LineItem"}},
+				},
+			},
+			&ast.VariableDeclaration{
+				Variables: []*ast.VariableDeclarator{
+					{Name: "invoice", Type: &ast.TypeReference{Name: "Invoice"}},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register nested UDT declarations: %v", err)
+	}
+
+	initial, err := ctx.Evaluate(parseExpressionForContext("invoice.Item.Values"))
+	if err != nil {
+		t.Fatalf("read nested dynamic array field: %v", err)
+	}
+	if initial.IsArrayAllocated() {
+		t.Fatal("nested dynamic UDT array field must begin unallocated")
+	}
+
+	source := `
+ReDim invoice.Item.Values(2 To 3)
+invoice.Item.Values(2) = 12
+invoice.Item.Values(3) = 13
+ReDim Preserve invoice.Item.Values(2 To 5)
+invoice.Item.Values(5) = 15
+`
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("execute nested UDT array lifecycle: %v", err)
+	}
+
+	for _, tc := range []struct {
+		expression string
+		want        int64
+	}{
+		{"invoice.Item.Values(2)", 12},
+		{"invoice.Item.Values(3)", 13},
+		{"invoice.Item.Values(5)", 15},
+		{"LBound(invoice.Item.Values)", 2},
+		{"UBound(invoice.Item.Values)", 5},
+	} {
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if evalErr != nil {
+			t.Fatalf("%s: %v", tc.expression, evalErr)
+		}
+		number, convertErr := runtime.Convert(value, runtime.LongKind)
+		if convertErr != nil {
+			t.Fatalf("%s conversion: %v", tc.expression, convertErr)
+		}
+		got, convertErr := number.Int64()
+		if convertErr != nil || got != tc.want {
+			t.Fatalf("%s = %v, want %d (conversion error: %v)", tc.expression, value, tc.want, convertErr)
+		}
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Erase invoice.Item.Values")); err != nil {
+		t.Fatalf("erase nested dynamic array field: %v", err)
+	}
+	erased, err := ctx.Evaluate(parseExpressionForContext("invoice.Item.Values"))
+	if err != nil {
+		t.Fatalf("read erased nested array: %v", err)
+	}
+	if erased.IsArrayAllocated() {
+		t.Fatal("Erase must return nested dynamic UDT array field to unallocated state")
+	}
+	if err := ctx.Execute(parseStatementsForContext("ReDim invoice.Item.Values(0 To 1): invoice.Item.Values(0) = 7")); err != nil {
+		t.Fatalf("reallocate nested dynamic array field: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("invoice.Item.Values(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 7 {
+		t.Fatalf("reallocated nested array element = %v, want 7", value)
+	}
+}
