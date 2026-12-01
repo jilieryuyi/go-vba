@@ -257,7 +257,6 @@ func decodeVBAFileArray(destination runtime.Variant, data []byte) (runtime.Varia
 	return updated, nil
 }
 
-
 // encodeVBAFileDecimal writes the 16-byte MS-OAUT DECIMAL structure used by
 // the MS-VBAL Put statement: reserved, scale, sign, Hi32, and Lo64.
 func encodeVBAFileDecimal(value runtime.Variant) ([]byte, error) {
