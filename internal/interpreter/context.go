@@ -1096,6 +1096,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				if typed && argument.cell.hasDeclaredKind && argument.cell.declaredKind != expectedKind {
 					return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrUnsupportedArgument, parameter.Name, expectedKind, argument.cell.declaredKind)
 				}
+				if objectType := c.declaredObjectType(parameter.Type); objectType != "" && !strings.EqualFold(argument.cell.declaredObjectType, objectType) {
+					return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrObjectTypeMismatch, parameter.Name, objectType, argument.cell.declaredObjectType)
+				}
 			}
 			if err := frame.BindReference(parameter.Name, argument.cell); err != nil {
 				return runtime.Variant{}, err
@@ -1106,6 +1109,10 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
 		}
 		value := argument.value
+		objectType := c.declaredObjectType(parameter.Type)
+		if err := validateObjectType(value, objectType); err != nil {
+			return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
+		}
 		if parameter.Type != nil {
 			_, kind, typed, err := c.variableDefault(parameter.Type)
 			if err != nil {
@@ -1121,6 +1128,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		if err := frame.Declare(parameter.Name, value, false); err != nil {
 			return runtime.Variant{}, err
 		}
+		if objectType != "" {
+			cell, err := frame.findVariable(parameter.Name)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			cell.declaredObjectType = objectType
+		}
 	}
 	if procedure.Kind == ast.FunctionProcedure || procedure.Kind == ast.PropertyGetProcedure {
 		initial, kind, typed, err := c.variableDefault(procedure.ReturnType)
@@ -1134,6 +1148,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		}
 		if err != nil {
 			return runtime.Variant{}, err
+		}
+		if objectType := c.declaredObjectType(procedure.ReturnType); objectType != "" {
+			cell, cellErr := frame.findVariable(procedure.Name)
+			if cellErr != nil {
+				return runtime.Variant{}, cellErr
+			}
+			cell.declaredObjectType = objectType
 		}
 	}
 
