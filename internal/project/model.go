@@ -22,6 +22,7 @@ var (
 // Project is the compilation unit containing VBA modules and project references.
 type Project struct {
 	Name       string
+	GUID       string
 	Modules    []*Module
 	References []Reference
 }
@@ -68,6 +69,21 @@ func New(name string) (*Project, error) {
 		return nil, ErrEmptyProjectName
 	}
 	return &Project{Name: name}, nil
+}
+
+// Identity returns the stable identity used to distinguish this loaded
+// project from other projects when constructing runtime type identities.
+// A project GUID is preferred. Name is a deterministic fallback for projects
+// whose loader has no GUID; loaders must supply GUID when same-named projects
+// can coexist in one runtime.
+func (p *Project) Identity() string {
+	if p == nil {
+		return ""
+	}
+	if guid := strings.ToLower(strings.TrimSpace(p.GUID)); guid != "" {
+		return "guid:" + guid
+	}
+	return "name:" + strings.ToLower(strings.TrimSpace(p.Name))
 }
 
 // AddModule adds parsed module syntax and indexes its procedure declarations.
