@@ -56,17 +56,20 @@ func TestVBAFileScalarCodecRejectsUnsupportedAndShortValues(t *testing.T) {
 	}
 }
 
-
 func TestRandomDynamicVariantArrayRoundTrip(t *testing.T) {
 	bounds := []runtime.ArrayBound{{Lower: -2, Upper: 2}}
 	array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	values := []runtime.Variant{
 		runtime.Long(42), runtime.String("mixed"), runtime.Null(),
 		runtime.Empty(), runtime.ErrorValue(-2146828283),
 	}
 	for i, value := range values {
-		if err := array.SetElement(i, value); err != nil { t.Fatal(err) }
+		if err := array.SetElement(i, value); err != nil {
+			t.Fatal(err)
+		}
 	}
 	encoded, err := encodeVBAFileDynamicArray(array, runtime.EmptyKind)
 	if err != nil { t.Fatal(err) }
@@ -87,7 +90,9 @@ func TestRandomDynamicVariantArrayRoundTrip(t *testing.T) {
 	}
 	got, err := decoded.Elements()
 	if err != nil { t.Fatal(err) }
-	if len(got) != len(values) { t.Fatalf("decoded %d elements, want %d", len(got), len(values)) }
+	if len(got) != len(values) {
+		t.Fatalf("decoded %d elements, want %d", len(got), len(values))
+	}
 	for i := range values {
 		equal, equalErr := got[i].Equal(values[i])
 		if equalErr != nil || !equal {
@@ -99,7 +104,9 @@ func TestRandomDynamicVariantArrayRoundTrip(t *testing.T) {
 func TestRandomDynamicVariantArrayRejectsObjectElement(t *testing.T) {
 	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Empty())
 	if err != nil { t.Fatal(err) }
-	if err := array.SetElement(0, runtime.ObjectValue(struct{}{})); err != nil { t.Fatal(err) }
+	if err := array.SetElement(0, runtime.ObjectValue(struct{}{})); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := encodeVBAFileDynamicArray(array, runtime.EmptyKind); err == nil {
 		t.Fatal("expected object Variant element to be rejected")
 	}
