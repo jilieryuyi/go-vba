@@ -1382,3 +1382,12 @@
 - [x] 回归覆盖 Parser、重复读取身份、Set Nothing 后重建、旧别名保留、Let 拒绝及类字段 Property Get。
 - **验收：** commit e25b2bcac511919d51ec9295c14a6c4ea7212d6c 对应 Actions run 46546261207（Go 1.23），gofmt、go test ./...、go vet ./... 全部通过。
 - **边界：** 当前 As New 只对已注册 GoVBA Class Module 生效；未知类在首次读取时返回错误。尚未实现 VBA 外部 COM/Type Library 类的 As New、宿主对象激活器、类类型赋值兼容检查及构造失败后的高级错误恢复。
+
+
+### P5-06 — Class_Terminate 异常签名下的释放一致性（2026-12-01）
+
+- 问题：显式调用 ReleaseObject 时，如果 Class_Terminate 错误声明了参数，旧逻辑会返回签名错误但保留实例为存活状态；再次释放会重复返回错误，且对象仍可访问。
+- 修复：新增统一 finishDispose 清理步骤；Class_Terminate 签名不合法时也会完成事件解绑、监听器清理、实例 Static 状态释放和 disposed 标记，然后返回 ErrUnsupportedArgument。
+- 回归：新增 TestClassTerminateInvalidSignatureStillDisposesInstance，验证首次释放报告签名错误、第二次释放幂等成功、实例已标记释放且成员访问返回 ErrObjectDisposed。
+- 代码提交：a867d22b4099c87421a71f5aa78c85dbb234585d；测试提交：d557b609beef05c3468492005afe35c5810adc2d；gofmt 修正提交：75d07a3b5e9a31c3b3b8998759a1b537c9664fe7。
+- CI：早期测试提交和第一次格式修正提交因测试文件 gofmt 差异失败；最终格式修正后的提交 75d07a3b5e9a31c3b3b8998759a1b537c9664fe7 对应 run 46546945362，提交时正在执行，结果待最终确认。
