@@ -2150,3 +2150,11 @@
 - GitHub Actions Run `46647632003`（Go 1.23）已通过：Check formatting、Run tests、Run vet 全部成功。
 - P3-13 的嵌套 UDT ByVal / Function 返回隔离、错误返回类型拒绝及 CI 验收任务已勾选完成；对象引用字段语义仍保留为后续任务。
 - 当前计划统计：233/379，约 61.5%。不代表 VBA/Office 兼容率。
+
+
+### P3-14 实现进展（2026-12-01）
+
+- 新增 `internal/interpreter/udt_byval_object_identity_test.go`。
+- 覆盖 ByVal Variant 参数承载 UDT 时的两个边界：普通 UDT 字段修改留在副本内；嵌套 Host Object 字段保留同一对象身份，过程内调用其成员可由调用方观察。
+- 提交：`a8ea08209ed7275bc9868e943aaefac74c4f537a`。
+- CI 状态待确认；未取得通过证据前不勾选 P3-14。
