@@ -2374,3 +2374,13 @@
 - **最终 CI：** Run `46735628366`（Go 1.23）Check formatting、Run tests、Run vet 全部 success。
 - **计划进度：** 264/423（62.4%），仅为显式复选框交付率。
 - **尚未完成：** 源码级 UDT ByVal/ByRef/Function 返回组合尚未覆盖；A->B->A 源码级嵌套调用、跨项目异常/错误帧完整性、panic/error 状态恢复、Windows Office 差分仍待完成。不能据此宣称 P3-19 全部完成。
+
+
+### 2026-12-02 — 源码级跨项目 Public UDT 调用链
+
+- 新增 `TestSourceLevelProjectQualifiedCallsPreserveForeignUDTIdentity`：构建带 GUID 的 Library 项目，导出 Types.Record，Api 提供 ByRef Increment 与 ByVal CopyRecord Function；Consumer 通过 ProjectReferenceResolver 导入 Public UDT 依赖图后执行 `Lib.Api` 源码调用。
+- 验证 ByRef 对调用方 typed UDT 的字段写回；验证 ByVal Function 返回保留目标 Library 的 ProjectIdentity + Types module + Record type identity；修改返回副本不污染源变量。
+- 测试通过 Go 1.23 CI Run `46736559509`：Check formatting、`go test ./...`、`go vet ./...` 全部 success。
+- **代码 HEAD：** `05397df33c815495616794812eb4073fa606b920`。
+- **当前进度：** DEVELOPMENT_PLAN 中该项已由未完成改为完成；任务登记完成率为 265/423（62.6%），只表示复选框交付率。
+- **仍待完成：** 跨项目命名参数/Optional/ParamArray 的组合调用测试；源码级 A->B->A 嵌套调用；跨项目异常传播与调用栈恢复；panic/error 后上下文状态恢复；Windows Office VBA 差分。单一 UDT ByRef/ByVal/Function 测试不能替代这些覆盖。
