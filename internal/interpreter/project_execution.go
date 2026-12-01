@@ -142,6 +142,9 @@ func (c *EvaluationContext) RegisterProjectReference(alias string, target *Evalu
 	if c == nil || target == nil || normalizeIdentifier(alias) == "" || target == c {
 		return ErrUnknownProcedure
 	}
+	if c.projectExecution != nil && c.projectExecution.isFrozen() {
+		return ErrProjectReferencesFrozen
+	}
 	if c.projectReferences == nil {
 		c.projectReferences = make(map[string]*EvaluationContext)
 	}
