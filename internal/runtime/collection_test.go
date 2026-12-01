@@ -77,6 +77,12 @@ func TestCollectionRejectsDuplicateKeysAndInvalidPositions(t *testing.T) {
 	if _, err := c.Item(Long(2)); !errors.Is(err, ErrCollectionIndex) {
 		t.Fatalf("index error = %v", err)
 	}
+	if err := c.Add(Long(3), "", String("missing"), Missing()); !errors.Is(err, ErrCollectionKey) {
+		t.Fatalf("missing insertion anchor error = %v", err)
+	}
+	if c.Count() != 1 {
+		t.Fatalf("Count after rejected insertion = %d, want 1", c.Count())
+	}
 }
 
 func TestCollectionEnumerationUsesSnapshot(t *testing.T) {
