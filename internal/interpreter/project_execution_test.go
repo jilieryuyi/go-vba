@@ -1763,4 +1763,3 @@ Call Lib.Api.MutateLongs(invoice.Item.Values)`),
 		t.Fatalf("nested array value changed after rejected binding: got %d, want 42", got)
 	}
 }
-
