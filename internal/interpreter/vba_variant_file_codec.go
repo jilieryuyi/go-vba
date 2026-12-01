@@ -79,7 +79,11 @@ func decodeVBAFileVariant(destination runtime.Variant, data []byte, random bool)
 	case runtime.NullKind:
 		return runtime.Null(), 2, nil
 	case runtime.StringKind:
-		value, err := decodeVBAFileString(destination, payload, random)
+		stringDestination := destination
+		if random {
+			stringDestination = runtime.String("")
+		}
+		value, err := decodeVBAFileString(stringDestination, payload, random)
 		if err != nil {
 			return runtime.Variant{}, 0, err
 		}
