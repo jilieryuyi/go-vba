@@ -346,7 +346,6 @@ func TestImplementsInterfaceViewByValParameterKeepsStaticDispatch(t *testing.T) 
 	}
 }
 
-
 func TestImplementsInterfaceFunctionReturnKeepsDeclaredView(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
