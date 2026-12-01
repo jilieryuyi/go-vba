@@ -1801,7 +1801,7 @@ func TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack(t *testi
 		}}, nil, "Calls = Calls + 1\nvalue = value + 9"),
 		procedure("MutateText", ast.SubProcedure, []*ast.Parameter{{
 			Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "String"},
-		}}, nil, "TextCalls = TextCalls + 1\nvalue = ""changed"""),
+		}}, nil, "TextCalls = TextCalls + 1\nvalue = \"changed\""),
 	}}); err != nil {
 		t.Fatal(err)
 	}
