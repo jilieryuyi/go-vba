@@ -293,6 +293,21 @@ func TestClassUDTFieldsAndPropertyGetEnforceDeclaredTypes(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register UDT module: %v", err)
 	}
+	moduleValues := ctx.modules["udtclasspropertytypes"].variables
+	validRecord, err := moduleValues.Get("validRecord")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrongRecord, err := moduleValues.Get("wrongRecord")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("validRecord", validRecord); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("wrongRecord", wrongRecord); err != nil {
+		t.Fatal(err)
+	}
 	classModule := &ast.Module{
 		Name: "UDTPropertyHolder",
 		Kind: ast.ClassModule,
