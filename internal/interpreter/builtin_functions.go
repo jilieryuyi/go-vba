@@ -68,18 +68,18 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"IsNumeric": builtinIsNumeric,
 		"TypeName":  builtinTypeName,
 		"VarType":   builtinVarType,
-		"CBool": conversionBuiltin("CBool", runtime.BooleanKind),
-		"CByte": conversionBuiltin("CByte", runtime.ByteKind),
-		"CInt": conversionBuiltin("CInt", runtime.IntegerKind),
-		"CLng": conversionBuiltin("CLng", runtime.LongKind),
-		"CLngLng": conversionBuiltin("CLngLng", runtime.LongLongKind),
-		"CLngPtr": conversionBuiltin("CLngPtr", runtime.LongPtrKind),
-		"CSng": conversionBuiltin("CSng", runtime.SingleKind),
-		"CDbl": conversionBuiltin("CDbl", runtime.DoubleKind),
-		"CCur": conversionBuiltin("CCur", runtime.CurrencyKind),
-		"CDec": conversionBuiltin("CDec", runtime.DecimalKind),
-		"CStr": conversionBuiltin("CStr", runtime.StringKind),
-		"CDate": conversionBuiltin("CDate", runtime.DateKind),
+		"CBool":     conversionBuiltin("CBool", runtime.BooleanKind),
+		"CByte":     conversionBuiltin("CByte", runtime.ByteKind),
+		"CInt":      conversionBuiltin("CInt", runtime.IntegerKind),
+		"CLng":      conversionBuiltin("CLng", runtime.LongKind),
+		"CLngLng":   conversionBuiltin("CLngLng", runtime.LongLongKind),
+		"CLngPtr":   conversionBuiltin("CLngPtr", runtime.LongPtrKind),
+		"CSng":      conversionBuiltin("CSng", runtime.SingleKind),
+		"CDbl":      conversionBuiltin("CDbl", runtime.DoubleKind),
+		"CCur":      conversionBuiltin("CCur", runtime.CurrencyKind),
+		"CDec":      conversionBuiltin("CDec", runtime.DecimalKind),
+		"CStr":      conversionBuiltin("CStr", runtime.StringKind),
+		"CDate":     conversionBuiltin("CDate", runtime.DateKind),
 	}
 	for name, function := range functions {
 		if err := c.RegisterBuiltinFunction(name, function); err != nil {
@@ -108,7 +108,6 @@ func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*as
 	value, err := function(values)
 	return value, true, err
 }
-
 
 func conversionBuiltin(name string, target runtime.Kind) BuiltinFunction {
 	return func(arguments []runtime.Variant) (runtime.Variant, error) {
