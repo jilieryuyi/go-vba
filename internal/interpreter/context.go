@@ -25,6 +25,7 @@ var (
 	ErrUnsupportedArgument  = errors.New("unsupported VBA procedure argument")
 	ErrObjectDisposed       = errors.New("VBA object has been disposed")
 	ErrMemberNotAccessible  = errors.New("VBA member is not accessible")
+	ErrInvalidInterfaceImplementation = errors.New("invalid VBA interface implementation")
 	ErrResetDuringExecution = errors.New("cannot reset VBA Static storage during execution")
 )
 
