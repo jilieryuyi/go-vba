@@ -1586,28 +1586,71 @@ func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) erro
 	if err != nil {
 		return err
 	}
-	if collection.Kind() != runtime.ArrayKind {
-		return fmt.Errorf("%w: For Each currently requires an Array value, got %s", ErrUnsupportedStatement, collection.Kind())
+	if collection.Kind() == runtime.ArrayKind {
+		elements, elementsErr := collection.Elements()
+		if elementsErr != nil {
+			return elementsErr
+		}
+		for _, element := range elements {
+			if err := c.assignForEachValue(statement.Variable, element); err != nil {
+				return err
+			}
+			if err := c.executeForEachBody(statement.Body); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
-	elements, err := collection.Elements()
+	if collection.Kind() != runtime.ObjectKind {
+		return fmt.Errorf("%w: For Each requires an Array or enumerable Object, got %s", ErrUnsupportedStatement, collection.Kind())
+	}
+	object, err := collection.Object()
 	if err != nil {
 		return err
 	}
-	for _, element := range elements {
-		kind := ast.LetAssignment
-		if element.Kind() == runtime.ObjectKind || element.Kind() == runtime.NothingKind {
-			kind = ast.SetAssignment
+	provider, ok := object.(runtime.ForEachProvider)
+	if !ok {
+		return fmt.Errorf("%w: object does not expose the For Each enumeration protocol", ErrUnsupportedMember)
+	}
+	enumerator, err := provider.VBAForEach()
+	if err != nil {
+		return err
+	}
+	if enumerator == nil {
+		return fmt.Errorf("%w: object returned a nil For Each enumerator", ErrUnsupportedMember)
+	}
+	for {
+		element, more, nextErr := enumerator.Next()
+		if nextErr != nil {
+			return nextErr
 		}
-		if err := c.assign(statement.Variable, element, kind); err != nil {
+		if !more {
+			return nil
+		}
+		if err := c.assignForEachValue(statement.Variable, element); err != nil {
 			return err
 		}
-		if err := c.Execute(statement.Body); err != nil {
-			var signal *controlFlowSignal
-			if errors.As(err, &signal) && signal.target == ast.ExitFor {
-				return nil
-			}
+		if err := c.executeForEachBody(statement.Body); err != nil {
 			return err
 		}
+	}
+}
+
+func (c *EvaluationContext) assignForEachValue(variable string, element runtime.Variant) error {
+	kind := ast.LetAssignment
+	if element.Kind() == runtime.ObjectKind || element.Kind() == runtime.NothingKind {
+		kind = ast.SetAssignment
+	}
+	return c.assign(variable, element, kind)
+}
+
+func (c *EvaluationContext) executeForEachBody(body []ast.Statement) error {
+	if err := c.Execute(body); err != nil {
+		var signal *controlFlowSignal
+		if errors.As(err, &signal) && signal.target == ast.ExitFor {
+			return nil
+		}
+		return err
 	}
 	return nil
 }
