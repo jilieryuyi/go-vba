@@ -1926,3 +1926,15 @@
 - **测试提交：** `3b2485304338247a98719c97049f612e028d13d0`、`2a78412e75b4040105df5ba01ffc4e44b7cb8e9b`、`f88deb84b6f5e4a1f702c8f25c2682825edec083`。
 - **CI 验收：** GitHub Actions run `46617401857` 已通过 gofmt、`go test ./...`、`go vet ./...`。
 - **限制：** 当前支持固定边界数组字段；动态数组字段仍不支持。UDT 字段数组的完整 VBA 兼容规则、按值传递/返回语义及 Binary/Random 文件记录 ABI 仍需单独验证。
+
+
+### 2026-12-01 — UDT 数组字段的 ByRef 与多维访问
+
+- [x] UDT 固定数组字段元素可作为 ByRef 实参传入过程；过程对形参的写入会回写到原 UDT 字段数组元素。
+- [x] UDT 固定数组字段支持多维边界初始化、索引读取和索引写入，保留每一维声明的 Lower/Upper。
+- [x] Runtime 新增 `ArrayElementDefault()` 只读快照 API，解释器据数组声明默认元素类型构造 ByRef 元素单元，ByRef 参数绑定时可执行声明类型检查。
+- [x] 回归测试覆盖 Long 数组元素 ByRef 修改、String ByRef 对 Long 元素的类型不匹配拒绝，以及二维 UDT 数组边界和元素访问。
+- **实现提交：** `030fc54caf9abb4f21fc1366d30971cbd725cf91`、`6cb28cbe06ba41517069e187bef98c79a1dcc9db`。
+- **测试提交：** `3b87c1e3fa83cdbc58e8c75c82f6664d9e8590ec`、`932c4494f8c0df06e39137dda955e763cdb53e53`。
+- **CI 验收：** Run `46618025143`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过；前一轮 Run `46617873872` 也通过固定数组字段 ByRef 与多维数组执行测试。
+- **边界：** 当前按数组默认 Variant 的 Kind 校验 ByRef 元素类型；UDT 数组的完整 VBA 形参兼容矩阵、动态数组字段、ReDim/Erase 字段语义和 Binary/Random ABI 仍待验证。
