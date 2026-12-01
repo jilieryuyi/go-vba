@@ -1,0 +1,158 @@
+package interpreter
+
+import (
+	"fmt"
+	"io"
+)
+
+// SetRandomRecordLength configures the fixed record size for a file opened in
+// Random mode. VBA's Open ... Len clause will be wired to this primitive by
+// the statement executor; keeping the layout explicit avoids Go struct ABI
+// assumptions.
+func (c *EvaluationContext) SetRandomRecordLength(number int, length int) error {
+	file := c.openFile(number, "Open Len")
+	if file == nil {
+		return fmt.Errorf("Open Len: file number %d is not open", number)
+	}
+	if file.mode != VBAFileRandom {
+		return fmt.Errorf("Open Len: file number %d is not open in Random mode", number)
+	}
+	if length < 1 {
+		return fmt.Errorf("Open Len: record length must be positive")
+	}
+	file.recordLen = int64(length)
+	return nil
+}
+
+// GetFileBytes reads count raw bytes. position, when supplied, is a 1-based
+// byte offset as used by Binary-mode Get; nil reads from the current position.
+func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int) ([]byte, error) {
+	file := c.openFile(number, "Get")
+	if file == nil {
+		return nil, fmt.Errorf("Get: file number %d is not open", number)
+	}
+	if file.mode != VBAFileBinary {
+		return nil, fmt.Errorf("Get: raw byte access requires Binary mode")
+	}
+	if count < 0 {
+		return nil, fmt.Errorf("Get: byte count cannot be negative")
+	}
+	if position != nil {
+		if *position < 1 {
+			return nil, fmt.Errorf("Get: position must be greater than zero")
+		}
+		if _, err := file.stream.Seek(*position-1, io.SeekStart); err != nil {
+			return nil, fmt.Errorf("Get: seek: %w", err)
+		}
+	}
+	data := make([]byte, count)
+	if count == 0 {
+		return data, nil
+	}
+	if _, err := io.ReadFull(file.stream, data); err != nil {
+		return data[:0], fmt.Errorf("Get: read %d bytes: %w", count, err)
+	}
+	return data, nil
+}
+
+// PutFileBytes writes raw bytes. position is an optional 1-based byte offset.
+// It intentionally accepts bytes rather than Go values: VBA type serialization
+// must be defined by a separate, explicit layout layer.
+func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byte) error {
+	file := c.openFile(number, "Put")
+	if file == nil {
+		return fmt.Errorf("Put: file number %d is not open", number)
+	}
+	if file.mode != VBAFileBinary {
+		return fmt.Errorf("Put: raw byte access requires Binary mode")
+	}
+	if position != nil {
+		if *position < 1 {
+			return fmt.Errorf("Put: position must be greater than zero")
+		}
+		if _, err := file.stream.Seek(*position-1, io.SeekStart); err != nil {
+			return fmt.Errorf("Put: seek: %w", err)
+		}
+	}
+	n, err := file.stream.Write(data)
+	if err != nil {
+		return fmt.Errorf("Put: write: %w", err)
+	}
+	if n != len(data) {
+		return io.ErrShortWrite
+	}
+	return nil
+}
+
+// GetFileRecord reads one fixed-length Random-mode record. record is 1-based;
+// recordLength is configured through SetRandomRecordLength.
+func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, error) {
+	file := c.openFile(number, "Get")
+	if file == nil {
+		return nil, fmt.Errorf("Get: file number %d is not open", number)
+	}
+	if file.mode != VBAFileRandom || file.recordLen < 1 {
+		return nil, fmt.Errorf("Get: Random mode requires a configured record length")
+	}
+	if record < 1 {
+		return nil, fmt.Errorf("Get: record number must be greater than zero")
+	}
+	offset := (record - 1) * file.recordLen
+	if _, err := file.stream.Seek(offset, io.SeekStart); err != nil {
+		return nil, fmt.Errorf("Get: seek record %d: %w", record, err)
+	}
+	data := make([]byte, int(file.recordLen))
+	if _, err := io.ReadFull(file.stream, data); err != nil {
+		return nil, fmt.Errorf("Get: read record %d: %w", record, err)
+	}
+	return data, nil
+}
+
+// PutFileRecord writes exactly one fixed-length Random-mode record. The caller
+// supplies an already serialized record buffer; no Go memory layout is used.
+func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte) error {
+	file := c.openFile(number, "Put")
+	if file == nil {
+		return fmt.Errorf("Put: file number %d is not open", number)
+	}
+	if file.mode != VBAFileRandom || file.recordLen < 1 {
+		return fmt.Errorf("Put: Random mode requires a configured record length")
+	}
+	if record < 1 {
+		return fmt.Errorf("Put: record number must be greater than zero")
+	}
+	if int64(len(data)) != file.recordLen {
+		return fmt.Errorf("Put: record has %d bytes; configured length is %d", len(data), file.recordLen)
+	}
+	offset := (record - 1) * file.recordLen
+	if _, err := file.stream.Seek(offset, io.SeekStart); err != nil {
+		return fmt.Errorf("Put: seek record %d: %w", record, err)
+	}
+	n, err := file.stream.Write(data)
+	if err != nil {
+		return fmt.Errorf("Put: write record %d: %w", record, err)
+	}
+	if n != len(data) {
+		return io.ErrShortWrite
+	}
+	return nil
+}
+
+// SeekFileRecord positions a Random-mode stream at the start of a 1-based
+// record. The return value is the 1-based record number.
+func (c *EvaluationContext) SeekFileRecord(number int, record int64) (int64, error) {
+	file := c.openFile(number, "Seek")
+	if file == nil {
+		return 0, fmt.Errorf("Seek: file number %d is not open", number)
+	}
+	if file.mode != VBAFileRandom || file.recordLen < 1 {
+		return 0, fmt.Errorf("Seek: Random mode requires a configured record length")
+	}
+	if record < 1 {
+		return 0, fmt.Errorf("Seek: record number must be greater than zero")
+	}
+	if _, err := file.stream.Seek((record-1)*file.recordLen, io.SeekStart); err != nil {
+		return 0, fmt.Errorf("Seek: %w", err)
+	}
+	return record, nil
+}
