@@ -40,3 +40,11 @@ The current resolver implements these rules:
 ## Test coverage
 
 The current tests cover export filtering, local/imported lookup integration under Option Explicit, reference-order precedence, ambiguity within one referenced project, qualified alias/module/member lookup, unloaded metadata, and cyclic project graphs.
+
+
+## Project identity for declared types
+
+- A loaded `Project` exposes `Identity()`: a normalized project GUID is preferred; normalized project name is the deterministic fallback when no GUID is available. A loader must supply a GUID if two same-named projects can coexist in one runtime.
+- `BuildProjectScopes` stamps the owning project identity onto declared type symbols. `ProjectExportView` and `ResolvedType` retain that identity and the declaring module name, including when a Public UDT is resolved through a reference alias.
+- `EvaluationContext.SetProjectIdentity` must be called before registering modules. The runtime UDT identity is then scoped as project identity + declaring module + type name; the project identity cannot be changed after module registration.
+- This is identity metadata plumbing only. The resolver does not yet instantiate foreign-project UDT values inside another project's Interpreter context, nor bind their ByVal/ByRef arguments or Function returns. Those paths remain P3-19 work.
