@@ -152,3 +152,40 @@ func (v *classInterfaceView) SetMemberWithArguments(name string, arguments []run
 	_, err = v.instance.invokePropertySetter(actual, values)
 	return err
 }
+
+
+// invokeCall preserves the original AST arguments so interface calls retain
+// named arguments, Optional/Missing values, ParamArray, and caller ByRef cells.
+func (v *classInterfaceView) invokeCall(name string, call *ast.CallExpression, caller *EvaluationContext) (runtime.Variant, error) {
+	if call == nil || caller == nil {
+		return runtime.Variant{}, ErrUnsupportedArgument
+	}
+	_, actual, err := v.contractMember(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	previousObject := caller.currentObject
+	caller.currentObject = runtime.ObjectValue(v.instance)
+	defer func() { caller.currentObject = previousObject }()
+	return v.instance.invokeCall(actual.Name, call, caller)
+}
+
+// assignPropertyWithArguments preserves AST argument metadata for indexed
+// interface Property Let/Set, including named and ByRef index arguments.
+func (v *classInterfaceView) assignPropertyWithArguments(name string, supplied []*ast.Argument, value runtime.Variant, kind ast.AssignmentKind, caller *EvaluationContext) error {
+	if caller == nil {
+		return ErrUnsupportedArgument
+	}
+	procedureKind := ast.PropertyLetProcedure
+	if kind == ast.SetAssignment {
+		procedureKind = ast.PropertySetProcedure
+	}
+	_, actual, err := v.contractMember(name, procedureKind)
+	if err != nil {
+		return err
+	}
+	previousObject := caller.currentObject
+	caller.currentObject = runtime.ObjectValue(v.instance)
+	defer func() { caller.currentObject = previousObject }()
+	return v.instance.assignPropertyWithArguments(actual.Name, supplied, value, kind, caller)
+}
