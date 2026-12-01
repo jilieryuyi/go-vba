@@ -1005,6 +1005,19 @@ func (o *classInstance) memberCell(name string) *variable {
 	}
 }
 
+// finishDispose detaches event relationships and releases per-instance runtime
+// state. It is safe to call after both successful and failed termination.
+func (o *classInstance) finishDispose() {
+	if o == nil {
+		return
+	}
+	o.disposed = true
+	o.terminating = false
+	o.detachWithEvents()
+	o.listeners = nil
+	o.staticLocals = nil
+}
+
 // dispose runs Class_Terminate at most once. Explicit release is deterministic;
 // automatic reference-counted destruction is intentionally not implied.
 func (o *classInstance) dispose() error {
@@ -1027,15 +1040,12 @@ func (o *classInstance) dispose() error {
 		return nil
 	}
 	if len(terminator.Parameters) != 0 {
+		o.finishDispose()
 		return fmt.Errorf("%w: Class_Terminate must not declare parameters", ErrUnsupportedArgument)
 	}
 	o.terminating = true
 	_, err := o.invoke(terminator, nil)
-	o.terminating = false
-	o.disposed = true
-	o.detachWithEvents()
-	o.listeners = nil
-	o.staticLocals = nil
+	o.finishDispose()
 	if err != nil {
 		return fmt.Errorf("Class_Terminate %s: %w", o.class.module.Name, err)
 	}
