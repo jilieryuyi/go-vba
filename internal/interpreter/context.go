@@ -651,7 +651,6 @@ func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference,
 	return runtime.UserDefinedValue(declaration.Name, fields), runtime.UserDefinedKind, false, nil
 }
 
-
 func validateUDTDeclarations(types map[string]*ast.UserTypeDeclaration, classes map[string]*classDefinition) error {
 	state := make(map[string]uint8, len(types))
 	var visit func(string) error
