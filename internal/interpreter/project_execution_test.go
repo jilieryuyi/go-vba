@@ -1671,12 +1671,12 @@ func TestSourceLevelCrossProjectByRefNestedUDTArrayFieldWriteBackAndTypeIsolatio
 		procedure("MutateLongs", ast.SubProcedure, []*ast.Parameter{{
 			Name: "values", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
 			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("2")}},
-		}}, nil, "LongCalls = LongCalls + 1
-values(2) = values(2) + 11"),
+		}}, nil, `LongCalls = LongCalls + 1
+values(2) = values(2) + 11`),
 		procedure("MutateStrings", ast.SubProcedure, []*ast.Parameter{{
 			Name: "values", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "String"},
 			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("2")}},
-		}}, nil, "values(2) = "changed""),
+		}}, nil, `values(2) = "changed"`),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -1708,9 +1708,9 @@ values(2) = values(2) + 11"),
 			Name: "invoice", Type: &ast.TypeReference{Name: "Invoice"},
 		}}},
 		procedure("Run", ast.SubProcedure, nil, nil,
-			"ReDim invoice.Item.Values(-1 To 2)
+			`ReDim invoice.Item.Values(-1 To 2)
 invoice.Item.Values(2) = 31
-Call Lib.Api.MutateLongs(invoice.Item.Values)"),
+Call Lib.Api.MutateLongs(invoice.Item.Values)`),
 	}}); err != nil {
 		t.Fatal(err)
 	}
