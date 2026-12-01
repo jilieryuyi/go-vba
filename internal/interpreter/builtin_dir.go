@@ -1,0 +1,139 @@
+package interpreter
+
+import (
+	"fmt"
+	"path"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+// VBAFileEntry is a directory item returned by an injected filesystem.
+// Name is the entry's leaf name, not a full path.
+type VBAFileEntry struct {
+	Name       string
+	Attributes int32
+	IsDir      bool
+}
+
+// FileSystemDirectory is an optional extension implemented by filesystem
+// providers that support VBA Dir enumeration. Keeping it separate from
+// FileSystem preserves compatibility for metadata-only providers.
+type FileSystemDirectory interface {
+	ReadDir(directory string) ([]VBAFileEntry, error)
+}
+
+const (
+	vbReadOnlyAttr  int32 = 1
+	vbHiddenAttr    int32 = 2
+	vbSystemAttr    int32 = 4
+	vbVolumeAttr    int32 = 8
+	vbDirectoryAttr int32 = 16
+	vbArchiveAttr   int32 = 32
+)
+
+type directoryCursor struct {
+	matches []string
+	next    int
+}
+
+func (c *EvaluationContext) registerDirFunction() error {
+	return c.RegisterBuiltinFunction("Dir", func(args []runtime.Variant) (runtime.Variant, error) {
+		if err := requireBuiltinArity("Dir", args, 0, 2); err != nil {
+			return runtime.Variant{}, err
+		}
+		if len(args) == 0 || (len(args) > 0 && args[0].Kind() == runtime.StringKind && strings.TrimSpace(mustVariantText(args[0])) == "") {
+			return c.nextDirMatch()
+		}
+		pattern, err := builtinStringArgument("Dir", args[0])
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		attributes := int32(0)
+		if len(args) == 2 {
+			value, err := runtime.Convert(args[1], runtime.LongKind)
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("Dir attributes: %w", err)
+			}
+			n, err := value.Int64()
+			if err != nil || n < 0 || n > 63 {
+				return runtime.Variant{}, fmt.Errorf("Dir: invalid attributes")
+			}
+			attributes = int32(n)
+		}
+		return c.startDir(pattern, attributes)
+	})
+}
+
+func mustVariantText(value runtime.Variant) string {
+	text, _ := value.Text()
+	return text
+}
+
+func (c *EvaluationContext) startDir(pattern string, attributes int32) (runtime.Variant, error) {
+	fs, err := c.requireFileSystem("Dir")
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	reader, ok := fs.(FileSystemDirectory)
+	if !ok {
+		return runtime.Variant{}, fmt.Errorf("Dir: filesystem provider does not support directory enumeration")
+	}
+	directory, mask := path.Split(strings.ReplaceAll(pattern, "\\", "/"))
+	if directory == "" {
+		directory = "."
+	}
+	if mask == "" {
+		mask = "*"
+	}
+	entries, err := reader.ReadDir(directory)
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("Dir %q: %w", pattern, err)
+	}
+	matches := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry.Name == "" || entry.Name == "." || entry.Name == ".." {
+			continue
+		}
+		matched, matchErr := path.Match(strings.ToLower(mask), strings.ToLower(entry.Name))
+		if matchErr != nil {
+			return runtime.Variant{}, fmt.Errorf("Dir %q: invalid pattern: %w", pattern, matchErr)
+		}
+		if !matched || !dirAttributesMatch(entry, attributes) {
+			continue
+		}
+		matches = append(matches, entry.Name)
+	}
+	c.dirCursor = &directoryCursor{matches: matches}
+	return c.nextDirMatch()
+}
+
+func dirAttributesMatch(entry VBAFileEntry, requested int32) bool {
+	attributes := entry.Attributes
+	if entry.IsDir {
+		attributes |= vbDirectoryAttr
+	}
+	if attributes&vbVolumeAttr != 0 && requested&vbVolumeAttr == 0 {
+		return false
+	}
+	if attributes&vbHiddenAttr != 0 && requested&vbHiddenAttr == 0 {
+		return false
+	}
+	if attributes&vbSystemAttr != 0 && requested&vbSystemAttr == 0 {
+		return false
+	}
+	if entry.IsDir && requested&vbDirectoryAttr == 0 {
+		return false
+	}
+	return true
+}
+
+func (c *EvaluationContext) nextDirMatch() (runtime.Variant, error) {
+	if c.dirCursor == nil || c.dirCursor.next >= len(c.dirCursor.matches) {
+		c.dirCursor = nil
+		return runtime.String(""), nil
+	}
+	name := c.dirCursor.matches[c.dirCursor.next]
+	c.dirCursor.next++
+	return runtime.String(name), nil
+}
