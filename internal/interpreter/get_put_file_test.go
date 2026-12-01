@@ -238,3 +238,63 @@ func TestRandomGetPutHomogeneousMultidimensionalArrayFromSource(t *testing.T) {
 		t.Fatalf("Random file size = %d, want 32", size)
 	}
 }
+
+
+func TestBinaryGetPutStringRoundTripFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["string.bin"] = &memoryVBAStream{}
+	if err := ctx.Variables.Declare("payload", runtime.String("hello"), false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"string.bin\" For Binary Access Read Write As #8\nPut #8,, payload\npayload = \"xxxxx\"\nSeek #8, 1\nGet #8,, payload\nClose #8")
+	got, err := ctx.Variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := got.Text()
+	if err != nil || text != "hello" {
+		t.Fatalf("payload = %q, %v; want hello", text, err)
+	}
+	if string(fs.files["string.bin"].data) != "hello" {
+		t.Fatalf("Binary bytes = %v, want %q", fs.files["string.bin"].data, "hello")
+	}
+}
+
+func TestRandomGetPutStringRoundTripFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["string.dat"] = &memoryVBAStream{}
+	if err := ctx.Variables.Declare("payload", runtime.String("hello"), false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"string.dat\" For Random As #9 Len = 8\nPut #9, 1, payload\npayload = \"\"\nGet #9, 1, payload\nClose #9")
+	got, err := ctx.Variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := got.Text()
+	if err != nil || text != "hello" {
+		t.Fatalf("payload = %q, %v; want hello", text, err)
+	}
+	want := []byte{5, 0, 'h', 'e', 'l', 'l', 'o', 0}
+	if len(fs.files["string.dat"].data) != len(want) {
+		t.Fatalf("Random bytes = %v, want %v", fs.files["string.dat"].data, want)
+	}
+	for i := range want {
+		if fs.files["string.dat"].data[i] != want[i] {
+			t.Fatalf("Random bytes = %v, want %v", fs.files["string.dat"].data, want)
+		}
+	}
+}
+
+func TestVBAFileStringCodecRejectsNonASCIIAndOversize(t *testing.T) {
+	if _, err := encodeVBAFileString(runtime.String("你好"), false); err == nil {
+		t.Fatal("expected non-ASCII code-page error")
+	}
+	tooLong := make([]byte, maxVBAFileStringLength+1)
+	for i := range tooLong {
+		tooLong[i] = 'x'
+	}
+	if _, err := encodeVBAFileString(runtime.String(string(tooLong)), true); err == nil {
+		t.Fatal("expected overlength error")
+	}
+}
