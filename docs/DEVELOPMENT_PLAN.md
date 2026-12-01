@@ -902,3 +902,13 @@
 - 新增多级 Public 类型成功、最终 Private 类型拒绝、第二跳未知 alias、显式路径重复项目循环检测测试。
 - 代码提交：ca109579c729f8c312188b81c0b3f0d6a1dda5c1、6ad83792d9176cf5d85a1c92c708a059a64d334e、17e2c83de88fb6b389ba8f7804cb50f71d06f680、循环检测修正 d0e20043daa60dff98c003aada0ed1f63a409078。
 - 范围边界：这是语义层显式引用路径 API；Interpreter 的 UDT 依赖图递归尚未消费 alias path，也未自动推断/记录完整调用方引用路径。因此 P3-19 多级依赖图集成任务保持未勾选，不增加完成项。
+
+
+#### P3-19 — Interpreter 多项目 UDT 依赖图穿透（2026-12-01）
+
+- 新增从声明项目自身导出视图解析字段 UDT 的能力；字段类型不在声明项目内时，再使用该声明项目自己的 Project Reference Resolver 解析其直接引用。
+- 依赖图递归携带 ResolvedType 与声明项目对象；每个节点保留 ProjectIdentity、ModuleName 和原始 Symbol，支持 A 引用 B、B 引用 C、C 引用 D 的逐层依赖。
+- 依赖仍先于使用者导入 staging EvaluationContext；任意深层字段解析或可见性检查失败都不会发布部分类型。
+- 新增 A->B->C->D 的端到端导入测试，以及深层 Private 依赖失败后上下文无残留的原子性测试。
+- 代码提交：cfae2f773a0956efa7fcded571bb735b6aa364d2、cc1e7aa90ea37ad3b9af5d13c0daa89253b60df0、5381ddea13d757078c6a6b5630fda3884557434f、50b01a434c33f5cdc091496d5ccffaadebf3abe0、df03acc6f1f1008aceca68417e44a309cb8fca1c、4b612179708c320b1729264b9aea5482c32fb635、5ab1c340d6bac21764c10e94ab601bf61355ac70、e5b909680a4cb8834eaf12bdcdff5778ebc0f0e0、5e5a7c4d44ff76b73bd49a6445aab45f71e055f6、f19cf0b5ee7db6baa3f5d83b242e0a1244d3330c。
+- 验收边界：多项目 UDT 依赖图代码及测试已实现；最新提交 CI 尚待最终结果。本条不提前勾选跨项目过程执行、ByVal/ByRef/Function 返回等后续任务。
