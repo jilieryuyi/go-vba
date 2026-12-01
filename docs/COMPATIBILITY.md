@@ -167,3 +167,12 @@ Lexer 新增独立 Hash token：当 `#` 在同一物理行内没有后续闭合 
 
 该实现只建立底层字节访问边界，不代表 VBA `Get #` / `Put #` / `Seek #` 语句已经接入。尚未实现 `Open ... Len =` 语法接线、VBA 类型布局编码、UDT 对齐/填充、Variant/String 特殊序列化、Random 模式 Loc/EOF 完整语义及 Office 参考环境差分测试。不得直接使用 Go struct 内存布局作为 VBA 文件格式。
 
+
+
+### P3 UDT 运行时值桥接增量（2026-12-01）
+
+- [x] 为 Runtime UDT 值保存可选类型名，并提供大小写不敏感字段读写及深拷贝。
+- [x] 增加显式 UDT 布局与 Runtime 值的 Encode/Decode 桥接 API。
+- [x] 增加 SEM017 重复 UDT 字段名诊断。
+- [ ] 将 UDT 字段访问接入表达式求值与赋值左值。
+- [ ] 将显式布局接入 Get/Put 记录执行链；后续再评估自动布局和 ABI 差分验证。
