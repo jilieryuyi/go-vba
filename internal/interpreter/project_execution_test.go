@@ -1825,7 +1825,9 @@ func TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack(t *testi
 	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
 		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "root", Type: &ast.TypeReference{Name: "Root"}}}},
 		procedure("Run", ast.SubProcedure, nil, nil, "ReDim root.Middle.Leaf.Values(-2 To 2)\nroot.Middle.Leaf.Values(2) = 33\nCall Lib.Api.MutateScalar(root.Middle.Leaf.Values(2))"),
-	}}); err != nil { t.Fatal(err) }
+	}}); err != nil {
+		t.Fatal(err)
+	}
 	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
 		t.Fatalf("pass three-level nested UDT array element ByRef across project: %v", err)
 	}
