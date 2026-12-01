@@ -5,6 +5,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/project"
 )
 
 func TestRegisterModuleAssignsDistinctIdentitiesToSameNamedPrivateUDTs(t *testing.T) {
@@ -93,5 +94,53 @@ func TestPublicUDTIdentityBelongsToDeclaringModule(t *testing.T) {
 	copyIdentity, _ := copy.UserDefinedTypeIdentity()
 	if sourceIdentity != "typesmodule.sharedrecord" || copyIdentity != sourceIdentity {
 		t.Fatalf("Public UDT identities = %q and %q; both must belong to TypesModule", sourceIdentity, copyIdentity)
+	}
+}
+
+
+func TestSameNamedUDTsInDifferentProjectsHaveDistinctRuntimeIdentities(t *testing.T) {
+	newProjectContext := func(guid string) (*EvaluationContext, runtime.Variant) {
+		t.Helper()
+		model, err := project.New("SharedProject")
+		if err != nil {
+			t.Fatal(err)
+		}
+		model.GUID = guid
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.SetProjectIdentity(model.Identity()); err != nil {
+			t.Fatal(err)
+		}
+		module := &ast.Module{
+			Name: "Common",
+			Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{
+					Name: "Record", Access: ast.PrivateAccess,
+					Fields: []*ast.VariableDeclarator{udtField("Value", "Long")},
+				},
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "item", Type: udtType("Record")}}},
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatal(err)
+		}
+		value, err := ctx.modules["common"].variables.Get("item")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ctx, value
+	}
+
+	first, firstValue := newProjectContext("{PROJECT-A}")
+	second, secondValue := newProjectContext("{PROJECT-B}")
+	firstIdentity, _ := firstValue.UserDefinedTypeIdentity()
+	secondIdentity, _ := secondValue.UserDefinedTypeIdentity()
+	if firstIdentity == secondIdentity {
+		t.Fatalf("same-named UDTs in separate projects share identity %q", firstIdentity)
+	}
+	if firstIdentity != "guid:{project-a}.common.record" || secondIdentity != "guid:{project-b}.common.record" {
+		t.Fatalf("project-scoped UDT identities = %q and %q", firstIdentity, secondIdentity)
+	}
+	if err := first.SetProjectIdentity("guid:changed"); !errors.Is(err, ErrProjectIdentityImmutable) {
+		t.Fatalf("changing project identity after registration = %v, want ErrProjectIdentityImmutable", err)
 	}
 }
