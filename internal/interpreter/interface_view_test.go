@@ -119,7 +119,6 @@ func TestImplementsInterfaceViewPropertyGetAndLet(t *testing.T) {
 	}
 }
 
-
 func TestImplementsInterfaceViewPreservesNamedByRefArguments(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
@@ -138,7 +137,7 @@ func TestImplementsInterfaceViewPreservesNamedByRefArguments(t *testing.T) {
 		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
 			Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "_IAdjuster_Adjust",
 			Parameters: []*ast.Parameter{{Name: "current", Type: longType, Passing: ast.ByRef}},
-			Body: parseStatementsForContext("current = current + 5"),
+			Body:       parseStatementsForContext("current = current + 5"),
 		}},
 	}
 	if err := ctx.RegisterClassModule(implementation); err != nil {
@@ -186,7 +185,7 @@ func TestImplementsInterfaceViewIndexedPropertyLetAndGet(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IIndexed_Item", ReturnType: longType,
 				Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("_IIndexed_Item = mValue"),
+				Body:       parseStatementsForContext("_IIndexed_Item = mValue"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IIndexed_Item",
@@ -194,7 +193,7 @@ func TestImplementsInterfaceViewIndexedPropertyLetAndGet(t *testing.T) {
 					{Name: "position", Type: longType, Passing: ast.ByVal},
 					{Name: "stored", Type: longType, Passing: ast.ByVal},
 				},
-				Body: parseStatementsForContext("mValue = stored"),
+				Body:       parseStatementsForContext("mValue = stored"),
 			},
 		},
 	}
