@@ -24,6 +24,18 @@ func (fs *testFileSystem) Stat(path string) (VBAFileInfo, error) {
 
 func (fs *testFileSystem) CurrentDir() (string, error) { return fs.current, nil }
 
+func (fs *testFileSystem) ReadDir(directory string) ([]VBAFileEntry, error) {
+	if directory != "." && directory != "/workspace/project" {
+		return nil, errors.New("directory not found")
+	}
+	return []VBAFileEntry{
+		{Name: "alpha.txt", Attributes: vbArchiveAttr},
+		{Name: "beta.TXT", Attributes: vbReadOnlyAttr},
+		{Name: "hidden.txt", Attributes: vbHiddenAttr},
+		{Name: "subdir", IsDir: true},
+	}, nil
+}
+
 func TestFilesystemBuiltinsUseInjectedCapability(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	when := time.Date(2026, 12, 1, 9, 30, 0, 0, time.Local)
@@ -99,3 +111,54 @@ func TestFilesystemBuiltinsRequireCapabilityAndValidatePaths(t *testing.T) {
 		t.Fatal("GetAttr for a missing path must propagate provider error")
 	}
 }
+
+func TestDirEnumerationPatternAttributesAndReset(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&testFileSystem{})
+	eval := func(expression string) string {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("%s: %v", expression, err)
+		}
+		got, err := value.Text()
+		if err != nil {
+			t.Fatalf("%s returned non-string: %v", expression, err)
+		}
+		return got
+	}
+	if got := eval(`Dir("*.txt")`); got != "alpha.txt" {
+		t.Fatalf("first Dir = %q", got)
+	}
+	if got := eval("Dir()"); got != "beta.TXT" {
+		t.Fatalf("second Dir = %q", got)
+	}
+	if got := eval("Dir()"); got != "" {
+		t.Fatalf("end Dir = %q", got)
+	}
+	if got := eval(`Dir("*.txt", 2)`); got != "hidden.txt" {
+		t.Fatalf("hidden Dir = %q", got)
+	}
+	if got := eval(`Dir("*", 16)`); got != "subdir" {
+		t.Fatalf("directory Dir = %q", got)
+	}
+	if got := eval("Dir()"); got != "" {
+		t.Fatalf("directory enumeration end = %q", got)
+	}
+	if got := eval(`Dir("*.TXT")`); got != "alpha.txt" {
+		t.Fatalf("case-insensitive Dir = %q", got)
+	}
+}
+
+func TestDirRequiresDirectoryCapability(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&metadataOnlyFileSystem{})
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("*")`)); err == nil {
+		t.Fatal("Dir must reject providers without directory enumeration")
+	}
+}
+
+type metadataOnlyFileSystem struct{}
+
+func (*metadataOnlyFileSystem) Stat(string) (VBAFileInfo, error) { return VBAFileInfo{}, nil }
+func (*metadataOnlyFileSystem) CurrentDir() (string, error) { return ".", nil }
