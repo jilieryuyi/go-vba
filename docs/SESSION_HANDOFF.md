@@ -571,3 +571,13 @@
 - 中间 CI Run `46770810007` 因新增测试前的多余空行导致 gofmt 失败；已按日志修复。最终代码提交 `8e6a9c69ae874250217982aabc1f2debee937277` 对应 Run `46770898967`：Check formatting、`go test ./...`、`go vet ./...` 全部 success。
 - P3-19 跨项目数组类型矩阵任务已完成；当前计划复选框统计 **278/436（63.8%）**。
 - 后续优先推进：跨项目数组边界错误路径与 UDT identity 错配矩阵；再进入更广的 VBA 参数/数组语义与 Office 差分验证。Go CI 通过不等于 Microsoft Office VBA 兼容性通过。
+
+
+## 2026-12-02 — 跨项目同名 UDT 数组身份冲突（最新交接）
+
+- 在 `main` 上新增 `TestSourceLevelCrossProjectByRefUDTArrayRejectsSameNamedForeignDeclaration`。
+- Library 与 Consumer 两个独立 Project 分别声明结构相同、名称相同的 `Record`。Consumer 的本地 `Record()` 数组传给 Library 的 `ByRef items() As Record` 时，参数绑定按 declaration identity 拒绝；仅同名/同结构不构成可互传。
+- 断言 `ErrUDTTypeMismatch`、目标过程未进入（Calls=0）、调用方数组内容不变。
+- 最终代码提交：`5ef0af0fa5f6905904ef1866d6bf04e693c3847f`；Go 1.23 CI Run `46771458628` 的 Check formatting、`go test ./...`、`go vet ./...` 全部通过。中间提交 `23b41c1` 的格式检查失败已通过移除多余空行修复，不作为最终验收。
+- 当前计划统计：**279/437（63.8%）**。该数字仅表示登记任务交付率，不是 Office VBA 兼容率。
+- 下一轮：继续做跨项目 UDT/Variant 混合数组、UDT 嵌套字段与数组字段的 ByRef lvalue 矩阵；之后扩展 Optional/ParamArray 与错误处理组合。Windows Office VBA 差分验证仍未执行。
