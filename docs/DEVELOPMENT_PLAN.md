@@ -933,3 +933,16 @@
 CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
 
 边界：本里程碑交付的是显式 Host/Loader 桥接 API，不代表 VBA 源码中的跨项目限定调用已可执行；Option Private Module 的外部可见性已在 Host/Loader API 中拒绝；源码级限定调用与 A->B->A 端到端递归/异常验证、Windows Office 差分仍待完成。
+
+
+#### P3-19 — 源码级 Project 限定过程调用基础接入（2026-12-02）
+
+- [x] 在 Interpreter 的 CallExpression 分派中识别 `ProjectAlias.ModuleName.ProcedureName(...)` 三段限定调用，并通过已注册的 project alias 路由到目标 EvaluationContext。
+- [x] 保留既有调用方参数绑定路径：调用方负责表达式求值与 ByRef lvalue 解析，目标上下文负责过程帧、模块变量、Option、Static 和 UDT 声明作用域。
+- [x] 源码级回归覆盖跨项目 Function 调用、标量 ByRef 写回、目标项目模块变量状态，以及 Private procedure / Option Private Module 拒绝。
+- [ ] 补齐源码级跨项目 UDT ByVal/ByRef/Function 返回组合、命名参数、Optional、ParamArray 和 A->B->A 嵌套调用的端到端验收。
+- [ ] 覆盖跨项目异常传播、错误帧完整性、panic/error 后上下文状态恢复，并进行 Windows Office VBA 差分验证。
+
+实现提交：`9a06e7b7fb961a58d2fe0ccd4a617581d3fc08a5`；源码级测试提交：`4c9fa03a30865e035839540f54488ef7fd8158b8`；格式修正提交：`267af5a01c1546f103bf53197992aca98818c855`、`893143d3f0e3220c8236e7b59198bf24d1a4a824`。最终 CI Run `46735628366`（Go 1.23）Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+
+当前任务登记统计：264/423（62.4%）。注意：本节拆分新增 5 项、完成 3 项；整体百分比只表示 DEVELOPMENT_PLAN 显式复选框交付率，不表示 VBA/Office 兼容率。
