@@ -1373,3 +1373,78 @@ func TestSourceLevelCrossProjectByValVariantArrayPreservesObjectReferenceIdentit
 		t.Fatalf("host object Increment calls = %d, want 1 (ByVal array clone must retain object identity)", counter.calls)
 	}
 }
+
+
+func TestSourceLevelCrossProjectStringArrayByRefTypeAndBoundsMatrix(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{{
+			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "String"},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("3")}},
+		}}, nil, "items(-2) = items(-2) & ""-updated""\nitems(1) = ""last"""),
+		procedure("LongOnly", ast.SubProcedure, []*ast.Parameter{{
+			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("3")}},
+		}}, nil, "items(0) = 99"),
+		procedure("ByValArray", ast.SubProcedure, []*ast.Parameter{{
+			Name: "items", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "String"},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("3")}},
+		}}, nil, "items(0) = ""changed"""),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "strings", Type: &ast.TypeReference{Name: "String"}, IsArray: true,
+			Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("-2"), Upper: parseExpressionForContext("1")}},
+		}}},
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "numbers", Type: &ast.TypeReference{Name: "Long"}, IsArray: true,
+			Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("-2"), Upper: parseExpressionForContext("1")}},
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"strings(-2) = ""first""\nstrings(1) = ""original""\nCall Lib.Api.Mutate(strings)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("pass String() ByRef with non-zero lower bound: %v", err)
+	}
+	stringsValue, err := caller.modules["client"].variables.Get("strings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := stringsValue.ArrayAt([]int64{-2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := first.Text(); got != "first-updated" {
+		t.Fatalf("strings(-2) = %q, want first-updated", got)
+	}
+	last, err := stringsValue.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := last.Text(); got != "last" {
+		t.Fatalf("strings(1) = %q, want last", got)
+	}
+
+	// A Long() array must not be accepted by a String() ByRef parameter,
+	// even though both values share the same Array runtime kind.
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Call Lib.Api.LongOnly(numbers)")); err != nil {
+		t.Fatalf("Long() array passed to Long() ByRef parameter: %v", err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Call Lib.Api.Mutate(numbers)")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("Long() passed to String() ByRef parameter error = %v, want ErrUnsupportedArgument", err)
+	}
+
+	// VBA array parameters cannot be declared ByVal; a Variant parameter is
+	// the supported value-isolation route.
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Call Lib.Api.ByValArray(strings)")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("ByVal String() parameter error = %v, want ErrUnsupportedArgument", err)
+	}
+}
