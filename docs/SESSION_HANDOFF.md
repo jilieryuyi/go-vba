@@ -41,3 +41,13 @@
 ### 兼容性边界
 
 本轮只验证 GoVBA 内部 UDT 参数、返回值与 Host Object 引用身份语义，不代表跨 Project UDT 可见性、SAFEARRAY/UDT 数组整体参数、完整 VBA UDT ABI 或 Office/COM 结构体互操作已完成。
+
+
+## 2026-12-01 — P3-15 跨 Project 限定类型解析 API
+
+- 在 `internal/semantic/project_references.go` 新增 `ProjectReferenceResolver.ResolveQualifiedType`，使用 Project alias + module + type name 解析跨项目类型。
+- 复用 `ResolveQualified` 的导出边界和模块约束；只接受 Enum、UserType、Class 类型符号，非类型符号返回 `ErrInvalidTypeTarget`。
+- 新增测试验证 Public UDT 可解析、Private UDT 不可见、Procedure 不可冒充类型，且解析结果保留声明模块信息。
+- 实现提交 `8251873c3bd713742572359e68715bf6c27d6c1b`；测试提交 `5a01a7e4d64620345d563ca1e18da19b0ca4b9e9`。
+- CI Run `46648905665` 正在执行，尚未验收；待 gofmt、`go test ./...`、`go vet ./...` 全部成功后再勾选计划任务。
+- 限制：当前只提供语义层限定类型解析，不代表 Interpreter 已支持跨 Project UDT 变量实例化或参数传递。
