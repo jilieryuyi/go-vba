@@ -33,3 +33,13 @@
 ### 兼容性边界
 
 本轮只验证 GoVBA 内部 UDT 参数与返回值语义，不代表跨 Project UDT 可见性、SAFEARRAY/UDT 数组整体参数、完整 VBA UDT ABI 或 Office/COM 结构体互操作已完成。
+
+
+## 2026-12-01 — P3-14 ByVal Variant/UDT 中的 Host Object 引用身份
+
+- 新增 `internal/interpreter/udt_byval_object_identity_test.go`。
+- 使用 Host 注入的 UDT 值作为 ByVal Variant 实参；过程修改普通字段并调用 UDT 内嵌 Host Object 的 `Increment` 成员。
+- 验收预期：调用方普通 UDT 字段保持原值；宿主对象引用身份不变，且成员调用作用于同一个宿主对象。
+- 提交：`a8ea08209ed7275bc9868e943aaefac74c4f537a`。
+- CI 尚待确认；未取得 gofmt、go test ./...、go vet ./... 全部通过前不标记完成。
+- 语义边界：该用例验证 Host 注入复合值与 Variant ByVal 的运行时复制契约，不把 Host Object 字段解释为 VBA 源码 UDT Type 的通用合法字段。
