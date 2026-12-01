@@ -472,3 +472,13 @@
 - [ ] 明确 VBA 固定长度类型、String、Variant、UDT 的字段宽度、字节序、对齐与填充；与 Office VBA 参考环境差分验证。
 - [ ] 补齐 Random 模式 Loc/Seek/EOF 的记录编号语义与错误编号。
 
+
+
+### P6-11 — Get / Put / Seek 文件语句
+
+- [x] 定义 GetFileStatement、PutFileStatement、SeekFileStatement AST，保留文件号、可选记录号和目标/值/位置表达式。
+- [x] Parser 支持 Get # / Put # 的省略记录号形式，以及显式记录号形式；支持 Seek # 文件号与位置。
+- [ ] 将 AST 接入执行器：Binary 模式按字节读取/写入；Random 模式按记录号读取/写入；Seek 语句设置当前文件位置。
+- [ ] 定义 VBA 数据类型与文件记录之间的序列化协议；不得直接序列化 Go struct 内存布局。
+- [ ] 覆盖错误编号、短读、未分配缓冲区、UDT 固定布局、字符串长度及记录边界测试。
+- **当前边界：** 本次只完成 AST 与 Parser，Get/Put/Seek 仍不能执行；执行器与 VBA 类型编码器是后续工作。
