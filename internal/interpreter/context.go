@@ -223,6 +223,20 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
 	if resolver == nil {
 		return fmt.Errorf("referenced VBA project resolver is nil")
 	}
+	if c == nil || len(c.modules) != 0 {
+		return fmt.Errorf("referenced VBA UDT imports must be registered before local modules")
+	}
+	// Build the complete graph against private staging maps. A failure in a
+	// later dependency must not leave earlier dependencies visible to callers.
+	staged := *c
+	staged.userTypes = make(map[string]*ast.UserTypeDeclaration, len(c.userTypes))
+	for name, declaration := range c.userTypes {
+		staged.userTypes[name] = declaration
+	}
+	staged.userTypeIdentities = make(map[string]string, len(c.userTypeIdentities))
+	for name, identity := range c.userTypeIdentities {
+		staged.userTypeIdentities[name] = identity
+	}
 	visiting := make(map[string]bool)
 	imported := make(map[string]bool)
 	var visit func(string, string) error
@@ -270,7 +284,13 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
 		imported[identity] = true
 		return nil
 	}
-	return visit(moduleName, typeName)
+	if err := visit(moduleName, typeName); err != nil {
+		return err
+	}
+	// Publish the staged maps only after every node and edge has validated.
+	c.userTypes = staged.userTypes
+	c.userTypeIdentities = staged.userTypeIdentities
+	return nil
 }
 
 // RegisterVBAUDTLayout installs an explicit byte layout for a declared UDT.
