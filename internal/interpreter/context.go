@@ -632,15 +632,16 @@ func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference,
 		}
 		if field.IsArray {
 			if len(field.Dimensions) == 0 {
-				return runtime.Variant{}, 0, false, fmt.Errorf("VBA UDT %s.%s: fixed array bounds are required", declaration.Name, field.Name)
-			}
-			bounds, boundsErr := c.evaluateArrayBounds(field.Dimensions)
-			if boundsErr != nil {
-				return runtime.Variant{}, 0, false, fmt.Errorf("VBA UDT %s.%s bounds: %w", declaration.Name, field.Name, boundsErr)
-			}
-			value, fieldErr = runtime.ArrayWithBounds(bounds, value)
-			if fieldErr != nil {
-				return runtime.Variant{}, 0, false, fmt.Errorf("VBA UDT %s.%s: %w", declaration.Name, field.Name, fieldErr)
+				value = runtime.UnallocatedArrayWithDefault(value)
+			} else {
+				bounds, boundsErr := c.evaluateArrayBounds(field.Dimensions)
+				if boundsErr != nil {
+					return runtime.Variant{}, 0, false, fmt.Errorf("VBA UDT %s.%s bounds: %w", declaration.Name, field.Name, boundsErr)
+				}
+				value, fieldErr = runtime.ArrayWithBounds(bounds, value)
+				if fieldErr != nil {
+					return runtime.Variant{}, 0, false, fmt.Errorf("VBA UDT %s.%s: %w", declaration.Name, field.Name, fieldErr)
+				}
 			}
 		} else if len(field.Dimensions) > 0 {
 			return runtime.Variant{}, 0, false, fmt.Errorf("VBA UDT %s.%s: dimensions require an array field", declaration.Name, field.Name)
