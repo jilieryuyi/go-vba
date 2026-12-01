@@ -332,3 +332,17 @@ func TestVBAUDTLayoutRejectsUnknownValueFields(t *testing.T) {
 		t.Fatal("expected unknown field to be rejected")
 	}
 }
+
+
+func TestVBAUDTLayoutRejectsRecursiveNestedLayout(t *testing.T) {
+	cyclic := &VBAUDTLayout{Name: "Recursive", Size: 4}
+	cyclic.Fields = []VBAUDTFieldLayout{{
+		Name: "Next", Kind: runtime.UserDefinedKind, Offset: 0, Size: 4, Nested: cyclic,
+	}}
+	_, err := NewVBAUDTLayout("Root", []VBAUDTFieldLayout{{
+		Name: "Child", Kind: runtime.UserDefinedKind, Offset: 0, Nested: cyclic,
+	}})
+	if err == nil {
+		t.Fatal("expected recursive by-value nested layout to be rejected")
+	}
+}
