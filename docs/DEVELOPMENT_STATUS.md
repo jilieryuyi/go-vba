@@ -1958,3 +1958,13 @@
 - 测试提交：d4faf5bfa9c23efccbf6ae3066b6bd19ecf2e62c；断言修订：614e862dd8076fb8ebe5ad6c4b78b1889f9fc340；格式修正：fe2e2b4f14514b327281c9f4b2c0481bf37c47dc。
 - **CI 验收：** 最终格式修正提交 fe2e2b4f14514b327281c9f4b2c0481bf37c47dc 对应 Run 46619922719，Go 1.23 的 gofmt、go test ./...、go vet ./... 全部通过。
 - **边界：** 此用例覆盖值类型 UDT 的嵌套字段和固定数组；不覆盖 UDT 内对象引用的浅/深复制边界，也不替代 Windows Office VBA 差分测试。
+
+
+### P3-09 — UDT 声明类型约束（2026-12-01，本轮）
+
+- 实现：Environment 变量单元增加独立的 UDT 声明类型元数据；Let 赋值时检查 Variant 的 UDT kind 与类型名，不再仅依赖当前值形态。
+- 实现：模块级 UDT 变量、UDT 嵌套字段、ByVal/ByRef 过程参数和 Function 返回变量接入声明类型约束。
+- 测试：新增 TestUDTDeclaredTypeConstraintsCoverAssignmentsParametersAndReturns，覆盖模块变量错误赋值、嵌套字段错误赋值、ByVal/ByRef 参数不匹配、Function 返回变量类型不匹配，以及同类型 Function 返回成功。
+- 代码提交：72918feb、e0002360、f249919d；测试提交：cc8302bb、ccc8a22b；格式修正：b777aff3、60bda2fc。
+- **验证状态：** 最终格式修正后的代码 CI 尚待完成；不得将该批 UDT 类型约束标记为验收通过，待 Go 1.23 gofmt、go test ./...、go vet ./... 均通过后更新。
+- **剩余边界：** UDT Property Get 返回、跨模块 UDT 可见性、数组元素声明类型传播、嵌套 UDT 字段的 ByRef 兼容矩阵，以及 Office VBA 差分测试尚未完成。
