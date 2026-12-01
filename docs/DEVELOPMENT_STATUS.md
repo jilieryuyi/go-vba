@@ -2008,3 +2008,14 @@
 - **代码提交：** `22c0c91f7024901e0758c8f3699ea78f81349103`。
 - **CI：** 提交后 GitHub Actions 状态待确认；未取得运行结果前不标记为 CI 通过。
 - **边界：** 本测试验证嵌套 UDT 字段的动态数组生命周期，不覆盖嵌套多维 Preserve、UDT 数组整体 ByRef、Binary/Random 文件布局差分或 Office VBA 兼容性。
+
+
+### P3-12 / P6-15 回归扩展 — 嵌套 UDT 多维动态数组 Preserve（2026-12-01）
+
+- [x] Runtime 回归覆盖二维数组最后一维扩容与缩容，验证按逻辑下标保留数据，而不是依赖旧数组的扁平存储位置。
+- [x] Runtime 回归覆盖 Preserve 对第一维上界、任一维下界及维数变化的拒绝，并验证失败不会修改原数组。
+- [x] Parser + Interpreter 端到端覆盖嵌套字段链 `doc.Grid.Cells` 的二维 ReDim、Preserve、元素读写及两维 LBound/UBound。
+- [x] 覆盖嵌套字段链中 Preserve 改变非末维上界时的拒绝路径。
+- **代码提交：** `44361c871a9142f27080801fdd4bcf66cd57024f`（Runtime）、`07368ab9ea09bf4246128c6883eae85d84d22b88`（Interpreter）。
+- **验证状态：** 本轮通过 GitHub Contents API 写入代码和测试；当前执行环境未运行本地 Go 命令。提交对应的 GitHub Actions 状态尚待确认，不提前标记通过。
+- **边界：** 这些测试验证当前实现对 VBA Preserve 维度约束的内部一致性，不替代 Windows Office VBA 差分测试；数组整体 ByRef、Binary/Random Get/Put 与 UDT 数组组合仍未完成。
