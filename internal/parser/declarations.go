@@ -77,7 +77,13 @@ func (p *Parser) parseVariableDeclaration(start token.Token, access ast.AccessMo
 			variable.Dimensions = p.parseArrayDimensions()
 		}
 		if p.matchKeyword("as") {
+			if p.matchKeyword("new") {
+				variable.IsAsNew = true
+			}
 			variable.Type = p.parseTypeReference()
+			if variable.IsAsNew && (variable.Type == nil || variable.IsArray || len(variable.Dimensions) > 0) {
+				p.errorAt(name, diagPAR227, "As New requires a non-array object type")
+			}
 		}
 		end := name.Span.End
 		if variable.Type != nil {
