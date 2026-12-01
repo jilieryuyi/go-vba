@@ -1595,8 +1595,12 @@ func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) erro
 			if err := c.assignForEachValue(statement.Variable, element); err != nil {
 				return err
 			}
-			if err := c.executeForEachBody(statement.Body); err != nil {
-				return err
+			exited, bodyErr := c.executeForEachBody(statement.Body)
+			if bodyErr != nil {
+				return bodyErr
+			}
+			if exited {
+				return nil
 			}
 		}
 		return nil
@@ -1630,8 +1634,12 @@ func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) erro
 		if err := c.assignForEachValue(statement.Variable, element); err != nil {
 			return err
 		}
-		if err := c.executeForEachBody(statement.Body); err != nil {
-			return err
+		exited, bodyErr := c.executeForEachBody(statement.Body)
+		if bodyErr != nil {
+			return bodyErr
+		}
+		if exited {
+			return nil
 		}
 	}
 }
@@ -1644,15 +1652,15 @@ func (c *EvaluationContext) assignForEachValue(variable string, element runtime.
 	return c.assign(variable, element, kind)
 }
 
-func (c *EvaluationContext) executeForEachBody(body []ast.Statement) error {
+func (c *EvaluationContext) executeForEachBody(body []ast.Statement) (bool, error) {
 	if err := c.Execute(body); err != nil {
 		var signal *controlFlowSignal
 		if errors.As(err, &signal) && signal.target == ast.ExitFor {
-			return nil
+			return true, nil
 		}
-		return err
+		return false, err
 	}
-	return nil
+	return false, nil
 }
 
 func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
