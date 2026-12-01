@@ -55,9 +55,17 @@ func (c *Collection) Add(value Variant, key string, before, after Variant) error
 	}
 	position := len(c.items)
 	if before.Kind() != MissingKind && before.Kind() != EmptyKind {
-		position, _ = c.findPosition(before)
+		var err error
+		position, err = c.findPosition(before)
+		if err != nil {
+			return err
+		}
 	} else if after.Kind() != MissingKind && after.Kind() != EmptyKind {
-		position, _ = c.findPosition(after)
+		var err error
+		position, err = c.findPosition(after)
+		if err != nil {
+			return err
+		}
 		position++
 	}
 	if position < 0 || position > len(c.items) {
