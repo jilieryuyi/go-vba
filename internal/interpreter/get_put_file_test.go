@@ -474,3 +474,48 @@ func TestDynamicArrayDescriptorRejectsInvalidRankAndBounds(t *testing.T) {
 		t.Fatal("expected upper-bound overflow to fail")
 	}
 }
+
+func TestRandomGetPutDynamicStringArrayRoundTripFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["dynamic-string-array.dat"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, `Dim names() As String
+ReDim names(-1 To 1)
+names(-1) = "a"
+names(0) = "hello"
+names(1) = ""`)
+	executeFileSource(t, ctx, `Open "dynamic-string-array.dat" For Random As #22 Len = 22
+Put #22, 1, names
+Erase names
+Get #22, 1, names
+Close #22`)
+
+	data := fs.files["dynamic-string-array.dat"].data
+	if len(data) != 22 {
+		t.Fatalf("Random dynamic String array record length = %d, want 22", len(data))
+	}
+	if got, want := data[:10], []byte{1, 0, 3, 0, 0, 0, 0xff, 0xff, 0xff, 0xff}; string(got) != string(want) {
+		t.Fatalf("dynamic String array descriptor = %v, want %v", got, want)
+	}
+
+	array, err := ctx.Variables.Get("names")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := array.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 1}) {
+		t.Fatalf("dynamic String array bounds = %#v", bounds)
+	}
+	for i, want := range []string{"a", "hello", ""} {
+		value, err := array.ArrayAt([]int64{int64(i - 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := value.Text()
+		if err != nil || got != want {
+			t.Fatalf("names(%d) = %q, %v; want %q", i-1, got, err, want)
+		}
+	}
+}
