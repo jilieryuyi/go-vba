@@ -235,7 +235,6 @@ func TestProjectExecutionCoordinatorEnforcesSharedCallDepth(t *testing.T) {
 	}
 }
 
-
 func TestSourceLevelProjectQualifiedCallPreservesCallerByRefAndTargetScope(t *testing.T) {
 	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
@@ -289,7 +288,7 @@ func TestSourceLevelProjectQualifiedCallRejectsPrivateExports(t *testing.T) {
 	}
 
 	privateModule := &ast.Module{Name: "PrivateApi", Kind: ast.StandardModule,
-		Options: []*ast.OptionStatement{{Name: "Private", Value: &ast.IdentifierExpression{Name: "Module"}}},
+		Options:      []*ast.OptionStatement{{Name: "Private", Value: &ast.IdentifierExpression{Name: "Module"}}},
 		Declarations: []ast.Declaration{procedure("Visible", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Visible = 9")},
 	}
 	if err := target.RegisterModule(privateModule); err != nil {
