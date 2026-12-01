@@ -68,6 +68,7 @@ type VariableDeclarator struct {
 	NodeBase
 	Name       string
 	Type       *TypeReference
+	IsAsNew    bool
 	IsArray    bool
 	Dimensions []*ArrayBound
 }
