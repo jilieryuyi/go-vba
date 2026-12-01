@@ -2073,3 +2073,12 @@
 - **CI：** Run `46639150169`，Go 1.23 格式检查、`go test ./...`、`go vet ./...` 全部通过。
 - **文档规则：** `DEVELOPMENT_RULES.md` 已补充 VBA 数组 ByRef / Variant ByVal 的规则，避免混淆 VB.NET 等方言。
 - **待办：** 调用点括号强制 ByVal、Variant 数组多维/嵌套 UDT 深层副本边界、ReDim 局部副本行为和 Windows Office VBA 差分。
+
+### P3-12 / P6-15 — ByRef 调用点额外括号强制按值传递（2026-12-01）
+
+- [x] 调用实参保留显式 ParenthesizedExpression 信息；当 ByRef 参数实参被额外括号包裹时，求值为临时值，不再绑定调用方变量。
+- [x] 临时值沿用参数类型转换、Object 类型和 UDT 类型校验；临时值不能冒充声明数组传给 ByRef 数组参数。
+- [x] 回归测试对比 `Increment ((number))` 与 `Increment number`：前者不回写调用方，后者正常 ByRef 回写。
+- **代码提交：** `16333ef2e856cd3b7aaca741ec19beb093dc4666`；回归测试及格式修正提交 `7f5499b395248a2196289e8a86ea214cdba4a4b8`、`81d852324b61be2bbae145a14ebc1a7086ae1f66`、`b0cdd0bee21ed4fc0ca019a4de9d14c61bfe0383`、`d0948ab1c611d9e4e193ae137e2e62d2cc679b6b`、`a9aeb9ca55d15368a981b1172cfa369158f2cbdc`、`7f37152b586d6a81a9f8c94e375f093565b23c6f`。
+- **最终 CI：** Run `46640431410` 成功，Go 1.23 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。中间提交的格式和测试失败已在后续提交修复，验收以最终 Run 为准。
+- **待验证边界：** `Call` 关键字形式、括号传递对象/UDT 的 Office 差分，以及额外括号数组实参的 Office 错误类别仍需补充。
