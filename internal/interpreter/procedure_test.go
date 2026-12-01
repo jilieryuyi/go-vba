@@ -1476,10 +1476,8 @@ func TestMixedByValAndByRefTypedUDTParametersKeepIndependentSemantics(t *testing
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register mixed ByVal/ByRef UDT procedure: %v", err)
 	}
-	if err := ctx.DeclareVariable("record", runtime.UserDefinedValue("Record", map[string]runtime.Variant{
-		"Count": runtime.Long(5),
-	})); err != nil {
-		t.Fatal(err)
+	if err := ctx.Execute(parseStatementsForContext("Dim record As Record\nrecord.Count = 5")); err != nil {
+		t.Fatalf("declare typed UDT caller variable: %v", err)
 	}
 	if err := ctx.Execute(parseStatementsForContext("MutateBoth record, record")); err != nil {
 		t.Fatalf("invoke mixed ByVal/ByRef UDT procedure: %v", err)
