@@ -18,16 +18,25 @@ var vbaMonthNames = [...]string{
 	"July", "August", "September", "October", "November", "December",
 }
 
-func builtinDateTimeNow([]runtime.Variant) (runtime.Variant, error) {
+func builtinDateTimeNow(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("Now", arguments, 0, 0); err != nil {
+		return runtime.Variant{}, err
+	}
 	return runtime.Date(time.Now()), nil
 }
 
-func builtinDateOnly([]runtime.Variant) (runtime.Variant, error) {
+func builtinDateOnly(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("Date", arguments, 0, 0); err != nil {
+		return runtime.Variant{}, err
+	}
 	now := time.Now()
 	return runtime.Date(time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())), nil
 }
 
-func builtinTimeOnly([]runtime.Variant) (runtime.Variant, error) {
+func builtinTimeOnly(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("Time", arguments, 0, 0); err != nil {
+		return runtime.Variant{}, err
+	}
 	now := time.Now()
 	return runtime.Date(time.Date(vbaDateBase.Year(), vbaDateBase.Month(), vbaDateBase.Day(),
 		now.Hour(), now.Minute(), now.Second(), now.Nanosecond(), now.Location())), nil
