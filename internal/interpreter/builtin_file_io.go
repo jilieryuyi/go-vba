@@ -44,11 +44,11 @@ type FileSystemIO interface {
 }
 
 type vbaOpenFile struct {
-	path   string
-	mode   VBAFileMode
-	access VBAFileAccess
+	path      string
+	mode      VBAFileMode
+	access    VBAFileAccess
 	recordLen int64
-	stream VBAFileStream
+	stream    VBAFileStream
 }
 
 // FreeFileNumber returns the lowest unused VBA file number. rangeNumber 0
