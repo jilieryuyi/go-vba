@@ -1712,7 +1712,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	if moduleState != nil {
 		parentEnvironment = moduleState.variables
 	}
-	if c.projectExecution.depth() >= maxProcedureCallDepth {
+	if c.callDepth >= maxProcedureCallDepth || c.projectExecution.depth() >= maxProcedureCallDepth {
 		return runtime.Variant{}, ErrProcedureDepth
 	}
 	if len(arguments) != len(procedure.Parameters) {
