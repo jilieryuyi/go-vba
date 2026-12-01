@@ -187,9 +187,10 @@ func TestAsNewClassFieldLazilyCreatesInstance(t *testing.T) {
 				{Name: "mChild", Type: &ast.TypeReference{Name: "AutoChild"}, IsAsNew: true},
 			}},
 			&ast.ProcedureDeclaration{
-				Kind: ast.PropertyGetProcedure, Name: "Child",
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Child",
 				ReturnType: &ast.TypeReference{Name: "AutoChild"},
-				Body: parseStatementsForContext("Set Child = mChild"),
+				Body:       parseStatementsForContext("Set Child = mChild"),
 			},
 		},
 	}
