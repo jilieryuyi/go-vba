@@ -61,3 +61,11 @@
 4. 项目进度：任务完成数 / 总数、完成率；注明统计口径。
 5. 分阶段状态：前端、语义、运行时/解释器、标准库/Host Adapter、兼容性验证。
 6. 下一批工作：按依赖顺序给出最重要的完整功能链。
+
+
+### VBA 数组参数传递语义补充（2026-12-01）
+
+- 不得将 VB.NET 等其他 Visual Basic 方言的数组参数规则直接套用到 VBA。
+- 根据 Microsoft VBA 文档，Dim / ReDim / Static 声明的整个数组不能直接按 ByVal 传递；数组参数通常按 ByRef 传递。若需隔离数组元素修改，应通过 Variant 承载数组按值传递，或在 ByRef 参数调用点使用额外括号强制按值传递。
+- 参考：<https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/array-argument-must-be-byref>。
+- 对上述规则的实现必须分别测试“整个数组 ByRef”“Variant 持有数组 ByVal”“ByRef 调用点强制 ByVal”，不可混为一种深拷贝语义。
