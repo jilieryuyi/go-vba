@@ -14,10 +14,10 @@ var ErrNilProject = errors.New("project is nil")
 type ProjectScopes struct {
 	Project         *Scope
 	ProjectIdentity string
-	Builtins   *Scope
-	Modules    map[string]*Scope
-	Procedures map[*ast.ProcedureDeclaration]*Scope
-	Types      map[*ast.UserTypeDeclaration]*Scope
+	Builtins        *Scope
+	Modules         map[string]*Scope
+	Procedures      map[*ast.ProcedureDeclaration]*Scope
+	Types           map[*ast.UserTypeDeclaration]*Scope
 }
 
 // BuildProjectScopes creates project, module, procedure and user-type scopes.
@@ -30,11 +30,11 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 	RegisterVBABuiltins(builtins)
 	result := &ProjectScopes{
 		ProjectIdentity: model.Identity(),
-		Builtins:   builtins,
-		Project:    NewScope(model.Name, ProjectScope, builtins),
-		Modules:    make(map[string]*Scope),
-		Procedures: make(map[*ast.ProcedureDeclaration]*Scope),
-		Types:      make(map[*ast.UserTypeDeclaration]*Scope),
+		Builtins:        builtins,
+		Project:         NewScope(model.Name, ProjectScope, builtins),
+		Modules:         make(map[string]*Scope),
+		Procedures:      make(map[*ast.ProcedureDeclaration]*Scope),
+		Types:           make(map[*ast.UserTypeDeclaration]*Scope),
 	}
 	for _, module := range model.Modules {
 		if module == nil || module.Syntax == nil {
