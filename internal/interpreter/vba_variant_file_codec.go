@@ -1,0 +1,99 @@
+package interpreter
+
+import (
+	"encoding/binary"
+	"fmt"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+// vbaVariantTypeDescriptors are the MS-VBAL VarType descriptors used by Put
+// and Get when the variable's declared type is Variant.
+var vbaVariantTypeDescriptors = map[runtime.Kind]uint16{
+	runtime.EmptyKind: 0x0000,
+	runtime.NullKind: 0x0001,
+	runtime.IntegerKind: 0x0002,
+	runtime.LongKind: 0x0003,
+	runtime.SingleKind: 0x0004,
+	runtime.DoubleKind: 0x0005,
+	runtime.CurrencyKind: 0x0006,
+	runtime.DateKind: 0x0007,
+	runtime.StringKind: 0x0008,
+	runtime.ErrorKind: 0x0010,
+	runtime.BooleanKind: 0x0011,
+	runtime.DecimalKind: 0x0014,
+	runtime.LongLongKind: 0x0020,
+}
+
+var vbaVariantDescriptorKinds = func() map[uint16]runtime.Kind {
+	out := make(map[uint16]runtime.Kind, len(vbaVariantTypeDescriptors))
+	for kind, descriptor := range vbaVariantTypeDescriptors {
+		out[descriptor] = kind
+	}
+	return out
+}()
+
+// encodeVBAFileVariant writes the two-byte VarType descriptor required for a
+// variable declared As Variant, followed by the subtype's ordinary file data.
+// Object, UDT, arrays and unsupported scalar payloads remain explicitly rejected.
+func encodeVBAFileVariant(value runtime.Variant, random bool) ([]byte, error) {
+	descriptor, ok := vbaVariantTypeDescriptors[value.Kind()]
+	if !ok {
+		return nil, fmt.Errorf("VBA file I/O: unsupported Variant subtype %s", value.Kind())
+	}
+	var payload []byte
+	var err error
+	switch value.Kind() {
+	case runtime.EmptyKind, runtime.NullKind:
+		payload = nil
+	case runtime.StringKind:
+		payload, err = encodeVBAFileString(value, random)
+	default:
+		payload, err = encodeVBAFileValue(value)
+	}
+	if err != nil {
+		return nil, err
+	}
+	data := make([]byte, 2+len(payload))
+	binary.LittleEndian.PutUint16(data[:2], descriptor)
+	copy(data[2:], payload)
+	return data, nil
+}
+
+// decodeVBAFileVariant reads a declared-Variant value. Binary strings need a
+// pre-sized String destination because Binary format carries no string length;
+// Random strings carry their own 16-bit length descriptor.
+func decodeVBAFileVariant(destination runtime.Variant, data []byte, random bool) (runtime.Variant, int, error) {
+	if len(data) < 2 {
+		return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: short Variant type descriptor")
+	}
+	descriptor := binary.LittleEndian.Uint16(data[:2])
+	kind, ok := vbaVariantDescriptorKinds[descriptor]
+	if !ok {
+		return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: unknown Variant type descriptor 0x%04x", descriptor)
+	}
+	payload := data[2:]
+	switch kind {
+	case runtime.EmptyKind:
+		return runtime.Empty(), 2, nil
+	case runtime.NullKind:
+		return runtime.Null(), 2, nil
+	case runtime.StringKind:
+		value, err := decodeVBAFileString(destination, payload, random)
+		if err != nil {
+			return runtime.Variant{}, 0, err
+		}
+		text, _ := value.Text()
+		consumed := 2 + len(text)
+		if random {
+			consumed += 2
+		}
+		return value, consumed, nil
+	default:
+		value, consumed, err := decodeVBAFileValue(kind, payload)
+		if err != nil {
+			return runtime.Variant{}, 0, err
+		}
+		return value, 2 + consumed, nil
+	}
+}
