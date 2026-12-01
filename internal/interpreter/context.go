@@ -206,7 +206,7 @@ func (c *EvaluationContext) ImportReferencedUserTypeFromResolver(
 	if err != nil {
 		return fmt.Errorf("resolve referenced VBA UDT %s.%s.%s: %w", alias, moduleName, typeName, err)
 	}
-	if err := c.ImportReferencedUserType(resolved); err != nil {
+	if err := staged.ImportReferencedUserType(resolved); err != nil {
 		return fmt.Errorf("import referenced VBA UDT %s.%s.%s: %w", alias, moduleName, typeName, err)
 	}
 	return nil
