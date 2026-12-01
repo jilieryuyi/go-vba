@@ -85,13 +85,17 @@ func TestRandomDynamicVariantArrayRoundTrip(t *testing.T) {
 		t.Fatalf("lower bound = %d, want -2", got)
 	}
 	decoded, err := decodeVBAFileDynamicArray(runtime.Empty(), encoded)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	gotBounds, err := decoded.ArrayBounds()
 	if err != nil || len(gotBounds) != 1 || gotBounds[0] != bounds[0] {
 		t.Fatalf("bounds = %+v, err = %v", gotBounds, err)
 	}
 	got, err := decoded.Elements()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(got) != len(values) {
 		t.Fatalf("decoded %d elements, want %d", len(got), len(values))
 	}
@@ -105,7 +109,9 @@ func TestRandomDynamicVariantArrayRoundTrip(t *testing.T) {
 
 func TestRandomDynamicVariantArrayRejectsObjectElement(t *testing.T) {
 	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Empty())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := array.SetElement(0, runtime.ObjectValue(struct{}{})); err != nil {
 		t.Fatal(err)
 	}
