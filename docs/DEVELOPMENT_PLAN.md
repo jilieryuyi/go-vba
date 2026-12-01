@@ -406,3 +406,13 @@
 - [x] `DateDiff` 的小时、分钟、秒边界按民用时间计算；周索引采用数学 floor division，修复 Unix epoch 之前负时间戳的 Go 截断除法偏差。
 - [x] 增加跨 America/New_York 春季 DST 跳变、DateAdd 小数 interval 银行家舍入、1899 年 OLE epoch 附近跨周边界测试。
 - [ ] 仍需与 Windows Office VBA 在不同时区、Calendar 设置及系统区域性下做差分测试；本轮不声称已覆盖 Hijri Calendar 或 NLS 的 vbUseSystem 行为。
+
+
+### P6-10 — Host-backed VBA 文件流运行时基础
+
+- [x] 增加可选 `FileSystemIO` 能力及 `VBAFileStream` 合约；不改变现有仅支持 Stat/CurrentDir/ReadDir 的 Provider 接口。
+- [x] 在 EvaluationContext 中按上下文隔离文件号表；实现 FreeFile 号码分配（1–255 / 256–511）、Open/Close 生命周期及 Provider 更换时的 best-effort 关闭。
+- [x] 实现文件流基础操作 API：Read/Write、文本行读取、EOF、LOF、Loc、1-based Seek；Output 截断和 Append 定位由 Provider 实现。
+- [x] 增加内存 Provider 回归，覆盖输入文本 CR/LF/CRLF、输出与追加、文件号复用、权限限制、能力缺失、EOF 与定位。
+- [ ] P6-10 后续 — 将 Open/Close/Print #/Write #/Input #/Line Input #/Get/Put/EOF/LOF/Loc/Seek/FreeFile 接入 VBA 语法、AST、执行器及标准函数注册；补齐 Random record length、Lock/Shared、For Binary/Random、编码和错误号映射。
+- [ ] 与 Office VBA 做文件 I/O 差分验证；当前阶段仅交付 host-backed stream primitives，不声称已完成 VBA 文件语句语法兼容。
