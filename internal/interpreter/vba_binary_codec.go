@@ -270,7 +270,8 @@ func encodeVBAFileDynamicArray(value runtime.Variant, elementKind runtime.Kind) 
 	if len(bounds) == 0 || len(bounds) > 60 {
 		return nil, fmt.Errorf("VBA file I/O: dynamic array must have between 1 and 60 allocated dimensions")
 	}
-	if elementKind != runtime.StringKind {
+	variantElements := elementKind == runtime.EmptyKind
+	if elementKind != runtime.StringKind && !variantElements {
 		if _, err := vbaFileValueSize(elementKind); err != nil {
 			return nil, fmt.Errorf("VBA file I/O: unsupported dynamic array element type %s", elementKind)
 		}
@@ -281,13 +282,16 @@ func encodeVBAFileDynamicArray(value runtime.Variant, elementKind runtime.Kind) 
 	}
 	data := make([]byte, 0)
 	for i, element := range elements {
-		if element.Kind() != elementKind {
+		if !variantElements && element.Kind() != elementKind {
 			return nil, fmt.Errorf("VBA file I/O: dynamic array element %d has subtype %s; declared element type is %s", i, element.Kind(), elementKind)
 		}
 		var part []byte
-		if elementKind == runtime.StringKind {
+		switch {
+		case variantElements:
+			part, err = encodeVBAFileVariant(element, true)
+		case elementKind == runtime.StringKind:
 			part, err = encodeVBAFileString(element, true)
-		} else {
+		default:
 			part, err = encodeVBAFileValue(element)
 		}
 		if err != nil {
@@ -357,11 +361,15 @@ func decodeVBAFileDynamicArray(elementDefault runtime.Variant, data []byte) (run
 		return runtime.Variant{}, err
 	}
 	offset := descriptorSize
+	variantElements := elementKind == runtime.EmptyKind
 	for i := range elements {
 		var value runtime.Variant
 		var consumed int
 		var decodeErr error
-		if elementKind == runtime.StringKind {
+		switch {
+		case variantElements:
+			value, consumed, decodeErr = decodeVBAFileVariant(runtime.Empty(), data[offset:], true)
+		case elementKind == runtime.StringKind:
 			value, decodeErr = decodeVBAFileString(elementDefault, data[offset:], true)
 			if decodeErr == nil {
 				text, textErr := value.Text()
@@ -370,7 +378,7 @@ func decodeVBAFileDynamicArray(elementDefault runtime.Variant, data []byte) (run
 				}
 				consumed = 2 + len(text)
 			}
-		} else {
+		default:
 			value, consumed, decodeErr = decodeVBAFileValue(elementKind, data[offset:])
 		}
 		if decodeErr != nil {
