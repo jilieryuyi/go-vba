@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"testing"
+	"math"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -88,5 +89,60 @@ func TestRegisterBuiltinFunction(t *testing.T) {
 		return runtime.Long(0), nil
 	}); err == nil {
 		t.Fatal("duplicate case-insensitive built-in registration should fail")
+	}
+}
+
+
+func TestVBAStringAndMathBuiltins(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	tests := []struct {
+		expression string
+		wantText string
+		wantNumber float64
+		kind string
+	}{
+		{expression: "Len(\"你好，世界\")", wantNumber: 5, kind: "number"},
+		{expression: "Left(\"abcdef\", 2)", wantText: "ab", kind: "text"},
+		{expression: "Right(\"abcdef\", 2)", wantText: "ef", kind: "text"},
+		{expression: "Mid(\"abcdef\", 2, 3)", wantText: "bcd", kind: "text"},
+		{expression: "LCase(\"AbC\")", wantText: "abc", kind: "text"},
+		{expression: "UCase(\"AbC\")", wantText: "ABC", kind: "text"},
+		{expression: "Trim(\"  hello  \")", wantText: "hello", kind: "text"},
+		{expression: "InStr(\"abcdef\", \"cd\")", wantNumber: 3, kind: "number"},
+		{expression: "InStr(3, \"abcdef\", \"cd\")", wantNumber: 3, kind: "number"},
+		{expression: "Replace(\"a-b-a\", \"a\", \"x\")", wantText: "x-b-x", kind: "text"},
+		{expression: "Join(Split(\"a,b,c\", \",\"), \"-\")", wantText: "a-b-c", kind: "text"},
+		{expression: "StrReverse(\"abc\")", wantText: "cba", kind: "text"},
+		{expression: "Abs(-3)", wantNumber: 3, kind: "number"},
+		{expression: "Sgn(-9)", wantNumber: -1, kind: "number"},
+		{expression: "Int(-2.3)", wantNumber: -3, kind: "number"},
+		{expression: "Fix(-2.3)", wantNumber: -2, kind: "number"},
+		{expression: "Round(2.5)", wantNumber: 2, kind: "number"},
+		{expression: "Round(3.5)", wantNumber: 4, kind: "number"},
+		{expression: "Sqr(9)", wantNumber: 3, kind: "number"},
+		{expression: "Exp(0)", wantNumber: 1, kind: "number"},
+		{expression: "Log(1)", wantNumber: 0, kind: "number"},
+	}
+	for _, test := range tests {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil { t.Errorf("%s: %v", test.expression, err); continue }
+		if test.kind == "text" {
+			got, err := value.Text()
+			if err != nil || got != test.wantText { t.Errorf("%s = %q, want %q (err %v)", test.expression, got, test.wantText, err) }
+		} else {
+			number, err := runtime.Convert(value, runtime.DoubleKind)
+			if err != nil { t.Errorf("%s conversion: %v", test.expression, err); continue }
+			got, _ := number.Float64()
+			if math.Abs(got-test.wantNumber) > 1e-9 { t.Errorf("%s = %v, want %v", test.expression, got, test.wantNumber) }
+		}
+	}
+}
+
+func TestVBABuiltinArgumentValidation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, expression := range []string{`Left("abc", -1)`, `Mid("abc", 0)`, `Sqr(-1)`, `Round(1, 20)`, `InStr(0, "abc", "a")`} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s: expected error", expression)
+		}
 	}
 }
