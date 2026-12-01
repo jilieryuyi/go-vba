@@ -256,7 +256,7 @@ func (*OpenFileStatement) statementNode() {}
 type CloseFileStatement struct {
 	NodeBase
 	FileNumbers []Expression
-	All          bool
+	All         bool
 }
 
 func (*CloseFileStatement) statementNode() {}
