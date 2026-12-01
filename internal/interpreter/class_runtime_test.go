@@ -277,7 +277,6 @@ func TestImplementsRequiresRegisteredInterfaceContract(t *testing.T) {
 	}
 }
 
-
 func TestClassUDTFieldsAndPropertyGetEnforceDeclaredTypes(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
@@ -299,7 +298,7 @@ func TestClassUDTFieldsAndPropertyGetEnforceDeclaredTypes(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{
-				Access: ast.PublicAccess,
+				Access:    ast.PublicAccess,
 				Variables: []*ast.VariableDeclarator{{Name: "RecordValue", Type: udtType("RecordA")}},
 			},
 			&ast.ProcedureDeclaration{
