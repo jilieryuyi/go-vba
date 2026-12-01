@@ -2384,3 +2384,32 @@
 - **代码 HEAD：** `05397df33c815495616794812eb4073fa606b920`。
 - **当前进度：** DEVELOPMENT_PLAN 中该项已由未完成改为完成；任务登记完成率为 265/423（62.6%），只表示复选框交付率。
 - **仍待完成：** 跨项目命名参数/Optional/ParamArray 的组合调用测试；源码级 A->B->A 嵌套调用；跨项目异常传播与调用栈恢复；panic/error 后上下文状态恢复；Windows Office VBA 差分。单一 UDT ByRef/ByVal/Function 测试不能替代这些覆盖。
+
+## 2026-12-02 — 跨项目过程调用闭环扩展与调用帧异常安全
+
+### 本轮交付
+
+- `invokeProcedureDeclaration` 的过程执行主体改为 `defer` 统一恢复：正常返回、VBA Runtime error 和 Go panic 都会先恢复 callDepth、共享 ProjectExecutionCoordinator 帧、callStack、Variables、Options、currentModule、Static locals、错误处理器及 executeDepth。panic 不会被吞掉，清理后继续向宿主传播。
+- 增加源码级 A→B→A 集成测试。两个项目均注册同名 `Api` 模块，通过不同项目 alias 回到原项目执行 Leaf，验证模块同名不会串上下文。
+- 增加跨项目错误传播测试：目标项目过程触发运行时除零错误，检查调用栈与共享调用深度归零，再调用同一目标项目的正常过程并成功返回。
+- 增加跨项目命名参数重排测试，以及 Optional Missing 占位与 ParamArray 尾参打包组合测试。
+- 将“大批量、完整功能链推进”写入 `docs/DEVELOPMENT_RULES.md`：每轮默认覆盖关联模块、源码级集成、正常/错误/边界路径；减少零碎提交；用户说“继续”时沿当前功能域持续推进。
+
+### 验收
+
+- 过程帧恢复实现：`c1e5f94de64858da7d378ff0affe4fe052919a59`。
+- A→B→A 与错误 unwind 测试：`2caae2d249317b6279f0a93dcbbba3f0b81b19c0`。
+- 参数绑定组合测试：`4dd34c5a5eecc7e114f1d53df5c9a62d5bd802b2`；随后修正测试夹具语法并规范格式，最终测试提交：`9a07badefef768ae4ff2be05c994809fbb081e72`。
+- Go 1.23 CI Run `46737664964`：格式检查、`go test ./...`、`go vet ./...` 均通过。首次组合测试夹具因不支持的多行语法失败，已调整为受支持的过程体后重新全量验证；不得以失败中间 Run 作为最终结果。
+- 规则提交：`568ba5ffe5b6b9a29fcfc67dc370d23223842699`。
+
+### 尚未完成与边界
+
+- panic 清理路径已由 defer 实现，但尚未构造可控的 Interpreter 内部 panic 注入测试；因此计划中仍保留该项。
+- 尚未在 Windows Microsoft Office VBA 中做差分测试。Go 测试通过不等于 Office VBA 兼容性通过。
+- 尚未宣称整个 P3-19 或跨项目 VBA 行为完整兼容。
+
+### 当前进度
+
+- `docs/DEVELOPMENT_PLAN.md` 任务复选框统计：268/427（62.8%）。本轮拆分跨项目调用验收项后，新增 4 个任务位并完成 3 项；该数字仅表示已登记开发任务交付率，不是 VBA/Office 兼容率。
+
