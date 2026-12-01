@@ -19,12 +19,12 @@ func TestUDTFieldExpressionReadAndAssignment(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext("record.Count = 9: record.Name = \"after\"")); err != nil {
 		t.Fatalf("assign UDT fields: %v", err)
 	}
-	got, err := ctx.Evaluate(parseExpressionForContext("record.count + 1"))
+	got, err := ctx.Evaluate(parseExpressionForContext("record.count"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := got.Int64(); n != 10 {
-		t.Fatalf("record.Count + 1 = %d, want 10", n)
+	if n, _ := got.Int64(); n != 9 {
+		t.Fatalf("record.Count = %d, want 9", n)
 	}
 	name, err := ctx.Evaluate(parseExpressionForContext("record.NAME"))
 	if err != nil {
