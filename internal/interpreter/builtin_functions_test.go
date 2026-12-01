@@ -1,8 +1,8 @@
 package interpreter
 
 import (
-	"testing"
 	"math"
+	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -92,14 +92,13 @@ func TestRegisterBuiltinFunction(t *testing.T) {
 	}
 }
 
-
 func TestVBAStringAndMathBuiltins(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	tests := []struct {
 		expression string
-		wantText string
+		wantText   string
 		wantNumber float64
-		kind string
+		kind       string
 	}{
 		{expression: "Len(\"你好，世界\")", wantNumber: 5, kind: "number"},
 		{expression: "Left(\"abcdef\", 2)", wantText: "ab", kind: "text"},
@@ -125,15 +124,25 @@ func TestVBAStringAndMathBuiltins(t *testing.T) {
 	}
 	for _, test := range tests {
 		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
-		if err != nil { t.Errorf("%s: %v", test.expression, err); continue }
+		if err != nil {
+			t.Errorf("%s: %v", test.expression, err)
+			continue
+		}
 		if test.kind == "text" {
 			got, err := value.Text()
-			if err != nil || got != test.wantText { t.Errorf("%s = %q, want %q (err %v)", test.expression, got, test.wantText, err) }
+			if err != nil || got != test.wantText {
+				t.Errorf("%s = %q, want %q (err %v)", test.expression, got, test.wantText, err)
+			}
 		} else {
 			number, err := runtime.Convert(value, runtime.DoubleKind)
-			if err != nil { t.Errorf("%s conversion: %v", test.expression, err); continue }
+			if err != nil {
+				t.Errorf("%s conversion: %v", test.expression, err)
+				continue
+			}
 			got, _ := number.Float64()
-			if math.Abs(got-test.wantNumber) > 1e-9 { t.Errorf("%s = %v, want %v", test.expression, got, test.wantNumber) }
+			if math.Abs(got-test.wantNumber) > 1e-9 {
+				t.Errorf("%s = %v, want %v", test.expression, got, test.wantNumber)
+			}
 		}
 	}
 }
