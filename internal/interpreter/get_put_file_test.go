@@ -411,7 +411,6 @@ func TestRandomGetPutDeclaredVariantDecimalAndErrorFromSource(t *testing.T) {
 	}
 }
 
-
 func TestRandomGetPutDynamicArrayDescriptorRoundTripFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["dynamic-array.dat"] = &memoryVBAStream{}
