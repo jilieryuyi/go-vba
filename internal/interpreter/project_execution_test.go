@@ -1796,7 +1796,9 @@ func TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack(t *testi
 		procedure("MutateScalar", ast.SubProcedure, []*ast.Parameter{{
 			Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
 		}}, nil, "Calls = Calls + 1\nvalue = value + 9"),
-	}}); err != nil { t.Fatal(err) }
+	}}); err != nil {
+		t.Fatal(err)
+	}
 
 	consumer, err := project.New("DeepUDTConsumer")
 	if err != nil {
