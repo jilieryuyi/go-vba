@@ -173,3 +173,50 @@ func TestAsNewVariableRejectsLetAssignment(t *testing.T) {
 		t.Fatal("expected Let assignment to As New variable to fail")
 	}
 }
+
+func TestAsNewClassFieldLazilyCreatesInstance(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "AutoChild", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	holder := &ast.Module{
+		Name: "AutoHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "mChild", Type: &ast.TypeReference{Name: "AutoChild"}, IsAsNew: true},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Child",
+				ReturnType: &ast.TypeReference{Name: "AutoChild"},
+				Body: parseStatementsForContext("Set Child = mChild"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(holder); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New AutoHolder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", value); err != nil {
+		t.Fatal(err)
+	}
+	first, err := ctx.Evaluate(parseExpressionForContext("holder.Child"))
+	if err != nil {
+		t.Fatalf("first property read: %v", err)
+	}
+	second, err := ctx.Evaluate(parseExpressionForContext("holder.Child"))
+	if err != nil {
+		t.Fatalf("second property read: %v", err)
+	}
+	sameValue, err := runtime.ObjectIs(first, second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, err := sameValue.Bool()
+	if err != nil || !same {
+		t.Fatalf("class As New field should retain its instance: same=%v err=%v", same, err)
+	}
+}
