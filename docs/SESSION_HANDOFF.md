@@ -208,3 +208,18 @@
 4. 以端到端测试完成 Public UDT ByVal/ByRef 参数、Function 返回值、Private 类型拒绝及跨项目错误诊断。
 
 **当前进度：** 252/404（62.4%），任务复选框完成率；本轮没有提前勾选 P3-19 完成项。
+
+## 2026-12-01 — P3-19 外部 UDT 依赖图原子导入完成
+
+- ImportReferencedUserTypeGraphFromResolver 现在在 staging EvaluationContext 中导入所有节点；只有整个依赖图成功后才发布类型声明及身份表。
+- 失败路径不会污染正式上下文。新增回归覆盖先遇到 Public Child、后遇到不可导出的 Private Hidden，并验证失败后可继续执行合法导入。
+- 最终代码提交：00b73d0bf529b623d1b9cdea50400e11af9bf7bd。
+- CI Run 46668102529（Go 1.23）gofmt、go test ./...、go vet ./... 全部通过。
+- 当前进度：253/405（62.5%），任务复选框交付率，不代表 VBA/Office 兼容率。
+
+### 下一轮执行顺序
+
+1. 设计并实现跨项目依赖递归：从 A 引用 B、B 再引用 C 时，解析必须沿每一跳 resolver/alias 走，不得把 C 的声明错误归属为 B；检测循环引用并保留完整引用链诊断。
+2. 建立 Project 级执行上下文/模块运行时归属，跨项目过程调用应在目标项目的变量、UDT identity、模块成员及 Static 存储作用域中执行。
+3. 以完整调用链验证 Public UDT ByVal/ByRef 参数和 Function 返回；同时覆盖 Private 类型拒绝、同名项目/模块/类型冲突和失败原子性。
+4. 只有端到端执行和错误路径完成、CI 通过后，才勾选 P3-19 剩余任务。
