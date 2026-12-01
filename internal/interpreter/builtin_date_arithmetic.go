@@ -93,6 +93,9 @@ func builtinDateAdd(arguments []runtime.Variant) (runtime.Variant, error) {
 		}
 		result, err = addVBAMonths(date, number*12)
 	case intervalQuarter:
+		if number < -40000 || number > 40000 {
+			return runtime.Variant{}, fmt.Errorf("DateAdd: quarter interval out of range")
+		}
 		result, err = addVBAMonths(date, number*3)
 	case intervalMonth:
 		result, err = addVBAMonths(date, number)
@@ -110,17 +113,17 @@ func builtinDateAdd(arguments []runtime.Variant) (runtime.Variant, error) {
 		if number < -87649400 || number > 87649400 {
 			return runtime.Variant{}, fmt.Errorf("DateAdd: hour interval out of range")
 		}
-		result = date.Add(time.Duration(number) * time.Hour)
+		result = date.AddDate(0, 0, int(number/24)).Add(time.Duration(number%24) * time.Hour)
 	case intervalMinute:
 		if number < -5258964000 || number > 5258964000 {
 			return runtime.Variant{}, fmt.Errorf("DateAdd: minute interval out of range")
 		}
-		result = date.Add(time.Duration(number) * time.Minute)
+		result = date.AddDate(0, 0, int(number/1440)).Add(time.Duration(number%1440) * time.Minute)
 	case intervalSecond:
 		if number < -315537897600 || number > 315537897600 {
 			return runtime.Variant{}, fmt.Errorf("DateAdd: second interval out of range")
 		}
-		result = date.Add(time.Duration(number) * time.Second)
+		result = date.AddDate(0, 0, int(number/86400)).Add(time.Duration(number%86400) * time.Second)
 	}
 	if err != nil {
 		return runtime.Variant{}, err
@@ -166,13 +169,13 @@ func dateWeekNumber(date time.Time, firstDay time.Weekday, firstWeek int64) int 
 	start := vbaFirstWeekStart(date.Year(), firstDay, firstWeek)
 	if date.Before(start) {
 		previous := vbaFirstWeekStart(date.Year()-1, firstDay, firstWeek)
-		return int(dateWeekStart(date, firstDay).Sub(previous).Hours()/168) + 1
+		return int((dateWeekStart(date, firstDay).Unix()-previous.Unix())/604800) + 1
 	}
 	next := vbaFirstWeekStart(date.Year()+1, firstDay, firstWeek)
 	if !date.Before(next) {
-		return int(dateWeekStart(date, firstDay).Sub(next).Hours()/168) + 1
+		return int((dateWeekStart(date, firstDay).Unix()-next.Unix())/604800) + 1
 	}
-	return int(dateWeekStart(date, firstDay).Sub(dateWeekStart(start, firstDay)).Hours()/168) + 1
+	return int((dateWeekStart(date, firstDay).Unix()-dateWeekStart(start, firstDay).Unix())/604800) + 1
 }
 
 func builtinDateDiff(arguments []runtime.Variant) (runtime.Variant, error) {
@@ -222,9 +225,9 @@ func builtinDateDiff(arguments []runtime.Variant) (runtime.Variant, error) {
 	case intervalMonth:
 		difference = int64(date2.Year()*12+int(date2.Month())) - int64(date1.Year()*12+int(date1.Month()))
 	case intervalDayYear, intervalDay, intervalWeekday:
-		difference = int64(dateAtMidnight(date2).Sub(dateAtMidnight(date1)).Hours() / 24)
+		difference = dateAtMidnight(date2).Unix()/86400 - dateAtMidnight(date1).Unix()/86400
 	case intervalWeek:
-		difference = int64(dateWeekStart(date2, firstDay).Sub(dateWeekStart(date1, firstDay)).Hours() / 168)
+		difference = dateWeekStart(date2, firstDay).Unix()/604800 - dateWeekStart(date1, firstDay).Unix()/604800
 	case intervalHour:
 		difference = date2.UTC().Unix()/3600 - date1.UTC().Unix()/3600
 	case intervalMinute:
