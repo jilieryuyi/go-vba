@@ -183,3 +183,11 @@ Runtime 已提供带可选声明类型名的 UDT 值、大小写不敏感字段�
 显式 `VBAUDTFieldLayout` 现在允许 `StringKind` 字段在调用方同时提供正数 `Size`（字节宽度）和 `Encoding: "ASCII"` 时参与 UDT Encode/Decode。编码将内容右侧补 ASCII 空格；超过字段宽度或包含非 ASCII 字节时拒绝，不截断、不替换、不调用系统代码页。解码将字段末尾的 ASCII 空格去除后恢复 String，因此该窄格式不能无损区分“内容本身以空格结尾”和“字段填充空格”。
 
 这是 GoVBA 显式布局 API 的受限 codec 策略，不宣称等同于所有 Microsoft VBA/Office 平台的固定长度 String 内存表示或 Put/Get 字节行为。UTF-8、Windows ANSI/OEM 代码页、UTF-16、终止符规则及 Windows Office 字节级差分仍未实现/验证。偏移、字段宽度和 Random record Len 仍由宿主明确配置；嵌套 UDT 与固定数组字段尚未支持。
+
+### UDT 嵌套记录与固定边界数组字段（2026-12-01）
+
+显式 VBAUDTFieldLayout 支持嵌套 UDT 字段：字段使用 Kind: UserDefinedKind 并提供 Nested 子布局，父布局按子布局的显式 Size 占用连续字节；编码时校验运行时 UDT 类型名，解码时恢复具名子 UDT。嵌套布局不自动推断对齐或 padding，子布局自身的 offsets 和 gaps 完全由宿主配置。
+
+固定数组字段使用 Kind: ArrayKind、ArrayBounds（每维 inclusive lower/upper bound）和 ElementKind 描述。当前只支持固定边界、已分配、元素为固定宽度标量的数组；元素按 Runtime 当前 row-major 顺序连续编码。编码严格校验维度数、每维上下界及元素子类型。数组字段宽度由元素个数乘元素宽度计算，限制最多 2^24 个元素以避免异常分配。
+
+未分配/动态数组、数组元素为 String、Array 或 UDT 的复合数组，以及动态数组的磁盘表示均不支持，编码时明确拒绝。此处不是 SAFEARRAY 内存序列化，也不宣称与 VBA 在所有平台的 UDT 数组 ABI 相同。固定数组边界、元素宽度和字段偏移必须由宿主显式提供；Windows Office 字节级差分尚未完成。
