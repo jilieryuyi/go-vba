@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"unicode/utf8"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -104,6 +105,75 @@ func decodeVBAFileValue(kind runtime.Kind, data []byte) (runtime.Variant, int, e
 	default:
 		return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: unsupported scalar subtype %s", kind)
 	}
+}
+
+
+const maxVBAFileStringLength = 65534
+
+// validateVBAFileANSI currently accepts the ASCII subset, which is invariant
+// across Windows ANSI code pages. Non-ASCII conversion requires an explicit
+// host code-page policy and is intentionally rejected rather than guessed.
+func validateVBAFileANSI(value string) error {
+	if !utf8.ValidString(value) {
+		return fmt.Errorf("VBA file I/O: string is not valid UTF-8")
+	}
+	for i := 0; i < len(value); i++ {
+		if value[i] > 0x7f {
+			return fmt.Errorf("VBA file I/O: non-ASCII string requires an explicit Windows ANSI code page")
+		}
+	}
+	return nil
+}
+
+// encodeVBAFileString follows Put's variable-length String rules for the
+// supported ASCII subset: Binary has no prefix; Random has a 16-bit length.
+func encodeVBAFileString(value runtime.Variant, random bool) ([]byte, error) {
+	text, err := value.Text()
+	if err != nil {
+		return nil, err
+	}
+	if err := validateVBAFileANSI(text); err != nil {
+		return nil, err
+	}
+	if len(text) > maxVBAFileStringLength {
+		return nil, fmt.Errorf("VBA file I/O: string length %d exceeds supported maximum %d", len(text), maxVBAFileStringLength)
+	}
+	if !random {
+		return []byte(text), nil
+	}
+	data := make([]byte, 2+len(text))
+	binary.LittleEndian.PutUint16(data[:2], uint16(len(text)))
+	copy(data[2:], text)
+	return data, nil
+}
+
+// decodeVBAFileString reads a Random length-prefixed string, or a Binary
+// string whose byte count is determined by the existing destination length.
+func decodeVBAFileString(destination runtime.Variant, data []byte, random bool) (runtime.Variant, error) {
+	current, err := destination.Text()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	length := len(current)
+	offset := 0
+	if random {
+		if len(data) < 2 {
+			return runtime.Variant{}, fmt.Errorf("VBA file I/O: short Random string descriptor")
+		}
+		length = int(binary.LittleEndian.Uint16(data[:2]))
+		offset = 2
+		if length == 0xffff {
+			return runtime.Variant{}, fmt.Errorf("VBA file I/O: extended-length strings are not supported")
+		}
+	}
+	if length > len(data)-offset {
+		return runtime.Variant{}, fmt.Errorf("VBA file I/O: short string data: got %d bytes, need %d", len(data)-offset, length)
+	}
+	value := string(data[offset : offset+length])
+	if err := validateVBAFileANSI(value); err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.String(value), nil
 }
 
 // encodeVBAFileArray serializes an allocated homogeneous array in the runtime's
