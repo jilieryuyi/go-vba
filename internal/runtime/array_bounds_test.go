@@ -97,7 +97,7 @@ func TestMultidimensionalArrayPreserveKeepsRowMajorCoordinatesWhenGrowingAndShri
 		{[]int64{1, 2}, 12},
 		{[]int64{2, 0}, 20},
 	} {
-		if err := value.SetArrayAt(item.indices, Long(item.value)); err != nil {
+		if err := value.SetArrayAt(item.indices, Long(int32(item.value))); err != nil {
 			t.Fatal(err)
 		}
 	}
