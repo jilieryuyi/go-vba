@@ -383,6 +383,7 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 					return err
 				}
 				cell.arrayFixed = fixed
+				cell.arrayDeclared = true
 				cell.arrayElementDefault = initial.Clone()
 				continue
 			}
@@ -1652,7 +1653,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		return err
 	}
 	variantTarget := cell.declaredVariant
-	dynamicArray := current.Kind() == runtime.ArrayKind && !cell.arrayFixed
+	dynamicArray := current.Kind() == runtime.ArrayKind && cell.arrayDeclared && !cell.arrayFixed
 	file := c.openFile(number, "Get")
 	if file == nil {
 		return fmt.Errorf("Get: file number %d is not open", number)
@@ -1808,7 +1809,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 			return cellErr
 		}
 		variantValue = cell.declaredVariant
-		dynamicArray = value.Kind() == runtime.ArrayKind && !cell.arrayFixed
+		dynamicArray = value.Kind() == runtime.ArrayKind && cell.arrayDeclared && !cell.arrayFixed
 		dynamicElementKind = cell.arrayElementDefault.Kind()
 	}
 	file := c.openFile(number, "Put")
