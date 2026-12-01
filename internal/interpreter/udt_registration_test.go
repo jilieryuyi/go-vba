@@ -261,3 +261,81 @@ func TestRegisterModuleRejectsDynamicUDTArrayFields(t *testing.T) {
 		t.Fatal("failed registration leaked UDT definition")
 	}
 }
+
+
+func TestUDTArrayFieldElementCanBePassedByRef(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTArrayByRef",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Grid", Fields: []*ast.VariableDeclarator{{
+				Name: "Values", Type: udtType("Long"), IsArray: true,
+				Dimensions: []*ast.ArrayBound{{
+					Lower: parseExpressionForContext("1"),
+					Upper: parseExpressionForContext("3"),
+				}},
+			}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "grid", Type: udtType("Grid")}}},
+			procedure("IncrementValue", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "item", Passing: ast.ByRef, Type: udtType("Long")}},
+				nil, "item = item + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("UDTArrayByRef", parseStatementsForContext("grid.Values(2) = 40: IncrementValue grid.Values(2)")); err != nil {
+		t.Fatalf("pass UDT array element ByRef: %v", err)
+	}
+	grid, err := ctx.modules["udtarraybyref"].variables.Get("grid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	values, _ := grid.Field("Values")
+	got, err := values.ArrayAt([]int64{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 41 {
+		t.Fatalf("ByRef UDT array element = %d, want 41", number)
+	}
+}
+
+func TestRegisterModuleInitializesMultidimensionalUDTArrayFields(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTMatrix",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Matrix", Fields: []*ast.VariableDeclarator{{
+				Name: "Cells", Type: udtType("Long"), IsArray: true,
+				Dimensions: []*ast.ArrayBound{
+					{Lower: parseExpressionForContext("1"), Upper: parseExpressionForContext("2")},
+					{Lower: parseExpressionForContext("3"), Upper: parseExpressionForContext("4")},
+				},
+			}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "matrix", Type: udtType("Matrix")}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("UDTMatrix", parseStatementsForContext("matrix.Cells(2, 4) = 56")); err != nil {
+		t.Fatalf("assign multidimensional UDT array element: %v", err)
+	}
+	matrix, _ := ctx.modules["udtmatrix"].variables.Get("matrix")
+	cells, _ := matrix.Field("Cells")
+	bounds, err := cells.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 2 || bounds[0] != (runtime.ArrayBound{Lower: 1, Upper: 2}) || bounds[1] != (runtime.ArrayBound{Lower: 3, Upper: 4}) {
+		t.Fatalf("matrix bounds = %#v, want [1 To 2, 3 To 4]", bounds)
+	}
+	got, err := cells.ArrayAt([]int64{2, 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 56 {
+		t.Fatalf("matrix.Cells(2, 4) = %d, want 56", number)
+	}
+}
