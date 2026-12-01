@@ -42,12 +42,16 @@ func (c *EvaluationContext) registerDirFunction() error {
 		if err := requireBuiltinArity("Dir", args, 0, 2); err != nil {
 			return runtime.Variant{}, err
 		}
-		if len(args) == 0 || (len(args) > 0 && args[0].Kind() == runtime.StringKind && strings.TrimSpace(mustVariantText(args[0])) == "") {
+		if len(args) == 0 {
 			return c.nextDirMatch()
 		}
 		pattern, err := builtinStringArgument("Dir", args[0])
 		if err != nil {
 			return runtime.Variant{}, err
+		}
+		if pattern == "" {
+			c.dirCursor = nil
+			return runtime.String(""), nil
 		}
 		attributes := int32(0)
 		if len(args) == 2 {
@@ -63,11 +67,6 @@ func (c *EvaluationContext) registerDirFunction() error {
 		}
 		return c.startDir(pattern, attributes)
 	})
-}
-
-func mustVariantText(value runtime.Variant) string {
-	text, _ := value.Text()
-	return text
 }
 
 func (c *EvaluationContext) startDir(pattern string, attributes int32) (runtime.Variant, error) {
