@@ -22,7 +22,7 @@ func TestVBADateAddBuiltins(t *testing.T) {
 		{"DateAdd(\"q\", 1, DateSerial(2024, 1, 31))", 2024, time.April, 30, 0},
 		{"DateAdd(\"d\", 1, DateSerial(2024, 12, 31))", 2025, time.January, 1, 0},
 		{"DateAdd(\"ww\", 2, DateSerial(2024, 1, 1))", 2024, time.January, 15, 0},
-		{"DateAdd(\"h\", 2, TimeSerial(22, 0, 0))", 1899, time.December, 31, 0, 0},
+		{"DateAdd(\"h\", 2, TimeSerial(22, 0, 0))", 1899, time.December, 31, 0},
 	}
 	for _, test := range cases {
 		got := evaluateDateBuiltin(t, ctx, test.expression)
