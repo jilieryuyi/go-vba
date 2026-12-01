@@ -782,9 +782,9 @@
 
 ### P3-15 — 跨 Project 的限定 UDT 类型解析 API
 
-- [ ] 通过项目引用别名、模块名和类型名解析 Public UDT，并保留原始声明 Symbol 身份。
-- [ ] Private UDT 与 Option Private Module 中的类型不得从外部项目导出或限定访问。
-- [ ] 过程、变量等非类型符号不得被接受为限定类型。
+- [x] 通过项目引用别名、模块名和类型名解析 Public UDT，并保留原始声明 Symbol 身份。
+- [x] Private UDT 与 Option Private Module 中的类型不得从外部项目导出或限定访问。
+- [x] 过程、变量等非类型符号不得被接受为限定类型。
 - **实现提交：** `8251873c3bd713742572359e68715bf6c27d6c1b`。
 - **测试提交：** `5a01a7e4d64620345d563ca1e18da19b0ca4b9e9`；Go 1.23 CI Run `46648905665` 待验收。
 - **边界：** 本 API 为语义解析层能力；Interpreter 中跨 Project UDT 实例化、参数传递和返回值绑定仍是后续独立工作包。
@@ -794,4 +794,4 @@
 
 - Run `46648905665`：gofmt 通过，测试编译失败；原因是一次并行文件更新误将测试文件内容覆盖到 `project_references.go`，导致既有 resolver 类型/函数缺失。
 - 已通过提交 `eda5d343ec507ef0bd8bd5c35840c324a550accd` 恢复 resolver 实现并加入限定类型解析方法。
-- 修复 Run `46649136108` 正在执行，待全部检查通过后完成验收。
+- 修复 Run `46649136108` 已通过：Go 1.23 的 gofmt、`go test ./...`、`go vet ./...` 全部成功。
