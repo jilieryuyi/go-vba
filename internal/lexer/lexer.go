@@ -43,7 +43,7 @@ func (l *Lexer) Scan() ([]token.Token, []source.Diagnostic) {
 			l.scanString()
 		case r == '#' && l.statementStart && l.isCompilerDirective():
 			l.scanCompilerDirective()
-		case r == '#' && (l.statementStart || l.hasDateLiteralTerminator()):
+		case r == '#' && !l.isFileNumberContext():
 			l.scanDate()
 		case r == '#':
 			l.scanHash()
@@ -309,23 +309,18 @@ func (l *Lexer) scanLineContinuation() {
 // hasDateLiteralTerminator reports whether a closing # occurs before the
 // physical line ends. A lone # in "Open ... As #1" is a file-number marker,
 // not the beginning of an unterminated date literal.
-func (l *Lexer) hasDateLiteralTerminator() bool {
-	for i := l.offset + 1; i < len(l.input); i++ {
-		switch ch := l.input[i]; ch {
-		case '#':
-			// A date/time literal contains a recognizable date or time
-			// separator, or a month/AM-PM word. This avoids treating
-			// "Close #1, #2" as one date literal.
-			for j := l.offset + 1; j < i; j++ {
-				b := l.input[j]
-				if b == '/' || b == ':' || b == '-' ||
-					(b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') {
-					return true
-				}
-			}
-			return false
-		case '\r', '\n':
-			return false
+func (l *Lexer) isFileNumberContext() bool {
+	// File-number markers occur only in Open and Close statements. Looking
+	// back to the first token of the current logical statement avoids
+	// confusing a comma-separated Close #1, #2 list with a date literal,
+	// while preserving malformed-date diagnostics everywhere else.
+	for i := len(l.tokens) - 1; i >= 0; i-- {
+		t := l.tokens[i]
+		if t.Kind == token.Newline || t.Kind == token.Colon {
+			break
+		}
+		if strings.EqualFold(t.Lexeme, "open") || strings.EqualFold(t.Lexeme, "close") {
+			return true
 		}
 	}
 	return false
