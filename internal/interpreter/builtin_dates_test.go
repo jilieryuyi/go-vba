@@ -137,6 +137,7 @@ func TestVBADateBuiltinArgumentValidation(t *testing.T) {
 		{name: "MonthName", args: []runtime.Variant{runtime.Long(13)}},
 		{name: "WeekdayName", args: []runtime.Variant{runtime.Long(0)}},
 		{name: "DateSerial", args: []runtime.Variant{runtime.Long(10000), runtime.Long(1), runtime.Long(1)}},
+		{name: "DateSerial", args: []runtime.Variant{runtime.Long(2024), runtime.Long(32768), runtime.Long(1)}},
 	}
 	for _, test := range tests {
 		function := ctx.builtinFunctions[normalizeIdentifier(test.name)]
