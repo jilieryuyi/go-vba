@@ -107,3 +107,59 @@ func TestVBADateArithmeticRejectsInvalidIntervalsAndOptions(t *testing.T) {
 		}
 	}
 }
+
+func TestVBADateArithmeticIgnoresHostDSTTransitions(t *testing.T) {
+	location, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skipf("timezone database unavailable: %v", err)
+	}
+	start := time.Date(2024, time.March, 10, 1, 30, 0, 0, location)
+	end := time.Date(2024, time.March, 10, 3, 30, 0, 0, location)
+
+	added, err := builtinDateAdd([]runtime.Variant{
+		runtime.String("h"), runtime.Long(1), runtime.Date(start),
+	})
+	if err != nil {
+		t.Fatalf("DateAdd across DST: %v", err)
+	}
+	addedTime, _ := added.Time()
+	if addedTime.Year() != 2024 || addedTime.Month() != time.March ||
+		addedTime.Day() != 10 || addedTime.Hour() != 2 || addedTime.Minute() != 30 {
+		t.Fatalf("DateAdd across DST = %v, want civil time 2024-03-10 02:30", addedTime)
+	}
+
+	diff, err := builtinDateDiff([]runtime.Variant{
+		runtime.String("h"), runtime.Date(start), runtime.Date(end),
+	})
+	if err != nil {
+		t.Fatalf("DateDiff across DST: %v", err)
+	}
+	hours, _ := diff.Int64()
+	if hours != 2 {
+		t.Fatalf("DateDiff across DST = %d hours, want 2 civil hours", hours)
+	}
+}
+
+func TestVBADateAddRoundsFractionalIntervals(t *testing.T) {
+	base := runtime.Date(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC))
+	for _, test := range []struct {
+		number float64
+		want   int
+	}{
+		{number: 0.5, want: 0},
+		{number: 1.5, want: 2},
+		{number: 2.5, want: 2},
+		{number: -1.5, want: -2},
+	} {
+		got, err := builtinDateAdd([]runtime.Variant{
+			runtime.String("d"), runtime.Double(test.number), base,
+		})
+		if err != nil {
+			t.Fatalf("DateAdd(%v): %v", test.number, err)
+		}
+		date, _ := got.Time()
+		if date.Day() != 1+test.want {
+			t.Errorf("DateAdd(%v) day = %d, want %d", test.number, date.Day(), 1+test.want)
+		}
+	}
+}
