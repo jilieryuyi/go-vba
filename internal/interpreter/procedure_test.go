@@ -1185,7 +1185,6 @@ func TestByValVariantArrayUsesIsolatedCopy(t *testing.T) {
 	}
 }
 
-
 func TestVBARejectsWholeArrayByValParameter(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
