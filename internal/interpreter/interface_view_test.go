@@ -193,7 +193,7 @@ func TestImplementsInterfaceViewIndexedPropertyLetAndGet(t *testing.T) {
 					{Name: "position", Type: longType, Passing: ast.ByVal},
 					{Name: "stored", Type: longType, Passing: ast.ByVal},
 				},
-				Body:       parseStatementsForContext("mValue = stored"),
+				Body: parseStatementsForContext("mValue = stored"),
 			},
 		},
 	}
