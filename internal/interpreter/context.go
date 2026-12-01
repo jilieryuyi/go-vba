@@ -1645,7 +1645,9 @@ func encodeWriteField(value runtime.Variant) (string, error) {
 		return "#NULL#", nil
 	case runtime.BooleanKind:
 		b, _ := value.Bool()
-		if b { return "#TRUE#", nil }
+		if b {
+			return "#TRUE#", nil
+		}
 		return "#FALSE#", nil
 	case runtime.StringKind:
 		s, _ := value.Text()
@@ -1657,7 +1659,9 @@ func encodeWriteField(value runtime.Variant) (string, error) {
 		return "", fmt.Errorf("Write #: unsupported Variant subtype %s", value.Kind())
 	default:
 		converted, err := runtime.CStr(value)
-		if err != nil { return "", err }
+		if err != nil {
+			return "", err
+		}
 		return converted.Text()
 	}
 }
@@ -1667,7 +1671,9 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 		return ErrUnsupportedStatement
 	}
 	number, err := c.evaluateFileNumber(statement.FileNumber)
-	if err != nil { return err }
+	if err != nil {
+			return err
+		}
 	line, err := c.ReadLineFileNumber(number)
 	if err != nil { return err }
 	fields, err := decodeWriteRecord(line)
@@ -1695,12 +1701,20 @@ func decodeWriteRecord(line string) ([]runtime.Variant, error) {
 			closed := false
 			for i < len(line) {
 				if line[i] == '"' {
-					if i+1 < len(line) && line[i+1] == '"' { b.WriteByte('"'); i += 2; continue }
-					i++; closed = true; break
+					if i+1 < len(line) && line[i+1] == '"' {
+						b.WriteByte('"')
+						i += 2
+						continue
+					}
+					i++
+					closed = true
+					break
 				}
 				b.WriteByte(line[i]); i++
 			}
-			if !closed { return nil, fmt.Errorf("Input #: unterminated quoted string") }
+			if !closed {
+				return nil, fmt.Errorf("Input #: unterminated quoted string")
+			}
 			field = runtime.String(b.String())
 		} else {
 			start := i
@@ -1712,11 +1726,23 @@ func decodeWriteRecord(line string) ([]runtime.Variant, error) {
 			case "#TRUE#": field = runtime.Boolean(true)
 			case "#FALSE#": field = runtime.Boolean(false)
 			default:
+				if strings.HasPrefix(raw, "#") && strings.HasSuffix(raw, "#") && len(raw) > 2 {
+					date, err := runtime.CDate(runtime.String(raw[1:len(raw)-1]))
+					if err != nil { return nil, fmt.Errorf("Input #: invalid date field %q: %w", raw, err) }
+					field = date
+					break
+				}
 				if n, err := strconv.ParseInt(raw, 10, 64); err == nil {
-					if n >= -2147483648 && n <= 2147483647 { field = runtime.Long(int32(n)) } else { field = runtime.LongLong(n) }
+					if n >= -2147483648 && n <= 2147483647 {
+						field = runtime.Long(int32(n))
+					} else {
+						field = runtime.LongLong(n)
+					}
 				} else if n, err := strconv.ParseFloat(raw, 64); err == nil {
 					field = runtime.Double(n)
-				} else { return nil, fmt.Errorf("Input #: invalid field %q", raw) }
+				} else {
+					return nil, fmt.Errorf("Input #: invalid field %q", raw)
+				}
 			}
 		}
 		fields = append(fields, field)
@@ -1731,19 +1757,31 @@ func decodeWriteRecord(line string) ([]runtime.Variant, error) {
 func variantLiteralExpression(value runtime.Variant, span source.Span) (ast.Expression, error) {
 	kind, lexeme := token.Illegal, ""
 	switch value.Kind() {
-	case runtime.EmptyKind: kind, lexeme = token.Keyword, "Empty"
-	case runtime.NullKind: kind, lexeme = token.Keyword, "Null"
+	case runtime.EmptyKind:
+		kind, lexeme = token.Keyword, "Empty"
+	case runtime.NullKind:
+		kind, lexeme = token.Keyword, "Null"
 	case runtime.BooleanKind:
-		b, _ := value.Bool(); kind = token.Keyword
-		if b { lexeme = "True" } else { lexeme = "False" }
+		b, _ := value.Bool()
+		kind = token.Keyword
+		if b {
+			lexeme = "True"
+		} else {
+			lexeme = "False"
+		}
 	case runtime.StringKind:
-		s, _ := value.Text(); kind = token.StringLiteral; lexeme = "\"" + strings.ReplaceAll(s, "\"", "\"\"") + "\""
+		s, _ := value.Text()
+		kind = token.StringLiteral
+		lexeme = "\"" + strings.ReplaceAll(s, "\"", "\"\"") + "\""
 	case runtime.IntegerKind, runtime.LongKind, runtime.LongLongKind, runtime.LongPtrKind, runtime.CurrencyKind:
-		n, _ := value.Int64(); kind, lexeme = token.IntegerLiteral, strconv.FormatInt(n, 10)
+		n, _ := value.Int64()
+		kind, lexeme = token.IntegerLiteral, strconv.FormatInt(n, 10)
 	case runtime.ByteKind:
-		n, _ := value.Uint64(); kind, lexeme = token.IntegerLiteral, strconv.FormatUint(n, 10)
+		n, _ := value.Uint64()
+		kind, lexeme = token.IntegerLiteral, strconv.FormatUint(n, 10)
 	case runtime.SingleKind, runtime.DoubleKind:
-		n, _ := value.Float64(); kind, lexeme = token.FloatingLiteral, strconv.FormatFloat(n, 'g', -1, 64)
+		n, _ := value.Float64()
+		kind, lexeme = token.FloatingLiteral, strconv.FormatFloat(n, 'g', -1, 64)
 	default:
 		return nil, fmt.Errorf("Input #: cannot assign Variant subtype %s", value.Kind())
 	}
