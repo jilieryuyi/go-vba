@@ -33,8 +33,8 @@ func TestRegisterClassModulesResolvesImplementsDependencies(t *testing.T) {
 	if err := ctx.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil {
 		t.Fatalf("RegisterClassModules: %v", err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("Dim reader As IReader
-Set reader = New ConcreteReader")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext(`Dim reader As IReader
+Set reader = New ConcreteReader`)); err != nil {
 		t.Fatalf("assign implementation through interface: %v", err)
 	}
 	value, err := ctx.Evaluate(parseExpressionForContext("reader.Read(4)"))
