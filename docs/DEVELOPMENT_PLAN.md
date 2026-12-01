@@ -467,7 +467,7 @@
 - [x] Random 模式固定记录长度配置及按 1-based 记录号 Get/Put/Seek API。
 - [x] 对 Get/Put 执行文件模式、读写权限、位置和记录长度检查；短读不返回部分成功记录。
 - [x] 使用字节缓冲区作为二进制边界，不依赖 Go struct 内存布局。
-- [ ] 将 `Open ... Len =` 接入 AST/Parser/Executor，并将 Len 传给 Random record length primitive。
+- [x] 将 `Open ... Len =` 接入 AST/Parser/Executor，并将 Len 传给 Random record length primitive；Random 未指定 Len 时采用 128 字节默认记录长度。
 - [ ] 将 `Get #`、`Put #`、`Seek #` 接入 AST/Parser/Executor，定义可支持的 VBA 类型序列化子集。
 - [ ] 明确 VBA 固定长度类型、String、Variant、UDT 的字段宽度、字节序、对齐与填充；与 Office VBA 参考环境差分验证。
 - [x] 补齐 Random 模式 Loc/Seek 的记录编号语义；EOF 的 Random 模式语义与错误编号仍待实现。
