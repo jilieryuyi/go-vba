@@ -74,6 +74,9 @@ func (p *Parser) parseStatement() ast.Statement {
 	if strings.EqualFold(t.Lexeme, "print") && p.peekN(1).Kind == token.Hash {
 		return p.parsePrintFileStatement()
 	}
+	if strings.EqualFold(t.Lexeme, "line") && strings.EqualFold(p.peekN(1).Lexeme, "input") {
+		return p.parseLineInputFileStatement()
+	}
 	if t.Kind == token.Keyword {
 		switch strings.ToLower(t.Lexeme) {
 		case "dim", "static", "const":
@@ -265,6 +268,32 @@ func (p *Parser) parsePrintFileStatement() ast.Statement {
 	}
 	stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
 	return stmt
+}
+
+
+func (p *Parser) parseLineInputFileStatement() ast.Statement {
+	start := p.advance()
+	p.advance() // Input
+	if p.peek().Kind != token.Hash {
+		p.errorAt(p.peek(), diagPAR102, "expected #file-number after Line Input")
+		return nil
+	}
+	p.advance()
+	number := p.parse(0)
+	if number == nil || p.peek().Kind != token.Comma {
+		p.errorAt(p.peek(), diagPAR102, "expected file number and target separated by comma")
+		return nil
+	}
+	p.advance()
+	target := p.parse(0)
+	if target == nil {
+		p.errorAt(p.peek(), diagPAR102, "expected assignment target after Line Input file number")
+		return nil
+	}
+	return &ast.LineInputFileStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.GetSpan().End}},
+		FileNumber: number, Target: target,
+	}
 }
 
 func (p *Parser) parseLocalDeclarationStatement() ast.Statement {
