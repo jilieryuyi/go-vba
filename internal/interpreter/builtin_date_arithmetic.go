@@ -153,16 +153,18 @@ func dateTimeBoundary(date time.Time, interval vbaDateInterval) time.Time {
 
 func vbaFirstWeekStart(year int, firstDay time.Weekday, firstWeek int64) time.Time {
 	jan1 := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
-	offset := (int(firstDay) - int(jan1.Weekday()) + 7) % 7
+	weekStart := dateWeekStart(jan1, firstDay)
 	switch firstWeek {
-	case 2: // vbFirstFourDays
-		if 7-offset < 4 {
-			offset += 7
+	case 2: // vbFirstFourDays: the week containing at least four days in the new year.
+		if int(jan1.Sub(weekStart).Hours()/24) > 3 {
+			weekStart = weekStart.AddDate(0, 0, 7)
 		}
-	case 3: // vbFirstFullWeek
-		// The first week begins on or after January 1.
+	case 3: // vbFirstFullWeek: the first week begins on or after January 1.
+		if weekStart.Before(jan1) {
+			weekStart = weekStart.AddDate(0, 0, 7)
+		}
 	}
-	return jan1.AddDate(0, 0, offset)
+	return weekStart
 }
 
 func builtinFirstWeek(name string, value int64) (int64, error) {
