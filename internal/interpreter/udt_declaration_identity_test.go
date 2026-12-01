@@ -6,6 +6,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -142,5 +143,8 @@ func TestSameNamedUDTsInDifferentProjectsHaveDistinctRuntimeIdentities(t *testin
 	}
 	if err := first.SetProjectIdentity("guid:changed"); !errors.Is(err, ErrProjectIdentityImmutable) {
 		t.Fatalf("changing project identity after registration = %v, want ErrProjectIdentityImmutable", err)
+	}
+	if err := second.SetProjectIdentity("guid:changed"); !errors.Is(err, ErrProjectIdentityImmutable) {
+		t.Fatalf("changing second project identity after registration = %v, want ErrProjectIdentityImmutable", err)
 	}
 }
