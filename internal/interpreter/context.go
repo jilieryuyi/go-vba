@@ -1549,7 +1549,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				}
 				if udtType != "" {
 					cell.declaredUDTType = udtType
-					cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
+					if identity, identityErr := value.UserDefinedTypeIdentity(); identityErr == nil && identity != "" {
+						cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
+					}
 				}
 				continue
 			}
@@ -1601,7 +1603,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 					}
 					if udtType := c.declaredUDTType(parameter.Type); udtType != "" {
 						expectedIdentity := c.userTypeIdentity(udtType)
-						if !strings.EqualFold(argument.cell.declaredUDTType, udtType) || argument.cell.declaredUDTIdentity != expectedIdentity {
+						identityMatches := argument.cell.declaredUDTIdentity == expectedIdentity
+						identitylessHostMatches := argument.cell.allowIdentitylessUDT && argument.cell.declaredUDTIdentity == "" && c.acceptsIdentitylessHostUDT(udtType, expectedIdentity)
+						if !strings.EqualFold(argument.cell.declaredUDTType, udtType) || (!identityMatches && !identitylessHostMatches) {
 							return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires UDT %s (%s), got %s (%s)", ErrUDTTypeMismatch, parameter.Name, udtType, expectedIdentity, argument.cell.declaredUDTType, argument.cell.declaredUDTIdentity)
 						}
 					}
@@ -1674,7 +1678,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				return runtime.Variant{}, err
 			}
 			cell.declaredUDTType = udtType
-			cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
+			if identity, identityErr := value.UserDefinedTypeIdentity(); identityErr == nil && identity != "" {
+				cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
+			}
 		}
 	}
 	if procedure.Kind == ast.FunctionProcedure || procedure.Kind == ast.PropertyGetProcedure {
