@@ -144,9 +144,9 @@ func TestForEachIteratesHostObject(t *testing.T) {
 		t.Fatal(err)
 	}
 	total, _ := ctx.Variables.Get("total")
-	got, _ := total.Int64()
+	got, _ := total.Float64()
 	if got != 18 {
-		t.Fatalf("total = %d, want 18", got)
+		t.Fatalf("total = %v, want 18", got)
 	}
 	item, _ := ctx.Variables.Get("item")
 	last, _ := item.Int64()
@@ -168,9 +168,9 @@ func TestForEachHostObjectHonorsExitFor(t *testing.T) {
 		t.Fatal(err)
 	}
 	count, _ := ctx.Variables.Get("count")
-	got, _ := count.Int64()
+	got, _ := count.Float64()
 	if got != 1 {
-		t.Fatalf("count = %d, want 1", got)
+		t.Fatalf("count = %v, want 1", got)
 	}
 }
 
