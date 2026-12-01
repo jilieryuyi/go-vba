@@ -188,7 +188,7 @@ func (c *EvaluationContext) ImportReferencedUserType(resolved semantic.ResolvedT
 		c.userTypeIdentities = make(map[string]string)
 	}
 	c.userTypes[key] = declaration
-	c.userTypeIdentities[key] = projectID+"."+normalizeIdentifier(moduleName)+"."+key
+	c.userTypeIdentities[key] = projectID + "." + normalizeIdentifier(moduleName) + "." + key
 	return nil
 }
 
