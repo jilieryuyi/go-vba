@@ -2413,3 +2413,38 @@
 
 - `docs/DEVELOPMENT_PLAN.md` 任务复选框统计：268/427（62.8%）。本轮拆分跨项目调用验收项后，新增 4 个任务位并完成 3 项；该数字仅表示已登记开发任务交付率，不是 VBA/Office 兼容率。
 
+## 2026-12-02 — Project Reference 图冻结、协调器事务式重绑定与 Panic 恢复验收
+
+### 本轮实现范围
+
+- `ProjectExecutionCoordinator` 新增冻结状态；第一次进入过程帧时冻结引用图，调用结束后冻结状态仍保留，避免运行期间或后续调用之间改变项目图。
+- `RegisterProjectReference` 在执行开始后拒绝新增引用，返回 `ErrProjectReferencesFrozen`；重复 alias 仍优先返回重复注册诊断，不改变原有错误优先级。
+- `UseProjectExecutionCoordinator` 改为两阶段流程：先遍历并验证整个可达引用图，再统一替换 coordinator，避免验证到后代失败时留下部分上下文已重绑定的状态。
+- 允许在首次执行前为同一目标项目登记多个不同 alias；它们共用同一 coordinator。已有 A→B→A 循环引用集成测试继续覆盖环路与同名模块隔离。
+- 新增生命周期测试：首次调用后禁止 caller/target 新增引用；禁止把已执行上下文并入新 coordinator；引用图冻结后共享深度归零。
+- 新增已执行目标的合并拒绝测试，确认失败不会污染 caller 的引用注册表或 coordinator。
+- 新增跨项目 panic 注入测试：通过测试专用 builtin 回调触发真实 Go panic，检查 caller/target 两侧的 Variables、Options、模块帧、Static、错误处理状态、callDepth、executeDepth、callStack，以及 coordinator depth/error frames 均恢复。
+- 新增 coordinator 全图验证失败测试，确保事务式重绑定不产生部分更新。
+
+### 当前代码提交
+
+- `0170f0c12f1ed5b4f2cd4793dfdf6258c7828936`：协调器首次执行冻结引用图。
+- `98d3781cda7f64bbc98cf5525bc67c0f03a78e85`：引用注册拒绝执行后的修改。
+- `c7f53d8bfbe5f2a05c33dfbcba3c8be7209e7ab3`：新增冻结状态错误。
+- `2fa20c42856488186e92ac899336a67299c86378`：保留重复 alias 的错误优先级。
+- `fb114cbcfd7a888ec2c188039f761e3dddbe1683`：增加冻结与 panic unwind 测试。
+- `bcb95cd2de180936106ec1734579282afaf77006`：协调器重绑定改为事务式验证。
+- `3e220e62978fee2efb9f18b5b623341f8932fc17`：增加事务式重绑定回归。
+- `102512816c2228f37b4326a64ba31379819c8239`：格式修正后的最终测试提交。
+
+### CI
+
+- 前序提交 Run `46738812483` 已通过 gofmt、`go test ./...`、`go vet ./...`，覆盖引用图冻结与 panic unwind 的主要测试。
+- 最终合并代码/测试提交 Run `46739192285` 正在执行；待确认最终状态后再将本轮计划任务全部标记完成。
+- 期间两次中间 Run 失败原因分别是测试文件末尾多余空行（gofmt）和修复前的重复 alias 错误优先级；均已针对日志修正。不得将中间失败 Run 作为最终验收证据。
+
+### 兼容性边界
+
+- 引用图冻结和 coordinator 生命周期是 GoVBA 内部运行时一致性约束，尚未做 Windows Office VBA 差分验证。
+- panic 注入验证的是 Go 层异常退出后的状态恢复，不代表 VBA Runtime Error、On Error、COM 异常或宿主回调 panic 的所有边界均已完全兼容。
+
