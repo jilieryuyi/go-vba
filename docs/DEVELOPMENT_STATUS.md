@@ -2276,3 +2276,14 @@
 - CI Run `46661389067`（Go 1.23）已通过：gofmt、`go test ./...`、`go vet ./...`。
 - **未完成边界：** 该接口尚未自动接入 ProjectReferenceResolver；嵌套外部 UDT 依赖递归导入、限定类型引用绑定、跨项目过程调用的 ByVal/ByRef/Function 返回值仍未完成。P3-19 第二、三项继续保持未勾选。
 - **当前进度：** 252/404（62.4%）。按 DEVELOPMENT_PLAN.md 显式复选框计算；本轮没有提前增加完成项。
+
+
+### 2026-12-01 — P3-19 Resolver 驱动的外部 UDT 导入
+
+- Interpreter 新增 `ImportReferencedUserTypeFromResolver`，直接接入 `ProjectReferenceResolver.ResolveQualifiedType`，让调用方使用引用别名、模块名、类型名即可导入外部 Public UDT。
+- 新增端到端测试：导入的外部 UDT 可用于消费项目模块变量声明和默认值初始化；运行时 Variant 的身份仍指向来源项目 GUID、原始声明模块和 UDT 名称。
+- 错误路径测试覆盖未知别名、未知模块、未知类型、Private UDT 和 nil resolver，且使用 `errors.Is` 验证语义错误类别不被包装丢失。
+- 提交：实现 `169ee9eab969f55c6f27f8618245ac7fceb3a8f4`；测试 `25256a2cc1eab89c36a42ac79e180510a3db9ab9`。
+- CI Run `46663099932`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 尚未完成：嵌套外部 UDT 字段依赖递归导入、跨项目 ByVal/ByRef/Function 返回和跨项目过程执行上下文。P3-19 第二、三项仍未勾选。
+- 当前进度仍为 252/404（62.4%），按计划复选框计算。
