@@ -562,3 +562,12 @@
 3. 为 ByVal Variant 嵌套数组补充副本隔离测试，同时验证嵌套对象引用身份保留。
 4. 如发现错误绑定状态残留，扩展快照到 module/class Static-local、Options、pendingCallSite 与 coordinator frame 序列。
 5. 完成后更新计划复选框统计；Office 参考环境差分测试继续单独跟踪。
+
+
+## 2026-12-02 — 跨项目数组类型矩阵完成
+
+- 本轮继续在 `main` 上推进 P3-19 数组参数链路，新增 `TestSourceLevelCrossProjectStringArrayByRefTypeAndBoundsMatrix`。
+- 测试覆盖 String() 数组 ByRef 正向传递与写回、负下界/非零上界、Long() → Long() 正向、Long() → String() 错配拒绝，以及 ByVal String() 形参拒绝。
+- 中间 CI Run `46770810007` 因新增测试前的多余空行导致 gofmt 失败；已按日志修复。最终代码提交 `8e6a9c69ae874250217982aabc1f2debee937277` 对应 Run `46770898967`：Check formatting、`go test ./...`、`go vet ./...` 全部 success。
+- P3-19 跨项目数组类型矩阵任务已完成；当前计划复选框统计 **278/436（63.8%）**。
+- 后续优先推进：跨项目数组边界错误路径与 UDT identity 错配矩阵；再进入更广的 VBA 参数/数组语义与 Office 差分验证。Go CI 通过不等于 Microsoft Office VBA 兼容性通过。
