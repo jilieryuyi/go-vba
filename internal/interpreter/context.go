@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -1554,6 +1555,10 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executePrintFile(node)
 	case *ast.LineInputFileStatement:
 		return c.executeLineInputFile(node)
+	case *ast.WriteFileStatement:
+		return c.executeWriteFile(node)
+	case *ast.InputFileStatement:
+		return c.executeInputFile(node)
 	case *ast.OnErrorStatement:
 		switch node.Mode {
 		case ast.OnErrorResumeNext:
@@ -1606,6 +1611,141 @@ func (c *EvaluationContext) evaluateFileNumber(expression ast.Expression) (int, 
 		return 0, fmt.Errorf("file number %d is outside the supported range 1..511", number)
 	}
 	return int(number), nil
+}
+
+
+func (c *EvaluationContext) executeWriteFile(statement *ast.WriteFileStatement) error {
+	if statement == nil || statement.FileNumber == nil || len(statement.Values) == 0 {
+		return ErrUnsupportedStatement
+	}
+	number, err := c.evaluateFileNumber(statement.FileNumber)
+	if err != nil {
+		return err
+	}
+	fields := make([]string, 0, len(statement.Values))
+	for _, expression := range statement.Values {
+		value, err := c.Evaluate(expression)
+		if err != nil {
+			return err
+		}
+		field, err := encodeWriteField(value)
+		if err != nil {
+			return err
+		}
+		fields = append(fields, field)
+	}
+	return c.WriteLineFileNumber(number, strings.Join(fields, ",") , true)
+}
+
+func encodeWriteField(value runtime.Variant) (string, error) {
+	switch value.Kind() {
+	case runtime.EmptyKind:
+		return "", nil
+	case runtime.NullKind:
+		return "#NULL#", nil
+	case runtime.BooleanKind:
+		b, _ := value.Bool()
+		if b { return "#TRUE#", nil }
+		return "#FALSE#", nil
+	case runtime.StringKind:
+		s, _ := value.Text()
+		return "\"" + strings.ReplaceAll(s, "\"", "\"\"") + "\"", nil
+	case runtime.DateKind:
+		d, _ := value.Time()
+		return "#" + d.Format("2006-01-02 15:04:05") + "#", nil
+	case runtime.ObjectKind, runtime.ArrayKind, runtime.NothingKind, runtime.MissingKind, runtime.ErrorKind:
+		return "", fmt.Errorf("Write #: unsupported Variant subtype %s", value.Kind())
+	default:
+		return runtime.CStr(value).StringValue()
+	}
+}
+
+func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) error {
+	if statement == nil || statement.FileNumber == nil || len(statement.Targets) == 0 {
+		return ErrUnsupportedStatement
+	}
+	number, err := c.evaluateFileNumber(statement.FileNumber)
+	if err != nil { return err }
+	line, err := c.ReadLineFileNumber(number)
+	if err != nil { return err }
+	fields, err := decodeWriteRecord(line)
+	if err != nil { return err }
+	if len(fields) < len(statement.Targets) {
+		return fmt.Errorf("Input #: record has %d fields, need %d", len(fields), len(statement.Targets))
+	}
+	for i, target := range statement.Targets {
+		value := fields[i]
+		expression, err := variantLiteralExpression(value, target.GetSpan())
+		if err != nil { return err }
+		assignment := &ast.AssignmentStatement{NodeBase: ast.NodeBase{Span: target.GetSpan()}, Target: target, Value: expression, Kind: ast.LetAssignment}
+		if err := c.ExecuteStatement(assignment); err != nil { return err }
+	}
+	return nil
+}
+
+func decodeWriteRecord(line string) ([]runtime.Variant, error) {
+	fields := make([]runtime.Variant, 0, 4)
+	for i := 0; ; {
+		var field runtime.Variant
+		if i < len(line) && line[i] == '"' {
+			i++
+			var b strings.Builder
+			closed := false
+			for i < len(line) {
+				if line[i] == '"' {
+					if i+1 < len(line) && line[i+1] == '"' { b.WriteByte('"'); i += 2; continue }
+					i++; closed = true; break
+				}
+				b.WriteByte(line[i]); i++
+			}
+			if !closed { return nil, fmt.Errorf("Input #: unterminated quoted string") }
+			field = runtime.String(b.String())
+		} else {
+			start := i
+			for i < len(line) && line[i] != ',' { i++ }
+			raw := strings.TrimSpace(line[start:i])
+			switch strings.ToUpper(raw) {
+			case "": field = runtime.Empty()
+			case "#NULL#": field = runtime.Null()
+			case "#TRUE#": field = runtime.Boolean(true)
+			case "#FALSE#": field = runtime.Boolean(false)
+			default:
+				if n, err := strconv.ParseInt(raw, 10, 64); err == nil {
+					if n >= -2147483648 && n <= 2147483647 { field = runtime.Long(int32(n)) } else { field = runtime.LongLong(n) }
+				} else if n, err := strconv.ParseFloat(raw, 64); err == nil {
+					field = runtime.Double(n)
+				} else { return nil, fmt.Errorf("Input #: invalid field %q", raw) }
+			}
+		}
+		fields = append(fields, field)
+		if i >= len(line) { break }
+		if line[i] != ',' { return nil, fmt.Errorf("Input #: expected comma at byte %d", i) }
+		i++
+		if i == len(line) { fields = append(fields, runtime.Empty()); break }
+	}
+	return fields, nil
+}
+
+func variantLiteralExpression(value runtime.Variant, span source.Span) (ast.Expression, error) {
+	kind, lexeme := token.Illegal, ""
+	switch value.Kind() {
+	case runtime.EmptyKind: kind, lexeme = token.Keyword, "Empty"
+	case runtime.NullKind: kind, lexeme = token.Keyword, "Null"
+	case runtime.BooleanKind:
+		b, _ := value.Bool(); kind = token.Keyword
+		if b { lexeme = "True" } else { lexeme = "False" }
+	case runtime.StringKind:
+		s, _ := value.Text(); kind = token.StringLiteral; lexeme = "\"" + strings.ReplaceAll(s, "\"", "\"\"") + "\""
+	case runtime.IntegerKind, runtime.LongKind, runtime.LongLongKind, runtime.LongPtrKind, runtime.CurrencyKind:
+		n, _ := value.Int64(); kind, lexeme = token.IntegerLiteral, strconv.FormatInt(n, 10)
+	case runtime.ByteKind:
+		n, _ := value.Uint64(); kind, lexeme = token.IntegerLiteral, strconv.FormatUint(n, 10)
+	case runtime.SingleKind, runtime.DoubleKind:
+		n, _ := value.Float64(); kind, lexeme = token.FloatingLiteral, strconv.FormatFloat(n, 'g', -1, 64)
+	default:
+		return nil, fmt.Errorf("Input #: cannot assign Variant subtype %s", value.Kind())
+	}
+	return &ast.LiteralExpression{Token: token.Token{Kind: kind, Lexeme: lexeme, Span: span}}, nil
 }
 
 func (c *EvaluationContext) executeLineInputFile(statement *ast.LineInputFileStatement) error {
