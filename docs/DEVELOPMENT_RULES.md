@@ -126,3 +126,11 @@
 - 仅当当前已注册类型中该名称对应唯一声明，且调用入口明确属于 Host 兼容路径时，才允许按名称兼容；若多个模块声明了同名 Private Type，空身份值必须拒绝推断。
 - 由 VBA 源码声明的强类型变量、模块变量、ByRef 标量实参和 Function 返回存储必须保留并校验声明身份；Host 兼容不能覆盖这些源码声明约束。
 - 复合值 Clone、数组元素默认值、嵌套 UDT 字段和 ByVal 副本均不得丢失已有身份。
+
+
+### 跨 VBA Project 的类型身份
+
+- 运行时 UDT identity 必须包含 Project、声明模块和类型三个维度；不能仅用 Project 显示名称，除非已明确保证同名项目不会同时加载。
+- Project GUID 可用时优先使用 GUID；无 GUID 时项目名只是确定性回退。加载器若允许同名项目并存，必须提供 GUID 或其他稳定唯一 ID。
+- `EvaluationContext.SetProjectIdentity` 必须在任何模块注册之前调用，注册模块后项目身份不可更改，避免已有 Variant/Environment 类型约束被重键。
+- ProjectReferenceResolver 的跨项目类型解析必须保留目标项目的 ProjectIdentity 和原始声明模块，不得把导入符号重新归属到消费项目。
