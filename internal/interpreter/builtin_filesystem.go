@@ -31,6 +31,7 @@ type FileSystem interface {
 func (c *EvaluationContext) SetFileSystem(filesystem FileSystem) {
 	if c != nil {
 		c.fileSystem = filesystem
+		c.dirCursor = nil
 	}
 }
 
