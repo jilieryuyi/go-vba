@@ -133,3 +133,18 @@ func TestSeekStatementExecutesAgainstRandomFile(t *testing.T) {
 		t.Fatalf("current record = %d, %v; want 2", got, err)
 	}
 }
+
+func TestRandomRecordOffsetRejectsOverflow(t *testing.T) {
+	if _, err := randomRecordOffset(1, 4); err != nil {
+		t.Fatalf("first record offset: %v", err)
+	}
+	if _, err := randomRecordOffset(2, 4); err != nil {
+		t.Fatalf("second record offset: %v", err)
+	}
+	if _, err := randomRecordOffset(1<<62, 4); err == nil {
+		t.Fatal("expected int64 offset overflow to be rejected")
+	}
+	if _, err := randomRecordOffset(0, 4); err == nil {
+		t.Fatal("expected zero record number to be rejected")
+	}
+}
