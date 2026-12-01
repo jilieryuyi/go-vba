@@ -2477,3 +2477,11 @@
 - DEVELOPMENT_PLAN 新增 4 项数组参数验收任务，当前 274/436（62.8%）。完成数未提前增加；该比例只表示计划任务交付率。
 - Office VBA 差分测试仍未执行。当前 Go 回归只验证 GoVBA 内部行为，不构成 Microsoft Office 兼容性证据。
 
+### 2026-12-02 — 动态数组 ByRef 转发与错误绑定隔离补充
+
+- 新增 TestSourceLevelCrossProjectDynamicArrayByRefForwardsAcrossProcedureFrames：动态数组经 ReDim 分配非零下界后，跨项目进入 Forward，再在目标项目内转发到 Mutate，数组修改正确写回原调用方存储。
+- 新增 TestSourceLevelCrossProjectArrayTypeMismatchDoesNotEnterCallee：String 数组传入 Long 数组 ByRef 参数时，在目标过程体执行前拒绝；目标入口计数保持 0，调用方数组内容不变。
+- 最新代码提交 63c205ebfa5f00172e455c92545d527e88fd6951；Go 1.23 CI Run 46742954234 已通过 Check formatting、go test ./...、go vet ./...。
+- 固定数组整体 ByRef、数组元素 ByRef、额外括号数组拒绝的基础测试提交 67a3fc378df2bb736545b68b93dd6b5c30df3df0，CI Run 46742724993 同样三项全部通过。
+- 当前登记任务统计仍为 274/436（62.8%）。四个跨项目数组参数任务仍未整体完成，因为多维数组、Variant/UDT 元素 identity、完整边界矩阵和 Office 差分尚未验收。
+
