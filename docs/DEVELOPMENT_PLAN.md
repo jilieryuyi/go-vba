@@ -626,3 +626,10 @@
 - [x] 数组元素声明类型在 ByRef 绑定时参与类型检查。
 - [x] UDT 固定数组字段的多维边界初始化、索引读取和写入。
 - [ ] 动态数组字段、字段数组 ReDim/Preserve/Erase、对象数组 ByRef、完整 ByRef 类型兼容矩阵和 Office 行为差分测试。
+
+
+### P3-08 增量 — UDT ByVal 参数复制边界
+
+- [x] 验证 UDT ByVal 参数对标量字段和固定数组字段执行深拷贝隔离。
+- [ ] 覆盖嵌套 UDT 字段、对象引用字段、UDT Function 返回值和跨过程返回复制。
+- [ ] 与 Microsoft VBA 在 ByVal/ByRef UDT 参数、数组和对象字段语义上进行差分验证。
