@@ -98,7 +98,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"Join":        builtinJoin,
 		"StrReverse":  builtinStrReverse,
 		"Abs":         builtinMathUnary("Abs", math.Abs),
-		"Sgn":          builtinSgn,
+		"Sgn":         builtinSgn,
 		"Int":         builtinMathUnary("Int", math.Floor),
 		"Fix":         builtinMathUnary("Fix", math.Trunc),
 		"Round":       builtinRound,
