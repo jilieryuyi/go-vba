@@ -108,7 +108,7 @@ func (v *classInterfaceView) ReadMember(name string) (runtime.Variant, error) {
 }
 
 func (v *classInterfaceView) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
-	_, actual, err := v.contractMember(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
+	required, actual, err := v.contractMember(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
 	if err != nil {
 		return runtime.Variant{}, err
 	}
