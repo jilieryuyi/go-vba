@@ -791,8 +791,11 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 		}
 		if variableValue, variableErr := c.Variables.Get(identifier.Name); variableErr == nil && variableValue.Kind() == runtime.ObjectKind {
 			if object, objectErr := variableValue.Object(); objectErr == nil {
-				if instance, ok := object.(*classInstance); ok {
-					return instance.invokeDefault(call, c)
+				switch receiver := object.(type) {
+				case *classInterfaceView:
+					return receiver.invokeDefault(call, c)
+				case *classInstance:
+					return receiver.invokeDefault(call, c)
 				}
 			}
 		}
@@ -1344,11 +1347,17 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 				if objectErr != nil {
 					return fmt.Errorf("%w: %s is not a default-member object", ErrUnsupportedMember, identifier.Name)
 				}
-				instance, isClass := object.(*classInstance)
-				if !isClass || instance.class.defaultMember == "" {
+				switch receiver := object.(type) {
+				case *classInterfaceView:
+					return receiver.assignDefaultProperty(target.Arguments, value, node.Kind, c)
+				case *classInstance:
+					if receiver.class.defaultMember == "" {
+						return fmt.Errorf("%w: %s has no default indexed member", ErrUnsupportedMember, identifier.Name)
+					}
+					return receiver.assignPropertyWithArguments(receiver.class.defaultMember, target.Arguments, value, node.Kind, c)
+				default:
 					return fmt.Errorf("%w: %s has no default indexed member", ErrUnsupportedMember, identifier.Name)
 				}
-				return instance.assignPropertyWithArguments(instance.class.defaultMember, target.Arguments, value, node.Kind, c)
 			}
 			if member == nil || member.Receiver == nil {
 				return fmt.Errorf("%w: indexed assignment target %T", ErrInvalidAssignment, target.Callee)
