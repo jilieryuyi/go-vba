@@ -1,0 +1,141 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func udtType(name string) *ast.TypeReference {
+	return &ast.TypeReference{Name: name}
+}
+
+func udtField(name, typeName string) *ast.VariableDeclarator {
+	return &ast.VariableDeclarator{Name: name, Type: udtType(typeName)}
+}
+
+func TestRegisterModuleInitializesDeclaredUDTVariables(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTModule",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Point", Fields: []*ast.VariableDeclarator{
+				udtField("X", "Long"), udtField("Y", "Double"), udtField("Label", "String"),
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "origin", Type: udtType("Point")},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	value, err := ctx.modules["udtmodule"].variables.Get("origin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value.Kind() != runtime.UserDefinedKind {
+		t.Fatalf("origin kind = %s, want UserDefined", value.Kind())
+	}
+	if name, err := value.UserDefinedTypeName(); err != nil || name != "Point" {
+		t.Fatalf("UDT type = %q, %v; want Point", name, err)
+	}
+	for field, want := range map[string]runtime.Kind{
+		"X": runtime.LongKind, "Y": runtime.DoubleKind, "Label": runtime.StringKind,
+	} {
+		got, err := value.Field(field)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Kind() != want {
+			t.Errorf("origin.%s kind = %s, want %s", field, got.Kind(), want)
+		}
+	}
+	if err := ctx.ExecuteModule("UDTModule", parseStatementsForContext("origin.X = 42: origin.Label = \"zero\"")); err != nil {
+		t.Fatalf("execute UDT field writes: %v", err)
+	}
+	value, _ = ctx.modules["udtmodule"].variables.Get("origin")
+	x, _ := value.Field("x")
+	if n, _ := x.Int64(); n != 42 {
+		t.Fatalf("origin.X = %d, want 42", n)
+	}
+}
+
+func TestRegisterModuleInitializesNestedUDTDefaults(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "NestedUDT",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Address", Fields: []*ast.VariableDeclarator{udtField("Zip", "Long")}},
+			&ast.UserTypeDeclaration{Name: "Person", Fields: []*ast.VariableDeclarator{
+				udtField("Name", "String"), udtField("Home", "Address"),
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "person", Type: udtType("Person")}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register nested UDT module: %v", err)
+	}
+	person, err := ctx.modules["nestedudt"].variables.Get("person")
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, err := person.Field("Home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name, _ := home.UserDefinedTypeName(); name != "Address" {
+		t.Fatalf("Home type = %q, want Address", name)
+	}
+	zip, _ := home.Field("Zip")
+	if n, _ := zip.Int64(); n != 0 {
+		t.Fatalf("Home.Zip = %d, want zero default", n)
+	}
+}
+
+func TestRegisterModuleRejectsInvalidUDTAndRollsBackRegistry(t *testing.T) {
+	tests := []struct {
+		name  string
+		field *ast.VariableDeclarator
+	}{
+		{name: "unknown field type", field: udtField("Value", "MissingType")},
+		{name: "recursive value type", field: udtField("Next", "Node")},
+		{name: "array field", field: &ast.VariableDeclarator{Name: "Items", Type: udtType("Long"), IsArray: true}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{Name: "InvalidUDT", Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Name: "Node", Fields: []*ast.VariableDeclarator{test.field}},
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "value", Type: udtType("Node")}}},
+			}}
+			if err := ctx.RegisterModule(module); err == nil {
+				t.Fatal("expected invalid UDT registration to fail")
+			}
+			if _, exists := ctx.userTypes["node"]; exists {
+				t.Fatal("failed module registration leaked UDT into registry")
+			}
+			if _, exists := ctx.modules["invalidudt"]; exists {
+				t.Fatal("failed module registration leaked module")
+			}
+		})
+	}
+}
+
+func TestRegisterModuleRejectsDuplicateUDTName(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	first := &ast.Module{Name: "First", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("ID", "Long")}},
+	}}
+	if err := ctx.RegisterModule(first); err != nil {
+		t.Fatal(err)
+	}
+	second := &ast.Module{Name: "Second", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "record", Fields: []*ast.VariableDeclarator{udtField("Name", "String")}},
+	}}
+	if err := ctx.RegisterModule(second); err == nil {
+		t.Fatal("expected case-insensitive duplicate UDT name to fail")
+	}
+}
