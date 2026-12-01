@@ -91,7 +91,6 @@ func TestVBAUDTLayoutRejectsMissingValuesAndShortRecords(t *testing.T) {
 	}
 }
 
-
 func TestVBAUDTLayoutFixedStringASCIIWithPadding(t *testing.T) {
 	layout, err := NewVBAUDTLayout("Person", []VBAUDTFieldLayout{
 		{Name: "Name", Kind: runtime.StringKind, Offset: 0, Size: 8, Encoding: "ASCII"},
