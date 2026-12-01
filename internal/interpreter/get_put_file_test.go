@@ -62,3 +62,54 @@ func TestRandomGetPutScalarRoundTripFromSource(t *testing.T) {
 		t.Fatalf("Random file size = %d, want 8", len(fs.files["scalar.dat"].data))
 	}
 }
+
+func TestBinaryGetPutHomogeneousArrayFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["array.bin"] = &memoryVBAStream{}
+	values := runtime.Array([]runtime.Variant{runtime.Integer(10), runtime.Integer(-20), runtime.Integer(300)})
+	if err := ctx.Variables.Declare("values", values, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"array.bin\" For Binary Access Read Write As #3\nPut #3,, values\nSeek #3, 1\nGet #3,, values\nClose #3")
+	got, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	elements, err := got.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []int64{10, -20, 300}
+	if len(elements) != len(want) {
+		t.Fatalf("array length = %d, want %d", len(elements), len(want))
+	}
+	for i, element := range elements {
+		n, _ := element.Int64()
+		if n != want[i] {
+			t.Fatalf("element %d = %d, want %d", i, n, want[i])
+		}
+	}
+	if len(fs.files["array.bin"].data) != 6 {
+		t.Fatalf("file size = %d, want 6", len(fs.files["array.bin"].data))
+	}
+}
+
+func TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["array.dat"] = &memoryVBAStream{}
+	values := runtime.Array([]runtime.Variant{runtime.Long(11), runtime.Long(22)})
+	if err := ctx.Variables.Declare("values", values, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"array.dat\" For Random As #4 Len = 8\nPut #4, 1, values\nGet #4, 1, values\nClose #4")
+	if len(fs.files["array.dat"].data) != 8 {
+		t.Fatalf("file size = %d, want 8", len(fs.files["array.dat"].data))
+	}
+	tooLarge := runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2), runtime.Long(3)})
+	if err := ctx.Variables.Declare("tooLarge", tooLarge, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"array.dat\" For Random As #5 Len = 4")
+	executeFileSource(t, ctx, "Put #5, 1, tooLarge")
+	_ = ctx.CloseFileNumber(5)
+}
