@@ -285,22 +285,35 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		return nil, err
 	}
 	var declaredType *ast.TypeReference
-	declaredArray := false
+	declaredArray, declaredFixed := false, false
 	if typeName, typeErr := current.UserDefinedTypeName(); typeErr == nil {
 		if declaration := c.userTypes[normalizeIdentifier(typeName)]; declaration != nil {
 			for _, field := range declaration.Fields {
 				if field != nil && strings.EqualFold(field.Name, name) {
 					declaredType = field.Type
 					declaredArray = field.IsArray
+					declaredFixed = field.IsArray && len(field.Dimensions) > 0
 					break
 				}
 			}
 		}
 	}
 	declaredUDTType := c.declaredUDTType(declaredType)
+	var arrayElementDefault runtime.Variant
+	if declaredArray {
+		fieldValue, fieldErr := current.Field(name)
+		if fieldErr != nil {
+			return nil, fieldErr
+		}
+		arrayElementDefault, err = fieldValue.ArrayElementDefault()
+		if err != nil {
+			return nil, fmt.Errorf("UDT array field %s element type: %w", name, err)
+		}
+	}
 	return &variable{
-		name:            name,
-		declaredUDTType: declaredUDTType,
+		name: name, declaredUDTType: declaredUDTType,
+		arrayDeclared: declaredArray, arrayFixed: declaredFixed,
+		arrayElementDefault: arrayElementDefault,
 		readValue: func() (runtime.Variant, error) {
 			value, err := parent.currentValue()
 			if err != nil {
