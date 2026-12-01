@@ -223,7 +223,7 @@ func TestCROnlyNewlines(t *testing.T) {
 }
 
 func TestFileNumberHashIsNotDateLiteral(t *testing.T) {
-	tokens, diagnostics := New("Open \"data.txt\" For Input As #1\nClose #1").Scan()
+	tokens, diagnostics := New("Open \"data.txt\" For Input As #1\nClose #1\nGet #1, value\nPut #1, value\nSeek #1, 3").Scan()
 	if len(diagnostics) != 0 {
 		t.Fatalf("unexpected diagnostics: %+v", diagnostics)
 	}
@@ -236,8 +236,8 @@ func TestFileNumberHashIsNotDateLiteral(t *testing.T) {
 			t.Fatalf("file number marker was misclassified as date: %+v", tok)
 		}
 	}
-	if hashes != 2 {
-		t.Fatalf("got %d hash tokens, want 2: %+v", hashes, tokens)
+	if hashes != 5 {
+		t.Fatalf("got %d hash tokens, want 5: %+v", hashes, tokens)
 	}
 }
 
