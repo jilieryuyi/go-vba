@@ -43,7 +43,7 @@
 
 ### P1 — 源码模型、词法分析与语法分析
 - [x] P1-01 定义源码位置、诊断、Token 类型
-- [ ] P1-02 实现 Lexer：标识符、关键字、字面量、运算符、注释和换行
+- [ ] P1-02 实现 Lexer：标识符、关键字、字面量、运算符、注释和换行（新增独立 Hash token，区分文件号标记与同一物理行内闭合的日期字面量；完整词法兼容仍待完成）
 - [ ] P1-03 处理 VBA 续行、行号、语句分隔符和编译指令的词法边界（已有初步实现，边界测试与语义验证进行中）
 - [ ] P1-04 定义 AST 与节点位置信息（基础节点模型已提交，完整性与 CI 验收中）
 - [ ] P1-05 实现表达式解析与运算符优先级（Pratt Parser 初始子集已提交；完整覆盖与兼容性验证仍在进行）
@@ -417,3 +417,11 @@
 - [x] P6-10 — 提供 UTF-8 文本记录写入原语 `WriteLineFileNumber`，支持可选 CRLF 行终止符，复用文件号与读写权限校验。
 - [ ] P6-10 后续 — 将 Open/Close/Print #/Write #/Input #/Line Input #/Get/Put 接入 VBA 语法、AST、执行器；补齐 Random record length、Lock/Shared、For Binary/Random、编码和错误号映射。
 - [ ] 与 Office VBA 做文件 I/O 差分验证；当前阶段仅交付 host-backed stream primitives，不声称已完成 VBA 文件语句语法兼容。
+
+
+### P1-02 文件号标记词法增量（2026-12-01）
+
+- 新增 `token.Hash`，供后续 `Open ... As #n`、`Close #n` 等文件语句使用。
+- 以同一物理行内是否存在闭合 `#` 作为日期字面量的词法判别条件；编译指令仍先于普通 Hash/Date 处理。
+- 回归用例覆盖 `Open ... As #1`、`Close #1` 与 `#1/2/2020#`。
+- 验收边界：尚未实现文件语句 AST、Parser 与 Executor；日期字面量与 VBA 类型后缀的完整歧义规则仍需继续完善。
