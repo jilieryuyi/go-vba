@@ -571,6 +571,41 @@ func (c *EvaluationContext) userTypeIdentity(typeName string) string {
 	return found
 }
 
+func (c *EvaluationContext) acceptsIdentitylessHostUDT(typeName, expectedIdentity string) bool {
+	if c == nil || expectedIdentity == "" {
+		return false
+	}
+	identities := make(map[string]struct{})
+	for _, module := range c.modules {
+		if identity := module.udtIdentities[normalizeIdentifier(typeName)]; identity != "" {
+			identities[identity] = struct{}{}
+		}
+	}
+	if len(identities) == 0 {
+		identities[expectedIdentity] = struct{}{}
+	}
+	if len(identities) != 1 {
+		return false
+	}
+	_, ok := identities[expectedIdentity]
+	return ok
+}
+
+func (c *EvaluationContext) matchesUDTValueIdentity(value runtime.Variant, typeName, expectedIdentity string) bool {
+	actualName, err := value.UserDefinedTypeName()
+	if err != nil || !strings.EqualFold(actualName, typeName) {
+		return false
+	}
+	actualIdentity, err := value.UserDefinedTypeIdentity()
+	if err != nil {
+		return false
+	}
+	if actualIdentity == "" {
+		return c.acceptsIdentitylessHostUDT(typeName, expectedIdentity)
+	}
+	return actualIdentity == expectedIdentity
+}
+
 func (c *EvaluationContext) declaredUDTType(reference *ast.TypeReference) string {
 	if c == nil || reference == nil || reference.IsVariant || reference.IsObject {
 		return ""
