@@ -16,7 +16,7 @@
 | VBA Runtime / Variant | 已有 tagged Variant、特殊值、Decimal/OA Date 子集、转换/算术/比较/逻辑分派；完整 Null/隐式转换/区域设置语义仍待实现 |
 | Host Adapter | 已有不透明对象成员读写/调用、索引属性写入及 EventSource 能力接口；Office 专用适配器、枚举器、capability 授权策略尚待实现 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
-| CI | 最近一次明确记录的完整验证：run `46416092430`（提交 `2963b5a`）gofmt、`go test ./...`、`go vet ./...` 全部通过。本轮 Resume 语义代码提交 `cdb2930dca52839eff13be14dc69cf2baf2e3a54` 已由 GitHub Actions run `46433878720` 完成 gofmt、`go test ./...`、`go vet ./...`，全部通过；后续仅文档记录提交 |
+| CI | 本轮 As New 实现提交 `e25b2bcac511919d51ec9295c14a6c4ea7212d6c` 对应 GitHub Actions run `46546261207`（Go 1.23）已通过 gofmt、`go test ./...`、`go vet ./...`；后续文档提交另行触发 CI |
 
 **重要说明：** 当前仓库已形成可运行的分层解释执行链，覆盖受支持子集中的表达式、过程调用、变量/数组、主要控制流、错误处理、类实例、属性、默认成员和事件；但 VBA 语法、类型转换、对象模型、错误编号、标准库及 Office/COM 互操作仍有大量缺口。不得将当前实现描述为完整 VBA 执行器或完整 Office 兼容。
 
