@@ -1752,8 +1752,10 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	if len(arguments) != len(procedure.Parameters) {
 		return runtime.Variant{}, fmt.Errorf("%w: %w: %s expects %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(procedure.Parameters), len(arguments))
 	}
-	staticEnvironment := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
-	frame := NewChildEnvironment(staticEnvironment)
+	// Bind and validate every argument before creating persistent procedure
+	// state. A rejected call must not allocate a Static-local environment or
+	// otherwise mutate the callee merely because binding was attempted.
+	frame := NewChildEnvironment(parentEnvironment)
 	for i, parameter := range procedure.Parameters {
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
@@ -1964,6 +1966,8 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			}
 		}
 	}
+	staticEnvironment := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
+	frame.parent = staticEnvironment
 	if procedure.Kind == ast.FunctionProcedure || procedure.Kind == ast.PropertyGetProcedure {
 		initial, kind, typed, err := c.variableDefault(procedure.ReturnType)
 		if err != nil {
