@@ -278,7 +278,7 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
 				"double", "integer", "long", "longlong", "longptr", "single", "string":
 				continue
 			}
-			dependency, dependencyProject, resolveErr := resolveReferencedUDTFieldType(sourceProject, fieldType)
+			dependency, dependencyProject, resolveErr := resolveReferencedUDTFieldType(sourceProject, resolved.ModuleName, fieldType)
 			if resolveErr != nil {
 				return fmt.Errorf("field %s.%s in project %s (reference path %s): %w",
 					declaration.Name, field.Name, sourceProject.Name, strings.Join(referencePath, " -> "), resolveErr)
@@ -307,7 +307,7 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
 // resolveReferencedUDTFieldType resolves a UDT field from the project that
 // declared its containing UDT. Same-project exports are considered first;
 // otherwise the declaring project's own direct Project References are used.
-func resolveReferencedUDTFieldType(source *project.Project, name string) (semantic.ResolvedType, *project.Project, error) {
+func resolveReferencedUDTFieldType(source *project.Project, sourceModule, name string) (semantic.ResolvedType, *project.Project, error) {
 	if source == nil {
 		return semantic.ResolvedType{}, nil, fmt.Errorf("referenced UDT source project is nil")
 	}
@@ -321,6 +321,17 @@ func resolveReferencedUDTFieldType(source *project.Project, name string) (semant
 	}
 	if resolved, resolveErr := view.ResolveType(name); resolveErr == nil {
 		return resolved, source, nil
+	}
+	// A non-exported declaration in the declaring module shadows an imported
+	// name. Do not accidentally bind a Private local UDT to a same-named UDT
+	// from one of the project's references.
+	if local, localErr := scopes.ResolveTypeReference(sourceModule, &ast.TypeReference{Name: name}); localErr == nil {
+		if local.Kind == semantic.UserDefinedType {
+			return semantic.ResolvedType{}, nil, fmt.Errorf("field type %s resolves to a non-exported local UDT in %s", name, sourceModule)
+		}
+		return semantic.ResolvedType{}, nil, fmt.Errorf("field type %s resolves to non-UDT local type %s", name, local.Name)
+	} else if !errors.Is(localErr, semantic.ErrUnknownType) {
+		return semantic.ResolvedType{}, nil, localErr
 	}
 	resolver, err := semantic.BuildProjectReferenceResolver(source)
 	if err != nil {
