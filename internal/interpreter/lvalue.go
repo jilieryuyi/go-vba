@@ -156,13 +156,15 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 	}
 	declaredUDTType := ""
 	declaredUDTIdentity := ""
+	allowIdentitylessUDT := false
 	if elementDefault.Kind() == runtime.UserDefinedKind {
 		declaredUDTType, _ = elementDefault.UserDefinedTypeName()
 		declaredUDTIdentity, _ = elementDefault.UserDefinedTypeIdentity()
+		allowIdentitylessUDT = declaredUDTIdentity == "" && c.acceptsIdentitylessHostUDT(declaredUDTType, c.userTypeIdentity(declaredUDTType))
 	}
 	return &variable{
 		name: name, declaredKind: declaredKind, hasDeclaredKind: hasDeclaredKind,
-		declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity,
+		declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity, allowIdentitylessUDT: allowIdentitylessUDT,
 		readValue: func() (runtime.Variant, error) {
 			array, err := base.currentValue()
 			if err != nil {
@@ -302,13 +304,18 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 	}
 	declaredUDTType := c.declaredUDTType(declaredType)
 	declaredUDTIdentity := ""
+	allowIdentitylessUDT := false
 	if declaredUDTType != "" {
 		fieldValue, fieldErr := current.Field(name)
 		if fieldErr != nil {
 			return nil, fieldErr
 		}
-		if identity, identityErr := fieldValue.UserDefinedTypeIdentity(); identityErr == nil && identity != "" {
-			declaredUDTIdentity = c.userTypeIdentity(declaredUDTType)
+		if identity, identityErr := fieldValue.UserDefinedTypeIdentity(); identityErr == nil {
+			if identity != "" {
+				declaredUDTIdentity = c.userTypeIdentity(declaredUDTType)
+			} else {
+				allowIdentitylessUDT = c.acceptsIdentitylessHostUDT(declaredUDTType, c.userTypeIdentity(declaredUDTType))
+			}
 		}
 	}
 	var arrayElementDefault runtime.Variant
@@ -323,7 +330,7 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		}
 	}
 	return &variable{
-		name: name, declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity,
+		name: name, declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity, allowIdentitylessUDT: allowIdentitylessUDT,
 		arrayDeclared: declaredArray, arrayFixed: declaredFixed,
 		arrayElementDefault: arrayElementDefault,
 		readValue: func() (runtime.Variant, error) {
