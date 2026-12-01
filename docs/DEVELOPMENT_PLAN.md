@@ -946,10 +946,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 覆盖目标项目运行时错误传播、调用帧 unwind，以及错误后继续执行后续正常跨项目过程（Go 1.23 CI Run 46737664964 通过）。
 - [x] 为 Go panic 注入路径增加可控测试夹具，验证跨项目 panic 后 defer 恢复 currentModule、Variables、Options、Static、错误处理状态、调用栈与协调器帧（Go 1.23 CI Run 46739192285 通过）。
 - [ ] 在 Windows Microsoft Office VBA 中差分验证跨项目调用、命名参数、Optional/ParamArray、错误处理与可见性语义。
+- [x] 在跨项目目标过程运行期间捕获共享错误帧快照，验证调用者→被调用者的嵌套顺序、模块/过程归属、大小写不敏感 alias 路由，以及错误传播后的帧清理（Go 1.23 CI Run 46740362121 通过）。
+- [x] 验证跨项目 ByVal Variant 数组参数的可变数组存储隔离：目标项目修改数组元素不回写调用方数组；通过真实 VBA 源码调用链验收（Go 1.23 CI Run 46740362121 通过）。
 - [x] ProjectExecutionCoordinator 在首次过程帧进入时冻结整个项目引用图；执行结束后仍禁止增删引用，重复 alias 诊断优先级保持兼容（Go 1.23 CI Run 46739192285 通过）。
 - [x] 支持首次执行前多个 alias 指向同一目标项目，并验证所有 alias 共享同一 coordinator；已执行目标不得并入其他项目图，失败不污染调用方注册表（Go 1.23 CI Run 46739192285 通过）。
 - [x] UseProjectExecutionCoordinator 采用全图预校验后统一提交的事务式重绑定；验证后代上下文冻结时不会产生部分 coordinator 替换（Go 1.23 CI Run 46739192285 通过）。
 
 实现提交：`9a06e7b7fb961a58d2fe0ccd4a617581d3fc08a5`；源码级测试提交：`4c9fa03a30865e035839540f54488ef7fd8158b8`；格式修正提交：`267af5a01c1546f103bf53197992aca98818c855`、`893143d3f0e3220c8236e7b59198bf24d1a4a824`。最终 CI Run `46735628366`（Go 1.23）Check formatting、`go test ./...`、`go vet ./...` 全部通过。
 
-当前任务登记统计：272/430（63.3%）。注意：本节拆分新增 5 项、完成 3 项；整体百分比只表示 DEVELOPMENT_PLAN 显式复选框交付率，不表示 VBA/Office 兼容率。
+当前任务登记统计：274/432（63.4%）。注意：本节拆分新增 5 项、完成 3 项；整体百分比只表示 DEVELOPMENT_PLAN 显式复选框交付率，不表示 VBA/Office 兼容率。
