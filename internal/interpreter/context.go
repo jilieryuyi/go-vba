@@ -87,6 +87,7 @@ type EvaluationContext struct {
 	classes                map[string]*classDefinition
 	objectFactories        map[string]func() (runtime.Object, error)
 	fileSystem             FileSystem
+	dirCursor              *directoryCursor
 	builtinFunctions       map[string]BuiltinFunction
 	rootVariables          *Environment
 	currentObject          runtime.Variant
