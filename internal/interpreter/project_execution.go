@@ -49,7 +49,7 @@ func (c *EvaluationContext) ReferenceModuleVariable(moduleName, variableName str
 		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownVariable, moduleName, variableName)
 	}
 	return &VariableReference{owner: c, cell: cell}, nil
- }
+}
 
 // ProjectProcedureArgument supplies one already evaluated argument to a
 // public procedure in another VBA project. ByRef parameters require Reference;
