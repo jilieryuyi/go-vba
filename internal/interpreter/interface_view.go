@@ -164,10 +164,12 @@ func (v *classInterfaceView) invokeCall(name string, call *ast.CallExpression, c
 	if err != nil {
 		return runtime.Variant{}, err
 	}
+	forwarded := *call
+	forwarded.Arguments = remapInterfaceArgumentNames(call.Arguments, required, actual)
 	previousObject := caller.currentObject
 	caller.currentObject = runtime.ObjectValue(v.instance)
 	defer func() { caller.currentObject = previousObject }()
-	return v.instance.invokeCall(actual.Name, call, caller)
+	return v.instance.invokeCall(actual.Name, &forwarded, caller)
 }
 
 // assignPropertyWithArguments preserves AST argument metadata for indexed
@@ -180,12 +182,33 @@ func (v *classInterfaceView) assignPropertyWithArguments(name string, supplied [
 	if kind == ast.SetAssignment {
 		procedureKind = ast.PropertySetProcedure
 	}
-	_, actual, err := v.contractMember(name, procedureKind)
+	required, actual, err := v.contractMember(name, procedureKind)
 	if err != nil {
 		return err
 	}
+	forwarded := remapInterfaceArgumentNames(supplied, required, actual)
 	previousObject := caller.currentObject
 	caller.currentObject = runtime.ObjectValue(v.instance)
 	defer func() { caller.currentObject = previousObject }()
-	return v.instance.assignPropertyWithArguments(actual.Name, supplied, value, kind, caller)
+	return v.instance.assignPropertyWithArguments(actual.Name, forwarded, value, kind, caller)
+}
+
+func remapInterfaceArgumentNames(supplied []*ast.Argument, required, actual *ast.ProcedureDeclaration) []*ast.Argument {
+	forwarded := make([]*ast.Argument, len(supplied))
+	for i, argument := range supplied {
+		if argument == nil {
+			continue
+		}
+		copyArgument := *argument
+		if argument.Name != "" && required != nil && actual != nil {
+			for index, parameter := range required.Parameters {
+				if parameter != nil && strings.EqualFold(parameter.Name, argument.Name) && index < len(actual.Parameters) && actual.Parameters[index] != nil {
+					copyArgument.Name = actual.Parameters[index].Name
+					break
+				}
+			}
+		}
+		forwarded[i] = &copyArgument
+	}
+	return forwarded
 }
