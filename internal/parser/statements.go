@@ -927,6 +927,17 @@ func (p *Parser) parseReDimStatement() ast.Statement {
 			return nil
 		}
 		p.advance()
+		var target ast.Expression = &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: name.Span}, Name: name.Lexeme}
+		for p.peek().Kind == token.Dot {
+			p.advance()
+			member := p.peek()
+			if member.Kind != token.Identifier && member.Kind != token.Keyword {
+				p.errorAt(member, diagPAR006, "expected member name after dot in ReDim target")
+				return nil
+			}
+			p.advance()
+			target = &ast.MemberExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: member.Span.End}}, Receiver: target, Name: member.Lexeme}
+		}
 		if p.peek().Kind != token.LeftParen {
 			p.errorAt(p.peek(), diagPAR155, "expected array bounds after ReDim variable")
 			return nil
@@ -939,7 +950,7 @@ func (p *Parser) parseReDimStatement() ast.Statement {
 		end := dimensions[len(dimensions)-1].GetSpan().End
 		targets = append(targets, &ast.RedimTarget{
 			NodeBase: ast.NodeBase{Span: source.Span{Start: name.Span.Start, End: end}},
-			Name:     name.Lexeme, Dimensions: dimensions,
+			Name: name.Lexeme, Target: target, Dimensions: dimensions,
 		})
 		if p.peek().Kind != token.Comma {
 			break
@@ -956,6 +967,7 @@ func (p *Parser) parseReDimStatement() ast.Statement {
 func (p *Parser) parseEraseStatement() ast.Statement {
 	start := p.advance()
 	var names []string
+	var targets []ast.Expression
 	for {
 		name := p.peek()
 		if name.Kind != token.Identifier {
@@ -963,7 +975,19 @@ func (p *Parser) parseEraseStatement() ast.Statement {
 			return nil
 		}
 		p.advance()
+		var target ast.Expression = &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: name.Span}, Name: name.Lexeme}
+		for p.peek().Kind == token.Dot {
+			p.advance()
+			member := p.peek()
+			if member.Kind != token.Identifier && member.Kind != token.Keyword {
+				p.errorAt(member, diagPAR006, "expected member name after dot in Erase target")
+				return nil
+			}
+			p.advance()
+			target = &ast.MemberExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: member.Span.End}}, Receiver: target, Name: member.Lexeme}
+		}
 		names = append(names, name.Lexeme)
+		targets = append(targets, target)
 		if p.peek().Kind != token.Comma {
 			break
 		}
@@ -972,7 +996,7 @@ func (p *Parser) parseEraseStatement() ast.Statement {
 	end := p.tokens[p.current-1].Span.End
 	return &ast.EraseStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
-		Names:    names,
+		Names: names, Targets: targets,
 	}
 }
 
