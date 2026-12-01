@@ -100,3 +100,89 @@ func TestMissingIsDistinctFromEmptyNullAndNothing(t *testing.T) {
 		}
 	}
 }
+
+type cloneIdentityObject struct {
+	value int
+}
+
+func TestCloneDeepCopiesNestedUDTAndArrayButPreservesObjectIdentity(t *testing.T) {
+	hostObject := &cloneIdentityObject{value: 1}
+	inner := UserDefinedValue("InnerRecord", map[string]Variant{
+		"Count": Long(7),
+		"Values": Array([]Variant{Long(11), Long(12)}),
+		"Host": ObjectValue(hostObject),
+	})
+	matrix, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 1}, {Lower: 2, Upper: 3}}, inner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	outer := UserDefinedValue("OuterRecord", map[string]Variant{
+		"Inner": inner,
+		"Matrix": matrix,
+	})
+	clone := outer.Clone()
+
+	// Mutate the original value's nested storage directly, as a runtime write
+	// would do before the enclosing UDT is committed back to its owner.
+	originalInner := outer.fields["Inner"]
+	originalInner.fields["Count"] = Long(99)
+	originalValues := originalInner.fields["Values"]
+	originalValues.array[0] = Long(98)
+	outer.fields["Inner"] = originalInner
+
+	clonedInner, err := clone.Field("Inner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	clonedCount, err := clonedInner.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := clonedCount.Int64(); got != 7 {
+		t.Fatalf("nested UDT scalar after source mutation = %v, want 7", clonedCount)
+	}
+	clonedValues, err := clonedInner.Field("Values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := clonedValues.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := first.Int64(); got != 11 {
+		t.Fatalf("nested array element after source mutation = %v, want 11", first)
+	}
+
+	clonedHost, err := clonedInner.Field("Host")
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, err := clonedHost.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if host != hostObject {
+		t.Fatalf("object reference identity changed during Variant.Clone: got %p, want %p", host, hostObject)
+	}
+
+	clonedMatrix, err := clone.Field("Matrix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	matrixElement, err := clonedMatrix.ArrayAt([]int64{1, 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	matrixCount, err := matrixElement.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := matrixCount.Int64(); got != 7 {
+		t.Fatalf("nested UDT in multidimensional array = %v, want 7", matrixCount)
+	}
+	hostObject.value = 42
+	if hostObject.value != 42 {
+		t.Fatal("test host object mutation failed")
+	}
+}
+
