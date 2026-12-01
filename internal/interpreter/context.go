@@ -1638,8 +1638,8 @@ func (c *EvaluationContext) executeSeekFile(statement *ast.SeekFileStatement) er
 	if err != nil {
 		return err
 	}
-	if position < 1 || position > math.MaxInt32 {
-		return fmt.Errorf("Seek # position must be in the range 1..%d", math.MaxInt32)
+	if position < 1 || position > 2147483647 {
+		return fmt.Errorf("Seek # position must be in the range 1..2147483647)
 	}
 	_, err = c.SeekFileNumber(number, &position)
 	return err
