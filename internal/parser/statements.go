@@ -355,6 +355,102 @@ func (p *Parser) parseLineInputFileStatement() ast.Statement {
 	}
 }
 
+
+func (p *Parser) parseGetFileStatement() ast.Statement {
+	start := p.advance()
+	p.advance() // #
+	number := p.parse(0)
+	if number == nil || p.peek().Kind != token.Comma {
+		p.errorAt(p.peek(), diagPAR102, "expected file number and comma in Get #")
+		return nil
+	}
+	p.advance()
+	stmt := &ast.GetFileStatement{FileNumber: number}
+	if p.peek().Kind == token.Comma {
+		p.advance() // omitted record number
+	} else {
+		first := p.parse(0)
+		if first == nil {
+			p.errorAt(p.peek(), diagPAR102, "expected record number or target in Get #")
+			return nil
+		}
+		if p.peek().Kind == token.Comma {
+			stmt.RecordNumber = first
+			p.advance()
+		} else {
+			stmt.Target = first
+			stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: first.GetSpan().End}}
+			return stmt
+		}
+	}
+	target := p.parse(0)
+	if target == nil {
+		p.errorAt(p.peek(), diagPAR102, "expected target after Get # file number")
+		return nil
+	}
+	stmt.Target = target
+	stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.GetSpan().End}}
+	return stmt
+}
+
+func (p *Parser) parsePutFileStatement() ast.Statement {
+	start := p.advance()
+	p.advance() // #
+	number := p.parse(0)
+	if number == nil || p.peek().Kind != token.Comma {
+		p.errorAt(p.peek(), diagPAR102, "expected file number and comma in Put #")
+		return nil
+	}
+	p.advance()
+	stmt := &ast.PutFileStatement{FileNumber: number}
+	if p.peek().Kind == token.Comma {
+		p.advance() // omitted record number
+	} else {
+		first := p.parse(0)
+		if first == nil {
+			p.errorAt(p.peek(), diagPAR102, "expected record number or value in Put #")
+			return nil
+		}
+		if p.peek().Kind == token.Comma {
+			stmt.RecordNumber = first
+			p.advance()
+		} else {
+			stmt.Value = first
+			stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: first.GetSpan().End}}
+			return stmt
+		}
+	}
+	value := p.parse(0)
+	if value == nil {
+		p.errorAt(p.peek(), diagPAR102, "expected value after Put # file number")
+		return nil
+	}
+	stmt.Value = value
+	stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: value.GetSpan().End}}
+	return stmt
+}
+
+func (p *Parser) parseSeekFileStatement() ast.Statement {
+	start := p.advance()
+	p.advance() // #
+	number := p.parse(0)
+	if number == nil || p.peek().Kind != token.Comma {
+		p.errorAt(p.peek(), diagPAR102, "expected file number and comma in Seek #")
+		return nil
+	}
+	p.advance()
+	position := p.parse(0)
+	if position == nil {
+		p.errorAt(p.peek(), diagPAR102, "expected position after Seek # file number")
+		return nil
+	}
+	return &ast.SeekFileStatement{
+		NodeBase:   ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: position.GetSpan().End}},
+		FileNumber: number,
+		Position:   position,
+	}
+}
+
 func (p *Parser) parseLocalDeclarationStatement() ast.Statement {
 	declaration := p.parseDeclaration()
 	if declaration == nil {
