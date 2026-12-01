@@ -94,7 +94,6 @@ func isProjectExport(symbol *Symbol) bool {
 	}
 }
 
-
 // ResolveType returns an exported Public/Global UDT from this project's
 // external export surface. It intentionally does not resolve Private types.
 func (v *ProjectExportView) ResolveType(name string) (ResolvedType, error) {
