@@ -329,3 +329,60 @@ func TestImportReferencedUserTypeGraphIsAtomicAcrossNestedProjectReferenceFailur
 		t.Fatalf("failed multi-project import leaked staged types: types=%v identities=%v", context.userTypes, context.userTypeIdentities)
 	}
 }
+
+
+func TestImportReferencedUserTypeGraphDoesNotBindPrivateLocalTypeToReferenceExport(t *testing.T) {
+	referenced, err := project.New("ReferencedTypeLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = referenced.AddModule(&ast.Module{
+		Name: "ExternalTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Shadowed"},
+		},
+	}, "ExternalTypes.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	declaring, err := project.New("DeclaringProject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = declaring.AddModule(&ast.Module{
+		Name: "PublicTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "Shadowed"},
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "PublicRoot",
+				Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Shadowed"}}},
+			},
+		},
+	}, "PublicTypes.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := declaring.AddProjectReference("External", referenced); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("ShadowingConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Declaring", declaring); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := context.ImportReferencedUserTypeGraphFromResolver(resolver, "Declaring", "PublicTypes", "PublicRoot"); err == nil {
+		t.Fatal("expected private local UDT shadowing an imported name to be rejected")
+	}
+	if len(context.userTypes) != 0 || len(context.userTypeIdentities) != 0 {
+		t.Fatalf("failed shadowed UDT import leaked staged declarations: %v", context.userTypeIdentities)
+	}
+}
