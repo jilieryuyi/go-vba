@@ -306,7 +306,8 @@ func encodeVBAFileDynamicArray(value runtime.Variant, elementKind runtime.Kind) 
 // decodeVBAFileDynamicArray reads the Random-mode descriptor and reconstructs
 // the dynamic array's rank, sizes, lower bounds, and homogeneous scalar data.
 // Trailing bytes are record padding and are intentionally ignored.
-func decodeVBAFileDynamicArray(destination runtime.Variant, elementKind runtime.Kind, data []byte) (runtime.Variant, error) {
+func decodeVBAFileDynamicArray(elementDefault runtime.Variant, data []byte) (runtime.Variant, error) {
+	elementKind := elementDefault.Kind()
 	if len(data) < 2 {
 		return runtime.Variant{}, fmt.Errorf("VBA file I/O: short dynamic array descriptor")
 	}
@@ -335,7 +336,7 @@ func decodeVBAFileDynamicArray(destination runtime.Variant, elementKind runtime.
 	if _, err := vbaFileValueSize(elementKind); err != nil {
 		return runtime.Variant{}, fmt.Errorf("VBA file I/O: unsupported dynamic array element type %s", elementKind)
 	}
-	array, err := runtime.ArrayWithBounds(bounds, destinationDefaultForArray(destination, elementKind))
+	array, err := runtime.ArrayWithBounds(bounds, elementDefault)
 	if err != nil {
 		return runtime.Variant{}, err
 	}
@@ -355,36 +356,6 @@ func decodeVBAFileDynamicArray(destination runtime.Variant, elementKind runtime.
 		offset += consumed
 	}
 	return array, nil
-}
-
-func destinationDefaultForArray(destination runtime.Variant, elementKind runtime.Kind) runtime.Variant {
-	// The caller passes the declaration's default value separately in newer
-	// runtime paths; this fallback keeps the codec's zero-value API safe.
-	switch elementKind {
-	case runtime.BooleanKind:
-		return runtime.Boolean(false)
-	case runtime.ByteKind:
-		return runtime.Byte(0)
-	case runtime.IntegerKind:
-		return runtime.Integer(0)
-	case runtime.LongKind:
-		return runtime.Long(0)
-	case runtime.LongLongKind:
-		return runtime.LongLong(0)
-	case runtime.SingleKind:
-		return runtime.Single(0)
-	case runtime.DoubleKind:
-		return runtime.Double(0)
-	case runtime.CurrencyKind:
-		return runtime.Currency(0)
-	case runtime.DateKind:
-		return runtime.Date(time.Time{})
-	case runtime.DecimalKind:
-		value, _ := runtime.Decimal(big.NewRat(0, 1))
-		return value
-	default:
-		return runtime.Empty()
-	}
 }
 
 func encodeVBAFileDecimal(value runtime.Variant) ([]byte, error) {
