@@ -301,7 +301,7 @@ func TestImplementsInterfaceViewByValParameterKeepsStaticDispatch(t *testing.T) 
 		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
 			Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Consume",
 			ReturnType: longType,
-			Parameters: []*ast.Parameter{{Name: "reader", Type: &ast.TypeReference{Name: "IReader", IsObject: true}, Passing: ast.ByVal}},
+			Parameters: []*ast.Parameter{{Name: "reader", Type: &ast.TypeReference{Name: "IReader"}, Passing: ast.ByVal}},
 		}},
 	}
 	if err := ctx.RegisterClassModule(consumerContract); err != nil {
@@ -313,7 +313,7 @@ func TestImplementsInterfaceViewByValParameterKeepsStaticDispatch(t *testing.T) 
 		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
 			Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IConsumer_Consume",
 			ReturnType: longType,
-			Parameters: []*ast.Parameter{{Name: "source", Type: &ast.TypeReference{Name: "IReader", IsObject: true}, Passing: ast.ByVal}},
+			Parameters: []*ast.Parameter{{Name: "source", Type: &ast.TypeReference{Name: "IReader"}, Passing: ast.ByVal}},
 			Body:       parseStatementsForContext("_IConsumer_Consume = source.Read(4)"),
 		}},
 	}
