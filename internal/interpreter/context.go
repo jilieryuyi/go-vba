@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"github.com/jilieryuyi/go-vba/internal/source"
@@ -294,7 +295,7 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
 		imported[identity] = true
 		return nil
 	}
-	if err := visit(rootType, rootProject, []string{resolverOwnerIdentity(resolver), rootProject.Identity()}); err != nil {
+	if err := visit(rootType, rootProject, []string{resolver.OwnerIdentity(), rootProject.Identity()}); err != nil {
 		return err
 	}
 	// Publish the staged maps only after every node and edge has validated.
@@ -328,11 +329,6 @@ func resolveReferencedUDTFieldType(source *project.Project, name string) (semant
 	return resolver.ResolveUnqualifiedType(name)
 }
 
-func resolverOwnerIdentity(resolver *semantic.ProjectReferenceResolver) string {
-	// The caller's project identity is not exposed by the resolver; the first
-	// hop is represented by the target identity in the path.
-	return "root"
-}
 
 // RegisterVBAUDTLayout installs an explicit byte layout for a declared UDT.
 // Offsets and padding must come from the host/target VBA compatibility profile;
