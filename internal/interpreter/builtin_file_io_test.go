@@ -224,6 +224,8 @@ func TestVBAFileCapabilityValidationAndNumberRanges(t *testing.T) {
 	if err := ctx.OpenFileNumber(2, "x", VBAFileOutput, VBAFileWrite); err == nil {
 		t.Fatal("provider without IO capability should fail")
 	}
+}
+
 func TestVBAFileWriteTextRecords(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	if err := ctx.OpenFileNumber(12, "records.txt", VBAFileOutput, VBAFileWrite); err != nil {
@@ -247,16 +249,10 @@ func TestVBAFileWriteTextRecords(t *testing.T) {
 	if err := ctx.WriteLineFileNumber(12, "gamma", true); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := string(fs.files["records.txt"].data), "alpha\\r\\nbeta gamma\\r\\n"; got != want {
-		// Append adds bytes at the end; no implicit separator is inserted.
-		want = "alpha\\r\\nbetagamma\\r\\n"
-		if got != want {
-			t.Fatalf("append records = %q, want %q", got, want)
-		}
+	if got, want := string(fs.files["records.txt"].data), "alpha\\r\\nbetagamma\\r\\n"; got != want {
+		t.Fatalf("append records = %q, want %q", got, want)
 	}
 	if err := ctx.CloseAllFiles(); err != nil {
 		t.Fatal(err)
 	}
-}
-
 }
