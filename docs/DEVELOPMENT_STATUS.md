@@ -1872,3 +1872,12 @@
 - 新增测试覆盖固定字符串与标量字段组合、padding、往返、缺失编码、超宽及非 ASCII 拒绝。
 - **兼容性边界：** 这是宿主显式选择的 ASCII 记录格式，不等于 Microsoft VBA 固定长度 String 的平台默认内存布局。UTF-8/ANSI/UTF-16、终止符、尾随空格保真和 Windows Office 字节差分未验证；嵌套 UDT 与数组字段仍待实现。
 - **实现提交：** `eb613d20`；**测试提交：** `4d8bd52e`。CI 状态以最新提交关联的 Actions 为准。
+
+### 2026-12-01 — 嵌套 UDT 与固定边界数组记录字段
+
+- VBAUDTFieldLayout.Nested 支持引用显式子布局；Encode 校验嵌套值的 UDT 类型名，递归序列化字段；Decode 递归恢复具名 UDT 值。
+- VBAUDTFieldLayout.ArrayBounds 与 ElementKind 支持固定边界数组。按 Runtime row-major 顺序连续编码，严格检查维度、每维 bounds 和元素 Kind。
+- 固定数组仅支持已分配数组与固定宽度标量元素；动态/未分配数组和 String/Array/UDT 数组元素明确拒绝。限制数组元素总数不超过 2^24。
+- 新增嵌套 UDT、类型不匹配、固定数组往返、bounds 不匹配、动态数组拒绝和数组元数据校验测试。
+- 兼容性边界：布局 offset、嵌套子布局和数组 bounds 由宿主显式提供；不推断 VBA ABI，不使用 SAFEARRAY 内存格式。Windows Office Put/Get 字节差分仍待完成。
+- 实现提交：99ff11c5；测试提交：5d741864；格式与边界修正：f4ac3258。
