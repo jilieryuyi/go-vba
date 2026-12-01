@@ -1226,7 +1226,7 @@ func TestParenthesizedByRefArgumentForcesValueCopy(t *testing.T) {
 	if err := ctx.DeclareVariable("number", runtime.Long(10)); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("Increment (number)")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("Increment ((number))")); err != nil {
 		t.Fatalf("forced ByVal call: %v", err)
 	}
 	got, err := ctx.Evaluate(parseExpressionForContext("number"))
