@@ -1460,3 +1460,15 @@
 - **提交：** 协议 2645e819486f5bf1333fd9252f5b939454f935ec；解释器 886efdc2bdcd907288268314ed24bd80e6b6f200；Exit For 修正 edb8454fdedb123a814afa1d2c3021a5095af5b1；测试 d1f82b842f15278d80f1a32cfbb5458fe0afb74c。
 - **验收状态：** 等待 GitHub Actions 对本轮最终提交执行格式检查、go test ./... 和 go vet ./...；未将尚未返回的检查标记为通过。
 - **边界：** 这是宿主对象可实现的通用枚举协议，不等于已实现 VBA Collection、_NewEnum COM 自动化或 Office 集合语义。后续仍需实现语言内建 Collection，以及将真实宿主对象枚举桥接到此协议。
+
+
+### P6 — Built-in VBA Collection（2026-12-01）
+
+- [x] 新增 `runtime.Collection`：一基索引、字符串 Key 查找、Count、Add、Item、Remove，以及 Before/After 插入。
+- [x] Key 重复检测、索引越界和 Before/After 冲突提供明确错误；集合内部采用快照式枚举，迭代期间修改集合不会破坏当前枚举。
+- [x] Collection 实现 `MemberReader`、`MemberInvoker`、索引 Property Let/Set 写入协议及 `ForEachProvider`，可复用解释器现有宿主成员分发机制。
+- [x] `New Collection` 已注册为解释器内建类名，无需用户自行注册 Class Module。
+- [x] 新增 runtime 层集合语义测试及 interpreter 层 VBA 表达式/For Each 集成测试。
+- **提交：** runtime 实现 6474ab5dfc91c4313444716071a72456388c0c15；内建构造器 643eba10f4bdc62bbe726ffd273155cffd137ed0；runtime 测试 b74e1cf0f0208670a5a782fe014db0e44b711ec1；解释器测试 ede6622de0176403e81ece6dfcf94424010836fd。
+- **验收状态：** 等待最新 GitHub Actions；本轮提交后尚未宣称测试通过。
+- **兼容性边界：** 当前覆盖 Collection 核心成员和枚举；命名参数、完整默认成员语法、COM `_NewEnum`/`IEnumVARIANT` 行为及区域性字符串比较仍需后续补齐。
