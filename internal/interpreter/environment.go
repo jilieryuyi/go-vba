@@ -14,6 +14,7 @@ var (
 	ErrUnknownVariable    = errors.New("unknown VBA variable")
 	ErrConstantAssignment = errors.New("cannot assign to VBA constant")
 	ErrInvalidAssignment  = errors.New("invalid VBA assignment kind or target")
+	ErrObjectTypeMismatch = errors.New("VBA object type mismatch")
 )
 
 type Environment struct {
@@ -25,8 +26,9 @@ type variable struct {
 	name            string
 	value           runtime.Variant
 	constant        bool
-	declaredKind    runtime.Kind
-	hasDeclaredKind bool
+	declaredKind       runtime.Kind
+	hasDeclaredKind    bool
+	declaredObjectType string
 	arrayFixed      bool
 	readValue       func() (runtime.Variant, error)
 	writeValue      func(runtime.Variant, ast.AssignmentKind) error
@@ -64,6 +66,20 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 		}
 	default:
 		return ErrInvalidAssignment
+	}
+	if kind == ast.SetAssignment && value.Kind() == runtime.ObjectKind && v.declaredObjectType != "" {
+		object, err := value.Object()
+		if err != nil {
+			return err
+		}
+		typed, ok := object.(runtime.ObjectTypeProvider)
+		if !ok || !strings.EqualFold(typed.VBATypeName(), v.declaredObjectType) {
+			actual := "untyped host object"
+			if ok {
+				actual = typed.VBATypeName()
+			}
+			return fmt.Errorf("%w: variable %s requires %s, got %s", ErrObjectTypeMismatch, v.name, v.declaredObjectType, actual)
+		}
 	}
 	if v.hasDeclaredKind {
 		converted, err := runtime.Convert(value, v.declaredKind)
