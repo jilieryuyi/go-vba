@@ -4,6 +4,10 @@
 
 The project is developed from the language specification upward. It is not a macro recorder, a VBA-to-Go transpiler, or a wrapper around Microsoft Office.
 
+## Development process
+
+The development workflow, progress-reporting rules, and compatibility evidence policy are documented in [`docs/DEVELOPMENT_RULES.md`](docs/DEVELOPMENT_RULES.md). Current implementation status and the task plan are maintained in [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md) and [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md).
+
 ## Project scope
 
 - VBA source loading and project/module representation
