@@ -136,6 +136,7 @@ func TestAnalyzeProjectSemanticsReportsUnknownTypeWithoutOptionExplicit(t *testi
 
 func TestAnalyzeProjectSemanticsResolvesImportedEnumAndUserType(t *testing.T) {
 	library, _ := project.New("Library")
+	library.GUID = "{LIBRARY-TYPES-GUID}"
 	_, err := library.AddModule(&ast.Module{
 		Name: "API", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
@@ -178,6 +179,9 @@ func TestAnalyzeProjectSemanticsResolvesImportedEnumAndUserType(t *testing.T) {
 		}
 		if got.Symbol == nil || got.Symbol.ModuleName != "API" {
 			t.Fatalf("resolved imported type = %#v, want API declaration", got)
+		}
+		if got.ProjectIdentity != library.Identity() {
+			t.Fatalf("resolved imported ProjectIdentity = %q, want %q", got.ProjectIdentity, library.Identity())
 		}
 	}
 }
