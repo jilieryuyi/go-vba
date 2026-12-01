@@ -1665,3 +1665,14 @@
 - 修正 Go 格式问题后，GitHub Actions run `46591810906` 全部通过：gofmt 检查、`go test ./...`、`go vet ./...`。
 - **当前真实能力边界：** `Seek #` 已可执行；`Get #` / `Put #` 仍只有 AST/Parser，尚无执行器与 VBA 类型序列化。`Open ... Len =` 仍未接入。
 - **修复提交：** Lexer `5eedb0e1`；Lexer 测试 `48b74ac4`；Parser dispatch `fe86a8d7`；格式修正 `319c78c6`、`ea80759c`、`175e5b10`。CI 验证对应提交 `fe86a8d7`。
+
+
+### 2026-12-01 — Open ... Len 子句与 Random 默认记录长度
+
+- `OpenFileStatement` 新增 `RecordLength` 表达式；Parser 支持 `Open ... For Random As #n Len = expression`，并对缺少 `=` / 长度表达式给出诊断。
+- Executor 在打开前计算并校验 Len，限制为 1..2147483647；仅 Random 模式接受 Len，成功打开后配置记录长度。
+- Random 模式未显式指定 Len 时，文件句柄使用 VBA 默认记录长度 128；显式 Len 覆盖默认值。
+- 新增 Parser 测试、Open/Seek 源码集成测试及默认记录长度测试。
+- **验证：** GitHub Actions run `46592045297` 成功，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **提交：** AST `b356e441`；Parser `cada9db7`；Parser 测试 `919828ba`；Random 默认长度 `1c05f295`；Open Len Executor `465095b2`；集成测试 `126e0c5c`；格式修正 `c36f1c99`、`a44d1c11`。
+- **当前边界：** `Get #` / `Put #` 仍未接入执行器，VBA 类型序列化协议尚未实现；Open Lock 子句也未实现。
