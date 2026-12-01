@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"encoding/binary"
+	"math/big"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -90,5 +91,65 @@ func TestVBAFileVariantRejectsUnknownAndTruncatedDescriptors(t *testing.T) {
 	}
 	if _, err := encodeVBAFileVariant(runtime.ObjectValue(struct{}{}), true); err == nil {
 		t.Fatal("expected object Variant to be rejected")
+	}
+}
+
+
+func TestVBAFileVariantErrorPayloadRoundTrip(t *testing.T) {
+	value := runtime.ErrorValue(0x800A0005)
+	encoded, err := encodeVBAFileVariant(value, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []byte{0x10, 0x00, 0x05, 0x00, 0x0a, 0x80}
+	if string(encoded) != string(want) {
+		t.Fatalf("encoded Error = %v, want %v", encoded, want)
+	}
+	decoded, consumed, err := decodeVBAFileVariant(runtime.Empty(), encoded, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := decoded.ErrorCode()
+	if err != nil || code != 0x800A0005 || consumed != len(encoded) {
+		t.Fatalf("decoded Error = 0x%08x, consumed %d, err %v", uint32(code), consumed, err)
+	}
+}
+
+func TestVBAFileVariantDecimalPayloadRoundTrip(t *testing.T) {
+	value, err := runtime.Decimal(big.NewRat(12345, 1000))
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := encodeVBAFileVariant(value, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []byte{0x14, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x39, 0x30, 0x00, 0x00, 0x00, 0x00}
+	if string(encoded) != string(want) {
+		t.Fatalf("encoded Decimal = %v, want %v", encoded, want)
+	}
+	decoded, consumed, err := decodeVBAFileVariant(runtime.Empty(), encoded, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := decoded.DecimalValue()
+	if err != nil || got.Cmp(big.NewRat(12345, 1000)) != 0 || consumed != len(encoded) {
+		t.Fatalf("decoded Decimal = %v, consumed %d, err %v", got, consumed, err)
+	}
+}
+
+func TestVBAFileDecimalRejectsInvalidScaleSignAndTruncation(t *testing.T) {
+	if _, err := decodeVBAFileDecimal(make([]byte, 15)); err == nil {
+		t.Fatal("expected short Decimal payload error")
+	}
+	invalidScale := make([]byte, 16)
+	invalidScale[2] = 29
+	if _, err := decodeVBAFileDecimal(invalidScale); err == nil {
+		t.Fatal("expected invalid scale error")
+	}
+	invalidSign := make([]byte, 16)
+	invalidSign[3] = 1
+	if _, err := decodeVBAFileDecimal(invalidSign); err == nil {
+		t.Fatal("expected invalid sign error")
 	}
 }
