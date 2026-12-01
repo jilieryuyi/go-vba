@@ -6,6 +6,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"strings"
 )
 
 // resolveLValue converts a supported VBA assignable expression into a stable
@@ -32,7 +33,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			}
 		}
 		if parent, parentErr := c.resolveUDTFieldParent(node.Receiver); parentErr == nil {
-			return udtFieldCell(parent, node.Name)
+			return c.udtFieldCell(parent, node.Name)
 		} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
 			return nil, parentErr
 		}
@@ -244,7 +245,7 @@ func (c *EvaluationContext) resolveUDTFieldParent(expression ast.Expression) (*v
 	}
 }
 
-func udtFieldCell(parent *variable, name string) (*variable, error) {
+func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variable, error) {
 	if parent == nil {
 		return nil, ErrInvalidAssignment
 	}
@@ -257,6 +258,17 @@ func udtFieldCell(parent *variable, name string) (*variable, error) {
 	}
 	if _, err := current.Field(name); err != nil {
 		return nil, err
+	}
+	var declaredType *ast.TypeReference
+	if typeName, typeErr := current.UserDefinedTypeName(); typeErr == nil {
+		if declaration := c.userTypes[normalizeIdentifier(typeName)]; declaration != nil {
+			for _, field := range declaration.Fields {
+				if field != nil && strings.EqualFold(field.Name, name) {
+					declaredType = field.Type
+					break
+				}
+			}
+		}
 	}
 	return &variable{
 		name: name,
@@ -271,14 +283,49 @@ func udtFieldCell(parent *variable, name string) (*variable, error) {
 			if kind == ast.SetAssignment {
 				return fmt.Errorf("%w: Set cannot assign a UDT value field", ErrInvalidAssignment)
 			}
+			converted, err := c.convertUDTFieldValue(declaredType, value)
+			if err != nil {
+				return fmt.Errorf("assign UDT field %s: %w", name, err)
+			}
 			container, err := parent.currentValue()
 			if err != nil {
 				return err
 			}
-			if err := container.SetField(name, value); err != nil {
+			if err := container.SetField(name, converted); err != nil {
 				return err
 			}
 			return parent.assignValue(container, ast.LetAssignment)
 		},
 	}, nil
+}
+
+
+// convertUDTFieldValue applies the declared field type when the receiver has
+// a registered Type declaration. Host-constructed UDT values without schema
+// metadata retain their permissive field behavior.
+func (c *EvaluationContext) convertUDTFieldValue(reference *ast.TypeReference, value runtime.Variant) (runtime.Variant, error) {
+	if reference == nil || reference.IsVariant || strings.EqualFold(reference.Name, "Variant") {
+		return value.Clone(), nil
+	}
+	if nested := c.userTypes[normalizeIdentifier(reference.Name)]; nested != nil {
+		if value.Kind() != runtime.UserDefinedKind {
+			return runtime.Variant{}, fmt.Errorf("got %s, want UDT %s", value.Kind(), nested.Name)
+		}
+		actual, err := value.UserDefinedTypeName()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		if !strings.EqualFold(actual, nested.Name) {
+			return runtime.Variant{}, fmt.Errorf("got UDT %s, want %s", actual, nested.Name)
+		}
+		return value.Clone(), nil
+	}
+	_, kind, typed, err := variableDefault(reference)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if !typed {
+		return runtime.Variant{}, fmt.Errorf("unsupported UDT field type %q", reference.Name)
+	}
+	return runtime.Convert(value, kind)
 }
