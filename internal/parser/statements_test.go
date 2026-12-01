@@ -257,20 +257,30 @@ func TestParseLineInputFileStatement(t *testing.T) {
 
 func TestParseWriteAndInputFileStatements(t *testing.T) {
 	statements := parseStatements(t, "Write #1, name, age, active\nInput #1, name, age, active")
-	if len(statements) != 2 { t.Fatalf("got %d statements", len(statements)) }
+	if len(statements) != 2 {
+		t.Fatalf("got %d statements", len(statements))
+	}
 	write, ok := statements[0].(*ast.WriteFileStatement)
-	if !ok || len(write.Values) != 3 { t.Fatalf("Write # = %#v", statements[0]) }
+	if !ok || len(write.Values) != 3 {
+		t.Fatalf("Write # = %#v", statements[0])
+	}
 	input, ok := statements[1].(*ast.InputFileStatement)
-	if !ok || len(input.Targets) != 3 { t.Fatalf("Input # = %#v", statements[1]) }
+	if !ok || len(input.Targets) != 3 {
+		t.Fatalf("Input # = %#v", statements[1])
+	}
 }
 
 func TestWriteInputParserRejectsMissingFields(t *testing.T) {
 	for _, source := range []string{"Write #1,", "Input #1,", "Write #, 1", "Input 1, value"} {
 		t.Run(source, func(t *testing.T) {
 			tokens, lexDiagnostics := lexer.New(source).Scan()
-			if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
 			statements, diagnostics := New(tokens).ParseStatements()
-			if len(statements) != 0 || len(diagnostics) == 0 { t.Fatalf("accepted invalid source: %#v", statements) }
+			if len(statements) != 0 || len(diagnostics) == 0 {
+				t.Fatalf("accepted invalid source: %#v", statements)
+			}
 		})
 	}
 }
