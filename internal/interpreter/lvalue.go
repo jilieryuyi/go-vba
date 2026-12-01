@@ -155,12 +155,14 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 		declaredKind, hasDeclaredKind = elementDefault.Kind(), true
 	}
 	declaredUDTType := ""
+	declaredUDTIdentity := ""
 	if elementDefault.Kind() == runtime.UserDefinedKind {
 		declaredUDTType, _ = elementDefault.UserDefinedTypeName()
+		declaredUDTIdentity, _ = elementDefault.UserDefinedTypeIdentity()
 	}
 	return &variable{
 		name: name, declaredKind: declaredKind, hasDeclaredKind: hasDeclaredKind,
-		declaredUDTType: declaredUDTType,
+		declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity,
 		readValue: func() (runtime.Variant, error) {
 			array, err := base.currentValue()
 			if err != nil {
@@ -299,6 +301,7 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		}
 	}
 	declaredUDTType := c.declaredUDTType(declaredType)
+	declaredUDTIdentity := c.userTypeIdentity(declaredUDTType)
 	var arrayElementDefault runtime.Variant
 	if declaredArray {
 		fieldValue, fieldErr := current.Field(name)
@@ -311,7 +314,7 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		}
 	}
 	return &variable{
-		name: name, declaredUDTType: declaredUDTType,
+		name: name, declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity,
 		arrayDeclared: declaredArray, arrayFixed: declaredFixed,
 		arrayElementDefault: arrayElementDefault,
 		readValue: func() (runtime.Variant, error) {
@@ -366,6 +369,11 @@ func (c *EvaluationContext) convertUDTFieldValue(reference *ast.TypeReference, v
 		}
 		if !strings.EqualFold(actual, nested.Name) {
 			return runtime.Variant{}, fmt.Errorf("got UDT %s, want %s", actual, nested.Name)
+		}
+		expectedIdentity := c.userTypeIdentity(nested.Name)
+		actualIdentity, identityErr := value.UserDefinedTypeIdentity()
+		if identityErr != nil || expectedIdentity == "" || actualIdentity != expectedIdentity {
+			return runtime.Variant{}, fmt.Errorf("%w: field requires UDT declaration %s, got %s", ErrUDTTypeMismatch, expectedIdentity, actualIdentity)
 		}
 		return value.Clone(), nil
 	}
