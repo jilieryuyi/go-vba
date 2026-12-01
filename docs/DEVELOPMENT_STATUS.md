@@ -2558,3 +2558,12 @@
 - 最终代码提交：895a7a762b3fc2b974330f2276f83496317e1a70；Go 1.23 CI Run 46773362044 的 Check formatting、go test ./...、go vet ./... 均通过。
 - 本轮过程中的若干中间提交曾触发 gofmt 或测试编译失败，均已按 CI 日志修正；以最终提交和 Run 46773362044 为验收依据。
 - 当前计划复选框统计：288/446（64.6%），仅表示开发计划任务交付率，不代表 Office VBA 兼容率。
+
+## 2026-12-02 — 三层 UDT 深层数组元素 ByRef 拒绝路径
+
+- 扩展 TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack。
+- 覆盖 root.Middle.Leaf.Values(99) 越界元素、Erase 后未分配动态数组元素、Long 数组元素传给 String ByRef 标量形参三种失败路径。
+- 断言三类失败均发生在目标过程进入前：MutateScalar 调用计数仍为 1，MutateText 调用计数为 0；调用方 callDepth、executeDepth、callStack 均恢复为空/零。
+- 最终代码提交：bce4853d25977be13955836a15abde2f7654a2c4；Go 1.23 CI Run 46773952355 的 Check formatting、go test ./...、go vet ./... 全部通过。
+- 文档进度按 DEVELOPMENT_PLAN 当前复选框重新统计：**292/450（64.9%）**。这是开发任务登记交付率，不代表 Office VBA 兼容率。
+- 尚未在本测试中直接检查目标过程 Static-local map；虽然失败绑定没有进入目标过程，仍需保留独立的 Static-local 状态快照验收。
