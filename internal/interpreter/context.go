@@ -105,7 +105,7 @@ type EvaluationContext struct {
 	currentObject          runtime.Variant
 	errState               *errState
 	callDepth              int
-	callStack              []runtime.ErrorFrame
+	projectExecution       *ProjectExecutionCoordinator
 	pendingCallSite        source.Span
 }
 
@@ -128,6 +128,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		openFiles:           make(map[int]*vbaOpenFile),
 		builtinFunctions:    make(map[string]BuiltinFunction),
 		errState:            &errState{},
+		projectExecution:     NewProjectExecutionCoordinator(),
 	}
 	_ = context.registerBuiltInObjectFactories()
 	_ = context.registerBuiltInFunctions()
@@ -1709,7 +1710,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	if moduleState != nil {
 		parentEnvironment = moduleState.variables
 	}
-	if c.callDepth >= maxProcedureCallDepth {
+	if c.projectExecution.depth() >= maxProcedureCallDepth {
 		return runtime.Variant{}, ErrProcedureDepth
 	}
 	if len(arguments) != len(procedure.Parameters) {
@@ -1954,9 +1955,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			frameModule = instance.class.module.Name
 		}
 	}
-	c.callStack = append(c.callStack, runtime.ErrorFrame{
-		Module: frameModule, Procedure: procedure.Name, CallSite: c.pendingCallSite,
-	})
+	if err := c.projectExecution.enter(runtime.ErrorFrame{Module: frameModule, Procedure: procedure.Name, CallSite: c.pendingCallSite}); err != nil {
+		return runtime.Variant{}, err
+	}
 	c.Variables = frame
 	c.currentModule = moduleState
 	c.currentStaticLocals = staticEnvironment
@@ -1969,9 +1970,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	c.callDepth++
 	err := c.Execute(procedure.Body)
 	c.callDepth--
-	if len(c.callStack) > 0 {
-		c.callStack = c.callStack[:len(c.callStack)-1]
-	}
+	c.projectExecution.leave()
 	c.Variables, c.Options = previousVariables, previousOptions
 	c.currentModule = previousModule
 	c.currentStaticLocals, c.currentProcedureStatic = previousStaticLocals, previousProcedureStatic
@@ -3396,7 +3395,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			continue
 		}
 		err = MapExecutionError(err)
-		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.callStack)
+		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.projectExecution.snapshot())
 		c.recordRuntimeError(err)
 		if c.resumeNext {
 			pc++
