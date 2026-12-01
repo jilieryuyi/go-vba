@@ -161,4 +161,4 @@ func TestDirRequiresDirectoryCapability(t *testing.T) {
 type metadataOnlyFileSystem struct{}
 
 func (*metadataOnlyFileSystem) Stat(string) (VBAFileInfo, error) { return VBAFileInfo{}, nil }
-func (*metadataOnlyFileSystem) CurrentDir() (string, error) { return ".", nil }
+func (*metadataOnlyFileSystem) CurrentDir() (string, error)      { return ".", nil }
