@@ -132,4 +132,3 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	}
 	return result, nil
 }
-
