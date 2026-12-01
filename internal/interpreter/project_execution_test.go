@@ -656,3 +656,29 @@ func TestCrossProjectPanicRestoresEveryExecutionFrame(t *testing.T) {
 		t.Fatalf("shared coordinator retained %d error frames after panic", len(frames))
 	}
 }
+
+func TestCoordinatorRebindingValidatesWholeReferenceGraphBeforeMutation(t *testing.T) {
+	root := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	child := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := child.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Answer", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Answer = 42"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := child.Evaluate(parseExpressionForContext("Api.Answer()")); err != nil {
+		t.Fatal(err)
+	}
+	root.projectReferences = map[string]*EvaluationContext{"child": child}
+	rootCoordinator, childCoordinator := root.projectExecution, child.projectExecution
+	replacement := NewProjectExecutionCoordinator()
+	if err := root.UseProjectExecutionCoordinator(replacement); !errors.Is(err, ErrResetDuringExecution) {
+		t.Fatalf("rebind graph containing executed child error = %v, want ErrResetDuringExecution", err)
+	}
+	if root.projectExecution != rootCoordinator {
+		t.Fatal("root coordinator changed despite graph validation failure")
+	}
+	if child.projectExecution != childCoordinator {
+		t.Fatal("child coordinator changed despite graph validation failure")
+	}
+}
+
