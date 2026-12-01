@@ -170,6 +170,24 @@ func (d *Dictionary) ReadMember(name string) (Variant, error) {
 	}
 }
 
+// LetMember implements writable scalar Dictionary properties.
+func (d *Dictionary) LetMember(name string, value Variant) error {
+	if !strings.EqualFold(name, "CompareMode") {
+		return fmt.Errorf("unsupported Dictionary assignment: %s", name)
+	}
+	mode, err := CLng(value)
+	if err != nil { return err }
+	n, err := mode.Int64()
+	if err != nil { return err }
+	if n < 0 || n > 2 { return fmt.Errorf("invalid Dictionary CompareMode: %d", n) }
+	return d.SetCompareMode(int32(n))
+}
+
+// SetMember rejects object-reference assignment to scalar Dictionary properties.
+func (d *Dictionary) SetMember(name string, value Variant) error {
+	return fmt.Errorf("Dictionary.%s does not accept Set assignment", name)
+}
+
 func (d *Dictionary) InvokeMember(name string, args []Variant) (Variant, error) {
 	switch strings.ToLower(name) {
 	case "add":
