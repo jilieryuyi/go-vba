@@ -3,6 +3,9 @@ package interpreter
 import (
 	"bytes"
 	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/parser"
 )
 
 func TestBinaryGetPutUsesOneBasedBytePositions(t *testing.T) {
@@ -56,4 +59,19 @@ func TestSeekFileNumberRetainsOneBasedBinaryBytePositions(t *testing.T) {
 	position := int64(3)
 	if got, err := ctx.SeekFileNumber(6, &position); err != nil || got != 3 { t.Fatalf("Seek = %d, %v", got, err) }
 	if got, err := ctx.Loc(6); err != nil || got != 2 { t.Fatalf("Loc = %d, %v; want zero-based byte offset 2", got, err) }
+}
+
+
+func TestSeekStatementExecutesAgainstRandomFile(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["records.dat"] = &memoryVBAStream{data: []byte{1, 2, 3, 4, 5, 6, 7, 8}}
+	if err := ctx.OpenFileNumber(7, "records.dat", VBAFileRandom, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	if err := ctx.SetRandomRecordLength(7, 4); err != nil { t.Fatal(err) }
+	tokens, lexDiagnostics := lexer.New("Seek #7, 2").Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+	statements, diagnostics := parser.New(tokens).ParseStatements()
+	if len(diagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", diagnostics) }
+	if err := ctx.Execute(statements); err != nil { t.Fatalf("execute Seek #: %v", err) }
+	got, err := ctx.SeekFileNumber(7, nil)
+	if err != nil || got != 2 { t.Fatalf("current record = %d, %v; want 2", got, err) }
 }
