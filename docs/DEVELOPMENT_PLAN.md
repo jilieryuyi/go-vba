@@ -958,6 +958,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 ### P3-19 — 跨项目数组 ByRef 参数语义扩展（2026-12-02）
 
+- [x] 增加跨项目同名 UDT 数组身份冲突验收：两个 Project 分别声明同名 Record，ByRef 数组参数按声明 identity 拒绝错配，callee 不进入且 caller 数据不变（Go 1.23 CI Run 46771458628 通过）。
+
 - [x] 源码级跨项目调用支持声明数组整体 ByRef：目标过程可修改多个元素，调用方数组共享同一存储；覆盖固定/动态数组、多层过程转发及二维非零下界数组（Go 1.23 CI Run 46768939764 通过）。
 - [x] 源码级跨项目调用支持数组元素 lvalue ByRef，并验证额外括号强制按值与整个数组 ByRef 的区别；整个数组经额外括号不得被接受为 ByRef 数组；补齐 UDT 数组元素字段 lvalue（items(1).Count）写回（Go 1.23 CI Run 46768939764 通过）。
 - [x] 扩展跨项目数组类型矩阵：Long/String/Variant/UDT 元素约束、上下界与维数不匹配、未声明数组、ByVal 声明数组拒绝、ByVal Variant 数组副本隔离；String() 正反向类型匹配、非零下界写回及 ByVal String() 拒绝由源码级跨项目回归覆盖（Go 1.23 CI Run 46770898967 通过）。
@@ -994,3 +996,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 与已有 Long()、Variant()、Public UDT() 数组测试合并后，覆盖强类型数组与 Variant 数组的元素类型约束；已分配数组 rank 检查、未分配动态数组由 callee ReDim、ByVal Variant 数组副本隔离和宿主对象引用身份也有独立回归。
 - 最终代码提交：`8e6a9c69ae874250217982aabc1f2debee937277`；Go 1.23 CI Run `46770898967` 的 Check formatting、`go test ./...`、`go vet ./...` 全部 success。
 - 本项勾选后，计划统计为 **278/436（63.8%）**。这只是显式任务交付率，不是 Microsoft VBA/Office 兼容率。
+
+
+#### P3-19 — 跨项目同名 UDT 数组身份冲突（2026-12-02）
+
+- 新增 `TestSourceLevelCrossProjectByRefUDTArrayRejectsSameNamedForeignDeclaration`：两个独立 Project 各自声明同名 `Record`，调用方将本地 `Record()` 数组传给目标项目的 `ByRef items() As Record`。
+- 绑定阶段按 UDT declaration identity 而不是名称判断，返回 `ErrUDTTypeMismatch`；目标过程入口计数保持 0，调用方数组字段值保持原值。
+- 最终代码提交 `5ef0af0fa5f6905904ef1866d6bf04e693c3847f`；Go 1.23 CI Run `46771458628` 的 Check formatting、`go test ./...`、`go vet ./...` 全部 success。
+- 本次新增一项并完成，计划复选框统计为 **279/437（63.8%）**。此为登记任务交付率，不代表 Microsoft Office VBA 兼容率。
