@@ -1645,3 +1645,14 @@
 - **提交：** AST `39d36f3205edffbf5d346a57926b013579233469`；Parser `fd221cd6ebf440ed4aec4d1129e9780b38325bd8`；Parser 测试 `296443ec4a4950f17357318999362383403ba92c`。
 - **验证：** 已提交 GitHub；本轮未在本地工作树执行 Go 测试，CI 结果待 Actions 返回，不能标记为通过。
 - **下一步：** 先检查本轮 CI；随后将三个 AST 节点接入 Interpreter，并明确 Random record 与 Binary byte-position 的差异。
+
+
+### 2026-12-01 — P6-11 Seek # 执行器与 Random 位置语义
+
+- `Seek #` 已接入 Interpreter statement dispatch；文件号和位置表达式经过 Variant/Long 转换及 1-based 范围校验，再调用统一文件定位 API。
+- `SeekFileNumber` 现在按文件模式解释位置：Random 模式使用 1-based 记录号，Binary/其他模式使用 1-based 字节位置；Random 模式未配置记录长度时明确报错。
+- `Loc` 对 Random 模式返回当前记录逻辑位置（初始位置为 0），其他模式保留零基字节偏移。
+- 新增 Random Loc/Seek 记录位置测试，以及 Binary 仍按字节位置工作的回归测试。
+- **尚未完成：** `Get #` / `Put #` AST/Parser 已有，但尚未接入执行器；VBA 类型序列化、Open Len 解析/执行、EOF 的 Random 模式语义、Office 差分验证仍待完成。
+- **提交：** `270dafe8`（Loc/Seek 模式语义）、`18a70830`（Seek 执行器接线）、`4848bc30`（测试）、`4a2e0743` / `73ad6ce0`（Seek 范围校验与诊断修正）。
+- **验证：** GitHub 文件提交成功；当前未执行本地 gofmt、go test ./... 或 go vet ./...，也未取得本轮 Actions 的完成结果，不能标记为通过。
