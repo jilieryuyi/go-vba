@@ -1563,8 +1563,8 @@ func TestSourceLevelCrossProjectByRefNestedUDTFieldAndArrayWriteBack(t *testing.
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
 		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{{
 			Name: "item", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "LineItem"},
-		}}, nil, "item.Count = item.Count + 4
-item.Values(2) = item.Values(2) + 8"),
+		}}, nil, `item.Count = item.Count + 4
+item.Values(2) = item.Values(2) + 8`),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -1596,10 +1596,10 @@ item.Values(2) = item.Values(2) + 8"),
 			Name: "invoice", Type: &ast.TypeReference{Name: "Invoice"},
 		}}},
 		procedure("Run", ast.SubProcedure, nil, nil,
-			"invoice.Item.Count = 3
+			`invoice.Item.Count = 3
 ReDim invoice.Item.Values(1 To 3)
 invoice.Item.Values(2) = 10
-Call Lib.Api.Mutate(invoice.Item)"),
+Call Lib.Api.Mutate(invoice.Item)`),
 	}}); err != nil {
 		t.Fatal(err)
 	}
