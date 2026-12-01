@@ -2485,3 +2485,15 @@
 - 固定数组整体 ByRef、数组元素 ByRef、额外括号数组拒绝的基础测试提交 67a3fc378df2bb736545b68b93dd6b5c30df3df0，CI Run 46742724993 同样三项全部通过。
 - 当前登记任务统计仍为 274/436（62.8%）。四个跨项目数组参数任务仍未整体完成，因为多维数组、Variant/UDT 元素 identity、完整边界矩阵和 Office 差分尚未验收。
 
+
+## 2026-12-02 — 跨项目数组秩、二维边界与 UDT 元素 lvalue
+
+- 在 invokeProcedureDeclaration 的 ByRef 数组参数绑定阶段增加 rank 校验：对已分配数组读取 ArrayBounds()，实参数组维数必须与形参声明维数一致；数组上下界仍由调用方存储决定，不要求与形参 AST 中的示例边界完全一致。未分配动态数组没有运行时 bounds，暂不做 rank 校验。
+- 修复 resolveUDTFieldParent：现在支持通过 CallExpression / IndexExpression 解析数组元素存储单元，再判断其是否为 UDT；因此 items(1).Count 会走 UDT 字段 lvalue，而不是落入 Host Object 成员访问路径。
+- 新增二维数组跨项目 ByRef 测试，覆盖负下界、非零下界及两角元素写回；新增 rank mismatch 测试，断言目标过程入口计数为 0。
+- 新增跨项目 Public UDT 数组整体 ByRef 测试，覆盖来源项目声明身份、数组元素 UDT 字段写回；新增 ByVal Variant 数组中宿主对象引用身份保留测试。
+- 最终代码/测试提交：c3c01698439251faee7d2b90698bcc2c9f6d0506；底层 rank 校验提交：8f75196bcb5d7624306af3e58dfebd5b799bd45d；UDT 数组元素 lvalue 修复提交：e7da6dc4768e1efcf95cae04f58939de6bc09106。
+- 最终验收 CI Run 46768939764（Go 1.23）Check formatting、go test ./...、go vet ./... 全部 success；UDT lvalue 修复的前序 Run 46768901567 也全部 success。
+- 中间失败已通过 Actions 日志定位：首版 UDT 数组测试在数组元素字段赋值处暴露了 lvalue 解析缺口，已修复底层实现并保留直接字段写回测试；不以失败中间 Run 作为最终验收。
+- 当前计划统计：276/436（63.3%），仅表示已登记任务交付率，不是 Office VBA 兼容率。P3-19 数组类型矩阵及绑定失败后的完整上下文恢复仍待继续。
+- Windows Microsoft Office VBA 差分测试尚未执行。
