@@ -265,19 +265,20 @@ func encodeVBAFileDecimal(value runtime.Variant) ([]byte, error) {
 		return nil, err
 	}
 	scale := -1
-	denominator := rational.Denom()
+	var coefficient *big.Int
 	power := big.NewInt(1)
 	for candidate := 0; candidate <= 28; candidate++ {
-		if power.Cmp(denominator) == 0 {
+		scaled := new(big.Rat).Mul(rational, new(big.Rat).SetInt(power))
+		if scaled.IsInt() {
 			scale = candidate
+			coefficient = new(big.Int).Set(scaled.Num())
 			break
 		}
 		power.Mul(power, big.NewInt(10))
 	}
 	if scale < 0 {
-		return nil, fmt.Errorf("VBA file I/O: Decimal denominator is not a power of ten")
+		return nil, fmt.Errorf("VBA file I/O: Decimal cannot be represented with a scale from 0 to 28")
 	}
-	coefficient := new(big.Int).Set(rational.Num())
 	sign := byte(0)
 	if coefficient.Sign() < 0 {
 		sign = 0x80
