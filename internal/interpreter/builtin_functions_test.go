@@ -26,9 +26,15 @@ func TestCoreVBABuiltInFunctions(t *testing.T) {
 		{expression: "TypeName(123)", wantText: "Long", kind: "text"},
 		{expression: "TypeName(Null)", wantText: "Null", kind: "text"},
 		{expression: "TypeName(Array(1, 2))", wantText: "Variant()", kind: "text"},
+		{expression: "CStr(42)", wantText: "42", kind: "text"},
 		{expression: "VarType(123)", wantNumber: 3, kind: "number"},
 		{expression: "VarType(True)", wantNumber: 11, kind: "number"},
 		{expression: "VarType(Array(1, 2))", wantNumber: 8204, kind: "number"},
+		{expression: "CLng(\"41\")", wantNumber: 41, kind: "number"},
+		{expression: "CInt(12)", wantNumber: 12, kind: "number"},
+		{expression: "VarType(CByte(2))", wantNumber: 17, kind: "number"},
+		{expression: "VarType(CDate(2))", wantNumber: 7, kind: "number"},
+		{expression: "CBool(\"True\")", wantBool: true, kind: "bool"},
 	}
 	for _, test := range tests {
 		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
