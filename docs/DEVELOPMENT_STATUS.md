@@ -2520,3 +2520,12 @@
 - 最终代码提交：`8e6a9c69ae874250217982aabc1f2debee937277`；Go 1.23 CI Run `46770898967` 的格式检查、`go test ./...`、`go vet ./...` 全部通过。
 - 计划进度：**278/436（63.8%）**。该数字仅代表当前计划复选框交付率，不代表 Office VBA 兼容率。
 - 尚未完成：Windows Microsoft Office VBA 差分验证；COM/Office 宿主互操作；完整 VBA 语言兼容验收。
+
+
+## 2026-12-02 — 跨项目同名 UDT 数组身份冲突
+
+- 新增独立 Project 的同名 UDT 声明场景：Library 与 Consumer 各自声明 `Record`，字段结构相同但 project/declaration identity 不同。
+- Consumer 的 `Record()` 数组传给 Library 的 `ByRef items() As Record` 时，参数绑定按 identity 拒绝，而非仅比较 UDT 名称。
+- 回归断言 `ErrUDTTypeMismatch`、目标过程体入口计数为 0、调用方数组字段未改变。
+- 代码提交：`5ef0af0fa5f6905904ef1866d6bf04e693c3847f`。Go 1.23 CI Run `46771458628` 的格式检查、`go test ./...`、`go vet ./...` 全部通过。
+- 当前计划进度：**279/437（63.8%）**，仅表示显式开发任务完成率。Windows Microsoft Office VBA 差分验证尚未执行。
