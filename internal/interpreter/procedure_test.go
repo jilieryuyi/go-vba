@@ -754,3 +754,61 @@ func TestObjectParameterAndReturnTypesAreEnforced(t *testing.T) {
 		t.Fatalf("object function result error = %v, want ErrObjectTypeMismatch", err)
 	}
 }
+
+
+func TestByValUDTParameterUsesDeepValueCopy(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ByValUDTCopy",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+				udtField("Count", "Long"),
+				{
+					Name: "Values", Type: udtType("Long"), IsArray: true,
+					Dimensions: []*ast.ArrayBound{{
+						Lower: parseExpressionForContext("1"),
+						Upper: parseExpressionForContext("2"),
+					}},
+				},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "source", Type: udtType("Record")},
+				{Name: "observed", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			procedure("MutateCopy", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "item", Passing: ast.ByVal, Type: udtType("Record")}},
+				nil,
+				"item.Count = 99: item.Values(1) = 77: observed = item.Count + item.Values(1)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("ByValUDTCopy", parseStatementsForContext(
+		"source.Count = 10: source.Values(1) = 20: MutateCopy source")); err != nil {
+		t.Fatalf("execute ByVal UDT procedure: %v", err)
+	}
+	source, err := ctx.modules["byvaludtcopy"].variables.Get("source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, _ := source.Field("Count")
+	if got, _ := count.Int64(); got != 10 {
+		t.Fatalf("caller UDT scalar field = %d, want 10", got)
+	}
+	values, _ := source.Field("Values")
+	first, err := values.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := first.Int64(); got != 20 {
+		t.Fatalf("caller UDT array element = %d, want 20", got)
+	}
+	observed, err := ctx.modules["byvaludtcopy"].variables.Get("observed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := observed.Int64(); got != 176 {
+		t.Fatalf("callee observed value = %d, want 176", got)
+	}
+}
