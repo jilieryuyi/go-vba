@@ -2548,3 +2548,13 @@
 - 最终代码提交：98a2b91ca150d5218dfc55f24a1cc0df6f1bacf1；Go 1.23 CI Run 46772572088：Check formatting、go test ./...、go vet ./... 全通过。
 - 两个中间提交因测试源码字面量及文件尾格式问题失败，已修正；不作为验收结果。
 - 当前计划统计：281/439（64.0%），仅代表计划任务复选框交付率，不代表 Office VBA 兼容率。
+
+## 2026-12-02 — 三层 UDT 嵌套数组元素跨项目 ByRef
+
+- 新增 TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack。
+- 通过 Public UDT 依赖图导入 Root → Middle → Leaf 三层声明；Leaf 内部包含动态 Long() 数组。
+- Consumer 将 root.Middle.Leaf.Values(2) 直接作为 ByRef Long 传给 Library；目标过程将 33 改为 42，调用方从原变量最深层路径读取到 42。
+- 同时验证 Values(-2) 保持原值，目标过程入口计数为 1。
+- 最终代码提交：895a7a762b3fc2b974330f2276f83496317e1a70；Go 1.23 CI Run 46773362044 的 Check formatting、go test ./...、go vet ./... 均通过。
+- 本轮过程中的若干中间提交曾触发 gofmt 或测试编译失败，均已按 CI 日志修正；以最终提交和 Run 46773362044 为验收依据。
+- 当前计划复选框统计：288/446（64.6%），仅表示开发计划任务交付率，不代表 Office VBA 兼容率。
