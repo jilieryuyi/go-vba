@@ -7,28 +7,28 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
-// VBAUDTFieldLayout describes one fixed-width scalar field in declaration
-// order. Offset is explicit because VBA UDT alignment is target/ABI-sensitive;
-// this layer never guesses padding from the Go host architecture.
+// VBAUDTFieldLayout describes one field in declaration order. Offset is
+// explicit because VBA UDT alignment is target/ABI-sensitive. String fields
+// require an explicit fixed width and encoding; no host code page is inferred.
 type VBAUDTFieldLayout struct {
 	Name   string
 	Kind   runtime.Kind
 	Offset int
-	Size   int
+	Size     int
+	Encoding string // currently "ASCII" for fixed-width String fields
 }
 
-// VBAUDTLayout is a validated byte layout for the currently supported UDT
-// scalar subset. Fields remain in source declaration order while offsets
-// define their actual byte positions.
+// VBAUDTLayout is a validated byte layout for the supported UDT field subset.
+// Fields remain in source declaration order while offsets define byte positions.
 type VBAUDTLayout struct {
 	Name   string
 	Fields []VBAUDTFieldLayout
 	Size   int
 }
 
-// NewVBAUDTLayout validates an explicit UDT layout. A negative Offset is
-// invalid; gaps are permitted and are encoded as zero-filled bytes. Overlaps,
-// duplicate names, and variable-width/host-dependent field types are rejected.
+// NewVBAUDTLayout validates an explicit UDT layout. Gaps are zero-filled;
+// overlaps, duplicate names, and variable-width/host-dependent fields are rejected.
+// StringKind is accepted only with a positive Size and Encoding == "ASCII".
 func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -54,14 +54,29 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 		if field.Offset < 0 {
 			return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: negative offset", name, field.Name)
 		}
-		width, err := vbaFileValueSize(field.Kind)
-		if err != nil {
-			return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: %w", name, field.Name, err)
+		width := 0
+		if field.Kind == runtime.StringKind {
+			if field.Size < 1 {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String requires a positive byte width", name, field.Name)
+			}
+			if field.Encoding != "ASCII" {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String requires explicit Encoding \"ASCII\"", name, field.Name)
+			}
+			width = field.Size
+		} else {
+			if field.Encoding != "" {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: Encoding is only valid for fixed String fields", name, field.Name)
+			}
+			var err error
+			width, err = vbaFileValueSize(field.Kind)
+			if err != nil {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: %w", name, field.Name, err)
+			}
+			if field.Size != 0 && field.Size != width {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: declared width %d does not match %s width %d", name, field.Name, field.Size, field.Kind, width)
+			}
+			field.Size = width
 		}
-		if field.Size != 0 && field.Size != width {
-			return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: declared width %d does not match %s width %d", name, field.Name, field.Size, field.Kind, width)
-		}
-		field.Size = width
 		if field.Offset > int(^uint(0)>>1)-width {
 			return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: field end overflows int", name, field.Name)
 		}
@@ -110,7 +125,17 @@ func (layout VBAUDTLayout) Encode(values map[string]runtime.Variant) ([]byte, er
 		if value.Kind() != field.Kind {
 			return nil, fmt.Errorf("VBA UDT %s.%s: got %s, want %s", layout.Name, field.Name, value.Kind(), field.Kind)
 		}
-		encoded, err := encodeVBAFileValue(value)
+		var encoded []byte
+		var err error
+		if field.Kind == runtime.StringKind {
+			textValue, textErr := value.Text()
+			if textErr != nil {
+				return nil, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, textErr)
+			}
+			encoded, err = encodeVBAUDTFixedString(textValue, field.Size)
+		} else {
+			encoded, err = encodeVBAFileValue(value)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, err)
 		}
@@ -134,7 +159,15 @@ func (layout VBAUDTLayout) Decode(data []byte) (map[string]runtime.Variant, erro
 	values := make(map[string]runtime.Variant, len(layout.Fields))
 	for _, field := range layout.Fields {
 		end := field.Offset + field.Size
-		value, consumed, err := decodeVBAFileValue(field.Kind, data[field.Offset:end])
+		var value runtime.Variant
+		var consumed int
+		var err error
+		if field.Kind == runtime.StringKind {
+			value = runtime.String(strings.TrimRight(string(data[field.Offset:end]), " "))
+			consumed = field.Size
+		} else {
+			value, consumed, err = decodeVBAFileValue(field.Kind, data[field.Offset:end])
+		}
 		if err != nil {
 			return nil, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, err)
 		}
@@ -144,4 +177,28 @@ func (layout VBAUDTLayout) Decode(data []byte) (map[string]runtime.Variant, erro
 		values[field.Name] = value
 	}
 	return values, nil
+}
+
+
+// encodeVBAUDTFixedString implements the deliberately narrow ASCII fixed-field
+// policy. Values are space-padded to the declared byte width; overlong and
+// non-ASCII values are rejected rather than truncated or code-page converted.
+func encodeVBAUDTFixedString(value string, width int) ([]byte, error) {
+	if width < 1 {
+		return nil, fmt.Errorf("fixed String width must be positive")
+	}
+	if len(value) > width {
+		return nil, fmt.Errorf("String requires %d bytes; fixed field width is %d", len(value), width)
+	}
+	for i := 0; i < len(value); i++ {
+		if value[i] > 0x7f {
+			return nil, fmt.Errorf("fixed String contains non-ASCII byte at offset %d", i)
+		}
+	}
+	encoded := make([]byte, width)
+	for i := range encoded {
+		encoded[i] = ' '
+	}
+	copy(encoded, value)
+	return encoded, nil
 }
