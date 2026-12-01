@@ -83,6 +83,15 @@ func (p *Parser) parseStatement() ast.Statement {
 	if strings.EqualFold(t.Lexeme, "input") && p.peekN(1).Kind == token.Hash {
 		return p.parseInputFileStatement()
 	}
+	if strings.EqualFold(t.Lexeme, "get") && p.peekN(1).Kind == token.Hash {
+		return p.parseGetFileStatement()
+	}
+	if strings.EqualFold(t.Lexeme, "put") && p.peekN(1).Kind == token.Hash {
+		return p.parsePutFileStatement()
+	}
+	if strings.EqualFold(t.Lexeme, "seek") && p.peekN(1).Kind == token.Hash {
+		return p.parseSeekFileStatement()
+	}
 	if t.Kind == token.Keyword {
 		switch strings.ToLower(t.Lexeme) {
 		case "dim", "static", "const":
