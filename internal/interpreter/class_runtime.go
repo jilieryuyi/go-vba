@@ -19,6 +19,7 @@ type classDefinition struct {
 	events           map[string]*ast.EventDeclaration
 	withEventsFields map[string]bool
 	defaultMember    string
+	implements       []string
 }
 
 type classInstance struct {
@@ -107,6 +108,22 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 			definition.events[eventKey] = item
 		}
 	}
+	seenInterfaces := make(map[string]bool)
+	for _, interfaceName := range module.Implements {
+		interfaceKey := normalizeIdentifier(interfaceName)
+		if interfaceKey == "" || seenInterfaces[interfaceKey] {
+			return fmt.Errorf("%w: duplicate or empty interface %q in %s", ErrInvalidInterfaceImplementation, interfaceName, module.Name)
+		}
+		seenInterfaces[interfaceKey] = true
+		contract := c.classes[interfaceKey]
+		if contract == nil {
+			return fmt.Errorf("%w: interface class %s is not registered", ErrInvalidInterfaceImplementation, interfaceName)
+		}
+		if err := validateInterfaceImplementation(module.Name, definition, contract); err != nil {
+			return err
+		}
+		definition.implements = append(definition.implements, contract.module.Name)
+	}
 	for _, attribute := range module.Attributes {
 		if attribute == nil || attribute.Value == nil {
 			continue
@@ -135,11 +152,68 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 
 // VBATypeName reports the declared VBA Class Module name for typed
 // object-variable checks and host-neutral adapter interoperability.
+func validateInterfaceImplementation(className string, implementation, contract *classDefinition) error {
+	for _, declarations := range contract.procedures {
+		for _, required := range declarations {
+			if required == nil || (required.Access != ast.PublicAccess && required.Access != ast.DefaultAccess && required.Access != ast.GlobalAccess) {
+				continue
+			}
+			memberName := "_" + contract.module.Name + "_" + required.Name
+			var actual *ast.ProcedureDeclaration
+			for _, candidate := range implementation.procedures[normalizeIdentifier(memberName)] {
+				if candidate.Kind == required.Kind {
+					actual = candidate
+					break
+				}
+			}
+			if actual == nil || !sameProcedureSignature(required, actual) {
+				return fmt.Errorf("%w: %s must provide %s with a compatible signature", ErrInvalidInterfaceImplementation, className, memberName)
+			}
+		}
+	}
+	return nil
+}
+
+func sameProcedureSignature(required, actual *ast.ProcedureDeclaration) bool {
+	if required == nil || actual == nil || required.Kind != actual.Kind || len(required.Parameters) != len(actual.Parameters) {
+		return false
+	}
+	if !sameTypeReference(required.ReturnType, actual.ReturnType) {
+		return false
+	}
+	for i := range required.Parameters {
+		left, right := required.Parameters[i], actual.Parameters[i]
+		if left == nil || right == nil || left.Passing != right.Passing || left.Optional != right.Optional || left.ParamArray != right.ParamArray || !sameTypeReference(left.Type, right.Type) {
+			return false
+		}
+	}
+	return true
+}
+
+func sameTypeReference(left, right *ast.TypeReference) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return strings.EqualFold(left.Name, right.Name) && left.IsObject == right.IsObject && left.IsVariant == right.IsVariant
+}
+
 func (o *classInstance) VBATypeName() string {
 	if o == nil || o.class == nil || o.class.module == nil {
 		return ""
 	}
 	return o.class.module.Name
+}
+
+func (o *classInstance) ImplementsVBAType(name string) bool {
+	if o == nil || o.class == nil {
+		return false
+	}
+	for _, implemented := range o.class.implements {
+		if strings.EqualFold(implemented, name) {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, error) {
