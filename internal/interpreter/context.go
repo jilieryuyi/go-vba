@@ -88,6 +88,7 @@ type EvaluationContext struct {
 	moduleSequence         uint64
 	classes                map[string]*classDefinition
 	userTypes              map[string]*ast.UserTypeDeclaration
+	udtLayouts             map[string]VBAUDTLayout
 	objectFactories        map[string]func() (runtime.Object, error)
 	fileSystem             FileSystem
 	openFiles              map[int]*vbaOpenFile
@@ -114,6 +115,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		staticLocals:        make(map[*ast.ProcedureDeclaration]*Environment),
 		classes:             make(map[string]*classDefinition),
 		userTypes:           make(map[string]*ast.UserTypeDeclaration),
+		udtLayouts:          make(map[string]VBAUDTLayout),
 		objectFactories:     make(map[string]func() (runtime.Object, error)),
 		openFiles:           make(map[int]*vbaOpenFile),
 		builtinFunctions:    make(map[string]BuiltinFunction),
@@ -125,6 +127,47 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 	_ = context.registerBuiltInFileIOFunctions()
 	_ = context.registerDirFunction()
 	return context
+}
+
+// RegisterVBAUDTLayout installs an explicit byte layout for a declared UDT.
+// Offsets and padding must come from the host/target VBA compatibility profile;
+// this method deliberately does not infer them from Go or declaration order.
+func (c *EvaluationContext) RegisterVBAUDTLayout(layout VBAUDTLayout) error {
+	if c == nil {
+		return fmt.Errorf("VBA UDT layout: nil evaluation context")
+	}
+	validated, err := NewVBAUDTLayout(layout.Name, layout.Fields)
+	if err != nil {
+		return err
+	}
+	key := normalizeIdentifier(validated.Name)
+	if c.udtLayouts == nil {
+		c.udtLayouts = make(map[string]VBAUDTLayout)
+	}
+	if _, exists := c.udtLayouts[key]; exists {
+		return fmt.Errorf("VBA UDT layout %q is already registered", validated.Name)
+	}
+	if declaration := c.userTypes[key]; declaration != nil {
+		if !strings.EqualFold(declaration.Name, validated.Name) {
+			return fmt.Errorf("VBA UDT layout name %q does not match declaration %q", validated.Name, declaration.Name)
+		}
+		declared := make(map[string]*ast.VariableDeclarator, len(declaration.Fields))
+		for _, field := range declaration.Fields {
+			if field != nil {
+				declared[normalizeIdentifier(field.Name)] = field
+			}
+		}
+		if len(declared) != len(validated.Fields) {
+			return fmt.Errorf("VBA UDT layout %s has %d fields; declaration has %d", validated.Name, len(validated.Fields), len(declared))
+		}
+		for _, field := range validated.Fields {
+			if declared[normalizeIdentifier(field.Name)] == nil {
+				return fmt.Errorf("VBA UDT layout %s contains undeclared field %q", validated.Name, field.Name)
+			}
+		}
+	}
+	c.udtLayouts[key] = validated
+	return nil
 }
 
 // RegisterObjectFactory makes a host-independent or adapter-provided VBA
@@ -1713,6 +1756,18 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	}
 	variantTarget := cell.declaredVariant
 	dynamicArray := current.Kind() == runtime.ArrayKind && cell.arrayDeclared && !cell.arrayFixed
+	var udtLayout *VBAUDTLayout
+	if current.Kind() == runtime.UserDefinedKind {
+		typeName, typeErr := current.UserDefinedTypeName()
+		if typeErr != nil {
+			return typeErr
+		}
+		layout, exists := c.udtLayouts[normalizeIdentifier(typeName)]
+		if !exists {
+			return fmt.Errorf("Get: UDT %s has no explicitly registered byte layout", typeName)
+		}
+		udtLayout = &layout
+	}
 	file := c.openFile(number, "Get")
 	if file == nil {
 		return fmt.Errorf("Get: file number %d is not open", number)
@@ -1739,6 +1794,8 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 					return fmt.Errorf("Get: unallocated or empty arrays are not supported in Binary or fixed-array mode")
 				}
 			}
+		} else if udtLayout != nil {
+			size = udtLayout.Size
 		} else if current.Kind() == runtime.StringKind {
 			if file.mode != VBAFileRandom {
 				text, _ := current.Text()
@@ -1829,6 +1886,8 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	var value runtime.Variant
 	if variantTarget {
 		value, _, err = decodeVBAFileVariant(current, data, file.mode == VBAFileRandom)
+	} else if udtLayout != nil {
+		value, err = DecodeVBAUDTValue(*udtLayout, data)
 	} else if current.Kind() == runtime.ArrayKind {
 		if file.mode == VBAFileRandom && dynamicArray {
 			value, err = decodeVBAFileDynamicArray(cell.arrayElementDefault, data)
@@ -1876,7 +1935,17 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		return fmt.Errorf("Put: file number %d is not open", number)
 	}
 	var data []byte
-	if variantValue {
+	if value.Kind() == runtime.UserDefinedKind {
+		typeName, typeErr := value.UserDefinedTypeName()
+		if typeErr != nil {
+			return typeErr
+		}
+		layout, exists := c.udtLayouts[normalizeIdentifier(typeName)]
+		if !exists {
+			return fmt.Errorf("Put: UDT %s has no explicitly registered byte layout", typeName)
+		}
+		data, err = EncodeVBAUDTValue(layout, value)
+	} else if variantValue {
 		data, err = encodeVBAFileVariant(value, file.mode == VBAFileRandom)
 	} else {
 		switch value.Kind() {
