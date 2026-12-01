@@ -150,3 +150,13 @@ Lexer 新增独立 Hash token：当 `#` 在同一物理行内没有后续闭合 
 当前支持 `Print #fileNumber, outputList` 的表达式列表、分号拼接和逗号分隔；语句末尾无分隔符时追加 CRLF，末尾逗号/分号抑制换行。当前逗号分隔使用制表符近似，**不等同于 VBA 的 Print Zones 固定列宽定位**。Variant 格式化也尚未完整覆盖 VBA 的数字、日期、对象及区域设置规则。
 
 当前支持 `Line Input #fileNumber, target`，按 CR、LF 或 CRLF 读取单行，并复用普通赋值语义写入目标。此处仅验证普通变量目标；复杂成员/数组目标、空行、文件末尾错误编号和错误恢复行为仍需扩展测试。
+
+
+## 11. Write # 与 Input # 初始结构化子集
+
+当前支持：
+
+- `Write #fileNumber, expression[, expression ...]`：写出一条 CRLF 记录。字符串双引号转义，Boolean 使用 `#TRUE#` / `#FALSE#`，Null 使用 `#NULL#`，Empty 使用空字段，日期使用 `#...#` 包裹，数值采用当前 CStr 转换。
+- `Input #fileNumber, target[, target ...]`：读取一条文本记录，解析上述字段类型，并通过普通 Let 赋值规则写入变量/赋值目标。
+
+目前 Input # 只处理单条物理记录，不支持跨行字段；不支持对象、数组、Nothing、Missing、CVErr 的 Write # 序列化；日期及数值格式未完整实现区域设置和精度保持；额外字段暂不报错。此处是结构化读写初始子集，不能视为完整 Microsoft VBA 文件 I/O 兼容。
