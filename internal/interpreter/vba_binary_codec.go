@@ -106,16 +106,16 @@ func decodeVBAFileValue(kind runtime.Kind, data []byte) (runtime.Variant, int, e
 	}
 }
 
-// encodeVBAFileArray serializes a one-dimensional homogeneous array as
-// consecutive scalar values. This is an explicit supported subset; the
-// declared lower bound does not alter the physical element order.
+// encodeVBAFileArray serializes an allocated homogeneous array in the runtime's
+// row-major element order. Bounds are retained by the destination on decode;
+// they do not add bytes to this deliberately limited payload representation.
 func encodeVBAFileArray(value runtime.Variant) ([]byte, error) {
 	bounds, err := value.ArrayBounds()
 	if err != nil {
 		return nil, err
 	}
-	if len(bounds) != 1 {
-		return nil, fmt.Errorf("VBA file I/O: only one-dimensional arrays are supported")
+	if len(bounds) == 0 {
+		return nil, fmt.Errorf("VBA file I/O: unallocated arrays cannot be serialized")
 	}
 	elements, err := value.Elements()
 	if err != nil {
@@ -139,15 +139,15 @@ func encodeVBAFileArray(value runtime.Variant) ([]byte, error) {
 	return encoded, nil
 }
 
-// decodeVBAFileArray preserves the destination array's bounds and element
-// subtype, replacing each element from a consecutive scalar byte sequence.
+// decodeVBAFileArray preserves all destination bounds and its element subtype,
+// replacing row-major elements from a consecutive scalar byte sequence.
 func decodeVBAFileArray(destination runtime.Variant, data []byte) (runtime.Variant, error) {
 	bounds, err := destination.ArrayBounds()
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	if len(bounds) != 1 {
-		return runtime.Variant{}, fmt.Errorf("VBA file I/O: only one-dimensional arrays are supported")
+	if len(bounds) == 0 {
+		return runtime.Variant{}, fmt.Errorf("VBA file I/O: unallocated arrays cannot be deserialized")
 	}
 	elements, err := destination.Elements()
 	if err != nil {
