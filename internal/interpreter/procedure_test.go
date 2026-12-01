@@ -1247,3 +1247,130 @@ func TestParenthesizedByRefArgumentForcesValueCopy(t *testing.T) {
 		t.Fatalf("caller value after ordinary ByRef call = %v (numeric value %v, error %v), want 11", got, n, err)
 	}
 }
+
+func TestCallKeywordPreservesForcedByValAndOrdinaryByRef(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
+		}, nil, "value = value + 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("number", runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Call Increment((number))")); err != nil {
+		t.Fatalf("Call with parenthesized ByRef argument: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("number"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 10 {
+		t.Fatalf("caller value after forced ByVal Call = %v, want 10", value)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Call Increment(number)")); err != nil {
+		t.Fatalf("Call with ordinary ByRef argument: %v", err)
+	}
+	value, err = ctx.Evaluate(parseExpressionForContext("number"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := value.Float64(); err != nil || got != 11 {
+		t.Fatalf("caller value after ordinary ByRef Call = %v (numeric value %v, error %v), want 11", value, got, err)
+	}
+}
+
+func TestByValVariantMultidimensionalArrayReDimPreserveIsIsolated(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("MutateAndResize", ast.SubProcedure, []*ast.Parameter{
+			{Name: "payload", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant"}},
+		}, nil, "payload(1, 2) = 99: ReDim Preserve payload(0 To 1, 0 To 3): observedValue = payload(1, 2): observedUpper = UBound(payload, 2)"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("observedValue", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("observedUpper", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{
+		{Lower: 0, Upper: 1},
+		{Lower: 0, Upper: 2},
+	}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{1, 2}, runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Variables.DeclareVariant("payload", array, false); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("MutateAndResize payload")); err != nil {
+		t.Fatalf("pass, mutate and ReDim Preserve Variant array ByVal: %v", err)
+	}
+	observed, err := ctx.Evaluate(parseExpressionForContext("observedValue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := observed.Int64(); got != 99 {
+		t.Fatalf("callee observed element = %v, want 99", observed)
+	}
+	upper, err := ctx.Evaluate(parseExpressionForContext("observedUpper"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := upper.Int64(); got != 3 {
+		t.Fatalf("callee second-dimension upper bound = %v, want 3", upper)
+	}
+
+	callerValue, err := ctx.Evaluate(parseExpressionForContext("payload(1, 2)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := callerValue.Int64(); got != 7 {
+		t.Fatalf("caller array element = %v, want unchanged value 7", callerValue)
+	}
+	callerUpper, err := ctx.Evaluate(parseExpressionForContext("UBound(payload, 2)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := callerUpper.Int64(); got != 2 {
+		t.Fatalf("caller second-dimension upper bound = %v, want unchanged bound 2", callerUpper)
+	}
+}
+
+func TestByRefArrayParameterForwardsThroughMultipleProcedures(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("IncrementArrayElement", ast.SubProcedure, []*ast.Parameter{
+			{Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}, Dimensions: []*ast.ArrayBound{{}}},
+		}, nil, "items(0) = items(0) + 1"),
+		procedure("ForwardArray", ast.SubProcedure, []*ast.Parameter{
+			{Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}, Dimensions: []*ast.ArrayBound{{}}},
+		}, nil, "IncrementArrayElement items"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim values() As Long: ReDim values(0 To 1): values(0) = 40: ForwardArray values")); err != nil {
+		t.Fatalf("forward ByRef array through two procedure frames: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("values(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 41 {
+		t.Fatalf("caller array element after nested ByRef forwarding = %v, want 41", value)
+	}
+}
+
