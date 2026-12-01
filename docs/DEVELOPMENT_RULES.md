@@ -134,3 +134,11 @@
 - Project GUID 可用时优先使用 GUID；无 GUID 时项目名只是确定性回退。加载器若允许同名项目并存，必须提供 GUID 或其他稳定唯一 ID。
 - `EvaluationContext.SetProjectIdentity` 必须在任何模块注册之前调用，注册模块后项目身份不可更改，避免已有 Variant/Environment 类型约束被重键。
 - ProjectReferenceResolver 的跨项目类型解析必须保留目标项目的 ProjectIdentity 和原始声明模块，不得把导入符号重新归属到消费项目。
+
+### 外部 UDT 依赖图导入事务
+
+- 从 Project Reference 导入 UDT 依赖图时，必须先在独立 staging 类型注册表中收集并验证完整依赖图，再原子发布；不得逐节点直接写入正式 EvaluationContext。
+- 任意节点解析失败、Public/Private 可见性不满足、类型声明无效、名称/identity 冲突或循环依赖时，正式上下文的 UDT 声明表与 identity 表必须保持不变。
+- staging 必须复用与正式导入相同的类型声明验证逻辑；不得通过跳过验证或按简单类型名猜测来实现原子性。
+- 回归测试至少覆盖“前置 Public 依赖已成功暂存、后续 Private/无效依赖失败”的情形，并验证失败后上下文仍可用于后续合法导入。
+- 跨项目依赖穿透必须逐跳解析 Project Reference，并保留原始 ProjectIdentity、声明模块及引用链；禁止把二级依赖的类型身份改写为直接引用项目身份。
