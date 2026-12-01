@@ -2361,3 +2361,16 @@
 - **代码最终提交：** `6885027ab806c7c580ea39e32e9592a10a174705`。
 - **边界：** 这是可供 Loader/Host 使用的 alias 路由 API；尚未将 `ProjectName.ModuleName.ProcedureName` 三段限定调用接入 AST CallExpression 的源码执行路径。A->B->A 的源码级递归、异常恢复与跨项目错误帧端到端验证仍待完成。
 - **进度：** DEVELOPMENT_PLAN 的 P3-19 新增/拆分两项已完成任务，当前复选框统计预计为 261/418（62.4%）；统计口径仅为登记任务交付率，不是 Office VBA 兼容率。
+
+
+### 2026-12-02 — 源码级 Project 限定过程调用基础接入
+
+- `EvaluationContext.evaluateCallAt` 现在识别三段 MemberExpression：`ProjectAlias.ModuleName.ProcedureName`。仅当第一段 alias 已注册时进入 Project 路由；普通对象成员和当前项目 ModuleName.ProcedureName 保持既有分派。
+- 目标模块和过程从被引用项目的 module registry 读取；目标 `Option Private Module`、Private procedure 和缺失模块/过程在调用前拒绝。
+- 参数绑定仍复用调用方既有逻辑：调用方求值实参、处理命名参数/Optional/ParamArray，并通过 `resolveLValue` 保留 ByRef cell；最终由目标 EvaluationContext 的 `invokeProcedureDeclaration` 执行，目标项目的模块变量、Options、Static 和 UDT 作用域不迁移到调用方。
+- 新增源码级测试：`Lib.Api.Bump(Counter)` 从调用项目 Function 内执行，ByRef 修改调用方模块变量，目标项目的 Public 模块变量独立更新；另覆盖 Private procedure 与 Option Private Module 拒绝。
+- 修复过程：首次 CI 暴露格式差异，随后按 gofmt 输出修正；以最终 HEAD 验收，不以中间失败 run 作为最终状态。
+- **最终代码 HEAD：** `893143d3f0e3220c8236e7b59198bf24d1a4a824`。
+- **最终 CI：** Run `46735628366`（Go 1.23）Check formatting、Run tests、Run vet 全部 success。
+- **计划进度：** 264/423（62.4%），仅为显式复选框交付率。
+- **尚未完成：** 源码级 UDT ByVal/ByRef/Function 返回组合尚未覆盖；A->B->A 源码级嵌套调用、跨项目异常/错误帧完整性、panic/error 状态恢复、Windows Office 差分仍待完成。不能据此宣称 P3-19 全部完成。
