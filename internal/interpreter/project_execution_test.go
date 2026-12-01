@@ -656,4 +656,3 @@ func TestCrossProjectPanicRestoresEveryExecutionFrame(t *testing.T) {
 		t.Fatalf("shared coordinator retained %d error frames after panic", len(frames))
 	}
 }
-
