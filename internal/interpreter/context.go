@@ -1550,6 +1550,8 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executeOpenFile(node)
 	case *ast.CloseFileStatement:
 		return c.executeCloseFile(node)
+	case *ast.PrintFileStatement:
+		return c.executePrintFile(node)
 	case *ast.OnErrorStatement:
 		switch node.Mode {
 		case ast.OnErrorResumeNext:
@@ -1602,6 +1604,48 @@ func (c *EvaluationContext) evaluateFileNumber(expression ast.Expression) (int, 
 		return 0, fmt.Errorf("file number %d is outside the supported range 1..511", number)
 	}
 	return int(number), nil
+}
+
+
+func (c *EvaluationContext) executePrintFile(statement *ast.PrintFileStatement) error {
+	if statement == nil || statement.FileNumber == nil {
+		return ErrUnsupportedStatement
+	}
+	number, err := c.evaluateFileNumber(statement.FileNumber)
+	if err != nil {
+		return err
+	}
+	for _, item := range statement.Items {
+		if item.Expression != nil {
+			value, err := c.Evaluate(item.Expression)
+			if err != nil {
+				return err
+			}
+			textValue, err := runtime.CStr(value)
+			if err != nil {
+				return err
+			}
+			text, err := textValue.Text()
+			if err != nil {
+				return err
+			}
+			if err := c.WriteLineFileNumber(number, text, false); err != nil {
+				return err
+			}
+		}
+		switch item.Separator {
+		case token.Comma:
+			if err := c.WriteLineFileNumber(number, "\t", false); err != nil {
+				return err
+			}
+		case token.Semicolon:
+			// Semicolon concatenates adjacent output expressions.
+		}
+	}
+	if statement.TrailingSeparator == token.Illegal {
+		return c.WriteLineFileNumber(number, "", true)
+	}
+	return nil
 }
 
 func (c *EvaluationContext) executeOpenFile(statement *ast.OpenFileStatement) error {
