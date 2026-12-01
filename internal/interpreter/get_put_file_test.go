@@ -385,7 +385,7 @@ func TestRandomGetPutDeclaredVariantDecimalAndErrorFromSource(t *testing.T) {
 	if err := ctx.Variables.DeclareVariant("decimalValue", decimal, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Variables.DeclareVariant("errorValue", runtime.ErrorValue(int32(uint32(0x800A0005))), false); err != nil {
+	if err := ctx.Variables.DeclareVariant("errorValue", runtime.ErrorValue(-2146828283), false); err != nil {
 		t.Fatal(err)
 	}
 	executeFileSource(t, ctx, "Open \"variant-decimal.dat\" For Random As #12 Len = 18\nPut #12, 1, decimalValue\ndecimalValue = Empty\nGet #12, 1, decimalValue\nClose #12")
