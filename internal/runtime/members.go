@@ -32,3 +32,22 @@ type IndexedMemberLetWriter interface {
 type IndexedMemberSetWriter interface {
 	SetMemberWithArguments(name string, arguments []Variant, value Variant) error
 }
+
+
+// DefaultMemberInvoker exposes a VBA object's default member for call syntax
+// such as value(index), without requiring the member name at the call site.
+type DefaultMemberInvoker interface {
+	InvokeDefault(arguments []Variant) (Variant, error)
+}
+
+// DefaultMemberLetWriter handles Let assignment through an object's default
+// member, for example value(index) = scalar.
+type DefaultMemberLetWriter interface {
+	LetDefaultWithArguments(arguments []Variant, value Variant) error
+}
+
+// DefaultMemberSetWriter handles Set assignment through an object's default
+// member, for example value(index) = objectReference.
+type DefaultMemberSetWriter interface {
+	SetDefaultWithArguments(arguments []Variant, value Variant) error
+}
