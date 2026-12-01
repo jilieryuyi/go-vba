@@ -43,6 +43,31 @@ func TestBuiltInCollectionSupportsMembersAndForEach(t *testing.T) {
 		t.Fatalf("Item(key) = %d, want 6", n)
 	}
 
+	defaultItem, err := ctx.Evaluate(parseExpressionForContext("items(1)"))
+	if err != nil {
+		t.Fatalf("default Item(index): %v", err)
+	}
+	if n, _ := defaultItem.Int64(); n != 4 {
+		t.Fatalf("default Item(index) = %d, want 4", n)
+	}
+	defaultKeyItem, err := ctx.Evaluate(parseExpressionForContext("items(\"b\")"))
+	if err != nil {
+		t.Fatalf("default Item(key): %v", err)
+	}
+	if n, _ := defaultKeyItem.Int64(); n != 6 {
+		t.Fatalf("default Item(key) = %d, want 6", n)
+	}
+	if err := ctx.Execute(parseStatementsForContext("items(1) = 5")); err != nil {
+		t.Fatalf("default Item Let assignment: %v", err)
+	}
+	updatedItem, err := ctx.Evaluate(parseExpressionForContext("items.Item(1)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := updatedItem.Int64(); n != 5 {
+		t.Fatalf("updated Item(1) = %d, want 5", n)
+	}
+
 	if err := ctx.Execute(parseStatementsForContext("For Each item In items\n total = total + item\nNext item")); err != nil {
 		t.Fatal(err)
 	}
