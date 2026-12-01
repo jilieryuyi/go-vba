@@ -65,6 +65,12 @@ func (p *Parser) parseStatement() ast.Statement {
 			}
 		}
 	}
+	if strings.EqualFold(t.Lexeme, "open") {
+		return p.parseOpenFileStatement()
+	}
+	if strings.EqualFold(t.Lexeme, "close") {
+		return p.parseCloseFileStatement()
+	}
 	if t.Kind == token.Keyword {
 		switch strings.ToLower(t.Lexeme) {
 		case "dim", "static", "const":
@@ -106,6 +112,109 @@ func (p *Parser) parseStatement() ast.Statement {
 
 // parseLocalDeclarationStatement parses procedure-local Dim, Static, and Const
 // declarations and preserves them as statement nodes in the procedure body.
+
+func (p *Parser) parseOpenFileStatement() ast.Statement {
+	start := p.advance()
+	path := p.parse(0)
+	if path == nil {
+		p.errorAt(p.peek(), diagPAR102, "expected path expression after Open")
+		return nil
+	}
+	if !p.matchKeyword("for") {
+		p.errorAt(p.peek(), diagPAR102, "expected For after Open path")
+		return nil
+	}
+	modeToken := p.peek()
+	mode := ast.VBAFileInput
+	switch strings.ToLower(modeToken.Lexeme) {
+	case "input":
+		mode = ast.VBAFileInput
+	case "output":
+		mode = ast.VBAFileOutput
+	case "append":
+		mode = ast.VBAFileAppend
+	case "binary":
+		mode = ast.VBAFileBinary
+	case "random":
+		mode = ast.VBAFileRandom
+	default:
+		p.errorAt(modeToken, diagPAR102, "expected Input, Output, Append, Binary, or Random file mode")
+		return nil
+	}
+	p.advance()
+
+	access := ast.VBAFileRead
+	if mode == ast.VBAFileOutput || mode == ast.VBAFileAppend {
+		access = ast.VBAFileWrite
+	} else if mode == ast.VBAFileBinary || mode == ast.VBAFileRandom {
+		access = ast.VBAFileReadWrite
+	}
+	if p.matchKeyword("access") {
+		switch strings.ToLower(p.peek().Lexeme) {
+		case "read":
+			p.advance()
+			access = ast.VBAFileRead
+		case "write":
+			p.advance()
+			access = ast.VBAFileWrite
+		case "read":
+			p.advance()
+			if !p.matchKeyword("write") {
+				p.errorAt(p.peek(), diagPAR102, "expected Write after Access Read")
+				return nil
+			}
+			access = ast.VBAFileReadWrite
+		default:
+			p.errorAt(p.peek(), diagPAR102, "expected Read, Write, or Read Write after Access")
+			return nil
+		}
+	}
+	if !p.matchKeyword("as") || p.peek().Kind != token.Hash {
+		p.errorAt(p.peek(), diagPAR102, "expected As #file-number after Open mode")
+		return nil
+	}
+	p.advance()
+	number := p.parse(0)
+	if number == nil {
+		p.errorAt(p.peek(), diagPAR102, "expected file number after #")
+		return nil
+	}
+	end := number.GetSpan().End
+	return &ast.OpenFileStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+		Path: path, Mode: mode, Access: access, FileNumber: number,
+	}
+}
+
+func (p *Parser) parseCloseFileStatement() ast.Statement {
+	start := p.advance()
+	statement := &ast.CloseFileStatement{All: true}
+	if p.peek().Kind == token.Newline || p.peek().Kind == token.Colon || p.peek().Kind == token.EOF || p.peek().Kind == token.Comment {
+		statement.Span = source.Span{Start: start.Span.Start, End: start.Span.End}
+		return statement
+	}
+	statement.All = false
+	for {
+		if p.peek().Kind != token.Hash {
+			p.errorAt(p.peek(), diagPAR102, "expected #file-number after Close")
+			return nil
+		}
+		p.advance()
+		number := p.parse(0)
+		if number == nil {
+			p.errorAt(p.peek(), diagPAR102, "expected file number after #")
+			return nil
+		}
+		statement.FileNumbers = append(statement.FileNumbers, number)
+		if p.peek().Kind != token.Comma {
+			break
+		}
+		p.advance()
+	}
+	statement.Span = source.Span{Start: start.Span.Start, End: statement.FileNumbers[len(statement.FileNumbers)-1].GetSpan().End}
+	return statement
+}
+
 func (p *Parser) parseLocalDeclarationStatement() ast.Statement {
 	declaration := p.parseDeclaration()
 	if declaration == nil {
