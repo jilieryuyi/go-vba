@@ -699,6 +699,12 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		}
 		stagedTypes[key] = userType
 	}
+	// Validate every declared UDT, not only types reached by a module
+	// variable. This catches malformed and recursive type graphs even when a
+	// declaration is currently unused.
+	if err := validateUDTDeclarations(stagedTypes, c.classes); err != nil {
+		return fmt.Errorf("module %s UDT declarations: %w", module.Name, err)
+	}
 	moduleVariables := NewChildEnvironment(c.projectEnvironment())
 
 	// Build declarations in an isolated environment first. The module and
