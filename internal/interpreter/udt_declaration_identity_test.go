@@ -9,29 +9,44 @@ import (
 
 func TestRegisterModuleAssignsDistinctIdentitiesToSameNamedPrivateUDTs(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	for _, module := range []*ast.Module{
-		{Name: "FirstModule", Declarations: []ast.Declaration{
-			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "item", Type: udtType("Record")}}},
-		}},
-		{Name: "SecondModule", Declarations: []ast.Declaration{
-			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "item", Type: udtType("Record")}}},
-		}},
-	} {
+	modules := []*ast.Module{
+		{
+			Name: "FirstModule",
+			Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "item", Type: udtType("Record")}}},
+			},
+		},
+		{
+			Name: "SecondModule",
+			Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "item", Type: udtType("Record")}}},
+			},
+		},
+	}
+	for _, module := range modules {
 		if err := ctx.RegisterModule(module); err != nil {
 			t.Fatalf("register %s: %v", module.Name, err)
 		}
 	}
 
 	first, err := ctx.modules["firstmodule"].variables.Get("item")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	second, err := ctx.modules["secondmodule"].variables.Get("item")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	firstIdentity, err := first.UserDefinedTypeIdentity()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	secondIdentity, err := second.UserDefinedTypeIdentity()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if firstIdentity == secondIdentity {
 		t.Fatalf("same-named Private UDT declarations share identity %q", firstIdentity)
 	}
@@ -43,23 +58,37 @@ func TestRegisterModuleAssignsDistinctIdentitiesToSameNamedPrivateUDTs(t *testin
 func TestPublicUDTIdentityBelongsToDeclaringModule(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	declaration := &ast.UserTypeDeclaration{
-		Name: "SharedRecord",
+		Name:   "SharedRecord",
 		Access: ast.PublicAccess,
 		Fields: []*ast.VariableDeclarator{udtField("Value", "Long")},
 	}
-	if err := ctx.RegisterModule(&ast.Module{Name: "TypesModule", Declarations: []ast.Declaration{
-		declaration,
-		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "source", Type: udtType("SharedRecord")}}},
-	}}); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterModule(&ast.Module{
+		Name: "TypesModule",
+		Declarations: []ast.Declaration{
+			declaration,
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "source", Type: udtType("SharedRecord")}}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
 
-	if err := ctx.RegisterModule(&ast.Module{Name: "ConsumerModule", Declarations: []ast.Declaration{
-		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "copy", Type: udtType("SharedRecord")}}},
-	}}); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterModule(&ast.Module{
+		Name: "ConsumerModule",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "copy", Type: udtType("SharedRecord")}}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	source, err := ctx.modules["typesmodule"].variables.Get("source")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	copy, err := ctx.modules["consumermodule"].variables.Get("copy")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	sourceIdentity, _ := source.UserDefinedTypeIdentity()
 	copyIdentity, _ := copy.UserDefinedTypeIdentity()
 	if sourceIdentity != "typesmodule.sharedrecord" || copyIdentity != sourceIdentity {
