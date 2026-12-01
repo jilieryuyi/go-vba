@@ -2,8 +2,8 @@ package interpreter
 
 import (
 	"fmt"
-	"strings"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -59,10 +59,8 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	if procedure == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrUnknownProcedure, moduleName, procedureName)
 	}
-	if semantic.EffectiveAccess(moduleState.module.Kind, procedure) == 0 {
-		return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleName, procedureName)
-	}
-	if semantic.EffectiveAccess(moduleState.module.Kind, procedure) == 1 {
+	access := semantic.EffectiveAccess(moduleState.module.Kind, procedure)
+	if access != ast.PublicAccess && access != ast.GlobalAccess {
 		return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleName, procedureName)
 	}
 	if len(supplied) != len(procedure.Parameters) {
@@ -82,7 +80,7 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 			arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
 			continue
 		}
-		if parameter.Passing == 1 { // ast.ByRef; avoid exposing AST internals in the bridge contract.
+		if parameter.Passing == ast.ByRef {
 			if input.Reference == nil || input.Reference.cell == nil || input.Reference.owner == nil {
 				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires a VariableReference", ErrUnsupportedArgument, parameter.Name)
 			}
@@ -116,10 +114,3 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	return result, nil
 }
 
-// ProjectIdentity reports the identity used for this context's UDT declarations.
-func (c *EvaluationContext) ProjectIdentity() string {
-	if c == nil {
-		return ""
-	}
-	return strings.TrimSpace(c.projectIdentity)
-}
