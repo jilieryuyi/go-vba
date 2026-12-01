@@ -279,3 +279,16 @@ func TestVBAOpenCloseStatementsExecuteFromSource(t *testing.T) {
 		t.Fatalf("open file handles remain: %+v", ctx.openFiles)
 	}
 }
+
+func TestVBAOpenPrintCloseStatementsExecuteFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	source := "Open \"out.txt\" For Output As #1\nPrint #1, \"alpha\"; \"beta\"\nPrint #1, 42\nClose #1"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+	if err := ctx.Execute(statements); err != nil { t.Fatalf("execute: %v", err) }
+	if got, want := string(fs.files["out.txt"].data), "alphabeta42\r\n"; got != want {
+		t.Fatalf("file output = %q, want %q", got, want)
+	}
+}
