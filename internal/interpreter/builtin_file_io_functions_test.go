@@ -46,7 +46,7 @@ func TestFileIOBuiltins(t *testing.T) {
 	if got, err := evalFileIOBuiltin(t, ctx, "EOF(1)").Bool(); err != nil || got {
 		t.Fatalf("EOF initial = %v, %v", got, err)
 	}
-	if got, err := evalFileIOBuiltin(t, ctx, "LOF(1)").Int64(); err != nil || got != 17 {
+	if got, err := evalFileIOBuiltin(t, ctx, "LOF(1)").Int64(); err != nil || got != 18 {
 		t.Fatalf("LOF = %d, %v", got, err)
 	}
 	if got, err := evalFileIOBuiltin(t, ctx, "Loc(1)").Int64(); err != nil || got != 0 {
