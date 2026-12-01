@@ -949,7 +949,6 @@ func TestSourceLevelCrossProjectArrayTypeMismatchDoesNotEnterCallee(t *testing.T
 	}
 }
 
-
 func TestSourceLevelCrossProjectByRefMultidimensionalArrayPreservesNonZeroBounds(t *testing.T) {
 	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	arrayParameter := &ast.Parameter{
