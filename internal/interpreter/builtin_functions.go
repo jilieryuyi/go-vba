@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -104,6 +105,22 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"Sqr":        builtinMathUnary("Sqr", math.Sqrt),
 		"Log":        builtinMathUnary("Log", math.Log),
 		"Exp":        builtinMathUnary("Exp", math.Exp),
+		"Now":         builtinDateTimeNow,
+		"Date":        builtinDateOnly,
+		"Time":        builtinTimeOnly,
+		"Year":        builtinDatePart("Year", func(v time.Time) int { return v.Year() }),
+		"Month":       builtinDatePart("Month", func(v time.Time) int { return int(v.Month()) }),
+		"Day":         builtinDatePart("Day", func(v time.Time) int { return v.Day() }),
+		"Hour":        builtinDatePart("Hour", func(v time.Time) int { return v.Hour() }),
+		"Minute":      builtinDatePart("Minute", func(v time.Time) int { return v.Minute() }),
+		"Second":      builtinDatePart("Second", func(v time.Time) int { return v.Second() }),
+		"Weekday":     builtinWeekday,
+		"MonthName":   builtinMonthName,
+		"WeekdayName": builtinWeekdayName,
+		"DateSerial":  builtinDateSerial,
+		"TimeSerial":  builtinTimeSerial,
+		"DateValue":   builtinDateValue,
+		"TimeValue":   builtinTimeValue,
 	}
 	for name, function := range functions {
 		if err := c.RegisterBuiltinFunction(name, function); err != nil {
