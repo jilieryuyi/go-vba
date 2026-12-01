@@ -362,9 +362,18 @@ func builtinTrim(mode int) BuiltinFunction {
 func builtinInStr(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err := requireBuiltinArity("InStr", arguments, 2, 4); err != nil { return runtime.Variant{}, err }
 	start := int64(1); compare := int64(0); index := 0
-	if len(arguments) == 3 { compare, _ = builtinIntegerArgument("InStr", arguments[2]) }
-	if len(arguments) == 4 { var err error; start, err = builtinIntegerArgument("InStr", arguments[0]); if err != nil { return runtime.Variant{}, err }; index = 1; compare, err = builtinIntegerArgument("InStr", arguments[3]); if err != nil { return runtime.Variant{}, err } }
-	if len(arguments) == 4 && start < 1 { return runtime.Variant{}, fmt.Errorf("InStr: %w", runtime.ErrTypeMismatch) }
+	if len(arguments) >= 3 {
+		var err error
+		start, err = builtinIntegerArgument("InStr", arguments[0])
+		if err != nil { return runtime.Variant{}, err }
+		index = 1
+	}
+	if len(arguments) == 4 {
+		var err error
+		compare, err = builtinIntegerArgument("InStr", arguments[3])
+		if err != nil { return runtime.Variant{}, err }
+	}
+	if start < 1 { return runtime.Variant{}, fmt.Errorf("InStr: %w", runtime.ErrTypeMismatch) }
 	haystack, err := builtinStringArgument("InStr", arguments[index]); if err != nil { return runtime.Variant{}, err }
 	needle, err := builtinStringArgument("InStr", arguments[index+1]); if err != nil { return runtime.Variant{}, err }
 	if compare == 1 { haystack, needle = strings.ToLower(haystack), strings.ToLower(needle) } else if compare != 0 { return runtime.Variant{}, fmt.Errorf("InStr: unsupported compare mode %d", compare) }
