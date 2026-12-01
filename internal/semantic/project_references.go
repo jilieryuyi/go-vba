@@ -133,6 +133,40 @@ func (r *ProjectReferenceResolver) ResolveQualifiedType(alias, moduleName, typeN
 	}
 }
 
+// ReferencedProject returns the loaded project behind an explicit reference alias.
+func (r *ProjectReferenceResolver) ReferencedProject(alias string) (*project.Project, error) {
+	if r == nil {
+		return nil, ErrUnknownProjectReference
+	}
+	view := r.aliases[normalizeName(alias)]
+	if view == nil || view.project == nil {
+		return nil, fmt.Errorf("%w: %s", ErrUnknownProjectReference, alias)
+	}
+	return view.project, nil
+}
+
+// ResolveUnqualifiedType resolves a Public UDT exported by one of this
+// project's direct references and returns the project that owns its declaration.
+func (r *ProjectReferenceResolver) ResolveUnqualifiedType(name string) (ResolvedType, *project.Project, error) {
+	symbol, err := r.ResolveUnqualified(name)
+	if err != nil {
+		return ResolvedType{}, nil, err
+	}
+	if symbol == nil {
+		return ResolvedType{}, nil, fmt.Errorf("%w: %s", ErrUnknownReferencedMember, name)
+	}
+	if symbol.Kind != UserTypeSymbol {
+		return ResolvedType{}, nil, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, name)
+	}
+	for _, view := range r.views {
+		if view.ProjectIdentity == symbol.ProjectIdentity && view.project != nil {
+			resolved, resolveErr := resolvedDeclaredType(symbol.Name, []*Symbol{symbol})
+			return resolved, view.project, resolveErr
+		}
+	}
+	return ResolvedType{}, nil, fmt.Errorf("%w: source project for %s", ErrUnknownProjectReference, name)
+}
+
 // ResolveQualifiedTypePath resolves a type through an explicit chain of project
 // reference aliases. For A -> B -> C, aliases must be ["B", "C"]; the final
 // module and type are resolved in C's own export view. The returned symbol
