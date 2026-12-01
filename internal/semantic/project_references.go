@@ -151,17 +151,17 @@ func (r *ProjectReferenceResolver) ResolveQualifiedTypePath(aliases []string, mo
 		if view == nil {
 			return ResolvedType{}, fmt.Errorf("%w: %s", ErrUnknownProjectReference, alias)
 		}
+		identity := view.ProjectIdentity
+		if visited[identity] {
+			return ResolvedType{}, fmt.Errorf("%w: %s", ErrCyclicProjectReference, alias)
+		}
+		visited[identity] = true
 		if index == len(aliases)-1 {
 			return current.ResolveQualifiedType(alias, moduleName, typeName)
 		}
 		if view.project == nil {
 			return ResolvedType{}, fmt.Errorf("%w: project metadata unavailable for %s", ErrUnknownProjectReference, alias)
 		}
-		identity := view.ProjectIdentity
-		if visited[identity] {
-			return ResolvedType{}, fmt.Errorf("%w: %s", ErrCyclicProjectReference, alias)
-		}
-		visited[identity] = true
 		var err error
 		current, err = BuildProjectReferenceResolver(view.project)
 		if err != nil {
