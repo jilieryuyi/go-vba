@@ -1497,9 +1497,9 @@
 
 - 新增 `EvaluationContext.RegisterBuiltinFunction`：按 VBA 标识符规则进行大小写不敏感注册；回调接收已求值的 Variant 参数，供运行时扩展和 Office Host Adapter 注入函数能力。
 - 调用优先级：当前可见的 VBA 用户过程优先于注册函数；注册函数作为未解析过程的后备入口，不改变现有模块过程和类成员调用分派。
-- 首批内建函数：`IsArray`、`IsObject`、`IsEmpty`、`IsNull`、`IsError`、`IsNumeric`、`TypeName`、`VarType`。
+- 首批内建函数：`IsArray`、`IsObject`、`IsEmpty`、`IsNull`、`IsError`、`IsNumeric`、`TypeName`、`VarType`，以及 `CBool`、`CByte`、`CInt`、`CLng`、`CLngLng`、`CLngPtr`、`CSng`、`CDbl`、`CCur`、`CDec`、`CStr`、`CDate`。
 - 与已有数组内建实现协作：`Array`、`LBound`、`UBound` 继续由数组运行时处理，未复制实现。
 - 类型信息：`TypeName` 支持基础 Variant 子类型、数组、Nothing、GoVBA Class Module 和实现 `runtime.ObjectTypeProvider` 的宿主对象；`VarType` 返回对应 VbVarType 数值，并为 Variant 数组设置 vbArray 标志。
-- 边界：本轮注册回调接收已求值 Variant，暂不保留命名参数/ByRef 左值；`IsNumeric` 的字符串判断按 Go 浮点解析规则实现，区域性小数/千位分隔符尚未纳入；TypeName 对未提供 VBA 类型元数据的宿主对象返回 Object。
+- 边界：本轮注册回调接收已求值 Variant，暂不保留命名参数/ByRef 左值；转换函数复用 runtime.Convert 的显式转换规则；`IsNumeric` 的字符串判断按 Go 浮点解析规则实现，区域性小数/千位分隔符尚未纳入；TypeName 对未提供 VBA 类型元数据的宿主对象返回 Object。
 - 回归：覆盖核心类型判断、TypeName/VarType 数值、数组标志、大小写不敏感的宿主函数注册与重复注册拒绝。
-- 验收：GitHub Actions run `46563571323`（commit `c831ca6c`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 核心判断函数验收：GitHub Actions run `46563571323`（commit `c831ca6c`）gofmt、`go test ./...`、`go vet ./...` 全部通过。\n- 转换函数扩展验收：GitHub Actions run `46563835642`（commit `1232c22b`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
