@@ -1656,3 +1656,12 @@
 - **尚未完成：** `Get #` / `Put #` AST/Parser 已有，但尚未接入执行器；VBA 类型序列化、Open Len 解析/执行、EOF 的 Random 模式语义、Office 差分验证仍待完成。
 - **提交：** `270dafe8`（Loc/Seek 模式语义）、`18a70830`（Seek 执行器接线）、`4848bc30`（测试）、`4a2e0743` / `73ad6ce0`（Seek 范围校验与诊断修正）。
 - **验证：** GitHub 文件提交成功；当前未执行本地 gofmt、go test ./... 或 go vet ./...，也未取得本轮 Actions 的完成结果，不能标记为通过。
+
+
+### 2026-12-01 — Get / Put / Seek 词法与 Parser 接线修正、CI 验证
+
+- Lexer 的文件号 `#` 上下文新增 `Get`、`Put`、`Seek`，避免把 `Get #1` / `Put #1` / `Seek #1` 的文件号标记误识别为日期字面量；原有 `#date#` 日期字面量识别保持独立。
+- Parser statement dispatch 补齐 Get/Put/Seek 三个入口；此前 AST 与解析函数虽存在，但入口未接入，已由端到端 Parser 测试暴露并修正。
+- 修正 Go 格式问题后，GitHub Actions run `46591810906` 全部通过：gofmt 检查、`go test ./...`、`go vet ./...`。
+- **当前真实能力边界：** `Seek #` 已可执行；`Get #` / `Put #` 仍只有 AST/Parser，尚无执行器与 VBA 类型序列化。`Open ... Len =` 仍未接入。
+- **修复提交：** Lexer `5eedb0e1`；Lexer 测试 `48b74ac4`；Parser dispatch `fe86a8d7`；格式修正 `319c78c6`、`ea80759c`、`175e5b10`。CI 验证对应提交 `fe86a8d7`。
