@@ -1640,4 +1640,3 @@ Call Lib.Api.Mutate(invoice.Item)`),
 		t.Fatalf("nested UDT identity = %q, want %q", identity, want)
 	}
 }
-
