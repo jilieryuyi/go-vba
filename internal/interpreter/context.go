@@ -1533,7 +1533,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 					actual, err := value.UserDefinedTypeName()
 					expectedIdentity := c.userTypeIdentity(udtType)
 					actualIdentity, identityErr := value.UserDefinedTypeIdentity()
-					if err != nil || !strings.EqualFold(actual, udtType) || identityErr != nil || actualIdentity != expectedIdentity {
+					if err != nil || !strings.EqualFold(actual, udtType) || identityErr != nil || (actualIdentity != expectedIdentity && !(actualIdentity == "" && c.acceptsIdentitylessHostUDT(udtType, expectedIdentity))) {
 						return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s (%s), got %s (%s)", parameter.Name, ErrUDTTypeMismatch, udtType, expectedIdentity, actual, actualIdentity)
 					}
 				}
@@ -1579,7 +1579,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 						actual, typeErr := argument.cell.arrayElementDefault.UserDefinedTypeName()
 						expectedIdentity := c.userTypeIdentity(udtType)
 						actualIdentity, identityErr := argument.cell.arrayElementDefault.UserDefinedTypeIdentity()
-						if typeErr != nil || !strings.EqualFold(actual, udtType) || identityErr != nil || actualIdentity != expectedIdentity {
+						if typeErr != nil || !strings.EqualFold(actual, udtType) || identityErr != nil || (actualIdentity != expectedIdentity && !(actualIdentity == "" && c.acceptsIdentitylessHostUDT(udtType, expectedIdentity))) {
 							return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires UDT %s (%s), got %s (%s)", ErrUDTTypeMismatch, parameter.Name, udtType, expectedIdentity, actual, actualIdentity)
 						}
 					}
@@ -1647,7 +1647,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			actual, typeErr := value.UserDefinedTypeName()
 			expectedIdentity := c.userTypeIdentity(udtType)
 			actualIdentity, identityErr := value.UserDefinedTypeIdentity()
-			if typeErr != nil || !strings.EqualFold(actual, udtType) || identityErr != nil || actualIdentity != expectedIdentity {
+			if typeErr != nil || !strings.EqualFold(actual, udtType) || identityErr != nil || (actualIdentity != expectedIdentity && !(actualIdentity == "" && c.acceptsIdentitylessHostUDT(udtType, expectedIdentity))) {
 				return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s (%s), got %s (%s)", parameter.Name, ErrUDTTypeMismatch, udtType, expectedIdentity, actual, actualIdentity)
 			}
 		}
