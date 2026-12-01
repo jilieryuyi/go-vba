@@ -526,3 +526,9 @@
 - [x] 增加对象元素拒绝测试，避免把 Host 对象引用或 Go 内存布局写入文件。
 - **兼容性边界：** Variant 元素数组当前仅在 Random 动态数组路径启用；Variant 元素中的 Object、Array、Nothing/Missing 等未定义或不支持的子类型仍明确拒绝。Binary 动态 Variant 数组、Office 字节级差分验证尚未完成。
 - **提交：** codec `4a264fa8`；测试 `0db6715c`。CI 正在执行，结果以 Actions 为准。
+
+
+### P6-14 补充 — Random 动态 Variant() 数组 CI 修复（2026-12-01）
+
+- 前一轮 CI run `46604809740` 失败原因为测试文件仍有三处未格式化的单行 if；Run Tests 与 Vet 因格式门禁失败而跳过。
+- 已在提交 `46be9511` 修正三处格式。后续以该提交对应的 Actions 结果为准。
