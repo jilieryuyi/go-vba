@@ -526,7 +526,6 @@ func (c *EvaluationContext) declareAsNew(environment *Environment, declaration *
 	return nil
 }
 
-
 func (c *EvaluationContext) declaredUDTType(reference *ast.TypeReference) string {
 	if c == nil || reference == nil || reference.IsVariant || reference.IsObject {
 		return ""
