@@ -55,7 +55,8 @@ type Symbol struct {
 	Node       ast.Node
 	IsStatic   bool
 	Access     ast.AccessModifier
-	ModuleName string
+	ModuleName      string
+	ProjectIdentity string
 }
 
 // Scope stores declarations local to one lexical environment.
