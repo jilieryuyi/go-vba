@@ -4,10 +4,10 @@ import (
 	"math/big"
 	"testing"
 
-	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/lexer"
 	"github.com/jilieryuyi/go-vba/internal/parser"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func executeFileSource(t *testing.T, ctx *EvaluationContext, source string) {
@@ -600,8 +600,10 @@ func TestRandomGetPutExplicitUDTLayoutFromSource(t *testing.T) {
 	if len(data) != 24 {
 		t.Fatalf("Random UDT file size = %d, want 24", len(data))
 	}
-	if data[12] != 0 || data[13] != 0 {
-		t.Fatalf("Random record padding not zero-filled: %v", data[12:])
+	for _, b := range data[:12] {
+		if b != 0 {
+			t.Fatalf("unwritten first Random record should remain zero-filled: %v", data[:12])
+		}
 	}
 }
 
@@ -623,7 +625,7 @@ func TestUDTGetPutRequiresRegisteredExplicitLayout(t *testing.T) {
 }
 
 func TestRegisterVBAUDTLayoutValidatesDeclaredTypeWhenAvailable(t *testing.T) {
-	ctx := NewEvaluationContext(ast.ModuleOptions{})
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	layout, err := NewVBAUDTLayout("Bad", []VBAUDTFieldLayout{
 		{Name: "Value", Kind: runtime.LongKind, Offset: 0},
 	})
