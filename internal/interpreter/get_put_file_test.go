@@ -297,3 +297,66 @@ func TestVBAFileStringCodecRejectsNonASCIIAndOversize(t *testing.T) {
 		t.Fatal("expected overlength error")
 	}
 }
+
+
+func TestRandomGetPutDeclaredVariantNumericFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["variant.dat"] = &memoryVBAStream{}
+	if err := ctx.Variables.DeclareVariant("value", runtime.Long(123456), false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"variant.dat\" For Random As #8 Len = 6\nPut #8, 1, value\nvalue = 0\nGet #8, 1, value\nClose #8")
+	if got := fs.files["variant.dat"].data[:2]; string(got) != string([]byte{0x03, 0x00}) {
+		t.Fatalf("Variant descriptor = %v, want Long descriptor [3 0]", got)
+	}
+	value, err := ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	number, err := value.Int64()
+	if err != nil || number != 123456 {
+		t.Fatalf("Variant value = %d, %v; want 123456", number, err)
+	}
+}
+
+func TestRandomGetPutDeclaredVariantStringFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["variant-string.dat"] = &memoryVBAStream{}
+	if err := ctx.Variables.DeclareVariant("value", runtime.String("hello"), false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"variant-string.dat\" For Random As #9 Len = 9\nPut #9, 1, value\nvalue = Empty\nGet #9, 1, value\nClose #9")
+	want := []byte{0x08, 0x00, 0x05, 0x00, 'h', 'e', 'l', 'l', 'o'}
+	if got := fs.files["variant-string.dat"].data[:len(want)]; string(got) != string(want) {
+		t.Fatalf("Variant String bytes = %v, want %v", got, want)
+	}
+	value, err := ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := value.Text()
+	if err != nil || text != "hello" {
+		t.Fatalf("Variant String = %q, %v; want hello", text, err)
+	}
+}
+
+func TestBinaryGetPutDeclaredVariantNumericFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["variant.bin"] = &memoryVBAStream{}
+	if err := ctx.Variables.DeclareVariant("value", runtime.Long(987654), false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"variant.bin\" For Binary Access Read Write As #10\nPut #10,, value\nvalue = 0\nSeek #10, 1\nGet #10,, value\nClose #10")
+	want := []byte{0x03, 0x00, 0x06, 0x12, 0x0f, 0x00}
+	if got := fs.files["variant.bin"].data; string(got) != string(want) {
+		t.Fatalf("Binary Variant bytes = %v, want %v", got, want)
+	}
+	value, err := ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	number, err := value.Int64()
+	if err != nil || number != 987654 {
+		t.Fatalf("Variant value = %d, %v; want 987654", number, err)
+	}
+}
