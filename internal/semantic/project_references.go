@@ -12,6 +12,7 @@ var (
 	ErrUnknownReferencedModule = errors.New("referenced module is not exported")
 	ErrUnknownReferencedMember = errors.New("referenced member is not exported")
 	ErrAmbiguousReferencedName = errors.New("referenced name is ambiguous")
+	ErrCyclicProjectReference = errors.New("cyclic project reference path")
 )
 
 // ProjectReferenceResolver holds deterministic export snapshots for the
@@ -130,6 +131,44 @@ func (r *ProjectReferenceResolver) ResolveQualifiedType(alias, moduleName, typeN
 	default:
 		return ResolvedType{}, fmt.Errorf("%w: %s.%s.%s", ErrInvalidTypeTarget, alias, moduleName, typeName)
 	}
+}
+
+// ResolveQualifiedTypePath resolves a type through an explicit chain of project
+// reference aliases. For A -> B -> C, aliases must be ["B", "C"]; the final
+// module and type are resolved in C's own export view. The returned symbol
+// retains C's original ProjectIdentity and declaration module.
+func (r *ProjectReferenceResolver) ResolveQualifiedTypePath(aliases []string, moduleName, typeName string) (ResolvedType, error) {
+	if r == nil || len(aliases) == 0 {
+		return ResolvedType{}, ErrUnknownProjectReference
+	}
+	current := r
+	visited := make(map[string]bool)
+	for index, alias := range aliases {
+		if current == nil {
+			return ResolvedType{}, fmt.Errorf("%w: %s", ErrUnknownProjectReference, alias)
+		}
+		view := current.aliases[normalizeName(alias)]
+		if view == nil {
+			return ResolvedType{}, fmt.Errorf("%w: %s", ErrUnknownProjectReference, alias)
+		}
+		if index == len(aliases)-1 {
+			return current.ResolveQualifiedType(alias, moduleName, typeName)
+		}
+		if view.project == nil {
+			return ResolvedType{}, fmt.Errorf("%w: project metadata unavailable for %s", ErrUnknownProjectReference, alias)
+		}
+		identity := view.ProjectIdentity
+		if visited[identity] {
+			return ResolvedType{}, fmt.Errorf("%w: %s", ErrCyclicProjectReference, alias)
+		}
+		visited[identity] = true
+		var err error
+		current, err = BuildProjectReferenceResolver(view.project)
+		if err != nil {
+			return ResolvedType{}, fmt.Errorf("reference path %s: %w", alias, err)
+		}
+	}
+	return ResolvedType{}, ErrUnknownProjectReference
 }
 
 // importScope creates the intermediate scope used by a module: its own
