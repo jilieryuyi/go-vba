@@ -2307,4 +2307,4 @@
 - 关键代码提交：3014f5d6d5224527f602907a5133afb5b70c9594；最终修正提交：00b73d0bf529b623d1b9cdea50400e11af9bf7bd；回归测试提交：d4a82262e1a328f2ea42f9e1489587e9e1fcb884（随后格式修正）。
 - 最终代码 CI Run 46668102529（Go 1.23）：Check formatting、Run tests、Run vet 全部通过。中间 CI 曾暴露格式问题及暂存上下文调用位置错误，均已修复；验收以最终提交及该 Run 为准。
 - 仍未完成：二级/多级 Project References 的依赖穿透；跨项目过程执行上下文；Public UDT ByVal/ByRef/Function 返回端到端调用。P3-19 不整体勾选完成。
-- 当前进度：253/405（62.5%），按 DEVELOPMENT_PLAN.md 显式复选框统计，仅代表已登记任务交付率。
+- 当前进度：255/409（62.3%），按 DEVELOPMENT_PLAN.md 显式复选框统计，仅代表已登记任务交付率。
