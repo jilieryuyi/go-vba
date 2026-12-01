@@ -1634,7 +1634,7 @@ func (c *EvaluationContext) executeWriteFile(statement *ast.WriteFileStatement) 
 		}
 		fields = append(fields, field)
 	}
-	return c.WriteLineFileNumber(number, strings.Join(fields, ",") , true)
+	return c.WriteLineFileNumber(number, strings.Join(fields, ","), true)
 }
 
 func encodeWriteField(value runtime.Variant) (string, error) {
@@ -1672,21 +1672,32 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 	}
 	number, err := c.evaluateFileNumber(statement.FileNumber)
 	if err != nil {
-			return err
-		}
+		return err
+	}
 	line, err := c.ReadLineFileNumber(number)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	fields, err := decodeWriteRecord(line)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	if len(fields) < len(statement.Targets) {
 		return fmt.Errorf("Input #: record has %d fields, need %d", len(fields), len(statement.Targets))
 	}
 	for i, target := range statement.Targets {
 		value := fields[i]
 		expression, err := variantLiteralExpression(value, target.GetSpan())
-		if err != nil { return err }
-		assignment := &ast.AssignmentStatement{NodeBase: ast.NodeBase{Span: target.GetSpan()}, Target: target, Value: expression, Kind: ast.LetAssignment}
-		if err := c.ExecuteStatement(assignment); err != nil { return err }
+		if err != nil {
+			return err
+		}
+		assignment := &ast.AssignmentStatement{
+			NodeBase: ast.NodeBase{Span: target.GetSpan()},
+			Target: target, Value: expression, Kind: ast.LetAssignment,
+		}
+		if err := c.ExecuteStatement(assignment); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -1710,7 +1721,8 @@ func decodeWriteRecord(line string) ([]runtime.Variant, error) {
 					closed = true
 					break
 				}
-				b.WriteByte(line[i]); i++
+				b.WriteByte(line[i])
+				i++
 			}
 			if !closed {
 				return nil, fmt.Errorf("Input #: unterminated quoted string")
@@ -1718,17 +1730,25 @@ func decodeWriteRecord(line string) ([]runtime.Variant, error) {
 			field = runtime.String(b.String())
 		} else {
 			start := i
-			for i < len(line) && line[i] != ',' { i++ }
+			for i < len(line) && line[i] != ',' {
+				i++
+			}
 			raw := strings.TrimSpace(line[start:i])
 			switch strings.ToUpper(raw) {
-			case "": field = runtime.Empty()
-			case "#NULL#": field = runtime.Null()
-			case "#TRUE#": field = runtime.Boolean(true)
-			case "#FALSE#": field = runtime.Boolean(false)
+			case "":
+				field = runtime.Empty()
+			case "#NULL#":
+				field = runtime.Null()
+			case "#TRUE#":
+				field = runtime.Boolean(true)
+			case "#FALSE#":
+				field = runtime.Boolean(false)
 			default:
 				if strings.HasPrefix(raw, "#") && strings.HasSuffix(raw, "#") && len(raw) > 2 {
 					date, err := runtime.CDate(runtime.String(raw[1:len(raw)-1]))
-					if err != nil { return nil, fmt.Errorf("Input #: invalid date field %q: %w", raw, err) }
+					if err != nil {
+						return nil, fmt.Errorf("Input #: invalid date field %q: %w", raw, err)
+					}
 					field = date
 					break
 				}
@@ -1746,10 +1766,17 @@ func decodeWriteRecord(line string) ([]runtime.Variant, error) {
 			}
 		}
 		fields = append(fields, field)
-		if i >= len(line) { break }
-		if line[i] != ',' { return nil, fmt.Errorf("Input #: expected comma at byte %d", i) }
+		if i >= len(line) {
+			break
+		}
+		if line[i] != ',' {
+			return nil, fmt.Errorf("Input #: expected comma at byte %d", i)
+		}
 		i++
-		if i == len(line) { fields = append(fields, runtime.Empty()); break }
+		if i == len(line) {
+			fields = append(fields, runtime.Empty())
+			break
+		}
 	}
 	return fields, nil
 }
