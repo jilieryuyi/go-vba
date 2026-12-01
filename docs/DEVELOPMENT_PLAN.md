@@ -762,3 +762,12 @@
 - 首次 Run `46647260233`：格式检查通过；`go test ./...` 因两条 ByRef UDT 测试使用宿主注入变量而缺少声明类型元数据失败。
 - 修复提交 `4032122c9c40456180c70097496eea3f3c7d085e`：改用模块级 VBA UDT 变量声明；增加宿主注入值的类型元数据边界测试。
 - 修复提交对应 Run `46647632003` 已通过：gofmt、go test ./...、go vet ./... 全部成功。
+
+
+### P3-14 — ByVal Variant/UDT 中的 Host Object 引用身份
+
+- [ ] 通过解释器过程调用验证 ByVal Variant 承载 UDT 时，普通 UDT 字段修改不回写调用方。
+- [ ] 验证 UDT 内嵌 Host Object 字段保留同一对象引用；过程内成员调用对调用方持有的对象可见。
+- [ ] 取得 Go 1.23 CI 证据（gofmt、go test ./...、go vet ./...）。
+- **提交：** `a8ea08209ed7275bc9868e943aaefac74c4f537a`；CI 待验收。
+- **边界：** 此测试使用 Host 注入的 UDT/Variant 复合值，不主张 VBA 源码 Type 声明允许任意对象字段；测试验证的是 Variant.Clone 与过程 ByVal 绑定的宿主对象身份契约。
