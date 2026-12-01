@@ -509,5 +509,6 @@
 - [x] 将 Variant codec 接入 Get/Put，按变量声明类型决定是否读写 descriptor；当前限定简单变量标识符。
 - [x] Binary Variant String 无长度前缀，按目标当前 String 长度读取；Random Variant String 依据 16-bit 长度描述符恢复长度，并在 Random 记录内校验负载宽度。
 - [ ] 扩展声明类型识别到可验证的模块成员、属性/索引变量等路径；未识别的表达式继续拒绝 Variant 自动推断。
-- [ ] 补齐 Decimal、Error、Byte 等 payload codec；对规范不支持的子类型保持明确错误。
+- [x] 补齐 Decimal 与 Error payload codec：Error 使用 4-byte HRESULT；Decimal 使用 16-byte DECIMAL（96-bit coefficient + scale/sign），并增加 Random 文件级往返测试。
+- [ ] 研究并实现动态数组 descriptor（2 + 8 × dimension count）及数组数据区；区分动态数组变量、固定数组和 Variant scalar containing array。
 - [ ] 覆盖 Variant 数组与动态数组 descriptor（区分 Variant scalar containing array 与真正 Variant array）。
