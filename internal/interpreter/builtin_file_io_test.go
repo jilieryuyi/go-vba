@@ -326,3 +326,27 @@ func TestVBALineInputStatementExecutesFromSource(t *testing.T) {
 		t.Fatalf("lineText = %q, %v", text, err)
 	}
 }
+
+func TestVBAWriteInputRoundTripFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	for _, name := range []string{"name", "note"} {
+		if err := ctx.Variables.Declare(name, runtime.String(""), false); err != nil { t.Fatal(err) }
+	}
+	if err := ctx.Variables.Declare("age", runtime.Long(0), false); err != nil { t.Fatal(err) }
+	if err := ctx.Variables.Declare("active", runtime.Boolean(false), false); err != nil { t.Fatal(err) }
+	source := "Open \"records.txt\" For Output As #1\nWrite #1, \"Alice, A\" , 37, True, \"say \"\"hi\"\"\"\nClose #1\nOpen \"records.txt\" For Input As #1\nInput #1, name, age, active, note\nClose #1"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+	if err := ctx.Execute(statements); err != nil { t.Fatalf("execute: %v", err) }
+	gotName, _ := ctx.Variables.Get("name")
+	gotAge, _ := ctx.Variables.Get("age")
+	gotActive, _ := ctx.Variables.Get("active")
+	gotNote, _ := ctx.Variables.Get("note")
+	if value, _ := gotName.Text(); value != "Alice, A" { t.Fatalf("name = %q", value) }
+	if value, _ := gotAge.Int64(); value != 37 { t.Fatalf("age = %d", value) }
+	if value, _ := gotActive.Bool(); !value { t.Fatalf("active = %v", value) }
+	if value, _ := gotNote.Text(); value != "say \"hi\"" { t.Fatalf("note = %q", value) }
+	if got := string(fs.files["records.txt"].data); got != "\"Alice, A\",37,#TRUE#,\"say \"\"hi\"\"\"\r\n" { t.Fatalf("serialized record = %q", got) }
+}
