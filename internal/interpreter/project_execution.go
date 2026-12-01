@@ -73,6 +73,9 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	if moduleState == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
 	}
+	if moduleState.options.PrivateModule {
+		return runtime.Variant{}, fmt.Errorf("%w: module %s is Option Private Module", ErrMemberNotAccessible, moduleName)
+	}
 	procedure := moduleState.procedures[normalizeIdentifier(procedureName)]
 	if procedure == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrUnknownProcedure, moduleName, procedureName)
