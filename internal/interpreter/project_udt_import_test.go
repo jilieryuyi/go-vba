@@ -18,9 +18,9 @@ func TestImportReferencedPublicUserTypePreservesDeclarationIdentity(t *testing.T
 		Symbol: &semantic.Symbol{
 			Name:            "Record",
 			Kind:            semantic.UserTypeSymbol,
-			Node:             declaration,
-			Access:           ast.PublicAccess,
-			ModuleName:       "Types",
+			Node:            declaration,
+			Access:          ast.PublicAccess,
+			ModuleName:      "Types",
 			ProjectIdentity: "guid:{library-a}",
 		},
 	}
@@ -48,9 +48,9 @@ func TestImportReferencedUserTypeRejectsPrivateAndConflictingDeclarations(t *tes
 			Symbol: &semantic.Symbol{
 				Name:            "Record",
 				Kind:            semantic.UserTypeSymbol,
-				Node:             declaration,
-				Access:           access,
-				ModuleName:       "Types",
+				Node:            declaration,
+				Access:          access,
+				ModuleName:      "Types",
 				ProjectIdentity: projectID,
 			},
 		}
