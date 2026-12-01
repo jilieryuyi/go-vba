@@ -118,3 +118,98 @@ func TestImplementsInterfaceViewPropertyGetAndLet(t *testing.T) {
 		t.Fatalf("item.Value = %d, want 37", got)
 	}
 }
+
+
+func TestImplementsInterfaceViewPreservesNamedByRefArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IAdjuster", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Adjust",
+			Parameters: []*ast.Parameter{{Name: "amount", Type: longType, Passing: ast.ByRef}},
+		}},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "Adjuster", Kind: ast.ClassModule, Implements: []string{"IAdjuster"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "_IAdjuster_Adjust",
+			Parameters: []*ast.Parameter{{Name: "current", Type: longType, Passing: ast.ByRef}},
+			Body: parseStatementsForContext("current = current + 5"),
+		}},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	source := "Dim item As IAdjuster\nDim number As Long\nSet item = New Adjuster\nnumber = 10\nitem.Adjust amount:=number"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Variables.Get("number")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 15 {
+		t.Fatalf("ByRef named argument = %d, want 15", got)
+	}
+}
+
+func TestImplementsInterfaceViewIndexedPropertyLetAndGet(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IIndexed", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item", ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "IndexedStore", Kind: ast.ClassModule, Implements: []string{"IIndexed"},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IIndexed_Item", ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("_IIndexed_Item = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IIndexed_Item",
+				Parameters: []*ast.Parameter{
+					{Name: "position", Type: longType, Passing: ast.ByVal},
+					{Name: "stored", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mValue = stored"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	source := "Dim item As IIndexed\nSet item = New IndexedStore\nitem.Item(index:=2) = 64"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("item.Item(index:=2)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 64 {
+		t.Fatalf("indexed interface property = %d, want 64", got)
+	}
+}
