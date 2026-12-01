@@ -581,3 +581,12 @@
 - 最终代码提交：`5ef0af0fa5f6905904ef1866d6bf04e693c3847f`；Go 1.23 CI Run `46771458628` 的 Check formatting、`go test ./...`、`go vet ./...` 全部通过。中间提交 `23b41c1` 的格式检查失败已通过移除多余空行修复，不作为最终验收。
 - 当前计划统计：**279/437（63.8%）**。该数字仅表示登记任务交付率，不是 Office VBA 兼容率。
 - 下一轮：继续做跨项目 UDT/Variant 混合数组、UDT 嵌套字段与数组字段的 ByRef lvalue 矩阵；之后扩展 Optional/ParamArray 与错误处理组合。Windows Office VBA 差分验证仍未执行。
+
+## 2026-12-02 — 跨项目嵌套 UDT ByRef 写回（最新交接）
+
+- 最新代码提交：5302c751cb4c3dcd53edb5546dde1b743c0a57f9。
+- CI Run 46772002165 已完成：Go 1.23 的 Check formatting、go test ./...、go vet ./... 全部 success。
+- 新增源码级端到端测试：Consumer 导入 Library 的 Public Invoice → LineItem UDT 依赖图，将 invoice.Item 作为 ByRef 传入 Library；目标过程修改 Count 和动态数组 Values(2)，调用方均观察到写回，identity 保留 Library 原始声明归属。
+- 当前计划复选框统计：280/438（63.9%）；该值是开发任务登记交付率，不是 Office 兼容率。
+- 下一轮优先完成复合 lvalue 组合：嵌套 UDT 字段内的数组元素直接 ByRef、嵌套数组整体 ByRef、3 层以上 UDT 字段链；同时覆盖类型/Rank 不匹配时目标过程不进入、调用状态与值不被污染。之后进入 Optional/Missing/Empty/Null 与 ParamArray 的跨项目组合。
+- Windows Microsoft Office VBA 差分测试仍未执行；Go CI 仅证明内部回归通过。
