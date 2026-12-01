@@ -198,6 +198,29 @@ func (v *classInterfaceView) assignPropertyWithArguments(name string, supplied [
 	return v.instance.assignPropertyWithArguments(actual.Name, forwarded, value, kind, caller)
 }
 
+
+func (v *classInterfaceView) invokeDefault(call *ast.CallExpression, caller *EvaluationContext) (runtime.Variant, error) {
+	if v == nil || v.instance == nil {
+		return runtime.Variant{}, ErrObjectDisposed
+	}
+	contract := v.instance.context.classes[normalizeIdentifier(v.interfaceName)]
+	if contract == nil || contract.defaultMember == "" {
+		return runtime.Variant{}, fmt.Errorf("%w: interface %s has no default member", ErrUnknownProcedure, v.interfaceName)
+	}
+	return v.invokeCall(contract.defaultMember, call, caller)
+}
+
+func (v *classInterfaceView) assignDefaultProperty(supplied []*ast.Argument, value runtime.Variant, kind ast.AssignmentKind, caller *EvaluationContext) error {
+	if v == nil || v.instance == nil {
+		return ErrObjectDisposed
+	}
+	contract := v.instance.context.classes[normalizeIdentifier(v.interfaceName)]
+	if contract == nil || contract.defaultMember == "" {
+		return fmt.Errorf("%w: interface %s has no default member", ErrUnknownProcedure, v.interfaceName)
+	}
+	return v.assignPropertyWithArguments(contract.defaultMember, supplied, value, kind, caller)
+}
+
 func remapInterfaceArgumentNames(supplied []*ast.Argument, required, actual *ast.ProcedureDeclaration) []*ast.Argument {
 	forwarded := make([]*ast.Argument, len(supplied))
 	for i, argument := range supplied {
