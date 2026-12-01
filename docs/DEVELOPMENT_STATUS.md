@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P4 — 过程、控制流与错误处理（进行中）；P5 类对象语义已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：203/338 项完成，约 60.1%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始|
+| 总体完成度 | 按当前开发计划显式复选框统计：206/342 项完成，约 60.2%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始|
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -1978,3 +1978,13 @@
 - **实现提交：** `9b52818192b80cd22669a9ff9187a7e69080f1df`；**测试提交：** `277e1f860000b8b37fad6d36c5c20b81154b216e`。
 - **CI 验收：** Run `46622182736`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。此前的格式门禁和测试夹具失败已修复；最终提交以本 Run 为准。
 - **边界：** 尚未覆盖 Class Module UDT 字段 ByRef/Property Let/Set 兼容矩阵、跨模块 UDT 类型身份、数组元素类型传播和 Windows Office VBA 差分。
+
+
+### P3-11 — UDT 数组元素声明类型传播（2026-12-01）
+
+- 修复：数组元素 ByRef 单元此前只携带元素 Kind，未携带 UDT 类型名；现在从数组声明默认元素值（或数组自身的默认值）提取 UDT 类型名，并写入 `declaredUDTType`。
+- 实现：数组元素赋值和 ByRef 参数绑定现在可区分同为 UserDefinedKind 的不同 UDT 类型，错误类型会返回 `ErrUDTTypeMismatch`。
+- 测试：新增 `TestUDTArrayElementPreservesDeclaredTypeForAssignmentAndByRef`，覆盖同类型 ByRef 成功、异类型 ByRef 拒绝、元素赋值同类型成功及异类型拒绝。
+- **实现提交：** `2ec3792e0c68475885556c776d5972302ced09d9`；**测试/格式修正：** `927dfd4d529fc3fa3aff7cdda256eb3edf7ffafe`（后续格式提交 `0f13950d937bf2cf18f140df4bf00179204ecf2f`）。
+- **CI 验收：** Run `46622998493`，Go 1.23 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。中间测试提交曾有 AST 测试夹具构造错误，已修正；最终验收以本 Run 为准。
+- **边界：** 当前覆盖数组元素单元的类型名传播与 ByRef/赋值校验；动态 UDT 数组生命周期、数组整体参数传递、跨模块数组声明传播和 Windows Office 差分仍未完成。
