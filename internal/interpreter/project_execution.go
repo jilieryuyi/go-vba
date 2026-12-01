@@ -33,6 +33,25 @@ func (c *EvaluationContext) ReferenceVariable(name string) (*VariableReference, 
 	return &VariableReference{owner: c, cell: cell}, nil
 }
 
+
+ // ReferenceModuleVariable returns a reference to a variable declared in a
+ // registered module. It is useful when a host invokes a referenced project's
+ // public procedure while preserving the caller's module-level storage.
+ func (c *EvaluationContext) ReferenceModuleVariable(moduleName, variableName string) (*VariableReference, error) {
+ 	if c == nil {
+ 		return nil, ErrUnknownVariable
+ 	}
+ 	moduleState := c.modules[normalizeIdentifier(moduleName)]
+ 	if moduleState == nil {
+ 		return nil, fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
+ 	}
+ 	cell := moduleState.variables.values[normalizeIdentifier(variableName)]
+ 	if cell == nil || cell.constant {
+ 		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownVariable, moduleName, variableName)
+ 	}
+ 	return &VariableReference{owner: c, cell: cell}, nil
+ }
+
 // ProjectProcedureArgument supplies one already evaluated argument to a
 // public procedure in another VBA project. ByRef parameters require Reference;
 // ByVal parameters consume Value. Missing may be used only for an Optional
