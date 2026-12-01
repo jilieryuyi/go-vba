@@ -81,7 +81,6 @@ func TestDynamicArrayEraseDeallocatesAndFixedArrayClears(t *testing.T) {
 	}
 }
 
-
 func TestMultidimensionalArrayPreserveKeepsRowMajorCoordinatesWhenGrowingAndShrinking(t *testing.T) {
 	value, err := ArrayWithBounds([]ArrayBound{
 		{Lower: 1, Upper: 2},
