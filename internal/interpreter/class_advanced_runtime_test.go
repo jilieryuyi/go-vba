@@ -287,8 +287,8 @@ func TestObjectValuedPropertyGetDelegatesIndexedLetAssignment(t *testing.T) {
 	longType := &ast.TypeReference{Name: "Long"}
 	childType := &ast.TypeReference{Name: "ChildItem", IsObject: true}
 	childModule := &ast.Module{
-		Name: "ChildItem",
-		Kind: ast.ClassModule,
+		Name:       "ChildItem",
+		Kind:       ast.ClassModule,
 		Attributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
