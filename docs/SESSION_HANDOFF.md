@@ -481,3 +481,18 @@
 4. 扩展 ByVal Variant 数组与对象引用混合值的隔离矩阵；对象引用身份应保留，不应深拷贝宿主对象。
 5. Windows Office VBA 差分环境仍未执行；不得把 Go 单测描述为 Office 兼容通过。
 
+## 2026-12-02 — 跨项目动态数组转发与参数失败隔离（最新交接）
+
+- 在上一批固定数组 ByRef、数组元素 ByRef 与额外括号拒绝测试基础上，新增 TestSourceLevelCrossProjectDynamicArrayByRefForwardsAcrossProcedureFrames：动态数组 ReDim 后跨项目传给 Forward，再由目标项目内的第二层过程 Mutate 转发，验证非零下界数组元素修改写回调用方。
+- 新增 TestSourceLevelCrossProjectArrayTypeMismatchDoesNotEnterCallee：将 String() 传给 Long() ByRef 形参，断言绑定阶段拒绝、目标过程入口计数保持 0、调用方数组内容不变。
+- 最新代码提交：63c205ebfa5f00172e455c92545d527e88fd6951。Run 46742954234（Go 1.23）格式检查已通过，go test ./... 正在执行；尚未确认 tests/vet 最终结果。
+- 前一批固定数组/元素/括号测试提交 67a3fc378df2bb736545b68b93dd6b5c30df3df0 对应 Run 46742724993 已通过 Check formatting、go test ./...、go vet ./...。
+- 当前计划统计 274/436（62.8%），本轮新增测试属于既有四项未完成任务的验收扩展，没有提前勾选任务。
+
+### 下一步
+
+1. 首先核验 Run 46742954234；如失败，读取 fetch_workflow_job_logs 定位并修复。
+2. 完成多维数组、非零下界、Variant/UDT 元素 identity、ByRef 两层以上转发及错误参数组合矩阵。
+3. 对 ByVal Variant 数组中的对象字段验证值存储隔离与对象引用身份保留。
+4. Windows Office VBA 差分仍未执行；Go 测试不能替代 Office 参考行为验证。
+
