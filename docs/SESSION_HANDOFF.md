@@ -43,3 +43,10 @@
 - 提交：`a8ea08209ed7275bc9868e943aaefac74c4f537a`。
 - CI 尚待确认；未取得 gofmt、go test ./...、go vet ./... 全部通过前不标记完成。
 - 语义边界：该用例验证 Host 注入复合值与 Variant ByVal 的运行时复制契约，不把 Host Object 字段解释为 VBA 源码 UDT Type 的通用合法字段。
+
+
+### P3-14 CI 修正补充
+
+- 首次 Run `46647936522` 因测试代码将 int64 传给 `runtime.Long(int32)` 而编译失败；格式检查已通过。
+- 修复提交：`7cb676f608dae807b9bb9234c8c35c7d0fd95ba5`。
+- 修复 Run：`46648070939`；格式检查通过，go test 执行中，待最终验收。
