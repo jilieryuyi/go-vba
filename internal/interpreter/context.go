@@ -1582,7 +1582,6 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 	}
 }
 
-
 func (c *EvaluationContext) evaluateFileNumber(expression ast.Expression) (int, error) {
 	if expression == nil {
 		return 0, fmt.Errorf("%w: missing file number", ErrUnsupportedStatement)
