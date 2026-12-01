@@ -119,3 +119,49 @@ func TestImportReferencedUserTypeGraphRejectsUnexportedNestedType(t *testing.T) 
 		t.Fatal("failed dependency graph import must not partially register types")
 	}
 }
+
+func TestImportReferencedUserTypeGraphIsAtomicWhenLaterDependencyFails(t *testing.T) {
+	library, err := project.New("AtomicGraphLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Child"},
+			&ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "Hidden"},
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Parent",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "First", Type: &ast.TypeReference{Name: "Child"}},
+					{Name: "Second", Type: &ast.TypeReference{Name: "Hidden"}},
+				},
+			},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Visible"},
+		}, 
+	}, "Types.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer, _ := project.New("AtomicGraphConsumer")
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := context.ImportReferencedUserTypeGraphFromResolver(resolver, "Lib", "Types", "Parent"); err == nil {
+		t.Fatal("expected inaccessible nested dependency to fail")
+	}
+	if context.lookupUserType("Child") != nil || context.lookupUserType("Parent") != nil {
+		t.Fatal("failed graph import must not publish dependencies visited before the failure")
+	}
+	if context.lookupUserType("Visible") != nil {
+		t.Fatal("failed graph import must not publish unrelated declarations")
+	}
+	if err := context.ImportReferencedUserTypeGraphFromResolver(resolver, "Lib", "Types", "Visible"); err != nil {
+		t.Fatalf("context must remain usable after failed staged import: %v", err)
+	}
+}
