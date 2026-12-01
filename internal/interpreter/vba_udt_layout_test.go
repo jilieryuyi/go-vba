@@ -145,7 +145,6 @@ func TestVBAUDTLayoutFixedStringRejectsUnspecifiedEncodingAndOverflow(t *testing
 	}
 }
 
-
 func TestVBAUDTLayoutNestedUDTRoundTrip(t *testing.T) {
 	address, err := NewVBAUDTLayout("Address", []VBAUDTFieldLayout{
 		{Name: "Zip", Kind: runtime.LongKind, Offset: 0},
