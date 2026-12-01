@@ -80,6 +80,7 @@ const (
 	diagPAR224 = "PAR224"
 	diagPAR225 = "PAR225"
 	diagPAR226 = "PAR226"
+	diagPAR227 = "PAR227"
 	diagPAR230 = "PAR230"
 	diagPAR231 = "PAR231"
 	diagPAR232 = "PAR232"
