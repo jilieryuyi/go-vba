@@ -206,8 +206,8 @@ func TestImplementsInterfaceTypeAssignmentAndSignatureValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	implementation := &ast.Module{
-		Name: "MemoryReader",
-		Kind: ast.ClassModule,
+		Name:       "MemoryReader",
+		Kind:       ast.ClassModule,
 		Implements: []string{"IReader"},
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
@@ -254,8 +254,8 @@ func TestImplementsRejectsMissingOrIncompatibleMembers(t *testing.T) {
 		t.Fatalf("missing member error = %v, want ErrInvalidInterfaceImplementation", err)
 	}
 	wrongSignature := &ast.Module{
-		Name: "WrongWriter",
-		Kind: ast.ClassModule,
+		Name:       "WrongWriter",
+		Kind:       ast.ClassModule,
 		Implements: []string{"IWriter"},
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
