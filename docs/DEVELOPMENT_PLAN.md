@@ -392,3 +392,7 @@
 - [x] 索引 Property Let/Set 通过 AST 保真路径分派，支持命名索引参数和调用方 ByRef 单元；具体类型变量接收接口视图时恢复底层 Class Module 引用。
 - [x] 接口默认成员通过接口变量直接调用及索引赋值：依据接口类模块的 `VB_UserMemId = 0` 元数据，映射到实现类的对应 Property Get/Let/Set。
 - [ ] 接口变量作为 ByRef 参数的静态视图传递规则、事件接口及宿主 COM/Type Library 接口。
+
+
+- [x] P5-03 — ByVal 接口参数在过程帧中保留静态接口视图；Function / Property Get 的接口返回类型在结果出口包装为对应接口视图（代码已提交，CI 验收待完成）。
+- [ ] P5-03 — ByRef 接口形参的静态视图、引用单元类型约束和写回规则。
