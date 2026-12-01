@@ -333,7 +333,6 @@ func TestVBAUDTLayoutRejectsUnknownValueFields(t *testing.T) {
 	}
 }
 
-
 func TestVBAUDTLayoutRejectsRecursiveNestedLayout(t *testing.T) {
 	cyclic := &VBAUDTLayout{Name: "Recursive", Size: 4}
 	cyclic.Fields = []VBAUDTFieldLayout{{
