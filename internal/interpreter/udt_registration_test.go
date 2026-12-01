@@ -358,14 +358,14 @@ func TestRegisterModuleInitializesMultidimensionalUDTArrayFields(t *testing.T) {
 
 func TestRegisterModuleValidatesUnusedUDTDeclarations(t *testing.T) {
 	tests := []struct {
-		name string
+		name  string
 		types []*ast.UserTypeDeclaration
-		want string
+		want  string
 	}{
 		{
 			name: "unknown field type",
 			types: []*ast.UserTypeDeclaration{{
-				Name: "UnusedRecord",
+				Name:   "UnusedRecord",
 				Fields: []*ast.VariableDeclarator{udtField("Payload", "MissingRecord")},
 			}},
 			want: "references unknown type",
@@ -373,7 +373,7 @@ func TestRegisterModuleValidatesUnusedUDTDeclarations(t *testing.T) {
 		{
 			name: "duplicate field names",
 			types: []*ast.UserTypeDeclaration{{
-				Name: "DuplicateFields",
+				Name:   "DuplicateFields",
 				Fields: []*ast.VariableDeclarator{udtField("Value", "Long"), udtField("value", "String")},
 			}},
 			want: "duplicate field",
