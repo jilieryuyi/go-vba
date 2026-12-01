@@ -2165,3 +2165,12 @@
 - 首次提交 Run `46647936522` 的格式检查通过，测试阶段编译失败：`runtime.Long` 接受 int32，测试误传 int64。
 - 已在提交 `7cb676f608dae807b9bb9234c8c35c7d0fd95ba5` 修正类型转换。
 - 修复提交 Run `46648070939`：gofmt 已通过，当前正在执行 go test；最终状态待确认。
+
+
+### P3-14 验收完成（2026-12-01）
+
+- 新增 `internal/interpreter/udt_byval_object_identity_test.go`，验证 ByVal Variant 承载 UDT 时普通字段在副本内修改、嵌套 Host Object 字段保持对象身份，成员调用仍作用于原对象。
+- 首次提交 `a8ea08209ed7275bc9868e943aaefac74c4f537a` 的 CI Run `46647936522` 暴露测试构造器参数类型错误（int64 / int32）。
+- 修复提交 `7cb676f608dae807b9bb9234c8c35c7d0fd95ba5` 对应 GitHub Actions Run `46648070939`（Go 1.23）已通过：gofmt、go test ./...、go vet ./... 全部成功。
+- P3-14 三项验收任务已完成。该用例使用 Host 注入复合值，验证运行时 Clone/ByVal 契约，不扩张 VBA 源码 Type 字段合法性声明。
+- 当前计划统计：236/379，约 62.3%。
