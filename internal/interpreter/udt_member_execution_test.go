@@ -294,3 +294,74 @@ invoice.Item.Values(5) = 15
 		t.Fatalf("reallocated nested array element = %v, want 7", value)
 	}
 }
+
+
+func TestNestedUDTDynamicMultidimensionalArrayPreserveLifecycle(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "NestedUDTMultiArrayFields",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Grid",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Cells", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+				},
+			},
+			&ast.UserTypeDeclaration{
+				Name: "Document",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Grid", Type: &ast.TypeReference{Name: "Grid"}},
+				},
+			},
+			&ast.VariableDeclaration{
+				Variables: []*ast.VariableDeclarator{
+					{Name: "doc", Type: &ast.TypeReference{Name: "Document"}},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register nested UDT declarations: %v", err)
+	}
+
+	source := `
+ReDim doc.Grid.Cells(1 To 2, -1 To 1)
+doc.Grid.Cells(1, -1) = 11
+doc.Grid.Cells(1, 1) = 12
+doc.Grid.Cells(2, 0) = 20
+ReDim Preserve doc.Grid.Cells(1 To 2, -1 To 3)
+doc.Grid.Cells(2, 3) = 23
+`
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("execute nested multidimensional Preserve: %v", err)
+	}
+	for _, tc := range []struct {
+		expression string
+		want       int64
+	}{
+		{"doc.Grid.Cells(1, -1)", 11},
+		{"doc.Grid.Cells(1, 1)", 12},
+		{"doc.Grid.Cells(2, 0)", 20},
+		{"doc.Grid.Cells(2, 3)", 23},
+		{"LBound(doc.Grid.Cells, 1)", 1},
+		{"UBound(doc.Grid.Cells, 1)", 2},
+		{"LBound(doc.Grid.Cells, 2)", -1},
+		{"UBound(doc.Grid.Cells, 2)", 3},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.expression, err)
+		}
+		number, err := runtime.Convert(value, runtime.LongKind)
+		if err != nil {
+			t.Fatalf("%s conversion: %v", tc.expression, err)
+		}
+		got, _ := number.Int64()
+		if got != tc.want {
+			t.Fatalf("%s = %d, want %d", tc.expression, got, tc.want)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("ReDim Preserve doc.Grid.Cells(1 To 3, -1 To 3)")); err == nil {
+		t.Fatal("Preserve must reject changing a non-final dimension through nested UDT fields")
+	}
+}
