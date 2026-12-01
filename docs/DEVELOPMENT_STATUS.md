@@ -1624,3 +1624,13 @@
 - `Input #` 支持读取一条 CR/LF/CRLF 记录，解析引号字符串、转义双引号、整数、浮点数、布尔值、Null、Empty 和日期，并通过普通 Let 赋值规则写入目标。
 - 新增完整源码往返测试：含逗号的字符串、双引号转义、整数、布尔值。
 - **兼容边界：** 当前 Input # 按单行记录解析，不实现跨行字段扫描；Write # 不支持对象、数组、Nothing、Missing、CVErr；Currency/Decimal/Single 等数值的精度和格式目前依赖 CStr；日期格式与区域设置尚未对照 Office 验证；记录字段数超出目标数时暂时忽略多余字段。该实现属于可往返子集，不宣称完整 VBA Input/Write 兼容。
+
+### 2026-12-01 — P6-10 Binary / Random 文件访问原语首版
+
+- 新增 `GetFileBytes` / `PutFileBytes`：仅针对 Binary 模式，支持当前流位置或显式 1-based 字节位置；读取使用 `io.ReadFull`，短读会返回错误，不把未读满的数据伪装成成功结果。
+- 新增 `SetRandomRecordLength`、`GetFileRecord`、`PutFileRecord`、`SeekFileRecord`：Random 模式使用显式固定记录长度和 1-based 记录号；Put 必须提供恰好一个记录长度的数据缓冲区。
+- 二进制 API 只接收/返回字节，不把 Go struct 或 Go 数值内存布局当作 VBA 文件格式；VBA Integer/Long/Single/Double/String/UDT/Variant 的序列化布局仍需独立类型编码器定义。
+- 新增测试覆盖 Binary 指定位置覆盖写、EOF 短读、Random 记录寻址、记录长度校验和模式校验。
+- **当前边界：** 这是 EvaluationContext 层的底层 API；尚未新增 `Get #`、`Put #`、`Seek #` 的 AST/Parser/Executor 接线，也尚未解析 `Open ... Len =`。Random 的 Loc/Seek 函数语义、VBA 默认记录长度、UDT 对齐/填充及类型序列化仍待实现。
+- **验收：** 代码提交 `b32e2034`、测试提交 `7b912316`、权限校验修正提交 `c755c7cc`；等待最新 GitHub Actions 对完整 main 状态执行 gofmt、`go test ./...`、`go vet ./...`。
+
