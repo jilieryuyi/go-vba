@@ -1522,3 +1522,14 @@
 - 日期值目前使用 Go `time.Time` 和宿主进程本地时区；月份/星期名称当前固定为英文。尚未实现 VBA 区域性日期解析、宿主系统首周日配置、DateAdd/DateDiff/DatePart 和完整 OLE Automation Date 边界语义。
 - 回归覆盖闰年、两位数年份映射、DateSerial 月份归一化、TimeSerial 归一化、日期/时间提取、Weekday 首日参数、名称函数及参数边界。
 - **验收：** 最终代码与测试提交 `606b272ecea6840bcef930dc4d750a8d1b4ed5a4` 对应 GitHub Actions run `46565594487`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前数个中间提交先后暴露内建函数映射表 gofmt 对齐问题，以及参数校验测试使用不兼容表达式语法的问题；均已修正，最终提交通过完整检查。
+
+
+### P6 — 文件系统元数据与目录标准函数（2026-12-01）
+
+- 新增 `FileSystem` capability 接口，由宿主注入 `Stat` 与 `CurrentDir` 实现；能力按 `EvaluationContext` 隔离，可通过 `SetFileSystem(nil)` 撤销。
+- 新增 `FileLen`、`FileDateTime`、`GetAttr`、`CurDir` 四个 VBA 内建函数。
+- `FileLen` 返回 VBA Long，拒绝目录路径及超出 Long 正数范围的文件大小；`FileDateTime` 返回 Date；`GetAttr` 返回属性位并补充 `vbDirectory`；`CurDir` 支持无参数或空 drive 参数。
+- 未配置文件系统时明确报错；解释器不会默认调用 Go `os` 包，也不会隐式授予宏进程文件系统权限。
+- 新增 fake provider 回归，覆盖文件长度、时间、属性、目录属性、当前目录、缺失能力、目录误用、Long 溢出和底层错误传播。
+- **边界：** 当前是只读元数据能力，不包含 `Dir` 的有状态枚举、文件创建/复制/删除/重命名、目录创建/删除、路径规范化及平台盘符语义；这些操作应在后续 capability 接口扩展中逐项加入。
+- **验收状态：** 实现提交 `47ee4250`、上下文接入 `6fedeb36`、测试提交 `a3553e70`；等待 GitHub Actions 对完整提交状态执行 gofmt、`go test ./...`、`go vet ./...`。
