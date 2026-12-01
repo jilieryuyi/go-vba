@@ -269,11 +269,13 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		return nil, err
 	}
 	var declaredType *ast.TypeReference
+	declaredArray := false
 	if typeName, typeErr := current.UserDefinedTypeName(); typeErr == nil {
 		if declaration := c.userTypes[normalizeIdentifier(typeName)]; declaration != nil {
 			for _, field := range declaration.Fields {
 				if field != nil && strings.EqualFold(field.Name, name) {
 					declaredType = field.Type
+					declaredArray = field.IsArray
 					break
 				}
 			}
@@ -292,9 +294,17 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 			if kind == ast.SetAssignment {
 				return fmt.Errorf("%w: Set cannot assign a UDT value field", ErrInvalidAssignment)
 			}
-			converted, err := c.convertUDTFieldValue(declaredType, value)
-			if err != nil {
-				return fmt.Errorf("assign UDT field %s: %w", name, err)
+			var converted runtime.Variant
+			if declaredArray {
+				if value.Kind() != runtime.ArrayKind {
+					return fmt.Errorf("%w: UDT array field %s requires an array value", ErrInvalidAssignment, name)
+				}
+				converted = value.Clone()
+			} else {
+				converted, err = c.convertUDTFieldValue(declaredType, value)
+				if err != nil {
+					return fmt.Errorf("assign UDT field %s: %w", name, err)
+				}
 			}
 			container, err := parent.currentValue()
 			if err != nil {
