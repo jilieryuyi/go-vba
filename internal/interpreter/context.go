@@ -1846,8 +1846,16 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 					if err != nil {
 						return runtime.Variant{}, err
 					}
-					if typed && argument.cell.arrayElementDefault.Kind() != expectedKind {
-						return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires %s elements, got %s", ErrUnsupportedArgument, parameter.Name, expectedKind, argument.cell.arrayElementDefault.Kind())
+					actualElementKind := argument.cell.arrayElementDefault.Kind()
+					if typed && actualElementKind != expectedKind {
+						return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires %s elements, got %s", ErrUnsupportedArgument, parameter.Name, expectedKind, actualElementKind)
+					}
+					// A Variant array is not interchangeable with a typed array
+					// for a ByRef array parameter. Variant element storage is
+					// represented by the Empty default subtype; its elements may
+					// subsequently hold any Variant subtype.
+					if isVariantParameter(parameter) && actualElementKind != runtime.EmptyKind {
+						return runtime.Variant{}, fmt.Errorf("%w: ByRef Variant array parameter %s requires Variant elements, got %s", ErrUnsupportedArgument, parameter.Name, actualElementKind)
 					}
 					if udtType := c.declaredUDTType(parameter.Type); udtType != "" {
 						actual, typeErr := argument.cell.arrayElementDefault.UserDefinedTypeName()
