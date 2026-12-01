@@ -61,14 +61,14 @@ func (s *controlFlowSignal) Error() string {
 }
 
 type moduleRuntime struct {
-	module       *ast.Module
-	userTypes    map[string]*ast.UserTypeDeclaration
+	module        *ast.Module
+	userTypes     map[string]*ast.UserTypeDeclaration
 	udtIdentities map[string]string
-	variables    *Environment
-	options      semantic.ModuleOptions
-	procedures   map[string]*ast.ProcedureDeclaration
-	members      map[string]ast.AccessModifier
-	staticLocals map[string]*Environment
+	variables     *Environment
+	options       semantic.ModuleOptions
+	procedures    map[string]*ast.ProcedureDeclaration
+	members       map[string]ast.AccessModifier
+	staticLocals  map[string]*Environment
 }
 
 type EvaluationContext struct {
