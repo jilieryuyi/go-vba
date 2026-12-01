@@ -7,12 +7,12 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P4 — 过程、控制流与错误处理（进行中）；P5 类对象语义已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：206/342 项完成，约 60.2%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始|
+| 总体完成度 | 按当前开发计划显式复选框统计：210/348 项完成，约 60.3%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始|
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
 | Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
-| Interpreter | 已实现表达式/语句执行、Open/Close/Print #/Line Input # 文件语句接入宿主文件流 API（Output/Input/Append/Binary/Random 模式及 Access 子句的初始解析；模式差异仍受底层 Provider 能力限制）、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label/Err.Number/Description/Source/Raise/Clear、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：完整 Err 错误编号/宿主映射与跨过程 Resume、项目级 Reset、完整数组/对象/类型兼容性（Class Module 类型约束已有首版；UDT 声明类型约束已覆盖模块变量、过程参数、Function 返回和 Class Module 字段/Property Get；跨模块可见性与数组元素类型传播仍待推进） |
+| Interpreter | 已实现表达式/语句执行、Open/Close/Print #/Line Input # 文件语句接入宿主文件流 API（Output/Input/Append/Binary/Random 模式及 Access 子句的初始解析；模式差异仍受底层 Provider 能力限制）、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label/Err.Number/Description/Source/Raise/Clear、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：完整 Err 错误编号/宿主映射与跨过程 Resume、项目级 Reset、完整数组/对象/类型兼容性（Class Module 类型约束已有首版；UDT 声明类型约束已覆盖模块变量、过程参数、Function 返回和 Class Module 字段/Property Get；跨模块 UDT 可见性、数组整体参数传递和 Office 行为差分仍待推进；UDT 数组元素类型传播及动态 UDT 数组字段生命周期已有回归覆盖） |
 | VBA Runtime / Variant | 已有 tagged Variant、特殊值、Decimal/OA Date 子集、转换/算术/比较/逻辑分派；完整 Null/隐式转换/区域设置语义仍待实现 |
 | Host Adapter | 已有不透明对象成员读写/调用、索引属性写入及 EventSource 能力接口；Office 专用适配器、枚举器、capability 授权策略尚待实现 |
 | 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
@@ -27,7 +27,7 @@
 | P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
 | P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
 | P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定与 SEM012/SEM013 源位置诊断已初步实现 |
-| P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统与显式转换已有首版；P3-R01–R04 运算原语和 P3-R05 AST evaluator 首版已接通，完整 VBA 类型语义仍在开发 |
+| P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统与显式转换已有首版；UDT 声明类型约束、数组元素类型传播及动态数组字段生命周期已有测试；完整 VBA 类型语义仍在开发 |
 | P4 过程、控制流与错误处理 | 进行中 | If、Select Case、For、Do、While 已接入执行；For Each 仅支持 Variant 数组；Sub/Function 首版已接入：模块注册、隔离调用帧、必需 ByVal 参数、Function 返回值、Exit Sub/Function 和递归；ByRef 已支持标识符实参及嵌套转发；Optional 默认值和命名参数首版已接入；ParamArray、无括号调用、Property 过程及完整过程级错误状态仍待实现 |
 | P5 类与对象语义 | 部分完成 | Class Module、实例字段/数组、Property、Me、默认成员、事件与 WithEvents 首版已实现；As New 局部/模块/类字段惰性实例化已接入；自定义 Class Module 对象类型约束已覆盖变量、字段、ByVal/ByRef 参数和函数返回值；已支持 Implements 声明、接口成员签名验证、接口视图成员分派及按依赖顺序批量注册 Class Module；COM 引用计数、跨线程调度及完整 VBA 对象语义仍未实现 |
 | P6 标准库与 Host Adapter | 部分启动 | 已建立基础宿主对象协议；已注册 FileLen/FileDateTime/GetAttr/CurDir/Dir，以及 FreeFile/EOF/LOF/Loc/Seek 查询函数；Office Adapter、能力策略和模拟宿主验收仍待实现 |
@@ -1988,3 +1988,14 @@
 - **实现提交：** `2ec3792e0c68475885556c776d5972302ced09d9`；**测试/格式修正：** `927dfd4d529fc3fa3aff7cdda256eb3edf7ffafe`（后续格式提交 `0f13950d937bf2cf18f140df4bf00179204ecf2f`）。
 - **CI 验收：** Run `46622998493`，Go 1.23 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。中间测试提交曾有 AST 测试夹具构造错误，已修正；最终验收以本 Run 为准。
 - **边界：** 当前覆盖数组元素单元的类型名传播与 ByRef/赋值校验；动态 UDT 数组生命周期、数组整体参数传递、跨模块数组声明传播和 Windows Office 差分仍未完成。
+
+
+### P3-12 — UDT 动态数组字段生命周期（2026-12-01，本轮）
+
+- AST：ReDimTarget 增加 Target 表达式；EraseStatement 增加 Targets 表达式列表，同时保留旧 Name/Names 字段，避免破坏现有 AST 构造方。
+- Parser：支持 UDT 成员数组目标的 ReDim、ReDim Preserve 与 Erase，并新增成员目标解析测试。
+- Runtime/Interpreter：UDT 动态数组字段默认初始化为带元素类型的未分配数组；UDT 字段 lvalue 携带动态/固定数组标记和元素默认值；ReDim/Preserve/Erase 通过 lvalue 写回 UDT 容器。
+- 测试：覆盖动态字段初始未分配、ReDim、元素赋值/读取、Preserve 保留既有元素、LBound/UBound、Erase 后释放及重新 ReDim；固定字段 ReDim 被拒绝，Erase 重置元素且保留边界。
+- **最终代码提交：** `bba909864e5856b9f66bada63b4ed36863de083c`。
+- **CI：** Run `46635095704`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **剩余边界：** 嵌套 UDT 动态数组字段、整体数组参数传递、多维 Preserve 完整边界及 Windows Office VBA 差分仍未完成。
