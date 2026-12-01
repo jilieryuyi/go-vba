@@ -148,6 +148,16 @@ func dateWeekStart(date time.Time, firstDay time.Weekday) time.Time {
 	return dateAtMidnight(date).AddDate(0, 0, -day)
 }
 
+// floorDiv returns mathematical floor(a/b) for b > 0. Go integer division
+// truncates toward zero, which is not suitable for dates before the Unix epoch.
+func floorDiv(a, b int64) int64 {
+	q, r := a/b, a%b
+	if r != 0 && a < 0 {
+		q--
+	}
+	return q
+}
+
 func countWeekdayOccurrences(start, end time.Time, weekday time.Weekday) int64 {
 	startDay, endDay := dateAtMidnight(start), dateAtMidnight(end)
 	if !endDay.After(startDay) {
@@ -272,7 +282,8 @@ func builtinDateDiff(arguments []runtime.Variant) (runtime.Variant, error) {
 			difference = -countWeekdayOccurrences(date2, date1, firstDay)
 		}
 	case intervalWeek:
-		difference = dateWeekStart(date2, firstDay).Unix()/604800 - dateWeekStart(date1, firstDay).Unix()/604800
+		difference = floorDiv(dateWeekStart(date2, firstDay).Unix()/86400, 7) -
+			floorDiv(dateWeekStart(date1, firstDay).Unix()/86400, 7)
 	case intervalHour:
 		difference = dateTimeBoundary(date2, intervalHour).Unix()/3600 - dateTimeBoundary(date1, intervalHour).Unix()/3600
 	case intervalMinute:
