@@ -1327,7 +1327,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			}
 			isArrayParameter := len(parameter.Dimensions) > 0
 			if isArrayParameter {
-				if value.Kind() != runtime.ArrayKind || !argument.cell.arrayDeclared {
+				if argument.value.Kind() != runtime.ArrayKind || !argument.cell.arrayDeclared {
 					return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires a declared array argument", ErrUnsupportedArgument, parameter.Name)
 				}
 				if parameter.Type != nil {
