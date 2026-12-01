@@ -67,11 +67,10 @@ func TestImportReferencedUserTypeGraphImportsNestedPublicTypes(t *testing.T) {
 	if value.Kind() != runtime.UserDefinedKind {
 		t.Fatalf("Parent value kind = %s, want UDT", value.Kind())
 	}
-	fields, err := value.UserDefinedFields()
+	child, err := value.Field("Nested")
 	if err != nil {
 		t.Fatal(err)
 	}
-	child := fields["Nested"]
 	if child.Kind() != runtime.UserDefinedKind {
 		t.Fatalf("Nested field kind = %s, want UDT", child.Kind())
 	}
