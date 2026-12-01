@@ -180,8 +180,12 @@ func TestCloneDeepCopiesNestedUDTAndArrayButPreservesObjectIdentity(t *testing.T
 	if got, _ := matrixCount.Int64(); got != 7 {
 		t.Fatalf("nested UDT in multidimensional array = %v, want 7", matrixCount)
 	}
-	hostObject.value = 42
+	clonedObject, ok := host.(*cloneIdentityObject)
+	if !ok {
+		t.Fatalf("cloned Host field has type %T, want *cloneIdentityObject", host)
+	}
+	clonedObject.value = 42
 	if hostObject.value != 42 {
-		t.Fatal("test host object mutation failed")
+		t.Fatalf("host object mutation through clone = %d, want shared value 42", hostObject.value)
 	}
 }
