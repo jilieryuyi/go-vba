@@ -485,7 +485,7 @@
 
 - 在上一批固定数组 ByRef、数组元素 ByRef 与额外括号拒绝测试基础上，新增 TestSourceLevelCrossProjectDynamicArrayByRefForwardsAcrossProcedureFrames：动态数组 ReDim 后跨项目传给 Forward，再由目标项目内的第二层过程 Mutate 转发，验证非零下界数组元素修改写回调用方。
 - 新增 TestSourceLevelCrossProjectArrayTypeMismatchDoesNotEnterCallee：将 String() 传给 Long() ByRef 形参，断言绑定阶段拒绝、目标过程入口计数保持 0、调用方数组内容不变。
-- 最新代码提交：63c205ebfa5f00172e455c92545d527e88fd6951。Run 46742954234（Go 1.23）格式检查已通过，go test ./... 正在执行；尚未确认 tests/vet 最终结果。
+- 最新代码提交：63c205ebfa5f00172e455c92545d527e88fd6951。Run 46742954234（Go 1.23）已通过：Check formatting、go test ./...、go vet ./... 全部 success。
 - 前一批固定数组/元素/括号测试提交 67a3fc378df2bb736545b68b93dd6b5c30df3df0 对应 Run 46742724993 已通过 Check formatting、go test ./...、go vet ./...。
 - 当前计划统计 274/436（62.8%），本轮新增测试属于既有四项未完成任务的验收扩展，没有提前勾选任务。
 
