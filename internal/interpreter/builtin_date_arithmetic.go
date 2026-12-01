@@ -140,6 +140,23 @@ func dateWeekStart(date time.Time, firstDay time.Weekday) time.Time {
 	return dateAtMidnight(date).AddDate(0, 0, -day)
 }
 
+func countWeekdayOccurrences(start, end time.Time, weekday time.Weekday) int64 {
+	startDay, endDay := dateAtMidnight(start), dateAtMidnight(end)
+	if !endDay.After(startDay) {
+		return 0
+	}
+	offset := (int(weekday) - int(startDay.Weekday()) + 7) % 7
+	if offset == 0 {
+		offset = 7 // DateDiff excludes date1 and includes date2.
+	}
+	first := startDay.AddDate(0, 0, offset)
+	if first.After(endDay) {
+		return 0
+	}
+	days := (endDay.Unix() - first.Unix()) / 86400
+	return days/7 + 1
+}
+
 func dateTimeBoundary(date time.Time, interval vbaDateInterval) time.Time {
 	switch interval {
 	case intervalHour:
@@ -237,8 +254,14 @@ func builtinDateDiff(arguments []runtime.Variant) (runtime.Variant, error) {
 		difference = q2 - q1
 	case intervalMonth:
 		difference = int64(date2.Year()*12+int(date2.Month())) - int64(date1.Year()*12+int(date1.Month()))
-	case intervalDayYear, intervalDay, intervalWeekday:
+	case intervalDayYear, intervalDay:
 		difference = dateAtMidnight(date2).Unix()/86400 - dateAtMidnight(date1).Unix()/86400
+	case intervalWeekday:
+		if date2.After(date1) {
+			difference = countWeekdayOccurrences(date1, date2, firstDay)
+		} else if date1.After(date2) {
+			difference = -countWeekdayOccurrences(date2, date1, firstDay)
+		}
 	case intervalWeek:
 		difference = dateWeekStart(date2, firstDay).Unix()/604800 - dateWeekStart(date1, firstDay).Unix()/604800
 	case intervalHour:
