@@ -696,3 +696,14 @@
 - [x] 验证嵌套 UDT 成员链 `outer.Inner.Items` 的动态数组初始状态、ReDim、元素读写、Preserve、LBound/UBound、Erase 和重新分配。
 - [x] 通过 Parser + Interpreter 源码级执行覆盖完整生命周期，确保嵌套字段代理存储逐层写回。
 - [ ] 后续扩展嵌套多维 Preserve 边界、数组整体 ByRef 与 Binary/Random Get/Put 组合场景；对照 Windows Office VBA 参考行为。
+
+
+### P3-12 / P6-15 — 嵌套 UDT 多维动态数组 Preserve 回归（2026-12-01）
+
+- [x] Runtime 覆盖多维动态数组 Preserve 扩大最后一维时的数据保留。
+- [x] Runtime 覆盖 Preserve 缩小最后一维时，仅保留新边界内元素。
+- [x] Runtime 覆盖禁止改变非末维上界、任一维下界及数组维数；失败不得污染原数组。
+- [x] Parser + Interpreter 覆盖嵌套 UDT 字段链上的二维 ReDim / Preserve / 索引访问 / LBound / UBound。
+- [ ] 增加 Windows Office VBA 差分用例，确认边界错误编号与实际运行行为。
+- [ ] 完成 UDT 数组整体 ByRef 参数传递与回写链。
+- [ ] 完成 UDT 动态数组字段与 Binary/Random Get/Put 的显式布局序列化链。
