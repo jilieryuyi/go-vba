@@ -748,15 +748,15 @@ func TestCrossProjectByValVariantArrayIsIsolatedFromCaller(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := caller.ExecuteModule("Client", parseStatementsForContext("payload = Array(1, 2)
-Run()")); err != nil {
+	if err := caller.ExecuteModule("Client", parseStatementsForContext(`payload = Array(1, 2)
+Run()`)); err != nil {
 		t.Fatalf("execute cross-project ByVal Variant array call: %v", err)
 	}
 	value, err := caller.modules["client"].variables.Get("payload")
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := value.Index(0)
+	first, err := value.ArrayAt([]int64{0})
 	if err != nil {
 		t.Fatal(err)
 	}
