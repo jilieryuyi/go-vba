@@ -1743,3 +1743,16 @@
 - Go 1.23 CI run 46599080529（commit 49d15365）通过 gofmt、go test ./...、go vet ./...。
 - Byte 当前没有在 MS-VBAL Variant descriptor 表中定义独立描述符，不能按运行时 ByteKind 擅自添加；LongPtr、Object、UDT、数组仍需按声明类型和规范布局逐项处理或明确拒绝。
 - 非 ASCII 字符串仍受当前 ASCII-only ANSI policy 限制。
+
+
+### P6-14 — Random 动态数组 descriptor 与读写接线（2026-12-01）
+
+- [x] Environment 变量单元记录数组是否来自真实数组声明、是否固定长度，以及声明元素默认值；不再把测试/Host API 临时构造的数组误判为 VBA 动态数组。
+- [x] Random Put 对已分配、同一受支持标量元素类型的动态数组写入 descriptor：2-byte rank，随后每维 4-byte element count 与 4-byte signed lower bound，再连续写入 row-major 元素数据。
+- [x] Random Get 读取 descriptor，校验 rank、descriptor 长度、维度大小及 Long 上界，按文件中的 bounds 重建动态数组；支持从 Erase 后的未分配目标恢复数组形状。
+- [x] 固定数组仍只写/读数据，不附加动态数组 descriptor；Binary 模式下普通数组也只写/读连续数据，不附加 descriptor。
+- [x] 新增二维 Integer 动态数组 Random 往返测试，覆盖正/负下界、维度恢复、descriptor 原始字节及 Erase 后 Get；新增非法 rank、截断 descriptor 和上界溢出测试。
+- [x] 保留原有通过 Environment API 声明的数组行为：只有真实 VBA 数组声明才启用动态 descriptor，避免对外部构造数组擅自添加文件头。
+- **兼容性边界：** 当前仅支持已分配、同类型且元素为现有标量 codec 支持类型的动态数组；Variant 元素数组、String 数组、UDT/对象元素仍明确拒绝。动态数组 descriptor 的 rank/size/lower-bound 结构参考 Microsoft FilePut/FileGet 文档；仍需在 Windows Office VBA 环境做字节级差分验证。
+- **规范依据：** Microsoft VBA Put/Get 说明动态数组 descriptor 长度为 2 + 8 × NumberOfDimensions；Microsoft Visual Basic FilePut 文档说明 descriptor 包含 rank、各维 size 与 lower bounds。
+- **验证：** GitHub Actions run 46603221141（commit 64e5c8f9）Go 1.23 的 gofmt、go test ./...、go vet ./... 全部通过。
