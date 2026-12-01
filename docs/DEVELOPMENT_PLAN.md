@@ -492,3 +492,11 @@
 - [x] 在受限标量数组 codec 中支持已分配的多维同类型数组，沿 Runtime row-major 顺序连续编码；Get 保留目标 bounds 与元素 subtype。
 - [ ] 后续补充与 VBA 原生 Binary/Random 文件布局的兼容性对照；在验证之前不将该内部负载描述为 Office 原生 SAFEARRAY 格式。
 - [ ] 继续评估 Variant、String、UDT 的文件布局及字段/类型元数据。
+
+
+### P6-12 — 变长 String 文件序列化
+- [x] Binary String：无长度前缀，Get 按目标字符串当前长度读取。
+- [x] Random String：2 字节 little-endian 长度描述符 + 字符数据；Get 根据描述符恢复字符串长度。
+- [ ] 增加宿主 ANSI code page 策略，覆盖非 ASCII 字符编码与解码；当前明确限制 ASCII。
+- [ ] 支持大于 65534 字节的扩展长度描述符、固定长度 String 与 UDT String 字段。
+- [ ] 接入 Variant String 的 VarType + 长度描述符，验证 Binary/Random 两种模式。
