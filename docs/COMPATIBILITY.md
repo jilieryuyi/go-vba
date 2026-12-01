@@ -143,3 +143,10 @@ Lexer 新增独立 Hash token：当 `#` 在同一物理行内没有后续闭合 
 执行器通过宿主提供的 FileSystemIO capability 打开流，不直接访问操作系统路径。路径表达式通过当前 String 转换子集处理；文件号表达式通过 Long 转换并限制在当前实现的 1..511 范围。
 
 尚未实现 Open 的 Lock/Len 子句、Random 文件记录长度语义、锁定共享语义，以及 Print #、Write #、Input #、Line Input #、Get、Put 语句。Output/Append 截断、创建和实际访问控制依赖 Provider 实现，不能据此推断所有文件系统行为与 Microsoft VBA 一致。
+
+
+## 10. Print # 与 Line Input # 初始子集
+
+当前支持 `Print #fileNumber, outputList` 的表达式列表、分号拼接和逗号分隔；语句末尾无分隔符时追加 CRLF，末尾逗号/分号抑制换行。当前逗号分隔使用制表符近似，**不等同于 VBA 的 Print Zones 固定列宽定位**。Variant 格式化也尚未完整覆盖 VBA 的数字、日期、对象及区域设置规则。
+
+当前支持 `Line Input #fileNumber, target`，按 CR、LF 或 CRLF 读取单行，并复用普通赋值语义写入目标。此处仅验证普通变量目标；复杂成员/数组目标、空行、文件末尾错误编号和错误恢复行为仍需扩展测试。
