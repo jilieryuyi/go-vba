@@ -2319,3 +2319,14 @@
 - 代码提交：ca109579c729f8c312188b81c0b3f0d6a1dda5c1、6ad83792d9176cf5d85a1c92c708a059a64d334e、17e2c83de88fb6b389ba8f7804cb50f71d06f680、d0e20043daa60dff98c003aada0ed1f63a409078。
 - 尚未完成：ImportReferencedUserTypeGraphFromResolver 仍使用单一 alias 解析依赖，没有接入该路径 API；跨项目过程执行上下文、ByVal/ByRef/Function 返回链未完成。本轮不勾选 P3-19 剩余任务。
 - 当前计划登记进度保持 255/409（62.3%）；本轮是未完成任务内的语义能力增量。
+
+
+### 2026-12-01 — Interpreter 多项目 UDT 依赖图穿透
+
+- `ImportReferencedUserTypeGraphFromResolver` 不再假定所有字段依赖都属于根节点的直接引用项目。
+- 根 UDT 解析后，递归携带声明项目对象和 `ResolvedType`；先检查该项目自身的 Public 导出 UDT，再通过该项目自己的直接 Project References 查找依赖。每一层重新确定真实声明项目，保留项目身份、模块名和 Symbol。
+- 支持 A->B、B->C、C->D 的 UDT 字段依赖穿透。导入顺序仍为依赖先于使用者，并继续使用 staging 类型表原子提交。
+- 新增完整四项目链路测试，断言 Root/Middle/Leaf 三种 UDT 的身份分别归属 B/C/D；新增深层 Private 类型失败测试，断言正式 EvaluationContext 不残留任何类型。
+- 代码提交：cfae2f773a0956efa7fcded571bb735b6aa364d2、cc1e7aa90ea37ad3b9af5d13c0daa89253b60df0、5381ddea13d757078c6a6b5630fda3884557434f、50b01a434c33f5cdc091496d5ccffaadebf3abe0、df03acc6f1f1008aceca68417e44a309cb8fca1c、4b612179708c320b1729264b9aea5482c32fb635、5ab1c340d6bac21764c10e94ab601bf61355ac70、e5b909680a4cb8834eaf12bdcdff5778ebc0f0e0、5e5a7c4d44ff76b73bd49a6445aab45f71e055f6、f19cf0b5ee7db6baa3f5d83b242e0a1244d3330c。
+- CI 过程曾发现格式问题和遗漏 fmt 导入，均已修正；以最新 HEAD 对应 Actions Run 为最终验收依据，不能用早期失败 run 代表最新提交状态。
+- 计划统计仍为 255/409（62.3%）；本轮没有因代码路径实现而提前完成跨项目过程调用等任务。
