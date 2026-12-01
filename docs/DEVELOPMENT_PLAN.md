@@ -665,3 +665,11 @@
 - **测试提交：** `1a56977825e92c25a0158b18a84f509f208680b9`（格式及测试作用域修复后为 `277e1f860000b8b37fad6d36c5c20b81154b216e`）。
 - **CI 验收：** Run `46622182736`，Go 1.23 的 gofmt、go test ./...、go vet ./... 全部通过。
 - **边界：** 本轮覆盖 Class Module 内的 UDT 字段与 Property Get 返回值，不代表 UDT 在不同 VBProject / 引用库间的类型身份已实现，也不替代 Office VBA 差分验证。
+
+
+### P3-11 — UDT 数组元素声明类型传播（2026-12-01）
+
+- [x] 从数组声明的默认元素值提取 UDT 类型名，并将其写入数组元素 ByRef 单元的声明类型元数据。
+- [x] UDT 数组元素 Let 赋值复用 Environment UDT 类型校验，拒绝同为 UserDefinedKind 但类型名不同的值。
+- [x] 增加回归测试覆盖同类型 ByRef 成功、异类型 ByRef 拒绝、元素赋值正反向检查，并通过 Go 1.23 CI（Run 46622998493）。
+- [ ] 扩展动态 UDT 数组 ReDim/Preserve/Erase、数组参数整体传递及跨模块数组声明类型传播；在 Windows Office VBA 中进行行为差分。
