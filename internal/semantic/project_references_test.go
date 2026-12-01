@@ -317,7 +317,6 @@ func TestProjectReferenceResolverResolvesQualifiedUDTAndEnforcesExportBoundary(t
 	}
 }
 
-
 func TestResolveQualifiedTypeRetainsReferencedProjectIdentity(t *testing.T) {
 	library, err := project.New("SharedTypes")
 	if err != nil {
