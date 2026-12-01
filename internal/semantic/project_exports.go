@@ -93,3 +93,22 @@ func isProjectExport(symbol *Symbol) bool {
 		return false
 	}
 }
+
+
+// ResolveType returns an exported Public/Global UDT from this project's
+// external export surface. It intentionally does not resolve Private types.
+func (v *ProjectExportView) ResolveType(name string) (ResolvedType, error) {
+	if v == nil {
+		return ResolvedType{}, ErrNilProjectScopes
+	}
+	var matches []*Symbol
+	for _, symbol := range v.Lookup(name) {
+		if symbol != nil && symbol.Kind == UserTypeSymbol {
+			matches = append(matches, symbol)
+		}
+	}
+	if len(matches) == 0 {
+		return ResolvedType{}, fmt.Errorf("%w: %s", ErrUnknownReferencedMember, name)
+	}
+	return resolvedDeclaredType(name, matches)
+}
