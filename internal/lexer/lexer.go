@@ -310,20 +310,27 @@ func (l *Lexer) scanLineContinuation() {
 // physical line ends. A lone # in "Open ... As #1" is a file-number marker,
 // not the beginning of an unterminated date literal.
 func (l *Lexer) isFileNumberContext() bool {
-	// File-number markers occur only in Open and Close statements. Looking
-	// back to the first token of the current logical statement avoids
-	// confusing a comma-separated Close #1, #2 list with a date literal,
-	// while preserving malformed-date diagnostics everywhere else.
-	for i := len(l.tokens) - 1; i >= 0; i-- {
-		t := l.tokens[i]
-		if t.Kind == token.Newline || t.Kind == token.Colon {
-			break
-		}
-		if strings.EqualFold(t.Lexeme, "open") || strings.EqualFold(t.Lexeme, "close") || strings.EqualFold(t.Lexeme, "print") || strings.EqualFold(t.Lexeme, "line") {
-			return true
-		}
+	if len(l.tokens) == 0 { return false }
+	// Only the syntactic file-number marker is a Hash token. Later #...#
+	// sequences on the same statement remain date literals.
+	last := l.tokens[len(l.tokens)-1]
+	first := len(l.tokens)-1
+	for first >= 0 && l.tokens[first].Kind != token.Newline && l.tokens[first].Kind != token.Colon { first-- }
+	first++
+	if first >= len(l.tokens) { return false }
+	head := strings.ToLower(l.tokens[first].Lexeme)
+	switch head {
+	case "open":
+		return strings.EqualFold(last.Lexeme, "as")
+	case "print", "write", "input":
+		return first == len(l.tokens)-1
+	case "line":
+		return strings.EqualFold(last.Lexeme, "input")
+	case "close":
+		return first == len(l.tokens)-1 || last.Kind == token.Comma
+	default:
+		return false
 	}
-	return false
 }
 
 func (l *Lexer) scanHash() {
