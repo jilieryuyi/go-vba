@@ -1120,6 +1120,12 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		if err := validateObjectType(value, objectType); err != nil {
 			return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
 		}
+		if objectType != "" && value.Kind() == runtime.ObjectKind {
+			value, err = interfaceViewValue(value, objectType)
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
+			}
+		}
 		if parameter.Type != nil {
 			_, kind, typed, err := c.variableDefault(parameter.Type)
 			if err != nil {
@@ -1219,7 +1225,14 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		}
 	}
 	if procedure.Kind == ast.FunctionProcedure || procedure.Kind == ast.PropertyGetProcedure {
-		return frame.Get(procedure.Name)
+		value, err := frame.Get(procedure.Name)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		if objectType := c.declaredObjectType(procedure.ReturnType); objectType != "" && value.Kind() == runtime.ObjectKind {
+			return interfaceViewValue(value, objectType)
+		}
+		return value, nil
 	}
 	return runtime.Empty(), nil
 }
