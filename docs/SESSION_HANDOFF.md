@@ -162,3 +162,23 @@
 **重要边界：** 本轮只建立运行时导入入口，尚未完成 ProjectReferenceResolver 自动接线或跨项目过程调用。P3-19 第二、三项不得勾选。
 
 **当前进度：** 252/404（62.4%），仅表示计划登记任务交付率。
+
+
+## 2026-12-01 — P3-19 Resolver 驱动的外部 UDT 导入
+
+### 新增能力
+
+- `EvaluationContext.ImportReferencedUserTypeFromResolver(resolver, alias, moduleName, typeName)` 直接调用 `ProjectReferenceResolver.ResolveQualifiedType`，再复用受控的 Public UDT 导入校验。
+- 测试构造独立 Library/Consumer 项目，Library 声明 Public Type，Consumer 通过别名导入并声明模块变量；默认值实例化后，Variant identity 必须等于 Library GUID + 原始模块 + UDT 名称。
+- 错误路径覆盖未知 alias/module/type、Private UDT 和 nil resolver；语义错误通过 `errors.Is` 保留。
+- 实现提交 `169ee9eab969f55c6f27f8618245ac7fceb3a8f4`；测试提交 `25256a2cc1eab89c36a42ac79e180510a3db9ab9`。
+- CI Run `46663099932`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+### 下一轮重点
+
+1. 处理 Public UDT 字段引用其他 UDT 的依赖图：解析依赖声明、验证跨模块/跨项目 Public 可见性、按依赖顺序导入，并检测循环和同名冲突；不能因简单名称查找而错误绑定。
+2. 让跨项目过程调用能够在目标项目的模块/类型作用域执行；不能只在消费项目复制过程 AST，因为 ByVal/ByRef/Function 返回必须使用来源项目的身份和声明作用域。
+3. 完成跨项目 Public UDT ByVal/ByRef 参数、Function 返回值端到端测试；验证 Private UDT 不可导入，引用链错误信息可定位 alias/module/type。
+4. 只有完整调用链与错误路径均通过后，才勾选 P3-19 第二、三项。
+
+**当前进度：** 252/404（62.4%），按 DEVELOPMENT_PLAN.md 任务复选框统计。
