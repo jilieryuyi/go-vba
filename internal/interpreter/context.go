@@ -237,27 +237,31 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
 	for name, identity := range c.userTypeIdentities {
 		staged.userTypeIdentities[name] = identity
 	}
+	rootProject, err := resolver.ReferencedProject(alias)
+	if err != nil {
+		return fmt.Errorf("resolve referenced VBA project %s: %w", alias, err)
+	}
+	rootType, err := resolver.ResolveQualifiedType(alias, moduleName, typeName)
+	if err != nil {
+		return fmt.Errorf("resolve referenced VBA UDT %s.%s.%s: %w", alias, moduleName, typeName, err)
+	}
 	visiting := make(map[string]bool)
 	imported := make(map[string]bool)
-	var visit func(string, string) error
-	visit = func(module, name string) error {
-		resolved, err := resolver.ResolveQualifiedType(alias, module, name)
-		if err != nil {
-			return fmt.Errorf("resolve referenced VBA UDT %s.%s.%s: %w", alias, module, name, err)
-		}
+	var visit func(semantic.ResolvedType, *project.Project, []string) error
+	visit = func(resolved semantic.ResolvedType, sourceProject *project.Project, referencePath []string) error {
 		if resolved.Kind != semantic.UserDefinedType || resolved.Symbol == nil {
-			return fmt.Errorf("referenced field type %s.%s.%s is not a UDT", alias, module, name)
+			return fmt.Errorf("referenced field type %s is not a UDT", resolved.Name)
 		}
 		declaration, ok := resolved.Symbol.Node.(*ast.UserTypeDeclaration)
 		if !ok || declaration == nil {
-			return fmt.Errorf("referenced UDT %s.%s.%s has no declaration", alias, module, name)
+			return fmt.Errorf("referenced UDT %s.%s has no declaration", resolved.ModuleName, resolved.Name)
 		}
 		identity := resolved.ProjectIdentity + "." + normalizeIdentifier(resolved.ModuleName) + "." + normalizeIdentifier(declaration.Name)
 		if imported[identity] {
 			return nil
 		}
 		if visiting[identity] {
-			return fmt.Errorf("cyclic referenced VBA UDT dependency at %s.%s.%s", alias, resolved.ModuleName, declaration.Name)
+			return fmt.Errorf("cyclic referenced VBA UDT dependency at %s via %s", identity, strings.Join(referencePath, " -> "))
 		}
 		visiting[identity] = true
 		for _, field := range declaration.Fields {
@@ -273,24 +277,61 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
 				"double", "integer", "long", "longlong", "longptr", "single", "string":
 				continue
 			}
-			if err := visit(resolved.ModuleName, fieldType); err != nil {
-				return fmt.Errorf("field %s.%s: %w", declaration.Name, field.Name, err)
+			dependency, dependencyProject, resolveErr := resolveReferencedUDTFieldType(sourceProject, fieldType)
+			if resolveErr != nil {
+				return fmt.Errorf("field %s.%s in project %s (reference path %s): %w",
+					declaration.Name, field.Name, sourceProject.Name, strings.Join(referencePath, " -> "), resolveErr)
+			}
+			nextPath := append(append([]string(nil), referencePath...), dependency.ProjectIdentity)
+			if err := visit(dependency, dependencyProject, nextPath); err != nil {
+				return err
 			}
 		}
 		delete(visiting, identity)
 		if err := staged.ImportReferencedUserType(resolved); err != nil {
-			return fmt.Errorf("import referenced VBA UDT %s.%s.%s: %w", alias, resolved.ModuleName, declaration.Name, err)
+			return fmt.Errorf("import referenced VBA UDT %s.%s: %w", resolved.ModuleName, declaration.Name, err)
 		}
 		imported[identity] = true
 		return nil
 	}
-	if err := visit(moduleName, typeName); err != nil {
+	if err := visit(rootType, rootProject, []string{resolverOwnerIdentity(resolver), rootProject.Identity()}); err != nil {
 		return err
 	}
 	// Publish the staged maps only after every node and edge has validated.
 	c.userTypes = staged.userTypes
 	c.userTypeIdentities = staged.userTypeIdentities
 	return nil
+}
+
+// resolveReferencedUDTFieldType resolves a UDT field from the project that
+// declared its containing UDT. Same-project exports are considered first;
+// otherwise the declaring project's own direct Project References are used.
+func resolveReferencedUDTFieldType(source *project.Project, name string) (semantic.ResolvedType, *project.Project, error) {
+	if source == nil {
+		return semantic.ResolvedType{}, nil, fmt.Errorf("referenced UDT source project is nil")
+	}
+	scopes, err := semantic.BuildProjectScopes(source)
+	if err != nil {
+		return semantic.ResolvedType{}, nil, err
+	}
+	view, err := semantic.BuildProjectExportView(source, scopes)
+	if err != nil {
+		return semantic.ResolvedType{}, nil, err
+	}
+	if resolved, resolveErr := view.ResolveType(name); resolveErr == nil {
+		return resolved, source, nil
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(source)
+	if err != nil {
+		return semantic.ResolvedType{}, nil, err
+	}
+	return resolver.ResolveUnqualifiedType(name)
+}
+
+func resolverOwnerIdentity(resolver *semantic.ProjectReferenceResolver) string {
+	// The caller's project identity is not exposed by the resolver; the first
+	// hop is represented by the target identity in the path.
+	return "root"
 }
 
 // RegisterVBAUDTLayout installs an explicit byte layout for a declared UDT.
