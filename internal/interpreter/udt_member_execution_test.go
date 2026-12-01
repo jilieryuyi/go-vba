@@ -381,7 +381,6 @@ doc.Grid.Cells(2, 3) = 23
 	}
 }
 
-
 func TestNestedUDTDynamicArrayFieldPassedWholeByRef(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
