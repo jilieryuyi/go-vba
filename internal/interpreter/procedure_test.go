@@ -1373,4 +1373,3 @@ func TestByRefArrayParameterForwardsThroughMultipleProcedures(t *testing.T) {
 		t.Fatalf("caller array element after nested ByRef forwarding = %v, want 41", value)
 	}
 }
-
