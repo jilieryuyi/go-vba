@@ -407,3 +407,86 @@ func TestSourceLevelProjectQualifiedCallsPreserveForeignUDTIdentity(t *testing.T
 		}
 	}
 }
+
+func TestSourceLevelProjectQualifiedCallsSupportAtoBtoAAndSameModuleNames(t *testing.T) {
+	projectA := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	projectB := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+
+	// Both projects deliberately export a module named Api. The qualified
+	// alias, not the module/procedure name, determines the execution context.
+	if err := projectA.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Leaf", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Leaf = 41"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectB.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Middle", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Middle = Root.Api.Leaf() + 1"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectA.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Run", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Run = Lib.Api.Middle()"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectA.RegisterProjectReference("Lib", projectB); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectB.RegisterProjectReference("Root", projectA); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := projectA.Evaluate(parseExpressionForContext("Run()"))
+	if err != nil {
+		t.Fatalf("execute A -> B -> A source call: %v", err)
+	}
+	if got, _ := result.Int64(); got != 42 {
+		t.Fatalf("nested project result = %d, want 42", got)
+	}
+	if got := projectA.projectExecution.depth(); got != 0 {
+		t.Fatalf("shared project call depth after nested return = %d, want 0", got)
+	}
+	if got := len(projectA.callStack); got != 0 {
+		t.Fatalf("project A call stack after nested return has %d frames, want 0", got)
+	}
+	if got := len(projectB.callStack); got != 0 {
+		t.Fatalf("project B call stack after nested return has %d frames, want 0", got)
+	}
+}
+
+func TestSourceLevelProjectQualifiedRuntimeErrorUnwindsAndAllowsNextCall(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Fail", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Fail = 1 / 0"),
+		procedure("Answer", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Answer = 42"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := caller.Evaluate(parseExpressionForContext("Lib.Api.Fail()")); err == nil {
+		t.Fatal("expected target project runtime error")
+	}
+	if got := caller.projectExecution.depth(); got != 0 {
+		t.Fatalf("shared call depth after runtime error = %d, want 0", got)
+	}
+	if got := len(caller.callStack); got != 0 {
+		t.Fatalf("caller call stack after runtime error has %d frames, want 0", got)
+	}
+	if got := len(target.callStack); got != 0 {
+		t.Fatalf("target call stack after runtime error has %d frames, want 0", got)
+	}
+	result, err := caller.Evaluate(parseExpressionForContext("Lib.Api.Answer()"))
+	if err != nil {
+		t.Fatalf("normal call after target runtime error: %v", err)
+	}
+	if got, _ := result.Int64(); got != 42 {
+		t.Fatalf("normal call after error = %d, want 42", got)
+	}
+	if got := caller.projectExecution.depth(); got != 0 {
+		t.Fatalf("shared call depth after recovery call = %d, want 0", got)
+	}
+}
+
