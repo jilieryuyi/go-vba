@@ -1,0 +1,154 @@
+package interpreter
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+// classInterfaceView is a typed VBA interface reference. It deliberately
+// retains the concrete instance and the static interface name: the same class
+// may implement multiple interfaces with members that have identical names.
+type classInterfaceView struct {
+	instance      *classInstance
+	interfaceName string
+}
+
+func interfaceViewValue(value runtime.Variant, expected string) (runtime.Variant, error) {
+	if value.Kind() != runtime.ObjectKind || expected == "" {
+		return value, nil
+	}
+	object, err := value.Object()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	var instance *classInstance
+	switch current := object.(type) {
+	case *classInstance:
+		instance = current
+	case *classInterfaceView:
+		instance = current.instance
+		if strings.EqualFold(current.interfaceName, expected) {
+			return value, nil
+		}
+	default:
+		return value, nil
+	}
+	if instance == nil || !instance.ImplementsVBAType(expected) {
+		return value, nil
+	}
+	return runtime.ObjectValue(&classInterfaceView{instance: instance, interfaceName: expected}), nil
+}
+
+func (v *classInterfaceView) VBATypeName() string {
+	if v == nil || v.instance == nil {
+		return ""
+	}
+	return v.instance.VBATypeName()
+}
+
+func (v *classInterfaceView) ImplementsVBAType(name string) bool {
+	return v != nil && v.instance != nil && v.instance.ImplementsVBAType(name)
+}
+
+// VBAObjectIdentity makes interface references aliases of the concrete object
+// for VBA's Is operator; creating a new interface view does not create an object.
+func (v *classInterfaceView) VBAObjectIdentity() runtime.Object {
+	if v == nil {
+		return nil
+	}
+	return v.instance
+}
+
+func (v *classInterfaceView) contractMember(name string, kinds ...ast.ProcedureKind) (*ast.ProcedureDeclaration, *ast.ProcedureDeclaration, error) {
+	if v == nil || v.instance == nil {
+		return nil, nil, ErrObjectDisposed
+	}
+	if err := v.instance.ensureAlive(); err != nil {
+		return nil, nil, err
+	}
+	contract := v.instance.context.classes[normalizeIdentifier(v.interfaceName)]
+	if contract == nil {
+		return nil, nil, fmt.Errorf("%w: interface %s is not registered", ErrInvalidInterfaceImplementation, v.interfaceName)
+	}
+	var required *ast.ProcedureDeclaration
+	for _, candidate := range contract.procedures[normalizeIdentifier(name)] {
+		if candidate == nil {
+			continue
+		}
+		for _, kind := range kinds {
+			if candidate.Kind == kind && (candidate.Access == ast.PublicAccess || candidate.Access == ast.DefaultAccess || candidate.Access == ast.GlobalAccess) {
+				required = candidate
+				break
+			}
+		}
+		if required != nil {
+			break
+		}
+	}
+	if required == nil {
+		return nil, nil, fmt.Errorf("%w: %s.%s", ErrUnknownProcedure, v.interfaceName, name)
+	}
+	implementationName := "_" + v.interfaceName + "_" + required.Name
+	actual := v.instance.findProcedure(implementationName, required.Kind)
+	if actual == nil || !sameProcedureSignature(required, actual) {
+		return nil, nil, fmt.Errorf("%w: missing or incompatible %s", ErrInvalidInterfaceImplementation, implementationName)
+	}
+	return required, actual, nil
+}
+
+func (v *classInterfaceView) ReadMember(name string) (runtime.Variant, error) {
+	_, actual, err := v.contractMember(name, ast.PropertyGetProcedure)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	return v.instance.invoke(actual, nil)
+}
+
+func (v *classInterfaceView) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	_, actual, err := v.contractMember(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	return v.instance.invoke(actual, arguments)
+}
+
+func (v *classInterfaceView) LetMember(name string, value runtime.Variant) error {
+	_, actual, err := v.contractMember(name, ast.PropertyLetProcedure)
+	if err != nil {
+		return err
+	}
+	_, err = v.instance.invokePropertySetter(actual, []runtime.Variant{value})
+	return err
+}
+
+func (v *classInterfaceView) SetMember(name string, value runtime.Variant) error {
+	_, actual, err := v.contractMember(name, ast.PropertySetProcedure)
+	if err != nil {
+		return err
+	}
+	_, err = v.instance.invokePropertySetter(actual, []runtime.Variant{value})
+	return err
+}
+
+func (v *classInterfaceView) LetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
+	_, actual, err := v.contractMember(name, ast.PropertyLetProcedure)
+	if err != nil {
+		return err
+	}
+	values := append(append([]runtime.Variant(nil), arguments...), value)
+	_, err = v.instance.invokePropertySetter(actual, values)
+	return err
+}
+
+func (v *classInterfaceView) SetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
+	_, actual, err := v.contractMember(name, ast.PropertySetProcedure)
+	if err != nil {
+		return err
+	}
+	values := append(append([]runtime.Variant(nil), arguments...), value)
+	_, err = v.instance.invokePropertySetter(actual, values)
+	return err
+}
