@@ -3,9 +3,9 @@ package interpreter
 import (
 	"fmt"
 	"math"
-	"unicode/utf8"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -67,43 +67,43 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 			}
 			return runtime.Boolean(args[0].Kind() == runtime.ErrorKind), nil
 		},
-		"IsNumeric": builtinIsNumeric,
-		"TypeName":  builtinTypeName,
-		"VarType":   builtinVarType,
-		"CBool":     conversionBuiltin("CBool", runtime.BooleanKind),
-		"CByte":     conversionBuiltin("CByte", runtime.ByteKind),
-		"CInt":      conversionBuiltin("CInt", runtime.IntegerKind),
-		"CLng":      conversionBuiltin("CLng", runtime.LongKind),
-		"CLngLng":   conversionBuiltin("CLngLng", runtime.LongLongKind),
-		"CLngPtr":   conversionBuiltin("CLngPtr", runtime.LongPtrKind),
-		"CSng":      conversionBuiltin("CSng", runtime.SingleKind),
-		"CDbl":      conversionBuiltin("CDbl", runtime.DoubleKind),
-		"CCur":      conversionBuiltin("CCur", runtime.CurrencyKind),
-		"CDec":      conversionBuiltin("CDec", runtime.DecimalKind),
-		"CStr":      conversionBuiltin("CStr", runtime.StringKind),
-		"CDate":     conversionBuiltin("CDate", runtime.DateKind),
-		"Len": builtinLen,
-		"Left": builtinLeft,
-		"Right": builtinRight,
-		"Mid": builtinMid,
-		"LCase": builtinCase(false),
-		"UCase": builtinCase(true),
-		"Trim": builtinTrim(0),
-		"LTrim": builtinTrim(-1),
-		"RTrim": builtinTrim(1),
-		"InStr": builtinInStr,
-		"Replace": builtinReplace,
-		"Split": builtinSplit,
-		"Join": builtinJoin,
+		"IsNumeric":  builtinIsNumeric,
+		"TypeName":   builtinTypeName,
+		"VarType":    builtinVarType,
+		"CBool":      conversionBuiltin("CBool", runtime.BooleanKind),
+		"CByte":      conversionBuiltin("CByte", runtime.ByteKind),
+		"CInt":       conversionBuiltin("CInt", runtime.IntegerKind),
+		"CLng":       conversionBuiltin("CLng", runtime.LongKind),
+		"CLngLng":    conversionBuiltin("CLngLng", runtime.LongLongKind),
+		"CLngPtr":    conversionBuiltin("CLngPtr", runtime.LongPtrKind),
+		"CSng":       conversionBuiltin("CSng", runtime.SingleKind),
+		"CDbl":       conversionBuiltin("CDbl", runtime.DoubleKind),
+		"CCur":       conversionBuiltin("CCur", runtime.CurrencyKind),
+		"CDec":       conversionBuiltin("CDec", runtime.DecimalKind),
+		"CStr":       conversionBuiltin("CStr", runtime.StringKind),
+		"CDate":      conversionBuiltin("CDate", runtime.DateKind),
+		"Len":        builtinLen,
+		"Left":       builtinLeft,
+		"Right":      builtinRight,
+		"Mid":        builtinMid,
+		"LCase":      builtinCase(false),
+		"UCase":      builtinCase(true),
+		"Trim":       builtinTrim(0),
+		"LTrim":      builtinTrim(-1),
+		"RTrim":      builtinTrim(1),
+		"InStr":      builtinInStr,
+		"Replace":    builtinReplace,
+		"Split":      builtinSplit,
+		"Join":       builtinJoin,
 		"StrReverse": builtinStrReverse,
-		"Abs": builtinMathUnary("Abs", math.Abs),
-		"Sgn": builtinSgn,
-		"Int": builtinMathUnary("Int", math.Floor),
-		"Fix": builtinMathUnary("Fix", math.Trunc),
-		"Round": builtinRound,
-		"Sqr": builtinMathUnary("Sqr", math.Sqrt),
-		"Log": builtinMathUnary("Log", math.Log),
-		"Exp": builtinMathUnary("Exp", math.Exp),
+		"Abs":        builtinMathUnary("Abs", math.Abs),
+		"Sgn":        builtinSgn,
+		"Int":        builtinMathUnary("Int", math.Floor),
+		"Fix":        builtinMathUnary("Fix", math.Trunc),
+		"Round":      builtinRound,
+		"Sqr":        builtinMathUnary("Sqr", math.Sqrt),
+		"Log":        builtinMathUnary("Log", math.Log),
+		"Exp":        builtinMathUnary("Exp", math.Exp),
 	}
 	for name, function := range functions {
 		if err := c.RegisterBuiltinFunction(name, function); err != nil {
@@ -282,7 +282,6 @@ func builtinVarType(arguments []runtime.Variant) (runtime.Variant, error) {
 	return runtime.Integer(value), nil
 }
 
-
 func builtinStringArgument(name string, value runtime.Variant) (string, error) {
 	converted, err := runtime.Convert(value, runtime.StringKind)
 	if err != nil {
@@ -300,160 +299,463 @@ func builtinIntegerArgument(name string, value runtime.Variant) (int64, error) {
 }
 
 func builtinLen(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Len", arguments, 1, 1); err != nil { return runtime.Variant{}, err }
-	value, err := builtinStringArgument("Len", arguments[0]); if err != nil { return runtime.Variant{}, err }
+	if err := requireBuiltinArity("Len", arguments, 1, 1); err != nil {
+		return runtime.Variant{}, err
+	}
+	value, err := builtinStringArgument("Len", arguments[0])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
 	return runtime.Long(int32(utf8.RuneCountInString(value))), nil
 }
 
 func builtinLeft(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Left", arguments, 2, 2); err != nil { return runtime.Variant{}, err }
-	value, err := builtinStringArgument("Left", arguments[0]); if err != nil { return runtime.Variant{}, err }
-	count, err := builtinIntegerArgument("Left", arguments[1]); if err != nil { return runtime.Variant{}, err }
-	if count < 0 { return runtime.Variant{}, fmt.Errorf("Left: %w", runtime.ErrTypeMismatch) }
-	runes := []rune(value); if count > int64(len(runes)) { count = int64(len(runes)) }
+	if err := requireBuiltinArity("Left", arguments, 2, 2); err != nil {
+		return runtime.Variant{}, err
+	}
+	value, err := builtinStringArgument("Left", arguments[0])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	count, err := builtinIntegerArgument("Left", arguments[1])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if count < 0 {
+		return runtime.Variant{}, fmt.Errorf("Left: %w", runtime.ErrTypeMismatch)
+	}
+	runes := []rune(value)
+	if count > int64(len(runes)) {
+		count = int64(len(runes))
+	}
 	return runtime.String(string(runes[:count])), nil
 }
 
 func builtinRight(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Right", arguments, 2, 2); err != nil { return runtime.Variant{}, err }
-	value, err := builtinStringArgument("Right", arguments[0]); if err != nil { return runtime.Variant{}, err }
-	count, err := builtinIntegerArgument("Right", arguments[1]); if err != nil { return runtime.Variant{}, err }
-	if count < 0 { return runtime.Variant{}, fmt.Errorf("Right: %w", runtime.ErrTypeMismatch) }
-	runes := []rune(value); if count > int64(len(runes)) { count = int64(len(runes)) }
+	if err := requireBuiltinArity("Right", arguments, 2, 2); err != nil {
+		return runtime.Variant{}, err
+	}
+	value, err := builtinStringArgument("Right", arguments[0])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	count, err := builtinIntegerArgument("Right", arguments[1])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if count < 0 {
+		return runtime.Variant{}, fmt.Errorf("Right: %w", runtime.ErrTypeMismatch)
+	}
+	runes := []rune(value)
+	if count > int64(len(runes)) {
+		count = int64(len(runes))
+	}
 	return runtime.String(string(runes[len(runes)-int(count):])), nil
 }
 
 func builtinMid(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Mid", arguments, 2, 3); err != nil { return runtime.Variant{}, err }
-	value, err := builtinStringArgument("Mid", arguments[0]); if err != nil { return runtime.Variant{}, err }
-	start, err := builtinIntegerArgument("Mid", arguments[1]); if err != nil { return runtime.Variant{}, err }
-	if start < 1 { return runtime.Variant{}, fmt.Errorf("Mid: %w", runtime.ErrTypeMismatch) }
-	runes := []rune(value); offset := start-1
-	if offset >= int64(len(runes)) { return runtime.String(""), nil }
+	if err := requireBuiltinArity("Mid", arguments, 2, 3); err != nil {
+		return runtime.Variant{}, err
+	}
+	value, err := builtinStringArgument("Mid", arguments[0])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	start, err := builtinIntegerArgument("Mid", arguments[1])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if start < 1 {
+		return runtime.Variant{}, fmt.Errorf("Mid: %w", runtime.ErrTypeMismatch)
+	}
+	runes := []rune(value)
+	offset := start - 1
+	if offset >= int64(len(runes)) {
+		return runtime.String(""), nil
+	}
 	end := int64(len(runes))
 	if len(arguments) == 3 {
-		count, convErr := builtinIntegerArgument("Mid", arguments[2]); if convErr != nil { return runtime.Variant{}, convErr }
-		if count < 0 { return runtime.Variant{}, fmt.Errorf("Mid: %w", runtime.ErrTypeMismatch) }
-		if count < end-offset { end = offset+count }
+		count, convErr := builtinIntegerArgument("Mid", arguments[2])
+		if convErr != nil {
+			return runtime.Variant{}, convErr
+		}
+		if count < 0 {
+			return runtime.Variant{}, fmt.Errorf("Mid: %w", runtime.ErrTypeMismatch)
+		}
+		if count < end-offset {
+			end = offset + count
+		}
 	}
 	return runtime.String(string(runes[offset:end])), nil
 }
 
 func builtinCase(upper bool) BuiltinFunction {
-	name := "LCase"; if upper { name = "UCase" }
+	name := "LCase"
+	if upper {
+		name = "UCase"
+	}
 	return func(arguments []runtime.Variant) (runtime.Variant, error) {
-		if err := requireBuiltinArity(name, arguments, 1, 1); err != nil { return runtime.Variant{}, err }
-		value, err := builtinStringArgument(name, arguments[0]); if err != nil { return runtime.Variant{}, err }
-		if upper { return runtime.String(strings.ToUpper(value)), nil }
+		if err := requireBuiltinArity(name, arguments, 1, 1); err != nil {
+			return runtime.Variant{}, err
+		}
+		value, err := builtinStringArgument(name, arguments[0])
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		if upper {
+			return runtime.String(strings.ToUpper(value)), nil
+		}
 		return runtime.String(strings.ToLower(value)), nil
 	}
 }
 
 func builtinTrim(mode int) BuiltinFunction {
-	name := "Trim"; if mode < 0 { name = "LTrim" }; if mode > 0 { name = "RTrim" }
+	name := "Trim"
+	if mode < 0 {
+		name = "LTrim"
+	}
+	if mode > 0 {
+		name = "RTrim"
+	}
 	return func(arguments []runtime.Variant) (runtime.Variant, error) {
-		if err := requireBuiltinArity(name, arguments, 1, 1); err != nil { return runtime.Variant{}, err }
-		value, err := builtinStringArgument(name, arguments[0]); if err != nil { return runtime.Variant{}, err }
-		switch mode { case -1: value = strings.TrimLeft(value, " \t\r\n"); case 1: value = strings.TrimRight(value, " \t\r\n"); default: value = strings.Trim(value, " \t\r\n") }
+		if err := requireBuiltinArity(name, arguments, 1, 1); err != nil {
+			return runtime.Variant{}, err
+		}
+		value, err := builtinStringArgument(name, arguments[0])
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		switch mode {
+		case -1:
+			value = strings.TrimLeft(value, " \t\r\n")
+		case 1:
+			value = strings.TrimRight(value, " \t\r\n")
+		default:
+			value = strings.Trim(value, " \t\r\n")
+		}
 		return runtime.String(value), nil
 	}
 }
 
 func builtinInStr(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("InStr", arguments, 2, 4); err != nil { return runtime.Variant{}, err }
-	start := int64(1); compare := int64(0); index := 0
+	if err := requireBuiltinArity("InStr", arguments, 2, 4); err != nil {
+		return runtime.Variant{}, err
+	}
+	start := int64(1)
+	compare := int64(0)
+	index := 0
 	if len(arguments) >= 3 {
 		var err error
 		start, err = builtinIntegerArgument("InStr", arguments[0])
-		if err != nil { return runtime.Variant{}, err }
+		if err != nil {
+			return runtime.Variant{}, err
+		}
 		index = 1
 	}
 	if len(arguments) == 4 {
 		var err error
 		compare, err = builtinIntegerArgument("InStr", arguments[3])
-		if err != nil { return runtime.Variant{}, err }
+		if err != nil {
+			return runtime.Variant{}, err
+		}
 	}
-	if start < 1 { return runtime.Variant{}, fmt.Errorf("InStr: %w", runtime.ErrTypeMismatch) }
-	haystack, err := builtinStringArgument("InStr", arguments[index]); if err != nil { return runtime.Variant{}, err }
-	needle, err := builtinStringArgument("InStr", arguments[index+1]); if err != nil { return runtime.Variant{}, err }
-	if compare == 1 { haystack, needle = strings.ToLower(haystack), strings.ToLower(needle) } else if compare != 0 { return runtime.Variant{}, fmt.Errorf("InStr: unsupported compare mode %d", compare) }
-	if start > int64(utf8.RuneCountInString(haystack))+1 { return runtime.Long(0), nil }
-	runes := []rune(haystack); prefix := string(runes[:start-1]); tail := string(runes[start-1:])
-	found := strings.Index(tail, needle); if found < 0 { return runtime.Long(0), nil }
-	return runtime.Long(int32(utf8.RuneCountInString(prefix)+utf8.RuneCountInString(tail[:found])+1)), nil
+	if start < 1 {
+		return runtime.Variant{}, fmt.Errorf("InStr: %w", runtime.ErrTypeMismatch)
+	}
+	haystack, err := builtinStringArgument("InStr", arguments[index])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	needle, err := builtinStringArgument("InStr", arguments[index+1])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if compare == 1 {
+		haystack, needle = strings.ToLower(haystack), strings.ToLower(needle)
+	} else if compare != 0 {
+		return runtime.Variant{}, fmt.Errorf("InStr: unsupported compare mode %d", compare)
+	}
+	if start > int64(utf8.RuneCountInString(haystack))+1 {
+		return runtime.Long(0), nil
+	}
+	runes := []rune(haystack)
+	prefix := string(runes[:start-1])
+	tail := string(runes[start-1:])
+	found := strings.Index(tail, needle)
+	if found < 0 {
+		return runtime.Long(0), nil
+	}
+	return runtime.Long(int32(utf8.RuneCountInString(prefix) + utf8.RuneCountInString(tail[:found]) + 1)), nil
 }
 
 func builtinReplace(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Replace", arguments, 3, 7); err != nil { return runtime.Variant{}, err }
-	expression, err := builtinStringArgument("Replace", arguments[0]); if err != nil { return runtime.Variant{}, err }
-	find, err := builtinStringArgument("Replace", arguments[1]); if err != nil { return runtime.Variant{}, err }
-	replacement, err := builtinStringArgument("Replace", arguments[2]); if err != nil { return runtime.Variant{}, err }
+	if err := requireBuiltinArity("Replace", arguments, 3, 7); err != nil {
+		return runtime.Variant{}, err
+	}
+	expression, err := builtinStringArgument("Replace", arguments[0])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	find, err := builtinStringArgument("Replace", arguments[1])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	replacement, err := builtinStringArgument("Replace", arguments[2])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
 	start, count, compare := int64(1), int64(-1), int64(0)
-	if len(arguments) > 3 { start, err = builtinIntegerArgument("Replace", arguments[3]); if err != nil { return runtime.Variant{}, err } }
-	if len(arguments) > 4 { count, err = builtinIntegerArgument("Replace", arguments[4]); if err != nil { return runtime.Variant{}, err } }
-	if len(arguments) > 5 { compare, err = builtinIntegerArgument("Replace", arguments[5]); if err != nil { return runtime.Variant{}, err } }
-	if start < 1 || count < -1 || (compare != 0 && compare != 1) { return runtime.Variant{}, fmt.Errorf("Replace: invalid start, count, or compare argument") }
-	runes := []rune(expression); if start > int64(len(runes))+1 { return runtime.String(expression), nil }
+	if len(arguments) > 3 {
+		start, err = builtinIntegerArgument("Replace", arguments[3])
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	if len(arguments) > 4 {
+		count, err = builtinIntegerArgument("Replace", arguments[4])
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	if len(arguments) > 5 {
+		compare, err = builtinIntegerArgument("Replace", arguments[5])
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	if start < 1 || count < -1 || (compare != 0 && compare != 1) {
+		return runtime.Variant{}, fmt.Errorf("Replace: invalid start, count, or compare argument")
+	}
+	runes := []rune(expression)
+	if start > int64(len(runes))+1 {
+		return runtime.String(expression), nil
+	}
 	prefix, suffix := string(runes[:start-1]), string(runes[start-1:])
-	if compare == 1 { lowerFind := strings.ToLower(find); var b strings.Builder; replaced := int64(0); for len(suffix)>0 && (count<0 || replaced<count) { idx:=strings.Index(strings.ToLower(suffix),lowerFind); if idx<0 { break }; b.WriteString(suffix[:idx]); b.WriteString(replacement); suffix=suffix[idx+len(find):]; replaced++ }; suffix=b.String()+suffix
-	} else if count < 0 { suffix = strings.ReplaceAll(suffix, find, replacement) } else { suffix = strings.Replace(suffix, find, replacement, int(count)) }
-	return runtime.String(prefix+suffix), nil
+	if compare == 1 {
+		lowerFind := strings.ToLower(find)
+		var b strings.Builder
+		replaced := int64(0)
+		for len(suffix) > 0 && (count < 0 || replaced < count) {
+			idx := strings.Index(strings.ToLower(suffix), lowerFind)
+			if idx < 0 {
+				break
+			}
+			b.WriteString(suffix[:idx])
+			b.WriteString(replacement)
+			suffix = suffix[idx+len(find):]
+			replaced++
+		}
+		suffix = b.String() + suffix
+	} else if count < 0 {
+		suffix = strings.ReplaceAll(suffix, find, replacement)
+	} else {
+		suffix = strings.Replace(suffix, find, replacement, int(count))
+	}
+	return runtime.String(prefix + suffix), nil
 }
 
 func builtinSplit(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Split", arguments, 1, 4); err != nil { return runtime.Variant{}, err }
-	value, err := builtinStringArgument("Split", arguments[0]); if err != nil { return runtime.Variant{}, err }
-	delimiter := " "; limit := int64(-1); compare := int64(0)
-	if len(arguments)>1 { delimiter, err = builtinStringArgument("Split", arguments[1]); if err != nil { return runtime.Variant{}, err } }
-	if len(arguments)>2 { limit, err = builtinIntegerArgument("Split", arguments[2]); if err != nil { return runtime.Variant{}, err } }
-	if len(arguments)>3 { compare, err = builtinIntegerArgument("Split", arguments[3]); if err != nil { return runtime.Variant{}, err } }
-	if limit < -1 || (compare != 0 && compare != 1) { return runtime.Variant{}, fmt.Errorf("Split: invalid limit or compare argument") }
-	parts := []string{value}; if delimiter != "" { parts = strings.Split(value, delimiter) }
-	if limit >= 0 && int64(len(parts)) > limit { if limit == 0 { parts = []string{} } else { parts = append(parts[:limit-1], strings.Join(parts[limit-1:], delimiter)) } }
-	values := make([]runtime.Variant, len(parts)); for i, part := range parts { values[i] = runtime.String(part) }
+	if err := requireBuiltinArity("Split", arguments, 1, 4); err != nil {
+		return runtime.Variant{}, err
+	}
+	value, err := builtinStringArgument("Split", arguments[0])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	delimiter := " "
+	limit := int64(-1)
+	compare := int64(0)
+	if len(arguments) > 1 {
+		delimiter, err = builtinStringArgument("Split", arguments[1])
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	if len(arguments) > 2 {
+		limit, err = builtinIntegerArgument("Split", arguments[2])
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	if len(arguments) > 3 {
+		compare, err = builtinIntegerArgument("Split", arguments[3])
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	if limit < -1 || (compare != 0 && compare != 1) {
+		return runtime.Variant{}, fmt.Errorf("Split: invalid limit or compare argument")
+	}
+	parts := []string{value}
+	if delimiter != "" {
+		parts = strings.Split(value, delimiter)
+	}
+	if limit >= 0 && int64(len(parts)) > limit {
+		if limit == 0 {
+			parts = []string{}
+		} else {
+			parts = append(parts[:limit-1], strings.Join(parts[limit-1:], delimiter))
+		}
+	}
+	values := make([]runtime.Variant, len(parts))
+	for i, part := range parts {
+		values[i] = runtime.String(part)
+	}
 	return runtime.Array(values), nil
 }
 
 func builtinJoin(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Join", arguments, 1, 2); err != nil { return runtime.Variant{}, err }
-	if arguments[0].Kind() != runtime.ArrayKind { return runtime.Variant{}, runtime.ErrTypeMismatch }
-	delimiter := " "; var err error
-	if len(arguments)>1 { delimiter, err = builtinStringArgument("Join", arguments[1]); if err != nil { return runtime.Variant{}, err } }
-	values, err := arguments[0].Elements(); if err != nil { return runtime.Variant{}, err }
-	parts := make([]string, len(values)); for i, value := range values { parts[i], err = builtinStringArgument("Join", value); if err != nil { return runtime.Variant{}, err } }
+	if err := requireBuiltinArity("Join", arguments, 1, 2); err != nil {
+		return runtime.Variant{}, err
+	}
+	if arguments[0].Kind() != runtime.ArrayKind {
+		return runtime.Variant{}, runtime.ErrTypeMismatch
+	}
+	delimiter := " "
+	var err error
+	if len(arguments) > 1 {
+		delimiter, err = builtinStringArgument("Join", arguments[1])
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	values, err := arguments[0].Elements()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	parts := make([]string, len(values))
+	for i, value := range values {
+		parts[i], err = builtinStringArgument("Join", value)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+	}
 	return runtime.String(strings.Join(parts, delimiter)), nil
 }
 
 func builtinStrReverse(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("StrReverse", arguments, 1, 1); err != nil { return runtime.Variant{}, err }
-	value, err := builtinStringArgument("StrReverse", arguments[0]); if err != nil { return runtime.Variant{}, err }
-	runes := []rune(value); for left, right := 0, len(runes)-1; left<right; left,right=left+1,right-1 { runes[left],runes[right]=runes[right],runes[left] }
+	if err := requireBuiltinArity("StrReverse", arguments, 1, 1); err != nil {
+		return runtime.Variant{}, err
+	}
+	value, err := builtinStringArgument("StrReverse", arguments[0])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	runes := []rune(value)
+	for left, right := 0, len(runes)-1; left < right; left, right = left+1, right-1 {
+		runes[left], runes[right] = runes[right], runes[left]
+	}
 	return runtime.String(string(runes)), nil
 }
 
 func builtinMathUnary(name string, operation func(float64) float64) BuiltinFunction {
 	return func(arguments []runtime.Variant) (runtime.Variant, error) {
-		if err := requireBuiltinArity(name, arguments, 1, 1); err != nil { return runtime.Variant{}, err }
-		number, err := runtime.Convert(arguments[0], runtime.DoubleKind); if err != nil { return runtime.Variant{}, err }
-		value, err := number.Float64(); if err != nil { return runtime.Variant{}, err }
-		result := operation(value); if math.IsNaN(result) || math.IsInf(result, 0) { return runtime.Variant{}, fmt.Errorf("%s: %w", name, runtime.ErrOverflow) }
+		if err := requireBuiltinArity(name, arguments, 1, 1); err != nil {
+			return runtime.Variant{}, err
+		}
+		number, err := runtime.Convert(arguments[0], runtime.DoubleKind)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		value, err := number.Float64()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		result := operation(value)
+		if math.IsNaN(result) || math.IsInf(result, 0) {
+			return runtime.Variant{}, fmt.Errorf("%s: %w", name, runtime.ErrOverflow)
+		}
 		return runtime.Double(result), nil
 	}
 }
 
 func builtinSgn(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Sgn", arguments, 1, 1); err != nil { return runtime.Variant{}, err }
-	number, err := runtime.Convert(arguments[0], runtime.DoubleKind); if err != nil { return runtime.Variant{}, err }
-	value, _ := number.Float64(); if value < 0 { return runtime.Integer(-1), nil }; if value > 0 { return runtime.Integer(1), nil }; return runtime.Integer(0), nil
+	if err := requireBuiltinArity("Sgn", arguments, 1, 1); err != nil {
+		return runtime.Variant{}, err
+	}
+	number, err := runtime.Convert(arguments[0], runtime.DoubleKind)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	value, _ := number.Float64()
+	if value < 0 {
+		return runtime.Integer(-1), nil
+	}
+	if value > 0 {
+		return runtime.Integer(1), nil
+	}
+	return runtime.Integer(0), nil
 }
 
 func builtinRound(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Round", arguments, 1, 2); err != nil { return runtime.Variant{}, err }
-	number, err := runtime.Convert(arguments[0], runtime.DoubleKind); if err != nil { return runtime.Variant{}, err }
-	value, _ := number.Float64(); digits := int64(0)
-	if len(arguments)==2 { digits, err = builtinIntegerArgument("Round", arguments[1]); if err != nil { return runtime.Variant{}, err } }
-	if digits < -15 || digits > 15 { return runtime.Variant{}, fmt.Errorf("Round: digits out of range") }
-	factor := math.Pow10(int(digits)); rounded := math.RoundToEven(value*factor)/factor
-	if math.IsNaN(rounded) || math.IsInf(rounded,0) { return runtime.Variant{}, runtime.ErrOverflow }
+	if err := requireBuiltinArity("Round", arguments, 1, 2); err != nil {
+		return runtime.Variant{}, err
+	}
+	number, err := runtime.Convert(arguments[0], runtime.DoubleKind)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	value, _ := number.Float64()
+	digits := int64(0)
+	if len(arguments) == 2 {
+		digits, err = builtinIntegerArgument("Round", arguments[1])
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	if digits < -15 || digits > 15 {
+		return runtime.Variant{}, fmt.Errorf("Round: digits out of range")
+	}
+	factor := math.Pow10(int(digits))
+	rounded := math.RoundToEven(value*factor) / factor
+	if math.IsNaN(rounded) || math.IsInf(rounded, 0) {
+		return runtime.Variant{}, runtime.ErrOverflow
+	}
 	return runtime.Double(rounded), nil
+}
+package interpreter
+
+import (
+	"math"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+	}
+}
+
+func TestVBAStringAndMathBuiltins(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	tests := []struct {
+		expression string
+		wantText   string
+		wantNumber float64
+		kind       string
+	}{
+		{expression: "Len(\"你好，世界\")", wantNumber: 5, kind: "number"},
+		{expression: "Left(\"abcdef\", 2)", wantText: "ab", kind: "text"},
+	}
+	for _, test := range tests {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Errorf("%s: %v", test.expression, err)
+			continue
+		}
+		if test.kind == "text" {
+			got, err := value.Text()
+			if err != nil || got != test.wantText {
+				t.Errorf("%s = %q, want %q (err %v)", test.expression, got, test.wantText, err)
+			}
+		} else {
+			number, err := runtime.Convert(value, runtime.DoubleKind)
+			if err != nil {
+				t.Errorf("%s conversion: %v", test.expression, err)
+				continue
+			}
+			got, _ := number.Float64()
+			if math.Abs(got-test.wantNumber) > 1e-9 {
+				t.Errorf("%s = %v, want %v", test.expression, got, test.wantNumber)
+			}
+		}
+	}
 }
