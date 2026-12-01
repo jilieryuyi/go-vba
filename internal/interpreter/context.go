@@ -1559,6 +1559,8 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executeWriteFile(node)
 	case *ast.InputFileStatement:
 		return c.executeInputFile(node)
+	case *ast.SeekFileStatement:
+		return c.executeSeekFile(node)
 	case *ast.OnErrorStatement:
 		switch node.Mode {
 		case ast.OnErrorResumeNext:
@@ -1611,6 +1613,36 @@ func (c *EvaluationContext) evaluateFileNumber(expression ast.Expression) (int, 
 		return 0, fmt.Errorf("file number %d is outside the supported range 1..511", number)
 	}
 	return int(number), nil
+}
+
+// executeSeekFile implements the Seek # statement. The file mode determines
+// whether the supplied position is a byte offset (Binary/other modes) or a
+// 1-based record number (Random mode).
+func (c *EvaluationContext) executeSeekFile(statement *ast.SeekFileStatement) error {
+	if statement == nil || statement.FileNumber == nil || statement.Position == nil {
+		return ErrUnsupportedStatement
+	}
+	number, err := c.evaluateFileNumber(statement.FileNumber)
+	if err != nil {
+		return err
+	}
+	value, err := c.Evaluate(statement.Position)
+	if err != nil {
+		return err
+	}
+	converted, err := runtime.CLng(value)
+	if err != nil {
+		return fmt.Errorf("Seek # position: %w", err)
+	}
+	position, err := converted.Int64()
+	if err != nil {
+		return err
+	}
+	if position < 1 || position > math.MaxInt32 {
+		return fmt.Errorf("Seek # position must be in the range 1..%d", math.MaxInt32)
+	}
+	_, err = c.SeekFileNumber(number, &position)
+	return err
 }
 
 func (c *EvaluationContext) executeWriteFile(statement *ast.WriteFileStatement) error {
