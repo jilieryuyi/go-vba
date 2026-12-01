@@ -595,3 +595,9 @@
 - [x] 测试嵌套 UDT 往返、类型名不匹配、固定数组往返、bounds 不匹配、动态数组拒绝及数组元数据缺失。
 - [ ] 补充 Binary/Random Get # / Put # 源码级集成测试，组合固定字符串、嵌套 UDT 和固定数组。
 - [ ] 对照 Windows Office VBA 的 Type/Put/Get 实际字节，验证 String 编码、数组布局、字段对齐与平台差异；当前仍只承诺显式布局 codec。
+
+### P6-16 增量 — UDT 固定数组边界溢出保护（2026-12-01）
+
+- [x] 在计算固定数组维度长度时，先检查 inclusive span 再执行加一，避免 MinInt64..MaxInt64 等范围的 uint64 回绕为零。
+- [x] 对完整 int64 范围、超限负区间和超限正区间增加回归测试。
+- [ ] 等待 GitHub Actions 完成 gofmt、go test ./... 与 go vet ./... 验收。
