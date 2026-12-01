@@ -1613,7 +1613,6 @@ func (c *EvaluationContext) evaluateFileNumber(expression ast.Expression) (int, 
 	return int(number), nil
 }
 
-
 func (c *EvaluationContext) executeWriteFile(statement *ast.WriteFileStatement) error {
 	if statement == nil || statement.FileNumber == nil || len(statement.Values) == 0 {
 		return ErrUnsupportedStatement
@@ -1693,7 +1692,7 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 		}
 		assignment := &ast.AssignmentStatement{
 			NodeBase: ast.NodeBase{Span: target.GetSpan()},
-			Target: target, Value: expression, Kind: ast.LetAssignment,
+			Target:   target, Value: expression, Kind: ast.LetAssignment,
 		}
 		if err := c.ExecuteStatement(assignment); err != nil {
 			return err
