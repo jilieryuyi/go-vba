@@ -276,3 +276,43 @@ func TestAnalyzeProjectSemanticsDiagnosesAmbiguousUnqualifiedReference(t *testin
 		t.Fatalf("diagnostic span = %#v, want identifier span %#v", diagnostic.Span, callName.GetSpan())
 	}
 }
+
+func TestProjectReferenceResolverResolvesQualifiedUDTAndEnforcesExportBoundary(t *testing.T) {
+	library, err := project.New("Library")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "PublicRecord"},
+			&ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "InternalRecord"},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "CreateRecord", Kind: ast.FunctionProcedure},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer, _ := project.New("Consumer")
+	if err := consumer.AddProjectReference("DataLib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := resolver.ResolveQualifiedType("DataLib", "Types", "publicrecord")
+	if err != nil {
+		t.Fatalf("resolve public UDT: %v", err)
+	}
+	if got.Kind != UserDefinedType || got.Symbol == nil || got.Symbol.ModuleName != "Types" {
+		t.Fatalf("resolved public UDT = %#v, want Types.PublicRecord", got)
+	}
+	if _, err := resolver.ResolveQualifiedType("DataLib", "Types", "InternalRecord"); !errors.Is(err, ErrUnknownReferencedMember) {
+		t.Fatalf("private UDT error = %v, want ErrUnknownReferencedMember", err)
+	}
+	if _, err := resolver.ResolveQualifiedType("DataLib", "Types", "CreateRecord"); !errors.Is(err, ErrInvalidTypeTarget) {
+		t.Fatalf("procedure as qualified type error = %v, want ErrInvalidTypeTarget", err)
+	}
+}
