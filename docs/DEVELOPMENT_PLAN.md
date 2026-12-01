@@ -397,3 +397,12 @@
 
 - [x] P5-03 — ByVal 接口参数在过程帧中保留静态接口视图；Function / Property Get 的接口返回类型在结果出口包装为对应接口视图（代码与执行级回归已通过 Go 1.23 CI run 46553786891）。
 - [ ] P5-03 — ByRef 接口形参的静态视图、引用单元类型约束和写回规则。
+
+
+### P6-09 — VBA Date 算术的时区中立语义
+
+- [x] `DateAdd`、`DateDiff` 和 `DatePart` 的日期值先按 VBA/OLE Automation 的民用日期时间字段解释，不将宿主时区的 UTC offset / DST 变化当作日期值的一部分。
+- [x] `DateAdd` 的日、周、小时、分钟、秒运算统一在 UTC civil representation 上进行，保留日期字段的算术连续性。
+- [x] `DateDiff` 的小时、分钟、秒边界按民用时间计算；周索引采用数学 floor division，修复 Unix epoch 之前负时间戳的 Go 截断除法偏差。
+- [x] 增加跨 America/New_York 春季 DST 跳变、DateAdd 小数 interval 银行家舍入、1899 年 OLE epoch 附近跨周边界测试。
+- [ ] 仍需与 Windows Office VBA 在不同时区、Calendar 设置及系统区域性下做差分测试；本轮不声称已覆盖 Hijri Calendar 或 NLS 的 vbUseSystem 行为。
