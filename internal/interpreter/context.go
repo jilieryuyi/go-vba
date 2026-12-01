@@ -165,7 +165,7 @@ func (c *EvaluationContext) ImportReferencedUserType(resolved semantic.ResolvedT
 	key := normalizeIdentifier(declaration.Name)
 	if existing := c.userTypes[key]; existing != nil {
 		existingIdentity := c.userTypeIdentities[key]
-		if existingIdentity == projectID + "." + normalizeIdentifier(moduleName) + "." + key {
+		if existingIdentity == projectID+"."+normalizeIdentifier(moduleName)+"."+key {
 			return nil
 		}
 		return fmt.Errorf("referenced VBA UDT %q conflicts with an existing declaration", declaration.Name)
