@@ -306,7 +306,6 @@ func (l *Lexer) scanLineContinuation() {
 	l.column = 1
 }
 
-
 // hasDateLiteralTerminator reports whether a closing # occurs before the
 // physical line ends. A lone # in "Open ... As #1" is a file-number marker,
 // not the beginning of an unterminated date literal.
