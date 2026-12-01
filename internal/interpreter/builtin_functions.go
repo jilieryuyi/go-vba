@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
@@ -174,8 +175,8 @@ func builtinTypeName(arguments []runtime.Variant) (runtime.Variant, error) {
 					return runtime.String(name), nil
 				}
 			}
-			if instance, ok := object.(*classInstance); ok && instance != nil && instance.definition != nil {
-				return runtime.String(instance.definition.name), nil
+			if instance, ok := object.(*classInstance); ok && instance != nil && instance.class != nil && instance.class.module != nil {
+				return runtime.String(instance.class.module.Name), nil
 			}
 		}
 		return runtime.String("Object"), nil
