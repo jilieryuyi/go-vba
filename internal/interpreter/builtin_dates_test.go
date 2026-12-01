@@ -1,0 +1,135 @@
+package interpreter
+
+import (
+	"testing"
+	"time"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func evaluateDateBuiltin(t *testing.T, ctx *EvaluationContext, expression string) time.Time {
+	t.Helper()
+	value, err := ctx.Evaluate(parseExpressionForContext(expression))
+	if err != nil {
+		t.Fatalf("%s: %v", expression, err)
+	}
+	date, err := value.Time()
+	if err != nil {
+		t.Fatalf("%s returned %s, want Date", expression, value.Kind())
+	}
+	return date
+}
+
+func evaluateTextBuiltin(t *testing.T, ctx *EvaluationContext, expression string) string {
+	t.Helper()
+	value, err := ctx.Evaluate(parseExpressionForContext(expression))
+	if err != nil {
+		t.Fatalf("%s: %v", expression, err)
+	}
+	text, err := value.Text()
+	if err != nil {
+		t.Fatalf("%s returned %s, want String", expression, value.Kind())
+	}
+	return text
+}
+
+func evaluateNumberBuiltin(t *testing.T, ctx *EvaluationContext, expression string) int64 {
+	t.Helper()
+	value, err := ctx.Evaluate(parseExpressionForContext(expression))
+	if err != nil {
+		t.Fatalf("%s: %v", expression, err)
+	}
+	number, err := value.Int64()
+	if err != nil {
+		t.Fatalf("%s returned %s, want integer", expression, value.Kind())
+	}
+	return number
+}
+
+func TestVBADateSerialAndComponentBuiltins(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+
+	leap := evaluateDateBuiltin(t, ctx, "DateSerial(24, 2, 29)")
+	if leap.Year() != 2024 || leap.Month() != time.February || leap.Day() != 29 {
+		t.Fatalf("DateSerial(24, 2, 29) = %v, want 2024-02-29", leap)
+	}
+	legacy := evaluateDateBuiltin(t, ctx, "DateSerial(30, 1, 1)")
+	if legacy.Year() != 1930 || legacy.Month() != time.January || legacy.Day() != 1 {
+		t.Fatalf("DateSerial(30, 1, 1) = %v, want 1930-01-01", legacy)
+	}
+	normalized := evaluateDateBuiltin(t, ctx, "DateSerial(2024, 13, 1)")
+	if normalized.Year() != 2025 || normalized.Month() != time.January || normalized.Day() != 1 {
+		t.Fatalf("DateSerial month normalization = %v, want 2025-01-01", normalized)
+	}
+	if got := evaluateNumberBuiltin(t, ctx, "Year(DateSerial(2024, 2, 29))"); got != 2024 {
+		t.Fatalf("Year = %d, want 2024", got)
+	}
+	if got := evaluateNumberBuiltin(t, ctx, "Month(DateSerial(2024, 2, 29))"); got != 2 {
+		t.Fatalf("Month = %d, want 2", got)
+	}
+	if got := evaluateNumberBuiltin(t, ctx, "Day(DateSerial(2024, 2, 29))"); got != 29 {
+		t.Fatalf("Day = %d, want 29", got)
+	}
+}
+
+func TestVBATimeSerialAndDateTimeExtractionBuiltins(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	value := evaluateDateBuiltin(t, ctx, "TimeSerial(25, 61, 61)")
+	if value.Hour() != 2 || value.Minute() != 2 || value.Second() != 1 {
+		t.Fatalf("TimeSerial normalization = %v, want 02:02:01", value)
+	}
+	if got := evaluateNumberBuiltin(t, ctx, "Hour(TimeSerial(25, 61, 61))"); got != 2 {
+		t.Fatalf("Hour = %d, want 2", got)
+	}
+	if got := evaluateNumberBuiltin(t, ctx, "Minute(TimeSerial(25, 61, 61))"); got != 2 {
+		t.Fatalf("Minute = %d, want 2", got)
+	}
+	if got := evaluateNumberBuiltin(t, ctx, "Second(TimeSerial(25, 61, 61))"); got != 1 {
+		t.Fatalf("Second = %d, want 1", got)
+	}
+	dateOnly := evaluateDateBuiltin(t, ctx, "DateValue(TimeSerial(12, 34, 56))")
+	if dateOnly.Hour() != 0 || dateOnly.Minute() != 0 || dateOnly.Second() != 0 {
+		t.Fatalf("DateValue did not remove time: %v", dateOnly)
+	}
+	timeOnly := evaluateDateBuiltin(t, ctx, "TimeValue(DateSerial(2024, 5, 6))")
+	if timeOnly.Year() != 1899 || timeOnly.Month() != time.December || timeOnly.Day() != 30 {
+		t.Fatalf("TimeValue base date = %v, want 1899-12-30", timeOnly)
+	}
+}
+
+func TestVBAWeekdayAndNameBuiltins(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if got := evaluateNumberBuiltin(t, ctx, "Weekday(DateSerial(2024, 3, 3))"); got != 1 {
+		t.Fatalf("Sunday-based Weekday = %d, want 1", got)
+	}
+	if got := evaluateNumberBuiltin(t, ctx, "Weekday(DateSerial(2024, 3, 3), 2)"); got != 7 {
+		t.Fatalf("Monday-based Weekday = %d, want 7", got)
+	}
+	if got := evaluateTextBuiltin(t, ctx, "MonthName(2)"); got != "February" {
+		t.Fatalf("MonthName = %q, want February", got)
+	}
+	if got := evaluateTextBuiltin(t, ctx, "MonthName(2, True)"); got != "Feb" {
+		t.Fatalf("abbreviated MonthName = %q, want Feb", got)
+	}
+	if got := evaluateTextBuiltin(t, ctx, "WeekdayName(1)"); got != "Sunday" {
+		t.Fatalf("WeekdayName = %q, want Sunday", got)
+	}
+	if got := evaluateTextBuiltin(t, ctx, "WeekdayName(1, True, 2)"); got != "Mon" {
+		t.Fatalf("Monday-first WeekdayName = %q, want Mon", got)
+	}
+}
+
+func TestVBADateBuiltinArgumentValidation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, expression := range []string{
+		"Now(1)", "Date(1)", "Time(1)", "DateSerial(2024, 1)", "TimeSerial(1, 2, 3, 4)",
+		"Weekday(DateSerial(2024, 1, 1), 8)", "MonthName(13)", "WeekdayName(0)",
+		"DateSerial(99, 1, 1)",
+	} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s: expected argument error", expression)
+		}
+	}
+	_ = runtime.Empty()
+}
