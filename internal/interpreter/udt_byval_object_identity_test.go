@@ -21,7 +21,7 @@ func (c *udtByValHostCounter) InvokeMember(name string, arguments []runtime.Vari
 		return runtime.Variant{}, ErrUnsupportedArgument
 	}
 	c.calls++
-	return runtime.Long(int64(c.calls)), nil
+	return runtime.Long(int32(c.calls)), nil
 }
 
 func TestByValVariantUDTClonesValuesButPreservesHostObjectIdentity(t *testing.T) {
