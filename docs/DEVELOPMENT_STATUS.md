@@ -1948,3 +1948,13 @@
 - **测试提交：** `fbc55d46d53537fbca9a1d2c1dfe7dcb66a49f52`（格式修复后提交 `729b6575152f19945ba30770609ff9b53e635e7e`）。
 - **CI 验收：** Run `46618784844`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **实现边界：** 当前证据覆盖 ByVal UDT 的标量与固定数组字段复制隔离；对象引用字段、嵌套 UDT、Function 返回值复制及 VBA 过程参数的完整类型兼容仍需独立验证。
+
+
+### 2026-12-01 — 嵌套 UDT ByVal 与 Function 返回值回归
+
+- 新增端到端用例：OuterRecord 含 InnerRecord 嵌套字段及固定 Long 数组字段；通过 ByVal 参数进入 Function。
+- 函数内同时修改 ByVal 参数的嵌套字段/数组元素，并构造 UDT 返回值；验证调用方源 UDT 不受影响，返回值字段正确。
+- 再修改接收 Function 返回值的变量，验证修改不会反向污染源 UDT。
+- 测试提交：d4faf5bfa9c23efccbf6ae3066b6bd19ecf2e62c；断言修订：614e862dd8076fb8ebe5ad6c4b78b1889f9fc340。
+- **验证状态：** GitHub Actions Run 46619747470 正在执行；在 CI 完成前不将该覆盖标记为验收通过。
+- **边界：** 此用例覆盖值类型 UDT 的嵌套字段和固定数组；不覆盖 UDT 内对象引用的浅/深复制边界，也不替代 Windows Office VBA 差分测试。
