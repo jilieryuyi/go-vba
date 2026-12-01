@@ -414,5 +414,6 @@
 - [x] 在 EvaluationContext 中按上下文隔离文件号表；实现 FreeFile 号码分配（1–255 / 256–511）、Open/Close 生命周期及 Provider 更换时的 best-effort 关闭。
 - [x] 实现文件流基础操作 API：Read/Write、文本行读取、EOF、LOF、Loc、1-based Seek；Output 截断和 Append 定位由 Provider 实现。
 - [x] 增加内存 Provider 回归，覆盖输入文本 CR/LF/CRLF、输出与追加、文件号复用、权限限制、能力缺失、EOF 与定位。
-- [ ] P6-10 后续 — 将 Open/Close/Print #/Write #/Input #/Line Input #/Get/Put/EOF/LOF/Loc/Seek/FreeFile 接入 VBA 语法、AST、执行器及标准函数注册；补齐 Random record length、Lock/Shared、For Binary/Random、编码和错误号映射。
+- [x] P6-10 — 提供 UTF-8 文本记录写入原语 `WriteLineFileNumber`，支持可选 CRLF 行终止符，复用文件号与读写权限校验。
+- [ ] P6-10 后续 — 将 Open/Close/Print #/Write #/Input #/Line Input #/Get/Put 接入 VBA 语法、AST、执行器；补齐 Random record length、Lock/Shared、For Binary/Random、编码和错误号映射。
 - [ ] 与 Office VBA 做文件 I/O 差分验证；当前阶段仅交付 host-backed stream primitives，不声称已完成 VBA 文件语句语法兼容。
