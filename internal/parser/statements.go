@@ -804,7 +804,6 @@ func (p *Parser) skipSeparators() {
 	}
 }
 
-
 func (p *Parser) matchWord(word string) bool {
 	if !strings.EqualFold(p.peek().Lexeme, word) {
 		return false
