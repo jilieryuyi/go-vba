@@ -1307,8 +1307,8 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			}
 		}
 		if referencedProjectTarget == nil {
-				if moduleIdentifier, ok := member.Receiver.(*ast.IdentifierExpression); ok {
-					moduleTarget = c.modules[normalizeIdentifier(moduleIdentifier.Name)]
+			if moduleIdentifier, ok := member.Receiver.(*ast.IdentifierExpression); ok {
+				moduleTarget = c.modules[normalizeIdentifier(moduleIdentifier.Name)]
 				if moduleTarget != nil {
 					moduleMemberName = member.Name
 					moduleProcedure = moduleTarget.procedures[normalizeIdentifier(member.Name)]
@@ -1334,7 +1334,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 						return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleIdentifier.Name, member.Name)
 					}
 				}
-				}
+			}
 		}
 		if moduleTarget == nil {
 			receiver, err := c.Evaluate(member.Receiver)
