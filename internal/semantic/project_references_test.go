@@ -352,3 +352,49 @@ func TestResolveQualifiedTypeRetainsReferencedProjectIdentity(t *testing.T) {
 		t.Fatalf("resolved ProjectIdentity = %q, want %q", resolved.ProjectIdentity, library.Identity())
 	}
 }
+
+func TestProjectReferenceResolverTraversesMultiLevelTypePath(t *testing.T) {
+	third, err := project.New("Third")
+	if err != nil { t.Fatal(err) }
+	third.GUID = "{THIRD-PROJECT}"
+	_, err = third.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "PublicRecord"},
+			&ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "PrivateRecord"},
+		},
+	}, "Types.bas")
+	if err != nil { t.Fatal(err) }
+
+	second, _ := project.New("Second")
+	if err := second.AddProjectReference("ThirdAlias", third); err != nil { t.Fatal(err) }
+	first, _ := project.New("First")
+	if err := first.AddProjectReference("SecondAlias", second); err != nil { t.Fatal(err) }
+
+	resolver, err := BuildProjectReferenceResolver(first)
+	if err != nil { t.Fatal(err) }
+	resolved, err := resolver.ResolveQualifiedTypePath([]string{"SecondAlias", "ThirdAlias"}, "Types", "PublicRecord")
+	if err != nil { t.Fatalf("resolve A -> B -> C type: %v", err) }
+	if resolved.ProjectIdentity != third.Identity() || resolved.ModuleName != "Types" || resolved.Symbol == nil || resolved.Symbol.Name != "PublicRecord" {
+		t.Fatalf("multi-level resolution lost declaration provenance: %#v", resolved)
+	}
+	if _, err := resolver.ResolveQualifiedTypePath([]string{"SecondAlias", "ThirdAlias"}, "Types", "PrivateRecord"); !errors.Is(err, ErrUnknownReferencedMember) {
+		t.Fatalf("private type must remain hidden at final hop: %v", err)
+	}
+	if _, err := resolver.ResolveQualifiedTypePath([]string{"SecondAlias", "MissingAlias"}, "Types", "PublicRecord"); !errors.Is(err, ErrUnknownProjectReference) {
+		t.Fatalf("unknown second-hop alias error = %v", err)
+	}
+}
+
+func TestProjectReferenceResolverRejectsRepeatedProjectInExplicitPath(t *testing.T) {
+	first, _ := project.New("First")
+	second, _ := project.New("Second")
+	_ = first.AddProjectReference("SecondAlias", second)
+	_ = second.AddProjectReference("FirstAlias", first)
+	resolver, err := BuildProjectReferenceResolver(first)
+	if err != nil { t.Fatal(err) }
+	_, err = resolver.ResolveQualifiedTypePath([]string{"SecondAlias", "FirstAlias", "SecondAlias"}, "Types", "Record")
+	if !errors.Is(err, ErrCyclicProjectReference) {
+		t.Fatalf("cyclic path error = %v, want ErrCyclicProjectReference", err)
+	}
+}
