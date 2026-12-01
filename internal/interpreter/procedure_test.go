@@ -1056,3 +1056,69 @@ func TestUDTArrayElementPreservesDeclaredTypeForAssignmentAndByRef(t *testing.T)
 		t.Fatalf("same-type UDT array element assignment: %v", err)
 	}
 }
+
+
+func TestByRefArrayParameterSharesWholeArrayStorage(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("MutateArray", ast.SubProcedure, []*ast.Parameter{
+			{Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}, Dimensions: []*ast.ArrayBound{{}}},
+		}, nil, "items(0) = items(0) + 5"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim values() As Long\nReDim values(0 To 1)\nvalues(0) = 7\nMutateArray values")); err != nil {
+		t.Fatalf("pass and mutate whole dynamic array ByRef: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("values(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 12 {
+		t.Fatalf("caller array element = %v, want 12", value)
+	}
+}
+
+func TestByRefArrayParameterEnforcesArrayAndElementType(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	recordA := runtime.UserDefinedValue("RecordA", map[string]runtime.Variant{"Value": runtime.Long(1)})
+	recordB := runtime.UserDefinedValue("RecordB", map[string]runtime.Variant{"Value": runtime.Long(2)})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "RecordA", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+		&ast.UserTypeDeclaration{Name: "RecordB", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+		procedure("AcceptRecordAArray", ast.SubProcedure, []*ast.Parameter{
+			{Name: "items", Passing: ast.ByRef, Type: udtType("RecordA"), Dimensions: []*ast.ArrayBound{{}}},
+		}, nil, "items(0).Value = 9"),
+		procedure("AcceptScalar", ast.SubProcedure, []*ast.Parameter{
+			{Name: "item", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
+		}, nil, ""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	arrayA, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, recordA)
+	if err != nil { t.Fatal(err) }
+	arrayB, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, recordB)
+	if err != nil { t.Fatal(err) }
+	for name, item := range map[string]runtime.Variant{"recordsA": arrayA, "recordsB": arrayB} {
+		if err := ctx.Variables.Declare(name, item, false); err != nil { t.Fatal(err) }
+		cell, err := ctx.Variables.findVariable(name)
+		if err != nil { t.Fatal(err) }
+		cell.arrayDeclared = true
+		cell.arrayElementDefault = recordA.Clone()
+		if name == "recordsB" { cell.arrayElementDefault = recordB.Clone() }
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("AcceptRecordAArray(recordsA)")); err != nil {
+		t.Fatalf("same UDT array type should bind: %v", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("AcceptRecordAArray(recordsB)")); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("different UDT array element type error = %v, want ErrUDTTypeMismatch", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("AcceptScalar(recordsA)")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("array passed to scalar ByRef error = %v, want ErrUnsupportedArgument", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("AcceptRecordAArray(1)")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("scalar passed to array ByRef error = %v, want ErrUnsupportedArgument", err)
+	}
+}
