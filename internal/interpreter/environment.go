@@ -67,18 +67,9 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 	default:
 		return ErrInvalidAssignment
 	}
-	if kind == ast.SetAssignment && value.Kind() == runtime.ObjectKind && v.declaredObjectType != "" {
-		object, err := value.Object()
-		if err != nil {
-			return err
-		}
-		typed, ok := object.(runtime.ObjectTypeProvider)
-		if !ok || !strings.EqualFold(typed.VBATypeName(), v.declaredObjectType) {
-			actual := "untyped host object"
-			if ok {
-				actual = typed.VBATypeName()
-			}
-			return fmt.Errorf("%w: variable %s requires %s, got %s", ErrObjectTypeMismatch, v.name, v.declaredObjectType, actual)
+	if kind == ast.SetAssignment {
+		if err := validateObjectType(value, v.declaredObjectType); err != nil {
+			return fmt.Errorf("%w: variable %s: %v", err, v.name, err)
 		}
 	}
 	if v.hasDeclaredKind {
@@ -92,6 +83,28 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 		return v.writeValue(value.Clone(), kind)
 	}
 	v.value = value.Clone()
+	return nil
+}
+
+func validateObjectType(value runtime.Variant, expected string) error {
+	if expected == "" || value.Kind() == runtime.NothingKind {
+		return nil
+	}
+	if value.Kind() != runtime.ObjectKind {
+		return fmt.Errorf("%w: expected object %s, got %s", ErrObjectTypeMismatch, expected, value.Kind())
+	}
+	object, err := value.Object()
+	if err != nil {
+		return err
+	}
+	typed, ok := object.(runtime.ObjectTypeProvider)
+	if !ok || !strings.EqualFold(typed.VBATypeName(), expected) {
+		actual := "untyped host object"
+		if ok {
+			actual = typed.VBATypeName()
+		}
+		return fmt.Errorf("%w: expected %s, got %s", ErrObjectTypeMismatch, expected, actual)
+	}
 	return nil
 }
 
