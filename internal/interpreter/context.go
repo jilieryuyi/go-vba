@@ -106,6 +106,7 @@ type EvaluationContext struct {
 	errState               *errState
 	callDepth              int
 	projectExecution       *ProjectExecutionCoordinator
+	projectReferences      map[string]*EvaluationContext
 	pendingCallSite        source.Span
 }
 
