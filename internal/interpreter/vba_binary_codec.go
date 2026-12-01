@@ -270,31 +270,41 @@ func encodeVBAFileDynamicArray(value runtime.Variant, elementKind runtime.Kind) 
 	if len(bounds) == 0 || len(bounds) > 60 {
 		return nil, fmt.Errorf("VBA file I/O: dynamic array must have between 1 and 60 allocated dimensions")
 	}
-	if _, err := vbaFileValueSize(elementKind); err != nil {
-		return nil, fmt.Errorf("VBA file I/O: unsupported dynamic array element type %s", elementKind)
+	if elementKind != runtime.StringKind {
+		if _, err := vbaFileValueSize(elementKind); err != nil {
+			return nil, fmt.Errorf("VBA file I/O: unsupported dynamic array element type %s", elementKind)
+		}
 	}
 	elements, err := value.Elements()
 	if err != nil {
 		return nil, err
 	}
+	data := make([]byte, 0)
 	for i, element := range elements {
 		if element.Kind() != elementKind {
 			return nil, fmt.Errorf("VBA file I/O: dynamic array element %d has subtype %s; declared element type is %s", i, element.Kind(), elementKind)
 		}
-	}
-	data, err := encodeVBAFileArray(value)
-	if err != nil {
-		return nil, err
+		var part []byte
+		if elementKind == runtime.StringKind {
+			part, err = encodeVBAFileString(element, true)
+		} else {
+			part, err = encodeVBAFileValue(element)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("VBA file I/O: dynamic array element %d: %w", i, err)
+		}
+		data = append(data, part...)
 	}
 	descriptor := make([]byte, 2+8*len(bounds))
 	binary.LittleEndian.PutUint16(descriptor[:2], uint16(len(bounds)))
 	for i, bound := range bounds {
+		if bound.Lower < math.MinInt32 || bound.Lower > math.MaxInt32 ||
+			bound.Upper < math.MinInt32 || bound.Upper > math.MaxInt32 {
+			return nil, fmt.Errorf("VBA file I/O: dynamic array dimension %d bounds do not fit VBA Long", i+1)
+		}
 		count := bound.Upper - bound.Lower + 1
 		if count <= 0 || count > int64(^uint32(0)) {
 			return nil, fmt.Errorf("VBA file I/O: dynamic array dimension %d has an invalid size", i+1)
-		}
-		if bound.Lower < math.MinInt32 || bound.Lower > math.MaxInt32 {
-			return nil, fmt.Errorf("VBA file I/O: dynamic array lower bound %d does not fit a VBA Long", bound.Lower)
 		}
 		offset := 2 + i*8
 		binary.LittleEndian.PutUint32(descriptor[offset:offset+4], uint32(count))
@@ -333,8 +343,10 @@ func decodeVBAFileDynamicArray(elementDefault runtime.Variant, data []byte) (run
 		}
 		bounds[i] = runtime.ArrayBound{Lower: lower, Upper: upper}
 	}
-	if _, err := vbaFileValueSize(elementKind); err != nil {
-		return runtime.Variant{}, fmt.Errorf("VBA file I/O: unsupported dynamic array element type %s", elementKind)
+	if elementKind != runtime.StringKind {
+		if _, err := vbaFileValueSize(elementKind); err != nil {
+			return runtime.Variant{}, fmt.Errorf("VBA file I/O: unsupported dynamic array element type %s", elementKind)
+		}
 	}
 	array, err := runtime.ArrayWithBounds(bounds, elementDefault)
 	if err != nil {
@@ -346,7 +358,21 @@ func decodeVBAFileDynamicArray(elementDefault runtime.Variant, data []byte) (run
 	}
 	offset := descriptorSize
 	for i := range elements {
-		value, consumed, decodeErr := decodeVBAFileValue(elementKind, data[offset:])
+		var value runtime.Variant
+		var consumed int
+		var decodeErr error
+		if elementKind == runtime.StringKind {
+			value, decodeErr = decodeVBAFileString(elementDefault, data[offset:], true)
+			if decodeErr == nil {
+				text, textErr := value.Text()
+				if textErr != nil {
+					return runtime.Variant{}, textErr
+				}
+				consumed = 2 + len(text)
+			}
+		} else {
+			value, consumed, decodeErr = decodeVBAFileValue(elementKind, data[offset:])
+		}
 		if decodeErr != nil {
 			return runtime.Variant{}, fmt.Errorf("VBA file I/O: dynamic array element %d: %w", i, decodeErr)
 		}
