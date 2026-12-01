@@ -40,6 +40,17 @@ func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 				module.Options = append(module.Options, option)
 				last = option.GetSpan().End
 			}
+		case "implements":
+			name := p.peekN(1)
+			if name.Kind != token.Identifier && name.Kind != token.Keyword {
+				p.errorAt(name, diagPAR232, "expected interface class name after Implements")
+				p.synchronizeModule()
+			} else {
+				p.advance()
+				p.advance()
+				module.Implements = append(module.Implements, name.Lexeme)
+				last = name.Span.End
+			}
 		case "public", "private", "friend", "global", "dim", "static", "const", "withevents", "enum", "type", "declare", "event":
 			var decl ast.Declaration
 			if p.looksLikeExternalDeclaration() {
