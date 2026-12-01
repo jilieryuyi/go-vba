@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"math/big"
 	"unicode/utf8"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -18,8 +19,10 @@ func vbaFileValueSize(kind runtime.Kind) (int, error) {
 		return 1, nil
 	case runtime.IntegerKind, runtime.BooleanKind:
 		return 2, nil
-	case runtime.LongKind, runtime.SingleKind:
+	case runtime.LongKind, runtime.SingleKind, runtime.ErrorKind:
 		return 4, nil
+	case runtime.DecimalKind:
+		return 16, nil
 	case runtime.LongLongKind, runtime.CurrencyKind, runtime.DoubleKind, runtime.DateKind:
 		return 8, nil
 	default:
@@ -51,6 +54,15 @@ func encodeVBAFileValue(value runtime.Variant) ([]byte, error) {
 	case runtime.LongKind:
 		n, _ := value.Int64()
 		binary.LittleEndian.PutUint32(data, uint32(int32(n)))
+	case runtime.ErrorKind:
+		code, _ := value.ErrorCode()
+		binary.LittleEndian.PutUint32(data, uint32(code))
+	case runtime.DecimalKind:
+		decimal, decimalErr := encodeVBAFileDecimal(value)
+		if decimalErr != nil {
+			return nil, decimalErr
+		}
+		copy(data, decimal)
 	case runtime.LongLongKind, runtime.CurrencyKind:
 		n, _ := value.Int64()
 		binary.LittleEndian.PutUint64(data, uint64(n))
@@ -90,6 +102,11 @@ func decodeVBAFileValue(kind runtime.Kind, data []byte) (runtime.Variant, int, e
 		return runtime.Integer(int16(binary.LittleEndian.Uint16(data))), size, nil
 	case runtime.LongKind:
 		return runtime.Long(int32(binary.LittleEndian.Uint32(data))), size, nil
+	case runtime.ErrorKind:
+		return runtime.ErrorValue(int32(binary.LittleEndian.Uint32(data))), size, nil
+	case runtime.DecimalKind:
+		value, err := decodeVBAFileDecimal(data)
+		return value, size, err
 	case runtime.LongLongKind:
 		return runtime.LongLong(int64(binary.LittleEndian.Uint64(data))), size, nil
 	case runtime.CurrencyKind:
@@ -238,4 +255,70 @@ func decodeVBAFileArray(destination runtime.Variant, data []byte) (runtime.Varia
 		offset += consumed
 	}
 	return updated, nil
+}
+
+
+// encodeVBAFileDecimal writes the 16-byte MS-OAUT DECIMAL structure used by
+// the MS-VBAL Put statement: reserved, scale, sign, Hi32, and Lo64.
+func encodeVBAFileDecimal(value runtime.Variant) ([]byte, error) {
+	rational, err := value.DecimalValue()
+	if err != nil {
+		return nil, err
+	}
+	scale := -1
+	denominator := rational.Denom()
+	power := big.NewInt(1)
+	for candidate := 0; candidate <= 28; candidate++ {
+		if power.Cmp(denominator) == 0 {
+			scale = candidate
+			break
+		}
+		power.Mul(power, big.NewInt(10))
+	}
+	if scale < 0 {
+		return nil, fmt.Errorf("VBA file I/O: Decimal denominator is not a power of ten")
+	}
+	coefficient := new(big.Int).Set(rational.Num())
+	sign := byte(0)
+	if coefficient.Sign() < 0 {
+		sign = 0x80
+		coefficient.Abs(coefficient)
+	}
+	if coefficient.BitLen() > 96 {
+		return nil, fmt.Errorf("VBA file I/O: Decimal coefficient exceeds 96 bits")
+	}
+	mask := new(big.Int).SetUint64(^uint64(0))
+	lo := new(big.Int).And(new(big.Int).Set(coefficient), mask).Uint64()
+	hi := new(big.Int).Rsh(new(big.Int).Set(coefficient), 64).Uint64()
+	data := make([]byte, 16)
+	data[2] = byte(scale)
+	data[3] = sign
+	binary.LittleEndian.PutUint32(data[4:8], uint32(hi))
+	binary.LittleEndian.PutUint64(data[8:16], lo)
+	return data, nil
+}
+
+// decodeVBAFileDecimal validates and decodes the 16-byte MS-OAUT DECIMAL
+// payload into the runtime's exact rational Decimal representation.
+func decodeVBAFileDecimal(data []byte) (runtime.Variant, error) {
+	if len(data) < 16 {
+		return runtime.Variant{}, fmt.Errorf("VBA file I/O: short Decimal payload: got %d bytes, need 16", len(data))
+	}
+	scale, sign := data[2], data[3]
+	if scale > 28 {
+		return runtime.Variant{}, fmt.Errorf("VBA file I/O: invalid Decimal scale %d", scale)
+	}
+	if sign != 0 && sign != 0x80 {
+		return runtime.Variant{}, fmt.Errorf("VBA file I/O: invalid Decimal sign 0x%02x", sign)
+	}
+	hi := binary.LittleEndian.Uint32(data[4:8])
+	lo := binary.LittleEndian.Uint64(data[8:16])
+	coefficient := new(big.Int).SetUint64(uint64(hi))
+	coefficient.Lsh(coefficient, 64)
+	coefficient.Or(coefficient, new(big.Int).SetUint64(lo))
+	if sign == 0x80 {
+		coefficient.Neg(coefficient)
+	}
+	denominator := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil)
+	return runtime.Decimal(new(big.Rat).SetFrac(coefficient, denominator))
 }
