@@ -1101,11 +1101,17 @@ func TestByRefArrayParameterEnforcesArrayAndElementType(t *testing.T) {
 		t.Fatal(err)
 	}
 	arrayB, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, recordB)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, item := range map[string]runtime.Variant{"recordsA": arrayA, "recordsB": arrayB} {
-		if err := ctx.Variables.Declare(name, item, false); err != nil { t.Fatal(err) }
+		if err := ctx.Variables.Declare(name, item, false); err != nil {
+			t.Fatal(err)
+		}
 		cell, err := ctx.Variables.findVariable(name)
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+		t.Fatal(err)
+	}
 		cell.arrayDeclared = true
 		cell.arrayElementDefault = recordA.Clone()
 		if name == "recordsB" {
