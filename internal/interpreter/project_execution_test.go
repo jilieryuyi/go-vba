@@ -117,7 +117,7 @@ func TestInvokePublicProcedurePreservesPublicUDTIdentityAcrossProjects(t *testin
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	reference, err := caller.ReferenceVariable("item")
+	reference, err := caller.ReferenceModuleVariable("Client", "item")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,11 @@ func TestInvokePublicProcedurePreservesPublicUDTIdentityAcrossProjects(t *testin
 func TestInvokePublicProcedureRejectsPrivateProcedureAndInvalidByRef(t *testing.T) {
 	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
-		func() *ast.ProcedureDeclaration { p := procedure("Hidden", ast.SubProcedure, nil, nil, ""); p.Access = ast.PrivateAccess; return p }(),
+		func() *ast.ProcedureDeclaration {
+			p := procedure("Hidden", ast.SubProcedure, nil, nil, "")
+			p.Access = ast.PrivateAccess
+			return p
+		}(),
 		procedure("NeedsRef", ast.SubProcedure, []*ast.Parameter{{Name: "value", Passing: ast.ByRef}}, nil, ""),
 	}}); err != nil {
 		t.Fatal(err)
