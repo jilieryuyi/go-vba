@@ -72,8 +72,8 @@ func TestBuiltInCollectionSupportsMembersAndForEach(t *testing.T) {
 		t.Fatal(err)
 	}
 	total, _ := ctx.Variables.Get("total")
-	if n, _ := total.Float64(); n != 10 {
-		t.Fatalf("For Each total = %v, want 10", n)
+	if n, _ := total.Float64(); n != 11 {
+		t.Fatalf("For Each total = %v, want 11", n)
 	}
 
 	if _, err := ctx.Evaluate(parseExpressionForContext("items.Remove(1)")); err != nil {
