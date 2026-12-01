@@ -2349,3 +2349,15 @@
 - **CI：** Run `46673619710`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过；随后补充 Option Private Module 拒绝及测试，最终代码 CI Run `46674351048` 三项检查全部通过。
 - **边界：** 当前是显式 Host/Loader API；尚未将项目引用 alias 和 `ProjectName.ModuleName.ProcedureName` 源码语法接入 Interpreter 自动路由。跨项目调用深度/错误栈尚未共享，Option Private Module 的外部可见性已在 Host/Loader API 中拒绝并通过回归；Windows Office 差分仍待验证。
 - **进度：** DEVELOPMENT_PLAN 新增 7 项，其中 4 项完成、3 项待办；当前复选框统计更新为 259/416（62.3%）。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。
+
+
+### 2026-12-01 — P3-19 共享 Project 执行协调器与引用别名路由
+
+- 新增 `ProjectExecutionCoordinator`，多个 EvaluationContext 可共享调用深度和运行时错误帧；调用深度限制同时保留原 context 局部保护，避免旧有 Err.Number 28 语义回归。
+- 新增 `UseProjectExecutionCoordinator`，可将项目引用图中的已注册后代上下文递归加入同一协调器，防止 A->B->C 中 C 留在另一套调用计数/错误帧状态。
+- 新增 `RegisterProjectReference(alias, target)` 与 `InvokeReferencedPublicProcedure(alias, module, procedure, args)`，按项目引用别名定位目标上下文；调用继续在目标项目的模块/UDT/Static 作用域执行。
+- 回归覆盖别名大小写、重复别名拒绝、未知 alias 拒绝、目标项目调用、后代 coordinator 传播，以及跨项目共享调用深度限制。
+- **CI：** Run `46677120565`（Go 1.23）Check formatting、`go test ./...`、`go vet ./...` 全部 success。
+- **代码最终提交：** `6885027ab806c7c580ea39e32e9592a10a174705`。
+- **边界：** 这是可供 Loader/Host 使用的 alias 路由 API；尚未将 `ProjectName.ModuleName.ProcedureName` 三段限定调用接入 AST CallExpression 的源码执行路径。A->B->A 的源码级递归、异常恢复与跨项目错误帧端到端验证仍待完成。
+- **进度：** DEVELOPMENT_PLAN 的 P3-19 新增/拆分两项已完成任务，当前复选框统计预计为 261/418（62.4%）；统计口径仅为登记任务交付率，不是 Office VBA 兼容率。
