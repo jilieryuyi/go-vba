@@ -1720,7 +1720,7 @@
 - **验证：** GitHub Actions run `46596672822`（提交 `647cc0cc`）成功：gofmt、`go test ./...`、`go vet ./...` 全部通过。
 
 
-## P6-13：Variant 声明类型元数据与文件描述符基础
+## P6-13：Variant 声明类型元数据与 Get/Put 执行接线
 
 本阶段开始处理 Get/Put 的 Variant 声明类型语义，避免把运行时子类型误当成变量声明类型。
 
@@ -1729,10 +1729,14 @@
 - 新增 `DeclareVariant` 与 `IsDeclaredVariant`，ByRef 共享变量单元时也自然保留该元数据。
 - VBA 局部/模块变量声明路径在未指定类型、显式 `As Variant` 或 Variant TypeReference 时记录 Variant 声明。
 - 新增 Variant 文件 codec：写入 MS-VBAL 两字节 VarType descriptor，并支持当前标量 codec 已覆盖的数值子类型、Empty、Null 与 String。
-- Random Variant String 采用 VarType descriptor + 16-bit string length + ANSI 字节；Binary Variant String 不带字符串长度，读取时必须有已知目标字符串长度。
-- 新增元数据、数值描述符、Random String 描述符、未知/截断描述符和对象拒绝测试。
+- Put # 已接入声明类型判断：仅当数据表达式是可解析的简单变量标识符且该变量声明为 Variant 时，写入两字节 VarType descriptor；普通强类型标量不受影响。
+- Get # 已接入 Variant 描述符解析：Binary 先读取两字节描述符，再根据子类型确定后续负载宽度；Random 从记录中读取描述符及负载，再恢复 Variant 子类型。
+- Random Variant String 采用 VarType descriptor + 16-bit string length + ANSI 字节；Binary Variant String 不带字符串长度，读取时必须预先将目标 Variant 当前值设为 String，并以其长度确定读取字节数。
+- 新增源码级集成测试，覆盖显式 Dim As Variant 声明、Random Long、Random String、Binary Long 的 Put/Get 往返和原始描述符字节。
+- Go 1.23 CI run 46598174495（commit f7e7fa55）通过 gofmt、go test ./...、go vet ./...。
 
 当前边界：
-- 本阶段完成的是声明元数据和独立 codec 基础，尚未把 Variant codec 接入 Get/Put 执行路径。
+- Variant 接线仅支持简单变量标识符，不对函数调用、成员表达式或任意表达式猜测声明类型。
+- Binary Variant String 的读取要求目标当前值已是 String 且长度与文件数据相符；Random Variant String 由文件长度描述符恢复长度。
 - Decimal、Error 的 VarType descriptor 已登记，但其 payload codec 尚未实现；LongPtr、Byte、Object、UDT、数组等仍需按规范逐项处理或明确拒绝。
 - 非 ASCII 字符串仍受当前 ASCII-only ANSI policy 限制。
