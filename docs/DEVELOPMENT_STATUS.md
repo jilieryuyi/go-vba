@@ -1491,4 +1491,4 @@
 - 运行时：新增 `internal/runtime/dictionary.go`，实现有序键值存储、`Count`、`Add`、`Exists`、`Item`、`Remove`、`RemoveAll`、`Keys`、`Items`、默认成员读取/写入、`CompareMode` 与 For Each 键枚举。
 - 兼容边界：当前 CompareMode 支持 BinaryCompare(0) 与 TextCompare(1)；DatabaseCompare(2) 暂不支持。键值规范化目前以字符串转换为基础，复杂 Variant 键类型的等价规则仍待完善；未实现 COM 的 ProgID/CreateObject 激活。
 - 测试：新增运行时字典行为、文本比较、重复键、快照枚举，以及解释器对象工厂注册和 VBA 调用语法测试。
-- 验证：本轮 GitHub Actions 尚待执行；在 CI 通过前不将本轮实现标记为验证完成。
+- 验证：GitHub Actions run `46561556549`（提交 `b0615afe`）已通过 gofmt、`go test ./...`、`go vet ./...`。此前格式检查失败均已修正，最终提交状态通过完整检查。
