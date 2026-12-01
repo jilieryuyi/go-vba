@@ -551,7 +551,24 @@ func (c *EvaluationContext) userTypeIdentity(typeName string) string {
 			return identity
 		}
 	}
-	return c.userTypeIdentities[key]
+	if identity := c.userTypeIdentities[key]; identity != "" {
+		return identity
+	}
+	// Host-registered procedures may execute without a module frame. Preserve
+	// their legacy behavior only when the project has exactly one declaration
+	// with this name; never guess between same-named Private declarations.
+	var found string
+	for _, module := range c.modules {
+		identity := module.udtIdentities[key]
+		if identity == "" {
+			continue
+		}
+		if found != "" && found != identity {
+			return ""
+		}
+		found = identity
+	}
+	return found
 }
 
 func (c *EvaluationContext) declaredUDTType(reference *ast.TypeReference) string {
