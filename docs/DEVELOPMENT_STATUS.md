@@ -1851,3 +1851,15 @@
 
 
 - **最终验收补充：** 修正嵌套字段 lvalue 路由后，最终代码提交 `542fde37d61d454f53499257ef8d5234f62aaab6` 对应 GitHub Actions Run `46609211822` 已通过 Go 1.23 的 gofmt、`go test ./...`、`go vet ./...`。此前中间提交的格式门禁和一次编译错误均已修复；验收以本条最终提交为准。
+
+
+### 2026-12-01 — 显式 UDT 布局接入 Get / Put
+
+- 新增 EvaluationContext.RegisterVBAUDTLayout，将经校验的 VBAUDTLayout 注册到当前执行上下文；重复注册、非法布局会被拒绝。
+- Put # 遇到 UDT 值时，按 UDT 类型名查找显式布局并调用 EncodeVBAUDTValue；Get # 根据目标 UDT 的显式布局读取并调用 DecodeVBAUDTValue。
+- Binary 模式按布局实际字节数读写；Random 模式按已配置记录长度写入零填充记录，并从记录中解码布局覆盖的字段区域。
+- 新增源码级 Binary / Random UDT 往返测试，覆盖字段值恢复、显式 padding、Random 记录定位和未注册布局时的明确错误。
+- 继续保持 ABI 安全边界：字段偏移由调用方提供；未显式注册布局时 Get / Put 不推测偏移、不写出 Go struct 内存。
+- 实现提交：0ad4bb5aba8ae83d5f8709fdb7a7f9983e5dbbab；测试提交：da0cd764ffd6c937e8b1e8bca49f09c3a3f63215；测试修正提交：f68c09a33a439dba44fa6255de0e8b76c242d466；格式修正提交：91ab60a3ec130b4de29dfb8a5bb89d31c22699cd。
+- CI：最终测试提交对应 Actions Run 46609988717 成功，gofmt、go test ./...、go vet ./... 全部通过。
+- 当前边界：自动从 Type 声明生成 ABI 布局尚未开放；固定长度字符串、数组字段、嵌套 UDT 记录布局仍需扩展。调用方须基于明确的目标 VBA 平台布局配置 offsets 与 record length。
