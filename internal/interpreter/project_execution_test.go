@@ -528,3 +528,132 @@ func TestSourceLevelProjectQualifiedCallsReuseNamedOptionalAndParamArrayBinding(
 		t.Fatalf("shared call depth after argument binding = %d, want 0", got)
 	}
 }
+
+func TestProjectReferenceGraphFreezesAfterFirstExecution(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Answer", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Answer = 42"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	// Multiple aliases may refer to the same project while the graph is still
+	// being assembled. They share one coordinator and one execution identity.
+	if err := caller.RegisterProjectReference("Library", target); err != nil {
+		t.Fatalf("register second alias before execution: %v", err)
+	}
+	if caller.projectExecution != target.projectExecution {
+		t.Fatal("aliases to the same project do not share a coordinator")
+	}
+	if _, err := caller.Evaluate(parseExpressionForContext("Lib.Api.Answer()")); err != nil {
+		t.Fatal(err)
+	}
+
+	late := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Late", late); !errors.Is(err, ErrProjectReferencesFrozen) {
+		t.Fatalf("late reference registration error = %v, want ErrProjectReferencesFrozen", err)
+	}
+	if _, exists := caller.projectReferences["late"]; exists {
+		t.Fatal("failed late registration mutated the project reference graph")
+	}
+	if err := target.RegisterProjectReference("Late", late); !errors.Is(err, ErrProjectReferencesFrozen) {
+		t.Fatalf("target late reference registration error = %v, want ErrProjectReferencesFrozen", err)
+	}
+	if err := caller.UseProjectExecutionCoordinator(NewProjectExecutionCoordinator()); !errors.Is(err, ErrResetDuringExecution) {
+		t.Fatalf("coordinator replacement after execution error = %v, want ErrResetDuringExecution", err)
+	}
+	if !caller.projectExecution.isFrozen() || !target.projectExecution.isFrozen() {
+		t.Fatal("first execution did not freeze the shared project graph")
+	}
+	if got := caller.projectExecution.depth(); got != 0 {
+		t.Fatalf("coordinator depth after completed call = %d, want 0", got)
+	}
+}
+
+func TestRegisterProjectReferenceRejectsPreviouslyExecutedTargetWithoutMutation(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Answer", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Answer = 42"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := target.Evaluate(parseExpressionForContext("Api.Answer()")); err != nil {
+		t.Fatal(err)
+	}
+
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); !errors.Is(err, ErrResetDuringExecution) {
+		t.Fatalf("joining previously executed target error = %v, want ErrResetDuringExecution", err)
+	}
+	if len(caller.projectReferences) != 0 {
+		t.Fatalf("failed graph merge registered %d references, want none", len(caller.projectReferences))
+	}
+	if caller.projectExecution == target.projectExecution {
+		t.Fatal("failed graph merge unexpectedly replaced caller coordinator")
+	}
+}
+
+func TestCrossProjectPanicRestoresEveryExecutionFrame(t *testing.T) {
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: false})
+	if err := target.RegisterBuiltinFunction("InjectedPanic", func([]runtime.Variant) (runtime.Variant, error) {
+		panic("injected interpreter panic")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Boom", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Boom = InjectedPanic()"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Run", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Run = Lib.Api.Boom()"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+
+	callerVariables, targetVariables := caller.Variables, target.Variables
+	callerOptions, targetOptions := caller.Options, target.Options
+	func() {
+		defer func() {
+			if recovered := recover(); recovered != "injected interpreter panic" {
+				t.Fatalf("panic = %v, want injected interpreter panic", recovered)
+			}
+		}()
+		_, _ = caller.Evaluate(parseExpressionForContext("Run()"))
+	}()
+
+	for name, context := range map[string]*EvaluationContext{"caller": caller, "target": target} {
+		if context.callDepth != 0 || context.executeDepth != 0 {
+			t.Errorf("%s depths after panic = call:%d execute:%d, want 0/0", name, context.callDepth, context.executeDepth)
+		}
+		if len(context.callStack) != 0 {
+			t.Errorf("%s call stack after panic has %d frames, want 0", name, len(context.callStack))
+		}
+		if context.currentModule != nil || context.currentStaticLocals != nil || context.currentProcedureStatic {
+			t.Errorf("%s module/static frame leaked after panic", name)
+		}
+		if context.resumeNext || context.errorLabel != "" || context.handlerActive || context.resumeIndex != 0 {
+			t.Errorf("%s error-handler state leaked after panic", name)
+		}
+	}
+	if caller.Variables != callerVariables || target.Variables != targetVariables {
+		t.Fatal("Variables environment was not restored after cross-project panic")
+	}
+	if caller.Options != callerOptions || target.Options != targetOptions {
+		t.Fatal("module Options were not restored after cross-project panic")
+	}
+	if got := caller.projectExecution.depth(); got != 0 {
+		t.Fatalf("shared coordinator depth after panic = %d, want 0", got)
+	}
+	if frames := caller.projectExecution.snapshot(); len(frames) != 0 {
+		t.Fatalf("shared coordinator retained %d error frames after panic", len(frames))
+	}
+}
+
