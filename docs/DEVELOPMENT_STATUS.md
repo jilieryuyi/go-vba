@@ -2121,3 +2121,12 @@
 - **测试提交：** `3c3fff2ce35465878f10e3bdd517ef3f270ad4f1`。
 - **CI：** Run `46645355469`；格式检查已通过，`go test ./...` 正在运行，尚未验收。
 - **覆盖边界：** 已有 ByVal Variant+UDT+Host Object 身份测试；本轮补充具名 UDT+数组隔离。UDT 数组内对象/UDT 复合元素、多个过程帧转发、绑定失败原子性及 Windows Office VBA 差分仍待补充。
+
+### 2026-12-01 — 混合参数模式与多层 ByVal UDT 转发
+
+- 新增 `TestMixedByValAndByRefTypedUDTParametersKeepIndependentSemantics`：同一 UDT 实参分别绑定到 ByVal 和 ByRef 参数，ByVal 字段写入不回传，ByRef 字段写入正常提交。
+- 新增 `TestByValTypedUDTForwardingThroughMultipleProceduresIsolatedAtEachFrame`：具名 UDT 含动态数组字段，经过两层 ByVal 过程帧转发；内层修改不能污染外层参数副本或模块调用方。
+- **代码提交：** `5fe4f6d6a65aab857ea32123516dea1eaedc9f21`。
+- **CI：** Run `46645762115` 已启动；最终验收状态待确认。
+- **覆盖边界：** 参数数量/名称/类型错误时的原子性、UDT 数组中复合元素、ByRef 多层转发与 ByVal/ByRef 混合别名组合、Windows Office VBA 差分仍待补充。
+- **计划进度：** 仍为 230/378（60.85%）；本轮属于已有 P3-06 的测试深化，未提前勾选总任务。
