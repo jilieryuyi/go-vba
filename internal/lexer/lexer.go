@@ -316,7 +316,7 @@ func (l *Lexer) isFileNumberContext() bool {
 	// Only the syntactic file-number marker is a Hash token. Later #...#
 	// sequences on the same statement remain date literals.
 	last := l.tokens[len(l.tokens)-1]
-	first := len(l.tokens)-1
+	first := len(l.tokens) - 1
 	for first >= 0 && l.tokens[first].Kind != token.Newline && l.tokens[first].Kind != token.Colon {
 		first--
 	}
