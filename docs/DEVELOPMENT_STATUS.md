@@ -2287,3 +2287,14 @@
 - CI Run `46663099932`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 尚未完成：嵌套外部 UDT 字段依赖递归导入、跨项目 ByVal/ByRef/Function 返回和跨项目过程执行上下文。P3-19 第二、三项仍未勾选。
 - 当前进度仍为 252/404（62.4%），按计划复选框计算。
+
+
+### 2026-12-01 — P3-19 外部 UDT 嵌套依赖图
+
+- 新增递归导入入口 `ImportReferencedUserTypeGraphFromResolver`，根据 UDT 字段声明递归解析同一直接引用项目中的 Public UDT 依赖，依赖优先于根类型导入。
+- 类型身份按来源项目、声明模块和类型名去重；循环依赖检测返回字段路径错误；Private 嵌套依赖通过 export resolver 拒绝。
+- 新增端到端测试：Parent 包含 Child，导入后消费项目可实例化 Parent，Nested 字段保留 Child 原始项目身份；Public 根 UDT 依赖 Private UDT 时拒绝。
+- 实现提交 `f40962c6f5a6f0e0d566b3f40e5b4c3592737160`；测试修正提交 `39d55b24fe5867130ab3447f3c5dc5996afd7742`。
+- CI Run `46664101015`（Go 1.23）格式检查、`go test ./...`、`go vet ./...` 全通过。
+- 限制：当前依赖递归限定在一个直接引用项目内，不自动跟随该项目自己的二级引用；跨项目过程调用、ByVal/ByRef 和 Function 返回值链仍待完成。
+- 进度仍为 252/404（62.4%），按计划复选框统计。
