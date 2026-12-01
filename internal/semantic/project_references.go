@@ -12,7 +12,7 @@ var (
 	ErrUnknownReferencedModule = errors.New("referenced module is not exported")
 	ErrUnknownReferencedMember = errors.New("referenced member is not exported")
 	ErrAmbiguousReferencedName = errors.New("referenced name is ambiguous")
-	ErrCyclicProjectReference = errors.New("cyclic project reference path")
+	ErrCyclicProjectReference  = errors.New("cyclic project reference path")
 )
 
 // ProjectReferenceResolver holds deterministic export snapshots for the
