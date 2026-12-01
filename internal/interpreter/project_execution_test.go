@@ -849,3 +849,101 @@ func TestSourceLevelCrossProjectParenthesizedArrayByRefIsRejected(t *testing.T) 
 		t.Fatalf("payload kind after rejected call = %s, want Array", payload.Kind())
 	}
 }
+
+func TestSourceLevelCrossProjectDynamicArrayByRefForwardsAcrossProcedureFrames(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	arrayParameter := &ast.Parameter{
+		Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+		Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("3")}},
+	}
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{arrayParameter}, nil,
+			"items(1) = items(1) + 10\nitems(3) = items(3) + 30"),
+		procedure("Forward", ast.SubProcedure, []*ast.Parameter{{
+			Name: "values", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("3")}},
+		}}, nil, "Call Mutate(values)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "payload", Type: &ast.TypeReference{Name: "Long"}, IsArray: true,
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"ReDim payload(1 To 3)\npayload(1) = 2\npayload(2) = 5\npayload(3) = 7\nCall Lib.Api.Forward(payload)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("execute dynamic array ByRef forwarding: %v", err)
+	}
+	payload, err := caller.modules["client"].variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range map[int64]int64{1: 12, 2: 5, 3: 37} {
+		value, valueErr := payload.ArrayAt([]int64{index})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		got, _ := value.Int64()
+		if got != want {
+			t.Errorf("payload(%d) = %d, want %d", index, got, want)
+		}
+	}
+}
+
+func TestSourceLevelCrossProjectArrayTypeMismatchDoesNotEnterCallee(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "Calls", Type: &ast.TypeReference{Name: "Long"},
+		}}},
+		procedure("Mutate", ast.SubProcedure, []*ast.Parameter{{
+			Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
+		}}, nil, "Calls = Calls + 1\nitems(0) = 99"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "payload", Type: &ast.TypeReference{Name: "String"}, IsArray: true,
+			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
+		}}},
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"payload(0) = \"before\"\nCall Lib.Api.Mutate(payload)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("cross-project mismatched array element type error = %v, want ErrUnsupportedArgument", err)
+	}
+	calls, err := target.modules["api"].variables.Get("Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 0 {
+		t.Fatalf("callee Calls = %d, want 0 because binding must fail before entering procedure", got)
+	}
+	payload, err := caller.modules["client"].variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := payload.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Text(); got != "before" {
+		t.Fatalf("caller payload(0) = %q, want before after rejected binding", got)
+	}
+}
