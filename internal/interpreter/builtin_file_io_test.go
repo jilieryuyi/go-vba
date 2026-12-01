@@ -307,10 +307,16 @@ func TestVBALineInputStatementExecutesFromSource(t *testing.T) {
 	}
 	source := "Open \"input.txt\" For Input As #1\nLine Input #1, lineText\nClose #1"
 	tokens, lexDiagnostics := lexer.New(source).Scan()
-	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
 	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
-	if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
-	if err := ctx.Execute(statements); err != nil { t.Fatalf("execute: %v", err) }
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("execute: %v", err)
+	}
 	got, err := ctx.Variables.Get("lineText")
 	if err != nil {
 		t.Fatal(err)
