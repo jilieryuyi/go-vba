@@ -263,8 +263,8 @@ func (*CloseFileStatement) statementNode() {}
 
 type PrintFileStatement struct {
 	NodeBase
-	FileNumber Expression
-	Items      []*PrintFileItem
+	FileNumber        Expression
+	Items             []*PrintFileItem
 	TrailingSeparator token.Kind
 }
 
