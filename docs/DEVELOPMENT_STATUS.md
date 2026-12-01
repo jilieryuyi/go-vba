@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P4 — 过程、控制流与错误处理（进行中）；P5 类对象语义已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：251/404 项完成，约 62.1%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
+| 总体完成度 | 按当前开发计划显式复选框统计：252/404 项完成，约 62.4%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -2254,3 +2254,13 @@
 - **CI：** Go 1.23 Run `46656951577` 全部通过：Check formatting、`go test ./...`、`go vet ./...`。新增 Public ByVal / Private ByVal、ByRef、Function 返回用例对应 Run `46656845402` 也全部通过。
 - **P3-18 状态：** 6 项验收全部完成。当前身份仍限定在单个 EvaluationContext 的模块命名空间；跨 VBA Project 的 Project ID 身份维度和跨项目 Interpreter 实例化进入 P3-19。
 - **当前计划复选框统计：** 251/404（62.1%）。本轮将 P3-18 的 5 项未完成任务勾选完成，并新增 P3-19 的 3 项待办；比例仅表示登记任务交付率，不代表 VBA/Office 兼容率。
+
+### 2026-12-01 — P3-19 Project 身份基础
+
+- `project.Project` 增加 GUID 和 `Identity()`；优先使用规范化 GUID，无 GUID 时以规范化项目名作为回退。加载器若可能同时加载同名项目，必须提供 GUID。
+- `EvaluationContext.SetProjectIdentity` 在模块注册前设置项目身份，注册后禁止更改；模块 UDT identity 现在包含 ProjectIdentity、ModuleName、TypeName。
+- 语义层 `Symbol`、`ProjectScopes`、`ProjectExportView`、`ResolvedType` 均保留 ProjectIdentity；限定 Public UDT 解析结果可携带目标项目身份和声明模块名。
+- 新增测试覆盖项目 GUID identity、同名不同 GUID 项目区分、跨项目同名 UDT runtime identity 不碰撞，以及 ProjectReferenceResolver 的限定类型身份保留。
+- **最终 CI：** Run `46658994947`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **范围边界：** 目前完成 Project 身份模型与语义解析元数据传递；ProjectReferenceResolver 结果尚未自动驱动 Interpreter 创建外部项目 UDT 值，跨项目参数、返回值和 Public/Private 调用链仍待完成。
+- **当前进度：** 252/404（62.4%），按 DEVELOPMENT_PLAN.md 复选框统计。P3-19 第一项完成，第二、三项未完成；比例仅表示任务交付率。
