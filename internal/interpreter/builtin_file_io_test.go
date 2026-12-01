@@ -1,0 +1,124 @@
+package interpreter
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+type memoryVBAStream struct {
+	data []byte
+	pos int64
+	closed bool
+}
+
+func (s *memoryVBAStream) Read(p []byte) (int, error) {
+	if s.closed { return 0, errors.New("stream closed") }
+	if s.pos >= int64(len(s.data)) { return 0, io.EOF }
+	n := copy(p, s.data[s.pos:])
+	s.pos += int64(n)
+	return n, nil
+}
+func (s *memoryVBAStream) Write(p []byte) (int, error) {
+	if s.closed { return 0, errors.New("stream closed") }
+	end := s.pos + int64(len(p))
+	if end > int64(len(s.data)) { s.data = append(s.data, make([]byte, end-int64(len(s.data)))...) }
+	copy(s.data[s.pos:end], p)
+	s.pos = end
+	return len(p), nil
+}
+func (s *memoryVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if s.closed { return 0, errors.New("stream closed") }
+	var next int64
+	switch whence {
+	case io.SeekStart: next = offset
+	case io.SeekCurrent: next = s.pos + offset
+	case io.SeekEnd: next = int64(len(s.data)) + offset
+	default: return 0, fmt.Errorf("invalid whence")
+	}
+	if next < 0 { return 0, fmt.Errorf("negative seek") }
+	s.pos = next
+	return next, nil
+}
+func (s *memoryVBAStream) Close() error { s.closed = true; return nil }
+func (s *memoryVBAStream) Size() (int64, error) { return int64(len(s.data)), nil }
+
+type memoryIOFileSystem struct {
+	*testFileSystem
+	files map[string]*memoryVBAStream
+}
+func (fs *memoryIOFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
+	stream := fs.files[path]
+	if stream == nil {
+		if mode == VBAFileInput { return nil, fmt.Errorf("not found") }
+		stream = &memoryVBAStream{}
+		fs.files[path] = stream
+	}
+	if mode == VBAFileOutput { stream.data, stream.pos = nil, 0 }
+	if mode == VBAFileAppend { stream.pos = int64(len(stream.data)) }
+	if mode == VBAFileInput { stream.pos = 0 }
+	return stream, nil
+}
+
+func newFileIOContext() (*EvaluationContext, *memoryIOFileSystem) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	fs := &memoryIOFileSystem{
+		testFileSystem: &testFileSystem{entries: map[string]VBAFileInfo{}, current: "/"},
+		files: map[string]*memoryVBAStream{"input.txt": {data: []byte("first\r\nsecond\nlast")}},
+	}
+	ctx.SetFileSystem(fs)
+	return ctx, fs
+}
+
+func TestVBAFileNumbersAndOutputAppend(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	first, err := ctx.FreeFileNumber(0)
+	if err != nil || first != 1 { t.Fatalf("FreeFileNumber = %d, %v", first, err) }
+	if err := ctx.OpenFileNumber(first, "out.txt", VBAFileOutput, VBAFileWrite); err != nil { t.Fatal(err) }
+	if _, err := ctx.WriteFileNumber(first, []byte("hello")); err != nil { t.Fatal(err) }
+	if got, err := ctx.LOF(first); err != nil || got != 5 { t.Fatalf("LOF = %d, %v", got, err) }
+	if got, err := ctx.SeekFileNumber(first, nil); err != nil || got != 6 { t.Fatalf("Seek current = %d, %v", got, err) }
+	if err := ctx.CloseFileNumber(first); err != nil { t.Fatal(err) }
+	if !fs.files["out.txt"].closed { t.Fatal("stream should be closed") }
+	if next, _ := ctx.FreeFileNumber(0); next != 1 { t.Fatalf("reused file number = %d", next) }
+
+	if err := ctx.OpenFileNumber(1, "out.txt", VBAFileAppend, VBAFileWrite); err != nil { t.Fatal(err) }
+	if _, err := ctx.WriteFileNumber(1, []byte("!")); err != nil { t.Fatal(err) }
+	if got := string(fs.files["out.txt"].data); got != "hello!" { t.Fatalf("append result = %q", got) }
+	if err := ctx.CloseAllFiles(); err != nil { t.Fatal(err) }
+}
+
+func TestVBAFileInputLineEOFSeekAndRead(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(7, "input.txt", VBAFileInput, VBAFileRead); err != nil { t.Fatal(err) }
+	if eof, err := ctx.EOF(7); err != nil || eof { t.Fatalf("initial EOF = %v, %v", eof, err) }
+	if got, err := ctx.ReadLineFileNumber(7); err != nil || got != "first" { t.Fatalf("first line = %q, %v", got, err) }
+	if got, err := ctx.Loc(7); err != nil || got != 7 { t.Fatalf("Loc after CRLF = %d, %v", got, err) }
+	if got, err := ctx.ReadLineFileNumber(7); err != nil || got != "second" { t.Fatalf("second line = %q, %v", got, err) }
+	if got, err := ctx.ReadLineFileNumber(7); err != nil || got != "last" { t.Fatalf("last line = %q, %v", got, err) }
+	if eof, err := ctx.EOF(7); err != nil || !eof { t.Fatalf("EOF at end = %v, %v", eof, err) }
+	if _, err := ctx.ReadLineFileNumber(7); !errors.Is(err, io.EOF) { t.Fatalf("read after EOF = %v", err) }
+	position := int64(1)
+	if got, err := ctx.SeekFileNumber(7, &position); err != nil || got != 1 { t.Fatalf("Seek to 1 = %d, %v", got, err) }
+	var data [5]byte
+	if n, err := ctx.ReadFileNumber(7, data[:]); err != nil || n != 5 || string(data[:]) != "first" { t.Fatalf("Read = %d %q %v", n, data, err) }
+	if err := ctx.CloseFileNumber(7); err != nil { t.Fatal(err) }
+	if _, err := ctx.EOF(7); err == nil { t.Fatal("EOF on closed file should fail") }
+}
+
+func TestVBAFileCapabilityValidationAndNumberRanges(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if got, err := ctx.FreeFileNumber(1); err != nil || got != 256 { t.Fatalf("FreeFile range 1 = %d, %v", got, err) }
+	if _, err := ctx.FreeFileNumber(2); err == nil { t.Fatal("invalid range should fail") }
+	if err := ctx.OpenFileNumber(1, "input.txt", VBAFileInput, VBAFileWrite); err == nil { t.Fatal("Input write-only should fail") }
+	if err := ctx.OpenFileNumber(1, "input.txt", VBAFileInput, VBAFileRead); err != nil { t.Fatal(err) }
+	if err := ctx.OpenFileNumber(1, "input.txt", VBAFileInput, VBAFileRead); err == nil { t.Fatal("duplicate file number should fail") }
+	if _, err := ctx.WriteFileNumber(1, []byte("x")); err == nil { t.Fatal("writing Input stream should fail") }
+	if err := ctx.CloseAllFiles(); err != nil { t.Fatal(err) }
+
+	ctx.SetFileSystem(&metadataOnlyFileSystem{})
+	if err := ctx.OpenFileNumber(2, "x", VBAFileOutput, VBAFileWrite); err == nil { t.Fatal("provider without IO capability should fail") }
+}
