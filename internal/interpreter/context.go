@@ -1608,8 +1608,6 @@ func (c *EvaluationContext) evaluateFileNumber(expression ast.Expression) (int, 
 	return int(number), nil
 }
 
-
-
 func (c *EvaluationContext) executeLineInputFile(statement *ast.LineInputFileStatement) error {
 	if statement == nil || statement.FileNumber == nil || statement.Target == nil {
 		return ErrUnsupportedStatement
@@ -1624,7 +1622,7 @@ func (c *EvaluationContext) executeLineInputFile(statement *ast.LineInputFileSta
 	}
 	assignment := &ast.AssignmentStatement{
 		NodeBase: ast.NodeBase{Span: statement.GetSpan()},
-		Target: statement.Target, Value: &ast.LiteralExpression{Token: token.Token{Kind: token.StringLiteral, Lexeme: line, Span: statement.Target.GetSpan()}},
+		Target:   statement.Target, Value: &ast.LiteralExpression{Token: token.Token{Kind: token.StringLiteral, Lexeme: line, Span: statement.Target.GetSpan()}},
 		Kind: ast.LetAssignment,
 	}
 	// Reuse normal assignment semantics (typed variables, arrays, and members).
