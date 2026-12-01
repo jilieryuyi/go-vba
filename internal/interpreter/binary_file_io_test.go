@@ -36,3 +36,24 @@ func TestRandomRecordAPIRejectsBinaryMode(t *testing.T) {
 	if err := ctx.OpenFileNumber(4, "bin", VBAFileBinary, VBAFileReadWrite); err != nil { t.Fatal(err) }
 	if err := ctx.SetRandomRecordLength(4, 8); err == nil { t.Fatal("expected mode validation") }
 }
+
+
+func TestRandomLocAndSeekUseRecordPositions(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["records.dat"] = &memoryVBAStream{data: []byte{1, 2, 3, 4, 5, 6, 7, 8}}
+	if err := ctx.OpenFileNumber(5, "records.dat", VBAFileRandom, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	if err := ctx.SetRandomRecordLength(5, 4); err != nil { t.Fatal(err) }
+	if got, err := ctx.Loc(5); err != nil || got != 0 { t.Fatalf("initial Loc = %d, %v; want 0", got, err) }
+	position := int64(2)
+	if got, err := ctx.SeekFileNumber(5, &position); err != nil || got != 2 { t.Fatalf("Seek #2 = %d, %v", got, err) }
+	if got, err := ctx.Loc(5); err != nil || got != 1 { t.Fatalf("Loc after Seek #2 = %d, %v; want 1", got, err) }
+	if got, err := ctx.SeekFileNumber(5, nil); err != nil || got != 2 { t.Fatalf("Seek() = %d, %v; want 2", got, err) }
+}
+
+func TestSeekFileNumberRetainsOneBasedBinaryBytePositions(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(6, "binary.dat", VBAFileBinary, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	position := int64(3)
+	if got, err := ctx.SeekFileNumber(6, &position); err != nil || got != 3 { t.Fatalf("Seek = %d, %v", got, err) }
+	if got, err := ctx.Loc(6); err != nil || got != 2 { t.Fatalf("Loc = %d, %v; want zero-based byte offset 2", got, err) }
+}
