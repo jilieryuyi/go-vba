@@ -792,7 +792,7 @@ func TestSourceLevelCrossProjectByRefArrayAndElementWriteBack(t *testing.T) {
 	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
 		arrayDeclaration,
 		procedure("Run", ast.SubProcedure, nil, nil,
-			"payload(0) = 1\npayload(1) = 5\npayload(2) = 7\nLib.Api.MutateArray(payload)\nLib.Api.Increment(payload(1))"),
+			"payload(0) = 1\npayload(1) = 5\npayload(2) = 7\nCall Lib.Api.MutateArray(payload)\nCall Lib.Api.Increment(payload(1))"),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -834,7 +834,7 @@ func TestSourceLevelCrossProjectParenthesizedArrayByRefIsRejected(t *testing.T) 
 			Name: "payload", Type: &ast.TypeReference{Name: "Long"},
 			Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("1")}},
 		}}},
-		procedure("Run", ast.SubProcedure, nil, nil, "Lib.Api.Mutate((payload))"),
+		procedure("Run", ast.SubProcedure, nil, nil, "Call Lib.Api.Mutate((payload))"),
 	}}); err != nil {
 		t.Fatal(err)
 	}
