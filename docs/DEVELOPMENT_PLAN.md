@@ -381,3 +381,11 @@
 - [x] P4-15-SET-REGRESSION — 索引 Property Set 命名索引参数、Optional 默认值、ByRef 写回及对象引用身份专项回归；CI run 46538339615 通过。
 - [x] P4-16-ASSIGN — 类实例默认成员索引赋值保留 AST 命名参数与 ByRef 左值，复用 Property Let/Set 绑定器；覆盖 VB_UserMemId=0 默认成员赋值回归。
 - [ ] P4-16 后续 — 默认成员读取/调用的完整命名参数和 ByRef 绑定、对象返回 Property Get 的多层委派、宿主对象默认成员协议与隐式默认成员转换。（已覆盖 GoVBA 类实例返回对象的默认成员读取/调用及索引 Let 赋值；GoVBA 类实例返回对象的索引 Let/Set 均已有回归；宿主对象路径与多层委派仍待实现。）
+
+
+### P5-03 — Implements 接口视图与调用分派
+
+- [x] 接口类型变量赋值时创建静态接口视图，保持具体对象身份。
+- [x] 接口视图将方法及 Property Get/Let/Set 映射至实现类的 `_IInterface_Member`。
+- [x] 同名成员通过静态接口名解析，支持一个类实现多个接口时的隔离分派。
+- [ ] 扩展到 AST 保真参数绑定、ByRef 接口引用、默认成员、事件接口及宿主 COM/Type Library 接口。
