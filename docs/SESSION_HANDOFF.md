@@ -133,3 +133,32 @@
 - 主要提交：Project 模型 `bbe3b699adc809abb36cae1cb2112fa9d57c0427`；Runtime context 项目身份 `35cbe744501c3d81d7a33330d7fddad80fc7d8c4`；语义类型身份 `8891ffc786c28bf21d70cb1a717331883941d242`、`6d4ea6f673bd3711592dc9d73fcf58c184f01f55`、`4c0fd961cadcf3eec1ddf74a201d406a6fd29e7e`、`712ba5e0ee6e905653086561112589896d11ce68`；测试 `1fb6fbd1e1b4c916916f961b3793a731bc1dafbd`、`b3951918fb0701c8f365023ba49f134f3ef1fe01`。
 - 当前进度 252/404（62.4%）；P3-19 第一项已完成，跨 Project UDT 的 Interpreter 实例化/ByVal/ByRef/Function 返回和可见性测试未完成。
 - 下一步完整功能链：使用 ProjectReferenceResolver 解析出的 ResolvedType.ProjectIdentity/ModuleName，在消费项目运行时建立只读导入的 Public UDT 类型视图；初始化外部 Public UDT 值时保留声明项目身份；验证跨项目 Public 参数和返回值可传递、Private 类型不可导入，以及同名项目/模块/类型不冲突。
+
+
+## 2026-12-01 — P3-19 Interpreter 外部 Public UDT 导入入口推进
+
+### 本轮实现
+
+- 新增 `EvaluationContext.ImportReferencedUserType(semantic.ResolvedType)`。
+- 校验目标必须是 `UserDefinedType` + `UserTypeSymbol`，且声明访问级别为 Public/Global；同时要求有正确的 `*ast.UserTypeDeclaration` 节点、ProjectIdentity 和 ModuleName。
+- 导入身份采用来源 ProjectIdentity + 原始声明 ModuleName + UDT 名称。导入结果进入消费 EvaluationContext 的公共 UDT 类型视图，之后注册的模块可以在现有类型查找/默认值初始化链路中解析它。
+- 不允许不同来源项目的同名 UDT 覆盖；导入必须先于消费项目的 RegisterModule，以避免已注册模块持有不一致的类型快照。
+- 测试覆盖身份保留、Private 拒绝、跨项目同名冲突拒绝、模块注册后禁止导入。
+
+### 提交与 CI
+
+- 实现：`4e766824031be52a7eaf1bba68a96adc5c6c5669`
+- 测试：`ca422fc1bfaa94cad65d73e567f6a8483b873a05`
+- 格式修正：`756c3933fa9e9b95a50278dff562f4ca045be4b6`、`46ccfee2a2d7bcbd35a1a656548ffaba1b115755`、`cead02935c71a131cc2affe25de1737643f4e5c2`、`d0ada2b87ce978bad281ed885742ac9a22ac6539`
+- 最终 CI：Run `46661389067`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+### 尚未完成（下轮必须继续）
+
+1. 让 Interpreter 的导入 API 直接消费 `ProjectReferenceResolver.ResolveQualifiedType(alias,module,type)`，避免调用方手工拼接/传递未经校验的元数据。
+2. 对外部 UDT 字段依赖递归导入并保留每个依赖的原始项目/模块身份；同名不同来源冲突必须给出明确诊断，Private 依赖不得通过导入绕过可见性。
+3. 接入跨项目 UDT 的变量默认值、ByVal/ByRef 参数、Function 返回值和跨项目过程调用上下文。
+4. 完成 Public 正向、Private 负向、同名跨项目冲突、引用别名/模块/类型错误路径的端到端测试。
+
+**重要边界：** 本轮只建立运行时导入入口，尚未完成 ProjectReferenceResolver 自动接线或跨项目过程调用。P3-19 第二、三项不得勾选。
+
+**当前进度：** 252/404（62.4%），仅表示计划登记任务交付率。
