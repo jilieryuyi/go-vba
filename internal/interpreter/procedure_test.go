@@ -947,7 +947,7 @@ func TestUDTDeclaredTypeConstraintsCoverAssignmentsParametersAndReturns(t *testi
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
-	state := ctx.modules["udttypeconstraints"]
+	state := ctx.modules["udttypeconstraints"].variables
 	tests := []struct {
 		name string
 		run  func() error
