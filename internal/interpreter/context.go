@@ -1307,34 +1307,34 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			}
 		}
 		if referencedProjectTarget == nil {
-			if moduleIdentifier, ok := member.Receiver.(*ast.IdentifierExpression); ok {
-				moduleTarget = c.modules[normalizeIdentifier(moduleIdentifier.Name)]
-			if moduleTarget != nil {
-				moduleMemberName = member.Name
-				moduleProcedure = moduleTarget.procedures[normalizeIdentifier(member.Name)]
-				if moduleProcedure == nil {
-					cell, err := c.moduleMemberCell(moduleTarget, member.Name)
-					if err != nil {
-						return runtime.Variant{}, err
+				if moduleIdentifier, ok := member.Receiver.(*ast.IdentifierExpression); ok {
+					moduleTarget = c.modules[normalizeIdentifier(moduleIdentifier.Name)]
+				if moduleTarget != nil {
+					moduleMemberName = member.Name
+					moduleProcedure = moduleTarget.procedures[normalizeIdentifier(member.Name)]
+					if moduleProcedure == nil {
+						cell, err := c.moduleMemberCell(moduleTarget, member.Name)
+						if err != nil {
+							return runtime.Variant{}, err
+						}
+						value, err := cell.currentValue()
+						if err != nil {
+							return runtime.Variant{}, err
+						}
+						if value.Kind() != runtime.ArrayKind {
+							return runtime.Variant{}, fmt.Errorf("%w: %s.%s is not a procedure or array", ErrUnknownProcedure, moduleIdentifier.Name, member.Name)
+						}
+						indices, err := c.evaluateArrayArguments(call.Arguments)
+						if err != nil {
+							return runtime.Variant{}, err
+						}
+						return value.ArrayAt(indices)
 					}
-					value, err := cell.currentValue()
-					if err != nil {
-						return runtime.Variant{}, err
+					if semantic.EffectiveAccess(moduleTarget.module.Kind, moduleProcedure) == ast.PrivateAccess && c.currentModule != moduleTarget {
+						return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleIdentifier.Name, member.Name)
 					}
-					if value.Kind() != runtime.ArrayKind {
-						return runtime.Variant{}, fmt.Errorf("%w: %s.%s is not a procedure or array", ErrUnknownProcedure, moduleIdentifier.Name, member.Name)
-					}
-					indices, err := c.evaluateArrayArguments(call.Arguments)
-					if err != nil {
-						return runtime.Variant{}, err
-					}
-					return value.ArrayAt(indices)
 				}
-				if semantic.EffectiveAccess(moduleTarget.module.Kind, moduleProcedure) == ast.PrivateAccess && c.currentModule != moduleTarget {
-					return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleIdentifier.Name, member.Name)
 				}
-			}
-			}
 		}
 		if moduleTarget == nil {
 			receiver, err := c.Evaluate(member.Receiver)
