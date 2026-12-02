@@ -1,4 +1,4 @@
-## 2026-12-02 — P6-29 VBA Error 函数与最近错误状态
+## 2026-12-02 — P6-09 VBA Error 函数与最近错误状态
 
 ### 本轮交付
 - 注册 context-aware 的 `Error` 内置函数，支持 `Error()` 与 `Error(number)`。
@@ -14,7 +14,7 @@
 
 ### 规范与验证边界
 - 规范依据：MS-VBAL 6.1.2.3.1.15（Error / Error$）；ErrorNumber 先 Let-coerce 为 Long，超过 65535 引发错误 6，负值允许；省略参数使用最近一次引发的错误编号，该编号不一定等于当前 Err.Number。
-- GitHub connector 当前未提供 Push 触发的 workflow run 查询；本轮没有有效 CI 结果，尚未确认 gofmt、`go test ./...`、`go vet ./...`。因此 P6-29 暂不勾选，进度不增加。
+- GitHub connector 当前未提供 Push 触发的 workflow run 查询；本轮没有有效 CI 结果，尚未确认 gofmt、`go test ./...`、`go vet ./...`。因此 P6-09 暂不勾选，进度不增加。
 - 后续需补充 HRESULT 到标准错误编号的映射验证、Error$ 返回类型/词法支持，以及 Error 函数在过程级 Err 状态清除边界下的 Office 差分测试。
 
 ---
