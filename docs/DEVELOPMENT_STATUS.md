@@ -3084,3 +3084,12 @@
 - 兼容性边界：当前使用 Go math/rand，保证 GoVBA 内部可复现和上下文隔离，但不声称与经典 VB/VBA 随机数算法的位序列完全一致。若后续需要 Office 实机逐值一致，应替换为经验证的兼容 PRNG，并补充跨版本差分测试。
 - 目前 Randomize 作为可调用内置函数注册；仍需确认并实现 VBA 源码中 Randomize number 无括号语句形式的解析/执行路径。
 - 测试尚未实际运行；GitHub Actions Runner 近期持续出现 runner_id=0、steps=[]，恢复后必须执行 gofmt、go test ./...、go test -race ./...、go vet ./...。
+
+
+### Rnd / Randomize 源码语句形式补齐（2026-12-02）
+
+- 新增 AST 节点 RandomizeStatement，支持可选 Seed 表达式。
+- Parser 识别 Randomize 123 与无参数 Randomize 两种无括号语句形式；Interpreter 执行时复用当前 EvaluationContext 的随机状态重置逻辑。
+- 新增 parser 测试覆盖有种子/无种子语法；新增解释器测试验证语句形式与 Randomize(321) 函数形式重置到相同的 GoVBA 随机序列。
+- 提交：AST 70fd632841e07dc2dbdcbd873c8ebf7c67823de4；parser 2cbc150ba7a7d4079f9fca1163d310da8eed2022；执行器 a9369ce3a9596b3041c71ef27106f0f028a4a974；parser 测试 2f0b63f0a8b61cb3c93887e00ee8587d490e583c；执行器测试 e679a946689ce92b46515030a734cd2fb6aba692。
+- 仍需注意 Go math/rand 与 Office/VBA PRNG 不同；源码语句解析和 GoVBA 内部行为已有覆盖，但尚未与 Office 实机差分。
