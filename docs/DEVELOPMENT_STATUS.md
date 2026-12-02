@@ -2869,3 +2869,12 @@
 - 拒绝命名传递 ParamArray、缺失占位符作为 ParamArray 元素、非法 ParamArray 声明，以及无 ParamArray 过程的超额位置实参。
 - **验收：** Go 1.23 Actions run `46834282527`（提交 `7c961499339f764e6e544ebf1de2538c0977470c`）通过 gofmt、`go test ./...`、`go vet ./...`。
 - **边界：** 这是 Go 宿主桥接 API 的参数收集规则；源代码层 ParamArray 行为已有独立测试，不将本 API 的传值约定视为 Office VBA 全量差分结论。
+
+## 2026-12-02 — P4-32 跨项目 ByRef 错误退出回归
+
+- 新增 `TestInvokeReferencedPublicProcedureRestoresFramesAfterRuntimeError`：通过项目引用 Host API 传递调用方模块变量 ByRef，目标过程先修改引用值、更新目标模块状态，再触发 `Err.Raise`。
+- 验证 VBA 运行时错误返回后，错误发生前的 ByRef 写入仍保留；目标模块状态保留；调用方与目标上下文的 `callDepth`、`callStack`、`executeDepth`、`currentModule` 和活动变量环境均恢复，不发生跨项目调用帧泄漏。
+- 首次 CI 仅因测试文件末尾多余空行未通过格式检查；格式修正提交后，Run `46835951476` 的 Go 1.23 `gofmt`、`go test ./...`、`go vet ./...` 均通过。
+- 测试提交：`9655dca71d65e6de38fe9a2cd1141ac0c523fab5`；格式修正：`363176083c81265f6ac279bcbac0564254ffe8fc`。
+- 该测试验证的是显式 Host/Loader 项目引用调用 API 的错误退出恢复；源码级调用路径仍需独立覆盖。
+
