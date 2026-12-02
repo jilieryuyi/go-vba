@@ -2174,4 +2174,3 @@ func TestSourceLevelCrossProjectByRefRestoresFramesAfterRuntimeError(t *testing.
 		t.Fatal("source-level procedure environment was not restored")
 	}
 }
-
