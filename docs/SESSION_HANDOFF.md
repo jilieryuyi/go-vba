@@ -1272,3 +1272,13 @@
 - `6fbefbf260525c7d468eb6878f8d71e14bbcde7d` 对应 Run `46842818941` 已通过 gofmt、`go test ./...`、`go vet ./...`。
 - HostError 实现提交 `952d8d559b66e88cb9a1939c0518dc5e0eef5ca3` 的首次 CI 因 import 删除尚未提交而失败；后续 `f8127040ae1a7992e64d5175a69ee5d9c5c132d7` 已通过格式检查。测试及格式修复提交 `fb81e28b6acd86b81dcef091ee5a88d9950d1429` 对应 Run `46843039842` 当时已进入 go test 阶段，最终结果待查；本次文档提交也会触发新的 CI。
 - 下一步必须先验收 `fb81e28...` 与最新文档提交的 workflow；若 HostError 元数据测试失败，按实际测试输出修复。之后推进跨项目 `Err.Source` 在多次捕获/重抛时的归属与错误映射目录，不扩大 Office 兼容性声明。
+
+
+### HostError 优先级与元数据保留（2026-12-02）
+
+- `MapExecutionError` 现在先尊重显式 `RuntimeError` 和 `HostError.Number != 0`；只有未指定 HostError Number 时，才将 `ErrProcedureDepth` / `ErrUnknownProcedure` 分类为 28 / 35。
+- 解释器专用分类通过 `runtime.MapError` 结果修改 Number，保留 HostError 的 Source/Description/HelpFile/HelpContext/Cause；不再重新包一层丢失元数据。
+- 新增三个测试：显式 HostError Number 优先；零编号 HostError + ErrUnknownProcedure 分类为 35 同时保留宿主元数据；RuntimeError 的显式编号不被底层 Cause 覆盖。
+- 相关提交：`87fa7c08c0f060badd2ca21453edc2261fd89a73`、`a73a0e3fc93d88f9c45857735410da0c92986312`、`4c3aa055c72b9e6e220c9b44c66063ea53b39186`、`81168f6be04ceae6a3bc685450357f9887be8d22`。
+- 注意：前三个 workflow run 快速失败且 GitHub job API 没有提供 steps/logs。已对 Run `46843907401` 触发 failed-job retry，必须先读取 attempt 2 结果。如果仍无日志，需要暂停扩大改动，先检查 GitHub Actions runner/workflow 状态；不可把这批改动报告为测试通过。
+- 下一步在 CI 验收后补充端到端跨项目测试：HostError 映射后的 Err.Source / HelpFile / HelpContext 在调用方与被调用方各自 Err 对象中的值，以及 Resume Next / Err.Clear 后的生命周期；然后再考虑扩展错误编号目录。
