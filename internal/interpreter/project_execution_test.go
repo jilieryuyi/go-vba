@@ -2599,3 +2599,71 @@ Call Lib.Api.MutateThenRaise(invoice.Item)`),
 		t.Fatal("cross-project UDT error did not restore module and root variable environments")
 	}
 }
+
+func TestCrossProjectUnhandledErrorEntersCallerGoToHandlerAndResumesNext(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Fail", ast.SubProcedure, nil, nil, "Calls = Calls + 1\nErr.Raise 5, \"TargetApi\", \"cross-project failure\""),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			{Name: "After", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "HandledNumber", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+		procedure("Run", ast.SubProcedure, nil, nil, `On Error GoTo Handler
+Call Lib.Api.Fail
+After = After + 100
+GoTo Done
+Handler:
+HandledNumber = Err.Number
+Resume Next
+Done:
+After = After + 1`),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("caller GoTo handler did not handle referenced-project error: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		want int64
+	}{{"After", 1}, {"HandledNumber", 5}} {
+		value, err := caller.modules["client"].variables.Get(tc.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != tc.want {
+			t.Errorf("caller %s = %d, want %d", tc.name, got, tc.want)
+		}
+	}
+	calls, err := target.modules["api"].variables.Get("Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 1 {
+		t.Fatalf("target Calls = %d, want 1", got)
+	}
+	if caller.handlerActive || caller.errorLabel != "Handler" {
+		t.Fatalf("caller handler state after Resume Next = active:%v label:%q", caller.handlerActive, caller.errorLabel)
+	}
+	if target.resumeNext || target.handlerActive || target.errorLabel != "" {
+		t.Fatalf("caller handler leaked into target: resumeNext=%v active=%v label=%q",
+			target.resumeNext, target.handlerActive, target.errorLabel)
+	}
+	if caller.callDepth != 0 || target.callDepth != 0 ||
+		len(caller.callStack) != 0 || len(target.callStack) != 0 ||
+		caller.executeDepth != 0 || target.executeDepth != 0 ||
+		caller.projectExecution.depth() != 0 {
+		t.Fatal("cross-project GoTo handler left execution frames behind")
+	}
+}
