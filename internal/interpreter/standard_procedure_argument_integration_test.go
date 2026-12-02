@@ -137,7 +137,11 @@ func TestStandardProcedureParamArrayAcceptsZeroOneAndManyValues(t *testing.T) {
 	if err != nil {
 		t.Fatalf("one-element ParamArray: %v", err)
 	}
-	if got, _ := runtime.Convert(one, runtime.LongKind); func() bool { n, _ := got.Int64(); return n == 7 }() == false {
+	oneConverted, err := runtime.Convert(one, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := oneConverted.Int64(); got != 7 {
 		t.Fatalf("one-element ParamArray result = %v, want 7", one)
 	}
 	many, err := ctx.Evaluate(parseExpressionForContext("SumValues(7, 8, 9)"))
