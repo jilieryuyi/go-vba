@@ -1393,3 +1393,12 @@
   3. 继续实现 Format 的数值/日期格式化子集，并明确区域设置由宿主提供的策略。
   4. 恢复有效 CI Runner 后运行 gofmt、go test ./...、go test -race ./...、go vet ./....
 - 本轮尚无真实测试执行结果。
+
+
+### Randomize 语句形式补齐（2026-12-02）
+
+- AST 已增加 RandomizeStatement；parser 支持 Randomize 123 与 Randomize；interpreter 通过当前 EvaluationContext 执行种子重置。
+- 新增 parser 和 interpreter 测试，比较 Randomize 语句与 Randomize(seed) 的确定性序列。
+- 提交：AST 70fd632841e07dc2dbdcbd873c8ebf7c67823de4；parser 2cbc150ba7a7d4079f9fca1163d310da8eed2022；执行器 a9369ce3a9596b3041c71ef27106f0f028a4a974；parser 测试 2f0b63f0a8b61cb3c93887e00ee8587d490e583c；执行器测试 e679a946689ce92b46515030a734cd2fb6aba692。
+- 需要检查 Randomize 在关键字/标识符解析中的保留字行为；若词法器没有将其列为关键字，当前 parser 按 Lexeme 特判。
+- 测试尚未实际运行；有效 Runner 恢复后先 gofmt，再 go test ./...、go test -race ./...、go vet ./....
