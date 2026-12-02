@@ -62,6 +62,9 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		// declared reference order, known reference aliases, project scope,
 		// then VBA built-ins.
 		moduleScope.Parent = references.importScope(referenceScope)
+		for _, declaration := range module.Syntax.Declarations {
+			result.Diagnostics = append(result.Diagnostics, DiagnoseOptionalParameterDefaults(declaration, moduleScope)...)
+		}
 		var declarationBindings []IdentifierBinding
 		for _, declaration := range module.Syntax.Declarations {
 			declarationBindings = append(declarationBindings, resolveDeclarationExpressions(declaration, moduleScope)...)
