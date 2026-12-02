@@ -917,4 +917,4 @@
 - 曾临时加入一条组合测试：具名 ByRef 参数写回，同时检查 Optional Variant 的 Missing / Empty / Null。
 - 首版夹具把必需参数放在 Optional 之后，触发已有的“Optional 参数必须尾随”规则；修正参数顺序后，测试仍观察到调用后 caller 变量读值为 0。该组合未能通过，测试夹具已从主测试集撤回，避免把未解决问题混入已通过 CI 的验收集。
 - 这不影响已通过的独立 ByRef 写回测试、Named Arguments 测试和 Missing/Empty/Null 测试，但说明三者组合路径仍有缺口或测试访问路径问题，下一轮应单独定位。不要把 Named + ByRef + Optional 的组合描述为已验收。
-- 最后一次测试集恢复提交：`d3b1e0ea85bb29399d70650c4058ee53662ce6f5`；其测试文件内容恢复为此前通过 Go 1.23 CI 的版本（run `46797066197`）。
+- 最后一次测试集恢复提交：`d3b1e0ea85bb29399d70650c4058ee53662ce6f5`；其测试文件内容恢复为此前通过 Go 1.23 CI 的版本，恢复提交本身的 run `46797532665` 也已通过 gofmt、`go test ./...`、`go vet ./...`。
