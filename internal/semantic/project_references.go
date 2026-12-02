@@ -22,6 +22,10 @@ type ProjectReferenceResolver struct {
 	owner   *project.Project
 	views   []*ProjectExportView
 	aliases map[string]*ProjectExportView
+	// nestedResolvers is shared by resolvers in the same reference graph. It
+	// keeps one export snapshot per project identity, which also makes Symbol
+	// pointers stable while recursively evaluating cross-project constants.
+	nestedResolvers map[string]*ProjectReferenceResolver
 }
 
 // BuildProjectReferenceResolver resolves only loaded project references.
@@ -31,9 +35,11 @@ func BuildProjectReferenceResolver(owner *project.Project) (*ProjectReferenceRes
 		return nil, ErrNilProject
 	}
 	resolver := &ProjectReferenceResolver{
-		owner:   owner,
-		aliases: make(map[string]*ProjectExportView),
+		owner:           owner,
+		aliases:         make(map[string]*ProjectExportView),
+		nestedResolvers: make(map[string]*ProjectReferenceResolver),
 	}
+	resolver.nestedResolvers[owner.Identity()] = resolver
 	// A project can be reached through a cycle. Each referenced project is
 	// analyzed once per resolver; its own references are not recursively
 	// imported into the current project's namespace.
@@ -113,6 +119,31 @@ func (r *ProjectReferenceResolver) ResolveQualified(alias, moduleName, memberNam
 		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownReferencedMember, moduleName, memberName)
 	}
 	return found, nil
+}
+
+// ReferencedResolver returns the resolver for a referenced project while
+// reusing a graph-wide cache. Reusing the resolver preserves export Symbol
+// identity across recursive constant evaluation and makes cycle detection
+// reliable even when a dependency points back to an earlier project.
+func (r *ProjectReferenceResolver) ReferencedResolver(alias string) (*ProjectReferenceResolver, error) {
+	if r == nil {
+		return nil, ErrUnknownProjectReference
+	}
+	target, err := r.ReferencedProject(alias)
+	if err != nil {
+		return nil, err
+	}
+	identity := target.Identity()
+	if cached := r.nestedResolvers[identity]; cached != nil {
+		return cached, nil
+	}
+	resolver, err := BuildProjectReferenceResolver(target)
+	if err != nil {
+		return nil, err
+	}
+	resolver.nestedResolvers = r.nestedResolvers
+	r.nestedResolvers[identity] = resolver
+	return resolver, nil
 }
 
 // ResolveQualifiedType resolves an exported declared type by project alias and
