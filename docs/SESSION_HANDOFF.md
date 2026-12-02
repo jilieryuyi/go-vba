@@ -1607,3 +1607,21 @@
 - 依据 MS-VBAL 5.5.1.2.4 的 numeric-to-String 规则（Double 最多 15 位有效数字，整数部分超过上限时科学计数法）以及 Str 的正数前导空格规则。
 - 提交：实现 `a4f900578d472bb4f24c51bbbeddfb3b6bffdfb3`；测试 `64d667d6ebb89db52bbcd2fd895c5838488aeff4`。
 - 尚未运行 `gofmt`、`go test ./...`、`go test -race ./...` 或 `go vet ./...`，也未取得有效 CI Runner 结果；本批不计入已验收任务数。需继续用 Windows Office VBA 对边界值进行差分验证。
+
+
+## 2026-12-02 — P6-28 Val 后缀解析器结构修复
+
+### 本轮发现与修复
+- 审查 main 分支最新源码时发现 vbaValSuffixKind 的 $ case 在上一轮提交后被截断，残余代码落在 parseVBANumericPrefix 之后，形成不完整 switch 和重复的 signedVBARadixValue / parseVBANumericPrefix 定义。不能仅继续叠加功能，必须先恢复完整、唯一的解析器实现。
+- 重建 builtinVal 至文件末尾：恢复 %、&、^、!、#、@、$ 映射；将整数小数检查前置于目标类型转换；保留 Val 返回 Double 的外部结果。
+- vbaNumericPrefixEnd 无有效数字时返回 -1，阻止 Val("%")、Val("-&H%") 将孤立后缀当作有效数值后缀。
+- 新增 Val("12$")、孤立后缀、无效 radix 前缀与 Integer/Long 后缀范围错误测试。
+### 提交
+- 解析器修复：d56d468245b0ed2dc7831dd24fc1e14d4bc09711
+- 回归测试：1920144479533394be12f2516fedffdea24fc840
+### 验收
+- 尚未运行 gofmt / go test ./... / go vet ./...；尚无有效 CI workflow 结果。
+- 任务交付率保持 342/522（65.5%），未验收实现不计入完成数。
+### 下一步
+- 先验证 Val 的进制前缀 + 类型后缀组合、正负号组合和 LongLong host 位宽。
+- 随后处理 Str 的真实 VBA 输出规则差分，并补齐 P6-26 / P6-28 的 CI 验收。
