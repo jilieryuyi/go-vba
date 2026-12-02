@@ -470,7 +470,7 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 
 
 func TestVBAStrSpecialVariantSemantics(t *testing.T) {
-	value, err := builtinStr([]runtime.Variant{runtime.Null()})
+	value, err := ctx.builtinStr([]runtime.Variant{runtime.Null()})
 	if err != nil {
 		t.Fatalf("Str(Null): %v", err)
 	}
@@ -478,7 +478,7 @@ func TestVBAStrSpecialVariantSemantics(t *testing.T) {
 		t.Fatalf("Str(Null) kind = %v, want Null", value.Kind())
 	}
 
-	value, err = builtinStr([]runtime.Variant{runtime.ErrorValue(13)})
+	value, err = ctx.builtinStr([]runtime.Variant{runtime.ErrorValue(13)})
 	if err != nil {
 		t.Fatalf("Str(Error): %v", err)
 	}
@@ -488,7 +488,7 @@ func TestVBAStrSpecialVariantSemantics(t *testing.T) {
 	}
 
 	date := runtime.Date(time.Date(2026, time.December, 2, 8, 9, 10, 0, time.UTC))
-	value, err = builtinStr([]runtime.Variant{date})
+	value, err = ctx.builtinStr([]runtime.Variant{date})
 	if err != nil {
 		t.Fatalf("Str(Date): %v", err)
 	}
@@ -524,7 +524,7 @@ func TestVBAStrDateUsesHostLocaleAndLongTimeForTimeOnlyValues(t *testing.T) {
 		{name: "time only", date: time.Date(1899, time.December, 30, 8, 9, 10, 0, time.UTC), want: "8:09:10 AM"},
 	}
 	for _, tc := range cases {
-		value, err := ctx.builtinStr([]runtime.Variant{runtime.Date(tc.date)})
+		value, err := ctx.ctx.builtinStr([]runtime.Variant{runtime.Date(tc.date)})
 		if err != nil {
 			t.Errorf("%s: %v", tc.name, err)
 			continue
@@ -538,7 +538,7 @@ func TestVBAStrDateUsesHostLocaleAndLongTimeForTimeOnlyValues(t *testing.T) {
 
 func TestVBAStrDateInvariantTimeOnlyFormat(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	value, err := ctx.builtinStr([]runtime.Variant{runtime.Date(time.Date(1899, time.December, 30, 8, 9, 10, 0, time.UTC))})
+	value, err := ctx.ctx.builtinStr([]runtime.Variant{runtime.Date(time.Date(1899, time.December, 30, 8, 9, 10, 0, time.UTC))})
 	if err != nil {
 		t.Fatal(err)
 	}
