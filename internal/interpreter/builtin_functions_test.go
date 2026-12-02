@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"math"
+	"strconv"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -415,7 +416,7 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 		}
 	}
 	if strconv.IntSize == 64 {
-		value, err := ctx.Evaluate(parseExpressionForContext(`Val("&HFFFFFFFFFFFFFFFF^`+`")`))
+		value, err := ctx.Evaluate(parseExpressionForContext(`Val("&HFFFFFFFFFFFFFFFF^")`))
 		if err != nil {
 			t.Errorf("Val LongLong radix suffix: %v", err)
 		} else {
