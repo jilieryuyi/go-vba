@@ -120,3 +120,28 @@ func TestMapExecutionErrorDoesNotOverrideExistingRuntimeErrorNumber(t *testing.T
 		t.Fatalf("existing RuntimeError was overridden by its cause: %#v", mapped)
 	}
 }
+
+
+func TestMapExecutionErrorUsesCanonicalDescriptionWhenHostOmitsOne(t *testing.T) {
+	hostErr := runtime.NewHostError(
+		0,
+		"",
+		"Office.Workbook.Open",
+		"office-help.chm",
+		73,
+		ErrUnknownProcedure,
+	)
+	mapped := MapExecutionError(hostErr)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 35 || mapped.Description != "Sub or Function not defined" {
+		t.Fatalf("mapped VBA error = %#v, want number 35 and canonical description", mapped)
+	}
+	if mapped.Source != "Office.Workbook.Open" || mapped.HelpFile != "office-help.chm" || mapped.HelpContext != 73 {
+		t.Fatalf("host source/help metadata was lost: %#v", mapped)
+	}
+	if !errors.Is(mapped.Cause, ErrUnknownProcedure) {
+		t.Fatalf("mapped cause %v does not retain ErrUnknownProcedure", mapped.Cause)
+	}
+}
