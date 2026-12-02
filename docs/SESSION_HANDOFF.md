@@ -1338,3 +1338,11 @@
 - 提交：`eb008ff87c0908891cb7b5f22c40c8a6d3677e61`。
 - **CI 状态：** Run `46847227863` 的 Job `143342501897` 仍是 `runner_id=0`、空 runner_name、`steps=[]`，约 2 秒结束；本次源码级回归没有在 GitHub Runner 上实际执行。此前 P6 提交也有相同基础设施问题。
 - 下一步：在本地/可用 CI Runner 上先执行 `gofmt -w internal/interpreter/err_object_test.go`、`go test ./internal/interpreter -run 'TestErrRaiseVBObjectErrorExpressionEndToEnd|TestErrRaiseUsesCatalogDescriptionWhenOmitted' -count=1`，再执行全量 `go test ./...` 与 `go vet ./...`；确认无误后再扩大错误处理语义改造。另需评估 LongLong 到 CLng 的边界及 Err.Number 作为 Long 读写的类型语义。
+
+
+### P8 — vbObjectError 的 VBA Long 子类型对齐（2026-12-02）
+
+- `vbObjectError` 在 VBA 中是 Long 常量；运行时解析原先返回 LongLong，数值虽正确但子类型不匹配。现改为 `runtime.Long(int32(runtime.VBObjectError))`，保持 `Err.Raise` 参数转换与 VBA 内置常量类型一致。
+- 端到端测试新增 `value.Kind() == runtime.LongKind` 断言，覆盖 `vbObjectError + 17` 的计算结果子类型。
+- 提交：运行时类型对齐 `84b636e111a2174224ba8bd5d2cc2afad3d655a4`；类型断言 `43b3433f7887ea9ddfe133e5a0a5ed7e8edddd73`。
+- CI 仍待验收：前一轮 Run `46847227863` 已确认没有 Runner 执行步骤；本轮提交需要 Runner 恢复后重新运行全量测试。
