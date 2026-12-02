@@ -1900,3 +1900,6 @@
 - 提交：实现 `0e9686aec10a6fd888d5d03390e6c270eecc3f23`；测试 `31f8aa7f6577a1877a1f446559e8ad0341456215`。
 - 尚未获得有效 Actions job steps；不得宣称 gofmt / go test / go vet 通过。
 - 下一步：取得 CI 可执行日志；复核 Dir 属性过滤和路径分隔符/相对路径语义，再继续 P4 跨过程错误恢复生产逻辑。
+
+- 后续修正与格式提交：`7c515874319dc8531d4e93a8a11c6888cbbd3e52`（CurDir 错误变量作用域）、`463566dc082b3737897cf688581ef85d62b77b6b`（实现格式整理）、`34e9b38c24bb26a1a83ee2576252631f752fedf4`（测试格式整理）。
+- 最新 Actions Run `46987691155` 对应测试提交，但 Job steps 为空；尚无可核实的 gofmt / go test / go vet 执行结果。
