@@ -1620,13 +1620,12 @@ func TestIsMissingDistinguishesParamArrayAndExplicitNull(t *testing.T) {
 	}
 }
 
-
 func TestOptionalByRefDefaultBindsLocalTypedValue(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
 		procedure("UseDefault", ast.SubProcedure, []*ast.Parameter{{
 			Name: "value", Passing: ast.ByRef, Optional: true,
-			Type: &ast.TypeReference{Name: "Long"},
+			Type:    &ast.TypeReference{Name: "Long"},
 			Default: parseExpressionForContext("7"),
 		}}, nil, "value = value + 1\nobserved = value"),
 	}}
