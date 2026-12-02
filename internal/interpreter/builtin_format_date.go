@@ -123,7 +123,9 @@ func dateMinuteToken(format string, start, end int) bool {
 	lastHour := strings.LastIndex(before, "h")
 	lastDateToken := strings.LastIndexAny(before, "dy")
 	nextSecond := strings.Index(after, "s")
-	return (lastHour >= 0 && lastHour > lastDateToken) || nextSecond >= 0
+	nextDateToken := strings.IndexAny(after, "dy")
+	isClockContext := nextSecond >= 0 && (nextDateToken < 0 || nextSecond < nextDateToken)
+	return (lastHour >= 0 && lastHour > lastDateToken) || isClockContext
 }
 
 func hour12(hour int) int {
