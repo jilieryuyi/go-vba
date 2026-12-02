@@ -114,3 +114,47 @@ func TestFormatDateQuotedLiteralsAndEscapes(t *testing.T) {
 		t.Fatalf("formatted date literal = %q", text)
 	}
 }
+
+func TestFormatConditionalAndColorDirectives(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	tests := []struct {
+		expression string
+		want       string
+	}{
+		{"Format(125, \"[>=100]0.0;[<100]0.00\")", "125.0"},
+		{"Format(12.5, \"[>=100]0.0;[<100]0.00\")", "12.50"},
+		{"Format(12.5, \"[Red]0.00\")", "12.50"},
+		{"Format(12.5, \"[Color 10]0.0\")", "12.5"},
+		{"Format(-12.5, \"0.0;(0.0);zero;fourth\")", "(12.5)"},
+	}
+	for _, tc := range tests {
+		got, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil {
+			t.Errorf("%s: %v", tc.expression, err)
+			continue
+		}
+		text, err := got.Text()
+		if err != nil || text != tc.want {
+			t.Errorf("%s = %q, want %q (err %v)", tc.expression, text, tc.want, err)
+		}
+	}
+}
+
+func TestFormatConditionFallbackAndOperators(t *testing.T) {
+	condition, rest, ok := leadingFormatCondition("[<>0]0.00")
+	if !ok || rest != "0.00" {
+		t.Fatalf("condition parse = %#v, %q, %v", condition, rest, ok)
+	}
+	for _, tc := range []struct {
+		value float64
+		want  bool
+	}{{0, false}, {1, true}, {-1, true}} {
+		if got := condition.matches(tc.value); got != tc.want {
+			t.Errorf("condition matches(%v) = %v, want %v", tc.value, got, tc.want)
+		}
+	}
+	section, conditional := selectNumericFormatSection(7, []string{"[>10]0", "0.0"})
+	if !conditional || section != "0.0" {
+		t.Fatalf("fallback section = %q, conditional=%v", section, conditional)
+	}
+}
