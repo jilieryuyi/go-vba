@@ -521,7 +521,18 @@ func TestProjectReferenceResolverFallsThroughWhenEarlierProjectHasNoMatch(t *tes
 }
 
 func TestQualifiedTypePathReusesGraphScopedResolversAndExports(t *testing.T) {
-	third := referenceProject(t, "Third", "Types", "Create", ast.PublicAccess)
+	third, err := project.New("Third")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := third.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Create"},
+		},
+	}, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
 	second, err := project.New("Second")
 	if err != nil {
 		t.Fatal(err)
