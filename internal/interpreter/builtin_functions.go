@@ -6,8 +6,8 @@ import (
 	"math/rand"
 	"strconv"
 	"strings"
-	"unicode"
 	"time"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 
