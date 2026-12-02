@@ -444,7 +444,7 @@ func TestOnErrorResumeNextRecordsPropertyLetNotDefinedAs451(t *testing.T) {
 }
 
 
-func TestErrStatePersistsAfterResumeNextUntilCleared(t *testing.T) {
+func TestErrStateClearsAfterResumeNextInsideHandler(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name, value := range map[string]runtime.Variant{
 		"captured": runtime.Long(0),
@@ -458,7 +458,7 @@ func TestErrStatePersistsAfterResumeNextUntilCleared(t *testing.T) {
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	for name, want := range map[string]int64{"captured": 777, "afterSuccess": 777} {
+	for name, want := range map[string]int64{"captured": 777, "afterSuccess": 0} {
 		value, err := ctx.Variables.Get(name)
 		if err != nil {
 			t.Fatal(err)
@@ -471,8 +471,15 @@ func TestErrStatePersistsAfterResumeNextUntilCleared(t *testing.T) {
 			t.Errorf("%s = %d, want %d", name, got, want)
 		}
 	}
-	if ctx.errState.description != "first failure" || ctx.errState.source != "Lifecycle.Test" {
-		t.Fatalf("Err metadata was cleared by Resume Next: %+v", ctx.errState)
+	if ctx.errState.number != 0 || ctx.errState.description != "" || ctx.errState.source != "" {
+		t.Fatalf("Err public properties were not cleared by Resume Next: %+v", ctx.errState)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("Error()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Text(); got != "first failure" {
+		t.Fatalf("Error() = %q after Resume Next, want most recently raised description", got)
 	}
 }
 
@@ -488,5 +495,70 @@ func TestOnErrorGoToZeroInsideHandlerDisablesFurtherHandling(t *testing.T) {
 	}
 	if ctx.errorLabel != "" || ctx.resumeNext {
 		t.Fatalf("error mode was not disabled: label=%q resumeNext=%v", ctx.errorLabel, ctx.resumeNext)
+	}
+}
+
+
+func TestErrStateClearsOnOnErrorStatement(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\nErr.Raise 777, \"Before.OnError\", \"old error\"")); err != nil {
+		t.Fatal(err)
+	}
+	if ctx.errState.number != 777 {
+		t.Fatalf("Err.Number before new On Error statement = %d, want 777", ctx.errState.number)
+	}
+	if err := ctx.Execute(parseStatementsForContext("On Error GoTo 0")); err != nil {
+		t.Fatal(err)
+	}
+	if ctx.errState.number != 0 || ctx.errState.description != "" || ctx.errState.source != "" {
+		t.Fatalf("On Error GoTo 0 did not clear Err properties: %+v", ctx.errState)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("Error()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Text(); got != "old error" {
+		t.Fatalf("Error() after On Error GoTo 0 = %q, want last raised description", got)
+	}
+}
+
+func TestErrStateClearsWhenProcedureExitsFromErrorHandler(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		kind ast.ProcedureKind
+		body string
+	}{
+		{name: "Exit Sub", kind: ast.SubProcedure, body: "On Error GoTo Handler\nErr.Raise 778, \"Exit.Sub\", \"sub error\"\nExit Sub\nHandler:\nExit Sub"},
+		{name: "Exit Function", kind: ast.FunctionProcedure, body: "On Error GoTo Handler\nErr.Raise 779, \"Exit.Function\", \"function error\"\nExit Function\nHandler:\nExit Function"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("captured", runtime.Long(-1)); err != nil {
+				t.Fatal(err)
+			}
+			var returnType *ast.TypeReference
+			if test.kind == ast.FunctionProcedure {
+				returnType = &ast.TypeReference{Name: "Long"}
+			}
+			module := &ast.Module{Name: "ExitHandler", Declarations: []ast.Declaration{
+				procedure("ExitFromHandler", test.kind, nil, returnType, test.body),
+			}}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Execute(parseStatementsForContext("ExitFromHandler()\ncaptured = Err.Number")); err != nil {
+				t.Fatalf("Execute: %v", err)
+			}
+			value, err := ctx.Variables.Get("captured")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := value.Int64(); got != 0 {
+				t.Fatalf("Err.Number after %s = %d, want 0", test.name, got)
+			}
+			if ctx.errState.description != "" || ctx.errState.source != "" {
+				t.Fatalf("Err metadata after %s was not cleared: %+v", test.name, ctx.errState)
+			}
+		})
 	}
 }
