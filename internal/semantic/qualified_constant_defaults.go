@@ -2,7 +2,6 @@ package semantic
 
 import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 // resolveQualifiedConstantExpression resolves only explicit
@@ -118,4 +117,3 @@ func evaluateConstantExpressionWithReferences(expression ast.Expression, scope *
 	}
 }
 
-var _ = token.Token{}
