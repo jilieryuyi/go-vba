@@ -2860,3 +2860,12 @@
 - CI 修复记录：早期实现漏加 `strings` 导入并留下未使用循环索引，已修正；此前 P4-31 多 Alias 测试路径没有在第二层项目中声明相应 Alias，已改为 Consumer → Library → Consumer → Library 的真实引用环。
 - **验收：** Go 1.23 Actions run `46833911503`（提交 `02e4a899a3b56d2d080c07a8c58c5f7538417549`）通过 gofmt、`go test ./...`、`go vet ./...`。
 - **边界：** 本轮新增能力仅扩展 Go 宿主调用桥接 API；尚未宣称源代码层 Named Arguments 与该 API 完全等价。ParamArray 传递、跨 Project ByRef 复杂左值及异常退出写回继续独立验证。
+
+
+### P4-32 补充 — Go 宿主桥接 ParamArray 打包
+
+- `InvokePublicProcedure` 支持将最后一个合法 `ParamArray As Variant` 形参之前的固定参数正常绑定，其后的全部位置实参打包为一个从 0 开始的一维 Variant 数组。
+- 零个、一个及多个 ParamArray 元素均可调用；`ProjectProcedureArgument.Reference` 作为 ByVal ParamArray 元素时读取其当前值，不向被调过程暴露调用方变量引用。
+- 拒绝命名传递 ParamArray、缺失占位符作为 ParamArray 元素、非法 ParamArray 声明，以及无 ParamArray 过程的超额位置实参。
+- **验收：** Go 1.23 Actions run `46834282527`（提交 `7c961499339f764e6e544ebf1de2538c0977470c`）通过 gofmt、`go test ./...`、`go vet ./...`。
+- **边界：** 这是 Go 宿主桥接 API 的参数收集规则；源代码层 ParamArray 行为已有独立测试，不将本 API 的传值约定视为 Office VBA 全量差分结论。
