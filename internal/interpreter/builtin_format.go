@@ -259,24 +259,27 @@ func selectNumericFormatSection(value float64, sections []string) (string, bool)
 }
 
 func leadingFormatCondition(section string) (numericFormatCondition, string, bool) {
-	section = strings.TrimSpace(section)
-	if len(section) < 4 || section[0] != '[' {
-		return numericFormatCondition{}, section, false
-	}
-	end := strings.IndexByte(section, ']')
-	if end < 0 {
-		return numericFormatCondition{}, section, false
-	}
-	body := strings.TrimSpace(section[1:end])
-	operators := []string{">=", "<=", "<>", ">", "<", "="}
-	for _, operator := range operators {
-		if strings.HasPrefix(body, operator) {
-			n, err := strconv.ParseFloat(strings.TrimSpace(body[len(operator):]), 64)
-			if err != nil {
-				return numericFormatCondition{}, section, false
-			}
-			return numericFormatCondition{operator: operator, value: n}, strings.TrimSpace(section[end+1:]), true
+	remaining := strings.TrimSpace(section)
+	for strings.HasPrefix(remaining, "[") {
+		end := strings.IndexByte(remaining, ']')
+		if end < 0 {
+			return numericFormatCondition{}, section, false
 		}
+		body := strings.TrimSpace(remaining[1:end])
+		operators := []string{">=", "<=", "<>", ">", "<", "="}
+		for _, operator := range operators {
+			if strings.HasPrefix(body, operator) {
+				n, err := strconv.ParseFloat(strings.TrimSpace(body[len(operator):]), 64)
+				if err != nil {
+					return numericFormatCondition{}, section, false
+				}
+				return numericFormatCondition{operator: operator, value: n}, strings.TrimSpace(remaining[end+1:]), true
+			}
+		}
+		if !isFormatColorDirective(body) {
+			break
+		}
+		remaining = strings.TrimSpace(remaining[end+1:])
 	}
 	return numericFormatCondition{}, section, false
 }
