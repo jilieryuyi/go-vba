@@ -11,6 +11,7 @@ import (
 func TestDiagnoseOptionalParameterDefaults(t *testing.T) {
 	span := source.Span{Start: source.Position{Line: 2, Column: 20}, End: source.Position{Line: 2, Column: 30}}
 	scope := NewScope("Module1", ModuleScope, nil)
+	RegisterVBABuiltins(scope)
 	if err := scope.Declare(&Symbol{Name: "DefaultSize", Kind: ConstantSymbol}); err != nil {
 		t.Fatal(err)
 	}
@@ -24,6 +25,7 @@ func TestDiagnoseOptionalParameterDefaults(t *testing.T) {
 	}{
 		{"literal", &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: span}}, false},
 		{"constant reference", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "DefaultSize"}, false},
+		{"intrinsic constant", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "vbCr"}, false},
 		{"constant arithmetic", &ast.BinaryExpression{NodeBase: ast.NodeBase{Span: span}, Left: &ast.LiteralExpression{}, Right: &ast.IdentifierExpression{Name: "DefaultSize"}}, false},
 		{"variable reference", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "MutableValue"}, true},
 		{"unknown reference", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "Missing"}, true},
