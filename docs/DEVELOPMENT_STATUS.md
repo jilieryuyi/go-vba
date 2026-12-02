@@ -2734,3 +2734,20 @@
 ### 兼容性边界
 - 这次保证的是参数结构错误不会触发实参表达式副作用；实参本身的运行时求值错误、类型转换错误和被调用过程执行错误仍遵循各自的 VBA 错误路径。
 - 当前 Named/Optional/ParamArray 规则仍是已实现子集，不等同于完整 VBA7 编译器的全部调用语法规则。
+
+
+## 2026-12-02 — P4-24 标准模块 Named + ByRef + Optional 组合回归（CI 通过）
+
+### 本轮交付
+- 新增 internal/interpreter/standard_procedure_argument_integration_test.go，直接测试标准模块过程，不再用类模块 Property 路径替代。
+- 覆盖必需 ByRef 参数与尾随 Optional 默认值的组合：仅传具名 ByRef 参数时使用默认值；显式按不同命名顺序提供 Optional 与 ByRef 参数时正确绑定。
+- 覆盖 ByRef + Optional Variant 的 Missing / Empty / Null 区分，并在每次调用后验证调用方 Long 变量实际写回。
+- 之前一轮临时测试把 Long Variant 直接调用 Int64()，误把 accessor 的 subtype mismatch 当成写回失败；CI 日志显示实际存储值已分别更新为 12、16、21、22、23。本轮改为先按声明类型转换再断言，纠正了测试误判。
+
+### 提交与验证
+- 首版集成测试：5a56a1ce0bcfdcfac1fca7b204118b8586669851。
+- 修正格式：2e2d65299428a3dda0d62e48ad3b3552c721027c。
+- 修正 Long subtype 断言：da5118a8895f57285e0d7d4bdb7008743b434bef。
+- Go 1.23 workflow run 46798100484 对最终提交已全部通过：gofmt、go test ./...、go vet ./...。
+- P4-24 两项集成回归验收完成。Named + ByRef + Optional 的这条标准过程调用链已通过 Go 测试；仍需 Windows Office VBA 差分测试确认实际兼容行为。
+- 当前登记进度：324/494（65.6%）。此数字是计划勾选任务完成率，不是 VBA 兼容率。
