@@ -1875,6 +1875,13 @@ func TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack(t *testi
 		t.Fatalf("target Calls = %d, want 1", got)
 	}
 
+	// Snapshot the target module's Static-local map before rejected calls.
+	// A failed bind must not create a persistent procedure environment.
+	staticLocalsBefore := make(map[string]*Environment, len(target.modules["api"].staticLocals))
+	for key, environment := range target.modules["api"].staticLocals {
+		staticLocalsBefore[key] = environment
+	}
+
 	// Invalid deep lvalues must fail before the referenced procedure is entered.
 	if err := caller.ExecuteModule("Client", parseStatementsForContext("Call Lib.Api.MutateScalar(root.Middle.Leaf.Values(99))")); !errors.Is(err, runtime.ErrArraySubscriptOutOfRange) {
 		t.Fatalf("out-of-range nested array element ByRef error = %v, want ErrArraySubscriptOutOfRange", err)
@@ -1904,5 +1911,14 @@ func TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack(t *testi
 	}
 	if caller.callDepth != 0 || len(caller.callStack) != 0 || caller.executeDepth != 0 {
 		t.Fatalf("caller execution state leaked after rejected ByRef binding: callDepth=%d callStack=%d executeDepth=%d", caller.callDepth, len(caller.callStack), caller.executeDepth)
+	}
+	staticLocalsAfter := target.modules["api"].staticLocals
+	if len(staticLocalsAfter) != len(staticLocalsBefore) {
+		t.Fatalf("callee Static-local map size changed after rejected bindings: before=%d after=%d", len(staticLocalsBefore), len(staticLocalsAfter))
+	}
+	for key, before := range staticLocalsBefore {
+		if after := staticLocalsAfter[key]; after != before {
+			t.Fatalf("callee Static-local environment %q changed after rejected bindings", key)
+		}
 	}
 }
