@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -92,5 +93,21 @@ func TestFormatSectionScannerRespectsQuotedAndEscapedSemicolons(t *testing.T) {
 	}
 	if got := formatNumericSection(12, false, `"value; "0.0`); got != "value; 12.0" {
 		t.Fatalf("quoted prefix format = %q", got)
+	}
+}
+
+
+func TestFormatDateQuotedLiteralsAndEscapes(t *testing.T) {
+	value := runtime.Date(time.Date(2024, time.March, 5, 16, 7, 9, 0, time.UTC))
+	got, err := formatDateSection(value, `yyyy "said ""hello""" \h:mm`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := got.Text()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text != `2024 said "hello" 16:07` {
+		t.Fatalf("formatted date literal = %q", text)
 	}
 }
