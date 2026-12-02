@@ -13,6 +13,18 @@ func MapExecutionError(err error) *runtime.RuntimeError {
 		return nil
 	}
 
+	// Explicit RuntimeError and HostError metadata is authoritative. In
+	// particular, do not replace a host's error number merely because its
+	// wrapped cause happens to match an interpreter sentinel.
+	var existing *runtime.RuntimeError
+	if errors.As(err, &existing) {
+		return runtime.MapError(err)
+	}
+	var host *runtime.HostError
+	if errors.As(err, &host) && host.Number != 0 {
+		return runtime.MapError(err)
+	}
+
 	number := 0
 	switch {
 	case errors.Is(err, ErrProcedureDepth):
@@ -24,11 +36,17 @@ func MapExecutionError(err error) *runtime.RuntimeError {
 		return runtime.MapError(err)
 	}
 
-	definition, _ := runtime.ErrorDefinitionFor(number)
-	source := "GoVBA"
-	var existing *runtime.RuntimeError
-	if errors.As(err, &existing) && existing.Source != "" {
-		source = existing.Source
+	// Let the runtime mapper retain Source, HelpFile, HelpContext and the
+	// original cause from any wrapping HostError, then specialize only the
+	// interpreter error number/description.
+	mapped := runtime.MapError(err)
+	if mapped == nil {
+		return nil
 	}
-	return runtime.MapError(runtime.NewHostError(number, definition.Description, source, "", 0, err))
+	definition, ok := runtime.ErrorDefinitionFor(number)
+	mapped.Number = number
+	if ok && mapped.Description == "" {
+		mapped.Description = definition.Description
+	}
+	return mapped
 }
