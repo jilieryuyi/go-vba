@@ -75,7 +75,7 @@ func TestArgumentBindingErrorsDoNotEvaluateEarlierArguments(t *testing.T) {
 	}
 }
 
-func TestArgumentPreflightPreservesValidNamedOptionalAndParamArrayCalls(t *testing.T) {
+func TestArgumentPreflightPreservesValidNamedOptionalCalls(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
 		procedure("Describe", ast.FunctionProcedure, []*ast.Parameter{
@@ -94,7 +94,7 @@ func TestArgumentPreflightPreservesValidNamedOptionalAndParamArrayCalls(t *testi
 		},
 	})
 	if err != nil {
-		t.Fatalf("valid named/ParamArray call rejected: %v", err)
+		t.Fatalf("valid named Optional call rejected: %v", err)
 	}
 	if got, _ := value.Int64(); got != 9 {
 		t.Fatalf("named Optional result = %d, want 9", got)
