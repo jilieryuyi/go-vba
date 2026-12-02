@@ -2761,3 +2761,14 @@
 - Go 1.23 workflow run 46798428379：gofmt、go test ./...、go vet ./... 全部通过。
 - 当前登记进度：326/496（65.7%）。该值为计划任务交付率，不是 VBA 兼容率。
 - 尚未覆盖：零元素 ParamArray 的 UBound/LBound 兼容细节、ParamArray 多层转发和类型转换边界、ByRef 链路异常退出后的错误状态恢复。
+
+
+## 2026-12-02 — P4-26 LBound / UBound 与空 ParamArray 边界（CI 待验收）
+
+- 在 `internal/interpreter/builtin_functions.go` 注册 `LBound` / `UBound`，支持一维默认维度及显式维度参数。
+- 维度边界从 `runtime.Variant.ArrayBounds()` 读取，未分配数组、非数组、维度小于 1 或超过维数时返回错误；Long 返回值溢出时显式拒绝。
+- 在标准模块过程集成测试中验证零元素 ParamArray：`LBound(values)=0`、`UBound(values)=-1)；另覆盖 1/N 元素、负下界、多维数组、未分配数组和非法维度。
+- 代码提交：`1d5c63abb8c0fb0c51b593b7004b8fee08c54cdb`；测试提交：`e0295c03b7131d1a131eb25f971f8e95d2bf8576`；格式整理提交：`7945e8b28971a723cbf5a00ecbf828aa920bf40d`。
+- **验证状态：** 当前 GitHub commit status 未返回检查项，未取得可确认的 Go 1.23 workflow 结果；不得声称 gofmt、`go test ./...` 或 `go vet ./...` 已通过。
+- **进度：** 329/500（65.8%），按计划复选框统计；本项 CI 验收未勾选。此数字不是 Office VBA 兼容率。
+- **兼容性边界：** 空 ParamArray 的 LBound=0 / UBound=-1 是当前数组模型约定，尚待 Windows Office VBA 差分核对，尤其是具体错误号与版本差异。
