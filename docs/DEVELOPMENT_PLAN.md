@@ -1327,3 +1327,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 补充 Currency 与 Decimal 的回归输入，明确它们仍按数值而非货币格式处理，遵循 numeric-to-String 的 15 位有效数字规则；不能为了保留固定点 scale 而输出完整 28/29 位。
 - 依据 MS-VBAL Str 语义与 Let-coercion 规则。实现提交：b5d6d5b6a83b0f448d11bcff3ca22f93029b9ab8；测试提交：1e2eb9bc6c3e7b3a58209196a9a6280254fcde54；固定点规则校正提交：cb8e663509a2bf3ca039712b3708b00d58cd7a08、92cee6f9be12a6b73a017381cf6d50f02b1f53c5。
 - 尚未执行 gofmt、go test ./...、go vet ./...；无有效 CI Runner 结果。未计入完成数，进度保持 342/522（65.5%）。
+
+### P4-05 — Err 编号与描述映射一致性补充（2026-12-02）
+
+- [x] 修复解释器已知错误编号与 Description 不一致的问题：已识别的 VBA 错误在 Host 未提供自定义描述时采用 ErrorDefinition 规范文本。
+- [x] 保留 Host 显式提供的 Description、Source、HelpFile、HelpContext 和 Cause。
+- [ ] 在有效 Go 1.23 CI Runner 上执行 gofmt、go test ./...、go vet ./...；当前最近 Run 46887141489 未分配 Runner，不能作为验收结果。
+- 提交：实现 11870bad0d02615e09084e022bcdc083cb10e2a9；测试 bdb123a426f6ab71b34480d1d350ae9da181e35a。
+- 边界：本项只修正已识别错误的 Description 一致性，不代表完整 VBA 错误号目录或所有 Go/Host 错误已完成分类。
