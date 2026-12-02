@@ -1,7 +1,6 @@
 package semantic
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -25,7 +24,6 @@ func DiagnoseParameterSignatures(declaration ast.Declaration) []source.Diagnosti
 
 	var diagnostics []source.Diagnostic
 	optionalSeen := false
-	paramArraySeen := false
 	add := func(parameter *ast.Parameter, code, message string) {
 		diagnostics = append(diagnostics, source.Diagnostic{
 			Code: code, Severity: source.SeverityError,
@@ -37,7 +35,6 @@ func DiagnoseParameterSignatures(declaration ast.Declaration) []source.Diagnosti
 			continue
 		}
 		if parameter.ParamArray {
-			paramArraySeen = true
 			if optionalSeen {
 				add(parameter, "SEM018", "ParamArray cannot be combined with Optional parameters")
 			}
@@ -55,9 +52,6 @@ func DiagnoseParameterSignatures(declaration ast.Declaration) []source.Diagnosti
 			}
 			continue
 		}
-		if paramArraySeen {
-			add(parameter, "SEM019", "ParamArray must be the final parameter")
-		}
 		if optionalSeen && !parameter.Optional {
 			add(parameter, "SEM023", "required parameter cannot follow an Optional parameter")
 		}
@@ -69,9 +63,6 @@ func DiagnoseParameterSignatures(declaration ast.Declaration) []source.Diagnosti
 		}
 		if parameter.Default != nil && !parameter.Optional {
 			add(parameter, "SEM025", "default value requires the Optional modifier")
-		}
-		if parameter.ParamArray && parameter.Optional {
-			add(parameter, "SEM022", fmt.Sprintf("ParamArray parameter %q cannot be Optional", parameter.Name))
 		}
 	}
 	return diagnostics
