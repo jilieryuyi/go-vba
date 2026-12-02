@@ -218,3 +218,65 @@ func TestVBASpaceStringAndTrigonometricBuiltins(t *testing.T) {
 		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil { t.Errorf("%s: expected error", expression) }
 	}
 }
+
+
+func TestVBARndRandomizeStateAndArgumentSemantics(t *testing.T) {
+	newContext := func() *EvaluationContext {
+		return NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	}
+	evaluate := func(t *testing.T, ctx *EvaluationContext, expression string) runtime.Variant {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("%s: %v", expression, err)
+		}
+		return value
+	}
+	asFloat := func(t *testing.T, value runtime.Variant) float64 {
+		t.Helper()
+		converted, err := runtime.Convert(value, runtime.DoubleKind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := converted.Float64()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+
+	first := newContext()
+	evaluate(t, first, "Randomize(123)")
+	a := asFloat(t, evaluate(t, first, "Rnd()"))
+	if a < 0 || a >= 1 {
+		t.Fatalf("Rnd() = %v, want [0, 1)", a)
+	}
+	repeated := asFloat(t, evaluate(t, first, "Rnd(0)"))
+	if repeated != a {
+		t.Fatalf("Rnd(0) = %v, want previous value %v", repeated, a)
+	}
+	next := asFloat(t, evaluate(t, first, "Rnd()"))
+	if next == a {
+		t.Fatalf("successive Rnd() values unexpectedly repeated: %v", a)
+	}
+
+	second := newContext()
+	evaluate(t, second, "Randomize(123)")
+	if got := asFloat(t, evaluate(t, second, "Rnd()")); got != a {
+		t.Fatalf("same Randomize seed produced %v, want %v", got, a)
+	}
+
+	negativeA := newContext()
+	negativeB := newContext()
+	gotA := asFloat(t, evaluate(t, negativeA, "Rnd(-0.5)"))
+	gotB := asFloat(t, evaluate(t, negativeB, "Rnd(-0.5)"))
+	if gotA != gotB {
+		t.Fatalf("Rnd with same negative seed differs: %v != %v", gotA, gotB)
+	}
+	if _, err := first.Evaluate(parseExpressionForContext("Rnd(1, 2)")); err == nil {
+		t.Fatal("Rnd with too many arguments should fail")
+	}
+	if _, err := first.Evaluate(parseExpressionForContext("Randomize(1, 2)")); err == nil {
+		t.Fatal("Randomize with too many arguments should fail")
+	}
+}
