@@ -314,3 +314,18 @@ func TestErrStateDoesNotWrapOutOfRangeHostMetadata(t *testing.T) {
 		t.Fatalf("Err.Source = %q, want Host.Operation", got)
 	}
 }
+
+
+func TestErrClearResetsLastDllErrorAndAllMetadata(t *testing.T) {
+	state := &errState{
+		number: 5, description: "failure", source: "Native.Api",
+		helpFile: "native-help.chm", helpContext: 42, lastDllError: 1234,
+	}
+	object := &errObject{state: state}
+	if _, err := object.InvokeMember("Clear", nil); err != nil {
+		t.Fatalf("Err.Clear: %v", err)
+	}
+	if *state != (errState{}) {
+		t.Fatalf("Err.Clear left stale state: %#v", state)
+	}
+}
