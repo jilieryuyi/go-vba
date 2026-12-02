@@ -737,3 +737,24 @@
 - 下一轮完成 Optional 默认表达式的常量折叠/求值边界、类型转换和溢出诊断；然后继续 Named Arguments + Optional 混合绑定、ByRef/Missing 多层转发、跨 Project ParamArray 转发。
 - 注意：目前 SEM026 是表达式类别与符号类别校验，不代表完整常量求值器；不要宣称已实现所有 VBA 常量表达式兼容。
 - Windows Microsoft Office VBA 差分验证仍未执行。
+
+
+## 2026-12-02 — Optional 默认值 Const 依赖闭包（最新交接）
+
+### 本轮代码
+- `internal/semantic/parameter_defaults.go`：将默认值合法性从“最外层引用 ConstantSymbol”升级为递归验证声明值。
+- Const 链通过 `ConstantDeclaration.Value` 递归展开；用当前递归访问集检测 A→B→A 循环。Const 间接依赖变量、未知名称、函数调用、普通成员访问或缺少初始化表达式均拒绝。
+- Enum.Member 继续检查枚举归属，并递归验证显式枚举值；无显式值的枚举成员按隐式 ordinal 常量接受。
+- `parameter_defaults_test.go` 新增常量依赖变量和循环引用用例；原有合法字面量/Const/内置常量/Enum.Member 用例更新为真实声明节点。
+
+### 提交与 CI
+- 实现：`e219a371eaf9ba69ef4bfac2e6b4a780e5cc7266`。
+- 测试：`1dc632a2ae7aacd6efc85cf4279ae292de66796a`。
+- CI Run `46787629971`（实现提交）与 `46787635478`（含测试的最新提交）待完成；不要在最终 CI 通过前勾选计划任务。
+
+### 下一步
+1. 验收本轮 CI，若失败按日志修复。
+2. 构建受限 VBA 常量值模型，覆盖数字/字符串/布尔/内置常量和 unary/binary 语义；明确整数除法、浮点除法、拼接、比较、逻辑运算的 token 语义。
+3. 在结果求值稳定后增加目标形参类型转换、溢出和非法常量诊断，再补齐 Named Arguments + Optional、Missing 多层转发。
+
+**边界：** 本轮仍未计算常量表达式结果，也未完成参数类型转换/溢出；Go CI 不等于 Office 兼容验证。
