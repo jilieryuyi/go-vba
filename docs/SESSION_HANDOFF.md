@@ -867,12 +867,12 @@
 - 限定名称通过 `ProjectReferenceResolver.ResolveQualified` 解析，不直接查消费项目的普通 Scope；因此导出规则仍由目标 ProjectExportView 控制。
 - `DiagnoseOptionalParameterDefaults` 接收可选 resolver；常量闭包检查和受限常量求值均支持限定引用，并支持限定常量参与一元/二元表达式。
 - `AnalyzeProjectSemantics` 已把当前项目的 resolver 接入 Optional 默认值诊断。
-- 新增测试覆盖 Public Const、Enum 显式值、Enum 隐式 ordinal、来源模块 Private Const 依赖，以及 Private / Option Private Module 负向边界。
+- 新增测试覆盖 Public Const、Enum 显式值、Enum 隐式 ordinal、来源模块 Private Const 依赖，以及 Private / Option Private Module 负向边界；追加两个引用项目中同名常量的别名隔离、错误模块和缺失成员拒绝。
 
 ### 提交与验证
 - 实现提交：`2c4ee26b5feec6d6a475e07a23cb586d2e66816f`、`70d8dadce0e632742efca79a575726927e4317f0`、`aaa598d561fe713bc4f70b5917f263b4ef409ef6`、`c794ec8e3e5f4f150b5b3abc5757a434037a80a6`。
-- 测试提交：`f9cc9c48795c92b523c0a0d5ac7133e4c3348117`。
-- 文档提交：开发状态 `0a24ca6940970ed2e22114e641e604983b9b7982`；开发计划 `4bbc4e0e7e7ab7d7a769627b7a7b4edb30f66eac`。
+- 测试提交：`f9cc9c48795c92b523c0a0d5ac7133e4c3348117`、`7bf382d1a76b66d4400d279248b15c2a66251e15`、`7ad1b98b92e45642a3bfa631fdd16aaefa1c52f1`、`7b0a9a9c471847f8c96758a813f0ce898221fdf8`。
+- 格式整理提交：`b3928b9913067ec8229421f54ba321f137ae41fa`、`210632837d07d7ed2bf8af3c46f969f1d52a9a3a`；文档提交：开发状态 `cb9fdb70ed4526aab173692443f4c85a2f2322e8`；开发计划 `4bbc4e0e7e7ab7d7a769627b7a7b4edb30f66eac`；会话交接 `7616485589f0092ec1a990de1d9dce7ce00cd52f`。
 - 最新代码提交的 GitHub combined status 暂未返回检查项；当前会话环境没有仓库工作树，未执行本地 Go 命令。不得把 gofmt、`go test ./...`、`go vet ./...` 写成通过。
 
 ### 下一轮优先级
