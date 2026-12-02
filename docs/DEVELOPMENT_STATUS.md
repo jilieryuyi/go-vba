@@ -3246,3 +3246,11 @@
 - 新增测试覆盖 Hex(-1)、Hex(-32768)、Oct(-1)、Oct(-32768)、LongLong 负数、Empty/Null 和 Val 内嵌空白。
 - 代码提交：`d1321b1d3c9998606d4411ec101f9c1e7d6cba30`、`64c4bbfabcf3455255f8c019d97b85804040cfe6`、`18db6a22a5e1ab9ea27e8e8c610e20e60e42b3fc`、`00c1dc6a509e4ba77f1bb4c33bfb965d8f6a25e8`、`22cd8f5f0e757b87c207399ff511605be30db191`。
 - 验收未完成：未执行 gofmt / go test ./... / go vet ./...，combined status 未提供有效 checks；仍需 Go 1.23 CI 和 Windows Office VBA 差分。任务交付率保持 342/522（65.5%），不因未验收实现增加。
+
+
+## 2026-12-02 — P6-26 Val 基数前缀与规范差分补充
+
+- Val 的 &H / &O 前缀现在按 16/32/64 位有符号整数区间解释补码值，补齐官方示例 `Val("&HFFFF") = -1`；增加 16/32 位 Hex 与 Oct 负数回归用例。
+- 本轮根据 Microsoft Learn VBA 函数文档及 MS-VBAL 规范复核 Hex、Oct、Val 语义。实现仍未完成类型后缀（%、&、^、!、@、#、$）和完整溢出/Null 错误映射。
+- 提交：`0123006b7e13e3b8139b8eb0afd3fad26965a114`、`e81b76100ce24669b0ad89429fe8dac3659b69e6`。
+- 尚未运行 gofmt / go test / go vet，CI status 仍为空；进度不变：342/522（65.5%）。
