@@ -32,11 +32,15 @@ func resolveQualifiedConstantExpression(expression ast.Expression, references *P
 		if candidate == nil || normalizeName(candidate.Name) != normalizeName(parts[3]) {
 			continue
 		}
-		return &Symbol{
-			Name: candidate.Name, Kind: EnumMemberSymbol, Node: candidate,
-			ContainerName: declaration.Name, ModuleName: symbol.ModuleName,
-			ProjectIdentity: symbol.ProjectIdentity, DeclarationScope: symbol.DeclarationScope,
-		}, true
+		memberSymbol := findEnumMemberSymbol(symbol.DeclarationScope, declaration.Name, candidate)
+		if memberSymbol == nil {
+			memberSymbol = &Symbol{
+				Name: candidate.Name, Kind: EnumMemberSymbol, Node: candidate,
+				ContainerName: declaration.Name, ModuleName: symbol.ModuleName,
+				ProjectIdentity: symbol.ProjectIdentity, DeclarationScope: symbol.DeclarationScope,
+			}
+		}
+		return memberSymbol, true
 	}
 	return nil, false
 }
@@ -50,11 +54,7 @@ func resolveQualifiedConstantExpressionContext(expression ast.Expression, refere
 		return nil, nil, false
 	}
 	parts := memberExpressionPath(expression)
-	sourceProject, err := references.ReferencedProject(parts[0])
-	if err != nil {
-		return nil, nil, false
-	}
-	sourceReferences, err := BuildProjectReferenceResolver(sourceProject)
+	sourceReferences, err := references.ReferencedResolver(parts[0])
 	if err != nil {
 		return nil, nil, false
 	}
