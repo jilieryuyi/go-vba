@@ -1483,3 +1483,12 @@
 - 提交顺序：实现 `5e1fc715618d133bf47d0448f7d8bea5b4f29b35`；测试 `b46f6febb07e4e8a0857fd62e5962567063dfcb4`；修正测试源码中的反斜杠数量 `c9a89f8376f7de3b9e1f4b6458fd48e9da0a581d`。
 - GitHub connector 的 commit-workflow 查询未返回关联运行；当前未取得有效 Runner 执行记录，本地也未执行 Go 工具链。验收状态为 pending。
 - 下一步按 P6-20 继续：完整 token 化 Format 数值格式，随后设计 Locale Provider（由宿主注入，语言核心不自行猜测用户区域设置），再扩展货币/日期格式与 Windows Office VBA 差分用例。
+
+
+### 2026-12-02 — P6 Format 科学计数法 token 边界修正
+
+- 将科学计数法 E/e 识别改为使用引号/转义感知的 token 扫描器，避免引号内 E、反斜杠转义 E 等字面量误入指数格式路径。
+- 尾数小数点识别也改为忽略引号字面量；指数段包含转义或未知字符时明确不匹配。
+- 新增 TestFormatScientificIgnoresQuotedAndEscapedExponentMarkers，覆盖引号内 E、转义 E、引号内点号和带字面点号的科学计数法。
+- 提交：实现 d1e8f03d0caea6058529c447d38cc83a451e25b6；测试 0c3a3c00f9a451a68a9642d8125b752aad8e917f。
+- 尚无可验证的 CI Runner 结果；不宣称测试通过。下一步继续完整 Format tokenizer 和 Locale Provider 注入设计。
