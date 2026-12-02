@@ -316,7 +316,7 @@ func TestErrStateDoesNotWrapOutOfRangeHostMetadata(t *testing.T) {
 }
 
 
-const vbObjectErrorTestNumber int64 = 10001
+const vbObjectErrorTestNumber int64 = runtime.VBObjectError + 1
 
 func TestErrRaiseUsesCatalogDescriptionWhenOmitted(t *testing.T) {
 	for _, tc := range []struct {
