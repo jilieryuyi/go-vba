@@ -1009,6 +1009,19 @@ func builtinVal(arguments []runtime.Variant) (runtime.Variant, error) {
 	return runtime.Double(value), nil
 }
 
+func signedVBARadixValue(value uint64) float64 {
+	switch {
+	case value >= 1<<63:
+		return float64(int64(value))
+	case value >= 1<<31 && value <= 1<<32-1:
+		return float64(int32(value))
+	case value >= 1<<15 && value <= 1<<16-1:
+		return float64(int16(value))
+	default:
+		return float64(value)
+	}
+}
+
 func parseVBANumericPrefix(input string) (float64, error) {
 	input = strings.TrimLeftFunc(input, unicode.IsSpace)
 	if input == "" {
@@ -1037,7 +1050,7 @@ func parseVBANumericPrefix(input string) (float64, error) {
 			if i == 2 { return 0, nil }
 			n, err := strconv.ParseUint(input[2:i], base, 64)
 			if err != nil { return 0, runtime.ErrOverflow }
-			return sign * float64(n), nil
+			return sign * signedVBARadixValue(n), nil
 		}
 	}
 	i, digits := 0, 0
