@@ -2120,3 +2120,58 @@ func TestInvokeReferencedPublicProcedureRestoresFramesAfterRuntimeError(t *testi
 		t.Fatal("procedure environment was not restored after failed cross-project call")
 	}
 }
+
+func TestSourceLevelCrossProjectByRefRestoresFramesAfterRuntimeError(t *testing.T) {
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("MutateThenRaise", ast.SubProcedure, []*ast.Parameter{{
+			Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+		}}, nil, "value = value + 4\nCalls = Calls + 1\nErr.Raise 5"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Run", ast.SubProcedure, nil, nil, "value = 10\nCall Lib.Api.MutateThenRaise(value)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err == nil {
+		t.Fatal("expected source-level cross-project runtime error")
+	}
+	value, err := caller.modules["client"].variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 14 {
+		t.Fatalf("caller value after callee error = %d, want 14", got)
+	}
+	calls, err := target.modules["api"].variables.Get("Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 1 {
+		t.Fatalf("callee Calls = %d, want 1", got)
+	}
+	if caller.callDepth != 0 || target.callDepth != 0 ||
+		len(caller.callStack) != 0 || len(target.callStack) != 0 ||
+		caller.executeDepth != 0 || target.executeDepth != 0 {
+		t.Fatalf("source-level frame leaked: caller=%d/%d/%d target=%d/%d/%d",
+			caller.callDepth, len(caller.callStack), caller.executeDepth,
+			target.callDepth, len(target.callStack), target.executeDepth)
+	}
+	if caller.currentModule != nil || target.currentModule != nil {
+		t.Fatalf("source-level current module leaked: caller=%v target=%v", caller.currentModule, target.currentModule)
+	}
+	if caller.Variables != caller.rootVariables || target.Variables != target.rootVariables {
+		t.Fatal("source-level procedure environment was not restored")
+	}
+}
+
