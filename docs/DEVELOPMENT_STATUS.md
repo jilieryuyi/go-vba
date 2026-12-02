@@ -2690,3 +2690,14 @@
 - 新增直接诊断测试、限定枚举循环测试和 Project Semantic 集成测试。
 - 最终实现提交：`91e9dc1f432f0b40cf9b4b3ae42460b3910b928f`；Go 1.23 CI Run `46792709471`：格式检查、`go test ./...`、`go vet ./...` 全部通过。
 - 边界：这是对当前常量求值子集的静态校验，不代表完整 VBA Enum 编译器语义或 Office 差分验收。
+
+
+## 2026-12-02 — 跨 Project Const / Enum 默认值求值作用域
+
+- `semantic.Symbol` 新增 `DeclarationScope`，模块级声明符号同时保留来源 `ProjectIdentity`。Public 符号通过 ProjectExportView 导入消费项目时，仍携带原模块作用域。
+- `EvaluateConstantExpression` 与 Optional 默认值 Const 依赖闭包验证，在遇到带 `DeclarationScope` 的导入符号时切回来源模块作用域。由此 Public Const 可以合法依赖同模块 Private Const；Private 依赖仅供来源模块内部求值，不会被导出或在消费项目直接解析。
+- Enum.Member 也沿用相同规则：显式成员值在来源模块作用域求值，隐式 ordinal 查找及循环访问集使用稳定的来源 EnumMember Symbol。
+- 新增 `project_constant_defaults_test.go`：跨 Project Public Const → Private Const、Public Enum.Member → Private Const 的 Optional 默认值正向用例；消费项目直接引用 Private Const 的负向用例；`Option Private Module` 隐藏 Public Const 与 Public Enum 的负向用例。
+- 最终代码提交：`fc79636cebcba51457bb19aeef7d384a5944974b`；Go 1.23 CI Run **46793904371** 的 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 本轮任务新增 6 项，完成 6 项；开发计划统计 **319/488（65.4%）**。该比例仅表示 DEVELOPMENT_PLAN 显式复选框交付率，不代表 Microsoft Office VBA/Office 兼容率。
+- 尚未覆盖：`ProjectAlias.ModuleName.PublicConst` 与模块限定 Enum.Member 的 Optional 默认表达式求值、多引用同名冲突的编译期求值路径、Windows Office VBA 差分验证。
