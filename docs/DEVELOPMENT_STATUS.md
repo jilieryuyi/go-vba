@@ -1,6 +1,6 @@
 # GoVBA 开发状态
 
-> 本文件是项目当前进度的唯一事实来源。每次开发会话开始时先读取本文件；每次会话结束时更新本文件。开发执行与进度统计规则见 `DEVELOPMENT_RULES.md`。最后更新：2026-12-02。
+> 本文件是项目当前进度的唯一事实来源。每次开发会话开始时先读取本文件；每次会话结束时更新本文件。开发执行与进度统计规则见 `DEVELOPMENT_RULES.md`。最后更新：2026-12-03。
 
 ## 1. 总体状态
 
@@ -3501,3 +3501,13 @@
 - 新增回归测试：仅提供 `vbDirectoryAttr` 的条目，在 `Dir(..., vbDirectory)` 中可见，在未请求目录属性时不可见。
 - 实现提交：`00369f3a7cc25a2719fc329def55a97683f15660`；测试提交：`ec042c7840d0809c0b239df558c7c5c405500d36`。
 - 验收状态：待 CI 有效执行；最新 Actions Run `46989840156` 仍处于 queued，前一 run `46989833450` failure 但未提供 job steps/logs，不能据此判断 Go 测试结果。
+
+
+### P6 — Dir Provider 路径解析能力（2026-12-03）
+
+- 新增可选 `FileSystemDirPathResolver`，允许文件系统 Provider 将 VBA `Dir(pathname)` 拆分为其自身命名空间中的目录和文件名匹配模式。
+- Provider 可以保留 Windows 盘符、UNC、虚拟盘符或 Office 存储路径语义；解释器不再强制把所有路径转换成宿主 OS 路径。
+- 未实现该能力的旧 Provider 继续使用原有的通用斜杠路径拆分逻辑，保持接口兼容。
+- 新增测试覆盖原始 Windows 路径透传、Provider 自定义目录解析，以及解析失败时清空旧 Dir 枚举游标。
+- 实现提交：`3ffb89a545eb139ad247e09ea9557a2bcfd2e000`；测试提交：`80f2eb98c192ab485af2a0b7bb53d8708eab91bd`（随后修正测试路径字面量）。
+- 验证边界：GitHub Actions Job 仍返回空 steps / 无日志；本轮尚无可用 Runner 验收，不声明 gofmt、`go test ./...` 或 `go vet ./...` 通过。
