@@ -56,11 +56,11 @@ func TestAnalyzeProjectSemanticsValidatesOptionalDefaultsAgainstConstants(t *tes
 		&ast.ConstantDeclaration{Name: "DefaultSize", Value: &ast.LiteralExpression{}},
 		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "MutableValue"}}},
 		&ast.ProcedureDeclaration{Name: "Good", Parameters: []*ast.Parameter{{
-			Name: "value", Optional: true, Default: &ast.IdentifierExpression{Name: "DefaultSize"},
+			Name: "value", Optional: true, Default: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "DefaultSize"},
 			NodeBase: ast.NodeBase{Span: span},
 		}}},
 		&ast.ProcedureDeclaration{Name: "Bad", Parameters: []*ast.Parameter{{
-			Name: "value", Optional: true, Default: &ast.IdentifierExpression{Name: "MutableValue"},
+			Name: "value", Optional: true, Default: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "MutableValue"},
 			NodeBase: ast.NodeBase{Span: span},
 		}}},
 	}}
