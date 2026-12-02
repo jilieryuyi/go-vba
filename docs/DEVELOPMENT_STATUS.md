@@ -2851,3 +2851,12 @@
 - 测试提交：`741e6e982b34978cdd7ca15415ee3505cbdcc730`。
 - 验证状态：提交已推送 main；当前 combined status 未返回检查项，且本轮没有可读取的 Actions run 结果。不得标记 gofmt、`go test ./...` 或 `go vet ./...` 通过。
 - 计划统计不变：P4-30 / P4-31 尚待 CI 验收；本测试是 P4-31 循环路径的补充回归，不提前勾选任务。
+
+
+## 2026-12-02 增量验收 — P4-32 公开过程宿主参数绑定
+
+- `InvokePublicProcedure` 的 Go 宿主桥接参数现在支持 `ProjectProcedureArgument.Name` 命名绑定、大小写不敏感匹配、Optional 默认值与 Missing Variant。
+- 参数形状在引用读取/默认值求值之前完成校验；未知名称、重复绑定、位置参数跟随命名参数、必需参数缺失及非法 Missing 均拒绝。
+- CI 修复记录：早期实现漏加 `strings` 导入并留下未使用循环索引，已修正；此前 P4-31 多 Alias 测试路径没有在第二层项目中声明相应 Alias，已改为 Consumer → Library → Consumer → Library 的真实引用环。
+- **验收：** Go 1.23 Actions run `46833911503`（提交 `02e4a899a3b56d2d080c07a8c58c5f7538417549`）通过 gofmt、`go test ./...`、`go vet ./...`。
+- **边界：** 本轮新增能力仅扩展 Go 宿主调用桥接 API；尚未宣称源代码层 Named Arguments 与该 API 完全等价。ParamArray 传递、跨 Project ByRef 复杂左值及异常退出写回继续独立验证。
