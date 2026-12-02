@@ -129,7 +129,7 @@ func TestAnalyzeProjectSemanticsHonorsOptionPrivateForImportedConstants(t *testi
 	}
 	if _, err := library.AddModule(&ast.Module{
 		Name: "PrivateAPI", Kind: ast.StandardModule,
-		Options: []*ast.OptionStatement{{Name: "Private", Value: "Module"}},
+		Options: []*ast.OptionStatement{{Name: "Private", Value: &ast.IdentifierExpression{Name: "Module"}}},
 		Declarations: []ast.Declaration{
 			&ast.ConstantDeclaration{Name: "ExportedValue", Access: ast.PublicAccess, Value: integerConstant("42")},
 			&ast.EnumDeclaration{Name: "PublicMode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Fast"}}},
