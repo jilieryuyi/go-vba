@@ -360,8 +360,16 @@ func TestErrClearResetsLastDllErrorAndAllMetadata(t *testing.T) {
 
 func TestErrRaiseVBObjectErrorExpressionEndToEnd(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("number", runtime.LongLong(0)); err != nil {
-		t.Fatal(err)
+	for name, initial := range map[string]runtime.Variant{
+		"number": runtime.Long(0),
+		"source": runtime.String(""),
+		"description": runtime.String(""),
+		"helpFile": runtime.String(""),
+		"helpContext": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
 	}
 	value, err := ctx.Evaluate(parseExpressionForContext("vbObjectError + 17"))
 	if err != nil {
@@ -371,24 +379,42 @@ func TestErrRaiseVBObjectErrorExpressionEndToEnd(t *testing.T) {
 		t.Fatalf("vbObjectError + 17 = %d, want %d", got, runtime.VBObjectError+17)
 	}
 
-	program := parseStatementsForContext("On Error GoTo Handler\\nErr.Raise vbObjectError + 17\\nGoTo Done\\nHandler:\\nnumber = Err.Number\\nResume Next\\nDone:")
+	program := parseStatementsForContext("On Error GoTo Handler\nErr.Raise vbObjectError + 17, \"custom.source\", \"custom description\", \"custom-help.chm\", 23\nGoTo Done\nHandler:\nnumber = Err.Number\nsource = Err.Source\ndescription = Err.Description\nhelpFile = Err.HelpFile\nhelpContext = Err.HelpContext\nResume Next\nDone:")
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("execute Err.Raise vbObjectError + 17: %v", err)
 	}
-	got, err := ctx.Variables.Get("number")
-	if err != nil {
-		t.Fatal(err)
+	for name, want := range map[string]string{
+		"number": "-2147221487",
+		"source": "custom.source",
+		"description": "custom description",
+		"helpFile": "custom-help.chm",
+		"helpContext": "23",
+	} {
+		got, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "source" || name == "description" || name == "helpFile" {
+			textValue, textErr := runtime.CStr(got)
+			if textErr != nil {
+				t.Fatal(textErr)
+			}
+			actual, _ := textValue.Text()
+			if actual != want {
+				t.Errorf("%s = %q, want %q", name, actual, want)
+			}
+			continue
+		}
+		actual, intErr := got.Int64()
+		if intErr != nil {
+			t.Fatal(intErr)
+		}
+		if fmt.Sprint(actual) != want {
+			t.Errorf("%s = %d, want %s", name, actual, want)
+		}
 	}
-	gotNumber, err := got.Int64()
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := runtime.VBObjectError + 17
-	if gotNumber != want {
-		t.Fatalf("Err.Number = %d, want %d", gotNumber, want)
-	}
-	stateNumber := ctx.errState.number
-	if int64(stateNumber) != want {
-		t.Fatalf("stored Err.Number = %d, want %d", stateNumber, want)
+	wantNumber := runtime.VBObjectError + 17
+	if int64(ctx.errState.number) != wantNumber {
+		t.Fatalf("stored Err.Number = %d, want %d", ctx.errState.number, wantNumber)
 	}
 }
