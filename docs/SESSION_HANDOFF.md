@@ -1426,3 +1426,12 @@
 - `m`/`mm` 根据相邻小时/秒上下文区分月份和分钟。英文星期/月名称目前是固定实现，尚未由宿主区域设置驱动；不应视为完整 VBA Format 兼容。
 - 日期格式测试新增在 internal/interpreter/builtin_format_test.go。关键提交：日期格式器 38c307be0449586f1ae1fa76f89e39dc807bb90e；修正 92218dfac9868b01f82b68919c28218ce064e4c8；路由 6b992fa1e4311e4e2b3bd9e45a33ba72008a289c；测试 a46ef01cd1cccdf799ab3add93335d9b45c99750。
 - 继续前先检查 Format 实现的 gofmt 和边界情况；Actions Runner 当前仍需要确认是否实际接管。
+
+
+### Format 日期格式边界修正与当前验收状态（2026-12-02）
+
+- `m/mm` 的月份/分钟判定已修正：小时字段之后或紧邻秒字段之前按分钟；日期字段之后按月份。重点回归格式为 `yyyy-mm-dd hh:mm:ss`、`h:mm AM/PM`、`mm:ss`。
+- Date Variant 无格式参数或空格式时使用固定 `yyyy-MM-dd HH:mm:ss` 表示，避免依赖当前尚不支持 Date 的通用 String 转换。
+- 日期格式器、数值格式器及测试已整理为标准 Go 格式布局；由于 Actions Runner 不接管，尚未由 gofmt 命令实测。
+- 最新相关提交：5e7dc49df91d2db19cfb657eb8a9947de30c7ff3、9c1031eb15b0a5a42d878e0ed7ac7aaf5d4973a0、d075e809587d36690be4356ce62972674ee8919e、5d44773c3ebb9d9e46e5bda128ad11420d89c917、6409455ddf036897f8e37a0d60fc97d0445d481f、1aea6a5ee1e05e167ec425ddbbf3e2fb1f81d8c8。
+- Actions run 46853895841 job 143365334176 已结束但 runner_id=0、steps=[]；没有测试结果。最新 main HEAD 在追加本交接文档后继续更新。
