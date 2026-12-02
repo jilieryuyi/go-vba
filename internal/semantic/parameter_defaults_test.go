@@ -33,7 +33,7 @@ func TestDiagnoseOptionalParameterDefaults(t *testing.T) {
 		{"constant reference", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "DefaultSize"}, false},
 		{"intrinsic constant", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "vbCr"}, false},
 		{"qualified enum constant", &ast.MemberExpression{NodeBase: ast.NodeBase{Span: span}, Receiver: &ast.IdentifierExpression{Name: "Mode"}, Name: "Fast"}, false},
-		{"constant arithmetic", &ast.BinaryExpression{NodeBase: ast.NodeBase{Span: span}, Left: literal, Right: &ast.IdentifierExpression{Name: "DefaultSize"}}, false},
+		{"constant arithmetic", &ast.BinaryExpression{NodeBase: ast.NodeBase{Span: span}, Left: literal, Operator: token.Token{Kind: token.Plus, Lexeme: "+"}, Right: &ast.IdentifierExpression{Name: "DefaultSize"}}, false},
 		{"variable reference", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "MutableValue"}, true},
 		{"constant with mutable dependency", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "BadConstant"}, true},
 		{"cyclic constants", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "CycleA"}, true},
