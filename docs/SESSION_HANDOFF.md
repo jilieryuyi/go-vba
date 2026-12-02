@@ -619,3 +619,12 @@
 - 当前计划复选框统计：**292/450（64.9%）**；仅为开发计划交付率，不是 Office VBA 兼容率。
 - 下一轮：补齐 Static-local map 的失败绑定前后快照；然后进入跨项目 Optional/Missing/Empty/Null/ParamArray 参数组合，优先按完整调用链测试位置参数、命名参数、缺省值与 ByRef 写回的相互作用。
 - Windows Microsoft Office VBA 差分验证尚未执行。
+
+
+## 2026-12-02 — 深层 ByRef 失败绑定 Static-local 快照（最新交接）
+
+- 扩展 `TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack`：在越界、未分配数组元素、Long→String ByRef 类型不匹配三类失败调用前，对目标模块 `staticLocals` map 做完整快照；失败后比较 map 长度和所有已有 Environment 指针，确认没有新增或替换持久化局部环境。
+- 代码提交：`fc1627b753ec5fb9d48f88f41f25e9fdf5ac251b`；Go 1.23 CI Run `46774953003`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 文档提交：见本轮 `DEVELOPMENT_PLAN.md`、`DEVELOPMENT_STATUS.md` 更新。
+- 当前计划统计：293/451（65.0%），仅为任务登记交付率，不是 VBA/Office 兼容率。
+- 下一轮按完整参数链推进跨项目 Optional/Missing/Empty/Null/ParamArray：优先补 Optional 默认值与 `IsMissing` 的区分，再验证显式 Empty/Null 不被折叠为 Missing、ParamArray 0/1/N 参数和错误绑定不进入目标过程。Go 回归不能替代 Windows Office VBA 差分测试。
