@@ -2174,3 +2174,70 @@ func TestSourceLevelCrossProjectByRefRestoresFramesAfterRuntimeError(t *testing.
 		t.Fatal("source-level procedure environment was not restored")
 	}
 }
+
+func TestSourceLevelAtoBtoAByRefCallbackRestoresFramesAfterRuntimeError(t *testing.T) {
+	projectA := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	projectB := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+
+	if err := projectA.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Leaf", ast.SubProcedure, []*ast.Parameter{{
+			Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+		}}, nil, "value = value + 5\nErr.Raise 5"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectA.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Run", ast.SubProcedure, nil, nil, "value = 10\nCall Lib.Api.Middle(value)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectB.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Middle", ast.SubProcedure, []*ast.Parameter{{
+			Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+		}}, nil, "Calls = Calls + 1\nCall Root.Api.Leaf(value)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectA.RegisterProjectReference("Lib", projectB); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectB.RegisterProjectReference("Root", projectA); err != nil {
+		t.Fatal(err)
+	}
+
+	err := projectA.ExecuteModule("Client", parseStatementsForContext("Run()"))
+	if err == nil {
+		t.Fatal("expected callback runtime error to propagate to project A")
+	}
+	value, getErr := projectA.modules["client"].variables.Get("value")
+	if getErr != nil {
+		t.Fatal(getErr)
+	}
+	if got, _ := value.Int64(); got != 15 {
+		t.Fatalf("caller value after A -> B -> A callback error = %d, want 15", got)
+	}
+	calls, getErr := projectB.modules["api"].variables.Get("Calls")
+	if getErr != nil {
+		t.Fatal(getErr)
+	}
+	if got, _ := calls.Int64(); got != 1 {
+		t.Fatalf("project B Calls = %d, want 1", got)
+	}
+	if projectA.callDepth != 0 || projectB.callDepth != 0 ||
+		len(projectA.callStack) != 0 || len(projectB.callStack) != 0 ||
+		projectA.executeDepth != 0 || projectB.executeDepth != 0 ||
+		projectA.projectExecution.depth() != 0 {
+		t.Fatalf("A -> B -> A callback leaked frames: A=%d/%d/%d B=%d/%d/%d coordinator=%d",
+			projectA.callDepth, len(projectA.callStack), projectA.executeDepth,
+			projectB.callDepth, len(projectB.callStack), projectB.executeDepth,
+			projectA.projectExecution.depth())
+	}
+	if projectA.currentModule != nil || projectB.currentModule != nil {
+		t.Fatalf("current module leaked: A=%v B=%v", projectA.currentModule, projectB.currentModule)
+	}
+	if projectA.Variables != projectA.rootVariables || projectB.Variables != projectB.rootVariables {
+		t.Fatal("root variable environment was not restored after callback error")
+	}
+}
