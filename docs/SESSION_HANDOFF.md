@@ -1740,3 +1740,14 @@
 - CI：Run 46887141489 已结束为 failure，但 Job 的 runner_id=0、无执行 steps，日志下载也返回 BlobNotFound；因此没有可用证据表明失败发生在 gofmt / go test / go vet 阶段。不得把它当作代码测试通过，也不能据此断言代码测试失败。需要在有效 Runner 上重跑。
 - 本轮不增加完成数，累计登记进度保持 342/522（65.5%）。
 - 下一步：先取得有效 CI 执行结果；随后继续 Val 的 radix/sign Office 差分，不对未有规范证据的符号组合擅自定行为；再扩展 P4-05 的错误编号覆盖矩阵。
+
+## 2026-12-02 — P4-05 Err.Raise 可选参数状态继承
+
+- 对照 MS-VBAL 6.1.3.2.1.2 Raise 规范，发现现有 Err.Raise 每次都把未传入的 Source、Description、HelpFile、HelpContext 重置为空/零，与 VBA 的 Err 状态继承规则不符。
+- 现在只把 MissingKind 视为未提供参数；未提供参数继承当前 Err 状态。Empty 是显式传入值，会经过正常 Let-coercion 并覆盖旧值。新 Description 仅在未提供且当前 Err.Description 仍为空时，才回退到已知 VBA 错误目录或应用定义错误文本。
+- 新增两组直接运行时回归：遗漏参数继承旧元数据；显式 Empty/0 清除旧元数据。现有 Err.Raise 默认错误描述、vbObjectError、溢出不修改状态等测试保留。
+- 实现提交：0e1959bfbe5a59cd685607ad261c25bd2e16ef9e；测试提交：00493e8ddfcafd06cf158babd8c525c6ffde1708。
+- 规范依据：MS-VBAL Raise 说明未指定参数时，Err 对象中尚未清除的属性值用于新错误；Microsoft Learn Err object 说明 Clear 与 Resume Next/Exit 相关状态清理行为。
+- CI Run 46887773061 最初也因 Runner 不可用而失败；已请求 GitHub 重跑失败 Job，目前重新进入 queued，需后续确认是否实际分配 Runner 并执行测试。
+- 本轮不增加完成数，进度仍按 342/522（65.5%）记录，等待有效 CI 验收。
+- 下一步：继续 Err.Raise Number 范围、vbObjectError 自定义错误及 Error(number) 规则矩阵；再补充 Err 状态在 Resume/Resume Next/Exit Sub/Function 的清理生命周期端到端测试。
