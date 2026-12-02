@@ -123,10 +123,14 @@ func TestProcedureParameterListDiagnostics(t *testing.T) {
 			for _, diagnostic := range diags {
 				if diagnostic.Code == tc.code {
 					found = true
-					if !diagnostic.Span.IsValid() { t.Fatalf("diagnostic has invalid source span: %+v", diagnostic) }
+					if !diagnostic.Span.IsValid() {
+						t.Fatalf("diagnostic has invalid source span: %+v", diagnostic)
+					}
 				}
 			}
-			if !found { t.Fatalf("missing diagnostic %s; got %+v", tc.code, diags) }
+			if !found {
+				t.Fatalf("missing diagnostic %s; got %+v", tc.code, diags)
+			}
 		})
 	}
 }
