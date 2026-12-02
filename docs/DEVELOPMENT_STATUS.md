@@ -2657,3 +2657,15 @@
 
 
 - P4-18 Const 依赖闭包子项已通过 Run `46787635478` 验收并勾选；后续常量值求值、形参类型转换与溢出仍未完成。
+
+
+## 2026-12-02 — VBA 常量表达式求值器基础版
+
+- 新增 `internal/semantic/constant_eval.go`：`ConstantValue` / `ConstantValueKind` 和 `EvaluateConstantExpression`，提供独立、无副作用的常量表达式求值入口。
+- 当前覆盖整数与十六进制、浮点、字符串字面量；模块 Const 递归引用；枚举显式值与隐式 ordinal；True/False、Empty/Null、部分 vb* 常量。
+- 运算覆盖一元正负/Not，整数加减乘、整数除法、Mod、浮点除法、幂、数值/字符串比较、& 拼接及基础 Boolean/Integer And/Or/Xor。
+- 错误边界：循环依赖与不支持表达式返回 ErrNotConstantExpression；整数溢出与除零分别返回专用错误。乘法检查先排除零乘数，避免检测逻辑本身触发除零。
+- 新增 `constant_eval_test.go`：通过真实 Lexer/Parser 构造表达式，覆盖运算优先级、常量引用、枚举序号、内置常量、Boolean、字符串拼接、溢出、除零、函数调用拒绝和循环引用。
+- 修复点：Parser 将 True/False/Empty/Null/Nothing 解析为 Keyword literal；求值器已按 Keyword token 处理。限定枚举成员通过枚举 AST 成员列表解析，避免与同名内置函数符号冲突。
+- 最新实现/测试代码提交：`777b78d32414255bcc7b52a63cde37d43676cd7f`；Go 1.23 CI Run `46790462562` Check formatting、`go test ./...`、`go vet ./...` 全部 success。
+- **明确限制：** 这是 int64/float64 为主的受限值模型，不是完整 VBA Variant/Decimal/Currency/Date 运算；尚未接入 Optional 默认值的最终形参类型转换和范围校验。不得将该子集描述为完整常量折叠或 Office 兼容完成。
