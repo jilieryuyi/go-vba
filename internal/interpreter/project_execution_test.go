@@ -1940,3 +1940,60 @@ func TestSourceLevelCrossProjectByRefThreeLevelUDTArrayElementWriteBack(t *testi
 		}
 	}
 }
+
+
+func TestInvokePublicProcedureBindsNamedAndOmittedOptionalArguments(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Compose", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "prefix", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "suffix", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("7"), Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "flag", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "Compose = prefix * 100 + suffix"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := target.InvokePublicProcedure("Api", "Compose", []ProjectProcedureArgument{
+		{Name: "suffix", Value: runtime.Long(9)},
+		{Name: "prefix", Value: runtime.Long(2)},
+	})
+	if err != nil {
+		t.Fatalf("invoke with reordered named arguments and omitted Optional Variant: %v", err)
+	}
+	if got, _ := result.Int64(); got != 209 {
+		t.Fatalf("named invocation result = %d, want 209", got)
+	}
+
+	result, err = target.InvokePublicProcedure("Api", "Compose", []ProjectProcedureArgument{
+		{Name: "prefix", Value: runtime.Long(3)},
+	})
+	if err != nil {
+		t.Fatalf("invoke with omitted typed Optional default: %v", err)
+	}
+	if got, _ := result.Int64(); got != 307 {
+		t.Fatalf("defaulted invocation result = %d, want 307", got)
+	}
+}
+
+func TestInvokePublicProcedureRejectsInvalidNamedShapeBeforeBinding(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Touch", ast.SubProcedure, []*ast.Parameter{
+			{Name: "first", Passing: ast.ByVal},
+			{Name: "second", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("1")},
+		}, nil, ""),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, supplied := range [][]ProjectProcedureArgument{
+		{{Name: "unknown", Value: runtime.Long(1)}},
+		{{Name: "first", Value: runtime.Long(1)}, {Name: "first", Value: runtime.Long(2)}},
+		{{Name: "second", Value: runtime.Long(2)}, {Value: runtime.Long(1)}},
+		{{Name: "first", Value: runtime.Long(1)}, {Name: "unknown", Value: runtime.Long(2)}},
+	} {
+		if _, err := target.InvokePublicProcedure("Api", "Touch", supplied); !errors.Is(err, ErrUnsupportedArgument) {
+			t.Errorf("invalid argument shape error = %v, want ErrUnsupportedArgument", err)
+		}
+	}
+}
