@@ -2824,3 +2824,13 @@
 - 代码提交：`3251961b0f8f368b58ce8ab56e92284ae2ca1e2c`、`97668d1fc877a7723569a79087735fefb589f101`。
 - **验证状态：** 已提交到 main；尚未取得这两个提交对应的 Go 1.23 CI 结果。未在本地工作树运行 Go 命令，不提前宣称测试通过。
 - **计划进度：** 341/525（65.0%）；P4-30 的 3 项验收点暂不计入已完成数。该比例只代表当前计划复选框交付率，不代表 VBA/Office 兼容率。
+
+
+## 2026-12-02 — P4-30 补齐 Project Reference 顺序优先级矩阵（CI 待验收）
+
+- 新增 `TestProjectReferenceResolverUsesFirstUniqueMatchInDeclaredOrder`：首个项目存在唯一匹配、后续项目存在两个同名导出时，必须返回首个项目的符号。
+- 新增 `TestProjectReferenceResolverFallsThroughWhenEarlierProjectHasNoMatch`：首个项目无匹配时，必须继续查找后续项目并返回其唯一符号。
+- 与先前两项测试共同覆盖：先匹配且唯一、先匹配但歧义、前序无匹配后续唯一三种关键路径。
+- 最新测试提交：`4d37de951846690a55e3c06c241e8f5692e96f52`；此前测试提交：`3251961b0f8f368b58ce8ab56e92284ae2ca1e2c`、`97668d1fc877a7723569a79087735fefb589f101`。
+- **验证状态：** 当前仍未取得本批 Go 1.23 workflow 结果；新增测试尚未计为通过。
+- **计划进度：** 341/527（64.7%），P4-30 五项均待 CI 验收；该比例不是 VBA 兼容率。
