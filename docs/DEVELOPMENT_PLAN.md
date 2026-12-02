@@ -1122,3 +1122,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 在执行任何实参表达式前，完成参数名、重复绑定、位置/命名混用、Missing 占位符和必需参数结构校验。
 - [x] 回归验证结构绑定失败不会执行前序实参中的函数调用或其他副作用。
 - [x] Go 1.23 CI 的 gofmt、go test ./...、go vet ./... 全部通过（run `46796816054`）。
+
+
+### P4-24 — 标准模块 Named + ByRef + Optional 集成回归
+- [x] 标准模块过程覆盖 ByRef 必需参数 + 尾随 Optional 默认值，验证命名实参不同排列与调用方存储写回。
+- [x] 覆盖 ByRef 与 Optional Variant 的 Missing / Empty / Null 区分，并验证每次调用的 ByRef 写回。
+- [x] Go 1.23 CI run 46798100484：gofmt、go test ./...、go vet ./... 全部通过。
+- **边界：** 通过 Go 单测不代表 Windows Office VBA 差分验收完成；ParamArray 0/1/N 和多层转发另列任务。
