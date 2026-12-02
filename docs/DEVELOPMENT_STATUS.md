@@ -2792,3 +2792,15 @@
 - 撤下后的 Go 1.23 workflow run 46802151467 全部通过。
 - 计划进度：334/500（66.8%），为已验收计划项比例，不是 VBA 兼容率。
 - 后续先构造不经过模块切换的最小 ByRef 调用用例，核对 caller storage cell 指针和值，再叠加 Err.Raise 与错误处理状态。
+
+
+## 2026-12-02 — P4-29 跨 Project Const / Enum 传递依赖闭包（CI 待验收）
+
+- 扩展 Optional 默认值的常量符号验证与求值：解析到被引用项目的 Public Const / Enum 成员后，继续切换到该声明所属项目的 ProjectReferenceResolver，而不是错误地沿用最初消费项目的 alias 表。
+- 支持依赖项目中的 Public Const 直接依赖其自身引用项目的限定 Public Const；支持跨项目 Enum 显式成员值及其后续隐式 ordinal。
+- 递归求值时保留同一访问集，避免在一元/二元表达式和 Const 别名展开时丢失当前依赖链上下文。
+- 新增 TestOptionalDefaultsResolveTransitiveProjectConstantDependencies，构造 Consumer → Middle → Base 三项目链，覆盖 Public Const、显式 Enum 值和隐式 Enum ordinal 的诊断及求值。
+- 代码提交：e685acdd3ce219a48c5baa54f0f525a8036b549e、3dee48c10f492546b25af0baf3697d79c6457505、dd0842c08cbaef2e9c07e8d9913d9ac7ea8bc6ef、74c1da387b11a4d74ae4ad117f91bf9cfe7df311；测试提交：eb94170918740d1dc36f6e29ad678c2f47403ba5；格式整理：70c253d9ea74cb59d50c8bf56a4d7094d7ca93f4、b05208255f054246f8c76913b6f9b2062e6663d9、7422e2b06ed7609d45d66b42e00d9204614eb753。
+- 验证状态：尚未取得本轮 Go 1.23 CI 的 gofmt、go test ./...、go vet ./... 结果；本项不计入已验收进度。Go 代码尚未在本地工作树执行测试。
+- 兼容性边界：当前测试只覆盖单向 Consumer → Middle → Base 传递链；跨 Project Const/Enum 循环、多个引用 alias 歧义及 Office VBA 实机差分仍未完成。
+- 计划进度：仍登记为 334/500（66.8%），本轮验收未完成前不增加已完成项。
