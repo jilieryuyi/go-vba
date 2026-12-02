@@ -1454,3 +1454,14 @@
 - Regression tests cover quoted semicolons, escaped semicolons, digits inside literal text, doubled quotes and escaped date separators.
 - Commits: 6e8d0195174af125c382058be017e686cca5eefd, 2f7f44e43ec684b4b552ec60233d2f31f075701a, 0f3c15213049563860959ee76bc8634b502e3168, 7434e638f2ed8672c0aa8d8d17c931e2844e9c6e, ef19bfc41e332da8cd5c4b168ff0b9d33a4419c5, 68a037680305c47ca361c4be059df05dbf4d55ae.
 - Still bounded: no malformed-format diagnostics, conditional/color sections, locale-aware separators, scientific notation or full VBA grammar. Tests have not been executed locally in this environment; inspect latest Actions runner before claiming verification.
+
+
+### Format 条件段与颜色指令（2026-12-02）
+
+- selectNumericFormatSection 根据数值和 section 前缀条件选择格式；支持 >=、<=、<>、>、<、= 六种比较运算符，以及未命中条件时的无条件 fallback。
+- 识别八种命名颜色与 [Color 1..56]，在 Format 文本结果中剥离颜色/条件控制指令；颜色仅是格式元数据，不会渲染到纯文本。
+- 条件指令前允许颜色指令，已覆盖 [Red][>=100]0.0。
+- 新增测试：条件匹配、fallback、颜色指令、四段格式及颜色前置条件。
+- 提交链：3fa780e47b1dd9d18110f9a84be5776d708550c7 → c77903977783a6e22f4c3646f2aafc220cad411c → 1c7becf7ba9c69b5cd8ccdee59d9c31e1642198f → d0868f8f8a68f4b82d2a26c30cfb84e6c685f262。
+- CI Run 46855880054 对应最新代码，创建时为 queued；需要后续检查是否由 Runner 接管并实际执行 gofmt、go test ./...、go vet ./...。未取得成功结果前不宣称测试通过。
+- 下一步：修复/验证 Format 条件与颜色 directive 的词法边界，推进科学计数法与货币/百分比占位符；随后设计宿主注入的 Locale Provider。
