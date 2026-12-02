@@ -310,7 +310,6 @@ func TestOptionalDefaultsResolveTransitiveProjectConstantDependencies(t *testing
 	}
 }
 
-
 func TestOptionalDefaultsRejectTransitiveProjectConstantCycle(t *testing.T) {
 	projectA, err := project.New("ProjectA")
 	if err != nil {
