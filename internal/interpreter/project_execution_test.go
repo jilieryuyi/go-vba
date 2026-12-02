@@ -2415,7 +2415,7 @@ func TestSourceLevelCrossProjectByRefArrayWritesSurviveRuntimeError(t *testing.T
 func TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates(t *testing.T) {
 	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
-		procedure("Fail", ast.SubProcedure, nil, nil, "Err.Raise 5, \"CrossProjectTest\", \"target failure\""),
+		procedure("Fail", ast.SubProcedure, nil, nil, "Err.Raise 5, \"CrossProjectTest\", \"target failure\", \"office-help.chm\", 88"),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -2428,10 +2428,13 @@ func TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates(t *testing.T) 
 		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 			{Name: "ErrorNumber", Type: &ast.TypeReference{Name: "Long"}},
 			{Name: "ErrorDescription", Type: &ast.TypeReference{Name: "String"}},
+			{Name: "ErrorSource", Type: &ast.TypeReference{Name: "String"}},
+			{Name: "ErrorHelpFile", Type: &ast.TypeReference{Name: "String"}},
+			{Name: "ErrorHelpContext", Type: &ast.TypeReference{Name: "Long"}},
 			{Name: "ClearedNumber", Type: &ast.TypeReference{Name: "Long"}},
 		}},
 		procedure("Run", ast.SubProcedure, nil, nil,
-			"On Error Resume Next\nCall Lib.Api.Fail\nErrorNumber = Err.Number\nErrorDescription = Err.Description\nErr.Clear\nClearedNumber = Err.Number"),
+			"On Error Resume Next\nCall Lib.Api.Fail\nErrorNumber = Err.Number\nErrorDescription = Err.Description\nErrorSource = Err.Source\nErrorHelpFile = Err.HelpFile\nErrorHelpContext = Err.HelpContext\nErr.Clear\nClearedNumber = Err.Number"),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -2453,6 +2456,28 @@ func TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates(t *testing.T) 
 	if got, _ := description.Text(); got != "target failure" {
 		t.Fatalf("caller Err.Description = %q, want target failure", got)
 	}
+	for _, tc := range []struct {
+		name string
+		want string
+	}{
+		{"ErrorSource", "CrossProjectTest"},
+		{"ErrorHelpFile", "office-help.chm"},
+	} {
+		value, getErr := caller.modules["client"].variables.Get(tc.name)
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if got, _ := value.Text(); got != tc.want {
+			t.Errorf("caller %s = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	helpContext, err := caller.modules["client"].variables.Get("ErrorHelpContext")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := helpContext.Int64(); got != 88 {
+		t.Fatalf("caller Err.HelpContext = %d, want 88", got)
+	}
 	clearedNumber, err := caller.modules["client"].variables.Get("ClearedNumber")
 	if err != nil {
 		t.Fatal(err)
@@ -2463,8 +2488,10 @@ func TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates(t *testing.T) 
 	if caller.errState.number != 0 || caller.errState.description != "" {
 		t.Fatalf("caller Err state after Err.Clear = (%d, %q), want cleared", caller.errState.number, caller.errState.description)
 	}
-	if target.errState.number != 5 || target.errState.description != "target failure" {
-		t.Fatalf("target Err state = (%d, %q), want (5, target failure)", target.errState.number, target.errState.description)
+	if target.errState.number != 5 || target.errState.description != "target failure" ||
+		target.errState.source != "CrossProjectTest" || target.errState.helpFile != "office-help.chm" ||
+		target.errState.helpContext != 88 {
+		t.Fatalf("target Err state = %#v, want preserved source/help metadata", target.errState)
 	}
 	if caller.callDepth != 0 || target.callDepth != 0 ||
 		len(caller.callStack) != 0 || len(target.callStack) != 0 ||
