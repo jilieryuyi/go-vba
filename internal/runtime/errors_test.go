@@ -87,3 +87,28 @@ func TestInvalidProcedureCallMapsToVBARuntimeErrorFive(t *testing.T) {
 		t.Fatalf("MapError(ErrInvalidProcedureCall) = %#v", mapped)
 	}
 }
+
+func TestVBAErrorNumberFromHRESULT(t *testing.T) {
+	tests := []struct {
+		name string
+		value int64
+		want int
+		ok bool
+	}{
+		{name: "VBA facility overflow", value: -2146828282, want: 6, ok: true}, // 0x800A0006
+		{name: "VBA facility type mismatch", value: -2146828267, want: 21, ok: true}, // 0x800A0015
+		{name: "Automation type mismatch", value: -2147352571, want: 13, ok: true}, // 0x80020005
+		{name: "Automation overflow", value: -2147352566, want: 6, ok: true}, // 0x8002000A
+		{name: "unknown HRESULT", value: -2147221503, want: 0, ok: false}, // 0x80040001 (vbObjectError + 1)
+		{name: "positive value", value: 6, want: 0, ok: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, ok := VBAErrorNumberFromHRESULT(test.value)
+			if got != test.want || ok != test.ok {
+				t.Fatalf("VBAErrorNumberFromHRESULT(%d) = (%d, %v), want (%d, %v)", test.value, got, ok, test.want, test.ok)
+			}
+		})
+	}
+}
+
