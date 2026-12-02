@@ -1411,3 +1411,10 @@
 - 当前格式化为不变区域（. 小数点、, 分组符），尚未注入宿主 Locale；日期/时间格式、货币、科学计数法、条件/转义和完整 VBA 格式字符串规则未实现。
 - 提交：实现 516fd6a0c7ac545224f594d22e24edad9426f041；注册 9f816c620fb02e6ecc75e74c3296863d4a50677a；测试 f7d4b76ac201cdb9f54a6efa97cb171ebfb5809a。
 - 验收状态：尚未执行 Go 测试；CI Runner 是否恢复需检查 workflow run 的 jobs/steps。下一轮继续扩展格式引擎与宿主区域设置策略，或转向 Variant 类型转换边界。
+
+
+### 本轮源码检查补正（2026-12-02）
+
+- 复查发现 internal/interpreter/builtin_functions.go 的导入区及 Rnd/Randomize 注册附近存在字面量 \\n / \\t，可能破坏 Go 源码语法；已统一还原为真实换行和制表符。
+- 修复提交：13638ccb54334d286ef693b5d7f4ebc07079a000。
+- 修复后触发的 Actions run 46851256110 仍以 runner_id=0、steps=[] 结束，Runner 没有执行测试命令。不能据此判断代码测试通过或失败。
