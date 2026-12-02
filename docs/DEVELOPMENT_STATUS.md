@@ -3132,3 +3132,9 @@
 - 提交：Format 小时语义 b1ea3a2bc0c3a3e80f5530d3ba154ac17c1e4174；Format 测试 cf1015d6fc2f695518757ce22f2dd3ba4f5444f2；Date coercion c57bcd433665624ce7e85bc2d399e74d107f6446；coercion 测试 a506e985e3036eb609919e492890c1095d5b78cd；Variant 文档 2cdee71eb4c216ed2a35915034e99f4a9844413c。
 - 当前行为明确为 invariant runtime 子集；CStr(Date) 的区域化显示、Locale Provider 注入和与 Microsoft VBA 的差分验证仍待完成。
 - 最新 CI 尚待检查；不得将 runner_id=0、steps=[] 当作测试通过。
+
+
+- Format section parser now scans semicolons outside quoted literals, respects backslash escapes and doubled quotes, and removes quote delimiters from literal prefixes/suffixes. Numeric placeholder detection ignores quoted/escaped digits. Date Format literals now support doubled quote escaping.
+- Added regression coverage for quoted/escaped semicolon section splitting, literal digits around numeric placeholders, doubled quotes and escaped date separators.
+- Commits: section scanner 6e8d0195174af125c382058be017e686cca5eefd; section tests 2f7f44e43ec684b4b552ec60233d2f31f075701a; date literal handling 0f3c15213049563860959ee76bc8634b502e3168; date literal tests 7434e638f2ed8672c0aa8d8d17c931e2844e9c6e; placeholder scanner ef19bfc41e332da8cd5c4b168ff0b9d33a4419c5; placeholder tests 68a037680305c47ca361c4be059df05dbf4d55ae.
+- The parser remains a bounded subset: malformed quote validation, conditional/color/locale sections, and complete VBA numeric formatting are not yet implemented.
