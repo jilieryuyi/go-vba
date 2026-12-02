@@ -1665,3 +1665,12 @@
 - 实现提交 696267fc9c28e8a19a1c6dfd4e847e69b2e068b1；测试提交 d3ac3dd736090ce0b0587c45608ca9e60202a6ef。
 - 未执行 gofmt、go test ./...、go vet ./...；GitHub 无有效 CI Runner 结果。进度保持 342/522（65.5%），未验收不计入完成数。
 - 下一步：集中检查 Str 对 Currency/Decimal 的转换路径，并审查 Val 正负号与进制前缀组合的 Office 实际兼容行为。
+
+
+## 2026-12-02 — Str 特殊 Variant 与固定点数值规则
+
+- 根据 MS-VBAL 6.1.2.3.1.20 补齐 Str 对 Null、Error、Date 的分派：Null 传播；Error 生成 `Error n`；Date 使用 Variant 到 String 的 Let-coercion。
+- Currency/Decimal 仍走 numeric-to-String，而非 Currency 格式化或保留完整固定点位数。规范明确固定点类型也按数值转换，最多 15 位整数/有效数字规则；测试覆盖 Currency 及 Decimal 大整数、小数精度边界。
+- 实现 b5d6d5b6a83b0f448d11bcff3ca22f93029b9ab8；特殊值测试 1e2eb9bc6c3e7b3a58209196a9a6280254fcde54；固定点行为修正 cb8e663509a2bf3ca039712b3708b00d58cd7a08、92cee6f9be12a6b73a017381cf6d50f02b1f53c5。
+- 尚未执行 gofmt、go test ./...、go vet ./...，且没有有效 CI Runner 结果。进度保持 342/522（65.5%），未验收工作不计入完成数。
+- 后续：继续核对 Str 的 Date 时间格式/日期仅时间特殊情况，以及 Error 值格式；再推进 Val radix sign 和错误编号差分。
