@@ -1250,3 +1250,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 增加内置函数表达式级回归测试与参数个数检查。
 - [ ] 执行 gofmt、go test ./...、go vet ./...，并用 Windows Office VBA 验证数值边界、类型转换和格式细节。
 - **边界：** 这是首批数值文本行为；Hex/Oct 的 LongLong/LongPtr 宽度、Str 的浮点格式细节、Val 的类型后缀和区域差异仍待实现与差分验证。
+
+
+### P6-27 — DateValue / TimeValue 区域化字符串解析
+- [ ] 增加可选 DateParseLocaleProvider，保持既有 FormatLocaleProvider 的源码兼容。
+- [ ] DateValue 支持宿主日期布局及日期时间布局，返回日期部分；TimeValue 支持宿主时间布局及日期时间布局，归一到 VBA 日期基准日。
+- [ ] 提供 deterministic invariant fallback，覆盖 ISO、月/日/年、24 小时与 12 小时格式；不根据操作系统环境猜测区域设置。
+- [ ] 覆盖旧 Provider 回退、自定义日/月/年格式、空白处理、无效输入与参数错误。
+- [ ] Go 1.23 CI 实际执行 gofmt、`go test ./...`、`go vet ./...`；以 Windows Office VBA 差分结果确认解析优先级和错误行为。
+- **当前边界：** 已提交首版实现和测试，但 CI/Office 差分验收未完成；Invariant 月/日/年布局存在歧义时按固定顺序解析，不代表系统区域规则。
