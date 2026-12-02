@@ -183,3 +183,38 @@ func TestVBAUnicodeAndReverseStringBuiltins(t *testing.T) {
 		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil { t.Errorf("%s: expected error", expression) }
 	}
 }
+
+
+func TestVBASpaceStringAndTrigonometricBuiltins(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	textCases := []struct { expression, want string }{
+		{expression: "Space(3)", want: "   "},
+		{expression: "Space(0)", want: ""},
+		{expression: "String(4, \"x\")", want: "xxxx"},
+		{expression: "String(3, 65)", want: "AAA"},
+		{expression: "String(0, \"x\")", want: ""},
+	}
+	for _, test := range textCases {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil { t.Errorf("%s: %v", test.expression, err); continue }
+		got, err := value.Text()
+		if err != nil || got != test.want { t.Errorf("%s = %q, want %q (err %v)", test.expression, got, test.want, err) }
+	}
+	numberCases := []struct { expression string; want float64 }{
+		{expression: "Atn(1)", want: math.Pi/4},
+		{expression: "Cos(0)", want: 1},
+		{expression: "Sin(0)", want: 0},
+		{expression: "Tan(0)", want: 0},
+	}
+	for _, test := range numberCases {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil { t.Errorf("%s: %v", test.expression, err); continue }
+		number, err := runtime.Convert(value, runtime.DoubleKind)
+		if err != nil { t.Errorf("%s conversion: %v", test.expression, err); continue }
+		got, _ := number.Float64()
+		if math.Abs(got-test.want) > 1e-9 { t.Errorf("%s = %v, want %v", test.expression, got, test.want) }
+	}
+	for _, expression := range []string{`Space(-1)`, `String(-1, "x")`} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil { t.Errorf("%s: expected error", expression) }
+	}
+}
