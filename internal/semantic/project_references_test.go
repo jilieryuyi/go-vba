@@ -605,3 +605,33 @@ func TestResolveQualifiedTypePathRejectsRepeatedProjectIdentity(t *testing.T) {
 		t.Fatalf("repeated project identity error = %v, want ErrCyclicProjectReference", err)
 	}
 }
+
+func TestResolveQualifiedTypePathDetectsSameProjectThroughDifferentAliases(t *testing.T) {
+	library, err := project.New("Library")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Primary", library); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("SameLibrary", library); err != nil {
+		t.Fatal(err)
+	}
+
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = resolver.ResolveQualifiedTypePath(
+		[]string{"Primary", "SameLibrary"},
+		"MissingModule",
+		"MissingType",
+	)
+	if !errors.Is(err, ErrCyclicProjectReference) {
+		t.Fatalf("same project through different aliases error = %v, want ErrCyclicProjectReference", err)
+	}
+}
