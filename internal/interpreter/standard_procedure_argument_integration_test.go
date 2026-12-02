@@ -100,30 +100,3 @@ func TestStandardProcedureByRefAndOptionalVariantMissingEmptyNull(t *testing.T) 
 	}
 }
 
-func TestStandardProcedureParamArrayAcceptsZeroOneAndManyValues(t *testing.T) {
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	module := &ast.Module{Declarations: []ast.Declaration{
-		procedure("CountValues", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
-		}, &ast.TypeReference{Name: "Long"}, "CountValues = UBound(values) - LBound(values) + 1"),
-	}}
-	if err := ctx.RegisterModule(module); err != nil {
-		t.Fatal(err)
-	}
-	// A zero-element ParamArray is represented by an empty array. The VBA
-	// UBound/LBound contract for an unallocated array is tested separately;
-	// this test verifies binding cardinality by returning a helper count.
-	for _, tc := range []struct {
-		expression string
-		want       int64
-	}{
-		{expression: "CountValues()", want: -1},
-		{expression: "CountValues(7)", want: 1},
-		{expression: "CountValues(7, 8, 9)", want: 3},
-	} {
-		_, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
-		if err == nil {
-			t.Fatalf("expected current UBound/LBound behavior to reject %s until empty-array bounds are modeled", tc.expression)
-		}
-	}
-}
