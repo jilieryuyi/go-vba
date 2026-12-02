@@ -69,10 +69,13 @@ func formatNumericSection(value float64, negative bool, section string) string {
 	}
 	first, last := formatPlaceholderRange(section)
 	if first < 0 {
-		return section
+		return unquoteFormatLiterals(section)
 	}
 	prefix, suffix := unquoteFormatLiterals(section[:first]), unquoteFormatLiterals(section[last+1:])
 	pattern := section[first : last+1]
+	if result, ok := formatScientificPattern(value, negative, prefix, suffix, pattern); ok {
+		return result
+	}
 	group := strings.Contains(pattern, ",")
 	pattern = strings.ReplaceAll(pattern, ",", "")
 	parts := strings.SplitN(pattern, ".", 2)
@@ -81,6 +84,7 @@ func formatNumericSection(value float64, negative bool, section string) string {
 	if len(parts) == 2 {
 		decimalPattern = parts[1]
 	}
+
 	minInt := strings.Count(integerPattern, "0")
 	minDec := strings.Count(decimalPattern, "0")
 	maxDec := len(decimalPattern)
@@ -357,4 +361,67 @@ func isFormatColorDirective(body string) bool {
 		return err == nil && n >= 1 && n <= 56
 	}
 	return false
+}
+
+
+// formatScientificPattern handles VBA-style E+/E- exponent placeholders.
+func formatScientificPattern(value float64, negative bool, prefix, suffix, pattern string) (string, bool) {
+	index := strings.IndexAny(pattern, "Ee")
+	if index < 0 {
+		return "", false
+	}
+	mantissaPattern := pattern[:index]
+	exponentPattern := pattern[index+1:]
+	if len(exponentPattern) == 0 || (exponentPattern[0] != '+' && exponentPattern[0] != '-') {
+		return "", false
+	}
+	exponentDigits := 0
+	for i := 1; i < len(exponentPattern); i++ {
+		if exponentPattern[i] == '0' || exponentPattern[i] == '#' {
+			exponentDigits++
+		} else {
+			return "", false
+		}
+	}
+	if exponentDigits == 0 {
+		return "", false
+	}
+	decimalPattern := ""
+	if dot := strings.IndexByte(mantissaPattern, '.'); dot >= 0 {
+		decimalPattern = mantissaPattern[dot+1:]
+	}
+	decimals := len(decimalPattern)
+	if decimals > 28 {
+		decimals = 28
+	}
+	formatted := strconv.FormatFloat(value, 'E', decimals, 64)
+	parts := strings.SplitN(formatted, "E", 2)
+	if len(parts) != 2 {
+		return "", false
+	}
+	mantissa := parts[0]
+	for strings.HasSuffix(mantissa, "0") && strings.Contains(decimalPattern, "#") && strings.Contains(mantissa, ".") {
+		mantissa = strings.TrimSuffix(mantissa, "0")
+	}
+	if strings.HasSuffix(mantissa, ".") && strings.Contains(decimalPattern, "#") {
+		mantissa = strings.TrimSuffix(mantissa, ".")
+	}
+	exponent, err := strconv.Atoi(parts[1])
+	if err != nil {
+		return "", false
+	}
+	sign := "+"
+	if exponent < 0 {
+		sign = "-"
+	} else if exponentPattern[0] == '-' {
+		sign = ""
+	}
+	digits := strconv.Itoa(int(math.Abs(float64(exponent))))
+	for len(digits) < exponentDigits {
+		digits = "0" + digits
+	}
+	if negative {
+		mantissa = "-" + mantissa
+	}
+	return prefix + mantissa + "E" + sign + digits + suffix, true
 }
