@@ -3314,3 +3314,12 @@
 - [x] 新增 Single 整数位数边界、小数舍入和小量输出测试。
 - 实现提交：ee1f5288dcecfc5f9048dac817676c4ca2448fdd；测试提交：c552be9d744e2bc9f694cd075c7b204cd99eb404。
 - 验收：尚未执行 gofmt、go test ./...、go vet ./...；未取得有效 CI Runner 结果。未计入完成数，进度保持 342/522（65.5%）。
+
+
+### P6-28 — Val 单次前缀扫描（2026-12-02）
+
+- [x] `builtinVal` 单次调用共享 scanner，转换与后缀识别复用相同 token 边界。
+- [x] 新增 `parseVBANumericPrefixAt`，保留旧转换包装入口。
+- [x] 增加预扫描转换与独立包装转换的一致性回归测试。
+- 实现提交：696267fc9c28e8a19a1c6dfd4e847e69b2e068b1；测试提交：d3ac3dd736090ce0b0587c45608ca9e60202a6ef。
+- 验收：尚未执行 gofmt、go test ./...、go vet ./...；无有效 CI Runner 结果。未计入完成数，进度保持 342/522（65.5%）。
