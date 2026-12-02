@@ -228,9 +228,9 @@ func TestErrLongPropertiesRejectOverflowWithoutTruncation(t *testing.T) {
 		member string
 		value  runtime.Variant
 	}{
-		{name: "positive Number", member: "Number", value: runtime.Long(2147483648)},
-		{name: "negative Number", member: "Number", value: runtime.Long(-2147483649)},
-		{name: "HelpContext", member: "HelpContext", value: runtime.Long(2147483648)},
+		{name: "positive Number", member: "Number", value: runtime.LongLong(2147483648)},
+		{name: "negative Number", member: "Number", value: runtime.LongLong(-2147483649)},
+		{name: "HelpContext", member: "HelpContext", value: runtime.LongLong(2147483648)},
 	} {
 		err := object.LetMember(tc.member, tc.value)
 		if !errors.Is(err, runtime.ErrOverflow) {
@@ -251,14 +251,14 @@ func TestErrRaiseRejectsLongOverflowBeforeUpdatingState(t *testing.T) {
 		{
 			name: "number",
 			arguments: []runtime.Variant{
-				runtime.Long(2147483648), runtime.String("new-source"), runtime.String("new-description"),
+				runtime.LongLong(2147483648), runtime.String("new-source"), runtime.String("new-description"),
 			},
 		},
 		{
 			name: "help context",
 			arguments: []runtime.Variant{
 				runtime.Long(5), runtime.String("new-source"), runtime.String("new-description"),
-				runtime.String("help.chm"), runtime.Long(2147483648),
+				runtime.String("help.chm"), runtime.LongLong(2147483648),
 			},
 		},
 	} {
