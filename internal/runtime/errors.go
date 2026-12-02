@@ -28,7 +28,7 @@ var (
 // VBAErrorCatalog is the canonical set of common VBA runtime errors.
 var VBAErrorCatalog = map[int]ErrorDefinition{
 	3:   {Number: 3, Name: "ReturnWithoutGoSub", Description: "Return without GoSub"},
-	5:   {Number: 5, Name: "ApplicationDefined", Description: "Application-defined or object-defined error"},
+	5:   {Number: 5, Name: "InvalidProcedureCall", Description: "Invalid procedure call or argument"},
 	6:   {Number: 6, Name: "Overflow", Description: "Overflow"},
 	7:   {Number: 7, Name: "OutOfMemory", Description: "Out of memory"},
 	9:   {Number: 9, Name: "SubscriptOutOfRange", Description: "Subscript out of range"},
@@ -175,6 +175,8 @@ func classifyError(err error) int {
 		return 92
 	case errors.Is(err, ErrPropertyLetNotDefined):
 		return 451
+	case errors.Is(err, ErrInvalidProcedureCall):
+		return 5
 	case errors.Is(err, ErrArrayNotAllocated), errors.Is(err, ErrArraySubscriptOutOfRange), errors.Is(err, ErrArrayDimensionMismatch):
 		return ErrNumberSubscriptOutOfRange
 	case errors.Is(err, ErrDivisionByZero):
