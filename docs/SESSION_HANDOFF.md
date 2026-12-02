@@ -1143,3 +1143,17 @@
 - 实现提交：`6a00d723c248ff210e88c3a9435eaf9c57b268b0`；测试提交：`4ea92d7d16f9c4b5b34dc11bdb163f586503b177`；格式提交：`7c961499339f764e6e544ebf1de2538c0977470c`。
 - **验收：** Go 1.23 Actions run `46834282527` 通过 gofmt、`go test ./...`、`go vet ./...`。随后仅空行格式修复提交 `ce8a2b0370c3403ed878e55a51b4a636ac2d255e`，其 workflow 仍待最终状态。
 - 下一步进入跨 Project ByRef 的调用帧和异常退出写回验证；ParamArray 对象/数组元素与 Office VBA 实机差分仍未完成。
+
+## 2026-12-02 — 下一轮交接：跨项目调用帧错误退出
+
+### 本轮新增
+- `TestInvokeReferencedPublicProcedureRestoresFramesAfterRuntimeError` 覆盖跨项目 ByRef 在目标过程抛出 VBA 运行时错误前的写入可见性，以及 caller/target 两个 EvaluationContext 的调用帧状态恢复。
+- 错误退出语义：已经发生的 ByRef 写入不会因后续运行时错误自动回滚；调用深度、错误帧、模块指针、执行环境必须恢复。
+- CI Run `46835951476`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全通过。测试提交 `9655dca71d65e6de38fe9a2cd1141ac0c523fab5`，格式修正 `363176083c81265f6ac279bcbac0564254ffe8fc`。
+
+### 下一步
+1. 将相同错误退出恢复矩阵扩展到源码级 `ProjectAlias.Module.Procedure` 调用，而不仅是 Host API。
+2. 覆盖 A→B→A 嵌套回调：共享 coordinator 的调用深度/错误帧顺序、各上下文 `currentModule` 与 `Variables` 恢复。
+3. 覆盖 `On Error Resume Next` / `Err.Raise` 跨项目边界，明确错误处理器归属调用方还是被调用方，避免错误状态串线。
+4. 增加 ByRef UDT/数组参数在运行时错误前后写回的回归，尤其验证类型 identity 与数组 bounds 不被错误路径破坏。
+
