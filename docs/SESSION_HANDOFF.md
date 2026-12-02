@@ -1284,3 +1284,12 @@
 - 下一步在 CI 验收后补充端到端跨项目测试：HostError 映射后的 Err.Source / HelpFile / HelpContext 在调用方与被调用方各自 Err 对象中的值，以及 Resume Next / Err.Clear 后的生命周期；然后再考虑扩展错误编号目录。
 
 - CI 根因已进一步确认：Run `46843907401` attempt 2 的 job `143331468519` 返回 `runner_id=0`、空 `runner_name`、`steps=[]`，从创建到结束仅约 3 秒。它没有被 GitHub runner 接管，不是可归因于代码的 gofmt/test/vet 失败；代码验收仍 pending，待 runner 恢复后重跑。
+
+
+### 跨项目 Err 元数据隔离与 Clear 完整性（2026-12-02）
+
+- 更新 `TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates`：目标项目 `Err.Raise` 的 Source/HelpFile/HelpContext 与 Number/Description 一并传至调用项目 Err；调用方 `Err.Clear` 后调用方状态清零，而目标项目的 Err 状态仍保持原值。
+- `Err.Clear` 原先遗漏 `lastDllError`，现一并复位；新增 `TestErrClearResetsLastDllErrorAndAllMetadata`，以完整状态结构比较确保没有残留字段。
+- 提交：`43c8db0a4f20eb325b2f69c8be4a4da1925e6819`（跨项目测试）、`0dddf0da1a223c6ee571bed6218e6ffb57d313d9`（实现）、`38d93673257d517483260230a3148b373613237e`（测试）。
+- CI runner 仍未接管 job：Run `46844486626` 的 job `143333149873` 与 Run `46844518204` 的 job `143333260592` 均 `runner_id=0`、`runner_name` 空、`steps=[]`。最新 Run `46844539619` 当时 queued。不能把本批描述为测试通过；runner 恢复后需重跑 gofmt、go test ./...、go vet ./...。
+- 下一步：先验证最新提交 CI。之后扩展 `Err.Raise` 的错误号与 `Err.Source` 默认语义、重复 Raise/Resume Next 的生命周期，以及 Host Adapter 与 VBA 错误编号映射边界；保持不同 EvaluationContext 的 Err 状态隔离。
