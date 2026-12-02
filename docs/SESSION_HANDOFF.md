@@ -1435,3 +1435,12 @@
 - 日期格式器、数值格式器及测试已整理为标准 Go 格式布局；由于 Actions Runner 不接管，尚未由 gofmt 命令实测。
 - 最新相关提交：5e7dc49df91d2db19cfb657eb8a9947de30c7ff3、9c1031eb15b0a5a42d878e0ed7ac7aaf5d4973a0、d075e809587d36690be4356ce62972674ee8919e、5d44773c3ebb9d9e46e5bda128ad11420d89c917、6409455ddf036897f8e37a0d60fc97d0445d481f、1aea6a5ee1e05e167ec425ddbbf3e2fb1f81d8c8。
 - Actions run 46853895841 job 143365334176 已结束但 runner_id=0、steps=[]；没有测试结果。最新 main HEAD 在追加本交接文档后继续更新。
+
+
+### Date Variant 强制转换与 Format 小时制修正（2026-12-02）
+
+- Format 的 `h`/`hh` 在无 `AM/PM`、`A/P` 时输出 24 小时制；存在 meridiem 标记时输出 12 小时制。测试覆盖下午 16 点、午夜 00 点及 12 AM。
+- `Convert(Date, StringKind)` 输出 invariant `YYYY-MM-DD HH:mm:ss`；Date → 数值类型先走 `DateToOADate`，再使用已有数值转换路径（含 ties-to-even）。测试覆盖 Date → String、Double、Long、Currency。
+- 相关提交：b1ea3a2bc0c3a3e80f5530d3ba154ac17c1e4174、cf1015d6fc2f695518757ce22f2dd3ba4f5444f2、c57bcd433665624ce7e85bc2d399e74d107f6446、a506e985e3036eb609919e492890c1095d5b78cd、2cdee71eb4c216ed2a35915034e99f4a9844413c、fc1ce238707cac50c779f63e8ebbcf30c3d595bd。
+- 最新 Actions run 46854389843 对应 job 143367035314，当前查询状态 queued、runner_id=null、steps=[]；尚未执行测试。后续需再次查询最终状态，必要时获取 job 日志。
+- 后续建议：先核验上述 Date 转换及 Format 修改；随后扩展格式 section lexer（正确处理引号、转义、分号），并引入 Locale Provider 配置接口；再补齐 Missing/Null/Error 转换传播及内置函数错误号映射。
