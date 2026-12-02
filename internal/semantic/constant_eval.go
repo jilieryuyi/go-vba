@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
@@ -233,6 +234,8 @@ func evaluateBuiltinConstant(symbol *Symbol) (ConstantValue, error) {
 		return ConstantValue{Kind: ConstantInteger}, nil
 	case "vbtextcompare":
 		return ConstantValue{Kind: ConstantInteger, Int: 1}, nil
+	case "vbobjecterror":
+		return ConstantValue{Kind: ConstantInteger, Int: runtime.VBObjectError}, nil
 	default:
 		return ConstantValue{}, ErrNotConstantExpression
 	}
