@@ -14,7 +14,6 @@ func TestDiagnoseOptionalParameterDefaults(t *testing.T) {
 	RegisterVBABuiltins(scope)
 	_ = scope.Declare(&Symbol{Name: "Mode", Kind: EnumSymbol})
 	_ = scope.Declare(&Symbol{Name: "Fast", Kind: EnumMemberSymbol, ContainerName: "Mode"})
-	RegisterVBABuiltins(scope)
 	if err := scope.Declare(&Symbol{Name: "DefaultSize", Kind: ConstantSymbol}); err != nil {
 		t.Fatal(err)
 	}
