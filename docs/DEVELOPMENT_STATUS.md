@@ -2710,7 +2710,7 @@
 - `DiagnoseOptionalParameterDefaults` 增加可选 ProjectReferenceResolver 参数，并在常量闭包验证及求值阶段处理限定常量；二元/一元表达式可组合限定常量与本地常量。
 - `AnalyzeProjectSemantics` 已把当前项目引用解析器传入 Optional 默认值诊断。
 - 新增 `qualified_constant_defaults_test.go`：覆盖限定 Public Const、限定 Enum 显式成员、隐式 ordinal、Public 常量依赖来源模块 Private Const，以及 Private / Option Private Module 拒绝访问。
-- 代码提交：`2c4ee26`、`70d8dad`、`aaa598d`、`c794ec8`；测试提交：`f9cc9c4`。
+- 代码提交：`2c4ee26`、`70d8dad`、`aaa598d`、`c794ec8`；测试提交：`f9cc9c4`；追加别名隔离/缺失模块与成员测试：`7bf382d`、`7ad1b98`、`7b0a9a9`。
 - **验证状态：** GitHub combined status 尚未返回检查项；本轮未在本地工作树运行 Go 命令。gofmt、`go test ./...`、`go vet ./...` 均标记为待 CI 验收，不提前宣称通过。
 - **进度：** 当前登记任务统计仍为 319/489（65.2%）；本轮 P4-22 新增验收点尚未通过 CI，不计入已完成项。
 - **边界：** 尚未完成多引用项目中显式限定与未限定同名常量的优先级/歧义矩阵；跨级 Project Reference 常量依赖闭包与 Office VBA 差分验证仍待推进。
