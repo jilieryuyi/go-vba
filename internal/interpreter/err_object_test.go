@@ -375,6 +375,9 @@ func TestErrRaiseVBObjectErrorExpressionEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("evaluate vbObjectError expression: %v", err)
 	}
+	if value.Kind() != runtime.LongKind {
+		t.Fatalf("vbObjectError + 17 kind = %v, want Long", value.Kind())
+	}
 	if got, _ := value.Int64(); got != runtime.VBObjectError+17 {
 		t.Fatalf("vbObjectError + 17 = %d, want %d", got, runtime.VBObjectError+17)
 	}
