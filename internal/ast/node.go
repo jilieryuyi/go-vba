@@ -124,6 +124,7 @@ type Parameter struct {
 	Passing    PassingMode
 	Optional   bool
 	ParamArray bool
+	IsArray    bool
 	Default    Expression
 	Dimensions []*ArrayBound
 }

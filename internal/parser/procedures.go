@@ -158,6 +158,7 @@ func (p *Parser) parseParameterList() []*ast.Parameter {
 		param.Name = name.Lexeme
 		p.advance()
 		if p.peek().Kind == token.LeftParen {
+			param.IsArray = true
 			param.Dimensions = p.parseEmptyArrayDimensions()
 		}
 		if p.matchKeyword("as") {
@@ -209,8 +210,8 @@ func (p *Parser) validateParameterList(params []*ast.Parameter) {
 			if param.Type != nil && !param.Type.IsVariant && !strings.EqualFold(param.Type.Name, "Variant") {
 				p.parameterDiagnostic(param, diagPAR212, "ParamArray parameter must have Variant element type")
 			}
-			if param.Default != nil || len(param.Dimensions) != 0 {
-				p.parameterDiagnostic(param, diagPAR213, "ParamArray cannot have a default value or array suffix")
+			if !param.IsArray || param.Default != nil {
+				p.parameterDiagnostic(param, diagPAR213, "ParamArray must use an empty array suffix and cannot have a default value")
 			}
 			continue
 		}

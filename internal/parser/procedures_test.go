@@ -105,6 +105,7 @@ func TestProcedureParameterListDiagnostics(t *testing.T) {
 		{"ParamArray combined with Optional", "Sub Run(Optional first As Variant, ParamArray rest() As Variant)\nEnd Sub", diagPAR210},
 		{"ParamArray not final", "Sub Run(ParamArray rest() As Variant, last As Long)\nEnd Sub", diagPAR211},
 		{"ParamArray wrong element type", "Sub Run(ParamArray rest() As Long)\nEnd Sub", diagPAR212},
+		{"ParamArray requires array suffix", "Sub Run(ParamArray rest As Variant)\nEnd Sub", diagPAR213},
 		{"Optional typed parameter without default", "Sub Run(Optional value As Long)\nEnd Sub", diagPAR215},
 		{"default without Optional", "Sub Run(value As Long = 1)\nEnd Sub", diagPAR216},
 	}
