@@ -3445,3 +3445,16 @@
 - 验收状态：实现提交的 Actions Run 46977518368 显示 failure，但 Job 未提供 steps；测试提交 Run 46977543312 已排队，尚无结果。不得将此项计入已验收完成数。
 - 当前边界：Kill 目前处理单一路径，不支持通配符批量删除；该能力应通过显式目录枚举/删除扩展实现，不能静默按单路径处理。
 - 下一步：获取有效 CI 执行结果；补齐 Kill 通配符语义和 provider 一致性；随后继续 FileSystem 路径/属性兼容测试。
+
+
+### P6 — FileCopy / Kill 文件变更能力扩展（2026-12-03，待验收）
+
+- [x] 新增可选 FileSystemMutator，提供 FileCopy 与单路径 Kill；不改变既有只读 FileSystem 接口。
+- [x] 新增可选 FileSystemPatternMutator，将 Kill 的 * / ? 通配符删除委托给 provider，确保匹配和沙箱规则由宿主文件系统实现负责。
+- [x] FileCopy 检查源路径存在且不是目录；目标冲突及实际复制策略由 provider 返回明确结果。
+- [x] Kill 单路径检查目录并拒绝删除目录；通配符模式要求 provider 显式实现批量删除能力。
+- [x] 回归覆盖复制、单文件删除、通配符删除、无匹配、缺失源、目录源/目标、目标冲突及能力缺失。
+- 代码提交：e7c5491aa6885ab3f2c8c29dae3a52eff7bd8256、6cec44446e449188860128c3e67dc4e89aeacb9e、e1fe3268d2b3fe92344823c4bb97d6cc92c582a8。
+- 测试提交：41639b7e382ed658cc8255dcd588c394b5244564、ac3915008c6487ab58fa8f426384d0427dd5c7f0、63b8d6a16f3d8af6928e46d48bf8a3aec0e53bde。
+- 验收：Actions Jobs 持续返回 steps=null，未能确认 runner 执行过 gofmt / go test / go vet。此批暂不计入已验收完成数。
+- 边界：通配符的具体大小写、隐藏/只读文件行为由 provider 遵循其目标平台 VBA 兼容配置实现；GoVBA 不擅自将宿主路径规则硬编码为 Windows 或 POSIX。
