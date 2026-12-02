@@ -19,12 +19,18 @@ func TestFormatUsesHostLocaleProvider(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	text, err := got.Text()
 	if err != nil || text != "1.234,50" { t.Fatalf("localized Format = %q, err=%v; want 1.234,50", text, err) }
+	got, err = ctx.Evaluate(parseExpressionForContext(`Format(12345, "0.00E+00")`))
+	if err != nil { t.Fatal(err) }
+	text, err = got.Text()
+	if err != nil || text != "1,23E+04" { t.Fatalf("localized scientific Format = %q, err=%v; want 1,23E+04", text, err) }
 }
 
 func TestFormatLocaleProviderRejectsInvalidAndNil(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	if err := ctx.SetFormatLocaleProvider(nil); err == nil { t.Fatal("expected nil provider error") }
 	if err := ctx.SetFormatLocaleProvider(testFormatLocale{decimal: ".", grouping: "."}); err == nil { t.Fatal("expected duplicate separator error") }
+	ctx.callDepth = 1
+	if err := ctx.SetFormatLocaleProvider(testFormatLocale{decimal: ",", grouping: "."}); err == nil { t.Fatal("expected provider mutation during execution to fail") }
 }
 
 func TestFormatNumericSubset(t *testing.T) {
