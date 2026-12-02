@@ -2969,3 +2969,5 @@
 - 新增测试覆盖显式 HostError 编号优先、零编号 HostError 的解释器 Cause 分类和元数据保留、已有 RuntimeError 编号不被 Cause 覆盖。
 - 代码提交：`87fa7c08c0f060badd2ca21453edc2261fd89a73`；测试提交：`a73a0e3fc93d88f9c45857735410da0c92986312`；格式整理：`4c3aa055c72b9e6e220c9b44c66063ea53b39186`、`81168f6be04ceae6a3bc685450357f9887be8d22`。
 - CI Runs `46843780216`、`46843813688`、`46843898898` 均快速失败，GitHub job API 未返回 steps/logs（`logs_url` 为 null），目前无法判断是代码检查失败还是 runner 启动问题。已对 Run `46843907401` 发起 failed-job 重跑（attempt 2），最终 gofmt/test/vet 结果待确认；本节不得标记为验收通过。
+
+- **补充 CI 诊断：** Run `46843907401` 的 attempt 2 对应 job `143331468519` 已确认 `runner_id=0`、`runner_name` 为空、`steps=[]`，运行仅 3 秒即失败；这是 job 未被 runner 接管，不能据此判断代码测试失败。代码验收保持 pending，需在 GitHub runner 恢复后重跑。
