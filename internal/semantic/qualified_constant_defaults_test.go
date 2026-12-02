@@ -309,3 +309,77 @@ func TestOptionalDefaultsResolveTransitiveProjectConstantDependencies(t *testing
 		}
 	}
 }
+
+
+func TestOptionalDefaultsRejectTransitiveProjectConstantCycle(t *testing.T) {
+	projectA, err := project.New("ProjectA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	projectB, err := project.New("ProjectB")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := projectA.AddProjectReference("B", projectB); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectB.AddProjectReference("A", projectA); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := projectA.AddModule(&ast.Module{
+		Name: "AAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{
+				Name: "ValueA", Access: ast.PublicAccess,
+				Value: parseQualifiedDefault(t, "B.BAPI.ValueB + 1"),
+			},
+		},
+	}, "AAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := projectB.AddModule(&ast.Module{
+		Name: "BAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{
+				Name: "ValueB", Access: ast.PublicAccess,
+				Value: parseQualifiedDefault(t, "A.AAPI.ValueA + 1"),
+			},
+		},
+	}, "BAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("A", projectA); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "UseCyclicDefault", Kind: ast.SubProcedure,
+		Parameters: []*ast.Parameter{{
+			Name: "value", Optional: true,
+			Default: parseQualifiedDefault(t, "A.AAPI.ValueA"),
+		}},
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "ConsumerAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{procedure},
+	}, "ConsumerAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM026" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected SEM026 for transitive project constant cycle, got %+v", analysis.Diagnostics)
+	}
+}
