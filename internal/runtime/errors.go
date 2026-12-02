@@ -85,6 +85,66 @@ func NewHostError(number int, description, source, helpFile string, helpContext 
 	return &HostError{Number: number, Description: description, Source: source, HelpFile: helpFile, HelpContext: helpContext, Cause: cause}
 }
 
+// VBAErrorNumberFromHRESULT maps HRESULT values that the Visual Basic runtime
+// recognizes back to their VBA error number. FACILITY_CONTROL encodes the VBA
+// error number in the low word; selected standard Automation HRESULTs are
+// mapped explicitly. Unknown HRESULTs remain implementation-defined.
+func VBAErrorNumberFromHRESULT(value int64) (int, bool) {
+	if value >= 0 || value < -1<<31 {
+		return 0, false
+	}
+	hresult := uint32(int32(value))
+	const (
+		facilityMask    uint32 = 0x1fff0000
+		facilityControl uint32 = 0x000a0000
+	)
+	if hresult&facilityMask == facilityControl {
+		return int(hresult & 0xffff), true
+	}
+	switch hresult {
+	case 0x80004001: // E_NOTIMPL
+		return 445, true
+	case 0x80004002: // E_NOINTERFACE
+		return 430, true
+	case 0x80004003: // E_POINTER
+		return E_POINTER_VBA_ERROR, true
+	case 0x80004004: // E_ABORT
+		return 17, true
+	case 0x80020001, // DISP_E_UNKNOWNINTERFACE
+		0x80020003, // DISP_E_MEMBERNOTFOUND
+		0x80020006: // DISP_E_UNKNOWNNAME
+		return 438, true
+	case 0x80020004: // DISP_E_PARAMNOTFOUND
+		return 448, true
+	case 0x80020005: // DISP_E_TYPEMISMATCH
+		return 13, true
+	case 0x80020007: // DISP_E_NONAMEDARGS
+		return 446, true
+	case 0x80020008: // DISP_E_BADVARTYPE
+		return 458, true
+	case 0x8002000a: // DISP_E_OVERFLOW
+		return 6, true
+	case 0x8002000b: // DISP_E_BADINDEX
+		return 9, true
+	case 0x8002000c: // DISP_E_UNKNOWNLCID
+		return 445, true
+	case 0x8002000d: // DISP_E_ARRAYISLOCKED
+		return 10, true
+	case 0x8002000e: // DISP_E_BADPARAMCOUNT
+		return 450, true
+	case 0x8002000f: // DISP_E_PARAMNOTOPTIONAL
+		return 449, true
+	case 0x80020011: // DISP_E_NOTACOLLECTION
+		return 451, true
+	case 0x80020012: // DISP_E_DIVBYZERO
+		return 11, true
+	default:
+		return 0, false
+	}
+}
+
+const E_POINTER_VBA_ERROR = 10001 // Access violation; implementation-specific VBA mapping.
+
 // ErrorDefinitionFor returns the canonical definition for a known VBA error.
 func ErrorDefinitionFor(number int) (ErrorDefinition, bool) {
 	definition, ok := VBAErrorCatalog[number]
