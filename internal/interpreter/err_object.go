@@ -139,9 +139,13 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 		if number == 0 {
 			return runtime.Variant{}, fmt.Errorf("%w: Err.Raise number cannot be zero", ErrUnsupportedArgument)
 		}
-		source, description, helpFile := "", "", ""
-		helpContext := int64(0)
-		if len(arguments) > 1 && arguments[1].Kind() != runtime.MissingKind && arguments[1].Kind() != runtime.EmptyKind {
+		// VBA Err.Raise reuses existing Err properties for optional arguments
+		// that are omitted. Empty is a real supplied value; only Missing marks
+		// an omitted positional argument.
+		source, description, helpFile := o.state.source, o.state.description, o.state.helpFile
+		helpContext := int64(o.state.helpContext)
+		descriptionProvided := false
+		if len(arguments) > 1 && arguments[1].Kind() != runtime.MissingKind {
 			converted, convertErr := runtime.CStr(arguments[1])
 			if convertErr != nil {
 				return runtime.Variant{}, convertErr
@@ -151,7 +155,7 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 				return runtime.Variant{}, err
 			}
 		}
-		if len(arguments) > 2 && arguments[2].Kind() != runtime.MissingKind && arguments[2].Kind() != runtime.EmptyKind {
+		if len(arguments) > 2 && arguments[2].Kind() != runtime.MissingKind {
 			converted, convertErr := runtime.CStr(arguments[2])
 			if convertErr != nil {
 				return runtime.Variant{}, convertErr
@@ -160,8 +164,9 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 			if err != nil {
 				return runtime.Variant{}, err
 			}
+			descriptionProvided = true
 		}
-		if len(arguments) > 3 && arguments[3].Kind() != runtime.MissingKind && arguments[3].Kind() != runtime.EmptyKind {
+		if len(arguments) > 3 && arguments[3].Kind() != runtime.MissingKind {
 			converted, convertErr := runtime.CStr(arguments[3])
 			if convertErr != nil {
 				return runtime.Variant{}, convertErr
@@ -171,7 +176,7 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 				return runtime.Variant{}, err
 			}
 		}
-		if len(arguments) > 4 && arguments[4].Kind() != runtime.MissingKind && arguments[4].Kind() != runtime.EmptyKind {
+		if len(arguments) > 4 && arguments[4].Kind() != runtime.MissingKind {
 			converted, convertErr := runtime.CLng(arguments[4])
 			if convertErr != nil {
 				return runtime.Variant{}, convertErr
@@ -182,10 +187,9 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 			}
 			helpContext = value
 		}
-		if description == "" {
-			// Match VBA's built-in error text when Err.Raise uses a known
-			// intrinsic error number and omits Description. Custom numbers
-			// retain the documented application-defined fallback.
+		if !descriptionProvided && description == "" {
+			// If no previous Err.Description is available, use the same
+			// intrinsic message as Error(number), or the custom-error fallback.
 			if definition, ok := runtime.ErrorDefinitionFor(int(number)); ok {
 				description = definition.Description
 			} else {
