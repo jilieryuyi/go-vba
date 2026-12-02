@@ -76,7 +76,7 @@ func formatNumericSectionWithLocale(value float64, negative bool, section string
 	if first < 0 {
 		return unquoteFormatLiterals(section)
 	}
-	prefix, suffix := unquoteFormatLiterals(section[:first]), unquoteFormatLiterals(section[last+1:])
+	prefix, suffix := formatCurrencyLiteral(section[:first], locale), formatCurrencyLiteral(section[last+1:], locale)
 	pattern := section[first : last+1]
 	if result, ok := formatScientificPatternWithLocale(value, negative, prefix, suffix, pattern, locale); ok {
 		return result
@@ -523,4 +523,40 @@ func formatScientificPatternWithLocale(value float64, negative bool, prefix, suf
 		mantissa = "-" + mantissa
 	}
 	return prefix + mantissa + "E" + sign + digits + suffix, true
+}
+
+func formatCurrencyLiteral(value string, locale FormatLocaleProvider) string {
+	provider, ok := locale.(FormatCurrencyLocaleProvider)
+	if !ok || provider.CurrencySymbol() == "" {
+		return unquoteFormatLiterals(value)
+	}
+	var out strings.Builder
+	quoted := false
+	for i := 0; i < len(value); i++ {
+		switch value[i] {
+		case '\\':
+			if i+1 < len(value) {
+				i++
+				out.WriteByte(value[i])
+			} else {
+				out.WriteByte(value[i])
+			}
+		case '"':
+			if quoted && i+1 < len(value) && value[i+1] == '"' {
+				out.WriteByte('"')
+				i++
+				continue
+			}
+			quoted = !quoted
+		case '$':
+			if quoted {
+				out.WriteByte('$')
+			} else {
+				out.WriteString(provider.CurrencySymbol())
+			}
+		default:
+			out.WriteByte(value[i])
+		}
+	}
+	return out.String()
 }
