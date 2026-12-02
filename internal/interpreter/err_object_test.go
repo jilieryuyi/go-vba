@@ -277,7 +277,6 @@ func TestErrRaiseRejectsLongOverflowBeforeUpdatingState(t *testing.T) {
 	}
 }
 
-
 func TestErrStateDoesNotWrapOutOfRangeHostMetadata(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	ctx.recordRuntimeError(runtime.NewHostError(
