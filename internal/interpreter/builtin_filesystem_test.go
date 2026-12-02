@@ -2,6 +2,8 @@ package interpreter
 
 import (
 	"errors"
+	"path"
+	"strings"
 	"testing"
 	"time"
 
@@ -48,6 +50,38 @@ func (fs *testFileSystem) RemoveFile(path string) error {
 		return errors.New("path is a directory")
 	}
 	delete(fs.entries, path)
+	return nil
+}
+
+func (fs *testFileSystem) RemoveFiles(pattern string) error {
+	directory, mask := path.Split(strings.ReplaceAll(pattern, "\\", "/"))
+	if directory == "" {
+		directory = "."
+	}
+	if mask == "" {
+		return errors.New("empty wildcard pattern")
+	}
+	matched := 0
+	for name, info := range fs.entries {
+		entryDirectory, entryName := path.Split(strings.ReplaceAll(name, "\\", "/"))
+		if entryDirectory == "" {
+			entryDirectory = "."
+		}
+		if entryDirectory != directory || info.IsDir {
+			continue
+		}
+		ok, err := path.Match(mask, entryName)
+		if err != nil {
+			return err
+		}
+		if ok {
+			delete(fs.entries, name)
+			matched++
+		}
+	}
+	if matched == 0 {
+		return errors.New("no files matched")
+	}
 	return nil
 }
 
@@ -233,5 +267,31 @@ func TestFileMutationBuiltinsRequireOptionalCapability(t *testing.T) {
 	}
 	if _, err := ctx.Evaluate(parseExpressionForContext(`Kill("a")`)); err == nil {
 		t.Fatal("Kill must reject providers without mutation capability")
+	}
+}
+
+
+func TestKillSupportsProviderManagedWildcards(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	fs := &testFileSystem{entries: map[string]VBAFileInfo{
+		"alpha.tmp": {Size: 1},
+		"beta.tmp":  {Size: 2},
+		"keep.txt":  {Size: 3},
+		"folder":    {IsDir: true},
+	}}
+	ctx.SetFileSystem(fs)
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Kill("*.tmp")`)); err != nil {
+		t.Fatalf("Kill wildcard: %v", err)
+	}
+	for _, name := range []string{"alpha.tmp", "beta.tmp"} {
+		if _, exists := fs.entries[name]; exists {
+			t.Errorf("wildcard Kill did not remove %q", name)
+		}
+	}
+	if _, exists := fs.entries["keep.txt"]; !exists {
+		t.Fatal("wildcard Kill removed a non-matching file")
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Kill("*.missing")`)); err == nil {
+		t.Fatal("Kill wildcard with no matches must report provider error")
 	}
 }
