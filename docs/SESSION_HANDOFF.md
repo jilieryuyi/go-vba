@@ -1025,3 +1025,27 @@
 - 先获取 Actions 运行结果，按真实 gofmt / test / vet 日志修复。
 - 通过后继续补充跨 Project Const/Enum 循环、同名 alias 隔离和多引用歧义矩阵；另行推进 ByRef 异常退出 storage cell 诊断。
 - GoVBA 仅实现 VBA 语言和运行时；Office 对象模型仍应通过后续适配层连接用户已有 Go Office 内核。
+
+
+## 2026-12-02 — P4-29 验收结果与下一步
+
+### 已完成并通过 CI
+- Consumer → Middle → Base 的多级 Project Reference 常量依赖解析；Const、Enum 显式成员及后续隐式 ordinal 均有集成覆盖。
+- Resolver 图共享嵌套 Resolver 和 ProjectExportView 缓存，使每个项目的导出 Symbol 在同一引用图内保持稳定身份。仅缓存 Resolver 对象是不够的：若各 Resolver 各自重建引用导出视图，回边仍会得到不同 Symbol 指针，无法可靠检测循环。
+- ProjectA → ProjectB → ProjectA 跨项目 Const 循环被拒绝；新增递归求值器 LiteralExpression 分支，恢复现有字面量与常量表达式行为。
+- Go 1.23 CI run `46804771185` 通过 gofmt、`go test ./...`、`go vet ./...`。
+
+### 重要提交
+- `ccfbdb9`：嵌套 Resolver 缓存初版。
+- `5ec98a4`：跨级引用符号身份保持。
+- `70eca76` / `0a16b72`：循环依赖测试与格式修正。
+- `7817aba`：跨项目常量符号递归求值实现。
+- `e976a9c`：引用图共享 ProjectExportView 快照（循环检测的关键修复）。
+- `1b1123c`：递归求值 LiteralExpression 支持。
+
+### 下一步
+- 多个 Project Reference 同名符号：验证声明顺序优先级、同一项目内歧义及诊断信息。
+- 跨 Project Enum 成员循环和跨 Const/Enum 混合循环矩阵。
+- ParamArray 数组变量作为单一实参的语义。
+- 继续独立调查 ByRef 异常退出写回；不将正常路径结果外推到异常路径。
+- Office VBA 实机差分仍未执行；Go 单测不等于深度兼容验收。
