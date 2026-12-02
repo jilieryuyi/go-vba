@@ -1699,3 +1699,13 @@
 - 实现 b5d6d5b6a83b0f448d11bcff3ca22f93029b9ab8；特殊值测试 1e2eb9bc6c3e7b3a58209196a9a6280254fcde54；固定点行为修正 cb8e663509a2bf3ca039712b3708b00d58cd7a08、92cee6f9be12a6b73a017381cf6d50f02b1f53c5。
 - 尚未执行 gofmt、go test ./...、go vet ./...，且没有有效 CI Runner 结果。进度保持 342/522（65.5%），未验收工作不计入完成数。
 - 后续：继续核对 Str 的 Date 时间格式/日期仅时间特殊情况，以及 Error 值格式；再推进 Val radix sign 和错误编号差分。
+
+
+## 2026-12-02 — Val 后缀目标类型转换回归扩展
+
+- 扩展 Val 的后缀回归矩阵：%、&、!、#、@、$ 成功路径，后缀后的尾随文本边界，以及 &HFFFF% 组合。
+- 明确检查 Val 的公开返回 Variant 仍为 Double；后缀只用于目标类型语义校验，不改变函数声明返回类型。
+- 增加 Single 与 Currency 的超范围输入错误用例，覆盖先解析为 Double、再执行后缀目标类型转换的路径。
+- 测试提交：`f8d2f895fdd38ecbbbd765d97810b82fb486456c`、`0c6c5fcc393463732fc09895abedefa41d09963b`。
+- 未执行 gofmt / go test ./... / go vet ./...，未取得有效 CI Runner 结果；不能宣称测试通过。进度保持 342/522（65.5%）。
+- 下一步：在可运行的 Windows Office VBA 环境中差分验证符号与 radix 前缀组合、32-bit host 的 ^ 后缀行为，以及运行时错误编号；再据实调整实现。
