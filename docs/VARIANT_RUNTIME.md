@@ -115,7 +115,16 @@ This is an initial operator layer, not full VBA expression semantics. In particu
 - Null propagates as Null; Error propagates with its code; Nothing raises error 91. Arrays, UDTs and objects are not comparable in this subset.
 
 This implementation is deliberately bounded. Mixed string/numeric/date coercion follows only the current invariant numeric parser, not complete VBA implicit-conversion rules. `Option Compare` is not yet connected to module execution context; locale-aware text comparison, object identity/default members, array/UDT comparison and Microsoft VBA differential validation remain outstanding. `EvalBinary` currently excludes `And`, `Or`, `Xor`, `Eqv`, `Imp` and `Is` until their distinct semantics are modeled.
-\n\n## VBA 逻辑运算与一元 Not（初始子集）\n\n新增 `LogicalBinary`，覆盖 `And`、`Or`、`Xor`、`Eqv`、`Imp`；新增 `EvalUnary(UnaryNot, value)`。这些运算不是 Go 风格短路运算：当前实现按 VBA Boolean 的 -1/0 约定执行位运算。两个 Boolean 操作数返回 Boolean；整数型操作数（Byte、Integer、Long、LongLong、LongPtr）返回 LongLong。\n\n当前明确限制输入范围：不接受 Single/Double、Currency、Decimal、String、Date、Array、UDT 或 Object 的隐式转换；Null 目前统一传播为 Null，Error 保留错误码，Nothing 产生错误 91。Null 与确定值组合时的 VBA 特殊逻辑结果尚未完成参考环境验证，因此暂不实现三值逻辑简化。逻辑运算已纳入 `BinaryOperator` / `EvalBinary`；一元 `Not` 通过独立 `UnaryOperator` / `EvalUnary` 暴露。\n\n测试覆盖 Boolean 真值表、整数位运算、Not、Null/Error/Nothing 和不支持类型。该实现只证明受限子集的 Go 行为，不代表完整 VBA Variant 逻辑兼容；仍需 Microsoft VBA 差分测试、精确子类型提升规则及 AST evaluator 接入。\n
+
+
+## VBA 逻辑运算与一元 Not（初始子集）
+
+新增 `LogicalBinary`，覆盖 `And`、`Or`、`Xor`、`Eqv`、`Imp`；新增 `EvalUnary(UnaryNot, value)`。这些运算不是 Go 风格短路运算：当前实现按 VBA Boolean 的 -1/0 约定执行位运算。两个 Boolean 操作数返回 Boolean；整数型操作数（Byte、Integer、Long、LongLong、LongPtr）返回 LongLong。
+
+当前明确限制输入范围：不接受 Single/Double、Currency、Decimal、String、Date、Array、UDT 或 Object 的隐式转换；Null 目前统一传播为 Null，Error 保留错误码，Nothing 产生错误 91。Null 与确定值组合时的 VBA 特殊逻辑结果尚未完成参考环境验证，因此暂不实现三值逻辑简化。逻辑运算已纳入 `BinaryOperator` / `EvalBinary`；一元 `Not` 通过独立 `UnaryOperator` / `EvalUnary` 暴露。
+
+测试覆盖 Boolean 真值表、整数位运算、Not、Null/Error/Nothing 和不支持类型。该实现只证明受限子集的 Go 行为，不代表完整 VBA Variant 逻辑兼容；仍需 Microsoft VBA 差分测试、精确子类型提升规则及 AST evaluator 接入。
+
 
 ## 对象身份比较 Is（首版）
 
@@ -129,4 +138,8 @@ This implementation is deliberately bounded. Mixed string/numeric/date coercion 
 `Convert(Date, StringKind)` / `CStr(Date)` 现在输出稳定的 `YYYY-MM-DD HH:mm:ss` 文本；该格式是当前 invariant runtime 的确定性表示，不是本地化 VBA `CStr(Date)` 的最终行为。Date 转换为 Double、Single、Currency、Decimal 及整数数值类型时，先通过 `DateToOADate` 转换为 OLE Automation serial，再沿用现有数值转换、银行家舍入和溢出规则。因此可表达 `CDbl(Date)` 一类常见转换，但仍缺少宿主 Locale Provider 和 Microsoft VBA 差分测试。
 
 
-\n\n## Format section parsing（初始词法子集）\n\n数值 `Format` 的 section 扫描已不再直接按分号切割：只在引号外拆分 `;`，跳过反斜杠转义字符，并识别双引号转义。数值占位符 `0` / `#` 的定位会忽略引号和转义字面量；前后缀字面量会移除引号并还原转义字符。日期格式的引号字面量也支持双引号转义。当前仍未实现完整格式语法、错误格式诊断、条件/颜色 section、科学计数法和区域化分隔符。\n
+
+
+## Format section parsing（初始词法子集）
+
+数值 `Format` 的 section 扫描已不再直接按分号切割：只在引号外拆分 `;`，跳过反斜杠转义字符，并识别双引号转义。数值占位符 `0` / `#` 的定位会忽略引号和转义字面量；前后缀字面量会移除引号并还原转义字符。日期格式的引号字面量也支持双引号转义。当前仍未实现完整格式语法、错误格式诊断、条件/颜色 section、科学计数法和区域化分隔符。
