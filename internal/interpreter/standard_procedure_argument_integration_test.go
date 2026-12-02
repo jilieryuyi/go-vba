@@ -190,3 +190,94 @@ func TestStandardProcedureByRefStorageSurvivesMultiLevelForwarding(t *testing.T)
 		t.Fatalf("multi-level ByRef write-back = %v, want 31", value)
 	}
 }
+
+
+func TestStandardProcedureParamArrayBoundsForEmptyAndPopulatedCalls(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("LowerBound", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "LowerBound = LBound(values)"),
+		procedure("UpperBound", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "UpperBound = UBound(values)"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		expression string
+		want       int64
+	}{
+		{expression: "LowerBound()", want: 0},
+		{expression: "UpperBound()", want: -1},
+		{expression: "LowerBound(10)", want: 0},
+		{expression: "UpperBound(10)", want: 0},
+		{expression: "LowerBound(10, 20, 30)", want: 0},
+		{expression: "UpperBound(10, 20, 30)", want: 2},
+	} {
+		t.Run(tc.expression, func(t *testing.T) {
+			value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+			if err != nil {
+				t.Fatal(err)
+			}
+			converted, err := runtime.Convert(value, runtime.LongKind)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := converted.Int64(); got != tc.want {
+				t.Fatalf("%s = %d, want %d", tc.expression, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestArrayBoundBuiltinsValidateAllocationAndDimension(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	matrix, err := runtime.ArrayWithBounds([]runtime.ArrayBound{
+		{Lower: -2, Upper: 1},
+		{Lower: 3, Upper: 5},
+	}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("matrix", matrix); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("unallocated", runtime.UnallocatedArray()); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		expression string
+		want       int64
+	}{
+		{expression: "LBound(matrix)", want: -2},
+		{expression: "UBound(matrix)", want: 1},
+		{expression: "LBound(matrix, 2)", want: 3},
+		{expression: "UBound(matrix, 2)", want: 5},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.expression, err)
+		}
+		converted, err := runtime.Convert(value, runtime.LongKind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := converted.Int64(); got != tc.want {
+			t.Fatalf("%s = %d, want %d", tc.expression, got, tc.want)
+		}
+	}
+	for _, expression := range []string{
+		"LBound(unallocated)",
+		"UBound(matrix, 0)",
+		"LBound(matrix, 3)",
+		"UBound(42)",
+	} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s: expected error", expression)
+		}
+	}
+}
