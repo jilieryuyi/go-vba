@@ -1049,3 +1049,23 @@
 - ParamArray 数组变量作为单一实参的语义。
 - 继续独立调查 ByRef 异常退出写回；不将正常路径结果外推到异常路径。
 - Office VBA 实机差分仍未执行；Go 单测不等于深度兼容验收。
+
+
+## 2026-12-02 — P4-30 Project Reference 歧义与 Const/Enum 混合循环（最新交接）
+
+### 本轮代码
+- `3251961`：补充最高优先级引用项目内部导出歧义时禁止向后回退的回归测试。
+- `97668d1`：补充跨项目 Const → Enum.Member → Const 混合循环测试，期望 SEM026。
+- 现有 resolver 已按 References 声明顺序查找；同一项目多个模块导出同名符号时返回 ErrAmbiguousReferencedName。新增测试锁定“高优先级歧义不得被低优先级唯一结果掩盖”的行为。
+- 混合循环测试复用 P4-29 的共享 Resolver / ExportView 图缓存与统一 visiting 集；需由 CI 验证测试夹具和语义路径。
+
+### 当前验证
+- 两个测试提交已进入 main，尚无可确认的 Go 1.23 CI 结果；本地未运行 Go 命令。
+- 当前计划进度 341/525（65.0%），P4-30 三项仍未勾选。
+- P4-29 原有跨级 Const 依赖闭包及 Const 循环仍以 Go 1.23 run `46804771185` 为已通过基线。
+
+### 下一步
+1. 获取 P4-30 最终提交的 gofmt、`go test ./...`、`go vet ./...` 结果；失败则按日志修复。
+2. 若通过，勾选 P4-30 并重新计算计划进度。
+3. 继续 ParamArray 数组变量作为单一实参的规则；遵循 `DEVELOPMENT_RULES.md`，不把 VB.NET 语义套用到 VBA，需先有 Office VBA 差分证据。
+4. 独立建立 ByRef 异常退出的最小 storage-cell 测试，不将正常返回路径结论外推到 Err.Raise 路径。
