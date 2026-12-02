@@ -6,8 +6,9 @@ import (
 )
 
 // DiagnoseOptionalParameterDefaults ensures Optional parameter defaults are
-// constant expressions. Only literal values, constant/enum-member references,
-// parenthesized expressions, and unary/binary operations are accepted.
+// constant expressions. Constant references are followed recursively so a
+// mutable expression or a cycle cannot pass merely because its outer symbol
+// was declared with Const.
 func DiagnoseOptionalParameterDefaults(declaration ast.Declaration, scope *Scope) []source.Diagnostic {
 	var parameters []*ast.Parameter
 	switch node := declaration.(type) {
@@ -33,40 +34,8 @@ func DiagnoseOptionalParameterDefaults(declaration ast.Declaration, scope *Scope
 	}
 	var visit func(ast.Expression)
 	visit = func(expression ast.Expression) {
-		switch node := expression.(type) {
-		case nil, *ast.LiteralExpression:
-			return
-		case *ast.IdentifierExpression:
-			if scope == nil {
-				add(node, "Optional default identifier must resolve to a constant or enum member")
-				return
-			}
-			symbol, ok := scope.Lookup(node.Name)
-			if !ok || !isConstantDefaultSymbol(symbol) {
-				add(node, "Optional default identifier must refer to a constant or enum member")
-			}
-		case *ast.UnaryExpression:
-			visit(node.Operand)
-		case *ast.BinaryExpression:
-			visit(node.Left)
-			visit(node.Right)
-		case *ast.ParenthesizedExpression:
-			visit(node.Inner)
-		case *ast.MemberExpression:
-			receiver, ok := node.Receiver.(*ast.IdentifierExpression)
-			if !ok || scope == nil {
-				add(node, "qualified Optional default must refer to an enum member")
-				return
-			}
-			enumSymbol, enumOK := scope.Lookup(receiver.Name)
-			memberSymbol, memberOK := scope.Lookup(node.Name)
-			if !enumOK || enumSymbol.Kind != EnumSymbol || !memberOK ||
-				memberSymbol.Kind != EnumMemberSymbol ||
-				normalizeName(memberSymbol.ContainerName) != normalizeName(enumSymbol.Name) {
-				add(node, "qualified Optional default must refer to a member of a declared enum")
-			}
-		default:
-			add(expression, "Optional parameter default must be a compile-time constant expression")
+		if !isConstantDefaultExpression(expression, scope, make(map[*Symbol]bool)) {
+			add(expression, "Optional parameter default must resolve entirely to compile-time constants")
 		}
 	}
 	for _, parameter := range parameters {
@@ -78,19 +47,74 @@ func DiagnoseOptionalParameterDefaults(declaration ast.Declaration, scope *Scope
 	return diagnostics
 }
 
-func isConstantDefaultSymbol(symbol *Symbol) bool {
+func isConstantDefaultExpression(expression ast.Expression, scope *Scope, visiting map[*Symbol]bool) bool {
+	switch node := expression.(type) {
+	case nil, *ast.LiteralExpression:
+		return true
+	case *ast.ParenthesizedExpression:
+		return isConstantDefaultExpression(node.Inner, scope, visiting)
+	case *ast.UnaryExpression:
+		return isConstantDefaultExpression(node.Operand, scope, visiting)
+	case *ast.BinaryExpression:
+		return isConstantDefaultExpression(node.Left, scope, visiting) &&
+			isConstantDefaultExpression(node.Right, scope, visiting)
+	case *ast.IdentifierExpression:
+		if scope == nil {
+			return false
+		}
+		symbol, ok := scope.Lookup(node.Name)
+		return ok && isConstantDefaultSymbol(symbol, scope, visiting)
+	case *ast.MemberExpression:
+		receiver, ok := node.Receiver.(*ast.IdentifierExpression)
+		if !ok || scope == nil {
+			return false
+		}
+		enumSymbol, enumOK := scope.Lookup(receiver.Name)
+		memberSymbol, memberOK := scope.Lookup(node.Name)
+		if !enumOK || enumSymbol.Kind != EnumSymbol || !memberOK ||
+			memberSymbol.Kind != EnumMemberSymbol ||
+			normalizeName(memberSymbol.ContainerName) != normalizeName(enumSymbol.Name) {
+			return false
+		}
+		return isConstantDefaultSymbol(memberSymbol, scope, visiting)
+	default:
+		return false
+	}
+}
+
+func isConstantDefaultSymbol(symbol *Symbol, scope *Scope, visiting map[*Symbol]bool) bool {
 	if symbol == nil {
 		return false
 	}
-	if symbol.Kind == ConstantSymbol || symbol.Kind == EnumMemberSymbol {
-		return true
-	}
-	if symbol.Kind != BuiltinSymbol {
-		return false
-	}
-	for _, name := range vbaBuiltinConstants {
-		if normalizeName(name) == normalizeName(symbol.Name) {
-			return true
+	switch symbol.Kind {
+	case ConstantSymbol:
+		declaration, ok := symbol.Node.(*ast.ConstantDeclaration)
+		if !ok || declaration == nil || declaration.Value == nil || visiting[symbol] {
+			return false
+		}
+		visiting[symbol] = true
+		valid := isConstantDefaultExpression(declaration.Value, scope, visiting)
+		delete(visiting, symbol)
+		return valid
+	case EnumMemberSymbol:
+		member, ok := symbol.Node.(*ast.EnumMember)
+		if !ok || member == nil || member.Value == nil {
+			// An enum member without an explicit value receives its implicit
+			// ordinal value from the Enum declaration.
+			return ok && member != nil
+		}
+		if visiting[symbol] {
+			return false
+		}
+		visiting[symbol] = true
+		valid := isConstantDefaultExpression(member.Value, scope, visiting)
+		delete(visiting, symbol)
+		return valid
+	case BuiltinSymbol:
+		for _, name := range vbaBuiltinConstants {
+			if normalizeName(name) == normalizeName(symbol.Name) {
+				return true
+			}
 		}
 	}
 	return false
