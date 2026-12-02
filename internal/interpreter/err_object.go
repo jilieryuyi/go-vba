@@ -16,6 +16,10 @@ type errState struct {
 	helpFile     string
 	helpContext  int32
 	lastDllError int32
+	// lastRaisedNumber/Description survive Err.Clear and Err.Number writes;
+	// Error() without an argument refers to the most recently raised error.
+	lastRaisedNumber int32
+	lastRaisedDescription string
 }
 
 type errObject struct {
@@ -205,6 +209,7 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 			return runtime.Variant{}, err
 		}
 		o.state.number, o.state.description, o.state.source = checkedNumber, description, source
+		o.state.lastRaisedNumber, o.state.lastRaisedDescription = checkedNumber, description
 		o.state.helpFile, o.state.helpContext = helpFile, checkedHelpContext
 		return runtime.Variant{}, &runtime.RuntimeError{Number: int(number), Description: description, Source: source, HelpFile: helpFile, HelpContext: int(helpContext)}
 	default:
@@ -232,6 +237,8 @@ func (c *EvaluationContext) recordRuntimeError(err error) {
 	}
 	c.errState.number = number
 	c.errState.description = mapped.Description
+	c.errState.lastRaisedNumber = number
+	c.errState.lastRaisedDescription = mapped.Description
 	c.errState.source = mapped.Source
 	c.errState.helpFile = mapped.HelpFile
 	c.errState.helpContext = helpContext
