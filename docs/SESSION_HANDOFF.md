@@ -1,3 +1,23 @@
+## 2026-12-02 — P6-10 Err 属性清除时序
+
+### 本轮交付
+- 将 Err 公共属性清零逻辑集中到 errState.clear；只清除 Number、Description、Source、HelpFile、HelpContext、LastDllError，不覆盖最近一次引发错误的独立记录。
+- 执行任何 On Error 语句时清除 Err 公共属性。
+- 在活动错误处理程序内部执行任意 Resume 形式时清除 Err 公共属性；Resume 退出错误处理状态后，Error() 仍可查询最近一次引发错误的描述。
+- 在错误处理程序内执行 Exit Sub / Exit Function / Exit Property 离开过程时清除 Err 公共属性。
+- 修正原先错误的 Resume Next 测试预期，并新增 On Error GoTo 0 清除测试、Exit Sub/Function 清除测试。
+
+### 提交
+- Err 状态 clear 方法：c46590b6952657bfa8b22593f1fe7541a006c682
+- Resume / On Error / handler Exit 清理：8f6f75153208afab64b4e0fefe1cb309c650e913
+- 回归测试：db26dbfee25a5d64687aa8ea2d77738a82e2e526
+
+### 规范依据与验证边界
+- Microsoft Learn Err object 明确：Err 属性在错误处理程序中的 Resume Next、Exit Sub/Function/Property 后清零；Clear method 进一步说明任意 Resume 形式及任意 On Error 语句都会自动清除 Err。
+- 本轮测试提交尚未获得有效 GitHub Actions workflow；未确认 gofmt、go test ./...、go vet ./...。不计入已完成任务数。
+
+---
+
 ## 2026-12-02 — P6-09（续）Error$ 与 HRESULT 兼容
 
 ### 本轮交付
