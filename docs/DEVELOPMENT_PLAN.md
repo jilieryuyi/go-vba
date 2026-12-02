@@ -1335,3 +1335,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 在有效 Go 1.23 CI Runner 上执行 gofmt、go test ./...、go vet ./...；当前最近 Run 46887141489 未分配 Runner，不能作为验收结果。
 - 提交：实现 11870bad0d02615e09084e022bcdc083cb10e2a9；测试 bdb123a426f6ab71b34480d1d350ae9da181e35a。
 - 边界：本项只修正已识别错误的 Description 一致性，不代表完整 VBA 错误号目录或所有 Go/Host 错误已完成分类。
+
+### P4-05 — Err.Raise 可选参数继承（2026-12-02）
+
+- [x] 遗漏的 Source、Description、HelpFile、HelpContext 继承当前 Err 状态。
+- [x] Missing 视为省略；Empty 视为显式参数，按 VBA 转换规则覆盖已有值。
+- [x] 新增遗漏参数继承与显式 Empty/0 覆盖测试。
+- [ ] 等待有效 Go 1.23 Runner 对 gofmt、go test ./...、go vet ./... 验收。Run 46887773061 已请求重跑。
+- 提交：实现 0e1959bfbe5a59cd685607ad261c25bd2e16ef9e；测试 00493e8ddfcafd06cf158babd8c525c6ffde1708。
+- 规范：MS-VBAL Raise 规定省略参数继承 Err 对象中未清除的属性。
