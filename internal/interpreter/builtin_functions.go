@@ -976,11 +976,39 @@ func builtinStr(arguments []runtime.Variant) (runtime.Variant, error) {
 	if value == 0 {
 		value = 0 // normalize negative zero
 	}
-	formatted := strconv.FormatFloat(value, 'f', -1, 64)
+	formatted := formatVBAStrNumber(value)
 	if value >= 0 {
 		formatted = " " + formatted
 	}
 	return runtime.String(formatted), nil
+}
+
+// formatVBAStrNumber follows the Double-to-String precision and notation
+// limits in MS-VBAL. Double values expose at most 15 significant digits;
+// scientific notation is reserved for values whose integer part needs more
+// than 15 digits. Small magnitudes therefore remain in normal notation.
+func formatVBAStrNumber(value float64) string {
+	if value == 0 {
+		return "0"
+	}
+	shortest := strconv.FormatFloat(value, 'g', 15, 64)
+	if exponentAt := strings.IndexAny(shortest, "eE"); exponentAt >= 0 {
+		exponent, err := strconv.Atoi(shortest[exponentAt+1:])
+		if err == nil && exponent >= 15 {
+			mantissa := strings.TrimRight(strings.TrimRight(shortest[:exponentAt], "0"), ".")
+			return mantissa + "E+" + strconv.Itoa(exponent)
+		}
+	}
+	exponent := int(math.Floor(math.Log10(math.Abs(value))))
+	precision := 14 - exponent
+	if precision < 0 {
+		precision = 0
+	}
+	formatted := strconv.FormatFloat(value, 'f', precision, 64)
+	if strings.Contains(formatted, ".") {
+		formatted = strings.TrimRight(strings.TrimRight(formatted, "0"), ".")
+	}
+	return formatted
 }
 
 // builtinVal parses the longest leading numeric prefix. It intentionally
