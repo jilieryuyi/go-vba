@@ -186,6 +186,8 @@ func evaluateConstantExpressionWithReferencesAndVisiting(expression ast.Expressi
 		return evaluateConstantSymbolWithReferences(symbol, scope, visiting, sourceReferences)
 	}
 	switch node := expression.(type) {
+	case *ast.LiteralExpression:
+		return evaluateLiteral(node.Token)
 	case *ast.ParenthesizedExpression:
 		return evaluateConstantExpressionWithReferencesAndVisiting(node.Inner, scope, references, visiting)
 	case *ast.UnaryExpression:
