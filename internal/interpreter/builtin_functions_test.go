@@ -371,6 +371,32 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 		number, _ := got.Float64()
 		if math.Abs(number-test.want) > 1e-9 { t.Errorf("%s = %v, want %v", test.expression, number, test.want) }
 	}
+	for _, test := range []struct {
+		input string
+		end   int
+		base  int
+		ok    bool
+	}{
+		{input: "123.5E-2tail", end: 9, base: 10, ok: true},
+		{input: "12E+tail", end: 2, base: 10, ok: true},
+		{input: "-&HFFFF%", end: 7, base: 16, ok: true},
+		{input: "&O178", end: 4, base: 8, ok: true},
+		{input: "&H", ok: false},
+		{input: "+", ok: false},
+		{input: "word12", ok: false},
+	} {
+		prefix, ok := scanVBANumericPrefix(test.input)
+		if ok != test.ok {
+			t.Errorf("scanVBANumericPrefix(%q) ok = %v, want %v", test.input, ok, test.ok)
+			continue
+		}
+		if ok && (prefix.end != test.end || prefix.base != test.base) {
+			t.Errorf("scanVBANumericPrefix(%q) = {end:%d base:%d}, want {end:%d base:%d}", test.input, prefix.end, prefix.base, test.end, test.base)
+		}
+		if got := vbaNumericPrefixEnd(test.input); (ok && got != prefix.end) || (!ok && got != -1) {
+			t.Errorf("vbaNumericPrefixEnd(%q) = %d, want shared scanner boundary", test.input, got)
+		}
+	}
 	for _, expression := range []string{`Val("50.5%")`, `Val("12.5&")`, `Val("12.5^")`, `Val("32768%")`, `Val("2147483648&")` } {
 		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
 			t.Errorf("%s: expected type mismatch", expression)
