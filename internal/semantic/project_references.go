@@ -26,29 +26,35 @@ type ProjectReferenceResolver struct {
 	// keeps one export snapshot per project identity, which also makes Symbol
 	// pointers stable while recursively evaluating cross-project constants.
 	nestedResolvers map[string]*ProjectReferenceResolver
+	nestedViews     map[string]*ProjectExportView
 }
 
 // BuildProjectReferenceResolver resolves only loaded project references.
 // Unloaded references remain metadata for a future Type Library/project loader.
 func BuildProjectReferenceResolver(owner *project.Project) (*ProjectReferenceResolver, error) {
+	return buildProjectReferenceResolver(owner, nil, nil)
+}
+
+func buildProjectReferenceResolver(owner *project.Project, nestedResolvers map[string]*ProjectReferenceResolver, nestedViews map[string]*ProjectExportView) (*ProjectReferenceResolver, error) {
 	if owner == nil {
 		return nil, ErrNilProject
 	}
+	if nestedResolvers == nil {
+		nestedResolvers = make(map[string]*ProjectReferenceResolver)
+	}
+	if nestedViews == nil {
+		nestedViews = make(map[string]*ProjectExportView)
+	}
 	resolver := &ProjectReferenceResolver{
-		owner:           owner,
-		aliases:         make(map[string]*ProjectExportView),
-		nestedResolvers: make(map[string]*ProjectReferenceResolver),
+		owner: owner, aliases: make(map[string]*ProjectExportView),
+		nestedResolvers: nestedResolvers, nestedViews: nestedViews,
 	}
 	resolver.nestedResolvers[owner.Identity()] = resolver
-	// A project can be reached through a cycle. Each referenced project is
-	// analyzed once per resolver; its own references are not recursively
-	// imported into the current project's namespace.
-	viewsByProject := make(map[*project.Project]*ProjectExportView)
 	for _, reference := range owner.References {
 		if reference.Target == nil {
 			continue
 		}
-		view := viewsByProject[reference.Target]
+		view := resolver.nestedViews[reference.Target.Identity()]
 		if view == nil && reference.Target != owner {
 			scopes, err := BuildProjectScopes(reference.Target)
 			if err != nil {
@@ -58,10 +64,10 @@ func BuildProjectReferenceResolver(owner *project.Project) (*ProjectReferenceRes
 			if err != nil {
 				return nil, fmt.Errorf("reference %q: %w", reference.Name, err)
 			}
-			viewsByProject[reference.Target] = view
-			resolver.views = append(resolver.views, view)
+			resolver.nestedViews[reference.Target.Identity()] = view
 		}
 		if view != nil {
+			resolver.views = append(resolver.views, view)
 			resolver.aliases[normalizeName(reference.Name)] = view
 		}
 	}
@@ -137,11 +143,10 @@ func (r *ProjectReferenceResolver) ReferencedResolver(alias string) (*ProjectRef
 	if cached := r.nestedResolvers[identity]; cached != nil {
 		return cached, nil
 	}
-	resolver, err := BuildProjectReferenceResolver(target)
+	resolver, err := buildProjectReferenceResolver(target, r.nestedResolvers, r.nestedViews)
 	if err != nil {
 		return nil, err
 	}
-	resolver.nestedResolvers = r.nestedResolvers
 	r.nestedResolvers[identity] = resolver
 	return resolver, nil
 }
