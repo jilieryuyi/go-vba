@@ -2667,3 +2667,190 @@ After = After + 1`),
 		t.Fatal("cross-project GoTo handler left execution frames behind")
 	}
 }
+
+func TestSourceLevelAtoBtoAErrorHandlersRemainScopedAcrossCallbacks(t *testing.T) {
+	projectA := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	projectB := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+
+	if err := projectA.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Leaf", ast.SubProcedure, nil, nil, `On Error GoTo LeafHandler
+Err.Raise 5, "Leaf", "leaf failure"
+GoTo LeafDone
+LeafHandler:
+Resume Next
+LeafDone:`),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectA.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "After", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Run", ast.SubProcedure, nil, nil, `On Error GoTo CallerHandler
+Call Lib.Api.Middle
+After = After + 10
+GoTo CallerDone
+CallerHandler:
+After = After + 100
+Resume Next
+CallerDone:
+After = After + 1`),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectB.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "After", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Middle", ast.SubProcedure, nil, nil, `On Error GoTo MiddleHandler
+Call Root.Api.Leaf
+Err.Raise 6, "Middle", "middle failure"
+GoTo MiddleDone
+MiddleHandler:
+After = After + 1
+Resume Next
+MiddleDone:`),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectA.RegisterProjectReference("Lib", projectB); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectB.RegisterProjectReference("Root", projectA); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := projectA.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("nested project-local handlers should handle their own errors: %v", err)
+	}
+	for _, tc := range []struct {
+		ctx *EvaluationContext
+		mod string
+		name string
+		want int64
+	}{{projectA, "client", "After", 11}, {projectB, "api", "After", 1}} {
+		value, err := tc.ctx.modules[tc.mod].variables.Get(tc.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != tc.want {
+			t.Errorf("%s.%s = %d, want %d", tc.mod, tc.name, got, tc.want)
+		}
+	}
+	for name, ctx := range map[string]*EvaluationContext{"A": projectA, "B": projectB} {
+		if ctx.handlerActive || ctx.resumeNext || ctx.errorLabel != "" {
+			t.Errorf("project %s retained handler state: active=%v resumeNext=%v label=%q",
+				name, ctx.handlerActive, ctx.resumeNext, ctx.errorLabel)
+		}
+		if ctx.callDepth != 0 || len(ctx.callStack) != 0 || ctx.executeDepth != 0 {
+			t.Errorf("project %s retained execution frames: depth=%d stack=%d execute=%d",
+				name, ctx.callDepth, len(ctx.callStack), ctx.executeDepth)
+		}
+		if ctx.currentModule != nil || ctx.Variables != ctx.rootVariables {
+			t.Errorf("project %s did not restore module/root environment", name)
+		}
+	}
+	if projectA.projectExecution.depth() != 0 {
+		t.Fatalf("shared coordinator depth = %d, want 0", projectA.projectExecution.depth())
+	}
+}
+
+func TestCrossProjectResumeRetriesTheFailingCallSite(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("FailOnce", ast.SubProcedure, nil, nil, `Calls = Calls + 1
+If Calls = 1 Then
+Err.Raise 5, "FailOnce", "retry me"
+End If`),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "After", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Run", ast.SubProcedure, nil, nil, `On Error GoTo Handler
+Call Lib.Api.FailOnce
+After = After + 1
+GoTo Done
+Handler:
+Resume
+Done:`),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("cross-project Resume retry failed: %v", err)
+	}
+	calls, err := target.modules["api"].variables.Get("Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 2 {
+		t.Fatalf("target Calls = %d, want 2 (failed call must be retried)", got)
+	}
+	after, err := caller.modules["client"].variables.Get("After")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := after.Int64(); got != 1 {
+		t.Fatalf("caller After = %d, want 1", got)
+	}
+	if caller.handlerActive || caller.errorLabel != "" || target.handlerActive || target.errorLabel != "" {
+		t.Fatal("Resume retry left an active handler in one of the projects")
+	}
+	if caller.projectExecution.depth() != 0 || caller.callDepth != 0 || target.callDepth != 0 {
+		t.Fatal("cross-project Resume retry leaked execution depth")
+	}
+}
+
+func TestCrossProjectResumeLabelContinuesAtCallerLabel(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Fail", ast.SubProcedure, nil, nil, `Calls = Calls + 1
+Err.Raise 5, "Fail", "jump to caller label"`),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "BeforeLabel", Type: &ast.TypeReference{Name: "Long"}}, {Name: "AfterLabel", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Run", ast.SubProcedure, nil, nil, `On Error GoTo Handler
+Call Lib.Api.Fail
+BeforeLabel = 99
+GoTo Done
+Handler:
+Resume ContinueAt
+ContinueAt:
+AfterLabel = AfterLabel + 1
+Done:`),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("cross-project Resume label failed: %v", err)
+	}
+	for _, tc := range []struct{name string; want int64}{{"BeforeLabel", 0}, {"AfterLabel", 1}} {
+		value, err := caller.modules["client"].variables.Get(tc.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != tc.want {
+			t.Errorf("%s = %d, want %d", tc.name, got, tc.want)
+		}
+	}
+	calls, err := target.modules["api"].variables.Get("Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 1 {
+		t.Fatalf("target Calls = %d, want 1", got)
+	}
+	if caller.handlerActive || caller.errorLabel != "" || caller.projectExecution.depth() != 0 {
+		t.Fatal("cross-project Resume label left caller handler/coordinator state behind")
+	}
+}
+
