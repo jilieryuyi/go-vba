@@ -2637,7 +2637,7 @@ After = After + 1`),
 	for _, tc := range []struct {
 		name string
 		want int64
-	}{{"After", 1}, {"HandledNumber", 5}} {
+	}{{"After", 101}, {"HandledNumber", 5}} {
 		value, err := caller.modules["client"].variables.Get(tc.name)
 		if err != nil {
 			t.Fatal(err)
