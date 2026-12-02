@@ -573,3 +573,27 @@ func TestBuiltinErrorWithoutArgumentUsesLastRaisedNotErrNumber(t *testing.T) {
 		t.Fatalf("Error() = %q after Err.Clear, want last raised error description", got)
 	}
 }
+
+
+func TestBuiltinErrorDollarAndHRESULTLookup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for expression, want := range map[string]string{
+		"Error$(6)": "Overflow",
+		"Error$(-2146828282)": "Overflow", // 0x800A0006
+		"Error(-2147352571)": "Type mismatch", // DISP_E_TYPEMISMATCH
+		"Error$(-2147221503)": "Application-defined or object-defined error", // vbObjectError + 1
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Errorf("%s: %v", expression, err)
+			continue
+		}
+		got, err := value.Text()
+		if err != nil || got != want {
+			t.Errorf("%s = %q (%v), want %q", expression, got, err, want)
+		}
+		if value.Kind() != runtime.StringKind {
+			t.Errorf("%s returned Variant kind %v, want String payload", expression, value.Kind())
+		}
+	}
+}
