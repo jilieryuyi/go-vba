@@ -1,8 +1,6 @@
 package semantic
 
-import (
-	"github.com/jilieryuyi/go-vba/internal/ast"
-)
+import "github.com/jilieryuyi/go-vba/internal/ast"
 
 // resolveQualifiedConstantExpression resolves only explicit
 // ProjectAlias.ModuleName.Member and ProjectAlias.ModuleName.Enum.Member
@@ -92,28 +90,39 @@ func evaluateConstantExpressionWithReferences(expression ast.Expression, scope *
 		}
 		switch normalizeName(node.Operator.Lexeme) {
 		case "+":
-			if _, ok := value.numeric(); ok { return value, nil }
+			if _, ok := value.numeric(); ok {
+				return value, nil
+			}
 		case "-":
 			if value.Kind == ConstantInteger {
-				if value.Int == -1<<63 { return ConstantValue{}, ErrConstantOverflow }
+				if value.Int == -1<<63 {
+					return ConstantValue{}, ErrConstantOverflow
+				}
 				return ConstantValue{Kind: ConstantInteger, Int: -value.Int}, nil
 			}
-			if number, ok := value.numeric(); ok { return ConstantValue{Kind: ConstantFloat, Float: -number}, nil }
+			if number, ok := value.numeric(); ok {
+				return ConstantValue{Kind: ConstantFloat, Float: -number}, nil
+			}
 		case "not":
-			if value.Kind == ConstantBoolean { return ConstantValue{Kind: ConstantBoolean, Bool: !value.Bool}, nil }
-			if value.Kind == ConstantInteger { return ConstantValue{Kind: ConstantInteger, Int: ^value.Int}, nil }
+			if value.Kind == ConstantBoolean {
+				return ConstantValue{Kind: ConstantBoolean, Bool: !value.Bool}, nil
+			}
+			if value.Kind == ConstantInteger {
+				return ConstantValue{Kind: ConstantInteger, Int: ^value.Int}, nil
+			}
 		}
 		return ConstantValue{}, ErrNotConstantExpression
 	case *ast.BinaryExpression:
 		left, err := evaluateConstantExpressionWithReferences(node.Left, scope, references)
-		if err != nil { return ConstantValue{}, err }
+		if err != nil {
+			return ConstantValue{}, err
+		}
 		right, err := evaluateConstantExpressionWithReferences(node.Right, scope, references)
-		if err != nil { return ConstantValue{}, err }
+		if err != nil {
+			return ConstantValue{}, err
+		}
 		return evaluateConstantBinary(left, right, node.Operator)
-	case *ast.MemberExpression:
-		return EvaluateConstantExpression(expression, scope)
 	default:
 		return EvaluateConstantExpression(expression, scope)
 	}
 }
-
