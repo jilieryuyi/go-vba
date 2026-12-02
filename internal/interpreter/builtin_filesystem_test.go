@@ -53,6 +53,41 @@ func (fs *testFileSystem) RemoveFile(path string) error {
 	return nil
 }
 
+func (fs *testFileSystem) MakeDir(name string) error {
+	if _, exists := fs.entries[name]; exists {
+		return errors.New("path already exists")
+	}
+	fs.entries[name] = VBAFileInfo{IsDir: true, Attributes: vbDirectoryAttr}
+	return nil
+}
+
+func (fs *testFileSystem) RemoveDir(name string) error {
+	info, exists := fs.entries[name]
+	if !exists {
+		return errors.New("directory not found")
+	}
+	if !info.IsDir {
+		return errors.New("path is not a directory")
+	}
+	prefix := strings.TrimRight(name, "/\\") + "/"
+	for child := range fs.entries {
+		if strings.HasPrefix(child, prefix) {
+			return errors.New("directory is not empty")
+		}
+	}
+	delete(fs.entries, name)
+	return nil
+}
+
+func (fs *testFileSystem) ChangeDir(name string) error {
+	info, exists := fs.entries[name]
+	if !exists || !info.IsDir {
+		return errors.New("directory not found")
+	}
+	fs.current = name
+	return nil
+}
+
 func (fs *testFileSystem) RemoveFiles(pattern string) error {
 	directory, mask := path.Split(strings.ReplaceAll(pattern, "\\", "/"))
 	if directory == "" {
@@ -296,5 +331,64 @@ func TestKillSupportsProviderManagedWildcards(t *testing.T) {
 	}
 	if _, err := ctx.Evaluate(parseExpressionForContext(`Kill("*.missing")`)); err == nil {
 		t.Fatal("Kill wildcard with no matches must report provider error")
+	}
+}
+
+
+func TestDirectoryMutationBuiltins(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	fs := &testFileSystem{
+		entries: map[string]VBAFileInfo{
+			"workspace": {IsDir: true, Attributes: vbDirectoryAttr},
+			"busy":      {IsDir: true, Attributes: vbDirectoryAttr},
+			"busy/file.txt": {Size: 1},
+		},
+		current: ".",
+	}
+	ctx.SetFileSystem(fs)
+	eval := func(expression string) (runtime.Variant, error) {
+		t.Helper()
+		return ctx.Evaluate(parseExpressionForContext(expression))
+	}
+	if _, err := eval(`MkDir("newdir")`); err != nil {
+		t.Fatalf("MkDir: %v", err)
+	}
+	if info := fs.entries["newdir"]; !info.IsDir {
+		t.Fatal("MkDir did not create a directory")
+	}
+	if _, err := eval(`RmDir("newdir")`); err != nil {
+		t.Fatalf("RmDir: %v", err)
+	}
+	if _, exists := fs.entries["newdir"]; exists {
+		t.Fatal("RmDir did not remove the directory")
+	}
+	if _, err := eval(`RmDir("busy")`); err == nil {
+		t.Fatal("RmDir must propagate non-empty directory failure")
+	}
+	if _, err := eval(`RmDir("busy/file.txt")`); err == nil {
+		t.Fatal("RmDir must reject a file path")
+	}
+	if _, err := eval(`ChDir("workspace")`); err != nil {
+		t.Fatalf("ChDir: %v", err)
+	}
+	value, err := eval("CurDir()")
+	if err != nil {
+		t.Fatalf("CurDir after ChDir: %v", err)
+	}
+	if got, _ := value.Text(); got != "workspace" {
+		t.Fatalf("CurDir after ChDir = %q, want workspace", got)
+	}
+	if _, err := eval(`ChDir("busy/file.txt")`); err == nil {
+		t.Fatal("ChDir must reject a file path")
+	}
+}
+
+func TestDirectoryMutationRequiresOptionalCapability(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&metadataOnlyFileSystem{})
+	for _, expression := range []string{`MkDir("x")`, `RmDir("x")`, `ChDir("x")`} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s must reject providers without directory mutation capability", expression)
+		}
 	}
 }
