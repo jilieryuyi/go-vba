@@ -1557,3 +1557,13 @@
 - 代码提交：`5fbd5152d3055428fbf677f61ab766a8ec5f05f4`、`d2c6fadc718ae474b55e5dc9e43b4b9bda2a177c`、`fc5837d8ab5927dc904bfb74f1620c5a32a95be7`、`da84c33e5a4c9c9b6f529cf8ef3ca01ec99e6e16`、`05e07e48d817a82d3e97d607fd51c8c2cf2377a4`、`bd9e02e1fdbe0cacb2f975a897db8e58bbfc314a`。
 - 验收状态：尚无可验证的 CI status checks（combined status 返回空），当前不能宣称 gofmt / go test / go vet 通过；未进行 Windows Office VBA 差分。P6-27 暂不勾选，开发进度保持 342/522（65.5%）。
 - 后续优先：取得可执行的 CI 验收，补齐更多 invariant 日期时间组合与错误语义；再继续 P6-26 的 Hex/Oct 类型宽度和 Val 后缀规则。
+
+
+## 2026-12-02 — P6-26 Hex / Oct / Val 语义校正
+
+- 依据 Microsoft MS-VBAL 的 Hex / Oct Runtime Semantics 修正此前“按输入子类型分别输出 Byte/Integer/Long 位宽”的错误实现：只有 LongLong 输入保留 64 位；其他输入先转换为 Long。Long 负数 -32767..-1 使用 16-bit 补码，-32768..MinLong 使用 32-bit 补码；LongLong 负数使用 64-bit 补码。正数无前导零。
+- Hex / Oct 对 Null 返回 Null、Empty 返回 "0"。新增 LongLong、16/32/64 位负数边界、Null/Empty 测试。
+- Val 按官方说明移除空格、Tab、CR、LF 后再解析，新增 `Val("2 45 7") = 2457`。
+- 提交：`d1321b1d3c9998606d4411ec101f9c1e7d6cba30`、`64c4bbfabcf3455255f8c019d97b85804040cfe6`、`18db6a22a5e1ab9ea27e8e8c610e20e60e42b3fc`、`00c1dc6a509e4ba77f1bb4c33bfb965d8f6a25e8`、`22cd8f5f0e757b87c207399ff511605be30db191`。
+- 本轮通过代码检查和 Microsoft VBA 规范资料进行语义校准；尚未执行 Go 编译、gofmt、go test 或 go vet，也没有有效 CI checks，不能宣称测试通过。
+- 下一步优先处理 Val 的类型后缀（%、&、^、!、@、#、$）和错误/Null/Empty 传播，再处理 Str 的精度与科学计数法输出。
