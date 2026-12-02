@@ -54,17 +54,12 @@ func builtinFormat(args []runtime.Variant) (runtime.Variant, error) {
 		return runtime.Convert(args[0], runtime.StringKind)
 	}
 	sections := splitFormatSections(format)
-	if len(sections) > 3 {
+	if len(sections) > 4 {
 		return runtime.Variant{}, fmt.Errorf("Format: %w", runtime.ErrTypeMismatch)
 	}
-	section := sections[0]
-	abs := math.Abs(n)
-	if n < 0 && len(sections) >= 2 {
-		section = sections[1]
-	} else if n == 0 && len(sections) == 3 {
-		section = sections[2]
-	}
-	return runtime.String(formatNumericSection(abs, n < 0 && len(sections) < 2, section)), nil
+	section, conditional := selectNumericFormatSection(n, sections)
+	section = stripFormatDirectives(section)
+	return runtime.String(formatNumericSection(math.Abs(n), n < 0 && !conditional && len(sections) < 2, section)), nil
 }
 
 func formatNumericSection(value float64, negative bool, section string) string {
@@ -226,4 +221,137 @@ func formatPlaceholderRange(section string) (int, int) {
 		}
 	}
 	return first, last
+}
+
+
+type numericFormatCondition struct {
+	operator string
+	value    float64
+}
+
+func selectNumericFormatSection(value float64, sections []string) (string, bool) {
+	conditional := false
+	fallback := ""
+	for _, raw := range sections {
+		section := strings.TrimSpace(raw)
+		condition, rest, ok := leadingFormatCondition(section)
+		if !ok {
+			if fallback == "" {
+				fallback = section
+			}
+			continue
+		}
+		conditional = true
+		if condition.matches(value) {
+			return rest, true
+		}
+	}
+	if conditional {
+		return fallback, true
+	}
+	index := 0
+	if value < 0 && len(sections) >= 2 {
+		index = 1
+	} else if value == 0 && len(sections) >= 3 {
+		index = 2
+	}
+	return sections[index], false
+}
+
+func leadingFormatCondition(section string) (numericFormatCondition, string, bool) {
+	section = strings.TrimSpace(section)
+	if len(section) < 4 || section[0] != '[' {
+		return numericFormatCondition{}, section, false
+	}
+	end := strings.IndexByte(section, ']')
+	if end < 0 {
+		return numericFormatCondition{}, section, false
+	}
+	body := strings.TrimSpace(section[1:end])
+	operators := []string{">=", "<=", "<>", ">", "<", "="}
+	for _, operator := range operators {
+		if strings.HasPrefix(body, operator) {
+			n, err := strconv.ParseFloat(strings.TrimSpace(body[len(operator):]), 64)
+			if err != nil {
+				return numericFormatCondition{}, section, false
+			}
+			return numericFormatCondition{operator: operator, value: n}, strings.TrimSpace(section[end+1:]), true
+		}
+	}
+	return numericFormatCondition{}, section, false
+}
+
+func (c numericFormatCondition) matches(value float64) bool {
+	switch c.operator {
+	case ">=":
+		return value >= c.value
+	case "<=":
+		return value <= c.value
+	case "<>":
+		return value != c.value
+	case ">":
+		return value > c.value
+	case "<":
+		return value < c.value
+	case "=":
+		return value == c.value
+	default:
+		return false
+	}
+}
+
+func stripFormatDirectives(section string) string {
+	var out strings.Builder
+	quoted := false
+	for i := 0; i < len(section); i++ {
+		switch section[i] {
+		case '\\':
+			out.WriteByte(section[i])
+			if i+1 < len(section) {
+				i++
+				out.WriteByte(section[i])
+			}
+		case '"':
+			out.WriteByte(section[i])
+			if quoted && i+1 < len(section) && section[i+1] == '"' {
+				i++
+				out.WriteByte(section[i])
+			} else {
+				quoted = !quoted
+			}
+		case '[':
+			if !quoted {
+				end := strings.IndexByte(section[i+1:], ']')
+				if end >= 0 {
+					body := strings.TrimSpace(section[i+1 : i+1+end])
+					if isFormatColorDirective(body) || isFormatConditionDirective(body) {
+						i += end + 1
+						continue
+					}
+				}
+			}
+			out.WriteByte(section[i])
+		default:
+			out.WriteByte(section[i])
+		}
+	}
+	return out.String()
+}
+
+func isFormatConditionDirective(body string) bool {
+	_, _, ok := leadingFormatCondition("[" + body + "]0")
+	return ok
+}
+
+func isFormatColorDirective(body string) bool {
+	lower := strings.ToLower(strings.TrimSpace(body))
+	switch lower {
+	case "black", "blue", "cyan", "green", "magenta", "red", "white", "yellow":
+		return true
+	}
+	if strings.HasPrefix(lower, "color ") {
+		n, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(lower, "color ")))
+		return err == nil && n >= 1 && n <= 56
+	}
+	return false
 }
