@@ -454,13 +454,20 @@ func TestCallerResumeNextAndByRefStorageSurviveFailingNestedProcedure(t *testing
 	module := &ast.Module{Name: "ByRefFailureRecovery", Declarations: []ast.Declaration{
 		procedure("IncrementThenFail", ast.SubProcedure, []*ast.Parameter{
 			{Name: "target", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
-		}, nil, "target = target + 1\nmissingInChild = 1"),
+		}, nil, "target = target + 1\nErr.Raise 513, \"ByRefFailureRecovery\", \"child failed\""),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
 
-	statements := parseStatementsForContext("On Error Resume Next\nIncrementThenFail counter\ncounter = counter + 10\nafterCall = Err.Number")
+	initial, err := ctx.Variables.Get("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := initial.Int64(); got != 30 {
+		t.Fatalf("counter before call = %d, want 30", got)
+	}
+	statements := parseStatementsForContext("On Error Resume Next\nIncrementThenFail counter\nafterCall = Err.Number\ncounter = counter + 10")
 	if err := ctx.Execute(statements); err != nil {
 		t.Fatalf("caller Resume Next should recover from child failure: %v", err)
 	}
@@ -475,8 +482,8 @@ func TestCallerResumeNextAndByRefStorageSurviveFailingNestedProcedure(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := errorNumber.Int64(); got != 5 {
-		t.Fatalf("Err.Number observed by caller = %d, want 5", got)
+	if got, _ := errorNumber.Int64(); got != 513 {
+		t.Fatalf("Err.Number observed by caller = %d, want 513", got)
 	}
 	if !ctx.resumeNext {
 		t.Fatal("caller Resume Next state should remain active after child returns")
