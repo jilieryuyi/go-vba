@@ -229,3 +229,31 @@ func TestErrorDefinitionLookup(t *testing.T) {
 		t.Fatal("unknown error number unexpectedly found")
 	}
 }
+
+
+func TestConvertDateToStringAndNumeric(t *testing.T) {
+	date, err := DateFromOADate(45292.5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Convert(date, StringKind); err != nil {
+		t.Fatal(err)
+	} else if value, _ := got.Text(); value != "2024-01-01 12:00:00" {
+		t.Fatalf("Date to String = %q, want 2024-01-01 12:00:00", value)
+	}
+	if got, err := Convert(date, DoubleKind); err != nil {
+		t.Fatal(err)
+	} else if value, _ := got.Float64(); value != 45292.5 {
+		t.Fatalf("Date to Double = %v, want 45292.5", value)
+	}
+	if got, err := Convert(date, LongKind); err != nil {
+		t.Fatal(err)
+	} else if value, _ := got.Int64(); value != 45292 {
+		t.Fatalf("Date to Long = %d, want ties-to-even 45292", value)
+	}
+	if got, err := Convert(date, CurrencyKind); err != nil {
+		t.Fatal(err)
+	} else if value, _ := got.Int64(); value != 452925000 {
+		t.Fatalf("Date to Currency scaled = %d, want 452925000", value)
+	}
+}
