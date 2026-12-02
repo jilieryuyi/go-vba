@@ -193,6 +193,19 @@ func TestFormatColorBeforeCondition(t *testing.T) {
 	}
 }
 
+
+func TestFormatScientificIgnoresQuotedAndEscapedExponentMarkers(t *testing.T) {
+	for _, pattern := range []string{`"E"0.0`, `0\E+00`, `0"."0`} {
+		if got, ok := formatScientificPattern(12, false, "", "", pattern); ok {
+			t.Errorf("formatScientificPattern(%q) = %q, true; want no scientific match", pattern, got)
+		}
+	}
+	if got, ok := formatScientificPattern(12, false, "", "", `0"."0E+00`); !ok || got != "1E+01" {
+		t.Errorf("quoted decimal separator scientific pattern = %q, %v; want 1E+01, true", got, ok)
+	}
+}
+
+
 func TestFormatScientificNumericPatterns(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	tests := []struct {
