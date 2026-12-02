@@ -377,7 +377,7 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 		base  int
 		ok    bool
 	}{
-		{input: "123.5E-2tail", end: 9, base: 10, ok: true},
+		{input: "123.5E-2tail", end: 8, base: 10, ok: true},
 		{input: "12E+tail", end: 2, base: 10, ok: true},
 		{input: "-&HFFFF%", end: 7, base: 16, ok: true},
 		{input: "&O178", end: 4, base: 8, ok: true},
