@@ -218,3 +218,72 @@ func TestErrStateUsesHostErrorAdapter(t *testing.T) {
 		}
 	}
 }
+
+
+func TestErrLongPropertiesRejectOverflowWithoutTruncation(t *testing.T) {
+	state := &errState{number: 17, description: "preserve", source: "existing", helpContext: 23}
+	object := &errObject{state: state}
+
+	for _, tc := range []struct {
+		name  string
+		value runtime.Variant
+	}{
+		{name: "Number", value: runtime.Long(2147483648)},
+		{name: "NumberNegative", value: runtime.Long(-2147483649)},
+		{name: "HelpContext", value: runtime.Long(2147483648)},
+	} {
+		member := tc.name
+		if member == "NumberNegative" {
+			member = "Number"
+		}
+		if member == "Number" || member == "NumberNegative" {
+			err := object.LetMember(member, tc.value)
+			if !errors.Is(err, runtime.ErrOverflow) {
+				t.Errorf("Err.%s assignment error = %v, want ErrOverflow", member, err)
+			}
+		} else {
+			err := object.LetMember(member, tc.value)
+			if !errors.Is(err, runtime.ErrOverflow) {
+				t.Errorf("Err.%s assignment error = %v, want ErrOverflow", member, err)
+			}
+		}
+		if state.number != 17 || state.description != "preserve" ||
+			state.source != "existing" || state.helpContext != 23 {
+			t.Fatalf("Err state mutated after rejected %s assignment: %#v", tc.name, state)
+		}
+	}
+}
+
+func TestErrRaiseRejectsLongOverflowBeforeUpdatingState(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		arguments []runtime.Variant
+	}{
+		{
+			name: "number",
+			arguments: []runtime.Variant{
+				runtime.Long(2147483648), runtime.String("new-source"), runtime.String("new-description"),
+			},
+		},
+		{
+			name: "help context",
+			arguments: []runtime.Variant{
+				runtime.Long(5), runtime.String("new-source"), runtime.String("new-description"),
+				runtime.String("help.chm"), runtime.Long(2147483648),
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			state := &errState{number: 17, description: "preserve", source: "existing", helpFile: "old.chm", helpContext: 23}
+			object := &errObject{state: state}
+			_, err := object.InvokeMember("Raise", tc.arguments)
+			if !errors.Is(err, runtime.ErrOverflow) {
+				t.Fatalf("Err.Raise error = %v, want ErrOverflow", err)
+			}
+			if state.number != 17 || state.description != "preserve" ||
+				state.source != "existing" || state.helpFile != "old.chm" || state.helpContext != 23 {
+				t.Fatalf("Err.Raise mutated state after rejected %s: %#v", tc.name, state)
+			}
+		})
+	}
+}
