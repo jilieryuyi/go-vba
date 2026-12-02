@@ -1157,3 +1157,14 @@
 3. 覆盖 `On Error Resume Next` / `Err.Raise` 跨项目边界，明确错误处理器归属调用方还是被调用方，避免错误状态串线。
 4. 增加 ByRef UDT/数组参数在运行时错误前后写回的回归，尤其验证类型 identity 与数组 bounds 不被错误路径破坏。
 
+## 2026-12-02 — 源码级跨项目错误恢复交接
+
+### 本轮新增
+- `TestSourceLevelCrossProjectByRefRestoresFramesAfterRuntimeError`：从 VBA 源码调用 `Lib.Api.MutateThenRaise(value)`，验证 ByRef 修改和目标模块副作用在 `Err.Raise` 后保留，同时两个独立 EvaluationContext 的执行帧状态正确恢复。
+- CI Run `46836661459`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全通过。测试提交 `3bb25137ad275d220b614815a72013d24895c00d`，格式规范提交 `4db9ee3db90672f98ec0d1704709a333e82cb4bd`。
+
+### 下一步
+1. 增加 A → B → A 跨项目嵌套回调，检查共享 coordinator 的错误帧顺序和两个上下文的模块/环境恢复。
+2. 覆盖跨项目 `On Error Resume Next`，验证错误处理器作用域与 `Err` 状态不会错误泄漏到另一项目。
+3. 增加跨项目 ByRef UDT、数组在错误退出时的写回回归。
+
