@@ -1619,3 +1619,52 @@ func TestIsMissingDistinguishesParamArrayAndExplicitNull(t *testing.T) {
 		}
 	}
 }
+
+
+func TestOptionalByRefDefaultBindsLocalTypedValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("UseDefault", ast.SubProcedure, []*ast.Parameter{{
+			Name: "value", Passing: ast.ByRef, Optional: true,
+			Type: &ast.TypeReference{Name: "Long"},
+			Default: parseExpressionForContext("7"),
+		}}, nil, "value = value + 1\nobserved = value"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("observed", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("UseDefault")); err != nil {
+		t.Fatalf("invoke with omitted Optional ByRef default: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("observed"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := got.Int64(); n != 8 {
+		t.Fatalf("callee local value after mutation = %v, want 8", got)
+	}
+}
+
+func TestOptionalByRefDefaultUsesDeclaredTypeConversion(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("UseDefault", ast.FunctionProcedure, []*ast.Parameter{{
+			Name: "value", Passing: ast.ByRef, Optional: true,
+			Type: &ast.TypeReference{Name: "Long"},
+			Default: parseExpressionForContext("7.8"),
+		}}, &ast.TypeReference{Name: "Long"}, "UseDefault = value"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("UseDefault()"))
+	if err != nil {
+		t.Fatalf("invoke with typed Optional default: %v", err)
+	}
+	if n, _ := got.Int64(); n != 8 {
+		t.Fatalf("typed default result = %v, want converted Long 8", got)
+	}
+}
