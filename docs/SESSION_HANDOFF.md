@@ -1510,3 +1510,13 @@
 - Format(Date, pattern) 的 ddd/dddd/mmm/mmmm token 现从 EvaluationContext 的 Locale Provider 取值；增加西班牙语名称和旧 Provider 回退测试。
 - 变更提交：721892778b2cfc48b775403c7506976676007514、3a340254043c0fdd24021a824a1b45d87d03836d、c7051c8653f9f742468f3baed50b6eecd89b5925、cf49ea6d9a48192a5069f44a891d037fd2cd988b。
 - 测试尚未由本地 Go 工具链或有效 GitHub Runner 执行。后续需先验收本批，再继续日期分隔符、AM/PM、货币和区域日期解析；不要把当前日期名称支持描述为完整区域化。
+
+
+## 2026-12-02 — Format 日期标点与 AM/PM 区域化
+
+- 新增可选 FormatDatePunctuationProvider：DateSeparator、TimeSeparator、AMDesignator、PMDesignator。未实现扩展的既有 Provider 保持兼容。
+- Format 日期格式字符串中，未引用/未转义的 / 与 : 由宿主提供分隔符；引号内容与反斜杠转义内容保持字面值。
+- AM/PM 与 A/P 现在使用宿主设计符，空值或未实现扩展时回退英文。
+- 修复上一批日期名称代码遗漏 time 包导入的问题；本轮修正日期格式测试用例中的转义写法。
+- 变更提交：09149ab2dd728271299568f1808625d566c25984、dc4853b85ee59ed298029731557ebf714dd56ffd、c773804d83adb5b9318c64703b7fa2be8ae4e79d、d359647032911446d9e4ddaa3f5654cf769b9fde、6e03fd9ccc734a54d316ea8ce44dab921e569299。
+- 当前未取得有效 CI Runner 结果，尚不能声称 gofmt、go test 或 go vet 通过。下一批优先审查 Format 默认日期输出及日期区域解析，再推进货币格式；所有宿主区域策略仍由调用方注入。
