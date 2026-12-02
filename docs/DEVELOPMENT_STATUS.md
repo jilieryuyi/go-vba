@@ -2767,8 +2767,19 @@
 
 - 在 `internal/interpreter/builtin_functions.go` 注册 `LBound` / `UBound`，支持一维默认维度及显式维度参数。
 - 维度边界从 `runtime.Variant.ArrayBounds()` 读取，未分配数组、非数组、维度小于 1 或超过维数时返回错误；Long 返回值溢出时显式拒绝。
-- 在标准模块过程集成测试中验证零元素 ParamArray：`LBound(values)=0`、`UBound(values)=-1)；另覆盖 1/N 元素、负下界、多维数组、未分配数组和非法维度。
+- 在标准模块过程集成测试中验证零元素 ParamArray：`LBound(values)=0`、`UBound(values)=-1`；另覆盖 1/N 元素、负下界、多维数组、未分配数组和非法维度。
 - 代码提交：`1d5c63abb8c0fb0c51b593b7004b8fee08c54cdb`；测试提交：`e0295c03b7131d1a131eb25f971f8e95d2bf8576`；格式整理提交：`7945e8b28971a723cbf5a00ecbf828aa920bf40d`。
-- **验证状态：** 当前 GitHub commit status 未返回检查项，未取得可确认的 Go 1.23 workflow 结果；不得声称 gofmt、`go test ./...` 或 `go vet ./...` 已通过。
-- **进度：** 329/500（65.8%），按计划复选框统计；本项 CI 验收未勾选。此数字不是 Office VBA 兼容率。
+- **验证状态：** Go 1.23 workflow run 46800641957 已完成，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **进度：** 330/500（66.0%），按计划复选框统计；此数字不是 Office VBA 兼容率。
 - **兼容性边界：** 空 ParamArray 的 LBound=0 / UBound=-1 是当前数组模型约定，尚待 Windows Office VBA 差分核对，尤其是具体错误号与版本差异。
+
+
+## 2026-12-02 — P4-27 ParamArray 语义收敛与转发回归（CI 待验收）
+
+- 清理 `builtin_functions.go` 中重复的 LBound / UBound BuiltinFunction 注册与辅助实现。解释器的 `evaluateCallAt` 已优先通过 `evaluateArrayBuiltin` 分派数组 intrinsic，保留两套实现会造成错误类型和边界行为不一致；现在统一由数组 intrinsic 路径处理。
+- 新增 Option Base 1 回归：ParamArray 的下界仍为 0，空数组上界为 -1，两个元素上界为 1。
+- 新增两层 ParamArray 调用：外层过程读取各元素，再逐个传入内层 ParamArray，验证转发后的数量和下标语义。
+- 代码提交：`71cedb5375ca6c309aec49fa4d497ed40dab55d0`；测试提交：`c4aa238179d247cbc21e1f862b8568d9fe7af54b`；格式修正：`b95f9274f360afbf6da8553c037fba82cc4b3112`。
+- **验证状态：** 最新 Go 1.23 workflow run 46801312925 正在执行；此前一次仅因新增测试文件多一行空行导致 gofmt 检查失败，已修正并触发新 run。尚不将本项标记为 CI 通过。
+- **进度：** 330/500（66.0%）。只统计已完成并验收的计划项；新测试项待 CI 后计入。
+- **兼容性边界：** 当前多层转发覆盖的是元素显式展开；ParamArray 数组本身作为单个实参的规则仍待 VBA 实机差分确认。
