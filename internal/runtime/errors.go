@@ -106,8 +106,6 @@ func VBAErrorNumberFromHRESULT(value int64) (int, bool) {
 		return 445, true
 	case 0x80004002: // E_NOINTERFACE
 		return 430, true
-	case 0x80004003: // E_POINTER
-		return E_POINTER_VBA_ERROR, true
 	case 0x80004004: // E_ABORT
 		return 17, true
 	case 0x80020001, // DISP_E_UNKNOWNINTERFACE
@@ -143,7 +141,6 @@ func VBAErrorNumberFromHRESULT(value int64) (int, bool) {
 	}
 }
 
-const E_POINTER_VBA_ERROR = 10001 // Access violation; implementation-specific VBA mapping.
 
 // ErrorDefinitionFor returns the canonical definition for a known VBA error.
 func ErrorDefinitionFor(number int) (ErrorDefinition, bool) {
