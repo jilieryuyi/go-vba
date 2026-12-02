@@ -3274,3 +3274,14 @@
 - 依据 MS-VBAL 5.5.1.2.4 的 numeric-to-String 规则（Double 最多 15 位有效数字，整数部分超过上限时科学计数法）以及 Str 的正数前导空格规则。
 - 提交：实现 `a4f900578d472bb4f24c51bbbeddfb3b6bffdfb3`；测试 `64d667d6ebb89db52bbcd2fd895c5838488aeff4`。
 - 尚未运行 `gofmt`、`go test ./...`、`go test -race ./...` 或 `go vet ./...`，也未取得有效 CI Runner 结果；本批不计入已验收任务数。需继续用 Windows Office VBA 对边界值进行差分验证。
+
+
+## 2026-12-02 — P6-28 Val 后缀解析边界修复
+
+- 检查最新 builtin_functions.go 时发现，上一轮后缀实现的 $ 分支在提交过程中被截断，后续函数片段重复拼接，导致源码尾部存在不完整 switch case 与重复函数定义风险。本轮重建 builtinVal 至文件末尾的解析代码，恢复完整后缀映射和唯一的进制解析实现。
+- vbaNumericPrefixEnd 现在在没有有效数字时返回 -1；仅在有效数字前缀后识别紧邻后缀，避免把 % 或 -&H% 这类无数字输入误判为带类型后缀的数字。
+- 明确恢复 $ → StringKind 的转换校验；整数后缀先检查小数，再执行目标类型范围转换。
+- 新增 Val("12$")、Val("%")、Val("-&H%") 与 Integer/Long 后缀溢出测试。
+- 实现提交：d56d468245b0ed2dc7831dd24fc1e14d4bc09711；测试提交：1920144479533394be12f2516fedffdea24fc840。
+- 验收状态：尚未执行 gofmt、go test ./...、go vet ./...；当前未取得有效 CI 结果。本轮不计入已验收任务数，进度仍为 342/522（65.5%）。
+- 后续边界：仍需在 Windows Office VBA 中验证 $、基数前缀与后缀组合、符号组合、LongLong 32-bit host 限制及精确错误编号。
