@@ -69,6 +69,8 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 			return runtime.Boolean(args[0].Kind() == runtime.ErrorKind), nil
 		},
 		"IsNumeric":   builtinIsNumeric,
+		"LBound":      builtinArrayBound(false),
+		"UBound":      builtinArrayBound(true),
 		"TypeName":    builtinTypeName,
 		"VarType":     builtinVarType,
 		"CBool":       conversionBuiltin("CBool", runtime.BooleanKind),
@@ -732,4 +734,46 @@ func builtinRound(arguments []runtime.Variant) (runtime.Variant, error) {
 		return runtime.Variant{}, runtime.ErrOverflow
 	}
 	return runtime.Double(rounded), nil
+}
+
+
+func builtinArrayBound(upper bool) BuiltinFunction {
+	name := "LBound"
+	if upper {
+		name = "UBound"
+	}
+	return func(arguments []runtime.Variant) (runtime.Variant, error) {
+		if err := requireBuiltinArity(name, arguments, 1, 2); err != nil {
+			return runtime.Variant{}, err
+		}
+		array := arguments[0]
+		if array.Kind() != runtime.ArrayKind {
+			return runtime.Variant{}, fmt.Errorf("%s: %w", name, runtime.ErrKindMismatch)
+		}
+		bounds, err := array.ArrayBounds()
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("%s: %w", name, err)
+		}
+		if len(bounds) == 0 {
+			return runtime.Variant{}, fmt.Errorf("%s: %w", name, runtime.ErrArrayNotAllocated)
+		}
+		dimension := int64(1)
+		if len(arguments) == 2 {
+			dimension, err = builtinIntegerArgument(name, arguments[1])
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+		}
+		if dimension < 1 || dimension > int64(len(bounds)) {
+			return runtime.Variant{}, fmt.Errorf("%s: %w", name, runtime.ErrArrayDimensionMismatch)
+		}
+		bound := bounds[dimension-1].Lower
+		if upper {
+			bound = bounds[dimension-1].Upper
+		}
+		if bound < math.MinInt32 || bound > math.MaxInt32 {
+			return runtime.Variant{}, fmt.Errorf("%s: %w", name, runtime.ErrOverflow)
+		}
+		return runtime.Long(int32(bound)), nil
+	}
 }
