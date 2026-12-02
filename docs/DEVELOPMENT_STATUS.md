@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P6 — 标准库与 Host Adapter（进行中）；P4/P5 核心执行链已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：329/504 项完成，约 65.3%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
+| 总体完成度 | 按当前开发计划显式复选框统计：331/507 项完成，约 65.3%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -3188,3 +3188,12 @@
 
 
 - 最新任务统计：329/504，约 65.3%（本阶段新增 6 项任务，其中 4 项完成）。
+
+
+### P6-23 — Format 日期名称区域化（2026-12-02）
+
+- [x] 扩展可选接口 FormatDateLocaleProvider，提供月份名称和星期名称（完整/缩写）；保留既有仅实现 DecimalSeparator / GroupingSeparator 的 Provider 源码兼容性。
+- [x] Format(Date, pattern) 通过 EvaluationContext 当前 Locale Provider 输出宿主提供的月份/星期名称；Provider 未实现日期扩展或返回空名称时回退英文 invariant 名称。
+- [x] 增加西班牙语日期名称与旧版数字 Locale Provider 回退测试。
+- **提交：** 721892778b2cfc48b775403c7506976676007514、3a340254043c0fdd24021a824a1b45d87d03836d、c7051c8653f9f742468f3baed50b6eecd89b5925、cf49ea6d9a48192a5069f44a891d037fd2cd988b。
+- **边界：** 尚未本地化 Date 默认输出、日期/时间分隔符、AM/PM 文本、区域日期解析及货币格式；日期名称接口只提供月份和星期名称。尚未取得有效 CI Runner 执行结果，本批测试未验证。
