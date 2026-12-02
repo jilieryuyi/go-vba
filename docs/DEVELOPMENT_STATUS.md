@@ -3093,3 +3093,13 @@
 - 新增 parser 测试覆盖有种子/无种子语法；新增解释器测试验证语句形式与 Randomize(321) 函数形式重置到相同的 GoVBA 随机序列。
 - 提交：AST 70fd632841e07dc2dbdcbd873c8ebf7c67823de4；parser 2cbc150ba7a7d4079f9fca1163d310da8eed2022；执行器 a9369ce3a9596b3041c71ef27106f0f028a4a974；parser 测试 2f0b63f0a8b61cb3c93887e00ee8587d490e583c；执行器测试 e679a946689ce92b46515030a734cd2fb6aba692。
 - 仍需注意 Go math/rand 与 Office/VBA PRNG 不同；源码语句解析和 GoVBA 内部行为已有覆盖，但尚未与 Office 实机差分。
+
+
+## 2026-12-02 — Format 数值格式化子集
+
+- 新增内置 Format(expression, [format]) 的首版数值格式化实现，支持 0/# 占位符、整数补零、小数位控制、千位分组、百分比，以及正数/负数/零三段格式。
+- Format(Null, ...) 返回 Null；省略格式或空格式使用当前 CStr 转换路径。
+- 格式化核心独立放在 builtin_format.go；当前采用不变区域格式（小数点为 .、分组符为 ,），尚未接入区域设置提供器。该实现是受控子集，不宣称覆盖 VBA Format 的全部格式字符串语法、日期/时间格式、货币/科学计数法/条件/转义规则。
+- 新增 builtin_format_test.go，覆盖分组、小数位、补零、百分比、负数/零分段、空格式及 Null/错误格式。
+- 提交：实现 516fd6a0c7ac545224f594d22e24edad9426f041；注册 9f816c620fb02e6ecc75e74c3296863d4a50677a；测试 f7d4b76ac201cdb9f54a6efa97cb171ebfb5809a。
+- 测试尚未在本执行环境实际运行；需要 CI Runner 有效启动后运行 gofmt、go test ./...、go test -race ./...、go vet ./...。
