@@ -1652,7 +1652,7 @@ func TestOptionalByRefDefaultUsesDeclaredTypeConversion(t *testing.T) {
 	module := &ast.Module{Declarations: []ast.Declaration{
 		procedure("UseDefault", ast.FunctionProcedure, []*ast.Parameter{{
 			Name: "value", Passing: ast.ByRef, Optional: true,
-			Type: &ast.TypeReference{Name: "Long"},
+			Type:    &ast.TypeReference{Name: "Long"},
 			Default: parseExpressionForContext("7.8"),
 		}}, &ast.TypeReference{Name: "Long"}, "UseDefault = value"),
 	}}
