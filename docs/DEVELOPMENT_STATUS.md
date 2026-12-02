@@ -2729,7 +2729,7 @@
 - 调用入口：`be1b9b0ae4c58176bd0b1880fbdb28e778bbbd76`。
 - 前置校验：`dc8d3c877bbc51d6b6c1025f461edb427b76889e`。
 - 新增回归：`20e45f99d1d8cd31ae3bb234a2a6ae5bfa40c9a2` 首次 CI 暴露测试夹具将 Optional 与 ParamArray 放在同一签名中的既有不支持约束；已修正测试夹具，提交 `8a4be66ca2c667ba3de0450ef95f8ec12f0aa3ef`。
-- 提交 `2c9841377fa8a60f8fd0e781e57d05124f7b05ec` 对应 Go 1.23 workflow run `46796816054`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 提交 `2c9841377fa8a60f8fd0e781e57d05124f7b05ec` 对应 Go 1.23 workflow run `46796816054`，以及恢复既有验收测试集的提交 `d3b1e0ea85bb29399d70650c4058ee53662ce6f5` 对应 run `46797532665`：gofmt、`go test ./...`、`go vet ./...` 均全部通过。
 
 ### 兼容性边界
 - 这次保证的是参数结构错误不会触发实参表达式副作用；实参本身的运行时求值错误、类型转换错误和被调用过程执行错误仍遵循各自的 VBA 错误路径。
