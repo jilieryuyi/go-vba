@@ -1997,7 +1997,6 @@ func TestInvokePublicProcedureRejectsInvalidNamedShapeBeforeBinding(t *testing.T
 	}
 }
 
-
 func TestInvokePublicProcedurePacksParamArrayValues(t *testing.T) {
 	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
