@@ -122,3 +122,8 @@ This implementation is deliberately bounded. Mixed string/numeric/date coercion 
 新增 `ObjectIs(left, right)`，并通过 `BinaryIs` 接入 `EvalBinary`。该运算比较对象引用身份，不读取或比较宿主对象字段；同一指针的两个 Variant 返回 True，即使两个不同对象的字段内容相同也返回 False。Nothing Is Nothing 返回 True，Nothing 与已赋值对象引用比较返回 False。
 
 为避免把 Go 值相等误当作对象身份，当前 Host Adapter 对象必须由非 nil 指针承载；值类型对象返回不可比较错误。通过 `ObjectValue` 传入的 typed-nil 指针会规范化为 Nothing。非对象、非 Nothing 操作数返回类型不匹配。该约束是当前运行时的明确边界，不代表已经实现 Class Module 实例化、对象变量存储、ByRef 或宿主对象生命周期管理。
+
+
+## Date Variant 字符串与数值强制转换（扩展子集）
+
+`Convert(Date, StringKind)` / `CStr(Date)` 现在输出稳定的 `YYYY-MM-DD HH:mm:ss` 文本；该格式是当前 invariant runtime 的确定性表示，不是本地化 VBA `CStr(Date)` 的最终行为。Date 转换为 Double、Single、Currency、Decimal 及整数数值类型时，先通过 `DateToOADate` 转换为 OLE Automation serial，再沿用现有数值转换、银行家舍入和溢出规则。因此可表达 `CDbl(Date)` 一类常见转换，但仍缺少宿主 Locale Provider 和 Microsoft VBA 差分测试。
