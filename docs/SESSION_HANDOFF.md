@@ -1912,3 +1912,24 @@
 - 实现 commit `00369f3a7cc25a2719fc329def55a97683f15660`；测试 commit `ec042c7840d0809c0b239df558c7c5c405500d36`。
 - CI 尚未取得有效执行步骤或日志；Run `46989840156` queued，Run `46989833450` failed without useful steps. 不得声称测试通过。
 - 下一步优先检查 Go 1.23 workflow 的实际失败原因/runner 分配状态，再推进 Dir 路径语义和 P4 Resume 执行流程。
+
+
+## 2026-12-03 — P6 Dir 路径解析委托给 Provider
+
+### 本轮交付
+- 新增可选接口 `FileSystemDirPathResolver.ResolveDirPath(pathname)`。Dir 枚举优先由 Provider 解析原始 VBA 路径，返回 Provider 命名空间目录和文件名模式；未实现接口的 Provider 保留旧的通用路径拆分行为。
+- 这样可以支持 Windows 盘符、UNC、虚拟文件系统及 Office 自有存储路径，而不让解释器用宿主 `path/filepath` 规则破坏路径身份。
+- 新增测试覆盖 Windows 反斜杠路径原样传递、自定义目录命名空间，以及 Provider 解析错误后旧 Dir cursor 不会残留。
+
+### 提交
+- 实现：`3ffb89a545eb139ad247e09ea9557a2bcfd2e000`
+- 测试：`80f2eb98c192ab485af2a0b7bb53d8708eab91bd`
+- 测试路径字面量修正及状态文档随后提交；以 GitHub main 最新提交为准。
+
+### 验证边界
+- 最新已查询的 Actions run `46989909935` 对应 Job `143853748970`，状态 failure，但 jobs 响应无 runner_id、steps、logs_url；单独查询 steps 也返回空数组，无法确定失败原因。
+- 本轮尚未获得可执行 Runner 的 gofmt、`go test ./...`、`go vet ./...` 结果，不得标记为通过。
+
+### 下一步
+- 为 Dir 补齐 VBA 通配符规则（特别是数字占位符 `#`、字符集/反向字符集）并明确跨平台大小写与排序行为；需用官方 VBA 语义/Office 差分测试校准，避免把 Go `path.Match` 当作 VBA 规则。
+- 继续 P4 错误处理边界审查，优先定位并修复生产执行逻辑问题，而不是仅增加重复测试。
