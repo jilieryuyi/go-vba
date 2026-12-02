@@ -912,19 +912,41 @@ func builtinRadixString(name string, arguments []runtime.Variant, base int) (run
 	if err := requireBuiltinArity(name, arguments, 1, 1); err != nil {
 		return runtime.Variant{}, err
 	}
-	converted, err := runtime.Convert(arguments[0], runtime.LongKind)
-	if err != nil {
-		return runtime.Variant{}, fmt.Errorf("%s: %w", name, err)
+	value := arguments[0]
+	var unsigned uint64
+	switch value.Kind() {
+	case runtime.ByteKind:
+		unsigned, _ = value.Uint64()
+	case runtime.IntegerKind:
+		converted, err := runtime.Convert(value, runtime.IntegerKind)
+		if err != nil { return runtime.Variant{}, fmt.Errorf("%s: %w", name, err) }
+		n, _ := converted.Int64()
+		unsigned = uint64(uint16(int16(n)))
+	case runtime.LongLongKind:
+		converted, err := runtime.Convert(value, runtime.LongLongKind)
+		if err != nil { return runtime.Variant{}, fmt.Errorf("%s: %w", name, err) }
+		n, _ := converted.Int64()
+		unsigned = uint64(n)
+	case runtime.LongPtrKind:
+		converted, err := runtime.Convert(value, runtime.LongPtrKind)
+		if err != nil { return runtime.Variant{}, fmt.Errorf("%s: %w", name, err) }
+		n, _ := converted.Int64()
+		if strconv.IntSize == 32 { unsigned = uint64(uint32(int32(n))) } else { unsigned = uint64(n) }
+	case runtime.LongKind:
+		n, err := value.Int64()
+		if err != nil { return runtime.Variant{}, err }
+		unsigned = uint64(uint32(int32(n)))
+	default:
+		converted, err := runtime.Convert(value, runtime.LongKind)
+		if err != nil { return runtime.Variant{}, fmt.Errorf("%s: %w", name, err) }
+		n, err := converted.Int64()
+		if err != nil { return runtime.Variant{}, err }
+		unsigned = uint64(uint32(int32(n)))
 	}
-	value, err := converted.Int64()
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	unsigned := uint32(int32(value))
 	if base == 16 {
-		return runtime.String(strings.ToUpper(strconv.FormatUint(uint64(unsigned), 16))), nil
+		return runtime.String(strings.ToUpper(strconv.FormatUint(unsigned, 16))), nil
 	}
-	return runtime.String(strconv.FormatUint(uint64(unsigned), 8)), nil
+	return runtime.String(strconv.FormatUint(unsigned, 8)), nil
 }
 
 // Str returns a locale-invariant numeric representation. VBA prefixes
