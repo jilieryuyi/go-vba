@@ -2952,3 +2952,11 @@
 - **提交：** 实现 `daa0b0824f03aad7449ea629020e6835bedd60ac`，Raise HelpContext 修正 `0415972c49428c2053e68ca11638f0ce235918de`，测试 `69db820631ee4aff13ccab63ff52d513938dfea8`，格式修正 `4f1a347830fee28e54e31324f23bf58f2a62a8eb`，后续 CI 格式修复 `1684e069a0a40e2890dbee915bbfd8e7732e6a98`。
 - **验收状态：** 实现提交对应 Run `46842490552` 成功；测试提交 Run `46842548837` 因测试文件多余空行未通过 gofmt，尚未进入 go test/vet；已修正并等待最终提交 Run。不能将该功能标记为完整验收。
 - **边界：** 本次仅修复 Err 对象显式 Long 属性/ Raise 参数的窄化回绕；Host Adapter 传入异常大于 VBA Long 范围的错误元数据、错误编号目录完整性及 Office VBA 实机差分仍需单独处理。
+
+
+### P4 — Err 对象与 HostError 元数据边界补充（2026-12-02）
+
+- `recordRuntimeError` 现统一经 `checkedErrLong` 写入 Number/HelpContext：超范围 HostError Number 映射为 VBA Overflow（6），不再 int32 回绕；超范围 HelpContext 置为 0，保留错误 Source/HelpFile。
+- 新增 `TestErrStateDoesNotWrapOutOfRangeHostMetadata` 覆盖 HostError Number/HelpContext 超范围、Overflow 描述及 Source 保留。
+- 测试构造使用 `LongLong` 输入以表达超出 VBA Long 的数值；此前曾因测试直接把超范围常量传给 `runtime.Long(int32)` 而编译失败，已修正。提交 `6fbefbf260525c7d468eb6878f8d71e14bbcde7d` 的 CI Run `46842818941` 全部通过。
+- HostError 入口实现提交 `952d8d559b66e88cb9a1939c0518dc5e0eef5ca3` 首次 CI 因删除 `errors` import 的后续提交尚未到达而失败；移除过时 import 的提交 `f8127040ae1a7992e64d5175a69ee5d9c5c132d7` 格式检查成功，测试提交/格式修复后的最终 Run `46843039842` 截至本记录仍在执行，尚未取得最终 test/vet 结果。
