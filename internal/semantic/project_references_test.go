@@ -413,7 +413,6 @@ func TestProjectReferenceResolverRejectsRepeatedProjectInExplicitPath(t *testing
 	}
 }
 
-
 // An ambiguous export in the first referenced project must not silently fall
 // through to a later project that happens to expose a unique declaration.
 func TestProjectReferenceResolverDoesNotFallThroughAfterPriorityAmbiguity(t *testing.T) {
@@ -450,7 +449,6 @@ func TestProjectReferenceResolverDoesNotFallThroughAfterPriorityAmbiguity(t *tes
 		t.Fatalf("first-reference ambiguity = %v, want ErrAmbiguousReferencedName", err)
 	}
 }
-
 
 func TestProjectReferenceResolverUsesFirstUniqueMatchInDeclaredOrder(t *testing.T) {
 	first := referenceProject(t, "First", "FirstAPI", "Run", ast.PublicAccess)
