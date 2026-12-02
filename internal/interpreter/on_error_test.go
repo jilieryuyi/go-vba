@@ -629,3 +629,37 @@ func TestCallerResumeNextHandlesErrorFromTwoLevelsDown(t *testing.T) {
 		t.Fatalf("Err should retain the unhandled leaf error, got number=%d description=%q", ctx.errState.number, ctx.errState.description)
 	}
 }
+
+
+func TestCallerResumeRetriesNestedProcedureCallStatement(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Name: "ResumeAcrossCall", Declarations: []ast.Declaration{
+		procedure("FailOnce", ast.SubProcedure, nil, nil,
+			"Static attempts As Long\nattempts = attempts + 1\nIf attempts = 1 Then\nmissingOnFirstAttempt = 1\nEnd If"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo RetryCall\nFailOnce\nGoTo Done\nRetryCall:\nResume\nDone:\nresult = 42",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should retry the original procedure-call statement: %v", err)
+	}
+	value, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("result = %v, want 42", value)
+	}
+	if ctx.handlerActive {
+		t.Fatal("caller handler should be inactive after retry succeeds")
+	}
+	if ctx.errState.number != 0 || ctx.errState.description != "" {
+		t.Fatalf("Err properties after successful retry = (%d, %q), want cleared", ctx.errState.number, ctx.errState.description)
+	}
+}
