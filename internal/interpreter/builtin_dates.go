@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -246,6 +247,7 @@ func builtinDateOrTimeArgument(name string, value runtime.Variant, provider Date
 	if value.Kind() != runtime.StringKind { return builtinDateArgument(name, value) }
 	text, err := value.Text()
 	if err != nil { return time.Time{}, fmt.Errorf("%s: %w", name, err) }
+	text = strings.TrimSpace(text)
 	if provider == nil { provider = InvariantFormatLocale{} }
 	layouts := provider.DateTimeLayouts()
 	if dateOnly { layouts = append(append([]string(nil), provider.DateLayouts()...), layouts...) } else { layouts = append(append([]string(nil), provider.TimeLayouts()...), layouts...) }
