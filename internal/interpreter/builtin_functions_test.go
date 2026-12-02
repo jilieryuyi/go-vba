@@ -4,6 +4,7 @@ import (
 	"math"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -459,5 +460,35 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 	}
 	for _, expression := range []string{`Hex()`, `Oct(1, 2)`, `Str(1, 2)`, `Val()`} {
 		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil { t.Errorf("%s: expected arity error", expression) }
+	}
+}
+
+
+func TestVBAStrSpecialVariantSemantics(t *testing.T) {
+	value, err := builtinStr([]runtime.Variant{runtime.Null()})
+	if err != nil {
+		t.Fatalf("Str(Null): %v", err)
+	}
+	if value.Kind() != runtime.NullKind {
+		t.Fatalf("Str(Null) kind = %v, want Null", value.Kind())
+	}
+
+	value, err = builtinStr([]runtime.Variant{runtime.ErrorValue(13)})
+	if err != nil {
+		t.Fatalf("Str(Error): %v", err)
+	}
+	got, err := value.Text()
+	if err != nil || got != "Error 13" {
+		t.Fatalf("Str(Error 13) = %q, %v; want Error 13", got, err)
+	}
+
+	date := runtime.Date(time.Date(2026, time.December, 2, 8, 9, 10, 0, time.UTC))
+	value, err = builtinStr([]runtime.Variant{date})
+	if err != nil {
+		t.Fatalf("Str(Date): %v", err)
+	}
+	got, err = value.Text()
+	if err != nil || got != "2026-12-02 08:09:10" {
+		t.Fatalf("Str(Date) = %q, %v; want 2026-12-02 08:09:10", got, err)
 	}
 }
