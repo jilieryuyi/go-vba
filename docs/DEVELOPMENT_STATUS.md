@@ -35,6 +35,16 @@
 
 ## 3. 本轮交付
 
+### P6 — Val 官方示例回归补充（2026-12-02）
+
+- 在 `internal/interpreter/builtin_functions_test.go` 补入 Microsoft Learn 文档中的 `Val` 示例：`Val("    1615 198th Street N.E.") = 1615198`、`Val(" 2 45 7") = 2457`、`Val("24 and 57") = 24`。
+- 增加空字符串与仅空格输入返回 0 的回归。
+- 参考依据：Microsoft Learn Val function 明确说明 Val 去除空格、Tab、换行，识别 `&H`/`&O`，并在首个不可识别字符处停止；官方示例包含上述三条表达式。
+- 提交：`ef6be58ba3ffbe09d368ea9c897eabb32fe5eee8`。
+- 验证：本轮未执行 `gofmt`、`go test ./...` 或 `go vet ./...`；无本轮 CI 通过结果，测试状态为待验证。
+- 兼容性边界：本轮只补充官方公开示例的回归用例，不据此推断符号前缀与基数前缀组合、所有区域设置或全部 Val 错误映射已兼容。
+
+
 ### P1-06 — 声明与语句解析（初始子集）
 - 状态：部分实现
 - 新增：`internal/parser/statements.go`、`internal/parser/statements_test.go`。
