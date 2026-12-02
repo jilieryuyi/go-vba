@@ -497,12 +497,15 @@ func TestSourceLevelProjectQualifiedCallsReuseNamedOptionalAndParamArrayBinding(
 		{Name: "left", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
 		{Name: "right", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
 	}, &ast.TypeReference{Name: "Long"}, "Named = left * 10 + right")
-	probe := procedure("Probe", ast.FunctionProcedure, []*ast.Parameter{
+	optionalProbe := procedure("OptionalProbe", ast.FunctionProcedure, []*ast.Parameter{
 		{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
 		{Name: "optional", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+	}, nil, "OptionalProbe = IsMissing(optional)")
+	probe := procedure("Probe", ast.FunctionProcedure, []*ast.Parameter{
+		{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
 		{Name: "rest", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 	}, &ast.TypeReference{Name: "Long"}, "Probe = first + rest(0) + rest(1)")
-	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{named, probe}}); err != nil {
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{named, optionalProbe, probe}}); err != nil {
 		t.Fatal(err)
 	}
 	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -518,12 +521,27 @@ func TestSourceLevelProjectQualifiedCallsReuseNamedOptionalAndParamArrayBinding(
 		t.Fatalf("named argument result = %d, want 34", got)
 	}
 
-	paramArrayResult, err := caller.Evaluate(parseExpressionForContext("Lib.Api.Probe(10, , 2, 3)"))
+	optionalResult, err := caller.Evaluate(parseExpressionForContext("Lib.Api.OptionalProbe(10)"))
 	if err != nil {
-		t.Fatalf("cross-project Optional Missing + ParamArray call: %v", err)
+		t.Fatalf("cross-project omitted Optional Variant call: %v", err)
+	}
+	if got, _ := optionalResult.Bool(); !got {
+		t.Fatalf("omitted Optional Variant IsMissing = %v, want True", optionalResult)
+	}
+	explicitEmptyResult, err := caller.Evaluate(parseExpressionForContext("Lib.Api.OptionalProbe(10, Empty)"))
+	if err != nil {
+		t.Fatalf("cross-project explicit Empty Optional Variant call: %v", err)
+	}
+	if got, _ := explicitEmptyResult.Bool(); got {
+		t.Fatalf("explicit Empty Optional Variant IsMissing = %v, want False", explicitEmptyResult)
+	}
+
+	paramArrayResult, err := caller.Evaluate(parseExpressionForContext("Lib.Api.Probe(10, 2, 3)"))
+	if err != nil {
+		t.Fatalf("cross-project ParamArray call: %v", err)
 	}
 	if got, _ := paramArrayResult.Int64(); got != 15 {
-		t.Fatalf("Optional Missing + ParamArray result = %d, want 15", got)
+		t.Fatalf("ParamArray result = %d, want 15", got)
 	}
 	if got := caller.projectExecution.depth(); got != 0 {
 		t.Fatalf("shared call depth after argument binding = %d, want 0", got)
