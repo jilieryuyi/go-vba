@@ -155,3 +155,31 @@ func TestVBABuiltinArgumentValidation(t *testing.T) {
 		}
 	}
 }
+
+
+func TestVBAUnicodeAndReverseStringBuiltins(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	tests := []struct { expression, wantText string; wantNumber int64; isText bool }{
+		{expression: "AscW(\"A\")", wantNumber: 65},
+		{expression: "AscW(\"中\")", wantNumber: 20013},
+		{expression: "ChrW(65)", wantText: "A", isText: true},
+		{expression: "ChrW(20013)", wantText: "中", isText: true},
+		{expression: "InStrRev(\"ab-cd-ab\", \"ab\")", wantNumber: 7},
+		{expression: "InStrRev(5, \"ab-cd-ab\", \"ab\")", wantNumber: 1},
+		{expression: "InStrRev(\"Ab-aB\", \"ab\", 1)", wantNumber: 4},
+	}
+	for _, test := range tests {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil { t.Errorf("%s: %v", test.expression, err); continue }
+		if test.isText {
+			got, err := value.Text()
+			if err != nil || got != test.wantText { t.Errorf("%s = %q, want %q (err %v)", test.expression, got, test.wantText, err) }
+			continue
+		}
+		got, err := value.Int64()
+		if err != nil || got != test.wantNumber { t.Errorf("%s = %d, want %d (err %v)", test.expression, got, test.wantNumber, err) }
+	}
+	for _, expression := range []string{`AscW("")`, `ChrW(65536)`, `InStrRev(-2, "abc", "a")`} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil { t.Errorf("%s: expected error", expression) }
+	}
+}
