@@ -1220,3 +1220,21 @@
 1. 在 A→B→A 回调链中覆盖调用方 `On Error GoTo` 与回调方本地处理器组合，验证 handlerActive/errorLabel 的嵌套保存和恢复。
 2. 增加跨项目 `Resume`（重试失败语句）和 `Resume <label>` 测试，确认错误恢复点与 call-site 的对应关系。
 3. 继续扩展三层嵌套 UDT 数组元素 ByRef 异常写回。
+
+## 2026-12-02 — 跨项目嵌套错误处理与 Resume 恢复点
+
+### 本轮交付
+- A→B→A 回调链中增加三层本地错误处理器组合测试，验证各处理器独立处理各自错误，且 handlerActive、resumeNext、errorLabel 不跨项目泄漏。
+- 增加跨项目 `Resume` 重试测试：失败调用第一次抛错，调用方处理后重试同一调用点，目标过程第二次成功。
+- 增加跨项目 `Resume <label>` 测试：错误传播到调用方后按调用方标签恢复，标签前语句跳过、标签后语句执行。
+- 最终提交 `796b44ba2f7c5afaabf25302214d6b49330fea8e`；GitHub Actions Run `46841053902`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全通过。此前测试提交 `94220dce623e0680c14dfc2b5f0d5e50d7917321` 的首次 CI 仅因 gofmt 失败，已修正并以最终 Run 验收。
+
+### 下一轮执行
+1. 深入检查嵌套错误处理器状态快照：当 A 的回调处理器内再次调用 B，且 B 发生错误时，验证 A 当前活动处理器不会被错误清理或错误重入。
+2. 增加跨项目 `Resume Next` 与 `Resume <label>` 的 ByRef/UDT/数组副作用组合，明确错误恢复不会回滚已发生的写入。
+3. 检查 `Err.Source`、`Err.Description`、`Err.Number` 在 A→B→A 多次捕获/重抛时的归属，特别是 `Err.Raise` 显式 Source 与运行时映射错误。
+4. 继续推进三层嵌套 UDT 数组元素 ByRef 异常路径和边界矩阵。
+
+### 兼容性边界
+本轮验证的是 GoVBA 当前跨项目执行上下文中的错误处理恢复行为；尚未与 Windows Office VBA 实机完成差分验证，不能据此宣称完整兼容。
+
