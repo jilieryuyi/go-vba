@@ -3329,7 +3329,7 @@
 - 验收：尚未执行 gofmt、go test ./...、go vet ./...；未取得有效 CI Runner 结果。未计入完成数，进度保持 342/522（65.5%）。
 
 
-### P6-29 — Str Single 有效数字精度（2026-12-02）
+### P6-09 — Str Single 有效数字精度（2026-12-02）
 
 - [x] Str 按 Variant 原始子类型选择精度：Single 7 位、Double 15 位有效数字。
 - [x] 科学计数法阈值和定点小数精度随有效数字位数计算。
@@ -3347,7 +3347,7 @@
 - 验收：尚未执行 gofmt、go test ./...、go vet ./...；无有效 CI Runner 结果。未计入完成数，进度保持 342/522（65.5%）。
 
 
-### P6-29 — Str 特殊 Variant 与 Currency/Decimal（2026-12-02）
+### P6-09 — Str 特殊 Variant 与 Currency/Decimal（2026-12-02）
 
 - [x] Str(Null) 返回 Null。
 - [x] Str(Error) 返回 `Error ` 加 Long 错误码字符串。
@@ -3403,7 +3403,7 @@
 - 边界：本项仅处理 Raise 参数继承，不代表 Err 状态清理时序（Resume Next、Resume、过程退出）已完整验收。
 
 
-### P6-29 — VBA Error 函数与最近错误状态（2026-12-02）
+### P6-09 — VBA Error 函数与最近错误状态（2026-12-02）
 
 - 新增 `Error()` / `Error(number)`：无参数查询最近一次引发错误的描述；指定编号时查询错误目录，0 返回空字符串，未知编号返回应用定义错误文本。
 - 参数按 CLng 转换；超过 65535 映射 Overflow，负数按 MS-VBAL 允许范围接受。
