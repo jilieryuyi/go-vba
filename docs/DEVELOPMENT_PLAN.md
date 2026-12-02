@@ -1205,3 +1205,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 增加引号内 E、转义 E、引号内小数点及科学计数法组合回归。
 - [ ] 通过 Go 1.23 CI 实际执行 gofmt、go test ./...、go vet ./...；补充 Windows Office VBA 对照结果。
 - **边界：** 当前仍是受限科学计数法子集；可选占位符、区域化指数格式和完整 Format grammar 尚未完成。
+
+
+### P6-22 — Host Locale Provider 首批接入
+
+- [x] 定义宿主可注入的 FormatLocaleProvider 和确定性 invariant 默认实现。
+- [x] EvaluationContext 提供执行前配置入口，并校验分隔符与配置时机。
+- [x] 普通数值与科学计数法 Format 输出使用宿主小数/分组分隔符。
+- [x] 增加本地化数值、科学计数法、非法 provider 和执行期修改回归。
+- [ ] 扩展日期/月名/星期名、货币符号与日期输入解析的 locale 数据模型，并做 Office VBA 对照。
+- [ ] 运行 gofmt、go test ./...、go vet ./... 并取得可验证 CI 结果。
