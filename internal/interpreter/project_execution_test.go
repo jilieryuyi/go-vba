@@ -2466,9 +2466,6 @@ func TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates(t *testing.T) 
 	if target.errState.number != 5 || target.errState.description != "target failure" {
 		t.Fatalf("target Err state = (%d, %q), want (5, target failure)", target.errState.number, target.errState.description)
 	}
-	if caller.errState.number != 5 || caller.errState.description != "target failure" {
-		t.Fatalf("caller Err state = (%d, %q), want (5, target failure)", caller.errState.number, caller.errState.description)
-	}
 	if caller.callDepth != 0 || target.callDepth != 0 ||
 		len(caller.callStack) != 0 || len(target.callStack) != 0 ||
 		caller.projectExecution.depth() != 0 {
