@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -97,6 +98,9 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"Split":       builtinSplit,
 		"Join":        builtinJoin,
 		"StrReverse":  builtinStrReverse,
+		"AscW":        builtinAscW,
+		"ChrW":        builtinChrW,
+		"InStrRev":    builtinInStrRev,
 		"Abs":         builtinMathUnary("Abs", math.Abs),
 		"Sgn":         builtinSgn,
 		"Int":         builtinMathUnary("Int", math.Floor),
@@ -666,6 +670,51 @@ func builtinStrReverse(arguments []runtime.Variant) (runtime.Variant, error) {
 		runes[left], runes[right] = runes[right], runes[left]
 	}
 	return runtime.String(string(runes)), nil
+}
+
+// builtinAscW returns the first UTF-16 code unit as a signed VBA Integer.
+func builtinAscW(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("AscW", arguments, 1, 1); err != nil { return runtime.Variant{}, err }
+	value, err := builtinStringArgument("AscW", arguments[0]); if err != nil { return runtime.Variant{}, err }
+	units := utf16.Encode([]rune(value)); if len(units) == 0 { return runtime.Variant{}, runtime.ErrTypeMismatch }
+	return runtime.Integer(int16(units[0])), nil
+}
+
+// builtinChrW converts a signed or unsigned 16-bit code unit to a string.
+func builtinChrW(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("ChrW", arguments, 1, 1); err != nil { return runtime.Variant{}, err }
+	value, err := builtinIntegerArgument("ChrW", arguments[0]); if err != nil { return runtime.Variant{}, err }
+	if value < -32768 || value > 65535 { return runtime.Variant{}, runtime.ErrOverflow }
+	return runtime.String(string(utf16.Decode([]uint16{uint16(value)}))), nil
+}
+
+// InStrRev searches backwards; the optional start argument precedes both strings.
+func builtinInStrRev(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("InStrRev", arguments, 2, 4); err != nil { return runtime.Variant{}, err }
+	start, compare, index := int64(-1), int64(0), 0
+	if len(arguments) >= 3 {
+		var err error
+		start, err = builtinIntegerArgument("InStrRev", arguments[0]); if err != nil { return runtime.Variant{}, err }
+		index = 1
+	}
+	if len(arguments) == 4 {
+		var err error
+		compare, err = builtinIntegerArgument("InStrRev", arguments[3]); if err != nil { return runtime.Variant{}, err }
+	}
+	if compare != 0 && compare != 1 { return runtime.Variant{}, fmt.Errorf("InStrRev: unsupported compare mode %d", compare) }
+	haystack, err := builtinStringArgument("InStrRev", arguments[index]); if err != nil { return runtime.Variant{}, err }
+	needle, err := builtinStringArgument("InStrRev", arguments[index+1]); if err != nil { return runtime.Variant{}, err }
+	length := int64(utf8.RuneCountInString(haystack))
+	if start == -1 || start > length { start = length }
+	if start < 0 { return runtime.Variant{}, fmt.Errorf("InStrRev: %w", runtime.ErrTypeMismatch) }
+	if start == 0 { return runtime.Long(0), nil }
+	if needle == "" { return runtime.Long(int32(start)), nil }
+	runes := []rune(haystack)
+	prefix := string(runes[:start])
+	if compare == 1 { prefix, needle = strings.ToLower(prefix), strings.ToLower(needle) }
+	found := strings.LastIndex(prefix, needle)
+	if found < 0 { return runtime.Long(0), nil }
+	return runtime.Long(int32(utf8.RuneCountInString(prefix[:found]) + 1)), nil
 }
 
 func builtinMathUnary(name string, operation func(float64) float64) BuiltinFunction {
