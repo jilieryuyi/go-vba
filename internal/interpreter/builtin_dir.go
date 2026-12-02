@@ -45,6 +45,10 @@ func (c *EvaluationContext) registerDirFunction() error {
 		if len(args) == 0 {
 			return c.nextDirMatch()
 		}
+		// Every pathname-bearing Dir call starts a new enumeration. Clear the
+		// previous cursor before validation so a failed search cannot leave a
+		// stale sequence available to a subsequent Dir().
+		c.dirCursor = nil
 		pattern, err := builtinStringArgument("Dir", args[0])
 		if err != nil {
 			return runtime.Variant{}, err
