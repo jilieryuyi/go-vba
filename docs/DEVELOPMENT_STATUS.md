@@ -3382,3 +3382,12 @@
 - 提交：代码 `c66aefe1cf7fdc4fa315ad78a502a522cd8cb4b9`；测试 `9d052b6bf5ea4c48b00e8d8c1352bc58face9a07`。
 - CI 尚无可见 status；未计入已验收任务数，累计登记进度保持 342/522（65.5%）。
 - 后续：Val 符号与 radix 组合差分；Error number 映射与 Err 对象端到端功能链。
+
+### P4-05 — 运行时错误映射描述一致性修正（2026-12-02）
+
+- 修复 MapExecutionError：解释器哨兵错误被映射到已知 VBA 错误编号时，如果 HostError 未提供自定义 Description，Description 现在同步使用 runtime.ErrorDefinition 的规范描述。
+- HostError 明确提供的 Description 仍优先于内部规范描述；宿主 Source、HelpFile、HelpContext 与原始 Cause 保留。
+- 新增回归覆盖 HostError Number=0、由 Cause 推导错误编号 35 的路径。
+- 实现提交：11870bad0d02615e09084e022bcdc083cb10e2a9；测试提交：bdb123a426f6ab71b34480d1d350ae9da181e35a。
+- CI Run 46887141489 显示 failure，但 Job 未分配 Runner（runner_id=0、steps 为空），日志不可下载；无法确认 gofmt/test/vet 是否执行。当前标记为 CI 环境待重跑，不计入验收。
+- 总体进度保持 342/522（65.5%）。
