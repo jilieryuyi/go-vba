@@ -147,6 +147,12 @@ func evaluateConstantSymbol(symbol *Symbol, scope *Scope, visiting map[*Symbol]b
 	if symbol == nil || visiting[symbol] {
 		return ConstantValue{}, ErrNotConstantExpression
 	}
+	// Imported declarations must evaluate in their original module scope.
+	// The consumer project sees only the exported symbol, while the constant
+	// expression may legally depend on Private declarations beside it.
+	if symbol.DeclarationScope != nil {
+		scope = symbol.DeclarationScope
+	}
 	switch symbol.Kind {
 	case ConstantSymbol:
 		declaration, ok := symbol.Node.(*ast.ConstantDeclaration)
