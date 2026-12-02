@@ -6,7 +6,7 @@ import (
 )
 
 // ErrorDefinition describes a built-in VBA runtime error.
-type ErrorDefinition struct {
+// VBObjectError is the base value used by VBA for application-defined errors.\n// Libraries normally raise VBObjectError + n to avoid colliding with intrinsic\n// VBA runtime error numbers.\nconst VBObjectError int64 = -2147221504\n\ntype ErrorDefinition struct {
 	Number      int
 	Name        string
 	Description string
