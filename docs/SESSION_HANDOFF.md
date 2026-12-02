@@ -1575,3 +1575,25 @@
 - 文档依据：Microsoft Learn Val 页面说明 `&HFFFF` 返回 -1，且 Val 会剥离空格/Tab/换行；MS-VBAL Hex/Oct 规范定义 Long / LongLong 转换与补码输出规则。
 - 提交：`0123006b7e13e3b8139b8eb0afd3fad26965a114`、`e81b76100ce24669b0ad89429fe8dac3659b69e6`。
 - 仍未运行 Go 工具链或取得 CI checks；不要宣称编译或测试通过。下一步优先实现 Val 的类型后缀语义与类型冲突错误，再处理 Str 的科学计数法/有效数字规则。
+
+
+## 2026-12-02 — P6-28 Val 数值类型后缀首批
+
+### 本轮交付
+
+- builtinVal 在数值前缀后识别紧邻的类型后缀：% / Integer、& / Long、^ / LongLong、! / Single、# / Double、@ / Currency、$ / String。
+- 使用 runtime.Convert 对目标类型进行转换校验，但函数结果仍为 Double，符合 Val 的声明返回类型。
+- 对 Integer / Long / LongLong 后缀增加小数拒绝，覆盖官方示例 Val("50.5%") 的 Type mismatch 方向。
+- 测试增加 50%、12&、12^、12!、12#、12@ 正常路径，以及 50.5%、12.5&、12.5^ 错误路径。
+
+### 提交
+
+- 实现：8d6524db4538a4bc15530e2051a6b6579978edc8。
+- 测试：4d4cb3cfa9bd5b2a739c5a80628701440b7196f9。
+- 文档：4387e988f870d7bd0da2907499f9633de87dfa34（状态）、3d8b29fb8169e50f34c89da12709ba8445734cf8（计划）。
+
+### 验收与限制
+
+- 尚未执行 gofmt、go test ./...、go vet ./...；最新代码提交的 workflow runs 和 combined status 均为空，不能视为 CI 通过。
+- 当前进度保持 342/522（65.5%），本轮实现未验收，不增加完成数。
+- 需重点检查整数后缀小数错误、超范围值、LongLong 32-bit host 行为、$ 后缀语义，以及 &H/&O 与类型后缀组合；随后执行 Windows Office VBA 差分。
