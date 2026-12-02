@@ -1244,12 +1244,14 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 ### P6-26 — 数值文本内置函数首批
 
-- [x] 实现并注册 Hex、Oct，覆盖 Long 32-bit 正数和负数补码输出。
+- [x] 实现并注册 Hex、Oct：LongLong 保留 64 位，其他输入按 VBA 规则先转 Long；负数按 16/32/64 位范围生成补码，正数不补前导零。
 - [x] 实现 Str，覆盖非负前导空格、负数及非有限数拒绝。
 - [x] 实现 Val 十进制/指数、&H、&O 前缀和首个非法字符停止规则。
 - [x] 增加内置函数表达式级回归测试与参数个数检查。
+- [x] 按 MS-VBAL 校正 Hex/Oct 的 LongLong、Long、负数位宽、Null/Empty 行为，并补充边界测试。
+- [x] Val 移除空格、Tab、CR、LF 后再解析数字前缀。
 - [ ] 执行 gofmt、go test ./...、go vet ./...，并用 Windows Office VBA 验证数值边界、类型转换和格式细节。
-- **边界：** 这是首批数值文本行为；Hex/Oct 的 LongLong/LongPtr 宽度、Str 的浮点格式细节、Val 的类型后缀和区域差异仍待实现与差分验证。
+- **边界：** 这是首批数值文本行为；Hex/Oct 的 MS-VBAL 基本位宽和负数补码规则已接入，但仍需 CI/Office 差分验收；Str 的浮点格式细节、Val 的类型后缀和错误行为仍待实现与差分验证。
 
 
 ### P6-27 — DateValue / TimeValue 区域化字符串解析
