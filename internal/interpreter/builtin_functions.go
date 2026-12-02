@@ -1014,11 +1014,9 @@ func builtinVal(arguments []runtime.Variant) (runtime.Variant, error) {
 				return runtime.Variant{}, fmt.Errorf("Val: %w", convertErr)
 			}
 			if target == runtime.IntegerKind || target == runtime.LongKind || target == runtime.LongLongKind {
-				n, numberErr := converted.Float64()
-				if numberErr == nil && math.Trunc(value) != value {
+				if math.Trunc(value) != value {
 					return runtime.Variant{}, fmt.Errorf("Val: %w", runtime.ErrTypeMismatch)
 				}
-				_ = n
 			}
 		}
 	}
