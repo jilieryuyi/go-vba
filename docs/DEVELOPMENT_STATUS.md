@@ -3103,3 +3103,13 @@
 - 新增 builtin_format_test.go，覆盖分组、小数位、补零、百分比、负数/零分段、空格式及 Null/错误格式。
 - 提交：实现 516fd6a0c7ac545224f594d22e24edad9426f041；注册 9f816c620fb02e6ecc75e74c3296863d4a50677a；测试 f7d4b76ac201cdb9f54a6efa97cb171ebfb5809a。
 - 测试尚未在本执行环境实际运行；需要 CI Runner 有效启动后运行 gofmt、go test ./...、go test -race ./...、go vet ./...。
+
+
+## 2026-12-02 — Format 日期与时间格式扩展
+
+- 扩展 Format 对 Date Variant 的处理：无格式参数时沿用日期到字符串转换；提供格式时进入独立日期格式化路径。
+- 新增常用日期/时间 token：d/dd/ddd/dddd、m/mm/mmm/mmmm、yy/yyyy、h/hh、n/nn、s/ss、AM/PM、A/P；支持双引号字面量和反斜杠转义。
+- 根据小时/秒上下文区分 m 月份与分钟；当前星期/月名称为英文，区域化名称及完整 VBA 格式语法仍需由宿主 Locale Provider 扩展。
+- 新增测试覆盖日期、星期/月名称、12 小时制、分钟秒和 AM/PM。
+- 提交：Date 路由 4eda7596a1a0c4e9c75ad94d87524e83de5ef104；日期格式器 38c307be0449586f1ae1fa76f89e39dc807bb90e；token 修正 92218dfac9868b01f82b68919c28218ce064e4c8；Date 单参数支持 6b992fa1e4311e4e2b3bd9e45a33ba72008a289c；测试 a46ef01cd1cccdf799ab3add93335d9b45c99750。
+- 测试仍待有效 Actions Runner 实际执行；不得将 runner_id=0 / steps=[] 解释为测试通过。
