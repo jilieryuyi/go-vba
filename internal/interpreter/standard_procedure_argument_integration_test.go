@@ -108,7 +108,6 @@ func TestStandardProcedureByRefAndOptionalVariantMissingEmptyNull(t *testing.T) 
 	}
 }
 
-
 func TestStandardProcedureParamArrayAcceptsZeroOneAndManyValues(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
