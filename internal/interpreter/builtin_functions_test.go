@@ -350,6 +350,12 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 		{`Val("&HFFFFFFFF")`, -1},
 		{`Val("&O177777")`, -1},
 		{`Val("&O10tail")`, 8},
+		{`Val("&H8000")`, -32768},
+		{`Val("&HFFFFFFFF")`, -1},
+		{`Val("&H80000000")`, -2147483648},
+		{`Val("&H8000000000000000")`, -9223372036854775808.0},
+		{`Val("&HFFFFFFFFFFFFFFFF")`, -1},
+		{`Val("&O1777777777777777777777")`, -1},
 		{`Val("1.25E2rest")`, 125},
 		{`Val("50%")`, 50},
 		{`Val("12&")`, 12},
@@ -395,6 +401,29 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 		}
 		if got := vbaNumericPrefixEnd(test.input); (ok && got != prefix.end) || (!ok && got != -1) {
 			t.Errorf("vbaNumericPrefixEnd(%q) = %d, want shared scanner boundary", test.input, got)
+		}
+	}
+	for _, expression := range []string{
+		`Val("&H10000000000000000")`,
+		`Val("&O20000000000000000000000")`,
+		`Val("&H10000%")`,
+		`Val("&H80000000%")`,
+		`Val("&H100000000&")`,
+	} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s: expected overflow/type mismatch", expression)
+		}
+	}
+	if strconv.IntSize == 64 {
+		value, err := ctx.Evaluate(parseExpressionForContext(`Val("&HFFFFFFFFFFFFFFFF^`+`")`))
+		if err != nil {
+			t.Errorf("Val LongLong radix suffix: %v", err)
+		} else {
+			got, _ := runtime.Convert(value, runtime.DoubleKind)
+			number, _ := got.Float64()
+			if number != -1 {
+				t.Errorf("Val LongLong radix suffix = %v, want -1", number)
+			}
 		}
 	}
 	for _, expression := range []string{`Val("50.5%")`, `Val("12.5&")`, `Val("12.5^")`, `Val("32768%")`, `Val("2147483648&")` } {
