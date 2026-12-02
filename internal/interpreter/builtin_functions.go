@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"strconv"
 	"strings"
+	"unicode"
 	"time"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -86,6 +87,10 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"CStr":        conversionBuiltin("CStr", runtime.StringKind),
 		"CDate":       conversionBuiltin("CDate", runtime.DateKind),
 		"Len":         builtinLen,
+		"Hex":         builtinHex,
+		"Oct":         builtinOct,
+		"Str":         builtinStr,
+		"Val":         builtinVal,
 		"Format": func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinFormat(args) },
 		"Left":        builtinLeft,
 		"Right":       builtinRight,
@@ -890,4 +895,131 @@ func builtinRound(arguments []runtime.Variant) (runtime.Variant, error) {
 		return runtime.Variant{}, runtime.ErrOverflow
 	}
 	return runtime.Double(rounded), nil
+}
+
+
+// builtinHex and builtinOct follow VBA's 32-bit Long representation for
+// negative numeric arguments. The output is unsigned two's-complement text.
+func builtinHex(arguments []runtime.Variant) (runtime.Variant, error) {
+	return builtinRadixString("Hex", arguments, 16)
+}
+
+func builtinOct(arguments []runtime.Variant) (runtime.Variant, error) {
+	return builtinRadixString("Oct", arguments, 8)
+}
+
+func builtinRadixString(name string, arguments []runtime.Variant, base int) (runtime.Variant, error) {
+	if err := requireBuiltinArity(name, arguments, 1, 1); err != nil {
+		return runtime.Variant{}, err
+	}
+	converted, err := runtime.Convert(arguments[0], runtime.LongKind)
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("%s: %w", name, err)
+	}
+	value, err := converted.Int64()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	unsigned := uint32(int32(value))
+	if base == 16 {
+		return runtime.String(strings.ToUpper(strconv.FormatUint(uint64(unsigned), 16))), nil
+	}
+	return runtime.String(strconv.FormatUint(uint64(unsigned), 8)), nil
+}
+
+// Str returns a locale-invariant numeric representation. VBA prefixes
+// non-negative values with one space so concatenated output remains signed.
+func builtinStr(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("Str", arguments, 1, 1); err != nil {
+		return runtime.Variant{}, err
+	}
+	number, err := runtime.Convert(arguments[0], runtime.DoubleKind)
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("Str: %w", err)
+	}
+	value, err := number.Float64()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return runtime.Variant{}, fmt.Errorf("Str: %w", runtime.ErrOverflow)
+	}
+	if value == 0 {
+		value = 0 // normalize negative zero
+	}
+	formatted := strconv.FormatFloat(value, 'f', -1, 64)
+	if value >= 0 {
+		formatted = " " + formatted
+	}
+	return runtime.String(formatted), nil
+}
+
+// builtinVal parses the longest leading numeric prefix. It intentionally
+// ignores locale grouping/decimal conventions, matching Val's period decimal
+// separator and stopping at the first character outside the numeric prefix.
+func builtinVal(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("Val", arguments, 1, 1); err != nil {
+		return runtime.Variant{}, err
+	}
+	input, err := builtinStringArgument("Val", arguments[0])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	value, err := parseVBANumericPrefix(input)
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("Val: %w", err)
+	}
+	return runtime.Double(value), nil
+}
+
+func parseVBANumericPrefix(input string) (float64, error) {
+	input = strings.TrimLeftFunc(input, unicode.IsSpace)
+	if input == "" {
+		return 0, nil
+	}
+	sign := 1.0
+	if input[0] == '+' || input[0] == '-' {
+		if input[0] == '-' { sign = -1 }
+		input = input[1:]
+	}
+	if len(input) >= 2 && input[0] == '&' {
+		base := 0
+		switch input[1] {
+		case 'H', 'h': base = 16
+		case 'O', 'o': base = 8
+		}
+		if base != 0 {
+			i := 2
+			for i < len(input) {
+				ch := input[i]
+				valid := ch >= '0' && ch <= '9'
+				if base == 16 { valid = valid || ch >= 'a' && ch <= 'f' || ch >= 'A' && ch <= 'F' }
+				if !valid || (base == 8 && ch > '7') { break }
+				i++
+			}
+			if i == 2 { return 0, nil }
+			n, err := strconv.ParseUint(input[2:i], base, 64)
+			if err != nil { return 0, runtime.ErrOverflow }
+			return sign * float64(n), nil
+		}
+	}
+	i, digits := 0, 0
+	for i < len(input) && input[i] >= '0' && input[i] <= '9' { i++; digits++ }
+	if i < len(input) && input[i] == '.' {
+		i++
+		for i < len(input) && input[i] >= '0' && input[i] <= '9' { i++; digits++ }
+	}
+	if digits == 0 { return 0, nil }
+	if i < len(input) && (input[i] == 'e' || input[i] == 'E') {
+		exponentStart := i
+		i++
+		if i < len(input) && (input[i] == '+' || input[i] == '-') { i++ }
+		exponentDigits := i
+		for i < len(input) && input[i] >= '0' && input[i] <= '9' { i++ }
+		if exponentDigits == i { i = exponentStart }
+	}
+	prefix := input[:i]
+	n, err := strconv.ParseFloat(prefix, 64)
+	if err != nil { return 0, runtime.ErrOverflow }
+	return sign * n, nil
 }
