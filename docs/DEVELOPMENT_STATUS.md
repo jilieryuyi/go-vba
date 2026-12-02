@@ -3072,3 +3072,15 @@
 - 提交：内置函数 4f072d7f74e0df9b0875be639acd55dccbe2dca7；内置函数测试 114e618443ec21148aefd7134bfe30869dc27ddf；错误 5 映射 18dbf31b2d7fe76ccc061300e40cb62ab752fb9c；错误映射测试待本段追加。
 - CI：当前 Actions job 仍为 runner_id=0、steps=[]，没有执行测试步骤；所有相关提交均未得到 CI 验收。
 - 后续需补足 VBA String 对 Empty/Null/错误值的精确参数强制转换规则，并对超大重复长度做受控分配/Out of memory 映射；三角函数需增加非有限输入和边界值用例。
+
+
+## 2026-12-02 — Rnd / Randomize 随机数状态子系统
+
+- 在 EvaluationContext 增加独立随机数生成器与最近一次随机值；每个执行上下文独立持有随机状态，默认固定初始种子以便可重复测试。
+- 注册 Rnd([number])：无参数/正参数生成 [0,1) 的 Single；Rnd(0) 返回最近一次结果；负参数重置该上下文随机序列后生成新值。
+- 注册 Randomize([number])：显式参数作为确定性种子；省略参数时使用当前时钟；重置最近一次随机值。
+- 新增测试覆盖范围、Rnd(0)、Randomize 可复现种子、负参数确定性及参数个数错误。
+- 代码提交：上下文状态 da687f6cef1f7d5ece1e1026ae86ba75438114bf；函数实现 886c935898657ba9a2ad78cc89217447d08d5866；测试 d775a484096c347c4fda2245396b6e680ebaa867。
+- 兼容性边界：当前使用 Go math/rand，保证 GoVBA 内部可复现和上下文隔离，但不声称与经典 VB/VBA 随机数算法的位序列完全一致。若后续需要 Office 实机逐值一致，应替换为经验证的兼容 PRNG，并补充跨版本差分测试。
+- 目前 Randomize 作为可调用内置函数注册；仍需确认并实现 VBA 源码中 Randomize number 无括号语句形式的解析/执行路径。
+- 测试尚未实际运行；GitHub Actions Runner 近期持续出现 runner_id=0、steps=[]，恢复后必须执行 gofmt、go test ./...、go test -race ./...、go vet ./...。
