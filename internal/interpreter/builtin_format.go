@@ -72,8 +72,7 @@ func formatNumericSection(value float64, negative bool, section string) string {
 	if percent > 0 {
 		value *= math.Pow(100, float64(percent))
 	}
-	first := strings.IndexAny(section, "0#")
-	last := strings.LastIndexAny(section, "0#")
+	first, last := formatPlaceholderRange(section)
 	if first < 0 {
 		return section
 	}
@@ -196,4 +195,35 @@ func unquoteFormatLiterals(value string) string {
 		}
 	}
 	return out.String()
+}
+
+
+// formatPlaceholderRange locates numeric placeholders outside quoted and
+// escaped literals so digits in a prefix/suffix are never treated as digits
+// in the numeric pattern.
+func formatPlaceholderRange(section string) (int, int) {
+	first, last := -1, -1
+	quoted := false
+	for i := 0; i < len(section); i++ {
+		switch section[i] {
+		case '\\':
+			if i+1 < len(section) {
+				i++
+			}
+		case '"':
+			if quoted && i+1 < len(section) && section[i+1] == '"' {
+				i++
+				continue
+			}
+			quoted = !quoted
+		case '0', '#':
+			if !quoted {
+				if first < 0 {
+					first = i
+				}
+				last = i
+			}
+		}
+	}
+	return first, last
 }
