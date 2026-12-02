@@ -2942,3 +2942,13 @@
 - Run `46841911541`、`46841939647` 在格式检查阶段失败，问题为新增测试文件的 gofmt 差异；测试和 vet 步骤未执行。
 - 已提交格式修复 `37559dedb641dbd95524ac09a746421b89f7fbdf`。
 - 修复提交对应 Go 1.23 Actions Run `46842092529` 已启动，当前尚未完成；该测试任务继续保持待验收状态。
+
+
+### P4 — Err 对象 Long 边界校验（2026-12-02）
+
+- [x] `Err.Number`、`Err.HelpContext` 的显式写入统一校验 VBA `Long` 的有符号 32 位范围，拒绝超界值，不再通过 `int32` 窄化产生回绕。
+- [x] `Err.Raise` 的 Number 与 HelpContext 在更新 Err 状态前完成边界校验；超界参数返回运行时 Overflow，且不污染此前 Err.Number/Description/Source/HelpFile/HelpContext。
+- [x] 新增正向/负向 Number、HelpContext 赋值及 `Err.Raise` 参数溢出测试。
+- **提交：** 实现 `daa0b0824f03aad7449ea629020e6835bedd60ac`，Raise HelpContext 修正 `0415972c49428c2053e68ca11638f0ce235918de`，测试 `69db820631ee4aff13ccab63ff52d513938dfea8`，格式修正 `4f1a347830fee28e54e31324f23bf58f2a62a8eb`，后续 CI 格式修复 `1684e069a0a40e2890dbee915bbfd8e7732e6a98`。
+- **验收状态：** 实现提交对应 Run `46842490552` 成功；测试提交 Run `46842548837` 因测试文件多余空行未通过 gofmt，尚未进入 go test/vet；已修正并等待最终提交 Run。不能将该功能标记为完整验收。
+- **边界：** 本次仅修复 Err 对象显式 Long 属性/ Raise 参数的窄化回绕；Host Adapter 传入异常大于 VBA Long 范围的错误元数据、错误编号目录完整性及 Office VBA 实机差分仍需单独处理。
