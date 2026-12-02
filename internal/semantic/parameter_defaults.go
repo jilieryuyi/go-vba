@@ -52,6 +52,19 @@ func DiagnoseOptionalParameterDefaults(declaration ast.Declaration, scope *Scope
 			visit(node.Right)
 		case *ast.ParenthesizedExpression:
 			visit(node.Inner)
+		case *ast.MemberExpression:
+			receiver, ok := node.Receiver.(*ast.IdentifierExpression)
+			if !ok || scope == nil {
+				add(node, "qualified Optional default must refer to an enum member")
+				return
+			}
+			enumSymbol, enumOK := scope.Lookup(receiver.Name)
+			memberSymbol, memberOK := scope.Lookup(node.Name)
+			if !enumOK || enumSymbol.Kind != EnumSymbol || !memberOK ||
+				memberSymbol.Kind != EnumMemberSymbol ||
+				normalizeName(memberSymbol.ContainerName) != normalizeName(enumSymbol.Name) {
+				add(node, "qualified Optional default must refer to a member of a declared enum")
+			}
 		default:
 			add(expression, "Optional parameter default must be a compile-time constant expression")
 		}
