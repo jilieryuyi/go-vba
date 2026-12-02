@@ -918,3 +918,19 @@
 - 首版夹具把必需参数放在 Optional 之后，触发已有的“Optional 参数必须尾随”规则；修正参数顺序后，测试仍观察到调用后 caller 变量读值为 0。该组合未能通过，测试夹具已从主测试集撤回，避免把未解决问题混入已通过 CI 的验收集。
 - 这不影响已通过的独立 ByRef 写回测试、Named Arguments 测试和 Missing/Empty/Null 测试，但说明三者组合路径仍有缺口或测试访问路径问题，下一轮应单独定位。不要把 Named + ByRef + Optional 的组合描述为已验收。
 - 最后一次测试集恢复提交：`d3b1e0ea85bb29399d70650c4058ee53662ce6f5`；其测试文件内容恢复为此前通过 Go 1.23 CI 的版本，恢复提交本身的 run `46797532665` 也已通过 gofmt、`go test ./...`、`go vet ./...`。
+
+
+## 2026-12-02 — P4-24 Named + ByRef + Optional 组合问题复核（最新交接）
+
+### 结论修正
+- 前一轮交接中“调用后 caller 变量读值为 0”的结论不准确。CI 日志显示 ctx.Resolve("counter") 已读到更新后的 Long 值（12、16、21、22、23）；测试失败实际来自直接对 VBA Long subtype 调用 Variant.Int64()，该访问器要求另一数值子类型，返回了 subtype mismatch。
+- 已将断言修正为先 runtime.Convert(counter, runtime.LongKind)，再读取整数；因此这不是解释器 ByRef 写回缺陷，而是测试断言类型不匹配。
+- 新增标准模块集成测试，覆盖 Named + ByRef + Optional 默认值、Optional Variant Missing/Empty/Null，以及调用方 ByRef 写回。
+- 最终提交：da5118a8895f57285e0d7d4bdb7008743b434bef；Go 1.23 CI run 46798100484 已全部通过 gofmt、go test ./...、go vet ./...。
+- 最新登记进度：324/494（65.6%）。
+
+### 下一批开发顺序
+1. ParamArray 0/1/N：验证空参数数组的边界表示、单元素与多元素索引、UBound/LBound 行为及类型转换。
+2. ByRef 多层转发：A -> B -> C 保持同一 storage cell，异常退出和 Static/错误状态恢复不串扰。
+3. 跨 Project Optional 默认值：来源项目自身引用的跨级依赖闭包、同名符号歧义与循环常量诊断。
+4. Windows Office VBA 差分验证；不要把 Go 单测当作 Office 兼容性结论。
