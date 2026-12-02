@@ -2,7 +2,8 @@ package interpreter
 
 import (
 	"fmt"
-	"math"\n\t"math/rand"
+	"math"
+	"math/rand"
 	"strconv"
 	"strings"
 	"time"
@@ -115,7 +116,9 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"Atn":         builtinMathUnary("Atn", math.Atan),
 		"Cos":         builtinMathUnary("Cos", math.Cos),
 		"Sin":         builtinMathUnary("Sin", math.Sin),
-		"Tan":         builtinMathUnary("Tan", math.Tan),\n\t\t"Rnd":         func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinRnd(args) },\n\t\t"Randomize":   func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinRandomize(args) },
+		"Tan":         builtinMathUnary("Tan", math.Tan),
+		"Rnd":         func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinRnd(args) },
+		"Randomize":   func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinRandomize(args) },
 		"Now":         builtinDateTimeNow,
 		"Date":        builtinDateOnly,
 		"Time":        builtinTimeOnly,
@@ -458,11 +461,14 @@ func builtinTrim(mode int) BuiltinFunction {
 		}
 		switch mode {
 		case -1:
-			value = strings.TrimLeft(value, " \t\r\n")
+			value = strings.TrimLeft(value, " 	\r
+")
 		case 1:
-			value = strings.TrimRight(value, " \t\r\n")
+			value = strings.TrimRight(value, " 	\r
+")
 		default:
-			value = strings.Trim(value, " \t\r\n")
+			value = strings.Trim(value, " 	\r
+")
 		}
 		return runtime.String(value), nil
 	}
