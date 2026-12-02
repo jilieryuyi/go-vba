@@ -34,6 +34,28 @@ func TestFormatNumericSubset(t *testing.T) {
 	}
 }
 
+func TestFormatEscapedPercentIsLiteral(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	tests := []struct {
+		expression string
+		want       string
+	}{
+		{`Format(12.5, "0\\%")`, "13%"},
+		{`Format(0.125, "0.0%")`, "12.5%"},
+	}
+	for _, tc := range tests {
+		got, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil {
+			t.Errorf("%s: %v", tc.expression, err)
+			continue
+		}
+		text, err := got.Text()
+		if err != nil || text != tc.want {
+			t.Errorf("%s = %q, err=%v; want %q", tc.expression, text, err, tc.want)
+		}
+	}
+}
+
 func TestFormatNullAndInvalidFormat(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	got, err := ctx.Evaluate(parseExpressionForContext(`Format(Null, "0.00")`))
