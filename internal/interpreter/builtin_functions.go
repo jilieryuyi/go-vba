@@ -85,6 +85,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"CStr":        conversionBuiltin("CStr", runtime.StringKind),
 		"CDate":       conversionBuiltin("CDate", runtime.DateKind),
 		"Len":         builtinLen,
+		"Format":      builtinFormat,
 		"Left":        builtinLeft,
 		"Right":       builtinRight,
 		"Mid":         builtinMid,
