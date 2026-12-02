@@ -2720,8 +2720,8 @@ MiddleDone:`),
 		t.Fatalf("nested project-local handlers should handle their own errors: %v", err)
 	}
 	for _, tc := range []struct {
-		ctx *EvaluationContext
-		mod string
+		ctx  *EvaluationContext
+		mod  string
 		name string
 		want int64
 	}{{projectA, "client", "After", 11}, {projectB, "api", "After", 1}} {
@@ -2833,7 +2833,10 @@ Done:`),
 	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
 		t.Fatalf("cross-project Resume label failed: %v", err)
 	}
-	for _, tc := range []struct{name string; want int64}{{"BeforeLabel", 0}, {"AfterLabel", 1}} {
+	for _, tc := range []struct {
+		name string
+		want int64
+	}{{"BeforeLabel", 0}, {"AfterLabel", 1}} {
 		value, err := caller.modules["client"].variables.Get(tc.name)
 		if err != nil {
 			t.Fatal(err)
@@ -2853,4 +2856,3 @@ Done:`),
 		t.Fatal("cross-project Resume label left caller handler/coordinator state behind")
 	}
 }
-
