@@ -1636,3 +1636,14 @@
 - 提交：实现 `21b915af3a3751fd320c9ee550db519e4935c627`、`ff7949a092f93f4493729f76076001e38094c2ea`；测试 `9cb613cd8b7016cffed2474166bf988d073cd7f8`、`99df1be83953475328ce5fa37b8ed624aa8bc432`。
 - 未执行 gofmt / go test ./... / go vet ./...；CI status/workflow 尚未验证。进度仍为 342/522（65.5%），本轮不计入已验收任务数。
 - 下一步：继续核查符号与基数前缀组合、超 64-bit radix overflow、LongLong 在 32-bit host 的行为，以及后缀转换错误映射；随后补齐 P6-26/P6-28 的 CI 验收。
+
+
+## 2026-12-02 — Val 基数宽度与溢出回归
+
+- 增加 Val 十六进制和八进制输入的 16/32/64 位边界测试，包括 &H8000、&H80000000、&H8000000000000000、&HFFFFFFFFFFFFFFFF 和 64-bit 全 1 八进制位型。
+- 增加超过 uint64 的十六进制/八进制输入错误测试，以及基数输入与 % / & 后缀组合时的目标类型溢出测试。
+- 64-bit host 增加 &HFFFFFFFFFFFFFFFF^ 路径，验证 LongLong 后缀与 64 位补码值协同工作。
+- Microsoft Learn Val 文档说明 &HFFFF 返回 -1，并列出废弃后缀及 ^ 仅适用于 64-bit host；MS-VBAL Hex/Oct 规范定义 16/32/64 位补码宽度。超 uint64 的 Val 错误行为尚未由 Windows Office 差分确认。
+- 测试提交：5382957262b9ed8b21ca7d3366c675309958a8ca、54ec44ef84706320e5e6f67ea6701363ed466bc4。
+- 尚未执行 gofmt、go test ./...、go vet ./...；无有效 CI Runner 结果。进度仍为 342/522（65.5%），本轮未验收测试不增加完成数。
+- 下一步：复核 Val 对正负号与 radix 前缀组合的 Office 实际行为、^ 在 32-bit host 的处理和错误编号；再处理 Str 的 Single/Double 类型精度差异及非有限数值行为。
