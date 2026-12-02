@@ -3404,7 +3404,7 @@
 
 
 ### P6-09 — VBA Error 函数与最近错误状态（2026-12-02）
-- P6-10 续：Err 公共属性现在会在任何 On Error 语句、活动错误处理程序内的 Resume，以及处理程序内 Exit Sub/Function/Property 时清零；最近一次引发错误记录保留，供 Error() 无参数查询。
+- P6-09 续：Err 公共属性现在会在任何 On Error 语句、活动错误处理程序内的 Resume，以及处理程序内 Exit Sub/Function/Property 时清零；最近一次引发错误记录保留，供 Error() 无参数查询。
 - 新增 Resume Next、On Error GoTo 0、Exit Sub/Function 的生命周期回归测试；CI 仍未提供有效 Runner，未计入完成数。
 - 续：Error$ 通过通用美元后缀内置函数回退解析到 Error；增加 VBA FACILITY_CONTROL 与已核对 Automation HRESULT 的错误号映射及回归测试。
 - 已覆盖的 HRESULT：438、448、13、6、9、450、449、11；未知 vbObjectError + n 保留应用定义错误，不伪造标准错误号。
