@@ -223,7 +223,7 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 				if member == nil {
 					continue
 				}
-				if err := scope.Declare(&Symbol{Name: member.Name, Kind: EnumMemberSymbol, Node: member, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name}); err != nil {
+				if err := scope.Declare(&Symbol{Name: member.Name, Kind: EnumMemberSymbol, Node: member, ContainerName: item.Name, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name}); err != nil {
 					return fmt.Errorf("enum member %q: %w", member.Name, err)
 				}
 			}
