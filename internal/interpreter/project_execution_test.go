@@ -2241,3 +2241,105 @@ func TestSourceLevelAtoBtoAByRefCallbackRestoresFramesAfterRuntimeError(t *testi
 		t.Fatal("root variable environment was not restored after callback error")
 	}
 }
+
+func TestCrossProjectErrorIsHandledByCallingProjectsResumeNext(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Fail", ast.SubProcedure, nil, nil, "Calls = Calls + 1\nErr.Raise 5"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			{Name: "After", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "ErrorNumber", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"On Error Resume Next\nCall Lib.Api.Fail\nErrorNumber = Err.Number\nAfter = After + 1"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("caller On Error Resume Next did not handle referenced-project error: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		want int64
+	}{{"After", 1}, {"ErrorNumber", 5}} {
+		value, err := caller.modules["client"].variables.Get(tc.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != tc.want {
+			t.Errorf("caller %s = %d, want %d", tc.name, got, tc.want)
+		}
+	}
+	calls, _ := target.modules["api"].variables.Get("Calls")
+	if got, _ := calls.Int64(); got != 1 {
+		t.Fatalf("target Calls = %d, want 1", got)
+	}
+	if target.resumeNext || target.handlerActive || target.errorLabel != "" {
+		t.Fatalf("caller error handler leaked into target context: resumeNext=%v active=%v label=%q",
+			target.resumeNext, target.handlerActive, target.errorLabel)
+	}
+	if caller.callDepth != 0 || target.callDepth != 0 ||
+		len(caller.callStack) != 0 || len(target.callStack) != 0 ||
+		caller.projectExecution.depth() != 0 {
+		t.Fatal("cross-project Resume Next left execution frames behind")
+	}
+}
+
+func TestReferencedProjectResumeNextRemainsLocalToTargetProcedure(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "After", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Fail", ast.SubProcedure, nil, nil, "Err.Raise 5"),
+		procedure("Handle", ast.SubProcedure, nil, nil,
+			"On Error Resume Next\nCall Fail\nAfter = After + 1"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "After", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Run", ast.SubProcedure, nil, nil, "Call Lib.Api.Handle\nAfter = After + 1"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("target-local Resume Next did not handle target's own error: %v", err)
+	}
+	for _, tc := range []struct {
+		context *EvaluationContext
+		module  string
+		name    string
+		want    int64
+	}{{target, "api", "After", 1}, {caller, "client", "After", 1}} {
+		value, err := tc.context.modules[tc.module].variables.Get(tc.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != tc.want {
+			t.Errorf("%s.%s = %d, want %d", tc.module, tc.name, got, tc.want)
+		}
+	}
+	if caller.resumeNext || caller.handlerActive || caller.errorLabel != "" {
+		t.Fatalf("target Resume Next leaked into caller context: resumeNext=%v active=%v label=%q",
+			caller.resumeNext, caller.handlerActive, caller.errorLabel)
+	}
+	if caller.projectExecution.depth() != 0 || caller.callDepth != 0 || target.callDepth != 0 {
+		t.Fatal("project-local Resume Next left execution depth behind")
+	}
+}
