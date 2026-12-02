@@ -22,6 +22,11 @@ func formatDateSection(value runtime.Variant, format string) (runtime.Variant, e
 			i++
 			for i < len(format) {
 				if format[i] == '"' {
+					if i+1 < len(format) && format[i+1] == '"' {
+						out.WriteByte('"')
+						i += 2
+						continue
+					}
 					i++
 					break
 				}
