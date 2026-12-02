@@ -280,3 +280,66 @@ func TestArrayBoundBuiltinsValidateAllocationAndDimension(t *testing.T) {
 		}
 	}
 }
+
+
+func TestParamArrayUsesZeroBasedBoundsUnderOptionBaseOne(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 1})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("ParamLower", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "ParamLower = LBound(values)"),
+		procedure("ParamUpper", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "ParamUpper = UBound(values)"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		expression string
+		want       int64
+	}{
+		{"ParamLower()", 0},
+		{"ParamUpper()", -1},
+		{"ParamLower(4, 5)", 0},
+		{"ParamUpper(4, 5)", 1},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.expression, err)
+		}
+		converted, err := runtime.Convert(value, runtime.LongKind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := converted.Int64(); got != tc.want {
+			t.Fatalf("%s = %d, want %d", tc.expression, got, tc.want)
+		}
+	}
+}
+
+func TestParamArrayElementsCanBeForwardedThroughAnotherProcedure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("CountItems", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "CountItems = UBound(values) - LBound(values) + 1"),
+		procedure("ForwardItems", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "ForwardItems = CountItems(values(0), values(1), values(2))"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("ForwardItems(7, 8, 9)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	converted, err := runtime.Convert(value, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := converted.Int64(); got != 3 {
+		t.Fatalf("forwarded ParamArray count = %d, want 3", got)
+	}
+}
