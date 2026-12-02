@@ -369,3 +369,19 @@ func TestParseReDimAndEraseUDTArrayFieldTargets(t *testing.T) {
 		t.Fatalf("Erase member target = %#v", erase.Targets[0])
 	}
 }
+
+
+func TestParseRandomizeStatementWithAndWithoutSeed(t *testing.T) {
+	statements := parseStatements(t, "Randomize 42\nRandomize")
+	if len(statements) != 2 {
+		t.Fatalf("got %d statements, want 2", len(statements))
+	}
+	withSeed, ok := statements[0].(*ast.RandomizeStatement)
+	if !ok || withSeed.Seed == nil {
+		t.Fatalf("first statement = %#v, want Randomize with seed", statements[0])
+	}
+	withoutSeed, ok := statements[1].(*ast.RandomizeStatement)
+	if !ok || withoutSeed.Seed != nil {
+		t.Fatalf("second statement = %#v, want Randomize without seed", statements[1])
+	}
+}
