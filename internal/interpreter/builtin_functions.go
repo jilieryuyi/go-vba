@@ -736,7 +736,6 @@ func builtinRound(arguments []runtime.Variant) (runtime.Variant, error) {
 	return runtime.Double(rounded), nil
 }
 
-
 func builtinArrayBound(upper bool) BuiltinFunction {
 	name := "LBound"
 	if upper {
