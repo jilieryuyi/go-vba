@@ -156,7 +156,7 @@ func TestQualifiedOptionalDefaultsKeepProjectAliasesIsolated(t *testing.T) {
 	}{{first, "11"}, {second, "22"}} {
 		if _, err := item.model.AddModule(&ast.Module{
 			Name: "API", Kind: ast.StandardModule,
-			Declarations: []ast.Declaration{{
+			Declarations: []ast.Declaration{&ast.ConstantDeclaration{
 				Name: "Value", Access: ast.PublicAccess, Value: integerConstant(item.value),
 			}},
 		}, "API.bas"); err != nil {
