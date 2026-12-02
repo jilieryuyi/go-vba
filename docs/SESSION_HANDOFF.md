@@ -1539,3 +1539,10 @@
 - 提交：`1908d97b481dd21840c8b56ba1a67d6e209c0363`、`9b156c6893958b7beb14eaf094b75b1527e6ba7b`。
 - 未运行 gofmt / go test ./... / go vet ./...，当前 workflow 查询无可用结果；本轮实现等待 CI 与 Windows Office VBA 差分验收。
 - 下轮重点：校正 Hex/Oct 对不同 Variant 数值子类型的位宽与溢出语义，扩展 Val 的类型后缀/边界；随后处理 DateValue/TimeValue 字符串解析的宿主区域策略。
+
+
+### P6-26 提交后整理
+
+- 修复 builtin_functions_test.go 原有 import 区域中的字面量转义换行，恢复为正常 Go import 声明：6937695d2084fa0bfc08e74e6c95ef37a3ec0a35。
+- 整理 builtin_functions.go 标准库 import 顺序：6a990a27c101d11c244bbdb0168236ea4e599a16。
+- 以上仅做源码整理；未运行本地 Go 工具链，不能据此宣称编译或测试通过。
