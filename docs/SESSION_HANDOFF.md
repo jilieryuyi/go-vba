@@ -1379,3 +1379,17 @@
 - 新增 runtime 错误 5 映射测试；解释器测试覆盖基本字符串和三角函数行为。
 - CI 仍未真正启动 runner（runner_id=0、steps=[]）。恢复 Runner 后先执行 gofmt、go test ./...、go vet ./...。
 - 重点复核 String 对 Null/Empty/错误 Variant 的行为，以及超大字符串分配安全；不要把 Go rune 字符串等同于完整 UTF-16 BSTR。
+
+
+## 2026-12-02 — Rnd / Randomize 开发交接
+
+- EvaluationContext 当前持有独立 *rand.Rand 和 lastRandom 状态。
+- 已注册 Rnd([number]) / Randomize([number])；Rnd 返回 Single，Rnd(0) 重复最近值，Rnd(负数) 重置随机源，Randomize 显式种子可复现，省略种子用当前时间。
+- 提交：上下文状态 da687f6cef1f7d5ece1e1026ae86ba75438114bf；函数实现 886c935898657ba9a2ad78cc89217447d08d5866；测试 d775a484096c347c4fda2245396b6e680ebaa867。
+- 兼容性：当前 PRNG 是 Go math/rand，不是对 Office/VBA 内部算法的精确复刻；不要宣称随机序列与 Office 相同。
+- 下一步优先：
+  1. 确认 Randomize 123 无括号语句形式是否被 parser 接受；若不支持，在 AST/parser/interpreter 增加 RandomizeStatement。
+  2. 对 Rnd(-1)、Rnd(0)、Randomize 省略参数和显式种子与 Office 行为做差分验证。
+  3. 继续实现 Format 的数值/日期格式化子集，并明确区域设置由宿主提供的策略。
+  4. 恢复有效 CI Runner 后运行 gofmt、go test ./...、go test -race ./...、go vet ./....
+- 本轮尚无真实测试执行结果。
