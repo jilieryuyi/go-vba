@@ -61,7 +61,6 @@ func TestMapExecutionErrorNil(t *testing.T) {
 	}
 }
 
-
 func TestMapExecutionErrorPreservesExplicitHostMetadataWhenCauseIsInterpreterError(t *testing.T) {
 	hostErr := runtime.NewHostError(
 		440,
