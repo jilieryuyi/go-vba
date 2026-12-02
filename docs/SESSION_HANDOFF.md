@@ -1329,3 +1329,12 @@
 - 提交：运行时解析 `5ff27711df976bb6fe9e122a7487853ae0686066`；端到端测试 `ba1635feace9e732872d399119ac6340bc527683`。
 - **CI 状态：** Runs `46846985216` 与 `46846992866` 对应 Job `143341667710`、`143341694738` 均 `runner_id=0`、runner 名称为空、steps 为空，约 2 秒结束。没有执行任何测试步骤，验收仍 pending。
 - 下一步：增加 `Err.Raise` 显式 Description / Source / HelpFile / HelpContext 与负数自定义编号的组合回归；再检查 `Err.Number` 通过 Long 变量赋值时的数值类型边界，以及 `vbObjectError` 的可见性是否与 VBA 内置常量作用域一致。
+
+
+### P7 — vbObjectError 自定义错误元数据端到端覆盖（2026-12-02）
+
+- 扩展 `TestErrRaiseVBObjectErrorExpressionEndToEnd`：执行真实多行 VBA 语句 `Err.Raise vbObjectError + 17, "custom.source", "custom description", "custom-help.chm", 23`，在 `On Error GoTo` 处理程序内读取 Number、Source、Description、HelpFile、HelpContext，并逐项断言；同时校验 EvaluationContext 内部 Err.Number。
+- 修正上一版端到端测试中源码字符串换行转义过度的问题，确保解析器收到真正的多行 VBA 源码，而非字面量反斜杠字符。
+- 提交：`eb008ff87c0908891cb7b5f22c40c8a6d3677e61`。
+- **CI 状态：** Run `46847227863` 的 Job `143342501897` 仍是 `runner_id=0`、空 runner_name、`steps=[]`，约 2 秒结束；本次源码级回归没有在 GitHub Runner 上实际执行。此前 P6 提交也有相同基础设施问题。
+- 下一步：在本地/可用 CI Runner 上先执行 `gofmt -w internal/interpreter/err_object_test.go`、`go test ./internal/interpreter -run 'TestErrRaiseVBObjectErrorExpressionEndToEnd|TestErrRaiseUsesCatalogDescriptionWhenOmitted' -count=1`，再执行全量 `go test ./...` 与 `go vet ./...`；确认无误后再扩大错误处理语义改造。另需评估 LongLong 到 CLng 的边界及 Err.Number 作为 Long 读写的类型语义。
