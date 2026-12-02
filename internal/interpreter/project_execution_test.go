@@ -2411,3 +2411,56 @@ func TestSourceLevelCrossProjectByRefArrayWritesSurviveRuntimeError(t *testing.T
 		t.Fatal("root variable environment was not restored after array callback error")
 	}
 }
+
+func TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Fail", ast.SubProcedure, nil, nil, "Err.Raise 5, , \"target failure\""),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			{Name: "ErrorNumber", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "ErrorDescription", Type: &ast.TypeReference{Name: "String"}},
+		}},
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"On Error Resume Next\nCall Lib.Api.Fail\nErrorNumber = Err.Number\nErrorDescription = Err.Description"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("caller Resume Next did not handle referenced-project error: %v", err)
+	}
+	number, err := caller.modules["client"].variables.Get("ErrorNumber")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := number.Int64(); got != 5 {
+		t.Fatalf("caller Err.Number = %d, want 5", got)
+	}
+	description, err := caller.modules["client"].variables.Get("ErrorDescription")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := description.Text(); got != "target failure" {
+		t.Fatalf("caller Err.Description = %q, want target failure", got)
+	}
+	if target.errState.number != 5 || target.errState.description != "target failure" {
+		t.Fatalf("target Err state = (%d, %q), want (5, target failure)", target.errState.number, target.errState.description)
+	}
+	if caller.errState.number != 5 || caller.errState.description != "target failure" {
+		t.Fatalf("caller Err state = (%d, %q), want (5, target failure)", caller.errState.number, caller.errState.description)
+	}
+	if caller.callDepth != 0 || target.callDepth != 0 ||
+		len(caller.callStack) != 0 || len(target.callStack) != 0 ||
+		caller.projectExecution.depth() != 0 {
+		t.Fatal("cross-project Err state propagation left execution frames behind")
+	}
+}
