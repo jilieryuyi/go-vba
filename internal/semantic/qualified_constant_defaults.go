@@ -91,17 +91,23 @@ func isConstantDefaultExpressionWithReferences(expression ast.Expression, scope 
 	case *ast.LiteralExpression:
 		return true
 	case *ast.IdentifierExpression:
-		if scope == nil { return false }
+		if scope == nil {
+			return false
+		}
 		symbol, ok := scope.Lookup(node.Name)
 		return ok && isConstantDefaultSymbolWithReferences(symbol, scope, visiting, references)
 	case *ast.MemberExpression:
 		receiver, ok := node.Receiver.(*ast.IdentifierExpression)
-		if !ok || scope == nil { return false }
+		if !ok || scope == nil {
+			return false
+		}
 		enumSymbol, enumOK := scope.Lookup(receiver.Name)
 		memberSymbol, memberOK := scope.Lookup(node.Name)
 		if !enumOK || enumSymbol.Kind != EnumSymbol || !memberOK ||
 			memberSymbol.Kind != EnumMemberSymbol ||
-			normalizeName(memberSymbol.ContainerName) != normalizeName(enumSymbol.Name) { return false }
+			normalizeName(memberSymbol.ContainerName) != normalizeName(enumSymbol.Name) {
+			return false
+		}
 		return isConstantDefaultSymbolWithReferences(memberSymbol, scope, visiting, references)
 	default:
 		return false
@@ -159,21 +165,33 @@ func evaluateConstantExpressionWithReferencesAndVisiting(expression ast.Expressi
 		}
 		return evaluateConstantBinary(left, right, node.Operator)
 	case *ast.IdentifierExpression:
-		if scope == nil { return ConstantValue{}, ErrNotConstantExpression }
+		if scope == nil {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
 		symbol, ok := scope.Lookup(node.Name)
-		if !ok { return ConstantValue{}, ErrNotConstantExpression }
+		if !ok {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
 		return evaluateConstantSymbolWithReferences(symbol, scope, visiting, references)
 	case *ast.MemberExpression:
 		receiver, ok := node.Receiver.(*ast.IdentifierExpression)
-		if !ok || scope == nil { return ConstantValue{}, ErrNotConstantExpression }
+		if !ok || scope == nil {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
 		enumSymbol, ok := scope.Lookup(receiver.Name)
-		if !ok || enumSymbol.Kind != EnumSymbol { return ConstantValue{}, ErrNotConstantExpression }
+		if !ok || enumSymbol.Kind != EnumSymbol {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
 		declaration, ok := enumSymbol.Node.(*ast.EnumDeclaration)
-		if !ok || declaration == nil { return ConstantValue{}, ErrNotConstantExpression }
+		if !ok || declaration == nil {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
 		for _, candidate := range declaration.Members {
 			if candidate != nil && normalizeName(candidate.Name) == normalizeName(node.Name) {
 				member := findEnumMemberSymbol(scope, declaration.Name, candidate)
-				if member == nil { member = &Symbol{Name: candidate.Name, Kind: EnumMemberSymbol, Node: candidate, ContainerName: declaration.Name} }
+				if member == nil {
+					member = &Symbol{Name: candidate.Name, Kind: EnumMemberSymbol, Node: candidate, ContainerName: declaration.Name}
+				}
 				return evaluateConstantSymbolWithReferences(member, scope, visiting, references)
 			}
 		}
