@@ -3006,3 +3006,12 @@
 - 修正提交：`ae17eac5dd11c84a35892da2a853d93b643d4cc2`（运行时常量注释/声明格式）、`a928d1eba98562ffafe16e598f412e6bc0755ef2`（语义常量求值和 runtime.VBObjectError 引用）、`e3565f148da7918b646add121abc32d652d151e6`（常量基值与加偏移测试）。当前文件已确认包含正确换行、常量分支和测试用例。
 - 最新 Actions Runs `46846496000`、`46846502875`、`46846510940` 仍快速失败；Job 均为 `runner_id=0`、空 runner_name、无 steps。无法据此验证 gofmt、go test 或 vet；必须在 Runner 恢复后执行全量验收。
 - 下一步先对源码级 `Err.Raise vbObjectError + n` 做端到端验证，确认运行时标识符求值路径也支持该常量，而不仅是语义层常量表达式求值；随后补充自定义负数错误编号的 Err.Number / RuntimeError.Number 一致性断言。
+
+
+### P6 — vbObjectError 运行时解析与 Err.Raise 端到端验证（2026-12-02）
+
+- 修复 `EvaluationContext.Resolve` 未提供 `vbObjectError` 运行时值的问题：现在在 `Option Explicit` 环境中可解析为 `runtime.LongLong(runtime.VBObjectError)`，不再被误判为未声明变量。
+- 新增 `TestErrRaiseVBObjectErrorExpressionEndToEnd`：先验证 `vbObjectError + 17` 的表达式值，再执行完整错误处理语句 `Err.Raise vbObjectError + 17`，在错误处理标签中读取 `Err.Number`，断言它与 `-2147221487` 一致，并核对上下文内部 Err 状态。
+- 提交：运行时解析 `5ff27711df976bb6fe9e122a7487853ae0686066`；端到端测试 `ba1635feace9e732872d399119ac6340bc527683`。
+- **CI 状态：** Runs `46846985216` 与 `46846992866` 对应 Job `143341667710`、`143341694738` 均 `runner_id=0`、runner 名称为空、steps 为空，约 2 秒结束。没有执行任何测试步骤，验收仍 pending。
+- 下一步：增加 `Err.Raise` 显式 Description / Source / HelpFile / HelpContext 与负数自定义编号的组合回归；再检查 `Err.Number` 通过 Long 变量赋值时的数值类型边界，以及 `vbObjectError` 的可见性是否与 VBA 内置常量作用域一致。
