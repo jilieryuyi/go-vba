@@ -3391,3 +3391,13 @@
 - 实现提交：11870bad0d02615e09084e022bcdc083cb10e2a9；测试提交：bdb123a426f6ab71b34480d1d350ae9da181e35a。
 - CI Run 46887141489 显示 failure，但 Job 未分配 Runner（runner_id=0、steps 为空），日志不可下载；无法确认 gofmt/test/vet 是否执行。当前标记为 CI 环境待重跑，不计入验收。
 - 总体进度保持 342/522（65.5%）。
+
+### P4-05 — Err.Raise 可选参数状态继承（2026-12-02）
+
+- [x] 未传入的 Source、Description、HelpFile、HelpContext 继承当前 Err 对象中尚未清除的值。
+- [x] 将 Missing 与 Empty 区分：Missing 表示省略，Empty 是显式值并正常转换后覆盖旧状态。
+- [x] Description 仅在未提供且当前值为空时使用 VBA 错误目录描述或 Application-defined fallback。
+- [ ] 有效 CI Runner 执行 gofmt、go test ./...、go vet ./...；Run 46887773061 的失败 Job 已请求重跑，待确认 Runner。
+- 实现提交：0e1959bfbe5a59cd685607ad261c25bd2e16ef9e；测试提交：00493e8ddfcafd06cf158babd8c525c6ffde1708。
+- 规范依据：MS-VBAL 6.1.3.2.1.2 Raise；Microsoft Learn Err object / Raise method。
+- 边界：本项仅处理 Raise 参数继承，不代表 Err 状态清理时序（Resume Next、Resume、过程退出）已完整验收。
