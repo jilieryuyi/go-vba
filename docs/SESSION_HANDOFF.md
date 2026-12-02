@@ -1113,3 +1113,14 @@
 - 断言循环检测依据 ProjectIdentity，而不是 alias 字符串；两个别名指向同一项目时必须拒绝重复进入。
 - 测试提交：`a75175c305c53810747e5bf6f0f6a02bac424819`。
 - 仍待 Go 1.23 Actions 的格式、全量测试与 vet 结果；未取得结果前不勾选 P4-31。
+
+
+### P4-32 — Host/Project Public Procedure 参数绑定扩展（2026-12-02）
+
+- 扩展 `ProjectProcedureArgument`，新增可选 `Name` 字段；外部宿主调用和跨项目调用现在可以按 VBA 参数名绑定，参数名比较不区分大小写。
+- `InvokePublicProcedure` 不再要求传入参数数量必须与形参数量完全相同；允许省略尾部或中间 Optional 参数，按声明默认值计算 typed Optional，未提供默认值的 Optional Variant 绑定为 Missing。
+- 绑定阶段先解析完整参数形状，再读取 ByRef 引用和计算默认值；拒绝未知名称、重复绑定、位置参数跟在命名参数后、缺失必需参数及非法 Missing。
+- 新增测试覆盖命名参数乱序、typed Optional 默认值、Optional Variant Missing，以及参数形状错误。
+- 实现提交：`a45e36fcc1f5806d076695096bae2a2cbe0cb550`；测试提交：`f9e612032e661a7640f40787a69699716803bb0d`。
+- CI 首次运行被仓库中两份既有语义测试文件的多余空行格式问题阻断（尚未进入 Go test）；已分别提交格式修复 `355916c5242fc8db9415e421f6976b3127c51a19`、`fb9fc06d2816b3c1d7e0da1b321552c8d1d70bbc`。修复后的 Go 1.23 workflow 正在运行，测试与 vet 结果待确认。
+- 兼容边界：本轮没有改变 VBA 源码层调用绑定规则；扩展的是公开 Go 宿主调用 API。ParamArray 的逐项展开、跨项目 ByRef 的复杂 lvalue 仍由现有调用桥接路径负责，后续继续补齐和验证。
