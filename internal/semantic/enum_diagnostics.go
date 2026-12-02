@@ -39,7 +39,7 @@ func DiagnoseEnumValues(declaration *ast.EnumDeclaration, scope *Scope) []source
 		diagnostics = append(diagnostics, source.Diagnostic{
 			Code: "SEM029", Severity: source.SeverityError,
 			Message: "invalid Enum member value: " + err.Error(),
-			Span:	member.GetSpan(),
+			Span:    member.GetSpan(),
 		})
 	}
 	return diagnostics
