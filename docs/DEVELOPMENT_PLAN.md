@@ -1301,3 +1301,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 规范依据：Microsoft Learn Val 文档确认 &HFFFF 返回 -1，并明确类型后缀及 64-bit host 的 LongLong 后缀规则；MS-VBAL Hex/Oct 规范提供 16/32/64 位补码宽度规则。Val 的 radix 输入超出 64-bit 的行为仍需 Windows Office 差分确认，当前测试按实现的 overflow contract 固化，不能视为已完成官方兼容性证明。
 - 测试提交：5382957262b9ed8b21ca7d3366c675309958a8ca、54ec44ef84706320e5e6f67ea6701363ed466bc4。
 - 尚未执行 gofmt / go test ./... / go vet ./...；未取得有效 CI Runner 结果。本轮不计入已验收任务数，进度保持 342/522（65.5%）。
+
+
+### 2026-12-02 — Str Single 有效数字精度
+
+- `Str` 现在按输入 Variant 子类型选择精度：Single 使用最多 7 位有效数字，Double 使用最多 15 位有效数字；原有正数前导空格、普通记数法/科学计数法边界和负零归一逻辑保留。
+- 科学计数法切换阈值与定点格式的小数精度计算改为由有效数字位数驱动，不再将 Single 先转 Double 后错误地按 15 位输出。
+- 新增 Single 7 位整数边界、8 位整数科学计数法、普通小数舍入和小量普通记数法测试。
+- 实现提交：ee1f5288dcecfc5f9048dac817676c4ca2448fdd；测试提交：c552be9d744e2bc9f694cd075c7b204cd99eb404。
+- 尚未执行 gofmt / go test ./... / go vet ./...；无有效 CI Runner 结果。未计入完成数，进度保持 342/522（65.5%）。
