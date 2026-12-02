@@ -2415,7 +2415,7 @@ func TestSourceLevelCrossProjectByRefArrayWritesSurviveRuntimeError(t *testing.T
 func TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates(t *testing.T) {
 	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
-		procedure("Fail", ast.SubProcedure, nil, nil, "Err.Raise 5, , \"target failure\""),
+		procedure("Fail", ast.SubProcedure, nil, nil, "Err.Raise 5, \"CrossProjectTest\", \"target failure\""),
 	}}); err != nil {
 		t.Fatal(err)
 	}
