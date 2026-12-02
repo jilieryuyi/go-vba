@@ -3261,6 +3261,6 @@
 - builtinVal 在识别最长数值前缀后，新增紧邻后缀识别：% Integer、& Long、^ LongLong（仅 64-bit host）、! Single、# Double、@ Currency、$ String。
 - 后缀类型转换用于校验类型范围；Val 对外仍返回 Double。整数后缀拒绝小数值，避免将 50.5% 错误舍入为整数。
 - 新增测试：整数/浮点型后缀的基本接受路径，以及 50.5%、12.5&、12.5^ 的类型不匹配路径。
-- 代码提交：8d6524db4538a4bc15530e2051a6b6579978edc8、4d4cb3cfa9bd5b2a739c5a80628701440b7196f9。
+- 代码提交：8d6524db4538a4bc15530e2051a6b6579978edc8、4d4cb3cfa9bd5b2a739c5a80628701440b7196f9、99cee9398d367b53e0053553f20444662da92283（校验逻辑清理）。
 - 当前仍未运行 gofmt、go test ./...、go vet ./...；该提交 combined status 与 workflow 查询均无有效检查结果。此实现为未验收首批，不计入完成任务数；进度保持 342/522（65.5%）。
 - 兼容性边界：尚未通过 Windows Office VBA 差分验证各后缀的所有边界；LongLong 仅在 64-bit host 启用；后缀与基数前缀、指数边界及 $ 的特殊行为仍需补充验证。
