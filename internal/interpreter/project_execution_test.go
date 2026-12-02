@@ -2653,7 +2653,7 @@ After = After + 1`),
 	if got, _ := calls.Int64(); got != 1 {
 		t.Fatalf("target Calls = %d, want 1", got)
 	}
-	if caller.handlerActive || caller.errorLabel != "Handler" {
+	if caller.handlerActive || caller.errorLabel != "" {
 		t.Fatalf("caller handler state after Resume Next = active:%v label:%q", caller.handlerActive, caller.errorLabel)
 	}
 	if target.resumeNext || target.handlerActive || target.errorLabel != "" {
