@@ -1474,3 +1474,12 @@
 - 提交：实现 `00d9346e6e99b9025483982a3b4f872045c345cc`；测试 `4ac6b01e4df0dd6e90b9bef93a2c1161d3274392`。
 - CI 多次在创建后数秒内结束为 failure，Jobs API 返回 `steps=null`、`logs_url=null`，无法取得测试失败原因；这不是可据以判断代码测试失败的有效日志。最新 Run 46856554810 对应当前 HEAD，仍为 queued。
 - 下一步：Locale Provider 设计和数值格式 token 化；同时继续检查 CI runner 失败是否为仓库外部运行环境问题。
+
+### 2026-12-02 — P6 Format 转义控制符修正
+
+- 修复 `Format` 数值格式中转义百分号被误当成百分比缩放指令的问题；普通百分号仍执行百分比缩放。
+- 将千位逗号和小数点识别统一为忽略双引号字面量及反斜杠转义的扫描逻辑。
+- 增加源码级回归：`Format(12.5, "0\\%")` 应输出 `13%`，而 `Format(0.125, "0.0%")` 仍输出 `12.5%`。
+- 提交顺序：实现 `5e1fc715618d133bf47d0448f7d8bea5b4f29b35`；测试 `b46f6febb07e4e8a0857fd62e5962567063dfcb4`；修正测试源码中的反斜杠数量 `c9a89f8376f7de3b9e1f4b6458fd48e9da0a581d`。
+- GitHub connector 的 commit-workflow 查询未返回关联运行；当前未取得有效 Runner 执行记录，本地也未执行 Go 工具链。验收状态为 pending。
+- 下一步按 P6-20 继续：完整 token 化 Format 数值格式，随后设计 Locale Provider（由宿主注入，语言核心不自行猜测用户区域设置），再扩展货币/日期格式与 Windows Office VBA 差分用例。
