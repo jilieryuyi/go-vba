@@ -412,3 +412,41 @@ func TestProjectReferenceResolverRejectsRepeatedProjectInExplicitPath(t *testing
 		t.Fatalf("cyclic path error = %v, want ErrCyclicProjectReference", err)
 	}
 }
+
+
+// An ambiguous export in the first referenced project must not silently fall
+// through to a later project that happens to expose a unique declaration.
+func TestProjectReferenceResolverDoesNotFallThroughAfterPriorityAmbiguity(t *testing.T) {
+	first, err := project.New("First")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, moduleName := range []string{"API1", "API2"} {
+		if _, err := first.AddModule(&ast.Module{
+			Name: moduleName, Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Run", Kind: ast.SubProcedure},
+			},
+		}, moduleName+".bas"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	second := referenceProject(t, "Second", "API", "Run", ast.PublicAccess)
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("First", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Second", second); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := resolver.ResolveUnqualified("Run"); !errors.Is(err, ErrAmbiguousReferencedName) {
+		t.Fatalf("first-reference ambiguity = %v, want ErrAmbiguousReferencedName", err)
+	}
+}
