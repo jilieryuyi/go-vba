@@ -241,7 +241,7 @@ func (r *ProjectReferenceResolver) ResolveQualifiedTypePath(aliases []string, mo
 			return ResolvedType{}, fmt.Errorf("%w: project metadata unavailable for %s", ErrUnknownProjectReference, alias)
 		}
 		var err error
-		current, err = BuildProjectReferenceResolver(view.project)
+		current, err = current.ReferencedResolver(alias)
 		if err != nil {
 			return ResolvedType{}, fmt.Errorf("reference path %s: %w", alias, err)
 		}
