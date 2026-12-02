@@ -98,6 +98,12 @@ func isConstantDefaultSymbol(symbol *Symbol, scope *Scope, visiting map[*Symbol]
 	if symbol == nil {
 		return false
 	}
+	// Validate dependencies in the declaring module, not the consumer's
+	// filtered import scope. This preserves Private Const dependencies while
+	// keeping those names unavailable to the consumer itself.
+	if symbol.DeclarationScope != nil {
+		scope = symbol.DeclarationScope
+	}
 	switch symbol.Kind {
 	case ConstantSymbol:
 		declaration, ok := symbol.Node.(*ast.ConstantDeclaration)
