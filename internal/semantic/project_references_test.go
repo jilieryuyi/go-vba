@@ -567,11 +567,7 @@ func TestQualifiedTypePathReusesGraphScopedResolversAndExports(t *testing.T) {
 	if secondResolver != secondResolverAgain {
 		t.Fatal("referenced resolver was rebuilt instead of reusing graph cache")
 	}
-	thirdResolver, err := secondResolver.ReferencedResolver("ThirdAlias")
-	if err != nil {
-		t.Fatal(err)
-	}
-	secondResult, err := thirdResolver.ResolveQualifiedType("ThirdAlias", "Types", "Create")
+	secondResult, err := secondResolver.ResolveQualifiedType("ThirdAlias", "Types", "Create")
 	if err != nil {
 		t.Fatal(err)
 	}
