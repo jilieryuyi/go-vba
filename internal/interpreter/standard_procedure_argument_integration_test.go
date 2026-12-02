@@ -107,3 +107,83 @@ func TestStandardProcedureByRefAndOptionalVariantMissingEmptyNull(t *testing.T) 
 		})
 	}
 }
+
+
+func TestStandardProcedureParamArrayAcceptsZeroOneAndManyValues(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("HasValues", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Boolean"}, "HasValues = IsArray(values)"),
+		procedure("FirstValue", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "FirstValue = values(0)"),
+		procedure("SumValues", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "SumValues = values(0) + values(1) + values(2)"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	empty, err := ctx.Evaluate(parseExpressionForContext("HasValues()"))
+	if err != nil {
+		t.Fatalf("zero-element ParamArray: %v", err)
+	}
+	if isArray, _ := empty.Bool(); !isArray {
+		t.Fatal("zero-element ParamArray must still be an array")
+	}
+	one, err := ctx.Evaluate(parseExpressionForContext("FirstValue(7)"))
+	if err != nil {
+		t.Fatalf("one-element ParamArray: %v", err)
+	}
+	if got, _ := runtime.Convert(one, runtime.LongKind); func() bool { n, _ := got.Int64(); return n == 7 }() == false {
+		t.Fatalf("one-element ParamArray result = %v, want 7", one)
+	}
+	many, err := ctx.Evaluate(parseExpressionForContext("SumValues(7, 8, 9)"))
+	if err != nil {
+		t.Fatalf("multi-element ParamArray: %v", err)
+	}
+	converted, err := runtime.Convert(many, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := converted.Int64(); got != 24 {
+		t.Fatalf("multi-element ParamArray result = %v, want 24", many)
+	}
+}
+
+func TestStandardProcedureByRefStorageSurvivesMultiLevelForwarding(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("counter", runtime.Long(30)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+			{Name: "target", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
+		}, nil, "target = target + 1"),
+		procedure("Forward", ast.SubProcedure, []*ast.Parameter{
+			{Name: "target", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
+		}, nil, "Increment target"),
+		procedure("ForwardAgain", ast.SubProcedure, []*ast.Parameter{
+			{Name: "target", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
+		}, nil, "Forward target"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("ForwardAgain counter")); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Resolve("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	converted, err := runtime.Convert(value, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := converted.Int64(); got != 31 {
+		t.Fatalf("multi-level ByRef write-back = %v, want 31", value)
+	}
+}
