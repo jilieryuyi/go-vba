@@ -711,3 +711,13 @@
 - 计划进度：**296/454（65.2%）**，仅为任务清单完成率。
 - 下一步：Optional 默认值常量表达式和类型转换；继续补跨 Project 命名参数、ByRef/Missing 多层转发、ParamArray 数组身份与调用失败后的执行帧恢复。
 - Windows Microsoft Office VBA 差分测试仍未执行。
+
+
+## 2026-12-02 — Optional ByRef 默认值调用绑定
+
+- Optional ByRef 参数被省略时，不存在 caller storage，不能创建伪造 ByRef 引用。现在将默认表达式求值后作为 forced local value 传入 callee frame。
+- 显式 ByRef 实参仍使用原 lvalue 引用路径；仅省略默认值使用局部值路径。
+- 该路径复用既有 typed argument conversion 和对象/UDT 类型检查。
+- 新增测试：Optional ByRef 默认值在过程内修改后，caller 不受影响；Long 默认值 7.8 按声明类型转换为 8。
+- 相关提交：`7992c783911f641d9bfa5803cd4c177f1ebafaeb`、`fafccf794aea47da11ffc80db70153fe3f0da5f2`、`b4b5d7591d12016bacc56489fde6912182bb8250`、`9a81bd93b4fd316b56710548b8b272cf708897f8`。
+- 注意：最终 gofmt 修复后的 CI 尚待验收；下一步检查最终 CI，再推进 Optional 默认表达式常量约束与 Named/Optional 参数混合调用矩阵。
