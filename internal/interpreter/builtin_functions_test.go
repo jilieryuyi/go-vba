@@ -549,7 +549,7 @@ func TestVBAStrDateInvariantTimeOnlyFormat(t *testing.T) {
 }
 
 
-func TestBVAValSuffixesValidateTargetTypeButReturnDouble(t *testing.T) {
+func TestVBAValSuffixesValidateTargetTypeButReturnDouble(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	cases := []struct {
 		expression string
@@ -580,7 +580,7 @@ func TestBVAValSuffixesValidateTargetTypeButReturnDouble(t *testing.T) {
 	}
 }
 
-func TestBVAValSuffixRejectsTargetTypeOverflow(t *testing.T) {
+func TestVBAValSuffixRejectsTargetTypeOverflow(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for _, expression := range []string{
 		`Val("1E100!")`,
