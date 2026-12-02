@@ -963,7 +963,7 @@
 - 内置函数实现：`1d5c63abb8c0fb0c51b593b7004b8fee08c54cdb`。
 - 集成测试：`e0295c03b7131d1a131eb25f971f8e95d2bf8576`。
 - 格式整理：`7945e8b28971a723cbf5a00ecbf828aa920bf40d`。
-- GitHub commit status 当前未返回检查项；本轮未取得 CI 完成结果，不将测试标记为通过。
+- Go 1.23 workflow run 46800641957 已通过 gofmt、`go test ./...`、`go vet ./...`。
 
 ### 下一步
 1. 先取得最新 main 提交的 Go 1.23 workflow 结果；如未触发，检查 Actions 触发配置和运行权限。
@@ -974,3 +974,27 @@
 ### 兼容性边界
 - 当前 LBound / UBound 只对 runtime 数组上下界提供基础语义；Option Base、动态数组未分配状态和多维数组错误行为需要持续扩展。
 - 空 ParamArray 的 -1 上界尚未通过 Windows Microsoft Office VBA 实测确认。
+
+
+## 2026-12-02 — P4-27 ParamArray 转发与 Option Base 隔离（最新交接）
+
+### 本轮实现
+- 移除 `builtin_functions.go` 中重复注册的 LBound / UBound 实现。实际调用先由 `evaluateArrayBuiltin` 接管，重复注册并不能改善执行路径，反而保留两套错误语义。
+- 新增 `Option Base 1` 测试，确认 ParamArray 不受模块默认数组下界影响，仍从 0 开始；空 ParamArray 当前约定边界为 0..-1。
+- 新增多层 ParamArray 转发测试：外层 ParamArray 读取 0、1、2 号元素后逐项转发给内层 ParamArray，内层以 LBound/UBound 计算数量。
+
+### 提交与验证
+- 清理重复 intrinsic 注册：`71cedb5375ca6c309aec49fa4d497ed40dab55d0`。
+- 新增转发和 Option Base 测试：`c4aa238179d247cbc21e1f862b8568d9fe7af54b`。
+- gofmt 空行修正：`b95f9274f360afbf6da8553c037fba82cc4b3112`。
+- 之前的 LBound / UBound 基础实现 CI：run `46800641957` 全部通过。
+- 本轮最新 CI：run `46801312925`，当前待验收。首次 run 因新增测试文件多一行空行在 gofmt 阶段失败，已修复并重跑。
+
+### 下一步
+1. 验收 run 46801312925；若测试失败，先按实际日志修复，不跳过 gofmt。
+2. 补充 ByRef 多层调用中途出错、Resume Next 和 Err 状态恢复的组合测试。
+3. 继续跨 Project 常量默认值依赖闭包、循环和歧义诊断。
+4. ParamArray 数组本身作为单一实参传递的规则，安排 Office VBA 差分测试后再实现，避免按猜测固化语义。
+
+### 架构约束
+- GoVBA 仍只负责 VBA 语言和运行时；Office 对象模型后续通过适配层连接用户已有 Go Office 内核，不在本阶段重造 Office 内核。
