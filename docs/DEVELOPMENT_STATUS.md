@@ -2699,5 +2699,5 @@
 - Enum.Member 也沿用相同规则：显式成员值在来源模块作用域求值，隐式 ordinal 查找及循环访问集使用稳定的来源 EnumMember Symbol。
 - 新增 `project_constant_defaults_test.go`：跨 Project Public Const → Private Const、Public Enum.Member → Private Const 的 Optional 默认值正向用例；消费项目直接引用 Private Const 的负向用例；`Option Private Module` 隐藏 Public Const 与 Public Enum 的负向用例。
 - 最终代码提交：`fc79636cebcba51457bb19aeef7d384a5944974b`；Go 1.23 CI Run **46793904371** 的 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
-- 本轮任务新增 6 项，完成 6 项；开发计划统计 **319/488（65.4%）**。该比例仅表示 DEVELOPMENT_PLAN 显式复选框交付率，不代表 Microsoft Office VBA/Office 兼容率。
+- 本轮任务新增 7 项，完成 6 项；开发计划统计 **319/489（65.2%）**。该比例仅表示 DEVELOPMENT_PLAN 显式复选框交付率，不代表 Microsoft Office VBA/Office 兼容率。
 - 尚未覆盖：`ProjectAlias.ModuleName.PublicConst` 与模块限定 Enum.Member 的 Optional 默认表达式求值、多引用同名冲突的编译期求值路径、Windows Office VBA 差分验证。
