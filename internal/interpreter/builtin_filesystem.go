@@ -35,6 +35,12 @@ type FileSystemMutator interface {
 	RemoveFile(path string) error
 }
 
+// FileSystemPatternMutator is an optional extension for wildcard deletion by
+// VBA Kill. The provider owns pattern matching and sandbox enforcement.
+type FileSystemPatternMutator interface {
+	RemoveFiles(pattern string) error
+}
+
 // SetFileSystem grants this EvaluationContext the supplied filesystem
 // capability. Passing nil revokes it. The capability is scoped to this context.
 func (c *EvaluationContext) SetFileSystem(filesystem FileSystem) {
@@ -165,6 +171,16 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			fs, err := c.requireFileSystem("Kill")
 			if err != nil {
 				return runtime.Variant{}, err
+			}
+			if strings.ContainsAny(pathname, "*?") {
+				patternMutator, ok := fs.(FileSystemPatternMutator)
+				if !ok {
+					return runtime.Variant{}, fmt.Errorf("Kill: filesystem provider does not support wildcard deletion")
+				}
+				if err := patternMutator.RemoveFiles(pathname); err != nil {
+					return runtime.Variant{}, fmt.Errorf("Kill %q: %w", pathname, err)
+				}
+				return runtime.Empty(), nil
 			}
 			mutator, ok := fs.(FileSystemMutator)
 			if !ok {
