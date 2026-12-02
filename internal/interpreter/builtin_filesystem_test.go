@@ -24,6 +24,33 @@ func (fs *testFileSystem) Stat(path string) (VBAFileInfo, error) {
 
 func (fs *testFileSystem) CurrentDir() (string, error) { return fs.current, nil }
 
+func (fs *testFileSystem) CopyFile(source, destination string) error {
+	info, ok := fs.entries[source]
+	if !ok {
+		return errors.New("source file not found")
+	}
+	if info.IsDir {
+		return errors.New("source is a directory")
+	}
+	if _, exists := fs.entries[destination]; exists {
+		return errors.New("destination already exists")
+	}
+	fs.entries[destination] = info
+	return nil
+}
+
+func (fs *testFileSystem) RemoveFile(path string) error {
+	info, ok := fs.entries[path]
+	if !ok {
+		return errors.New("file not found")
+	}
+	if info.IsDir {
+		return errors.New("path is a directory")
+	}
+	delete(fs.entries, path)
+	return nil
+}
+
 func (fs *testFileSystem) ReadDir(directory string) ([]VBAFileEntry, error) {
 	if directory != "." && directory != "/workspace/project" {
 		return nil, errors.New("directory not found")
@@ -165,3 +192,46 @@ type metadataOnlyFileSystem struct{}
 
 func (*metadataOnlyFileSystem) Stat(string) (VBAFileInfo, error) { return VBAFileInfo{}, nil }
 func (*metadataOnlyFileSystem) CurrentDir() (string, error)      { return ".", nil }
+
+
+func TestFileCopyAndKillUseOptionalMutationCapability(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	fs := &testFileSystem{entries: map[string]VBAFileInfo{
+		"source.txt": {Size: 42, Attributes: vbArchiveAttr},
+		"folder":     {IsDir: true},
+	}}
+	ctx.SetFileSystem(fs)
+
+	if _, err := ctx.Evaluate(parseExpressionForContext(`FileCopy("source.txt", "copy.txt")`)); err != nil {
+		t.Fatalf("FileCopy: %v", err)
+	}
+	if got := fs.entries["copy.txt"].Size; got != 42 {
+		t.Fatalf("copied file size = %d, want 42", got)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Kill("copy.txt")`)); err != nil {
+		t.Fatalf("Kill: %v", err)
+	}
+	if _, exists := fs.entries["copy.txt"]; exists {
+		t.Fatal("Kill did not remove the file")
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Kill("folder")`)); err == nil {
+		t.Fatal("Kill must reject directories")
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`FileCopy("missing.txt", "copy.txt")`)); err == nil {
+		t.Fatal("FileCopy must report a missing source")
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`FileCopy("source.txt", "source.txt")`)); err == nil {
+		t.Fatal("provider must reject copying onto an existing path")
+	}
+}
+
+func TestFileMutationBuiltinsRequireOptionalCapability(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&metadataOnlyFileSystem{})
+	if _, err := ctx.Evaluate(parseExpressionForContext(`FileCopy("a", "b")`)); err == nil {
+		t.Fatal("FileCopy must reject providers without mutation capability")
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Kill("a")`)); err == nil {
+		t.Fatal("Kill must reject providers without mutation capability")
+	}
+}
