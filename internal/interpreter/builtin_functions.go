@@ -2,7 +2,7 @@ package interpreter
 
 import (
 	"fmt"
-	"math"
+	"math"\n\t"math/rand"
 	"strconv"
 	"strings"
 	"time"
@@ -114,7 +114,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"Atn":         builtinMathUnary("Atn", math.Atan),
 		"Cos":         builtinMathUnary("Cos", math.Cos),
 		"Sin":         builtinMathUnary("Sin", math.Sin),
-		"Tan":         builtinMathUnary("Tan", math.Tan),
+		"Tan":         builtinMathUnary("Tan", math.Tan),\n\t\t"Rnd":         func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinRnd(args) },\n\t\t"Randomize":   func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinRandomize(args) },
 		"Now":         builtinDateTimeNow,
 		"Date":        builtinDateOnly,
 		"Time":        builtinTimeOnly,
@@ -776,6 +776,68 @@ func builtinMathUnary(name string, operation func(float64) float64) BuiltinFunct
 		}
 		return runtime.Double(result), nil
 	}
+}
+
+// builtinRnd implements VBA Rnd's argument-level contract. The generator is
+// scoped to an EvaluationContext so independent VBA projects do not share state.
+// The sequence is deterministic within GoVBA but is not claimed to reproduce
+// the legacy Microsoft Visual Basic runtime's exact PRNG bit sequence.
+func (c *EvaluationContext) builtinRnd(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("Rnd", arguments, 0, 1); err != nil {
+		return runtime.Variant{}, err
+	}
+	if c.random == nil {
+		c.random = rand.New(rand.NewSource(1))
+	}
+	if len(arguments) == 1 {
+		number, err := runtime.Convert(arguments[0], runtime.DoubleKind)
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("Rnd: %w", err)
+		}
+		value, err := number.Float64()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		if math.IsNaN(value) || math.IsInf(value, 0) {
+			return runtime.Variant{}, runtime.ErrOverflow
+		}
+		if value == 0 {
+			return runtime.Single(c.lastRandom), nil
+		}
+		if value < 0 {
+			c.random = rand.New(rand.NewSource(int64(math.Float64bits(value))))
+		}
+	}
+	c.lastRandom = c.random.Float32()
+	return runtime.Single(c.lastRandom), nil
+}
+
+// builtinRandomize resets this context's Rnd sequence. A supplied seed makes
+// runs reproducible; omitting it uses the current clock, as VBA Randomize does.
+func (c *EvaluationContext) builtinRandomize(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("Randomize", arguments, 0, 1); err != nil {
+		return runtime.Variant{}, err
+	}
+	var seed int64
+	if len(arguments) == 0 {
+		seed = time.Now().UnixNano()
+	} else {
+		number, err := runtime.Convert(arguments[0], runtime.DoubleKind)
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("Randomize: %w", err)
+		}
+		value, err := number.Float64()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		if math.IsNaN(value) || math.IsInf(value, 0) {
+			return runtime.Variant{}, runtime.ErrOverflow
+		}
+		seed = int64(math.Float64bits(value))
+	}
+	c.random = rand.New(rand.NewSource(seed))
+	c.lastRandom = 0
+	return runtime.Empty(), nil
 }
 
 func builtinSgn(arguments []runtime.Variant) (runtime.Variant, error) {
