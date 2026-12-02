@@ -13,9 +13,9 @@ func TestDiagnoseParameterSignaturesForHostConstructedAST(t *testing.T) {
 	longType := &ast.TypeReference{Name: "Long"}
 	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
 	cases := []struct {
-		name string
+		name       string
 		parameters []*ast.Parameter
-		want string
+		want       string
 	}{
 		{"required after optional", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, Optional: true, Type: variantType}, {NodeBase: ast.NodeBase{Span: span}, Type: longType}}, "SEM023"},
 		{"ParamArray with Optional", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, Optional: true, Type: variantType}, {NodeBase: ast.NodeBase{Span: span}, ParamArray: true, IsArray: true, Type: variantType}}, "SEM018"},
@@ -56,7 +56,9 @@ func TestAnalyzeProjectSemanticsValidatesHostConstructedProcedureParameters(t *t
 		t.Fatal(err)
 	}
 	analysis, err := AnalyzeProjectSemantics(model)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, diagnostic := range analysis.Diagnostics {
 		if diagnostic.Code == "SEM024" && diagnostic.Span.IsValid() {
 			return
