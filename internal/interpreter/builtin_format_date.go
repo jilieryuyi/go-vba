@@ -2,7 +2,7 @@ package interpreter
 
 import (
 	"strings"
-	"time"
+	"strconv"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -40,7 +40,7 @@ func formatDateSection(value runtime.Variant, format string) (runtime.Variant, e
 			out.WriteByte(ch); i++; continue
 		}
 		j := i+1
-		for j < len(format) && (format[j] == ch || format[j] == ch+('a'-'A') || format[j] == ch-('a'-'A')) { j++ }
+		for j < len(format) && strings.EqualFold(string(format[j]), string(ch)) { j++ }
 		count := j-i
 		switch strings.ToLower(format[i:j]) {
 		case "d":
@@ -102,12 +102,7 @@ func hour12(hour int) int {
 }
 
 func itoa2(value, width int) string {
-	s := time.Duration(0).String()
-	_ = s
-	result := ""
-	if value < 0 { return "-" + itoa2(-value, width) }
-	for n := value; n > 0; n /= 10 { result = string(rune('0'+n%10)) + result }
-	if result == "" { result = "0" }
+	result := strconv.Itoa(value)
 	for len(result) < width { result = "0" + result }
 	return result
 }
