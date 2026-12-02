@@ -276,3 +276,42 @@ func TestErrRaiseRejectsLongOverflowBeforeUpdatingState(t *testing.T) {
 		})
 	}
 }
+
+
+func TestErrStateDoesNotWrapOutOfRangeHostMetadata(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.recordRuntimeError(runtime.NewHostError(
+		2147483648, "invalid host error number", "Host.Operation", "help.chm", 2147483648, errors.New("host failure"),
+	))
+
+	for name, want := range map[string]int64{
+		"Number":      int64(runtime.ErrNumberOverflow),
+		"HelpContext": 0,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext("Err." + name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := value.Int64()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("Err.%s = %d, want %d", name, got, want)
+		}
+	}
+	description, err := ctx.Evaluate(parseExpressionForContext("Err.Description"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := description.Text(); got != "Overflow" {
+		t.Fatalf("Err.Description = %q, want Overflow", got)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("Err.Source"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := source.Text(); got != "Host.Operation" {
+		t.Fatalf("Err.Source = %q, want Host.Operation", got)
+	}
+}
