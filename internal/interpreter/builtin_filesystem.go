@@ -41,6 +41,14 @@ type FileSystemPatternMutator interface {
 	RemoveFiles(pattern string) error
 }
 
+// FileSystemDirectoryMutator is an optional capability for VBA directory
+// management. Providers must enforce their own path and sandbox policy.
+type FileSystemDirectoryMutator interface {
+	MakeDir(path string) error
+	RemoveDir(path string) error
+	ChangeDir(path string) error
+}
+
 // SetFileSystem grants this EvaluationContext the supplied filesystem
 // capability. Passing nil revokes it. The capability is scoped to this context.
 func (c *EvaluationContext) SetFileSystem(filesystem FileSystem) {
@@ -199,6 +207,92 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			}
 			if err := mutator.RemoveFile(pathname); err != nil {
 				return runtime.Variant{}, fmt.Errorf("Kill %q: %w", pathname, err)
+			}
+			return runtime.Empty(), nil
+		},
+		"MkDir": func(args []runtime.Variant) (runtime.Variant, error) {
+			if err := requireBuiltinArity("MkDir", args, 1, 1); err != nil {
+				return runtime.Variant{}, err
+			}
+			pathname, err := builtinStringArgument("MkDir", args[0])
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if strings.TrimSpace(pathname) == "" {
+				return runtime.Variant{}, fmt.Errorf("MkDir: pathname must not be empty")
+			}
+			fs, err := c.requireFileSystem("MkDir")
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			mutator, ok := fs.(FileSystemDirectoryMutator)
+			if !ok {
+				return runtime.Variant{}, fmt.Errorf("MkDir: filesystem provider does not support directory mutation")
+			}
+			if err := mutator.MakeDir(pathname); err != nil {
+				return runtime.Variant{}, fmt.Errorf("MkDir %q: %w", pathname, err)
+			}
+			return runtime.Empty(), nil
+		},
+		"RmDir": func(args []runtime.Variant) (runtime.Variant, error) {
+			if err := requireBuiltinArity("RmDir", args, 1, 1); err != nil {
+				return runtime.Variant{}, err
+			}
+			pathname, err := builtinStringArgument("RmDir", args[0])
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if strings.TrimSpace(pathname) == "" {
+				return runtime.Variant{}, fmt.Errorf("RmDir: pathname must not be empty")
+			}
+			fs, err := c.requireFileSystem("RmDir")
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			mutator, ok := fs.(FileSystemDirectoryMutator)
+			if !ok {
+				return runtime.Variant{}, fmt.Errorf("RmDir: filesystem provider does not support directory mutation")
+			}
+			info, err := fs.Stat(pathname)
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("RmDir %q: %w", pathname, err)
+			}
+			if !info.IsDir {
+				return runtime.Variant{}, fmt.Errorf("RmDir %q: path is not a directory", pathname)
+			}
+			if err := mutator.RemoveDir(pathname); err != nil {
+				return runtime.Variant{}, fmt.Errorf("RmDir %q: %w", pathname, err)
+			}
+			return runtime.Empty(), nil
+		},
+		"ChDir": func(args []runtime.Variant) (runtime.Variant, error) {
+			if err := requireBuiltinArity("ChDir", args, 1, 1); err != nil {
+				return runtime.Variant{}, err
+			}
+			pathname, err := builtinStringArgument("ChDir", args[0])
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if strings.TrimSpace(pathname) == "" {
+				return runtime.Variant{}, fmt.Errorf("ChDir: pathname must not be empty")
+			}
+			fs, err := c.requireFileSystem("ChDir")
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			mutator, ok := fs.(FileSystemDirectoryMutator)
+			if !ok {
+				return runtime.Variant{}, fmt.Errorf("ChDir: filesystem provider does not support directory mutation")
+			}
+			info, err := fs.Stat(pathname)
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("ChDir %q: %w", pathname, err)
+			}
+			if !info.IsDir {
+				return runtime.Variant{}, fmt.Errorf("ChDir %q: path is not a directory", pathname)
+			}
+			if err := mutator.ChangeDir(pathname); err != nil {
+				return runtime.Variant{}, fmt.Errorf("ChDir %q: %w", pathname, err)
 			}
 			return runtime.Empty(), nil
 		},
