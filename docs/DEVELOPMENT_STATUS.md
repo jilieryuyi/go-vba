@@ -1725,7 +1725,3461 @@
 
 ### P6-09 — 多维同类型数组 Get/Put（2026-12-01）
 
-- 续：`Error$` 入口已注册；HRESULT 查询支持 VBA FACILITY_CONTROL 低字映射及已核对的常见 Automation 错误号（438/448/13/6/9/450/449/11）。未知 vbObjectError 不映射为虚构的标准错误号。
+- 续：`Error# GoVBA 开发状态
+
+> 本文件是项目当前进度的唯一事实来源。每次开发会话开始时先读取本文件；每次会话结束时更新本文件。开发执行与进度统计规则见 `DEVELOPMENT_RULES.md`。最后更新：2026-12-02。
+
+## 1. 总体状态
+
+| 项目 | 当前状态 |
+|---|---|
+| 项目阶段 | P6 — 标准库与 Host Adapter（进行中）；P4/P5 核心执行链已有首版实现 |
+| 总体完成度 | 按当前开发计划显式复选框统计：342/523 项完成，约 65.4%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
+| Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
+| Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
+| Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
+| Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
+| Interpreter | 已实现表达式/语句执行、Open/Close/Print #/Line Input # 文件语句接入宿主文件流 API（Output/Input/Append/Binary/Random 模式及 Access 子句的初始解析；模式差异仍受底层 Provider 能力限制）、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label/Err.Number/Description/Source/Raise/Clear、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：完整 Err 错误编号/宿主映射与跨过程 Resume、项目级 Reset、完整数组/对象/类型兼容性（Class Module 类型约束已有首版；UDT 声明类型约束已覆盖模块变量、过程参数、Function 返回和 Class Module 字段/Property Get；跨模块 UDT 可见性、数组整体参数传递和 Office 行为差分仍待推进；UDT 数组元素类型传播及动态 UDT 数组字段生命周期已有回归覆盖） |
+| VBA Runtime / Variant | 已有 tagged Variant、特殊值、Decimal/OA Date 子集、转换/算术/比较/逻辑分派；完整 Null/隐式转换/区域设置语义仍待实现 |
+| Host Adapter | 已有不透明对象成员读写/调用、索引属性写入及 EventSource 能力接口；Office 专用适配器、枚举器、capability 授权策略尚待实现 |
+| 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
+| CI | 历史提交 `431842902c4e4296226a5ba4813cd84191cf746e`、`c5180d28d952e07f785709f3f38d69ddf027df58` 的 Go 1.23 检查曾通过；2026-12-02 最近提交的 workflow 均在 Job 未分配 Runner（runner_id=0、steps 为空）时快速失败，当前变更尚无有效 gofmt / `go test ./...` / `go vet ./...` 验收 |
+
+**重要说明：** 当前仓库已形成可运行的分层解释执行链，覆盖受支持子集中的表达式、过程调用、变量/数组、主要控制流、错误处理、类实例、属性、默认成员和事件；但 VBA 语法、类型转换、对象模型、错误编号、标准库及 Office/COM 互操作仍有大量缺口。不得将当前实现描述为完整 VBA 执行器或完整 Office 兼容。
+
+## 2. 工作包状态
+
+| 工作包 | 状态 | 说明 |
+|---|---|---|
+| P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
+| P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
+| P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定与 SEM012/SEM013 源位置诊断已初步实现 |
+| P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统与显式转换已有首版；UDT 声明类型约束、数组元素类型传播及动态数组字段生命周期已有测试；完整 VBA 类型语义仍在开发 |
+| P4 过程、控制流与错误处理 | 进行中 | If、Select Case、For、Do、While 已接入执行；For Each 仅支持 Variant 数组；Sub/Function 首版已接入：模块注册、隔离调用帧、必需 ByVal 参数、Function 返回值、Exit Sub/Function 和递归；ByRef 已支持标识符实参及嵌套转发；Optional 默认值和命名参数首版已接入；ParamArray、无括号调用、Property 过程及完整过程级错误状态仍待实现 |
+| P5 类与对象语义 | 部分完成 | Class Module、实例字段/数组、Property、Me、默认成员、事件与 WithEvents 首版已实现；As New 局部/模块/类字段惰性实例化已接入；自定义 Class Module 对象类型约束已覆盖变量、字段、ByVal/ByRef 参数和函数返回值；已支持 Implements 声明、接口成员签名验证、接口视图成员分派及按依赖顺序批量注册 Class Module；COM 引用计数、跨线程调度及完整 VBA 对象语义仍未实现 |
+| P6 标准库与 Host Adapter | 部分启动 | 已建立基础宿主对象协议；已注册 FileLen/FileDateTime/GetAttr/CurDir/Dir，以及 FreeFile/EOF/LOF/Loc/Seek 查询函数；Office Adapter、能力策略和模拟宿主验收仍待实现 |
+| P7 兼容性验证与发布 | 未开始 | 无兼容性测试套件 |
+
+## 3. 本轮交付
+
+### P6 — Str(Date) 区域设置与纯时间转换（2026-12-02）
+
+- 新增可选 `DateStringLocaleProvider`，在不改变既有 `FormatLocaleProvider` 必需方法的前提下，为宿主提供 Date 到 String 的格式化策略。
+- `Str(Date)` 现在通过当前 EvaluationContext 的 locale provider 格式化；未提供扩展接口时使用 invariant fallback。
+- invariant fallback 对 OLE Automation 时间零日期 `1899-12-30` 仅输出 `HH:mm:ss`；其他日期输出 `yyyy-MM-dd HH:mm:ss`。
+- 新增测试覆盖自定义 12 小时制区域格式、纯时间值及默认 invariant 纯时间格式；同时将 Null/Error 特殊值测试改为 context 方法调用。
+- 规范依据：MS-VBAL 5.5.1.2.4 明确 Date 到 String 遵循宿主区域设置；日期为 1899-12-30 时仅输出 host Long Time，否则输出 host Short Date。
+- 提交：`d26dd8ff`（locale contract）、`ad7a255d`（Str 路由）、`5f42aee`（新增测试）、`17ff02d`（更新特殊值测试调用）。
+- 验证：尚未执行 `gofmt`、`go test ./...`、`go vet ./...`；无 CI 通过证据，待验证。
+- 进度仍为 342/522（65.5%），本轮不勾选任务。
+
+
+### P6 — Val 官方示例回归补充（2026-12-02）
+
+- 在 `internal/interpreter/builtin_functions_test.go` 补入 Microsoft Learn 文档中的 `Val` 示例：`Val("    1615 198th Street N.E.") = 1615198`、`Val(" 2 45 7") = 2457`、`Val("24 and 57") = 24`。
+- 增加空字符串与仅空格输入返回 0 的回归。
+- 参考依据：Microsoft Learn Val function 明确说明 Val 去除空格、Tab、换行，识别 `&H`/`&O`，并在首个不可识别字符处停止；官方示例包含上述三条表达式。
+- 提交：`ef6be58ba3ffbe09d368ea9c897eabb32fe5eee8`。
+- 验证：本轮未执行 `gofmt`、`go test ./...` 或 `go vet ./...`；无本轮 CI 通过结果，测试状态为待验证。
+- 兼容性边界：本轮只补充官方公开示例的回归用例，不据此推断符号前缀与基数前缀组合、所有区域设置或全部 Val 错误映射已兼容。
+
+
+### P1-06 — 声明与语句解析（初始子集）
+- 状态：部分实现
+- 新增：`internal/parser/statements.go`、`internal/parser/statements_test.go`。
+- 已实现：赋值语句（含 Let/Set 前缀）、表达式语句、单行 If、块 If/ElseIf/Else/End If、数字或标识符标签、GoTo、Exit Sub/Function/Property/For/Do。
+- 测试：赋值与表达式语句、块 If/Else、单行 If、标签与 GoTo；验证块 If 分支源码 Span。
+- 未实现：While/Wend、Select Case、With、错误处理语句、过程级无括号调用、完整语法错误恢复。
+- 兼容性限制：当前为可运行的初始语法子集，不代表 VBA7 语法完整兼容；调用语法和语义歧义仍需后续处理。
+
+### P1-06 — 过程声明解析（初始子集）
+- 状态：部分实现
+- 新增：`internal/parser/procedures.go`、`internal/parser/procedures_test.go`。
+- 已实现：Public/Private/Friend/Global/默认访问级别的 Sub、Function、Property Get/Let/Set 声明识别；参数列表中的 ByVal、ByRef、Optional、ParamArray、As 类型和默认值；Function/Property Get 返回类型；过程主体语句收集及 End Sub/Function/Property 终止符检查。
+- 测试：Sub 声明、Function 参数和返回类型、Property Get、错误的过程结束标记。
+- 限制：过程声明入口可独立调用，也已集成至初始 Module Parser；参数数组边界、Optional/ParamArray 约束、外部声明和完整 VBA 语法仍未覆盖。Property Let/Set 解析路径及对应测试已补充；仍需验证参数约束和完整语法边界。
+
+### P1-05 — 表达式解析初始子集
+- 状态：部分完成
+- 已实现：Pratt 风格二元运算符优先级、一元运算、括号、字面量、标识符、Me、New、成员访问、括号参数列表和命名参数初步识别。
+- 关键限制：括号后缀在 VBA 中可能是过程调用或数组访问，当前保留为 CallExpression，等待语义分析决议；遗漏参数和完整优先级仍需扩展。
+
+### P1-04 — AST 基础模型
+- 状态：部分完成
+- 已建立 Module、声明、表达式、控制流、错误处理及数组相关节点的基础结构；节点完整性仍需随 Parser 推进验证。
+
+### P1-01 至 P1-03
+- P1-01 源码位置、诊断和 Token 模型已完成。
+- P1-02 Lexer 已覆盖部分标识符、字面量、注释、运算符和换行规则，仍有明确缺口。
+- P1-03 续行、冒号分隔、标签 Token 序列和条件编译指令已实现部分规则，仍需完善。
+
+
+### P5-02 / P5-06 — 对象类型约束与参数边界（2026-12-01）
+
+- [x] 新增 runtime.ObjectTypeProvider：定义宿主无关的 VBATypeName() 类型身份协议，GoVBA 类实例实现该协议，未来 Host Adapter 可按相同接口暴露对象类型。
+- [x] Environment 变量单元保存声明的 Class Module 类型；Set 对象赋值时校验实际对象的 VBA 类型名，Nothing 仍可赋给任意类类型对象变量。
+- [x] 普通类类型变量、类字段、As New 变量统一应用约束；ByRef 传递要求调用方变量声明类型匹配，绑定后继续共享同一个存储单元，因此过程内部替换对象也会执行原变量类型检查。
+- [x] ByVal 对象参数在入口校验类型并在过程帧保留类型约束；对象类型 Function/Property Get 返回变量也在写入时执行约束。
+- [x] 新增回归：匹配/不匹配类对象赋值、Nothing 赋值、类字段赋值、ByVal/ByRef 参数及对象函数返回类型。
+- **验收：** 代码和测试提交 162e7ff565b5fa47704fc8a780212307b5927144 对应 GitHub Actions run 46547651030（Go 1.23），gofmt、go test ./...、go vet ./... 全部通过。
+- **边界：** 当前采用 Class Module 名称精确匹配；尚未实现 Implements 接口兼容、派生/默认接口映射、Type Library 类型身份和宿主对象的多接口 QueryInterface 语义。Host 对象若要赋给具名类变量，需实现 ObjectTypeProvider 并返回对应 VBA 类型名。
+
+### P5-02 — Implements 契约与接口类型赋值（2026-12-01）
+
+- [x] AST 的 Module 增加 Implements 名称列表；模块 Parser 识别一个类模块中的多条 Implements 声明，并对缺少目标名产生诊断。
+- [x] Class Module 注册阶段解析 Implements 目标；目标接口类模块必须先注册，重复/空接口声明或不存在的接口类型会返回 ErrInvalidInterfaceImplementation。
+- [x] 以接口类模块的 Public/默认可见过程为契约；实现类必须提供 VBA 命名规则 `_IInterface_Member` 对应成员，检查过程种类、参数数量、参数类型、ByVal/ByRef、Optional/ParamArray 和返回类型。
+- [x] 新增 runtime.ObjectInterfaceProvider 可选协议；GoVBA 类实例报告其 Implements 列表，具名接口类型变量可以接收实现类实例，不兼容对象仍返回 ErrObjectTypeMismatch。
+- [x] 回归测试覆盖多条 Implements 语法、缺少接口目标、缺少实现成员、签名不兼容、合法接口赋值和不相关对象拒绝。
+- **验收：** 提交 `431842902c4e4296226a5ba4813cd84191cf746e` 对应 GitHub Actions run `46548436322`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **当前限制：** 当前接口契约复用 Class Module 的 Public 过程声明；接口视图上的成员名到 `_IInterface_Member` 的调用分派、Property 接口访问器组合、接口继承/多态歧义、延迟注册和 Type Library 接口尚未实现。接口类型赋值目前不等于完整的 VBA 接口调用兼容。
+### P5-07 — Class Module 依赖感知批量注册（2026-12-01）
+
+- [x] 新增 `EvaluationContext.RegisterClassModules`，允许一次提交多个 Class Module，输入顺序不再要求接口类先于实现类。
+- [x] 按 `Implements` 依赖执行拓扑排序，已注册的外部依赖可直接复用；同批次中的接口契约会先于实现类注册。
+- [x] 注册前检查空模块、非 Class Module、重名、重复项和缺失依赖；检测循环 Implements 依赖。
+- [x] 注册过程中发生错误时回滚本批次已写入的类定义，避免解释器留下部分注册状态。
+- [x] 新增回归测试：实现类先于接口类输入仍可完成注册和接口调用；循环依赖与缺失依赖均在注册前失败且不留下部分状态。
+- **提交：** `ab9e9a623e92247ef2d5c19f19768f02646d5240`（实现）、`a1725f9fdb978ea490bf4bc3d6e3248e9b9bd714`（测试）。
+- **验收：** 修正测试夹具中的多行 VBA 源码字符串后，提交 `78a02a2e4b33da3ba261d4fd053d852579a02a2b` 对应 GitHub Actions run `46554365492`（Go 1.23）已通过格式检查、`go test ./...` 和 `go vet ./...`。前一测试提交曾因该字符串格式问题未通过格式检查，已在后续提交修正并重新验收。
+- **边界：** 该 API 是显式批量注册入口，不改变单个 `RegisterClassModule` 的既有行为；不实现 COM Type Library 加载、接口继承或跨 Project 注册。
+
+## 4. 验证记录
+
+- 既有提交：GitHub Actions run `46272905452` 对表达式 Parser 相关提交执行 gofmt、go test ./...、go vet ./...，全部通过。
+- 本轮新增提交：语句 Parser 与测试已写入仓库；新增 Go 文件已执行 gofmt 格式化。
+- 本轮 Parser 代码与测试最后一次更新提交：`3e9b29342cf4d6a5512cea465e7f63165559e158`。
+- GitHub Actions run `46274649845` 对提交 `3e9b29342cf4d6a5512cea465e7f63165559e158` 执行 gofmt、go test ./...、go vet ./...，全部通过。此前发现并修复了 procedures.go 格式问题及模块错误恢复跳过下一行的问题。
+- 当前执行环境未提供该仓库的本地工作树，不能声称已在本地执行 Go 测试。
+
+## 5. 下一步执行顺序
+
+1. 验证 P5-07 批量注册提交的 CI；随后补充接口 Property Set、接口参数/返回值边界和多接口同名成员回归。
+2. 完成 P2-02-REF-02：从被引用项目建立跨项目导出视图，执行有效访问级别与 Option Private Module 过滤。
+2. 完成 P2-02-REF-03：定义项目引用优先级、项目别名限定查找及同名导出歧义诊断。
+3. 将跨项目绑定接入 `AnalyzeProjectSemantics`，确保 Option Explicit 不会把已正确导入的名称误判为未声明。
+4. 补齐 Property Get/Let/Set 参数列表、索引参数、Let/Set 值参数及 Get 返回类型兼容性检查。
+5. 完善事件处理过程的自动访问级别规则和声明类别边界测试。
+6. 在 P2 语义边界稳定后启动 P3 Variant 值系统；Office 文档内核继续由既有宿主提供。
+
+## 6. 架构边界与风险
+
+- 语言核心继续独立于 Excel、Word、PowerPoint 和文档引擎。
+- 后续通过 Host Adapter 对接已有 Go Office 内核。
+- VBA7 仍是建议基线，版本决策尚未冻结。
+- 宏执行涉及文件、网络、进程和宿主对象时必须经显式 capability 授权；解释器本身不是沙箱。
+- 兼容性结论必须限定到有测试证据的具体语法或运行时行为。
+
+## 7. 会话交接记录
+
+### 2026-12-01 — P6-08 文件句柄查询内置函数
+
+- 交付：新增 `internal/interpreter/builtin_file_io_functions.go` 与对应测试，并在 EvaluationContext 初始化时注册。
+- 新增 VBA 内置函数：`FreeFile([RangeNumber])`、`EOF(FileNumber)`、`LOF(FileNumber)`、`Loc(FileNumber)`、`Seek(FileNumber)`。
+- 参数检查：文件号要求 1–511；FreeFile 区间参数要求 0 或 1；对未打开文件返回运行时错误；Long 返回值执行范围检查。
+- 测试：覆盖 FreeFile 两个区间、EOF 初始状态、LOF、Loc、Seek、读取后位置、未打开句柄和非法参数。
+- **兼容性边界：** 这是查询类内置函数的首版注册；Loc 目前沿用运行时的零基字节偏移 API，尚未实现 VBA Random/Sequential 记录定位规则。Seek 目前仅支持函数形式读取当前位置，不支持 Seek 语句设置位置。Open/Close/Print#/Write#/Input#/Line Input#/Get/Put 仍未接入 Parser/AST/Executor。
+- 交付：新增 `internal/parser/statements.go` 和 `statements_test.go`。
+- 能力：赋值、表达式语句、单行/块 If、标签、GoTo 和 Exit 语句。
+- 测试：覆盖赋值/表达式语句、块 If/Else、单行 If、标签与 GoTo。
+- 验证：代码已提交；GitHub Actions 尚未返回本轮提交的检查结果。未声称本地测试通过。
+- 已知限制：过程/模块声明、更多控制流、无括号调用和错误恢复尚未实现。
+- 后续：先验收 CI，再扩展过程声明与变量声明。
+
+### 2026-11-29 — P1-05 表达式 Parser 初始实现
+- 交付：新增 Pratt 风格表达式解析器及测试。
+- 能力：表达式优先级、幂运算右结合、一元运算、括号、成员访问、函数/过程调用语法、命名参数初步识别。
+- 验证：提交 `870b0c4` 的 GitHub Actions run `46272905452`，gofmt、go test ./...、go vet ./... 全部通过。
+- 未完成：声明/语句 Parser、无括号调用、遗漏参数完整规则、错误恢复和完整 VBA 兼容性验证。
+
+### 2026-11-29 — 前序工程与词法工作
+- P1-01 源码与 Token 模型已完成。
+- P1-02 Lexer 基础规则部分实现。
+- P1-03 续行、编译指令、标签和语句分隔符边界测试已通过既有 CI。
+- P1-04 AST 基础节点模型已提交。
+- P0 工程文档、Go module 和 CI 已建立。
+
+## 8. 更新规则
+
+每次开发会话追加日期、任务 ID、交付文件、测试命令及真实结果、未完成事项和下一步。未执行的测试不得记录为通过；部分实现不得标记为已完成。
+
+
+### 2026-11-29 — P1-06 过程声明解析初始实现
+- 交付：新增 `internal/parser/procedures.go` 与 `procedures_test.go`。
+- 能力：Sub、Function、Property Get/Let/Set 声明；访问级别；ByVal/ByRef/Optional/ParamArray 参数修饰；参数类型和默认值；函数返回类型；过程主体收集；结束标记匹配检查。
+- 测试：Sub、Function 参数/返回类型、Property Get/Let/Set 和不匹配结束标记。
+- 验证：代码已提交；GitHub commit status 未返回检查项，PR workflow 查询亦未返回关联运行；当前未能在本地工作树执行 gofmt/go test/go vet，因此测试状态为待验证。
+- 后续：先获取 CI 结果并修复问题，再补充 Property Let/Set 与参数约束测试，继续实现模块声明和局部变量声明。
+
+
+### 2026-11-29 — P1-06 模块与变量/常量声明解析
+- 交付：新增 `internal/parser/declarations.go`、`declarations_test.go`、`module.go`、`module_test.go`；扩展 `ast.ProcedureDeclaration.IsStatic`。
+- 能力：解析 Dim、多变量声明、访问修饰符变量声明、Static 局部变量、WithEvents 标记、As 类型、数组上下界、Const；新增 `ParseModule(name, kind)` 汇总 Option、模块声明和过程声明。
+- 过程扩展：支持 Static Sub/Function 修饰符并在 AST 中保留标记。
+- 模块恢复：遇到未知模块级内容时产生诊断，并尝试按行同步。
+- 测试新增：变量多声明、WithEvents、Static 变量、数组维度、Const、模块 Option/声明/过程集成、Static Function、模块错误恢复。
+- 验证：GitHub connector 已确认文件和提交写入；尚未取得本轮 Go CI 检查结果，未声称 go test/go vet 通过。
+- 限制：Attribute 模块属性声明已有初始语法解析；Enum/Type/Declare/Event 目前仅完成初始语法解析；Option 语义验证、完整数组声明规则及模块/过程声明顺序约束待补充。
+- 下一步：取得并执行 CI 验证，修复编译/格式问题；继续完善 Enum/Type/Declare/Event 与 Option 规则，再实现 For/Do/Select/With 控制流。
+
+
+### CI 验证补充 — 2026-11-29
+- 首次 CI 暴露 `internal/parser/procedures.go` 未通过 gofmt；已按 gofmt 规范修正。
+- 随后的测试发现模块错误恢复会吞掉下一行的第一个合法声明；已调整同步策略，保留换行供模块主循环消费。
+- 最终 GitHub Actions run `46274649845`：格式检查、`go test ./...`、`go vet ./...` 全部成功。
+- 对应提交：`3e9b29342cf4d6a5512cea465e7f63165559e158`。
+
+
+### 2026-11-29 — P1-06 Enum 与用户定义类型声明解析
+- 交付：新增 `internal/parser/structured_declarations.go`、`structured_declarations_test.go`；扩展 `module.go` 的模块级声明分派。
+- 能力：解析带访问修饰符的 `Enum...End Enum`，支持成员显式常量表达式及隐式值成员；解析 `Type...End Type`，支持字段名称、As 类型及数组边界。
+- 错误处理：缺少结束标记、成员/字段格式错误均产生定位诊断；结构化声明内部错误按行恢复，并验证后续模块声明仍可解析。
+- 测试：枚举访问级别/成员值、自定义类型字段和数组字段、错误恢复、缺失 End Enum。
+- 验证：代码与测试已提交 GitHub；GitHub Actions run `46275635301` 对 README 同步前的完整代码状态执行 gofmt、go test ./...、go vet ./...，全部通过。
+- 限制：尚未实现 Enum 自动递增值的语义计算、UDT 字段布局/约束校验、Declare/Event/Attribute；当前仅为 AST 语法解析。
+
+
+### CI 验证补充 — Enum 与 Type Parser
+- 代码与测试最终提交：`15a149da453abe3a3d12fd5ffba2dfa72bc8ad39`。
+- GitHub Actions run `46275599698`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- README 同步提交 `d8c2f13b0dd95edd8c061ade37a705e450f200be` 的 run `46275635301`：全部检查通过。
+- 中间提交 `e79f6666d12fb9c941aff2e338b1bedc2ead8bf5` 曾因模块分派先于解析器文件提交而暂时无法编译；随后补齐解析器文件及测试，最终代码提交和后续完整状态均通过 CI。该失败属于分步提交期间的中间状态，不是最终代码状态。
+
+
+### 2026-11-29 — P1-06 Declare 外部过程声明解析
+- 交付：新增 `internal/parser/external_declarations.go`、`external_declarations_test.go`；扩展 `ast.ExternalDeclaration`，增加 `IsPtrSafe`；接入模块级声明分派。
+- 能力：解析 Public/Private/Friend/Global/默认访问级别的 Declare Function/Sub；识别 PtrSafe、Lib 字符串、可选 Alias 字符串、参数列表及 Function 返回类型；Lib/Alias 字符串按 VBA 双引号转义规则解码。
+- 测试：覆盖 PtrSafe Function + Alias + ByVal/ByRef 参数、Public Declare Sub、缺少 Lib、Sub 非法返回类型。
+- 限制：当前仅完成声明语法；未验证平台位数、PtrSafe 版本约束、外部调用 ABI、参数类型兼容性及真实 DLL 调用；Declare 语义检查和执行后端仍待实现。
+- 验证：代码、模块集成和测试已提交；最终修复提交的 GitHub Actions run `46275960930` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+
+
+### CI 验证补充 — Declare Parser
+- 首轮集成测试发现 `Lib` 在当前词法器中属于 Identifier，而非 Keyword；最初实现误用关键字匹配函数，导致两项合法 Declare 测试失败。
+- 已修正为按不区分大小写的词面值识别 `Lib`，并在解析中途诊断时保留声明的基础源码 Span。
+- 修复提交：`ba72b917220a4397d97f01a3ecc2cc0225e69cc3`。
+- GitHub Actions run `46275960930`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 首轮失败 run：`46275854597`；失败已定位并修复，不代表最终提交状态。
+
+
+### 2026-11-29 — P1-06 Event 声明解析
+- 交付：新增 `internal/parser/event_declarations.go`、`event_declarations_test.go`；扩展模块声明分派。
+- 能力：解析默认及 Public/Private/Friend/Global 访问级别的 Event 声明；复用过程参数解析器，支持参数类型、ByVal/ByRef、Optional 和默认值。
+- 测试：覆盖 Public Event 的多参数声明、Private Event 无参数声明。
+- 限制：仅完成 Event 声明语法；RaiseEvent 语句、事件绑定/分发、WithEvents 语义及宿主事件桥接尚未实现。
+- 验证：新增文件和模块集成已提交；GitHub Actions run `46276079814` 对测试提交执行 gofmt、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### CI 验证补充 — Event Parser
+- 测试提交：`77f3ed5c894b327776b378b4175a7dff56327f53`。
+- GitHub Actions run `46276079814`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- Event 模块分派提交 `8defafa88e887c9b59f100ba4ea160bc5abe2e22` 对应 run `46276066562` 通过；事件声明解析文件提交 `c3c373b7e923c36d4e375e2d1c9531eb0e98d856` 对应 run `46276054420` 通过。
+- 本轮同步开发状态文档和计划文档的 run `46276107694`、`46276114053` 均通过。
+
+
+### 2026-11-29 — P1-06 Attribute 模块属性声明解析
+- 交付：新增 `internal/parser/attribute_declarations.go`、`attribute_declarations_test.go`；接入 `ParseModule` 并填充既有 `Module.Attributes`。
+- 能力：解析 `Attribute Name = expression`；支持字符串、布尔值、数值等表达式值；支持 `Member.VB_Description` 形式的成员限定属性名。
+- 测试：覆盖 VB_Name、VB_Description、成员限定属性，以及缺少等号时报告诊断并恢复解析后续 Dim 声明。
+- 限制：目前只解析属性语法并保存 AST；尚未验证属性名与模块类型的合法组合、属性值类型/取值约束、导入导出语义，也未实现属性驱动的运行时行为。
+- CI 过程：首轮检查发现新解析器文件未通过 gofmt；已格式化并推送修复提交 `c640f250610d911285bee1e8609a5426125396bc`。该提交对应 GitHub Actions run `46276366917`，结果待确认。
+
+
+### 2026-11-29 — P1-06 RaiseEvent 事件触发语句解析
+- 交付：扩展 `internal/parser/statements.go`；新增 `internal/parser/raise_event_test.go`。复用既有 AST `RaiseEventStatement`。
+- 能力：解析 `RaiseEvent EventName` 与 `RaiseEvent EventName(argumentList)`；保留事件名、成员限定事件名及参数 AST。
+- 测试：覆盖带参数、不带参数及非法事件目标。
+- 限制：仅完成语法解析；事件名称解析、WithEvents 连接、事件接收器查找、事件参数签名校验和运行时分发尚未实现。
+- 验证：代码提交 `d1965ceef678338ffcbec4136f0cf6672e4d2a3e` 对应 run `46276476390` 已通过；测试提交 `d724829478d4fc685a3997bcd74bea7d70de6e1c` 对应 run `46276490215` 正在执行，尚未记录为通过。
+
+
+### CI 验证补充 — Attribute 与 RaiseEvent
+- Attribute 格式修复提交 `c640f250610d911285bee1e8609a5426125396bc`：GitHub Actions run `46276366917` 全部通过（gofmt、`go test ./...`、`go vet ./...`）。
+- Attribute 文档同步提交 `cc46ba500cb1aa96520e615e2c9a034a6109f76f`、`11e80e30b8e01605b10e34a07c4b6165087d07af`、`78a1b0e663250042bcaad7e636f5021ac9c75e9e` 对应 runs `46276410117`、`46276416022`、`46276419857` 均通过。
+- RaiseEvent 实现提交 `d1965ceef678338ffcbec4136f0cf6672e4d2a3e`：run `46276476390` 通过；测试提交 `d724829478d4fc685a3997bcd74bea7d70de6e1c`：run `46276490215` 通过。
+- RaiseEvent 文档同步提交的 CI 正在执行；不影响已通过的实现与测试提交结论。
+- 首轮 Attribute 实现因 gofmt 检查失败；格式化修复后全量检查通过。首轮失败 runs `46276293853`、`46276302645`、`46276317139` 属于修复前提交。
+
+
+### 2026-11-29 — P1-06 For / For Each 循环语句解析
+- 交付：扩展 `internal/parser/statements.go`；新增 `internal/parser/for_statements_test.go`；复用既有 `ast.ForStatement` 与 `ast.ForEachStatement`。
+- 能力：解析 `For variable = start To end [Step step]`、`For Each variable In collection`；支持可省略的 Next 变量名、嵌套循环和循环体语句收集；对 Next 指定的变量名不匹配给出诊断。
+- 测试：覆盖带 Step、无 Step、无 Next 变量名、嵌套 For、For Each 和 Next 变量不匹配。
+- 限制：仅完成语法解析；循环变量类型/可写性、Step 零值、迭代对象协议、Exit For 控制流语义及运行时执行尚未实现。For Each 的 In 当前按词面值识别，因为 Lexer 尚未将 In 纳入关键字集合。
+- CI：初次提交因多余空行未通过 gofmt，修复后测试暴露两个测试样例误用了尚未支持的无括号过程调用语法；已将样例调整为当前支持的赋值语句。最终提交 `6c2f575977ec3f2c637f8ac4367d7f6aea5b4f64` 对应 run `46276825173` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+
+
+### CI 验证补充 — For / For Each
+- 首轮代码提交 `8dacdda426bab35557dd3e42368f8f6aa0217f00`、测试提交 `204613507f4f5dce24fd8c476fce5a66fe08a593` 未通过：先是新增解析器文件存在多余空行；格式修复后，两个测试使用了当前尚不支持的无括号过程调用形式，导致测试把一条调用拆成两个表达式语句。
+- 已明确将测试输入改为当前语句解析器支持的赋值语句，不扩大本轮任务到无括号调用语法。
+- 最终测试提交：`6c2f575977ec3f2c637f8ac4367d7f6aea5b4f64`。
+- GitHub Actions run `46276825173`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-11-29 — P1-06 Do...Loop 循环语句解析
+- 交付：扩展 `internal/parser/statements.go`；扩展 `internal/ast/statements.go`，为前置与后置 Until 条件分别保留模式；新增 `internal/parser/do_statements_test.go`。
+- 能力：解析无条件 `Do...Loop`、`Do While/Until condition...Loop`、`Do...Loop While/Until condition`；支持嵌套循环、循环体语句收集和缺少 Loop 的诊断。
+- 测试：覆盖前置 While/Until、后置 While/Until、无条件循环、嵌套 Do 以及缺少 Loop。
+- 限制：仅完成语法解析；条件表达式的 Boolean 转换、Exit Do 控制流、循环执行及错误处理尚未实现。当前 AST 保留条件表达式与前置/后置 Until 标志，不代表运行时语义已完成。
+- CI 过程：首轮 Do 解析提交因 `statements.go` 未通过 gofmt；已修正格式并重新触发 CI。格式修复期间连续两次因结构体字段空格未与 gofmt 对齐而失败，已依据 CI 输出逐项修正。最终提交 `de8fe967f47dd9bf441715efa51baa6f2e52933b` 对应 run `46277514294`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 下一步：确认本轮 CI 全部通过后，继续实现 While...Wend；随后推进 Select Case 与 With。
+
+
+### CI 验证补充 — Do...Loop
+- 首轮解析提交及其 AST/测试/文档同步提交均未通过 gofmt；CI 明确指出 `internal/parser/statements.go` 未格式化。
+- 根据 gofmt 的字段对齐规则修复 DoStatement 两处复合字面量；最终代码提交 `de8fe967f47dd9bf441715efa51baa6f2e52933b`。
+- GitHub Actions run `46277514294`：格式检查、`go test ./...`、`go vet ./...` 全部成功。
+- 失败 runs `46277169086`、`46277189673`、`46277194193`、`46277213847`、`46277260765`、`46277363834` 均为格式修复前的中间提交；最终代码状态已通过完整检查。
+
+
+### 2026-11-30 — P1-06 While...Wend 循环语句解析
+- 交付：扩展 `internal/parser/statements.go`；新增 `internal/parser/while_statements_test.go`；复用既有 `ast.WhileStatement`。
+- 能力：解析 `While condition ... Wend`；支持嵌套 While 块、循环体语句收集，并在缺少 Wend 时保留可用 AST 同时产生诊断。
+- 测试：覆盖基本 While...Wend、嵌套 While...Wend 和缺少 Wend。
+- 限制：仅完成语法解析；条件 Boolean 转换、Exit While（VBA 不提供该语句）、循环执行和运行时错误语义未实现。当前 AST 不代表循环执行语义已经完成。
+- CI：测试提交 `7debe778aaceecbde44e5f8e119471fa50d295fa` 首次因解析器文件缺少函数间空行而未通过 gofmt；修复提交 `40dc3ddbd15e628c8d148952900db2412cdd0008` 对应 run `46310309346`，格式检查、`go test ./...`、`go vet ./...` 全部通过。
+- 下一步：实现 Select Case 的 Case 表达式、范围与比较项 AST 表示，随后实现 With...End With。
+
+
+### 2026-11-30 — P1-06 Select Case 语句解析
+- 交付：新增 `internal/parser/select_statements.go` 与 `internal/parser/select_statements_test.go`；扩展 `internal/parser/statements.go` 的 Select 分派；扩展 `internal/ast/expressions.go`，增加 `CaseTestExpression` 与 `CaseTestKind`，复用既有 `SelectStatement` / `CaseClause`。
+- 能力：解析 `Select Case expression`、多个 `Case`、`Case Else`；支持逗号分隔的多个普通值、`Case Is <operator> expression` 比较项和 `Case lower To upper` 范围项；支持嵌套 Select Case、分支语句体和缺少 End Select 的诊断。
+- AST：Case 测试明确区分 `CaseValue`、`CaseComparison`、`CaseRange`；比较项保留运算符 Token，范围项分别保留上下界表达式，供后续语义分析与执行使用。
+- 测试：覆盖普通值及多值、Case Else、To 范围、Is 比较、嵌套 Select Case 和缺少 End Select。
+- 限制：仅完成语法解析；尚未实现 Case 值类型兼容、范围比较规则、Case 匹配顺序/互斥语义、重复或非末尾 Case Else 检查，以及 Select Case 运行时分支执行。
+- CI：早期提交因 gofmt 字段对齐检查失败；依据 Actions 输出修复 AST 与解析器文件格式。最终解析器格式修复提交 `0c34747c4d8b915889d627d7b28f86eac3d45562` 对应 run `46310633968`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 下一步：实现 With...End With 解析，重点处理点号成员引用与嵌套 With 的语法结构；随后进入 P1-07 错误恢复和诊断体系完善。
+
+
+### 2026-11-30 — P1-06 With...End With 语句解析
+- 状态：初始实现已提交，等待 GitHub Actions 对最终文档同步提交完成验证。
+- 交付：新增 `internal/parser/with_statements.go`、`with_statements_test.go`；扩展 `internal/parser/statements.go` 的 With 分派和 `internal/parser/parser.go` 的 With 上下文。
+- 能力：解析 `With expression ... End With`；支持嵌套 With；支持 With 块内以点号开头的隐式成员引用，以及后续成员链和调用表达式（例如 `.Range("A1").Value`）。
+- AST 约定：复用既有 `ast.WithStatement`；With 块内的点号成员以 `ast.MemberExpression` 表示，首层 `Receiver == nil`，由后续语义分析绑定到最近的 With 接收者；嵌套 With 的接收者可引用外层 With 的隐式成员。
+- 诊断：缺少接收对象表达式、缺少 `End With`、结束标记不完整及 With 外部的前导点号均产生语法诊断。
+- 测试：覆盖普通 With、隐式成员赋值、成员链/调用、嵌套 With、缺少 End With 和 With 外部点号拒绝。
+- 验证：实现提交已写入 GitHub；对应 Actions runs `46310901209`、`46310906245`、`46310910002`、`46310912740` 已创建，最终结果待确认。未声称本地执行 Go 测试。
+- CI 复盘：首个测试提交发生在 With 解析器文件提交之前，因 `parseWithStatement` 尚未入库而失败；随后完整代码状态暴露 `with_statements.go` 的 gofmt 对齐问题。首次格式调整未覆盖第二处分支结构体字段，Actions run `46311000390` 再次报告 gofmt 失败；已完整修正并提交 `d1751e51f928c278f1b27dbab8a121b2113751e1`。该提交的 Actions run `46311069540` 正在执行，最终 gofmt、`go test ./...`、`go vet ./...` 结果尚未确认。
+- 限制：本任务仅实现语法与 AST 表达；隐式接收者绑定、对象成员存在性/可访问性、默认成员解析、对象引用语义及运行时执行仍未实现。
+- 下一步：确认最终 CI；修复发现的问题后进入 P1-07，集中处理语句级同步点、嵌套块错误恢复和诊断定位稳定性。
+
+
+### CI 复盘与修复 — With 前导点号错误恢复
+- CI 结果：With 格式修复提交 d1751e51f928c278f1b27dbab8a121b2113751e1 对应 run 46311069540，以及状态文档提交 96bdfc45529befe3b2b5b416e75d098f1cda4fcd 对应 run 46311094592 均未通过完整测试。失败不是格式问题：TestLeadingDotOutsideWithReportsDiagnostic 发现非法 `.Name = ...` 在产生诊断后，成员名 Name 仍被外层解析器当作独立赋值目标，错误 AST 未被抑制。
+- 修复：在语句入口识别 With 外部的前导点号，发出 PAR141 并同步到当前换行/冒号边界，避免将同一非法语句的剩余 token 误解析为新语句；同步点不吞掉分隔符，以便外层循环正常恢复。
+- 回归测试：新增 TestLeadingDotRecoveryPreservesFollowingStatement，验证非法行不会生成 AST，同时下一行合法赋值仍被保留。
+- 修复提交：解析器 4e5be625bed6b692c5f83c45d1ff49cf9cb0ee7c；测试 ccbe21bc41fe6d8d25254e070f4f51573314cc5b。
+- 验证状态：修复已推送，新的 GitHub Actions 结果待确认；在 CI 完成前，P1-06 With 仍标记为部分完成。
+- 下一步：检查修复提交 CI；通过后继续 P1-07，系统化覆盖语句边界同步、嵌套块终止符恢复、错误后有效语句保留和诊断稳定性。
+
+
+### 2026-11-30 — P1-07 语句级错误恢复初始实现
+- 状态：进行中；当前只交付通用语句边界恢复的第一步，不代表整个 P1-07 已完成。
+- 设计：语句列表解析器在子语句解析失败且当前位置不在换行、冒号、EOF 或外层块终止符时，丢弃当前语句剩余 token；保留分隔符和外层终止符，使解析可继续且不破坏父级块结构。
+- 实现：扩展 parseStatementList，新增 atStatementBoundary；复用 synchronizeStatement 作为行/冒号级同步点。此前 With 外部前导点号也使用同一同步策略。
+- 测试：新增 TestMalformedStatementRecoveryPreservesFollowingStatement，输入包含错误 If 头部与下一行合法赋值，要求只生成合法赋值 AST 并保留诊断。
+- 提交：实现 be9157068990b0ccd64b9033020222e6fd129793；测试 7bc971edf95c7f01259e81bbe96d163033a2cb56。
+- CI：实现 run 46311545684、测试 run 46311548487 已启动，最终结果待确认。
+- 后续：补充嵌套 If/For/Do/Select/With 的错误终止符恢复测试，检查错误是否跨越块边界；统一诊断编号和位置策略，再评估 P1-07 验收。
+
+
+### 2026-11-30 — P1-07 嵌套块终止符保护
+- 问题：原 If/Select/With 结束标记解析先消费 `End`，再检查后续关键字；当内层块缺少自己的结束标记、却遇到外层 `End Select` 或 `End With` 时，内层解析器会吞掉外层终止符，导致父级块无法恢复。
+- 修复：新增 matchEndBlock，只有精确匹配 `End If`、`End Select` 或 `End With` 时才消费两个 Token；不匹配时保留 Token 给外层解析器。If、Select Case、With 的结束标记解析均改为精确匹配。
+- 测试：新增 TestMismatchedNestedBlockTerminatorRemainsForParent，验证缺少 End If 的 If 位于 Select Case 内时，内层产生诊断，但外层 End Select 仍能正确结束，且 AST 保留外层 Select 和内层 If。
+- 提交：通用匹配与 If 修复 aaf511ada5228d88e3f938bc2533849914ff36cf；Select 修复 052b8d95a58cf3543546f3f6037b3b6063c9282b；With 修复 4014a3e7734b32afe138bede0a706967e4b05688；回归测试 f7deb8f8ae71ad66bfbb3eb378081374001b34f2。
+- CI：上述提交的 Actions runs 46311628727、46311631724、46311635288、46311638558 正在执行；目前格式检查已通过，测试及 vet 最终状态待确认。
+- 后续：扩展到 For/Do/While 的终止符错配场景；检查块解析器在缺少终止符时的 Span 终点；统一诊断代码与错误恢复策略后再验收 P1-07。
+
+
+### 2026-11-30 — P1-07 循环块异类终止符恢复
+- 问题：For/For Each、Do...Loop、While...Wend 的语句体解析器只识别自身结束标记。内层循环缺少 Next/Loop 时，遇到外层循环的 Wend/Loop/Next 可能将该 Token 当作普通表达式消费，破坏外层块结构。
+- 修复：新增 isBlockTerminator，识别 Next、Loop、Wend 及 End If/End Select/End With；嵌套语句列表在遇到非本层的结构终止符时停止消费，将 Token 留给外层解析器。atStatementBoundary 同步纳入结构终止符判断。
+- 测试：新增嵌套 Do 缺少 Loop、嵌套 For 缺少 Next 两项回归测试，均验证外层 While 能消费自己的 Wend，内层 AST 保留且产生缺少终止符诊断。
+- 提交：解析器 9d8fc5d8b29a0830122ccbc8b7747d5773510d0f；Do 场景测试 1330517352bfe627d30841da4f00fdcdbdb8d490；For 场景测试 c48d62e9ab984aa1def62b6108b380059005a220。
+- CI：相关 GitHub Actions 已触发，最终格式、测试和 vet 结果待确认。
+- 后续：继续验证混合循环嵌套（For/Do/While 相互嵌套）、错误块后的同级语句恢复，以及块节点 Span 在缺失结束标记时的边界；之后统一诊断编号与消息结构。
+
+
+### P1-07 补充验证 — 混合循环、诊断与源码范围
+- 新增混合嵌套测试：While → For → Do 的合法结构可完整形成嵌套 AST；测试提交 127a03c44b127a238e645367d91b5adb12439be9 对应 run 46312653820 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 新增错误诊断验证：检查缺少 Loop/Next/Wend 时的稳定诊断代码（PAR125/PAR122/PAR128）及 `Diagnostic.IsValid()`；新增缺失内层终止符时 AST Span 不越过外层 Wend 的验证。
+- CI 复盘：诊断测试提交 460c7866842ea183a770d0d27ff258a0b9afd917 与 Span 测试提交 53be8c479e8c74b38309aa0b7e97bc4b33e6d394 均在 gofmt 阶段失败，原因是测试用例结构体字段未按 gofmt 对齐；不是测试断言失败。已在 217d91e7bb31a740c6ff1cab4be066740b1ad4fe 修复格式。
+- 当前验证：循环终止符恢复实现提交 9d8fc5d8b29a0830122ccbc8b7747d5773510d0f 及基础恢复测试提交 1330517352bfe627d30841da4f00fdcdbdb8d490 均通过完整 CI；新增诊断/Span 测试的格式修复提交 217d91e7bb31a740c6ff1cab4be066740b1ad4fe 的 CI 尚待完成，不能提前标记全部通过。
+- 下一步：确认最新 CI；随后补充语句诊断规范和错误后同级语句恢复矩阵，再评估 P1-07 是否满足验收。
+
+
+### P1-07 CI 验收更新 — 循环恢复回归集通过
+- 最新测试代码提交 `217d91e7bb31a740c6ff1cab4be066740b1ad4fe` 对应 Actions run `46312723571` 已通过：gofmt、`go test ./...`、`go vet ./...` 全部成功。
+- 覆盖范围现包括：While/For/Do 混合嵌套；内层 Do 缺少 Loop、内层 For 缺少 Next 时保留外层 Wend；诊断代码 PAR125/PAR122/PAR128 与 Diagnostic.IsValid；内层块 Span 不跨越外层终止符。
+- 两个中间测试提交 `460c786`、`53be8c4` 曾因测试文件 gofmt 字段对齐失败，格式修复后完整 CI 通过；这两个中间失败不是测试断言失败。
+- P1-07 仍为进行中：下一步继续梳理诊断代码与消息规范、错误位置策略，并补充跨控制结构错误输入矩阵；未完成前不进入“已完成”状态。
+
+
+### P1-07 诊断契约与编号分区
+- 新增 `docs/DIAGNOSTICS.md`，明确 Parser 诊断字段契约、编号责任域、已分配的控制流错误码和新增诊断的变更规则。
+- 统一契约：所有 Parser 诊断必须具有稳定 Code、Severity、Message 和有效 Span；当前错误统一由 `errorAt` 生成，消息统一附带实际 Token；RelatedInformation 暂保留为可选字段。
+- 新增 `internal/parser/diagnostics_test.go`，覆盖表达式、调用、If、For、Do、While、Select Case、With 等错误输入，逐项检查 `Diagnostic.IsValid()` 和 Error 严重级别。
+- 测试提交 `2cfa1eaed8a4aa5680c210248ff68b9bc02cbb67` 对应 run `46312850789`：gofmt、`go test ./...`、`go vet ./...` 全部通过；诊断规范文档提交 `479b7704d713b64362b4c6f306ef28658f14ef03` 已写入。
+- 限制：目前完成的是契约与编号分区文档化，不代表所有历史诊断代码已迁移为具名常量；Lexer/Semantic Analyzer 的编号空间和本地化消息仍待设计。
+- 后续：继续完成跨控制结构错误输入矩阵及恢复后的后续语句保留测试；再评估 P1-07 验收，不将“有统一文档”误报为全部诊断体系完成。
+
+
+### P1-07 跨控制结构终止符恢复矩阵
+- 新增测试覆盖：内层 If 缺少 End If 时保留外层 End With；内层 For 缺少 Next 时保留外层 Loop；内层 Do 缺少 Loop 时保留外层 Next。
+- 测试提交 `31663a26d994edf7d442ddf897769326fb1ec1b3` 对应 run `46312936095`、`49d8b2205887b6488d5e71a4af1ad96562c4c027` 对应 run `46312939446`：gofmt、`go test ./...`、`go vet ./...` 均通过。
+- 结果：当前已覆盖 If/Select/With 与 For/Do/While 的主要异类终止符交接场景；仍需检查同类嵌套缺失终止符的歧义策略、冒号分隔恢复，以及诊断编号常量化。
+
+
+### P1-07 同类嵌套与冒号分隔恢复
+- 新增冒号分隔错误恢复测试：非法 With 前导点号语句在冒号处停止同步，后续同一物理行的合法赋值仍被解析。提交 `e707f826dd83108cab8d647f3a97babb0f1e93d3` 对应 run `46313017690` 全部通过。
+- 新增同类嵌套策略测试：同类嵌套 While 的一个 Wend 绑定到最近的未闭合 While；内层闭合，外层报告缺少 Wend，不将唯一终止符跨层重复消费。提交 `f4cb7e5b3696453943a42d3a43b3d1a393da5f8d` 对应 run `46313020874` 全部通过。
+- 当前错误恢复矩阵已覆盖：不同种类控制块终止符交接、同类嵌套的最近块绑定、换行与冒号同步、错误后合法语句保留、诊断结构有效性和 AST Span 边界。
+- P1-07 后续剩余工作：将诊断编号逐步具名常量化，补齐模块级解析器/声明解析器的诊断契约回归，并复核 Lexer 与 Parser 的错误恢复边界；因此本任务仍不标记完成。
+
+
+### P1-07 Parser 诊断编号常量化
+- 新增 `internal/parser/diagnostic_codes.go`，集中定义当前已分配的 PAR001–PAR007、PAR101–PAR141、PAR200–PAR209、PAR220–PAR226、PAR230–PAR232、PAR240–PAR254、PAR260–PAR267、PAR270–PAR272、PAR280–PAR285 诊断代码常量。
+- 表达式、语句、模块、变量/常量、过程、Enum/Type、Declare、Event、Attribute、Select Case、With 等解析器已改为引用集中常量，避免在语法分支散落硬编码编号。
+- 最新解析器改造提交 `c5de90a893838e4ffb6f9d4f2cc816b99306664a` 对应 Actions run `46313158909`：gofmt、`go test ./...`、`go vet ./...` 全部通过；各解析器分批迁移提交也已通过相应 CI。
+- 当前 Parser 诊断编号已集中管理；尚未迁移 Lexer 和未来 Semantic Analyzer 的编号体系，后续需明确不同子系统的前缀与稳定性策略。
+- P1-07 仍在进行中：继续补齐模块级/声明级错误恢复契约测试，复核词法错误与语法错误并存时的诊断顺序和位置。
+
+
+### P1-07 完成 — 语法错误恢复与诊断体系初始验收
+- 交付：语句级同步、结构终止符保护、If/Select/With 精确结束标记匹配、For/Do/While 异类终止符交接；换行/冒号同步；同类嵌套最近匹配策略；缺失结束标记时 AST Span 边界保护。
+- 诊断：统一 `errorAt` 构造行为；新增 `diagnostic_codes.go` 集中管理所有当前 Parser PAR 编号；新增 `docs/DIAGNOSTICS.md` 记录字段契约、编号分区、同步点和终止符恢复策略。
+- 测试：覆盖表达式、语句、控制流、模块、变量/常量、过程、Enum/Type、Declare、Event、Attribute 等诊断结构；验证诊断 Code/Severity/Message/Span 有效性，错误后合法语句保留，嵌套块终止符交接和源码 Span。
+- 最新扩展测试提交 `b634ef44a0d0e81e98b9b50f1af61e151c616501` 对应 run `46313325943`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 验收结论：P1-07 标记完成。边界：当前完成的是 Parser 诊断与恢复基础设施；Lexer 诊断体系、Semantic Analyzer 诊断、IDE 本地化消息和 RelatedInformation 的系统化使用不属于本任务完成范围。
+- 下一阶段：P2-01/P2-02，先定义模块/过程/类符号模型，再实现符号表、作用域与名称解析；Option Explicit 等模块语义随后接入。继续保持 VBA Runtime 独立，Office 对象由 Host Adapter 对接既有 Go Office 内核。
+
+
+### P2-01 开始 — 项目、模块、过程与类模型
+- 目标：在 AST 之上增加独立项目容器层，组织多个 VBA 模块、过程索引、类模块视图和外部项目引用；不将语义符号表或运行时对象提前塞入 AST。
+- 设计约束：项目模型只依赖 AST；模块名称按 VBA 不区分大小写的规则检测重复；保留源码路径和原始 AST；Class/Document/Form 模块暴露类视图；不依赖 Office 内核。
+- 验收：支持创建项目、添加/查找模块、索引过程、构建类模块视图、检测重复模块名和非法输入；有独立单元测试。
+- 状态：进行中。
+
+
+### P2-01 完成 — 项目、模块、过程与类模型
+- 新增 `internal/project`：Project 聚合 Modules 与 References；Module 保留 AST 和源码路径，并索引 Procedure；Class 视图由 Class/Document/Form 等非标准模块派生。
+- 名称处理：模块和引用名称按不区分大小写检测重复；过程查询保留同名 Property Get/Let/Set 访问器。
+- 测试：覆盖项目创建、模块添加/查找、过程索引、类视图、Property 访问器集合、重复模块/引用和非法输入。
+- 最新格式修复提交 `83e2fd8839f833cf2c65a15f17ad987a489584b6` 对应 Actions run `46313563338`：gofmt、`go test ./...`、`go vet ./...` 全部通过。此前两个中间提交因 model.go 字段对齐未通过 gofmt，已修复。
+- 验收：P2-01 标记完成。项目模型不负责语义符号解析、作用域或运行时执行。
+
+### P2-02 开始 — 符号表、作用域与名称解析
+- 目标：建立独立于 AST 和 Project 的语义符号层；实现局部声明、父作用域查找、VBA 大小写不敏感名称规则和重复声明检测。
+- 首步范围：Scope/ Symbol 基础模型、嵌套作用域查找、局部遮蔽规则、Property Get/Let/Set 同名访问器组；随后再把 Project/Module/Procedure 声明映射为符号。
+- 状态：进行中。
+
+
+### P2-02 初始交付 — 符号表、嵌套作用域与 Project 映射
+- 新增 `internal/semantic/scope.go`：Scope/ Symbol 基础模型；项目、模块、类、过程、块、UDT 字段作用域类型；名称大小写不敏感；局部遮蔽；父作用域查找；确定性本地符号快照。
+- 声明规则：同一作用域重复名称报错；不同 Property Get/Let/Set 访问器允许组成同名组，重复同类访问器拒绝；`LookupAll` 返回最近作用域的完整同名组。
+- 新增 `BuildProjectScopes`：将 Project/Module AST 声明映射为项目、模块、过程、UDT 字段作用域；索引变量、常量、过程、参数、Enum/成员、UDT/字段、Event、Declare 和 Class 模块。
+- 测试覆盖：大小写不敏感查找、父作用域回退、局部遮蔽、重复声明、属性访问器组、Project 声明映射、参数与模块变量可见性、UDT 字段作用域、Class 模块符号。
+- 最新测试提交 `1b538bf756a9d07cc491eca0c556367707bce32a` 对应 Actions run `46313875937`：gofmt、`go test ./...`、`go vet ./...` 全部通过。中间测试提交因一处复合字面量缩进未通过 gofmt，已修正。
+- 限制：尚未完成 Option Explicit 未声明名称诊断、默认成员/内置符号注册、跨模块限定名称与引用项目解析；当前为 P2-02 的基础符号与作用域层。
+
+
+### P2-02 补充交付 — 限定名称与表达式标识符绑定
+- ProjectScopes 新增模块成员限定查找接口 `ModuleMember(moduleName, memberName)`；返回模块本地同名声明组，不回退到项目级作用域，避免将限定查找与普通词法查找混为一谈。
+- Class/Document/Form 模块使用 ClassScope；标准模块使用 ModuleScope。新增 `LookupLocalAll` 保留 Property Get/Let/Set 同名访问器组。
+- 新增 `ResolveExpression`，遍历表达式 AST，收集 Identifier/New 表达式的符号绑定；未解析名称保留为 Symbol=nil，由后续 Option Explicit/语义规则决定是否报错；对象成员名不作为词法标识符解析，成员访问留给对象语义/Host Adapter。
+- 测试覆盖：限定模块成员查找、属性访问器组、ClassScope、跨父作用域表达式绑定、未解析名称保留、成员接收者与成员名区分、New 类名绑定。
+- 最新代码提交 `a479788f851033bc7ca17b6da8f6682309c897bf` 对应 Actions run `46314089761`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- P2-02 仍在进行中：尚未实现 Option Explicit 未声明名称诊断、完整默认访问级别推导、Friend 类成员的实例级访问检查和引用项目解析；这些完成后再验收本任务。
+
+
+### P2-02 补充交付 — 语句树引用收集
+- 新增 `ResolveStatements`，递归遍历赋值、表达式、If、For/For Each、Do、While、Select Case、With、RaiseEvent 参数、ReDim 和 Erase 语句，收集其中的词法名称引用。
+- For/For Each 循环变量、ReDim/Erase 目标作为名称引用记录；不在解析阶段自动创建变量。未解析名称继续保留 Symbol=nil，供 Option Explicit 和类型/赋值语义阶段决定诊断。
+- With 隐式成员（Receiver=nil）不会错误地按普通局部标识符解析；对象成员名与显式接收者分开处理。
+- 新增语句引用测试：验证模块/过程作用域绑定、循环变量和未声明名称收集，以及 With 接收者/隐式成员处理。
+- 最新格式修复提交 `08e8ff0dd5b8cfc7b77420614904003a8bd9323f` 对应 Actions run `46314237268`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 限制：当前只收集引用，不生成未声明变量诊断；过程内 Dim/Static/Const 声明尚未完整进入 AST，因此过程局部符号收集仍有待解析器补齐。
+
+
+### 2026-11-30 — P2-02 过程局部声明解析与符号收集（进行中）
+- 目标：将过程体内的 Dim、Static、Const 声明纳入 AST 和 ProcedureScope，使局部名称参与词法查找，并与参数/模块成员执行重复声明检查。
+- 已提交：新增 `ast.LocalDeclarationStatement`；语句解析器识别过程体中的 Dim、Static、Const；语义构建器递归扫描 If、For、For Each、Do、While、Select Case、With 和 Block 语句，将局部变量/常量登记到过程作用域。
+- 测试新增：过程内多变量 Dim、Static、Const 解析；嵌套控制流内局部声明收集；常量/变量符号分类；Static 标志保留在语义 Symbol 上；参数与局部变量重名冲突。
+- 代码提交：`60f6244`（AST）、`371d720`（Parser）、`6f28572`（Semantic）、`2392ffe`（Parser tests）、`87fa4bc`（Semantic tests）；随后修正 gofmt 并提交 `5b58ca0`；为 Static 局部变量补充语义元数据的提交为 `83351d9`。
+- 验证：最终代码提交 `83351d9b1d08a03342889144b105f46c9d8bdf8e` 对应 GitHub Actions run `46316107147`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前中间提交曾因 gofmt 和 Static 元数据来源问题失败，均已修复；未将中间失败状态视为最终结果。
+- 限制：过程内声明目前支持 Dim/Static/Const 的初始语法路径；局部声明位置约束、Static 生命周期、过程内访问修饰符非法组合、声明类型检查及 Option Explicit 诊断仍未实现。
+- 下一步：继续实现 Public/Private/Friend/Global 可见性及跨模块名称解析，避免在可见性规则确定前错误地把所有模块成员视为全局可见。
+
+### 2026-11-30 — P2-02 模块可见性与跨模块名称解析（进行中）
+- 目标：将 AST 声明中的 AccessModifier 映射到语义符号，并提供受模块可见性约束的跨模块查找，避免把 Private 成员错误导出。
+- 实现：Symbol 新增 Access、ModuleName 元数据；BuildProjectScopes 为变量、常量、过程、Enum/成员、UDT、Event、Declare 保留声明访问级别。
+- 新增 API：ResolveUnqualified 从当前模块开始查找；当前模块本地声明优先，随后只考虑其他标准模块中显式 Public/Global 成员；多处公开同名声明返回 ErrAmbiguousName。ResolveQualifiedModuleMember 支持标准模块限定查找，跨模块仅公开成员可见，同模块仍可访问 Private 成员。
+- 类模块成员不作为标准模块限定名称导出；其访问需通过对象实例成员语义处理，避免把类成员错误当作全局过程。
+- 测试：Public/Private 跨模块可见性、同模块 Private 查找、多个公开成员歧义、限定模块名称的可见性和类模块排除。
+- 代码提交：77f89f49（符号访问级别元数据）、ec2c8598（解析 API）、6f23931d（测试）；格式修正提交：1679d89c、b2c1d391。
+- 验证：中间提交因 gofmt 失败；最终代码提交 `26bed7b7d884a6be7de301cca5696ea87a3b12e7` 对应 Actions run `46316658862`：gofmt、`go test ./...`、`go vet ./...` 全部通过。此前中间提交因测试文件 gofmt 未通过，已修复。
+- 语义边界：本阶段只将显式 Public/Global 作为标准模块跨模块导出条件；DefaultAccess 的隐式规则、Friend 的类实例可访问性、属性访问器组合的可见性一致性、引用项目优先级与歧义规则仍待专门实现和参考行为验证。
+- 下一步：验证本轮 CI；继续实现 Friend/Class 访问模型与声明访问级别一致性，再进入 Option Explicit 未声明名称诊断。
+
+### 2026-11-30 — P2-02 类实例成员可见性
+- 交付：`ProjectScopes.ResolveClassInstanceMember`，按调用方模块、目标类模块和成员名执行实例成员可见性查找。
+- 规则：Public 对同一 VBA Project 内其他模块开放；Friend 仅对类过程符号开放项目内访问；Private 与 DefaultAccess 暂按仅声明类模块可见处理；标准模块不能作为类实例目标。
+- 测试：覆盖 Public/Friend/Private/DefaultAccess、大小写不敏感、同类 Private 访问、非类目标拒绝，以及 Friend 非过程成员不跨模块开放。
+- 限制：此 API 假设上游已确定接收者类类型；尚未实现对象表达式类型推导、完整访问修饰符合法性诊断、DefaultAccess 语言默认规则、跨项目引用可见性和 Property 访问器组一致性检查。
+- 验证：代码和测试已提交 GitHub；最终提交 `79b063e127703d89a8619dcc08aa02b08af4fd54` 的 GitHub Actions run `46317542693` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 下一步：根据 CI 结果修复问题；随后实现 Option Explicit/Compare/Base 的模块选项语义，并在符号解析完成后建立未声明标识符诊断。
+
+
+### 2026-11-30 — P2-03 模块 Option 语义初始实现（进行中）
+- 新增 `internal/semantic/options.go`：`ModuleOptions` 保存 Explicit、Compare 和 Base；未显式声明时采用 VBA 模块默认值（Explicit Off、Binary 比较、Base 0）。
+- 新增 `AnalyzeModuleOptions`：解析并验证 Option Explicit、Option Compare Binary/Text/Database、Option Base 0/1；选项名称不区分大小写；重复选项、未知选项、缺失/非法值产生带源码范围的 SEM 诊断。
+- 新增 `AnalyzeProjectOptions`：按模块分别计算选项，避免将模块级设置错误地提升为项目全局设置。
+- 语义边界：Database 比较模式只保留为配置枚举，实际排序/区域规则交由宿主提供；尚未接入字符串比较执行路径和数组分配器；已新增 `DiagnoseUndeclaredIdentifiers` 与 `ResolveAndDiagnoseOptionExplicit`：Option Explicit On 时对未解析词法引用产生 SEM007，Off 时不产生该诊断；Me 作为内建类引用排除。内置函数/常量和引用项目符号仍需由调用方先注册到作用域，完整模块/声明表达式遍历尚未接入。
+- 测试：覆盖默认值、Explicit、Compare 三种模式、Base 0/1、大小写不敏感、重复/未知/非法选项、模块间设置隔离及诊断结构。
+- 验证：Option 配置初始实现提交 `57e472125ed23c276c721733a4855c8faaca7947` 对应 run `46318173022` 已通过 gofmt、`go test ./...`、`go vet ./...`；Option Explicit 诊断及测试最终提交 `060ef6f852bb97760112cceec2d054e45b830a41` 对应 run `46318490788` 同样全部通过。此前整数解析类型不匹配及测试文件重复导入问题均已修复。
+- 下一步：将模块选项接入项目语义上下文；扩展声明初始化器/数组边界等表达式引用收集，并建立内置符号注册表，降低 Option Explicit 的误报风险。
+
+
+### 2026-11-30 — P2-03 项目级 Option Explicit 分析集成
+
+- 交付：新增 `internal/semantic/builtins.go`、`project_analysis.go` 及对应测试；扩展 `ScopeKind` / `SymbolKind`，并在 `BuildProjectScopes` 中建立独立 VBA 内置名称父作用域。
+- 内置名称：登记一批常用 VBA 基础类型、常量和内置函数名称，按 VBA 不区分大小写规则查找。该目录仅用于语义名称识别，不代表这些函数已经有运行时实现；宿主类型库、引用项目和完整 VBA 标准库仍需后续扩充。
+- 项目级入口：新增 `AnalyzeProjectSemantics(*project.Project)`，一次性构建项目作用域、分析各模块 Option Explicit/Compare/Base 配置，并汇总语义诊断。
+- Option Explicit 覆盖：过程体表达式引用、模块级变量/常量/Enum/UDT/过程/Event/Declare 声明中的类型引用、常量初始化器、数组上下界、参数默认值，以及过程体内 Dim/Static/Const 声明的表达式和类型引用。
+- 诊断规则：Option Explicit On 时，未解析的词法名称生成 SEM007；内置目录中已登记的名称不再误报；Me 仍按内建类引用排除。Option Explicit Off 仅跳过未声明名称诊断，不创建运行时隐式变量。
+- 测试：覆盖内置 Len、Long 类型识别、过程体未知变量诊断，以及声明类型/常量初始化器中的未知名称诊断。
+- CI：项目分析测试最终提交 `0db3d5f8a5a2dd32de8d121b58e2592c28afebf2` 对应 Actions run `46319955594`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前多个中间提交仅因 gofmt 检查发现格式问题而失败；最终提交已通过完整检查。
+- 当前限制：内置名称表是保守且不完整的清单；尚未建立引用项目/Type Library 符号导入、跨模块公开名称在项目级分析入口中的完整绑定、VBA 版本差异和完整标准库签名；Option Compare 尚未进入字符串比较执行路径，Option Base 尚未进入数组默认下界计算。
+- 下一步：完善声明访问修饰符和默认可见性语义，随后把 Option Compare/Option Base 配置接入 Runtime 设计；之后启动 Variant/值系统，不开发 Office 文档内核。
+
+
+### 2026-11-30 — P2-02 默认访问级别与访问修饰符约束
+
+- 依据 Microsoft VBA 文档补齐默认访问级别：模块级变量和常量默认 Private；Sub/Function/Property 过程默认 Public；Enum、UDT、Event 和 Declare 当前按模块级 Public 默认值建模。显式声明的访问修饰符保持原值。
+- 新增 `EffectiveAccess(moduleKind, declaration)`，由项目作用域构建阶段统一计算符号有效访问级别；标准模块的跨模块非限定解析和类实例成员解析现在使用有效访问级别，而不是把 DefaultAccess 误当成不可见。
+- 新增 `DiagnoseDeclarationAccess`：SEM008 检查 Friend 只能用于类/窗体模块中的过程；SEM009 检查类/窗体模块常量必须为 Private。项目级 `AnalyzeProjectSemantics` 已纳入这组诊断。
+- 测试覆盖：模块变量/常量默认 Private；过程默认 Public；显式 Private/Friend 保留；Friend 在标准模块和变量/常量上的非法用法；类模块 Friend 与 Public 常量限制；默认 Public 过程可跨模块解析，默认 Private 变量/常量不可跨模块解析。
+- 重要修正：原有类实例可见性测试曾将 DefaultAccess 过程视为私有；按 VBA 规则修正为默认 Public。中间提交曾因默认访问级别尚未应用到全部声明类型导致测试失败，随后修正索引映射并更新回归用例。
+- 验证：最终代码/测试提交 `d3e184bd5de7b5cb74b647e9de09c25b6bdd8f0b` 对应 GitHub Actions run `46324117236`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 参考：Microsoft Learn — [Understanding scope and visibility](https://learn.microsoft.com/en-us/office/vba/language/concepts/getting-started/understanding-scope-and-visibility)、[Friend keyword](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/friend-keyword)、[Const statement](https://learn.microsoft.com/en-us/office/vba/Language/Reference/User-Interface-Help/const-statement)。
+- 边界：事件过程自动生成的 Private 规则尚不能仅凭当前 AST 的过程名可靠识别；Option Private Module 对跨项目可见性的影响、引用项目访问控制、属性 Get/Let/Set 访问级别一致性仍未实现。Enum/UDT 等其他声明类别的边界还需用更多 VBA 参考行为样例校验，不宣称全部访问修饰符语义已经完成。
+
+
+### 2026-11-30 — P2-02 Property 访问器访问级别一致性
+- 新增 `SEM010`：同名 Property Get/Let/Set 访问器必须使用一致的有效访问级别。
+- 默认访问级别先通过 `EffectiveAccess` 归一化，因此未显式修饰与显式 Public 的组合不会产生误报；Private/Public 混用会报告诊断。
+- 新增测试覆盖访问级别冲突、默认 Public 与显式 Public 等价，以及不同属性名称互不影响。
+- 修改文件：`internal/semantic/access.go`、`internal/semantic/access_test.go`。
+- 提交：`5757c63`（实现）、`b55ac10`（测试）。
+- 验证状态：已提交 GitHub；本记录写入时尚未取得对应 Actions 结果。不得将本轮测试标记为通过。
+- 下一步：检查 CI；继续补齐 Option Private Module、引用项目可见性与跨模块绑定，然后评估 P2-03 的 Compare/Base 与运行时接入边界。
+
+- 后续修正：SEM010 多属性组诊断按源码声明顺序输出，避免 map 遍历导致诊断顺序不稳定；新增顺序与项目级集成测试。最新实现修正提交 `45ec1b9`，测试扩展提交 `738f835`；CI 状态仍待 GitHub Actions 确认。
+
+- SEM010 诊断进一步保留属性声明的原始大小写名称，并跳过空名称；新增诊断测试使用有效源码 Span。实现提交 `1a045d4`，测试提交 `1a29b50`。CI 尚未返回状态。
+
+
+### 2026-11-30 — P2-03 Option Private Module 语义
+- ModuleOptions 新增 PrivateModule 标志；AnalyzeModuleOptions 识别 Option Private Module，并对缺少 Module 或非法值报告 SEM011。
+- Parser 已有的 Option 语句通用路径可承载该语法，无需增加新的 AST 节点；测试通过 lexer/parser 的完整模块入口验证实际源码。
+- 新增测试覆盖有效声明、缺失 Module 的诊断及诊断有效性。
+- 修改文件：internal/semantic/options.go、internal/semantic/options_test.go、docs/SEMANTIC_DIAGNOSTICS.md。
+- 提交：实现 `838e8f7`，测试 `8ab72ad`，诊断文档 `ea789ca`。
+- 语义边界：PrivateModule 当前仅作为模块配置被保留；跨项目引用/导出解析尚未实现，因此不能声称已阻止外部项目访问。
+- 验证状态：本轮提交尚无可见 GitHub Actions/commit status；未声称测试通过。
+- 下一步：继续完善跨项目引用模型及 Option Private Module 导出过滤，并补充 Property 访问器签名一致性检查。
+
+
+### 2026-11-30 — P2-02-REF-01 已加载项目引用图基础模型
+- 目标：为跨项目名称解析建立显式、可测试的项目引用关系；本任务不提前实现跨项目符号导入。
+- 修改：`internal/project/model.go` 为 `Reference` 增加 `Target *Project`；新增 `AddProjectReference`，通过引用别名注册已加载项目；新增 `FindReference`，按 VBA 不区分大小写规则查找别名。
+- 约束：拒绝 nil 目标和重复别名；允许循环引用图存在，由后续语义解析阶段处理遍历去重和循环依赖；保留既有无目标的 Type Library/外部引用元数据模型。
+- 测试：新增已加载引用别名查找、nil/重复引用拒绝、循环引用图保留测试。
+- 提交：实现 `0e1b0d3`；测试 `29f800b`。
+- 验证：通过 GitHub connector 确认源码和测试文件已写入；本轮未在本地运行 gofmt、`go test ./...` 或 `go vet ./...`，且尚未取得对应 GitHub Actions 结果，故测试状态为待验证。
+- 当前边界：`Project.Reference.Target` 仅表达已加载项目之间的引用边；`BuildProjectScopes`、`ResolveUnqualified` 和 `AnalyzeProjectSemantics` 尚未导入目标项目符号；`Option Private Module` 尚未参与外部导出过滤；引用优先级、限定项目名解析和歧义诊断均未实现。
+- 下一步：实现独立的跨项目导出视图，先按目标项目的模块访问级别及 Option Private Module 过滤，再定义引用优先级与同名冲突规则；补充语义集成测试后接入项目级分析入口。
+
+
+### CI 缺陷修复记录 — 2026-11-30
+- Project Reference 基础模型的首次 CI（run `46325564159`）通过 gofmt，但 `go test ./...` 发现 `isPropertyAccessor` 在 `scope.go` 与本轮 `access.go` 重复定义，导致 semantic 包无法编译。
+- 修复：删除 `access.go` 中重复的私有辅助函数，复用已有实现；修复提交 `08fb653`。
+- 当前修复提交的 GitHub Actions 尚在排队/运行中；在最终结果返回前，不将测试记录为通过。
+
+- CI 验证补充：修复重复的 `isPropertyAccessor` 声明并清理文件尾部格式后，提交 `4a35f6e82a29dd80818ad08f22c59a2d3d2e95ef` 对应 Actions run `46325697839` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。该结果验证了当前 Project Reference 基础模型及现有仓库测试。
+
+
+### 2026-11-30 — P2-02-REF-02 跨项目导出视图初版
+- 目标：将项目内部作用域与对外可见符号分离，落实标准模块成员的跨项目可见性边界。
+- 新增：`internal/semantic/project_exports.go`、`project_exports_test.go`。
+- 规则：只导出标准模块的 Public/Global 过程、变量、常量、枚举/枚举成员、UDT、事件和外部过程；类模块成员不进入项目级导出视图；模块变量/常量等默认访问级别由 `EffectiveAccess` 决定；`Option Private Module` 模块不导出任何成员。
+- 边界：导出视图不修改本项目内的 ModuleScope，因此 Option Private Module 只影响跨项目视图；当前未将视图绑定到引用项目的名称解析，也未实现引用优先级、限定项目别名查找或歧义诊断。
+- 测试：覆盖 Public/Private/默认访问、Option Private Module、类成员排除、nil 输入，以及 Private Module 内部仍可见。
+- 验证：代码与测试已写入 main；待 GitHub Actions 对本轮提交执行 gofmt、`go test ./...`、`go vet ./...`。未声称测试通过。
+- 下一步：将有序引用项目的导出视图接入跨项目 unqualified resolver，明确本地优先、引用顺序及歧义策略，再加入项目别名限定查找。
+
+- CI 过程记录：首次测试提交 `6f50cf0` 的 gofmt 通过，但测试编译发现 nil 输入测试传入了错误的参数类型；已在 `238ee80` 修正测试调用。修复提交对应 Actions run `46326947527` 当前正在执行，最终结果待确认。
+
+- CI 最终结果：修正提交 `238ee80d8657a61343697d2330d8e04d71cbb131` 对应 Actions run `46326947527` 已完成；gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-11-30 — P2-02-REF-03 跨项目引用解析初版
+- 交付：新增 `internal/semantic/project_references.go` 与 `project_references_test.go`；新增 `ProjectReferenceSymbol`；扩展 `ProjectAnalysis` 并将每个模块的引用导入作用域接入名称查找链。
+- 能力：按 `Project.References` 顺序解析未限定导入名称；首个匹配引用具有优先级；同一引用项目导出同名符号时返回明确歧义错误；提供 `ResolveQualified(alias, module, member)` API；引用别名可被 Option Explicit 识别；支持未加载引用保留元数据、重复目标别名及引用环。
+- 测试：新增引用导入、限定查询、优先级、同项目歧义、项目级 Option Explicit 集成和循环/未加载引用测试。
+- 验证：GitHub Actions runs `46333319352`、`46333302004`、`46333510496`、`46333767238`、`46333879778` 均在 `Check formatting` 阶段失败；`go test ./...` 和 `go vet ./...` 均被跳过。虽已修正若干字段对齐，最新检查仍未通过，必须继续定位 gofmt 差异。当前不得记录 go test/go vet 通过。
+- 限制：限定查询 API 尚未接入 MemberExpression 链；歧义结果目前是 Go error，尚未转换为带源码 Span 的 SEM 诊断；导入作用域遇到歧义名称会阻止低优先级引用覆盖，但集成分析尚未报告专用歧义诊断；Type Library 加载未实现。
+- 下一步：先定位并修复 `gofmt -l .` 报告的文件，取得 `go test ./...`、`go vet ./...` 的真实结果；再实现 MemberExpression 限定链绑定和源位置歧义诊断。
+
+
+### 2026-11-30 — P2-02-REF-03 未限定导入歧义诊断
+
+- 交付：项目级语义分析在 Option Explicit 下区分“未声明名称”和“多个引用项目导出同名名称”两种情况。
+- 行为：当当前模块/项目/内置作用域均无法解析某个标识符，而引用 resolver 返回 `ErrAmbiguousReferencedName` 时，不再将其错误归类为 SEM007；诊断遍历在该标识符的 AST Span 上报告 SEM013。
+- 测试：构造两个被引用项目模块同时导出同名过程，验证调用点只产生一条 SEM013，不产生重复 SEM007，并验证源码范围。
+- 验证：提交 `d84029e26eb61112b0e5cb70bcdf1177045f5785` 对应 Actions run `46334899843` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 当前限制：歧义判断依赖已加载项目导出视图；未加载 Type Library 不参与符号冲突分析。成员类别和引用优先级仍需更完整的 VBA 参考行为用例验证。
+- 下一步：扩展引用项目导出类别与声明约束测试，随后进入 Type Reference/UDT/Enum 类型解析和 Variant 值系统。
+
+
+### 2026-11-30 — P3-00 类型引用解析第一阶段
+
+- 目标：在 Variant 值系统和表达式类型推导之前，先建立独立的声明类型名称解析；本任务只产生静态类型元数据，不创建运行时值，也不实现 Office 对象。
+- 新增 `internal/semantic/types.go`：定义 `TypeKind`、`ResolvedType` 和 `ProjectScopes.ResolveTypeReference`。
+- 当前类别：Intrinsic、Variant、Object、Enum、UserDefined、ClassInstance。覆盖 Long/String/Date 等基础类型、Variant、Object、Collection/ErrObject，以及项目内 Enum、UDT 和类模块名称。
+- 可见性：同模块可解析本模块私有 Enum/UDT；其他模块只能解析 Public/Global 类型；加载项目引用的 Public Enum/UDT 可通过模块导入作用域解析。相同名称的公开类型冲突返回 `ErrAmbiguousType`；可见名称不是类型时返回 `ErrInvalidTypeTarget`；不可见或不存在的类型返回 `ErrUnknownType`。
+- 新增 `internal/semantic/type_diagnostics.go`：项目分析对模块声明和过程内局部声明的类型引用执行检查。SEM014 表示未知类型，SEM015 表示目标名称不是类型，SEM016 表示类型名称歧义；类型引用诊断不依赖 Option Explicit，避免把编译期类型错误误当作隐式变量问题。
+- 测试：覆盖 intrinsic/Variant/Object、Enum/UDT/Class、Private/Public 可见性、同名类型歧义、非类型名称、Decimal 非声明类型、未知类型、项目级未知类型源码范围，以及跨项目引用的 Enum/UDT。
+- CI：最终代码提交 `05fa6fe3dd5f675938d3203aa0a95d38fdbc7b11` 对应 Actions run `46335922888` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 过程修正：早期测试暴露了类型符号实际存储在模块作用域而非项目根作用域的问题，已改为遍历模块作用域并单独处理类模块符号；另将未知类型诊断与 Option Explicit 未声明名称诊断分离。中间失败 run 未作为验收依据，最终 run 已通过。
+- 限制：类型引用目前仍为单一名称；尚不支持显式限定的 `ReferenceAlias.TypeName` AST 语法、Type Library 类型加载、类型别名/类型库版本差异、数组元素/过程签名完整兼容性检查；`Decimal` 已按 VBA 规则排除在可声明类型之外；LongLong/LongPtr 的目标平台约束仍需配置化。该阶段不代表完整类型检查已经完成。
+- 下一步：继续实现 Enum/UDT 成员和字段访问的静态解析、Property accessor 签名一致性与参数/返回类型检查；随后建立 Variant 值表示和转换规则。
+
+
+### 2026-11-30 — P3-00 类型成员查询扩展
+
+- 新增 `internal/semantic/type_members.go`。
+- `ProjectScopes.ResolveEnumMember`：先解析可见 Enum 类型，再按 VBA 大小写不敏感规则查询枚举成员；支持本项目与已加载引用项目中的 Enum 声明。
+- `ProjectScopes.ResolveUDTField`：先解析可见 UDT，再查询字段；字段声明直接从 AST 读取，因此已加载引用项目中的 UDT 不需要复制或重建类型作用域。
+- 错误边界：分别区分非 Enum、非 UDT、未知 Enum 成员和未知 UDT 字段。
+- 测试：覆盖跨项目 Enum 成员、UDT 字段、大小写不敏感查询、缺失成员/字段，以及 Enum 被错误用作 UDT 的情况。
+- 验证：最终代码提交 `df7b99f6b9244159ffaf75b2dfc1f73a75829c70` 对应 Actions run `46336073781` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 限制：目前提供类型成员查询 API，尚未将一般表达式中的 `variable.Field` 或 `Enum.Member` 全面绑定到这些 API；接收者类型推导、成员表达式诊断和访问器签名检查仍待完成。
+- 下一步：为声明和过程参数建立类型签名模型，校验 Property Get/Let/Set 的参数数量、索引参数、值参数与返回类型；再将 UDT/Enum 成员解析接入表达式绑定。
+
+
+### 2026-11-30 — P2-02 Property Get/Let/Set 签名一致性检查
+
+- 新增 `internal/semantic/property_signatures.go`，并接入 `AnalyzeProjectSemantics`。
+- SEM017：Property Let/Set 缺少最终值参数，或 Get 与 Let/Set 的索引参数数量不一致。
+- SEM018：同一属性的索引参数在类型、ByRef/ByVal、Optional 或 ParamArray 契约上不一致。
+- SEM019：Property Get 返回类型与 Property Let/Set 最终值参数类型不一致。
+- 类型比较遵循 VBA 标识符大小写不敏感；未显式指定类型按 Variant 处理。Let 与 Set 共存时也会比较其索引参数契约。
+- 测试：覆盖合法 Get/Let 组合、索引参数数量/类型冲突、值参数类型冲突、缺失值参数，以及项目级诊断集成。
+- 验证：最终提交 `d568d84e0f3ce67514ede8eb8077b5f349394fa0` 对应 Actions run `46336306420` 已通过 gofmt、`go test ./...`、`go vet ./...`。新增诊断使旧的 SEM010 集成测试 fixture 暴露出无效的 Let 签名，已修正 fixture 后完整 CI 通过。
+- 限制：目前只校验参数契约的基础部分；尚未覆盖命名参数、默认值表达式可赋值性、ByRef 别名行为、属性访问器的完整声明规则，以及对象引用语义下 Let/Set 的运行时差异。
+- 下一步：把 UDT 字段和 Enum 成员查询接入一般 MemberExpression 的接收者类型解析；随后开始 Variant 值表示、子类型和转换规则。
+
+
+### 2026-11-30 — P3-01 Variant 值模型首版
+
+- 目标：建立不依赖 Office 宿主的 VBA 运行时值表示，明确 Variant 子类型身份与特殊值边界。
+- 新增 `internal/runtime/variant.go`：定义 tagged `Variant` 与 `Kind`，区分 Empty、Null、Nothing、Error、Boolean、Byte、Integer、Long、LongLong、LongPtr、Single、Double、Currency、Decimal、Date、String、Object、Array 和 UserDefined。
+- 表示约束：Currency 使用 10,000 倍缩放的有符号整数；Decimal 使用标准库 `math/big.Rat` 精确承载；Date 暂存为 `time.Time`，尚未实现 OLE Automation 日期序列转换；Object 是不透明宿主引用，不引入 Office 依赖。
+- API：提供各子类型构造函数、受检访问器、Decimal/Array/UDT 防御性复制、标量同子类型比较。Array 与 UDT/对象比较暂不定义；标量比较 API 不等同于 VBA 表达式的通用等号运算。
+- 新增 `internal/runtime/variant_test.go`：覆盖特殊值区分、标量构造/访问、Decimal 精确性与复制、复合值深复制、子类型敏感比较。
+- 新增 `docs/VARIANT_RUNTIME.md`：记录表示契约、已知边界与后续转换/数组/ByRef 工作顺序。
+- 验证：首轮 CI run `46338158401` 仅因新增 Go 文件未执行 gofmt 而在格式检查阶段停止；格式化修复后，最终提交 `3b752b3bfd2d27c6f7b6aedd2d006b4772d8f8e0` 对应 Actions run `46338323300` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 已知限制：尚未实现 VBA 隐式转换、数值溢出/舍入、Decimal 精度尺度限制、OLE Automation Date 序列、区域设置、数组维度/上下界、UDT 声明布局、对象身份比较、变量存储及 ByRef。
+- 下一步：先完成 CI 验证并修复问题；随后建立显式转换结果/错误模型，优先定义 Empty、Null、Nothing、Error 的转换行为，再实现数值转换。
+
+
+### 2026-11-30 — P3-02/03 显式 Variant 转换层首批实现
+
+- 新增 `internal/runtime/coercion.go`：提供显式 `Convert(value, target)`，并以 `RuntimeError` 暴露错误编号、描述和底层原因。
+- 特殊值边界：Null 转换产生 VBA 错误 94；Nothing 转换产生错误 91；Error 值不被静默解包，当前转换失败映射为错误 13；数值范围超限使用 VBA 错误 6。Empty 在当前支持路径中转换为数值零、Boolean False 和空字符串。
+- 数值规则：Boolean 数值表示使用 VBA 的 -1/0 约定；整数转换采用精确有理数中点舍入到偶数，并校验 Byte/Integer/Long/LongLong/LongPtr 范围；Currency 以 10,000 为缩放因子并执行中点舍入到偶数和 64 位范围检查；Decimal 转换保留有理数精度。
+- 字符串规则：当前只提供不依赖区域设置的基础解析；不声称覆盖 VBA 的区域设置、日期字符串或所有内置转换函数。
+- 新增 `internal/runtime/coercion_test.go`：覆盖 Empty/Null/Nothing/Error、Boolean -1/0、整数中点舍入、整数边界、Currency 舍入/溢出、Decimal 精确转换，以及 CBool/CByte/CInt/CLng/CLngLng/CLngPtr/CSng/CDbl/CCur/CDec/CStr 入口。
+- 验证：最终代码提交 `9d277ccadf6869aa89c62e927d00f5dda3a8eba7` 对应 Actions run `46339582749` 已通过 gofmt、`go test ./...`、`go vet ./...`。测试也覆盖 VBA 错误 6 的溢出映射和 NaN Boolean 转换拒绝。
+- 已知限制：当前命名转换入口共享通用转换原语，不代表对应 VBA 内置函数的所有边界行为；未实现 CDate/OLE Automation、Decimal 精度/尺度约束、区域设置、隐式表达式转换、Null 三值逻辑、Error 传播和对象默认成员。
+- 下一步：完成 CI 验证；修正发现的数值边界问题后，再拆分具体 VBA 转换函数，并设计日期序列和 Null 表达式语义。
+
+
+### 2026-11-30 — P3-03 OLE Automation Date 与 CDate 初始实现
+
+- 新增 `internal/runtime/date.go`：实现 `DateFromOADate`、`DateToOADate`，采用 1899-12-30 基准日期、负数日期的小数日规则和毫秒精度；日数差使用 Unix civil-day ordinal 计算，避免 `time.Duration` 在远距离日期上饱和。
+- 新增 `CDate` 入口并接入 `Convert(..., DateKind)`：支持 Empty、数值 OA 序列和明确 ISO 日期/日期时间格式；歧义地区格式拒绝解析。
+- 时区策略：VBA Date 不携带时区；转换只读取/写入年月日时分秒字段，Go UTC 仅作中性存储位置，不执行时区换算。
+- 测试覆盖：OA epoch、正数/负数序列、半天、日期往返、CDate 数值与 ISO 文本、非法/歧义文本、特殊值和范围错误、非 UTC location 的 civil-time 保持。
+- CI：日期转换首轮 CI 曾暴露 `CDate` 与日期测试提交顺序的竞态；后续测试又确认 -0.5 与 +0.5 是同一 civil Date 的非唯一序列表示，已调整往返测试采用规范化序列。代码与测试最终提交 `f4edab557309352f9889872f7eab7584fd3de334` 对应 Actions run `46340325701` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 限制：当前 ISO 子集不是 VBA locale-aware CDate；日期边界和毫秒舍入仍需与目标 VBA 环境差分验证；未实现日期运算、Date 到字符串转换和区域设置。
+- 下一步：继续完善 Decimal 的 96-bit/28 位有效数字与 scale 约束，再实现 Variant 运算和 Null/Error 传播。
+
+
+### 2026-11-30 — P3-04 Decimal 96-bit / scale 28 约束初始实现
+
+- 新增 `internal/runtime/decimal.go`：定义 Decimal 最大系数 `79228162514264337593543950335`，限制小数 scale 不超过 28。
+- Decimal 构造函数统一经过 `normalizeDecimal`；`CDec` 通过同一构造路径，避免绕过范围约束。
+- 使用精确有理数乘以 10^scale，再执行 midpoint-to-even 舍入；优先保留更高 scale，若 96-bit 系数无法容纳则逐级降低 scale；scale=0 仍无法容纳时返回 VBA Overflow 6。
+- 新增测试覆盖正负 96-bit 边界、超界溢出、scale 28、scale 29 舍入中点、正负 ties-to-even、较大整数自动降低 scale，以及 CDec 路径。
+- 实现说明：内部仍以 `big.Rat` 保存归一化后的有限十进制值，目的是精确表达和便于运算；并非原生 96-bit payload。浮点输入按其精确二进制有理数进行量化，需后续与 Microsoft VBA 做差分确认。
+- 验证：代码及测试最终提交 `26414dc7c5e4e66f956685d42c6439ed3fd32355` 对应 Actions run `46340848642` 已通过 gofmt、`go test ./...`、`go vet ./...`；尚未宣称与 VBA 所有 Decimal 舍入边界完全一致。
+- 下一步：完成 Decimal 运算测试后，进入 Variant 算术/比较运算原语与 Null/Error 传播。
+
+
+### 2026-11-30 — P3-05 Variant 运算原语首批实现
+
+- 新增 `internal/runtime/operators.go`：提供 `Add`、`Sub`、`Mul`、`Div`、`IDiv`、`Mod`、`Power`、`Concat` 独立运算入口。
+- 数值运算复用精确有理数读取；Decimal 参与运算时仍经 Decimal 构造约束；Currency 与 Currency 的结果在可表示时保留 Currency；其他基础算术结果暂以 Double 表示。
+- `/` 和 `Power` 返回 Double；`IDiv`/`Mod` 使用当前中点舍入原语将操作数转换为整数；除零映射错误 11。
+- 特殊值首批规则：Null 传播为 Null；Error 原样传播并保留错误码；Nothing 产生错误 91；Concat 通过 CStr 转换，Empty 按空字符串参与。
+- 新增 `internal/runtime/operators_test.go`，覆盖基础算术、整数除法、取模、除零、Null/Error/Nothing、Concat、Decimal 子类型保留。
+- 限制：尚未实现 VBA 完整 subtype promotion matrix、`+` 的字符串/日期歧义规则、完整 Decimal/Currency 运算边界、幂运算所有边界、比较运算及解析器求值器接入；当前行为属于明确的首版子集。
+- 验证：代码与测试最终提交 `d5c5588ecf3ca1d7939fc59437c112c93088afed` 对应 Actions run `46341578425` 已通过 gofmt、`go test ./...`、`go vet ./...`。此前失败均由 gofmt 检查发现新文件格式问题，已修正并重新验证。
+- 下一步：实现比较运算及 Null 比较语义，随后抽取统一 BinaryOperator dispatcher 供 evaluator 调用。
+
+
+### 2026-11-30 — P3-R02 Variant 比较运算与 Binary Dispatcher 首批实现
+
+- 新增 `internal/runtime/comparison.go`：定义 `ComparisonOperator`、`CompareMode`、`CompareValues`，覆盖 Equal/NotEqual/Less/LessEqual/Greater/GreaterEqual。
+- 数值标量按数值进行跨 Variant 子类型比较；Boolean 沿用 VBA -1/0 表示，Empty 在当前数值路径按 0 参与比较。
+- 两个 String 按字典序比较；Binary 模式区分大小写，Text 模式当前使用 Unicode `strings.ToLower`，不等同于系统区域设置排序。
+- 两个 Date 按 civil date/time 比较；Date 与数值比较时使用 OLE Automation serial。
+- Null 传播为 Null，Error 保留错误码传播，Nothing 返回错误 91；Array/UDT/Object 暂不支持比较。
+- 新增 `EvalBinary` 与 `BinaryOperator`，统一分派已实现的算术、连接和关系运算；逻辑运算符及 Is 尚未纳入。
+- 新增 `internal/runtime/comparison_test.go`，覆盖跨子类型数值比较、Boolean/Empty、Currency/Decimal、字符串比较模式、Date 比较、特殊值传播和 dispatcher。
+- 验证：代码与测试提交 `20683040c163556fe50b03fa3f11b79828170578` 对应 Actions run `46341960535` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 已知限制：尚未将 Option Compare 配置传入执行上下文；Text 比较不具备 locale-aware collation；混合字符串/数值/日期比较只走当前显式数值解析子集；未实现完整 VBA 比较转换矩阵、对象身份、数组/UDT 比较和参考环境差分验证。
+- 下一步：为 BinaryOperator 补充逻辑运算符和对象 Is 比较语义，再与 AST evaluator 对接；在接入前先核对现有 AST operator 表达方式，避免重复定义或转换丢失。
+\n\n### 2026-11-30 — P3-R03 Variant 逻辑运算首批实现\n\n- 新增 `internal/runtime/logical.go`：实现 And、Or、Xor、Eqv、Imp 五种二元逻辑/位运算，以及独立的一元 Not 分派。\n- Boolean 输入采用 VBA -1/0 表示；Boolean/Boolean 结果返回 Boolean；Byte、Integer、Long、LongLong、LongPtr 整数输入执行 64 位补码位运算并返回 LongLong。\n- 将五种二元逻辑运算接入 `BinaryOperator` 与 `EvalBinary`；Not 通过 `UnaryOperator` 与 `EvalUnary` 暴露。\n- 特殊值：Null 当前统一传播，Error 保留原错误码，Nothing 返回错误 91。尚未实现 Null 与确定值组合的细粒度 VBA 逻辑结果。\n- 测试覆盖 Boolean 真值表、整数位运算、Not、Null/Error/Nothing 和不支持类型。\n- 限制：不接受浮点、Currency、Decimal、String、Date、Object、Array、UDT 的隐式转换；64 位结果类型和 Null 传播策略尚待 VBA 参考环境差分确认；尚未接入 AST evaluator。\n- 验证状态：代码已提交，等待 GitHub Actions 对 gofmt、`go test ./...`、`go vet ./...` 的执行结果；未完成 CI 前不标记验收通过。\n- 下一步：补充逻辑运算与比较/算术边界的参考行为用例，随后实现 Object 身份比较 Is，并推进 AST evaluator 运算符绑定。\n
+
+### 2026-11-30 — P3-R04 对象身份比较 Is 首版
+
+- 新增 `internal/runtime/object_identity.go`：实现 `ObjectIs(left, right)`，只比较宿主对象引用身份，不读取对象内容或调用 Go 值相等。
+- 语义：同一对象指针返回 True；不同对象即使字段内容相同也返回 False；Nothing Is Nothing 为 True；Nothing 与对象引用比较为 False。
+- 对象边界：Host Adapter 对象必须由指针承载；值类型宿主对象拒绝参与身份比较，避免将结构体值相等误当作引用身份。ObjectValue 收到 typed-nil 指针时规范化为 Nothing。
+- 分派：新增 `BinaryIs` 并接入 `EvalBinary`；既有 BinaryOperator 常量顺序保持不变。
+- 测试：覆盖同一引用、不同引用、Nothing 组合、非对象操作数、值类型宿主对象、typed-nil 以及 BinaryIs 分派。
+- 验证：本次提交触发的 GitHub Actions 结果待确认；未在 CI 完成前标记 gofmt、`go test ./...`、`go vet ./...` 通过。
+- 限制：尚未接入 AST evaluator；未实现 Class Module 实例化、对象变量/ByRef 存储、默认成员、宿主对象生命周期与释放协议，也未进行 Microsoft VBA 差分验证。
+- 下一步：P3-R05，核对 AST 中 BinaryExpression 的运算符表示，将 AST 运算符映射至 BinaryOperator，并把模块级 Option Compare 传入求值上下文。
+
+
+### 2026-11-30 — P3-R05 AST 表达式 evaluator 首版接入
+- 交付：新增 `internal/interpreter/expression.go` 与 `expression_test.go`；Runtime 保持不依赖 AST，依赖方向为 interpreter -> ast/runtime/semantic/token。
+- 能力：递归求值 ParenthesizedExpression、LiteralExpression、IdentifierExpression、UnaryExpression、BinaryExpression；覆盖数值/字符串/日期/Boolean/Empty/Null/Nothing 字面量；标识符通过外部 Resolver 解析；运算符映射覆盖算术、整数除法、Mod、幂、连接、六种比较、And/Or/Xor/Eqv/Imp 与 Is。
+- 模块选项：每次求值显式接收 ModuleOptions；Option Compare Binary/Text 转换为 Runtime 比较模式。Compare Database 因尚无宿主 Collation Provider 而明确返回 ErrUnsupportedCompare，不静默降级；非比较运算不受 Database 模式影响。
+- 求值规则：二元表达式左右操作数按顺序求值；And/Or 不采用 Go 短路规则。表达式错误按原样向上传播。
+- 测试：覆盖运算符优先级与括号、字面量/一元运算、标识符解析、对象 Is、Option Compare Binary/Text/Database 边界，以及 And 的右操作数确实执行。
+- CI：实现提交 `25ad2dc` 首轮检查发现测试错误地假设整数算术会保留 Long 子类型；根据现有 Runtime 契约修正测试为验证 Double 结果。最新测试提交 `8c7cbd3` 对应 Actions run `46348513062`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 限制：本次仅完成表达式求值首版；Call/Member/Index/New、数组访问、赋值、语句执行、过程调用、完整 Variant 隐式转换、Like、Option Compare Database Collation 和 VBA 差分验证未完成。
+- 下一步：建立 Evaluation Context 与变量环境；实现标识符读写和赋值语句执行，再逐步接入 If/Select/循环与过程调用。
+
+### 2026-11-30 — P2-04 / P2-05 执行上下文与基础语句执行首版
+
+- 新增 `internal/interpreter/environment.go`：提供大小写不敏感的变量环境、重复声明检查、常量保护、Variant 值复制，以及 Let/Set 的首批对象引用边界检查。
+- 新增 `internal/interpreter/context.go`：提供 `EvaluationContext`，显式持有模块 `ModuleOptions` 与当前过程变量环境；通过上下文 Resolver 接入表达式 evaluator。
+- Option Explicit：开启时，未声明标识符的读取和赋值返回未知标识符错误；关闭时，首次读取/赋值会创建 Empty Variant 隐式变量。此处是执行层基础行为，尚未替代项目级语义诊断。
+- 语句执行：支持 AssignmentStatement（目标限 IdentifierExpression）、ExpressionStatement 和嵌套 BlockStatement；按 AST AssignmentKind 区分 Let/Set，并传播表达式及赋值错误。
+- 测试：覆盖变量名称大小写不敏感、重复声明、常量不可写、Let/Set 类型边界、赋值后表达式读取、Option Explicit 开关、嵌套块及不支持语句错误。
+- 限制：当前环境只有单一过程级存储区；尚未实现 Dim/Static/Const AST 声明执行、声明类型转换与默认值、模块/过程/全局作用域、ByRef 单元格别名、对象默认成员、成员/索引赋值、If/Select/循环、调用栈和过程调用。
+- 验证：首轮提交 `6799982` 的 Actions run `46355145555` 仅因新增文件未执行 gofmt 而在格式检查阶段停止；格式修复提交 `5de9ec3` 对应 Actions run `46355528040` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 下一步：先根据 CI 结果修复问题；随后接入 LocalDeclarationStatement 与基础类型默认值/转换，再实现 If/Select Case 控制流。
+
+### 2026-11-30 — P2-05 / P3-05 局部标量声明执行首版
+
+- 接入 `LocalDeclarationStatement`，支持过程体内 `Dim`、`Static` 声明节点的标量变量首轮初始化，以及 `Const` 常量表达式求值和只读保护。
+- 增加基础类型默认值：Boolean、Byte、Integer、Long、LongLong、LongPtr、Single、Double、Currency、Decimal、Date、String、Variant、Object。
+- 为有明确标量类型的变量保存声明类型；后续 Let 赋值通过 Runtime `Convert` 转换到声明类型，转换失败时传播 VBA RuntimeError。
+- 对象类型变量初始值为 Nothing，仍要求通过 Set 赋值；Variant 默认 Empty。常量可带基础标量类型并在声明时转换。
+- 测试覆盖 Dim 多变量声明、Long 类型转换与舍入、String/Variant 默认值、Const 类型转换和不可重新赋值，以及数组/未知用户类型明确拒绝。
+- 限制：数组声明暂不分配存储；Static 当前仅识别声明节点，尚未跨过程调用保存值；WithEvents、用户定义类型/枚举/类变量初始化、固定长度字符串和类型后缀尚未支持。未实现内容返回明确错误，不静默按 Variant 处理。
+- 验证：首轮提交 `a198a19` 的 Actions run `46355903136` 在 gofmt 检查阶段发现三个新增/修改文件未格式化；已按 gofmt 规范整理，后续提交重新执行完整 CI。
+- 下一步：实现 If/ElseIf/Else 与 Select Case 的执行语义，随后补充 For/Do/While，并再处理数组存储。
+
+- CI 复核：首轮两次提交因新增测试文件未格式化而未进入测试阶段；修正重复测试片段并按 gofmt 整理后，最终提交 `fc9f46d` 对应 Actions run `46356114729` 已通过格式检查、`go test ./...` 与 `go vet ./...`。
+
+
+### 2026-11-30 — P2-05 / P4-03 块级 If 控制流执行首版
+- 交付：扩展 `internal/interpreter/context.go`，接入 `ast.IfStatement` 执行。
+- 执行规则：按 AST 分支顺序逐个求值；条件通过 `runtime.CBool` 执行 VBA Boolean 转换；仅执行第一个真分支；无分支命中时执行 ElseBody；无 Else 时正常结束；条件或分支执行错误立即传播。
+- 测试：覆盖首个命中分支、Else 分支、无 Else、条件错误传播、数值条件转换及嵌套 If。
+- 边界：当前实现块级 If AST 执行；单行 If 语法是否映射到同一 AST 由 Parser 集成测试继续确认。Exit、GoTo、过程级控制流信号尚未实现。
+- 验证：最终代码提交 `c42f565edcc6b2898fb837a6f22578e9d927cfa7` 对应 Actions run `46366510554`，gofmt、`go test ./...`、`go vet ./...` 全部通过。中间提交 `df144e1` 因测试文件未 gofmt 失败；`1318862` 修复格式后，测试暴露测试夹具引用未声明标识符；后续修正测试赋值后通过。
+
+
+### 2026-11-30 — P4-03 Select Case 执行首版
+- 接入 `ast.SelectStatement`，Selector 只求值一次，按 Case 子句顺序匹配，命中后仅执行首个匹配子句。
+- 支持 `Case value[, value...]`、`Case lower To upper`（含上下界）、`Case Is <op> value` 和 `Case Else`。
+- 字符串比较遵循模块 `Option Compare Binary/Text`；Database 比较继续明确报错，不降级为 Binary。
+- Case 表达式、范围端点、Selector 的错误均向上传播；嵌套 Select 可递归执行。
+- 测试覆盖值匹配、范围匹配、Is 比较、Text 比较、首个命中子句、Case Else、错误传播和嵌套 Select。
+- 边界：Case 逻辑运算与 VBA 比较规则由现有 Runtime 比较原语提供；Option Compare Database 需要宿主排序规则提供者。Exit Select（VBA 本身无该语句）不实现；循环与过程级控制流仍待实现。
+
+
+### 2026-11-30 — P4-03 For...Next 执行首版
+
+- 接入 \`ast.ForStatement\`，实现正向/反向计数循环、缺省 Step=1、循环边界判断和 Next 增量。
+- Start、End、Step 表达式在进入循环前分别求值一次；正 Step 使用小于等于边界，负 Step 使用大于等于边界；初始值不满足边界时执行零次。
+- Step=0 明确返回 \`ErrInvalidForStep\`，避免无限循环；循环变量通过现有 Environment 赋值路径写入，保留已声明类型转换和常量保护。
+- 引入内部控制流信号；For 消费自身范围内的 Exit For，其他 Exit 信号向外传播，嵌套 For 的 Exit For 由最近一层循环处理。
+- 测试覆盖显式/缺省 Step、负 Step、零次执行、Exit For、嵌套循环、Step=0、表达式错误传播及 End 表达式只求值一次。
+- 边界：当前不实现 For Each、Do/While/Wend、过程级 Exit Sub/Function/Property；控制流信号尚未与过程调用栈集成。数值类型提升、溢出及极端浮点循环边界仍需与 Microsoft VBA 参考环境差分验证。
+- 验证：等待本次提交对应 GitHub Actions 的 gofmt、\`go test ./...\`、\`go vet ./...\` 结果；CI 完成前不标记验收通过。
+
+
+### 2026-11-30 — P4-03 Do...Loop 执行首版
+
+- 接入 `ast.DoStatement`，支持无条件 Do、前置 Do While/Until、后置 Loop While/Until。
+- 前置条件在每次迭代开始前求值；后置条件在循环体执行后求值，因此后置形式至少执行一次。While 按真值继续，Until 按假值继续。
+- 接入 Exit Do 内部控制流信号；当前 Do 循环消费自身范围内的 Exit Do，其他控制流信号继续向外传播，嵌套循环由最近一层消费。
+- 统一使用 VBA CBool 转换条件；条件及循环体错误向上传播。
+- 测试覆盖前置/后置 While/Until、前置条件不满足、后置至少执行一次、无条件循环 Exit Do、嵌套 Exit Do 和错误传播。
+- 边界：Do 循环执行首版不代表完整 VBA 错误处理、GoTo/Resume、过程级 Exit 语义已实现；While...Wend、For Each 仍待接入执行。无条件 Do 若无 Exit Do 将按 VBA 语义持续运行，宿主执行预算/取消机制尚未接入。
+- 验证：最终代码与测试提交 `23ffebe85083e09b4fa71300b0c68dba07818221` 对应 Actions run `46370108631` 已通过 gofmt、`go test ./...`、`go vet ./...`。此前两轮 CI 仅暴露格式问题，已按 gofmt 修正后重新验证。
+
+
+### 2026-11-30 — P4-03 While...Wend 执行首版
+
+- 接入 `ast.WhileStatement`，实现 While 条件前测循环；每轮开始前重新求值条件，条件为 False 时结束，初始条件为 False 时循环体执行零次。
+- 条件统一经 Runtime `CBool` 转换；条件求值、类型转换和循环体错误向上传播。
+- While 不消费其他循环控制信号；例如嵌套在 While 内的 Exit For 会继续传播到所属 For 循环处理。VBA While...Wend 没有 Exit While 语句。
+- 测试覆盖正常迭代、初始条件为 False、嵌套 While、条件/循环体错误传播，以及 Exit For 穿过 While 的控制流行为。
+- 限制：无条件成立且循环体不改变条件的 While 会持续运行；宿主执行预算与取消机制尚未接入。该实现不代表完整错误处理、GoTo/Resume 或过程级 Exit 已支持。
+- 验证：最终代码与格式修复提交 `ff39de431060c048969c77754ff8ce15fe6754f9` 对应 Actions run `46370617354` 已通过 gofmt、`go test ./...`、`go vet ./...`。首轮 run `46370468681` 仅因新增代码和测试多余空行未通过格式检查，已修复后完整通过。
+
+
+### 2026-11-30 — P4-03 For Each 数组迭代执行首版
+
+- 接入 `ast.ForEachStatement`，集合表达式仅求值一次；当前首版接受 Runtime `ArrayKind`，按数组元素顺序迭代，并通过现有变量环境更新控制变量。
+- 标量元素使用 Let 赋值；Object/Nothing 元素使用 Set 赋值，以保留现有对象引用赋值边界。
+- For Each 消费自身范围内的 Exit For；其他控制流信号和表达式/赋值/循环体错误继续向外传播。
+- 测试新增：Variant 数组求和、空数组零次执行、Exit For、集合表达式错误和非数组集合拒绝。
+- 明确限制：尚未实现 VBA Collection、宿主对象枚举器、二维/多维数组迭代顺序、对象变量静态类型约束、ByRef 控制变量和数组上下界语义；不宣称完整 For Each 兼容。
+- 提交：解释器实现 `b7cf788c8394f0c060aa3d37e39871af17a936ec`；测试提交 `312551d11dd8645f6b0f8c8eae9e7f52c8f369a8`。
+- 验证：当前尚未取得该测试提交的 GitHub Actions 结果；未声称 gofmt、`go test ./...` 或 `go vet ./...` 通过。
+- 下一步：先核验 CI；再处理 For Each 控制变量的声明类型校验及数组维度/上下界模型，随后进入 On Error/Resume 执行状态设计。
+
+
+### 2026-11-30 — P4-04 On Error Resume Next 执行首版
+
+- Parser 新增 `On Error Resume Next`、`On Error GoTo 0` 和 `Resume Next` 的语法节点解析。
+- EvaluationContext 增加执行上下文级 Resume Next 开关；启用后，语句列表遇到普通运行时错误时跳过当前语句并继续执行后续语句；`On Error GoTo 0` 关闭该模式。
+- 控制流信号（例如 Exit For/Exit Do）不会被 Resume Next 当作普通错误吞掉。
+- 测试覆盖错误语句跳过、后续语句继续执行、GoTo 0 关闭处理模式、控制流信号传播，以及 Resume Next 语句当前不可独立执行的边界。
+- 明确限制：当前不支持 `On Error GoTo label`、标签处理程序、`Resume`/`Resume Next` 的错误处理程序重试/续执行位置、Err 对象和过程级错误状态隔离。`Resume Next` 语法已解析，但在缺少标签处理程序状态时执行会返回明确的未支持错误；不将其误报为完整 Resume 实现。
+- 验证：本轮提交后尚未取得 GitHub Actions 的 gofmt、`go test ./...`、`go vet ./...` 结果；CI 通过前不标记验收完成。
+- 下一步：完善错误处理程序标签跳转与语句位置模型，再实现 Resume/Resume Next 重执行语义及 Err 对象。
+
+
+### 2026-11-30 — P4-05 标签跳转与错误处理执行首版
+
+- Interpreter 为每个 `Execute` 语句序列建立大小写不敏感标签索引；`GoTo label` 可在当前语句列表中跳转，重复标签和未定义目标会返回明确错误。
+- `On Error GoTo label` 在当前执行列表遇到普通运行时错误时转移至指定标签；错误处理程序激活期间再次发生错误不会递归进入同一处理程序。
+- `Resume Next` 在活动错误处理程序中恢复到出错语句之后，并清除 handler-active 状态；在非活动处理程序中使用会返回明确的未支持错误。
+- 新增测试覆盖大小写不敏感 GoTo、错误处理标签转移、Resume Next 恢复及处理程序错误不重入。
+- 限制：标签索引按单次 `Execute` 的语句列表建立；尚不支持从外层跳入嵌套块、跨过程跳转、`Resume` 重试原语句、`Resume label`、Err 对象及过程级错误状态隔离；嵌套块中的错误和向外层标签的 GoTo 信号可向外层语句列表传播。该实现是可测试的首版控制流，不代表完整 VBA 错误处理兼容。
+- 验证：代码已提交；当前尚未取得 CI 结果，不记录 gofmt、`go test ./...` 或 `go vet ./...` 通过。
+
+### 2026-11-30 — P4-04 On Error GoTo 标签语法扩展
+
+- Parser 接受 `On Error GoTo <label>`（标识符或数字标签），并生成 `OnErrorGoToLabel` AST 节点，保留目标标签名称。
+- `On Error GoTo 0` 与 `On Error Resume Next` 的既有语法路径保持不变。
+- 本提交只完成语法与 AST 入口；标签索引、错误转移、handler-active 状态和 Resume 续执行模型尚未实现，因此该语句目前不具备可运行的错误跳转能力。
+- 验证：未执行本地 Go 测试；等待 GitHub Actions 状态确认。不得将 Parser 接受语法视为运行时支持。
+- 下一步：实现执行列表的标签索引和错误跳转，并避免错误处理程序自身错误触发递归处理。
+
+
+### 2026-11-30 — P4-06 过程调用与递归首版
+- 交付：扩展 `internal/interpreter/environment.go`，Environment 增加父作用域引用；新增 `NewChildEnvironment` 创建独立子作用域。
+- 语义：读取按当前作用域到父作用域逐级查找；赋值更新最近一个已声明绑定；新声明始终留在当前作用域；子作用域同名声明遮蔽父级绑定，不修改父级值。
+- 测试：新增 `internal/interpreter/environment_scope_test.go`，覆盖父级读取、大小写不敏感查找、局部遮蔽、父级绑定更新、局部绑定更新和未知名称赋值错误。
+- 新增：Interpreter 模块过程注册、CallExpression 调用分派、独立过程 Environment、调用深度限制（256）、必需 ByVal 参数绑定、Function 同名结果变量、Exit Sub/Exit Function 处理和递归调用。过程错误处理状态在调用期间暂存/隔离，并在返回后恢复调用者状态。
+- 测试：新增 `internal/interpreter/procedure_test.go`，覆盖 Function 返回值、Sub 修改父作用域、局部变量不泄漏、递归阶乘、拒绝 ByRef 和重复注册。
+- 状态：P4-06 部分实现。暂不支持 ByRef 引用回写、Optional/ParamArray/命名参数/遗漏参数、Property 访问器、无括号过程调用语法及模块级过程间可见性规则。
+- 验证：GitHub Actions run `46375293159` 对提交 `c3e8540499210d3d111cbc613f51e29a1bfbc767` 执行格式检查时失败，`go test ./...` 与 `go vet ./...` 因前置格式步骤失败而跳过。已修复 Resume 分支格式及过程声明区多余空行，但格式检查仍失败，尚未取得具体未格式化文件列表；不得将本轮测试记录为通过。
+- 下一步：补齐 ByRef 引用单元与回写语义，再实现 Optional/默认值、命名参数及无括号 Sub 调用；随后把过程错误处理状态与 Resume 语义完整绑定到调用帧。
+
+
+### 2026-11-30 — P4-06 调用注册健壮性与 CI 格式修复
+- 交付：修复 `internal/interpreter/context.go` 中 Resume handler 的多余缩进；修复错误变量声明块的 gofmt 对齐。
+- 过程注册：`RegisterModule` 改为两阶段提交，先验证模块内重复名称、已有注册冲突和空名称，再统一写入注册表，避免失败时留下部分过程。
+- 测试：扩展 `procedure_test.go`，覆盖模块内大小写不敏感重复过程检测、与既有注册冲突时的原子性。
+- CI 诊断：通过 Actions job 日志确认此前失败仅发生在 `gofmt -l .`，定位到 Resume handler 的多余缩进；此前 `go test ./...` 与 `go vet ./...` 未运行。
+- 当前验证：修复已提交；最新 CI run 需要以 Actions 最终结果为准，不能将待运行状态记为通过。
+
+
+### 2026-11-30 — P4-06 嵌套过程调用与数值断言校正
+- 表达式求值器新增上下文调用回调：递归表达式树中的 `CallExpression` 现在会交由当前 `EvaluationContext` 分派，支持如 `n * Factorial(n - 1)` 的嵌套/递归 Function 调用。
+- CI 已验证递归 Function 的嵌套调用错误消失。
+- 修正 For Each 与过程调用测试的数值读取断言：运行时加法按 VBA 数值提升规则返回 Double，原测试忽略 `Int64()` 的转换错误并将零值误判为执行失败；改用 `Float64()` 读取数值结果。该修改修正测试断言，不改变运行时算术行为。
+- 最近提交触发的 Actions run 尚在执行；待完整确认 `go test ./...` 与 `go vet ./...` 后更新验证状态。
+
+
+### 2026-11-30 — P4-06 ByRef 引用参数首版
+- Environment 新增最近作用域变量存储单元查找及引用绑定；ByRef 形参直接共享调用方变量单元，赋值通过原有类型转换/常量约束路径写回。
+- CallExpression 按形参 PassingMode 分别处理 ByVal 值求值与 ByRef 变量标识符绑定；拒绝表达式实参、常量实参、命名/缺失参数及 Optional/ParamArray。
+- 支持 ByRef 引用从外层过程继续转发到内层过程。
+- 新增测试：ByRef 回写、ByVal 不回写、嵌套 ByRef 转发、非变量/常量实参拒绝。
+- CI 基线：Run 730 对提交 `5b40bdb` 的格式检查、`go test ./...`、`go vet ./...` 全部通过。ByRef 代码与测试分别触发 Run 732/733；Run 733 尚待最终结果，当前不将 ByRef 增量标记为 CI 已通过。
+- 限制：ByRef 实参目前只接受标识符；成员/索引左值、完整 VBA ByRef 类型兼容性及属性参数仍未实现。
+
+
+### CI 验证补充 — P4-06 ByRef 首版
+- Run 733 因 `procedure_test.go` 多余空行未通过 gofmt；已修复。
+- Run 736 的 gofmt 已通过，`go test ./...` 发现 ByVal 测试使用 Float64 读取仍为 Long 的原值，测试断言本身错误；已改为 Int64 读取。该问题不是 ByVal 写回行为异常。
+- 最终提交：`a8f34510d4261f56789e773ecbb0190f6619fdc0`。
+- GitHub Actions Run 737：格式检查、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-11-30 — P4-06 Optional 默认值与命名参数首版
+
+- 交付：扩展 `internal/interpreter/context.go` 的过程实参绑定；扩展 `internal/interpreter/procedure_test.go`。
+- Optional：支持带默认表达式的 Optional ByVal 参数在调用时省略；默认表达式由调用方上下文求值，随后沿既有形参类型转换路径绑定。Optional ByRef、无默认值的 Optional 以及 ParamArray 仍明确拒绝。
+- Named arguments：按 VBA 标识符大小写不敏感规则映射参数名；支持命名参数乱序绑定；拒绝未知参数、重复提供参数、命名参数之后再出现位置参数。
+- ByRef：保留现有变量单元引用绑定；命名实参也可绑定 ByRef 标识符，不放宽表达式实参限制。
+- 测试新增：Optional 默认值、命名参数乱序绑定、未知名称和重复参数拒绝；既有 ByRef/ByVal/递归测试继续作为回归覆盖。
+- 提交：实现 `b8988d8225f0b79d8ba413922616ee7f87771ded`；测试 `83ca253b44f06050c03b135e3515ebfaf57f8434`。
+- 验证：尚未取得这两个提交的 GitHub Actions 完整结果；未声称 gofmt、`go test ./...` 或 `go vet ./...` 通过。需优先检查 Parser 对命名实参的 AST 形状和 Optional 默认表达式的语义约束。
+- 已知限制：尚未实现遗漏参数占位符（如连续逗号）、Optional 无默认值的 Missing 语义、ParamArray 打包、命名参数语法的完整 VBA 边界、调用语句无括号形式，以及 ByRef 类型兼容性的完整规则。
+- 下一步：先验收 CI 并修复回归；随后实现遗漏参数占位符与 Missing Variant 语义，再实现 ParamArray 一维 Variant 数组绑定；完成后推进过程级 Err/Resume 状态。
+
+
+### 2026-11-30 — P4-06-02 Optional Variant Missing 与 IsMissing
+- 交付：internal/runtime/variant.go 增加独立的 MissingKind 与 Missing()；internal/interpreter/context.go 支持省略 Optional Variant 参数和命名/位置参数中的遗漏占位符；internal/interpreter/expression.go 支持 MissingExpression 求值；过程调用内置识别 IsMissing。
+- 语义：Missing 与 Empty、Null、Nothing 分离；Optional Variant 无默认值且未提供时绑定 Missing；显式遗漏占位符只允许绑定 Optional Variant；IsMissing 对 Missing 返回 True，对 Empty 等普通值返回 False；Optional 非 Variant 且无默认值拒绝执行。
+- 测试：新增 Optional Variant 省略、首参数遗漏占位符、Empty 与 Missing 区分、非法 Optional typed 参数测试。
+- CI：本轮最新代码提交后尚未取得 Actions 结果；此前发现并修复上轮 procedure_test.go 多余空行导致的 gofmt 失败（修复提交 7a1266d4098dd38b4f8d7981da6436f90516268a 对应 run 46387927986 已通过）。本轮新增代码尚未标记为通过。
+- 限制：IsMissing 当前作为解释器内置过程名处理，暂未加入完整标准库注册表；ParamArray、无括号调用、Missing 的完整语法位置约束和 VBA 差异测试仍待实现。
+- 下一步：检查本轮 CI；修复失败项后实现 ParamArray 的 Variant 数组打包、零实参/多实参和参数边界测试。
+
+
+### 2026-11-30 — P4-06-03 ParamArray 首版
+- 交付：扩展 internal/interpreter/context.go，将 ParamArray 后续实参按顺序打包为 runtime.Array；零实参产生空数组；invokeProcedure 将数组绑定到最后一个 ParamArray 参数。
+- 约束：ParamArray 必须是最后一个参数，且为 ByVal Variant；暂不允许命名传递 ParamArray，也不允许将遗漏占位符作为 ParamArray 元素；无括号过程调用语法仍未实现。
+- 测试：覆盖零实参、多种 Variant 元素打包、ParamArray 非末尾拒绝；runtime Missing 与 Empty/Null/Nothing 的差异测试已补充。
+- 解析器：补齐过程调用尾部逗号与连续逗号的 MissingExpression 节点保留，覆盖 Foo(1,)、Foo(,2)、Foo(,) 和 Foo(,,)。
+- CI：解析器提交 b1499b7 对应 run 46388651671 已通过 gofmt、go test ./...、go vet ./...；ParamArray 首轮测试发现零实参时未提前初始化数组参数；已修复为空 Variant 数组。最终完整状态提交 0fe7c6d4a0e98e614d809e27101f0d1563496c69 对应 Actions run 46388849755，gofmt、go test ./...、go vet ./... 全部通过。
+- 下一步：完成 ParamArray CI 验收；再推进无括号调用与 Property Get/Let/Set 执行。
+
+
+### 2026-11-30 — P4-06-04 无括号过程调用首版
+- 交付：扩展 internal/parser/statements.go，普通过程调用语句支持 `Foo a, b`、成员目标 `obj.Foo a`；显式 `Call` 支持 `Call Foo(a, b)`、`Call Foo a, b` 和 `Call Foo`；统一生成 CallExpression 并复用现有过程调用绑定与执行逻辑。
+- 语法边界：无括号调用仅在语句上下文解析，不把表达式中的 `Foo a` 当作函数表达式；单独标识符仍是普通表达式语句；目前无括号调用不支持遗漏参数占位符。
+- 测试：新增 Parser 测试覆盖一/多参数、成员调用、Call 有括号/无括号/无参数、尾随逗号诊断及单独标识符；Interpreter 集成测试验证无括号 Sub 调用、ByRef 转发和显式 Call 的实际执行。
+- CI：最终代码与测试提交 `bae1fb1e10cb118297168338d9b9074c9da0a020` 对应 GitHub Actions run `46389703575`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 中间修复：诊断码初次遗漏注册导致编译失败，已补齐 PAR150–PAR153；集成测试初版对 Long 加法结果错误地使用 Int64 读取，修正为 Float64 后全量通过。
+- 下一步：开始 Property Get/Let/Set 运行时设计。先补齐宿主对象成员访问契约与对象实例/类模块边界，再将 VBA Property accessor 的参数匹配、Get 读取、Let/Set 写入接入该契约；不得将宿主对象属性与 VBA 类模块自定义 Property 混为一谈。
+
+
+### 2026-11-30 — P4-09-01 Host 对象成员访问协议首版
+- 交付：新增 internal/runtime/members.go，定义可选能力接口 MemberReader、MemberInvoker、MemberLetWriter、MemberSetWriter；扩展 internal/interpreter/expression.go 与 context.go，接入宿主成员读取、成员调用以及 Let/Set 成员赋值；新增 host_member_test.go。
+- 能力：obj.Name 读取；obj.Method(args) 调用；obj.Name = value 写入；Set obj.Name = objectRef/Nothing 写入。对象仍以 runtime.Object 不透明持有，不依赖反射，不引入 Office 内核依赖。
+- 测试：覆盖成员读取、方法调用、Let 写入、Set 写入，以及当前拒绝宿主成员命名参数。
+- 文档：ARCHITECTURE.md 第 25 节明确接口职责和当前限制，并区分宿主对象成员与 VBA 类模块自定义 Property 访问器。
+- CI：核心代码提交 fee8bae 与测试提交 03e63b8 的完整状态对应 Actions run 46390062284，gofmt、go test ./...、go vet ./... 全部通过。
+- 限制：尚未支持索引属性赋值（obj.Item(1) = value）、宿主成员 ByRef/命名参数、默认成员和枚举器；此接口不代表 VBA Class Module 的 Property Get/Let/Set 已可执行。
+- 下一步：实现 VBA 类实例运行时模型（类声明注册、实例字段环境、New 分配、实例身份和生命周期），然后将 Property Get/Let/Set 访问器绑定到实例并执行签名检查。
+
+
+### 2026-11-30 — P4-10-01/02/03 Property 运行时与类实例首版
+- 交付：新增 internal/interpreter/class_runtime.go；EvaluationContext 增加 Class Module 注册表；支持 RegisterClassModule、New ClassName、实例字段环境和独立实例身份。
+- Property：Property Get 通过成员读取/索引成员调用执行；Property Let/Set 支持普通成员赋值和索引属性赋值（`obj.Item(index) = value`）；Property Get 返回变量按声明类型初始化。类实例实现成员读/调用/普通写入/索引写入协议。
+- 测试：新增 class_runtime_test.go，覆盖 New 实例化、两个实例字段隔离、Property Get/Let 读写、Property Get/Set 对象引用传递。
+- 边界：目前只支持无索引参数的 Property Let/Set；类成员调用仅支持位置参数，ByRef 绑定以临时单元处理；Optional 默认表达式、ParamArray、类初始化/终止事件、默认属性、索引属性赋值、类字段访问修饰符和 WithEvents 尚未实现。Class Module 必须显式通过 RegisterClassModule 注册。
+- CI：最终类运行时修复提交 079dc47 对应 Actions run 46391375429，gofmt、go test ./...、go vet ./... 全部通过。中间测试提交曾发现同名 Property Get/Let/Set 被误判为重复成员；已改为按访问器类别分组，同名不同类别允许共存，同类别重复仍拒绝。
+- 下一步：验收索引属性 CI；随后补齐类构造/终止生命周期、默认属性、访问级别和方法调用参数语义。
+
+
+### P4-10-04 — 索引 Property Let/Set 首版（2026-11-30）
+- Runtime 新增 IndexedMemberLetWriter / IndexedMemberSetWriter；Interpreter 将 `obj.Item(index) = value` 的索引实参与赋值 RHS 合并，交给类实例访问器执行。
+- classInstance 将 Property Let/Set 的索引参数按声明顺序绑定，最后一个参数接收 RHS；Property Get 的索引读取复用 MemberInvoker。
+- 新增 indexed_property_test.go，覆盖 `New`、`Property Get Item(index)`、`Property Let Item(index, value)` 的完整往返。
+- CI：索引属性最终代码提交 722942e 对应 run 46391883092，gofmt、go test ./...、go vet ./... 全部通过；中间提交曾暴露赋值分支插入位置错误及格式问题，已修复后通过完整 CI。
+
+
+### 2026-11-30 — P4-10-05/06/07 类对象生命周期与类类型字段
+- 交付：扩展 `internal/interpreter/class_runtime.go`、`context.go`；新增 `class_lifecycle_test.go`、`class_typed_field_test.go`。
+- 生命周期：`New ClassName` 完成字段默认初始化后自动执行无参数 `Class_Initialize`；初始化失败时不返回实例，并保留带类名的错误上下文。
+- 释放：新增 `EvaluationContext.ReleaseObject(value)`，显式释放 GoVBA 类实例时最多执行一次无参数 `Class_Terminate`；释放后成员读/写/调用返回 `ErrObjectDisposed`；重复释放幂等。
+- 设计边界：当前没有引用计数/自动析构，不能把 Go GC finalizer 当作 VBA 确定性生命周期；调用方/宿主需在确认对象不再使用后显式 ReleaseObject。释放操作目前是 GoVBA API，不等同于 VBA 的完整 COM 引用计数行为。
+- 类类型字段：已注册的 Class Module 可用于字段、局部变量和过程返回类型声明；未初始化引用默认 Nothing；支持通过 Property Set 存储另一个 GoVBA 类实例。
+- 测试：覆盖 Initialize 执行、Terminate 单次执行、重复释放、释放后访问拒绝、Initialize 失败、类类型字段默认 Nothing 与 Set 赋值。
+- 验证：GitHub Actions run `46392903940`（提交 `8305975`）gofmt、`go test ./...`、`go vet ./...` 全部通过。此前若干中间提交曾因 gofmt 失败，已修正；最终该代码状态通过完整 CI。
+- 下一步：补齐类方法 ByRef 的真实 lvalue 绑定与 Optional 默认值；再实现 Me/类内部私有访问控制及事件源基础设施。自动引用计数与 COM/Office 事件桥接需单独设计。
+
+
+### 2026-11-30 — P4-10-08 类成员参数绑定增强
+- 交付：扩展 `internal/interpreter/class_runtime.go` 和 `context.go`；新增/扩展 `class_arguments_test.go`。
+- ByRef：类 Sub/Function/Property Get 方法调用现在可将简单标识符实参绑定到调用方真实变量单元；过程内部赋值会回写调用方变量。非标识符 ByRef 实参（成员属性、数组元素、表达式）仍明确拒绝，不再静默复制。
+- Optional：类成员调用支持 Optional 参数的默认表达式；无默认值的 Optional Variant 传入 Missing。
+- Named arguments：支持类成员命名参数、大小写不敏感匹配、重复参数检测、未知参数检测，以及命名参数后禁止继续传位置参数。
+- 限制：类成员 ParamArray 暂不支持；ByRef 当前仅支持标识符变量；索引属性访问器的 ByRef 实参绑定尚未接入本次调用绑定器。
+- CI：提交 `796600f` 对应 run `46393437089` 正在执行，待最终验收；前序 ByRef 测试曾因错误地要求 Int64 读取浮点运算结果而失败，测试已改为通过 CDbl/Float64 验证数值，属于测试断言修正。
+- 下一步：完善类成员 ParamArray、ByRef 成员/数组 lvalue；随后实现 Me 与类内部成员可见性运行时强制。
+
+
+### 2026-11-30 — P4-10-09 类实例 Me 上下文
+- 交付：扩展 `EvaluationContext`，增加当前实例对象上下文；类成员过程进入时绑定当前对象，退出时恢复前一对象，支持嵌套成员调用。
+- 能力：类实例过程中的 `Me` 标识符解析为当前实例；可用于 `Me.Property` 读写和 `Me.Method(...)` 调用；在类过程之外解析 Me 会返回明确错误。
+- 测试：新增 `class_me_test.go`，覆盖 Me 写属性、读属性、类外 Me 拒绝。
+- CI：最终测试修复提交 `fc8b282` 对应 run `46393741924`，gofmt、`go test ./...`、`go vet ./...` 全部通过。首轮测试把无参数 Sub 写成了不带括号的成员读取表达式，导致被解释为属性读取；修正为 `probe.WriteThroughMe()` 后通过。
+- 下一步：运行时强制 Private 成员访问边界；随后补齐 ParamArray 与 ByRef 成员/数组 lvalue。
+
+
+### 2026-11-30 — P4-10-10 至 P4-10-17 类对象运行时集中增强
+- **运行时访问控制**：类字段按声明访问级别登记；Default/Private 字段对类外调用拒绝访问；Private Sub/Function/Property 仅允许同类实例过程访问；Public/Friend 访问在当前 EvaluationContext 项目运行域中开放。访问失败使用 `ErrMemberNotAccessible`。
+- **类方法参数绑定**：ParamArray 必须为末尾 ByVal Variant，额外位置实参打包为 Variant Array；支持类成员 Optional 默认表达式、Missing、大小写不敏感命名参数、重复/未知参数检测。
+- **ByRef 左值**：新增代理变量单元和 `resolveLValue`，支持标识符、对象字段/Property、支持读写能力接口的宿主成员、索引 Property，以及一维 Variant 数组元素。赋值通过原目标 getter/setter/数组单元回写；不支持的左值明确拒绝。
+- **默认成员**：从 `Member.VB_UserMemId = 0` 识别类默认成员；支持 `obj(index)` 读取与 `obj(index) = value` 写入，并复用 Property Get/Let/Set 绑定。当前只支持明确调用/索引语法，不宣称完整的 VBA 隐式默认值转换。
+- **事件基础设施**：注册类 Event 声明；新增 `SubscribeEvent` 与幂等取消订阅；类过程可通过 `RaiseEvent` 同步触发订阅者，事件参数检查类型/数量，回调参数采用 Variant 防御性副本。派发时固定本轮监听器上限，避免回调中新订阅者被当前派发意外调用。
+- **作用域隔离**：EvaluationContext 保留项目根环境；在过程帧中创建新类实例时，实例字段环境只连接项目根作用域，不捕获创建者的过程局部变量。实例方法仍可访问项目级变量。
+- **终止过程**：`Class_Terminate` 执行期间保持实例成员可访问；终止完成或失败后实例进入 disposed 状态并清理事件监听器。重复/递归释放不重复执行终止过程。
+- **测试**：新增 `class_advanced_runtime_test.go`、`class_byref_lvalue_test.go`、`class_byref_indexed_test.go`、`class_scope_test.go`；扩展生命周期测试，覆盖 Private/Public 边界、默认索引属性、事件订阅/取消、ParamArray、ByRef 属性/数组/索引属性回写、项目作用域隔离及 Terminate 中 Me 属性访问。
+- **CI 验证**：GitHub Actions run `46397832260` 对提交 `280906d` 执行 gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **边界**：尚未实现 VBA `WithEvents` 声明自动绑定/事件处理过程发现、COM/Office 宿主事件连接、COM 引用计数和自动终结；默认成员的完整隐式求值/属性重载规则、多维/带下界数组及多维 ByRef 左值仍待实现。类过程仍通过同一 EvaluationContext 临时安装实例状态，因此单个 EvaluationContext 并发执行仍不安全。
+- **下一阶段**：建立 WithEvents/事件处理过程绑定模型、完善默认成员上下文求值和数组维度/下界模型；随后处理 Static 生命周期、Err 对象与 Resume retry 语义。
+
+
+### 2026-11-30 — P3-07 / P5-04 数组与 WithEvents 运行时首版
+- **数组元数据**：runtime.Variant 数组新增每维 inclusive lower/upper bounds 和元素默认值；数组按 row-major 方式展平存储，提供 ArrayBounds、IsArrayAllocated、ArrayAt、SetArrayAt。
+- **多维访问**：解释器支持多个位置下标的数组读取、赋值和 ByRef 左值；校验下标数量与上下界，数组元素数量设置运行时上限。
+- **固定/动态声明**：过程局部 Dim a() 创建未分配动态数组；Dim a(1 To 3, -1 To 2) As Long 直接分配固定多维数组；无显式 lower bound 时使用当前 EvaluationContext 的 Options.Base。
+- **ReDim / Preserve**：新增 ReDimStatement/EraseStatement Parser 路径和执行器；支持多目标 ReDim、ReDim Preserve、数组 bounds 表达式求值。Preserve 首版只允许维度数量和 lower bounds 保持不变、非最后维度 upper bounds 不变，最后一维 upper bound 可扩展/收缩，并复制交集元素。
+- **Erase**：固定数组恢复声明元素默认值并保留 bounds；动态数组变为未分配状态，但保留后续 ReDim 所需的元素默认类型。
+- **元素类型与赋值语义**：数组元素写入执行声明元素类型转换；Variant 数组写入明确区分 Let/Set，Object/Nothing 只能通过 Set 存储，普通标量不能通过 Set 存储。
+- **WithEvents 自动绑定**：新增 runtime.EventSource 接口；Class Module 中声明的 WithEvents 字段在执行 Set 对象源时，按字段名_事件名发现同类 Sub 处理过程并订阅；重新赋值、Set Nothing、Class_Initialize 失败以及对象 ReleaseObject 均清理订阅。
+- **事件源边界**：GoVBA 类实例已实现 EventSource；其他宿主事件源需要由 Host Adapter 显式实现该接口。回调复用事件参数检查并在同步回调时通过类过程调用帧执行。
+- **测试**：新增 internal/runtime/array_bounds_test.go、internal/interpreter/array_runtime_test.go、internal/interpreter/with_events_test.go；扩展 internal/parser/statements_test.go 覆盖 ReDim/Erase AST 和非法语法。
+- **CI**：GitHub Actions run 46401647009 对提交 dd19a4a 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：数组运行时当前仅接入过程局部数组声明；模块级数组、类字段数组、完整 SAFEARRAY/Office 数组互操作和完整 VBA 数组内置函数尚未实现。ReDim Preserve 仅实现最后维度 upper bound 调整。WithEvents 当前限于 Class Module，事件处理过程按字段名_事件名约定发现；Document/Form/标准模块自动处理过程发现和 Office/COM 事件连接未实现。COM 引用计数和自动析构未实现，类实例仍由宿主显式 ReleaseObject。
+- **下一步**：模块级变量/数组环境及项目生命周期整合；继续完善默认成员隐式转换、LBound/UBound/Array、SAFEARRAY adapter；随后推进 Static、Err 和 Resume retry。
+
+
+### 2026-11-30 — P3-05 / P3-07 模块运行环境与数组内置函数
+- **模块独立环境**：RegisterModule 为每个具名模块建立独立变量环境，模块变量/常量在该环境中初始化；模块过程登记所属 moduleRuntime，调用帧继承所属模块环境，不再把所有模块级声明写入项目根全局环境。不同模块可持有同名变量而互不覆盖。
+- **模块 Option**：注册时读取并校验模块 Option；模块过程执行时临时应用所属模块的 Option 配置，结束后恢复调用方 Options。类模块同样保留自身 Options，类方法执行期间采用类模块设置。
+- **模块执行入口**：新增 EvaluationContext.ExecuteModule(moduleName, statements)，在注册模块变量环境与 Option 配置下执行语句并在退出后恢复上下文。
+- **数组函数**：新增解释器内置 Array(...)、LBound(array[, dimension])、UBound(array[, dimension])；Array 的一维下界遵循当前模块 Option Base，LBound/UBound 支持多维数组的 1-based dimension 参数，默认 dimension 为 1。
+- **运行时构造**：新增 runtime.ArrayWithLowerBound；原 runtime.Array 保持 0-based 语义，避免改变 ParamArray 与 Go 宿主 API 的既有行为。
+- **测试**：新增 internal/interpreter/module_array_test.go，覆盖模块级固定/动态数组、模块 Option Base、模块过程访问模块变量、Array/LBound/UBound、ExecuteModule 写入和不同模块同名变量隔离。
+- **CI**：GitHub Actions run 46403871271 对提交 ff9e13f 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：目前模块过程名称仍由 EvaluationContext 全局不区分大小写表登记，跨模块同名过程仍冲突；未实现 ModuleName.Procedure 限定调用、Public/Private 模块变量跨模块可见性和项目引用导出规则。模块变量在其所属过程以及 ExecuteModule 中可见，尚不能作为公共成员供其他模块直接解析。数组当前尚未实现类字段数组、完整 SAFEARRAY/宿主互操作以及完整数组内置函数集。
+
+
+### 2026-11-30 — P4-01 模块限定过程调用与访问控制
+- **过程命名空间**：有名模块分别保存自身过程表；不同模块可以声明同名 Sub/Function，注册时不再把二者合并为一个全局过程。通过 ModuleName.Procedure(...) 可执行限定调用。
+- **未限定调用**：唯一名称仍可按现有过程表调用；当多个有名模块导出同名过程时，未限定调用返回 ErrAmbiguousProcedure，不按注册顺序任意选择。匿名模块没有限定名称，保留匿名模块之间的同名过程冲突检测，以兼容既有调用模型。
+- **访问控制**：过程通过 EffectiveAccess 计算模块默认访问级别；Private 过程可由所属模块内部调用，其他模块无论限定或未限定调用均返回 ErrMemberNotAccessible。Public/Global 过程可跨模块调用；类实例内部仍优先解析类成员。
+- **执行上下文**：模块过程执行期间记录当前 moduleRuntime；嵌套模块调用和返回时恢复原模块。ExecuteModule 入口也安装当前模块身份；进入 Class Module 方法时清除标准模块身份，离开后恢复。
+- **测试**：新增 internal/interpreter/module_namespace_test.go，覆盖同名过程的限定调用、未限定调用歧义、同模块 Private 调用、跨模块 Private 拒绝，以及模块过程歧义存在时类成员调用仍可用。
+- **CI**：GitHub Actions run 46406147051 对提交 8058bb6 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：尚未支持 ModuleName.PublicVariable 限定读写、模块级变量 Public/Private 导出视图和跨项目引用解析。模块过程的未限定名称解析是单个 EvaluationContext 范围，尚未实现完整 VBA 作用域/引用优先级和 Option Private Module 导出过滤。
+
+
+### 2026-11-30 — P4-01 模块成员变量、常量与数组限定访问
+- **限定成员读取**：扩展表达式求值器的 MemberExpression resolver；支持 `ModuleName.PublicVariable` 和 `ModuleName.PublicConstant`，并复用模块成员注册时保存的 EffectiveAccess 元数据。
+- **限定成员赋值**：支持对 Public 模块变量进行 Let/Set 赋值；常量由既有 Environment constant cell 拒绝写入。Private 模块变量/常量在模块外读取、赋值均返回 ErrMemberNotAccessible。
+- **限定数组读取/写入**：支持 `ModuleName.PublicArray(i, j)` 的多维读取和 `ModuleName.PublicArray(i, j) = value` 写入；数组下标、边界、元素类型和 Let/Set 规则均复用已实现的 Variant Array 路径。
+- **ByRef**：模块成员变量、模块数组元素接入 `resolveLValue`；限定模块变量可作为 ByRef 参数，过程内写入会回写所属模块的原始变量单元。
+- **Option Private Module 边界**：当前限定访问发生在同一已加载 Project 的模块间；Option Private Module 不应阻止同一 Project 的 Public 成员访问。跨 Project 导出过滤仍需在 Project Reference/export view 层实施。
+- **测试**：扩展 `internal/interpreter/module_namespace_test.go`，覆盖 Public 变量/常量/数组的限定读写、Private 变量/常量拒绝、模块内部 Private 访问和限定成员 ByRef 回写。
+- **CI**：GitHub Actions run `46408219948` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **边界**：暂不支持模块级 Property、ModuleName.UDT/Enum 限定成员、跨 Project 模块变量导入/导出、完整引用优先级和 Option Private Module 跨 Project 过滤。模块限定变量 API 仅限在同一 EvaluationContext 注册的模块。
+
+
+### 2026-11-30 — P3-05 / P4-01 Public 模块变量无限定解析与跨模块数组访问
+- **全局成员解析**：新增 EvaluationContext.findVisibleVariable；解析顺序为当前过程帧/词法父级（含当前模块变量）优先，其次检索已注册模块的 Public/Global 变量与常量。Private 模块成员不会进入跨模块候选集。
+- **歧义检测**：多个模块导出同名 Public/Global 变量时，未限定引用返回 ErrAmbiguousIdentifier，不按模块注册顺序任意选择；调用方当前过程/根环境中显式声明的同名局部或项目变量仍可遮蔽模块全局成员。
+- **普通读写**：无论通过表达式读取、赋值语句、循环控制变量还是函数参数求值，唯一 Public/Global 模块变量均解析到声明模块的真实存储单元；赋值仍经过变量单元，保留类型转换、常量不可写和 Let/Set 校验。
+- **数组访问**：无限定 Public 动态数组可以跨模块执行 ReDim、Erase、元素读取、元素赋值；数组元素 ByRef 代理绑定模块原始数组单元，写回能够更新声明模块中的数组数据。
+- **限定访问继续保留**：ModuleName.PublicVariable、ModuleName.PublicConstant 和 ModuleName.PublicArray(...) 仍经过模块成员访问目录检查；Private 成员仅在所属模块过程或 ExecuteModule 中可访问。
+- **测试**：扩展 internal/interpreter/module_namespace_test.go，覆盖两模块同名过程的模块内优先解析、唯一 Public 全局变量跨模块读取/赋值/ByRef、Public 动态数组跨模块 ReDim/Erase/下标赋值和元素 ByRef、重复 Public 变量的歧义错误。
+- **CI**：GitHub Actions run 46410366942 对提交 607e9a0 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：Public/Global 成员发现仅在同一 EvaluationContext 已注册模块范围内生效；未建立多个 VBA Project 之间的导入/导出绑定，Option Private Module 跨项目过滤仍由 Project Reference/export view 层承担。模块级 Property、UDT/Enum 及类型库成员解析仍待实现。
+
+
+### 2026-11-30 — P5-01 Class Module 固定/动态数组字段
+- **实例字段存储**：`newClassInstance` 为每个类实例独立创建字段 Environment；类字段声明通过当前类模块 `Option Base` 求值 bounds。`Dim values()` 建立未分配动态字段数组；带 bounds 的字段声明建立固定数组，支持多维和显式 lower bounds。
+- **实例隔离**：不同实例的同名数组字段分别存储，实例内修改不影响其他实例；数组元素类型/default value 取自字段声明类型。
+- **类内生命周期**：类方法执行时使用实例字段 Environment，可对动态数组字段执行既有 `ReDim`、受限 `ReDim Preserve` 和 `Erase` 语句；固定字段数组拒绝 ReDim，Erase 恢复声明元素默认值。
+- **索引访问**：类实例通过现有成员协议支持 `obj.ArrayField(index...)` 读取及 `obj.ArrayField(index...) = value` 写入；索引数量、bounds、元素类型和 Let/Set 语义复用 Variant Array 路径。Private/Default 字段仍经过类字段可见性检查。
+- **ByRef**：Public 数组字段的元素可以作为 ByRef 实参；代理 lvalue 持有实例原始字段变量单元，过程写回会更新正确对象实例中的数组元素。
+- **Option Base**：类字段声明中的隐式 lower bound 使用类模块 Option Base，而非创建对象时调用者模块的 Option Base。
+- **测试**：新增 `internal/interpreter/class_array_field_test.go`，覆盖两个实例的动态数组隔离、固定二维数组、Option Base、类方法内 ReDim/Erase、Public 数组成员索引读写以及跨模块过程对 Public 数组元素的 ByRef 回写。
+- **CI**：GitHub Actions run `46412091612` 对提交 `b3bc213` 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：尚未支持通过外部语句直接执行 `ReDim obj.ArrayField(...)` / `Erase obj.ArrayField`；当前 ReDim/Erase 目标语法仍是标识符，类数组生命周期操作需在实例方法内完成。整个数组字段的赋值/复制、SAFEARRAY 与 Office Range 数组桥接、完整 VBA 数组函数和 Preserve 的完整兼容行为仍待实现。WithEvents 字段仍禁止声明为数组。
+
+
+### 2026-11-30 — P3-05 / P4-06 过程级 Static 存储生命周期
+- **Static 局部声明**：普通过程中的 `Static name As Type` 写入该过程的持久局部 Environment；同一过程后续调用会复用原变量单元，不重新初始化。支持数组声明沿用同一变量存储路径。
+- **Static Sub/Function**：过程声明的 `IsStatic` 标记生效；此类过程中的普通 `Dim` 局部变量也写入持久环境。参数和 Function 返回值仍保存在每次调用独立的调用帧中，不随 Static 过程一起持久化。
+- **模块隔离**：标准模块过程的 Static 环境保存在所属 `moduleRuntime`，按规范化过程名分开保存；不同模块的同名过程各自持有独立状态。
+- **类实例隔离**：Class Module 实例维护自身 Static 局部环境；同一类的不同对象实例不共享 Static 局部变量。调用 `ReleaseObject` 后会清理该实例所持 Static Environment，避免已释放对象保留静态局部存储。
+- **状态恢复**：调用进入时临时安装当前过程 Static Environment 与 Static Procedure 标志；嵌套调用返回后恢复调用方状态，避免内部过程的 Static 上下文泄漏到外层过程。
+- **测试**：扩展 `internal/interpreter/procedure_test.go`，覆盖普通 Static 局部变量跨调用保留、普通 Dim 每次调用重置、Static Function 中 Dim 持久化、不同模块同名过程的 Static 状态隔离、不同类实例的 Static 状态隔离。扩展 `internal/parser/procedures_test.go` 验证 `Static Sub` / `Static Function` 修饰符解析；已有 `declarations_test.go` 覆盖 `Static variable` 声明标志。
+- **CI**：GitHub Actions run `46416092430` 对提交 `2963b5a` 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **语义依据与边界**：实现参照 Microsoft Learn VBA `Static statement` 对模块过程与类模块实例生命周期的区分；当前未实现 VBA `As New` 首次引用自动创建、模块 Reset/Reinitialize API、Static Property 访问器间更细粒度的静态存储语义，也未完成 UDT/固定长度字符串等全部 Static 类型初始化规则。
+
+### 2026-11-30 — P4-06 Static 局部存储重置 API
+- **实现**：新增 `EvaluationContext.ResetModuleStaticLocals(moduleName)` 与 `EvaluationContext.ResetAllModuleStaticLocals()`，分别重置单个或全部已注册标准模块过程的 Static Environment；后续过程调用时惰性创建新的持久环境。
+- **隔离边界**：只重置指定标准模块的过程级 Static 局部存储；不重置模块级变量、不影响其他模块，也不修改类实例 Static 环境。该 API 不宣称等同于 VBA IDE 的完整 Project Reset。
+- **测试**：新增 `TestResetModuleStaticLocalsRestartsProcedureStorage`，覆盖跨调用递增、大小写不敏感模块名、重置后从初始值重新开始及未知模块错误。
+- **提交**：实现 `1d1e7c4`；测试 `200319d`；执行期间保护 `5109532`；保护测试 `208dc4e`；架构文档 `c95a750`、`0e618fc`；计划 `aa2df9a`。
+- **验证**：此前基线提交 `2963b5a` 的 CI run `46416092430` 已通过；本轮新增提交的 gofmt、`go test ./...`、`go vet ./...` 尚未取得 CI 结果，不记录为通过。
+
+- **扩展测试**：新增 `TestResetAllModuleStaticLocalsResetsEveryStandardModule`，验证多个标准模块均被重置并重新从初始值执行；类实例 Static 环境不属于这两个 API 的重置范围。
+- **最新实现提交**：`3807827`；单模块/全模块测试 `208dc4e`、`6e4defc`；架构/计划文档 `7ac8b13`、`180b9bd`；状态记录 `758423f`。
+- **下一步**：扩展过程级错误状态与 Err 对象，随后设计完整 Project Reset 的对象释放与模块变量重初始化语义。
+
+### P4-06-STATIC-RESET 补充 — 执行期间的重置保护
+- `ResetModuleStaticLocals` 在 `executeDepth` 或 `callDepth` 非零时返回 `ErrResetDuringExecution`，避免执行中的过程帧继续引用旧 Static Environment，而嵌套调用已切换到新环境。
+- 新增测试覆盖执行期间拒绝重置；正常空闲状态下仍可重置并在下次调用时重新初始化。
+- 最新提交：`aa2df9a7b3805cfa68cc0b9d481153625afe2de8`。GitHub commit status 当前未返回检查项，因此本轮 CI 仍标记为待验证。
+
+
+### 2026-11-30 — P4-04 补齐 Resume 三种恢复位置
+- 交付：Parser 现可解析无参数 `Resume`、`Resume Next` 与 `Resume label`，并保留标签名和源码 Span。
+- 运行时：`Resume` 重试触发错误的原语句；`Resume Next` 跳过错误语句；`Resume label` 在当前语句列表内按大小写不敏感规则定位标签。三种 Resume 均要求活动错误处理程序，执行后清除 handlerActive。
+- 测试：新增三种 Resume 语法模式测试；新增 Resume label 错误恢复测试；新增处理程序修正除数后 Resume 原语句重试测试。
+- 限制：Resume label 暂限定于当前 Execute 语句列表；Err 对象、跨过程恢复、错误编号/描述/来源传播仍未实现。
+- 验证：代码与测试已写入 main；本轮尚未取得 GitHub Actions 的 gofmt、`go test ./...` 和 `go vet ./...` 结果，不能标记为验证通过。
+- 后续：先以 CI 验证本轮变更并修复问题；再实现 Err 对象状态、Err.Raise/Err.Clear 和宿主错误映射。
+
+
+### CI 验证补充 — P4-04 Resume 恢复语义
+- 最终代码提交：`cdb2930dca52839eff13be14dc69cf2baf2e3a54`。
+- GitHub Actions run `46433878720`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 测试注意：除法表达式返回 Double，断言使用 `Float64()`，不能用只接受整型的 `Int64()`；此前失败来自测试读取器选择错误，不是 Resume 执行路径缺陷。
+- 本轮中间诊断提交曾暂时扩展 CI 日志输出；最终已恢复原始 `.github/workflows/ci.yml` 检查脚本。
+
+
+### 2026-11-30 — P4-05 Err 运行时对象首版
+- 新增每个 EvaluationContext 独立的 Err 状态，提供 Number、Description、Source 三个可读写成员。
+- 实现 Err.Raise number[, source[, description]]，产生带编号、描述和来源的 runtime.RuntimeError；实现 Err.Clear。
+- 解释器在错误处理分派前更新 Err 状态，保留已有 RuntimeError 的编号/描述/Source；Type mismatch 与 Object not set 有初始编号映射，其余 Go 错误当前回退为 5。
+- runtime.RuntimeError 新增 Source 字段；通用对象协议接入，不引入 Office 依赖。
+- 新增 Raise 状态读取、Clear 清除与不同 EvaluationContext 状态隔离测试。
+- 限制：HelpFile/HelpContext/LastDllError、完整 VBA 错误号表、宿主异常分类和跨过程错误恢复仍待实现。
+- CI：Err 首版最终代码与回归测试提交 `2b19ef8f45b00ae6d0d6a152a7e3c5758b78c569` 已由 GitHub Actions run `46435716598` 完成 gofmt、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### CI 验证补充 — P4-05 Err 对象首版
+- 最终代码/测试提交：`566045ba9dd6de2b5f9f66dbec21caf8b9b6600f`。
+- GitHub Actions run `46435901064`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 回归覆盖 Err.Raise 三字段传递、Err.Number/Description/Source 写入、Err.Clear 清理、不同 EvaluationContext 隔离，以及不带括号的 `Err.Clear` 语句调用。
+
+
+### 2026-11-30 — P4-05 Err 帮助属性扩展
+- 新增 Err.HelpFile、Err.HelpContext 读写属性，并新增只读 Err.LastDllError（当前 Declare/DLL 调用子系统尚未实现，读取为 0）。
+- Err.Raise 扩展为最多五个位置参数，支持 HelpFile 和 HelpContext；runtime.RuntimeError 新增对应元数据字段。
+- Err.Clear 现在清除 HelpFile/HelpContext，并保留 LastDllError 的只读占位值。
+- 新增帮助属性读写、Raise 传递、Clear 清理及 LastDllError 不可写测试。
+- CI：最终代码/测试提交 `9b5cbe0605a35fb981048974a66733ec07b6f3a3` 的 GitHub Actions run `46437133974` 已完成 gofmt、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### CI 验证补充 — Err 帮助属性扩展
+- 最终代码/测试提交：`9b5cbe0605a35fb981048974a66733ec07b6f3a3`。
+- GitHub Actions run `46437133974`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 之前的中间提交曾因格式检查失败，已按 gofmt 修正；重复 fmt import 也已清理。最终提交的三个检查全部成功。
+
+
+### 2026-11-30 — P4-07 过程级错误处理状态与跨过程传播
+- 检查 invokeProcedureDeclaration 的调用帧：进入子过程时独立初始化 On Error 状态，返回时恢复调用方的 Resume Next、错误标签、handler-active、Resume 索引和执行深度。
+- 新增四组跨过程集成测试：调用方标签处理器接管子过程未处理错误；子过程 Resume Next 不泄漏到调用方；调用方 Resume Next 接管子过程错误且自身设置保持；子过程错误处理程序内再次出错时向调用方处理器传播。
+- 本轮未改变错误调度算法和 Resume 的作用域边界，避免把“跨过程错误传播”误称为“跨过程 Resume”。
+- 代码/测试提交：`b76bee8396e20cbd8e4bc812dca3c1de49380b3c`。CI 待验证。
+
+
+### P4-07 CI 验收补充 — 跨过程错误处理状态
+
+- 最终代码/测试提交：`9d2feb21dc86c8165f0a4dd4bbdfb762dbd1532b`。
+- GitHub Actions run `46438107490`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 中间提交 `b76bee8` 的 CI 曾因测试文件空行格式检查失败；修正格式后，最终提交的三个检查全部成功。
+
+
+### 2026-11-30 — P4-08 结构化错误上下文与调用栈
+- RuntimeError 新增 Location 和 CallStack；ErrorFrame 记录模块、过程和调用点 Span。
+- EvaluationContext 在过程调用期间维护帧栈；执行失败时捕获当前语句 Span 和调用栈快照。
+- 普通 Go 错误包装为 VBA 通用错误 5，Cause 保留底层错误链；已有 RuntimeError 的编号、描述、显式 Source 和帮助属性保持不变。未指定 Source 时以最内层过程名补充。
+- 新增三层过程调用栈、源位置、调用点以及显式 Err.Raise 元数据保留测试。
+- 本轮最终代码/测试提交 `b2b7d089f9017a46c7960746523e96e2d59021e8` 的 GitHub Actions run `46439753703` 已完成 Check formatting、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### P4-08 CI 验收补充 — 结构化错误上下文
+- 最终代码/测试提交：`b2b7d089f9017a46c7960746523e96e2d59021e8`。
+- GitHub Actions run `46439753703`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 中间迭代发现并修复两类问题：classDefinition 的模块名来自 module.Name；调用栈测试改用明确的 `Procedure()` 调用语法，避免把无括号标识符表达式误判为过程调用。
+
+
+### 2026-11-30 — P4-09 VBA 错误目录与宿主错误适配
+- 新增 `internal/runtime/errors.go`：VBAErrorCatalog、ErrorDefinitionFor、MapError、ErrorSummary。
+- 新增 HostError 与 NewHostError，宿主可传递 Number、Description、Source、HelpFile、HelpContext 和 Cause；非零编号优先保留，零编号按 Cause 分类。
+- EvaluationContext.recordRuntimeError 统一使用 runtime.MapError，移除重复的局部错误分类逻辑。
+- 除零错误使用独立 ErrDivisionByZero Cause，不再借用溢出错误标记。
+- 新增常见错误分类、宿主元数据保留、errors.Is Cause 链和 Err 属性状态集成测试。
+- 中间提交曾遇到格式检查失败，已按 CI 日志修正。最终代码/测试提交 `5eed85a6931644eb112b14ea4ff5eb205a1cf543` 的 GitHub Actions run `46440887240` 已完成 Check formatting、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### P4-09 CI 验收补充 — VBA 错误目录与宿主适配
+- 最终代码/测试提交：`5eed85a6931644eb112b14ea4ff5eb205a1cf543`。
+- GitHub Actions run `46440887240`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-12-01 — P4-10 错误映射深化与宿主元数据优先级
+- 新增错误目录编号：424（Object required）、438（对象不支持目标属性/方法）、449（Argument not optional）、450（Wrong number of arguments or invalid property assignment）。
+- 新增对应 sentinel cause，MapError 使用 errors.Is 分类，不依赖错误字符串。
+- 修正 MapError 优先级：最外层 HostError 的非零 Number/显式 Description 优先于 Cause 中嵌套 RuntimeError；Number 为零时继承嵌套 RuntimeError 的错误编号和描述，并合并宿主 Source/HelpFile/HelpContext。
+- MapError 复制 RuntimeError.CallStack，避免映射结果与原始错误共享可变切片。
+- 新增 runtime/errors_test.go，覆盖目录、sentinel 分类、HostError 覆盖嵌套 RuntimeError、编号为零时继承、宿主元数据合并和调用栈防御性复制。
+- 本轮实现范围仅建立目录和分类原语；参数绑定、对象成员解析、属性过程及事件回调尚未逐一接入这些 sentinel，不能据此宣称全部运行时错误映射已完成。
+- 最终代码提交：`3d5027a37072da278c6aadc031daa7446e313364`；GitHub Actions run `46510472064`（Go 1.23）中 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-12-01 — P4-11 过程与类成员参数错误编号接线
+- 新增 VBA 错误 448（Named argument not found）及 sentinel cause，加入 VBAErrorCatalog 和 MapError。
+- 标准模块过程参数绑定已按语义分类：未知命名参数 448；缺少必需参数/不允许省略的参数 449；实参数量超出、重复形参、位置参数跟随命名参数 450。
+- Class Module 实例方法的参数绑定采用相同分类，避免两套调用路径返回不同错误编号。
+- 对象成员调用接线：非对象接收者映射 424；宿主对象不支持方法调用映射 438。
+- 新增标准过程参数绑定测试、类方法参数绑定测试及错误目录测试。
+- 为保持现有 API 兼容，新分类错误同时保留原有 ErrUnsupportedArgument / ErrUnsupportedMember 的 errors.Is 可识别性；调用方可按新旧两种语义判断。
+- 最终代码提交：`14c54ce97d1ffefe0f38ce74bde493d3b9bb7886`；GitHub Actions run `46512819704`（Go 1.23）中 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 尚未接入的范围：Property Get/Let/Set 参数签名、数组未分配/越界/维度错误、事件回调错误的完整 VBA 编号映射。
+
+
+### 2026-12-01 — P4-12 数组运行时错误分类首批
+- 交付：`internal/runtime/variant.go` 新增 `ErrArrayNotAllocated`、`ErrArraySubscriptOutOfRange`、`ErrArrayDimensionMismatch` 与 `ErrInvalidArrayPreserve`，将数组未分配、下标越界、维度数量不匹配及 ReDim Preserve 约束错误从普通字符串提升为可识别错误原因。
+- 错误映射：数组未分配/下标越界/维度不匹配统一映射到 VBA 运行时错误 9（Subscript out of range）；非法 ReDim Preserve 保留为应用定义错误 5，不错误地归类为下标错误。
+- 测试：新增 MapError 对三类数组访问错误的编号及 `errors.Is` 因果链测试；新增 ReDim Preserve 维度约束测试。
+- 代码提交：`d92a2945132dc4c21b614a74a80f100b1cc556fd`、`501b7062b63cdd4328cae83118517afdaa8eb304`、`0ab6828d790f278b30bdb4320e4ac6b94f2d739f`。
+- CI：run `46513398425` 正在执行；在完成前不记录为通过。
+- 未完成：数组类型错误、LBound/UBound 对未分配数组的具体语义、ReDim Preserve 更多非法情形及宿主 SAFEARRAY 映射仍需逐项验证。Property Get/Let/Set 签名与赋值错误也仍在 P4-12 后续范围内。
+
+
+### 2026-12-01 — P4-13 VBA 控制流与过程错误目录扩展
+
+- 交付：扩展 `internal/runtime/errors.go`，增加 Return without GoSub（3）、Out of memory（7）、Out of stack space（28）、Sub or Function not defined（35）、For loop not initialized（92）及 Property Let procedure not defined（451）的标准错误目录定义。
+- 错误分类：新增对应 sentinel cause，并接入 `MapError`，使解释器和宿主适配层可以通过 `errors.Is` 稳定映射这些错误，而不依赖错误文本。
+- 测试：新增 `internal/runtime/errors_control_flow_test.go`，覆盖错误编号、目录定义及描述一致性。
+- 提交：实现 `084e35245d83902b625838673f37c75f7edf812b`；测试 `a816f5dce3da3305c7fd627de3f5243c98b32c1d`。
+- 验证：已推送 GitHub；提交状态查询尚未返回 CI 检查项。当前不宣称 gofmt、`go test ./...` 或 `go vet ./...` 已通过。
+- 边界：本次建立错误目录和分类原语，尚未将所有错误接入具体 Interpreter 产生点；不得据此宣称相应 VBA 错误路径已经完整实现。
+- 下一步：将这些错误原因接入具体控制流/过程执行路径；继续完成 P4-12 数组、属性及事件错误编号映射，并增加真实解释器级回归测试。
+
+
+### 2026-12-01 — P4-13 Interpreter 错误边界映射增量
+- 新增 `internal/interpreter/runtime_errors.go`：提供 `MapExecutionError`，将过程调用深度耗尽映射为 VBA 28（Out of stack space），未知 Sub/Function 映射为 VBA 35（Sub or Function not defined）。
+- 映射通过 Runtime `HostError` 边界完成，未让 Runtime 依赖 Interpreter；既有 `RuntimeError` 的编号、描述和 Source 元数据继续保留。
+- 新增 `runtime_errors_test.go`：覆盖两类 Interpreter 错误、Cause 保留、既有 RuntimeError 元数据保留及 nil 输入。
+- 新增 `docs/ERROR_MAPPING.md`，说明映射边界与调用方责任。
+- 提交：实现 `6ebdd8d4a55382b964966493186a7df1a3d446d4`；测试 `991142c7579840e484be249fd08758a3549e1689`；设计说明 `e31c2a0a9907c3476ccecd78133acb3cc893be26`。
+- 验证：当前 GitHub commit status 与关联 workflow 查询未返回检查项；本轮未执行本地 gofmt、`go test ./...` 或 `go vet ./...`，因此验证状态为待确认。
+- 边界：该函数提供 VBA-facing error conversion API，但尚未自动替换所有 Interpreter 内部错误返回点；上层在更新 Err 状态、返回宿主或对外暴露执行错误时应调用该转换。
+- 下一步：将转换统一接入语句执行错误分派和 Err 状态更新路径，并继续映射数组、属性及事件执行中的具体错误原因。
+
+
+### 2026-12-01 — P4-13 错误映射接入 Execute 统一分派
+- [x] 在 `EvaluationContext.Execute` 的语句错误分派点调用 `MapExecutionError`，使错误处理器、Resume Next 与最终返回值使用一致的 VBA RuntimeError 编号。
+- [x] `recordRuntimeError` 改用同一映射入口，避免 Err.Number 与 Execute 返回错误分类不一致。
+- [x] 未定义过程实际映射为 VBA 35；过程调用深度达到上限实际映射为 VBA 28。
+- [x] 保留已有 RuntimeError 的 Source；若错误没有来源信息才使用 GoVBA 作为来源；标准错误描述由错误目录提供。
+- [x] 新增执行级测试：On Error Resume Next 后读取 Err.Number、未处理错误返回 RuntimeError、过程深度超限的 Err.Number。
+- 代码提交：执行分派 `50c25b660de1e8553e045b4385b18518293348ae`；Err 状态 `eb2eafc5446b2364caf97cc08ab8d4b91a1caa60`；集成测试 `a7417b07abe2ad05a581ba0d07f450b74da1f9ae`；格式修正 `a7463aca927c31a8a4472ba45db94a5edc450548`、`593e2555e1fc9490311e1b3c4c8094a2eb52c872`；来源与描述优先级修正 `56e98ff6a7f2bbe1c40b3512196448312744fa9e`。
+- CI 纠正记录：本轮早期提交触发的 Actions run 因两个测试文件未通过 gofmt 检查而失败，测试与 vet 步骤因此被跳过；不是测试通过。已修正格式并继续触发 CI，最终提交的检查结果待确认。
+- 边界：该接线覆盖 Execute 语句级错误分派与 Err 状态更新，不代表所有宿主回调、类属性调用和事件异步入口都已覆盖；这些入口仍需单独审查。
+
+
+### 2026-12-01 — P4-13 CI 编译问题修复
+- 检查 Actions 日志后确认：此前 P4-13 错误分类代码引用了五个未定义的 Runtime sentinel（Return without GoSub、Out of stack space、Sub or Function not defined、For loop not initialized、Property Let not defined），导致 go test ./... 编译失败；此前工作流也曾因测试文件 gofmt 不通过而提前终止。
+- 已在 internal/runtime/errors.go 补齐五个 sentinel 定义，保持与既有 classifyError 和错误目录编号一致。
+- 已修正 runtime_errors_test.go 的 gofmt 格式；前序 Actions 失败记录保留，不将其改记为成功。
+- 修复提交：65d29697dfd8b36ec15f3a4dcb188baed815d06a。
+- 验证：该修复提交对应 Actions run 46519385632 已触发，最终 gofmt、go test ./...、go vet ./... 结果待工作流结束后确认。
+
+
+### 2026-12-01 — P4-13 错误映射顺序修正
+- 首次集成测试显示，若先调用 WithExecutionContext 再映射，RuntimeError 包装会使 Interpreter sentinel 无法在该边界被正确分类，实际 Err.Number 仍为 5。
+- 已调整 Execute 的统一分派顺序：先对原始执行错误调用 MapExecutionError，再补充语句源位置和调用栈。这样既保留错误 Cause，也确保错误编号在 Err 状态更新前已稳定。
+- 修复提交：89d478734e78edba38ff2663882267cef23b53f7。
+- 回归用例继续覆盖未知过程 35、过程深度超限 28，以及 Resume Next 下读取 Err.Number。
+- Actions run 46519523438 已触发，结果待确认。
+
+
+### 2026-12-01 — P4-13 执行错误映射回归验证通过
+- 最终代码提交：30b6c3ded9a64d47a08a4f9f0fb9c68db42f86c8。
+- GitHub Actions run 46519736221（Go 1.23）已完成：Check formatting、go test ./...、go vet ./... 全部成功。
+- 测试验证了显式过程调用的未定义过程错误映射 35、调用深度上限错误映射 28，以及 On Error Resume Next 后通过 Err.Number 读取映射结果。
+- 语法边界：回归测试使用显式 CallExpression（过程名后带括号），避免把未声明标识符表达式与过程调用错误混为一类。
+- 先前失败的 Actions 记录仍保留在 GitHub；本条只记录修复后指定提交的实际通过结果。
+
+
+### 2026-12-01 — P4-13 执行错误映射回归验证通过
+- 最终代码提交：30b6c3ded9a64d47a08a4f9f0fb9c68db42f86c8。
+- GitHub Actions run 46519736221（Go 1.23）已完成：Check formatting、go test ./...、go vet ./... 全部成功。
+- 回归测试覆盖显式过程调用的未定义过程错误 35、过程调用深度超限错误 28，以及 On Error Resume Next 后通过 Err.Number 读取映射结果。
+- 测试使用显式 CallExpression（过程名后带括号），明确区分过程调用与未声明标识符表达式。
+- 更早的失败工作流仍保留在 GitHub；本条只记录修复后指定提交的真实通过结果。
+
+
+### 2026-12-01 — P4-14 Property Let 缺失错误接入（首批）
+
+- 交付：Class Module 的普通属性赋值与带索引属性赋值，在缺少 Property Let、但存在标量 Property Get 且同名成员不是字段时，返回 runtime.ErrPropertyLetNotDefined，由统一错误目录映射为 VBA 451。
+- 语义边界：仅对声明了非对象返回类型的 Property Get 映射 451；对象返回类型及未明确返回类型的 Getter 不直接套用此错误号，避免忽略 VBA 451 描述中的“Property Get 未返回对象”条件。
+- 保留行为：同名实际字段仍走字段赋值路径；完全不存在的成员不误报为 451，继续沿既有未知成员错误路径处理。
+- 测试：新增只读标量 Property Get 赋值返回 451、普通不存在成员不被误分类、On Error Resume Next 后 Err.Number 为 451 的执行级回归测试。
+- CI 纠正记录：首轮 CI 发现测试对未知成员原有分类的断言不准确，后续 CI 又发现测试文件缺少 errors 导入；均已按日志修正。最终提交 3cfd8c39d417bc9c7679a4f5bdfc41b00c857e82 对应 GitHub Actions run 46520593435（Go 1.23）已完成 Check formatting、go test ./...、go vet ./...，全部成功。
+- 边界：Property Set 缺失、对象返回 Getter 的赋值语义、Getter/Let/Set 参数签名和默认成员委派仍未完成；本次不宣称完整实现 VBA 属性赋值规则。
+
+
+### 2026-12-01 — P4-14 索引属性错误语义与参数数量分类
+
+- 统一普通属性与索引属性的只读标量 Getter 判定：缺少 Property Let 时，仅当存在明确的非对象返回 Property Get 且无同名字段，才映射 VBA 451；修复索引属性路径此前使用更宽泛判断的问题。
+- Class Module Property Let 直接参数绑定补齐超量实参分类：参数过多映射 VBA 450；必需参数缺失继续映射 VBA 449。
+- 新增执行级测试：索引只读属性赋值返回 451；索引 Property Let 缺少索引参数映射 449；超量索引/赋值参数映射 450。
+- 代码提交：e798dbc5ef5da187526324d7515f71f7030b38cf；测试提交：0bc290568ca33306621fb892bf84fac37baf2993。
+- CI：GitHub Actions run 46521096680（Go 1.23）已完成，Check formatting、go test ./...、go vet ./... 全部成功。
+- 边界：本轮完善的是已解析 Property Let 调用的实参数量错误；命名参数、ByRef 索引参数和 Property Set 对象语义仍需独立覆盖。
+
+
+### P4-14 验收补充 — 索引属性测试格式修正
+
+- 索引属性新增测试首个提交未通过 CI 的 gofmt 检查，测试与 vet 因此未执行；检查日志确认仅 `internal/interpreter/indexed_property_test.go` 格式未通过。
+- 已使用 Go 1.23 gofmt 规范化测试文件并重新提交：`dcb03ed4f5ae64cedea96a0fc4b7b5463d21cbe7`。
+- 最终验证：GitHub Actions run `46521481363`（commit `dcb03ed`）中 Check formatting、`go test ./...`、`go vet ./...` 全部成功。此前失败的 run 保留在 Actions 历史中，不视为通过。
+
+
+### 2026-12-01 — P4-14 Property Set 缺失访问器错误补齐
+
+- Class Module 对标量 Property Get 属性执行 `Set` 赋值时，如果不存在对应 Property Set，且同名成员不是实际字段，统一返回 `runtime.ErrPropertyLetNotDefined`，由错误目录映射为 VBA 451。
+- 普通属性与索引属性的 `Set` 赋值路径均接入该判定；字段赋值和已存在 Property Set 的调用路径保持不变。
+- 新增执行级回归测试：对只读标量 Property Get 使用 `Set item.Value = Nothing`，验证错误号为 451。
+- 修复记录：测试提交 `a238d217` 首次 CI 仅因测试文件多余空行未通过 gofmt；格式修正提交 `a6e72ee13172bb44de38fb380d0db6c589b919d9` 对应 run `46521995808`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 边界：当前错误映射覆盖明确的标量 Property Get；对象返回型 Getter 的对象赋值、Property Set 返回值及默认成员赋值委派仍需继续按 VBA 语义实现。
+
+
+### 2026-12-01 — P4-14 Optional 索引属性赋值参数绑定
+
+- 新增 `invokePropertySetter`，统一处理 Property Let / Property Set 的参数绑定：始终保留最后一个实参作为属性值，前置参数作为索引参数绑定。
+- 支持省略前置 Optional 索引参数并求值其 Default 表达式；无默认值的 Optional Variant 参数传递 Missing；缺少必需索引参数映射 449，索引实参数量过多映射 450。
+- 普通属性与索引属性的 Let/Set 赋值入口均接入专用绑定逻辑，避免将属性值错误绑定到第一个 Optional 索引参数。
+- 新增执行级测试：`item.Item = 5` 使用默认索引值；`item.Item(3) = 5` 使用显式索引值，两种方式均验证属性内部结果。
+- 实现提交 `e826946e`，标量 Set 接线提交 `972809f6`，测试及格式修正提交 `4f29f467`。CI run `46522787496`（Go 1.23）中 gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- CI 复盘：测试提交首轮仅因新增测试文件空行未通过 gofmt；格式修正后完整测试通过。实现提交 `e826946e` 对应 run `46522674122` 已独立通过全部检查；中间 run 的失败均为格式检查未通过，不代表最终状态。
+- 边界：默认值表达式目前在调用上下文求值；Property Let/Set 的命名索引参数、索引参数 ByRef 写回、ParamArray 以及对象返回 Getter 的完整赋值语义仍待实现。
+
+
+### P4-14 补充 — Optional Property Set 索引参数回归
+
+- 新增 Property Set 执行级测试，覆盖 `Set item.Item = child` 使用 Optional 索引默认值，以及 `Set item.Item(8) = child` 使用显式索引值；同时验证对象值始终绑定到最后一个 Property Set 参数。
+- 首次测试提交因 gofmt 检查未通过（仅测试文件格式问题），格式修正提交 `7aa5ae4b1c11c818d7fb3457ee0138c51ad9515b` 对应 GitHub Actions run `46523112255`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+### P4-14 — Property Set 索引参数绑定路径统一（2026-12-01）
+
+- 修正 `SetMemberWithArguments`：索引型 `Property Set` 与普通/索引 `Property Let`、普通 `Property Set` 一样统一经过 `invokePropertySetter`。
+- 保证最后一个形参始终绑定对象赋值值，前置 Optional 索引参数按默认表达式或 Missing 规则绑定；缺失必需索引参数与超量参数继续映射 VBA 449/450。
+- 该改动消除索引 Property Set 入口绕过专用绑定器的实现分叉；后续 AST 绑定器已进一步覆盖类实例的命名索引参数与 ByRef 写回。
+- 验收：后续综合 CI run `46527118464` 全部通过。
+ 
+### P4-15 — 索引 Property Let/Set 命名参数与 ByRef 写回（2026-12-01）
+
+- 新增 AST 驱动的类属性赋值绑定入口，保留索引实参的参数名。
+- 索引 Property Let/Set 支持命名索引参数、位置/命名参数顺序约束、重复/未知参数检查及 Optional 默认值/Missing。
+- ByRef 索引实参通过 `resolveLValue` 获取调用方存储单元，属性过程修改参数后写回原变量。
+- Property Let 命名参数和 ByRef 写回回归测试通过；Property Set 共用同一绑定器，但仍需补充专门回归测试。
+- 边界：默认成员赋值路径、ByRef 最终 Value 参数、宿主对象命名索引参数及 ParamArray 仍待扩展。
+- 验收：GitHub Actions run `46527118464`（commit `595eedf`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+
+
+### 2026-12-01 — P4-15 Property Set 命名索引参数与 ByRef 写回
+
+- 新增 Property Set 专项执行级回归：以命名参数重排 `column:=4, row:=rowIndex` 调用索引属性，验证 ByRef 索引参数修改后写回调用方变量。
+- 同一测试验证 Optional 索引参数默认值绑定、对象赋值值落在最后一个 Value 形参，以及对象引用身份未被值化或替换。
+- Property Let 与 Property Set 现在均有独立的命名参数/ByRef 索引绑定回归；二者共用 AST 参数绑定器。
+- 本次提交的 CI 结果待 Actions 完成后补记；默认成员赋值委派、ByRef 最终 Value 参数及宿主对象命名索引参数仍列为后续工作。
+
+
+### 2026-12-01 — P4-15 Property Set 与默认成员赋值参数保真
+
+- 补齐索引 Property Set 专项测试：命名参数可乱序绑定，Optional 索引参数使用默认值，ByRef 索引参数修改后写回调用方，最后一个参数仍绑定对象 Value；并验证对象引用身份保持。
+- 修复默认成员索引赋值路径：`box(column:=4, row:=rowIndex) = 9` 不再先将 AST 参数压平成 Variant，而是直接复用 `assignPropertyWithArguments`，因此命名参数与 ByRef 左值信息不会丢失。
+- 新增默认成员执行级回归，覆盖 `VB_UserMemId = 0`、命名索引参数、ByRef 写回和属性结果。
+- GitHub Actions run `46538339615`（commit `0df4cca`）：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 边界：本次仅打通类实例默认成员的索引赋值参数委派；默认成员调用端的命名参数/ByRef 语义、对象返回 Getter 自动委派、宿主对象默认成员协议仍需继续实现。
+
+
+### 2026-12-01 — P4-16 默认成员对象返回委派（增量）
+
+- 目标：补齐 VB_UserMemId = 0 默认成员链中的对象返回 Property Get 场景。
+- 修改：internal/interpreter/class_runtime.go 新增 invokePropertyGetDefault。当成员调用目标是无索引参数的 Property Get，且该 Property Get 返回 GoVBA 类实例时，解释器先执行 getter，再将原始调用参数委派给返回实例的默认成员。
+- 集成：internal/interpreter/context.go 的类成员调用分派优先尝试该委派；普通方法调用、有索引参数的 Property Get、非类对象返回值仍走原有路径。
+- 回归：internal/interpreter/class_advanced_runtime_test.go 新增 TestObjectValuedPropertyGetDelegatesIndexedCallToReturnedDefaultMember，覆盖 parent.Child(7) → Property Get Child → 返回对象默认 Item(7) 的完整链路。
+- 提交：实现 b14be695d29c45b0ce1ae94e3c1567104da9f90c；调用分派 6ec67a6764a85a77852cea3f3ed8372964732ed9；回归测试 e896d2f3c8bd495334bdb6344f1c5b746c6a0411。
+- 验证：GitHub commit status 当前未返回检查项；尚未确认本轮 gofmt、go test ./...、go vet ./... 结果，因此本项保持待 CI 验证，不标记为已验收。
+- 限制：当前委派只覆盖返回 GoVBA classInstance 的零参数 Property Get；宿主对象默认成员元数据协议、Property Get 返回宿主对象后的默认成员委派、隐式默认成员值转换和更复杂的默认成员重载仍未实现。
+- 下一步：取得 CI 结果并修复问题；随后将默认成员能力抽象为 Runtime/Host Adapter 可选协议，再补齐对象返回宿主对象与隐式默认成员转换测试。
+
+
+### 2026-12-01 — P4-16 对象返回 Property Get 的索引赋值委派
+
+- 修改：classInstance 新增 assignThroughPropertyGetDefault。当成员没有与当前赋值类型匹配的 Property Let/Set、存在零参数 Property Get 且其结果为 GoVBA 类实例时，将原始 AST 索引参数和值委派给返回实例的默认成员。
+- 集成：类成员索引赋值分派先尝试该委派；如果属性自身存在对应 Let/Set，或 Getter 不是零参数/未返回 GoVBA 类实例，则保持原有路径。
+- 参数保真：直接转交 []*ast.Argument，保留命名参数、Optional/Missing 和 ByRef 左值绑定信息，不提前压平为 Variant 切片。
+- 回归：新增 TestObjectValuedPropertyGetDelegatesIndexedLetAssignment 与 TestObjectValuedPropertyGetDelegatesIndexedSetAssignment，分别覆盖 parent.Child(2) = 99 的默认 Property Let 委派，以及 Set parent.Child(3) = childObject 的默认 Property Set 委派，并验证读取值/对象身份。
+- 提交：实现 ca264d76cc2bd431197c597fea98ce2d549dbb95；调用分派 9e5a48b64ed9c7cdb113faea2c6be6560547f472；测试 86003595b13c4cec8277ed1015327f367f6df611；Property Set 回归 c115fcdbdd3f92e5ff37efd180e98e5c2523567c。
+- 验证：当前尚未取得本轮 GitHub Actions 完整结果；gofmt、go test ./...、go vet ./... 均保持待验证，不标记为通过。
+- 限制：当前仅委派到 GoVBA classInstance 的默认成员；宿主对象索引 Let/Set 委派、跨多层对象返回链、Property Set 专项赋值回归及 VBA 差分验证仍待实现。
+
+
+### 2026-12-01 — P5-02 对象引用身份与 Nothing 执行级回归
+
+- 现有运行时能力复核：`internal/runtime/object_identity.go` 已实现 `ObjectIs`；`BinaryIs` 已接入 `EvalBinary`，解释器 `expression.go` 已将 VBA `Is` 映射到该运算符；`ObjectValue` 将 nil/typed-nil 指针规范化为 Nothing。
+- 本轮补充解释器级回归 `TestClassObjectReferenceIdentityAndNothing`：使用真实 GoVBA Class Module 实例验证 `Set alias = first` 后 `first Is alias` 为 True；两个独立实例比较为 False；未赋值对象引用与 Nothing 比较为 True；`Set alias = Nothing` 后别名解除但原引用仍有效。
+- 该测试补上了运行时单元测试与 VBA 表达式执行/对象赋值链之间的验证缺口；没有重复实现已经存在的 ObjectIs。
+- 测试提交：`b569619100206dba4e3827094f87e2374f750506`。
+- CI：GitHub Actions push run `46540929232` 已创建，首次查询时状态为 `in_progress`；需待完成后确认 gofmt、`go test ./...`、`go vet ./...`。
+- 当前边界：对象身份仍要求宿主对象由指针承载；尚未覆盖默认成员转换下的 Is 操作数解析、As New 延迟实例化及跨宿主引用所有权。`Is` 与普通 `=` 的类型规则还需扩展差分测试。
+
+
+### P5-02 验收记录补充 — 格式检查修复过程（2026-12-01）
+
+- 首次解释器级身份回归提交触发 Actions run `46540929232`，检查在 gofmt 阶段失败；原因是此前对象返回 Property Get 测试/委派 helper 及本轮新增测试存在格式差异，测试和 vet 未执行。
+- 根据 Actions 输出修正 `class_advanced_runtime_test.go`、`class_runtime.go`、`class_typed_field_test.go` 的空行、注释缩进与结构体字段对齐；格式修正提交：`60c740c5`、`c6f60ad1`、`91be3747`、`dc39569c`、`a28859e3`、`5ad5253f`。
+- 多轮检查仍发现 `class_runtime.go` 注释后两行前置空格，已在 `5ad5253f` 最终修正；其对应 Actions run `46541241065` 在记录时仍为 queued，故尚未宣称 gofmt、go test 或 go vet 通过。
+- 处理原则：格式检查失败时不把后续测试标记为失败或通过；必须以最终修正提交的完整 CI 结果作为验收依据。
+
+
+### P5-02 对象身份集成回归 — CI 问题修复记录（2026-12-01）
+
+- GitHub Actions run `46541241065` 的 gofmt 已通过，但 `go test ./...` 揭示两项既有对象返回默认成员测试夹具问题：对象 Property Get 返回值使用 Let 而非 Set；另一个返回对象的类没有为 Item 属性声明 `VB_UserMemId = 0`，导致委派条件不成立。
+- 已修正对象返回 Property Get 测试为 `Set Child = New ChildItem`，并为索引 Let 回归中的 Item Property Get 补充默认成员属性元数据；相关提交 `0d209fa7`、`e156e616`，结构体格式修正 `995e7258`。
+- 最终修正提交 `995e7258f4c293844bf617d33a4a717d812f4b75` 对应 Actions run `46541621363` 在本记录时仍未完成；格式与全量测试结果待该 run 确认，未标记验收通过。
+
+- 最终验收：GitHub Actions run `46541621363`（commit `995e7258f4c293844bf617d33a4a717d812f4b75`，Go 1.23）已成功；Check formatting、`go test ./...`、`go vet ./...` 全部通过。此前失败 run 均已定位为格式或测试夹具问题，不作为最终验收结果。
+
+
+### P5-02 — As New 惰性实例化（2026-12-01）
+
+- [x] AST VariableDeclarator.IsAsNew 保留 As New 声明标记；Parser 识别 Dim x As New ClassName，数组形式产生诊断。
+- [x] Environment 变量单元支持惰性读取：变量当前为 Nothing 时首次读取创建类实例，后续读取复用实例。
+- [x] Set x = Nothing 不立即构造；下一次读取才创建新实例，旧别名继续指向旧对象。
+- [x] 过程局部变量、模块变量和 Class Module 字段复用同一惰性存储机制；WithEvents + As New 明确拒绝，避免两个字段绑定策略冲突。
+- [x] 回归覆盖 Parser、重复读取身份、Set Nothing 后重建、旧别名保留、Let 拒绝及类字段 Property Get。
+- **验收：** commit e25b2bcac511919d51ec9295c14a6c4ea7212d6c 对应 Actions run 46546261207（Go 1.23），gofmt、go test ./...、go vet ./... 全部通过。
+- **边界：** 当前 As New 只对已注册 GoVBA Class Module 生效；未知类在首次读取时返回错误。尚未实现 VBA 外部 COM/Type Library 类的 As New、宿主对象激活器、类类型赋值兼容检查及构造失败后的高级错误恢复。
+
+
+### P5-06 — Class_Terminate 异常签名下的释放一致性（2026-12-01）
+
+- 问题：显式调用 ReleaseObject 时，如果 Class_Terminate 错误声明了参数，旧逻辑会返回签名错误但保留实例为存活状态；再次释放会重复返回错误，且对象仍可访问。
+- 修复：新增统一 finishDispose 清理步骤；Class_Terminate 签名不合法时也会完成事件解绑、监听器清理、实例 Static 状态释放和 disposed 标记，然后返回 ErrUnsupportedArgument。
+- 回归：新增 TestClassTerminateInvalidSignatureStillDisposesInstance，验证首次释放报告签名错误、第二次释放幂等成功、实例已标记释放且成员访问返回 ErrObjectDisposed。
+- 代码提交：a867d22b4099c87421a71f5aa78c85dbb234585d；测试提交：d557b609beef05c3468492005afe35c5810adc2d；gofmt 修正提交：75d07a3b5e9a31c3b3b8998759a1b537c9664fe7。
+- CI：早期测试提交和第一次格式修正提交因测试文件 gofmt 差异失败；最终格式修正后的提交 75d07a3b5e9a31c3b3b8998759a1b537c9664fe7 对应 run 46546945362，提交时正在执行，结果待最终确认。
+
+
+### P5-03 — Implements 接口视图与成员分派（2026-12-01）
+
+- [x] 对声明为接口类型的对象变量，在 Set 赋值验证后建立携带静态接口名的轻量视图；具体 Class Module 实例仍是唯一底层对象。
+- [x] 接口视图按接口契约将公开成员映射到实现类的 `_IInterface_Member` 成员；覆盖方法、Property Get/Let/Set 与索引属性赋值协议。
+- [x] 接口视图保留底层对象类型身份，并通过 Runtime ObjectIdentityProvider 让 `Is` 比较仍以具体对象为准。
+- [x] 多接口同名成员由接口变量的静态类型选择契约，不根据具体类上的成员名猜测。
+- [x] 补齐解释器执行级接口视图测试：方法调用、多个接口同名成员隔离、Property Get/Let、接口视图与具体对象的 Is 身份一致性。
+- [x] 接口方法调用保留原始 AST 参数，按接口契约参数名映射实现成员参数名；支持命名参数、Optional/Missing、ParamArray 与 ByRef 左值绑定的既有过程绑定路径。
+- [x] 索引 Property Let/Set 走 AST 保真路径，保留命名索引参数与调用方 ByRef 单元；具体类型变量接收接口视图时解包回原始 Class Module 实例。
+- **验收：** commit 218515260ef6c3eb6481ed82e56504bd05b61a27 对应 GitHub Actions run 46552197076（Go 1.23），Check formatting、go test ./...、go vet ./... 全部通过。
+- [x] 接口默认成员通过接口变量直接调用（如 `item(3)`），按接口契约中的 `VB_UserMemId = 0` 成员映射到实现类的私有成员。
+- [x] 接口默认索引属性赋值（如 `item(3) = value`）按接口契约分派到对应 Property Let/Set，并保留原始 AST 参数。
+- **验收：** commit c9ade051da5f91a9cf47cd82f3d6913c7e392a3b 对应 GitHub Actions run 46552901312（Go 1.23），Check formatting、go test ./...、go vet ./... 全部通过。
+- **边界：** 接口变量作为 ByRef 参数的静态视图传递规则、事件接口及宿主 COM/Type Library 接口视图仍待实现。
+
+
+### 2026-12-01 — P5-03 接口引用的 ByVal 与返回值视图保持
+
+- [x] ByVal 形参声明为 Implements 接口时，调用绑定阶段先验证对象实现关系，再将具体类引用包装为对应静态接口视图；过程体内成员访问因此按接口契约分派，而不是意外退化为具体类的公开成员查找。
+- [x] Function / Property Get 返回类型声明为接口时，读取过程结果后按返回类型恢复接口视图；Nothing 与非接口对象返回路径保持原有语义。
+- [x] 新增执行级回归：将具体类实例传入接口 ByVal 参数，过程体经接口视图调用显式接口实现，验证分派不丢失。
+- [ ] ByRef 接口形参的兼容规则仍需单独设计：必须同时保持引用单元写回、接口静态视图和声明类型约束，不能简单替换共享变量单元中的值。
+- **验收结果：** Go 1.23 CI run 46553786891（提交 `b01b6ff`）的 gofmt 检查、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### P4 / P6 — Host Object For Each Enumeration Protocol（2026-12-01）
+
+- [x] 新增 runtime.Enumerator 拉取式枚举接口：Next() 返回当前 Variant、是否仍有元素及错误；结束后实现应稳定返回序列结束。
+- [x] 新增 runtime.ForEachProvider 宿主对象协议：宿主对象通过 VBAForEach() 提供枚举器，语言核心不依赖 COM、IEnumVARIANT 或 Office 类型库。
+- [x] 扩展解释器 For Each：保留原有 Variant 数组路径；对象值通过协议迭代；非数组/非对象、未实现协议、nil 枚举器和枚举过程错误均有明确错误路径。
+- [x] 统一处理循环变量赋值：对象元素使用 Set 语义，标量元素使用 Let 语义；数组与宿主对象共享 Exit For 处理。
+- [x] 新增宿主对象枚举、Exit For 提前退出及枚举器错误传播回归测试。
+- **提交：** 协议 2645e819486f5bf1333fd9252f5b939454f935ec；解释器 886efdc2bdcd907288268314ed24bd80e6b6f200；Exit For 修正 edb8454fdedb123a814afa1d2c3021a5095af5b1；测试 d1f82b842f15278d80f1a32cfbb5458fe0afb74c。
+- **验收状态：** 等待 GitHub Actions 对本轮最终提交执行格式检查、go test ./... 和 go vet ./...；未将尚未返回的检查标记为通过。
+- **边界：** 这是宿主对象可实现的通用枚举协议，不等于已实现 VBA Collection、_NewEnum COM 自动化或 Office 集合语义。后续仍需实现语言内建 Collection，以及将真实宿主对象枚举桥接到此协议。
+
+
+### P6 — Built-in VBA Collection（2026-12-01）
+
+- [x] 新增 `runtime.Collection`：一基索引、字符串 Key 查找、Count、Add、Item、Remove，以及 Before/After 插入。
+- [x] Key 重复检测、索引越界和 Before/After 冲突提供明确错误；集合内部采用快照式枚举，迭代期间修改集合不会破坏当前枚举。
+- [x] Collection 实现 `MemberReader`、`MemberInvoker`、索引 Property Let/Set 写入协议及 `ForEachProvider`，可复用解释器现有宿主成员分发机制。
+- [x] `New Collection` 已注册为解释器内建类名，无需用户自行注册 Class Module。
+- [x] 新增 runtime 层集合语义测试及 interpreter 层 VBA 表达式/For Each 集成测试。
+- **提交：** runtime 实现 6474ab5dfc91c4313444716071a72456388c0c15；内建构造器 643eba10f4bdc62bbe726ffd273155cffd137ed0；runtime 测试 b74e1cf0f0208670a5a782fe014db0e44b711ec1；解释器测试 ede6622de0176403e81ece6dfcf94424010836fd。
+- **验收状态：** 等待最新 GitHub Actions；本轮提交后尚未宣称测试通过。
+- **兼容性边界：** 当前覆盖 Collection 核心成员和枚举；命名参数、完整默认成员语法、COM `_NewEnum`/`IEnumVARIANT` 行为及区域性字符串比较仍需后续补齐。
+
+- **补充修正：** Collection 的 Before/After 锚点查找现在会传播 Key/索引错误，避免无效锚点被误当作首部插入；新增无效锚点不修改集合的回归测试。相关提交：635091d448e54a247855d2fac14de7fe172264e3、d1e9bac0701beedd41740685574e3b5f68c14d78。
+- **CI 记录：** `d1877643d77e77a2d5f2921eada2390842934e96` 的格式检查、`go test ./...`、`go vet ./...` 均通过；包含锚点错误传播及新增回归测试的最新提交仍待 CI 最终确认。
+
+
+## Collection 默认成员兼容
+
+- [x] 为宿主对象增加通用默认成员调用协议，支持将 VBA 的 `value(index)` 分派给运行时对象。
+- [x] 为默认成员提供独立的 Let / Set 写入协议，避免将索引赋值误当作数组赋值。
+- [x] 内置 `Collection` 将 `Item` 暴露为默认成员，支持 `items(1)`、`items("key")` 和 `items(1) = value`。
+- [ ] 后续补齐 Collection 的命名参数、缺省参数位置语义及对象引用赋值边界，并扩展更多标准库对象。
+
+
+### 2026-12-01 — P6 标准对象工厂与 Scripting.Dictionary
+
+- 交付：为解释器增加 `RegisterObjectFactory`，统一注册内置对象和宿主适配对象构造器；内置注册 `Collection`、`Dictionary` 与 `Scripting.Dictionary`。
+- 运行时：新增 `internal/runtime/dictionary.go`，实现有序键值存储、`Count`、`Add`、`Exists`、`Item`、`Remove`、`RemoveAll`、`Keys`、`Items`、默认成员读取/写入、`CompareMode` 与 For Each 键枚举。
+- 兼容边界：当前 CompareMode 支持 BinaryCompare(0) 与 TextCompare(1)；DatabaseCompare(2) 暂不支持。键值规范化目前以字符串转换为基础，复杂 Variant 键类型的等价规则仍待完善；未实现 COM 的 ProgID/CreateObject 激活。
+- 测试：新增运行时字典行为、文本比较、重复键、快照枚举，以及解释器对象工厂注册和 VBA 调用语法测试。
+- 验证：GitHub Actions run `46561556549`（提交 `b0615afe`）已通过 gofmt、`go test ./...`、`go vet ./...`。此前格式检查失败均已修正，最终提交状态通过完整检查。
+
+### P6 — VBA 内建函数注册与核心类型判断函数（2026-12-01）
+
+- 新增 `EvaluationContext.RegisterBuiltinFunction`：按 VBA 标识符规则进行大小写不敏感注册；回调接收已求值的 Variant 参数，供运行时扩展和 Office Host Adapter 注入函数能力。
+- 调用优先级：当前可见的 VBA 用户过程优先于注册函数；注册函数作为未解析过程的后备入口，不改变现有模块过程和类成员调用分派。
+- 首批内建函数：`IsArray`、`IsObject`、`IsEmpty`、`IsNull`、`IsError`、`IsNumeric`、`TypeName`、`VarType`，以及 `CBool`、`CByte`、`CInt`、`CLng`、`CLngLng`、`CLngPtr`、`CSng`、`CDbl`、`CCur`、`CDec`、`CStr`、`CDate`。
+- 与已有数组内建实现协作：`Array`、`LBound`、`UBound` 继续由数组运行时处理，未复制实现。
+- 类型信息：`TypeName` 支持基础 Variant 子类型、数组、Nothing、GoVBA Class Module 和实现 `runtime.ObjectTypeProvider` 的宿主对象；`VarType` 返回对应 VbVarType 数值，并为 Variant 数组设置 vbArray 标志。
+- 边界：本轮注册回调接收已求值 Variant，暂不保留命名参数/ByRef 左值；转换函数复用 runtime.Convert 的显式转换规则；`IsNumeric` 的字符串判断按 Go 浮点解析规则实现，区域性小数/千位分隔符尚未纳入；TypeName 对未提供 VBA 类型元数据的宿主对象返回 Object。
+- 回归：覆盖核心类型判断、TypeName/VarType 数值、数组标志、大小写不敏感的宿主函数注册与重复注册拒绝。
+- 核心判断函数验收：GitHub Actions run `46563571323`（commit `c831ca6c`）gofmt、`go test ./...`、`go vet ./...` 全部通过。\n- 转换函数扩展验收：GitHub Actions run `46563835642`（commit `1232c22b`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+### P6 — 字符串与数学标准函数扩展（2026-12-01）
+
+- 字符串函数：`Len`、`Left`、`Right`、`Mid`、`LCase`、`UCase`、`Trim`、`LTrim`、`RTrim`、`InStr`、`Replace`、`Split`、`Join`、`StrReverse`。
+- 数学函数：`Abs`、`Sgn`、`Int`、`Fix`、`Round`、`Sqr`、`Log`、`Exp`。
+- 参数与边界：覆盖 InStr 的两种参数形式（`InStr(string1, string2)` 与 `InStr(start, string1, string2[, compare])`）；Replace 支持 start/count/compare；Split 支持 delimiter/limit/compare 参数形态；Round 使用 ties-to-even 舍入。
+- 字符串索引当前以 Go Unicode code point 处理，尚未完全对齐 VBA BSTR 的 UTF-16 code-unit 索引；Split 的 TextCompare 目前仍需进一步补齐大小写不敏感分隔符语义。数学函数当前统一以 Double 计算，返回类型和区域性数值规则仍需继续校准。
+- 回归覆盖中文字符串长度、切片、大小写、Trim、InStr、Replace、Split/Join、反转、数学边界与银行家舍入。
+- 验收：GitHub Actions run `46564678193`（commit `a1ebbb20`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### P6 — 日期与时间标准函数扩展（2026-12-01）
+
+- 新增日期/时间函数：`Now`、`Date`、`Time`、`Year`、`Month`、`Day`、`Hour`、`Minute`、`Second`、`Weekday`、`MonthName`、`WeekdayName`、`DateSerial`、`TimeSerial`、`DateValue`、`TimeValue`。
+- `DateSerial` 支持 0–29 映射到 2000–2029、30–99 映射到 1930–1999，并通过日历归一化处理月份/日期溢出；`TimeSerial` 支持时、分、秒分量归一化。
+- `Weekday` / `WeekdayName` 支持 firstdayofweek 0–7；0（vbUseSystem）目前回退到 Sunday，因为 Host Adapter 尚未提供系统区域设置。
+- 日期值目前使用 Go `time.Time` 和宿主进程本地时区；月份/星期名称当前固定为英文。尚未实现 VBA 区域性日期解析、宿主系统首周日配置、DateAdd/DateDiff/DatePart 和完整 OLE Automation Date 边界语义。
+- 回归覆盖闰年、两位数年份映射、DateSerial 月份归一化、TimeSerial 归一化、日期/时间提取、Weekday 首日参数、名称函数及参数边界。
+- **验收：** 最终代码与测试提交 `606b272ecea6840bcef930dc4d750a8d1b4ed5a4` 对应 GitHub Actions run `46565594487`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前数个中间提交先后暴露内建函数映射表 gofmt 对齐问题，以及参数校验测试使用不兼容表达式语法的问题；均已修正，最终提交通过完整检查。
+
+
+### P6 — 文件系统元数据与目录标准函数（2026-12-01）
+
+- 新增 `FileSystem` capability 接口，由宿主注入 `Stat` 与 `CurrentDir` 实现；能力按 `EvaluationContext` 隔离，可通过 `SetFileSystem(nil)` 撤销。
+- 新增 `FileLen`、`FileDateTime`、`GetAttr`、`CurDir` 四个 VBA 内建函数。
+- `FileLen` 返回 VBA Long，拒绝目录路径及超出 Long 正数范围的文件大小；`FileDateTime` 返回 Date；`GetAttr` 返回属性位并补充 `vbDirectory`；`CurDir` 支持无参数或空 drive 参数。
+- 未配置文件系统时明确报错；解释器不会默认调用 Go `os` 包，也不会隐式授予宏进程文件系统权限。
+- 新增 fake provider 回归，覆盖文件长度、时间、属性、目录属性、当前目录、缺失能力、目录误用、Long 溢出和底层错误传播。
+- **边界：** 当前是只读元数据能力，不包含 `Dir` 的有状态枚举、文件创建/复制/删除/重命名、目录创建/删除、路径规范化及平台盘符语义；这些操作应在后续 capability 接口扩展中逐项加入。
+- **验收状态：** 实现提交 `47ee4250`、上下文接入 `6fedeb36`、测试提交 `a3553e70`；等待 GitHub Actions 对完整提交状态执行 gofmt、`go test ./...`、`go vet ./...`。
+
+
+### 2026-12-01 — P6-08 Dir 有状态目录枚举首版
+
+- 新增可选接口 `FileSystemDirectory.ReadDir` 与 `VBAFileEntry`；原有仅实现 `Stat` / `CurrentDir` 的文件系统 Provider 无需修改。
+- 新增内建函数 `Dir`：支持通配符匹配、无参数继续枚举、空路径返回空字符串、隐藏/系统/卷标/目录属性筛选；目录枚举状态保存在 EvaluationContext 内。
+- 文件系统能力被替换或撤销时清空 Dir 游标，避免继续读取旧 Provider 的枚举结果。
+- 新增测试覆盖连续枚举、大小写不敏感匹配、隐藏文件与目录筛选、空路径、缺失目录枚举能力。
+- **兼容边界：** 当前通配符按 Go `path.Match` 规则处理，文件名比较使用 Unicode 小写转换；VBA/Windows 文件系统的完整通配符、短文件名、盘符、网络路径、卷标和平台属性行为仍待参考环境差分验证。Provider 负责返回目录项，不允许解释器绕过能力接口直接访问宿主文件系统。
+- **验收：** 最终代码提交 `7152edfd9385fe487fd66b95544b006f21d45733` 对应 GitHub Actions run `46569319938`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。此前 CI 暴露测试文件中的 Go 字符串转义问题，已修正后重新通过完整检查。
+
+
+### 2026-12-01 — P6-09 VBA Date 算术时区中立修正
+
+- 将 `DateAdd` 与 `DateDiff` 输入日期规范化为 UTC 承载的 civil date/time 字段，再执行日历和时分秒运算；VBA Date 不再因 Go `time.Location` 的 DST gap/fold 而被解释为绝对时间点。
+- `DateDiff` 的小时、分钟、秒边界使用 UTC civil boundary；`DateDiff("ww")` 使用基于日期序号的 floor division，避免 Go 对负 Unix 时间戳向零截断导致 1899 年附近周边界差异。
+- 新增回归：America/New_York 2024-03-10 春季 DST 跳变中 01:30 + 1 civil hour = 02:30，01:30 到 03:30 为 2 civil hours；小数 interval 的 ties-to-even 舍入；1899-12-30/31 周边界。
+- **实现边界：** 这是 VBA Gregorian/OLE civil date 算术的时区隔离，不等于完整的 Calendar/NLS 区域性实现。`vbUseSystem` 仍按现有约定回退 Sunday / FirstJan1，尚未接入宿主区域设置 Provider。
+- **验收：** 最终代码与测试提交 `fe9c19d3322c95385d2276e1992e4fa2fded1989` 对应 GitHub Actions run `46569757567`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。中间测试提交发现负日期结果断言只比较 day-of-month 的测试缺陷，已改为比较完整年月日后通过。
+
+
+### 2026-12-01 — P6-10 Host-backed 文件流运行时基础
+
+- 新增 `builtin_file_io.go`：定义 `VBAFileMode`（Input/Output/Append/Binary/Random）、`VBAFileAccess`、`VBAFileStream` 与可选 `FileSystemIO` Provider 能力。
+- EvaluationContext 新增独立文件号表及操作 API：`FreeFileNumber`、`OpenFileNumber`、`CloseFileNumber`、`CloseAllFiles`、`ReadFileNumber`、`WriteFileNumber`、`ReadLineFileNumber`、`EOF`、`LOF`、`Loc`、`SeekFileNumber`。
+- `SetFileSystem` 替换/撤销 Provider 时先尽力关闭现有流，避免旧 Provider 资源悬挂。旧 FileSystem 实现无需增加方法；只有启用文件 I/O 的 Provider 才实现可选 `FileSystemIO`。
+- 测试覆盖文件号 1–255 / 256–511、Input/Output/Append、CR/LF/CRLF 行读取、EOF、LOF、Loc、Seek、关闭和文件号复用、读写权限、缺少 IO capability 等。
+- **兼容边界：** 这是 Host Adapter 可接入的文件流运行时基础，不是完整 VBA 文件语句实现。当前尚未把 `Open ... For ... As #`、`Print #`、`Input #`、`Get/Put` 等语法接入 Parser/AST/Executor；本轮另增加 UTF-8 文本记录写入原语 `WriteLineFileNumber`，可按需追加 CRLF，但不等同于 VBA `Print #` 语句。Random 记录长度、Lock、编码转换、Office 错误号映射亦未完成。
+- **验收：** 文件流代码与测试提交 `d10ba24510b8c0441e8a98fe8392685f7623faa3` 对应 GitHub Actions run `46570515636`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。实现与测试中间提交曾因格式检查失败，已整理并由上述最终提交验收通过。
+
+
+### 2026-12-01 — P6-08 文件句柄查询函数首版
+
+- 已注册 `FreeFile`、`EOF`、`LOF`、`Loc` 和 `Seek` 五个内置函数，连接上一轮的 EvaluationContext 文件流管理 API。
+- 对参数数量、文件号范围、文件句柄打开状态和 Long 返回范围执行检查。
+- 增加独立内置函数测试。
+- 验收：最终代码提交 `c5180d28d952e07f785709f3f38d69ddf027df58` 对应 GitHub Actions run `46576502306`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 下一步：实现文件语句 AST/parser/executor，优先覆盖 `Open ... For ... As #`、`Close`、`Print #` 和 `Line Input #`，并补充 VBA 错误编号映射。
+
+
+### 2026-12-01 — P6-10 文本记录写入原语
+
+- 新增 `WriteLineFileNumber(number, text, terminate)`，按 UTF-8 字节写入文本；`terminate=true` 时追加 CRLF，`false` 时不添加行终止符。
+- 该 API 复用现有文件号、权限和流写入检查，支持 Output 与 Append 模式。
+- 增加测试覆盖连续写入、显式 CRLF 和 Append 行为。
+- 兼容边界：该函数只是供未来 `Print #` 执行器复用的文本写入原语；尚未实现 Print # 的表达式格式化、逗号打印区、分号抑制换行、Tab/Spc、区域性格式和 VBA 文件语句语法。
+- 当前代码提交：`00a60b2f7570f18f57c471ae499b423b52620449`；CI 验收待完成。
+
+
+### 2026-12-01 — 文件号 Hash 词法边界
+
+- 新增 `token.Hash`，用于表示文件语句中的独立 `#` 文件号标记。
+- Lexer 仅在同一物理行存在闭合 `#` 时将其扫描为日期字面量；独立 `#` 扫描为 Hash。
+- `#If/#ElseIf/#Else/#End If/#Const` 编译指令仍优先识别。
+- 新增文件号标记与日期字面量回归测试。
+- **边界：** 这只是词法前置能力，不代表 Open/Close AST、Parser 或执行器已经实现；日期字面量完整语法及类型后缀歧义仍待验证。
+
+
+### 2026-12-01 — Open / Close 文件语句首版
+
+- AST 新增 `OpenFileStatement`、`CloseFileStatement`，以及文件模式和访问模式枚举。
+- Parser 支持 `Open path For Input|Output|Append|Binary|Random [Access Read|Write|Read Write] As #fileNumber`。
+- Parser 支持 `Close`（关闭全部）及 `Close #n[, #m ...]`。
+- Executor 将路径表达式转换为 String、文件号表达式转换为 Long，并接入现有 `OpenFileNumber` / `CloseFileNumber`。
+- 增加 Parser 成功/失败用例和从 VBA 源码执行 Open/Close 的宿主内存文件系统集成测试。
+- **兼容边界：** 当前不支持 Open 的 Lock、Len 子句；Random 记录长度语义、Lock 共享语义尚未实现；Provider 负责真实文件创建/截断/权限等行为。Print #、Write #、Input #、Line Input # 已有初始语法执行子集；Get、Put 仍待实现。
+
+
+### 2026-12-01 — Print # 与 Line Input # 首版
+
+- AST / Parser / Executor 新增 `Print #`：支持文件号、输出表达式列表、逗号和分号分隔符。
+- `Print #` 表达式经当前 Variant 到 String 转换后写入；语句末尾无逗号/分号时追加 CRLF，末尾分隔符抑制换行。
+- 逗号目前按制表符输出，属于简化实现，尚未实现 VBA Print Zones 的固定列宽定位。
+- 新增 `Line Input #` AST / Parser / Executor：读取一条 CR、LF 或 CRLF 记录，并通过常规赋值语义写入目标变量/成员。
+- 增加从源码执行 Open → Print # → Close，以及 Open → Line Input # → Close 的集成测试。
+- **兼容边界：** Print # 的逗号定位、数字/日期/对象格式化与区域设置尚未达到 VBA 完整语义；Line Input # 目前只覆盖单个目标表达式及文本行读取，错误编号和特殊目标行为仍待对照验证。
+
+
+### 2026-12-01 — Write # / Input # 结构化字段读写首版
+
+- AST / Parser / Executor 新增 `Write #` 和 `Input #`，支持文件号及多个字段表达式/赋值目标。
+- `Write #` 对字符串使用双引号包裹并将内部双引号加倍；布尔值写为 `#TRUE#` / `#FALSE#`；Null 写为 `#NULL#`；Empty 写为空字段；日期写为 `#yyyy-mm-dd hh:mm:ss#`；数值按当前 CStr 转换写出。
+- `Input #` 支持读取一条 CR/LF/CRLF 记录，解析引号字符串、转义双引号、整数、浮点数、布尔值、Null、Empty 和日期，并通过普通 Let 赋值规则写入目标。
+- 新增完整源码往返测试：含逗号的字符串、双引号转义、整数、布尔值。
+- **兼容边界：** 当前 Input # 按单行记录解析，不实现跨行字段扫描；Write # 不支持对象、数组、Nothing、Missing、CVErr；Currency/Decimal/Single 等数值的精度和格式目前依赖 CStr；日期格式与区域设置尚未对照 Office 验证；记录字段数超出目标数时暂时忽略多余字段。该实现属于可往返子集，不宣称完整 VBA Input/Write 兼容。
+
+### 2026-12-01 — P6-10 Binary / Random 文件访问原语首版
+
+- 新增 `GetFileBytes` / `PutFileBytes`：仅针对 Binary 模式，支持当前流位置或显式 1-based 字节位置；读取使用 `io.ReadFull`，短读会返回错误，不把未读满的数据伪装成成功结果。
+- 新增 `SetRandomRecordLength`、`GetFileRecord`、`PutFileRecord`、`SeekFileRecord`：Random 模式使用显式固定记录长度和 1-based 记录号；Put 必须提供恰好一个记录长度的数据缓冲区。
+- 二进制 API 只接收/返回字节，不把 Go struct 或 Go 数值内存布局当作 VBA 文件格式；VBA Integer/Long/Single/Double/String/UDT/Variant 的序列化布局仍需独立类型编码器定义。
+- 新增测试覆盖 Binary 指定位置覆盖写、EOF 短读、Random 记录寻址、记录长度校验和模式校验。
+- **当前边界：** 这是 EvaluationContext 层的底层 API；尚未新增 `Get #`、`Put #`、`Seek #` 的 AST/Parser/Executor 接线，也尚未解析 `Open ... Len =`。Random 的 Loc/Seek 函数语义、VBA 默认记录长度、UDT 对齐/填充及类型序列化仍待实现。
+- **验收：** 代码提交 `b32e2034`、测试提交 `7b912316`、权限校验修正提交 `c755c7cc`；等待最新 GitHub Actions 对完整 main 状态执行 gofmt、`go test ./...`、`go vet ./...`。
+
+
+
+### 2026-12-01 — P6-11 Get / Put / Seek 文件语句解析首版
+
+- 新增 AST：`GetFileStatement`、`PutFileStatement`、`SeekFileStatement`。
+- Parser 新增 `Get #`、`Put #`、`Seek #` 识别；Get/Put 支持省略记录号（`Get #n,, target` / `Put #n,, value`）及显式记录号（`Get #n, record, target` / `Put #n, record, value`）。
+- 新增成功路径与缺失操作数诊断测试。
+- **当前边界：** 本轮只交付 AST/Parser，不代表文件语句可执行；Binary/Random 的数据编码、记录定位和执行器接线尚未实现。不得把 Go struct 内存布局直接当作 VBA 文件格式。
+- **提交：** AST `39d36f3205edffbf5d346a57926b013579233469`；Parser `fd221cd6ebf440ed4aec4d1129e9780b38325bd8`；Parser 测试 `296443ec4a4950f17357318999362383403ba92c`。
+- **验证：** 已提交 GitHub；本轮未在本地工作树执行 Go 测试，CI 结果待 Actions 返回，不能标记为通过。
+- **下一步：** 先检查本轮 CI；随后将三个 AST 节点接入 Interpreter，并明确 Random record 与 Binary byte-position 的差异。
+
+
+### 2026-12-01 — P6-11 Seek # 执行器与 Random 位置语义
+
+- `Seek #` 已接入 Interpreter statement dispatch；文件号和位置表达式经过 Variant/Long 转换及 1-based 范围校验，再调用统一文件定位 API。
+- `SeekFileNumber` 现在按文件模式解释位置：Random 模式使用 1-based 记录号，Binary/其他模式使用 1-based 字节位置；Random 模式未配置记录长度时明确报错。
+- `Loc` 对 Random 模式返回当前记录逻辑位置（初始位置为 0），其他模式保留零基字节偏移。
+- 新增 Random Loc/Seek 记录位置测试，以及 Binary 仍按字节位置工作的回归测试。
+- **尚未完成：** `Get #` / `Put #` AST/Parser 已有，但尚未接入执行器；VBA 类型序列化、Open Len 解析/执行、EOF 的 Random 模式语义、Office 差分验证仍待完成。
+- **提交：** `270dafe8`（Loc/Seek 模式语义）、`18a70830`（Seek 执行器接线）、`4848bc30`（测试）、`4a2e0743` / `73ad6ce0`（Seek 范围校验与诊断修正）。
+- **验证：** GitHub 文件提交成功；当前未执行本地 gofmt、go test ./... 或 go vet ./...，也未取得本轮 Actions 的完成结果，不能标记为通过。
+
+
+### 2026-12-01 — Get / Put / Seek 词法与 Parser 接线修正、CI 验证
+
+- Lexer 的文件号 `#` 上下文新增 `Get`、`Put`、`Seek`，避免把 `Get #1` / `Put #1` / `Seek #1` 的文件号标记误识别为日期字面量；原有 `#date#` 日期字面量识别保持独立。
+- Parser statement dispatch 补齐 Get/Put/Seek 三个入口；此前 AST 与解析函数虽存在，但入口未接入，已由端到端 Parser 测试暴露并修正。
+- 修正 Go 格式问题后，GitHub Actions run `46591810906` 全部通过：gofmt 检查、`go test ./...`、`go vet ./...`。
+- **当前真实能力边界：** `Seek #` 已可执行；`Get #` / `Put #` 仍只有 AST/Parser，尚无执行器与 VBA 类型序列化。`Open ... Len =` 仍未接入。
+- **修复提交：** Lexer `5eedb0e1`；Lexer 测试 `48b74ac4`；Parser dispatch `fe86a8d7`；格式修正 `319c78c6`、`ea80759c`、`175e5b10`。CI 验证对应提交 `fe86a8d7`。
+
+
+### 2026-12-01 — Open ... Len 子句与 Random 默认记录长度
+
+- `OpenFileStatement` 新增 `RecordLength` 表达式；Parser 支持 `Open ... For Random As #n Len = expression`，并对缺少 `=` / 长度表达式给出诊断。
+- Executor 在打开前计算并校验 Len，限制为 1..2147483647；仅 Random 模式接受 Len，成功打开后配置记录长度。
+- Random 模式未显式指定 Len 时，文件句柄使用 VBA 默认记录长度 128；显式 Len 覆盖默认值。
+- 新增 Parser 测试、Open/Seek 源码集成测试及默认记录长度测试。
+- **验证：** GitHub Actions run `46592045297` 成功，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **提交：** AST `b356e441`；Parser `cada9db7`；Parser 测试 `919828ba`；Random 默认长度 `1c05f295`；Open Len Executor `465095b2`；集成测试 `126e0c5c`；格式修正 `c36f1c99`、`a44d1c11`。
+- **当前边界：** `Get #` / `Put #` 仍未接入执行器，VBA 类型序列化协议尚未实现；Open Lock 子句也未实现。
+
+
+### 2026-12-01 — Get # / Put # 固定宽度标量执行首版
+
+- 新增独立 VBA 文件标量编码器，明确采用 little-endian 字段布局，不使用 Go struct 内存布局。
+- 首批支持 Byte（1 字节）、Boolean（2 字节，True=-1）、Integer（2）、Long（4）、LongLong（8）、Single（4）、Double（8）、Currency（8，保留四位缩放整数）、Date（8，OLE Automation serial）。
+- `Get #` / `Put #` 已接入 Interpreter：Binary 模式按字节位置读写；Random 模式按记录号读写，Put 将标量编码写入记录并以零字节补足记录长度。
+- 支持无记录号时使用当前文件位置；Random 模式通过当前记录指针确定顺序读写记录。
+- 新增标量编码/解码 round-trip 测试，以及从 VBA 源码执行 Binary 和 Random Get/Put 的集成测试。
+- **明确未支持：** String、Variant、Decimal、LongPtr（需目标位数约束）、数组、UDT、对象和复合字段；Get 目标当前限定为简单标识符变量。尚未完成 UDT 对齐/填充、固定长度字符串及 Office 差分验证。
+- **验证：** GitHub Actions run `46592282651` 成功，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **提交：** Interpreter `57d00f92`；标量编码器 `fbb01ae9`；编码器测试 `53528ea9`；Binary/Random Get/Put 集成测试 `4dce2311`。
+
+
+### 2026-12-01 — Get / Put 一维同类型数组支持
+
+- `Put #` 支持一维、已分配、非空、同一标量子类型的数组；元素按声明顺序连续编码。
+- `Get #` 支持将连续标量数据读回已分配的一维目标数组，保留目标数组边界与元素子类型。
+- Binary 模式按数组总字节数读写；Random 模式将数组编码写入固定记录，记录剩余空间补零，数组总长度超过记录长度时明确报错。
+- 新增 Binary/Random 数组往返测试及 Random 记录容量错误测试；测试使用显式类型数组，验证读入前元素被修改后仍能恢复原始值。
+- **当前边界：** 多维数组、空/未分配数组、Variant 异构数组、String 数组、UDT/对象数组仍不支持；Get 目标仍限定简单标识符。数组文件布局不包含 SAFEARRAY 元数据或数组边界头。
+- **验证：** GitHub Actions run `46592855390` 成功，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **提交：** Interpreter 数组读写接线 `fc17da30`；一维数组 codec `d8f42c34`；数组集成测试 `71b5bd67`、`52b7a451`、`43c09535`；gofmt `8faee565`；类型数组测试修正 `5e2036fb`。
+
+
+### P6-09 — 多维同类型数组 Get/Put（2026-12-01）
+
+-  已通过通用 `# GoVBA 开发状态
+
+> 本文件是项目当前进度的唯一事实来源。每次开发会话开始时先读取本文件；每次会话结束时更新本文件。开发执行与进度统计规则见 `DEVELOPMENT_RULES.md`。最后更新：2026-12-02。
+
+## 1. 总体状态
+
+| 项目 | 当前状态 |
+|---|---|
+| 项目阶段 | P6 — 标准库与 Host Adapter（进行中）；P4/P5 核心执行链已有首版实现 |
+| 总体完成度 | 按当前开发计划显式复选框统计：342/523 项完成，约 65.4%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
+| Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
+| Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
+| Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
+| Semantic Analyzer | 进行中 | Project/Module/Procedure/UDT 作用域、名称引用收集、模块可见性及 Option 初步分析已实现；项目级 Option Explicit 分析入口和有限内置名称表已新增；跨项目未限定导入已初步接入，限定 AST 成员链绑定已初步实现（SEM012/SEM013），未限定导入歧义也已产生源位置诊断；P3 类型名称解析和 Property 签名初始检查已实现；表达式类型推导与完整类型检查仍未完成 |
+| Interpreter | 已实现表达式/语句执行、Open/Close/Print #/Line Input # 文件语句接入宿主文件流 API（Output/Input/Append/Binary/Random 模式及 Access 子句的初始解析；模式差异仍受底层 Provider 能力限制）、模块变量与过程命名空间、For/For Each/Do/While、On Error/GoTo/Resume/Resume Next/Resume label/Err.Number/Description/Source/Raise/Clear、Sub/Function、ByVal/ByRef 左值回写、Optional/命名参数/ParamArray、数组/多维 bounds/ReDim/Erase、Static 局部存储、Class Module/Property/Me/默认成员/WithEvents/事件派发及显式对象释放。剩余重点：完整 Err 错误编号/宿主映射与跨过程 Resume、项目级 Reset、完整数组/对象/类型兼容性（Class Module 类型约束已有首版；UDT 声明类型约束已覆盖模块变量、过程参数、Function 返回和 Class Module 字段/Property Get；跨模块 UDT 可见性、数组整体参数传递和 Office 行为差分仍待推进；UDT 数组元素类型传播及动态 UDT 数组字段生命周期已有回归覆盖） |
+| VBA Runtime / Variant | 已有 tagged Variant、特殊值、Decimal/OA Date 子集、转换/算术/比较/逻辑分派；完整 Null/隐式转换/区域设置语义仍待实现 |
+| Host Adapter | 已有不透明对象成员读写/调用、索引属性写入及 EventSource 能力接口；Office 专用适配器、枚举器、capability 授权策略尚待实现 |
+| 自动化测试 | Lexer、AST、Parser、Runtime 与 interpreter 表达式求值单元测试已建立 |
+| CI | 历史提交 `431842902c4e4296226a5ba4813cd84191cf746e`、`c5180d28d952e07f785709f3f38d69ddf027df58` 的 Go 1.23 检查曾通过；2026-12-02 最近提交的 workflow 均在 Job 未分配 Runner（runner_id=0、steps 为空）时快速失败，当前变更尚无有效 gofmt / `go test ./...` / `go vet ./...` 验收 |
+
+**重要说明：** 当前仓库已形成可运行的分层解释执行链，覆盖受支持子集中的表达式、过程调用、变量/数组、主要控制流、错误处理、类实例、属性、默认成员和事件；但 VBA 语法、类型转换、对象模型、错误编号、标准库及 Office/COM 互操作仍有大量缺口。不得将当前实现描述为完整 VBA 执行器或完整 Office 兼容。
+
+## 2. 工作包状态
+
+| 工作包 | 状态 | 说明 |
+|---|---|---|
+| P0 工程基础与规范梳理 | 部分完成 | P0-01、P0-02、P0-05 已完成；P0-03/P0-04 初稿已提交，证据流程待完善 |
+| P1 词法与语法分析 | 进行中 | P1-01 已完成；P1-02/P1-03 部分完成；P1-04 基础 AST 已实现；P1-05 表达式解析初始子集已实现；P1-06 语句、过程声明及模块/变量/常量/Enum/Type 声明初始子集已提交；P1-07 已完成 |
+| P2 语义分析与执行骨架 | 进行中 | P2-01 已完成；P2-02 已实现项目内作用域、名称解析、有效访问级别、SEM008–SEM010；Option Private Module 已产生配置和 SEM011；已加载项目引用图、导出视图和 ProjectReferenceResolver 初版已实现；未限定导入接入 AnalyzeProjectSemantics，限定查询 API 已提供；AST 成员链绑定与 SEM012/SEM013 源位置诊断已初步实现 |
+| P3 值系统与类型语义 | 部分启动 | P3-00 类型名称解析、Enum/UDT 成员查询已实现；Variant 值系统与显式转换已有首版；UDT 声明类型约束、数组元素类型传播及动态数组字段生命周期已有测试；完整 VBA 类型语义仍在开发 |
+| P4 过程、控制流与错误处理 | 进行中 | If、Select Case、For、Do、While 已接入执行；For Each 仅支持 Variant 数组；Sub/Function 首版已接入：模块注册、隔离调用帧、必需 ByVal 参数、Function 返回值、Exit Sub/Function 和递归；ByRef 已支持标识符实参及嵌套转发；Optional 默认值和命名参数首版已接入；ParamArray、无括号调用、Property 过程及完整过程级错误状态仍待实现 |
+| P5 类与对象语义 | 部分完成 | Class Module、实例字段/数组、Property、Me、默认成员、事件与 WithEvents 首版已实现；As New 局部/模块/类字段惰性实例化已接入；自定义 Class Module 对象类型约束已覆盖变量、字段、ByVal/ByRef 参数和函数返回值；已支持 Implements 声明、接口成员签名验证、接口视图成员分派及按依赖顺序批量注册 Class Module；COM 引用计数、跨线程调度及完整 VBA 对象语义仍未实现 |
+| P6 标准库与 Host Adapter | 部分启动 | 已建立基础宿主对象协议；已注册 FileLen/FileDateTime/GetAttr/CurDir/Dir，以及 FreeFile/EOF/LOF/Loc/Seek 查询函数；Office Adapter、能力策略和模拟宿主验收仍待实现 |
+| P7 兼容性验证与发布 | 未开始 | 无兼容性测试套件 |
+
+## 3. 本轮交付
+
+### P6 — Str(Date) 区域设置与纯时间转换（2026-12-02）
+
+- 新增可选 `DateStringLocaleProvider`，在不改变既有 `FormatLocaleProvider` 必需方法的前提下，为宿主提供 Date 到 String 的格式化策略。
+- `Str(Date)` 现在通过当前 EvaluationContext 的 locale provider 格式化；未提供扩展接口时使用 invariant fallback。
+- invariant fallback 对 OLE Automation 时间零日期 `1899-12-30` 仅输出 `HH:mm:ss`；其他日期输出 `yyyy-MM-dd HH:mm:ss`。
+- 新增测试覆盖自定义 12 小时制区域格式、纯时间值及默认 invariant 纯时间格式；同时将 Null/Error 特殊值测试改为 context 方法调用。
+- 规范依据：MS-VBAL 5.5.1.2.4 明确 Date 到 String 遵循宿主区域设置；日期为 1899-12-30 时仅输出 host Long Time，否则输出 host Short Date。
+- 提交：`d26dd8ff`（locale contract）、`ad7a255d`（Str 路由）、`5f42aee`（新增测试）、`17ff02d`（更新特殊值测试调用）。
+- 验证：尚未执行 `gofmt`、`go test ./...`、`go vet ./...`；无 CI 通过证据，待验证。
+- 进度仍为 342/522（65.5%），本轮不勾选任务。
+
+
+### P6 — Val 官方示例回归补充（2026-12-02）
+
+- 在 `internal/interpreter/builtin_functions_test.go` 补入 Microsoft Learn 文档中的 `Val` 示例：`Val("    1615 198th Street N.E.") = 1615198`、`Val(" 2 45 7") = 2457`、`Val("24 and 57") = 24`。
+- 增加空字符串与仅空格输入返回 0 的回归。
+- 参考依据：Microsoft Learn Val function 明确说明 Val 去除空格、Tab、换行，识别 `&H`/`&O`，并在首个不可识别字符处停止；官方示例包含上述三条表达式。
+- 提交：`ef6be58ba3ffbe09d368ea9c897eabb32fe5eee8`。
+- 验证：本轮未执行 `gofmt`、`go test ./...` 或 `go vet ./...`；无本轮 CI 通过结果，测试状态为待验证。
+- 兼容性边界：本轮只补充官方公开示例的回归用例，不据此推断符号前缀与基数前缀组合、所有区域设置或全部 Val 错误映射已兼容。
+
+
+### P1-06 — 声明与语句解析（初始子集）
+- 状态：部分实现
+- 新增：`internal/parser/statements.go`、`internal/parser/statements_test.go`。
+- 已实现：赋值语句（含 Let/Set 前缀）、表达式语句、单行 If、块 If/ElseIf/Else/End If、数字或标识符标签、GoTo、Exit Sub/Function/Property/For/Do。
+- 测试：赋值与表达式语句、块 If/Else、单行 If、标签与 GoTo；验证块 If 分支源码 Span。
+- 未实现：While/Wend、Select Case、With、错误处理语句、过程级无括号调用、完整语法错误恢复。
+- 兼容性限制：当前为可运行的初始语法子集，不代表 VBA7 语法完整兼容；调用语法和语义歧义仍需后续处理。
+
+### P1-06 — 过程声明解析（初始子集）
+- 状态：部分实现
+- 新增：`internal/parser/procedures.go`、`internal/parser/procedures_test.go`。
+- 已实现：Public/Private/Friend/Global/默认访问级别的 Sub、Function、Property Get/Let/Set 声明识别；参数列表中的 ByVal、ByRef、Optional、ParamArray、As 类型和默认值；Function/Property Get 返回类型；过程主体语句收集及 End Sub/Function/Property 终止符检查。
+- 测试：Sub 声明、Function 参数和返回类型、Property Get、错误的过程结束标记。
+- 限制：过程声明入口可独立调用，也已集成至初始 Module Parser；参数数组边界、Optional/ParamArray 约束、外部声明和完整 VBA 语法仍未覆盖。Property Let/Set 解析路径及对应测试已补充；仍需验证参数约束和完整语法边界。
+
+### P1-05 — 表达式解析初始子集
+- 状态：部分完成
+- 已实现：Pratt 风格二元运算符优先级、一元运算、括号、字面量、标识符、Me、New、成员访问、括号参数列表和命名参数初步识别。
+- 关键限制：括号后缀在 VBA 中可能是过程调用或数组访问，当前保留为 CallExpression，等待语义分析决议；遗漏参数和完整优先级仍需扩展。
+
+### P1-04 — AST 基础模型
+- 状态：部分完成
+- 已建立 Module、声明、表达式、控制流、错误处理及数组相关节点的基础结构；节点完整性仍需随 Parser 推进验证。
+
+### P1-01 至 P1-03
+- P1-01 源码位置、诊断和 Token 模型已完成。
+- P1-02 Lexer 已覆盖部分标识符、字面量、注释、运算符和换行规则，仍有明确缺口。
+- P1-03 续行、冒号分隔、标签 Token 序列和条件编译指令已实现部分规则，仍需完善。
+
+
+### P5-02 / P5-06 — 对象类型约束与参数边界（2026-12-01）
+
+- [x] 新增 runtime.ObjectTypeProvider：定义宿主无关的 VBATypeName() 类型身份协议，GoVBA 类实例实现该协议，未来 Host Adapter 可按相同接口暴露对象类型。
+- [x] Environment 变量单元保存声明的 Class Module 类型；Set 对象赋值时校验实际对象的 VBA 类型名，Nothing 仍可赋给任意类类型对象变量。
+- [x] 普通类类型变量、类字段、As New 变量统一应用约束；ByRef 传递要求调用方变量声明类型匹配，绑定后继续共享同一个存储单元，因此过程内部替换对象也会执行原变量类型检查。
+- [x] ByVal 对象参数在入口校验类型并在过程帧保留类型约束；对象类型 Function/Property Get 返回变量也在写入时执行约束。
+- [x] 新增回归：匹配/不匹配类对象赋值、Nothing 赋值、类字段赋值、ByVal/ByRef 参数及对象函数返回类型。
+- **验收：** 代码和测试提交 162e7ff565b5fa47704fc8a780212307b5927144 对应 GitHub Actions run 46547651030（Go 1.23），gofmt、go test ./...、go vet ./... 全部通过。
+- **边界：** 当前采用 Class Module 名称精确匹配；尚未实现 Implements 接口兼容、派生/默认接口映射、Type Library 类型身份和宿主对象的多接口 QueryInterface 语义。Host 对象若要赋给具名类变量，需实现 ObjectTypeProvider 并返回对应 VBA 类型名。
+
+### P5-02 — Implements 契约与接口类型赋值（2026-12-01）
+
+- [x] AST 的 Module 增加 Implements 名称列表；模块 Parser 识别一个类模块中的多条 Implements 声明，并对缺少目标名产生诊断。
+- [x] Class Module 注册阶段解析 Implements 目标；目标接口类模块必须先注册，重复/空接口声明或不存在的接口类型会返回 ErrInvalidInterfaceImplementation。
+- [x] 以接口类模块的 Public/默认可见过程为契约；实现类必须提供 VBA 命名规则 `_IInterface_Member` 对应成员，检查过程种类、参数数量、参数类型、ByVal/ByRef、Optional/ParamArray 和返回类型。
+- [x] 新增 runtime.ObjectInterfaceProvider 可选协议；GoVBA 类实例报告其 Implements 列表，具名接口类型变量可以接收实现类实例，不兼容对象仍返回 ErrObjectTypeMismatch。
+- [x] 回归测试覆盖多条 Implements 语法、缺少接口目标、缺少实现成员、签名不兼容、合法接口赋值和不相关对象拒绝。
+- **验收：** 提交 `431842902c4e4296226a5ba4813cd84191cf746e` 对应 GitHub Actions run `46548436322`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **当前限制：** 当前接口契约复用 Class Module 的 Public 过程声明；接口视图上的成员名到 `_IInterface_Member` 的调用分派、Property 接口访问器组合、接口继承/多态歧义、延迟注册和 Type Library 接口尚未实现。接口类型赋值目前不等于完整的 VBA 接口调用兼容。
+### P5-07 — Class Module 依赖感知批量注册（2026-12-01）
+
+- [x] 新增 `EvaluationContext.RegisterClassModules`，允许一次提交多个 Class Module，输入顺序不再要求接口类先于实现类。
+- [x] 按 `Implements` 依赖执行拓扑排序，已注册的外部依赖可直接复用；同批次中的接口契约会先于实现类注册。
+- [x] 注册前检查空模块、非 Class Module、重名、重复项和缺失依赖；检测循环 Implements 依赖。
+- [x] 注册过程中发生错误时回滚本批次已写入的类定义，避免解释器留下部分注册状态。
+- [x] 新增回归测试：实现类先于接口类输入仍可完成注册和接口调用；循环依赖与缺失依赖均在注册前失败且不留下部分状态。
+- **提交：** `ab9e9a623e92247ef2d5c19f19768f02646d5240`（实现）、`a1725f9fdb978ea490bf4bc3d6e3248e9b9bd714`（测试）。
+- **验收：** 修正测试夹具中的多行 VBA 源码字符串后，提交 `78a02a2e4b33da3ba261d4fd053d852579a02a2b` 对应 GitHub Actions run `46554365492`（Go 1.23）已通过格式检查、`go test ./...` 和 `go vet ./...`。前一测试提交曾因该字符串格式问题未通过格式检查，已在后续提交修正并重新验收。
+- **边界：** 该 API 是显式批量注册入口，不改变单个 `RegisterClassModule` 的既有行为；不实现 COM Type Library 加载、接口继承或跨 Project 注册。
+
+## 4. 验证记录
+
+- 既有提交：GitHub Actions run `46272905452` 对表达式 Parser 相关提交执行 gofmt、go test ./...、go vet ./...，全部通过。
+- 本轮新增提交：语句 Parser 与测试已写入仓库；新增 Go 文件已执行 gofmt 格式化。
+- 本轮 Parser 代码与测试最后一次更新提交：`3e9b29342cf4d6a5512cea465e7f63165559e158`。
+- GitHub Actions run `46274649845` 对提交 `3e9b29342cf4d6a5512cea465e7f63165559e158` 执行 gofmt、go test ./...、go vet ./...，全部通过。此前发现并修复了 procedures.go 格式问题及模块错误恢复跳过下一行的问题。
+- 当前执行环境未提供该仓库的本地工作树，不能声称已在本地执行 Go 测试。
+
+## 5. 下一步执行顺序
+
+1. 验证 P5-07 批量注册提交的 CI；随后补充接口 Property Set、接口参数/返回值边界和多接口同名成员回归。
+2. 完成 P2-02-REF-02：从被引用项目建立跨项目导出视图，执行有效访问级别与 Option Private Module 过滤。
+2. 完成 P2-02-REF-03：定义项目引用优先级、项目别名限定查找及同名导出歧义诊断。
+3. 将跨项目绑定接入 `AnalyzeProjectSemantics`，确保 Option Explicit 不会把已正确导入的名称误判为未声明。
+4. 补齐 Property Get/Let/Set 参数列表、索引参数、Let/Set 值参数及 Get 返回类型兼容性检查。
+5. 完善事件处理过程的自动访问级别规则和声明类别边界测试。
+6. 在 P2 语义边界稳定后启动 P3 Variant 值系统；Office 文档内核继续由既有宿主提供。
+
+## 6. 架构边界与风险
+
+- 语言核心继续独立于 Excel、Word、PowerPoint 和文档引擎。
+- 后续通过 Host Adapter 对接已有 Go Office 内核。
+- VBA7 仍是建议基线，版本决策尚未冻结。
+- 宏执行涉及文件、网络、进程和宿主对象时必须经显式 capability 授权；解释器本身不是沙箱。
+- 兼容性结论必须限定到有测试证据的具体语法或运行时行为。
+
+## 7. 会话交接记录
+
+### 2026-12-01 — P6-08 文件句柄查询内置函数
+
+- 交付：新增 `internal/interpreter/builtin_file_io_functions.go` 与对应测试，并在 EvaluationContext 初始化时注册。
+- 新增 VBA 内置函数：`FreeFile([RangeNumber])`、`EOF(FileNumber)`、`LOF(FileNumber)`、`Loc(FileNumber)`、`Seek(FileNumber)`。
+- 参数检查：文件号要求 1–511；FreeFile 区间参数要求 0 或 1；对未打开文件返回运行时错误；Long 返回值执行范围检查。
+- 测试：覆盖 FreeFile 两个区间、EOF 初始状态、LOF、Loc、Seek、读取后位置、未打开句柄和非法参数。
+- **兼容性边界：** 这是查询类内置函数的首版注册；Loc 目前沿用运行时的零基字节偏移 API，尚未实现 VBA Random/Sequential 记录定位规则。Seek 目前仅支持函数形式读取当前位置，不支持 Seek 语句设置位置。Open/Close/Print#/Write#/Input#/Line Input#/Get/Put 仍未接入 Parser/AST/Executor。
+- 交付：新增 `internal/parser/statements.go` 和 `statements_test.go`。
+- 能力：赋值、表达式语句、单行/块 If、标签、GoTo 和 Exit 语句。
+- 测试：覆盖赋值/表达式语句、块 If/Else、单行 If、标签与 GoTo。
+- 验证：代码已提交；GitHub Actions 尚未返回本轮提交的检查结果。未声称本地测试通过。
+- 已知限制：过程/模块声明、更多控制流、无括号调用和错误恢复尚未实现。
+- 后续：先验收 CI，再扩展过程声明与变量声明。
+
+### 2026-11-29 — P1-05 表达式 Parser 初始实现
+- 交付：新增 Pratt 风格表达式解析器及测试。
+- 能力：表达式优先级、幂运算右结合、一元运算、括号、成员访问、函数/过程调用语法、命名参数初步识别。
+- 验证：提交 `870b0c4` 的 GitHub Actions run `46272905452`，gofmt、go test ./...、go vet ./... 全部通过。
+- 未完成：声明/语句 Parser、无括号调用、遗漏参数完整规则、错误恢复和完整 VBA 兼容性验证。
+
+### 2026-11-29 — 前序工程与词法工作
+- P1-01 源码与 Token 模型已完成。
+- P1-02 Lexer 基础规则部分实现。
+- P1-03 续行、编译指令、标签和语句分隔符边界测试已通过既有 CI。
+- P1-04 AST 基础节点模型已提交。
+- P0 工程文档、Go module 和 CI 已建立。
+
+## 8. 更新规则
+
+每次开发会话追加日期、任务 ID、交付文件、测试命令及真实结果、未完成事项和下一步。未执行的测试不得记录为通过；部分实现不得标记为已完成。
+
+
+### 2026-11-29 — P1-06 过程声明解析初始实现
+- 交付：新增 `internal/parser/procedures.go` 与 `procedures_test.go`。
+- 能力：Sub、Function、Property Get/Let/Set 声明；访问级别；ByVal/ByRef/Optional/ParamArray 参数修饰；参数类型和默认值；函数返回类型；过程主体收集；结束标记匹配检查。
+- 测试：Sub、Function 参数/返回类型、Property Get/Let/Set 和不匹配结束标记。
+- 验证：代码已提交；GitHub commit status 未返回检查项，PR workflow 查询亦未返回关联运行；当前未能在本地工作树执行 gofmt/go test/go vet，因此测试状态为待验证。
+- 后续：先获取 CI 结果并修复问题，再补充 Property Let/Set 与参数约束测试，继续实现模块声明和局部变量声明。
+
+
+### 2026-11-29 — P1-06 模块与变量/常量声明解析
+- 交付：新增 `internal/parser/declarations.go`、`declarations_test.go`、`module.go`、`module_test.go`；扩展 `ast.ProcedureDeclaration.IsStatic`。
+- 能力：解析 Dim、多变量声明、访问修饰符变量声明、Static 局部变量、WithEvents 标记、As 类型、数组上下界、Const；新增 `ParseModule(name, kind)` 汇总 Option、模块声明和过程声明。
+- 过程扩展：支持 Static Sub/Function 修饰符并在 AST 中保留标记。
+- 模块恢复：遇到未知模块级内容时产生诊断，并尝试按行同步。
+- 测试新增：变量多声明、WithEvents、Static 变量、数组维度、Const、模块 Option/声明/过程集成、Static Function、模块错误恢复。
+- 验证：GitHub connector 已确认文件和提交写入；尚未取得本轮 Go CI 检查结果，未声称 go test/go vet 通过。
+- 限制：Attribute 模块属性声明已有初始语法解析；Enum/Type/Declare/Event 目前仅完成初始语法解析；Option 语义验证、完整数组声明规则及模块/过程声明顺序约束待补充。
+- 下一步：取得并执行 CI 验证，修复编译/格式问题；继续完善 Enum/Type/Declare/Event 与 Option 规则，再实现 For/Do/Select/With 控制流。
+
+
+### CI 验证补充 — 2026-11-29
+- 首次 CI 暴露 `internal/parser/procedures.go` 未通过 gofmt；已按 gofmt 规范修正。
+- 随后的测试发现模块错误恢复会吞掉下一行的第一个合法声明；已调整同步策略，保留换行供模块主循环消费。
+- 最终 GitHub Actions run `46274649845`：格式检查、`go test ./...`、`go vet ./...` 全部成功。
+- 对应提交：`3e9b29342cf4d6a5512cea465e7f63165559e158`。
+
+
+### 2026-11-29 — P1-06 Enum 与用户定义类型声明解析
+- 交付：新增 `internal/parser/structured_declarations.go`、`structured_declarations_test.go`；扩展 `module.go` 的模块级声明分派。
+- 能力：解析带访问修饰符的 `Enum...End Enum`，支持成员显式常量表达式及隐式值成员；解析 `Type...End Type`，支持字段名称、As 类型及数组边界。
+- 错误处理：缺少结束标记、成员/字段格式错误均产生定位诊断；结构化声明内部错误按行恢复，并验证后续模块声明仍可解析。
+- 测试：枚举访问级别/成员值、自定义类型字段和数组字段、错误恢复、缺失 End Enum。
+- 验证：代码与测试已提交 GitHub；GitHub Actions run `46275635301` 对 README 同步前的完整代码状态执行 gofmt、go test ./...、go vet ./...，全部通过。
+- 限制：尚未实现 Enum 自动递增值的语义计算、UDT 字段布局/约束校验、Declare/Event/Attribute；当前仅为 AST 语法解析。
+
+
+### CI 验证补充 — Enum 与 Type Parser
+- 代码与测试最终提交：`15a149da453abe3a3d12fd5ffba2dfa72bc8ad39`。
+- GitHub Actions run `46275599698`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- README 同步提交 `d8c2f13b0dd95edd8c061ade37a705e450f200be` 的 run `46275635301`：全部检查通过。
+- 中间提交 `e79f6666d12fb9c941aff2e338b1bedc2ead8bf5` 曾因模块分派先于解析器文件提交而暂时无法编译；随后补齐解析器文件及测试，最终代码提交和后续完整状态均通过 CI。该失败属于分步提交期间的中间状态，不是最终代码状态。
+
+
+### 2026-11-29 — P1-06 Declare 外部过程声明解析
+- 交付：新增 `internal/parser/external_declarations.go`、`external_declarations_test.go`；扩展 `ast.ExternalDeclaration`，增加 `IsPtrSafe`；接入模块级声明分派。
+- 能力：解析 Public/Private/Friend/Global/默认访问级别的 Declare Function/Sub；识别 PtrSafe、Lib 字符串、可选 Alias 字符串、参数列表及 Function 返回类型；Lib/Alias 字符串按 VBA 双引号转义规则解码。
+- 测试：覆盖 PtrSafe Function + Alias + ByVal/ByRef 参数、Public Declare Sub、缺少 Lib、Sub 非法返回类型。
+- 限制：当前仅完成声明语法；未验证平台位数、PtrSafe 版本约束、外部调用 ABI、参数类型兼容性及真实 DLL 调用；Declare 语义检查和执行后端仍待实现。
+- 验证：代码、模块集成和测试已提交；最终修复提交的 GitHub Actions run `46275960930` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+
+
+### CI 验证补充 — Declare Parser
+- 首轮集成测试发现 `Lib` 在当前词法器中属于 Identifier，而非 Keyword；最初实现误用关键字匹配函数，导致两项合法 Declare 测试失败。
+- 已修正为按不区分大小写的词面值识别 `Lib`，并在解析中途诊断时保留声明的基础源码 Span。
+- 修复提交：`ba72b917220a4397d97f01a3ecc2cc0225e69cc3`。
+- GitHub Actions run `46275960930`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 首轮失败 run：`46275854597`；失败已定位并修复，不代表最终提交状态。
+
+
+### 2026-11-29 — P1-06 Event 声明解析
+- 交付：新增 `internal/parser/event_declarations.go`、`event_declarations_test.go`；扩展模块声明分派。
+- 能力：解析默认及 Public/Private/Friend/Global 访问级别的 Event 声明；复用过程参数解析器，支持参数类型、ByVal/ByRef、Optional 和默认值。
+- 测试：覆盖 Public Event 的多参数声明、Private Event 无参数声明。
+- 限制：仅完成 Event 声明语法；RaiseEvent 语句、事件绑定/分发、WithEvents 语义及宿主事件桥接尚未实现。
+- 验证：新增文件和模块集成已提交；GitHub Actions run `46276079814` 对测试提交执行 gofmt、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### CI 验证补充 — Event Parser
+- 测试提交：`77f3ed5c894b327776b378b4175a7dff56327f53`。
+- GitHub Actions run `46276079814`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- Event 模块分派提交 `8defafa88e887c9b59f100ba4ea160bc5abe2e22` 对应 run `46276066562` 通过；事件声明解析文件提交 `c3c373b7e923c36d4e375e2d1c9531eb0e98d856` 对应 run `46276054420` 通过。
+- 本轮同步开发状态文档和计划文档的 run `46276107694`、`46276114053` 均通过。
+
+
+### 2026-11-29 — P1-06 Attribute 模块属性声明解析
+- 交付：新增 `internal/parser/attribute_declarations.go`、`attribute_declarations_test.go`；接入 `ParseModule` 并填充既有 `Module.Attributes`。
+- 能力：解析 `Attribute Name = expression`；支持字符串、布尔值、数值等表达式值；支持 `Member.VB_Description` 形式的成员限定属性名。
+- 测试：覆盖 VB_Name、VB_Description、成员限定属性，以及缺少等号时报告诊断并恢复解析后续 Dim 声明。
+- 限制：目前只解析属性语法并保存 AST；尚未验证属性名与模块类型的合法组合、属性值类型/取值约束、导入导出语义，也未实现属性驱动的运行时行为。
+- CI 过程：首轮检查发现新解析器文件未通过 gofmt；已格式化并推送修复提交 `c640f250610d911285bee1e8609a5426125396bc`。该提交对应 GitHub Actions run `46276366917`，结果待确认。
+
+
+### 2026-11-29 — P1-06 RaiseEvent 事件触发语句解析
+- 交付：扩展 `internal/parser/statements.go`；新增 `internal/parser/raise_event_test.go`。复用既有 AST `RaiseEventStatement`。
+- 能力：解析 `RaiseEvent EventName` 与 `RaiseEvent EventName(argumentList)`；保留事件名、成员限定事件名及参数 AST。
+- 测试：覆盖带参数、不带参数及非法事件目标。
+- 限制：仅完成语法解析；事件名称解析、WithEvents 连接、事件接收器查找、事件参数签名校验和运行时分发尚未实现。
+- 验证：代码提交 `d1965ceef678338ffcbec4136f0cf6672e4d2a3e` 对应 run `46276476390` 已通过；测试提交 `d724829478d4fc685a3997bcd74bea7d70de6e1c` 对应 run `46276490215` 正在执行，尚未记录为通过。
+
+
+### CI 验证补充 — Attribute 与 RaiseEvent
+- Attribute 格式修复提交 `c640f250610d911285bee1e8609a5426125396bc`：GitHub Actions run `46276366917` 全部通过（gofmt、`go test ./...`、`go vet ./...`）。
+- Attribute 文档同步提交 `cc46ba500cb1aa96520e615e2c9a034a6109f76f`、`11e80e30b8e01605b10e34a07c4b6165087d07af`、`78a1b0e663250042bcaad7e636f5021ac9c75e9e` 对应 runs `46276410117`、`46276416022`、`46276419857` 均通过。
+- RaiseEvent 实现提交 `d1965ceef678338ffcbec4136f0cf6672e4d2a3e`：run `46276476390` 通过；测试提交 `d724829478d4fc685a3997bcd74bea7d70de6e1c`：run `46276490215` 通过。
+- RaiseEvent 文档同步提交的 CI 正在执行；不影响已通过的实现与测试提交结论。
+- 首轮 Attribute 实现因 gofmt 检查失败；格式化修复后全量检查通过。首轮失败 runs `46276293853`、`46276302645`、`46276317139` 属于修复前提交。
+
+
+### 2026-11-29 — P1-06 For / For Each 循环语句解析
+- 交付：扩展 `internal/parser/statements.go`；新增 `internal/parser/for_statements_test.go`；复用既有 `ast.ForStatement` 与 `ast.ForEachStatement`。
+- 能力：解析 `For variable = start To end [Step step]`、`For Each variable In collection`；支持可省略的 Next 变量名、嵌套循环和循环体语句收集；对 Next 指定的变量名不匹配给出诊断。
+- 测试：覆盖带 Step、无 Step、无 Next 变量名、嵌套 For、For Each 和 Next 变量不匹配。
+- 限制：仅完成语法解析；循环变量类型/可写性、Step 零值、迭代对象协议、Exit For 控制流语义及运行时执行尚未实现。For Each 的 In 当前按词面值识别，因为 Lexer 尚未将 In 纳入关键字集合。
+- CI：初次提交因多余空行未通过 gofmt，修复后测试暴露两个测试样例误用了尚未支持的无括号过程调用语法；已将样例调整为当前支持的赋值语句。最终提交 `6c2f575977ec3f2c637f8ac4367d7f6aea5b4f64` 对应 run `46276825173` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+
+
+### CI 验证补充 — For / For Each
+- 首轮代码提交 `8dacdda426bab35557dd3e42368f8f6aa0217f00`、测试提交 `204613507f4f5dce24fd8c476fce5a66fe08a593` 未通过：先是新增解析器文件存在多余空行；格式修复后，两个测试使用了当前尚不支持的无括号过程调用形式，导致测试把一条调用拆成两个表达式语句。
+- 已明确将测试输入改为当前语句解析器支持的赋值语句，不扩大本轮任务到无括号调用语法。
+- 最终测试提交：`6c2f575977ec3f2c637f8ac4367d7f6aea5b4f64`。
+- GitHub Actions run `46276825173`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-11-29 — P1-06 Do...Loop 循环语句解析
+- 交付：扩展 `internal/parser/statements.go`；扩展 `internal/ast/statements.go`，为前置与后置 Until 条件分别保留模式；新增 `internal/parser/do_statements_test.go`。
+- 能力：解析无条件 `Do...Loop`、`Do While/Until condition...Loop`、`Do...Loop While/Until condition`；支持嵌套循环、循环体语句收集和缺少 Loop 的诊断。
+- 测试：覆盖前置 While/Until、后置 While/Until、无条件循环、嵌套 Do 以及缺少 Loop。
+- 限制：仅完成语法解析；条件表达式的 Boolean 转换、Exit Do 控制流、循环执行及错误处理尚未实现。当前 AST 保留条件表达式与前置/后置 Until 标志，不代表运行时语义已完成。
+- CI 过程：首轮 Do 解析提交因 `statements.go` 未通过 gofmt；已修正格式并重新触发 CI。格式修复期间连续两次因结构体字段空格未与 gofmt 对齐而失败，已依据 CI 输出逐项修正。最终提交 `de8fe967f47dd9bf441715efa51baa6f2e52933b` 对应 run `46277514294`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 下一步：确认本轮 CI 全部通过后，继续实现 While...Wend；随后推进 Select Case 与 With。
+
+
+### CI 验证补充 — Do...Loop
+- 首轮解析提交及其 AST/测试/文档同步提交均未通过 gofmt；CI 明确指出 `internal/parser/statements.go` 未格式化。
+- 根据 gofmt 的字段对齐规则修复 DoStatement 两处复合字面量；最终代码提交 `de8fe967f47dd9bf441715efa51baa6f2e52933b`。
+- GitHub Actions run `46277514294`：格式检查、`go test ./...`、`go vet ./...` 全部成功。
+- 失败 runs `46277169086`、`46277189673`、`46277194193`、`46277213847`、`46277260765`、`46277363834` 均为格式修复前的中间提交；最终代码状态已通过完整检查。
+
+
+### 2026-11-30 — P1-06 While...Wend 循环语句解析
+- 交付：扩展 `internal/parser/statements.go`；新增 `internal/parser/while_statements_test.go`；复用既有 `ast.WhileStatement`。
+- 能力：解析 `While condition ... Wend`；支持嵌套 While 块、循环体语句收集，并在缺少 Wend 时保留可用 AST 同时产生诊断。
+- 测试：覆盖基本 While...Wend、嵌套 While...Wend 和缺少 Wend。
+- 限制：仅完成语法解析；条件 Boolean 转换、Exit While（VBA 不提供该语句）、循环执行和运行时错误语义未实现。当前 AST 不代表循环执行语义已经完成。
+- CI：测试提交 `7debe778aaceecbde44e5f8e119471fa50d295fa` 首次因解析器文件缺少函数间空行而未通过 gofmt；修复提交 `40dc3ddbd15e628c8d148952900db2412cdd0008` 对应 run `46310309346`，格式检查、`go test ./...`、`go vet ./...` 全部通过。
+- 下一步：实现 Select Case 的 Case 表达式、范围与比较项 AST 表示，随后实现 With...End With。
+
+
+### 2026-11-30 — P1-06 Select Case 语句解析
+- 交付：新增 `internal/parser/select_statements.go` 与 `internal/parser/select_statements_test.go`；扩展 `internal/parser/statements.go` 的 Select 分派；扩展 `internal/ast/expressions.go`，增加 `CaseTestExpression` 与 `CaseTestKind`，复用既有 `SelectStatement` / `CaseClause`。
+- 能力：解析 `Select Case expression`、多个 `Case`、`Case Else`；支持逗号分隔的多个普通值、`Case Is <operator> expression` 比较项和 `Case lower To upper` 范围项；支持嵌套 Select Case、分支语句体和缺少 End Select 的诊断。
+- AST：Case 测试明确区分 `CaseValue`、`CaseComparison`、`CaseRange`；比较项保留运算符 Token，范围项分别保留上下界表达式，供后续语义分析与执行使用。
+- 测试：覆盖普通值及多值、Case Else、To 范围、Is 比较、嵌套 Select Case 和缺少 End Select。
+- 限制：仅完成语法解析；尚未实现 Case 值类型兼容、范围比较规则、Case 匹配顺序/互斥语义、重复或非末尾 Case Else 检查，以及 Select Case 运行时分支执行。
+- CI：早期提交因 gofmt 字段对齐检查失败；依据 Actions 输出修复 AST 与解析器文件格式。最终解析器格式修复提交 `0c34747c4d8b915889d627d7b28f86eac3d45562` 对应 run `46310633968`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 下一步：实现 With...End With 解析，重点处理点号成员引用与嵌套 With 的语法结构；随后进入 P1-07 错误恢复和诊断体系完善。
+
+
+### 2026-11-30 — P1-06 With...End With 语句解析
+- 状态：初始实现已提交，等待 GitHub Actions 对最终文档同步提交完成验证。
+- 交付：新增 `internal/parser/with_statements.go`、`with_statements_test.go`；扩展 `internal/parser/statements.go` 的 With 分派和 `internal/parser/parser.go` 的 With 上下文。
+- 能力：解析 `With expression ... End With`；支持嵌套 With；支持 With 块内以点号开头的隐式成员引用，以及后续成员链和调用表达式（例如 `.Range("A1").Value`）。
+- AST 约定：复用既有 `ast.WithStatement`；With 块内的点号成员以 `ast.MemberExpression` 表示，首层 `Receiver == nil`，由后续语义分析绑定到最近的 With 接收者；嵌套 With 的接收者可引用外层 With 的隐式成员。
+- 诊断：缺少接收对象表达式、缺少 `End With`、结束标记不完整及 With 外部的前导点号均产生语法诊断。
+- 测试：覆盖普通 With、隐式成员赋值、成员链/调用、嵌套 With、缺少 End With 和 With 外部点号拒绝。
+- 验证：实现提交已写入 GitHub；对应 Actions runs `46310901209`、`46310906245`、`46310910002`、`46310912740` 已创建，最终结果待确认。未声称本地执行 Go 测试。
+- CI 复盘：首个测试提交发生在 With 解析器文件提交之前，因 `parseWithStatement` 尚未入库而失败；随后完整代码状态暴露 `with_statements.go` 的 gofmt 对齐问题。首次格式调整未覆盖第二处分支结构体字段，Actions run `46311000390` 再次报告 gofmt 失败；已完整修正并提交 `d1751e51f928c278f1b27dbab8a121b2113751e1`。该提交的 Actions run `46311069540` 正在执行，最终 gofmt、`go test ./...`、`go vet ./...` 结果尚未确认。
+- 限制：本任务仅实现语法与 AST 表达；隐式接收者绑定、对象成员存在性/可访问性、默认成员解析、对象引用语义及运行时执行仍未实现。
+- 下一步：确认最终 CI；修复发现的问题后进入 P1-07，集中处理语句级同步点、嵌套块错误恢复和诊断定位稳定性。
+
+
+### CI 复盘与修复 — With 前导点号错误恢复
+- CI 结果：With 格式修复提交 d1751e51f928c278f1b27dbab8a121b2113751e1 对应 run 46311069540，以及状态文档提交 96bdfc45529befe3b2b5b416e75d098f1cda4fcd 对应 run 46311094592 均未通过完整测试。失败不是格式问题：TestLeadingDotOutsideWithReportsDiagnostic 发现非法 `.Name = ...` 在产生诊断后，成员名 Name 仍被外层解析器当作独立赋值目标，错误 AST 未被抑制。
+- 修复：在语句入口识别 With 外部的前导点号，发出 PAR141 并同步到当前换行/冒号边界，避免将同一非法语句的剩余 token 误解析为新语句；同步点不吞掉分隔符，以便外层循环正常恢复。
+- 回归测试：新增 TestLeadingDotRecoveryPreservesFollowingStatement，验证非法行不会生成 AST，同时下一行合法赋值仍被保留。
+- 修复提交：解析器 4e5be625bed6b692c5f83c45d1ff49cf9cb0ee7c；测试 ccbe21bc41fe6d8d25254e070f4f51573314cc5b。
+- 验证状态：修复已推送，新的 GitHub Actions 结果待确认；在 CI 完成前，P1-06 With 仍标记为部分完成。
+- 下一步：检查修复提交 CI；通过后继续 P1-07，系统化覆盖语句边界同步、嵌套块终止符恢复、错误后有效语句保留和诊断稳定性。
+
+
+### 2026-11-30 — P1-07 语句级错误恢复初始实现
+- 状态：进行中；当前只交付通用语句边界恢复的第一步，不代表整个 P1-07 已完成。
+- 设计：语句列表解析器在子语句解析失败且当前位置不在换行、冒号、EOF 或外层块终止符时，丢弃当前语句剩余 token；保留分隔符和外层终止符，使解析可继续且不破坏父级块结构。
+- 实现：扩展 parseStatementList，新增 atStatementBoundary；复用 synchronizeStatement 作为行/冒号级同步点。此前 With 外部前导点号也使用同一同步策略。
+- 测试：新增 TestMalformedStatementRecoveryPreservesFollowingStatement，输入包含错误 If 头部与下一行合法赋值，要求只生成合法赋值 AST 并保留诊断。
+- 提交：实现 be9157068990b0ccd64b9033020222e6fd129793；测试 7bc971edf95c7f01259e81bbe96d163033a2cb56。
+- CI：实现 run 46311545684、测试 run 46311548487 已启动，最终结果待确认。
+- 后续：补充嵌套 If/For/Do/Select/With 的错误终止符恢复测试，检查错误是否跨越块边界；统一诊断编号和位置策略，再评估 P1-07 验收。
+
+
+### 2026-11-30 — P1-07 嵌套块终止符保护
+- 问题：原 If/Select/With 结束标记解析先消费 `End`，再检查后续关键字；当内层块缺少自己的结束标记、却遇到外层 `End Select` 或 `End With` 时，内层解析器会吞掉外层终止符，导致父级块无法恢复。
+- 修复：新增 matchEndBlock，只有精确匹配 `End If`、`End Select` 或 `End With` 时才消费两个 Token；不匹配时保留 Token 给外层解析器。If、Select Case、With 的结束标记解析均改为精确匹配。
+- 测试：新增 TestMismatchedNestedBlockTerminatorRemainsForParent，验证缺少 End If 的 If 位于 Select Case 内时，内层产生诊断，但外层 End Select 仍能正确结束，且 AST 保留外层 Select 和内层 If。
+- 提交：通用匹配与 If 修复 aaf511ada5228d88e3f938bc2533849914ff36cf；Select 修复 052b8d95a58cf3543546f3f6037b3b6063c9282b；With 修复 4014a3e7734b32afe138bede0a706967e4b05688；回归测试 f7deb8f8ae71ad66bfbb3eb378081374001b34f2。
+- CI：上述提交的 Actions runs 46311628727、46311631724、46311635288、46311638558 正在执行；目前格式检查已通过，测试及 vet 最终状态待确认。
+- 后续：扩展到 For/Do/While 的终止符错配场景；检查块解析器在缺少终止符时的 Span 终点；统一诊断代码与错误恢复策略后再验收 P1-07。
+
+
+### 2026-11-30 — P1-07 循环块异类终止符恢复
+- 问题：For/For Each、Do...Loop、While...Wend 的语句体解析器只识别自身结束标记。内层循环缺少 Next/Loop 时，遇到外层循环的 Wend/Loop/Next 可能将该 Token 当作普通表达式消费，破坏外层块结构。
+- 修复：新增 isBlockTerminator，识别 Next、Loop、Wend 及 End If/End Select/End With；嵌套语句列表在遇到非本层的结构终止符时停止消费，将 Token 留给外层解析器。atStatementBoundary 同步纳入结构终止符判断。
+- 测试：新增嵌套 Do 缺少 Loop、嵌套 For 缺少 Next 两项回归测试，均验证外层 While 能消费自己的 Wend，内层 AST 保留且产生缺少终止符诊断。
+- 提交：解析器 9d8fc5d8b29a0830122ccbc8b7747d5773510d0f；Do 场景测试 1330517352bfe627d30841da4f00fdcdbdb8d490；For 场景测试 c48d62e9ab984aa1def62b6108b380059005a220。
+- CI：相关 GitHub Actions 已触发，最终格式、测试和 vet 结果待确认。
+- 后续：继续验证混合循环嵌套（For/Do/While 相互嵌套）、错误块后的同级语句恢复，以及块节点 Span 在缺失结束标记时的边界；之后统一诊断编号与消息结构。
+
+
+### P1-07 补充验证 — 混合循环、诊断与源码范围
+- 新增混合嵌套测试：While → For → Do 的合法结构可完整形成嵌套 AST；测试提交 127a03c44b127a238e645367d91b5adb12439be9 对应 run 46312653820 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 新增错误诊断验证：检查缺少 Loop/Next/Wend 时的稳定诊断代码（PAR125/PAR122/PAR128）及 `Diagnostic.IsValid()`；新增缺失内层终止符时 AST Span 不越过外层 Wend 的验证。
+- CI 复盘：诊断测试提交 460c7866842ea183a770d0d27ff258a0b9afd917 与 Span 测试提交 53be8c479e8c74b38309aa0b7e97bc4b33e6d394 均在 gofmt 阶段失败，原因是测试用例结构体字段未按 gofmt 对齐；不是测试断言失败。已在 217d91e7bb31a740c6ff1cab4be066740b1ad4fe 修复格式。
+- 当前验证：循环终止符恢复实现提交 9d8fc5d8b29a0830122ccbc8b7747d5773510d0f 及基础恢复测试提交 1330517352bfe627d30841da4f00fdcdbdb8d490 均通过完整 CI；新增诊断/Span 测试的格式修复提交 217d91e7bb31a740c6ff1cab4be066740b1ad4fe 的 CI 尚待完成，不能提前标记全部通过。
+- 下一步：确认最新 CI；随后补充语句诊断规范和错误后同级语句恢复矩阵，再评估 P1-07 是否满足验收。
+
+
+### P1-07 CI 验收更新 — 循环恢复回归集通过
+- 最新测试代码提交 `217d91e7bb31a740c6ff1cab4be066740b1ad4fe` 对应 Actions run `46312723571` 已通过：gofmt、`go test ./...`、`go vet ./...` 全部成功。
+- 覆盖范围现包括：While/For/Do 混合嵌套；内层 Do 缺少 Loop、内层 For 缺少 Next 时保留外层 Wend；诊断代码 PAR125/PAR122/PAR128 与 Diagnostic.IsValid；内层块 Span 不跨越外层终止符。
+- 两个中间测试提交 `460c786`、`53be8c4` 曾因测试文件 gofmt 字段对齐失败，格式修复后完整 CI 通过；这两个中间失败不是测试断言失败。
+- P1-07 仍为进行中：下一步继续梳理诊断代码与消息规范、错误位置策略，并补充跨控制结构错误输入矩阵；未完成前不进入“已完成”状态。
+
+
+### P1-07 诊断契约与编号分区
+- 新增 `docs/DIAGNOSTICS.md`，明确 Parser 诊断字段契约、编号责任域、已分配的控制流错误码和新增诊断的变更规则。
+- 统一契约：所有 Parser 诊断必须具有稳定 Code、Severity、Message 和有效 Span；当前错误统一由 `errorAt` 生成，消息统一附带实际 Token；RelatedInformation 暂保留为可选字段。
+- 新增 `internal/parser/diagnostics_test.go`，覆盖表达式、调用、If、For、Do、While、Select Case、With 等错误输入，逐项检查 `Diagnostic.IsValid()` 和 Error 严重级别。
+- 测试提交 `2cfa1eaed8a4aa5680c210248ff68b9bc02cbb67` 对应 run `46312850789`：gofmt、`go test ./...`、`go vet ./...` 全部通过；诊断规范文档提交 `479b7704d713b64362b4c6f306ef28658f14ef03` 已写入。
+- 限制：目前完成的是契约与编号分区文档化，不代表所有历史诊断代码已迁移为具名常量；Lexer/Semantic Analyzer 的编号空间和本地化消息仍待设计。
+- 后续：继续完成跨控制结构错误输入矩阵及恢复后的后续语句保留测试；再评估 P1-07 验收，不将“有统一文档”误报为全部诊断体系完成。
+
+
+### P1-07 跨控制结构终止符恢复矩阵
+- 新增测试覆盖：内层 If 缺少 End If 时保留外层 End With；内层 For 缺少 Next 时保留外层 Loop；内层 Do 缺少 Loop 时保留外层 Next。
+- 测试提交 `31663a26d994edf7d442ddf897769326fb1ec1b3` 对应 run `46312936095`、`49d8b2205887b6488d5e71a4af1ad96562c4c027` 对应 run `46312939446`：gofmt、`go test ./...`、`go vet ./...` 均通过。
+- 结果：当前已覆盖 If/Select/With 与 For/Do/While 的主要异类终止符交接场景；仍需检查同类嵌套缺失终止符的歧义策略、冒号分隔恢复，以及诊断编号常量化。
+
+
+### P1-07 同类嵌套与冒号分隔恢复
+- 新增冒号分隔错误恢复测试：非法 With 前导点号语句在冒号处停止同步，后续同一物理行的合法赋值仍被解析。提交 `e707f826dd83108cab8d647f3a97babb0f1e93d3` 对应 run `46313017690` 全部通过。
+- 新增同类嵌套策略测试：同类嵌套 While 的一个 Wend 绑定到最近的未闭合 While；内层闭合，外层报告缺少 Wend，不将唯一终止符跨层重复消费。提交 `f4cb7e5b3696453943a42d3a43b3d1a393da5f8d` 对应 run `46313020874` 全部通过。
+- 当前错误恢复矩阵已覆盖：不同种类控制块终止符交接、同类嵌套的最近块绑定、换行与冒号同步、错误后合法语句保留、诊断结构有效性和 AST Span 边界。
+- P1-07 后续剩余工作：将诊断编号逐步具名常量化，补齐模块级解析器/声明解析器的诊断契约回归，并复核 Lexer 与 Parser 的错误恢复边界；因此本任务仍不标记完成。
+
+
+### P1-07 Parser 诊断编号常量化
+- 新增 `internal/parser/diagnostic_codes.go`，集中定义当前已分配的 PAR001–PAR007、PAR101–PAR141、PAR200–PAR209、PAR220–PAR226、PAR230–PAR232、PAR240–PAR254、PAR260–PAR267、PAR270–PAR272、PAR280–PAR285 诊断代码常量。
+- 表达式、语句、模块、变量/常量、过程、Enum/Type、Declare、Event、Attribute、Select Case、With 等解析器已改为引用集中常量，避免在语法分支散落硬编码编号。
+- 最新解析器改造提交 `c5de90a893838e4ffb6f9d4f2cc816b99306664a` 对应 Actions run `46313158909`：gofmt、`go test ./...`、`go vet ./...` 全部通过；各解析器分批迁移提交也已通过相应 CI。
+- 当前 Parser 诊断编号已集中管理；尚未迁移 Lexer 和未来 Semantic Analyzer 的编号体系，后续需明确不同子系统的前缀与稳定性策略。
+- P1-07 仍在进行中：继续补齐模块级/声明级错误恢复契约测试，复核词法错误与语法错误并存时的诊断顺序和位置。
+
+
+### P1-07 完成 — 语法错误恢复与诊断体系初始验收
+- 交付：语句级同步、结构终止符保护、If/Select/With 精确结束标记匹配、For/Do/While 异类终止符交接；换行/冒号同步；同类嵌套最近匹配策略；缺失结束标记时 AST Span 边界保护。
+- 诊断：统一 `errorAt` 构造行为；新增 `diagnostic_codes.go` 集中管理所有当前 Parser PAR 编号；新增 `docs/DIAGNOSTICS.md` 记录字段契约、编号分区、同步点和终止符恢复策略。
+- 测试：覆盖表达式、语句、控制流、模块、变量/常量、过程、Enum/Type、Declare、Event、Attribute 等诊断结构；验证诊断 Code/Severity/Message/Span 有效性，错误后合法语句保留，嵌套块终止符交接和源码 Span。
+- 最新扩展测试提交 `b634ef44a0d0e81e98b9b50f1af61e151c616501` 对应 run `46313325943`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 验收结论：P1-07 标记完成。边界：当前完成的是 Parser 诊断与恢复基础设施；Lexer 诊断体系、Semantic Analyzer 诊断、IDE 本地化消息和 RelatedInformation 的系统化使用不属于本任务完成范围。
+- 下一阶段：P2-01/P2-02，先定义模块/过程/类符号模型，再实现符号表、作用域与名称解析；Option Explicit 等模块语义随后接入。继续保持 VBA Runtime 独立，Office 对象由 Host Adapter 对接既有 Go Office 内核。
+
+
+### P2-01 开始 — 项目、模块、过程与类模型
+- 目标：在 AST 之上增加独立项目容器层，组织多个 VBA 模块、过程索引、类模块视图和外部项目引用；不将语义符号表或运行时对象提前塞入 AST。
+- 设计约束：项目模型只依赖 AST；模块名称按 VBA 不区分大小写的规则检测重复；保留源码路径和原始 AST；Class/Document/Form 模块暴露类视图；不依赖 Office 内核。
+- 验收：支持创建项目、添加/查找模块、索引过程、构建类模块视图、检测重复模块名和非法输入；有独立单元测试。
+- 状态：进行中。
+
+
+### P2-01 完成 — 项目、模块、过程与类模型
+- 新增 `internal/project`：Project 聚合 Modules 与 References；Module 保留 AST 和源码路径，并索引 Procedure；Class 视图由 Class/Document/Form 等非标准模块派生。
+- 名称处理：模块和引用名称按不区分大小写检测重复；过程查询保留同名 Property Get/Let/Set 访问器。
+- 测试：覆盖项目创建、模块添加/查找、过程索引、类视图、Property 访问器集合、重复模块/引用和非法输入。
+- 最新格式修复提交 `83e2fd8839f833cf2c65a15f17ad987a489584b6` 对应 Actions run `46313563338`：gofmt、`go test ./...`、`go vet ./...` 全部通过。此前两个中间提交因 model.go 字段对齐未通过 gofmt，已修复。
+- 验收：P2-01 标记完成。项目模型不负责语义符号解析、作用域或运行时执行。
+
+### P2-02 开始 — 符号表、作用域与名称解析
+- 目标：建立独立于 AST 和 Project 的语义符号层；实现局部声明、父作用域查找、VBA 大小写不敏感名称规则和重复声明检测。
+- 首步范围：Scope/ Symbol 基础模型、嵌套作用域查找、局部遮蔽规则、Property Get/Let/Set 同名访问器组；随后再把 Project/Module/Procedure 声明映射为符号。
+- 状态：进行中。
+
+
+### P2-02 初始交付 — 符号表、嵌套作用域与 Project 映射
+- 新增 `internal/semantic/scope.go`：Scope/ Symbol 基础模型；项目、模块、类、过程、块、UDT 字段作用域类型；名称大小写不敏感；局部遮蔽；父作用域查找；确定性本地符号快照。
+- 声明规则：同一作用域重复名称报错；不同 Property Get/Let/Set 访问器允许组成同名组，重复同类访问器拒绝；`LookupAll` 返回最近作用域的完整同名组。
+- 新增 `BuildProjectScopes`：将 Project/Module AST 声明映射为项目、模块、过程、UDT 字段作用域；索引变量、常量、过程、参数、Enum/成员、UDT/字段、Event、Declare 和 Class 模块。
+- 测试覆盖：大小写不敏感查找、父作用域回退、局部遮蔽、重复声明、属性访问器组、Project 声明映射、参数与模块变量可见性、UDT 字段作用域、Class 模块符号。
+- 最新测试提交 `1b538bf756a9d07cc491eca0c556367707bce32a` 对应 Actions run `46313875937`：gofmt、`go test ./...`、`go vet ./...` 全部通过。中间测试提交因一处复合字面量缩进未通过 gofmt，已修正。
+- 限制：尚未完成 Option Explicit 未声明名称诊断、默认成员/内置符号注册、跨模块限定名称与引用项目解析；当前为 P2-02 的基础符号与作用域层。
+
+
+### P2-02 补充交付 — 限定名称与表达式标识符绑定
+- ProjectScopes 新增模块成员限定查找接口 `ModuleMember(moduleName, memberName)`；返回模块本地同名声明组，不回退到项目级作用域，避免将限定查找与普通词法查找混为一谈。
+- Class/Document/Form 模块使用 ClassScope；标准模块使用 ModuleScope。新增 `LookupLocalAll` 保留 Property Get/Let/Set 同名访问器组。
+- 新增 `ResolveExpression`，遍历表达式 AST，收集 Identifier/New 表达式的符号绑定；未解析名称保留为 Symbol=nil，由后续 Option Explicit/语义规则决定是否报错；对象成员名不作为词法标识符解析，成员访问留给对象语义/Host Adapter。
+- 测试覆盖：限定模块成员查找、属性访问器组、ClassScope、跨父作用域表达式绑定、未解析名称保留、成员接收者与成员名区分、New 类名绑定。
+- 最新代码提交 `a479788f851033bc7ca17b6da8f6682309c897bf` 对应 Actions run `46314089761`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- P2-02 仍在进行中：尚未实现 Option Explicit 未声明名称诊断、完整默认访问级别推导、Friend 类成员的实例级访问检查和引用项目解析；这些完成后再验收本任务。
+
+
+### P2-02 补充交付 — 语句树引用收集
+- 新增 `ResolveStatements`，递归遍历赋值、表达式、If、For/For Each、Do、While、Select Case、With、RaiseEvent 参数、ReDim 和 Erase 语句，收集其中的词法名称引用。
+- For/For Each 循环变量、ReDim/Erase 目标作为名称引用记录；不在解析阶段自动创建变量。未解析名称继续保留 Symbol=nil，供 Option Explicit 和类型/赋值语义阶段决定诊断。
+- With 隐式成员（Receiver=nil）不会错误地按普通局部标识符解析；对象成员名与显式接收者分开处理。
+- 新增语句引用测试：验证模块/过程作用域绑定、循环变量和未声明名称收集，以及 With 接收者/隐式成员处理。
+- 最新格式修复提交 `08e8ff0dd5b8cfc7b77420614904003a8bd9323f` 对应 Actions run `46314237268`：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 限制：当前只收集引用，不生成未声明变量诊断；过程内 Dim/Static/Const 声明尚未完整进入 AST，因此过程局部符号收集仍有待解析器补齐。
+
+
+### 2026-11-30 — P2-02 过程局部声明解析与符号收集（进行中）
+- 目标：将过程体内的 Dim、Static、Const 声明纳入 AST 和 ProcedureScope，使局部名称参与词法查找，并与参数/模块成员执行重复声明检查。
+- 已提交：新增 `ast.LocalDeclarationStatement`；语句解析器识别过程体中的 Dim、Static、Const；语义构建器递归扫描 If、For、For Each、Do、While、Select Case、With 和 Block 语句，将局部变量/常量登记到过程作用域。
+- 测试新增：过程内多变量 Dim、Static、Const 解析；嵌套控制流内局部声明收集；常量/变量符号分类；Static 标志保留在语义 Symbol 上；参数与局部变量重名冲突。
+- 代码提交：`60f6244`（AST）、`371d720`（Parser）、`6f28572`（Semantic）、`2392ffe`（Parser tests）、`87fa4bc`（Semantic tests）；随后修正 gofmt 并提交 `5b58ca0`；为 Static 局部变量补充语义元数据的提交为 `83351d9`。
+- 验证：最终代码提交 `83351d9b1d08a03342889144b105f46c9d8bdf8e` 对应 GitHub Actions run `46316107147`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前中间提交曾因 gofmt 和 Static 元数据来源问题失败，均已修复；未将中间失败状态视为最终结果。
+- 限制：过程内声明目前支持 Dim/Static/Const 的初始语法路径；局部声明位置约束、Static 生命周期、过程内访问修饰符非法组合、声明类型检查及 Option Explicit 诊断仍未实现。
+- 下一步：继续实现 Public/Private/Friend/Global 可见性及跨模块名称解析，避免在可见性规则确定前错误地把所有模块成员视为全局可见。
+
+### 2026-11-30 — P2-02 模块可见性与跨模块名称解析（进行中）
+- 目标：将 AST 声明中的 AccessModifier 映射到语义符号，并提供受模块可见性约束的跨模块查找，避免把 Private 成员错误导出。
+- 实现：Symbol 新增 Access、ModuleName 元数据；BuildProjectScopes 为变量、常量、过程、Enum/成员、UDT、Event、Declare 保留声明访问级别。
+- 新增 API：ResolveUnqualified 从当前模块开始查找；当前模块本地声明优先，随后只考虑其他标准模块中显式 Public/Global 成员；多处公开同名声明返回 ErrAmbiguousName。ResolveQualifiedModuleMember 支持标准模块限定查找，跨模块仅公开成员可见，同模块仍可访问 Private 成员。
+- 类模块成员不作为标准模块限定名称导出；其访问需通过对象实例成员语义处理，避免把类成员错误当作全局过程。
+- 测试：Public/Private 跨模块可见性、同模块 Private 查找、多个公开成员歧义、限定模块名称的可见性和类模块排除。
+- 代码提交：77f89f49（符号访问级别元数据）、ec2c8598（解析 API）、6f23931d（测试）；格式修正提交：1679d89c、b2c1d391。
+- 验证：中间提交因 gofmt 失败；最终代码提交 `26bed7b7d884a6be7de301cca5696ea87a3b12e7` 对应 Actions run `46316658862`：gofmt、`go test ./...`、`go vet ./...` 全部通过。此前中间提交因测试文件 gofmt 未通过，已修复。
+- 语义边界：本阶段只将显式 Public/Global 作为标准模块跨模块导出条件；DefaultAccess 的隐式规则、Friend 的类实例可访问性、属性访问器组合的可见性一致性、引用项目优先级与歧义规则仍待专门实现和参考行为验证。
+- 下一步：验证本轮 CI；继续实现 Friend/Class 访问模型与声明访问级别一致性，再进入 Option Explicit 未声明名称诊断。
+
+### 2026-11-30 — P2-02 类实例成员可见性
+- 交付：`ProjectScopes.ResolveClassInstanceMember`，按调用方模块、目标类模块和成员名执行实例成员可见性查找。
+- 规则：Public 对同一 VBA Project 内其他模块开放；Friend 仅对类过程符号开放项目内访问；Private 与 DefaultAccess 暂按仅声明类模块可见处理；标准模块不能作为类实例目标。
+- 测试：覆盖 Public/Friend/Private/DefaultAccess、大小写不敏感、同类 Private 访问、非类目标拒绝，以及 Friend 非过程成员不跨模块开放。
+- 限制：此 API 假设上游已确定接收者类类型；尚未实现对象表达式类型推导、完整访问修饰符合法性诊断、DefaultAccess 语言默认规则、跨项目引用可见性和 Property 访问器组一致性检查。
+- 验证：代码和测试已提交 GitHub；最终提交 `79b063e127703d89a8619dcc08aa02b08af4fd54` 的 GitHub Actions run `46317542693` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 下一步：根据 CI 结果修复问题；随后实现 Option Explicit/Compare/Base 的模块选项语义，并在符号解析完成后建立未声明标识符诊断。
+
+
+### 2026-11-30 — P2-03 模块 Option 语义初始实现（进行中）
+- 新增 `internal/semantic/options.go`：`ModuleOptions` 保存 Explicit、Compare 和 Base；未显式声明时采用 VBA 模块默认值（Explicit Off、Binary 比较、Base 0）。
+- 新增 `AnalyzeModuleOptions`：解析并验证 Option Explicit、Option Compare Binary/Text/Database、Option Base 0/1；选项名称不区分大小写；重复选项、未知选项、缺失/非法值产生带源码范围的 SEM 诊断。
+- 新增 `AnalyzeProjectOptions`：按模块分别计算选项，避免将模块级设置错误地提升为项目全局设置。
+- 语义边界：Database 比较模式只保留为配置枚举，实际排序/区域规则交由宿主提供；尚未接入字符串比较执行路径和数组分配器；已新增 `DiagnoseUndeclaredIdentifiers` 与 `ResolveAndDiagnoseOptionExplicit`：Option Explicit On 时对未解析词法引用产生 SEM007，Off 时不产生该诊断；Me 作为内建类引用排除。内置函数/常量和引用项目符号仍需由调用方先注册到作用域，完整模块/声明表达式遍历尚未接入。
+- 测试：覆盖默认值、Explicit、Compare 三种模式、Base 0/1、大小写不敏感、重复/未知/非法选项、模块间设置隔离及诊断结构。
+- 验证：Option 配置初始实现提交 `57e472125ed23c276c721733a4855c8faaca7947` 对应 run `46318173022` 已通过 gofmt、`go test ./...`、`go vet ./...`；Option Explicit 诊断及测试最终提交 `060ef6f852bb97760112cceec2d054e45b830a41` 对应 run `46318490788` 同样全部通过。此前整数解析类型不匹配及测试文件重复导入问题均已修复。
+- 下一步：将模块选项接入项目语义上下文；扩展声明初始化器/数组边界等表达式引用收集，并建立内置符号注册表，降低 Option Explicit 的误报风险。
+
+
+### 2026-11-30 — P2-03 项目级 Option Explicit 分析集成
+
+- 交付：新增 `internal/semantic/builtins.go`、`project_analysis.go` 及对应测试；扩展 `ScopeKind` / `SymbolKind`，并在 `BuildProjectScopes` 中建立独立 VBA 内置名称父作用域。
+- 内置名称：登记一批常用 VBA 基础类型、常量和内置函数名称，按 VBA 不区分大小写规则查找。该目录仅用于语义名称识别，不代表这些函数已经有运行时实现；宿主类型库、引用项目和完整 VBA 标准库仍需后续扩充。
+- 项目级入口：新增 `AnalyzeProjectSemantics(*project.Project)`，一次性构建项目作用域、分析各模块 Option Explicit/Compare/Base 配置，并汇总语义诊断。
+- Option Explicit 覆盖：过程体表达式引用、模块级变量/常量/Enum/UDT/过程/Event/Declare 声明中的类型引用、常量初始化器、数组上下界、参数默认值，以及过程体内 Dim/Static/Const 声明的表达式和类型引用。
+- 诊断规则：Option Explicit On 时，未解析的词法名称生成 SEM007；内置目录中已登记的名称不再误报；Me 仍按内建类引用排除。Option Explicit Off 仅跳过未声明名称诊断，不创建运行时隐式变量。
+- 测试：覆盖内置 Len、Long 类型识别、过程体未知变量诊断，以及声明类型/常量初始化器中的未知名称诊断。
+- CI：项目分析测试最终提交 `0db3d5f8a5a2dd32de8d121b58e2592c28afebf2` 对应 Actions run `46319955594`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前多个中间提交仅因 gofmt 检查发现格式问题而失败；最终提交已通过完整检查。
+- 当前限制：内置名称表是保守且不完整的清单；尚未建立引用项目/Type Library 符号导入、跨模块公开名称在项目级分析入口中的完整绑定、VBA 版本差异和完整标准库签名；Option Compare 尚未进入字符串比较执行路径，Option Base 尚未进入数组默认下界计算。
+- 下一步：完善声明访问修饰符和默认可见性语义，随后把 Option Compare/Option Base 配置接入 Runtime 设计；之后启动 Variant/值系统，不开发 Office 文档内核。
+
+
+### 2026-11-30 — P2-02 默认访问级别与访问修饰符约束
+
+- 依据 Microsoft VBA 文档补齐默认访问级别：模块级变量和常量默认 Private；Sub/Function/Property 过程默认 Public；Enum、UDT、Event 和 Declare 当前按模块级 Public 默认值建模。显式声明的访问修饰符保持原值。
+- 新增 `EffectiveAccess(moduleKind, declaration)`，由项目作用域构建阶段统一计算符号有效访问级别；标准模块的跨模块非限定解析和类实例成员解析现在使用有效访问级别，而不是把 DefaultAccess 误当成不可见。
+- 新增 `DiagnoseDeclarationAccess`：SEM008 检查 Friend 只能用于类/窗体模块中的过程；SEM009 检查类/窗体模块常量必须为 Private。项目级 `AnalyzeProjectSemantics` 已纳入这组诊断。
+- 测试覆盖：模块变量/常量默认 Private；过程默认 Public；显式 Private/Friend 保留；Friend 在标准模块和变量/常量上的非法用法；类模块 Friend 与 Public 常量限制；默认 Public 过程可跨模块解析，默认 Private 变量/常量不可跨模块解析。
+- 重要修正：原有类实例可见性测试曾将 DefaultAccess 过程视为私有；按 VBA 规则修正为默认 Public。中间提交曾因默认访问级别尚未应用到全部声明类型导致测试失败，随后修正索引映射并更新回归用例。
+- 验证：最终代码/测试提交 `d3e184bd5de7b5cb74b647e9de09c25b6bdd8f0b` 对应 GitHub Actions run `46324117236`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 参考：Microsoft Learn — [Understanding scope and visibility](https://learn.microsoft.com/en-us/office/vba/language/concepts/getting-started/understanding-scope-and-visibility)、[Friend keyword](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/friend-keyword)、[Const statement](https://learn.microsoft.com/en-us/office/vba/Language/Reference/User-Interface-Help/const-statement)。
+- 边界：事件过程自动生成的 Private 规则尚不能仅凭当前 AST 的过程名可靠识别；Option Private Module 对跨项目可见性的影响、引用项目访问控制、属性 Get/Let/Set 访问级别一致性仍未实现。Enum/UDT 等其他声明类别的边界还需用更多 VBA 参考行为样例校验，不宣称全部访问修饰符语义已经完成。
+
+
+### 2026-11-30 — P2-02 Property 访问器访问级别一致性
+- 新增 `SEM010`：同名 Property Get/Let/Set 访问器必须使用一致的有效访问级别。
+- 默认访问级别先通过 `EffectiveAccess` 归一化，因此未显式修饰与显式 Public 的组合不会产生误报；Private/Public 混用会报告诊断。
+- 新增测试覆盖访问级别冲突、默认 Public 与显式 Public 等价，以及不同属性名称互不影响。
+- 修改文件：`internal/semantic/access.go`、`internal/semantic/access_test.go`。
+- 提交：`5757c63`（实现）、`b55ac10`（测试）。
+- 验证状态：已提交 GitHub；本记录写入时尚未取得对应 Actions 结果。不得将本轮测试标记为通过。
+- 下一步：检查 CI；继续补齐 Option Private Module、引用项目可见性与跨模块绑定，然后评估 P2-03 的 Compare/Base 与运行时接入边界。
+
+- 后续修正：SEM010 多属性组诊断按源码声明顺序输出，避免 map 遍历导致诊断顺序不稳定；新增顺序与项目级集成测试。最新实现修正提交 `45ec1b9`，测试扩展提交 `738f835`；CI 状态仍待 GitHub Actions 确认。
+
+- SEM010 诊断进一步保留属性声明的原始大小写名称，并跳过空名称；新增诊断测试使用有效源码 Span。实现提交 `1a045d4`，测试提交 `1a29b50`。CI 尚未返回状态。
+
+
+### 2026-11-30 — P2-03 Option Private Module 语义
+- ModuleOptions 新增 PrivateModule 标志；AnalyzeModuleOptions 识别 Option Private Module，并对缺少 Module 或非法值报告 SEM011。
+- Parser 已有的 Option 语句通用路径可承载该语法，无需增加新的 AST 节点；测试通过 lexer/parser 的完整模块入口验证实际源码。
+- 新增测试覆盖有效声明、缺失 Module 的诊断及诊断有效性。
+- 修改文件：internal/semantic/options.go、internal/semantic/options_test.go、docs/SEMANTIC_DIAGNOSTICS.md。
+- 提交：实现 `838e8f7`，测试 `8ab72ad`，诊断文档 `ea789ca`。
+- 语义边界：PrivateModule 当前仅作为模块配置被保留；跨项目引用/导出解析尚未实现，因此不能声称已阻止外部项目访问。
+- 验证状态：本轮提交尚无可见 GitHub Actions/commit status；未声称测试通过。
+- 下一步：继续完善跨项目引用模型及 Option Private Module 导出过滤，并补充 Property 访问器签名一致性检查。
+
+
+### 2026-11-30 — P2-02-REF-01 已加载项目引用图基础模型
+- 目标：为跨项目名称解析建立显式、可测试的项目引用关系；本任务不提前实现跨项目符号导入。
+- 修改：`internal/project/model.go` 为 `Reference` 增加 `Target *Project`；新增 `AddProjectReference`，通过引用别名注册已加载项目；新增 `FindReference`，按 VBA 不区分大小写规则查找别名。
+- 约束：拒绝 nil 目标和重复别名；允许循环引用图存在，由后续语义解析阶段处理遍历去重和循环依赖；保留既有无目标的 Type Library/外部引用元数据模型。
+- 测试：新增已加载引用别名查找、nil/重复引用拒绝、循环引用图保留测试。
+- 提交：实现 `0e1b0d3`；测试 `29f800b`。
+- 验证：通过 GitHub connector 确认源码和测试文件已写入；本轮未在本地运行 gofmt、`go test ./...` 或 `go vet ./...`，且尚未取得对应 GitHub Actions 结果，故测试状态为待验证。
+- 当前边界：`Project.Reference.Target` 仅表达已加载项目之间的引用边；`BuildProjectScopes`、`ResolveUnqualified` 和 `AnalyzeProjectSemantics` 尚未导入目标项目符号；`Option Private Module` 尚未参与外部导出过滤；引用优先级、限定项目名解析和歧义诊断均未实现。
+- 下一步：实现独立的跨项目导出视图，先按目标项目的模块访问级别及 Option Private Module 过滤，再定义引用优先级与同名冲突规则；补充语义集成测试后接入项目级分析入口。
+
+
+### CI 缺陷修复记录 — 2026-11-30
+- Project Reference 基础模型的首次 CI（run `46325564159`）通过 gofmt，但 `go test ./...` 发现 `isPropertyAccessor` 在 `scope.go` 与本轮 `access.go` 重复定义，导致 semantic 包无法编译。
+- 修复：删除 `access.go` 中重复的私有辅助函数，复用已有实现；修复提交 `08fb653`。
+- 当前修复提交的 GitHub Actions 尚在排队/运行中；在最终结果返回前，不将测试记录为通过。
+
+- CI 验证补充：修复重复的 `isPropertyAccessor` 声明并清理文件尾部格式后，提交 `4a35f6e82a29dd80818ad08f22c59a2d3d2e95ef` 对应 Actions run `46325697839` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。该结果验证了当前 Project Reference 基础模型及现有仓库测试。
+
+
+### 2026-11-30 — P2-02-REF-02 跨项目导出视图初版
+- 目标：将项目内部作用域与对外可见符号分离，落实标准模块成员的跨项目可见性边界。
+- 新增：`internal/semantic/project_exports.go`、`project_exports_test.go`。
+- 规则：只导出标准模块的 Public/Global 过程、变量、常量、枚举/枚举成员、UDT、事件和外部过程；类模块成员不进入项目级导出视图；模块变量/常量等默认访问级别由 `EffectiveAccess` 决定；`Option Private Module` 模块不导出任何成员。
+- 边界：导出视图不修改本项目内的 ModuleScope，因此 Option Private Module 只影响跨项目视图；当前未将视图绑定到引用项目的名称解析，也未实现引用优先级、限定项目别名查找或歧义诊断。
+- 测试：覆盖 Public/Private/默认访问、Option Private Module、类成员排除、nil 输入，以及 Private Module 内部仍可见。
+- 验证：代码与测试已写入 main；待 GitHub Actions 对本轮提交执行 gofmt、`go test ./...`、`go vet ./...`。未声称测试通过。
+- 下一步：将有序引用项目的导出视图接入跨项目 unqualified resolver，明确本地优先、引用顺序及歧义策略，再加入项目别名限定查找。
+
+- CI 过程记录：首次测试提交 `6f50cf0` 的 gofmt 通过，但测试编译发现 nil 输入测试传入了错误的参数类型；已在 `238ee80` 修正测试调用。修复提交对应 Actions run `46326947527` 当前正在执行，最终结果待确认。
+
+- CI 最终结果：修正提交 `238ee80d8657a61343697d2330d8e04d71cbb131` 对应 Actions run `46326947527` 已完成；gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-11-30 — P2-02-REF-03 跨项目引用解析初版
+- 交付：新增 `internal/semantic/project_references.go` 与 `project_references_test.go`；新增 `ProjectReferenceSymbol`；扩展 `ProjectAnalysis` 并将每个模块的引用导入作用域接入名称查找链。
+- 能力：按 `Project.References` 顺序解析未限定导入名称；首个匹配引用具有优先级；同一引用项目导出同名符号时返回明确歧义错误；提供 `ResolveQualified(alias, module, member)` API；引用别名可被 Option Explicit 识别；支持未加载引用保留元数据、重复目标别名及引用环。
+- 测试：新增引用导入、限定查询、优先级、同项目歧义、项目级 Option Explicit 集成和循环/未加载引用测试。
+- 验证：GitHub Actions runs `46333319352`、`46333302004`、`46333510496`、`46333767238`、`46333879778` 均在 `Check formatting` 阶段失败；`go test ./...` 和 `go vet ./...` 均被跳过。虽已修正若干字段对齐，最新检查仍未通过，必须继续定位 gofmt 差异。当前不得记录 go test/go vet 通过。
+- 限制：限定查询 API 尚未接入 MemberExpression 链；歧义结果目前是 Go error，尚未转换为带源码 Span 的 SEM 诊断；导入作用域遇到歧义名称会阻止低优先级引用覆盖，但集成分析尚未报告专用歧义诊断；Type Library 加载未实现。
+- 下一步：先定位并修复 `gofmt -l .` 报告的文件，取得 `go test ./...`、`go vet ./...` 的真实结果；再实现 MemberExpression 限定链绑定和源位置歧义诊断。
+
+
+### 2026-11-30 — P2-02-REF-03 未限定导入歧义诊断
+
+- 交付：项目级语义分析在 Option Explicit 下区分“未声明名称”和“多个引用项目导出同名名称”两种情况。
+- 行为：当当前模块/项目/内置作用域均无法解析某个标识符，而引用 resolver 返回 `ErrAmbiguousReferencedName` 时，不再将其错误归类为 SEM007；诊断遍历在该标识符的 AST Span 上报告 SEM013。
+- 测试：构造两个被引用项目模块同时导出同名过程，验证调用点只产生一条 SEM013，不产生重复 SEM007，并验证源码范围。
+- 验证：提交 `d84029e26eb61112b0e5cb70bcdf1177045f5785` 对应 Actions run `46334899843` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 当前限制：歧义判断依赖已加载项目导出视图；未加载 Type Library 不参与符号冲突分析。成员类别和引用优先级仍需更完整的 VBA 参考行为用例验证。
+- 下一步：扩展引用项目导出类别与声明约束测试，随后进入 Type Reference/UDT/Enum 类型解析和 Variant 值系统。
+
+
+### 2026-11-30 — P3-00 类型引用解析第一阶段
+
+- 目标：在 Variant 值系统和表达式类型推导之前，先建立独立的声明类型名称解析；本任务只产生静态类型元数据，不创建运行时值，也不实现 Office 对象。
+- 新增 `internal/semantic/types.go`：定义 `TypeKind`、`ResolvedType` 和 `ProjectScopes.ResolveTypeReference`。
+- 当前类别：Intrinsic、Variant、Object、Enum、UserDefined、ClassInstance。覆盖 Long/String/Date 等基础类型、Variant、Object、Collection/ErrObject，以及项目内 Enum、UDT 和类模块名称。
+- 可见性：同模块可解析本模块私有 Enum/UDT；其他模块只能解析 Public/Global 类型；加载项目引用的 Public Enum/UDT 可通过模块导入作用域解析。相同名称的公开类型冲突返回 `ErrAmbiguousType`；可见名称不是类型时返回 `ErrInvalidTypeTarget`；不可见或不存在的类型返回 `ErrUnknownType`。
+- 新增 `internal/semantic/type_diagnostics.go`：项目分析对模块声明和过程内局部声明的类型引用执行检查。SEM014 表示未知类型，SEM015 表示目标名称不是类型，SEM016 表示类型名称歧义；类型引用诊断不依赖 Option Explicit，避免把编译期类型错误误当作隐式变量问题。
+- 测试：覆盖 intrinsic/Variant/Object、Enum/UDT/Class、Private/Public 可见性、同名类型歧义、非类型名称、Decimal 非声明类型、未知类型、项目级未知类型源码范围，以及跨项目引用的 Enum/UDT。
+- CI：最终代码提交 `05fa6fe3dd5f675938d3203aa0a95d38fdbc7b11` 对应 Actions run `46335922888` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 过程修正：早期测试暴露了类型符号实际存储在模块作用域而非项目根作用域的问题，已改为遍历模块作用域并单独处理类模块符号；另将未知类型诊断与 Option Explicit 未声明名称诊断分离。中间失败 run 未作为验收依据，最终 run 已通过。
+- 限制：类型引用目前仍为单一名称；尚不支持显式限定的 `ReferenceAlias.TypeName` AST 语法、Type Library 类型加载、类型别名/类型库版本差异、数组元素/过程签名完整兼容性检查；`Decimal` 已按 VBA 规则排除在可声明类型之外；LongLong/LongPtr 的目标平台约束仍需配置化。该阶段不代表完整类型检查已经完成。
+- 下一步：继续实现 Enum/UDT 成员和字段访问的静态解析、Property accessor 签名一致性与参数/返回类型检查；随后建立 Variant 值表示和转换规则。
+
+
+### 2026-11-30 — P3-00 类型成员查询扩展
+
+- 新增 `internal/semantic/type_members.go`。
+- `ProjectScopes.ResolveEnumMember`：先解析可见 Enum 类型，再按 VBA 大小写不敏感规则查询枚举成员；支持本项目与已加载引用项目中的 Enum 声明。
+- `ProjectScopes.ResolveUDTField`：先解析可见 UDT，再查询字段；字段声明直接从 AST 读取，因此已加载引用项目中的 UDT 不需要复制或重建类型作用域。
+- 错误边界：分别区分非 Enum、非 UDT、未知 Enum 成员和未知 UDT 字段。
+- 测试：覆盖跨项目 Enum 成员、UDT 字段、大小写不敏感查询、缺失成员/字段，以及 Enum 被错误用作 UDT 的情况。
+- 验证：最终代码提交 `df7b99f6b9244159ffaf75b2dfc1f73a75829c70` 对应 Actions run `46336073781` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 限制：目前提供类型成员查询 API，尚未将一般表达式中的 `variable.Field` 或 `Enum.Member` 全面绑定到这些 API；接收者类型推导、成员表达式诊断和访问器签名检查仍待完成。
+- 下一步：为声明和过程参数建立类型签名模型，校验 Property Get/Let/Set 的参数数量、索引参数、值参数与返回类型；再将 UDT/Enum 成员解析接入表达式绑定。
+
+
+### 2026-11-30 — P2-02 Property Get/Let/Set 签名一致性检查
+
+- 新增 `internal/semantic/property_signatures.go`，并接入 `AnalyzeProjectSemantics`。
+- SEM017：Property Let/Set 缺少最终值参数，或 Get 与 Let/Set 的索引参数数量不一致。
+- SEM018：同一属性的索引参数在类型、ByRef/ByVal、Optional 或 ParamArray 契约上不一致。
+- SEM019：Property Get 返回类型与 Property Let/Set 最终值参数类型不一致。
+- 类型比较遵循 VBA 标识符大小写不敏感；未显式指定类型按 Variant 处理。Let 与 Set 共存时也会比较其索引参数契约。
+- 测试：覆盖合法 Get/Let 组合、索引参数数量/类型冲突、值参数类型冲突、缺失值参数，以及项目级诊断集成。
+- 验证：最终提交 `d568d84e0f3ce67514ede8eb8077b5f349394fa0` 对应 Actions run `46336306420` 已通过 gofmt、`go test ./...`、`go vet ./...`。新增诊断使旧的 SEM010 集成测试 fixture 暴露出无效的 Let 签名，已修正 fixture 后完整 CI 通过。
+- 限制：目前只校验参数契约的基础部分；尚未覆盖命名参数、默认值表达式可赋值性、ByRef 别名行为、属性访问器的完整声明规则，以及对象引用语义下 Let/Set 的运行时差异。
+- 下一步：把 UDT 字段和 Enum 成员查询接入一般 MemberExpression 的接收者类型解析；随后开始 Variant 值表示、子类型和转换规则。
+
+
+### 2026-11-30 — P3-01 Variant 值模型首版
+
+- 目标：建立不依赖 Office 宿主的 VBA 运行时值表示，明确 Variant 子类型身份与特殊值边界。
+- 新增 `internal/runtime/variant.go`：定义 tagged `Variant` 与 `Kind`，区分 Empty、Null、Nothing、Error、Boolean、Byte、Integer、Long、LongLong、LongPtr、Single、Double、Currency、Decimal、Date、String、Object、Array 和 UserDefined。
+- 表示约束：Currency 使用 10,000 倍缩放的有符号整数；Decimal 使用标准库 `math/big.Rat` 精确承载；Date 暂存为 `time.Time`，尚未实现 OLE Automation 日期序列转换；Object 是不透明宿主引用，不引入 Office 依赖。
+- API：提供各子类型构造函数、受检访问器、Decimal/Array/UDT 防御性复制、标量同子类型比较。Array 与 UDT/对象比较暂不定义；标量比较 API 不等同于 VBA 表达式的通用等号运算。
+- 新增 `internal/runtime/variant_test.go`：覆盖特殊值区分、标量构造/访问、Decimal 精确性与复制、复合值深复制、子类型敏感比较。
+- 新增 `docs/VARIANT_RUNTIME.md`：记录表示契约、已知边界与后续转换/数组/ByRef 工作顺序。
+- 验证：首轮 CI run `46338158401` 仅因新增 Go 文件未执行 gofmt 而在格式检查阶段停止；格式化修复后，最终提交 `3b752b3bfd2d27c6f7b6aedd2d006b4772d8f8e0` 对应 Actions run `46338323300` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 已知限制：尚未实现 VBA 隐式转换、数值溢出/舍入、Decimal 精度尺度限制、OLE Automation Date 序列、区域设置、数组维度/上下界、UDT 声明布局、对象身份比较、变量存储及 ByRef。
+- 下一步：先完成 CI 验证并修复问题；随后建立显式转换结果/错误模型，优先定义 Empty、Null、Nothing、Error 的转换行为，再实现数值转换。
+
+
+### 2026-11-30 — P3-02/03 显式 Variant 转换层首批实现
+
+- 新增 `internal/runtime/coercion.go`：提供显式 `Convert(value, target)`，并以 `RuntimeError` 暴露错误编号、描述和底层原因。
+- 特殊值边界：Null 转换产生 VBA 错误 94；Nothing 转换产生错误 91；Error 值不被静默解包，当前转换失败映射为错误 13；数值范围超限使用 VBA 错误 6。Empty 在当前支持路径中转换为数值零、Boolean False 和空字符串。
+- 数值规则：Boolean 数值表示使用 VBA 的 -1/0 约定；整数转换采用精确有理数中点舍入到偶数，并校验 Byte/Integer/Long/LongLong/LongPtr 范围；Currency 以 10,000 为缩放因子并执行中点舍入到偶数和 64 位范围检查；Decimal 转换保留有理数精度。
+- 字符串规则：当前只提供不依赖区域设置的基础解析；不声称覆盖 VBA 的区域设置、日期字符串或所有内置转换函数。
+- 新增 `internal/runtime/coercion_test.go`：覆盖 Empty/Null/Nothing/Error、Boolean -1/0、整数中点舍入、整数边界、Currency 舍入/溢出、Decimal 精确转换，以及 CBool/CByte/CInt/CLng/CLngLng/CLngPtr/CSng/CDbl/CCur/CDec/CStr 入口。
+- 验证：最终代码提交 `9d277ccadf6869aa89c62e927d00f5dda3a8eba7` 对应 Actions run `46339582749` 已通过 gofmt、`go test ./...`、`go vet ./...`。测试也覆盖 VBA 错误 6 的溢出映射和 NaN Boolean 转换拒绝。
+- 已知限制：当前命名转换入口共享通用转换原语，不代表对应 VBA 内置函数的所有边界行为；未实现 CDate/OLE Automation、Decimal 精度/尺度约束、区域设置、隐式表达式转换、Null 三值逻辑、Error 传播和对象默认成员。
+- 下一步：完成 CI 验证；修正发现的数值边界问题后，再拆分具体 VBA 转换函数，并设计日期序列和 Null 表达式语义。
+
+
+### 2026-11-30 — P3-03 OLE Automation Date 与 CDate 初始实现
+
+- 新增 `internal/runtime/date.go`：实现 `DateFromOADate`、`DateToOADate`，采用 1899-12-30 基准日期、负数日期的小数日规则和毫秒精度；日数差使用 Unix civil-day ordinal 计算，避免 `time.Duration` 在远距离日期上饱和。
+- 新增 `CDate` 入口并接入 `Convert(..., DateKind)`：支持 Empty、数值 OA 序列和明确 ISO 日期/日期时间格式；歧义地区格式拒绝解析。
+- 时区策略：VBA Date 不携带时区；转换只读取/写入年月日时分秒字段，Go UTC 仅作中性存储位置，不执行时区换算。
+- 测试覆盖：OA epoch、正数/负数序列、半天、日期往返、CDate 数值与 ISO 文本、非法/歧义文本、特殊值和范围错误、非 UTC location 的 civil-time 保持。
+- CI：日期转换首轮 CI 曾暴露 `CDate` 与日期测试提交顺序的竞态；后续测试又确认 -0.5 与 +0.5 是同一 civil Date 的非唯一序列表示，已调整往返测试采用规范化序列。代码与测试最终提交 `f4edab557309352f9889872f7eab7584fd3de334` 对应 Actions run `46340325701` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 限制：当前 ISO 子集不是 VBA locale-aware CDate；日期边界和毫秒舍入仍需与目标 VBA 环境差分验证；未实现日期运算、Date 到字符串转换和区域设置。
+- 下一步：继续完善 Decimal 的 96-bit/28 位有效数字与 scale 约束，再实现 Variant 运算和 Null/Error 传播。
+
+
+### 2026-11-30 — P3-04 Decimal 96-bit / scale 28 约束初始实现
+
+- 新增 `internal/runtime/decimal.go`：定义 Decimal 最大系数 `79228162514264337593543950335`，限制小数 scale 不超过 28。
+- Decimal 构造函数统一经过 `normalizeDecimal`；`CDec` 通过同一构造路径，避免绕过范围约束。
+- 使用精确有理数乘以 10^scale，再执行 midpoint-to-even 舍入；优先保留更高 scale，若 96-bit 系数无法容纳则逐级降低 scale；scale=0 仍无法容纳时返回 VBA Overflow 6。
+- 新增测试覆盖正负 96-bit 边界、超界溢出、scale 28、scale 29 舍入中点、正负 ties-to-even、较大整数自动降低 scale，以及 CDec 路径。
+- 实现说明：内部仍以 `big.Rat` 保存归一化后的有限十进制值，目的是精确表达和便于运算；并非原生 96-bit payload。浮点输入按其精确二进制有理数进行量化，需后续与 Microsoft VBA 做差分确认。
+- 验证：代码及测试最终提交 `26414dc7c5e4e66f956685d42c6439ed3fd32355` 对应 Actions run `46340848642` 已通过 gofmt、`go test ./...`、`go vet ./...`；尚未宣称与 VBA 所有 Decimal 舍入边界完全一致。
+- 下一步：完成 Decimal 运算测试后，进入 Variant 算术/比较运算原语与 Null/Error 传播。
+
+
+### 2026-11-30 — P3-05 Variant 运算原语首批实现
+
+- 新增 `internal/runtime/operators.go`：提供 `Add`、`Sub`、`Mul`、`Div`、`IDiv`、`Mod`、`Power`、`Concat` 独立运算入口。
+- 数值运算复用精确有理数读取；Decimal 参与运算时仍经 Decimal 构造约束；Currency 与 Currency 的结果在可表示时保留 Currency；其他基础算术结果暂以 Double 表示。
+- `/` 和 `Power` 返回 Double；`IDiv`/`Mod` 使用当前中点舍入原语将操作数转换为整数；除零映射错误 11。
+- 特殊值首批规则：Null 传播为 Null；Error 原样传播并保留错误码；Nothing 产生错误 91；Concat 通过 CStr 转换，Empty 按空字符串参与。
+- 新增 `internal/runtime/operators_test.go`，覆盖基础算术、整数除法、取模、除零、Null/Error/Nothing、Concat、Decimal 子类型保留。
+- 限制：尚未实现 VBA 完整 subtype promotion matrix、`+` 的字符串/日期歧义规则、完整 Decimal/Currency 运算边界、幂运算所有边界、比较运算及解析器求值器接入；当前行为属于明确的首版子集。
+- 验证：代码与测试最终提交 `d5c5588ecf3ca1d7939fc59437c112c93088afed` 对应 Actions run `46341578425` 已通过 gofmt、`go test ./...`、`go vet ./...`。此前失败均由 gofmt 检查发现新文件格式问题，已修正并重新验证。
+- 下一步：实现比较运算及 Null 比较语义，随后抽取统一 BinaryOperator dispatcher 供 evaluator 调用。
+
+
+### 2026-11-30 — P3-R02 Variant 比较运算与 Binary Dispatcher 首批实现
+
+- 新增 `internal/runtime/comparison.go`：定义 `ComparisonOperator`、`CompareMode`、`CompareValues`，覆盖 Equal/NotEqual/Less/LessEqual/Greater/GreaterEqual。
+- 数值标量按数值进行跨 Variant 子类型比较；Boolean 沿用 VBA -1/0 表示，Empty 在当前数值路径按 0 参与比较。
+- 两个 String 按字典序比较；Binary 模式区分大小写，Text 模式当前使用 Unicode `strings.ToLower`，不等同于系统区域设置排序。
+- 两个 Date 按 civil date/time 比较；Date 与数值比较时使用 OLE Automation serial。
+- Null 传播为 Null，Error 保留错误码传播，Nothing 返回错误 91；Array/UDT/Object 暂不支持比较。
+- 新增 `EvalBinary` 与 `BinaryOperator`，统一分派已实现的算术、连接和关系运算；逻辑运算符及 Is 尚未纳入。
+- 新增 `internal/runtime/comparison_test.go`，覆盖跨子类型数值比较、Boolean/Empty、Currency/Decimal、字符串比较模式、Date 比较、特殊值传播和 dispatcher。
+- 验证：代码与测试提交 `20683040c163556fe50b03fa3f11b79828170578` 对应 Actions run `46341960535` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 已知限制：尚未将 Option Compare 配置传入执行上下文；Text 比较不具备 locale-aware collation；混合字符串/数值/日期比较只走当前显式数值解析子集；未实现完整 VBA 比较转换矩阵、对象身份、数组/UDT 比较和参考环境差分验证。
+- 下一步：为 BinaryOperator 补充逻辑运算符和对象 Is 比较语义，再与 AST evaluator 对接；在接入前先核对现有 AST operator 表达方式，避免重复定义或转换丢失。
+\n\n### 2026-11-30 — P3-R03 Variant 逻辑运算首批实现\n\n- 新增 `internal/runtime/logical.go`：实现 And、Or、Xor、Eqv、Imp 五种二元逻辑/位运算，以及独立的一元 Not 分派。\n- Boolean 输入采用 VBA -1/0 表示；Boolean/Boolean 结果返回 Boolean；Byte、Integer、Long、LongLong、LongPtr 整数输入执行 64 位补码位运算并返回 LongLong。\n- 将五种二元逻辑运算接入 `BinaryOperator` 与 `EvalBinary`；Not 通过 `UnaryOperator` 与 `EvalUnary` 暴露。\n- 特殊值：Null 当前统一传播，Error 保留原错误码，Nothing 返回错误 91。尚未实现 Null 与确定值组合的细粒度 VBA 逻辑结果。\n- 测试覆盖 Boolean 真值表、整数位运算、Not、Null/Error/Nothing 和不支持类型。\n- 限制：不接受浮点、Currency、Decimal、String、Date、Object、Array、UDT 的隐式转换；64 位结果类型和 Null 传播策略尚待 VBA 参考环境差分确认；尚未接入 AST evaluator。\n- 验证状态：代码已提交，等待 GitHub Actions 对 gofmt、`go test ./...`、`go vet ./...` 的执行结果；未完成 CI 前不标记验收通过。\n- 下一步：补充逻辑运算与比较/算术边界的参考行为用例，随后实现 Object 身份比较 Is，并推进 AST evaluator 运算符绑定。\n
+
+### 2026-11-30 — P3-R04 对象身份比较 Is 首版
+
+- 新增 `internal/runtime/object_identity.go`：实现 `ObjectIs(left, right)`，只比较宿主对象引用身份，不读取对象内容或调用 Go 值相等。
+- 语义：同一对象指针返回 True；不同对象即使字段内容相同也返回 False；Nothing Is Nothing 为 True；Nothing 与对象引用比较为 False。
+- 对象边界：Host Adapter 对象必须由指针承载；值类型宿主对象拒绝参与身份比较，避免将结构体值相等误当作引用身份。ObjectValue 收到 typed-nil 指针时规范化为 Nothing。
+- 分派：新增 `BinaryIs` 并接入 `EvalBinary`；既有 BinaryOperator 常量顺序保持不变。
+- 测试：覆盖同一引用、不同引用、Nothing 组合、非对象操作数、值类型宿主对象、typed-nil 以及 BinaryIs 分派。
+- 验证：本次提交触发的 GitHub Actions 结果待确认；未在 CI 完成前标记 gofmt、`go test ./...`、`go vet ./...` 通过。
+- 限制：尚未接入 AST evaluator；未实现 Class Module 实例化、对象变量/ByRef 存储、默认成员、宿主对象生命周期与释放协议，也未进行 Microsoft VBA 差分验证。
+- 下一步：P3-R05，核对 AST 中 BinaryExpression 的运算符表示，将 AST 运算符映射至 BinaryOperator，并把模块级 Option Compare 传入求值上下文。
+
+
+### 2026-11-30 — P3-R05 AST 表达式 evaluator 首版接入
+- 交付：新增 `internal/interpreter/expression.go` 与 `expression_test.go`；Runtime 保持不依赖 AST，依赖方向为 interpreter -> ast/runtime/semantic/token。
+- 能力：递归求值 ParenthesizedExpression、LiteralExpression、IdentifierExpression、UnaryExpression、BinaryExpression；覆盖数值/字符串/日期/Boolean/Empty/Null/Nothing 字面量；标识符通过外部 Resolver 解析；运算符映射覆盖算术、整数除法、Mod、幂、连接、六种比较、And/Or/Xor/Eqv/Imp 与 Is。
+- 模块选项：每次求值显式接收 ModuleOptions；Option Compare Binary/Text 转换为 Runtime 比较模式。Compare Database 因尚无宿主 Collation Provider 而明确返回 ErrUnsupportedCompare，不静默降级；非比较运算不受 Database 模式影响。
+- 求值规则：二元表达式左右操作数按顺序求值；And/Or 不采用 Go 短路规则。表达式错误按原样向上传播。
+- 测试：覆盖运算符优先级与括号、字面量/一元运算、标识符解析、对象 Is、Option Compare Binary/Text/Database 边界，以及 And 的右操作数确实执行。
+- CI：实现提交 `25ad2dc` 首轮检查发现测试错误地假设整数算术会保留 Long 子类型；根据现有 Runtime 契约修正测试为验证 Double 结果。最新测试提交 `8c7cbd3` 对应 Actions run `46348513062`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 限制：本次仅完成表达式求值首版；Call/Member/Index/New、数组访问、赋值、语句执行、过程调用、完整 Variant 隐式转换、Like、Option Compare Database Collation 和 VBA 差分验证未完成。
+- 下一步：建立 Evaluation Context 与变量环境；实现标识符读写和赋值语句执行，再逐步接入 If/Select/循环与过程调用。
+
+### 2026-11-30 — P2-04 / P2-05 执行上下文与基础语句执行首版
+
+- 新增 `internal/interpreter/environment.go`：提供大小写不敏感的变量环境、重复声明检查、常量保护、Variant 值复制，以及 Let/Set 的首批对象引用边界检查。
+- 新增 `internal/interpreter/context.go`：提供 `EvaluationContext`，显式持有模块 `ModuleOptions` 与当前过程变量环境；通过上下文 Resolver 接入表达式 evaluator。
+- Option Explicit：开启时，未声明标识符的读取和赋值返回未知标识符错误；关闭时，首次读取/赋值会创建 Empty Variant 隐式变量。此处是执行层基础行为，尚未替代项目级语义诊断。
+- 语句执行：支持 AssignmentStatement（目标限 IdentifierExpression）、ExpressionStatement 和嵌套 BlockStatement；按 AST AssignmentKind 区分 Let/Set，并传播表达式及赋值错误。
+- 测试：覆盖变量名称大小写不敏感、重复声明、常量不可写、Let/Set 类型边界、赋值后表达式读取、Option Explicit 开关、嵌套块及不支持语句错误。
+- 限制：当前环境只有单一过程级存储区；尚未实现 Dim/Static/Const AST 声明执行、声明类型转换与默认值、模块/过程/全局作用域、ByRef 单元格别名、对象默认成员、成员/索引赋值、If/Select/循环、调用栈和过程调用。
+- 验证：首轮提交 `6799982` 的 Actions run `46355145555` 仅因新增文件未执行 gofmt 而在格式检查阶段停止；格式修复提交 `5de9ec3` 对应 Actions run `46355528040` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 下一步：先根据 CI 结果修复问题；随后接入 LocalDeclarationStatement 与基础类型默认值/转换，再实现 If/Select Case 控制流。
+
+### 2026-11-30 — P2-05 / P3-05 局部标量声明执行首版
+
+- 接入 `LocalDeclarationStatement`，支持过程体内 `Dim`、`Static` 声明节点的标量变量首轮初始化，以及 `Const` 常量表达式求值和只读保护。
+- 增加基础类型默认值：Boolean、Byte、Integer、Long、LongLong、LongPtr、Single、Double、Currency、Decimal、Date、String、Variant、Object。
+- 为有明确标量类型的变量保存声明类型；后续 Let 赋值通过 Runtime `Convert` 转换到声明类型，转换失败时传播 VBA RuntimeError。
+- 对象类型变量初始值为 Nothing，仍要求通过 Set 赋值；Variant 默认 Empty。常量可带基础标量类型并在声明时转换。
+- 测试覆盖 Dim 多变量声明、Long 类型转换与舍入、String/Variant 默认值、Const 类型转换和不可重新赋值，以及数组/未知用户类型明确拒绝。
+- 限制：数组声明暂不分配存储；Static 当前仅识别声明节点，尚未跨过程调用保存值；WithEvents、用户定义类型/枚举/类变量初始化、固定长度字符串和类型后缀尚未支持。未实现内容返回明确错误，不静默按 Variant 处理。
+- 验证：首轮提交 `a198a19` 的 Actions run `46355903136` 在 gofmt 检查阶段发现三个新增/修改文件未格式化；已按 gofmt 规范整理，后续提交重新执行完整 CI。
+- 下一步：实现 If/ElseIf/Else 与 Select Case 的执行语义，随后补充 For/Do/While，并再处理数组存储。
+
+- CI 复核：首轮两次提交因新增测试文件未格式化而未进入测试阶段；修正重复测试片段并按 gofmt 整理后，最终提交 `fc9f46d` 对应 Actions run `46356114729` 已通过格式检查、`go test ./...` 与 `go vet ./...`。
+
+
+### 2026-11-30 — P2-05 / P4-03 块级 If 控制流执行首版
+- 交付：扩展 `internal/interpreter/context.go`，接入 `ast.IfStatement` 执行。
+- 执行规则：按 AST 分支顺序逐个求值；条件通过 `runtime.CBool` 执行 VBA Boolean 转换；仅执行第一个真分支；无分支命中时执行 ElseBody；无 Else 时正常结束；条件或分支执行错误立即传播。
+- 测试：覆盖首个命中分支、Else 分支、无 Else、条件错误传播、数值条件转换及嵌套 If。
+- 边界：当前实现块级 If AST 执行；单行 If 语法是否映射到同一 AST 由 Parser 集成测试继续确认。Exit、GoTo、过程级控制流信号尚未实现。
+- 验证：最终代码提交 `c42f565edcc6b2898fb837a6f22578e9d927cfa7` 对应 Actions run `46366510554`，gofmt、`go test ./...`、`go vet ./...` 全部通过。中间提交 `df144e1` 因测试文件未 gofmt 失败；`1318862` 修复格式后，测试暴露测试夹具引用未声明标识符；后续修正测试赋值后通过。
+
+
+### 2026-11-30 — P4-03 Select Case 执行首版
+- 接入 `ast.SelectStatement`，Selector 只求值一次，按 Case 子句顺序匹配，命中后仅执行首个匹配子句。
+- 支持 `Case value[, value...]`、`Case lower To upper`（含上下界）、`Case Is <op> value` 和 `Case Else`。
+- 字符串比较遵循模块 `Option Compare Binary/Text`；Database 比较继续明确报错，不降级为 Binary。
+- Case 表达式、范围端点、Selector 的错误均向上传播；嵌套 Select 可递归执行。
+- 测试覆盖值匹配、范围匹配、Is 比较、Text 比较、首个命中子句、Case Else、错误传播和嵌套 Select。
+- 边界：Case 逻辑运算与 VBA 比较规则由现有 Runtime 比较原语提供；Option Compare Database 需要宿主排序规则提供者。Exit Select（VBA 本身无该语句）不实现；循环与过程级控制流仍待实现。
+
+
+### 2026-11-30 — P4-03 For...Next 执行首版
+
+- 接入 \`ast.ForStatement\`，实现正向/反向计数循环、缺省 Step=1、循环边界判断和 Next 增量。
+- Start、End、Step 表达式在进入循环前分别求值一次；正 Step 使用小于等于边界，负 Step 使用大于等于边界；初始值不满足边界时执行零次。
+- Step=0 明确返回 \`ErrInvalidForStep\`，避免无限循环；循环变量通过现有 Environment 赋值路径写入，保留已声明类型转换和常量保护。
+- 引入内部控制流信号；For 消费自身范围内的 Exit For，其他 Exit 信号向外传播，嵌套 For 的 Exit For 由最近一层循环处理。
+- 测试覆盖显式/缺省 Step、负 Step、零次执行、Exit For、嵌套循环、Step=0、表达式错误传播及 End 表达式只求值一次。
+- 边界：当前不实现 For Each、Do/While/Wend、过程级 Exit Sub/Function/Property；控制流信号尚未与过程调用栈集成。数值类型提升、溢出及极端浮点循环边界仍需与 Microsoft VBA 参考环境差分验证。
+- 验证：等待本次提交对应 GitHub Actions 的 gofmt、\`go test ./...\`、\`go vet ./...\` 结果；CI 完成前不标记验收通过。
+
+
+### 2026-11-30 — P4-03 Do...Loop 执行首版
+
+- 接入 `ast.DoStatement`，支持无条件 Do、前置 Do While/Until、后置 Loop While/Until。
+- 前置条件在每次迭代开始前求值；后置条件在循环体执行后求值，因此后置形式至少执行一次。While 按真值继续，Until 按假值继续。
+- 接入 Exit Do 内部控制流信号；当前 Do 循环消费自身范围内的 Exit Do，其他控制流信号继续向外传播，嵌套循环由最近一层消费。
+- 统一使用 VBA CBool 转换条件；条件及循环体错误向上传播。
+- 测试覆盖前置/后置 While/Until、前置条件不满足、后置至少执行一次、无条件循环 Exit Do、嵌套 Exit Do 和错误传播。
+- 边界：Do 循环执行首版不代表完整 VBA 错误处理、GoTo/Resume、过程级 Exit 语义已实现；While...Wend、For Each 仍待接入执行。无条件 Do 若无 Exit Do 将按 VBA 语义持续运行，宿主执行预算/取消机制尚未接入。
+- 验证：最终代码与测试提交 `23ffebe85083e09b4fa71300b0c68dba07818221` 对应 Actions run `46370108631` 已通过 gofmt、`go test ./...`、`go vet ./...`。此前两轮 CI 仅暴露格式问题，已按 gofmt 修正后重新验证。
+
+
+### 2026-11-30 — P4-03 While...Wend 执行首版
+
+- 接入 `ast.WhileStatement`，实现 While 条件前测循环；每轮开始前重新求值条件，条件为 False 时结束，初始条件为 False 时循环体执行零次。
+- 条件统一经 Runtime `CBool` 转换；条件求值、类型转换和循环体错误向上传播。
+- While 不消费其他循环控制信号；例如嵌套在 While 内的 Exit For 会继续传播到所属 For 循环处理。VBA While...Wend 没有 Exit While 语句。
+- 测试覆盖正常迭代、初始条件为 False、嵌套 While、条件/循环体错误传播，以及 Exit For 穿过 While 的控制流行为。
+- 限制：无条件成立且循环体不改变条件的 While 会持续运行；宿主执行预算与取消机制尚未接入。该实现不代表完整错误处理、GoTo/Resume 或过程级 Exit 已支持。
+- 验证：最终代码与格式修复提交 `ff39de431060c048969c77754ff8ce15fe6754f9` 对应 Actions run `46370617354` 已通过 gofmt、`go test ./...`、`go vet ./...`。首轮 run `46370468681` 仅因新增代码和测试多余空行未通过格式检查，已修复后完整通过。
+
+
+### 2026-11-30 — P4-03 For Each 数组迭代执行首版
+
+- 接入 `ast.ForEachStatement`，集合表达式仅求值一次；当前首版接受 Runtime `ArrayKind`，按数组元素顺序迭代，并通过现有变量环境更新控制变量。
+- 标量元素使用 Let 赋值；Object/Nothing 元素使用 Set 赋值，以保留现有对象引用赋值边界。
+- For Each 消费自身范围内的 Exit For；其他控制流信号和表达式/赋值/循环体错误继续向外传播。
+- 测试新增：Variant 数组求和、空数组零次执行、Exit For、集合表达式错误和非数组集合拒绝。
+- 明确限制：尚未实现 VBA Collection、宿主对象枚举器、二维/多维数组迭代顺序、对象变量静态类型约束、ByRef 控制变量和数组上下界语义；不宣称完整 For Each 兼容。
+- 提交：解释器实现 `b7cf788c8394f0c060aa3d37e39871af17a936ec`；测试提交 `312551d11dd8645f6b0f8c8eae9e7f52c8f369a8`。
+- 验证：当前尚未取得该测试提交的 GitHub Actions 结果；未声称 gofmt、`go test ./...` 或 `go vet ./...` 通过。
+- 下一步：先核验 CI；再处理 For Each 控制变量的声明类型校验及数组维度/上下界模型，随后进入 On Error/Resume 执行状态设计。
+
+
+### 2026-11-30 — P4-04 On Error Resume Next 执行首版
+
+- Parser 新增 `On Error Resume Next`、`On Error GoTo 0` 和 `Resume Next` 的语法节点解析。
+- EvaluationContext 增加执行上下文级 Resume Next 开关；启用后，语句列表遇到普通运行时错误时跳过当前语句并继续执行后续语句；`On Error GoTo 0` 关闭该模式。
+- 控制流信号（例如 Exit For/Exit Do）不会被 Resume Next 当作普通错误吞掉。
+- 测试覆盖错误语句跳过、后续语句继续执行、GoTo 0 关闭处理模式、控制流信号传播，以及 Resume Next 语句当前不可独立执行的边界。
+- 明确限制：当前不支持 `On Error GoTo label`、标签处理程序、`Resume`/`Resume Next` 的错误处理程序重试/续执行位置、Err 对象和过程级错误状态隔离。`Resume Next` 语法已解析，但在缺少标签处理程序状态时执行会返回明确的未支持错误；不将其误报为完整 Resume 实现。
+- 验证：本轮提交后尚未取得 GitHub Actions 的 gofmt、`go test ./...`、`go vet ./...` 结果；CI 通过前不标记验收完成。
+- 下一步：完善错误处理程序标签跳转与语句位置模型，再实现 Resume/Resume Next 重执行语义及 Err 对象。
+
+
+### 2026-11-30 — P4-05 标签跳转与错误处理执行首版
+
+- Interpreter 为每个 `Execute` 语句序列建立大小写不敏感标签索引；`GoTo label` 可在当前语句列表中跳转，重复标签和未定义目标会返回明确错误。
+- `On Error GoTo label` 在当前执行列表遇到普通运行时错误时转移至指定标签；错误处理程序激活期间再次发生错误不会递归进入同一处理程序。
+- `Resume Next` 在活动错误处理程序中恢复到出错语句之后，并清除 handler-active 状态；在非活动处理程序中使用会返回明确的未支持错误。
+- 新增测试覆盖大小写不敏感 GoTo、错误处理标签转移、Resume Next 恢复及处理程序错误不重入。
+- 限制：标签索引按单次 `Execute` 的语句列表建立；尚不支持从外层跳入嵌套块、跨过程跳转、`Resume` 重试原语句、`Resume label`、Err 对象及过程级错误状态隔离；嵌套块中的错误和向外层标签的 GoTo 信号可向外层语句列表传播。该实现是可测试的首版控制流，不代表完整 VBA 错误处理兼容。
+- 验证：代码已提交；当前尚未取得 CI 结果，不记录 gofmt、`go test ./...` 或 `go vet ./...` 通过。
+
+### 2026-11-30 — P4-04 On Error GoTo 标签语法扩展
+
+- Parser 接受 `On Error GoTo <label>`（标识符或数字标签），并生成 `OnErrorGoToLabel` AST 节点，保留目标标签名称。
+- `On Error GoTo 0` 与 `On Error Resume Next` 的既有语法路径保持不变。
+- 本提交只完成语法与 AST 入口；标签索引、错误转移、handler-active 状态和 Resume 续执行模型尚未实现，因此该语句目前不具备可运行的错误跳转能力。
+- 验证：未执行本地 Go 测试；等待 GitHub Actions 状态确认。不得将 Parser 接受语法视为运行时支持。
+- 下一步：实现执行列表的标签索引和错误跳转，并避免错误处理程序自身错误触发递归处理。
+
+
+### 2026-11-30 — P4-06 过程调用与递归首版
+- 交付：扩展 `internal/interpreter/environment.go`，Environment 增加父作用域引用；新增 `NewChildEnvironment` 创建独立子作用域。
+- 语义：读取按当前作用域到父作用域逐级查找；赋值更新最近一个已声明绑定；新声明始终留在当前作用域；子作用域同名声明遮蔽父级绑定，不修改父级值。
+- 测试：新增 `internal/interpreter/environment_scope_test.go`，覆盖父级读取、大小写不敏感查找、局部遮蔽、父级绑定更新、局部绑定更新和未知名称赋值错误。
+- 新增：Interpreter 模块过程注册、CallExpression 调用分派、独立过程 Environment、调用深度限制（256）、必需 ByVal 参数绑定、Function 同名结果变量、Exit Sub/Exit Function 处理和递归调用。过程错误处理状态在调用期间暂存/隔离，并在返回后恢复调用者状态。
+- 测试：新增 `internal/interpreter/procedure_test.go`，覆盖 Function 返回值、Sub 修改父作用域、局部变量不泄漏、递归阶乘、拒绝 ByRef 和重复注册。
+- 状态：P4-06 部分实现。暂不支持 ByRef 引用回写、Optional/ParamArray/命名参数/遗漏参数、Property 访问器、无括号过程调用语法及模块级过程间可见性规则。
+- 验证：GitHub Actions run `46375293159` 对提交 `c3e8540499210d3d111cbc613f51e29a1bfbc767` 执行格式检查时失败，`go test ./...` 与 `go vet ./...` 因前置格式步骤失败而跳过。已修复 Resume 分支格式及过程声明区多余空行，但格式检查仍失败，尚未取得具体未格式化文件列表；不得将本轮测试记录为通过。
+- 下一步：补齐 ByRef 引用单元与回写语义，再实现 Optional/默认值、命名参数及无括号 Sub 调用；随后把过程错误处理状态与 Resume 语义完整绑定到调用帧。
+
+
+### 2026-11-30 — P4-06 调用注册健壮性与 CI 格式修复
+- 交付：修复 `internal/interpreter/context.go` 中 Resume handler 的多余缩进；修复错误变量声明块的 gofmt 对齐。
+- 过程注册：`RegisterModule` 改为两阶段提交，先验证模块内重复名称、已有注册冲突和空名称，再统一写入注册表，避免失败时留下部分过程。
+- 测试：扩展 `procedure_test.go`，覆盖模块内大小写不敏感重复过程检测、与既有注册冲突时的原子性。
+- CI 诊断：通过 Actions job 日志确认此前失败仅发生在 `gofmt -l .`，定位到 Resume handler 的多余缩进；此前 `go test ./...` 与 `go vet ./...` 未运行。
+- 当前验证：修复已提交；最新 CI run 需要以 Actions 最终结果为准，不能将待运行状态记为通过。
+
+
+### 2026-11-30 — P4-06 嵌套过程调用与数值断言校正
+- 表达式求值器新增上下文调用回调：递归表达式树中的 `CallExpression` 现在会交由当前 `EvaluationContext` 分派，支持如 `n * Factorial(n - 1)` 的嵌套/递归 Function 调用。
+- CI 已验证递归 Function 的嵌套调用错误消失。
+- 修正 For Each 与过程调用测试的数值读取断言：运行时加法按 VBA 数值提升规则返回 Double，原测试忽略 `Int64()` 的转换错误并将零值误判为执行失败；改用 `Float64()` 读取数值结果。该修改修正测试断言，不改变运行时算术行为。
+- 最近提交触发的 Actions run 尚在执行；待完整确认 `go test ./...` 与 `go vet ./...` 后更新验证状态。
+
+
+### 2026-11-30 — P4-06 ByRef 引用参数首版
+- Environment 新增最近作用域变量存储单元查找及引用绑定；ByRef 形参直接共享调用方变量单元，赋值通过原有类型转换/常量约束路径写回。
+- CallExpression 按形参 PassingMode 分别处理 ByVal 值求值与 ByRef 变量标识符绑定；拒绝表达式实参、常量实参、命名/缺失参数及 Optional/ParamArray。
+- 支持 ByRef 引用从外层过程继续转发到内层过程。
+- 新增测试：ByRef 回写、ByVal 不回写、嵌套 ByRef 转发、非变量/常量实参拒绝。
+- CI 基线：Run 730 对提交 `5b40bdb` 的格式检查、`go test ./...`、`go vet ./...` 全部通过。ByRef 代码与测试分别触发 Run 732/733；Run 733 尚待最终结果，当前不将 ByRef 增量标记为 CI 已通过。
+- 限制：ByRef 实参目前只接受标识符；成员/索引左值、完整 VBA ByRef 类型兼容性及属性参数仍未实现。
+
+
+### CI 验证补充 — P4-06 ByRef 首版
+- Run 733 因 `procedure_test.go` 多余空行未通过 gofmt；已修复。
+- Run 736 的 gofmt 已通过，`go test ./...` 发现 ByVal 测试使用 Float64 读取仍为 Long 的原值，测试断言本身错误；已改为 Int64 读取。该问题不是 ByVal 写回行为异常。
+- 最终提交：`a8f34510d4261f56789e773ecbb0190f6619fdc0`。
+- GitHub Actions Run 737：格式检查、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-11-30 — P4-06 Optional 默认值与命名参数首版
+
+- 交付：扩展 `internal/interpreter/context.go` 的过程实参绑定；扩展 `internal/interpreter/procedure_test.go`。
+- Optional：支持带默认表达式的 Optional ByVal 参数在调用时省略；默认表达式由调用方上下文求值，随后沿既有形参类型转换路径绑定。Optional ByRef、无默认值的 Optional 以及 ParamArray 仍明确拒绝。
+- Named arguments：按 VBA 标识符大小写不敏感规则映射参数名；支持命名参数乱序绑定；拒绝未知参数、重复提供参数、命名参数之后再出现位置参数。
+- ByRef：保留现有变量单元引用绑定；命名实参也可绑定 ByRef 标识符，不放宽表达式实参限制。
+- 测试新增：Optional 默认值、命名参数乱序绑定、未知名称和重复参数拒绝；既有 ByRef/ByVal/递归测试继续作为回归覆盖。
+- 提交：实现 `b8988d8225f0b79d8ba413922616ee7f87771ded`；测试 `83ca253b44f06050c03b135e3515ebfaf57f8434`。
+- 验证：尚未取得这两个提交的 GitHub Actions 完整结果；未声称 gofmt、`go test ./...` 或 `go vet ./...` 通过。需优先检查 Parser 对命名实参的 AST 形状和 Optional 默认表达式的语义约束。
+- 已知限制：尚未实现遗漏参数占位符（如连续逗号）、Optional 无默认值的 Missing 语义、ParamArray 打包、命名参数语法的完整 VBA 边界、调用语句无括号形式，以及 ByRef 类型兼容性的完整规则。
+- 下一步：先验收 CI 并修复回归；随后实现遗漏参数占位符与 Missing Variant 语义，再实现 ParamArray 一维 Variant 数组绑定；完成后推进过程级 Err/Resume 状态。
+
+
+### 2026-11-30 — P4-06-02 Optional Variant Missing 与 IsMissing
+- 交付：internal/runtime/variant.go 增加独立的 MissingKind 与 Missing()；internal/interpreter/context.go 支持省略 Optional Variant 参数和命名/位置参数中的遗漏占位符；internal/interpreter/expression.go 支持 MissingExpression 求值；过程调用内置识别 IsMissing。
+- 语义：Missing 与 Empty、Null、Nothing 分离；Optional Variant 无默认值且未提供时绑定 Missing；显式遗漏占位符只允许绑定 Optional Variant；IsMissing 对 Missing 返回 True，对 Empty 等普通值返回 False；Optional 非 Variant 且无默认值拒绝执行。
+- 测试：新增 Optional Variant 省略、首参数遗漏占位符、Empty 与 Missing 区分、非法 Optional typed 参数测试。
+- CI：本轮最新代码提交后尚未取得 Actions 结果；此前发现并修复上轮 procedure_test.go 多余空行导致的 gofmt 失败（修复提交 7a1266d4098dd38b4f8d7981da6436f90516268a 对应 run 46387927986 已通过）。本轮新增代码尚未标记为通过。
+- 限制：IsMissing 当前作为解释器内置过程名处理，暂未加入完整标准库注册表；ParamArray、无括号调用、Missing 的完整语法位置约束和 VBA 差异测试仍待实现。
+- 下一步：检查本轮 CI；修复失败项后实现 ParamArray 的 Variant 数组打包、零实参/多实参和参数边界测试。
+
+
+### 2026-11-30 — P4-06-03 ParamArray 首版
+- 交付：扩展 internal/interpreter/context.go，将 ParamArray 后续实参按顺序打包为 runtime.Array；零实参产生空数组；invokeProcedure 将数组绑定到最后一个 ParamArray 参数。
+- 约束：ParamArray 必须是最后一个参数，且为 ByVal Variant；暂不允许命名传递 ParamArray，也不允许将遗漏占位符作为 ParamArray 元素；无括号过程调用语法仍未实现。
+- 测试：覆盖零实参、多种 Variant 元素打包、ParamArray 非末尾拒绝；runtime Missing 与 Empty/Null/Nothing 的差异测试已补充。
+- 解析器：补齐过程调用尾部逗号与连续逗号的 MissingExpression 节点保留，覆盖 Foo(1,)、Foo(,2)、Foo(,) 和 Foo(,,)。
+- CI：解析器提交 b1499b7 对应 run 46388651671 已通过 gofmt、go test ./...、go vet ./...；ParamArray 首轮测试发现零实参时未提前初始化数组参数；已修复为空 Variant 数组。最终完整状态提交 0fe7c6d4a0e98e614d809e27101f0d1563496c69 对应 Actions run 46388849755，gofmt、go test ./...、go vet ./... 全部通过。
+- 下一步：完成 ParamArray CI 验收；再推进无括号调用与 Property Get/Let/Set 执行。
+
+
+### 2026-11-30 — P4-06-04 无括号过程调用首版
+- 交付：扩展 internal/parser/statements.go，普通过程调用语句支持 `Foo a, b`、成员目标 `obj.Foo a`；显式 `Call` 支持 `Call Foo(a, b)`、`Call Foo a, b` 和 `Call Foo`；统一生成 CallExpression 并复用现有过程调用绑定与执行逻辑。
+- 语法边界：无括号调用仅在语句上下文解析，不把表达式中的 `Foo a` 当作函数表达式；单独标识符仍是普通表达式语句；目前无括号调用不支持遗漏参数占位符。
+- 测试：新增 Parser 测试覆盖一/多参数、成员调用、Call 有括号/无括号/无参数、尾随逗号诊断及单独标识符；Interpreter 集成测试验证无括号 Sub 调用、ByRef 转发和显式 Call 的实际执行。
+- CI：最终代码与测试提交 `bae1fb1e10cb118297168338d9b9074c9da0a020` 对应 GitHub Actions run `46389703575`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 中间修复：诊断码初次遗漏注册导致编译失败，已补齐 PAR150–PAR153；集成测试初版对 Long 加法结果错误地使用 Int64 读取，修正为 Float64 后全量通过。
+- 下一步：开始 Property Get/Let/Set 运行时设计。先补齐宿主对象成员访问契约与对象实例/类模块边界，再将 VBA Property accessor 的参数匹配、Get 读取、Let/Set 写入接入该契约；不得将宿主对象属性与 VBA 类模块自定义 Property 混为一谈。
+
+
+### 2026-11-30 — P4-09-01 Host 对象成员访问协议首版
+- 交付：新增 internal/runtime/members.go，定义可选能力接口 MemberReader、MemberInvoker、MemberLetWriter、MemberSetWriter；扩展 internal/interpreter/expression.go 与 context.go，接入宿主成员读取、成员调用以及 Let/Set 成员赋值；新增 host_member_test.go。
+- 能力：obj.Name 读取；obj.Method(args) 调用；obj.Name = value 写入；Set obj.Name = objectRef/Nothing 写入。对象仍以 runtime.Object 不透明持有，不依赖反射，不引入 Office 内核依赖。
+- 测试：覆盖成员读取、方法调用、Let 写入、Set 写入，以及当前拒绝宿主成员命名参数。
+- 文档：ARCHITECTURE.md 第 25 节明确接口职责和当前限制，并区分宿主对象成员与 VBA 类模块自定义 Property 访问器。
+- CI：核心代码提交 fee8bae 与测试提交 03e63b8 的完整状态对应 Actions run 46390062284，gofmt、go test ./...、go vet ./... 全部通过。
+- 限制：尚未支持索引属性赋值（obj.Item(1) = value）、宿主成员 ByRef/命名参数、默认成员和枚举器；此接口不代表 VBA Class Module 的 Property Get/Let/Set 已可执行。
+- 下一步：实现 VBA 类实例运行时模型（类声明注册、实例字段环境、New 分配、实例身份和生命周期），然后将 Property Get/Let/Set 访问器绑定到实例并执行签名检查。
+
+
+### 2026-11-30 — P4-10-01/02/03 Property 运行时与类实例首版
+- 交付：新增 internal/interpreter/class_runtime.go；EvaluationContext 增加 Class Module 注册表；支持 RegisterClassModule、New ClassName、实例字段环境和独立实例身份。
+- Property：Property Get 通过成员读取/索引成员调用执行；Property Let/Set 支持普通成员赋值和索引属性赋值（`obj.Item(index) = value`）；Property Get 返回变量按声明类型初始化。类实例实现成员读/调用/普通写入/索引写入协议。
+- 测试：新增 class_runtime_test.go，覆盖 New 实例化、两个实例字段隔离、Property Get/Let 读写、Property Get/Set 对象引用传递。
+- 边界：目前只支持无索引参数的 Property Let/Set；类成员调用仅支持位置参数，ByRef 绑定以临时单元处理；Optional 默认表达式、ParamArray、类初始化/终止事件、默认属性、索引属性赋值、类字段访问修饰符和 WithEvents 尚未实现。Class Module 必须显式通过 RegisterClassModule 注册。
+- CI：最终类运行时修复提交 079dc47 对应 Actions run 46391375429，gofmt、go test ./...、go vet ./... 全部通过。中间测试提交曾发现同名 Property Get/Let/Set 被误判为重复成员；已改为按访问器类别分组，同名不同类别允许共存，同类别重复仍拒绝。
+- 下一步：验收索引属性 CI；随后补齐类构造/终止生命周期、默认属性、访问级别和方法调用参数语义。
+
+
+### P4-10-04 — 索引 Property Let/Set 首版（2026-11-30）
+- Runtime 新增 IndexedMemberLetWriter / IndexedMemberSetWriter；Interpreter 将 `obj.Item(index) = value` 的索引实参与赋值 RHS 合并，交给类实例访问器执行。
+- classInstance 将 Property Let/Set 的索引参数按声明顺序绑定，最后一个参数接收 RHS；Property Get 的索引读取复用 MemberInvoker。
+- 新增 indexed_property_test.go，覆盖 `New`、`Property Get Item(index)`、`Property Let Item(index, value)` 的完整往返。
+- CI：索引属性最终代码提交 722942e 对应 run 46391883092，gofmt、go test ./...、go vet ./... 全部通过；中间提交曾暴露赋值分支插入位置错误及格式问题，已修复后通过完整 CI。
+
+
+### 2026-11-30 — P4-10-05/06/07 类对象生命周期与类类型字段
+- 交付：扩展 `internal/interpreter/class_runtime.go`、`context.go`；新增 `class_lifecycle_test.go`、`class_typed_field_test.go`。
+- 生命周期：`New ClassName` 完成字段默认初始化后自动执行无参数 `Class_Initialize`；初始化失败时不返回实例，并保留带类名的错误上下文。
+- 释放：新增 `EvaluationContext.ReleaseObject(value)`，显式释放 GoVBA 类实例时最多执行一次无参数 `Class_Terminate`；释放后成员读/写/调用返回 `ErrObjectDisposed`；重复释放幂等。
+- 设计边界：当前没有引用计数/自动析构，不能把 Go GC finalizer 当作 VBA 确定性生命周期；调用方/宿主需在确认对象不再使用后显式 ReleaseObject。释放操作目前是 GoVBA API，不等同于 VBA 的完整 COM 引用计数行为。
+- 类类型字段：已注册的 Class Module 可用于字段、局部变量和过程返回类型声明；未初始化引用默认 Nothing；支持通过 Property Set 存储另一个 GoVBA 类实例。
+- 测试：覆盖 Initialize 执行、Terminate 单次执行、重复释放、释放后访问拒绝、Initialize 失败、类类型字段默认 Nothing 与 Set 赋值。
+- 验证：GitHub Actions run `46392903940`（提交 `8305975`）gofmt、`go test ./...`、`go vet ./...` 全部通过。此前若干中间提交曾因 gofmt 失败，已修正；最终该代码状态通过完整 CI。
+- 下一步：补齐类方法 ByRef 的真实 lvalue 绑定与 Optional 默认值；再实现 Me/类内部私有访问控制及事件源基础设施。自动引用计数与 COM/Office 事件桥接需单独设计。
+
+
+### 2026-11-30 — P4-10-08 类成员参数绑定增强
+- 交付：扩展 `internal/interpreter/class_runtime.go` 和 `context.go`；新增/扩展 `class_arguments_test.go`。
+- ByRef：类 Sub/Function/Property Get 方法调用现在可将简单标识符实参绑定到调用方真实变量单元；过程内部赋值会回写调用方变量。非标识符 ByRef 实参（成员属性、数组元素、表达式）仍明确拒绝，不再静默复制。
+- Optional：类成员调用支持 Optional 参数的默认表达式；无默认值的 Optional Variant 传入 Missing。
+- Named arguments：支持类成员命名参数、大小写不敏感匹配、重复参数检测、未知参数检测，以及命名参数后禁止继续传位置参数。
+- 限制：类成员 ParamArray 暂不支持；ByRef 当前仅支持标识符变量；索引属性访问器的 ByRef 实参绑定尚未接入本次调用绑定器。
+- CI：提交 `796600f` 对应 run `46393437089` 正在执行，待最终验收；前序 ByRef 测试曾因错误地要求 Int64 读取浮点运算结果而失败，测试已改为通过 CDbl/Float64 验证数值，属于测试断言修正。
+- 下一步：完善类成员 ParamArray、ByRef 成员/数组 lvalue；随后实现 Me 与类内部成员可见性运行时强制。
+
+
+### 2026-11-30 — P4-10-09 类实例 Me 上下文
+- 交付：扩展 `EvaluationContext`，增加当前实例对象上下文；类成员过程进入时绑定当前对象，退出时恢复前一对象，支持嵌套成员调用。
+- 能力：类实例过程中的 `Me` 标识符解析为当前实例；可用于 `Me.Property` 读写和 `Me.Method(...)` 调用；在类过程之外解析 Me 会返回明确错误。
+- 测试：新增 `class_me_test.go`，覆盖 Me 写属性、读属性、类外 Me 拒绝。
+- CI：最终测试修复提交 `fc8b282` 对应 run `46393741924`，gofmt、`go test ./...`、`go vet ./...` 全部通过。首轮测试把无参数 Sub 写成了不带括号的成员读取表达式，导致被解释为属性读取；修正为 `probe.WriteThroughMe()` 后通过。
+- 下一步：运行时强制 Private 成员访问边界；随后补齐 ParamArray 与 ByRef 成员/数组 lvalue。
+
+
+### 2026-11-30 — P4-10-10 至 P4-10-17 类对象运行时集中增强
+- **运行时访问控制**：类字段按声明访问级别登记；Default/Private 字段对类外调用拒绝访问；Private Sub/Function/Property 仅允许同类实例过程访问；Public/Friend 访问在当前 EvaluationContext 项目运行域中开放。访问失败使用 `ErrMemberNotAccessible`。
+- **类方法参数绑定**：ParamArray 必须为末尾 ByVal Variant，额外位置实参打包为 Variant Array；支持类成员 Optional 默认表达式、Missing、大小写不敏感命名参数、重复/未知参数检测。
+- **ByRef 左值**：新增代理变量单元和 `resolveLValue`，支持标识符、对象字段/Property、支持读写能力接口的宿主成员、索引 Property，以及一维 Variant 数组元素。赋值通过原目标 getter/setter/数组单元回写；不支持的左值明确拒绝。
+- **默认成员**：从 `Member.VB_UserMemId = 0` 识别类默认成员；支持 `obj(index)` 读取与 `obj(index) = value` 写入，并复用 Property Get/Let/Set 绑定。当前只支持明确调用/索引语法，不宣称完整的 VBA 隐式默认值转换。
+- **事件基础设施**：注册类 Event 声明；新增 `SubscribeEvent` 与幂等取消订阅；类过程可通过 `RaiseEvent` 同步触发订阅者，事件参数检查类型/数量，回调参数采用 Variant 防御性副本。派发时固定本轮监听器上限，避免回调中新订阅者被当前派发意外调用。
+- **作用域隔离**：EvaluationContext 保留项目根环境；在过程帧中创建新类实例时，实例字段环境只连接项目根作用域，不捕获创建者的过程局部变量。实例方法仍可访问项目级变量。
+- **终止过程**：`Class_Terminate` 执行期间保持实例成员可访问；终止完成或失败后实例进入 disposed 状态并清理事件监听器。重复/递归释放不重复执行终止过程。
+- **测试**：新增 `class_advanced_runtime_test.go`、`class_byref_lvalue_test.go`、`class_byref_indexed_test.go`、`class_scope_test.go`；扩展生命周期测试，覆盖 Private/Public 边界、默认索引属性、事件订阅/取消、ParamArray、ByRef 属性/数组/索引属性回写、项目作用域隔离及 Terminate 中 Me 属性访问。
+- **CI 验证**：GitHub Actions run `46397832260` 对提交 `280906d` 执行 gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **边界**：尚未实现 VBA `WithEvents` 声明自动绑定/事件处理过程发现、COM/Office 宿主事件连接、COM 引用计数和自动终结；默认成员的完整隐式求值/属性重载规则、多维/带下界数组及多维 ByRef 左值仍待实现。类过程仍通过同一 EvaluationContext 临时安装实例状态，因此单个 EvaluationContext 并发执行仍不安全。
+- **下一阶段**：建立 WithEvents/事件处理过程绑定模型、完善默认成员上下文求值和数组维度/下界模型；随后处理 Static 生命周期、Err 对象与 Resume retry 语义。
+
+
+### 2026-11-30 — P3-07 / P5-04 数组与 WithEvents 运行时首版
+- **数组元数据**：runtime.Variant 数组新增每维 inclusive lower/upper bounds 和元素默认值；数组按 row-major 方式展平存储，提供 ArrayBounds、IsArrayAllocated、ArrayAt、SetArrayAt。
+- **多维访问**：解释器支持多个位置下标的数组读取、赋值和 ByRef 左值；校验下标数量与上下界，数组元素数量设置运行时上限。
+- **固定/动态声明**：过程局部 Dim a() 创建未分配动态数组；Dim a(1 To 3, -1 To 2) As Long 直接分配固定多维数组；无显式 lower bound 时使用当前 EvaluationContext 的 Options.Base。
+- **ReDim / Preserve**：新增 ReDimStatement/EraseStatement Parser 路径和执行器；支持多目标 ReDim、ReDim Preserve、数组 bounds 表达式求值。Preserve 首版只允许维度数量和 lower bounds 保持不变、非最后维度 upper bounds 不变，最后一维 upper bound 可扩展/收缩，并复制交集元素。
+- **Erase**：固定数组恢复声明元素默认值并保留 bounds；动态数组变为未分配状态，但保留后续 ReDim 所需的元素默认类型。
+- **元素类型与赋值语义**：数组元素写入执行声明元素类型转换；Variant 数组写入明确区分 Let/Set，Object/Nothing 只能通过 Set 存储，普通标量不能通过 Set 存储。
+- **WithEvents 自动绑定**：新增 runtime.EventSource 接口；Class Module 中声明的 WithEvents 字段在执行 Set 对象源时，按字段名_事件名发现同类 Sub 处理过程并订阅；重新赋值、Set Nothing、Class_Initialize 失败以及对象 ReleaseObject 均清理订阅。
+- **事件源边界**：GoVBA 类实例已实现 EventSource；其他宿主事件源需要由 Host Adapter 显式实现该接口。回调复用事件参数检查并在同步回调时通过类过程调用帧执行。
+- **测试**：新增 internal/runtime/array_bounds_test.go、internal/interpreter/array_runtime_test.go、internal/interpreter/with_events_test.go；扩展 internal/parser/statements_test.go 覆盖 ReDim/Erase AST 和非法语法。
+- **CI**：GitHub Actions run 46401647009 对提交 dd19a4a 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：数组运行时当前仅接入过程局部数组声明；模块级数组、类字段数组、完整 SAFEARRAY/Office 数组互操作和完整 VBA 数组内置函数尚未实现。ReDim Preserve 仅实现最后维度 upper bound 调整。WithEvents 当前限于 Class Module，事件处理过程按字段名_事件名约定发现；Document/Form/标准模块自动处理过程发现和 Office/COM 事件连接未实现。COM 引用计数和自动析构未实现，类实例仍由宿主显式 ReleaseObject。
+- **下一步**：模块级变量/数组环境及项目生命周期整合；继续完善默认成员隐式转换、LBound/UBound/Array、SAFEARRAY adapter；随后推进 Static、Err 和 Resume retry。
+
+
+### 2026-11-30 — P3-05 / P3-07 模块运行环境与数组内置函数
+- **模块独立环境**：RegisterModule 为每个具名模块建立独立变量环境，模块变量/常量在该环境中初始化；模块过程登记所属 moduleRuntime，调用帧继承所属模块环境，不再把所有模块级声明写入项目根全局环境。不同模块可持有同名变量而互不覆盖。
+- **模块 Option**：注册时读取并校验模块 Option；模块过程执行时临时应用所属模块的 Option 配置，结束后恢复调用方 Options。类模块同样保留自身 Options，类方法执行期间采用类模块设置。
+- **模块执行入口**：新增 EvaluationContext.ExecuteModule(moduleName, statements)，在注册模块变量环境与 Option 配置下执行语句并在退出后恢复上下文。
+- **数组函数**：新增解释器内置 Array(...)、LBound(array[, dimension])、UBound(array[, dimension])；Array 的一维下界遵循当前模块 Option Base，LBound/UBound 支持多维数组的 1-based dimension 参数，默认 dimension 为 1。
+- **运行时构造**：新增 runtime.ArrayWithLowerBound；原 runtime.Array 保持 0-based 语义，避免改变 ParamArray 与 Go 宿主 API 的既有行为。
+- **测试**：新增 internal/interpreter/module_array_test.go，覆盖模块级固定/动态数组、模块 Option Base、模块过程访问模块变量、Array/LBound/UBound、ExecuteModule 写入和不同模块同名变量隔离。
+- **CI**：GitHub Actions run 46403871271 对提交 ff9e13f 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：目前模块过程名称仍由 EvaluationContext 全局不区分大小写表登记，跨模块同名过程仍冲突；未实现 ModuleName.Procedure 限定调用、Public/Private 模块变量跨模块可见性和项目引用导出规则。模块变量在其所属过程以及 ExecuteModule 中可见，尚不能作为公共成员供其他模块直接解析。数组当前尚未实现类字段数组、完整 SAFEARRAY/宿主互操作以及完整数组内置函数集。
+
+
+### 2026-11-30 — P4-01 模块限定过程调用与访问控制
+- **过程命名空间**：有名模块分别保存自身过程表；不同模块可以声明同名 Sub/Function，注册时不再把二者合并为一个全局过程。通过 ModuleName.Procedure(...) 可执行限定调用。
+- **未限定调用**：唯一名称仍可按现有过程表调用；当多个有名模块导出同名过程时，未限定调用返回 ErrAmbiguousProcedure，不按注册顺序任意选择。匿名模块没有限定名称，保留匿名模块之间的同名过程冲突检测，以兼容既有调用模型。
+- **访问控制**：过程通过 EffectiveAccess 计算模块默认访问级别；Private 过程可由所属模块内部调用，其他模块无论限定或未限定调用均返回 ErrMemberNotAccessible。Public/Global 过程可跨模块调用；类实例内部仍优先解析类成员。
+- **执行上下文**：模块过程执行期间记录当前 moduleRuntime；嵌套模块调用和返回时恢复原模块。ExecuteModule 入口也安装当前模块身份；进入 Class Module 方法时清除标准模块身份，离开后恢复。
+- **测试**：新增 internal/interpreter/module_namespace_test.go，覆盖同名过程的限定调用、未限定调用歧义、同模块 Private 调用、跨模块 Private 拒绝，以及模块过程歧义存在时类成员调用仍可用。
+- **CI**：GitHub Actions run 46406147051 对提交 8058bb6 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：尚未支持 ModuleName.PublicVariable 限定读写、模块级变量 Public/Private 导出视图和跨项目引用解析。模块过程的未限定名称解析是单个 EvaluationContext 范围，尚未实现完整 VBA 作用域/引用优先级和 Option Private Module 导出过滤。
+
+
+### 2026-11-30 — P4-01 模块成员变量、常量与数组限定访问
+- **限定成员读取**：扩展表达式求值器的 MemberExpression resolver；支持 `ModuleName.PublicVariable` 和 `ModuleName.PublicConstant`，并复用模块成员注册时保存的 EffectiveAccess 元数据。
+- **限定成员赋值**：支持对 Public 模块变量进行 Let/Set 赋值；常量由既有 Environment constant cell 拒绝写入。Private 模块变量/常量在模块外读取、赋值均返回 ErrMemberNotAccessible。
+- **限定数组读取/写入**：支持 `ModuleName.PublicArray(i, j)` 的多维读取和 `ModuleName.PublicArray(i, j) = value` 写入；数组下标、边界、元素类型和 Let/Set 规则均复用已实现的 Variant Array 路径。
+- **ByRef**：模块成员变量、模块数组元素接入 `resolveLValue`；限定模块变量可作为 ByRef 参数，过程内写入会回写所属模块的原始变量单元。
+- **Option Private Module 边界**：当前限定访问发生在同一已加载 Project 的模块间；Option Private Module 不应阻止同一 Project 的 Public 成员访问。跨 Project 导出过滤仍需在 Project Reference/export view 层实施。
+- **测试**：扩展 `internal/interpreter/module_namespace_test.go`，覆盖 Public 变量/常量/数组的限定读写、Private 变量/常量拒绝、模块内部 Private 访问和限定成员 ByRef 回写。
+- **CI**：GitHub Actions run `46408219948` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **边界**：暂不支持模块级 Property、ModuleName.UDT/Enum 限定成员、跨 Project 模块变量导入/导出、完整引用优先级和 Option Private Module 跨 Project 过滤。模块限定变量 API 仅限在同一 EvaluationContext 注册的模块。
+
+
+### 2026-11-30 — P3-05 / P4-01 Public 模块变量无限定解析与跨模块数组访问
+- **全局成员解析**：新增 EvaluationContext.findVisibleVariable；解析顺序为当前过程帧/词法父级（含当前模块变量）优先，其次检索已注册模块的 Public/Global 变量与常量。Private 模块成员不会进入跨模块候选集。
+- **歧义检测**：多个模块导出同名 Public/Global 变量时，未限定引用返回 ErrAmbiguousIdentifier，不按模块注册顺序任意选择；调用方当前过程/根环境中显式声明的同名局部或项目变量仍可遮蔽模块全局成员。
+- **普通读写**：无论通过表达式读取、赋值语句、循环控制变量还是函数参数求值，唯一 Public/Global 模块变量均解析到声明模块的真实存储单元；赋值仍经过变量单元，保留类型转换、常量不可写和 Let/Set 校验。
+- **数组访问**：无限定 Public 动态数组可以跨模块执行 ReDim、Erase、元素读取、元素赋值；数组元素 ByRef 代理绑定模块原始数组单元，写回能够更新声明模块中的数组数据。
+- **限定访问继续保留**：ModuleName.PublicVariable、ModuleName.PublicConstant 和 ModuleName.PublicArray(...) 仍经过模块成员访问目录检查；Private 成员仅在所属模块过程或 ExecuteModule 中可访问。
+- **测试**：扩展 internal/interpreter/module_namespace_test.go，覆盖两模块同名过程的模块内优先解析、唯一 Public 全局变量跨模块读取/赋值/ByRef、Public 动态数组跨模块 ReDim/Erase/下标赋值和元素 ByRef、重复 Public 变量的歧义错误。
+- **CI**：GitHub Actions run 46410366942 对提交 607e9a0 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：Public/Global 成员发现仅在同一 EvaluationContext 已注册模块范围内生效；未建立多个 VBA Project 之间的导入/导出绑定，Option Private Module 跨项目过滤仍由 Project Reference/export view 层承担。模块级 Property、UDT/Enum 及类型库成员解析仍待实现。
+
+
+### 2026-11-30 — P5-01 Class Module 固定/动态数组字段
+- **实例字段存储**：`newClassInstance` 为每个类实例独立创建字段 Environment；类字段声明通过当前类模块 `Option Base` 求值 bounds。`Dim values()` 建立未分配动态字段数组；带 bounds 的字段声明建立固定数组，支持多维和显式 lower bounds。
+- **实例隔离**：不同实例的同名数组字段分别存储，实例内修改不影响其他实例；数组元素类型/default value 取自字段声明类型。
+- **类内生命周期**：类方法执行时使用实例字段 Environment，可对动态数组字段执行既有 `ReDim`、受限 `ReDim Preserve` 和 `Erase` 语句；固定字段数组拒绝 ReDim，Erase 恢复声明元素默认值。
+- **索引访问**：类实例通过现有成员协议支持 `obj.ArrayField(index...)` 读取及 `obj.ArrayField(index...) = value` 写入；索引数量、bounds、元素类型和 Let/Set 语义复用 Variant Array 路径。Private/Default 字段仍经过类字段可见性检查。
+- **ByRef**：Public 数组字段的元素可以作为 ByRef 实参；代理 lvalue 持有实例原始字段变量单元，过程写回会更新正确对象实例中的数组元素。
+- **Option Base**：类字段声明中的隐式 lower bound 使用类模块 Option Base，而非创建对象时调用者模块的 Option Base。
+- **测试**：新增 `internal/interpreter/class_array_field_test.go`，覆盖两个实例的动态数组隔离、固定二维数组、Option Base、类方法内 ReDim/Erase、Public 数组成员索引读写以及跨模块过程对 Public 数组元素的 ByRef 回写。
+- **CI**：GitHub Actions run `46412091612` 对提交 `b3bc213` 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **边界**：尚未支持通过外部语句直接执行 `ReDim obj.ArrayField(...)` / `Erase obj.ArrayField`；当前 ReDim/Erase 目标语法仍是标识符，类数组生命周期操作需在实例方法内完成。整个数组字段的赋值/复制、SAFEARRAY 与 Office Range 数组桥接、完整 VBA 数组函数和 Preserve 的完整兼容行为仍待实现。WithEvents 字段仍禁止声明为数组。
+
+
+### 2026-11-30 — P3-05 / P4-06 过程级 Static 存储生命周期
+- **Static 局部声明**：普通过程中的 `Static name As Type` 写入该过程的持久局部 Environment；同一过程后续调用会复用原变量单元，不重新初始化。支持数组声明沿用同一变量存储路径。
+- **Static Sub/Function**：过程声明的 `IsStatic` 标记生效；此类过程中的普通 `Dim` 局部变量也写入持久环境。参数和 Function 返回值仍保存在每次调用独立的调用帧中，不随 Static 过程一起持久化。
+- **模块隔离**：标准模块过程的 Static 环境保存在所属 `moduleRuntime`，按规范化过程名分开保存；不同模块的同名过程各自持有独立状态。
+- **类实例隔离**：Class Module 实例维护自身 Static 局部环境；同一类的不同对象实例不共享 Static 局部变量。调用 `ReleaseObject` 后会清理该实例所持 Static Environment，避免已释放对象保留静态局部存储。
+- **状态恢复**：调用进入时临时安装当前过程 Static Environment 与 Static Procedure 标志；嵌套调用返回后恢复调用方状态，避免内部过程的 Static 上下文泄漏到外层过程。
+- **测试**：扩展 `internal/interpreter/procedure_test.go`，覆盖普通 Static 局部变量跨调用保留、普通 Dim 每次调用重置、Static Function 中 Dim 持久化、不同模块同名过程的 Static 状态隔离、不同类实例的 Static 状态隔离。扩展 `internal/parser/procedures_test.go` 验证 `Static Sub` / `Static Function` 修饰符解析；已有 `declarations_test.go` 覆盖 `Static variable` 声明标志。
+- **CI**：GitHub Actions run `46416092430` 对提交 `2963b5a` 的 gofmt、go test ./...、go vet ./... 全部通过。
+- **语义依据与边界**：实现参照 Microsoft Learn VBA `Static statement` 对模块过程与类模块实例生命周期的区分；当前未实现 VBA `As New` 首次引用自动创建、模块 Reset/Reinitialize API、Static Property 访问器间更细粒度的静态存储语义，也未完成 UDT/固定长度字符串等全部 Static 类型初始化规则。
+
+### 2026-11-30 — P4-06 Static 局部存储重置 API
+- **实现**：新增 `EvaluationContext.ResetModuleStaticLocals(moduleName)` 与 `EvaluationContext.ResetAllModuleStaticLocals()`，分别重置单个或全部已注册标准模块过程的 Static Environment；后续过程调用时惰性创建新的持久环境。
+- **隔离边界**：只重置指定标准模块的过程级 Static 局部存储；不重置模块级变量、不影响其他模块，也不修改类实例 Static 环境。该 API 不宣称等同于 VBA IDE 的完整 Project Reset。
+- **测试**：新增 `TestResetModuleStaticLocalsRestartsProcedureStorage`，覆盖跨调用递增、大小写不敏感模块名、重置后从初始值重新开始及未知模块错误。
+- **提交**：实现 `1d1e7c4`；测试 `200319d`；执行期间保护 `5109532`；保护测试 `208dc4e`；架构文档 `c95a750`、`0e618fc`；计划 `aa2df9a`。
+- **验证**：此前基线提交 `2963b5a` 的 CI run `46416092430` 已通过；本轮新增提交的 gofmt、`go test ./...`、`go vet ./...` 尚未取得 CI 结果，不记录为通过。
+
+- **扩展测试**：新增 `TestResetAllModuleStaticLocalsResetsEveryStandardModule`，验证多个标准模块均被重置并重新从初始值执行；类实例 Static 环境不属于这两个 API 的重置范围。
+- **最新实现提交**：`3807827`；单模块/全模块测试 `208dc4e`、`6e4defc`；架构/计划文档 `7ac8b13`、`180b9bd`；状态记录 `758423f`。
+- **下一步**：扩展过程级错误状态与 Err 对象，随后设计完整 Project Reset 的对象释放与模块变量重初始化语义。
+
+### P4-06-STATIC-RESET 补充 — 执行期间的重置保护
+- `ResetModuleStaticLocals` 在 `executeDepth` 或 `callDepth` 非零时返回 `ErrResetDuringExecution`，避免执行中的过程帧继续引用旧 Static Environment，而嵌套调用已切换到新环境。
+- 新增测试覆盖执行期间拒绝重置；正常空闲状态下仍可重置并在下次调用时重新初始化。
+- 最新提交：`aa2df9a7b3805cfa68cc0b9d481153625afe2de8`。GitHub commit status 当前未返回检查项，因此本轮 CI 仍标记为待验证。
+
+
+### 2026-11-30 — P4-04 补齐 Resume 三种恢复位置
+- 交付：Parser 现可解析无参数 `Resume`、`Resume Next` 与 `Resume label`，并保留标签名和源码 Span。
+- 运行时：`Resume` 重试触发错误的原语句；`Resume Next` 跳过错误语句；`Resume label` 在当前语句列表内按大小写不敏感规则定位标签。三种 Resume 均要求活动错误处理程序，执行后清除 handlerActive。
+- 测试：新增三种 Resume 语法模式测试；新增 Resume label 错误恢复测试；新增处理程序修正除数后 Resume 原语句重试测试。
+- 限制：Resume label 暂限定于当前 Execute 语句列表；Err 对象、跨过程恢复、错误编号/描述/来源传播仍未实现。
+- 验证：代码与测试已写入 main；本轮尚未取得 GitHub Actions 的 gofmt、`go test ./...` 和 `go vet ./...` 结果，不能标记为验证通过。
+- 后续：先以 CI 验证本轮变更并修复问题；再实现 Err 对象状态、Err.Raise/Err.Clear 和宿主错误映射。
+
+
+### CI 验证补充 — P4-04 Resume 恢复语义
+- 最终代码提交：`cdb2930dca52839eff13be14dc69cf2baf2e3a54`。
+- GitHub Actions run `46433878720`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 测试注意：除法表达式返回 Double，断言使用 `Float64()`，不能用只接受整型的 `Int64()`；此前失败来自测试读取器选择错误，不是 Resume 执行路径缺陷。
+- 本轮中间诊断提交曾暂时扩展 CI 日志输出；最终已恢复原始 `.github/workflows/ci.yml` 检查脚本。
+
+
+### 2026-11-30 — P4-05 Err 运行时对象首版
+- 新增每个 EvaluationContext 独立的 Err 状态，提供 Number、Description、Source 三个可读写成员。
+- 实现 Err.Raise number[, source[, description]]，产生带编号、描述和来源的 runtime.RuntimeError；实现 Err.Clear。
+- 解释器在错误处理分派前更新 Err 状态，保留已有 RuntimeError 的编号/描述/Source；Type mismatch 与 Object not set 有初始编号映射，其余 Go 错误当前回退为 5。
+- runtime.RuntimeError 新增 Source 字段；通用对象协议接入，不引入 Office 依赖。
+- 新增 Raise 状态读取、Clear 清除与不同 EvaluationContext 状态隔离测试。
+- 限制：HelpFile/HelpContext/LastDllError、完整 VBA 错误号表、宿主异常分类和跨过程错误恢复仍待实现。
+- CI：Err 首版最终代码与回归测试提交 `2b19ef8f45b00ae6d0d6a152a7e3c5758b78c569` 已由 GitHub Actions run `46435716598` 完成 gofmt、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### CI 验证补充 — P4-05 Err 对象首版
+- 最终代码/测试提交：`566045ba9dd6de2b5f9f66dbec21caf8b9b6600f`。
+- GitHub Actions run `46435901064`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 回归覆盖 Err.Raise 三字段传递、Err.Number/Description/Source 写入、Err.Clear 清理、不同 EvaluationContext 隔离，以及不带括号的 `Err.Clear` 语句调用。
+
+
+### 2026-11-30 — P4-05 Err 帮助属性扩展
+- 新增 Err.HelpFile、Err.HelpContext 读写属性，并新增只读 Err.LastDllError（当前 Declare/DLL 调用子系统尚未实现，读取为 0）。
+- Err.Raise 扩展为最多五个位置参数，支持 HelpFile 和 HelpContext；runtime.RuntimeError 新增对应元数据字段。
+- Err.Clear 现在清除 HelpFile/HelpContext，并保留 LastDllError 的只读占位值。
+- 新增帮助属性读写、Raise 传递、Clear 清理及 LastDllError 不可写测试。
+- CI：最终代码/测试提交 `9b5cbe0605a35fb981048974a66733ec07b6f3a3` 的 GitHub Actions run `46437133974` 已完成 gofmt、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### CI 验证补充 — Err 帮助属性扩展
+- 最终代码/测试提交：`9b5cbe0605a35fb981048974a66733ec07b6f3a3`。
+- GitHub Actions run `46437133974`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 之前的中间提交曾因格式检查失败，已按 gofmt 修正；重复 fmt import 也已清理。最终提交的三个检查全部成功。
+
+
+### 2026-11-30 — P4-07 过程级错误处理状态与跨过程传播
+- 检查 invokeProcedureDeclaration 的调用帧：进入子过程时独立初始化 On Error 状态，返回时恢复调用方的 Resume Next、错误标签、handler-active、Resume 索引和执行深度。
+- 新增四组跨过程集成测试：调用方标签处理器接管子过程未处理错误；子过程 Resume Next 不泄漏到调用方；调用方 Resume Next 接管子过程错误且自身设置保持；子过程错误处理程序内再次出错时向调用方处理器传播。
+- 本轮未改变错误调度算法和 Resume 的作用域边界，避免把“跨过程错误传播”误称为“跨过程 Resume”。
+- 代码/测试提交：`b76bee8396e20cbd8e4bc812dca3c1de49380b3c`。CI 待验证。
+
+
+### P4-07 CI 验收补充 — 跨过程错误处理状态
+
+- 最终代码/测试提交：`9d2feb21dc86c8165f0a4dd4bbdfb762dbd1532b`。
+- GitHub Actions run `46438107490`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 中间提交 `b76bee8` 的 CI 曾因测试文件空行格式检查失败；修正格式后，最终提交的三个检查全部成功。
+
+
+### 2026-11-30 — P4-08 结构化错误上下文与调用栈
+- RuntimeError 新增 Location 和 CallStack；ErrorFrame 记录模块、过程和调用点 Span。
+- EvaluationContext 在过程调用期间维护帧栈；执行失败时捕获当前语句 Span 和调用栈快照。
+- 普通 Go 错误包装为 VBA 通用错误 5，Cause 保留底层错误链；已有 RuntimeError 的编号、描述、显式 Source 和帮助属性保持不变。未指定 Source 时以最内层过程名补充。
+- 新增三层过程调用栈、源位置、调用点以及显式 Err.Raise 元数据保留测试。
+- 本轮最终代码/测试提交 `b2b7d089f9017a46c7960746523e96e2d59021e8` 的 GitHub Actions run `46439753703` 已完成 Check formatting、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### P4-08 CI 验收补充 — 结构化错误上下文
+- 最终代码/测试提交：`b2b7d089f9017a46c7960746523e96e2d59021e8`。
+- GitHub Actions run `46439753703`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 中间迭代发现并修复两类问题：classDefinition 的模块名来自 module.Name；调用栈测试改用明确的 `Procedure()` 调用语法，避免把无括号标识符表达式误判为过程调用。
+
+
+### 2026-11-30 — P4-09 VBA 错误目录与宿主错误适配
+- 新增 `internal/runtime/errors.go`：VBAErrorCatalog、ErrorDefinitionFor、MapError、ErrorSummary。
+- 新增 HostError 与 NewHostError，宿主可传递 Number、Description、Source、HelpFile、HelpContext 和 Cause；非零编号优先保留，零编号按 Cause 分类。
+- EvaluationContext.recordRuntimeError 统一使用 runtime.MapError，移除重复的局部错误分类逻辑。
+- 除零错误使用独立 ErrDivisionByZero Cause，不再借用溢出错误标记。
+- 新增常见错误分类、宿主元数据保留、errors.Is Cause 链和 Err 属性状态集成测试。
+- 中间提交曾遇到格式检查失败，已按 CI 日志修正。最终代码/测试提交 `5eed85a6931644eb112b14ea4ff5eb205a1cf543` 的 GitHub Actions run `46440887240` 已完成 Check formatting、`go test ./...`、`go vet ./...`，全部通过。
+
+
+### P4-09 CI 验收补充 — VBA 错误目录与宿主适配
+- 最终代码/测试提交：`5eed85a6931644eb112b14ea4ff5eb205a1cf543`。
+- GitHub Actions run `46440887240`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-12-01 — P4-10 错误映射深化与宿主元数据优先级
+- 新增错误目录编号：424（Object required）、438（对象不支持目标属性/方法）、449（Argument not optional）、450（Wrong number of arguments or invalid property assignment）。
+- 新增对应 sentinel cause，MapError 使用 errors.Is 分类，不依赖错误字符串。
+- 修正 MapError 优先级：最外层 HostError 的非零 Number/显式 Description 优先于 Cause 中嵌套 RuntimeError；Number 为零时继承嵌套 RuntimeError 的错误编号和描述，并合并宿主 Source/HelpFile/HelpContext。
+- MapError 复制 RuntimeError.CallStack，避免映射结果与原始错误共享可变切片。
+- 新增 runtime/errors_test.go，覆盖目录、sentinel 分类、HostError 覆盖嵌套 RuntimeError、编号为零时继承、宿主元数据合并和调用栈防御性复制。
+- 本轮实现范围仅建立目录和分类原语；参数绑定、对象成员解析、属性过程及事件回调尚未逐一接入这些 sentinel，不能据此宣称全部运行时错误映射已完成。
+- 最终代码提交：`3d5027a37072da278c6aadc031daa7446e313364`；GitHub Actions run `46510472064`（Go 1.23）中 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### 2026-12-01 — P4-11 过程与类成员参数错误编号接线
+- 新增 VBA 错误 448（Named argument not found）及 sentinel cause，加入 VBAErrorCatalog 和 MapError。
+- 标准模块过程参数绑定已按语义分类：未知命名参数 448；缺少必需参数/不允许省略的参数 449；实参数量超出、重复形参、位置参数跟随命名参数 450。
+- Class Module 实例方法的参数绑定采用相同分类，避免两套调用路径返回不同错误编号。
+- 对象成员调用接线：非对象接收者映射 424；宿主对象不支持方法调用映射 438。
+- 新增标准过程参数绑定测试、类方法参数绑定测试及错误目录测试。
+- 为保持现有 API 兼容，新分类错误同时保留原有 ErrUnsupportedArgument / ErrUnsupportedMember 的 errors.Is 可识别性；调用方可按新旧两种语义判断。
+- 最终代码提交：`14c54ce97d1ffefe0f38ce74bde493d3b9bb7886`；GitHub Actions run `46512819704`（Go 1.23）中 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 尚未接入的范围：Property Get/Let/Set 参数签名、数组未分配/越界/维度错误、事件回调错误的完整 VBA 编号映射。
+
+
+### 2026-12-01 — P4-12 数组运行时错误分类首批
+- 交付：`internal/runtime/variant.go` 新增 `ErrArrayNotAllocated`、`ErrArraySubscriptOutOfRange`、`ErrArrayDimensionMismatch` 与 `ErrInvalidArrayPreserve`，将数组未分配、下标越界、维度数量不匹配及 ReDim Preserve 约束错误从普通字符串提升为可识别错误原因。
+- 错误映射：数组未分配/下标越界/维度不匹配统一映射到 VBA 运行时错误 9（Subscript out of range）；非法 ReDim Preserve 保留为应用定义错误 5，不错误地归类为下标错误。
+- 测试：新增 MapError 对三类数组访问错误的编号及 `errors.Is` 因果链测试；新增 ReDim Preserve 维度约束测试。
+- 代码提交：`d92a2945132dc4c21b614a74a80f100b1cc556fd`、`501b7062b63cdd4328cae83118517afdaa8eb304`、`0ab6828d790f278b30bdb4320e4ac6b94f2d739f`。
+- CI：run `46513398425` 正在执行；在完成前不记录为通过。
+- 未完成：数组类型错误、LBound/UBound 对未分配数组的具体语义、ReDim Preserve 更多非法情形及宿主 SAFEARRAY 映射仍需逐项验证。Property Get/Let/Set 签名与赋值错误也仍在 P4-12 后续范围内。
+
+
+### 2026-12-01 — P4-13 VBA 控制流与过程错误目录扩展
+
+- 交付：扩展 `internal/runtime/errors.go`，增加 Return without GoSub（3）、Out of memory（7）、Out of stack space（28）、Sub or Function not defined（35）、For loop not initialized（92）及 Property Let procedure not defined（451）的标准错误目录定义。
+- 错误分类：新增对应 sentinel cause，并接入 `MapError`，使解释器和宿主适配层可以通过 `errors.Is` 稳定映射这些错误，而不依赖错误文本。
+- 测试：新增 `internal/runtime/errors_control_flow_test.go`，覆盖错误编号、目录定义及描述一致性。
+- 提交：实现 `084e35245d83902b625838673f37c75f7edf812b`；测试 `a816f5dce3da3305c7fd627de3f5243c98b32c1d`。
+- 验证：已推送 GitHub；提交状态查询尚未返回 CI 检查项。当前不宣称 gofmt、`go test ./...` 或 `go vet ./...` 已通过。
+- 边界：本次建立错误目录和分类原语，尚未将所有错误接入具体 Interpreter 产生点；不得据此宣称相应 VBA 错误路径已经完整实现。
+- 下一步：将这些错误原因接入具体控制流/过程执行路径；继续完成 P4-12 数组、属性及事件错误编号映射，并增加真实解释器级回归测试。
+
+
+### 2026-12-01 — P4-13 Interpreter 错误边界映射增量
+- 新增 `internal/interpreter/runtime_errors.go`：提供 `MapExecutionError`，将过程调用深度耗尽映射为 VBA 28（Out of stack space），未知 Sub/Function 映射为 VBA 35（Sub or Function not defined）。
+- 映射通过 Runtime `HostError` 边界完成，未让 Runtime 依赖 Interpreter；既有 `RuntimeError` 的编号、描述和 Source 元数据继续保留。
+- 新增 `runtime_errors_test.go`：覆盖两类 Interpreter 错误、Cause 保留、既有 RuntimeError 元数据保留及 nil 输入。
+- 新增 `docs/ERROR_MAPPING.md`，说明映射边界与调用方责任。
+- 提交：实现 `6ebdd8d4a55382b964966493186a7df1a3d446d4`；测试 `991142c7579840e484be249fd08758a3549e1689`；设计说明 `e31c2a0a9907c3476ccecd78133acb3cc893be26`。
+- 验证：当前 GitHub commit status 与关联 workflow 查询未返回检查项；本轮未执行本地 gofmt、`go test ./...` 或 `go vet ./...`，因此验证状态为待确认。
+- 边界：该函数提供 VBA-facing error conversion API，但尚未自动替换所有 Interpreter 内部错误返回点；上层在更新 Err 状态、返回宿主或对外暴露执行错误时应调用该转换。
+- 下一步：将转换统一接入语句执行错误分派和 Err 状态更新路径，并继续映射数组、属性及事件执行中的具体错误原因。
+
+
+### 2026-12-01 — P4-13 错误映射接入 Execute 统一分派
+- [x] 在 `EvaluationContext.Execute` 的语句错误分派点调用 `MapExecutionError`，使错误处理器、Resume Next 与最终返回值使用一致的 VBA RuntimeError 编号。
+- [x] `recordRuntimeError` 改用同一映射入口，避免 Err.Number 与 Execute 返回错误分类不一致。
+- [x] 未定义过程实际映射为 VBA 35；过程调用深度达到上限实际映射为 VBA 28。
+- [x] 保留已有 RuntimeError 的 Source；若错误没有来源信息才使用 GoVBA 作为来源；标准错误描述由错误目录提供。
+- [x] 新增执行级测试：On Error Resume Next 后读取 Err.Number、未处理错误返回 RuntimeError、过程深度超限的 Err.Number。
+- 代码提交：执行分派 `50c25b660de1e8553e045b4385b18518293348ae`；Err 状态 `eb2eafc5446b2364caf97cc08ab8d4b91a1caa60`；集成测试 `a7417b07abe2ad05a581ba0d07f450b74da1f9ae`；格式修正 `a7463aca927c31a8a4472ba45db94a5edc450548`、`593e2555e1fc9490311e1b3c4c8094a2eb52c872`；来源与描述优先级修正 `56e98ff6a7f2bbe1c40b3512196448312744fa9e`。
+- CI 纠正记录：本轮早期提交触发的 Actions run 因两个测试文件未通过 gofmt 检查而失败，测试与 vet 步骤因此被跳过；不是测试通过。已修正格式并继续触发 CI，最终提交的检查结果待确认。
+- 边界：该接线覆盖 Execute 语句级错误分派与 Err 状态更新，不代表所有宿主回调、类属性调用和事件异步入口都已覆盖；这些入口仍需单独审查。
+
+
+### 2026-12-01 — P4-13 CI 编译问题修复
+- 检查 Actions 日志后确认：此前 P4-13 错误分类代码引用了五个未定义的 Runtime sentinel（Return without GoSub、Out of stack space、Sub or Function not defined、For loop not initialized、Property Let not defined），导致 go test ./... 编译失败；此前工作流也曾因测试文件 gofmt 不通过而提前终止。
+- 已在 internal/runtime/errors.go 补齐五个 sentinel 定义，保持与既有 classifyError 和错误目录编号一致。
+- 已修正 runtime_errors_test.go 的 gofmt 格式；前序 Actions 失败记录保留，不将其改记为成功。
+- 修复提交：65d29697dfd8b36ec15f3a4dcb188baed815d06a。
+- 验证：该修复提交对应 Actions run 46519385632 已触发，最终 gofmt、go test ./...、go vet ./... 结果待工作流结束后确认。
+
+
+### 2026-12-01 — P4-13 错误映射顺序修正
+- 首次集成测试显示，若先调用 WithExecutionContext 再映射，RuntimeError 包装会使 Interpreter sentinel 无法在该边界被正确分类，实际 Err.Number 仍为 5。
+- 已调整 Execute 的统一分派顺序：先对原始执行错误调用 MapExecutionError，再补充语句源位置和调用栈。这样既保留错误 Cause，也确保错误编号在 Err 状态更新前已稳定。
+- 修复提交：89d478734e78edba38ff2663882267cef23b53f7。
+- 回归用例继续覆盖未知过程 35、过程深度超限 28，以及 Resume Next 下读取 Err.Number。
+- Actions run 46519523438 已触发，结果待确认。
+
+
+### 2026-12-01 — P4-13 执行错误映射回归验证通过
+- 最终代码提交：30b6c3ded9a64d47a08a4f9f0fb9c68db42f86c8。
+- GitHub Actions run 46519736221（Go 1.23）已完成：Check formatting、go test ./...、go vet ./... 全部成功。
+- 测试验证了显式过程调用的未定义过程错误映射 35、调用深度上限错误映射 28，以及 On Error Resume Next 后通过 Err.Number 读取映射结果。
+- 语法边界：回归测试使用显式 CallExpression（过程名后带括号），避免把未声明标识符表达式与过程调用错误混为一类。
+- 先前失败的 Actions 记录仍保留在 GitHub；本条只记录修复后指定提交的实际通过结果。
+
+
+### 2026-12-01 — P4-13 执行错误映射回归验证通过
+- 最终代码提交：30b6c3ded9a64d47a08a4f9f0fb9c68db42f86c8。
+- GitHub Actions run 46519736221（Go 1.23）已完成：Check formatting、go test ./...、go vet ./... 全部成功。
+- 回归测试覆盖显式过程调用的未定义过程错误 35、过程调用深度超限错误 28，以及 On Error Resume Next 后通过 Err.Number 读取映射结果。
+- 测试使用显式 CallExpression（过程名后带括号），明确区分过程调用与未声明标识符表达式。
+- 更早的失败工作流仍保留在 GitHub；本条只记录修复后指定提交的真实通过结果。
+
+
+### 2026-12-01 — P4-14 Property Let 缺失错误接入（首批）
+
+- 交付：Class Module 的普通属性赋值与带索引属性赋值，在缺少 Property Let、但存在标量 Property Get 且同名成员不是字段时，返回 runtime.ErrPropertyLetNotDefined，由统一错误目录映射为 VBA 451。
+- 语义边界：仅对声明了非对象返回类型的 Property Get 映射 451；对象返回类型及未明确返回类型的 Getter 不直接套用此错误号，避免忽略 VBA 451 描述中的“Property Get 未返回对象”条件。
+- 保留行为：同名实际字段仍走字段赋值路径；完全不存在的成员不误报为 451，继续沿既有未知成员错误路径处理。
+- 测试：新增只读标量 Property Get 赋值返回 451、普通不存在成员不被误分类、On Error Resume Next 后 Err.Number 为 451 的执行级回归测试。
+- CI 纠正记录：首轮 CI 发现测试对未知成员原有分类的断言不准确，后续 CI 又发现测试文件缺少 errors 导入；均已按日志修正。最终提交 3cfd8c39d417bc9c7679a4f5bdfc41b00c857e82 对应 GitHub Actions run 46520593435（Go 1.23）已完成 Check formatting、go test ./...、go vet ./...，全部成功。
+- 边界：Property Set 缺失、对象返回 Getter 的赋值语义、Getter/Let/Set 参数签名和默认成员委派仍未完成；本次不宣称完整实现 VBA 属性赋值规则。
+
+
+### 2026-12-01 — P4-14 索引属性错误语义与参数数量分类
+
+- 统一普通属性与索引属性的只读标量 Getter 判定：缺少 Property Let 时，仅当存在明确的非对象返回 Property Get 且无同名字段，才映射 VBA 451；修复索引属性路径此前使用更宽泛判断的问题。
+- Class Module Property Let 直接参数绑定补齐超量实参分类：参数过多映射 VBA 450；必需参数缺失继续映射 VBA 449。
+- 新增执行级测试：索引只读属性赋值返回 451；索引 Property Let 缺少索引参数映射 449；超量索引/赋值参数映射 450。
+- 代码提交：e798dbc5ef5da187526324d7515f71f7030b38cf；测试提交：0bc290568ca33306621fb892bf84fac37baf2993。
+- CI：GitHub Actions run 46521096680（Go 1.23）已完成，Check formatting、go test ./...、go vet ./... 全部成功。
+- 边界：本轮完善的是已解析 Property Let 调用的实参数量错误；命名参数、ByRef 索引参数和 Property Set 对象语义仍需独立覆盖。
+
+
+### P4-14 验收补充 — 索引属性测试格式修正
+
+- 索引属性新增测试首个提交未通过 CI 的 gofmt 检查，测试与 vet 因此未执行；检查日志确认仅 `internal/interpreter/indexed_property_test.go` 格式未通过。
+- 已使用 Go 1.23 gofmt 规范化测试文件并重新提交：`dcb03ed4f5ae64cedea96a0fc4b7b5463d21cbe7`。
+- 最终验证：GitHub Actions run `46521481363`（commit `dcb03ed`）中 Check formatting、`go test ./...`、`go vet ./...` 全部成功。此前失败的 run 保留在 Actions 历史中，不视为通过。
+
+
+### 2026-12-01 — P4-14 Property Set 缺失访问器错误补齐
+
+- Class Module 对标量 Property Get 属性执行 `Set` 赋值时，如果不存在对应 Property Set，且同名成员不是实际字段，统一返回 `runtime.ErrPropertyLetNotDefined`，由错误目录映射为 VBA 451。
+- 普通属性与索引属性的 `Set` 赋值路径均接入该判定；字段赋值和已存在 Property Set 的调用路径保持不变。
+- 新增执行级回归测试：对只读标量 Property Get 使用 `Set item.Value = Nothing`，验证错误号为 451。
+- 修复记录：测试提交 `a238d217` 首次 CI 仅因测试文件多余空行未通过 gofmt；格式修正提交 `a6e72ee13172bb44de38fb380d0db6c589b919d9` 对应 run `46521995808`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 边界：当前错误映射覆盖明确的标量 Property Get；对象返回型 Getter 的对象赋值、Property Set 返回值及默认成员赋值委派仍需继续按 VBA 语义实现。
+
+
+### 2026-12-01 — P4-14 Optional 索引属性赋值参数绑定
+
+- 新增 `invokePropertySetter`，统一处理 Property Let / Property Set 的参数绑定：始终保留最后一个实参作为属性值，前置参数作为索引参数绑定。
+- 支持省略前置 Optional 索引参数并求值其 Default 表达式；无默认值的 Optional Variant 参数传递 Missing；缺少必需索引参数映射 449，索引实参数量过多映射 450。
+- 普通属性与索引属性的 Let/Set 赋值入口均接入专用绑定逻辑，避免将属性值错误绑定到第一个 Optional 索引参数。
+- 新增执行级测试：`item.Item = 5` 使用默认索引值；`item.Item(3) = 5` 使用显式索引值，两种方式均验证属性内部结果。
+- 实现提交 `e826946e`，标量 Set 接线提交 `972809f6`，测试及格式修正提交 `4f29f467`。CI run `46522787496`（Go 1.23）中 gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- CI 复盘：测试提交首轮仅因新增测试文件空行未通过 gofmt；格式修正后完整测试通过。实现提交 `e826946e` 对应 run `46522674122` 已独立通过全部检查；中间 run 的失败均为格式检查未通过，不代表最终状态。
+- 边界：默认值表达式目前在调用上下文求值；Property Let/Set 的命名索引参数、索引参数 ByRef 写回、ParamArray 以及对象返回 Getter 的完整赋值语义仍待实现。
+
+
+### P4-14 补充 — Optional Property Set 索引参数回归
+
+- 新增 Property Set 执行级测试，覆盖 `Set item.Item = child` 使用 Optional 索引默认值，以及 `Set item.Item(8) = child` 使用显式索引值；同时验证对象值始终绑定到最后一个 Property Set 参数。
+- 首次测试提交因 gofmt 检查未通过（仅测试文件格式问题），格式修正提交 `7aa5ae4b1c11c818d7fb3457ee0138c51ad9515b` 对应 GitHub Actions run `46523112255`，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+### P4-14 — Property Set 索引参数绑定路径统一（2026-12-01）
+
+- 修正 `SetMemberWithArguments`：索引型 `Property Set` 与普通/索引 `Property Let`、普通 `Property Set` 一样统一经过 `invokePropertySetter`。
+- 保证最后一个形参始终绑定对象赋值值，前置 Optional 索引参数按默认表达式或 Missing 规则绑定；缺失必需索引参数与超量参数继续映射 VBA 449/450。
+- 该改动消除索引 Property Set 入口绕过专用绑定器的实现分叉；后续 AST 绑定器已进一步覆盖类实例的命名索引参数与 ByRef 写回。
+- 验收：后续综合 CI run `46527118464` 全部通过。
+ 
+### P4-15 — 索引 Property Let/Set 命名参数与 ByRef 写回（2026-12-01）
+
+- 新增 AST 驱动的类属性赋值绑定入口，保留索引实参的参数名。
+- 索引 Property Let/Set 支持命名索引参数、位置/命名参数顺序约束、重复/未知参数检查及 Optional 默认值/Missing。
+- ByRef 索引实参通过 `resolveLValue` 获取调用方存储单元，属性过程修改参数后写回原变量。
+- Property Let 命名参数和 ByRef 写回回归测试通过；Property Set 共用同一绑定器，但仍需补充专门回归测试。
+- 边界：默认成员赋值路径、ByRef 最终 Value 参数、宿主对象命名索引参数及 ParamArray 仍待扩展。
+- 验收：GitHub Actions run `46527118464`（commit `595eedf`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+
+
+### 2026-12-01 — P4-15 Property Set 命名索引参数与 ByRef 写回
+
+- 新增 Property Set 专项执行级回归：以命名参数重排 `column:=4, row:=rowIndex` 调用索引属性，验证 ByRef 索引参数修改后写回调用方变量。
+- 同一测试验证 Optional 索引参数默认值绑定、对象赋值值落在最后一个 Value 形参，以及对象引用身份未被值化或替换。
+- Property Let 与 Property Set 现在均有独立的命名参数/ByRef 索引绑定回归；二者共用 AST 参数绑定器。
+- 本次提交的 CI 结果待 Actions 完成后补记；默认成员赋值委派、ByRef 最终 Value 参数及宿主对象命名索引参数仍列为后续工作。
+
+
+### 2026-12-01 — P4-15 Property Set 与默认成员赋值参数保真
+
+- 补齐索引 Property Set 专项测试：命名参数可乱序绑定，Optional 索引参数使用默认值，ByRef 索引参数修改后写回调用方，最后一个参数仍绑定对象 Value；并验证对象引用身份保持。
+- 修复默认成员索引赋值路径：`box(column:=4, row:=rowIndex) = 9` 不再先将 AST 参数压平成 Variant，而是直接复用 `assignPropertyWithArguments`，因此命名参数与 ByRef 左值信息不会丢失。
+- 新增默认成员执行级回归，覆盖 `VB_UserMemId = 0`、命名索引参数、ByRef 写回和属性结果。
+- GitHub Actions run `46538339615`（commit `0df4cca`）：gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 边界：本次仅打通类实例默认成员的索引赋值参数委派；默认成员调用端的命名参数/ByRef 语义、对象返回 Getter 自动委派、宿主对象默认成员协议仍需继续实现。
+
+
+### 2026-12-01 — P4-16 默认成员对象返回委派（增量）
+
+- 目标：补齐 VB_UserMemId = 0 默认成员链中的对象返回 Property Get 场景。
+- 修改：internal/interpreter/class_runtime.go 新增 invokePropertyGetDefault。当成员调用目标是无索引参数的 Property Get，且该 Property Get 返回 GoVBA 类实例时，解释器先执行 getter，再将原始调用参数委派给返回实例的默认成员。
+- 集成：internal/interpreter/context.go 的类成员调用分派优先尝试该委派；普通方法调用、有索引参数的 Property Get、非类对象返回值仍走原有路径。
+- 回归：internal/interpreter/class_advanced_runtime_test.go 新增 TestObjectValuedPropertyGetDelegatesIndexedCallToReturnedDefaultMember，覆盖 parent.Child(7) → Property Get Child → 返回对象默认 Item(7) 的完整链路。
+- 提交：实现 b14be695d29c45b0ce1ae94e3c1567104da9f90c；调用分派 6ec67a6764a85a77852cea3f3ed8372964732ed9；回归测试 e896d2f3c8bd495334bdb6344f1c5b746c6a0411。
+- 验证：GitHub commit status 当前未返回检查项；尚未确认本轮 gofmt、go test ./...、go vet ./... 结果，因此本项保持待 CI 验证，不标记为已验收。
+- 限制：当前委派只覆盖返回 GoVBA classInstance 的零参数 Property Get；宿主对象默认成员元数据协议、Property Get 返回宿主对象后的默认成员委派、隐式默认成员值转换和更复杂的默认成员重载仍未实现。
+- 下一步：取得 CI 结果并修复问题；随后将默认成员能力抽象为 Runtime/Host Adapter 可选协议，再补齐对象返回宿主对象与隐式默认成员转换测试。
+
+
+### 2026-12-01 — P4-16 对象返回 Property Get 的索引赋值委派
+
+- 修改：classInstance 新增 assignThroughPropertyGetDefault。当成员没有与当前赋值类型匹配的 Property Let/Set、存在零参数 Property Get 且其结果为 GoVBA 类实例时，将原始 AST 索引参数和值委派给返回实例的默认成员。
+- 集成：类成员索引赋值分派先尝试该委派；如果属性自身存在对应 Let/Set，或 Getter 不是零参数/未返回 GoVBA 类实例，则保持原有路径。
+- 参数保真：直接转交 []*ast.Argument，保留命名参数、Optional/Missing 和 ByRef 左值绑定信息，不提前压平为 Variant 切片。
+- 回归：新增 TestObjectValuedPropertyGetDelegatesIndexedLetAssignment 与 TestObjectValuedPropertyGetDelegatesIndexedSetAssignment，分别覆盖 parent.Child(2) = 99 的默认 Property Let 委派，以及 Set parent.Child(3) = childObject 的默认 Property Set 委派，并验证读取值/对象身份。
+- 提交：实现 ca264d76cc2bd431197c597fea98ce2d549dbb95；调用分派 9e5a48b64ed9c7cdb113faea2c6be6560547f472；测试 86003595b13c4cec8277ed1015327f367f6df611；Property Set 回归 c115fcdbdd3f92e5ff37efd180e98e5c2523567c。
+- 验证：当前尚未取得本轮 GitHub Actions 完整结果；gofmt、go test ./...、go vet ./... 均保持待验证，不标记为通过。
+- 限制：当前仅委派到 GoVBA classInstance 的默认成员；宿主对象索引 Let/Set 委派、跨多层对象返回链、Property Set 专项赋值回归及 VBA 差分验证仍待实现。
+
+
+### 2026-12-01 — P5-02 对象引用身份与 Nothing 执行级回归
+
+- 现有运行时能力复核：`internal/runtime/object_identity.go` 已实现 `ObjectIs`；`BinaryIs` 已接入 `EvalBinary`，解释器 `expression.go` 已将 VBA `Is` 映射到该运算符；`ObjectValue` 将 nil/typed-nil 指针规范化为 Nothing。
+- 本轮补充解释器级回归 `TestClassObjectReferenceIdentityAndNothing`：使用真实 GoVBA Class Module 实例验证 `Set alias = first` 后 `first Is alias` 为 True；两个独立实例比较为 False；未赋值对象引用与 Nothing 比较为 True；`Set alias = Nothing` 后别名解除但原引用仍有效。
+- 该测试补上了运行时单元测试与 VBA 表达式执行/对象赋值链之间的验证缺口；没有重复实现已经存在的 ObjectIs。
+- 测试提交：`b569619100206dba4e3827094f87e2374f750506`。
+- CI：GitHub Actions push run `46540929232` 已创建，首次查询时状态为 `in_progress`；需待完成后确认 gofmt、`go test ./...`、`go vet ./...`。
+- 当前边界：对象身份仍要求宿主对象由指针承载；尚未覆盖默认成员转换下的 Is 操作数解析、As New 延迟实例化及跨宿主引用所有权。`Is` 与普通 `=` 的类型规则还需扩展差分测试。
+
+
+### P5-02 验收记录补充 — 格式检查修复过程（2026-12-01）
+
+- 首次解释器级身份回归提交触发 Actions run `46540929232`，检查在 gofmt 阶段失败；原因是此前对象返回 Property Get 测试/委派 helper 及本轮新增测试存在格式差异，测试和 vet 未执行。
+- 根据 Actions 输出修正 `class_advanced_runtime_test.go`、`class_runtime.go`、`class_typed_field_test.go` 的空行、注释缩进与结构体字段对齐；格式修正提交：`60c740c5`、`c6f60ad1`、`91be3747`、`dc39569c`、`a28859e3`、`5ad5253f`。
+- 多轮检查仍发现 `class_runtime.go` 注释后两行前置空格，已在 `5ad5253f` 最终修正；其对应 Actions run `46541241065` 在记录时仍为 queued，故尚未宣称 gofmt、go test 或 go vet 通过。
+- 处理原则：格式检查失败时不把后续测试标记为失败或通过；必须以最终修正提交的完整 CI 结果作为验收依据。
+
+
+### P5-02 对象身份集成回归 — CI 问题修复记录（2026-12-01）
+
+- GitHub Actions run `46541241065` 的 gofmt 已通过，但 `go test ./...` 揭示两项既有对象返回默认成员测试夹具问题：对象 Property Get 返回值使用 Let 而非 Set；另一个返回对象的类没有为 Item 属性声明 `VB_UserMemId = 0`，导致委派条件不成立。
+- 已修正对象返回 Property Get 测试为 `Set Child = New ChildItem`，并为索引 Let 回归中的 Item Property Get 补充默认成员属性元数据；相关提交 `0d209fa7`、`e156e616`，结构体格式修正 `995e7258`。
+- 最终修正提交 `995e7258f4c293844bf617d33a4a717d812f4b75` 对应 Actions run `46541621363` 在本记录时仍未完成；格式与全量测试结果待该 run 确认，未标记验收通过。
+
+- 最终验收：GitHub Actions run `46541621363`（commit `995e7258f4c293844bf617d33a4a717d812f4b75`，Go 1.23）已成功；Check formatting、`go test ./...`、`go vet ./...` 全部通过。此前失败 run 均已定位为格式或测试夹具问题，不作为最终验收结果。
+
+
+### P5-02 — As New 惰性实例化（2026-12-01）
+
+- [x] AST VariableDeclarator.IsAsNew 保留 As New 声明标记；Parser 识别 Dim x As New ClassName，数组形式产生诊断。
+- [x] Environment 变量单元支持惰性读取：变量当前为 Nothing 时首次读取创建类实例，后续读取复用实例。
+- [x] Set x = Nothing 不立即构造；下一次读取才创建新实例，旧别名继续指向旧对象。
+- [x] 过程局部变量、模块变量和 Class Module 字段复用同一惰性存储机制；WithEvents + As New 明确拒绝，避免两个字段绑定策略冲突。
+- [x] 回归覆盖 Parser、重复读取身份、Set Nothing 后重建、旧别名保留、Let 拒绝及类字段 Property Get。
+- **验收：** commit e25b2bcac511919d51ec9295c14a6c4ea7212d6c 对应 Actions run 46546261207（Go 1.23），gofmt、go test ./...、go vet ./... 全部通过。
+- **边界：** 当前 As New 只对已注册 GoVBA Class Module 生效；未知类在首次读取时返回错误。尚未实现 VBA 外部 COM/Type Library 类的 As New、宿主对象激活器、类类型赋值兼容检查及构造失败后的高级错误恢复。
+
+
+### P5-06 — Class_Terminate 异常签名下的释放一致性（2026-12-01）
+
+- 问题：显式调用 ReleaseObject 时，如果 Class_Terminate 错误声明了参数，旧逻辑会返回签名错误但保留实例为存活状态；再次释放会重复返回错误，且对象仍可访问。
+- 修复：新增统一 finishDispose 清理步骤；Class_Terminate 签名不合法时也会完成事件解绑、监听器清理、实例 Static 状态释放和 disposed 标记，然后返回 ErrUnsupportedArgument。
+- 回归：新增 TestClassTerminateInvalidSignatureStillDisposesInstance，验证首次释放报告签名错误、第二次释放幂等成功、实例已标记释放且成员访问返回 ErrObjectDisposed。
+- 代码提交：a867d22b4099c87421a71f5aa78c85dbb234585d；测试提交：d557b609beef05c3468492005afe35c5810adc2d；gofmt 修正提交：75d07a3b5e9a31c3b3b8998759a1b537c9664fe7。
+- CI：早期测试提交和第一次格式修正提交因测试文件 gofmt 差异失败；最终格式修正后的提交 75d07a3b5e9a31c3b3b8998759a1b537c9664fe7 对应 run 46546945362，提交时正在执行，结果待最终确认。
+
+
+### P5-03 — Implements 接口视图与成员分派（2026-12-01）
+
+- [x] 对声明为接口类型的对象变量，在 Set 赋值验证后建立携带静态接口名的轻量视图；具体 Class Module 实例仍是唯一底层对象。
+- [x] 接口视图按接口契约将公开成员映射到实现类的 `_IInterface_Member` 成员；覆盖方法、Property Get/Let/Set 与索引属性赋值协议。
+- [x] 接口视图保留底层对象类型身份，并通过 Runtime ObjectIdentityProvider 让 `Is` 比较仍以具体对象为准。
+- [x] 多接口同名成员由接口变量的静态类型选择契约，不根据具体类上的成员名猜测。
+- [x] 补齐解释器执行级接口视图测试：方法调用、多个接口同名成员隔离、Property Get/Let、接口视图与具体对象的 Is 身份一致性。
+- [x] 接口方法调用保留原始 AST 参数，按接口契约参数名映射实现成员参数名；支持命名参数、Optional/Missing、ParamArray 与 ByRef 左值绑定的既有过程绑定路径。
+- [x] 索引 Property Let/Set 走 AST 保真路径，保留命名索引参数与调用方 ByRef 单元；具体类型变量接收接口视图时解包回原始 Class Module 实例。
+- **验收：** commit 218515260ef6c3eb6481ed82e56504bd05b61a27 对应 GitHub Actions run 46552197076（Go 1.23），Check formatting、go test ./...、go vet ./... 全部通过。
+- [x] 接口默认成员通过接口变量直接调用（如 `item(3)`），按接口契约中的 `VB_UserMemId = 0` 成员映射到实现类的私有成员。
+- [x] 接口默认索引属性赋值（如 `item(3) = value`）按接口契约分派到对应 Property Let/Set，并保留原始 AST 参数。
+- **验收：** commit c9ade051da5f91a9cf47cd82f3d6913c7e392a3b 对应 GitHub Actions run 46552901312（Go 1.23），Check formatting、go test ./...、go vet ./... 全部通过。
+- **边界：** 接口变量作为 ByRef 参数的静态视图传递规则、事件接口及宿主 COM/Type Library 接口视图仍待实现。
+
+
+### 2026-12-01 — P5-03 接口引用的 ByVal 与返回值视图保持
+
+- [x] ByVal 形参声明为 Implements 接口时，调用绑定阶段先验证对象实现关系，再将具体类引用包装为对应静态接口视图；过程体内成员访问因此按接口契约分派，而不是意外退化为具体类的公开成员查找。
+- [x] Function / Property Get 返回类型声明为接口时，读取过程结果后按返回类型恢复接口视图；Nothing 与非接口对象返回路径保持原有语义。
+- [x] 新增执行级回归：将具体类实例传入接口 ByVal 参数，过程体经接口视图调用显式接口实现，验证分派不丢失。
+- [ ] ByRef 接口形参的兼容规则仍需单独设计：必须同时保持引用单元写回、接口静态视图和声明类型约束，不能简单替换共享变量单元中的值。
+- **验收结果：** Go 1.23 CI run 46553786891（提交 `b01b6ff`）的 gofmt 检查、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### P4 / P6 — Host Object For Each Enumeration Protocol（2026-12-01）
+
+- [x] 新增 runtime.Enumerator 拉取式枚举接口：Next() 返回当前 Variant、是否仍有元素及错误；结束后实现应稳定返回序列结束。
+- [x] 新增 runtime.ForEachProvider 宿主对象协议：宿主对象通过 VBAForEach() 提供枚举器，语言核心不依赖 COM、IEnumVARIANT 或 Office 类型库。
+- [x] 扩展解释器 For Each：保留原有 Variant 数组路径；对象值通过协议迭代；非数组/非对象、未实现协议、nil 枚举器和枚举过程错误均有明确错误路径。
+- [x] 统一处理循环变量赋值：对象元素使用 Set 语义，标量元素使用 Let 语义；数组与宿主对象共享 Exit For 处理。
+- [x] 新增宿主对象枚举、Exit For 提前退出及枚举器错误传播回归测试。
+- **提交：** 协议 2645e819486f5bf1333fd9252f5b939454f935ec；解释器 886efdc2bdcd907288268314ed24bd80e6b6f200；Exit For 修正 edb8454fdedb123a814afa1d2c3021a5095af5b1；测试 d1f82b842f15278d80f1a32cfbb5458fe0afb74c。
+- **验收状态：** 等待 GitHub Actions 对本轮最终提交执行格式检查、go test ./... 和 go vet ./...；未将尚未返回的检查标记为通过。
+- **边界：** 这是宿主对象可实现的通用枚举协议，不等于已实现 VBA Collection、_NewEnum COM 自动化或 Office 集合语义。后续仍需实现语言内建 Collection，以及将真实宿主对象枚举桥接到此协议。
+
+
+### P6 — Built-in VBA Collection（2026-12-01）
+
+- [x] 新增 `runtime.Collection`：一基索引、字符串 Key 查找、Count、Add、Item、Remove，以及 Before/After 插入。
+- [x] Key 重复检测、索引越界和 Before/After 冲突提供明确错误；集合内部采用快照式枚举，迭代期间修改集合不会破坏当前枚举。
+- [x] Collection 实现 `MemberReader`、`MemberInvoker`、索引 Property Let/Set 写入协议及 `ForEachProvider`，可复用解释器现有宿主成员分发机制。
+- [x] `New Collection` 已注册为解释器内建类名，无需用户自行注册 Class Module。
+- [x] 新增 runtime 层集合语义测试及 interpreter 层 VBA 表达式/For Each 集成测试。
+- **提交：** runtime 实现 6474ab5dfc91c4313444716071a72456388c0c15；内建构造器 643eba10f4bdc62bbe726ffd273155cffd137ed0；runtime 测试 b74e1cf0f0208670a5a782fe014db0e44b711ec1；解释器测试 ede6622de0176403e81ece6dfcf94424010836fd。
+- **验收状态：** 等待最新 GitHub Actions；本轮提交后尚未宣称测试通过。
+- **兼容性边界：** 当前覆盖 Collection 核心成员和枚举；命名参数、完整默认成员语法、COM `_NewEnum`/`IEnumVARIANT` 行为及区域性字符串比较仍需后续补齐。
+
+- **补充修正：** Collection 的 Before/After 锚点查找现在会传播 Key/索引错误，避免无效锚点被误当作首部插入；新增无效锚点不修改集合的回归测试。相关提交：635091d448e54a247855d2fac14de7fe172264e3、d1e9bac0701beedd41740685574e3b5f68c14d78。
+- **CI 记录：** `d1877643d77e77a2d5f2921eada2390842934e96` 的格式检查、`go test ./...`、`go vet ./...` 均通过；包含锚点错误传播及新增回归测试的最新提交仍待 CI 最终确认。
+
+
+## Collection 默认成员兼容
+
+- [x] 为宿主对象增加通用默认成员调用协议，支持将 VBA 的 `value(index)` 分派给运行时对象。
+- [x] 为默认成员提供独立的 Let / Set 写入协议，避免将索引赋值误当作数组赋值。
+- [x] 内置 `Collection` 将 `Item` 暴露为默认成员，支持 `items(1)`、`items("key")` 和 `items(1) = value`。
+- [ ] 后续补齐 Collection 的命名参数、缺省参数位置语义及对象引用赋值边界，并扩展更多标准库对象。
+
+
+### 2026-12-01 — P6 标准对象工厂与 Scripting.Dictionary
+
+- 交付：为解释器增加 `RegisterObjectFactory`，统一注册内置对象和宿主适配对象构造器；内置注册 `Collection`、`Dictionary` 与 `Scripting.Dictionary`。
+- 运行时：新增 `internal/runtime/dictionary.go`，实现有序键值存储、`Count`、`Add`、`Exists`、`Item`、`Remove`、`RemoveAll`、`Keys`、`Items`、默认成员读取/写入、`CompareMode` 与 For Each 键枚举。
+- 兼容边界：当前 CompareMode 支持 BinaryCompare(0) 与 TextCompare(1)；DatabaseCompare(2) 暂不支持。键值规范化目前以字符串转换为基础，复杂 Variant 键类型的等价规则仍待完善；未实现 COM 的 ProgID/CreateObject 激活。
+- 测试：新增运行时字典行为、文本比较、重复键、快照枚举，以及解释器对象工厂注册和 VBA 调用语法测试。
+- 验证：GitHub Actions run `46561556549`（提交 `b0615afe`）已通过 gofmt、`go test ./...`、`go vet ./...`。此前格式检查失败均已修正，最终提交状态通过完整检查。
+
+### P6 — VBA 内建函数注册与核心类型判断函数（2026-12-01）
+
+- 新增 `EvaluationContext.RegisterBuiltinFunction`：按 VBA 标识符规则进行大小写不敏感注册；回调接收已求值的 Variant 参数，供运行时扩展和 Office Host Adapter 注入函数能力。
+- 调用优先级：当前可见的 VBA 用户过程优先于注册函数；注册函数作为未解析过程的后备入口，不改变现有模块过程和类成员调用分派。
+- 首批内建函数：`IsArray`、`IsObject`、`IsEmpty`、`IsNull`、`IsError`、`IsNumeric`、`TypeName`、`VarType`，以及 `CBool`、`CByte`、`CInt`、`CLng`、`CLngLng`、`CLngPtr`、`CSng`、`CDbl`、`CCur`、`CDec`、`CStr`、`CDate`。
+- 与已有数组内建实现协作：`Array`、`LBound`、`UBound` 继续由数组运行时处理，未复制实现。
+- 类型信息：`TypeName` 支持基础 Variant 子类型、数组、Nothing、GoVBA Class Module 和实现 `runtime.ObjectTypeProvider` 的宿主对象；`VarType` 返回对应 VbVarType 数值，并为 Variant 数组设置 vbArray 标志。
+- 边界：本轮注册回调接收已求值 Variant，暂不保留命名参数/ByRef 左值；转换函数复用 runtime.Convert 的显式转换规则；`IsNumeric` 的字符串判断按 Go 浮点解析规则实现，区域性小数/千位分隔符尚未纳入；TypeName 对未提供 VBA 类型元数据的宿主对象返回 Object。
+- 回归：覆盖核心类型判断、TypeName/VarType 数值、数组标志、大小写不敏感的宿主函数注册与重复注册拒绝。
+- 核心判断函数验收：GitHub Actions run `46563571323`（commit `c831ca6c`）gofmt、`go test ./...`、`go vet ./...` 全部通过。\n- 转换函数扩展验收：GitHub Actions run `46563835642`（commit `1232c22b`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+### P6 — 字符串与数学标准函数扩展（2026-12-01）
+
+- 字符串函数：`Len`、`Left`、`Right`、`Mid`、`LCase`、`UCase`、`Trim`、`LTrim`、`RTrim`、`InStr`、`Replace`、`Split`、`Join`、`StrReverse`。
+- 数学函数：`Abs`、`Sgn`、`Int`、`Fix`、`Round`、`Sqr`、`Log`、`Exp`。
+- 参数与边界：覆盖 InStr 的两种参数形式（`InStr(string1, string2)` 与 `InStr(start, string1, string2[, compare])`）；Replace 支持 start/count/compare；Split 支持 delimiter/limit/compare 参数形态；Round 使用 ties-to-even 舍入。
+- 字符串索引当前以 Go Unicode code point 处理，尚未完全对齐 VBA BSTR 的 UTF-16 code-unit 索引；Split 的 TextCompare 目前仍需进一步补齐大小写不敏感分隔符语义。数学函数当前统一以 Double 计算，返回类型和区域性数值规则仍需继续校准。
+- 回归覆盖中文字符串长度、切片、大小写、Trim、InStr、Replace、Split/Join、反转、数学边界与银行家舍入。
+- 验收：GitHub Actions run `46564678193`（commit `a1ebbb20`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### P6 — 日期与时间标准函数扩展（2026-12-01）
+
+- 新增日期/时间函数：`Now`、`Date`、`Time`、`Year`、`Month`、`Day`、`Hour`、`Minute`、`Second`、`Weekday`、`MonthName`、`WeekdayName`、`DateSerial`、`TimeSerial`、`DateValue`、`TimeValue`。
+- `DateSerial` 支持 0–29 映射到 2000–2029、30–99 映射到 1930–1999，并通过日历归一化处理月份/日期溢出；`TimeSerial` 支持时、分、秒分量归一化。
+- `Weekday` / `WeekdayName` 支持 firstdayofweek 0–7；0（vbUseSystem）目前回退到 Sunday，因为 Host Adapter 尚未提供系统区域设置。
+- 日期值目前使用 Go `time.Time` 和宿主进程本地时区；月份/星期名称当前固定为英文。尚未实现 VBA 区域性日期解析、宿主系统首周日配置、DateAdd/DateDiff/DatePart 和完整 OLE Automation Date 边界语义。
+- 回归覆盖闰年、两位数年份映射、DateSerial 月份归一化、TimeSerial 归一化、日期/时间提取、Weekday 首日参数、名称函数及参数边界。
+- **验收：** 最终代码与测试提交 `606b272ecea6840bcef930dc4d750a8d1b4ed5a4` 对应 GitHub Actions run `46565594487`，gofmt、`go test ./...`、`go vet ./...` 全部通过。此前数个中间提交先后暴露内建函数映射表 gofmt 对齐问题，以及参数校验测试使用不兼容表达式语法的问题；均已修正，最终提交通过完整检查。
+
+
+### P6 — 文件系统元数据与目录标准函数（2026-12-01）
+
+- 新增 `FileSystem` capability 接口，由宿主注入 `Stat` 与 `CurrentDir` 实现；能力按 `EvaluationContext` 隔离，可通过 `SetFileSystem(nil)` 撤销。
+- 新增 `FileLen`、`FileDateTime`、`GetAttr`、`CurDir` 四个 VBA 内建函数。
+- `FileLen` 返回 VBA Long，拒绝目录路径及超出 Long 正数范围的文件大小；`FileDateTime` 返回 Date；`GetAttr` 返回属性位并补充 `vbDirectory`；`CurDir` 支持无参数或空 drive 参数。
+- 未配置文件系统时明确报错；解释器不会默认调用 Go `os` 包，也不会隐式授予宏进程文件系统权限。
+- 新增 fake provider 回归，覆盖文件长度、时间、属性、目录属性、当前目录、缺失能力、目录误用、Long 溢出和底层错误传播。
+- **边界：** 当前是只读元数据能力，不包含 `Dir` 的有状态枚举、文件创建/复制/删除/重命名、目录创建/删除、路径规范化及平台盘符语义；这些操作应在后续 capability 接口扩展中逐项加入。
+- **验收状态：** 实现提交 `47ee4250`、上下文接入 `6fedeb36`、测试提交 `a3553e70`；等待 GitHub Actions 对完整提交状态执行 gofmt、`go test ./...`、`go vet ./...`。
+
+
+### 2026-12-01 — P6-08 Dir 有状态目录枚举首版
+
+- 新增可选接口 `FileSystemDirectory.ReadDir` 与 `VBAFileEntry`；原有仅实现 `Stat` / `CurrentDir` 的文件系统 Provider 无需修改。
+- 新增内建函数 `Dir`：支持通配符匹配、无参数继续枚举、空路径返回空字符串、隐藏/系统/卷标/目录属性筛选；目录枚举状态保存在 EvaluationContext 内。
+- 文件系统能力被替换或撤销时清空 Dir 游标，避免继续读取旧 Provider 的枚举结果。
+- 新增测试覆盖连续枚举、大小写不敏感匹配、隐藏文件与目录筛选、空路径、缺失目录枚举能力。
+- **兼容边界：** 当前通配符按 Go `path.Match` 规则处理，文件名比较使用 Unicode 小写转换；VBA/Windows 文件系统的完整通配符、短文件名、盘符、网络路径、卷标和平台属性行为仍待参考环境差分验证。Provider 负责返回目录项，不允许解释器绕过能力接口直接访问宿主文件系统。
+- **验收：** 最终代码提交 `7152edfd9385fe487fd66b95544b006f21d45733` 对应 GitHub Actions run `46569319938`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。此前 CI 暴露测试文件中的 Go 字符串转义问题，已修正后重新通过完整检查。
+
+
+### 2026-12-01 — P6-09 VBA Date 算术时区中立修正
+
+- 将 `DateAdd` 与 `DateDiff` 输入日期规范化为 UTC 承载的 civil date/time 字段，再执行日历和时分秒运算；VBA Date 不再因 Go `time.Location` 的 DST gap/fold 而被解释为绝对时间点。
+- `DateDiff` 的小时、分钟、秒边界使用 UTC civil boundary；`DateDiff("ww")` 使用基于日期序号的 floor division，避免 Go 对负 Unix 时间戳向零截断导致 1899 年附近周边界差异。
+- 新增回归：America/New_York 2024-03-10 春季 DST 跳变中 01:30 + 1 civil hour = 02:30，01:30 到 03:30 为 2 civil hours；小数 interval 的 ties-to-even 舍入；1899-12-30/31 周边界。
+- **实现边界：** 这是 VBA Gregorian/OLE civil date 算术的时区隔离，不等于完整的 Calendar/NLS 区域性实现。`vbUseSystem` 仍按现有约定回退 Sunday / FirstJan1，尚未接入宿主区域设置 Provider。
+- **验收：** 最终代码与测试提交 `fe9c19d3322c95385d2276e1992e4fa2fded1989` 对应 GitHub Actions run `46569757567`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。中间测试提交发现负日期结果断言只比较 day-of-month 的测试缺陷，已改为比较完整年月日后通过。
+
+
+### 2026-12-01 — P6-10 Host-backed 文件流运行时基础
+
+- 新增 `builtin_file_io.go`：定义 `VBAFileMode`（Input/Output/Append/Binary/Random）、`VBAFileAccess`、`VBAFileStream` 与可选 `FileSystemIO` Provider 能力。
+- EvaluationContext 新增独立文件号表及操作 API：`FreeFileNumber`、`OpenFileNumber`、`CloseFileNumber`、`CloseAllFiles`、`ReadFileNumber`、`WriteFileNumber`、`ReadLineFileNumber`、`EOF`、`LOF`、`Loc`、`SeekFileNumber`。
+- `SetFileSystem` 替换/撤销 Provider 时先尽力关闭现有流，避免旧 Provider 资源悬挂。旧 FileSystem 实现无需增加方法；只有启用文件 I/O 的 Provider 才实现可选 `FileSystemIO`。
+- 测试覆盖文件号 1–255 / 256–511、Input/Output/Append、CR/LF/CRLF 行读取、EOF、LOF、Loc、Seek、关闭和文件号复用、读写权限、缺少 IO capability 等。
+- **兼容边界：** 这是 Host Adapter 可接入的文件流运行时基础，不是完整 VBA 文件语句实现。当前尚未把 `Open ... For ... As #`、`Print #`、`Input #`、`Get/Put` 等语法接入 Parser/AST/Executor；本轮另增加 UTF-8 文本记录写入原语 `WriteLineFileNumber`，可按需追加 CRLF，但不等同于 VBA `Print #` 语句。Random 记录长度、Lock、编码转换、Office 错误号映射亦未完成。
+- **验收：** 文件流代码与测试提交 `d10ba24510b8c0441e8a98fe8392685f7623faa3` 对应 GitHub Actions run `46570515636`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。实现与测试中间提交曾因格式检查失败，已整理并由上述最终提交验收通过。
+
+
+### 2026-12-01 — P6-08 文件句柄查询函数首版
+
+- 已注册 `FreeFile`、`EOF`、`LOF`、`Loc` 和 `Seek` 五个内置函数，连接上一轮的 EvaluationContext 文件流管理 API。
+- 对参数数量、文件号范围、文件句柄打开状态和 Long 返回范围执行检查。
+- 增加独立内置函数测试。
+- 验收：最终代码提交 `c5180d28d952e07f785709f3f38d69ddf027df58` 对应 GitHub Actions run `46576502306`（Go 1.23），gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 下一步：实现文件语句 AST/parser/executor，优先覆盖 `Open ... For ... As #`、`Close`、`Print #` 和 `Line Input #`，并补充 VBA 错误编号映射。
+
+
+### 2026-12-01 — P6-10 文本记录写入原语
+
+- 新增 `WriteLineFileNumber(number, text, terminate)`，按 UTF-8 字节写入文本；`terminate=true` 时追加 CRLF，`false` 时不添加行终止符。
+- 该 API 复用现有文件号、权限和流写入检查，支持 Output 与 Append 模式。
+- 增加测试覆盖连续写入、显式 CRLF 和 Append 行为。
+- 兼容边界：该函数只是供未来 `Print #` 执行器复用的文本写入原语；尚未实现 Print # 的表达式格式化、逗号打印区、分号抑制换行、Tab/Spc、区域性格式和 VBA 文件语句语法。
+- 当前代码提交：`00a60b2f7570f18f57c471ae499b423b52620449`；CI 验收待完成。
+
+
+### 2026-12-01 — 文件号 Hash 词法边界
+
+- 新增 `token.Hash`，用于表示文件语句中的独立 `#` 文件号标记。
+- Lexer 仅在同一物理行存在闭合 `#` 时将其扫描为日期字面量；独立 `#` 扫描为 Hash。
+- `#If/#ElseIf/#Else/#End If/#Const` 编译指令仍优先识别。
+- 新增文件号标记与日期字面量回归测试。
+- **边界：** 这只是词法前置能力，不代表 Open/Close AST、Parser 或执行器已经实现；日期字面量完整语法及类型后缀歧义仍待验证。
+
+
+### 2026-12-01 — Open / Close 文件语句首版
+
+- AST 新增 `OpenFileStatement`、`CloseFileStatement`，以及文件模式和访问模式枚举。
+- Parser 支持 `Open path For Input|Output|Append|Binary|Random [Access Read|Write|Read Write] As #fileNumber`。
+- Parser 支持 `Close`（关闭全部）及 `Close #n[, #m ...]`。
+- Executor 将路径表达式转换为 String、文件号表达式转换为 Long，并接入现有 `OpenFileNumber` / `CloseFileNumber`。
+- 增加 Parser 成功/失败用例和从 VBA 源码执行 Open/Close 的宿主内存文件系统集成测试。
+- **兼容边界：** 当前不支持 Open 的 Lock、Len 子句；Random 记录长度语义、Lock 共享语义尚未实现；Provider 负责真实文件创建/截断/权限等行为。Print #、Write #、Input #、Line Input # 已有初始语法执行子集；Get、Put 仍待实现。
+
+
+### 2026-12-01 — Print # 与 Line Input # 首版
+
+- AST / Parser / Executor 新增 `Print #`：支持文件号、输出表达式列表、逗号和分号分隔符。
+- `Print #` 表达式经当前 Variant 到 String 转换后写入；语句末尾无逗号/分号时追加 CRLF，末尾分隔符抑制换行。
+- 逗号目前按制表符输出，属于简化实现，尚未实现 VBA Print Zones 的固定列宽定位。
+- 新增 `Line Input #` AST / Parser / Executor：读取一条 CR、LF 或 CRLF 记录，并通过常规赋值语义写入目标变量/成员。
+- 增加从源码执行 Open → Print # → Close，以及 Open → Line Input # → Close 的集成测试。
+- **兼容边界：** Print # 的逗号定位、数字/日期/对象格式化与区域设置尚未达到 VBA 完整语义；Line Input # 目前只覆盖单个目标表达式及文本行读取，错误编号和特殊目标行为仍待对照验证。
+
+
+### 2026-12-01 — Write # / Input # 结构化字段读写首版
+
+- AST / Parser / Executor 新增 `Write #` 和 `Input #`，支持文件号及多个字段表达式/赋值目标。
+- `Write #` 对字符串使用双引号包裹并将内部双引号加倍；布尔值写为 `#TRUE#` / `#FALSE#`；Null 写为 `#NULL#`；Empty 写为空字段；日期写为 `#yyyy-mm-dd hh:mm:ss#`；数值按当前 CStr 转换写出。
+- `Input #` 支持读取一条 CR/LF/CRLF 记录，解析引号字符串、转义双引号、整数、浮点数、布尔值、Null、Empty 和日期，并通过普通 Let 赋值规则写入目标。
+- 新增完整源码往返测试：含逗号的字符串、双引号转义、整数、布尔值。
+- **兼容边界：** 当前 Input # 按单行记录解析，不实现跨行字段扫描；Write # 不支持对象、数组、Nothing、Missing、CVErr；Currency/Decimal/Single 等数值的精度和格式目前依赖 CStr；日期格式与区域设置尚未对照 Office 验证；记录字段数超出目标数时暂时忽略多余字段。该实现属于可往返子集，不宣称完整 VBA Input/Write 兼容。
+
+### 2026-12-01 — P6-10 Binary / Random 文件访问原语首版
+
+- 新增 `GetFileBytes` / `PutFileBytes`：仅针对 Binary 模式，支持当前流位置或显式 1-based 字节位置；读取使用 `io.ReadFull`，短读会返回错误，不把未读满的数据伪装成成功结果。
+- 新增 `SetRandomRecordLength`、`GetFileRecord`、`PutFileRecord`、`SeekFileRecord`：Random 模式使用显式固定记录长度和 1-based 记录号；Put 必须提供恰好一个记录长度的数据缓冲区。
+- 二进制 API 只接收/返回字节，不把 Go struct 或 Go 数值内存布局当作 VBA 文件格式；VBA Integer/Long/Single/Double/String/UDT/Variant 的序列化布局仍需独立类型编码器定义。
+- 新增测试覆盖 Binary 指定位置覆盖写、EOF 短读、Random 记录寻址、记录长度校验和模式校验。
+- **当前边界：** 这是 EvaluationContext 层的底层 API；尚未新增 `Get #`、`Put #`、`Seek #` 的 AST/Parser/Executor 接线，也尚未解析 `Open ... Len =`。Random 的 Loc/Seek 函数语义、VBA 默认记录长度、UDT 对齐/填充及类型序列化仍待实现。
+- **验收：** 代码提交 `b32e2034`、测试提交 `7b912316`、权限校验修正提交 `c755c7cc`；等待最新 GitHub Actions 对完整 main 状态执行 gofmt、`go test ./...`、`go vet ./...`。
+
+
+
+### 2026-12-01 — P6-11 Get / Put / Seek 文件语句解析首版
+
+- 新增 AST：`GetFileStatement`、`PutFileStatement`、`SeekFileStatement`。
+- Parser 新增 `Get #`、`Put #`、`Seek #` 识别；Get/Put 支持省略记录号（`Get #n,, target` / `Put #n,, value`）及显式记录号（`Get #n, record, target` / `Put #n, record, value`）。
+- 新增成功路径与缺失操作数诊断测试。
+- **当前边界：** 本轮只交付 AST/Parser，不代表文件语句可执行；Binary/Random 的数据编码、记录定位和执行器接线尚未实现。不得把 Go struct 内存布局直接当作 VBA 文件格式。
+- **提交：** AST `39d36f3205edffbf5d346a57926b013579233469`；Parser `fd221cd6ebf440ed4aec4d1129e9780b38325bd8`；Parser 测试 `296443ec4a4950f17357318999362383403ba92c`。
+- **验证：** 已提交 GitHub；本轮未在本地工作树执行 Go 测试，CI 结果待 Actions 返回，不能标记为通过。
+- **下一步：** 先检查本轮 CI；随后将三个 AST 节点接入 Interpreter，并明确 Random record 与 Binary byte-position 的差异。
+
+
+### 2026-12-01 — P6-11 Seek # 执行器与 Random 位置语义
+
+- `Seek #` 已接入 Interpreter statement dispatch；文件号和位置表达式经过 Variant/Long 转换及 1-based 范围校验，再调用统一文件定位 API。
+- `SeekFileNumber` 现在按文件模式解释位置：Random 模式使用 1-based 记录号，Binary/其他模式使用 1-based 字节位置；Random 模式未配置记录长度时明确报错。
+- `Loc` 对 Random 模式返回当前记录逻辑位置（初始位置为 0），其他模式保留零基字节偏移。
+- 新增 Random Loc/Seek 记录位置测试，以及 Binary 仍按字节位置工作的回归测试。
+- **尚未完成：** `Get #` / `Put #` AST/Parser 已有，但尚未接入执行器；VBA 类型序列化、Open Len 解析/执行、EOF 的 Random 模式语义、Office 差分验证仍待完成。
+- **提交：** `270dafe8`（Loc/Seek 模式语义）、`18a70830`（Seek 执行器接线）、`4848bc30`（测试）、`4a2e0743` / `73ad6ce0`（Seek 范围校验与诊断修正）。
+- **验证：** GitHub 文件提交成功；当前未执行本地 gofmt、go test ./... 或 go vet ./...，也未取得本轮 Actions 的完成结果，不能标记为通过。
+
+
+### 2026-12-01 — Get / Put / Seek 词法与 Parser 接线修正、CI 验证
+
+- Lexer 的文件号 `#` 上下文新增 `Get`、`Put`、`Seek`，避免把 `Get #1` / `Put #1` / `Seek #1` 的文件号标记误识别为日期字面量；原有 `#date#` 日期字面量识别保持独立。
+- Parser statement dispatch 补齐 Get/Put/Seek 三个入口；此前 AST 与解析函数虽存在，但入口未接入，已由端到端 Parser 测试暴露并修正。
+- 修正 Go 格式问题后，GitHub Actions run `46591810906` 全部通过：gofmt 检查、`go test ./...`、`go vet ./...`。
+- **当前真实能力边界：** `Seek #` 已可执行；`Get #` / `Put #` 仍只有 AST/Parser，尚无执行器与 VBA 类型序列化。`Open ... Len =` 仍未接入。
+- **修复提交：** Lexer `5eedb0e1`；Lexer 测试 `48b74ac4`；Parser dispatch `fe86a8d7`；格式修正 `319c78c6`、`ea80759c`、`175e5b10`。CI 验证对应提交 `fe86a8d7`。
+
+
+### 2026-12-01 — Open ... Len 子句与 Random 默认记录长度
+
+- `OpenFileStatement` 新增 `RecordLength` 表达式；Parser 支持 `Open ... For Random As #n Len = expression`，并对缺少 `=` / 长度表达式给出诊断。
+- Executor 在打开前计算并校验 Len，限制为 1..2147483647；仅 Random 模式接受 Len，成功打开后配置记录长度。
+- Random 模式未显式指定 Len 时，文件句柄使用 VBA 默认记录长度 128；显式 Len 覆盖默认值。
+- 新增 Parser 测试、Open/Seek 源码集成测试及默认记录长度测试。
+- **验证：** GitHub Actions run `46592045297` 成功，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **提交：** AST `b356e441`；Parser `cada9db7`；Parser 测试 `919828ba`；Random 默认长度 `1c05f295`；Open Len Executor `465095b2`；集成测试 `126e0c5c`；格式修正 `c36f1c99`、`a44d1c11`。
+- **当前边界：** `Get #` / `Put #` 仍未接入执行器，VBA 类型序列化协议尚未实现；Open Lock 子句也未实现。
+
+
+### 2026-12-01 — Get # / Put # 固定宽度标量执行首版
+
+- 新增独立 VBA 文件标量编码器，明确采用 little-endian 字段布局，不使用 Go struct 内存布局。
+- 首批支持 Byte（1 字节）、Boolean（2 字节，True=-1）、Integer（2）、Long（4）、LongLong（8）、Single（4）、Double（8）、Currency（8，保留四位缩放整数）、Date（8，OLE Automation serial）。
+- `Get #` / `Put #` 已接入 Interpreter：Binary 模式按字节位置读写；Random 模式按记录号读写，Put 将标量编码写入记录并以零字节补足记录长度。
+- 支持无记录号时使用当前文件位置；Random 模式通过当前记录指针确定顺序读写记录。
+- 新增标量编码/解码 round-trip 测试，以及从 VBA 源码执行 Binary 和 Random Get/Put 的集成测试。
+- **明确未支持：** String、Variant、Decimal、LongPtr（需目标位数约束）、数组、UDT、对象和复合字段；Get 目标当前限定为简单标识符变量。尚未完成 UDT 对齐/填充、固定长度字符串及 Office 差分验证。
+- **验证：** GitHub Actions run `46592282651` 成功，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **提交：** Interpreter `57d00f92`；标量编码器 `fbb01ae9`；编码器测试 `53528ea9`；Binary/Random Get/Put 集成测试 `4dce2311`。
+
+
+### 2026-12-01 — Get / Put 一维同类型数组支持
+
+- `Put #` 支持一维、已分配、非空、同一标量子类型的数组；元素按声明顺序连续编码。
+- `Get #` 支持将连续标量数据读回已分配的一维目标数组，保留目标数组边界与元素子类型。
+- Binary 模式按数组总字节数读写；Random 模式将数组编码写入固定记录，记录剩余空间补零，数组总长度超过记录长度时明确报错。
+- 新增 Binary/Random 数组往返测试及 Random 记录容量错误测试；测试使用显式类型数组，验证读入前元素被修改后仍能恢复原始值。
+- **当前边界：** 多维数组、空/未分配数组、Variant 异构数组、String 数组、UDT/对象数组仍不支持；Get 目标仍限定简单标识符。数组文件布局不包含 SAFEARRAY 元数据或数组边界头。
+- **验证：** GitHub Actions run `46592855390` 成功，gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **提交：** Interpreter 数组读写接线 `fc17da30`；一维数组 codec `d8f42c34`；数组集成测试 `71b5bd67`、`52b7a451`、`43c09535`；gofmt `8faee565`；类型数组测试修正 `5e2036fb`。
+
+
+### P6-09 — 多维同类型数组 Get/Put（2026-12-01）
+
+-  后缀内置函数回退解析接入；HRESULT 查询支持 VBA FACILITY_CONTROL 低字映射及已核对的常见 Automation 错误号（438/448/13/6/9/450/449/11）。未知 vbObjectError 不映射为虚构的标准错误号。
 - 增加 runtime 映射测试与 interpreter Error$ / HRESULT 查询测试；尚无有效 CI workflow，未计入完成数。当前运行时 Variant 表示尚不能表达 Error（Variant 声明）与 Error$（String 声明）的静态返回类型差异。
 
 - [x] 扩展 Binary / Random Get 与 Put 的数组 codec：支持已分配的多维同类型标量数组，按 Runtime 既有 row-major 元素顺序连续编码。
