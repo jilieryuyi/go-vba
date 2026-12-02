@@ -1031,6 +1031,7 @@ func builtinVal(arguments []runtime.Variant) (runtime.Variant, error) {
 			return r
 		}
 	}, input)
+	input = strings.TrimLeftFunc(input, unicode.IsSpace)
 
 	value, err := parseVBANumericPrefix(input)
 	if err != nil {
