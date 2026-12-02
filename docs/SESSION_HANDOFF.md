@@ -1567,3 +1567,11 @@
 - 提交：`d1321b1d3c9998606d4411ec101f9c1e7d6cba30`、`64c4bbfabcf3455255f8c019d97b85804040cfe6`、`18db6a22a5e1ab9ea27e8e8c610e20e60e42b3fc`、`00c1dc6a509e4ba77f1bb4c33bfb965d8f6a25e8`、`22cd8f5f0e757b87c207399ff511605be30db191`。
 - 本轮通过代码检查和 Microsoft VBA 规范资料进行语义校准；尚未执行 Go 编译、gofmt、go test 或 go vet，也没有有效 CI checks，不能宣称测试通过。
 - 下一步优先处理 Val 的类型后缀（%、&、^、!、@、#、$）和错误/Null/Empty 传播，再处理 Str 的精度与科学计数法输出。
+
+
+## 2026-12-02 — P6-28 Val 基数前缀有符号解释
+
+- `parseVBANumericPrefix` 在解析 `&H` / `&O` 后调用 `signedVBARadixValue`，按 16/32/64 位有符号整数区间将高位为 1 的补码解释为负值；补充官方示例 `Val("&HFFFF") = -1` 及 32 位 Hex、16 位 Oct 回归用例。
+- 文档依据：Microsoft Learn Val 页面说明 `&HFFFF` 返回 -1，且 Val 会剥离空格/Tab/换行；MS-VBAL Hex/Oct 规范定义 Long / LongLong 转换与补码输出规则。
+- 提交：`0123006b7e13e3b8139b8eb0afd3fad26965a114`、`e81b76100ce24669b0ad89429fe8dac3659b69e6`。
+- 仍未运行 Go 工具链或取得 CI checks；不要宣称编译或测试通过。下一步优先实现 Val 的类型后缀语义与类型冲突错误，再处理 Str 的科学计数法/有效数字规则。
