@@ -15,6 +15,8 @@ func formatDateSection(value runtime.Variant, format string) (runtime.Variant, e
 		return runtime.Variant{}, err
 	}
 	var out strings.Builder
+	lowerFormat := strings.ToLower(format)
+	use12Hour := strings.Contains(lowerFormat, "am/pm") || strings.Contains(lowerFormat, "a/p")
 	for i := 0; i < len(format); {
 		if format[i] == '"' {
 			i++
@@ -96,9 +98,9 @@ func formatDateSection(value runtime.Variant, format string) (runtime.Variant, e
 		case "yyyy":
 			out.WriteString(itoa2(date.Year(), 4))
 		case "h":
-			out.WriteString(itoa2(hour12(date.Hour()), 1))
+			out.WriteString(itoa2(formatHour(date.Hour(), use12Hour), 1))
 		case "hh":
-			out.WriteString(itoa2(hour12(date.Hour()), 2))
+			out.WriteString(itoa2(formatHour(date.Hour(), use12Hour), 2))
 		case "n":
 			out.WriteString(itoa2(date.Minute(), 1))
 		case "nn":
@@ -128,7 +130,10 @@ func dateMinuteToken(format string, start, end int) bool {
 	return (lastHour >= 0 && lastHour > lastDateToken) || isClockContext
 }
 
-func hour12(hour int) int {
+func formatHour(hour int, use12Hour bool) int {
+	if !use12Hour {
+		return hour
+	}
 	h := hour % 12
 	if h == 0 {
 		return 12
