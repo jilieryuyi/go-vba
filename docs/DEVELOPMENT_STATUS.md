@@ -2815,3 +2815,12 @@
 - Go 1.23 CI run `46804771185` 通过：gofmt、`go test ./...`、`go vet ./...`。此前的失败运行均已根据日志修复，不作为验收结果。
 - 相关提交：`ccfbdb9`、`5ec98a4`、`70eca76`、`0a16b72`、`7817aba`、`e976a9c`、`1b1123c`。
 - 进度更新：`339/505`（67.1%）；只统计已通过 CI 的计划勾选项，不代表 VBA/Office 兼容率。
+
+
+## 2026-12-02 — P4-30 Project Reference 歧义与 Const/Enum 混合循环（CI 待验收）
+
+- 新增 `TestProjectReferenceResolverDoesNotFallThroughAfterPriorityAmbiguity`：第一引用项目对名称 `Run` 导出两个匹配项，第二引用项目仅导出一个；断言解析必须报告 `ErrAmbiguousReferencedName`，不能静默回退到第二项目。
+- 新增 `TestOptionalDefaultsRejectMixedCrossProjectConstantEnumCycle`：ProjectA.Public Const 引用 ProjectB.Public Enum 成员，而该 Enum 成员又引用 ProjectA.Public Const；断言 Optional 默认值诊断产生 SEM026。
+- 代码提交：`3251961b0f8f368b58ce8ab56e92284ae2ca1e2c`、`97668d1fc877a7723569a79087735fefb589f101`。
+- **验证状态：** 已提交到 main；尚未取得这两个提交对应的 Go 1.23 CI 结果。未在本地工作树运行 Go 命令，不提前宣称测试通过。
+- **计划进度：** 341/525（65.0%）；P4-30 的 3 项验收点暂不计入已完成数。该比例只代表当前计划复选框交付率，不代表 VBA/Office 兼容率。
