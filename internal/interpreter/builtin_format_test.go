@@ -73,3 +73,24 @@ func TestFormatDateTimeTokens(t *testing.T) {
 		}
 	}
 }
+
+
+func TestFormatSectionScannerRespectsQuotedAndEscapedSemicolons(t *testing.T) {
+	format := `0;"negative; amount";"zero; amount"`
+	sections := splitFormatSections(format)
+	if len(sections) != 3 {
+		t.Fatalf("splitFormatSections returned %d sections: %#v", len(sections), sections)
+	}
+	if got := unquoteFormatLiterals(sections[1]); got != "negative; amount" {
+		t.Fatalf("negative literal = %q", got)
+	}
+	if got := unquoteFormatLiterals(sections[2]); got != "zero; amount" {
+		t.Fatalf("zero literal = %q", got)
+	}
+	if got := splitFormatSections(`0\;kg;0`); len(got) != 2 || got[0] != `0\;kg` {
+		t.Fatalf("escaped semicolon split = %#v", got)
+	}
+	if got := formatNumericSection(12, false, `"value; "0.0`); got != "value; 12.0" {
+		t.Fatalf("quoted prefix format = %q", got)
+	}
+}
