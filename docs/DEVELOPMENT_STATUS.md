@@ -2680,3 +2680,13 @@
 - 测试 fixture 使用真实 token/operator，避免手工 AST 缺失 token 导致求值错误。
 - 最终代码提交：`f61a3decd7b2873e8a5475e9420437dc0f8d9a07`；Go 1.23 CI Run `46791457487`：格式检查、`go test ./...`、`go vet ./...` 全部通过。
 - 重要边界：转换器不等于完整 VBA coercion；String/Boolean 的所有 VBA 规则、Date/Currency/Decimal、LongLong/LongPtr、Variant 子类型、Office 编译行为尚未差分验证。
+
+
+## 2026-12-02 — Enum 值语义与 Long 范围检查
+
+- 新增 `internal/semantic/enum_diagnostics.go`：`DiagnoseEnumValues` 在 Project Semantic 阶段验证每个 Enum 成员必须可求值为整数常量，并处于有符号 32 位 Long 范围（-2147483648..2147483647）；否则输出 SEM029，Span 指向具体成员。
+- 隐式序号按前一成员值递增，显式值会重置后续隐式序号；测试覆盖 Long.Max 后隐式成员越界、Long.Min、下界越界、浮点、字符串。
+- 修复 `constant_eval.go` 限定 `Enum.Member` 分支创建临时 EnumMember Symbol 的问题。现在优先复用 Scope 中与 AST 成员对应的稳定 Symbol 指针，因此通过限定引用形成的 A→B→A 常量循环可被 visiting 集检测，不会递归失控。
+- 新增直接诊断测试、限定枚举循环测试和 Project Semantic 集成测试。
+- 最终实现提交：`91e9dc1f432f0b40cf9b4b3ae42460b3910b928f`；Go 1.23 CI Run `46792709471`：格式检查、`go test ./...`、`go vet ./...` 全部通过。
+- 边界：这是对当前常量求值子集的静态校验，不代表完整 VBA Enum 编译器语义或 Office 差分验收。
