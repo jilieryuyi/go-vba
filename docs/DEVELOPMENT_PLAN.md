@@ -1318,3 +1318,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - `parseVBANumericPrefix` 保留为兼容包装，独立调用时仍自行扫描；新增测试验证预扫描转换与包装函数结果一致。
 - 实现提交：696267fc9c28e8a19a1c6dfd4e847e69b2e068b1；测试提交：d3ac3dd736090ce0b0587c45608ca9e60202a6ef。
 - 尚未执行 gofmt、go test ./...、go vet ./...；无有效 CI Runner 结果。未计入完成数，进度保持 342/522（65.5%）。
+
+
+### 2026-12-02 — Str 特殊 Variant 与固定点数值规则
+
+- `Str` 增加 MS-VBAL 特殊值分支：Null 原样返回 Null；Error 值返回 `Error ` 加错误码字符串；Date 直接执行 Variant 到 String 的 Let-coercion，不再错误地先转换为 Double/OA 日期序列。
+- 补充 Currency 与 Decimal 的回归输入，明确它们仍按数值而非货币格式处理，遵循 numeric-to-String 的 15 位有效数字规则；不能为了保留固定点 scale 而输出完整 28/29 位。
+- 依据 MS-VBAL Str 语义与 Let-coercion 规则。实现提交：b5d6d5b6a83b0f448d11bcff3ca22f93029b9ab8；测试提交：1e2eb9bc6c3e7b3a58209196a9a6280254fcde54；固定点规则校正提交：cb8e663509a2bf3ca039712b3708b00d58cd7a08、92cee6f9be12a6b73a017381cf6d50f02b1f53c5。
+- 尚未执行 gofmt、go test ./...、go vet ./...；无有效 CI Runner 结果。未计入完成数，进度保持 342/522（65.5%）。
