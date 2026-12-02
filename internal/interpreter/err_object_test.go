@@ -457,3 +457,49 @@ func TestVBObjectErrorBuiltInRemainsAvailableWithoutShadowing(t *testing.T) {
 		t.Fatalf("vbObjectError = %d, want %d", got, runtime.VBObjectError)
 	}
 }
+
+
+func TestErrRaiseReusesExistingMetadataForOmittedArguments(t *testing.T) {
+	state := &errState{
+		number: 17, description: "previous description", source: "Previous.Project.Module",
+		helpFile: "previous-help.chm", helpContext: 314,
+	}
+	object := &errObject{state: state}
+	_, raised := object.InvokeMember("Raise", []runtime.Variant{
+		runtime.Long(701), runtime.Missing(), runtime.Missing(), runtime.Missing(), runtime.Missing(),
+	})
+	var runtimeErr *runtime.RuntimeError
+	if !errors.As(raised, &runtimeErr) {
+		t.Fatalf("Err.Raise error = %v, want RuntimeError", raised)
+	}
+	if state.number != 701 || runtimeErr.Number != 701 {
+		t.Fatalf("Err.Number = %d / raised number %d, want 701", state.number, runtimeErr.Number)
+	}
+	if state.description != "previous description" || runtimeErr.Description != "previous description" ||
+		state.source != "Previous.Project.Module" || runtimeErr.Source != "Previous.Project.Module" ||
+		state.helpFile != "previous-help.chm" || runtimeErr.HelpFile != "previous-help.chm" ||
+		state.helpContext != 314 || runtimeErr.HelpContext != 314 {
+		t.Fatalf("omitted Err.Raise arguments did not reuse existing metadata: state=%#v error=%#v", state, runtimeErr)
+	}
+}
+
+func TestErrRaiseTreatsExplicitEmptyArgumentsAsValues(t *testing.T) {
+	state := &errState{
+		number: 17, description: "previous description", source: "Previous.Project.Module",
+		helpFile: "previous-help.chm", helpContext: 314,
+	}
+	object := &errObject{state: state}
+	_, raised := object.InvokeMember("Raise", []runtime.Variant{
+		runtime.Long(702), runtime.Empty(), runtime.Empty(), runtime.Empty(), runtime.Long(0),
+	})
+	var runtimeErr *runtime.RuntimeError
+	if !errors.As(raised, &runtimeErr) {
+		t.Fatalf("Err.Raise error = %v, want RuntimeError", raised)
+	}
+	if state.source != "" || runtimeErr.Source != "" ||
+		state.description != "" || runtimeErr.Description != "" ||
+		state.helpFile != "" || runtimeErr.HelpFile != "" ||
+		state.helpContext != 0 || runtimeErr.HelpContext != 0 {
+		t.Fatalf("explicit Empty arguments did not replace prior metadata: state=%#v error=%#v", state, runtimeErr)
+	}
+}
