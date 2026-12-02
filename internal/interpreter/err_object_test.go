@@ -356,3 +356,39 @@ func TestErrClearResetsLastDllErrorAndAllMetadata(t *testing.T) {
 		t.Fatalf("Err.Clear left stale state: %#v", state)
 	}
 }
+
+
+func TestErrRaiseVBObjectErrorExpressionEndToEnd(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("number", runtime.LongLong(0)); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("vbObjectError + 17"))
+	if err != nil {
+		t.Fatalf("evaluate vbObjectError expression: %v", err)
+	}
+	if got, _ := value.Int64(); got != runtime.VBObjectError+17 {
+		t.Fatalf("vbObjectError + 17 = %d, want %d", got, runtime.VBObjectError+17)
+	}
+
+	program := parseStatementsForContext("On Error GoTo Handler\\nErr.Raise vbObjectError + 17\\nGoTo Done\\nHandler:\\nnumber = Err.Number\\nResume Next\\nDone:")
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute Err.Raise vbObjectError + 17: %v", err)
+	}
+	got, err := ctx.Variables.Get("number")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotNumber, err := got.Int64()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := runtime.VBObjectError + 17
+	if gotNumber != want {
+		t.Fatalf("Err.Number = %d, want %d", gotNumber, want)
+	}
+	stateNumber := ctx.errState.number
+	if int64(stateNumber) != want {
+		t.Fatalf("stored Err.Number = %d, want %d", stateNumber, want)
+	}
+}
