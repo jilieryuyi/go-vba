@@ -1188,3 +1188,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 的格式、`go test ./...`、`go vet ./...` 全部通过。
 - **实现说明：** 已将 `ResolveQualifiedTypePath` 的逐级构建改为调用当前 Resolver 的 `ReferencedResolver`；新增缓存身份回归测试，等待 CI 验收。
 - **兼容性边界：** 本项验证的是内部引用图快照一致性，不代表 Office VBA 对跨项目类型路径的所有规则已完成差分验证。
+
+
+### P6-20 — Format 数值格式指令词法边界
+
+- [x] 区分普通百分号/千位逗号/小数点与引号字面量、反斜杠转义内容；增加源码级转义百分比回归。
+- [ ] 扩展数值格式 token 化，覆盖转义/引号包围的分组符、小数符、货币符号和科学计数法组合，并验证多段条件格式。
+- [ ] 引入可由 Host Adapter 注入的 Locale Provider，定义小数分隔符、分组分隔符、日期/月名和货币格式策略。
+- [ ] 使用 Windows Office VBA 参考行为验证 Format 边界；Go 1.23 CI 必须实际执行 gofmt、`go test ./...`、`go vet ./...`。
+- **边界：** 当前实现仍为 invariant locale 的受限子集；不得将当前格式化结果宣称为完整 VBA Format 兼容。
