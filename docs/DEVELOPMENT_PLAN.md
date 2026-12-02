@@ -1129,3 +1129,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 覆盖 ByRef 与 Optional Variant 的 Missing / Empty / Null 区分，并验证每次调用的 ByRef 写回。
 - [x] Go 1.23 CI run 46798100484：gofmt、go test ./...、go vet ./... 全部通过。
 - **边界：** 通过 Go 单测不代表 Windows Office VBA 差分验收完成；ParamArray 0/1/N 和多层转发另列任务。
+
+
+### P4-25 — ParamArray 基数与 ByRef 多层转发
+- [x] ParamArray 0/1/N：0 个实参仍传递数组；1 个实参从 0 下标读取；多个实参可按顺序读取并参与计算。
+- [x] A → B → C 多层 ByRef 转发保持同一调用方 storage cell，并验证最终写回。
+- [x] Go 1.23 CI run 46798428379：gofmt、go test ./...、go vet ./... 全部通过。
+- [ ] 验证零元素 ParamArray 的 UBound/LBound 与 Office VBA 行为，并覆盖 ParamArray 的多层转发和元素类型转换。
+- **边界：** 当前仅验证解释器内部的数组形态和基本基数；不等于 VBA 所有 ParamArray 声明、数组 ABI 和 Office 版本差异均已兼容。
