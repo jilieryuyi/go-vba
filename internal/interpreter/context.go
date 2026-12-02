@@ -2112,6 +2112,17 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		}
 		_, err := c.Evaluate(node.Expression)
 		return err
+	case *ast.RandomizeStatement:
+		arguments := []runtime.Variant(nil)
+		if node.Seed != nil {
+			seed, err := c.Evaluate(node.Seed)
+			if err != nil {
+				return err
+			}
+			arguments = append(arguments, seed)
+		}
+		_, err := c.builtinRandomize(arguments)
+		return err
 	case *ast.AssignmentStatement:
 		value, err := c.Evaluate(node.Value)
 		if err != nil {
