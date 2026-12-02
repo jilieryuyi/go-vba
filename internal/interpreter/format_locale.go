@@ -37,6 +37,12 @@ type FormatCurrencyLocaleProvider interface {
 	CurrencySymbol() string
 }
 
+type DateParseLocaleProvider interface {
+	DateLayouts() []string
+	TimeLayouts() []string
+	DateTimeLayouts() []string
+}
+
 // InvariantFormatLocale preserves deterministic dot-decimal/comma-grouping output.
 type InvariantFormatLocale struct{}
 
@@ -66,3 +72,7 @@ func (c *EvaluationContext) builtinFormat(arguments []runtime.Variant) (runtime.
 	}
 	return builtinFormatWithLocale(arguments, locale)
 }
+
+func (InvariantFormatLocale) DateLayouts() []string { return []string{"2006-01-02", "1/2/2006", "01/02/2006", "2006/1/2"} }
+func (InvariantFormatLocale) TimeLayouts() []string { return []string{"15:04:05", "15:04", "3:04:05 PM", "3:04 PM"} }
+func (InvariantFormatLocale) DateTimeLayouts() []string { return []string{"2006-01-02 15:04:05", "2006-01-02 15:04", "1/2/2006 3:04:05 PM", "1/2/2006 3:04 PM"} }
