@@ -14,6 +14,8 @@ import (
 type testFileSystem struct {
 	entries map[string]VBAFileInfo
 	current string
+	currentDrive string
+	driveDirs map[string]string
 }
 
 func (fs *testFileSystem) Stat(path string) (VBAFileInfo, error) {
@@ -25,6 +27,16 @@ func (fs *testFileSystem) Stat(path string) (VBAFileInfo, error) {
 }
 
 func (fs *testFileSystem) CurrentDir() (string, error) { return fs.current, nil }
+
+func (fs *testFileSystem) ChangeDrive(drive string) error {
+	if fs.driveDirs == nil { return errors.New("drive not found") }
+	directory, ok := fs.driveDirs[drive]; if !ok { return errors.New("drive not found") }
+	fs.currentDrive, fs.current = drive, directory; return nil
+}
+func (fs *testFileSystem) CurrentDirForDrive(drive string) (string, error) {
+	if fs.driveDirs == nil { return "", errors.New("drive not found") }
+	directory, ok := fs.driveDirs[drive]; if !ok { return "", errors.New("drive not found") }; return directory, nil
+}
 
 func (fs *testFileSystem) CopyFile(source, destination string) error {
 	info, ok := fs.entries[source]
@@ -186,6 +198,19 @@ func TestFilesystemBuiltinsUseInjectedCapability(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestChDriveAndCurDirDriveUseProviderCapability(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	fs := &testFileSystem{entries: map[string]VBAFileInfo{"C:/work": {IsDir: true}, "D:/docs": {IsDir: true}}, current: "C:/work", currentDrive: "C", driveDirs: map[string]string{"C": "C:/work", "D": "D:/docs"}}
+	ctx.SetFileSystem(fs)
+	if _, err := ctx.Evaluate(parseExpressionForContext(`ChDrive("d:")`)); err != nil { t.Fatalf("ChDrive: %v", err) }
+	if fs.currentDrive != "D" || fs.current != "D:/docs" { t.Fatalf("drive/directory = %q/%q", fs.currentDrive, fs.current) }
+	for expression, want := range map[string]string{`CurDir()`: "D:/docs", `CurDir("c")`: "C:/work", `CurDir("D:")`: "D:/docs"} {
+		value, err := ctx.Evaluate(parseExpressionForContext(expression)); if err != nil { t.Fatalf("%s: %v", expression, err) }; got, _ := value.Text(); if got != want { t.Errorf("%s = %q, want %q", expression, got, want) }
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`ChDrive("1")`)); err == nil { t.Fatal("invalid drive must fail") }
+	if _, err := ctx.Evaluate(parseExpressionForContext(`ChDrive("Z")`)); err == nil { t.Fatal("unknown drive must propagate provider error") }
 }
 
 func TestFilesystemBuiltinsRequireCapabilityAndValidatePaths(t *testing.T) {
