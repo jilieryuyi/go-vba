@@ -127,6 +127,7 @@ func (fs *testFileSystem) ReadDir(directory string) ([]VBAFileEntry, error) {
 	return []VBAFileEntry{
 		{Name: "alpha.txt", Attributes: vbArchiveAttr},
 		{Name: "beta.TXT", Attributes: vbReadOnlyAttr},
+		{Name: "README", Attributes: vbArchiveAttr},
 		{Name: "hidden.txt", Attributes: vbHiddenAttr},
 		{Name: "subdir", IsDir: true},
 	}, nil
@@ -413,5 +414,28 @@ func TestDirFailedNewSearchClearsPreviousCursor(t *testing.T) {
 	}
 	if got, _ := next.Text(); got != "" {
 		t.Fatalf("Dir after failed search = %q, want empty", got)
+	}
+}
+
+
+func TestDirStarDotStarIncludesExtensionlessFiles(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&testFileSystem{})
+	value, err := ctx.Evaluate(parseExpressionForContext(`Dir("*.*")`))
+	if err != nil {
+		t.Fatalf("Dir star dot star: %v", err)
+	}
+	seen := map[string]bool{}
+	name, _ := value.Text()
+	for name != "" {
+		seen[name] = true
+		value, err = ctx.Evaluate(parseExpressionForContext("Dir()"))
+		if err != nil {
+			t.Fatalf("Dir continuation: %v", err)
+		}
+		name, _ = value.Text()
+	}
+	if !seen["README"] {
+		t.Fatalf("Dir("*.*") did not return extensionless README; matches: %#v", seen)
 	}
 }
