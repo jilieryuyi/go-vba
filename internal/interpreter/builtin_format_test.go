@@ -329,7 +329,7 @@ func TestFormatDateUsesHostPunctuationAndMeridiem(t *testing.T) {
 	}{
 		{`Format(CDate("2024-03-05 16:07:09"), "dd/mm/yyyy hh:nn:ss AM/PM")`, "05.03.2024 04h07h09 p.m."},
 		{`Format(CDate("2024-03-05 00:07:09"), "a/p")`, "a"},
-		{`Format(CDate("2024-03-05 16:07:09"), "dd\\/mm\\:hh")`, "05/03:16"},
+		{`Format(CDate("2024-03-05 16:07:09"), "dd\/mm\:hh")`, "05/03:16"},
 	}
 	for _, tc := range tests {
 		got, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
