@@ -450,3 +450,72 @@ func TestProjectReferenceResolverDoesNotFallThroughAfterPriorityAmbiguity(t *tes
 		t.Fatalf("first-reference ambiguity = %v, want ErrAmbiguousReferencedName", err)
 	}
 }
+
+
+func TestProjectReferenceResolverUsesFirstUniqueMatchInDeclaredOrder(t *testing.T) {
+	first := referenceProject(t, "First", "FirstAPI", "Run", ast.PublicAccess)
+	second, err := project.New("Second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, moduleName := range []string{"SecondAPI1", "SecondAPI2"} {
+		if _, err := second.AddModule(&ast.Module{
+			Name: moduleName, Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Run", Kind: ast.SubProcedure},
+			},
+		}, moduleName+".bas"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("First", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Second", second); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := resolver.ResolveUnqualified("Run")
+	if err != nil {
+		t.Fatalf("resolve first unique match: %v", err)
+	}
+	if got == nil || got.ProjectIdentity != first.Identity() {
+		t.Fatalf("resolved symbol = %#v, want declaration from first reference %q", got, first.Identity())
+	}
+}
+
+func TestProjectReferenceResolverFallsThroughWhenEarlierProjectHasNoMatch(t *testing.T) {
+	first, err := project.New("First")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := referenceProject(t, "Second", "SecondAPI", "Run", ast.PublicAccess)
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("First", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Second", second); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := resolver.ResolveUnqualified("Run")
+	if err != nil {
+		t.Fatalf("resolve later unique match: %v", err)
+	}
+	if got == nil || got.ProjectIdentity != second.Identity() {
+		t.Fatalf("resolved symbol = %#v, want declaration from second reference %q", got, second.Identity())
+	}
+}
