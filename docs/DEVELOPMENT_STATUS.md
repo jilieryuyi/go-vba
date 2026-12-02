@@ -3471,3 +3471,11 @@
 - 代码提交：dc19be88、2c00ca25；测试提交：fa037128、15db5ed4。
 - 验收状态：尚未取得可执行的 GitHub Actions Job steps；不能声称 gofmt、go test ./... 或 go vet ./... 已通过。本批暂不计入已验收任务数。
 - 架构边界：目录变更仍通过 context 注入的 provider 执行，不在解释器中直接调用 os.Mkdir/os.Remove/os.Chdir。
+
+
+### P6 — Dir("*.*") 扩展名通配符兼容修正（2026-12-03，待验收）
+
+- Windows 风格 Dir("*.*") 现在归一化为全文件通配符 "*"，因此可枚举无扩展名文件；不改变 provider 的 ReadDir、路径沙箱和实际目录访问职责。
+- 新增扩展名为空的 README 文件枚举回归测试。
+- 实现提交：3cacf40c；测试提交：b40d6e9d；测试断言字符串修正：e4b27eb6。
+- 验收状态：尚未取得有效 Actions Runner 执行步骤，未确认 gofmt / go test ./... / go vet ./...；不计入已验收任务数。
