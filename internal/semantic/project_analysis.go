@@ -50,6 +50,9 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		result.Diagnostics = append(result.Diagnostics, optionDiagnostics...)
 		result.Diagnostics = append(result.Diagnostics, DiagnoseDeclarationAccess(module.Syntax)...)
 		result.Diagnostics = append(result.Diagnostics, DiagnosePropertySignatures(module.Syntax)...)
+		for _, declaration := range module.Syntax.Declarations {
+			result.Diagnostics = append(result.Diagnostics, DiagnoseParameterSignatures(declaration)...)
+		}
 
 		moduleScope, ok := scopes.ModuleScope(module.Name)
 		if !ok {
