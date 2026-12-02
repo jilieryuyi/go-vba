@@ -1903,3 +1903,12 @@
 
 - 后续修正与格式提交：`7c515874319dc8531d4e93a8a11c6888cbbd3e52`（CurDir 错误变量作用域）、`463566dc082b3737897cf688581ef85d62b77b6b`（实现格式整理）、`34e9b38c24bb26a1a83ee2576252631f752fedf4`（测试格式整理）。
 - 最新 Actions Run `46987691155` 对应测试提交，但 Job steps 为空；尚无可核实的 gofmt / go test / go vet 执行结果。
+
+
+## 2026-12-03 — Dir 目录属性一致性修复
+
+- `VBAFileEntry` 有两种目录表达：`IsDir` 和 `Attributes` 中的 `vbDirectoryAttr`。旧逻辑只依据 `IsDir` 过滤目录；现统一以 `entry.IsDir || (entry.Attributes & vbDirectoryAttr != 0)` 判定目录。
+- 新增 `TestDirDirectoryAttributeIsHonoredWithoutIsDirFlag`，验证仅靠属性位识别目录，并验证未请求 `vbDirectory` 时不返回该目录。
+- 实现 commit `00369f3a7cc25a2719fc329def55a97683f15660`；测试 commit `ec042c7840d0809c0b239df558c7c5c405500d36`。
+- CI 尚未取得有效执行步骤或日志；Run `46989840156` queued，Run `46989833450` failed without useful steps. 不得声称测试通过。
+- 下一步优先检查 Go 1.23 workflow 的实际失败原因/runner 分配状态，再推进 Dir 路径语义和 P4 Resume 执行流程。
