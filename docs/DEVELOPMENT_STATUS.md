@@ -2834,3 +2834,12 @@
 - 最新测试提交：`4d37de951846690a55e3c06c241e8f5692e96f52`；此前测试提交：`3251961b0f8f368b58ce8ab56e92284ae2ca1e2c`、`97668d1fc877a7723569a79087735fefb589f101`。
 - **验证状态：** 当前仍未取得本批 Go 1.23 workflow 结果；新增测试尚未计为通过。
 - **计划进度：** 341/527（64.7%），P4-30 五项均待 CI 验收；该比例不是 VBA 兼容率。
+
+## 2026-12-02 — P4-31 多级限定类型路径复用引用图缓存（CI 待验收）
+
+- 修改 `ResolveQualifiedTypePath`：逐级进入被引用项目时改用当前 Resolver 的 `ReferencedResolver`，不再独立调用 `BuildProjectReferenceResolver` 重建快照。
+- 这样类型路径解析与跨项目常量递归共享同一引用图级别的 Resolver / ExportView 缓存，避免同一项目在不同路径上产生不同 Symbol 指针身份。
+- 新增 `TestQualifiedTypePathReusesGraphScopedResolversAndExports`：覆盖 A → B → C 类型路径，确认中间 Resolver 重复获取返回同一对象，且路径解析结果与 B 的导出视图引用同一 Symbol。
+- 实现提交：`2f1f66b8ea25f2355305db95750d04d842c6171b`；测试提交：`729cb8a63d1670cac45b82634c7314c1de80c26b`、`c1da7394162217bf9aba50259d048cb7a3246d41`、`44433f6778879a4fb1039f13e14c4dfb2eece29e`。
+- **验证状态：** 尚未取得 Go 1.23 CI 结果；本轮未在本地工作树执行 Go 命令，不宣称 gofmt、测试或 vet 通过。
+- **计划进度：** P4-31 三项验收尚未勾选；按现有登记数 341/530（64.3%）暂计。该比例仅为计划复选框完成率，不是 VBA 兼容率。
