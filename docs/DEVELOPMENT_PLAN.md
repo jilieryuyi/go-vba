@@ -1160,3 +1160,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 建立最小用例验证 ByRef 参数修改后 Err.Raise 时调用方存储是否保留修改。
 - [ ] 验证 Resume Next、Err 元数据、调用栈和执行帧状态恢复。
 - [ ] 排除测试夹具因素后再判断是否需要修改运行时。
+
+
+### P4-29 — 跨 Project Const / Enum 传递依赖闭包
+- [ ] Public Const 依赖其声明项目自身的 Project Reference 时，沿来源项目 resolver 继续解析，不复用最初消费项目的 alias 命名空间。
+- [ ] 覆盖跨 Project Enum 显式成员值及其后续隐式 ordinal。
+- [ ] 递归常量校验与求值保持同一依赖访问集，拒绝循环依赖。
+- [ ] 增加 Consumer → Middle → Base 多项目集成测试，验证 Optional 默认值诊断与实际常量求值。
+- [ ] Go 1.23 CI 的 gofmt、go test ./...、go vet ./... 全部通过。
+- 当前状态：实现与测试已提交，等待 CI 验收；不计入已完成任务。
+- 边界：跨 Project 循环与多引用歧义矩阵仍需独立补测；Windows Office VBA 差分尚未执行。
