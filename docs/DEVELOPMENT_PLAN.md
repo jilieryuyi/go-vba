@@ -1137,3 +1137,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] Go 1.23 CI run 46798428379：gofmt、go test ./...、go vet ./... 全部通过。
 - [ ] 验证零元素 ParamArray 的 UBound/LBound 与 Office VBA 行为，并覆盖 ParamArray 的多层转发和元素类型转换。
 - **边界：** 当前仅验证解释器内部的数组形态和基本基数；不等于 VBA 所有 ParamArray 声明、数组 ABI 和 Office 版本差异均已兼容。
+
+
+### P4-26 — LBound / UBound 与空 ParamArray 边界
+- [x] 注册 LBound / UBound 内置函数，支持默认第一维和显式维度参数。
+- [x] 覆盖零元素 ParamArray 的 LBound=0、UBound=-1，以及 1/N 元素的边界值。
+- [x] 覆盖非零/负下界、多维数组、未分配数组、非数组及越界维度的错误路径。
+- [ ] Go 1.23 CI 的 gofmt、`go test ./...`、`go vet ./...` 全部通过；随后与 Windows Office VBA 实测结果核对空 ParamArray 边界。
+- **边界：** 当前返回 Long；维度参数使用现有整数转换子集。空 ParamArray 的 -1 上界是当前 runtime 数组模型的显式契约，仍需 Office VBA 差分确认错误号及版本行为。
