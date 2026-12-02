@@ -57,6 +57,7 @@ func TestFormatDateTimeTokens(t *testing.T) {
 		{`Format(CDate("2024-03-05 16:07:09"), "mm:ss")`, "07:09"},
 		{`Format(CDate("2024-03-05 00:02:03"), "dddd, mmmm d, yyyy")`, "Tuesday, March 5, 2024"},
 		{`Format(CDate("2024-03-05"), "dd/mm/yy")`, "05/03/24"},
+		{`Format(CDate("2024-03-05 16:07:09"))`, "2024-03-05 16:07:09"},
 	}
 	for _, tc := range tests {
 		got, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
