@@ -31,6 +31,12 @@ type FormatDatePunctuationProvider interface {
 	PMDesignator() string
 }
 
+// FormatCurrencyLocaleProvider optionally supplies the currency symbol used by
+// unquoted currency placeholders in numeric Format patterns.
+type FormatCurrencyLocaleProvider interface {
+	CurrencySymbol() string
+}
+
 // InvariantFormatLocale preserves deterministic dot-decimal/comma-grouping output.
 type InvariantFormatLocale struct{}
 
