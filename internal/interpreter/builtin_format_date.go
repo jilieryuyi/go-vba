@@ -22,7 +22,7 @@ func formatDateSectionWithLocale(value runtime.Variant, format string, locale Fo
 	}
 	var out strings.Builder
 	lowerFormat := strings.ToLower(format)
-	use12Hour := strings.Contains(lowerFormat, "am/pm") || strings.Contains(lowerFormat, "a/p")
+	use12Hour := containsUnquotedDateToken(lowerFormat, "am/pm") || containsUnquotedDateToken(lowerFormat, "a/p")
 	for i := 0; i < len(format); {
 		if format[i] == '"' {
 			i++
@@ -218,4 +218,28 @@ func formatMeridiem(locale FormatLocaleProvider, am, abbreviated bool) string {
 		if r != utf8.RuneError { return string(r) }
 	}
 	return value
+}
+
+func containsUnquotedDateToken(format, token string) bool {
+	quoted := false
+	for i := 0; i < len(format); {
+		switch format[i] {
+		case '\\':
+			i += 2
+			if i > len(format) { i = len(format) }
+		case '"':
+			if quoted && i+1 < len(format) && format[i+1] == '"' {
+				i += 2
+				continue
+			}
+			quoted = !quoted
+			i++
+		default:
+			if !quoted && strings.HasPrefix(format[i:], token) {
+				return true
+			}
+			i++
+		}
+	}
+	return false
 }
