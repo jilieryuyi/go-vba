@@ -3,6 +3,8 @@ package interpreter
 import (
 	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -48,18 +50,18 @@ func formatDateSectionWithLocale(value runtime.Variant, format string, locale Fo
 		lower := strings.ToLower(remaining)
 		if strings.HasPrefix(lower, "am/pm") {
 			if date.Hour() < 12 {
-				out.WriteString("AM")
+				out.WriteString(formatMeridiem(locale, true, false))
 			} else {
-				out.WriteString("PM")
+				out.WriteString(formatMeridiem(locale, false, false))
 			}
 			i += 5
 			continue
 		}
 		if strings.HasPrefix(lower, "a/p") {
 			if date.Hour() < 12 {
-				out.WriteString("A")
+				out.WriteString(formatMeridiem(locale, true, true))
 			} else {
-				out.WriteString("P")
+				out.WriteString(formatMeridiem(locale, false, true))
 			}
 			i += 3
 			continue
@@ -68,7 +70,13 @@ func formatDateSectionWithLocale(value runtime.Variant, format string, locale Fo
 		if ch != 'd' && ch != 'D' && ch != 'm' && ch != 'M' &&
 			ch != 'y' && ch != 'Y' && ch != 'h' && ch != 'H' &&
 			ch != 'n' && ch != 'N' && ch != 's' && ch != 'S' {
-			out.WriteByte(ch)
+			if ch == '/' {
+				out.WriteString(formatDateSeparator(locale))
+			} else if ch == ':' {
+				out.WriteString(formatTimeSeparator(locale))
+			} else {
+				out.WriteByte(ch)
+			}
 			i++
 			continue
 		}
@@ -182,4 +190,32 @@ func formatWeekdayName(day time.Weekday, abbreviated bool, locale FormatLocalePr
 	name := day.String()
 	if abbreviated && len(name) >= 3 { return name[:3] }
 	return name
+}
+
+func formatDateSeparator(locale FormatLocaleProvider) string {
+	if provider, ok := locale.(FormatDatePunctuationProvider); ok && provider.DateSeparator() != "" {
+		return provider.DateSeparator()
+	}
+	return "/"
+}
+
+func formatTimeSeparator(locale FormatLocaleProvider) string {
+	if provider, ok := locale.(FormatDatePunctuationProvider); ok && provider.TimeSeparator() != "" {
+		return provider.TimeSeparator()
+	}
+	return ":"
+}
+
+func formatMeridiem(locale FormatLocaleProvider, am, abbreviated bool) string {
+	value := "PM"
+	if am { value = "AM" }
+	if provider, ok := locale.(FormatDatePunctuationProvider); ok {
+		if am && provider.AMDesignator() != "" { value = provider.AMDesignator() }
+		if !am && provider.PMDesignator() != "" { value = provider.PMDesignator() }
+	}
+	if abbreviated {
+		r, _ := utf8.DecodeRuneInString(value)
+		if r != utf8.RuneError { return string(r) }
+	}
+	return value
 }
