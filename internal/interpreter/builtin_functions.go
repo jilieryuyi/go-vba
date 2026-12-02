@@ -98,6 +98,8 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"Split":       builtinSplit,
 		"Join":        builtinJoin,
 		"StrReverse":  builtinStrReverse,
+		"Space":       builtinSpace,
+		"String":      builtinStringRepeat,
 		"AscW":        builtinAscW,
 		"ChrW":        builtinChrW,
 		"InStrRev":    builtinInStrRev,
@@ -109,6 +111,10 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"Sqr":         builtinMathUnary("Sqr", math.Sqrt),
 		"Log":         builtinMathUnary("Log", math.Log),
 		"Exp":         builtinMathUnary("Exp", math.Exp),
+		"Atn":         builtinMathUnary("Atn", math.Atan),
+		"Cos":         builtinMathUnary("Cos", math.Cos),
+		"Sin":         builtinMathUnary("Sin", math.Sin),
+		"Tan":         builtinMathUnary("Tan", math.Tan),
 		"Now":         builtinDateTimeNow,
 		"Date":        builtinDateOnly,
 		"Time":        builtinTimeOnly,
@@ -655,6 +661,43 @@ func builtinJoin(arguments []runtime.Variant) (runtime.Variant, error) {
 		}
 	}
 	return runtime.String(strings.Join(parts, delimiter)), nil
+}
+
+// builtinSpace implements VBA Space(number), returning exactly number spaces.
+func builtinSpace(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("Space", arguments, 1, 1); err != nil { return runtime.Variant{}, err }
+	count, err := builtinIntegerArgument("Space", arguments[0]); if err != nil { return runtime.Variant{}, err }
+	if count < 0 { return runtime.Variant{}, fmt.Errorf("Space: %w", runtime.ErrInvalidProcedureCall) }
+	if count > int64(int(^uint(0)>>1)) { return runtime.Variant{}, runtime.ErrOverflow }
+	return runtime.String(strings.Repeat(" ", int(count))), nil
+}
+
+// builtinStringRepeat implements VBA String(number, character). A string
+// character contributes its first UTF-16 character; a numeric character is
+// interpreted as a UTF-16 code unit.
+func builtinStringRepeat(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("String", arguments, 2, 2); err != nil { return runtime.Variant{}, err }
+	count, err := builtinIntegerArgument("String", arguments[0]); if err != nil { return runtime.Variant{}, err }
+	if count < 0 { return runtime.Variant{}, fmt.Errorf("String: %w", runtime.ErrInvalidProcedureCall) }
+	if count == 0 { return runtime.String(""), nil }
+	var character string
+	switch arguments[1].Kind() {
+	case runtime.StringKind:
+		character, err = arguments[1].Text()
+		if err == nil {
+			runes := []rune(character)
+			if len(runes) == 0 { return runtime.String(strings.Repeat(" ", int(count))), nil }
+			character = string(runes[0])
+		}
+	default:
+		code, codeErr := builtinIntegerArgument("String", arguments[1])
+		if codeErr != nil { return runtime.Variant{}, codeErr }
+		if code < -32768 || code > 65535 { return runtime.Variant{}, runtime.ErrOverflow }
+		character = string(utf16.Decode([]uint16{uint16(code)}))
+	}
+	if err != nil { return runtime.Variant{}, err }
+	if count > int64(int(^uint(0)>>1)) { return runtime.Variant{}, runtime.ErrOverflow }
+	return runtime.String(strings.Repeat(character, int(count))), nil
 }
 
 func builtinStrReverse(arguments []runtime.Variant) (runtime.Variant, error) {
