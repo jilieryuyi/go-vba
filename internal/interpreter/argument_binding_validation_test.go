@@ -108,8 +108,8 @@ func TestNamedByRefWriteBackWithOptionalMissingEmptyAndNull(t *testing.T) {
 	}
 	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
 		procedure("Update", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "ignored", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 			{Name: "target", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "ignored", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Boolean"}, "target = target + 1\nUpdate = IsMissing(ignored)"),
 	}}); err != nil {
 		t.Fatal(err)
@@ -128,10 +128,13 @@ func TestNamedByRefWriteBackWithOptionalMissingEmptyAndNull(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			result, err := ctx.Evaluate(&ast.CallExpression{
 				Callee: &ast.IdentifierExpression{Name: "Update"},
-				Arguments: []*ast.Argument{
-					{Value: tc.value},
-					{Name: "target", Value: &ast.IdentifierExpression{Name: "counter"}},
-				},
+				Arguments: func() []*ast.Argument {
+					arguments := []*ast.Argument{{Name: "target", Value: &ast.IdentifierExpression{Name: "counter"}}}
+					if !tc.missing {
+						arguments = append(arguments, &ast.Argument{Name: "ignored", Value: tc.value})
+					}
+					return arguments
+				}(),
 			})
 			if err != nil {
 				t.Fatalf("invoke Update: %v", err)
