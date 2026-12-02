@@ -6,15 +6,18 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
 	"github.com/jilieryuyi/go-vba/internal/source"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 func TestDiagnoseOptionalParameterDefaults(t *testing.T) {
 	span := source.Span{Start: source.Position{Line: 2, Column: 20}, End: source.Position{Line: 2, Column: 30}}
-	literal := &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: span}}
+	literal := &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: span}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1"}}
 	scope := NewScope("Module1", ModuleScope, nil)
 	RegisterVBABuiltins(scope)
-	_ = scope.Declare(&Symbol{Name: "Mode", Kind: EnumSymbol})
-	_ = scope.Declare(&Symbol{Name: "Fast", Kind: EnumMemberSymbol, ContainerName: "Mode", Node: &ast.EnumMember{Name: "Fast"}})
+	enumMember := &ast.EnumMember{Name: "Fast"}
+	enumDeclaration := &ast.EnumDeclaration{Name: "Mode", Members: []*ast.EnumMember{enumMember}}
+	_ = scope.Declare(&Symbol{Name: "Mode", Kind: EnumSymbol, Node: enumDeclaration})
+	_ = scope.Declare(&Symbol{Name: "Fast", Kind: EnumMemberSymbol, ContainerName: "Mode", Node: enumMember})
 	_ = scope.Declare(&Symbol{Name: "DefaultSize", Kind: ConstantSymbol, Node: &ast.ConstantDeclaration{Name: "DefaultSize", Value: literal}})
 	_ = scope.Declare(&Symbol{Name: "MutableValue", Kind: VariableSymbol})
 	_ = scope.Declare(&Symbol{Name: "BadConstant", Kind: ConstantSymbol, Node: &ast.ConstantDeclaration{Name: "BadConstant", Value: &ast.IdentifierExpression{Name: "MutableValue"}}})
@@ -87,4 +90,54 @@ func TestAnalyzeProjectSemanticsValidatesOptionalDefaultsAgainstConstants(t *tes
 		}
 	}
 	t.Fatalf("expected SEM026 for variable default reference, got %+v", analysis.Diagnostics)
+}
+
+
+func TestDiagnoseOptionalParameterDefaultTypeConversion(t *testing.T) {
+	scope := NewScope("M", ModuleScope, nil)
+	RegisterVBABuiltins(scope)
+	cases := []struct {
+		name, expression, typeName string
+		wantCode string
+	}{
+		{"byte in range", "255", "Byte", ""},
+		{"byte overflow", "256", "Byte", "SEM028"},
+		{"integer lower bound", "-32768", "Integer", ""},
+		{"integer overflow", "32768", "Integer", "SEM028"},
+		{"long overflow", "2147483648", "Long", "SEM028"},
+		{"boolean numeric", "-1", "Boolean", ""},
+		{"string literal", "\"hello\"", "String", ""},
+		{"string to integer", "\"12\"", "Integer", ""},
+		{"unsupported date", "1", "Date", "SEM028"},
+		{"variant accepts null", "Null", "Variant", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			expression := parseConstantTestExpression(t, tc.expression)
+			parameter := &ast.Parameter{
+				Optional: true, Default: expression,
+				Type: &ast.TypeReference{Name: tc.typeName, IsVariant: tc.typeName == "Variant"},
+			}
+			diagnostics := DiagnoseOptionalParameterDefaults(&ast.ProcedureDeclaration{Parameters: []*ast.Parameter{parameter}}, scope)
+			if tc.wantCode == "" && len(diagnostics) != 0 {
+				t.Fatalf("unexpected diagnostics: %+v", diagnostics)
+			}
+			if tc.wantCode != "" {
+				if len(diagnostics) != 1 || diagnostics[0].Code != tc.wantCode || !diagnostics[0].Span.IsValid() {
+					t.Fatalf("diagnostics = %+v, want %s", diagnostics, tc.wantCode)
+				}
+			}
+		})
+	}
+}
+
+func TestDiagnoseOptionalParameterDefaultEvaluationFailure(t *testing.T) {
+	scope := NewScope("M", ModuleScope, nil)
+	expression := parseConstantTestExpression(t, "1 / 0")
+	diagnostics := DiagnoseOptionalParameterDefaults(&ast.ProcedureDeclaration{
+		Parameters: []*ast.Parameter{{Optional: true, Default: expression}},
+	}, scope)
+	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM027" {
+		t.Fatalf("diagnostics = %+v, want SEM027", diagnostics)
+	}
 }
