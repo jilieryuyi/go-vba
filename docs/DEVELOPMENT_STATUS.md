@@ -3374,3 +3374,11 @@
 - [x] 增加逗号作为首个不可识别字符时停止读取的用例。
 - 测试提交：2d0348e1c2597f44ea72b0f4dbf0c39960f85797、be31319ff0a2ad7338e26d7057a5bcf61849fe03、56739b9f6e7b35962346daf647350f793983a27c、2bf04ef52da0ef94195dbd5d485091841cdf2bad。
 - 验收：未执行 gofmt、go test ./...、go vet ./...；未取得有效 CI Runner 结果。进度保持 342/522（65.5%），不计入已验收完成数。
+
+## 2026-12-02 — P6-28 Val LongLong 后缀宿主位宽隔离
+
+- `vbaValSuffixKind` 现在委托 `vbaValSuffixKindForIntSize`；生产调用仍按 `strconv.IntSize` 选择宿主位宽，LongLong `^` 后缀只在 64-bit host 识别。
+- 新增 32-bit / 64-bit 同宿主单元测试，验证 `^` 的差异及其他后缀映射不受位宽影响。
+- 提交：代码 `c66aefe1cf7fdc4fa315ad78a502a522cd8cb4b9`；测试 `9d052b6bf5ea4c48b00e8d8c1352bc58face9a07`。
+- CI 尚无可见 status；未计入已验收任务数，累计登记进度保持 342/522（65.5%）。
+- 后续：Val 符号与 radix 组合差分；Error number 映射与 Err 对象端到端功能链。
