@@ -63,7 +63,7 @@ func builtinFormat(args []runtime.Variant) (runtime.Variant, error) {
 }
 
 func formatNumericSection(value float64, negative bool, section string) string {
-	percent := strings.Count(section, "%")
+	percent := countUnquotedFormatToken(section, '%')
 	if percent > 0 {
 		value *= math.Pow(100, float64(percent))
 	}
@@ -76,13 +76,14 @@ func formatNumericSection(value float64, negative bool, section string) string {
 	if result, ok := formatScientificPattern(value, negative, prefix, suffix, pattern); ok {
 		return result
 	}
-	group := strings.Contains(pattern, ",")
-	pattern = strings.ReplaceAll(pattern, ",", "")
-	parts := strings.SplitN(pattern, ".", 2)
-	integerPattern := parts[0]
+	group := containsUnquotedFormatToken(pattern, ',')
+	pattern = removeUnquotedFormatToken(pattern, ',')
+	dot := indexUnquotedFormatToken(pattern, '.')
+	integerPattern := pattern
 	decimalPattern := ""
-	if len(parts) == 2 {
-		decimalPattern = parts[1]
+	if dot >= 0 {
+		integerPattern = pattern[:dot]
+		decimalPattern = pattern[dot+1:]
 	}
 
 	minInt := strings.Count(integerPattern, "0")
@@ -118,6 +119,88 @@ func formatNumericSection(value float64, negative bool, section string) string {
 		result = "-" + result
 	}
 	return prefix + result + suffix
+}
+
+
+// Format punctuation inside quoted or backslash-escaped literals is text,
+// not a numeric formatting directive.
+func countUnquotedFormatToken(value string, token byte) int {
+	count := 0
+	quoted := false
+	for i := 0; i < len(value); i++ {
+		switch value[i] {
+		case '\\':
+			if i+1 < len(value) {
+				i++
+			}
+		case '"':
+			if quoted && i+1 < len(value) && value[i+1] == '"' {
+				i++
+				continue
+			}
+			quoted = !quoted
+		default:
+			if !quoted && value[i] == token {
+				count++
+			}
+		}
+	}
+	return count
+}
+
+func containsUnquotedFormatToken(value string, token byte) bool {
+	return countUnquotedFormatToken(value, token) > 0
+}
+
+func indexUnquotedFormatToken(value string, token byte) int {
+	quoted := false
+	for i := 0; i < len(value); i++ {
+		switch value[i] {
+		case '\\':
+			if i+1 < len(value) {
+				i++
+			}
+		case '"':
+			if quoted && i+1 < len(value) && value[i+1] == '"' {
+				i++
+				continue
+			}
+			quoted = !quoted
+		default:
+			if !quoted && value[i] == token {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+func removeUnquotedFormatToken(value string, token byte) string {
+	var out strings.Builder
+	quoted := false
+	for i := 0; i < len(value); i++ {
+		switch value[i] {
+		case '\\':
+			out.WriteByte(value[i])
+			if i+1 < len(value) {
+				i++
+				out.WriteByte(value[i])
+			}
+		case '"':
+			out.WriteByte(value[i])
+			if quoted && i+1 < len(value) && value[i+1] == '"' {
+				i++
+				out.WriteByte(value[i])
+			} else {
+				quoted = !quoted
+			}
+		default:
+			if quoted || value[i] != token {
+				out.WriteByte(value[i])
+			}
+		}
+	}
+	return out.String()
 }
 
 func groupDigits(value string) string {
