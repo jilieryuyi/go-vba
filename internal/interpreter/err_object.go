@@ -183,7 +183,14 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 			helpContext = value
 		}
 		if description == "" {
-			description = "Application-defined or object-defined error"
+			// Match VBA's built-in error text when Err.Raise uses a known
+			// intrinsic error number and omits Description. Custom numbers
+			// retain the documented application-defined fallback.
+			if definition, ok := runtime.ErrorDefinitionFor(int(number)); ok {
+				description = definition.Description
+			} else {
+				description = "Application-defined or object-defined error"
+			}
 		}
 		checkedNumber, err := checkedErrLong(number, "Raise.Number")
 		if err != nil {
