@@ -337,6 +337,7 @@ func TestMissingArgumentPlaceholderAndEmptyAreDistinct(t *testing.T) {
 	}{
 		{"CheckFirstMissing(, 2)", true},
 		{"CheckFirstMissing(Empty, 2)", false},
+		{"CheckFirstMissing(Null, 2)", false},
 	} {
 		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
 		if err != nil {
@@ -1543,6 +1544,78 @@ func TestByValTypedUDTForwardingThroughMultipleProceduresIsolatedAtEachFrame(t *
 		}
 		if got, _ := value.Int64(); got != tc.want {
 			t.Fatalf("%s = %v, want %d; nested ByVal frame must not mutate its caller", tc.expression, value, tc.want)
+		}
+	}
+}
+
+
+func TestParamArrayIsExclusiveWithOptionalAndOptionalParametersMustBeTrailing(t *testing.T) {
+	cases := []struct {
+		name       string
+		parameters []*ast.Parameter
+		call       string
+	}{
+		{
+			name: "ParamArray cannot follow Optional",
+			parameters: []*ast.Parameter{
+				{Name: "prefix", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+				{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			},
+			call: "Invalid(1)",
+		},
+		{
+			name: "required parameter cannot follow Optional",
+			parameters: []*ast.Parameter{
+				{Name: "first", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+				{Name: "second", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+			},
+			call: "Invalid(1, 2)",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+				procedure("Invalid", ast.FunctionProcedure, tc.parameters, nil, "Invalid = 0"),
+			}}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ctx.Evaluate(parseExpressionForContext(tc.call)); !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("invalid parameter declaration error = %v, want ErrUnsupportedArgument", err)
+			}
+		})
+	}
+}
+
+func TestIsMissingDistinguishesParamArrayAndExplicitNull(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+		procedure("CheckItems", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, nil, "CheckItems = IsMissing(items)"),
+		procedure("CheckOptional", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, nil, "CheckOptional = IsMissing(value)"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		expression string
+		want       bool
+	}{
+		{"CheckItems()", false},
+		{"CheckItems(Null)", false},
+		{"CheckOptional()", true},
+		{"CheckOptional(Null)", false},
+		{"CheckOptional(Empty)", false},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.expression, err)
+		}
+		got, err := value.Bool()
+		if err != nil || got != tc.want {
+			t.Fatalf("%s: IsMissing = %v, %v; want %v", tc.expression, got, err, tc.want)
 		}
 	}
 }
