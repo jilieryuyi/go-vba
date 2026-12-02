@@ -962,7 +962,20 @@ func builtinStr(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err := requireBuiltinArity("Str", arguments, 1, 1); err != nil {
 		return runtime.Variant{}, err
 	}
-	number, err := runtime.Convert(arguments[0], runtime.DoubleKind)
+	source := arguments[0]
+	switch source.Kind() {
+	case runtime.NullKind:
+		return runtime.Null(), nil
+	case runtime.ErrorKind:
+		code, err := source.ErrorCode()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		return runtime.String("Error " + strconv.FormatInt(int64(code), 10)), nil
+	case runtime.DateKind:
+		return runtime.Convert(source, runtime.StringKind)
+	}
+	number, err := runtime.Convert(source, runtime.DoubleKind)
 	if err != nil {
 		return runtime.Variant{}, fmt.Errorf("Str: %w", err)
 	}
