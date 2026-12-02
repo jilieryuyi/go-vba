@@ -2843,3 +2843,11 @@
 - 实现提交：`2f1f66b8ea25f2355305db95750d04d842c6171b`；测试提交：`729cb8a63d1670cac45b82634c7314c1de80c26b`、`c1da7394162217bf9aba50259d048cb7a3246d41`、`44433f6778879a4fb1039f13e14c4dfb2eece29e`。
 - **验证状态：** 尚未取得 Go 1.23 CI 结果；本轮未在本地工作树执行 Go 命令，不宣称 gofmt、测试或 vet 通过。
 - **计划进度：** P4-31 三项验收尚未勾选；按现有登记数 341/530（64.3%）暂计。该比例仅为计划复选框完成率，不是 VBA 兼容率。
+
+## 2026-12-02 — P4-31 类型路径循环身份回归（CI 待验收）
+
+- 新增 `TestResolveQualifiedTypePathRejectsRepeatedProjectIdentity`：构造 First → Second → First 引用环，并尝试解析 Second → First → Second 类型路径。
+- 断言路径解析必须通过 ProjectIdentity 访问集识别重复项目，返回可由 `errors.Is(err, ErrCyclicProjectReference)` 判断的循环错误；不得继续到最终模块/类型查找。
+- 测试提交：`741e6e982b34978cdd7ca15415ee3505cbdcc730`。
+- 验证状态：提交已推送 main；当前 combined status 未返回检查项，且本轮没有可读取的 Actions run 结果。不得标记 gofmt、`go test ./...` 或 `go vet ./...` 通过。
+- 计划统计不变：P4-30 / P4-31 尚待 CI 验收；本测试是 P4-31 循环路径的补充回归，不提前勾选任务。
