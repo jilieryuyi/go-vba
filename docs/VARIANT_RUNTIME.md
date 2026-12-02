@@ -127,3 +127,6 @@ This implementation is deliberately bounded. Mixed string/numeric/date coercion 
 ## Date Variant 字符串与数值强制转换（扩展子集）
 
 `Convert(Date, StringKind)` / `CStr(Date)` 现在输出稳定的 `YYYY-MM-DD HH:mm:ss` 文本；该格式是当前 invariant runtime 的确定性表示，不是本地化 VBA `CStr(Date)` 的最终行为。Date 转换为 Double、Single、Currency、Decimal 及整数数值类型时，先通过 `DateToOADate` 转换为 OLE Automation serial，再沿用现有数值转换、银行家舍入和溢出规则。因此可表达 `CDbl(Date)` 一类常见转换，但仍缺少宿主 Locale Provider 和 Microsoft VBA 差分测试。
+
+
+\n\n## Format section parsing（初始词法子集）\n\n数值 `Format` 的 section 扫描已不再直接按分号切割：只在引号外拆分 `;`，跳过反斜杠转义字符，并识别双引号转义。数值占位符 `0` / `#` 的定位会忽略引号和转义字面量；前后缀字面量会移除引号并还原转义字符。日期格式的引号字面量也支持双引号转义。当前仍未实现完整格式语法、错误格式诊断、条件/颜色 section、科学计数法和区域化分隔符。\n
