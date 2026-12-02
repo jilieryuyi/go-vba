@@ -102,6 +102,7 @@ type EvaluationContext struct {
 	openFiles              map[int]*vbaOpenFile
 	dirCursor              *directoryCursor
 	builtinFunctions       map[string]BuiltinFunction
+	formatLocale           FormatLocaleProvider
 	rootVariables          *Environment
 	currentObject          runtime.Variant
 	errState               *errState
@@ -130,6 +131,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		objectFactories:     make(map[string]func() (runtime.Object, error)),
 		openFiles:           make(map[int]*vbaOpenFile),
 		builtinFunctions:    make(map[string]BuiltinFunction),
+		formatLocale:        InvariantFormatLocale{},
 		errState:            &errState{},
 		projectExecution:    NewProjectExecutionCoordinator(),\n\t\trandom:              rand.New(rand.NewSource(1)),
 	}
