@@ -2060,3 +2060,64 @@ func TestInvokePublicProcedureRejectsInvalidParamArrayArguments(t *testing.T) {
 		t.Fatalf("extra positional argument error = %v, want ErrUnsupportedArgument", err)
 	}
 }
+
+func TestInvokeReferencedPublicProcedureRestoresFramesAfterRuntimeError(t *testing.T) {
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("MutateThenRaise", ast.SubProcedure, []*ast.Parameter{{
+			Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+		}}, nil, "value = value + 1\nCalls = Calls + 1\nErr.Raise 5"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+
+	reference, err := caller.ReferenceModuleVariable("Client", "value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := caller.InvokeReferencedPublicProcedure("Lib", "Api", "MutateThenRaise", []ProjectProcedureArgument{{
+		Reference: reference,
+	}}); err == nil {
+		t.Fatal("expected the callee runtime error")
+	}
+
+	value, err := caller.modules["client"].variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 1 {
+		t.Fatalf("ByRef value after callee error = %d, want 1 (writes before the error remain visible)", got)
+	}
+	calls, err := target.modules["api"].variables.Get("Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 1 {
+		t.Fatalf("callee Calls = %d, want 1", got)
+	}
+	if caller.callDepth != 0 || target.callDepth != 0 ||
+		len(caller.callStack) != 0 || len(target.callStack) != 0 ||
+		caller.executeDepth != 0 || target.executeDepth != 0 {
+		t.Fatalf("execution frame leaked: caller depth/stack/execute=%d/%d/%d target=%d/%d/%d",
+			caller.callDepth, len(caller.callStack), caller.executeDepth,
+			target.callDepth, len(target.callStack), target.executeDepth)
+	}
+	if caller.currentModule != nil || target.currentModule != nil {
+		t.Fatalf("current module leaked after failed call: caller=%v target=%v", caller.currentModule, target.currentModule)
+	}
+	if caller.Variables != caller.rootVariables || target.Variables != target.rootVariables {
+		t.Fatal("procedure environment was not restored after failed cross-project call")
+	}
+}
+
