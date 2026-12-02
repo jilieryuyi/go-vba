@@ -122,6 +122,7 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 		}
 		o.state.number, o.state.description, o.state.source = 0, "", ""
 		o.state.helpFile, o.state.helpContext = "", 0
+		o.state.lastDllError = 0
 		return runtime.Empty(), nil
 	case "raise":
 		if len(arguments) < 1 || len(arguments) > 5 {
