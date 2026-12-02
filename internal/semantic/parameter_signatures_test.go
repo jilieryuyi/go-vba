@@ -30,7 +30,9 @@ func TestDiagnoseParameterSignaturesForHostConstructedAST(t *testing.T) {
 			diagnostics := DiagnoseParameterSignatures(&ast.ProcedureDeclaration{Parameters: tc.parameters})
 			for _, diagnostic := range diagnostics {
 				if diagnostic.Code == tc.want {
-					if !diagnostic.Span.IsValid() { t.Fatalf("invalid diagnostic span: %+v", diagnostic) }
+					if !diagnostic.Span.IsValid() {
+						t.Fatalf("invalid diagnostic span: %+v", diagnostic)
+					}
 					return
 				}
 			}
@@ -41,18 +43,24 @@ func TestDiagnoseParameterSignaturesForHostConstructedAST(t *testing.T) {
 
 func TestAnalyzeProjectSemanticsValidatesHostConstructedProcedureParameters(t *testing.T) {
 	model, err := project.New("HostAST")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	span := source.Span{Start: source.Position{Line: 1, Column: 10}, End: source.Position{Line: 1, Column: 25}}
 	module := &ast.Module{Name: "Module1", Declarations: []ast.Declaration{
 		&ast.ProcedureDeclaration{Name: "Run", Parameters: []*ast.Parameter{
 			{NodeBase: ast.NodeBase{Span: span}, Optional: true, Type: &ast.TypeReference{Name: "Long"}},
 		}},
 	}}
-	if _, err := model.AddModule(module, "Module1.bas"); err != nil { t.Fatal(err) }
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil {
+		t.Fatal(err)
+	}
 	analysis, err := AnalyzeProjectSemantics(model)
 	if err != nil { t.Fatal(err) }
 	for _, diagnostic := range analysis.Diagnostics {
-		if diagnostic.Code == "SEM024" && diagnostic.Span.IsValid() { return }
+		if diagnostic.Code == "SEM024" && diagnostic.Span.IsValid() {
+			return
+		}
 	}
 	t.Fatalf("expected SEM024 with source span, got %+v", analysis.Diagnostics)
 }
