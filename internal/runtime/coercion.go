@@ -164,6 +164,12 @@ func convertString(value Variant) (Variant, error) {
 		return String(""), nil
 	case StringKind:
 		return value.Clone(), nil
+	case DateKind:
+		date, err := value.Time()
+		if err != nil {
+			return Variant{}, err
+		}
+		return String(date.Format("2006-01-02 15:04:05")), nil
 	case BooleanKind:
 		if value.boolean {
 			return String("True"), nil
@@ -306,6 +312,8 @@ func numericFloat64(value Variant) (float64, error) {
 		return float64(value.signed), nil
 	case SingleKind, DoubleKind:
 		return value.real, nil
+	case DateKind:
+		return DateToOADate(value)
 	case CurrencyKind:
 		return float64(value.signed) / 10000, nil
 	case DecimalKind:
@@ -345,6 +353,12 @@ func numericRat(value Variant) (*big.Rat, error) {
 			return nil, ErrNilDecimal
 		}
 		return new(big.Rat).Set(value.decimal), nil
+	case DateKind:
+		serial, err := DateToOADate(value)
+		if err != nil {
+			return nil, err
+		}
+		return new(big.Rat).SetFloat64(serial), nil
 	case SingleKind, DoubleKind:
 		if math.IsNaN(value.real) || math.IsInf(value.real, 0) {
 			return nil, ErrTypeMismatch
