@@ -1848,3 +1848,14 @@
 - CI Run 46887773061 初次与 Attempt 2 重跑均失败；两次 Job 都未分配 Runner（runner_id=0、steps 为空），没有执行 Go 检查。需要 Runner 服务恢复后再次验证。
 - 本轮不增加完成数，进度仍按 342/522（65.5%）记录，等待有效 CI 验收。
 - 下一步：继续 Err.Raise Number 范围、vbObjectError 自定义错误及 Error(number) 规则矩阵；再补充 Err 状态在 Resume/Resume Next/Exit Sub/Function 的清理生命周期端到端测试。
+
+
+## 2026-12-03 — FileCopy / Kill 文件系统能力推进
+
+- FileSystem 保持只读基础接口不变，新增可选 FileSystemMutator（CopyFile / RemoveFile），以能力接口方式开放文件变更，避免破坏既有 provider。
+- 注册 VBA FileCopy 与 Kill 内置函数；参数、路径、目录、能力缺失及 provider 错误均有明确处理。
+- 增加测试文件 builtin_filesystem_test.go，覆盖复制/删除、源文件缺失、目录拒绝、目标已存在和只读 provider。
+- 实现提交 e7c5491aa6885ab3f2c8c29dae3a52eff7bd8256；测试提交 41639b7e382ed658cc8255dcd588c394b5244564。
+- CI 尚未有效验收：实现 Run 46977518368 无 steps；测试 Run 46977543312 当时仍 queued。任务暂不计入完成数。
+- 已知限制：Kill 暂不支持 * / ? 通配符；后续需设计可枚举、可删除的可选 provider 能力并补充语义测试。
+- 后续优先级：先确认当前 CI Runner 是否恢复；再实现 Kill 通配符删除、FileCopy 目标路径冲突/目录语义；继续 P4 跨过程 Resume 的生产逻辑，而不是仅增加测试覆盖。
