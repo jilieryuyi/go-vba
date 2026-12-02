@@ -3113,3 +3113,12 @@
 - 新增测试覆盖日期、星期/月名称、12 小时制、分钟秒和 AM/PM。
 - 提交：Date 路由 4eda7596a1a0c4e9c75ad94d87524e83de5ef104；日期格式器 38c307be0449586f1ae1fa76f89e39dc807bb90e；token 修正 92218dfac9868b01f82b68919c28218ce064e4c8；Date 单参数支持 6b992fa1e4311e4e2b3bd9e45a33ba72008a289c；测试 a46ef01cd1cccdf799ab3add93335d9b45c99750。
 - 测试仍待有效 Actions Runner 实际执行；不得将 runner_id=0 / steps=[] 解释为测试通过。
+
+
+### Format 日期格式边界修正（2026-12-02）
+
+- 修正 m/mm 的上下文判断：在小时字段之后或紧邻秒字段之前按分钟处理；日期字段之后仍按月份处理，避免 `yyyy-mm-dd hh:mm:ss` 中月份误判为分钟。
+- Date Variant 未提供格式字符串时使用稳定的 `yyyy-MM-dd HH:mm:ss` 输出，避免走尚未支持 Date 的通用 CStr 转换。
+- 新增组合日期时间、`h:mm AM/PM`、`mm:ss` 和默认日期输出用例。
+- 相关提交：格式化源码 5e7dc49df91d2db19cfb657eb8a9947de30c7ff3、9c1031eb15b0a5a42d878e0ed7ac7aaf5d4973a0；月份/分钟判断 f2b415c7e94d4ae0f1ce51ddf9d5fc06aa26f0a9、1b015052a9271c599b1f2a78d5b614104a46173f、d075e809587d36690be4356ce62972674ee8919e；测试 646d6815dfc2caba2cb2026c8d6c1e5146aa496b、a42a0cc7a990f1c9d9a2ddb77ecab76579a39a66、1aea6a5ee1e05e167ec425ddbbf3e2fb1f81d8c8；默认 Date 处理 5d44773c3ebb9d9e46e5bda128ad11420d89c917、6409455ddf036897f8e37a0d60fc97d0445d481f。
+- 最新 Actions run 46853895841：job 仍为 runner_id=0、steps=[]，没有实际运行 gofmt 或测试。
