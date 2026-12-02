@@ -595,3 +595,29 @@ func TestVBAValSuffixRejectsTargetTypeOverflow(t *testing.T) {
 		}
 	}
 }
+
+// TestVBAValSuffixKindsRespectHostIntegerWidth exercises the 32-bit host rule
+// without requiring the test suite itself to run on a 32-bit machine.
+func TestVBAValSuffixKindsRespectHostIntegerWidth(t *testing.T) {
+	cases := []struct {
+		name    string
+		suffix  byte
+		intSize int
+		want    runtime.Kind
+		ok      bool
+	}{
+		{name: "LongLong on 64-bit", suffix: '^', intSize: 64, want: runtime.LongLongKind, ok: true},
+		{name: "LongLong unavailable on 32-bit", suffix: '^', intSize: 32, ok: false},
+		{name: "Integer independent of host width", suffix: '%', intSize: 32, want: runtime.IntegerKind, ok: true},
+		{name: "Long independent of host width", suffix: '&', intSize: 32, want: runtime.LongKind, ok: true},
+		{name: "Currency independent of host width", suffix: '@', intSize: 32, want: runtime.CurrencyKind, ok: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := vbaValSuffixKindForIntSize(tc.suffix, tc.intSize)
+			if ok != tc.ok || (ok && got != tc.want) {
+				t.Fatalf("vbaValSuffixKindForIntSize(%q, %d) = (%v, %v), want (%v, %v)", tc.suffix, tc.intSize, got, ok, tc.want, tc.ok)
+			}
+		})
+	}
+}
