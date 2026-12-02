@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P6 — 标准库与 Host Adapter（进行中）；P4/P5 核心执行链已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：319/489 项完成，约 65.2%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
+| 总体完成度 | 按当前开发计划显式复选框统计：319/490 项完成，约 65.1%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -2714,3 +2714,23 @@
 - **验证状态：** GitHub combined status 尚未返回检查项；本轮未在本地工作树运行 Go 命令。gofmt、`go test ./...`、`go vet ./...` 均标记为待 CI 验收，不提前宣称通过。
 - **进度：** 当前登记任务统计仍为 319/489（65.2%）；本轮 P4-22 新增验收点尚未通过 CI，不计入已完成项。
 - **边界：** 尚未完成多引用项目中显式限定与未限定同名常量的优先级/歧义矩阵；跨级 Project Reference 常量依赖闭包与 Office VBA 差分验证仍待推进。
+
+
+## 2026-12-02 — P4-23 过程实参绑定前置校验（CI 验收中）
+
+### 本轮交付
+- 新增 `internal/interpreter/argument_binding_validation.go`，把调用参数的结构校验与表达式求值分离。
+- 在实参求值之前检查命名参数是否存在、重复绑定、命名参数后的非法位置参数、缺失必需参数、Missing 占位符约束及 ByVal 数组参数限制。
+- 结构绑定失败时，不再执行此前实参表达式，避免调用副作用在参数错误后泄漏。
+- 新增 `internal/interpreter/argument_binding_validation_test.go`，覆盖重复命名参数、未知参数、命名参数后位置参数三类失败路径，以及合法 Named + Optional 调用。
+- 既有 ParamArray、Missing/Empty/Null 和 ByRef 回归继续由原测试集覆盖。
+
+### 提交与验证
+- 调用入口：`be1b9b0ae4c58176bd0b1880fbdb28e778bbbd76`。
+- 前置校验：`dc8d3c877bbc51d6b6c1025f461edb427b76889e`。
+- 新增回归：`20e45f99d1d8cd31ae3bb234a2a6ae5bfa40c9a2` 首次 CI 暴露测试夹具将 Optional 与 ParamArray 放在同一签名中的既有不支持约束；已修正测试夹具，提交 `8a4be66ca2c667ba3de0450ef95f8ec12f0aa3ef`。
+- 最新 Go 1.23 workflow 正在执行；以最终提交的 `go test ./...`、`go vet ./...` 结果为准。本轮尚未验收，不将任务标记完成。
+
+### 兼容性边界
+- 这次保证的是参数结构错误不会触发实参表达式副作用；实参本身的运行时求值错误、类型转换错误和被调用过程执行错误仍遵循各自的 VBA 错误路径。
+- 当前 Named/Optional/ParamArray 规则仍是已实现子集，不等同于完整 VBA7 编译器的全部调用语法规则。
