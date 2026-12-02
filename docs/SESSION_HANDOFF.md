@@ -1647,3 +1647,12 @@
 - 测试提交：5382957262b9ed8b21ca7d3366c675309958a8ca、54ec44ef84706320e5e6f67ea6701363ed466bc4。
 - 尚未执行 gofmt、go test ./...、go vet ./...；无有效 CI Runner 结果。进度仍为 342/522（65.5%），本轮未验收测试不增加完成数。
 - 下一步：复核 Val 对正负号与 radix 前缀组合的 Office 实际行为、^ 在 32-bit host 的处理和错误编号；再处理 Str 的 Single/Double 类型精度差异及非有限数值行为。
+
+
+## 2026-12-02 — Str Single 有效数字精度
+
+- 修正 Str 对 Single 子类型的精度处理：Single 按 7 位有效数字输出，Double 按 15 位有效数字输出，避免 Single 提升到 Double 后展示超过 Single 规范精度的数字。
+- 科学计数法阈值及定点小数精度统一由有效数字位数推导；正数前导空格与小量普通记数法行为保留。
+- 测试覆盖 Single 7/8 位整数边界、浮点舍入、小量格式；实现提交 ee1f5288dcecfc5f9048dac817676c4ca2448fdd，测试提交 c552be9d744e2bc9f694cd075c7b204cd99eb404。
+- 尚未执行 gofmt、go test ./...、go vet ./...；无有效 CI Runner 结果。开发进度保持 342/522（65.5%），未验收工作不计入完成数。
+- 下一步：核查 Str 的 NaN/Infinity 错误行为、Currency/Decimal 输入精度，以及 Val 在 32 位 host 的 LongLong 后缀和错误编号。
