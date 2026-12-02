@@ -2587,3 +2587,15 @@
 - 最终代码提交：`f2b767a57e33e2b0212152c5f2006f6cb974a486`；Go 1.23 CI Run **46776771919** 的 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
 - 计划统计：**294/453（64.9%）**。新增两项工作，其中运行时签名约束及回归已完成；Parser / Semantic 源位置诊断仍未完成。该百分比仅表示计划任务交付率，不代表 VBA / Office 兼容率。
 - Windows Microsoft Office VBA 差分验证仍未执行。
+
+
+## 2026-12-02 — P4-17 Parser 层参数签名诊断
+
+- 在 `internal/parser/procedures.go` 增加过程参数列表校验，Parser 阶段拒绝/诊断 Optional 后跟必需参数、ParamArray 与 Optional 混用、ParamArray 非末位、ParamArray 非 Variant、ParamArray 默认值/数组后缀、无默认值的非 Variant Optional，以及非 Optional 参数设置默认值。
+- 新增稳定诊断码 PAR210–PAR216；诊断直接使用参数 AST 节点的源码 Span，调用方可定位到具体形参。
+- `internal/parser/procedures_test.go` 新增非法签名诊断与合法签名验收，覆盖诊断码及有效源码范围。
+- 代码提交：`6793ba1a371300e80556804d324c61275b4e7c7c`；格式修正提交：`feb31a9f8a3ccaa008f02f1ae5aa5479882ed140`。
+- 最终 Go 1.23 CI Run **46777420670**：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- P4-17 Parser 子项完成；Semantic 对宿主直接构造 AST 的注册期校验仍未完成，Interpreter 运行时保护保留。
+- 计划统计：**295/454（65.0%）**。该比例仅为任务复选框交付率，不代表 VBA/Office 兼容率。
+- Windows Microsoft Office VBA 差分验证仍未执行。

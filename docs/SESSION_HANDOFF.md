@@ -653,3 +653,27 @@
 - DEVELOPMENT_PLAN：**294/453（64.9%）**，仅表示显式任务复选框交付率。
 - 下一步完成 P4-17 剩余项：将 Optional 顺序和 ParamArray 互斥规则前移到 Parser / Semantic 阶段，输出源位置诊断；同时保留 Interpreter 运行时保护。
 - 随后继续扩展跨 Project Optional 默认值、命名参数、Missing / Empty / Null、ParamArray 组合边界；Windows Office VBA 差分测试仍单独跟踪，Go CI 不等同于 Office 兼容验收。
+
+
+## 2026-12-02 — P4-17 Parser 层参数签名诊断（最新交接）
+
+### 本轮完成
+
+- `internal/parser/procedures.go`：过程参数列表解析完成后立即校验形参约束。
+- `internal/parser/diagnostic_codes.go`：新增 PAR210–PAR216。
+- `internal/parser/procedures_test.go`：新增合法/非法过程签名测试，检查诊断码及源码 Span。
+- 规则包括 Optional 连续位于参数列表尾部、ParamArray 末位且 Variant、ParamArray 不可与 Optional 混用、ParamArray 不可有默认值/数组后缀、无默认值的 Optional 仅允许 Variant、默认值必须配合 Optional。
+- Interpreter 层的同类运行时校验仍保留，以保护宿主直接构造 AST 的入口。
+
+### 提交与验收
+
+- 实现提交：`6793ba1a371300e80556804d324c61275b4e7c7c`。
+- 最终格式修正提交：`feb31a9f8a3ccaa008f02f1ae5aa5479882ed140`。
+- Go 1.23 CI Run `46777420670`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+
+### 当前进度与下一步
+
+- DEVELOPMENT_PLAN：**295/454（65.0%）**，仅表示任务复选框交付率。
+- 下一步在 Semantic 模块注册阶段加入相同约束，覆盖宿主直接构造的 AST；诊断使用参数节点 Span，并避免与 Parser 已有诊断重复。
+- 随后补 Optional 默认值常量表达式与类型转换语义、跨 Project 命名参数 / ByRef / Missing 转发矩阵。
+- Windows Microsoft Office VBA 差分验证仍未执行。
