@@ -3041,3 +3041,11 @@
 - 提交：`36ecd2ae8e4b32a938d011ab2422c9359dfedf8e`。
 - **CI 状态：** 最新可见 Actions 仍快速失败，Job `runner_id=0` 且 `steps=[]`，没有执行测试。该提交的测试需在 Runner 恢复后验收。
 - 下一步：继续检查过程调用边界上的错误处理器隔离、调用方处理器接管被调用过程未处理错误的语义，以及 `Err.Clear` 对错误对象属性和错误处理状态的边界；不可将 Err 状态清除与 handler 激活状态混为一谈。
+
+
+### P10 — vbObjectError 标识符作用域优先级（2026-12-02）
+
+- 修正 `EvaluationContext.Resolve` 中内置 `vbObjectError` 过早返回的问题：现在先执行当前可见变量查找，只有未找到同名变量时才解析内置常量；避免内置常量绕过过程/模块作用域。
+- 新增两项回归：显式声明的同名变量可遮蔽内置常量；没有遮蔽时仍返回标准 `vbObjectError` 值且类型为 VBA `Long`。
+- 这是 GoVBA 标识符解析规则的内部语义修正，不代表已完成 Office VBA 实机差分。
+- CI 验收仍受 GitHub Actions runner 未接管影响；本次提交后需重新检查 job 是否实际执行步骤，不能仅凭 run 结束状态判断测试通过。
