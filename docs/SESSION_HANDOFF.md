@@ -1312,3 +1312,11 @@
 - **CI 状态：** 上述提交对应 Runs `46846295987` 至 `46846322288` 均在 2–3 秒内结束；对应 Job 的 `runner_id=0`、`runner_name` 为空、`steps=[]`。没有实际执行 gofmt、`go test ./...` 或 `go vet ./...`，本轮代码仍待验收。
 - **兼容性边界：** 本轮建立的是标准基值和编译期常量表达式支持；尚未宣称完整实现 VBA 所有错误编号区间、类型库常量导入或 Office 实机差分。
 - 下一步：检查 `vbObjectError` 在普通运行时表达式中的解析/求值路径，并补充 `Err.Raise vbObjectError + n` 源码级端到端测试；再核对 Err.Raise 默认 Source 的项目标识语义，不能直接把内部 project identity 当作 VBA Project ID，除非宿主明确提供该映射。
+
+
+### vbObjectError 实现校正与 CI 诊断（2026-12-02）
+
+- 后续检查发现首批 `vbObjectError` 提交中的换行转义未正确展开，且常量求值与测试变更未完整落入文件；已用后续提交修正，不应把首批提交单独视为可构建状态。
+- 修正提交：`ae17eac5dd11c84a35892da2a853d93b643d4cc2`（运行时常量注释/声明格式）、`a928d1eba98562ffafe16e598f412e6bc0755ef2`（语义常量求值和 runtime.VBObjectError 引用）、`e3565f148da7918b646add121abc32d652d151e6`（常量基值与加偏移测试）。当前文件已确认包含正确换行、常量分支和测试用例。
+- 最新 Actions Runs `46846496000`、`46846502875`、`46846510940` 仍快速失败；Job 均为 `runner_id=0`、空 runner_name、无 steps。无法据此验证 gofmt、go test 或 vet；必须在 Runner 恢复后执行全量验收。
+- 下一步先对源码级 `Err.Raise vbObjectError + n` 做端到端验证，确认运行时标识符求值路径也支持该常量，而不仅是语义层常量表达式求值；随后补充自定义负数错误编号的 Err.Number / RuntimeError.Number 一致性断言。
