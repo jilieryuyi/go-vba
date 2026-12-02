@@ -139,3 +139,82 @@ func TestOptionalDefaultsQualifiedLookupHonorsExportBoundaries(t *testing.T) {
 		})
 	}
 }
+
+
+func TestQualifiedOptionalDefaultsKeepProjectAliasesIsolated(t *testing.T) {
+	first, err := project.New("FirstLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := project.New("SecondLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []struct {
+		model *project.Project
+		value string
+	}{{first, "11"}, {second, "22"}} {
+		if _, err := item.model.AddModule(&ast.Module{
+			Name: "API", Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{{
+				Name: "Value", Access: ast.PublicAccess, Value: integerConstant(item.value),
+			}},
+		}, "API.bas"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("First", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Second", second); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Use", Kind: ast.SubProcedure,
+		Parameters: []*ast.Parameter{
+			{Name: "first", Optional: true, Default: parseQualifiedDefault(t, "First.API.Value")},
+			{Name: "second", Optional: true, Default: parseQualifiedDefault(t, "Second.API.Value")},
+			{Name: "missing", Optional: true, Default: parseQualifiedDefault(t, "First.Missing.Value")},
+			{Name: "unknown", Optional: true, Default: parseQualifiedDefault(t, "First.API.DoesNotExist")},
+		},
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "ConsumerAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{procedure},
+	}, "ConsumerAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, ok := analysis.Scopes.ModuleScope("ConsumerAPI")
+	if !ok {
+		t.Fatal("consumer module scope missing")
+	}
+	for _, tc := range []struct {
+		expression string
+		want       int64
+	}{{"First.API.Value", 11}, {"Second.API.Value", 22}} {
+		value, err := evaluateConstantExpressionWithReferences(parseQualifiedDefault(t, tc.expression), scope, analysis.References)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.expression, err)
+		}
+		if value.Kind != ConstantInteger || value.Int != tc.want {
+			t.Fatalf("%s = %+v, want %d", tc.expression, value, tc.want)
+		}
+	}
+	invalid := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM026" {
+			invalid++
+		}
+	}
+	if invalid != 2 {
+		t.Fatalf("unknown module/member should produce two SEM026 diagnostics, got %d: %+v", invalid, analysis.Diagnostics)
+	}
+}
