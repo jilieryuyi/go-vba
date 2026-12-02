@@ -2669,3 +2669,14 @@
 - 修复点：Parser 将 True/False/Empty/Null/Nothing 解析为 Keyword literal；求值器已按 Keyword token 处理。限定枚举成员通过枚举 AST 成员列表解析，避免与同名内置函数符号冲突。
 - 最新实现/测试代码提交：`777b78d32414255bcc7b52a63cde37d43676cd7f`；Go 1.23 CI Run `46790462562` Check formatting、`go test ./...`、`go vet ./...` 全部 success。
 - **明确限制：** 这是 int64/float64 为主的受限值模型，不是完整 VBA Variant/Decimal/Currency/Date 运算；尚未接入 Optional 默认值的最终形参类型转换和范围校验。不得将该子集描述为完整常量折叠或 Office 兼容完成。
+
+
+## 2026-12-02 — Optional 默认值求值与目标类型校验
+
+- `DiagnoseOptionalParameterDefaults` 现已把三阶段串联：常量闭包/符号类别检查（SEM026）→ 编译期求值（SEM027）→ 目标形参类型转换和范围检查（SEM028）。
+- 新增 `internal/semantic/constant_conversion.go`：`ConvertConstantToParameterType`。当前覆盖 Variant、Boolean、Byte、Integer、Long、Single、Double、String 的保守转换子集；Byte/Integer/Long 使用 VBA 常见的最近偶数舍入模型进行范围判定，数值字符串可解析为数字。
+- 不支持的目标类型（包括 Date、Currency、Decimal、LongLong、LongPtr）明确返回 unsupported 并由 SEM028 报告；Null/Empty 对 Variant 放行，其他已支持标量类型当前不接受。
+- 新增测试：Byte 255/256、Integer -32768/32768、Long 越界、Boolean 数值、字符串到 String/Integer、Date 暂不支持、Variant Null、除零 SEM027。
+- 测试 fixture 使用真实 token/operator，避免手工 AST 缺失 token 导致求值错误。
+- 最终代码提交：`f61a3decd7b2873e8a5475e9420437dc0f8d9a07`；Go 1.23 CI Run `46791457487`：格式检查、`go test ./...`、`go vet ./...` 全部通过。
+- 重要边界：转换器不等于完整 VBA coercion；String/Boolean 的所有 VBA 规则、Date/Currency/Decimal、LongLong/LongPtr、Variant 子类型、Office 编译行为尚未差分验证。
