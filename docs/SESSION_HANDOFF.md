@@ -1492,3 +1492,12 @@
 - 新增 TestFormatScientificIgnoresQuotedAndEscapedExponentMarkers，覆盖引号内 E、转义 E、引号内点号和带字面点号的科学计数法。
 - 提交：实现 d1e8f03d0caea6058529c447d38cc83a451e25b6；测试 0c3a3c00f9a451a68a9642d8125b752aad8e917f。
 - 尚无可验证的 CI Runner 结果；不宣称测试通过。下一步继续完整 Format tokenizer 和 Locale Provider 注入设计。
+
+
+### 2026-12-02 — Host Locale Provider 首批接入
+
+- 新增 internal/interpreter/format_locale.go：FormatLocaleProvider 提供 DecimalSeparator / GroupingSeparator，InvariantFormatLocale 作为默认实现。
+- EvaluationContext 增加 SetFormatLocaleProvider；Format 内建函数通过闭包访问当前上下文，数值和科学计数法输出均按宿主分隔符渲染。
+- 回归覆盖小数逗号/分组点号、科学计数法本地化、nil/重复分隔符和执行中更改配置。
+- 变更提交：37c4a2f、e4d1296、b190ab2、1a75f72；补充测试提交见本次后续 commit。
+- 日期/月名/星期名和货币区域化未在本批实现；测试仍需 CI Runner 实际验证。
