@@ -1293,3 +1293,12 @@
 - 提交：`43c8db0a4f20eb325b2f69c8be4a4da1925e6819`（跨项目测试）、`0dddf0da1a223c6ee571bed6218e6ffb57d313d9`（实现）、`38d93673257d517483260230a3148b373613237e`（测试）。
 - CI runner 仍未接管 job：Run `46844486626` 的 job `143333149873` 与 Run `46844518204` 的 job `143333260592` 均 `runner_id=0`、`runner_name` 空、`steps=[]`。最新 Run `46844539619` 当时 queued。不能把本批描述为测试通过；runner 恢复后需重跑 gofmt、go test ./...、go vet ./...。
 - 下一步：先验证最新提交 CI。之后扩展 `Err.Raise` 的错误号与 `Err.Source` 默认语义、重复 Raise/Resume Next 的生命周期，以及 Host Adapter 与 VBA 错误编号映射边界；保持不同 EvaluationContext 的 Err 状态隔离。
+
+
+### Err.Raise 默认 Description 语义（2026-12-02）
+
+- `Err.Raise` 省略 Description 时，现在按错误编号查 `runtime.ErrorDefinitionFor`，已知内置错误使用目录标准描述（如 6 -> Overflow）；自定义编号仍使用 application-defined fallback。
+- 回归测试覆盖已知与自定义错误号，检查 Err state 和返回 RuntimeError 一致。
+- 提交：`e4be504e9ba747ebffe9b775bb02e17a497661b2`、`08315741d8cbbc31c49d2a7c46963d95a7b29d24`。
+- Run `46845045968` job `143335067529` 未被 runner 接管（`runner_id=0`、无 runner、无 steps）；Run `46845078130` 在更新时 queued。仍不能声称 gofmt/test/vet 已通过。
+- 下一步：继续梳理 Err.Raise 的 Source 默认值和标准错误号边界，尤其 `vbObjectError` 自定义编号范围；同时完善错误目录覆盖，并在 Actions runner 恢复后完成全量验证。
