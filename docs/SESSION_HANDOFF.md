@@ -1187,3 +1187,14 @@
 1. 扩展跨项目 ByRef UDT/嵌套数组字段的异常退出写回矩阵，覆盖引用左值与类型 identity。
 2. 深入验证 `Err` 状态按 EvaluationContext 隔离：调用方捕获被调用方错误后，双方 `Err.Number` / `Description` 的归属与保留规则。
 3. 对照 Office VBA 语义明确调用边界的错误状态更新时机；不以当前实现行为替代兼容性证据。
+
+## 2026-12-02 — Err 状态与嵌套 UDT 异常路径交接
+
+- `TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates` 验证跨项目 `Err.Raise` 的 Number/Description 在目标项目与捕获错误的调用项目中分别保留；调用方 `On Error Resume Next` 可以读取错误号与描述。测试语法修正后 CI Run `46838945980` 全通过。
+- `TestSourceLevelCrossProjectByRefNestedUDTWritesSurviveRuntimeError` 覆盖跨项目嵌套 UDT 字段 ByRef：目标过程修改 UDT 标量字段及其 Long 数组字段后 `Err.Raise`，调用方仍观察到两项修改，UDT 类型 identity 不变，执行上下文完整恢复。
+- UDT 测试提交 `fcb06f6bb2da3aa90152b220273fa631d62f7d80`；CI Run `46839077497` 的 gofmt、`go test ./...`、`go vet ./...` 全通过。
+
+### 下一步
+1. 扩展到三层嵌套 UDT/数组元素左值的异常退出写回，确保多层引用代理不会在错误路径丢失更新。
+2. 检查 `Err.Clear`、过程边界和嵌套项目回调时错误状态的更新/清理时机，明确与 VBA 语义的差异及尚未验证的部分。
+3. 继续补齐错误处理器的 `On Error GoTo`、`Resume` / `Resume Next` 跨过程边界测试，避免把 `On Error Resume Next` 的覆盖误当作全部错误处理兼容。
