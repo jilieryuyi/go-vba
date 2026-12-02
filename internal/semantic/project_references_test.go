@@ -575,3 +575,33 @@ func TestQualifiedTypePathReusesGraphScopedResolversAndExports(t *testing.T) {
 		t.Fatal("qualified type path did not preserve graph-scoped export symbol identity")
 	}
 }
+
+func TestResolveQualifiedTypePathRejectsRepeatedProjectIdentity(t *testing.T) {
+	first, err := project.New("First")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := project.New("Second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := first.AddProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
+	if err := second.AddProjectReference("FirstAlias", first); err != nil {
+		t.Fatal(err)
+	}
+
+	resolver, err := BuildProjectReferenceResolver(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = resolver.ResolveQualifiedTypePath(
+		[]string{"SecondAlias", "FirstAlias", "SecondAlias"},
+		"MissingModule",
+		"MissingType",
+	)
+	if !errors.Is(err, ErrCyclicProjectReference) {
+		t.Fatalf("repeated project identity error = %v, want ErrCyclicProjectReference", err)
+	}
+}
