@@ -499,8 +499,8 @@ func TestSourceLevelProjectQualifiedCallsReuseNamedOptionalAndParamArrayBinding(
 	}, &ast.TypeReference{Name: "Long"}, "Named = left * 10 + right")
 	optionalProbe := procedure("OptionalProbe", ast.FunctionProcedure, []*ast.Parameter{
 		{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
-		{Name: "optional", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
-	}, nil, "OptionalProbe = IsMissing(optional)")
+		{Name: "value", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+	}, nil, "OptionalProbe = IsMissing(value)")
 	probe := procedure("Probe", ast.FunctionProcedure, []*ast.Parameter{
 		{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
 		{Name: "rest", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
