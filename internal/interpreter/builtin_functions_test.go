@@ -353,6 +353,11 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 	}
 	numberCases := []struct { expression string; want float64 }{
 		{`Val("  -12.5abc")`, -12.5},
+		{`Val("    1615 198th Street N.E.")`, 1615198},
+		{`Val(" 2 45 7")`, 2457},
+		{`Val("24 and 57")`, 24},
+		{`Val("")`, 0},
+		{`Val("   ")`, 0},
 		{`Val("2 45 7")`, 2457},
 		{`Val("123.25xyz")`, 123.25},
 		{`Val("&HFFtail")`, 255},
