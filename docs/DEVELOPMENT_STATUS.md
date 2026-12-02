@@ -33,6 +33,14 @@
 | P6 标准库与 Host Adapter | 部分启动 | 已建立基础宿主对象协议；已注册 FileLen/FileDateTime/GetAttr/CurDir/Dir，以及 FreeFile/EOF/LOF/Loc/Seek 查询函数；Office Adapter、能力策略和模拟宿主验收仍待实现 |
 | P7 兼容性验证与发布 | 未开始 | 无兼容性测试套件 |
 
+### P4 — 嵌套过程错误处理状态隔离（2026-12-02）
+
+- 新增两层嵌套调用的错误传播回归：最外层 `On Error Resume Next` 能接收叶过程未处理错误，中间过程不错误吞并。
+- 新增孙过程自行捕获并恢复错误后，中间过程后续错误仍由最外层调用者处理的测试。
+- 覆盖调用者错误处理模式跨过程调用保存/恢复，以及调用者 Resume Next 后 Err 公共属性清零。
+- 测试提交：`f0924080f2e9ddd9b027cef1b1544facca2df6ca`。
+- GitHub Actions 查询返回空 workflow_runs；尚未获得 gofmt、`go test ./...`、`go vet ./...` 有效结果。该批仅增加待验证覆盖，不计入完成项；总体进度保持 342/523（65.4%）。
+
 ## 3. 本轮交付
 
 ### P6 — Str(Date) 区域设置与纯时间转换（2026-12-02）
