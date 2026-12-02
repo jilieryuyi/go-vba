@@ -26,6 +26,15 @@ type FileSystem interface {
 	CurrentDir() (string, error)
 }
 
+// FileSystemMutator is an optional capability for VBA file mutation
+// statements/functions. It is deliberately separate from FileSystem so
+// read-only providers remain source-compatible and cannot be mutated
+// accidentally. Implementations must apply their own sandbox/path policy.
+type FileSystemMutator interface {
+	CopyFile(source, destination string) error
+	RemoveFile(path string) error
+}
+
 // SetFileSystem grants this EvaluationContext the supplied filesystem
 // capability. Passing nil revokes it. The capability is scoped to this context.
 func (c *EvaluationContext) SetFileSystem(filesystem FileSystem) {
@@ -110,6 +119,68 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 				attributes |= 16 // vbDirectory
 			}
 			return runtime.Long(attributes), nil
+		},
+		"FileCopy": func(args []runtime.Variant) (runtime.Variant, error) {
+			if err := requireBuiltinArity("FileCopy", args, 2, 2); err != nil {
+				return runtime.Variant{}, err
+			}
+			source, err := builtinStringArgument("FileCopy", args[0])
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			destination, err := builtinStringArgument("FileCopy", args[1])
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if strings.TrimSpace(source) == "" || strings.TrimSpace(destination) == "" {
+				return runtime.Variant{}, fmt.Errorf("FileCopy: source and destination paths must not be empty")
+			}
+			fs, err := c.requireFileSystem("FileCopy")
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			mutator, ok := fs.(FileSystemMutator)
+			if !ok {
+				return runtime.Variant{}, fmt.Errorf("FileCopy: filesystem provider does not support file mutation")
+			}
+			if _, err := fs.Stat(source); err != nil {
+				return runtime.Variant{}, fmt.Errorf("FileCopy source %q: %w", source, err)
+			}
+			if err := mutator.CopyFile(source, destination); err != nil {
+				return runtime.Variant{}, fmt.Errorf("FileCopy %q to %q: %w", source, destination, err)
+			}
+			return runtime.Empty(), nil
+		},
+		"Kill": func(args []runtime.Variant) (runtime.Variant, error) {
+			if err := requireBuiltinArity("Kill", args, 1, 1); err != nil {
+				return runtime.Variant{}, err
+			}
+			pathname, err := builtinStringArgument("Kill", args[0])
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if strings.TrimSpace(pathname) == "" {
+				return runtime.Variant{}, fmt.Errorf("Kill: pathname must not be empty")
+			}
+			fs, err := c.requireFileSystem("Kill")
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			mutator, ok := fs.(FileSystemMutator)
+			if !ok {
+				return runtime.Variant{}, fmt.Errorf("Kill: filesystem provider does not support file mutation")
+			}
+			info, err := fs.Stat(pathname)
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("Kill %q: %w", pathname, err)
+			}
+			if info.IsDir {
+				return runtime.Variant{}, fmt.Errorf("Kill %q: pathname is a directory", pathname)
+			}
+			if err := mutator.RemoveFile(pathname); err != nil {
+				return runtime.Variant{}, fmt.Errorf("Kill %q: %w", pathname, err)
+			}
+			return runtime.Empty(), nil
 		},
 		"CurDir": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("CurDir", args, 0, 1); err != nil {
