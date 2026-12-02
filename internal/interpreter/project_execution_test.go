@@ -2428,9 +2428,10 @@ func TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates(t *testing.T) 
 		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 			{Name: "ErrorNumber", Type: &ast.TypeReference{Name: "Long"}},
 			{Name: "ErrorDescription", Type: &ast.TypeReference{Name: "String"}},
+			{Name: "ClearedNumber", Type: &ast.TypeReference{Name: "Long"}},
 		}},
 		procedure("Run", ast.SubProcedure, nil, nil,
-			"On Error Resume Next\nCall Lib.Api.Fail\nErrorNumber = Err.Number\nErrorDescription = Err.Description"),
+			"On Error Resume Next\nCall Lib.Api.Fail\nErrorNumber = Err.Number\nErrorDescription = Err.Description\nErr.Clear\nClearedNumber = Err.Number"),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -2451,6 +2452,16 @@ func TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates(t *testing.T) 
 	}
 	if got, _ := description.Text(); got != "target failure" {
 		t.Fatalf("caller Err.Description = %q, want target failure", got)
+	}
+	clearedNumber, err := caller.modules["client"].variables.Get("ClearedNumber")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := clearedNumber.Int64(); got != 0 {
+		t.Fatalf("caller Err.Number after Err.Clear = %d, want 0", got)
+	}
+	if caller.errState.number != 0 || caller.errState.description != "" {
+		t.Fatalf("caller Err state after Err.Clear = (%d, %q), want cleared", caller.errState.number, caller.errState.description)
 	}
 	if target.errState.number != 5 || target.errState.description != "target failure" {
 		t.Fatalf("target Err state = (%d, %q), want (5, target failure)", target.errState.number, target.errState.description)
