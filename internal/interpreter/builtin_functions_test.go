@@ -497,3 +497,53 @@ func TestVBAStrSpecialVariantSemantics(t *testing.T) {
 		t.Fatalf("Str(Date) = %q, %v; want 2026-12-02 08:09:10", got, err)
 	}
 }
+
+
+type testDateStringLocale struct{}
+
+func (testDateStringLocale) DecimalSeparator() string { return "." }
+func (testDateStringLocale) GroupingSeparator() string { return "," }
+func (testDateStringLocale) FormatDateString(value time.Time) string {
+	if value.Year() == 1899 && value.Month() == time.December && value.Day() == 30 {
+		return value.Format("3:04:05 PM")
+	}
+	return value.Format("1/2/2006 3:04:05 PM")
+}
+
+func TestVBAStrDateUsesHostLocaleAndLongTimeForTimeOnlyValues(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetFormatLocaleProvider(testDateStringLocale{}); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name string
+		date time.Time
+		want string
+	}{
+		{name: "date time", date: time.Date(2026, time.December, 2, 8, 9, 10, 0, time.UTC), want: "12/2/2026 8:09:10 AM"},
+		{name: "time only", date: time.Date(1899, time.December, 30, 8, 9, 10, 0, time.UTC), want: "8:09:10 AM"},
+	}
+	for _, tc := range cases {
+		value, err := ctx.builtinStr([]runtime.Variant{runtime.Date(tc.date)})
+		if err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+			continue
+		}
+		got, err := value.Text()
+		if err != nil || got != tc.want {
+			t.Errorf("%s = %q, want %q (err %v)", tc.name, got, tc.want, err)
+		}
+	}
+}
+
+func TestVBAStrDateInvariantTimeOnlyFormat(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	value, err := ctx.builtinStr([]runtime.Variant{runtime.Date(time.Date(1899, time.December, 30, 8, 9, 10, 0, time.UTC))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := value.Text()
+	if got != "08:09:10" {
+		t.Fatalf("Str(time-only Date) = %q, want %q", got, "08:09:10")
+	}
+}
