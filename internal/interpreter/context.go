@@ -2053,6 +2053,12 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	// interpreter state before it propagates to the host.
 	err := func() (executionErr error) {
 		defer func() {
+			var exitSignal *controlFlowSignal
+			if c.handlerActive && errors.As(executionErr, &exitSignal) &&
+				(exitSignal.target == ast.ExitSub || exitSignal.target == ast.ExitFunction || exitSignal.target == ast.ExitProperty) &&
+				c.errState != nil {
+				c.errState.clear()
+			}
 			c.callDepth--
 			c.projectExecution.leave()
 			if len(c.callStack) > 0 {
@@ -2374,6 +2380,10 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 	case *ast.SeekFileStatement:
 		return c.executeSeekFile(node)
 	case *ast.OnErrorStatement:
+		// Every On Error statement resets the public Err properties.
+		if c.errState != nil {
+			c.errState.clear()
+		}
 		switch node.Mode {
 		case ast.OnErrorResumeNext:
 			c.resumeNext, c.errorLabel, c.handlerActive = true, "", false
@@ -3491,6 +3501,9 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				pc = c.resumeIndex + 1
 			} else {
 				pc = c.resumeIndex
+			}
+			if c.errState != nil {
+				c.errState.clear()
 			}
 			c.handlerActive = false
 			continue
