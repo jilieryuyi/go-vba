@@ -118,7 +118,10 @@ func (c *EvaluationContext) startDir(pattern string, attributes int32) (runtime.
 
 func dirAttributesMatch(entry VBAFileEntry, requested int32) bool {
 	attributes := entry.Attributes
-	if entry.IsDir {
+	// Providers may express directory-ness through either the explicit IsDir
+	// field or the VBA attribute bit. Treat both representations identically.
+	isDirectory := entry.IsDir || attributes&vbDirectoryAttr != 0
+	if isDirectory {
 		attributes |= vbDirectoryAttr
 	}
 	if attributes&vbVolumeAttr != 0 && requested&vbVolumeAttr == 0 {
@@ -130,7 +133,7 @@ func dirAttributesMatch(entry VBAFileEntry, requested int32) bool {
 	if attributes&vbSystemAttr != 0 && requested&vbSystemAttr == 0 {
 		return false
 	}
-	if entry.IsDir && requested&vbDirectoryAttr == 0 {
+	if isDirectory && requested&vbDirectoryAttr == 0 {
 		return false
 	}
 	return true
