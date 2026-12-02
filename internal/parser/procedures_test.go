@@ -94,3 +94,48 @@ func TestParseStaticProcedureModifier(t *testing.T) {
 		}
 	}
 }
+
+
+func TestProcedureParameterListDiagnostics(t *testing.T) {
+	cases := []struct {
+		name string
+		source string
+		code string
+	}{
+		{"optional followed by required", "Sub Run(Optional first As Variant, second As Long)\nEnd Sub", diagPAR214},
+		{"ParamArray combined with Optional", "Sub Run(Optional first As Variant, ParamArray rest() As Variant)\nEnd Sub", diagPAR210},
+		{"ParamArray not final", "Sub Run(ParamArray rest() As Variant, last As Long)\nEnd Sub", diagPAR211},
+		{"ParamArray wrong element type", "Sub Run(ParamArray rest() As Long)\nEnd Sub", diagPAR212},
+		{"Optional typed parameter without default", "Sub Run(Optional value As Long)\nEnd Sub", diagPAR215},
+		{"default without Optional", "Sub Run(value As Long = 1)\nEnd Sub", diagPAR216},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tokens, lexDiags := lexer.New(tc.source).Scan()
+			if len(lexDiags) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiags) }
+			proc, diags := New(tokens).ParseProcedureDeclaration()
+			if proc == nil { t.Fatal("procedure is nil") }
+			found := false
+			for _, diagnostic := range diags {
+				if diagnostic.Code == tc.code {
+					found = true
+					if !diagnostic.Span.IsValid() { t.Fatalf("diagnostic has invalid source span: %+v", diagnostic) }
+				}
+			}
+			if !found { t.Fatalf("missing diagnostic %s; got %+v", tc.code, diags) }
+		})
+	}
+}
+
+func TestProcedureParameterListAcceptsValidOptionalAndParamArrayForms(t *testing.T) {
+	for _, src := range []string{
+		"Sub Run(Optional first As Variant, Optional second As Long = 2)\nEnd Sub",
+		"Sub Run(first As Long, ParamArray rest() As Variant)\nEnd Sub",
+		"Sub Run(Optional first As Variant)\nEnd Sub",
+	} {
+		tokens, lexDiags := lexer.New(src).Scan()
+		if len(lexDiags) != 0 { t.Fatalf("%q: lexer diagnostics: %+v", src, lexDiags) }
+		proc, diags := New(tokens).ParseProcedureDeclaration()
+		if proc == nil || len(diags) != 0 { t.Fatalf("%q: proc=%#v diagnostics=%+v", src, proc, diags) }
+	}
+}

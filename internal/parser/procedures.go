@@ -189,7 +189,50 @@ func (p *Parser) parseParameterList() []*ast.Parameter {
 		return params
 	}
 	p.advance()
+	p.validateParameterList(params)
 	return params
+}
+
+func (p *Parser) validateParameterList(params []*ast.Parameter) {
+	optionalSeen := false
+	for i, param := range params {
+		if param == nil {
+			continue
+		}
+		if param.ParamArray {
+			if optionalSeen {
+				p.parameterDiagnostic(param, diagPAR210, "ParamArray cannot be combined with Optional parameters")
+			}
+			if i != len(params)-1 {
+				p.parameterDiagnostic(param, diagPAR211, "ParamArray must be the final parameter")
+			}
+			if param.Type != nil && !param.Type.IsVariant && !strings.EqualFold(param.Type.Name, "Variant") {
+				p.parameterDiagnostic(param, diagPAR212, "ParamArray parameter must have Variant element type")
+			}
+			if param.Default != nil || len(param.Dimensions) != 0 {
+				p.parameterDiagnostic(param, diagPAR213, "ParamArray cannot have a default value or array suffix")
+			}
+			continue
+		}
+		if optionalSeen && !param.Optional {
+			p.parameterDiagnostic(param, diagPAR214, "required parameter cannot follow an Optional parameter")
+		}
+		if param.Optional {
+			optionalSeen = true
+			if param.Default == nil && param.Type != nil && !param.Type.IsVariant && !strings.EqualFold(param.Type.Name, "Variant") {
+				p.parameterDiagnostic(param, diagPAR215, "Optional parameter without a default value must be Variant")
+			}
+		}
+		if param.Default != nil && !param.Optional {
+			p.parameterDiagnostic(param, diagPAR216, "default value requires the Optional modifier")
+		}
+	}
+}
+
+func (p *Parser) parameterDiagnostic(param *ast.Parameter, code, message string) {
+	p.diagnostics = append(p.diagnostics, source.Diagnostic{
+		Code: code, Severity: source.SeverityError, Message: message, Span: param.GetSpan(),
+	})
 }
 
 func (p *Parser) parseTypeReference() *ast.TypeReference {
