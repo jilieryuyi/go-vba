@@ -2751,3 +2751,13 @@
 - Go 1.23 workflow run 46798100484 对最终提交已全部通过：gofmt、go test ./...、go vet ./...。
 - P4-24 两项集成回归验收完成。Named + ByRef + Optional 的这条标准过程调用链已通过 Go 测试；仍需 Windows Office VBA 差分测试确认实际兼容行为。
 - 当前登记进度：324/494（65.6%）。此数字是计划勾选任务完成率，不是 VBA 兼容率。
+
+
+## 2026-12-02 — P4-25 ParamArray 基本基数与 ByRef 多层转发回归（CI 通过）
+
+- 新增标准过程集成测试，验证 ParamArray 在 0 个实参时仍作为数组传入，1 个实参可从下标 0 读取，多个实参可按连续下标读取并参与运算。
+- 新增 A → B → C 三层标准过程 ByRef 转发测试，验证中间过程的 ByRef 参数继续引用同一调用方 storage cell，最终写回调用方变量。
+- 最终提交：cb39b5d3965de2935aa84d76e8f5f559e74fef57。
+- Go 1.23 workflow run 46798428379：gofmt、go test ./...、go vet ./... 全部通过。
+- 当前登记进度：326/496（65.7%）。该值为计划任务交付率，不是 VBA 兼容率。
+- 尚未覆盖：零元素 ParamArray 的 UBound/LBound 兼容细节、ParamArray 多层转发和类型转换边界、ByRef 链路异常退出后的错误状态恢复。
