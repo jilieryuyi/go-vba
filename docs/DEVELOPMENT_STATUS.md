@@ -3122,3 +3122,13 @@
 - 新增组合日期时间、`h:mm AM/PM`、`mm:ss` 和默认日期输出用例。
 - 相关提交：格式化源码 5e7dc49df91d2db19cfb657eb8a9947de30c7ff3、9c1031eb15b0a5a42d878e0ed7ac7aaf5d4973a0；月份/分钟判断 f2b415c7e94d4ae0f1ce51ddf9d5fc06aa26f0a9、1b015052a9271c599b1f2a78d5b614104a46173f、d075e809587d36690be4356ce62972674ee8919e；测试 646d6815dfc2caba2cb2026c8d6c1e5146aa496b、a42a0cc7a990f1c9d9a2ddb77ecab76579a39a66、1aea6a5ee1e05e167ec425ddbbf3e2fb1f81d8c8；默认 Date 处理 5d44773c3ebb9d9e46e5bda128ad11420d89c917、6409455ddf036897f8e37a0d60fc97d0445d481f。
 - 最新 Actions run 46853895841：job 仍为 runner_id=0、steps=[]，没有实际运行 gofmt 或测试。
+
+
+## 2026-12-02 — Date 格式化语义与 Variant 强制转换扩展
+
+- Format 日期小时 token 修正：不带 AM/PM 时 `h`/`hh` 使用 24 小时制；格式字符串包含 `AM/PM` 或 `A/P` 时使用 12 小时制。新增午夜、下午和组合日期时间回归用例。
+- Variant 转换新增 Date → String 的 invariant 输出 `YYYY-MM-DD HH:mm:ss`；Date → Single/Double、Currency、Decimal、整数转换统一先转 OLE Automation serial，再走已有精确数值/银行家舍入与溢出规则。
+- 新增 runtime 测试覆盖 Date → String、Double、Long、Currency。
+- 提交：Format 小时语义 b1ea3a2bc0c3a3e80f5530d3ba154ac17c1e4174；Format 测试 cf1015d6fc2f695518757ce22f2dd3ba4f5444f2；Date coercion c57bcd433665624ce7e85bc2d399e74d107f6446；coercion 测试 a506e985e3036eb609919e492890c1095d5b78cd；Variant 文档 2cdee71eb4c216ed2a35915034e99f4a9844413c。
+- 当前行为明确为 invariant runtime 子集；CStr(Date) 的区域化显示、Locale Provider 注入和与 Microsoft VBA 的差分验证仍待完成。
+- 最新 CI 尚待检查；不得将 runner_id=0、steps=[] 当作测试通过。
