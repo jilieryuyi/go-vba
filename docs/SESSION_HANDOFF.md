@@ -886,3 +886,28 @@
 - 当前仅支持直接引用项目的三段/四段显式路径；不宣称支持任意深度 Project Reference。
 - ConstantValue 仍为 int64/float64 为主的受限静态模型；Date、Currency、Decimal、LongLong、LongPtr 和完整 Variant coercion 尚未完成。
 - CI 通过也不等于 Windows Microsoft Office VBA 差分验证通过。
+
+
+## 2026-12-02 — P4-23 调用参数结构预检（最新交接）
+
+### 本轮实现
+- 在 `evaluateCallAt` 中，过程参数进入实参求值循环之前调用 `validateProcedureArgumentShape`。
+- 新 helper 只检查 AST 结构，不执行表达式；复用现有过程声明约束和参数索引，阻断未知/重复命名参数、命名参数后位置参数、非法 Missing、缺失必需参数等错误路径。
+- 新增测试确保即使第一个实参是会修改模块变量的函数调用，只要后续参数结构非法，该副作用也不会发生。
+- 保留原有实际绑定逻辑负责求值、ByRef 左值解析、类型转换和调用帧创建，避免将本轮范围扩展到 VBA 全部参数转换规则。
+
+### 提交
+- `be1b9b0ae4c58176bd0b1880fbdb28e778bbbd76` — 调用入口预检接线。
+- `dc8d3c877bbc51d6b6c1025f461edb427b76889e` — 新增结构预检 helper。
+- `20e45f99d1d8cd31ae3bb234a2a6ae5bfa40c9a2` — 首版回归测试（测试夹具未满足 ParamArray/Optional 组合约束，CI 失败）。
+- `8a4be66ca2c667ba3de0450ef95f8ec12f0aa3ef` — 修正测试夹具和测试命名。
+
+### 验证状态
+- Go 1.23 CI 最新 workflow 正在运行；前一轮测试失败原因已定位为测试自身声明了当前实现明确禁止的 Optional + ParamArray 组合，不是前置校验逻辑失败。
+- 最新提交是否通过 gofmt、`go test ./...`、`go vet ./...` 仍待 workflow 最终结果。
+- 不把尚未通过的任务计入已完成项；当前登记进度为 319/490（65.1%）。
+
+### 下一步
+1. 等待最新 CI 结束并读取失败日志（如有）。
+2. 如通过，补齐更多边界矩阵：显式 Missing 与 Empty/Null、ByRef 写回、ParamArray 0/1/N 和多层转发。
+3. 再推进跨 Project Optional 默认值的跨级依赖闭包和循环诊断。
