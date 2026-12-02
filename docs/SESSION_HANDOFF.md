@@ -1870,3 +1870,14 @@
 - 最近提交：实现 e7c5491aa6885ab3f2c8c29dae3a52eff7bd8256、6cec44446e449188860128c3e67dc4e89aeacb9e、e1fe3268d2b3fe92344823c4bb97d6cc92c582a8；测试 41639b7e382ed658cc8255dcd588c394b5244564、ac3915008c6487ab58fa8f426384d0427dd5c7f0、63b8d6a16f3d8af6928e46d48bf8a3aec0e53bde。
 - Actions 当前无法给出有效执行记录：Jobs 返回 steps=null，不能据此宣称 Go 测试通过；该批未计入验收完成数。
 - 下一步先在 Runner 可用后验证整仓，再扩展文件系统 provider 契约测试；P4 跨过程 Resume 的生产逻辑仍是下一项核心工作。
+
+
+## 2026-12-03 — MkDir / RmDir / ChDir 与 Dir 游标修复
+
+- 新增可选 FileSystemDirectoryMutator（MakeDir、RemoveDir、ChangeDir），实现 VBA MkDir、RmDir、ChDir；RmDir 先校验目标为目录，ChDir 先校验目标为目录，具体创建/非空删除/工作目录切换规则由 provider 执行。
+- 保持 FileSystem 只读基础接口不变，所有文件系统能力仍由注入式 provider 提供，不直接访问宿主 os.*。
+- 修复 Dir 新 pathname 搜索失败后旧 cursor 残留的问题：新搜索在参数验证前清除旧游标。
+- 测试覆盖目录创建/删除/切换、非空目录错误、文件路径拒绝、缺少可选能力、Dir 非法 pattern 后不再返回旧枚举结果。
+- 实现提交 dc19be88、2c00ca25；测试提交 fa037128、15db5ed4。
+- 尚未获得有效 Actions Runner steps；本批 gofmt / go test / go vet 未能确认，不计入验收完成数。
+- 后续：先取得有效 CI 验收，再继续完善 Dir 属性组合、目录遍历边界和跨过程 Resume 的生产逻辑。
