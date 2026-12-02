@@ -23,6 +23,14 @@ type FileSystemDirectory interface {
 	ReadDir(directory string) ([]VBAFileEntry, error)
 }
 
+// FileSystemDirPathResolver is an optional provider capability for splitting a
+// VBA Dir pathname into the provider's directory namespace and filename mask.
+// It lets virtual filesystems preserve drive, UNC, and non-OS path semantics.
+// Providers that do not implement it retain the portable slash-based fallback.
+type FileSystemDirPathResolver interface {
+	ResolveDirPath(pathname string) (directory, pattern string, err error)
+}
+
 const (
 	vbReadOnlyAttr  int32 = 1
 	vbHiddenAttr    int32 = 2
@@ -82,7 +90,15 @@ func (c *EvaluationContext) startDir(pattern string, attributes int32) (runtime.
 	if !ok {
 		return runtime.Variant{}, fmt.Errorf("Dir: filesystem provider does not support directory enumeration")
 	}
-	directory, mask := path.Split(strings.ReplaceAll(pattern, "\\", "/"))
+	var directory, mask string
+	if resolver, ok := fs.(FileSystemDirPathResolver); ok {
+		directory, mask, err = resolver.ResolveDirPath(pattern)
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("Dir %q: resolve path: %w", pattern, err)
+		}
+	} else {
+		directory, mask = path.Split(strings.ReplaceAll(pattern, "\\", "/"))
+	}
 	if directory == "" {
 		directory = "."
 	}
