@@ -357,3 +357,34 @@ func TestContainsUnquotedDateToken(t *testing.T) {
 		}
 	}
 }
+
+type testFormatCurrencyLocale struct { testFormatLocale; symbol string }
+func (l testFormatCurrencyLocale) CurrencySymbol() string { return l.symbol }
+
+func TestFormatUsesHostCurrencySymbol(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetFormatLocaleProvider(testFormatCurrencyLocale{
+		testFormatLocale: testFormatLocale{decimal: ",", grouping: "."},
+		symbol: "€",
+	}); err != nil { t.Fatal(err) }
+	tests := []struct { expression, want string }{
+		{`Format(1234.5, "$#,##0.00")`, "€1.234,50"},
+		{`Format(1234.5, ` + "`" + `"$"#,##0.00` + "`" + `)`, "$1.234,50"},
+		{`Format(1234.5, ` + "`" + `\$#,##0.00` + "`" + `)`, "$1.234,50"},
+	}
+	for _, tc := range tests {
+		got, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil { t.Errorf("%s: %v", tc.expression, err); continue }
+		text, err := got.Text()
+		if err != nil || text != tc.want { t.Errorf("%s = %q, err=%v; want %q", tc.expression, text, err, tc.want) }
+	}
+}
+
+func TestFormatCurrencyWithoutCurrencyExtensionKeepsDollar(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetFormatLocaleProvider(testFormatLocale{decimal: ",", grouping: "."}); err != nil { t.Fatal(err) }
+	got, err := ctx.Evaluate(parseExpressionForContext(`Format(12.5, "$0.00")`))
+	if err != nil { t.Fatal(err) }
+	text, _ := got.Text()
+	if text != "$12,50" { t.Fatalf("currency fallback = %q; want $12,50", text) }
+}
