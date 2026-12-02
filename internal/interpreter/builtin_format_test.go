@@ -158,3 +158,15 @@ func TestFormatConditionFallbackAndOperators(t *testing.T) {
 		t.Fatalf("fallback section = %q, conditional=%v", section, conditional)
 	}
 }
+
+func TestFormatColorBeforeCondition(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	got, err := ctx.Evaluate(parseExpressionForContext("Format(125, \"[Red][>=100]0.0;[Blue][<100]0.00\")"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := got.Text()
+	if err != nil || text != "125.0" {
+		t.Fatalf("conditional colored format = %q, err=%v", text, err)
+	}
+}
