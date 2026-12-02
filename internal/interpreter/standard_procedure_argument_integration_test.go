@@ -45,7 +45,11 @@ func TestStandardProcedureNamedByRefWithTrailingOptionalWritesBack(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err = counter.Int64()
+			convertedCounter, err := runtime.Convert(counter, runtime.LongKind)
+			if err != nil {
+				t.Fatalf("convert ByRef caller storage: %v", err)
+			}
+			got, err = convertedCounter.Int64()
 			if err != nil || got != tc.want {
 				t.Fatalf("ByRef caller storage = %v (%v), want %d", counter, err, tc.want)
 			}
@@ -92,7 +96,11 @@ func TestStandardProcedureByRefAndOptionalVariantMissingEmptyNull(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := counter.Int64()
+			convertedCounter, err := runtime.Convert(counter, runtime.LongKind)
+			if err != nil {
+				t.Fatalf("convert ByRef caller storage: %v", err)
+			}
+			got, err := convertedCounter.Int64()
 			if err != nil || got != tc.want {
 				t.Fatalf("ByRef caller storage = %v (%v), want %d", counter, err, tc.want)
 			}
