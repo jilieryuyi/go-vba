@@ -2971,3 +2971,12 @@
 - CI Runs `46843780216`、`46843813688`、`46843898898` 均快速失败，GitHub job API 未返回 steps/logs（`logs_url` 为 null），目前无法判断是代码检查失败还是 runner 启动问题。已对 Run `46843907401` 发起 failed-job 重跑（attempt 2），最终 gofmt/test/vet 结果待确认；本节不得标记为验收通过。
 
 - **补充 CI 诊断：** Run `46843907401` 的 attempt 2 对应 job `143331468519` 已确认 `runner_id=0`、`runner_name` 为空、`steps=[]`，运行仅 3 秒即失败；这是 job 未被 runner 接管，不能据此判断代码测试失败。代码验收保持 pending，需在 GitHub runner 恢复后重跑。
+
+
+### P4 — 跨项目 Err 元数据隔离与 Clear 完整性（2026-12-02）
+
+- 扩展 `TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates`：目标项目通过 `Err.Raise` 设置 Number/Description/Source/HelpFile/HelpContext；调用项目在 `On Error Resume Next` 下逐项读取并验证元数据；调用项目执行 `Err.Clear` 后仅清除自身 Err 状态，目标项目仍保留原始错误元数据。
+- 修正 `Err.Clear` 将 `lastDllError` 一并归零，确保 Err 状态对象全部字段复位；新增 `TestErrClearResetsLastDllErrorAndAllMetadata` 直接验证所有字段归零。
+- 相关提交：跨项目元数据回归 `43c8db0a4f20eb325b2f69c8be4a4da1925e6819`；Clear 实现 `0dddf0da1a223c6ee571bed6218e6ffb57d313d9`；Clear 全字段测试 `38d93673257d517483260230a3148b373613237e`。
+- **CI 状态：** Runs `46844486626`、`46844518204` 的 job 分别为 `143333149873`、`143333260592`，均显示 `runner_id=0`、空 `runner_name`、`steps=[]`，未被 runner 接管。最新测试提交 Run `46844539619` 当时 queued。当前不能报告 gofmt/go test/vet 已通过；需等 runner 服务恢复后重新验收。
+- **语义范围：** `Err.Clear` 只清理当前 EvaluationContext 的 Err 状态；不会清理被调用项目的独立 Err 状态。此处验证的是跨项目状态隔离，不宣称覆盖所有 Office VBA 错误处理细节。
