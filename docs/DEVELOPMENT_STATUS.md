@@ -2896,3 +2896,11 @@
 - 目标过程分别修改 `items(-1)` 与 `items(2)`，更新目标模块副作用后触发 `Err.Raise 5`；验证异常传播后两个数组元素修改仍保留，目标模块副作用也保留。
 - 同时验证 caller/target 的调用深度、调用栈、执行深度、当前模块、根变量环境及项目 coordinator 深度恢复。
 - 实现提交 `5ac96534e5fbb1975e2476ad6f5430057e6e8f2f`；GitHub Actions Run `46837976226` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。
+
+## 2026-12-02 — 跨项目 Err 状态传播与嵌套 UDT 异常写回
+
+- 新增 `TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates`：目标项目使用 `Err.Raise` 设置错误号、来源和描述；调用项目通过 `On Error Resume Next` 捕获后读取 `Err.Number` 与 `Err.Description`。验证两个 EvaluationContext 各自保留对应错误状态。
+- 该测试首次运行时使用了当前 parser 不支持的 `Err.Raise 5, , "..."` 省略参数写法，CI 明确失败；改为显式 Source 参数后，Run `46838945980` 的 gofmt、`go test ./...`、`go vet ./...` 全通过。
+- 新增 `TestSourceLevelCrossProjectByRefNestedUDTWritesSurviveRuntimeError`：通过项目引用传递嵌套 UDT 字段 ByRef，目标过程修改 UDT 标量字段和内部数组后触发运行时错误。
+- 验证异常传播后标量/数组写入均保留、UDT 的项目级类型 identity 不变、目标模块副作用保留，且双方调用帧、执行深度、当前模块和根变量环境恢复。
+- 嵌套 UDT 测试提交 `fcb06f6bb2da3aa90152b220273fa631d62f7d80`；CI Run `46839077497` 的 gofmt、`go test ./...`、`go vet ./...` 全通过。
