@@ -2804,3 +2804,14 @@
 - 验证状态：尚未取得本轮 Go 1.23 CI 的 gofmt、go test ./...、go vet ./... 结果；本项不计入已验收进度。Go 代码尚未在本地工作树执行测试。
 - 兼容性边界：当前测试只覆盖单向 Consumer → Middle → Base 传递链；跨 Project Const/Enum 循环、多个引用 alias 歧义及 Office VBA 实机差分仍未完成。
 - 计划进度：仍登记为 334/500（66.8%），本轮验收未完成前不增加已完成项。
+
+
+## 2026-12-02 — P4-29 跨 Project 常量传递依赖闭包验收通过
+
+- 修正多级引用项目常量求值：解析进入来源项目后，沿来源项目自己的 Project Reference alias 继续解析。
+- 引入引用图共享的嵌套 Resolver 缓存及 ExportView 缓存，确保同一项目的导出 Symbol 在不同引用路径下保持稳定身份；解决跨项目 Const 循环检测因重复构建导出快照而失效的问题。
+- 增加 Consumer → Middle → Base 常量/Enum 集成测试，以及 ProjectA → ProjectB → ProjectA 常量循环负向测试。
+- 修复递归常量求值器遗漏 LiteralExpression 分支导致字面量、常量表达式和现有默认值测试全部失败的问题。
+- Go 1.23 CI run `46804771185` 通过：gofmt、`go test ./...`、`go vet ./...`。此前的失败运行均已根据日志修复，不作为验收结果。
+- 相关提交：`ccfbdb9`、`5ec98a4`、`70eca76`、`0a16b72`、`7817aba`、`e976a9c`、`1b1123c`。
+- 进度更新：`339/505`（67.1%）；只统计已通过 CI 的计划勾选项，不代表 VBA/Office 兼容率。
