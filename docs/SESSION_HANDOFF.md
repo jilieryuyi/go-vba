@@ -1597,3 +1597,13 @@
 - 尚未执行 gofmt、go test ./...、go vet ./...；最新代码提交的 workflow runs 和 combined status 均为空，不能视为 CI 通过。
 - 当前进度保持 342/522（65.5%），本轮实现未验收，不增加完成数。
 - 需重点检查整数后缀小数错误、超范围值、LongLong 32-bit host 行为、$ 后缀语义，以及 &H/&O 与类型后缀组合；随后执行 Windows Office VBA 差分。
+
+
+### 2026-12-02 — Str 有效数字与科学计数法边界
+
+- `Str` 的数值输出改为按 Double 的 15 位有效数字规则格式化；整数部分不超过 15 位时使用普通记数法，超过 15 位时使用大写 `E` 科学计数法。
+- 小数绝对值较小时仍使用普通记数法，不再直接沿用 Go `FormatFloat('f', -1)` 的无限位小数输出；正数仍保留 Str 规定的前导空格，负零归一为正零。
+- 新增 15 位整数边界、16 位整数科学计数法和小数小量精度回归用例。
+- 依据 MS-VBAL 5.5.1.2.4 的 numeric-to-String 规则（Double 最多 15 位有效数字，整数部分超过上限时科学计数法）以及 Str 的正数前导空格规则。
+- 提交：实现 `a4f900578d472bb4f24c51bbbeddfb3b6bffdfb3`；测试 `64d667d6ebb89db52bbcd2fd895c5838488aeff4`。
+- 尚未运行 `gofmt`、`go test ./...`、`go test -race ./...` 或 `go vet ./...`，也未取得有效 CI Runner 结果；本批不计入已验收任务数。需继续用 Windows Office VBA 对边界值进行差分验证。
