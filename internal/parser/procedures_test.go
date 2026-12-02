@@ -112,9 +112,13 @@ func TestProcedureParameterListDiagnostics(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			tokens, lexDiags := lexer.New(tc.source).Scan()
-			if len(lexDiags) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiags) }
+			if len(lexDiags) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiags)
+			}
 			proc, diags := New(tokens).ParseProcedureDeclaration()
-			if proc == nil { t.Fatal("procedure is nil") }
+			if proc == nil {
+				t.Fatal("procedure is nil")
+			}
 			found := false
 			for _, diagnostic := range diags {
 				if diagnostic.Code == tc.code {
@@ -134,8 +138,12 @@ func TestProcedureParameterListAcceptsValidOptionalAndParamArrayForms(t *testing
 		"Sub Run(Optional first As Variant)\nEnd Sub",
 	} {
 		tokens, lexDiags := lexer.New(src).Scan()
-		if len(lexDiags) != 0 { t.Fatalf("%q: lexer diagnostics: %+v", src, lexDiags) }
+		if len(lexDiags) != 0 {
+			t.Fatalf("%q: lexer diagnostics: %+v", src, lexDiags)
+		}
 		proc, diags := New(tokens).ParseProcedureDeclaration()
-		if proc == nil || len(diags) != 0 { t.Fatalf("%q: proc=%#v diagnostics=%+v", src, proc, diags) }
+		if proc == nil || len(diags) != 0 {
+			t.Fatalf("%q: proc=%#v diagnostics=%+v", src, proc, diags)
+		}
 	}
 }
