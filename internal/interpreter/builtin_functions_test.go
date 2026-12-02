@@ -404,6 +404,17 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 		if ok && (prefix.end != test.end || prefix.base != test.base) {
 			t.Errorf("scanVBANumericPrefix(%q) = {end:%d base:%d}, want {end:%d base:%d}", test.input, prefix.end, prefix.base, test.end, test.base)
 		}
+		if ok {
+			got, err := parseVBANumericPrefixAt(test.input, prefix)
+			if err != nil {
+				t.Errorf("parseVBANumericPrefixAt(%q): %v", test.input, err)
+			} else {
+				want, wantErr := parseVBANumericPrefix(test.input)
+				if wantErr != nil || got != want {
+					t.Errorf("parseVBANumericPrefixAt(%q) = %v, %v; wrapper = %v, %v", test.input, got, err, want, wantErr)
+				}
+			}
+		}
 		if got := vbaNumericPrefixEnd(test.input); (ok && got != prefix.end) || (!ok && got != -1) {
 			t.Errorf("vbaNumericPrefixEnd(%q) = %d, want shared scanner boundary", test.input, got)
 		}
