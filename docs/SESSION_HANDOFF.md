@@ -1656,3 +1656,12 @@
 - 测试覆盖 Single 7/8 位整数边界、浮点舍入、小量格式；实现提交 ee1f5288dcecfc5f9048dac817676c4ca2448fdd，测试提交 c552be9d744e2bc9f694cd075c7b204cd99eb404。
 - 尚未执行 gofmt、go test ./...、go vet ./...；无有效 CI Runner 结果。开发进度保持 342/522（65.5%），未验收工作不计入完成数。
 - 下一步：核查 Str 的 NaN/Infinity 错误行为、Currency/Decimal 输入精度，以及 Val 在 32 位 host 的 LongLong 后缀和错误编号。
+
+
+## 2026-12-02 — Val 单次前缀扫描
+
+- 消除 `builtinVal` 的重复词法扫描：同一次 `scanVBANumericPrefix` 的结果同时用于数值转换和后缀定位；转换 helper `parseVBANumericPrefixAt` 接收已验证的边界。
+- 保留 `parseVBANumericPrefix` 包装入口，避免改变其他调用方语义；新增预扫描路径与包装路径的一致性测试。
+- 实现提交 696267fc9c28e8a19a1c6dfd4e847e69b2e068b1；测试提交 d3ac3dd736090ce0b0587c45608ca9e60202a6ef。
+- 未执行 gofmt、go test ./...、go vet ./...；GitHub 无有效 CI Runner 结果。进度保持 342/522（65.5%），未验收不计入完成数。
+- 下一步：集中检查 Str 对 Currency/Decimal 的转换路径，并审查 Val 正负号与进制前缀组合的 Office 实际兼容行为。
