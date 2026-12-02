@@ -99,28 +99,42 @@ func isConstantDefaultExpression(expression ast.Expression, scope *Scope, visiti
 }
 
 func isConstantDefaultSymbolWithReferences(symbol *Symbol, scope *Scope, visiting map[*Symbol]bool, references *ProjectReferenceResolver) bool {
-	if symbol == nil { return false }
-	if symbol.DeclarationScope != nil { scope = symbol.DeclarationScope }
+	if symbol == nil {
+		return false
+	}
+	if symbol.DeclarationScope != nil {
+		scope = symbol.DeclarationScope
+	}
 	switch symbol.Kind {
 	case ConstantSymbol:
 		declaration, ok := symbol.Node.(*ast.ConstantDeclaration)
-		if !ok || declaration == nil || declaration.Value == nil || visiting[symbol] { return false }
+		if !ok || declaration == nil || declaration.Value == nil || visiting[symbol] {
+			return false
+		}
 		visiting[symbol] = true
 		valid := isConstantDefaultExpressionWithReferences(declaration.Value, scope, visiting, references)
 		delete(visiting, symbol)
 		return valid
 	case EnumMemberSymbol:
 		member, ok := symbol.Node.(*ast.EnumMember)
-		if !ok || member == nil { return false }
-		if member.Value == nil { return true }
-		if visiting[symbol] { return false }
+		if !ok || member == nil {
+			return false
+		}
+		if member.Value == nil {
+			return true
+		}
+		if visiting[symbol] {
+			return false
+		}
 		visiting[symbol] = true
 		valid := isConstantDefaultExpressionWithReferences(member.Value, scope, visiting, references)
 		delete(visiting, symbol)
 		return valid
 	case BuiltinSymbol:
 		for _, name := range vbaBuiltinConstants {
-			if normalizeName(name) == normalizeName(symbol.Name) { return true }
+			if normalizeName(name) == normalizeName(symbol.Name) {
+				return true
+			}
 		}
 	}
 	return false
