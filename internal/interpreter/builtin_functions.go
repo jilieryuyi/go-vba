@@ -89,7 +89,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"Len":         builtinLen,
 		"Hex":         builtinHex,
 		"Oct":         builtinOct,
-		"Str":         builtinStr,
+		"Str":         func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinStr(args) },
 		"Val":         builtinVal,
 		"Format": func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinFormat(args) },
 		"Left":        builtinLeft,
@@ -958,7 +958,7 @@ func builtinRadixString(name string, arguments []runtime.Variant, base int) (run
 
 // Str returns a locale-invariant numeric representation. VBA prefixes
 // non-negative values with one space so concatenated output remains signed.
-func builtinStr(arguments []runtime.Variant) (runtime.Variant, error) {
+func (c *EvaluationContext) builtinStr(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err := requireBuiltinArity("Str", arguments, 1, 1); err != nil {
 		return runtime.Variant{}, err
 	}
@@ -973,7 +973,14 @@ func builtinStr(arguments []runtime.Variant) (runtime.Variant, error) {
 		}
 		return runtime.String("Error " + strconv.FormatInt(int64(code), 10)), nil
 	case runtime.DateKind:
-		return runtime.Convert(source, runtime.StringKind)
+		date, err := source.Time()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		if locale, ok := c.formatLocale.(DateStringLocaleProvider); ok {
+			return runtime.String(locale.FormatDateString(date)), nil
+		}
+		return runtime.String((InvariantFormatLocale{}).FormatDateString(date)), nil
 	}
 	number, err := runtime.Convert(source, runtime.DoubleKind)
 	if err != nil {
