@@ -91,7 +91,10 @@ func evaluateConstantExpression(expression ast.Expression, scope *Scope, visitin
 		}
 		for _, candidate := range declaration.Members {
 			if candidate != nil && normalizeName(candidate.Name) == normalizeName(node.Name) {
-				member := &Symbol{Name: candidate.Name, Kind: EnumMemberSymbol, Node: candidate, ContainerName: declaration.Name}
+				member := findEnumMemberSymbol(scope, declaration.Name, candidate)
+				if member == nil {
+					member = &Symbol{Name: candidate.Name, Kind: EnumMemberSymbol, Node: candidate, ContainerName: declaration.Name}
+				}
 				return evaluateConstantSymbol(member, scope, visiting)
 			}
 		}
@@ -419,4 +422,21 @@ func compareConstant(a, b ConstantValue) (int, bool) {
 		return 1, true
 	}
 	return 0, true
+}
+
+
+// findEnumMemberSymbol returns the indexed symbol for an enum AST member.
+// Reusing the stable symbol pointer is important for detecting cycles that
+// travel through qualified Enum.Member references.
+func findEnumMemberSymbol(scope *Scope, enumName string, member *ast.EnumMember) *Symbol {
+	for current := scope; current != nil; current = current.Parent {
+		for _, symbol := range current.LocalSymbols() {
+			if symbol != nil && symbol.Kind == EnumMemberSymbol &&
+				symbol.Node == member &&
+				normalizeName(symbol.ContainerName) == normalizeName(enumName) {
+				return symbol
+			}
+		}
+	}
+	return nil
 }
