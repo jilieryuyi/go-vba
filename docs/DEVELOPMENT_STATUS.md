@@ -3433,3 +3433,15 @@
 - 规范依据：MS-VBAL 6.1.2.3.1.15；最近错误编号可能不同于当前 Err.Number，负数允许，超过 65535 引发错误 6。
 - 验证：尚未取得有效 GitHub Actions Runner；未确认 gofmt、`go test ./...`、`go vet ./...`，不计入完成数。
 - 后续：HRESULT 标准错误号映射、Error$ 返回类型与词法支持、过程级 Err 生命周期差分测试。
+
+
+### P6 — FileCopy / Kill 注入式文件变更能力（2026-12-03）
+
+- [x] 新增可选 FileSystemMutator 能力接口，保持原 FileSystem 只读接口兼容。
+- [x] 实现 FileCopy(source, destination)：参数数量/类型校验、空路径拒绝、源路径存在性检查、能力检查及 provider 错误传播。
+- [x] 实现 Kill(pathname)：参数校验、能力检查、路径存在性检查、目录拒绝及 provider 删除错误传播。
+- [x] 测试覆盖复制结果、删除结果、缺失源、目录删除拒绝、目标已存在和只读 provider 拒绝变更。
+- 实现提交：e7c5491aa6885ab3f2c8c29dae3a52eff7bd8256；测试提交：41639b7e382ed658cc8255dcd588c394b5244564。
+- 验收状态：实现提交的 Actions Run 46977518368 显示 failure，但 Job 未提供 steps；测试提交 Run 46977543312 已排队，尚无结果。不得将此项计入已验收完成数。
+- 当前边界：Kill 目前处理单一路径，不支持通配符批量删除；该能力应通过显式目录枚举/删除扩展实现，不能静默按单路径处理。
+- 下一步：获取有效 CI 执行结果；补齐 Kill 通配符语义和 provider 一致性；随后继续 FileSystem 路径/属性兼容测试。
