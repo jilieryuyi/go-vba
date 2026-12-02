@@ -56,6 +56,9 @@ func (c *EvaluationContext) ReferenceModuleVariable(moduleName, variableName str
 // ByVal parameters consume Value. Missing may be used only for an Optional
 // Variant parameter. ParamArray is supplied as one Array value.
 type ProjectProcedureArgument struct {
+	// Name selects a parameter by name. Leave empty for positional binding.
+	// Positional arguments must precede named arguments.
+	Name      string
 	Value     runtime.Variant
 	Reference *VariableReference
 	Missing   bool
@@ -84,20 +87,88 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	if access != ast.PublicAccess && access != ast.GlobalAccess {
 		return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleName, procedureName)
 	}
-	if len(supplied) != len(procedure.Parameters) {
-		return runtime.Variant{}, fmt.Errorf("%w: %w: %s expects %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(procedure.Parameters), len(supplied))
+	parameters := procedure.Parameters
+	if len(supplied) > len(parameters) {
+		return runtime.Variant{}, fmt.Errorf("%w: %w: %s accepts at most %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(parameters), len(supplied))
 	}
 
-	arguments := make([]procedureArgument, len(procedure.Parameters))
-	for i, parameter := range procedure.Parameters {
-		if parameter == nil {
-			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
-		}
-		input := supplied[i]
-		if input.Missing {
-			if !parameter.Optional || !isVariantParameter(parameter) || input.Reference != nil {
-				return runtime.Variant{}, fmt.Errorf("%w: %w: parameter %s cannot be omitted", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
+	// Resolve the complete argument shape before reading caller references or
+	// evaluating Optional defaults. This keeps invalid host calls side-effect free.
+	assigned := make([]bool, len(parameters))
+	inputs := make([]ProjectProcedureArgument, len(parameters))
+	nextPosition := 0
+	seenNamed := false
+	for i, input := range supplied {
+		position := -1
+		if strings.TrimSpace(input.Name) != "" {
+			seenNamed = true
+			for j, parameter := range parameters {
+				if parameter != nil && strings.EqualFold(parameter.Name, strings.TrimSpace(input.Name)) {
+					position = j
+					break
+				}
 			}
+			if position < 0 {
+				return runtime.Variant{}, fmt.Errorf("%w: %w: %s has no parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, procedure.Name, input.Name)
+			}
+			if parameters[position].ParamArray {
+				return runtime.Variant{}, fmt.Errorf("%w: ParamArray %s cannot be supplied by name", ErrUnsupportedArgument, parameters[position].Name)
+			}
+		} else {
+			if seenNamed {
+				return runtime.Variant{}, fmt.Errorf("%w: %w: positional argument follows named argument", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
+			}
+			for nextPosition < len(parameters) && assigned[nextPosition] {
+				nextPosition++
+			}
+			position = nextPosition
+			nextPosition++
+			if position >= len(parameters) {
+				return runtime.Variant{}, fmt.Errorf("%w: %w: too many arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
+			}
+		}
+		if assigned[position] {
+			return runtime.Variant{}, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameters[position].Name)
+		}
+		if parameters[position] == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, position+1)
+		}
+		if input.Missing && (!parameters[position].Optional || !isVariantParameter(parameters[position]) || input.Reference != nil) {
+			return runtime.Variant{}, fmt.Errorf("%w: %w: parameter %s cannot be omitted", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameters[position].Name)
+		}
+		assigned[position] = true
+		inputs[position] = input
+	}
+
+	arguments := make([]procedureArgument, len(parameters))
+	previousModule := c.currentModule
+	c.currentModule = moduleState
+	defer func() { c.currentModule = previousModule }()
+	for i, parameter := range parameters {
+		if parameter == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
+		}
+		if !assigned[i] {
+			if !parameter.Optional {
+				return runtime.Variant{}, fmt.Errorf("%w: %w: omitted required parameter %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
+			}
+			if parameter.Default == nil {
+				if !isVariantParameter(parameter) {
+					return runtime.Variant{}, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
+				}
+				arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
+				continue
+			}
+			value, evalErr := c.Evaluate(parameter.Default)
+			if evalErr != nil {
+				return runtime.Variant{}, fmt.Errorf("default for %s: %w", parameter.Name, evalErr)
+			}
+			arguments[i] = procedureArgument{value: value, forcedByVal: parameter.Passing == ast.ByRef}
+			continue
+		}
+
+		input := inputs[i]
+		if input.Missing {
 			arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
 			continue
 		}
@@ -108,9 +179,9 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 			if input.Reference.cell.constant {
 				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s is constant", ErrUnsupportedArgument, parameter.Name)
 			}
-			value, err := input.Reference.cell.currentValue()
-			if err != nil {
-				return runtime.Variant{}, err
+			value, evalErr := input.Reference.cell.currentValue()
+			if evalErr != nil {
+				return runtime.Variant{}, evalErr
 			}
 			arguments[i] = procedureArgument{value: value, cell: input.Reference.cell}
 			continue
@@ -119,9 +190,9 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 			if input.Reference.cell == nil {
 				return runtime.Variant{}, fmt.Errorf("%w: invalid variable reference for %s", ErrUnsupportedArgument, parameter.Name)
 			}
-			value, err := input.Reference.cell.currentValue()
-			if err != nil {
-				return runtime.Variant{}, err
+			value, evalErr := input.Reference.cell.currentValue()
+			if evalErr != nil {
+				return runtime.Variant{}, evalErr
 			}
 			arguments[i] = procedureArgument{value: value}
 		} else {
