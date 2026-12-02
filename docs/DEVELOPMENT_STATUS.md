@@ -2643,3 +2643,14 @@
 - Optional ByRef 默认值绑定最终回归提交 `9f26f0e186a800fb36146f3a4626c32a51eeef59` 的 Go 1.23 CI Run **46785038683** 也全部通过。此前失败由测试调用形式、测试期望和 gofmt 引起，均已修正。
 - 计划统计：**298/456（65.4%）**。仅表示显式任务交付率，不代表 Microsoft Office VBA 兼容率。
 - 未覆盖：默认表达式完整常量折叠、结果类型推导/溢出和目标形参类型转换矩阵；后续继续实现。Windows Office VBA 差分验证仍未执行。
+
+
+## 2026-12-02 — Optional 默认值 Const 依赖闭包（CI 验收中）
+
+- `DiagnoseOptionalParameterDefaults` 不再只检查最外层符号类别；会递归展开 `ConstantDeclaration.Value`，确认依赖链最终由字面量、枚举常量或 VBA 内置常量构成。
+- 增加循环依赖检测；Const 初始化表达式引用变量、未知标识符、运行时表达式、缺失初始化值或形成循环时拒绝作为 Optional 默认值。
+- Enum.Member 校验继续核对成员归属，并递归检查显式枚举值；无显式值的枚举成员按隐式 ordinal 常量处理。
+- 新增直接语义矩阵：合法 Const、Const 间接引用变量、A→B→A 循环、内置常量和 Enum.Member。
+- 实现提交：`e219a371eaf9ba69ef4bfac2e6b4a780e5cc7266`；测试提交：`1dc632a2ae7aacd6efc85cf4279ae292de66796a`。
+- 当前 CI Runs `46787629971` / `46787635478` 正在执行；全部通过前不将计划子项标记完成。
+- 边界：这仍是常量依赖图合法性检查，不是常量求值器；尚未计算表达式结果、推导最终 Variant 子类型、检查默认值到形参类型的转换和溢出。Windows Office VBA 差分验证仍未执行。
