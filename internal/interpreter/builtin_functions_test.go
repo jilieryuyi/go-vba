@@ -348,6 +348,12 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 		{`Val("&O177777")`, -1},
 		{`Val("&O10tail")`, 8},
 		{`Val("1.25E2rest")`, 125},
+		{`Val("50%")`, 50},
+		{`Val("12&")`, 12},
+		{`Val("12^")`, 12},
+		{`Val("12!")`, 12},
+		{`Val("12#")`, 12},
+		{`Val("12@")`, 12},
 		{`Val("not numeric")`, 0},
 		{`Val("1,234.5")`, 1},
 	}
@@ -358,6 +364,11 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 		if err != nil { t.Errorf("%s conversion: %v", test.expression, err); continue }
 		number, _ := got.Float64()
 		if math.Abs(number-test.want) > 1e-9 { t.Errorf("%s = %v, want %v", test.expression, number, test.want) }
+	}
+	for _, expression := range []string{`Val("50.5%")`, `Val("12.5&")`, `Val("12.5^")`} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s: expected type mismatch", expression)
+		}
 	}
 	for _, name := range []string{"Hex", "Oct"} {
 		value, err := ctx.Evaluate(parseExpressionForContext(name + "(Empty)"))
