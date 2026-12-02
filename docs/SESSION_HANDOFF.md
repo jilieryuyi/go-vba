@@ -1730,3 +1730,13 @@
 - 提交：2d0348e1c2597f44ea72b0f4dbf0c39960f85797、be31319ff0a2ad7338e26d7057a5bcf61849fe03、56739b9f6e7b35962346daf647350f793983a27c、2bf04ef52da0ef94195dbd5d485091841cdf2bad。
 - 未执行 gofmt / go test ./... / go vet ./...；无有效 CI Runner 结果。进度保持 342/522（65.5%）。
 - 后续重点：验证 Val 的符号与 radix 前缀组合、32-bit host 的 ^ 后缀行为；对错误映射目录补充基于 MS-VBAL 的覆盖，而不是仅凭错误字符串猜测编号。
+
+## 2026-12-02 — P4-05 运行时错误映射描述修正
+
+- 审查现有 MapExecutionError 时发现一个实际缺陷：解释器哨兵错误（例如过程调用深度超限、未知过程）先经 runtime.MapError 映射为通用应用错误，随后虽覆盖了 VBA 错误编号，却没有同步覆盖 Description，导致可能出现 Err.Number=28 但 Description 仍是 Go 内部错误文本的矛盾状态。
+- 修复策略：当解释器错误被识别为已登记的 VBA 错误，且 HostError 未提供自定义 Description 时，统一采用 ErrorDefinition 的规范描述；HostError 显式提供的 Description 仍优先保留。Source、HelpFile、HelpContext 和原始 Cause 继续由 runtime mapper 负责保留。
+- 新增回归：HostError 未指定 Number、由其 Cause 推导为 ErrUnknownProcedure 时，检查编号 35、规范描述、宿主来源/帮助信息和错误链同时保留。
+- 实现提交：11870bad0d02615e09084e022bcdc083cb10e2a9；测试提交：bdb123a426f6ab71b34480d1d350ae9da181e35a。
+- CI：Run 46887141489 已结束为 failure，但 Job 的 runner_id=0、无执行 steps，日志下载也返回 BlobNotFound；因此没有可用证据表明失败发生在 gofmt / go test / go vet 阶段。不得把它当作代码测试通过，也不能据此断言代码测试失败。需要在有效 Runner 上重跑。
+- 本轮不增加完成数，累计登记进度保持 342/522（65.5%）。
+- 下一步：先取得有效 CI 执行结果；随后继续 Val 的 radix/sign Office 差分，不对未有规范证据的符号组合擅自定行为；再扩展 P4-05 的错误编号覆盖矩阵。
