@@ -333,7 +333,7 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 		{`Str(0)`, " 0"},
 		{`Str(123456789012345)`, " 123456789012345"},
 		{`Str(1234567890123456)`, " 1.23456789012346E+15"},
-		{`Str(0.0000123456789012345)`, " 0.0000123456789012"},
+		{`Str(0.0000123456789012345)`, " 0.0000123456789012345"},
 	}
 	for _, test := range textCases {
 		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
