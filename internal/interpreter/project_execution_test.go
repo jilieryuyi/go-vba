@@ -2120,4 +2120,3 @@ func TestInvokeReferencedPublicProcedureRestoresFramesAfterRuntimeError(t *testi
 		t.Fatal("procedure environment was not restored after failed cross-project call")
 	}
 }
-
