@@ -994,6 +994,14 @@ func builtinVal(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err != nil {
 		return runtime.Variant{}, err
 	}
+	input = strings.Map(func(r rune) rune {
+		switch r {
+		case ' ', '\t', '\r', '\n':
+			return -1
+		default:
+			return r
+		}
+	}, input)
 	value, err := parseVBANumericPrefix(input)
 	if err != nil {
 		return runtime.Variant{}, fmt.Errorf("Val: %w", err)
