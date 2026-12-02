@@ -1263,3 +1263,12 @@
 - 提交：实现 `daa0b0824f03aad7449ea629020e6835bedd60ac`；HelpContext 保留 int64 后再校验 `0415972c49428c2053e68ca11638f0ce235918de`；测试 `69db820631ee4aff13ccab63ff52d513938dfea8`；格式修复 `4f1a347830fee28e54e31324f23bf58f2a62a8eb`；再次去除 gofmt 检出的多余空行 `1684e069a0a40e2890dbee915bbfd8e7732e6a98`。
 - CI：实现 Run `46842490552` 成功；HelpContext 修正 Run `46842508532` 成功；测试 Run `46842548837` 因新增测试文件多余空行失败，日志已确认只在 Check formatting 阶段失败，go test/vet 被跳过；修复提交 Run `46842591012` 触发时仍在运行。后续必须检查最终 Run 的完整结果。
 - 下一步：先验收 `1684e069...` 及文档提交对应 CI；若 go test 暴露问题立即修复。之后扩展 Err 元数据的 HostError 边界校验和跨项目 Err.Source 多次捕获/重抛测试，再推进错误编号映射目录；不得宣称已完成 Office VBA 实机兼容。
+
+
+### Err 元数据边界补充（2026-12-02）
+
+- 扩展 `recordRuntimeError`：HostError/RuntimeError 元数据进入 `Err` 对象时统一校验 VBA Long 范围；Number 超范围映射为 Overflow（6），HelpContext 超范围归零，不再发生 int32 回绕，同时保留 Source/HelpFile。
+- 新增 HostError 超范围回归 `TestErrStateDoesNotWrapOutOfRangeHostMetadata`。测试值必须使用 `runtime.LongLong`，不能将超范围常量直接传给 `runtime.Long(int32)`。
+- `6fbefbf260525c7d468eb6878f8d71e14bbcde7d` 对应 Run `46842818941` 已通过 gofmt、`go test ./...`、`go vet ./...`。
+- HostError 实现提交 `952d8d559b66e88cb9a1939c0518dc5e0eef5ca3` 的首次 CI 因 import 删除尚未提交而失败；后续 `f8127040ae1a7992e64d5175a69ee5d9c5c132d7` 已通过格式检查。测试及格式修复提交 `fb81e28b6acd86b81dcef091ee5a88d9950d1429` 对应 Run `46843039842` 当时已进入 go test 阶段，最终结果待查；本次文档提交也会触发新的 CI。
+- 下一步必须先验收 `fb81e28...` 与最新文档提交的 workflow；若 HostError 元数据测试失败，按实际测试输出修复。之后推进跨项目 `Err.Source` 在多次捕获/重抛时的归属与错误映射目录，不扩大 Office 兼容性声明。
