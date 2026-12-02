@@ -222,7 +222,7 @@ func builtinDateValue(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err := requireBuiltinArity("DateValue", arguments, 1, 1); err != nil {
 		return runtime.Variant{}, err
 	}
-	date, err := builtinDateArgument("DateValue", arguments[0])
+	date, err := builtinDateOrTimeArgument("DateValue", arguments[0], nil, true)
 	if err != nil {
 		return runtime.Variant{}, err
 	}
@@ -233,10 +233,22 @@ func builtinTimeValue(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err := requireBuiltinArity("TimeValue", arguments, 1, 1); err != nil {
 		return runtime.Variant{}, err
 	}
-	date, err := builtinDateArgument("TimeValue", arguments[0])
+	date, err := builtinDateOrTimeArgument("TimeValue", arguments[0], nil, false)
 	if err != nil {
 		return runtime.Variant{}, err
 	}
 	return runtime.Date(time.Date(vbaDateBase.Year(), vbaDateBase.Month(), vbaDateBase.Day(),
 		date.Hour(), date.Minute(), date.Second(), date.Nanosecond(), date.Location())), nil
+}
+
+
+func builtinDateOrTimeArgument(name string, value runtime.Variant, provider DateParseLocaleProvider, dateOnly bool) (time.Time, error) {
+	if value.Kind() != runtime.StringKind { return builtinDateArgument(name, value) }
+	text, err := value.Text()
+	if err != nil { return time.Time{}, fmt.Errorf("%s: %w", name, err) }
+	if provider == nil { provider = InvariantFormatLocale{} }
+	layouts := provider.DateTimeLayouts()
+	if dateOnly { layouts = append(append([]string(nil), provider.DateLayouts()...), layouts...) } else { layouts = append(append([]string(nil), provider.TimeLayouts()...), layouts...) }
+	for _, layout := range layouts { if layout == "" { continue }; parsed, parseErr := time.ParseInLocation(layout, text, time.Local); if parseErr == nil { return parsed, nil } }
+	return time.Time{}, fmt.Errorf("%s: cannot parse date/time %q", name, text)
 }
