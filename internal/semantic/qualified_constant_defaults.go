@@ -61,6 +61,69 @@ func resolveQualifiedConstantExpressionContext(expression ast.Expression, refere
 	return symbol, sourceReferences, true
 }
 
+// evaluateConstantSymbolWithReferences evaluates an imported declaration
+// in its declaring scope while following that project's own reference aliases.
+func evaluateConstantSymbolWithReferences(symbol *Symbol, scope *Scope, visiting map[*Symbol]bool, references *ProjectReferenceResolver) (ConstantValue, error) {
+	if symbol == nil || visiting[symbol] {
+		return ConstantValue{}, ErrNotConstantExpression
+	}
+	if symbol.DeclarationScope != nil {
+		scope = symbol.DeclarationScope
+	}
+	switch symbol.Kind {
+	case ConstantSymbol:
+		declaration, ok := symbol.Node.(*ast.ConstantDeclaration)
+		if !ok || declaration == nil || declaration.Value == nil {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
+		visiting[symbol] = true
+		value, err := evaluateConstantExpressionWithReferencesAndVisiting(declaration.Value, scope, references, visiting)
+		delete(visiting, symbol)
+		return value, err
+	case EnumMemberSymbol:
+		member, ok := symbol.Node.(*ast.EnumMember)
+		if !ok || member == nil {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
+		visiting[symbol] = true
+		defer delete(visiting, symbol)
+		if member.Value != nil {
+			return evaluateConstantExpressionWithReferencesAndVisiting(member.Value, scope, references, visiting)
+		}
+		enumSymbol, ok := scope.Lookup(symbol.ContainerName)
+		if !ok {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
+		enum, ok := enumSymbol.Node.(*ast.EnumDeclaration)
+		if !ok || enum == nil {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
+		ordinal := int64(0)
+		for _, candidate := range enum.Members {
+			if candidate == nil {
+				continue
+			}
+			if candidate == member {
+				return ConstantValue{Kind: ConstantInteger, Int: ordinal}, nil
+			}
+			if candidate.Value != nil {
+				value, err := evaluateConstantExpressionWithReferencesAndVisiting(candidate.Value, scope, references, visiting)
+				if err != nil || value.Kind != ConstantInteger {
+					return ConstantValue{}, ErrNotConstantExpression
+				}
+				ordinal = value.Int
+			}
+			if ordinal == int64(^uint64(0)>>1) {
+				return ConstantValue{}, ErrConstantOverflow
+			}
+			ordinal++
+		}
+		return ConstantValue{}, ErrNotConstantExpression
+	default:
+		return evaluateBuiltinConstant(symbol)
+	}
+}
+
 func memberExpressionPath(expression ast.Expression) []string {
 	switch node := expression.(type) {
 	case *ast.IdentifierExpression:
