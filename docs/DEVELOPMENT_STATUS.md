@@ -2911,3 +2911,10 @@
 - 该断言明确验证 `Err` 对象状态按 `EvaluationContext` 隔离；清理调用方错误对象不会跨项目清理目标项目状态。
 - 初次加入 `Err.Clear` 后，测试仍保留旧的“调用方错误状态必须为 5”断言，CI 因测试自身断言冲突失败；删除过期断言后，Run `46839418513` 的 gofmt、`go test ./...`、`go vet ./...` 全通过。
 - 修正提交：`8de256d8106776202c177789efdbc619210b4308`。
+
+## 2026-12-02 — 跨项目 On Error GoTo / Resume Next
+
+- 新增 `TestCrossProjectUnhandledErrorEntersCallerGoToHandlerAndResumesNext`：被引用项目公开过程执行 `Err.Raise`，调用方使用 `On Error GoTo Handler` 捕获错误，读取 `Err.Number` 后通过 `Resume Next` 从失败调用的下一条语句继续执行。
+- 验证恢复位置正确（下一条语句执行、错误调用之后的后续控制流按标签继续），调用方处理器活动状态和标签在 Resume 后清理，调用方错误处理配置不泄漏到目标项目。
+- CI 断言校准记录：首次断言未计入 Resume Next 后应执行的语句；第二次发现 Resume Next 完成后 `errorLabel` 被清空。均根据实际解释器控制流修正测试断言，没有修改解释器行为以迎合测试。
+- 最终实现提交 `6202579b08f356dda24c1f0da25e26ab3595b7cd`；GitHub Actions Run `46839813950` 的 gofmt、`go test ./...`、`go vet ./...` 全通过。
