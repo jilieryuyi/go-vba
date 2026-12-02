@@ -64,6 +64,9 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		moduleScope.Parent = references.importScope(referenceScope)
 		for _, declaration := range module.Syntax.Declarations {
 			result.Diagnostics = append(result.Diagnostics, DiagnoseOptionalParameterDefaults(declaration, moduleScope)...)
+			if enumDeclaration, ok := declaration.(*ast.EnumDeclaration); ok {
+				result.Diagnostics = append(result.Diagnostics, DiagnoseEnumValues(enumDeclaration, moduleScope)...)
+			}
 		}
 		var declarationBindings []IdentifierBinding
 		for _, declaration := range module.Syntax.Declarations {
