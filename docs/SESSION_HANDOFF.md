@@ -1,3 +1,14 @@
+## 2026-12-02 — P6-28 Val LongLong 后缀宿主位宽隔离
+
+- 将 `vbaValSuffixKind` 的宿主位宽判断抽取为 `vbaValSuffixKindForIntSize`，生产路径仍使用 `strconv.IntSize`；仅在 64-bit host 接受 `^` LongLong 后缀，32-bit host 不把它识别为 LongLong 类型后缀。
+- 新增独立回归矩阵，在同一测试宿主内分别验证 32-bit 与 64-bit 分支，并覆盖 Integer、Long、Currency 等不受 host 位宽影响的后缀映射。
+- 代码提交：`c66aefe1cf7fdc4fa315ad78a502a522cd8cb4b9`；测试提交：`9d052b6bf5ea4c48b00e8d8c1352bc58face9a07`。
+- 当前 CI：提交已推送到 main；截至本记录查询时，GitHub combined status 尚未返回任何检查项，不能视为通过。待确认 Go 1.23 workflow 的 formatting、`go test ./...`、`go vet ./...` 结果。
+- 本项只隔离并验证宿主位宽分支，不代表 Windows Office VBA 差分已完成；P6-28 类型后缀整体验收仍未完成。
+- 下一步：完成 Val 的符号 + radix 组合参考行为核查；随后进入 Error number 映射层，建立 runtime error → VBA Err.Number 的稳定映射与端到端 Err 对象测试。
+ 
+---
+
 ## 2026-12-02 — P6 Str(Date) 区域设置与纯时间转换
 
 - 新增可选 `DateStringLocaleProvider`（扩展既有 Format locale provider，不改变旧接口要求），提供 `FormatDateString(time.Time) string`。
