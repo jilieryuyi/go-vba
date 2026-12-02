@@ -205,19 +205,23 @@ func (c *EvaluationContext) recordRuntimeError(err error) {
 	if c == nil || c.errState == nil || err == nil {
 		return
 	}
-	var vbaErr *runtime.RuntimeError
-	if errors.As(err, &vbaErr) {
-		c.errState.number = int32(vbaErr.Number)
-		c.errState.description = vbaErr.Description
-		c.errState.source = vbaErr.Source
-		c.errState.helpFile = vbaErr.HelpFile
-		c.errState.helpContext = int32(vbaErr.HelpContext)
+	mapped := MapExecutionError(err)
+	if mapped == nil {
 		return
 	}
-	mapped := MapExecutionError(err)
-	c.errState.number = int32(mapped.Number)
+	number, numberErr := checkedErrLong(int64(mapped.Number), "Number")
+	if numberErr != nil {
+		number = runtime.ErrNumberOverflow
+		mapped.Description = "Overflow"
+	}
+	helpContext, helpContextErr := checkedErrLong(int64(mapped.HelpContext), "HelpContext")
+	if helpContextErr != nil {
+		// Invalid host help metadata must not wrap into an unrelated VBA Long.
+		helpContext = 0
+	}
+	c.errState.number = number
 	c.errState.description = mapped.Description
 	c.errState.source = mapped.Source
 	c.errState.helpFile = mapped.HelpFile
-	c.errState.helpContext = int32(mapped.HelpContext)
+	c.errState.helpContext = helpContext
 }
