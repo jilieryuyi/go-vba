@@ -547,3 +547,47 @@ func TestVBAStrDateInvariantTimeOnlyFormat(t *testing.T) {
 		t.Fatalf("Str(time-only Date) = %q, want %q", got, "08:09:10")
 	}
 }
+
+
+func TestBVAValSuffixesValidateTargetTypeButReturnDouble(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	cases := []struct {
+		expression string
+		want       float64
+	}{
+		{expression: `Val("12%tail")`, want: 12},
+		{expression: `Val("12&tail")`, want: 12},
+		{expression: `Val("12!tail")`, want: 12},
+		{expression: `Val("12#tail")`, want: 12},
+		{expression: `Val("12@tail")`, want: 12},
+		{expression: `Val("12$tail")`, want: 12},
+		{expression: `Val("&HFFFF%")`, want: -1},
+	}
+	for _, tc := range cases {
+		value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil {
+			t.Errorf("%s: %v", tc.expression, err)
+			continue
+		}
+		if value.Kind() != runtime.DoubleKind {
+			t.Errorf("%s returned kind %v, want Double", tc.expression, value.Kind())
+			continue
+		}
+		got, err := value.Float64()
+		if err != nil || got != tc.want {
+			t.Errorf("%s = %v, want %v (err %v)", tc.expression, got, tc.want, err)
+		}
+	}
+}
+
+func TestBVAValSuffixRejectsTargetTypeOverflow(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, expression := range []string{
+		`Val("1E100!")`,
+		`Val("1E100@")`,
+	} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s: expected target-type overflow", expression)
+		}
+	}
+}
