@@ -2918,3 +2918,13 @@
 - 验证恢复位置正确（下一条语句执行、错误调用之后的后续控制流按标签继续），调用方处理器活动状态和标签在 Resume 后清理，调用方错误处理配置不泄漏到目标项目。
 - CI 断言校准记录：首次断言未计入 Resume Next 后应执行的语句；第二次发现 Resume Next 完成后 `errorLabel` 被清空。均根据实际解释器控制流修正测试断言，没有修改解释器行为以迎合测试。
 - 最终实现提交 `6202579b08f356dda24c1f0da25e26ab3595b7cd`；GitHub Actions Run `46839813950` 的 gofmt、`go test ./...`、`go vet ./...` 全通过。
+
+## 2026-12-02 — 跨项目嵌套错误处理与 Resume 恢复点
+
+- 新增 `TestSourceLevelAtoBtoAErrorHandlersRemainScopedAcrossCallbacks`：A→B→A 回调链中，A 的 Leaf、B 的 Middle、A 的外层调用过程分别建立本地 `On Error GoTo` 处理器；验证错误在各自项目/过程内处理，不发生 handlerActive、resumeNext、errorLabel 串线，并检查模块环境、调用帧和共享 coordinator 恢复。
+- 新增 `TestCrossProjectResumeRetriesTheFailingCallSite`：跨项目目标过程首次调用时修改副作用后抛错，调用方执行 `Resume` 重试原调用；第二次成功，目标调用计数为 2，调用方后续语句只执行一次。
+- 新增 `TestCrossProjectResumeLabelContinuesAtCallerLabel`：目标项目抛错后，调用方执行 `Resume ContinueAt`，验证失败调用后的标签前语句被跳过，标签后语句执行。
+- 代码提交：测试 `94220dce623e0680c14dfc2b5f0d5e50d7917321`；gofmt 修正 `796b44ba2f7c5afaabf25302214d6b49330fea8e`。
+- **验收：** GitHub Actions Run `46841053902`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- **边界：** 这些回归证明 GoVBA 当前跨项目执行器的恢复行为，不等同于已完成 Office VBA 全部错误处理语义的差分验证。
+
