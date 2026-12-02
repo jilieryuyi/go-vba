@@ -1152,5 +1152,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 清理重复的 LBound / UBound BuiltinFunction 注册路径，统一由数组 intrinsic 分派处理，避免两套实现的错误语义分叉。
 - [x] 覆盖 Option Base 1 下 ParamArray 仍使用 0-based 边界的行为。
 - [x] 覆盖 ParamArray 元素在中间过程重新组织并转发到下游 ParamArray 的完整调用链。
-- [ ] Go 1.23 CI 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- [x] Go 1.23 CI run 46801312925：gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **边界：** 当前转发测试验证逐个元素展开后的传递；直接将 ParamArray 数组变量作为单一实参传递的 VBA 兼容规则仍需单独确定。
+
+
+### P4-28 — ByRef 异常退出与调用方错误状态恢复（调查中）
+- [ ] 建立最小用例验证 ByRef 参数修改后 Err.Raise 时调用方存储是否保留修改。
+- [ ] 验证 Resume Next、Err 元数据、调用栈和执行帧状态恢复。
+- [ ] 排除测试夹具因素后再判断是否需要修改运行时。
