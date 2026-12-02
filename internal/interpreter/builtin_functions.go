@@ -40,6 +40,7 @@ func (c *EvaluationContext) RegisterBuiltinFunction(name string, function Builti
 
 func (c *EvaluationContext) registerBuiltInFunctions() error {
 	functions := map[string]BuiltinFunction{
+		"Error": func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinError(args) },
 		"IsArray": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("IsArray", args, 1, 1); err != nil {
 				return runtime.Variant{}, err
