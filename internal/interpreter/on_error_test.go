@@ -562,3 +562,70 @@ func TestErrStateClearsWhenProcedureExitsFromErrorHandler(t *testing.T) {
 		})
 	}
 }
+
+
+func TestCallerHandlerReceivesErrorAfterNestedCalleeHandlesItsOwnError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Name: "NestedHandlerIsolation", Declarations: []ast.Declaration{
+		procedure("HandledGrandchild", ast.SubProcedure, nil, nil,
+			"On Error GoTo ChildHandler\nmissingInChild = 1\nGoTo ChildDone\nChildHandler:\nResume Next\nChildDone:"),
+		procedure("MiddleCaller", ast.SubProcedure, nil, nil,
+			"HandledGrandchild()\nmissingAfterChild = 2"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	statements := parseStatementsForContext(
+		"On Error GoTo CallerHandler\nMiddleCaller()\nGoTo Done\nCallerHandler:\nResume Next\nDone:\nresult = 42",
+	)
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("caller handler should remain armed across nested handled error: %v", err)
+	}
+	value, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("result = %v, want 42", value)
+	}
+	if ctx.handlerActive {
+		t.Fatal("caller handler should be inactive after its Resume Next")
+	}
+	if ctx.errState.number != 0 || ctx.errState.description != "" {
+		t.Fatalf("Err properties after caller Resume Next = (%d, %q), want cleared", ctx.errState.number, ctx.errState.description)
+	}
+}
+
+func TestCallerResumeNextHandlesErrorFromTwoLevelsDown(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Name: "DeepResumeNext", Declarations: []ast.Declaration{
+		procedure("LeafFailure", ast.SubProcedure, nil, nil, "missingAtLeaf = 1"),
+		procedure("MiddlePassThrough", ast.SubProcedure, nil, nil, "LeafFailure()"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\nMiddlePassThrough()\nresult = 42")); err != nil {
+		t.Fatalf("caller Resume Next should handle a two-level-deep failure: %v", err)
+	}
+	value, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("result = %v, want 42", value)
+	}
+	if !ctx.resumeNext {
+		t.Fatal("caller Resume Next mode should be restored after nested calls")
+	}
+	if ctx.errState.number == 0 || ctx.errState.description == "" {
+		t.Fatalf("Err should retain the unhandled leaf error, got number=%d description=%q", ctx.errState.number, ctx.errState.description)
+	}
+}
