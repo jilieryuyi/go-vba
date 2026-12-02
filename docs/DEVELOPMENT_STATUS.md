@@ -2631,3 +2631,15 @@
 - 代码提交：`7992c783911f641d9bfa5803cd4c177f1ebafaeb`；测试提交及格式修正：`fafccf794aea47da11ffc80db70153fe3f0da5f2`、`b4b5d7591d12016bacc56489fde6912182bb8250`、`9a81bd93b4fd316b56710548b8b272cf708897f8`。
 - CI：代码提交 Run `46784321075` 的 Go 1.23 检查通过；测试提交早期 Run `46784328298`、`46784412455` 只因测试文件 gofmt 未对齐而失败，已按日志修正。等待最终提交 CI 验收。
 - 计划统计：新增 1 项后预计 `297/455（65.3%）`；最终勾选以最终 CI 为准。
+
+
+## 2026-12-02 — Optional 默认表达式常量语义
+
+- 新增 `internal/semantic/parameter_defaults.go`：导出 `DiagnoseOptionalParameterDefaults`，在 Project Semantic 分析中使用当前模块作用域校验 Optional 默认表达式。
+- 允许字面量、一元/二元运算、模块 Const 引用、枚举成员（包括带声明归属校验的 `Enum.Member`）和 VBA 内置常量；拒绝变量/未知名称、函数调用、普通成员访问及其他运行时表达式，诊断码 SEM026。
+- Scope.Symbol 新增 `ContainerName`，Enum.Member 可核对成员确实属于指定枚举，避免仅按全局同名成员误判。
+- 测试覆盖合法/非法表达式矩阵及 Project 级模块常量、枚举成员、变量引用；默认表达式诊断携带其自身源码 Span。
+- 最终代码提交：`f388dff85cc3c2d88f320665c0f989e69c545b60`；Go 1.23 CI Run **46785744190** 的 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- Optional ByRef 默认值绑定最终回归提交 `9f26f0e186a800fb36146f3a4626c32a51eeef59` 的 Go 1.23 CI Run **46785038683** 也全部通过。此前失败由测试调用形式、测试期望和 gofmt 引起，均已修正。
+- 计划统计：**298/456（65.4%）**。仅表示显式任务交付率，不代表 Microsoft Office VBA 兼容率。
+- 未覆盖：默认表达式完整常量折叠、结果类型推导/溢出和目标形参类型转换矩阵；后续继续实现。Windows Office VBA 差分验证仍未执行。
