@@ -1402,3 +1402,12 @@
 - 提交：AST 70fd632841e07dc2dbdcbd873c8ebf7c67823de4；parser 2cbc150ba7a7d4079f9fca1163d310da8eed2022；执行器 a9369ce3a9596b3041c71ef27106f0f028a4a974；parser 测试 2f0b63f0a8b61cb3c93887e00ee8587d490e583c；执行器测试 e679a946689ce92b46515030a734cd2fb6aba692。
 - 需要检查 Randomize 在关键字/标识符解析中的保留字行为；若词法器没有将其列为关键字，当前 parser 按 Lexeme 特判。
 - 测试尚未实际运行；有效 Runner 恢复后先 gofmt，再 go test ./...、go test -race ./...、go vet ./....
+
+
+### Format 数值格式化子集（2026-12-02）
+
+- `Format(expression, [format])` 已注册为内置函数，当前支持数字占位符 0/#、小数位、千位分组、百分比、正负零三段格式；Null 输入传播为 Null，省略/空格式回退到 CStr。
+- 实现文件：`internal/interpreter/builtin_format.go`；测试：`internal/interpreter/builtin_format_test.go`。
+- 当前格式化为不变区域（. 小数点、, 分组符），尚未注入宿主 Locale；日期/时间格式、货币、科学计数法、条件/转义和完整 VBA 格式字符串规则未实现。
+- 提交：实现 516fd6a0c7ac545224f594d22e24edad9426f041；注册 9f816c620fb02e6ecc75e74c3296863d4a50677a；测试 f7d4b76ac201cdb9f54a6efa97cb171ebfb5809a。
+- 验收状态：尚未执行 Go 测试；CI Runner 是否恢复需检查 workflow run 的 jobs/steps。下一轮继续扩展格式引擎与宿主区域设置策略，或转向 Variant 类型转换边界。
