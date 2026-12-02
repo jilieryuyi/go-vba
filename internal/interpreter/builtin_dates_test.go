@@ -149,3 +149,35 @@ func TestVBADateBuiltinArgumentValidation(t *testing.T) {
 		}
 	}
 }
+
+
+type testDateParseLocale struct{}
+func (testDateParseLocale) DecimalSeparator() string { return "." }
+func (testDateParseLocale) GroupingSeparator() string { return "," }
+func (testDateParseLocale) DateLayouts() []string { return []string{"02.01.2006"} }
+func (testDateParseLocale) TimeLayouts() []string { return []string{"15:04"} }
+func (testDateParseLocale) DateTimeLayouts() []string { return []string{"02.01.2006 15:04"} }
+
+func TestVBADateValueAndTimeValueParseInvariantStrings(t *testing.T) {
+ ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+ date := evaluateDateBuiltin(t,ctx,"DateValue(\"2024-05-06\")")
+ if date.Year()!=2024 || date.Month()!=time.May || date.Day()!=6 || date.Hour()!=0 { t.Fatalf("DateValue ISO = %v",date) }
+ date = evaluateDateBuiltin(t,ctx,"DateValue(\"1/2/2024\")")
+ if date.Month()!=time.January || date.Day()!=2 { t.Fatalf("DateValue slash = %v",date) }
+ value := evaluateDateBuiltin(t,ctx,"TimeValue(\"15:04:05\")")
+ if value.Hour()!=15 || value.Minute()!=4 || value.Second()!=5 { t.Fatalf("TimeValue = %v",value) }
+}
+func TestVBADateValueAndTimeValueUseHostParseLocale(t *testing.T) {
+ ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+ if err:=ctx.SetFormatLocaleProvider(testDateParseLocale{}); err!=nil { t.Fatal(err) }
+ date:=evaluateDateBuiltin(t,ctx,"DateValue(\"31.12.2024\")")
+ if date.Year()!=2024 || date.Month()!=time.December || date.Day()!=31 { t.Fatalf("localized date = %v",date) }
+ value:=evaluateDateBuiltin(t,ctx,"TimeValue(\"17:26\")")
+ if value.Hour()!=17 || value.Minute()!=26 { t.Fatalf("localized time = %v",value) }
+ date=evaluateDateBuiltin(t,ctx,"DateValue(\"31.12.2024 17:26\")")
+ if date.Day()!=31 || date.Hour()!=0 { t.Fatalf("localized datetime = %v",date) }
+}
+func TestVBADateValueRejectsUnconfiguredAmbiguousFormats(t *testing.T) {
+ ctx:=NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+ if _,err:=ctx.Evaluate(parseExpressionForContext("DateValue(\"31.12.2024\")")); err==nil { t.Fatal("expected unsupported invariant date layout to fail") }
+}
