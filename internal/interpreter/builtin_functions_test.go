@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/ast"\n\t"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -278,5 +278,35 @@ func TestVBARndRandomizeStateAndArgumentSemantics(t *testing.T) {
 	}
 	if _, err := first.Evaluate(parseExpressionForContext("Randomize(1, 2)")); err == nil {
 		t.Fatal("Randomize with too many arguments should fail")
+	}
+}
+
+
+func TestExecuteRandomizeStatementResetsRndSequence(t *testing.T) {
+	statementContext := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := statementContext.ExecuteStatement(&ast.RandomizeStatement{
+		Seed: parseExpressionForContext("321"),
+	}); err != nil {
+		t.Fatalf("execute Randomize statement: %v", err)
+	}
+	statementValue, err := statementContext.Evaluate(parseExpressionForContext("Rnd()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	functionContext := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if _, err := functionContext.Evaluate(parseExpressionForContext("Randomize(321)")); err != nil {
+		t.Fatal(err)
+	}
+	functionValue, err := functionContext.Evaluate(parseExpressionForContext("Rnd()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	statementNumber, _ := runtime.Convert(statementValue, runtime.DoubleKind)
+	functionNumber, _ := runtime.Convert(functionValue, runtime.DoubleKind)
+	a, _ := statementNumber.Float64()
+	b, _ := functionNumber.Float64()
+	if a != b {
+		t.Fatalf("Randomize statement sequence = %v, function form = %v", a, b)
 	}
 }
