@@ -382,3 +382,75 @@ func TestOptionalDefaultsRejectTransitiveProjectConstantCycle(t *testing.T) {
 		t.Fatalf("expected SEM026 for transitive project constant cycle, got %+v", analysis.Diagnostics)
 	}
 }
+
+
+func TestOptionalDefaultsRejectMixedCrossProjectConstantEnumCycle(t *testing.T) {
+	projectA, err := project.New("ProjectA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	projectB, err := project.New("ProjectB")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := projectA.AddProjectReference("B", projectB); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectB.AddProjectReference("A", projectA); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := projectA.AddModule(&ast.Module{
+		Name: "AAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{
+				Name: "ValueA", Access: ast.PublicAccess,
+				Value: parseQualifiedDefault(t, "B.BAPI.Mode.Value + 1"),
+			},
+		},
+	}, "AAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := projectB.AddModule(&ast.Module{
+		Name: "BAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{
+				Name: "Mode", Access: ast.PublicAccess,
+				Members: []*ast.EnumMember{{
+					Name: "Value", Value: parseQualifiedDefault(t, "A.AAPI.ValueA + 1"),
+				}},
+			},
+		},
+	}, "BAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("A", projectA); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "UseMixedCycle", Kind: ast.SubProcedure,
+		Parameters: []*ast.Parameter{{
+			Name: "value", Optional: true,
+			Default: parseQualifiedDefault(t, "A.AAPI.ValueA"),
+		}},
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "ConsumerAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{procedure},
+	}, "ConsumerAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM026" {
+			return
+		}
+	}
+	t.Fatalf("expected SEM026 for Const -> Enum -> Const cycle, got %+v", analysis.Diagnostics)
+}
