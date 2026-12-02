@@ -32,7 +32,7 @@ func builtinFormatWithLocale(args []runtime.Variant, locale FormatLocaleProvider
 		if format == "" {
 			return formatDateDefault(args[0])
 		}
-		return formatDateSection(args[0], format)
+		return formatDateSectionWithLocale(args[0], format, locale)
 	}
 	value, err := runtime.Convert(args[0], runtime.DoubleKind)
 	if err != nil {
