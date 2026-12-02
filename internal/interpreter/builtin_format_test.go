@@ -170,3 +170,28 @@ func TestFormatColorBeforeCondition(t *testing.T) {
 		t.Fatalf("conditional colored format = %q, err=%v", text, err)
 	}
 }
+
+func TestFormatScientificNumericPatterns(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	tests := []struct {
+		expression string
+		want string
+	}{
+		{"Format(12345, \"0.00E+00\")", "1.23E+04"},
+		{"Format(0.00125, \"0.0E+0\")", "1.2E-3"},
+		{"Format(12345, \"0.00E-00\")", "1.23E04"},
+		{"Format(-12345, \"0.00E+00\")", "-1.23E+04"},
+		{"Format(0.125, \"0.0E+00%\")", "1.3E+01%"},
+	}
+	for _, tc := range tests {
+		got, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil {
+			t.Errorf("%s: %v", tc.expression, err)
+			continue
+		}
+		text, err := got.Text()
+		if err != nil || text != tc.want {
+			t.Errorf("%s = %q, want %q (err %v)", tc.expression, text, tc.want, err)
+		}
+	}
+}
