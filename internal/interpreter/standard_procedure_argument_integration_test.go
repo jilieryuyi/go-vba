@@ -281,7 +281,6 @@ func TestArrayBoundBuiltinsValidateAllocationAndDimension(t *testing.T) {
 	}
 }
 
-
 func TestParamArrayUsesZeroBasedBoundsUnderOptionBaseOne(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 1})
 	module := &ast.Module{Declarations: []ast.Declaration{
