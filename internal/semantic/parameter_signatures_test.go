@@ -49,7 +49,7 @@ func TestAnalyzeProjectSemanticsValidatesHostConstructedProcedureParameters(t *t
 	span := source.Span{Start: source.Position{Line: 1, Column: 10}, End: source.Position{Line: 1, Column: 25}}
 	module := &ast.Module{Name: "Module1", Declarations: []ast.Declaration{
 		&ast.ProcedureDeclaration{Name: "Run", Parameters: []*ast.Parameter{
-			{NodeBase: ast.NodeBase{Span: span}, Optional: true, Type: &ast.TypeReference{Name: "Long"}},
+			{NodeBase: ast.NodeBase{Span: span}, Name: "value", Optional: true, Type: &ast.TypeReference{Name: "Long"}},
 		}},
 	}}
 	if _, err := model.AddModule(module, "Module1.bas"); err != nil {
