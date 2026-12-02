@@ -12,6 +12,9 @@ func TestDiagnoseOptionalParameterDefaults(t *testing.T) {
 	span := source.Span{Start: source.Position{Line: 2, Column: 20}, End: source.Position{Line: 2, Column: 30}}
 	scope := NewScope("Module1", ModuleScope, nil)
 	RegisterVBABuiltins(scope)
+	_ = scope.Declare(&Symbol{Name: "Mode", Kind: EnumSymbol})
+	_ = scope.Declare(&Symbol{Name: "Fast", Kind: EnumMemberSymbol, ContainerName: "Mode"})
+	RegisterVBABuiltins(scope)
 	if err := scope.Declare(&Symbol{Name: "DefaultSize", Kind: ConstantSymbol}); err != nil {
 		t.Fatal(err)
 	}
@@ -26,6 +29,7 @@ func TestDiagnoseOptionalParameterDefaults(t *testing.T) {
 		{"literal", &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: span}}, false},
 		{"constant reference", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "DefaultSize"}, false},
 		{"intrinsic constant", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "vbCr"}, false},
+		{"qualified enum constant", &ast.MemberExpression{NodeBase: ast.NodeBase{Span: span}, Receiver: &ast.IdentifierExpression{Name: "Mode"}, Name: "Fast"}, false},
 		{"constant arithmetic", &ast.BinaryExpression{NodeBase: ast.NodeBase{Span: span}, Left: &ast.LiteralExpression{}, Right: &ast.IdentifierExpression{Name: "DefaultSize"}}, false},
 		{"variable reference", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "MutableValue"}, true},
 		{"unknown reference", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "Missing"}, true},
@@ -57,10 +61,12 @@ func TestAnalyzeProjectSemanticsValidatesOptionalDefaultsAgainstConstants(t *tes
 	module := &ast.Module{Name: "Module1", Declarations: []ast.Declaration{
 		&ast.ConstantDeclaration{Name: "DefaultSize", Value: &ast.LiteralExpression{}},
 		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "MutableValue"}}},
+		&ast.EnumDeclaration{Name: "Mode", Members: []*ast.EnumMember{{Name: "Fast"}}},
 		&ast.ProcedureDeclaration{Name: "Good", Parameters: []*ast.Parameter{{
 			Name: "value", Optional: true, Default: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "DefaultSize"},
 			NodeBase: ast.NodeBase{Span: span},
 		}}},
+		&ast.ProcedureDeclaration{Name: "EnumGood", Parameters: []*ast.Parameter{{Name: "value", Optional: true, Default: &ast.MemberExpression{NodeBase: ast.NodeBase{Span: span}, Receiver: &ast.IdentifierExpression{Name: "Mode"}, Name: "Fast"}, NodeBase: ast.NodeBase{Span: span}}}},
 		&ast.ProcedureDeclaration{Name: "Bad", Parameters: []*ast.Parameter{{
 			Name: "value", Optional: true, Default: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "MutableValue"},
 			NodeBase: ast.NodeBase{Span: span},
