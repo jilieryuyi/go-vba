@@ -3236,3 +3236,13 @@
 - P6 日期输入解析首批已提交：`DateValue` / `TimeValue` 的 String 参数现在可通过可选 `DateParseLocaleProvider` 提供的日期、时间和日期时间布局解析；旧 `FormatLocaleProvider` 不实现该扩展时，回退到确定性的 invariant layouts。
 - 默认解析覆盖 ISO 日期、月/日/年、24 小时/12 小时格式；宿主可提供自定义布局（例如日.月.年）。解析前去除首尾空白；DateValue 丢弃时间部分，TimeValue 归一到 VBA 日期基准日。
 - 本批尚未获得可验证的 Go CI runner 结果，也未进行 Windows Office VBA 差分；不计入已完成任务数。当前任务交付率仍登记为 342/522（65.5%）。
+
+
+## 2026-12-02 — P6-26 数值函数语义校正
+
+- 根据 Microsoft VBA Language Specification（MS-VBAL）重新校正 Hex / Oct：LongLong 输入保留 64 位；其他输入先 Let-coerce 到 Long；负 Long 在 -32767..-1 范围使用 16-bit 补码，-32768 及以下使用 32-bit 补码；负 LongLong 使用 64-bit 补码。正数不补前导零。
+- Hex / Oct 对 Null 返回 Null、对 Empty 返回字符串 "0"。
+- Val 现在会从输入中剔除空格、Tab、CR、LF 后再做最长数字前缀解析，覆盖官方文档中的 "2 45 7" -> 2457 行为。
+- 新增测试覆盖 Hex(-1)、Hex(-32768)、Oct(-1)、Oct(-32768)、LongLong 负数、Empty/Null 和 Val 内嵌空白。
+- 代码提交：`d1321b1d3c9998606d4411ec101f9c1e7d6cba30`、`64c4bbfabcf3455255f8c019d97b85804040cfe6`、`18db6a22a5e1ab9ea27e8e8c610e20e60e42b3fc`、`00c1dc6a509e4ba77f1bb4c33bfb965d8f6a25e8`、`22cd8f5f0e757b87c207399ff511605be30db191`。
+- 验收未完成：未执行 gofmt / go test ./... / go vet ./...，combined status 未提供有效 checks；仍需 Go 1.23 CI 和 Windows Office VBA 差分。任务交付率保持 342/522（65.5%），不因未验收实现增加。
