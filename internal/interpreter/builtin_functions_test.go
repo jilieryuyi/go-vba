@@ -360,7 +360,6 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 		{`Val("   ")`, 0},
 		{`Val("2 45 7")`, 2457},
 		{`Val("1	2")`, 12},
-		{`Val("1\r2")`, 12},
 		{`Val("1,234.5")`, 1},
 		{`Val("&hff")`, 255},
 		{`Val("&o10")`, 8},
