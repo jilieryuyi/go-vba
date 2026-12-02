@@ -21,14 +21,14 @@ func builtinFormat(args []runtime.Variant) (runtime.Variant, error) {
 	}
 	if args[0].Kind() == runtime.DateKind {
 		if len(args) == 1 {
-			return runtime.Convert(args[0], runtime.StringKind)
+			return formatDateDefault(args[0])
 		}
 		format, err := builtinStringArgument("Format", args[1])
 		if err != nil {
 			return runtime.Variant{}, err
 		}
 		if format == "" {
-			return runtime.Convert(args[0], runtime.StringKind)
+			return formatDateDefault(args[0])
 		}
 		return formatDateSection(args[0], format)
 	}
