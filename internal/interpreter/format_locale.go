@@ -1,0 +1,39 @@
+package interpreter
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+// FormatLocaleProvider supplies punctuation for VBA numeric Format output.
+// Regional policy belongs to the embedding host, not the language runtime.
+type FormatLocaleProvider interface {
+	DecimalSeparator() string
+	GroupingSeparator() string
+}
+
+// InvariantFormatLocale preserves deterministic dot-decimal/comma-grouping output.
+type InvariantFormatLocale struct{}
+
+func (InvariantFormatLocale) DecimalSeparator() string { return "." }
+func (InvariantFormatLocale) GroupingSeparator() string { return "," }
+
+// SetFormatLocaleProvider configures numeric Format punctuation before execution.
+func (c *EvaluationContext) SetFormatLocaleProvider(provider FormatLocaleProvider) error {
+	if c == nil || provider == nil { return fmt.Errorf("Format locale provider must not be nil") }
+	if c.executeDepth != 0 || c.callDepth != 0 { return fmt.Errorf("Format locale provider cannot change during execution") }
+	decimal, grouping := provider.DecimalSeparator(), provider.GroupingSeparator()
+	if strings.TrimSpace(decimal) == "" || strings.TrimSpace(grouping) == "" || decimal == grouping {
+		return fmt.Errorf("Format locale requires distinct non-empty decimal and grouping separators")
+	}
+	c.formatLocale = provider
+	return nil
+}
+
+func (c *EvaluationContext) builtinFormat(arguments []runtime.Variant) (runtime.Variant, error) {
+	locale := c.formatLocale
+	if locale == nil { locale = InvariantFormatLocale{} }
+	return builtinFormatWithLocale(arguments, locale)
+}
