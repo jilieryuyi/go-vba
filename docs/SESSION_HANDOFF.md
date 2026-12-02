@@ -1006,3 +1006,22 @@
 - ByRef 写入后 Err.Raise 的探索性测试曾观察到调用方读取值为 0（预期 31）；该测试夹具尚未排除模块环境和变量解析因素，已撤下，未据此修改生产实现。
 - 撤下后的 Go 1.23 CI run 46802151467：gofmt、go test ./...、go vet ./... 全部通过。
 - 下一步先建立不经过模块切换的最小调用夹具，比较 ctx.Variables、rootVariables 与 findVisibleVariable 返回的 storage cell 身份，再叠加错误处理状态验证。
+
+
+## 2026-12-02 — P4-29 跨 Project 常量依赖闭包（最新交接）
+
+### 本轮实现
+- Optional 默认值遇到 Middle.Module.PublicConst 或 Middle.Module.PublicEnum.Member 时，先从当前 resolver 找到 Middle 项目，再构建 Middle 自己的 resolver；Middle 的常量表达式因此能够解析 Base.Module.PublicConst，不会错误使用 Consumer 的 alias 命名空间。
+- Const / Enum 成员递归校验与求值均继续使用来源项目的 resolver；求值访问集在递归表达式间共享。
+- 测试构造 Consumer 引用 Middle、Middle 引用 Base，验证 Public Const 值 22、显式 Enum 成员值 23、后续隐式成员值 24。
+
+### 提交
+- 主要实现：e685acdd3ce219a48c5baa54f0f525a8036b549e、3dee48c10f492546b25af0baf3697d79c6457505、dd0842c08cbaef2e9c07e8d9913d9ac7ea8bc6ef、74c1da387b11a4d74ae4ad117f91bf9cfe7df311。
+- 测试：eb94170918740d1dc36f6e29ad678c2f47403ba5。
+- 格式整理：70c253d9ea74cb59d50c8bf56a4d7094d7ca93f4、b05208255f054246f8c76913b6f9b2062e6663d9、7422e2b06ed7609d45d66b42e00d9204614eb753。
+
+### 验证状态与下一步
+- 当前尚无可确认的 Go 1.23 CI 结果；不要将本轮标记为通过。
+- 先获取 Actions 运行结果，按真实 gofmt / test / vet 日志修复。
+- 通过后继续补充跨 Project Const/Enum 循环、同名 alias 隔离和多引用歧义矩阵；另行推进 ByRef 异常退出 storage cell 诊断。
+- GoVBA 仅实现 VBA 语言和运行时；Office 对象模型仍应通过后续适配层连接用户已有 Go Office 内核。
