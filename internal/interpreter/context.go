@@ -1642,14 +1642,15 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
 			continue
 		}
-		if parameter.Passing == ast.ByRef {
-			return runtime.Variant{}, fmt.Errorf("%w: omitted Optional ByRef parameter %s with a default is not supported", ErrUnsupportedArgument, parameter.Name)
-		}
 		value, err := c.Evaluate(parameter.Default)
 		if err != nil {
 			return runtime.Variant{}, fmt.Errorf("default for %s: %w", parameter.Name, err)
 		}
-		arguments[i].value = value
+		// An omitted Optional parameter has no caller storage to reference.
+		// Even when its declaration uses the default ByRef mode, bind its
+		// evaluated default into the callee frame as a local value. Explicit
+		// ByRef arguments continue to use the caller's lvalue above.
+		arguments[i] = procedureArgument{value: value, forcedByVal: parameter.Passing == ast.ByRef}
 	}
 	if moduleTarget != nil {
 		if referencedProjectTarget != nil {
