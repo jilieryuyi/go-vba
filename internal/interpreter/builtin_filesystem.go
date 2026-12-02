@@ -316,6 +316,7 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 				return runtime.Variant{}, err
 			}
 			var requestedDrive string
+			var err error
 			if len(args) == 1 {
 				requestedDrive, err = builtinStringArgument("CurDir", args[0])
 				if err != nil { return runtime.Variant{}, err }
