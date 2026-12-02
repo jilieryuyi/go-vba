@@ -1725,6 +1725,9 @@
 
 ### P6-09 — 多维同类型数组 Get/Put（2026-12-01）
 
+- 续：`Error$` 入口已注册；HRESULT 查询支持 VBA FACILITY_CONTROL 低字映射及已核对的常见 Automation 错误号（438/448/13/6/9/450/449/11）。未知 vbObjectError 不映射为虚构的标准错误号。
+- 增加 runtime 映射测试与 interpreter Error$ / HRESULT 查询测试；尚无有效 CI workflow，未计入完成数。当前运行时 Variant 表示尚不能表达 Error（Variant 声明）与 Error$（String 声明）的静态返回类型差异。
+
 - [x] 扩展 Binary / Random Get 与 Put 的数组 codec：支持已分配的多维同类型标量数组，按 Runtime 既有 row-major 元素顺序连续编码。
 - [x] Get 按目标数组现有维度和上下界恢复元素，不改变目标数组边界或元素子类型；无需在文件负载中重复保存数组边界元数据。
 - [x] 新增 Binary 二维 Integer 数组与 Random 二维 Long 数组往返测试，覆盖非零/负下界、元素位置、记录长度及写后清零再读回。
