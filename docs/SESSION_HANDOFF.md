@@ -1,4 +1,4 @@
-## 2026-12-02 — P6-10 Err 属性清除时序
+## 2026-12-02 — P6-09（续）Err 属性清除时序
 
 ### 本轮交付
 - 将 Err 公共属性清零逻辑集中到 errState.clear；只清除 Number、Description、Source、HelpFile、HelpContext、LastDllError，不覆盖最近一次引发错误的独立记录。
