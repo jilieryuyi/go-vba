@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P6 — 标准库与 Host Adapter（进行中）；P4/P5 核心执行链已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：294/453 项完成，约 64.9%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
+| 总体完成度 | 按当前开发计划显式复选框统计：319/489 项完成，约 65.2%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -2701,3 +2701,16 @@
 - 最终代码提交：`fc79636cebcba51457bb19aeef7d384a5944974b`；Go 1.23 CI Run **46793904371** 的 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
 - 本轮任务新增 7 项，完成 6 项；开发计划统计 **319/489（65.2%）**。该比例仅表示 DEVELOPMENT_PLAN 显式复选框交付率，不代表 Microsoft Office VBA/Office 兼容率。
 - 尚未覆盖：`ProjectAlias.ModuleName.PublicConst` 与模块限定 Enum.Member 的 Optional 默认表达式求值、多引用同名冲突的编译期求值路径、Windows Office VBA 差分验证。
+
+
+## 2026-12-02 — P4-22 跨 Project 限定常量与 Enum 默认值（CI 待验收）
+
+- 新增 `internal/semantic/qualified_constant_defaults.go`：将 AST 的成员访问链解析为限定路径，仅接受 `ProjectAlias.ModuleName.PublicConst` 与 `ProjectAlias.ModuleName.PublicEnum.Member` 两种形式。
+- 限定解析统一调用 `ProjectReferenceResolver.ResolveQualified`，依赖目标项目的导出快照；Private 成员、Option Private Module 模块和非公开 Enum 不会因消费模块存在同名符号而被绕过。
+- `DiagnoseOptionalParameterDefaults` 增加可选 ProjectReferenceResolver 参数，并在常量闭包验证及求值阶段处理限定常量；二元/一元表达式可组合限定常量与本地常量。
+- `AnalyzeProjectSemantics` 已把当前项目引用解析器传入 Optional 默认值诊断。
+- 新增 `qualified_constant_defaults_test.go`：覆盖限定 Public Const、限定 Enum 显式成员、隐式 ordinal、Public 常量依赖来源模块 Private Const，以及 Private / Option Private Module 拒绝访问。
+- 代码提交：`2c4ee26`、`70d8dad`、`aaa598d`、`c794ec8`；测试提交：`f9cc9c4`。
+- **验证状态：** GitHub combined status 尚未返回检查项；本轮未在本地工作树运行 Go 命令。gofmt、`go test ./...`、`go vet ./...` 均标记为待 CI 验收，不提前宣称通过。
+- **进度：** 当前登记任务统计仍为 319/489（65.2%）；本轮 P4-22 新增验收点尚未通过 CI，不计入已完成项。
+- **边界：** 尚未完成多引用项目中显式限定与未限定同名常量的优先级/歧义矩阵；跨级 Project Reference 常量依赖闭包与 Office VBA 差分验证仍待推进。
