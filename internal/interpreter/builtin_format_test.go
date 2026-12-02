@@ -94,6 +94,9 @@ func TestFormatSectionScannerRespectsQuotedAndEscapedSemicolons(t *testing.T) {
 	if got := formatNumericSection(12, false, `"value; "0.0`); got != "value; 12.0" {
 		t.Fatalf("quoted prefix format = %q", got)
 	}
+	if got := formatNumericSection(12, false, `"v2 "0.0" kg"`); got != "v2 12.0 kg" {
+		t.Fatalf("literal digits or suffix format = %q", got)
+	}
 }
 
 
