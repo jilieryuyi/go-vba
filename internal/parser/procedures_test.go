@@ -95,12 +95,11 @@ func TestParseStaticProcedureModifier(t *testing.T) {
 	}
 }
 
-
 func TestProcedureParameterListDiagnostics(t *testing.T) {
 	cases := []struct {
-		name string
+		name   string
 		source string
-		code string
+		code   string
 	}{
 		{"optional followed by required", "Sub Run(Optional first As Variant, second As Long)\nEnd Sub", diagPAR214},
 		{"ParamArray combined with Optional", "Sub Run(Optional first As Variant, ParamArray rest() As Variant)\nEnd Sub", diagPAR210},
