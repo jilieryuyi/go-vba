@@ -1198,3 +1198,14 @@
 1. 扩展到三层嵌套 UDT/数组元素左值的异常退出写回，确保多层引用代理不会在错误路径丢失更新。
 2. 检查 `Err.Clear`、过程边界和嵌套项目回调时错误状态的更新/清理时机，明确与 VBA 语义的差异及尚未验证的部分。
 3. 继续补齐错误处理器的 `On Error GoTo`、`Resume` / `Resume Next` 跨过程边界测试，避免把 `On Error Resume Next` 的覆盖误当作全部错误处理兼容。
+
+## 2026-12-02 — Err.Clear 跨项目状态隔离
+
+- `TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates` 现在还验证调用项目执行 `Err.Clear` 只清空自身的 Err 状态；目标项目的错误号和描述保持不变。
+- 这补充确认 Err 状态是每个 EvaluationContext 独立持有，而不是跨项目共享同一个 errState。
+- CI Run `46839418513`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全通过；修正提交 `8de256d8106776202c177789efdbc619210b4308`。
+
+### 下一步
+1. 对 `On Error GoTo`、`Resume`、`Resume Next` 做跨项目调用边界矩阵，覆盖调用方处理器、被调用方处理器和处理器活动状态恢复。
+2. 验证 A→B→A 回调中 Err 状态的双向更新和 `Err.Clear` 隔离。
+3. 继续扩展三层嵌套 UDT 数组元素 ByRef 异常写回，并保持类型 identity/bounds。
