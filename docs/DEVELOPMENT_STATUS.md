@@ -2599,3 +2599,12 @@
 - P4-17 Parser 子项完成；Semantic 对宿主直接构造 AST 的注册期校验仍未完成，Interpreter 运行时保护保留。
 - 计划统计：**295/454（65.0%）**。该比例仅为任务复选框交付率，不代表 VBA/Office 兼容率。
 - Windows Microsoft Office VBA 差分验证仍未执行。
+
+
+### P4-17 Parser AST 补充 — ParamArray 空数组后缀（2026-12-02）
+
+- 复核发现 Parser 原先将普通形参的空数组后缀 `()` 解析为 nil Dimensions，无法区分 ParamArray 的必需语法标记是否存在。
+- 在 `ast.Parameter` 增加 `IsArray` 语法标志；Parser 解析 `()` 时保留该信息。
+- PAR213 调整为：ParamArray 必须显式使用空数组后缀，且不得设置默认值。增加缺少 `()` 的非法声明回归。
+- 最终代码提交：`d215bd9b1406b69d2ec843d57d3a99fa04bda659`；Go 1.23 CI Run **46777673480** 的 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 本项不增加计划任务数量，当前统计仍为 **295/454（65.0%）**。

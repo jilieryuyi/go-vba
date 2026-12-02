@@ -677,3 +677,13 @@
 - 下一步在 Semantic 模块注册阶段加入相同约束，覆盖宿主直接构造的 AST；诊断使用参数节点 Span，并避免与 Parser 已有诊断重复。
 - 随后补 Optional 默认值常量表达式与类型转换语义、跨 Project 命名参数 / ByRef / Missing 转发矩阵。
 - Windows Microsoft Office VBA 差分验证仍未执行。
+
+
+### P4-17 Parser AST 补充 — ParamArray 语法标记（最新代码）
+
+- `ast.Parameter.IsArray` 用于保留形参是否显式写出 `()`，避免空数组后缀在 AST 中与普通标量形参混淆。
+- ParamArray 必须显式声明 `()`；PAR213 同时拒绝缺少数组后缀或设置默认值。
+- 新增 `ParamArray rest As Variant` 非法签名测试；现有 `ParamArray rest() As Variant` 保持合法。
+- 最新代码提交：`d215bd9b1406b69d2ec843d57d3a99fa04bda659`。
+- Go 1.23 CI Run `46777673480`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 当前计划统计：**295/454（65.0%）**。
