@@ -1079,3 +1079,22 @@
 - P4-30 验收项已扩为五项；全部未勾选，等待 Go 1.23 CI 的 gofmt、go test ./...、go vet ./...。
 - 当前计划统计 341/527（64.7%），仅为 checkbox 完成率。
 - 后续仍应继续 ParamArray 数组实参语义和 ByRef 异常退出调查；不要在没有 Office VBA 差分证据时推断数组实参展开行为。
+
+## 2026-12-02 — P4-31 多级类型路径缓存一致性（最新交接）
+
+### 本轮代码
+- `2f1f66b`：`ResolveQualifiedTypePath` 在进入下一层引用项目时，改为调用 `current.ReferencedResolver(alias)`。此前每一跳独立调用 `BuildProjectReferenceResolver`，会绕开引用图共享缓存。
+- `44433f6`：新增 `TestQualifiedTypePathReusesGraphScopedResolversAndExports`，覆盖 First → Second → Third，检查重复获取 Second Resolver 的指针一致性，以及类型 Symbol 与 Second 导出视图的指针一致性。
+- 测试使用 Public UDT 声明，避免把 Procedure 错当作可解析类型。
+
+### 验证状态
+- 最新代码提交：`44433f6778879a4fb1039f13e14c4dfb2eece29e`。
+- 目前 GitHub combined status 与 workflow-run 查询均未返回可用检查记录；不能据此判断测试通过。本轮未在本地工作树运行 Go 命令。
+- P4-30 的五项测试与 P4-31 的三项验收均待 Go 1.23 CI 验收。计划登记暂为 341/530（64.3%），仅代表 checkbox 完成率。
+
+### 下一步
+1. 检查最新代码提交是否触发 Go 1.23 CI；若 workflow 未出现，检查仓库 Actions 配置与触发方式，避免把空状态当成通过。
+2. 若测试失败，按日志修复类型路径缓存或测试夹具，再更新计划勾选和统计。
+3. 继续 ByRef 异常退出的最小 storage-cell 诊断；先隔离普通调用，再叠加 Err.Raise / Resume Next。
+4. ParamArray 数组变量作为单一实参的规则仍需 Windows Office VBA 差分证据，不能按 VB.NET 规则猜测。
+5. GoVBA 仍只实现 VBA 语言和运行时；Office 对象模型后续通过 Adapter 接入用户已有 Go Office 内核。
