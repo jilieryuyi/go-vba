@@ -2857,7 +2857,6 @@ Done:`),
 	}
 }
 
-
 func TestAtoBtoAHandlerRemainsActiveAcrossNestedProjectHandler(t *testing.T) {
 	projectA := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	projectB := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -2909,8 +2908,8 @@ Done:`),
 	}
 
 	for _, tc := range []struct {
-		ctx *EvaluationContext
-		mod string
+		ctx  *EvaluationContext
+		mod  string
 		name string
 		want int64
 	}{
