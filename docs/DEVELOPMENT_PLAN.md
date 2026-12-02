@@ -1341,6 +1341,6 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 遗漏的 Source、Description、HelpFile、HelpContext 继承当前 Err 状态。
 - [x] Missing 视为省略；Empty 视为显式参数，按 VBA 转换规则覆盖已有值。
 - [x] 新增遗漏参数继承与显式 Empty/0 覆盖测试。
-- [ ] 等待有效 Go 1.23 Runner 对 gofmt、go test ./...、go vet ./... 验收。Run 46887773061 已请求重跑。
+- [ ] 等待有效 Go 1.23 Runner 对 gofmt、go test ./...、go vet ./... 验收。Run 46887773061 的 Attempt 2 仍未分配 Runner（runner_id=0、steps 为空）。
 - 提交：实现 0e1959bfbe5a59cd685607ad261c25bd2e16ef9e；测试 00493e8ddfcafd06cf158babd8c525c6ffde1708。
 - 规范：MS-VBAL Raise 规定省略参数继承 Err 对象中未清除的属性。
