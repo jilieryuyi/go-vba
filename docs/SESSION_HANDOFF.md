@@ -1748,6 +1748,6 @@
 - 新增两组直接运行时回归：遗漏参数继承旧元数据；显式 Empty/0 清除旧元数据。现有 Err.Raise 默认错误描述、vbObjectError、溢出不修改状态等测试保留。
 - 实现提交：0e1959bfbe5a59cd685607ad261c25bd2e16ef9e；测试提交：00493e8ddfcafd06cf158babd8c525c6ffde1708。
 - 规范依据：MS-VBAL Raise 说明未指定参数时，Err 对象中尚未清除的属性值用于新错误；Microsoft Learn Err object 说明 Clear 与 Resume Next/Exit 相关状态清理行为。
-- CI Run 46887773061 最初也因 Runner 不可用而失败；已请求 GitHub 重跑失败 Job，目前重新进入 queued，需后续确认是否实际分配 Runner 并执行测试。
+- CI Run 46887773061 初次与 Attempt 2 重跑均失败；两次 Job 都未分配 Runner（runner_id=0、steps 为空），没有执行 Go 检查。需要 Runner 服务恢复后再次验证。
 - 本轮不增加完成数，进度仍按 342/522（65.5%）记录，等待有效 CI 验收。
 - 下一步：继续 Err.Raise Number 范围、vbObjectError 自定义错误及 Error(number) 规则矩阵；再补充 Err 状态在 Resume/Resume Next/Exit Sub/Function 的清理生命周期端到端测试。
