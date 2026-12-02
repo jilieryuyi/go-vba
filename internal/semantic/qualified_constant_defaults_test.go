@@ -383,7 +383,6 @@ func TestOptionalDefaultsRejectTransitiveProjectConstantCycle(t *testing.T) {
 	}
 }
 
-
 func TestOptionalDefaultsRejectMixedCrossProjectConstantEnumCycle(t *testing.T) {
 	projectA, err := project.New("ProjectA")
 	if err != nil {
