@@ -12,9 +12,9 @@ import (
 )
 
 var (
-	ErrNotConstantExpression   = errors.New("expression is not a compile-time constant")
-	ErrConstantOverflow        = errors.New("constant expression overflows")
-	ErrConstantDivisionByZero  = errors.New("constant expression divides by zero")
+	ErrNotConstantExpression  = errors.New("expression is not a compile-time constant")
+	ErrConstantOverflow       = errors.New("constant expression overflows")
+	ErrConstantDivisionByZero = errors.New("constant expression divides by zero")
 )
 
 // ConstantValue is the small value domain used by semantic constant evaluation.
