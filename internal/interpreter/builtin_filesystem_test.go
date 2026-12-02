@@ -392,3 +392,26 @@ func TestDirectoryMutationRequiresOptionalCapability(t *testing.T) {
 		}
 	}
 }
+
+
+func TestDirFailedNewSearchClearsPreviousCursor(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&testFileSystem{})
+	first, err := ctx.Evaluate(parseExpressionForContext(`Dir("*.txt")`))
+	if err != nil {
+		t.Fatalf("initial Dir: %v", err)
+	}
+	if got, _ := first.Text(); got != "alpha.txt" {
+		t.Fatalf("initial Dir = %q", got)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("[")`)); err == nil {
+		t.Fatal("invalid pattern must fail")
+	}
+	next, err := ctx.Evaluate(parseExpressionForContext("Dir()"))
+	if err != nil {
+		t.Fatalf("Dir after failed search: %v", err)
+	}
+	if got, _ := next.Text(); got != "" {
+		t.Fatalf("Dir after failed search = %q, want empty", got)
+	}
+}
