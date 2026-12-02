@@ -962,6 +962,33 @@ func builtinStr(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err := requireBuiltinArity("Str", arguments, 1, 1); err != nil {
 		return runtime.Variant{}, err
 	}
+	// Currency and Decimal carry exact fixed-point values. Preserve their
+	// precision instead of routing them through binary floating point.
+	switch arguments[0].Kind() {
+	case runtime.CurrencyKind:
+		n, err := arguments[0].Int64()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		formatted := formatVBACurrency(n)
+		if n >= 0 {
+			formatted = " " + formatted
+		}
+		return runtime.String(formatted), nil
+	case runtime.DecimalKind:
+		n, err := arguments[0].DecimalValue()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		formatted := strings.TrimRight(strings.TrimRight(n.FloatString(28), "0"), ".")
+		if formatted == "" || formatted == "-0" {
+			formatted = "0"
+		}
+		if n.Sign() >= 0 {
+			formatted = " " + formatted
+		}
+		return runtime.String(formatted), nil
+	}
 	number, err := runtime.Convert(arguments[0], runtime.DoubleKind)
 	if err != nil {
 		return runtime.Variant{}, fmt.Errorf("Str: %w", err)
@@ -985,6 +1012,26 @@ func builtinStr(arguments []runtime.Variant) (runtime.Variant, error) {
 		formatted = " " + formatted
 	}
 	return runtime.String(formatted), nil
+}
+
+// formatVBACurrency renders the signed 64-bit value scaled by 10,000
+// without passing through float64.
+func formatVBACurrency(scaled int64) string {
+	negative := scaled < 0
+	magnitude := uint64(scaled)
+	if negative {
+		magnitude = uint64(-(scaled + 1)) + 1
+	}
+	formatted := strconv.FormatUint(magnitude/10000, 10)
+	fraction := fmt.Sprintf("%04d", magnitude%10000)
+	fraction = strings.TrimRight(fraction, "0")
+	if fraction != "" {
+		formatted += "." + fraction
+	}
+	if negative {
+		return "-" + formatted
+	}
+	return formatted
 }
 
 // formatVBAStrNumber follows the numeric-to-String precision and notation
