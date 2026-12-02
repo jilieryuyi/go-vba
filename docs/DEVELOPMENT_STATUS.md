@@ -2878,3 +2878,10 @@
 - 测试提交：`9655dca71d65e6de38fe9a2cd1141ac0c523fab5`；格式修正：`363176083c81265f6ac279bcbac0564254ffe8fc`。
 - 该测试验证的是显式 Host/Loader 项目引用调用 API 的错误退出恢复；源码级调用路径仍需独立覆盖。
 
+## 2026-12-02 — 源码级跨项目 ByRef 错误退出
+
+- 新增 `TestSourceLevelCrossProjectByRefRestoresFramesAfterRuntimeError`，通过真实 VBA 源码 `Call Lib.Api.MutateThenRaise(value)` 覆盖跨项目调用，而不再只验证 Host API 入口。
+- 目标过程修改 ByRef 参数、更新目标模块变量后执行 `Err.Raise`；验证调用方变量保留修改、目标模块状态保留，且 caller/target 的调用深度、调用栈、执行深度、当前模块和活动变量环境均恢复。
+- CI Run `46836661459`（Go 1.23）已通过 gofmt、`go test ./...`、`go vet ./...`。
+- 测试实现提交 `3bb25137ad275d220b614815a72013d24895c00d`；格式规范提交 `4db9ee3db90672f98ec0d1704709a333e82cb4bd`。
+
