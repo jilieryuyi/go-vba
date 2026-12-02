@@ -89,6 +89,11 @@ func (c *EvaluationContext) startDir(pattern string, attributes int32) (runtime.
 	if mask == "" {
 		mask = "*"
 	}
+	// Windows Dir treats *.* as the all-files wildcard, including names
+	// without an extension. Go's path.Match does not, so normalize it here.
+	if mask == "*.*" {
+		mask = "*"
+	}
 	entries, err := reader.ReadDir(directory)
 	if err != nil {
 		return runtime.Variant{}, fmt.Errorf("Dir %q: %w", pattern, err)
