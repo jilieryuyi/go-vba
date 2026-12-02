@@ -1525,6 +1525,9 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 	if paramArrayIndex < 0 && len(call.Arguments) > len(parameters) {
 		return runtime.Variant{}, fmt.Errorf("%w: %w: %s accepts at most %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(parameters), len(call.Arguments))
 	}
+	if err := validateProcedureArgumentShape(procedure, call.Arguments, paramArrayIndex); err != nil {
+		return runtime.Variant{}, err
+	}
 	paramArrayValues := make([]runtime.Variant, 0)
 
 	nextPosition := 0
