@@ -1,3 +1,28 @@
+## 2026-12-02 — P6-09（续）Error$ 与 HRESULT 兼容
+
+### 本轮交付
+- 注册 `Error$` 内置入口，沿用 `Error` 的错误目录查询逻辑；两者返回字符串数据值。当前 Variant 表示层尚未单独表达函数声明层面的 Variant/String 返回类型差异，需在类型系统/语义层继续补齐。
+- 新增 `runtime.VBAErrorNumberFromHRESULT`：支持 VBA FACILITY_CONTROL HRESULT（低 16 位编码 VBA 错误号）以及已核对的常见 Automation HRESULT：DISP_E_MEMBERNOTFOUND / UNKNOWNNAME → 438、PARAMNOTFOUND → 448、TYPEMISMATCH → 13、OVERFLOW → 6、BADINDEX → 9、BADPARAMCOUNT → 450、PARAMNOTOPTIONAL → 449、DIVBYZERO → 11。
+- `Error(number)` 对负数执行 HRESULT 映射；未识别的负值（包括普通 `vbObjectError + n` 用户错误）保留应用定义错误描述，不伪造标准错误号。
+- 新增 runtime HRESULT 映射表测试，以及 Error$、FACILITY_CONTROL、Automation HRESULT、未知 vbObjectError 回退测试。
+- 未纳入不确定的 HRESULT 映射（例如 E_POINTER）；未知映射继续走应用定义错误文本。
+
+### 本轮提交
+- HRESULT 初版：`9d47deee11b595c81a0c2f73507b105d4c62082d`
+- Error HRESULT 查询：`43296756bbfaee8140b92d3fa0bf4e9af9c2ff49`
+- 注册 Error$：`44c8a549104f57be245a7fe779082fe230f42ea4`
+- 删除未经证实的 E_POINTER 映射：`ccb3a45c954d81f19ee8cb1aa15432c72424eb75`
+- 限定到已核对 HRESULT 集合：`0c5b340b3d3d4eec2e7ed02c72cfb2b3e3d4a82b`
+- runtime 测试：`97f35ff2027389ad37510a0c29e4ac86658c391c`
+- interpreter 测试：`5dd8c02bdfba8b6325a2c115d4b58ab791789156`
+
+### 验证边界
+- GitHub commit workflow 查询对测试提交 `5dd8c02` 返回空列表；本轮没有有效 CI 结果，未确认 gofmt、`go test ./...`、`go vet ./...`。P6-09 仍不计入已完成数。
+- 规范：MS-VBAL Error / Error$ 规定两者语义一致，但 Error$ 声明返回 String；负数错误码允许，标准 HRESULT 映射属实现行为。Microsoft.VisualBasic 参考实现提供 FACILITY_CONTROL 低字映射及常见 Automation HRESULT 对照。
+- 下一步：对照实际词法/语义类型系统，补齐 Error$ 声明返回类型；继续完善错误传播、Resume/Exit 的 Err 清除时机及 HRESULT 映射覆盖。
+
+---
+
 ## 2026-12-02 — P6-09 VBA Error 函数与最近错误状态
 
 ### 本轮交付
