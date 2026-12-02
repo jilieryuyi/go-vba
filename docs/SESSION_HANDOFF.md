@@ -1418,3 +1418,11 @@
 - 复查发现 internal/interpreter/builtin_functions.go 的导入区及 Rnd/Randomize 注册附近存在字面量 \\n / \\t，可能破坏 Go 源码语法；已统一还原为真实换行和制表符。
 - 修复提交：13638ccb54334d286ef693b5d7f4ebc07079a000。
 - 修复后触发的 Actions run 46851256110 仍以 runner_id=0、steps=[] 结束，Runner 没有执行测试命令。不能据此判断代码测试通过或失败。
+
+
+### Format 日期/时间扩展（2026-12-02）
+
+- Format 现支持 Date Variant 的常见格式 token：d/dd/ddd/dddd、m/mm/mmm/mmmm、yy/yyyy、h/hh、n/nn、s/ss、AM/PM、A/P；支持双引号字面量与反斜杠转义。
+- `m`/`mm` 根据相邻小时/秒上下文区分月份和分钟。英文星期/月名称目前是固定实现，尚未由宿主区域设置驱动；不应视为完整 VBA Format 兼容。
+- 日期格式测试新增在 internal/interpreter/builtin_format_test.go。关键提交：日期格式器 38c307be0449586f1ae1fa76f89e39dc807bb90e；修正 92218dfac9868b01f82b68919c28218ce064e4c8；路由 6b992fa1e4311e4e2b3bd9e45a33ba72008a289c；测试 a46ef01cd1cccdf799ab3add93335d9b45c99750。
+- 继续前先检查 Format 实现的 gofmt 和边界情况；Actions Runner 当前仍需要确认是否实际接管。
