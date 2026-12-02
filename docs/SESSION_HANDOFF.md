@@ -1889,3 +1889,14 @@
 - 新增测试目录项 README（无扩展名），验证 Dir("*.*") 连续枚举时能返回该文件。
 - 提交：实现 3cacf40c；测试 b40d6e9d；测试断言修正 e4b27eb6。
 - CI 尚未提供可执行的 job steps；测试未验收。
+
+
+## 2026-12-03 — ChDrive / CurDir(drive) 能力扩展
+
+- 在 `FileSystem` 基础接口之外新增可选 `FileSystemDriveMutator`：`ChangeDrive` 与 `CurrentDirForDrive`。
+- 注册 `ChDrive`，接受一个盘符字母或字母加冒号，规范化为大写字母后交给 provider；不支持驱动器的 provider 会返回明确能力错误。
+- `CurDir()` 与 `CurDir("")` 保持既有行为；`CurDir("C")` / `CurDir("C:")` 通过可选 provider 能力查询指定盘符的当前目录。
+- 新增测试覆盖 ChDrive 切换、CurDir 无参/指定盘符、大小写和冒号规范化、非法盘符、provider 未知盘符。
+- 提交：实现 `0e9686aec10a6fd888d5d03390e6c270eecc3f23`；测试 `31f8aa7f6577a1877a1f446559e8ad0341456215`。
+- 尚未获得有效 Actions job steps；不得宣称 gofmt / go test / go vet 通过。
+- 下一步：取得 CI 可执行日志；复核 Dir 属性过滤和路径分隔符/相对路径语义，再继续 P4 跨过程错误恢复生产逻辑。
