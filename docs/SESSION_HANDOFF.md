@@ -761,3 +761,26 @@
 
 
 - P4-18 Const 依赖闭包任务已验收，计划已勾选。下一步是常量表达式的值模型与运算求值，再做形参目标类型转换/溢出诊断；不要把本轮递归合法性检查描述为常量折叠。
+
+
+## 2026-12-02 — Optional 默认值常量求值器基础版（最新交接）
+
+### 本轮实现
+- 新增 `internal/semantic/constant_eval.go`，提供 `ConstantValue`、`ConstantValueKind`、`EvaluateConstantExpression(expression, scope)`。
+- 求值范围：Integer（十进制/十六进制/八进制 token）、Float、String；Const 引用递归与 cycle detection；Enum.Member（通过枚举 AST 定位成员，避免成员名与 builtin function 冲突）、显式枚举值与隐式 ordinal；True/False/Empty/Null/Nothing keyword literal；Empty/Null 与 vbCr/vbCrLf/vbLf/vbTab/vbNullString/vbBinaryCompare/vbTextCompare 内置常量。
+- 运算范围：一元 + / - / Not；Integer 加减乘、整数除法、Mod、位运算；Float 数值运算（+ - * / ^）；比较；字符串/基础标量 & 拼接；Boolean Not/And/Or/Xor。
+- 失败策略：运行时调用、Date literal、未知标识符、循环 Const 依赖和不支持的类型组合 fail-closed；整数加减/乘法溢出、除零有专用错误。
+- 测试通过真实 Lexer/Parser 解析表达式，覆盖优先级、hex、Const、Enum ordinal、boolean、string concat、division by zero、overflow、function call/date/unknown/cycle rejection。
+- 最终实现代码提交：`777b78d32414255bcc7b52a63cde37d43676cd7f`；Go 1.23 CI Run `46790462562`：Check formatting、`go test ./...`、`go vet ./...` 全部 success。
+
+### 下一轮优先工作
+1. 将求值结果接入 `DiagnoseOptionalParameterDefaults`，增加独立 SEM027/SEM028 诊断（区分不可求值表达式、常量结果不能转换为形参类型/溢出）；不要改变已有 SEM026 的常量依赖闭包语义。
+2. 从 Optional 参数 `TypeReference` 和 `ConstantValue` 建立明确转换矩阵：Variant、Boolean、Byte、Integer、Long、Single、Double、String；严格按 VBA 规则处理范围、舍入、Boolean 的 -1/0 和 String 转换。未实现的 Date/Currency/Decimal/LongLong 等先显式保留 unsupported。
+3. 扩展运算精度与语义：当前 int64/float64 子集不得直接假设等同 VBA 的 Integer/Long/Single/Double/Decimal/Currency/Variant；补充 And/Or/Xor 的混合类型、Imp/Eqv、Is/Like 等边界前先查证 VBA 语义。
+4. 将常量求值与目标类型验证接入 Project Semantic 分析，覆盖 Const 传递链、Enum、内置常量、参数类型范围和源 Span。
+5. 完成后更新计划复选框并按实际 checkbox 重算进度；Windows Office 差分仍单独验收。
+
+### 重要边界
+- `EvaluateConstantExpression` 当前是独立受限子集 API，尚未被 Optional 参数诊断调用。
+- 不支持 VBA 完整数值精度、Decimal/Currency/Date、所有类型后缀和完整 Variant coercion。
+- Go 1.23 CI 通过只证明仓库内部测试通过，不代表 Microsoft Office VBA 差分通过。
