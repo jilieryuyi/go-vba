@@ -903,11 +903,11 @@
 - `8a4be66ca2c667ba3de0450ef95f8ec12f0aa3ef` — 修正测试夹具和测试命名。
 
 ### 验证状态
-- Go 1.23 CI 最新 workflow 正在运行；前一轮测试失败原因已定位为测试自身声明了当前实现明确禁止的 Optional + ParamArray 组合，不是前置校验逻辑失败。
-- 最新提交是否通过 gofmt、`go test ./...`、`go vet ./...` 仍待 workflow 最终结果。
-- 不把尚未通过的任务计入已完成项；当前登记进度为 319/490（65.1%）。
+- Go 1.23 workflow run `46796816054` 对最终代码提交 `2c9841377fa8a60f8fd0e781e57d05124f7b05ec` 已完成，gofmt、`go test ./...`、`go vet ./...` 全部通过。前一轮失败来自测试夹具错误组合 Optional + ParamArray，已修正。
+- 最终代码提交的 gofmt、`go test ./...`、`go vet ./...` 已通过。
+- 不把尚未通过的任务计入已完成项；当前登记进度为 322/492（65.4%）。
 
 ### 下一步
-1. 等待最新 CI 结束并读取失败日志（如有）。
-2. 如通过，补齐更多边界矩阵：显式 Missing 与 Empty/Null、ByRef 写回、ParamArray 0/1/N 和多层转发。
-3. 再推进跨 Project Optional 默认值的跨级依赖闭包和循环诊断。
+1. 扩展参数绑定矩阵：显式 Missing 与 Empty/Null、ByRef 写回、ParamArray 0/1/N 和多层转发。
+2. 推进跨 Project Optional 默认值的跨级依赖闭包和循环诊断。
+3. 加入 Windows Office VBA 差分样例；Go CI 不替代 Office 兼容性验收。
