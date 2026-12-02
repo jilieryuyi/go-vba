@@ -155,6 +155,7 @@ func (fs *testFileSystem) ReadDir(directory string) ([]VBAFileEntry, error) {
 		{Name: "README", Attributes: vbArchiveAttr},
 		{Name: "hidden.txt", Attributes: vbHiddenAttr},
 		{Name: "subdir", IsDir: true},
+		{Name: "attribute-dir", Attributes: vbDirectoryAttr},
 	}, nil
 }
 
@@ -312,6 +313,27 @@ func TestDirEnumerationPatternAttributesAndReset(t *testing.T) {
 	}
 	if got := eval(`Dir("")`); got != "" {
 		t.Fatalf("empty pathname Dir = %q", got)
+	}
+}
+
+func TestDirDirectoryAttributeIsHonoredWithoutIsDirFlag(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&testFileSystem{})
+	value, err := ctx.Evaluate(parseExpressionForContext(`Dir("attribute-dir", 16)`))
+	if err != nil {
+		t.Fatalf("Dir with vbDirectory attribute: %v", err)
+	}
+	got, _ := value.Text()
+	if got != "attribute-dir" {
+		t.Fatalf("Dir returned %q, want attribute-dir", got)
+	}
+	value, err = ctx.Evaluate(parseExpressionForContext(`Dir("attribute-dir")`))
+	if err != nil {
+		t.Fatalf("Dir without vbDirectory: %v", err)
+	}
+	got, _ = value.Text()
+	if got != "" {
+		t.Fatalf("Dir without vbDirectory returned %q, want empty", got)
 	}
 }
 
