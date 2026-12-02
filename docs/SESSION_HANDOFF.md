@@ -1133,3 +1133,13 @@
 - **最终验收：** Go 1.23 Actions run `46833911503` 已通过格式检查、`go test ./...` 和 `go vet ./...`。
 - 这次 CI 纠错非常重要：此前 `19e5fb1` 的 CI 虽然 interpreter 包测试通过，但 semantic 的多 Alias 测试仍失败；只有最终提交 `02e4a89` 的完整流水线通过，才算本轮验收完成。
 - 下一步优先：完善 `InvokePublicProcedure` 的 ParamArray 约束与 ByRef 参数回写测试；随后建立过程异常退出（`Err.Raise` / `Resume Next`）时调用帧和 storage-cell 状态的测试矩阵。Office VBA 差分未完成前，不推断 ParamArray 数组变量的展开规则。
+
+
+### P4-32 补充 — Public Host Bridge ParamArray（2026-12-02）
+
+- `InvokePublicProcedure` 现在识别最后一个 `ParamArray As Variant` 形参，并把剩余位置实参打包为 `runtime.Array`。固定参数仍按位置绑定，命名参数仍可用于固定参数，但 ParamArray 自身不可命名。
+- 空 ParamArray 产生 0-based 空数组（`LBound=0`、`UBound=-1`）；一个或多个实参按顺序写入 Variant 数组。ByVal 引用实参读取当前值并复制，不建立 ByRef 链。
+- 增加测试覆盖空/单元素/多元素 ParamArray，以及命名 ParamArray 和无 ParamArray 超额实参拒绝。
+- 实现提交：`6a00d723c248ff210e88c3a9435eaf9c57b268b0`；测试提交：`4ea92d7d16f9c4b5b34dc11bdb163f586503b177`；格式提交：`7c961499339f764e6e544ebf1de2538c0977470c`。
+- **验收：** Go 1.23 Actions run `46834282527` 通过 gofmt、`go test ./...`、`go vet ./...`。随后仅空行格式修复提交 `ce8a2b0370c3403ed878e55a51b4a636ac2d255e`，其 workflow 仍待最终状态。
+- 下一步进入跨 Project ByRef 的调用帧和异常退出写回验证；ParamArray 对象/数组元素与 Office VBA 实机差分仍未完成。
