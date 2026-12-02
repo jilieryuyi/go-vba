@@ -1092,3 +1092,15 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 补齐 VBA Enum 对表达式类型、常量可见性、跨模块/跨 Project 引用的 Office 差分行为。
 - [ ] 处理显式 Enum 成员的更复杂常量表达式与错误诊断优先级，验证是否需要与 SEM026/SEM027 去重。
 - **CI：** Go 1.23 Run 46792709471，Check formatting、go test ./...、go vet ./... 全部通过。
+
+
+#### P4-21 — 跨 Project Const / Enum 编译期求值作用域（2026-12-02）
+
+- [x] 为语义 Symbol 保留声明模块作用域与 ProjectIdentity，导出符号被导入其他项目后仍可回溯其原始声明环境。
+- [x] Optional 默认值的 Const 依赖闭包检查在声明项目的模块作用域中递归，允许 Public Const 依赖同模块 Private Const，同时不向消费项目暴露该 Private 名称。
+- [x] 常量求值器在求值导入的 Public Const / Enum.Member 时切回声明作用域，保证私有依赖、枚举显式表达式及循环检测使用正确的源项目符号表。
+- [x] 增加跨 Project 正向测试：Public Const 与 Public Enum 成员依赖 Private Const，作为消费项目 Optional 默认值时通过 SEM026–SEM029 检查。
+- [x] 增加负向测试：消费项目直接引用 Private Const，以及引用 Option Private Module 中的 Public Const / Enum，均保持不可见。
+- [x] Go 1.23 CI Run 46793904371：Check formatting、go test ./...、go vet ./... 全部通过。
+- [ ] 支持并验证 ProjectAlias.ModuleName.PublicConst 与模块限定 Enum.Member 的常量表达式求值；继续覆盖多引用重名优先级及歧义诊断。
+- **边界：** 本轮只修正已导入符号的常量依赖求值作用域；不代表完整跨 Project 名称解析、Office 常量编译行为或完整 VBA 常量表达式兼容。
