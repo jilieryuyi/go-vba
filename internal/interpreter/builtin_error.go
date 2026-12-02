@@ -31,6 +31,11 @@ func (c *EvaluationContext) builtinError(arguments []runtime.Variant) (runtime.V
 	if number > 65535 {
 		return runtime.Variant{}, fmt.Errorf("Error: %w", runtime.ErrOverflow)
 	}
+	if number < 0 {
+		if mapped, ok := runtime.VBAErrorNumberFromHRESULT(number); ok {
+			number = int64(mapped)
+		}
+	}
 	if number == 0 {
 		return runtime.String(""), nil
 	}
