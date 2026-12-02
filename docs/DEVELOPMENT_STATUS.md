@@ -2960,3 +2960,12 @@
 - 新增 `TestErrStateDoesNotWrapOutOfRangeHostMetadata` 覆盖 HostError Number/HelpContext 超范围、Overflow 描述及 Source 保留。
 - 测试构造使用 `LongLong` 输入以表达超出 VBA Long 的数值；此前曾因测试直接把超范围常量传给 `runtime.Long(int32)` 而编译失败，已修正。提交 `6fbefbf260525c7d468eb6878f8d71e14bbcde7d` 的 CI Run `46842818941` 全部通过。
 - HostError 入口实现提交 `952d8d559b66e88cb9a1939c0518dc5e0eef5ca3` 首次 CI 因删除 `errors` import 的后续提交尚未到达而失败；移除过时 import 的提交 `f8127040ae1a7992e64d5175a69ee5d9c5c132d7` 格式检查成功，测试提交/格式修复后的最终 Run `46843039842` 截至本记录仍在执行，尚未取得最终 test/vet 结果。
+
+
+### P4 — HostError 优先级与元数据保留（2026-12-02）
+
+- 修正 `MapExecutionError` 的优先级：显式 `RuntimeError` 与 `HostError.Number != 0` 具有权威性，不再因为其 Cause 同时匹配 `ErrUnknownProcedure` / `ErrProcedureDepth` 而被覆盖成 35/28。
+- 对 `HostError.Number == 0` 且 Cause 属于解释器专用错误的情况，先通过 `runtime.MapError` 保留 Source、HelpFile、HelpContext、Description 与原始 Cause，再仅覆盖解释器分类对应的 Number；不再通过重新构造 HostError 丢弃元数据。
+- 新增测试覆盖显式 HostError 编号优先、零编号 HostError 的解释器 Cause 分类和元数据保留、已有 RuntimeError 编号不被 Cause 覆盖。
+- 代码提交：`87fa7c08c0f060badd2ca21453edc2261fd89a73`；测试提交：`a73a0e3fc93d88f9c45857735410da0c92986312`；格式整理：`4c3aa055c72b9e6e220c9b44c66063ea53b39186`、`81168f6be04ceae6a3bc685450357f9887be8d22`。
+- CI Runs `46843780216`、`46843813688`、`46843898898` 均快速失败，GitHub job API 未返回 steps/logs（`logs_url` 为 null），目前无法判断是代码检查失败还是 runner 启动问题。已对 Run `46843907401` 发起 failed-job 重跑（attempt 2），最终 gofmt/test/vet 结果待确认；本节不得标记为验收通过。
