@@ -2856,3 +2856,91 @@ Done:`),
 		t.Fatal("cross-project Resume label left caller handler/coordinator state behind")
 	}
 }
+
+
+func TestAtoBtoAHandlerRemainsActiveAcrossNestedProjectHandler(t *testing.T) {
+	projectA := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	projectB := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+
+	if err := projectA.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			{Name: "AfterCallback", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "HandlerEntered", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "HandlerAfterNestedCall", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+		procedure("Callback", ast.SubProcedure, nil, nil, `On Error GoTo Handler
+Call Lib.Api.Fail
+AfterCallback = AfterCallback + 10
+GoTo Done
+Handler:
+HandlerEntered = HandlerEntered + 1
+Call Lib.Api.FailHandled
+HandlerAfterNestedCall = HandlerAfterNestedCall + 1
+Resume Next
+Done:
+AfterCallback = AfterCallback + 100`),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectB.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			{Name: "NestedHandled", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+		procedure("Middle", ast.SubProcedure, nil, nil, `Call Root.Api.Callback`),
+		procedure("Fail", ast.SubProcedure, nil, nil, `Err.Raise 5, "ProjectB.Fail", "initial failure"`),
+		procedure("FailHandled", ast.SubProcedure, nil, nil, `On Error GoTo Handler
+Err.Raise 6, "ProjectB.FailHandled", "nested handled failure"
+GoTo Done
+Handler:
+NestedHandled = NestedHandled + 1
+Resume Next
+Done:`),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectA.RegisterProjectReference("Lib", projectB); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectB.RegisterProjectReference("Root", projectA); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectA.ExecuteModule("Api", parseStatementsForContext("Lib.Api.Middle")); err != nil {
+		t.Fatalf("nested project handler should return to the still-active A handler: %v", err)
+	}
+
+	for _, tc := range []struct {
+		ctx *EvaluationContext
+		mod string
+		name string
+		want int64
+	}{
+		{projectA, "api", "AfterCallback", 110},
+		{projectA, "api", "HandlerEntered", 1},
+		{projectA, "api", "HandlerAfterNestedCall", 1},
+		{projectB, "api", "NestedHandled", 1},
+	} {
+		value, err := tc.ctx.modules[tc.mod].variables.Get(tc.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != tc.want {
+			t.Errorf("%s.%s = %d, want %d", tc.mod, tc.name, got, tc.want)
+		}
+	}
+	for name, ctx := range map[string]*EvaluationContext{"A": projectA, "B": projectB} {
+		if ctx.handlerActive || ctx.resumeNext || ctx.errorLabel != "" {
+			t.Errorf("project %s retained handler state: active=%v resumeNext=%v label=%q",
+				name, ctx.handlerActive, ctx.resumeNext, ctx.errorLabel)
+		}
+		if ctx.callDepth != 0 || len(ctx.callStack) != 0 || ctx.executeDepth != 0 {
+			t.Errorf("project %s retained execution frames: depth=%d stack=%d execute=%d",
+				name, ctx.callDepth, len(ctx.callStack), ctx.executeDepth)
+		}
+		if ctx.currentModule != nil || ctx.Variables != ctx.rootVariables {
+			t.Errorf("project %s did not restore module/root environment", name)
+		}
+	}
+	if projectA.projectExecution.depth() != 0 {
+		t.Fatalf("shared coordinator depth = %d, want 0", projectA.projectExecution.depth())
+	}
+}
