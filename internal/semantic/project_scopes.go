@@ -45,11 +45,11 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 			moduleKind = ClassSymbol
 		}
 		if err := result.Project.Declare(&Symbol{
-			Name:       module.Name,
-			Kind:       moduleKind,
-			Node:       module.Syntax,
-			ModuleName: module.Name,
-			ProjectIdentity: result.ProjectIdentity,
+			Name:             module.Name,
+			Kind:             moduleKind,
+			Node:             module.Syntax,
+			ModuleName:       module.Name,
+			ProjectIdentity:  result.ProjectIdentity,
 			DeclarationScope: result.Project,
 		}); err != nil {
 			return nil, fmt.Errorf("project module %q: %w", module.Name, err)
@@ -192,7 +192,7 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 				if variable == nil {
 					continue
 				}
-				if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable, IsStatic: item.IsStatic, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name}); err != nil {
+				if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable, IsStatic: item.IsStatic, Access: EffectiveAccess(module.Kind, item), ModuleName: module.Name, ProjectIdentity: result.ProjectIdentity, DeclarationScope: scope}); err != nil {
 					return fmt.Errorf("variable %q: %w", variable.Name, err)
 				}
 			}
