@@ -140,7 +140,7 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 			return runtime.Variant{}, fmt.Errorf("%w: Err.Raise number cannot be zero", ErrUnsupportedArgument)
 		}
 		source, description, helpFile := "", "", ""
-		helpContext := int32(0)
+		helpContext := int64(0)
 		if len(arguments) > 1 && arguments[1].Kind() != runtime.MissingKind && arguments[1].Kind() != runtime.EmptyKind {
 			converted, convertErr := runtime.CStr(arguments[1])
 			if convertErr != nil {
@@ -180,7 +180,7 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 			if valueErr != nil {
 				return runtime.Variant{}, valueErr
 			}
-			helpContext = int32(value)
+			helpContext = value
 		}
 		if description == "" {
 			description = "Application-defined or object-defined error"
@@ -189,7 +189,7 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 		if err != nil {
 			return runtime.Variant{}, err
 		}
-		checkedHelpContext, err := checkedErrLong(int64(helpContext), "Raise.HelpContext")
+		checkedHelpContext, err := checkedErrLong(helpContext, "Raise.HelpContext")
 		if err != nil {
 			return runtime.Variant{}, err
 		}
