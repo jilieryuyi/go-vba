@@ -288,6 +288,23 @@ func evaluateConstantBinary(left, right ConstantValue, operator token.Token) (Co
 		}
 		return ConstantValue{Kind: ConstantBoolean, Bool: result}, nil
 	}
+	if left.Kind == ConstantBoolean && right.Kind == ConstantBoolean {
+		a, b := int64(0), int64(0)
+		if left.Bool {
+			a = -1
+		}
+		if right.Bool {
+			b = -1
+		}
+		switch op {
+		case "and":
+			return ConstantValue{Kind: ConstantBoolean, Bool: a&b != 0}, nil
+		case "or":
+			return ConstantValue{Kind: ConstantBoolean, Bool: a|b != 0}, nil
+		case "xor":
+			return ConstantValue{Kind: ConstantBoolean, Bool: a^b != 0}, nil
+		}
+	}
 	if left.Kind == ConstantInteger && right.Kind == ConstantInteger {
 		a, b := left.Int, right.Int
 		switch op {
@@ -302,7 +319,7 @@ func evaluateConstantBinary(left, right ConstantValue, operator token.Token) (Co
 			}
 			return ConstantValue{Kind: ConstantInteger, Int: a - b}, nil
 		case "*":
-			if a != 0 && (a == math.MinInt64 && b == -1 || b == math.MinInt64 && a == -1 || a*b/b != a) {
+			if b != 0 && a != 0 && (a == math.MinInt64 && b == -1 || b == math.MinInt64 && a == -1 || a*b/b != a) {
 				return ConstantValue{}, ErrConstantOverflow
 			}
 			return ConstantValue{Kind: ConstantInteger, Int: a * b}, nil
