@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -98,7 +99,7 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	inputs := make([]ProjectProcedureArgument, len(parameters))
 	nextPosition := 0
 	seenNamed := false
-	for i, input := range supplied {
+	for _, input := range supplied {
 		position := -1
 		if strings.TrimSpace(input.Name) != "" {
 			seenNamed = true
