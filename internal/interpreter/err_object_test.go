@@ -219,7 +219,6 @@ func TestErrStateUsesHostErrorAdapter(t *testing.T) {
 	}
 }
 
-
 func TestErrLongPropertiesRejectOverflowWithoutTruncation(t *testing.T) {
 	state := &errState{number: 17, description: "preserve", source: "existing", helpContext: 23}
 	object := &errObject{state: state}
