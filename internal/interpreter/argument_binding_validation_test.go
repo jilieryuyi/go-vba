@@ -101,7 +101,6 @@ func TestArgumentPreflightPreservesValidNamedOptionalCalls(t *testing.T) {
 	}
 }
 
-
 func TestNamedByRefWriteBackWithOptionalMissingEmptyAndNull(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("counter", runtime.Long(10)); err != nil {
