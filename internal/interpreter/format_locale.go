@@ -3,6 +3,7 @@ package interpreter
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -12,6 +13,13 @@ import (
 type FormatLocaleProvider interface {
 	DecimalSeparator() string
 	GroupingSeparator() string
+}
+
+// FormatDateLocaleProvider is an optional extension for localized date names.
+// Existing numeric-only providers remain source-compatible.
+type FormatDateLocaleProvider interface {
+	MonthName(month time.Month, abbreviated bool) string
+	WeekdayName(day time.Weekday, abbreviated bool) string
 }
 
 // InvariantFormatLocale preserves deterministic dot-decimal/comma-grouping output.
