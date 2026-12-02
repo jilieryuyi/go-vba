@@ -1180,3 +1180,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 覆盖跨 Project Const → Enum.Member → Const 混合依赖循环，并验证产生 SEM026。
 - [ ] Go 1.23 CI 的格式、`go test ./...`、`go vet ./...` 全部通过。
 - **兼容性边界：** 引用顺序优先级当前按 resolver 的声明顺序实现；Windows Office VBA 对多引用同名符号的真实优先级与错误诊断仍需差分确认。
+
+### P4-31 — Project Reference 图缓存一致性与限定类型路径
+
+- [ ] 限定多级类型路径解析复用引用图共享的 Resolver / ExportView 缓存，不在每一跳重新构建独立符号快照。
+- [ ] 增加回归测试，验证路径解析后再次取得中间 Resolver 时对象可复用，且同一引用图中的导出 Symbol 指针身份稳定。
+- [ ] Go 1.23 CI 的格式、`go test ./...`、`go vet ./...` 全部通过。
+- **实现说明：** 已将 `ResolveQualifiedTypePath` 的逐级构建改为调用当前 Resolver 的 `ReferencedResolver`；新增缓存身份回归测试，等待 CI 验收。
+- **兼容性边界：** 本项验证的是内部引用图快照一致性，不代表 Office VBA 对跨项目类型路径的所有规则已完成差分验证。
