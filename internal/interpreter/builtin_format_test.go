@@ -99,7 +99,7 @@ func TestFormatSectionScannerRespectsQuotedAndEscapedSemicolons(t *testing.T) {
 
 func TestFormatDateQuotedLiteralsAndEscapes(t *testing.T) {
 	value := runtime.Date(time.Date(2024, time.March, 5, 16, 7, 9, 0, time.UTC))
-	got, err := formatDateSection(value, `yyyy "said ""hello""" \h:mm`)
+	got, err := formatDateSection(value, `yyyy "said ""hello""" hh\:mm`)
 	if err != nil {
 		t.Fatal(err)
 	}
