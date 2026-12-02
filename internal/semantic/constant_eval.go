@@ -82,12 +82,20 @@ func evaluateConstantExpression(expression ast.Expression, scope *Scope, visitin
 			return ConstantValue{}, ErrNotConstantExpression
 		}
 		enum, enumOK := scope.Lookup(receiver.Name)
-		member, memberOK := scope.Lookup(node.Name)
-		if !enumOK || enum.Kind != EnumSymbol || !memberOK || member.Kind != EnumMemberSymbol ||
-			normalizeName(member.ContainerName) != normalizeName(enum.Name) {
+		if !enumOK || enum.Kind != EnumSymbol {
 			return ConstantValue{}, ErrNotConstantExpression
 		}
-		return evaluateConstantSymbol(member, scope, visiting)
+		declaration, ok := enum.Node.(*ast.EnumDeclaration)
+		if !ok || declaration == nil {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
+		for _, candidate := range declaration.Members {
+			if candidate != nil && normalizeName(candidate.Name) == normalizeName(node.Name) {
+				member := &Symbol{Name: candidate.Name, Kind: EnumMemberSymbol, Node: candidate, ContainerName: declaration.Name}
+				return evaluateConstantSymbol(member, scope, visiting)
+			}
+		}
+		return ConstantValue{}, ErrNotConstantExpression
 	case *ast.UnaryExpression:
 		value, err := evaluateConstantExpression(node.Operand, scope, visiting)
 		if err != nil {
@@ -222,6 +230,18 @@ func evaluateBuiltinConstant(symbol *Symbol) (ConstantValue, error) {
 }
 
 func evaluateLiteral(literal token.Token) (ConstantValue, error) {
+	if literal.Kind == token.Keyword {
+		switch strings.ToLower(literal.Lexeme) {
+		case "true":
+			return ConstantValue{Kind: ConstantBoolean, Bool: true}, nil
+		case "false":
+			return ConstantValue{Kind: ConstantBoolean}, nil
+		case "empty":
+			return ConstantValue{Kind: ConstantEmpty}, nil
+		case "null", "nothing":
+			return ConstantValue{Kind: ConstantNull}, nil
+		}
+	}
 	switch literal.Kind {
 	case token.IntegerLiteral:
 		raw := strings.ReplaceAll(literal.Lexeme, "_", "")
