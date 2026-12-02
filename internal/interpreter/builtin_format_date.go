@@ -143,3 +143,11 @@ func itoa2(value, width int) string {
 	}
 	return result
 }
+
+func formatDateDefault(value runtime.Variant) (runtime.Variant, error) {
+	date, err := value.Time()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.String(date.Format("2006-01-02 15:04:05")), nil
+}
