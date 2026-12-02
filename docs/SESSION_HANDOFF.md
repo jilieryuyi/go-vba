@@ -1546,3 +1546,14 @@
 - 修复 builtin_functions_test.go 原有 import 区域中的字面量转义换行，恢复为正常 Go import 声明：6937695d2084fa0bfc08e74e6c95ef37a3ec0a35。
 - 整理 builtin_functions.go 标准库 import 顺序：6a990a27c101d11c244bbdb0168236ea4e599a16。
 - 以上仅做源码整理；未运行本地 Go 工具链，不能据此宣称编译或测试通过。
+
+
+## 2026-12-02 — P6-27 DateValue / TimeValue 区域化字符串解析首批
+
+- 新增可选 `DateParseLocaleProvider`，通过 `DateLayouts`、`TimeLayouts`、`DateTimeLayouts` 提供 Go time layout 列表；它是 `FormatLocaleProvider` 的可选扩展，不改变旧 Provider 的必需方法。
+- `DateValue` / `TimeValue` 注册为 EvaluationContext 闭包，String 输入使用当前 locale provider；Provider 未实现解析扩展时回退 `InvariantFormatLocale`。非 String 输入仍走原有 `runtime.Convert(..., DateKind)` 路径。
+- DateValue 支持日期和日期时间输入，最终只保留年月日；TimeValue 支持时间和日期时间输入，最终归一到 1899-12-30。解析前去除首尾空白。
+- 新增 invariant ISO/斜线日期、24h/12h 时间布局，以及自定义 `dd.mm.yyyy` / 时间格式测试和未配置格式拒绝测试。
+- 代码提交：`5fbd5152d3055428fbf677f61ab766a8ec5f05f4`、`d2c6fadc718ae474b55e5dc9e43b4b9bda2a177c`、`fc5837d8ab5927dc904bfb74f1620c5a32a95be7`、`da84c33e5a4c9c9b6f529cf8ef3ca01ec99e6e16`、`05e07e48d817a82d3e97d607fd51c8c2cf2377a4`、`bd9e02e1fdbe0cacb2f975a897db8e58bbfc314a`。
+- 验收状态：尚无可验证的 CI status checks（combined status 返回空），当前不能宣称 gofmt / go test / go vet 通过；未进行 Windows Office VBA 差分。P6-27 暂不勾选，开发进度保持 342/522（65.5%）。
+- 后续优先：取得可执行的 CI 验收，补齐更多 invariant 日期时间组合与错误语义；再继续 P6-26 的 Hex/Oct 类型宽度和 Val 后缀规则。
