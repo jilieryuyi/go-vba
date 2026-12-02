@@ -23,26 +23,38 @@ func DiagnoseOptionalParameterDefaults(declaration ast.Declaration, scope *Scope
 	}
 
 	var diagnostics []source.Diagnostic
-	add := func(expression ast.Expression, message string) {
+	add := func(code string, expression ast.Expression, message string) {
 		if expression == nil {
 			return
 		}
 		diagnostics = append(diagnostics, source.Diagnostic{
-			Code: "SEM026", Severity: source.SeverityError,
+			Code: code, Severity: source.SeverityError,
 			Message: message, Span: expression.GetSpan(),
 		})
-	}
-	var visit func(ast.Expression)
-	visit = func(expression ast.Expression) {
-		if !isConstantDefaultExpression(expression, scope, make(map[*Symbol]bool)) {
-			add(expression, "Optional parameter default must resolve entirely to compile-time constants")
-		}
 	}
 	for _, parameter := range parameters {
 		if parameter == nil || !parameter.Optional || parameter.Default == nil {
 			continue
 		}
-		visit(parameter.Default)
+		expression := parameter.Default
+		if !isConstantDefaultExpression(expression, scope, make(map[*Symbol]bool)) {
+			add("SEM026", expression, "Optional parameter default must resolve entirely to compile-time constants")
+			continue
+		}
+		value, err := EvaluateConstantExpression(expression, scope)
+		if err != nil {
+			add("SEM027", expression, "Optional parameter default cannot be evaluated as a supported compile-time constant: "+err.Error())
+			continue
+		}
+		typeName := ""
+		isVariant := true
+		if parameter.Type != nil {
+			typeName = parameter.Type.Name
+			isVariant = parameter.Type.IsVariant || normalizeName(typeName) == "variant"
+		}
+		if err := ConvertConstantToParameterType(value, typeName, isVariant); err != nil {
+			add("SEM028", expression, "Optional parameter default is incompatible with its declared type: "+err.Error())
+		}
 	}
 	return diagnostics
 }
