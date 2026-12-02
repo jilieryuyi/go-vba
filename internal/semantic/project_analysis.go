@@ -63,7 +63,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		// then VBA built-ins.
 		moduleScope.Parent = references.importScope(referenceScope)
 		for _, declaration := range module.Syntax.Declarations {
-			result.Diagnostics = append(result.Diagnostics, DiagnoseOptionalParameterDefaults(declaration, moduleScope)...)
+			result.Diagnostics = append(result.Diagnostics, DiagnoseOptionalParameterDefaults(declaration, moduleScope, references)...)
 			if enumDeclaration, ok := declaration.(*ast.EnumDeclaration); ok {
 				result.Diagnostics = append(result.Diagnostics, DiagnoseEnumValues(enumDeclaration, moduleScope)...)
 			}
