@@ -26,6 +26,17 @@ type errObject struct {
 	state *errState
 }
 
+// clear resets the public Err properties while preserving the independent
+// most-recently-raised error record used by Error() without an argument.
+func (s *errState) clear() {
+	if s == nil {
+		return
+	}
+	s.number, s.description, s.source = 0, "", ""
+	s.helpFile, s.helpContext = "", 0
+	s.lastDllError = 0
+}
+
 func checkedErrLong(value int64, member string) (int32, error) {
 	if value < -2147483648 || value > 2147483647 {
 		return 0, fmt.Errorf("%w: Err.%s value %d is outside the VBA Long range", runtime.ErrOverflow, member, value)
@@ -124,9 +135,7 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 		if len(arguments) != 0 {
 			return runtime.Variant{}, fmt.Errorf("%w: Err.Clear takes no arguments", ErrUnsupportedArgument)
 		}
-		o.state.number, o.state.description, o.state.source = 0, "", ""
-		o.state.helpFile, o.state.helpContext = "", 0
-		o.state.lastDllError = 0
+		o.state.clear()
 		return runtime.Empty(), nil
 	case "raise":
 		if len(arguments) < 1 || len(arguments) > 5 {
