@@ -1253,3 +1253,13 @@
 - 初始提交 `5bd689a` / `408d310` 对应的 CI Run `46841911541`、`46841939647` 均在 Check formatting 阶段失败，原因仅为新增测试文件多余空行及结构体字段未按 gofmt 对齐；Go test 与 vet 因格式步骤失败而跳过。
 - 已通过提交 `37559dedb641dbd95524ac09a746421b89f7fbdf` 修复格式。
 - 修复提交对应 Run `46842092529` 已触发；截至本记录更新时仍在执行 Go 1.23 workflow，尚无最终 test/vet 结果。后续必须以该 Run 的最终状态验收，不得以格式修复推断测试通过。
+
+
+## 2026-12-02 — Err Long 边界检查与上一轮 CI 验收
+
+- 上一轮 A→B→A 嵌套错误处理器回归最终已通过：格式修复后的提交 `37559dedb641dbd95524ac09a746421b89f7fbdf` 及其后续交接文档提交 `50543517cb05044e87ccf7b209fa62257e8b9c0b`、`186a5129bcc96a84b1046cce3f8cf15de991ba3f` 对应 Actions Runs `46842196333`、`46842184196` 均成功。此前格式失败的测试提交未执行 go test/vet。
+- 本轮发现 `Err.Number`、`Err.HelpContext` 与 `Err.Raise` 参数直接转换为 `int32` 会在超出 VBA Long 范围时回绕，新增 `checkedErrLong` 在窄化前拒绝越界，并保证 `Err.Raise` 参数校验失败时不修改既有 Err 状态。
+- 新增边界测试覆盖正/负 Number 溢出、HelpContext 溢出，以及 `Err.Raise` Number/HelpContext 溢出。
+- 提交：实现 `daa0b0824f03aad7449ea629020e6835bedd60ac`；HelpContext 保留 int64 后再校验 `0415972c49428c2053e68ca11638f0ce235918de`；测试 `69db820631ee4aff13ccab63ff52d513938dfea8`；格式修复 `4f1a347830fee28e54e31324f23bf58f2a62a8eb`；再次去除 gofmt 检出的多余空行 `1684e069a0a40e2890dbee915bbfd8e7732e6a98`。
+- CI：实现 Run `46842490552` 成功；HelpContext 修正 Run `46842508532` 成功；测试 Run `46842548837` 因新增测试文件多余空行失败，日志已确认只在 Check formatting 阶段失败，go test/vet 被跳过；修复提交 Run `46842591012` 触发时仍在运行。后续必须检查最终 Run 的完整结果。
+- 下一步：先验收 `1684e069...` 及文档提交对应 CI；若 go test 暴露问题立即修复。之后扩展 Err 元数据的 HostError 边界校验和跨项目 Err.Source 多次捕获/重抛测试，再推进错误编号映射目录；不得宣称已完成 Office VBA 实机兼容。
