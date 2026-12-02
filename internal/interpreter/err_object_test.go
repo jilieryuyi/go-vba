@@ -316,6 +316,33 @@ func TestErrStateDoesNotWrapOutOfRangeHostMetadata(t *testing.T) {
 }
 
 
+const vbObjectErrorTestNumber int64 = 10001
+
+func TestErrRaiseUsesCatalogDescriptionWhenOmitted(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		number      int64
+		want        string
+	}{
+		{name: "known VBA error", number: 6, want: "Overflow"},
+		{name: "custom error", number:  vbObjectErrorTestNumber, want: "Application-defined or object-defined error"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			state := &errState{}
+			object := &errObject{state: state}
+			_, raised := object.InvokeMember("Raise", []runtime.Variant{runtime.LongLong(tc.number)})
+			var runtimeErr *runtime.RuntimeError
+			if !errors.As(raised, &runtimeErr) {
+				t.Fatalf("Err.Raise error = %v, want RuntimeError", raised)
+			}
+			if state.description != tc.want || runtimeErr.Description != tc.want {
+				t.Fatalf("description state/error = %q/%q, want %q", state.description, runtimeErr.Description, tc.want)
+			}
+		})
+	}
+}
+
+
 func TestErrClearResetsLastDllErrorAndAllMetadata(t *testing.T) {
 	state := &errState{
 		number: 5, description: "failure", source: "Native.Api",
