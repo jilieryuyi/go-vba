@@ -343,3 +343,16 @@ func TestFormatDateUsesHostPunctuationAndMeridiem(t *testing.T) {
 		}
 	}
 }
+
+func TestContainsUnquotedDateToken(t *testing.T) {
+	for _, tc := range []struct { format string; want bool }{
+		{`hh:mm AM/PM`, true},
+		{`hh:mm "AM/PM"`, false},
+		{`hh:mm \\A\\M\\/\\P\\M`, false},
+		{`"a/p" hh:mm`, false},
+	} {
+		if got := containsUnquotedDateToken(strings.ToLower(tc.format), "am/pm") || containsUnquotedDateToken(strings.ToLower(tc.format), "a/p"); got != tc.want {
+			t.Errorf("containsUnquotedDateToken(%q) = %v, want %v", tc.format, got, tc.want)
+		}
+	}
+}
