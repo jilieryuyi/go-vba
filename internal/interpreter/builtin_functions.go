@@ -1037,12 +1037,16 @@ func builtinVal(arguments []runtime.Variant) (runtime.Variant, error) {
 	}, input)
 	input = strings.TrimLeftFunc(input, unicode.IsSpace)
 
-	value, err := parseVBANumericPrefix(input)
-	if err != nil {
-		return runtime.Variant{}, fmt.Errorf("Val: %w", err)
+	prefix, hasPrefix := scanVBANumericPrefix(input)
+	value := float64(0)
+	if hasPrefix {
+		value, err = parseVBANumericPrefixAt(input, prefix)
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("Val: %w", err)
+		}
 	}
-	if end := vbaNumericPrefixEnd(input); end >= 0 && end < len(input) {
-		if target, ok := vbaValSuffixKind(input[end]); ok {
+	if hasPrefix && prefix.end < len(input) {
+		if target, ok := vbaValSuffixKind(input[prefix.end]); ok {
 			if isVBASuffixIntegerKind(target) && math.Trunc(value) != value {
 				return runtime.Variant{}, fmt.Errorf("Val: %w", runtime.ErrTypeMismatch)
 			}
@@ -1189,13 +1193,17 @@ func signedVBARadixValue(value uint64) float64 {
 
 func parseVBANumericPrefix(input string) (float64, error) {
 	input = strings.TrimLeftFunc(input, unicode.IsSpace)
-	if input == "" {
-		return 0, nil
-	}
 	prefix, ok := scanVBANumericPrefix(input)
 	if !ok {
 		return 0, nil
 	}
+	return parseVBANumericPrefixAt(input, prefix)
+}
+
+// parseVBANumericPrefixAt converts a token whose boundary has already been
+// established by scanVBANumericPrefix. Val uses this helper to avoid scanning
+// the same input again when it also checks a deprecated type suffix.
+func parseVBANumericPrefixAt(input string, prefix vbaNumericPrefix) (float64, error) {
 	sign := 1.0
 	if input[0] == '-' {
 		sign = -1
