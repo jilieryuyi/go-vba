@@ -89,7 +89,16 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 		return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleName, procedureName)
 	}
 	parameters := procedure.Parameters
-	if len(supplied) > len(parameters) {
+	paramArrayIndex := -1
+	for i, parameter := range parameters {
+		if parameter != nil && parameter.ParamArray {
+			if paramArrayIndex >= 0 || i != len(parameters)-1 || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) || len(parameter.Dimensions) != 0 {
+				return runtime.Variant{}, fmt.Errorf("%w: invalid ParamArray declaration %s", ErrUnsupportedArgument, parameter.Name)
+			}
+			paramArrayIndex = i
+		}
+	}
+	if paramArrayIndex < 0 && len(supplied) > len(parameters) {
 		return runtime.Variant{}, fmt.Errorf("%w: %w: %s accepts at most %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(parameters), len(supplied))
 	}
 
@@ -97,6 +106,7 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	// evaluating Optional defaults. This keeps invalid host calls side-effect free.
 	assigned := make([]bool, len(parameters))
 	inputs := make([]ProjectProcedureArgument, len(parameters))
+	paramArrayInputs := make([]ProjectProcedureArgument, 0)
 	nextPosition := 0
 	seenNamed := false
 	for _, input := range supplied {
@@ -121,6 +131,13 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 			}
 			for nextPosition < len(parameters) && assigned[nextPosition] {
 				nextPosition++
+			}
+			if paramArrayIndex >= 0 && nextPosition >= paramArrayIndex {
+				if input.Missing {
+					return runtime.Variant{}, fmt.Errorf("%w: omitted placeholders are not valid ParamArray elements", ErrUnsupportedArgument)
+				}
+				paramArrayInputs = append(paramArrayInputs, input)
+				continue
 			}
 			position = nextPosition
 			nextPosition++
@@ -148,6 +165,28 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	for i, parameter := range parameters {
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
+		}
+		if i == paramArrayIndex {
+			values := make([]runtime.Variant, 0, len(paramArrayInputs))
+			for _, input := range paramArrayInputs {
+				if input.Missing {
+					return runtime.Variant{}, fmt.Errorf("%w: omitted placeholders are not valid ParamArray elements", ErrUnsupportedArgument)
+				}
+				if input.Reference != nil {
+					if input.Reference.cell == nil || input.Reference.owner == nil {
+						return runtime.Variant{}, fmt.Errorf("%w: invalid ParamArray variable reference", ErrUnsupportedArgument)
+					}
+					value, evalErr := input.Reference.cell.currentValue()
+					if evalErr != nil {
+						return runtime.Variant{}, evalErr
+					}
+					values = append(values, value)
+				} else {
+					values = append(values, input.Value.Clone())
+				}
+			}
+			arguments[i] = procedureArgument{value: runtime.Array(values)}
+			continue
 		}
 		if !assigned[i] {
 			if !parameter.Optional {
