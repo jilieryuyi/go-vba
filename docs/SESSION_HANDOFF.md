@@ -1859,3 +1859,14 @@
 - CI 尚未有效验收：实现 Run 46977518368 无 steps；测试 Run 46977543312 当时仍 queued。任务暂不计入完成数。
 - 已知限制：Kill 暂不支持 * / ? 通配符；后续需设计可枚举、可删除的可选 provider 能力并补充语义测试。
 - 后续优先级：先确认当前 CI Runner 是否恢复；再实现 Kill 通配符删除、FileCopy 目标路径冲突/目录语义；继续 P4 跨过程 Resume 的生产逻辑，而不是仅增加测试覆盖。
+
+
+## 2026-12-03 — FileCopy / Kill 文件变更能力扩展
+
+- 基础 FileSystem 继续保持只读；FileSystemMutator 是可选扩展，负责 CopyFile / RemoveFile。
+- FileSystemPatternMutator 是另一个可选扩展，负责 Kill 的 * / ? 通配符删除；模式解释、目录隔离、权限和沙箱由 provider 决定。
+- FileCopy 先 Stat 源路径，拒绝不存在路径和目录源，再调用 provider 复制；Kill 单路径拒绝目录，通配符调用 provider 批量删除。
+- 测试覆盖复制/删除、通配符、无匹配、缺失源、目录源、目标冲突、只读 provider 能力拒绝。
+- 最近提交：实现 e7c5491aa6885ab3f2c8c29dae3a52eff7bd8256、6cec44446e449188860128c3e67dc4e89aeacb9e、e1fe3268d2b3fe92344823c4bb97d6cc92c582a8；测试 41639b7e382ed658cc8255dcd588c394b5244564、ac3915008c6487ab58fa8f426384d0427dd5c7f0、63b8d6a16f3d8af6928e46d48bf8a3aec0e53bde。
+- Actions 当前无法给出有效执行记录：Jobs 返回 steps=null，不能据此宣称 Go 测试通过；该批未计入验收完成数。
+- 下一步先在 Runner 可用后验证整仓，再扩展文件系统 provider 契约测试；P4 跨过程 Resume 的生产逻辑仍是下一项核心工作。
