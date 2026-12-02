@@ -806,3 +806,23 @@
 ### 当前限制
 - SEM027/SEM028 的求值/转换是保守子集；Date、Currency、Decimal、LongLong、LongPtr、完整 Variant 子类型和区域设置敏感转换尚未支持。
 - 不宣称已实现完整 VBA 常量表达式或类型转换兼容。
+
+
+## 2026-12-02 — Enum 常量求值与 Long 范围检查（最新交接）
+
+### 本轮完成
+- 新增 `internal/semantic/enum_diagnostics.go`，导出 `DiagnoseEnumValues(*ast.EnumDeclaration, *Scope)`。每个成员必须能求值为整数常量，且落在 VBA Enum 的 Long 范围 -2147483648..2147483647；不满足输出 SEM029，定位具体 EnumMember。
+- 在 `AnalyzeProjectSemantics` 模块声明分析阶段调用 Enum 校验，保证普通项目分析即可发现非法枚举值。
+- 隐式 ordinal 通过现有 evaluator 从前序成员递增，显式值改变后续隐式成员的基准；覆盖 Long.Max 后的隐式溢出、Long.Min 边界、下界溢出、浮点/字符串值。
+- 修复限定 Enum.Member 求值的循环检测：之前每次按 Enum AST 查找成员后创建临时 Symbol，导致 visiting map 无法识别同一成员的重复访问；现在 `findEnumMemberSymbol` 从 Scope 链查找与 AST 成员指针匹配的稳定 Symbol，覆盖限定 A→B→A 循环。
+- 最终代码提交：`91e9dc1f432f0b40cf9b4b3ae42460b3910b928f`；Go 1.23 CI Run `46792709471` Check formatting、`go test ./...`、`go vet ./...` 全部 success。
+
+### 下一轮优先级
+1. 补跨 Project 导入的 Public Const / Enum 默认值求值矩阵，检查引用顺序、可见性、重名和模块限定访问边界；不能因为 scope 中能 Lookup 就忽略导出规则。
+2. 验证 Enum 显式值对跨模块 Const、Enum.Member 的解析顺序及循环检测；补 Windows Office VBA 差分样例。
+3. 推进 Named Arguments + Optional + ByRef + Missing 的完整调用链矩阵，覆盖参数重排、显式 Empty/Null 与 Missing 的区分、错误绑定不进入目标过程。
+4. 继续完善常量转换的真实 VBA 类型语义；当前 SEM027/SEM028/SEM029 仍是有限静态子集。
+
+### 限制
+- 当前 Long 范围按 VBA Enum 的 32 位有符号值模型执行；Go CI 通过并不等于 Windows Office VBA 差分验证完成。
+- 常量 evaluator 仍是 int64/float64 的受限模型，Date/Decimal/Currency/LongLong/LongPtr 等和完整 Variant coercion 未实现。
