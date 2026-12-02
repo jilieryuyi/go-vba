@@ -225,27 +225,17 @@ func TestErrLongPropertiesRejectOverflowWithoutTruncation(t *testing.T) {
 	object := &errObject{state: state}
 
 	for _, tc := range []struct {
-		name  string
-		value runtime.Variant
+		name   string
+		member string
+		value  runtime.Variant
 	}{
-		{name: "Number", value: runtime.Long(2147483648)},
-		{name: "NumberNegative", value: runtime.Long(-2147483649)},
-		{name: "HelpContext", value: runtime.Long(2147483648)},
+		{name: "positive Number", member: "Number", value: runtime.Long(2147483648)},
+		{name: "negative Number", member: "Number", value: runtime.Long(-2147483649)},
+		{name: "HelpContext", member: "HelpContext", value: runtime.Long(2147483648)},
 	} {
-		member := tc.name
-		if member == "NumberNegative" {
-			member = "Number"
-		}
-		if member == "Number" || member == "NumberNegative" {
-			err := object.LetMember(member, tc.value)
-			if !errors.Is(err, runtime.ErrOverflow) {
-				t.Errorf("Err.%s assignment error = %v, want ErrOverflow", member, err)
-			}
-		} else {
-			err := object.LetMember(member, tc.value)
-			if !errors.Is(err, runtime.ErrOverflow) {
-				t.Errorf("Err.%s assignment error = %v, want ErrOverflow", member, err)
-			}
+		err := object.LetMember(tc.member, tc.value)
+		if !errors.Is(err, runtime.ErrOverflow) {
+			t.Errorf("Err.%s assignment error = %v, want ErrOverflow", tc.member, err)
 		}
 		if state.number != 17 || state.description != "preserve" ||
 			state.source != "existing" || state.helpContext != 23 {
