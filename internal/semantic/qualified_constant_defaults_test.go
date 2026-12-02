@@ -217,3 +217,49 @@ func TestQualifiedOptionalDefaultsKeepProjectAliasesIsolated(t *testing.T) {
 		t.Fatalf("unknown module/member should produce two SEM026 diagnostics, got %d: %+v", invalid, analysis.Diagnostics)
 	}
 }
+
+func TestOptionalDefaultsResolveTransitiveProjectConstantDependencies(t *testing.T) {
+	base, err := project.New("BaseLibrary")
+	if err != nil { t.Fatal(err) }
+	if _, err := base.AddModule(&ast.Module{Name: "BaseAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{&ast.ConstantDeclaration{Name: "BaseValue", Access: ast.PublicAccess, Value: integerConstant("20")}},
+	}, "BaseAPI.bas"); err != nil { t.Fatal(err) }
+
+	middle, err := project.New("MiddleLibrary")
+	if err != nil { t.Fatal(err) }
+	if err := middle.AddProjectReference("Base", base); err != nil { t.Fatal(err) }
+	if _, err := middle.AddModule(&ast.Module{Name: "MiddleAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{Name: "Forwarded", Access: ast.PublicAccess, Value: parseQualifiedDefault(t, "Base.BaseAPI.BaseValue + 2")},
+			&ast.EnumDeclaration{Name: "ForwardedMode", Access: ast.PublicAccess, Members: []*ast.EnumMember{
+				{Name: "First", Value: parseQualifiedDefault(t, "Base.BaseAPI.BaseValue + 3")}, {Name: "Second"},
+			}},
+		},
+	}, "MiddleAPI.bas"); err != nil { t.Fatal(err) }
+
+	consumer, err := project.New("Consumer")
+	if err != nil { t.Fatal(err) }
+	if err := consumer.AddProjectReference("Middle", middle); err != nil { t.Fatal(err) }
+	procedure := &ast.ProcedureDeclaration{Name: "UseTransitiveDefaults", Kind: ast.SubProcedure, Parameters: []*ast.Parameter{
+		{Name: "value", Optional: true, Default: parseQualifiedDefault(t, "Middle.MiddleAPI.Forwarded")},
+		{Name: "enumValue", Optional: true, Default: parseQualifiedDefault(t, "Middle.MiddleAPI.ForwardedMode.First")},
+		{Name: "implicitValue", Optional: true, Default: parseQualifiedDefault(t, "Middle.MiddleAPI.ForwardedMode.Second")},
+	}}
+	if _, err := consumer.AddModule(&ast.Module{Name: "ConsumerAPI", Kind: ast.StandardModule, Declarations: []ast.Declaration{procedure}}, "ConsumerAPI.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil { t.Fatal(err) }
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM026" || diagnostic.Code == "SEM027" || diagnostic.Code == "SEM028" {
+			t.Fatalf("transitive project constant rejected: %+v", diagnostic)
+		}
+	}
+	scope, ok := analysis.Scopes.ModuleScope("ConsumerAPI")
+	if !ok { t.Fatal("consumer module scope missing") }
+	for _, tc := range []struct{ expression string; want int64 }{
+		{"Middle.MiddleAPI.Forwarded", 22}, {"Middle.MiddleAPI.ForwardedMode.First", 23}, {"Middle.MiddleAPI.ForwardedMode.Second", 24},
+	} {
+		value, err := evaluateConstantExpressionWithReferences(parseQualifiedDefault(t, tc.expression), scope, analysis.References)
+		if err != nil { t.Fatalf("%s: %v", tc.expression, err) }
+		if value.Kind != ConstantInteger || value.Int != tc.want { t.Fatalf("%s = %+v, want %d", tc.expression, value, tc.want) }
+	}
+}
