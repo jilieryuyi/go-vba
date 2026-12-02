@@ -75,3 +75,15 @@ func TestMapErrorCopiesCallStack(t *testing.T) {
 		t.Fatal("MapError must not share mutable call stack storage")
 	}
 }
+
+
+func TestInvalidProcedureCallMapsToVBARuntimeErrorFive(t *testing.T) {
+	definition, ok := ErrorDefinitionFor(5)
+	if !ok || definition.Name != "InvalidProcedureCall" {
+		t.Fatalf("ErrorDefinitionFor(5) = %#v, %v", definition, ok)
+	}
+	mapped := MapError(ErrInvalidProcedureCall)
+	if mapped.Number != 5 || mapped.Description != "Invalid procedure call or argument" {
+		t.Fatalf("MapError(ErrInvalidProcedureCall) = %#v", mapped)
+	}
+}
