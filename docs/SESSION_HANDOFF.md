@@ -1069,3 +1069,13 @@
 2. 若通过，勾选 P4-30 并重新计算计划进度。
 3. 继续 ParamArray 数组变量作为单一实参的规则；遵循 `DEVELOPMENT_RULES.md`，不把 VB.NET 语义套用到 VBA，需先有 Office VBA 差分证据。
 4. 独立建立 ByRef 异常退出的最小 storage-cell 测试，不将正常返回路径结论外推到 Err.Raise 路径。
+
+
+## 2026-12-02 — P4-30 Project Reference 顺序矩阵补充（最新交接）
+
+- 最新提交 `4d37de9` 增加两个测试：首个引用项目唯一匹配应压过后续项目歧义；首个引用项目没有匹配时才向后查找。
+- 连同 `3251961` 的首个项目歧义不得回退测试，现覆盖三种顺序语义：unique-stop、ambiguous-stop、no-match-continue。
+- `97668d1` 的 Const → Enum.Member → Const 跨项目混合循环仍待 CI 验收。
+- P4-30 验收项已扩为五项；全部未勾选，等待 Go 1.23 CI 的 gofmt、go test ./...、go vet ./...。
+- 当前计划统计 341/527（64.7%），仅为 checkbox 完成率。
+- 后续仍应继续 ParamArray 数组实参语义和 ByRef 异常退出调查；不要在没有 Office VBA 差分证据时推断数组实参展开行为。
