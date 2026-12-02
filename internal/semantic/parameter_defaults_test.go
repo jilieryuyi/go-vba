@@ -10,27 +10,30 @@ import (
 
 func TestDiagnoseOptionalParameterDefaults(t *testing.T) {
 	span := source.Span{Start: source.Position{Line: 2, Column: 20}, End: source.Position{Line: 2, Column: 30}}
+	literal := &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: span}}
 	scope := NewScope("Module1", ModuleScope, nil)
 	RegisterVBABuiltins(scope)
 	_ = scope.Declare(&Symbol{Name: "Mode", Kind: EnumSymbol})
-	_ = scope.Declare(&Symbol{Name: "Fast", Kind: EnumMemberSymbol, ContainerName: "Mode"})
-	if err := scope.Declare(&Symbol{Name: "DefaultSize", Kind: ConstantSymbol}); err != nil {
-		t.Fatal(err)
-	}
-	if err := scope.Declare(&Symbol{Name: "MutableValue", Kind: VariableSymbol}); err != nil {
-		t.Fatal(err)
-	}
+	_ = scope.Declare(&Symbol{Name: "Fast", Kind: EnumMemberSymbol, ContainerName: "Mode", Node: &ast.EnumMember{Name: "Fast"}})
+	_ = scope.Declare(&Symbol{Name: "DefaultSize", Kind: ConstantSymbol, Node: &ast.ConstantDeclaration{Name: "DefaultSize", Value: literal}})
+	_ = scope.Declare(&Symbol{Name: "MutableValue", Kind: VariableSymbol})
+	_ = scope.Declare(&Symbol{Name: "BadConstant", Kind: ConstantSymbol, Node: &ast.ConstantDeclaration{Name: "BadConstant", Value: &ast.IdentifierExpression{Name: "MutableValue"}}})
+	_ = scope.Declare(&Symbol{Name: "CycleA", Kind: ConstantSymbol, Node: &ast.ConstantDeclaration{Name: "CycleA", Value: &ast.IdentifierExpression{Name: "CycleB"}}})
+	_ = scope.Declare(&Symbol{Name: "CycleB", Kind: ConstantSymbol, Node: &ast.ConstantDeclaration{Name: "CycleB", Value: &ast.IdentifierExpression{Name: "CycleA"}}})
+
 	cases := []struct {
 		name       string
 		expression ast.Expression
 		want       bool
 	}{
-		{"literal", &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: span}}, false},
+		{"literal", literal, false},
 		{"constant reference", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "DefaultSize"}, false},
 		{"intrinsic constant", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "vbCr"}, false},
 		{"qualified enum constant", &ast.MemberExpression{NodeBase: ast.NodeBase{Span: span}, Receiver: &ast.IdentifierExpression{Name: "Mode"}, Name: "Fast"}, false},
-		{"constant arithmetic", &ast.BinaryExpression{NodeBase: ast.NodeBase{Span: span}, Left: &ast.LiteralExpression{}, Right: &ast.IdentifierExpression{Name: "DefaultSize"}}, false},
+		{"constant arithmetic", &ast.BinaryExpression{NodeBase: ast.NodeBase{Span: span}, Left: literal, Right: &ast.IdentifierExpression{Name: "DefaultSize"}}, false},
 		{"variable reference", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "MutableValue"}, true},
+		{"constant with mutable dependency", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "BadConstant"}, true},
+		{"cyclic constants", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "CycleA"}, true},
 		{"unknown reference", &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "Missing"}, true},
 		{"function call", &ast.CallExpression{NodeBase: ast.NodeBase{Span: span}}, true},
 		{"member access", &ast.MemberExpression{NodeBase: ast.NodeBase{Span: span}}, true},
