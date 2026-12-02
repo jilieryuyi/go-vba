@@ -449,7 +449,10 @@ func isFormatColorDirective(body string) bool {
 
 // formatScientificPattern handles VBA-style E+/E- exponent placeholders.
 func formatScientificPattern(value float64, negative bool, prefix, suffix, pattern string) (string, bool) {
-	index := strings.IndexAny(pattern, "Ee")
+	index := indexUnquotedFormatToken(pattern, 'E')
+	if index < 0 {
+		index = indexUnquotedFormatToken(pattern, 'e')
+	}
 	if index < 0 {
 		return "", false
 	}
@@ -460,6 +463,9 @@ func formatScientificPattern(value float64, negative bool, prefix, suffix, patte
 	}
 	exponentDigits := 0
 	for i := 1; i < len(exponentPattern); i++ {
+		if exponentPattern[i] == '\\' {
+			return "", false
+		}
 		if exponentPattern[i] == '0' || exponentPattern[i] == '#' {
 			exponentDigits++
 		} else {
@@ -470,7 +476,7 @@ func formatScientificPattern(value float64, negative bool, prefix, suffix, patte
 		return "", false
 	}
 	decimalPattern := ""
-	if dot := strings.IndexByte(mantissaPattern, '.'); dot >= 0 {
+	if dot := indexUnquotedFormatToken(mantissaPattern, '.'); dot >= 0 {
 		decimalPattern = mantissaPattern[dot+1:]
 	}
 	decimals := len(decimalPattern)
