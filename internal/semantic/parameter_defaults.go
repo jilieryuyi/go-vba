@@ -42,7 +42,7 @@ func DiagnoseOptionalParameterDefaults(declaration ast.Declaration, scope *Scope
 				return
 			}
 			symbol, ok := scope.Lookup(node.Name)
-			if !ok || (symbol.Kind != ConstantSymbol && symbol.Kind != EnumMemberSymbol) {
+			if !ok || !isConstantDefaultSymbol(symbol) {
 				add(node, "Optional default identifier must refer to a constant or enum member")
 			}
 		case *ast.UnaryExpression:
@@ -63,4 +63,22 @@ func DiagnoseOptionalParameterDefaults(declaration ast.Declaration, scope *Scope
 		visit(parameter.Default)
 	}
 	return diagnostics
+}
+
+func isConstantDefaultSymbol(symbol *Symbol) bool {
+	if symbol == nil {
+		return false
+	}
+	if symbol.Kind == ConstantSymbol || symbol.Kind == EnumMemberSymbol {
+		return true
+	}
+	if symbol.Kind != BuiltinSymbol {
+		return false
+	}
+	for _, name := range vbaBuiltinConstants {
+		if normalizeName(name) == normalizeName(symbol.Name) {
+			return true
+		}
+	}
+	return false
 }
