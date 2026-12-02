@@ -424,7 +424,6 @@ func compareConstant(a, b ConstantValue) (int, bool) {
 	return 0, true
 }
 
-
 // findEnumMemberSymbol returns the indexed symbol for an enum AST member.
 // Reusing the stable symbol pointer is important for detecting cycles that
 // travel through qualified Enum.Member references.
