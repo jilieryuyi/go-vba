@@ -524,7 +524,7 @@ func TestVBAStrDateUsesHostLocaleAndLongTimeForTimeOnlyValues(t *testing.T) {
 		{name: "time only", date: time.Date(1899, time.December, 30, 8, 9, 10, 0, time.UTC), want: "8:09:10 AM"},
 	}
 	for _, tc := range cases {
-		value, err := ctx.ctx.builtinStr([]runtime.Variant{runtime.Date(tc.date)})
+		value, err := ctx.builtinStr([]runtime.Variant{runtime.Date(tc.date)})
 		if err != nil {
 			t.Errorf("%s: %v", tc.name, err)
 			continue
@@ -538,7 +538,7 @@ func TestVBAStrDateUsesHostLocaleAndLongTimeForTimeOnlyValues(t *testing.T) {
 
 func TestVBAStrDateInvariantTimeOnlyFormat(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	value, err := ctx.ctx.builtinStr([]runtime.Variant{runtime.Date(time.Date(1899, time.December, 30, 8, 9, 10, 0, time.UTC))})
+	value, err := ctx.builtinStr([]runtime.Variant{runtime.Date(time.Date(1899, time.December, 30, 8, 9, 10, 0, time.UTC))})
 	if err != nil {
 		t.Fatal(err)
 	}
