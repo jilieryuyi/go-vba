@@ -987,10 +987,10 @@ func builtinStr(arguments []runtime.Variant) (runtime.Variant, error) {
 	return runtime.String(formatted), nil
 }
 
-// formatVBAStrNumber follows the Double-to-String precision and notation
-// limits in MS-VBAL. Double values expose at most 15 significant digits;
-// scientific notation is reserved for values whose integer part needs more
-// than 15 digits. Small magnitudes therefore remain in normal notation.
+// formatVBAStrNumber follows the numeric-to-String precision and notation
+// limits in MS-VBAL. Single values use at most 7 significant digits and
+// Double values use at most 15. Scientific notation is reserved for values
+// whose integer part exceeds the corresponding significant-digit limit.
 func formatVBAStrNumber(value float64, significantDigits int) string {
 	if value == 0 {
 		return "0"
