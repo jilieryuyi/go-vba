@@ -9,7 +9,11 @@ import (
 // constant expressions. Constant references are followed recursively so a
 // mutable expression or a cycle cannot pass merely because its outer symbol
 // was declared with Const.
-func DiagnoseOptionalParameterDefaults(declaration ast.Declaration, scope *Scope) []source.Diagnostic {
+func DiagnoseOptionalParameterDefaults(declaration ast.Declaration, scope *Scope, referenceResolvers ...*ProjectReferenceResolver) []source.Diagnostic {
+	var references *ProjectReferenceResolver
+	if len(referenceResolvers) > 0 {
+		references = referenceResolvers[0]
+	}
 	var parameters []*ast.Parameter
 	switch node := declaration.(type) {
 	case *ast.ProcedureDeclaration:
@@ -37,11 +41,11 @@ func DiagnoseOptionalParameterDefaults(declaration ast.Declaration, scope *Scope
 			continue
 		}
 		expression := parameter.Default
-		if !isConstantDefaultExpression(expression, scope, make(map[*Symbol]bool)) {
+		if !isConstantDefaultExpressionWithReferences(expression, scope, make(map[*Symbol]bool), references) {
 			add("SEM026", expression, "Optional parameter default must resolve entirely to compile-time constants")
 			continue
 		}
-		value, err := EvaluateConstantExpression(expression, scope)
+		value, err := evaluateConstantExpressionWithReferences(expression, scope, references)
 		if err != nil {
 			add("SEM027", expression, "Optional parameter default cannot be evaluated as a supported compile-time constant: "+err.Error())
 			continue
