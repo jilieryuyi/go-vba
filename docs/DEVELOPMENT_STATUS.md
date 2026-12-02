@@ -2889,3 +2889,10 @@
 
 - 新增源码级 A→B→A ByRef 回调异常退出回归：覆盖跨项目调用再次回到原项目、ByRef 写回、`Err.Raise` 跨边界传播、模块副作用保留及双方执行帧恢复。
 - 测试提交：`107895aac67eead5739ae05f82b0bf51ca674b60`；对应 CI Run `46837293925` 尚待完成，不提前计入已验收任务。
+
+## 2026-12-02 — 跨项目 ByRef 数组异常写回
+
+- 新增 `TestSourceLevelCrossProjectByRefArrayWritesSurviveRuntimeError`：通过源码级 `Lib.Api.MutateThenRaise(items)` 传递具有非零下界的 Long 数组 ByRef。
+- 目标过程分别修改 `items(-1)` 与 `items(2)`，更新目标模块副作用后触发 `Err.Raise 5`；验证异常传播后两个数组元素修改仍保留，目标模块副作用也保留。
+- 同时验证 caller/target 的调用深度、调用栈、执行深度、当前模块、根变量环境及项目 coordinator 深度恢复。
+- 实现提交 `5ac96534e5fbb1975e2476ad6f5430057e6e8f2f`；GitHub Actions Run `46837976226` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。
