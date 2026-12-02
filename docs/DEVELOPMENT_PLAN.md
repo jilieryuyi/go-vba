@@ -1079,3 +1079,16 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 支持 Date、Currency、Decimal、LongLong、LongPtr 等未覆盖类型，并验证 32/64 位差异。
 - [ ] 增加 Windows Office VBA 差分用例，确认默认值类型、错误编号与编译阶段行为。
 - **CI：** Go 1.23 Run 46791457487，Check formatting、go test ./...、go vet ./... 全部通过。
+
+
+#### P4-20 — Enum 编译期值与 Long 范围校验（2026-12-02）
+
+- [x] Semantic 阶段逐个求值 Enum 成员，要求成员值为编译期整数常量。
+- [x] 按 VBA Enum 的 Long 基础类型约束检查 -2147483648..2147483647 范围，新增 SEM029。
+- [x] 验证显式值对后续隐式序号的影响，并覆盖 Long 最大值后的隐式递增溢出。
+- [x] 拒绝超出上下界、浮点和字符串成员值；诊断定位到具体 EnumMember。
+- [x] 修复限定 Enum.Member 求值使用临时 Symbol 导致循环引用检测失效的问题，改为复用 Scope 中稳定的 EnumMember Symbol。
+- [x] 覆盖限定成员 A→B→A 循环引用及 Project Semantic 集成测试。
+- [ ] 补齐 VBA Enum 对表达式类型、常量可见性、跨模块/跨 Project 引用的 Office 差分行为。
+- [ ] 处理显式 Enum 成员的更复杂常量表达式与错误诊断优先级，验证是否需要与 SEM026/SEM027 去重。
+- **CI：** Go 1.23 Run 46792709471，Check formatting、go test ./...、go vet ./... 全部通过。
