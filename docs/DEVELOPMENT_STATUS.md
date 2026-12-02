@@ -3061,3 +3061,14 @@
 - CI 状态：未执行。最新 Run 46848776581 的 Job 143347755201 在约 2 秒内失败，runner_id=0、runner_name 为空、steps=[]；没有 gofmt、go test 或 go vet 步骤，不能据此判定代码通过或测试失败。
 - 兼容性边界：Go 字符串不能无损表示孤立 UTF-16 surrogate code unit；ChrW 对孤立代理项会由 UTF-16 解码替换为 U+FFFD。完整 BSTR/UTF-16 code-unit 保真需要后续评估底层字符串表示。
 - 下一步：Runner 恢复后先执行新增测试与全量 go test ./...、go vet ./...；随后补齐 InStrRev 的边界/Unicode 大小写比较用例，并推进 Asc/Chr 的 ANSI code-page 策略（必须明确宿主代码页，不能假设固定 Windows 代码页）。
+
+
+## 2026-12-02 — 字符重复、三角函数与 VBA 错误 5
+
+- 新增 Space(number) 与 String(number, character)，支持零长度、字符串首字符重复和数值 UTF-16 code unit；负长度映射 VBA 错误 5。
+- 新增 Atn、Cos、Sin、Tan，统一通过 Double 参数转换及 NaN/Infinity 溢出检查。
+- 新增 ErrInvalidProcedureCall，错误目录 5 由原先错误的 ApplicationDefined 描述调整为 VBA 标准 Invalid procedure call or argument，并纳入 MapError 分类。
+- 新增解释器与 runtime 错误映射回归测试。
+- 提交：内置函数 4f072d7f74e0df9b0875be639acd55dccbe2dca7；内置函数测试 114e618443ec21148aefd7134bfe30869dc27ddf；错误 5 映射 18dbf31b2d7fe76ccc061300e40cb62ab752fb9c；错误映射测试待本段追加。
+- CI：当前 Actions job 仍为 runner_id=0、steps=[]，没有执行测试步骤；所有相关提交均未得到 CI 验收。
+- 后续需补足 VBA String 对 Empty/Null/错误值的精确参数强制转换规则，并对超大重复长度做受控分配/Out of memory 映射；三角函数需增加非有限输入和边界值用例。
