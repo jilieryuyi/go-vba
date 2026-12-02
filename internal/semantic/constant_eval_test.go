@@ -52,6 +52,8 @@ func TestEvaluateConstantExpressionVBAValues(t *testing.T) {
 		{"boolean or", "True Or False", ConstantBoolean, 0, "", true},
 		{"string concatenation", "\"go\" & \"vba\"", ConstantString, 0, "govba", false},
 		{"intrinsic string constant", "vbCrLf", ConstantString, 0, "\r\n", false},
+		{"vbObjectError base", "vbObjectError", ConstantInteger, -2147221504, "", false},
+		{"vbObjectError custom number", "vbObjectError + 17", ConstantInteger, -2147221487, "", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
