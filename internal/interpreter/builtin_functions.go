@@ -1058,19 +1058,23 @@ func isVBASuffixIntegerKind(kind runtime.Kind) bool {
 	}
 }
 
-// vbaNumericPrefixEnd returns the byte offset immediately after a valid numeric
-// prefix, or -1 when the input does not begin with a number. Keeping the
-// boundary check separate from conversion ensures suffixes are not recognized
-// after a sign or an incomplete radix marker.
-func vbaNumericPrefixEnd(input string) int {
+// vbaNumericPrefix describes the exact numeric token consumed by Val.
+// end is a byte offset into the supplied input; base is 10, 8, or 16.
+type vbaNumericPrefix struct {
+	end  int
+	base int
+}
+
+// scanVBANumericPrefix is the single lexical boundary implementation shared by
+// Val's conversion and its deprecated type-suffix handling.
+func scanVBANumericPrefix(input string) (vbaNumericPrefix, bool) {
 	i := 0
 	if i < len(input) && (input[i] == '+' || input[i] == '-') {
 		i++
 	}
 	if i+1 < len(input) && input[i] == '&' {
-		baseMarker := input[i+1]
 		base := 0
-		switch baseMarker {
+		switch input[i+1] {
 		case 'H', 'h':
 			base = 16
 		case 'O', 'o':
@@ -1093,26 +1097,26 @@ func vbaNumericPrefixEnd(input string) int {
 				i++
 			}
 			if i == digitStart {
-				return -1
+				return vbaNumericPrefix{}, false
 			}
-			return i
+			return vbaNumericPrefix{end: i, base: base}, true
 		}
 	}
 
-	digitCount := 0
+	digits := 0
 	for i < len(input) && input[i] >= '0' && input[i] <= '9' {
 		i++
-		digitCount++
+		digits++
 	}
 	if i < len(input) && input[i] == '.' {
 		i++
 		for i < len(input) && input[i] >= '0' && input[i] <= '9' {
 			i++
-			digitCount++
+			digits++
 		}
 	}
-	if digitCount == 0 {
-		return -1
+	if digits == 0 {
+		return vbaNumericPrefix{}, false
 	}
 	if i < len(input) && (input[i] == 'e' || input[i] == 'E') {
 		exponentStart := i
@@ -1128,7 +1132,17 @@ func vbaNumericPrefixEnd(input string) int {
 			i = exponentStart
 		}
 	}
-	return i
+	return vbaNumericPrefix{end: i, base: 10}, true
+}
+
+// vbaNumericPrefixEnd remains a small compatibility wrapper for callers that
+// need only the boundary.
+func vbaNumericPrefixEnd(input string) int {
+	prefix, ok := scanVBANumericPrefix(input)
+	if !ok {
+		return -1
+	}
+	return prefix.end
 }
 
 func vbaValSuffixKind(suffix byte) (runtime.Kind, bool) {
@@ -1173,77 +1187,30 @@ func parseVBANumericPrefix(input string) (float64, error) {
 	if input == "" {
 		return 0, nil
 	}
-	sign := 1.0
-	if input[0] == '+' || input[0] == '-' {
-		if input[0] == '-' {
-			sign = -1
-		}
-		input = input[1:]
-	}
-	if len(input) >= 2 && input[0] == '&' {
-		base := 0
-		switch input[1] {
-		case 'H', 'h':
-			base = 16
-		case 'O', 'o':
-			base = 8
-		}
-		if base != 0 {
-			i := 2
-			for i < len(input) {
-				ch := input[i]
-				valid := ch >= '0' && ch <= '9'
-				if base == 16 {
-					valid = valid || ch >= 'a' && ch <= 'f' || ch >= 'A' && ch <= 'F'
-				} else {
-					valid = ch >= '0' && ch <= '7'
-				}
-				if !valid {
-					break
-				}
-				i++
-			}
-			if i == 2 {
-				return 0, nil
-			}
-			n, err := strconv.ParseUint(input[2:i], base, 64)
-			if err != nil {
-				return 0, runtime.ErrOverflow
-			}
-			return sign * signedVBARadixValue(n), nil
-		}
-	}
-
-	i, digits := 0, 0
-	for i < len(input) && input[i] >= '0' && input[i] <= '9' {
-		i++
-		digits++
-	}
-	if i < len(input) && input[i] == '.' {
-		i++
-		for i < len(input) && input[i] >= '0' && input[i] <= '9' {
-			i++
-			digits++
-		}
-	}
-	if digits == 0 {
+	prefix, ok := scanVBANumericPrefix(input)
+	if !ok {
 		return 0, nil
 	}
-	if i < len(input) && (input[i] == 'e' || input[i] == 'E') {
-		exponentStart := i
-		i++
-		if i < len(input) && (input[i] == '+' || input[i] == '-') {
-			i++
-		}
-		exponentDigits := i
-		for i < len(input) && input[i] >= '0' && input[i] <= '9' {
-			i++
-		}
-		if exponentDigits == i {
-			i = exponentStart
-		}
+	sign := 1.0
+	if input[0] == '-' {
+		sign = -1
 	}
-	n, err := strconv.ParseFloat(input[:i], 64)
+	if prefix.base == 8 || prefix.base == 16 {
+		digitStart := 2
+		if input[0] == '+' || input[0] == '-' {
+			digitStart++
+		}
+		n, err := strconv.ParseUint(input[digitStart:prefix.end], prefix.base, 64)
+		if err != nil {
+			return 0, runtime.ErrOverflow
+		}
+		return sign * signedVBARadixValue(n), nil
+	}
+	numericStart := 0
+	if input[0] == '+' || input[0] == '-' {
+		numericStart = 1
+	}
+	n, err := strconv.ParseFloat(input[numericStart:prefix.end], 64)
 	if err != nil {
 		return 0, runtime.ErrOverflow
 	}
