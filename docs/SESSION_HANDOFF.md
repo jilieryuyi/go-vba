@@ -1209,3 +1209,14 @@
 1. 对 `On Error GoTo`、`Resume`、`Resume Next` 做跨项目调用边界矩阵，覆盖调用方处理器、被调用方处理器和处理器活动状态恢复。
 2. 验证 A→B→A 回调中 Err 状态的双向更新和 `Err.Clear` 隔离。
 3. 继续扩展三层嵌套 UDT 数组元素 ByRef 异常写回，并保持类型 identity/bounds。
+
+## 2026-12-02 — 跨项目 On Error GoTo 处理器回归
+
+- 新增 `TestCrossProjectUnhandledErrorEntersCallerGoToHandlerAndResumesNext`，覆盖目标项目未处理的 `Err.Raise` 传播到调用方 `On Error GoTo` 标签处理器，读取 Err.Number 后执行 `Resume Next`。
+- 验证 Resume Next 从失败调用的下一条语句继续；处理器活动标记和标签清理；调用方错误处理配置未泄漏到被调用项目；两项目执行帧与 coordinator 深度恢复。
+- CI Run `46839813950`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全通过。最终测试提交 `6202579b08f356dda24c1f0da25e26ab3595b7cd`。
+
+### 下一步
+1. 在 A→B→A 回调链中覆盖调用方 `On Error GoTo` 与回调方本地处理器组合，验证 handlerActive/errorLabel 的嵌套保存和恢复。
+2. 增加跨项目 `Resume`（重试失败语句）和 `Resume <label>` 测试，确认错误恢复点与 call-site 的对应关系。
+3. 继续扩展三层嵌套 UDT 数组元素 ByRef 异常写回。
