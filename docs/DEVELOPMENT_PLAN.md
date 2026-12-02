@@ -1066,3 +1066,16 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 将求值结果接入 Optional 参数默认值语义诊断，校验默认值到形参声明类型的转换、范围和溢出。
 - **CI：** Go 1.23 Run 46790462562，Check formatting、go test ./...、go vet ./... 全部通过。
 - **边界：** 当前 EvaluateConstantExpression 是独立的受限子集 API，尚未接入 Optional 默认值最终类型转换；未完成 Windows Microsoft Office 差分验证。
+
+
+#### P4-19 — Optional 默认值求值与形参类型转换（2026-12-02）
+
+- [x] 在 Project Semantic 的 Optional 默认值检查中接入常量表达式求值，区分表达式类别错误、求值失败和目标类型转换失败。
+- [x] 新增 SEM027：常量表达式不能在当前受支持的编译期值模型中求值（例如除零）。
+- [x] 新增 SEM028：常量结果不能转换为目标形参类型或超出受支持类型范围。
+- [x] 增加 Variant、Boolean、Byte、Integer、Long、Single、Double、String 的受限转换检查与范围测试。
+- [x] 覆盖 Byte/Integer/Long 边界与溢出、Boolean 数值、String 转换、Variant Null、Date 暂不支持、除零。
+- [ ] 按 Microsoft VBA 的官方语义补齐真实类型提升、整数舍入/溢出、String/Boolean 强制转换及所有 Variant 子类型规则；当前转换器是保守子集。
+- [ ] 支持 Date、Currency、Decimal、LongLong、LongPtr 等未覆盖类型，并验证 32/64 位差异。
+- [ ] 增加 Windows Office VBA 差分用例，确认默认值类型、错误编号与编译阶段行为。
+- **CI：** Go 1.23 Run 46791457487，Check formatting、go test ./...、go vet ./... 全部通过。
