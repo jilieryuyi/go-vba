@@ -38,8 +38,8 @@ func TestDiagnoseEnumValuesUsesLongRangeAndImplicitOrdinal(t *testing.T) {
 	}}
 	scope := enumTestScope(t, declaration)
 	diagnostics := DiagnoseEnumValues(declaration, scope)
-	if len(diagnostics) != 3 {
-		t.Fatalf("diagnostics = %+v, want three invalid enum values", diagnostics)
+	if len(diagnostics) != 4 {
+		t.Fatalf("diagnostics = %+v, want four invalid enum values", diagnostics)
 	}
 	for _, diagnostic := range diagnostics {
 		if diagnostic.Code != "SEM029" {
@@ -48,7 +48,8 @@ func TestDiagnoseEnumValuesUsesLongRangeAndImplicitOrdinal(t *testing.T) {
 	}
 	if diagnostics[0].Span != declaration.Members[2].GetSpan() ||
 		diagnostics[1].Span != declaration.Members[4].GetSpan() ||
-		diagnostics[2].Span != declaration.Members[5].GetSpan() {
+		diagnostics[2].Span != declaration.Members[5].GetSpan() ||
+		diagnostics[3].Span != declaration.Members[6].GetSpan() {
 		t.Fatalf("diagnostics should point to overflowing/fractional members: %+v", diagnostics)
 	}
 }
