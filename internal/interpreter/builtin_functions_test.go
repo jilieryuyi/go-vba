@@ -318,13 +318,15 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 	textCases := []struct { expression, want string }{
 		{"Hex(255)", "FF"},
 		{"Hex(16)", "10"},
-		{"Hex(-1)", "FFFFFFFF"},
+		{"Hex(-1)", "FFFF"},
 		{"Hex(CByte(255))", "FF"},
 		{"Hex(CInt(-1))", "FFFF"},
 		{"Oct(CInt(-1))", "177777"},
 		{"Hex(CLngLng(-1))", "FFFFFFFFFFFFFFFF"},
+		{"Hex(-32768)", "FFFF8000"},
+		{"Oct(-32768)", "37777700000"},
 		{"Oct(8)", "10"},
-		{"Oct(-1)", "37777777777"},
+		{"Oct(-1)", "177777"},
 		{`Str(12.5)`, " 12.5"},
 		{`Str(-12.5)`, "-12.5"},
 		{`Str(0)`, " 0"},
@@ -337,6 +339,7 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 	}
 	numberCases := []struct { expression string; want float64 }{
 		{`Val("  -12.5abc")`, -12.5},
+		{`Val("2 45 7")`, 2457},
 		{`Val("123.25xyz")`, 123.25},
 		{`Val("&HFFtail")`, 255},
 		{`Val("&O10tail")`, 8},
