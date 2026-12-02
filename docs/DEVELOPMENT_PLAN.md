@@ -1104,3 +1104,15 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] Go 1.23 CI Run 46793904371：Check formatting、go test ./...、go vet ./... 全部通过。
 - [ ] 支持并验证 ProjectAlias.ModuleName.PublicConst 与模块限定 Enum.Member 的常量表达式求值；继续覆盖多引用重名优先级及歧义诊断。
 - **边界：** 本轮只修正已导入符号的常量依赖求值作用域；不代表完整跨 Project 名称解析、Office 常量编译行为或完整 VBA 常量表达式兼容。
+
+
+#### P4-22 — ProjectAlias 限定 Const / Enum 默认值解析
+
+- [ ] 将 `ProjectAlias.ModuleName.PublicConst` 解析为导出常量符号，并在 Optional 默认表达式中完成编译期求值。
+- [ ] 将 `ProjectAlias.ModuleName.PublicEnum.Member` 解析为导出 Enum 成员，覆盖显式值和隐式 ordinal。
+- [ ] 所有限定查找必须经 `ProjectReferenceResolver.ResolveQualified` 的导出视图；Private、非标准模块成员及 Option Private Module 不得暴露。
+- [ ] 支持限定常量与字面量、本地 Const 的一元/二元表达式组合。
+- [ ] 增加多引用同名常量、别名隔离、缺失成员、跨模块依赖与循环依赖测试。
+- [ ] Go 1.23 CI 的格式、`go test ./...`、`go vet ./...` 全部通过。
+- **当前实现：** 已提交限定 Const/Enum 默认值解析及基础正负向测试；等待 CI，尚未勾选完成。
+- **边界：** 当前仅处理直接引用项目的显式 alias 路径；跨级依赖闭包和 Windows Office VBA 差分仍独立跟踪。
