@@ -49,6 +49,12 @@ type FileSystemDirectoryMutator interface {
 	ChangeDir(path string) error
 }
 
+// FileSystemDriveMutator provides drive-aware operations without exposing host paths.
+type FileSystemDriveMutator interface {
+	ChangeDrive(drive string) error
+	CurrentDirForDrive(drive string) (string, error)
+}
+
 // SetFileSystem grants this EvaluationContext the supplied filesystem
 // capability. Passing nil revokes it. The capability is scoped to this context.
 func (c *EvaluationContext) SetFileSystem(filesystem FileSystem) {
@@ -296,28 +302,40 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			}
 			return runtime.Empty(), nil
 		},
+		"ChDrive": func(args []runtime.Variant) (runtime.Variant, error) {
+			if err := requireBuiltinArity("ChDrive", args, 1, 1); err != nil { return runtime.Variant{}, err }
+			drive, err := builtinStringArgument("ChDrive", args[0]); if err != nil { return runtime.Variant{}, err }
+			drive, err = normalizeVBADrive("ChDrive", drive); if err != nil { return runtime.Variant{}, err }
+			fs, err := c.requireFileSystem("ChDrive"); if err != nil { return runtime.Variant{}, err }
+			provider, ok := fs.(FileSystemDriveMutator); if !ok { return runtime.Variant{}, fmt.Errorf("ChDrive: filesystem provider does not support drive selection") }
+			if err := provider.ChangeDrive(drive); err != nil { return runtime.Variant{}, fmt.Errorf("ChDrive %q: %w", drive, err) }
+			return runtime.Empty(), nil
+		},
 		"CurDir": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("CurDir", args, 0, 1); err != nil {
 				return runtime.Variant{}, err
 			}
+			var requestedDrive string
 			if len(args) == 1 {
-				drive, err := builtinStringArgument("CurDir", args[0])
-				if err != nil {
-					return runtime.Variant{}, err
-				}
-				if strings.TrimSpace(drive) != "" {
-					return runtime.Variant{}, fmt.Errorf("CurDir: drive-qualified current directories are not supported by this filesystem provider")
+				requestedDrive, err = builtinStringArgument("CurDir", args[0])
+				if err != nil { return runtime.Variant{}, err }
+				if strings.TrimSpace(requestedDrive) != "" {
+					requestedDrive, err = normalizeVBADrive("CurDir", requestedDrive)
+					if err != nil { return runtime.Variant{}, err }
 				}
 			}
 			fs, err := c.requireFileSystem("CurDir")
 			if err != nil {
 				return runtime.Variant{}, err
 			}
-			path, err := fs.CurrentDir()
-			if err != nil {
-				return runtime.Variant{}, fmt.Errorf("CurDir: %w", err)
-			}
-			return runtime.String(path), nil
+			var current string
+			if requestedDrive != "" {
+				provider, ok := fs.(FileSystemDriveMutator)
+				if !ok { return runtime.Variant{}, fmt.Errorf("CurDir: filesystem provider does not support drive-qualified current directories") }
+				current, err = provider.CurrentDirForDrive(requestedDrive)
+			} else { current, err = fs.CurrentDir() }
+			if err != nil { return runtime.Variant{}, fmt.Errorf("CurDir: %w", err) }
+			return runtime.String(current), nil
 		},
 	}
 	for name, function := range functions {
@@ -326,4 +344,14 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 		}
 	}
 	return nil
+}
+
+// normalizeVBADrive accepts "C" and "C:" and passes an uppercase letter to providers.
+func normalizeVBADrive(function, value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if len(value) == 2 && value[1] == ':' { value = value[:1] }
+	if len(value) != 1 || ((value[0] < 'A' || value[0] > 'Z') && (value[0] < 'a' || value[0] > 'z')) {
+		return "", fmt.Errorf("%s: drive must be a single letter, optionally followed by a colon", function)
+	}
+	return strings.ToUpper(value), nil
 }
