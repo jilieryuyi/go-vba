@@ -7,9 +7,13 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
-// formatDateSection supports the common VBA date/time tokens. It intentionally
-// keeps locale-sensitive names in English until a host locale provider exists.
+// formatDateSection supports the common VBA date/time tokens with invariant names.
 func formatDateSection(value runtime.Variant, format string) (runtime.Variant, error) {
+	return formatDateSectionWithLocale(value, format, nil)
+}
+
+// formatDateSectionWithLocale uses optional host-provided month and weekday names.
+func formatDateSectionWithLocale(value runtime.Variant, format string, locale FormatLocaleProvider) (runtime.Variant, error) {
 	date, err := value.Time()
 	if err != nil {
 		return runtime.Variant{}, err
@@ -79,9 +83,9 @@ func formatDateSection(value runtime.Variant, format string) (runtime.Variant, e
 		case "dd":
 			out.WriteString(itoa2(date.Day(), 2))
 		case "ddd":
-			out.WriteString(date.Weekday().String()[:3])
+			out.WriteString(formatWeekdayName(date.Weekday(), true, locale))
 		case "dddd":
-			out.WriteString(date.Weekday().String())
+			out.WriteString(formatWeekdayName(date.Weekday(), false, locale))
 		case "m":
 			if dateMinuteToken(format, i, j) {
 				out.WriteString(itoa2(date.Minute(), 1))
@@ -95,9 +99,9 @@ func formatDateSection(value runtime.Variant, format string) (runtime.Variant, e
 				out.WriteString(itoa2(int(date.Month()), 2))
 			}
 		case "mmm":
-			out.WriteString(date.Month().String()[:3])
+			out.WriteString(formatMonthName(date.Month(), true, locale))
 		case "mmmm":
-			out.WriteString(date.Month().String())
+			out.WriteString(formatMonthName(date.Month(), false, locale))
 		case "yy":
 			out.WriteString(itoa2(date.Year()%100, 2))
 		case "yyyy":
@@ -160,4 +164,22 @@ func formatDateDefault(value runtime.Variant) (runtime.Variant, error) {
 		return runtime.Variant{}, err
 	}
 	return runtime.String(date.Format("2006-01-02 15:04:05")), nil
+}
+
+func formatMonthName(month time.Month, abbreviated bool, locale FormatLocaleProvider) string {
+	if provider, ok := locale.(FormatDateLocaleProvider); ok {
+		if name := provider.MonthName(month, abbreviated); name != "" { return name }
+	}
+	name := month.String()
+	if abbreviated && len(name) >= 3 { return name[:3] }
+	return name
+}
+
+func formatWeekdayName(day time.Weekday, abbreviated bool, locale FormatLocaleProvider) string {
+	if provider, ok := locale.(FormatDateLocaleProvider); ok {
+		if name := provider.WeekdayName(day, abbreviated); name != "" { return name }
+	}
+	name := day.String()
+	if abbreviated && len(name) >= 3 { return name[:3] }
+	return name
 }
