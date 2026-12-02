@@ -3032,3 +3032,12 @@
 - 端到端测试新增 `value.Kind() == runtime.LongKind` 断言，覆盖 `vbObjectError + 17` 的计算结果子类型。
 - 提交：运行时类型对齐 `84b636e111a2174224ba8bd5d2cc2afad3d655a4`；类型断言 `43b3433f7887ea9ddfe133e5a0a5ed7e8edddd73`。
 - CI 仍待验收：前一轮 Run `46847227863` 已确认没有 Runner 执行步骤；本轮提交需要 Runner 恢复后重新运行全量测试。
+
+
+### P9 — On Error 与 Err 状态生命周期回归（2026-12-02）
+
+- 新增 `TestErrStatePersistsAfterResumeNextUntilCleared`：通过真实 `Err.Raise` 触发错误，在处理程序中读取 `Err.Number` 后执行 `Resume Next`，再在后续成功语句读取 `Err.Number`；验证错误编号、Description 和 Source 不会因恢复执行或普通成功语句而自动清空。
+- 新增 `TestOnErrorGoToZeroInsideHandlerDisablesFurtherHandling`：在错误处理程序内部执行 `On Error GoTo 0`，随后再触发错误；验证后续错误不重新进入已禁用的处理程序，并确认错误模式状态已清空。
+- 提交：`36ecd2ae8e4b32a938d011ab2422c9359dfedf8e`。
+- **CI 状态：** 最新可见 Actions 仍快速失败，Job `runner_id=0` 且 `steps=[]`，没有执行测试。该提交的测试需在 Runner 恢复后验收。
+- 下一步：继续检查过程调用边界上的错误处理器隔离、调用方处理器接管被调用过程未处理错误的语义，以及 `Err.Clear` 对错误对象属性和错误处理状态的边界；不可将 Err 状态清除与 handler 激活状态混为一谈。
