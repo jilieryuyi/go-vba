@@ -42,7 +42,9 @@ func TestFormatUsesHostLocaleProvider(t *testing.T) {
 		t.Fatalf("localized Format = %q, err=%v; want 1.234,50", text, err)
 	}
 	got, err = ctx.Evaluate(parseExpressionForContext(`Format(12345, "0.00E+00")`))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	text, err = got.Text()
 	if err != nil || text != "1,23E+04" {
 		t.Fatalf("localized scientific Format = %q, err=%v; want 1,23E+04", text, err)
@@ -321,15 +323,23 @@ func TestFormatDateUsesHostPunctuationAndMeridiem(t *testing.T) {
 	if err := ctx.SetFormatLocaleProvider(testFormatRegionalLocale{testFormatLocale{decimal: ",", grouping: "."}}); err != nil {
 		t.Fatal(err)
 	}
-	tests := []struct { expression, want string }{
+	tests := []struct {
+		expression string
+		want       string
+	}{
 		{`Format(CDate("2024-03-05 16:07:09"), "dd/mm/yyyy hh:nn:ss AM/PM")`, "05.03.2024 04h07h09 p.m."},
 		{`Format(CDate("2024-03-05 00:07:09"), "a/p")`, "a"},
-		{`Format(CDate("2024-03-05 16:07:09"), ` + "`dd\\/mm\\:hh`" + `)`, "dd/mm:hh"},
+		{`Format(CDate("2024-03-05 16:07:09"), "dd\\/mm\\:hh")`, "05/03:16"},
 	}
 	for _, tc := range tests {
 		got, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
-		if err != nil { t.Errorf("%s: %v", tc.expression, err); continue }
+		if err != nil {
+			t.Errorf("%s: %v", tc.expression, err)
+			continue
+		}
 		text, err := got.Text()
-		if err != nil || text != tc.want { t.Errorf("%s = %q, err=%v; want %q", tc.expression, text, err, tc.want) }
+		if err != nil || text != tc.want {
+			t.Errorf("%s = %q, err=%v; want %q", tc.expression, text, err, tc.want)
+		}
 	}
 }
