@@ -3323,3 +3323,13 @@
 - [x] 增加预扫描转换与独立包装转换的一致性回归测试。
 - 实现提交：696267fc9c28e8a19a1c6dfd4e847e69b2e068b1；测试提交：d3ac3dd736090ce0b0587c45608ca9e60202a6ef。
 - 验收：尚未执行 gofmt、go test ./...、go vet ./...；无有效 CI Runner 结果。未计入完成数，进度保持 342/522（65.5%）。
+
+
+### P6-29 — Str 特殊 Variant 与 Currency/Decimal（2026-12-02）
+
+- [x] Str(Null) 返回 Null。
+- [x] Str(Error) 返回 `Error ` 加 Long 错误码字符串。
+- [x] Str(Date) 使用 Variant 到 String 的 Let-coercion。
+- [x] 增加 Currency/Decimal 测试，确保固定点类型仍按数值的 15 位有效数字规则输出，不擅自保留全部 scale。
+- 实现提交：b5d6d5b6a83b0f448d11bcff3ca22f93029b9ab8；测试提交：1e2eb9bc6c3e7b3a58209196a9a6280254fcde54；规则校正：cb8e663509a2bf3ca039712b3708b00d58cd7a08、92cee6f9be12a6b73a017381cf6d50f02b1f53c5。
+- 验收：尚未执行 gofmt、go test ./...、go vet ./...；无有效 CI Runner 结果。未计入完成数，进度保持 342/522（65.5%）。
