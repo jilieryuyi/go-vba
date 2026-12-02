@@ -619,13 +619,16 @@ func TestResolveQualifiedTypePathDetectsSameProjectThroughDifferentAliases(t *te
 	if err := consumer.AddProjectReference("SameLibrary", library); err != nil {
 		t.Fatal(err)
 	}
+	if err := library.AddProjectReference("BackToConsumer", consumer); err != nil {
+		t.Fatal(err)
+	}
 
 	resolver, err := BuildProjectReferenceResolver(consumer)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = resolver.ResolveQualifiedTypePath(
-		[]string{"Primary", "SameLibrary"},
+		[]string{"Primary", "BackToConsumer", "SameLibrary"},
 		"MissingModule",
 		"MissingType",
 	)
