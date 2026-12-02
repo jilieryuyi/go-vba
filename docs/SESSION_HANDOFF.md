@@ -1465,3 +1465,12 @@
 - 提交链：3fa780e47b1dd9d18110f9a84be5776d708550c7 → c77903977783a6e22f4c3646f2aafc220cad411c → 1c7becf7ba9c69b5cd8ccdee59d9c31e1642198f → d0868f8f8a68f4b82d2a26c30cfb84e6c685f262。
 - CI Run 46855880054 对应最新代码，创建时为 queued；需要后续检查是否由 Runner 接管并实际执行 gofmt、go test ./...、go vet ./...。未取得成功结果前不宣称测试通过。
 - 下一步：修复/验证 Format 条件与颜色 directive 的词法边界，推进科学计数法与货币/百分比占位符；随后设计宿主注入的 Locale Provider。
+
+
+### 科学计数法 Format（2026-12-02）
+
+- `formatScientificPattern` 在普通数值格式路径前识别 E+/E- 模式，生成科学计数法结果；百分比缩放先于科学计数法计算。
+- 覆盖 `0.00E+00`、`0.0E+0`、`0.00E-00`、负数及百分比组合。
+- 提交：实现 `00d9346e6e99b9025483982a3b4f872045c345cc`；测试 `4ac6b01e4df0dd6e90b9bef93a2c1161d3274392`。
+- CI 多次在创建后数秒内结束为 failure，Jobs API 返回 `steps=null`、`logs_url=null`，无法取得测试失败原因；这不是可据以判断代码测试失败的有效日志。最新 Run 46856554810 对应当前 HEAD，仍为 queued。
+- 下一步：Locale Provider 设计和数值格式 token 化；同时继续检查 CI runner 失败是否为仓库外部运行环境问题。
