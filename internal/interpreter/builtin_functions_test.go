@@ -335,6 +335,10 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 		{`Str(123456789012345)`, " 123456789012345"},
 		{`Str(1234567890123456)`, " 1.23456789012346E+15"},
 		{`Str(0.0000123456789012345)`, " 0.0000123456789012345"},
+		{`Str(CSng(1234567))`, " 1234567"},
+		{`Str(CSng(12345678))`, " 1.234568E+7"},
+		{`Str(CSng(1.23456789))`, " 1.234568"},
+		{`Str(CSng(0.0000123456789))`, " 0.00001234568"},
 	}
 	for _, test := range textCases {
 		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
