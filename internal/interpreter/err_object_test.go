@@ -503,3 +503,73 @@ func TestErrRaiseTreatsExplicitEmptyArgumentsAsValues(t *testing.T) {
 		t.Fatalf("explicit Empty arguments did not replace prior metadata: state=%#v error=%#v", state, runtimeErr)
 	}
 }
+
+
+func TestBuiltinErrorFunctionLookupAndLastRaisedError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	evaluateText := func(expression string) string {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s: %v", expression, err)
+		}
+		got, err := value.Text()
+		if err != nil {
+			t.Fatalf("read %s result: %v", expression, err)
+		}
+		return got
+	}
+
+	if got := evaluateText("Error()"); got != "" {
+		t.Fatalf("Error() before any error = %q, want empty", got)
+	}
+	if got := evaluateText("Error(0)"); got != "" {
+		t.Fatalf("Error(0) = %q, want empty", got)
+	}
+	if got := evaluateText("Error(6)"); got != "Overflow" {
+		t.Fatalf("Error(6) = %q, want Overflow", got)
+	}
+	if got := evaluateText("Error(65000)"); got != "Application-defined or object-defined error" {
+		t.Fatalf("Error(65000) = %q, want application-defined fallback", got)
+	}
+	// MS-VBAL permits negative HRESULT-style values; values above 65535 are
+	// rejected with VBA error 6.
+	if got := evaluateText("Error(-2147221503)"); got != "Application-defined or object-defined error" {
+		t.Fatalf("Error(negative HRESULT) = %q, want application-defined fallback", got)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("Error(65536)")); !errors.Is(err, runtime.ErrOverflow) {
+		t.Fatalf("Error(65536) = %v, want Overflow", err)
+	}
+}
+
+func TestBuiltinErrorWithoutArgumentUsesLastRaisedNotErrNumber(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	object := &errObject{state: ctx.errState}
+	_, raised := object.InvokeMember("Raise", []runtime.Variant{runtime.Long(6)})
+	var runtimeErr *runtime.RuntimeError
+	if !errors.As(raised, &runtimeErr) {
+		t.Fatalf("Err.Raise = %v, want RuntimeError", raised)
+	}
+
+	if err := object.LetMember("Number", runtime.Long(7)); err != nil {
+		t.Fatalf("assign Err.Number: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("Error()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Text(); got != "Overflow" {
+		t.Fatalf("Error() = %q after Err.Number changed, want most recent raised error description", got)
+	}
+
+	if _, err := object.InvokeMember("Clear", nil); err != nil {
+		t.Fatalf("Err.Clear: %v", err)
+	}
+	value, err = ctx.Evaluate(parseExpressionForContext("Error()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Text(); got != "Overflow" {
+		t.Fatalf("Error() = %q after Err.Clear, want last raised error description", got)
+	}
+}
