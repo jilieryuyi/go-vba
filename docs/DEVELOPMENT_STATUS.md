@@ -3138,3 +3138,12 @@
 - Added regression coverage for quoted/escaped semicolon section splitting, literal digits around numeric placeholders, doubled quotes and escaped date separators.
 - Commits: section scanner 6e8d0195174af125c382058be017e686cca5eefd; section tests 2f7f44e43ec684b4b552ec60233d2f31f075701a; date literal handling 0f3c15213049563860959ee76bc8634b502e3168; date literal tests 7434e638f2ed8672c0aa8d8d17c931e2844e9c6e; placeholder scanner ef19bfc41e332da8cd5c4b168ff0b9d33a4419c5; placeholder tests 68a037680305c47ca361c4be059df05dbf4d55ae.
 - The parser remains a bounded subset: malformed quote validation, conditional/color/locale sections, and complete VBA numeric formatting are not yet implemented.
+
+### Format 条件段与颜色指令（2026-12-02）
+
+- 数值 Format 支持最多四段格式 section；保留正数/负数/零分段选择，并为条件段增加比较运算符 >=、<=、<>、>、<、= 与数值阈值匹配。
+- 条件段支持无条件 fallback；颜色指令 [Black]、[Blue]、[Cyan]、[Green]、[Magenta]、[Red]、[White]、[Yellow] 及 [Color 1..56] 被识别并从显示文本中剥离。颜色本身不在纯文本 Format 返回值中体现。
+- 支持颜色指令位于条件指令之前，例如 [Red][>=100]0.0。
+- 新增测试覆盖条件命中、fallback、比较运算符、颜色剥离、颜色/条件组合和四段格式输入。
+- 提交：条件/颜色实现 3fa780e47b1dd9d18110f9a84be5776d708550c7；条件/颜色测试 c77903977783a6e22f4c3646f2aafc220cad411c；颜色前置条件修正 1c7becf7ba9c69b5cd8ccdee59d9c31e1642198f；组合测试 d0868f8f8a68f4b82d2a26c30cfb84e6c685f262。
+- 兼容性边界：当前只实现条件选择和颜色指令剥离，不实现终端颜色输出、科学计数法、Locale 分隔符/货币符号及完整 VBA Format grammar。测试尚未由本地 Go 工具链或已完成的 CI Runner 验收。
