@@ -310,3 +310,44 @@ func TestExecuteRandomizeStatementResetsRndSequence(t *testing.T) {
 		t.Fatalf("Randomize statement sequence = %v, function form = %v", a, b)
 	}
 }
+
+
+func TestVBARadixStringAndValBuiltins(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	textCases := []struct { expression, want string }{
+		{"Hex(255)", "FF"},
+		{"Hex(16)", "10"},
+		{"Hex(-1)", "FFFFFFFF"},
+		{"Oct(8)", "10"},
+		{"Oct(-1)", "37777777777"},
+		{`Str(12.5)`, " 12.5"},
+		{`Str(-12.5)`, "-12.5"},
+		{`Str(0)`, " 0"},
+	}
+	for _, test := range textCases {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil { t.Errorf("%s: %v", test.expression, err); continue }
+		got, err := value.Text()
+		if err != nil || got != test.want { t.Errorf("%s = %q, want %q (err %v)", test.expression, got, test.want, err) }
+	}
+	numberCases := []struct { expression string; want float64 }{
+		{`Val("  -12.5abc")`, -12.5},
+		{`Val("123.25xyz")`, 123.25},
+		{`Val("&HFFtail")`, 255},
+		{`Val("&O10tail")`, 8},
+		{`Val("1.25E2rest")`, 125},
+		{`Val("not numeric")`, 0},
+		{`Val("1,234.5")`, 1},
+	}
+	for _, test := range numberCases {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil { t.Errorf("%s: %v", test.expression, err); continue }
+		got, err := runtime.Convert(value, runtime.DoubleKind)
+		if err != nil { t.Errorf("%s conversion: %v", test.expression, err); continue }
+		number, _ := got.Float64()
+		if math.Abs(number-test.want) > 1e-9 { t.Errorf("%s = %v, want %v", test.expression, number, test.want) }
+	}
+	for _, expression := range []string{`Hex()`, `Oct(1, 2)`, `Str(1, 2)`, `Val()`} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil { t.Errorf("%s: expected arity error", expression) }
+	}
+}
