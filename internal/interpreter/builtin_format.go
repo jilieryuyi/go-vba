@@ -19,6 +19,12 @@ func builtinFormat(args []runtime.Variant) (runtime.Variant, error) {
 	if args[0].Kind() == runtime.NullKind {
 		return runtime.Null(), nil
 	}
+	if len(args) == 2 && args[0].Kind() == runtime.DateKind {
+		format, err := builtinStringArgument("Format", args[1])
+		if err != nil { return runtime.Variant{}, err }
+		if format == "" { return runtime.Convert(args[0], runtime.StringKind) }
+		return formatDateSection(args[0], format)
+	}
 	value, err := runtime.Convert(args[0], runtime.DoubleKind)
 	if err != nil {
 		return runtime.Variant{}, fmt.Errorf("Format: %w", err)
