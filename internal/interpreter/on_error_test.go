@@ -442,3 +442,51 @@ func TestOnErrorResumeNextRecordsPropertyLetNotDefinedAs451(t *testing.T) {
 		t.Fatalf("Err.Number = %d, want 451", number)
 	}
 }
+
+
+func TestErrStatePersistsAfterResumeNextUntilCleared(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"captured": runtime.Long(0),
+		"afterSuccess": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext("On Error GoTo Handler\nErr.Raise 777, \"Lifecycle.Test\", \"first failure\"\nGoTo Done\nHandler:\ncaptured = Err.Number\nResume Next\nDone:\nafterSuccess = Err.Number")
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	for name, want := range map[string]int64{"captured": 777, "afterSuccess": 777} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := value.Int64()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("%s = %d, want %d", name, got, want)
+		}
+	}
+	if ctx.errState.description != "first failure" || ctx.errState.source != "Lifecycle.Test" {
+		t.Fatalf("Err metadata was cleared by Resume Next: %+v", ctx.errState)
+	}
+}
+
+func TestOnErrorGoToZeroInsideHandlerDisablesFurtherHandling(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	program := parseStatementsForContext("On Error GoTo Handler\nmissingBefore = 1\nGoTo Done\nHandler:\nOn Error GoTo 0\nmissingInsideHandler = 2\nDone:")
+	err := ctx.Execute(program)
+	if !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("error after On Error GoTo 0 in handler = %v, want ErrUnknownIdentifier", err)
+	}
+	if ctx.handlerActive {
+		t.Fatal("handler must be inactive after On Error GoTo 0")
+	}
+	if ctx.errorLabel != "" || ctx.resumeNext {
+		t.Fatalf("error mode was not disabled: label=%q resumeNext=%v", ctx.errorLabel, ctx.resumeNext)
+	}
+}
