@@ -12,7 +12,9 @@ import (
 // builtinFormat implements a deliberately bounded, locale-invariant subset of
 // VBA Format: numeric placeholders (0/#), decimal places, grouping, percent,
 // and positive/negative/zero sections. Locale policy belongs to the host layer.
-func builtinFormat(args []runtime.Variant) (runtime.Variant, error) {
+func builtinFormat(args []runtime.Variant) (runtime.Variant, error) { return builtinFormatWithLocale(args, InvariantFormatLocale{}) }
+
+func builtinFormatWithLocale(args []runtime.Variant, locale FormatLocaleProvider) (runtime.Variant, error) {
 	if err := requireBuiltinArity("Format", args, 1, 2); err != nil {
 		return runtime.Variant{}, err
 	}
@@ -59,10 +61,13 @@ func builtinFormat(args []runtime.Variant) (runtime.Variant, error) {
 	}
 	section, conditional := selectNumericFormatSection(n, sections)
 	section = stripFormatDirectives(section)
-	return runtime.String(formatNumericSection(math.Abs(n), n < 0 && !conditional && len(sections) < 2, section)), nil
+	return runtime.String(formatNumericSectionWithLocale(math.Abs(n), n < 0 && !conditional && len(sections) < 2, section, locale)), nil
 }
 
-func formatNumericSection(value float64, negative bool, section string) string {
+func formatNumericSection(value float64, negative bool, section string) string { return formatNumericSectionWithLocale(value, negative, section, InvariantFormatLocale{}) }
+
+func formatNumericSectionWithLocale(value float64, negative bool, section string, locale FormatLocaleProvider) string {
+	if locale == nil { locale = InvariantFormatLocale{} }
 	percent := countUnquotedFormatToken(section, '%')
 	if percent > 0 {
 		value *= math.Pow(100, float64(percent))
@@ -73,7 +78,7 @@ func formatNumericSection(value float64, negative bool, section string) string {
 	}
 	prefix, suffix := unquoteFormatLiterals(section[:first]), unquoteFormatLiterals(section[last+1:])
 	pattern := section[first : last+1]
-	if result, ok := formatScientificPattern(value, negative, prefix, suffix, pattern); ok {
+	if result, ok := formatScientificPatternWithLocale(value, negative, prefix, suffix, pattern, locale); ok {
 		return result
 	}
 	group := containsUnquotedFormatToken(pattern, ',')
@@ -99,7 +104,7 @@ func formatNumericSection(value float64, negative bool, section string) string {
 		intPart = "0" + intPart
 	}
 	if group {
-		intPart = groupDigits(intPart)
+		intPart = groupDigitsWithSeparator(intPart, locale.GroupingSeparator())
 	}
 	decPart := ""
 	if len(numberParts) == 2 {
@@ -113,7 +118,7 @@ func formatNumericSection(value float64, negative bool, section string) string {
 	}
 	result := intPart
 	if decPart != "" {
-		result += "." + decPart
+		result += locale.DecimalSeparator() + decPart
 	}
 	if negative {
 		result = "-" + result
@@ -203,7 +208,10 @@ func removeUnquotedFormatToken(value string, token byte) string {
 	return out.String()
 }
 
-func groupDigits(value string) string {
+func groupDigits(value string) string { return groupDigitsWithSeparator(value, ",") }
+
+func groupDigitsWithSeparator(value, separator string) string {
+	if separator == "" { return value }
 	if len(value) <= 3 {
 		return value
 	}
@@ -214,7 +222,7 @@ func groupDigits(value string) string {
 	}
 	b.WriteString(value[:first])
 	for i := first; i < len(value); i += 3 {
-		b.WriteByte(',')
+		b.WriteString(separator)
 		b.WriteString(value[i : i+3])
 	}
 	return b.String()
@@ -448,7 +456,9 @@ func isFormatColorDirective(body string) bool {
 
 
 // formatScientificPattern handles VBA-style E+/E- exponent placeholders.
-func formatScientificPattern(value float64, negative bool, prefix, suffix, pattern string) (string, bool) {
+func formatScientificPattern(value float64, negative bool, prefix, suffix, pattern string) (string, bool) { return formatScientificPatternWithLocale(value, negative, prefix, suffix, pattern, InvariantFormatLocale{}) }
+
+func formatScientificPatternWithLocale(value float64, negative bool, prefix, suffix, pattern string, locale FormatLocaleProvider) (string, bool) {
 	index := indexUnquotedFormatToken(pattern, 'E')
 	if index < 0 {
 		index = indexUnquotedFormatToken(pattern, 'e')
@@ -488,7 +498,7 @@ func formatScientificPattern(value float64, negative bool, prefix, suffix, patte
 	if len(parts) != 2 {
 		return "", false
 	}
-	mantissa := parts[0]
+	mantissa := strings.ReplaceAll(parts[0], ".", locale.DecimalSeparator())
 	for strings.HasSuffix(mantissa, "0") && strings.Contains(decimalPattern, "#") && strings.Contains(mantissa, ".") {
 		mantissa = strings.TrimSuffix(mantissa, "0")
 	}
