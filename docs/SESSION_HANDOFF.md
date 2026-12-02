@@ -721,3 +721,19 @@
 - 新增测试：Optional ByRef 默认值在过程内修改后，caller 不受影响；Long 默认值 7.8 按声明类型转换为 8。
 - 相关提交：`7992c783911f641d9bfa5803cd4c177f1ebafaeb`、`fafccf794aea47da11ffc80db70153fe3f0da5f2`、`b4b5d7591d12016bacc56489fde6912182bb8250`、`9a81bd93b4fd316b56710548b8b272cf708897f8`。
 - 注意：最终 gofmt 修复后的 CI 尚待验收；下一步检查最终 CI，再推进 Optional 默认表达式常量约束与 Named/Optional 参数混合调用矩阵。
+
+
+## 2026-12-02 — Optional 默认表达式常量校验（最新交接）
+
+### 已完成
+- `DiagnoseOptionalParameterDefaults(declaration, scope)` 在 Project Semantic 阶段验证 Optional 默认表达式。
+- 允许 Literal、Unary/Binary、括号、Const 标识符、Enum.Member（Scope.Symbol.ContainerName 校验归属）、VBA 内置常量。
+- 拒绝变量/未知标识符、函数调用、一般成员访问及其他非编译期表达式，输出 SEM026 并定位表达式 Span。
+- 相关文件：`internal/semantic/parameter_defaults.go`、`parameter_defaults_test.go`、`scope.go`、`project_scopes.go`、`project_analysis.go`。
+- 最新代码提交：`f388dff85cc3c2d88f320665c0f989e69c545b60`；CI Run `46785744190` 的格式、测试、vet 全部通过。
+
+### 当前进度与下一步
+- DEVELOPMENT_PLAN：**298/456（65.4%）**，为任务清单完成率，不是 Office VBA 兼容率。
+- 下一轮完成 Optional 默认表达式的常量折叠/求值边界、类型转换和溢出诊断；然后继续 Named Arguments + Optional 混合绑定、ByRef/Missing 多层转发、跨 Project ParamArray 转发。
+- 注意：目前 SEM026 是表达式类别与符号类别校验，不代表完整常量求值器；不要宣称已实现所有 VBA 常量表达式兼容。
+- Windows Microsoft Office VBA 差分验证仍未执行。
