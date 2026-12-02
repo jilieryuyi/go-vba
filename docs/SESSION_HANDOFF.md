@@ -1520,3 +1520,12 @@
 - 修复上一批日期名称代码遗漏 time 包导入的问题；本轮修正日期格式测试用例中的转义写法。
 - 变更提交：09149ab2dd728271299568f1808625d566c25984、dc4853b85ee59ed298029731557ebf714dd56ffd、c773804d83adb5b9318c64703b7fa2be8ae4e79d、d359647032911446d9e4ddaa3f5654cf769b9fde、09149ab2dd728271299568f1808625d566c25984、dc4853b85ee59ed298029731557ebf714dd56ffd、c773804d83adb5b9318c64703b7fa2be8ae4e79d、d359647032911446d9e4ddaa3f5654cf769b9fde、6e03fd9ccc734a54d316ea8ce44dab921e569299、287db2a4e05b0e0e728ff648cc09bec19c05ee9a、a395279053794387473d028260a08587c975817c、55fe485664341cea275dca6f6a29725f714e53f1、04dabf7e49019052b2b68d8c5a79749cc6a76f10、51750134933585e1a11f4f8ea5d6d857f3c5c2b4。
 - 增加了 AM/PM token 检测，忽略引号和反斜杠转义字面量，并补充相应扫描器测试。当前未取得有效 CI Runner 结果，尚不能声称 gofmt、go test 或 go vet 通过。下一批优先审查 Format 默认日期输出及日期区域解析，再推进货币格式；所有宿主区域策略仍由调用方注入。
+
+
+## 2026-12-02 — Format 货币符号宿主化
+
+- 新增可选 FormatCurrencyLocaleProvider.CurrencySymbol()；不改变 FormatLocaleProvider 的必需方法，因此旧 Provider 无需改动。
+- 数值格式 section 的前缀/后缀解析改为感知 locale：未引用、未转义的 $ 替换为宿主货币符号；引号包围和反斜杠转义的 $ 保留为字面量。
+- 新增测试覆盖 € 区域符号、正数/负数 section、货币符号后缀、引号/转义美元字面量和未实现扩展时的旧行为。
+- 提交：42d206c36dc0550f436c5e6689e9175c18f22920、7a7e33edc0d3e1e27444fe9125fe99f24bda15a5、9674119a7a5a367cd93c198fe53bb54234bb8227、e1a6cf6e3cead2eea5bd083a03302c76e44da32e、e902d1b9227269bb79137bd658753df3394c0992、7da84c4b7f9c80638fb48c3418fcdaa3f3651283、259ca057524484217d6569c1b10e941732b0ce54。
+- 尚未执行本轮 gofmt / go test ./... / go vet ./...，未取得有效 CI 结果。实现范围仅覆盖 $ 占位符，不代表完整 VBA 区域货币格式。
