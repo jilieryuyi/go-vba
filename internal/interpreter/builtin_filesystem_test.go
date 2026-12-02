@@ -254,6 +254,9 @@ func TestFileCopyAndKillUseOptionalMutationCapability(t *testing.T) {
 	if _, err := ctx.Evaluate(parseExpressionForContext(`FileCopy("missing.txt", "copy.txt")`)); err == nil {
 		t.Fatal("FileCopy must report a missing source")
 	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`FileCopy("folder", "copy-folder")`)); err == nil {
+		t.Fatal("FileCopy must reject a directory source")
+	}
 	if _, err := ctx.Evaluate(parseExpressionForContext(`FileCopy("source.txt", "source.txt")`)); err == nil {
 		t.Fatal("provider must reject copying onto an existing path")
 	}
