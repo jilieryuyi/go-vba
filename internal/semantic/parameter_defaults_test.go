@@ -92,13 +92,12 @@ func TestAnalyzeProjectSemanticsValidatesOptionalDefaultsAgainstConstants(t *tes
 	t.Fatalf("expected SEM026 for variable default reference, got %+v", analysis.Diagnostics)
 }
 
-
-func TestDiagnoseOptionalParameterDefaultTypeConversion(t *testing.T) {
+func TestDiagnoseOptionalParameterDefaultTypeConversion/(t *testing.T) {
 	scope := NewScope("M", ModuleScope, nil)
 	RegisterVBABuiltins(scope)
 	cases := []struct {
 		name, expression, typeName string
-		wantCode string
+		wantCode                   string
 	}{
 		{"byte in range", "255", "Byte", ""},
 		{"byte overflow", "256", "Byte", "SEM028"},
