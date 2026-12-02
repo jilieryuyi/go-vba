@@ -3049,3 +3049,15 @@
 - 新增两项回归：显式声明的同名变量可遮蔽内置常量；没有遮蔽时仍返回标准 `vbObjectError` 值且类型为 VBA `Long`。
 - 这是 GoVBA 标识符解析规则的内部语义修正，不代表已完成 Office VBA 实机差分。
 - CI 验收仍受 GitHub Actions runner 未接管影响；本次提交后需重新检查 job 是否实际执行步骤，不能仅凭 run 结束状态判断测试通过。
+
+
+## 2026-12-02 — Unicode 字符与反向字符串查找内置函数
+
+- 新增 AscW：按 UTF-16 code unit 读取首字符，并返回 VBA Integer 结果；空字符串返回类型不匹配错误。
+- 新增 ChrW：支持 -32768 至 65535 的输入范围，将 16 位 code unit 转换为 Go 字符串；超范围返回 Overflow。
+- 新增 InStrRev：实现 VBA 参数顺序（stringcheck, stringmatch, [start], [compare]）、从右向左查找、默认末尾起始位置、起始位置裁剪及 Binary/Text 比较模式。
+- 新增测试覆盖 ASCII/中文字符、反向查找、显式起始位置、文本比较和非法参数。
+- 提交：实现 5e6014cfdbd51e45a4645f8934e7fe98603e9055；测试 32bc781cb296303dd204728fa69ed96abe1161d1；InStrRev 参数顺序校正 72463630a90145ee21669cb96194c49d8bd394f2；对应测试校正 8063b772a6505ed82ccaaea6bbb967e3f0ef7349。
+- CI 状态：未执行。最新 Run 46848776581 的 Job 143347755201 在约 2 秒内失败，runner_id=0、runner_name 为空、steps=[]；没有 gofmt、go test 或 go vet 步骤，不能据此判定代码通过或测试失败。
+- 兼容性边界：Go 字符串不能无损表示孤立 UTF-16 surrogate code unit；ChrW 对孤立代理项会由 UTF-16 解码替换为 U+FFFD。完整 BSTR/UTF-16 code-unit 保真需要后续评估底层字符串表示。
+- 下一步：Runner 恢复后先执行新增测试与全量 go test ./...、go vet ./...；随后补齐 InStrRev 的边界/Unicode 大小写比较用例，并推进 Asc/Chr 的 ANSI code-page 策略（必须明确宿主代码页，不能假设固定 Windows 代码页）。
