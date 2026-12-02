@@ -998,3 +998,11 @@
 
 ### 架构约束
 - GoVBA 仍只负责 VBA 语言和运行时；Office 对象模型后续通过适配层连接用户已有 Go Office 内核，不在本阶段重造 Office 内核。
+
+
+## 2026-12-02 — ByRef 异常退出调查
+
+- ParamArray 转发与 Option Base 1 扩展的 Go 1.23 CI run 46801312925 全部通过。
+- ByRef 写入后 Err.Raise 的探索性测试曾观察到调用方读取值为 0（预期 31）；该测试夹具尚未排除模块环境和变量解析因素，已撤下，未据此修改生产实现。
+- 撤下后的 Go 1.23 CI run 46802151467：gofmt、go test ./...、go vet ./... 全部通过。
+- 下一步先建立不经过模块切换的最小调用夹具，比较 ctx.Variables、rootVariables 与 findVisibleVariable 返回的 storage cell 身份，再叠加错误处理状态验证。
