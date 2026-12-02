@@ -1,3 +1,24 @@
+## 2026-12-02 — P6-29 VBA Error 函数与最近错误状态
+
+### 本轮交付
+- 注册 context-aware 的 `Error` 内置函数，支持 `Error()` 与 `Error(number)`。
+- 无参数形式使用最近一次引发错误时记录的描述；它与当前 `Err.Number` 解耦，因此手动写入 Number 或调用 `Err.Clear` 不会覆盖最近错误记录。
+- 指定编号时执行 CLng 转换；0 返回空字符串；已知编号返回错误目录描述；未知编号返回 "Application-defined or object-defined error"；负数按 MS-VBAL 规则接受，超过 65535 返回 Overflow（错误 6）。
+- 新增测试覆盖无错误初始值、0、已知/未知编号、负 HRESULT、上界溢出、Err.Raise 后修改 Err.Number，以及 Err.Clear 后最近错误记录仍可查询。
+
+### 提交
+- Err 状态独立记录：`ae2adb4374e5a51cd80be8cabd002eea2dab33a9`
+- 注册 Error builtin：`85f58b145c7f0ead8e5509f20a4d3c11dbc4f079`
+- Error 函数实现：`7ef448eff296758a54455cadbf27e072941f73a1`
+- 回归测试：`707a834799a48770593043fcb38c8d4c9eaabc0f`
+
+### 规范与验证边界
+- 规范依据：MS-VBAL 6.1.2.3.1.15（Error / Error$）；ErrorNumber 先 Let-coerce 为 Long，超过 65535 引发错误 6，负值允许；省略参数使用最近一次引发的错误编号，该编号不一定等于当前 Err.Number。
+- GitHub connector 当前未提供 Push 触发的 workflow run 查询；本轮没有有效 CI 结果，尚未确认 gofmt、`go test ./...`、`go vet ./...`。因此 P6-29 暂不勾选，进度不增加。
+- 后续需补充 HRESULT 到标准错误编号的映射验证、Error$ 返回类型/词法支持，以及 Error 函数在过程级 Err 状态清除边界下的 Office 差分测试。
+
+---
+
 ## 2026-12-02 — P6-28 Val LongLong 后缀宿主位宽隔离
 
 - 将 `vbaValSuffixKind` 的宿主位宽判断抽取为 `vbaValSuffixKindForIntSize`，生产路径仍使用 `strconv.IntSize`；仅在 64-bit host 接受 `^` LongLong 后缀，32-bit host 不把它识别为 LongLong 类型后缀。
