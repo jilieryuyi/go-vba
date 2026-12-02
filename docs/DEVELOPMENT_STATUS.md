@@ -3493,3 +3493,11 @@
 
 - 后续修正/格式整理提交：`7c515874319dc8531d4e93a8a11c6888cbbd3e52`、`463566dc082b3737897cf688581ef85d62b77b6b`、`34e9b38c24bb26a1a83ee2576252631f752fedf4`。
 - CI 观察：Run `46987691155` 对应最新测试提交，但 Job steps 仍为空；前序相关 runs 也均未提供可执行步骤/日志。尚无 gofmt、go test 或 go vet 的有效执行证据。
+
+
+### P6 — Dir 目录属性双来源一致性（2026-12-03，待验收）
+
+- 修复 `dirAttributesMatch`：目录项现在同时识别 `VBAFileEntry.IsDir` 与 `Attributes & vbDirectoryAttr`，避免 Provider 仅设置 VBA 属性位时目录被当作普通文件返回。
+- 新增回归测试：仅提供 `vbDirectoryAttr` 的条目，在 `Dir(..., vbDirectory)` 中可见，在未请求目录属性时不可见。
+- 实现提交：`00369f3a7cc25a2719fc329def55a97683f15660`；测试提交：`ec042c7840d0809c0b239df558c7c5c405500d36`。
+- 验收状态：待 CI 有效执行；最新 Actions Run `46989840156` 仍处于 queued，前一 run `46989833450` failure 但未提供 job steps/logs，不能据此判断 Go 测试结果。
