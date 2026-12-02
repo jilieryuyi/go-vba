@@ -2464,3 +2464,130 @@ func TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates(t *testing.T) 
 		t.Fatal("cross-project Err state propagation left execution frames behind")
 	}
 }
+
+func TestSourceLevelCrossProjectByRefNestedUDTWritesSurviveRuntimeError(t *testing.T) {
+	library, err := project.New("NestedUDTErrorLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{NESTED-UDT-ERROR-LIBRARY}"
+	types := &ast.Module{Name: "Types", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "LineItem", Fields: []*ast.VariableDeclarator{
+			{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "Values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+		}},
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Invoice", Fields: []*ast.VariableDeclarator{
+			udtField("Item", "LineItem"),
+		}},
+	}}
+	if _, err := library.AddModule(types, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.SetProjectIdentity(library.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(types); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("MutateThenRaise", ast.SubProcedure, []*ast.Parameter{{
+			Name: "item", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "LineItem"},
+		}}, nil, `item.Count = item.Count + 4
+item.Values(2) = item.Values(2) + 8
+Calls = Calls + 1
+Err.Raise 5, "NestedUDTTest", "nested UDT mutation completed"`),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("NestedUDTErrorConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{NESTED-UDT-ERROR-CONSUMER}"
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.ImportReferencedUserTypeGraphFromResolver(resolver, "Lib", "Types", "Invoice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "invoice", Type: &ast.TypeReference{Name: "Invoice"}}}},
+		procedure("Run", ast.SubProcedure, nil, nil, `invoice.Item.Count = 3
+ReDim invoice.Item.Values(1 To 3)
+invoice.Item.Values(2) = 10
+Call Lib.Api.MutateThenRaise(invoice.Item)`),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Run()")); err == nil {
+		t.Fatal("expected cross-project nested UDT runtime error")
+	}
+	invoice, err := caller.modules["client"].variables.Get("invoice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, err := invoice.Field("Item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := item.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := count.Int64(); got != 7 {
+		t.Fatalf("invoice.Item.Count after callee error = %d, want 7", got)
+	}
+	values, err := item.Field("Values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := values.ArrayAt([]int64{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 18 {
+		t.Fatalf("invoice.Item.Values(2) after callee error = %d, want 18", got)
+	}
+	identity, err := item.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := library.Identity() + ".types.lineitem"; identity != want {
+		t.Fatalf("nested UDT identity after error = %q, want %q", identity, want)
+	}
+	calls, err := target.modules["api"].variables.Get("Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 1 {
+		t.Fatalf("target Calls = %d, want 1", got)
+	}
+	if caller.callDepth != 0 || target.callDepth != 0 ||
+		len(caller.callStack) != 0 || len(target.callStack) != 0 ||
+		caller.executeDepth != 0 || target.executeDepth != 0 ||
+		caller.projectExecution.depth() != 0 {
+		t.Fatalf("cross-project UDT error leaked frames: caller=%d/%d/%d target=%d/%d/%d coordinator=%d",
+			caller.callDepth, len(caller.callStack), caller.executeDepth,
+			target.callDepth, len(target.callStack), target.executeDepth,
+			caller.projectExecution.depth())
+	}
+	if caller.currentModule != nil || target.currentModule != nil ||
+		caller.Variables != caller.rootVariables || target.Variables != target.rootVariables {
+		t.Fatal("cross-project UDT error did not restore module and root variable environments")
+	}
+}
