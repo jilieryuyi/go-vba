@@ -1237,4 +1237,13 @@
 
 ### 兼容性边界
 本轮验证的是 GoVBA 当前跨项目执行上下文中的错误处理恢复行为；尚未与 Windows Office VBA 实机完成差分验证，不能据此宣称完整兼容。
+ 
+## 2026-12-02 — A→B→A 活动错误处理器跨项目嵌套回归（CI 待验收）
 
+- 新增 `TestAtoBtoAHandlerRemainsActiveAcrossNestedProjectHandler`：A 的回调过程先因 B.Fail 进入本地 On Error GoTo 处理器；该处理器内部再次调用 B.FailHandled，后者触发并自行处理另一个错误后正常返回。
+- 回归验证 A 的活动处理器在嵌套进入 B、执行 B 的本地错误处理器并返回后仍可继续执行；随后 A 的 Resume Next 从最初失败的跨项目调用之后继续。
+- 断言覆盖处理器进入次数、嵌套处理器处理次数、恢复位置、两个 EvaluationContext 的 handlerActive/resumeNext/errorLabel、模块环境、调用栈/执行深度及共享 coordinator 深度。
+- 测试提交：`5bd689ae21b3546e8fc67217bd1caa21b0496d81`；调用语句修正：`408d310409ad79146ab03c84e0401d30f1d204ee`。
+- Go 1.23 Actions Runs `46841911541` 与 `46841939647` 已触发，当前仍在运行；不得提前认定 gofmt、`go test ./...`、`go vet ./...` 通过。
+- 下一步：等待最终提交对应 CI；若失败，先按日志修正测试夹具或运行时状态恢复，再扩展跨项目 Resume Next / Resume label 与 ByRef UDT/数组副作用组合。随后检查 Err.Source / Description / Number 在多次捕获和重抛时的来源归属。
+- 兼容性边界：本项只验证 GoVBA 自身跨项目执行器的嵌套错误处理状态隔离，不构成 Windows Office VBA 差分验收。
