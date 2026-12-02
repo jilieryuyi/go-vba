@@ -2904,7 +2904,7 @@ Done:`),
 	if err := projectB.RegisterProjectReference("Root", projectA); err != nil {
 		t.Fatal(err)
 	}
-	if err := projectA.ExecuteModule("Api", parseStatementsForContext("Lib.Api.Middle")); err != nil {
+	if err := projectA.ExecuteModule("Api", parseStatementsForContext("Call Lib.Api.Middle")); err != nil {
 		t.Fatalf("nested project handler should return to the still-active A handler: %v", err)
 	}
 
