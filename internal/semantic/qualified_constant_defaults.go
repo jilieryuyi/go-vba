@@ -58,7 +58,7 @@ func memberExpressionPath(expression ast.Expression) []string {
 
 func isConstantDefaultExpressionWithReferences(expression ast.Expression, scope *Scope, visiting map[*Symbol]bool, references *ProjectReferenceResolver) bool {
 	if symbol, ok := resolveQualifiedConstantExpression(expression, references); ok {
-		return isConstantDefaultSymbol(symbol, scope, visiting)
+		return isConstantDefaultSymbolWithReferences(symbol, scope, visiting, references)
 	}
 	switch node := expression.(type) {
 	case *ast.ParenthesizedExpression:
@@ -68,23 +68,39 @@ func isConstantDefaultExpressionWithReferences(expression ast.Expression, scope 
 	case *ast.BinaryExpression:
 		return isConstantDefaultExpressionWithReferences(node.Left, scope, visiting, references) &&
 			isConstantDefaultExpressionWithReferences(node.Right, scope, visiting, references)
+	case *ast.LiteralExpression:
+		return true
+	case *ast.IdentifierExpression:
+		if scope == nil { return false }
+		symbol, ok := scope.Lookup(node.Name)
+		return ok && isConstantDefaultSymbolWithReferences(symbol, scope, visiting, references)
 	case *ast.MemberExpression:
-		// Preserve the existing local Enum.Member path.
-		return isConstantDefaultExpression(expression, scope, visiting)
+		receiver, ok := node.Receiver.(*ast.IdentifierExpression)
+		if !ok || scope == nil { return false }
+		enumSymbol, enumOK := scope.Lookup(receiver.Name)
+		memberSymbol, memberOK := scope.Lookup(node.Name)
+		if !enumOK || enumSymbol.Kind != EnumSymbol || !memberOK ||
+			memberSymbol.Kind != EnumMemberSymbol ||
+			normalizeName(memberSymbol.ContainerName) != normalizeName(enumSymbol.Name) { return false }
+		return isConstantDefaultSymbolWithReferences(memberSymbol, scope, visiting, references)
 	default:
-		return isConstantDefaultExpression(expression, scope, visiting)
+		return false
 	}
 }
 
 func evaluateConstantExpressionWithReferences(expression ast.Expression, scope *Scope, references *ProjectReferenceResolver) (ConstantValue, error) {
+	return evaluateConstantExpressionWithReferencesAndVisiting(expression, scope, references, make(map[*Symbol]bool))
+}
+
+func evaluateConstantExpressionWithReferencesAndVisiting(expression ast.Expression, scope *Scope, references *ProjectReferenceResolver, visiting map[*Symbol]bool) (ConstantValue, error) {
 	if symbol, ok := resolveQualifiedConstantExpression(expression, references); ok {
-		return evaluateConstantSymbol(symbol, scope, make(map[*Symbol]bool))
+		return evaluateConstantSymbolWithReferences(symbol, scope, visiting, references)
 	}
 	switch node := expression.(type) {
 	case *ast.ParenthesizedExpression:
-		return evaluateConstantExpressionWithReferences(node.Inner, scope, references)
+		return evaluateConstantExpressionWithReferencesAndVisiting(node.Inner, scope, references, visiting)
 	case *ast.UnaryExpression:
-		value, err := evaluateConstantExpressionWithReferences(node.Operand, scope, references)
+		value, err := evaluateConstantExpressionWithReferencesAndVisiting(node.Operand, scope, references, visiting)
 		if err != nil {
 			return ConstantValue{}, err
 		}
@@ -113,11 +129,11 @@ func evaluateConstantExpressionWithReferences(expression ast.Expression, scope *
 		}
 		return ConstantValue{}, ErrNotConstantExpression
 	case *ast.BinaryExpression:
-		left, err := evaluateConstantExpressionWithReferences(node.Left, scope, references)
+		left, err := evaluateConstantExpressionWithReferencesAndVisiting(node.Left, scope, references, visiting)
 		if err != nil {
 			return ConstantValue{}, err
 		}
-		right, err := evaluateConstantExpressionWithReferences(node.Right, scope, references)
+		right, err := evaluateConstantExpressionWithReferencesAndVisiting(node.Right, scope, references, visiting)
 		if err != nil {
 			return ConstantValue{}, err
 		}
