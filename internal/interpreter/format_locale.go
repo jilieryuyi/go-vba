@@ -37,6 +37,13 @@ type FormatCurrencyLocaleProvider interface {
 	CurrencySymbol() string
 }
 
+// DateStringLocaleProvider optionally formats Date values coerced to String.
+// Implementations should use the host's Long Time format for the OLE Automation
+// zero date (1899-12-30), and its Short Date format for all other dates.
+type DateStringLocaleProvider interface {
+	FormatDateString(value time.Time) string
+}
+
 type DateParseLocaleProvider interface {
 	DateLayouts() []string
 	TimeLayouts() []string
@@ -76,3 +83,12 @@ func (c *EvaluationContext) builtinFormat(arguments []runtime.Variant) (runtime.
 func (InvariantFormatLocale) DateLayouts() []string { return []string{"2006-01-02", "1/2/2006", "01/02/2006", "2006/1/2"} }
 func (InvariantFormatLocale) TimeLayouts() []string { return []string{"15:04:05", "15:04", "3:04:05 PM", "3:04 PM"} }
 func (InvariantFormatLocale) DateTimeLayouts() []string { return []string{"2006-01-02 15:04:05", "2006-01-02 15:04", "1/2/2006 3:04:05 PM", "1/2/2006 3:04 PM"} }
+
+// FormatDateString implements invariant Date-to-String coercion. A time-only
+// OLE Automation date uses the long-time representation without a date prefix.
+func (InvariantFormatLocale) FormatDateString(value time.Time) string {
+	if value.Year() == 1899 && value.Month() == time.December && value.Day() == 30 {
+		return value.Format("15:04:05")
+	}
+	return value.Format("2006-01-02 15:04:05")
+}
