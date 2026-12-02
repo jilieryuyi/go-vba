@@ -2904,3 +2904,10 @@
 - 新增 `TestSourceLevelCrossProjectByRefNestedUDTWritesSurviveRuntimeError`：通过项目引用传递嵌套 UDT 字段 ByRef，目标过程修改 UDT 标量字段和内部数组后触发运行时错误。
 - 验证异常传播后标量/数组写入均保留、UDT 的项目级类型 identity 不变、目标模块副作用保留，且双方调用帧、执行深度、当前模块和根变量环境恢复。
 - 嵌套 UDT 测试提交 `fcb06f6bb2da3aa90152b220273fa631d62f7d80`；CI Run `46839077497` 的 gofmt、`go test ./...`、`go vet ./...` 全通过。
+
+## 2026-12-02 — Err.Clear 项目隔离
+
+- 扩展 `TestCrossProjectRuntimeErrorIsRecordedInBothProjectErrStates`：调用方在读取跨项目错误号和描述后执行 `Err.Clear`，验证调用方 `Err.Number` / `Description` 清零，而被调用项目的 `Err` 状态仍保留原错误号与描述。
+- 该断言明确验证 `Err` 对象状态按 `EvaluationContext` 隔离；清理调用方错误对象不会跨项目清理目标项目状态。
+- 初次加入 `Err.Clear` 后，测试仍保留旧的“调用方错误状态必须为 5”断言，CI 因测试自身断言冲突失败；删除过期断言后，Run `46839418513` 的 gofmt、`go test ./...`、`go vet ./...` 全通过。
+- 修正提交：`8de256d8106776202c177789efdbc619210b4308`。
