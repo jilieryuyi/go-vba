@@ -1,0 +1,95 @@
+package semantic
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/parser"
+	"github.com/jilieryuyi/go-vba/internal/project"
+)
+
+func parseQualifiedDefault(t *testing.T, sourceText string) ast.Expression {
+	t.Helper()
+	tokens, diagnostics := lexer.New(sourceText).Scan()
+	if len(diagnostics) != 0 { t.Fatalf("lex %q: %+v", sourceText, diagnostics) }
+	expression, diagnostics := parser.New(tokens).ParseExpression()
+	if len(diagnostics) != 0 { t.Fatalf("parse %q: %+v", sourceText, diagnostics) }
+	return expression
+}
+
+func TestOptionalDefaultsResolveQualifiedProjectConstantsAndEnums(t *testing.T) {
+	library, err := project.New("Library")
+	if err != nil { t.Fatal(err) }
+	if _, err := library.AddModule(&ast.Module{
+		Name: "PublicAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{Name: "HiddenBase", Access: ast.PrivateAccess, Value: integerConstant("40")},
+			&ast.ConstantDeclaration{Name: "ExportedValue", Access: ast.PublicAccess, Value: parseQualifiedDefault(t, "HiddenBase + 2")},
+			&ast.EnumDeclaration{Name: "PublicMode", Access: ast.PublicAccess, Members: []*ast.EnumMember{
+				{Name: "Fast", Value: parseQualifiedDefault(t, "HiddenBase + 3")},
+				{Name: "Next"},
+			}},
+		},
+	}, "PublicAPI.bas"); err != nil { t.Fatal(err) }
+
+	consumer, err := project.New("Consumer")
+	if err != nil { t.Fatal(err) }
+	if err := consumer.AddProjectReference("Lib", library); err != nil { t.Fatal(err) }
+	procedure := &ast.ProcedureDeclaration{
+		Name: "UseQualifiedDefaults", Kind: ast.SubProcedure,
+		Parameters: []*ast.Parameter{
+			{Name: "constant", Optional: true, Default: parseQualifiedDefault(t, "Lib.PublicAPI.ExportedValue + 1")},
+			{Name: "enumValue", Optional: true, Default: parseQualifiedDefault(t, "Lib.PublicAPI.PublicMode.Fast")},
+			{Name: "implicitEnum", Optional: true, Default: parseQualifiedDefault(t, "Lib.PublicAPI.PublicMode.Next")},
+		},
+	}
+	if _, err := consumer.AddModule(&ast.Module{Name: "ConsumerAPI", Kind: ast.StandardModule, Declarations: []ast.Declaration{procedure}}, "ConsumerAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil { t.Fatal(err) }
+	for _, diagnostic := range analysis.Diagnostics {
+		switch diagnostic.Code {
+		case "SEM026", "SEM027", "SEM028":
+			t.Fatalf("valid qualified project default rejected: %+v", diagnostic)
+		}
+	}
+}
+
+func TestOptionalDefaultsQualifiedLookupHonorsExportBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		options []*ast.OptionStatement
+		want int
+	}{
+		{name: "private member", want: 1},
+		{name: "option private module", options: []*ast.OptionStatement{{Name: "Private", Value: &ast.IdentifierExpression{Name: "Module"}}}, want: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			library, err := project.New("Library")
+			if err != nil { t.Fatal(err) }
+			if _, err := library.AddModule(&ast.Module{
+				Name: "PublicAPI", Kind: ast.StandardModule, Options: tc.options,
+				Declarations: []ast.Declaration{
+					&ast.ConstantDeclaration{Name: "Hidden", Access: ast.PrivateAccess, Value: integerConstant("7")},
+					&ast.ConstantDeclaration{Name: "Visible", Access: ast.PublicAccess, Value: integerConstant("8")},
+				},
+			}, "PublicAPI.bas"); err != nil { t.Fatal(err) }
+			consumer, err := project.New("Consumer")
+			if err != nil { t.Fatal(err) }
+			if err := consumer.AddProjectReference("Lib", library); err != nil { t.Fatal(err) }
+			procedure := &ast.ProcedureDeclaration{Name: "Use", Kind: ast.SubProcedure, Parameters: []*ast.Parameter{
+				{Name: "bad", Optional: true, Default: parseQualifiedDefault(t, "Lib.PublicAPI.Hidden")},
+			}}
+			if _, err := consumer.AddModule(&ast.Module{Name: "ConsumerAPI", Kind: ast.StandardModule, Declarations: []ast.Declaration{procedure}}, "ConsumerAPI.bas"); err != nil {
+				t.Fatal(err)
+			}
+			analysis, err := AnalyzeProjectSemantics(consumer)
+			if err != nil { t.Fatal(err) }
+			count := 0
+			for _, diagnostic := range analysis.Diagnostics { if diagnostic.Code == "SEM026" { count++ } }
+			if count != tc.want { t.Fatalf("SEM026 count=%d, want %d; diagnostics=%+v", count, tc.want, analysis.Diagnostics) }
+		})
+	}
+}
