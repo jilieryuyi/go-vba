@@ -1444,3 +1444,13 @@
 - 相关提交：b1ea3a2bc0c3a3e80f5530d3ba154ac17c1e4174、cf1015d6fc2f695518757ce22f2dd3ba4f5444f2、c57bcd433665624ce7e85bc2d399e74d107f6446、a506e985e3036eb609919e492890c1095d5b78cd、2cdee71eb4c216ed2a35915034e99f4a9844413c、fc1ce238707cac50c779f63e8ebbcf30c3d595bd。
 - 最新 Actions run 46854389843 对应 job 143367035314，当前查询状态 queued、runner_id=null、steps=[]；尚未执行测试。后续需再次查询最终状态，必要时获取 job 日志。
 - 后续建议：先核验上述 Date 转换及 Format 修改；随后扩展格式 section lexer（正确处理引号、转义、分号），并引入 Locale Provider 配置接口；再补齐 Missing/Null/Error 转换传播及内置函数错误号映射。
+
+
+### Format section lexer and literal handling（2026-12-02）
+
+- `splitFormatSections` now splits semicolons only outside quoted literals and skips backslash-escaped characters; doubled quotes inside quoted literals are preserved as one literal quote.
+- Numeric prefix/suffix literals have quote delimiters removed and escaped characters emitted literally. Placeholder range detection skips quoted and escaped content, preventing digits inside text literals from being mistaken for `0`/`#` placeholders.
+- Date format quoted literals now decode doubled quotes; backslash escapes remain supported.
+- Regression tests cover quoted semicolons, escaped semicolons, digits inside literal text, doubled quotes and escaped date separators.
+- Commits: 6e8d0195174af125c382058be017e686cca5eefd, 2f7f44e43ec684b4b552ec60233d2f31f075701a, 0f3c15213049563860959ee76bc8634b502e3168, 7434e638f2ed8672c0aa8d8d17c931e2844e9c6e, ef19bfc41e332da8cd5c4b168ff0b9d33a4419c5, 68a037680305c47ca361c4be059df05dbf4d55ae.
+- Still bounded: no malformed-format diagnostics, conditional/color sections, locale-aware separators, scientific notation or full VBA grammar. Tests have not been executed locally in this environment; inspect latest Actions runner before claiming verification.
