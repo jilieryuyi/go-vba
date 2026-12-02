@@ -1,3 +1,17 @@
+## 2026-12-02 — P6 Str(Date) 区域设置与纯时间转换
+
+- 新增可选 `DateStringLocaleProvider`（扩展既有 Format locale provider，不改变旧接口要求），提供 `FormatDateString(time.Time) string`。
+- `EvaluationContext` 注册的 `Str` builtin 改为 context-aware 方法；Date 分支优先使用 provider 扩展，未实现时回退 `InvariantFormatLocale`。
+- invariant 格式：`1899-12-30` 仅输出 `HH:mm:ss`；其他日期输出 `yyyy-MM-dd HH:mm:ss`。
+- 测试覆盖：自定义 12 小时格式、纯时间日期、invariant 纯时间格式；Null/Error 特殊值测试更新为 context method。
+- 规范：MS-VBAL Let-coercion to/from String（`https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/00113388-401b-41c2-8107-dc3fc0485554`）和 Str/Str$（`https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/c4ecaf21-da57-4f88-b5db-0276dd0693de`）。
+- 提交：`d26dd8ff`、`ad7a255d`、`5f42aee`、`17ff02d`。
+- 验证：未执行 gofmt、`go test ./...`、`go vet ./...`；无本轮 CI 结果。注意检查所有直接调用旧 `builtinStr` 的内部测试是否已迁移至 `ctx.builtinStr`。
+- 当前进度仍为 342/522（65.5%），未将待验证测试计入完成项。
+- 下一步：继续核查 Val 符号+radix 语义及 LongLong 后缀 32-bit 行为；之后优先接入可验证的 Error number 映射层。
+
+---
+
 ## 2026-12-02 — P6 Val 官方示例回归补充
 
 - 在 `internal/interpreter/builtin_functions_test.go` 增加 Microsoft Learn 官方示例回归：`Val("    1615 198th Street N.E.")`、`Val(" 2 45 7")`、`Val("24 and 57")`，并补充空字符串/纯空格输入。
