@@ -559,14 +559,14 @@ func TestDirUsesProviderPathResolverForWindowsAndVirtualPaths(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	ctx.SetFileSystem(fs)
 
-	value, err := ctx.Evaluate(parseExpressionForContext(`Dir("Z:\\reports\\*.txt")`))
+	value, err := ctx.Evaluate(parseExpressionForContext(`Dir("Z:\reports\*.txt")`))
 	if err != nil {
 		t.Fatalf("Dir with provider path resolver: %v", err)
 	}
 	if got, _ := value.Text(); got != "alpha.txt" {
 		t.Fatalf("Dir result = %q, want alpha.txt", got)
 	}
-	if fs.resolvedPath != `Z:\\reports\\*.txt` {
+	if fs.resolvedPath != `Z:\reports\*.txt` {
 		t.Fatalf("resolver received %q, want original Windows path", fs.resolvedPath)
 	}
 	if fs.readDirPath != "/workspace/project" {
@@ -591,7 +591,7 @@ func TestDirProviderPathResolverErrorsAreReportedAndClearCursor(t *testing.T) {
 	}
 
 	fs.resolveErr = errors.New("drive is not mounted")
-	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("Z:\\missing\\*.txt")`)); err == nil ||
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("Z:\missing\*.txt")`)); err == nil ||
 		!strings.Contains(err.Error(), "drive is not mounted") {
 		t.Fatalf("Dir resolver error = %v, want provider error", err)
 	}
