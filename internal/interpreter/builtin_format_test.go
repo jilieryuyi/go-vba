@@ -8,6 +8,25 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
+type testFormatLocale struct { decimal, grouping string }
+func (l testFormatLocale) DecimalSeparator() string { return l.decimal }
+func (l testFormatLocale) GroupingSeparator() string { return l.grouping }
+
+func TestFormatUsesHostLocaleProvider(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetFormatLocaleProvider(testFormatLocale{decimal: ",", grouping: "."}); err != nil { t.Fatal(err) }
+	got, err := ctx.Evaluate(parseExpressionForContext(`Format(1234.5, "#,##0.00")`))
+	if err != nil { t.Fatal(err) }
+	text, err := got.Text()
+	if err != nil || text != "1.234,50" { t.Fatalf("localized Format = %q, err=%v; want 1.234,50", text, err) }
+}
+
+func TestFormatLocaleProviderRejectsInvalidAndNil(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.SetFormatLocaleProvider(nil); err == nil { t.Fatal("expected nil provider error") }
+	if err := ctx.SetFormatLocaleProvider(testFormatLocale{decimal: ".", grouping: "."}); err == nil { t.Fatal("expected duplicate separator error") }
+}
+
 func TestFormatNumericSubset(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	tests := []struct {
