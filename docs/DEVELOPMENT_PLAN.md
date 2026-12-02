@@ -105,7 +105,7 @@
 - [ ] P6-06 定义能力授权、资源限制和安全执行策略
 - [ ] P6-07 使用模拟 Host 验证适配协议
 - [ ] P6-08 扩展文件系统标准库能力（FileLen/FileDateTime/GetAttr/CurDir 已实现；Dir 有状态枚举首版已实现；FreeFile/EOF/LOF/Loc/Seek 文件句柄查询函数已注册；Open/Close/Print#/Write#/Input#/Line Input#/Get/Put 文件语句语法和执行尚未实现；复制、删除、目录创建/删除及完整属性语义仍待实现）
-- [ ] P6-09 实现 Error / Error$ 错误描述查询：最近引发错误记录、编号目录查找、HRESULT 映射及返回类型/词法兼容（Error() / Error(number) / Error$ 已有初版实现；覆盖 FACILITY_CONTROL 与常见 Automation HRESULT 的映射及回归测试；Error 与 Error$ 的静态返回类型差异、完整 HRESULT 表、CI 与 Office 差分尚未验收）
+- [ ] P6-09 实现 Error / Error$ 错误描述查询：最近引发错误记录、编号目录查找、HRESULT 映射及返回类型/词法兼容（Error() / Error(number) / Error$ 已有初版实现；覆盖 FACILITY_CONTROL 与常见 Automation HRESULT 的映射及回归测试；Error 与 Error$ 的静态返回类型差异、完整 HRESULT 表、Err 属性在 On Error / Resume / Exit 处的清除时序、CI 与 Office 差分尚未验收）
 **验收：** 语言核心不依赖具体 Office 实现；模拟宿主可验证成员访问和错误传递；未授权能力不可调用。
 
 ### P7 — 兼容性验证与发布准备
