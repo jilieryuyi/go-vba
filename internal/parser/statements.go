@@ -43,6 +43,9 @@ func (p *Parser) parseStatementList(stop map[string]bool) []ast.Statement {
 
 func (p *Parser) parseStatement() ast.Statement {
 	t := p.peek()
+	if strings.EqualFold(t.Lexeme, "randomize") {
+		return p.parseRandomizeStatement()
+	}
 	// A leading dot is only valid inside a With block. Consume the entire
 	// malformed statement so its member name cannot be misread as a new
 	// standalone assignment (for example, ".Name = value").
@@ -997,6 +1000,26 @@ func (p *Parser) parseEraseStatement() ast.Statement {
 	return &ast.EraseStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
 		Names:    names, Targets: targets,
+	}
+}
+
+func (p *Parser) parseRandomizeStatement() ast.Statement {
+	start := p.advance()
+	var seed ast.Expression
+	if !p.atStatementBoundary(nil) {
+		seed = p.parse(0)
+		if seed == nil {
+			p.errorAt(p.peek(), diagPAR102, "expected Randomize seed expression")
+			return nil
+		}
+	}
+	end := start.Span.End
+	if seed != nil {
+		end = seed.GetSpan().End
+	}
+	return &ast.RandomizeStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+		Seed: seed,
 	}
 }
 
