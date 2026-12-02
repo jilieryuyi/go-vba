@@ -318,11 +318,15 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			var requestedDrive string
 			var err error
 			if len(args) == 1 {
-				requestedDrive, err = builtinStringArgument("CurDir", args[0])
-				if err != nil { return runtime.Variant{}, err }
+					requestedDrive, err = builtinStringArgument("CurDir", args[0])
+				if err != nil {
+					return runtime.Variant{}, err
+				}
 				if strings.TrimSpace(requestedDrive) != "" {
 					requestedDrive, err = normalizeVBADrive("CurDir", requestedDrive)
-					if err != nil { return runtime.Variant{}, err }
+					if err != nil {
+						return runtime.Variant{}, err
+					}
 				}
 			}
 			fs, err := c.requireFileSystem("CurDir")
@@ -332,10 +336,16 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			var current string
 			if requestedDrive != "" {
 				provider, ok := fs.(FileSystemDriveMutator)
-				if !ok { return runtime.Variant{}, fmt.Errorf("CurDir: filesystem provider does not support drive-qualified current directories") }
+				if !ok {
+					return runtime.Variant{}, fmt.Errorf("CurDir: filesystem provider does not support drive-qualified current directories")
+				}
 				current, err = provider.CurrentDirForDrive(requestedDrive)
-			} else { current, err = fs.CurrentDir() }
-			if err != nil { return runtime.Variant{}, fmt.Errorf("CurDir: %w", err) }
+			} else {
+				current, err = fs.CurrentDir()
+			}
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("CurDir: %w", err)
+			}
 			return runtime.String(current), nil
 		},
 	}
@@ -350,7 +360,9 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 // normalizeVBADrive accepts "C" and "C:" and passes an uppercase letter to providers.
 func normalizeVBADrive(function, value string) (string, error) {
 	value = strings.TrimSpace(value)
-	if len(value) == 2 && value[1] == ':' { value = value[:1] }
+	if len(value) == 2 && value[1] == ':' {
+		value = value[:1]
+	}
 	if len(value) != 1 || ((value[0] < 'A' || value[0] > 'Z') && (value[0] < 'a' || value[0] > 'z')) {
 		return "", fmt.Errorf("%s: drive must be a single letter, optionally followed by a colon", function)
 	}
