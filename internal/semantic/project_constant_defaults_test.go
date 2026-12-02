@@ -21,9 +21,9 @@ func TestAnalyzeProjectSemanticsEvaluatesImportedConstantsInDeclaringModule(t *t
 	exported := &ast.ConstantDeclaration{
 		Name: "ExportedValue", Access: ast.PublicAccess,
 		Value: &ast.BinaryExpression{
-			Left: &ast.IdentifierExpression{Name: "HiddenBase"},
+			Left:     &ast.IdentifierExpression{Name: "HiddenBase"},
 			Operator: token.Token{Kind: token.Plus, Lexeme: "+"},
-			Right: integerConstant("2"),
+			Right:    integerConstant("2"),
 		},
 	}
 	enum := &ast.EnumDeclaration{
@@ -31,9 +31,9 @@ func TestAnalyzeProjectSemanticsEvaluatesImportedConstantsInDeclaringModule(t *t
 		Members: []*ast.EnumMember{{
 			Name: "Fast",
 			Value: &ast.BinaryExpression{
-				Left: &ast.IdentifierExpression{Name: "HiddenBase"},
+				Left:     &ast.IdentifierExpression{Name: "HiddenBase"},
 				Operator: token.Token{Kind: token.Plus, Lexeme: "+"},
-				Right: integerConstant("3"),
+				Right:    integerConstant("3"),
 			},
 		}},
 	}
@@ -57,7 +57,7 @@ func TestAnalyzeProjectSemanticsEvaluatesImportedConstantsInDeclaringModule(t *t
 			{Name: "value", Optional: true, Default: &ast.IdentifierExpression{Name: "ExportedValue"}},
 			{Name: "mode", Optional: true, Default: &ast.MemberExpression{
 				Receiver: &ast.IdentifierExpression{Name: "PublicMode"},
-				Name: "Fast",
+				Name:     "Fast",
 			}},
 		},
 	}
