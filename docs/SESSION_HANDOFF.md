@@ -934,3 +934,18 @@
 2. ByRef 多层转发：A -> B -> C 保持同一 storage cell，异常退出和 Static/错误状态恢复不串扰。
 3. 跨 Project Optional 默认值：来源项目自身引用的跨级依赖闭包、同名符号歧义与循环常量诊断。
 4. Windows Office VBA 差分验证；不要把 Go 单测当作 Office 兼容性结论。
+
+
+## 2026-12-02 — P4-25 ParamArray 0/1/N 与 ByRef 多层转发（最新交接）
+
+### 本轮交付
+- 在 standard_procedure_argument_integration_test.go 增加 ParamArray 基数测试：空调用时 IsArray(values) 为 True；单元素从 values(0) 读取；多元素 values(0..2) 按顺序求和。
+- 增加标准模块过程 A → B → C 的 ByRef 转发：ForwardAgain -> Forward -> Increment，最终调用方 Long 变量从 30 更新为 31。
+- 最终提交 cb39b5d3965de2935aa84d76e8f5f559e74fef57；Go 1.23 workflow run 46798428379 的 gofmt、go test ./...、go vet ./... 全部通过。
+- 当前进度 326/496（65.7%）。
+
+### 下一批
+1. 验证零元素 ParamArray 的 LBound/UBound 语义，避免只用 IsArray 证明空参数仍为数组。
+2. 覆盖 ParamArray 多层转发、参数元素类型与 ByVal Variant 数组隔离。
+3. 为 ByRef 多层转发增加异常退出、错误处理器与 Static 状态恢复回归。
+4. 跨 Project Optional 常量默认值继续做跨级依赖闭包、同名冲突和循环依赖诊断。
