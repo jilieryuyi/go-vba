@@ -2980,3 +2980,11 @@
 - 相关提交：跨项目元数据回归 `43c8db0a4f20eb325b2f69c8be4a4da1925e6819`；Clear 实现 `0dddf0da1a223c6ee571bed6218e6ffb57d313d9`；Clear 全字段测试 `38d93673257d517483260230a3148b373613237e`。
 - **CI 状态：** Runs `46844486626`、`46844518204` 的 job 分别为 `143333149873`、`143333260592`，均显示 `runner_id=0`、空 `runner_name`、`steps=[]`，未被 runner 接管。最新测试提交 Run `46844539619` 当时 queued。当前不能报告 gofmt/go test/vet 已通过；需等 runner 服务恢复后重新验收。
 - **语义范围：** `Err.Clear` 只清理当前 EvaluationContext 的 Err 状态；不会清理被调用项目的独立 Err 状态。此处验证的是跨项目状态隔离，不宣称覆盖所有 Office VBA 错误处理细节。
+
+
+### P5 — Err.Raise 默认 Description 与错误目录一致（2026-12-02）
+
+- 修复 `Err.Raise number` 未提供 Description 时一律返回通用文本的问题：如果 Number 命中 `runtime.ErrorDefinitionFor`，使用 VBA 内置错误目录的标准描述；未知/自定义编号仍使用 `Application-defined or object-defined error`。
+- 新增 `TestErrRaiseUsesCatalogDescriptionWhenOmitted`，覆盖已知错误 6 -> `Overflow`，以及自定义错误号 -> 通用描述，并同时检查 Err 对象状态和抛出的 RuntimeError。
+- 提交：实现 `e4be504e9ba747ebffe9b775bb02e17a497661b2`；测试 `08315741d8cbbc31c49d2a7c46963d95a7b29d24`。
+- CI：Run `46845045968` 的 Job `143335067529` 仍为 `runner_id=0`、空 runner_name、`steps=[]`；测试提交 Run `46845078130` 当时 queued。没有可执行步骤日志，不能报告 CI 通过或代码测试失败。
