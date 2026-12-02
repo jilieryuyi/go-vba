@@ -51,9 +51,11 @@ func TestFormatDateTimeTokens(t *testing.T) {
 		want       string
 	}{
 		{`Format(CDate("2024-03-05 16:07:09"), "yyyy-mm-dd")`, "2024-03-05"},
-		{`Format(CDate("2024-03-05 16:07:09"), "yyyy-mm-dd hh:mm:ss")`, "2024-03-05 04:07:09"},
+		{`Format(CDate("2024-03-05 16:07:09"), "yyyy-mm-dd hh:mm:ss")`, "2024-03-05 16:07:09"},
 		{`Format(CDate("2024-03-05 16:07:09"), "hh:nn:ss AM/PM")`, "04:07:09 PM"},
 		{`Format(CDate("2024-03-05 16:07:09"), "h:mm AM/PM")`, "4:07 PM"},
+		{`Format(CDate("2024-03-05 00:07:09"), "hh:mm:ss")`, "00:07:09"},
+		{`Format(CDate("2024-03-05 00:07:09"), "hh:mm AM/PM")`, "12:07 AM"},
 		{`Format(CDate("2024-03-05 16:07:09"), "mm:ss")`, "07:09"},
 		{`Format(CDate("2024-03-05 00:02:03"), "dddd, mmmm d, yyyy")`, "Tuesday, March 5, 2024"},
 		{`Format(CDate("2024-03-05"), "dd/mm/yy")`, "05/03/24"},
