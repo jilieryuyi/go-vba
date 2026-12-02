@@ -2608,3 +2608,15 @@
 - PAR213 调整为：ParamArray 必须显式使用空数组后缀，且不得设置默认值。增加缺少 `()` 的非法声明回归。
 - 最终代码提交：`d215bd9b1406b69d2ec843d57d3a99fa04bda659`；Go 1.23 CI Run **46777673480** 的 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
 - 本项不增加计划任务数量，当前统计仍为 **295/454（65.0%）**。
+
+
+## 2026-12-02 — P4-17 Semantic 层宿主 AST 形参校验
+
+- 新增 `internal/semantic/parameter_signatures.go`：导出 `DiagnoseParameterSignatures`，统一检查 Procedure、Event、External 声明的 Optional 顺序、ParamArray 与 Optional 互斥、ParamArray 末位/Variant/`()`、Optional Variant 默认值限制及默认值修饰符。
+- `AnalyzeProjectSemantics` 对模块级声明执行该校验，宿主直接构造 AST 不再依赖 Parser 才能得到签名诊断。
+- 新增 SEM018–SEM025 诊断码；诊断定位到具体参数 Span。
+- 新增独立签名矩阵测试及 Project 集成测试，覆盖非法 AST 和合法 Optional / ParamArray 声明。
+- 实现提交：`549588872090d0affeedb23562628100c6a96eab`；诊断去重清理：`b8b7adecf2f2f478c84f11c13265eb0c73fabefa`；测试修正提交：`0ea74f189e2f719b4566d4bf26dad1f424a16f90`。
+- Go 1.23 CI Run **46779283268**：Check formatting、`go test ./...`、`go vet ./...` 全部通过。此前失败轮次的格式问题及测试 fixture 空名称均已修正。
+- P4-17 三层签名校验子项完成。计划统计：**296/454（65.2%）**，仅代表任务复选框交付率，不代表 Office 兼容率。
+- Windows Microsoft Office VBA 差分验证仍未执行。

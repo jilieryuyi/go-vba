@@ -1033,7 +1033,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 - [x] Interpreter 参数绑定拒绝 Optional 参数之后出现必需参数；ParamArray 与同一过程签名中的任何 Optional 参数互斥，并继续要求 ParamArray 为末尾 Variant 参数。增加本地及跨 Project 源码级回归。
 - [x] Parser 阶段检查 Optional 顺序、ParamArray 位置/类型/修饰符及 Optional 默认值约束，并为非法声明提供参数源码 Span 诊断（PAR210–PAR216）。
-- [ ] Semantic 模块注册阶段对宿主直接构造的 AST 执行同等签名校验；保留 Interpreter 运行时保护，形成 Parser → Semantic → Interpreter 三层防线。
+- [x] Semantic 模块注册阶段对宿主直接构造的 AST 执行同等签名校验；覆盖 Procedure / Event / External 声明，诊断携带形参源码 Span，Interpreter 运行时保护继续保留，形成 Parser → Semantic → Interpreter 三层防线。
 - **验收范围：** IsMissing 对省略的 Optional Variant 返回 True；显式 Empty / Null 返回 False；ParamArray（包括零元素数组）IsMissing 恒为 False；ParamArray 覆盖 0 / 1 / N 个元素。Optional 与 ParamArray 分别测试，不再组合成无效 VBA 签名。
 - **参考：** [Sub statement (VBA)](https://learn.microsoft.com/en-us/office/vba/Language/reference/user-interface-help/sub-statement)、[IsMissing function](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/ismissing-function)。
 - **CI：** Go 1.23 Run 46776771919（提交 `f2b767a57e33e2b0212152c5f2006f6cb974a486`）Check formatting、`go test ./...`、`go vet ./...` 全部通过。

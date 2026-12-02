@@ -687,3 +687,27 @@
 - 最新代码提交：`d215bd9b1406b69d2ec843d57d3a99fa04bda659`。
 - Go 1.23 CI Run `46777673480`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
 - 当前计划统计：**295/454（65.0%）**。
+
+
+## 2026-12-02 — P4-17 Parser / Semantic / Interpreter 参数签名防线完成
+
+### Semantic 层完成内容
+
+- 新增 `internal/semantic/parameter_signatures.go`，提供 `DiagnoseParameterSignatures(ast.Declaration)`。
+- 对 Procedure、Event、External 三类声明检查：
+  - Optional 之后不能再出现必需参数；
+  - ParamArray 与 Optional 互斥；
+  - ParamArray 必须为末位、Variant、显式空数组后缀 `()`，不能设置默认值；
+  - 没有默认值的 Optional 参数必须是 Variant；
+  - 默认值必须与 Optional 修饰符配合。
+- `AnalyzeProjectSemantics` 在模块声明语义分析时执行检查；诊断码 SEM018–SEM025，使用参数节点 Span。
+- Parser 已有 PAR210–PAR216 检查保留；Interpreter 运行时参数绑定保护保留。
+- 新增 host AST 直接校验测试和 Project 集成测试。
+
+### 验收
+
+- 最新代码提交：`0ea74f189e2f719b4566d4bf26dad1f424a16f90`。
+- Go 1.23 CI Run `46779283268`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 计划进度：**296/454（65.2%）**，仅为任务清单完成率。
+- 下一步：Optional 默认值常量表达式和类型转换；继续补跨 Project 命名参数、ByRef/Missing 多层转发、ParamArray 数组身份与调用失败后的执行帧恢复。
+- Windows Microsoft Office VBA 差分测试仍未执行。
