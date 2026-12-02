@@ -37,3 +37,22 @@ func TestFormatNullAndInvalidFormat(t *testing.T) {
 		t.Fatal("expected too-many-sections error")
 	}
 }
+
+
+func TestFormatDateTimeTokens(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	tests := []struct{ expression, want string }{
+		{`Format(CDate("2024-03-05 16:07:09"), "yyyy-mm-dd")`, "2024-03-05"},
+		{`Format(CDate("2024-03-05 16:07:09"), "hh:nn:ss AM/PM")`, "04:07:09 PM"},
+		{`Format(CDate("2024-03-05 00:02:03"), "dddd, mmmm d, yyyy")`, "Tuesday, March 5, 2024"},
+		{`Format(CDate("2024-03-05"), "dd/mm/yy")`, "05/03/24"},
+	}
+	for _, tc := range tests {
+		got, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil { t.Errorf("%s: %v", tc.expression, err); continue }
+		text, err := got.Text()
+		if err != nil || text != tc.want {
+			t.Errorf("%s = %q, want %q (err %v)", tc.expression, text, tc.want, err)
+		}
+	}
+}
