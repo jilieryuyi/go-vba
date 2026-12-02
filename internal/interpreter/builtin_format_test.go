@@ -370,7 +370,9 @@ func TestFormatUsesHostCurrencySymbol(t *testing.T) {
 	tests := []struct { expression, want string }{
 		{`Format(1234.5, "$#,##0.00")`, "€1.234,50"},
 		{`Format(1234.5, """$""#,##0.00")`, "$1.234,50"},
-		{`Format(1234.5, "\\$#,##0.00")`, "$1.234,50"},
+		{`Format(-1234.5, "$#,##0.00;($#,##0.00)")`, "(€1.234,50)"},
+		{`Format(1234.5, "0.00$")`, "1,23€"},
+		{`Format(1234.5, "\$#,##0.00")`, "$1.234,50"},
 	}
 	for _, tc := range tests {
 		got, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
