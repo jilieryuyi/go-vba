@@ -1501,3 +1501,12 @@
 - 回归覆盖小数逗号/分组点号、科学计数法本地化、nil/重复分隔符和执行中更改配置。
 - 变更提交：37c4a2f、e4d1296、b190ab2、1a75f72；补充测试提交见本次后续 commit。
 - 日期/月名/星期名和货币区域化未在本批实现；测试仍需 CI Runner 实际验证。
+
+
+## 2026-12-02 — Format 日期名称 Locale 接入
+
+- 在 FormatLocaleProvider 上增加可选扩展接口 FormatDateLocaleProvider，提供 MonthName(month, abbreviated) 和 WeekdayName(day, abbreviated)。
+- 既有仅实现数字分隔符方法的 Provider 不受影响；日期名称扩展未实现或返回空字符串时回退英文名称。
+- Format(Date, pattern) 的 ddd/dddd/mmm/mmmm token 现从 EvaluationContext 的 Locale Provider 取值；增加西班牙语名称和旧 Provider 回退测试。
+- 变更提交：721892778b2cfc48b775403c7506976676007514、3a340254043c0fdd24021a824a1b45d87d03836d、c7051c8653f9f742468f3baed50b6eecd89b5925、cf49ea6d9a48192a5069f44a891d037fd2cd988b。
+- 测试尚未由本地 Go 工具链或有效 GitHub Runner 执行。后续需先验收本批，再继续日期分隔符、AM/PM、货币和区域日期解析；不要把当前日期名称支持描述为完整区域化。
