@@ -436,6 +436,6 @@ func TestDirStarDotStarIncludesExtensionlessFiles(t *testing.T) {
 		name, _ = value.Text()
 	}
 	if !seen["README"] {
-		t.Fatalf("Dir("*.*") did not return extensionless README; matches: %#v", seen)
+		t.Fatalf("Dir star-dot-star did not return extensionless README; matches: %#v", seen)
 	}
 }
