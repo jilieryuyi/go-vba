@@ -5,8 +5,13 @@ import (
 	"fmt"
 )
 
+// VBObjectError is the base value used by VBA for application-defined errors.
+// Libraries normally raise VBObjectError + n to avoid colliding with intrinsic
+// VBA runtime error numbers.
+const VBObjectError int64 = -2147221504
+
 // ErrorDefinition describes a built-in VBA runtime error.
-// VBObjectError is the base value used by VBA for application-defined errors.\n// Libraries normally raise VBObjectError + n to avoid colliding with intrinsic\n// VBA runtime error numbers.\nconst VBObjectError int64 = -2147221504\n\ntype ErrorDefinition struct {
+type ErrorDefinition struct {
 	Number      int
 	Name        string
 	Description string
