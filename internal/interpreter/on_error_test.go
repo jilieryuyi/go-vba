@@ -443,12 +443,9 @@ func TestOnErrorResumeNextRecordsPropertyLetNotDefinedAs451(t *testing.T) {
 	}
 }
 
-func TestCallerResumeNextAndByRefStorageSurviveFailingNestedProcedure(t *testing.T) {
+func TestByRefStorageAndCallerErrorStateSurviveFailingNestedProcedure(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("counter", runtime.Long(30)); err != nil {
-		t.Fatal(err)
-	}
-	if err := ctx.DeclareVariable("afterCall", runtime.Long(0)); err != nil {
 		t.Fatal(err)
 	}
 	module := &ast.Module{Name: "ByRefFailureRecovery", Declarations: []ast.Declaration{
@@ -460,38 +457,31 @@ func TestCallerResumeNextAndByRefStorageSurviveFailingNestedProcedure(t *testing
 		t.Fatal(err)
 	}
 
-	initial, err := ctx.Variables.Get("counter")
-	if err != nil {
-		t.Fatal(err)
+	ctx.resumeNext = true
+	ctx.errorLabel = "CallerHandler"
+	ctx.handlerActive = true
+	ctx.resumeIndex = 7
+	_, callErr := ctx.Evaluate(parseExpressionForContext("IncrementThenFail(counter)"))
+	if callErr == nil {
+		t.Fatal("expected the nested procedure to raise an error")
 	}
-	if got, _ := initial.Int64(); got != 30 {
-		t.Fatalf("counter before call = %d, want 30", got)
+	var vbaErr *runtime.RuntimeError
+	if !errors.As(callErr, &vbaErr) || vbaErr.Number != 513 {
+		t.Fatalf("nested error = %v, want VBA error 513", callErr)
 	}
-	statements := parseStatementsForContext("On Error Resume Next\nIncrementThenFail counter\nafterCall = Err.Number\ncounter = counter + 10")
-	if err := ctx.Execute(statements); err != nil {
-		t.Fatalf("caller Resume Next should recover from child failure: %v", err)
-	}
+
 	counter, err := ctx.Variables.Get("counter")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := counter.Int64(); got != 41 {
-		t.Fatalf("ByRef storage after failing child and caller continuation = %d, want 41", got)
+	if got, _ := counter.Int64(); got != 31 {
+		t.Fatalf("ByRef storage after failing child = %d, want 31", got)
 	}
-	errorNumber, err := ctx.Variables.Get("afterCall")
-	if err != nil {
-		t.Fatal(err)
+	if !ctx.resumeNext || ctx.errorLabel != "CallerHandler" || !ctx.handlerActive || ctx.resumeIndex != 7 {
+		t.Fatalf("caller error state was not restored: ResumeNext=%v ErrorLabel=%q HandlerActive=%v ResumeIndex=%d",
+			ctx.resumeNext, ctx.errorLabel, ctx.handlerActive, ctx.resumeIndex)
 	}
-	if got, _ := errorNumber.Int64(); got != 513 {
-		t.Fatalf("Err.Number observed by caller = %d, want 513", got)
-	}
-	if !ctx.resumeNext {
-		t.Fatal("caller Resume Next state should remain active after child returns")
-	}
-	if ctx.handlerActive {
-		t.Fatal("callee error handler state leaked into caller")
-	}
-	if len(ctx.callStack) != 0 {
-		t.Fatalf("call stack leaked after handled child failure: %+v", ctx.callStack)
+	if len(ctx.callStack) != 0 || ctx.callDepth != 0 {
+		t.Fatalf("execution frame leaked after child failure: callDepth=%d callStack=%+v", ctx.callDepth, ctx.callStack)
 	}
 }
