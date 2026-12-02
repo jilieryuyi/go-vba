@@ -35,6 +35,18 @@
 
 ## 3. 本轮交付
 
+### P6 — Str(Date) 区域设置与纯时间转换（2026-12-02）
+
+- 新增可选 `DateStringLocaleProvider`，在不改变既有 `FormatLocaleProvider` 必需方法的前提下，为宿主提供 Date 到 String 的格式化策略。
+- `Str(Date)` 现在通过当前 EvaluationContext 的 locale provider 格式化；未提供扩展接口时使用 invariant fallback。
+- invariant fallback 对 OLE Automation 时间零日期 `1899-12-30` 仅输出 `HH:mm:ss`；其他日期输出 `yyyy-MM-dd HH:mm:ss`。
+- 新增测试覆盖自定义 12 小时制区域格式、纯时间值及默认 invariant 纯时间格式；同时将 Null/Error 特殊值测试改为 context 方法调用。
+- 规范依据：MS-VBAL 5.5.1.2.4 明确 Date 到 String 遵循宿主区域设置；日期为 1899-12-30 时仅输出 host Long Time，否则输出 host Short Date。
+- 提交：`d26dd8ff`（locale contract）、`ad7a255d`（Str 路由）、`5f42aee`（新增测试）、`17ff02d`（更新特殊值测试调用）。
+- 验证：尚未执行 `gofmt`、`go test ./...`、`go vet ./...`；无 CI 通过证据，待验证。
+- 进度仍为 342/522（65.5%），本轮不勾选任务。
+
+
 ### P6 — Val 官方示例回归补充（2026-12-02）
 
 - 在 `internal/interpreter/builtin_functions_test.go` 补入 Microsoft Learn 文档中的 `Val` 示例：`Val("    1615 198th Street N.E.") = 1615198`、`Val(" 2 45 7") = 2457`、`Val("24 and 57") = 24`。
