@@ -58,6 +58,7 @@ type Symbol struct {
 	ModuleName      string
 	ContainerName   string
 	ProjectIdentity string
+	DeclarationScope *Scope
 }
 
 // Scope stores declarations local to one lexical environment.
