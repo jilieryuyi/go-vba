@@ -2988,3 +2988,13 @@
 - 新增 `TestErrRaiseUsesCatalogDescriptionWhenOmitted`，覆盖已知错误 6 -> `Overflow`，以及自定义错误号 -> 通用描述，并同时检查 Err 对象状态和抛出的 RuntimeError。
 - 提交：实现 `e4be504e9ba747ebffe9b775bb02e17a497661b2`；测试 `08315741d8cbbc31c49d2a7c46963d95a7b29d24`。
 - CI：Run `46845045968` 的 Job `143335067529` 仍为 `runner_id=0`、空 runner_name、`steps=[]`；测试提交 Run `46845078130` 当时 queued。没有可执行步骤日志，不能报告 CI 通过或代码测试失败。
+
+
+### P5 — vbObjectError 自定义错误编号基值（2026-12-02）
+
+- 在 `internal/runtime` 导出 `VBObjectError int64 = -2147221504`，对应 VBA `vbObjectError` 标准基值；语义层将其注册为内置常量，并在编译期常量表达式求值中支持 `vbObjectError + n`。
+- 扩展常量表达式测试，覆盖基值与加偏移后的负数结果；`Err.Raise` 自定义错误测试改用真实的 `vbObjectError + 1` 编号，不再用普通正数模拟。
+- 提交：运行时常量 `6f53c3ef3b9a857077d72e9597b596791550c2ab`；语义内置注册 `45a142fbb371976ea3d8c6774e629c6953979b14`；常量求值 `b6ea976e9c8e672dd4ffa406f6ec67c2ed09da17`；常量测试 `f0ffac483c055166a7c4a280094a73944ca7186f`；Err.Raise 测试编号调整 `bc60931b319d4f33cb185214319b1ae13bddfa8d`。
+- **CI 状态：** 上述提交对应 Runs `46846295987` 至 `46846322288` 均在 2–3 秒内结束；对应 Job 的 `runner_id=0`、`runner_name` 为空、`steps=[]`。没有实际执行 gofmt、`go test ./...` 或 `go vet ./...`，本轮代码仍待验收。
+- **兼容性边界：** 本轮建立的是标准基值和编译期常量表达式支持；尚未宣称完整实现 VBA 所有错误编号区间、类型库常量导入或 Office 实机差分。
+- 下一步：检查 `vbObjectError` 在普通运行时表达式中的解析/求值路径，并补充 `Err.Raise vbObjectError + n` 源码级端到端测试；再核对 Err.Raise 默认 Source 的项目标识语义，不能直接把内部 project identity 当作 VBA Project ID，除非宿主明确提供该映射。
