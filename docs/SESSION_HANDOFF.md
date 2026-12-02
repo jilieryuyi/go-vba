@@ -784,3 +784,25 @@
 - `EvaluateConstantExpression` 当前是独立受限子集 API，尚未被 Optional 参数诊断调用。
 - 不支持 VBA 完整数值精度、Decimal/Currency/Date、所有类型后缀和完整 Variant coercion。
 - Go 1.23 CI 通过只证明仓库内部测试通过，不代表 Microsoft Office VBA 差分通过。
+
+
+## 2026-12-02 — Optional 默认值求值与目标类型转换（最新交接）
+
+### 本轮已完成
+- `internal/semantic/parameter_defaults.go`：Optional 默认值检查串联三个阶段。SEM026 负责符号/常量依赖闭包；SEM027 负责编译期求值失败；SEM028 负责结果到形参类型的转换失败或范围溢出。三类诊断均指向默认表达式 Span。
+- `internal/semantic/constant_conversion.go`：新增 `ConvertConstantToParameterType(value, typeName, isVariant)`。当前受限支持 Variant、Boolean、Byte、Integer、Long、Single、Double、String。
+- Byte 范围 0..255；Integer -32768..32767；Long -2147483648..2147483647。整数范围检查采用 `math.RoundToEven`。Single 检查 float32 最大值，Double 检查有限数值。String 支持基础标量和可解析数值字符串转换。
+- Variant 接受当前值模型，包括 Null/Empty。当前非 Variant 的 Null/Empty 和不支持的目标类型拒绝并由 SEM028 报告。
+- 新增测试覆盖边界、溢出、Boolean 数值、字符串转换、Variant Null、Date unsupported、除零 SEM027。
+- 最终代码提交：`f61a3decd7b2873e8a5475e9420437dc0f8d9a07`；Go 1.23 CI Run `46791457487` Check formatting、`go test ./...`、`go vet ./...` 全部 success。
+
+### 下一轮优先级
+1. 继续收紧转换语义：VBA Integer/Long/Byte 对浮点数的最近偶数舍入、溢出行为必须用官方资料和 Office 差分验证；当前模型只用于静态预检，不应替代运行时 coercion。
+2. 增加常量类型后缀、八进制/十六进制边界、Enum underlying Long 范围与隐式成员递增溢出测试。
+3. 对 Optional 参数默认表达式增加跨 Project Const/Enum 引用验证，确认引用解析顺序与实际可见性。
+4. 继续 Named Arguments + Optional + ByRef/Missing 混合调用链测试；再进入 ParamArray 和跨 Project 转发。
+5. Windows Microsoft Office VBA 差分验证单独跟踪，Go CI 通过不等于 Office 兼容率。
+
+### 当前限制
+- SEM027/SEM028 的求值/转换是保守子集；Date、Currency、Decimal、LongLong、LongPtr、完整 Variant 子类型和区域设置敏感转换尚未支持。
+- 不宣称已实现完整 VBA 常量表达式或类型转换兼容。
