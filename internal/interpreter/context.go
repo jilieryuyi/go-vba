@@ -483,6 +483,9 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 		}
 		return c.newClassInstance(className)
 	}
+	if strings.EqualFold(name, "vbObjectError") {
+		return runtime.LongLong(runtime.VBObjectError), nil
+	}
 	if strings.EqualFold(name, "Err") {
 		return runtime.ObjectValue(&errObject{state: c.errState}), nil
 	}
