@@ -519,3 +519,52 @@ func TestProjectReferenceResolverFallsThroughWhenEarlierProjectHasNoMatch(t *tes
 		t.Fatalf("resolved symbol = %#v, want declaration from second reference %q", got, second.Identity())
 	}
 }
+
+func TestQualifiedTypePathReusesGraphScopedResolversAndExports(t *testing.T) {
+	third := referenceProject(t, "Third", "Types", "Create", ast.PublicAccess)
+	second, err := project.New("Second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := second.AddProjectReference("ThirdAlias", third); err != nil {
+		t.Fatal(err)
+	}
+	first, err := project.New("First")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := first.AddProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := BuildProjectReferenceResolver(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	firstResult, err := resolver.ResolveQualifiedTypePath([]string{"SecondAlias", "ThirdAlias"}, "Types", "Create")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondResolver, err := resolver.ReferencedResolver("SecondAlias")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondResolverAgain, err := resolver.ReferencedResolver("SecondAlias")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if secondResolver != secondResolverAgain {
+		t.Fatal("referenced resolver was rebuilt instead of reusing graph cache")
+	}
+	thirdResolver, err := secondResolver.ReferencedResolver("ThirdAlias")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondResult, err := thirdResolver.ResolveQualifiedType("ThirdAlias", "Types", "Create")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstResult.Symbol == nil || firstResult.Symbol != secondResult.Symbol {
+		t.Fatal("qualified type path did not preserve graph-scoped export symbol identity")
+	}
+}
