@@ -483,9 +483,6 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 		}
 		return c.newClassInstance(className)
 	}
-	if strings.EqualFold(name, "vbObjectError") {
-		return runtime.Long(int32(runtime.VBObjectError)), nil
-	}
 	if strings.EqualFold(name, "Err") {
 		return runtime.ObjectValue(&errObject{state: c.errState}), nil
 	}
@@ -498,6 +495,11 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 	cell, err := c.findVisibleVariable(name)
 	if err == nil {
 		return cell.currentValue()
+	}
+	// Built-in constants participate in ordinary identifier lookup: a
+	// procedure/module variable with the same name takes precedence.
+	if strings.EqualFold(name, "vbObjectError") && errors.Is(err, ErrUnknownVariable) {
+		return runtime.Long(int32(runtime.VBObjectError)), nil
 	}
 	if errors.Is(err, ErrAmbiguousIdentifier) {
 		return runtime.Variant{}, err
