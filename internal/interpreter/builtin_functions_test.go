@@ -323,6 +323,7 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 		{"Hex(CInt(-1))", "FFFF"},
 		{"Oct(CInt(-1))", "177777"},
 		{"Hex(CLngLng(-1))", "FFFFFFFFFFFFFFFF"},
+		{"Oct(CLngLng(-1))", "1777777777777777777777"},
 		{"Hex(-32768)", "FFFF8000"},
 		{"Oct(-32768)", "37777700000"},
 		{"Oct(8)", "10"},
@@ -354,6 +355,12 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 		if err != nil { t.Errorf("%s conversion: %v", test.expression, err); continue }
 		number, _ := got.Float64()
 		if math.Abs(number-test.want) > 1e-9 { t.Errorf("%s = %v, want %v", test.expression, number, test.want) }
+	}
+	for _, name := range []string{"Hex", "Oct"} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name + "(Empty)"))
+		if err != nil { t.Errorf("%s(Empty): %v", name, err) } else if got, _ := value.Text(); got != "0" { t.Errorf("%s(Empty) = %q, want 0", name, got) }
+		value, err = ctx.Evaluate(parseExpressionForContext(name + "(Null)"))
+		if err != nil { t.Errorf("%s(Null): %v", name, err) } else if value.Kind() != runtime.NullKind { t.Errorf("%s(Null) kind = %v, want Null", name, value.Kind()) }
 	}
 	for _, expression := range []string{`Hex()`, `Oct(1, 2)`, `Str(1, 2)`, `Val()`} {
 		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil { t.Errorf("%s: expected arity error", expression) }
