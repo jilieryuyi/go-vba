@@ -1106,3 +1106,10 @@
 - 测试提交：`741e6e982b34978cdd7ca15415ee3505cbdcc730`。
 - 验证状态：提交已推送 main；当前 combined status 未返回检查项，且本轮没有可读取的 Actions run 结果。不得标记 gofmt、`go test ./...` 或 `go vet ./...` 通过。
 - 计划统计不变：P4-30 / P4-31 尚待 CI 验收；本测试是 P4-31 循环路径的补充回归，不提前勾选任务。
+
+### P4-31 补充 — 同一目标项目的多 Alias 循环识别
+
+- 新增 `TestResolveQualifiedTypePathDetectsSameProjectThroughDifferentAliases`：同一个 Library 同时通过 Primary / SameLibrary 两个别名被引用，路径解析尝试沿两个别名连续进入同一项目。
+- 断言循环检测依据 ProjectIdentity，而不是 alias 字符串；两个别名指向同一项目时必须拒绝重复进入。
+- 测试提交：`a75175c305c53810747e5bf6f0f6a02bac424819`。
+- 仍待 Go 1.23 Actions 的格式、全量测试与 vet 结果；未取得结果前不勾选 P4-31。
