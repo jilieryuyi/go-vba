@@ -691,19 +691,16 @@ func builtinChrW(arguments []runtime.Variant) (runtime.Variant, error) {
 // InStrRev searches backwards; the optional start argument precedes both strings.
 func builtinInStrRev(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err := requireBuiltinArity("InStrRev", arguments, 2, 4); err != nil { return runtime.Variant{}, err }
-	start, compare, index := int64(-1), int64(0), 0
+	haystack, err := builtinStringArgument("InStrRev", arguments[0]); if err != nil { return runtime.Variant{}, err }
+	needle, err := builtinStringArgument("InStrRev", arguments[1]); if err != nil { return runtime.Variant{}, err }
+	start, compare := int64(-1), int64(0)
 	if len(arguments) >= 3 {
-		var err error
-		start, err = builtinIntegerArgument("InStrRev", arguments[0]); if err != nil { return runtime.Variant{}, err }
-		index = 1
+		start, err = builtinIntegerArgument("InStrRev", arguments[2]); if err != nil { return runtime.Variant{}, err }
 	}
 	if len(arguments) == 4 {
-		var err error
 		compare, err = builtinIntegerArgument("InStrRev", arguments[3]); if err != nil { return runtime.Variant{}, err }
 	}
 	if compare != 0 && compare != 1 { return runtime.Variant{}, fmt.Errorf("InStrRev: unsupported compare mode %d", compare) }
-	haystack, err := builtinStringArgument("InStrRev", arguments[index]); if err != nil { return runtime.Variant{}, err }
-	needle, err := builtinStringArgument("InStrRev", arguments[index+1]); if err != nil { return runtime.Variant{}, err }
 	length := int64(utf8.RuneCountInString(haystack))
 	if start == -1 || start > length { start = length }
 	if start < 0 { return runtime.Variant{}, fmt.Errorf("InStrRev: %w", runtime.ErrTypeMismatch) }
