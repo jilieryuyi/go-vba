@@ -53,7 +53,7 @@ func builtinFormat(args []runtime.Variant) (runtime.Variant, error) {
 	if format == "" {
 		return runtime.Convert(args[0], runtime.StringKind)
 	}
-	sections := strings.Split(format, ";")
+	sections := splitFormatSections(format)
 	if len(sections) > 3 {
 		return runtime.Variant{}, fmt.Errorf("Format: %w", runtime.ErrTypeMismatch)
 	}
@@ -77,7 +77,7 @@ func formatNumericSection(value float64, negative bool, section string) string {
 	if first < 0 {
 		return section
 	}
-	prefix, suffix := section[:first], section[last+1:]
+	prefix, suffix := unquoteFormatLiterals(section[:first]), unquoteFormatLiterals(section[last+1:])
 	pattern := section[first : last+1]
 	group := strings.Contains(pattern, ",")
 	pattern = strings.ReplaceAll(pattern, ",", "")
@@ -137,4 +137,63 @@ func groupDigits(value string) string {
 		b.WriteString(value[i : i+3])
 	}
 	return b.String()
+}
+
+
+// splitFormatSections separates VBA Format sections without splitting quoted
+// literals or escaped semicolons. A semicolon is structural only outside a
+// quoted literal and when it is not escaped with a backslash.
+func splitFormatSections(format string) []string {
+	sections := make([]string, 0, 3)
+	start := 0
+	quoted := false
+	for i := 0; i < len(format); i++ {
+		switch format[i] {
+		case '\\':
+			if i+1 < len(format) {
+				i++
+			}
+		case '"':
+			if quoted && i+1 < len(format) && format[i+1] == '"' {
+				i++
+				continue
+			}
+			quoted = !quoted
+		case ';':
+			if !quoted {
+				sections = append(sections, format[start:i])
+				start = i + 1
+			}
+		}
+	}
+	sections = append(sections, format[start:])
+	return sections
+}
+
+// unquoteFormatLiterals removes VBA literal delimiters while preserving
+// doubled quotes and backslash-escaped characters.
+func unquoteFormatLiterals(value string) string {
+	var out strings.Builder
+	quoted := false
+	for i := 0; i < len(value); i++ {
+		switch value[i] {
+		case '\\':
+			if i+1 < len(value) {
+				i++
+				out.WriteByte(value[i])
+			} else {
+				out.WriteByte(value[i])
+			}
+		case '"':
+			if quoted && i+1 < len(value) && value[i+1] == '"' {
+				out.WriteByte('"')
+				i++
+				continue
+			}
+			quoted = !quoted
+		default:
+			out.WriteByte(value[i])
+		}
+	}
+	return out.String()
 }
