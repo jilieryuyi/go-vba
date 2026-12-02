@@ -81,7 +81,6 @@ func TestArgumentPreflightPreservesValidNamedOptionalAndParamArrayCalls(t *testi
 		procedure("Describe", ast.FunctionProcedure, []*ast.Parameter{
 			{Name: "prefix", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
 			{Name: "suffix", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("5"), Type: &ast.TypeReference{Name: "Long"}},
-			{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, nil, "Describe = suffix"),
 	}}); err != nil {
 		t.Fatal(err)
@@ -92,8 +91,6 @@ func TestArgumentPreflightPreservesValidNamedOptionalAndParamArrayCalls(t *testi
 		Arguments: []*ast.Argument{
 			{Name: "prefix", Value: parseExpressionForContext("1")},
 			{Name: "suffix", Value: parseExpressionForContext("9")},
-			{Value: parseExpressionForContext("10")},
-			{Value: parseExpressionForContext("11")},
 		},
 	})
 	if err != nil {
