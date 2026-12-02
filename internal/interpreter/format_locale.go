@@ -22,6 +22,15 @@ type FormatDateLocaleProvider interface {
 	WeekdayName(day time.Weekday, abbreviated bool) string
 }
 
+// FormatDatePunctuationProvider optionally localizes date/time separators and
+// meridiem designators without expanding the required numeric locale contract.
+type FormatDatePunctuationProvider interface {
+	DateSeparator() string
+	TimeSeparator() string
+	AMDesignator() string
+	PMDesignator() string
+}
+
 // InvariantFormatLocale preserves deterministic dot-decimal/comma-grouping output.
 type InvariantFormatLocale struct{}
 
