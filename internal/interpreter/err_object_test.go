@@ -421,3 +421,39 @@ func TestErrRaiseVBObjectErrorExpressionEndToEnd(t *testing.T) {
 		t.Fatalf("stored Err.Number = %d, want %d", ctx.errState.number, wantNumber)
 	}
 }
+
+
+// TestVBObjectErrorCanBeShadowedByVisibleVariable verifies that the built-in
+// constant follows normal VBA identifier lookup rather than bypassing scope.
+func TestVBObjectErrorCanBeShadowedByVisibleVariable(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("vbObjectError", runtime.Long(1234)); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("vbObjectError"))
+	if err != nil {
+		t.Fatalf("resolve shadowing variable: %v", err)
+	}
+	if value.Kind() != runtime.LongKind {
+		t.Fatalf("shadowing value kind = %v, want Long", value.Kind())
+	}
+	if got, _ := value.Int64(); got != 1234 {
+		t.Fatalf("vbObjectError = %d, want shadowing value 1234", got)
+	}
+}
+
+// TestVBObjectErrorBuiltInRemainsAvailableWithoutShadowing protects the
+// built-in value and its VBA Long subtype after ordinary scope lookup.
+func TestVBObjectErrorBuiltInRemainsAvailableWithoutShadowing(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	value, err := ctx.Evaluate(parseExpressionForContext("vbObjectError"))
+	if err != nil {
+		t.Fatalf("resolve built-in vbObjectError: %v", err)
+	}
+	if value.Kind() != runtime.LongKind {
+		t.Fatalf("built-in value kind = %v, want Long", value.Kind())
+	}
+	if got, _ := value.Int64(); got != runtime.VBObjectError {
+		t.Fatalf("vbObjectError = %d, want %d", got, runtime.VBObjectError)
+	}
+}
