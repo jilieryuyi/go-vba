@@ -41,7 +41,6 @@ func (c *EvaluationContext) RegisterBuiltinFunction(name string, function Builti
 func (c *EvaluationContext) registerBuiltInFunctions() error {
 	functions := map[string]BuiltinFunction{
 		"Error":  func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinError(args) },
-		"Error$": func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinError(args) },
 		"IsArray": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("IsArray", args, 1, 1); err != nil {
 				return runtime.Variant{}, err
@@ -156,6 +155,12 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 
 func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*ast.Argument) (runtime.Variant, bool, error) {
 	function := c.builtinFunctions[normalizeIdentifier(name)]
+	// VBA's trailing dollar sign denotes the String-returning form of many
+	// intrinsic functions. If the explicit $ alias is not registered, resolve
+	// it through the base intrinsic; the returned Variant still carries String.
+	if function == nil && strings.HasSuffix(name, "$") {
+		function = c.builtinFunctions[normalizeIdentifier(strings.TrimSuffix(name, "$"))]
+	}
 	if function == nil {
 		return runtime.Variant{}, false, nil
 	}
