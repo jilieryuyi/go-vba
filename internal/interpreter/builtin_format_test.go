@@ -15,7 +15,7 @@ func TestFormatNumericSubset(t *testing.T) {
 		want       string
 	}{
 		{`Format(1234.5, "#,##0.00")`, "1,234.50"},
-		{`Format(12.5, "0000.##")`, "0012.5"},
+		{`Format(12.5, "0\%")`, "13%"},
 		{`Format(0.125, "0.0%")`, "12.5%"},
 		{`Format(-12.5, "0.0;(0.0);-")`, "(12.5)"},
 		{`Format(0, "0.0;(0.0);zero")`, "zero"},
