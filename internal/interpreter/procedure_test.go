@@ -380,6 +380,7 @@ func TestParamArrayPacksZeroAndMultipleArguments(t *testing.T) {
 		want       []runtime.Kind
 	}{
 		{"Collect()", []runtime.Kind{}},
+		{"Collect(\"only\")", []runtime.Kind{runtime.StringKind}},
 		{"Collect(1, \"two\", True)", []runtime.Kind{runtime.LongKind, runtime.StringKind, runtime.BooleanKind}},
 	} {
 		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
@@ -1547,7 +1548,6 @@ func TestByValTypedUDTForwardingThroughMultipleProceduresIsolatedAtEachFrame(t *
 		}
 	}
 }
-
 
 func TestParamArrayIsExclusiveWithOptionalAndOptionalParametersMustBeTrailing(t *testing.T) {
 	cases := []struct {
