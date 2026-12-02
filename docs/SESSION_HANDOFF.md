@@ -826,3 +826,35 @@
 ### 限制
 - 当前 Long 范围按 VBA Enum 的 32 位有符号值模型执行；Go CI 通过并不等于 Windows Office VBA 差分验证完成。
 - 常量 evaluator 仍是 int64/float64 的受限模型，Date/Decimal/Currency/LongLong/LongPtr 等和完整 Variant coercion 未实现。
+
+
+## 2026-12-02 — 跨 Project Const / Enum 默认值求值作用域（最新交接）
+
+### 本轮完成
+
+- `internal/semantic/scope.go`：`Symbol` 增加 `DeclarationScope *Scope`，为跨 Project 导入符号保留原始声明作用域。
+- `internal/semantic/project_scopes.go`：模块级声明符号记录所属 ProjectIdentity 与声明模块作用域；Const、Enum、EnumMember 等常量求值相关符号均保留来源作用域。
+- `internal/semantic/constant_eval.go`：求值导入的 ConstantSymbol / EnumMemberSymbol 时切回 DeclarationScope；公开常量可以引用其来源模块中的 Private Const，Enum 显式值与隐式 ordinal 也在来源作用域求值。
+- `internal/semantic/parameter_defaults.go`：Optional 默认值的常量依赖闭包检查与求值使用同一来源作用域，避免合法的公共导出常量因消费项目看不到其私有依赖而被误判。
+- 新增 `internal/semantic/project_constant_defaults_test.go`：验证 Public Const 依赖 Private Const、Public Enum.Member 依赖 Private Const；验证消费项目不能直接引用 Private Const；验证 Option Private Module 对 Public Const 和 Public Enum 的跨项目隐藏。
+
+### 提交与 CI
+
+- 主要实现提交：`939c1109e6c393a214157256e6496b5995356ccc`、`a2e44657d66b6ba23295cc6359a85a9877752119`、`d52becd6787d94038118b99eebce9d5d2a6106df`、`585be3f6fa07ef1c73622312aed2ff857761aca5`。
+- 测试提交：`645041671d2eb326b75dbb48f8c5ef98ad8c8a08`；格式与 AST fixture 修正：`9b11fafb4ab4ba7c7e14f4d30e2983f183a93f8a`、`8cfa70d8cce374d3cafc5963b913626f7eebb088`、`22b7ef205d920af14892b194ab9fca991d208a4e`、`fc79636cebcba51457bb19aeef7d384a5944974b`。
+- 最终 Go 1.23 CI Run `46793904371`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 文档提交：开发计划 `514f32d77f5e763dc3ba3637dee3d3eef71b2272`；状态 `f7a74e04d821e66ff2a631d3b545e188de7f5b09`；本交接记录提交待写入。
+- 当前计划复选框统计：**319/489（65.2%）**；仅表示登记任务交付率，不代表 VBA/Office 兼容率。
+
+### 下一步优先级
+
+1. 为 Optional 默认表达式增加 `ProjectAlias.ModuleName.PublicConst` 及模块限定 Enum.Member 求值；必须走 ProjectReferenceResolver 的导出视图，拒绝 Private / Option Private Module，不能通过裸 AST 节点绕过可见性。
+2. 对多引用项目中同名 Public Const / Enum 增加默认值求值歧义与引用优先级测试；区分 unqualified precedence 与显式 alias qualification。
+3. 扩展跨 Project Const / Enum 循环引用、跨模块依赖、跨级引用路径的诊断与失败闭包。
+4. 随后继续 Named Arguments + Optional + ByRef + Missing 的调用绑定矩阵；Windows Office VBA 差分测试仍独立跟踪。
+
+### 兼容性边界
+
+- 本轮只修复已导入 Public 符号的来源作用域；尚未支持限定别名形式的 Optional 默认值表达式。
+- `ConstantValue` 仍为 int64/float64 的受限静态模型；Date、Currency、Decimal、LongLong、LongPtr、完整 Variant coercion 和 Office 编译错误行为未完成。
+- Go 1.23 CI 通过不等于 Windows Microsoft Office VBA 差分验证通过。
