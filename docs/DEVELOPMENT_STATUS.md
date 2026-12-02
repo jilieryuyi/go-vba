@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P6 — 标准库与 Host Adapter（进行中）；P4/P5 核心执行链已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：342/522 项完成，约 65.5%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
+| 总体完成度 | 按当前开发计划显式复选框统计：342/523 项完成，约 65.4%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -3401,3 +3401,14 @@
 - 实现提交：0e1959bfbe5a59cd685607ad261c25bd2e16ef9e；测试提交：00493e8ddfcafd06cf158babd8c525c6ffde1708。
 - 规范依据：MS-VBAL 6.1.3.2.1.2 Raise；Microsoft Learn Err object / Raise method。
 - 边界：本项仅处理 Raise 参数继承，不代表 Err 状态清理时序（Resume Next、Resume、过程退出）已完整验收。
+
+
+### P6-29 — VBA Error 函数与最近错误状态（2026-12-02）
+
+- 新增 `Error()` / `Error(number)`：无参数查询最近一次引发错误的描述；指定编号时查询错误目录，0 返回空字符串，未知编号返回应用定义错误文本。
+- 参数按 CLng 转换；超过 65535 映射 Overflow，负数按 MS-VBAL 允许范围接受。
+- Err 状态新增独立最近错误记录，手动写入 Err.Number 或 Err.Clear 不覆盖该记录。
+- 代码提交：`ae2adb4374e5a51cd80be8cabd002eea2dab33a9`、`85f58b145c7f0ead8e5509f20a4d3c11dbc4f079`、`7ef448eff296758a54455cadbf27e072941f73a1`；测试提交：`707a834799a48770593043fcb38c8d4c9eaabc0f`。
+- 规范依据：MS-VBAL 6.1.2.3.1.15；最近错误编号可能不同于当前 Err.Number，负数允许，超过 65535 引发错误 6。
+- 验证：尚未取得有效 GitHub Actions Runner；未确认 gofmt、`go test ./...`、`go vet ./...`，不计入完成数。
+- 后续：HRESULT 标准错误号映射、Error$ 返回类型与词法支持、过程级 Err 生命周期差分测试。
