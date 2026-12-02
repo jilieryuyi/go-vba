@@ -1,3 +1,14 @@
+## 2026-12-02 — P6 Val 官方示例回归补充
+
+- 在 `internal/interpreter/builtin_functions_test.go` 增加 Microsoft Learn 官方示例回归：`Val("    1615 198th Street N.E.")`、`Val(" 2 45 7")`、`Val("24 and 57")`，并补充空字符串/纯空格输入。
+- 实现提交：`ef6be58ba3ffbe09d368ea9c897eabb32fe5eee8`。
+- 规范依据：Microsoft Learn Val function（`https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/val-function`）。官方说明确认空白清理、`&O`/`&H` 前缀和遇到首个不可识别字符时停止。
+- 验证：未执行 gofmt、`go test ./...`、`go vet ./...`；本轮无 CI 结果，不将这些测试计为验收完成。
+- 进度保持 342/522（65.5%），本轮仅增加待验证回归覆盖，不勾选计划项。
+- 下一步：优先完善 `Str(Date)` 的 locale/纯时间语义；再核查 `Val` 的符号与 radix 组合以及 32 位宿主的 `^` 后缀边界，所有行为需以规范或 Office 差分证据为准。
+
+---
+
 # GoVBA 会话交接记录
 
 ## 2026-12-01 — P3-13 / P3-14 UDT 参数与返回值语义
