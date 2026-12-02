@@ -3458,3 +3458,16 @@
 - 测试提交：41639b7e382ed658cc8255dcd588c394b5244564、ac3915008c6487ab58fa8f426384d0427dd5c7f0、63b8d6a16f3d8af6928e46d48bf8a3aec0e53bde。
 - 验收：Actions Jobs 持续返回 steps=null，未能确认 runner 执行过 gofmt / go test / go vet。此批暂不计入已验收完成数。
 - 边界：通配符的具体大小写、隐藏/只读文件行为由 provider 遵循其目标平台 VBA 兼容配置实现；GoVBA 不擅自将宿主路径规则硬编码为 Windows 或 POSIX。
+
+
+### P6 — 目录管理与 Dir 游标状态修复（2026-12-03，待验收）
+
+- [x] 新增可选 FileSystemDirectoryMutator：MakeDir、RemoveDir、ChangeDir。
+- [x] 注册 VBA MkDir：创建目录，空路径和缺少能力时明确报错。
+- [x] 注册 VBA RmDir：先确认路径存在且为目录，再交由 provider 删除；非空目录等平台规则由 provider 决定。
+- [x] 注册 VBA ChDir：先确认路径为目录，再交由 provider 切换当前目录；CurDir 可读取切换结果。
+- [x] 修复 Dir：每次带 pathname 的新搜索在参数验证前清空旧 cursor，避免新搜索失败后 Dir() 继续返回上一次的残留结果。
+- [x] 新增回归测试：MkDir/RmDir/ChDir、非空目录删除错误、文件路径拒绝、缺少目录变更能力，以及 Dir 非法 pattern 清空旧 cursor。
+- 代码提交：dc19be88、2c00ca25；测试提交：fa037128、15db5ed4。
+- 验收状态：尚未取得可执行的 GitHub Actions Job steps；不能声称 gofmt、go test ./... 或 go vet ./... 已通过。本批暂不计入已验收任务数。
+- 架构边界：目录变更仍通过 context 注入的 provider 执行，不在解释器中直接调用 os.Mkdir/os.Remove/os.Chdir。
