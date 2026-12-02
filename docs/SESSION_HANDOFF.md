@@ -1124,3 +1124,12 @@
 - 实现提交：`a45e36fcc1f5806d076695096bae2a2cbe0cb550`；测试提交：`f9e612032e661a7640f40787a69699716803bb0d`。
 - CI 首次运行被仓库中两份既有语义测试文件的多余空行格式问题阻断（尚未进入 Go test）；已分别提交格式修复 `355916c5242fc8db9415e421f6976b3127c51a19`、`fb9fc06d2816b3c1d7e0da1b321552c8d1d70bbc`。修复后的 Go 1.23 workflow 正在运行，测试与 vet 结果待确认。
 - 兼容边界：本轮没有改变 VBA 源码层调用绑定规则；扩展的是公开 Go 宿主调用 API。ParamArray 的逐项展开、跨项目 ByRef 的复杂 lvalue 仍由现有调用桥接路径负责，后续继续补齐和验证。
+
+
+### P4-32 验收修复与 CI 结果（2026-12-02）
+
+- CI run `46833528138` 首先暴露两个编译错误：`project_execution.go` 漏导入 `strings`，以及参数循环存在未使用索引；提交 `19e5fb148b94746fdab4c11c2cde979f0d66b06f` 修复。
+- 同一轮 CI 还证实 P4-31 多 Alias 测试夹具不成立：`SameLibrary` 只存在于 Consumer，而路径已进入 Library，故返回“alias not loaded”而非循环错误。测试改为 Consumer → Library → Consumer → Library，并在第二次进入 Library 时用另一 Alias 命中相同 ProjectIdentity；提交 `02e4a899a3b56d2d080c07a8c58c5f7538417549`。
+- **最终验收：** Go 1.23 Actions run `46833911503` 已通过格式检查、`go test ./...` 和 `go vet ./...`。
+- 这次 CI 纠错非常重要：此前 `19e5fb1` 的 CI 虽然 interpreter 包测试通过，但 semantic 的多 Alias 测试仍失败；只有最终提交 `02e4a89` 的完整流水线通过，才算本轮验收完成。
+- 下一步优先：完善 `InvokePublicProcedure` 的 ParamArray 约束与 ByRef 参数回写测试；随后建立过程异常退出（`Err.Raise` / `Resume Next`）时调用帧和 storage-cell 状态的测试矩阵。Office VBA 差分未完成前，不推断 ParamArray 数组变量的展开规则。
