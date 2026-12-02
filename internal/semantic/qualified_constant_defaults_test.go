@@ -140,7 +140,6 @@ func TestOptionalDefaultsQualifiedLookupHonorsExportBoundaries(t *testing.T) {
 	}
 }
 
-
 func TestQualifiedOptionalDefaultsKeepProjectAliasesIsolated(t *testing.T) {
 	first, err := project.New("FirstLibrary")
 	if err != nil {
