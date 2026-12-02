@@ -3175,3 +3175,13 @@
 - 新增回归覆盖引号内 E、转义 E、引号内点号，以及带字面点号的科学计数法。
 - 实现提交：d1e8f03d0caea6058529c447d38cc83a451e25b6；测试提交：0c3a3c00f9a451a68a9642d8125b752aad8e917f。
 - **验证状态：** 尚未取得真实 CI Runner 执行结果；本地 Go 工具链未运行。gofmt、go test ./...、go vet ./... 仍待验收。
+
+
+### 2026-12-02 — P6 Host Locale Provider 首批接入
+
+- 新增 FormatLocaleProvider 与 InvariantFormatLocale，宿主提供小数分隔符和千位分组符；默认保持点号小数与逗号分组，避免改变现有行为。
+- EvaluationContext.SetFormatLocaleProvider 支持执行前注入，拒绝 nil、空值、相同分隔符以及执行期间修改。
+- Format 内建函数改为绑定当前 EvaluationContext；普通数值和科学计数法格式均使用宿主分隔符。
+- 新增欧陆式 1.234,50 和本地化科学计数法 1,23E+04 回归，以及非法配置/执行期修改测试。
+- 实现提交：37c4a2f、e4d1296、b190ab2、1a75f72；测试提交：40bcfa8 及后续回归。
+- 范围说明：本批只完成数字格式的区域分隔符注入；日期月份/星期名称、本地货币符号、区域日期解析尚未接入。尚未获得真实 CI 执行结果。
