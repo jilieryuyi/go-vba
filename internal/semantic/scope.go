@@ -56,6 +56,7 @@ type Symbol struct {
 	IsStatic        bool
 	Access          ast.AccessModifier
 	ModuleName      string
+	ContainerName   string
 	ProjectIdentity string
 }
 
