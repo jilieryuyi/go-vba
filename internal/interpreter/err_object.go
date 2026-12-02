@@ -23,6 +23,13 @@ type errObject struct {
 	state *errState
 }
 
+func checkedErrLong(value int64, member string) (int32, error) {
+	if value < -2147483648 || value > 2147483647 {
+		return 0, fmt.Errorf("%w: Err.%s value %d is outside the VBA Long range", runtime.ErrOverflow, member, value)
+	}
+	return int32(value), nil
+}
+
 func (o *errObject) ReadMember(name string) (runtime.Variant, error) {
 	if o == nil || o.state == nil {
 		return runtime.Variant{}, ErrUnsupportedMember
@@ -59,7 +66,11 @@ func (o *errObject) LetMember(name string, value runtime.Variant) error {
 		if err != nil {
 			return err
 		}
-		o.state.number = int32(number)
+		checked, err := checkedErrLong(number, "Number")
+		if err != nil {
+			return err
+		}
+		o.state.number = checked
 	case "description":
 		converted, err := runtime.CStr(value)
 		if err != nil {
@@ -83,7 +94,11 @@ func (o *errObject) LetMember(name string, value runtime.Variant) error {
 		if err != nil {
 			return err
 		}
-		o.state.helpContext = int32(n)
+		checked, err := checkedErrLong(n, "HelpContext")
+		if err != nil {
+			return err
+		}
+		o.state.helpContext = checked
 	case "source":
 		converted, err := runtime.CStr(value)
 		if err != nil {
@@ -170,8 +185,16 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 		if description == "" {
 			description = "Application-defined or object-defined error"
 		}
-		o.state.number, o.state.description, o.state.source = int32(number), description, source
-		o.state.helpFile, o.state.helpContext = helpFile, helpContext
+		checkedNumber, err := checkedErrLong(number, "Raise.Number")
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		checkedHelpContext, err := checkedErrLong(int64(helpContext), "Raise.HelpContext")
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		o.state.number, o.state.description, o.state.source = checkedNumber, description, source
+		o.state.helpFile, o.state.helpContext = helpFile, checkedHelpContext
 		return runtime.Variant{}, &runtime.RuntimeError{Number: int(number), Description: description, Source: source, HelpFile: helpFile, HelpContext: int(helpContext)}
 	default:
 		return runtime.Variant{}, fmt.Errorf("%w: Err.%s", ErrUnsupportedMember, name)
