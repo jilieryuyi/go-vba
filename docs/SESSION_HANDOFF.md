@@ -1282,3 +1282,5 @@
 - 相关提交：`87fa7c08c0f060badd2ca21453edc2261fd89a73`、`a73a0e3fc93d88f9c45857735410da0c92986312`、`4c3aa055c72b9e6e220c9b44c66063ea53b39186`、`81168f6be04ceae6a3bc685450357f9887be8d22`。
 - 注意：前三个 workflow run 快速失败且 GitHub job API 没有提供 steps/logs。已对 Run `46843907401` 触发 failed-job retry，必须先读取 attempt 2 结果。如果仍无日志，需要暂停扩大改动，先检查 GitHub Actions runner/workflow 状态；不可把这批改动报告为测试通过。
 - 下一步在 CI 验收后补充端到端跨项目测试：HostError 映射后的 Err.Source / HelpFile / HelpContext 在调用方与被调用方各自 Err 对象中的值，以及 Resume Next / Err.Clear 后的生命周期；然后再考虑扩展错误编号目录。
+
+- CI 根因已进一步确认：Run `46843907401` attempt 2 的 job `143331468519` 返回 `runner_id=0`、空 `runner_name`、`steps=[]`，从创建到结束仅约 3 秒。它没有被 GitHub runner 接管，不是可归因于代码的 gofmt/test/vet 失败；代码验收仍 pending，待 runner 恢复后重跑。
