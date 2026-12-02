@@ -949,3 +949,28 @@
 2. 覆盖 ParamArray 多层转发、参数元素类型与 ByVal Variant 数组隔离。
 3. 为 ByRef 多层转发增加异常退出、错误处理器与 Static 状态恢复回归。
 4. 跨 Project Optional 常量默认值继续做跨级依赖闭包、同名冲突和循环依赖诊断。
+
+
+## 2026-12-02 — P4-26 LBound / UBound 与空 ParamArray（最新交接）
+
+### 本轮实现
+- 新增 LBound / UBound 内置函数，接受 1 或 2 个位置参数；第二参数指定 1-based 维度，省略时取第一维。
+- 使用 runtime Variant 的 ArrayBounds 读取真实上下界；拒绝未分配数组、非数组、非法维度和超出 Long 返回范围的边界值。
+- 标准模块 ParamArray 集成测试覆盖 0/1/N 元素：空数组当前返回 LBound=0、UBound=-1；单元素为 0..0；三元素为 0..2。
+- 多维测试覆盖负下界及第二维边界；错误矩阵覆盖未分配数组、非数组和维度 0 / 超维数。
+
+### 提交与验证
+- 内置函数实现：`1d5c63abb8c0fb0c51b593b7004b8fee08c54cdb`。
+- 集成测试：`e0295c03b7131d1a131eb25f971f8e95d2bf8576`。
+- 格式整理：`7945e8b28971a723cbf5a00ecbf828aa920bf40d`。
+- GitHub commit status 当前未返回检查项；本轮未取得 CI 完成结果，不将测试标记为通过。
+
+### 下一步
+1. 先取得最新 main 提交的 Go 1.23 workflow 结果；如未触发，检查 Actions 触发配置和运行权限。
+2. 若 CI 通过，推进 ParamArray 多层转发、元素类型转换与 Variant 数组隔离测试。
+3. 为 ByRef 多层转发覆盖错误处理器 / 异常退出后的执行帧与 Static 状态恢复。
+4. 继续跨 Project 常量依赖闭包、循环和歧义诊断；Office 差分单独跟踪。
+
+### 兼容性边界
+- 当前 LBound / UBound 只对 runtime 数组上下界提供基础语义；Option Base、动态数组未分配状态和多维数组错误行为需要持续扩展。
+- 空 ParamArray 的 -1 上界尚未通过 Windows Microsoft Office VBA 实测确认。
