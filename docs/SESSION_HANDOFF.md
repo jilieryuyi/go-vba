@@ -1529,3 +1529,13 @@
 - 新增测试覆盖 € 区域符号、正数/负数 section、货币符号后缀、引号/转义美元字面量和未实现扩展时的旧行为。
 - 提交：42d206c36dc0550f436c5e6689e9175c18f22920、7a7e33edc0d3e1e27444fe9125fe99f24bda15a5、9674119a7a5a367cd93c198fe53bb54234bb8227、e1a6cf6e3cead2eea5bd083a03302c76e44da32e、e902d1b9227269bb79137bd658753df3394c0992、7da84c4b7f9c80638fb48c3418fcdaa3f3651283、259ca057524484217d6569c1b10e941732b0ce54。
 - 尚未执行本轮 gofmt / go test ./... / go vet ./...，未取得有效 CI 结果。实现范围仅覆盖 $ 占位符，不代表完整 VBA 区域货币格式。
+
+
+## 2026-12-02 — P6-26 数值文本内置函数首批
+
+- `builtin_functions.go` 新增并注册 Hex、Oct、Str、Val。
+- Hex/Oct 当前按 Long 32-bit 转换，负值输出补码；Str 当前采用 invariant 点号格式，非负数前置空格；Val 当前支持十进制/指数、&H、&O，并按最长前缀解析。
+- `builtin_functions_test.go` 新增表达式级测试：正负 Hex/Oct、Str 正负零、Val 空白/正负、十六/八进制前缀、指数、无效前缀和逗号停止。
+- 提交：`1908d97b481dd21840c8b56ba1a67d6e209c0363`、`9b156c6893958b7beb14eaf094b75b1527e6ba7b`。
+- 未运行 gofmt / go test ./... / go vet ./...，当前 workflow 查询无可用结果；本轮实现等待 CI 与 Windows Office VBA 差分验收。
+- 下轮重点：校正 Hex/Oct 对不同 Variant 数值子类型的位宽与溢出语义，扩展 Val 的类型后缀/边界；随后处理 DateValue/TimeValue 字符串解析的宿主区域策略。
