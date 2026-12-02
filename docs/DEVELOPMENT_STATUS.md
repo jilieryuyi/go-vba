@@ -2927,4 +2927,12 @@
 - 代码提交：测试 `94220dce623e0680c14dfc2b5f0d5e50d7917321`；gofmt 修正 `796b44ba2f7c5afaabf25302214d6b49330fea8e`。
 - **验收：** GitHub Actions Run `46841053902`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - **边界：** 这些回归证明 GoVBA 当前跨项目执行器的恢复行为，不等同于已完成 Office VBA 全部错误处理语义的差分验证。
+ 
+## 2026-12-02 — A→B→A 活动错误处理器嵌套回归（CI 待验收）
 
+- 新增 `TestAtoBtoAHandlerRemainsActiveAcrossNestedProjectHandler`，覆盖项目 A 的错误处理器已处于活动状态时再次调用项目 B；项目 B 在该嵌套调用中触发并处理自己的错误后返回。
+- 验证 A 的活动处理器未被 B 的错误处理状态覆盖或提前清除；A 随后执行 HandlerAfterNestedCall，并通过 Resume Next 回到最初失败调用的下一条语句。
+- 断言覆盖业务计数、恢复位置、双方 handlerActive/resumeNext/errorLabel、currentModule、根变量环境、调用栈、执行深度和共享 coordinator。
+- 测试提交 `5bd689ae21b3546e8fc67217bd1caa21b0496d81`；显式 Call 语句修正提交 `408d310409ad79146ab03c84e0401d30f1d204ee`。
+- Go 1.23 CI Runs `46841911541`、`46841939647` 已触发，尚未完成；验收项保持未勾选，等待 gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 兼容性边界：当前为解释器内部跨项目错误处理回归，尚未执行 Windows Office VBA 差分测试。
