@@ -858,3 +858,31 @@
 - 本轮只修复已导入 Public 符号的来源作用域；尚未支持限定别名形式的 Optional 默认值表达式。
 - `ConstantValue` 仍为 int64/float64 的受限静态模型；Date、Currency、Decimal、LongLong、LongPtr、完整 Variant coercion 和 Office 编译错误行为未完成。
 - Go 1.23 CI 通过不等于 Windows Microsoft Office VBA 差分验证通过。
+
+
+## 2026-12-02 — P4-22 跨 Project 限定 Const / Enum 默认值解析（最新交接）
+
+### 本轮交付
+- 新增 `internal/semantic/qualified_constant_defaults.go`：从 MemberExpression 链提取显式路径，只接受三段式 `ProjectAlias.ModuleName.PublicConst` 和四段式 `ProjectAlias.ModuleName.PublicEnum.Member`。
+- 限定名称通过 `ProjectReferenceResolver.ResolveQualified` 解析，不直接查消费项目的普通 Scope；因此导出规则仍由目标 ProjectExportView 控制。
+- `DiagnoseOptionalParameterDefaults` 接收可选 resolver；常量闭包检查和受限常量求值均支持限定引用，并支持限定常量参与一元/二元表达式。
+- `AnalyzeProjectSemantics` 已把当前项目的 resolver 接入 Optional 默认值诊断。
+- 新增测试覆盖 Public Const、Enum 显式值、Enum 隐式 ordinal、来源模块 Private Const 依赖，以及 Private / Option Private Module 负向边界。
+
+### 提交与验证
+- 实现提交：`2c4ee26b5feec6d6a475e07a23cb586d2e66816f`、`70d8dadce0e632742efca79a575726927e4317f0`、`aaa598d561fe713bc4f70b5917f263b4ef409ef6`、`c794ec8e3e5f4f150b5b3abc5757a434037a80a6`。
+- 测试提交：`f9cc9c48795c92b523c0a0d5ac7133e4c3348117`。
+- 文档提交：开发状态 `0a24ca6940970ed2e22114e641e604983b9b7982`；开发计划 `4bbc4e0e7e7ab7d7a769627b7a7b4edb30f66eac`。
+- 最新代码提交的 GitHub combined status 暂未返回检查项；当前会话环境没有仓库工作树，未执行本地 Go 命令。不得把 gofmt、`go test ./...`、`go vet ./...` 写成通过。
+
+### 下一轮优先级
+1. 先取得本轮 Go 1.23 CI 结果；若失败，依据日志修复并重新验收。
+2. 增加多引用项目同名 Const / Enum 的限定别名隔离、未限定引用优先级和歧义测试。
+3. 覆盖缺失模块/成员、非 Enum 四段式路径、Const/Enum 循环和跨模块依赖闭包。
+4. 推进跨级 Project Reference 路径依赖；每一跳都必须切换到目标项目自己的 resolver 和 export view。
+5. 随后推进 Named Arguments + Optional + ByRef + Missing 的真实源码调用矩阵；Windows Office VBA 差分测试继续单独记录。
+
+### 兼容性边界
+- 当前仅支持直接引用项目的三段/四段显式路径；不宣称支持任意深度 Project Reference。
+- ConstantValue 仍为 int64/float64 为主的受限静态模型；Date、Currency、Decimal、LongLong、LongPtr 和完整 Variant coercion 尚未完成。
+- CI 通过也不等于 Windows Microsoft Office VBA 差分验证通过。
