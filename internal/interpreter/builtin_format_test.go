@@ -309,3 +309,27 @@ func TestFormatDateNumericOnlyLocaleFallsBackToEnglishNames(t *testing.T) {
 type testFormatLocaleNumericOnly struct { decimal, grouping string }
 func (l testFormatLocaleNumericOnly) DecimalSeparator() string { return l.decimal }
 func (l testFormatLocaleNumericOnly) GroupingSeparator() string { return l.grouping }
+
+type testFormatRegionalLocale struct { testFormatLocale }
+func (testFormatRegionalLocale) DateSeparator() string { return "." }
+func (testFormatRegionalLocale) TimeSeparator() string { return "h" }
+func (testFormatRegionalLocale) AMDesignator() string { return "a.m." }
+func (testFormatRegionalLocale) PMDesignator() string { return "p.m." }
+
+func TestFormatDateUsesHostPunctuationAndMeridiem(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetFormatLocaleProvider(testFormatRegionalLocale{testFormatLocale{decimal: ",", grouping: "."}}); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct { expression, want string }{
+		{`Format(CDate("2024-03-05 16:07:09"), "dd/mm/yyyy hh:nn:ss AM/PM")`, "05.03.2024 04h07h09 p.m."},
+		{`Format(CDate("2024-03-05 00:07:09"), "a/p")`, "a"},
+		{`Format(CDate("2024-03-05 16:07:09"), ` + "`dd\\/mm\\:hh`" + `)`, "dd/mm:hh"},
+	}
+	for _, tc := range tests {
+		got, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil { t.Errorf("%s: %v", tc.expression, err); continue }
+		text, err := got.Text()
+		if err != nil || text != tc.want { t.Errorf("%s = %q, err=%v; want %q", tc.expression, text, err, tc.want) }
+	}
+}
