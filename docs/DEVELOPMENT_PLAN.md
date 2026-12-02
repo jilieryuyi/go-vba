@@ -1310,3 +1310,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 新增 Single 7 位整数边界、8 位整数科学计数法、普通小数舍入和小量普通记数法测试。
 - 实现提交：ee1f5288dcecfc5f9048dac817676c4ca2448fdd；测试提交：c552be9d744e2bc9f694cd075c7b204cd99eb404。
 - 尚未执行 gofmt / go test ./... / go vet ./...；无有效 CI Runner 结果。未计入完成数，进度保持 342/522（65.5%）。
+
+
+### 2026-12-02 — Val 单次前缀扫描
+
+- `builtinVal` 现在只调用一次 `scanVBANumericPrefix`，随后把已确认的 token 边界传给 `parseVBANumericPrefixAt` 完成转换，并复用同一边界识别紧邻的废弃类型后缀。
+- `parseVBANumericPrefix` 保留为兼容包装，独立调用时仍自行扫描；新增测试验证预扫描转换与包装函数结果一致。
+- 实现提交：696267fc9c28e8a19a1c6dfd4e847e69b2e068b1；测试提交：d3ac3dd736090ce0b0587c45608ca9e60202a6ef。
+- 尚未执行 gofmt、go test ./...、go vet ./...；无有效 CI Runner 结果。未计入完成数，进度保持 342/522（65.5%）。
