@@ -41,12 +41,15 @@ func TestEvaluateConstantExpressionVBAValues(t *testing.T) {
 		boolean      bool
 	}{
 		{"integer arithmetic", "1 + 2 * 3", ConstantInteger, 7, "", false},
+		{"multiply by zero", "12 * 0", ConstantInteger, 0, "", false},
 		{"hexadecimal", "&HFF", ConstantInteger, 255, "", false},
 		{"constant reference", "Base + 1", ConstantInteger, 43, "", false},
 		{"implicit enum ordinal", "Mode.Second", ConstantInteger, 1, "", false},
 		{"enum after explicit value", "Mode.Fourth", ConstantInteger, 11, "", false},
 		{"boolean literal", "True", ConstantBoolean, 0, "", true},
 		{"boolean not", "Not False", ConstantBoolean, 0, "", true},
+		{"boolean and", "True And False", ConstantBoolean, 0, "", false},
+		{"boolean or", "True Or False", ConstantBoolean, 0, "", true},
 		{"string concatenation", "\"go\" & \"vba\"", ConstantString, 0, "govba", false},
 		{"intrinsic string constant", "vbCrLf", ConstantString, 0, "\r\n", false},
 	}
