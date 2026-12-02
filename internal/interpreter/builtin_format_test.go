@@ -15,6 +15,18 @@ type testFormatLocale struct {
 
 func (l testFormatLocale) DecimalSeparator() string { return l.decimal }
 func (l testFormatLocale) GroupingSeparator() string { return l.grouping }
+func (l testFormatLocale) MonthName(month time.Month, abbreviated bool) string {
+	names := []string{"", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"}
+	name := names[int(month)]
+	if abbreviated && len(name) >= 3 { return name[:3] }
+	return name
+}
+func (l testFormatLocale) WeekdayName(day time.Weekday, abbreviated bool) string {
+	names := []string{"domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"}
+	name := names[int(day)]
+	if abbreviated && len(name) >= 3 { return name[:3] }
+	return name
+}
 
 func TestFormatUsesHostLocaleProvider(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -273,3 +285,27 @@ func TestFormatScientificNumericPatterns(t *testing.T) {
 		}
 	}
 }
+
+func TestFormatDateUsesHostLocaleNames(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetFormatLocaleProvider(testFormatLocale{decimal: ",", grouping: "."}); err != nil { t.Fatal(err) }
+	got, err := ctx.Evaluate(parseExpressionForContext(`Format(CDate("2024-03-05 16:07:09"), "dddd, mmmm d, yyyy (mmm/ddd)")`))
+	if err != nil { t.Fatal(err) }
+	text, err := got.Text()
+	if err != nil || text != "martes, marzo 5, 2024 (mar/mar)" {
+		t.Fatalf("localized date Format = %q, err=%v; want martes, marzo 5, 2024 (mar/mar)", text, err)
+	}
+}
+
+func TestFormatDateNumericOnlyLocaleFallsBackToEnglishNames(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetFormatLocaleProvider(testFormatLocaleNumericOnly{decimal: ",", grouping: "."}); err != nil { t.Fatal(err) }
+	got, err := ctx.Evaluate(parseExpressionForContext(`Format(CDate("2024-03-05"), "dddd, mmmm")`))
+	if err != nil { t.Fatal(err) }
+	text, _ := got.Text()
+	if text != "Tuesday, March" { t.Fatalf("date name fallback = %q; want Tuesday, March", text) }
+}
+
+type testFormatLocaleNumericOnly struct { decimal, grouping string }
+func (l testFormatLocaleNumericOnly) DecimalSeparator() string { return l.decimal }
+func (l testFormatLocaleNumericOnly) GroupingSeparator() string { return l.grouping }
