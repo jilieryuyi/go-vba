@@ -1635,7 +1635,7 @@ func TestOptionalByRefDefaultBindsLocalTypedValue(t *testing.T) {
 	if err := ctx.DeclareVariable("observed", runtime.Long(0)); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("UseDefault")); err != nil {
+	if _, err := ctx.Evaluate(parseExpressionForContext("UseDefault()")); err != nil {
 		t.Fatalf("invoke with omitted Optional ByRef default: %v", err)
 	}
 	got, err := ctx.Evaluate(parseExpressionForContext("observed"))
