@@ -60,3 +60,64 @@ func TestMapExecutionErrorNil(t *testing.T) {
 		t.Fatalf("MapExecutionError(nil) = %#v, want nil", mapped)
 	}
 }
+
+
+func TestMapExecutionErrorPreservesExplicitHostMetadataWhenCauseIsInterpreterError(t *testing.T) {
+	hostErr := runtime.NewHostError(
+		440,
+		"host automation failure",
+		"Office.Workbook.Open",
+		"office-help.chm",
+		73,
+		ErrUnknownProcedure,
+	)
+	mapped := MapExecutionError(hostErr)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 440 || mapped.Description != "host automation failure" ||
+		mapped.Source != "Office.Workbook.Open" || mapped.HelpFile != "office-help.chm" ||
+		mapped.HelpContext != 73 {
+		t.Fatalf("explicit HostError metadata was not preserved: %#v", mapped)
+	}
+	if !errors.Is(mapped.Cause, ErrUnknownProcedure) {
+		t.Fatalf("mapped cause %v does not retain interpreter cause", mapped.Cause)
+	}
+}
+
+func TestMapExecutionErrorClassifiesWrappedInterpreterCauseWithoutDroppingHostMetadata(t *testing.T) {
+	hostErr := runtime.NewHostError(
+		0,
+		"host supplied detail",
+		"Office.Workbook.Open",
+		"office-help.chm",
+		73,
+		ErrUnknownProcedure,
+	)
+	mapped := MapExecutionError(hostErr)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 35 {
+		t.Fatalf("error number = %d, want 35", mapped.Number)
+	}
+	if mapped.Description != "host supplied detail" ||
+		mapped.Source != "Office.Workbook.Open" || mapped.HelpFile != "office-help.chm" ||
+		mapped.HelpContext != 73 {
+		t.Fatalf("host metadata was lost during interpreter classification: %#v", mapped)
+	}
+}
+
+func TestMapExecutionErrorDoesNotOverrideExistingRuntimeErrorNumber(t *testing.T) {
+	original := &runtime.RuntimeError{
+		Number:      440,
+		Description: "host automation failure",
+		Source:      "Office.Workbook.Open",
+		Cause:       ErrUnknownProcedure,
+	}
+	mapped := MapExecutionError(original)
+	if mapped.Number != original.Number || mapped.Description != original.Description ||
+		mapped.Source != original.Source {
+		t.Fatalf("existing RuntimeError was overridden by its cause: %#v", mapped)
+	}
+}
