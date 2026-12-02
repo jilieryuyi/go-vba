@@ -3229,3 +3229,10 @@
 - **提交：** 1908d97b481dd21840c8b56ba1a67d6e209c0363、9b156c6893958b7beb14eaf094b75b1527e6ba7b。
 - **验收状态：** 本轮尚未运行 gofmt、go test ./...、go vet ./...；workflow 查询没有返回可用 run，不能标记 CI 通过。
 - **兼容性边界：** Hex/Oct 目前限定为 Long 32-bit 输出；Str 的数值舍入/科学计数法细节尚未与 Windows Office VBA 差分；Val 仅实现首批 ASCII 数值语法，不含类型后缀、货币/日期语法及完整 Unicode 数字规则。
+
+
+## 本轮增量（2026-12-02）
+
+- P6 日期输入解析首批已提交：`DateValue` / `TimeValue` 的 String 参数现在可通过可选 `DateParseLocaleProvider` 提供的日期、时间和日期时间布局解析；旧 `FormatLocaleProvider` 不实现该扩展时，回退到确定性的 invariant layouts。
+- 默认解析覆盖 ISO 日期、月/日/年、24 小时/12 小时格式；宿主可提供自定义布局（例如日.月.年）。解析前去除首尾空白；DateValue 丢弃时间部分，TimeValue 归一到 VBA 日期基准日。
+- 本批尚未获得可验证的 Go CI runner 结果，也未进行 Windows Office VBA 差分；不计入已完成任务数。当前任务交付率仍登记为 342/522（65.5%）。
