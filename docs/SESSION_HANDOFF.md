@@ -1363,3 +1363,11 @@
 - 新增测试覆盖同名变量遮蔽和未遮蔽时的 Long 类型/基值。
 - 本轮尚未取得本地 Go 工具链或有效 GitHub Runner 的测试结果；CI job 若仍为 `runner_id=0` 且无 steps，必须标记为未执行，而非代码失败或通过。
 - 下一步：补齐内置常量与过程参数/局部变量/模块变量的作用域矩阵；检查 `Err`、`Me` 等特殊标识符是否也应遵循 VBA 的名称遮蔽规则（需按语言规范逐项确认，不能直接类推）；继续验证嵌套过程错误处理器的状态恢复与 Err 元数据传播。
+
+## 2026-12-02 — Unicode 字符与反向查找内置函数交接
+
+- 最新 main 已增加 AscW、ChrW、InStrRev 及回归测试。
+- 注意 InStrRev 参数顺序与 InStr 不同：InStrRev(stringcheck, stringmatch, [start], [compare])。此前实现/测试曾误按 start-first 编写，已在 72463630a90145ee21669cb96194c49d8bd394f2 与 8063b772a6505ed82ccaaea6bbb967e3f0ef7349 校正。
+- 当前最新 CI Run 46848776581 的 Job 143347755201 没有 runner（runner_id=0、steps=[]），所以新增代码尚未经过 CI 测试；先恢复 Runner 并执行 gofmt、go test ./...、go vet ./...，不得把空 steps 的失败解释为测试失败。
+- AscW 当前返回首个 UTF-16 code unit 的有符号 Integer；ChrW 的孤立代理项在 Go UTF-8 字符串模型中无法保真，后续若要求完全兼容 BSTR，需要考虑 UTF-16 字符串内部表示。
+- 下一步优先做新增测试验收和 InStrRev Unicode/边界测试，再确定 Asc/Chr 的 Host Adapter code-page 契约。
