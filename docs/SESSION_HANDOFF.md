@@ -1168,3 +1168,11 @@
 2. 覆盖跨项目 `On Error Resume Next`，验证错误处理器作用域与 `Err` 状态不会错误泄漏到另一项目。
 3. 增加跨项目 ByRef UDT、数组在错误退出时的写回回归。
 
+## 2026-12-02 — A→B→A 跨项目 ByRef 回调异常退出回归
+
+- 新增 `TestSourceLevelAtoBtoAByRefCallbackRestoresFramesAfterRuntimeError`，使用真实 VBA 源码建立 Project A → Project B → Project A 的嵌套回调链。
+- A 的调用方模块变量通过 B 的公开过程 ByRef 传入，再由 B 回调 A 的公开过程；A 的回调先修改该变量，再触发 `Err.Raise 5`。
+- 验证错误向最外层传播时，ByRef 已完成的写入仍保留（10→15），B 项目已执行的模块副作用保留，同时 A/B 两侧的过程深度、调用栈、执行深度、当前模块和根变量环境全部恢复，项目共享 coordinator 深度归零。
+- 实现提交：`107895aac67eead5739ae05f82b0bf51ca674b60`。
+- GitHub Actions Run `46837293925` 在提交时已创建，尚待完成；只有 gofmt、`go test ./...`、`go vet ./...` 全部通过后才验收。
+- 兼容性边界：这是解释器内部跨项目调用/回调的运行时回归测试，不等同于 Office VBA/COM 的完整错误处理兼容。
