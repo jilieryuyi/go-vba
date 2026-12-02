@@ -149,8 +149,12 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if !ok {
 				return runtime.Variant{}, fmt.Errorf("FileCopy: filesystem provider does not support file mutation")
 			}
-			if _, err := fs.Stat(source); err != nil {
+			sourceInfo, err := fs.Stat(source)
+			if err != nil {
 				return runtime.Variant{}, fmt.Errorf("FileCopy source %q: %w", source, err)
+			}
+			if sourceInfo.IsDir {
+				return runtime.Variant{}, fmt.Errorf("FileCopy source %q: path is a directory", source)
 			}
 			if err := mutator.CopyFile(source, destination); err != nil {
 				return runtime.Variant{}, fmt.Errorf("FileCopy %q to %q: %w", source, destination, err)
