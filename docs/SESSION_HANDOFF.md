@@ -1371,3 +1371,11 @@
 - 当前最新 CI Run 46848776581 的 Job 143347755201 没有 runner（runner_id=0、steps=[]），所以新增代码尚未经过 CI 测试；先恢复 Runner 并执行 gofmt、go test ./...、go vet ./...，不得把空 steps 的失败解释为测试失败。
 - AscW 当前返回首个 UTF-16 code unit 的有符号 Integer；ChrW 的孤立代理项在 Go UTF-8 字符串模型中无法保真，后续若要求完全兼容 BSTR，需要考虑 UTF-16 字符串内部表示。
 - 下一步优先做新增测试验收和 InStrRev Unicode/边界测试，再确定 Asc/Chr 的 Host Adapter code-page 契约。
+
+## 2026-12-02 — 字符重复与三角函数交接
+
+- main 新增 Space、String、Atn、Cos、Sin、Tan；负重复长度使用 ErrInvalidProcedureCall，映射 VBA error 5。
+- runtime 错误目录 5 已修正为 InvalidProcedureCall，不再错误标记为 ApplicationDefined；MapError 已增加分类。
+- 新增 runtime 错误 5 映射测试；解释器测试覆盖基本字符串和三角函数行为。
+- CI 仍未真正启动 runner（runner_id=0、steps=[]）。恢复 Runner 后先执行 gofmt、go test ./...、go vet ./...。
+- 重点复核 String 对 Null/Empty/错误 Variant 的行为，以及超大字符串分配安全；不要把 Go rune 字符串等同于完整 UTF-16 BSTR。
