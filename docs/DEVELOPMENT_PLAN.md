@@ -1038,3 +1038,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - **验收范围：** IsMissing 对省略的 Optional Variant 返回 True；显式 Empty / Null 返回 False；ParamArray（包括零元素数组）IsMissing 恒为 False；ParamArray 覆盖 0 / 1 / N 个元素。Optional 与 ParamArray 分别测试，不再组合成无效 VBA 签名。
 - **参考：** [Sub statement (VBA)](https://learn.microsoft.com/en-us/office/vba/Language/reference/user-interface-help/sub-statement)、[IsMissing function](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/ismissing-function)。
 - **CI：** Go 1.23 Run 46776771919（提交 `f2b767a57e33e2b0212152c5f2006f6cb974a486`）Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+
+
+### P4-18 — Optional 默认表达式常量语义
+
+- [x] Semantic 阶段验证 Optional 默认表达式为编译期常量：允许字面量、一元/二元常量运算、模块 Const、枚举成员（含 Enum.Member）和 VBA 内置常量；拒绝变量/未知标识符、函数调用、一般成员访问及其他运行时表达式。诊断 SEM026 使用默认表达式 Span；覆盖直接函数级矩阵及 Project 集成测试。
+- **CI：** Go 1.23 Run 46785744190，Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- **边界：** 此检查验证表达式形态和标识符声明类别，不执行完整常量折叠，也不验证常量表达式的最终类型/溢出；后续单独处理默认值常量求值与参数类型转换。
