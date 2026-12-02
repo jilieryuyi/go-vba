@@ -1996,3 +1996,68 @@ func TestInvokePublicProcedureRejectsInvalidNamedShapeBeforeBinding(t *testing.T
 		}
 	}
 }
+
+
+func TestInvokePublicProcedurePacksParamArrayValues(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("SumValues", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "offset", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "SumValues = offset + values(0) + values(1)"),
+		procedure("ArrayLength", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "ArrayLength = UBound(values) + 1"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := target.InvokePublicProcedure("Api", "SumValues", []ProjectProcedureArgument{
+		{Value: runtime.Long(10)},
+		{Value: runtime.Long(2)},
+		{Value: runtime.Long(3)},
+	})
+	if err != nil {
+		t.Fatalf("invoke with ParamArray values: %v", err)
+	}
+	if got, _ := result.Int64(); got != 15 {
+		t.Fatalf("ParamArray invocation result = %d, want 15", got)
+	}
+
+	result, err = target.InvokePublicProcedure("Api", "ArrayLength", nil)
+	if err != nil {
+		t.Fatalf("invoke with empty ParamArray: %v", err)
+	}
+	if got, _ := result.Int64(); got != 0 {
+		t.Fatalf("empty ParamArray length = %d, want 0", got)
+	}
+
+	result, err = target.InvokePublicProcedure("Api", "ArrayLength", []ProjectProcedureArgument{{Value: runtime.Long(9)}})
+	if err != nil {
+		t.Fatalf("invoke with one ParamArray value: %v", err)
+	}
+	if got, _ := result.Int64(); got != 1 {
+		t.Fatalf("one-element ParamArray length = %d, want 1", got)
+	}
+}
+
+func TestInvokePublicProcedureRejectsInvalidParamArrayArguments(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Collect", ast.SubProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, nil, ""),
+		procedure("NoArray", ast.SubProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByVal},
+		}, nil, ""),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := target.InvokePublicProcedure("Api", "Collect", []ProjectProcedureArgument{{Name: "values", Value: runtime.Long(1)}}); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("named ParamArray argument error = %v, want ErrUnsupportedArgument", err)
+	}
+	if _, err := target.InvokePublicProcedure("Api", "NoArray", []ProjectProcedureArgument{{Value: runtime.Long(1)}, {Value: runtime.Long(2)}}); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("extra positional argument error = %v, want ErrUnsupportedArgument", err)
+	}
+}
