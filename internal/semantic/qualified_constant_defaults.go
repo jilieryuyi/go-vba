@@ -41,6 +41,26 @@ func resolveQualifiedConstantExpression(expression ast.Expression, references *P
 	return nil, false
 }
 
+// resolveQualifiedConstantExpressionContext also returns a resolver rooted
+// at the referenced project. Nested constants must use that project's aliases,
+// not the original consumer project's aliases.
+func resolveQualifiedConstantExpressionContext(expression ast.Expression, references *ProjectReferenceResolver) (*Symbol, *ProjectReferenceResolver, bool) {
+	symbol, ok := resolveQualifiedConstantExpression(expression, references)
+	if !ok {
+		return nil, nil, false
+	}
+	parts := memberExpressionPath(expression)
+	sourceProject, err := references.ReferencedProject(parts[0])
+	if err != nil {
+		return nil, nil, false
+	}
+	sourceReferences, err := BuildProjectReferenceResolver(sourceProject)
+	if err != nil {
+		return nil, nil, false
+	}
+	return symbol, sourceReferences, true
+}
+
 func memberExpressionPath(expression ast.Expression) []string {
 	switch node := expression.(type) {
 	case *ast.IdentifierExpression:
@@ -57,8 +77,8 @@ func memberExpressionPath(expression ast.Expression) []string {
 }
 
 func isConstantDefaultExpressionWithReferences(expression ast.Expression, scope *Scope, visiting map[*Symbol]bool, references *ProjectReferenceResolver) bool {
-	if symbol, ok := resolveQualifiedConstantExpression(expression, references); ok {
-		return isConstantDefaultSymbolWithReferences(symbol, scope, visiting, references)
+	if symbol, sourceReferences, ok := resolveQualifiedConstantExpressionContext(expression, references); ok {
+		return isConstantDefaultSymbolWithReferences(symbol, scope, visiting, sourceReferences)
 	}
 	switch node := expression.(type) {
 	case *ast.ParenthesizedExpression:
@@ -93,8 +113,8 @@ func evaluateConstantExpressionWithReferences(expression ast.Expression, scope *
 }
 
 func evaluateConstantExpressionWithReferencesAndVisiting(expression ast.Expression, scope *Scope, references *ProjectReferenceResolver, visiting map[*Symbol]bool) (ConstantValue, error) {
-	if symbol, ok := resolveQualifiedConstantExpression(expression, references); ok {
-		return evaluateConstantSymbolWithReferences(symbol, scope, visiting, references)
+	if symbol, sourceReferences, ok := resolveQualifiedConstantExpressionContext(expression, references); ok {
+		return evaluateConstantSymbolWithReferences(symbol, scope, visiting, sourceReferences)
 	}
 	switch node := expression.(type) {
 	case *ast.ParenthesizedExpression:
