@@ -1170,3 +1170,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] Go 1.23 CI run 46804771185：gofmt、go test ./...、go vet ./... 全部通过。
 - **状态：** 已完成并通过 CI。
 - **边界：** 多引用同名符号的优先级/歧义矩阵、跨 Project Enum/Const 混合循环及 Windows Office VBA 差分仍需独立覆盖。
+
+
+### P4-30 — Project Reference 歧义边界与 Const/Enum 混合循环回归
+
+- [ ] 覆盖最高优先级 Project 内同名导出歧义时，不得回退到后续 Project 的唯一同名导出。
+- [ ] 覆盖跨 Project Const → Enum.Member → Const 混合依赖循环，并验证产生 SEM026。
+- [ ] Go 1.23 CI 的格式、`go test ./...`、`go vet ./...` 全部通过。
+- **兼容性边界：** 引用顺序优先级当前按 resolver 的声明顺序实现；Windows Office VBA 对多引用同名符号的真实优先级与错误诊断仍需差分确认。
