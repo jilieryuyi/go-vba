@@ -99,4 +99,3 @@ func TestStandardProcedureByRefAndOptionalVariantMissingEmptyNull(t *testing.T) 
 		})
 	}
 }
-
