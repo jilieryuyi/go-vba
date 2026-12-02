@@ -1197,3 +1197,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 引入可由 Host Adapter 注入的 Locale Provider，定义小数分隔符、分组分隔符、日期/月名和货币格式策略。
 - [ ] 使用 Windows Office VBA 参考行为验证 Format 边界；Go 1.23 CI 必须实际执行 gofmt、`go test ./...`、`go vet ./...`。
 - **边界：** 当前实现仍为 invariant locale 的受限子集；不得将当前格式化结果宣称为完整 VBA Format 兼容。
+
+
+### P6-21 — Format 科学计数法 token 边界
+
+- [x] 科学计数法 E/e 与尾数小数点识别忽略引号字面量和反斜杠转义；拒绝无法识别的指数格式片段。
+- [x] 增加引号内 E、转义 E、引号内小数点及科学计数法组合回归。
+- [ ] 通过 Go 1.23 CI 实际执行 gofmt、go test ./...、go vet ./...；补充 Windows Office VBA 对照结果。
+- **边界：** 当前仍是受限科学计数法子集；可选占位符、区域化指数格式和完整 Format grammar 尚未完成。
