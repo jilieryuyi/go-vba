@@ -45,7 +45,12 @@ func MapExecutionError(err error) *runtime.RuntimeError {
 	}
 	definition, ok := runtime.ErrorDefinitionFor(number)
 	mapped.Number = number
-	if ok && mapped.Description == "" {
+	// A recognized interpreter error must expose the canonical VBA
+	// description. A host-provided description remains authoritative even
+	// when the host asks GoVBA to classify the wrapped cause (Number == 0).
+	var hostWithDescription *runtime.HostError
+	hasHostDescription := errors.As(err, &hostWithDescription) && hostWithDescription.Description != ""
+	if ok && !hasHostDescription {
 		mapped.Description = definition.Description
 	}
 	return mapped
