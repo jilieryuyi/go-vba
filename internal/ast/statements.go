@@ -16,6 +16,13 @@ type ExpressionStatement struct {
 
 func (*ExpressionStatement) statementNode() {}
 
+type RandomizeStatement struct {
+	NodeBase
+	Seed Expression
+}
+
+func (*RandomizeStatement) statementNode() {}
+
 type AssignmentStatement struct {
 	NodeBase
 	Target Expression
