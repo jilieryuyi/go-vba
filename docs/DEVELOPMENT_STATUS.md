@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P6 — 标准库与 Host Adapter（进行中）；P4/P5 核心执行链已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：293/451 项完成，约 65.0%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
+| 总体完成度 | 按当前开发计划显式复选框统计：294/453 项完成，约 64.9%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -2575,3 +2575,15 @@
 - 越界数组元素、未分配数组元素和 Long→String ByRef 类型不匹配均不得创建或替换目标过程的 Static-local 环境。
 - 代码提交：`fc1627b753ec5fb9d48f88f41f25e9fdf5ac251b`；Go 1.23 CI Run `46774953003` 的 gofmt、`go test ./...`、`go vet ./...` 全部通过。
 - 当前计划统计：293/451（65.0%），仅表示任务登记交付率，不代表 VBA/Office 兼容率。
+
+
+## 2026-12-02 — P4-17 Optional / ParamArray 形参约束
+
+- Interpreter 的过程参数绑定新增签名顺序校验：一旦出现 Optional，后续普通参数也必须 Optional；ParamArray 不允许与同一签名中的 Optional 参数并存，仍必须为末尾 Variant 参数。
+- 修正此前跨 Project 集成测试将 Optional 与 ParamArray 放在同一过程签名中的错误夹具。根据 VBA 语言规则将它拆成独立的 Optional Variant 与 ParamArray 过程，并保留跨 Project 调用验收。
+- 新增回归：Optional Variant 省略时 IsMissing=True；显式 Empty / Null 时 IsMissing=False；ParamArray 的 IsMissing=False；ParamArray 0 / 1 / N 个实参打包。
+- 新增非法签名拒绝测试：Optional 后跟必需参数、ParamArray 与 Optional 混用。
+- 中间 CI 处理：Run 46776413313 因新增测试文件多余空行未通过格式检查；Run 46776459897 格式通过，但发现既有跨 Project 测试使用了 VBA 不允许的 Optional + ParamArray 组合；Run 46776633370 暴露测试参数名使用关键字导致解析失败。均已根据日志修正。
+- 最终代码提交：`f2b767a57e33e2b0212152c5f2006f6cb974a486`；Go 1.23 CI Run **46776771919** 的 Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 计划统计：**294/453（64.9%）**。新增两项工作，其中运行时签名约束及回归已完成；Parser / Semantic 源位置诊断仍未完成。该百分比仅表示计划任务交付率，不代表 VBA / Office 兼容率。
+- Windows Microsoft Office VBA 差分验证仍未执行。

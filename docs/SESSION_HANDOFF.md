@@ -628,3 +628,28 @@
 - 文档提交：见本轮 `DEVELOPMENT_PLAN.md`、`DEVELOPMENT_STATUS.md` 更新。
 - 当前计划统计：293/451（65.0%），仅为任务登记交付率，不是 VBA/Office 兼容率。
 - 下一轮按完整参数链推进跨项目 Optional/Missing/Empty/Null/ParamArray：优先补 Optional 默认值与 `IsMissing` 的区分，再验证显式 Empty/Null 不被折叠为 Missing、ParamArray 0/1/N 参数和错误绑定不进入目标过程。Go 回归不能替代 Windows Office VBA 差分测试。
+
+
+## 2026-12-02 — P4-17 Optional / ParamArray 形参约束（最新交接）
+
+### 本轮完成
+
+- `internal/interpreter/context.go`：过程参数绑定新增签名约束。Optional 参数之后不允许出现必需参数；ParamArray 不得与任何 Optional 参数同时出现在同一过程签名中。
+- `internal/interpreter/procedure_test.go`：增加非法签名拒绝、Optional Missing 与显式 Empty / Null 区分、ParamArray IsMissing 恒 False，以及 0 / 1 / N 个 ParamArray 元素测试。
+- `internal/interpreter/project_execution_test.go`：修正旧跨 Project 测试中的非法 VBA 签名，将 Optional Variant 与 ParamArray 拆分为两个独立过程；分别验证跨项目 Missing / Empty 与 ParamArray 传递。
+- VBA 语义依据：Microsoft Learn 的 Sub / Function 形参规则明确 Optional 参数必须连续位于参数列表尾部，且 ParamArray 不得与 Optional 混用；IsMissing 对 ParamArray 恒返回 False。
+
+### 提交与 CI
+
+- 实现提交：`e9e035e05e63dee6e209e548bc77969de6bd261b`。
+- ParamArray 单元素覆盖：`c44acc78e5d19d6b716f15067969796605019a9a`。
+- 跨 Project 测试签名修正：`4f644e51abddad18b5481ef496ad7ed1c6703911`。
+- 测试参数名修正：`f2b767a57e33e2b0212152c5f2006f6cb974a486`。
+- 最终 Go 1.23 CI Run `46776771919`：Check formatting、`go test ./...`、`go vet ./...` 全部通过。
+- 失败中间 Run 已记录在 DEVELOPMENT_STATUS；最终验收以 Run 46776771919 为准。
+
+### 当前进度与下一步
+
+- DEVELOPMENT_PLAN：**294/453（64.9%）**，仅表示显式任务复选框交付率。
+- 下一步完成 P4-17 剩余项：将 Optional 顺序和 ParamArray 互斥规则前移到 Parser / Semantic 阶段，输出源位置诊断；同时保留 Interpreter 运行时保护。
+- 随后继续扩展跨 Project Optional 默认值、命名参数、Missing / Empty / Null、ParamArray 组合边界；Windows Office VBA 差分测试仍单独跟踪，Go CI 不等同于 Office 兼容验收。

@@ -1027,3 +1027,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 通过 Go 1.23 CI Run 46773362044 的格式、测试和 vet 检查。
 - [x] 验证越界与未分配的深层数组元素 ByRef 在绑定阶段拒绝，类型不匹配不进入目标过程，且 caller 调用深度、执行深度和调用栈在失败后恢复（Go 1.23 CI Run 46773952355 通过）。
 - [x] 为三层 UDT 深层数组元素 ByRef 的越界、未分配和类型不匹配失败路径增加目标模块 Static-local map 前后快照，验证绑定失败不会创建或替换持久化局部环境（Go 1.23 CI Run 46774953003 通过）。
+
+
+### P4-17 — Optional / ParamArray 形参组合约束
+
+- [x] Interpreter 参数绑定拒绝 Optional 参数之后出现必需参数；ParamArray 与同一过程签名中的任何 Optional 参数互斥，并继续要求 ParamArray 为末尾 Variant 参数。增加本地及跨 Project 源码级回归。
+- [ ] 将上述过程签名约束前移到 Parser / Semantic 模块注册阶段，提供源位置诊断；运行时保护继续保留，防止宿主直接构造 AST 时绕过约束。
+- **验收范围：** IsMissing 对省略的 Optional Variant 返回 True；显式 Empty / Null 返回 False；ParamArray（包括零元素数组）IsMissing 恒为 False；ParamArray 覆盖 0 / 1 / N 个元素。Optional 与 ParamArray 分别测试，不再组合成无效 VBA 签名。
+- **参考：** [Sub statement (VBA)](https://learn.microsoft.com/en-us/office/vba/Language/reference/user-interface-help/sub-statement)、[IsMissing function](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/ismissing-function)。
+- **CI：** Go 1.23 Run 46776771919（提交 `f2b767a57e33e2b0212152c5f2006f6cb974a486`）Check formatting、`go test ./...`、`go vet ./...` 全部通过。
