@@ -1176,3 +1176,14 @@
 - 实现提交：`107895aac67eead5739ae05f82b0bf51ca674b60`。
 - GitHub Actions Run `46837293925` 在提交时已创建，尚待完成；只有 gofmt、`go test ./...`、`go vet ./...` 全部通过后才验收。
 - 兼容性边界：这是解释器内部跨项目调用/回调的运行时回归测试，不等同于 Office VBA/COM 的完整错误处理兼容。
+
+## 2026-12-02 — 跨项目 ByRef 数组异常写回回归
+
+- 新增 `TestSourceLevelCrossProjectByRefArrayWritesSurviveRuntimeError`，覆盖非零下界 Long 数组跨项目 ByRef 调用；目标过程在 `Err.Raise 5` 前修改两个不同下标并写入模块状态。
+- 验证错误传播不会回滚已经发生的数组元素写入或模块副作用，且 caller/target 的执行帧、当前模块、根变量环境与共享 coordinator 深度恢复。
+- CI Run `46837976226`（Go 1.23）gofmt、`go test ./...`、`go vet ./...` 全通过。实现提交 `5ac96534e5fbb1975e2476ad6f5430057e6e8f2f`。
+
+### 下一步
+1. 扩展跨项目 ByRef UDT/嵌套数组字段的异常退出写回矩阵，覆盖引用左值与类型 identity。
+2. 深入验证 `Err` 状态按 EvaluationContext 隔离：调用方捕获被调用方错误后，双方 `Err.Number` / `Description` 的归属与保留规则。
+3. 对照 Office VBA 语义明确调用边界的错误状态更新时机；不以当前实现行为替代兼容性证据。
