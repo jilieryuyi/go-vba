@@ -2620,3 +2620,14 @@
 - Go 1.23 CI Run **46779283268**：Check formatting、`go test ./...`、`go vet ./...` 全部通过。此前失败轮次的格式问题及测试 fixture 空名称均已修正。
 - P4-17 三层签名校验子项完成。计划统计：**296/454（65.2%）**，仅代表任务复选框交付率，不代表 Office 兼容率。
 - Windows Microsoft Office VBA 差分验证仍未执行。
+
+
+## 2026-12-02 — Optional ByRef 默认值绑定
+
+- 调整过程调用参数绑定：省略的 Optional 参数即使声明为 ByRef，也不存在可引用的 caller lvalue；默认表达式求值后以 callee 局部值绑定，不再报“不支持 Optional ByRef 默认值”。
+- 显式传入的 ByRef 实参仍走原有 lvalue 引用绑定路径，不改变调用方写回语义。
+- 默认值进入既有 ByRef forced-value 绑定分支，继续执行参数声明类型转换、Object/UDT 校验和局部变量声明。
+- 新增回归：默认值在过程内修改不影响 caller；Long 参数默认值 7.8 转换为 Long 8。
+- 代码提交：`7992c783911f641d9bfa5803cd4c177f1ebafaeb`；测试提交及格式修正：`fafccf794aea47da11ffc80db70153fe3f0da5f2`、`b4b5d7591d12016bacc56489fde6912182bb8250`、`9a81bd93b4fd316b56710548b8b272cf708897f8`。
+- CI：代码提交 Run `46784321075` 的 Go 1.23 检查通过；测试提交早期 Run `46784328298`、`46784412455` 只因测试文件 gofmt 未对齐而失败，已按日志修正。等待最终提交 CI 验收。
+- 计划统计：新增 1 项后预计 `297/455（65.3%）`；最终勾选以最终 CI 为准。
