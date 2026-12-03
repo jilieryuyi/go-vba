@@ -1,3 +1,13 @@
+## 2026-12-04 — Private Property Set 值类型验证
+
+- 发现上一轮只把 write-only Property Set 类型验证移动到 publicSetters 循环，Private setter 仍被跳过。现将验证移动到全量 setters 循环，Private setter 同样执行类型约束。
+- 新增 TestPrivatePropertySetValidatesReferenceValueType：Private Property Set Object/Variant 通过，Long 拒绝；Private Property Let Long 通过。
+- 实现提交：843496b42930b521dac31738521c0109d4adac4e；测试提交：776f391f1fbc1e73c4f748023316964c5ae9ca2f。
+- 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...。
+- 后续继续审查 Property Get/Let/Set 访问级别组合、默认成员和命名参数绑定；不要把声明期检查扩展成未经验证的 VBA 规则。
+
+---
+
 ## 2026-12-04 — Write-only Property Set 类型契约
 
 - 修复 validatePropertyAccessorContracts 中的验证顺序：Property Set 的最后一个值参数必须始终为 Object、Variant 或已注册类引用，不能因没有 Property Get 而跳过。
