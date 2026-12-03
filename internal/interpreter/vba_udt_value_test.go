@@ -161,3 +161,98 @@ func TestDecodeVBAUDTArrayIntoPreservesElementDeclarationIdentities(t *testing.T
 		}
 	}
 }
+
+
+func TestDynamicVBAUDTArrayCodecPreservesMultidimensionalBoundsAndOrder(t *testing.T) {
+	layout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
+		{Name: "X", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Y", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const identity = "project:geometry:Point"
+	defaultPoint := runtime.UserDefinedValueWithIdentity("Point", identity, map[string]runtime.Variant{
+		"X": runtime.Long(0), "Y": runtime.Long(0),
+	})
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 3}}
+	source, err := runtime.ArrayWithBounds(bounds, defaultPoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := map[[2]int64][2]int64{
+		{-1, 2}: {12, 102},
+		{-1, 3}: {13, 103},
+		{0, 2}:  {22, 202},
+		{0, 3}:  {23, 203},
+	}
+	for indices, pair := range values {
+		value := runtime.UserDefinedValueWithIdentity("Point", identity, map[string]runtime.Variant{
+			"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+		})
+		if err := source.SetArrayAt([]int64{indices[0], indices[1]}, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	encoded, err := encodeVBAFileDynamicUDTArray(layout, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := decodeVBAFileDynamicUDTArray(layout, defaultPoint, encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotBounds, err := decoded.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotBounds) != len(bounds) || gotBounds[0] != bounds[0] || gotBounds[1] != bounds[1] {
+		t.Fatalf("decoded bounds = %#v, want %#v", gotBounds, bounds)
+	}
+	for indices, pair := range values {
+		item, err := decoded.ArrayAt([]int64{indices[0], indices[1]})
+		if err != nil {
+			t.Fatal(err)
+		}
+		x, err := item.Field("X")
+		if err != nil {
+			t.Fatal(err)
+		}
+		y, err := item.Field("Y")
+		if err != nil {
+			t.Fatal(err)
+		}
+		xv, _ := x.Int64()
+		yv, _ := y.Int64()
+		gotIdentity, identityErr := item.UserDefinedTypeIdentity()
+		if xv != pair[0] || yv != pair[1] || identityErr != nil || gotIdentity != identity {
+			t.Fatalf("element %v = (%d,%d), identity=%q err=%v; want (%d,%d), identity=%q", indices, xv, yv, gotIdentity, identityErr, pair[0], pair[1], identity)
+		}
+	}
+}
+
+func TestDecodeDynamicVBAUDTArrayRejectsTruncatedPayload(t *testing.T) {
+	layout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
+		{Name: "X", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultPoint := runtime.UserDefinedValue("Point", map[string]runtime.Variant{"X": runtime.Long(0)})
+	encoded, err := encodeVBAFileDynamicUDTArray(layout, mustDynamicPointArray(t, defaultPoint))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decodeVBAFileDynamicUDTArray(layout, defaultPoint, encoded[:len(encoded)-1]); err == nil {
+		t.Fatal("expected truncated dynamic UDT array payload to be rejected")
+	}
+}
+
+func mustDynamicPointArray(t *testing.T, element runtime.Variant) runtime.Variant {
+	t.Helper()
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, element)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return array
+}
