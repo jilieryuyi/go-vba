@@ -1,3 +1,12 @@
+## 2026-12-03 — Host class method ByRef 参数元数据统一
+
+- 将宿主调用路径中的 ByRef 参数 cell 构造抽取为 `hostMemberArgument`，统一用于 class method 的 `InvokeMember` 与 Property Let/Set；ByRef 临时 cell 携带固定长度 String、对象类型及 UDT identity 元数据。
+- 修复此前 class method `InvokeMember` 对 ByRef 值参数仅创建普通 cell、丢失声明类型信息的问题。
+- 新增 `TestHostClassMethodByRefPreservesFixedStringMetadata`，通过宿主方法调用验证 `String * 2` ByRef 参数将 `ABCDE` 规范化为 `AB`；前一项 indexed property 测试覆盖 `SetMemberWithArguments`。
+- 实现提交：`d33b99f3`；测试提交：`401a8309`。尚未取得该提交对应的有效 CI Runner 结果；不得将测试标记为通过。
+
+---
+
 ## 2026-12-03 — Host indexed Property Let/Set 的 ByRef 索引参数元数据
 
 - 修复 `invokePropertySetter` 的宿主成员调用路径：ByRef 索引参数此前仅创建无声明元数据的临时 cell，现与最后一个赋值参数统一经过 `propertySetterArgument`，保留固定长度 String、对象类型及 UDT 声明身份。
