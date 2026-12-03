@@ -189,10 +189,14 @@ func dirAttributesMatch(entry VBAFileEntry, requested int32) bool {
 	if isDirectory {
 		attributes |= vbDirectoryAttr
 	}
-	// VBA documents vbVolume as an exclusive selector: if any other
-	// attribute is requested, volume labels are ignored.
+	// VBA documents vbVolume as an exclusive selector: requesting it
+	// returns volume labels instead of ordinary files. If combined with any
+	// other attribute, vbVolume is ignored.
+	if requested == vbVolumeAttr {
+		return attributes&vbVolumeAttr != 0
+	}
 	if attributes&vbVolumeAttr != 0 {
-		return requested == vbVolumeAttr
+		return false
 	}
 	// Ordinary files (including archive-marked files) are always eligible.
 	// Special attributes add entries to that normal-file set.
