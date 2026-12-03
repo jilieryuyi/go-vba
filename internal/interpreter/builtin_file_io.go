@@ -345,10 +345,10 @@ func (c *EvaluationContext) WriteFileNumber(number int, data []byte) (int, error
 	}
 	n, err := file.stream.Write(data)
 	if err != nil {
-		return n, fmt.Errorf("Write %d: %w", number, err)
+		return n, fmt.Errorf("Write %d: wrote %d of %d bytes: %w", number, n, len(data), err)
 	}
 	if n != len(data) {
-		return n, io.ErrShortWrite
+		return n, fmt.Errorf("Write %d: wrote %d of %d bytes: %w", number, n, len(data), io.ErrShortWrite)
 	}
 	return n, nil
 }
