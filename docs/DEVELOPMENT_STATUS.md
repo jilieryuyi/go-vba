@@ -4030,3 +4030,14 @@
 - Go 测试尚未得到 Runner 执行结果；本项为静态实现和测试补充，不能标记通过。
 
 - 继续新增 `TestGetRejectsUDTArrayDestinationFromDifferentDeclarationIdentity`，验证 Get 在读取数据前拒绝同名但 declaration identity 不匹配的目标数组；提交 `181824fdd0bcfa35ab840e4f8e12306455c603f0`。
+
+
+### 2026-12-03 — 动态 UDT 数组 Random Get/Put
+
+- 为 Random 模式动态 UDT 数组增加显式记录编解码：复用当前动态数组描述符（rank、每维元素数量和 lower bound），后续按已注册 UDT layout 写入固定长度元素。
+- Get 根据记录描述符重建数组维度和边界，并将每个元素解码到携带声明身份的 UDT 默认值，保留 UDT declaration identity。
+- 动态 UDT 数组 Put/Get 均校验元素身份；Get 允许目标动态数组尚未分配，由记录描述符重建数组。
+- 新增 `TestRandomGetPutDynamicUDTArrayFromSource`，覆盖负下界、元素字段往返、身份保留和 Random 记录填充。
+- 该格式是当前解释器显式定义的 Random 动态数组表示；尚未证明与 Microsoft Office VBA 的原生 UDT 动态数组记录布局逐字节一致，不应宣称 ABI 兼容。
+- 提交：`959e1b4d`、`56ebd0ac`、`67d6da96`、`571751c5`、`f5360b40`、`64ab368e`。
+- Go CI 仍需真实 Runner 执行后才能确认测试结果。
