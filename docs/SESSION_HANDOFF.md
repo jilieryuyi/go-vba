@@ -2358,3 +2358,5 @@
 2. 为 FileCopy 目标父路径、目标文件冲突建立区分测试；Provider 返回的错误必须保持语义。
 3. 核验 MkDir 已存在与 RmDir 非空目录的错误号，结合 HostError 契约，不做全局 sentinel 猜测。
 4. 继续检查 Lock/Unlock 失败后的本地锁状态与 Provider 状态一致性。
+
+- CI 跟踪补充：提交 48f78e6 对应 Actions Run 47028445812 为 failure，但 Job Test (Go 1.23) 的 steps=null、logs_url=null，未进入可见的 checkout/setup-go/test 步骤；这不能作为源码测试失败的证据，也不能作为测试通过的证据。Workflow 配置使用 ubuntu-latest，后续需查明 Runner/平台级失败原因。
