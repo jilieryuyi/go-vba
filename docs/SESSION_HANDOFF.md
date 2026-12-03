@@ -1,3 +1,13 @@
+## 2026-12-03 — WithEvents Unicode 标识符后缀提取
+
+- 修复 `internal/interpreter/events.go`：`bindWithEvents` 原先用规范化字段名匹配前缀，却用 `len(fieldName)` 对原始过程名切片。Unicode 大小写折叠可能改变 UTF-8 字节长度，导致事件后缀错误。
+- 现在使用规范化后的 `procedureName[len(prefix):]` 提取事件名。
+- 新增 `TestWithEventsHandlerSuffixUsesCaseFoldedIdentifier`，以 `Key` / `key_Changed` 验证实际绑定和事件回调。
+- 实现提交 `1833ec89`，测试提交 `0612f1c9`。待 CI 验收。
+- 注意：最近 Actions run 显示 job runner_id=0，job 无 steps；下载日志返回 BlobNotFound。当前 CI 失败是执行环境未提供 Runner 的迹象，不能据此断言 Go 测试失败，也不能宣称测试通过。下一步继续查 Actions 环境状态，并推进其他独立运行时边界。
+
+---
+
 ## 2026-12-03 — 嵌套 WithEvents 错误与外层 Resume Next
 
 - 在 `internal/interpreter/with_events_test.go` 新增 `TestOuterHandlerResumeNextHandlesNestedEventCallbackError`。
