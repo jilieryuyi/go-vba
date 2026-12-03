@@ -1,3 +1,10 @@
+### P6 — 索引属性错误分派回归（2026-12-04，待有效 CI 验收）
+- 新增 `TestIndexedPropertySetDoesNotFallBackToLet`，覆盖仅声明 Property Get / Property Let 的类模块执行 `Set item.Item(1) = Nothing`。
+- 断言错误映射为 VBA 451，并通过 setter 调用计数确认 Set 不会误调用 Property Let。
+- 本次仅增加解释器端到端测试，不改变生产代码。
+- 提交：08a90dc7dadfde14b2bcf18d974c42ed7a399b46。
+- Actions Run 47147708020 仍为 failure，但 Job `runner_id=0`、`steps=[]`；没有实际 Go 测试结果，保持待验收。
+
 ### P6 — 索引属性 Property Set 对象身份端到端测试（2026-12-04，待 CI 验收）
 - 新增 `TestClassIndexedPropertySetAndGetPreservesObjectIdentityEndToEnd`。
 - 构造含 Property Get / Property Set 的类模块，从 VBA 语句 `Set box.Item(1) = child` 触发索引属性 Set，再通过 `box.Item(1)` 读取，断言返回的对象接口与原始对象指针完全一致。
