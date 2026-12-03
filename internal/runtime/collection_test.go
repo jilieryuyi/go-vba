@@ -304,6 +304,10 @@ func TestCollectionPublicOperationsOnNilReceiverAreSafe(t *testing.T) {
 			}
 		})
 	}
+
+	if err := c.SetMemberWithArguments("Item", []Variant{index}, Long(2)); !errors.Is(err, ErrCollectionIndex) {
+		t.Fatalf("nil Collection SetMemberWithArguments scalar error = %v, want ErrCollectionIndex", err)
+	}
 	if got := c.Count(); got != 0 {
 		t.Fatalf("nil Collection Count = %d, want 0", got)
 	}
