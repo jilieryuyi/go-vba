@@ -4728,3 +4728,5 @@
 
 
 - CI：Run 47210674400（Go 1.23）原 Job 144626906434 显示 completed/failure，但 steps 为空、logs_url 为空；直接读取 steps 仍返回空数组，下载日志返回 BlobNotFound。已触发失败 Job 重跑，尚无重跑结果。该信息不足以判断 Go 代码测试是否失败或通过。
+
+- 最新 CI：Run 47210928142（Go 1.23）Job 144627797403 为 completed/failure，但 steps 与 logs_url 均为空；已触发失败 Job 重跑。仍无可观测 Runner 输出，不能据此判定代码测试失败或通过。
