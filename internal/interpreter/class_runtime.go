@@ -1348,38 +1348,42 @@ func (o *classInstance) hostMemberArgument(parameter *ast.Parameter, value runti
 	}
 }
 
-func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []runtime.Variant) (runtime.Variant, error) {
+func (o *classInstance) bindHostMemberArguments(procedure *ast.ProcedureDeclaration, values []runtime.Variant) ([]procedureArgument, []int, error) {
 	if procedure == nil {
-		return runtime.Variant{}, fmt.Errorf("%w: invalid class member procedure", ErrUnsupportedArgument)
+		return nil, nil, fmt.Errorf("%w: invalid class member procedure", ErrUnsupportedArgument)
 	}
 	parameters := procedure.Parameters
 	arguments := make([]procedureArgument, len(parameters))
+	inputPositions := make([]int, len(parameters))
+	for i := range inputPositions {
+		inputPositions[i] = -1
+	}
 	paramArrayIndex := -1
 	required := 0
 	for i, parameter := range parameters {
 		if parameter == nil {
-			return runtime.Variant{}, fmt.Errorf("%w: nil class member parameter", ErrUnsupportedArgument)
+			return nil, nil, fmt.Errorf("%w: nil class member parameter", ErrUnsupportedArgument)
 		}
 		if parameter.ParamArray {
 			if paramArrayIndex >= 0 || i != len(parameters)-1 || parameter.Optional || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
-				return runtime.Variant{}, fmt.Errorf("%w: ParamArray must be the final ByVal Variant parameter", ErrUnsupportedArgument)
+				return nil, nil, fmt.Errorf("%w: ParamArray must be the final ByVal Variant parameter", ErrUnsupportedArgument)
 			}
 			paramArrayIndex = i
 			continue
 		}
 		if parameter.Optional {
 			if parameter.Default == nil && !isVariantParameter(parameter) {
-				return runtime.Variant{}, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
+				return nil, nil, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
 			}
 			continue
 		}
 		required++
 	}
 	if len(values) < required {
-		return runtime.Variant{}, fmt.Errorf("%w: %w: class member %s requires at least %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, procedure.Name, required, len(values))
+		return nil, nil, fmt.Errorf("%w: %w: class member %s requires at least %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, procedure.Name, required, len(values))
 	}
 	if paramArrayIndex < 0 && len(values) > len(parameters) {
-		return runtime.Variant{}, fmt.Errorf("%w: %w: class member %s accepts at most %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(parameters), len(values))
+		return nil, nil, fmt.Errorf("%w: %w: class member %s accepts at most %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(parameters), len(values))
 	}
 	fixedCount := len(parameters)
 	if paramArrayIndex >= 0 {
@@ -1394,18 +1398,19 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 		if i < providedFixed {
 			argument, err := o.hostMemberArgument(parameter, values[i])
 			if err != nil {
-				return runtime.Variant{}, err
+				return nil, nil, err
 			}
 			arguments[i] = argument
+			inputPositions[i] = i
 			continue
 		}
 		if !parameter.Optional {
-			return runtime.Variant{}, fmt.Errorf("%w: %w: missing class member argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
+			return nil, nil, fmt.Errorf("%w: %w: missing class member argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
 		if parameter.Default != nil {
 			value, err := o.context.Evaluate(parameter.Default)
 			if err != nil {
-				return runtime.Variant{}, fmt.Errorf("optional class member argument %s: %w", parameter.Name, err)
+				return nil, nil, fmt.Errorf("optional class member argument %s: %w", parameter.Name, err)
 			}
 			arguments[i] = procedureArgument{value: value}
 		} else {
@@ -1420,9 +1425,57 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 		}
 		arguments[paramArrayIndex] = procedureArgument{value: runtime.Array(items)}
 	}
+	return arguments, inputPositions, nil
+}
+
+func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []runtime.Variant) (runtime.Variant, error) {
+	arguments, _, err := o.bindHostMemberArguments(procedure, values)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
 	return o.invokeBound(procedure, arguments)
 }
 
+// InvokeMemberWithWriteBack invokes a class member using host-supplied positional
+// values and returns updated copies of arguments whose declared parameters are
+// ByRef. The caller can explicitly apply those values to its own storage.
+// InvokeMember remains the simpler value-only API.
+func (o *classInstance) InvokeMemberWithWriteBack(name string, values []runtime.Variant) (runtime.Variant, []runtime.Variant, error) {
+	if err := o.ensureAlive(); err != nil {
+		return runtime.Variant{}, cloneVariants(values), err
+	}
+	procedure := o.findProcedure(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
+	if procedure == nil {
+		return runtime.Variant{}, cloneVariants(values), fmt.Errorf("%w: class member %s not found", ErrUnknownProcedure, name)
+	}
+	if err := o.checkProcedureAccess(procedure); err != nil {
+		return runtime.Variant{}, cloneVariants(values), err
+	}
+	arguments, inputPositions, err := o.bindHostMemberArguments(procedure, values)
+	if err != nil {
+		return runtime.Variant{}, cloneVariants(values), err
+	}
+	result, err := o.invokeBound(procedure, arguments)
+	updated := cloneVariants(values)
+	if err != nil {
+		return result, updated, err
+	}
+	for parameterIndex, inputIndex := range inputPositions {
+		if inputIndex < 0 || parameterIndex >= len(arguments) || arguments[parameterIndex].cell == nil {
+			continue
+		}
+		updated[inputIndex] = arguments[parameterIndex].cell.value.Clone()
+	}
+	return result, updated, nil
+}
+
+func cloneVariants(values []runtime.Variant) []runtime.Variant {
+	cloned := make([]runtime.Variant, len(values))
+	for i := range values {
+		cloned[i] = values[i].Clone()
+	}
+	return cloned
+}
 func arrayArgumentIndices(arguments []runtime.Variant) ([]int64, error) {
 	if len(arguments) == 0 {
 		return nil, fmt.Errorf("%w: array field access requires at least one subscript", ErrUnsupportedArgument)
