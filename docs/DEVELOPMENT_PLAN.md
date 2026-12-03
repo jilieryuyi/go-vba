@@ -1346,3 +1346,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 等待有效 Go 1.23 Runner 对 gofmt、go test ./...、go vet ./... 验收。Run 46887773061 的 Attempt 2 仍未分配 Runner（runner_id=0、steps 为空）。
 - 提交：实现 0e1959bfbe5a59cd685607ad261c25bd2e16ef9e；测试 00493e8ddfcafd06cf158babd8c525c6ffde1708。
 - 规范：MS-VBAL Raise 规定省略参数继承 Err 对象中未清除的属性。
+
+
+## 2026-12-03 — 显式布局 UDT 文件 codec（实现层，待 Office 差分验收）
+
+- 新增 internal/interpreter/vba_udt_file_codec.go：使用 Host/VBA 布局解析器提供的字段偏移、字段 Kind 和记录总长编码/解码 UDT；不使用 Go struct 内存布局，也不自行猜测 Office 对齐规则。
+- 当前 codec 支持固定宽度标量字段，保留 UDT 类型名与 destination identity；支持显式 padding；校验字段重名、字段区间越界、字段重叠、值/布局类型不一致及截断记录。
+- 新增 vba_binary_codec_test.go 测试：显式偏移与 padding 往返、UDT identity 保留、重叠/越界/重复字段拒绝、类型不匹配及截断记录拒绝。
+- 代码提交：e5eec44（codec）、7af18c7（测试）。尚未接入 VBA Put/Get 语句执行链；尚未使用 Microsoft Office 实测确认具体 UDT 字段偏移/对齐，也不覆盖固定长度 String、数组字段、嵌套 UDT、指针/对象字段。
+- 该工作属于 codec 基础能力，不登记为完整 UDT 文件 I/O 兼容项；总体验收进度保持 342/524（约 65.3%）。
+- [ ] P6-09-UDT-FILE-CODEC 将显式布局 UDT codec 接入 Binary/Random Get/Put；实现 VBA 声明字段布局解析与 Office 差分验证（当前仅固定宽度标量字段 codec 基础层）
