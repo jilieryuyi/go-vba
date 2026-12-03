@@ -380,7 +380,7 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			}
 			info, err := fs.Stat(pathname)
 			if err != nil {
-				if errors.Is(err, fs.ErrNotExist) {
+				if errors.Is(err, iofs.ErrNotExist) {
 					err = errors.Join(ErrPathNotFound, err)
 				}
 				return runtime.Variant{}, fmt.Errorf("ChDir %q: %w", pathname, err)
