@@ -212,3 +212,26 @@ func TestVariantEnumTypeMetadataSurvivesCloneAndIsNotPartOfNumericOperations(t *
 		t.Fatal("ordinary Long unexpectedly has Enum declaration metadata")
 	}
 }
+
+
+func TestEnumArrayDefaultPreservesDeclarationMetadataOnElements(t *testing.T) {
+	initial, err := Long(0).WithEnumType("Mode", "project.module.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{1}, Long(2)); err != nil {
+		t.Fatal(err)
+	}
+	value, err := array.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, identity, ok := value.EnumType()
+	if !ok || name != "Mode" || identity != "project.module.mode" {
+		t.Fatalf("Enum array element metadata = %q, %q, %v", name, identity, ok)
+	}
+}
