@@ -3668,3 +3668,14 @@
 - 测试 Provider 的 `RemoveFiles` 改用统一目录判定；新增 `Kill("*.txt")` 测试，确认匹配的普通文件被删除，而仅带 `vbDirectory` 的目录条目保留。
 - 契约提交：`67fec55`；回归测试提交：`3652eb1`。
 - 验收状态：尚未取得真实 Go Runner 的测试步骤和日志；相关 CI run 的 `runner_id=0`、`steps=[]` 表明 Runner 未分配，不据此判断代码测试失败或通过。
+
+
+## 2026-12-03 本轮增量：Open Shared / Lock 与 Access 语义
+
+- AST / parser 已支持 `Shared`、`Lock Read`、`Lock Write`、`Lock Read Write`，省略 lock 时归一为 Shared。
+- Interpreter 新增可选 `FileSystemIOLocking` Provider 能力；锁策略交给宿主实现。旧 `FileSystemIO` 仍可处理默认 Shared 和显式 Shared；限制性锁请求遇到不支持扩展的 Provider 会明确失败。
+- 修正 Access 与 mode 的合法组合：Input=Read；Output=Write；Append=Write 或 Read Write；Binary / Random 仍支持三种 Access。
+- 新增解析和运行时测试：锁模式解析与传递、非法锁子句、旧 Provider 能力边界、Access 组合矩阵。
+- 主要提交：`ead34e9`、`20c87ec`、`74db0cd`、`b66bf3a`、`b016098`、`76e8396`、`307393d`、`1592379`、`a3f2aa7`、`29890a5`。
+- 规范依据：Microsoft Learn Open statement 与 [MS-VBAL] 5.4.5.1；外部锁语义由宿主实现定义。
+- 验收：代码与测试已提交，但 GitHub Actions 当前仍显示 Runner 未分配，尚无实际 Go 测试 steps/logs；本批不计入已验收进度。
