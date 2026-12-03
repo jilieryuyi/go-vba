@@ -834,3 +834,42 @@ func TestRegisterModuleRejectsEnumMemberCollisionWithVariable(t *testing.T) {
 		t.Fatal("module with enum member/variable collision was registered")
 	}
 }
+
+
+func TestRegisterModuleRejectsEnumMemberExternalProcedureCollisions(t *testing.T) {
+	tests := []struct {
+		name       string
+		external   *ast.ExternalDeclaration
+		wantReason string
+	}{
+		{
+			name: "declared name",
+			external: &ast.ExternalDeclaration{Name: "Ready", Alias: "NativeReady"},
+			wantReason: "external procedure",
+		},
+		{
+			name: "alias",
+			external: &ast.ExternalDeclaration{Name: "NativeReady", Alias: "Ready"},
+			wantReason: "alias",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{
+				Name: "EnumExternalCollision",
+				Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{
+					&ast.EnumDeclaration{Name: "State", Members: []*ast.EnumMember{{Name: "Ready"}}},
+					test.external,
+				},
+			}
+			if err := ctx.RegisterModule(module); err == nil || !strings.Contains(strings.ToLower(err.Error()), test.wantReason) {
+				t.Fatalf("RegisterModule error = %v, want %q collision", err, test.wantReason)
+			}
+			if _, exists := ctx.modules["enumexternalcollision"]; exists {
+				t.Fatal("module with an Enum/external procedure collision was registered")
+			}
+		})
+	}
+}
