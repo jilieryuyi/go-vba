@@ -2216,3 +2216,5 @@
 - 本阶段尚未完成 CI 验收；未执行本地 `gofmt` / `go test ./...`。下轮优先核对 parser / runtime 测试与 CI，再补充 provider 不支持能力和 Close 锁清理边界。
 
 - Follow-up tests added after the initial Lock/Unlock batch: omitted-start range (`Lock #n, To end`) defaults to 1, and closing a file releases all provider-side ranges. Latest test commit: `22a95bf`.
+
+- 规范复核追加修正：Binary 模式 Len 不仅不求值，也不再错误调用 Random 记录长度 setter；Input/Output/Append 的 Lock/Unlock 区间参数按规范视为不存在，且不求值其表达式。新增未声明变量用例覆盖顺序模式锁语义。相关提交：`2598d7e`、`19e04f7`、`2ec72c5`。
