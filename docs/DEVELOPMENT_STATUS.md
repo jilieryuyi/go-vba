@@ -3729,3 +3729,13 @@
 - 追加覆盖：省略起点默认 1；关闭文件后 Provider 侧所有范围锁均释放。测试提交：`22a95bf`。
 
 - 复核修正两个易遗漏的运行时细节：Binary 的 Len 完全忽略（不调用 Random Len setter）；Input/Output/Append 的 Lock/Unlock range 完全忽略且不求值。测试通过未声明变量表达式覆盖该行为。提交：`2598d7e`、`19e04f7`、`2ec72c5`。
+
+
+### 2026-12-03 — Name 文件重命名语句（待验收）
+
+- 新增 VBA `Name oldPath As newPath` AST / Parser / Interpreter。
+- 使用可选 `FileSystemRenamer` Provider 扩展；Provider 负责实际路径操作、同卷限制、目标覆盖策略与沙箱控制。原 FileSystem 接口保持兼容。
+- 拒绝空路径及仍处于打开状态的源文件；打开文件错误包装 `ErrFileAlreadyOpen`，由现有错误映射对应 VBA 55。
+- 测试覆盖合法 rename、源文件打开时拒绝、目标已存在时保留 Provider 错误。
+- 提交：`d20bd32`、`c2b5d17`、`5b4ba0d`、`6b5b766`、`330ce7a`、`0da81c8`。
+- 验收：本轮未实际执行 `gofmt`、`go test ./...`、`go vet ./...`；不可视为测试通过。
