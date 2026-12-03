@@ -72,7 +72,10 @@ func (c *EvaluationContext) registerDirFunction() error {
 				return runtime.Variant{}, fmt.Errorf("Dir attributes: %w", err)
 			}
 			n, err := value.Int64()
-			if err != nil || n < 0 || n > 63 {
+			// The VBA Dir attribute set is vbReadOnly/vbHidden/vbSystem/
+			// vbVolume/vbDirectory (0..31). vbArchive belongs to GetAttr/
+			// SetAttr and is not a Dir filter flag.
+			if err != nil || n < 0 || n > 31 {
 				return runtime.Variant{}, fmt.Errorf("Dir: invalid attributes")
 			}
 			attributes = int32(n)
@@ -186,7 +189,14 @@ func dirAttributesMatch(entry VBAFileEntry, requested int32) bool {
 	if isDirectory {
 		attributes |= vbDirectoryAttr
 	}
-	if attributes&vbVolumeAttr != 0 && requested&vbVolumeAttr == 0 {
+	// VBA documents vbVolume as an exclusive selector: if any other
+	// attribute is requested, volume labels are ignored.
+	if attributes&vbVolumeAttr != 0 {
+		return requested == vbVolumeAttr
+	}
+	// Ordinary files (including archive-marked files) are always eligible.
+	// Special attributes add entries to that normal-file set.
+	if attributes&vbReadOnlyAttr != 0 && requested&vbReadOnlyAttr == 0 {
 		return false
 	}
 	if attributes&vbHiddenAttr != 0 && requested&vbHiddenAttr == 0 {
