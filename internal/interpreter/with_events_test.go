@@ -531,3 +531,101 @@ func TestWithEventsHandlerResumeNextHandlesItsOwnError(t *testing.T) {
 			ctx.Variables == ctx.rootVariables, ctx.executeDepth, ctx.callDepth)
 	}
 }
+
+func TestOuterHandlerResumeNextHandlesNestedEventCallbackError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	makeSource := func(name string) *ast.Module {
+		return &ast.Module{
+			Name: name,
+			Kind: ast.ClassModule,
+			Declarations: []ast.Declaration{
+				&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+				&ast.ProcedureDeclaration{
+					Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "FireChanged",
+					Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+					Body: parseStatementsForContext("RaiseEvent Changed(value)"),
+				},
+			},
+		}
+	}
+	outerSinkClass := &ast.Module{
+		Name: "NestedResumeNextSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "outer", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "inner", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "outer_Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("On Error Resume Next\ninner.FireChanged(value + 1)\nlastValue = value + 100"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "inner_Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Err.Raise 778, \"Nested.Event\", \"inner callback failed\""),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
+				Parameters: []*ast.Parameter{
+					{Name: "outerSource", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal},
+					{Name: "innerSource", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("Set outer = outerSource\nSet inner = innerSource"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue",
+				ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(makeSource("NestedResumeNextOuterSource")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(makeSource("NestedResumeNextInnerSource")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(outerSinkClass); err != nil {
+		t.Fatal(err)
+	}
+	outer, err := ctx.Evaluate(parseExpressionForContext("New NestedResumeNextOuterSource"))
+	if err != nil { t.Fatal(err) }
+	inner, err := ctx.Evaluate(parseExpressionForContext("New NestedResumeNextInnerSource"))
+	if err != nil { t.Fatal(err) }
+	sink, err := ctx.Evaluate(parseExpressionForContext("New NestedResumeNextSink"))
+	if err != nil { t.Fatal(err) }
+	for name, value := range map[string]runtime.Variant{"outerSource": outer, "innerSource": inner, "sink": sink} {
+		if err := ctx.DeclareVariable(name, value); err != nil { t.Fatal(err) }
+	}
+	if err := ctx.Execute(parseStatementsForContext("sink.Attach(outerSource, innerSource)")); err != nil {
+		t.Fatalf("attach nested event sources: %v", err)
+	}
+	callerProcedures := ctx.procedures
+	callerOptions := ctx.Options
+	callerModule := ctx.currentModule
+	callerObjectKind := ctx.currentObject.Kind()
+	if err := ctx.Execute(parseStatementsForContext("outerSource.FireChanged(7)")); err != nil {
+		t.Fatalf("outer handler Resume Next should consume nested callback error: %v", err)
+	}
+	last, err := ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := last.Int64(); got != 107 {
+		t.Fatalf("outer handler did not continue after nested callback error: LastValue=%d, want 107", got)
+	}
+	errNumber, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := errNumber.Int64(); got != 778 {
+		t.Fatalf("Err.Number after nested callback error = %d, want 778", got)
+	}
+	if ctx.resumeNext {
+		t.Fatal("outer handler Resume Next leaked into the root caller")
+	}
+	if ctx.procedures == nil || len(ctx.procedures) != len(callerProcedures) || ctx.Options != callerOptions || ctx.currentModule != callerModule || ctx.currentObject.Kind() != callerObjectKind {
+		t.Fatal("root caller class/module/procedure/options frame was not restored after nested callback error")
+	}
+	if ctx.Variables != ctx.rootVariables || ctx.executeDepth != 0 || ctx.callDepth != 0 {
+		t.Fatalf("root caller frame leaked after nested callback error: variablesRestored=%t executeDepth=%d callDepth=%d",
+			ctx.Variables == ctx.rootVariables, ctx.executeDepth, ctx.callDepth)
+	}
+}
