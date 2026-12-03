@@ -16,3 +16,10 @@
 - 既有 Get/Put 源码级测试已覆盖 Binary/Random 标量、定长数组、多维数组、Variant、动态数组描述符及显式 UDT 布局；本轮不重复计入这些既有能力。
 - GitHub Actions 本轮仍在 Job 创建后立即失败：runner_id=0、runner_name 为空、steps=[]。没有 Runner 实际执行，不能据此判断测试通过或失败；本轮 Go 测试尚未获得有效 CI 验收。
 - 本轮未增加功能完成项；总体登记进度仍为 342/523（约 65.4%）。
+
+
+## Binary/Random Put 短写诊断
+
+- `PutFileBytes` 与 `PutFileRecord` 在底层 Writer 返回 `n < len(data), nil` 时，继续通过 `io.ErrShortWrite` 保持 VBA 61 映射，同时补充实际写入字节数、目标字节数和 Random 记录号上下文。
+- 新增 Binary Put 与 Random Put 的短写 Provider 回归测试，验证 `errors.Is(err, io.ErrShortWrite)`、诊断文本和 `MapExecutionError` 的 VBA 61 映射。
+- 本轮属于文件 I/O 错误可诊断性与回归覆盖增强，不计入新的语言功能完成项；登记进度维持 342/523（约 65.4%）。
