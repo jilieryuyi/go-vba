@@ -7,7 +7,7 @@
 | 项目 | 当前状态 |
 |---|---|
 | 项目阶段 | P6 — 标准库与 Host Adapter（进行中）；P4/P5 核心执行链已有首版实现 |
-| 总体完成度 | 按当前开发计划显式复选框统计：342/523 项完成，约 65.4%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
+| 总体完成度 | 按当前开发计划显式复选框统计：342/524 项完成，约 65.3%。该数值仅表示已登记任务交付率，不代表 VBA/Office 兼容率。P1–P6 均有已实现子集但仍有缺口；P7 兼容性验证与发布尚未开始 |
 | Go module / 根包 | 已建立；Go 1.23 CI 曾通过 |
 | Lexer | 基础实现，词法覆盖仍不完整；新增独立 Hash token 区分文件号标记与日期字面量，保留行内闭合 # 日期识别及编译指令优先级；尚未完成全部 VBA 类型后缀/日期歧义规则 |
 | Parser / AST | 已支持多类声明、过程、控制流、With、Select Case、RaiseEvent、Attribute、As New 变量声明及 Open/Close/Print #/Line Input # 文件语句初始子集；完整 VBA 语法兼容性仍未完成 |
@@ -3851,3 +3851,12 @@
 - 代码提交：83ed4b73de587dc2784bf7eee3e2379ff1a172ea；测试提交：3db411842b44f4968f39a457d170d9ac892415c2；开发日志提交：b351e6fee09df86df4ff1f6abc4d1f2f2d2795d9。
 - CI Run 47076913286 以 failure 结束，但 Job 的 steps=null、logs_url=null，未提供 Runner 执行证据；不能据此认定源码测试失败或通过。此前对 Run 47074840480 的重跑也未解决 Runner 分配问题。
 - 本批不计入已验收完成项；总体登记进度从 342/523 调整为 342/524（约 65.3%），新增任务 P6-08-IO-ERR-DIAG 保持未完成，等待真实 Go 1.23 Runner 执行 gofmt、go test ./...、go vet ./...。
+
+
+## 2026-12-03 — Get/Put 短写入 Err.Number 端到端测试（待验收）
+
+- 新增 TestGetPutShortWriteErrorsReachVBAErrNumber，通过 VBA 源码执行 Open 与 Put，分别覆盖 Binary 和 Random 模式的 Provider 短写入。
+- 测试在打开文件后替换为短写 Provider stream，再经 On Error Resume Next 执行 Put，验证 VBA Err.Number 映射为 61（Disk full）。
+- Random 用例使用 Len=4，与 Long 序列化长度一致，避免在进入 Writer 前被记录长度校验拦截。
+- 测试提交：b6c3c84afc6840b0ac3063eef9e795bb36880e5c；测试表清理提交：2cd9f475f95b6c135e10f71bfdc9f20e0cdcdbce、b98fd67ca4e1386636310a96983ac243c955a517。
+- 当前未取得有效 CI Runner 执行证据；本测试与既有 Get/Put 错误矩阵均待 Go 1.23 实际执行，不计入已完成数。总体登记进度保持 342/524（约 65.3%）。
