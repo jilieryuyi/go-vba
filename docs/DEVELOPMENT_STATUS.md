@@ -4,6 +4,15 @@
 
 ## 1. 总体状态
 
+### P4 — 固定长度 String 的 ByRef 数组参数与返回值（2026-12-03，待验证）
+
+- ByRef 数组参数支持 `Parameter.IsArray` 识别，并校验固定长度 String 数组元素宽度与形参声明一致。
+- Function / Property Get 的固定长度 String 返回变量注册长度元数据，函数体内赋值遵循截断/空格补齐。
+- 新增 `TestByRefFixedLengthStringArrayRequiresMatchingElementWidth`、`TestFixedLengthStringFunctionAndPropertyGetResults`。
+- 尚需：数组整体复制/赋值逐元素规范化、Property Let/Set 宿主调用链差分、BSTR 孤立代理项表示。
+- 提交：`fde4741d`、`87adfa51`、`2e19bc76`、`443835e2`。未取得有效 Runner 结果，待验证。
+
+
 ### P4 — 固定长度 String 的 UDT 字段与数组元素（2026-12-03，待验证）
 
 - UDT 固定长度 String 标量字段写入按 UTF-16 code unit 截断或空格补齐。
