@@ -1,3 +1,13 @@
+### P6 — Dictionary.CompareMode 宿主相关模式边界（2026-12-03，待 CI 验收）
+
+- 依据 Microsoft Learn，CompareMode 的合法取值含 vbUseCompareOption=-1、vbBinaryCompare=0、vbTextCompare=1、vbDatabaseCompare=2；大于 2 的值可表示 LCID，DatabaseCompare 仅适用于 Access。
+- GoVBA 当前没有 Option Compare 上下文注入、Access 数据库排序规则或 LCID locale provider，因此不能把 -1、2 或 LCID 值错误地按 Binary/Text 实现。
+- 新增 `DictionaryCompareBinary`、`DictionaryCompareText`、`DictionaryCompareDatabase` 常量及 `ErrDictionaryCompareModeUnsupported`。
+- `SetCompareMode` 统一拒绝尚未支持的宿主相关模式；`LetMember("CompareMode")` 删除重复范围判断，统一经过 SetCompareMode。拒绝时不改变对象状态。
+- 新增测试覆盖 -1、2、1033 在直接 API 与属性赋值入口的一致错误，以及支持模式与非空字典禁止切换规则。
+- 官方依据：https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/comparemode-property
+- 提交：实现 `0c3f0b3c`；测试 `03898b99`。未取得有效 Runner，不标记通过。
+
 ### P6 — Scripting.Dictionary.Key 键重命名（2026-12-03，待 CI 验收）
 
 - 新增 `Dictionary.SetKey(oldKey, newKey)`：在当前 CompareMode 下查找旧键，拒绝缺失旧键和冲突新键；成功时只替换键、保留 item 和插入位置。
