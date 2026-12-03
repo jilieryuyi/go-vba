@@ -3594,3 +3594,5 @@
 - 主要提交：`5258194`、`0fa1511`、`aa842a1`、`2209da4`、`165c514`、`53c04a7`、`78417f9`、`98b30f4`、`b0fa2a1`、`908c8be`。
 - 验收：本轮未在本地执行 gofmt / `go test ./...` / `go vet ./...`；待 GitHub Actions 提供真实 Runner steps/logs 后验收。当前不计入已验收完成数。
 - 注意：错误号映射是基于 Go I/O 契约的解释器边界分类；宿主 Provider 若能提供更精确的非零 HostError.Number，仍以宿主明确编号为准。
+
+- 追加 Provider 级短写测试：注入仅写入部分字节并返回 `n < len(p), nil` 的 Stream，验证 `WriteFileNumber`（Print# 底层原语）和 `PutFileBytes` 均产生 `io.ErrShortWrite`，映射为 VBA 61；该测试尚待 CI 实际执行。
