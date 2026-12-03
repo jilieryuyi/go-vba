@@ -1,3 +1,10 @@
+### P6 — Collection 枚举期间修改的端到端回归（2026-12-03，待 CI 验收）
+
+- 新增解释器级测试 `TestBuiltInCollectionForEachUsesStableEnumerationSnapshot`。
+- 初始集合为 1、2；For Each 每轮向原集合追加 9。测试锁定当前实现的快照策略：当前循环只访问初始两项，累计值为 3；循环结束后集合 Count 为 4。
+- 该测试贯通 VBA 源语句执行、Collection.Add、For Each provider 和枚举器快照，不只是 runtime 单元测试。
+- 提交：`f005cf88`。未取得有效 Go 1.23 Runner 执行结果，不标记通过。
+
 ### P6 — Collection Unicode 键比较回归（2026-12-03，待 CI 验收）
 
 - 新增 `internal/runtime/collection_test.go` 测试 `TestCollectionKeysUseUnicodeCaseInsensitiveComparison`。
