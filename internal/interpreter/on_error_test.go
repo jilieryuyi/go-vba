@@ -663,3 +663,49 @@ func TestCallerResumeRetriesNestedProcedureCallStatement(t *testing.T) {
 		t.Fatalf("Err properties after successful retry = (%d, %q), want cleared", ctx.errState.number, ctx.errState.description)
 	}
 }
+
+
+func TestFileIOErrorsPopulateVBAErrStateUnderResumeNext(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	for name, value := range map[string]runtime.Variant{
+		"lineText":            runtime.String(""),
+		"capturedNumber":      runtime.Long(0),
+		"capturedDescription": runtime.String(""),
+		"duplicateNumber":    runtime.Long(0),
+		"badHandleNumber":    runtime.Long(0),
+	} {
+		if err := ctx.Variables.Declare(name, value, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	source := "Open \"input.txt\" For Input As #1\n" +
+		"Line Input #1, lineText\nLine Input #1, lineText\nLine Input #1, lineText\n" +
+		"On Error Resume Next\nLine Input #1, lineText\n" +
+		"capturedNumber = Err.Number\ncapturedDescription = Err.Description\n" +
+		"Open \"other.txt\" For Output As #1\nduplicateNumber = Err.Number\n" +
+		"badHandleNumber = Err.Number\n"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"capturedNumber":   62,
+		"duplicateNumber": 55,
+		"badHandleNumber": 52,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := value.Int64()
+		if got != want {
+			t.Errorf("%s = %d, want %d", name, got, want)
+		}
+	}
+	description, err := ctx.Variables.Get("capturedDescription")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := description.Text(); got != "Input past end of file" {
+		t.Fatalf("Err.Description = %q, want Input past end of file", got)
+	}
+}
