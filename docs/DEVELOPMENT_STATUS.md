@@ -3606,3 +3606,12 @@
 - 检查并修复 `internal/interpreter/context.go` 中随机数成员附近的异常字面量换行，恢复正常 Go import / struct 字段排版；此项是源文件完整性修复，不代表已通过编译。
 - 实现提交：`d22c1cb`；测试提交：`f44a72b`；源文件修复：`298cd7d`。
 - 验收：仍无有效 Go Runner steps；待本地或 CI 执行 gofmt、`go test ./...`、`go vet ./...`。
+
+
+### P11 — Line Input 前瞻回退与文件查询错误传播（2026-12-03，待验收）
+
+- 修正 `Line Input #` 处理单独 CR 行结束符时的前瞻读取：读取下一个字节后若不是 LF，必须成功回退到原位置；回退失败不再静默吞掉字节，而是向调用方返回带操作上下文的 Provider 错误。前瞻读取遇到非 EOF 错误也会传播。
+- `EOF`、`LOF`、`Loc`、`Seek` 的底层 `Seek` / `Size` 失败现在附带文件号和操作上下文，同时保留 `%w` 链，`io/fs` 与 HostError 分类仍可识别。
+- 新增 CR lookahead rewind 故障注入测试；新增 LOF/EOF 的 Provider `fs.ErrPermission` 错误映射 70 测试。
+- 实现提交：`40e63a1`；测试提交：`338cd8e`、`0e2af0c`。
+- 验收：尚未获得有效 Runner steps；未声称 gofmt / `go test ./...` / `go vet ./...` 通过，本批不计入已验收进度。
