@@ -1519,3 +1519,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 对 vbUseCompareOption、vbDatabaseCompare 和 LCID 比较模式提供明确的宿主能力边界，不静默降级为 Binary/Text。
 - [ ] 保证拒绝不支持模式时 Dictionary 状态不变。
 - **实现状态：** 新增比较模式常量与 `ErrDictionaryCompareModeUnsupported`；SetCompareMode 成为唯一验证入口，LetMember 不再使用另一套范围判断。测试 -1、2、1033 及支持模式。Microsoft 文档说明 -1/2/LCID 的宿主依赖。提交 `0c3f0b3c`、`03898b99`，待 CI 验收。
+
+
+### P6-DICTIONARY-UNICODE-TEXT-COMPARE — Unicode simple case folding（2026-12-03）
+- [ ] TextCompare 键比较覆盖 Unicode simple case-fold 等价类。
+- [ ] 验证 Kelvin sign、长 s、希腊 sigma 等特殊大小写字符。
+- [ ] 明确多字符扩展及 locale-specific 比较仍需宿主比较器。
+- **实现状态：** 使用 `unicode.SimpleFold` 构造规范化键，替代 `strings.ToLower`；新增特殊 Unicode 字符及 ß/ss 不扩展测试。提交 `e801098f`、`25a274b3`，待 CI 验收。
