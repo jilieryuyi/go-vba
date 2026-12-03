@@ -4605,3 +4605,13 @@
 - 新增测试覆盖 Declare 名称冲突、Alias 同名合法、重复 Enum 类型名、Enum 与 UDT 类型名冲突；非法注册均断言不会写入模块注册表。
 - 实现提交：`4d5e2d51`、`7248e708`；测试提交：`3d964154`、`5cc61490`、`623ba25e`。
 - 测试尚未取得真实 GitHub Actions Runner 结果，待验收。Enum 数值常量求值已由 `internal/semantic/enum_diagnostics.go` 的 `DiagnoseEnumValues` 在 Project Semantic 阶段处理；后续重点应转向运行时 Enum 值身份、赋值转换与跨模块可见性，避免重复实现语义层已有的常量求值器。
+
+
+### 2026-12-04 — 限定 Enum 成员的运行时常量求值（待验收）
+
+- `EvaluationContext.evaluateModuleMember` 现在先识别 `EnumName.MemberName`，再处理模块限定成员；限定 Enum 成员可作为普通表达式读取，结果以 `runtime.Long` 返回。
+- 求值复用 `semantic.EvaluateConstantExpression`，覆盖隐式序号递增、显式整数常量表达式、同模块 Const 依赖及循环引用检测，避免解释器和 Project Semantic 各自维护两套 Enum 规则。
+- Enum 查找遵守模块可见性：当前模块可见其自身 Enum；其他模块仅可见 Public/Global Enum；多个可见同名 Enum 报歧义。
+- 新增运行时测试：首成员默认 0、隐式递增、显式表达式覆盖后续序号、结果为 Long，以及跨模块访问 Private Enum 被拒绝。
+- 实现提交：`5c25d7b8`；测试提交：`7cdee24a`。
+- 本次仅实现限定 Enum 成员读取；尚未实现 Enum 类型变量的声明身份保留、ByRef Enum 身份匹配与跨项目引用 Enum 的完整绑定。测试待 GitHub Actions Runner 验收。
