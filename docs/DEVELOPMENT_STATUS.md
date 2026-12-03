@@ -4051,3 +4051,5 @@
 - 验证 Preserve 保留原有元素字段值与 UDT declaration identity；Erase 后数组未分配；重新分配后元素字段回到类型默认值且声明身份仍与变量声明一致。
 - 本轮仅增加生命周期回归测试，未改变 ReDim/Erase 的生产实现；测试尚未获得 Go Runner 执行结果。
 - 提交：`be0e4982`、`1768452c`、`75f6210d`。
+
+- 补充动态 UDT 数组 codec 测试：`TestDynamicVBAUDTArrayCodecPreservesMultidimensionalBoundsAndOrder` 覆盖二维负下界/非零下界、行优先元素顺序及 identity；`TestDecodeDynamicVBAUDTArrayRejectsTruncatedPayload` 覆盖截断数据拒绝。提交：`2aeecd16`。
