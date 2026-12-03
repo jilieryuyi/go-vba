@@ -303,38 +303,13 @@ func isPropertySetReferenceType(valueType *ast.TypeReference, context *Evaluatio
 			}
 		}
 	}
-	// Enum declarations are module-scoped in the source model. A local enum
-	// is always visible; enums from another registered module are visible
-	// here only when exported.
-	if module != nil {
-		for _, declaration := range module.Declarations {
-			if declared, ok := declaration.(*ast.EnumDeclaration); ok &&
-				declared != nil && normalizeIdentifier(declared.Name) == name {
-				return false
-			}
-		}
+	// Enum visibility follows module access. A module's own Private Enum
+	// is visible locally; another module (including a referenced project) must
+	// export the declaration before it can classify a type name as an Enum.
+	if hasVisibleEnumType(context, module, name, make(map[*EvaluationContext]bool)) {
+		return false
 	}
 	if context != nil {
-		for _, state := range context.modules {
-			for _, declaration := range state.module.Declarations {
-				declared, ok := declaration.(*ast.EnumDeclaration)
-				if !ok || declared == nil || normalizeIdentifier(declared.Name) != name {
-					continue
-				}
-				access := semantic.EffectiveAccess(state.module.Kind, declared)
-				if access == ast.PublicAccess || access == ast.GlobalAccess {
-					return false
-				}
-			}
-		}
-		for _, class := range context.classes {
-			for _, declaration := range class.module.Declarations {
-				if declared, ok := declaration.(*ast.EnumDeclaration); ok &&
-					declared != nil && normalizeIdentifier(declared.Name) == name {
-					return false
-				}
-			}
-		}
 		if context.classes[name] != nil || context.objectFactories[name] != nil {
 			return true
 		}
@@ -354,6 +329,52 @@ func isPropertySetReferenceType(valueType *ast.TypeReference, context *Evaluatio
 		// misspelled names and unresolved UDTs as class types.
 		return false
 	}
+}
+
+
+func hasVisibleEnumType(context *EvaluationContext, currentModule *ast.Module, typeName string, visited map[*EvaluationContext]bool) bool {
+	if context == nil || visited[context] {
+		return false
+	}
+	visited[context] = true
+	checkModule := func(candidate *ast.Module, local bool) bool {
+		if candidate == nil {
+			return false
+		}
+		for _, declaration := range candidate.Declarations {
+			enum, ok := declaration.(*ast.EnumDeclaration)
+			if !ok || enum == nil || normalizeIdentifier(enum.Name) != typeName {
+				continue
+			}
+			if local {
+				return true
+			}
+			access := semantic.EffectiveAccess(candidate.Kind, enum)
+			if access == ast.PublicAccess || access == ast.GlobalAccess {
+				return true
+			}
+		}
+		return false
+	}
+	if checkModule(currentModule, true) {
+		return true
+	}
+	for _, state := range context.modules {
+		if state != nil && checkModule(state.module, state.module == currentModule) {
+			return true
+		}
+	}
+	for _, class := range context.classes {
+		if class != nil && checkModule(class.module, class.module == currentModule) {
+			return true
+		}
+	}
+	for _, referenced := range context.projectReferences {
+		if hasVisibleEnumType(referenced, nil, typeName, visited) {
+			return true
+		}
+	}
+	return false
 }
 
 func samePropertyIndexParameter(left, right *ast.Parameter) bool {
