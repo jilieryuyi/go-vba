@@ -3716,8 +3716,37 @@ func validateVBAUDTFieldDeclaration(typeName string, declaration *ast.VariableDe
 		return fmt.Errorf("VBA UDT %s.%s: Variant/Object fields do not have a supported fixed UDT layout", typeName, declaration.Name)
 	}
 	declaredType := strings.TrimSpace(declaration.Type.Name)
+	if layout.ArrayElementNested != nil {
+		if !isArrayLayout || !strings.EqualFold(declaredType, layout.ArrayElementNested.Name) {
+			return fmt.Errorf("VBA UDT %s.%s: declared array element type %q does not match nested layout %q", typeName, declaration.Name, declaredType, layout.ArrayElementNested.Name)
+		}
+		if len(declaration.Dimensions) != len(layout.ArrayBounds) {
+			return fmt.Errorf("VBA UDT %s.%s: declaration has %d array dimensions, layout has %d", typeName, declaration.Name, len(declaration.Dimensions), len(layout.ArrayBounds))
+		}
+		for i, dimension := range declaration.Dimensions {
+			if dimension == nil {
+				return fmt.Errorf("VBA UDT %s.%s: declaration has a nil array dimension", typeName, declaration.Name)
+			}
+			upper, ok := literalInteger(dimension.Upper)
+			if !ok {
+				return fmt.Errorf("VBA UDT %s.%s: array upper bound is not a supported integer literal", typeName, declaration.Name)
+			}
+			lower := int64(0)
+			if dimension.Lower != nil {
+				var valid bool
+				lower, valid = literalInteger(dimension.Lower)
+				if !valid {
+					return fmt.Errorf("VBA UDT %s.%s: array lower bound is not a supported integer literal", typeName, declaration.Name)
+				}
+			}
+			if layout.ArrayBounds[i] != (runtime.ArrayBound{Lower: lower, Upper: upper}) {
+				return fmt.Errorf("VBA UDT %s.%s: array dimension %d bounds %d To %d do not match layout bounds %d To %d", typeName, declaration.Name, i+1, lower, upper, layout.ArrayBounds[i].Lower, layout.ArrayBounds[i].Upper)
+			}
+		}
+		return nil
+	}
 	if layout.Nested != nil {
-		if !strings.EqualFold(declaredType, layout.Nested.Name) {
+		if isArrayLayout || !strings.EqualFold(declaredType, layout.Nested.Name) {
 			return fmt.Errorf("VBA UDT %s.%s: declared type %q does not match nested layout %q", typeName, declaration.Name, declaredType, layout.Nested.Name)
 		}
 		return nil
