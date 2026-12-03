@@ -3416,3 +3416,5 @@
 - 下一步：补默认成员真实读写调用链测试（包括 obj(index)、obj(index)=value、Set obj(index)=reference），以及对象属性转发路径；确认 default attribute 对 Property Get/Let/Set 同名组合的绑定语义。
 - 先检查 Go 1.23 CI job 是否提供有效 steps/logs；无有效 runner 证据不得声称测试通过。
 
+
+- CI：Run 47210674400（Go 1.23）原 Job 144626906434 显示 completed/failure，但 steps 为空、logs_url 为空；直接读取 steps 仍返回空数组，下载日志返回 BlobNotFound。已触发失败 Job 重跑，尚无重跑结果。该信息不足以判断 Go 代码测试是否失败或通过。
