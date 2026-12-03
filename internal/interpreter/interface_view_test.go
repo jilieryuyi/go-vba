@@ -82,6 +82,26 @@ func TestImplementsInterfaceViewDispatchAndIdentity(t *testing.T) {
 	if _, ok := concreteObject.(*classInstance); !ok {
 		t.Fatalf("concrete typed variable stores %T, want *classInstance", concreteObject)
 	}
+
+	// Recasting one interface view to another must preserve the concrete
+	// instance while changing the statically selected interface contract.
+	if err := ctx.Execute(parseStatementsForContext("Set writer = reader")); err != nil {
+		t.Fatalf("assign IReader view to IWriter: %v", err)
+	}
+	writerValue, err = ctx.Evaluate(parseExpressionForContext("writer.Read(2)"))
+	if err != nil {
+		t.Fatalf("dispatch after interface-to-interface conversion: %v", err)
+	}
+	if got, _ := writerValue.Int64(); got != 102 {
+		t.Fatalf("writer.Read(2) after conversion = %d, want 102", got)
+	}
+	identity, err = ctx.Evaluate(parseExpressionForContext("reader Is writer"))
+	if err != nil {
+		t.Fatalf("identity after interface conversion: %v", err)
+	}
+	if got, _ := identity.Bool(); !got {
+		t.Fatal("reader Is writer = False after interface conversion, want True")
+	}
 }
 
 func TestImplementsInterfaceViewPropertyGetAndLet(t *testing.T) {
