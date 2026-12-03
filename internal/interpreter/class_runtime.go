@@ -193,17 +193,27 @@ func validatePropertyAccessorContracts(contract *classDefinition) error {
 	for propertyName, declarations := range contract.procedures {
 		var getter *ast.ProcedureDeclaration
 		var setters []*ast.ProcedureDeclaration
+		var publicSetters []*ast.ProcedureDeclaration
 		for _, procedure := range declarations {
-			if procedure == nil || (procedure.Access != ast.PublicAccess && procedure.Access != ast.DefaultAccess && procedure.Access != ast.GlobalAccess) {
+			if procedure == nil {
 				continue
 			}
+			isPublic := procedure.Access == ast.PublicAccess || procedure.Access == ast.DefaultAccess || procedure.Access == ast.GlobalAccess
 			switch procedure.Kind {
 			case ast.PropertyGetProcedure:
-				getter = procedure
+				if isPublic {
+					getter = procedure
+				}
 			case ast.PropertyLetProcedure, ast.PropertySetProcedure:
 				setters = append(setters, procedure)
+				if isPublic {
+					publicSetters = append(publicSetters, procedure)
+				}
 			}
 		}
+		// Validate every setter, including Private implementation members. Invalid
+		// declarations must not become latent runtime failures just because the
+		// accessor is not part of the class's public interface.
 		for _, setter := range setters {
 			if len(setter.Parameters) == 0 {
 				return fmt.Errorf("property %s setter must declare a value parameter", propertyName)
@@ -219,8 +229,25 @@ func validatePropertyAccessorContracts(contract *classDefinition) error {
 					return fmt.Errorf("property %s setter value parameter must be required", propertyName)
 				}
 			}
+		}
+		// Property Let and Property Set may coexist for scalar and object values,
+		// but they must address the same indexed member.
+		if len(setters) > 1 {
+			baseline := setters[0]
+			for _, setter := range setters[1:] {
+				if len(setter.Parameters) != len(baseline.Parameters) {
+					return fmt.Errorf("property %s Let/Set index parameter counts differ", propertyName)
+				}
+				for i := 0; i < len(setter.Parameters)-1; i++ {
+					if !samePropertyIndexParameter(baseline.Parameters[i], setter.Parameters[i]) {
+						return fmt.Errorf("property %s Let/Set index parameter %d differs", propertyName, i+1)
+					}
+				}
+			}
+		}
+		for _, setter := range publicSetters {
 			if getter == nil {
-				continue // Write-only properties have no getter contract to compare.
+				continue // Write-only properties have no public getter contract to compare.
 			}
 			if len(setter.Parameters) != len(getter.Parameters)+1 {
 				return fmt.Errorf("property %s getter/setter index parameter counts differ", propertyName)
