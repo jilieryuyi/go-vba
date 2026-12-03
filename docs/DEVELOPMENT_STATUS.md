@@ -3714,3 +3714,14 @@
 - Input / Output / Append 的 Len 表示顺序 I/O 缓冲字符数，当前 Provider 能力契约尚不能配置该值，因此仍显式报告不支持，后续通过可选 Provider 扩展补齐。
 - 提交：`cb01cba`（实现）、`b97f1e9`（测试）。
 - 验收：未执行本地 Go 测试；相关 Actions job 目前仍出现 failure 且没有可下载日志/steps，不能据此判定代码失败或通过。
+
+
+### 2026-12-03 — Lock / Unlock 范围锁第一阶段（待验收）
+
+- 完成 Lock / Unlock AST、Parser、Interpreter 路径。
+- 支持 whole-file lock、单记录/单字节、`start To end`、`To end`（默认 start=1）。
+- 增加可选 `VBAFileRangeLocking`，Provider 负责实际外部锁；旧 `VBAFileStream` 契约不变。无能力 Provider 明确报错，不静默忽略。
+- Interpreter 验证正向且有序的范围、跟踪同一 file number 的锁定集合，要求 Unlock 范围与 Lock 完全一致；无范围 Unlock 清除所有锁。Close 的 Provider stream contract 要求释放其所有锁。
+- Sequential Input/Output/Append 将任意范围折叠为整文件锁；Random 使用记录号，Binary 使用字节位置。
+- 测试已添加但未实际执行；本地无可用执行环境，GitHub Actions Runner 历史上出现无 steps 的失败状态。不得把当前代码标记为测试通过。
+- 规范：[MS-VBAL] 5.4.5.4、5.4.5.5；Microsoft Learn《Lock, Unlock statements》。
