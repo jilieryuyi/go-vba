@@ -17,6 +17,7 @@ type memoryVBAStream struct {
 	data   []byte
 	pos    int64
 	closed bool
+	locks  map[vbaFileRange]struct{}
 }
 
 func (s *memoryVBAStream) Read(p []byte) (int, error) {
@@ -73,6 +74,35 @@ func (s *memoryVBAStream) Close() error {
 
 func (s *memoryVBAStream) Size() (int64, error) {
 	return int64(len(s.data)), nil
+}
+
+func (s *memoryVBAStream) LockFileRange(start, end int64) error {
+	if s.closed {
+		return errors.New("stream closed")
+	}
+	if s.locks == nil {
+		s.locks = make(map[vbaFileRange]struct{})
+	}
+	key := vbaFileRange{start: start, end: end}
+	if _, exists := s.locks[key]; exists {
+		return fmt.Errorf("range already locked")
+	}
+	s.locks[key] = struct{}{}
+	return nil
+}
+
+func (s *memoryVBAStream) UnlockFileRange(start, end int64) error {
+	key := vbaFileRange{start: start, end: end}
+	if _, exists := s.locks[key]; !exists {
+		return fmt.Errorf("range not locked")
+	}
+	delete(s.locks, key)
+	return nil
+}
+
+func (s *memoryVBAStream) UnlockAllFileRanges() error {
+	s.locks = nil
+	return nil
 }
 
 type memoryIOFileSystem struct {
@@ -970,5 +1000,76 @@ func TestOpenLenUsesVBALimitAndBinaryIgnoresExpression(t *testing.T) {
 	}
 	if ctx.openFiles[43] != nil {
 		t.Fatal("invalid Random Len must not leave an open file handle")
+	}
+}
+
+
+
+func executeFileSourceResultForTest(ctx *EvaluationContext, source string) error {
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		return fmt.Errorf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		return fmt.Errorf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	return ctx.Execute(statements)
+}
+
+func TestLockUnlockFileRangeLifecycle(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	executeFileSource(t, ctx, `Open "locked.dat" For Random As #51 Len = 16
+Lock #51, 2
+Lock #51, 4 To 8
+Unlock #51, 2
+Unlock #51, 4 To 8`)
+	stream := fs.files["locked.dat"]
+	if len(stream.locks) != 0 {
+		t.Fatalf("locks remain after matching Unlock statements: %#v", stream.locks)
+	}
+	if err := ctx.CloseFileNumber(51); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLockUnlockWholeFileAndSequentialModeSemantics(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	executeFileSource(t, ctx, `Open "sequential-lock.txt" For Input As #52
+Lock #52, 3 To 5
+Unlock #52`)
+	stream := fs.files["sequential-lock.txt"]
+	if len(stream.locks) != 0 {
+		t.Fatalf("whole-file lock should be released: %#v", stream.locks)
+	}
+	if err := ctx.CloseFileNumber(52); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUnlockRequiresExactPreviouslyLockedRange(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := executeFileSourceResultForTest(ctx, `Open "mismatch.dat" For Binary As #53
+Lock #53, 10 To 20
+Unlock #53, 10 To 19`); err == nil {
+		t.Fatal("Unlock with a non-identical range should fail")
+	}
+	if err := ctx.CloseFileNumber(53); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLockRejectsInvalidRangeAndDuplicate(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := executeFileSourceResultForTest(ctx, `Open "invalid-range.dat" For Binary As #54
+Lock #54, 8 To 3`); err == nil {
+		t.Fatal("reversed Lock range should fail")
+	}
+	if err := executeFileSourceResultForTest(ctx, `Lock #54, 2 To 4
+Lock #54, 2 To 4`); err == nil {
+		t.Fatal("duplicate Lock range should fail")
+	}
+	if err := ctx.CloseFileNumber(54); err != nil {
+		t.Fatal(err)
 	}
 }
