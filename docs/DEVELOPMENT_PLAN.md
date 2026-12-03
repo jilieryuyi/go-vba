@@ -1559,3 +1559,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] Dictionary.InvokeMember("Items") 改用 ItemsChecked()，保证 VBA 调用不会返回被截断的数组。
 - [ ] Go 1.23 CI 执行并通过 Runtime 与 Interpreter 全量测试。
 - **实现提交：** d1805727（Checked API 与调用链）；12231665、2c5b4b20（错误传播及完整快照测试）。旧 Items() 保留为兼容便利 API；新增运行时集成应使用 ItemsChecked()。
+
+### P6-COLLECTION-OBJECT-REFERENCE — Collection 对象引用与 Nothing 回归（2026-12-03）
+- [x] 验证 Collection.Add / Item / For Each 对象引用保持同一宿主对象身份。
+- [x] 验证 Collection 可保存、读取和枚举 Nothing。
+- [x] 验证 SetDefaultWithArguments 写入对象引用及 Nothing 后，默认 Item 读取结果保持一致。
+- [ ] Go 1.23 CI 执行并通过 Runtime 与 Interpreter 全量测试。
+- **实现提交：** c8302f09（测试覆盖；本轮未改变生产语义）。
