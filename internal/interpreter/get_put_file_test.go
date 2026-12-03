@@ -759,3 +759,93 @@ func TestRandomGetPutNestedUDTArrayPreservesDeclarationIdentityFromSource(t *tes
 		t.Fatalf("Random record size = %d, want 16", gotSize)
 	}
 }
+
+
+func TestBinaryGetPutNestedUDTArrayPreservesDeclarationIdentityFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["drawing.bin"] = &memoryVBAStream{}
+	pointLayout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
+		{Name: "X", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Y", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	drawingLayout, err := NewVBAUDTLayout("Drawing", []VBAUDTFieldLayout{
+		{Name: "Points", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.UserDefinedKind,
+			ArrayElementNested: &pointLayout, ArrayBounds: []runtime.ArrayBound{{Lower: -1, Upper: 0}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(drawingLayout); err != nil {
+		t.Fatal(err)
+	}
+
+	points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, pair := range [][2]int32{{11, 12}, {21, 22}} {
+		if err := points.SetArrayAt([]int64{int64(i - 1)}, runtime.UserDefinedValueWithIdentity(
+			"Point", fmt.Sprintf("project:binary:point:%d", i+1), map[string]runtime.Variant{
+				"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+			},
+		)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	drawing := runtime.UserDefinedValueWithIdentity("Drawing", "project:binary:drawing", map[string]runtime.Variant{
+		"Points": points,
+	})
+	if err := ctx.Variables.Declare("drawing", drawing, false); err != nil {
+		t.Fatal(err)
+	}
+
+	executeFileSource(t, ctx, "Open \"drawing.bin\" For Binary Access Read Write As #43\nPut #43,, drawing\ndrawing.Points(-1).X = 0\ndrawing.Points(-1).Y = 0\ndrawing.Points(0).X = 0\ndrawing.Points(0).Y = 0\nSeek #43, 1\nGet #43,, drawing\nClose #43")
+
+	got, err := ctx.Variables.Get("drawing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parentIdentity, _ := got.UserDefinedTypeIdentity()
+	if parentIdentity != "project:binary:drawing" {
+		t.Fatalf("drawing identity = %q", parentIdentity)
+	}
+	gotPoints, err := got.Field("Points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := gotPoints.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 0}) {
+		t.Fatalf("Points bounds = %#v, want -1 To 0", bounds)
+	}
+	for i, want := range [][2]int64{{11, 12}, {21, 22}} {
+		index := int64(i - 1)
+		point, err := gotPoints.ArrayAt([]int64{index})
+		if err != nil {
+			t.Fatal(err)
+		}
+		identity, _ := point.UserDefinedTypeIdentity()
+		x, err := point.Field("X")
+		if err != nil {
+			t.Fatal(err)
+		}
+		y, err := point.Field("Y")
+		if err != nil {
+			t.Fatal(err)
+		}
+		xv, _ := x.Int64()
+		yv, _ := y.Int64()
+		wantIdentity := fmt.Sprintf("project:binary:point:%d", i+1)
+		if identity != wantIdentity || xv != want[0] || yv != want[1] {
+			t.Fatalf("Points(%d): identity=%q X=%d Y=%d; want %q (%d,%d)", index, identity, xv, yv, wantIdentity, want[0], want[1])
+		}
+	}
+	if size := len(fs.files["drawing.bin"].data); size != 16 {
+		t.Fatalf("Binary UDT array file size = %d, want 16", size)
+	}
+}
