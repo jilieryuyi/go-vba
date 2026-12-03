@@ -400,3 +400,65 @@ func TestClassIndexedPropertySetNamedArgumentsAndByRefWriteBack(t *testing.T) {
 		t.Fatalf("Property Set stored object %T, want original child %T", storedObject, childObject)
 	}
 }
+
+func TestHostClassInvocationSupportsOptionalDefaultsAndParamArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	classModule := &ast.Module{
+		Name: "HostInvocationArguments",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "DefaultValue",
+				Parameters: []*ast.Parameter{{
+					Name: "amount", Type: longType, Passing: ast.ByVal,
+					Optional: true, Default: parseExpressionForContext("7"),
+				}},
+				ReturnType: longType,
+				Body: parseStatementsForContext("DefaultValue = amount"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "Sum",
+				Parameters: []*ast.Parameter{{
+					Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true,
+				}},
+				ReturnType: longType,
+				Body: parseStatementsForContext("Sum = values(0) + values(1) + values(2)"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostInvocationArguments"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class instance type = %T", object)
+	}
+
+	defaultValue, err := instance.InvokeMember("DefaultValue", nil)
+	if err != nil {
+		t.Fatalf("invoke Optional member without argument: %v", err)
+	}
+	if got, _ := defaultValue.Int64(); got != 7 {
+		t.Fatalf("Optional default result = %d, want 7", got)
+	}
+
+	sum, err := instance.InvokeMember("Sum", []runtime.Variant{
+		runtime.Long(2), runtime.Long(3), runtime.Long(4),
+	})
+	if err != nil {
+		t.Fatalf("invoke ParamArray member: %v", err)
+	}
+	if got, _ := sum.Int64(); got != 9 {
+		t.Fatalf("ParamArray result = %d, want 9", got)
+	}
+}
