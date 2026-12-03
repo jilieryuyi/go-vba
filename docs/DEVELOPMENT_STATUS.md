@@ -50,6 +50,14 @@
 
 ## 3. 本轮交付
 
+### P4 — 固定长度 String 声明默认值初始化（2026-12-03，待验证）
+
+- `String * n` 变量及 UDT 字段初始化时生成 n 个空格；长度必须为正整数常量且不超过当前实现保护上限 1 MiB。
+- 新增 `TestFixedLengthStringDefaultsAreSpacePadded`，覆盖直接模块变量和 UDT 字段。
+- 边界：尚未实现赋值截断/补齐、字符计量（UTF-16 code unit）、区域代码页及完整 Office ABI 行为；不得据此宣称固定长度 String 全面兼容。
+- 提交：`a9ad4f25`、`bc82832e`。CI 无有效 Runner 结果，待验证。
+
+
 ### P4 — ByVal UDT 多字段共享 Host Object 身份回归（2026-12-03，待验证）
 
 - 新增 `TestByValVariantUDTPreservesAliasedHostObjectFields`：两个 UDT 字段引用同一 Host Object，ByVal Variant 调用后要求对象调用共享同一实例、调用方标量字段不受影响。
