@@ -1,3 +1,11 @@
+### P6 — Collection 默认 Item 的 Let/Set 参数验证（2026-12-03，待 CI 与 Office 行为核验）
+
+- 新增 LetDefaultWithArguments 标量写入测试，验证成功后默认 Item 读取到新值。
+- 新增 SetDefaultWithArguments 非对象值拒绝测试：标量值返回 ErrKindMismatch，原条目值保持不变。
+- 前一轮已覆盖 Set 对象引用与 Nothing 的保存/读取。本轮仅验证当前 Runtime API 的参数约束，不将其外推为 VBA Collection.Item 的完整赋值兼容结论；Interpreter 级语法执行测试仍待完成，且需核对真实 Office 行为。
+- 提交：6db314bd。
+- CI 尚无本轮有效 Go 1.23 Runner 执行记录；测试待验收。
+- 计划登记任务统计：379/648 (58.5%)，不代表 VBA 兼容率。
 ### P6 — Collection 对象引用与 Nothing 语义回归（2026-12-03，CI 待验收）
 
 - 本轮对 Collection 现有 Variant.Clone / SetDefaultWithArguments / Item / VBAForEach 路径增加回归测试，验证 ObjectKind 在 Add、Item、For Each 和 Set default Item 赋值后保持相同宿主对象身份。
