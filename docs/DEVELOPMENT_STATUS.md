@@ -3905,3 +3905,12 @@
 - 新增 Random UDT 读写往返、嵌套 identity、记录长度不匹配、类型不匹配测试。
 - `NewVBAUDTLayout` 增加 16 MiB 记录上限，避免恶意/错误大 offset 导致超大内存分配，并添加边界测试。
 - 尚未接入 VBA 源码 `Get #` / `Put #` 语句 AST 执行链，也未通过 Office 实测确认 ABI 布局；本次是可供执行层调用的 typed Random I/O API。
+
+
+## 2026-12-03 — VBA 源码 Get/Put 的 UDT identity 修复
+
+- 检查发现 UDT 的显式布局已能在 `executeGetFile` / `executePutFile` 使用，但 Get 分支调用 `DecodeVBAUDTValue` 创建匿名新 UDT，随后赋值会丢失原目标声明 identity（嵌套 UDT identity 也可能丢失）。
+- 修复 `executeGetFile`：改为 `decodeVBAUDTInto(layout, current, data)`，在既有目标 UDT 副本上逐字段更新，并递归复用嵌套目标字段，从而保留顶层及嵌套 identity。
+- 新增源代码级 Random `Put #` / `Get #` 集成测试，覆盖嵌套 UDT、记录长度大于布局长度的 padding、读回字段值和两层 declaration identity。
+- 当前 UDT Get/Put 仍依赖显式 `RegisterVBAUDTLayout`；尚未从 `UserTypeDeclaration` 自动解析字段偏移。布局 ABI、String 编码与 Office 32/64 位差分仍待验证。
+- 本轮只修复已存在的 UDT Get 路径，不增加兼容任务完成计数；登记进度沿用 342/524（65.3%），仅为历史登记任务交付率。
