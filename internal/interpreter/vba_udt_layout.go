@@ -131,6 +131,9 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			field.Size = width
 			field.ArrayBounds = append([]runtime.ArrayBound(nil), field.ArrayBounds...)
 		} else if field.Kind == runtime.StringKind {
+			if field.Nested != nil || field.ArrayElementNested != nil || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String has incompatible composite metadata", name, field.Name)
+			}
 			if field.Size < 1 {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String requires a positive byte width", name, field.Name)
 			}
@@ -139,6 +142,9 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			}
 			width = field.Size
 		} else {
+			if field.Nested != nil || field.ArrayElementNested != nil || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: scalar field has incompatible composite metadata", name, field.Name)
+			}
 			if field.Encoding != "" {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: Encoding is only valid for fixed String fields", name, field.Name)
 			}
