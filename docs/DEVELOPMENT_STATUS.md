@@ -3896,3 +3896,12 @@
 - 新增 vba_binary_codec_test.go 测试：显式偏移与 padding 往返、UDT identity 保留、重叠/越界/重复字段拒绝、类型不匹配及截断记录拒绝。
 - 代码提交：e5eec44（codec）、7af18c7（测试）。尚未接入 VBA Put/Get 语句执行链；尚未使用 Microsoft Office 实测确认具体 UDT 字段偏移/对齐，也不覆盖固定长度 String、数组字段、嵌套 UDT、指针/对象字段。
 - 该工作属于 codec 基础能力，不登记为完整 UDT 文件 I/O 兼容项；总体验收进度保持 342/524（约 65.3%）。
+
+## 2026-12-03 — UDT Random 记录读写接入
+
+- 清理上一轮重复新增的 `vba_udt_file_codec.go` 及其重复测试，统一使用既有 `VBAUDTLayout`（支持固定宽度标量、明确声明的 ASCII 固定长度 String、定界固定数组、嵌套 UDT）。
+- 新增 `EvaluationContext.PutFileUDTRecord` / `GetFileUDTRecord`，通过 Random 记录 API 读写 UDT；要求布局长度与 Random 记录长度严格一致，避免隐式 ABI 对齐或补齐。
+- Get 更新目标 UDT 的现有字段，不整体替换 destination，因此顶层和嵌套 UDT 的 declaration identity 得以保留。
+- 新增 Random UDT 读写往返、嵌套 identity、记录长度不匹配、类型不匹配测试。
+- `NewVBAUDTLayout` 增加 16 MiB 记录上限，避免恶意/错误大 offset 导致超大内存分配，并添加边界测试。
+- 尚未接入 VBA 源码 `Get #` / `Put #` 语句 AST 执行链，也未通过 Office 实测确认 ABI 布局；本次是可供执行层调用的 typed Random I/O API。
