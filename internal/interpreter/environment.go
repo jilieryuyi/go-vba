@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -37,6 +38,7 @@ type variable struct {
 	arrayFixed           bool
 	arrayDeclared        bool
 	arrayElementDefault  runtime.Variant
+	fixedStringLength    int
 	readValue            func() (runtime.Variant, error)
 	writeValue           func(runtime.Variant, ast.AssignmentKind) error
 }
@@ -101,7 +103,26 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 			value = viewed
 		}
 	}
-	if v.hasDeclaredKind {
+	if v.fixedStringLength > 0 {
+		converted, err := runtime.Convert(value, runtime.StringKind)
+		if err != nil {
+			return err
+		}
+		text, err := converted.Text()
+		if err != nil {
+			return err
+		}
+		units := utf16.Encode([]rune(text))
+		if len(units) > v.fixedStringLength {
+			units = units[:v.fixedStringLength]
+		} else if len(units) < v.fixedStringLength {
+			units = append(units, make([]uint16, v.fixedStringLength-len(units))...)
+			for i := len(utf16.Encode([]rune(text))); i < len(units); i++ {
+				units[i] = 0x20
+			}
+		}
+		value = runtime.String(string(utf16.Decode(units)))
+	} else if v.hasDeclaredKind {
 		converted, err := runtime.Convert(value, v.declaredKind)
 		if err != nil {
 			return err
@@ -204,6 +225,25 @@ func (e *Environment) DeclareVariant(name string, initial runtime.Variant, const
 		return err
 	}
 	cell.declaredVariant = true
+	return nil
+}
+
+// DeclareFixedLengthString marks a String variable as fixed-width. Assignment
+// converts to String, truncates by UTF-16 code units, and pads with spaces.
+func (e *Environment) DeclareFixedLengthString(name string, length int) error {
+	if e == nil || length < 1 || length > 1<<20 {
+		return ErrInvalidAssignment
+	}
+	cell, err := e.findVariable(name)
+	if err != nil {
+		return err
+	}
+	if cell.declaredUDTType != "" || cell.arrayDeclared || cell.hasDeclaredKind && cell.declaredKind != runtime.StringKind {
+		return ErrInvalidAssignment
+	}
+	cell.hasDeclaredKind = true
+	cell.declaredKind = runtime.StringKind
+	cell.fixedStringLength = length
 	return nil
 }
 
