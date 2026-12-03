@@ -3216,3 +3216,10 @@
 - `TestWithEventsHandlerResumeNextHandlesItsOwnError` 进一步检查调用方 procedures 注册表规模、Options、currentModule、currentObject 类型，以及根 Variables/执行深度恢复。
 - 补充提交：`86d7d4d8`。注意目前只验证调用方帧的关键字段，不要描述成对 procedures map 指针身份的严格验证。
 - 下一步仍是嵌套事件中内层 handler 错误由外层 Resume Next 接管，并增加 currentObject/currentModule/Options/procedures 的逐层恢复断言。
+
+## 2026-12-04 — 索引属性 Let/Set 分派隔离
+- 新增 `TestIndexedPropertySetDoesNotFallBackToLet`：类模块仅提供索引 `Property Get + Property Let` 时，`Set item.Item(1) = Nothing` 必须报 VBA 451，不能错误调用 Property Let。
+- 测试同时检查 setter 调用计数，确保失败分派没有产生副作用。
+- 本次仅增加解释器端到端回归测试，没有修改运行时生产行为。
+- GitHub Actions 当前 Job `runner_id=0`、`steps=[]`，属于未获得有效 Runner 的执行结果；本次提交仍需在有效 Go 1.23 Runner 上执行 `gofmt -l .`、`go test ./...`、`go vet ./...`。
+- 下一步：继续检查只读索引属性的 Let/Set 错误映射，并优先恢复可观测的 CI 验收结果。
