@@ -62,6 +62,24 @@ func TestVBAUDTValueLayoutRejectsMismatchedTypeAndFields(t *testing.T) {
 }
 
 
+func TestDecodeVBAUDTArrayIntoRejectsMismatchedDestinationBounds(t *testing.T) {
+	elementLayout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
+		{Name: "X", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	destination, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.UserDefinedValue("Point", map[string]runtime.Variant{
+		"X": runtime.Long(0),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decodeVBAUDTArrayInto(elementLayout, []runtime.ArrayBound{{Lower: 1, Upper: 2}}, destination, make([]byte, 8)); err == nil {
+		t.Fatal("expected mismatched destination bounds to be rejected")
+	}
+}
+
 func TestDecodeVBAUDTArrayIntoPreservesElementDeclarationIdentities(t *testing.T) {
 	pointLayout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
 		{Name: "X", Kind: runtime.LongKind, Offset: 0},
