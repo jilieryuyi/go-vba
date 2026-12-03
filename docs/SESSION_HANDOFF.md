@@ -2380,3 +2380,25 @@
 1. 取得真实 Go 1.23 执行环境，运行 gofmt、`go test ./...`、`go vet ./...`；若 Actions 仍无 Runner，先定位 runner/平台层故障，不把空 steps 的 failure 当作源码失败。
 2. 扩大 Open 集成矩阵：重复 file number、无效 file number、模式与 Access 组合、Len 求值/回滚，以及 Provider 返回显式 HostError 的 Err.Number 传播。
 3. 继续补齐文件 I/O 语句端到端错误路径（Print/Input/Write/Get/Put/Seek）与 On Error / Err 状态交互。
+
+
+## 2026-12-03 — Sequential Open Len Provider capability（待验收）
+
+### 本轮实现
+- 新增可选 stream 接口 `VBAFileSequentialBufferSizing`：`SetSequentialBufferSize(size int) error`。
+- Input / Output / Append 的 Open Len 作为顺序 I/O 缓冲长度传递给 Provider；Random 的 Len 继续作为记录长度；Binary 的 Len 保持忽略且不求值。
+- 长度在 Open 前校验 1..32767；Provider 不支持或配置失败时关闭新 stream，避免泄漏 file number。关闭错误会与配置错误一起返回。
+- 新增测试覆盖 Input / Output / Append 三种模式、能力缺失、Provider 设置失败及 cause 保留、长度上限和失败回滚。
+
+### 提交与验收
+- `5d34828510c5cf0cfe213ad0f99783e032dea065`：新增可选 capability。
+- `20887fe626f2ab81582deb8ca3ed200ac56e04bc`：Parser/Interpreter Open Len 集成。
+- `d7be5b515529754f430baaf956a9d8e1f8898901`：新增测试。
+- Run `47030045179` 的 Job 以 failure 结束，但 `steps=null`、`logs_url=null`，未进入可见执行步骤；不能视为源码失败或通过。本轮未执行本地 gofmt、`go test ./...`、`go vet ./...`。
+- 当前登记进度仍为 342/523（65.4%）；待实际 Go 1.23 执行后再更新已验证完成数。
+
+### 下一批
+1. 在真实 Go 1.23 环境运行 gofmt、`go test ./...`、`go vet ./...`，优先排除本批新增测试的编译/格式问题。
+2. 补充 Open Len 配置失败且 Close 也失败的双错误保留测试，确认句柄仍可被 Close 重试。
+3. 校准 Input / Output / Append 的缺省缓冲长度与 Provider 约定，避免把 Random 默认 recordLen=128 误当作所有 Provider 的硬编码缓冲实现。
+4. 继续推进 Print/Input/Write/Get/Put/Seek 的 On Error 与 Err.Number 端到端矩阵。
