@@ -1,3 +1,12 @@
+## 2026-12-03 — nil receiver Set 错误优先级
+- Collection 与 Dictionary 的 Set 默认成员/索引成员入口先检查 nil receiver，再校验值类型。
+- 新增 nil receiver + 标量 Set 的错误优先级测试。
+- 提交：00667957、c2de0e3b、7d87b42f、e482e5a2。
+- 待有效 Go 1.23 Runner 执行完整测试。
+- 下一步：继续定位解释器源码目录与真实 Let/Set 分派入口。GitHub 代码搜索目前未返回结果，不能凭空创建或修改不存在的解释器文件；需通过仓库树/目录清单取得准确路径后再做端到端测试。
+
+---
+
 ## 2026-12-03 — nil receiver 覆盖扩展
 - 新增 Dictionary 和 Collection 公开操作 nil receiver 回归测试，明确区分应返回错误的操作与安全空值读取/清理操作。
 - 提交：5b56a6c8、4e21ff03。
