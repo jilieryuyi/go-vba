@@ -1,3 +1,4 @@
+- 修复 Random 动态 UDT 数组 Get 对记录尾部 padding 的处理：按维度 descriptor 计算预期元素数/字节数并忽略尾部填充；测试改为从未分配动态数组执行 Get，验证重建边界。提交：`e04c3428`、`acd3c995`、`ae7f1114`。
 ## 2026-12-03 — 动态 UDT 数组 Random Get/Put
 
 - 已实现 Random 动态 UDT 数组 descriptor + 固定 UDT payload 的显式编解码。descriptor 保留 rank、各维 count 和 lower bound；Get 可从未分配的动态数组变量重建 bounds，并保留元素 UDT identity。
