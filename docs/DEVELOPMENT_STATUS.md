@@ -1,3 +1,11 @@
+### P6 — 混合可见性 Property 签名一致性（2026-12-04，待 CI 验收）
+- 修复属性签名校验只比较 public getter/public setter 的缺口。现在同一属性名下所有 Getter 与 Let/Set setter（包括 Private/Friend）均参与索引参数签名校验。
+- 仍按 VBA 规则比较参数数量、名称、类型和传递方式；Property Let 额外值参数继续与 Getter 返回类型比较，Property Set 值参数按对象引用类型规则校验。
+- 新增 mixed visibility 正反向测试：Private Getter + Public Let、Public Getter + Private Let；覆盖索引参数名称、类型、ByRef/ByVal 不一致。
+- 实现提交：c4b55a71eba6d77cc28dead339cfca8a8f894d6e；测试及类型修正：7d3d5494282669ef00ca41db23d3e2481aecc291、12359ee160fa7324fa31ddadbdb35d6979659843、6052e5ea9861f1b0b90f176090a933c0a2d05ac2。
+- 依据：Microsoft [MS-VBAL] Property Declarations 与 Microsoft Learn Writing a property procedure。
+- 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...。
+
 ### P6 — Property 参数限制（2026-12-04，待 CI 验收）
 - 根据 Microsoft VBA 文档补齐属性访问器参数规则：Property Get、Let、Set 的所有参数均拒绝 Optional 与 ParamArray；此前 Setter 仅拒绝 ParamArray 及值参数 Optional，Getter/索引参数存在缺口。
 - 新增六组非法声明测试：Get Optional/ParamArray、Let Optional/ParamArray 索引、Set Optional/ParamArray 值；另有必需参数正向测试。
