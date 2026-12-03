@@ -21,6 +21,10 @@ type VBAFileInfo struct {
 // FileSystem is the capability boundary for VBA filesystem intrinsics.
 // Implementations may map paths to a sandbox, virtual filesystem, or an Office
 // host's storage provider. GoVBA never silently falls back to os.* access.
+// Providers should wrap io/fs sentinels (fs.ErrNotExist, fs.ErrExist and
+// fs.ErrPermission) so execution can expose the corresponding VBA Err.Number;
+// a provider may instead return runtime.NewHostError when it needs a
+// host-specific VBA number, description or Source.
 type FileSystem interface {
 	Stat(path string) (VBAFileInfo, error)
 	CurrentDir() (string, error)
