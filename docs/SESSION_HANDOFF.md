@@ -1,3 +1,12 @@
+## 2026-12-03 — UDT 数组文件读写声明身份校验
+
+- 固定 UDT 数组 Binary/Random Put 和 Get 现在逐项校验元素 UDT 名称及 declaration identity，避免同名异声明类型跨项目/模块混用；identity-less host 值仍受现有显式兼容策略控制。
+- 新增 Put 拒绝同名异声明元素的测试，确认拒绝发生在写入数据之前。
+- 提交：`67f9ecc1d2d1e627ddddfcd1a360a1d790d838af`、`fcfb718f27706ba27654060bdfe4cdf04ee07fda`。
+- 尚未获得真实 Go 测试执行结果。下一步补充 Get 目标 identity mismatch、二维 UDT 数组源码 IO 和数组形状不匹配等失败路径，再处理动态 UDT 数组与 ByVal 参数。
+
+---
+
 ## 2026-12-03 — 独立固定 UDT 数组 Binary / Random Get/Put
 
 - 已在源码执行路径加入固定 UDT 数组的 Binary/Random 序列化：按元素显式 layout 编码；Get 将内容回写到既有数组元素，保留 identity。多维数组使用 VBA 下标顺序；Random 记录尾部 padding 会被忽略。
