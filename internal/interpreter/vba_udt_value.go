@@ -155,3 +155,83 @@ func decodeVBAUDTArrayInto(elementLayout VBAUDTLayout, expectedBounds []runtime.
 	}
 	return updated, nil
 }
+
+ 
+// encodeVBAFileUDTArray serializes a fixed, allocated VBA array whose elements
+// are UDT values. Array bounds are not written to the file; the declaration
+// supplies the shape, while each element uses its registered explicit layout.
+func encodeVBAFileUDTArray(layout VBAUDTLayout, array runtime.Variant) ([]byte, error) {
+	if array.Kind() != runtime.ArrayKind || !array.IsArrayAllocated() {
+		return nil, fmt.Errorf("VBA UDT array %s: expected an allocated array", layout.Name)
+	}
+	elements, err := array.Elements()
+	if err != nil {
+		return nil, err
+	}
+	if len(elements) == 0 || layout.Size < 1 {
+		return nil, fmt.Errorf("VBA UDT array %s: empty array or invalid element layout", layout.Name)
+	}
+	if len(elements) > int(^uint(0)>>1)/layout.Size {
+		return nil, fmt.Errorf("VBA UDT array %s: byte length overflows int", layout.Name)
+	}
+	data := make([]byte, 0, len(elements)*layout.Size)
+	for index, element := range elements {
+		encoded, encodeErr := EncodeVBAUDTValue(layout, element)
+		if encodeErr != nil {
+			return nil, fmt.Errorf("VBA UDT array %s element %d: %w", layout.Name, index, encodeErr)
+		}
+		if len(encoded) != layout.Size {
+			return nil, fmt.Errorf("VBA UDT array %s element %d: codec emitted %d bytes, layout declares %d", layout.Name, index, len(encoded), layout.Size)
+		}
+		data = append(data, encoded...)
+	}
+	return data, nil
+}
+
+// decodeVBAFileUDTArrayInto restores each element into its existing typed
+// destination. This keeps declaration identity for every array element.
+func decodeVBAFileUDTArrayInto(layout VBAUDTLayout, destination runtime.Variant, data []byte) (runtime.Variant, error) {
+	if destination.Kind() != runtime.ArrayKind || !destination.IsArrayAllocated() {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT array %s: destination must be allocated", layout.Name)
+	}
+	if layout.Size < 1 || len(data)%layout.Size != 0 {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT array %s: payload length %d is not a multiple of element size %d", layout.Name, len(data), layout.Size)
+	}
+	elements, err := destination.Elements()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if len(elements) != len(data)/layout.Size {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT array %s: payload contains %d elements; destination contains %d", layout.Name, len(data)/layout.Size, len(elements))
+	}
+	bounds, err := destination.ArrayBounds()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	indices := make([]int64, len(bounds))
+	for dimension, bound := range bounds {
+		if bound.Upper < bound.Lower {
+			return runtime.Variant{}, fmt.Errorf("VBA UDT array %s: invalid destination bound %d To %d", layout.Name, bound.Lower, bound.Upper)
+		}
+		indices[dimension] = bound.Lower
+	}
+	result := destination.Clone()
+	for i, element := range elements {
+		start := i * layout.Size
+		decoded, decodeErr := decodeVBAUDTInto(layout, element, data[start:start+layout.Size])
+		if decodeErr != nil {
+			return runtime.Variant{}, fmt.Errorf("VBA UDT array %s element %d: %w", layout.Name, i, decodeErr)
+		}
+		if err := result.SetArrayAt(indices, decoded); err != nil {
+			return runtime.Variant{}, fmt.Errorf("VBA UDT array %s element %d: %w", layout.Name, i, err)
+		}
+		for dimension := len(bounds)-1; dimension >= 0; dimension-- {
+			indices[dimension]++
+			if indices[dimension] <= bounds[dimension].Upper {
+				break
+			}
+			indices[dimension] = bounds[dimension].Lower
+		}
+	}
+	return result, nil
+}
