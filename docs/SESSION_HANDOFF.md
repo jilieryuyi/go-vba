@@ -1,3 +1,4 @@
+- 追加二维嵌套 UDT 数组 codec 测试：`(-1 To 0, 3 To 4)` 四个 Point 元素，验证坐标读取、32 字节布局及二进制往返一致性；提交 `87e3b681619068765634adab7bdcff831f37cf2b`。
 ## 2026-12-03 — Binary 模式嵌套 UDT 数组源码回归
 
 - 新增源码级 Binary `Open` / `Put #` / 修改元素 / `Seek` / `Get #` / `Close` 测试；验证 `-1 To 0` 数组边界、两个 Point 元素字段值、父/子 UDT 声明 identity 和 16 字节长度。
