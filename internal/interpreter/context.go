@@ -529,6 +529,11 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 	if err == nil {
 		return cell.currentValue()
 	}
+	if errors.Is(err, ErrUnknownVariable) {
+		if value, found, enumErr := c.evaluateUnqualifiedEnumMember(name); found {
+			return value, enumErr
+		}
+	}
 	// Built-in constants participate in ordinary identifier lookup: a
 	// procedure/module variable with the same name takes precedence.
 	if strings.EqualFold(name, "vbObjectError") && errors.Is(err, ErrUnknownVariable) {
@@ -626,6 +631,45 @@ func (c *EvaluationContext) evaluateModuleMember(member *ast.MemberExpression) (
 	}
 	value, err := cell.currentValue()
 	return value, true, err
+}
+
+// evaluateUnqualifiedEnumMember resolves an Enum member in the current
+// module or from a uniquely visible Public/Global Enum in another module.
+func (c *EvaluationContext) evaluateUnqualifiedEnumMember(memberName string) (runtime.Variant, bool, error) {
+	if c == nil {
+		return runtime.Variant{}, false, nil
+	}
+	var enumName string
+	var owner *moduleRuntime
+	for _, candidate := range c.modules {
+		if candidate == nil || candidate.module == nil {
+			continue
+		}
+		for _, item := range candidate.module.Declarations {
+			enum, ok := item.(*ast.EnumDeclaration)
+			if !ok || enum == nil {
+				continue
+			}
+			local := candidate == c.currentModule
+			access := semantic.EffectiveAccess(candidate.module.Kind, enum)
+			if !local && access != ast.PublicAccess && access != ast.GlobalAccess {
+				continue
+			}
+			for _, member := range enum.Members {
+				if member == nil || !strings.EqualFold(member.Name, memberName) {
+					continue
+				}
+				if owner != nil && owner != candidate {
+					return runtime.Variant{}, true, fmt.Errorf("%w: Enum member %s", ErrAmbiguousIdentifier, memberName)
+				}
+				enumName, owner = enum.Name, candidate
+			}
+		}
+	}
+	if owner == nil {
+		return runtime.Variant{}, false, nil
+	}
+	return c.evaluateQualifiedEnumMember(enumName, memberName)
 }
 
 // evaluateQualifiedEnumMember resolves Enum.Member as a compile-time Long
