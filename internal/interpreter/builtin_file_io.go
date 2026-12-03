@@ -69,7 +69,13 @@ type VBAFileStream interface {
 }
 
 // FileSystemIO is an optional capability layered on top of FileSystem.
-// Existing metadata-only providers remain source-compatible.
+// Existing metadata-only providers remain source-compatible. OpenFile errors
+// must preserve their VBA classification through wrapping: return fs.ErrNotExist
+// when the requested file itself is absent (VBA 53), and ErrPathNotFound when
+// a required parent/path component is absent (VBA 76). Do not translate every
+// not-exist condition to ErrPathNotFound; the distinction is operation- and
+// path-component-specific. Providers may use runtime.NewHostError when a host
+// has a more precise VBA error number or description.
 type FileSystemIO interface {
 	OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error)
 }
