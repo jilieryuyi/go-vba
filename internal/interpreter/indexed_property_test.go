@@ -617,38 +617,37 @@ func TestPrivatePropertySetValidatesReferenceValueType(t *testing.T) {
 func TestPropertyAccessorsRejectOptionalAndParamArray(t *testing.T) {
 	cases := []struct {
 		name       string
-		kind       ast.ProcedureKind
-		parameters []*ast.Parameter
+		procedure  *ast.ProcedureDeclaration
 	}{
 		{
-			name: "Property Get Optional index", kind: ast.PropertyGetProcedure,
-			parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Optional: true}},
+			name: "Property Get Optional index",
+			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Optional: true}}},
 		},
 		{
-			name: "Property Get ParamArray index", kind: ast.PropertyGetProcedure,
-			parameters: []*ast.Parameter{{Name: "indexes", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true}},
+			name: "Property Get ParamArray index",
+			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Parameters: []*ast.Parameter{{Name: "indexes", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true}}},
 		},
 		{
-			name: "Property Let Optional index", kind: ast.PropertyLetProcedure,
-			parameters: []*ast.Parameter{
+			name: "Property Let Optional index",
+			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Parameters: []*ast.Parameter{
 				{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Optional: true},
 				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
 			},
 		},
 		{
-			name: "Property Let ParamArray index", kind: ast.PropertyLetProcedure,
-			parameters: []*ast.Parameter{
+			name: "Property Let ParamArray index",
+			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Parameters: []*ast.Parameter{
 				{Name: "indexes", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true},
 				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
 			},
 		},
 		{
-			name: "Property Set Optional value", kind: ast.PropertySetProcedure,
-			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal, Optional: true}},
+			name: "Property Set Optional value",
+			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertySetProcedure, Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal, Optional: true}}},
 		},
 		{
-			name: "Property Set ParamArray value", kind: ast.PropertySetProcedure,
-			parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true}},
+			name: "Property Set ParamArray value",
+			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertySetProcedure, Parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true}}},
 		},
 	}
 	for _, test := range cases {
@@ -659,8 +658,8 @@ func TestPropertyAccessorsRejectOptionalAndParamArray(t *testing.T) {
 				Kind: ast.ClassModule,
 				Declarations: []ast.Declaration{
 					&ast.ProcedureDeclaration{
-						Kind: test.kind, Name: "Item",
-						Parameters: test.parameters,
+						Kind: test.procedure.Kind, Name: "Item",
+						Parameters: test.procedure.Parameters,
 						ReturnType: &ast.TypeReference{Name: "Long"},
 						Body: parseStatementsForContext(""),
 					},
