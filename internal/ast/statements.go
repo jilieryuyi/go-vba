@@ -263,8 +263,8 @@ const (
 
 type OpenFileStatement struct {
 	NodeBase
-	Path         Expression
-	Mode         VBAFileMode
+	Path          Expression
+	Mode          VBAFileMode
 	Access        VBAFileAccess
 	Lock          VBAFileLock
 	LockSpecified bool
