@@ -1,8 +1,8 @@
 ### P6 — Property Optional/ParamArray 规则修正（2026-12-04，待 CI 验收）
 - 纠正此前对属性参数的过度限制：Property Get 的 Optional 索引参数合法；Property Let/Set 的 Optional 索引参数也合法，只有 Setter 最后的赋值值参数必须 required。
 - Property Get 的 ParamArray 语法不再被类注册阶段一概拒绝。Setter 参数列表中不允许 ParamArray，因为 ParamArray 必须是最后参数，而 Setter 最后参数承担赋值值。
-- 新测试覆盖 Getter Optional、Getter ParamArray、Let Optional 索引、Setter Optional 值/ParamArray、Optional Get/Let 索引一致及 Optional 标志不一致。
-- 实现提交：25d57245468d82d804adf8a3785d15a8d162f04e；测试提交：26bfa9452e2b5eb7c370ae98af51081e5169f8ab、c061716c7b2e282e78da6ad8bdd0ba2ebb8bf28c、93b078651313af2f4b6e8879e73b270eb6460389。
+- 新测试覆盖 Getter Optional、Getter ParamArray、Let Optional 索引、Setter Optional 值/ParamArray、Optional Get/Let 索引一致及 Optional 标志不一致；新增端到端测试验证省略 Optional 索引时 Property Let/Get 均能正确调用。
+- 实现提交：25d57245468d82d804adf8a3785d15a8d162f04e；测试提交：26bfa9452e2b5eb7c370ae98af51081e5169f8ab、c061716c7b2e282e78da6ad8bdd0ba2ebb8bf28c、93b078651313af2f4b6e8879e73b270eb6460389；端到端测试提交：0a82794c42685d04361f3eaf03c9fb0f6a7dd7b1。
 - 依据：Microsoft Learn Property Get statement、Property Let statement、Writing a property procedure。
 - 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...；在有效 CI 结果出现前不宣称通过。
 
