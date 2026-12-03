@@ -1,3 +1,11 @@
+## 2026-12-03 — Implements Optional 字符串默认值大小写语义
+
+- 修复接口签名表达式比较器对所有字面量统一使用大小写不敏感比较的问题。VBA 字符串/日期字面量内容按原始值精确比较；Keyword token 仍按 VBA 语言规则忽略大小写。
+- 新增 `TestSameProcedureSignatureKeepsStringLiteralDefaultCaseSensitive` 与 `TestSameProcedureSignatureKeepsKeywordDefaultCaseInsensitive`，分别覆盖字符串值大小写敏感和关键字大小写不敏感。
+- 实现提交：`a765ef20`；测试提交：`0b84ca57`。未获得该测试提交对应的 Actions 运行结果；不能视为已通过。
+
+---
+
 ## 2026-12-03 — Implements 接口签名比较完整性
 
 - 修复 `sameProcedureSignature` 对参数声明比较不完整的问题：现在纳入固定长度 String 宽度表达式、数组标记/维度上下界、Optional 默认表达式，以及原有的 Passing / Optional / ParamArray / 类型信息。
