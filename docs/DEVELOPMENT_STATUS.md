@@ -4633,3 +4633,12 @@
 - 补充函数返回变量的 Enum 声明身份记录；函数返回类型为 Enum 时，返回 cell 也保留声明来源，供后续调用链继续传播类型信息。提交：`89fdf02f`。
 
 - CI 状态补记：提交 `77e5c697` 对应 GitHub Actions Run `47204420576`（Go 1.23）结束为 failure；Job Steps API 返回空数组，Job 日志下载返回 BlobNotFound，无法确认失败步骤。最新文档提交 `899eaaa5` 未关联到新的 push workflow run。不得据此宣称测试通过。
+
+
+### 2026-12-04 — ByVal Enum 参数的值传递边界
+
+- 补齐括号强制按值传递给 ByRef Enum 形参时的临时变量元数据：临时参数 cell 现在也记录目标 Enum 声明身份，避免与普通 ByVal 绑定路径出现不一致。
+- 新增 ByVal Enum 参数测试：普通 Long 变量可按值传入 Enum 形参，Enum 变量传入后在过程内部修改不会写回调用方；这与 ByRef 的声明身份约束明确区分。
+- 本轮提交：202628bf（临时变量元数据）、d0bfdd23（ByVal 行为测试）。
+- 说明：ByVal 的类型转换仍由既有 variableDefault + runtime.Convert 路径执行；ByVal 参数 cell 记录形参声明身份，但不要求调用方变量的 Enum 身份相同。函数返回表达式跨调用边界携带 Enum 身份仍未完成。
+- CI 尚待检查；在获得 Runner 结果前不宣称测试通过。
