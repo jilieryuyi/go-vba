@@ -629,3 +629,50 @@ func TestOuterHandlerResumeNextHandlesNestedEventCallbackError(t *testing.T) {
 			ctx.Variables == ctx.rootVariables, ctx.executeDepth, ctx.callDepth)
 	}
 }
+
+func TestWithEventsHandlerSuffixUsesCaseFoldedIdentifier(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceClass := &ast.Module{
+		Name: "UnicodeFoldEventSource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "FireChanged", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("RaiseEvent Changed(value)")},
+		},
+	}
+	// The Kelvin sign is a Unicode letter whose lowercase form is ASCII "k".
+	// VBA identifiers are case-insensitive, so the field Key and the handler
+	// prefix key_ identify the same WithEvents field even though their UTF-8
+	// byte lengths differ.
+	sinkClass := &ast.Module{
+		Name: "UnicodeFoldEventSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "Key", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "key_Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("lastValue = value")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach", Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set Key = item")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue", ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue")},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceClass); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterClassModule(sinkClass); err != nil { t.Fatal(err) }
+	source, err := ctx.Evaluate(parseExpressionForContext("New UnicodeFoldEventSource"))
+	if err != nil { t.Fatal(err) }
+	sink, err := ctx.Evaluate(parseExpressionForContext("New UnicodeFoldEventSink"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("source", source); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("sink", sink); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("sink.Attach(source)")); err != nil {
+		t.Fatalf("bind Unicode case-folded WithEvents field: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("source.FireChanged(73)")); err != nil {
+		t.Fatalf("dispatch Unicode case-folded WithEvents handler: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := value.Int64(); got != 73 {
+		t.Fatalf("Unicode WithEvents handler value = %d, want 73", got)
+	}
+}
