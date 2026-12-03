@@ -1,3 +1,13 @@
+## 2026-12-03 — Property Let/Set ByRef 参数元数据统一
+
+- 将 Property Let/Set 最后一个值参数构造统一为 `propertySetterValueArgument`，同时用于标量和 indexed property 赋值入口。
+- ByRef setter 值参数使用私有临时 cell（赋值 RHS 本身没有可别名的变量存储），并复制声明元数据：固定长度 String 宽度及已规范化值、对象类型、UDT 声明身份。这样 `invokeProcedureDeclaration` 的 ByRef 类型校验不再因临时 cell 缺少声明信息而误拒绝。
+- 新增标量 `TestClassPropertyLetByRefFixedLengthStringValueParameter` 与 indexed `TestIndexedPropertyLetByRefFixedLengthStringValueParameter`，两者均验证 `String * 3` 参数接收 `ABCDE` 后属性值为 `ABC`。
+- 提交：`bf02c648`、`c4cebe7f`（统一元数据处理）、`493e86b3`（标量测试）、`276ba9f3`（indexed 测试）。前一提交 `8c8cf987` 的临时测试迁移到 indexed_property_test，避免重复。
+- CI 仍未提供可读日志；当前失败 job 日志端点返回 BlobNotFound，不能判断测试是否运行。
+
+---
+
 ## 2026-12-03 — Indexed Property Let 的 ByRef 固定长度参数
 
 - 修复 `classInstance.assignPropertyWithArguments`：Indexed Property Let/Set 最后一个值参数不再一律拒绝 ByRef；对赋值表达式创建私有临时 cell，ByRef 参数修改不会错误地回写 RHS 原变量。
