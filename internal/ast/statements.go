@@ -349,3 +349,28 @@ type SeekFileStatement struct {
 }
 
 func (*SeekFileStatement) statementNode() {}
+
+// FileRecordRange represents an optional inclusive record/byte range used by
+// Lock and Unlock. A nil Start means the VBA default of position 1.
+type FileRecordRange struct {
+	Start Expression
+	End   Expression
+}
+
+// LockFileStatement restricts external access to a file or inclusive range.
+type LockFileStatement struct {
+	NodeBase
+	FileNumber Expression
+	Range      *FileRecordRange
+}
+
+func (*LockFileStatement) statementNode() {}
+
+// UnlockFileStatement removes a whole-file lock or an exact previously locked range.
+type UnlockFileStatement struct {
+	NodeBase
+	FileNumber Expression
+	Range      *FileRecordRange
+}
+
+func (*UnlockFileStatement) statementNode() {}
