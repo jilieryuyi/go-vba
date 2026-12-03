@@ -804,3 +804,85 @@ func TestClassDefaultIndexedPropertyReadAndLetWrite(t *testing.T) {
 		t.Fatalf("item(3) = %d, %v; want 27", value, err)
 	}
 }
+
+
+func TestClassObjectValuedPropertyDelegatesToChildDefaultMember(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	childModule := &ast.Module{
+		Name: "DefaultIndexedChild",
+		Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{
+			Name: "Item.VB_UserMemId",
+			Value: parseExpressionForContext("0"),
+		}},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Item", Access: ast.PublicAccess,
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Item = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Item", Access: ast.PublicAccess,
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(childModule); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	parentModule := &ast.Module{
+		Name: "DefaultIndexedParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mChild", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Child", Access: ast.PublicAccess,
+				ReturnType: objectType, Body: parseStatementsForContext("Set Child = mChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Child", Access: ast.PublicAccess,
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mChild = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(parentModule); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+	child, err := ctx.Evaluate(parseExpressionForContext("New DefaultIndexedChild"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, err := ctx.Evaluate(parseExpressionForContext("New DefaultIndexedParent"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("child", child); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("parent", parent); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set parent.Child = child")); err != nil {
+		t.Fatalf("set parent child property: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("parent.Child(2) = 63")); err != nil {
+		t.Fatalf("write through object-valued Property Get default member: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("parent.Child(2)"))
+	if err != nil {
+		t.Fatalf("read through object-valued Property Get default member: %v", err)
+	}
+	value, err := got.Int64()
+	if err != nil || value != 63 {
+		t.Fatalf("parent.Child(2) = %d, %v; want 63", value, err)
+	}
+}
