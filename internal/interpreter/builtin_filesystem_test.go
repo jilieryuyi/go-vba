@@ -312,11 +312,11 @@ func TestDirEnumerationPatternAttributesAndReset(t *testing.T) {
 	if got := eval(`Dir("*.txt")`); got != "alpha.txt" {
 		t.Fatalf("first Dir = %q", got)
 	}
-	if got := eval("Dir()"); got != "beta.TXT" {
-		t.Fatalf("second Dir = %q", got)
+	if got := eval("Dir()"); got != "file1.txt" {
+		t.Fatalf("second Dir = %q, want first ordinary archive-marked file", got)
 	}
-	if got := eval("Dir()"); got != "" {
-		t.Fatalf("end Dir = %q", got)
+	if got := eval("Dir()"); got != "fileA.txt" {
+		t.Fatalf("third Dir = %q", got)
 	}
 	if got := eval(`Dir("hidden.txt", 2)`); got != "hidden.txt" {
 		t.Fatalf("hidden Dir = %q", got)
@@ -710,4 +710,73 @@ func TestSetAttrRequiresOptionalProviderCapability(t *testing.T) {
 	if _, err := ctx.Evaluate(parseExpressionForContext(`SetAttr("report.txt", 1)`)); err == nil {
 		t.Fatal("SetAttr must reject providers without attribute mutation capability")
 	}
+}
+
+
+func TestDirReadOnlyAndVolumeAttributeFiltering(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	fs := &testFileSystem{}
+	fs.entries = map[string]VBAFileInfo{
+		"normal.txt": {Attributes: vbArchiveAttr},
+		"readonly.txt": {Attributes: vbReadOnlyAttr | vbArchiveAttr},
+		"hidden.txt": {Attributes: vbHiddenAttr},
+		"system.txt": {Attributes: vbSystemAttr},
+	}
+	ctx.SetFileSystem(fs)
+
+	reader := &dirAttributeTestFileSystem{
+		testFileSystem: fs,
+		entries: []VBAFileEntry{
+			{Name: "normal.txt", Attributes: vbArchiveAttr},
+			{Name: "readonly.txt", Attributes: vbReadOnlyAttr | vbArchiveAttr},
+			{Name: "hidden.txt", Attributes: vbHiddenAttr},
+			{Name: "system.txt", Attributes: vbSystemAttr},
+			{Name: "volume", Attributes: vbVolumeAttr},
+		},
+	}
+	ctx.SetFileSystem(reader)
+	eval := func(expression string) string {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil { t.Fatalf("%s: %v", expression, err) }
+		got, err := value.Text()
+		if err != nil { t.Fatalf("%s: %v", expression, err) }
+		return got
+	}
+	if got := eval(`Dir("*.txt")`); got != "normal.txt" {
+		t.Fatalf("default Dir = %q, want normal.txt", got)
+	}
+	if got := eval(`Dir("*.txt", 1)`); got != "normal.txt" {
+		t.Fatalf("vbReadOnly Dir first = %q, want normal.txt", got)
+	}
+	if got := eval("Dir()"); got != "readonly.txt" {
+		t.Fatalf("vbReadOnly Dir second = %q, want readonly.txt", got)
+	}
+	if got := eval(`Dir("*.txt", 2)`); got != "normal.txt" {
+		t.Fatalf("vbHidden Dir first = %q, want normal.txt", got)
+	}
+	if got := eval("Dir()"); got != "hidden.txt" {
+		t.Fatalf("vbHidden Dir second = %q, want hidden.txt", got)
+	}
+	if got := eval(`Dir("*", 8)`); got != "volume" {
+		t.Fatalf("vbVolume Dir = %q, want volume", got)
+	}
+	if got := eval(`Dir("*", 9)`); got != "normal.txt" {
+		t.Fatalf("vbVolume combined with vbReadOnly should ignore volume; first = %q", got)
+	}
+	if got := eval("Dir()"); got == "volume" {
+		t.Fatal("vbVolume must be ignored when combined with another attribute")
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("*", 32)`)); err == nil {
+		t.Fatal("vbArchive is not a valid VBA Dir attribute")
+	}
+}
+
+type dirAttributeTestFileSystem struct {
+	*testFileSystem
+	entries []VBAFileEntry
+}
+
+func (fs *dirAttributeTestFileSystem) ReadDir(string) ([]VBAFileEntry, error) {
+	return fs.entries, nil
 }
