@@ -31,9 +31,12 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 		return VBAUDTLayout{}, fmt.Errorf("VBA UDT layout profile: StructAlignment must be between 1 and 16")
 	}
 	for kind, alignment := range profile.FieldAlignment {
-		if kind == runtime.EmptyKind || alignment < 1 || alignment > 16 {
-			return VBAUDTLayout{}, fmt.Errorf("VBA UDT layout profile: invalid alignment %d for %s", alignment, kind)
+		if kind == runtime.EmptyKind || alignment < 1 || alignment > 16 || alignment&(alignment-1) != 0 {
+			return VBAUDTLayout{}, fmt.Errorf("VBA UDT layout profile: alignment for %s must be a power of two from 1 through 16 (got %d)", kind, alignment)
 		}
+	}
+	if profile.StructAlignment&(profile.StructAlignment-1) != 0 {
+		return VBAUDTLayout{}, fmt.Errorf("VBA UDT layout profile: StructAlignment must be a power of two from 1 through 16")
 	}
 	active := make(map[string]bool)
 	var resolve func(string) (VBAUDTLayout, int, error)
