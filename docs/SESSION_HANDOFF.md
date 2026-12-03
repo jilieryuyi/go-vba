@@ -1,3 +1,13 @@
+## 2026-12-03 — Get # 保留嵌套 UDT 数组元素声明身份
+
+- `decodeVBAUDTInto` 遇到 `ArrayElementNested` 字段时，使用目标数组中的现有元素作为递归解码目标，保留每个元素的声明 identity；目标数组必须已分配且每维上下界与布局精确一致。
+- 增加直接解码 identity/边界测试，以及源码级 Random `Put #` → 修改数组元素 → `Get #` 回归测试。
+- 提交：`189f54d4`、`d55cf73b`、`2a44c93f`、`2b25b142`、`19d21d29`、`4028c76a`、`98c342b7`。
+- Actions Run `47090790167` 失败但没有 job steps 或 logs，暂时无法判断原因；没有真实 gofmt / go test / go vet 结果，不能标记验收完成。
+- 下一步：排查 GitHub Actions 空 Job/Runner 失败；随后补充 Binary 模式 UDT 数组读取与数组边界错误路径，再推进 UDT 固定 String 变量语义链路。
+
+---
+
 ## 2026-12-03 — UDT 固定数组支持嵌套 UDT 元素
 
 - `VBAUDTFieldLayout.ArrayElementNested` 描述固定数组的嵌套 UDT 元素布局；布局验证会深拷贝元数据，元素步长取子 UDT Size。
