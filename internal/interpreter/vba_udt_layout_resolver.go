@@ -137,7 +137,13 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 			fieldLayout.Offset = offset
 			if fieldLayout.Nested != nil {
 				fieldLayout.Size = fieldLayout.Nested.Size
-			} else {
+			} else if fieldLayout.Kind == runtime.ArrayKind {
+				temporary, err := NewVBAUDTLayout(declaration.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: fieldLayout.Kind, ElementKind: fieldLayout.ElementKind, ArrayBounds: fieldLayout.ArrayBounds}})
+				if err != nil {
+					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: %w", declaration.Name, field.Name, err)
+				}
+				fieldLayout.Size = temporary.Size
+			} else if fieldLayout.Kind != runtime.StringKind {
 				width, err := vbaFileValueSize(fieldLayout.Kind)
 				if err != nil {
 					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: %w", declaration.Name, field.Name, err)
