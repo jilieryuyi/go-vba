@@ -6,6 +6,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 func TestClassInitializeAndTerminateLifecycle(t *testing.T) {
@@ -158,5 +159,59 @@ func TestClassConstructionFailureRestoresEvaluationContext(t *testing.T) {
 	}
 	if ctx.Options != originalOptions {
 		t.Fatal("failed class construction did not restore the caller module options")
+	}
+}
+
+
+func TestClassInvocationRestoresCallerContextAfterProcedureError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "InvocationContextProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fail",
+				Body: parseStatementsForContext("missingVariable = 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New InvocationContextProbe"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance := object.(*classInstance)
+	procedure := instance.findProcedure("Fail", ast.SubProcedure)
+	if procedure == nil { t.Fatal("Fail procedure not registered") }
+
+	callerVariables := NewEnvironment()
+	if err := callerVariables.Declare("callerValue", runtime.Integer(9), false); err != nil { t.Fatal(err) }
+	callerProcedure := &ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "CallerSentinel"}
+	ctx.Variables = callerVariables
+	ctx.procedures = map[string]*ast.ProcedureDeclaration{"callerSentinel": callerProcedure}
+	ctx.Options = semantic.ModuleOptions{}
+	ctx.currentObject = runtime.StringValue("caller-object")
+	ctx.currentModule = nil
+
+	if _, err := instance.invoke(procedure, nil); err == nil {
+		t.Fatal("expected class procedure to fail")
+	}
+	if ctx.Variables != callerVariables {
+		t.Fatal("class invocation did not restore caller variable environment")
+	}
+	if ctx.procedures["callersentinel"] != callerProcedure {
+		t.Fatal("class invocation did not restore caller procedure registry")
+	}
+	if ctx.currentObject.Kind() != runtime.StringKind {
+		t.Fatalf("currentObject kind after failed invocation = %v, want String", ctx.currentObject.Kind())
+	}
+	if text, _ := ctx.currentObject.StringValue(); text != "caller-object" {
+		t.Fatalf("currentObject after failed invocation = %q, want caller-object", text)
+	}
+	if ctx.Options.Explicit {
+		t.Fatal("class invocation did not restore caller module options")
+	}
+	if ctx.currentModule != nil {
+		t.Fatal("class invocation did not restore caller module")
 	}
 }
