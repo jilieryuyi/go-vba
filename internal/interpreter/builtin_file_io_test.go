@@ -1074,3 +1074,34 @@ Lock #54, 2 To 4`); err == nil {
 		t.Fatal(err)
 	}
 }
+
+
+func TestLockRangeOmittedStartDefaultsToOne(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	executeFileSource(t, ctx, `Open "default-start.dat" For Binary As #55
+Lock #55, To 6
+Unlock #55, 1 To 6`)
+	if len(fs.files["default-start.dat"].locks) != 0 {
+		t.Fatalf("default-start range was not unlocked: %#v", fs.files["default-start.dat"].locks)
+	}
+	if err := ctx.CloseFileNumber(55); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCloseReleasesAllFileRangeLocks(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	executeFileSource(t, ctx, `Open "close-lock.dat" For Binary As #56
+Lock #56, 1 To 4
+Lock #56, 8 To 12`)
+	stream := fs.files["close-lock.dat"]
+	if len(stream.locks) != 2 {
+		t.Fatalf("got %d active locks before Close, want 2", len(stream.locks))
+	}
+	if err := ctx.CloseFileNumber(56); err != nil {
+		t.Fatal(err)
+	}
+	if len(stream.locks) != 0 {
+		t.Fatalf("Close left locks behind: %#v", stream.locks)
+	}
+}
