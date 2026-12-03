@@ -1665,3 +1665,14 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 在可观测 Runner 上执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
 - **规范说明：** Property Get/Let 语法页展示通用 arglist 语法，但属性专属编译错误页明确说明属性过程不允许 Optional/ParamArray；实现按属性专属错误规则收敛，后续可用 MS-VBAL 规范和 Office 编译器样例继续交叉验证。
 - **实现提交：** 81c515562143031eea58e06c22662ed87580e5ae；**测试提交：** b37fd3458175bf62c484a15f62790130680fc85f。
+
+
+### P6-DEFAULT-MEMBER-ATTRIBUTE-VALIDATION — 默认成员元数据注册校验（2026-12-04）
+- [x] 将 VB_UserMemId 解析从静默忽略改为显式校验，属性值必须是数值字面量（支持一元正负号）。
+- [x] VB_UserMemId = 0 必须指向类中真实存在的过程成员。
+- [x] 默认成员不能仅由 Private 过程声明；必须存在可公开访问的同名过程声明。
+- [x] 拒绝同一类中重复/多个默认成员属性。
+- [x] 非零 DISPID（包括负数 -4）不误判为默认成员。
+- [x] 增加解析单测及 RegisterClassModule 集成拒绝测试。
+- [ ] Go 1.23 Runner 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
+- 实现提交：03bcb12809b6475da92857c4ff3d8234790278c2、65eada83a2bff521093ca5f05b5e8f1b57857fbe、58d1b8226ae59b96a7131a8763e09128901b4436；测试提交：a7f6542817b3d8309e695346e6dc4b4dbc9a6700、28d558eeff357a978b12ad8e35e3378bc2998362。
