@@ -2214,3 +2214,5 @@
 - 新增 parser 测试和 interpreter 测试：单点/区间/省略起点语法、Lock/Unlock 配对、整文件和顺序模式、范围倒置、重复 Lock、Unlock 不匹配。
 - 规范依据：[MS-VBAL] 5.4.5.4 / 5.4.5.5；Microsoft Learn Lock/Unlock。
 - 本阶段尚未完成 CI 验收；未执行本地 `gofmt` / `go test ./...`。下轮优先核对 parser / runtime 测试与 CI，再补充 provider 不支持能力和 Close 锁清理边界。
+
+- Follow-up tests added after the initial Lock/Unlock batch: omitted-start range (`Lock #n, To end`) defaults to 1, and closing a file releases all provider-side ranges. Latest test commit: `22a95bf`.
