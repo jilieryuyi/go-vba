@@ -411,10 +411,11 @@ func TestVBAFileModeErrorsMapToBadFileMode(t *testing.T) {
 	if err := ctx.OpenFileNumber(1, "input.txt", VBAFileInput, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ctx.WriteFileNumber(1, []byte("x")); !errors.Is(err, ErrBadFileMode) {
-		t.Fatalf("write to Input file error = %v, want ErrBadFileMode", err)
+	_, writeErr := ctx.WriteFileNumber(1, []byte("x"))
+	if !errors.Is(writeErr, ErrBadFileMode) {
+		t.Fatalf("write to Input file error = %v, want ErrBadFileMode", writeErr)
 	}
-	if mapped := MapExecutionError(errForTestWriteInput(ctx)); mapped == nil || mapped.Number != 54 {
+	if mapped := MapExecutionError(writeErr); mapped == nil || mapped.Number != 54 {
 		t.Fatalf("mapped mode error = %#v, want VBA 54", mapped)
 	}
 	if err := ctx.CloseAllFiles(); err != nil {
@@ -425,7 +426,3 @@ func TestVBAFileModeErrorsMapToBadFileMode(t *testing.T) {
 	}
 }
 
-func errForTestWriteInput(ctx *EvaluationContext) error {
-	_, err := ctx.WriteFileNumber(1, []byte("x"))
-	return err
-}
