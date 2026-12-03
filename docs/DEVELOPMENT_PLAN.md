@@ -1512,3 +1512,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 重命名保留关联 item 与原插入顺序。
 - [ ] 不存在旧键时报错；新键冲突时拒绝且保持数据原子性。
 - **实现状态：** 新增 `Dictionary.SetKey` 与解释器属性赋值入口；覆盖 Binary/Text Compare 下的重命名、大小写更新、冲突和缺失键。依据 Microsoft Learn Key 属性文档。提交 `0ee4eef8`、`99678e1e`、`a000d00a`，待 CI 验收。
+
+
+### P6-DICTIONARY-COMPAREMODE-BOUNDARIES — CompareMode 宿主相关模式边界（2026-12-03）
+- [ ] 统一 CompareMode 赋值入口的模式验证。
+- [ ] 对 vbUseCompareOption、vbDatabaseCompare 和 LCID 比较模式提供明确的宿主能力边界，不静默降级为 Binary/Text。
+- [ ] 保证拒绝不支持模式时 Dictionary 状态不变。
+- **实现状态：** 新增比较模式常量与 `ErrDictionaryCompareModeUnsupported`；SetCompareMode 成为唯一验证入口，LetMember 不再使用另一套范围判断。测试 -1、2、1033 及支持模式。Microsoft 文档说明 -1/2/LCID 的宿主依赖。提交 `0c3f0b3c`、`03898b99`，待 CI 验收。
