@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/token"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -512,5 +513,70 @@ func TestSameProcedureSignatureKeepsKeywordDefaultCaseInsensitive(t *testing.T) 
 	}
 	if !sameProcedureSignature(makeProcedure("True"), makeProcedure("TRUE")) {
 		t.Fatal("VBA keyword defaults should compare case-insensitively")
+	}
+}
+
+func TestSameExpressionCoversCompositeVBAExpressions(t *testing.T) {
+	identifier := func(name string) ast.Expression {
+		return &ast.IdentifierExpression{Name: name}
+	}
+	literal := func(value string) ast.Expression {
+		return &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: value}}
+	}
+	tests := []struct {
+		name string
+		left ast.Expression
+		right ast.Expression
+		want bool
+	}{
+		{
+			name: "call with named argument",
+			left: &ast.CallExpression{Callee: identifier("Build"), Arguments: []*ast.Argument{{Name: "Count", Value: literal("3")}}},
+			right: &ast.CallExpression{Callee: identifier("build"), Arguments: []*ast.Argument{{Name: "count", Value: literal("3")}}},
+			want: true,
+		},
+		{
+			name: "call argument value differs",
+			left: &ast.CallExpression{Callee: identifier("Build"), Arguments: []*ast.Argument{{Name: "Count", Value: literal("3")}}},
+			right: &ast.CallExpression{Callee: identifier("Build"), Arguments: []*ast.Argument{{Name: "Count", Value: literal("4")}}},
+			want: false,
+		},
+		{
+			name: "member access",
+			left: &ast.MemberExpression{Receiver: identifier("item"), Name: "Value"},
+			right: &ast.MemberExpression{Receiver: identifier("ITEM"), Name: "value"},
+			want: true,
+		},
+		{
+			name: "indexed expression",
+			left: &ast.IndexExpression{Target: identifier("items"), Indices: []ast.Expression{literal("1"), literal("2")}},
+			right: &ast.IndexExpression{Target: identifier("ITEMS"), Indices: []ast.Expression{literal("1"), literal("2")}},
+			want: true,
+		},
+		{
+			name: "new expression",
+			left: &ast.NewExpression{TypeName: "Widget"},
+			right: &ast.NewExpression{TypeName: "widget"},
+			want: true,
+		},
+		{
+			name: "missing expression",
+			left: &ast.MissingExpression{},
+			right: &ast.MissingExpression{},
+			want: true,
+		},
+		{
+			name: "case range",
+			left: &ast.CaseTestExpression{Kind: ast.CaseRange, Value: literal("1"), Upper: literal("5")},
+			right: &ast.CaseTestExpression{Kind: ast.CaseRange, Value: literal("1"), Upper: literal("5")},
+			want: true,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := sameExpression(test.left, test.right); got != test.want {
+				t.Fatalf("sameExpression() = %v, want %v", got, test.want)
+			}
+		})
 	}
 }
