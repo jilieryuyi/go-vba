@@ -2164,6 +2164,10 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				if objectType != "" {
 					cell.declaredObjectType = objectType
 				}
+				if enumType, enumIdentity := c.declaredEnumType(parameter.Type); enumType != "" {
+					cell.declaredEnumType = enumType
+					cell.declaredEnumIdentity = enumIdentity
+				}
 				if udtType != "" {
 					cell.declaredUDTType = udtType
 					cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
