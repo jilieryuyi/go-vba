@@ -1464,3 +1464,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 外层 WithEvents handler 触发另一对象事件时，内层 handler 在自己的类实例上下文执行。
 - [ ] 内层事件返回后，外层 handler 恢复自己的 currentObject、Variables 和过程注册表，继续执行后续语句。
 - **实现状态：** 新增双 WithEvents 源嵌套触发回归测试，验证内层执行后外层仍可更新字段；依赖 invokeBound defer 恢复机制，待 Go 1.23 验收。
+
+### P6-WITHEVENTS-CALLER-RESUME-NEXT — 事件回调错误与调用方错误处理（2026-12-03）
+- [ ] WithEvents handler 未处理的 VBA RuntimeError 应沿 RaiseEvent/调用链返回，并由触发事件语句所在过程的 On Error Resume Next 接管；Err 元数据与调用方执行帧必须保留。
+- **实现状态：** 新增显式 Err.Raise 777 的集成回归测试，覆盖调用方继续执行、Err.Number 保留及调用帧恢复，待 Go 1.23 CI 验收。
