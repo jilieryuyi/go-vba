@@ -1,3 +1,12 @@
+## 2026-12-03 — Collection nil 接收者赋值安全
+
+- 修复 `LetMemberWithArguments` 对 nil `*Collection` 未防护导致的 panic；现在返回 `ErrCollectionIndex`。
+- `SetDefaultWithArguments` 经共享 Let 路径，因此也得到 nil receiver 保护。
+- `internal/runtime/collection_test.go` 新增 nil receiver Let/Set 回归测试。
+- 提交：adae6336（生产代码）、1da6ebff（测试）。CI 待有效 Go 1.23 Runner。
+- 下一步：检查 Dictionary/Collection 所有公开赋值和成员入口的 nil receiver 一致性；随后回到 Interpreter 端到端 Let/Set 语义。
+
+---
 ## 2026-12-03 — Collection 默认 Item Let/Set 参数验证
 
 - `internal/runtime/collection_test.go` 新增 LetDefaultWithArguments 标量赋值成功测试。
