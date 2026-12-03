@@ -2674,6 +2674,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	}
 	variantValue, dynamicArray := false, false
 	dynamicElementKind := runtime.EmptyKind
+	arrayElementDefault := runtime.Variant{}
 	if identifier, ok := statement.Value.(*ast.IdentifierExpression); ok && identifier != nil {
 		cell, cellErr := c.findVisibleVariable(identifier.Name)
 		if cellErr != nil {
@@ -2682,18 +2683,15 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		variantValue = cell.declaredVariant
 		dynamicArray = value.Kind() == runtime.ArrayKind && cell.arrayDeclared && !cell.arrayFixed
 		dynamicElementKind = cell.arrayElementDefault.Kind()
+		arrayElementDefault = cell.arrayElementDefault
 	}
 	file := c.openFile(number, "Put")
 	if file == nil {
 		return fmt.Errorf("Put: file number %d is not open", number)
 	}
 	var data []byte
-	if value.Kind() == runtime.ArrayKind && cellHasUDTArrayElement(c, statement.Value, dynamicArray) {
-		cell, cellErr := c.fileArrayVariableCell(statement.Value)
-		if cellErr != nil {
-			return cellErr
-		}
-		typeName, typeErr := cell.arrayElementDefault.UserDefinedTypeName()
+	if value.Kind() == runtime.ArrayKind && arrayElementDefault.Kind() == runtime.UserDefinedKind {
+		typeName, typeErr := arrayElementDefault.UserDefinedTypeName()
 		if typeErr != nil {
 			return typeErr
 		}
