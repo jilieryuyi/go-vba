@@ -3808,3 +3808,10 @@
 - 新增 `builtin_filesystem_open_file_guard_test.go`，覆盖 FileCopy 打开的源文件、打开的目标文件、Kill 打开的文件，以及大小写/分隔符归一后的 Provider 路径身份。
 - 相关提交：`8cbcf59d`（实现）、`69f175a9`（测试）、`91308111`（测试 Provider 名称修正）。
 - 本轮尚未在本地运行 Go 测试；仍待实际 CI Runner 执行验收。
+
+
+### Kill 通配符打开文件补充测试（2026-12-03）
+
+- 新增 `TestKillWildcardPreservesProviderOpenFileError`，验证通配符删除由 Provider 匹配时，如果匹配集合含有打开文件，Provider 返回 `ErrFileAlreadyOpen` 后解释器仍映射为 VBA 55。
+- 提交：`fe28ad2e7a073527bd77ae35baf44916fb7da4b4`。
+- 仍待真实 Go 1.23 测试执行；不把提交或 CI 无步骤失败视为测试通过。
