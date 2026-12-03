@@ -923,3 +923,25 @@ func TestLineInputRewindsLookaheadByteReturnedWithEOF(t *testing.T) {
 		t.Fatalf("second line = %q, %v; want X", got, err)
 	}
 }
+
+
+func TestOpenWithoutModeDefaultsToRandomAtRuntime(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	executeFileSource(t, ctx, `Open "implicit-random.dat" As #41`)
+	file := ctx.openFiles[41]
+	if file == nil {
+		t.Fatal("file number 41 was not opened")
+	}
+	if file.mode != VBAFileRandom {
+		t.Fatalf("mode = %d, want Random", file.mode)
+	}
+	if file.access != VBAFileReadWrite {
+		t.Fatalf("access = %d, want ReadWrite", file.access)
+	}
+	if file.recordLen != 128 {
+		t.Fatalf("record length = %d, want VBA default 128", file.recordLen)
+	}
+	if err := ctx.CloseFileNumber(41); err != nil {
+		t.Fatal(err)
+	}
+}
