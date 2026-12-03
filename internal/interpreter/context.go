@@ -462,7 +462,7 @@ func (c *EvaluationContext) registerBuiltInObjectFactories() error {
 		return err
 	}
 	return c.RegisterObjectFactory("Scripting.Dictionary", func() (runtime.Object, error) {
-		return runtime.NewDictionary(), nil
+		return c.newDictionary(), nil
 	})
 }
 
