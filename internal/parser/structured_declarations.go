@@ -140,6 +140,7 @@ func (p *Parser) parseUserTypeDeclaration(start token.Token, access ast.AccessMo
 		p.advance()
 		field := &ast.VariableDeclarator{Name: fieldName.Lexeme}
 		if p.peek().Kind == token.LeftParen {
+			field.IsArray = true
 			field.Dimensions = p.parseArrayDimensions()
 		}
 		if !p.matchKeyword("as") {
