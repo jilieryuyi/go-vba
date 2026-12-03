@@ -2812,6 +2812,9 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 		return err
 	}
 	line, err := c.ReadLineFileNumber(number)
+	if errors.Is(err, io.EOF) {
+		return fmt.Errorf("%w: Input # reached end of file", ErrInputPastEnd)
+	}
 	if err != nil {
 		return err
 	}
@@ -2961,6 +2964,9 @@ func (c *EvaluationContext) executeLineInputFile(statement *ast.LineInputFileSta
 		return err
 	}
 	line, err := c.ReadLineFileNumber(number)
+	if errors.Is(err, io.EOF) {
+		return fmt.Errorf("%w: Input # reached end of file", ErrInputPastEnd)
+	}
 	if err != nil {
 		return err
 	}
