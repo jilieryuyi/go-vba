@@ -2738,6 +2738,15 @@ func (c *EvaluationContext) executeLockUnlockFile(fileNumber ast.Expression, rec
 	if err != nil {
 		return err
 	}
+	file := c.openFile(number, "Lock/Unlock")
+	if file == nil {
+		return fmt.Errorf("%w: Lock/Unlock file number %d is not open", ErrBadFileNumber, number)
+	}
+	// VBA treats range arguments as absent for sequential Input/Output/Append
+	// files. In particular, their expressions are not evaluated.
+	if file.mode == VBAFileInput || file.mode == VBAFileOutput || file.mode == VBAFileAppend {
+		recordRange = nil
+	}
 	var start, end *int64
 	if recordRange != nil {
 		startValue := int64(1)
