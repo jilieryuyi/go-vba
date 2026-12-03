@@ -818,14 +818,21 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 				continue
 			}
 			if item.IsArray {
-				arrayValue := runtime.UnallocatedArrayWithDefault(initial)
+				arrayElementInitial := initial.Clone()
+				if enumType, enumIdentity := c.declaredEnumType(item.Type); enumType != "" && arrayElementInitial.Kind() == runtime.LongKind {
+					arrayElementInitial, err = arrayElementInitial.WithEnumType(enumType, enumIdentity)
+					if err != nil {
+						return fmt.Errorf("declare Enum array %s: %w", item.Name, err)
+					}
+				}
+				arrayValue := runtime.UnallocatedArrayWithDefault(arrayElementInitial)
 				fixed := len(item.Dimensions) > 0
 				if fixed {
 					bounds, boundsErr := c.evaluateArrayBounds(item.Dimensions)
 					if boundsErr != nil {
 						return fmt.Errorf("declare array %s: %w", item.Name, boundsErr)
 					}
-					arrayValue, err = runtime.ArrayWithBounds(bounds, initial)
+					arrayValue, err = runtime.ArrayWithBounds(bounds, arrayElementInitial)
 					if err != nil {
 						return fmt.Errorf("declare array %s: %w", item.Name, err)
 					}
@@ -839,7 +846,7 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 				}
 				cell.arrayFixed = fixed
 				cell.arrayDeclared = true
-				cell.arrayElementDefault = initial.Clone()
+				cell.arrayElementDefault = arrayElementInitial.Clone()
 				if length, fixed, lengthErr := fixedStringLength(item.Type); lengthErr != nil {
 					return fmt.Errorf("declare array %s: %w", item.Name, lengthErr)
 				} else if fixed {
