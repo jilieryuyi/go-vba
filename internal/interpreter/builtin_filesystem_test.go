@@ -294,6 +294,31 @@ func TestFilesystemBuiltinsRequireCapabilityAndValidatePaths(t *testing.T) {
 	}
 }
 
+func TestFilesystemMetadataDirectoryAttributeIsHonored(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	fs := &testFileSystem{entries: map[string]VBAFileInfo{
+		"attribute-dir": {Attributes: vbDirectoryAttr},
+		"source.txt":    {Size: 4},
+	}}
+	ctx.SetFileSystem(fs)
+
+	for _, expression := range []string{
+		`FileLen("attribute-dir")`,
+		`FileCopy("attribute-dir", "copy.txt")`,
+		`Kill("attribute-dir")`,
+	} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s must reject a directory represented only by vbDirectory", expression)
+		}
+	}
+	if _, exists := fs.entries["attribute-dir"]; !exists {
+		t.Fatal("Kill must not remove a directory represented only by vbDirectory")
+	}
+	if _, exists := fs.entries["copy.txt"]; exists {
+		t.Fatal("FileCopy must not copy a directory represented only by vbDirectory")
+	}
+}
+
 func TestDirEnumerationPatternAttributesAndReset(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	ctx.SetFileSystem(&testFileSystem{})
