@@ -1444,3 +1444,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 成功替换后旧源所有事件订阅均移除，新源订阅全部生效。
 - [ ] 验证旧源后续事件不再改变 sink，新源事件正常更新 sink。
 - **实现状态：** 增加成功替换端到端回归覆盖；现有 generation guard 保留，待 Go 1.23 执行验收。
+
+### P6-CLASS-INVOKE-CONTEXT-RESTORE — 类过程调用上下文恢复（2026-12-03）
+- [ ] 类过程返回运行时错误后，调用方 Variables、procedures、Options、currentModule、currentObject 全部恢复。
+- [ ] 使用 defer 确保非正常退出时也恢复共享 EvaluationContext 调用帧。
+- **实现状态：** invokeBound 改用 defer 恢复调用方上下文；新增过程执行失败后的状态回归测试，待 Go 1.23 执行验收。
