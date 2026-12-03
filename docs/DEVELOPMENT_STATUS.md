@@ -5,6 +5,7 @@
 - 实现提交：25d57245468d82d804adf8a3785d15a8d162f04e；测试提交：26bfa9452e2b5eb7c370ae98af51081e5169f8ab、c061716c7b2e282e78da6ad8bdd0ba2ebb8bf28c、93b078651313af2f4b6e8879e73b270eb6460389；端到端测试提交：0a82794c42685d04361f3eaf03c9fb0f6a7dd7b1。
 - 依据：Microsoft Learn Property Get statement、Property Let statement、Writing a property procedure。
 - 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...；在有效 CI 结果出现前不宣称通过。
+- CI：Run 47208954832（Go 1.23）已触发重跑；原 Job 144620866479 failure，但 steps/logs_url 均为空，缺少 Runner 执行证据，不能据此判定代码失败或通过。
 
 ### P6 — 混合可见性 Property 签名一致性（2026-12-04，待 CI 验收）
 - 修复属性签名校验只比较 public getter/public setter 的缺口。现在同一属性名下所有 Getter 与 Let/Set setter（包括 Private/Friend）均参与索引参数签名校验。
