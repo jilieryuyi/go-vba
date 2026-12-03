@@ -3,6 +3,8 @@ package interpreter
 import (
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
+
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -104,5 +106,106 @@ ReDim values(0 To 0)
 	}
 	if stored.Kind() != runtime.ObjectKind {
 		t.Fatalf("array element kind = %s, want Object", stored.Kind())
+	}
+}
+
+
+func TestDynamicUDTArrayReDimPreserveAndEraseLifecycle(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 1})
+	module := &ast.Module{
+		Name: "DynamicUDTArrayLifecycle",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Point",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "X", Type: &ast.TypeReference{Name: "Long"}},
+					{Name: "Y", Type: &ast.TypeReference{Name: "Long"}},
+				},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "points", Type: &ast.TypeReference{Name: "Point"}, IsArray: true},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule("DynamicUDTArrayLifecycle", parseStatementsForContext(`
+ReDim points(-2 To 0)
+points(-2).X = 10
+points(-1).X = 20
+points(0).Y = 30
+ReDim Preserve points(-2 To 2)
+`)); err != nil {
+		t.Fatalf("ReDim Preserve UDT array: %v", err)
+	}
+	for _, check := range []struct {
+		expression string
+		want       int64
+	}{
+		{"points(-2).X", 10},
+		{"points(-1).X", 20},
+		{"points(0).Y", 30},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(check.expression))
+		if err != nil {
+			t.Fatalf("%s: %v", check.expression, err)
+		}
+		number, err := value.Int64()
+		if err != nil || number != check.want {
+			t.Fatalf("%s = %v, %v; want %d", check.expression, value, err, check.want)
+		}
+	}
+	array, err := ctx.modules[normalizeIdentifier("DynamicUDTArrayLifecycle")].variables.Get("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := array.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -2, Upper: 2}) {
+		t.Fatalf("bounds after Preserve = %#v, want -2 To 2", bounds)
+	}
+	identityBefore, err := array.ArrayAt([]int64{-2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := identityBefore.UserDefinedTypeIdentity()
+	if err != nil || identity == "" {
+		t.Fatalf("UDT element identity = %q, %v; want non-empty", identity, err)
+	}
+	if err := ctx.ExecuteModule("DynamicUDTArrayLifecycle", parseStatementsForContext("Erase points")); err != nil {
+		t.Fatalf("Erase dynamic UDT array: %v", err)
+	}
+	array, err = ctx.modules[normalizeIdentifier("DynamicUDTArrayLifecycle")].variables.Get("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if array.IsArrayAllocated() {
+		t.Fatal("dynamic UDT array must be unallocated after Erase")
+	}
+	if err := ctx.ExecuteModule("DynamicUDTArrayLifecycle", parseStatementsForContext("ReDim points(5 To 5)")); err != nil {
+		t.Fatalf("ReDim after Erase: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("points(5).X"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	number, err := value.Int64()
+	if err != nil || number != 0 {
+		t.Fatalf("new UDT array element X = %v, %v; want 0", value, err)
+	}
+	array, err = ctx.modules[normalizeIdentifier("DynamicUDTArrayLifecycle")].variables.Get("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newElement, err := array.ArrayAt([]int64{5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	newIdentity, err := newElement.UserDefinedTypeIdentity()
+	if err != nil || newIdentity != identity {
+		t.Fatalf("new UDT element identity = %q, %v; want %q", newIdentity, err, identity)
 	}
 }
