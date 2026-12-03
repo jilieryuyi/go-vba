@@ -1008,3 +1008,27 @@ func TestEvaluateUnqualifiedAmbiguousPublicEnumMember(t *testing.T) {
 		t.Fatalf("ambiguous Enum member error = %v, want ErrAmbiguousIdentifier", err)
 	}
 }
+
+
+func TestEvaluateUnqualifiedPrivateEnumMemberInOwningModule(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "PrivateEnumLocal",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "InternalState", Members: []*ast.EnumMember{{Name: "InternalReady", Value: parseExpressionForContext("12")}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	ctx.currentModule = ctx.modules["privateenumlocal"]
+	value, err := ctx.Evaluate(parseExpressionForContext("InternalReady"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := value.Int64()
+	if err != nil || actual != 12 {
+		t.Fatalf("InternalReady = %d, err=%v; want 12", actual, err)
+	}
+}
