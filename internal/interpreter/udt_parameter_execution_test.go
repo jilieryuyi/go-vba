@@ -206,7 +206,7 @@ func TestByRefUDTArrayParameterRejectsDifferentElementType(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	err := ctx.ExecuteModule("UDTArrayTypeMismatch", parseStatementsForContext("ConsumeRecords records"))
+	err := ctx.ExecuteModule("UDTArrayTypeMismatch", parseStatementsForContext("ConsumeRecords(records)"))
 	if err == nil {
 		t.Fatal("expected ByRef UDT array element type mismatch")
 	}
