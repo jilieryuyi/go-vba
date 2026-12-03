@@ -1498,3 +1498,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 验证新增元素不会在当前 For Each 中被再次访问，集合本身仍保留新增元素。
 - **实现状态：** 新增 `TestBuiltInCollectionForEachUsesStableEnumerationSnapshot`，覆盖循环内 Add、访问次数、累计值及最终 Count。提交 `f005cf88`，待 Go 1.23 CI 验收。
 
+
+
+### P6-DICTIONARY-ITEM-IMPLICIT-ADD — Dictionary.Item 读取缺失键的隐式添加语义（2026-12-03）
+- [ ] Dictionary.Item 读取不存在的键时创建键值对，值为 Empty。
+- [ ] 验证 Count、Exists、Keys、Items 均观察到新建条目。
+- **实现状态：** `Dictionary.Item` 改用写锁，缺失键时保留原始 key Variant 并插入 Empty；新增 `TestDictionaryItemCreatesMissingKeyWithEmptyValue`。依据 Microsoft Learn 对 Item 属性的明确说明。提交 `ddd89e7d`、`f4ebff27`，待 Go 1.23 CI 验收。
+
