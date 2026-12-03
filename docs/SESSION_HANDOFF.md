@@ -5,6 +5,7 @@
 - 实现提交：2a61b6c36131748a8988e3d7f3e7242bf78b9883；测试结构修正：cf58d05b7efd1834b830dc959ffaef37bf6a2172；测试最终提交：2ba884b902b2dd96834cb2fce5258b5bb531938e。
 - 下一步：继续核对 Property accessor 的参数名、ByVal/ByRef、数组声明和类型一致性；现有 samePropertyIndexParameter 已比较这些维度，但需要确认 Getter 单独声明、Let/Set 共存路径都受到相同约束。
 - 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...。
+- CI：Run 47207860169（Go 1.23）已触发重跑；原 Job 144616931384 失败但 steps/logs_url 为空，未提供 Runner 执行证据，暂不能判定为代码失败或通过。
 
 ---
 
