@@ -3837,3 +3837,7 @@
 - 实现提交：`5d34828510c5cf0cfe213ad0f99783e032dea065`（capability）、`20887fe626f2ab81582deb8ca3ed200ac56e04bc`（Open 集成）；测试提交：`d7be5b515529754f430baaf956a9d8e1f8898901`。
 - 验证：Run `47030045179` 仍以 Job failure 结束，但 job `steps=null`、`logs_url=null`，未提供源码执行证据；本地未执行 gofmt / `go test ./...` / `go vet ./...`。本批实现和测试均待验收，不能计入已验证完成数。
 - 设计边界：Provider 负责具体缓冲策略；不在解释器中实现 OS-specific buffering，也不改变现有 FileSystem 适配器的接口兼容性。
+
+
+- 追加回归：`TestOpenSequentialLenPreservesConfigurationAndCloseFailures` 覆盖 buffer 配置失败与 Close 失败同时发生时，`errors.Join` 保留两条 cause，file number 保留以便 Close 重试；Provider 恢复后重试成功释放句柄。测试提交：`02d3123a767c496aa2aa78d07c35d0330d702fa1`。
+- 该提交对应 Run `47030182832` 仍为 Job failure 且无 steps/logs；仍待真实 Go 执行验收。
