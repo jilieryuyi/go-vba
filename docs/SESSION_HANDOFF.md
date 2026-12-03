@@ -2402,3 +2402,7 @@
 2. 补充 Open Len 配置失败且 Close 也失败的双错误保留测试，确认句柄仍可被 Close 重试。
 3. 校准 Input / Output / Append 的缺省缓冲长度与 Provider 约定，避免把 Random 默认 recordLen=128 误当作所有 Provider 的硬编码缓冲实现。
 4. 继续推进 Print/Input/Write/Get/Put/Seek 的 On Error 与 Err.Number 端到端矩阵。
+
+
+- 补充测试提交 `02d3123a767c496aa2aa78d07c35d0330d702fa1`：buffer 设置与 Close 同时失败时同时保留两条错误；Close 失败保留 file number 供重试，Provider 恢复后关闭成功。
+- 对应 Run `47030182832` 的 Job 无 steps/logs，不能作为源码测试失败或通过的证据。
