@@ -168,9 +168,10 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 	p.advance()
 
 	access := ast.VBAFileRead
-	if mode == ast.VBAFileOutput || mode == ast.VBAFileAppend {
+	switch mode {
+	case ast.VBAFileOutput:
 		access = ast.VBAFileWrite
-	} else if mode == ast.VBAFileBinary || mode == ast.VBAFileRandom {
+	case ast.VBAFileAppend, ast.VBAFileBinary, ast.VBAFileRandom:
 		access = ast.VBAFileReadWrite
 	}
 	if p.matchWord("access") {
