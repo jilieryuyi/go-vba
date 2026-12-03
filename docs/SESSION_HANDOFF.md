@@ -1,3 +1,11 @@
+## 2026-12-03 — 固定长度 String 数组的 ReDim / Erase 生命周期
+
+- 新增 `TestFixedLengthStringArrayReDimPreserveAndEraseLifecycle`，覆盖动态 `String * 2` 数组 ReDim 分配、元素写入、ReDim Preserve 扩展、Erase 释放、释放后默认元素值，以及再次 ReDim 后的新元素默认值。
+- ReDim Preserve 与 Erase 最终经 `cell.assignValue` 回写，因此复用数组整体规范化逻辑；固定长度元素的默认值保持空格填充。
+- 提交：`f77d9035`。该测试尚未获得有效 Runner 结果。
+
+---
+
 ## 2026-12-03 — 固定长度 String 数组整体写入规范化
 
 - 抽取 `normalizeFixedLengthString`，统一标量、数组元素的 UTF-16 code unit 宽度截断及空格补齐逻辑。
