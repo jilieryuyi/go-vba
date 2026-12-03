@@ -3642,3 +3642,11 @@
 - 新增 `Line Input #` 前瞻读取边界测试：Provider 在读取 lookahead 字节时同时返回 `n>0, io.EOF`，运行时回退位置，下一次读取仍能得到该字节，避免吞字节。
 - 提交：`e8ef0c0`、`382d270`、`668332b`、`96b123c`、`ee66960`、`7ffb3d9`。
 - 验收：未获得有效 CI steps/logs；本批未计入已验收进度。
+
+## 2026-12-03 本轮增量：文件元数据目录判定统一
+
+- 已完成：新增 `vbaFileInfoIsDir`，统一识别 `IsDir` 与 `vbDirectoryAttr`；FileLen、GetAttr、FileCopy、Kill、RmDir、ChDir 等相关路径采用一致判断。
+- 已提交：实现 `5f1f5cc`，回归测试 `148ab2f`，交接记录 `18b9fd2`。
+- 回归覆盖：仅设置 Directory 属性位的目录不能被 FileLen 当作普通文件，不能被 FileCopy 复制，也不能被 Kill 删除。
+- 验收状态：GitHub Actions Run `47017926477` 仍为 Runner 未分配（runner_id=0、steps=[]）；此前同批实现/测试 Run 也因相同原因失败。没有可用 Go 执行日志，因此不宣称 gofmt、`go test ./...`、`go vet ./...` 通过。
+- 后续：继续审查 FileSystem 元数据消费点与错误语义；处理 CI Runner 可观测性，再开展 Open Shared/Lock Provider 能力设计。
