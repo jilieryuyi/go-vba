@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"io/fs"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -31,6 +32,12 @@ func MapExecutionError(err error) *runtime.RuntimeError {
 		number = 28 // Out of stack space.
 	case errors.Is(err, ErrUnknownProcedure):
 		number = 35 // Sub or Function not defined.
+	case errors.Is(err, fs.ErrNotExist):
+		number = 53 // File not found.
+	case errors.Is(err, fs.ErrExist):
+		number = 58 // File already exists.
+	case errors.Is(err, fs.ErrPermission):
+		number = 70 // Permission denied.
 	}
 	if number == 0 {
 		return runtime.MapError(err)
