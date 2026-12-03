@@ -2,6 +2,8 @@ package interpreter
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -143,5 +145,56 @@ func TestMapExecutionErrorUsesCanonicalDescriptionWhenHostOmitsOne(t *testing.T)
 	}
 	if !errors.Is(mapped.Cause, ErrUnknownProcedure) {
 		t.Fatalf("mapped cause %v does not retain ErrUnknownProcedure", mapped.Cause)
+	}
+}
+
+
+func TestMapExecutionErrorClassifiesFilesystemFailures(t *testing.T) {
+	tests := []struct {
+		name string
+		err error
+		number int
+		description string
+	}{
+		{name: "missing path", err: fs.ErrNotExist, number: 53, description: "File not found"},
+		{name: "existing destination", err: fs.ErrExist, number: 58, description: "File already exists"},
+		{name: "permission denied", err: fs.ErrPermission, number: 70, description: "Permission denied"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			wrapped := fmt.Errorf("provider operation: %w", test.err)
+			mapped := MapExecutionError(wrapped)
+			if mapped == nil {
+				t.Fatal("MapExecutionError returned nil")
+			}
+			if mapped.Number != test.number || mapped.Description != test.description {
+				t.Fatalf("mapped error = (%d, %q), want (%d, %q)", mapped.Number, mapped.Description, test.number, test.description)
+			}
+			if !errors.Is(mapped.Cause, test.err) {
+				t.Fatalf("mapped cause %v does not retain %v", mapped.Cause, test.err)
+			}
+		})
+	}
+}
+
+func TestMapExecutionErrorPreservesExplicitHostFilesystemError(t *testing.T) {
+	hostErr := runtime.NewHostError(440, "Office storage denied", "Office.FileSystem", "", 0, fs.ErrPermission)
+	mapped := MapExecutionError(hostErr)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 440 || mapped.Description != "Office storage denied" || mapped.Source != "Office.FileSystem" {
+		t.Fatalf("host metadata was not preserved: %#v", mapped)
+	}
+}
+
+func TestMapExecutionErrorPreservesHostDescriptionForClassifiedFilesystemCause(t *testing.T) {
+	hostErr := runtime.NewHostError(0, "Virtual store reports missing item", "Office.VirtualFS", "", 0, fs.ErrNotExist)
+	mapped := MapExecutionError(hostErr)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 53 || mapped.Description != "Virtual store reports missing item" || mapped.Source != "Office.VirtualFS" {
+		t.Fatalf("mapped host error = %#v", mapped)
 	}
 }
