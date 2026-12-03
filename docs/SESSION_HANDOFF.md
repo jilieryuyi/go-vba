@@ -2100,3 +2100,18 @@
 2. 检查 Open AST 与 Parser 的 Lock/Shared 语法扩展点，先查官方 VBA 语法和共享模式定义。
 3. 为 Random 文件定位、LOF Long 边界、Put 失败后的文件位置增加端到端测试。
 4. 排查 Actions run 为何没有 steps/logs；workflow YAML 本身配置了 checkout、setup-go、gofmt、go test、go vet，但目前不能确认 runner 是否真正启动。
+
+
+## 2026-12-03 — P14：Provider 错误调用链与 Line Input 前瞻边界
+
+- P13 增加真实 Close / Seek / LOF 调用路径的 HostError 元数据保真测试，覆盖显式 440 与基于 `fs.ErrPermission` 分类的 VBA 70。
+- 增加 Random `PutFileRecord` Provider 短写映射 VBA 61 测试。
+- 增加 Reader 合法返回 `n>0, io.EOF` 的 Line Input lookahead 测试，验证 CR 后非 LF 字节回退后仍能由下一行读取。
+- 提交：`e8ef0c0`、`382d270`、`668332b`、`96b123c`、`ee66960`、`7ffb3d9`。
+- 仍无有效 Actions steps/logs，尚未验收。
+
+### 下一步
+
+1. 检查并补充 CR lookahead 返回 `n>0, non-EOF error` 时的回退与错误传播测试。
+2. 核查 Random 记录写入部分失败后的文件位置和重试行为。
+3. 查证微软 VBA Open 的 Shared / Lock 参数语法与语义，再确定 AST 和可选 Provider 接口。
