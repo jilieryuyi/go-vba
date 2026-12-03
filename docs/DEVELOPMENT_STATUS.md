@@ -4726,3 +4726,5 @@
 - 实现提交：03bcb12809b6475da92857c4ff3d8234790278c2、65eada83a2bff521093ca5f05b5e8f1b57857fbe、58d1b8226ae59b96a7131a8763e09128901b4436；测试提交：a7f6542817b3d8309e695346e6dc4b4dbc9a6700、28d558eeff357a978b12ad8e35e3378bc2998362。
 - 待有效 CI 执行 Go 1.23 的格式检查、定向测试、全量测试和 vet；当前不宣称通过。
 
+
+- CI：Run 47210674400（Go 1.23）原 Job 144626906434 显示 completed/failure，但 steps 为空、logs_url 为空；直接读取 steps 仍返回空数组，下载日志返回 BlobNotFound。已触发失败 Job 重跑，尚无重跑结果。该信息不足以判断 Go 代码测试是否失败或通过。
