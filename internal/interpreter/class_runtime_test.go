@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -492,5 +493,31 @@ func TestClassReleaseWithoutTerminatorUsesUnifiedCleanup(t *testing.T) {
 	}
 	if err := ctx.ReleaseObject(value); err != nil {
 		t.Fatalf("repeated release should be idempotent: %v", err)
+	}
+}
+
+
+func TestRegisterClassRejectsUnknownProcedureSignatureTypes(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "InvalidSignatureClass",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Consume",
+				Parameters: []*ast.Parameter{{
+					Name: "value",
+					Type: &ast.TypeReference{Name: "MissingClassType"},
+					Passing: ast.ByVal,
+				}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err == nil || !strings.Contains(err.Error(), "MissingClassType") {
+		t.Fatalf("RegisterClassModule error = %v, want unknown signature type MissingClassType", err)
+	}
+	if _, exists := ctx.classes["invalidsignatureclass"]; exists {
+		t.Fatal("class with an invalid procedure signature was registered")
 	}
 }
