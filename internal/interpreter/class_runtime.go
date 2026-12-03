@@ -272,65 +272,76 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 	return nil
 }
 
-// isPropertySetReferenceType enforces the VBA Property Set value-parameter
-// category. Unlike Property Let, a Property Set value need not have the same
-// declared type as a Variant-returning Property Get; it must accept an object
-// reference (or Variant).
-func isPropertySetReferenceType(valueType *ast.TypeReference, context *EvaluationContext, module *ast.Module) bool {
+// resolvedVBATypeKind is the interpreter's normalized declaration category.
+// Keeping this classification in one place prevents declaration validators
+// from treating every unknown identifier as an object type.
+type resolvedVBATypeKind uint8
+
+const (
+	vbaTypeUnknown resolvedVBATypeKind = iota
+	vbaTypeIntrinsic
+	vbaTypeObject
+	vbaTypeClass
+	vbaTypeUDT
+	vbaTypeEnum
+)
+
+func resolveVBATypeKind(valueType *ast.TypeReference, context *EvaluationContext, module *ast.Module) resolvedVBATypeKind {
 	if valueType == nil {
-		return false
+		return vbaTypeUnknown
 	}
-	if valueType.IsObject || valueType.IsVariant ||
-		strings.EqualFold(valueType.Name, "Object") ||
-		strings.EqualFold(valueType.Name, "Variant") {
-		return true
+	if valueType.IsObject || strings.EqualFold(valueType.Name, "Object") {
+		return vbaTypeObject
+	}
+	if valueType.IsVariant || strings.EqualFold(valueType.Name, "Variant") {
+		return vbaTypeIntrinsic
 	}
 	name := normalizeIdentifier(valueType.Name)
 	if name == "" {
-		return false
-	}
-	// A UDT is a value type, never a Property Set object reference. Include
-	// the current class's private declarations and the project's exported UDT
-	// registry (which also contains explicitly imported referenced UDTs).
-	if context != nil && context.userTypes[name] != nil {
-		return false
-	}
-	if module != nil {
-		for _, declaration := range module.Declarations {
-			if declared, ok := declaration.(*ast.UserTypeDeclaration); ok &&
-				declared != nil && normalizeIdentifier(declared.Name) == name {
-				return false
-			}
-		}
-	}
-	// Enum visibility follows module access. A module's own Private Enum
-	// is visible locally; another module (including a referenced project) must
-	// export the declaration before it can classify a type name as an Enum.
-	if hasVisibleEnumType(context, module, name, make(map[*EvaluationContext]bool)) {
-		return false
-	}
-	if context != nil {
-		if context.classes[name] != nil || context.objectFactories[name] != nil {
-			return true
-		}
-	}
-	if module != nil && normalizeIdentifier(module.Name) == name {
-		return true
+		return vbaTypeUnknown
 	}
 	switch strings.ToLower(strings.TrimSpace(valueType.Name)) {
 	case "byte", "boolean", "integer", "long", "longlong", "longptr",
 		"single", "double", "currency", "decimal", "date", "string",
 		"error", "void":
-		return false
-	default:
-		// Unknown names are not enough to establish object-reference semantics.
-		// A class type must be registered in this project or supplied by a
-		// host object factory; otherwise registration would silently accept
-		// misspelled names and unresolved UDTs as class types.
-		return false
+		return vbaTypeIntrinsic
 	}
+	if context != nil && context.userTypes[name] != nil {
+		return vbaTypeUDT
+	}
+	if module != nil {
+		for _, declaration := range module.Declarations {
+			switch declared := declaration.(type) {
+			case *ast.UserTypeDeclaration:
+				if declared != nil && normalizeIdentifier(declared.Name) == name {
+					return vbaTypeUDT
+				}
+			case *ast.EnumDeclaration:
+				if declared != nil && normalizeIdentifier(declared.Name) == name {
+					return vbaTypeEnum
+				}
+			}
+		}
+	}
+	if hasVisibleEnumType(context, module, name, make(map[*EvaluationContext]bool)) {
+		return vbaTypeEnum
+	}
+	if context != nil && (context.classes[name] != nil || context.objectFactories[name] != nil) {
+		return vbaTypeClass
+	}
+	if module != nil && normalizeIdentifier(module.Name) == name {
+		return vbaTypeClass
+	}
+	return vbaTypeUnknown
 }
 
+// isPropertySetReferenceType is intentionally a small policy layer over the
+// shared type classifier: Property Set accepts object references, not scalar,
+// UDT, Enum, or unresolved names.
+func isPropertySetReferenceType(valueType *ast.TypeReference, context *EvaluationContext, module *ast.Module) bool {
+	kind := resolveVBATypeKind(valueType, context, module)
+	return kind == vbaTypeObject || kind == vbaTypeClass
+}
 
 func hasVisibleEnumType(context *EvaluationContext, currentModule *ast.Module, typeName string, visited map[*EvaluationContext]bool) bool {
 	if context == nil || visited[context] {
