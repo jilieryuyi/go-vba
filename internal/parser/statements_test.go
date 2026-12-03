@@ -231,7 +231,7 @@ func TestParseOpenFileLockModes(t *testing.T) {
 		}
 	}
 	stmt, ok := parseStatements(t, `Open "default.txt" For Input As #5`)[0].(*ast.OpenFileStatement)
-	if !ok || stmt.LockSpecified || stmt.Lock != 0 {
+	if !ok || stmt.LockSpecified || stmt.Lock != ast.VBAFileShared {
 		t.Fatalf("omitted lock should preserve implicit Shared: %#v", stmt)
 	}
 }
