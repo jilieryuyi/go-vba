@@ -359,6 +359,12 @@ func validateEnumDeclarations(module *ast.Module) error {
 					return fmt.Errorf("procedure %q conflicts with Enum member %q", item.Name, member)
 				}
 			}
+		case *ast.EventDeclaration:
+			if item != nil {
+				if member, exists := memberNames[normalizeIdentifier(item.Name)]; exists {
+					return fmt.Errorf("event %q conflicts with Enum member %q", item.Name, member)
+				}
+			}
 		}
 	}
 	return nil
