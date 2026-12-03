@@ -4,6 +4,7 @@
 - 实现提交：2a61b6c36131748a8988e3d7f3e7242bf78b9883；测试修正提交：cf58d05b7efd1834b830dc959ffaef37bf6a2172、2ba884b902b2dd96834cb2fce5258b5bb531938e。
 - 依据：Microsoft Learn VBA 属性过程一致性错误说明及 Writing a property procedure。
 - 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...；未取得 Runner 证据前不宣称通过。
+- CI：Run 47207860169（Go 1.23）已触发重跑；原 Job 144616931384 失败但 steps/logs_url 为空，未提供 Runner 执行证据，暂不能判定为代码失败或通过。
 
 ### P6 — Private Property Set 值类型验证（2026-12-04，待 CI 验收）
 - 将 Property Set 值参数类型验证从 publicSetters 循环移入全量 setters 循环；Private Property Set 也必须在类注册阶段满足 Object、Variant 或类引用约束。
