@@ -1462,7 +1462,10 @@ func (o *classInstance) InvokeMemberWithNamedArguments(name string, supplied []H
 	parameters := procedure.Parameters
 	paramArrayIndex := -1
 	for i, parameter := range parameters {
-		if parameter != nil && parameter.ParamArray {
+		if parameter == nil {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: nil class member parameter", ErrUnsupportedArgument)
+		}
+		if parameter.ParamArray {
 			if i != len(parameters)-1 || parameter.Optional || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
 				return runtime.Variant{}, updated, fmt.Errorf("%w: ParamArray must be the final ByVal Variant parameter", ErrUnsupportedArgument)
 			}
