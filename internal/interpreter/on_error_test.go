@@ -673,6 +673,7 @@ func TestFileIOErrorsPopulateVBAErrStateUnderResumeNext(t *testing.T) {
 		"capturedDescription": runtime.String(""),
 		"duplicateNumber":    runtime.Long(0),
 		"badHandleNumber":    runtime.Long(0),
+		"dummy":              runtime.Long(0),
 	} {
 		if err := ctx.Variables.Declare(name, value, false); err != nil {
 			t.Fatal(err)
@@ -683,7 +684,7 @@ func TestFileIOErrorsPopulateVBAErrStateUnderResumeNext(t *testing.T) {
 		"On Error Resume Next\nLine Input #1, lineText\n" +
 		"capturedNumber = Err.Number\ncapturedDescription = Err.Description\n" +
 		"Open \"other.txt\" For Output As #1\nduplicateNumber = Err.Number\n" +
-		"badHandleNumber = Err.Number\n"
+		"dummy = EOF(99)\nbadHandleNumber = Err.Number\n"
 	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
