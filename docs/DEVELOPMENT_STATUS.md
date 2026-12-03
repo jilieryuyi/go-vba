@@ -1,3 +1,9 @@
+### P6 — 统一解释器类型分类入口（2026-12-04，待验收）
+- 新增 `resolveVBATypeKind`，集中分类 Intrinsic / Object / Class / UDT / Enum / Unknown。
+- Property Set 类型校验已改为使用统一分类器；新增类型分类矩阵与大小写不敏感测试。
+- 实现提交：`79689757df1a09bf61533728a02f8407a0754f8d`；测试提交：`d416ccd8d549f746fbfb0850f6542c7c798b89a6`。
+- 当前仅 Property Set 校验已接入；变量、参数、返回值等路径尚待迁移。测试待有效 CI Runner 验收。
+
 ### P6 — 引用项目 Enum 可见性（2026-12-04，待验收）
 - Property Set 类型检查现在递归检查已注册引用项目中的 Public/Global Enum，并遵守 Private Enum 的模块可见性边界；引用环通过 visited 集合保护。
 - 新增引用项目 Public Enum 拒绝、引用项目 Private Enum 不遮蔽本地同名 Class 的测试。
