@@ -138,6 +138,11 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: field end overflows int", name, field.Name)
 		}
 		end := field.Offset + width
+		// Keep externally supplied layouts bounded before allocating the byte map.
+		// This is also the maximum supported Random record size in this codec.
+		if end > 1<<24 {
+			return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: record size %d exceeds the %d-byte limit", name, field.Name, end, 1<<24)
+		}
 		if end > len(occupied) {
 			occupied = append(occupied, make([]bool, end-len(occupied))...)
 		}
