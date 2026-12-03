@@ -643,7 +643,7 @@ func TestPropertyAccessorOptionalAndParamArrayRules(t *testing.T) {
 			declarations: []*ast.ProcedureDeclaration{{
 				Kind: ast.PropertyLetProcedure, Name: "Item",
 				Parameters: []*ast.Parameter{
-					{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: &ast.LiteralExpression{Token: token.Token{Kind: token.Number, Lexeme: "0"}}},
+					{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("0")},
 					{Name: "value", Type: longType, Passing: ast.ByVal},
 				},
 				Body: parseStatementsForContext(""),
@@ -681,13 +681,13 @@ func TestPropertyAccessorOptionalAndParamArrayRules(t *testing.T) {
 			declarations: []*ast.ProcedureDeclaration{
 				{
 					Kind: ast.PropertyGetProcedure, Name: "Item",
-					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: &ast.LiteralExpression{Token: token.Token{Kind: token.Number, Lexeme: "0"}}}},
+					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("0")}},
 					ReturnType: longType, Body: parseStatementsForContext("Item = 0"),
 				},
 				{
 					Kind: ast.PropertyLetProcedure, Name: "Item",
 					Parameters: []*ast.Parameter{
-						{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: &ast.LiteralExpression{Token: token.Token{Kind: token.Number, Lexeme: "0"}}},
+						{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("0")},
 						{Name: "value", Type: longType, Passing: ast.ByVal},
 					},
 					Body: parseStatementsForContext(""),
@@ -699,7 +699,7 @@ func TestPropertyAccessorOptionalAndParamArrayRules(t *testing.T) {
 			declarations: []*ast.ProcedureDeclaration{
 				{
 					Kind: ast.PropertyGetProcedure, Name: "Item",
-					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: &ast.LiteralExpression{Token: token.Token{Kind: token.Number, Lexeme: "0"}}}},
+					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("0")}},
 					ReturnType: longType, Body: parseStatementsForContext("Item = 0"),
 				},
 				{
