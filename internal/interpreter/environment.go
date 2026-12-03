@@ -34,6 +34,8 @@ type variable struct {
 	declaredObjectType   string
 	declaredUDTType      string
 	declaredUDTIdentity  string
+	declaredEnumType     string
+	declaredEnumIdentity string
 	allowIdentitylessUDT bool
 	arrayFixed           bool
 	arrayDeclared        bool
