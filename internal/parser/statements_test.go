@@ -440,3 +440,57 @@ func TestParseOpenWithoutModeDefaultsToRandom(t *testing.T) {
 		}
 	}
 }
+
+
+func TestParseLockUnlockFileStatements(t *testing.T) {
+	cases := []struct {
+		source string
+		lock bool
+		rangePresent bool
+		startPresent bool
+		endPresent bool
+	}{
+		{source: "Lock #1", lock: true},
+		{source: "Lock #1, 7", lock: true, rangePresent: true, startPresent: true, endPresent: true},
+		{source: "Lock 1, 3 To 9", lock: true, rangePresent: true, startPresent: true, endPresent: true},
+		{source: "Lock #1, To 9", lock: true, rangePresent: true, endPresent: true},
+		{source: "Unlock #2", lock: false},
+		{source: "Unlock #2, 4 To 6", lock: false, rangePresent: true, startPresent: true, endPresent: true},
+	}
+	for _, tc := range cases {
+		statements := parseStatements(t, tc.source)
+		if len(statements) != 1 {
+			t.Fatalf("%q: got %d statements", tc.source, len(statements))
+		}
+		var fileNumber ast.Expression
+		var recordRange *ast.FileRecordRange
+		if tc.lock {
+			stmt, ok := statements[0].(*ast.LockFileStatement)
+			if !ok { t.Fatalf("%q: got %T, want LockFileStatement", tc.source, statements[0]) }
+			fileNumber, recordRange = stmt.FileNumber, stmt.Range
+		} else {
+			stmt, ok := statements[0].(*ast.UnlockFileStatement)
+			if !ok { t.Fatalf("%q: got %T, want UnlockFileStatement", tc.source, statements[0]) }
+			fileNumber, recordRange = stmt.FileNumber, stmt.Range
+		}
+		if fileNumber == nil || (recordRange != nil) != tc.rangePresent {
+			t.Fatalf("%q: malformed file number/range: %#v", tc.source, statements[0])
+		}
+		if recordRange != nil && ((recordRange.Start != nil) != tc.startPresent || (recordRange.End != nil) != tc.endPresent) {
+			t.Fatalf("%q: range = %#v", tc.source, recordRange)
+		}
+	}
+}
+
+func TestLockUnlockParserRejectsIncompleteRanges(t *testing.T) {
+	for _, source := range []string{"Lock", "Unlock #", "Lock #1,", "Unlock #1, To", "Lock #1, 2 To", "Unlock #1, 1 To 2 To 3"} {
+		t.Run(source, func(t *testing.T) {
+			tokens, lexDiagnostics := lexer.New(source).Scan()
+			if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+			statements, diagnostics := New(tokens).ParseStatements()
+			if len(statements) != 0 || len(diagnostics) == 0 {
+				t.Fatalf("accepted invalid source: statements=%#v diagnostics=%+v", statements, diagnostics)
+			}
+		})
+	}
+}
