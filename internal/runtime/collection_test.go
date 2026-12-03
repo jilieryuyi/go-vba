@@ -150,3 +150,83 @@ func TestCollectionKeysUseUnicodeCaseInsensitiveComparison(t *testing.T) {
 		t.Fatalf("Count after folded-key remove = %d, want 1", c.Count())
 	}
 }
+
+type collectionObjectIdentity struct{ value int }
+
+func TestCollectionPreservesObjectIdentityAndNothing(t *testing.T) {
+	original := &collectionObjectIdentity{value: 42}
+	c := NewCollection()
+	if err := c.Add(ObjectValue(original), "object", Missing(), Missing()); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Add(Nothing(), "nothing", Missing(), Missing()); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := c.Item(String("OBJECT"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := got.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if object != original {
+		t.Fatalf("Collection.Item object identity = %p, want %p", object, original)
+	}
+
+	nothing, err := c.Item(String("nothing"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nothing.Kind() != NothingKind {
+		t.Fatalf("Nothing item kind = %v, want Nothing", nothing.Kind())
+	}
+
+	enumerator, err := c.VBAForEach()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, more, err := enumerator.Next()
+	if err != nil || !more {
+		t.Fatalf("first enumeration = %v, %v, %v", first, more, err)
+	}
+	firstObject, err := first.Object()
+	if err != nil || firstObject != original {
+		t.Fatalf("enumerated object = %p, %v; want %p", firstObject, err, original)
+	}
+	second, more, err := enumerator.Next()
+	if err != nil || !more || second.Kind() != NothingKind {
+		t.Fatalf("second enumeration = %v, %v, %v; want Nothing", second, more, err)
+	}
+}
+
+func TestCollectionSetDefaultWithArgumentsPreservesObjectReference(t *testing.T) {
+	original := &collectionObjectIdentity{value: 7}
+	c := NewCollection()
+	if err := c.Add(String("before"), "entry", Missing(), Missing()); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetDefaultWithArguments([]Variant{String("entry")}, ObjectValue(original)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.InvokeDefault([]Variant{String("entry")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := got.Object()
+	if err != nil || object != original {
+		t.Fatalf("Set/Item object identity = %p, %v; want %p", object, err, original)
+	}
+	if err := c.SetDefaultWithArguments([]Variant{String("entry")}, Nothing()); err != nil {
+		t.Fatal(err)
+	}
+	got, err = c.InvokeDefault([]Variant{String("entry")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Kind() != NothingKind {
+		t.Fatalf("Set Item Nothing kind = %v, want Nothing", got.Kind())
+	}
+}
+
