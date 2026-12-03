@@ -1396,3 +1396,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 当前仅自动布局固定宽度标量和嵌套 UDT。数组、String（AST 尚无固定长度元数据）、Variant、Object、未知类型均明确拒绝；LongPtr 也不自动编码，因为现有文件 codec 尚无明确目标位数表示。
 - 新增测试覆盖递归嵌套布局、字段 offset、结构尾部 padding、缺失 ABI 对齐配置，以及不支持字段元数据的拒绝行为。
 - 该 API 目前构建并返回布局，不自动注册到全局 UDT layout registry；调用方应确认 ABI profile 后再显式注册。没有计入 VBA/Office 兼容完成任务。
+
+
+## 2026-12-03 — ABI 尾部 padding 注册一致性修复
+
+- 修复 `RegisterVBAUDTLayout` 重新校验布局时丢失 ABI profile 聚合尾部 padding 的问题。现在重新校验字段跨度后，会保留调用方显式给出的合法 aggregate size，并拒绝小于字段末端或超过 16 MiB 的尺寸。
+- 增加测试确保 Byte 字段在 8 字节结构对齐 profile 下，构建得到的 8 字节布局注册后仍为 8 字节，而不是缩回 1 字节。
+- 自动布局计算也增加对齐后记录尺寸上限检查。
