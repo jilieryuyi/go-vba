@@ -876,6 +876,17 @@ func (c *EvaluationContext) declaredUDTType(reference *ast.TypeReference) string
 	return ""
 }
 
+func fixedStringLength(reference *ast.TypeReference) (int, bool, error) {
+	if reference == nil || !strings.EqualFold(strings.TrimSpace(reference.Name), "String") || reference.FixedLength == nil {
+		return 0, false, nil
+	}
+	length, ok := literalInteger(reference.FixedLength)
+	if !ok || length < 1 || length > 1<<20 {
+		return 0, true, fmt.Errorf("fixed-length String requires a positive integer literal no greater than %d", 1<<20)
+	}
+	return int(length), true, nil
+}
+
 func (c *EvaluationContext) declaredObjectType(reference *ast.TypeReference) string {
 	if reference == nil || reference.IsVariant || reference.IsObject {
 		return ""
@@ -1870,6 +1881,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 						cell.allowIdentitylessUDT = c.acceptsIdentitylessHostUDT(udtType, cell.declaredUDTIdentity)
 					}
 				}
+				if length, fixed, lengthErr := fixedStringLength(parameter.Type); lengthErr != nil {
+					return runtime.Variant{}, lengthErr
+				} else if fixed {
+					if err := frame.DeclareFixedLengthString(parameter.Name, length); err != nil {
+						return runtime.Variant{}, err
+					}
+				}
 				continue
 			}
 			if argument.missing {
@@ -1943,6 +1961,11 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 							return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires UDT %s (%s), got %s (%s)", ErrUDTTypeMismatch, parameter.Name, udtType, expectedIdentity, argument.cell.declaredUDTType, argument.cell.declaredUDTIdentity)
 						}
 					}
+					if length, fixed, lengthErr := fixedStringLength(parameter.Type); lengthErr != nil {
+						return runtime.Variant{}, lengthErr
+					} else if fixed && argument.cell.fixedStringLength != length {
+						return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires String * %d, got fixed length %d", ErrUnsupportedArgument, parameter.Name, length, argument.cell.fixedStringLength)
+					}
 				}
 			}
 			if err := frame.BindReference(parameter.Name, argument.cell); err != nil {
@@ -2015,6 +2038,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
 			if identity, identityErr := value.UserDefinedTypeIdentity(); identityErr == nil && identity == "" {
 				cell.allowIdentitylessUDT = c.acceptsIdentitylessHostUDT(udtType, cell.declaredUDTIdentity)
+			}
+		}
+		if length, fixed, lengthErr := fixedStringLength(parameter.Type); lengthErr != nil {
+			return runtime.Variant{}, lengthErr
+		} else if fixed {
+			if err := frame.DeclareFixedLengthString(parameter.Name, length); err != nil {
+				return runtime.Variant{}, err
 			}
 		}
 	}
