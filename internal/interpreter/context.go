@@ -931,6 +931,13 @@ func (c *EvaluationContext) variableDefault(reference *ast.TypeReference) (runti
 }
 
 func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference, visiting map[string]bool) (runtime.Variant, runtime.Kind, bool, error) {
+	if reference != nil && strings.EqualFold(strings.TrimSpace(reference.Name), "String") && reference.FixedLength != nil {
+		length, ok := literalInteger(reference.FixedLength)
+		if !ok || length < 1 || length > 1<<20 {
+			return runtime.Variant{}, 0, false, fmt.Errorf("fixed-length String requires a positive integer literal no greater than %d", 1<<20)
+		}
+		return runtime.String(strings.Repeat(" ", int(length))), runtime.StringKind, true, nil
+	}
 	initial, kind, typed, err := variableDefault(reference)
 	if err == nil || reference == nil {
 		return initial, kind, typed, err
