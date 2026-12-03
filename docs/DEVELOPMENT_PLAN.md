@@ -1526,3 +1526,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 验证 Kelvin sign、长 s、希腊 sigma 等特殊大小写字符。
 - [ ] 明确多字符扩展及 locale-specific 比较仍需宿主比较器。
 - **实现状态：** 使用 `unicode.SimpleFold` 构造规范化键，替代 `strings.ToLower`；新增特殊 Unicode 字符及 ß/ss 不扩展测试。提交 `e801098f`、`25a274b3`，待 CI 验收。
+
+
+### P6-DICTIONARY-HOST-COMPARER — 宿主键比较器注入（2026-12-03）
+- [ ] 为 Dictionary 增加可注入的键比较器接口。
+- [ ] 允许宿主比较器处理 Option Compare、Access DatabaseCompare 和 LCID 模式。
+- [ ] 确保比较器只能在字典为空时替换，避免索引失效。
+- **实现状态：** 新增 `DictionaryKeyComparer`、`NewDictionaryWithKeyComparer`、`SetKeyComparer`；默认实现继续仅支持 Binary/Text，宿主实现可处理 -1、2、LCID。新增宿主比较器和锁定行为测试。提交 `e3ca5f07`、`7ae475e2`，待 CI 验收。
