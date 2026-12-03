@@ -77,7 +77,8 @@ func (s *memoryVBAStream) Size() (int64, error) {
 
 type memoryIOFileSystem struct {
 	*testFileSystem
-	files map[string]*memoryVBAStream
+	files     map[string]*memoryVBAStream
+	lockModes map[string]VBAFileLock
 }
 
 func (fs *memoryIOFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
@@ -104,6 +105,18 @@ func (fs *memoryIOFileSystem) OpenFile(path string, mode VBAFileMode, access VBA
 	return stream, nil
 }
 
+func (fs *memoryIOFileSystem) OpenFileWithLock(path string, mode VBAFileMode, access VBAFileAccess, lock VBAFileLock) (VBAFileStream, error) {
+	stream, err := fs.OpenFile(path, mode, access)
+	if err != nil {
+		return nil, err
+	}
+	if fs.lockModes == nil {
+		fs.lockModes = make(map[string]VBAFileLock)
+	}
+	fs.lockModes[path] = lock
+	return stream, nil
+}
+
 func newFileIOContext() (*EvaluationContext, *memoryIOFileSystem) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	fs := &memoryIOFileSystem{
@@ -114,6 +127,41 @@ func newFileIOContext() (*EvaluationContext, *memoryIOFileSystem) {
 	}
 	ctx.SetFileSystem(fs)
 	return ctx, fs
+}
+
+func TestOpenLockModeIsPassedToProvider(t *testing.T) {
+	tests := []struct {
+		source string
+		want   VBAFileLock
+	}{
+		{`Open "shared.txt" For Output Shared As #1`, VBAFileShared},
+		{`Open "read.txt" For Binary Access Read Lock Read As #2`, VBAFileLockRead},
+		{`Open "write.txt" For Binary Access Write Lock Write As #3`, VBAFileLockWrite},
+		{`Open "both.txt" For Random Lock Read Write As #4`, VBAFileLockReadWrite},
+	}
+	ctx, fs := newFileIOContext()
+	for _, test := range tests {
+		executeFileSource(t, ctx, test.source)
+	}
+	for _, test := range []struct {
+		path string
+		want VBAFileLock
+	}{
+		{"shared.txt", VBAFileShared},
+		{"read.txt", VBAFileLockRead},
+		{"write.txt", VBAFileLockWrite},
+		{"both.txt", VBAFileLockReadWrite},
+	} {
+		if got := fs.lockModes[test.path]; got != test.want {
+			t.Errorf("%s lock = %d, want %d", test.path, got, test.want)
+		}
+	}
+	if got := ctx.openFiles[1].lock; got != VBAFileShared {
+		t.Fatalf("file handle lock = %d, want Shared", got)
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestVBAFileNumbersAndOutputAppend(t *testing.T) {
