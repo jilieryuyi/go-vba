@@ -1454,3 +1454,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] RaiseEvent 将 handler 错误包装返回，调用方可用 errors.Is/errors.As 检查根因。
 - [ ] 当前分发遇到 handler 错误后停止后续 handler；移除故障订阅后，后续 RaiseEvent 可正常继续。
 - **实现状态：** 新增错误传播、短路与下一次分发恢复测试，待 Go 1.23 执行验收。
+
+### P6-ASNEW-RETRY-FAILED-CONSTRUCTION — As New 子对象构造失败重试（2026-12-03）
+- [ ] As New 类字段首次惰性构造失败时，不缓存 Nothing 或半初始化对象。
+- [ ] 修复构造依赖后再次读取应重试，并在成功后稳定返回同一实例。
+- **实现状态：** 新增字段数组边界依赖缺失/补齐的端到端回归测试；现有闭包仅在 newClassInstance 成功后写入 stored，待 Go 1.23 验收。
