@@ -3,7 +3,8 @@ package interpreter
 import (
 	"encoding/binary"
 	"errors"
-	"fmt"\n\t"math/rand"
+	"fmt"
+	"math/rand"
 	"strconv"
 	"strings"
 	"time"
@@ -110,7 +111,8 @@ type EvaluationContext struct {
 	projectExecution       *ProjectExecutionCoordinator
 	callStack              []runtime.ErrorFrame
 	projectReferences      map[string]*EvaluationContext
-	pendingCallSite        source.Span\n\trandom                 *rand.Rand\n\tlastRandom             float32
+	pendingCallSite        source.Span
+	random                 *rand.Rand\n\tlastRandom             float32
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
@@ -133,7 +135,8 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		builtinFunctions:    make(map[string]BuiltinFunction),
 		formatLocale:        InvariantFormatLocale{},
 		errState:            &errState{},
-		projectExecution:    NewProjectExecutionCoordinator(),\n\t\trandom:              rand.New(rand.NewSource(1)),
+		projectExecution:    NewProjectExecutionCoordinator(),
+		random:              rand.New(rand.NewSource(1)),
 	}
 	_ = context.registerBuiltInObjectFactories()
 	_ = context.registerBuiltInFunctions()
