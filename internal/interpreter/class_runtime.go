@@ -109,6 +109,9 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 			definition.events[eventKey] = item
 		}
 	}
+	if err := validateClassLifecycleProcedures(definition); err != nil {
+		return fmt.Errorf("%w: class %s: %v", ErrUnsupportedStatement, module.Name, err)
+	}
 	if err := validatePropertyAccessorContracts(definition); err != nil {
 		return fmt.Errorf("%w: class %s: %v", ErrInvalidInterfaceImplementation, module.Name, err)
 	}
@@ -367,6 +370,36 @@ func sameExpression(left, right ast.Expression) bool {
 	default:
 		return false
 	}
+}
+
+
+// validateClassLifecycleProcedures checks reserved lifecycle members at class
+// registration time. A malformed declaration must not silently turn lifecycle
+// callbacks into ordinary, never-invoked members.
+func validateClassLifecycleProcedures(definition *classDefinition) error {
+	if definition == nil {
+		return nil
+	}
+	for _, lifecycleName := range []string{"Class_Initialize", "Class_Terminate"} {
+		declarations := definition.procedures[normalizeIdentifier(lifecycleName)]
+		if len(declarations) == 0 {
+			continue
+		}
+		if len(declarations) != 1 {
+			return fmt.Errorf("%s must be declared exactly once", lifecycleName)
+		}
+		procedure := declarations[0]
+		if procedure == nil || procedure.Kind != ast.SubProcedure {
+			return fmt.Errorf("%s must be a Sub procedure", lifecycleName)
+		}
+		if len(procedure.Parameters) != 0 {
+			return fmt.Errorf("%s must not declare parameters", lifecycleName)
+		}
+		if procedure.ReturnType != nil {
+			return fmt.Errorf("%s cannot declare a return type", lifecycleName)
+		}
+	}
+	return nil
 }
 
 func (o *classInstance) VBATypeName() string {
