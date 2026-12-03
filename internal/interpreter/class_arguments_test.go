@@ -527,3 +527,56 @@ func TestHostClassInvocationPreservesEmptyParamArrayAndMissingOptional(t *testin
 		t.Fatalf("omitted Optional Variant kind = %v, want Missing", missing.Kind())
 	}
 }
+
+func TestHostClassInvocationReturnsByRefWriteBackValues(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "HostWriteBackService",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "Mutate",
+				Parameters: []*ast.Parameter{
+					{Name: "target", Type: longType, Passing: ast.ByRef},
+					{Name: "copy", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("target = target + copy\ncopy = 999"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostWriteBackService"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class instance type = %T", object)
+	}
+
+	result, updated, err := instance.InvokeMemberWithWriteBack("Mutate", []runtime.Variant{
+		runtime.Long(10), runtime.Long(5),
+	})
+	if err != nil {
+		t.Fatalf("InvokeMemberWithWriteBack: %v", err)
+	}
+	if result.Kind() != runtime.EmptyKind {
+		t.Fatalf("Sub result kind = %v, want Empty", result.Kind())
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated argument count = %d, want 2", len(updated))
+	}
+	if got, _ := updated[0].Int64(); got != 15 {
+		t.Fatalf("ByRef write-back = %d, want 15", got)
+	}
+	if got, _ := updated[1].Int64(); got != 5 {
+		t.Fatalf("ByVal argument changed to %d, want original value 5", got)
+	}
+}
