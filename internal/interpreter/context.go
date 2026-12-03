@@ -2499,6 +2499,9 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		}
 		udtLayout = &layout
 	} else if current.Kind() == runtime.ArrayKind && !dynamicArray && cell.arrayElementDefault.Kind() == runtime.UserDefinedKind {
+		if identityErr := c.validateVBAUDTArrayDeclarationIdentity(current, cell.arrayElementDefault, "Get"); identityErr != nil {
+			return identityErr
+		}
 		typeName, typeErr := cell.arrayElementDefault.UserDefinedTypeName()
 		if typeErr != nil {
 			return typeErr
@@ -2663,6 +2666,35 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	return c.assign(target.Name, value, ast.LetAssignment)
 }
 
+// validateVBAUDTArrayDeclarationIdentity prevents values with the same
+// textual UDT name but a different VBA declaration from crossing typed array
+// file boundaries. Identity-less values are accepted only for explicitly
+// permitted host-injected values.
+func (c *EvaluationContext) validateVBAUDTArrayDeclarationIdentity(array runtime.Variant, declaredElement runtime.Variant, operation string) error {
+	expectedName, err := declaredElement.UserDefinedTypeName()
+	if err != nil {
+		return err
+	}
+	expectedIdentity, err := declaredElement.UserDefinedTypeIdentity()
+	if err != nil {
+		return err
+	}
+	elements, err := array.Elements()
+	if err != nil {
+		return err
+	}
+	for index, element := range elements {
+		actualName, nameErr := element.UserDefinedTypeName()
+		actualIdentity, identityErr := element.UserDefinedTypeIdentity()
+		if nameErr != nil || identityErr != nil || element.Kind() != runtime.UserDefinedKind ||
+			!strings.EqualFold(actualName, expectedName) ||
+			(actualIdentity != expectedIdentity && !(actualIdentity == "" && c.acceptsIdentitylessHostUDT(expectedName, expectedIdentity))) {
+			return fmt.Errorf("%s: UDT array element %d must be %s (%s); got %s (%s)", operation, index, expectedName, expectedIdentity, actualName, actualIdentity)
+		}
+	}
+	return nil
+}
+
 // executePutFile serializes supported VBA values and writes them using the
 // file mode's native position unit and string representation.
 func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) error {
@@ -2696,6 +2728,9 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	}
 	var data []byte
 	if value.Kind() == runtime.ArrayKind && !dynamicArray && arrayElementDefault.Kind() == runtime.UserDefinedKind {
+		if identityErr := c.validateVBAUDTArrayDeclarationIdentity(value, arrayElementDefault, "Put"); identityErr != nil {
+			return identityErr
+		}
 		typeName, typeErr := arrayElementDefault.UserDefinedTypeName()
 		if typeErr != nil {
 			return typeErr
