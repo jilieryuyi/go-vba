@@ -181,6 +181,18 @@ func TestRandomGetShortRecordMapsToInputPastEnd(t *testing.T) {
 }
 
 
+type partialErrorVBAStream struct {
+	VBAFileStream
+	writeErr error
+}
+
+func (s partialErrorVBAStream) Write(data []byte) (int, error) {
+	if len(data) == 0 {
+		return 0, s.writeErr
+	}
+	return len(data) - 1, s.writeErr
+}
+
 type shortWriteVBAStream struct {
 	VBAFileStream
 }
@@ -232,5 +244,78 @@ func TestRandomPutShortWriteRetainsRecordContext(t *testing.T) {
 	}
 	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 61 {
 		t.Fatalf("PutFileRecord mapped error = %#v, want VBA 61", mapped)
+	}
+}
+
+
+func TestBinaryGetPartialReadIncludesByteCount(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["partial-read.bin"] = &memoryVBAStream{data: []byte{0x01}}
+	if err := ctx.OpenFileNumber(44, "partial-read.bin", VBAFileBinary, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ctx.GetFileBytes(44, nil, 3)
+	if !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("GetFileBytes error = %v, want io.ErrUnexpectedEOF", err)
+	}
+	if !strings.Contains(err.Error(), "Get: read 1 of 3 bytes") {
+		t.Fatalf("GetFileBytes error = %v, want partial byte count", err)
+	}
+}
+
+func TestBinaryPutPartialWritePreservesProviderErrorAndByteCount(t *testing.T) {
+	providerErr := errors.New("provider write failure")
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(45, "partial-write.bin", VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[45]
+	file.stream = partialErrorVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
+
+	err := ctx.PutFileBytes(45, nil, []byte{1, 2, 3})
+	if !errors.Is(err, providerErr) {
+		t.Fatalf("PutFileBytes error = %v, want provider error", err)
+	}
+	if !strings.Contains(err.Error(), "Put: write 2 of 3 bytes") {
+		t.Fatalf("PutFileBytes error = %v, want partial byte count", err)
+	}
+}
+
+func TestRandomGetPartialReadIncludesRecordAndByteCount(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["partial-record.bin"] = &memoryVBAStream{data: []byte{1, 2}}
+	if err := ctx.OpenFileNumber(46, "partial-record.bin", VBAFileRandom, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(46, 4); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ctx.GetFileRecord(46, 1)
+	if !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("GetFileRecord error = %v, want io.ErrUnexpectedEOF", err)
+	}
+	if !strings.Contains(err.Error(), "Get: read record 1: read 2 of 4 bytes") {
+		t.Fatalf("GetFileRecord error = %v, want record and partial byte count", err)
+	}
+}
+
+func TestRandomPutPartialWritePreservesProviderErrorAndRecordContext(t *testing.T) {
+	providerErr := errors.New("provider record write failure")
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(47, "partial-record-write.bin", VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(47, 3); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[47]
+	file.stream = partialErrorVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
+
+	err := ctx.PutFileRecord(47, 2, []byte{1, 2, 3})
+	if !errors.Is(err, providerErr) {
+		t.Fatalf("PutFileRecord error = %v, want provider error", err)
+	}
+	if !strings.Contains(err.Error(), "Put: write record 2: wrote 2 of 3 bytes") {
+		t.Fatalf("PutFileRecord error = %v, want record and partial byte count", err)
 	}
 }
