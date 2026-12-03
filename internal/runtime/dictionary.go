@@ -89,15 +89,19 @@ func (d *Dictionary) Item(key Variant) (Variant, error) {
 	if d == nil {
 		return Variant{}, ErrDictionaryKeyMissing
 	}
-	d.mu.RLock()
-	defer d.mu.RUnlock()
+	// Scripting.Dictionary.Item is a read/write default property: requesting a
+	// missing key creates that entry with an Empty value.
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	normalized, err := d.key(key)
 	if err != nil {
 		return Variant{}, err
 	}
 	value, exists := d.values[normalized]
 	if !exists {
-		return Empty(), nil
+		value = Empty()
+		d.keys = append(d.keys, key.Clone())
+		d.values[normalized] = value
 	}
 	return value.Clone(), nil
 }
