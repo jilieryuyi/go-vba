@@ -1,3 +1,12 @@
+## 2026-12-03 — Dictionary 索引扫描失败原子性
+
+- SetKey 与 Remove 的有序 keys 扫描过去忽略 comparer 错误，存在 map 已删除但 keys 未同步的潜在索引损坏风险。
+- 现在均采用先定位、后变更：扫描 comparer 错误使用 %w 包装返回；没有成功定位键时不修改任何数据。
+- 新增可按调用次数注入错误的 host comparer 测试，覆盖 SetKey 第三次 comparer 调用失败和 Remove 第二次 comparer 调用失败，并断言 Count、Exists、Item 原样保持。
+- 提交：c57e6290、8506d06d。CI 待真实 Go 1.23 Runner 验收。
+- 下一步：扩展 comparer 错误注入矩阵至 Items/Keys 视图 API；评估其现有无 error 返回签名是否应引入显式错误视图方法，避免吞错；随后继续 Dictionary Item 对象引用及 Let/Set 的语言级差异测试。
+
+---
 ## 2026-12-03 — Dictionary comparer 错误链与双工厂回归
 - Actions Run 47142580975（Test (Go 1.23)）状态 failure，但 Job steps=null、logs_url=null，未启动有效 Runner；测试结果未知，不得宣称通过或归因为代码失败。
 
