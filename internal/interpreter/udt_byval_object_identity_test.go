@@ -82,6 +82,65 @@ func TestByValVariantUDTClonesValuesButPreservesHostObjectIdentity(t *testing.T)
 }
 
 
+func TestByValVariantUDTPreservesAliasedHostObjectFields(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	counter := &udtByValHostCounter{}
+	payload := runtime.UserDefinedValue("Payload", map[string]runtime.Variant{
+		"Left":  runtime.ObjectValue(counter),
+		"Right": runtime.ObjectValue(counter),
+		"Count": runtime.Long(4),
+	})
+	if err := ctx.DeclareVariable("payload", payload); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "UDTByValAliasedHostObjects",
+		Declarations: []ast.Declaration{
+			procedure("TouchAliasedPayload", ast.SubProcedure,
+				[]*ast.Parameter{{
+					Name: "item", Passing: ast.ByVal,
+					Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+				}}, nil, "item.Left.Increment: item.Right.Increment: item.Count = 100"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute([]ast.Statement{
+		&ast.ExpressionStatement{Expression: parseExpressionForContext("TouchAliasedPayload(payload)")},
+	}); err != nil {
+		t.Fatalf("call ByVal Variant with aliased host object fields: %v", err)
+	}
+
+	got, err := ctx.Variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"Left", "Right"} {
+		value, fieldErr := got.Field(field)
+		if fieldErr != nil {
+			t.Fatalf("read caller field %s: %v", field, fieldErr)
+		}
+		object, objectErr := value.Object()
+		if objectErr != nil {
+			t.Fatalf("read caller object %s: %v", field, objectErr)
+		}
+		if object != counter {
+			t.Fatalf("caller field %s lost original host object identity", field)
+		}
+	}
+	count, err := got.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := count.Int64(); n != 4 {
+		t.Fatalf("caller payload.Count = %d, want 4 (ByVal UDT value must be isolated)", n)
+	}
+	if counter.calls != 2 {
+		t.Fatalf("shared host object Increment calls = %d, want 2 (alias identity must be preserved)", counter.calls)
+	}
+}
+
 func TestByValVariantArrayIsolatedFromCaller(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	values := runtime.ArrayWithLowerBound([]runtime.Variant{runtime.Long(10), runtime.Long(20)}, 0)
