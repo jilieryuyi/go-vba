@@ -1619,3 +1619,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 增加注册期正反向回归测试：Object/Variant Property Set 接受，Long Property Set 拒绝。
 - [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
 - **实现提交：** 6ed7f41df1ab0311d889d6c7126caa0f502b6a56；**测试提交：** 0f5ab2724ac19fcd777c51e2871f7b78ad963bff。
+
+
+### P6-PRIVATE-PROPERTY-SET-TYPE — Private Property Set 值类型验证（2026-12-04）
+- [x] Property Set 值类型验证覆盖 Public/Default/Global 与 Private 访问器。
+- [x] Private Property Set 的 Object、Variant 合法，Long 等标量拒绝。
+- [x] Private Property Let 标量不受对象引用约束。
+- [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
+- **实现提交：** 843496b42930b521dac31738521c0109d4adac4e；**测试提交：** 776f391f1fbc1e73c4f748023316964c5ae9ca2f。
