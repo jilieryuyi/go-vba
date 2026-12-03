@@ -1,3 +1,12 @@
+### P6 — Dictionary.Items 错误传播（2026-12-03，CI 待验收）
+
+- 新增 ItemsChecked() (Variant, error)：有序键重新归一化期间若宿主 comparer 失败，立即返回带上下文错误；若发现 ordered key 在 values 中缺失，也返回一致性错误，不生成部分数组。
+- Dictionary.InvokeMember("Items") 已切换到 ItemsChecked()，VBA 运行时调用可收到错误，而非静默跳过异常键。
+- 保留 Items() 旧签名以降低 Go API 破坏性；该便利 API 在错误时返回空数组，运行时集成必须使用 ItemsChecked()。
+- 新增测试：comparer 在第二个键失败时 InvokeMember("Items") 传播 errors.Is 根因；正常路径验证完整顺序和值。
+- 提交：d1805727、12231665、2c5b4b20。
+- CI 尚未取得本轮提交的 Go 1.23 有效执行日志；本轮测试待验收。
+- 计划登记任务统计：374/641 (58.3%)，不代表 VBA 兼容率。
 ### P6 — Dictionary 索引扫描失败原子性（2026-12-03，待 CI 验收）
 
 - 修复 Dictionary.SetKey：扫描 keys 有序索引时，comparer 错误不再被忽略；先完成旧键定位，再执行 map/key slice 修改。扫描失败时原键和值保持不变。
