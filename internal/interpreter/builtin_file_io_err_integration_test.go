@@ -161,3 +161,38 @@ func TestGetPutShortWriteErrorsReachVBAErrNumber(t *testing.T) {
 		})
 	}
 }
+
+
+func TestSequentialPrintWriteShortWritesReachVBAErrNumber(t *testing.T) {
+	tests := []struct {
+		name      string
+		statement string
+	}{
+		{name: "Print short write", statement: `Print #1, "value"`},
+		{name: "Write short write", statement: `Write #1, "value"`},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, _ := newFileIOContext()
+			if err := executeFileSourceResultForTest(ctx, `Open "sequential-short-write.txt" For Output As #1`); err != nil {
+				t.Fatalf("open file: %v", err)
+			}
+			file := ctx.openFiles[1]
+			file.stream = shortWriteVBAStream{VBAFileStream: file.stream}
+
+			source := "On Error Resume Next\n" + test.statement
+			if err := executeFileSourceResultForTest(ctx, source); err != nil {
+				t.Fatalf("execute %s: %v", test.name, err)
+			}
+			value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+			if err != nil {
+				t.Fatalf("read Err.Number: %v", err)
+			}
+			got, err := value.Int64()
+			if err != nil || got != 61 {
+				t.Fatalf("Err.Number = %d, %v; want 61 (Disk full)", got, err)
+			}
+		})
+	}
+}
