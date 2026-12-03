@@ -287,4 +287,28 @@ func TestWithEventsFailedReplacementKeepsPreviousBinding(t *testing.T) {
 	last, err := ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
 	if err != nil { t.Fatal(err) }
 	if got, _ := last.Int64(); got != 41 { t.Fatalf("LastValue after failed replacement = %d, want 41", got) }
+
+	// A later successful replacement must detach both old subscriptions and
+	// activate the replacement source as one committed binding.
+	replacement, err := ctx.Evaluate(parseExpressionForContext("New CompleteEventSource"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("replacementSource", replacement); err != nil { t.Fatal(err) }
+	replacementObject, _ := replacement.Object()
+	replacementInstance := replacementObject.(*classInstance)
+	if err := ctx.Execute(parseStatementsForContext("sink.Attach(replacementSource)")); err != nil {
+		t.Fatalf("successful WithEvents replacement: %v", err)
+	}
+	if got := len(goodInstance.listeners["changed"]); got != 0 { t.Fatalf("old Changed subscriptions after successful replacement = %d, want 0", got) }
+	if got := len(goodInstance.listeners["renamed"]); got != 0 { t.Fatalf("old Renamed subscriptions after successful replacement = %d, want 0", got) }
+	if got := len(replacementInstance.listeners["changed"]); got != 1 { t.Fatalf("replacement Changed subscriptions = %d, want 1", got) }
+	if got := len(replacementInstance.listeners["renamed"]); got != 1 { t.Fatalf("replacement Renamed subscriptions = %d, want 1", got) }
+
+	if err := ctx.Execute(parseStatementsForContext("goodSource.FireChanged(77)")); err != nil { t.Fatalf("old source after replacement: %v", err) }
+	last, err = ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := last.Int64(); got != 41 { t.Fatalf("old source changed sink after replacement: %d, want 41", got) }
+	if err := ctx.Execute(parseStatementsForContext("replacementSource.FireChanged(52)")); err != nil { t.Fatalf("replacement source event: %v", err) }
+	last, err = ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := last.Int64(); got != 52 { t.Fatalf("replacement source value = %d, want 52", got) }
 }
