@@ -1103,6 +1103,46 @@ func TestUDTArrayElementPreservesDeclaredTypeForAssignmentAndByRef(t *testing.T)
 	}
 }
 
+func TestByRefFixedLengthStringArrayRequiresMatchingElementWidth(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	stringType := func(length string) *ast.TypeReference {
+		return &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext(length)}
+	}
+	arrayDecl := func(name, length string) *ast.VariableDeclarator {
+		return &ast.VariableDeclarator{
+			Name: name, Type: stringType(length), IsArray: true,
+			Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("1"), Upper: parseExpressionForContext("2")}},
+		}
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			arrayDecl("codes3", "3"), arrayDecl("codes2", "2"),
+		}},
+		procedure("WriteFixedArray", ast.SubProcedure, []*ast.Parameter{
+			{Name: "items", Passing: ast.ByRef, Type: stringType("3"), IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
+		}, nil, "items(1) = \"ABCDE\""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute([]ast.Statement{
+		&ast.ExpressionStatement{Expression: parseExpressionForContext("WriteFixedArray(codes3)")},
+	}); err != nil {
+		t.Fatalf("matching fixed-width array should bind: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("codes3(1)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if actual, _ := got.Text(); actual != "ABC" {
+		t.Fatalf("ByRef fixed-width array element = %q, want ABC", actual)
+	}
+	_, err = ctx.Evaluate(parseExpressionForContext("WriteFixedArray(codes2)"))
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("mismatched fixed-width array error = %v, want ErrUnsupportedArgument", err)
+	}
+}
+
 func TestByRefArrayParameterSharesWholeArrayStorage(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
