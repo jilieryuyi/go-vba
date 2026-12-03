@@ -2228,3 +2228,6 @@
 - 新增 Parser 与 interpreter/provider 集成测试，覆盖正常重命名、打开文件拒绝、目标已存在错误。
 - 提交：AST `d20bd32`、Parser `c2b5d17`、Provider `5b4ba0d`、Interpreter `6b5b766`、测试 `330ce7a`、测试导入修正 `0da81c8`。
 - 未运行本地 Go 测试；等待 GitHub Actions 实际执行。下一步：补 Name 路径/卷语义与错误号映射，再实现文件属性与时间能力的边界校验。
+
+- 规范复核补充：`Name` 的 old/new pathname 不得为空，也不得包含 `*` / `?` 通配符；违反时包装 `ErrBadFileNumber`（VBA 52）。新增 wildcard / 空路径错误映射测试。提交：`fdd2867`、`f7bf1b4`。
+- Microsoft Learn 说明 `Name` 的目标名不能已存在、不能用于打开文件，且不接受通配符；目标冲突和平台/卷限制由 `FileSystemRenamer` Provider 实施，Provider 应返回 `fs.ErrExist` / `fs.ErrPermission` 等可映射错误。
