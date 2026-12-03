@@ -1,3 +1,11 @@
+### P6 — Dictionary 索引扫描失败原子性（2026-12-03，待 CI 验收）
+
+- 修复 Dictionary.SetKey：扫描 keys 有序索引时，comparer 错误不再被忽略；先完成旧键定位，再执行 map/key slice 修改。扫描失败时原键和值保持不变。
+- 修复 Dictionary.Remove：先完成有序键定位，只有 comparer 检查成功且定位到键后才删除 map 条目和 keys 元素；扫描错误保留根因。
+- 新增 Nth-call failing comparer 测试，分别在 SetKey 的第三次 comparer 调用、Remove 的第二次 comparer 调用注入失败，验证错误可由 errors.Is 识别、Count/Exists/Item 均保持原状。
+- 提交：生产实现 c57e6290；回归测试 8506d06d。
+- CI：当前提交尚未获得 Go 1.23 Runner 实际执行结果；必须执行 gofmt、go test ./...、go vet ./... 后才能验收。
+- 累计登记任务：372/638 (58.3%)；仅表示计划清单交付率，不代表 VBA 兼容率。
 ### P6 — Dictionary comparer 错误链与双工厂验证（2026-12-03，待 CI 验收）
 
 - internal/runtime/dictionary.go 的 Dictionary.key 现在为宿主 comparer 返回的错误增加 Scripting.Dictionary key comparison 上下文，同时使用 %w 保留原始错误链，宿主可通过 errors.Is/errors.As 识别 provider 错误。
