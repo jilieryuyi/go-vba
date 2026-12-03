@@ -3948,3 +3948,12 @@
 - 支持 `String * N` 的受限布局路径，但必须由 ABI profile 显式选择当前 codec 支持的 ASCII 编码，并提供 String 字段对齐；长度作为固定字节宽度。此限制不代表已验证 Microsoft Office 的所有字符串 ABI。
 - `RegisterVBAUDTLayout` 校验数组维度数量、上下界与声明一致；固定 String 长度与布局字节宽度一致且编码为 ASCII。
 - 新增解析、数组/字符串布局及注册测试。需要 Go 1.23 CI 正常执行后才能确认编译/测试通过。
+
+
+### 2026-12-03 — P6 UDT 固定长度 String 解码语义修正（待验证）
+
+- 修复 UDT 二进制布局解码固定长度 String 时使用 TrimRight 删除尾部空格的问题。固定长度字段现在保留完整声明宽度；填充空格属于字段值的一部分，避免读取后 Len/后续写回丢失长度信息。
+- 更新回归测试：宽度为 8 的字段写入 "Ada" 后，读回值必须为 "Ada     " 且长度为 8。
+- 实现提交：57728a4d9a7c373d625c64b86da80443ebb04457；测试提交：5e7da9d92f3159ec2d2de445f238ceb5f89a929a。
+- GitHub Actions 对测试提交未返回 workflow_runs；当前无法验证 gofmt、go test ./...、go vet ./...。本项暂不计入完成数，进度不变。
+- 兼容性边界：当前 codec 仍只支持显式声明 ASCII 编码的固定长度 String；不代表已完成 Office ANSI/Unicode code page、UDT ABI 或 Get/Put 差分验证。
