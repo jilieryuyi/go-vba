@@ -2068,3 +2068,18 @@
 1. 检查 `ReadLineFileNumber` 的 CRLF 前瞻在 Provider 返回 `n>0, err!=nil` 时的字节语义与恢复策略。
 2. 为 Seek/Size/Close 注入 HostError Number、Description、Source 测试，确保宿主元数据在上下文包装后仍保留。
 3. Open 的 Shared/Lock 参数需增加 AST 模型和可选 Provider 能力接口，避免破坏既有 FileSystemIO 合约；按微软 VBA 语法与共享语义分阶段接入。
+
+
+## 2026-12-03 — P12：HostError 包装保真与 Random 记录边界测试
+
+- 增加 HostError 经多层 `%w` 包装后的元数据保真测试：分类型 HostError 保留宿主描述和 Help 元数据；显式非零 Number 不被底层 cause 覆盖。
+- 增加 Random 记录偏移溢出测试，以及短记录 Get 的 EOF 错误号映射测试。
+- 提交：`5d2128e`、`bcf52b5`、`23f719c`。
+- Actions 最近运行 `47016308748` 返回 job `steps=null`；日志接口也未提供可读日志，无法定位实际失败阶段。本轮未宣称测试通过。
+
+### 下一步
+
+1. 继续检查 Random Get/Put 的文件位置和短写 Provider 故障注入。
+2. 将 HostError 保真测试扩展到真实 Close/Seek/Size 调用路径，而不只测统一错误映射器。
+3. 解决 Actions runner 可观测性，确保测试结果有实际执行证据。
+4. 再推进 Open Shared/Lock：先查证 Microsoft VBA 语法与共享锁语义，再设计可选 Provider 能力接口，不破坏现有 FileSystemIO。
