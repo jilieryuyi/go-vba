@@ -437,8 +437,15 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 	}
 	previousVariables, previousOptions := c.Variables, c.Options
 	c.Variables, c.Options = instance.fields, definition.options
+	constructed := false
 	defer func() {
 		c.Variables, c.Options = previousVariables, previousOptions
+		if !constructed {
+			// Field declaration and array-bound evaluation can fail before
+			// Class_Initialize runs. Keep every failed construction on the
+			// same idempotent cleanup path as initializer failures.
+			instance.finishDispose()
+		}
 	}()
 	for _, field := range definition.fields {
 		if field == nil {
@@ -528,6 +535,7 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 		}
 	}
 	instance.initialized = true
+	constructed = true
 	return runtime.ObjectValue(instance), nil
 }
 
