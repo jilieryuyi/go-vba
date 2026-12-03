@@ -924,10 +924,7 @@ func TestClassDefaultIndexedPropertySetPreservesObjectReference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	child, err := ctx.Evaluate(parseExpressionForContext("New DefaultIndexedChild"))
-	if err != nil {
-		t.Fatalf("create object assigned through default Property Set: %v", err)
-	}
+	child := runtime.ObjectValue(&testHostObject{})
 	if err := ctx.DeclareVariable("item", item); err != nil {
 		t.Fatal(err)
 	}
