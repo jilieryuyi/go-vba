@@ -226,7 +226,7 @@ func (c *EvaluationContext) openFile(number int, operation string) *vbaOpenFile 
 }
 
 
- // LockFileNumber restricts external access to the whole file or an inclusive
+// LockFileNumber restricts external access to the whole file or an inclusive
  // 1-based record (Random) / byte (Binary) range. Sequential modes lock the
  // whole file regardless of the supplied range, as required by VBA.
 func (c *EvaluationContext) LockFileNumber(number int, start, end *int64) error {
