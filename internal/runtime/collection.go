@@ -207,6 +207,9 @@ func (c *Collection) SetDefaultWithArguments(arguments []Variant, value Variant)
 
 // LetMemberWithArguments supports assignment through the default Item property.
 func (c *Collection) LetMemberWithArguments(name string, args []Variant, value Variant) error {
+	if c == nil {
+		return ErrCollectionIndex
+	}
 	if !strings.EqualFold(name, "item") || len(args) != 1 {
 		return fmt.Errorf("unsupported Collection assignment: %s", name)
 	}
