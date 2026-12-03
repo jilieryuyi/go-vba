@@ -886,3 +886,70 @@ func TestClassObjectValuedPropertyDelegatesToChildDefaultMember(t *testing.T) {
 		t.Fatalf("parent.Child(2) = %d, %v; want 63", value, err)
 	}
 }
+
+
+func TestClassDefaultIndexedPropertySetPreservesObjectReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	module := &ast.Module{
+		Name: "DefaultIndexedObjectSlot",
+		Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{
+			Name: "Item.VB_UserMemId",
+			Value: parseExpressionForContext("0"),
+		}},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mObject", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Item", Access: ast.PublicAccess,
+				ReturnType: objectType,
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set Item = mObject"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Item", Access: ast.PublicAccess,
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("Set mObject = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register default indexed object property: %v", err)
+	}
+	item, err := ctx.Evaluate(parseExpressionForContext("New DefaultIndexedObjectSlot"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := ctx.Evaluate(parseExpressionForContext("New DefaultIndexedChild"))
+	if err != nil {
+		t.Fatalf("create object assigned through default Property Set: %v", err)
+	}
+	if err := ctx.DeclareVariable("item", item); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("child", child); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set item(1) = child")); err != nil {
+		t.Fatalf("Set indexed default property: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("item(1)"))
+	if err != nil {
+		t.Fatalf("read indexed default object property: %v", err)
+	}
+	gotObject, err := got.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantObject, err := child.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotObject != wantObject {
+		t.Fatalf("default Property Set stored object %T, want same reference %T", gotObject, wantObject)
+	}
+}
