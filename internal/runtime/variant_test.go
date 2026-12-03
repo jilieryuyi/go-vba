@@ -201,7 +201,7 @@ func TestVariantEnumTypeMetadataSurvivesCloneAndIsNotPartOfNumericOperations(t *
 	if !ok || name != "Mode" || identity != "project.module.mode" {
 		t.Fatalf("cloned Enum metadata = %q, %q, %v", name, identity, ok)
 	}
-	plain, err := Convert(value, LongKind)
+	plain, err := Convert(Integer(12), LongKind)
 	if err != nil {
 		t.Fatal(err)
 	}
