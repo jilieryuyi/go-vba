@@ -1,3 +1,14 @@
+## 2026-12-03 — 固定长度 String 赋值补齐与截断
+
+- `variable` 新增固定长度字符串元数据；`Environment.DeclareFixedLengthString` 将声明长度绑定到变量存储单元。
+- `assignValue` 对固定长度 String 的 Let 赋值先执行 VBA String 转换，再按 UTF-16 code unit 截断或以空格补齐；不再只在初始化时生成空格。
+- `declareLocal` 改用 `variableDefaultForType`，并为模块/过程局部的标量 `String * n` 声明注册长度约束。长度必须为 1..1 MiB 的整数常量。
+- 新增 `TestFixedLengthStringAssignmentsPadAndTruncateByUTF16Units`，覆盖超长文本截断、短文本补空格，以及双 UTF-16 code unit 字符。
+- 当前范围限制：UDT 字段写入、固定长度 String 数组元素、ByRef 参数/属性参数的固定长度元数据传播仍需后续补齐；UTF-16 边界切断代理对的完整 BSTR 行为也需 Office 差分验证。
+- 提交：`bb56dec7`（运行时赋值规则）、`f41ba219`（声明元数据接入）、`2da2c240`（回归测试）。CI 尚无有效 Runner 结果，待验证。
+
+---
+
 ## 2026-12-03 — 固定长度 String 默认值初始化
 
 - `EvaluationContext.variableDefaultForType` 现在识别 `String * n` 声明：要求长度是 1..1 MiB 范围内的正整数常量，并在变量/UDT 字段初始化时生成恰好 n 个空格。
