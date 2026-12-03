@@ -944,7 +944,7 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 		_, err := o.invokePropertySetter(setter, []runtime.Variant{value})
 		return err
 	}
-	if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) {
+	if o.hasReadOnlyProperty(name) && !o.hasDeclaredField(name) {
 		return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name)
 	}
 	if err := o.checkFieldAccess(name); err != nil {
@@ -953,9 +953,12 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 	return o.fields.Assign(name, value, ast.LetAssignment)
 }
 
-func (o *classInstance) hasReadOnlyScalarProperty(name string) bool {
-	getter := o.findProcedure(name, ast.PropertyGetProcedure)
-	return getter != nil && getter.ReturnType != nil && !getter.ReturnType.IsObject
+func (o *classInstance) hasReadOnlyProperty(name string) bool {
+	// A Property Get without the matching assignment-kind setter is read-only
+	// regardless of whether its value is scalar, Variant, or an object reference.
+	// Restricting this check to scalar return types lets indexed object properties
+	// fall through to array-field assignment and produces the wrong VBA error.
+	return o.findProcedure(name, ast.PropertyGetProcedure) != nil
 }
 
 func (o *classInstance) hasDeclaredField(name string) bool {
@@ -979,7 +982,7 @@ func (o *classInstance) SetMember(name string, value runtime.Variant) error {
 		_, err := o.invokePropertySetter(setter, []runtime.Variant{value})
 		return err
 	}
-	if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) {
+	if o.hasReadOnlyProperty(name) && !o.hasDeclaredField(name) {
 		return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name)
 	}
 	if err := o.checkFieldAccess(name); err != nil {
@@ -1002,7 +1005,7 @@ func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.
 		_, err := o.invokePropertySetter(setter, values)
 		return err
 	}
-	if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) {
+	if o.hasReadOnlyProperty(name) && !o.hasDeclaredField(name) {
 		return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name)
 	}
 	indices, err := arrayArgumentIndices(arguments)
@@ -1026,7 +1029,7 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 		_, err := o.invokePropertySetter(setter, values)
 		return err
 	}
-	if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) {
+	if o.hasReadOnlyProperty(name) && !o.hasDeclaredField(name) {
 		return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name)
 	}
 	indices, err := arrayArgumentIndices(arguments)
@@ -1051,7 +1054,7 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 		return ErrUnsupportedArgument
 	}
 	if procedure == nil {
-		if o.hasReadOnlyScalarProperty(name) && !o.hasDeclaredField(name) {
+		if o.hasReadOnlyProperty(name) && !o.hasDeclaredField(name) {
 			return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name)
 		}
 		values, err := caller.evaluateIndexedArguments(supplied)
