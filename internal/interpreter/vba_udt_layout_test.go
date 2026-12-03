@@ -260,6 +260,76 @@ func TestVBAUDTLayoutNestedTypeMismatchAndArrayMetadataValidation(t *testing.T) 
 	}
 }
 
+func TestVBAUDTLayoutFixedArrayOfNestedUDTRoundTrip(t *testing.T) {
+	child, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
+		{Name: "X", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Y", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTLayout("Drawing", []VBAUDTFieldLayout{
+		{Name: "Points", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.UserDefinedKind,
+			ArrayElementNested: &child, ArrayBounds: []runtime.ArrayBound{{Lower: 1, Upper: 2}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, pair := range [][2]int32{{10, 20}, {30, 40}} {
+		value := runtime.UserDefinedValue("Point", map[string]runtime.Variant{
+			"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+		})
+		if err := points.SetArrayAt([]int64{int64(i + 1)}, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Points": points})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(encoded) != 16 {
+		t.Fatalf("encoded size = %d, want 16", len(encoded))
+	}
+	decoded, err := layout.Decode(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotPoints := decoded["Points"]
+	for i, want := range [][2]int64{{10, 20}, {30, 40}} {
+		got, err := gotPoints.ArrayAt([]int64{int64(i + 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name, _ := got.UserDefinedTypeName(); name != "Point" {
+			t.Fatalf("element %d type = %q, want Point", i+1, name)
+		}
+		x, err := got.Field("X")
+		if err != nil {
+			t.Fatal(err)
+		}
+		y, err := got.Field("Y")
+		if err != nil {
+			t.Fatal(err)
+		}
+		xv, _ := x.Int64()
+		yv, _ := y.Int64()
+		if xv != want[0] || yv != want[1] {
+			t.Fatalf("element %d = (%d,%d), want (%d,%d)", i+1, xv, yv, want[0], want[1])
+		}
+	}
+	reencoded, err := layout.Encode(decoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(reencoded, encoded) {
+		t.Fatalf("nested UDT array round-trip changed bytes: got %x, want %x", reencoded, encoded)
+	}
+}
+
 func TestVBAUDTLayoutRejectsOverflowingFixedArrayBounds(t *testing.T) {
 	tests := []struct {
 		name  string
