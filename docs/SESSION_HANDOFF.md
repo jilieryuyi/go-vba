@@ -1,3 +1,14 @@
+## 2026-12-03 — UDT 固定数组支持嵌套 UDT 元素
+
+- `VBAUDTFieldLayout.ArrayElementNested` 描述固定数组的嵌套 UDT 元素布局；布局验证会深拷贝元数据，元素步长取子 UDT Size。
+- Encode/Decode 对每个数组元素调用子布局 codec；resolver 支持 UDT 声明中的固定数组字段，按元素 UDT 的聚合对齐布局。注册阶段校验声明类型和每一维上下界。
+- 新增 `Point` / `Drawing.Points(1 To 2) As Point` resolver 与 codec 往返测试。
+- 实现提交：`1386269b`、`8019300c`、`4240d418`、`46b3db6e`、`1f20a9a3`；测试：`8fe5b811`、`f00a498c`。
+- 尚未取得 Go 1.23 Runner 的真实执行结果；不能声称编译或测试通过。此轮不增加完成率。
+- 后续重点：检查 Get # 将数组 UDT 解码到既有目标时是否保留每个元素的模块声明 identity；增加源码级 Random Get/Put 数组 UDT 往返；取得真实 Office 样例校准 ABI/编码。
+
+---
+
 ## 2026-12-03 — 固定长度 String 往返一致性补强
 
 - `VBAUDTLayout.Decode` 保留完整固定宽度；新增 encode → decode → encode 字节相等断言，覆盖 padding 空格不被丢失且二次写回不改变记录。
