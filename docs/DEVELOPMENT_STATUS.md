@@ -4232,3 +4232,12 @@
 - 新增正向与负向注册测试，验证失败不会污染类注册表。
 - 提交：`a01c8bf484c974a0bed20798bb9d0bb38ccac608`、`29c3da953f41ba84ed68e43921a845803e0cccbf`。
 - 尚未获得有效 Go 1.23 Runner 执行结果；本项待 `gofmt`、`go test ./...`、`go vet ./...` 验收，不计入已验证完成项。
+
+
+### 2026-12-03 — 生命周期失败路径的 WithEvents 资源清理（待验收）
+
+- `Class_Initialize` 执行失败现在统一进入 `finishDispose`，不只解绑 WithEvents，还会清理实例 listeners 与 static locals。
+- 新增初始化阶段先订阅后失败的回归测试；扩展 `Class_Terminate` 执行报错后仍清理事件订阅、重复释放保持幂等的测试。
+- 将参数错误的 `Class_Terminate` 测试调整为注册期拒绝，符合前一轮生命周期声明校验。
+- 提交：`2cb605d7`、`c0f056a8`、`f1172be9`、`55c0c6e6`、`78af9dbe`。
+- Actions Run `47114294831` 的 Job 未启动 Runner（`steps=null`、`logs_url=null`）；未获得 Go 1.23 测试执行证据，故本项待验收，不计入已验证完成数。
