@@ -71,6 +71,9 @@ func (p *Parser) parseStatement() ast.Statement {
 	if strings.EqualFold(t.Lexeme, "open") {
 		return p.parseOpenFileStatement()
 	}
+	if strings.EqualFold(t.Lexeme, "name") {
+		return p.parseRenameFileStatement()
+	}
 	if strings.EqualFold(t.Lexeme, "close") {
 		return p.parseCloseFileStatement()
 	}
@@ -1284,4 +1287,29 @@ func (p *Parser) parseLockUnlockFileStatement(lock bool) ast.Statement {
 		return &ast.LockFileStatement{NodeBase: ast.NodeBase{Span: span}, FileNumber: fileNumber, Range: recordRange}
 	}
 	return &ast.UnlockFileStatement{NodeBase: ast.NodeBase{Span: span}, FileNumber: fileNumber, Range: recordRange}
+}
+
+
+// parseRenameFileStatement parses VBA's Name old-path As new-path statement.
+func (p *Parser) parseRenameFileStatement() ast.Statement {
+	start := p.advance()
+	oldPath := p.parse(0)
+	if oldPath == nil {
+		p.errorAt(p.peek(), diagPAR102, "expected old pathname after Name")
+		return nil
+	}
+	if !p.matchWord("as") {
+		p.errorAt(p.peek(), diagPAR102, "expected As between old and new pathnames")
+		return nil
+	}
+	newPath := p.parse(0)
+	if newPath == nil {
+		p.errorAt(p.peek(), diagPAR102, "expected new pathname after As")
+		return nil
+	}
+	return &ast.RenameFileStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: newPath.GetSpan().End}},
+		OldPath: oldPath,
+		NewPath: newPath,
+	}
 }
