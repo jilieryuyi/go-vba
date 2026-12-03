@@ -660,3 +660,77 @@ func TestInterfaceViewSupportsNamedHostArgumentsAndByRefWriteBack(t *testing.T) 
 		t.Fatalf("host input was mutated to %d, want original 10", got)
 	}
 }
+
+func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IHostIndexed", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: longType,
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "HostIndexedStore", Kind: ast.ClassModule, Implements: []string{"IHostIndexed"},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IHostIndexed_Item",
+				Parameters: []*ast.Parameter{
+					{Name: "slot", Type: longType, Passing: ast.ByVal},
+					{Name: "stored", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mValue = stored + slot"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IHostIndexed_Value",
+				ReturnType: longType, Body: parseStatementsForContext("_IHostIndexed_Value = mValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim item As IHostIndexed\nSet item = New HostIndexedStore")); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Variables.Get("item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, ok := object.(*classInterfaceView)
+	if !ok {
+		t.Fatalf("interface value type = %T", object)
+	}
+	err = view.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
+		{Name: "newValue", Value: runtime.Long(40)},
+		{Name: "index", Value: runtime.Long(2)},
+	}, ast.LetAssignment)
+	if err != nil {
+		t.Fatalf("named interface Property Let: %v", err)
+	}
+	got, err := view.ReadMember("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 42 {
+		t.Fatalf("stored property value = %d, want 42", number)
+	}
+}
