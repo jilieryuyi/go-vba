@@ -4299,3 +4299,10 @@
 - 新增 `TestClassInvocationRestoresCallerContextAfterProcedureError`，令类过程发生运行时错误，检查调用方变量环境、过程注册表、模块选项及当前对象恢复。
 - 提交：`2e9e9c31`、`f78f7958`、`e3034042`、`2e2c1ebc`；本轮文档随后提交。
 - Actions 仍未提供 Go 1.23 Runner steps/logs；不得宣称测试通过。
+
+### 2026-12-03 — 事件回调错误传播与 As New 构造重试（待验收）
+
+- 新增 `TestRaiseEventPropagatesHandlerErrorAndStopsCurrentDispatch`：handler 返回 sentinel 错误时，RaiseEvent 保留错误链（`errors.Is` 可识别），并停止当前分发的后续 handler；取消故障订阅后，下一次分发正常执行。
+- 新增 `TestAsNewClassFieldRetriesAfterChildConstructionFailure`：As New 子类首次因数组上界依赖不存在而构造失败，随后补齐依赖，再次读取成功；重复读取返回同一对象。现有 `declareAsNew` 只在 `newClassInstance` 成功后更新闭包存储，本轮以回归测试锁定该语义。
+- 提交：`56ea5734`、`9ec39b22`；本轮文档提交随后记录。
+- 未获得 Go 1.23 Runner 的实际 steps/logs，测试仍待验收。
