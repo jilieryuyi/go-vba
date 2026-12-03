@@ -47,7 +47,9 @@ type FileSystemMutator interface {
 }
 
 // FileSystemPatternMutator is an optional extension for wildcard deletion by
-// VBA Kill. The provider owns pattern matching and sandbox enforcement.
+// VBA Kill. The provider owns pattern matching and sandbox enforcement. It must
+// never treat a directory as a deletable file: directory metadata is represented
+// by either VBAFileInfo.IsDir or the vbDirectory bit in VBAFileInfo.Attributes.
 type FileSystemPatternMutator interface {
 	RemoveFiles(pattern string) error
 }
