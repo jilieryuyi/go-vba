@@ -148,3 +148,68 @@ func TestSameNamedUDTsInDifferentProjectsHaveDistinctRuntimeIdentities(t *testin
 		t.Fatalf("changing second project identity after registration = %v, want ErrProjectIdentityImmutable", err)
 	}
 }
+
+
+func TestRegisterVBAUDTLayoutRejectsDeclaredFieldTypeMismatch(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterModule(&ast.Module{
+		Name: "Types",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record",
+				Fields: []*ast.VariableDeclarator{udtField("Count", "Long")},
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Double and Long happen to occupy the same number of bytes in this
+	// codec, but they are not interchangeable VBA field declarations.
+	wrong, err := NewVBAUDTLayout("Record", []VBAUDTFieldLayout{
+		{Name: "Count", Kind: runtime.DoubleKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(wrong); err == nil {
+		t.Fatal("expected a same-width but different declared field type to be rejected")
+	}
+
+	correct, err := NewVBAUDTLayout("Record", []VBAUDTFieldLayout{
+		{Name: "Count", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(correct); err != nil {
+		t.Fatalf("register matching layout: %v", err)
+	}
+}
+
+func TestRegisterVBAUDTLayoutRejectsArrayShapeMismatch(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterModule(&ast.Module{
+		Name: "ArrayTypes",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record",
+				Fields: []*ast.VariableDeclarator{{
+					Name: "Values", Type: udtType("Long"), IsArray: true,
+					Dimensions: []*ast.ArrayBound{{Lower: nil, Upper: nil}},
+				}},
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTLayout("Record", []VBAUDTFieldLayout{
+		{Name: "Values", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err == nil {
+		t.Fatal("expected scalar layout for declared array field to be rejected")
+	}
+}
