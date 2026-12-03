@@ -208,6 +208,17 @@ func validatePropertyAccessorContracts(contract *classDefinition) error {
 			if len(setter.Parameters) == 0 {
 				return fmt.Errorf("property %s setter must declare a value parameter", propertyName)
 			}
+			for index, parameter := range setter.Parameters {
+				if parameter == nil {
+					return fmt.Errorf("property %s setter parameter %d is nil", propertyName, index+1)
+				}
+				if parameter.ParamArray {
+					return fmt.Errorf("property %s setter cannot declare ParamArray parameters", propertyName)
+				}
+				if index == len(setter.Parameters)-1 && parameter.Optional {
+					return fmt.Errorf("property %s setter value parameter must be required", propertyName)
+				}
+			}
 			if getter == nil {
 				continue // Write-only properties have no getter contract to compare.
 			}
