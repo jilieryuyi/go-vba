@@ -4705,3 +4705,12 @@
 - 当前边界：Variant 运算结果不应继承 Enum 身份；本轮未扩展所有运算符/内建函数的转换矩阵，也未完成跨项目 Enum 声明导入 API。Go Runner 尚未提供可用日志，不能宣称测试通过。
 
 - CI 追踪补记：本轮提交触发 Run 47205885044（Go 1.23），初次结果为 failure；对失败 Job 144609790303 执行了一次 rerun，重跑 Job 144610050861 仍为 failure，且两次日志均返回 BlobNotFound、steps 为 null。该结果无法区分编译/测试失败与 Actions 日志基础设施问题，不能据此宣称测试通过。需要在可读日志或本地 Go 环境中复跑。
+
+
+### 2026-12-04 — Property Optional/ParamArray 规则纠正（待验收）
+- 复核微软文档时发现 Property Get/Let 语法页中的通用 arglist 描述与属性专属编译错误说明存在冲突。后者明确列出“属性过程定义 Optional 或 ParamArray 参数”为编译错误原因。
+- 因此撤销本轮前一提交中允许 Optional 索引参数、允许独立 Property Get ParamArray 的实现；现在类注册阶段对 Property Get/Let/Set 所有参数统一拒绝 Optional 与 ParamArray。
+- 测试调整为：Get Optional、Get ParamArray、Let Optional 索引、Let ParamArray 索引、Set Optional、Set ParamArray 均拒绝；普通 required Get/Let 签名仍接受。删除了基于 Optional Property 索引的端到端测试，因为该声明本身应被拒绝。
+- 实现提交：81c515562143031eea58e06c22662ed87580e5ae；测试提交：b37fd3458175bf62c484a15f62790130680fc85f。
+- 依据：Microsoft Learn “Definitions of property procedures for the same property are inconsistent”。需进一步以 MS-VBAL 与 Office 编译器实测消除文档页面之间的语法说明冲突。
+- CI 尚未获得有效 Runner 日志，不宣称测试通过。
