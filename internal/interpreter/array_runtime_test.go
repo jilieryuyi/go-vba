@@ -165,9 +165,6 @@ ReDim Preserve points(-2 To 2)
 			t.Fatalf("points(%d).%s = %v, %v; want %d", check.index[0], check.field, value, numberErr, check.want)
 		}
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
 	bounds, err := array.ArrayBounds()
 	if err != nil {
 		t.Fatal(err)
