@@ -68,6 +68,11 @@ func TestWithEventsAutomaticallyBindsAndUnbindsClassEvents(t *testing.T) {
 				ReturnType: longType,
 				Body:       parseStatementsForContext("LastValue = mLast"),
 			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("missingVariable = 1"),
+			},
 		},
 	}
 	if err := ctx.RegisterClassModule(sourceClass); err != nil {
@@ -133,8 +138,11 @@ func TestWithEventsAutomaticallyBindsAndUnbindsClassEvents(t *testing.T) {
 	if len(sourceInstance.listeners["changed"]) != 1 {
 		t.Fatalf("source listeners before sink release = %d, want 1", len(sourceInstance.listeners["changed"]))
 	}
+	if err := ctx.ReleaseObject(sink); err == nil {
+		t.Fatal("expected Class_Terminate failure")
+	}
 	if err := ctx.ReleaseObject(sink); err != nil {
-		t.Fatal(err)
+		t.Fatalf("release after failed Class_Terminate should be idempotent: %v", err)
 	}
 	if len(sourceInstance.listeners["changed"]) != 0 {
 		t.Fatalf("source listeners after sink release = %d, want 0", len(sourceInstance.listeners["changed"]))
