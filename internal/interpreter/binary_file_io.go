@@ -13,7 +13,7 @@ import (
 func (c *EvaluationContext) SetRandomRecordLength(number int, length int) error {
 	file := c.openFile(number, "Open Len")
 	if file == nil {
-		return fmt.Errorf("Open Len: file number %d is not open", number)
+		return fmt.Errorf("%w: Open Len file number %d is not open", ErrBadFileNumber, number)
 	}
 	if file.mode != VBAFileRandom {
 		return fmt.Errorf("Open Len: file number %d is not open in Random mode", number)
@@ -30,7 +30,7 @@ func (c *EvaluationContext) SetRandomRecordLength(number int, length int) error 
 func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int) ([]byte, error) {
 	file := c.openFile(number, "Get")
 	if file == nil {
-		return nil, fmt.Errorf("Get: file number %d is not open", number)
+		return nil, fmt.Errorf("%w: Get file number %d is not open", ErrBadFileNumber, number)
 	}
 	if file.mode != VBAFileBinary {
 		return nil, fmt.Errorf("Get: raw byte access requires Binary mode")
@@ -65,7 +65,7 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byte) error {
 	file := c.openFile(number, "Put")
 	if file == nil {
-		return fmt.Errorf("Put: file number %d is not open", number)
+		return fmt.Errorf("%w: Put file number %d is not open", ErrBadFileNumber, number)
 	}
 	if file.mode != VBAFileBinary {
 		return fmt.Errorf("Put: raw byte access requires Binary mode")
@@ -110,7 +110,7 @@ func randomRecordOffset(record, recordLength int64) (int64, error) {
 func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, error) {
 	file := c.openFile(number, "Get")
 	if file == nil {
-		return nil, fmt.Errorf("Get: file number %d is not open", number)
+		return nil, fmt.Errorf("%w: Get file number %d is not open", ErrBadFileNumber, number)
 	}
 	if file.mode != VBAFileRandom || file.recordLen < 1 {
 		return nil, fmt.Errorf("Get: Random mode requires a configured record length")
@@ -137,7 +137,7 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte) error {
 	file := c.openFile(number, "Put")
 	if file == nil {
-		return fmt.Errorf("Put: file number %d is not open", number)
+		return fmt.Errorf("%w: Put file number %d is not open", ErrBadFileNumber, number)
 	}
 	if file.mode != VBAFileRandom || file.recordLen < 1 {
 		return fmt.Errorf("Put: Random mode requires a configured record length")
@@ -170,7 +170,7 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 func (c *EvaluationContext) SeekFileRecord(number int, record int64) (int64, error) {
 	file := c.openFile(number, "Seek")
 	if file == nil {
-		return 0, fmt.Errorf("Seek: file number %d is not open", number)
+		return 0, fmt.Errorf("%w: Seek file number %d is not open", ErrBadFileNumber, number)
 	}
 	if file.mode != VBAFileRandom || file.recordLen < 1 {
 		return 0, fmt.Errorf("Seek: Random mode requires a configured record length")
