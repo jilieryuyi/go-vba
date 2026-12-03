@@ -190,8 +190,31 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 			return nil
 		}
 	}
+	lockMode := ast.VBAFileShared
+	lockSpecified := false
+	if p.matchWord("shared") {
+		lockSpecified = true
+		lockMode = ast.VBAFileShared
+	} else if p.matchWord("lock") {
+		lockSpecified = true
+		switch strings.ToLower(p.peek().Lexeme) {
+		case "read":
+			p.advance()
+			if p.matchWord("write") {
+				lockMode = ast.VBAFileLockReadWrite
+			} else {
+				lockMode = ast.VBAFileLockRead
+			}
+		case "write":
+			p.advance()
+			lockMode = ast.VBAFileLockWrite
+		default:
+			p.errorAt(p.peek(), diagPAR102, "expected Read, Write, or Read Write after Lock")
+			return nil
+		}
+	}
 	if !p.matchWord("as") || p.peek().Kind != token.Hash {
-		p.errorAt(p.peek(), diagPAR102, "expected As #file-number after Open mode")
+		p.errorAt(p.peek(), diagPAR102, "expected As #file-number after Open mode/access/lock")
 		return nil
 	}
 	p.advance()
@@ -221,8 +244,10 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 		NodeBase:     ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
 		Path:         path,
 		Mode:         mode,
-		Access:       access,
-		FileNumber:   number,
+		Access:        access,
+		Lock:          lockMode,
+		LockSpecified: lockSpecified,
+		FileNumber:    number,
 		RecordLength: recordLength,
 	}
 }
