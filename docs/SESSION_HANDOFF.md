@@ -1,3 +1,14 @@
+## 2026-12-03 — Dictionary.CompareMode 宿主相关模式边界
+
+- CompareMode 官方值包括 -1（Option Compare）、0（Binary）、1（Text）、2（Access Database）；大于 2 可作为 LCID。GoVBA 目前只实现 0/1，不能假装支持依赖模块 Option Compare、Access 数据库排序规则或 LCID 的比较。
+- 新增明确的 `ErrDictionaryCompareModeUnsupported`，并将 SetCompareMode 作为唯一模式验证入口；属性赋值不再先做不一致的 0..2 范围判断。
+- 新增命名常量及拒绝模式不改变状态的测试，覆盖 -1、2、1033。
+- 官方依据：https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/comparemode-property
+- 提交：`0c3f0b3c`、`03898b99`。CI 待有效 Runner。
+- 下一步：继续完善 CompareMode=1 的 Unicode/区域性行为；在没有 locale provider 前，明确标注 strings.ToLower 仅是当前近似实现，不是完整 VBA 本地化比较。
+
+---
+
 ## 2026-12-03 — Dictionary.Key 键重命名
 
 - 新增 `Dictionary.SetKey(oldKey, newKey)`，采用写锁保证重命名过程原子性；按当前 CompareMode 规范化查找和冲突检查。
