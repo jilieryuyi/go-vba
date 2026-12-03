@@ -4558,3 +4558,12 @@
 
 - 扩展 `TestWithEventsHandlerResumeNextHandlesItsOwnError`：除根 Variables、调用/执行深度外，还检查调用方 procedures 注册表规模、Options、currentModule 与 currentObject 类型恢复。
 - 测试提交：`86d7d4d8`。仍待 Go 1.23 CI 实际执行。
+
+### 2026-12-04 — 模块与类过程签名类型提前校验（待验收）
+
+- 新增 validateModuleProcedureTypes：在模块注册的隔离声明环境中，使用统一 resolveVBATypeKind 检查过程返回类型与参数类型；未声明类型不再延迟到首次调用时才暴露。
+- 保留隐式 Variant（未写 As 子句）以及模块私有 UDT、项目可见 UDT、Enum、Class、Object 等合法类型。
+- 类模块注册复用同一校验逻辑，避免标准模块与类模块出现两套签名类型规则。
+- 新增回归测试：拒绝模块/类过程签名中的未知类型；允许模块私有 UDT 用作过程参数类型；非法模块/类不会进入注册表。
+- 代码提交：a898e329、ca256054、ff5bd3c1、fd254e56。
+- 当前提交尚未取得有效 Go 1.23 Actions 测试结果；之前的 Actions Run 返回 failure，但 Runner steps/logs 不可读取。所有新增测试保持待验收，不标记为通过。
