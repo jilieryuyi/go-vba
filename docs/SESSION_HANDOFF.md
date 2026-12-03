@@ -1,3 +1,14 @@
+## 2026-12-03 — Dictionary.Item 缺失键隐式添加语义
+
+- 修复 `Dictionary.Item`：对不存在的键执行读取时，自动插入该 key，value 为 Empty；使用写锁避免 map/key slice 并发写入。
+- 保留 key 的原始 Variant，确保 Keys() 返回输入键，而不是规范化后的 map key。
+- 新增 `TestDictionaryItemCreatesMissingKeyWithEmptyValue` 覆盖 Count、Exists、Keys、Items。
+- 依据 Microsoft Learn Item 属性文档确认该行为：https://learn.microsoft.com/en-us/office/vba/Language/Reference/User-Interface-Help/item-property-dictionary-object
+- 提交：`ddd89e7d`（实现）、`f4ebff27`（测试）。CI 待有效 Runner。
+- 后续可继续检查 Dictionary.Key 属性的重命名语义、CompareMode 的文本比较边界，以及解释器中读取默认 Item 属性的副作用是否贯通所有访问语法。
+
+---
+
 ## 2026-12-03 — Collection For Each 修改期间快照端到端测试
 
 - 新增 `TestBuiltInCollectionForEachUsesStableEnumerationSnapshot`：在 For Each 遍历 Collection 时每轮执行 Add，验证本轮枚举只遍历创建枚举器时的两个元素，新追加的两个元素留在集合中但不进入当前迭代。
