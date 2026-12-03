@@ -748,3 +748,45 @@ func TestLOFPreservesWrappedHostErrorMetadata(t *testing.T) {
 		t.Fatalf("LOF metadata not preserved: %#v (err=%v)", mapped, err)
 	}
 }
+
+
+type eofWithByteStream struct {
+	VBAFileStream
+	reads int
+}
+
+func (s *eofWithByteStream) Read(data []byte) (int, error) {
+	s.reads++
+	n, err := s.VBAFileStream.Read(data)
+	if s.reads == 2 && n > 0 {
+		return n, io.EOF
+	}
+	return n, err
+}
+
+type eofWithByteFileSystem struct {
+	*memoryIOFileSystem
+}
+
+func (fsys *eofWithByteFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
+	stream, err := fsys.memoryIOFileSystem.OpenFile(path, mode, access)
+	if err != nil {
+		return nil, err
+	}
+	return &eofWithByteStream{VBAFileStream: stream}, nil
+}
+
+func TestLineInputRewindsLookaheadByteReturnedWithEOF(t *testing.T) {
+	ctx, base := newFileIOContext()
+	base.files["cr-lookahead.txt"] = &memoryVBAStream{data: []byte("\rX\n")}
+	ctx.SetFileSystem(&eofWithByteFileSystem{memoryIOFileSystem: base})
+	if err := ctx.OpenFileNumber(36, "cr-lookahead.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ctx.ReadLineFileNumber(36); err != nil || got != "" {
+		t.Fatalf("first line = %q, %v; want empty line", got, err)
+	}
+	if got, err := ctx.ReadLineFileNumber(36); err != nil || got != "X" {
+		t.Fatalf("second line = %q, %v; want X", got, err)
+	}
+}
