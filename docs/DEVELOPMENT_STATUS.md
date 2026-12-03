@@ -3914,3 +3914,11 @@
 - 新增源代码级 Random `Put #` / `Get #` 集成测试，覆盖嵌套 UDT、记录长度大于布局长度的 padding、读回字段值和两层 declaration identity。
 - 当前 UDT Get/Put 仍依赖显式 `RegisterVBAUDTLayout`；尚未从 `UserTypeDeclaration` 自动解析字段偏移。布局 ABI、String 编码与 Office 32/64 位差分仍待验证。
 - 本轮只修复已存在的 UDT Get 路径，不增加兼容任务完成计数；登记进度沿用 342/524（65.3%），仅为历史登记任务交付率。
+
+
+## 2026-12-03 — UDT Layout 与声明字段类型一致性校验
+
+- `RegisterVBAUDTLayout` 不再只核对字段名称；现在同时校验字段声明类型、数组/标量形状，以及嵌套 UDT 声明名称。
+- 新增 intrinsic 类型名到 runtime Kind 的明确映射（Boolean、Byte、Integer、Long、LongLong、Single、Double、Currency、Date、String，含已支持的类型后缀）。未知别名、Variant/Object 字段和无法确认的类型不会被猜测成某种二进制布局。
+- 新增测试覆盖同字节宽度但语义不同的 Long/Double 字段布局误配，以及数组声明被错误注册为标量布局。
+- 这项校验仅验证声明类型契约，不推断字段 offset、alignment、固定字符串长度或 Office ABI；这些仍需显式布局或后续 ABI profile。未增加登记完成任务数。
