@@ -4619,3 +4619,13 @@
 - 追加实现：Enum 成员也可按 VBA 规则作为模块内/唯一可见 Public Enum 的非限定常量使用；跨模块存在多个同名 Public Enum 成员时返回 `ErrAmbiguousIdentifier`。新增非限定引用成功与歧义回归测试。实现提交：`2e7ab140`；测试提交：`0c1fdfb4`。
 
 - 可见性细化：非限定成员解析先检查当前模块，确保本模块 Private Enum 成员优先于其他模块的 Public 成员；新增当前模块 Private Enum 非限定读取测试。修正提交：`86ddef9e`；测试提交：`6ee96f75`。
+
+
+### 2026-12-04 — Enum 类型变量与 ByRef 声明身份（待验收）
+
+- `variableDefaultForType` 现在识别可见 Enum 声明，并将 Enum 变量按 Long 基础类型初始化为 `Long(0)`；Enum 类型变量赋值沿用 Long 转换规则。
+- 变量 cell 增加 `declaredEnumType` / `declaredEnumIdentity`，身份由模块声明来源与 Enum 名称构成。模块注册的隔离声明阶段暂时建立 staging module scope，确保模块级 `Dim value As EnumName` 可以解析同一模块的 Private Enum。
+- 标量及数组变量保存 Enum 声明身份；ByRef 标量/数组参数校验 Enum 类型名与声明身份，拒绝不同模块中同名 Private Enum 的错误绑定，同时允许引用同一个 Public Enum 声明。
+- 新增测试覆盖 Enum 类型变量默认值/Long 赋值、同名 Private Enum 的身份隔离、跨模块 ByRef Private Enum 拒绝、跨模块 ByRef Public Enum 共享身份。
+- 实现提交：`881f12f7`、`45491bd8`、`4ebfa543`、`569e86ae`、`2a6cf0f0`；测试提交：`6576f7d7`、`907885b2`。
+- 当前实现仍未为每个 Enum 常量 Variant 携带 Enum 类型标签；ByVal 参数与函数返回值的声明身份传播仍需继续完善。测试尚未取得 Go Runner 实际结果。
