@@ -4259,3 +4259,11 @@
 - 尚未取得 Go 1.23 Runner 的实际执行结果；该批不得计入已验收任务数。
 - 最新计划新增 P6-CLASS-LIFECYCLE-CLEANUP-UNIFIED，等待 gofmt、针对性测试、全量 go test 与 go vet。
 - 统计口径复核：开发计划当前原有复选框为 372/585；新增 2 项待验收任务后为 372/587（约 63.4%）。此数值是任务清单交付率，不是 VBA 兼容率。
+
+### 2026-12-03 — As New 类字段重置与别名生命周期回归（待验收）
+
+- 扩展 `TestAsNewClassFieldLazilyCreatesInstance`：重复读取保持同一子对象；对字段执行不兼容对象赋值后，原惰性字段值保持不变；内部执行 `Set mChild = Nothing` 后，下次读取创建新实例。
+- 增加外部别名断言：旧子对象仍由外部变量持有；释放父对象不会隐式释放该子对象。该行为明确了当前显式 `ReleaseObject` 模型，不代表引用计数或自动析构已实现。
+- 本轮仅增加回归覆盖，没有改变 As New 生产实现；测试尚未取得 Go 1.23 Runner 结果。
+- 代码提交：`2ccc7b02`。
+- 对应计划项 P6-ASNEW-CLASS-FIELD-ALIAS-LIFETIME 暂不勾选，等待针对性测试与全量测试验收。
