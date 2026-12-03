@@ -1,3 +1,10 @@
+### P6 — nil receiver Set 赋值错误优先级（2026-12-03，待 CI 验收）
+- 统一 nil 接收者优先级：Collection.SetMemberWithArguments 即使传入标量，也先返回 ErrCollectionIndex；Dictionary.SetDefaultWithArguments / SetMemberWithArguments 即使传入标量，也先返回 ErrDictionaryKeyMissing。
+- 这样调用方不会因参数类型不同而在同一个 nil 对象上得到不同类别的错误，也避免错误优先级受后续参数验证影响。
+- 新增对应回归断言；生产改动仅在入口增加 receiver guard。
+- 提交：00667957、c2de0e3b（实现）；7d87b42f、e482e5a2（测试）。
+- CI 尚未获得本轮有效 Runner 执行结果。
+- 计划任务统计：386/658（58.7%），不代表 VBA 兼容率。
 ### P6 — Dictionary / Collection nil receiver 一致性测试（2026-12-03）
 - 对 Dictionary 的公开操作补充 nil receiver 测试，覆盖 Add、Exists、Item、SetItem、SetKey、Remove、CompareMode、Comparer、成员调用、默认成员 Let/Set、枚举等路径。
 - 对 Collection 的公开操作补充 nil receiver 测试，覆盖 Add、Item、Remove、InvokeMember、InvokeDefault、默认成员 Let/Set、成员赋值和枚举。
