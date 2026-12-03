@@ -214,6 +214,28 @@ func TestParseOpenCloseFileStatements(t *testing.T) {
 	}
 }
 
+func TestParseOpenFileLockModes(t *testing.T) {
+	tests := []struct {
+		source string
+		want   ast.VBAFileLock
+	}{
+		{`Open "shared.txt" For Output Shared As #1`, ast.VBAFileShared},
+		{`Open "read.txt" For Binary Access Read Lock Read As #2`, ast.VBAFileLockRead},
+		{`Open "write.txt" For Binary Access Write Lock Write As #3`, ast.VBAFileLockWrite},
+		{`Open "both.txt" For Random Lock Read Write As #4`, ast.VBAFileLockReadWrite},
+	}
+	for _, test := range tests {
+		stmt, ok := parseStatements(t, test.source)[0].(*ast.OpenFileStatement)
+		if !ok || !stmt.LockSpecified || stmt.Lock != test.want {
+			t.Errorf("%s: statement = %#v, want lock %d", test.source, stmt, test.want)
+		}
+	}
+	stmt, ok := parseStatements(t, `Open "default.txt" For Input As #5`)[0].(*ast.OpenFileStatement)
+	if !ok || stmt.LockSpecified || stmt.Lock != 0 {
+		t.Fatalf("omitted lock should preserve implicit Shared: %#v", stmt)
+	}
+}
+
 func TestParseOpenRandomFileRecordLength(t *testing.T) {
 	statements := parseStatements(t, "Open \"records.dat\" For Random As #3 Len = 16")
 	stmt, ok := statements[0].(*ast.OpenFileStatement)
@@ -230,6 +252,8 @@ func TestOpenFileParserRejectsIncompleteClauses(t *testing.T) {
 		"Open \"x\" For Input As #",
 		"Open \"x\" For Random As #1 Len",
 		"Open \"x\" For Random As #1 Len =",
+		"Open \"x\" For Binary Lock As #1",
+		"Open \"x\" For Binary Lock Execute As #1",
 		"Close 1",
 		"Close #1,",
 	} {
