@@ -230,3 +230,39 @@ func TestCollectionSetDefaultWithArgumentsPreservesObjectReference(t *testing.T)
 	}
 }
 
+func TestCollectionSetMemberRejectsNonObjectWithoutMutation(t *testing.T) {
+	c := NewCollection()
+	if err := c.Add(Long(19), "entry", Missing(), Missing()); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetDefaultWithArguments([]Variant{String("entry")}, Long(99)); !errors.Is(err, ErrKindMismatch) {
+		t.Fatalf("SetDefaultWithArguments scalar error = %v, want ErrKindMismatch", err)
+	}
+	got, err := c.Item(String("entry"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := got.Int64()
+	if err != nil || value != 19 {
+		t.Fatalf("item after rejected Set = %d, %v; want 19", value, err)
+	}
+}
+
+func TestCollectionLetDefaultWithArgumentsAssignsValue(t *testing.T) {
+	c := NewCollection()
+	if err := c.Add(Long(19), "entry", Missing(), Missing()); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.LetDefaultWithArguments([]Variant{String("entry")}, Long(27)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.InvokeDefault([]Variant{String("entry")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := got.Int64()
+	if err != nil || value != 27 {
+		t.Fatalf("Let default Item = %d, %v; want 27", value, err)
+	}
+}
+
