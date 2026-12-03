@@ -494,3 +494,33 @@ func TestLockUnlockParserRejectsIncompleteRanges(t *testing.T) {
 		})
 	}
 }
+
+
+func TestParseNameFileStatement(t *testing.T) {
+	statements := parseStatements(t, `Name "old.txt" As "new.txt"`)
+	if len(statements) != 1 {
+		t.Fatalf("got %d statements, want 1", len(statements))
+	}
+	statement, ok := statements[0].(*ast.RenameFileStatement)
+	if !ok {
+		t.Fatalf("statement = %T, want RenameFileStatement", statements[0])
+	}
+	if statement.OldPath == nil || statement.NewPath == nil {
+		t.Fatalf("Name statement paths missing: %#v", statement)
+	}
+}
+
+func TestParseNameFileStatementRejectsMissingAsOrDestination(t *testing.T) {
+	for _, source := range []string{`Name "old.txt"`, `Name "old.txt" "new.txt"`, `Name As "new.txt"`, `Name "old.txt" As`} {
+		t.Run(source, func(t *testing.T) {
+			tokens, lexDiagnostics := lexer.New(source).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, diagnostics := New(tokens).ParseStatements()
+			if len(statements) != 0 || len(diagnostics) == 0 {
+				t.Fatalf("accepted malformed Name statement: statements=%#v diagnostics=%+v", statements, diagnostics)
+			}
+		})
+	}
+}
