@@ -4716,3 +4716,13 @@
 - CI 尚未获得有效 Runner 日志，不宣称测试通过。
 
 - CI：Run `47209449881`（Go 1.23）原 Job `144622594655` 为 failure，但 `steps=null` 且 `logs_url=null`；已触发失败 Job 重跑，当前尚无重跑后的可观测结果。该状态不能作为代码测试失败或通过的证据。
+
+
+### 2026-12-04 — 默认成员 VB_UserMemId 注册期校验（待 CI 验收）
+- 现有运行时已具备 VB_UserMemId = 0 元数据提取、invokeDefault 及 object-valued Property Get 的默认成员读写转发路径。本轮不重复实现这些路径，改为加固注册边界。
+- 新增 attributeNumber，接受整数/浮点数字面量及一元正负号；非数值 Attribute 不再被静默忽略。VB_UserMemId = 0 必须指向已声明且至少存在一个非 Private 过程访问器/过程的成员。
+- 拒绝多个/重复默认成员属性；非零 DISPID（包括 -4）不被误认为默认成员。
+- 测试覆盖大小写不敏感解析、目标不存在、Private 目标、非数值值、多个默认属性、正/负非零 DISPID，以及 RegisterClassModule 集成拒绝。
+- 实现提交：03bcb12809b6475da92857c4ff3d8234790278c2、65eada83a2bff521093ca5f05b5e8f1b57857fbe、58d1b8226ae59b96a7131a8763e09128901b4436；测试提交：a7f6542817b3d8309e695346e6dc4b4dbc9a6700、28d558eeff357a978b12ad8e35e3378bc2998362。
+- 待有效 CI 执行 Go 1.23 的格式检查、定向测试、全量测试和 vet；当前不宣称通过。
+
