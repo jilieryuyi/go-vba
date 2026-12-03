@@ -696,6 +696,11 @@ func TestResolveClassDefaultMemberValidatesUserMemIDMetadata(t *testing.T) {
 			attributes: []*ast.Attribute{attribute("Item.VB_UserMemId", "42")},
 			procedures: map[string][]*ast.ProcedureDeclaration{"item": {publicGetter}},
 		},
+		{
+			name:       "negative dispatch id is valid and not the default member",
+			attributes: []*ast.Attribute{attribute("Item.VB_UserMemId", "-4")},
+			procedures: map[string][]*ast.ProcedureDeclaration{"item": {publicGetter}},
+		},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
