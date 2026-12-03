@@ -2231,3 +2231,21 @@
 
 - 规范复核补充：`Name` 的 old/new pathname 不得为空，也不得包含 `*` / `?` 通配符；违反时包装 `ErrBadFileNumber`（VBA 52）。新增 wildcard / 空路径错误映射测试。提交：`fdd2867`、`f7bf1b4`。
 - Microsoft Learn 说明 `Name` 的目标名不能已存在、不能用于打开文件，且不接受通配符；目标冲突和平台/卷限制由 `FileSystemRenamer` Provider 实施，Provider 应返回 `fs.ErrExist` / `fs.ErrPermission` 等可映射错误。
+
+
+## 2026-12-03 — Name 语句的 Provider 路径身份
+
+- 新增可选 FileSystemPathIdentity 能力，由文件系统 Provider 定义 SameFilePath，避免解释器用字符串完全相等判断打开文件身份。
+- Name old As new 的打开文件保护现在优先调用 Provider 的路径身份策略；未实现该能力的 Provider 保持原有精确字符串比较，接口兼容。
+- 新增回归测试：Provider 将反斜杠/正斜杠和大小写映射为同一逻辑路径时，Name 必须识别该文件仍处于打开状态并拒绝重命名。
+- 提交：437d451（Provider capability）、41c6559（Interpreter 接入）、720cd82（回归测试）。
+- 验证边界：本轮尚未获得可确认的 Go 1.23 CI 成功结果；未声称 gofmt、go test ./... 或 go vet ./... 已通过。此项属于实现与测试已提交、待自动化验收。
+- 兼容边界：Provider 必须对自己的路径命名空间实现身份比较；解释器不自行调用宿主 filepath.Clean，避免破坏虚拟路径、UNC 或区分大小写文件系统语义。
+
+
+### 下一轮建议
+
+1. 查询本轮代码提交对应的 Actions run；如果仍然没有实际 Runner/步骤，修复 workflow 触发配置或 runner 资源问题，但不要把无步骤失败误判成 Go 测试失败。
+2. 为 Name 补充 Provider 缺失 Rename capability、源文件缺失、目标已存在、目录重命名和 Provider 路径身份差异的测试矩阵。
+3. 继续完善文件系统错误语义：Provider 应使用 io/fs 标准错误或 runtime.NewHostError，确保映射为正确 VBA Err.Number；核对 52/53/55/58/70/74/75 的现有映射后再改动，避免重复错误注册。
+4. 后续仍以 Provider capability 接口承载路径、卷、沙箱和平台差异，不把宿主 OS 路径规则写进解释器核心。
