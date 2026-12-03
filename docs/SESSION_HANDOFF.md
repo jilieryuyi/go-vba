@@ -1,3 +1,16 @@
+## 2026-12-04 — Property Set 与 Variant 属性签名按 VBA 规范修正
+
+- 对照 Microsoft VBA 文档及 MS-VBAL 规范，发现此前将 Property Set 最终参数类型错误地要求与 Property Get 返回类型完全一致。规范要求 Property Let 最终参数与 Get 返回类型一致；Property Set 最终参数则必须是 Variant、Object 或类类型，可以不同于 Get 返回类型。
+- 修正注册期校验：仅 Property Let 与 Get 比较值类型；Property Set 单独校验对象引用类型类别。内置标量类型（Byte/Boolean/Integer/Long/LongLong/LongPtr/Single/Double/Currency/Decimal/Date/String/Error）不允许作为 Property Set 最终参数。
+- 同时补齐索引参数名称一致性检查；此前类型、传递方式等均比较，但遗漏了参数名称，而 VBA 属性访问器要求对应索引参数名称匹配。
+- 新增测试：Variant Get + Variant Let + Object Set 合法组合；Variant Get + Long Set 非法；Get/Let 索引参数名称不一致非法。
+- 实现提交：`7648bf75191c34dfe281806bb76afeed99be7f9e`；测试提交：`38b4c741b28180437f3230f80b147b0b20549205`。
+- 注意：当前 class 注册器缺少项目级类型分类元数据，非内置类型暂按可能的类类型接受；后续应在项目级类型表接入后区分 UDT 与类类型。
+- 规范参考：Microsoft Learn “Writing a property procedure” 与 “Definitions of property procedures for the same property are inconsistent”，以及 MS-VBAL §5.2.3。
+- 待有效 Go 1.23 Runner 执行 gofmt、定向测试、`go test ./...`、`go vet ./...`。
+
+---
+
 ## 2026-12-04 — Property Let / Set 全访问级别与索引签名校验
 
 - 修正注册期校验边界：此前 setter 参数合法性只对 Public/Default/Global 访问器生效，Private 类成员可能绕过检查；现在所有 Property Let/Set（包括 Private Implements 实现成员）都执行基础参数约束。
