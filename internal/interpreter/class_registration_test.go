@@ -394,3 +394,79 @@ func TestRegisterClassModuleRejectsMismatchedLetSetIndexSignatures(t *testing.T)
 		t.Fatal("failed Let/Set validation mutated class registry")
 	}
 }
+
+
+func TestRegisterClassModuleAcceptsVariantGetWithLetAndObjectSet(t *testing.T) {
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	module := &ast.Module{
+		Name: "VariantProperty",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: variantType,
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: variantType, Passing: ast.ByVal}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newObject", Type: objectType, Passing: ast.ByVal}},
+			},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("RegisterClassModule rejected valid Variant Get/Let/Set group: %v", err)
+	}
+}
+
+func TestRegisterClassModuleRejectsScalarPropertySetValueType(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "InvalidScalarSet",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByVal}},
+			},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(module); err == nil {
+		t.Fatal("RegisterClassModule accepted a scalar Property Set value parameter")
+	}
+}
+
+func TestRegisterClassModuleRejectsMismatchedPropertyIndexParameterNames(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "MismatchedIndexName",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "position", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+			},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(module); err == nil {
+		t.Fatal("RegisterClassModule accepted different Property Get/Let index parameter names")
+	}
+}
