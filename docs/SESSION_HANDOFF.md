@@ -5,6 +5,7 @@
 - 新增 TestReadOnlyIndexedObjectPropertyRejectsLetAndSet，从 VBA 源码分别执行普通 Let 与 Set，断言两者均映射为 VBA 451。
 - 生产代码提交：e44f0b79187dd896066b3818dd8fa2a4713617c6；测试提交：3ed282aec02045cbde351ac5d99abfaeb46f2ff0。
 - 测试仍需有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...。
+- CI：Run 47206492672（Go workflow）重跑后仍为 failure；Job 144612172757 没有 steps 和 logs URL，未获得 Runner 实际执行证据。该状态不能作为源码测试失败或通过的依据。
 - 不将这一局部错误映射修复描述为完整 Property 语义兼容。
 
 ---
