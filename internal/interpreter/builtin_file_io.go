@@ -114,12 +114,18 @@ func (c *EvaluationContext) OpenFileNumberWithLock(number int, path string, mode
 	if access < VBAFileRead || access > VBAFileReadWrite {
 		return fmt.Errorf("%w: Open access mode %d", ErrBadFileMode, access)
 	}
-	if mode == VBAFileInput && access == VBAFileWrite {
-		return fmt.Errorf("%w: Input mode cannot be write-only", ErrBadFileMode)
-	}
-	if mode == VBAFileOutput || mode == VBAFileAppend {
-		if access == VBAFileRead {
-			return fmt.Errorf("%w: Output/Append mode cannot be read-only", ErrBadFileMode)
+	switch mode {
+	case VBAFileInput:
+		if access != VBAFileRead {
+			return fmt.Errorf("%w: Input mode requires Read access", ErrBadFileMode)
+		}
+	case VBAFileOutput:
+		if access != VBAFileWrite {
+			return fmt.Errorf("%w: Output mode requires Write access", ErrBadFileMode)
+		}
+	case VBAFileAppend:
+		if access != VBAFileWrite && access != VBAFileReadWrite {
+			return fmt.Errorf("%w: Append mode requires Write or Read Write access", ErrBadFileMode)
 		}
 	}
 	fs, err := c.requireFileSystem("Open")
