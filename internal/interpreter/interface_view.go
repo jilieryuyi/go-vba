@@ -99,8 +99,8 @@ func (v *classInterfaceView) contractMember(name string, kinds ...ast.ProcedureK
 	}
 	implementationName := "_" + v.interfaceName + "_" + required.Name
 	actual := v.instance.findProcedure(implementationName, required.Kind)
-	if actual == nil || !sameProcedureSignature(required, actual) {
-		return nil, nil, fmt.Errorf("%w: missing or incompatible %s", ErrInvalidInterfaceImplementation, implementationName)
+	if actual == nil || actual.Access != ast.PrivateAccess || !sameProcedureSignature(required, actual) {
+		return nil, nil, fmt.Errorf("%w: missing, non-Private, or incompatible %s", ErrInvalidInterfaceImplementation, implementationName)
 	}
 	return required, actual, nil
 }
