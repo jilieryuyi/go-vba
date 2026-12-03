@@ -1971,3 +1971,13 @@
 - 验证调用方 UDT 字段仍保留已完成的写入，并检查 Err.Number / Description / Source 以及调用深度、执行深度、调用栈、变量环境和 Resume Next 状态恢复。
 - 测试提交：`0b572db3d61f90e517e44d12e2adee48691cdc53`。
 - 本项仍待有效 Go CI 执行与 Office VBA 差分；不提前计入已验收任务数。
+
+
+## 2026-12-03 — VBA SetAttr 继续开发
+
+- 已在 main 增加 provider-backed `SetAttr(pathname, attributes)`。
+- 新增可选 `FileSystemAttributeMutator`，保持原 `FileSystem` 接口兼容；宿主 Provider 执行实际属性修改并负责路径沙箱。
+- 当前允许的可变属性位为 ReadOnly / Hidden / System / Archive；Directory / Volume / 未知位会被拒绝。
+- 实现提交：`55fb52c53156e90ef08793d74b283f53889b9ef7`；测试提交：`35cffc1df80cba282da2e25ae576e35361c17fa7`。
+- 尚未获得有效 GitHub Actions Runner 执行步骤，未确认 gofmt / `go test ./...` / `go vet ./...`；本项待验收。
+- 下一步：复核 SetAttr 的 Office VBA 属性边界；继续推进文件系统标准函数，并保持所有宿主文件访问都通过注入式 Provider。
