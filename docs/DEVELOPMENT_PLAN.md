@@ -1413,3 +1413,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 支持 `String * N` 的受限布局路径，但必须由 ABI profile 显式选择当前 codec 支持的 ASCII 编码，并提供 String 字段对齐；长度作为固定字节宽度。此限制不代表已验证 Microsoft Office 的所有字符串 ABI。
 - `RegisterVBAUDTLayout` 校验数组维度数量、上下界与声明一致；固定 String 长度与布局字节宽度一致且编码为 ASCII。
 - 新增解析、数组/字符串布局及注册测试。需要 Go 1.23 CI 正常执行后才能确认编译/测试通过。
+
+
+### P6-CLASS-LIFECYCLE-CLEANUP-UNIFIED — 类实例释放路径统一收敛（2026-12-03）
+- [ ] 在 Go 1.23 环境完成 gofmt、针对性生命周期测试、go test ./... 与 go vet ./...；确认无 Runner 的 Actions failure 不再阻塞验收。
+- [ ] 在未初始化实例与无 Class_Terminate 两条释放路径统一调用 finishDispose，并通过重复释放及 WithEvents 解绑回归。
+- **实现状态：** 代码与测试已提交到 main；尚未取得真实 Go 执行结果，按验收规则保持未完成。
