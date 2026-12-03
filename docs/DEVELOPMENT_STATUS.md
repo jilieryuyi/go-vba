@@ -3727,3 +3727,5 @@
 - 规范：[MS-VBAL] 5.4.5.4、5.4.5.5；Microsoft Learn《Lock, Unlock statements》。
 
 - 追加覆盖：省略起点默认 1；关闭文件后 Provider 侧所有范围锁均释放。测试提交：`22a95bf`。
+
+- 复核修正两个易遗漏的运行时细节：Binary 的 Len 完全忽略（不调用 Random Len setter）；Input/Output/Append 的 Lock/Unlock range 完全忽略且不求值。测试通过未声明变量表达式覆盖该行为。提交：`2598d7e`、`19e04f7`、`2ec72c5`。
