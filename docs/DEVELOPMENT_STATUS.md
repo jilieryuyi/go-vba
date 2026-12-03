@@ -3815,3 +3815,14 @@
 - 新增 `TestKillWildcardPreservesProviderOpenFileError`，验证通配符删除由 Provider 匹配时，如果匹配集合含有打开文件，Provider 返回 `ErrFileAlreadyOpen` 后解释器仍映射为 VBA 55。
 - 提交：`fe28ad2e7a073527bd77ae35baf44916fb7da4b4`。
 - 仍待真实 Go 1.23 测试执行；不把提交或 CI 无步骤失败视为测试通过。
+
+
+### 2026-12-03 — 文件系统端到端错误与锁状态回归（待验收）
+
+- 新增 `builtin_filesystem_contract_regression_test.go`，将上一轮的 Provider 契约进一步推进到 VBA 源码执行入口。
+- Open 集成测试通过 `On Error Resume Next` 执行完整 Parser → Interpreter 路径，读取 `Err.Number`，覆盖文件缺失 53、路径缺失 76、`%w` 包装和 `errors.Join`，并断言失败后不残留 file number。
+- FileCopy 新增目标父路径缺失 76 的 Provider 错误传播回归；既有矩阵已覆盖目标冲突 58。
+- RmDir 非空目录场景使用显式 `runtime.NewHostError(75, ...)`，验证宿主可按自身文件系统语义提供精准错误号、描述、Source 与底层 cause；解释器不把“目录非空”Go 文本全局猜测成固定错误号。
+- Lock/Unlock 新增 Provider 失败恢复测试：Lock 失败不登记本地锁；Unlock / Unlock-all 失败保留本地锁状态；Provider 恢复后重试成功并清理状态。
+- 提交：`0bcd011c4929201ca4ef76c8f1ccdb1caaca9f12`（测试）；`7129015e8613ceb3666ba11dd3bd898b638f0057`（断言整理）。
+- 验证：截至记录时该提交没有可见 workflow run 或 combined status；本地没有 Go 工具链执行证据。新增测试全部为待验收，不计入已完成任务数。总体登记进度保持 342/523（65.4%）。
