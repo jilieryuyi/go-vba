@@ -4249,3 +4249,13 @@
 - 新增构造失败后调用方 `Variables` 与 `Options` 恢复测试。
 - 提交：`55d59edf`、`f768c7a0`、`3e7110aa`。
 - 尚未完成 Go 1.23 实际执行验收；不计入已验证通过项。
+
+
+### 2026-12-03 — 类实例释放路径统一收敛（待验收）
+
+- 将 `dispose` 中“实例尚未初始化”与“未声明 Class_Terminate”两条路径改为复用 `finishDispose`，避免生命周期清理逻辑重复；统一清理 WithEvents 订阅、实例 listeners 与 static locals。
+- 新增 `TestClassReleaseWithoutTerminatorUsesUnifiedCleanup`：验证无终止回调类实例释放时执行 WithEvents unsubscribe、释放监听器和静态局部状态，并且重复 ReleaseObject 幂等。
+- 代码提交：`548c0e94`；测试提交：`54e4d402`、`14207586`、`2dfdcf47`（测试构造器与 handler 初始化修订）。
+- 尚未取得 Go 1.23 Runner 的实际执行结果；该批不得计入已验收任务数。
+- 最新计划新增 P6-CLASS-LIFECYCLE-CLEANUP-UNIFIED，等待 gofmt、针对性测试、全量 go test 与 go vet。
+- 统计口径复核：开发计划当前原有复选框为 372/585；新增 2 项待验收任务后为 372/587（约 63.4%）。此数值是任务清单交付率，不是 VBA 兼容率。
