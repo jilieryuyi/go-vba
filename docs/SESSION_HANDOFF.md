@@ -2291,3 +2291,11 @@
 2. 核查 VBA 76 Path not found 是否需独立 sentinel；需要保留 53 File not found 与 76 Path not found 的区分，不能直接重映射 `fs.ErrNotExist`。
 3. 继续完善 Name 目录重命名、目标路径打开句柄及同卷约束的行为矩阵。
 4. Actions 若仍以无 Runner / 无 steps 失败，记录平台状态；仍需寻找真实 Go 1.23 执行环境验证全仓。
+
+
+### Name 跨驱动器行为校准
+
+- Microsoft Learn 的 Name 语句文档说明：文件可以移动到不同驱动器；已有目录/文件夹只能在 oldpathname 与 newpathname 位于同一驱动器时重命名。不要把“跨驱动器”笼统等同于 VBA 74。
+- Provider comment 已修正：仅在具体操作违反宿主适用的卷限制时返回 `ErrDifferentDrive`；文件跨驱动器移动若 Provider 支持则应允许。
+- 参考：https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/name-statement
+- 提交：`2c6f9ad357e6af2f42a6c4f4773444e3ba0814d8`。
