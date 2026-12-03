@@ -523,3 +523,88 @@ func TestVBAUDTLayoutRejectsOversizedRecordBeforeAllocation(t *testing.T) {
 		t.Fatal("expected record size limit error")
 	}
 }
+
+
+func TestVBAUDTLayoutMultidimensionalNestedUDTArrayRoundTrip(t *testing.T) {
+	pointLayout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
+		{Name: "X", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Y", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 3, Upper: 4}}
+	layout, err := NewVBAUDTLayout("Grid", []VBAUDTFieldLayout{
+		{Name: "Cells", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.UserDefinedKind,
+			ArrayElementNested: &pointLayout, ArrayBounds: bounds},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cells, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := []struct {
+		indices []int64
+		x, y    int32
+	}{
+		{[]int64{-1, 3}, 13, 14},
+		{[]int64{-1, 4}, 15, 16},
+		{[]int64{0, 3}, 23, 24},
+		{[]int64{0, 4}, 25, 26},
+	}
+	for _, item := range items {
+		value := runtime.UserDefinedValue("Point", map[string]runtime.Variant{
+			"X": runtime.Long(item.x), "Y": runtime.Long(item.y),
+		})
+		if err := cells.SetArrayAt(item.indices, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Cells": cells})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(encoded) != 32 {
+		t.Fatalf("encoded size = %d, want 32", len(encoded))
+	}
+	decoded, err := layout.Decode(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotCells := decoded["Cells"]
+	gotBounds, err := gotCells.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotBounds) != 2 || gotBounds[0] != bounds[0] || gotBounds[1] != bounds[1] {
+		t.Fatalf("decoded bounds = %#v, want %#v", gotBounds, bounds)
+	}
+	for _, item := range items {
+		got, err := gotCells.ArrayAt(item.indices)
+		if err != nil {
+			t.Fatal(err)
+		}
+		x, err := got.Field("X")
+		if err != nil {
+			t.Fatal(err)
+		}
+		y, err := got.Field("Y")
+		if err != nil {
+			t.Fatal(err)
+		}
+		xv, _ := x.Int64()
+		yv, _ := y.Int64()
+		if xv != int64(item.x) || yv != int64(item.y) {
+			t.Fatalf("Cells%v = (%d,%d), want (%d,%d)", item.indices, xv, yv, item.x, item.y)
+		}
+	}
+	reencoded, err := layout.Encode(decoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(reencoded, encoded) {
+		t.Fatalf("multidimensional nested UDT array changed bytes: got %x, want %x", reencoded, encoded)
+	}
+}
