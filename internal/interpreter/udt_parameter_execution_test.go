@@ -131,3 +131,83 @@ func TestHostInjectedUDTValueDoesNotImplyVBADeclaredUDTType(t *testing.T) {
 		t.Fatal("host-injected value without VBA declaration metadata must not satisfy a typed ByRef UDT parameter")
 	}
 }
+
+
+func TestByRefUDTArrayParameterMutatesCallerElements(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTArrayByRef",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+				},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records", Type: &ast.TypeReference{Name: "Record"}, IsArray: true,
+				Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("1"), Upper: parseExpressionForContext("2")}},
+			}}},
+			procedure("IncrementRecords", ast.SubProcedure,
+				[]*ast.Parameter{{
+					Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"}, IsArray: true,
+					Dimensions: []*ast.ArrayBound{{}},
+				}}, nil, "items(1).Count = items(1).Count + 10: items(2).Count = items(2).Count + 20"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule("UDTArrayByRef", parseStatementsForContext(`
+records(1).Count = 3
+records(2).Count = 7
+IncrementRecords records
+`)); err != nil {
+		t.Fatalf("call ByRef UDT array procedure: %v", err)
+	}
+	records, err := ctx.modules[normalizeIdentifier("UDTArrayByRef")].variables.Get("records")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range map[int64]int64{1: 13, 2: 27} {
+		item, err := records.ArrayAt([]int64{index})
+		if err != nil {
+			t.Fatal(err)
+		}
+		count, err := item.Field("Count")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := count.Int64()
+		if err != nil || got != want {
+			t.Fatalf("records(%d).Count = %d, %v; want %d", index, got, err, want)
+		}
+	}
+}
+
+func TestByRefUDTArrayParameterRejectsDifferentElementType(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTArrayTypeMismatch",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "RecordA", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+			&ast.UserTypeDeclaration{Name: "RecordB", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records", Type: &ast.TypeReference{Name: "RecordB"}, IsArray: true,
+				Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("1")}},
+			}}},
+			procedure("ConsumeRecords", ast.SubProcedure,
+				[]*ast.Parameter{{
+					Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "RecordA"}, IsArray: true,
+					Dimensions: []*ast.ArrayBound{{}},
+				}}, nil, "items(0).Value = 99"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	err := ctx.ExecuteModule("UDTArrayTypeMismatch", parseStatementsForContext("ConsumeRecords records"))
+	if err == nil {
+		t.Fatal("expected ByRef UDT array element type mismatch")
+	}
+}
