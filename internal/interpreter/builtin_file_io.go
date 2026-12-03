@@ -43,6 +43,21 @@ type FileSystemIOLocking interface {
 	OpenFileWithLock(path string, mode VBAFileMode, access VBAFileAccess, lock VBAFileLock) (VBAFileStream, error)
 }
 
+// VBAFileRangeLocking is an optional stream capability for Lock/Unlock.
+// Positions are 1-based and inclusive. The pair (0, 0) represents the whole
+// file; UnlockAllFileRanges removes every lock associated with this stream.
+// Implementations must also release all locks when the stream is closed.
+type VBAFileRangeLocking interface {
+	LockFileRange(start, end int64) error
+	UnlockFileRange(start, end int64) error
+	UnlockAllFileRanges() error
+}
+
+type vbaFileRange struct {
+	start int64
+	end   int64
+}
+
 // VBAFileStream is the host-owned stream contract. Size must report the
 // current logical file length. The interpreter never opens OS paths itself.
 type VBAFileStream interface {
@@ -66,6 +81,7 @@ type vbaOpenFile struct {
 	lock      VBAFileLock
 	recordLen int64
 	stream    VBAFileStream
+	locked    map[vbaFileRange]struct{}
 }
 
 // FreeFileNumber returns the lowest unused VBA file number. rangeNumber 0
@@ -207,6 +223,77 @@ func (c *EvaluationContext) openFile(number int, operation string) *vbaOpenFile 
 		return nil
 	}
 	return c.openFiles[number]
+}
+
+
+ // LockFileNumber restricts external access to the whole file or an inclusive
+ // 1-based record (Random) / byte (Binary) range. Sequential modes lock the
+ // whole file regardless of the supplied range, as required by VBA.
+func (c *EvaluationContext) LockFileNumber(number int, start, end *int64) error {
+	file := c.openFile(number, "Lock")
+	if file == nil {
+		return fmt.Errorf("%w: Lock file number %d is not open", ErrBadFileNumber, number)
+	}
+	locking, ok := file.stream.(VBAFileRangeLocking)
+	if !ok {
+		return fmt.Errorf("Lock: stream provider does not support range locking")
+	}
+	rangeKey := vbaFileRange{}
+	if start != nil || end != nil {
+		if start == nil || end == nil || *start < 1 || *end < *start {
+			return fmt.Errorf("Lock: range must satisfy 1 <= start <= end")
+		}
+		rangeKey = vbaFileRange{start: *start, end: *end}
+		if file.mode == VBAFileInput || file.mode == VBAFileOutput || file.mode == VBAFileAppend {
+			rangeKey = vbaFileRange{}
+		}
+	}
+	if file.locked == nil {
+		file.locked = make(map[vbaFileRange]struct{})
+	}
+	if _, exists := file.locked[rangeKey]; exists {
+		return fmt.Errorf("Lock: range %d..%d is already locked", rangeKey.start, rangeKey.end)
+	}
+	if err := locking.LockFileRange(rangeKey.start, rangeKey.end); err != nil {
+		return fmt.Errorf("Lock %d (%d..%d): %w", number, rangeKey.start, rangeKey.end, err)
+	}
+	file.locked[rangeKey] = struct{}{}
+	return nil
+}
+
+// UnlockFileNumber removes all locks when no range is supplied, or removes
+// only an exact range established by a prior Lock on the same file number.
+func (c *EvaluationContext) UnlockFileNumber(number int, start, end *int64) error {
+	file := c.openFile(number, "Unlock")
+	if file == nil {
+		return fmt.Errorf("%w: Unlock file number %d is not open", ErrBadFileNumber, number)
+	}
+	locking, ok := file.stream.(VBAFileRangeLocking)
+	if !ok {
+		return fmt.Errorf("Unlock: stream provider does not support range locking")
+	}
+	if start == nil && end == nil {
+		if err := locking.UnlockAllFileRanges(); err != nil {
+			return fmt.Errorf("Unlock %d (all): %w", number, err)
+		}
+		file.locked = nil
+		return nil
+	}
+	if start == nil || end == nil || *start < 1 || *end < *start {
+		return fmt.Errorf("Unlock: range must satisfy 1 <= start <= end")
+	}
+	rangeKey := vbaFileRange{start: *start, end: *end}
+	if file.mode == VBAFileInput || file.mode == VBAFileOutput || file.mode == VBAFileAppend {
+		rangeKey = vbaFileRange{}
+	}
+	if _, exists := file.locked[rangeKey]; !exists {
+		return fmt.Errorf("Unlock: range %d..%d does not match a prior Lock", rangeKey.start, rangeKey.end)
+	}
+	if err := locking.UnlockFileRange(rangeKey.start, rangeKey.end); err != nil {
+		return fmt.Errorf("Unlock %d (%d..%d): %w", number, rangeKey.start, rangeKey.end, err)
+	}
+	delete(file.locked, rangeKey)
+	return nil
 }
 
 // WriteFileNumber writes raw bytes, the primitive used by Print # and Put.
