@@ -191,3 +191,31 @@ func TestDictionarySetKeyRespectsTextCompareAndAllowsSameKeyCaseChange(t *testin
 	if err != nil { t.Fatal(err) }
 	if got, _ := item.Int64(); got != 7 { t.Fatalf("item = %d, want 7", got) }
 }
+
+func TestDictionaryCompareModeRejectsHostDependentModesExplicitly(t *testing.T) {
+	for _, mode := range []int32{-1, 2, 1033} {
+		d := NewDictionary()
+		if err := d.SetCompareMode(mode); !errors.Is(err, ErrDictionaryCompareModeUnsupported) {
+			t.Errorf("SetCompareMode(%d) error = %v, want ErrDictionaryCompareModeUnsupported", mode, err)
+		}
+		if got := d.CompareMode(); got != DictionaryCompareBinary {
+			t.Errorf("CompareMode after rejected %d = %d, want binary", mode, got)
+		}
+		if err := d.LetMember("CompareMode", Long(mode)); !errors.Is(err, ErrDictionaryCompareModeUnsupported) {
+			t.Errorf("LetMember CompareMode=%d error = %v, want ErrDictionaryCompareModeUnsupported", mode, err)
+		}
+	}
+}
+
+func TestDictionaryCompareModeConstantsAndSupportedModes(t *testing.T) {
+	d := NewDictionary()
+	if err := d.SetCompareMode(DictionaryCompareText); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.CompareMode(); got != DictionaryCompareText {
+		t.Fatalf("CompareMode = %d, want %d", got, DictionaryCompareText)
+	}
+	if err := d.SetCompareMode(DictionaryCompareBinary); !errors.Is(err, ErrDictionaryCompareMode) {
+		t.Fatalf("changing populated CompareMode error = %v, want ErrDictionaryCompareMode", err)
+	}
+}
