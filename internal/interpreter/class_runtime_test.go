@@ -671,7 +671,18 @@ func TestResolveClassDefaultMemberValidatesUserMemIDMetadata(t *testing.T) {
 			name:          "private member is rejected",
 			attributes:    []*ast.Attribute{attribute("Hidden.VB_UserMemId", "0")},
 			procedures:    map[string][]*ast.ProcedureDeclaration{"hidden": {privateGetter}},
-			wantErrorText: "not publicly accessible",
+			wantErrorText: "no publicly callable",
+		},
+		{
+			name:       "public setter cannot expose a private getter as default",
+			attributes: []*ast.Attribute{attribute("Hidden.VB_UserMemId", "0")},
+			procedures: map[string][]*ast.ProcedureDeclaration{
+				"hidden": {
+					privateGetter,
+					{Name: "Hidden", Kind: ast.PropertyLetProcedure, Access: ast.PublicAccess},
+				},
+			},
+			wantErrorText: "no publicly callable",
 		},
 		{
 			name:          "non numeric member id is rejected",
