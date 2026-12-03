@@ -3429,3 +3429,10 @@
 - Commit：4ba4e10eef3fff7d33d0092bd5224c719641dd38。
 - CI Run 47225955815 Job 144680197015 completed/failure，但 steps=[]、logs_url=null，无法从 CI 确定失败原因；不得将其解释为测试失败或通过。
 - 下一轮：增加 object-valued Property Get Child 的 child(index) 默认成员委派测试，包含读与 Let/Set；再覆盖 ByRef、命名参数及循环/递归保护。检查 CI 可观测性。
+
+
+## 2026-12-04 — 对象值属性默认成员委派测试
+
+- 新增 TestClassObjectValuedPropertyDelegatesToChildDefaultMember：子类 Child 以 Item Property Get/Let 为默认成员；Parent.Child 为零参数 object-valued Property Get，Set parent.Child=child 后，验证 parent.Child(2)=63 与读取。
+- 覆盖 classInstance.invokePropertyGetDefault 和 assignThroughPropertyGetDefault 委派路径。Commit：822990f26191d14072895bbea143b3ba7dea3c43。
+- 下一步扩展 Set 默认成员对象引用、ByRef 索引参数回写、命名索引参数；之后检查委派递归/循环保护是否缺失。CI 的 job logs/steps 多次不可用，需继续确认新提交是否能取得真实 runner 输出。
