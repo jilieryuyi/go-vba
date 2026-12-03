@@ -1,3 +1,13 @@
+## 2026-12-04 — Property Set 明确拒绝 UDT 与 Enum 值类型
+
+- AST 已具备 `UserTypeDeclaration` 与 `EnumDeclaration`，因此无需等待完整项目符号表，就能识别当前 Class Module 内声明的 UDT / Enum。
+- Property Set 最终参数检查现在接收所属模块，并拒绝该模块中声明的 UDT 与 Enum；Object、Variant、可能的类类型仍按现有规则处理。
+- 新增 UDT / Enum 两类回归测试，并验证非法注册不会污染类注册表。
+- 实现提交：`bcedeb96fe0c3f9d84d3aad006161db176dd41ea`；测试提交：`4627b7d4374160a257762b035796960b8303829b`。
+- 限制：目前只识别当前类模块内声明的 UDT / Enum；跨模块的公共类型需要后续引入项目级类型索引统一解决。
+
+---
+
 ## 2026-12-04 — Property Set 与 Variant 属性签名按 VBA 规范修正
 
 - 对照 Microsoft VBA 文档及 MS-VBAL 规范，发现此前将 Property Set 最终参数类型错误地要求与 Property Get 返回类型完全一致。规范要求 Property Let 最终参数与 Get 返回类型一致；Property Set 最终参数则必须是 Variant、Object 或类类型，可以不同于 Get 返回类型。
