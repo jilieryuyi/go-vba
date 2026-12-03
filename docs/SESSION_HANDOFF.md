@@ -1,3 +1,11 @@
+## 2026-12-03 — nil receiver 覆盖扩展
+- 新增 Dictionary 和 Collection 公开操作 nil receiver 回归测试，明确区分应返回错误的操作与安全空值读取/清理操作。
+- 提交：5b56a6c8、4e21ff03。
+- CI 待有效 Go 1.23 Runner 执行。
+- 下一步优先审查 Interpreter 的对象成员调用和 Let/Set 赋值分派；低层 nil receiver 测试不应替代端到端语义验证。
+
+---
+
 ## 2026-12-03 — Collection nil 接收者赋值安全
 
 - 修复 `LetMemberWithArguments` 对 nil `*Collection` 未防护导致的 panic；现在返回 `ErrCollectionIndex`。
