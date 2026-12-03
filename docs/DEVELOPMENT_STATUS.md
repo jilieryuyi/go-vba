@@ -4744,3 +4744,9 @@
 - 覆盖 invokePropertyGetDefault 与 assignThroughPropertyGetDefault 的类到类委派路径。
 - 测试提交：822990f26191d14072895bbea143b3ba7dea3c43。
 - 上一轮 CI 重跑 Run 47225955815 仍显示 failure，重跑 Job steps/logs_url 仍为空；本次新提交的 CI 状态尚待获取。没有可用 runner 日志，不宣称测试通过。
+
+
+### 2026-12-04 — 默认 Property Set 对象引用测试
+- 新增 TestClassDefaultIndexedPropertySetPreservesObjectReference：将索引 Property Get/Set 标记为默认成员，执行 Set item(1)=child，再读取 item(1)，断言返回对象与写入对象为同一引用。
+- 测试使用隔离的 host object fixture，避免依赖其他测试注册的类。
+- 测试提交：26843df8a88fc9418599e55b82bad4f9b60c73c9。
