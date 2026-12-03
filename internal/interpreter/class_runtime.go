@@ -213,9 +213,6 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 					if parameter == nil {
 						return fmt.Errorf("property %s getter parameter %d is nil", propertyName, index+1)
 					}
-					if parameter.Optional || parameter.ParamArray {
-						return fmt.Errorf("property %s parameters cannot be Optional or ParamArray", propertyName)
-					}
 				}
 			case ast.PropertyLetProcedure, ast.PropertySetProcedure:
 				setters = append(setters, procedure)
@@ -235,8 +232,8 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 				if parameter.ParamArray {
 					return fmt.Errorf("property %s setter cannot declare ParamArray parameters", propertyName)
 				}
-				if parameter.Optional {
-					return fmt.Errorf("property %s parameters cannot be Optional or ParamArray", propertyName)
+				if index == len(setter.Parameters)-1 && parameter.Optional {
+					return fmt.Errorf("property %s setter value parameter must be required", propertyName)
 				}
 			}
 			// Validate the assigned value type for every accessor, including
