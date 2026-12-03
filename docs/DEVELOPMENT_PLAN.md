@@ -1604,3 +1604,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 通过 `box.Item(1)` 验证 Property Get 返回原对象引用，保持对象身份。
 - [ ] Go 1.23 CI 实际执行 gofmt、go test ./...、go vet ./... 并通过。
 - **提交：** 2494d67df2df190d4434b3dbde5971570267989b。
+
+
+### P6-INDEXED-PROPERTY-READONLY-OBJECT — 只读索引对象属性错误映射（2026-12-04）
+- [ ] Property Get 缺少匹配的 Property Let/Set 时，对标量、Variant、Object/类引用返回一致的只读属性错误，不落入数组字段写入路径。
+- [ ] 通过解释器源码级测试覆盖索引对象属性的 Let 与 Set 两种赋值，均映射 VBA 错误 451。
+- [ ] Go 1.23 CI 实际执行 gofmt、go test ./...、go vet ./... 并通过。
+- **实现提交：** e44f0b79187dd896066b3818dd8fa2a4713617c6；**测试提交：** 3ed282aec02045cbde351ac5d99abfaeb46f2ff0。
