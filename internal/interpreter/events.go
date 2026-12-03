@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -217,13 +218,24 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 		}
 		arguments[i] = value
 	}
+	// Snapshot the invocation list before calling user code. Event handlers may
+	// unsubscribe, subscribe, or release the source while an event is in flight.
+	// Those mutations affect the next RaiseEvent, not this dispatch.
 	listeners := instance.listeners[normalizeIdentifier(event.Name)]
-	listenerLimit := instance.nextListener
-	for id := uint64(1); id <= listenerLimit; id++ {
-		handler := listeners[id]
-		if handler == nil {
-			continue
+	listenerIDs := make([]uint64, 0, len(listeners))
+	for id, handler := range listeners {
+		if handler != nil {
+			listenerIDs = append(listenerIDs, id)
 		}
+	}
+	sort.Slice(listenerIDs, func(i, j int) bool { return listenerIDs[i] < listenerIDs[j] })
+	handlers := make([]EventHandler, 0, len(listenerIDs))
+	for _, id := range listenerIDs {
+		if handler := listeners[id]; handler != nil {
+			handlers = append(handlers, handler)
+		}
+	}
+	for _, handler := range handlers {
 		copied := make([]runtime.Variant, len(arguments))
 		for i := range arguments {
 			copied[i] = arguments[i].Clone()
