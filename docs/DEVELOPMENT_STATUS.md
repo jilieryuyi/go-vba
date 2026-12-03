@@ -4644,3 +4644,14 @@
 - CI 尚待检查；在获得 Runner 结果前不宣称测试通过。
 
 - CI 结果补记：ByVal Enum 本轮提交触发 Run `47205043680`，Go 1.23 Job `144606750433` 结论为 failure；GitHub 返回的 Job steps 为空，日志下载返回 BlobNotFound，Combined Status 未提供可读检查项。因此失败原因无法定位，不能据此判断是新增测试失败还是 Runner/基础设施问题。后续需要在可取得日志的 Runner 环境复跑 `go test ./...`、`go vet ./...` 和格式检查。
+
+
+### 2026-12-04 — Enum 声明身份进入运行时 Variant
+
+- runtime.Variant 新增 Enum 声明元数据（名称与稳定身份），数值 Kind 仍保持 Long；提供 WithEnumType / EnumType，不改变 VBA 数值运算语义。
+- Enum 类型变量读取时将 cell 声明身份附加到 Long Variant；赋值时在 Long 转换后重新绑定目标 Enum 身份。因此函数返回值可直接携带 Enum 身份跨越调用边界，随后赋给另一个 Enum 变量时仍能保留目标变量的声明身份。
+- Enum 数组创建时，其元素默认值也携带 Enum 身份；Variant.SetArrayAt 根据数组元素默认值重新绑定 Enum 身份，避免将普通 Long 写入 Enum 数组后丢失声明身份。
+- 普通数值转换（例如 Integer 转 Long）不会无故继承 Enum 身份；数值 Kind 未变化的 Clone 则保留 Variant 元数据。
+- 新增测试覆盖 Variant Clone/数值转换、函数返回值身份传播、Enum 数组默认值及数组元素赋值身份保持。
+- 本轮提交：96b5dd0c、5887b256、c6e1d03b、cd792fc3、c41be468、fe05622d、715ee90c、38ffcac4、3fd7e856、d90e9a48。
+- 当前边界：Variant 运算结果不应继承 Enum 身份；本轮未扩展所有运算符/内建函数的转换矩阵，也未完成跨项目 Enum 声明导入 API。Go Runner 尚未提供可用日志，不能宣称测试通过。
