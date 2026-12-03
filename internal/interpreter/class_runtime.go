@@ -211,15 +211,21 @@ func resolveClassDefaultMember(className string, attributes []*ast.Attribute, pr
 		if len(declarations) == 0 {
 			return "", fmt.Errorf("%w: default member %s.%s is not declared", ErrUnsupportedStatement, className, memberName)
 		}
-		publicDeclaration := false
+	publicCallable := false
 		for _, declaration := range declarations {
-			if declaration != nil && declaration.Access != ast.PrivateAccess {
-				publicDeclaration = true
+			if declaration == nil || declaration.Access == ast.PrivateAccess {
+				continue
+			}
+			switch declaration.Kind {
+			case ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure:
+				publicCallable = true
+			}
+			if publicCallable {
 				break
 			}
 		}
-		if !publicDeclaration {
-			return "", fmt.Errorf("%w: default member %s.%s is not publicly accessible", ErrUnsupportedStatement, className, memberName)
+		if !publicCallable {
+			return "", fmt.Errorf("%w: default member %s.%s has no publicly callable procedure", ErrUnsupportedStatement, className, memberName)
 		}
 		defaultMember = memberName
 	}
