@@ -11,6 +11,7 @@ var (
 	ErrDictionaryKeyExists   = errors.New("Scripting.Dictionary key already exists")
 	ErrDictionaryKeyMissing  = errors.New("Scripting.Dictionary key not found")
 	ErrDictionaryCompareMode = errors.New("Scripting.Dictionary CompareMode cannot be changed after adding data")
+	ErrDictionaryCompareModeUnsupported = errors.New("unsupported Scripting.Dictionary CompareMode")
 )
 
 // Dictionary implements the host-independent core of Scripting.Dictionary.
@@ -21,6 +22,13 @@ type Dictionary struct {
 	values      map[string]Variant
 	compareMode int32
 }
+
+const (
+	DictionaryCompareBinary int32 = 0
+	DictionaryCompareText   int32 = 1
+	// Database comparison depends on Microsoft Access and a database collation.
+	DictionaryCompareDatabase int32 = 2
+)
 
 func NewDictionary() *Dictionary {
 	return &Dictionary{values: make(map[string]Variant)}
@@ -47,7 +55,7 @@ func (d *Dictionary) key(value Variant) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if d.compareMode == 1 {
+	if d.compareMode == DictionaryCompareText {
 		key = strings.ToLower(key)
 	}
 	return key, nil
@@ -245,8 +253,11 @@ func (d *Dictionary) SetCompareMode(mode int32) error {
 	if d == nil {
 		return ErrDictionaryCompareMode
 	}
-	if mode != 0 && mode != 1 {
-		return fmt.Errorf("unsupported Dictionary CompareMode: %d", mode)
+	if mode != DictionaryCompareBinary && mode != DictionaryCompareText {
+		// vbUseCompareOption (-1), vbDatabaseCompare (2), and LCID values
+		// greater than 2 need host/module locale services that the portable
+		// runtime does not currently provide.
+		return fmt.Errorf("%w: %d", ErrDictionaryCompareModeUnsupported, mode)
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -280,9 +291,6 @@ func (d *Dictionary) LetMember(name string, value Variant) error {
 	n, err := mode.Int64()
 	if err != nil {
 		return err
-	}
-	if n < 0 || n > 2 {
-		return fmt.Errorf("invalid Dictionary CompareMode: %d", n)
 	}
 	return d.SetCompareMode(int32(n))
 }
