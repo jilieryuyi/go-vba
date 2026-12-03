@@ -4,6 +4,14 @@
 
 ## 1. 总体状态
 
+### P4 — Property Let/Set ByRef 值参数声明元数据（2026-12-03，待验证）
+
+- 标量及 indexed Property Let/Set 统一构造 ByRef 临时值 cell，携带固定长度 String、对象类型、UDT identity 等必要声明元数据。
+- 固定长度字符串在进入 ByRef setter 过程帧前即完成宽度规范化，setter 内再次写入仍受 cell 固定长度约束。
+- 新增标量与 indexed Property Let `String * 3` 测试，验证 `ABCDE` 被截断为 `ABC`。
+- 提交：`bf02c648`、`c4cebe7f`、`493e86b3`、`276ba9f3`。CI 当前失败但 job 日志不可取（BlobNotFound），测试执行情况未知。
+
+
 ### P4 — Indexed Property Let/Set ByRef 值参数（2026-12-03，待验证）
 
 - Indexed Property Let/Set 的值参数支持 ByRef 临时变量绑定，不再因 ByRef 直接拒绝赋值。
