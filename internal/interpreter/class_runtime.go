@@ -109,6 +109,9 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 			definition.events[eventKey] = item
 		}
 	}
+	if err := validateModuleProcedureTypes(module, c); err != nil {
+		return fmt.Errorf("class %s declarations: %w", module.Name, err)
+	}
 	if err := validateClassLifecycleProcedures(definition); err != nil {
 		return fmt.Errorf("%w: class %s: %v", ErrUnsupportedStatement, module.Name, err)
 	}
