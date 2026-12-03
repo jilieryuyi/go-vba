@@ -1189,7 +1189,7 @@ func TestByValVariantArrayUsesIsolatedCopy(t *testing.T) {
 
 func TestByValVariantArrayDeepCopiesNestedUDTValues(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	module := &ast.Module{Declarations: []ast.Declaration{
+	module := &ast.Module{Name: "ByValVariantNestedUDT", Declarations: []ast.Declaration{
 		&ast.UserTypeDeclaration{
 			Name: "Record",
 			Fields: []*ast.VariableDeclarator{{
@@ -1207,11 +1207,11 @@ func TestByValVariantArrayDeepCopiesNestedUDTValues(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	record, err := ctx.modules[normalizeIdentifier("module")].variables.Get("record")
-	if err != nil {
+	if err := ctx.ExecuteModule("ByValVariantNestedUDT", parseStatementsForContext("record.Count = 7")); err != nil {
 		t.Fatal(err)
 	}
-	if err := record.SetField("Count", runtime.Long(7)); err != nil {
+	record, err := ctx.modules[normalizeIdentifier("ByValVariantNestedUDT")].variables.Get("record")
+	if err != nil {
 		t.Fatal(err)
 	}
 	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Empty())
