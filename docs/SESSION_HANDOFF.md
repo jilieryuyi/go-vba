@@ -3006,3 +3006,10 @@
 - 断言事件调用后的语句继续执行、`Err.Number` 保留为 777、调用方 Resume Next 状态未泄漏/丢失，根 Variables 与调用深度恢复。
 - 提交：`2b2966bf`、`3e60946a`。本轮仅新增回归测试，没有修改错误处理器生产逻辑；尚未获得 Go 1.23 Runner 测试证据。
 - 下一步：补充事件 handler 自身声明 `On Error Resume Next` 时的局部错误处理测试；再覆盖嵌套事件中内层 handler 错误被外层 handler 的 Resume Next 接管，以及 handler 错误后 `currentObject/currentModule/Options/procedures` 的恢复。
+
+## 2026-12-03 — WithEvents handler 局部 Resume Next
+
+- 新增 `TestWithEventsHandlerResumeNextHandlesItsOwnError`：handler 自身执行 `On Error Resume Next`，抛出显式 `Err.Raise 777` 后继续执行字段赋值。
+- 测试检查事件调用成功返回、handler 后续语句执行、局部 resumeNext 不泄漏到调用方，以及根 Variables/执行深度恢复。
+- 提交：`8d73fd3f`；本轮仅新增测试，未修改生产错误处理逻辑。待 Go 1.23 Runner 实际执行。
+- 下一步：测试嵌套事件中内层 handler 出错，由外层 handler 的 Resume Next 接管；同时检查错误后 `currentObject/currentModule/Options/procedures` 的逐层恢复。
