@@ -713,17 +713,10 @@ func TestSetAttrRequiresOptionalProviderCapability(t *testing.T) {
 }
 
 
+
 func TestDirReadOnlyAndVolumeAttributeFiltering(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	fs := &testFileSystem{}
-	fs.entries = map[string]VBAFileInfo{
-		"normal.txt": {Attributes: vbArchiveAttr},
-		"readonly.txt": {Attributes: vbReadOnlyAttr | vbArchiveAttr},
-		"hidden.txt": {Attributes: vbHiddenAttr},
-		"system.txt": {Attributes: vbSystemAttr},
-	}
-	ctx.SetFileSystem(fs)
-
 	reader := &dirAttributeTestFileSystem{
 		testFileSystem: fs,
 		entries: []VBAFileEntry{
@@ -738,9 +731,13 @@ func TestDirReadOnlyAndVolumeAttributeFiltering(t *testing.T) {
 	eval := func(expression string) string {
 		t.Helper()
 		value, err := ctx.Evaluate(parseExpressionForContext(expression))
-		if err != nil { t.Fatalf("%s: %v", expression, err) }
+		if err != nil {
+			t.Fatalf("%s: %v", expression, err)
+		}
 		got, err := value.Text()
-		if err != nil { t.Fatalf("%s: %v", expression, err) }
+		if err != nil {
+			t.Fatalf("%s: %v", expression, err)
+		}
 		return got
 	}
 	if got := eval(`Dir("*.txt")`); got != "normal.txt" {
@@ -764,8 +761,8 @@ func TestDirReadOnlyAndVolumeAttributeFiltering(t *testing.T) {
 	if got := eval(`Dir("*", 9)`); got != "normal.txt" {
 		t.Fatalf("vbVolume combined with vbReadOnly should ignore volume; first = %q", got)
 	}
-	if got := eval("Dir()"); got == "volume" {
-		t.Fatal("vbVolume must be ignored when combined with another attribute")
+	if got := eval("Dir()"); got != "readonly.txt" {
+		t.Fatalf("vbVolume combined with vbReadOnly second = %q, want readonly.txt", got)
 	}
 	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("*", 32)`)); err == nil {
 		t.Fatal("vbArchive is not a valid VBA Dir attribute")
