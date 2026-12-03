@@ -3826,3 +3826,14 @@
 - Lock/Unlock 新增 Provider 失败恢复测试：Lock 失败不登记本地锁；Unlock / Unlock-all 失败保留本地锁状态；Provider 恢复后重试成功并清理状态。
 - 提交：`0bcd011c4929201ca4ef76c8f1ccdb1caaca9f12`（测试）；`7129015e8613ceb3666ba11dd3bd898b638f0057`（断言整理）。
 - 验证：截至记录时该提交没有可见 workflow run 或 combined status；本地没有 Go 工具链执行证据。新增测试全部为待验收，不计入已完成任务数。总体登记进度保持 342/523（65.4%）。
+
+
+## 2026-12-03 — Sequential Open Len Provider capability（待验收）
+
+- 新增可选接口 `VBAFileSequentialBufferSizing`，由 stream Provider 实现 `SetSequentialBufferSize(size int)`，明确承接 Input / Output / Append 模式的 Open Len 缓冲区长度；原 `FileSystemIO` / `VBAFileStream` 接口不变。
+- `executeOpenFile` 现在对 Input / Output / Append 求值 Len，并将长度交给 stream capability；Random 仍设置 recordLen；Binary 仍完全忽略 Len 且不求值表达式。
+- Len 统一验证 1..32767，且在打开 Provider stream 之前完成校验。Provider 未实现能力或设置失败时，Open 会关闭新 stream，不注册 file number；若 Close 同时失败则保留两条错误。
+- 新增 `builtin_file_io_sequential_buffer_test.go`，覆盖三种顺序模式成功配置、旧 Provider 明确不支持且关闭句柄、Provider 错误 cause 保留及无效长度预先拒绝。
+- 实现提交：`5d34828510c5cf0cfe213ad0f99783e032dea065`（capability）、`20887fe626f2ab81582deb8ca3ed200ac56e04bc`（Open 集成）；测试提交：`d7be5b515529754f430baaf956a9d8e1f8898901`。
+- 验证：Run `47030045179` 仍以 Job failure 结束，但 job `steps=null`、`logs_url=null`，未提供源码执行证据；本地未执行 gofmt / `go test ./...` / `go vet ./...`。本批实现和测试均待验收，不能计入已验证完成数。
+- 设计边界：Provider 负责具体缓冲策略；不在解释器中实现 OS-specific buffering，也不改变现有 FileSystem 适配器的接口兼容性。
