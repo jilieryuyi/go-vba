@@ -290,9 +290,29 @@ func decodeVBAFileDynamicUDTArray(layout VBAUDTLayout, elementDefault runtime.Va
 		if upper>math.MaxInt32 { return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: dimension %d upper bound overflows VBA Long",i+1) }
 		bounds[i]=runtime.ArrayBound{Lower:lower,Upper:upper}
 	}
-	payload:=data[descriptorSize:]
-	if layout.Size<1 || len(payload)%layout.Size!=0 { return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array %s: payload length %d is not a multiple of %d",layout.Name,len(payload),layout.Size) }
-	array,err:=runtime.ArrayWithBounds(bounds,elementDefault)
+	payload := data[descriptorSize:]
+	if layout.Size < 1 {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array %s: invalid element size", layout.Name)
+	}
+	elementCount := uint64(1)
+	for dimension, bound := range bounds {
+		count := uint64(bound.Upper-bound.Lower) + 1
+		if count == 0 || elementCount > uint64(^uint(0)>>1)/count {
+			return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array %s: element count overflows at dimension %d", layout.Name, dimension+1)
+		}
+		elementCount *= count
+	}
+	if elementCount > uint64(^uint(0)>>1)/uint64(layout.Size) {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array %s: payload size overflows", layout.Name)
+	}
+	expectedPayloadSize := int(elementCount) * layout.Size
+	if len(payload) < expectedPayloadSize {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array %s: payload has %d bytes; need at least %d", layout.Name, len(payload), expectedPayloadSize)
+	}
+	// Random records can contain trailing padding after the descriptor and
+	// typed elements. Only the descriptor-derived payload belongs to the array.
+	payload = payload[:expectedPayloadSize]
+	array, err := runtime.ArrayWithBounds(bounds, elementDefault)
 	if err!=nil{return runtime.Variant{},err}
 	elements,err:=array.Elements()
 	if err!=nil{return runtime.Variant{},err}
