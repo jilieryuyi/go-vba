@@ -3420,3 +3420,12 @@
 - CI：Run 47210674400（Go 1.23）原 Job 144626906434 显示 completed/failure，但 steps 为空、logs_url 为空；直接读取 steps 仍返回空数组，下载日志返回 BlobNotFound。已触发失败 Job 重跑，尚无重跑结果。该信息不足以判断 Go 代码测试是否失败或通过。
 
 - 最新 CI：Run 47210928142（Go 1.23）Job 144627797403 为 completed/failure，但 steps 与 logs_url 均为空；已触发失败 Job 重跑。仍无可观测 Runner 输出，不能据此判定代码测试失败或通过。
+
+
+## 2026-12-04 — 默认成员实际调用链集成测试
+
+- 新增 TestClassDefaultIndexedPropertyReadAndLetWrite，类定义的 Item Property Get/Let 以 VB_UserMemId=0 标记默认成员；VBA 语句 item(3)=27 和表达式 item(3) 验证默认索引属性写入/读取。
+- 该测试覆盖 context.go 中 IdentifierExpression + CallExpression 的默认成员 dispatch 路径。
+- Commit：4ba4e10eef3fff7d33d0092bd5224c719641dd38。
+- CI Run 47225955815 Job 144680197015 completed/failure，但 steps=[]、logs_url=null，无法从 CI 确定失败原因；不得将其解释为测试失败或通过。
+- 下一轮：增加 object-valued Property Get Child 的 child(index) 默认成员委派测试，包含读与 Let/Set；再覆盖 ByRef、命名参数及循环/递归保护。检查 CI 可观测性。
