@@ -3679,3 +3679,10 @@
 - 主要提交：`ead34e9`、`20c87ec`、`74db0cd`、`b66bf3a`、`b016098`、`76e8396`、`307393d`、`1592379`、`a3f2aa7`、`29890a5`。
 - 规范依据：Microsoft Learn Open statement 与 [MS-VBAL] 5.4.5.1；外部锁语义由宿主实现定义。
 - 验收：代码与测试已提交，但 GitHub Actions 当前仍显示 Runner 未分配，尚无实际 Go 测试 steps/logs；本批不计入已验收进度。
+
+
+### Open Lock 兼容性收尾（2026-12-03）
+
+- 显式 `Shared` 不要求新的锁能力接口，因为它与默认共享语义一致；旧 Provider 仍可处理。只有限制性锁模式必须由 `FileSystemIOLocking` 明确实现。
+- AST / parser 格式整理提交：`7e49ddc`、`d692e79`；Provider 契约注释整理提交：`5a6370d`；交接记录：`3dc062e`。
+- 最新 Actions Run `47019651937` 查询时仍为 queued、job 尚无 Runner；之前失败的 jobs 仍是 `runner_id=0`、`steps=[]`。Go 测试尚未实际执行。
