@@ -700,3 +700,50 @@ func TestPropertyAccessorRequiredArgumentsRemainValid(t *testing.T) {
 		t.Fatalf("valid required property arguments rejected: %v", err)
 	}
 }
+
+
+// TestPrivatePropertyAccessorsShareTheSameSignatureContract verifies that
+// accessor visibility does not bypass the VBA same-property signature rules.
+func TestPrivatePropertyAccessorsShareTheSameSignatureContract(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	stringType := &ast.TypeReference{Name: "String"}
+	cases := []struct {
+		name       string
+		getterType *ast.TypeReference
+		letType    *ast.TypeReference
+		letAccess  ast.AccessModifier
+		wantError  bool
+	}{
+		{name: "private getter and public let matching", getterType: longType, letType: longType, letAccess: ast.PublicAccess},
+		{name: "private getter and public let mismatched value type", getterType: longType, letType: stringType, letAccess: ast.PublicAccess, wantError: true},
+		{name: "public getter and private let mismatched value type", getterType: longType, letType: stringType, letAccess: ast.PrivateAccess, wantError: true},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			classModule := &ast.Module{
+				Name: "MixedVisibilityProperty",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{
+					&ast.ProcedureDeclaration{
+						Kind: ast.PropertyGetProcedure, Name: "Value", Access: ast.PrivateAccess,
+						ReturnType: test.getterType,
+						Body: parseStatementsForContext("Value = 1"),
+					},
+					&ast.ProcedureDeclaration{
+						Kind: ast.PropertyLetProcedure, Name: "Value", Access: test.letAccess,
+						Parameters: []*ast.Parameter{{Name: "value", Type: test.letType, Passing: ast.ByVal}},
+						Body: parseStatementsForContext(""),
+					},
+				},
+			}
+			err := ctx.RegisterClassModule(classModule)
+			if test.wantError && err == nil {
+				t.Fatal("expected mismatched property accessor signature to be rejected")
+			}
+			if !test.wantError && err != nil {
+				t.Fatalf("matching property accessor signatures rejected: %v", err)
+			}
+		})
+	}
+}
