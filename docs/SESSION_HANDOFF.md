@@ -1,3 +1,4 @@
+- 新增二维动态 UDT 数组 codec 回归：验证 `-1 To 0, 2 To 3` 的 bounds、行优先元素访问、字段值与 declaration identity；另验证截断 payload 被拒绝。提交：`2aeecd16`。
 ## 2026-12-03 — 动态 UDT 数组 ReDim / Erase 生命周期回归
 
 - 新增 `TestDynamicUDTArrayReDimPreserveAndEraseLifecycle`，通过模块声明的 `Point()` 执行 ReDim、赋值、ReDim Preserve、Erase、再次 ReDim。检查旧元素值保留、UDT declaration identity 保留、Erase 释放数组，以及重新分配后的默认字段值和身份。
