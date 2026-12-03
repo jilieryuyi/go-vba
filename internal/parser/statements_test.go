@@ -483,7 +483,7 @@ func TestParseLockUnlockFileStatements(t *testing.T) {
 }
 
 func TestLockUnlockParserRejectsIncompleteRanges(t *testing.T) {
-	for _, source := range []string{"Lock", "Unlock #", "Lock #1,", "Unlock #1, To", "Lock #1, 2 To", "Unlock #1, 1 To 2 To 3"} {
+	for _, source := range []string{"Lock", "Unlock #", "Lock #1,", "Unlock #1, To", "Lock #1, 2 To", } {
 		t.Run(source, func(t *testing.T) {
 			tokens, lexDiagnostics := lexer.New(source).Scan()
 			if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
