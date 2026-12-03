@@ -80,6 +80,14 @@ type FileSystemIO interface {
 	OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error)
 }
 
+// VBAFileSequentialBufferSizing is an optional stream capability for the Len
+// clause of sequential Input, Output, and Append files. The provider owns the
+// buffering policy; the interpreter only supplies the requested byte count.
+// Random mode uses SetRandomRecordLength instead.
+type VBAFileSequentialBufferSizing interface {
+	SetSequentialBufferSize(size int) error
+}
+
 type vbaOpenFile struct {
 	path      string
 	mode      VBAFileMode
@@ -187,6 +195,30 @@ func (c *EvaluationContext) OpenFileNumberWithLock(number int, path string, mode
 		recordLen = 128 // VBA's default Random-mode record length.
 	}
 	c.openFiles[number] = &vbaOpenFile{path: path, mode: mode, access: access, lock: lock, recordLen: recordLen, stream: stream}
+	return nil
+}
+
+// SetSequentialBufferSize applies the Open Len clause to a sequential
+// file. Providers opt in because buffering is an implementation detail of
+// their storage backend; unsupported providers fail explicitly.
+func (c *EvaluationContext) SetSequentialBufferSize(number int, size int) error {
+	file := c.openFile(number, "Open Len")
+	if file == nil {
+		return fmt.Errorf("%w: Open Len file number %d is not open", ErrBadFileNumber, number)
+	}
+	if file.mode != VBAFileInput && file.mode != VBAFileOutput && file.mode != VBAFileAppend {
+		return fmt.Errorf("%w: Open Len sequential buffer requires Input, Output, or Append mode", ErrBadFileMode)
+	}
+	if size < 1 || size > 32767 {
+		return fmt.Errorf("Open Len: sequential buffer size must be in the range 1..32767")
+	}
+	sizer, ok := file.stream.(VBAFileSequentialBufferSizing)
+	if !ok {
+		return fmt.Errorf("Open Len: stream provider does not support sequential buffer sizing")
+	}
+	if err := sizer.SetSequentialBufferSize(size); err != nil {
+		return fmt.Errorf("Open Len: set sequential buffer size: %w", err)
+	}
 	return nil
 }
 
