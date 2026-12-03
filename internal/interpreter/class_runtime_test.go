@@ -110,6 +110,55 @@ func TestClassPropertyLetByRefFixedLengthStringValueParameter(t *testing.T) {
 	}
 }
 
+func TestClassPropertySetByRefObjectValueParameter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	classModule := &ast.Module{
+		Name: "ByRefObjectHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mObject", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Child",
+				ReturnType: objectType, Body: parseStatementsForContext("Set Child = mObject"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("Set mObject = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	child := runtime.ObjectValue(&testHostObject{})
+	if err := ctx.DeclareVariable("child", child); err != nil {
+		t.Fatal(err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New ByRefObjectHolder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Child = child")); err != nil {
+		t.Fatalf("assign ByRef Property Set value: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("holder.Child"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := got.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := object.(*testHostObject); !ok {
+		t.Fatalf("Child object type = %T, want *testHostObject", object)
+	}
+}
+
 func TestClassModulePropertySetUsesObjectReference(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	classModule := &ast.Module{
