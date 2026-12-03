@@ -119,7 +119,7 @@ func (c *EvaluationContext) startDir(pattern string, attributes int32) (runtime.
 		if entry.Name == "" || entry.Name == "." || entry.Name == ".." {
 			continue
 		}
-		matched, matchErr := path.Match(strings.ToLower(mask), strings.ToLower(entry.Name))
+		matched, matchErr := matchVBADirPattern(mask, entry.Name)
 		if matchErr != nil {
 			return runtime.Variant{}, fmt.Errorf("Dir %q: invalid pattern: %w", pattern, matchErr)
 		}
@@ -130,6 +130,52 @@ func (c *EvaluationContext) startDir(pattern string, attributes int32) (runtime.
 	}
 	c.dirCursor = &directoryCursor{matches: matches}
 	return c.nextDirMatch()
+}
+
+// matchVBADirPattern implements the wildcard operators accepted by VBA Dir:
+// * (zero or more characters), ? (one character), # (one decimal digit), and
+// bracket character lists/ranges. Matching is case-insensitive, as on Windows.
+func matchVBADirPattern(pattern, name string) (bool, error) {
+	patternRunes := []rune(pattern)
+	var normalized strings.Builder
+	for i := 0; i < len(patternRunes); i++ {
+		ch := patternRunes[i]
+		if ch == '\\' {
+			normalized.WriteRune(ch)
+			if i+1 < len(patternRunes) {
+				i++
+				normalized.WriteRune(patternRunes[i])
+			}
+			continue
+		}
+		if ch == '#' {
+			normalized.WriteString("[0-9]")
+			continue
+		}
+		if ch != '[' {
+			normalized.WriteRune(ch)
+			continue
+		}
+
+		// Go's path.Match uses ^ for a negated class; VBA Dir uses !.
+		normalized.WriteRune(ch)
+		classStart := i + 1
+		classEnd := classStart
+		for classEnd < len(patternRunes) && patternRunes[classEnd] != ']' {
+			classEnd++
+		}
+		if classEnd == len(patternRunes) {
+			normalized.WriteString(string(patternRunes[classStart:]))
+			break
+		}
+		if classStart < classEnd && patternRunes[classStart] == '!' {
+			normalized.WriteRune('^')
+			classStart++
+		}
+		normalized.WriteString(string(patternRunes[classStart : classEnd+1]))
+		i = classEnd
+	}
+	return path.Match(strings.ToLower(normalized.String()), strings.ToLower(name))
 }
 
 func dirAttributesMatch(entry VBAFileEntry, requested int32) bool {
