@@ -51,6 +51,20 @@ func (fs *testFileSystem) CurrentDirForDrive(drive string) (string, error) {
 	return directory, nil
 }
 
+func (fs *testFileSystem) SetAttributes(name string, attributes int32) error {
+	info, ok := fs.entries[name]
+	if !ok {
+		return errors.New("file not found")
+	}
+	const mutableAttributes = int32(1 | 2 | 4 | 32)
+	if attributes & ^mutableAttributes != 0 {
+		return errors.New("unsupported attributes")
+	}
+	info.Attributes = (info.Attributes &^ mutableAttributes) | attributes
+	fs.entries[name] = info
+	return nil
+}
+
 func (fs *testFileSystem) CopyFile(source, destination string) error {
 	info, ok := fs.entries[source]
 	if !ok {
@@ -654,5 +668,46 @@ func TestDirRejectsMalformedCharacterClass(t *testing.T) {
 	ctx.SetFileSystem(&testFileSystem{})
 	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("[abc")`)); err == nil {
 		t.Fatal("Dir must reject an unterminated character class")
+	}
+}
+
+
+func TestSetAttrUsesOptionalProviderAndValidatesVBAAttributeMask(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	fs := &testFileSystem{entries: map[string]VBAFileInfo{
+		"report.txt": {Size: 12, Attributes: vbArchiveAttr},
+		"folder": {IsDir: true, Attributes: vbDirectoryAttr},
+	}}
+	ctx.SetFileSystem(fs)
+
+	if _, err := ctx.Evaluate(parseExpressionForContext(`SetAttr("report.txt", 3)`)); err != nil {
+		t.Fatalf("SetAttr: %v", err)
+	}
+	if got := fs.entries["report.txt"].Attributes; got != vbReadOnlyAttr|vbHiddenAttr {
+		t.Fatalf("attributes after SetAttr = %d, want ReadOnly|Hidden (%d)", got, vbReadOnlyAttr|vbHiddenAttr)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`SetAttr("report.txt", 32)`)); err != nil {
+		t.Fatalf("SetAttr archive: %v", err)
+	}
+	if got := fs.entries["report.txt"].Attributes; got != vbArchiveAttr {
+		t.Fatalf("attributes after archive SetAttr = %d, want %d", got, vbArchiveAttr)
+	}
+	for _, expression := range []string{
+		`SetAttr("report.txt", 16)`,
+		`SetAttr("report.txt", -1)`,
+		`SetAttr("missing.txt", 1)`,
+		`SetAttr("", 1)`,
+	} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s must fail", expression)
+		}
+	}
+}
+
+func TestSetAttrRequiresOptionalProviderCapability(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&metadataOnlyFileSystem{})
+	if _, err := ctx.Evaluate(parseExpressionForContext(`SetAttr("report.txt", 1)`)); err == nil {
+		t.Fatal("SetAttr must reject providers without attribute mutation capability")
 	}
 }
