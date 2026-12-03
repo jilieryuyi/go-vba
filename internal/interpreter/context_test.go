@@ -964,3 +964,47 @@ func TestEvaluateQualifiedEnumMemberRejectsPrivateCrossModuleAccess(t *testing.T
 		t.Fatalf("private Enum access error = %v, want unknown identifier", err)
 	}
 }
+
+
+func TestEvaluateUnqualifiedPublicEnumMember(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "PublicEnumMembers",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Status", Members: []*ast.EnumMember{
+				{Name: "Pending", Value: parseExpressionForContext("7")},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("Pending + 1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := value.Int64()
+	if err != nil || actual != 8 {
+		t.Fatalf("Pending + 1 = %d, err=%v; want 8", actual, err)
+	}
+}
+
+func TestEvaluateUnqualifiedAmbiguousPublicEnumMember(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, module := range []*ast.Module{
+		{Name: "FirstEnum", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "FirstStatus", Members: []*ast.EnumMember{{Name: "Shared"}}},
+		}},
+		{Name: "SecondEnum", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "SecondStatus", Members: []*ast.EnumMember{{Name: "Shared"}}},
+		}},
+	} {
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("Shared")); !errors.Is(err, ErrAmbiguousIdentifier) {
+		t.Fatalf("ambiguous Enum member error = %v, want ErrAmbiguousIdentifier", err)
+	}
+}
