@@ -3,6 +3,7 @@ package interpreter
 import (
 	"bytes"
 	"errors"
+	"io"
 	"math"
 	"testing"
 
