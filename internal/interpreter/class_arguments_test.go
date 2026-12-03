@@ -515,8 +515,8 @@ func TestHostClassInvocationPreservesEmptyParamArrayAndMissingOptional(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(bounds) != 1 || bounds[0].Length != 0 {
-		t.Fatalf("empty ParamArray bounds = %#v, want one zero-length dimension", bounds)
+	if len(bounds) != 1 || bounds[0].Lower != 0 || bounds[0].Upper != -1 {
+		t.Fatalf("empty ParamArray bounds = %#v, want bounds 0 To -1", bounds)
 	}
 
 	missing, err := instance.InvokeMember("EchoOptional", nil)
