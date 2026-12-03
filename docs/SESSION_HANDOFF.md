@@ -2360,3 +2360,23 @@
 4. 继续检查 Lock/Unlock 失败后的本地锁状态与 Provider 状态一致性。
 
 - CI 跟踪补充：提交 48f78e6 对应 Actions Run 47028445812 为 failure，但 Job Test (Go 1.23) 的 steps=null、logs_url=null，未进入可见的 checkout/setup-go/test 步骤；这不能作为源码测试失败的证据，也不能作为测试通过的证据。Workflow 配置使用 ubuntu-latest，后续需查明 Runner/平台级失败原因。
+
+
+## 2026-12-03 — 文件系统端到端错误与锁状态回归（待验收）
+
+### 本轮交付
+- `TestOpenStatementPropagatesProviderClassificationToErrNumber`：从 VBA 源码经过 Lexer / Parser / Interpreter，使用 `On Error Resume Next` 读取 Err.Number；覆盖 fs.ErrNotExist → 53、ErrPathNotFound → 76、`%w` 与 `errors.Join` 包装，并验证失败 Open 不留下文件句柄。
+- `TestFileCopyPreservesMissingDestinationPathClassification`：目标父路径缺失保留 ErrPathNotFound → VBA 76。
+- `TestRmDirPreservesProviderSpecificNonEmptyDirectoryError`：非空目录错误由 Provider 显式返回 HostError 75，验证 Number / Description / Source / Cause 保留；不在解释器核心根据错误文本猜测目录非空的错误号。
+- `TestLockUnlockProviderFailuresDoNotCorruptLocalLockState`：覆盖 Lock 失败不登记、Unlock 失败不删除、Unlock-all 失败不清空，以及 Provider 恢复后重试成功的状态一致性。
+
+### 提交与验证
+- 测试文件提交：`0bcd011c4929201ca4ef76c8f1ccdb1caaca9f12`。
+- 清理 HostError cause 断言：`7129015e8613ceb3666ba11dd3bd898b638f0057`。
+- 截至查询时，`7129015` 没有可见 GitHub Actions workflow run 或 combined status；未执行本地 gofmt / `go test ./...` / `go vet ./...`。不能声称测试通过，新增用例不计入完成率。
+- 总体登记进度沿用 342/523（65.4%）；本轮仅增加待验收测试覆盖，未勾选开发计划任务。
+
+### 下一批
+1. 取得真实 Go 1.23 执行环境，运行 gofmt、`go test ./...`、`go vet ./...`；若 Actions 仍无 Runner，先定位 runner/平台层故障，不把空 steps 的 failure 当作源码失败。
+2. 扩大 Open 集成矩阵：重复 file number、无效 file number、模式与 Access 组合、Len 求值/回滚，以及 Provider 返回显式 HostError 的 Err.Number 传播。
+3. 继续补齐文件 I/O 语句端到端错误路径（Print/Input/Write/Get/Put/Seek）与 On Error / Err 状态交互。
