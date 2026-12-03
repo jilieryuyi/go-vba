@@ -85,17 +85,17 @@ func (c *EvaluationContext) OpenFileNumber(number int, path string, mode VBAFile
 		return fmt.Errorf("%w: %d", ErrFileAlreadyOpen, number)
 	}
 	if mode < VBAFileInput || mode > VBAFileRandom {
-		return fmt.Errorf("Open: invalid file mode %d", mode)
+		return fmt.Errorf("%w: Open mode %d", ErrBadFileMode, mode)
 	}
 	if access < VBAFileRead || access > VBAFileReadWrite {
-		return fmt.Errorf("Open: invalid access mode %d", access)
+		return fmt.Errorf("%w: Open access mode %d", ErrBadFileMode, access)
 	}
 	if mode == VBAFileInput && access == VBAFileWrite {
-		return fmt.Errorf("Open: Input mode cannot be write-only")
+		return fmt.Errorf("%w: Input mode cannot be write-only", ErrBadFileMode)
 	}
 	if mode == VBAFileOutput || mode == VBAFileAppend {
 		if access == VBAFileRead {
-			return fmt.Errorf("Open: Output/Append mode cannot be read-only")
+			return fmt.Errorf("%w: Output/Append mode cannot be read-only", ErrBadFileMode)
 		}
 	}
 	fs, err := c.requireFileSystem("Open")
@@ -170,7 +170,7 @@ func (c *EvaluationContext) WriteFileNumber(number int, data []byte) (int, error
 		return 0, fmt.Errorf("%w: Write file number %d is not open", ErrBadFileNumber, number)
 	}
 	if file.access == VBAFileRead || file.mode == VBAFileInput {
-		return 0, fmt.Errorf("Write: file number %d is not writable", number)
+		return 0, fmt.Errorf("%w: Write file number %d is not writable", ErrBadFileMode, number)
 	}
 	n, err := file.stream.Write(data)
 	if err != nil {
@@ -201,7 +201,7 @@ func (c *EvaluationContext) ReadFileNumber(number int, data []byte) (int, error)
 		return 0, fmt.Errorf("%w: Read file number %d is not open", ErrBadFileNumber, number)
 	}
 	if file.access == VBAFileWrite || file.mode == VBAFileOutput {
-		return 0, fmt.Errorf("Read: file number %d is not readable", number)
+		return 0, fmt.Errorf("%w: Read file number %d is not readable", ErrBadFileMode, number)
 	}
 	n, err := file.stream.Read(data)
 	if err != nil && !errors.Is(err, io.EOF) {
@@ -217,7 +217,7 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 		return "", fmt.Errorf("%w: Line Input file number %d is not open", ErrBadFileNumber, number)
 	}
 	if file.access == VBAFileWrite || file.mode == VBAFileOutput {
-		return "", fmt.Errorf("Line Input: file number %d is not readable", number)
+		return "", fmt.Errorf("%w: Line Input file number %d is not readable", ErrBadFileMode, number)
 	}
 	line := make([]byte, 0, 128)
 	var one [1]byte
