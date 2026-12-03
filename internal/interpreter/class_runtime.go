@@ -283,6 +283,14 @@ func validateClassFieldTypes(module *ast.Module, context *EvaluationContext) err
 	if module == nil {
 		return nil
 	}
+	seen := make(map[string]string)
+	procedureNames := make(map[string]bool)
+	for _, declaration := range module.Declarations {
+		procedure, ok := declaration.(*ast.ProcedureDeclaration)
+		if ok && procedure != nil {
+			procedureNames[normalizeIdentifier(procedure.Name)] = true
+		}
+	}
 	for _, declaration := range module.Declarations {
 		variables, ok := declaration.(*ast.VariableDeclaration)
 		if !ok || variables == nil {
@@ -291,6 +299,23 @@ func validateClassFieldTypes(module *ast.Module, context *EvaluationContext) err
 		for _, field := range variables.Variables {
 			if field == nil {
 				continue
+			}
+			fieldKey := normalizeIdentifier(field.Name)
+			if fieldKey == "" {
+				return fmt.Errorf("class field name cannot be empty")
+			}
+			if previous, exists := seen[fieldKey]; exists {
+				return fmt.Errorf("duplicate class field %q (already declared as %q)", field.Name, previous)
+			}
+			seen[fieldKey] = field.Name
+			if procedureNames[fieldKey] {
+				return fmt.Errorf("class field %s conflicts with a procedure or property member of the same name", field.Name)
+			}
+			if variables.IsWithEvents && len(field.Dimensions) > 0 {
+				return fmt.Errorf("WithEvents field %s cannot be an array", field.Name)
+			}
+			if field.IsAsNew && len(field.Dimensions) > 0 {
+				return fmt.Errorf("As New field %s cannot be an array", field.Name)
 			}
 			if field.Type == nil {
 				if variables.IsWithEvents || field.IsAsNew {
