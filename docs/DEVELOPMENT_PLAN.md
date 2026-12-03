@@ -1541,3 +1541,5 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 验证宿主 CompareMode 与默认 portable 模式隔离。
 - [ ] 验证 Dictionary Object Item/Items/SetItem 保留宿主对象身份。
 - **实现状态：** 新增 EvaluationContext.SetDictionaryKeyComparer，并使内置工厂在实例化时读取配置；新增解释器集成测试及对象身份测试。提交 `072f6663`、`ec83362a`、`0701039e`、`ea2fb0e1`，待 CI 验收。
+
+- **补充修正：** 复核发现 `Scripting.Dictionary` 工厂仍使用默认构造，已修复为与 `Dictionary` 别名工厂一致地读取上下文 comparer，提交 `2612c341`。
