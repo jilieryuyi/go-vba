@@ -615,3 +615,24 @@ func TestRegisterClassRejectsFieldProcedureNameConflict(t *testing.T) {
 		t.Fatal("class with a field/procedure name conflict was registered")
 	}
 }
+
+
+func TestRegisterClassRejectsDuplicateEnumMembers(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ClassDuplicateEnumMembers",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{
+				Name: "Status",
+				Members: []*ast.EnumMember{{Name: "Ready"}, {Name: "READY"}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err == nil || !strings.Contains(strings.ToLower(err.Error()), "duplicate member") {
+		t.Fatalf("RegisterClassModule error = %v, want duplicate enum member", err)
+	}
+	if _, exists := ctx.classes["classduplicateenummembers"]; exists {
+		t.Fatal("class with duplicate enum members was registered")
+	}
+}
