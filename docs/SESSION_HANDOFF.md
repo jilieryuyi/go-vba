@@ -2952,3 +2952,11 @@
 - 这是语义边界测试，不代表实现了引用计数或自动析构。GoVBA 仍以显式 `ReleaseObject` 作为确定性释放入口。
 - Actions Run `47132750032` 失败，Job `144346599393` 没有 steps/logs URL；尚无真实 Go 1.23 执行证据。不得标记测试通过。
 - 下一步：检查测试在 Go 1.23 的实际编译与执行；随后增加 As New 子类构造失败后可重试的覆盖，再处理事件回调中重入释放的快照安全。
+
+## 2026-12-03 — RaiseEvent 分发快照与订阅变更
+
+- `internal/interpreter/events.go`：RaiseEvent 在执行用户回调前快照当前 handler 列表，并按 listener ID 升序执行。
+- 当前批次期间的订阅新增/取消只影响下一次事件分发，避免 map 在用户回调重入修改时产生不稳定语义。
+- 新增 `events_dispatch_test.go` 验证取消后续 handler 与新增 handler 的批次边界。
+- 提交：`22f6e7b9`、`80fac5b8`、`f7f325ae`。
+- 测试仍待 Go 1.23 实际 Runner 验收。下一步补充 handler 中重入释放 source 的测试，审查 WithEvents 绑定替换时旧订阅与新订阅的原子性。
