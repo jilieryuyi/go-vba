@@ -426,3 +426,53 @@ func TestVBAFileModeErrorsMapToBadFileMode(t *testing.T) {
 	}
 }
 
+
+
+type shortWriteVBAStream struct {
+	VBAFileStream
+}
+
+func (s *shortWriteVBAStream) Write(data []byte) (int, error) {
+	if len(data) == 0 {
+		return 0, nil
+	}
+	return len(data) - 1, nil
+}
+
+type shortWriteFileSystem struct {
+	*memoryIOFileSystem
+}
+
+func (fs *shortWriteFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
+	stream, err := fs.memoryIOFileSystem.OpenFile(path, mode, access)
+	if err != nil {
+		return nil, err
+	}
+	return &shortWriteVBAStream{VBAFileStream: stream}, nil
+}
+
+func TestVBAFileShortWritesMapToDiskFull(t *testing.T) {
+	ctx, base := newFileIOContext()
+	ctx.SetFileSystem(&shortWriteFileSystem{memoryIOFileSystem: base})
+
+	if err := ctx.OpenFileNumber(20, "short-output.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.WriteFileNumber(20, []byte("hello")); !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("WriteFileNumber error = %v, want io.ErrShortWrite", err)
+	} else if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 61 {
+		t.Fatalf("short write mapped error = %#v, want VBA 61", mapped)
+	}
+
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.OpenFileNumber(21, "short-binary.dat", VBAFileBinary, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.PutFileBytes(21, nil, []byte{1, 2, 3}); !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("PutFileBytes error = %v, want io.ErrShortWrite", err)
+	} else if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 61 {
+		t.Fatalf("Put short write mapped error = %#v, want VBA 61", mapped)
+	}
+}
