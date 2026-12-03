@@ -1468,3 +1468,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 ### P6-WITHEVENTS-CALLER-RESUME-NEXT — 事件回调错误与调用方错误处理（2026-12-03）
 - [ ] WithEvents handler 未处理的 VBA RuntimeError 应沿 RaiseEvent/调用链返回，并由触发事件语句所在过程的 On Error Resume Next 接管；Err 元数据与调用方执行帧必须保留。
 - **实现状态：** 新增显式 Err.Raise 777 的集成回归测试，覆盖调用方继续执行、Err.Number 保留及调用帧恢复，待 Go 1.23 CI 验收。
+
+### P6-WITHEVENTS-HANDLER-LOCAL-RESUME-NEXT — 事件处理器局部错误处理（2026-12-03）
+- [ ] WithEvents handler 自身的 On Error Resume Next 应只处理当前 handler 过程中的 VBA 错误，不得泄漏到触发事件的调用方。
+- [ ] handler 在错误后继续执行，事件分发正常返回，调用方执行帧与错误处理状态正确恢复。
+- **实现状态：** 新增显式 Err.Raise 777 的 handler-local 集成测试，验证错误后继续赋值、调用方 resumeNext 不被污染，待 Go 1.23 CI 验收。
