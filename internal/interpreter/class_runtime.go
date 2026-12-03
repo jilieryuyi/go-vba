@@ -348,10 +348,11 @@ func isPropertySetReferenceType(valueType *ast.TypeReference, context *Evaluatio
 		"error", "void":
 		return false
 	default:
-		// A non-intrinsic declared type can be a class type. Distinguishing
-		// public UDTs from class names requires project-wide type metadata,
-		// which is not currently available during isolated class registration.
-		return strings.TrimSpace(valueType.Name) != ""
+		// Unknown names are not enough to establish object-reference semantics.
+		// A class type must be registered in this project or supplied by a
+		// host object factory; otherwise registration would silently accept
+		// misspelled names and unresolved UDTs as class types.
+		return false
 	}
 }
 
