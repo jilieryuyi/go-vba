@@ -1,3 +1,15 @@
+## 2026-12-03 — Implements Property Get/Let/Set 契约一致性
+
+- 新增 `validatePropertyAccessorContracts`：在接口被实现时校验公开属性访问器的组合契约。
+- 对有 Getter 的属性，Property Let/Set 必须有最后一个赋值参数；其前置索引参数数量、ByRef/ByVal、Optional、ParamArray、数组形状、默认值和类型必须与 Getter 的索引参数一致；最后一个赋值参数类型必须与 Getter 返回类型一致。
+- 写入型属性（无 Getter）允许存在，但 Setter 必须至少声明一个值参数。
+- 仅校验 Public/Default/Global 暴露的接口成员，不把 Private 辅助成员误当成接口契约。
+- 新增 `TestRegisterClassModuleRejectsIncoherentInterfacePropertyAccessors`（类型不一致、索引类型不一致、缺少值参数）和 `TestRegisterClassModuleAcceptsMatchingIndexedInterfaceProperty`。
+- 实现提交：`72adb04c`、`f425f8f2`；测试提交：`9d114be5`。
+- 当前尚未获得本轮提交的 Actions 结果，也未执行本地 Go 工具链；待 gofmt、go test ./...、go vet ./... 验收。
+
+---
+
 ## 2026-12-03 — Implements 实现成员必须为 Private
 
 - 修复类模块接口实现校验：实现类必须以 `Private` 声明 `_接口名_成员名`，不再接受 Public、默认访问级别、Friend 或 Global 成员冒充接口实现。
