@@ -219,3 +219,61 @@ func TestClassReadOnlyScalarPropertySetAssignmentMapsTo451(t *testing.T) {
 		t.Fatalf("Set assignment error = %d, want 451; err=%v", got, err)
 	}
 }
+
+func TestHostIndexedPropertySetterByRefIndexPreservesFixedStringMetadata(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	stringType := &ast.TypeReference{Name: "String"}
+	fixedStringType := &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("2")}
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "HostIndexedByRefIndex",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mIndex", Type: stringType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: fixedStringType, Passing: ast.ByRef},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mIndex = index"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "IndexValue",
+				ReturnType: stringType,
+				Body: parseStatementsForContext("IndexValue = mIndex"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostIndexedByRefIndex"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class instance type = %T", object)
+	}
+	if err := instance.SetMemberWithArguments("Item", []runtime.Variant{runtime.String("ABCDE")}, runtime.Long(7)); err != nil {
+		t.Fatalf("host indexed Property Let: %v", err)
+	}
+	got, err := instance.ReadMember("IndexValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := got.Text()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text != "AB" {
+		t.Fatalf("ByRef indexed property index = %q, want %q", text, "AB")
+	}
+}
