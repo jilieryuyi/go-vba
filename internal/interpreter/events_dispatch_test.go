@@ -58,9 +58,6 @@ func TestRaiseEventUsesStableHandlerSnapshotDuringMutation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := ctx.Execute(parseStatementsForContext("source.Fire()")); err == nil {
-		// The source is deliberately evaluated through a local variable below.
-	}
 	if err := ctx.DeclareVariable("source", source); err != nil {
 		t.Fatal(err)
 	}
