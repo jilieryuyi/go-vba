@@ -158,14 +158,17 @@ func TestBuildVBAUDTLayoutSupportsFixedArraysAndASCIIStrings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if layout.Fields[1].Kind != runtime.ArrayKind || layout.Fields[1].Size != 12 {
-		t.Fatalf("array field layout = %#v, want 12 bytes for 3x3 Integer values", layout.Fields[1])
+	if layout.Fields[1].Kind != runtime.ArrayKind || layout.Fields[1].Size != 18 {
+		t.Fatalf("array field layout = %#v, want 18 bytes for 3x3 Integer values", layout.Fields[1])
 	}
 	if got := layout.Fields[1].ArrayBounds; len(got) != 2 || got[0] != (runtime.ArrayBound{Lower: 0, Upper: 2}) || got[1] != (runtime.ArrayBound{Lower: 1, Upper: 3}) {
 		t.Fatalf("array bounds = %#v", got)
 	}
 	if layout.Fields[2].Kind != runtime.StringKind || layout.Fields[2].Size != 5 || layout.Fields[2].Encoding != "ASCII" {
 		t.Fatalf("fixed String layout = %#v", layout.Fields[2])
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatalf("register resolved layout: %v", err)
 	}
 }
 
