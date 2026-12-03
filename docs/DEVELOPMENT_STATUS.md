@@ -3957,3 +3957,11 @@
 - 实现提交：57728a4d9a7c373d625c64b86da80443ebb04457；测试提交：5e7da9d92f3159ec2d2de445f238ceb5f89a929a。
 - GitHub Actions 对测试提交未返回 workflow_runs；当前无法验证 gofmt、go test ./...、go vet ./...。本项暂不计入完成数，进度不变。
 - 兼容性边界：当前 codec 仍只支持显式声明 ASCII 编码的固定长度 String；不代表已完成 Office ANSI/Unicode code page、UDT ABI 或 Get/Put 差分验证。
+
+
+### 2026-12-03 — 固定长度 String 往返一致性补强（待验证）
+
+- 在固定长度 String 解码修复后，补充 encode → decode → encode 字节级往返断言，确保补齐空格既不会在读回时丢失，也不会在再次写入时改变记录字节。
+- 整理上一提交中误写为字面转义序列的 Go 注释，恢复为正常多行注释；生产逻辑不变。
+- 提交：`366fdd2c`（注释格式）、`7b172949`（往返断言）。
+- Go 1.23 项目；GitHub combined status 与 workflow_runs 查询均为空，未获得编译/测试执行证据。此项待验收，不增加完成数。
