@@ -1,3 +1,15 @@
+## 2026-12-04 — 跨项目 Enum 可见性接入 Property Set 类型解析
+
+- 扩展 `hasVisibleEnumType`：按模块访问级别识别 Enum；当前模块自己的 Private Enum 可见，其他模块只将 Public/Global Enum 视为可见类型。
+- 遍历 `EvaluationContext.projectReferences`，识别已注册引用项目中的 Public/Global Enum；使用 context visited 集合防止引用环导致递归。
+- 修正此前跨项目 Enum 判断边界：引用项目的 Private Enum 不应遮蔽消费项目中同名的已注册 Class Module。
+- 新增测试：引用项目 Public Enum 不能作为 Property Set 值；引用项目 Private Enum 不影响本地同名类类型。
+- 实现提交：`e14de0d73913a5b28b330a8d9282c530895c1111`；测试提交：`bea014fdacaf1cbea777257ee79e60ea02730cc5`。
+- 注意：这是 Property Set 语义检查的可见性解析，不代表已实现完整 Enum 显式导入、枚举成员限定名解析或跨项目 Enum 常量求值。
+- 待有效 Go Runner 执行 gofmt、定向测试、`go test ./...`、`go vet ./...`。
+
+---
+
 ## 2026-12-04 — Property Set 类型判断接入项目级符号信息
 
 - 将 Property Set 类型判断从单个模块 AST 扩展为 EvaluationContext + 当前类模块上下文，复用已有项目级 Public UDT 注册表、显式导入的引用项目 UDT、已注册模块以及类模块注册表。
