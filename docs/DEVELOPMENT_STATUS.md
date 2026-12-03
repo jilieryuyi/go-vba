@@ -3540,3 +3540,14 @@
 - 验证调用方 UDT 字段仍保留已完成的写入，并检查 Err.Number / Description / Source 以及调用深度、执行深度、调用栈、变量环境和 Resume Next 状态恢复。
 - 测试提交：`0b572db3d61f90e517e44d12e2adee48691cdc53`。
 - 本项仍待有效 Go CI 执行与 Office VBA 差分；不提前计入已验收任务数。
+
+
+### P6 — SetAttr 文件属性变更能力（2026-12-03，待验收）
+
+- 新增可选 `FileSystemAttributeMutator`，将 VBA `SetAttr` 的实际属性写入交给宿主文件系统 Provider；不改变原有只读 `FileSystem` 接口。
+- 注册 `SetAttr(pathname, attributes)`：校验参数数量、路径、Long 转换、属性位掩码及目标路径存在性；仅允许 VBA 可变属性 `vbReadOnly`、`vbHidden`、`vbSystem`、`vbArchive`，拒绝 vbDirectory / vbVolume 等描述性位及未知位。
+- Provider 负责平台属性语义、实际写入和沙箱策略；不直接调用宿主 `os.Chmod` 或其他 OS API。
+- 新增测试覆盖属性覆盖、Archive 属性、非法位、负值、空路径、缺失路径及 Provider 能力缺失。
+- 实现提交：`55fb52c53156e90ef08793d74b283f53889b9ef7`；测试提交：`35cffc1df80cba282da2e25ae576e35361c17fa7`。
+- 验收：尚未取得有效 Runner 执行步骤；未确认 gofmt、`go test ./...`、`go vet ./...`。本项暂不计入已验收完成数。
+- 后续：继续补齐文件系统属性读取/变更差分语义，并在 Office VBA 环境验证 SetAttr 对只读、隐藏、系统及归档属性的行为。
