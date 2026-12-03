@@ -1,3 +1,9 @@
+### P6 — Property Set 拒绝 UDT / Enum（2026-12-04，待验收）
+- Property Set 最终参数不允许是 UDT 或 Enum；注册器现在利用当前模块的 AST 声明信息识别并拒绝这两类值类型。
+- 新增 UDT 与 Enum 的非法 Property Set 注册测试，包含失败后类注册表无副作用断言。
+- 实现提交：`bcedeb96fe0c3f9d84d3aad006161db176dd41ea`；测试提交：`4627b7d4374160a257762b035796960b8303829b`。
+- 当前仅覆盖当前类模块内的类型声明；跨模块类型分类仍需项目级类型索引。
+
 ### P6 — Property Set / Variant 签名规范校正（2026-12-04，待验收）
 - Property Let 最终参数必须与 Property Get 返回类型一致；Property Set 最终参数必须是 Variant、Object 或类类型，不应强制与 Get 返回类型完全相同。
 - 注册期现在区分 Let 与 Set 的值参数规则，并拒绝常见内置标量作为 Property Set 值参数。
