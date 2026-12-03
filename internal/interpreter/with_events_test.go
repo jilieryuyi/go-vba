@@ -508,6 +508,10 @@ func TestWithEventsHandlerResumeNextHandlesItsOwnError(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext("sink.Attach(source)")); err != nil {
 		t.Fatalf("attach event sink: %v", err)
 	}
+	callerProcedures := ctx.procedures
+	callerOptions := ctx.Options
+	callerModule := ctx.currentModule
+	callerObjectKind := ctx.currentObject.Kind()
 	if err := ctx.Execute(parseStatementsForContext("source.FireChanged(23)")); err != nil {
 		t.Fatalf("handler-local Resume Next should consume its own error: %v", err)
 	}
@@ -518,6 +522,9 @@ func TestWithEventsHandlerResumeNextHandlesItsOwnError(t *testing.T) {
 	}
 	if ctx.resumeNext {
 		t.Fatal("handler-local Resume Next leaked into the caller")
+	}
+	if ctx.procedures == nil || len(ctx.procedures) != len(callerProcedures) || ctx.Options != callerOptions || ctx.currentModule != callerModule || ctx.currentObject.Kind() != callerObjectKind {
+		t.Fatal("caller class/module/procedure/options frame was not restored after handler-local error")
 	}
 	if ctx.Variables != ctx.rootVariables || ctx.executeDepth != 0 || ctx.callDepth != 0 {
 		t.Fatalf("caller frame leaked after locally handled event error: variablesRestored=%t executeDepth=%d callDepth=%d",
