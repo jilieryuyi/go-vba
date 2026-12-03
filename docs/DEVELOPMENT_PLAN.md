@@ -89,7 +89,7 @@
 
 ### P5 — 类、对象与 VBA 对象语义
 - [ ] P5-01 实现 Class Module、实例生命周期和字段（已支持实例字段、固定/动态多维数组字段及 Public 数组索引成员；字段数组实例隔离、类内 ReDim/Erase 和 ByRef 元素回写有测试；完整默认成员/数组字段整体赋值、跨宿主 SAFEARRAY 映射仍待实现）
-- [ ] P5-02 实现对象引用、Nothing 和对象身份（runtime ObjectIs、Nothing 身份规则与 Is 运算符分派已实现；解释器级引用别名/解除引用回归已补；As New 已支持局部/模块/类字段惰性实例化及 Set Nothing 后重建；Class Module 变量/字段/ByVal/ByRef 参数/函数返回值已加入精确对象类型约束；Implements 声明解析、契约成员签名校验和接口类型变量接收实现类已实现初版；接口视图成员调用分派、接口继承/多态歧义、外部 COM 类激活与 Type Library 接口仍待实现）
+- [ ] P5-02 实现对象引用、Nothing 和对象身份（runtime ObjectIs、Nothing 身份规则与 Is 运算符分派已实现；解释器级引用别名/解除引用回归已补；As New 已支持局部/模块/类字段惰性实例化及 Set Nothing 后重建；Class Module 变量/字段/ByVal/ByRef 参数/函数返回值已加入精确对象类型约束；Implements 声明解析、契约成员签名校验和接口类型变量接收实现类已实现初版；接口视图成员调用分派已支持 AST 命名参数与宿主 InvokeMemberWithNamedArguments（契约参数名映射、Optional/Missing、ByRef 写回）；接口继承/多态歧义、外部 COM 类激活与 Type Library 接口仍待实现）
 - [ ] P5-03 实现默认成员与属性访问规则（默认成员属性 Get/Let/Set、对象值 Property Get 的索引分派和 ByRef 命名索引已实现初版；宿主类调用新增 Optional/Missing、ParamArray、ByRef 写回与命名参数入口；默认成员递归保护、宿主 Property Setter 命名参数、Office/COM 差分验证仍待完成）
 - [ ] P5-04 实现接口、事件及 WithEvents 所需语义（GoVBA Class Module 已支持 Event/RaiseEvent、runtime.EventSource 和 WithEvents 字段按字段名_事件名自动绑定、重绑定/Set Nothing/释放时取消订阅；标准模块/文档模块事件处理过程发现、Office/COM 事件连接及完整签名兼容仍待实现）
 - [ ] P5-05 实现集合与枚举等必要语言运行时抽象
