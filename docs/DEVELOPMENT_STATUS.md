@@ -3997,3 +3997,5 @@
 - 本轮为测试覆盖扩展，未改动 Binary 生产执行逻辑；Random 模式的嵌套数组回写修复仍由上一轮提交提供。
 - 提交：`9bda070066a30707f7110ecb4111cc666e1b2b69`。
 - CI 工作流配置检查显示 .github/workflows/ci.yml 已正确声明 push/main、Go 1.23、gofmt、`go test ./...`、`go vet ./...`。但历史 Job 在创建后约数秒即失败，`runner_id=0`、`runner_name` 为空、`steps=[]`，无日志；这属于 Actions 未启动 Runner 的环境现象，不能据此判断测试失败，也不能作为测试通过证据。当前仍未获得有效执行结果。
+
+- 追加二维嵌套 UDT 数组 codec 测试，覆盖 `(-1 To 0, 3 To 4)` 非零/负下界、四个元素的坐标读回、32 字节布局和 Encode→Decode→Encode 字节一致性；提交 `87e3b681619068765634adab7bdcff831f37cf2b`。
