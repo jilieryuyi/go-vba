@@ -1,3 +1,10 @@
+### P6 — Dictionary 默认成员赋值端到端回归（2026-12-04，待 CI 验收）
+- 新增 `internal/interpreter/dictionary_assignment_test.go`，从 VBA 源码语句穿过 Parser、Interpreter、Runtime，验证 Dictionary 默认 Item 属性的 Let / Set 分派。
+- 覆盖缺失键 Let 写入后自动创建、Set 写入对象引用并保持对象身份、Set Nothing 保持 NothingKind。
+- 该轮为端到端测试补强，没有改变 Dictionary 运行时生产逻辑。
+- 提交：fb60213164b0813c977571b6a700a1dab9b0463f。
+- 计划清单：389/662（58.8%）；不代表 VBA 兼容率。
+- CI：提交后等待 GitHub Actions 实际执行；此前 run 47145416643 的 job 没有 steps，不能作为代码测试失败或通过的证据。
 ### P6 — nil receiver Set 赋值错误优先级（2026-12-03，待 CI 验收）
 - 统一 nil 接收者优先级：Collection.SetMemberWithArguments 即使传入标量，也先返回 ErrCollectionIndex；Dictionary.SetDefaultWithArguments / SetMemberWithArguments 即使传入标量，也先返回 ErrDictionaryKeyMissing。
 - 这样调用方不会因参数类型不同而在同一个 nil 对象上得到不同类别的错误，也避免错误优先级受后续参数验证影响。
