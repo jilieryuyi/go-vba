@@ -3403,3 +3403,5 @@
 - 实现：81c515562143031eea58e06c22662ed87580e5ae；测试：b37fd3458175bf62c484a15f62790130680fc85f。
 - 后续优先：用 MS-VBAL 规范和 Office 编译器 fixture 验证该规则；然后继续默认成员 VB_UserMemId=0 的元数据提取、读写分派，不扩展 Office kernel。
 - CI 需要可观测 Go 1.23 Runner 执行 gofmt、定向测试、go test ./...、go vet ./...。
+
+- CI：Run `47209449881`（Go 1.23）原 Job `144622594655` 为 failure，但 `steps=null` 且 `logs_url=null`；已触发失败 Job 重跑，当前尚无重跑后的可观测结果。该状态不能作为代码测试失败或通过的证据。
