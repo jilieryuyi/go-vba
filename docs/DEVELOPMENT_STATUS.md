@@ -1,3 +1,11 @@
+### P6 — Property Set / Variant 签名规范校正（2026-12-04，待验收）
+- Property Let 最终参数必须与 Property Get 返回类型一致；Property Set 最终参数必须是 Variant、Object 或类类型，不应强制与 Get 返回类型完全相同。
+- 注册期现在区分 Let 与 Set 的值参数规则，并拒绝常见内置标量作为 Property Set 值参数。
+- 属性索引参数比较补充参数名称一致性，避免仅类型相同但声明名不同的访问器通过校验。
+- 新增 Variant Get/Let/Set 合法组合、标量 Set 拒绝、索引参数名称不一致拒绝测试。
+- 实现提交：`7648bf75191c34dfe281806bb76afeed99be7f9e`；测试提交：`38b4c741b28180437f3230f80b147b0b20549205`。
+- 未知非内置类型暂按可能的类类型接受；待项目级类型符号表完善后，再严格区分 Class 与 UDT。
+
 ### P6 — Property Let / Set 全访问级别与索引签名校验（2026-12-04，待验收）
 - 注册期基础 setter 参数约束现覆盖所有访问级别，包括 Private 实现成员，防止私有属性声明绕过校验。
 - 同名 Property Let / Set 可并存，但索引参数数量和签名必须一致；最终赋值参数不参与索引签名比较。
