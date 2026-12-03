@@ -2992,3 +2992,10 @@
 - 提交：`56ea5734`、`9ec39b22`。
 - 测试仍待真实 Go 1.23 Runner 验收；最近 Actions Job 仍可能在 Runner 启动前以无 steps/logs 失败。
 - 下一步：补充 WithEvents handler 嵌套触发另一个对象事件的上下文隔离测试；验证回调错误返回后 currentObject/currentModule/Variables 恢复，再检查错误处理语句 On Error Resume Next 与事件回调边界。
+
+## 2026-12-03 — WithEvents 嵌套回调执行帧隔离
+
+- 新增 `TestWithEventsNestedCallbacksRestoreOuterClassFrame`，构造两个 WithEvents 事件源；外层 handler 触发内层事件，内层 handler 返回后外层继续写入字段，验证嵌套回调执行帧恢复。
+- 本轮仅补充测试，没有发现需要修改事件分发器的实现问题；上下文恢复依赖 `classInstance.invokeBound` 的 defer。
+- 提交：`c00637a2`；后续文档提交见主分支。
+- 测试待有效 Go 1.23 Runner 验收。下一步重点：测试 WithEvents handler 错误后上下文恢复，以及 On Error Resume Next 与事件回调边界的语义。
