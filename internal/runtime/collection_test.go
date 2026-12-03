@@ -266,3 +266,13 @@ func TestCollectionLetDefaultWithArgumentsAssignsValue(t *testing.T) {
 	}
 }
 
+func TestCollectionAssignmentOnNilReceiverReturnsError(t *testing.T) {
+	var c *Collection
+	if err := c.LetDefaultWithArguments([]Variant{Long(1)}, Long(2)); !errors.Is(err, ErrCollectionIndex) {
+		t.Fatalf("nil Collection Let assignment error = %v, want ErrCollectionIndex", err)
+	}
+	if err := c.SetDefaultWithArguments([]Variant{Long(1)}, Nothing()); !errors.Is(err, ErrCollectionIndex) {
+		t.Fatalf("nil Collection Set assignment error = %v, want ErrCollectionIndex", err)
+	}
+}
+
