@@ -80,9 +80,10 @@ type ArrayBound struct {
 }
 type TypeReference struct {
 	NodeBase
-	Name      string
-	IsObject  bool
-	IsVariant bool
+	Name        string
+	IsObject    bool
+	IsVariant   bool
+	FixedLength Expression
 }
 type ConstantDeclaration struct {
 	NodeBase
