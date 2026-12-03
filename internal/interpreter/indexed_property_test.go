@@ -632,14 +632,14 @@ func TestPropertyAccessorsRejectOptionalAndParamArray(t *testing.T) {
 			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Parameters: []*ast.Parameter{
 				{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Optional: true},
 				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
-			},
+			}},
 		},
 		{
 			name: "Property Let ParamArray index",
 			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Parameters: []*ast.Parameter{
 				{Name: "indexes", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true},
 				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
-			},
+			}},
 		},
 		{
 			name: "Property Set Optional value",
