@@ -130,3 +130,59 @@ func TestClassMethodParamArrayBindsToVariantArray(t *testing.T) {
 		t.Fatalf("ParamArray result = %v, want 9", converted)
 	}
 }
+
+func TestHostClassMethodByRefPreservesFixedStringMetadata(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	stringType := &ast.TypeReference{Name: "String"}
+	fixedStringType := &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("2")}
+	classModule := &ast.Module{
+		Name: "HostByRefFixedString",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: stringType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Capture",
+				Parameters: []*ast.Parameter{{Name: "value", Type: fixedStringType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("mValue = value"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertyGetProcedure,
+				Name: "Value",
+				ReturnType: stringType,
+				Body: parseStatementsForContext("Value = mValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostByRefFixedString"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class instance type = %T", object)
+	}
+	if _, err := instance.InvokeMember("Capture", []runtime.Variant{runtime.String("ABCDE")}); err != nil {
+		t.Fatalf("host class method invocation: %v", err)
+	}
+	got, err := instance.ReadMember("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := got.Text()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text != "AB" {
+		t.Fatalf("ByRef class method argument = %q, want %q", text, "AB")
+	}
+}
