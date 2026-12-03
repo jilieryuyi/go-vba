@@ -108,3 +108,45 @@ func TestCollectionEnumerationUsesSnapshot(t *testing.T) {
 		t.Fatalf("end = more:%v err:%v", more, err)
 	}
 }
+
+func TestCollectionKeysUseUnicodeCaseInsensitiveComparison(t *testing.T) {
+	c := NewCollection()
+	if err := c.Add(String("first"), "Key", Missing(), Missing()); err != nil {
+		t.Fatal(err)
+	}
+
+	// VBA Collection keys are case-insensitive. Unicode case folding must be
+	// consistent for lookup, duplicate detection, insertion anchors and remove.
+	got, err := c.Item(String("key"))
+	if err != nil {
+		t.Fatalf("lookup with folded key: %v", err)
+	}
+	if text, _ := got.Text(); text != "first" {
+		t.Fatalf("lookup with folded key = %q, want first", text)
+	}
+
+	if err := c.Add(String("duplicate"), "KEY", Missing(), Missing()); !errors.Is(err, ErrCollectionDuplicateKey) {
+		t.Fatalf("duplicate folded key error = %v, want ErrCollectionDuplicateKey", err)
+	}
+	if c.Count() != 1 {
+		t.Fatalf("Count after duplicate key rejection = %d, want 1", c.Count())
+	}
+
+	if err := c.Add(String("second"), "", String("key"), Missing()); err != nil {
+		t.Fatalf("insert before item using folded key: %v", err)
+	}
+	first, err := c.Item(Long(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, _ := first.Text(); text != "second" {
+		t.Fatalf("item inserted before folded key = %q, want second", text)
+	}
+
+	if err := c.Remove(String("KEY")); err != nil {
+		t.Fatalf("remove using folded key: %v", err)
+	}
+	if c.Count() != 1 {
+		t.Fatalf("Count after folded-key remove = %d, want 1", c.Count())
+	}
+}
