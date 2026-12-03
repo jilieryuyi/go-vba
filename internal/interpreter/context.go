@@ -645,7 +645,7 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 			if persistent && targetEnvironment.values[key] != nil {
 				continue
 			}
-			initial, kind, typed, err := c.variableDefault(item.Type)
+			initial, kind, typed, err := c.variableDefaultForType(item.Type, make(map[string]bool))
 			if err != nil {
 				return fmt.Errorf("declare %s: %w", item.Name, err)
 			}
@@ -707,6 +707,15 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 					return err
 				}
 				cell.declaredObjectType = objectType
+			}
+			if item.Type != nil && strings.EqualFold(strings.TrimSpace(item.Type.Name), "String") && item.Type.FixedLength != nil {
+				length, ok := literalInteger(item.Type.FixedLength)
+				if !ok || length < 1 || length > 1<<20 {
+					return fmt.Errorf("declare %s: fixed-length String requires a positive integer literal no greater than %d", item.Name, 1<<20)
+				}
+				if err := targetEnvironment.DeclareFixedLengthString(item.Name, int(length)); err != nil {
+					return fmt.Errorf("declare %s: %w", item.Name, err)
+				}
 			}
 
 		}
