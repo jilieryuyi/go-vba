@@ -117,8 +117,11 @@ func TestVBAUDTLayoutFixedStringASCIIWithPadding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if name != "Ada" {
-		t.Fatalf("decoded Name = %q, want Ada", name)
+	if name != "Ada     " {
+		t.Fatalf("decoded Name = %q, want the full 8-byte fixed String value", name)
+	}
+	if len(name) != 8 {
+		t.Fatalf("decoded fixed String length = %d, want 8", len(name))
 	}
 	age, err := decoded["Age"].Int64()
 	if err != nil || age != 37 {
