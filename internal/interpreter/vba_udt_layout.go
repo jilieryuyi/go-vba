@@ -370,9 +370,15 @@ func encodeVBAUDTFixedArray(value runtime.Variant, field VBAUDTFieldLayout) ([]b
 			return nil, fmt.Errorf("array bound at dimension %d is %d To %d, want %d To %d", i+1, bounds[i].Lower, bounds[i].Upper, field.ArrayBounds[i].Lower, field.ArrayBounds[i].Upper)
 		}
 	}
-	width, err := vbaFileValueSize(field.ElementKind)
-	if err != nil {
-		return nil, err
+	width := 0
+	if field.ArrayElementNested != nil {
+		width = field.ArrayElementNested.Size
+	} else {
+		var err error
+		width, err = vbaFileValueSize(field.ElementKind)
+		if err != nil {
+			return nil, err
+		}
 	}
 	count := field.Size / width
 	encoded := make([]byte, 0, field.Size)
@@ -412,11 +418,17 @@ func encodeVBAUDTFixedArray(value runtime.Variant, field VBAUDTFieldLayout) ([]b
 }
 
 func decodeVBAUDTFixedArray(data []byte, field VBAUDTFieldLayout) (runtime.Variant, error) {
-	width, err := vbaFileValueSize(field.ElementKind)
-	if err != nil {
-		return runtime.Variant{}, err
+	width := 0
+	if field.ArrayElementNested != nil {
+		width = field.ArrayElementNested.Size
+	} else {
+		var err error
+		width, err = vbaFileValueSize(field.ElementKind)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
 	}
-	if len(data) != field.Size || field.Size%width != 0 {
+	if width < 1 || len(data) != field.Size || field.Size%width != 0 {
 		return runtime.Variant{}, fmt.Errorf("array record width %d is incompatible with element width %d", len(data), width)
 	}
 	values := make([]runtime.Variant, 0, field.Size/width)
