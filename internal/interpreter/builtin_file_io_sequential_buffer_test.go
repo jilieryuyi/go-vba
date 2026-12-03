@@ -11,6 +11,7 @@ type sizedMemoryVBAStream struct {
 	*memoryVBAStream
 	bufferSize int
 	bufferErr  error
+	closeErr   error
 }
 
 func (s *sizedMemoryVBAStream) SetSequentialBufferSize(size int) error {
@@ -19,6 +20,13 @@ func (s *sizedMemoryVBAStream) SetSequentialBufferSize(size int) error {
 	}
 	s.bufferSize = size
 	return nil
+}
+
+func (s *sizedMemoryVBAStream) Close() error {
+	if s.closeErr != nil {
+		return s.closeErr
+	}
+	return s.memoryVBAStream.Close()
 }
 
 type sequentialBufferTestFileSystem struct {
@@ -142,5 +150,41 @@ func TestOpenSequentialLenValidatesRangeBeforeOpening(t *testing.T) {
 	}
 	if stream := provider.files["input.txt"]; stream != nil && stream.closed {
 		t.Fatal("invalid Len should be rejected before opening the stream")
+	}
+}
+
+func TestOpenSequentialLenPreservesConfigurationAndCloseFailures(t *testing.T) {
+	bufferErr := errors.New("buffer configuration failed")
+	closeErr := errors.New("stream close failed")
+	stream := &sizedMemoryVBAStream{
+		memoryVBAStream: &memoryVBAStream{},
+		bufferErr:       bufferErr,
+		closeErr:        closeErr,
+	}
+	provider := &sequentialBufferTestFileSystem{
+		testFileSystem: &testFileSystem{entries: map[string]VBAFileInfo{}, current: "/"},
+		stream:         stream,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.SetFileSystem(provider)
+
+	err := executeFileSourceResultForTest(ctx, `Open "output.txt" For Output As #74 Len = 256`)
+	if err == nil {
+		t.Fatal("expected buffer configuration and close failures")
+	}
+	if !errors.Is(err, bufferErr) || !errors.Is(err, closeErr) {
+		t.Fatalf("Open error %v does not preserve both provider failures", err)
+	}
+	if ctx.openFiles[74] == nil {
+		t.Fatal("failed Close should leave the stream registered for retry")
+	}
+
+	stream.bufferErr = nil
+	stream.closeErr = nil
+	if err := ctx.CloseFileNumber(74); err != nil {
+		t.Fatalf("retry Close after provider recovery: %v", err)
+	}
+	if ctx.openFiles[74] != nil {
+		t.Fatal("successful retry Close did not release the file number")
 	}
 }
