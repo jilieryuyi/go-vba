@@ -695,7 +695,7 @@ func TestHostClassSupportsNamedPropertyLetArguments(t *testing.T) {
 	if !ok {
 		t.Fatalf("class instance type = %T", object)
 	}
-	if err := instance.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
+	if _, err := instance.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
 		{Name: "newValue", Value: runtime.Long(40)},
 		{Name: "index", Value: runtime.Long(2)},
 	}, ast.LetAssignment); err != nil {
