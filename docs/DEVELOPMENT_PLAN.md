@@ -1670,7 +1670,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 ### P6-DEFAULT-MEMBER-ATTRIBUTE-VALIDATION — 默认成员元数据注册校验（2026-12-04）
 - [x] 将 VB_UserMemId 解析从静默忽略改为显式校验，属性值必须是数值字面量（支持一元正负号）。
 - [x] VB_UserMemId = 0 必须指向类中真实存在的过程成员。
-- [x] 默认成员不能仅由 Private 过程声明；必须存在可公开访问的同名过程声明。
+- [x] 默认成员必须存在可公开调用的 Sub/Function/Property Get；不能仅靠 Public Property Let/Set 暴露 Private Getter。
 - [x] 拒绝同一类中重复/多个默认成员属性。
 - [x] 非零 DISPID（包括负数 -4）不误判为默认成员。
 - [x] 增加解析单测及 RegisterClassModule 集成拒绝测试。
