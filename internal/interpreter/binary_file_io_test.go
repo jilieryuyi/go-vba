@@ -5,8 +5,8 @@ import (
 	"errors"
 	"io"
 	"math"
-	"testing"
 	"strings"
+	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/lexer"
 	"github.com/jilieryuyi/go-vba/internal/parser"
