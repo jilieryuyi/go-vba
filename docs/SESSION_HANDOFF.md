@@ -1,3 +1,11 @@
+## 2026-12-03 — 动态 UDT 数组 ReDim / Erase 生命周期回归
+
+- 新增 `TestDynamicUDTArrayReDimPreserveAndEraseLifecycle`，通过模块声明的 `Point()` 执行 ReDim、赋值、ReDim Preserve、Erase、再次 ReDim。检查旧元素值保留、UDT declaration identity 保留、Erase 释放数组，以及重新分配后的默认字段值和身份。
+- 本轮新增回归测试，不修改生产 ReDim/Erase 代码；尚未获得 Go Runner 的有效测试执行结果。
+- 提交：`be0e4982`、`1768452c`、`75f6210d`。
+
+---
+
 - 修复 Random 动态 UDT 数组 Get 对记录尾部 padding 的处理：按维度 descriptor 计算预期元素数/字节数并忽略尾部填充；测试改为从未分配动态数组执行 Get，验证重建边界。提交：`e04c3428`、`acd3c995`、`ae7f1114`。
 ## 2026-12-03 — 动态 UDT 数组 Random Get/Put
 
