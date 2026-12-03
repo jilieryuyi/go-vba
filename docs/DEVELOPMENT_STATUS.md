@@ -4642,3 +4642,5 @@
 - 本轮提交：202628bf（临时变量元数据）、d0bfdd23（ByVal 行为测试）。
 - 说明：ByVal 的类型转换仍由既有 variableDefault + runtime.Convert 路径执行；ByVal 参数 cell 记录形参声明身份，但不要求调用方变量的 Enum 身份相同。函数返回表达式跨调用边界携带 Enum 身份仍未完成。
 - CI 尚待检查；在获得 Runner 结果前不宣称测试通过。
+
+- CI 结果补记：ByVal Enum 本轮提交触发 Run `47205043680`，Go 1.23 Job `144606750433` 结论为 failure；GitHub 返回的 Job steps 为空，日志下载返回 BlobNotFound，Combined Status 未提供可读检查项。因此失败原因无法定位，不能据此判断是新增测试失败还是 Runner/基础设施问题。后续需要在可取得日志的 Runner 环境复跑 `go test ./...`、`go vet ./...` 和格式检查。
