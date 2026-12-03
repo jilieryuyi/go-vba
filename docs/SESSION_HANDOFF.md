@@ -2447,3 +2447,17 @@
 1. 取得可用 Go 1.23 Runner，实际执行 gofmt、go test ./...、go vet ./...；当前 Actions failure 是无 steps 的 Runner 分配问题，不能推断源码失败。
 2. 运行本批 Binary/Random Put Err.Number 测试；若失败，先修复编译与运行时问题，再扩大 Get 的 provider short-read Err.Number / Err.Description 覆盖。
 3. 补齐 Get/Put 对 EOF、记录边界、Access 权限、UDT/数组序列化和 Office 参考行为的差分测试。
+
+
+## 2026-12-03 — Sequential Write 部分写入诊断（待验收）
+
+- 修改 internal/interpreter/builtin_file_io.go 的 WriteFileNumber：Provider 返回部分写入并附带错误时，错误信息包含文件号、已写入字节数和目标字节数，并通过 %w 保留 Provider 原始错误。
+- Provider 返回 n<len(data)、err=nil 时，统一包装 io.ErrShortWrite，同时保留实际写入计数；MapExecutionError 仍可映射 VBA 61（Disk full）。
+- 新增两组回归：短写入映射 VBA 61；Provider 部分写入错误通过 errors.Is 保留 cause 且诊断包含字节计数。该公共底层路径覆盖 Print # / Write # 的写入诊断。
+- 实现提交：c2bbe80364f170dbbaf5149aaef12d4e841afe6e；测试提交：9ada2750594ad4754bab3238b58339a738725c60。
+- 本批尚未取得 CI workflow run（查询为空）；不宣称 gofmt、go test ./... 或 go vet ./... 已通过，不增加完成任务数。登记进度保持 342/524（约 65.3%）。
+
+### 下一步
+1. 在有效 Go 1.23 Runner 上执行 gofmt、go test ./...、go vet ./...；CI run 查询为空，仍需查明 Actions 触发/执行状态。
+2. 对 Sequential Write 新增 Print # / Write # 源码级 On Error Resume Next + Err.Number 测试。
+3. 扩展 Input#/Line Input#、Binary Get、Random Get 的 EOF / partial-read / Err.Description 矩阵，再推进 UDT/数组文件布局。
