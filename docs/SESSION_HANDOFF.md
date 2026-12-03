@@ -1,3 +1,12 @@
+## 2026-12-03 — 动态 UDT 数组 Random Get/Put
+
+- 已实现 Random 动态 UDT 数组 descriptor + 固定 UDT payload 的显式编解码。descriptor 保留 rank、各维 count 和 lower bound；Get 可从未分配的动态数组变量重建 bounds，并保留元素 UDT identity。
+- 增加 `TestRandomGetPutDynamicUDTArrayFromSource`，覆盖负下界、多元素字段、identity、记录填充。此格式是解释器当前定义的受控表示，未声称与 Office 原生 UDT 动态数组 ABI 逐字节一致。
+- 提交：`959e1b4d`、`56ebd0ac`、`67d6da96`、`571751c5`、`f5360b40`、`64ab368e`。
+- 下一步：增加从未分配动态数组 Get 的源级测试、动态数组 ReDim/Erase 生命周期测试；再继续 ByVal UDT 数组与固定长度 String 语义。尚无成功 CI 测试结果。
+
+---
+
 - 新增 Get 目标数组身份错误测试 `TestGetRejectsUDTArrayDestinationFromDifferentDeclarationIdentity`，确保错误发生在读取/赋值前；提交 `181824fdd0bcfa35ab840e4f8e12306455c603f0`。
 ## 2026-12-03 — UDT 数组文件读写声明身份校验
 
