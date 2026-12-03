@@ -3797,3 +3797,14 @@
 - `VBAErrorCatalog` 新增 76 的标准名称与描述；runtime 错误映射测试新增 76；新增 `builtin_filesystem_path_errors_test.go` 覆盖 MkDir/RmDir/ChDir 的端到端路径缺失场景。
 - 相关提交：`ae1eaccb`（sentinel/mapping）、`30587ba9`（catalog）、`aa9efb49`（mapping tests）、`0b4ffeda` / `884f0a96` / `ebbcd5c4`（filesystem mapping/fix）、`b27a38b7`（end-to-end tests）。
 - 本轮未在可用环境执行 Go 测试；该实现与测试均待真实 Go 1.23 CI 验收。Actions runner 仍需核实。
+
+
+## 2026-12-03 — FileCopy / Kill 打开文件保护（待验收）
+
+- 对照 Microsoft Learn：FileCopy 在源文件当前打开时应失败；Kill 删除打开文件也应失败，均对应 VBA 55（File already open）。
+- 新增 `EvaluationContext.filePathIsOpen`，复用 Provider 的 `FileSystemPathIdentity` 语义检查当前 VBA 打开的文件路径。
+- FileCopy 在复制前检查 source 与 destination；Kill 的非通配符路径在删除前检查。命中打开文件返回 `ErrFileAlreadyOpen`（55）。
+- Kill 通配符匹配由 Provider 执行，`FileSystemPatternMutator` 契约明确要求 Provider 在匹配集合中存在打开文件时包装 `ErrFileAlreadyOpen`。
+- 新增 `builtin_filesystem_open_file_guard_test.go`，覆盖 FileCopy 打开的源文件、打开的目标文件、Kill 打开的文件，以及大小写/分隔符归一后的 Provider 路径身份。
+- 相关提交：`8cbcf59d`（实现）、`69f175a9`（测试）、`91308111`（测试 Provider 名称修正）。
+- 本轮尚未在本地运行 Go 测试；仍待实际 CI Runner 执行验收。
