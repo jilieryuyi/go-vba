@@ -22,6 +22,7 @@ func TestMapExecutionErrorClassifiesInterpreterFailures(t *testing.T) {
 		{name: "bad file mode", err: ErrBadFileMode, number: 54, description: "Bad file mode"},
 		{name: "rename across drives", err: ErrDifferentDrive, number: 74, description: "Can't rename with different drive"},
 		{name: "path file access", err: ErrPathFileAccess, number: 75, description: "Path/File access error"},
+		{name: "path not found", err: fmt.Errorf("parent directory: %w", ErrPathNotFound), number: 76, description: "Path not found"},
 		{name: "disk full", err: io.ErrShortWrite, number: 61, description: "Disk full"},
 		{name: "end of file", err: io.EOF, number: 62, description: "Input past end of file"},
 		{name: "unexpected end of file", err: io.ErrUnexpectedEOF, number: 62, description: "Input past end of file"},
