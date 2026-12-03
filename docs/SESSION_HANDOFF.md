@@ -1,3 +1,12 @@
+## 2026-12-03 — ByVal Variant 数组中的嵌套 UDT 深拷贝回归
+
+- 在现有 ByVal Variant 数组隔离测试基础上，新增 `TestByValVariantArrayDeepCopiesNestedUDTValues`：Variant 数组元素包含已声明的 UDT，过程内修改嵌套 UDT 字段，调用方对应字段必须保持原值。
+- 覆盖数组元素递归 Clone 不仅复制第一层数组存储，也隔离数组内 UDT 字段映射；同时保留声明类型初始化路径。
+- 本轮仅增加源码级回归测试，不修改运行时 Clone 或参数绑定逻辑；未取得 Go Runner 的实际执行结果，暂不计入完成任务。
+- 提交：`584f4d0d`（测试初版）、`3775f16c`（修正模块测试初始化）。
+
+---
+
 - 新增二维动态 UDT 数组 codec 回归：验证 `-1 To 0, 2 To 3` 的 bounds、行优先元素访问、字段值与 declaration identity；另验证截断 payload 被拒绝。提交：`2aeecd16`。
 ## 2026-12-03 — 动态 UDT 数组 ReDim / Erase 生命周期回归
 
