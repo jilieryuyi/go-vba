@@ -670,7 +670,7 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
 				Parameters: []*ast.Parameter{
-					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "index", Type: longType, Passing: ast.ByRef},
 					{Name: "newValue", Type: longType, Passing: ast.ByVal},
 				},
 			},
@@ -690,10 +690,10 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IHostIndexed_Item",
 				Parameters: []*ast.Parameter{
-					{Name: "slot", Type: longType, Passing: ast.ByVal},
+					{Name: "slot", Type: longType, Passing: ast.ByRef},
 					{Name: "stored", Type: longType, Passing: ast.ByVal},
 				},
-				Body: parseStatementsForContext("mValue = stored + slot"),
+				Body: parseStatementsForContext("slot = slot + 1\nmValue = stored + slot"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IHostIndexed_Value",
@@ -719,18 +719,18 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 	if !ok {
 		t.Fatalf("interface value type = %T", object)
 	}
-	_, err = view.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
+	updated, err := view.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
 		{Name: "newValue", Value: runtime.Long(40)},
 		{Name: "index", Value: runtime.Long(2)},
 	}, ast.LetAssignment)
 	if err != nil {
 		t.Fatalf("named interface Property Let: %v", err)
 	}
-	got, err := view.ReadMember("Value")
+	if number, _ := updated[1].Value.Int64(); number != 3 {\n\t\tt.Fatalf("ByRef index write-back = %d, want 3", number)\n\t}\n\tgot, err := view.ReadMember("Value")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if number, _ := got.Int64(); number != 42 {
-		t.Fatalf("stored property value = %d, want 42", number)
+	if number, _ := got.Int64(); number != 43 {
+		t.Fatalf("stored property value = %d, want 43", number)
 	}
 }
