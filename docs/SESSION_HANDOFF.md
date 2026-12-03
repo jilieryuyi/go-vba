@@ -1,3 +1,14 @@
+## 2026-12-03 — 固定长度 String 的过程参数语义
+
+- 新增 `fixedStringLength` 类型声明解析辅助函数，统一校验 `String * n` 的长度表达式及 1..1 MiB 边界。
+- ByVal 固定长度 String 参数在进入过程帧时即按声明长度规范化（截断/补空格），并保留长度元数据，使过程体内后续赋值继续遵守固定宽度。
+- ByRef 固定长度 String 参数校验实参变量声明长度必须匹配；不匹配时拒绝绑定，避免把不同存储宽度的变量错误别名绑定。
+- 新增 `TestFixedLengthStringByValParameterNormalizesOnEntry` 和 `TestFixedLengthStringByRefRequiresMatchingDeclaredLength`。
+- 当前仍未覆盖：UDT 字段、固定长度字符串数组元素、属性参数/返回值的元数据传播。Go string 无法无损表示孤立 UTF-16 surrogate，长度恰好切断代理对的行为仍需专门 BSTR 表示或 Office 差分设计。
+- 提交：`17fb2ac6`（参数元数据传播）、`626093f2`（入参规范化）、`98c76bab`（测试）。CI 暂无有效 Runner，待验证。
+
+---
+
 ## 2026-12-03 — 固定长度 String 赋值补齐与截断
 
 - `variable` 新增固定长度字符串元数据；`Environment.DeclareFixedLengthString` 将声明长度绑定到变量存储单元。
