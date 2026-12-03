@@ -1,3 +1,10 @@
+## 2026-12-04 — 索引属性 Property Set 对象身份测试
+- 新增类模块 Property Get / Property Set 端到端测试，覆盖 `Set box.Item(1) = child` 与读取后对象身份一致。
+- 提交：2494d67df2df190d4434b3dbde5971570267989b。
+- 下一步：扩展索引属性 Let/Set 错误分派测试，确认只实现 Let 或只实现 Set 的属性不会错误调用另一种访问器；调查 Actions job 无 steps 的基础设施问题。
+
+---
+
 ## 2026-12-04 — Dictionary 默认成员赋值端到端测试
 - 新增 interpreter 级测试，验证 `dict("answer") = 42`、`Set dict("child") = child`、`Set dict("nothing") = Nothing`。
 - 验证对象身份、NothingKind 和缺失键自动创建。
