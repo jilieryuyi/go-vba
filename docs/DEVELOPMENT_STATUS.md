@@ -3573,3 +3573,13 @@
 - 新增单元测试覆盖三类标准文件错误、包装链、HostError 显式编号优先级及自定义 Description 保留。
 - 实现提交：`163a8efa11db3143cb1a2eda1e2e0640e12e3abc`、`504e11e7361e1f4b7a1a3216fe3331aa3a0db71c`、`6c5a6a8d5aa1a2c6f03504771351341d249368fd`；测试提交：`9c04321486470d36aab912b389faaf983ba28330`、`148109a6effa47144780a65ca90947c3a8e0dc04`。
 - 验收：未取得可执行 Actions Runner 步骤；未确认 gofmt、`go test ./...`、`go vet ./...`，本项待验收，不计入已验收完成数。
+
+
+### P8 — 文件句柄错误与 Err 状态（2026-12-03，待验收）
+
+- 新增 VBA 文件 I/O 错误定义：52 Bad file name or number、55 File already open、62 Input past end of file。
+- 增加解释器内部可识别错误哨兵，文件号超出范围、句柄未打开、重复占用文件号分别映射到 52 / 55。
+- `Input #` 与 `Line Input #` 读取到文件末尾时，将底层 `io.EOF` 转换为 VBA 62，而不是作为普通 EOF 返回给语言层。
+- 新增集成测试：在 `On Error Resume Next` 下触发文件末尾、重复打开文件号、无效文件号，验证 `Err.Number` 与 `Err.Description`。
+- 实现提交：`6f162dc`、`754f7f1`、`4e0ade9`、`5eae97b`、`de2fa70`、`779052a`、`539c074`；测试提交：`b3b3fb7`、`896f3fb`。
+- 验收：尚未获得可执行 Actions Runner 步骤；未确认 gofmt、`go test ./...`、`go vet ./...`，本项待验收，不计入已验收完成数。
