@@ -1627,3 +1627,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] Private Property Let 标量不受对象引用约束。
 - [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
 - **实现提交：** 843496b42930b521dac31738521c0109d4adac4e；**测试提交：** 776f391f1fbc1e73c4f748023316964c5ae9ca2f。
+
+
+### P6-PROPERTY-ARGUMENT-RESTRICTIONS — Property 参数限制（2026-12-04）
+- [x] Property Get 的全部参数拒绝 Optional 与 ParamArray。
+- [x] Property Let/Set 的索引参数和值参数统一拒绝 Optional 与 ParamArray。
+- [x] 增加 Get/Let/Set 非法参数组合的注册期回归测试，以及普通必需参数的正向测试。
+- [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
+- **依据：** Microsoft VBA 文档 “Definitions of property procedures for the same property are inconsistent” 与 “Writing a property procedure”。
+- **实现提交：** 2a61b6c36131748a8988e3d7f3e7242bf78b9883；**测试提交：** 2ba884b902b2dd96834cb2fce5258b5bb531938e。
