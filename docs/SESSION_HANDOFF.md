@@ -1,3 +1,15 @@
+## 2026-12-03 — Dictionary 宿主键比较器注入
+
+- 新增 `DictionaryKeyComparer` 接口，签名为 `NormalizeKey(value Variant, compareMode int32) (string, error)`。
+- 新增 `NewDictionaryWithKeyComparer` 和 `SetKeyComparer`。比较器仅可在字典为空时替换；默认构造仍采用 portable Binary/Text comparer。
+- 默认 comparer 只实现 Binary 0 与 Unicode simple-fold Text 1；host comparer 可以接管 -1（Option Compare）、2（Access DatabaseCompare）及 LCID（>2），但具体比较行为完全由宿主实现，不能声称本轮已实现 Windows locale。
+- 比较器运行在 Dictionary 锁内，必须确定且不得回调同一个 Dictionary。
+- 测试：`TestDictionaryHostComparerEnablesLCIDCompareMode`、`TestDictionaryComparerCannotChangeAfterInsertion`、`TestDictionaryPortableComparerStillRejectsHostModes`。
+- 提交：`e3ca5f07`、`7ae475e2`。CI 待有效 Runner。
+- 下一步：继续审计 Dictionary 的键 Variant 类型语义、对象 Item 引用赋值和错误映射；再考虑将 comparer 注入接到宿主工厂/激活器配置。
+
+---
+
 ## 2026-12-03 — Dictionary TextCompare Unicode simple folding
 
 - 将 Dictionary TextCompare 规范化从 `strings.ToLower` 改为 Unicode simple folding：对每个 rune 遍历 `unicode.SimpleFold` 循环，选取折叠环中最小 rune 作为规范形式。
