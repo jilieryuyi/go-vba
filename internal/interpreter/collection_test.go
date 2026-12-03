@@ -87,3 +87,57 @@ func TestBuiltInCollectionSupportsMembersAndForEach(t *testing.T) {
 		t.Fatalf("Count after Remove = %d, want 1", n)
 	}
 }
+
+func TestBuiltInCollectionForEachUsesStableEnumerationSnapshot(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	value, err := ctx.Resolve("__new_class__:Collection")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("items", value); err != nil {
+		t.Fatal(err)
+	}
+	for _, nameValue := range []struct {
+		name  string
+		value runtime.Variant
+	}{
+		{name: "item", value: runtime.Empty()},
+		{name: "visited", value: runtime.Long(0)},
+		{name: "total", value: runtime.Long(0)},
+	} {
+		if err := ctx.DeclareVariable(nameValue.name, nameValue.value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, expression := range []string{"items.Add(1)", "items.Add(2)"} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err != nil {
+			t.Fatalf("%s: %v", expression, err)
+		}
+	}
+
+	if err := ctx.Execute(parseStatementsForContext(
+		"For Each item In items\n" +
+			" visited = visited + 1\n" +
+			" total = total + item\n" +
+			" items.Add(9)\n" +
+			"Next item",
+	)); err != nil {
+		t.Fatalf("For Each while mutating Collection: %v", err)
+	}
+
+	visited, _ := ctx.Variables.Get("visited")
+	if got, _ := visited.Int64(); got != 2 {
+		t.Fatalf("visited = %d, want snapshot size 2", got)
+	}
+	total, _ := ctx.Variables.Get("total")
+	if got, _ := total.Int64(); got != 3 {
+		t.Fatalf("total = %d, want original snapshot total 3", got)
+	}
+	count, err := ctx.Evaluate(parseExpressionForContext("items.Count"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := count.Int64(); got != 4 {
+		t.Fatalf("Count after enumeration = %d, want 4", got)
+	}
+}
