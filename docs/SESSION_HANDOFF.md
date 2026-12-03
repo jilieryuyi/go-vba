@@ -1,3 +1,13 @@
+## 2026-12-03 — 多接口视图之间转换与对象身份回归测试
+
+- 扩展 `TestImplementsInterfaceViewDispatchAndIdentity`：在已有同一对象实现 IReader/IWriter 的场景中，增加 `Set writer = reader`，验证接口视图可以重新投影到另一个已实现接口。
+- 转换后验证 `writer.Read(2)` 仍然分派到 IWriter 对应的私有实现，而不是误用 IReader 同名成员。
+- 验证 `reader Is writer` 为 True，确认接口视图转换不创建新对象，底层对象身份保持。
+- 代码提交：`27d43fea`。
+- CI Run `47112813561` 已结束且结论为 failure；Job `144275770868` 的 steps/logs 未由 GitHub API 提供，下载日志返回 BlobNotFound。当前不能据此判断失败发生在 gofmt、go test 还是 go vet。需恢复可读日志或本地 Go 1.23 验收。
+
+---
+
 ## 2026-12-03 — Implements Property Get/Let/Set 契约一致性
 
 - 新增 `validatePropertyAccessorContracts`：在类模块注册时校验公开属性访问器的组合契约；非法属性声明不会进入类注册表。
