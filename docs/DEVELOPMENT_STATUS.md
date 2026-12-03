@@ -50,6 +50,15 @@
 
 ## 3. 本轮交付
 
+### P4 — 固定长度 String 赋值补齐/截断（2026-12-03，待验证）
+
+- 固定长度标量 String 变量现保留声明长度；Let 赋值先转 String，再按 UTF-16 code unit 截断或空格补齐。
+- 模块变量与过程局部标量声明均接入固定长度元数据；长度限定为 1..1 MiB 的整数常量。
+- 新增 `TestFixedLengthStringAssignmentsPadAndTruncateByUTF16Units`，覆盖长文本截断、短文本补齐、双 UTF-16 code unit 字符。
+- 尚未覆盖 UDT 字段写入、固定长度 String 数组元素、ByRef/属性参数元数据传播；代理对边界与 Windows VBA 行为需差分验证。
+- 提交：`bb56dec7`、`f41ba219`、`2da2c240`。当前无有效 Runner 结果，待验证。
+
+
 ### P4 — 固定长度 String 声明默认值初始化（2026-12-03，待验证）
 
 - `String * n` 变量及 UDT 字段初始化时生成 n 个空格；长度必须为正整数常量且不超过当前实现保护上限 1 MiB。
