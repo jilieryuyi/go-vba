@@ -64,8 +64,11 @@ func TestParseUserDefinedTypeDeclaration(t *testing.T) {
 		decl.Fields[1].Name != "Name" || decl.Fields[1].Type.Name != "String" || decl.Fields[1].Type.FixedLength == nil {
 		t.Fatalf("unexpected fields: %#v", decl.Fields)
 	}
-	if decl.Fields[2].Name != "Scores" || len(decl.Fields[2].Dimensions) != 1 || decl.Fields[2].Type.Name != "Double" {
+	if decl.Fields[2].Name != "Scores" || !decl.Fields[2].IsArray || len(decl.Fields[2].Dimensions) != 1 || decl.Fields[2].Type.Name != "Double" {
 		t.Fatalf("unexpected array field: %#v", decl.Fields[2])
+	}
+	if length, ok := literalInteger(decl.Fields[1].Type.FixedLength); !ok || length != 12 {
+		t.Fatalf("fixed String length = %v, want literal 12", decl.Fields[1].Type.FixedLength)
 	}
 }
 
