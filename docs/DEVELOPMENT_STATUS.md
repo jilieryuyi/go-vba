@@ -4714,3 +4714,5 @@
 - 实现提交：81c515562143031eea58e06c22662ed87580e5ae；测试提交：b37fd3458175bf62c484a15f62790130680fc85f。
 - 依据：Microsoft Learn “Definitions of property procedures for the same property are inconsistent”。需进一步以 MS-VBAL 与 Office 编译器实测消除文档页面之间的语法说明冲突。
 - CI 尚未获得有效 Runner 日志，不宣称测试通过。
+
+- CI：Run `47209449881`（Go 1.23）原 Job `144622594655` 为 failure，但 `steps=null` 且 `logs_url=null`；已触发失败 Job 重跑，当前尚无重跑后的可观测结果。该状态不能作为代码测试失败或通过的证据。
