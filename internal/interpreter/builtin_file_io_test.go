@@ -404,3 +404,28 @@ func TestVBAWriteInputRoundTripFromSource(t *testing.T) {
 		t.Fatalf("serialized record = %q", got)
 	}
 }
+
+
+func TestVBAFileModeErrorsMapToBadFileMode(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(1, "input.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.WriteFileNumber(1, []byte("x")); !errors.Is(err, ErrBadFileMode) {
+		t.Fatalf("write to Input file error = %v, want ErrBadFileMode", err)
+	}
+	if mapped := MapExecutionError(errForTestWriteInput(ctx)); mapped == nil || mapped.Number != 54 {
+		t.Fatalf("mapped mode error = %#v, want VBA 54", mapped)
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.OpenFileNumber(2, "x", VBAFileMode(99), VBAFileReadWrite); !errors.Is(err, ErrBadFileMode) {
+		t.Fatalf("invalid Open mode error = %v, want ErrBadFileMode", err)
+	}
+}
+
+func errForTestWriteInput(ctx *EvaluationContext) error {
+	_, err := ctx.WriteFileNumber(1, []byte("x"))
+	return err
+}
