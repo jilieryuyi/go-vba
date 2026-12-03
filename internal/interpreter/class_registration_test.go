@@ -209,3 +209,74 @@ func TestRegisterClassModuleAcceptsMatchingIndexedInterfaceProperty(t *testing.T
 		t.Fatalf("RegisterClassModule rejected coherent indexed property: %v", err)
 	}
 }
+
+
+func TestRegisterClassModuleValidatesReservedLifecycleProcedures(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	tests := []struct {
+		name      string
+		procedure *ast.ProcedureDeclaration
+	}{
+		{
+			name: "initialize function",
+			procedure: &ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "Class_Initialize", ReturnType: longType,
+			},
+		},
+		{
+			name: "terminate property getter",
+			procedure: &ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Class_Terminate", ReturnType: longType,
+			},
+		},
+		{
+			name: "initialize with parameters",
+			procedure: &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "Class_Initialize",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+			},
+		},
+		{
+			name: "terminate with parameters",
+			procedure: &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "Class_Terminate",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+			},
+		},
+		{
+			name: "initialize with return type",
+			procedure: &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "Class_Initialize", ReturnType: longType,
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{
+				Name: "InvalidLifecycle", Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{test.procedure},
+			}
+			if err := ctx.RegisterClassModule(module); err == nil {
+				t.Fatal("RegisterClassModule accepted an invalid reserved lifecycle declaration")
+			}
+			if _, exists := ctx.classes["invalidlifecycle"]; exists {
+				t.Fatal("failed lifecycle validation mutated the class registry")
+			}
+		})
+	}
+}
+
+func TestRegisterClassModuleAcceptsParameterlessLifecycleSubs(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ValidLifecycle", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Initialize"},
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate"},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("RegisterClassModule rejected valid lifecycle Subs: %v", err)
+	}
+}
