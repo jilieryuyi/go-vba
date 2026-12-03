@@ -1,3 +1,12 @@
+## 2026-12-03 — 固定长度 String 往返一致性补强
+
+- `VBAUDTLayout.Decode` 保留完整固定宽度；新增 encode → decode → encode 字节相等断言，覆盖 padding 空格不被丢失且二次写回不改变记录。
+- 修正上一轮注释中的字面 `\n` / `\t` 转义文本，改为真实 Go 注释行；不改变执行逻辑。
+- 提交：`366fdd2c`、`7b172949`。
+- `go.mod` 指定 Go 1.23；本轮 GitHub combined status 与 workflow_runs 均为空，没有真实 Runner 验收证据。先不要把相关测试计入已验收项。
+
+---
+
 ## 2026-12-03 — P6 UDT 固定长度 String 解码语义修正
 
 - `VBAUDTLayout.Decode` 不再对固定长度 String 执行 `TrimRight`；按声明宽度完整保留空格。固定长度字符串的填充是值的一部分，不能在二进制读回时静默裁剪。
