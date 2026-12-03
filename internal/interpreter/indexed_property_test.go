@@ -611,9 +611,9 @@ func TestPrivatePropertySetValidatesReferenceValueType(t *testing.T) {
 }
 
 
-// TestPropertyAccessorsRejectOptionalAndParamArray verifies the VBA rule that
-// Property Get, Let, and Set parameter lists cannot contain Optional or
-// ParamArray parameters, including indexed arguments.
+// TestPropertyAccessorOptionalAndParamArrayRules verifies that Optional
+// index parameters are allowed, while setter value parameters remain required
+// and ParamArray cannot occupy a setter's index/value parameter list.
 func TestPropertyAccessorOptionalAndParamArrayRules(t *testing.T) {
 	longType := &ast.TypeReference{Name: "Long"}
 	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
@@ -634,7 +634,7 @@ func TestPropertyAccessorOptionalAndParamArrayRules(t *testing.T) {
 			name: "Property Get ParamArray is valid",
 			declarations: []*ast.ProcedureDeclaration{{
 				Kind: ast.PropertyGetProcedure, Name: "Item",
-				Parameters: []*ast.Parameter{{Name: "indexes", Type: variantType, ParamArray: true}},
+				Parameters: []*ast.Parameter{{Name: "indexes", Type: variantType, Passing: ast.ByVal, ParamArray: true}},
 				ReturnType: longType, Body: parseStatementsForContext("Item = 0"),
 			}},
 		},
@@ -729,6 +729,59 @@ func TestPropertyAccessorOptionalAndParamArrayRules(t *testing.T) {
 				t.Fatalf("valid property argument signature rejected: %v", err)
 			}
 		})
+	}
+}
+
+// TestIndexedPropertyOptionalIndexCanBeOmitted exercises Optional index
+// binding through both Property Get and Property Let invocation paths.
+func TestIndexedPropertyOptionalIndexCanBeOmitted(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	optionalIndex := func() *ast.Parameter {
+		return &ast.Parameter{
+			Name: "index", Type: longType, Passing: ast.ByVal,
+			Optional: true, Default: parseExpressionForContext("0"),
+		}
+	}
+	classModule := &ast.Module{
+		Name: "OptionalIndexedProperty",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{optionalIndex()},
+				ReturnType: longType, Body: parseStatementsForContext("Item = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					optionalIndex(),
+					{Name: "value", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mValue = value"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register Optional indexed property: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New OptionalIndexedProperty"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("item.Item = 41")); err != nil {
+		t.Fatalf("assign property while omitting Optional index: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("item.Item"))
+	if err != nil {
+		t.Fatalf("read property while omitting Optional index: %v", err)
+	}
+	if value, _ := got.Int64(); value != 41 {
+		t.Fatalf("item.Item = %d, want 41", value)
 	}
 }
 
