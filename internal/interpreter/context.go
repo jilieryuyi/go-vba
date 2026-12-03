@@ -2282,13 +2282,11 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 						if err != nil {
 							return err
 						}
-						if err := validateArrayAssignment(node.Kind, value); err != nil {
+						elementCell, err := c.arrayElementCellFromBase(member.Name, cell, target.Arguments)
+						if err != nil {
 							return err
 						}
-						if err := array.SetArrayAt(indices, value); err != nil {
-							return err
-						}
-						return cell.assignValue(array, ast.LetAssignment)
+						return elementCell.assignValue(value, node.Kind)
 					}
 				}
 			}
@@ -2310,13 +2308,11 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 					if indexErr != nil {
 						return indexErr
 					}
-					if err := validateArrayAssignment(node.Kind, value); err != nil {
-						return err
+					elementCell, elementErr := c.arrayElementCellFromBase(identifier.Name, cell, target.Arguments)
+					if elementErr != nil {
+						return elementErr
 					}
-					if err := receiver.SetArrayAt(indices, value); err != nil {
-						return err
-					}
-					return cell.assignValue(receiver, ast.LetAssignment)
+					return elementCell.assignValue(value, node.Kind)
 				}
 				object, objectErr := receiver.Object()
 				if objectErr != nil {
