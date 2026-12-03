@@ -140,30 +140,65 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 		}
 		definition.implements = append(definition.implements, contract.module.Name)
 	}
-	for _, attribute := range module.Attributes {
-		if attribute == nil || attribute.Value == nil {
-			continue
-		}
-		name := strings.TrimSpace(attribute.Name)
-		const suffix = ".VB_UserMemId"
-		if len(name) <= len(suffix) || !strings.EqualFold(name[len(name)-len(suffix):], suffix) {
-			continue
-		}
-		literal, ok := attribute.Value.(*ast.LiteralExpression)
-		if !ok || literal == nil {
-			continue
-		}
-		number, err := strconv.ParseFloat(strings.ReplaceAll(literal.Token.Lexeme, "&", ""), 64)
-		if err == nil && number == 0 {
-			memberName := name[:len(name)-len(suffix)]
-			if definition.defaultMember != "" && !strings.EqualFold(definition.defaultMember, memberName) {
-				return fmt.Errorf("%w: multiple default members in class %s", ErrUnsupportedStatement, module.Name)
-			}
-			definition.defaultMember = memberName
-		}
+	if definition.defaultMember, err = resolveClassDefaultMember(module.Name, module.Attributes, definition.procedures); err != nil {
+		return err
 	}
 	c.classes[key] = definition
 	return nil
+}
+
+// resolveClassDefaultMember validates member-scoped VB_UserMemId attributes
+// before exposing a default member. Invalid metadata must fail class
+// registration rather than silently producing an object with no default.
+func resolveClassDefaultMember(className string, attributes []*ast.Attribute, procedures map[string][]*ast.ProcedureDeclaration) (string, error) {
+	const suffix = ".VB_UserMemId"
+	defaultMember := ""
+	seenDefaultAttribute := false
+	for _, attribute := range attributes {
+		if attribute == nil {
+			continue
+		}
+		name := strings.TrimSpace(attribute.Name)
+		if len(name) <= len(suffix) || !strings.EqualFold(name[len(name)-len(suffix):], suffix) {
+			continue
+		}
+		memberName := strings.TrimSpace(name[:len(name)-len(suffix)])
+		if memberName == "" || attribute.Value == nil {
+			return "", fmt.Errorf("%w: invalid VB_UserMemId attribute in class %s", ErrUnsupportedStatement, className)
+		}
+		literal, ok := attribute.Value.(*ast.LiteralExpression)
+		if !ok || literal == nil {
+			return "", fmt.Errorf("%w: %s.VB_UserMemId must have a numeric literal value", ErrUnsupportedStatement, memberName)
+		}
+		lexeme := strings.TrimRight(strings.TrimSpace(literal.Token.Lexeme), "&%#!@")
+		number, err := strconv.ParseFloat(lexeme, 64)
+		if err != nil {
+			return "", fmt.Errorf("%w: invalid %s.VB_UserMemId value %q", ErrUnsupportedStatement, memberName, literal.Token.Lexeme)
+		}
+		if number != 0 {
+			continue
+		}
+		if seenDefaultAttribute {
+			return "", fmt.Errorf("%w: duplicate or multiple default member attributes in class %s", ErrUnsupportedStatement, className)
+		}
+		seenDefaultAttribute = true
+		declarations := procedures[normalizeIdentifier(memberName)]
+		if len(declarations) == 0 {
+			return "", fmt.Errorf("%w: default member %s.%s is not declared", ErrUnsupportedStatement, className, memberName)
+		}
+		publicDeclaration := false
+		for _, declaration := range declarations {
+			if declaration != nil && declaration.Access != ast.PrivateAccess {
+				publicDeclaration = true
+				break
+			}
+		}
+		if !publicDeclaration {
+			return "", fmt.Errorf("%w: default member %s.%s is not publicly accessible", ErrUnsupportedStatement, className, memberName)
+		}
+		defaultMember = memberName
+	}
+	return defaultMember, nil
 }
 
 // VBATypeName reports the declared VBA Class Module name for typed
