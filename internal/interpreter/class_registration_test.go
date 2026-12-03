@@ -608,3 +608,82 @@ func TestRegisterClassModuleAcceptsRegisteredClassPropertySetType(t *testing.T) 
 		t.Fatalf("RegisterClassModule rejected registered class type: %v", err)
 	}
 }
+
+
+func TestRegisterClassModuleRejectsReferencedProjectPublicEnumPropertySetValue(t *testing.T) {
+	referenced := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	enumModule := &ast.Module{
+		Name: "PublicEnums",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{
+				Access: ast.PublicAccess,
+				Name: "RemoteColor",
+				Members: []*ast.EnumMember{{Name: "Red"}},
+			},
+		},
+	}
+	if err := referenced.RegisterModule(enumModule); err != nil {
+		t.Fatalf("register referenced enum module: %v", err)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.projectReferences["remote"] = referenced
+	module := &ast.Module{
+		Name: "RemoteEnumSet",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertySetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: &ast.TypeReference{Name: "RemoteColor"}, Passing: ast.ByVal}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err == nil {
+		t.Fatal("RegisterClassModule accepted a referenced project's Public Enum as a Property Set value type")
+	}
+	if _, exists := ctx.classes[normalizeIdentifier(module.Name)]; exists {
+		t.Fatal("failed Property Set validation mutated class registry")
+	}
+}
+
+func TestRegisterClassModuleDoesNotTreatForeignPrivateEnumAsVisibleType(t *testing.T) {
+	foreign := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	privateEnumModule := &ast.Module{
+		Name: "PrivateEnums",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{
+				Access: ast.PrivateAccess,
+				Name: "LocalOnlyColor",
+				Members: []*ast.EnumMember{{Name: "Red"}},
+			},
+		},
+	}
+	if err := foreign.RegisterModule(privateEnumModule); err != nil {
+		t.Fatalf("register private enum module: %v", err)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.projectReferences["foreign"] = foreign
+	// A same-named class in the consuming project remains a valid object type;
+	// the inaccessible Private Enum must not shadow it across the project edge.
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "LocalOnlyColor", Kind: ast.ClassModule}); err != nil {
+		t.Fatalf("register local class: %v", err)
+	}
+	consumer := &ast.Module{
+		Name: "PrivateEnumCollision",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertySetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: &ast.TypeReference{Name: "LocalOnlyColor"}, Passing: ast.ByVal}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(consumer); err != nil {
+		t.Fatalf("inaccessible foreign Private Enum shadowed a local class type: %v", err)
+	}
+}
