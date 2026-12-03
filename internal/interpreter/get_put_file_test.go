@@ -638,3 +638,48 @@ func TestRegisterVBAUDTLayoutValidatesDeclaredTypeWhenAvailable(t *testing.T) {
 		t.Fatal("expected duplicate layout registration to fail")
 	}
 }
+
+
+func TestRandomGetPutUDTFromSourcePreservesDeclarationIdentity(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["person.dat"] = &memoryVBAStream{}
+	childLayout, err := NewVBAUDTLayout("Address", []VBAUDTFieldLayout{
+		{Name: "Zip", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Unit", Kind: runtime.IntegerKind, Offset: 4},
+	})
+	if err != nil { t.Fatal(err) }
+	personLayout, err := NewVBAUDTLayout("Person", []VBAUDTFieldLayout{
+		{Name: "ID", Kind: runtime.LongLongKind, Offset: 0},
+		{Name: "Home", Kind: runtime.UserDefinedKind, Offset: 8, Nested: &childLayout},
+	})
+	if err != nil { t.Fatal(err) }
+	if err := ctx.RegisterVBAUDTLayout(personLayout); err != nil { t.Fatal(err) }
+	identity := "project:people:person"
+	addressIdentity := "project:people:address"
+	person := runtime.UserDefinedValueWithIdentity("Person", identity, map[string]runtime.Variant{
+		"ID": runtime.LongLong(987654321),
+		"Home": runtime.UserDefinedValueWithIdentity("Address", addressIdentity, map[string]runtime.Variant{
+			"Zip": runtime.Long(10001), "Unit": runtime.Integer(12),
+		}),
+	})
+	if err := ctx.Variables.Declare("person", person, false); err != nil { t.Fatal(err) }
+	executeFileSource(t, ctx, "Open \"person.dat\" For Random As #41 Len = 20\nPut #41, 1, person\nperson.ID = 0\nperson.Home.Zip = 0\nGet #41, 1, person\nClose #41")
+	got, err := ctx.Variables.Get("person")
+	if err != nil { t.Fatal(err) }
+	gotIdentity, _ := got.UserDefinedTypeIdentity()
+	idValue, err := got.Field("ID")
+	if err != nil { t.Fatal(err) }
+	id, _ := idValue.Int64()
+	home, err := got.Field("Home")
+	if err != nil { t.Fatal(err) }
+	gotHomeIdentity, _ := home.UserDefinedTypeIdentity()
+	zipValue, err := home.Field("Zip")
+	if err != nil { t.Fatal(err) }
+	zip, _ := zipValue.Int64()
+	if gotIdentity != identity || gotHomeIdentity != addressIdentity || id != 987654321 || zip != 10001 {
+		t.Fatalf("Get # result: identity=%q nested=%q ID=%d Zip=%d", gotIdentity, gotHomeIdentity, id, zip)
+	}
+	if len(fs.files["person.dat"].data) != 20 {
+		t.Fatalf("Random record length = %d, want 20", len(fs.files["person.dat"].data))
+	}
+}
