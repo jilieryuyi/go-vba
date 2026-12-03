@@ -1,8 +1,8 @@
 package interpreter
 
 import (
-	"fmt"
 	"encoding/binary"
+	"fmt"
 	"math"
 	"strings"
 
@@ -243,30 +243,43 @@ func decodeVBAFileUDTArrayInto(layout VBAUDTLayout, destination runtime.Variant,
 // homogeneous dynamic arrays, followed by fixed-layout UDT element bytes.
 func encodeVBAFileDynamicUDTArray(layout VBAUDTLayout, array runtime.Variant) ([]byte, error) {
 	bounds, err := array.ArrayBounds()
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	if len(bounds) == 0 || len(bounds) > 60 {
 		return nil, fmt.Errorf("VBA UDT dynamic array: expected 1 to 60 allocated dimensions")
 	}
-	if layout.Size < 1 { return nil, fmt.Errorf("VBA UDT dynamic array %s: invalid element size", layout.Name) }
+	if layout.Size < 1 {
+		return nil, fmt.Errorf("VBA UDT dynamic array %s: invalid element size", layout.Name)
+	}
 	elements, err := array.Elements()
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	if len(elements) == 0 || len(elements) > (int(^uint(0)>>1)-2-8*len(bounds))/layout.Size {
 		return nil, fmt.Errorf("VBA UDT dynamic array %s: invalid or overflowing element count", layout.Name)
 	}
+
 	descriptor := make([]byte, 2+8*len(bounds))
 	binary.LittleEndian.PutUint16(descriptor[:2], uint16(len(bounds)))
 	for i, bound := range bounds {
-		if bound.Lower < math.MinInt32 || bound.Lower > math.MaxInt32 || bound.Upper < math.MinInt32 || bound.Upper > math.MaxInt32 {
+		if bound.Lower < math.MinInt32 || bound.Lower > math.MaxInt32 ||
+			bound.Upper < math.MinInt32 || bound.Upper > math.MaxInt32 {
 			return nil, fmt.Errorf("VBA UDT dynamic array %s: dimension %d bounds exceed VBA Long", layout.Name, i+1)
 		}
-		count := bound.Upper-bound.Lower+1
-		if count <= 0 || count > int64(^uint32(0)) { return nil, fmt.Errorf("VBA UDT dynamic array %s: invalid dimension %d size", layout.Name, i+1) }
-		offset := 2+i*8
+		count := bound.Upper - bound.Lower + 1
+		if count <= 0 || count > int64(^uint32(0)) {
+			return nil, fmt.Errorf("VBA UDT dynamic array %s: invalid dimension %d size", layout.Name, i+1)
+		}
+		offset := 2 + i*8
 		binary.LittleEndian.PutUint32(descriptor[offset:offset+4], uint32(count))
 		binary.LittleEndian.PutUint32(descriptor[offset+4:offset+8], uint32(int32(bound.Lower)))
 	}
+
 	payload, err := encodeVBAFileUDTArray(layout, array)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return append(descriptor, payload...), nil
 }
 
@@ -275,21 +288,33 @@ func encodeVBAFileDynamicUDTArray(layout VBAUDTLayout, array runtime.Variant) ([
 // UDT identity. The descriptor is interpreter metadata for this supported
 // Random-mode representation, not a claim of byte-for-byte Office ABI parity.
 func decodeVBAFileDynamicUDTArray(layout VBAUDTLayout, elementDefault runtime.Variant, data []byte) (runtime.Variant, error) {
-	if len(data) < 2 { return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: short descriptor") }
-	rank := int(binary.LittleEndian.Uint16(data[:2]))
-	if rank < 1 || rank > 60 { return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: invalid rank %d", rank) }
-	descriptorSize := 2+8*rank
-	if len(data) < descriptorSize { return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: short descriptor") }
-	bounds := make([]runtime.ArrayBound, rank)
-	for i:=0;i<rank;i++ {
-		offset:=2+i*8
-		count:=uint64(binary.LittleEndian.Uint32(data[offset:offset+4]))
-		lower:=int64(int32(binary.LittleEndian.Uint32(data[offset+4:offset+8])))
-		if count==0 || count>int64(^uint32(0)) { return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: invalid dimension %d size",i+1) }
-		upper:=lower+int64(count)-1
-		if upper>math.MaxInt32 { return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: dimension %d upper bound overflows VBA Long",i+1) }
-		bounds[i]=runtime.ArrayBound{Lower:lower,Upper:upper}
+	if len(data) < 2 {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: short descriptor")
 	}
+	rank := int(binary.LittleEndian.Uint16(data[:2]))
+	if rank < 1 || rank > 60 {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: invalid rank %d", rank)
+	}
+	descriptorSize := 2 + 8*rank
+	if len(data) < descriptorSize {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: short descriptor")
+	}
+
+	bounds := make([]runtime.ArrayBound, rank)
+	for i := 0; i < rank; i++ {
+		offset := 2 + i*8
+		count := uint64(binary.LittleEndian.Uint32(data[offset : offset+4]))
+		lower := int64(int32(binary.LittleEndian.Uint32(data[offset+4 : offset+8])))
+		if count == 0 || count > uint64(^uint32(0)) {
+			return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: invalid dimension %d size", i+1)
+		}
+		upper := lower + int64(count) - 1
+		if upper > math.MaxInt32 {
+			return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: dimension %d upper bound overflows VBA Long", i+1)
+		}
+		bounds[i] = runtime.ArrayBound{Lower: lower, Upper: upper}
+	}
+
 	payload := data[descriptorSize:]
 	if layout.Size < 1 {
 		return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array %s: invalid element size", layout.Name)
@@ -312,16 +337,27 @@ func decodeVBAFileDynamicUDTArray(layout VBAUDTLayout, elementDefault runtime.Va
 	// Random records can contain trailing padding after the descriptor and
 	// typed elements. Only the descriptor-derived payload belongs to the array.
 	payload = payload[:expectedPayloadSize]
+
 	array, err := runtime.ArrayWithBounds(bounds, elementDefault)
-	if err!=nil{return runtime.Variant{},err}
-	elements,err:=array.Elements()
-	if err!=nil{return runtime.Variant{},err}
-	if len(elements)!=len(payload)/layout.Size { return runtime.Variant{},fmt.Errorf("VBA UDT dynamic array %s: descriptor describes %d elements but payload contains %d",layout.Name,len(elements),len(payload)/layout.Size) }
-	for i,current:=range elements {
-		start:=i*layout.Size
-		value,decodeErr:=decodeVBAUDTInto(layout,current,payload[start:start+layout.Size])
-		if decodeErr!=nil{return runtime.Variant{},fmt.Errorf("VBA UDT dynamic array %s element %d: %w",layout.Name,i,decodeErr)}
-		if err:=array.SetElement(i,value);err!=nil{return runtime.Variant{},err}
+	if err != nil {
+		return runtime.Variant{}, err
 	}
-	return array,nil
+	elements, err := array.Elements()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if len(elements) != int(elementCount) {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array %s: descriptor describes %d elements but runtime allocated %d", layout.Name, elementCount, len(elements))
+	}
+	for i, current := range elements {
+		start := i * layout.Size
+		value, decodeErr := decodeVBAUDTInto(layout, current, payload[start:start+layout.Size])
+		if decodeErr != nil {
+			return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array %s element %d: %w", layout.Name, i, decodeErr)
+		}
+		if err := array.SetElement(i, value); err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	return array, nil
 }
