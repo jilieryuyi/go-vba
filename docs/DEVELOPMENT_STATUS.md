@@ -3841,3 +3841,13 @@
 
 - 追加回归：`TestOpenSequentialLenPreservesConfigurationAndCloseFailures` 覆盖 buffer 配置失败与 Close 失败同时发生时，`errors.Join` 保留两条 cause，file number 保留以便 Close 重试；Provider 恢复后重试成功释放句柄。测试提交：`02d3123a767c496aa2aa78d07c35d0330d702fa1`。
 - 该提交对应 Run `47030182832` 仍为 Job failure 且无 steps/logs；仍待真实 Go 执行验收。
+
+
+## 2026-12-03 — Binary/Random Get/Put 部分读写诊断（待验收）
+
+- 修改 internal/interpreter/binary_file_io.go：Binary Get、Random Get 的 io.ReadFull 错误包含实际读取字节数/目标字节数；Random 同时包含记录号。
+- Binary Put、Random Put 在 Writer 返回部分字节并同时返回 Provider error 时，错误文本包含实际写入字节数；通过 %w 保留 Provider cause，现有 io.ErrShortWrite 映射保持不变。
+- 修改 internal/interpreter/binary_file_io_test.go：新增四组测试，覆盖 Binary/Random 部分读取计数与部分写入错误链/上下文。
+- 代码提交：83ed4b73de587dc2784bf7eee3e2379ff1a172ea；测试提交：3db411842b44f4968f39a457d170d9ac892415c2；开发日志提交：b351e6fee09df86df4ff1f6abc4d1f2f2d2795d9。
+- CI Run 47076913286 以 failure 结束，但 Job 的 steps=null、logs_url=null，未提供 Runner 执行证据；不能据此认定源码测试失败或通过。此前对 Run 47074840480 的重跑也未解决 Runner 分配问题。
+- 本批不计入已验收完成项；总体登记进度从 342/523 调整为 342/524（约 65.3%），新增任务 P6-08-IO-ERR-DIAG 保持未完成，等待真实 Go 1.23 Runner 执行 gofmt、go test ./...、go vet ./...。
