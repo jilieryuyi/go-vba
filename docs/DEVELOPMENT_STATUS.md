@@ -3922,3 +3922,12 @@
 - 新增 intrinsic 类型名到 runtime Kind 的明确映射（Boolean、Byte、Integer、Long、LongLong、Single、Double、Currency、Date、String，含已支持的类型后缀）。未知别名、Variant/Object 字段和无法确认的类型不会被猜测成某种二进制布局。
 - 新增测试覆盖同字节宽度但语义不同的 Long/Double 字段布局误配，以及数组声明被错误注册为标量布局。
 - 这项校验仅验证声明类型契约，不推断字段 offset、alignment、固定字符串长度或 Office ABI；这些仍需显式布局或后续 ABI profile。未增加登记完成任务数。
+
+
+## 2026-12-03 — 基于显式 ABI Profile 的 UDT Layout Resolver
+
+- 新增 `VBAUDTLayoutProfile` 与 `BuildVBAUDTLayout(moduleName, typeName, profile)`，可从模块已注册的 UDT 声明递归构建标量字段和嵌套 UDT 的显式布局。
+- 字段偏移按调用方提供的 FieldAlignment 计算，聚合对齐由 StructAlignment 与字段最大对齐共同确定；profile 必须显式提供，且对齐值限制为 1/2/4/8/16。没有默认 Office ABI，避免把未经验证的假设写入兼容层。
+- 当前仅自动布局固定宽度标量和嵌套 UDT。数组、String（AST 尚无固定长度元数据）、Variant、Object、未知类型均明确拒绝；LongPtr 也不自动编码，因为现有文件 codec 尚无明确目标位数表示。
+- 新增测试覆盖递归嵌套布局、字段 offset、结构尾部 padding、缺失 ABI 对齐配置，以及不支持字段元数据的拒绝行为。
+- 该 API 目前构建并返回布局，不自动注册到全局 UDT layout registry；调用方应确认 ABI profile 后再显式注册。没有计入 VBA/Office 兼容完成任务。
