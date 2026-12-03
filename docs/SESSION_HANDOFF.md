@@ -2533,3 +2533,18 @@
 - 完善 UDT 数组字段的维度/上下界核对（当前本轮仅核对数组与标量形状及元素类型）。
 - 引入显式 VBA ABI profile 描述字段 offset/alignment 与 String 编码，避免把 packed 布局误当作 Office ABI。
 - 再推进从语义解析结果生成 layout 的安全路径；跨模块/引用项目 UDT 必须使用既有语义解析身份，不可按同名字符串猜测。
+
+
+## 2026-12-03 — 基于显式 ABI Profile 的 UDT Layout Resolver
+
+- 新增 `VBAUDTLayoutProfile` 与 `BuildVBAUDTLayout(moduleName, typeName, profile)`，可从模块已注册的 UDT 声明递归构建标量字段和嵌套 UDT 的显式布局。
+- 字段偏移按调用方提供的 FieldAlignment 计算，聚合对齐由 StructAlignment 与字段最大对齐共同确定；profile 必须显式提供，且对齐值限制为 1/2/4/8/16。没有默认 Office ABI，避免把未经验证的假设写入兼容层。
+- 当前仅自动布局固定宽度标量和嵌套 UDT。数组、String（AST 尚无固定长度元数据）、Variant、Object、未知类型均明确拒绝；LongPtr 也不自动编码，因为现有文件 codec 尚无明确目标位数表示。
+- 新增测试覆盖递归嵌套布局、字段 offset、结构尾部 padding、缺失 ABI 对齐配置，以及不支持字段元数据的拒绝行为。
+- 该 API 目前构建并返回布局，不自动注册到全局 UDT layout registry；调用方应确认 ABI profile 后再显式注册。没有计入 VBA/Office 兼容完成任务。
+
+### 下一步
+- 先确认新 resolver 在 Go 1.23 下编译和测试；GitHub Actions 近期反复出现无 steps/logs 的 Runner 异常，不能从该状态推断测试结果。
+- 为数组字段解析常量边界（使用现有语义常量求值器），并将固定长度 String 的长度表达式/编码元数据补入 AST。
+- 让布局结果携带 ABI profile 标识及字段来源信息，防止不同 Office 目标的布局被混用。
+- 将 resolver 产物与模块/项目级 UDT identity 绑定后接入 Get # / Put #，避免相同私有类型名在不同模块冲突。
