@@ -1,3 +1,13 @@
+## 2026-12-04 — Write-only Property Set 类型契约
+
+- 修复 validatePropertyAccessorContracts 中的验证顺序：Property Set 的最后一个值参数必须始终为 Object、Variant 或已注册类引用，不能因没有 Property Get 而跳过。
+- 新增正反向注册测试：write-only Property Set Object/Variant 通过，Long 被拒绝；write-only Property Let Long 仍通过。
+- 实现提交：6ed7f41df1ab0311d889d6c7126caa0f502b6a56；测试提交：0f5ab2724ac19fcd777c51e2871f7b78ad963bff。
+- 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...。
+- 下一步：继续审查 Property Get/Let/Set accessor visibility、参数契约与默认成员路径；所有兼容规则必须先用官方 VBA 行为或可复现测试确认，不臆测 scope 规则。
+
+---
+
 ## 2026-12-04 — 只读索引对象属性错误映射
 
 - 将 hasReadOnlyScalarProperty 收敛为 hasReadOnlyProperty：只要同名 Property Get 存在且没有声明字段，就不能在缺少对应 Property Let/Set 时退化为数组字段赋值；返回类型为 Object/类引用、Variant 或标量均遵循只读属性路径。
