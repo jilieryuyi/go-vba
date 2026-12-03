@@ -950,3 +950,54 @@ func TestClassDefaultIndexedPropertySetPreservesObjectReference(t *testing.T) {
 		t.Fatalf("default Property Set stored object %T, want same reference %T", gotObject, wantObject)
 	}
 }
+
+
+func TestClassDefaultMemberNamedByRefIndexArgument(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "DefaultByRefIndex",
+		Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{
+			Name: "Item.VB_UserMemId",
+			Value: parseExpressionForContext("0"),
+		}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Item", Access: ast.PublicAccess,
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("index = index + 1\nItem = index"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register default ByRef index property: %v", err)
+	}
+	item, err := ctx.Evaluate(parseExpressionForContext("New DefaultByRefIndex"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", item); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("indexValue", runtime.Long(8)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("item(index:=indexValue)"))
+	if err != nil {
+		t.Fatalf("invoke default member with named ByRef index: %v", err)
+	}
+	value, err := got.Int64()
+	if err != nil || value != 9 {
+		t.Fatalf("default member result = %d, %v; want 9", value, err)
+	}
+	updated, err := ctx.Evaluate(parseExpressionForContext("indexValue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	updatedValue, err := updated.Int64()
+	if err != nil || updatedValue != 9 {
+		t.Fatalf("ByRef indexValue = %d, %v; want 9", updatedValue, err)
+	}
+}
