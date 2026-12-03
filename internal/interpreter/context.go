@@ -2606,7 +2606,9 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if variantTarget {
 		value, _, err = decodeVBAFileVariant(current, data, file.mode == VBAFileRandom)
 	} else if udtLayout != nil {
-		value, err = DecodeVBAUDTValue(*udtLayout, data)
+		// Decode into the existing declaration value so UDT identity (including
+		// nested declaration identities) survives Get # assignment.
+		value, err = decodeVBAUDTInto(*udtLayout, current, data)
 	} else if current.Kind() == runtime.ArrayKind {
 		if file.mode == VBAFileRandom && dynamicArray {
 			value, err = decodeVBAFileDynamicArray(cell.arrayElementDefault, data)
