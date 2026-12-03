@@ -1032,3 +1032,72 @@ func TestEvaluateUnqualifiedPrivateEnumMemberInOwningModule(t *testing.T) {
 		t.Fatalf("InternalReady = %d, err=%v; want 12", actual, err)
 	}
 }
+
+
+func TestRegisterModuleSupportsEnumTypedVariables(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "EnumTypedStorage",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Color", Members: []*ast.EnumMember{{Name: "Red"}, {Name: "Green"}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "selectedColor", Type: &ast.TypeReference{Name: "Color"}},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("RegisterModule(): %v", err)
+	}
+	cell, err := ctx.modules["enumtypedstorage"].variables.findVariable("selectedColor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cell.declaredKind != runtime.LongKind || !cell.hasDeclaredKind {
+		t.Fatalf("Enum variable declared kind = %v (typed=%v), want Long", cell.declaredKind, cell.hasDeclaredKind)
+	}
+	if !strings.EqualFold(cell.declaredEnumType, "Color") || cell.declaredEnumIdentity == "" {
+		t.Fatalf("Enum variable identity = %q (%q), want Color with a declaration identity", cell.declaredEnumType, cell.declaredEnumIdentity)
+	}
+	value, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value.Kind() != runtime.LongKind {
+		t.Fatalf("Enum variable default kind = %v, want Long", value.Kind())
+	}
+	if err := cell.assignValue(runtime.Integer(3), ast.LetAssignment); err != nil {
+		t.Fatalf("assign integer to Enum variable: %v", err)
+	}
+	value, _ = cell.currentValue()
+	if number, _ := value.Int64(); number != 3 || value.Kind() != runtime.LongKind {
+		t.Fatalf("Enum variable after assignment = %v (%v), want Long(3)", number, value.Kind())
+	}
+}
+
+func TestPrivateEnumTypedVariablesKeepDistinctDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"FirstPrivateEnum", "SecondPrivateEnum"} {
+		module := &ast.Module{
+			Name: name,
+			Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.EnumDeclaration{Name: "Mode", Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+					{Name: "currentMode", Type: &ast.TypeReference{Name: "Mode"}},
+				}},
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatalf("RegisterModule(%s): %v", name, err)
+		}
+	}
+	first, _ := ctx.modules["firstprivateenum"].variables.findVariable("currentMode")
+	second, _ := ctx.modules["secondprivateenum"].variables.findVariable("currentMode")
+	if first == nil || second == nil || first.declaredEnumIdentity == "" || second.declaredEnumIdentity == "" {
+		t.Fatal("expected both Enum variables to retain declaration identities")
+	}
+	if first.declaredEnumIdentity == second.declaredEnumIdentity {
+		t.Fatalf("same-named Private Enums share identity %q", first.declaredEnumIdentity)
+	}
+}
