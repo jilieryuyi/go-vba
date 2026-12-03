@@ -258,19 +258,52 @@ func validatePropertyAccessorContracts(contract *classDefinition) error {
 				}
 			}
 			valueParameter := setter.Parameters[len(setter.Parameters)-1]
-			if valueParameter == nil || !sameTypeReference(getter.ReturnType, valueParameter.Type) {
-				return fmt.Errorf("property %s getter return type differs from setter value type", propertyName)
+			if valueParameter == nil {
+				return fmt.Errorf("property %s setter value parameter is nil", propertyName)
+			}
+			if setter.Kind == ast.PropertyLetProcedure && !sameTypeReference(getter.ReturnType, valueParameter.Type) {
+				return fmt.Errorf("property %s getter return type differs from Property Let value type", propertyName)
+			}
+			if setter.Kind == ast.PropertySetProcedure && !isPropertySetReferenceType(valueParameter.Type) {
+				return fmt.Errorf("property %s Property Set value parameter must be Object, Variant, or a class type", propertyName)
 			}
 		}
 	}
 	return nil
 }
 
+// isPropertySetReferenceType enforces the VBA Property Set value-parameter
+// category. Unlike Property Let, a Property Set value need not have the same
+// declared type as a Variant-returning Property Get; it must accept an object
+// reference (or Variant).
+func isPropertySetReferenceType(valueType *ast.TypeReference) bool {
+	if valueType == nil {
+		return false
+	}
+	if valueType.IsObject || valueType.IsVariant ||
+		strings.EqualFold(valueType.Name, "Object") ||
+		strings.EqualFold(valueType.Name, "Variant") {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(valueType.Name)) {
+	case "byte", "boolean", "integer", "long", "longlong", "longptr",
+		"single", "double", "currency", "decimal", "date", "string",
+		"error", "void":
+		return false
+	default:
+		// A non-intrinsic declared type can be a class type. Distinguishing
+		// public UDTs from class names requires project-wide type metadata,
+		// which is not currently available during isolated class registration.
+		return strings.TrimSpace(valueType.Name) != ""
+	}
+}
+
 func samePropertyIndexParameter(left, right *ast.Parameter) bool {
 	if left == nil || right == nil {
 		return left == nil && right == nil
 	}
-	return left.Passing == right.Passing &&
+	return strings.EqualFold(left.Name, right.Name) &&
+		left.Passing == right.Passing &&
 		left.Optional == right.Optional &&
 		left.ParamArray == right.ParamArray &&
 		left.IsArray == right.IsArray &&
