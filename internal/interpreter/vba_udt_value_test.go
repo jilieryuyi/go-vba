@@ -52,13 +52,19 @@ func TestFixedLengthStringDefaultsAreSpacePadded(t *testing.T) {
 }
 
 func TestFixedLengthStringArrayWholeAssignmentNormalizesEveryElement(t *testing.T) {
-	bounds := []runtime.ArrayBound{{Lower: 1, Upper: 3}}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 3}}
 	source, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for index, value := range map[int64]string{1: "ABCDE", 2: "X", 3: "YZ"} {
-		if err := source.SetArrayAt([]int64{index}, runtime.String(value)); err != nil {
+	inputs := map[[2]int64]string{
+		{-1, 2}: "ABCDE",
+		{-1, 3}: "X",
+		{0, 2}: "YZ",
+		{0, 3}: "Q",
+	}
+	for indices, value := range inputs {
+		if err := source.SetArrayAt([]int64{indices[0], indices[1]}, runtime.String(value)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -76,14 +82,20 @@ func TestFixedLengthStringArrayWholeAssignmentNormalizesEveryElement(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	for index, want := range map[int64]string{1: "AB", 2: "X ", 3: "YZ"} {
-		value, readErr := got.ArrayAt([]int64{index})
+	wants := map[[2]int64]string{
+		{-1, 2}: "AB",
+		{-1, 3}: "X ",
+		{0, 2}: "YZ",
+		{0, 3}: "Q ",
+	}
+	for indices, want := range wants {
+		value, readErr := got.ArrayAt([]int64{indices[0], indices[1]})
 		if readErr != nil {
 			t.Fatal(readErr)
 		}
 		actual, textErr := value.Text()
 		if textErr != nil || actual != want {
-			t.Fatalf("element %d = %q, %v; want %q", index, actual, textErr, want)
+			t.Fatalf("element %v = %q, %v; want %q", indices, actual, textErr, want)
 		}
 	}
 }
