@@ -4306,3 +4306,10 @@
 - 新增 `TestAsNewClassFieldRetriesAfterChildConstructionFailure`：As New 子类首次因数组上界依赖不存在而构造失败，随后补齐依赖，再次读取成功；重复读取返回同一对象。现有 `declareAsNew` 只在 `newClassInstance` 成功后更新闭包存储，本轮以回归测试锁定该语义。
 - 提交：`56ea5734`、`9ec39b22`；本轮文档提交随后记录。
 - 未获得 Go 1.23 Runner 的实际 steps/logs，测试仍待验收。
+
+### 2026-12-03 — WithEvents 嵌套回调执行帧隔离（待验收）
+
+- 新增 `TestWithEventsNestedCallbacksRestoreOuterClassFrame`：一个 sink 同时订阅 outer/inner 两个事件源；outer handler 内部触发 inner 事件，inner handler 更新字段后返回，outer handler 继续执行并再次更新字段。最终值验证外层类过程执行帧正确恢复。
+- 本轮未发现需要额外修改事件分发器的实现缺陷；`invokeBound` 的 defer 恢复是嵌套执行正确性的关键保障。
+- 提交：`c00637a2`。
+- Go 1.23 Actions 仍未提供可读的 Runner steps/logs，需后续取得真实测试结果。
