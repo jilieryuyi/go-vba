@@ -225,6 +225,9 @@ func (c *Collection) LetMemberWithArguments(name string, args []Variant, value V
 
 // SetMemberWithArguments is provided for object-reference Item assignment.
 func (c *Collection) SetMemberWithArguments(name string, args []Variant, value Variant) error {
+	if c == nil {
+		return ErrCollectionIndex
+	}
 	if value.Kind() != ObjectKind && value.Kind() != NothingKind {
 		return ErrKindMismatch
 	}
