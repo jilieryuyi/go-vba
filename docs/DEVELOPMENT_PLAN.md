@@ -1368,3 +1368,14 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 尚未接入 VBA 源码 `Get #` / `Put #` 语句 AST 执行链，也未通过 Office 实测确认 ABI 布局；本次是可供执行层调用的 typed Random I/O API。
 
 - [ ] 将 UDT Layout Resolver 绑定到 UserTypeDeclaration 与项目语义解析，并接入 VBA `Get #` / `Put #` 语句执行链；完成 Office 32/64 位差分样例。
+
+
+## 2026-12-03 — VBA 源码 Get/Put 的 UDT identity 修复
+
+- 检查发现 UDT 的显式布局已能在 `executeGetFile` / `executePutFile` 使用，但 Get 分支调用 `DecodeVBAUDTValue` 创建匿名新 UDT，随后赋值会丢失原目标声明 identity（嵌套 UDT identity 也可能丢失）。
+- 修复 `executeGetFile`：改为 `decodeVBAUDTInto(layout, current, data)`，在既有目标 UDT 副本上逐字段更新，并递归复用嵌套目标字段，从而保留顶层及嵌套 identity。
+- 新增源代码级 Random `Put #` / `Get #` 集成测试，覆盖嵌套 UDT、记录长度大于布局长度的 padding、读回字段值和两层 declaration identity。
+- 当前 UDT Get/Put 仍依赖显式 `RegisterVBAUDTLayout`；尚未从 `UserTypeDeclaration` 自动解析字段偏移。布局 ABI、String 编码与 Office 32/64 位差分仍待验证。
+- 本轮只修复已存在的 UDT Get 路径，不增加兼容任务完成计数；登记进度沿用 342/524（65.3%），仅为历史登记任务交付率。
+
+- [ ] 从 UserTypeDeclaration 和字段 TypeReference 自动构建 UDT layout；为字段 offset 引入明确的 VBA ABI profile，接入源码级 Get/Put 并完成 Office 差分测试。
