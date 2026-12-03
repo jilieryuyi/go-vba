@@ -396,8 +396,12 @@ func (c *EvaluationContext) RegisterVBAUDTLayout(layout VBAUDTLayout) error {
 			return fmt.Errorf("VBA UDT layout %s has %d fields; declaration has %d", validated.Name, len(validated.Fields), len(declared))
 		}
 		for _, field := range validated.Fields {
-			if declared[normalizeIdentifier(field.Name)] == nil {
+			declarationField := declared[normalizeIdentifier(field.Name)]
+			if declarationField == nil {
 				return fmt.Errorf("VBA UDT layout %s contains undeclared field %q", validated.Name, field.Name)
+			}
+			if err := validateVBAUDTFieldDeclaration(validated.Name, declarationField, field); err != nil {
+				return err
 			}
 		}
 	}
@@ -3689,3 +3693,68 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	}
 	return nil
 }
+
+// validateVBAUDTFieldDeclaration prevents an explicitly registered byte layout
+// from silently assigning a field the wrong VBA storage type. The layout still
+// owns offsets and encoding; this check only verifies the declaration contract.
+func validateVBAUDTFieldDeclaration(typeName string, declaration *ast.VariableDeclarator, layout VBAUDTFieldLayout) error {
+	if declaration == nil {
+		return fmt.Errorf("VBA UDT %s.%s: missing field declaration", typeName, layout.Name)
+	}
+	isArrayLayout := layout.Kind == runtime.ArrayKind
+	if declaration.IsArray != isArrayLayout {
+		return fmt.Errorf("VBA UDT %s.%s: declaration array=%t does not match layout array=%t", typeName, declaration.Name, declaration.IsArray, isArrayLayout)
+	}
+	if declaration.Type == nil || declaration.Type.IsVariant || declaration.Type.IsObject {
+		return fmt.Errorf("VBA UDT %s.%s: Variant/Object fields do not have a supported fixed UDT layout", typeName, declaration.Name)
+	}
+	declaredType := strings.TrimSpace(declaration.Type.Name)
+	if layout.Nested != nil {
+		if !strings.EqualFold(declaredType, layout.Nested.Name) {
+			return fmt.Errorf("VBA UDT %s.%s: declared type %q does not match nested layout %q", typeName, declaration.Name, declaredType, layout.Nested.Name)
+		}
+		return nil
+	}
+	expected, ok := vbaUDTIntrinsicKind(declaredType)
+	if !ok {
+		return fmt.Errorf("VBA UDT %s.%s: cannot validate declared field type %q against an intrinsic layout", typeName, declaration.Name, declaredType)
+	}
+	if isArrayLayout {
+		if expected != layout.ElementKind {
+			return fmt.Errorf("VBA UDT %s.%s: declared array element type %q does not match layout element kind %s", typeName, declaration.Name, declaredType, layout.ElementKind)
+		}
+		return nil
+	}
+	if expected != layout.Kind {
+		return fmt.Errorf("VBA UDT %s.%s: declared type %q maps to %s, layout uses %s", typeName, declaration.Name, declaredType, expected, layout.Kind)
+	}
+	return nil
+}
+
+func vbaUDTIntrinsicKind(name string) (runtime.Kind, bool) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "boolean":
+		return runtime.BooleanKind, true
+	case "byte":
+		return runtime.ByteKind, true
+	case "integer", "integer%":
+		return runtime.IntegerKind, true
+	case "long", "long&":
+		return runtime.LongKind, true
+	case "longlong", "longlong^":
+		return runtime.LongLongKind, true
+	case "single", "single!":
+		return runtime.SingleKind, true
+	case "double", "double#":
+		return runtime.DoubleKind, true
+	case "currency", "currency@":
+		return runtime.CurrencyKind, true
+	case "date":
+		return runtime.DateKind, true
+	case "string", "string$":
+		return runtime.StringKind, true
+	default:
+		return runtime.EmptyKind, false
+	}
+}
+
