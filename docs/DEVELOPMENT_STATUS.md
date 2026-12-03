@@ -1,3 +1,10 @@
+### P4 — Implements Property 访问器契约一致性（2026-12-03，待验证）
+
+- 接口公开属性的 Get/Let/Set 组合现在校验索引参数形状和赋值值类型；写入型属性必须至少有值参数。
+- 校验仅作用于公开接口成员，私有辅助属性不参与接口契约。
+- 新增非法契约矩阵和合法索引属性测试。
+- 提交：`72adb04c`、`9d114be5`、`f425f8f2`。尚未获得 Actions 结果；待 gofmt、go test ./...、go vet ./...。
+
 ### P4 — Implements 实现成员访问级别校验（2026-12-03，待验证）
 
 - 接口实现类的 `_Interface_Member` 过程必须显式为 Private；拒绝 Public、默认访问级别、Friend、Global。
