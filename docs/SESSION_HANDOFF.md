@@ -1933,3 +1933,24 @@
 ### 下一步
 - 为 Dir 补齐 VBA 通配符规则（特别是数字占位符 `#`、字符集/反向字符集）并明确跨平台大小写与排序行为；需用官方 VBA 语义/Office 差分测试校准，避免把 Go `path.Match` 当作 VBA 规则。
 - 继续 P4 错误处理边界审查，优先定位并修复生产执行逻辑问题，而不是仅增加重复测试。
+
+
+## 2026-12-03 — P6 Dir 通配符扩展
+
+### 本轮实现
+- 新增 `matchVBADirPattern`，支持 VBA Dir 常见模式：`*`、`?`、`#`、`[abc]`、`[a-z]` 和 `[!abc]`。
+- `#` 转换为单个 ASCII 十进制数字匹配；VBA 反向字符集 `!` 转换为 Go `path.Match` 的 `^` 形式。大小写不敏感策略保持不变。
+- 新增数字、字符范围、反向字符集、大小写与 malformed class 测试。
+- 这属于 VBA Dir 常见 wildcard 子集适配，不宣称覆盖 Windows 旧式 DOS 8.3 alias / 扩展通配符的全部历史规则；需要 Office 差分环境进一步验证。
+
+### 提交
+- 实现：`3d5a510e30ce23655ca24eb7bbbcf10e6ca02db9`
+- 测试：`ed95101cabb06c82472783ed09cfdfe33d1f4250`
+
+### 验收
+- 本轮未获得本地 Go 执行环境或有效 Actions Runner 步骤，尚不能声明 gofmt、`go test ./...`、`go vet ./...` 通过。
+- 最近 CI Job 仍以 runner 未分配、steps 为空的形式结束；需要修复/恢复 Runner 后做完整验收。
+
+### 下一步
+- 对 `Dir` 模式语义补充 VBA 官方文档 / Windows Office 差分用例，尤其确认反向字符集与边界转义行为。
+- P4 继续检查 `Err` 状态跨过程恢复；重点观察 `invokeProcedureDeclaration` 对调用者 `Err` 对象状态的继承/清除策略，避免只看控制标志的保存恢复而忽略 Err 对象生命周期。
