@@ -4756,3 +4756,5 @@
 - 新增 TestClassDefaultMemberNamedByRefIndexArgument：默认 Property Get 的索引参数为 ByRef，调用 item(index:=indexValue)，过程内部修改 index；验证返回值和调用方变量均由 8 更新为 9。
 - 覆盖默认成员调用路径对命名参数绑定及 ByRef l-value 回写的保留。
 - 测试提交：459a3459f60a0aaf0aeca2224b40c50c1d0cf81。
+
+- CI 可观测性：Run 47226341968（Go 1.23）Job 144681881231 completed/failure，steps=[]、logs_url=null；已再次触发失败 Job 重跑。此 CI 记录对应较早提交，最新命名 ByRef 测试提交 459a3459 尚未取得对应 workflow run；因此本轮新增测试均未宣称通过。
