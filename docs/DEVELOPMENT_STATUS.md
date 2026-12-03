@@ -1,3 +1,9 @@
+### P6 — 引用项目 Enum 可见性（2026-12-04，待验收）
+- Property Set 类型检查现在递归检查已注册引用项目中的 Public/Global Enum，并遵守 Private Enum 的模块可见性边界；引用环通过 visited 集合保护。
+- 新增引用项目 Public Enum 拒绝、引用项目 Private Enum 不遮蔽本地同名 Class 的测试。
+- 实现提交：`e14de0d73913a5b28b330a8d9282c530895c1111`；测试提交：`bea014fdacaf1cbea777257ee79e60ea02730cc5`。
+- 这不等于完整 Enum 导入/成员求值实现；测试仍待真实 Go Runner 验收。
+
 ### P6 — Property Set 项目级类型解析（2026-12-04，待验收）
 - Property Set 类型分类已接入 EvaluationContext：复用项目 Public / 引用 UDT 注册表、当前模块本地类型、已注册模块的导出 Enum、Class Module 注册表和宿主对象工厂。
 - 当前类模块本地 UDT、项目级 UDT、可见 Enum、未解析类型名均不得作为 Property Set 对象值；合法类类型必须已注册或由宿主工厂提供。
