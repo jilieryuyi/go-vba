@@ -1,3 +1,15 @@
+## 2026-12-03 — 固定长度 String 的 UDT 字段与数组元素
+
+- `variable` 增加 `arrayElementFixedStringLength`，让数组元素代理存储单元能继承声明元素的固定宽度。
+- 普通固定长度 String 数组声明记录元素长度；数组元素赋值统一经过 `arrayElementCellFromBase`，避免直接 `SetArrayAt` 绕过截断/补空格规则。
+- `udtFieldCell` 读取 UDT 字段声明的固定长度：标量字段把长度绑定到字段代理 cell；数组字段把长度绑定到数组元素元数据。
+- `convertUDTFieldValue` 对固定长度 String 字段进行字符串转换、UTF-16 单元截断及空格补齐。
+- 新增 `TestFixedLengthStringUDTFieldsAndArrayElements`，覆盖 UDT 标量字段、UDT 固定数组字段元素及普通固定长度字符串数组元素。
+- 当前仍需补齐：数组整体赋值/初始化路径的逐元素规范化、ByRef 固定长度数组参数宽度校验、属性参数/返回值；代理对边界的 BSTR 语义仍需专门设计。
+- 本轮提交：`784c60be`、`3ddf3508`、`2573fd71`、`3a70e90e`、`7d9d718b`、`8ccd0bc3`、`3f9c11fb`。尚无实际 Runner 测试结果，待验证。
+
+---
+
 ## 2026-12-03 — 固定长度 String 的过程参数语义
 
 - 新增 `fixedStringLength` 类型声明解析辅助函数，统一校验 `String * n` 的长度表达式及 1..1 MiB 边界。
