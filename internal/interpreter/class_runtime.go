@@ -288,24 +288,26 @@ func validateEnumDeclarations(module *ast.Module) error {
 	typeNames := make(map[string]string)
 	memberNames := make(map[string]string)
 	for _, declaration := range module.Declarations {
-		switch item := declaration.(type) {
-		case *ast.UserTypeDeclaration:
-			if item != nil {
-				typeNames[normalizeIdentifier(item.Name)] = item.Name
-			}
-		case *ast.EnumDeclaration:
-			if item == nil {
-				continue
-			}
+		if item, ok := declaration.(*ast.UserTypeDeclaration); ok && item != nil {
 			key := normalizeIdentifier(item.Name)
-			if key == "" {
-				return fmt.Errorf("Enum declaration name cannot be empty")
+			if key != "" {
+				typeNames[key] = item.Name
 			}
-			if previous, exists := typeNames[key]; exists {
-				return fmt.Errorf("Enum %q conflicts with type %q", item.Name, previous)
-			}
-			typeNames[key] = item.Name
 		}
+	}
+	for _, declaration := range module.Declarations {
+		enum, ok := declaration.(*ast.EnumDeclaration)
+		if !ok || enum == nil {
+			continue
+		}
+		key := normalizeIdentifier(enum.Name)
+		if key == "" {
+			return fmt.Errorf("Enum declaration name cannot be empty")
+		}
+		if previous, exists := typeNames[key]; exists {
+			return fmt.Errorf("Enum %q conflicts with type %q or another Enum declaration", enum.Name, previous)
+		}
+		typeNames[key] = enum.Name
 	}
 	for _, declaration := range module.Declarations {
 		enum, ok := declaration.(*ast.EnumDeclaration)
