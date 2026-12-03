@@ -596,3 +596,64 @@ func TestHostClassInvocationReturnsByRefWriteBackValues(t *testing.T) {
 		t.Fatalf("failed call exposed partial ByRef write-back %d, want original 12", got)
 	}
 }
+
+func TestHostClassInvocationSupportsNamedOptionalAndByRefArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "NamedHostArguments",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "Adjust",
+				Parameters: []*ast.Parameter{
+					{Name: "amount", Type: longType, Passing: ast.ByRef},
+					{Name: "increment", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")},
+				},
+				Body: parseStatementsForContext("amount = amount + increment"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New NamedHostArguments"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class instance type = %T", object)
+	}
+
+	_, updated, err := instance.InvokeMemberWithNamedArguments("Adjust", []HostCallArgument{
+		{Name: "increment", Value: runtime.Long(5)},
+		{Name: "amount", Value: runtime.Long(10)},
+	})
+	if err != nil {
+		t.Fatalf("InvokeMemberWithNamedArguments: %v", err)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated argument count = %d, want 2", len(updated))
+	}
+	if got, _ := updated[0].Value.Int64(); got != 5 {
+		t.Fatalf("named ByVal increment = %d, want 5", got)
+	}
+	if got, _ := updated[1].Value.Int64(); got != 15 {
+		t.Fatalf("named ByRef amount = %d, want 15", got)
+	}
+
+	_, defaulted, err := instance.InvokeMemberWithNamedArguments("Adjust", []HostCallArgument{
+		{Name: "amount", Value: runtime.Long(7)},
+	})
+	if err != nil {
+		t.Fatalf("invoke with omitted Optional argument: %v", err)
+	}
+	if got, _ := defaulted[0].Value.Int64(); got != 7 {
+		t.Fatalf("omitted Optional ByRef argument changed to %d, want 7", got)
+	}
+}
