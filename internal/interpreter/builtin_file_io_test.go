@@ -629,6 +629,7 @@ type hostFailureFileStream struct {
 	VBAFileStream
 	closeErr error
 	seekErr error
+	sizeErr error
 	shortWrite bool
 }
 
@@ -640,6 +641,10 @@ func (s *hostFailureFileStream) Seek(offset int64, whence int) (int64, error) {
 	if s.seekErr != nil && whence == io.SeekStart { return 0, s.seekErr }
 	return s.VBAFileStream.Seek(offset, whence)
 }
+func (s *hostFailureFileStream) Size() (int64, error) {
+	if s.sizeErr != nil { return 0, s.sizeErr }
+	return s.VBAFileStream.Size()
+}
 func (s *hostFailureFileStream) Write(data []byte) (int, error) {
 	if s.shortWrite && len(data) > 0 { return len(data)-1, nil }
 	return s.VBAFileStream.Write(data)
@@ -649,12 +654,13 @@ type hostFailureFileSystem struct {
 	*memoryIOFileSystem
 	closeErr error
 	seekErr error
+	sizeErr error
 	shortWrite bool
 }
 func (fsys *hostFailureFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
 	stream, err := fsys.memoryIOFileSystem.OpenFile(path, mode, access)
 	if err != nil { return nil, err }
-	return &hostFailureFileStream{VBAFileStream:stream, closeErr:fsys.closeErr, seekErr:fsys.seekErr, shortWrite:fsys.shortWrite}, nil
+	return &hostFailureFileStream{VBAFileStream:stream, closeErr:fsys.closeErr, seekErr:fsys.seekErr, sizeErr:fsys.sizeErr, shortWrite:fsys.shortWrite}, nil
 }
 
 func TestCloseFileNumberPreservesWrappedHostErrorMetadata(t *testing.T) {
@@ -693,4 +699,19 @@ func TestRandomPutShortWriteMapsDiskFull(t *testing.T) {
 	err := ctx.PutFileRecord(34, 1, []byte{1,2,3,4})
 	if !errors.Is(err, io.ErrShortWrite) { t.Fatalf("PutFileRecord error = %v, want io.ErrShortWrite", err) }
 	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 61 { t.Fatalf("mapped error = %#v, want VBA 61", mapped) }
+}
+
+
+func TestLOFPreservesWrappedHostErrorMetadata(t *testing.T) {
+	ctx, base := newFileIOContext()
+	hostErr := runtime.NewHostError(0, "host size denied", "Office.FileSystem.Size", "office-help.chm", 93, fs.ErrPermission)
+	ctx.SetFileSystem(&hostFailureFileSystem{memoryIOFileSystem:base, sizeErr:hostErr})
+	if err := ctx.OpenFileNumber(35, "size.txt", VBAFileOutput, VBAFileWrite); err != nil { t.Fatal(err) }
+	_, err := ctx.LOF(35)
+	mapped := MapExecutionError(err)
+	if mapped == nil || mapped.Number != 70 || mapped.Description != "host size denied" ||
+		mapped.Source != "Office.FileSystem.Size" || mapped.HelpFile != "office-help.chm" ||
+		mapped.HelpContext != 93 || !errors.Is(mapped.Cause, fs.ErrPermission) {
+		t.Fatalf("LOF metadata not preserved: %#v (err=%v)", mapped, err)
+	}
 }
