@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -11,6 +12,8 @@ var (
 	ErrBadFileNumber = errors.New("VBA bad file name or number")
 	ErrFileAlreadyOpen = errors.New("VBA file already open")
 	ErrInputPastEnd = errors.New("VBA input past end of file")
+	ErrBadFileMode = errors.New("VBA bad file mode")
+	ErrDiskFull = errors.New("VBA disk full")
 )
 
 // MapExecutionError converts an interpreter execution error into the stable
@@ -48,8 +51,12 @@ func MapExecutionError(err error) *runtime.RuntimeError {
 		number = 52 // Bad file name or number.
 	case errors.Is(err, ErrFileAlreadyOpen):
 		number = 55 // File already open.
-	case errors.Is(err, ErrInputPastEnd):
+	case errors.Is(err, ErrInputPastEnd), errors.Is(err, io.ErrUnexpectedEOF):
 		number = 62 // Input past end of file.
+	case errors.Is(err, ErrBadFileMode):
+		number = 54 // Bad file mode.
+	case errors.Is(err, ErrDiskFull), errors.Is(err, io.ErrShortWrite):
+		number = 61 // Disk full.
 	}
 	if number == 0 {
 		return runtime.MapError(err)
