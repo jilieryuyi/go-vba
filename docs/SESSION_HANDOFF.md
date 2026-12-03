@@ -1,3 +1,14 @@
+## 2026-12-04 — Property Let / Set 全访问级别与索引签名校验
+
+- 修正注册期校验边界：此前 setter 参数合法性只对 Public/Default/Global 访问器生效，Private 类成员可能绕过检查；现在所有 Property Let/Set（包括 Private Implements 实现成员）都执行基础参数约束。
+- Let 与 Set 可以并存，但索引参数数量及签名必须一致；赋值值参数仍各自独立。
+- 新增测试：Private Property Set 的 Optional 最终值参数必须拒绝；Let/Set 索引类型不一致必须拒绝；失败注册不得污染类注册表。
+- 实现提交：`72f12d002ba1be6b564f53b3969169f29ce1ad32`；测试提交：`a3c10153f0e8d178358011afbce773b4a15e7355`。
+- 待有效 Go 1.23 Runner 执行 gofmt、定向测试、`go test ./...`、`go vet ./...`。
+- 下一步：复核 Property Get 与 Let/Set 在默认成员、对象/标量返回类型以及 Variant 声明下的合法组合，避免将访问器的值类型差异错误地等同于索引签名差异。
+
+---
+
 ## 2026-12-04 — Property Let / Set 声明期参数约束
 
 - 审查发现：索引属性 setter 的执行路径会在运行期拒绝 ParamArray 与 Optional 最终值参数，但类模块注册期此前没有统一拒绝，导致非法访问器声明可能先注册成功、直到实际赋值才失败。
