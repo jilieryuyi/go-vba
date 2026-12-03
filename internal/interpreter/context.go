@@ -112,7 +112,8 @@ type EvaluationContext struct {
 	callStack              []runtime.ErrorFrame
 	projectReferences      map[string]*EvaluationContext
 	pendingCallSite        source.Span
-	random                 *rand.Rand\n\tlastRandom             float32
+	random                 *rand.Rand
+	lastRandom             float32
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
