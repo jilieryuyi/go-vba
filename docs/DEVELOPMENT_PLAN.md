@@ -1379,3 +1379,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 本轮只修复已存在的 UDT Get 路径，不增加兼容任务完成计数；登记进度沿用 342/524（65.3%），仅为历史登记任务交付率。
 
 - [ ] 从 UserTypeDeclaration 和字段 TypeReference 自动构建 UDT layout；为字段 offset 引入明确的 VBA ABI profile，接入源码级 Get/Put 并完成 Office 差分测试。
+
+
+## 2026-12-03 — UDT Layout 与声明字段类型一致性校验
+
+- `RegisterVBAUDTLayout` 不再只核对字段名称；现在同时校验字段声明类型、数组/标量形状，以及嵌套 UDT 声明名称。
+- 新增 intrinsic 类型名到 runtime Kind 的明确映射（Boolean、Byte、Integer、Long、LongLong、Single、Double、Currency、Date、String，含已支持的类型后缀）。未知别名、Variant/Object 字段和无法确认的类型不会被猜测成某种二进制布局。
+- 新增测试覆盖同字节宽度但语义不同的 Long/Double 字段布局误配，以及数组声明被错误注册为标量布局。
+- 这项校验仅验证声明类型契约，不推断字段 offset、alignment、固定字符串长度或 Office ABI；这些仍需显式布局或后续 ABI profile。未增加登记完成任务数。
