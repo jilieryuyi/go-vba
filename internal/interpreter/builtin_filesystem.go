@@ -46,6 +46,13 @@ type FileSystemMutator interface {
 	RemoveFile(path string) error
 }
 
+// FileSystemRenamer is an optional capability for VBA's Name statement.
+// The provider owns path resolution, same-volume constraints, overwrite
+// policy, and sandbox enforcement.
+type FileSystemRenamer interface {
+	RenameFile(source, destination string) error
+}
+
 // FileSystemPatternMutator is an optional extension for wildcard deletion by
 // VBA Kill. The provider owns pattern matching and sandbox enforcement. It must
 // never treat a directory as a deletable file: directory metadata is represented
