@@ -27,6 +27,8 @@ func TestBinaryGetPutUsesOneBasedBytePositions(t *testing.T) {
 	}
 	if _, err := ctx.GetFileBytes(2, nil, 8); err == nil {
 		t.Fatal("expected short read at EOF")
+	} else if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 62 {
+		t.Fatalf("short read mapped error = %#v, want VBA 62", mapped)
 	}
 }
 
