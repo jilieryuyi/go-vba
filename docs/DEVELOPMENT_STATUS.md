@@ -4283,3 +4283,11 @@
 - 新增 `TestRaiseEventStopsDispatchWhenHandlerReleasesSource`：第一个回调释放 source，第二个回调不得执行，并检查 source 已进入 disposed 状态。
 - 提交：`fcfa894a`、`bfa61833`。
 - 尚未获得可用 Runner 测试结果；保持待验收。
+
+### 2026-12-03 — WithEvents 绑定替换失败回滚（待验收）
+
+- 审查 `bindWithEvents`：其流程先建立全部新订阅，任一订阅失败时移除本次已建立的订阅并返回；随后才写入字段，字段赋值成功后才取消旧订阅并切换 generation。
+- 新增 `TestWithEventsFailedReplacementKeepsPreviousBinding`：旧源包含 Changed/Renamed 两个事件，新源只包含 Changed；尝试替换时在第二个事件订阅处失败，验证旧源两条订阅仍在、新源临时订阅已回滚，旧源事件仍能更新 sink。
+- 本轮额外修正事件分发注释缩进。
+- 提交：`15d7fb04`、`dd686a99`、`a81cf209`、`3f0bdf1d`。
+- 测试未获得有效 Go 1.23 Runner 结果，保持待验收。
