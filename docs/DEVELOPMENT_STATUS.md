@@ -1,3 +1,10 @@
+### P6 — 类型分类本地遮蔽规则修正（2026-12-04，待验收）
+- 修正统一类型分类器的解析优先级：当前模块 UDT / Enum 优先于项目级 Public UDT，符合模块 Private 类型可遮蔽项目级 Public 类型的既有规则。
+- 新增 Private UDT、Private Enum 遮蔽项目 Public UDT 的回归测试。
+- 实现提交：`a3ff93198780befca2dc04cf3febead0c2520025`；测试提交：`d3cabf75d5cb1b50554563f5e45069782c0d3703`。
+- 变量、参数、返回值声明的统一类型检查尚未完成；本阶段仅 Property Set 使用统一分类器。
+- CI 待有效 Runner 验收。
+
 ### P6 — 统一解释器类型分类入口（2026-12-04，待验收）
 - 新增 `resolveVBATypeKind`，集中分类 Intrinsic / Object / Class / UDT / Enum / Unknown。
 - Property Set 类型校验已改为使用统一分类器；新增类型分类矩阵与大小写不敏感测试。
