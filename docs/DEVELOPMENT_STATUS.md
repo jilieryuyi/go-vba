@@ -1,3 +1,11 @@
+### P6 — Scripting.Dictionary.Item 缺失键隐式添加（2026-12-03，待 CI 验收）
+
+- 修复 `internal/runtime/dictionary.go`：`Item(key)` 不再对缺失键仅返回 Empty，而是按 Scripting.Dictionary 语义创建该键并将值设为 Empty。
+- 由于读取操作现在可能改变集合，`Item` 从读锁改为写锁；保留传入 key 的原始 Variant，以便 Keys() 返回原始键值/大小写。
+- 新增 `TestDictionaryItemCreatesMissingKeyWithEmptyValue`，验证 Empty 返回值、Count 增加、Exists 为 True、Keys 保留键及 Items 返回 Empty。
+- Microsoft Learn 明确规定：读取不存在的 Item key 时也会创建键，关联 item 留空：https://learn.microsoft.com/en-us/office/vba/Language/Reference/User-Interface-Help/item-property-dictionary-object
+- 提交：实现 `ddd89e7d`；测试 `f4ebff27`。未取得有效 Go 1.23 Runner 执行结果，不标记通过。
+
 ### P6 — Collection 枚举期间修改的端到端回归（2026-12-03，待 CI 验收）
 
 - 新增解释器级测试 `TestBuiltInCollectionForEachUsesStableEnumerationSnapshot`。
