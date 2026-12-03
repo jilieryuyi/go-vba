@@ -1911,7 +1911,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			if argument.cell == nil {
 				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires a variable argument", ErrUnsupportedArgument, parameter.Name)
 			}
-			isArrayParameter := len(parameter.Dimensions) > 0
+			isArrayParameter := parameter.IsArray || len(parameter.Dimensions) > 0
 			if isArrayParameter {
 				if argument.value.Kind() != runtime.ArrayKind || !argument.cell.arrayDeclared {
 					return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires a declared array argument", ErrUnsupportedArgument, parameter.Name)
@@ -1948,6 +1948,11 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 						if typeErr != nil || !strings.EqualFold(actual, udtType) || identityErr != nil || (actualIdentity != expectedIdentity && !(actualIdentity == "" && c.acceptsIdentitylessHostUDT(udtType, expectedIdentity))) {
 							return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires UDT %s (%s), got %s (%s)", ErrUDTTypeMismatch, parameter.Name, udtType, expectedIdentity, actual, actualIdentity)
 						}
+					}
+					if length, fixed, lengthErr := fixedStringLength(parameter.Type); lengthErr != nil {
+						return runtime.Variant{}, lengthErr
+					} else if fixed && argument.cell.arrayElementFixedStringLength != length {
+						return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires String * %d elements, got fixed length %d", ErrUnsupportedArgument, parameter.Name, length, argument.cell.arrayElementFixedStringLength)
 					}
 				}
 			} else {
