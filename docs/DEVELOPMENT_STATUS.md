@@ -3772,3 +3772,11 @@
 - 增加缺少 `FileSystemRenamer` 可选能力时明确失败的回归；并验证 Provider 返回显式 HostError 时 Number、Description、Source、HelpFile、HelpContext 和 cause 均保留。
 - 测试提交：`ee5be410f3a2d62d70b157aa080b9414bc43d7a7`。
 - 本轮未运行本地 Go 工具链；Actions 也尚未提供本提交的有效 Runner 执行证据，因此该测试仅为已提交、待验收，不计入已验证完成项。不得宣称 `gofmt`、`go test ./...` 或 `go vet ./...` 通过。
+
+
+## 2026-12-03 — 文件系统变更操作错误矩阵（待验收）
+
+- 新增 `builtin_filesystem_mutation_errors_test.go`，对 FileCopy、Kill（普通路径与通配符）、MkDir、RmDir、ChDir、SetAttr 注入 Provider 错误。
+- 覆盖 `fs.ErrExist` → VBA 58、`fs.ErrNotExist` → VBA 53、`fs.ErrPermission` → VBA 70，并验证多层错误包装后 cause 链仍可通过 `errors.Is` 识别。
+- 测试提交：`c7f5bc09d61894e70ebbf73bb04b2232b1cc8479`。
+- 本轮未执行 Go 工具链；自动化运行尚未取得有效步骤记录，所有新增测试仍标记为待验收。
