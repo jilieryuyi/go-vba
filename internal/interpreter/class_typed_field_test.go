@@ -338,3 +338,79 @@ func TestTypedClassFieldRejectsIncompatibleObject(t *testing.T) {
 		t.Fatalf("matching field assignment: %v", err)
 	}
 }
+
+
+func TestAsNewClassFieldRetriesAfterChildConstructionFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	child := &ast.Module{
+		Name: "RetryableAsNewChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{
+					Name: "items",
+					Type: &ast.TypeReference{Name: "Long"},
+					IsArray: true,
+					Dimensions: []*ast.ArrayBound{{
+						Lower: parseExpressionForContext("0"),
+						Upper: parseExpressionForContext("asNewUpperBound"),
+					}},
+				}},
+			},
+		},
+	}
+	holder := &ast.Module{
+		Name: "AsNewRetryHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PublicAccess,
+				Variables: []*ast.VariableDeclarator{{
+					Name: "Child",
+					Type: &ast.TypeReference{Name: "RetryableAsNewChild"},
+					IsAsNew: true,
+				}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(child); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(holder); err != nil {
+		t.Fatal(err)
+	}
+	parent, err := ctx.Evaluate(parseExpressionForContext("New AsNewRetryHolder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("retryHolder", parent); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ctx.Evaluate(parseExpressionForContext("retryHolder.Child")); err == nil {
+		t.Fatal("expected first lazy child construction to fail on unresolved array bound")
+	}
+	// The failed attempt must not cache Nothing or a partially constructed
+	// instance. Once the missing dependency becomes available, the next read
+	// should retry construction and cache the successful instance.
+	if err := ctx.DeclareVariable("asNewUpperBound", runtime.Long(2)); err != nil {
+		t.Fatal(err)
+	}
+	first, err := ctx.Evaluate(parseExpressionForContext("retryHolder.Child"))
+	if err != nil {
+		t.Fatalf("As New child read after fixing construction dependency: %v", err)
+	}
+	second, err := ctx.Evaluate(parseExpressionForContext("retryHolder.Child"))
+	if err != nil {
+		t.Fatalf("second As New child read: %v", err)
+	}
+	sameValue, err := runtime.ObjectIs(first, second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, err := sameValue.Bool()
+	if err != nil || !same {
+		t.Fatalf("successful retry should cache one child instance: same=%v err=%v", same, err)
+	}
+}
