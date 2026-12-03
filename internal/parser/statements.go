@@ -241,14 +241,14 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 		end = recordLength.GetSpan().End
 	}
 	return &ast.OpenFileStatement{
-		NodeBase:     ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
-		Path:         path,
-		Mode:         mode,
+		NodeBase:      ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+		Path:          path,
+		Mode:          mode,
 		Access:        access,
 		Lock:          lockMode,
 		LockSpecified: lockSpecified,
 		FileNumber:    number,
-		RecordLength: recordLength,
+		RecordLength:  recordLength,
 	}
 }
 
