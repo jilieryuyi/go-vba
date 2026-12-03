@@ -80,3 +80,44 @@ func TestByValVariantUDTClonesValuesButPreservesHostObjectIdentity(t *testing.T)
 		t.Fatalf("host object Increment calls = %d, want 1 (reference identity preserved)", counter.calls)
 	}
 }
+
+
+func TestByValVariantArrayIsolatedFromCaller(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	values := runtime.ArrayWithLowerBound([]runtime.Variant{runtime.Long(10), runtime.Long(20)}, 0)
+	if err := ctx.DeclareVariable("values", values); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "ByValVariantArrayIsolation",
+		Declarations: []ast.Declaration{
+			procedure("ChangeArray", ast.SubProcedure,
+				[]*ast.Parameter{{
+					Name: "items", Passing: ast.ByVal,
+					Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+				}}, nil, "items(0) = 99: items(1) = 88"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute([]ast.Statement{
+		&ast.ExpressionStatement{Expression: parseExpressionForContext("ChangeArray(values)")},
+	}); err != nil {
+		t.Fatalf("call ByVal Variant array parameter: %v", err)
+	}
+	got, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range map[int64]int64{0: 10, 1: 20} {
+		value, err := got.ArrayAt([]int64{index})
+		if err != nil {
+			t.Fatal(err)
+		}
+		number, err := value.Int64()
+		if err != nil || number != want {
+			t.Fatalf("caller values(%d) = %d, %v; want %d (ByVal isolation)", index, number, err, want)
+		}
+	}
+}
