@@ -1954,3 +1954,12 @@
 ### 下一步
 - 对 `Dir` 模式语义补充 VBA 官方文档 / Windows Office 差分用例，尤其确认反向字符集与边界转义行为。
 - P4 继续检查 `Err` 状态跨过程恢复；重点观察 `invokeProcedureDeclaration` 对调用者 `Err` 对象状态的继承/清除策略，避免只看控制标志的保存恢复而忽略 Err 对象生命周期。
+
+
+## 下一轮交接 — P4-28 ByRef 异常退出
+
+- 当前 main 已新增 `internal/interpreter/procedure_error_state_test.go`。
+- 覆盖：标量 ByRef 在 callee 修改后 Err.Raise；两层过程转发的 ByRef 动态数组在最内层修改后 Err.Raise；调用方 On Error Resume Next 捕获；Err Number/Description/Source 保留；调用帧、调用栈、变量环境和 Resume Next 状态恢复。
+- 相关提交：`b8bd1f54567b088d1319dff66c354da6f3d1c86f`、`293f4c4e126205c32c6a76c2aec62ac54c17db3b`。
+- 尚未运行 Go 测试。下一步先核对测试代码是否可编译、查看最新 Actions Job 是否真正分配 Runner；如 CI 仍无 steps，继续静态检查并避免声称通过。
+- 若回归通过，继续扩展 UDT 字段 ByRef、ByRef 参数转换失败前后写入边界，以及 Resume / Exit handler 后 Err 属性时序。只有确认生产代码存在语义缺陷后再修改执行逻辑。
