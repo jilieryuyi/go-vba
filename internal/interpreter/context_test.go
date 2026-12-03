@@ -869,3 +869,38 @@ func TestRegisterModuleAllowsEnumMemberMatchingDeclareAlias(t *testing.T) {
 		t.Fatalf("RegisterModule() error = %v, want Declare Alias to remain external metadata", err)
 	}
 }
+
+
+func TestRegisterModuleRejectsEnumTypeNameCollisions(t *testing.T) {
+	tests := []struct {
+		name string
+		declarations []ast.Declaration
+	}{
+		{
+			name: "duplicate enum",
+			declarations: []ast.Declaration{
+				&ast.EnumDeclaration{Name: "State", Members: []*ast.EnumMember{{Name: "Ready"}}},
+				&ast.EnumDeclaration{Name: "state", Members: []*ast.EnumMember{{Name: "Done"}}},
+			},
+		},
+		{
+			name: "enum and UDT",
+			declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Name: "State", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+				&ast.EnumDeclaration{Name: "state", Members: []*ast.EnumMember{{Name: "Ready"}}},
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{Name: "EnumTypeCollision", Kind: ast.StandardModule, Declarations: test.declarations}
+			if err := ctx.RegisterModule(module); err == nil || !strings.Contains(strings.ToLower(err.Error()), "enum") {
+				t.Fatalf("RegisterModule error = %v, want enum type collision", err)
+			}
+			if _, exists := ctx.modules["enumtypecollision"]; exists {
+				t.Fatal("module with an Enum type collision was registered")
+			}
+		})
+	}
+}
