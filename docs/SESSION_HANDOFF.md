@@ -2016,3 +2016,20 @@
 - 实现提交：`6f162dc`、`754f7f1`、`4e0ade9`、`5eae97b`、`de2fa70`、`779052a`、`539c074`；测试提交：`b3b3fb7`、`896f3fb`。
 - 未获得有效 Actions Runner steps/logs；尚未确认 gofmt、`go test ./...`、`go vet ./...`。
 - 下一步：补齐 Open 模式/权限组合的标准 VBA 错误分类，并核查文件读写失败、短写、随机记录越界的错误号及 Resume Next 行为。
+
+
+## 2026-12-03 — P9：文件模式与短读写错误映射
+
+- 增加 VBA 54 Bad file mode、61 Disk full；将 `io.ErrShortWrite` 映射到 61，将 `io.EOF` / `io.ErrUnexpectedEOF` 映射到 62。
+- Open 模式/访问组合非法、Input 写入、Output 读取、Binary/Random 操作模式不匹配，映射为 54。
+- Binary Get 短读错误映射为 62；Print#/Put 的底层短写由 `io.ErrShortWrite` 映射为 61。
+- 增加错误号表测试、文件模式集成测试及 Binary Get EOF 断言。
+- 主要提交：`5258194`、`0fa1511`、`aa842a1`、`2209da4`、`165c514`、`53c04a7`、`78417f9`、`98b30f4`、`b0fa2a1`、`908c8be`。
+- 未执行本地 Go 验证；CI 必须确认 runner 实际执行 gofmt、`go test ./...`、`go vet ./...`，否则保持待验收。
+
+### 下一步
+
+1. 为 Put/Print# 构造短写与底层写入失败 Provider，验证 61 与 HostError 显式编号优先级。
+2. 为 Close/Append seek/Size/Seek 失败建立 Provider 错误矩阵，避免未分类 I/O 错误全部落入应用程序错误。
+3. 复核 Random Get/Put 记录长度、越界与文件扩展行为，确认 Office VBA 的真实错误号和部分写入语义。
+4. 对 Open 的 Shared/Lock/Access 参数补齐语法层与运行时层语义；避免只做错误号而未覆盖实际共享控制。
