@@ -1584,3 +1584,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 覆盖 Collection 公开操作在 nil receiver 下的错误返回及无害只读行为。
 - [ ] Go 1.23 CI 实际执行并通过。
 - **提交：** 5b56a6c8（Dictionary 测试）；4e21ff03（Collection 测试）。
+
+### P6-NIL-SET-ERROR-PRECEDENCE — nil 接收者 Set 赋值错误优先级（2026-12-03）
+- [x] Collection.SetMemberWithArguments 在 nil receiver 下优先返回 ErrCollectionIndex，不受传入值类型影响。
+- [x] Dictionary.SetDefaultWithArguments / SetMemberWithArguments 在 nil receiver 下优先返回 ErrDictionaryKeyMissing。
+- [x] 增加 nil receiver + 标量 Set 的错误优先级回归测试。
+- [ ] Go 1.23 Runner 实际执行 gofmt、go test ./...、go vet ./... 并通过。
+- **提交：** 00667957、c2de0e3b（实现）；7d87b42f、e482e5a2（测试）。
