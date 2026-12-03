@@ -681,6 +681,11 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 				cell.arrayFixed = fixed
 				cell.arrayDeclared = true
 				cell.arrayElementDefault = initial.Clone()
+				if length, fixed, lengthErr := fixedStringLength(item.Type); lengthErr != nil {
+					return fmt.Errorf("declare array %s: %w", item.Name, lengthErr)
+				} else if fixed {
+					cell.arrayElementFixedStringLength = length
+				}
 				continue
 			}
 			if len(item.Dimensions) != 0 {
