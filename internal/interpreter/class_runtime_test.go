@@ -67,6 +67,49 @@ func TestClassModuleNewAndPropertyGetLet(t *testing.T) {
 	}
 }
 
+func TestClassPropertyLetByRefFixedLengthStringValueParameter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	stringType := &ast.TypeReference{Name: "String"}
+	fixedStringType := &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("3")}
+	classModule := &ast.Module{
+		Name: "FixedStringProperty",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: stringType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: stringType, Body: parseStatementsForContext("Value = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: fixedStringType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("mValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New FixedStringProperty"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`item.Value = "ABCDE"`)); err != nil {
+		t.Fatalf("assign fixed-length Property Let value: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "ABC" {
+		t.Fatalf("item.Value = %q, %v; want %q", actual, err, "ABC")
+	}
+}
+
 func TestClassModulePropertySetUsesObjectReference(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	classModule := &ast.Module{
