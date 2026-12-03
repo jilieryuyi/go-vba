@@ -4008,3 +4008,13 @@
 - 生产调用路径已存在数组 rank、元素 kind、UDT 名称与声明 identity 检查及引用绑定；本轮补充了过程调用层的行为回归测试，没有改变参数绑定实现。
 - 提交：`d2f7ce34d38fa08a07d16fc963255cb9267a0b9e`、`5f43e887c2838f120fd27d33806548c780a973d6`。
 - 尚未获得有效 Go 测试结果：GitHub Actions Job 仍未启动 Runner（无 steps / logs）。
+
+
+### 2026-12-03 — 独立固定 UDT 数组 Binary / Random Get/Put
+
+- `executePutFile` 现在读取数组变量声明的元素 UDT 类型，查找显式注册的 `VBAUDTLayout`，按元素顺序逐项编码；不再将 UDT 数组误送入普通标量数组 codec。
+- `executeGetFile` 对固定 UDT 数组按元素布局大小计算总长度，并将每个元素解码回原数组位置，保留各元素已有的 UDT declaration identity。多维数组按 VBA 数组维度顺序回写。
+- Random 记录可以大于有效 UDT 数组数据长度；Get 会忽略记录尾部填充字节。动态 UDT 数组仍未纳入该固定数组 codec 分支。
+- 新增 `TestBinaryAndRandomGetPutFixedUDTArrayFromSource`，覆盖 Binary 16 字节精确读写、Random 20 字节记录中的 16 字节有效负载及尾部填充、两个元素的字段恢复与 identity 保留。
+- 生产实现提交：`185c46c5db61d3199da0754df489f50c86af6fa8`、`bec7ff1d621a2505f1a8caf14c2fdd568e9f78a0`、`cafdb00c989a0743f6760e9458275f712a395b8e`、`3b9de67e3b695fcaecbd0c304f791b89cb4f1329`；源码测试提交：`0d02b92846e4fc60c1bf1136cbc49935df938b16`。
+- 注意：本环境尚未取得 Go 工具链执行结果；必须由 CI 或本地 `gofmt -w`、`go test ./...`、`go vet ./...` 验证后才能标记通过。
