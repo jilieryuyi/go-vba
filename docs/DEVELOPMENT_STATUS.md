@@ -3965,3 +3965,14 @@
 - 整理上一提交中误写为字面转义序列的 Go 注释，恢复为正常多行注释；生产逻辑不变。
 - 提交：`366fdd2c`（注释格式）、`7b172949`（往返断言）。
 - Go 1.23 项目；GitHub combined status 与 workflow_runs 查询均为空，未获得编译/测试执行证据。此项待验收，不增加完成数。
+
+
+### 2026-12-03 — UDT 固定数组支持嵌套 UDT 元素（待验收）
+
+- `VBAUDTFieldLayout` 新增 `ArrayElementNested` 元数据，固定数组现在可以描述标量元素或固定布局的嵌套 UDT 元素；布局构造会深拷贝嵌套元素布局并验证尺寸、边界及组合元数据。
+- 固定数组 Encode/Decode 按嵌套 UDT 的布局尺寸计算元素步长，逐元素调用子布局 codec；数组边界和元素声明类型仍需严格匹配。
+- `BuildVBAUDTLayout` 支持 `Type Point` 及 `Points(1 To 2) As Point` 形式的固定数组布局，字段对齐使用嵌套类型的聚合对齐要求；不推断 Office ABI。
+- `RegisterVBAUDTLayout` 增加对嵌套 UDT 数组声明类型与维度的核验；标量/字符串字段拒绝混入复合布局元数据。
+- 新增 codec 往返测试与 AST 声明解析/注册测试，覆盖二维/一维数组现有标量路径未被替代。
+- 实现提交：`1386269b`、`8019300c`、`4240d418`、`46b3db6e`、`1f20a9a3`；测试提交：`8fe5b811`、`f00a498c`。
+- GitHub Actions 当前尚无本批有效 Go 1.23 执行结果；本批不计入已验收完成数。仍需运行 `gofmt`、`go test ./internal/interpreter -run 'VBAUDT|RandomFileUDT'`、`go test ./...` 与 `go vet ./...`。
