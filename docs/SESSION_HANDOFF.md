@@ -1,3 +1,12 @@
+## 2026-12-03 — Collection 对象引用与 Nothing 回归
+
+- `internal/runtime/collection_test.go` 新增对象身份和 Nothing 回归：Add/Item/For Each 均保持宿主对象指针身份；Nothing 在存储、key 读取和枚举时保持 NothingKind。
+- 新增 SetDefaultWithArguments 测试，验证对象引用及 Nothing 经默认 Item 属性写入后可正确读取。
+- 本轮仅新增语义回归测试，没有改变 Collection 的生产行为；Let/Set 的解释器级完整语义仍待继续验证。
+- 提交：c8302f09。CI 待有效 Go 1.23 Runner 验收。
+- 下一步：追踪 Interpreter 对 Let/Set 的分派路径，针对 Collection.Item 与 Dictionary.Item 建立端到端差异测试；随后梳理 Err 对象与错误号映射。
+
+---
 ## 2026-12-03 — Dictionary.Items 错误传播
 
 - Items() 旧实现忽略 d.key(key) 的错误并 continue，可能返回缺项的截断数组，调用方无法区分正常空结果与宿主比较器故障。
