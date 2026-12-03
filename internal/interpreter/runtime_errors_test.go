@@ -21,6 +21,7 @@ func TestMapExecutionErrorClassifiesInterpreterFailures(t *testing.T) {
 		{name: "unknown procedure", err: ErrUnknownProcedure, number: 35, description: "Sub or Function not defined"},
 		{name: "bad file mode", err: ErrBadFileMode, number: 54, description: "Bad file mode"},
 		{name: "disk full", err: io.ErrShortWrite, number: 61, description: "Disk full"},
+		{name: "end of file", err: io.EOF, number: 62, description: "Input past end of file"},
 		{name: "unexpected end of file", err: io.ErrUnexpectedEOF, number: 62, description: "Input past end of file"},
 	}
 
