@@ -138,3 +138,56 @@ func TestDictionaryItemCreatesMissingKeyWithEmptyValue(t *testing.T) {
 		t.Fatalf("Items()[0] kind = %v, want Empty", item.Kind())
 	}
 }
+
+func TestDictionarySetKeyPreservesItemAndInsertionOrder(t *testing.T) {
+	d := NewDictionary()
+	if err := d.Add(String("first"), String("one")); err != nil { t.Fatal(err) }
+	if err := d.Add(String("second"), String("two")); err != nil { t.Fatal(err) }
+	if err := d.SetKey(String("first"), String("renamed")); err != nil { t.Fatal(err) }
+	if d.Count() != 2 { t.Fatalf("Count = %d, want 2", d.Count()) }
+	if exists, err := d.Exists(String("first")); err != nil || exists {
+		t.Fatalf("old key Exists = %v, %v; want false", exists, err)
+	}
+	if exists, err := d.Exists(String("renamed")); err != nil || !exists {
+		t.Fatalf("new key Exists = %v, %v; want true", exists, err)
+	}
+	item, err := d.Item(String("renamed"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := item.Text(); got != "one" { t.Fatalf("renamed item = %q, want one", got) }
+	keys := d.Keys()
+	for i, want := range []string{"renamed", "second"} {
+		key, err := keys.ArrayAt([]int64{int64(i)})
+		if err != nil { t.Fatal(err) }
+		if got, _ := key.Text(); got != want { t.Fatalf("Keys()[%d] = %q, want %q", i, got, want) }
+	}
+}
+
+func TestDictionarySetKeyRejectsMissingAndDuplicateKeysAtomically(t *testing.T) {
+	d := NewDictionary()
+	_ = d.Add(String("a"), Long(1))
+	_ = d.Add(String("b"), Long(2))
+	if err := d.SetKey(String("missing"), String("c")); !errors.Is(err, ErrDictionaryKeyMissing) {
+		t.Fatalf("missing old key error = %v", err)
+	}
+	if err := d.SetKey(String("a"), String("b")); !errors.Is(err, ErrDictionaryKeyExists) {
+		t.Fatalf("duplicate new key error = %v", err)
+	}
+	if d.Count() != 2 { t.Fatalf("Count after rejected rename = %d, want 2", d.Count()) }
+	if exists, _ := d.Exists(String("a")); !exists { t.Fatal("original key a was lost") }
+	if exists, _ := d.Exists(String("b")); !exists { t.Fatal("existing key b was lost") }
+}
+
+func TestDictionarySetKeyRespectsTextCompareAndAllowsSameKeyCaseChange(t *testing.T) {
+	d := NewDictionary()
+	if err := d.SetCompareMode(1); err != nil { t.Fatal(err) }
+	_ = d.Add(String("Name"), Long(7))
+	if err := d.SetKey(String("name"), String("NAME")); err != nil { t.Fatal(err) }
+	if d.Count() != 1 { t.Fatalf("Count = %d, want 1", d.Count()) }
+	keys := d.Keys()
+	key, err := keys.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	if got, _ := key.Text(); got != "NAME" { t.Fatalf("renamed key spelling = %q, want NAME", got) }
+	item, err := d.Item(String("name"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := item.Int64(); got != 7 { t.Fatalf("item = %d, want 7", got) }
+}
