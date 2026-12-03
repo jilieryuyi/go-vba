@@ -4,6 +4,7 @@
 - 新增正反向注册测试：write-only Property Set Object/Variant 通过，Long 被拒绝；write-only Property Let Long 仍通过。
 - 实现提交：6ed7f41df1ab0311d889d6c7126caa0f502b6a56；测试提交：0f5ab2724ac19fcd777c51e2871f7b78ad963bff。
 - 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...。
+- CI：Run 47207127568（Go 1.23）重跑已触发；原 Job 144614286475 失败且 steps/logs_url 均为空，尚无有效 Runner 执行证据，不能归因为代码失败或宣称通过。
 - 下一步：继续审查 Property Get/Let/Set accessor visibility、参数契约与默认成员路径；所有兼容规则必须先用官方 VBA 行为或可复现测试确认，不臆测 scope 规则。
 
 ---
