@@ -1572,3 +1572,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] SetDefaultWithArguments 拒绝非 Object/Nothing 值，并验证失败不修改原条目。
 - [ ] Interpreter 级 Let/Set 语法执行与 VBA 行为差异测试（需确认 Collection.Item 的真实 Office 行为后验收）。
 - **测试提交：** 6db314bd；本轮未改变生产实现。
+
+### P6-COLLECTION-NIL-ASSIGNMENT — nil 接收者赋值安全（2026-12-03）
+- [x] LetMemberWithArguments 对 nil Collection 接收者返回 ErrCollectionIndex，不再 panic。
+- [x] SetDefaultWithArguments 经共享赋值路径验证 nil 接收者错误。
+- [ ] Go 1.23 CI 执行并通过 Runtime 与 Interpreter 全量测试。
+- **提交：** adae6336（生产修复）；1da6ebff（回归测试）。
