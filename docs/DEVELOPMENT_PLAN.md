@@ -1591,3 +1591,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 增加 nil receiver + 标量 Set 的错误优先级回归测试。
 - [ ] Go 1.23 Runner 实际执行 gofmt、go test ./...、go vet ./... 并通过。
 - **提交：** 00667957、c2de0e3b（实现）；7d87b42f、e482e5a2（测试）。
+
+### P6-DICTIONARY-DEFAULT-ASSIGNMENT-E2E — Dictionary 默认成员赋值端到端回归（2026-12-04）
+- [x] 通过真实 VBA 语句 `dict("answer") = 42` 验证默认 Item 的 Let 分派与缺失键创建。
+- [x] 通过 `Set dict("child") = child` 验证对象引用身份保持。
+- [x] 通过 `Set dict("nothing") = Nothing` 验证 Nothing 子类型保持。
+- [ ] Go 1.23 CI 实际执行 gofmt、go test ./...、go vet ./... 并通过。
+- **提交：** fb60213164b0813c977571b6a700a1dab9b0463f。
