@@ -3741,3 +3741,13 @@
 - 验收：本轮未实际执行 `gofmt`、`go test ./...`、`go vet ./...`；不可视为测试通过。
 
 - `Name` 规范补充：拒绝空路径和 `*` / `?` 通配符，按 VBA 52 分类；目标已存在与具体卷/路径规则由 Provider 执行。新增边界测试，提交 `fdd2867` / `f7bf1b4`。
+
+
+## 2026-12-03 — Name 语句的 Provider 路径身份
+
+- 新增可选 FileSystemPathIdentity 能力，由文件系统 Provider 定义 SameFilePath，避免解释器用字符串完全相等判断打开文件身份。
+- Name old As new 的打开文件保护现在优先调用 Provider 的路径身份策略；未实现该能力的 Provider 保持原有精确字符串比较，接口兼容。
+- 新增回归测试：Provider 将反斜杠/正斜杠和大小写映射为同一逻辑路径时，Name 必须识别该文件仍处于打开状态并拒绝重命名。
+- 提交：437d451（Provider capability）、41c6559（Interpreter 接入）、720cd82（回归测试）。
+- 验证边界：本轮尚未获得可确认的 Go 1.23 CI 成功结果；未声称 gofmt、go test ./... 或 go vet ./... 已通过。此项属于实现与测试已提交、待自动化验收。
+- 兼容边界：Provider 必须对自己的路径命名空间实现身份比较；解释器不自行调用宿主 filepath.Clean，避免破坏虚拟路径、UNC 或区分大小写文件系统语义。
