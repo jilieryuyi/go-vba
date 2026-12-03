@@ -1,4 +1,5 @@
 ## 2026-12-03 — Dictionary comparer 错误链与双工厂回归
+- Actions Run 47142580975（Test (Go 1.23)）状态 failure，但 Job steps=null、logs_url=null，未启动有效 Runner；测试结果未知，不得宣称通过或归因为代码失败。
 
 - Dictionary.key 为宿主 comparer 错误增加上下文包装（%w），使上层可以识别具体 provider 根因，同时明确标注错误发生在 Scripting.Dictionary 键比较阶段。
 - Runtime 新增失败路径矩阵：Add、Exists、Item、SetItem、SetKey、Remove；验证 errors.Is 可穿透包装，且失败不会创建/修改条目。
