@@ -1,4 +1,5 @@
 ## 2026-12-03 — Dictionary comparer 解释器接入与对象引用
+- 复核修正：最初只将 `Dictionary` 工厂切换到 `c.newDictionary()`，`Scripting.Dictionary` 工厂遗漏；已由提交 `2612c341` 修复。后续验证需同时覆盖两种激活名称。
 
 - `internal/interpreter/context.go` 新增 `EvaluationContext.SetDictionaryKeyComparer` 和 `newDictionary`；内置 `Dictionary`、`Scripting.Dictionary` 工厂创建实例时读取上下文 comparer 配置。应在创建 Dictionary 实例前配置；不追溯修改已创建对象。
 - 默认行为保持 portable Binary/Text comparer；host comparer 可接管 Option Compare、Access DatabaseCompare、LCID。接口回调运行在 Dictionary 锁内，禁止回调同一 Dictionary。
