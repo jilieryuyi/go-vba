@@ -4291,3 +4291,11 @@
 - 本轮额外修正事件分发注释缩进。
 - 提交：`15d7fb04`、`dd686a99`、`a81cf209`、`3f0bdf1d`。
 - 测试未获得有效 Go 1.23 Runner 结果，保持待验收。
+
+### 2026-12-03 — WithEvents 成功替换与类调用上下文恢复（待验收）
+
+- 扩展 `TestWithEventsFailedReplacementKeepsPreviousBinding`：先验证部分订阅失败时旧绑定保留，再执行成功替换；成功后旧源 Changed/Renamed 订阅清零，新源两项订阅建立，旧源事件不再改变 sink，新源事件正常更新 sink。
+- `classInstance.invokeBound` 现在通过 defer 恢复调用前的 Variables、procedures、Options、currentModule、currentObject，避免异常退出路径污染共享 EvaluationContext。
+- 新增 `TestClassInvocationRestoresCallerContextAfterProcedureError`，令类过程发生运行时错误，检查调用方变量环境、过程注册表、模块选项及当前对象恢复。
+- 提交：`2e9e9c31`、`f78f7958`、`e3034042`、`2e2c1ebc`；本轮文档随后提交。
+- Actions 仍未提供 Go 1.23 Runner steps/logs；不得宣称测试通过。
