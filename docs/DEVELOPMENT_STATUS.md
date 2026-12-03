@@ -50,6 +50,15 @@
 
 ## 3. 本轮交付
 
+### P3/P4 — ByVal Variant 数组嵌套 UDT 值隔离回归（2026-12-03，待验证）
+
+- 新增 `TestByValVariantArrayDeepCopiesNestedUDTValues`：将模块声明的 UDT 值放入 Variant 数组，按 ByVal 传给过程；被调过程修改数组元素中的 UDT 字段后，调用方原数组中的字段值必须不变。
+- 与已有基础 Variant 数组 ByVal 隔离测试形成互补：覆盖递归复合值复制，而不只验证标量数组元素隔离。
+- 本轮只增加行为回归，不修改生产代码；当前 `Variant.Clone` 已递归复制数组元素与 UDT 字段映射，测试用于锁定该契约。
+- 提交：`584f4d0d`、`3775f16c`。
+- 验证状态：尚未获得有效 Go Runner 执行结果；不得标记测试通过，也不增加 342/524 登记完成数。
+
+
 ### P6 — Str(Date) 区域设置与纯时间转换（2026-12-02）
 
 - 新增可选 `DateStringLocaleProvider`，在不改变既有 `FormatLocaleProvider` 必需方法的前提下，为宿主提供 Date 到 String 的格式化策略。
