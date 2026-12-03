@@ -4053,3 +4053,10 @@
 - 提交：`be0e4982`、`1768452c`、`75f6210d`。
 
 - 补充动态 UDT 数组 codec 测试：`TestDynamicVBAUDTArrayCodecPreservesMultidimensionalBoundsAndOrder` 覆盖二维负下界/非零下界、行优先元素顺序及 identity；`TestDecodeDynamicVBAUDTArrayRejectsTruncatedPayload` 覆盖截断数据拒绝。提交：`2aeecd16`。
+
+
+### 2026-12-03 — ByVal Variant 数组隔离
+
+- 新增 `TestByValVariantArrayIsolatedFromCaller`：将调用方数组传入 `ByVal items As Variant`，在过程内修改数组元素，验证调用方数组元素保持原值。
+- 该测试锁定当前设计边界：VBA 数组不能作为声明式 ByVal 数组参数；需要值隔离时可通过 Variant 参数传递，并验证参数绑定阶段的 Variant 值复制语义。
+- 本轮只增加回归测试，尚未取得 Go 测试实际执行结果。提交：`dbc8a491`。
