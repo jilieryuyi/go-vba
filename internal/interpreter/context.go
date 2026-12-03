@@ -1026,6 +1026,72 @@ func (c *EvaluationContext) matchesUDTValueIdentity(value runtime.Variant, typeN
 	return actualIdentity == expectedIdentity
 }
 
+func (c *EvaluationContext) lookupEnumType(name string) (*ast.EnumDeclaration, *moduleRuntime) {
+	if c == nil || strings.TrimSpace(name) == "" {
+		return nil, nil
+	}
+	key := normalizeIdentifier(name)
+	var found *ast.EnumDeclaration
+	var owner *moduleRuntime
+	for _, candidate := range c.modules {
+		if candidate == nil || candidate.module == nil {
+			continue
+		}
+		if candidate == c.currentModule {
+			// The active module can use its own Private Enum declarations.
+		} else {
+			visible := false
+			for _, item := range candidate.module.Declarations {
+				enum, ok := item.(*ast.EnumDeclaration)
+				if ok && enum != nil && normalizeIdentifier(enum.Name) == key {
+					access := semantic.EffectiveAccess(candidate.module.Kind, enum)
+					visible = access == ast.PublicAccess || access == ast.GlobalAccess
+					break
+				}
+			}
+			if !visible {
+				continue
+			}
+		}
+		for _, item := range candidate.module.Declarations {
+			enum, ok := item.(*ast.EnumDeclaration)
+			if !ok || enum == nil || normalizeIdentifier(enum.Name) != key {
+				continue
+			}
+			if found != nil && owner != candidate {
+				return nil, nil
+			}
+			found, owner = enum, candidate
+		}
+	}
+	// During module registration the declaration set is staged before it is
+	// published in c.modules; currentModule points at that staging module.
+	if c.currentModule != nil && c.currentModule.module != nil {
+		for _, item := range c.currentModule.module.Declarations {
+			enum, ok := item.(*ast.EnumDeclaration)
+			if ok && enum != nil && normalizeIdentifier(enum.Name) == key {
+				return enum, c.currentModule
+			}
+		}
+	}
+	return found, owner
+}
+
+func (c *EvaluationContext) declaredEnumType(reference *ast.TypeReference) (string, string) {
+	if c == nil || reference == nil || reference.IsVariant || reference.IsObject {
+		return "", ""
+	}
+	enum, owner := c.lookupEnumType(reference.Name)
+	if enum == nil || owner == nil || owner.module == nil {
+		return "", ""
+	}
+	identity := normalizeIdentifier(owner.module.Name) + "." + normalizeIdentifier(enum.Name)
+	if c.projectIdentity != "" {
+		identity = c.projectIdentity + "." + identity
+	}
+	return enum.Name, identity
+}
+
 func (c *EvaluationContext) declaredUDTType(reference *ast.TypeReference) string {
 	if c == nil || reference == nil || reference.IsVariant || reference.IsObject {
 		return ""
@@ -1125,6 +1191,9 @@ func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference,
 	initial, kind, typed, err := variableDefault(reference)
 	if err == nil || reference == nil {
 		return initial, kind, typed, err
+	}
+	if enum, _ := c.lookupEnumType(reference.Name); enum != nil {
+		return runtime.Long(0), runtime.LongKind, true, nil
 	}
 	key := normalizeIdentifier(reference.Name)
 	if _, exists := c.classes[key]; exists {
