@@ -100,47 +100,23 @@ func TestClassInitializeFailureDoesNotReturnInstance(t *testing.T) {
 	}
 }
 
-func TestClassTerminateInvalidSignatureStillDisposesInstance(t *testing.T) {
+func TestClassTerminateInvalidSignatureRejectedAtRegistration(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	classModule := &ast.Module{
 		Name: "InvalidTerminator",
 		Kind: ast.ClassModule,
-		Declarations: []ast.Declaration{
-			&ast.ProcedureDeclaration{
+		Declarations: []*ast.ProcedureDeclaration{
+			{
 				Kind:       ast.SubProcedure,
 				Name:       "Class_Terminate",
 				Parameters: []*ast.Parameter{{Name: "unexpected", Passing: ast.ByVal}},
 			},
-			&ast.ProcedureDeclaration{
-				Kind:       ast.PropertyGetProcedure,
-				Name:       "Value",
-				ReturnType: &ast.TypeReference{Name: "Long"},
-				Body:       parseStatementsForContext("Value = 1"),
-			},
 		},
 	}
-	if err := ctx.RegisterClassModule(classModule); err != nil {
-		t.Fatal(err)
+	if err := ctx.RegisterClassModule(classModule); err == nil {
+		t.Fatal("RegisterClassModule accepted a parameterized Class_Terminate")
 	}
-	value, err := ctx.Evaluate(parseExpressionForContext("New InvalidTerminator"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := ctx.ReleaseObject(value); !errors.Is(err, ErrUnsupportedArgument) {
-		t.Fatalf("first release error = %v, want ErrUnsupportedArgument", err)
-	}
-	if err := ctx.ReleaseObject(value); err != nil {
-		t.Fatalf("second release should be idempotent after cleanup: %v", err)
-	}
-	object, err := value.Object()
-	if err != nil {
-		t.Fatal(err)
-	}
-	instance := object.(*classInstance)
-	if !instance.disposed {
-		t.Fatal("instance must be marked disposed even when terminator signature is invalid")
-	}
-	if _, err := instance.ReadMember("Value"); !errors.Is(err, ErrObjectDisposed) {
-		t.Fatalf("member access after failed release = %v, want ErrObjectDisposed", err)
+	if _, exists := ctx.classes["invalidterminator"]; exists {
+		t.Fatal("invalid lifecycle declaration mutated the class registry")
 	}
 }
