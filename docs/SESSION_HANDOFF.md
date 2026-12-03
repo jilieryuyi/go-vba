@@ -2984,3 +2984,11 @@
 - 提交：`2e9e9c31`、`f78f7958`、`e3034042`、`2e2c1ebc`。
 - 测试仍待有效 Go 1.23 Runner。
 - 下一步：继续检查嵌套事件回调的执行帧隔离、回调错误传播和 As New 初始化失败重试。
+
+## 2026-12-03 — 事件回调错误传播与 As New 构造重试
+
+- 新增事件 handler 错误传播测试：RaiseEvent 包装返回错误但保留 errors.Is 链；错误 handler 使当前分发短路；取消故障订阅后下一轮分发可恢复。
+- 新增 As New 类字段构造失败重试测试：子类字段数组边界首次依赖缺失导致失败，补齐依赖后再次读取成功并缓存同一实例。当前实现的 stored 赋值在 newClassInstance 成功之后，因此无需增加重复的状态变量。
+- 提交：`56ea5734`、`9ec39b22`。
+- 测试仍待真实 Go 1.23 Runner 验收；最近 Actions Job 仍可能在 Runner 启动前以无 steps/logs 失败。
+- 下一步：补充 WithEvents handler 嵌套触发另一个对象事件的上下文隔离测试；验证回调错误返回后 currentObject/currentModule/Variables 恢复，再检查错误处理语句 On Error Resume Next 与事件回调边界。
