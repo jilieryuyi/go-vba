@@ -1,3 +1,10 @@
+### P6 — 索引属性 Let / Set 双向分派隔离（2026-12-04，待有效 CI 验收）
+- 新增 `TestIndexedPropertyLetDoesNotFallBackToSet`：仅实现 Property Get / Property Set 的索引属性执行普通值赋值，断言返回 VBA 451，且 Property Set 调用计数保持为 0。
+- 与既有 `TestIndexedPropertySetDoesNotFallBackToLet` 构成双向分派矩阵，避免 Set 误调 Let、普通 Let 误调 Set。
+- 本轮仅增加解释器端到端测试，不改变生产代码。
+- 提交：`9a47d2fe167d5b21e4afb9b382554edee4522a08`。
+- CI：此前 Run 47147868914 的 Job `runner_id=0`、`steps=null`、`logs_url=null`，没有实际 Go 测试执行证据；本项待验收，不得标记通过。
+
 ### P6 — 索引属性错误分派回归（2026-12-04，待有效 CI 验收）
 - 新增 `TestIndexedPropertySetDoesNotFallBackToLet`，覆盖仅声明 Property Get / Property Let 的类模块执行 `Set item.Item(1) = Nothing`。
 - 断言错误映射为 VBA 451，并通过 setter 调用计数确认 Set 不会误调用 Property Let。
