@@ -940,3 +940,22 @@ func TestNameStatementRejectsOpenSourceAndExistingDestination(t *testing.T) {
 		t.Fatal("renaming over an existing destination should fail")
 	}
 }
+
+
+func TestNameStatementRejectsWildcardPathnamesAsBadFileName(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.SetFileSystem(&testFileSystem{entries: map[string]VBAFileInfo{
+		"old.txt": {Size: 1},
+	}})
+	for _, source := range []string{
+		`Name "*.txt" As "new.txt"`,
+		`Name "old.txt" As "new?.txt"`,
+		`Name "" As "new.txt"`,
+	} {
+		if err := executeFilesystemStatementForTest(t, ctx, source); !errors.Is(err, ErrBadFileNumber) {
+			t.Errorf("%s error = %v, want ErrBadFileNumber", source, err)
+		} else if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 52 {
+			t.Errorf("%s mapped error = %#v, want VBA 52", source, mapped)
+		}
+	}
+}
