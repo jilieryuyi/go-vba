@@ -541,3 +541,45 @@ func TestCloseAllFilesAttemptsEveryHandleInNumericOrderAndRetainsFailures(t *tes
 		t.Fatal("successfully closed handle must be removed")
 	}
 }
+
+
+var errInjectedSeekFailure = errors.New("injected seek failure")
+
+type failingRewindStream struct {
+	VBAFileStream
+	currentSeeks int
+}
+
+func (s *failingRewindStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekCurrent {
+		s.currentSeeks++
+	}
+	if whence == io.SeekStart && s.currentSeeks > 0 {
+		return 0, errInjectedSeekFailure
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+type failingRewindFileSystem struct {
+	*memoryIOFileSystem
+}
+
+func (fs *failingRewindFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
+	stream, err := fs.memoryIOFileSystem.OpenFile(path, mode, access)
+	if err != nil {
+		return nil, err
+	}
+	return &failingRewindStream{VBAFileStream: stream}, nil
+}
+
+func TestLineInputPropagatesCarriageReturnLookaheadRewindFailure(t *testing.T) {
+	ctx, base := newFileIOContext()
+	base.files["cr.txt"] = &memoryVBAStream{data: []byte("first\rsecond\n")}
+	ctx.SetFileSystem(&failingRewindFileSystem{memoryIOFileSystem: base})
+	if err := ctx.OpenFileNumber(30, "cr.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.ReadLineFileNumber(30); !errors.Is(err, errInjectedSeekFailure) {
+		t.Fatalf("ReadLineFileNumber error = %v, want injected rewind failure", err)
+	}
+}
