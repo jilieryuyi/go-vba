@@ -927,8 +927,8 @@ func TestNameStatementRejectsOpenSourceAndExistingDestination(t *testing.T) {
 		"target.txt": {Size: 2},
 	}}
 	ctx.SetFileSystem(provider)
-	if err := ctx.OpenFileNumber(1, "open.txt", VBAFileInput, VBAFileRead); err != nil {
-		t.Fatal(err)
+	ctx.openFiles = map[int]*vbaOpenFile{
+		1: {path: "open.txt", mode: VBAFileInput, access: VBAFileRead, stream: &memoryVBAStream{}},
 	}
 	if err := executeFilesystemStatementForTest(t, ctx, `Name "open.txt" As "renamed.txt"`); !errors.Is(err, ErrFileAlreadyOpen) {
 		t.Fatalf("renaming an open file error = %v, want ErrFileAlreadyOpen", err)
