@@ -310,9 +310,12 @@ func (d *Dictionary) Keys() Variant {
 	return Array(values)
 }
 
-func (d *Dictionary) Items() Variant {
+// ItemsChecked returns the ordered item snapshot and propagates host
+// comparer failures. VBA member invocation must use this method so a failed
+// key normalization can never silently shorten the returned Items array.
+func (d *Dictionary) ItemsChecked() (Variant, error) {
 	if d == nil {
-		return Array(nil)
+		return Array(nil), nil
 	}
 	d.mu.RLock()
 	defer d.mu.RUnlock()
@@ -320,11 +323,25 @@ func (d *Dictionary) Items() Variant {
 	for _, key := range d.keys {
 		normalized, err := d.key(key)
 		if err != nil {
-			continue
+			return Variant{}, fmt.Errorf("Scripting.Dictionary Items: %w", err)
 		}
-		values = append(values, d.values[normalized].Clone())
+		value, exists := d.values[normalized]
+		if !exists {
+			return Variant{}, fmt.Errorf("Scripting.Dictionary Items: ordered key has no value")
+		}
+		values = append(values, value.Clone())
 	}
-	return Array(values)
+	return Array(values), nil
+}
+
+// Items is the compatibility convenience API. New runtime integrations should
+// use ItemsChecked to preserve host comparer errors.
+func (d *Dictionary) Items() Variant {
+	items, err := d.ItemsChecked()
+	if err != nil {
+		return Array(nil)
+	}
+	return items
 }
 
 func (d *Dictionary) CompareMode() int32 {
@@ -428,7 +445,7 @@ func (d *Dictionary) InvokeMember(name string, args []Variant) (Variant, error) 
 		if len(args) != 0 {
 			return Variant{}, fmt.Errorf("Dictionary.Items expects no arguments")
 		}
-		return d.Items(), nil
+		return d.ItemsChecked()
 	default:
 		return Variant{}, fmt.Errorf("unsupported Dictionary member: %s", name)
 	}
