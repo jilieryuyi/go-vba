@@ -1981,3 +1981,16 @@
 - 实现提交：`55fb52c53156e90ef08793d74b283f53889b9ef7`；测试提交：`35cffc1df80cba282da2e25ae576e35361c17fa7`。
 - 尚未获得有效 GitHub Actions Runner 执行步骤，未确认 gofmt / `go test ./...` / `go vet ./...`；本项待验收。
 - 下一步：复核 SetAttr 的 Office VBA 属性边界；继续推进文件系统标准函数，并保持所有宿主文件访问都通过注入式 Provider。
+
+
+## 2026-12-03 — P6：Dir 文件属性筛选兼容修正
+
+- 对照 Microsoft Learn VBA Dir 官方文档，修正只读、隐藏、系统、目录属性筛选。
+- 默认不返回带 ReadOnly / Hidden / System / Directory 属性的条目；对应属性标志用于在普通文件基础上扩展匹配。
+- vbVolume 为独占筛选：只请求 vbVolume 时只返回卷标；与其他属性组合时忽略 vbVolume。
+- vbArchive 不属于 VBA Dir 的属性参数集合；普通归档文件仍按普通文件匹配，Dir 显式传入 32 会报错。
+- 新增只读/隐藏/卷标组合回归测试，并更新原先错误期待只读文件默认返回的测试。
+- 提交：实现 `b12c9cc`、`6594235`；测试 `4cd963e`、`cab901a`、`d9f9848`。
+- 尚无有效 Actions Runner 日志；未确认 gofmt、`go test ./...`、`go vet ./...`。本项待验收。
+- 规范来源：Microsoft Learn Dir function、Dir/GetAttr/SetAttr constants。
+- 下一步：继续核对 Dir 的排序、路径匹配、重入限制及跨平台行为；再补齐 VBA 文件操作错误编号。
