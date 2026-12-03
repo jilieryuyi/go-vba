@@ -1,3 +1,12 @@
+### P6 — Dictionary 宿主键比较器注入（2026-12-03，待 CI 验收）
+
+- 新增公开接口 `DictionaryKeyComparer.NormalizeKey(value, compareMode)`，让 Host Adapter 可注入 Windows LCID、Option Compare 或 Access 数据库排序规则实现。
+- 新增 `NewDictionaryWithKeyComparer` 构造函数及 `SetKeyComparer`。比较器只能在字典为空时替换，避免现存 map key 与新比较规则不一致。
+- 默认 `NewDictionary()` 仍使用 portable comparer，仅支持 Binary（0）和 Unicode simple-fold Text（1）；默认实现对 -1、2、LCID 明确返回 unsupported。注入宿主比较器后允许这些合法宿主模式进入 comparer，由宿主负责其实际语义。
+- 比较器契约要求规范化稳定、确定，且不得回调正在操作的 Dictionary（调用发生在字典锁内）。
+- 新增测试：宿主比较器支持 LCID 1033 模式的键插入/查找；非空字典拒绝替换 comparer；默认 comparer 仍拒绝宿主相关模式。
+- 提交：生产实现 `e3ca5f07`；测试 `7ae475e2`。尚未取得有效 Runner 执行结果。
+
 ### P6 — Dictionary.TextCompare Unicode simple folding（2026-12-03，待 CI 验收）
 
 - 修复 `internal/runtime/dictionary.go`：TextCompare 不再使用 `strings.ToLower`，改为遍历每个 Unicode rune，并用 `unicode.SimpleFold` 循环找到该折叠等价类中的规范 rune，形成稳定 map key。
