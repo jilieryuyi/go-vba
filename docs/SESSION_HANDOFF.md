@@ -2960,3 +2960,10 @@
 - 新增 `events_dispatch_test.go` 验证取消后续 handler 与新增 handler 的批次边界。
 - 提交：`22f6e7b9`、`80fac5b8`、`f7f325ae`。
 - 测试仍待 Go 1.23 实际 Runner 验收。下一步补充 handler 中重入释放 source 的测试，审查 WithEvents 绑定替换时旧订阅与新订阅的原子性。
+
+## 2026-12-03 — Event Handler 重入释放事件源
+
+- `executeRaiseEvent` 在每次调用快照 handler 前检查 `instance.disposed`；handler 重入调用 `ReleaseObject(source)` 后，立即终止本轮剩余回调。
+- 新增 `TestRaiseEventStopsDispatchWhenHandlerReleasesSource`，验证首个 handler 可重入释放 source，后续 handler 不执行。
+- 提交：`fcfa894a`、`bfa61833`。尚待 Go 1.23 Runner 验收。
+- 下一步：检查 WithEvents 绑定替换失败时的旧订阅保留语义，并验证回调重入执行时 EvaluationContext 的 currentObject/currentProcedure 状态恢复。
