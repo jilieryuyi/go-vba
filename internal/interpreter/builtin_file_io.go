@@ -234,11 +234,18 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 				return string(line), nil
 			case '\r':
 				position, seekErr := file.stream.Seek(0, io.SeekCurrent)
-				if seekErr == nil {
-					var next [1]byte
-					if read, _ := file.stream.Read(next[:]); read == 1 && next[0] != '\n' {
-						_, _ = file.stream.Seek(position, io.SeekStart)
+				if seekErr != nil {
+					return "", fmt.Errorf("Line Input %d: locate after carriage return: %w", number, seekErr)
+				}
+				var next [1]byte
+				read, readErr := file.stream.Read(next[:])
+				if read == 1 && next[0] != '\n' {
+					if _, rewindErr := file.stream.Seek(position, io.SeekStart); rewindErr != nil {
+						return "", fmt.Errorf("Line Input %d: restore position after carriage return: %w", number, rewindErr)
 					}
+				}
+				if readErr != nil && !errors.Is(readErr, io.EOF) {
+					return "", fmt.Errorf("Line Input %d: inspect line terminator: %w", number, readErr)
 				}
 				return string(line), nil
 			default:
@@ -265,11 +272,11 @@ func (c *EvaluationContext) EOF(number int) (bool, error) {
 	}
 	position, err := file.stream.Seek(0, io.SeekCurrent)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("EOF %d: get position: %w", number, err)
 	}
 	size, err := file.stream.Size()
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("EOF %d: get size: %w", number, err)
 	}
 	return position >= size, nil
 }
@@ -282,7 +289,7 @@ func (c *EvaluationContext) LOF(number int) (int32, error) {
 	}
 	size, err := file.stream.Size()
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("LOF %d: get size: %w", number, err)
 	}
 	if size < 0 || size > math.MaxInt32 {
 		return 0, fmt.Errorf("LOF: file length exceeds VBA Long range")
@@ -300,7 +307,7 @@ func (c *EvaluationContext) Loc(number int) (int64, error) {
 	}
 	position, err := file.stream.Seek(0, io.SeekCurrent)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("Loc %d: get position: %w", number, err)
 	}
 	if file.mode == VBAFileRandom {
 		if file.recordLen < 1 {
@@ -328,7 +335,7 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 		}
 		current, err := file.stream.Seek(0, io.SeekCurrent)
 		if err != nil {
-			return 0, err
+			return 0, fmt.Errorf("Seek %d: get position: %w", number, err)
 		}
 		return current/file.recordLen + 1, nil
 	}
@@ -337,12 +344,12 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 			return 0, fmt.Errorf("Seek: position must be greater than zero")
 		}
 		if _, err := file.stream.Seek(*position-1, io.SeekStart); err != nil {
-			return 0, err
+			return 0, fmt.Errorf("Seek %d: set position: %w", number, err)
 		}
 	}
 	current, err := file.stream.Seek(0, io.SeekCurrent)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("Seek %d: get position: %w", number, err)
 	}
 	return current + 1, nil
 }
