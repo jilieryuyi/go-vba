@@ -511,14 +511,42 @@ func TestReadOnlyIndexedObjectPropertyRejectsLetAndSet(t *testing.T) {
 func TestWriteOnlyPropertySetStillValidatesReferenceValueType(t *testing.T) {
 	tests := []struct {
 		name      string
-		kind      ast.ProcedureKind
-		valueType *ast.TypeReference
+		procedure *ast.ProcedureDeclaration
 		wantError bool
 	}{
-		{name: "write-only Property Set Object", kind: ast.PropertySetProcedure, valueType: &ast.TypeReference{Name: "Object"}, wantError: false},
-		{name: "write-only Property Set Variant", kind: ast.PropertySetProcedure, valueType: &ast.TypeReference{Name: "Variant", IsVariant: true}, wantError: false},
-		{name: "write-only Property Set scalar", kind: ast.PropertySetProcedure, valueType: &ast.TypeReference{Name: "Long"}, wantError: true},
-		{name: "write-only Property Let scalar", kind: ast.PropertyLetProcedure, valueType: &ast.TypeReference{Name: "Long"}, wantError: false},
+		{
+			name: "write-only Property Set Object",
+			procedure: &ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Sink",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Object"}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext(""),
+			},
+		},
+		{
+			name: "write-only Property Set Variant",
+			procedure: &ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Sink",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext(""),
+			},
+		},
+		{
+			name: "write-only Property Set scalar",
+			procedure: &ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Sink",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext(""),
+			},
+			wantError: true,
+		},
+		{
+			name: "write-only Property Let scalar",
+			procedure: &ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Sink",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext(""),
+			},
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -526,14 +554,7 @@ func TestWriteOnlyPropertySetStillValidatesReferenceValueType(t *testing.T) {
 			classModule := &ast.Module{
 				Name: "WriteOnlyPropertySetValidation",
 				Kind: ast.ClassModule,
-				Declarations: []ast.Declaration{
-					&ast.ProcedureDeclaration{
-						Kind: test.kind,
-						Name: "Sink",
-						Parameters: []*ast.Parameter{{Name: "value", Type: test.valueType, Passing: ast.ByVal}},
-						Body: parseStatementsForContext(""),
-					},
-				},
+				Declarations: []ast.Declaration{test.procedure},
 			}
 			err := ctx.RegisterClassModule(classModule)
 			if test.wantError && err == nil {
