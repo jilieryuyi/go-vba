@@ -140,9 +140,11 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 		}
 		definition.implements = append(definition.implements, contract.module.Name)
 	}
-	if definition.defaultMember, err = resolveClassDefaultMember(module.Name, module.Attributes, definition.procedures); err != nil {
+	defaultMember, err := resolveClassDefaultMember(module.Name, module.Attributes, definition.procedures)
+	if err != nil {
 		return err
 	}
+	definition.defaultMember = defaultMember
 	c.classes[key] = definition
 	return nil
 }
