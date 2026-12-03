@@ -1994,3 +1994,14 @@
 - 尚无有效 Actions Runner 日志；未确认 gofmt、`go test ./...`、`go vet ./...`。本项待验收。
 - 规范来源：Microsoft Learn Dir function、Dir/GetAttr/SetAttr constants。
 - 下一步：继续核对 Dir 的排序、路径匹配、重入限制及跨平台行为；再补齐 VBA 文件操作错误编号。
+
+
+## 2026-12-03 — P7：文件系统 Provider 错误映射
+
+- `MapExecutionError` 新增 io/fs sentinel 映射：`fs.ErrNotExist` → VBA 53、`fs.ErrExist` → VBA 58、`fs.ErrPermission` → VBA 70。
+- 在 runtime 错误目录加入规范错误描述。
+- 宿主显式 HostError.Number 仍具有最高优先级；Number=0 时可按 cause 分类，同时保留宿主 Description、Source、HelpFile、HelpContext。
+- FileSystem Provider 文档要求包装 io/fs sentinel，或通过 `runtime.NewHostError` 提供明确的宿主错误编号及元数据。
+- 实现提交：`163a8ef`、`504e11e`、`6c5a6a8`；测试提交：`9c04321`、`148109a`。
+- 尚未获得有效 Runner steps/logs；未确认 gofmt、`go test ./...`、`go vet ./...`。
+- 下一步：将错误映射扩展到文件句柄操作，并以真实执行脚本验证 `On Error Resume Next` 下的 `Err.Number`、`Err.Description` 和 HostError 元数据。
