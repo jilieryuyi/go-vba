@@ -636,3 +636,100 @@ func TestRegisterClassRejectsDuplicateEnumMembers(t *testing.T) {
 		t.Fatal("class with duplicate enum members was registered")
 	}
 }
+
+
+func TestResolveClassDefaultMemberValidatesUserMemIDMetadata(t *testing.T) {
+	publicGetter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertyGetProcedure, Access: ast.PublicAccess,
+	}
+	privateGetter := &ast.ProcedureDeclaration{
+		Name: "Hidden", Kind: ast.PropertyGetProcedure, Access: ast.PrivateAccess,
+	}
+	attribute := func(name, value string) *ast.Attribute {
+		return &ast.Attribute{Name: name, Value: parseExpressionForContext(value)}
+	}
+	cases := []struct {
+		name          string
+		attributes    []*ast.Attribute
+		procedures    map[string][]*ast.ProcedureDeclaration
+		wantMember    string
+		wantErrorText string
+	}{
+		{
+			name:       "public member resolves case insensitively",
+			attributes: []*ast.Attribute{attribute("item.VB_UserMemId", "0")},
+			procedures: map[string][]*ast.ProcedureDeclaration{"item": {publicGetter}},
+			wantMember: "item",
+		},
+		{
+			name:          "unknown member is rejected",
+			attributes:    []*ast.Attribute{attribute("Missing.VB_UserMemId", "0")},
+			procedures:    map[string][]*ast.ProcedureDeclaration{},
+			wantErrorText: "is not declared",
+		},
+		{
+			name:          "private member is rejected",
+			attributes:    []*ast.Attribute{attribute("Hidden.VB_UserMemId", "0")},
+			procedures:    map[string][]*ast.ProcedureDeclaration{"hidden": {privateGetter}},
+			wantErrorText: "not publicly accessible",
+		},
+		{
+			name:          "non numeric member id is rejected",
+			attributes:    []*ast.Attribute{attribute("Item.VB_UserMemId", "\"zero\"")},
+			procedures:    map[string][]*ast.ProcedureDeclaration{"item": {publicGetter}},
+			wantErrorText: "numeric literal",
+		},
+		{
+			name: "multiple default attributes are rejected",
+			attributes: []*ast.Attribute{
+				attribute("Item.VB_UserMemId", "0"),
+				attribute("Other.VB_UserMemId", "0"),
+			},
+			procedures: map[string][]*ast.ProcedureDeclaration{
+				"item":  {publicGetter},
+				"other": {{Name: "Other", Kind: ast.FunctionProcedure, Access: ast.PublicAccess}},
+			},
+			wantErrorText: "duplicate or multiple default",
+		},
+		{
+			name:       "nonzero dispatch id is not a default member",
+			attributes: []*ast.Attribute{attribute("Item.VB_UserMemId", "42")},
+			procedures: map[string][]*ast.ProcedureDeclaration{"item": {publicGetter}},
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := resolveClassDefaultMember("DefaultMemberFixture", test.attributes, test.procedures)
+			if test.wantErrorText != "" {
+				if err == nil || !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(test.wantErrorText)) {
+					t.Fatalf("resolveClassDefaultMember() error = %v, want substring %q", err, test.wantErrorText)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("resolveClassDefaultMember() error = %v", err)
+			}
+			if got != test.wantMember {
+				t.Fatalf("resolveClassDefaultMember() = %q, want %q", got, test.wantMember)
+			}
+		})
+	}
+}
+
+func TestRegisterClassRejectsInvalidDefaultMemberMetadata(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "InvalidDefaultMember",
+		Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{
+			Name: "Missing.VB_UserMemId",
+			Value: parseExpressionForContext("0"),
+		}},
+	}
+	if err := ctx.RegisterClassModule(module); err == nil || !strings.Contains(strings.ToLower(err.Error()), "not declared") {
+		t.Fatalf("RegisterClassModule() error = %v, want missing default member error", err)
+	}
+	if _, exists := ctx.classes["invaliddefaultmember"]; exists {
+		t.Fatal("class with invalid default member metadata was registered")
+	}
+}
