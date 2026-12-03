@@ -149,21 +149,17 @@ func TestRandomRecordOffsetRejectsOverflow(t *testing.T) {
 	if _, err := randomRecordOffset(1<<62, 4); err == nil {
 		t.Fatal("expected int64 offset overflow to be rejected")
 	}
+	if _, err := randomRecordOffset(math.MaxInt64, 2); err == nil {
+		t.Fatal("expected maximum record number to reject offset overflow")
+	}
+	if got, err := randomRecordOffset(2, 4); err != nil || got != 4 {
+		t.Fatalf("randomRecordOffset(2, 4) = %d, %v; want 4, nil", got, err)
+	}
 	if _, err := randomRecordOffset(0, 4); err == nil {
 		t.Fatal("expected zero record number to be rejected")
 	}
 }
 
-
-func TestRandomRecordOffsetRejectsOverflow(t *testing.T) {
-	if _, err := randomRecordOffset(math.MaxInt64, 2); err == nil {
-		t.Fatal("expected record offset overflow")
-	}
-	got, err := randomRecordOffset(2, 4)
-	if err != nil || got != 4 {
-		t.Fatalf("randomRecordOffset(2, 4) = %d, %v; want 4, nil", got, err)
-	}
-}
 
 func TestRandomGetShortRecordMapsToInputPastEnd(t *testing.T) {
 	ctx, fs := newFileIOContext()
