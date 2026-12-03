@@ -38,6 +38,7 @@ type variable struct {
 	arrayFixed           bool
 	arrayDeclared        bool
 	arrayElementDefault  runtime.Variant
+	arrayElementFixedStringLength int
 	fixedStringLength    int
 	readValue            func() (runtime.Variant, error)
 	writeValue           func(runtime.Variant, ast.AssignmentKind) error
