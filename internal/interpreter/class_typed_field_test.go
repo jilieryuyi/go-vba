@@ -177,8 +177,10 @@ func TestAsNewVariableRejectsLetAssignment(t *testing.T) {
 
 func TestAsNewClassFieldLazilyCreatesInstance(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.RegisterClassModule(&ast.Module{Name: "AutoChild", Kind: ast.ClassModule}); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"AutoChild", "OtherAutoChild"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	holder := &ast.Module{
 		Name: "AutoHolder",
@@ -192,6 +194,11 @@ func TestAsNewClassFieldLazilyCreatesInstance(t *testing.T) {
 				Name:       "Child",
 				ReturnType: &ast.TypeReference{Name: "AutoChild"},
 				Body:       parseStatementsForContext("Set Child = mChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ResetChild",
+				Body: parseStatementsForContext("Set mChild = Nothing"),
 			},
 		},
 	}
@@ -213,13 +220,60 @@ func TestAsNewClassFieldLazilyCreatesInstance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second property read: %v", err)
 	}
-	sameValue, err := runtime.ObjectIs(first, second)
+	assertSameObject := func(left, right runtime.Variant, want bool, label string) {
+		t.Helper()
+		sameValue, compareErr := runtime.ObjectIs(left, right)
+		if compareErr != nil {
+			t.Fatal(compareErr)
+		}
+		same, boolErr := sameValue.Bool()
+		if boolErr != nil || same != want {
+			t.Fatalf("%s: same=%v err=%v want %v", label, same, boolErr, want)
+		}
+	}
+	assertSameObject(first, second, true, "repeated reads must retain one child instance")
+	if err := ctx.DeclareVariable("childAlias", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Child = New OtherAutoChild")); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("incompatible child assignment = %v, want ErrObjectTypeMismatch", err)
+	}
+	afterRejectedAssignment, err := ctx.Evaluate(parseExpressionForContext("holder.Child"))
+	if err != nil {
+		t.Fatalf("read after rejected assignment: %v", err)
+	}
+	assertSameObject(first, afterRejectedAssignment, true, "rejected assignment must preserve lazy field value")
+
+	if err := ctx.Execute(parseStatementsForContext("holder.ResetChild")); err != nil {
+		t.Fatalf("reset lazy child field: %v", err)
+	}
+	recreated, err := ctx.Evaluate(parseExpressionForContext("holder.Child"))
+	if err != nil {
+		t.Fatalf("read after setting child field to Nothing: %v", err)
+	}
+	assertSameObject(first, recreated, false, "reading after Nothing must create a fresh child")
+	alias, err := ctx.Evaluate(parseExpressionForContext("childAlias"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	same, err := sameValue.Bool()
-	if err != nil || !same {
-		t.Fatalf("class As New field should retain its instance: same=%v err=%v", same, err)
+	assertSameObject(first, alias, true, "external alias must retain the original child")
+	oldObject, err := first.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldInstance, ok := oldObject.(*classInstance)
+	if !ok || oldInstance.disposed {
+		t.Fatalf("old child instance should remain alive while an alias exists: type=%T disposed=%v", oldObject, ok && oldInstance.disposed)
+	}
+
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("release parent holder: %v", err)
+	}
+	if oldInstance.disposed {
+		t.Fatal("releasing parent must not dispose a child still referenced by an external alias")
+	}
+	if _, err := alias.Object(); err != nil {
+		t.Fatalf("external child alias should remain usable after parent release: %v", err)
 	}
 }
 
