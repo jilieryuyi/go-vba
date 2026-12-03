@@ -2087,6 +2087,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		if err != nil {
 			return runtime.Variant{}, err
 		}
+		if length, fixed, lengthErr := fixedStringLength(procedure.ReturnType); lengthErr != nil {
+			return runtime.Variant{}, lengthErr
+		} else if fixed {
+			if err := frame.DeclareFixedLengthString(procedure.Name, length); err != nil {
+				return runtime.Variant{}, err
+			}
+		}
 		if udtType := c.declaredUDTType(procedure.ReturnType); udtType != "" {
 			cell, cellErr := frame.findVariable(procedure.Name)
 			if cellErr != nil {
