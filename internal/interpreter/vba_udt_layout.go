@@ -17,6 +17,7 @@ type VBAUDTFieldLayout struct {
 	Size        int
 	Encoding    string // currently "ASCII" for fixed-width String fields
 	Nested      *VBAUDTLayout
+	ArrayElementNested *VBAUDTLayout
 	ArrayBounds []runtime.ArrayBound
 	ElementKind runtime.Kind
 }
@@ -72,21 +73,38 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			if field.Size != 0 && field.Size != field.Nested.Size {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: nested layout size %d does not match declared size %d", name, field.Name, field.Nested.Size, field.Size)
 			}
-			if field.Encoding != "" || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind {
+			if field.Encoding != "" || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ArrayElementNested != nil {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: nested field has incompatible metadata", name, field.Name)
 			}
 			width = field.Nested.Size
 			field.Size = width
 		} else if field.Kind == runtime.ArrayKind {
-			if len(field.ArrayBounds) == 0 || field.ElementKind == runtime.EmptyKind || field.ElementKind == runtime.StringKind || field.ElementKind == runtime.ArrayKind || field.ElementKind == runtime.UserDefinedKind {
-				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed array requires bounds and a supported scalar ElementKind", name, field.Name)
+			if len(field.ArrayBounds) == 0 || field.ElementKind == runtime.EmptyKind || field.ElementKind == runtime.StringKind || field.ElementKind == runtime.ArrayKind {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed array requires bounds and a supported scalar or nested UDT ElementKind", name, field.Name)
 			}
 			if field.Encoding != "" {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: array cannot specify Encoding", name, field.Name)
 			}
-			elementWidth, err := vbaFileValueSize(field.ElementKind)
-			if err != nil {
-				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: unsupported array element kind: %w", name, field.Name, err)
+			elementWidth := 0
+			if field.ElementKind == runtime.UserDefinedKind {
+				if field.ArrayElementNested == nil || field.ArrayElementNested.Size < 1 || field.ArrayElementNested.Name == "" {
+					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: nested UDT array requires a valid element layout", name, field.Name)
+				}
+				nested, cloneErr := cloneVBAUDTLayout(field.ArrayElementNested, make(map[*VBAUDTLayout]bool))
+				if cloneErr != nil {
+					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: %w", name, field.Name, cloneErr)
+				}
+				field.ArrayElementNested = &nested
+				elementWidth = nested.Size
+			} else {
+				if field.ArrayElementNested != nil {
+					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: scalar array cannot specify nested element layout", name, field.Name)
+				}
+				var err error
+				elementWidth, err = vbaFileValueSize(field.ElementKind)
+				if err != nil {
+					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: unsupported array element kind: %w", name, field.Name, err)
+				}
 			}
 			count := 1
 			for _, bound := range field.ArrayBounds {
@@ -180,6 +198,13 @@ func cloneVBAUDTLayout(layout *VBAUDTLayout, active map[*VBAUDTLayout]bool) (VBA
 				return VBAUDTLayout{}, err
 			}
 			field.Nested = &nested
+		}
+		if field.ArrayElementNested != nil {
+			nested, err := cloneVBAUDTLayout(field.ArrayElementNested, active)
+			if err != nil {
+				return VBAUDTLayout{}, err
+			}
+			field.ArrayElementNested = &nested
 		}
 		cloned.Fields[i] = field
 	}
@@ -360,9 +385,26 @@ func encodeVBAUDTFixedArray(value runtime.Variant, field VBAUDTFieldLayout) ([]b
 		if element.Kind() != field.ElementKind {
 			return nil, fmt.Errorf("array element %d has kind %s, want %s", flat, element.Kind(), field.ElementKind)
 		}
-		part, encodeErr := encodeVBAFileValue(element)
-		if encodeErr != nil {
-			return nil, encodeErr
+		var part []byte
+		if field.ArrayElementNested != nil {
+			typeName, typeErr := element.UserDefinedTypeName()
+			if typeErr != nil || !strings.EqualFold(typeName, field.ArrayElementNested.Name) {
+				return nil, fmt.Errorf("array element %d has UDT type %q, want %q", flat, typeName, field.ArrayElementNested.Name)
+			}
+			childValues := make(map[string]runtime.Variant, len(field.ArrayElementNested.Fields))
+			for _, childField := range field.ArrayElementNested.Fields {
+				childValue, fieldErr := element.Field(childField.Name)
+				if fieldErr != nil {
+					return nil, fieldErr
+				}
+				childValues[childField.Name] = childValue
+			}
+			part, err = field.ArrayElementNested.Encode(childValues)
+		} else {
+			part, err = encodeVBAFileValue(element)
+		}
+		if err != nil {
+			return nil, err
 		}
 		encoded = append(encoded, part...)
 	}
@@ -379,12 +421,23 @@ func decodeVBAUDTFixedArray(data []byte, field VBAUDTFieldLayout) (runtime.Varia
 	}
 	values := make([]runtime.Variant, 0, field.Size/width)
 	for offset := 0; offset < len(data); offset += width {
-		value, consumed, decodeErr := decodeVBAFileValue(field.ElementKind, data[offset:offset+width])
-		if decodeErr != nil {
-			return runtime.Variant{}, decodeErr
-		}
-		if consumed != width {
-			return runtime.Variant{}, fmt.Errorf("array element codec consumed %d bytes, want %d", consumed, width)
+		var value runtime.Variant
+		if field.ArrayElementNested != nil {
+			child, decodeErr := field.ArrayElementNested.Decode(data[offset : offset+width])
+			if decodeErr != nil {
+				return runtime.Variant{}, decodeErr
+			}
+			value = runtime.UserDefinedValue(field.ArrayElementNested.Name, child)
+		} else {
+			var consumed int
+			var decodeErr error
+			value, consumed, decodeErr = decodeVBAFileValue(field.ElementKind, data[offset:offset+width])
+			if decodeErr != nil {
+				return runtime.Variant{}, decodeErr
+			}
+			if consumed != width {
+				return runtime.Variant{}, fmt.Errorf("array element codec consumed %d bytes, want %d", consumed, width)
+			}
 		}
 		values = append(values, value)
 	}
