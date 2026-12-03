@@ -3730,10 +3730,41 @@ func validateVBAUDTFieldDeclaration(typeName string, declaration *ast.VariableDe
 		if expected != layout.ElementKind {
 			return fmt.Errorf("VBA UDT %s.%s: declared array element type %q does not match layout element kind %s", typeName, declaration.Name, declaredType, layout.ElementKind)
 		}
+		if len(declaration.Dimensions) != len(layout.ArrayBounds) {
+			return fmt.Errorf("VBA UDT %s.%s: declaration has %d array dimensions, layout has %d", typeName, declaration.Name, len(declaration.Dimensions), len(layout.ArrayBounds))
+		}
+		for i, dimension := range declaration.Dimensions {
+			if dimension == nil {
+				return fmt.Errorf("VBA UDT %s.%s: declaration has a nil array dimension", typeName, declaration.Name)
+			}
+			upper, ok := literalInteger(dimension.Upper)
+			if !ok {
+				return fmt.Errorf("VBA UDT %s.%s: array upper bound is not a supported integer literal", typeName, declaration.Name)
+			}
+			lower := int64(0)
+			if dimension.Lower != nil {
+				var valid bool
+				lower, valid = literalInteger(dimension.Lower)
+				if !valid {
+					return fmt.Errorf("VBA UDT %s.%s: array lower bound is not a supported integer literal", typeName, declaration.Name)
+				}
+			}
+			if layout.ArrayBounds[i] != (runtime.ArrayBound{Lower: lower, Upper: upper}) {
+				return fmt.Errorf("VBA UDT %s.%s: array dimension %d bounds %d To %d do not match layout bounds %d To %d", typeName, declaration.Name, i+1, lower, upper, layout.ArrayBounds[i].Lower, layout.ArrayBounds[i].Upper)
+			}
+		}
 		return nil
 	}
 	if expected != layout.Kind {
 		return fmt.Errorf("VBA UDT %s.%s: declared type %q maps to %s, layout uses %s", typeName, declaration.Name, declaredType, expected, layout.Kind)
+	}
+	if expected == runtime.StringKind {
+		length, ok := literalInteger(declaration.Type.FixedLength)
+		if !ok || length != int64(layout.Size) || layout.Encoding != "ASCII" {
+			return fmt.Errorf("VBA UDT %s.%s: fixed String declaration length must match the layout byte width and ASCII encoding", typeName, declaration.Name)
+		}
+	} else if declaration.Type.FixedLength != nil {
+		return fmt.Errorf("VBA UDT %s.%s: fixed length metadata is only valid for String fields", typeName, declaration.Name)
 	}
 	return nil
 }
