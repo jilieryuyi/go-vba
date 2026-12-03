@@ -14,6 +14,8 @@ var (
 	ErrInputPastEnd = errors.New("VBA input past end of file")
 	ErrBadFileMode = errors.New("VBA bad file mode")
 	ErrDiskFull = errors.New("VBA disk full")
+	ErrDifferentDrive = errors.New("VBA cannot rename across different drives")
+	ErrPathFileAccess = errors.New("VBA path/file access error")
 )
 
 // MapExecutionError converts an interpreter execution error into the stable
@@ -55,6 +57,10 @@ func MapExecutionError(err error) *runtime.RuntimeError {
 		number = 62 // Input past end of file.
 	case errors.Is(err, ErrBadFileMode):
 		number = 54 // Bad file mode.
+	case errors.Is(err, ErrDifferentDrive):
+		number = 74 // Can't rename with different drive.
+	case errors.Is(err, ErrPathFileAccess):
+		number = 75 // Path/File access error.
 	case errors.Is(err, ErrDiskFull), errors.Is(err, io.ErrShortWrite):
 		number = 61 // Disk full.
 	}
