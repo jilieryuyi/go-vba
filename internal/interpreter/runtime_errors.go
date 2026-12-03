@@ -51,7 +51,7 @@ func MapExecutionError(err error) *runtime.RuntimeError {
 		number = 52 // Bad file name or number.
 	case errors.Is(err, ErrFileAlreadyOpen):
 		number = 55 // File already open.
-	case errors.Is(err, ErrInputPastEnd), errors.Is(err, io.ErrUnexpectedEOF):
+	case errors.Is(err, ErrInputPastEnd), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
 		number = 62 // Input past end of file.
 	case errors.Is(err, ErrBadFileMode):
 		number = 54 // Bad file mode.
