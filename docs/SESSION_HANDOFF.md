@@ -2424,3 +2424,12 @@
 1. 优先恢复 Go 1.23 CI Runner 的真实执行能力；不要把无 steps 的 Job failure 归咎于代码。
 2. 取得有效测试结果后修复格式/编译/行为问题，再验收本批诊断任务。
 3. 继续扩展 Get/Put 的访问模式、EOF、记录边界及 Err.Number / Description 端到端矩阵。
+
+
+## 2026-12-03 — Get/Put 短写入 Err.Number 端到端测试（待验收）
+
+- 新增 Binary / Random 两种模式的 VBA 源码级 Put 短写入测试：执行 Open，注入返回 n<len(data) 且 err=nil 的 Provider stream，再通过 On Error Resume Next 执行 Put。
+- 两个用例均断言 Err.Number=61，覆盖 MapExecutionError 的 io.ErrShortWrite 到 VBA 错误对象的完整路径。
+- Random 记录长度使用 4，与 Long 的序列化长度一致，确保实际触发 Writer 短写入分支。
+- 测试提交：b6c3c84afc6840b0ac3063eef9e795bb36880e5c；清理提交：2cd9f475f95b6c135e10f71bfdc9f20e0cdcdbce、b98fd67ca4e1386636310a96983ac243c955a517。
+- 尚无有效 Go 1.23 Runner 执行证据；不宣称测试通过，不增加已完成任务数。下一步继续覆盖 Get/Put 的 EOF、Access、记录边界及 Err.Description。
