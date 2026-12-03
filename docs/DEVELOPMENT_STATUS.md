@@ -3562,3 +3562,14 @@
 - 代码提交：`b12c9cc17fbda24c91e2568a8ef5317b0f453870`、`6594235cd7571ab641b8318f2ec70b338fde37e0`；测试提交：`4cd963e79a552efca5db473454e4754a32ad892c`、`cab901ae47e264b9f59a082a32a6aaa873d1643e`、`d9f984882c470014f761fa1da0c868c32db79aa0`。
 - 规范：Microsoft Learn VBA Dir function 与 Dir/GetAttr/SetAttr constants（官方文档明确 vbReadOnly 等为附加匹配属性，vbVolume 与其他属性组合时忽略；Dir 参数表不包含 vbArchive）。
 - 验收：未获得可执行的 Actions Runner steps/logs，未确认 gofmt、`go test ./...`、`go vet ./...`；本项待验收，不计入已完成项。
+
+
+### P7 — 文件系统 Provider 错误映射（2026-12-03，待验收）
+
+- 在 VBA 错误目录增加标准文件系统错误定义：53 File not found、58 File already exists、70 Permission denied。
+- `MapExecutionError` 识别并映射包装后的 `io/fs` 标准哨兵错误 `fs.ErrNotExist`、`fs.ErrExist`、`fs.ErrPermission`。
+- 保留 HostError 的优先级：宿主明确提供非零 VBA 错误号时不覆盖；宿主未提供错误号但提供 Description / Source 时，分类错误号同时保留宿主元数据。
+- 在 FileSystem Provider 契约中说明：Provider 应包装标准 io/fs sentinel，或返回 `runtime.NewHostError` 提供宿主特定错误信息。
+- 新增单元测试覆盖三类标准文件错误、包装链、HostError 显式编号优先级及自定义 Description 保留。
+- 实现提交：`163a8efa11db3143cb1a2eda1e2e0640e12e3abc`、`504e11e7361e1f4b7a1a3216fe3331aa3a0db71c`、`6c5a6a8d5aa1a2c6f03504771351341d249368fd`；测试提交：`9c04321486470d36aab912b389faaf983ba28330`、`148109a6effa47144780a65ca90947c3a8e0dc04`。
+- 验收：未取得可执行 Actions Runner 步骤；未确认 gofmt、`go test ./...`、`go vet ./...`，本项待验收，不计入已验收完成数。
