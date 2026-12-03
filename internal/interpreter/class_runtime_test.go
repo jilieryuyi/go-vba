@@ -521,3 +521,47 @@ func TestRegisterClassRejectsUnknownProcedureSignatureTypes(t *testing.T) {
 		t.Fatal("class with an invalid procedure signature was registered")
 	}
 }
+
+
+func TestRegisterClassRejectsUnknownFieldType(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UnknownFieldType",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "Value",
+				Type: &ast.TypeReference{Name: "MissingFieldType"},
+			}}},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err == nil || !strings.Contains(err.Error(), "MissingFieldType") {
+		t.Fatalf("RegisterClassModule error = %v, want unknown field type MissingFieldType", err)
+	}
+	if _, exists := ctx.classes["unknownfieldtype"]; exists {
+		t.Fatal("class with an invalid field type was registered")
+	}
+}
+
+func TestRegisterClassRejectsWithEventsScalarField(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "InvalidWithEventsField",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{
+					Name: "Changed",
+					Type: &ast.TypeReference{Name: "Long"},
+				}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err == nil || !strings.Contains(err.Error(), "WithEvents") {
+		t.Fatalf("RegisterClassModule error = %v, want invalid WithEvents field type", err)
+	}
+	if _, exists := ctx.classes["invalidwitheventsfield"]; exists {
+		t.Fatal("class with an invalid WithEvents field type was registered")
+	}
+}
