@@ -627,47 +627,69 @@ func TestFileLengthAndEOFQueriesPreserveProviderPermissionErrors(t *testing.T) {
 
 type hostFailureFileStream struct {
 	VBAFileStream
-	closeErr error
-	seekErr error
-	sizeErr error
+	closeErr   error
+	seekErr    error
+	sizeErr    error
 	shortWrite bool
 }
 
 func (s *hostFailureFileStream) Close() error {
-	if s.closeErr != nil { return s.closeErr }
+	if s.closeErr != nil {
+		return s.closeErr
+	}
 	return s.VBAFileStream.Close()
 }
+
 func (s *hostFailureFileStream) Seek(offset int64, whence int) (int64, error) {
-	if s.seekErr != nil && whence == io.SeekStart { return 0, s.seekErr }
+	if s.seekErr != nil && whence == io.SeekStart {
+		return 0, s.seekErr
+	}
 	return s.VBAFileStream.Seek(offset, whence)
 }
+
 func (s *hostFailureFileStream) Size() (int64, error) {
-	if s.sizeErr != nil { return 0, s.sizeErr }
+	if s.sizeErr != nil {
+		return 0, s.sizeErr
+	}
 	return s.VBAFileStream.Size()
 }
+
 func (s *hostFailureFileStream) Write(data []byte) (int, error) {
-	if s.shortWrite && len(data) > 0 { return len(data)-1, nil }
+	if s.shortWrite && len(data) > 0 {
+		return len(data) - 1, nil
+	}
 	return s.VBAFileStream.Write(data)
 }
 
 type hostFailureFileSystem struct {
 	*memoryIOFileSystem
-	closeErr error
-	seekErr error
-	sizeErr error
+	closeErr   error
+	seekErr    error
+	sizeErr    error
 	shortWrite bool
 }
+
 func (fsys *hostFailureFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
 	stream, err := fsys.memoryIOFileSystem.OpenFile(path, mode, access)
-	if err != nil { return nil, err }
-	return &hostFailureFileStream{VBAFileStream:stream, closeErr:fsys.closeErr, seekErr:fsys.seekErr, sizeErr:fsys.sizeErr, shortWrite:fsys.shortWrite}, nil
+	if err != nil {
+		return nil, err
+	}
+	return &hostFailureFileStream{
+		VBAFileStream: stream,
+		closeErr:      fsys.closeErr,
+		seekErr:       fsys.seekErr,
+		sizeErr:       fsys.sizeErr,
+		shortWrite:    fsys.shortWrite,
+	}, nil
 }
 
 func TestCloseFileNumberPreservesWrappedHostErrorMetadata(t *testing.T) {
 	ctx, base := newFileIOContext()
 	hostErr := runtime.NewHostError(440, "host close rejected", "Office.FileSystem.Close", "office-help.chm", 91, fs.ErrPermission)
-	ctx.SetFileSystem(&hostFailureFileSystem{memoryIOFileSystem:base, closeErr:hostErr})
-	if err := ctx.OpenFileNumber(32, "close.txt", VBAFileOutput, VBAFileWrite); err != nil { t.Fatal(err) }
+	ctx.SetFileSystem(&hostFailureFileSystem{memoryIOFileSystem: base, closeErr: hostErr})
+	if err := ctx.OpenFileNumber(32, "close.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
 	mapped := MapExecutionError(ctx.CloseFileNumber(32))
 	if mapped == nil || mapped.Number != 440 || mapped.Description != "host close rejected" ||
 		mapped.Source != "Office.FileSystem.Close" || mapped.HelpFile != "office-help.chm" ||
@@ -679,8 +701,10 @@ func TestCloseFileNumberPreservesWrappedHostErrorMetadata(t *testing.T) {
 func TestSeekFileNumberPreservesWrappedHostErrorMetadata(t *testing.T) {
 	ctx, base := newFileIOContext()
 	hostErr := runtime.NewHostError(0, "host seek denied", "Office.FileSystem.Seek", "office-help.chm", 92, fs.ErrPermission)
-	ctx.SetFileSystem(&hostFailureFileSystem{memoryIOFileSystem:base, seekErr:hostErr})
-	if err := ctx.OpenFileNumber(33, "seek.txt", VBAFileOutput, VBAFileWrite); err != nil { t.Fatal(err) }
+	ctx.SetFileSystem(&hostFailureFileSystem{memoryIOFileSystem: base, seekErr: hostErr})
+	if err := ctx.OpenFileNumber(33, "seek.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
 	position := int64(2)
 	_, err := ctx.SeekFileNumber(33, &position)
 	mapped := MapExecutionError(err)
@@ -693,20 +717,29 @@ func TestSeekFileNumberPreservesWrappedHostErrorMetadata(t *testing.T) {
 
 func TestRandomPutShortWriteMapsDiskFull(t *testing.T) {
 	ctx, base := newFileIOContext()
-	ctx.SetFileSystem(&hostFailureFileSystem{memoryIOFileSystem:base, shortWrite:true})
-	if err := ctx.OpenFileNumber(34, "short-write.dat", VBAFileRandom, VBAFileReadWrite); err != nil { t.Fatal(err) }
-	if err := ctx.SetRandomRecordLength(34, 4); err != nil { t.Fatal(err) }
-	err := ctx.PutFileRecord(34, 1, []byte{1,2,3,4})
-	if !errors.Is(err, io.ErrShortWrite) { t.Fatalf("PutFileRecord error = %v, want io.ErrShortWrite", err) }
-	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 61 { t.Fatalf("mapped error = %#v, want VBA 61", mapped) }
+	ctx.SetFileSystem(&hostFailureFileSystem{memoryIOFileSystem: base, shortWrite: true})
+	if err := ctx.OpenFileNumber(34, "short-write.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(34, 4); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.PutFileRecord(34, 1, []byte{1, 2, 3, 4})
+	if !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("PutFileRecord error = %v, want io.ErrShortWrite", err)
+	}
+	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 61 {
+		t.Fatalf("mapped error = %#v, want VBA 61", mapped)
+	}
 }
-
 
 func TestLOFPreservesWrappedHostErrorMetadata(t *testing.T) {
 	ctx, base := newFileIOContext()
 	hostErr := runtime.NewHostError(0, "host size denied", "Office.FileSystem.Size", "office-help.chm", 93, fs.ErrPermission)
-	ctx.SetFileSystem(&hostFailureFileSystem{memoryIOFileSystem:base, sizeErr:hostErr})
-	if err := ctx.OpenFileNumber(35, "size.txt", VBAFileOutput, VBAFileWrite); err != nil { t.Fatal(err) }
+	ctx.SetFileSystem(&hostFailureFileSystem{memoryIOFileSystem: base, sizeErr: hostErr})
+	if err := ctx.OpenFileNumber(35, "size.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
 	_, err := ctx.LOF(35)
 	mapped := MapExecutionError(err)
 	if mapped == nil || mapped.Number != 70 || mapped.Description != "host size denied" ||
