@@ -1,3 +1,10 @@
+### P6 — Property Let / Set 全访问级别与索引签名校验（2026-12-04，待验收）
+- 注册期基础 setter 参数约束现覆盖所有访问级别，包括 Private 实现成员，防止私有属性声明绕过校验。
+- 同名 Property Let / Set 可并存，但索引参数数量和签名必须一致；最终赋值参数不参与索引签名比较。
+- 新增 Private setter 非法 Optional 值参数测试、Let/Set 索引类型不一致测试，并验证失败注册不污染类注册表。
+- 实现提交：`72f12d002ba1be6b564f53b3969169f29ce1ad32`；测试提交：`a3c10153f0e8d178358011afbce773b4a15e7355`。
+- 后续需进一步核实 Variant、对象值类型和默认成员下 Get/Let/Set 的完整合法性；当前 CI 仍未提供真实 Go 测试结果。
+
 ### P6 — Property Let / Set 声明期参数约束（2026-12-04，待验收）
 - 类模块注册期现在拒绝 Property Let / Set 中的 ParamArray 参数、nil 参数和 Optional 最终值参数；Optional 索引参数仍可用于索引属性。
 - 新增注册期负向测试，覆盖 ParamArray 索引、ParamArray 值参数、Optional 值参数，并验证注册失败不会污染类注册表。
