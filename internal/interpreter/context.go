@@ -99,6 +99,7 @@ type EvaluationContext struct {
 	userTypeIdentities     map[string]string
 	udtLayouts             map[string]VBAUDTLayout
 	objectFactories        map[string]func() (runtime.Object, error)
+	dictionaryKeyComparer runtime.DictionaryKeyComparer
 	fileSystem             FileSystem
 	openFiles              map[int]*vbaOpenFile
 	dirCursor              *directoryCursor
@@ -434,6 +435,21 @@ func (c *EvaluationContext) RegisterObjectFactory(name string, factory func() (r
 	return nil
 }
 
+// SetDictionaryKeyComparer configures the comparer used by subsequently
+// constructed built-in Scripting.Dictionary objects. Existing Dictionary
+// instances are intentionally unaffected; configure this before creating them.
+func (c *EvaluationContext) SetDictionaryKeyComparer(comparer runtime.DictionaryKeyComparer) error {
+	if c == nil {
+		return runtime.ErrDictionaryComparerLocked
+	}
+	c.dictionaryKeyComparer = comparer
+	return nil
+}
+
+func (c *EvaluationContext) newDictionary() *runtime.Dictionary {
+	return runtime.NewDictionaryWithKeyComparer(c.dictionaryKeyComparer)
+}
+
 func (c *EvaluationContext) registerBuiltInObjectFactories() error {
 	if err := c.RegisterObjectFactory("Collection", func() (runtime.Object, error) {
 		return runtime.NewCollection(), nil
@@ -441,7 +457,7 @@ func (c *EvaluationContext) registerBuiltInObjectFactories() error {
 		return err
 	}
 	if err := c.RegisterObjectFactory("Dictionary", func() (runtime.Object, error) {
-		return runtime.NewDictionary(), nil
+		return c.newDictionary(), nil
 	}); err != nil {
 		return err
 	}
