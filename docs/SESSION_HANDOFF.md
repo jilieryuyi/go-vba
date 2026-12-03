@@ -1,3 +1,13 @@
+## 2026-12-03 — Implements 实现成员必须为 Private
+
+- 修复类模块接口实现校验：实现类必须以 `Private` 声明 `_接口名_成员名`，不再接受 Public、默认访问级别、Friend 或 Global 成员冒充接口实现。
+- 注册时通过 `validateInterfaceImplementation` 校验；接口视图运行时 `contractMember` 再次检查访问级别，防止 AST/注册状态发生变化后绕过约束。
+- 新增 `TestRegisterClassModuleRequiresPrivateImplementsMembers`，覆盖 Public、Default、Friend、Global 四种非法访问级别；新增 Private 合法路径测试。
+- 实现提交：`e0ab8459`、`a9ba9796`；测试提交：`d835fd9b`。
+- 当前 GitHub Actions 尚未返回该测试提交的运行记录；未执行本地 Go 验收，不标记为通过。
+
+---
+
 ## 2026-12-03 — Implements 表达式签名比较覆盖完整 AST
 
 - 扩展 `sameExpression`，新增 CallExpression（含命名参数）、MemberExpression、IndexExpression、NewExpression、MissingExpression、CaseTestExpression 的结构比较。
