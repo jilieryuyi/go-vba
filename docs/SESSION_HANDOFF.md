@@ -1,3 +1,14 @@
+## 2026-12-03 — Dictionary TextCompare Unicode simple folding
+
+- 将 Dictionary TextCompare 规范化从 `strings.ToLower` 改为 Unicode simple folding：对每个 rune 遍历 `unicode.SimpleFold` 循环，选取折叠环中最小 rune 作为规范形式。
+- 覆盖 Kelvin sign、long s、Greek sigma 等 `strings.EqualFold` 等价类；不做 ß -> ss 多字符扩展。
+- 该实现提升 Unicode 一致性，但不是 locale/LCID 比较；后续可给 Dictionary 注入 comparer 接口，由 Host Adapter 实现 Windows 区域规则。
+- 测试：`TestDictionaryTextCompareUsesUnicodeSimpleCaseFolding`、`TestDictionaryTextCompareDoesNotUseMultiRuneExpansions`。
+- 提交：`e801098f`、`25a274b3`。CI 待有效 Runner。
+- 后续：检查 CompareMode comparer 可注入架构、SetKey 类型转换边界，以及 Dictionary Object Item 的引用语义。
+
+---
+
 ## 2026-12-03 — Dictionary.CompareMode 宿主相关模式边界
 
 - CompareMode 官方值包括 -1（Option Compare）、0（Binary）、1（Text）、2（Access Database）；大于 2 可作为 LCID。GoVBA 目前只实现 0/1，不能假装支持依赖模块 Option Compare、Access 数据库排序规则或 LCID 的比较。
