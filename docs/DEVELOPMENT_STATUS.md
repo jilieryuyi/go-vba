@@ -50,6 +50,14 @@
 
 ## 3. 本轮交付
 
+### P3/P4 — ByVal 具名 UDT 的嵌套 UDT 数组隔离回归（2026-12-03，待验证）
+
+- 新增 `TestByValTypedUDTDeepCopiesNestedUDTArrayElements`：`Drawing` UDT 包含固定 `Point` 数组，ByVal 过程修改数组中两个 Point 的字段后，调用方原值必须不变。
+- 覆盖复合值递归链：UDT → 固定数组 → UDT 元素 → 标量字段；与现有 ByVal UDT 动态数组、Variant 数组嵌套 UDT 测试互补。
+- 本轮仅增加回归测试，不修改生产代码。提交：`3eb5d85f`。
+- 验证状态：尚未获得有效 Runner 执行结果，不计入已验收任务数。
+
+
 ### P3/P4 — ByVal Variant 数组嵌套 UDT 值隔离回归（2026-12-03，待验证）
 
 - 新增 `TestByValVariantArrayDeepCopiesNestedUDTValues`：将模块声明的 UDT 值放入 Variant 数组，按 ByVal 传给过程；被调过程修改数组元素中的 UDT 字段后，调用方原数组中的字段值必须不变。
