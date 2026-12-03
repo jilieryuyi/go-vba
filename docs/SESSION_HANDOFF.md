@@ -1,3 +1,13 @@
+## 2026-12-03 — 独立固定 UDT 数组 Binary / Random Get/Put
+
+- 已在源码执行路径加入固定 UDT 数组的 Binary/Random 序列化：按元素显式 layout 编码；Get 将内容回写到既有数组元素，保留 identity。多维数组使用 VBA 下标顺序；Random 记录尾部 padding 会被忽略。
+- 新增 `TestBinaryAndRandomGetPutFixedUDTArrayFromSource`，验证 Binary 16 字节、Random 20 字节记录（16 字节数据 + 4 字节 padding）、元素字段和声明 identity。
+- 实现提交：`185c46c5db61d3199da0754df489f50c86af6fa8`、`bec7ff1d621a2505f1a8caf14c2fdd568e9f78a0`、`cafdb00c989a0743f6760e9458275f712a395b8e`、`3b9de67e3b695fcaecbd0c304f791b89cb4f1329`；测试提交：`0d02b92846e4fc60c1bf1136cbc49935df938b16`。
+- 动态 UDT 数组尚未支持；本轮尚无真实 Go 测试结果，不能标记通过。
+- 下一步：审查声明数组的初始化/数组下标遍历边界、动态 UDT 数组的 descriptor 与元素布局、ByVal UDT 数组的语义；补充失败场景和多维源码级 IO 测试。
+
+---
+
 ## 2026-12-03 — ByRef UDT 数组参数语义回归
 
 - 新增 ByRef UDT 数组参数源码行为测试：被调过程修改调用方数组元素字段后，调用方可见变更。
