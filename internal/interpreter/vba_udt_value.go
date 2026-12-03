@@ -95,9 +95,54 @@ func decodeVBAUDTInto(layout VBAUDTLayout, destination runtime.Variant, data []b
 			if fieldErr != nil {
 				return runtime.Variant{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, fieldErr)
 			}
+		} else if field.ArrayElementNested != nil {
+			current, fieldErr := destination.Field(field.Name)
+			if fieldErr != nil {
+				return runtime.Variant{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, fieldErr)
+			}
+			value, fieldErr = decodeVBAUDTArrayInto(*field.ArrayElementNested, current, data[field.Offset:field.Offset+field.Size])
+			if fieldErr != nil {
+				return runtime.Variant{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, fieldErr)
+			}
 		}
 		if err := updated.SetField(field.Name, value); err != nil {
 			return runtime.Variant{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, err)
+		}
+	}
+	return updated, nil
+}
+
+ 
+// decodeVBAUDTArrayInto updates a fixed array of nested UDT values in place
+// from the destination's point of view: each decoded element is merged into
+// its existing typed value so declaration identities survive Get #.
+func decodeVBAUDTArrayInto(elementLayout VBAUDTLayout, destination runtime.Variant, data []byte) (runtime.Variant, error) {
+	if destination.Kind() != runtime.ArrayKind {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT array: destination has kind %s, want Array", destination.Kind())
+	}
+	bounds, err := destination.ArrayBounds()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if len(bounds) == 0 {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT array: destination is unallocated")
+	}
+	elements, err := destination.Elements()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if elementLayout.Size < 1 || len(elements) == 0 || len(elements) > len(data)/elementLayout.Size || len(data) != len(elements)*elementLayout.Size {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT array: payload size %d does not match %d elements of %d bytes", len(data), len(elements), elementLayout.Size)
+	}
+	updated := destination.Clone()
+	for index, current := range elements {
+		start := index * elementLayout.Size
+		value, decodeErr := decodeVBAUDTInto(elementLayout, current, data[start:start+elementLayout.Size])
+		if decodeErr != nil {
+			return runtime.Variant{}, fmt.Errorf("element %d: %w", index, decodeErr)
+		}
+		if err := updated.SetElement(index, value); err != nil {
+			return runtime.Variant{}, fmt.Errorf("element %d: %w", index, err)
 		}
 	}
 	return updated, nil
