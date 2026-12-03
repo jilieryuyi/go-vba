@@ -279,6 +279,86 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 }
 
 
+// validateEnumDeclarations enforces the module-level symbol rules for Enum
+// types and their members before a module or class is published.
+func validateEnumDeclarations(module *ast.Module) error {
+	if module == nil {
+		return nil
+	}
+	typeNames := make(map[string]string)
+	memberNames := make(map[string]string)
+	for _, declaration := range module.Declarations {
+		switch item := declaration.(type) {
+		case *ast.UserTypeDeclaration:
+			if item != nil {
+				typeNames[normalizeIdentifier(item.Name)] = item.Name
+			}
+		case *ast.EnumDeclaration:
+			if item == nil {
+				continue
+			}
+			key := normalizeIdentifier(item.Name)
+			if key == "" {
+				return fmt.Errorf("Enum declaration name cannot be empty")
+			}
+			if previous, exists := typeNames[key]; exists {
+				return fmt.Errorf("Enum %q conflicts with type %q", item.Name, previous)
+			}
+			typeNames[key] = item.Name
+		}
+	}
+	for _, declaration := range module.Declarations {
+		enum, ok := declaration.(*ast.EnumDeclaration)
+		if !ok || enum == nil {
+			continue
+		}
+		localMembers := make(map[string]string, len(enum.Members))
+		for index, member := range enum.Members {
+			if member == nil || strings.TrimSpace(member.Name) == "" {
+				return fmt.Errorf("Enum %s member %d has no name", enum.Name, index+1)
+			}
+			key := normalizeIdentifier(member.Name)
+			if previous, exists := localMembers[key]; exists {
+				return fmt.Errorf("Enum %s contains duplicate member %q (already declared as %q)", enum.Name, member.Name, previous)
+			}
+			localMembers[key] = member.Name
+			if previous, exists := memberNames[key]; exists {
+				return fmt.Errorf("Enum member %q conflicts with member %q in another Enum", member.Name, previous)
+			}
+			memberNames[key] = member.Name
+		}
+	}
+	for _, declaration := range module.Declarations {
+		switch item := declaration.(type) {
+		case *ast.VariableDeclaration:
+			if item == nil {
+				continue
+			}
+			for _, variable := range item.Variables {
+				if variable == nil {
+					continue
+				}
+				if member, exists := memberNames[normalizeIdentifier(variable.Name)]; exists {
+					return fmt.Errorf("module variable %q conflicts with Enum member %q", variable.Name, member)
+				}
+			}
+		case *ast.ConstantDeclaration:
+			if item != nil {
+				if member, exists := memberNames[normalizeIdentifier(item.Name)]; exists {
+					return fmt.Errorf("module constant %q conflicts with Enum member %q", item.Name, member)
+				}
+			}
+		case *ast.ProcedureDeclaration:
+			if item != nil {
+				if member, exists := memberNames[normalizeIdentifier(item.Name)]; exists {
+					return fmt.Errorf("procedure %q conflicts with Enum member %q", item.Name, member)
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func validateClassFieldTypes(module *ast.Module, context *EvaluationContext) error {
 	if module == nil {
 		return nil
