@@ -206,7 +206,6 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 			if procedure == nil {
 				continue
 			}
-			isPublic := procedure.Access == ast.PublicAccess || procedure.Access == ast.DefaultAccess || procedure.Access == ast.GlobalAccess
 			switch procedure.Kind {
 			case ast.PropertyGetProcedure:
 				getters = append(getters, procedure)
