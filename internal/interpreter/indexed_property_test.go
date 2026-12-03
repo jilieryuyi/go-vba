@@ -459,3 +459,47 @@ func TestIndexedPropertyLetDoesNotFallBackToSet(t *testing.T) {
 		t.Fatalf("Property Set was invoked by ordinary Let assignment %d times, want 0", got)
 	}
 }
+
+
+// TestReadOnlyIndexedObjectPropertyRejectsLetAndSet verifies that an indexed
+// Property Get returning an object reference remains read-only for both
+// assignment kinds. Missing Property Let/Set must not fall through to an
+// unrelated array-field write path.
+func TestReadOnlyIndexedObjectPropertyRejectsLetAndSet(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "IndexedReadOnlyObject",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
+				ReturnType: &ast.TypeReference{Name: "Object", IsObject: true},
+				Body: parseStatementsForContext("Set Item = Nothing"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	item, err := ctx.Evaluate(parseExpressionForContext("New IndexedReadOnlyObject"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", item); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, statement := range []string{
+		"item.Item(1) = 7",
+		"Set item.Item(1) = Nothing",
+	} {
+		t.Run(statement, func(t *testing.T) {
+			err := ctx.Execute(parseStatementsForContext(statement))
+			if got := runtime.MapError(err).Number; got != 451 {
+				t.Fatalf("read-only indexed object property error = %d, want 451; err=%v", got, err)
+			}
+		})
+	}
+}
