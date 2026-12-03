@@ -1887,6 +1887,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 					if err := frame.DeclareFixedLengthString(parameter.Name, length); err != nil {
 						return runtime.Variant{}, err
 					}
+					cell, err := frame.findVariable(parameter.Name)
+					if err != nil {
+						return runtime.Variant{}, err
+					}
+					if err := cell.assignValue(value, ast.LetAssignment); err != nil {
+						return runtime.Variant{}, err
+					}
 				}
 				continue
 			}
@@ -2044,6 +2051,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			return runtime.Variant{}, lengthErr
 		} else if fixed {
 			if err := frame.DeclareFixedLengthString(parameter.Name, length); err != nil {
+				return runtime.Variant{}, err
+			}
+			cell, err := frame.findVariable(parameter.Name)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if err := cell.assignValue(value, ast.LetAssignment); err != nil {
 				return runtime.Variant{}, err
 			}
 		}
