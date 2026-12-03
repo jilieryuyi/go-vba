@@ -264,7 +264,7 @@ func validatePropertyAccessorContracts(contract *classDefinition) error {
 			if setter.Kind == ast.PropertyLetProcedure && !sameTypeReference(getter.ReturnType, valueParameter.Type) {
 				return fmt.Errorf("property %s getter return type differs from Property Let value type", propertyName)
 			}
-			if setter.Kind == ast.PropertySetProcedure && !isPropertySetReferenceType(valueParameter.Type) {
+			if setter.Kind == ast.PropertySetProcedure && !isPropertySetReferenceType(valueParameter.Type, contract.module) {
 				return fmt.Errorf("property %s Property Set value parameter must be Object, Variant, or a class type", propertyName)
 			}
 		}
@@ -276,7 +276,7 @@ func validatePropertyAccessorContracts(contract *classDefinition) error {
 // category. Unlike Property Let, a Property Set value need not have the same
 // declared type as a Variant-returning Property Get; it must accept an object
 // reference (or Variant).
-func isPropertySetReferenceType(valueType *ast.TypeReference) bool {
+func isPropertySetReferenceType(valueType *ast.TypeReference, module *ast.Module) bool {
 	if valueType == nil {
 		return false
 	}
@@ -284,6 +284,21 @@ func isPropertySetReferenceType(valueType *ast.TypeReference) bool {
 		strings.EqualFold(valueType.Name, "Object") ||
 		strings.EqualFold(valueType.Name, "Variant") {
 		return true
+	}
+	name := normalizeIdentifier(valueType.Name)
+	if module != nil {
+		for _, declaration := range module.Declarations {
+			switch declared := declaration.(type) {
+			case *ast.UserTypeDeclaration:
+				if declared != nil && normalizeIdentifier(declared.Name) == name {
+					return false
+				}
+			case *ast.EnumDeclaration:
+				if declared != nil && normalizeIdentifier(declared.Name) == name {
+					return false
+				}
+			}
+		}
 	}
 	switch strings.ToLower(strings.TrimSpace(valueType.Name)) {
 	case "byte", "boolean", "integer", "long", "longlong", "longptr",
