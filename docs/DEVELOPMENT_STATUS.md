@@ -4028,3 +4028,5 @@
 - 新增 `TestPutRejectsUDTArrayElementsFromDifferentDeclarationIdentity`，确认 Put 在写入任何字节前拒绝同名异声明元素。
 - 提交：`67f9ecc1d2d1e627ddddfcd1a360a1d790d838af`、`fcfb718f27706ba27654060bdfe4cdf04ee07fda`。
 - Go 测试尚未得到 Runner 执行结果；本项为静态实现和测试补充，不能标记通过。
+
+- 继续新增 `TestGetRejectsUDTArrayDestinationFromDifferentDeclarationIdentity`，验证 Get 在读取数据前拒绝同名但 declaration identity 不匹配的目标数组；提交 `181824fdd0bcfa35ab840e4f8e12306455c603f0`。
