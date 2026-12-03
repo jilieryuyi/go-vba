@@ -3013,3 +3013,9 @@
 - 测试检查事件调用成功返回、handler 后续语句执行、局部 resumeNext 不泄漏到调用方，以及根 Variables/执行深度恢复。
 - 提交：`8d73fd3f`；本轮仅新增测试，未修改生产错误处理逻辑。待 Go 1.23 Runner 实际执行。
 - 下一步：测试嵌套事件中内层 handler 出错，由外层 handler 的 Resume Next 接管；同时检查错误后 `currentObject/currentModule/Options/procedures` 的逐层恢复。
+
+### handler-local Resume Next 的完整调用帧断言
+
+- `TestWithEventsHandlerResumeNextHandlesItsOwnError` 进一步检查调用方 procedures 注册表规模、Options、currentModule、currentObject 类型，以及根 Variables/执行深度恢复。
+- 补充提交：`86d7d4d8`。注意目前只验证调用方帧的关键字段，不要描述成对 procedures map 指针身份的严格验证。
+- 下一步仍是嵌套事件中内层 handler 错误由外层 Resume Next 接管，并增加 currentObject/currentModule/Options/procedures 的逐层恢复断言。
