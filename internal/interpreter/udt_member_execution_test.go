@@ -36,6 +36,49 @@ func TestUDTFieldExpressionReadAndAssignment(t *testing.T) {
 	}
 }
 
+func TestFixedLengthStringUDTFieldsAndArrayElements(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "FixedStringUDT",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Code", Type: &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("3")}},
+					{Name: "Names", Type: &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("2")}, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("1"), Upper: parseExpressionForContext("2")}}},
+				},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "record", Type: &ast.TypeReference{Name: "Record"}},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("FixedStringUDT", parseStatementsForContext(
+		"record.Code = \"ABCDE\"\n" +
+			"record.Names(1) = \"X\"\n" +
+			"record.Names(2) = \"LONG\"",
+	)); err != nil {
+		t.Fatalf("assign fixed-length UDT fields: %v", err)
+	}
+	for expression, want := range map[string]string{
+		"record.Code":       "ABC",
+		"record.Names(1)":   "X ",
+		"record.Names(2)":   "LO",
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("%s: %v", expression, err)
+		}
+		actual, err := got.Text()
+		if err != nil || actual != want {
+			t.Fatalf("%s = %q, %v; want %q", expression, actual, err, want)
+		}
+	}
+}
+
 func TestNestedUDTFieldAssignmentWritesBackThroughParents(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	customer := runtime.UserDefinedValue("Customer", map[string]runtime.Variant{
