@@ -959,3 +959,43 @@ func TestNameStatementRejectsWildcardPathnamesAsBadFileName(t *testing.T) {
 		}
 	}
 }
+
+
+type caseInsensitivePathIdentityFileSystem struct {
+	*testFileSystem
+}
+
+func (fs *caseInsensitivePathIdentityFileSystem) SameFilePath(first, second string) bool {
+	normalize := func(value string) string {
+		value = strings.ReplaceAll(value, `\\`, "/")
+		return path.Clean(value)
+	}
+	return strings.EqualFold(normalize(first), normalize(second))
+}
+
+func TestNameStatementUsesProviderPathIdentityForOpenFileGuard(t *testing.T) {
+	provider := &caseInsensitivePathIdentityFileSystem{testFileSystem: &testFileSystem{
+		entries: map[string]VBAFileInfo{
+			"docs/open.txt": {Size: 12},
+		},
+	}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.SetFileSystem(provider)
+	ctx.openFiles[1] = &vbaOpenFile{
+		path:   `DOCS\\OPEN.TXT`,
+		mode:   VBAFileInput,
+		access: VBAFileRead,
+		stream: &memoryVBAStream{},
+	}
+
+	err := executeFilesystemStatementForTest(t, ctx, `Name "docs/open.txt" As "docs/renamed.txt"`)
+	if !errors.Is(err, ErrFileAlreadyOpen) {
+		t.Fatalf("Name with provider-equivalent open path error = %v, want ErrFileAlreadyOpen", err)
+	}
+	if _, exists := provider.entries["docs/renamed.txt"]; exists {
+		t.Fatal("provider-equivalent open file was renamed")
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
+}
