@@ -2897,3 +2897,18 @@
 1. 补齐 Class_Initialize 部分初始化失败时的字段/WithEvents 清理测试，尤其是初始化过程中已建立订阅后再抛错的情况。
 2. 验证 Class_Terminate 执行失败时仍解绑所有 WithEvents 与外部监听器。
 3. 明确显式 `ReleaseObject` 与 VBA 变量引用生命周期的边界；在没有引用计数/确定性清理设计前，不实现 Go finalizer 或隐式析构。
+
+
+## 2026-12-03 — 初始化失败与终止失败的 WithEvents 清理
+
+- `Class_Initialize` 执行失败时，原实现只设置 `disposed` 并调用 `detachWithEvents`；现在统一调用 `finishDispose`，同时清理 WithEvents 订阅、实例事件监听器和静态局部运行状态。
+- 新增 `TestClassInitializeFailureDetachesWithEventsSubscriptions`：初始化先将全局事件源赋给 WithEvents 字段并建立订阅，再触发错误；验证构造失败后源对象监听器已清零，后续 RaiseEvent 不会残留回调。
+- 扩展 WithEvents 释放测试：让 `Class_Terminate` 主动失败，验证错误返回后仍解绑订阅，且第二次 ReleaseObject 幂等。
+- 调整旧的非法 Class_Terminate 参数测试：现在签名在注册阶段即被拒绝，与新增生命周期契约一致。
+- 生产代码提交：`2cb605d754f1778ff59dde30c1f80869889b3111`；测试提交：`c0f056a89d12c99f1081d271c79b926d4556c9ae`、`f1172be9f6eb240b4221aa1ecd42f1579e58f8eb`、`55c0c6e6103928fa5ffd598c815614038268934d`、`78af9dbe7c0e3f08c9f574ce09ad3f73dee71549`。
+- Actions Run `47114294831` 失败，Job `144281009841` 仍无 `steps` / logs URL，不能作为测试失败原因诊断，也不能视为测试通过。本轮代码尚待真实 Go 1.23 执行验收。
+
+### 后续
+1. 为 Class_Initialize 在创建 `As New` 对象字段期间失败的路径增加清理覆盖。
+2. 检查事件 handler 运行中主动释放 source/sink 时的重入和订阅迭代安全。
+3. 继续梳理对象变量赋值覆盖 `Set x = Nothing` 时的引用释放语义；不在缺少确定性引用模型前启用自动析构。
