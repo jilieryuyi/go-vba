@@ -319,3 +319,48 @@ func TestRandomPutPartialWritePreservesProviderErrorAndRecordContext(t *testing.
 		t.Fatalf("PutFileRecord error = %v, want record and partial byte count", err)
 	}
 }
+
+
+func TestWriteFileNumberShortWriteIncludesByteCountAndVBAError(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(48, "short-write.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[48]
+	file.stream = shortWriteVBAStream{VBAFileStream: file.stream}
+
+	n, err := ctx.WriteFileNumber(48, []byte("abcd"))
+	if n != 3 {
+		t.Fatalf("WriteFileNumber wrote %d bytes, want 3", n)
+	}
+	if !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("WriteFileNumber error = %v, want io.ErrShortWrite", err)
+	}
+	if !strings.Contains(err.Error(), "Write 48: wrote 3 of 4 bytes") {
+		t.Fatalf("WriteFileNumber error = %v, want byte-count context", err)
+	}
+	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 61 {
+		t.Fatalf("WriteFileNumber mapped error = %#v, want VBA 61", mapped)
+	}
+}
+
+func TestWriteFileNumberPartialProviderErrorPreservesCauseAndByteCount(t *testing.T) {
+	providerErr := errors.New("provider sequential write failure")
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(49, "partial-write.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[49]
+	file.stream = partialErrorVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
+
+	n, err := ctx.WriteFileNumber(49, []byte("abcd"))
+	if n != 3 {
+		t.Fatalf("WriteFileNumber wrote %d bytes, want 3", n)
+	}
+	if !errors.Is(err, providerErr) {
+		t.Fatalf("WriteFileNumber error = %v, want provider error", err)
+	}
+	if !strings.Contains(err.Error(), "Write 49: wrote 3 of 4 bytes") {
+		t.Fatalf("WriteFileNumber error = %v, want byte-count context", err)
+	}
+}
