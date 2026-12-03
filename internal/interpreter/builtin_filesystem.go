@@ -55,6 +55,13 @@ type FileSystemDriveMutator interface {
 	CurrentDirForDrive(drive string) (string, error)
 }
 
+// FileSystemAttributeMutator provides VBA SetAttr through the host's metadata
+// provider. The provider remains responsible for platform-specific attribute
+// semantics and path/sandbox enforcement.
+type FileSystemAttributeMutator interface {
+	SetAttributes(path string, attributes int32) error
+}
+
 // SetFileSystem grants this EvaluationContext the supplied filesystem
 // capability. Passing nil revokes it. The capability is scoped to this context.
 func (c *EvaluationContext) SetFileSystem(filesystem FileSystem) {
@@ -139,6 +146,48 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 				attributes |= 16 // vbDirectory
 			}
 			return runtime.Long(attributes), nil
+		},
+		"SetAttr": func(args []runtime.Variant) (runtime.Variant, error) {
+			if err := requireBuiltinArity("SetAttr", args, 2, 2); err != nil {
+				return runtime.Variant{}, err
+			}
+			pathname, err := builtinStringArgument("SetAttr", args[0])
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if strings.TrimSpace(pathname) == "" {
+				return runtime.Variant{}, fmt.Errorf("SetAttr: pathname must not be empty")
+			}
+			converted, err := runtime.Convert(args[1], runtime.LongKind)
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("SetAttr attributes: %w", err)
+			}
+			attributeValue, err := converted.Int64()
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("SetAttr attributes: %w", err)
+			}
+			// VBA exposes ReadOnly, Hidden, System and Archive as mutable
+			// attributes. Volume and Directory are descriptive, not SetAttr
+			// targets; unknown bits are rejected instead of silently ignored.
+			const mutableAttributes = int64(1 | 2 | 4 | 32)
+			if attributeValue < 0 || attributeValue & ^mutableAttributes != 0 {
+				return runtime.Variant{}, fmt.Errorf("SetAttr: invalid attribute mask %d", attributeValue)
+			}
+			fs, err := c.requireFileSystem("SetAttr")
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if _, err := fs.Stat(pathname); err != nil {
+				return runtime.Variant{}, fmt.Errorf("SetAttr %q: %w", pathname, err)
+			}
+			provider, ok := fs.(FileSystemAttributeMutator)
+			if !ok {
+				return runtime.Variant{}, fmt.Errorf("SetAttr: filesystem provider does not support attribute mutation")
+			}
+			if err := provider.SetAttributes(pathname, int32(attributeValue)); err != nil {
+				return runtime.Variant{}, fmt.Errorf("SetAttr %q: %w", pathname, err)
+			}
+			return runtime.Empty(), nil
 		},
 		"FileCopy": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("FileCopy", args, 2, 2); err != nil {
