@@ -1,3 +1,11 @@
+## 2026-12-04 — Dictionary 默认成员赋值端到端测试
+- 新增 interpreter 级测试，验证 `dict("answer") = 42`、`Set dict("child") = child`、`Set dict("nothing") = Nothing`。
+- 验证对象身份、NothingKind 和缺失键自动创建。
+- 提交：fb60213164b0813c977571b6a700a1dab9b0463f。
+- 下一步：检查本轮 CI 是否真正执行步骤；继续扩展对象属性与索引属性 Let/Set 端到端覆盖。
+
+---
+
 ## 2026-12-03 — nil receiver Set 错误优先级
 - Collection 与 Dictionary 的 Set 默认成员/索引成员入口先检查 nil receiver，再校验值类型。
 - 新增 nil receiver + 标量 Set 的错误优先级测试。
