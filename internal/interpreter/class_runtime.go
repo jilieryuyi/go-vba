@@ -200,9 +200,8 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 		return nil
 	}
 	for propertyName, declarations := range contract.procedures {
-		var getter *ast.ProcedureDeclaration
+		var getters []*ast.ProcedureDeclaration
 		var setters []*ast.ProcedureDeclaration
-		var publicSetters []*ast.ProcedureDeclaration
 		for _, procedure := range declarations {
 			if procedure == nil {
 				continue
@@ -210,9 +209,7 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 			isPublic := procedure.Access == ast.PublicAccess || procedure.Access == ast.DefaultAccess || procedure.Access == ast.GlobalAccess
 			switch procedure.Kind {
 			case ast.PropertyGetProcedure:
-				if isPublic {
-					getter = procedure
-				}
+				getters = append(getters, procedure)
 				for index, parameter := range procedure.Parameters {
 					if parameter == nil {
 						return fmt.Errorf("property %s getter parameter %d is nil", propertyName, index+1)
@@ -223,9 +220,6 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 				}
 			case ast.PropertyLetProcedure, ast.PropertySetProcedure:
 				setters = append(setters, procedure)
-				if isPublic {
-					publicSetters = append(publicSetters, procedure)
-				}
 			}
 		}
 		// Validate every setter, including Private implementation members. Invalid
@@ -269,24 +263,24 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 				}
 			}
 		}
-		for _, setter := range publicSetters {
+		// VBA requires the signatures of all declarations sharing a property
+		// name to agree, regardless of Public, Private, or Friend visibility.
+		// Restricting this check to public accessors lets invalid private
+		// implementations escape class-registration validation.
+		for _, setter := range setters {
 			valueParameter := setter.Parameters[len(setter.Parameters)-1]
-			if valueParameter == nil {
-				return fmt.Errorf("property %s setter value parameter is nil", propertyName)
-			}
-			if getter == nil {
-				continue // Write-only properties have no getter signature to compare.
-			}
-			if len(setter.Parameters) != len(getter.Parameters)+1 {
-				return fmt.Errorf("property %s getter/setter index parameter counts differ", propertyName)
-			}
-			for i := range getter.Parameters {
-				if !samePropertyIndexParameter(getter.Parameters[i], setter.Parameters[i]) {
-					return fmt.Errorf("property %s getter/setter index parameter %d differs", propertyName, i+1)
+			for _, getter := range getters {
+				if len(setter.Parameters) != len(getter.Parameters)+1 {
+					return fmt.Errorf("property %s getter/setter index parameter counts differ", propertyName)
 				}
-			}
-			if setter.Kind == ast.PropertyLetProcedure && !sameTypeReference(getter.ReturnType, valueParameter.Type) {
-				return fmt.Errorf("property %s getter return type differs from Property Let value type", propertyName)
+				for i := range getter.Parameters {
+					if !samePropertyIndexParameter(getter.Parameters[i], setter.Parameters[i]) {
+						return fmt.Errorf("property %s getter/setter index parameter %d differs", propertyName, i+1)
+					}
+				}
+				if setter.Kind == ast.PropertyLetProcedure && !sameTypeReference(getter.ReturnType, valueParameter.Type) {
+					return fmt.Errorf("property %s getter return type differs from Property Let value type", propertyName)
+				}
 			}
 		}
 	}
