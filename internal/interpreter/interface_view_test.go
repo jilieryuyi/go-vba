@@ -407,3 +407,69 @@ func TestImplementsInterfaceFunctionReturnKeepsDeclaredView(t *testing.T) {
 		t.Fatalf("reader.Read(2) = %d, want 32", got)
 	}
 }
+
+func TestSameProcedureSignatureIncludesFixedLengthStringWidth(t *testing.T) {
+	makeProcedure := func(width string) *ast.ProcedureDeclaration {
+		return &ast.ProcedureDeclaration{
+			Kind: ast.SubProcedure,
+			Name: "Write",
+			Parameters: []*ast.Parameter{{
+				Name: "value",
+				Type: &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext(width)},
+				Passing: ast.ByRef,
+			}},
+		}
+	}
+	if sameProcedureSignature(makeProcedure("3"), makeProcedure("4")) {
+		t.Fatal("String * 3 and String * 4 must not satisfy the same interface signature")
+	}
+	if !sameProcedureSignature(makeProcedure("3"), makeProcedure("3")) {
+		t.Fatal("identical fixed-length String declarations should match")
+	}
+}
+
+func TestSameProcedureSignatureIncludesArrayShape(t *testing.T) {
+	makeProcedure := func(dimensions int) *ast.ProcedureDeclaration {
+		parameter := &ast.Parameter{
+			Name: "values",
+			Type: &ast.TypeReference{Name: "Long"},
+			Passing: ast.ByRef,
+			IsArray: true,
+		}
+		for i := 0; i < dimensions; i++ {
+			parameter.Dimensions = append(parameter.Dimensions, &ast.ArrayBound{
+				Lower: parseExpressionForContext("0"),
+				Upper: parseExpressionForContext("10"),
+			})
+		}
+		return &ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Process", Parameters: []*ast.Parameter{parameter}}
+	}
+	if sameProcedureSignature(makeProcedure(1), makeProcedure(2)) {
+		t.Fatal("one-dimensional and two-dimensional array parameters must not match")
+	}
+	if !sameProcedureSignature(makeProcedure(1), makeProcedure(1)) {
+		t.Fatal("identical array parameter shapes should match")
+	}
+}
+
+func TestSameProcedureSignatureIncludesOptionalDefault(t *testing.T) {
+	makeProcedure := func(defaultValue string) *ast.ProcedureDeclaration {
+		return &ast.ProcedureDeclaration{
+			Kind: ast.SubProcedure,
+			Name: "Configure",
+			Parameters: []*ast.Parameter{{
+				Name: "mode",
+				Type: &ast.TypeReference{Name: "Long"},
+				Passing: ast.ByVal,
+				Optional: true,
+				Default: parseExpressionForContext(defaultValue),
+			}},
+		}
+	}
+	if sameProcedureSignature(makeProcedure("1"), makeProcedure("2")) {
+		t.Fatal("Optional parameters with different defaults must not match")
+	}
+	if !sameProcedureSignature(makeProcedure("1"), makeProcedure("1")) {
+		t.Fatal("identical Optional defaults should match")
+	}
+}
