@@ -3633,3 +3633,12 @@
 - 新增 Random `PutFileRecord` Provider 短写测试，验证 `io.ErrShortWrite` 与 VBA 61 映射。
 - 提交：`e8ef0c0`、`382d270`、`668332b`。
 - 验收：测试尚未执行；CI 仍返回 `steps=null`，本批不计入已验收进度。
+
+
+### P14 — Provider 错误真实调用链与 Line Input 前瞻边界（2026-12-03，待验收）
+
+- P13 将 HostError 元数据测试推进到真实 `CloseFileNumber`、`SeekFileNumber`、`LOF` 调用路径；分别覆盖显式宿主错误号 440，以及 Number=0 时按 `fs.ErrPermission` 映射 VBA 70，同时检查 Description、Source、HelpFile、HelpContext 和 cause。
+- 新增 Random `PutFileRecord` Provider 部分写入测试，验证 `io.ErrShortWrite` 映射 VBA 61。
+- 新增 `Line Input #` 前瞻读取边界测试：Provider 在读取 lookahead 字节时同时返回 `n>0, io.EOF`，运行时回退位置，下一次读取仍能得到该字节，避免吞字节。
+- 提交：`e8ef0c0`、`382d270`、`668332b`、`96b123c`、`ee66960`、`7ffb3d9`。
+- 验收：未获得有效 CI steps/logs；本批未计入已验收进度。
