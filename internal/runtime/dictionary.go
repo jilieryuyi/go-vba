@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"unicode"
 )
 
 var (
@@ -43,6 +44,24 @@ func (d *Dictionary) Count() int {
 	return len(d.keys)
 }
 
+// unicodeFoldKey creates a canonical key for Unicode simple case folding.
+// It matches the equivalence classes used by strings.EqualFold, unlike
+// strings.ToLower (for example, Kelvin sign and ASCII k fold together).
+func unicodeFoldKey(value string) string {
+	var folded strings.Builder
+	folded.Grow(len(value))
+	for _, r := range value {
+		minimum := r
+		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+			if next < minimum {
+				minimum = next
+			}
+		}
+		folded.WriteRune(minimum)
+	}
+	return folded.String()
+}
+
 func (d *Dictionary) key(value Variant) (string, error) {
 	if value.Kind() == ArrayKind || value.Kind() == ObjectKind || value.Kind() == NothingKind {
 		return "", fmt.Errorf("invalid Dictionary key type")
@@ -56,7 +75,7 @@ func (d *Dictionary) key(value Variant) (string, error) {
 		return "", err
 	}
 	if d.compareMode == DictionaryCompareText {
-		key = strings.ToLower(key)
+		key = unicodeFoldKey(key)
 	}
 	return key, nil
 }
