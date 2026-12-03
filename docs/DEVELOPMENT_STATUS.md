@@ -3978,3 +3978,13 @@
 - GitHub Actions 当前尚无本批有效 Go 1.23 执行结果；本批不计入已验收完成数。仍需运行 `gofmt`、`go test ./internal/interpreter -run 'VBAUDT|RandomFileUDT'`、`go test ./...` 与 `go vet ./...`。
 
 - CI 复查：Run 47090004144 初始 Job 144196129576 为 failure 且 `steps=null/logs_url=null`，没有实际 Runner 步骤；已触发该失败 Job 重跑，查询时 Run 状态为 queued。重跑完成前仍不作编译/测试结论。
+
+
+### 2026-12-03 — Get # 回写嵌套 UDT 数组时保留元素声明身份（待 CI 验收）
+
+- `decodeVBAUDTInto` 处理 `ArrayElementNested` 字段时，不再直接采用 codec 生成的匿名 UDT 数组；改为读取目标数组中的原元素，逐元素递归解码并写回克隆数组。
+- 回写前验证目标数组已分配、维度数及每一维上下界与显式布局完全一致，元素数量和二进制字节数必须精确匹配；不通过时不返回部分更新值。
+- 新增直接 codec 测试，验证父 UDT 和数组元素各自的声明 identity 保留，以及目标数组边界不一致时拒绝解码。
+- 新增源码级 `Open For Random` / `Put #` / 修改嵌套数组元素 / `Get #` 集成测试，验证字段值读回及每个数组元素 identity 保留。
+- 提交：`189f54d4`、`d55cf73b`、`2a44c93f`、`2b25b142`、`19d21d29`、`4028c76a`、`98c342b7`。
+- GitHub Actions Run `47090790167` 失败，但 Job 返回空 steps、无日志 URL，无法判断为代码失败还是 Runner/Actions 环境异常；尚未取得 gofmt、`go test ./...`、`go vet ./...` 的执行证据。本批不计入已验收完成数。
