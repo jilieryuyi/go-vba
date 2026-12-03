@@ -167,8 +167,8 @@ func validateInterfaceImplementation(className string, implementation, contract 
 					break
 				}
 			}
-			if actual == nil || !sameProcedureSignature(required, actual) {
-				return fmt.Errorf("%w: %s must provide %s with a compatible signature", ErrInvalidInterfaceImplementation, className, memberName)
+			if actual == nil || actual.Access != ast.PrivateAccess || !sameProcedureSignature(required, actual) {
+				return fmt.Errorf("%w: %s must provide %s as a Private member with a compatible signature", ErrInvalidInterfaceImplementation, className, memberName)
 			}
 		}
 	}
