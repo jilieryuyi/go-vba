@@ -1,3 +1,13 @@
+## 2026-12-04 — Property Optional/ParamArray 参数限制
+
+- 参考 Microsoft VBA 官方文档补齐 Property Get/Let/Set 参数限制：所有属性访问器参数均不得声明 Optional 或 ParamArray。
+- 实现检查覆盖 Getter 参数和所有 Setter 参数；新增六组负向注册测试，以及 required index/value 正向测试。
+- 实现提交：2a61b6c36131748a8988e3d7f3e7242bf78b9883；测试结构修正：cf58d05b7efd1834b830dc959ffaef37bf6a2172；测试最终提交：2ba884b902b2dd96834cb2fce5258b5bb531938e。
+- 下一步：继续核对 Property accessor 的参数名、ByVal/ByRef、数组声明和类型一致性；现有 samePropertyIndexParameter 已比较这些维度，但需要确认 Getter 单独声明、Let/Set 共存路径都受到相同约束。
+- 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...。
+
+---
+
 ## 2026-12-04 — Private Property Set 值类型验证
 
 - 发现上一轮只把 write-only Property Set 类型验证移动到 publicSetters 循环，Private setter 仍被跳过。现将验证移动到全量 setters 循环，Private setter 同样执行类型约束。
