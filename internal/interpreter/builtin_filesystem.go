@@ -48,7 +48,9 @@ type FileSystemMutator interface {
 
 // FileSystemRenamer is an optional capability for VBA's Name statement.
 // The provider owns path resolution, same-volume constraints, overwrite
-// policy, and sandbox enforcement.
+// policy, and sandbox enforcement. When a rename crosses volumes, providers
+// should wrap ErrDifferentDrive; path-level access failures should wrap
+// ErrPathFileAccess. More specific host errors may use runtime.NewHostError.
 type FileSystemRenamer interface {
 	RenameFile(source, destination string) error
 }
