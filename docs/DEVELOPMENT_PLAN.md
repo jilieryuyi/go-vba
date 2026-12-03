@@ -1680,6 +1680,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 ### P6-DEFAULT-MEMBER-DISPATCH-INTEGRATION — 默认成员真实调用链
 - [x] 增加索引默认 Property Get/Let 集成测试，覆盖 item(index) 读取及 item(index)=value 写入。
+- [x] 增加对象值 Property Get Child 的默认成员委派读写集成测试，覆盖 parent.Child(index) 与 parent.Child(index)=value。
 - [ ] 补充命名索引参数、ByRef 索引回写、Property Set 对象引用默认成员测试。
 - [ ] 补充对象值 Property Get 的默认成员递归分派读写测试。
 - [ ] 递归链路深度保护及错误语义。
