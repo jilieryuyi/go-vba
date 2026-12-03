@@ -99,14 +99,10 @@ func TestRmDirPreservesProviderSpecificNonEmptyDirectoryError(t *testing.T) {
 		mapped.Source != "Test.FileSystem.RemoveDir" {
 		t.Fatalf("mapped error = %#v, want provider-specified VBA 75 metadata", mapped)
 	}
-	if !errors.Is(mapped.Cause, hostErr) && !errors.Is(mapped.Cause, errors.Unwrap(hostErr)) {
-		// MapError retains the HostError's underlying Cause rather than the
-		// HostError wrapper itself.
-		if !errors.Is(mapped.Cause, errors.New("directory is not empty")) {
-			if mapped.Cause == nil || mapped.Cause.Error() != "directory is not empty" {
-				t.Fatalf("mapped cause = %v, want original non-empty-directory cause", mapped.Cause)
-			}
-		}
+	// MapError retains the HostError's underlying Cause rather than the
+	// HostError wrapper itself.
+	if mapped.Cause == nil || mapped.Cause.Error() != "directory is not empty" {
+		t.Fatalf("mapped cause = %v, want original non-empty-directory cause", mapped.Cause)
 	}
 }
 
