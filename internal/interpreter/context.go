@@ -2498,7 +2498,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			return fmt.Errorf("Get: UDT %s has no explicitly registered byte layout", typeName)
 		}
 		udtLayout = &layout
-	} else if current.Kind() == runtime.ArrayKind && cell.arrayElementDefault.Kind() == runtime.UserDefinedKind {
+	} else if current.Kind() == runtime.ArrayKind && !dynamicArray && cell.arrayElementDefault.Kind() == runtime.UserDefinedKind {
 		typeName, typeErr := cell.arrayElementDefault.UserDefinedTypeName()
 		if typeErr != nil {
 			return typeErr
@@ -2632,6 +2632,11 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if err != nil {
 		return err
 	}
+	// Random records may be wider than the serialized fixed-size value. Ignore
+	// the record's trailing padding while decoding typed fixed-layout values.
+	if file.mode == VBAFileRandom && size > 0 && len(data) >= size {
+		data = data[:size]
+	}
 	var value runtime.Variant
 	if variantTarget {
 		value, _, err = decodeVBAFileVariant(current, data, file.mode == VBAFileRandom)
@@ -2690,7 +2695,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		return fmt.Errorf("Put: file number %d is not open", number)
 	}
 	var data []byte
-	if value.Kind() == runtime.ArrayKind && arrayElementDefault.Kind() == runtime.UserDefinedKind {
+	if value.Kind() == runtime.ArrayKind && !dynamicArray && arrayElementDefault.Kind() == runtime.UserDefinedKind {
 		typeName, typeErr := arrayElementDefault.UserDefinedTypeName()
 		if typeErr != nil {
 			return typeErr
