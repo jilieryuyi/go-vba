@@ -2489,3 +2489,19 @@
 2. 将 AST UserTypeDeclaration 字段类型解析为显式 vbaUDTLayout；先处理标量字段，明确拒绝尚未支持的字符串/数组/嵌套 UDT 字段。
 3. 接入 Binary/Random Get/Put 前，先对照 Office 样例确认 UDT 字段偏移、对齐和记录长度；禁止根据 Go struct layout 推断。
 4. 扩展固定长度 String、数组字段及嵌套 UDT 布局。
+
+
+## 2026-12-03 — UDT Random 记录读写接入
+
+- 清理上一轮重复新增的 `vba_udt_file_codec.go` 及其重复测试，统一使用既有 `VBAUDTLayout`（支持固定宽度标量、明确声明的 ASCII 固定长度 String、定界固定数组、嵌套 UDT）。
+- 新增 `EvaluationContext.PutFileUDTRecord` / `GetFileUDTRecord`，通过 Random 记录 API 读写 UDT；要求布局长度与 Random 记录长度严格一致，避免隐式 ABI 对齐或补齐。
+- Get 更新目标 UDT 的现有字段，不整体替换 destination，因此顶层和嵌套 UDT 的 declaration identity 得以保留。
+- 新增 Random UDT 读写往返、嵌套 identity、记录长度不匹配、类型不匹配测试。
+- `NewVBAUDTLayout` 增加 16 MiB 记录上限，避免恶意/错误大 offset 导致超大内存分配，并添加边界测试。
+- 尚未接入 VBA 源码 `Get #` / `Put #` 语句 AST 执行链，也未通过 Office 实测确认 ABI 布局；本次是可供执行层调用的 typed Random I/O API。
+
+### 下一步
+1. 先跑 `go test ./internal/interpreter -run 'VBAUDT|RandomFileUDT'` 和全量测试；当前 CI 无可用 Runner 日志，不能据此判定通过。
+2. 把 `UserTypeDeclaration` 的字段 AST 与 ProjectScopes 解析结果转换成显式布局；偏移必须来自明确的 VBA ABI 规则/配置，未确认的布局继续拒绝，不按 Go struct 推断。
+3. 接入执行器 `Get #` / `Put #` 对 UDT 变量的序列化分支，并测试 `On Error` / Err.Number 映射。
+4. 建立 Office 32-bit / 64-bit 实际文件样例，确认 String 编码、Boolean 宽度、字段对齐、记录长度和嵌套 UDT 语义。
