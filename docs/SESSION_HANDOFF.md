@@ -1,3 +1,12 @@
+## 2026-12-03 — Collection 默认 Item Let/Set 参数验证
+
+- `internal/runtime/collection_test.go` 新增 LetDefaultWithArguments 标量赋值成功测试。
+- 新增 SetDefaultWithArguments 标量拒绝及失败原子性测试：错误为 ErrKindMismatch，原始值不变。
+- 这些测试只锁定当前 Runtime API 的约束；不能据此认定 VBA Collection.Item 允许或禁止相同赋值语法。下一步必须先用真实 Office VBA 行为或可信兼容性资料确认，再补 Interpreter 端到端测试。
+- 提交：6db314bd。CI 待有效 Go 1.23 Runner。
+- 后续优先：追踪 Interpreter Let/Set 的赋值目标分派，确认 Collection.Item 和 Dictionary.Item 的属性可写性、默认成员语义及对象赋值行为。
+
+---
 ## 2026-12-03 — Collection 对象引用与 Nothing 回归
 
 - `internal/runtime/collection_test.go` 新增对象身份和 Nothing 回归：Add/Item/For Each 均保持宿主对象指针身份；Nothing 在存储、key 读取和枚举时保持 NothingKind。
