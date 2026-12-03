@@ -1,3 +1,10 @@
+### P6 — Collection Unicode 键比较回归（2026-12-03，待 CI 验收）
+
+- 新增 `internal/runtime/collection_test.go` 测试 `TestCollectionKeysUseUnicodeCaseInsensitiveComparison`。
+- 使用 `Key` 与 `key/KEY` 验证 Collection 键查找、重复键拒绝、Before 锚点插入和 Remove 的比较规则一致；并验证重复键失败后集合数量不变。
+- 当前实现依赖 `strings.EqualFold`，本次补充的是语义回归覆盖，没有改动生产逻辑。
+- 提交：`6978d96f`。尚未取得 Go 1.23 Runner 执行结果，不标记为通过。
+
 ### P6 — WithEvents Unicode 标识符匹配修复（2026-12-03，待 CI 验收）
 
 - 修复 `bindWithEvents` 的事件处理器后缀提取：之前先按规范化标识符匹配前缀，却使用原始字段名 UTF-8 字节长度切片原始过程名；Unicode 大小写折叠改变字节长度时会截取错误的事件名。
