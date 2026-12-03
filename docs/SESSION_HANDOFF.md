@@ -2505,3 +2505,18 @@
 2. 把 `UserTypeDeclaration` 的字段 AST 与 ProjectScopes 解析结果转换成显式布局；偏移必须来自明确的 VBA ABI 规则/配置，未确认的布局继续拒绝，不按 Go struct 推断。
 3. 接入执行器 `Get #` / `Put #` 对 UDT 变量的序列化分支，并测试 `On Error` / Err.Number 映射。
 4. 建立 Office 32-bit / 64-bit 实际文件样例，确认 String 编码、Boolean 宽度、字段对齐、记录长度和嵌套 UDT 语义。
+
+
+## 2026-12-03 — VBA 源码 Get/Put 的 UDT identity 修复
+
+- 检查发现 UDT 的显式布局已能在 `executeGetFile` / `executePutFile` 使用，但 Get 分支调用 `DecodeVBAUDTValue` 创建匿名新 UDT，随后赋值会丢失原目标声明 identity（嵌套 UDT identity 也可能丢失）。
+- 修复 `executeGetFile`：改为 `decodeVBAUDTInto(layout, current, data)`，在既有目标 UDT 副本上逐字段更新，并递归复用嵌套目标字段，从而保留顶层及嵌套 identity。
+- 新增源代码级 Random `Put #` / `Get #` 集成测试，覆盖嵌套 UDT、记录长度大于布局长度的 padding、读回字段值和两层 declaration identity。
+- 当前 UDT Get/Put 仍依赖显式 `RegisterVBAUDTLayout`；尚未从 `UserTypeDeclaration` 自动解析字段偏移。布局 ABI、String 编码与 Office 32/64 位差分仍待验证。
+- 本轮只修复已存在的 UDT Get 路径，不增加兼容任务完成计数；登记进度沿用 342/524（65.3%），仅为历史登记任务交付率。
+
+### 下一步
+1. 运行 `go test ./internal/interpreter -run 'UDT|GetPut'` 与 `go test ./...`；当前只能看到 Actions Job 没有 steps/logs 的失败状态，不能据此归因代码。
+2. 检查并完善 UDT 目标表达式：目前 Get 仍限定简单标识符，评估成员变量/数组元素作为目标的合法性与 lvalue 写回方式。
+3. 自动解析 UserTypeDeclaration 的字段 TypeReference、数组维度与嵌套类型；offset 使用可配置 ABI profile，未验证的字段组合拒绝自动布局。
+4. 通过真实 Office 样例校验固定 String、数组、嵌套 UDT、padding、记录长度和 Get/Put 的实际字节流。
