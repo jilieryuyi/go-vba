@@ -1,3 +1,9 @@
+### P4 — Implements 接口签名比较完整性（2026-12-03，待验证）
+
+- 接口实现签名检查补齐固定长度 String 宽度、参数数组标记及维度上下界、Optional 默认表达式比较。
+- 新增固定长度 String、数组维度、Optional 默认值三组签名一致性测试。
+- 提交：`bf82eaff`（实现）、`9ff956c4`（测试）。尚无有效 Runner 结果，待执行 gofmt、go test ./...、go vet ./...。
+
 ### P4 — Host class method ByRef 参数元数据统一（2026-12-03，待验证）
 
 - 宿主 `InvokeMember` 与 indexed Property Let/Set 统一构造携带声明元数据的 ByRef 临时 cell；保留固定长度 String、对象类型及 UDT identity。
