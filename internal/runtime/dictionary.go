@@ -235,7 +235,10 @@ func (d *Dictionary) SetKey(oldKey, newKey Variant) error {
 	position := -1
 	for i, existing := range d.keys {
 		normalized, keyErr := d.key(existing)
-		if keyErr == nil && normalized == oldNormalized {
+		if keyErr != nil {
+			return fmt.Errorf("Scripting.Dictionary rename index scan: %w", keyErr)
+		}
+		if normalized == oldNormalized {
 			position = i
 			break
 		}
@@ -244,6 +247,8 @@ func (d *Dictionary) SetKey(oldKey, newKey Variant) error {
 		return fmt.Errorf("%w: %s", ErrDictionaryKeyMissing, oldNormalized)
 	}
 
+	// Do not mutate either index until every comparer call needed to locate
+	// the ordered key has succeeded.
 	delete(d.values, oldNormalized)
 	d.values[newNormalized] = value
 	d.keys[position] = newKey.Clone()
@@ -263,14 +268,22 @@ func (d *Dictionary) Remove(key Variant) error {
 	if _, exists := d.values[normalized]; !exists {
 		return fmt.Errorf("%w: %s", ErrDictionaryKeyMissing, normalized)
 	}
-	delete(d.values, normalized)
+	position := -1
 	for i, existing := range d.keys {
 		existingKey, keyErr := d.key(existing)
-		if keyErr == nil && existingKey == normalized {
-			d.keys = append(d.keys[:i], d.keys[i+1:]...)
+		if keyErr != nil {
+			return fmt.Errorf("Scripting.Dictionary remove index scan: %w", keyErr)
+		}
+		if existingKey == normalized {
+			position = i
 			break
 		}
 	}
+	if position < 0 {
+		return fmt.Errorf("%w: %s", ErrDictionaryKeyMissing, normalized)
+	}
+	delete(d.values, normalized)
+	d.keys = append(d.keys[:position], d.keys[position+1:]...)
 	return nil
 }
 
