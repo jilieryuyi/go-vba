@@ -4,6 +4,12 @@
 
 ## 1. 总体状态
 
+### P4 — Property Set ByRef 对象值参数回归（2026-12-03，待验证）
+
+- 增加 ByRef Property Set 对象参数测试，覆盖临时参数 cell 的对象类型元数据及对象引用写入/读取。
+- 本轮相关提交：`bf02c648`、`c4cebe7f`、`493e86b3`、`276ba9f3`、`24639504`。CI failure 的 job steps/logs 不可读取（BlobNotFound），无法判定测试是否实际执行。
+
+
 ### P4 — Property Let/Set ByRef 值参数声明元数据（2026-12-03，待验证）
 
 - 标量及 indexed Property Let/Set 统一构造 ByRef 临时值 cell，携带固定长度 String、对象类型、UDT identity 等必要声明元数据。
