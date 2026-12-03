@@ -2138,3 +2138,17 @@
 1. 继续审查 FileSystem 元数据与 Provider 行为边界，重点检查 `Kill` 的通配符删除与目录条目过滤是否统一识别属性位。
 2. 设计 Open 的 Shared / Lock 扩展时保留现有 `FileSystemIO` 源码兼容性，通过独立可选能力接口实现。
 3. 处理 Actions Runner 未分配问题，取得有效的测试执行证据。
+
+
+## 2026-12-03 — Kill 通配符目录安全契约
+
+- 明确 `FileSystemPatternMutator.RemoveFiles` 的 Provider 契约：通配符删除不得将目录作为普通文件删除；目录可由 `VBAFileInfo.IsDir` 或 `Attributes` 中的 `vbDirectory` 位表示。
+- 更新测试 Provider 的通配符删除过滤逻辑，统一调用 `vbaFileInfoIsDir`。
+- 新增 `Kill("*.txt")` 回归：普通匹配文件应删除，仅通过 `vbDirectory` 标识的 `directory.txt` 必须保留。
+- 契约提交：`67fec55`；测试提交：`3652eb1`。CI 尚未提供真实 Runner 执行证据，不宣称测试通过。
+
+### 下一步
+
+1. Open Shared / Lock 语法和 Provider 扩展仍需按微软 VBA 定义核验后再实现。
+2. 继续处理文件 I/O 的 Provider 故障注入和端到端错误状态验证。
+3. 检查 Actions Runner 分配问题；在有效环境执行 `gofmt`、`go test ./...`、`go vet ./...`。
