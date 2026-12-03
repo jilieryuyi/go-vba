@@ -1,3 +1,16 @@
+## 2026-12-03 — Dictionary.Key 键重命名
+
+- 新增 `Dictionary.SetKey(oldKey, newKey)`，采用写锁保证重命名过程原子性；按当前 CompareMode 规范化查找和冲突检查。
+- 重命名保留原有 item 和插入顺序；同一逻辑键仅大小写改变时更新 Keys() 中保存的原始 key Variant。
+- 缺失旧键返回 `ErrDictionaryKeyMissing`；新键冲突返回 `ErrDictionaryKeyExists`。
+- 接入 indexed property Let：`dict.Key("old") = "new"`。
+- 测试：runtime 3 组场景 + interpreter 端到端场景。
+- 官方依据：https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/key-property
+- 提交：`0ee4eef8`、`99678e1e`、`a000d00a`。CI 待有效 Runner。
+- 下一步：检查 Key 重命名为 Variant 非字符串值时的实际 VBScript 行为；进一步完善 Dictionary CompareMode 和错误号映射。
+
+---
+
 ## 2026-12-03 — Dictionary.Item 缺失键隐式添加语义
 
 - 修复 `Dictionary.Item`：对不存在的键执行读取时，自动插入该 key，value 为 Empty；使用写锁避免 map/key slice 并发写入。
