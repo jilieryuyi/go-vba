@@ -119,3 +119,38 @@ func TestRandomDynamicVariantArrayRejectsObjectElement(t *testing.T) {
 		t.Fatal("expected object Variant element to be rejected")
 	}
 }
+
+
+func TestVBAFileUDTCodecUsesExplicitOffsetsAndPreservesIdentity(t *testing.T) {
+	layout := vbaUDTLayout{TypeName: "RecordInfo", Size: 12, Fields: []vbaUDTFieldLayout{{Name: "Code", Kind: runtime.IntegerKind, Offset: 0}, {Name: "Amount", Kind: runtime.DoubleKind, Offset: 4}}}
+	identity := "project-a:module1:recordinfo"
+	value := runtime.UserDefinedValueWithIdentity("RecordInfo", identity, map[string]runtime.Variant{"Code": runtime.Integer(23), "Amount": runtime.Double(12.5)})
+	encoded, err := encodeVBAFileUDT(value, layout)
+	if err != nil { t.Fatal(err) }
+	if len(encoded) != 12 || encoded[2] != 0 || encoded[3] != 0 { t.Fatalf("encoded UDT = %v; want 12-byte record with explicit padding", encoded) }
+	destination := runtime.UserDefinedValueWithIdentity("RecordInfo", identity, map[string]runtime.Variant{"Code": runtime.Integer(0), "Amount": runtime.Double(0)})
+	decoded, err := decodeVBAFileUDT(destination, encoded, layout)
+	if err != nil { t.Fatal(err) }
+	gotCode, err := decoded.Field("code")
+	if err != nil { t.Fatal(err) }
+	code, _ := gotCode.Int64()
+	gotAmount, err := decoded.Field("AMOUNT")
+	if err != nil { t.Fatal(err) }
+	amount, _ := gotAmount.Float64()
+	gotIdentity, _ := decoded.UserDefinedTypeIdentity()
+	if code != 23 || amount != 12.5 || gotIdentity != identity { t.Fatalf("decoded UDT = Code %d, Amount %v, identity %q", code, amount, gotIdentity) }
+}
+
+func TestVBAFileUDTCodecRejectsInvalidLayoutsAndMismatchedValues(t *testing.T) {
+	value := runtime.UserDefinedValue("Pair", map[string]runtime.Variant{"A": runtime.Long(1), "B": runtime.Long(2)})
+	tests := []struct { name string; layout vbaUDTLayout }{
+		{name: "overlap", layout: vbaUDTLayout{TypeName: "Pair", Size: 8, Fields: []vbaUDTFieldLayout{{Name: "A", Kind: runtime.LongKind, Offset: 0}, {Name: "B", Kind: runtime.LongKind, Offset: 2}}}},
+		{name: "out of bounds", layout: vbaUDTLayout{TypeName: "Pair", Size: 4, Fields: []vbaUDTFieldLayout{{Name: "A", Kind: runtime.LongKind, Offset: 1}}}},
+		{name: "duplicate field", layout: vbaUDTLayout{TypeName: "Pair", Size: 8, Fields: []vbaUDTFieldLayout{{Name: "A", Kind: runtime.LongKind, Offset: 0}, {Name: "a", Kind: runtime.LongKind, Offset: 4}}}},
+	}
+	for _, test := range tests { t.Run(test.name, func(t *testing.T) { if _, err := encodeVBAFileUDT(value, test.layout); err == nil { t.Fatal("expected invalid layout error") } }) }
+	wrongType := runtime.UserDefinedValue("Other", map[string]runtime.Variant{"A": runtime.Long(1), "B": runtime.Long(2)})
+	layout := vbaUDTLayout{TypeName: "Pair", Size: 8, Fields: []vbaUDTFieldLayout{{Name: "A", Kind: runtime.LongKind, Offset: 0}, {Name: "B", Kind: runtime.LongKind, Offset: 4}}}
+	if _, err := encodeVBAFileUDT(wrongType, layout); err == nil { t.Fatal("expected UDT type mismatch") }
+	if _, err := decodeVBAFileUDT(value, make([]byte, 4), layout); err == nil { t.Fatal("expected truncated UDT record error") }
+}
