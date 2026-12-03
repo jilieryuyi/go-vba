@@ -3436,3 +3436,10 @@
 - 新增 TestClassObjectValuedPropertyDelegatesToChildDefaultMember：子类 Child 以 Item Property Get/Let 为默认成员；Parent.Child 为零参数 object-valued Property Get，Set parent.Child=child 后，验证 parent.Child(2)=63 与读取。
 - 覆盖 classInstance.invokePropertyGetDefault 和 assignThroughPropertyGetDefault 委派路径。Commit：822990f26191d14072895bbea143b3ba7dea3c43。
 - 下一步扩展 Set 默认成员对象引用、ByRef 索引参数回写、命名索引参数；之后检查委派递归/循环保护是否缺失。CI 的 job logs/steps 多次不可用，需继续确认新提交是否能取得真实 runner 输出。
+
+
+## 2026-12-04 — 默认 Property Set 对象引用测试
+
+- 新增 TestClassDefaultIndexedPropertySetPreservesObjectReference：验证 Set item(1)=child 走默认 Property Set，并且 item(1) 读回对象保持同一引用。使用独立 testHostObject fixture。
+- Commit：26843df8a88fc9418599e55b82bad4f9b60c73c9。
+- 下一步继续补命名索引参数、ByRef 索引回写；随后复核默认成员委派递归的终止/深度保护。
