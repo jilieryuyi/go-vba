@@ -69,3 +69,66 @@ func TestCrossModulePublicEnumByRefAcceptsSharedDeclaration(t *testing.T) {
 		t.Fatalf("current = %v, want 1", got)
 	}
 }
+
+
+func TestByValEnumParameterAcceptsValueWithoutMatchingDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ByValEnumValues",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "plainNumber", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "result", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			procedure("CaptureMode", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Mode"}}}, nil,
+				"result = value"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("ByValEnumValues", parseStatementsForContext("plainNumber = 7: CaptureMode plainNumber")); err != nil {
+		t.Fatalf("ByVal Enum parameter should accept a Long value: %v", err)
+	}
+	value, err := ctx.modules["byvalenumvalues"].variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 7 {
+		t.Fatalf("result = %v, want 7", got)
+	}
+}
+
+func TestByValEnumParameterCopiesEnumValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ByValEnumCopy",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "current", Type: &ast.TypeReference{Name: "Mode"}},
+				{Name: "result", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			procedure("CaptureMode", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Mode"}}}, nil,
+				"value = 9: result = value"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("ByValEnumCopy", parseStatementsForContext("current = 1: CaptureMode current")); err != nil {
+		t.Fatalf("ByVal Enum call: %v", err)
+	}
+	for name, want := range map[string]int64{"current": 1, "result": 9} {
+		value, err := ctx.modules["byvalenumcopy"].variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Fatalf("%s = %v, want %d", name, got, want)
+		}
+	}
+}
