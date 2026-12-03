@@ -55,7 +55,7 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 	}
 	if n, err := io.ReadFull(file.stream, data); err != nil {
 		return data[:0], fmt.Errorf("Get: read %d of %d bytes: %w", n, count, err)
-}
+	}
 	return data, nil
 }
 
@@ -84,7 +84,7 @@ func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byt
 	n, err := file.stream.Write(data)
 	if err != nil {
 		return fmt.Errorf("Put: write %d of %d bytes: %w", n, len(data), err)
-}
+	}
 	if n != len(data) {
 		return fmt.Errorf("Put: write %d of %d bytes: %w", n, len(data), io.ErrShortWrite)
 	}
@@ -128,7 +128,7 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 	data := make([]byte, int(file.recordLen))
 	if n, err := io.ReadFull(file.stream, data); err != nil {
 		return nil, fmt.Errorf("Get: read record %d: read %d of %d bytes: %w", record, n, len(data), err)
-}
+	}
 	return data, nil
 }
 
@@ -158,7 +158,7 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	n, err := file.stream.Write(data)
 	if err != nil {
 		return fmt.Errorf("Put: write record %d: wrote %d of %d bytes: %w", record, n, len(data), err)
-}
+	}
 	if n != len(data) {
 		return fmt.Errorf("Put: write record %d: wrote %d of %d bytes: %w", record, n, len(data), io.ErrShortWrite)
 	}
