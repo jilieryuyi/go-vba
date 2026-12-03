@@ -60,3 +60,86 @@ func TestVBAUDTValueLayoutRejectsMismatchedTypeAndFields(t *testing.T) {
 		t.Fatal("expected missing field error")
 	}
 }
+
+
+func TestDecodeVBAUDTArrayIntoPreservesElementDeclarationIdentities(t *testing.T) {
+	pointLayout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
+		{Name: "X", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Y", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	drawingLayout, err := NewVBAUDTLayout("Drawing", []VBAUDTFieldLayout{
+		{Name: "Points", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.UserDefinedKind,
+			ArrayElementNested: &pointLayout, ArrayBounds: []runtime.ArrayBound{{Lower: 1, Upper: 2}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourcePoints, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, pair := range [][2]int32{{10, 20}, {30, 40}} {
+		if err := sourcePoints.SetArrayAt([]int64{int64(i + 1)}, runtime.UserDefinedValue("Point", map[string]runtime.Variant{
+			"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+		})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	source := runtime.UserDefinedValue("Drawing", map[string]runtime.Variant{"Points": sourcePoints})
+	encoded, err := EncodeVBAUDTValue(drawingLayout, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const identity1 = "project:geometry:point#1"
+	const identity2 = "project:geometry:point#2"
+	destinationPoints, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, identity := range []string{identity1, identity2} {
+		if err := destinationPoints.SetArrayAt([]int64{int64(i + 1)}, runtime.UserDefinedValueWithIdentity("Point", identity, map[string]runtime.Variant{
+			"X": runtime.Long(0), "Y": runtime.Long(0),
+		})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	destination := runtime.UserDefinedValueWithIdentity("Drawing", "project:geometry:drawing", map[string]runtime.Variant{
+		"Points": destinationPoints,
+	})
+	decoded, err := decodeVBAUDTInto(drawingLayout, destination, encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	drawingIdentity, _ := decoded.UserDefinedTypeIdentity()
+	if drawingIdentity != "project:geometry:drawing" {
+		t.Fatalf("drawing identity = %q", drawingIdentity)
+	}
+	gotPoints, err := decoded.Field("Points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, wantIdentity := range []string{identity1, identity2} {
+		point, err := gotPoints.ArrayAt([]int64{int64(i + 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		identity, _ := point.UserDefinedTypeIdentity()
+		x, err := point.Field("X")
+		if err != nil {
+			t.Fatal(err)
+		}
+		y, err := point.Field("Y")
+		if err != nil {
+			t.Fatal(err)
+		}
+		xv, _ := x.Int64()
+		yv, _ := y.Int64()
+		if identity != wantIdentity || xv != int64((i+1)*20-10) || yv != int64((i+1)*20) {
+			t.Fatalf("element %d: identity=%q X=%d Y=%d", i+1, identity, xv, yv)
+		}
+	}
+}
