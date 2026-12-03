@@ -8,6 +8,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 type classDefinition struct {
@@ -235,7 +236,15 @@ func sameExpression(left, right ast.Expression) bool {
 	switch l := left.(type) {
 	case *ast.LiteralExpression:
 		r, ok := right.(*ast.LiteralExpression)
-		return ok && l.Token.Kind == r.Token.Kind && strings.EqualFold(l.Token.Lexeme, r.Token.Lexeme)
+		if !ok || l.Token.Kind != r.Token.Kind {
+			return false
+		}
+		// VBA identifiers and keywords are case-insensitive, but string and
+		// date literal contents are values and must retain their exact spelling.
+		if l.Token.Kind == token.Keyword {
+			return strings.EqualFold(l.Token.Lexeme, r.Token.Lexeme)
+		}
+		return l.Token.Lexeme == r.Token.Lexeme
 	case *ast.IdentifierExpression:
 		r, ok := right.(*ast.IdentifierExpression)
 		return ok && strings.EqualFold(l.Name, r.Name)
