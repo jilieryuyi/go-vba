@@ -1,3 +1,4 @@
+- 新增 Get 目标数组身份错误测试 `TestGetRejectsUDTArrayDestinationFromDifferentDeclarationIdentity`，确保错误发生在读取/赋值前；提交 `181824fdd0bcfa35ab840e4f8e12306455c603f0`。
 ## 2026-12-03 — UDT 数组文件读写声明身份校验
 
 - 固定 UDT 数组 Binary/Random Put 和 Get 现在逐项校验元素 UDT 名称及 declaration identity，避免同名异声明类型跨项目/模块混用；identity-less host 值仍受现有显式兼容策略控制。
