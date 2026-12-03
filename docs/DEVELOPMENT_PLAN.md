@@ -1473,3 +1473,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] WithEvents handler 自身的 On Error Resume Next 应只处理当前 handler 过程中的 VBA 错误，不得泄漏到触发事件的调用方。
 - [ ] handler 在错误后继续执行，事件分发正常返回，调用方执行帧与错误处理状态正确恢复。
 - **实现状态：** 新增显式 Err.Raise 777 的 handler-local 集成测试，验证错误后继续赋值、调用方 resumeNext 不被污染，待 Go 1.23 CI 验收。
+
+### P6-WITHEVENTS-NESTED-HANDLER-RESUME-NEXT — 嵌套事件错误由外层 handler 接管（2026-12-03）
+- [ ] 外层 WithEvents handler 的 Resume Next 能接管其触发的内层事件 handler 未处理错误，并从触发内层事件的下一条语句继续执行。
+- [ ] Err.Number/Source/Description 保留内层错误元数据；Resume Next 状态不泄漏到根调用方，所有执行帧字段正确恢复。
+- **实现状态：** 已新增源码级集成测试，覆盖 Err.Raise 778、外层 handler 后续赋值、Err.Number 与根调用帧恢复；测试提交 b7810d35，待 Go 1.23 CI 验收。
