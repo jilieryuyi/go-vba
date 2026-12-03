@@ -3780,3 +3780,10 @@
 - 覆盖 `fs.ErrExist` → VBA 58、`fs.ErrNotExist` → VBA 53、`fs.ErrPermission` → VBA 70，并验证多层错误包装后 cause 链仍可通过 `errors.Is` 识别。
 - 测试提交：`c7f5bc09d61894e70ebbf73bb04b2232b1cc8479`。
 - 本轮未执行 Go 工具链；自动化运行尚未取得有效步骤记录，所有新增测试仍标记为待验收。
+
+
+### Name 跨驱动器语义复核（2026-12-03）
+
+- 对照 Microsoft Learn《Name statement》后，修正 Provider 注释：VBA 允许移动文件到其他驱动器；但目录/文件夹只能在同一驱动器内重命名，不能跨驱动器移动。
+- 因此 `ErrDifferentDrive` 不应被 Provider 对所有跨卷文件操作一概返回；应针对实际受限制的操作（尤其目录重命名）返回。解释器不自行解析宿主路径或推断驱动器，仍由 Provider 根据其路径命名空间判断。
+- 代码注释提交：`2c6f9ad357e6af2f42a6c4f4773444e3ba0814d8`。这是 Provider 契约澄清，不改变 FileSystem 接口和运行时行为。
