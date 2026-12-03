@@ -1022,3 +1022,66 @@ func TestGetRejectsUDTArrayDestinationFromDifferentDeclarationIdentity(t *testin
 	}
 	_ = ctx.CloseFileNumber(46)
 }
+
+
+func TestRandomGetPutDynamicUDTArrayFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["dynamic-points.dat"] = &memoryVBAStream{}
+	layout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
+		{Name: "X", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Y", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil { t.Fatal(err) }
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil { t.Fatal(err) }
+	identity := "project:dynamic:Point"
+	defaultPoint := runtime.UserDefinedValueWithIdentity("Point", identity, map[string]runtime.Variant{
+		"X": runtime.Long(0), "Y": runtime.Long(0),
+	})
+	points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -2, Upper: 0}}, defaultPoint)
+	if err != nil { t.Fatal(err) }
+	for index, pair := range map[int64][2]int64{-2: {11, 12}, -1: {21, 22}, 0: {31, 32}} {
+		value := runtime.UserDefinedValueWithIdentity("Point", identity, map[string]runtime.Variant{
+			"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+		})
+		if err := points.SetArrayAt([]int64{index}, value); err != nil { t.Fatal(err) }
+	}
+	if err := ctx.Variables.Declare("points", points, false); err != nil { t.Fatal(err) }
+	cell, err := ctx.findVisibleVariable("points")
+	if err != nil { t.Fatal(err) }
+	cell.arrayDeclared = true
+	cell.arrayFixed = false
+	cell.arrayElementDefault = defaultPoint
+	executeFileSource(t, ctx, "Open \"dynamic-points.dat\" For Random As #47 Len = 40\nPut #47, 1, points")
+	zero := runtime.UserDefinedValueWithIdentity("Point", identity, map[string]runtime.Variant{
+		"X": runtime.Long(0), "Y": runtime.Long(0),
+	})
+	for _, index := range []int64{-2, -1, 0} {
+		if err := points.SetArrayAt([]int64{index}, zero); err != nil { t.Fatal(err) }
+	}
+	if err := ctx.assign("points", points, ast.LetAssignment); err != nil { t.Fatal(err) }
+	executeFileSource(t, ctx, "Get #47, 1, points\nClose #47")
+	got, err := ctx.Variables.Get("points")
+	if err != nil { t.Fatal(err) }
+	bounds, err := got.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -2, Upper: 0}) {
+		t.Fatalf("bounds = %#v, want -2 To 0", bounds)
+	}
+	want := map[int64][2]int64{-2: {11,12}, -1: {21,22}, 0: {31,32}}
+	for index, pair := range want {
+		item, err := got.ArrayAt([]int64{index})
+		if err != nil { t.Fatal(err) }
+		x, _ := item.Field("X"); y, _ := item.Field("Y")
+		xn, _ := x.Int64(); yn, _ := y.Int64()
+		if xn != pair[0] || yn != pair[1] {
+			t.Fatalf("points(%d) = (%d,%d), want (%d,%d)", index, xn, yn, pair[0], pair[1])
+		}
+		actualIdentity, identityErr := item.UserDefinedTypeIdentity()
+		if identityErr != nil || actualIdentity != identity {
+			t.Fatalf("points(%d) identity = %q, %v; want %q", index, actualIdentity, identityErr, identity)
+		}
+	}
+	if size := len(fs.files["dynamic-points.dat"].data); size != 40 {
+		t.Fatalf("Random file size = %d, want 40", size)
+	}
+}
