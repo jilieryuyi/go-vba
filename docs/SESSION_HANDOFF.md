@@ -1,3 +1,14 @@
+## 2026-12-04 — 混合可见性 Property 签名一致性
+
+- 将 Property Get/Let/Set 同名声明的索引参数校验扩展到所有可见性组合，避免 Private getter 或 setter 绕过签名验证。
+- 官方 [MS-VBAL] 规范明确同一模块内同名属性声明的参数列表必须等价，包括参数数量、对应参数名称、类型及参数机制。实现继续复用 samePropertyIndexParameter。
+- 新增测试覆盖 Private Getter/Public Let、Public Getter/Private Let，以及参数名称、类型、ByRef/ByVal 不一致。
+- 实现提交：c4b55a71eba6d77cc28dead339cfca8a8f894d6e；测试提交：6052e5ea9861f1b0b90f176090a933c0a2d05ac2。
+- 下一步：核对 Private/Friend/Public 访问级别合法组合与默认成员路径；注意可见性限制与参数签名一致性是两个不同规则，不能混为一谈。
+- 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...。
+
+---
+
 ## 2026-12-04 — Property Optional/ParamArray 参数限制
 
 - 参考 Microsoft VBA 官方文档补齐 Property Get/Let/Set 参数限制：所有属性访问器参数均不得声明 Optional 或 ParamArray。
