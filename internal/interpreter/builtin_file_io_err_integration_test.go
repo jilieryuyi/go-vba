@@ -123,20 +123,17 @@ Put #1,, value`
 func TestGetPutShortWriteErrorsReachVBAErrNumber(t *testing.T) {
 	tests := []struct {
 		name string
-		mode VBAFileMode
 		open string
 		put  string
 	}{
 		{
 			name: "Binary Put short write",
-			mode: VBAFileBinary,
 			open: `Open "short.bin" For Binary Access Write As #1`,
 			put:  `Put #1,, value`,
 		},
 		{
 			name: "Random Put short write",
-			mode: VBAFileRandom,
-			open: `Open "short.dat" For Random Access Write As #1 Len = 3`,
+undefined			open: `Open "short.dat" For Random Access Write As #1 Len = 4`,
 			put:  `Put #1, 1, value`,
 		},
 	}
