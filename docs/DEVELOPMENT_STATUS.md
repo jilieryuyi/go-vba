@@ -5,6 +5,7 @@
 - 实现提交：c4b55a71eba6d77cc28dead339cfca8a8f894d6e；测试及类型修正：7d3d5494282669ef00ca41db23d3e2481aecc291、12359ee160fa7324fa31ddadbdb35d6979659843、6052e5ea9861f1b0b90f176090a933c0a2d05ac2。
 - 依据：Microsoft [MS-VBAL] Property Declarations 与 Microsoft Learn Writing a property procedure。
 - 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...。
+- CI：Run 47208252716（Go 1.23）已触发重跑；原 Job 144618347490 failure，但 steps/logs_url 均为空，缺少 Runner 执行证据，不能据此判定代码失败或通过。
 
 ### P6 — Property 参数限制（2026-12-04，待 CI 验收）
 - 根据 Microsoft VBA 文档补齐属性访问器参数规则：Property Get、Let、Set 的所有参数均拒绝 Optional 与 ParamArray；此前 Setter 仅拒绝 ParamArray 及值参数 Optional，Getter/索引参数存在缺口。
