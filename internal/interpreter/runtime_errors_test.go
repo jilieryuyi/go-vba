@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"testing"
 
@@ -18,6 +19,9 @@ func TestMapExecutionErrorClassifiesInterpreterFailures(t *testing.T) {
 	}{
 		{name: "procedure call depth", err: ErrProcedureDepth, number: 28, description: "Out of stack space"},
 		{name: "unknown procedure", err: ErrUnknownProcedure, number: 35, description: "Sub or Function not defined"},
+		{name: "bad file mode", err: ErrBadFileMode, number: 54, description: "Bad file mode"},
+		{name: "disk full", err: io.ErrShortWrite, number: 61, description: "Disk full"},
+		{name: "unexpected end of file", err: io.ErrUnexpectedEOF, number: 62, description: "Input past end of file"},
 	}
 
 	for _, test := range tests {
