@@ -1054,13 +1054,11 @@ func TestRandomGetPutDynamicUDTArrayFromSource(t *testing.T) {
 	cell.arrayFixed = false
 	cell.arrayElementDefault = defaultPoint
 	executeFileSource(t, ctx, "Open \"dynamic-points.dat\" For Random As #47 Len = 40\nPut #47, 1, points")
-	zero := runtime.UserDefinedValueWithIdentity("Point", identity, map[string]runtime.Variant{
-		"X": runtime.Long(0), "Y": runtime.Long(0),
-	})
-	for _, index := range []int64{-2, -1, 0} {
-		if err := points.SetArrayAt([]int64{index}, zero); err != nil { t.Fatal(err) }
+	// A dynamic array can be unallocated before Get; the record descriptor
+	// supplies its rank and bounds, while the declaration supplies its UDT type.
+	if err := ctx.assign("points", runtime.UnallocatedArrayWithDefault(defaultPoint), ast.LetAssignment); err != nil {
+		t.Fatal(err)
 	}
-	if err := ctx.assign("points", points, ast.LetAssignment); err != nil { t.Fatal(err) }
 	executeFileSource(t, ctx, "Get #47, 1, points\nClose #47")
 	got, err := ctx.Variables.Get("points")
 	if err != nil { t.Fatal(err) }
