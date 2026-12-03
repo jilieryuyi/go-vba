@@ -1676,3 +1676,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 增加解析单测及 RegisterClassModule 集成拒绝测试。
 - [ ] Go 1.23 Runner 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
 - 实现提交：03bcb12809b6475da92857c4ff3d8234790278c2、65eada83a2bff521093ca5f05b5e8f1b57857fbe、58d1b8226ae59b96a7131a8763e09128901b4436；测试提交：a7f6542817b3d8309e695346e6dc4b4dbc9a6700、28d558eeff357a978b12ad8e35e3378bc2998362。
+
+
+### P6-DEFAULT-MEMBER-DISPATCH-INTEGRATION — 默认成员真实调用链
+- [x] 增加索引默认 Property Get/Let 集成测试，覆盖 item(index) 读取及 item(index)=value 写入。
+- [ ] 补充命名索引参数、ByRef 索引回写、Property Set 对象引用默认成员测试。
+- [ ] 补充对象值 Property Get 的默认成员递归分派读写测试。
+- [ ] 递归链路深度保护及错误语义。
+- [ ] Go 1.23 CI 有可观测执行结果并通过。
