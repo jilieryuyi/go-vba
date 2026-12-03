@@ -2520,3 +2520,16 @@
 2. 检查并完善 UDT 目标表达式：目前 Get 仍限定简单标识符，评估成员变量/数组元素作为目标的合法性与 lvalue 写回方式。
 3. 自动解析 UserTypeDeclaration 的字段 TypeReference、数组维度与嵌套类型；offset 使用可配置 ABI profile，未验证的字段组合拒绝自动布局。
 4. 通过真实 Office 样例校验固定 String、数组、嵌套 UDT、padding、记录长度和 Get/Put 的实际字节流。
+
+
+## 2026-12-03 — UDT Layout 与声明字段类型一致性校验
+
+- `RegisterVBAUDTLayout` 不再只核对字段名称；现在同时校验字段声明类型、数组/标量形状，以及嵌套 UDT 声明名称。
+- 新增 intrinsic 类型名到 runtime Kind 的明确映射（Boolean、Byte、Integer、Long、LongLong、Single、Double、Currency、Date、String，含已支持的类型后缀）。未知别名、Variant/Object 字段和无法确认的类型不会被猜测成某种二进制布局。
+- 新增测试覆盖同字节宽度但语义不同的 Long/Double 字段布局误配，以及数组声明被错误注册为标量布局。
+- 这项校验仅验证声明类型契约，不推断字段 offset、alignment、固定字符串长度或 Office ABI；这些仍需显式布局或后续 ABI profile。未增加登记完成任务数。
+
+### 下一步
+- 完善 UDT 数组字段的维度/上下界核对（当前本轮仅核对数组与标量形状及元素类型）。
+- 引入显式 VBA ABI profile 描述字段 offset/alignment 与 String 编码，避免把 packed 布局误当作 Office ABI。
+- 再推进从语义解析结果生成 layout 的安全路径；跨模块/引用项目 UDT 必须使用既有语义解析身份，不可按同名字符串猜测。
