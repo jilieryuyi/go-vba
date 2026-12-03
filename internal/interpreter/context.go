@@ -3122,7 +3122,10 @@ func (c *EvaluationContext) executeRenameFile(statement *ast.RenameFileStatement
 		return err
 	}
 	if strings.TrimSpace(oldPath) == "" || strings.TrimSpace(newPath) == "" {
-		return fmt.Errorf("Name: old and new pathnames must not be empty")
+		return fmt.Errorf("%w: Name requires non-empty old and new pathnames", ErrBadFileNumber)
+	}
+	if strings.ContainsAny(oldPath, "*?") || strings.ContainsAny(newPath, "*?") {
+		return fmt.Errorf("%w: Name pathnames cannot contain wildcard characters", ErrBadFileNumber)
 	}
 	for number, file := range c.openFiles {
 		if file != nil && file.path == oldPath {
