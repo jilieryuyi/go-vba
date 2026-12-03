@@ -4224,3 +4224,11 @@
 - 新增 `TestByValVariantArrayIsolatedFromCaller`：将调用方数组传入 `ByVal items As Variant`，在过程内修改数组元素，验证调用方数组元素保持原值。
 - 该测试锁定当前设计边界：VBA 数组不能作为声明式 ByVal 数组参数；需要值隔离时可通过 Variant 参数传递，并验证参数绑定阶段的 Variant 值复制语义。
 - 本轮只增加回归测试，尚未取得 Go 测试实际执行结果。提交：`dbc8a491`。
+
+
+### 2026-12-03 — Class lifecycle 声明注册期校验（待验收）
+
+- 类模块注册现在验证 `Class_Initialize` 与 `Class_Terminate` 必须唯一声明为无参数、无返回类型的 `Sub`；错误的 Function / Property / 带参数声明会在注册期拒绝，不再静默绕过生命周期回调。
+- 新增正向与负向注册测试，验证失败不会污染类注册表。
+- 提交：`a01c8bf484c974a0bed20798bb9d0bb38ccac608`、`29c3da953f41ba84ed68e43921a845803e0cccbf`。
+- 尚未获得有效 Go 1.23 Runner 执行结果；本项待 `gofmt`、`go test ./...`、`go vet ./...` 验收，不计入已验证完成项。
