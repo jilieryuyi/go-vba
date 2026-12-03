@@ -1,3 +1,10 @@
+### P6 — WithEvents Unicode 标识符匹配修复（2026-12-03，待 CI 验收）
+
+- 修复 `bindWithEvents` 的事件处理器后缀提取：之前先按规范化标识符匹配前缀，却使用原始字段名 UTF-8 字节长度切片原始过程名；Unicode 大小写折叠改变字节长度时会截取错误的事件名。
+- 现在统一从已规范化的 `procedureName` 与 `prefix` 提取事件后缀。
+- 新增 `TestWithEventsHandlerSuffixUsesCaseFoldedIdentifier`：使用 Kelvin sign（K）验证字段 `Key` 与处理器 `key_Changed` 的大小写不敏感绑定，并检查事件实际执行。
+- 提交：实现 `1833ec89`；回归测试 `0612f1c9`。CI 尚未获得有效 Runner 结果；本项不得标记通过。
+
 ### P6 — 嵌套 WithEvents 回调错误由外层 Resume Next 接管（2026-12-03，待验证）
 
 - 新增源码级回归：外层事件 handler 启用 `On Error Resume Next`，触发内层对象的第二个事件；内层 handler 执行 `Err.Raise 778`，验证错误返回外层 handler 的调用语句并由外层 Resume Next 消费。
