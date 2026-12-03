@@ -2299,3 +2299,20 @@
 - Provider comment 已修正：仅在具体操作违反宿主适用的卷限制时返回 `ErrDifferentDrive`；文件跨驱动器移动若 Provider 支持则应允许。
 - 参考：https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/name-statement
 - 提交：`2c6f9ad357e6af2f42a6c4f4773444e3ba0814d8`。
+
+
+## 2026-12-03 — VBA 53 / 76 路径错误区分
+
+- 最新代码提交：`b27a38b730b0b0c66133c26c521699c99fa13c86`，新增 `internal/interpreter/builtin_filesystem_path_errors_test.go`。
+- 新增 `ErrPathNotFound` → VBA 76，保留 `fs.ErrNotExist` → VBA 53；Runtime catalog 增加 76。
+- `RmDir` 和 `ChDir` 对目标路径 Stat 失败且属于 `fs.ErrNotExist` 时，保留原始 cause 并追加 `ErrPathNotFound`；`MkDir` Provider 可直接返回 sentinel 指示父目录缺失。
+- Microsoft Learn 76 文档列举 Open、MkDir、ChDir、RmDir 等路径解析失败场景：https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/path-not-found-error-76
+- 重要：不要将所有 `fs.ErrNotExist` 全局改为 76；普通文件缺失仍为 53。对于 Open/FileCopy 等，Provider 应按操作上下文区分文件不存在与路径组件不存在。
+- 本轮尚未成功执行 gofmt / go test / go vet。代码新增提交待 Go 1.23 实际执行验收。
+
+### 下一轮建议
+
+1. 审查 `Open`、`FileCopy`、`Kill` 的缺失路径分类：文件本身不存在 53，路径组件不存在 76；优先通过 Provider sentinel / HostError 明确表达，不猜测宿主路径。
+2. 补充 FileCopy、Kill 对已打开文件的 VBA 55 行为。微软文档明确 FileCopy 与 Kill 操作打开文件会报错 55。
+3. 校准 MkDir 目标已存在、RmDir 非空目录等 75/58 场景，优先允许 Provider 返回 HostError 指定精准 VBA Err.Number。
+4. 追踪 Actions runner；当前历史失败 Job 的 `steps=null`、`logs_url=null`，不能据此判断源码通过或失败。
