@@ -332,3 +332,65 @@ func TestRegisterClassModuleRejectsUnsupportedPropertySetterParameters(t *testin
 		})
 	}
 }
+
+
+func TestRegisterClassModuleValidatesPrivatePropertySetters(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "PrivateInvalidSetter",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess,
+				Kind: ast.PropertySetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "value", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("0")},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err == nil {
+		t.Fatal("RegisterClassModule accepted an invalid Private Property Set signature")
+	}
+	if _, exists := ctx.classes["privateinvalidsetter"]; exists {
+		t.Fatal("failed private property validation mutated class registry")
+	}
+}
+
+func TestRegisterClassModuleRejectsMismatchedLetSetIndexSignatures(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	stringType := &ast.TypeReference{Name: "String"}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "MismatchedLetSet",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertyLetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "value", Type: longType, Passing: ast.ByVal},
+				},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertySetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: stringType, Passing: ast.ByVal},
+					{Name: "value", Type: longType, Passing: ast.ByVal},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err == nil {
+		t.Fatal("RegisterClassModule accepted mismatched Property Let/Set index signatures")
+	}
+	if _, exists := ctx.classes["mismatchedletset"]; exists {
+		t.Fatal("failed Let/Set validation mutated class registry")
+	}
+}
