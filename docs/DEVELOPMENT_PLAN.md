@@ -1484,3 +1484,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] WithEvents 字段名与事件处理器名前缀完成 VBA 大小写不敏感匹配后，事件名后缀必须从同一规范化标识符中提取，不得使用原始 UTF-8 字节长度切片。
 - [ ] 增加 Kelvin sign（K）大小写折叠回归测试，验证 `Key` 字段能正确绑定 `key_Changed` 处理器并接收事件。
 - **实现状态：** `internal/interpreter/events.go` 已改为从规范化的 `procedureName` 提取事件后缀；`internal/interpreter/with_events_test.go` 新增集成回归测试。代码提交 1833ec89、测试提交 0612f1c9；待 Go 1.23 CI 验收。
+
+
+### P6-COLLECTION-UNICODE-KEYS — Collection 键的 Unicode 大小写不敏感语义（2026-12-03）
+- [ ] Collection 的键查找、重复键检测、Before/After 锚点查找与 Remove 使用一致的 VBA 大小写不敏感比较。
+- [ ] Kelvin sign（K）与 ASCII k/K 的 Unicode 折叠回归测试覆盖完整键操作路径。
+- **实现状态：** 现有 `strings.EqualFold` 路径已增加 `TestCollectionKeysUseUnicodeCaseInsensitiveComparison`，覆盖查找、重复检测、Before 插入与 Remove。提交 `6978d96f`，待 Go 1.23 CI 验收。
+
