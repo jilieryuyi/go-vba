@@ -2498,7 +2498,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			return fmt.Errorf("Get: UDT %s has no explicitly registered byte layout", typeName)
 		}
 		udtLayout = &layout
-	} else if current.Kind() == runtime.ArrayKind && !dynamicArray && cell.arrayElementDefault.Kind() == runtime.UserDefinedKind {
+	} else if current.Kind() == runtime.ArrayKind && cell.arrayElementDefault.Kind() == runtime.UserDefinedKind {
 		if identityErr := c.validateVBAUDTArrayDeclarationIdentity(current, cell.arrayElementDefault, "Get"); identityErr != nil {
 			return identityErr
 		}
@@ -2648,7 +2648,9 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		// nested declaration identities) survives Get # assignment.
 		value, err = decodeVBAUDTInto(*udtLayout, current, data)
 	} else if current.Kind() == runtime.ArrayKind {
-		if file.mode == VBAFileRandom && dynamicArray {
+		if file.mode == VBAFileRandom && dynamicArray && udtArrayLayout != nil {
+			value, err = decodeVBAFileDynamicUDTArray(*udtArrayLayout, cell.arrayElementDefault, data)
+		} else if file.mode == VBAFileRandom && dynamicArray {
 			value, err = decodeVBAFileDynamicArray(cell.arrayElementDefault, data)
 		} else if udtArrayLayout != nil {
 			value, err = decodeVBAFileUDTArrayInto(*udtArrayLayout, current, data)
@@ -2756,7 +2758,23 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		switch value.Kind() {
 		case runtime.ArrayKind:
 			if file.mode == VBAFileRandom && dynamicArray {
-				if dynamicElementKind == runtime.EmptyKind {
+				if arrayElementDefault.Kind() == runtime.UserDefinedKind {
+					if identityErr := c.validateVBAUDTArrayDeclarationIdentity(value, arrayElementDefault, "Put"); identityErr != nil {
+						err = identityErr
+						break
+					}
+					typeName, typeErr := arrayElementDefault.UserDefinedTypeName()
+					if typeErr != nil {
+						err = typeErr
+						break
+					}
+					layout, exists := c.udtLayouts[normalizeIdentifier(typeName)]
+					if !exists {
+						err = fmt.Errorf("Put: dynamic UDT array element %s has no explicitly registered byte layout", typeName)
+					} else {
+						data, err = encodeVBAFileDynamicUDTArray(layout, value)
+					}
+				} else if dynamicElementKind == runtime.EmptyKind {
 					err = fmt.Errorf("Put: dynamic arrays with Variant elements are not yet supported")
 				} else {
 					data, err = encodeVBAFileDynamicArray(value, dynamicElementKind)
