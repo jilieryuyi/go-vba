@@ -2005,3 +2005,14 @@
 - 实现提交：`163a8ef`、`504e11e`、`6c5a6a8`；测试提交：`9c04321`、`148109a`。
 - 尚未获得有效 Runner steps/logs；未确认 gofmt、`go test ./...`、`go vet ./...`。
 - 下一步：将错误映射扩展到文件句柄操作，并以真实执行脚本验证 `On Error Resume Next` 下的 `Err.Number`、`Err.Description` 和 HostError 元数据。
+
+
+## 2026-12-03 — P8：文件句柄错误与 Err 状态
+
+- VBA 错误目录新增 52（Bad file name or number）、55（File already open）、62（Input past end of file）。
+- 文件句柄未打开、文件号无效映射到 52；重复打开已占用的 VBA 文件号映射到 55。
+- `Input #` / `Line Input #` 读到 EOF 时转换为 VBA 62。
+- 增加真实解释器脚本回归：`On Error Resume Next` 后读取到 EOF、重复 Open 文件号、调用 `EOF(99)`，再读取 `Err.Number` / `Err.Description`。
+- 实现提交：`6f162dc`、`754f7f1`、`4e0ade9`、`5eae97b`、`de2fa70`、`779052a`、`539c074`；测试提交：`b3b3fb7`、`896f3fb`。
+- 未获得有效 Actions Runner steps/logs；尚未确认 gofmt、`go test ./...`、`go vet ./...`。
+- 下一步：补齐 Open 模式/权限组合的标准 VBA 错误分类，并核查文件读写失败、短写、随机记录越界的错误号及 Resume Next 行为。
