@@ -38,7 +38,7 @@ func TestFileCopyAndKillRejectOpenFiles(t *testing.T) {
 }
 
 func TestFileCopyAndKillUseProviderPathIdentityForOpenFiles(t *testing.T) {
-	provider := &pathIdentityFileSystem{
+	provider := &caseInsensitivePathIdentityFileSystem{
 		testFileSystem: filesystemFixture(),
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
