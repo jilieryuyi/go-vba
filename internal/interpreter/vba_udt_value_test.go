@@ -51,6 +51,39 @@ func TestFixedLengthStringDefaultsAreSpacePadded(t *testing.T) {
 	}
 }
 
+func TestFixedLengthStringAssignmentsPadAndTruncateByUTF16Units(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "FixedLengthStringAssignment",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "code", Type: &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("3")}},
+				{Name: "wide", Type: &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("2")}},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register fixed-length String declarations: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(`
+code = "ABCDE"
+wide = "😀"
+code = "xy"
+`)); err != nil {
+		t.Fatalf("assign fixed-length strings: %v", err)
+	}
+	for name, want := range map[string]string{"code": "xy ", "wide": "😀"} {
+		got, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		textValue, err := got.Text()
+		if err != nil || textValue != want {
+			t.Fatalf("%s = %q, %v; want %q", name, textValue, err, want)
+		}
+	}
+}
+
 func TestVBAUDTValueLayoutRoundTrip(t *testing.T) {
 	layout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
 		{Name: "X", Kind: runtime.LongKind, Offset: 0},
