@@ -1,3 +1,12 @@
+## 2026-12-03 — ByVal 具名 UDT 的嵌套 UDT 数组元素隔离
+
+- 新增 `TestByValTypedUDTDeepCopiesNestedUDTArrayElements`：定义 `Drawing`，其 `Points(0 To 1)` 为固定 `Point` UDT 数组；将 Drawing 作为具名 UDT ByVal 参数传入过程并修改两个元素字段，调用方两个元素都必须保持原值。
+- 该测试补齐此前 ByVal UDT + 标量/数组字段测试未覆盖的“UDT 字段 → UDT 数组 → UDT 元素字段”递归复制路径。
+- 本轮只新增行为测试，不更改生产逻辑；尚未获得有效 Go Runner 结果，测试保持待验证状态。
+- 提交：`3eb5d85f`。
+
+---
+
 ## 2026-12-03 — ByVal Variant 数组中的嵌套 UDT 深拷贝回归
 
 - 在现有 ByVal Variant 数组隔离测试基础上，新增 `TestByValVariantArrayDeepCopiesNestedUDTValues`：Variant 数组元素包含已声明的 UDT，过程内修改嵌套 UDT 字段，调用方对应字段必须保持原值。
