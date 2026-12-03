@@ -2406,3 +2406,21 @@
 
 - 补充测试提交 `02d3123a767c496aa2aa78d07c35d0330d702fa1`：buffer 设置与 Close 同时失败时同时保留两条错误；Close 失败保留 file number 供重试，Provider 恢复后关闭成功。
 - 对应 Run `47030182832` 的 Job 无 steps/logs，不能作为源码测试失败或通过的证据。
+
+
+## 2026-12-03 — Binary/Random Get/Put 部分读写诊断（待验收）
+
+### 本轮交付
+- Binary Get / Random Get 在读取不足时保留实际读取字节数、目标长度；Random 错误额外保留记录号。
+- Binary Put / Random Put 在 Provider 同时返回部分写入和非空错误时，诊断包含已写入/目标字节数；%w 保留 Provider cause，错误映射仍可识别原始错误。
+- 新增四个回归测试：Binary 部分读、Binary 部分写 + Provider cause、Random 部分读、Random 部分写 + Provider cause。
+- 提交：实现 83ed4b73de587dc2784bf7eee3e2379ff1a172ea；测试 3db411842b44f4968f39a457d170d9ac892415c2；开发日志 b351e6fee09df86df4ff1f6abc4d1f2f2d2795d9。
+
+### CI 与进度
+- Go 1.23 Run 47076913286 failure；Job steps=null、logs_url=null，未分配到可见 Runner 步骤。对先前 Run 47074840480 的重跑也未能获得实际执行。当前无法确认 gofmt、go test ./...、go vet ./...。
+- 任务 P6-08-IO-ERR-DIAG 已登记但未勾选；总体登记进度 342/524（约 65.3%），不代表 VBA/Office 兼容率。
+
+### 下一步
+1. 优先恢复 Go 1.23 CI Runner 的真实执行能力；不要把无 steps 的 Job failure 归咎于代码。
+2. 取得有效测试结果后修复格式/编译/行为问题，再验收本批诊断任务。
+3. 继续扩展 Get/Put 的访问模式、EOF、记录边界及 Err.Number / Description 端到端矩阵。
