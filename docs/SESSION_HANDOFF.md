@@ -2083,3 +2083,20 @@
 2. 将 HostError 保真测试扩展到真实 Close/Seek/Size 调用路径，而不只测统一错误映射器。
 3. 解决 Actions runner 可观测性，确保测试结果有实际执行证据。
 4. 再推进 Open Shared/Lock：先查证 Microsoft VBA 语法与共享锁语义，再设计可选 Provider 能力接口，不破坏现有 FileSystemIO。
+
+
+## 2026-12-03 — P13：Provider HostError 真实调用链与 Random Put 短写
+
+- 使用可注入 Close / Seek / Size / Write 错误的 Provider stream，新增真实文件 API 调用链测试。
+- Close 显式 HostError 440 保留 Number、Description、Source、HelpFile、HelpContext 和 cause。
+- Seek、LOF 的 HostError.Number=0 按 `fs.ErrPermission` 映射为 VBA 70，同时保留宿主描述和 Help 元数据。
+- Random `PutFileRecord` 短写返回 `io.ErrShortWrite` 并映射 VBA 61。
+- 提交：`e8ef0c0`、`382d270`、`668332b`。
+- 当前无有效 CI steps / logs，未执行测试验收，不计入已验收数。
+
+### 下一步
+
+1. 核验 `ReadLineFileNumber` 在 Reader 返回 `n>0, err!=nil` 时的字节消费语义，并增加 Provider 测试。
+2. 检查 Open AST 与 Parser 的 Lock/Shared 语法扩展点，先查官方 VBA 语法和共享模式定义。
+3. 为 Random 文件定位、LOF Long 边界、Put 失败后的文件位置增加端到端测试。
+4. 排查 Actions run 为何没有 steps/logs；workflow YAML 本身配置了 checkout、setup-go、gofmt、go test、go vet，但目前不能确认 runner 是否真正启动。
