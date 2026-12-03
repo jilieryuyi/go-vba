@@ -1,3 +1,12 @@
+## 2026-12-03 — Host indexed Property Let/Set 的 ByRef 索引参数元数据
+
+- 修复 `invokePropertySetter` 的宿主成员调用路径：ByRef 索引参数此前仅创建无声明元数据的临时 cell，现与最后一个赋值参数统一经过 `propertySetterArgument`，保留固定长度 String、对象类型及 UDT 声明身份。
+- 新增 `TestHostIndexedPropertySetterByRefIndexPreservesFixedStringMetadata`，通过 `SetMemberWithArguments` 验证 `String * 2` ByRef 索引参数接收 `ABCDE` 后在 setter 中按固定宽度存储为 `AB`。
+- 实现提交：`5597b964`；测试提交：`f443cb54`。
+- 最新 Actions run `47110157882` 显示 failure，但 job steps 为 null，无法读取日志；当前不能据此判定测试执行或代码失败。Go 1.23 的 `gofmt`、`go test ./...`、`go vet ./...` 仍待有效 Runner 验收。
+
+---
+
 ## 2026-12-03 — Property Set ByRef 对象值参数回归
 
 - 新增 `TestClassPropertySetByRefObjectValueParameter`，覆盖 `Property Set` 的 ByRef 对象值参数，确认临时 cell 携带声明对象类型后，过程参数绑定接受对象引用，setter 能将引用写入类字段，getter 返回原对象。
