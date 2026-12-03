@@ -1645,3 +1645,14 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
 - **依据：** Microsoft [MS-VBAL] Property Declarations 规范及 Microsoft Learn Property procedure 文档。
 - **实现提交：** c4b55a71eba6d77cc28dead339cfca8a8f894d6e；**测试提交：** 6052e5ea9861f1b0b90f176090a933c0a2d05ac2。
+
+
+### P6-PROPERTY-OPTIONAL-INDEX-ARGUMENTS — Property Optional/ParamArray 参数规则修正（2026-12-04）
+- [x] 允许 Property Get 与 Property Let/Set 的索引参数使用 Optional。
+- [x] Property Let/Set 的最终赋值参数必须为必需参数，不能 Optional。
+- [x] Setter 不允许 ParamArray：它既不能占据索引参数位置（后面还有值参数），也不能作为赋值值参数。
+- [x] Property Get 独立 ParamArray 参数不再被过度拒绝；同名 Getter/Setter 仍按对应索引参数签名规则核对。
+- [x] 新增 Optional/ParamArray 合法和非法组合测试，包括 Optional 默认值一致性。
+- [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
+- **依据：** Microsoft Learn Property Get/Let/Set 语法与 Writing a property procedure。
+- **实现提交：** 25d57245468d82d804adf8a3785d15a8d162f04e；**测试提交：** 26bfa9452e2b5eb7c370ae98af51081e5169f8ab、c061716c7b2e282e78da6ad8bdd0ba2ebb8bf28c、93b078651313af2f4b6e8879e73b270eb6460389。
