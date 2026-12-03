@@ -503,3 +503,45 @@ func TestReadOnlyIndexedObjectPropertyRejectsLetAndSet(t *testing.T) {
 		})
 	}
 }
+
+
+// TestWriteOnlyPropertySetStillValidatesReferenceValueType verifies that
+// Property Set's final parameter remains object-compatible even when there
+// is no Property Get accessor to compare against.
+func TestWriteOnlyPropertySetStillValidatesReferenceValueType(t *testing.T) {
+	tests := []struct {
+		name      string
+		kind      ast.ProcedureKind
+		valueType *ast.TypeReference
+		wantError bool
+	}{
+		{name: "write-only Property Set Object", kind: ast.PropertySetProcedure, valueType: &ast.TypeReference{Name: "Object"}, wantError: false},
+		{name: "write-only Property Set Variant", kind: ast.PropertySetProcedure, valueType: &ast.TypeReference{Name: "Variant", IsVariant: true}, wantError: false},
+		{name: "write-only Property Set scalar", kind: ast.PropertySetProcedure, valueType: &ast.TypeReference{Name: "Long"}, wantError: true},
+		{name: "write-only Property Let scalar", kind: ast.PropertyLetProcedure, valueType: &ast.TypeReference{Name: "Long"}, wantError: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			classModule := &ast.Module{
+				Name: "WriteOnlyPropertySetValidation",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{
+					&ast.ProcedureDeclaration{
+						Kind: test.kind,
+						Name: "Sink",
+						Parameters: []*ast.Parameter{{Name: "value", Type: test.valueType, Passing: ast.ByVal}},
+						Body: parseStatementsForContext(""),
+					},
+				},
+			}
+			err := ctx.RegisterClassModule(classModule)
+			if test.wantError && err == nil {
+				t.Fatal("expected invalid write-only Property Set declaration to be rejected")
+			}
+			if !test.wantError && err != nil {
+				t.Fatalf("valid write-only property declaration rejected: %v", err)
+			}
+		})
+	}
+}
