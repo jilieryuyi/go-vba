@@ -412,7 +412,7 @@ func TestCallerResumeNextHandlesUnhandledWithEventsCallbackError(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("missingInEventHandler = value"),
+				Body: parseStatementsForContext("Err.Raise 777, \"Event.Handler\", \"callback failed\""),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
@@ -445,8 +445,8 @@ func TestCallerResumeNextHandlesUnhandledWithEventsCallbackError(t *testing.T) {
 	}
 	errNumber, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
 	if err != nil { t.Fatal(err) }
-	if got, _ := errNumber.Int64(); got != 35 {
-		t.Fatalf("Err.Number after callback failure = %d, want 35", got)
+	if got, _ := errNumber.Int64(); got != 777 {
+		t.Fatalf("Err.Number after callback failure = %d, want 777", got)
 	}
 	if !ctx.resumeNext {
 		t.Fatal("caller Resume Next mode should remain active")
