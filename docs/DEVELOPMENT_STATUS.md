@@ -1,3 +1,11 @@
+### P6 — Dictionary comparer 接入解释器与对象引用验证（2026-12-03，待 CI 验收）
+
+- `EvaluationContext` 新增 `SetDictionaryKeyComparer(runtime.DictionaryKeyComparer)`；内置 `Collection` 不受影响，`Dictionary` 与 `Scripting.Dictionary` 两个对象工厂均通过 `newDictionary()` 使用当前上下文配置的比较器。
+- 配置只影响之后创建的 Dictionary 实例；已创建实例不被追溯修改。未配置时保持 portable comparer，宿主 LCID/Option Compare/Access 模式仍显式拒绝。
+- 新增解释器级测试，验证配置 host comparer 后可通过 `CompareMode = 1033` 创建字典、插入并按不区分大小写的键读取；另验证默认工厂仍拒绝 host-only CompareMode。
+- 新增 Runtime 测试，验证 `Add`、`SetItem`、`Item` 和 `Items()` 的 Variant.Clone 路径保留 host object identity（对象引用不被深拷贝）。
+- 提交：工厂接入 `072f6663`；解释器测试 `ec83362a`、导入修正 `0701039e`；对象身份测试 `ea2fb0e1`。尚未获得有效 Runner 执行结果。
+
 ### P6 — Dictionary 宿主键比较器注入（2026-12-03，待 CI 验收）
 
 - 新增公开接口 `DictionaryKeyComparer.NormalizeKey(value, compareMode)`，让 Host Adapter 可注入 Windows LCID、Option Compare 或 Access 数据库排序规则实现。
