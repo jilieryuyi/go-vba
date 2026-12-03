@@ -13,6 +13,7 @@ var (
 	ErrDictionaryKeyMissing  = errors.New("Scripting.Dictionary key not found")
 	ErrDictionaryCompareMode = errors.New("Scripting.Dictionary CompareMode cannot be changed after adding data")
 	ErrDictionaryCompareModeUnsupported = errors.New("unsupported Scripting.Dictionary CompareMode")
+	ErrDictionaryComparerLocked = errors.New("Scripting.Dictionary key comparer cannot be changed after adding data")
 )
 
 // Dictionary implements the host-independent core of Scripting.Dictionary.
@@ -22,6 +23,7 @@ type Dictionary struct {
 	keys        []Variant
 	values      map[string]Variant
 	compareMode int32
+	comparer    DictionaryKeyComparer
 }
 
 const (
@@ -31,8 +33,64 @@ const (
 	DictionaryCompareDatabase int32 = 2
 )
 
+// DictionaryKeyComparer converts a VBA key into a stable map key for a
+// CompareMode. Host implementations can provide LCID, Option Compare, or
+// Access database semantics. NormalizeKey must be deterministic and must not
+// call back into the Dictionary being accessed.
+type DictionaryKeyComparer interface {
+	NormalizeKey(value Variant, compareMode int32) (string, error)
+}
+
+type portableDictionaryKeyComparer struct{}
+
+func (portableDictionaryKeyComparer) NormalizeKey(value Variant, compareMode int32) (string, error) {
+	text, err := CStr(value)
+	if err != nil {
+		return "", err
+	}
+	key, err := text.Text()
+	if err != nil {
+		return "", err
+	}
+	switch compareMode {
+	case DictionaryCompareBinary:
+		return key, nil
+	case DictionaryCompareText:
+		return unicodeFoldKey(key), nil
+	default:
+		return "", fmt.Errorf("%w: %d", ErrDictionaryCompareModeUnsupported, compareMode)
+	}
+}
+
 func NewDictionary() *Dictionary {
-	return &Dictionary{values: make(map[string]Variant)}
+	return NewDictionaryWithKeyComparer(nil)
+}
+
+// NewDictionaryWithKeyComparer creates a Dictionary using a host-provided
+// comparer. A nil comparer selects the portable Binary/Text implementation.
+func NewDictionaryWithKeyComparer(comparer DictionaryKeyComparer) *Dictionary {
+	if comparer == nil {
+		comparer = portableDictionaryKeyComparer{}
+	}
+	return &Dictionary{values: make(map[string]Variant), comparer: comparer}
+}
+
+// SetKeyComparer installs a host comparer. It can only be changed while empty
+// because changing key normalization with stored entries would invalidate the index.
+func (d *Dictionary) SetKeyComparer(comparer DictionaryKeyComparer) error {
+	if d == nil {
+		return ErrDictionaryComparerLocked
+	}
+	if comparer == nil {
+		comparer = portableDictionaryKeyComparer{}
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.keys) != 0 {
+		return ErrDictionaryComparerLocked
+	}
+	d.comparer = comparer
+	return nil
 }
 
 func (d *Dictionary) Count() int {
@@ -66,18 +124,11 @@ func (d *Dictionary) key(value Variant) (string, error) {
 	if value.Kind() == ArrayKind || value.Kind() == ObjectKind || value.Kind() == NothingKind {
 		return "", fmt.Errorf("invalid Dictionary key type")
 	}
-	text, err := CStr(value)
-	if err != nil {
-		return "", err
+	comparer := d.comparer
+	if comparer == nil {
+		comparer = portableDictionaryKeyComparer{}
 	}
-	key, err := text.Text()
-	if err != nil {
-		return "", err
-	}
-	if d.compareMode == DictionaryCompareText {
-		key = unicodeFoldKey(key)
-	}
-	return key, nil
+	return comparer.NormalizeKey(value, d.compareMode)
 }
 
 func (d *Dictionary) Add(key, value Variant) error {
@@ -272,16 +323,19 @@ func (d *Dictionary) SetCompareMode(mode int32) error {
 	if d == nil {
 		return ErrDictionaryCompareMode
 	}
-	if mode != DictionaryCompareBinary && mode != DictionaryCompareText {
-		// vbUseCompareOption (-1), vbDatabaseCompare (2), and LCID values
-		// greater than 2 need host/module locale services that the portable
-		// runtime does not currently provide.
-		return fmt.Errorf("%w: %d", ErrDictionaryCompareModeUnsupported, mode)
-	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if len(d.keys) != 0 {
 		return ErrDictionaryCompareMode
+	}
+	if mode < -1 {
+		return fmt.Errorf("%w: %d", ErrDictionaryCompareModeUnsupported, mode)
+	}
+	if _, portable := d.comparer.(portableDictionaryKeyComparer); portable {
+		if mode != DictionaryCompareBinary && mode != DictionaryCompareText {
+			// Option Compare, Access database collation, and LCID modes need a host comparer.
+			return fmt.Errorf("%w: %d", ErrDictionaryCompareModeUnsupported, mode)
+		}
 	}
 	d.compareMode = mode
 	return nil
