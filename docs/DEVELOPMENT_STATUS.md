@@ -3976,3 +3976,5 @@
 - 新增 codec 往返测试与 AST 声明解析/注册测试，覆盖二维/一维数组现有标量路径未被替代。
 - 实现提交：`1386269b`、`8019300c`、`4240d418`、`46b3db6e`、`1f20a9a3`；测试提交：`8fe5b811`、`f00a498c`。
 - GitHub Actions 当前尚无本批有效 Go 1.23 执行结果；本批不计入已验收完成数。仍需运行 `gofmt`、`go test ./internal/interpreter -run 'VBAUDT|RandomFileUDT'`、`go test ./...` 与 `go vet ./...`。
+
+- CI 复查：Run 47090004144 初始 Job 144196129576 为 failure 且 `steps=null/logs_url=null`，没有实际 Runner 步骤；已触发该失败 Job 重跑，查询时 Run 状态为 queued。重跑完成前仍不作编译/测试结论。
