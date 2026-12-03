@@ -1,3 +1,10 @@
+### P6 — Property Set 项目级类型解析（2026-12-04，待验收）
+- Property Set 类型分类已接入 EvaluationContext：复用项目 Public / 引用 UDT 注册表、当前模块本地类型、已注册模块的导出 Enum、Class Module 注册表和宿主对象工厂。
+- 当前类模块本地 UDT、项目级 UDT、可见 Enum、未解析类型名均不得作为 Property Set 对象值；合法类类型必须已注册或由宿主工厂提供。
+- 新增跨模块 UDT / Enum、未解析类名、已注册类类型三组测试。
+- 实现提交：`01a9c62d7102cd1d361fbe56bbb04d2943fc28a1`、`8c4e0ffb4f2bf2271f280d572b38b8e250e33042`；测试提交：`96bb86e4b79bd6b385f8c88180cfe0a8064df3e8`。
+- 尚未建立跨项目 Enum 导入；测试和完整 CI 待真实 Runner 执行。
+
 ### P6 — Property Set 拒绝 UDT / Enum（2026-12-04，待验收）
 - Property Set 最终参数不允许是 UDT 或 Enum；注册器现在利用当前模块的 AST 声明信息识别并拒绝这两类值类型。
 - 新增 UDT 与 Enum 的非法 Property Set 注册测试，包含失败后类注册表无副作用断言。
