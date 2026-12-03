@@ -758,6 +758,9 @@ func TestDirReadOnlyAndVolumeAttributeFiltering(t *testing.T) {
 	if got := eval(`Dir("*", 8)`); got != "volume" {
 		t.Fatalf("vbVolume Dir = %q, want volume", got)
 	}
+	if got := eval("Dir()"); got != "" {
+		t.Fatalf("vbVolume must not return ordinary files, got %q", got)
+	}
 	if got := eval(`Dir("*", 9)`); got != "normal.txt" {
 		t.Fatalf("vbVolume combined with vbReadOnly should ignore volume; first = %q", got)
 	}
