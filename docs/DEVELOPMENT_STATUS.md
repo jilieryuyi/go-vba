@@ -3686,3 +3686,10 @@
 - 显式 `Shared` 不要求新的锁能力接口，因为它与默认共享语义一致；旧 Provider 仍可处理。只有限制性锁模式必须由 `FileSystemIOLocking` 明确实现。
 - AST / parser 格式整理提交：`7e49ddc`、`d692e79`；Provider 契约注释整理提交：`5a6370d`；交接记录：`3dc062e`。
 - 最新 Actions Run `47019651937` 查询时仍为 queued、job 尚无 Runner；之前失败的 jobs 仍是 `runner_id=0`、`steps=[]`。Go 测试尚未实际执行。
+
+
+### Append 缺省 Access 语义（2026-12-03）
+
+- 补齐规范中的缺省值：Append 未写 Access 时默认 Read Write；Output 默认 Write；Input 默认 Read；Binary / Random 默认 Read Write。
+- 新增 parser 与解释器集成测试。提交：`7093b81`、`83c2a08`、`764d917`。
+- 本项尚待有效 Go Runner 执行验收。
