@@ -4750,3 +4750,9 @@
 - 新增 TestClassDefaultIndexedPropertySetPreservesObjectReference：将索引 Property Get/Set 标记为默认成员，执行 Set item(1)=child，再读取 item(1)，断言返回对象与写入对象为同一引用。
 - 测试使用隔离的 host object fixture，避免依赖其他测试注册的类。
 - 测试提交：26843df8a88fc9418599e55b82bad4f9b60c73c9。
+
+
+### 2026-12-04 — 默认成员命名参数与 ByRef 索引
+- 新增 TestClassDefaultMemberNamedByRefIndexArgument：默认 Property Get 的索引参数为 ByRef，调用 item(index:=indexValue)，过程内部修改 index；验证返回值和调用方变量均由 8 更新为 9。
+- 覆盖默认成员调用路径对命名参数绑定及 ByRef l-value 回写的保留。
+- 测试提交：459a3459f60a0aaf0aeca2224b40c50c1d0cf81。
