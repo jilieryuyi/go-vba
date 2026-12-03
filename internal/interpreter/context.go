@@ -639,10 +639,24 @@ func (c *EvaluationContext) evaluateUnqualifiedEnumMember(memberName string) (ru
 	if c == nil {
 		return runtime.Variant{}, false, nil
 	}
+	// A declaration in the active module shadows exported project members.
+	if c.currentModule != nil && c.currentModule.module != nil {
+		for _, item := range c.currentModule.module.Declarations {
+			enum, ok := item.(*ast.EnumDeclaration)
+			if !ok || enum == nil {
+				continue
+			}
+			for _, member := range enum.Members {
+				if member != nil && strings.EqualFold(member.Name, memberName) {
+					return c.evaluateQualifiedEnumMember(enum.Name, memberName)
+				}
+			}
+		}
+	}
 	var enumName string
 	var owner *moduleRuntime
 	for _, candidate := range c.modules {
-		if candidate == nil || candidate.module == nil {
+		if candidate == nil || candidate.module == nil || candidate == c.currentModule {
 			continue
 		}
 		for _, item := range candidate.module.Declarations {
@@ -650,9 +664,8 @@ func (c *EvaluationContext) evaluateUnqualifiedEnumMember(memberName string) (ru
 			if !ok || enum == nil {
 				continue
 			}
-			local := candidate == c.currentModule
 			access := semantic.EffectiveAccess(candidate.module.Kind, enum)
-			if !local && access != ast.PublicAccess && access != ast.GlobalAccess {
+			if access != ast.PublicAccess && access != ast.GlobalAccess {
 				continue
 			}
 			for _, member := range enum.Members {
