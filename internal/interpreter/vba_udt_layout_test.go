@@ -345,3 +345,91 @@ func TestVBAUDTLayoutRejectsRecursiveNestedLayout(t *testing.T) {
 		t.Fatal("expected recursive by-value nested layout to be rejected")
 	}
 }
+
+
+func TestRandomFileUDTRecordRoundTripPreservesNestedIdentity(t *testing.T) {
+	child, err := NewVBAUDTLayout("Address", []VBAUDTFieldLayout{
+		{Name: "Zip", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Unit", Kind: runtime.IntegerKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, err := NewVBAUDTLayout("Person", []VBAUDTFieldLayout{
+		{Name: "ID", Kind: runtime.LongLongKind, Offset: 0},
+		{Name: "Home", Kind: runtime.UserDefinedKind, Offset: 8, Nested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, fs := newFileIOContext()
+	fs.files["udt-records.dat"] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(31, "udt-records.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(31, parent.Size); err != nil {
+		t.Fatal(err)
+	}
+	value := runtime.UserDefinedValueWithIdentity("Person", "project:module:person", map[string]runtime.Variant{
+		"ID": runtime.LongLong(99),
+		"Home": runtime.UserDefinedValueWithIdentity("Address", "project:module:address", map[string]runtime.Variant{
+			"Zip": runtime.Long(10001), "Unit": runtime.Integer(12),
+		}),
+	})
+	if err := ctx.PutFileUDTRecord(31, 1, parent, value); err != nil {
+		t.Fatal(err)
+	}
+	destination := runtime.UserDefinedValueWithIdentity("Person", "project:module:person", map[string]runtime.Variant{
+		"ID": runtime.LongLong(0),
+		"Home": runtime.UserDefinedValueWithIdentity("Address", "project:module:address", map[string]runtime.Variant{
+			"Zip": runtime.Long(0), "Unit": runtime.Integer(0),
+		}),
+	})
+	got, err := ctx.GetFileUDTRecord(31, 1, parent, destination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := got.UserDefinedTypeIdentity()
+	home, err := got.Field("Home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	homeID, _ := home.UserDefinedTypeIdentity()
+	zip, err := home.Field("Zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zipValue, _ := zip.Int64()
+	if id != "project:module:person" || homeID != "project:module:address" || zipValue != 10001 {
+		t.Fatalf("decoded identities/value = %q, %q, %d", id, homeID, zipValue)
+	}
+}
+
+func TestRandomFileUDTRecordRequiresMatchingRecordLengthAndType(t *testing.T) {
+	layout, err := NewVBAUDTLayout("Pair", []VBAUDTFieldLayout{
+		{Name: "Left", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Right", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, fs := newFileIOContext()
+	fs.files["udt-mismatch.dat"] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(32, "udt-mismatch.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(32, layout.Size+4); err != nil {
+		t.Fatal(err)
+	}
+	value := runtime.UserDefinedValue("Pair", map[string]runtime.Variant{"Left": runtime.Long(1), "Right": runtime.Long(2)})
+	if err := ctx.PutFileUDTRecord(32, 1, layout, value); err == nil {
+		t.Fatal("expected configured record length mismatch")
+	}
+	if err := ctx.SetRandomRecordLength(32, layout.Size); err != nil {
+		t.Fatal(err)
+	}
+	wrong := runtime.UserDefinedValue("Other", map[string]runtime.Variant{"Left": runtime.Long(1), "Right": runtime.Long(2)})
+	if err := ctx.PutFileUDTRecord(32, 1, layout, wrong); err == nil {
+		t.Fatal("expected UDT type mismatch")
+	}
+}
