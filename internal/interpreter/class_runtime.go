@@ -255,8 +255,18 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 			}
 		}
 		for _, setter := range publicSetters {
+			valueParameter := setter.Parameters[len(setter.Parameters)-1]
+			if valueParameter == nil {
+				return fmt.Errorf("property %s setter value parameter is nil", propertyName)
+			}
+			// Property Set's value contract is independent of whether the
+			// property is readable. Write-only Property Set members must still
+			// reject scalar value parameters at registration time.
+			if setter.Kind == ast.PropertySetProcedure && !isPropertySetReferenceType(valueParameter.Type, context, contract.module) {
+				return fmt.Errorf("property %s Property Set value parameter must be Object, Variant, or a class type", propertyName)
+			}
 			if getter == nil {
-				continue // Write-only properties have no public getter contract to compare.
+				continue // Write-only properties have no getter signature to compare.
 			}
 			if len(setter.Parameters) != len(getter.Parameters)+1 {
 				return fmt.Errorf("property %s getter/setter index parameter counts differ", propertyName)
@@ -266,15 +276,8 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 					return fmt.Errorf("property %s getter/setter index parameter %d differs", propertyName, i+1)
 				}
 			}
-			valueParameter := setter.Parameters[len(setter.Parameters)-1]
-			if valueParameter == nil {
-				return fmt.Errorf("property %s setter value parameter is nil", propertyName)
-			}
 			if setter.Kind == ast.PropertyLetProcedure && !sameTypeReference(getter.ReturnType, valueParameter.Type) {
 				return fmt.Errorf("property %s getter return type differs from Property Let value type", propertyName)
-			}
-			if setter.Kind == ast.PropertySetProcedure && !isPropertySetReferenceType(valueParameter.Type, context, contract.module) {
-				return fmt.Errorf("property %s Property Set value parameter must be Object, Variant, or a class type", propertyName)
 			}
 		}
 	}
