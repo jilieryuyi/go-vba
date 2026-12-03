@@ -1,3 +1,14 @@
+## 2026-12-03 — 固定长度 String 数组整体写入规范化
+
+- 抽取 `normalizeFixedLengthString`，统一标量、数组元素的 UTF-16 code unit 宽度截断及空格补齐逻辑。
+- 新增 `normalizeFixedLengthStringArray`：数组整体写入时保留所有维度及上下界，逐元素规范化，并规范化数组元素默认值；未分配动态数组仍保持未分配状态，但其元素默认值会按固定宽度处理。
+- `variable.assignValue` 在目标具有 `arrayElementFixedStringLength` 且接收 Array 时统一规范化。该路径同时覆盖普通固定长度字符串数组与 UDT 固定长度字符串数组字段代理。
+- 新增 `TestFixedLengthStringArrayWholeAssignmentNormalizesEveryElement`（多维数组、非零/负下界、截断与补空格）和 `TestFixedLengthStringUnallocatedArrayKeepsNormalizedDefault`。
+- 本轮提交：`b97446f3`（数组规范化实现）、`3828c651`（整体赋值和未分配数组测试）、`4956e3d0`（多维数组覆盖）。尚无本地 Go 执行结果，CI 待检查。
+- 仍需继续：ReDim Preserve / Erase 与固定宽度数组元素的端到端覆盖；Property Let / Set 宿主成员赋值链；BSTR 对孤立 UTF-16 surrogate 的无损表示。当前 Go string 转换对被截断的代理对仍可能替换为 U+FFFD。
+
+---
+
 ## 2026-12-03 — CI 状态复核
 
 - 最新 HEAD `dbecdf463dc72320405e758423f1bb947c231cd6` 对应 GitHub Actions run `47102282565`，结论为 failure；job `Test (Go 1.23)` 已结束，但 GitHub 返回的 job steps 为空，日志下载端点返回 BlobNotFound，无法确认失败发生在 runner 分配、checkout 还是测试阶段。
