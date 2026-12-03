@@ -126,3 +126,53 @@ func assertProcedureFrameRestored(t *testing.T, ctx *EvaluationContext) {
 			ctx.resumeNext, ctx.errorLabel, ctx.handlerActive)
 	}
 }
+
+
+// A UDT value passed ByRef remains the caller's storage across multiple
+// procedure frames. A runtime error must not discard a field mutation made
+// before the error was raised.
+func TestByRefUDTFieldMutationSurvivesNestedErrRaiseAndCallerResumeNext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ByRefUDTError",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+				},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "record", Type: &ast.TypeReference{Name: "Record"}},
+			}},
+			procedure("InnerUpdateThenRaise", ast.SubProcedure, []*ast.Parameter{
+				{Name: "item", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"}},
+			}, nil, "item.Count = item.Count + 7\nErr.Raise 703, \"udt.inner\", \"UDT update failed\""),
+			procedure("ForwardRecord", ast.SubProcedure, []*ast.Parameter{
+				{Name: "source", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"}},
+			}, nil, "InnerUpdateThenRaise source"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule("ByRefUDTError", parseStatementsForContext(
+		"record.Count = 30\nOn Error Resume Next\nForwardRecord record",
+	)); err != nil {
+		t.Fatalf("caller Resume Next should handle nested UDT error: %v", err)
+	}
+
+	record, err := ctx.modules[normalizeIdentifier("ByRefUDTError")].variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := record.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := count.Int64(); got != 37 {
+		t.Fatalf("caller record.Count = %v, want 37", count)
+	}
+	assertErrMetadata(t, ctx, 703, "UDT update failed", "udt.inner")
+	assertProcedureFrameRestored(t, ctx)
+}
