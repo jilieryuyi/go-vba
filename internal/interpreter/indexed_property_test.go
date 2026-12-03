@@ -566,3 +566,46 @@ func TestWriteOnlyPropertySetStillValidatesReferenceValueType(t *testing.T) {
 		})
 	}
 }
+
+
+// TestPrivatePropertySetValidatesReferenceValueType ensures that the
+// registration-time type contract applies to Private setters as well as
+// public accessors.
+func TestPrivatePropertySetValidatesReferenceValueType(t *testing.T) {
+	tests := []struct {
+		name      string
+		kind      ast.ProcedureKind
+		valueType *ast.TypeReference
+		wantError bool
+	}{
+		{name: "private Property Set Object", kind: ast.PropertySetProcedure, valueType: &ast.TypeReference{Name: "Object", IsObject: true}},
+		{name: "private Property Set Variant", kind: ast.PropertySetProcedure, valueType: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		{name: "private Property Set scalar", kind: ast.PropertySetProcedure, valueType: &ast.TypeReference{Name: "Long"}, wantError: true},
+		{name: "private Property Let scalar", kind: ast.PropertyLetProcedure, valueType: &ast.TypeReference{Name: "Long"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			classModule := &ast.Module{
+				Name: "PrivatePropertySetValidation",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{
+					&ast.ProcedureDeclaration{
+						Kind: test.kind,
+						Name: "Sink",
+						Access: ast.PrivateAccess,
+						Parameters: []*ast.Parameter{{Name: "value", Type: test.valueType, Passing: ast.ByVal}},
+						Body: parseStatementsForContext(""),
+					},
+				},
+			}
+			err := ctx.RegisterClassModule(classModule)
+			if test.wantError && err == nil {
+				t.Fatal("expected invalid Private Property Set declaration to be rejected")
+			}
+			if !test.wantError && err != nil {
+				t.Fatalf("valid Private property declaration rejected: %v", err)
+			}
+		})
+	}
+}
