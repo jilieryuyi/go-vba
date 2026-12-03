@@ -6,6 +6,7 @@ import (
 	"io"
 	"math"
 	"testing"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/lexer"
 	"github.com/jilieryuyi/go-vba/internal/parser"
@@ -176,5 +177,60 @@ func TestRandomGetShortRecordMapsToInputPastEnd(t *testing.T) {
 	}
 	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 62 {
 		t.Fatalf("GetFileRecord mapped error = %#v, want VBA 62", mapped)
+	}
+}
+
+
+type shortWriteVBAStream struct {
+	VBAFileStream
+}
+
+func (s shortWriteVBAStream) Write(data []byte) (int, error) {
+	if len(data) == 0 {
+		return 0, nil
+	}
+	return len(data) - 1, nil
+}
+
+func TestBinaryPutShortWriteRetainsVBAErrorAndOperationContext(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(42, "short-write.bin", VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[42]
+	file.stream = shortWriteVBAStream{VBAFileStream: file.stream}
+
+	err := ctx.PutFileBytes(42, nil, []byte{1, 2, 3})
+	if !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("PutFileBytes error = %v, want wrapped io.ErrShortWrite", err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "Put: write 2 of 3 bytes") {
+		t.Fatalf("PutFileBytes error = %v, want byte-count context", err)
+	}
+	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 61 {
+		t.Fatalf("PutFileBytes mapped error = %#v, want VBA 61", mapped)
+	}
+}
+
+func TestRandomPutShortWriteRetainsRecordContext(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(43, "short-record-write.bin", VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(43, 3); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[43]
+	file.stream = shortWriteVBAStream{VBAFileStream: file.stream}
+
+	err := ctx.PutFileRecord(43, 2, []byte{1, 2, 3})
+	if !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("PutFileRecord error = %v, want wrapped io.ErrShortWrite", err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "Put: write record 2: wrote 2 of 3 bytes") {
+		t.Fatalf("PutFileRecord error = %v, want record and byte-count context", err)
+	}
+	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 61 {
+		t.Fatalf("PutFileRecord mapped error = %#v, want VBA 61", mapped)
 	}
 }
