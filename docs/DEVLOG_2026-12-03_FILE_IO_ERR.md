@@ -7,3 +7,12 @@
 - 代码测试提交：`40c6170cd310dcd52c9dcac2d6a979b250ed6175`。
 - 验收状态：尚未执行本地 Go 工具链；必须等待 Go 1.23 Runner 实际执行 `gofmt`、`go test ./...`、`go vet ./...`。提交本身不构成测试通过证据。
 - 下一步：继续扩展 Get/Put、EOF/短读/短写和访问模式错误矩阵；检查 Provider cause 是否稳定映射到 Err.Number/Description，并以 Go 1.23 CI 的真实 Runner 结果作为验收依据。
+
+
+## Get/Put 错误边界补充
+
+- 修复 binary_file_io_test.go 中重复声明的 TestRandomRecordOffsetRejectsOverflow，将最大 int64 记录号溢出验证和正常偏移验证合并到唯一测试中。
+- 新增语句级错误处理回归：Binary Get 读取不足映射为 VBA 62（Input past end）；Binary Put 对只读文件写入映射为 VBA 54（Bad file mode）。
+- 既有 Get/Put 源码级测试已覆盖 Binary/Random 标量、定长数组、多维数组、Variant、动态数组描述符及显式 UDT 布局；本轮不重复计入这些既有能力。
+- GitHub Actions 本轮仍在 Job 创建后立即失败：runner_id=0、runner_name 为空、steps=[]。没有 Runner 实际执行，不能据此判断测试通过或失败；本轮 Go 测试尚未获得有效 CI 验收。
+- 本轮未增加功能完成项；总体登记进度仍为 342/523（约 65.4%）。
