@@ -104,7 +104,7 @@ func builtinFileNumberArgument(name string, args []runtime.Variant) (int, error)
 		return 0, fmt.Errorf("%s file number: %w", name, err)
 	}
 	if number < 1 || number > 511 {
-		return 0, fmt.Errorf("%s: file number must be between 1 and 511", name)
+		return 0, fmt.Errorf("%w: %s file number %d is outside 1..511", ErrBadFileNumber, name, number)
 	}
 	return int(number), nil
 }
