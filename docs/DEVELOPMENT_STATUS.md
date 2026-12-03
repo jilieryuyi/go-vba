@@ -50,6 +50,15 @@
 
 ## 3. 本轮交付
 
+### P4 — 固定长度 String 过程参数（2026-12-03，待验证）
+
+- ByVal `String * n` 参数进入过程帧时规范化为 n 个 UTF-16 code unit 的宽度（短值补空格、长值截断），并保留长度元数据以约束过程体内的后续赋值。
+- ByRef 固定长度 String 参数要求实参变量具有相同声明长度；不匹配时拒绝绑定。
+- 新增 `TestFixedLengthStringByValParameterNormalizesOnEntry`、`TestFixedLengthStringByRefRequiresMatchingDeclaredLength`。
+- 尚未覆盖 UDT 字段、固定长度 String 数组元素、属性参数/返回值；Go string 对孤立 surrogate 的表达能力不足，代理对边界需继续处理。
+- 提交：`17fb2ac6`、`626093f2`、`98c76bab`。无有效 Runner 结果，待验证。
+
+
 ### P4 — 固定长度 String 赋值补齐/截断（2026-12-03，待验证）
 
 - 固定长度标量 String 变量现保留声明长度；Let 赋值先转 String，再按 UTF-16 code unit 截断或空格补齐。
