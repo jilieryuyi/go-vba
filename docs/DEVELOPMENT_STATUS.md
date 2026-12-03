@@ -1,3 +1,11 @@
+### P6 — Collection nil 接收者赋值安全（2026-12-03，CI 待验收）
+
+- 发现 `Collection.LetMemberWithArguments` 未检查 nil receiver，LetDefaultWithArguments 会在锁操作处 panic；SetDefaultWithArguments 最终也经过该路径。
+- 增加 nil receiver guard，返回现有 `ErrCollectionIndex`，与 Collection.Item/Remove 等 nil receiver 处理方式一致。
+- 新增测试覆盖 nil Collection 的 Let 和 Set default Item 赋值，确认均返回可识别错误而不是 panic。
+- 提交：adae6336、1da6ebff。
+- CI 尚未取得本轮有效 Go 1.23 Runner 执行结果。
+- 计划登记任务统计：381/651 (58.5%)，不代表 VBA 兼容率。
 ### P6 — Collection 默认 Item 的 Let/Set 参数验证（2026-12-03，待 CI 与 Office 行为核验）
 
 - 新增 LetDefaultWithArguments 标量写入测试，验证成功后默认 Item 读取到新值。
