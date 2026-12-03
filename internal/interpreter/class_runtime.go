@@ -257,6 +257,49 @@ func sameExpression(left, right ast.Expression) bool {
 	case *ast.ParenthesizedExpression:
 		r, ok := right.(*ast.ParenthesizedExpression)
 		return ok && sameExpression(l.Inner, r.Inner)
+	case *ast.CallExpression:
+		r, ok := right.(*ast.CallExpression)
+		if !ok || !sameExpression(l.Callee, r.Callee) || len(l.Arguments) != len(r.Arguments) {
+			return false
+		}
+		for i := range l.Arguments {
+			leftArg, rightArg := l.Arguments[i], r.Arguments[i]
+			if leftArg == nil || rightArg == nil {
+				if leftArg != rightArg {
+					return false
+				}
+				continue
+			}
+			if !strings.EqualFold(leftArg.Name, rightArg.Name) || !sameExpression(leftArg.Value, rightArg.Value) {
+				return false
+			}
+		}
+		return true
+	case *ast.MemberExpression:
+		r, ok := right.(*ast.MemberExpression)
+		return ok && strings.EqualFold(l.Name, r.Name) && sameExpression(l.Receiver, r.Receiver)
+	case *ast.IndexExpression:
+		r, ok := right.(*ast.IndexExpression)
+		if !ok || !sameExpression(l.Target, r.Target) || len(l.Indices) != len(r.Indices) {
+			return false
+		}
+		for i := range l.Indices {
+			if !sameExpression(l.Indices[i], r.Indices[i]) {
+				return false
+			}
+		}
+		return true
+	case *ast.NewExpression:
+		r, ok := right.(*ast.NewExpression)
+		return ok && strings.EqualFold(l.TypeName, r.TypeName)
+	case *ast.MissingExpression:
+		_, ok := right.(*ast.MissingExpression)
+		return ok
+	case *ast.CaseTestExpression:
+		r, ok := right.(*ast.CaseTestExpression)
+		return ok && l.Kind == r.Kind && l.Operator.Kind == r.Operator.Kind &&
+			strings.EqualFold(l.Operator.Lexeme, r.Operator.Lexeme) &&
+			sameExpression(l.Value, r.Value) && sameExpression(l.Upper, r.Upper)
 	default:
 		return false
 	}
