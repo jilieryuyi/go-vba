@@ -109,6 +109,9 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 			definition.events[eventKey] = item
 		}
 	}
+	if err := validatePropertyAccessorContracts(definition); err != nil {
+		return fmt.Errorf("%w: class %s: %v", ErrInvalidInterfaceImplementation, module.Name, err)
+	}
 	seenInterfaces := make(map[string]bool)
 	for _, interfaceName := range module.Implements {
 		interfaceKey := normalizeIdentifier(interfaceName)
@@ -154,9 +157,6 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 // VBATypeName reports the declared VBA Class Module name for typed
 // object-variable checks and host-neutral adapter interoperability.
 func validateInterfaceImplementation(className string, implementation, contract *classDefinition) error {
-	if err := validatePropertyAccessorContracts(contract); err != nil {
-		return fmt.Errorf("%w: interface %s: %v", ErrInvalidInterfaceImplementation, contract.module.Name, err)
-	}
 	for _, declarations := range contract.procedures {
 		for _, required := range declarations {
 			if required == nil || (required.Access != ast.PublicAccess && required.Access != ast.DefaultAccess && required.Access != ast.GlobalAccess) {
