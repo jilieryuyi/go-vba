@@ -2343,3 +2343,18 @@
 - `TestKillWildcardPreservesProviderOpenFileError` 覆盖通配符 Kill 命中打开文件时 Provider 返回 `ErrFileAlreadyOpen`，映射 VBA 55。
 - 目前直接路径由解释器基于 openFiles 和 Provider PathIdentity 预检；通配符匹配集合由 Provider 负责检测。
 - 尚未运行 Go 测试。
+
+### 2026-12-03 — Open 53 / 76 Provider 错误分类
+
+- 新增 internal/interpreter/builtin_file_io_open_path_errors_test.go，覆盖 Open provider 返回 fs.ErrNotExist → VBA 53、ErrPathNotFound → VBA 76。
+- 覆盖 %w 包装与 errors.Join 后仍保留 76 分类，并确认失败 Open 不会注册残留 file number。
+- FileSystemIO 接口注释补充契约：Provider 必须区分目标文件缺失（53）与父路径组件缺失（76）；解释器不根据宿主路径字符串猜测，因为路径可能属于虚拟文件系统或 Office 存储适配器。
+- 提交：测试 b993130；Provider 契约文档 117abbc。
+- 尚未执行本地 Go 工具链；等待 GitHub Actions 有真实 Runner steps 后再确认测试结果。
+
+#### 下一批
+
+1. 为 Open 增加 parser-to-interpreter 的 Err.Number 集成覆盖，而不只调用 OpenFileNumber API。
+2. 为 FileCopy 目标父路径、目标文件冲突建立区分测试；Provider 返回的错误必须保持语义。
+3. 核验 MkDir 已存在与 RmDir 非空目录的错误号，结合 HostError 契约，不做全局 sentinel 猜测。
+4. 继续检查 Lock/Unlock 失败后的本地锁状态与 Provider 状态一致性。
