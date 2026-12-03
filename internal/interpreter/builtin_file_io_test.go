@@ -945,3 +945,30 @@ func TestOpenWithoutModeDefaultsToRandomAtRuntime(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+func TestOpenLenUsesVBALimitAndBinaryIgnoresExpression(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	executeFileSource(t, ctx, `Open "binary-len.dat" For Binary As #42 Len = missingLenVariable`)
+	if file := ctx.openFiles[42]; file == nil || file.mode != VBAFileBinary {
+		t.Fatalf("Binary Open with ignored Len did not open: %#v", file)
+	}
+	if err := ctx.CloseFileNumber(42); err != nil {
+		t.Fatal(err)
+	}
+
+	tokens, lexDiagnostics := lexer.New(`Open "too-large.dat" For Random As #43 Len = 32768`).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Random Len=32768 should exceed the VBA 32767 limit")
+	}
+	if ctx.openFiles[43] != nil {
+		t.Fatal("invalid Random Len must not leave an open file handle")
+	}
+}
