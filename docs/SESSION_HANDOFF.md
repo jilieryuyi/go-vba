@@ -2912,3 +2912,17 @@
 1. 为 Class_Initialize 在创建 `As New` 对象字段期间失败的路径增加清理覆盖。
 2. 检查事件 handler 运行中主动释放 source/sink 时的重入和订阅迭代安全。
 3. 继续梳理对象变量赋值覆盖 `Set x = Nothing` 时的引用释放语义；不在缺少确定性引用模型前启用自动析构。
+
+
+## 2026-12-03 — 类实例构造失败的统一清理
+
+- `newClassInstance` 新增 `constructed` 成功标记；字段声明、固定数组边界计算、`As New` 声明等任一阶段提前返回错误时，defer 统一调用 `finishDispose`。成功完成初始化后才设置 `constructed=true`。
+- 保留 `Class_Initialize` 失败时显式清理；由于 `finishDispose` 幂等，构造 defer 与既有失败路径可安全重叠。
+- 新增 `TestClassConstructionFailureRestoresEvaluationContext`，在类字段数组上界求值失败时验证调用方 `Variables` 与 `Options` 被恢复。
+- 生产代码提交：`55d59edf`；测试提交：`f768c7a0`。
+- 本轮尚未获得 Go 1.23 本地或 Actions 测试通过证据；待运行 `gofmt`、`go test ./...`、`go vet ./...`。
+
+### 后续
+1. 对 `As New` 类字段建立可追踪的延迟实例状态，明确对象由字段创建、字段置 Nothing、父实例释放时的确定性终止语义；不要直接把普通对象字段当作独占所有权。
+2. 增加事件回调中重入释放对象的测试，确认监听器快照/解绑不会破坏当前事件分发。
+3. 评估赋值覆盖与 Nothing 对象引用语义；在实现完整引用模型前，显式 `ReleaseObject` 仍是确定性析构入口。
