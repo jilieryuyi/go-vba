@@ -657,3 +657,55 @@ func TestHostClassInvocationSupportsNamedOptionalAndByRefArguments(t *testing.T)
 		t.Fatalf("omitted Optional ByRef argument changed to %d, want 7", got)
 	}
 }
+
+func TestHostClassSupportsNamedPropertyLetArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "NamedHostProperty",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mValue = newValue + index"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: longType, Body: parseStatementsForContext("Value = mValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New NamedHostProperty"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class instance type = %T", object)
+	}
+	if err := instance.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
+		{Name: "newValue", Value: runtime.Long(40)},
+		{Name: "index", Value: runtime.Long(2)},
+	}, ast.LetAssignment); err != nil {
+		t.Fatalf("named host Property Let: %v", err)
+	}
+	got, err := instance.ReadMember("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 42 {
+		t.Fatalf("property value = %d, want 42", number)
+	}
+}
