@@ -2967,3 +2967,11 @@
 - 新增 `TestRaiseEventStopsDispatchWhenHandlerReleasesSource`，验证首个 handler 可重入释放 source，后续 handler 不执行。
 - 提交：`fcfa894a`、`bfa61833`。尚待 Go 1.23 Runner 验收。
 - 下一步：检查 WithEvents 绑定替换失败时的旧订阅保留语义，并验证回调重入执行时 EvaluationContext 的 currentObject/currentProcedure 状态恢复。
+
+## 2026-12-03 — WithEvents 绑定替换失败回滚
+
+- `bindWithEvents` 已采用 prepare-then-commit 顺序：建立新源全部事件订阅 -> 写入 WithEvents 字段 -> 移除旧订阅 -> 更新 generation。准备或字段赋值失败会清理新订阅，旧绑定保留。
+- 新增 `TestWithEventsFailedReplacementKeepsPreviousBinding`，通过新源缺少第二个事件，覆盖部分新订阅建立后失败回滚；验证旧源两项订阅仍有效且新源无泄漏。
+- 提交：`15d7fb04`、`dd686a99`、`a81cf209`、`3f0bdf1d`，文档提交随后记录。
+- 尚未取得可用 Go 1.23 Runner 测试结果。
+- 下一步：补齐成功替换后旧源不再触发、generation 过期回调被忽略的测试；检查事件 handler 中嵌套调用/错误返回时 invokeBound 的上下文恢复。
