@@ -476,3 +476,68 @@ func TestVBAFileShortWritesMapToDiskFull(t *testing.T) {
 		t.Fatalf("Put short write mapped error = %#v, want VBA 61", mapped)
 	}
 }
+
+
+type closeTrackingStream struct {
+	VBAFileStream
+	number int
+	order  *[]int
+	fail   bool
+}
+
+func (s *closeTrackingStream) Close() error {
+	*s.order = append(*s.order, s.number)
+	if s.fail {
+		return errors.New("provider close failure")
+	}
+	return s.VBAFileStream.Close()
+}
+
+type closeTrackingFileSystem struct {
+	*memoryIOFileSystem
+	order *[]int
+	fail  map[string]bool
+}
+
+func (fs *closeTrackingFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
+	stream, err := fs.memoryIOFileSystem.OpenFile(path, mode, access)
+	if err != nil {
+		return nil, err
+	}
+	number := 0
+	if path == "first" {
+		number = 2
+	} else {
+		number = 10
+	}
+	return &closeTrackingStream{VBAFileStream: stream, number: number, order: fs.order, fail: fs.fail[path]}, nil
+}
+
+func TestCloseAllFilesAttemptsEveryHandleInNumericOrderAndRetainsFailures(t *testing.T) {
+	ctx, base := newFileIOContext()
+	var order []int
+	ctx.SetFileSystem(&closeTrackingFileSystem{
+		memoryIOFileSystem: base,
+		order: &order,
+		fail: map[string]bool{"first": true},
+	})
+	if err := ctx.OpenFileNumber(10, "second", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.OpenFileNumber(2, "first", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.CloseAllFiles()
+	if err == nil {
+		t.Fatal("expected provider close failure")
+	}
+	if len(order) != 2 || order[0] != 2 || order[1] != 10 {
+		t.Fatalf("close order = %v, want [2 10]", order)
+	}
+	if ctx.openFiles[2] == nil {
+		t.Fatal("failed close must retain the file handle for retry")
+	}
+	if ctx.openFiles[10] != nil {
+		t.Fatal("successfully closed handle must be removed")
+	}
+}
