@@ -609,3 +609,95 @@ func TestPrivatePropertySetValidatesReferenceValueType(t *testing.T) {
 		})
 	}
 }
+
+
+// TestPropertyAccessorsRejectOptionalAndParamArray verifies the VBA rule that
+// Property Get, Let, and Set parameter lists cannot contain Optional or
+// ParamArray parameters, including indexed arguments.
+func TestPropertyAccessorsRejectOptionalAndParamArray(t *testing.T) {
+	cases := []struct {
+		name       string
+		kind       ast.ProcedureKind
+		parameters []*ast.Parameter
+	}{
+		{
+			name: "Property Get Optional index", kind: ast.PropertyGetProcedure,
+			parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Optional: true}},
+		},
+		{
+			name: "Property Get ParamArray index", kind: ast.PropertyGetProcedure,
+			parameters: []*ast.Parameter{{Name: "indexes", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true}},
+		},
+		{
+			name: "Property Let Optional index", kind: ast.PropertyLetProcedure,
+			parameters: []*ast.Parameter{
+				{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Optional: true},
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+			},
+		},
+		{
+			name: "Property Let ParamArray index", kind: ast.PropertyLetProcedure,
+			parameters: []*ast.Parameter{
+				{Name: "indexes", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true},
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+			},
+		},
+		{
+			name: "Property Set Optional value", kind: ast.PropertySetProcedure,
+			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal, Optional: true}},
+		},
+		{
+			name: "Property Set ParamArray value", kind: ast.PropertySetProcedure,
+			parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true}},
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			classModule := &ast.Module{
+				Name: "InvalidPropertyArguments",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{
+					&ast.ProcedureDeclaration{
+						Kind: test.kind, Name: "Item",
+						Parameters: test.parameters,
+						ReturnType: &ast.TypeReference{Name: "Long"},
+						Body: parseStatementsForContext(""),
+					},
+				},
+			}
+			if err := ctx.RegisterClassModule(classModule); err == nil {
+				t.Fatal("expected invalid Optional/ParamArray property signature to be rejected")
+			}
+		})
+	}
+}
+
+// TestPropertyAccessorRequiredArgumentsRemainValid guards against rejecting
+// ordinary required index parameters and required assignment values.
+func TestPropertyAccessorRequiredArgumentsRemainValid(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "RequiredPropertyArguments",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: longType, Body: parseStatementsForContext("Item = 0"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "value", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("valid required property arguments rejected: %v", err)
+	}
+}
