@@ -3,6 +3,7 @@
 - Object 与 Variant 的 write-only Property Set 合法；Long 等标量类型必须在类注册阶段拒绝。Write-only Property Let 标量不受该限制。
 - 实现提交：6ed7f41df1ab0311d889d6c7126caa0f502b6a56；测试提交：0f5ab2724ac19fcd777c51e2871f7b78ad963bff。
 - 尚未取得有效 Go 1.23 Runner 执行证据；不能标记测试通过。
+- CI：Run 47207127568（Go 1.23）重跑已触发；原 Job 144614286475 失败且 steps/logs_url 均为空，尚无有效 Runner 执行证据，不能归因为代码失败或宣称通过。
 
 ### P6 — 只读索引对象属性错误映射（2026-12-04，待 CI 验收）
 - 修正只读属性判断：不再仅按 Property Get 返回类型是否为标量判断；任何缺少匹配 Let/Set 的 Property Get 都进入只读属性错误路径，避免 Object 返回值错误回退到数组字段写入。
