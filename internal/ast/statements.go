@@ -265,11 +265,11 @@ type OpenFileStatement struct {
 	NodeBase
 	Path         Expression
 	Mode         VBAFileMode
-	Access       VBAFileAccess
-	Lock         VBAFileLock
+	Access        VBAFileAccess
+	Lock          VBAFileLock
 	LockSpecified bool
-	FileNumber   Expression
-	RecordLength Expression
+	FileNumber    Expression
+	RecordLength  Expression
 }
 
 func (*OpenFileStatement) statementNode() {}
