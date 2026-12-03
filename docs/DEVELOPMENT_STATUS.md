@@ -1,3 +1,11 @@
+### P5-05 — 宿主命名参数 Property Let/Set（2026-12-04，待 CI 验收）
+- 新增 `classInstance.AssignPropertyWithNamedArguments`，宿主可将 Property Let/Set 的全部形参（包含最后的赋值值参数）作为 HostCallArgument 传入；支持位置参数与命名参数混用、乱序命名绑定及参数数量校验。
+- 新增 `classInterfaceView.AssignPropertyWithNamedArguments`，先按接口契约定位属性过程，再将契约参数名映射为私有实现过程参数名，复用同一命名绑定器；不通过普通宿主入口暴露实现类 Private 属性。
+- 属性赋值种类显式区分 Let/Set；拒绝无效 assignment kind、错误参数数量及未知命名参数。
+- 新增类实例与接口视图两组测试，覆盖乱序命名索引参数、赋值参数名称映射以及最终属性值。
+- 实现提交：`87c0e7df`、`9622fc88`、`51165405`；测试提交：`ff3c7f12`、`ca025115`。
+- 当前未取得有效 Go Runner 日志；未宣称格式检查、定向测试、全量测试或 vet 通过。
+
 ### P5-05 — Typed interface 的宿主命名参数调用（2026-12-04，待 CI 验收）
 - 将类成员的宿主命名参数绑定逻辑提取为内部 `invokeNamedProcedure`，普通公开类成员入口仍执行访问级别检查；接口视图在完成契约成员与私有实现映射后，复用同一绑定器执行实现过程。
 - 新增 `(*classInterfaceView).InvokeMemberWithNamedArguments`：宿主可通过接口引用传递位置/命名参数，接口契约参数名会映射到实现类参数名；Optional/Missing、ParamArray 和 ByRef 写回继续使用共同绑定路径。
