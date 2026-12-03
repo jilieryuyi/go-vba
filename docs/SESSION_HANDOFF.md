@@ -1,3 +1,14 @@
+## 2026-12-04 — 修正统一类型分类的本地遮蔽优先级
+
+- 修正 `resolveVBATypeKind` 的查找顺序：先检查当前模块的 UDT / Enum 声明，再检查项目级 UDT 注册表。
+- 这与 `RegisterModule` 的既有语义保持一致：模块内 Private 类型可以遮蔽项目级 Public UDT；否则类型分类器会错误地把同名本地 Enum 判成 UDT。
+- 新增回归测试：Private UDT 遮蔽项目 Public UDT、Private Enum 遮蔽项目 Public UDT，均验证大小写不敏感解析。
+- 实现提交：`a3ff93198780befca2dc04cf3febead0c2520025`；测试提交：`d3cabf75d5cb1b50554563f5e45069782c0d3703`。
+- 这轮仅修复分类器的名称遮蔽顺序，不代表变量、参数、返回值声明已全面接入类型解析器；仍需逐步迁移并增加注册期诊断。
+- CI 需要有效 Go Runner 验收，当前不能据 workflow failure 推断代码测试失败。
+
+---
+
 ## 2026-12-04 — 统一解释器类型分类入口
 
 - 在 `internal/interpreter/class_runtime.go` 新增统一的 `resolveVBATypeKind`，将类型分类集中为 Intrinsic、Object、Class、UDT、Enum、Unknown 六类。
