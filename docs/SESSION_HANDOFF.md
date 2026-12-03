@@ -2883,3 +2883,17 @@
 - 增加数组边界表达式对溢出、空数组、极端上下界的专项测试。
 
 - CI 复查：Run 47090004144 初始 Job 144196129576 为 failure 且 `steps=null/logs_url=null`，没有实际 Runner 步骤；已触发该失败 Job 重跑，查询时 Run 状态为 queued。重跑完成前仍不作编译/测试结论。
+
+
+## 2026-12-03 — Class lifecycle 声明注册期校验
+
+- 新增 `validateClassLifecycleProcedures`，在类模块注册阶段检查保留生命周期成员 `Class_Initialize` / `Class_Terminate`。
+- 两者必须各自唯一声明为无参数 `Sub`，不允许以 Function、Property Get/Let/Set 或带参数/返回类型的形式出现；避免错误声明被静默忽略，导致对象创建/释放时生命周期回调缺失。
+- 新增注册失败不污染类注册表的负向测试，以及合法参数零个的 Sub 正向测试。
+- 代码提交：`a01c8bf484c974a0bed20798bb9d0bb38ccac608`；测试提交：`29c3da953f41ba84ed68e43921a845803e0cccbf`。
+- 尚未获得 Go 1.23 Runner 的有效执行证据；必须继续验证 `gofmt`、`go test ./...`、`go vet ./...`，不得将本轮标记为测试通过。
+
+### 后续
+1. 补齐 Class_Initialize 部分初始化失败时的字段/WithEvents 清理测试，尤其是初始化过程中已建立订阅后再抛错的情况。
+2. 验证 Class_Terminate 执行失败时仍解绑所有 WithEvents 与外部监听器。
+3. 明确显式 `ReleaseObject` 与 VBA 变量引用生命周期的边界；在没有引用计数/确定性清理设计前，不实现 Go finalizer 或隐式析构。
