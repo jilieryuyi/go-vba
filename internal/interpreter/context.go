@@ -3065,7 +3065,11 @@ func (c *EvaluationContext) executeOpenFile(statement *ast.OpenFileStatement) er
 			return fmt.Errorf("Open Len: record length must be in the range 1..2147483647")
 		}
 	}
-	if err := c.OpenFileNumber(number, path, VBAFileMode(statement.Mode), VBAFileAccess(statement.Access)); err != nil {
+	lockMode := VBAFileShared
+	if statement.Lock != 0 {
+		lockMode = VBAFileLock(statement.Lock)
+	}
+	if err := c.OpenFileNumberWithLock(number, path, VBAFileMode(statement.Mode), VBAFileAccess(statement.Access), lockMode, statement.LockSpecified); err != nil {
 		return err
 	}
 	if statement.RecordLength != nil {
