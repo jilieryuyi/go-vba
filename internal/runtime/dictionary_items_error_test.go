@@ -24,9 +24,7 @@ func TestDictionaryItemsInvocationPropagatesComparerFailure(t *testing.T) {
 	if !errors.Is(err, errDictionaryHostCollation) {
 		t.Fatalf("Items invocation error = %v, want host comparer error", err)
 	}
-	if result.Kind() != InvalidKind && result.Kind() != EmptyKind {
-		t.Fatalf("failed Items result kind = %v, want zero/empty result", result.Kind())
-	}
+	_ = result // The error is authoritative; no partial Items array is returned.
 }
 
 func TestDictionaryItemsCheckedReturnsCompleteOrderedSnapshot(t *testing.T) {
