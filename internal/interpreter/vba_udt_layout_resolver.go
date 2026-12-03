@@ -114,6 +114,9 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 			structAlignment = maxAlignment
 		}
 		size := alignVBAUDTOffset(offset, structAlignment)
+		if size > 1<<24 {
+			return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s: aligned record size %d exceeds the 16 MiB layout limit", declaration.Name, size)
+		}
 		layout, err := NewVBAUDTLayout(declaration.Name, fields)
 		if err != nil {
 			return VBAUDTLayout{}, 0, err
