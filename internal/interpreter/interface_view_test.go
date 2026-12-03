@@ -600,3 +600,62 @@ func TestSameExpressionCoversCompositeVBAExpressions(t *testing.T) {
 		})
 	}
 }
+
+func TestInterfaceViewSupportsNamedHostArgumentsAndByRefWriteBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IHostAdjuster", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Adjust",
+			Parameters: []*ast.Parameter{
+				{Name: "amount", Type: longType, Passing: ast.ByRef},
+				{Name: "increment", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("3")},
+			},
+		}},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "HostAdjuster", Kind: ast.ClassModule, Implements: []string{"IHostAdjuster"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "_IHostAdjuster_Adjust",
+			Parameters: []*ast.Parameter{
+				{Name: "target", Type: longType, Passing: ast.ByRef},
+				{Name: "step", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("3")},
+			},
+			Body: parseStatementsForContext("target = target + step"),
+		}},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim item As IHostAdjuster\nSet item = New HostAdjuster")); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Variables.Get("item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, ok := object.(*classInterfaceView)
+	if !ok {
+		t.Fatalf("interface value type = %T, want *classInterfaceView", object)
+	}
+
+	input := []HostCallArgument{{Name: "amount", Value: runtime.Long(10)}}
+	_, updated, err := view.InvokeMemberWithNamedArguments("Adjust", input)
+	if err != nil {
+		t.Fatalf("interface host invocation: %v", err)
+	}
+	if got, _ := updated[0].Value.Int64(); got != 13 {
+		t.Fatalf("ByRef write-back = %d, want 13", got)
+	}
+	if got, _ := input[0].Value.Int64(); got != 10 {
+		t.Fatalf("host input was mutated to %d, want original 10", got)
+	}
+}
