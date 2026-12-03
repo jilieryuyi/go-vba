@@ -95,6 +95,12 @@ func (p *Parser) parseStatement() ast.Statement {
 	if strings.EqualFold(t.Lexeme, "seek") && p.peekN(1).Kind == token.Hash {
 		return p.parseSeekFileStatement()
 	}
+	if strings.EqualFold(t.Lexeme, "lock") {
+		return p.parseLockUnlockFileStatement(true)
+	}
+	if strings.EqualFold(t.Lexeme, "unlock") {
+		return p.parseLockUnlockFileStatement(false)
+	}
 	if t.Kind == token.Keyword {
 		switch strings.ToLower(t.Lexeme) {
 		case "dim", "static", "const":
@@ -1227,4 +1233,55 @@ func (p *Parser) startsArgumentExpression(t token.Token) bool {
 		}
 	}
 	return false
+}
+
+
+// parseLockUnlockFileStatement parses Lock/Unlock [#] file-number
+// [, [start] To end | record]. An omitted start before To means position 1.
+func (p *Parser) parseLockUnlockFileStatement(lock bool) ast.Statement {
+	start := p.advance()
+	if p.peek().Kind == token.Hash {
+		p.advance()
+	}
+	fileNumber := p.parse(0)
+	if fileNumber == nil {
+		p.errorAt(p.peek(), diagPAR102, "expected file number after Lock/Unlock")
+		return nil
+	}
+	var recordRange *ast.FileRecordRange
+	end := fileNumber.GetSpan().End
+	if p.peek().Kind == token.Comma {
+		p.advance()
+		recordRange = &ast.FileRecordRange{}
+		if p.matchWord("to") {
+			recordRange.End = p.parse(0)
+			if recordRange.End == nil {
+				p.errorAt(p.peek(), diagPAR102, "expected end position after To")
+				return nil
+			}
+		} else {
+			recordRange.Start = p.parse(0)
+			if recordRange.Start == nil {
+				p.errorAt(p.peek(), diagPAR102, "expected record/byte position after comma")
+				return nil
+			}
+			if p.matchWord("to") {
+				recordRange.End = p.parse(0)
+				if recordRange.End == nil {
+					p.errorAt(p.peek(), diagPAR102, "expected end position after To")
+					return nil
+				}
+			} else {
+				recordRange.End = recordRange.Start
+			}
+		}
+		if recordRange.End != nil {
+			end = recordRange.End.GetSpan().End
+		}
+	}
+	span := source.Span{Start: start.Span.Start, End: end}
+	if lock {
+		return &ast.LockFileStatement{NodeBase: ast.NodeBase{Span: span}, FileNumber: fileNumber, Range: recordRange}
+	}
+	return &ast.UnlockFileStatement{NodeBase: ast.NodeBase{Span: span}, FileNumber: fileNumber, Range: recordRange}
 }
