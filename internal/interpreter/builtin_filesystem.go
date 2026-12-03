@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -29,7 +30,9 @@ func vbaFileInfoIsDir(info VBAFileInfo) bool {
 // Implementations may map paths to a sandbox, virtual filesystem, or an Office
 // host's storage provider. GoVBA never silently falls back to os.* access.
 // Providers should wrap io/fs sentinels (fs.ErrNotExist, fs.ErrExist and
-// fs.ErrPermission) so execution can expose the corresponding VBA Err.Number;
+// fs.ErrPermission) so execution can expose the corresponding VBA Err.Number.
+// Use ErrPathNotFound when a required directory component is missing (VBA 76),
+// and fs.ErrNotExist when the requested file itself is missing (VBA 53);
 // a provider may instead return runtime.NewHostError when it needs a
 // host-specific VBA number, description or Source.
 type FileSystem interface {
@@ -342,6 +345,9 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			}
 			info, err := fs.Stat(pathname)
 			if err != nil {
+				if errors.Is(err, fs.ErrNotExist) {
+					err = errors.Join(ErrPathNotFound, err)
+				}
 				return runtime.Variant{}, fmt.Errorf("RmDir %q: %w", pathname, err)
 			}
 			if !vbaFileInfoIsDir(info) {
@@ -373,6 +379,9 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			}
 			info, err := fs.Stat(pathname)
 			if err != nil {
+				if errors.Is(err, fs.ErrNotExist) {
+					err = errors.Join(ErrPathNotFound, err)
+				}
 				return runtime.Variant{}, fmt.Errorf("ChDir %q: %w", pathname, err)
 			}
 			if !vbaFileInfoIsDir(info) {
