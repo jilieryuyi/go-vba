@@ -2260,3 +2260,20 @@
 - CI 仍无 Runner steps；当前不能宣称 Go 测试通过。
 
 - 补充 runtime.VBAErrorCatalog 中 74/75 的规范名称和描述，确保 MapExecutionError 能取得稳定的标准描述，而不是仅返回 sentinel 的 Go 文本。提交：79f6108。
+
+
+## 2026-12-03 — Name Provider 错误映射端到端测试
+
+- 最新 main 提交：`ee5be410f3a2d62d70b157aa080b9414bc43d7a7`。
+- 新增文件：`internal/interpreter/builtin_filesystem_rename_errors_test.go`。
+- 测试覆盖 Name 语句完整调用路径中 Provider 错误到 VBA Err.Number 的映射：NotExist=53、Exist=58、DifferentDrive=74、PathFileAccess=75。
+- 覆盖 FileSystemRenamer capability 缺失，以及显式 HostError 的完整元数据保留。
+- 尚未实际运行 Go 测试；不要将已提交测试描述为已通过。
+
+### 下一批建议
+
+1. 扩展 FileCopy、Kill、MkDir、RmDir、ChDir、SetAttr 的 Provider 错误注入矩阵，确认每个入口保留 `%w` cause，并按 fs.ErrNotExist / ErrExist / ErrPermission / HostError 正确映射。
+2. 复核 FileCopy 目标已存在、Kill 通配符无匹配、RmDir 非空目录等错误应由 Provider 还是解释器分类；不要把所有 Provider 自定义错误强行映射到同一 VBA 错误号。
+3. 研究 VBA 76（Path not found）是否需要独立 Provider sentinel；只有能可靠区分“目标文件不存在”和“父目录不存在”时再引入，不能简单把所有 `fs.ErrNotExist` 从 53 改成 76。
+4. 继续保持 FileSystem 能力可选扩展与既有接口兼容；所有 OS/虚拟路径、卷和沙箱细节归 Provider。
+5. 查询新提交 Actions 的实际 job/steps；如果 runner 未启动，继续记录为平台执行问题，不能据此推断源码编译失败或成功。
