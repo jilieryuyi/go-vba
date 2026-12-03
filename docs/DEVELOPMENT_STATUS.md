@@ -3,6 +3,7 @@
 - 新增正反向测试：Private Property Set Object/Variant 接受、Long 拒绝；Private Property Let Long 接受。
 - 实现提交：843496b42930b521dac31738521c0109d4adac4e；测试提交：776f391f1fbc1e73c4f748023316964c5ae9ca2f。
 - 尚未取得有效 Go 1.23 Runner 执行证据，不能标记测试通过。
+- CI：Run 47207462909（Go 1.23）重跑已触发；原 Job 144615466648 failure，但 steps/logs_url 为空，没有 Runner 运行记录。当前不能据此判定代码失败或通过。
 
 ### P6 — Write-only Property Set 类型契约（2026-12-04，待 CI 验收）
 - 修复 validatePropertyAccessorContracts：Property Set 的值参数类型验证不再被 getter == nil 的 write-only 分支跳过。
