@@ -121,6 +121,39 @@ func (v *classInterfaceView) InvokeMember(name string, arguments []runtime.Varia
 	return v.instance.invoke(actual, arguments)
 }
 
+
+ // InvokeMemberWithNamedArguments exposes the same host argument/write-back
+ // contract through a typed interface reference. Contract parameter names are
+ // translated to implementation parameter names before binding.
+func (v *classInterfaceView) InvokeMemberWithNamedArguments(name string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	updated := cloneHostCallArguments(supplied)
+	required, actual, err := v.contractMember(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
+	if err != nil {
+		return runtime.Variant{}, updated, err
+	}
+	for i := range supplied {
+		if supplied[i].Name == "" {
+			continue
+		}
+		for parameterIndex, parameter := range required.Parameters {
+			if parameter != nil && strings.EqualFold(parameter.Name, supplied[i].Name) {
+				if parameterIndex >= len(actual.Parameters) || actual.Parameters[parameterIndex] == nil {
+					return runtime.Variant{}, updated, fmt.Errorf("%w: incompatible interface parameter %s", ErrInvalidInterfaceImplementation, parameter.Name)
+				}
+				supplied[i].Name = actual.Parameters[parameterIndex].Name
+				break
+			}
+		}
+	}
+	result, values, err := v.instance.invokeNamedProcedure(actual, supplied)
+	for i := range updated {
+		if i < len(values) {
+			updated[i] = values[i]
+		}
+	}
+	return result, updated, err
+}
+
 func (v *classInterfaceView) LetMember(name string, value runtime.Variant) error {
 	_, actual, err := v.contractMember(name, ast.PropertyLetProcedure)
 	if err != nil {
