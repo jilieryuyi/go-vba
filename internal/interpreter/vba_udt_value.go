@@ -100,7 +100,7 @@ func decodeVBAUDTInto(layout VBAUDTLayout, destination runtime.Variant, data []b
 			if fieldErr != nil {
 				return runtime.Variant{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, fieldErr)
 			}
-			value, fieldErr = decodeVBAUDTArrayInto(*field.ArrayElementNested, current, data[field.Offset:field.Offset+field.Size])
+			value, fieldErr = decodeVBAUDTArrayInto(*field.ArrayElementNested, field.ArrayBounds, current, data[field.Offset:field.Offset+field.Size])
 			if fieldErr != nil {
 				return runtime.Variant{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, fieldErr)
 			}
@@ -116,7 +116,7 @@ func decodeVBAUDTInto(layout VBAUDTLayout, destination runtime.Variant, data []b
 // decodeVBAUDTArrayInto updates a fixed array of nested UDT values in place
 // from the destination's point of view: each decoded element is merged into
 // its existing typed value so declaration identities survive Get #.
-func decodeVBAUDTArrayInto(elementLayout VBAUDTLayout, destination runtime.Variant, data []byte) (runtime.Variant, error) {
+func decodeVBAUDTArrayInto(elementLayout VBAUDTLayout, expectedBounds []runtime.ArrayBound, destination runtime.Variant, data []byte) (runtime.Variant, error) {
 	if destination.Kind() != runtime.ArrayKind {
 		return runtime.Variant{}, fmt.Errorf("VBA UDT array: destination has kind %s, want Array", destination.Kind())
 	}
@@ -126,6 +126,14 @@ func decodeVBAUDTArrayInto(elementLayout VBAUDTLayout, destination runtime.Varia
 	}
 	if len(bounds) == 0 {
 		return runtime.Variant{}, fmt.Errorf("VBA UDT array: destination is unallocated")
+	}
+	if len(bounds) != len(expectedBounds) {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT array: destination has %d dimensions, layout requires %d", len(bounds), len(expectedBounds))
+	}
+	for dimension, bound := range expectedBounds {
+		if bounds[dimension] != bound {
+			return runtime.Variant{}, fmt.Errorf("VBA UDT array: destination dimension %d bounds %d To %d do not match layout bounds %d To %d", dimension+1, bounds[dimension].Lower, bounds[dimension].Upper, bound.Lower, bound.Upper)
+		}
 	}
 	elements, err := destination.Elements()
 	if err != nil {
