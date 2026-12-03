@@ -1578,3 +1578,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] SetDefaultWithArguments 经共享赋值路径验证 nil 接收者错误。
 - [ ] Go 1.23 CI 执行并通过 Runtime 与 Interpreter 全量测试。
 - **提交：** adae6336（生产修复）；1da6ebff（回归测试）。
+
+### P6-RUNTIME-NIL-RECEIVER — Dictionary / Collection nil 接收者一致性（2026-12-03）
+- [x] 覆盖 Dictionary 公开操作在 nil receiver 下的错误返回及无害只读行为。
+- [x] 覆盖 Collection 公开操作在 nil receiver 下的错误返回及无害只读行为。
+- [ ] Go 1.23 CI 实际执行并通过。
+- **提交：** 5b56a6c8（Dictionary 测试）；4e21ff03（Collection 测试）。
