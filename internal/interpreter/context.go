@@ -375,6 +375,13 @@ func (c *EvaluationContext) RegisterVBAUDTLayout(layout VBAUDTLayout) error {
 	if err != nil {
 		return err
 	}
+	// Preserve aggregate tail padding computed by an explicit ABI profile.
+	// NewVBAUDTLayout validates field spans, while the caller-supplied Size
+	// may additionally include the profile's final structure alignment.
+	if layout.Size < validated.Size || layout.Size > 1<<24 {
+		return fmt.Errorf("VBA UDT layout %s: declared aggregate size %d is outside the valid range [%d, %d]", layout.Name, layout.Size, validated.Size, 1<<24)
+	}
+	validated.Size = layout.Size
 	key := normalizeIdentifier(validated.Name)
 	if c.udtLayouts == nil {
 		c.udtLayouts = make(map[string]VBAUDTLayout)
