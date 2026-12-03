@@ -244,12 +244,22 @@ func (p *Parser) parseTypeReference() *ast.TypeReference {
 	}
 	p.advance()
 	name := t.Lexeme
-	return &ast.TypeReference{
+	typeRef := &ast.TypeReference{
 		NodeBase:  ast.NodeBase{Span: t.Span},
 		Name:      name,
 		IsObject:  strings.EqualFold(name, "object"),
 		IsVariant: strings.EqualFold(name, "variant"),
 	}
+	if strings.EqualFold(name, "string") && p.peek().Kind == token.Star {
+		p.advance()
+		typeRef.FixedLength = p.parse(0)
+		if typeRef.FixedLength == nil {
+			p.errorAt(p.peek(), diagPAR208, "expected fixed String length after '*'")
+		} else {
+			typeRef.NodeBase.Span.End = typeRef.FixedLength.GetSpan().End
+		}
+	}
+	return typeRef
 }
 
 func (p *Parser) parseEmptyArrayDimensions() []*ast.ArrayBound {
