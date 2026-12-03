@@ -1636,3 +1636,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
 - **依据：** Microsoft VBA 文档 “Definitions of property procedures for the same property are inconsistent” 与 “Writing a property procedure”。
 - **实现提交：** 2a61b6c36131748a8988e3d7f3e7242bf78b9883；**测试提交：** 2ba884b902b2dd96834cb2fce5258b5bb531938e。
+
+
+### P6-MIXED-VISIBILITY-PROPERTY-SIGNATURES — 混合可见性属性签名一致性（2026-12-04）
+- [x] Property Get/Let/Set 同名声明的索引参数契约不再仅对公开访问器验证。
+- [x] Private Getter 与 Public Setter、Public Getter 与 Private Setter 均执行相同参数数量、名称、类型和传递方式检查。
+- [x] 新增混合可见性下返回值类型、索引参数名称/类型/ByVal-ByRef 的正反向测试。
+- [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
+- **依据：** Microsoft [MS-VBAL] Property Declarations 规范及 Microsoft Learn Property procedure 文档。
+- **实现提交：** c4b55a71eba6d77cc28dead339cfca8a8f894d6e；**测试提交：** 6052e5ea9861f1b0b90f176090a933c0a2d05ac2。
