@@ -3596,3 +3596,13 @@
 - 注意：错误号映射是基于 Go I/O 契约的解释器边界分类；宿主 Provider 若能提供更精确的非零 HostError.Number，仍以宿主明确编号为准。
 
 - 追加 Provider 级短写测试：注入仅写入部分字节并返回 `n < len(p), nil` 的 Stream，验证 `WriteFileNumber`（Print# 底层原语）和 `PutFileBytes` 均产生 `io.ErrShortWrite`，映射为 VBA 61；该测试尚待 CI 实际执行。
+
+
+### P10 — Close # 文件句柄清理确定性（2026-12-03，待验收）
+
+- `Close` 不带文件号时，按 VBA 文件号 1..511 的数值顺序尝试关闭，避免 Go map 遍历导致 Provider 副作用和首个错误不确定。
+- 保持失败句柄注册：某个 Provider Close 失败时继续尝试其他句柄，成功关闭的句柄从表中移除，失败句柄保留供调用方重试。
+- 新增 Provider Close 跟踪测试，验证关闭顺序、失败后继续关闭其他句柄，以及失败句柄状态保留。
+- 检查并修复 `internal/interpreter/context.go` 中随机数成员附近的异常字面量换行，恢复正常 Go import / struct 字段排版；此项是源文件完整性修复，不代表已通过编译。
+- 实现提交：`d22c1cb`；测试提交：`f44a72b`；源文件修复：`298cd7d`。
+- 验收：仍无有效 Go Runner steps；待本地或 CI 执行 gofmt、`go test ./...`、`go vet ./...`。
