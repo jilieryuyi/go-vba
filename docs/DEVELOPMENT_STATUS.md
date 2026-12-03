@@ -1,3 +1,11 @@
+### P6 — Scripting.Dictionary.Key 键重命名（2026-12-03，待 CI 验收）
+
+- 新增 `Dictionary.SetKey(oldKey, newKey)`：在当前 CompareMode 下查找旧键，拒绝缺失旧键和冲突新键；成功时只替换键、保留 item 和插入位置。
+- 接入 `LetMemberWithArguments("Key", ...)`，支持 VBA 的 `dict.Key("old") = "new"` 属性赋值语法。
+- 新增 runtime 测试覆盖保留 item/顺序、缺失旧键、重复新键原子性、TextCompare 下大小写变更；新增解释器端到端测试。
+- Microsoft Learn 规定 Key 属性用于替换指定键，找不到旧键会产生运行时错误：https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/key-property
+- 提交：实现 `0ee4eef8`；runtime 测试 `99678e1e`；解释器测试 `a000d00a`。未取得有效 Runner，不标记通过。
+
 ### P6 — Scripting.Dictionary.Item 缺失键隐式添加（2026-12-03，待 CI 验收）
 
 - 修复 `internal/runtime/dictionary.go`：`Item(key)` 不再对缺失键仅返回 Empty，而是按 Scripting.Dictionary 语义创建该键并将值设为 Empty。
