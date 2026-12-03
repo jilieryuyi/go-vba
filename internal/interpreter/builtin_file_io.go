@@ -93,8 +93,8 @@ func (c *EvaluationContext) OpenFileNumber(number int, path string, mode VBAFile
 }
 
 // OpenFileNumberWithLock opens a file with an optional host-enforced lock mode.
-// A provider that only implements FileSystemIO remains compatible when no lock
-// clause was written; explicit lock requests are never silently ignored.
+// A provider that only implements FileSystemIO remains compatible when no
+// restrictive lock was requested; restrictive lock clauses are never ignored.
 func (c *EvaluationContext) OpenFileNumberWithLock(number int, path string, mode VBAFileMode, access VBAFileAccess, lock VBAFileLock, lockSpecified bool) error {
 	if c == nil || path == "" {
 		return fmt.Errorf("Open: invalid path")
