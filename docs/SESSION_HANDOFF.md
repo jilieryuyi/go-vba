@@ -2258,3 +2258,5 @@
 - 提交：43ff9ce、d57980a、5ed732f、50c5357。
 - 继续时优先为 Name 建立 Provider 端到端错误映射测试，并检查 FileCopy/Kill/MkDir/RmDir/ChDir 是否把错误路径统一映射到 VBA 52/53/58/70/74/75。
 - CI 仍无 Runner steps；当前不能宣称 Go 测试通过。
+
+- 补充 runtime.VBAErrorCatalog 中 74/75 的规范名称和描述，确保 MapExecutionError 能取得稳定的标准描述，而不是仅返回 sentinel 的 Go 文本。提交：79f6108。
