@@ -1232,6 +1232,31 @@ func TestByRefArrayParameterEnforcesArrayAndElementType(t *testing.T) {
 	}
 }
 
+func TestFixedLengthStringFunctionAndPropertyGetResults(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	fixedType := &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("3")}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("FixedResult", ast.FunctionProcedure, nil, fixedType, "FixedResult = \"X\""),
+		procedure("FixedProperty", ast.PropertyGetProcedure, nil, fixedType, "FixedProperty = \"ABCDE\""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	for expression, want := range map[string]string{
+		"FixedResult()":   "X  ",
+		"FixedProperty()": "ABC",
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("%s: %v", expression, err)
+		}
+		actual, err := got.Text()
+		if err != nil || actual != want {
+			t.Fatalf("%s = %q, %v; want %q", expression, actual, err, want)
+		}
+	}
+}
+
 func TestByValVariantArrayUsesIsolatedCopy(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
