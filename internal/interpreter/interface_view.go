@@ -131,21 +131,22 @@ func (v *classInterfaceView) InvokeMemberWithNamedArguments(name string, supplie
 	if err != nil {
 		return runtime.Variant{}, updated, err
 	}
-	for i := range supplied {
-		if supplied[i].Name == "" {
+	forwarded := cloneHostCallArguments(supplied)
+	for i := range forwarded {
+		if forwarded[i].Name == "" {
 			continue
 		}
 		for parameterIndex, parameter := range required.Parameters {
-			if parameter != nil && strings.EqualFold(parameter.Name, supplied[i].Name) {
+			if parameter != nil && strings.EqualFold(parameter.Name, forwarded[i].Name) {
 				if parameterIndex >= len(actual.Parameters) || actual.Parameters[parameterIndex] == nil {
 					return runtime.Variant{}, updated, fmt.Errorf("%w: incompatible interface parameter %s", ErrInvalidInterfaceImplementation, parameter.Name)
 				}
-				supplied[i].Name = actual.Parameters[parameterIndex].Name
+				forwarded[i].Name = actual.Parameters[parameterIndex].Name
 				break
 			}
 		}
 	}
-	result, values, err := v.instance.invokeNamedProcedure(actual, supplied)
+	result, values, err := v.instance.invokeNamedProcedure(actual, forwarded)
 	for i := range updated {
 		if i < len(values) {
 			updated[i] = values[i]
