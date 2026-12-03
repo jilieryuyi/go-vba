@@ -1,3 +1,13 @@
+## 2026-12-03 — Dictionary comparer 错误链与双工厂回归
+
+- Dictionary.key 为宿主 comparer 错误增加上下文包装（%w），使上层可以识别具体 provider 根因，同时明确标注错误发生在 Scripting.Dictionary 键比较阶段。
+- Runtime 新增失败路径矩阵：Add、Exists、Item、SetItem、SetKey、Remove；验证 errors.Is 可穿透包装，且失败不会创建/修改条目。
+- Interpreter 新增双激活名测试：Dictionary 与 Scripting.Dictionary 都使用上下文 comparer，并通过 CompareMode=1033 完成大小写不敏感查找。
+- 提交：89bd10d3、74127fc8、e00e340e。
+- CI 尚未验收；不得将新测试描述为通过。
+- 下一步：查明 GitHub Actions Runner 无步骤启动的问题；随后推进 Dictionary Item 的 Let/Set 对象赋值语义与 VBA Err 编号映射，必须用真实 VBA/Office 参考行为验证错误号。
+
+---
 ## 2026-12-03 — Dictionary comparer 解释器接入与对象引用
 - 复核修正：最初只将 `Dictionary` 工厂切换到 `c.newDictionary()`，`Scripting.Dictionary` 工厂遗漏；已由提交 `2612c341` 修复。后续验证需同时覆盖两种激活名称。
 
