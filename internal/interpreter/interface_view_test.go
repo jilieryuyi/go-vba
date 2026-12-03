@@ -473,3 +473,44 @@ func TestSameProcedureSignatureIncludesOptionalDefault(t *testing.T) {
 		t.Fatal("identical Optional defaults should match")
 	}
 }
+
+func TestSameProcedureSignatureKeepsStringLiteralDefaultCaseSensitive(t *testing.T) {
+	makeProcedure := func(defaultValue string) *ast.ProcedureDeclaration {
+		return &ast.ProcedureDeclaration{
+			Kind: ast.SubProcedure,
+			Name: "Configure",
+			Parameters: []*ast.Parameter{{
+				Name: "label",
+				Type: &ast.TypeReference{Name: "String"},
+				Passing: ast.ByVal,
+				Optional: true,
+				Default: parseExpressionForContext(defaultValue),
+			}},
+		}
+	}
+	if sameProcedureSignature(makeProcedure("\"Alpha\""), makeProcedure("\"alpha\"")) {
+		t.Fatal("string literal defaults with different casing must not match")
+	}
+	if !sameProcedureSignature(makeProcedure("\"Alpha\""), makeProcedure("\"Alpha\"")) {
+		t.Fatal("identical string literal defaults should match")
+	}
+}
+
+func TestSameProcedureSignatureKeepsKeywordDefaultCaseInsensitive(t *testing.T) {
+	makeProcedure := func(defaultValue string) *ast.ProcedureDeclaration {
+		return &ast.ProcedureDeclaration{
+			Kind: ast.SubProcedure,
+			Name: "Configure",
+			Parameters: []*ast.Parameter{{
+				Name: "enabled",
+				Type: &ast.TypeReference{Name: "Boolean"},
+				Passing: ast.ByVal,
+				Optional: true,
+				Default: parseExpressionForContext(defaultValue),
+			}},
+		}
+	}
+	if !sameProcedureSignature(makeProcedure("True"), makeProcedure("TRUE")) {
+		t.Fatal("VBA keyword defaults should compare case-insensitively")
+	}
+}
