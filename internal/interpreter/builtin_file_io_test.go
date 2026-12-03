@@ -164,6 +164,70 @@ func TestOpenLockModeIsPassedToProvider(t *testing.T) {
 	}
 }
 
+type legacyMemoryIOFileSystem struct {
+	*testFileSystem
+	stream *memoryVBAStream
+}
+
+func (fs *legacyMemoryIOFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
+	if fs.stream == nil || fs.stream.closed {
+		fs.stream = &memoryVBAStream{}
+	}
+	if mode == VBAFileOutput {
+		fs.stream.data, fs.stream.pos = nil, 0
+	}
+	return fs.stream, nil
+}
+
+func TestOpenLockRequiresOptionalProviderCapabilityOnlyWhenExplicit(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	provider := &legacyMemoryIOFileSystem{
+		testFileSystem: &testFileSystem{entries: map[string]VBAFileInfo{}, current: "/"},
+	}
+	ctx.SetFileSystem(provider)
+	if err := ctx.OpenFileNumber(1, "legacy.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatalf("legacy FileSystemIO provider should remain compatible without explicit lock: %v", err)
+	}
+	if err := ctx.CloseFileNumber(1); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.OpenFileNumberWithLock(2, "legacy.txt", VBAFileBinary, VBAFileReadWrite, VBAFileLockRead, true); err == nil {
+		t.Fatal("explicit lock must fail when provider does not implement FileSystemIOLocking")
+	}
+}
+
+func TestOpenAccessModeRestrictionsMatchVBASpecification(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	tests := []struct {
+		name   string
+		mode   VBAFileMode
+		access VBAFileAccess
+		wantOK bool
+	}{
+		{"Input Read", VBAFileInput, VBAFileRead, true},
+		{"Input ReadWrite", VBAFileInput, VBAFileReadWrite, false},
+		{"Input Write", VBAFileInput, VBAFileWrite, false},
+		{"Output Write", VBAFileOutput, VBAFileWrite, true},
+		{"Output ReadWrite", VBAFileOutput, VBAFileReadWrite, false},
+		{"Output Read", VBAFileOutput, VBAFileRead, false},
+		{"Append Write", VBAFileAppend, VBAFileWrite, true},
+		{"Append ReadWrite", VBAFileAppend, VBAFileReadWrite, true},
+		{"Append Read", VBAFileAppend, VBAFileRead, false},
+		{"Binary ReadWrite", VBAFileBinary, VBAFileReadWrite, true},
+	}
+	for i, test := range tests {
+		err := ctx.OpenFileNumber(i+1, test.name, test.mode, test.access)
+		if (err == nil) != test.wantOK {
+			t.Errorf("%s: OpenFileNumber error = %v, want success=%v", test.name, err, test.wantOK)
+		}
+		if err == nil {
+			if closeErr := ctx.CloseFileNumber(i + 1); closeErr != nil {
+				t.Errorf("%s: close: %v", test.name, closeErr)
+			}
+		}
+	}
+}
+
 func TestVBAFileNumbersAndOutputAppend(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	first, err := ctx.FreeFileNumber(0)
