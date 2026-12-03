@@ -3704,3 +3704,13 @@
 - 提交：`176b6c0`（parser）、`14a0dfc`（parser 测试）、`69e22f8`（解释器集成测试）。
 - 规范依据：[MS-VBAL] 5.4.5.1 明确无 mode-clause 时按 Random 处理，且无 Len 时 Random 记录长度为 128。
 - 验收：本轮未执行本地 `gofmt`、`go test ./...`、`go vet ./...`；需等待 GitHub Actions 实际 Runner 执行，不计入已验收完成数。
+
+
+
+### 2026-12-03 — Open Len 规范边界（待验收）
+
+- Binary 模式的 Len 子句依 [MS-VBAL] 5.4.5.1 忽略；解释器不再求值该表达式，避免无效表达式造成额外副作用或错误。
+- Random 模式显式 Len 上限修正为 32767（原实现错误放宽至 Long 最大值）；新增边界测试，验证 32768 被拒绝且不会遗留打开的文件句柄。
+- Input / Output / Append 的 Len 表示顺序 I/O 缓冲字符数，当前 Provider 能力契约尚不能配置该值，因此仍显式报告不支持，后续通过可选 Provider 扩展补齐。
+- 提交：`cb01cba`（实现）、`b97f1e9`（测试）。
+- 验收：未执行本地 Go 测试；相关 Actions job 目前仍出现 failure 且没有可下载日志/steps，不能据此判定代码失败或通过。
