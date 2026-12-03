@@ -1,3 +1,11 @@
+### P5-05 — Typed interface 的宿主命名参数调用（2026-12-04，待 CI 验收）
+- 将类成员的宿主命名参数绑定逻辑提取为内部 `invokeNamedProcedure`，普通公开类成员入口仍执行访问级别检查；接口视图在完成契约成员与私有实现映射后，复用同一绑定器执行实现过程。
+- 新增 `(*classInterfaceView).InvokeMemberWithNamedArguments`：宿主可通过接口引用传递位置/命名参数，接口契约参数名会映射到实现类参数名；Optional/Missing、ParamArray 和 ByRef 写回继续使用共同绑定路径。
+- 接口转发先复制参数切片，不会修改调用者传入的 HostCallArgument；失败时返回原始输入副本。
+- 新增 `TestInterfaceViewSupportsNamedHostArgumentsAndByRefWriteBack`，覆盖契约名与实现名不同、Optional 默认值、ByRef 写回和输入切片不被修改。
+- 实现提交：`310e809c`、`79cbbad6`、`b576876f`、`f41ed4f7`；测试提交：`49e8dc51`、`bf9aa9a2`。
+- 尚未取得有效 Go Runner 日志；本项未宣称 gofmt、定向测试、全量测试或 vet 通过。
+
 ### P5-05 — 宿主命名参数调用（2026-12-04，待 CI 验收）
 - 新增导出的 `HostCallArgument{Name, Value}` 与 `classInstance.InvokeMemberWithNamedArguments`，宿主调用可混用位置参数和命名参数；位置参数必须位于命名参数之前。
 - 参数名按 VBA 标识符规则不区分大小写；拒绝未知参数、重复参数、位置参数跟随命名参数、过量参数以及非法 ParamArray 声明。
