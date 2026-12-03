@@ -3623,3 +3623,13 @@
 - 新增 Random 记录偏移乘法溢出测试，以及 Random Get 读取不完整记录时 `io.ErrUnexpectedEOF` 到 VBA 62 的映射测试。
 - 提交：`5d2128e`、`bcf52b5`、`23f719c`。
 - 验收：未获得有效 Actions Runner steps/logs；本轮测试未执行，不计入已验收进度。
+
+
+### P13 — Provider HostError 真实调用链与 Random Put 短写（2026-12-03，待验收）
+
+- 新增可注入 Close / Seek / Size / Write 故障的 Provider 测试流。
+- 通过真实 `CloseFileNumber` 路径验证显式宿主错误号 440、Description、Source、HelpFile、HelpContext 和底层 cause 均被保留。
+- 通过真实 `SeekFileNumber`、`LOF` 路径验证 HostError.Number=0 时按 `fs.ErrPermission` 分类为 VBA 70，同时保留宿主元数据。
+- 新增 Random `PutFileRecord` Provider 短写测试，验证 `io.ErrShortWrite` 与 VBA 61 映射。
+- 提交：`e8ef0c0`、`382d270`、`668332b`。
+- 验收：测试尚未执行；CI 仍返回 `steps=null`，本批不计入已验收进度。
