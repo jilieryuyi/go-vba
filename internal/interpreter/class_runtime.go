@@ -1395,7 +1395,7 @@ func (o *classInstance) bindHostMemberArguments(procedure *ast.ProcedureDeclarat
 	}
 	for i := 0; i < fixedCount; i++ {
 		parameter := parameters[i]
-		if i < providedFixed {
+		if i < providedFixed && values[i].Kind() != runtime.MissingKind {
 			argument, err := o.hostMemberArgument(parameter, values[i])
 			if err != nil {
 				return nil, nil, err
@@ -1434,6 +1434,118 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 		return runtime.Variant{}, err
 	}
 	return o.invokeBound(procedure, arguments)
+}
+
+// HostCallArgument represents one host-supplied argument. An empty Name is
+// positional; a non-empty Name is matched case-insensitively to a VBA parameter.
+type HostCallArgument struct {
+	Name  string
+	Value runtime.Variant
+}
+
+// InvokeMemberWithNamedArguments invokes a public class procedure with positional
+// and/or named host arguments. Positional arguments must precede named arguments.
+// Optional parameters may be omitted by name; ByRef updates are returned in the
+// corresponding original argument entries.
+func (o *classInstance) InvokeMemberWithNamedArguments(name string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	updated := cloneHostCallArguments(supplied)
+	if err := o.ensureAlive(); err != nil {
+		return runtime.Variant{}, updated, err
+	}
+	procedure := o.findProcedure(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
+	if procedure == nil {
+		return runtime.Variant{}, updated, fmt.Errorf("%w: class member %s not found", ErrUnknownProcedure, name)
+	}
+	if err := o.checkProcedureAccess(procedure); err != nil {
+		return runtime.Variant{}, updated, err
+	}
+	parameters := procedure.Parameters
+	paramArrayIndex := -1
+	for i, parameter := range parameters {
+		if parameter != nil && parameter.ParamArray {
+			if i != len(parameters)-1 || parameter.Optional || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
+				return runtime.Variant{}, updated, fmt.Errorf("%w: ParamArray must be the final ByVal Variant parameter", ErrUnsupportedArgument)
+			}
+			paramArrayIndex = i
+		}
+	}
+	fixedCount := len(parameters)
+	if paramArrayIndex >= 0 {
+		fixedCount = paramArrayIndex
+	}
+	values := make([]runtime.Variant, fixedCount)
+	for i := range values {
+		values[i] = runtime.Missing()
+	}
+	positions := make([]int, len(parameters))
+	for i := range positions {
+		positions[i] = -1
+	}
+	assigned := make([]bool, len(parameters))
+	nextPosition, extras := 0, make([]runtime.Variant, 0)
+	seenNamed := false
+	for inputIndex, argument := range supplied {
+		if argument.Name == "" {
+			if seenNamed {
+				return runtime.Variant{}, updated, fmt.Errorf("%w: positional argument follows named argument", ErrUnsupportedArgument)
+			}
+			if nextPosition < fixedCount {
+				if assigned[nextPosition] {
+					return runtime.Variant{}, updated, fmt.Errorf("%w: duplicate argument for %s", ErrUnsupportedArgument, parameters[nextPosition].Name)
+				}
+				values[nextPosition] = argument.Value.Clone()
+				positions[nextPosition] = inputIndex
+				assigned[nextPosition] = true
+				nextPosition++
+				continue
+			}
+			if paramArrayIndex < 0 {
+				return runtime.Variant{}, updated, fmt.Errorf("%w: %w: too many arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
+			}
+			extras = append(extras, argument.Value.Clone())
+			continue
+		}
+		seenNamed = true
+		target := -1
+		for i := 0; i < fixedCount; i++ {
+			if normalizeIdentifier(parameters[i].Name) == normalizeIdentifier(argument.Name) {
+				target = i
+				break
+			}
+		}
+		if target < 0 {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: unknown named argument %s", ErrUnsupportedArgument, argument.Name)
+		}
+		if assigned[target] {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: duplicate argument for %s", ErrUnsupportedArgument, parameters[target].Name)
+		}
+		values[target] = argument.Value.Clone()
+		positions[target] = inputIndex
+		assigned[target] = true
+	}
+	values = append(values, extras...)
+	bound, _, err := o.bindHostMemberArguments(procedure, values)
+	if err != nil {
+		return runtime.Variant{}, updated, err
+	}
+	result, err := o.invokeBound(procedure, bound)
+	if err != nil {
+		return result, updated, err
+	}
+	for parameterIndex, inputIndex := range positions {
+		if inputIndex >= 0 && parameterIndex < len(bound) && bound[parameterIndex].cell != nil {
+			updated[inputIndex].Value = bound[parameterIndex].cell.value.Clone()
+		}
+	}
+	return result, updated, nil
+}
+
+func cloneHostCallArguments(values []HostCallArgument) []HostCallArgument {
+	cloned := make([]HostCallArgument, len(values))
+	for i, value := range values {
+		cloned[i] = HostCallArgument{Name: value.Name, Value: value.Value.Clone()}
+	}
+	return cloned
 }
 
 // InvokeMemberWithWriteBack invokes a class member using host-supplied positional
