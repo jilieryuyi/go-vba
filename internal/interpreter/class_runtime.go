@@ -306,9 +306,9 @@ func resolveVBATypeKind(valueType *ast.TypeReference, context *EvaluationContext
 		"error", "void":
 		return vbaTypeIntrinsic
 	}
-	if context != nil && context.userTypes[name] != nil {
-		return vbaTypeUDT
-	}
+	// A declaration in the current module has lexical precedence over the
+	// project-wide Public UDT registry. In particular, a Private UDT or Enum
+	// may intentionally shadow an imported Public type of the same name.
 	if module != nil {
 		for _, declaration := range module.Declarations {
 			switch declared := declaration.(type) {
@@ -322,6 +322,9 @@ func resolveVBATypeKind(valueType *ast.TypeReference, context *EvaluationContext
 				}
 			}
 		}
+	}
+	if context != nil && context.userTypes[name] != nil {
+		return vbaTypeUDT
 	}
 	if hasVisibleEnumType(context, module, name, make(map[*EvaluationContext]bool)) {
 		return vbaTypeEnum
