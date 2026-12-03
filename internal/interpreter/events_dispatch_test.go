@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -125,5 +126,63 @@ func TestRaiseEventStopsDispatchWhenHandlerReleasesSource(t *testing.T) {
 	}
 	if !object.(*classInstance).disposed {
 		t.Fatal("source should be disposed by the first handler")
+	}
+}
+
+
+func TestRaiseEventPropagatesHandlerErrorAndStopsCurrentDispatch(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	sourceClass := &ast.Module{
+		Name: "HandlerErrorEventSource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed"},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire",
+				Body: parseStatementsForContext("RaiseEvent Changed"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceClass); err != nil {
+		t.Fatal(err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("New HandlerErrorEventSource"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("source", source); err != nil {
+		t.Fatal(err)
+	}
+
+	sentinel := errors.New("handler sentinel failure")
+	firstCalls, secondCalls := 0, 0
+	unsubscribeFirst, err := ctx.SubscribeEvent(source, "Changed", func(_ []runtime.Variant) error {
+		firstCalls++
+		return sentinel
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.SubscribeEvent(source, "Changed", func(_ []runtime.Variant) error {
+		secondCalls++
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	err = ctx.Execute(parseStatementsForContext("source.Fire()"))
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("RaiseEvent error = %v, want wrapped handler error", err)
+	}
+	if firstCalls != 1 || secondCalls != 0 {
+		t.Fatalf("handler calls after failure = (%d,%d), want (1,0)", firstCalls, secondCalls)
+	}
+
+	unsubscribeFirst()
+	if err := ctx.Execute(parseStatementsForContext("source.Fire()")); err != nil {
+		t.Fatalf("dispatch after removing failing handler: %v", err)
+	}
+	if firstCalls != 1 || secondCalls != 1 {
+		t.Fatalf("handler calls after recovery dispatch = (%d,%d), want (1,1)", firstCalls, secondCalls)
 	}
 }
