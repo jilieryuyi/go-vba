@@ -1,3 +1,11 @@
+## 2026-12-03 — Property Set ByRef 对象值参数回归
+
+- 新增 `TestClassPropertySetByRefObjectValueParameter`，覆盖 `Property Set` 的 ByRef 对象值参数，确认临时 cell 携带声明对象类型后，过程参数绑定接受对象引用，setter 能将引用写入类字段，getter 返回原对象。
+- 本轮完整提交：`bf02c648`（ByRef 值参数入口）、`c4cebe7f`（标量/indexed 共用临时 cell 与声明元数据）、`493e86b3`（标量 Property Let 固定长度 String 测试）、`276ba9f3`（indexed Property Let 固定长度 String 测试）、`24639504`（Property Set ByRef 对象测试），以及文档提交 `df6be9ca`、`bba8f237`。
+- CI 对代码提交仍显示 failure，但 job steps 为空且日志下载返回 BlobNotFound；无法据此确认编译或测试失败原因，必须保留待验证状态。
+
+---
+
 ## 2026-12-03 — Property Let/Set ByRef 参数元数据统一
 
 - 将 Property Let/Set 最后一个值参数构造统一为 `propertySetterValueArgument`，同时用于标量和 indexed property 赋值入口。
