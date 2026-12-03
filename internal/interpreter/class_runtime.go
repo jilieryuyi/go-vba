@@ -154,6 +154,9 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 // VBATypeName reports the declared VBA Class Module name for typed
 // object-variable checks and host-neutral adapter interoperability.
 func validateInterfaceImplementation(className string, implementation, contract *classDefinition) error {
+	if err := validatePropertyAccessorContracts(contract); err != nil {
+		return fmt.Errorf("%w: interface %s: %v", ErrInvalidInterfaceImplementation, contract.module.Name, err)
+	}
 	for _, declarations := range contract.procedures {
 		for _, required := range declarations {
 			if required == nil || (required.Access != ast.PublicAccess && required.Access != ast.DefaultAccess && required.Access != ast.GlobalAccess) {
@@ -173,6 +176,67 @@ func validateInterfaceImplementation(className string, implementation, contract 
 		}
 	}
 	return nil
+}
+
+
+// validatePropertyAccessorContracts verifies that the accessor set for a
+// property describes one coherent value type and one shared index signature.
+// A setter's final parameter is the assigned value; preceding parameters are
+// the same index parameters accepted by Property Get.
+func validatePropertyAccessorContracts(contract *classDefinition) error {
+	if contract == nil {
+		return nil
+	}
+	for propertyName, declarations := range contract.procedures {
+		var getter *ast.ProcedureDeclaration
+		var setters []*ast.ProcedureDeclaration
+		for _, procedure := range declarations {
+			if procedure == nil {
+				continue
+			}
+			switch procedure.Kind {
+			case ast.PropertyGetProcedure:
+				getter = procedure
+			case ast.PropertyLetProcedure, ast.PropertySetProcedure:
+				setters = append(setters, procedure)
+			}
+		}
+		for _, setter := range setters {
+			if len(setter.Parameters) == 0 {
+				return fmt.Errorf("property %s setter must declare a value parameter", propertyName)
+			}
+			if getter == nil {
+				continue // Write-only properties have no getter contract to compare.
+			}
+			if len(setter.Parameters) != len(getter.Parameters)+1 {
+				return fmt.Errorf("property %s getter/setter index parameter counts differ", propertyName)
+			}
+			for i := range getter.Parameters {
+				if !samePropertyIndexParameter(getter.Parameters[i], setter.Parameters[i]) {
+					return fmt.Errorf("property %s getter/setter index parameter %d differs", propertyName, i+1)
+				}
+			}
+			valueParameter := setter.Parameters[len(setter.Parameters)-1]
+			if valueParameter == nil || !sameTypeReference(getter.ReturnType, valueParameter.Type) {
+				return fmt.Errorf("property %s getter return type differs from setter value type", propertyName)
+			}
+		}
+	}
+	return nil
+}
+
+func samePropertyIndexParameter(left, right *ast.Parameter) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return left.Passing == right.Passing &&
+		left.Optional == right.Optional &&
+		left.ParamArray == right.ParamArray &&
+		left.IsArray == right.IsArray &&
+		len(left.Dimensions) == len(right.Dimensions) &&
+		sameArrayBounds(left.Dimensions, right.Dimensions) &&
+		sameExpression(left.Default, right.Default) &&
+		sameTypeReference(left.Type, right.Type)
 }
 
 func sameProcedureSignature(required, actual *ast.ProcedureDeclaration) bool {
