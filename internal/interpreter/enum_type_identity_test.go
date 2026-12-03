@@ -1,0 +1,71 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestCrossModulePrivateEnumByRefRejectsSameNamedForeignEnum(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	caller := &ast.Module{
+		Name: "EnumCaller",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PrivateAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "current", Type: &ast.TypeReference{Name: "Mode"}}}},
+		},
+	}
+	callee := &ast.Module{
+		Name: "EnumCallee",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PrivateAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			procedure("AcceptMode", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Mode"}}}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(caller); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(callee); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("EnumCaller", parseStatementsForContext("EnumCallee.AcceptMode(current)")); err == nil {
+		t.Fatal("ByRef accepted a same-named Enum from a different Private declaration")
+	}
+}
+
+func TestCrossModulePublicEnumByRefAcceptsSharedDeclaration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	provider := &ast.Module{
+		Name: "SharedEnumProvider",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "current", Type: &ast.TypeReference{Name: "Mode"}}}},
+		},
+	}
+	consumer := &ast.Module{
+		Name: "SharedEnumConsumer",
+		Declarations: []ast.Declaration{
+			procedure("SetMode", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Mode"}}}, nil,
+				"value = 1"),
+		},
+	}
+	if err := ctx.RegisterModule(provider); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(consumer); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("SharedEnumProvider", parseStatementsForContext("SharedEnumConsumer.SetMode(current)")); err != nil {
+		t.Fatalf("ByRef should accept the shared Public Enum declaration: %v", err)
+	}
+	value, err := ctx.modules["sharedenumprovider"].variables.Get("current")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 1 {
+		t.Fatalf("current = %v, want 1", got)
+	}
+}
