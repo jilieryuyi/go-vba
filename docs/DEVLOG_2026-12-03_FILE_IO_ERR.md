@@ -40,3 +40,12 @@
 - Random 模式 Len=4，与 Long 的序列化宽度一致。
 - 提交：b6c3c84afc6840b0ac3063eef9e795bb36880e5c、2cd9f475f95b6c135e10f71bfdc9f20e0cdcdbce、b98fd67ca4e1386636310a96983ac243c955a517。
 - 测试待 Go 1.23 CI Runner 实际执行；不将未执行测试计入验收。
+
+
+### 后续修订与 CI 复查
+
+- 将 Get/Put 端到端测试中的 Go 源码换行转义修正为实际换行，避免测试输入包含字面量反斜杠+n。
+- 修正 Random Put 用例 Len=4，使其与 Long 序列化长度一致，确保测试能进入 Provider Writer 短写分支。
+- 清理测试表误插入文本并整理 Binary/Random I/O 实现与测试文件格式。
+- 修订提交：241555431e4f153e39edb30dabfe7c68803e9f2a（测试源码换行）、9fddc9f43d30050fd756275a9e7c701d42d85203（实现格式）、2f65e78b18a371a9f0f813addb74ca6de5f4e510（测试 import 格式）。
+- Go 1.23 Run 47077466011 仍为 failure，Job steps=null、logs_url=null；无 Runner 执行证据。新测试未得到真实编译或运行结果，不计入已验收任务。
