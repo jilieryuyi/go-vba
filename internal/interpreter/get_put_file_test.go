@@ -929,3 +929,53 @@ func TestBinaryAndRandomGetPutFixedUDTArrayFromSource(t *testing.T) {
 		})
 	}
 }
+
+
+func TestPutRejectsUDTArrayElementsFromDifferentDeclarationIdentity(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["identity.bin"] = &memoryVBAStream{}
+	layout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
+		{Name: "X", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	defaultPoint := runtime.UserDefinedValueWithIdentity("Point", "project:one:Point", map[string]runtime.Variant{"X": runtime.Long(0)})
+	wrongPoint := runtime.UserDefinedValueWithIdentity("Point", "project:two:Point", map[string]runtime.Variant{"X": runtime.Long(123)})
+	points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 1}}, defaultPoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := points.SetArrayAt([]int64{1}, wrongPoint); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Variables.Declare("points", points, false); err != nil {
+		t.Fatal(err)
+	}
+	cell, err := ctx.findVisibleVariable("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell.arrayDeclared = true
+	cell.arrayFixed = true
+	cell.arrayElementDefault = defaultPoint
+	executeFileSource(t, ctx, "Open \"identity.bin\" For Binary Access Read Write As #45")
+	tokens, lexDiagnostics := lexer.New("Put #45,, points").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("expected UDT declaration identity mismatch to reject Put")
+	}
+	if size := len(fs.files["identity.bin"].data); size != 0 {
+		t.Fatalf("mismatched UDT array wrote %d bytes before validation", size)
+	}
+	_ = ctx.CloseFileNumber(45)
+}
