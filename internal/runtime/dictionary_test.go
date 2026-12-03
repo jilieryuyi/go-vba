@@ -104,3 +104,37 @@ func TestDictionaryForEachEnumeratesSnapshotKeys(t *testing.T) {
 		t.Fatalf("end = %v, %v", ok, err)
 	}
 }
+
+func TestDictionaryItemCreatesMissingKeyWithEmptyValue(t *testing.T) {
+	d := NewDictionary()
+	value, err := d.Item(String("missing"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value.Kind() != EmptyKind {
+		t.Fatalf("missing Item value kind = %v, want Empty", value.Kind())
+	}
+	if d.Count() != 1 {
+		t.Fatalf("Count after missing Item = %d, want 1", d.Count())
+	}
+	exists, err := d.Exists(String("missing"))
+	if err != nil || !exists {
+		t.Fatalf("Exists after missing Item = %v, %v; want true", exists, err)
+	}
+	keys := d.Keys()
+	key, err := keys.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := key.Text(); got != "missing" {
+		t.Fatalf("created key = %q, want original key spelling", got)
+	}
+	items := d.Items()
+	item, err := items.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.Kind() != EmptyKind {
+		t.Fatalf("Items()[0] kind = %v, want Empty", item.Kind())
+	}
+}
