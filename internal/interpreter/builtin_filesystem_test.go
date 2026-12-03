@@ -141,7 +141,7 @@ func (fs *testFileSystem) RemoveFiles(pattern string) error {
 		if entryDirectory == "" {
 			entryDirectory = "."
 		}
-		if entryDirectory != directory || info.IsDir {
+		if entryDirectory != directory || vbaFileInfoIsDir(info) {
 			continue
 		}
 		ok, err := path.Match(mask, entryName)
@@ -316,6 +316,25 @@ func TestFilesystemMetadataDirectoryAttributeIsHonored(t *testing.T) {
 	}
 	if _, exists := fs.entries["copy.txt"]; exists {
 		t.Fatal("FileCopy must not copy a directory represented only by vbDirectory")
+	}
+}
+
+func TestKillWildcardDoesNotRemoveDirectoryAttributeEntries(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	fs := &testFileSystem{entries: map[string]VBAFileInfo{
+		"plain.txt":     {Size: 4},
+		"directory.txt": {Attributes: vbDirectoryAttr},
+	}}
+	ctx.SetFileSystem(fs)
+
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Kill("*.txt")`)); err != nil {
+		t.Fatalf("Kill wildcard: %v", err)
+	}
+	if _, exists := fs.entries["directory.txt"]; !exists {
+		t.Fatal("Kill wildcard must not remove an entry marked as a directory only by vbDirectory")
+	}
+	if _, exists := fs.entries["plain.txt"]; exists {
+		t.Fatal("Kill wildcard should remove the matching ordinary file")
 	}
 }
 
