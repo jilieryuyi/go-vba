@@ -156,6 +156,11 @@ func (fs *testFileSystem) ReadDir(directory string) ([]VBAFileEntry, error) {
 		{Name: "hidden.txt", Attributes: vbHiddenAttr},
 		{Name: "subdir", IsDir: true},
 		{Name: "attribute-dir", Attributes: vbDirectoryAttr},
+		{Name: "file1.txt", Attributes: vbArchiveAttr},
+		{Name: "fileA.txt", Attributes: vbArchiveAttr},
+		{Name: "afile.txt", Attributes: vbArchiveAttr},
+		{Name: "bfile.txt", Attributes: vbArchiveAttr},
+		{Name: "cfile.txt", Attributes: vbArchiveAttr},
 	}, nil
 }
 
@@ -601,5 +606,53 @@ func TestDirProviderPathResolverErrorsAreReportedAndClearCursor(t *testing.T) {
 	}
 	if got, _ := next.Text(); got != "" {
 		t.Fatalf("Dir after resolver error = %q, want empty", got)
+	}
+}
+
+func TestDirVBAWildcardOperators(t *testing.T) {
+	tests := []struct {
+		pattern string
+		want    []string
+	}{
+		{pattern: `file#.txt`, want: []string{"file1.txt"}},
+		{pattern: `[a-c]file.txt`, want: []string{"afile.txt", "bfile.txt", "cfile.txt"}},
+		{pattern: `[!a]file.txt`, want: []string{"bfile.txt", "cfile.txt"}},
+		{pattern: `[b-c]FILE.TXT`, want: []string{"bfile.txt", "cfile.txt"}},
+	}
+	for _, test := range tests {
+		t.Run(test.pattern, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			ctx.SetFileSystem(&testFileSystem{})
+			value, err := ctx.Evaluate(parseExpressionForContext(`Dir("` + test.pattern + `")`))
+			if err != nil {
+				t.Fatalf("Dir(%q): %v", test.pattern, err)
+			}
+			var got []string
+			name, _ := value.Text()
+			for name != "" {
+				got = append(got, name)
+				value, err = ctx.Evaluate(parseExpressionForContext("Dir()"))
+				if err != nil {
+					t.Fatalf("Dir continuation: %v", err)
+				}
+				name, _ = value.Text()
+			}
+			if len(got) != len(test.want) {
+				t.Fatalf("Dir(%q) = %#v, want %#v", test.pattern, got, test.want)
+			}
+			for i := range got {
+				if got[i] != test.want[i] {
+					t.Fatalf("Dir(%q) = %#v, want %#v", test.pattern, got, test.want)
+				}
+			}
+		})
+	}
+}
+
+func TestDirRejectsMalformedCharacterClass(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&testFileSystem{})
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("[abc")`)); err == nil {
+		t.Fatal("Dir must reject an unterminated character class")
 	}
 }
