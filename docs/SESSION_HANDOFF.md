@@ -2115,3 +2115,12 @@
 1. 检查并补充 CR lookahead 返回 `n>0, non-EOF error` 时的回退与错误传播测试。
 2. 核查 Random 记录写入部分失败后的文件位置和重试行为。
 3. 查证微软 VBA Open 的 Shared / Lock 参数语法与语义，再确定 AST 和可选 Provider 接口。
+
+## 2026-12-03 — 文件元数据目录标志统一
+
+- 新增内部辅助函数 `vbaFileInfoIsDir`，统一识别 `VBAFileInfo.IsDir` 与 `Attributes & vbDirectoryAttr` 两种目录表达。
+- 修正 FileLen、FileCopy、Kill、目录管理等依赖目录判断的内置函数，避免 Provider 只设置 VBA Directory 属性位时被误判为普通文件。
+- 新增集成回归：仅通过 `vbDirectoryAttr` 标识的目录必须被 FileLen、FileCopy、Kill 拒绝；Kill 不得删除该目录，FileCopy 不得复制该目录。
+- 实现提交：`5f1f5ccfb4c7a1ad3ccdeb5781d434623a068a13`；测试提交：`148ab2fc27d6024ccb132d1a63ca9006ffc1489d`。
+- 尚未取得有效 Go Runner 执行记录；本项未宣称 gofmt、`go test ./...` 或 `go vet ./...` 通过。
+- 下一步：审查所有 FileSystem 元数据消费者是否统一使用该判定；补充 Provider 错误矩阵及 Open Shared/Lock 的可选能力设计，并在 Runner 恢复后执行全仓验收。
