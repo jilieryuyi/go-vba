@@ -4737,3 +4737,10 @@
 - 该用例覆盖 identifier-callee 默认成员分派和默认 Property Let 写入，不只是元数据提取测试。
 - 测试提交：4ba4e10eef3fff7d33d0092bd5224c719641dd38。
 - CI Run 47225955815 / Job 144680197015 显示 failure，但 GitHub API 返回 steps=[]、logs_url=null，无法定位失败阶段；不能推断为 Go 测试断言失败。需重跑并取得可用日志或在本地执行。
+
+
+### 2026-12-04 — 对象值属性默认成员委派集成测试
+- 新增 TestClassObjectValuedPropertyDelegatesToChildDefaultMember：Parent.Child 为零参数 object-valued Property Get，Child 类将索引 Property Get/Let 标记为 VB_UserMemId=0；通过 Set parent.Child=child 建立对象关系，验证 parent.Child(2)=63 及读取结果。
+- 覆盖 invokePropertyGetDefault 与 assignThroughPropertyGetDefault 的类到类委派路径。
+- 测试提交：822990f26191d14072895bbea143b3ba7dea3c43。
+- 上一轮 CI 重跑 Run 47225955815 仍显示 failure，重跑 Job steps/logs_url 仍为空；本次新提交的 CI 状态尚待获取。没有可用 runner 日志，不宣称测试通过。
