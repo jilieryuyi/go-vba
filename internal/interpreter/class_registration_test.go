@@ -745,3 +745,35 @@ func TestResolveVBATypeKindUsesCaseInsensitiveClassAndUDTNames(t *testing.T) {
 		}
 	}
 }
+
+
+func TestResolveVBATypeKindPrefersCurrentModuleTypeOverProjectUDT(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.userTypes["localshape"] = &ast.UserTypeDeclaration{Name: "LocalShape", Access: ast.PublicAccess}
+
+	tests := []struct {
+		name string
+		decl ast.Declaration
+		want resolvedVBATypeKind
+	}{
+		{
+			name: "private UDT shadows project UDT",
+			decl: &ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "LocalShape"},
+			want: vbaTypeUDT,
+		},
+		{
+			name: "private Enum shadows project UDT",
+			decl: &ast.EnumDeclaration{Access: ast.PrivateAccess, Name: "LocalShape"},
+			want: vbaTypeEnum,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			module := &ast.Module{Name: "Consumer", Kind: ast.StandardModule, Declarations: []ast.Declaration{test.decl}}
+			got := resolveVBATypeKind(&ast.TypeReference{Name: "LOCALSHAPE"}, ctx, module)
+			if got != test.want {
+				t.Fatalf("resolveVBATypeKind(LOCALSHAPE) = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
