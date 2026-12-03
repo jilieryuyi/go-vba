@@ -3522,3 +3522,13 @@
 - 实现提交：`3d5a510e30ce23655ca24eb7bbbcf10e6ca02db9`；测试提交：`ed95101cabb06c82472783ed09cfdfe33d1f4250`。
 - 验收边界：尚未获得可执行 Runner 的 gofmt / `go test ./...` / `go vet ./...` 结果；本轮不计入已验收任务数。
 
+
+
+## 2026-12-03 — P4-28 ByRef 异常退出回归推进（待验收）
+
+- 新增 `procedure_error_state_test.go`，覆盖标量 ByRef 参数在过程修改后执行 `Err.Raise`，调用方使用 `On Error Resume Next` 捕获错误时，已完成的 ByRef 写入仍保留。
+- 新增嵌套转发场景：ByRef 动态数组经过两层过程转发，最内层修改元素后抛出错误；调用方捕获后数组修改仍可见。
+- 两个场景均检查 `Err.Number`、`Err.Description`、`Err.Source`，并检查过程调用深度、执行深度、调用栈、变量环境及调用方 Resume Next 状态是否恢复。
+- 当前仅增加针对既有执行帧契约的回归测试，没有发现足够证据支持修改生产代码；P4-28 仍待有效 CI 和必要的语义复核，不提前标记完成。
+- 测试提交：`b8bd1f54567b088d1319dff66c354da6f3d1c86f`、`293f4c4e126205c32c6a76c2aec62ac54c17db3b`。
+- 验收：GitHub Actions 最近多次失败，但 Job 没有 Runner steps/logs；本轮未取得 gofmt、`go test ./...`、`go vet ./...` 的有效执行证据。
