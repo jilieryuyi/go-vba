@@ -1,3 +1,10 @@
+### P6 — 索引属性 Property Set 对象身份端到端测试（2026-12-04，待 CI 验收）
+- 新增 `TestClassIndexedPropertySetAndGetPreservesObjectIdentityEndToEnd`。
+- 构造含 Property Get / Property Set 的类模块，从 VBA 语句 `Set box.Item(1) = child` 触发索引属性 Set，再通过 `box.Item(1)` 读取，断言返回的对象接口与原始对象指针完全一致。
+- 此测试覆盖 indexedMemberCell 的 SetAssignment → IndexedMemberSetWriter → Property Set 执行路径；本轮没有改动生产代码。
+- 提交：2494d67df2df190d4434b3dbde5971570267989b。
+- 计划清单：391/665（58.8%），不代表 VBA 兼容率。
+- CI：需确认 Runner 是否执行真实 steps；不能仅依据 workflow 的 failure 状态判断代码测试结果。
 ### P6 — Dictionary 默认成员赋值端到端回归（2026-12-04，待 CI 验收）
 - 新增 `internal/interpreter/dictionary_assignment_test.go`，从 VBA 源码语句穿过 Parser、Interpreter、Runtime，验证 Dictionary 默认 Item 属性的 Let / Set 分派。
 - 覆盖缺失键 Let 写入后自动创建、Set 写入对象引用并保持对象身份、Set Nothing 保持 NothingKind。
