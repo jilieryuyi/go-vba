@@ -236,6 +236,11 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 		}
 	}
 	for _, handler := range handlers {
+		// A callback may explicitly release the event source. Once disposal
+			// begins, do not invoke additional callbacks from the stale snapshot.
+		if instance.disposed {
+			break
+		}
 		copied := make([]runtime.Variant, len(arguments))
 		for i := range arguments {
 			copied[i] = arguments[i].Clone()
