@@ -252,11 +252,22 @@ const (
 	VBAFileReadWrite
 )
 
+type VBAFileLock uint8
+
+const (
+	VBAFileShared VBAFileLock = iota + 1
+	VBAFileLockRead
+	VBAFileLockWrite
+	VBAFileLockReadWrite
+)
+
 type OpenFileStatement struct {
 	NodeBase
 	Path         Expression
 	Mode         VBAFileMode
 	Access       VBAFileAccess
+	Lock         VBAFileLock
+	LockSpecified bool
 	FileNumber   Expression
 	RecordLength Expression
 }
