@@ -3,8 +3,53 @@ package interpreter
 import (
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
+
+func TestFixedLengthStringDefaultsAreSpacePadded(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "FixedLengthStringDefaults",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Person", Fields: []*ast.VariableDeclarator{
+				{Name: "Code", Type: &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("5")}},
+				{Name: "Name", Type: &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("12")}},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "person", Type: &ast.TypeReference{Name: "Person"}},
+				{Name: "fixedText", Type: &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("3")}},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register fixed-length String declarations: %v", err)
+	}
+	person, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("person")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for field, want := range map[string]string{"Code": "     ", "Name": "            "} {
+		value, fieldErr := person.Field(field)
+		if fieldErr != nil {
+			t.Fatalf("read Person.%s: %v", field, fieldErr)
+		}
+		got, textErr := value.Text()
+		if textErr != nil || got != want {
+			t.Fatalf("Person.%s = %q, %v; want %q", field, got, textErr, want)
+		}
+	}
+	fixedText, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("fixedText")
+	if err != nil {
+		t.Fatal(err)
+	}
+	textValue, err := fixedText.Text()
+	if err != nil || textValue != "   " {
+		t.Fatalf("fixedText = %q, %v; want three padding spaces", textValue, err)
+	}
+}
 
 func TestVBAUDTValueLayoutRoundTrip(t *testing.T) {
 	layout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
