@@ -3443,3 +3443,10 @@
 - 新增 TestClassDefaultIndexedPropertySetPreservesObjectReference：验证 Set item(1)=child 走默认 Property Set，并且 item(1) 读回对象保持同一引用。使用独立 testHostObject fixture。
 - Commit：26843df8a88fc9418599e55b82bad4f9b60c73c9。
 - 下一步继续补命名索引参数、ByRef 索引回写；随后复核默认成员委派递归的终止/深度保护。
+
+
+## 2026-12-04 — 默认成员命名参数与 ByRef 索引回写
+
+- 新增 TestClassDefaultMemberNamedByRefIndexArgument：ByRef 索引参数通过命名参数 item(index:=indexValue) 传入，默认 Property Get 修改参数，验证返回值与调用方变量均从 8 变为 9。
+- Commit：459a3459f60a0aaf0aeca2224b40c50c1d0cf81。
+- 下一步补默认 Property Let/Set 的命名索引参数测试，再检查递归默认成员委派的保护。
