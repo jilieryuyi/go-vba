@@ -9,6 +9,60 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
+func TestFixedLengthStringArrayReDimPreserveAndEraseLifecycle(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 1})
+	source := `
+Dim codes() As String * 2
+ReDim codes(1 To 2)
+codes(1) = "ABCDE"
+codes(2) = "X"
+ReDim Preserve codes(1 To 3)
+`
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("ReDim Preserve fixed-length String array: %v", err)
+	}
+	for expression, want := range map[string]string{
+		"codes(1)": "AB",
+		"codes(2)": "X ",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatal(err)
+		}
+		actual, textErr := value.Text()
+		if textErr != nil || actual != want {
+			t.Fatalf("%s = %q, %v; want %q", expression, actual, textErr, want)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("Erase codes")); err != nil {
+		t.Fatalf("Erase fixed-length dynamic String array: %v", err)
+	}
+	array, err := ctx.Resolve("codes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if array.IsArrayAllocated() {
+		t.Fatal("Erase must leave a dynamic String array unallocated")
+	}
+	defaultValue, err := array.ArrayElementDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if actual, textErr := defaultValue.Text(); textErr != nil || actual != "  " {
+		t.Fatalf("array default after Erase = %q, %v; want two spaces", actual, textErr)
+	}
+	if err := ctx.Execute(parseStatementsForContext("ReDim codes(5 To 5)")); err != nil {
+		t.Fatalf("ReDim after Erase: %v", err)
+	}
+	zero, err := ctx.Evaluate(parseExpressionForContext("codes(5)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if actual, textErr := zero.Text(); textErr != nil || actual != "  " {
+		t.Fatalf("new element after ReDim = %q, %v; want two spaces", actual, textErr)
+	}
+}
+
 func TestReDimMultidimensionalArrayPreserveAndErase(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 1})
 	source := `
