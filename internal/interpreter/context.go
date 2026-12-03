@@ -2405,6 +2405,14 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			cell.declaredUDTType = udtType
 			cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
 		}
+		if enumType, enumIdentity := c.declaredEnumType(procedure.ReturnType); enumType != "" {
+			cell, cellErr := frame.findVariable(procedure.Name)
+			if cellErr != nil {
+				return runtime.Variant{}, cellErr
+			}
+			cell.declaredEnumType = enumType
+			cell.declaredEnumIdentity = enumIdentity
+		}
 		if objectType := c.declaredObjectType(procedure.ReturnType); objectType != "" {
 			cell, cellErr := frame.findVariable(procedure.Name)
 			if cellErr != nil {
