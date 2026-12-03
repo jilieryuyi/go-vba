@@ -1,3 +1,12 @@
+### P5-05 — 宿主命名参数调用（2026-12-04，待 CI 验收）
+- 新增导出的 `HostCallArgument{Name, Value}` 与 `classInstance.InvokeMemberWithNamedArguments`，宿主调用可混用位置参数和命名参数；位置参数必须位于命名参数之前。
+- 参数名按 VBA 标识符规则不区分大小写；拒绝未知参数、重复参数、位置参数跟随命名参数、过量参数以及非法 ParamArray 声明。
+- 通过内部 Missing 占位表达未提供的参数，使 Optional 默认值按原有表达式求值路径处理；缺失的必需参数仍会报错。
+- 返回参数按原始输入顺序排列；ByRef 修改写回对应输入项，ByVal 保持原值。执行失败时返回调用前的参数副本，不提交部分写回。
+- 新增 `TestHostClassInvocationSupportsNamedOptionalAndByRefArguments`，覆盖乱序命名参数、ByRef 写回、ByVal 隔离和省略 Optional 默认值。
+- 实现提交：`0b737196e3cc163b2dff8cea1d9a67512ecaa57d`、`48e28e59991970f6b4e0d73d1c268c72f071b374`；测试提交：`4ff6164f5d165bcdd6111303d04ebae56f64c3d2`。
+- 当前仍待 Go 1.23 Runner 实际执行；未获得可验证的 gofmt、定向测试、全量测试或 vet 结果。
+
 ### P5-04 补充 — 宿主 ByRef 写回失败原子性（2026-12-04，待 CI 验收）
 - 扩展 `TestHostClassInvocationReturnsByRefWriteBackValues`：新增过程先修改 ByRef 形参、随后因 Option Explicit 下的未声明变量而失败的场景。
 - 验证 `InvokeMemberWithWriteBack` 在调用失败时返回原始参数副本，而不是把过程执行到一半的 ByRef 单元格内容暴露为可写回结果。
