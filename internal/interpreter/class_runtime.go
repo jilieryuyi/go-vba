@@ -1467,12 +1467,8 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	if err := o.ensureAlive(); err != nil {
 		return runtime.Variant{}, updated, err
 	}
-	procedure := o.findProcedure(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
 	if procedure == nil {
-		return runtime.Variant{}, updated, fmt.Errorf("%w: class member %s not found", ErrUnknownProcedure, name)
-	}
-	if err := o.checkProcedureAccess(procedure); err != nil {
-		return runtime.Variant{}, updated, err
+		return runtime.Variant{}, updated, ErrUnknownProcedure
 	}
 	parameters := procedure.Parameters
 	paramArrayIndex := -1
