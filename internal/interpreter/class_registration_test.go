@@ -687,3 +687,61 @@ func TestRegisterClassModuleDoesNotTreatForeignPrivateEnumAsVisibleType(t *testi
 		t.Fatalf("inaccessible foreign Private Enum shadowed a local class type: %v", err)
 	}
 }
+
+
+func TestResolveVBATypeKindClassifiesDeclaredAndUnresolvedTypes(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "Widget", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	ctx.userTypes["sharedrecord"] = &ast.UserTypeDeclaration{Name: "SharedRecord"}
+	module := &ast.Module{
+		Name: "TypeOwner",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "LocalRecord"},
+			&ast.EnumDeclaration{Access: ast.PrivateAccess, Name: "LocalColor"},
+		},
+	}
+	tests := []struct {
+		name string
+		want resolvedVBATypeKind
+	}{
+		{name: "Long", want: vbaTypeIntrinsic},
+		{name: "Variant", want: vbaTypeIntrinsic},
+		{name: "Object", want: vbaTypeObject},
+		{name: "Widget", want: vbaTypeClass},
+		{name: "TypeOwner", want: vbaTypeClass},
+		{name: "SharedRecord", want: vbaTypeUDT},
+		{name: "LocalRecord", want: vbaTypeUDT},
+		{name: "LocalColor", want: vbaTypeEnum},
+		{name: "MisspelledWidget", want: vbaTypeUnknown},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := resolveVBATypeKind(&ast.TypeReference{Name: test.name}, ctx, module)
+			if got != test.want {
+				t.Fatalf("resolveVBATypeKind(%q) = %v, want %v", test.name, got, test.want)
+			}
+		})
+	}
+}
+
+func TestResolveVBATypeKindUsesCaseInsensitiveClassAndUDTNames(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "DataNode", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	ctx.userTypes["customrecord"] = &ast.UserTypeDeclaration{Name: "CustomRecord"}
+	for _, test := range []struct {
+		name string
+		want resolvedVBATypeKind
+	}{
+		{name: "dAtAnOdE", want: vbaTypeClass},
+		{name: "CUSTOMRECORD", want: vbaTypeUDT},
+	} {
+		if got := resolveVBATypeKind(&ast.TypeReference{Name: test.name}, ctx, nil); got != test.want {
+			t.Errorf("resolveVBATypeKind(%q) = %v, want %v", test.name, got, test.want)
+		}
+	}
+}
