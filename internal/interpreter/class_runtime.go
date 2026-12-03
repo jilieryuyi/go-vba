@@ -1278,16 +1278,20 @@ func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, argumen
 		}
 	}
 	merged[normalizeIdentifier(procedure.Name)] = procedure
+	// Restore the caller frame even if a nested class procedure exits through
+	// an unexpected panic. Ordinary VBA errors still flow through the returned
+	// error value; this defer protects the shared EvaluationContext frame.
+	defer func() {
+		ctx.Variables, ctx.procedures = previousVariables, previousProcedures
+		ctx.Options = previousOptions
+		ctx.currentModule = previousModule
+		ctx.currentObject = previousObject
+	}()
 	ctx.Variables, ctx.procedures = o.fields, merged
 	ctx.Options = o.class.options
 	ctx.currentModule = nil
 	ctx.currentObject = runtime.ObjectValue(o)
-	result, err := ctx.invokeProcedure(procedure.Name, arguments)
-	ctx.Variables, ctx.procedures = previousVariables, previousProcedures
-	ctx.Options = previousOptions
-	ctx.currentModule = previousModule
-	ctx.currentObject = previousObject
-	return result, err
+	return ctx.invokeProcedure(procedure.Name, arguments)
 }
 
 func (o *classInstance) isInternalCaller() bool {
