@@ -683,3 +683,78 @@ func TestRandomGetPutUDTFromSourcePreservesDeclarationIdentity(t *testing.T) {
 		t.Fatalf("Random record length = %d, want 20", len(fs.files["person.dat"].data))
 	}
 }
+
+
+func TestRandomGetPutNestedUDTArrayPreservesDeclarationIdentityFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["drawing.dat"] = &memoryVBAStream{}
+	pointLayout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
+		{Name: "X", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Y", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	drawingLayout, err := NewVBAUDTLayout("Drawing", []VBAUDTFieldLayout{
+		{Name: "Points", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.UserDefinedKind,
+			ArrayElementNested: &pointLayout, ArrayBounds: []runtime.ArrayBound{{Lower: 1, Upper: 2}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(drawingLayout); err != nil {
+		t.Fatal(err)
+	}
+
+	points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, pair := range [][2]int32{{101, 102}, {201, 202}} {
+		if err := points.SetArrayAt([]int64{int64(i + 1)}, runtime.UserDefinedValueWithIdentity(
+			"Point", fmt.Sprintf("project:geometry:point:%d", i+1), map[string]runtime.Variant{
+				"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+			},
+		)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	drawing := runtime.UserDefinedValueWithIdentity("Drawing", "project:geometry:drawing", map[string]runtime.Variant{
+		"Points": points,
+	})
+	if err := ctx.Variables.Declare("drawing", drawing, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"drawing.dat\" For Random As #42 Len = 16\nPut #42, 1, drawing\ndrawing.Points(1).X = 0\ndrawing.Points(1).Y = 0\ndrawing.Points(2).X = 0\ndrawing.Points(2).Y = 0\nGet #42, 1, drawing\nClose #42")
+
+	got, err := ctx.Variables.Get("drawing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, _ := got.UserDefinedTypeIdentity()
+	if identity != "project:geometry:drawing" {
+		t.Fatalf("drawing identity = %q", identity)
+	}
+	gotPoints, err := got.Field("Points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range [][2]int64{{101, 102}, {201, 202}} {
+		point, err := gotPoints.ArrayAt([]int64{int64(i + 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		pointIdentity, _ := point.UserDefinedTypeIdentity()
+		x, _ := point.Field("X")
+		y, _ := point.Field("Y")
+		xv, _ := x.Int64()
+		yv, _ := y.Int64()
+		wantIdentity := fmt.Sprintf("project:geometry:point:%d", i+1)
+		if pointIdentity != wantIdentity || xv != want[0] || yv != want[1] {
+			t.Fatalf("point %d: identity=%q X=%d Y=%d; want %q (%d,%d)", i+1, pointIdentity, xv, yv, wantIdentity, want[0], want[1])
+		}
+	}
+	if gotSize := len(fs.files["drawing.dat"].data); gotSize != 16 {
+		t.Fatalf("Random record size = %d, want 16", gotSize)
+	}
+}
