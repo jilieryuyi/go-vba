@@ -1,3 +1,12 @@
+## 2026-12-03 — Implements 接口签名比较完整性
+
+- 修复 `sameProcedureSignature` 对参数声明比较不完整的问题：现在纳入固定长度 String 宽度表达式、数组标记/维度上下界、Optional 默认表达式，以及原有的 Passing / Optional / ParamArray / 类型信息。
+- `sameTypeReference` 比较 `FixedLength`；新增 `sameExpression` 对字面量、标识符、一元/二元表达式和括号表达式进行忽略源码位置的结构比较。
+- 新增测试：`TestSameProcedureSignatureIncludesFixedLengthStringWidth`、`TestSameProcedureSignatureIncludesArrayShape`、`TestSameProcedureSignatureIncludesOptionalDefault`。
+- 实现提交：`bf82eaff`；测试提交：`9ff956c4`。未取得有效 CI Runner 结果；必须运行 gofmt、go test ./...、go vet ./... 后才能验收。
+
+---
+
 ## 2026-12-03 — Host class method ByRef 参数元数据统一
 
 - 将宿主调用路径中的 ByRef 参数 cell 构造抽取为 `hostMemberArgument`，统一用于 class method 的 `InvokeMember` 与 Property Let/Set；ByRef 临时 cell 携带固定长度 String、对象类型及 UDT identity 元数据。
