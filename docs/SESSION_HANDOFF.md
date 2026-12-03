@@ -2152,3 +2152,23 @@
 1. Open Shared / Lock 语法和 Provider 扩展仍需按微软 VBA 定义核验后再实现。
 2. 继续处理文件 I/O 的 Provider 故障注入和端到端错误状态验证。
 3. 检查 Actions Runner 分配问题；在有效环境执行 `gofmt`、`go test ./...`、`go vet ./...`。
+
+
+## 2026-12-03 — Open Shared / Lock 子句与访问组合约束
+
+- 依据 Microsoft VBA Open 语法及 [MS-VBAL] 5.4.5.1，AST 增加 `VBAFileLock`，解析 `Shared`、`Lock Read`、`Lock Write`、`Lock Read Write`；未写锁子句时默认为 `Shared`。锁模式的外部访问语义由宿主实现定义，不在解释器中假定 OS 锁机制。
+- 新增可选 Provider 扩展 `FileSystemIOLocking.OpenFileWithLock`。具备该能力的 Provider 会收到锁模式；旧 `FileSystemIO` Provider 继续支持未显式写锁子句的旧代码，以及无额外限制的显式 `Shared`；显式请求限制性锁模式时，如果 Provider 不支持扩展则明确报错，不静默忽略。
+- 修正 `OpenFileNumber` 的 Access 组合校验：Input 仅允许 Read；Output 仅允许 Write；Append 允许 Write 或 Read Write；Binary / Random 保留 Read、Write、Read Write 组合。
+- 新增解析器测试覆盖四种锁模式、默认 Shared 和非法 Lock 子句；新增运行时测试覆盖锁模式传递、旧 Provider 兼容边界、Input/Output/Append 的 Access 组合。
+- 实现提交：`ead34e9`、`20c87ec`、`74db0cd`、`b66bf3a`、`b016098`、`76e8396`、`307393d`、`1592379`、`a3f2aa7`、`29890a5`。尚未取得真实 Go Runner 执行日志，不宣称测试通过。
+
+### 规范参考
+
+- Microsoft Learn — Open statement: https://learn.microsoft.com/en-us/office/vba/Language/Reference/User-Interface-Help/open-statement
+- Microsoft Open Specifications — [MS-VBAL] 5.4.5.1 Open Statement: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/29a62f38-5bf6-4e08-9dae-0094e377058b
+
+### 下一步
+
+1. 补充 `Lock` / `Unlock` 语句本身的语法和文件区间锁定能力（Binary 字节区间、Random 记录区间），继续复用独立 Provider 能力接口。
+2. 核验并补齐 `Open` 缺省 mode clause（规范允许省略时默认为 Random）与 Len 在 Binary / 顺序文件模式下的规则。
+3. 取得真实 Go 测试执行环境，运行 gofmt、`go test ./...` 和 `go vet ./...`。
