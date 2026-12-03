@@ -1553,3 +1553,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] SetKey 在扫描有序键索引时，宿主 comparer 报错必须原样保留错误链，且不得修改 map 或 keys。
 - [ ] Remove 在扫描有序键索引时，宿主 comparer 报错必须原样保留错误链，且不得删除 map 条目或有序键。
 - **实现状态：** SetKey/Remove 已改为先完成索引定位和全部 comparer 检查，再执行数据变更；扫描错误通过 %w 包装返回。新增两项可注入第 N 次调用失败的回归测试。提交 c57e6290、8506d06d；待 Go 1.23 CI 实际执行验收。
+
+### P6-DICTIONARY-ITEMS-CHECKED — Items 视图错误传播（2026-12-03）
+- [x] 新增 ItemsChecked()，在遍历有序键时传播宿主 comparer 错误，不再静默跳过失败键。
+- [x] Dictionary.InvokeMember("Items") 改用 ItemsChecked()，保证 VBA 调用不会返回被截断的数组。
+- [ ] Go 1.23 CI 执行并通过 Runtime 与 Interpreter 全量测试。
+- **实现提交：** d1805727（Checked API 与调用链）；12231665、2c5b4b20（错误传播及完整快照测试）。旧 Items() 保留为兼容便利 API；新增运行时集成应使用 ItemsChecked()。
