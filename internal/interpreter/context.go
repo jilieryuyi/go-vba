@@ -3178,11 +3178,10 @@ func (c *EvaluationContext) executeOpenFile(statement *ast.OpenFileStatement) er
 	}
 	var recordLength int64
 	// MS-VBAL explicitly ignores Len in Binary mode. Do not even evaluate
-	// the expression: it has no effect on the operation.
+	// the expression: it has no effect on the operation. Random mode uses
+	// Len as a fixed record length; sequential modes use it as the I/O buffer
+	// size and delegate the buffering policy to an optional stream capability.
 	if statement.RecordLength != nil && statement.Mode != ast.VBAFileBinary {
-		if statement.Mode != ast.VBAFileRandom {
-			return fmt.Errorf("Open Len: sequential-mode buffer length is not yet supported by this provider contract")
-		}
 		value, err := c.Evaluate(statement.RecordLength)
 		if err != nil {
 			return err
@@ -3196,7 +3195,7 @@ func (c *EvaluationContext) executeOpenFile(statement *ast.OpenFileStatement) er
 			return err
 		}
 		if recordLength < 1 || recordLength > 32767 {
-			return fmt.Errorf("Open Len: record length must be in the range 1..32767")
+			return fmt.Errorf("Open Len: length must be in the range 1..32767")
 		}
 	}
 	lockMode := VBAFileShared
@@ -3206,10 +3205,19 @@ func (c *EvaluationContext) executeOpenFile(statement *ast.OpenFileStatement) er
 	if err := c.OpenFileNumberWithLock(number, path, VBAFileMode(statement.Mode), VBAFileAccess(statement.Access), lockMode, statement.LockSpecified); err != nil {
 		return err
 	}
-	if statement.RecordLength != nil && statement.Mode == ast.VBAFileRandom {
-		if err := c.SetRandomRecordLength(number, int(recordLength)); err != nil {
-			_ = c.CloseFileNumber(number)
-			return err
+	if statement.RecordLength != nil && statement.Mode != ast.VBAFileBinary {
+		var configureErr error
+		if statement.Mode == ast.VBAFileRandom {
+			configureErr = c.SetRandomRecordLength(number, int(recordLength))
+		} else {
+			configureErr = c.SetSequentialBufferSize(number, int(recordLength))
+		}
+		if configureErr != nil {
+			closeErr := c.CloseFileNumber(number)
+			if closeErr != nil {
+				return errors.Join(configureErr, fmt.Errorf("Open: close stream after Len configuration failure: %w", closeErr))
+			}
+			return configureErr
 		}
 	}
 	return nil
