@@ -191,7 +191,7 @@ func validatePropertyAccessorContracts(contract *classDefinition) error {
 		var getter *ast.ProcedureDeclaration
 		var setters []*ast.ProcedureDeclaration
 		for _, procedure := range declarations {
-			if procedure == nil {
+			if procedure == nil || (procedure.Access != ast.PublicAccess && procedure.Access != ast.DefaultAccess && procedure.Access != ast.GlobalAccess) {
 				continue
 			}
 			switch procedure.Kind {
