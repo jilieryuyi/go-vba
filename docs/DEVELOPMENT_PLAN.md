@@ -1505,3 +1505,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 验证 Count、Exists、Keys、Items 均观察到新建条目。
 - **实现状态：** `Dictionary.Item` 改用写锁，缺失键时保留原始 key Variant 并插入 Empty；新增 `TestDictionaryItemCreatesMissingKeyWithEmptyValue`。依据 Microsoft Learn 对 Item 属性的明确说明。提交 `ddd89e7d`、`f4ebff27`，待 Go 1.23 CI 验收。
 
+
+
+### P6-DICTIONARY-KEY-RENAME — Dictionary.Key 索引键重命名（2026-12-03）
+- [ ] Dictionary.Key(oldKey) = newKey 支持重命名已有键。
+- [ ] 重命名保留关联 item 与原插入顺序。
+- [ ] 不存在旧键时报错；新键冲突时拒绝且保持数据原子性。
+- **实现状态：** 新增 `Dictionary.SetKey` 与解释器属性赋值入口；覆盖 Binary/Text Compare 下的重命名、大小写更新、冲突和缺失键。依据 Microsoft Learn Key 属性文档。提交 `0ee4eef8`、`99678e1e`、`a000d00a`，待 CI 验收。
