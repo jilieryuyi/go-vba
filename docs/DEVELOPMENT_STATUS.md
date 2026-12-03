@@ -3650,3 +3650,13 @@
 - 回归覆盖：仅设置 Directory 属性位的目录不能被 FileLen 当作普通文件，不能被 FileCopy 复制，也不能被 Kill 删除。
 - 验收状态：GitHub Actions Run `47017926477` 仍为 Runner 未分配（runner_id=0、steps=[]）；此前同批实现/测试 Run 也因相同原因失败。没有可用 Go 执行日志，因此不宣称 gofmt、`go test ./...`、`go vet ./...` 通过。
 - 后续：继续审查 FileSystem 元数据消费点与错误语义；处理 CI Runner 可观测性，再开展 Open Shared/Lock Provider 能力设计。
+
+
+## 2026-12-03 本轮增量：目录属性元数据回归扩展
+
+- 新增 `GetAttr`、`RmDir`、`ChDir` 的目录属性位回归测试：Provider 仅设置 `vbDirectoryAttr`、不设置 `IsDir` 时，三项操作仍按目录处理。
+- 测试替身 `testFileSystem` 的 CopyFile / RemoveFile / RemoveDir / ChangeDir 同步使用统一目录判定，避免测试 Provider 与公开元数据契约不一致。
+- 本轮为测试覆盖扩展，没有额外生产代码变更；对应前序目录判定修复提交 `5f1f5cc`。
+- 测试提交：`2994068`。
+- 验收状态：Actions Run `47017996994` 为 failure，但 Job `runner_id=0`、`steps=[]`，属于未分配 Runner，不能视为 Go 测试失败，也没有有效测试通过证据。本项待真实 CI 或本地执行验收。
+- 下一步：审查 Kill 通配符目录过滤；继续推进 Open Shared / Lock 的可选 Provider 能力设计；修复或绕过 Runner 分配故障后执行全仓测试。
