@@ -177,3 +177,31 @@ func TestEnumFunctionReturnCarriesDeclarationIdentity(t *testing.T) {
 		}
 	}
 }
+
+
+func TestEnumArrayElementDefaultCarriesDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "EnumArrayIdentity",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "modes", Type: &ast.TypeReference{Name: "Mode"}, IsArray: true},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	cell, err := ctx.modules["enumarrayidentity"].variables.findVariable("modes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, identity, ok := cell.arrayElementDefault.EnumType()
+	if !ok || !strings.EqualFold(name, "Mode") || identity == "" {
+		t.Fatalf("Enum array element metadata = %q, %q, %v", name, identity, ok)
+	}
+	if value, err := cell.arrayElementDefault.Int64(); err != nil || value != 0 {
+		t.Fatalf("Enum array default = %v, %v; want Long(0)", value, err)
+	}
+}
