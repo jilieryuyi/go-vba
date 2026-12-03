@@ -1,3 +1,14 @@
+## 2026-12-03 — Dictionary comparer 解释器接入与对象引用
+
+- `internal/interpreter/context.go` 新增 `EvaluationContext.SetDictionaryKeyComparer` 和 `newDictionary`；内置 `Dictionary`、`Scripting.Dictionary` 工厂创建实例时读取上下文 comparer 配置。应在创建 Dictionary 实例前配置；不追溯修改已创建对象。
+- 默认行为保持 portable Binary/Text comparer；host comparer 可接管 Option Compare、Access DatabaseCompare、LCID。接口回调运行在 Dictionary 锁内，禁止回调同一 Dictionary。
+- `internal/interpreter/dictionary_test.go` 新增配置宿主 comparer 后端到端 `CompareMode=1033` / case-insensitive lookup 测试，以及默认工厂拒绝宿主模式测试。
+- `internal/runtime/dictionary_test.go` 新增 Add/SetItem/Item/Items 对象身份测试，验证 Variant.Clone 保留 host object identity。
+- 提交：`072f6663`、`ec83362a`、`0701039e`、`ea2fb0e1`。CI 待有效 Runner。
+- 下一步：补充 host comparer 错误向 VBA Err/错误号映射；确认 Object Item 在 Let/Set 赋值路径中与普通 Variant 值的区分；审查 factory 配置是否需支持并发初始化或不可变 builder。
+
+---
+
 ## 2026-12-03 — Dictionary 宿主键比较器注入
 
 - 新增 `DictionaryKeyComparer` 接口，签名为 `NormalizeKey(value Variant, compareMode int32) (string, error)`。
