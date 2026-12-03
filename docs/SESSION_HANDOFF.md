@@ -6,6 +6,7 @@
 - 新增合法/非法注册期测试，并增加端到端执行测试：省略 Optional 索引后，Property Let 写入和 Property Get 读取均成功。实现提交：25d57245468d82d804adf8a3785d15a8d162f04e；测试提交：93b078651313af2f4b6e8879e73b270eb6460389、0a82794c42685d04361f3eaf03c9fb0f6a7dd7b1。
 - 下一步：审查 Property Get ParamArray 与通用参数语义验证是否一致；并为 Optional 索引参数增加真实调用时省略参数的执行测试，而不止注册测试。
 - 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...。
+- CI：Run 47208954832（Go 1.23）已触发重跑；原 Job 144620866479 failure，但 steps/logs_url 均为空，缺少 Runner 执行证据，不能据此判定代码失败或通过。
 
 ---
 
