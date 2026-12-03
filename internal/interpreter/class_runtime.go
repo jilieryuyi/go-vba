@@ -370,11 +370,6 @@ func validateEnumDeclarations(module *ast.Module) error {
 				if member, exists := memberNames[normalizeIdentifier(item.Name)]; exists {
 					return fmt.Errorf("external procedure %q conflicts with Enum member %q", item.Name, member)
 				}
-				if item.Alias != "" {
-					if member, exists := memberNames[normalizeIdentifier(item.Alias)]; exists {
-						return fmt.Errorf("external procedure alias %q conflicts with Enum member %q", item.Alias, member)
-					}
-				}
 			}
 		}
 	}
