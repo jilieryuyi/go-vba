@@ -1,3 +1,9 @@
+### P5-04 补充 — 宿主 ByRef 写回失败原子性（2026-12-04，待 CI 验收）
+- 扩展 `TestHostClassInvocationReturnsByRefWriteBackValues`：新增过程先修改 ByRef 形参、随后因 Option Explicit 下的未声明变量而失败的场景。
+- 验证 `InvokeMemberWithWriteBack` 在调用失败时返回原始参数副本，而不是把过程执行到一半的 ByRef 单元格内容暴露为可写回结果。
+- 测试提交：`a2c78f7894d7c0764cbb79c5179b44c1b369cf6e`。
+- 该测试仍待可观测 Go 1.23 Runner 实际执行确认。
+
 ### P5-04 — 宿主类成员 ByRef 写回接口（2026-12-04，待 CI 验收）
 - 新增 `classInstance.InvokeMemberWithWriteBack`，在原有 `InvokeMember` 值调用 API 之外，为宿主适配层提供显式 ByRef 写回结果。
 - 新接口返回调用结果及更新后的参数副本；仅对实际绑定到 ByRef 形参的输入位置写回，ByVal 参数保持调用前值。调用失败时返回原始参数副本，不把部分写回伪装成成功结果。
