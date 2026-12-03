@@ -397,3 +397,65 @@ func TestIndexedPropertySetDoesNotFallBackToLet(t *testing.T) {
 		t.Fatalf("Property Let was invoked by Set assignment %d times, want 0", got)
 	}
 }
+
+
+// TestIndexedPropertyLetDoesNotFallBackToSet verifies that ordinary value
+// assignment selects Property Let exclusively and never invokes Property Set.
+func TestIndexedPropertyLetDoesNotFallBackToSet(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object"}
+	classModule := &ast.Module{
+		Name: "IndexedSetOnly",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "mCalls", Type: longType},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: objectType,
+				Body:       parseStatementsForContext("Set Item = Nothing"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mCalls = mCalls + 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertyGetProcedure,
+				Name:       "SetterCalls",
+				ReturnType: longType,
+				Body:       parseStatementsForContext("SetterCalls = mCalls"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	item, err := ctx.Evaluate(parseExpressionForContext("New IndexedSetOnly"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", item); err != nil {
+		t.Fatal(err)
+	}
+
+	err = ctx.Execute(parseStatementsForContext("item.Item(1) = 7"))
+	if got := runtime.MapError(err).Number; got != 451 {
+		t.Fatalf("Let to Set-only indexed property error = %d, want 451; err=%v", got, err)
+	}
+	calls, err := ctx.Evaluate(parseExpressionForContext("item.SetterCalls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 0 {
+		t.Fatalf("Property Set was invoked by ordinary Let assignment %d times, want 0", got)
+	}
+}
