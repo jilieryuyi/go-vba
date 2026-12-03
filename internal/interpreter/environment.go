@@ -55,9 +55,25 @@ func (v *variable) currentValue() (runtime.Variant, error) {
 		if err != nil {
 			return runtime.Variant{}, err
 		}
-		return value.Clone(), nil
+		value = value.Clone()
+		if v.declaredEnumType != "" && value.Kind() == runtime.LongKind {
+			annotated, err := value.WithEnumType(v.declaredEnumType, v.declaredEnumIdentity)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			value = annotated
+		}
+		return value, nil
 	}
-	return v.value.Clone(), nil
+	value := v.value.Clone()
+	if v.declaredEnumType != "" && value.Kind() == runtime.LongKind {
+		annotated, err := value.WithEnumType(v.declaredEnumType, v.declaredEnumIdentity)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		value = annotated
+	}
+	return value, nil
 }
 
 func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) error {
@@ -124,6 +140,13 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 			return err
 		}
 		value = converted
+	}
+	if v.declaredEnumType != "" && value.Kind() == runtime.LongKind {
+		annotated, err := value.WithEnumType(v.declaredEnumType, v.declaredEnumIdentity)
+		if err != nil {
+			return err
+		}
+		value = annotated
 	}
 	if v.writeValue != nil {
 		return v.writeValue(value.Clone(), kind)
