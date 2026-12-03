@@ -2259,6 +2259,11 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 							return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires UDT %s (%s), got %s (%s)", ErrUDTTypeMismatch, parameter.Name, udtType, expectedIdentity, argument.cell.declaredUDTType, argument.cell.declaredUDTIdentity)
 						}
 					}
+					if enumType, enumIdentity := c.declaredEnumType(parameter.Type); enumType != "" {
+						if !strings.EqualFold(argument.cell.declaredEnumType, enumType) || argument.cell.declaredEnumIdentity != enumIdentity {
+							return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires Enum %s (%s), got %s (%s)", ErrUnsupportedArgument, parameter.Name, enumType, enumIdentity, argument.cell.declaredEnumType, argument.cell.declaredEnumIdentity)
+						}
+					}
 					if length, fixed, lengthErr := fixedStringLength(parameter.Type); lengthErr != nil {
 						return runtime.Variant{}, lengthErr
 					} else if fixed && argument.cell.fixedStringLength != length {
@@ -2337,6 +2342,14 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			if identity, identityErr := value.UserDefinedTypeIdentity(); identityErr == nil && identity == "" {
 				cell.allowIdentitylessUDT = c.acceptsIdentitylessHostUDT(udtType, cell.declaredUDTIdentity)
 			}
+		}
+		if enumType, enumIdentity := c.declaredEnumType(parameter.Type); enumType != "" {
+			cell, err := frame.findVariable(parameter.Name)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			cell.declaredEnumType = enumType
+			cell.declaredEnumIdentity = enumIdentity
 		}
 		if length, fixed, lengthErr := fixedStringLength(parameter.Type); lengthErr != nil {
 			return runtime.Variant{}, lengthErr
