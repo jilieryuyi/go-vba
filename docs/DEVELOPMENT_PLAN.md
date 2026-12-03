@@ -105,7 +105,7 @@
 - [ ] P6-06 定义能力授权、资源限制和安全执行策略
 - [ ] P6-07 使用模拟 Host 验证适配协议
 - [ ] P6-08 扩展文件系统标准库能力（FileLen/FileDateTime/GetAttr/CurDir、Dir、FreeFile/EOF/LOF/Loc/Seek 及 Open/Close/Print#/Write#/Input#/Line Input#/Get/Put 首版已实现；FileCopy/Kill/MkDir/RmDir/ChDir、Lock/Unlock 已有子集；完整 VBA 文件语义与 Provider/Office 差分仍待完成）
-- [ ] P6-08-IO-ERR-DIAG 完善 Binary/Random Get/Put 部分读写诊断：错误链保留、实际字节数/记录号上下文、VBA Err.Number 映射及 Go 1.23 CI 验收
+- [ ] P6-08-IO-ERR-DIAG 完善 Sequential/Binary/Random Read/Write/Get/Put 部分读写诊断：错误链保留、实际字节数/记录号上下文、VBA Err.Number 映射及 Go 1.23 CI 验收
 - [ ] P6-09 实现 Error / Error$ 错误描述查询：最近引发错误记录、编号目录查找、HRESULT 映射及返回类型/词法兼容（Error() / Error(number) / Error$ 已有初版实现；覆盖 FACILITY_CONTROL 与常见 Automation HRESULT 的映射及回归测试；Error 与 Error$ 的静态返回类型差异、完整 HRESULT 表、Err 属性在 On Error / Resume / Exit 处的清除时序、CI 与 Office 差分尚未验收）
 **验收：** 语言核心不依赖具体 Office 实现；模拟宿主可验证成员访问和错误传递；未授权能力不可调用。
 
