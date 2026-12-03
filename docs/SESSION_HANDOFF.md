@@ -1,3 +1,13 @@
+## 2026-12-03 — ByRef UDT 数组参数语义回归
+
+- 新增 ByRef UDT 数组参数源码行为测试：被调过程修改调用方数组元素字段后，调用方可见变更。
+- 新增不同 UDT 元素类型的 ByRef 数组参数拒绝测试，覆盖 UDT 声明身份约束。
+- 测试提交：`d2f7ce34d38fa08a07d16fc963255cb9267a0b9e`、`5f43e887c2838f120fd27d33806548c780a973d6`。
+- 代码已有 rank / element kind / UDT identity 检查；本轮是补测试而非新写参数传递实现。CI 仍无 Runner 执行记录，测试未实际验证。
+- 下一步：检查 ByVal UDT 数组是否按 VBA 规则拒绝或复制；推进独立 UDT 数组 Binary/Random Get/Put，需要先找到源码级文件 IO 数组分派的扩展点，避免只加 codec 单测。
+
+---
+
 - 追加二维嵌套 UDT 数组 codec 测试：`(-1 To 0, 3 To 4)` 四个 Point 元素，验证坐标读取、32 字节布局及二进制往返一致性；提交 `87e3b681619068765634adab7bdcff831f37cf2b`。
 ## 2026-12-03 — Binary 模式嵌套 UDT 数组源码回归
 
