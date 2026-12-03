@@ -462,3 +462,68 @@ func TestHostClassInvocationSupportsOptionalDefaultsAndParamArray(t *testing.T) 
 		t.Fatalf("ParamArray result = %d, want 9", got)
 	}
 }
+
+func TestHostClassInvocationPreservesEmptyParamArrayAndMissingOptional(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	classModule := &ast.Module{
+		Name: "HostInvocationEmptyArguments",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "Collect",
+				Parameters: []*ast.Parameter{{
+					Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true,
+				}},
+				ReturnType: variantType,
+				Body: parseStatementsForContext("Collect = values"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "EchoOptional",
+				Parameters: []*ast.Parameter{{
+					Name: "value", Type: variantType, Passing: ast.ByVal, Optional: true,
+				}},
+				ReturnType: variantType,
+				Body: parseStatementsForContext("EchoOptional = value"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostInvocationEmptyArguments"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class instance type = %T", object)
+	}
+
+	collected, err := instance.InvokeMember("Collect", nil)
+	if err != nil {
+		t.Fatalf("invoke empty ParamArray: %v", err)
+	}
+	if collected.Kind() != runtime.ArrayKind {
+		t.Fatalf("empty ParamArray result kind = %v, want Array", collected.Kind())
+	}
+	bounds, err := collected.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0].Length != 0 {
+		t.Fatalf("empty ParamArray bounds = %#v, want one zero-length dimension", bounds)
+	}
+
+	missing, err := instance.InvokeMember("EchoOptional", nil)
+	if err != nil {
+		t.Fatalf("invoke Optional Variant without a default: %v", err)
+	}
+	if missing.Kind() != runtime.MissingKind {
+		t.Fatalf("omitted Optional Variant kind = %v, want Missing", missing.Kind())
+	}
+}
