@@ -1459,3 +1459,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] As New 类字段首次惰性构造失败时，不缓存 Nothing 或半初始化对象。
 - [ ] 修复构造依赖后再次读取应重试，并在成功后稳定返回同一实例。
 - **实现状态：** 新增字段数组边界依赖缺失/补齐的端到端回归测试；现有闭包仅在 newClassInstance 成功后写入 stored，待 Go 1.23 验收。
+
+### P6-WITHEVENTS-NESTED-CALLBACK-FRAME — WithEvents 嵌套回调执行帧隔离（2026-12-03）
+- [ ] 外层 WithEvents handler 触发另一对象事件时，内层 handler 在自己的类实例上下文执行。
+- [ ] 内层事件返回后，外层 handler 恢复自己的 currentObject、Variables 和过程注册表，继续执行后续语句。
+- **实现状态：** 新增双 WithEvents 源嵌套触发回归测试，验证内层执行后外层仍可更新字段；依赖 invokeBound defer 恢复机制，待 Go 1.23 验收。
