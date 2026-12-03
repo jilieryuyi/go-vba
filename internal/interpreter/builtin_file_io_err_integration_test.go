@@ -141,13 +141,13 @@ func TestGetPutShortWriteErrorsReachVBAErrNumber(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			ctx, _ := newFileIOContext()
-			if err := executeFileSourceResultForTest(ctx, "Dim value As Long\\nvalue = 7\\n"+test.open); err != nil {
+			if err := executeFileSourceResultForTest(ctx, "Dim value As Long\nvalue = 7\n"+test.open); err != nil {
 				t.Fatalf("open file: %v", err)
 			}
 			file := ctx.openFiles[1]
 			file.stream = shortWriteVBAStream{VBAFileStream: file.stream}
 
-			if err := executeFileSourceResultForTest(ctx, "On Error Resume Next\\n"+test.put); err != nil {
+			if err := executeFileSourceResultForTest(ctx, "On Error Resume Next\n"+test.put); err != nil {
 				t.Fatalf("execute Put: %v", err)
 			}
 			value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
