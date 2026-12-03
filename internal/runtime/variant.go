@@ -82,6 +82,8 @@ type Variant struct {
 	fields       map[string]Variant
 	udtName      string
 	udtIdentity  string
+	enumName     string
+	enumIdentity string
 	errCode      int32
 }
 
@@ -436,6 +438,27 @@ func (v *Variant) SetField(name string, value Variant) error {
 }
 
 func (v Variant) Kind() Kind { return v.kind }
+
+// WithEnumType annotates an integral Variant with the identity of its VBA Enum
+// declaration. The numeric subtype remains unchanged (normally Long).
+func (v Variant) WithEnumType(name, identity string) (Variant, error) {
+	if v.kind != LongKind || strings.TrimSpace(name) == "" || strings.TrimSpace(identity) == "" {
+		return Variant{}, fmt.Errorf("%w: Enum metadata requires a Long value and non-empty declaration identity", ErrKindMismatch)
+	}
+	v.enumName = strings.TrimSpace(name)
+	v.enumIdentity = strings.TrimSpace(identity)
+	return v, nil
+}
+
+// EnumType returns the Enum declaration name and stable identity attached to
+// this value. The boolean result is false for ordinary numeric Variants.
+func (v Variant) EnumType() (name, identity string, ok bool) {
+	if v.enumName == "" || v.enumIdentity == "" {
+		return "", "", false
+	}
+	return v.enumName, v.enumIdentity, true
+}
+
 
 func (v Variant) ErrorCode() (int32, error) {
 	if v.kind != ErrorKind {
