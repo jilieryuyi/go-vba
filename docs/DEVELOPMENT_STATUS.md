@@ -3583,3 +3583,14 @@
 - 新增集成测试：在 `On Error Resume Next` 下触发文件末尾、重复打开文件号、无效文件号，验证 `Err.Number` 与 `Err.Description`。
 - 实现提交：`6f162dc`、`754f7f1`、`4e0ade9`、`5eae97b`、`de2fa70`、`779052a`、`539c074`；测试提交：`b3b3fb7`、`896f3fb`。
 - 验收：尚未获得可执行 Actions Runner 步骤；未确认 gofmt、`go test ./...`、`go vet ./...`，本项待验收，不计入已验收完成数。
+
+
+### P9 — 文件模式与读写边界错误映射（2026-12-03，待验收）
+
+- 新增 VBA 错误 54（Bad file mode）与 61（Disk full）；错误映射识别 `io.ErrShortWrite`、`io.EOF` 和 `io.ErrUnexpectedEOF`，分别映射为 61 / 62。
+- Open 的非法模式、非法访问组合（Input write-only、Output/Append read-only）映射为 54；对 Input 文件写入、Output 文件读取、Binary/Random 模式不匹配操作也映射为 54。
+- Binary Get 的短读（包括底层 EOF 与 UnexpectedEOF）现在映射为 VBA 62；Print#/Put 底层短写可映射为 61。
+- 新增错误映射表测试、Open/写入模式集成测试，以及 Binary Get EOF 错误号断言。
+- 主要提交：`5258194`、`0fa1511`、`aa842a1`、`2209da4`、`165c514`、`53c04a7`、`78417f9`、`98b30f4`、`b0fa2a1`、`908c8be`。
+- 验收：本轮未在本地执行 gofmt / `go test ./...` / `go vet ./...`；待 GitHub Actions 提供真实 Runner steps/logs 后验收。当前不计入已验收完成数。
+- 注意：错误号映射是基于 Go I/O 契约的解释器边界分类；宿主 Provider 若能提供更精确的非零 HostError.Number，仍以宿主明确编号为准。
