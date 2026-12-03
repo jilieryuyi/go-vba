@@ -1611,3 +1611,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 通过解释器源码级测试覆盖索引对象属性的 Let 与 Set 两种赋值，均映射 VBA 错误 451。
 - [ ] Go 1.23 CI 实际执行 gofmt、go test ./...、go vet ./... 并通过。
 - **实现提交：** e44f0b79187dd896066b3818dd8fa2a4713617c6；**测试提交：** 3ed282aec02045cbde351ac5d99abfaeb46f2ff0。
+
+
+### P6-WRITEONLY-PROPERTY-SET-TYPE — Write-only Property Set 类型契约（2026-12-04）
+- [x] Property Set 最后一个参数即使没有 Property Get，也必须验证为 Object、Variant 或已注册类引用。
+- [x] Property Let 的 write-only 标量属性不受 Property Set 引用类型规则影响。
+- [x] 增加注册期正反向回归测试：Object/Variant Property Set 接受，Long Property Set 拒绝。
+- [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
+- **实现提交：** 6ed7f41df1ab0311d889d6c7126caa0f502b6a56；**测试提交：** 0f5ab2724ac19fcd777c51e2871f7b78ad963bff。
