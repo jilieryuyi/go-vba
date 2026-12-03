@@ -72,3 +72,74 @@ func TestRegisterClassModulesRejectsMissingDependencyBeforeMutation(t *testing.T
 		t.Fatalf("failed batch left %d classes registered", len(ctx.classes))
 	}
 }
+
+func TestRegisterClassModuleRequiresPrivateImplementsMembers(t *testing.T) {
+	accessCases := []struct {
+		name   string
+		access ast.AccessModifier
+	}{
+		{name: "public", access: ast.PublicAccess},
+		{name: "default", access: ast.DefaultAccess},
+		{name: "friend", access: ast.FriendAccess},
+		{name: "global", access: ast.GlobalAccess},
+	}
+	for _, test := range accessCases {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			longType := &ast.TypeReference{Name: "Long"}
+			contract := &ast.Module{
+				Name: "IReader",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+					Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Read",
+					ReturnType: longType,
+					Parameters: []*ast.Parameter{{Name: "offset", Type: longType, Passing: ast.ByVal}},
+				}},
+			}
+			if err := ctx.RegisterClassModule(contract); err != nil {
+				t.Fatal(err)
+			}
+			implementation := &ast.Module{
+				Name: "ConcreteReader", Kind: ast.ClassModule, Implements: []string{"IReader"},
+				Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+					Access: test.access, Kind: ast.FunctionProcedure, Name: "_IReader_Read",
+					ReturnType: longType,
+					Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
+				}},
+			}
+			if err := ctx.RegisterClassModule(implementation); err == nil {
+				t.Fatalf("RegisterClassModule accepted %s Implements member; want Private-only validation", test.name)
+			}
+			if _, exists := ctx.classes["concretereader"]; exists {
+				t.Fatal("failed class registration mutated the class registry")
+			}
+		})
+	}
+}
+
+func TestRegisterClassModuleAcceptsPrivateImplementsMembers(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IReader", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Read",
+			ReturnType: longType,
+			Parameters: []*ast.Parameter{{Name: "offset", Type: longType, Passing: ast.ByVal}},
+		}},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "ConcreteReader", Kind: ast.ClassModule, Implements: []string{"IReader"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IReader_Read",
+			ReturnType: longType,
+			Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
+		}},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatalf("RegisterClassModule rejected Private Implements member: %v", err)
+	}
+}
