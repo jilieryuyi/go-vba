@@ -74,3 +74,24 @@ func TestBuiltInDictionaryAndObjectFactoryRegistry(t *testing.T) {
 		t.Fatal("duplicate case-insensitive factory registration should fail")
 	}
 }
+
+func TestBuiltInDictionaryKeyPropertyRenamesKey(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	value, err := ctx.Resolve("__new_class__:Scripting.Dictionary")
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("dict", value); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext(`
+dict.Add "old", "retained"
+dict.Key("old") = "new"
+`)); err != nil {
+		t.Fatalf("Key property assignment: %v", err)
+	}
+	result, err := ctx.Evaluate(parseExpressionForContext(`dict("new")`))
+	if err != nil { t.Fatal(err) }
+	if got, _ := result.Text(); got != "retained" {
+		t.Fatalf("dict(new) = %q, want retained", got)
+	}
+	exists, err := ctx.Evaluate(parseExpressionForContext(`dict.Exists("old")`))
+	if err != nil { t.Fatal(err) }
+	if got, _ := exists.Bool(); got { t.Fatal("old key still exists after rename") }
+}
