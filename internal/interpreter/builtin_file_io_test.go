@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/lexer"
@@ -581,5 +582,44 @@ func TestLineInputPropagatesCarriageReturnLookaheadRewindFailure(t *testing.T) {
 	}
 	if _, err := ctx.ReadLineFileNumber(30); !errors.Is(err, errInjectedSeekFailure) {
 		t.Fatalf("ReadLineFileNumber error = %v, want injected rewind failure", err)
+	}
+}
+
+
+type permissionSizeStream struct {
+	VBAFileStream
+}
+
+func (s *permissionSizeStream) Size() (int64, error) {
+	return 0, fs.ErrPermission
+}
+
+type permissionSizeFileSystem struct {
+	*memoryIOFileSystem
+}
+
+func (fsys *permissionSizeFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
+	stream, err := fsys.memoryIOFileSystem.OpenFile(path, mode, access)
+	if err != nil {
+		return nil, err
+	}
+	return &permissionSizeStream{VBAFileStream: stream}, nil
+}
+
+func TestFileLengthAndEOFQueriesPreserveProviderPermissionErrors(t *testing.T) {
+	ctx, base := newFileIOContext()
+	ctx.SetFileSystem(&permissionSizeFileSystem{memoryIOFileSystem: base})
+	if err := ctx.OpenFileNumber(31, "input.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.LOF(31); !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("LOF error = %v, want fs.ErrPermission", err)
+	} else if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 70 {
+		t.Fatalf("LOF mapped error = %#v, want VBA 70", mapped)
+	}
+	if _, err := ctx.EOF(31); !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("EOF error = %v, want fs.ErrPermission", err)
+	} else if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 70 {
+		t.Fatalf("EOF mapped error = %#v, want VBA 70", mapped)
 	}
 }
