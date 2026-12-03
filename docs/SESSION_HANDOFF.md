@@ -2035,3 +2035,19 @@
 4. 对 Open 的 Shared/Lock/Access 参数补齐语法层与运行时层语义；避免只做错误号而未覆盖实际共享控制。
 
 - 最新追加 Provider 级短写回归：通过包装 Stream 模拟 `Write` 返回部分字节且无底层错误，覆盖 `WriteFileNumber` 与 `PutFileBytes` 到 VBA 61 的映射；测试未执行，待有效 CI。
+
+
+## 2026-12-03 — P10：Close 文件句柄清理确定性
+
+- `Close` 无参数时按 1..511 数值顺序关闭所有句柄，避免 map 遍历造成关闭顺序不稳定。
+- 仍遵循尽力关闭策略：某个 Close 失败后继续关闭其他句柄；失败句柄保留，成功句柄移除。
+- 新增 Provider 跟踪测试覆盖确定性顺序、失败继续和失败句柄保留。
+- 修复 `context.go` 随机数成员附近的异常字面量换行；未将源文件修复等同于编译验收。
+- 提交：`298cd7d`、`d22c1cb`、`f44a72b`。
+- CI 尚未提供真实 Go 执行步骤；本项待验收。
+
+### 下一步
+
+1. 为 Close / Seek / Size / Append 定位失败补充 HostError 与 io/fs 分类测试。
+2. Open 语法增加 Lock/Shared 参数模型之前，先定义 Provider 可选共享锁能力，保持旧 FileSystemIO 实现兼容。
+3. 复核 Random Get/Put 越界、短记录与部分写入行为，尤其避免将随机文件记录 EOF 与文本 Input EOF 混为同一错误语义。
