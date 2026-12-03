@@ -1,3 +1,12 @@
+## 2026-12-03 — Collection For Each 修改期间快照端到端测试
+
+- 新增 `TestBuiltInCollectionForEachUsesStableEnumerationSnapshot`：在 For Each 遍历 Collection 时每轮执行 Add，验证本轮枚举只遍历创建枚举器时的两个元素，新追加的两个元素留在集合中但不进入当前迭代。
+- 该测试覆盖解释器执行路径，提交 `f005cf88`。
+- 语义状态：这是 GoVBA 当前实现所承诺的快照枚举策略，尚未通过 Office/VBA 宿主差分确认原生 Collection 在枚举中修改时的行为；不要把当前策略直接宣称为 Microsoft VBA 完全兼容。
+- CI 仍需有效 Runner 执行；runner_id=0、steps=0 的失败不是测试结果。
+
+---
+
 ## 2026-12-03 — Collection Unicode 键比较回归
 
 - 新增 `TestCollectionKeysUseUnicodeCaseInsensitiveComparison`，使用 Kelvin sign（K）覆盖 Collection 键 lookup、重复检测、Before 锚点、Remove。
