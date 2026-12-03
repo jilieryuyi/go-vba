@@ -416,3 +416,27 @@ func TestParseRandomizeStatementWithAndWithoutSeed(t *testing.T) {
 		t.Fatalf("second statement = %#v, want Randomize without seed", statements[1])
 	}
 }
+
+
+func TestParseOpenWithoutModeDefaultsToRandom(t *testing.T) {
+	for _, source := range []string{
+		`Open "records.dat" As #1`,
+		`Open "records.dat" Shared As #2`,
+		`Open "records.dat" Access Read Write As #3`,
+	} {
+		statements := parseStatements(t, source)
+		if len(statements) != 1 {
+			t.Fatalf("%q: got %d statements, want 1", source, len(statements))
+		}
+		open, ok := statements[0].(*ast.OpenFileStatement)
+		if !ok {
+			t.Fatalf("%q: statement = %T, want OpenFileStatement", source, statements[0])
+		}
+		if open.Mode != ast.VBAFileRandom {
+			t.Errorf("%q: mode = %d, want Random", source, open.Mode)
+		}
+		if open.Access != ast.VBAFileReadWrite {
+			t.Errorf("%q: access = %d, want ReadWrite", source, open.Access)
+		}
+	}
+}
