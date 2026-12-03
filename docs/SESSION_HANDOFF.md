@@ -6,6 +6,7 @@
 - 实现提交：c4b55a71eba6d77cc28dead339cfca8a8f894d6e；测试提交：6052e5ea9861f1b0b90f176090a933c0a2d05ac2。
 - 下一步：核对 Private/Friend/Public 访问级别合法组合与默认成员路径；注意可见性限制与参数签名一致性是两个不同规则，不能混为一谈。
 - 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...。
+- CI：Run 47208252716（Go 1.23）已触发重跑；原 Job 144618347490 failure，但 steps/logs_url 均为空，缺少 Runner 执行证据，不能据此判定代码失败或通过。
 
 ---
 
