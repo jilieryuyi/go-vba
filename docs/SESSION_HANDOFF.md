@@ -1,3 +1,14 @@
+## 2026-12-04 — Property Let / Set 声明期参数约束
+
+- 审查发现：索引属性 setter 的执行路径会在运行期拒绝 ParamArray 与 Optional 最终值参数，但类模块注册期此前没有统一拒绝，导致非法访问器声明可能先注册成功、直到实际赋值才失败。
+- `validatePropertyAccessorContracts` 现在在注册期拒绝 Property Let / Set 的任何 ParamArray 参数、nil 参数，以及 Optional 最终值参数；可选索引参数仍允许保留在最终赋值参数之前。
+- 新增注册期负向测试，覆盖 ParamArray 索引、ParamArray 值参数、Optional 最终值参数，并确认失败注册不会污染类注册表。
+- 实现提交：`665f8b08ce66b8c4f017fafd985d7d73fc060fff`；测试提交：`cbf0f89c47835c79816e7d951d680d95f14272eb`。
+- 待 Go 1.23 Runner 执行 gofmt、针对性测试、`go test ./...` 和 `go vet ./...` 验收。
+- 下一步：检查 setter 声明的 ByRef/ByVal 参数一致性、Let/Set 双 accessor 共存规则，以及 parser/semantic 层是否应更早报告相同诊断。
+
+---
+
 ## 2026-12-04 — 索引属性 Let / Set 双向分派隔离
 
 - 新增 `TestIndexedPropertyLetDoesNotFallBackToSet`：类模块仅实现 Property Get / Property Set，执行普通值赋值 `item.Item(1) = 7`。
