@@ -4320,3 +4320,10 @@
 - 测试同时检查 `Err.Number=777`、Resume Next 状态保留，以及根变量环境和调用/执行深度恢复。
 - 该测试锁定现有错误传播链的预期，不代表已扩展错误处理器实现。
 - 提交：`2b2966bf`、`3e60946a`。尚无 Go 1.23 Runner 实际执行证据。
+
+### 2026-12-03 — WithEvents handler 局部 Resume Next（待验收）
+
+- 新增 `TestWithEventsHandlerResumeNextHandlesItsOwnError`：事件 handler 自身启用 `On Error Resume Next`，执行显式 `Err.Raise 777` 后继续更新字段。
+- 断言事件触发调用正常返回、handler 后续语句生效、局部 Resume Next 不泄漏到调用方，且根执行帧恢复。
+- 本轮只新增回归测试，未修改生产错误处理逻辑；尚无 Go 1.23 Runner 实际执行证据。
+- 提交：`8d73fd3f`。
