@@ -2179,3 +2179,10 @@
 - 明确旧 `FileSystemIO` Provider 在默认 Shared 与显式 Shared 下均可继续工作；只有 `Lock Read` / `Lock Write` / `Lock Read Write` 等限制性模式需要 `FileSystemIOLocking`。
 - 完成 AST / parser 字段格式整理，相关提交：`7e49ddc`、`d692e79`、`5a6370d`。
 - 当前最新 Actions Run `47019623173` 查询时处于 queued，之前失败 Run 仍显示 runner_id=0、steps=[]；需继续观察是否分配 Runner。
+
+
+## 2026-12-03 — Append 缺省 Access 语义修正
+
+- 按 [MS-VBAL] 5.4.5.1 的隐含 Access 表，Append 未指定 Access 时应默认为 Read Write（Output 才默认 Write）。修正 parser 原先将 Append 默认成 Write 的行为。
+- 新增 parser 测试和解释器源码集成测试，验证 `Open ... For Append As #n` 的句柄 Access 为 ReadWrite。
+- 提交：`7093b81`、`83c2a08`、`764d917`。CI 尚未获得真实 Runner 执行步骤。
