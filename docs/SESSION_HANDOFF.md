@@ -2051,3 +2051,5 @@
 1. 为 Close / Seek / Size / Append 定位失败补充 HostError 与 io/fs 分类测试。
 2. Open 语法增加 Lock/Shared 参数模型之前，先定义 Provider 可选共享锁能力，保持旧 FileSystemIO 实现兼容。
 3. 复核 Random Get/Put 越界、短记录与部分写入行为，尤其避免将随机文件记录 EOF 与文本 Input EOF 混为同一错误语义。
+
+- 后续完整修复了 `context.go` 中最后一处字面量 `\\n`，最新提交 `3ae3a41`；重新检查该文件后未发现残留的字面量换行转义。该检查仅验证文本修复，不替代 Go 编译。
