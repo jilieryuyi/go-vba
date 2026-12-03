@@ -4267,3 +4267,11 @@
 - 本轮仅增加回归覆盖，没有改变 As New 生产实现；测试尚未取得 Go 1.23 Runner 结果。
 - 代码提交：`2ccc7b02`。
 - 对应计划项 P6-ASNEW-CLASS-FIELD-ALIAS-LIFETIME 暂不勾选，等待针对性测试与全量测试验收。
+
+### 2026-12-03 — RaiseEvent 分发快照与订阅变更（待验收）
+
+- `executeRaiseEvent` 现在会在调用任何用户 handler 前，复制当前事件的 handler 列表，并按订阅 ID 升序执行。
+- 回调中取消其他订阅或新增订阅不会改变当前正在执行的分发批次；变更从下一次 RaiseEvent 生效。
+- 新增 `internal/interpreter/events_dispatch_test.go`，覆盖 handler A 在执行期间取消 handler B 并新增 handler C：第一次分发仍执行 A、B；第二次执行 A、C。
+- 提交：`22f6e7b9`、`80fac5b8`、`f7f325ae`。
+- 尚未取得有效 Go 1.23 Runner 测试结果；该项保持待验收，不计入完成数。
