@@ -45,7 +45,7 @@ func TestParseEnumDeclaration(t *testing.T) {
 }
 
 func TestParseUserDefinedTypeDeclaration(t *testing.T) {
-	src := "Private Type Customer\n    Id As Long\n    Name As String\n    Scores(0 To 2) As Double\nEnd Type\n"
+	src := "Private Type Customer\n    Id As Long\n    Name As String * 12\n    Scores(0 To 2) As Double\nEnd Type\n"
 	module, diagnostics := parseModuleForStructuredTests(t, src)
 	if len(diagnostics) != 0 {
 		t.Fatalf("diagnostics: %v", diagnostics)
@@ -61,7 +61,7 @@ func TestParseUserDefinedTypeDeclaration(t *testing.T) {
 		t.Fatalf("unexpected user type: %#v", decl)
 	}
 	if decl.Fields[0].Name != "Id" || decl.Fields[0].Type.Name != "Long" ||
-		decl.Fields[1].Name != "Name" || decl.Fields[1].Type.Name != "String" {
+		decl.Fields[1].Name != "Name" || decl.Fields[1].Type.Name != "String" || decl.Fields[1].Type.FixedLength == nil {
 		t.Fatalf("unexpected fields: %#v", decl.Fields)
 	}
 	if decl.Fields[2].Name != "Scores" || len(decl.Fields[2].Dimensions) != 1 || decl.Fields[2].Type.Name != "Double" {
@@ -87,5 +87,16 @@ func TestMissingEndEnumProducesDiagnostic(t *testing.T) {
 	module, diagnostics := parseModuleForStructuredTests(t, "Enum State\n    Ready = 1\n")
 	if len(module.Declarations) != 1 || len(diagnostics) == 0 {
 		t.Fatalf("module=%#v diagnostics=%v", module, diagnostics)
+	}
+}
+
+func TestParseFixedStringLengthMustBePresent(t *testing.T) {
+	module, diagnostics := parseModuleForStructuredTests(t, "Type T\n Text As String * 24\nEnd Type\n")
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics: %v", diagnostics)
+	}
+	decl := module.Declarations[0].(*ast.UserTypeDeclaration)
+	if decl.Fields[0].Type.FixedLength == nil {
+		t.Fatal("fixed String length expression was not retained in AST")
 	}
 }
