@@ -8,6 +8,57 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
+func TestIndexedPropertyLetByRefFixedLengthStringValueParameter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	stringType := &ast.TypeReference{Name: "String"}
+	fixedStringType := &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("3")}
+	classModule := &ast.Module{
+		Name: "FixedStringIndexedProperty",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: stringType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: stringType,
+				Body: parseStatementsForContext("Item = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: fixedStringType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("mValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New FixedStringIndexedProperty"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`item.Item(1) = "ABCDE"`)); err != nil {
+		t.Fatalf("assign indexed fixed-length Property Let value: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("item.Item(1)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "ABC" {
+		t.Fatalf("item.Item(1) = %q, %v; want %q", actual, err, "ABC")
+	}
+}
+
 func TestClassModuleIndexedPropertyLetAndGet(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
