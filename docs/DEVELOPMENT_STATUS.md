@@ -1,3 +1,11 @@
+### P6 — Dictionary.TextCompare Unicode simple folding（2026-12-03，待 CI 验收）
+
+- 修复 `internal/runtime/dictionary.go`：TextCompare 不再使用 `strings.ToLower`，改为遍历每个 Unicode rune，并用 `unicode.SimpleFold` 循环找到该折叠等价类中的规范 rune，形成稳定 map key。
+- 该策略与 Go `strings.EqualFold` 的 Unicode simple case-fold 等价类一致，覆盖 Kelvin sign（K/k）、长 s（ſ/s）和希腊 sigma（Σ/σ/ς）等特殊大小写字符。
+- 新增测试验证这些等价字符可查重、可查找；另验证 simple folding 不把 ß 扩展成 ss。
+- 边界：这不是 Windows 当前区域设置/LCID 的完整语言学比较，也不支持多字符大小写扩展；后续需通过 Host Adapter 提供 locale-aware comparer。
+- 提交：生产实现 `e801098f`；测试 `25a274b3`。尚未取得有效 Runner 执行结果。
+
 ### P6 — Dictionary.CompareMode 宿主相关模式边界（2026-12-03，待 CI 验收）
 
 - 依据 Microsoft Learn，CompareMode 的合法取值含 vbUseCompareOption=-1、vbBinaryCompare=0、vbTextCompare=1、vbDatabaseCompare=2；大于 2 的值可表示 LCID，DatabaseCompare 仅适用于 Access。
