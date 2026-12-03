@@ -565,3 +565,53 @@ func TestRegisterClassRejectsWithEventsScalarField(t *testing.T) {
 		t.Fatal("class with an invalid WithEvents field type was registered")
 	}
 }
+
+
+func TestRegisterClassRejectsDuplicateFieldsCaseInsensitively(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "DuplicateFields",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "Count",
+				Type: &ast.TypeReference{Name: "Long"},
+			}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "count",
+				Type: &ast.TypeReference{Name: "Long"},
+			}}},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err == nil || !strings.Contains(strings.ToLower(err.Error()), "duplicate class field") {
+		t.Fatalf("RegisterClassModule error = %v, want duplicate class field", err)
+	}
+	if _, exists := ctx.classes["duplicatefields"]; exists {
+		t.Fatal("class with duplicate fields was registered")
+	}
+}
+
+func TestRegisterClassRejectsFieldProcedureNameConflict(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "FieldProcedureConflict",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "Value",
+				Type: &ast.TypeReference{Name: "Long"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Name: "value",
+				Kind: ast.SubProcedure,
+				Access: ast.PublicAccess,
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err == nil || !strings.Contains(strings.ToLower(err.Error()), "conflicts") {
+		t.Fatalf("RegisterClassModule error = %v, want field/procedure conflict", err)
+	}
+	if _, exists := ctx.classes["fieldprocedureconflict"]; exists {
+		t.Fatal("class with a field/procedure name conflict was registered")
+	}
+}
