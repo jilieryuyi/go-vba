@@ -2975,3 +2975,12 @@
 - 提交：`15d7fb04`、`dd686a99`、`a81cf209`、`3f0bdf1d`，文档提交随后记录。
 - 尚未取得可用 Go 1.23 Runner 测试结果。
 - 下一步：补齐成功替换后旧源不再触发、generation 过期回调被忽略的测试；检查事件 handler 中嵌套调用/错误返回时 invokeBound 的上下文恢复。
+
+## 2026-12-03 — WithEvents 成功替换与类调用上下文恢复
+
+- WithEvents 测试现覆盖失败替换回滚以及后续成功替换：旧源订阅全部移除、新源订阅生效；旧源触发不再修改 sink，新源触发能正常更新 sink。
+- `classInstance.invokeBound` 使用 defer 恢复调用方 Variables、procedures、Options、currentModule、currentObject。
+- 新增类过程执行失败后的调用上下文恢复测试。
+- 提交：`2e9e9c31`、`f78f7958`、`e3034042`、`2e2c1ebc`。
+- 测试仍待有效 Go 1.23 Runner。
+- 下一步：继续检查嵌套事件回调的执行帧隔离、回调错误传播和 As New 初始化失败重试。
