@@ -148,7 +148,12 @@ func (c *EvaluationContext) CloseAllFiles() error {
 		return nil
 	}
 	var first error
-	for number := range c.openFiles {
+	// VBA file numbers are bounded to 1..511. Closing in numeric order makes
+	// provider side effects and the first reported error deterministic.
+	for number := 1; number <= 511; number++ {
+		if c.openFiles[number] == nil {
+			continue
+		}
 		if err := c.CloseFileNumber(number); err != nil && first == nil {
 			first = err
 		}
