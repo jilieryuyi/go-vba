@@ -7,6 +7,12 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
+var (
+	ErrBadFileNumber = errors.New("VBA bad file name or number")
+	ErrFileAlreadyOpen = errors.New("VBA file already open")
+	ErrInputPastEnd = errors.New("VBA input past end of file")
+)
+
 // MapExecutionError converts an interpreter execution error into the stable
 // VBA RuntimeError representation used by Err handling and Host Adapters.
 func MapExecutionError(err error) *runtime.RuntimeError {
@@ -38,6 +44,12 @@ func MapExecutionError(err error) *runtime.RuntimeError {
 		number = 58 // File already exists.
 	case errors.Is(err, fs.ErrPermission):
 		number = 70 // Permission denied.
+	case errors.Is(err, ErrBadFileNumber):
+		number = 52 // Bad file name or number.
+	case errors.Is(err, ErrFileAlreadyOpen):
+		number = 55 // File already open.
+	case errors.Is(err, ErrInputPastEnd):
+		number = 62 // Input past end of file.
 	}
 	if number == 0 {
 		return runtime.MapError(err)
