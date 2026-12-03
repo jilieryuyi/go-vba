@@ -3551,3 +3551,14 @@
 - 实现提交：`55fb52c53156e90ef08793d74b283f53889b9ef7`；测试提交：`35cffc1df80cba282da2e25ae576e35361c17fa7`。
 - 验收：尚未取得有效 Runner 执行步骤；未确认 gofmt、`go test ./...`、`go vet ./...`。本项暂不计入已验收完成数。
 - 后续：继续补齐文件系统属性读取/变更差分语义，并在 Office VBA 环境验证 SetAttr 对只读、隐藏、系统及归档属性的行为。
+
+
+### P6 — Dir 文件属性筛选与 vbVolume 语义修正（2026-12-03，待验收）
+
+- 对照 Microsoft Learn 的 VBA Dir 文档修正属性匹配：默认枚举不包含 ReadOnly / Hidden / System / Directory 条目；显式指定相应标志时，在普通文件基础上包含对应条目。
+- vbVolume 按独占选择器处理：仅请求 vbVolume 时返回卷标，不混入普通文件；与其他标志组合时忽略 vbVolume。
+- vbArchive 是 GetAttr / SetAttr 可读写属性，但不是 VBA Dir 的属性筛选标志；Dir 对其拒绝，普通归档文件仍按普通文件参与匹配。
+- 新增回归覆盖只读筛选、隐藏筛选、卷标独占、卷标组合和 vbArchive 非法输入；更新旧测试，避免把只读文件默认枚举的错误行为固化。
+- 代码提交：`b12c9cc17fbda24c91e2568a8ef5317b0f453870`、`6594235cd7571ab641b8318f2ec70b338fde37e0`；测试提交：`4cd963e79a552efca5db473454e4754a32ad892c`、`cab901ae47e264b9f59a082a32a6aaa873d1643e`、`d9f984882c470014f761fa1da0c868c32db79aa0`。
+- 规范：Microsoft Learn VBA Dir function 与 Dir/GetAttr/SetAttr constants（官方文档明确 vbReadOnly 等为附加匹配属性，vbVolume 与其他属性组合时忽略；Dir 参数表不包含 vbArchive）。
+- 验收：未获得可执行的 Actions Runner steps/logs，未确认 gofmt、`go test ./...`、`go vet ./...`；本项待验收，不计入已完成项。
