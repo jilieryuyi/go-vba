@@ -51,6 +51,71 @@ func TestFixedLengthStringDefaultsAreSpacePadded(t *testing.T) {
 	}
 }
 
+func TestFixedLengthStringArrayWholeAssignmentNormalizesEveryElement(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: 1, Upper: 3}}
+	source, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, value := range map[int64]string{1: "ABCDE", 2: "X", 3: "YZ"} {
+		if err := source.SetArrayAt([]int64{index}, runtime.String(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cell := &variable{
+		name: "fixedCodes",
+		arrayDeclared: true,
+		arrayElementDefault: runtime.String("  "),
+		arrayElementFixedStringLength: 2,
+		value: source,
+	}
+	if err := cell.assignValue(source, ast.LetAssignment); err != nil {
+		t.Fatalf("assign fixed-length array: %v", err)
+	}
+	got, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range map[int64]string{1: "AB", 2: "X ", 3: "YZ"} {
+		value, readErr := got.ArrayAt([]int64{index})
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		actual, textErr := value.Text()
+		if textErr != nil || actual != want {
+			t.Fatalf("element %d = %q, %v; want %q", index, actual, textErr, want)
+		}
+	}
+}
+
+func TestFixedLengthStringUnallocatedArrayKeepsNormalizedDefault(t *testing.T) {
+	cell := &variable{
+		name: "fixedCodes",
+		arrayDeclared: true,
+		arrayElementDefault: runtime.String(""),
+		arrayElementFixedStringLength: 3,
+		value: runtime.UnallocatedArrayWithDefault(runtime.String("")),
+	}
+	if err := cell.assignValue(runtime.UnallocatedArrayWithDefault(runtime.String("")), ast.LetAssignment); err != nil {
+		t.Fatalf("assign unallocated fixed-length array: %v", err)
+	}
+	got, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.IsArrayAllocated() {
+		t.Fatal("unallocated dynamic array became allocated")
+	}
+	defaultValue, err := got.ArrayElementDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := defaultValue.Text()
+	if err != nil || actual != "   " {
+		t.Fatalf("unallocated array default = %q, %v; want three spaces", actual, err)
+	}
+}
+
 func TestFixedLengthStringAssignmentsPadAndTruncateByUTF16Units(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
