@@ -1187,6 +1187,64 @@ func TestByValVariantArrayUsesIsolatedCopy(t *testing.T) {
 	}
 }
 
+func TestByValVariantArrayDeepCopiesNestedUDTValues(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{
+			Name: "Record",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Count", Type: &ast.TypeReference{Name: "Long"},
+			}},
+		},
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "record", Type: &ast.TypeReference{Name: "Record"},
+		}}},
+		procedure("MutateVariantArray", ast.SubProcedure, []*ast.Parameter{{
+			Name: "payload", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant"},
+		}}, nil, "payload(0).Count = 99"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	record, err := ctx.modules[normalizeIdentifier("module")].variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := record.SetField("Count", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{0}, record); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Variables.DeclareVariant("payload", array, false); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("MutateVariantArray payload")); err != nil {
+		t.Fatalf("pass Variant array with nested UDT ByVal: %v", err)
+	}
+	gotArray, err := ctx.Evaluate(parseExpressionForContext("payload"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotRecord, err := gotArray.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := gotRecord.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := count.Int64(); got != 7 {
+		t.Fatalf("caller nested UDT field = %v, want unchanged value 7", count)
+	}
+}
+
 func TestVBARejectsWholeArrayByValParameter(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
