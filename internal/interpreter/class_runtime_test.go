@@ -474,7 +474,7 @@ func TestClassReleaseWithoutTerminatorUsesUnifiedCleanup(t *testing.T) {
 	}
 
 	detached := false
-	instance.listeners["changed"] = map[uint64]EventHandler{1: func(runtime.Variant) error { return nil }}
+	instance.listeners["changed"] = make(map[uint64]EventHandler)
 	instance.staticLocals["handler"] = NewEnvironment()
 	instance.withEventsUnsubs["source"] = []func(){func() { detached = true }}
 
