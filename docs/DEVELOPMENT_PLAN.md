@@ -1478,3 +1478,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 外层 WithEvents handler 的 Resume Next 能接管其触发的内层事件 handler 未处理错误，并从触发内层事件的下一条语句继续执行。
 - [ ] Err.Number/Source/Description 保留内层错误元数据；Resume Next 状态不泄漏到根调用方，所有执行帧字段正确恢复。
 - **实现状态：** 已新增源码级集成测试，覆盖 Err.Raise 778、外层 handler 后续赋值、Err.Number 与根调用帧恢复；测试提交 b7810d35，待 Go 1.23 CI 验收。
+
+
+### P6-WITHEVENTS-UNICODE-FOLD — Unicode 标识符大小写折叠与事件处理器匹配（2026-12-03）
+- [ ] WithEvents 字段名与事件处理器名前缀完成 VBA 大小写不敏感匹配后，事件名后缀必须从同一规范化标识符中提取，不得使用原始 UTF-8 字节长度切片。
+- [ ] 增加 Kelvin sign（K）大小写折叠回归测试，验证 `Key` 字段能正确绑定 `key_Changed` 处理器并接收事件。
+- **实现状态：** `internal/interpreter/events.go` 已改为从规范化的 `procedureName` 提取事件后缀；`internal/interpreter/with_events_test.go` 新增集成回归测试。代码提交 1833ec89、测试提交 0612f1c9；待 Go 1.23 CI 验收。
