@@ -4043,3 +4043,11 @@
 - Go CI 仍需真实 Runner 执行后才能确认测试结果。
 
 - 进一步修正 Random 动态 UDT 数组 Get：按 descriptor 计算应有元素数和 payload 长度，忽略记录尾部填充字节；测试改为先将目标动态数组置为未分配状态，再执行 Get，验证由文件描述符恢复边界。提交：`e04c3428`、`acd3c995`、`ae7f1114`。
+
+
+### 2026-12-03 — 动态 UDT 数组 ReDim / Erase 生命周期回归
+
+- 新增 `TestDynamicUDTArrayReDimPreserveAndEraseLifecycle`：通过真实模块声明的 `Point()` 动态数组执行 `ReDim`、写入 UDT 字段、`ReDim Preserve` 扩展边界、`Erase` 释放数组，再次 `ReDim`。
+- 验证 Preserve 保留原有元素字段值与 UDT declaration identity；Erase 后数组未分配；重新分配后元素字段回到类型默认值且声明身份仍与变量声明一致。
+- 本轮仅增加生命周期回归测试，未改变 ReDim/Erase 的生产实现；测试尚未获得 Go Runner 执行结果。
+- 提交：`be0e4982`、`1768452c`、`75f6210d`。
