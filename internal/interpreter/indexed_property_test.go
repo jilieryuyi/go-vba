@@ -614,59 +614,119 @@ func TestPrivatePropertySetValidatesReferenceValueType(t *testing.T) {
 // TestPropertyAccessorsRejectOptionalAndParamArray verifies the VBA rule that
 // Property Get, Let, and Set parameter lists cannot contain Optional or
 // ParamArray parameters, including indexed arguments.
-func TestPropertyAccessorsRejectOptionalAndParamArray(t *testing.T) {
+func TestPropertyAccessorOptionalAndParamArrayRules(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
 	cases := []struct {
-		name       string
-		procedure  *ast.ProcedureDeclaration
+		name         string
+		declarations []*ast.ProcedureDeclaration
+		wantError    bool
 	}{
 		{
-			name: "Property Get Optional index",
-			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Optional: true}}},
-		},
-		{
-			name: "Property Get ParamArray index",
-			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Parameters: []*ast.Parameter{{Name: "indexes", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true}}},
-		},
-		{
-			name: "Property Let Optional index",
-			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Parameters: []*ast.Parameter{
-				{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Optional: true},
-				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+			name: "Property Get Optional index is valid",
+			declarations: []*ast.ProcedureDeclaration{{
+				Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: &ast.LiteralExpression{Token: token.Token{Kind: token.Number, Lexeme: "0"}}}},
+				ReturnType: longType, Body: parseStatementsForContext("Item = 0"),
 			}},
 		},
 		{
-			name: "Property Let ParamArray index",
-			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Parameters: []*ast.Parameter{
-				{Name: "indexes", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true},
-				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+			name: "Property Get ParamArray is valid",
+			declarations: []*ast.ProcedureDeclaration{{
+				Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "indexes", Type: variantType, ParamArray: true}},
+				ReturnType: longType, Body: parseStatementsForContext("Item = 0"),
 			}},
 		},
 		{
-			name: "Property Set Optional value",
-			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertySetProcedure, Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal, Optional: true}}},
+			name: "Property Let Optional index is valid",
+			declarations: []*ast.ProcedureDeclaration{{
+				Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: &ast.LiteralExpression{Token: token.Token{Kind: token.Number, Lexeme: "0"}}},
+					{Name: "value", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(""),
+			}},
 		},
 		{
-			name: "Property Set ParamArray value",
-			procedure: &ast.ProcedureDeclaration{Kind: ast.PropertySetProcedure, Parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true}}},
+			name: "Property Let ParamArray index is invalid",
+			declarations: []*ast.ProcedureDeclaration{{
+				Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "indexes", Type: variantType, ParamArray: true},
+					{Name: "value", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(""),
+			}}, wantError: true,
+		},
+		{
+			name: "Property Set Optional value is invalid",
+			declarations: []*ast.ProcedureDeclaration{{
+				Kind: ast.PropertySetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Optional: true}},
+				Body: parseStatementsForContext(""),
+			}}, wantError: true,
+		},
+		{
+			name: "Property Set ParamArray value is invalid",
+			declarations: []*ast.ProcedureDeclaration{{
+				Kind: ast.PropertySetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "values", Type: variantType, ParamArray: true}},
+				Body: parseStatementsForContext(""),
+			}}, wantError: true,
+		},
+		{
+			name: "matching Optional Get and Let index is valid",
+			declarations: []*ast.ProcedureDeclaration{
+				{
+					Kind: ast.PropertyGetProcedure, Name: "Item",
+					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: &ast.LiteralExpression{Token: token.Token{Kind: token.Number, Lexeme: "0"}}}},
+					ReturnType: longType, Body: parseStatementsForContext("Item = 0"),
+				},
+				{
+					Kind: ast.PropertyLetProcedure, Name: "Item",
+					Parameters: []*ast.Parameter{
+						{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: &ast.LiteralExpression{Token: token.Token{Kind: token.Number, Lexeme: "0"}}},
+						{Name: "value", Type: longType, Passing: ast.ByVal},
+					},
+					Body: parseStatementsForContext(""),
+				},
+			},
+		},
+		{
+			name: "Optional Get and required Let index mismatch is invalid",
+			declarations: []*ast.ProcedureDeclaration{
+				{
+					Kind: ast.PropertyGetProcedure, Name: "Item",
+					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: &ast.LiteralExpression{Token: token.Token{Kind: token.Number, Lexeme: "0"}}}},
+					ReturnType: longType, Body: parseStatementsForContext("Item = 0"),
+				},
+				{
+					Kind: ast.PropertyLetProcedure, Name: "Item",
+					Parameters: []*ast.Parameter{
+						{Name: "index", Type: longType, Passing: ast.ByVal},
+						{Name: "value", Type: longType, Passing: ast.ByVal},
+					},
+					Body: parseStatementsForContext(""),
+				},
+			}, wantError: true,
 		},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-			classModule := &ast.Module{
-				Name: "InvalidPropertyArguments",
-				Kind: ast.ClassModule,
-				Declarations: []ast.Declaration{
-					&ast.ProcedureDeclaration{
-						Kind: test.procedure.Kind, Name: "Item",
-						Parameters: test.procedure.Parameters,
-						ReturnType: &ast.TypeReference{Name: "Long"},
-						Body: parseStatementsForContext(""),
-					},
-				},
+			declarations := make([]ast.Declaration, 0, len(test.declarations))
+			for _, procedure := range test.declarations {
+				declarations = append(declarations, procedure)
 			}
-			if err := ctx.RegisterClassModule(classModule); err == nil {
-				t.Fatal("expected invalid Optional/ParamArray property signature to be rejected")
+			classModule := &ast.Module{Name: "PropertyArgumentRules", Kind: ast.ClassModule, Declarations: declarations}
+			err := ctx.RegisterClassModule(classModule)
+			if test.wantError && err == nil {
+				t.Fatal("expected invalid property argument signature to be rejected")
+			}
+			if !test.wantError && err != nil {
+				t.Fatalf("valid property argument signature rejected: %v", err)
 			}
 		})
 	}
