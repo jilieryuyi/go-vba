@@ -1548,3 +1548,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 验证宿主 comparer 的错误通过 Add、Exists、Item、SetItem、SetKey、Remove 完整保留，且失败操作不改变 Dictionary 状态。
 - [ ] 验证 Dictionary 与 Scripting.Dictionary 两个内置激活名称均使用 EvaluationContext 配置的 comparer。
 - **实现状态：** Dictionary.key 为 comparer 错误增加上下文包装并保留 errors.Is 错误链；新增 Runtime 操作矩阵测试和 Interpreter 双别名端到端测试。提交 89bd10d3、74127fc8、e00e340e；待 Go 1.23 CI 实际执行验收。
+
+### P6-DICTIONARY-INDEX-SCAN-ATOMICITY — 比较器扫描失败的变更原子性（2026-12-03）
+- [ ] SetKey 在扫描有序键索引时，宿主 comparer 报错必须原样保留错误链，且不得修改 map 或 keys。
+- [ ] Remove 在扫描有序键索引时，宿主 comparer 报错必须原样保留错误链，且不得删除 map 条目或有序键。
+- **实现状态：** SetKey/Remove 已改为先完成索引定位和全部 comparer 检查，再执行数据变更；扫描错误通过 %w 包装返回。新增两项可注入第 N 次调用失败的回归测试。提交 c57e6290、8506d06d；待 Go 1.23 CI 实际执行验收。
