@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -262,5 +263,63 @@ func TestDictionaryTextCompareDoesNotUseMultiRuneExpansions(t *testing.T) {
 	}
 	if exists {
 		t.Fatal("simple Unicode folding must not expand ß into ss")
+	}
+}
+
+
+type dictionaryTestHostComparer struct{}
+
+func (dictionaryTestHostComparer) NormalizeKey(value Variant, compareMode int32) (string, error) {
+	text, err := CStr(value)
+	if err != nil {
+		return "", err
+	}
+	key, err := text.Text()
+	if err != nil {
+		return "", err
+	}
+	return strings.ToUpper(key), nil
+}
+
+func TestDictionaryHostComparerEnablesLCIDCompareMode(t *testing.T) {
+	d := NewDictionaryWithKeyComparer(dictionaryTestHostComparer{})
+	if err := d.SetCompareMode(1033); err != nil {
+		t.Fatalf("SetCompareMode(1033) with host comparer: %v", err)
+	}
+	if err := d.Add(String("hello"), Long(42)); err != nil {
+		t.Fatal(err)
+	}
+	exists, err := d.Exists(String("HELLO"))
+	if err != nil || !exists {
+		t.Fatalf("host comparer Exists = %v, %v; want true", exists, err)
+	}
+	item, err := d.Item(String("Hello"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := item.Int64(); got != 42 {
+		t.Fatalf("Item = %d, want 42", got)
+	}
+}
+
+func TestDictionaryComparerCannotChangeAfterInsertion(t *testing.T) {
+	d := NewDictionary()
+	if err := d.Add(String("key"), Long(1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetKeyComparer(dictionaryTestHostComparer{}); !errors.Is(err, ErrDictionaryComparerLocked) {
+		t.Fatalf("SetKeyComparer after insertion = %v, want ErrDictionaryComparerLocked", err)
+	}
+	if exists, err := d.Exists(String("key")); err != nil || !exists {
+		t.Fatalf("existing key after rejected comparer change = %v, %v", exists, err)
+	}
+}
+
+func TestDictionaryPortableComparerStillRejectsHostModes(t *testing.T) {
+	d := NewDictionary()
+	for _, mode := range []int32{-1, 2, 1033} {
+		if err := d.SetCompareMode(mode); !errors.Is(err, ErrDictionaryCompareModeUnsupported) {
+			t.Errorf("portable SetCompareMode(%d) = %v, want unsupported", mode, err)
+		}
 	}
 }
