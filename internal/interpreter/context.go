@@ -3131,7 +3131,7 @@ func (c *EvaluationContext) executeOpenFile(statement *ast.OpenFileStatement) er
 	if err := c.OpenFileNumberWithLock(number, path, VBAFileMode(statement.Mode), VBAFileAccess(statement.Access), lockMode, statement.LockSpecified); err != nil {
 		return err
 	}
-	if statement.RecordLength != nil {
+	if statement.RecordLength != nil && statement.Mode == ast.VBAFileRandom {
 		if err := c.SetRandomRecordLength(number, int(recordLength)); err != nil {
 			_ = c.CloseFileNumber(number)
 			return err
