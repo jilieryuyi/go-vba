@@ -120,15 +120,38 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 					fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: kind}
 				}
 			} else {
-				if field.IsArray || len(field.Dimensions) != 0 {
-					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: arrays of nested UDTs are not yet supported", declaration.Name, field.Name)
-				}
 				nested, nestedAlignment, err := resolve(fieldType)
 				if err != nil {
 					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: %w", declaration.Name, field.Name, err)
 				}
 				alignment = nestedAlignment
-				fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: runtime.UserDefinedKind, Nested: &nested}
+				if field.IsArray || len(field.Dimensions) != 0 {
+					bounds := make([]runtime.ArrayBound, 0, len(field.Dimensions))
+					for _, dimension := range field.Dimensions {
+						if dimension == nil {
+							return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: nil array bound", declaration.Name, field.Name)
+						}
+						upper, ok := literalInteger(dimension.Upper)
+						if !ok {
+							return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: array upper bound must be an integer literal", declaration.Name, field.Name)
+						}
+						lower := int64(0)
+						if dimension.Lower != nil {
+							var valid bool
+							lower, valid = literalInteger(dimension.Lower)
+							if !valid {
+								return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: array lower bound must be an integer literal", declaration.Name, field.Name)
+							}
+						}
+						bounds = append(bounds, runtime.ArrayBound{Lower: lower, Upper: upper})
+					}
+					if len(bounds) == 0 {
+						return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: array declaration has no dimensions", declaration.Name, field.Name)
+					}
+					fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: runtime.ArrayKind, ElementKind: runtime.UserDefinedKind, ArrayElementNested: &nested, ArrayBounds: bounds}
+				} else {
+					fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: runtime.UserDefinedKind, Nested: &nested}
+				}
 			}
 			if alignment > maxAlignment {
 				maxAlignment = alignment
@@ -138,7 +161,7 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 			if fieldLayout.Nested != nil {
 				fieldLayout.Size = fieldLayout.Nested.Size
 			} else if fieldLayout.Kind == runtime.ArrayKind {
-				temporary, err := NewVBAUDTLayout(declaration.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: fieldLayout.Kind, ElementKind: fieldLayout.ElementKind, ArrayBounds: fieldLayout.ArrayBounds}})
+				temporary, err := NewVBAUDTLayout(declaration.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: fieldLayout.Kind, ElementKind: fieldLayout.ElementKind, ArrayElementNested: fieldLayout.ArrayElementNested, ArrayBounds: fieldLayout.ArrayBounds}})
 				if err != nil {
 					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: %w", declaration.Name, field.Name, err)
 				}
