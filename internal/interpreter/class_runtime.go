@@ -112,6 +112,9 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 	if err := validateModuleProcedureTypes(module, c); err != nil {
 		return fmt.Errorf("class %s declarations: %w", module.Name, err)
 	}
+	if err := validateClassFieldTypes(module, c); err != nil {
+		return fmt.Errorf("class %s fields: %w", module.Name, err)
+	}
 	if err := validateClassLifecycleProcedures(definition); err != nil {
 		return fmt.Errorf("%w: class %s: %v", ErrUnsupportedStatement, module.Name, err)
 	}
@@ -269,6 +272,41 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 			}
 			if setter.Kind == ast.PropertySetProcedure && !isPropertySetReferenceType(valueParameter.Type, context, contract.module) {
 				return fmt.Errorf("property %s Property Set value parameter must be Object, Variant, or a class type", propertyName)
+			}
+		}
+	}
+	return nil
+}
+
+
+func validateClassFieldTypes(module *ast.Module, context *EvaluationContext) error {
+	if module == nil {
+		return nil
+	}
+	for _, declaration := range module.Declarations {
+		variables, ok := declaration.(*ast.VariableDeclaration)
+		if !ok || variables == nil {
+			continue
+		}
+		for _, field := range variables.Variables {
+			if field == nil {
+				continue
+			}
+			if field.Type == nil {
+				if variables.IsWithEvents || field.IsAsNew {
+					return fmt.Errorf("field %s requires an explicit class type", field.Name)
+				}
+				continue // An omitted As clause is Variant.
+			}
+			kind := resolveVBATypeKind(field.Type, context, module)
+			if kind == vbaTypeUnknown {
+				return fmt.Errorf("field %s references unknown or unavailable type %q", field.Name, field.Type.Name)
+			}
+			if variables.IsWithEvents && kind != vbaTypeClass && kind != vbaTypeObject {
+				return fmt.Errorf("WithEvents field %s must use Object or a registered class type, not %q", field.Name, field.Type.Name)
+			}
+			if field.IsAsNew && kind != vbaTypeClass {
+				return fmt.Errorf("As New field %s must use a registered class type, not %q", field.Name, field.Type.Name)
 			}
 		}
 	}
