@@ -2316,3 +2316,22 @@
 2. 补充 FileCopy、Kill 对已打开文件的 VBA 55 行为。微软文档明确 FileCopy 与 Kill 操作打开文件会报错 55。
 3. 校准 MkDir 目标已存在、RmDir 非空目录等 75/58 场景，优先允许 Provider 返回 HostError 指定精准 VBA Err.Number。
 4. 追踪 Actions runner；当前历史失败 Job 的 `steps=null`、`logs_url=null`，不能据此判断源码通过或失败。
+
+
+## 2026-12-03 — FileCopy / Kill 对打开文件返回 VBA 55
+
+- 新增实现提交：`8cbcf59d793412ae6034c625d99b6baf2d067ca3`；回归测试提交：`69f175a904ab1c80c3b0dce9d43b90863f65e024`；修正测试 Provider 类型提交：`9130811181d8fa4c4e40083306e442d49563df0e`。
+- `EvaluationContext.filePathIsOpen` 通过当前 openFiles 与 Provider 的 SameFilePath 能力判断路径身份。
+- FileCopy 检查源和目标；Kill 普通路径检查目标；打开文件返回 ErrFileAlreadyOpen → VBA 55。
+- Kill 通配符的具体匹配由 Provider 完成，FileSystemPatternMutator 契约要求 Provider 对任何命中的打开文件返回 ErrFileAlreadyOpen。
+- Microsoft Learn 参考：
+  - https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/filecopy-statement
+  - https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/kill-statement
+- 尚未实际执行 Go 工具链。
+
+### 下一批建议
+
+1. FileCopy/Kill 的 open-file guard 已覆盖直接路径；补充 wildcard Kill Provider 错误 55 的回归测试。
+2. 继续完善 Open/FileCopy 的 53/76 分类：Provider 应在路径组件缺失时返回 ErrPathNotFound，在目标文件缺失时返回 fs.ErrNotExist。
+3. RmDir 非空目录及 MkDir 已存在的 VBA 错误语义，需要结合 Office VBA 文档与 Provider HostError 契约继续校准。
+4. 查询 Actions runner 结果；当前失败 Job 仍可能没有真实 steps，不能宣称测试通过。
