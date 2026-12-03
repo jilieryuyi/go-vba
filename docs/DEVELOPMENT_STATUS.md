@@ -3660,3 +3660,11 @@
 - 测试提交：`2994068`。
 - 验收状态：Actions Run `47017996994` 为 failure，但 Job `runner_id=0`、`steps=[]`，属于未分配 Runner，不能视为 Go 测试失败，也没有有效测试通过证据。本项待真实 CI 或本地执行验收。
 - 下一步：审查 Kill 通配符目录过滤；继续推进 Open Shared / Lock 的可选 Provider 能力设计；修复或绕过 Runner 分配故障后执行全仓测试。
+
+
+## 2026-12-03 本轮增量：Kill 通配符目录安全契约
+
+- 明确 `FileSystemPatternMutator.RemoveFiles` 必须跳过目录条目；Provider 需要同时识别 `IsDir` 与 `vbDirectory` 属性位，不能仅检查其中一种元数据表达。
+- 测试 Provider 的 `RemoveFiles` 改用统一目录判定；新增 `Kill("*.txt")` 测试，确认匹配的普通文件被删除，而仅带 `vbDirectory` 的目录条目保留。
+- 契约提交：`67fec55`；回归测试提交：`3652eb1`。
+- 验收状态：尚未取得真实 Go Runner 的测试步骤和日志；相关 CI run 的 `runner_id=0`、`steps=[]` 表明 Runner 未分配，不据此判断代码测试失败或通过。
