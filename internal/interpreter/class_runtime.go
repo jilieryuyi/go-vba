@@ -1352,15 +1352,46 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 	if procedure == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: invalid class member procedure", ErrUnsupportedArgument)
 	}
-	if len(values) > len(procedure.Parameters) {
-		return runtime.Variant{}, fmt.Errorf("%w: %w: class member %s accepts at most %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(procedure.Parameters), len(values))
-	}
-	arguments := make([]procedureArgument, len(procedure.Parameters))
-	for i, parameter := range procedure.Parameters {
+	parameters := procedure.Parameters
+	arguments := make([]procedureArgument, len(parameters))
+	paramArrayIndex := -1
+	required := 0
+	for i, parameter := range parameters {
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: nil class member parameter", ErrUnsupportedArgument)
 		}
-		if i < len(values) {
+		if parameter.ParamArray {
+			if paramArrayIndex >= 0 || i != len(parameters)-1 || parameter.Optional || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
+				return runtime.Variant{}, fmt.Errorf("%w: ParamArray must be the final ByVal Variant parameter", ErrUnsupportedArgument)
+			}
+			paramArrayIndex = i
+			continue
+		}
+		if parameter.Optional {
+			if parameter.Default == nil && !isVariantParameter(parameter) {
+				return runtime.Variant{}, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
+			}
+			continue
+		}
+		required++
+	}
+	if len(values) < required {
+		return runtime.Variant{}, fmt.Errorf("%w: %w: class member %s requires at least %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, procedure.Name, required, len(values))
+	}
+	if paramArrayIndex < 0 && len(values) > len(parameters) {
+		return runtime.Variant{}, fmt.Errorf("%w: %w: class member %s accepts at most %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(parameters), len(values))
+	}
+	fixedCount := len(parameters)
+	if paramArrayIndex >= 0 {
+		fixedCount = paramArrayIndex
+	}
+	providedFixed := len(values)
+	if providedFixed > fixedCount {
+		providedFixed = fixedCount
+	}
+	for i := 0; i < fixedCount; i++ {
+		parameter := parameters[i]
+		if i < providedFixed {
 			argument, err := o.hostMemberArgument(parameter, values[i])
 			if err != nil {
 				return runtime.Variant{}, err
@@ -1372,9 +1403,22 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 			return runtime.Variant{}, fmt.Errorf("%w: %w: missing class member argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
 		if parameter.Default != nil {
-			return runtime.Variant{}, fmt.Errorf("%w: optional class member defaults are not yet supported", ErrUnsupportedArgument)
+			value, err := o.context.Evaluate(parameter.Default)
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("optional class member argument %s: %w", parameter.Name, err)
+			}
+			arguments[i] = procedureArgument{value: value}
+		} else {
+			arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
 		}
-		arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
+	}
+	if paramArrayIndex >= 0 {
+		extra := values[providedFixed:]
+		items := make([]runtime.Variant, len(extra))
+		for i := range extra {
+			items[i] = extra[i].Clone()
+		}
+		arguments[paramArrayIndex] = procedureArgument{value: runtime.Array(items)}
 	}
 	return o.invokeBound(procedure, arguments)
 }
