@@ -1,3 +1,11 @@
+### P6 — Collection 对象引用与 Nothing 语义回归（2026-12-03，CI 待验收）
+
+- 本轮对 Collection 现有 Variant.Clone / SetDefaultWithArguments / Item / VBAForEach 路径增加回归测试，验证 ObjectKind 在 Add、Item、For Each 和 Set default Item 赋值后保持相同宿主对象身份。
+- 同时验证 Nothing 可作为 Collection 值保存、按 key 读取、枚举，以及通过 Set default Item 写入后读取，Kind 始终为 NothingKind。
+- 本轮为语义验证补充测试，没有修改 Collection 生产实现；不据此宣称 Let/Set 的完整 VBA 语言语义已实现。
+- 提交：c8302f09。
+- CI：尚未取得本轮提交的有效 Go 1.23 执行结果；本轮测试待验收。
+- 计划登记任务统计：377/645 (58.4%)，不代表 VBA 兼容率。
 ### P6 — Dictionary.Items 错误传播（2026-12-03，CI 待验收）
 
 - 新增 ItemsChecked() (Variant, error)：有序键重新归一化期间若宿主 comparer 失败，立即返回带上下文错误；若发现 ordered key 在 values 中缺失，也返回一致性错误，不生成部分数组。
