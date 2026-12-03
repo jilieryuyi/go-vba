@@ -4617,3 +4617,5 @@
 - 本次仅实现限定 Enum 成员读取；尚未实现 Enum 类型变量的声明身份保留、ByRef Enum 身份匹配与跨项目引用 Enum 的完整绑定。测试待 GitHub Actions Runner 验收。
 
 - 追加实现：Enum 成员也可按 VBA 规则作为模块内/唯一可见 Public Enum 的非限定常量使用；跨模块存在多个同名 Public Enum 成员时返回 `ErrAmbiguousIdentifier`。新增非限定引用成功与歧义回归测试。实现提交：`2e7ab140`；测试提交：`0c1fdfb4`。
+
+- 可见性细化：非限定成员解析先检查当前模块，确保本模块 Private Enum 成员优先于其他模块的 Public 成员；新增当前模块 Private Enum 非限定读取测试。修正提交：`86ddef9e`；测试提交：`6ee96f75`。
