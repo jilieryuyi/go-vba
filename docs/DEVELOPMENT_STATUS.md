@@ -1,3 +1,11 @@
+### P6 — Dictionary / Collection nil receiver 一致性测试（2026-12-03）
+- 对 Dictionary 的公开操作补充 nil receiver 测试，覆盖 Add、Exists、Item、SetItem、SetKey、Remove、CompareMode、Comparer、成员调用、默认成员 Let/Set、枚举等路径。
+- 对 Collection 的公开操作补充 nil receiver 测试，覆盖 Add、Item、Remove、InvokeMember、InvokeDefault、默认成员 Let/Set、成员赋值和枚举。
+- 验证 Count、Keys、Items 等定义为无害只读的 nil 行为。
+- 本轮仅增加回归测试，没有发现需要额外修改的 Dictionary 生产代码；Collection 的 nil Let 保护已在上一轮修复。
+- 提交：5b56a6c8、4e21ff03。
+- CI 尚未取得本轮提交的有效 Runner 执行结果，不能标记通过。
+- 计划任务统计：383/654（58.6%），仅为计划清单交付率，不代表 VBA 兼容率。
 ### P6 — Collection nil 接收者赋值安全（2026-12-03，CI 待验收）
 
 - 发现 `Collection.LetMemberWithArguments` 未检查 nil receiver，LetDefaultWithArguments 会在锁操作处 panic；SetDefaultWithArguments 最终也经过该路径。
