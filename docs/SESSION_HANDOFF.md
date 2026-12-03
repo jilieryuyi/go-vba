@@ -1,3 +1,12 @@
+## 2026-12-03 — Collection Unicode 键比较回归
+
+- 新增 `TestCollectionKeysUseUnicodeCaseInsensitiveComparison`，使用 Kelvin sign（K）覆盖 Collection 键 lookup、重复检测、Before 锚点、Remove。
+- 当前生产实现 `findKey` 使用 `strings.EqualFold`，本次确认并固定 Unicode 大小写折叠行为；未修改运行时生产代码。
+- 提交：`6978d96f`。待 CI 验收。
+- 仍需解决 GitHub Actions job runner_id=0 / steps=0 的执行环境问题；不要把无 Runner 的失败误报为测试失败或成功。
+
+---
+
 ## 2026-12-03 — WithEvents Unicode 标识符后缀提取
 
 - 修复 `internal/interpreter/events.go`：`bindWithEvents` 原先用规范化字段名匹配前缀，却用 `len(fieldName)` 对原始过程名切片。Unicode 大小写折叠可能改变 UTF-8 字节长度，导致事件后缀错误。
