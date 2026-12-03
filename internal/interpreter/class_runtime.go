@@ -627,20 +627,11 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
 		return fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, name)
 	}
-	switch valueParameter.Passing {
-	case ast.ByRef:
-		// The right-hand side of an assignment is a value, not a caller
-		// variable. Give a ByRef Property Let/Set value parameter a private
-		// temporary cell, matching the non-indexed setter invocation path.
-		arguments[len(parameters)-1] = procedureArgument{
-			value: value.Clone(),
-			cell:  &variable{name: valueParameter.Name, value: value.Clone()},
-		}
-	case ast.ByVal:
-		arguments[len(parameters)-1] = procedureArgument{value: value}
-	default:
-		return fmt.Errorf("%w: invalid property setter value parameter mode", ErrUnsupportedArgument)
+	valueArgument, err := o.propertySetterValueArgument(valueParameter, value)
+	if err != nil {
+		return err
 	}
+	arguments[len(parameters)-1] = valueArgument
 	_, err := o.invokeBound(procedure, arguments)
 	return err
 }
@@ -703,15 +694,51 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
 		return runtime.Variant{}, fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, procedure.Name)
 	}
-	value := values[len(values)-1].Clone()
-	if valueParameter.Passing == ast.ByRef {
-		arguments[len(parameters)-1] = procedureArgument{value: value, cell: &variable{name: valueParameter.Name, value: value.Clone()}}
-	} else if valueParameter.Passing == ast.ByVal {
-		arguments[len(parameters)-1] = procedureArgument{value: value}
-	} else {
-		return runtime.Variant{}, fmt.Errorf("%w: invalid property setter value parameter mode", ErrUnsupportedArgument)
+	valueArgument, err := o.propertySetterValueArgument(valueParameter, values[len(values)-1])
+	if err != nil {
+		return runtime.Variant{}, err
 	}
+	arguments[len(parameters)-1] = valueArgument
 	return o.invokeBound(procedure, arguments)
+}
+
+// propertySetterValueArgument builds the final value argument for a Property
+// Let/Set invocation. Assignment expressions have no caller storage to alias,
+// so ByRef receives a private cell carrying the parameter's declared type
+// metadata, including fixed-width String storage.
+func (o *classInstance) propertySetterValueArgument(parameter *ast.Parameter, value runtime.Variant) (procedureArgument, error) {
+	if parameter == nil {
+		return procedureArgument{}, fmt.Errorf("%w: nil property setter value parameter", ErrUnsupportedArgument)
+	}
+	switch parameter.Passing {
+	case ast.ByVal:
+		return procedureArgument{value: value.Clone()}, nil
+	case ast.ByRef:
+		cell := &variable{name: parameter.Name, value: value.Clone()}
+		if length, fixed, err := fixedStringLength(parameter.Type); err != nil {
+			return procedureArgument{}, err
+		} else if fixed {
+			normalized, normalizeErr := normalizeFixedLengthString(value, length)
+			if normalizeErr != nil {
+				return procedureArgument{}, normalizeErr
+			}
+			cell.value = normalized
+			cell.fixedStringLength = length
+		}
+		if objectType := o.context.declaredObjectType(parameter.Type); objectType != "" {
+			cell.declaredObjectType = objectType
+		}
+		if udtType := o.context.declaredUDTType(parameter.Type); udtType != "" {
+			cell.declaredUDTType = udtType
+			cell.declaredUDTIdentity = o.context.userTypeIdentity(udtType)
+			if identity, err := value.UserDefinedTypeIdentity(); err == nil && identity == "" {
+				cell.allowIdentitylessUDT = o.context.acceptsIdentitylessHostUDT(udtType, cell.declaredUDTIdentity)
+			}
+		}
+		return procedureArgument{value: cell.value.Clone(), cell: cell}, nil
+	default:
+		return procedureArgument{}, fmt.Errorf("%w: invalid property setter value parameter mode", ErrUnsupportedArgument)
+	}
 }
 
 func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []runtime.Variant) (runtime.Variant, error) {
