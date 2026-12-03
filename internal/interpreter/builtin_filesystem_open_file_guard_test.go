@@ -57,3 +57,25 @@ func TestFileCopyAndKillUseProviderPathIdentityForOpenFiles(t *testing.T) {
 		}
 	}
 }
+
+
+func TestKillWildcardPreservesProviderOpenFileError(t *testing.T) {
+	provider := &filesystemMutationFailureProvider{
+		testFileSystem: filesystemFixture(),
+		removeAllErr:   ErrFileAlreadyOpen,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.SetFileSystem(provider)
+	ctx.openFiles[1] = &vbaOpenFile{
+		path: "source.txt", mode: VBAFileInput, access: VBAFileRead,
+		stream: &memoryVBAStream{},
+	}
+	_, err := ctx.Evaluate(parseExpressionForContext(`Kill("*.txt")`))
+	if !errors.Is(err, ErrFileAlreadyOpen) {
+		t.Fatalf("wildcard Kill error = %v, want ErrFileAlreadyOpen", err)
+	}
+	mapped := MapExecutionError(err)
+	if mapped == nil || mapped.Number != 55 {
+		t.Fatalf("wildcard Kill mapped error = %#v, want VBA 55", mapped)
+	}
+}
