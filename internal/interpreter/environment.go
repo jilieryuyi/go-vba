@@ -105,24 +105,17 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 		}
 	}
 	if v.fixedStringLength > 0 {
-		converted, err := runtime.Convert(value, runtime.StringKind)
+		normalized, err := normalizeFixedLengthString(value, v.fixedStringLength)
 		if err != nil {
 			return err
 		}
-		text, err := converted.Text()
+		value = normalized
+	} else if v.arrayElementFixedStringLength > 0 && value.Kind() == runtime.ArrayKind {
+		normalized, err := normalizeFixedLengthStringArray(value, v.arrayElementFixedStringLength)
 		if err != nil {
 			return err
 		}
-		units := utf16.Encode([]rune(text))
-		if len(units) > v.fixedStringLength {
-			units = units[:v.fixedStringLength]
-		} else if len(units) < v.fixedStringLength {
-			units = append(units, make([]uint16, v.fixedStringLength-len(units))...)
-			for i := len(utf16.Encode([]rune(text))); i < len(units); i++ {
-				units[i] = 0x20
-			}
-		}
-		value = runtime.String(string(utf16.Decode(units)))
+		value = normalized
 	} else if v.hasDeclaredKind {
 		converted, err := runtime.Convert(value, v.declaredKind)
 		if err != nil {
@@ -338,4 +331,83 @@ func (e *Environment) Assign(name string, value runtime.Variant, kind ast.Assign
 		return fmt.Errorf("%w: %s", ErrUnknownVariable, name)
 	}
 	return item.assignValue(value, kind)
+}
+
+
+// normalizeFixedLengthString applies VBA fixed-width String storage semantics.
+// The declared width is measured in UTF-16 code units, not UTF-8 bytes or runes.
+func normalizeFixedLengthString(value runtime.Variant, length int) (runtime.Variant, error) {
+	if length < 1 || length > 1<<20 {
+		return runtime.Variant{}, fmt.Errorf("fixed-length String width must be between 1 and 1048576")
+	}
+	converted, err := runtime.Convert(value, runtime.StringKind)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	text, err := converted.Text()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	units := utf16.Encode([]rune(text))
+	if len(units) > length {
+		units = units[:length]
+	} else if len(units) < length {
+		originalLength := len(units)
+		units = append(units, make([]uint16, length-originalLength)...)
+		for i := originalLength; i < len(units); i++ {
+			units[i] = 0x20
+		}
+	}
+	return runtime.String(string(utf16.Decode(units))), nil
+}
+
+// normalizeFixedLengthStringArray rebuilds an array with every stored element
+// normalized to the declared fixed-width String element type.
+func normalizeFixedLengthStringArray(value runtime.Variant, length int) (runtime.Variant, error) {
+	if value.Kind() != runtime.ArrayKind {
+		return runtime.Variant{}, runtime.ErrKindMismatch
+	}
+	defaultValue, err := value.ArrayElementDefault()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	normalizedDefault, err := normalizeFixedLengthString(defaultValue, length)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	bounds, err := value.ArrayBounds()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if len(bounds) == 0 {
+		return runtime.UnallocatedArrayWithDefault(normalizedDefault), nil
+	}
+	elements, err := value.Elements()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	result, err := runtime.ArrayWithBounds(bounds, normalizedDefault)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	for flat, element := range elements {
+		normalized, normalizeErr := normalizeFixedLengthString(element, length)
+		if normalizeErr != nil {
+			return runtime.Variant{}, fmt.Errorf("array element %d: %w", flat, normalizeErr)
+		}
+		indices := make([]int64, len(bounds))
+		remaining := flat
+		for dimension := len(bounds) - 1; dimension >= 0; dimension-- {
+			width := bounds[dimension].Upper - bounds[dimension].Lower + 1
+			if width <= 0 {
+				return runtime.Variant{}, fmt.Errorf("invalid array bounds")
+			}
+			indices[dimension] = bounds[dimension].Lower + int64(remaining%int(width))
+			remaining /= int(width)
+		}
+		if err := result.SetArrayAt(indices, normalized); err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	return result, nil
 }
