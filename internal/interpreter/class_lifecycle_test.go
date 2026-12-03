@@ -106,7 +106,7 @@ func TestClassTerminateInvalidSignatureRejectedAtRegistration(t *testing.T) {
 		Name: "InvalidTerminator",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			{
+			&ast.ProcedureDeclaration{
 				Kind:       ast.SubProcedure,
 				Name:       "Class_Terminate",
 				Parameters: []*ast.Parameter{{Name: "unexpected", Passing: ast.ByVal}},
