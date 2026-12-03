@@ -179,6 +179,50 @@ func TestByValParameterDoesNotWriteBackToCaller(t *testing.T) {
 	}
 }
 
+func TestFixedLengthStringByValParameterNormalizesOnEntry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("EchoFixed", ast.FunctionProcedure,
+			[]*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("3")}}},
+			&ast.TypeReference{Name: "String"}, "EchoFixed = value"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	for expression, want := range map[string]string{
+		"EchoFixed(\"ABCDE\")": "ABC",
+		"EchoFixed(\"X\")":     "X  ",
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("%s: %v", expression, err)
+		}
+		textValue, err := got.Text()
+		if err != nil || textValue != want {
+			t.Fatalf("%s = %q, %v; want %q", expression, textValue, err, want)
+		}
+	}
+}
+
+func TestFixedLengthStringByRefRequiresMatchingDeclaredLength(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			{Name: "shortText", Type: &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("2")}},
+		}},
+		procedure("TouchFixed", ast.SubProcedure,
+			[]*ast.Parameter{{Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("3")}}},
+			nil, "value = \"abc\""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ctx.Evaluate(parseExpressionForContext("TouchFixed(shortText)"))
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("ByRef fixed-length mismatch error = %v, want ErrUnsupportedArgument", err)
+	}
+}
+
 func TestByRefCanBeForwardedThroughAnotherProcedure(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("value", runtime.Long(10)); err != nil {
