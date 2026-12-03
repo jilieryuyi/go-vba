@@ -2367,6 +2367,8 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executeErase(node)
 	case *ast.OpenFileStatement:
 		return c.executeOpenFile(node)
+	case *ast.RenameFileStatement:
+		return c.executeRenameFile(node)
 	case *ast.CloseFileStatement:
 		return c.executeCloseFile(node)
 	case *ast.PrintFileStatement:
@@ -3086,6 +3088,57 @@ func (c *EvaluationContext) executePrintFile(statement *ast.PrintFileStatement) 
 	}
 	if statement.TrailingSeparator == token.Illegal {
 		return c.WriteLineFileNumber(number, "", true)
+	}
+	return nil
+}
+
+
+func (c *EvaluationContext) executeRenameFile(statement *ast.RenameFileStatement) error {
+	if statement == nil || statement.OldPath == nil || statement.NewPath == nil {
+		return ErrUnsupportedStatement
+	}
+	oldValue, err := c.Evaluate(statement.OldPath)
+	if err != nil {
+		return err
+	}
+	oldString, err := runtime.CStr(oldValue)
+	if err != nil {
+		return fmt.Errorf("Name old pathname: %w", err)
+	}
+	oldPath, err := oldString.Text()
+	if err != nil {
+		return err
+	}
+	newValue, err := c.Evaluate(statement.NewPath)
+	if err != nil {
+		return err
+	}
+	newString, err := runtime.CStr(newValue)
+	if err != nil {
+		return fmt.Errorf("Name new pathname: %w", err)
+	}
+	newPath, err := newString.Text()
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(oldPath) == "" || strings.TrimSpace(newPath) == "" {
+		return fmt.Errorf("Name: old and new pathnames must not be empty")
+	}
+	for number, file := range c.openFiles {
+		if file != nil && file.path == oldPath {
+			return fmt.Errorf("%w: Name cannot rename an open file (file number %d)", ErrFileAlreadyOpen, number)
+		}
+	}
+	fs, err := c.requireFileSystem("Name")
+	if err != nil {
+		return err
+	}
+	renamer, ok := fs.(FileSystemRenamer)
+	if !ok {
+		return fmt.Errorf("Name: filesystem provider does not support rename")
+	}
+	if err := renamer.RenameFile(oldPath, newPath); err != nil {
+		return fmt.Errorf("Name %q As %q: %w", oldPath, newPath, err)
 	}
 	return nil
 }
