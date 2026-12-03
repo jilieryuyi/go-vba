@@ -27,6 +27,22 @@ const (
 	VBAFileReadWrite
 )
 
+// VBAFileLock describes the external-access restrictions requested by Open.
+type VBAFileLock uint8
+
+const (
+	VBAFileShared VBAFileLock = iota + 1
+	VBAFileLockRead
+	VBAFileLockWrite
+	VBAFileLockReadWrite
+)
+
+// FileSystemIOLocking is an optional extension for providers that can enforce
+// VBA Open lock modes. Providers define the host-specific locking mechanism.
+type FileSystemIOLocking interface {
+	OpenFileWithLock(path string, mode VBAFileMode, access VBAFileAccess, lock VBAFileLock) (VBAFileStream, error)
+}
+
 // VBAFileStream is the host-owned stream contract. Size must report the
 // current logical file length. The interpreter never opens OS paths itself.
 type VBAFileStream interface {
@@ -47,6 +63,7 @@ type vbaOpenFile struct {
 	path      string
 	mode      VBAFileMode
 	access    VBAFileAccess
+	lock      VBAFileLock
 	recordLen int64
 	stream    VBAFileStream
 }
@@ -72,6 +89,13 @@ func (c *EvaluationContext) FreeFileNumber(rangeNumber int) (int, error) {
 // OpenFileNumber associates a VBA file number with a host-provided stream.
 // Output truncation and append positioning are delegated to the provider.
 func (c *EvaluationContext) OpenFileNumber(number int, path string, mode VBAFileMode, access VBAFileAccess) error {
+	return c.OpenFileNumberWithLock(number, path, mode, access, VBAFileShared, false)
+}
+
+// OpenFileNumberWithLock opens a file with an optional host-enforced lock mode.
+// A provider that only implements FileSystemIO remains compatible when no lock
+// clause was written; explicit lock requests are never silently ignored.
+func (c *EvaluationContext) OpenFileNumberWithLock(number int, path string, mode VBAFileMode, access VBAFileAccess, lock VBAFileLock, lockSpecified bool) error {
 	if c == nil || path == "" {
 		return fmt.Errorf("Open: invalid path")
 	}
@@ -102,11 +126,22 @@ func (c *EvaluationContext) OpenFileNumber(number int, path string, mode VBAFile
 	if err != nil {
 		return err
 	}
-	provider, ok := fs.(FileSystemIO)
-	if !ok {
-		return fmt.Errorf("Open: filesystem provider does not support file streams")
+	if lock < VBAFileShared || lock > VBAFileLockReadWrite {
+		return fmt.Errorf("%w: Open lock mode %d", ErrBadFileMode, lock)
 	}
-	stream, err := provider.OpenFile(path, mode, access)
+	var stream VBAFileStream
+	if lockingProvider, ok := fs.(FileSystemIOLocking); ok {
+		stream, err = lockingProvider.OpenFileWithLock(path, mode, access, lock)
+	} else {
+		if lockSpecified {
+			return fmt.Errorf("Open: filesystem provider does not support explicit lock modes")
+		}
+		provider, ok := fs.(FileSystemIO)
+		if !ok {
+			return fmt.Errorf("Open: filesystem provider does not support file streams")
+		}
+		stream, err = provider.OpenFile(path, mode, access)
+	}
 	if err != nil {
 		return fmt.Errorf("Open %q: %w", path, err)
 	}
@@ -123,7 +158,7 @@ func (c *EvaluationContext) OpenFileNumber(number int, path string, mode VBAFile
 	if mode == VBAFileRandom {
 		recordLen = 128 // VBA's default Random-mode record length.
 	}
-	c.openFiles[number] = &vbaOpenFile{path: path, mode: mode, access: access, recordLen: recordLen, stream: stream}
+	c.openFiles[number] = &vbaOpenFile{path: path, mode: mode, access: access, lock: lock, recordLen: recordLen, stream: stream}
 	return nil
 }
 
