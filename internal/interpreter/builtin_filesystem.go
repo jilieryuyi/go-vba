@@ -18,6 +18,13 @@ type VBAFileInfo struct {
 	IsDir      bool
 }
 
+// vbaFileInfoIsDir accepts both provider directory representations. Providers may
+// set IsDir, the vbDirectory attribute bit, or both; consumers must not rely on
+// only one representation.
+func vbaFileInfoIsDir(info VBAFileInfo) bool {
+	return info.IsDir || info.Attributes&vbDirectoryAttr != 0
+}
+
 // FileSystem is the capability boundary for VBA filesystem intrinsics.
 // Implementations may map paths to a sandbox, virtual filesystem, or an Office
 // host's storage provider. GoVBA never silently falls back to os.* access.
@@ -103,7 +110,7 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if err != nil {
 				return runtime.Variant{}, fmt.Errorf("FileLen %q: %w", path, err)
 			}
-			if info.IsDir {
+			if vbaFileInfoIsDir(info) {
 				return runtime.Variant{}, fmt.Errorf("FileLen %q: path is a directory", path)
 			}
 			if info.Size < 0 || info.Size > math.MaxInt32 {
@@ -146,7 +153,7 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 				return runtime.Variant{}, fmt.Errorf("GetAttr %q: %w", path, err)
 			}
 			attributes := info.Attributes
-			if info.IsDir {
+			if vbaFileInfoIsDir(info) {
 				attributes |= 16 // vbDirectory
 			}
 			return runtime.Long(attributes), nil
@@ -220,7 +227,7 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if err != nil {
 				return runtime.Variant{}, fmt.Errorf("FileCopy source %q: %w", source, err)
 			}
-			if sourceInfo.IsDir {
+			if vbaFileInfoIsDir(sourceInfo) {
 				return runtime.Variant{}, fmt.Errorf("FileCopy source %q: path is a directory", source)
 			}
 			if err := mutator.CopyFile(source, destination); err != nil {
@@ -261,7 +268,7 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if err != nil {
 				return runtime.Variant{}, fmt.Errorf("Kill %q: %w", pathname, err)
 			}
-			if info.IsDir {
+			if vbaFileInfoIsDir(info) {
 				return runtime.Variant{}, fmt.Errorf("Kill %q: pathname is a directory", pathname)
 			}
 			if err := mutator.RemoveFile(pathname); err != nil {
@@ -316,7 +323,7 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if err != nil {
 				return runtime.Variant{}, fmt.Errorf("RmDir %q: %w", pathname, err)
 			}
-			if !info.IsDir {
+			if !vbaFileInfoIsDir(info) {
 				return runtime.Variant{}, fmt.Errorf("RmDir %q: path is not a directory", pathname)
 			}
 			if err := mutator.RemoveDir(pathname); err != nil {
@@ -347,7 +354,7 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if err != nil {
 				return runtime.Variant{}, fmt.Errorf("ChDir %q: %w", pathname, err)
 			}
-			if !info.IsDir {
+			if !vbaFileInfoIsDir(info) {
 				return runtime.Variant{}, fmt.Errorf("ChDir %q: path is not a directory", pathname)
 			}
 			if err := mutator.ChangeDir(pathname); err != nil {
