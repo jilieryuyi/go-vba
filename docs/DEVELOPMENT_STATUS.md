@@ -4628,6 +4628,8 @@
 - 标量及数组变量保存 Enum 声明身份；ByRef 标量/数组参数校验 Enum 类型名与声明身份，拒绝不同模块中同名 Private Enum 的错误绑定，同时允许引用同一个 Public Enum 声明。
 - 新增测试覆盖 Enum 类型变量默认值/Long 赋值、同名 Private Enum 的身份隔离、跨模块 ByRef Private Enum 拒绝、跨模块 ByRef Public Enum 共享身份。
 - 实现提交：`881f12f7`、`45491bd8`、`4ebfa543`、`569e86ae`、`2a6cf0f0`；测试提交：`6576f7d7`、`907885b2`。
-- 当前实现仍未为每个 Enum 常量 Variant 携带 Enum 类型标签；ByVal 参数与函数返回值的声明身份传播仍需继续完善。测试尚未取得 Go Runner 实际结果。
+- 当前实现仍未为每个 Enum 常量 Variant 携带 Enum 类型标签；ByVal 参数的实参身份校验与函数返回值到调用方的完整身份传播仍需继续完善。
 
 - 补充函数返回变量的 Enum 声明身份记录；函数返回类型为 Enum 时，返回 cell 也保留声明来源，供后续调用链继续传播类型信息。提交：`89fdf02f`。
+
+- CI 状态补记：提交 `77e5c697` 对应 GitHub Actions Run `47204420576`（Go 1.23）结束为 failure；Job Steps API 返回空数组，Job 日志下载返回 BlobNotFound，无法确认失败步骤。最新文档提交 `899eaaa5` 未关联到新的 push workflow run。不得据此宣称测试通过。
