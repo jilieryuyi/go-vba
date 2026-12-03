@@ -2383,6 +2383,10 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executePutFile(node)
 	case *ast.SeekFileStatement:
 		return c.executeSeekFile(node)
+	case *ast.LockFileStatement:
+		return c.executeLockUnlockFile(node.FileNumber, node.Range, true)
+	case *ast.UnlockFileStatement:
+		return c.executeLockUnlockFile(node.FileNumber, node.Range, false)
 	case *ast.OnErrorStatement:
 		// Every On Error statement resets the public Err properties.
 		if c.errState != nil {
@@ -2726,6 +2730,59 @@ func (c *EvaluationContext) evaluateFilePosition(expression ast.Expression, name
 		return 0, fmt.Errorf("%s must be in the range 1..2147483647", name)
 	}
 	return position, nil
+}
+
+
+func (c *EvaluationContext) executeLockUnlockFile(fileNumber ast.Expression, recordRange *ast.FileRecordRange, lock bool) error {
+	number, err := c.evaluateFileNumber(fileNumber)
+	if err != nil {
+		return err
+	}
+	var start, end *int64
+	if recordRange != nil {
+		startValue := int64(1)
+		if recordRange.Start != nil {
+			value, evalErr := c.Evaluate(recordRange.Start)
+			if evalErr != nil {
+				return evalErr
+			}
+			converted, convErr := runtime.CLng(value)
+			if convErr != nil {
+				return fmt.Errorf("Lock/Unlock start: %w", convErr)
+			}
+			startValue, err = converted.Int64()
+			if err != nil {
+				return err
+			}
+		}
+		endExpr := recordRange.End
+		if endExpr == nil {
+			endExpr = recordRange.Start
+		}
+		if endExpr == nil {
+			return fmt.Errorf("Lock/Unlock: missing range end")
+		}
+		endValue := startValue
+		if endExpr != recordRange.Start || recordRange.Start == nil {
+			value, evalErr := c.Evaluate(endExpr)
+			if evalErr != nil {
+				return evalErr
+			}
+			converted, convErr := runtime.CLng(value)
+			if convErr != nil {
+				return fmt.Errorf("Lock/Unlock end: %w", convErr)
+			}
+			endValue, err = converted.Int64()
+			if err != nil {
+				return err
+			}
+		}
+		start, end = &startValue, &endValue
+	}
+	if lock {
+		return c.LockFileNumber(number, start, end)
+	}
+	return c.UnlockFileNumber(number, start, end)
 }
 
 func (c *EvaluationContext) executeSeekFile(statement *ast.SeekFileStatement) error {
