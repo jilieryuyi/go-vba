@@ -2053,3 +2053,18 @@
 3. 复核 Random Get/Put 越界、短记录与部分写入行为，尤其避免将随机文件记录 EOF 与文本 Input EOF 混为同一错误语义。
 
 - 后续完整修复了 `context.go` 中最后一处字面量 `\\n`，最新提交 `3ae3a41`；重新检查该文件后未发现残留的字面量换行转义。该检查仅验证文本修复，不替代 Go 编译。
+
+
+## 2026-12-03 — P11：Line Input 前瞻回退与文件查询错误传播
+
+- `Line Input #` 在 CR 后前瞻读取非 LF 字节时，若 Seek 回退失败，现返回错误而非忽略错误造成数据丢失；前瞻读取的非 EOF Provider 错误也向上传播。
+- `EOF` / `LOF` / `Loc` / `Seek` 对 Provider Seek/Size 失败添加文件号和操作上下文，并保留 `%w` cause 链，供 `errors.Is`、`HostError` 和 VBA 错误映射使用。
+- 新增 CR 回退失败注入测试，以及 LOF/EOF 权限错误映射 70 测试。
+- 提交：`40e63a1`、`338cd8e`、`0e2af0c`。
+- 未获得有效 CI Runner steps；本轮未确认 gofmt、`go test ./...`、`go vet ./...`，不计入已验收数。
+
+### 下一步
+
+1. 检查 `ReadLineFileNumber` 的 CRLF 前瞻在 Provider 返回 `n>0, err!=nil` 时的字节语义与恢复策略。
+2. 为 Seek/Size/Close 注入 HostError Number、Description、Source 测试，确保宿主元数据在上下文包装后仍保留。
+3. Open 的 Shared/Lock 参数需增加 AST 模型和可选 Provider 能力接口，避免破坏既有 FileSystemIO 合约；按微软 VBA 语法与共享语义分阶段接入。
