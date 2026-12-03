@@ -845,6 +845,10 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 				} else if fixed {
 					cell.arrayElementFixedStringLength = length
 				}
+				if enumType, enumIdentity := c.declaredEnumType(item.Type); enumType != "" {
+					cell.declaredEnumType = enumType
+					cell.declaredEnumIdentity = enumIdentity
+				}
 				continue
 			}
 			if len(item.Dimensions) != 0 {
@@ -2221,6 +2225,11 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 					// subsequently hold any Variant subtype.
 					if isVariantParameter(parameter) && actualElementKind != runtime.EmptyKind {
 						return runtime.Variant{}, fmt.Errorf("%w: ByRef Variant array parameter %s requires Variant elements, got %s", ErrUnsupportedArgument, parameter.Name, actualElementKind)
+					}
+					if enumType, enumIdentity := c.declaredEnumType(parameter.Type); enumType != "" {
+						if !strings.EqualFold(argument.cell.declaredEnumType, enumType) || argument.cell.declaredEnumIdentity != enumIdentity {
+							return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires Enum %s (%s), got %s (%s)", ErrUnsupportedArgument, parameter.Name, enumType, enumIdentity, argument.cell.declaredEnumType, argument.cell.declaredEnumIdentity)
+						}
 					}
 					if udtType := c.declaredUDTType(parameter.Type); udtType != "" {
 						actual, typeErr := argument.cell.arrayElementDefault.UserDefinedTypeName()
