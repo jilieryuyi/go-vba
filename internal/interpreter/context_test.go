@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -736,5 +737,58 @@ func TestWhileWendDoesNotConsumeOtherLoopExitSignals(t *testing.T) {
 	value, _ := got.Float64()
 	if value != 1 {
 		t.Fatalf("j = %v, want 1 (Exit For must pass through While)", value)
+	}
+}
+
+
+func TestRegisterModuleRejectsUnknownProcedureSignatureTypes(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UnknownSignatureType",
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Consume",
+				Parameters: []*ast.Parameter{{
+					Name: "value",
+					Type: &ast.TypeReference{Name: "MissingRecord"},
+					Passing: ast.ByVal,
+				}},
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err == nil || !strings.Contains(err.Error(), "MissingRecord") {
+		t.Fatalf("RegisterModule error = %v, want unknown signature type MissingRecord", err)
+	}
+	if _, exists := ctx.modules["unknownsignaturetype"]; exists {
+		t.Fatal("module with an invalid procedure signature was registered")
+	}
+}
+
+func TestRegisterModuleAcceptsPrivateUDTInProcedureSignature(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "PrivateSignatureType",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "LocalRecord",
+				Fields: []*ast.VariableDeclarator{{
+					Name: "Value",
+					Type: &ast.TypeReference{Name: "Long"},
+				}},
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Consume",
+				Parameters: []*ast.Parameter{{
+					Name: "value",
+					Type: &ast.TypeReference{Name: "LocalRecord"},
+					Passing: ast.ByVal,
+				}},
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("RegisterModule rejected a private module UDT in a procedure signature: %v", err)
 	}
 }
