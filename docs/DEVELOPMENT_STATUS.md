@@ -3751,3 +3751,13 @@
 - 提交：437d451（Provider capability）、41c6559（Interpreter 接入）、720cd82（回归测试）。
 - 验证边界：本轮尚未获得可确认的 Go 1.23 CI 成功结果；未声称 gofmt、go test ./... 或 go vet ./... 已通过。此项属于实现与测试已提交、待自动化验收。
 - 兼容边界：Provider 必须对自己的路径命名空间实现身份比较；解释器不自行调用宿主 filepath.Clean，避免破坏虚拟路径、UNC 或区分大小写文件系统语义。
+
+
+### P6 — 文件系统错误编号扩展（2026-12-03）
+
+- 新增 ErrDifferentDrive，对应 VBA 74（Can't rename with different drive），供 Rename Provider 在跨卷重命名时返回可识别错误。
+- 新增 ErrPathFileAccess，对应 VBA 75（Path/File access error），用于路径级访问失败。
+- FileSystemRenamer 文档明确 Provider 应包装这两个错误；若宿主需要自定义 Err.Number/Description/Source，仍可返回 runtime.NewHostError。
+- runtime_errors_test.go 增加 74/75 映射和标准描述回归。
+- 提交：43ff9ce（映射）、d57980a（测试）、5ed732f（Provider 契约说明）。
+- 验证：尚无 Go 测试成功证据；Actions Job 仍以 runner_id=0、steps=null 结束，不能作为代码失败或通过的证据。
