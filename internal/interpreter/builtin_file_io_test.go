@@ -234,6 +234,21 @@ func TestOpenAccessModeRestrictionsMatchVBASpecification(t *testing.T) {
 	}
 }
 
+func TestOpenAppendDefaultsToReadWriteAccessFromSource(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	executeFileSource(t, ctx, `Open "append-default.txt" For Append As #40`)
+	file := ctx.openFiles[40]
+	if file == nil {
+		t.Fatal("Append file number 40 was not opened")
+	}
+	if file.access != VBAFileReadWrite {
+		t.Fatalf("Append default access = %d, want ReadWrite", file.access)
+	}
+	if err := ctx.CloseFileNumber(40); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestVBAFileNumbersAndOutputAppend(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	first, err := ctx.FreeFileNumber(0)
