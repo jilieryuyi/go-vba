@@ -112,7 +112,7 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 	if err := validateClassLifecycleProcedures(definition); err != nil {
 		return fmt.Errorf("%w: class %s: %v", ErrUnsupportedStatement, module.Name, err)
 	}
-	if err := validatePropertyAccessorContracts(definition); err != nil {
+	if err := validatePropertyAccessorContracts(c, definition); err != nil {
 		return fmt.Errorf("%w: class %s: %v", ErrInvalidInterfaceImplementation, module.Name, err)
 	}
 	seenInterfaces := make(map[string]bool)
@@ -186,7 +186,7 @@ func validateInterfaceImplementation(className string, implementation, contract 
 // property describes one coherent value type and one shared index signature.
 // A setter's final parameter is the assigned value; preceding parameters are
 // the same index parameters accepted by Property Get.
-func validatePropertyAccessorContracts(contract *classDefinition) error {
+func validatePropertyAccessorContracts(context *EvaluationContext, contract *classDefinition) error {
 	if contract == nil {
 		return nil
 	}
@@ -264,7 +264,7 @@ func validatePropertyAccessorContracts(contract *classDefinition) error {
 			if setter.Kind == ast.PropertyLetProcedure && !sameTypeReference(getter.ReturnType, valueParameter.Type) {
 				return fmt.Errorf("property %s getter return type differs from Property Let value type", propertyName)
 			}
-			if setter.Kind == ast.PropertySetProcedure && !isPropertySetReferenceType(valueParameter.Type, contract.module) {
+			if setter.Kind == ast.PropertySetProcedure && !isPropertySetReferenceType(valueParameter.Type, context, contract.module) {
 				return fmt.Errorf("property %s Property Set value parameter must be Object, Variant, or a class type", propertyName)
 			}
 		}
@@ -276,7 +276,7 @@ func validatePropertyAccessorContracts(contract *classDefinition) error {
 // category. Unlike Property Let, a Property Set value need not have the same
 // declared type as a Variant-returning Property Get; it must accept an object
 // reference (or Variant).
-func isPropertySetReferenceType(valueType *ast.TypeReference, module *ast.Module) bool {
+func isPropertySetReferenceType(valueType *ast.TypeReference, context *EvaluationContext, module *ast.Module) bool {
 	if valueType == nil {
 		return false
 	}
@@ -286,19 +286,61 @@ func isPropertySetReferenceType(valueType *ast.TypeReference, module *ast.Module
 		return true
 	}
 	name := normalizeIdentifier(valueType.Name)
+	if name == "" {
+		return false
+	}
+	// A UDT is a value type, never a Property Set object reference. Include
+	// the current class's private declarations and the project's exported UDT
+	// registry (which also contains explicitly imported referenced UDTs).
+	if context != nil && context.userTypes[name] != nil {
+		return false
+	}
 	if module != nil {
 		for _, declaration := range module.Declarations {
-			switch declared := declaration.(type) {
-			case *ast.UserTypeDeclaration:
-				if declared != nil && normalizeIdentifier(declared.Name) == name {
-					return false
+			if declared, ok := declaration.(*ast.UserTypeDeclaration); ok &&
+				declared != nil && normalizeIdentifier(declared.Name) == name {
+				return false
+			}
+		}
+	}
+	// Enum declarations are module-scoped in the source model. A local enum
+	// is always visible; enums from another registered module are visible
+	// here only when exported.
+	if module != nil {
+		for _, declaration := range module.Declarations {
+			if declared, ok := declaration.(*ast.EnumDeclaration); ok &&
+				declared != nil && normalizeIdentifier(declared.Name) == name {
+				return false
+			}
+		}
+	}
+	if context != nil {
+		for _, state := range context.modules {
+			for _, declaration := range state.module.Declarations {
+				declared, ok := declaration.(*ast.EnumDeclaration)
+				if !ok || declared == nil || normalizeIdentifier(declared.Name) != name {
+					continue
 				}
-			case *ast.EnumDeclaration:
-				if declared != nil && normalizeIdentifier(declared.Name) == name {
+				access := semantic.EffectiveAccess(state.module.Kind, declared)
+				if access == ast.PublicAccess || access == ast.GlobalAccess {
 					return false
 				}
 			}
 		}
+		for _, class := range context.classes {
+			for _, declaration := range class.module.Declarations {
+				if declared, ok := declaration.(*ast.EnumDeclaration); ok &&
+					declared != nil && normalizeIdentifier(declared.Name) == name {
+					return false
+				}
+			}
+		}
+		if context.classes[name] != nil || context.objectFactories[name] != nil {
+			return true
+		}
+	}
+	if module != nil && normalizeIdentifier(module.Name) == name {
+		return true
 	}
 	switch strings.ToLower(strings.TrimSpace(valueType.Name)) {
 	case "byte", "boolean", "integer", "long", "longlong", "longptr",
