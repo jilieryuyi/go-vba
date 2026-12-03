@@ -726,7 +726,10 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 	if err != nil {
 		t.Fatalf("named interface Property Let: %v", err)
 	}
-	if number, _ := updated[1].Value.Int64(); number != 3 {\n\t\tt.Fatalf("ByRef index write-back = %d, want 3", number)\n\t}\n\tgot, err := view.ReadMember("Value")
+	if number, _ := updated[1].Value.Int64(); number != 3 {
+		t.Fatalf("ByRef index write-back = %d, want 3", number)
+	}
+	got, err := view.ReadMember("Value")
 	if err != nil {
 		t.Fatal(err)
 	}
