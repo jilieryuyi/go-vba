@@ -2201,3 +2201,16 @@
 - Random 模式显式 Len 的上限从错误的 Long 上限修正为 VBA 规范上限 32767；新增 32768 拒绝及不残留文件句柄测试。
 - 当前 Provider I/O 契约尚未暴露顺序文件的缓冲区大小配置，因此 Input/Output/Append 显式 Len 仍明确报告暂不支持；不能将其误认为已完整实现。后续应扩展可选 Provider 能力，而不是静默忽略。
 - 实现提交：`cb01cba`；测试提交：`b97f1e9`。
+
+
+### Lock / Unlock 范围锁第一阶段（2026-12-03）
+
+- 新增 AST：`LockFileStatement`、`UnlockFileStatement`、`FileRecordRange`。
+- Parser 支持 `Lock [#] filenumber` / `Unlock [#] filenumber`，可选 `, record`、`, start To end`、`, To end`（省略 start 默认 1）。
+- Interpreter 将范围表达式 Let-coerce 为 Long，校验 1 <= start <= end；Random 模式解释为记录范围，Binary 模式解释为字节范围。
+- 新增可选 `VBAFileRangeLocking` stream capability，不改变原 `VBAFileStream` / `FileSystemIO` 接口。provider 负责实际 OS/宿主锁机制；`(0,0)` 表示整文件锁，Close 必须释放该 stream 所有锁。
+- Interpreter 跟踪每个 file number 的活动锁，支持多个同时存在的区间；Unlock 区间必须与同一 file number 上之前 Lock 的起止范围完全一致。无范围 Unlock 清除该 file number 的全部锁。
+- Input / Output / Append 按 VBA 规则忽略区间并锁定整文件；Random 区间为记录号，Binary 区间为字节位置。
+- 新增 parser 测试和 interpreter 测试：单点/区间/省略起点语法、Lock/Unlock 配对、整文件和顺序模式、范围倒置、重复 Lock、Unlock 不匹配。
+- 规范依据：[MS-VBAL] 5.4.5.4 / 5.4.5.5；Microsoft Learn Lock/Unlock。
+- 本阶段尚未完成 CI 验收；未执行本地 `gofmt` / `go test ./...`。下轮优先核对 parser / runtime 测试与 CI，再补充 provider 不支持能力和 Close 锁清理边界。
