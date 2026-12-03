@@ -521,3 +521,90 @@ func TestRegisterClassModuleRejectsUDTAndEnumPropertySetValues(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRegisterClassModuleRejectsProjectUDTAndEnumPropertySetValues(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	types := &ast.Module{
+		Name: "SharedTypes",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "PublicPoint",
+				Fields: []*ast.VariableDeclarator{{Name: "X", Type: longType}},
+			},
+			&ast.EnumDeclaration{
+				Access: ast.PublicAccess, Name: "PublicColor",
+				Members: []*ast.EnumMember{{Name: "Red"}},
+			},
+		},
+	}
+	if err := ctx.RegisterModule(types); err != nil {
+		t.Fatalf("register shared type module: %v", err)
+	}
+	for _, typeName := range []string{"PublicPoint", "PublicColor"} {
+		t.Run(typeName, func(t *testing.T) {
+			module := &ast.Module{
+				Name: "Set" + typeName,
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{
+					&ast.ProcedureDeclaration{
+						Access: ast.PublicAccess,
+						Kind: ast.PropertySetProcedure,
+						Name: "Value",
+						Parameters: []*ast.Parameter{{Name: "newValue", Type: &ast.TypeReference{Name: typeName}, Passing: ast.ByVal}},
+					},
+				},
+			}
+			if err := ctx.RegisterClassModule(module); err == nil {
+				t.Fatalf("RegisterClassModule accepted project-level %s as Property Set value type", typeName)
+			}
+			if _, exists := ctx.classes[normalizeIdentifier(module.Name)]; exists {
+				t.Fatal("failed Property Set type validation mutated class registry")
+			}
+		})
+	}
+}
+
+func TestRegisterClassModuleRequiresResolvedClassPropertySetType(t *testing.T) {
+	module := &ast.Module{
+		Name: "UnknownSetType",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertySetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: &ast.TypeReference{Name: "MisspelledClass"}, Passing: ast.ByVal}},
+			},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(module); err == nil {
+		t.Fatal("RegisterClassModule accepted an unresolved class name as a Property Set value type")
+	}
+}
+
+func TestRegisterClassModuleAcceptsRegisteredClassPropertySetType(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectClass := &ast.Module{Name: "Widget", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModule(objectClass); err != nil {
+		t.Fatalf("register Widget class: %v", err)
+	}
+	consumer := &ast.Module{
+		Name: "WidgetHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertySetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: &ast.TypeReference{Name: "Widget"}, Passing: ast.ByVal}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(consumer); err != nil {
+		t.Fatalf("RegisterClassModule rejected registered class type: %v", err)
+	}
+}
