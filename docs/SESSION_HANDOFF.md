@@ -1,3 +1,15 @@
+## 2026-12-04 — 统一解释器类型分类入口
+
+- 在 `internal/interpreter/class_runtime.go` 新增统一的 `resolveVBATypeKind`，将类型分类集中为 Intrinsic、Object、Class、UDT、Enum、Unknown 六类。
+- Property Set 规则改为消费统一分类结果，只接受 Object 与 Class；不再在自身函数中重复维护内置类型、UDT、Enum 和类名判断。
+- 分类覆盖大小写不敏感的项目 UDT / Class 名称、当前模块私有 UDT / Enum、当前类自身名称、Object / Variant、内置标量和未知类型。
+- 新增分类矩阵测试与大小写不敏感测试。
+- 实现提交：`79689757df1a09bf61533728a02f8407a0754f8d`；测试提交：`d416ccd8d549f746fbfb0850f6542c7c798b89a6`。
+- 当前统一分类器先用于 Property Set 注册期校验；变量、参数、返回值及运行期赋值仍有各自现有检查路径，后续逐步迁移，不能将此项描述为全语言类型检查已统一。
+- 待真实 Go Runner 执行 gofmt、定向测试、`go test ./...` 和 `go vet ./...`。
+
+---
+
 ## 2026-12-04 — 跨项目 Enum 可见性接入 Property Set 类型解析
 
 - 扩展 `hasVisibleEnumType`：按模块访问级别识别 Enum；当前模块自己的 Private Enum 可见，其他模块只将 Public/Global Enum 视为可见类型。
