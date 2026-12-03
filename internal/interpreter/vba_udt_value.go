@@ -35,3 +35,70 @@ func DecodeVBAUDTValue(layout VBAUDTLayout, data []byte) (runtime.Variant, error
 	}
 	return runtime.UserDefinedValue(layout.Name, fields), nil
 }
+
+
+// PutFileUDTRecord serializes a typed UDT through its explicit layout and
+// writes exactly one Random-mode record. The record length must match the
+// declared layout size; implicit ABI padding is never guessed.
+func (c *EvaluationContext) PutFileUDTRecord(number int, record int64, layout VBAUDTLayout, value runtime.Variant) error {
+	if layout.Size < 1 {
+		return fmt.Errorf("VBA UDT %s: invalid record size %d", layout.Name, layout.Size)
+	}
+	data, err := EncodeVBAUDTValue(layout, value)
+	if err != nil {
+		return err
+	}
+	if len(data) != layout.Size {
+		return fmt.Errorf("VBA UDT %s: codec emitted %d bytes, layout declares %d", layout.Name, len(data), layout.Size)
+	}
+	return c.PutFileRecord(number, record, data)
+}
+
+// GetFileUDTRecord reads one Random-mode record into destination. Existing UDT
+// and nested UDT identities are retained rather than replaced with anonymous
+// values produced by the byte decoder.
+func (c *EvaluationContext) GetFileUDTRecord(number int, record int64, layout VBAUDTLayout, destination runtime.Variant) (runtime.Variant, error) {
+	data, err := c.GetFileRecord(number, record)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if len(data) != layout.Size {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: Random record has %d bytes; layout requires exactly %d", layout.Name, len(data), layout.Size)
+	}
+	return decodeVBAUDTInto(layout, destination, data)
+}
+
+func decodeVBAUDTInto(layout VBAUDTLayout, destination runtime.Variant, data []byte) (runtime.Variant, error) {
+	if destination.Kind() != runtime.UserDefinedKind {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: destination has kind %s, want UserDefined", layout.Name, destination.Kind())
+	}
+	typeName, err := destination.UserDefinedTypeName()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if typeName != "" && !strings.EqualFold(typeName, layout.Name) {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: destination type is %s", layout.Name, typeName)
+	}
+	fields, err := layout.Decode(data)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	updated := destination.Clone()
+	for _, field := range layout.Fields {
+		value := fields[field.Name]
+		if field.Nested != nil {
+			current, fieldErr := destination.Field(field.Name)
+			if fieldErr != nil {
+				return runtime.Variant{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, fieldErr)
+			}
+			value, fieldErr = decodeVBAUDTInto(*field.Nested, current, data[field.Offset:field.Offset+field.Size])
+			if fieldErr != nil {
+				return runtime.Variant{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, fieldErr)
+			}
+		}
+		if err := updated.SetField(field.Name, value); err != nil {
+			return runtime.Variant{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, err)
+		}
+	}
+	return updated, nil
+}
