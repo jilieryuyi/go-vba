@@ -4628,7 +4628,7 @@
 - 标量及数组变量保存 Enum 声明身份；ByRef 标量/数组参数校验 Enum 类型名与声明身份，拒绝不同模块中同名 Private Enum 的错误绑定，同时允许引用同一个 Public Enum 声明。
 - 新增测试覆盖 Enum 类型变量默认值/Long 赋值、同名 Private Enum 的身份隔离、跨模块 ByRef Private Enum 拒绝、跨模块 ByRef Public Enum 共享身份。
 - 实现提交：`881f12f7`、`45491bd8`、`4ebfa543`、`569e86ae`、`2a6cf0f0`；测试提交：`6576f7d7`、`907885b2`。
-- 当前实现仍未为每个 Enum 常量 Variant 携带 Enum 类型标签；ByVal 参数的实参身份校验与函数返回值到调用方的完整身份传播仍需继续完善。
+- 当时尚未完成 Enum Variant 类型标签与函数返回身份传播；该事项已在 2026-12-04 后续记录中推进。ByVal 仍按 VBA 值语义传递，不要求实参与形参 Enum 声明身份相同。
 
 - 补充函数返回变量的 Enum 声明身份记录；函数返回类型为 Enum 时，返回 cell 也保留声明来源，供后续调用链继续传播类型信息。提交：`89fdf02f`。
 
