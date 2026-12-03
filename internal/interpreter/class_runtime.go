@@ -627,7 +627,7 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
 		return fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, name)
 	}
-	valueArgument, err := o.propertySetterValueArgument(valueParameter, value)
+	valueArgument, err := o.propertySetterArgument(valueParameter, value)
 	if err != nil {
 		return err
 	}
@@ -665,14 +665,11 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 			return runtime.Variant{}, fmt.Errorf("%w: ParamArray is not supported in Property Let/Set index parameters", ErrUnsupportedArgument)
 		}
 		if i < providedIndexCount {
-			value := values[i].Clone()
-			if parameter.Passing == ast.ByRef {
-				arguments[i] = procedureArgument{value: value, cell: &variable{name: parameter.Name, value: value.Clone()}}
-			} else if parameter.Passing == ast.ByVal {
-				arguments[i] = procedureArgument{value: value}
-			} else {
-				return runtime.Variant{}, fmt.Errorf("%w: invalid property setter parameter mode", ErrUnsupportedArgument)
+			argument, err := o.propertySetterArgument(parameter, values[i])
+			if err != nil {
+				return runtime.Variant{}, err
 			}
+			arguments[i] = argument
 			continue
 		}
 		if !parameter.Optional {
@@ -694,7 +691,7 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
 		return runtime.Variant{}, fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, procedure.Name)
 	}
-	valueArgument, err := o.propertySetterValueArgument(valueParameter, values[len(values)-1])
+	valueArgument, err := o.propertySetterArgument(valueParameter, values[len(values)-1])
 	if err != nil {
 		return runtime.Variant{}, err
 	}
@@ -702,11 +699,11 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 	return o.invokeBound(procedure, arguments)
 }
 
-// propertySetterValueArgument builds the final value argument for a Property
-// Let/Set invocation. Assignment expressions have no caller storage to alias,
-// so ByRef receives a private cell carrying the parameter's declared type
-// metadata, including fixed-width String storage.
-func (o *classInstance) propertySetterValueArgument(parameter *ast.Parameter, value runtime.Variant) (procedureArgument, error) {
+// propertySetterArgument builds a Property Let/Set argument when the
+// host-facing member API supplies values rather than caller storage. A ByRef
+// argument therefore receives a private cell carrying the parameter's
+// declared type metadata, including fixed-width String, object, and UDT data.
+func (o *classInstance) propertySetterArgument(parameter *ast.Parameter, value runtime.Variant) (procedureArgument, error) {
 	if parameter == nil {
 		return procedureArgument{}, fmt.Errorf("%w: nil property setter value parameter", ErrUnsupportedArgument)
 	}
