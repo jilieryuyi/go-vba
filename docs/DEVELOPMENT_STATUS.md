@@ -4327,3 +4327,8 @@
 - 断言事件触发调用正常返回、handler 后续语句生效、局部 Resume Next 不泄漏到调用方，且根执行帧恢复。
 - 本轮只新增回归测试，未修改生产错误处理逻辑；尚无 Go 1.23 Runner 实际执行证据。
 - 提交：`8d73fd3f`。
+
+### 2026-12-03 — handler-local 错误后的完整调用帧断言
+
+- 扩展 `TestWithEventsHandlerResumeNextHandlesItsOwnError`：除根 Variables、调用/执行深度外，还检查调用方 procedures 注册表规模、Options、currentModule 与 currentObject 类型恢复。
+- 测试提交：`86d7d4d8`。仍待 Go 1.23 CI 实际执行。
