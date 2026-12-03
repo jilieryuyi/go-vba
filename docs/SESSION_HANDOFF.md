@@ -1,3 +1,13 @@
+## 2026-12-04 — 索引属性 Let / Set 双向分派隔离
+
+- 新增 `TestIndexedPropertyLetDoesNotFallBackToSet`：类模块仅实现 Property Get / Property Set，执行普通值赋值 `item.Item(1) = 7`。
+- 断言返回 VBA 错误 451，并通过调用计数确认 Property Set 不会被普通 Let 赋值误调用。
+- 与 `TestIndexedPropertySetDoesNotFallBackToLet` 组成双向分派隔离覆盖；同时保留索引属性 Property Set 对象身份端到端测试。
+- 本轮新增解释器端到端回归测试，没有修改生产代码；仍需真实 Go 1.23 Runner 执行验收。
+- 下一步：继续覆盖索引属性 Let/Set 的 ByRef/ByVal、Optional/ParamArray 与对象/标量值边界；优先解决 Actions job 未分配 Runner 的问题。
+
+---
+
 ## 2026-12-04 — 索引属性 Property Set 对象身份测试
 - 新增类模块 Property Get / Property Set 端到端测试，覆盖 `Set box.Item(1) = child` 与读取后对象身份一致。
 - 提交：2494d67df2df190d4434b3dbde5971570267989b。
