@@ -1,3 +1,9 @@
+### P4 — Host indexed Property Let/Set ByRef 索引参数元数据（2026-12-03，待验证）
+
+- 宿主成员 API 的 indexed Property Let/Set ByRef 索引参数统一使用声明元数据临时 cell，覆盖固定长度 String、对象类型和 UDT identity。
+- 新增 `TestHostIndexedPropertySetterByRefIndexPreservesFixedStringMetadata`，验证 String * 2 索引参数规范化。
+- 提交：实现 `5597b964`；测试 `f443cb54`。Actions run `47110157882` failure，但 job steps 为空，无法判断失败根因；待 Go 1.23 有效 Runner 执行 gofmt、go test ./...、go vet ./...。
+
 # GoVBA 开发状态
 
 > 本文件是项目当前进度的唯一事实来源。每次开发会话开始时先读取本文件；每次会话结束时更新本文件。开发执行与进度统计规则见 `DEVELOPMENT_RULES.md`。最后更新：2026-12-03。
