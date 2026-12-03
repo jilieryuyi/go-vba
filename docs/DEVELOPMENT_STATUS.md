@@ -4313,3 +4313,10 @@
 - 本轮未发现需要额外修改事件分发器的实现缺陷；`invokeBound` 的 defer 恢复是嵌套执行正确性的关键保障。
 - 提交：`c00637a2`。
 - Go 1.23 Actions 仍未提供可读的 Runner steps/logs，需后续取得真实测试结果。
+
+### 2026-12-03 — WithEvents 回调错误与调用方 Resume Next（待验收）
+
+- 新增 `TestCallerResumeNextHandlesUnhandledWithEventsCallbackError`：事件 handler 使用 `Err.Raise 777` 抛出显式 VBA 错误；触发事件的调用方启用 `On Error Resume Next` 后，错误由调用方接管，后续语句继续执行。
+- 测试同时检查 `Err.Number=777`、Resume Next 状态保留，以及根变量环境和调用/执行深度恢复。
+- 该测试锁定现有错误传播链的预期，不代表已扩展错误处理器实现。
+- 提交：`2b2966bf`、`3e60946a`。尚无 Go 1.23 Runner 实际执行证据。
