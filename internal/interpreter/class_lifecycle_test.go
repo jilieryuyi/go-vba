@@ -120,3 +120,43 @@ func TestClassTerminateInvalidSignatureRejectedAtRegistration(t *testing.T) {
 		t.Fatal("invalid lifecycle declaration mutated the class registry")
 	}
 }
+
+
+func TestClassConstructionFailureRestoresEvaluationContext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	originalVariables := ctx.Variables
+	originalOptions := ctx.Options
+	classModule := &ast.Module{
+		Name: "InvalidArrayBounds",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Variables: []*ast.VariableDeclarator{{
+					Name: "items",
+					Type: &ast.TypeReference{Name: "Long"},
+					IsArray: true,
+					Dimensions: []*ast.ArrayBound{{
+						Lower: parseExpressionForContext("0"),
+						Upper: parseExpressionForContext("missingUpperBound"),
+					}},
+				}},
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "Class_Initialize",
+				Body: parseStatementsForContext("missingVariable = 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("New InvalidArrayBounds")); err == nil {
+		t.Fatal("expected construction to fail while evaluating class field bounds")
+	}
+	if ctx.Variables != originalVariables {
+		t.Fatal("failed class construction did not restore the caller variable environment")
+	}
+	if ctx.Options != originalOptions {
+		t.Fatal("failed class construction did not restore the caller module options")
+	}
+}
