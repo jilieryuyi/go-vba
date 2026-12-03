@@ -452,3 +452,45 @@ func TestClassUDTFieldsAndPropertyGetEnforceDeclaredTypes(t *testing.T) {
 		t.Fatalf("wrong Property Get result error = %v, want ErrUDTTypeMismatch", err)
 	}
 }
+
+
+func TestClassReleaseWithoutTerminatorUsesUnifiedCleanup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "NoTerminatorCleanup", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New NoTerminatorCleanup"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("object type = %T, want *classInstance", object)
+	}
+
+	detached := false
+	instance.listeners["changed"] = map[uint64]EventHandler{1: func(runtime.Variant) error { return nil }}
+	instance.staticLocals["handler"] = NewEnvironment(nil)
+	instance.withEventsUnsubs["source"] = []func(){func() { detached = true }}
+
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("release class without Class_Terminate: %v", err)
+	}
+	if !instance.disposed {
+		t.Fatal("instance was not marked disposed")
+	}
+	if !detached {
+		t.Fatal("WithEvents unsubscribe callback was not invoked")
+	}
+	if instance.listeners != nil || instance.staticLocals != nil || instance.withEventsUnsubs != nil {
+		t.Fatal("instance runtime state was not fully released")
+	}
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("repeated release should be idempotent: %v", err)
+	}
+}
