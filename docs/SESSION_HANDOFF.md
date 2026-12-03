@@ -2277,3 +2277,17 @@
 3. 研究 VBA 76（Path not found）是否需要独立 Provider sentinel；只有能可靠区分“目标文件不存在”和“父目录不存在”时再引入，不能简单把所有 `fs.ErrNotExist` 从 53 改成 76。
 4. 继续保持 FileSystem 能力可选扩展与既有接口兼容；所有 OS/虚拟路径、卷和沙箱细节归 Provider。
 5. 查询新提交 Actions 的实际 job/steps；如果 runner 未启动，继续记录为平台执行问题，不能据此推断源码编译失败或成功。
+
+
+## 2026-12-03 — 文件系统变更 Provider 错误矩阵
+
+- 最新新增测试提交：`c7f5bc09d61894e70ebbf73bb04b2232b1cc8479`。
+- 文件 `internal/interpreter/builtin_filesystem_mutation_errors_test.go` 覆盖 FileCopy、Kill、MkDir、RmDir、ChDir、SetAttr 的 Provider 错误传播及 VBA 53/58/70 映射；也覆盖 Kill 通配符路径和多层错误包装。
+- 连同上一批 `builtin_filesystem_rename_errors_test.go`，Name 与常用文件系统变更入口已建立首轮错误矩阵。尚未执行 Go 测试，不可宣称通过。
+
+### 后续实现重点
+
+1. 检查各 Provider 错误接口的真实契约和 VBA 语义，尤其 Kill 无匹配、RmDir 非空、FileCopy 覆盖目标，不要仅凭测试替身错误文本决定错误编号。
+2. 核查 VBA 76 Path not found 是否需独立 sentinel；需要保留 53 File not found 与 76 Path not found 的区分，不能直接重映射 `fs.ErrNotExist`。
+3. 继续完善 Name 目录重命名、目标路径打开句柄及同卷约束的行为矩阵。
+4. Actions 若仍以无 Runner / 无 steps 失败，记录平台状态；仍需寻找真实 Go 1.23 执行环境验证全仓。
