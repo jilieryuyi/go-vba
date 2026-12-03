@@ -1,3 +1,13 @@
+## 2026-12-03 — Dictionary.Items 错误传播
+
+- Items() 旧实现忽略 d.key(key) 的错误并 continue，可能返回缺项的截断数组，调用方无法区分正常空结果与宿主比较器故障。
+- 新增 ItemsChecked() 返回 (Variant,error)，对 comparer 错误和 ordered key/value 索引不一致明确报错；InvokeMember("Items") 使用此 API。
+- Items() 保留旧签名用于 Go 源码兼容，但运行时/新集成禁止使用该无错误签名，应统一迁移到 ItemsChecked()。
+- 测试覆盖第二个 key 比较失败的错误链传播及正常完整顺序快照。
+- 提交：d1805727、12231665、2c5b4b20；Go 1.23 CI 待验收。
+- 下一步：盘点其他无 error 返回的视图/属性 API，明确哪些不依赖宿主、哪些必须增加 Checked 变体；继续 Item 的对象引用、Nothing 与 Let/Set 语义。
+
+---
 ## 2026-12-03 — Dictionary 索引扫描失败原子性
 
 - SetKey 与 Remove 的有序 keys 扫描过去忽略 comparer 错误，存在 map 已删除但 keys 未同步的潜在索引损坏风险。
