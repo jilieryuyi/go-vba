@@ -1,3 +1,9 @@
+### P6 — Private Property Set 值类型验证（2026-12-04，待 CI 验收）
+- 将 Property Set 值参数类型验证从 publicSetters 循环移入全量 setters 循环；Private Property Set 也必须在类注册阶段满足 Object、Variant 或类引用约束。
+- 新增正反向测试：Private Property Set Object/Variant 接受、Long 拒绝；Private Property Let Long 接受。
+- 实现提交：843496b42930b521dac31738521c0109d4adac4e；测试提交：776f391f1fbc1e73c4f748023316964c5ae9ca2f。
+- 尚未取得有效 Go 1.23 Runner 执行证据，不能标记测试通过。
+
 ### P6 — Write-only Property Set 类型契约（2026-12-04，待 CI 验收）
 - 修复 validatePropertyAccessorContracts：Property Set 的值参数类型验证不再被 getter == nil 的 write-only 分支跳过。
 - Object 与 Variant 的 write-only Property Set 合法；Long 等标量类型必须在类注册阶段拒绝。Write-only Property Let 标量不受该限制。
