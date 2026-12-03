@@ -3693,3 +3693,14 @@
 - 补齐规范中的缺省值：Append 未写 Access 时默认 Read Write；Output 默认 Write；Input 默认 Read；Binary / Random 默认 Read Write。
 - 新增 parser 与解释器集成测试。提交：`7093b81`、`83c2a08`、`764d917`。
 - 本项尚待有效 Go Runner 执行验收。
+
+
+
+### 2026-12-03 — Open 省略 For 子句默认 Random（待验收）
+
+- 修正 parser：`Open pathname As #n` 不再因缺少 `For` 报语法错误，按 MS-VBAL 默认 `Random` 模式解析。
+- 缺省 Access 随 mode 推导；省略 mode 时默认 `Read Write`。解释器已有 Random 缺省记录长度 128 的实现，本轮新增端到端测试确认三项缺省语义。
+- 新增 parser 测试：无 mode、`Shared`、显式 `Access Read Write` 三种形式；新增 interpreter 集成测试验证 mode / access / recordLen。
+- 提交：`176b6c0`（parser）、`14a0dfc`（parser 测试）、`69e22f8`（解释器集成测试）。
+- 规范依据：[MS-VBAL] 5.4.5.1 明确无 mode-clause 时按 Random 处理，且无 Len 时 Random 记录长度为 128。
+- 验收：本轮未执行本地 `gofmt`、`go test ./...`、`go vet ./...`；需等待 GitHub Actions 实际 Runner 执行，不计入已验收完成数。
