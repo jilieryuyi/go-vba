@@ -4,7 +4,7 @@
 - 新增 Runtime 错误路径矩阵，覆盖 Add、Exists、Item、SetItem、SetKey、Remove；每个失败路径均断言宿主错误可识别且 Count 不发生部分变更。
 - 新增 Interpreter 端到端测试，分别通过 Dictionary 与 Scripting.Dictionary 激活名称创建对象，确认两个工厂均读取 EvaluationContext 的 comparer，并可使用 LCID 模式完成键查找。
 - 提交：生产实现 89bd10d3；Runtime 测试 74127fc8；Interpreter 工厂测试 e00e340e。
-- 验收状态：尚未取得 Go 1.23 Runner 的有效执行记录；以上测试不得标记通过。下一步检查 Actions job/日志，并在有效 Runner 上执行 gofmt、go test ./...、go vet ./...。
+- 验收状态：GitHub Actions Run 47142580975（Test (Go 1.23)）为 failure，但 Job steps=null、logs_url=null，Runner 未提供实际执行步骤；不能判断为代码测试失败，也不能视为测试通过。以上测试保持待验收。下一步修复/绕过 Actions Runner 不启动问题，并在有效 Go 1.23 Runner 上执行 gofmt、go test ./...、go vet ./...。
 - 累计任务统计：开发计划显式复选框 372/636 (58.5%)。这是登记任务交付率，不代表 VBA 或 Office 兼容率。
 **工厂复核修正：** 首轮接入时只更新了 `Dictionary` 工厂，复核发现 `Scripting.Dictionary` 工厂仍走默认构造；已在 `2612c341` 修复，两种名称现均使用上下文 comparer。
 
