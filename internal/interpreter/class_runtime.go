@@ -627,7 +627,7 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
 		return fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, name)
 	}
-	valueArgument, err := o.propertySetterArgument(valueParameter, value)
+	valueArgument, err := o.hostMemberArgument(valueParameter, value)
 	if err != nil {
 		return err
 	}
@@ -665,7 +665,7 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 			return runtime.Variant{}, fmt.Errorf("%w: ParamArray is not supported in Property Let/Set index parameters", ErrUnsupportedArgument)
 		}
 		if i < providedIndexCount {
-			argument, err := o.propertySetterArgument(parameter, values[i])
+			argument, err := o.hostMemberArgument(parameter, values[i])
 			if err != nil {
 				return runtime.Variant{}, err
 			}
@@ -691,7 +691,7 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
 		return runtime.Variant{}, fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, procedure.Name)
 	}
-	valueArgument, err := o.propertySetterArgument(valueParameter, values[len(values)-1])
+	valueArgument, err := o.hostMemberArgument(valueParameter, values[len(values)-1])
 	if err != nil {
 		return runtime.Variant{}, err
 	}
@@ -699,11 +699,11 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 	return o.invokeBound(procedure, arguments)
 }
 
-// propertySetterArgument builds a Property Let/Set argument when the
-// host-facing member API supplies values rather than caller storage. A ByRef
-// argument therefore receives a private cell carrying the parameter's
-// declared type metadata, including fixed-width String, object, and UDT data.
-func (o *classInstance) propertySetterArgument(parameter *ast.Parameter, value runtime.Variant) (procedureArgument, error) {
+// hostMemberArgument builds a class-member argument when a host-facing
+// API supplies values rather than caller storage. A ByRef argument therefore
+// receives a private cell carrying the parameter's declared type metadata,
+// including fixed-width String, object, and UDT data.
+func (o *classInstance) hostMemberArgument(parameter *ast.Parameter, value runtime.Variant) (procedureArgument, error) {
 	if parameter == nil {
 		return procedureArgument{}, fmt.Errorf("%w: nil property setter value parameter", ErrUnsupportedArgument)
 	}
@@ -751,14 +751,11 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 			return runtime.Variant{}, fmt.Errorf("%w: nil class member parameter", ErrUnsupportedArgument)
 		}
 		if i < len(values) {
-			if parameter.Passing == ast.ByRef {
-				arguments[i].cell = &variable{name: parameter.Name, value: values[i].Clone()}
-				arguments[i].value = values[i].Clone()
-			} else if parameter.Passing == ast.ByVal {
-				arguments[i].value = values[i].Clone()
-			} else {
-				return runtime.Variant{}, fmt.Errorf("%w: invalid class member parameter mode", ErrUnsupportedArgument)
+			argument, err := o.hostMemberArgument(parameter, values[i])
+			if err != nil {
+				return runtime.Variant{}, err
 			}
+			arguments[i] = argument
 			continue
 		}
 		if !parameter.Optional {
