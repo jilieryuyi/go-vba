@@ -46,6 +46,7 @@ var VBAErrorCatalog = map[int]ErrorDefinition{
 	70:  {Number: 70, Name: "PermissionDenied", Description: "Permission denied"},
 	74:  {Number: 74, Name: "CantRenameWithDifferentDrive", Description: "Can't rename with different drive"},
 	75:  {Number: 75, Name: "PathFileAccessError", Description: "Path/File access error"},
+	76:  {Number: 76, Name: "PathNotFound", Description: "Path not found"},
 	91:  {Number: 91, Name: "ObjectNotSet", Description: "Object variable or With block variable not set"},
 	92:  {Number: 92, Name: "ForLoopNotInitialized", Description: "For loop not initialized"},
 	94:  {Number: 94, Name: "InvalidUseOfNull", Description: "Invalid use of Null"},
