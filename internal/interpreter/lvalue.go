@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -157,6 +158,7 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 	declaredUDTType := ""
 	declaredUDTIdentity := ""
 	allowIdentitylessUDT := false
+	fixedElementLength := base.arrayElementFixedStringLength
 	if elementDefault.Kind() == runtime.UserDefinedKind {
 		declaredUDTType, _ = elementDefault.UserDefinedTypeName()
 		actualIdentity, _ := elementDefault.UserDefinedTypeIdentity()
@@ -166,6 +168,7 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 	return &variable{
 		name: name, declaredKind: declaredKind, hasDeclaredKind: hasDeclaredKind,
 		declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity, allowIdentitylessUDT: allowIdentitylessUDT,
+		fixedStringLength: fixedElementLength,
 		readValue: func() (runtime.Variant, error) {
 			array, err := base.currentValue()
 			if err != nil {
@@ -321,6 +324,10 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 	}
 	declaredUDTType := c.declaredUDTType(declaredType)
 	declaredUDTIdentity := c.userTypeIdentity(declaredUDTType)
+	fixedFieldLength, fixedField, fixedLengthErr := fixedStringLength(declaredType)
+	if fixedLengthErr != nil {
+		return nil, fmt.Errorf("UDT field %s: %w", name, fixedLengthErr)
+	}
 	allowIdentitylessUDT := false
 	if declaredUDTType != "" {
 		fieldValue, fieldErr := current.Field(name)
@@ -344,6 +351,8 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 	}
 	return &variable{
 		name: name, declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity, allowIdentitylessUDT: allowIdentitylessUDT,
+		fixedStringLength: func() int { if fixedField && !declaredArray { return fixedFieldLength }; return 0 }(),
+		arrayElementFixedStringLength: func() int { if fixedField && declaredArray { return fixedFieldLength }; return 0 }(),
 		arrayDeclared: declaredArray, arrayFixed: declaredFixed,
 		arrayElementDefault: arrayElementDefault,
 		readValue: func() (runtime.Variant, error) {
@@ -412,6 +421,25 @@ func (c *EvaluationContext) convertUDTFieldValue(reference *ast.TypeReference, v
 	}
 	if !typed {
 		return runtime.Variant{}, fmt.Errorf("unsupported UDT field type %q", reference.Name)
+	}
+	if length, fixed, lengthErr := fixedStringLength(reference); lengthErr != nil {
+		return runtime.Variant{}, lengthErr
+	} else if fixed {
+		converted, convertErr := runtime.Convert(value, runtime.StringKind)
+		if convertErr != nil {
+			return runtime.Variant{}, convertErr
+		}
+		textValue, textErr := converted.Text()
+		if textErr != nil {
+			return runtime.Variant{}, textErr
+		}
+		units := utf16.Encode([]rune(textValue))
+		if len(units) > length {
+			units = units[:length]
+		} else if len(units) < length {
+			units = append(units, make([]uint16, length-len(units))...)
+		}
+		return runtime.String(utf16.Decode(units)), nil
 	}
 	return runtime.Convert(value, kind)
 }
