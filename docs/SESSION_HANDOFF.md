@@ -1,3 +1,12 @@
+## 2026-12-03 — Binary 模式嵌套 UDT 数组源码回归
+
+- 新增源码级 Binary `Open` / `Put #` / 修改元素 / `Seek` / `Get #` / `Close` 测试；验证 `-1 To 0` 数组边界、两个 Point 元素字段值、父/子 UDT 声明 identity 和 16 字节长度。
+- 测试提交：`9bda070066a30707f7110ecb4111cc666e1b2b69`。
+- .github/workflows/ci.yml 定义了 Go 1.23、gofmt、`go test ./...`、`go vet ./...`；但当前 Actions Job 创建后立即失败，Runner ID 为 0、steps 为空、没有日志。暂时没有可用测试结论。
+- 下一步：推进独立 UDT 数组（非仅父 UDT 字段内数组）的 Binary/Random Get/Put，并检查 `Get #` 的目标数组未分配时 VBA 语义；再推进 UDT 数组参数传递及固定长度 String 声明语义。
+
+---
+
 ## 2026-12-03 — Get # 保留嵌套 UDT 数组元素声明身份
 
 - `decodeVBAUDTInto` 遇到 `ArrayElementNested` 字段时，使用目标数组中的现有元素作为递归解码目标，保留每个元素的声明 identity；目标数组必须已分配且每维上下界与布局精确一致。
