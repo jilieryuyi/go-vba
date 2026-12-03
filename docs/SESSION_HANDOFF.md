@@ -2461,3 +2461,17 @@
 1. 在有效 Go 1.23 Runner 上执行 gofmt、go test ./...、go vet ./...；CI run 查询为空，仍需查明 Actions 触发/执行状态。
 2. 对 Sequential Write 新增 Print # / Write # 源码级 On Error Resume Next + Err.Number 测试。
 3. 扩展 Input#/Line Input#、Binary Get、Random Get 的 EOF / partial-read / Err.Description 矩阵，再推进 UDT/数组文件布局。
+
+
+## 2026-12-03 — Print # / Write # 短写入 Err.Number 覆盖（待验收）
+
+- 新增 TestSequentialPrintWriteShortWritesReachVBAErrNumber，通过 VBA 源码打开 Output 文件并分别执行 Print #、Write #；将 Provider stream 替换为短写入实现，在 On Error Resume Next 后验证 Err.Number = 61。
+- 测试覆盖 WriteFileNumber 公共底层写入路径的两种语言语句入口，确保 Print # / Write # 能继承部分写入诊断及 Disk full 错误映射。
+- 测试提交：9c4259a2f74cc0446e4f8c036305c68bc78c1a48。
+- 最新 Actions Run 47078122556 仍然 Job failure，Job 144154628219 的 steps=null、logs_url=null；没有 Runner 实际执行证据。不能据此判断新测试源码失败或通过。
+- 总体登记进度保持 342/524（约 65.3%），新测试未计入已验收任务。
+
+### 下一步
+1. 获取有效 Go 1.23 Runner 执行结果；重点查明 Job 在分配 Runner 前失败的原因。
+2. 在真实执行环境验证 Print # / Write # 新增短写入用例，以及前批 Get/Put、Sequential Write 测试。
+3. 继续完善 Input # / Line Input # 部分读取与 EOF 的 Err.Number / Err.Description 行为。
