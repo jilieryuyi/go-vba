@@ -1,3 +1,12 @@
+## 2026-12-03 — Indexed Property Let 的 ByRef 固定长度参数
+
+- 修复 `classInstance.assignPropertyWithArguments`：Indexed Property Let/Set 最后一个值参数不再一律拒绝 ByRef；对赋值表达式创建私有临时 cell，ByRef 参数修改不会错误地回写 RHS 原变量。
+- 该临时 cell 仍通过统一 `invokeBound` / `invokeProcedure` 参数绑定流程，因此参数声明的 `String * n` 元数据会在过程帧中生效。
+- 新增 `TestIndexedPropertyLetByRefFixedLengthStringValueParameter`，验证 `item.Item(1) = "ABCDE"` 进入 `String * 3` ByRef setter 后，读取属性得到 `ABC`。
+- 提交：`bf02c648`（实现）、`276ba9f3`（测试）；测试未在本地运行，等待 CI。
+
+---
+
 ## 2026-12-03 — 固定长度 String 数组的 ReDim / Erase 生命周期
 
 - 新增 `TestFixedLengthStringArrayReDimPreserveAndEraseLifecycle`，覆盖动态 `String * 2` 数组 ReDim 分配、元素写入、ReDim Preserve 扩展、Erase 释放、释放后默认元素值，以及再次 ReDim 后的新元素默认值。
