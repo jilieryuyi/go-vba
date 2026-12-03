@@ -3725,3 +3725,5 @@
 - Sequential Input/Output/Append 将任意范围折叠为整文件锁；Random 使用记录号，Binary 使用字节位置。
 - 测试已添加但未实际执行；本地无可用执行环境，GitHub Actions Runner 历史上出现无 steps 的失败状态。不得把当前代码标记为测试通过。
 - 规范：[MS-VBAL] 5.4.5.4、5.4.5.5；Microsoft Learn《Lock, Unlock statements》。
+
+- 追加覆盖：省略起点默认 1；关闭文件后 Provider 侧所有范围锁均释放。测试提交：`22a95bf`。
