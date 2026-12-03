@@ -204,3 +204,48 @@ func TestMapExecutionErrorPreservesHostDescriptionForClassifiedFilesystemCause(t
 		t.Fatalf("mapped host error = %#v", mapped)
 	}
 }
+
+
+func TestMapExecutionErrorPreservesWrappedHostMetadata(t *testing.T) {
+	hostErr := runtime.NewHostError(
+		0,
+		"Office storage access denied",
+		"Office.FileSystem.Close",
+		"office-help.chm",
+		91,
+		fs.ErrPermission,
+	)
+	wrapped := fmt.Errorf("Close 12: provider rejected close: %w", hostErr)
+	mapped := MapExecutionError(wrapped)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 70 || mapped.Description != "Office storage access denied" ||
+		mapped.Source != "Office.FileSystem.Close" || mapped.HelpFile != "office-help.chm" ||
+		mapped.HelpContext != 91 {
+		t.Fatalf("wrapped HostError metadata was not preserved: %#v", mapped)
+	}
+	if !errors.Is(mapped.Cause, fs.ErrPermission) {
+		t.Fatalf("mapped cause %v does not retain fs.ErrPermission", mapped.Cause)
+	}
+}
+
+func TestMapExecutionErrorPreservesWrappedExplicitHostNumber(t *testing.T) {
+	hostErr := runtime.NewHostError(
+		440,
+		"Office provider close failed",
+		"Office.FileSystem.Close",
+		"",
+		0,
+		fs.ErrPermission,
+	)
+	wrapped := fmt.Errorf("Close 12: %w", hostErr)
+	mapped := MapExecutionError(wrapped)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 440 || mapped.Description != "Office provider close failed" ||
+		mapped.Source != "Office.FileSystem.Close" {
+		t.Fatalf("explicit wrapped HostError metadata was not preserved: %#v", mapped)
+	}
+}
