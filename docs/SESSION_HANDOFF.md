@@ -2186,3 +2186,11 @@
 - 按 [MS-VBAL] 5.4.5.1 的隐含 Access 表，Append 未指定 Access 时应默认为 Read Write（Output 才默认 Write）。修正 parser 原先将 Append 默认成 Write 的行为。
 - 新增 parser 测试和解释器源码集成测试，验证 `Open ... For Append As #n` 的句柄 Access 为 ReadWrite。
 - 提交：`7093b81`、`83c2a08`、`764d917`。CI 尚未获得真实 Runner 执行步骤。
+
+### 下一步续接（2026-12-03）
+
+- Open parser now accepts omitted `For <mode>` and defaults to `Random`; omitted Access defaults to `Read Write`. The interpreter already assigns Random's default record length of 128, so this path is exercised end to end.
+- Added parser cases for omitted mode with no extra clauses, `Shared`, and explicit `Access Read Write`; added interpreter coverage asserting Random / ReadWrite / 128.
+- Commits: parser `176b6c0`; parser tests `14a0dfc`; interpreter integration test `69e22f8`.
+- Validation remains pending: no local Go toolchain execution in this session. Check Actions for a real runner before claiming tests pass.
+- Next implementation batch: add `Lock #` / `Unlock #` AST, parser, execution and optional provider range-lock capability. Preserve exact-pair matching and close-time lock cleanup; sequential Input/Output/Append modes treat range locks as whole-file locks per MS-VBAL.
