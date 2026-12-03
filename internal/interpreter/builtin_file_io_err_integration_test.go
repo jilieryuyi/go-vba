@@ -118,3 +118,49 @@ Put #1,, value`
 		}
 	})
 }
+
+
+func TestGetPutShortWriteErrorsReachVBAErrNumber(t *testing.T) {
+	tests := []struct {
+		name string
+		mode VBAFileMode
+		open string
+		put  string
+	}{
+		{
+			name: "Binary Put short write",
+			mode: VBAFileBinary,
+			open: `Open "short.bin" For Binary Access Write As #1`,
+			put:  `Put #1,, value`,
+		},
+		{
+			name: "Random Put short write",
+			mode: VBAFileRandom,
+			open: `Open "short.dat" For Random Access Write As #1 Len = 3`,
+			put:  `Put #1, 1, value`,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, _ := newFileIOContext()
+			if err := executeFileSourceResultForTest(ctx, "Dim value As Long\\nvalue = 7\\n"+test.open); err != nil {
+				t.Fatalf("open file: %v", err)
+			}
+			file := ctx.openFiles[1]
+			file.stream = shortWriteVBAStream{VBAFileStream: file.stream}
+
+			if err := executeFileSourceResultForTest(ctx, "On Error Resume Next\\n"+test.put); err != nil {
+				t.Fatalf("execute Put: %v", err)
+			}
+			value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+			if err != nil {
+				t.Fatalf("read Err.Number: %v", err)
+			}
+			got, err := value.Int64()
+			if err != nil || got != 61 {
+				t.Fatalf("Err.Number = %d, %v; want 61 (Disk full)", got, err)
+			}
+		})
+	}
+}
