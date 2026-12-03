@@ -20,6 +20,8 @@ func TestMapExecutionErrorClassifiesInterpreterFailures(t *testing.T) {
 		{name: "procedure call depth", err: ErrProcedureDepth, number: 28, description: "Out of stack space"},
 		{name: "unknown procedure", err: ErrUnknownProcedure, number: 35, description: "Sub or Function not defined"},
 		{name: "bad file mode", err: ErrBadFileMode, number: 54, description: "Bad file mode"},
+		{name: "rename across drives", err: ErrDifferentDrive, number: 74, description: "Can't rename with different drive"},
+		{name: "path file access", err: ErrPathFileAccess, number: 75, description: "Path/File access error"},
 		{name: "disk full", err: io.ErrShortWrite, number: 61, description: "Disk full"},
 		{name: "end of file", err: io.EOF, number: 62, description: "Input past end of file"},
 		{name: "unexpected end of file", err: io.ErrUnexpectedEOF, number: 62, description: "Input past end of file"},
