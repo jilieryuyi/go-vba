@@ -144,35 +144,35 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 		p.errorAt(p.peek(), diagPAR102, "expected path expression after Open")
 		return nil
 	}
-	if !p.matchKeyword("for") {
-		p.errorAt(p.peek(), diagPAR102, "expected For after Open path")
-		return nil
+	// MS-VBAL permits the entire mode-clause to be omitted. In that case
+	// Open behaves as Random with the standard 128-byte record length.
+	mode := ast.VBAFileRandom
+	if p.matchKeyword("for") {
+		modeToken := p.peek()
+		switch strings.ToLower(modeToken.Lexeme) {
+		case "input":
+			mode = ast.VBAFileInput
+		case "output":
+			mode = ast.VBAFileOutput
+		case "append":
+			mode = ast.VBAFileAppend
+		case "binary":
+			mode = ast.VBAFileBinary
+		case "random":
+			mode = ast.VBAFileRandom
+		default:
+			p.errorAt(modeToken, diagPAR102, "expected Input, Output, Append, Binary, or Random file mode")
+			return nil
+		}
+		p.advance()
 	}
-	modeToken := p.peek()
-	mode := ast.VBAFileInput
-	switch strings.ToLower(modeToken.Lexeme) {
-	case "input":
-		mode = ast.VBAFileInput
-	case "output":
-		mode = ast.VBAFileOutput
-	case "append":
-		mode = ast.VBAFileAppend
-	case "binary":
-		mode = ast.VBAFileBinary
-	case "random":
-		mode = ast.VBAFileRandom
-	default:
-		p.errorAt(modeToken, diagPAR102, "expected Input, Output, Append, Binary, or Random file mode")
-		return nil
-	}
-	p.advance()
 
-	access := ast.VBAFileRead
+	access := ast.VBAFileReadWrite
 	switch mode {
+	case ast.VBAFileInput:
+		access = ast.VBAFileRead
 	case ast.VBAFileOutput:
 		access = ast.VBAFileWrite
-	case ast.VBAFileAppend, ast.VBAFileBinary, ast.VBAFileRandom:
-		access = ast.VBAFileReadWrite
 	}
 	if p.matchWord("access") {
 		switch strings.ToLower(p.peek().Lexeme) {
