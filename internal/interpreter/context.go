@@ -872,6 +872,14 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 				}
 				cell.declaredObjectType = objectType
 			}
+			if enumType, enumIdentity := c.declaredEnumType(item.Type); enumType != "" {
+				cell, err := targetEnvironment.findVariable(item.Name)
+				if err != nil {
+					return err
+				}
+				cell.declaredEnumType = enumType
+				cell.declaredEnumIdentity = enumIdentity
+			}
 			if item.Type != nil && strings.EqualFold(strings.TrimSpace(item.Type.Name), "String") && item.Type.FixedLength != nil {
 				length, ok := literalInteger(item.Type.FixedLength)
 				if !ok || length < 1 || length > 1<<20 {
@@ -1420,8 +1428,9 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 
 	// Build declarations in an isolated environment first. The module and
 	// procedure registries remain unchanged if validation fails.
-	previousVariables, previousOptions, previousTypes, previousIdentities := c.Variables, c.Options, c.userTypes, c.userTypeIdentities
-	c.Variables, c.Options, c.userTypes, c.userTypeIdentities = moduleVariables, moduleOptions, moduleTypes, moduleTypeIdentities
+	previousVariables, previousOptions, previousTypes, previousIdentities, previousModule := c.Variables, c.Options, c.userTypes, c.userTypeIdentities, c.currentModule
+	stagingModule := &moduleRuntime{module: module, userTypes: moduleTypes, udtIdentities: moduleTypeIdentities, variables: moduleVariables, options: moduleOptions}
+	c.Variables, c.Options, c.userTypes, c.userTypeIdentities, c.currentModule = moduleVariables, moduleOptions, moduleTypes, moduleTypeIdentities, stagingModule
 	declarationErr := func() error {
 		for _, declaration := range module.Declarations {
 			if _, ok := declaration.(*ast.VariableDeclaration); !ok {
@@ -1447,7 +1456,7 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		}
 		return nil
 	}()
-	c.Variables, c.Options, c.userTypes, c.userTypeIdentities = previousVariables, previousOptions, previousTypes, previousIdentities
+	c.Variables, c.Options, c.userTypes, c.userTypeIdentities, c.currentModule = previousVariables, previousOptions, previousTypes, previousIdentities, previousModule
 	if declarationErr != nil {
 		return fmt.Errorf("module %s declarations: %w", module.Name, declarationErr)
 	}
