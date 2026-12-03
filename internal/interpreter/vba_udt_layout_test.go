@@ -123,6 +123,13 @@ func TestVBAUDTLayoutFixedStringASCIIWithPadding(t *testing.T) {
 	if len(name) != 8 {
 		t.Fatalf("decoded fixed String length = %d, want 8", len(name))
 	}
+	reencoded, err := layout.Encode(decoded)
+	if err != nil {
+		t.Fatalf("re-encode decoded fixed String: %v", err)
+	}
+	if !bytes.Equal(reencoded, encoded) {
+		t.Fatalf("fixed String encode/decode/encode changed bytes: got %x, want %x", reencoded, encoded)
+	}
 	age, err := decoded["Age"].Int64()
 	if err != nil || age != 37 {
 		t.Fatalf("decoded Age = %d, err=%v; want 37", age, err)
