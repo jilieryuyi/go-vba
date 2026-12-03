@@ -143,3 +143,73 @@ func TestRegisterClassModuleAcceptsPrivateImplementsMembers(t *testing.T) {
 		t.Fatalf("RegisterClassModule rejected Private Implements member: %v", err)
 	}
 }
+
+func TestRegisterClassModuleRejectsIncoherentInterfacePropertyAccessors(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	stringType := &ast.TypeReference{Name: "String"}
+	tests := []struct {
+		name string
+		getter *ast.ProcedureDeclaration
+		setter *ast.ProcedureDeclaration
+	}{
+		{
+			name: "getter return and setter value types differ",
+			getter: &ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item", ReturnType: longType},
+			setter: &ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item", Parameters: []*ast.Parameter{{Name: "value", Type: stringType, Passing: ast.ByVal}}},
+		},
+		{
+			name: "getter and setter index types differ",
+			getter: &ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item", ReturnType: longType, Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}}},
+			setter: &ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item", Parameters: []*ast.Parameter{{Name: "index", Type: stringType, Passing: ast.ByVal}, {Name: "value", Type: longType, Passing: ast.ByVal}}},
+		},
+		{
+			name: "setter has no value parameter",
+			getter: &ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item", ReturnType: longType},
+			setter: &ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item"},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			contract := &ast.Module{
+				Name: "IStore", Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{test.getter, test.setter},
+			}
+			if err := ctx.RegisterClassModule(contract); err != nil {
+				t.Fatal(err)
+			}
+			implementation := &ast.Module{Name: "Store", Kind: ast.ClassModule, Implements: []string{"IStore"}}
+			if err := ctx.RegisterClassModule(implementation); err == nil {
+				t.Fatal("accepted incoherent Property Get/Let contract")
+			}
+			if _, exists := ctx.classes["store"]; exists {
+				t.Fatal("failed implementation registration mutated class registry")
+			}
+		})
+	}
+}
+
+func TestRegisterClassModuleAcceptsMatchingIndexedInterfaceProperty(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IStore", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item", ReturnType: longType, Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item", Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}, {Name: "value", Type: longType, Passing: ast.ByVal}}},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "Store", Kind: ast.ClassModule, Implements: []string{"IStore"},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IStore_Item", ReturnType: longType, Parameters: []*ast.Parameter{{Name: "key", Type: longType, Passing: ast.ByVal}}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IStore_Item", Parameters: []*ast.Parameter{{Name: "key", Type: longType, Passing: ast.ByVal}, {Name: "newValue", Type: longType, Passing: ast.ByVal}}},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatalf("RegisterClassModule rejected coherent indexed property: %v", err)
+	}
+}
