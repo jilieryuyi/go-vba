@@ -4,6 +4,14 @@
 
 ## 1. 总体状态
 
+### P4 — Indexed Property Let/Set ByRef 值参数（2026-12-03，待验证）
+
+- Indexed Property Let/Set 的值参数支持 ByRef 临时变量绑定，不再因 ByRef 直接拒绝赋值。
+- ByRef 临时 cell 进入标准过程参数绑定流程，固定长度字符串参数可执行 `String * n` 截断/补空格。
+- 新增 indexed Property Let `String * 3` 回归测试，验证赋值 `ABCDE` 后属性值为 `ABC`。
+- 提交：`bf02c648`、`276ba9f3`。尚无有效 Runner 结果，待验证。
+
+
 ### P4 — 固定长度 String 数组 ReDim / Erase 生命周期（2026-12-03，待验证）
 
 - 新增动态固定长度 String 数组的 ReDim、ReDim Preserve、Erase、再次 ReDim 生命周期测试，检查既有元素宽度及新分配元素的空格默认值。
