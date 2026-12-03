@@ -1,3 +1,10 @@
+### P4 — Implements 实现成员访问级别校验（2026-12-03，待验证）
+
+- 接口实现类的 `_Interface_Member` 过程必须显式为 Private；拒绝 Public、默认访问级别、Friend、Global。
+- 类注册和接口视图调用时均检查该约束。
+- 新增非法访问级别矩阵测试与 Private 合法路径测试。
+- 提交：`e0ab8459`、`a9ba9796`、`d835fd9b`。GitHub Actions 尚无该测试提交的运行记录，待 gofmt、go test ./...、go vet ./... 验收。
+
 ### P4 — Implements 完整 AST 表达式比较（2026-12-03，待验证）
 
 - 接口签名表达式比较覆盖调用、命名参数、成员访问、索引访问、New、Missing 与 CaseTest 节点。
