@@ -2124,3 +2124,17 @@
 - 实现提交：`5f1f5ccfb4c7a1ad3ccdeb5781d434623a068a13`；测试提交：`148ab2fc27d6024ccb132d1a63ca9006ffc1489d`。
 - 尚未取得有效 Go Runner 执行记录；本项未宣称 gofmt、`go test ./...` 或 `go vet ./...` 通过。
 - 下一步：审查所有 FileSystem 元数据消费者是否统一使用该判定；补充 Provider 错误矩阵及 Open Shared/Lock 的可选能力设计，并在 Runner 恢复后执行全仓验收。
+
+
+## 2026-12-03 — 文件目录属性消费点回归扩展
+
+- 扩展 `builtin_filesystem_test.go`：目录 Provider 元数据仅设置 `vbDirectoryAttr`、不设置 `IsDir` 时，验证 `GetAttr` 返回目录属性位，`RmDir` 能正确删除目录，`ChDir` 能正确切换到该目录。
+- 同步修正测试用 `testFileSystem` 的目录识别方式，使其与 Provider 元数据契约一致，避免测试替身自身只认 `IsDir` 而掩盖解释器行为。
+- 本轮未修改生产逻辑；前一轮 `vbaFileInfoIsDir` 的统一判断已覆盖上述路径。本次新增回归用于锁定 GetAttr / RmDir / ChDir 的行为。
+- 测试提交：`2994068`。CI 仍需取得真实 Runner 执行步骤后才能验收；未宣称 gofmt、`go test ./...` 或 `go vet ./...` 通过。
+
+### 下一步
+
+1. 继续审查 FileSystem 元数据与 Provider 行为边界，重点检查 `Kill` 的通配符删除与目录条目过滤是否统一识别属性位。
+2. 设计 Open 的 Shared / Lock 扩展时保留现有 `FileSystemIO` 源码兼容性，通过独立可选能力接口实现。
+3. 处理 Actions Runner 未分配问题，取得有效的测试执行证据。
