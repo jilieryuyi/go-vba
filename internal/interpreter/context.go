@@ -2673,6 +2673,9 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 // file boundaries. Identity-less values are accepted only for explicitly
 // permitted host-injected values.
 func (c *EvaluationContext) validateVBAUDTArrayDeclarationIdentity(array runtime.Variant, declaredElement runtime.Variant, operation string) error {
+	if !array.IsArrayAllocated() {
+		return nil
+	}
 	expectedName, err := declaredElement.UserDefinedTypeName()
 	if err != nil {
 		return err
