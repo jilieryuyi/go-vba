@@ -4,6 +4,11 @@
 
 ## 1. 总体状态
 
+### CI 复核（2026-12-03）
+
+最新 HEAD `dbecdf463dc72320405e758423f1bb947c231cd6` 的 Actions run `47102282565` 为 failure；`Test (Go 1.23)` job 无步骤记录，日志端点返回 BlobNotFound，无法判定失败根因。当前不能据此判断代码测试失败或通过，需在可用 Runner 上重新执行 `gofmt`、`go test ./...`、`go vet ./...`。
+
+
 ### P4 — 固定长度 String 的 ByRef 数组参数与返回值（2026-12-03，待验证）
 
 - ByRef 数组参数支持 `Parameter.IsArray` 识别，并校验固定长度 String 数组元素宽度与形参声明一致。
