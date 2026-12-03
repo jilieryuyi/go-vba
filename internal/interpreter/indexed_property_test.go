@@ -220,6 +220,65 @@ func TestClassReadOnlyScalarPropertySetAssignmentMapsTo451(t *testing.T) {
 	}
 }
 
+
+func TestClassIndexedPropertySetAndGetPreservesObjectIdentityEndToEnd(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object"}
+	classModule := &ast.Module{
+		Name: "IndexedObjectBox",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: objectType,
+				Body: parseStatementsForContext("Set Item = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("Set mValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	box, err := ctx.Evaluate(parseExpressionForContext("New IndexedObjectBox"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := &testHostObject{members: map[string]runtime.Variant{"name": runtime.String("child")}}
+	if err := ctx.DeclareVariable("box", box); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("child", runtime.ObjectValue(child)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set box.Item(1) = child")); err != nil {
+		t.Fatalf("Set indexed object property: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("box.Item(1)"))
+	if err != nil {
+		t.Fatalf("read indexed object property: %v", err)
+	}
+	object, err := got.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if object != child {
+		t.Fatalf("indexed Property Get returned %p, want original object %p", object, child)
+	}
+}
+
 func TestHostIndexedPropertySetterByRefIndexPreservesFixedStringMetadata(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	stringType := &ast.TypeReference{Name: "String"}
