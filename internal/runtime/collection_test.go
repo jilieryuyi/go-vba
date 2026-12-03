@@ -276,3 +276,41 @@ func TestCollectionAssignmentOnNilReceiverReturnsError(t *testing.T) {
 	}
 }
 
+func TestCollectionPublicOperationsOnNilReceiverAreSafe(t *testing.T) {
+	var c *Collection
+	index := Long(1)
+	value := Long(2)
+	operations := []struct {
+		name string
+		run  func() error
+	}{
+		{"Add", func() error { return c.Add(value, "", Missing(), Missing()) }},
+		{"Item", func() error { _, err := c.Item(index); return err }},
+		{"Remove", func() error { return c.Remove(index) }},
+		{"InvokeMember Add", func() error { _, err := c.InvokeMember("Add", []Variant{value}); return err }},
+		{"InvokeMember Item", func() error { _, err := c.InvokeMember("Item", []Variant{index}); return err }},
+		{"InvokeMember Remove", func() error { _, err := c.InvokeMember("Remove", []Variant{index}); return err }},
+		{"InvokeDefault", func() error { _, err := c.InvokeDefault([]Variant{index}); return err }},
+		{"LetDefaultWithArguments", func() error { return c.LetDefaultWithArguments([]Variant{index}, value) }},
+		{"SetDefaultWithArguments", func() error { return c.SetDefaultWithArguments([]Variant{index}, Nothing()) }},
+		{"LetMemberWithArguments", func() error { return c.LetMemberWithArguments("Item", []Variant{index}, value) }},
+		{"SetMemberWithArguments", func() error { return c.SetMemberWithArguments("Item", []Variant{index}, Nothing()) }},
+		{"VBAForEach", func() error { _, err := c.VBAForEach(); return err }},
+	}
+	for _, operation := range operations {
+		t.Run(operation.name, func(t *testing.T) {
+			if err := operation.run(); err == nil {
+				t.Fatal("nil Collection operation unexpectedly succeeded")
+			}
+		})
+	}
+	if got := c.Count(); got != 0 {
+		t.Fatalf("nil Collection Count = %d, want 0", got)
+	}
+	if got, err := c.ReadMember("Count"); err != nil {
+		t.Fatalf("nil Collection Count property: %v", err)
+	} else if count, _ := got.Int64(); count != 0 {
+		t.Fatalf("nil Collection Count property = %d, want 0", count)
+	}
+}
+
