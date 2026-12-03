@@ -626,7 +626,7 @@ func TestPropertyAccessorOptionalAndParamArrayRules(t *testing.T) {
 			name: "Property Get Optional index is valid",
 			declarations: []*ast.ProcedureDeclaration{{
 				Kind: ast.PropertyGetProcedure, Name: "Item",
-				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: &ast.LiteralExpression{Token: token.Token{Kind: token.Number, Lexeme: "0"}}}},
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("0")}},
 				ReturnType: longType, Body: parseStatementsForContext("Item = 0"),
 			}},
 		},
