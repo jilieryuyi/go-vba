@@ -1,3 +1,13 @@
+## 2026-12-03 — Implements 表达式签名比较覆盖完整 AST
+
+- 扩展 `sameExpression`，新增 CallExpression（含命名参数）、MemberExpression、IndexExpression、NewExpression、MissingExpression、CaseTestExpression 的结构比较。
+- 命名参数名、成员名、类名按 VBA 标识符大小写不敏感规则比较；参数值、索引表达式和 Case 范围上下界递归比较。
+- 新增 `TestSameExpressionCoversCompositeVBAExpressions`，覆盖相同/不同调用参数、成员访问、索引访问、New、Missing 和 Case Range。
+- 实现提交：`5a1e2f93`；测试提交：`19f2d304`；测试导入格式提交：`2553dc64`。
+- 当前提交未获得可用 Actions 结果；仍需执行 gofmt、go test ./...、go vet ./...。不将其标记为通过。
+
+---
+
 ## 2026-12-03 — Implements Optional 字符串默认值大小写语义
 
 - 修复接口签名表达式比较器对所有字面量统一使用大小写不敏感比较的问题。VBA 字符串/日期字面量内容按原始值精确比较；Keyword token 仍按 VBA 语言规则忽略大小写。
