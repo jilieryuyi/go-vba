@@ -3394,3 +3394,12 @@
 - 本次仅增加解释器端到端回归测试，没有修改运行时生产行为。
 - GitHub Actions 当前 Job `runner_id=0`、`steps=[]`，属于未获得有效 Runner 的执行结果；本次提交仍需在有效 Go 1.23 Runner 上执行 `gofmt -l .`、`go test ./...`、`go vet ./...`。
 - 下一步：继续检查只读索引属性的 Let/Set 错误映射，并优先恢复可观测的 CI 验收结果。
+
+
+## 2026-12-04 — Property Optional/ParamArray 规则纠正
+- 重要纠正：上一轮将 Optional 索引参数和 Property Get ParamArray 判为合法的结论已撤销。微软 Property Get/Let 语法页显示的是通用 arglist 语法，但属性专属编译错误说明明确把 Optional/ParamArray 属性过程列为非法定义。
+- 当前 class registration 对 Property Get/Let/Set 的每个参数统一拒绝 Optional 与 ParamArray。
+- 新测试覆盖六种非法组合（Get Optional/ParamArray、Let Optional/ParamArray、Set Optional/ParamArray）以及 required Get/Let 正向用例。
+- 实现：81c515562143031eea58e06c22662ed87580e5ae；测试：b37fd3458175bf62c484a15f62790130680fc85f。
+- 后续优先：用 MS-VBAL 规范和 Office 编译器 fixture 验证该规则；然后继续默认成员 VB_UserMemId=0 的元数据提取、读写分派，不扩展 Office kernel。
+- CI 需要可观测 Go 1.23 Runner 执行 gofmt、定向测试、go test ./...、go vet ./...。
