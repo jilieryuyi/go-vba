@@ -1491,3 +1491,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Kelvin sign（K）与 ASCII k/K 的 Unicode 折叠回归测试覆盖完整键操作路径。
 - **实现状态：** 现有 `strings.EqualFold` 路径已增加 `TestCollectionKeysUseUnicodeCaseInsensitiveComparison`，覆盖查找、重复检测、Before 插入与 Remove。提交 `6978d96f`，待 Go 1.23 CI 验收。
 
+
+
+### P6-COLLECTION-FOREACH-SNAPSHOT — Collection 修改期间的 For Each 快照行为（2026-12-03）
+- [ ] 通过解释器端到端测试验证 Collection 枚举开始后发生 Add，不改变当前枚举快照。
+- [ ] 验证新增元素不会在当前 For Each 中被再次访问，集合本身仍保留新增元素。
+- **实现状态：** 新增 `TestBuiltInCollectionForEachUsesStableEnumerationSnapshot`，覆盖循环内 Add、访问次数、累计值及最终 Count。提交 `f005cf88`，待 Go 1.23 CI 验收。
+
