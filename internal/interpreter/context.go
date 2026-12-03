@@ -613,6 +613,9 @@ func (c *EvaluationContext) evaluateModuleMember(member *ast.MemberExpression) (
 	if !ok || identifier == nil {
 		return runtime.Variant{}, false, nil
 	}
+	if value, found, err := c.evaluateQualifiedEnumMember(identifier.Name, member.Name); found {
+		return value, true, err
+	}
 	module := c.modules[normalizeIdentifier(identifier.Name)]
 	if module == nil {
 		return runtime.Variant{}, false, nil
@@ -623,6 +626,89 @@ func (c *EvaluationContext) evaluateModuleMember(member *ast.MemberExpression) (
 	}
 	value, err := cell.currentValue()
 	return value, true, err
+}
+
+// evaluateQualifiedEnumMember resolves Enum.Member as a compile-time Long
+// constant. It uses the semantic constant evaluator so explicit expressions,
+// implicit ordinals, Const references and cycle detection share one definition
+// with project analysis.
+func (c *EvaluationContext) evaluateQualifiedEnumMember(enumName, memberName string) (runtime.Variant, bool, error) {
+	if c == nil {
+		return runtime.Variant{}, false, nil
+	}
+	var declaration *ast.EnumDeclaration
+	var owner *moduleRuntime
+	for _, candidate := range c.modules {
+		if candidate == nil || candidate.module == nil {
+			continue
+		}
+		for _, item := range candidate.module.Declarations {
+			enum, ok := item.(*ast.EnumDeclaration)
+			if !ok || enum == nil || !strings.EqualFold(enum.Name, enumName) {
+				continue
+			}
+			local := candidate == c.currentModule
+			access := semantic.EffectiveAccess(candidate.module.Kind, enum)
+			if !local && access != ast.PublicAccess && access != ast.GlobalAccess {
+				continue
+			}
+			if declaration != nil && owner != candidate {
+				return runtime.Variant{}, true, fmt.Errorf("%w: Enum %s", ErrAmbiguousIdentifier, enumName)
+			}
+			declaration, owner = enum, candidate
+		}
+	}
+	if declaration == nil {
+		return runtime.Variant{}, false, nil
+	}
+	foundMember := false
+	for _, item := range declaration.Members {
+		if item != nil && strings.EqualFold(item.Name, memberName) {
+			foundMember = true
+			break
+		}
+	}
+	if !foundMember {
+		return runtime.Variant{}, true, fmt.Errorf("%w: %s.%s", ErrUnknownIdentifier, enumName, memberName)
+	}
+	scope := semantic.NewScope(owner.module.Name+" Enum constants", semantic.ModuleScope, nil)
+	semantic.RegisterVBABuiltins(scope)
+	for _, item := range owner.module.Declarations {
+		switch node := item.(type) {
+		case *ast.EnumDeclaration:
+			if node == nil {
+				continue
+			}
+			if err := scope.Declare(&semantic.Symbol{Name: node.Name, Kind: semantic.EnumSymbol, Node: node, DeclarationScope: scope}); err != nil {
+				return runtime.Variant{}, true, err
+			}
+			for _, enumMember := range node.Members {
+				if enumMember == nil {
+					continue
+				}
+				if err := scope.Declare(&semantic.Symbol{Name: enumMember.Name, Kind: semantic.EnumMemberSymbol, Node: enumMember, ContainerName: node.Name, DeclarationScope: scope}); err != nil {
+					return runtime.Variant{}, true, err
+				}
+			}
+		case *ast.ConstantDeclaration:
+			if node != nil {
+				if err := scope.Declare(&semantic.Symbol{Name: node.Name, Kind: semantic.ConstantSymbol, Node: node, DeclarationScope: scope}); err != nil {
+					return runtime.Variant{}, true, err
+				}
+			}
+		}
+	}
+	value, err := semantic.EvaluateConstantExpression(&ast.MemberExpression{
+		Receiver: &ast.IdentifierExpression{Name: declaration.Name},
+		Name: memberName,
+	}, scope)
+	if err != nil {
+		return runtime.Variant{}, true, fmt.Errorf("Enum %s.%s: %w", enumName, memberName, err)
+	}
+	if value.Kind != semantic.ConstantInteger || value.Int < -2147483648 || value.Int > 2147483647 {
+		return runtime.Variant{}, true, fmt.Errorf("Enum %s.%s is not a valid Long constant", enumName, memberName)
+	}
+	return runtime.Long(int32(value.Int)), true, nil
 }
 
 func (c *EvaluationContext) assign(name string, value runtime.Variant, kind ast.AssignmentKind) error {
