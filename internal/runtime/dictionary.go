@@ -123,6 +123,51 @@ func (d *Dictionary) SetItem(key, value Variant) error {
 	return nil
 }
 
+// SetKey renames an existing key without changing its associated item or
+// insertion position. Key lookup and collision checks use the active CompareMode.
+func (d *Dictionary) SetKey(oldKey, newKey Variant) error {
+	if d == nil {
+		return ErrDictionaryKeyMissing
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	oldNormalized, err := d.key(oldKey)
+	if err != nil {
+		return err
+	}
+	newNormalized, err := d.key(newKey)
+	if err != nil {
+		return err
+	}
+	value, exists := d.values[oldNormalized]
+	if !exists {
+		return fmt.Errorf("%w: %s", ErrDictionaryKeyMissing, oldNormalized)
+	}
+	if oldNormalized != newNormalized {
+		if _, collision := d.values[newNormalized]; collision {
+			return fmt.Errorf("%w: %s", ErrDictionaryKeyExists, newNormalized)
+		}
+	}
+
+	position := -1
+	for i, existing := range d.keys {
+		normalized, keyErr := d.key(existing)
+		if keyErr == nil && normalized == oldNormalized {
+			position = i
+			break
+		}
+	}
+	if position < 0 {
+		return fmt.Errorf("%w: %s", ErrDictionaryKeyMissing, oldNormalized)
+	}
+
+	delete(d.values, oldNormalized)
+	d.values[newNormalized] = value
+	d.keys[position] = newKey.Clone()
+	return nil
+}
+
 func (d *Dictionary) Remove(key Variant) error {
 	if d == nil {
 		return ErrDictionaryKeyMissing
@@ -312,18 +357,25 @@ func (d *Dictionary) SetDefaultWithArguments(args []Variant, value Variant) erro
 	return d.LetDefaultWithArguments(args, value)
 }
 
-func (d *Dictionary) LetMemberWithArguments(name string, args []Variant, value Variant) error {
-	if !strings.EqualFold(name, "Item") {
-		return fmt.Errorf("unsupported Dictionary assignment: %s", name)
-	}
-	return d.LetDefaultWithArguments(args, value)
-}
-
 func (d *Dictionary) SetMemberWithArguments(name string, args []Variant, value Variant) error {
 	if !strings.EqualFold(name, "Item") {
 		return fmt.Errorf("unsupported Dictionary assignment: %s", name)
 	}
 	return d.SetDefaultWithArguments(args, value)
+}
+
+// LetMemberWithArguments implements indexed scalar property assignment.
+func (d *Dictionary) LetMemberWithArguments(name string, args []Variant, value Variant) error {
+	if strings.EqualFold(name, "Key") {
+		if len(args) != 1 {
+			return fmt.Errorf("Dictionary.Key expects 1 key argument")
+		}
+		return d.SetKey(args[0], value)
+	}
+	if !strings.EqualFold(name, "Item") {
+		return fmt.Errorf("unsupported Dictionary assignment: %s", name)
+	}
+	return d.LetDefaultWithArguments(args, value)
 }
 
 func (d *Dictionary) VBAForEach() (Enumerator, error) {
