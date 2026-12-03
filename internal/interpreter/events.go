@@ -95,7 +95,11 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 			if !strings.HasPrefix(procedureName, prefix) || len(procedureName) == len(prefix) {
 				continue
 			}
-			// Use the normalized identifier for slicing as well as prefix matching.\n\t\t\t// Case folding can change UTF-8 byte length (for example, the Kelvin\n\t\t\t// sign K folds to k), so slicing the original name by len(fieldName)\n\t\t\t// can select the wrong event suffix or even split a rune.\n\t\t\teventName := procedureName[len(prefix):]
+			// Use the normalized identifier for slicing as well as prefix matching.
+			// Case folding can change UTF-8 byte length (for example, the Kelvin
+			// sign K folds to k), so slicing the original name by len(fieldName)
+			// can select the wrong event suffix or even split a rune.
+			eventName := procedureName[len(prefix):]
 			handler := procedure
 			generation := nextGeneration
 			unsubscribe, err := source.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
