@@ -433,3 +433,13 @@ func TestRandomFileUDTRecordRequiresMatchingRecordLengthAndType(t *testing.T) {
 		t.Fatal("expected UDT type mismatch")
 	}
 }
+
+
+func TestVBAUDTLayoutRejectsOversizedRecordBeforeAllocation(t *testing.T) {
+	_, err := NewVBAUDTLayout("Oversized", []VBAUDTFieldLayout{
+		{Name: "Value", Kind: runtime.ByteKind, Offset: 1 << 24},
+	})
+	if err == nil {
+		t.Fatal("expected record size limit error")
+	}
+}
