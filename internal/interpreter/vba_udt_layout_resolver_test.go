@@ -92,3 +92,34 @@ func TestBuildVBAUDTLayoutRejectsUnsupportedStorageMetadata(t *testing.T) {
 		}
 	}
 }
+
+
+func TestRegisterVBAUDTLayoutPreservesProfileTailPadding(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterModule(&ast.Module{
+		Name: "TailPadding",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Byte"),
+			}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := ctx.BuildVBAUDTLayout("TailPadding", "Record", VBAUDTLayoutProfile{
+		StructAlignment: 8,
+		FieldAlignment: map[runtime.Kind]int{runtime.ByteKind: 1},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if layout.Size != 8 {
+		t.Fatalf("built size = %d, want 8 bytes including tail padding", layout.Size)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	if got := ctx.udtLayouts["record"].Size; got != 8 {
+		t.Fatalf("registered size = %d, want 8 bytes including tail padding", got)
+	}
+}
