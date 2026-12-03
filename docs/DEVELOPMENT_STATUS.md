@@ -3787,3 +3787,13 @@
 - 对照 Microsoft Learn《Name statement》后，修正 Provider 注释：VBA 允许移动文件到其他驱动器；但目录/文件夹只能在同一驱动器内重命名，不能跨驱动器移动。
 - 因此 `ErrDifferentDrive` 不应被 Provider 对所有跨卷文件操作一概返回；应针对实际受限制的操作（尤其目录重命名）返回。解释器不自行解析宿主路径或推断驱动器，仍由 Provider 根据其路径命名空间判断。
 - 代码注释提交：`2c6f9ad357e6af2f42a6c4f4773444e3ba0814d8`。这是 Provider 契约澄清，不改变 FileSystem 接口和运行时行为。
+
+
+## 2026-12-03 — 区分 VBA 53 与 76（待验收）
+
+- 对照 Microsoft Learn《Path not found (Error 76)》确认 76 用于文件/磁盘访问时路径链路无法解析，文档明确列出 Open、MkDir、ChDir、RmDir 等操作；它不能与“文件本身不存在”统一处理。
+- 新增 Provider 可返回的解释器 sentinel `ErrPathNotFound`，映射 VBA 76；原有 `fs.ErrNotExist` 仍映射 VBA 53，避免破坏 FileCopy/Kill 等文件缺失语义。
+- `RmDir`、`ChDir` 的 Stat 预检查若收到 `fs.ErrNotExist`，会同时保留原始 cause 与 `ErrPathNotFound`，按目录路径语义映射 76；`MkDir` 等 Provider 可直接返回 `ErrPathNotFound` 表示父路径缺失。
+- `VBAErrorCatalog` 新增 76 的标准名称与描述；runtime 错误映射测试新增 76；新增 `builtin_filesystem_path_errors_test.go` 覆盖 MkDir/RmDir/ChDir 的端到端路径缺失场景。
+- 相关提交：`ae1eaccb`（sentinel/mapping）、`30587ba9`（catalog）、`aa9efb49`（mapping tests）、`0b4ffeda` / `884f0a96` / `ebbcd5c4`（filesystem mapping/fix）、`b27a38b7`（end-to-end tests）。
+- 本轮未在可用环境执行 Go 测试；该实现与测试均待真实 Go 1.23 CI 验收。Actions runner 仍需核实。
