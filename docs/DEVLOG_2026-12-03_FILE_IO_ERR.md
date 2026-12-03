@@ -67,3 +67,12 @@
 - 测试提交：9c4259a2f74cc0446e4f8c036305c68bc78c1a48。
 - 最新 Actions Run 47078122556 仍然 Job failure，Job 144154628219 的 steps=null、logs_url=null；没有 Runner 实际执行证据。不能据此判断新测试源码失败或通过。
 - 总体登记进度保持 342/524（约 65.3%），新测试未计入已验收任务。
+
+
+## 2026-12-03 — 显式布局 UDT 文件 codec（实现层，待 Office 差分验收）
+
+- 新增 internal/interpreter/vba_udt_file_codec.go：使用 Host/VBA 布局解析器提供的字段偏移、字段 Kind 和记录总长编码/解码 UDT；不使用 Go struct 内存布局，也不自行猜测 Office 对齐规则。
+- 当前 codec 支持固定宽度标量字段，保留 UDT 类型名与 destination identity；支持显式 padding；校验字段重名、字段区间越界、字段重叠、值/布局类型不一致及截断记录。
+- 新增 vba_binary_codec_test.go 测试：显式偏移与 padding 往返、UDT identity 保留、重叠/越界/重复字段拒绝、类型不匹配及截断记录拒绝。
+- 代码提交：e5eec44（codec）、7af18c7（测试）。尚未接入 VBA Put/Get 语句执行链；尚未使用 Microsoft Office 实测确认具体 UDT 字段偏移/对齐，也不覆盖固定长度 String、数组字段、嵌套 UDT、指针/对象字段。
+- 该工作属于 codec 基础能力，不登记为完整 UDT 文件 I/O 兼容项；总体验收进度保持 342/524（约 65.3%）。
