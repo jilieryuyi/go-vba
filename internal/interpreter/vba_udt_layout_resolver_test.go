@@ -172,6 +172,46 @@ func TestBuildVBAUDTLayoutSupportsFixedArraysAndASCIIStrings(t *testing.T) {
 	}
 }
 
+func TestBuildVBAUDTLayoutSupportsFixedArraysOfNestedUDTs(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	module := &ast.Module{
+		Name: "NestedArrays",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Point", Fields: []*ast.VariableDeclarator{
+				udtField("X", "Long"), udtField("Y", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "Drawing", Fields: []*ast.VariableDeclarator{
+				{Name: "Points", Type: udtType("Point"), IsArray: true, Dimensions: []*ast.ArrayBound{
+					{Lower: resolverInteger(1), Upper: resolverInteger(2)},
+				}},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := ctx.BuildVBAUDTLayout("NestedArrays", "Drawing", VBAUDTLayoutProfile{
+		StructAlignment: 4,
+		FieldAlignment: map[runtime.Kind]int{runtime.LongKind: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	field := layout.Fields[0]
+	if field.Kind != runtime.ArrayKind || field.ElementKind != runtime.UserDefinedKind {
+		t.Fatalf("field layout = %#v, want array of UDT", field)
+	}
+	if field.ArrayElementNested == nil || field.ArrayElementNested.Name != "Point" || field.ArrayElementNested.Size != 8 {
+		t.Fatalf("nested array element layout = %#v, want Point size 8", field.ArrayElementNested)
+	}
+	if field.Size != 16 || len(field.ArrayBounds) != 1 || field.ArrayBounds[0] != (runtime.ArrayBound{Lower: 1, Upper: 2}) {
+		t.Fatalf("array layout size/bounds = %d/%#v, want 16 bytes and 1 To 2", field.Size, field.ArrayBounds)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatalf("register nested UDT array layout: %v", err)
+	}
+}
+
 func TestBuildVBAUDTLayoutRejectsNonLiteralArrayBoundsAndUnprofiledStrings(t *testing.T) {
 	for _, tc := range []struct {
 		name string
