@@ -1,3 +1,10 @@
+## 2026-12-03 — CI 状态复核
+
+- 最新 HEAD `dbecdf463dc72320405e758423f1bb947c231cd6` 对应 GitHub Actions run `47102282565`，结论为 failure；job `Test (Go 1.23)` 已结束，但 GitHub 返回的 job steps 为空，日志下载端点返回 BlobNotFound，无法确认失败发生在 runner 分配、checkout 还是测试阶段。
+- 因无可读日志和步骤，不将失败归因于代码，也不宣称测试通过。后续应在可用 Runner 环境执行 `gofmt`、`go test ./...`、`go vet ./...` 并记录实际输出。
+
+---
+
 ## 2026-12-03 — 固定长度 String 的 ByRef 数组参数与返回值
 
 - ByRef 数组参数识别 `Parameter.IsArray`，不再只依赖显式维度列表；保持已分配数组按声明 rank 检查、动态未分配数组允许后续分配的既有行为。
