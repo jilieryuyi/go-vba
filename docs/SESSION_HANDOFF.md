@@ -4,6 +4,7 @@
 - 新增 TestPrivatePropertySetValidatesReferenceValueType：Private Property Set Object/Variant 通过，Long 拒绝；Private Property Let Long 通过。
 - 实现提交：843496b42930b521dac31738521c0109d4adac4e；测试提交：776f391f1fbc1e73c4f748023316964c5ae9ca2f。
 - 待有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...。
+- CI：Run 47207462909（Go 1.23）重跑已触发；原 Job 144615466648 failure，但 steps/logs_url 为空，没有 Runner 运行记录。当前不能据此判定代码失败或通过。
 - 后续继续审查 Property Get/Let/Set 访问级别组合、默认成员和命名参数绑定；不要把声明期检查扩展成未经验证的 VBA 规则。
 
 ---
