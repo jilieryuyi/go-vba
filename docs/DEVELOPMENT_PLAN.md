@@ -1656,3 +1656,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
 - **依据：** Microsoft Learn Property Get/Let/Set 语法与 Writing a property procedure。
 - **实现提交：** 25d57245468d82d804adf8a3785d15a8d162f04e；**测试提交：** 26bfa9452e2b5eb7c370ae98af51081e5169f8ab、c061716c7b2e282e78da6ad8bdd0ba2ebb8bf28c、93b078651313af2f4b6e8879e73b270eb6460389。
+
+
+### P6-PROPERTY-ARGUMENT-RULE-CORRECTION — Property Optional/ParamArray 规则回正（2026-12-04）
+- [x] 撤销上一条 P6-PROPERTY-OPTIONAL-INDEX-ARGUMENTS 中“属性索引参数允许 Optional/ParamArray”的错误结论。
+- [x] 按 Microsoft Learn 的属性定义不一致编译错误说明，Property Get/Let/Set 的参数列表均拒绝 Optional 与 ParamArray。
+- [x] 增加 Get Optional、Get ParamArray、Let 索引 Optional/ParamArray、Set Optional/ParamArray 的注册期拒绝测试；保留普通必需参数正向测试。
+- [ ] Go 1.23 CI 在可观测 Runner 上执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
+- **规范说明：** Property Get/Let 语法页展示通用 arglist 语法，但属性专属编译错误页明确说明属性过程不允许 Optional/ParamArray；实现按属性专属错误规则收敛，后续可用 MS-VBAL 规范和 Office 编译器样例继续交叉验证。
+- **实现提交：** 81c515562143031eea58e06c22662ed87580e5ae；**测试提交：** b37fd3458175bf62c484a15f62790130680fc85f。
