@@ -323,3 +323,33 @@ func TestDictionaryPortableComparerStillRejectsHostModes(t *testing.T) {
 		}
 	}
 }
+
+
+type dictionaryObjectIdentity struct { value int }
+
+func TestDictionaryObjectItemsPreserveHostObjectIdentity(t *testing.T) {
+	original := &dictionaryObjectIdentity{value: 42}
+	d := NewDictionary()
+	if err := d.Add(String("object"), ObjectValue(original)); err != nil { t.Fatal(err) }
+	got, err := d.Item(String("object"))
+	if err != nil { t.Fatal(err) }
+	object, err := got.Object()
+	if err != nil { t.Fatal(err) }
+	if object != original { t.Fatalf("Item object identity = %p, want %p", object, original) }
+	items, err := d.Items().ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	itemObject, err := items.Object()
+	if err != nil { t.Fatal(err) }
+	if itemObject != original { t.Fatalf("Items()[0] object identity = %p, want %p", itemObject, original) }
+}
+
+func TestDictionarySetItemPreservesObjectReferenceIdentity(t *testing.T) {
+	original := &dictionaryObjectIdentity{value: 7}
+	d := NewDictionary()
+	if err := d.SetItem(String("object"), ObjectValue(original)); err != nil { t.Fatal(err) }
+	got, err := d.Item(String("object"))
+	if err != nil { t.Fatal(err) }
+	object, err := got.Object()
+	if err != nil { t.Fatal(err) }
+	if object != original { t.Fatalf("SetItem object identity = %p, want %p", object, original) }
+}
