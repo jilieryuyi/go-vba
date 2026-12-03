@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
@@ -151,4 +150,3 @@ func VBAUDTScalarAlignmentProfile(structAlignment int, alignments map[runtime.Ki
 	return VBAUDTLayoutProfile{FieldAlignment: copied, StructAlignment: structAlignment}
 }
 
-var _ = (*ast.UserTypeDeclaration)(nil)
