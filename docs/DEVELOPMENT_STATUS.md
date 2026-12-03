@@ -3999,3 +3999,12 @@
 - CI 工作流配置检查显示 .github/workflows/ci.yml 已正确声明 push/main、Go 1.23、gofmt、`go test ./...`、`go vet ./...`。但历史 Job 在创建后约数秒即失败，`runner_id=0`、`runner_name` 为空、`steps=[]`，无日志；这属于 Actions 未启动 Runner 的环境现象，不能据此判断测试失败，也不能作为测试通过证据。当前仍未获得有效执行结果。
 
 - 追加二维嵌套 UDT 数组 codec 测试，覆盖 `(-1 To 0, 3 To 4)` 非零/负下界、四个元素的坐标读回、32 字节布局和 Encode→Decode→Encode 字节一致性；提交 `87e3b681619068765634adab7bdcff831f37cf2b`。
+
+
+### 2026-12-03 — ByRef UDT 数组参数语义回归
+
+- 新增 `TestByRefUDTArrayParameterMutatesCallerElements`：声明 `Record` 固定数组，通过 ByRef 数组参数传入过程，在被调过程内修改不同元素的字段，断言调用方数组元素同步变化。
+- 新增 `TestByRefUDTArrayParameterRejectsDifferentElementType`：`RecordB()` 不得传给 `RecordA()` ByRef 数组参数，验证元素 UDT 类型身份校验。
+- 生产调用路径已存在数组 rank、元素 kind、UDT 名称与声明 identity 检查及引用绑定；本轮补充了过程调用层的行为回归测试，没有改变参数绑定实现。
+- 提交：`d2f7ce34d38fa08a07d16fc963255cb9267a0b9e`、`5f43e887c2838f120fd27d33806548c780a973d6`。
+- 尚未获得有效 Go 测试结果：GitHub Actions Job 仍未启动 Runner（无 steps / logs）。
