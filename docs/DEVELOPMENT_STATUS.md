@@ -3615,3 +3615,11 @@
 - 新增 CR lookahead rewind 故障注入测试；新增 LOF/EOF 的 Provider `fs.ErrPermission` 错误映射 70 测试。
 - 实现提交：`40e63a1`；测试提交：`338cd8e`、`0e2af0c`。
 - 验收：尚未获得有效 Runner steps；未声称 gofmt / `go test ./...` / `go vet ./...` 通过，本批不计入已验收进度。
+
+
+### P12 — HostError 包装保真与 Random 记录边界测试（2026-12-03，待验收）
+
+- 新增 `MapExecutionError` 对经过多层 `fmt.Errorf("%w")` 包装的 HostError 元数据回归测试：覆盖 HostError.Number=0 时按 `fs.ErrPermission` 分类为 VBA 70，同时保留宿主 Description、Source、HelpFile、HelpContext；覆盖宿主显式 Number=440 时不被底层 cause 覆盖。
+- 新增 Random 记录偏移乘法溢出测试，以及 Random Get 读取不完整记录时 `io.ErrUnexpectedEOF` 到 VBA 62 的映射测试。
+- 提交：`5d2128e`、`bcf52b5`、`23f719c`。
+- 验收：未获得有效 Actions Runner steps/logs；本轮测试未执行，不计入已验收进度。
