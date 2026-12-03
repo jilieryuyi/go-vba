@@ -1,3 +1,13 @@
+## 2026-12-03 — 嵌套 WithEvents 错误与外层 Resume Next
+
+- 在 `internal/interpreter/with_events_test.go` 新增 `TestOuterHandlerResumeNextHandlesNestedEventCallbackError`。
+- 场景：外层 WithEvents handler 设置 `On Error Resume Next`，调用内层事件源；内层 handler 抛出 `Err.Raise 778`。预期错误由外层 handler 当前调用语句接管，随后继续执行 `lastValue = value + 100`。
+- 断言：外层 handler 后续语句执行（7 → 107）、`Err.Number = 778`、错误处理模式不泄漏到根调用方，且根级 procedures/Options/currentModule/currentObject/Variables/执行深度恢复。
+- 提交：测试 `b7810d35`。当前尚未取得对应 Actions 运行结果；保持待验证，不宣称 Go 测试通过。
+- 下一步：核对该提交的 Actions 与日志；若 Runner 可用，执行 Go 1.23 的 gofmt、go test ./...、go vet ./...。若测试失败，先定位错误是在嵌套事件传播、handler error state 还是 frame restore，再修改生产路径。
+ 
+---
+
 ## 2026-12-03 — 多接口视图之间转换与对象身份回归测试
 
 - 扩展 `TestImplementsInterfaceViewDispatchAndIdentity`：在已有同一对象实现 IReader/IWriter 的场景中，增加 `Set writer = reader`，验证接口视图可以重新投影到另一个已实现接口。
