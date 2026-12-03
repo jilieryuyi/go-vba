@@ -260,7 +260,7 @@ func encodeVBAFileDynamicUDTArray(layout VBAUDTLayout, array runtime.Variant) ([
 			return nil, fmt.Errorf("VBA UDT dynamic array %s: dimension %d bounds exceed VBA Long", layout.Name, i+1)
 		}
 		count := bound.Upper-bound.Lower+1
-		if count <= 0 || count > math.MaxUint32 { return nil, fmt.Errorf("VBA UDT dynamic array %s: invalid dimension %d size", layout.Name, i+1) }
+		if count <= 0 || count > int64(^uint32(0)) { return nil, fmt.Errorf("VBA UDT dynamic array %s: invalid dimension %d size", layout.Name, i+1) }
 		offset := 2+i*8
 		binary.LittleEndian.PutUint32(descriptor[offset:offset+4], uint32(count))
 		binary.LittleEndian.PutUint32(descriptor[offset+4:offset+8], uint32(int32(bound.Lower)))
@@ -285,7 +285,7 @@ func decodeVBAFileDynamicUDTArray(layout VBAUDTLayout, elementDefault runtime.Va
 		offset:=2+i*8
 		count:=uint64(binary.LittleEndian.Uint32(data[offset:offset+4]))
 		lower:=int64(int32(binary.LittleEndian.Uint32(data[offset+4:offset+8])))
-		if count==0 || count>math.MaxUint32 { return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: invalid dimension %d size",i+1) }
+		if count==0 || count>int64(^uint32(0)) { return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: invalid dimension %d size",i+1) }
 		upper:=lower+int64(count)-1
 		if upper>math.MaxInt32 { return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: dimension %d upper bound overflows VBA Long",i+1) }
 		bounds[i]=runtime.ArrayBound{Lower:lower,Upper:upper}
