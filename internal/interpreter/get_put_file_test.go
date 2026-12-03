@@ -849,3 +849,83 @@ func TestBinaryGetPutNestedUDTArrayPreservesDeclarationIdentityFromSource(t *tes
 		t.Fatalf("Binary UDT array file size = %d, want 16", size)
 	}
 }
+
+
+func TestBinaryAndRandomGetPutFixedUDTArrayFromSource(t *testing.T) {
+	for _, mode := range []string{"Binary", "Random"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			fileName := "points.bin"
+			openStatement := "Open \"points.bin\" For Binary Access Read Write As #44"
+			putGet := "Put #44,, points\npoints(1).X = 0\npoints(1).Y = 0\npoints(2).X = 0\npoints(2).Y = 0\nSeek #44, 1\nGet #44,, points\nClose #44"
+			if mode == "Random" {
+				fileName = "points.dat"
+				openStatement = "Open \"points.dat\" For Random As #44 Len = 20"
+				putGet = "Put #44, 1, points\npoints(1).X = 0\npoints(1).Y = 0\npoints(2).X = 0\npoints(2).Y = 0\nGet #44, 1, points\nClose #44"
+			}
+			fs.files[fileName] = &memoryVBAStream{}
+			layout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
+				{Name: "X", Kind: runtime.LongKind, Offset: 0},
+				{Name: "Y", Kind: runtime.LongKind, Offset: 4},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+				t.Fatal(err)
+			}
+			defaultPoint := runtime.UserDefinedValueWithIdentity("Point", "project:files:point-default", map[string]runtime.Variant{
+				"X": runtime.Long(0), "Y": runtime.Long(0),
+			})
+			points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, defaultPoint)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index, pair := range [][2]int32{{101, 102}, {201, 202}} {
+				point := runtime.UserDefinedValueWithIdentity("Point", fmt.Sprintf("project:files:point:%d", index+1), map[string]runtime.Variant{
+					"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+				})
+				if err := points.SetArrayAt([]int64{int64(index + 1)}, point); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := ctx.Variables.Declare("points", points, false); err != nil {
+				t.Fatal(err)
+			}
+			cell, err := ctx.findVisibleVariable("points")
+			if err != nil {
+				t.Fatal(err)
+			}
+			cell.arrayDeclared = true
+			cell.arrayFixed = true
+			cell.arrayElementDefault = defaultPoint
+			executeFileSource(t, ctx, openStatement+"\n"+putGet)
+			got, err := ctx.Variables.Get("points")
+			if err != nil {
+				t.Fatal(err)
+			}
+			elements, err := got.Elements()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index, want := range [][2]int64{{101, 102}, {201, 202}} {
+				identity, _ := elements[index].UserDefinedTypeIdentity()
+				x, _ := elements[index].Field("X")
+				y, _ := elements[index].Field("Y")
+				xv, _ := x.Int64()
+				yv, _ := y.Int64()
+				wantIdentity := fmt.Sprintf("project:files:point:%d", index+1)
+				if identity != wantIdentity || xv != want[0] || yv != want[1] {
+					t.Fatalf("element %d: identity=%q X=%d Y=%d; want %q (%d,%d)", index, identity, xv, yv, wantIdentity, want[0], want[1])
+				}
+			}
+			wantSize := 16
+			if mode == "Random" {
+				wantSize = 20
+			}
+			if size := len(fs.files[fileName].data); size != wantSize {
+				t.Fatalf("file size = %d, want %d", size, wantSize)
+			}
+		})
+	}
+}
