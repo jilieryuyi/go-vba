@@ -1,3 +1,14 @@
+## 2026-12-03 — 固定长度 String 的 ByRef 数组参数与返回值
+
+- ByRef 数组参数识别 `Parameter.IsArray`，不再只依赖显式维度列表；保持已分配数组按声明 rank 检查、动态未分配数组允许后续分配的既有行为。
+- ByRef `String * n` 数组参数新增元素宽度一致性检查：调用方数组元素声明宽度必须与形参匹配，防止引用绑定后过程内写入产生宽度语义漂移。
+- Function 和 Property Get 的固定长度 String 返回变量现在注册固定长度元数据；过程体内对函数名/属性名的赋值会按长度截断或补空格。
+- 新增 `TestByRefFixedLengthStringArrayRequiresMatchingElementWidth`、`TestFixedLengthStringFunctionAndPropertyGetResults`。
+- 本轮提交：`fde4741d`、`87adfa51`、`2e19bc76`、`443835e2`。未取得有效 Runner 结果，测试待验证。
+- 剩余：固定长度 String 数组整体复制/赋值路径、Property Let/Set 的完整宿主属性调用链差分验证、UTF-16 孤立代理项/BSTR 表示；不要把 Go rune 字符数作为 VBA 固定长度依据。
+
+---
+
 ## 2026-12-03 — 固定长度 String 的 UDT 字段与数组元素
 
 - `variable` 增加 `arrayElementFixedStringLength`，让数组元素代理存储单元能继承声明元素的固定宽度。
