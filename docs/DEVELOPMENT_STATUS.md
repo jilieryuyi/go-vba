@@ -1,3 +1,12 @@
+### P5-04 — 宿主类成员 ByRef 写回接口（2026-12-04，待 CI 验收）
+- 新增 `classInstance.InvokeMemberWithWriteBack`，在原有 `InvokeMember` 值调用 API 之外，为宿主适配层提供显式 ByRef 写回结果。
+- 新接口返回调用结果及更新后的参数副本；仅对实际绑定到 ByRef 形参的输入位置写回，ByVal 参数保持调用前值。调用失败时返回原始参数副本，不把部分写回伪装成成功结果。
+- 将宿主参数结构校验、Optional 默认值/Missing 和 ParamArray 打包提取到 `bindHostMemberArguments`，普通调用和写回调用共享同一绑定路径，避免两套规则漂移。
+- 新增 `TestHostClassInvocationReturnsByRefWriteBackValues`：ByRef Long 从 10 更新为 15，ByVal 参数仍为 5（过程内部将其改为 999 不应写回）。
+- 实现提交：`13079668925d49e10fab990e41e82fcd6d3c5f12`；测试提交：`dbe26ecfbdca4c876cb19b94efd081b25d77d8b2`。
+- 该接口返回参数副本，不会自动修改宿主自己的变量；Office/宿主 Adapter 应在确认调用成功后，将返回值写回其可变存储位置。命名参数仍由 AST 调用路径负责。
+- 尚未获得有效 GitHub Runner 的 gofmt、定向测试、`go test ./...`、`go vet ./...` 日志，本项待 CI 验收。
+
 ### P5-03 — Host class invocation 空参数边界（2026-12-04，待 CI 验收）
 - 在前一轮 Optional 默认值与 ParamArray 宿主调用实现上，增加两个边界回归：零个实参时 ParamArray 必须成为合法的零长度 Variant 数组；无默认值的 Optional Variant 必须以 Missing 进入被调过程。
 - 新增 `TestHostClassInvocationPreservesEmptyParamArrayAndMissingOptional`，检查返回数组维度边界为 `0 To -1`，并检查 Optional Variant 的运行时 Kind 为 Missing。
