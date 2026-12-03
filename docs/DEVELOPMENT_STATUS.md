@@ -3988,3 +3988,12 @@
 - 新增源码级 `Open For Random` / `Put #` / 修改嵌套数组元素 / `Get #` 集成测试，验证字段值读回及每个数组元素 identity 保留。
 - 提交：`189f54d4`、`d55cf73b`、`2a44c93f`、`2b25b142`、`19d21d29`、`4028c76a`、`98c342b7`。
 - GitHub Actions Run `47090790167` 失败，但 Job 返回空 steps、无日志 URL，无法判断为代码失败还是 Runner/Actions 环境异常；尚未取得 gofmt、`go test ./...`、`go vet ./...` 的执行证据。本批不计入已验收完成数。
+
+
+### 2026-12-03 — Binary 模式嵌套 UDT 数组 Get/Put 源码回归
+
+- 新增 `TestBinaryGetPutNestedUDTArrayPreservesDeclarationIdentityFromSource`，走真实源码 `Open For Binary` → `Put #` → 修改两个嵌套元素 → `Seek` → `Get #` → `Close`。
+- 覆盖非零下界 `-1 To 0`、两个 `Point` UDT 元素的字段恢复、父 UDT 与各数组元素的声明 identity 保留，以及二进制记录长度精确为 16 字节。
+- 本轮为测试覆盖扩展，未改动 Binary 生产执行逻辑；Random 模式的嵌套数组回写修复仍由上一轮提交提供。
+- 提交：`9bda070066a30707f7110ecb4111cc666e1b2b69`。
+- CI 工作流配置检查显示 .github/workflows/ci.yml 已正确声明 push/main、Go 1.23、gofmt、`go test ./...`、`go vet ./...`。但历史 Job 在创建后约数秒即失败，`runner_id=0`、`runner_name` 为空、`steps=[]`，无日志；这属于 Actions 未启动 Runner 的环境现象，不能据此判断测试失败，也不能作为测试通过证据。当前仍未获得有效执行结果。
