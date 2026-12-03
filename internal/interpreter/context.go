@@ -2487,6 +2487,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	variantTarget := cell.declaredVariant
 	dynamicArray := current.Kind() == runtime.ArrayKind && cell.arrayDeclared && !cell.arrayFixed
 	var udtLayout *VBAUDTLayout
+	var udtArrayLayout *VBAUDTLayout
 	if current.Kind() == runtime.UserDefinedKind {
 		typeName, typeErr := current.UserDefinedTypeName()
 		if typeErr != nil {
@@ -2497,6 +2498,16 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			return fmt.Errorf("Get: UDT %s has no explicitly registered byte layout", typeName)
 		}
 		udtLayout = &layout
+	} else if current.Kind() == runtime.ArrayKind && cell.arrayElementDefault.Kind() == runtime.UserDefinedKind {
+		typeName, typeErr := cell.arrayElementDefault.UserDefinedTypeName()
+		if typeErr != nil {
+			return typeErr
+		}
+		layout, exists := c.udtLayouts[normalizeIdentifier(typeName)]
+		if !exists {
+			return fmt.Errorf("Get: UDT array element %s has no explicitly registered byte layout", typeName)
+		}
+		udtArrayLayout = &layout
 	}
 	file := c.openFile(number, "Get")
 	if file == nil {
@@ -2510,19 +2521,27 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 				if arrayErr != nil {
 					return arrayErr
 				}
-				for _, element := range elements {
-					width, widthErr := vbaFileValueSize(element.Kind())
-					if widthErr != nil {
-						return widthErr
-					}
-					if size > int(^uint(0)>>1)-width {
-						return fmt.Errorf("Get: array byte length overflow")
-					}
-					size += width
-				}
 				if len(elements) == 0 {
 					return fmt.Errorf("Get: unallocated or empty arrays are not supported in Binary or fixed-array mode")
 				}
+				if udtArrayLayout != nil {
+					if udtArrayLayout.Size > 0 && len(elements) > int(^uint(0)>>1)/udtArrayLayout.Size {
+						return fmt.Errorf("Get: UDT array byte length overflow")
+					}
+					size = len(elements) * udtArrayLayout.Size
+				} else {
+					for _, element := range elements {
+						width, widthErr := vbaFileValueSize(element.Kind())
+						if widthErr != nil {
+							return widthErr
+						}
+						if size > int(^uint(0)>>1)-width {
+							return fmt.Errorf("Get: array byte length overflow")
+						}
+						size += width
+					}
+				}
+			}
 			}
 		} else if udtLayout != nil {
 			size = udtLayout.Size
@@ -2623,6 +2642,8 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	} else if current.Kind() == runtime.ArrayKind {
 		if file.mode == VBAFileRandom && dynamicArray {
 			value, err = decodeVBAFileDynamicArray(cell.arrayElementDefault, data)
+		} else if udtArrayLayout != nil {
+			value, err = decodeVBAFileUDTArrayInto(*udtArrayLayout, current, data)
 		} else {
 			value, err = decodeVBAFileArray(current, data)
 		}
@@ -2667,7 +2688,21 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		return fmt.Errorf("Put: file number %d is not open", number)
 	}
 	var data []byte
-	if value.Kind() == runtime.UserDefinedKind {
+	if value.Kind() == runtime.ArrayKind && cellHasUDTArrayElement(c, statement.Value, dynamicArray) {
+		cell, cellErr := c.fileArrayVariableCell(statement.Value)
+		if cellErr != nil {
+			return cellErr
+		}
+		typeName, typeErr := cell.arrayElementDefault.UserDefinedTypeName()
+		if typeErr != nil {
+			return typeErr
+		}
+		layout, exists := c.udtLayouts[normalizeIdentifier(typeName)]
+		if !exists {
+			return fmt.Errorf("Put: UDT array element %s has no explicitly registered byte layout", typeName)
+		}
+		data, err = encodeVBAFileUDTArray(layout, value)
+	} else if value.Kind() == runtime.UserDefinedKind {
 		typeName, typeErr := value.UserDefinedTypeName()
 		if typeErr != nil {
 			return typeErr
