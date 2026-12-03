@@ -1566,3 +1566,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证 SetDefaultWithArguments 写入对象引用及 Nothing 后，默认 Item 读取结果保持一致。
 - [ ] Go 1.23 CI 执行并通过 Runtime 与 Interpreter 全量测试。
 - **实现提交：** c8302f09（测试覆盖；本轮未改变生产语义）。
+
+### P6-COLLECTION-LET-SET-VALIDATION — 默认 Item 赋值参数约束（2026-12-03）
+- [x] LetDefaultWithArguments 标量赋值路径增加回归测试。
+- [x] SetDefaultWithArguments 拒绝非 Object/Nothing 值，并验证失败不修改原条目。
+- [ ] Interpreter 级 Let/Set 语法执行与 VBA 行为差异测试（需确认 Collection.Item 的真实 Office 行为后验收）。
+- **测试提交：** 6db314bd；本轮未改变生产实现。
