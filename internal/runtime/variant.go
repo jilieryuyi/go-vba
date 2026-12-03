@@ -260,6 +260,12 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 				return err
 			}
 			value = converted
+			if enumName, enumIdentity, isEnum := v.arrayDefault.EnumType(); isEnum && value.Kind() == LongKind {
+				value, err = value.WithEnumType(enumName, enumIdentity)
+				if err != nil {
+					return err
+				}
+			}
 		}
 	}
 	v.array[offset] = value.Clone()
