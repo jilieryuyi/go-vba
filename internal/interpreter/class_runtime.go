@@ -1562,6 +1562,33 @@ func cloneHostCallArguments(values []HostCallArgument) []HostCallArgument {
 	return cloned
 }
 
+// AssignPropertyWithNamedArguments invokes a public Property Let/Set using
+// host-supplied positional and named arguments. The final argument is the
+// property's assigned value and participates in the same name binding.
+func (o *classInstance) AssignPropertyWithNamedArguments(name string, supplied []HostCallArgument, kind ast.AssignmentKind) error {
+	if err := o.ensureAlive(); err != nil {
+		return err
+	}
+	procedureKind := ast.PropertyLetProcedure
+	if kind == ast.SetAssignment {
+		procedureKind = ast.PropertySetProcedure
+	} else if kind != ast.LetAssignment {
+		return fmt.Errorf("%w: invalid property assignment kind", ErrUnsupportedArgument)
+	}
+	procedure := o.findProcedure(name, procedureKind)
+	if procedure == nil {
+		return fmt.Errorf("%w: property setter %s not found", ErrUnknownProcedure, name)
+	}
+	if err := o.checkProcedureAccess(procedure); err != nil {
+		return err
+	}
+	if len(supplied) != len(procedure.Parameters) {
+		return fmt.Errorf("%w: %w: property setter %s requires %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, name, len(procedure.Parameters), len(supplied))
+	}
+	_, _, err := o.invokeNamedProcedure(procedure, supplied)
+	return err
+}
+
 // InvokeMemberWithWriteBack invokes a class member using host-supplied positional
 // values and returns updated copies of arguments whose declared parameters are
 // ByRef. The caller can explicitly apply those values to its own storage.
