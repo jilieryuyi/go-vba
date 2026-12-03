@@ -1,3 +1,12 @@
+## 2026-12-03 — 固定长度 String 默认值初始化
+
+- `EvaluationContext.variableDefaultForType` 现在识别 `String * n` 声明：要求长度是 1..1 MiB 范围内的正整数常量，并在变量/UDT 字段初始化时生成恰好 n 个空格。
+- 新增 `TestFixedLengthStringDefaultsAreSpacePadded`，覆盖直接模块变量及 UDT 的多个固定长度 String 字段，验证初始化长度和空格填充。
+- 本轮补齐的是声明初始化语义，不代表固定长度字符串赋值时的截断/补齐、Unicode/代码页规则已实现；这些仍需单独设计与 Office 差分验证。
+- 提交：生产实现 `a9ad4f25`；回归测试 `bc82832e`。尚无有效 CI Runner 结果，待验证。
+
+---
+
 ## 2026-12-03 — ByVal UDT 多字段共享 Host Object 身份
 
 - 新增 `TestByValVariantUDTPreservesAliasedHostObjectFields`：同一个 Host Object 同时存入 UDT 的 Left / Right 两个字段，通过 `ByVal Variant` 传入过程；被调过程分别调用两个字段的 `Increment`，验证两次调用落在同一原始对象上。
