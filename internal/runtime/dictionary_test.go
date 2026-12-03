@@ -353,3 +353,62 @@ func TestDictionarySetItemPreservesObjectReferenceIdentity(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if object != original { t.Fatalf("SetItem object identity = %p, want %p", object, original) }
 }
+
+func TestDictionaryPublicOperationsOnNilReceiverAreSafe(t *testing.T) {
+	var d *Dictionary
+	key := String("key")
+	value := Long(1)
+	object := ObjectValue(&dictionaryObjectIdentity{value: 1})
+
+	operations := []struct {
+		name string
+		run  func() error
+	}{
+		{"Add", func() error { return d.Add(key, value) }},
+		{"Exists", func() error { _, err := d.Exists(key); return err }},
+		{"Item", func() error { _, err := d.Item(key); return err }},
+		{"SetItem", func() error { return d.SetItem(key, value) }},
+		{"SetKey", func() error { return d.SetKey(key, String("renamed")) }},
+		{"Remove", func() error { return d.Remove(key) }},
+		{"SetCompareMode", func() error { return d.SetCompareMode(DictionaryCompareText) }},
+		{"SetKeyComparer", func() error { return d.SetKeyComparer(nil) }},
+		{"ItemsChecked", func() error { _, err := d.ItemsChecked(); return err }},
+		{"ReadMember", func() error { _, err := d.ReadMember("Count"); return err }},
+		{"LetMember", func() error { return d.LetMember("CompareMode", Long(0)) }},
+		{"SetMember", func() error { return d.SetMember("CompareMode", object) }},
+		{"InvokeMember Add", func() error { _, err := d.InvokeMember("Add", []Variant{key, value}); return err }},
+		{"InvokeMember Item", func() error { _, err := d.InvokeMember("Item", []Variant{key}); return err }},
+		{"InvokeMember Keys", func() error { _, err := d.InvokeMember("Keys", nil); return err }},
+		{"InvokeMember Items", func() error { _, err := d.InvokeMember("Items", nil); return err }},
+		{"InvokeDefault", func() error { _, err := d.InvokeDefault([]Variant{key}); return err }},
+		{"LetDefaultWithArguments", func() error { return d.LetDefaultWithArguments([]Variant{key}, value) }},
+		{"SetDefaultWithArguments", func() error { return d.SetDefaultWithArguments([]Variant{key}, object) }},
+		{"SetMemberWithArguments", func() error { return d.SetMemberWithArguments("Item", []Variant{key}, object) }},
+		{"LetMemberWithArguments Item", func() error { return d.LetMemberWithArguments("Item", []Variant{key}, value) }},
+		{"LetMemberWithArguments Key", func() error { return d.LetMemberWithArguments("Key", []Variant{key}, String("renamed")) }},
+		{"VBAForEach", func() error { _, err := d.VBAForEach(); return err }},
+	}
+	for _, operation := range operations {
+		t.Run(operation.name, func(t *testing.T) {
+			if err := operation.run(); err == nil {
+				t.Fatal("nil Dictionary operation unexpectedly succeeded")
+			}
+		})
+	}
+
+	// These read/cleanup helpers deliberately define harmless nil behavior.
+	if got := d.Count(); got != 0 {
+		t.Fatalf("nil Dictionary Count = %d, want 0", got)
+	}
+	if got := d.CompareMode(); got != DictionaryCompareBinary {
+		t.Fatalf("nil Dictionary CompareMode = %d, want binary default", got)
+	}
+	if got := d.Keys().Kind(); got != ArrayKind {
+		t.Fatalf("nil Dictionary Keys kind = %v, want Array", got)
+	}
+	if got := d.Items().Kind(); got != ArrayKind {
+		t.Fatalf("nil Dictionary Items kind = %v, want Array", got)
+	}
+	d.RemoveAll()
+}
+
