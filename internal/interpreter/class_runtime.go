@@ -523,8 +523,7 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 			return runtime.Variant{}, fmt.Errorf("%w: Class_Initialize must not declare parameters", ErrUnsupportedArgument)
 		}
 		if _, err := instance.invoke(initializer, nil); err != nil {
-			instance.disposed = true
-			instance.detachWithEvents()
+			instance.finishDispose()
 			return runtime.Variant{}, fmt.Errorf("Class_Initialize %s: %w", name, err)
 		}
 	}
