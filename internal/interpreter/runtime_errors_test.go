@@ -149,11 +149,12 @@ func TestMapExecutionErrorUsesCanonicalDescriptionWhenHostOmitsOne(t *testing.T)
 }
 
 
+
 func TestMapExecutionErrorClassifiesFilesystemFailures(t *testing.T) {
 	tests := []struct {
-		name string
-		err error
-		number int
+		name        string
+		err         error
+		number      int
 		description string
 	}{
 		{name: "missing path", err: fs.ErrNotExist, number: 53, description: "File not found"},
