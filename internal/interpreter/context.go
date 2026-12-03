@@ -3093,6 +3093,16 @@ func (c *EvaluationContext) executePrintFile(statement *ast.PrintFileStatement) 
 }
 
 
+
+// sameFileSystemPath delegates identity decisions to providers when their path
+// namespace has semantics that cannot be represented by Go string equality.
+func sameFileSystemPath(filesystem FileSystem, first, second string) bool {
+	if identity, ok := filesystem.(FileSystemPathIdentity); ok {
+		return identity.SameFilePath(first, second)
+	}
+	return first == second
+}
+
 func (c *EvaluationContext) executeRenameFile(statement *ast.RenameFileStatement) error {
 	if statement == nil || statement.OldPath == nil || statement.NewPath == nil {
 		return ErrUnsupportedStatement
@@ -3128,7 +3138,7 @@ func (c *EvaluationContext) executeRenameFile(statement *ast.RenameFileStatement
 		return fmt.Errorf("%w: Name pathnames cannot contain wildcard characters", ErrBadFileNumber)
 	}
 	for number, file := range c.openFiles {
-		if file != nil && file.path == oldPath {
+		if file != nil && sameFileSystemPath(c.fileSystem, file.path, oldPath) {
 			return fmt.Errorf("%w: Name cannot rename an open file (file number %d)", ErrFileAlreadyOpen, number)
 		}
 	}
