@@ -69,6 +69,7 @@ func (s *memoryVBAStream) Seek(offset int64, whence int) (int64, error) {
 
 func (s *memoryVBAStream) Close() error {
 	s.closed = true
+	s.locks = nil // Closing a VBA file number releases every associated lock.
 	return nil
 }
 
