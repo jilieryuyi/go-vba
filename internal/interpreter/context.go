@@ -2278,10 +2278,6 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 						if array.Kind() != runtime.ArrayKind {
 							return fmt.Errorf("%w: %s.%s is not an array", ErrInvalidAssignment, moduleIdentifier.Name, member.Name)
 						}
-						indices, err := c.evaluateArrayArguments(target.Arguments)
-						if err != nil {
-							return err
-						}
 						elementCell, err := c.arrayElementCellFromBase(member.Name, cell, target.Arguments)
 						if err != nil {
 							return err
@@ -2304,10 +2300,6 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 					return resolveErr
 				}
 				if receiver.Kind() == runtime.ArrayKind {
-					indices, indexErr := c.evaluateArrayArguments(target.Arguments)
-					if indexErr != nil {
-						return indexErr
-					}
 					elementCell, elementErr := c.arrayElementCellFromBase(identifier.Name, cell, target.Arguments)
 					if elementErr != nil {
 						return elementErr
