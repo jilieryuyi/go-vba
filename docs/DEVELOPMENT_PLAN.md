@@ -1598,3 +1598,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 通过 `Set dict("nothing") = Nothing` 验证 Nothing 子类型保持。
 - [ ] Go 1.23 CI 实际执行 gofmt、go test ./...、go vet ./... 并通过。
 - **提交：** fb60213164b0813c977571b6a700a1dab9b0463f。
+
+### P6-INDEXED-PROPERTY-SET-IDENTITY-E2E — 索引属性 Property Set 端到端回归（2026-12-04）
+- [x] 通过 `Set box.Item(1) = child` 验证索引属性调用 Property Set。
+- [x] 通过 `box.Item(1)` 验证 Property Get 返回原对象引用，保持对象身份。
+- [ ] Go 1.23 CI 实际执行 gofmt、go test ./...、go vet ./... 并通过。
+- **提交：** 2494d67df2df190d4434b3dbde5971570267989b。
