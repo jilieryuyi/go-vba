@@ -215,3 +215,75 @@ func TestClassInitializeFailureDetachesWithEventsSubscriptions(t *testing.T) {
 		t.Fatalf("source event after failed initialization: %v", err)
 	}
 }
+
+
+func TestWithEventsFailedReplacementKeepsPreviousBinding(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	makeSource := func(name string, includeRenamed bool) *ast.Module {
+		declarations := []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "FireChanged", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("RaiseEvent Changed(value)")},
+		}
+		if includeRenamed {
+			declarations = append(declarations,
+				&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Renamed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+				&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "FireRenamed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("RaiseEvent Renamed(value)")},
+			)
+		}
+		return &ast.Module{Name: name, Kind: ast.ClassModule, Declarations: declarations}
+	}
+	sinkClass := &ast.Module{
+		Name: "AtomicWithEventsSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "CompleteEventSource", IsObject: true}}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("lastValue = value")},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Renamed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("lastValue = value + 100")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach", Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "CompleteEventSource", IsObject: true}, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set source = item")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue", ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue")},
+		},
+	}
+	if err := ctx.RegisterClassModule(makeSource("CompleteEventSource", true)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(makeSource("PartialEventSource", false)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(sinkClass); err != nil {
+		t.Fatal(err)
+	}
+	good, err := ctx.Evaluate(parseExpressionForContext("New CompleteEventSource"))
+	if err != nil { t.Fatal(err) }
+	partial, err := ctx.Evaluate(parseExpressionForContext("New PartialEventSource"))
+	if err != nil { t.Fatal(err) }
+	sink, err := ctx.Evaluate(parseExpressionForContext("New AtomicWithEventsSink"))
+	if err != nil { t.Fatal(err) }
+	for name, value := range map[string]runtime.Variant{"goodSource": good, "partialSource": partial, "sink": sink} {
+		if err := ctx.DeclareVariable(name, value); err != nil { t.Fatal(err) }
+	}
+	if err := ctx.Execute(parseStatementsForContext("sink.Attach(goodSource)")); err != nil {
+		t.Fatalf("initial WithEvents binding: %v", err)
+	}
+	goodObject, _ := good.Object()
+	partialObject, _ := partial.Object()
+	goodInstance := goodObject.(*classInstance)
+	partialInstance := partialObject.(*classInstance)
+	if got := len(goodInstance.listeners["changed"]); got != 1 { t.Fatalf("initial Changed listeners = %d, want 1", got) }
+	if got := len(goodInstance.listeners["renamed"]); got != 1 { t.Fatalf("initial Renamed listeners = %d, want 1", got) }
+
+	if err := ctx.Execute(parseStatementsForContext("sink.Attach(partialSource)")); err == nil {
+		t.Fatal("expected replacement to fail because PartialEventSource lacks Renamed")
+	}
+	if got := len(goodInstance.listeners["changed"]); got != 1 { t.Fatalf("old Changed binding lost after failed replacement: %d", got) }
+	if got := len(goodInstance.listeners["renamed"]); got != 1 { t.Fatalf("old Renamed binding lost after failed replacement: %d", got) }
+	if got := len(partialInstance.listeners["changed"]); got != 0 { t.Fatalf("partial source leaked subscriptions: %d", got) }
+
+	if err := ctx.Execute(parseStatementsForContext("goodSource.FireChanged(41)")); err != nil {
+		t.Fatalf("old source should remain active: %v", err)
+	}
+	last, err := ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := last.Int64(); got != 41 { t.Fatalf("LastValue after failed replacement = %d, want 41", got) }
+}
