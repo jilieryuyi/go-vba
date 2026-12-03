@@ -50,6 +50,14 @@
 
 ## 3. 本轮交付
 
+### P4 — ByVal UDT 多字段共享 Host Object 身份回归（2026-12-03，待验证）
+
+- 新增 `TestByValVariantUDTPreservesAliasedHostObjectFields`：两个 UDT 字段引用同一 Host Object，ByVal Variant 调用后要求对象调用共享同一实例、调用方标量字段不受影响。
+- 明确锁定混合语义：UDT/标量数据按值隔离，Host Object 字段按引用保留身份；同一对象的多个别名不能被复制成彼此独立的宿主对象。
+- 本轮只增加测试，不修改运行时逻辑。提交：`46041374`。
+- 验证状态：无有效 Runner 结果，不计入已验收任务数。
+
+
 ### P3/P4 — ByVal 具名 UDT 的嵌套 UDT 数组隔离回归（2026-12-03，待验证）
 
 - 新增 `TestByValTypedUDTDeepCopiesNestedUDTArrayElements`：`Drawing` UDT 包含固定 `Point` 数组，ByVal 过程修改数组中两个 Point 的字段后，调用方原值必须不变。
