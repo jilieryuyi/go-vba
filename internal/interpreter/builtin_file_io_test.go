@@ -1036,9 +1036,9 @@ Unlock #51, 4 To 8`)
 
 func TestLockUnlockWholeFileAndSequentialModeSemantics(t *testing.T) {
 	ctx, fs := newFileIOContext()
-	executeFileSource(t, ctx, `Open "sequential-lock.txt" For Input As #52
-Lock #52, 3 To 5
-Unlock #52`)
+	executeFileSource(t, ctx, `Open "sequential-lock.txt" For Output As #52
+Lock #52, missingStart To missingEnd
+Unlock #52, anotherMissingStart To anotherMissingEnd`)
 	stream := fs.files["sequential-lock.txt"]
 	if len(stream.locks) != 0 {
 		t.Fatalf("whole-file lock should be released: %#v", stream.locks)
