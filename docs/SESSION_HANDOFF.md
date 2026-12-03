@@ -1,3 +1,15 @@
+## 2026-12-04 — Property Set 类型判断接入项目级符号信息
+
+- 将 Property Set 类型判断从单个模块 AST 扩展为 EvaluationContext + 当前类模块上下文，复用已有项目级 Public UDT 注册表、显式导入的引用项目 UDT、已注册模块以及类模块注册表。
+- Property Set 最终值参数现在拒绝：当前类模块的私有/本地 UDT、项目级 Public/引用 UDT、当前模块 Enum、其他已注册模块导出的 Public/Global Enum，以及未解析的类名。
+- 合法对象类型要求 Object / Variant、已注册的 Class Module、当前类自身类型，或由宿主对象工厂注册的类型。避免把拼写错误或未知类型默认当作类类型。
+- 新增跨模块 Public UDT / Enum 拒绝测试、未解析类名拒绝测试、已注册 Class Module 类型接受测试；失败注册均验证无类注册表副作用。
+- 实现提交：`01a9c62d7102cd1d361fbe56bbb04d2943fc28a1`、`8c4e0ffb4f2bf2271f280d572b38b8e250e33042`；测试提交：`96bb86e4b79bd6b385f8c88180cfe0a8064df3e8`。
+- 注意：跨模块 Private Enum 不应被其他模块的声明直接引用；当前类型解析仅将其作为当前模块局部类型处理。引用项目 Enum 的显式导入路径尚未建立，待语义项目引用类型系统扩展。
+- 待有效 Go Runner 执行 gofmt、定向测试、`go test ./...`、`go vet ./...`。
+
+---
+
 ## 2026-12-04 — Property Set 明确拒绝 UDT 与 Enum 值类型
 
 - AST 已具备 `UserTypeDeclaration` 与 `EnumDeclaration`，因此无需等待完整项目符号表，就能识别当前 Class Module 内声明的 UDT / Enum。
