@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/token"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 func TestImplementsInterfaceViewDispatchAndIdentity(t *testing.T) {
