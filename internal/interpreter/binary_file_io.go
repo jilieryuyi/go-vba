@@ -86,7 +86,7 @@ func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byt
 		return fmt.Errorf("Put: write: %w", err)
 	}
 	if n != len(data) {
-		return io.ErrShortWrite
+		return fmt.Errorf("Put: write %d of %d bytes: %w", n, len(data), io.ErrShortWrite)
 	}
 	return nil
 }
@@ -160,7 +160,7 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 		return fmt.Errorf("Put: write record %d: %w", record, err)
 	}
 	if n != len(data) {
-		return io.ErrShortWrite
+		return fmt.Errorf("Put: write record %d: wrote %d of %d bytes: %w", record, n, len(data), io.ErrShortWrite)
 	}
 	return nil
 }
