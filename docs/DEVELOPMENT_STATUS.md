@@ -1,3 +1,5 @@
+**工厂复核修正：** 首轮接入时只更新了 `Dictionary` 工厂，复核发现 `Scripting.Dictionary` 工厂仍走默认构造；已在 `2612c341` 修复，两种名称现均使用上下文 comparer。
+
 ### P6 — Dictionary comparer 接入解释器与对象引用验证（2026-12-03，待 CI 验收）
 
 - `EvaluationContext` 新增 `SetDictionaryKeyComparer(runtime.DictionaryKeyComparer)`；内置 `Collection` 不受影响，`Dictionary` 与 `Scripting.Dictionary` 两个对象工厂均通过 `newDictionary()` 使用当前上下文配置的比较器。
