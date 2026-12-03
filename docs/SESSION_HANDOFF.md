@@ -2194,3 +2194,10 @@
 - Commits: parser `176b6c0`; parser tests `14a0dfc`; interpreter integration test `69e22f8`.
 - Validation remains pending: no local Go toolchain execution in this session. Check Actions for a real runner before claiming tests pass.
 - Next implementation batch: add `Lock #` / `Unlock #` AST, parser, execution and optional provider range-lock capability. Preserve exact-pair matching and close-time lock cleanup; sequential Input/Output/Append modes treat range locks as whole-file locks per MS-VBAL.
+
+### Open Len 规范边界补充（2026-12-03）
+
+- `Open ... For Binary ... Len = expr` 按 MS-VBAL 忽略 Len，解释器不求值该表达式；新增测试确保未声明变量也不会因此触发错误。
+- Random 模式显式 Len 的上限从错误的 Long 上限修正为 VBA 规范上限 32767；新增 32768 拒绝及不残留文件句柄测试。
+- 当前 Provider I/O 契约尚未暴露顺序文件的缓冲区大小配置，因此 Input/Output/Append 显式 Len 仍明确报告暂不支持；不能将其误认为已完整实现。后续应扩展可选 Provider 能力，而不是静默忽略。
+- 实现提交：`cb01cba`；测试提交：`b97f1e9`。
