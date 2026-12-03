@@ -1086,6 +1086,44 @@ func validateUDTDeclarations(types map[string]*ast.UserTypeDeclaration, classes 
 	return nil
 }
 
+
+// validateModuleProcedureTypes resolves every explicitly declared procedure
+// parameter and return type while the module's private UDT scope is active.
+// This keeps misspelled or unavailable types from surviving registration and
+// failing only when a procedure is eventually called.
+func validateModuleProcedureTypes(module *ast.Module, context *EvaluationContext) error {
+	if module == nil || context == nil {
+		return nil
+	}
+	validate := func(procedure *ast.ProcedureDeclaration, role string, reference *ast.TypeReference) error {
+		if reference == nil {
+			return nil // An omitted As clause is an implicit Variant.
+		}
+		if resolveVBATypeKind(reference, context, module) != vbaTypeUnknown {
+			return nil
+		}
+		return fmt.Errorf("procedure %s %s references unknown or unavailable type %q", procedure.Name, role, reference.Name)
+	}
+	for _, declaration := range module.Declarations {
+		procedure, ok := declaration.(*ast.ProcedureDeclaration)
+		if !ok || procedure == nil {
+			continue
+		}
+		if err := validate(procedure, "return", procedure.ReturnType); err != nil {
+			return err
+		}
+		for index, parameter := range procedure.Parameters {
+			if parameter == nil {
+				return fmt.Errorf("procedure %s parameter %d is incomplete", procedure.Name, index+1)
+			}
+			if err := validate(procedure, fmt.Sprintf("parameter %d", index+1), parameter.Type); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 const maxProcedureCallDepth = 256
 
 // RegisterModule makes the module's Sub and Function declarations callable
@@ -1188,6 +1226,9 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 			if err := c.declareLocal(declaration); err != nil {
 				return err
 			}
+		}
+		if err := validateModuleProcedureTypes(module, c); err != nil {
+			return err
 		}
 		return nil
 	}()
