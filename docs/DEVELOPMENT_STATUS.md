@@ -1,3 +1,10 @@
+### P5-03 — Host class invocation 空参数边界（2026-12-04，待 CI 验收）
+- 在前一轮 Optional 默认值与 ParamArray 宿主调用实现上，增加两个边界回归：零个实参时 ParamArray 必须成为合法的零长度 Variant 数组；无默认值的 Optional Variant 必须以 Missing 进入被调过程。
+- 新增 `TestHostClassInvocationPreservesEmptyParamArrayAndMissingOptional`，检查返回数组维度边界为 `0 To -1`，并检查 Optional Variant 的运行时 Kind 为 Missing。
+- 测试提交：`f99b178b3a3b355782ba40a218a5c0334a90f656`；边界断言修正：`9d12ed2c9c772c556f410237e055c89b78abd1a1`。
+- CI Run `47230357179` 对应最新提交，但 Job `144695493503` 在 2 秒内结束、`runner_id=0`、`steps=[]`，没有实际 Runner 执行记录；不能据此判断测试失败或通过。
+- 本轮仍未取得本地 Go 工具链执行环境；待有效 Runner 执行 gofmt、定向测试、`go test ./...` 和 `go vet ./...`。
+
 ### P4-01 / P5-03 — Host class invocation 参数绑定补齐（2026-12-04，待 CI 验收）
 - 修复宿主侧 `classInstance.InvokeMember` 路径与 VBA 源码调用路径的能力差异：此前宿主 API 对 Optional 参数默认表达式直接报“不支持”，且不支持将额外位置参数收集到 ParamArray。
 - 现在宿主调用按声明验证 ParamArray 必须是最后一个 ByVal Variant 参数；支持 Optional 常量默认表达式求值、无默认值 Optional Variant 的 Missing 传递，以及 ParamArray 的 Variant 数组打包。
