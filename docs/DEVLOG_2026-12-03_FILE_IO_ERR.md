@@ -49,3 +49,12 @@
 - 清理测试表误插入文本并整理 Binary/Random I/O 实现与测试文件格式。
 - 修订提交：241555431e4f153e39edb30dabfe7c68803e9f2a（测试源码换行）、9fddc9f43d30050fd756275a9e7c701d42d85203（实现格式）、2f65e78b18a371a9f0f813addb74ca6de5f4e510（测试 import 格式）。
 - Go 1.23 Run 47077466011 仍为 failure，Job steps=null、logs_url=null；无 Runner 执行证据。新测试未得到真实编译或运行结果，不计入已验收任务。
+
+
+## 2026-12-03 — Sequential Write 部分写入诊断（待验收）
+
+- 修改 internal/interpreter/builtin_file_io.go 的 WriteFileNumber：Provider 返回部分写入并附带错误时，错误信息包含文件号、已写入字节数和目标字节数，并通过 %w 保留 Provider 原始错误。
+- Provider 返回 n<len(data)、err=nil 时，统一包装 io.ErrShortWrite，同时保留实际写入计数；MapExecutionError 仍可映射 VBA 61（Disk full）。
+- 新增两组回归：短写入映射 VBA 61；Provider 部分写入错误通过 errors.Is 保留 cause 且诊断包含字节计数。该公共底层路径覆盖 Print # / Write # 的写入诊断。
+- 实现提交：c2bbe80364f170dbbaf5149aaef12d4e841afe6e；测试提交：9ada2750594ad4754bab3238b58339a738725c60。
+- 本批尚未取得 CI workflow run（查询为空）；不宣称 gofmt、go test ./... 或 go vet ./... 已通过，不增加完成任务数。登记进度保持 342/524（约 65.3%）。
