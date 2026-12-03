@@ -967,7 +967,7 @@ type caseInsensitivePathIdentityFileSystem struct {
 
 func (fs *caseInsensitivePathIdentityFileSystem) SameFilePath(first, second string) bool {
 	normalize := func(value string) string {
-		value = strings.ReplaceAll(value, `\\`, "/")
+		value = strings.ReplaceAll(value, `\`, "/")
 		return path.Clean(value)
 	}
 	return strings.EqualFold(normalize(first), normalize(second))
@@ -982,7 +982,7 @@ func TestNameStatementUsesProviderPathIdentityForOpenFileGuard(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	ctx.SetFileSystem(provider)
 	ctx.openFiles[1] = &vbaOpenFile{
-		path:   `DOCS\\OPEN.TXT`,
+		path:   `DOCS\OPEN.TXT`,
 		mode:   VBAFileInput,
 		access: VBAFileRead,
 		stream: &memoryVBAStream{},
