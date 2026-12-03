@@ -219,3 +219,48 @@ func TestDictionaryCompareModeConstantsAndSupportedModes(t *testing.T) {
 		t.Fatalf("changing populated CompareMode error = %v, want ErrDictionaryCompareMode", err)
 	}
 }
+
+func TestDictionaryTextCompareUsesUnicodeSimpleCaseFolding(t *testing.T) {
+	d := NewDictionary()
+	if err := d.SetCompareMode(DictionaryCompareText); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		stored string
+		lookup string
+	}{
+		{stored: "Key", lookup: "kEY"},
+		{stored: "Kelvin", lookup: "KELVIN"},
+		{stored: "ſtring", lookup: "STRING"},
+		{stored: "ΟΣ", lookup: "ος"},
+	}
+	for i, tc := range cases {
+		if err := d.Add(String(tc.stored), Long(int32(i+1))); err != nil {
+			t.Fatalf("Add(%q): %v", tc.stored, err)
+		}
+		exists, err := d.Exists(String(tc.lookup))
+		if err != nil || !exists {
+			t.Errorf("Exists(%q) = %v, %v; want true for stored key %q", tc.lookup, exists, err, tc.stored)
+		}
+		if err := d.Add(String(tc.lookup), Long(99)); !errors.Is(err, ErrDictionaryKeyExists) {
+			t.Errorf("duplicate Add(%q) error = %v, want ErrDictionaryKeyExists", tc.lookup, err)
+		}
+	}
+}
+
+func TestDictionaryTextCompareDoesNotUseMultiRuneExpansions(t *testing.T) {
+	d := NewDictionary()
+	if err := d.SetCompareMode(DictionaryCompareText); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Add(String("Straße"), Long(1)); err != nil {
+		t.Fatal(err)
+	}
+	exists, err := d.Exists(String("STRASSE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exists {
+		t.Fatal("simple Unicode folding must not expand ß into ss")
+	}
+}
