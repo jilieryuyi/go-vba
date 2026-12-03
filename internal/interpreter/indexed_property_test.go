@@ -711,7 +711,7 @@ func TestPrivatePropertyAccessorsShareTheSameSignatureContract(t *testing.T) {
 		name       string
 		getterType *ast.TypeReference
 		letType    *ast.TypeReference
-		letAccess  ast.AccessModifier
+		letAccess  ast.Access
 		wantError  bool
 	}{
 		{name: "private getter and public let matching", getterType: longType, letType: longType, letAccess: ast.PublicAccess},
