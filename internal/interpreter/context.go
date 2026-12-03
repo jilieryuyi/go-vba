@@ -3045,9 +3045,11 @@ func (c *EvaluationContext) executeOpenFile(statement *ast.OpenFileStatement) er
 		return err
 	}
 	var recordLength int64
-	if statement.RecordLength != nil {
+	// MS-VBAL explicitly ignores Len in Binary mode. Do not even evaluate
+	// the expression: it has no effect on the operation.
+	if statement.RecordLength != nil && statement.Mode != ast.VBAFileBinary {
 		if statement.Mode != ast.VBAFileRandom {
-			return fmt.Errorf("Open Len: record length is only supported for Random mode")
+			return fmt.Errorf("Open Len: sequential-mode buffer length is not yet supported by this provider contract")
 		}
 		value, err := c.Evaluate(statement.RecordLength)
 		if err != nil {
@@ -3061,8 +3063,8 @@ func (c *EvaluationContext) executeOpenFile(statement *ast.OpenFileStatement) er
 		if err != nil {
 			return err
 		}
-		if recordLength < 1 || recordLength > 2147483647 {
-			return fmt.Errorf("Open Len: record length must be in the range 1..2147483647")
+		if recordLength < 1 || recordLength > 32767 {
+			return fmt.Errorf("Open Len: record length must be in the range 1..32767")
 		}
 	}
 	lockMode := VBAFileShared
