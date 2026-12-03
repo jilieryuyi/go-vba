@@ -149,6 +149,34 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 	return nil
 }
 
+// attributeNumber reads the numeric literal forms accepted in exported
+// Attribute values, including a leading unary sign.
+func attributeNumber(expression ast.Expression) (float64, bool) {
+	switch value := expression.(type) {
+	case *ast.LiteralExpression:
+		if value == nil || (value.Token.Kind != token.IntegerLiteral && value.Token.Kind != token.FloatingLiteral) {
+			return 0, false
+		}
+		lexeme := strings.TrimRight(strings.TrimSpace(value.Token.Lexeme), "&%#!@")
+		number, err := strconv.ParseFloat(lexeme, 64)
+		return number, err == nil
+	case *ast.UnaryExpression:
+		if value == nil || (value.Operator.Kind != token.Plus && value.Operator.Kind != token.Minus) {
+			return 0, false
+		}
+		number, ok := attributeNumber(value.Operand)
+		if !ok {
+			return 0, false
+		}
+		if value.Operator.Kind == token.Minus {
+			return -number, true
+		}
+		return number, true
+	default:
+		return 0, false
+	}
+}
+
 // resolveClassDefaultMember validates member-scoped VB_UserMemId attributes
 // before exposing a default member. Invalid metadata must fail class
 // registration rather than silently producing an object with no default.
@@ -168,14 +196,9 @@ func resolveClassDefaultMember(className string, attributes []*ast.Attribute, pr
 		if memberName == "" || attribute.Value == nil {
 			return "", fmt.Errorf("%w: invalid VB_UserMemId attribute in class %s", ErrUnsupportedStatement, className)
 		}
-		literal, ok := attribute.Value.(*ast.LiteralExpression)
-		if !ok || literal == nil {
+		number, numeric := attributeNumber(attribute.Value)
+		if !numeric {
 			return "", fmt.Errorf("%w: %s.VB_UserMemId must have a numeric literal value", ErrUnsupportedStatement, memberName)
-		}
-		lexeme := strings.TrimRight(strings.TrimSpace(literal.Token.Lexeme), "&%#!@")
-		number, err := strconv.ParseFloat(lexeme, 64)
-		if err != nil {
-			return "", fmt.Errorf("%w: invalid %s.VB_UserMemId value %q", ErrUnsupportedStatement, memberName, literal.Token.Lexeme)
 		}
 		if number != 0 {
 			continue
