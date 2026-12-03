@@ -1,3 +1,10 @@
+### P6 — 嵌套 WithEvents 回调错误由外层 Resume Next 接管（2026-12-03，待验证）
+
+- 新增源码级回归：外层事件 handler 启用 `On Error Resume Next`，触发内层对象的第二个事件；内层 handler 执行 `Err.Raise 778`，验证错误返回外层 handler 的调用语句并由外层 Resume Next 消费。
+- 验证外层 handler 在错误后继续写入 `lastValue`，`Err.Number` 保留 778，且 Resume Next 不泄漏到根调用方。
+- 扩展调用帧断言：根级 procedures 注册表规模、Options、currentModule、currentObject 类型、Variables、executeDepth 和 callDepth 均恢复。
+- 测试提交：`b7810d35`。尚未取得该提交对应的 Actions Runner 结果；不得将测试标记为通过。下一步检查 CI，并在失败时取得可读日志或用 Go 1.23 执行完整验收。
+
 ### P5 — 多接口视图互转身份保持（2026-12-03，待验证）
 
 - 增加 IReader 到 IWriter 的接口视图重新投影测试。
