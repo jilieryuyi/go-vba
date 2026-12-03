@@ -2433,3 +2433,17 @@
 - Random 记录长度使用 4，与 Long 的序列化长度一致，确保实际触发 Writer 短写入分支。
 - 测试提交：b6c3c84afc6840b0ac3063eef9e795bb36880e5c；清理提交：2cd9f475f95b6c135e10f71bfdc9f20e0cdcdbce、b98fd67ca4e1386636310a96983ac243c955a517。
 - 尚无有效 Go 1.23 Runner 执行证据；不宣称测试通过，不增加已完成任务数。下一步继续覆盖 Get/Put 的 EOF、Access、记录边界及 Err.Description。
+
+
+### 后续修订与 CI 复查
+
+- 将 Get/Put 端到端测试中的 Go 源码换行转义修正为实际换行，避免测试输入包含字面量反斜杠+n。
+- 修正 Random Put 用例 Len=4，使其与 Long 序列化长度一致，确保测试能进入 Provider Writer 短写分支。
+- 清理测试表误插入文本并整理 Binary/Random I/O 实现与测试文件格式。
+- 修订提交：241555431e4f153e39edb30dabfe7c68803e9f2a（测试源码换行）、9fddc9f43d30050fd756275a9e7c701d42d85203（实现格式）、2f65e78b18a371a9f0f813addb74ca6de5f4e510（测试 import 格式）。
+- Go 1.23 Run 47077466011 仍为 failure，Job steps=null、logs_url=null；无 Runner 执行证据。新测试未得到真实编译或运行结果，不计入已验收任务。
+
+### 下一步
+1. 取得可用 Go 1.23 Runner，实际执行 gofmt、go test ./...、go vet ./...；当前 Actions failure 是无 steps 的 Runner 分配问题，不能推断源码失败。
+2. 运行本批 Binary/Random Put Err.Number 测试；若失败，先修复编译与运行时问题，再扩大 Get 的 provider short-read Err.Number / Err.Description 覆盖。
+3. 补齐 Get/Put 对 EOF、记录边界、Access 权限、UDT/数组序列化和 Office 参考行为的差分测试。
