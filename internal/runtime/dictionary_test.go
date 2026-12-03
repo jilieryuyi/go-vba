@@ -396,6 +396,14 @@ func TestDictionaryPublicOperationsOnNilReceiverAreSafe(t *testing.T) {
 		})
 	}
 
+
+	if err := d.SetDefaultWithArguments([]Variant{key}, value); !errors.Is(err, ErrDictionaryKeyMissing) {
+		t.Fatalf("nil Dictionary SetDefault scalar error = %v, want ErrDictionaryKeyMissing", err)
+	}
+	if err := d.SetMemberWithArguments("Item", []Variant{key}, value); !errors.Is(err, ErrDictionaryKeyMissing) {
+		t.Fatalf("nil Dictionary SetMember scalar error = %v, want ErrDictionaryKeyMissing", err)
+	}
+
 	// These read/cleanup helpers deliberately define harmless nil behavior.
 	if got := d.Count(); got != 0 {
 		t.Fatalf("nil Dictionary Count = %d, want 0", got)
