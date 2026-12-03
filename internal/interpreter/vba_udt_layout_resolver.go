@@ -2,9 +2,12 @@ package interpreter
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 // VBAUDTLayoutProfile describes target ABI alignment. It deliberately contains
@@ -13,12 +16,13 @@ import (
 type VBAUDTLayoutProfile struct {
 	FieldAlignment map[runtime.Kind]int
 	StructAlignment int
+	FixedStringEncoding string
 }
 
 // BuildVBAUDTLayout resolves a declared UDT in a module and calculates an
-// explicit layout using the supplied ABI profile. The current safe subset is
-// fixed-width intrinsic scalars and nested UDTs. Arrays and fixed Strings are
-// rejected until the AST carries their complete storage metadata.
+// explicit layout using the supplied ABI profile. The resolver supports fixed-width scalars, literal-bound fixed arrays,
+// explicitly ASCII fixed Strings, and nested UDTs. It rejects expressions
+// that require evaluating module constants or target-specific ABI guesses.
 func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profile VBAUDTLayoutProfile) (VBAUDTLayout, error) {
 	if c == nil {
 		return VBAUDTLayout{}, fmt.Errorf("VBA UDT layout resolver: nil evaluation context")
@@ -60,26 +64,65 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 			if field == nil || strings.TrimSpace(field.Name) == "" {
 				return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s: invalid field declaration", declaration.Name)
 			}
-			if field.IsArray || len(field.Dimensions) != 0 {
-				return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: automatic layout does not support array fields until constant bounds are resolved", declaration.Name, field.Name)
-			}
 			if field.Type == nil || field.Type.IsVariant || field.Type.IsObject {
 				return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: Variant/Object or missing field type has no supported fixed layout", declaration.Name, field.Name)
 			}
 			fieldType := strings.TrimSpace(field.Type.Name)
-			if fieldType == "" || strings.EqualFold(fieldType, "String") {
-				return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: String requires explicit fixed-width metadata; automatic layout is unavailable", declaration.Name, field.Name)
-			}
 
 			var fieldLayout VBAUDTFieldLayout
 			var alignment int
-			if kind, intrinsic := vbaUDTIntrinsicKind(fieldType); intrinsic {
+			if strings.EqualFold(fieldType, "String") {
+				if len(field.Dimensions) != 0 || field.IsArray {
+					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: fixed String cannot also be an array", declaration.Name, field.Name)
+				}
+				length, ok := literalInteger(field.Type.FixedLength)
+				if !ok || length < 1 || length > 1<<24 {
+					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: fixed String length must be a positive integer literal", declaration.Name, field.Name)
+				}
+				if profile.FixedStringEncoding != "ASCII" {
+					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT layout profile: fixed String requires explicit supported encoding ASCII")
+				}
+				alignment = profile.FieldAlignment[runtime.StringKind]
+				if alignment == 0 {
+					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT layout profile: missing alignment for String field %s.%s", declaration.Name, field.Name)
+				}
+				fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: runtime.StringKind, Size: int(length), Encoding: "ASCII"}
+			} else if kind, intrinsic := vbaUDTIntrinsicKind(fieldType); intrinsic {
 				alignment = profile.FieldAlignment[kind]
 				if alignment == 0 {
 					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT layout profile: missing alignment for %s field %s.%s", kind, declaration.Name, field.Name)
 				}
-				fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: kind}
+				if len(field.Dimensions) != 0 || field.IsArray {
+					bounds := make([]runtime.ArrayBound, 0, len(field.Dimensions))
+					for _, dimension := range field.Dimensions {
+						if dimension == nil {
+							return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: nil array bound", declaration.Name, field.Name)
+						}
+						upper, ok := literalInteger(dimension.Upper)
+						if !ok {
+							return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: array upper bound must be an integer literal", declaration.Name, field.Name)
+						}
+						lower := int64(0)
+						if dimension.Lower != nil {
+							var valid bool
+							lower, valid = literalInteger(dimension.Lower)
+							if !valid {
+								return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: array lower bound must be an integer literal", declaration.Name, field.Name)
+							}
+						}
+						bounds = append(bounds, runtime.ArrayBound{Lower: lower, Upper: upper})
+					}
+					if len(bounds) == 0 {
+						return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: array declaration has no dimensions", declaration.Name, field.Name)
+					}
+					fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: runtime.ArrayKind, ElementKind: kind, ArrayBounds: bounds}
+				} else {
+					fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: kind}
+				}
 			} else {
+				if field.IsArray || len(field.Dimensions) != 0 {
+					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: arrays of nested UDTs are not yet supported", declaration.Name, field.Name)
+				}
 				nested, nestedAlignment, err := resolve(fieldType)
 				if err != nil {
 					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: %w", declaration.Name, field.Name, err)
@@ -133,6 +176,47 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 		return VBAUDTLayout{}, err
 	}
 	return layout, nil
+}
+
+
+func literalInteger(expression ast.Expression) (int64, bool) {
+	switch value := expression.(type) {
+	case *ast.LiteralExpression:
+		if value.Token.Kind != token.IntegerLiteral {
+			return 0, false
+		}
+		raw := strings.TrimSpace(value.Token.Lexeme)
+		if raw == "" {
+			return 0, false
+		}
+		if strings.ContainsAny(raw, "&HhOo") {
+			base := 10
+			if len(raw) > 2 && raw[0] == '&' && (raw[1] == 'H' || raw[1] == 'h') {
+				base, raw = 16, raw[2:]
+			} else if len(raw) > 2 && raw[0] == '&' && (raw[1] == 'O' || raw[1] == 'o') {
+				base, raw = 8, raw[2:]
+			}
+			raw = strings.TrimRight(raw, "%&^")
+			n, err := strconv.ParseInt(raw, base, 64)
+			return n, err == nil
+		}
+		raw = strings.TrimRight(raw, "%&^")
+		n, err := strconv.ParseInt(raw, 10, 64)
+		return n, err == nil
+	case *ast.UnaryExpression:
+		if value.Operator.Kind != token.Minus {
+			return 0, false
+		}
+		n, ok := literalInteger(value.Operand)
+		if !ok || n == -1<<63 {
+			return 0, false
+		}
+		return -n, true
+	case *ast.ParenthesizedExpression:
+		return literalInteger(value.Inner)
+	default:
+		return 0, false
+	}
 }
 
 func alignVBAUDTOffset(offset, alignment int) int {
