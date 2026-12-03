@@ -82,7 +82,7 @@ func TestGetPutStatementsMapShortReadAndAccessErrors(t *testing.T) {
 	t.Run("Get short read maps to input past end", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
 		fs.files["short.bin"] = &memoryVBAStream{data: []byte{0x01}}
-		source := "Dim value As Long\\nOn Error Resume Next\\nOpen \\\"short.bin\\\" For Binary Access Read As #1\\nGet #1,, value"
+		source := "Dim value As Long\nOn Error Resume Next\nOpen \\"short.bin\\" For Binary Access Read As #1\nGet #1,, value"
 		if err := executeFileSourceResultForTest(ctx, source); err != nil {
 			t.Fatalf("execute Get: %v", err)
 		}
@@ -99,7 +99,7 @@ func TestGetPutStatementsMapShortReadAndAccessErrors(t *testing.T) {
 	t.Run("Put on read-only file maps to bad file mode", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
 		fs.files["readonly.bin"] = &memoryVBAStream{}
-		source := "Dim value As Long\\nvalue = 7\\nOn Error Resume Next\\nOpen \\\"readonly.bin\\\" For Binary Access Read As #1\\nPut #1,, value"
+		source := "Dim value As Long\nvalue = 7\nOn Error Resume Next\nOpen \\"readonly.bin\\" For Binary Access Read As #1\nPut #1,, value"
 		if err := executeFileSourceResultForTest(ctx, source); err != nil {
 			t.Fatalf("execute Put: %v", err)
 		}
