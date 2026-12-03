@@ -1,3 +1,12 @@
+## 2026-12-03 — ByVal UDT 多字段共享 Host Object 身份
+
+- 新增 `TestByValVariantUDTPreservesAliasedHostObjectFields`：同一个 Host Object 同时存入 UDT 的 Left / Right 两个字段，通过 `ByVal Variant` 传入过程；被调过程分别调用两个字段的 `Increment`，验证两次调用落在同一原始对象上。
+- 同时断言 UDT 标量字段修改不会写回调用方，而两个对象字段仍指向原始 Host Object，锁定“值复制 + 对象引用身份保留”的混合语义。
+- 本轮仅增加回归测试，不修改生产代码；当前尚无有效 Go Runner 执行结果，保持待验证。
+- 提交：`46041374`。
+
+---
+
 ## 2026-12-03 — ByVal 具名 UDT 的嵌套 UDT 数组元素隔离
 
 - 新增 `TestByValTypedUDTDeepCopiesNestedUDTArrayElements`：定义 `Drawing`，其 `Points(0 To 1)` 为固定 `Point` UDT 数组；将 Drawing 作为具名 UDT ByVal 参数传入过程并修改两个元素字段，调用方两个元素都必须保持原值。
