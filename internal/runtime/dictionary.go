@@ -128,7 +128,11 @@ func (d *Dictionary) key(value Variant) (string, error) {
 	if comparer == nil {
 		comparer = portableDictionaryKeyComparer{}
 	}
-	return comparer.NormalizeKey(value, d.compareMode)
+	normalized, err := comparer.NormalizeKey(value, d.compareMode)
+	if err != nil {
+		return "", fmt.Errorf("Scripting.Dictionary key comparison: %w", err)
+	}
+	return normalized, nil
 }
 
 func (d *Dictionary) Add(key, value Variant) error {
