@@ -23,3 +23,11 @@
 - `PutFileBytes` 与 `PutFileRecord` 在底层 Writer 返回 `n < len(data), nil` 时，继续通过 `io.ErrShortWrite` 保持 VBA 61 映射，同时补充实际写入字节数、目标字节数和 Random 记录号上下文。
 - 新增 Binary Put 与 Random Put 的短写 Provider 回归测试，验证 `errors.Is(err, io.ErrShortWrite)`、诊断文本和 `MapExecutionError` 的 VBA 61 映射。
 - 本轮属于文件 I/O 错误可诊断性与回归覆盖增强，不计入新的语言功能完成项；登记进度维持 342/523（约 65.4%）。
+
+
+## Binary/Random I/O 部分读写错误上下文
+
+- 对 Binary Get 与 Random Get 的 io.ReadFull 错误补充实际读取字节数与目标字节数；Random 模式同时保留记录号。
+- 对 Binary Put 与 Random Put 的 Writer 同时返回部分写入和 Provider error 的情况补充实际写入字节数；仍使用 %w 保留底层错误链，不改变既有 VBA 错误映射策略。
+- 新增四组回归：Binary/Random 部分读取字节数、Binary/Random 部分写入时 Provider cause 可由 errors.Is 识别且诊断包含记录/字节上下文。
+- 本轮不增加语言功能完成项；等待 Go 1.23 CI 的 gofmt、go test ./...、go vet ./... 实际执行后再评估任务状态。
