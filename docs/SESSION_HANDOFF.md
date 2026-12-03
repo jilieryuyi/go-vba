@@ -2601,3 +2601,5 @@
 - 评估 `String * N` 的 Office 实际编码与文件记录长度语义；ASCII 仅是现有 codec 可用的显式 profile 子集，不能作为 Office 默认。
 - 将固定数组、固定 String 布局端到端接入 Random `Get #` / `Put #`，增加源码级读写回归测试。
 - 增加数组边界表达式对溢出、空数组、极端上下界的专项测试。
+
+- CI 复查：Run 47090004144 初始 Job 144196129576 为 failure 且 `steps=null/logs_url=null`，没有实际 Runner 步骤；已触发该失败 Job 重跑，查询时 Run 状态为 queued。重跑完成前仍不作编译/测试结论。
