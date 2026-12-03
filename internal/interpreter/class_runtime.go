@@ -1565,28 +1565,29 @@ func cloneHostCallArguments(values []HostCallArgument) []HostCallArgument {
 // AssignPropertyWithNamedArguments invokes a public Property Let/Set using
 // host-supplied positional and named arguments. The final argument is the
 // property's assigned value and participates in the same name binding.
-func (o *classInstance) AssignPropertyWithNamedArguments(name string, supplied []HostCallArgument, kind ast.AssignmentKind) error {
+func (o *classInstance) AssignPropertyWithNamedArguments(name string, supplied []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error) {
+	updated := cloneHostCallArguments(supplied)
 	if err := o.ensureAlive(); err != nil {
-		return err
+		return updated, err
 	}
 	procedureKind := ast.PropertyLetProcedure
 	if kind == ast.SetAssignment {
 		procedureKind = ast.PropertySetProcedure
 	} else if kind != ast.LetAssignment {
-		return fmt.Errorf("%w: invalid property assignment kind", ErrUnsupportedArgument)
+		return updated, fmt.Errorf("%w: invalid property assignment kind", ErrUnsupportedArgument)
 	}
 	procedure := o.findProcedure(name, procedureKind)
 	if procedure == nil {
-		return fmt.Errorf("%w: property setter %s not found", ErrUnknownProcedure, name)
+		return updated, fmt.Errorf("%w: property setter %s not found", ErrUnknownProcedure, name)
 	}
 	if err := o.checkProcedureAccess(procedure); err != nil {
-		return err
+		return updated, err
 	}
 	if len(supplied) != len(procedure.Parameters) {
-		return fmt.Errorf("%w: %w: property setter %s requires %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, name, len(procedure.Parameters), len(supplied))
+		return updated, fmt.Errorf("%w: %w: property setter %s requires %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, name, len(procedure.Parameters), len(supplied))
 	}
-	_, _, err := o.invokeNamedProcedure(procedure, supplied)
-	return err
+	_, updated, err = o.invokeNamedProcedure(procedure, supplied)
+	return updated, err
 }
 
 // InvokeMemberWithWriteBack invokes a class member using host-supplied positional
