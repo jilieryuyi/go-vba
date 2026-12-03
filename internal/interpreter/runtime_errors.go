@@ -16,6 +16,7 @@ var (
 	ErrDiskFull = errors.New("VBA disk full")
 	ErrDifferentDrive = errors.New("VBA cannot rename across different drives")
 	ErrPathFileAccess = errors.New("VBA path/file access error")
+	ErrPathNotFound = errors.New("VBA path not found")
 )
 
 // MapExecutionError converts an interpreter execution error into the stable
@@ -43,6 +44,8 @@ func MapExecutionError(err error) *runtime.RuntimeError {
 		number = 28 // Out of stack space.
 	case errors.Is(err, ErrUnknownProcedure):
 		number = 35 // Sub or Function not defined.
+	case errors.Is(err, ErrPathNotFound):
+		number = 76 // Path not found.
 	case errors.Is(err, fs.ErrNotExist):
 		number = 53 // File not found.
 	case errors.Is(err, fs.ErrExist):
