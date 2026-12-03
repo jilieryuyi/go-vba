@@ -286,7 +286,7 @@ func (layout VBAUDTLayout) Decode(data []byte) (map[string]runtime.Variant, erro
 			value, err = decodeVBAUDTFixedArray(data[field.Offset:end], field)
 			consumed = field.Size
 		} else if field.Kind == runtime.StringKind {
-			value = runtime.String(strings.TrimRight(string(data[field.Offset:end]), " "))
+			// A fixed-length VBA String retains its full declared width. Padding spaces\n\t\t\t// are part of the value (Len(field) must report the fixed length).\n\t\t\tvalue = runtime.String(string(data[field.Offset:end]))
 			consumed = field.Size
 		} else {
 			value, consumed, err = decodeVBAFileValue(field.Kind, data[field.Offset:end])
