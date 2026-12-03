@@ -164,7 +164,6 @@ func (v *classInterfaceView) AssignPropertyWithNamedArguments(name string, suppl
 	} else if kind != ast.LetAssignment {
 		return fmt.Errorf("%w: invalid property assignment kind", ErrUnsupportedArgument)
 	}
-	updated := cloneHostCallArguments(supplied)
 	required, actual, err := v.contractMember(name, procedureKind)
 	if err != nil {
 		return err
