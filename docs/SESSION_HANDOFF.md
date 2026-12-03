@@ -1,3 +1,14 @@
+## 2026-12-04 — 只读索引对象属性错误映射
+
+- 将 hasReadOnlyScalarProperty 收敛为 hasReadOnlyProperty：只要同名 Property Get 存在且没有声明字段，就不能在缺少对应 Property Let/Set 时退化为数组字段赋值；返回类型为 Object/类引用、Variant 或标量均遵循只读属性路径。
+- 原判断只把非 Object 标量返回值视为只读，导致 Object 返回值的索引属性可能落入 writeArrayField，错误类别依赖后续数组写入路径。
+- 新增 TestReadOnlyIndexedObjectPropertyRejectsLetAndSet，从 VBA 源码分别执行普通 Let 与 Set，断言两者均映射为 VBA 451。
+- 生产代码提交：e44f0b79187dd896066b3818dd8fa2a4713617c6；测试提交：3ed282aec02045cbde351ac5d99abfaeb46f2ff0。
+- 测试仍需有效 Go 1.23 Runner 执行 gofmt -l .、定向测试、go test ./...、go vet ./...。
+- 不将这一局部错误映射修复描述为完整 Property 语义兼容。
+
+---
+
 ## 2026-12-04 — 修正统一类型分类的本地遮蔽优先级
 
 - 修正 `resolveVBATypeKind` 的查找顺序：先检查当前模块的 UDT / Enum 声明，再检查项目级 UDT 注册表。
