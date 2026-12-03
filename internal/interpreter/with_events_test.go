@@ -140,3 +140,70 @@ func TestWithEventsAutomaticallyBindsAndUnbindsClassEvents(t *testing.T) {
 		t.Fatalf("source listeners after sink release = %d, want 0", len(sourceInstance.listeners["changed"]))
 	}
 }
+
+
+func TestClassInitializeFailureDetachesWithEventsSubscriptions(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceClass := &ast.Module{
+		Name: "InitializationEventSource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{
+				Access: ast.PublicAccess, Name: "Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("RaiseEvent Changed(value)"),
+			},
+		},
+	}
+	sinkClass := &ast.Module{
+		Name: "InitializationEventSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess, IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "InitializationEventSource", IsObject: true}}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("value = value"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set source = globalSource\nmissingVariable = 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceClass); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(sinkClass); err != nil {
+		t.Fatal(err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("New InitializationEventSource"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("globalSource", source); err != nil {
+		t.Fatal(err)
+	}
+	object, err := source.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceInstance := object.(*classInstance)
+	if _, err := ctx.Evaluate(parseExpressionForContext("New InitializationEventSink")); err == nil {
+		t.Fatal("expected Class_Initialize to fail after subscribing")
+	}
+	if got := len(sourceInstance.listeners["changed"]); got != 0 {
+		t.Fatalf("source listeners after failed initialization = %d, want 0", got)
+	}
+	if err := ctx.Execute(parseStatementsForContext("globalSource.Fire(23)")); err != nil {
+		t.Fatalf("source event after failed initialization: %v", err)
+	}
+}
