@@ -4596,3 +4596,12 @@
 - 新增标准模块重复成员、Enum 成员/变量冲突、类模块重复成员三个回归测试。
 - 实现提交：`f163d013`、`8c0245b4`、`3e3a72f7`、`65786e28`；测试提交：`37147d73`、`086a53e9`。
 - 尚未取得对应 Go Runner 的实际测试结果，所有新增测试保持待验收。当前校验聚焦声明身份与名称冲突，Enum 数值表达式求值、Long 范围及运行期类型转换仍是后续工作。
+
+
+### 2026-12-04 — Enum 与 Declare 外部过程名称空间校验（待验收）
+
+- 扩展 validateEnumDeclarations：Enum 成员名不能与 Declare 外部过程在 VBA 模块内声明的过程名冲突。
+- 明确区分 Declare 的 `Alias` 与 VBA 声明标识符：Alias 是外部库导出符号元数据，不占用模块标识符名称空间，因此允许 Alias 与 Enum 成员同名。实现中曾尝试将 Alias 当作模块成员检查，随后根据 VBA Declare 语义撤销，并增加允许同名的回归测试。
+- 新增测试覆盖 Declare 名称冲突、Alias 同名合法、重复 Enum 类型名、Enum 与 UDT 类型名冲突；非法注册均断言不会写入模块注册表。
+- 实现提交：`4d5e2d51`、`7248e708`；测试提交：`3d964154`、`5cc61490`、`623ba25e`。
+- 测试尚未取得真实 GitHub Actions Runner 结果，待验收。Enum 数值常量求值已由 `internal/semantic/enum_diagnostics.go` 的 `DiagnoseEnumValues` 在 Project Semantic 阶段处理；后续重点应转向运行时 Enum 值身份、赋值转换与跨模块可见性，避免重复实现语义层已有的常量求值器。
