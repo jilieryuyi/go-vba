@@ -627,10 +627,20 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
 		return fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, name)
 	}
-	if valueParameter.Passing != ast.ByVal {
-		return fmt.Errorf("%w: ByRef property value parameter is not supported by assignment binding", ErrUnsupportedArgument)
+	switch valueParameter.Passing {
+	case ast.ByRef:
+		// The right-hand side of an assignment is a value, not a caller
+		// variable. Give a ByRef Property Let/Set value parameter a private
+		// temporary cell, matching the non-indexed setter invocation path.
+		arguments[len(parameters)-1] = procedureArgument{
+			value: value.Clone(),
+			cell:  &variable{name: valueParameter.Name, value: value.Clone()},
+		}
+	case ast.ByVal:
+		arguments[len(parameters)-1] = procedureArgument{value: value}
+	default:
+		return fmt.Errorf("%w: invalid property setter value parameter mode", ErrUnsupportedArgument)
 	}
-	arguments[len(parameters)-1] = procedureArgument{value: value}
 	_, err := o.invokeBound(procedure, arguments)
 	return err
 }
