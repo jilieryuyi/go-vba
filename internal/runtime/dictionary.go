@@ -466,6 +466,9 @@ func (d *Dictionary) LetDefaultWithArguments(args []Variant, value Variant) erro
 }
 
 func (d *Dictionary) SetDefaultWithArguments(args []Variant, value Variant) error {
+	if d == nil {
+		return ErrDictionaryKeyMissing
+	}
 	if value.Kind() != ObjectKind && value.Kind() != NothingKind {
 		return ErrKindMismatch
 	}
@@ -473,6 +476,9 @@ func (d *Dictionary) SetDefaultWithArguments(args []Variant, value Variant) erro
 }
 
 func (d *Dictionary) SetMemberWithArguments(name string, args []Variant, value Variant) error {
+	if d == nil {
+		return ErrDictionaryKeyMissing
+	}
 	if !strings.EqualFold(name, "Item") {
 		return fmt.Errorf("unsupported Dictionary assignment: %s", name)
 	}
