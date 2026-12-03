@@ -1687,3 +1687,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 补充对象值 Property Get 的默认成员递归分派读写测试。
 - [ ] 递归链路深度保护及错误语义。
 - [ ] Go 1.23 CI 有可观测执行结果并通过。
+
+### P5-05 — Host Property Let/Set 命名参数调用（2026-12-04）
+- [x] 类实例提供 `AssignPropertyWithNamedArguments`，支持将完整 Property Let/Set 参数列表（含最终赋值参数）按名称绑定。
+- [x] typed interface view 按接口契约名称解析参数，并映射到 Private 实现过程参数名称后执行。
+- [x] 复用统一 HostCallArgument 绑定路径，拒绝错误赋值种类、参数数量和未知命名参数。
+- [x] 新增类实例与接口视图的命名 Property Let 回归测试。
+- **实现状态：** 实现提交 `87c0e7df`、`9622fc88`、`51165405`；测试提交 `ff3c7f12`、`ca025115`。CI Runner 尚未启动，待 Go 1.23 实际验收。
