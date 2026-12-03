@@ -3938,3 +3938,13 @@
 - 修复 `RegisterVBAUDTLayout` 重新校验布局时丢失 ABI profile 聚合尾部 padding 的问题。现在重新校验字段跨度后，会保留调用方显式给出的合法 aggregate size，并拒绝小于字段末端或超过 16 MiB 的尺寸。
 - 增加测试确保 Byte 字段在 8 字节结构对齐 profile 下，构建得到的 8 字节布局注册后仍为 8 字节，而不是缩回 1 字节。
 - 自动布局计算也增加对齐后记录尺寸上限检查。
+
+
+## 2026-12-03 — UDT 固定数组与固定长度字符串元数据
+
+- AST `TypeReference` 新增 `FixedLength` 表达式，解析器支持 `As String * N`，保留长度表达式与源码跨度。
+- UDT 字段解析现在正确标记数组字段 `IsArray`。
+- UDT Layout Resolver 支持纯整数/一元负号/括号包裹的整数数字面量数组边界，并生成多维数组布局；不执行任意表达式，也不擅自读取模块常量。
+- 支持 `String * N` 的受限布局路径，但必须由 ABI profile 显式选择当前 codec 支持的 ASCII 编码，并提供 String 字段对齐；长度作为固定字节宽度。此限制不代表已验证 Microsoft Office 的所有字符串 ABI。
+- `RegisterVBAUDTLayout` 校验数组维度数量、上下界与声明一致；固定 String 长度与布局字节宽度一致且编码为 ASCII。
+- 新增解析、数组/字符串布局及注册测试。需要 Go 1.23 CI 正常执行后才能确认编译/测试通过。
