@@ -238,6 +238,13 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 					return fmt.Errorf("property %s setter value parameter must be required", propertyName)
 				}
 			}
+			// Validate the assigned value type for every accessor, including
+			// Private setters. Private members are still executable class code
+			// and must not defer an invalid Property Set declaration to runtime.
+			valueParameter := setter.Parameters[len(setter.Parameters)-1]
+			if setter.Kind == ast.PropertySetProcedure && !isPropertySetReferenceType(valueParameter.Type, context, contract.module) {
+				return fmt.Errorf("property %s Property Set value parameter must be Object, Variant, or a class type", propertyName)
+			}
 		}
 		// Property Let and Property Set may coexist for scalar and object values,
 		// but they must address the same indexed member.
@@ -258,12 +265,6 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 			valueParameter := setter.Parameters[len(setter.Parameters)-1]
 			if valueParameter == nil {
 				return fmt.Errorf("property %s setter value parameter is nil", propertyName)
-			}
-			// Property Set's value contract is independent of whether the
-			// property is readable. Write-only Property Set members must still
-			// reject scalar value parameters at registration time.
-			if setter.Kind == ast.PropertySetProcedure && !isPropertySetReferenceType(valueParameter.Type, context, contract.module) {
-				return fmt.Errorf("property %s Property Set value parameter must be Object, Variant, or a class type", propertyName)
 			}
 			if getter == nil {
 				continue // Write-only properties have no getter signature to compare.
