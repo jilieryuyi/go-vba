@@ -543,6 +543,11 @@ func TestHostClassInvocationReturnsByRefWriteBackValues(t *testing.T) {
 				},
 				Body: parseStatementsForContext("target = target + copy\ncopy = 999"),
 			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "MutateThenFail",
+				Parameters: []*ast.Parameter{{Name: "target", Type: longType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("target = 99\nunknownName = 1"),
+			},
 		},
 	}
 	if err := ctx.RegisterClassModule(classModule); err != nil {
@@ -578,5 +583,16 @@ func TestHostClassInvocationReturnsByRefWriteBackValues(t *testing.T) {
 	}
 	if got, _ := updated[1].Int64(); got != 5 {
 		t.Fatalf("ByVal argument changed to %d, want original value 5", got)
+	}
+
+	_, failedValues, callErr := instance.InvokeMemberWithWriteBack("MutateThenFail", []runtime.Variant{runtime.Long(12)})
+	if callErr == nil {
+		t.Fatal("expected procedure failure")
+	}
+	if len(failedValues) != 1 {
+		t.Fatalf("failed call returned %d arguments, want 1", len(failedValues))
+	}
+	if got, _ := failedValues[0].Int64(); got != 12 {
+		t.Fatalf("failed call exposed partial ByRef write-back %d, want original 12", got)
 	}
 }
