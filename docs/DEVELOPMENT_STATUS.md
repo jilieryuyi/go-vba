@@ -1,3 +1,9 @@
+### P6 — Property Let / Set 声明期参数约束（2026-12-04，待验收）
+- 类模块注册期现在拒绝 Property Let / Set 中的 ParamArray 参数、nil 参数和 Optional 最终值参数；Optional 索引参数仍可用于索引属性。
+- 新增注册期负向测试，覆盖 ParamArray 索引、ParamArray 值参数、Optional 值参数，并验证注册失败不会污染类注册表。
+- 实现提交：`665f8b08ce66b8c4f017fafd985d7d73fc060fff`；测试提交：`cbf0f89c47835c79816e7d951d680d95f14272eb`。
+- 此项是声明期校验收敛，不代表 VBA 全部参数规则已经覆盖；等待有效 Go 1.23 CI 验收。
+
 ### P6 — 索引属性 Let / Set 双向分派隔离（2026-12-04，待有效 CI 验收）
 - 新增 `TestIndexedPropertyLetDoesNotFallBackToSet`：仅实现 Property Get / Property Set 的索引属性执行普通值赋值，断言返回 VBA 451，且 Property Set 调用计数保持为 0。
 - 与既有 `TestIndexedPropertySetDoesNotFallBackToLet` 构成双向分派矩阵，避免 Set 误调 Let、普通 Let 误调 Set。
