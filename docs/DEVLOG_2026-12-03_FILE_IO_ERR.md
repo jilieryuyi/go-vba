@@ -58,3 +58,12 @@
 - 新增两组回归：短写入映射 VBA 61；Provider 部分写入错误通过 errors.Is 保留 cause 且诊断包含字节计数。该公共底层路径覆盖 Print # / Write # 的写入诊断。
 - 实现提交：c2bbe80364f170dbbaf5149aaef12d4e841afe6e；测试提交：9ada2750594ad4754bab3238b58339a738725c60。
 - 本批尚未取得 CI workflow run（查询为空）；不宣称 gofmt、go test ./... 或 go vet ./... 已通过，不增加完成任务数。登记进度保持 342/524（约 65.3%）。
+
+
+## 2026-12-03 — Print # / Write # 短写入 Err.Number 覆盖（待验收）
+
+- 新增 TestSequentialPrintWriteShortWritesReachVBAErrNumber，通过 VBA 源码打开 Output 文件并分别执行 Print #、Write #；将 Provider stream 替换为短写入实现，在 On Error Resume Next 后验证 Err.Number = 61。
+- 测试覆盖 WriteFileNumber 公共底层写入路径的两种语言语句入口，确保 Print # / Write # 能继承部分写入诊断及 Disk full 错误映射。
+- 测试提交：9c4259a2f74cc0446e4f8c036305c68bc78c1a48。
+- 最新 Actions Run 47078122556 仍然 Job failure，Job 144154628219 的 steps=null、logs_url=null；没有 Runner 实际执行证据。不能据此判断新测试源码失败或通过。
+- 总体登记进度保持 342/524（约 65.3%），新测试未计入已验收任务。
