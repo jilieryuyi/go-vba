@@ -53,6 +53,14 @@ type FileSystemRenamer interface {
 	RenameFile(source, destination string) error
 }
 
+// FileSystemPathIdentity optionally defines path identity in the provider's
+// namespace. This is important for virtual filesystems and case-insensitive
+// hosts: lexical string equality is not sufficient to determine whether an
+// open handle refers to the same file as a VBA pathname.
+type FileSystemPathIdentity interface {
+	SameFilePath(first, second string) bool
+}
+
 // FileSystemPatternMutator is an optional extension for wildcard deletion by
 // VBA Kill. The provider owns pattern matching and sandbox enforcement. It must
 // never treat a directory as a deletable file: directory metadata is represented
