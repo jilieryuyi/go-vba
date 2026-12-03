@@ -6,6 +6,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/token"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -121,5 +122,80 @@ func TestRegisterVBAUDTLayoutPreservesProfileTailPadding(t *testing.T) {
 	}
 	if got := ctx.udtLayouts["record"].Size; got != 8 {
 		t.Fatalf("registered size = %d, want 8 bytes including tail padding", got)
+	}
+}
+
+func resolverInteger(value string) ast.Expression {
+	return &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: value}}
+}
+
+func TestBuildVBAUDTLayoutSupportsFixedArraysAndASCIIStrings(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	module := &ast.Module{
+		Name: "FixedStorage",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+				udtField("Tag", "Byte"),
+				{Name: "Samples", Type: udtType("Integer"), IsArray: true, Dimensions: []*ast.ArrayBound{
+					{Upper: resolverInteger("2")},
+					{Lower: resolverInteger("1"), Upper: resolverInteger("3")},
+				}},
+				{Name: "Label", Type: &ast.TypeReference{Name: "String", FixedLength: resolverInteger("5")}},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	profile := VBAUDTLayoutProfile{
+		StructAlignment: 2,
+		FixedStringEncoding: "ASCII",
+		FieldAlignment: map[runtime.Kind]int{
+			runtime.ByteKind: 1, runtime.IntegerKind: 2, runtime.StringKind: 1,
+		},
+	}
+	layout, err := ctx.BuildVBAUDTLayout("FixedStorage", "Record", profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if layout.Fields[1].Kind != runtime.ArrayKind || layout.Fields[1].Size != 12 {
+		t.Fatalf("array field layout = %#v, want 12 bytes for 3x3 Integer values", layout.Fields[1])
+	}
+	if got := layout.Fields[1].ArrayBounds; len(got) != 2 || got[0] != (runtime.ArrayBound{Lower: 0, Upper: 2}) || got[1] != (runtime.ArrayBound{Lower: 1, Upper: 3}) {
+		t.Fatalf("array bounds = %#v", got)
+	}
+	if layout.Fields[2].Kind != runtime.StringKind || layout.Fields[2].Size != 5 || layout.Fields[2].Encoding != "ASCII" {
+		t.Fatalf("fixed String layout = %#v", layout.Fields[2])
+	}
+}
+
+func TestBuildVBAUDTLayoutRejectsNonLiteralArrayBoundsAndUnprofiledStrings(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		field *ast.VariableDeclarator
+		profile VBAUDTLayoutProfile
+	}{
+		{
+			name: "symbolic array bound",
+			field: &ast.VariableDeclarator{Name: "Items", Type: udtType("Long"), IsArray: true, Dimensions: []*ast.ArrayBound{{Upper: &ast.IdentifierExpression{Name: "MAX_ITEMS"}}}},
+			profile: VBAUDTLayoutProfile{StructAlignment: 4, FieldAlignment: map[runtime.Kind]int{runtime.LongKind: 4}},
+		},
+		{
+			name: "missing string encoding",
+			field: &ast.VariableDeclarator{Name: "Text", Type: &ast.TypeReference{Name: "String", FixedLength: resolverInteger("8")}},
+			profile: VBAUDTLayoutProfile{StructAlignment: 4, FieldAlignment: map[runtime.Kind]int{runtime.StringKind: 1}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			if err := ctx.RegisterModule(&ast.Module{Name: "InvalidStorage", Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{tc.field}},
+			}}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ctx.BuildVBAUDTLayout("InvalidStorage", "Record", tc.profile); err == nil {
+				t.Fatal("expected explicit unsupported metadata error")
+			}
+		})
 	}
 }
