@@ -280,3 +280,55 @@ func TestRegisterClassModuleAcceptsParameterlessLifecycleSubs(t *testing.T) {
 		t.Fatalf("RegisterClassModule rejected valid lifecycle Subs: %v", err)
 	}
 }
+
+
+func TestRegisterClassModuleRejectsUnsupportedPropertySetterParameters(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	tests := []struct {
+		name       string
+		parameters []*ast.Parameter
+	}{
+		{
+			name: "ParamArray index",
+			parameters: []*ast.Parameter{
+				{Name: "indices", Type: longType, Passing: ast.ByVal, ParamArray: true},
+				{Name: "value", Type: longType, Passing: ast.ByVal},
+			},
+		},
+		{
+			name: "ParamArray value",
+			parameters: []*ast.Parameter{
+				{Name: "value", Type: longType, Passing: ast.ByVal, ParamArray: true},
+			},
+		},
+		{
+			name: "Optional value",
+			parameters: []*ast.Parameter{
+				{Name: "value", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("0")},
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{
+				Name: "InvalidPropertySetter",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{
+					&ast.ProcedureDeclaration{
+						Access: ast.PublicAccess,
+						Kind: ast.PropertyLetProcedure,
+						Name: "Item",
+						Parameters: test.parameters,
+					},
+				},
+			}
+			if err := ctx.RegisterClassModule(module); err == nil {
+				t.Fatal("RegisterClassModule accepted an unsupported Property Let signature")
+			}
+			if _, exists := ctx.classes["invalidpropertysetter"]; exists {
+				t.Fatal("failed property validation mutated class registry")
+			}
+		})
+	}
+}
