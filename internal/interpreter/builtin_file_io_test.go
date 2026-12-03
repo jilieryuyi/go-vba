@@ -191,8 +191,14 @@ func TestOpenLockRequiresOptionalProviderCapabilityOnlyWhenExplicit(t *testing.T
 	if err := ctx.CloseFileNumber(1); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.OpenFileNumberWithLock(2, "legacy.txt", VBAFileBinary, VBAFileReadWrite, VBAFileLockRead, true); err == nil {
-		t.Fatal("explicit lock must fail when provider does not implement FileSystemIOLocking")
+	if err := ctx.OpenFileNumberWithLock(2, "legacy.txt", VBAFileBinary, VBAFileReadWrite, VBAFileShared, true); err != nil {
+		t.Fatalf("explicit Shared mode needs no restrictive lock capability: %v", err)
+	}
+	if err := ctx.CloseFileNumber(2); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.OpenFileNumberWithLock(3, "legacy.txt", VBAFileBinary, VBAFileReadWrite, VBAFileLockRead, true); err == nil {
+		t.Fatal("restrictive lock must fail when provider does not implement FileSystemIOLocking")
 	}
 }
 
