@@ -9,6 +9,8 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/parser"
 )
 
 type testFileSystem struct {
@@ -89,6 +91,19 @@ func (fs *testFileSystem) RemoveFile(path string) error {
 		return errors.New("path is a directory")
 	}
 	delete(fs.entries, path)
+	return nil
+}
+
+func (fs *testFileSystem) RenameFile(source, destination string) error {
+	info, exists := fs.entries[source]
+	if !exists {
+		return errors.New("source path not found")
+	}
+	if _, exists := fs.entries[destination]; exists {
+		return errors.New("destination already exists")
+	}
+	fs.entries[destination] = info
+	delete(fs.entries, source)
 	return nil
 }
 
@@ -871,4 +886,56 @@ type dirAttributeTestFileSystem struct {
 
 func (fs *dirAttributeTestFileSystem) ReadDir(string) ([]VBAFileEntry, error) {
 	return fs.entries, nil
+}
+
+
+func executeFilesystemStatementForTest(t *testing.T, ctx *EvaluationContext, source string) error {
+	t.Helper()
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		return fmt.Errorf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		return fmt.Errorf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	return ctx.Execute(statements)
+}
+
+func TestNameStatementRenamesThroughProvider(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	provider := &testFileSystem{entries: map[string]VBAFileInfo{
+		"old-name.txt": {Size: 42, Attributes: vbArchiveAttr},
+	}}
+	ctx.SetFileSystem(provider)
+	if err := executeFilesystemStatementForTest(t, ctx, `Name "old-name.txt" As "new-name.txt"`); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := provider.entries["old-name.txt"]; exists {
+		t.Fatal("old path still exists after Name")
+	}
+	if info, exists := provider.entries["new-name.txt"]; !exists || info.Size != 42 {
+		t.Fatalf("renamed metadata = %#v, exists=%v", info, exists)
+	}
+}
+
+func TestNameStatementRejectsOpenSourceAndExistingDestination(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	provider := &testFileSystem{entries: map[string]VBAFileInfo{
+		"open.txt": {Size: 1},
+		"target.txt": {Size: 2},
+	}}
+	ctx.SetFileSystem(provider)
+	if err := ctx.OpenFileNumber(1, "open.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if err := executeFilesystemStatementForTest(t, ctx, `Name "open.txt" As "renamed.txt"`); !errors.Is(err, ErrFileAlreadyOpen) {
+		t.Fatalf("renaming an open file error = %v, want ErrFileAlreadyOpen", err)
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
+	if err := executeFilesystemStatementForTest(t, ctx, `Name "open.txt" As "target.txt"`); err == nil {
+		t.Fatal("renaming over an existing destination should fail")
+	}
 }
