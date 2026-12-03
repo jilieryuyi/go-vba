@@ -2,6 +2,8 @@ package interpreter
 
 import (
 	"bytes"
+	"errors"
+	"math"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/lexer"
@@ -148,5 +150,34 @@ func TestRandomRecordOffsetRejectsOverflow(t *testing.T) {
 	}
 	if _, err := randomRecordOffset(0, 4); err == nil {
 		t.Fatal("expected zero record number to be rejected")
+	}
+}
+
+
+func TestRandomRecordOffsetRejectsOverflow(t *testing.T) {
+	if _, err := randomRecordOffset(math.MaxInt64, 2); err == nil {
+		t.Fatal("expected record offset overflow")
+	}
+	got, err := randomRecordOffset(2, 4)
+	if err != nil || got != 4 {
+		t.Fatalf("randomRecordOffset(2, 4) = %d, %v; want 4, nil", got, err)
+	}
+}
+
+func TestRandomGetShortRecordMapsToInputPastEnd(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["short-record.dat"] = &memoryVBAStream{data: []byte{1, 2, 3}}
+	if err := ctx.OpenFileNumber(41, "short-record.dat", VBAFileRandom, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(41, 4); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ctx.GetFileRecord(41, 1)
+	if !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("GetFileRecord error = %v, want io.ErrUnexpectedEOF", err)
+	}
+	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 62 {
+		t.Fatalf("GetFileRecord mapped error = %#v, want VBA 62", mapped)
 	}
 }
