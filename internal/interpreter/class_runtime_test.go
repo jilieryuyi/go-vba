@@ -749,3 +749,58 @@ func TestRegisterClassRejectsInvalidDefaultMemberMetadata(t *testing.T) {
 		t.Fatal("class with invalid default member metadata was registered")
 	}
 }
+
+
+func TestClassDefaultIndexedPropertyReadAndLetWrite(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "DefaultIndexedValue",
+		Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{
+			Name: "Item.VB_UserMemId",
+			Value: parseExpressionForContext("0"),
+		}},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "mValue", Type: longType,
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Item",
+				Access: ast.PublicAccess, ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Item = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Item",
+				Access: ast.PublicAccess,
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register default indexed property: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New DefaultIndexedValue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("item(3) = 27")); err != nil {
+		t.Fatalf("write through default indexed Property Let: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("item(3)"))
+	if err != nil {
+		t.Fatalf("read through default indexed Property Get: %v", err)
+	}
+	value, err := got.Int64()
+	if err != nil || value != 27 {
+		t.Fatalf("item(3) = %d, %v; want 27", value, err)
+	}
+}
