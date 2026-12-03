@@ -3410,7 +3410,7 @@
 ## 2026-12-04 — 默认成员 VB_UserMemId 注册期校验
 
 - 当前已存在默认成员的基础提取和调用/转发代码：classDefinition.defaultMember、invokeDefault、invokePropertyGetDefault、assignThroughPropertyGetDefault。本轮重点补足 Attribute 注册验证。
-- resolveClassDefaultMember 校验 *.VB_UserMemId 数值；0 值目标必须存在于 class procedures，且存在非 Private 声明；重复或多个 0 值属性报错。非零 ID 保留，不参与默认成员选择。
+- resolveClassDefaultMember 校验 *.VB_UserMemId 数值；0 值目标必须存在于 class procedures，且存在非 Private、可调用的 Sub/Function/Property Get 声明；仅 Public Let/Set 不构成可调用默认成员；重复或多个 0 值属性报错。非零 ID 保留，不参与默认成员选择。
 - attributeNumber 支持数值字面量与一元正负号；测试含 -4，避免将常见非零 DISPID 误判为默认成员。
 - 实现 commits：03bcb12809b6475da92857c4ff3d8234790278c2、65eada83a2bff521093ca5f05b5e8f1b57857fbe、58d1b8226ae59b96a7131a8763e09128901b4436；tests：a7f6542817b3d8309e695346e6dc4b4dbc9a6700、28d558eeff357a978b12ad8e35e3378bc2998362。
 - 下一步：补默认成员真实读写调用链测试（包括 obj(index)、obj(index)=value、Set obj(index)=reference），以及对象属性转发路径；确认 default attribute 对 Property Get/Let/Set 同名组合的绑定语义。
