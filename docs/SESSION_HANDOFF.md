@@ -2335,3 +2335,11 @@
 2. 继续完善 Open/FileCopy 的 53/76 分类：Provider 应在路径组件缺失时返回 ErrPathNotFound，在目标文件缺失时返回 fs.ErrNotExist。
 3. RmDir 非空目录及 MkDir 已存在的 VBA 错误语义，需要结合 Office VBA 文档与 Provider HostError 契约继续校准。
 4. 查询 Actions runner 结果；当前失败 Job 仍可能没有真实 steps，不能宣称测试通过。
+
+
+### Kill 通配符打开文件错误测试
+
+- 最新测试提交：`fe28ad2e7a073527bd77ae35baf44916fb7da4b4`。
+- `TestKillWildcardPreservesProviderOpenFileError` 覆盖通配符 Kill 命中打开文件时 Provider 返回 `ErrFileAlreadyOpen`，映射 VBA 55。
+- 目前直接路径由解释器基于 openFiles 和 Provider PathIdentity 预检；通配符匹配集合由 Provider 负责检测。
+- 尚未运行 Go 测试。
