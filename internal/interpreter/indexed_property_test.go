@@ -747,3 +747,75 @@ func TestPrivatePropertyAccessorsShareTheSameSignatureContract(t *testing.T) {
 		})
 	}
 }
+
+
+// TestPrivatePropertyAccessorIndexSignatureMustMatch verifies name, type, and
+// passing-mode consistency for indexed arguments across mixed-visibility
+// Property Get/Let declarations.
+func TestPrivatePropertyAccessorIndexSignatureMustMatch(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	stringType := &ast.TypeReference{Name: "String"}
+	cases := []struct {
+		name          string
+		getterIndex   *ast.Parameter
+		setterIndex   *ast.Parameter
+		setterAccess  ast.AccessModifier
+		wantError     bool
+	}{
+		{
+			name: "matching private getter and public let",
+			getterIndex: &ast.Parameter{Name: "row", Type: longType, Passing: ast.ByRef},
+			setterIndex: &ast.Parameter{Name: "row", Type: longType, Passing: ast.ByRef},
+			setterAccess: ast.PublicAccess,
+		},
+		{
+			name: "parameter name differs",
+			getterIndex: &ast.Parameter{Name: "row", Type: longType, Passing: ast.ByRef},
+			setterIndex: &ast.Parameter{Name: "column", Type: longType, Passing: ast.ByRef},
+			setterAccess: ast.PublicAccess, wantError: true,
+		},
+		{
+			name: "parameter type differs",
+			getterIndex: &ast.Parameter{Name: "row", Type: longType, Passing: ast.ByRef},
+			setterIndex: &ast.Parameter{Name: "row", Type: stringType, Passing: ast.ByRef},
+			setterAccess: ast.PublicAccess, wantError: true,
+		},
+		{
+			name: "passing mode differs",
+			getterIndex: &ast.Parameter{Name: "row", Type: longType, Passing: ast.ByRef},
+			setterIndex: &ast.Parameter{Name: "row", Type: longType, Passing: ast.ByVal},
+			setterAccess: ast.PrivateAccess, wantError: true,
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			classModule := &ast.Module{
+				Name: "PrivateIndexedPropertySignature",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{
+					&ast.ProcedureDeclaration{
+						Kind: ast.PropertyGetProcedure, Name: "Item", Access: ast.PrivateAccess,
+						Parameters: []*ast.Parameter{test.getterIndex},
+						ReturnType: longType, Body: parseStatementsForContext("Item = 0"),
+					},
+					&ast.ProcedureDeclaration{
+						Kind: ast.PropertyLetProcedure, Name: "Item", Access: test.setterAccess,
+						Parameters: []*ast.Parameter{
+							test.setterIndex,
+							{Name: "value", Type: longType, Passing: ast.ByVal},
+						},
+						Body: parseStatementsForContext(""),
+					},
+				},
+			}
+			err := ctx.RegisterClassModule(classModule)
+			if test.wantError && err == nil {
+				t.Fatal("expected mismatched property index signature to be rejected")
+			}
+			if !test.wantError && err != nil {
+				t.Fatalf("matching property index signature rejected: %v", err)
+			}
+		})
+	}
+}
