@@ -2249,3 +2249,12 @@
 2. 为 Name 补充 Provider 缺失 Rename capability、源文件缺失、目标已存在、目录重命名和 Provider 路径身份差异的测试矩阵。
 3. 继续完善文件系统错误语义：Provider 应使用 io/fs 标准错误或 runtime.NewHostError，确保映射为正确 VBA Err.Number；核对 52/53/55/58/70/74/75 的现有映射后再改动，避免重复错误注册。
 4. 后续仍以 Provider capability 接口承载路径、卷、沙箱和平台差异，不把宿主 OS 路径规则写进解释器核心。
+
+
+### 2026-12-03 后续批次：文件系统错误编号
+
+- ErrDifferentDrive 映射 VBA 74；ErrPathFileAccess 映射 VBA 75。FileSystemRenamer 契约要求 Provider 在对应场景包装这些 sentinel，宿主专属错误仍可使用 runtime.NewHostError。
+- 新增 runtime_errors_test.go 的 74/75 描述与编号断言。
+- 提交：43ff9ce、d57980a、5ed732f、50c5357。
+- 继续时优先为 Name 建立 Provider 端到端错误映射测试，并检查 FileCopy/Kill/MkDir/RmDir/ChDir 是否把错误路径统一映射到 VBA 52/53/58/70/74/75。
+- CI 仍无 Runner steps；当前不能宣称 Go 测试通过。
