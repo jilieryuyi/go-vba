@@ -175,15 +175,11 @@ func TestRegisterClassModuleRejectsIncoherentInterfacePropertyAccessors(t *testi
 				Name: "IStore", Kind: ast.ClassModule,
 				Declarations: []ast.Declaration{test.getter, test.setter},
 			}
-			if err := ctx.RegisterClassModule(contract); err != nil {
-				t.Fatal(err)
+			if err := ctx.RegisterClassModule(contract); err == nil {
+				t.Fatal("accepted incoherent Property Get/Let declaration")
 			}
-			implementation := &ast.Module{Name: "Store", Kind: ast.ClassModule, Implements: []string{"IStore"}}
-			if err := ctx.RegisterClassModule(implementation); err == nil {
-				t.Fatal("accepted incoherent Property Get/Let contract")
-			}
-			if _, exists := ctx.classes["store"]; exists {
-				t.Fatal("failed implementation registration mutated class registry")
+			if _, exists := ctx.classes["istore"]; exists {
+				t.Fatal("failed contract registration mutated class registry")
 			}
 		})
 	}
