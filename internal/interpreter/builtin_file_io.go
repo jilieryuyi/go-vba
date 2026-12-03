@@ -139,8 +139,8 @@ func (c *EvaluationContext) OpenFileNumberWithLock(number int, path string, mode
 	if lockingProvider, ok := fs.(FileSystemIOLocking); ok {
 		stream, err = lockingProvider.OpenFileWithLock(path, mode, access, lock)
 	} else {
-		if lockSpecified {
-			return fmt.Errorf("Open: filesystem provider does not support explicit lock modes")
+		if lockSpecified && lock != VBAFileShared {
+			return fmt.Errorf("Open: filesystem provider does not support restrictive lock modes")
 		}
 		provider, ok := fs.(FileSystemIO)
 		if !ok {
