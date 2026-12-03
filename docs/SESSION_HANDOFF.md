@@ -1963,3 +1963,11 @@
 - 相关提交：`b8bd1f54567b088d1319dff66c354da6f3d1c86f`、`293f4c4e126205c32c6a76c2aec62ac54c17db3b`。
 - 尚未运行 Go 测试。下一步先核对测试代码是否可编译、查看最新 Actions Job 是否真正分配 Runner；如 CI 仍无 steps，继续静态检查并避免声称通过。
 - 若回归通过，继续扩展 UDT 字段 ByRef、ByRef 参数转换失败前后写入边界，以及 Resume / Exit handler 后 Err 属性时序。只有确认生产代码存在语义缺陷后再修改执行逻辑。
+
+
+## 2026-12-03 — P4-28 ByRef UDT 异常退出回归扩展
+
+- 在既有标量与动态数组 ByRef 异常退出测试之外，新增 UDT ByRef 多层转发场景：最内层过程修改 UDT 字段后执行 Err.Raise，最外层调用方通过 On Error Resume Next 捕获。
+- 验证调用方 UDT 字段仍保留已完成的写入，并检查 Err.Number / Description / Source 以及调用深度、执行深度、调用栈、变量环境和 Resume Next 状态恢复。
+- 测试提交：`0b572db3d61f90e517e44d12e2adee48691cdc53`。
+- 本项仍待有效 Go CI 执行与 Office VBA 差分；不提前计入已验收任务数。
