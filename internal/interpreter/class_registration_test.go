@@ -470,3 +470,54 @@ func TestRegisterClassModuleRejectsMismatchedPropertyIndexParameterNames(t *test
 		t.Fatal("RegisterClassModule accepted different Property Get/Let index parameter names")
 	}
 }
+
+
+func TestRegisterClassModuleRejectsUDTAndEnumPropertySetValues(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	tests := []struct {
+		name string
+		typeName string
+		declaration ast.Declaration
+	}{
+		{
+			name: "UDT",
+			typeName: "Point",
+			declaration: &ast.UserTypeDeclaration{
+				Name: "Point",
+				Fields: []*ast.VariableDeclarator{{Name: "X", Type: longType}, {Name: "Y", Type: longType}},
+			},
+		},
+		{
+			name: "Enum",
+			typeName: "Color",
+			declaration: &ast.EnumDeclaration{
+				Name: "Color",
+				Members: []*ast.EnumMember{{Name: "Red"}},
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			module := &ast.Module{
+				Name: "InvalidSet" + test.name,
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{
+					test.declaration,
+					&ast.ProcedureDeclaration{
+						Access: ast.PublicAccess,
+						Kind: ast.PropertySetProcedure,
+						Name: "Value",
+						Parameters: []*ast.Parameter{{Name: "newValue", Type: &ast.TypeReference{Name: test.typeName}, Passing: ast.ByVal}},
+					},
+				},
+			}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterClassModule(module); err == nil {
+				t.Fatalf("RegisterClassModule accepted %s as a Property Set value type", test.typeName)
+			}
+			if _, exists := ctx.classes[normalizeIdentifier(module.Name)]; exists {
+				t.Fatal("failed Property Set type validation mutated class registry")
+			}
+		})
+	}
+}
