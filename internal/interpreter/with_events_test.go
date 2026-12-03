@@ -387,3 +387,72 @@ func TestWithEventsNestedCallbacksRestoreOuterClassFrame(t *testing.T) {
 		t.Fatalf("outer handler did not resume in its own class frame: LastValue=%d, want 107", got)
 	}
 }
+
+
+func TestCallerResumeNextHandlesUnhandledWithEventsCallbackError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceClass := &ast.Module{
+		Name: "ResumeNextEventSource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "FireChanged",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("RaiseEvent Changed(value)"),
+			},
+		},
+	}
+	sinkClass := &ast.Module{
+		Name: "ResumeNextEventSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("missingInEventHandler = value"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set source = item"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceClass); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterClassModule(sinkClass); err != nil { t.Fatal(err) }
+	source, err := ctx.Evaluate(parseExpressionForContext("New ResumeNextEventSource"))
+	if err != nil { t.Fatal(err) }
+	sink, err := ctx.Evaluate(parseExpressionForContext("New ResumeNextEventSink"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("source", source); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("sink", sink); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("afterEvent", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("sink.Attach(source)")); err != nil {
+		t.Fatalf("attach event sink: %v", err)
+	}
+
+	program := parseStatementsForContext("On Error Resume Next\nsource.FireChanged(9)\nafterEvent = 42")
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("caller Resume Next should handle event callback failure: %v", err)
+	}
+	after, err := ctx.Variables.Get("afterEvent")
+	if err != nil { t.Fatal(err) }
+	if got, _ := after.Int64(); got != 42 {
+		t.Fatalf("statement after failed event = %d, want 42", got)
+	}
+	errNumber, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := errNumber.Int64(); got != 35 {
+		t.Fatalf("Err.Number after callback failure = %d, want 35", got)
+	}
+	if !ctx.resumeNext {
+		t.Fatal("caller Resume Next mode should remain active")
+	}
+	if ctx.Variables != ctx.rootVariables || ctx.executeDepth != 0 || ctx.callDepth != 0 {
+		t.Fatalf("caller frame leaked after event callback failure: variablesRestored=%t executeDepth=%d callDepth=%d",
+			ctx.Variables == ctx.rootVariables, ctx.executeDepth, ctx.callDepth)
+	}
+}
