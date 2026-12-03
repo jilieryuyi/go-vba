@@ -4275,3 +4275,11 @@
 - 新增 `internal/interpreter/events_dispatch_test.go`，覆盖 handler A 在执行期间取消 handler B 并新增 handler C：第一次分发仍执行 A、B；第二次执行 A、C。
 - 提交：`22f6e7b9`、`80fac5b8`、`f7f325ae`。
 - 尚未取得有效 Go 1.23 Runner 测试结果；该项保持待验收，不计入完成数。
+
+### 2026-12-03 — Event Handler 重入释放事件源（待验收）
+
+- 事件分发仍使用上一轮确定的 handler 快照；本轮增加每个 handler 调用前的 disposed 检查。
+- 如果某个回调通过 `ReleaseObject` 重入释放事件源，释放后立即停止执行快照中剩余的回调，避免对已释放对象继续派发。
+- 新增 `TestRaiseEventStopsDispatchWhenHandlerReleasesSource`：第一个回调释放 source，第二个回调不得执行，并检查 source 已进入 disposed 状态。
+- 提交：`fcfa894a`、`bfa61833`。
+- 尚未获得可用 Runner 测试结果；保持待验收。
