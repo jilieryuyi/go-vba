@@ -4018,3 +4018,13 @@
 - 新增 `TestBinaryAndRandomGetPutFixedUDTArrayFromSource`，覆盖 Binary 16 字节精确读写、Random 20 字节记录中的 16 字节有效负载及尾部填充、两个元素的字段恢复与 identity 保留。
 - 生产实现提交：`185c46c5db61d3199da0754df489f50c86af6fa8`、`bec7ff1d621a2505f1a8caf14c2fdd568e9f78a0`、`cafdb00c989a0743f6760e9458275f712a395b8e`、`3b9de67e3b695fcaecbd0c304f791b89cb4f1329`；源码测试提交：`0d02b92846e4fc60c1bf1136cbc49935df938b16`。
 - 注意：本环境尚未取得 Go 工具链执行结果；必须由 CI 或本地 `gofmt -w`、`go test ./...`、`go vet ./...` 验证后才能标记通过。
+
+
+### 2026-12-03 — UDT 数组文件读写声明身份校验
+
+- 在固定 UDT 数组 Binary / Random Put 前，逐项验证实际元素的 UDT 名称和 declaration identity 与数组声明的元素类型一致；同名但来自不同 VBA Type 声明的值不再被误编码。
+- 在 Get 前也验证目标数组所有现有元素的声明身份，避免把文件数据写入错误项目/模块声明的同名 UDT 数组。
+- identity-less host UDT 仅在 `acceptsIdentitylessHostUDT` 明确允许时接受，保持宿主注入类型的既有兼容策略。
+- 新增 `TestPutRejectsUDTArrayElementsFromDifferentDeclarationIdentity`，确认 Put 在写入任何字节前拒绝同名异声明元素。
+- 提交：`67f9ecc1d2d1e627ddddfcd1a360a1d790d838af`、`fcfb718f27706ba27654060bdfe4cdf04ee07fda`。
+- Go 测试尚未得到 Runner 执行结果；本项为静态实现和测试补充，不能标记通过。
