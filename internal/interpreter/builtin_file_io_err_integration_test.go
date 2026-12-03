@@ -76,3 +76,40 @@ func TestFileIOStatementsMapHandleFailuresToErrNumber(t *testing.T) {
 	}
 }
 
+
+
+func TestGetPutStatementsMapShortReadAndAccessErrors(t *testing.T) {
+	t.Run("Get short read maps to input past end", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["short.bin"] = &memoryVBAStream{data: []byte{0x01}}
+		source := "Dim value As Long\\nOn Error Resume Next\\nOpen \\\"short.bin\\\" For Binary Access Read As #1\\nGet #1,, value"
+		if err := executeFileSourceResultForTest(ctx, source); err != nil {
+			t.Fatalf("execute Get: %v", err)
+		}
+		value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := value.Int64()
+		if err != nil || got != 62 {
+			t.Fatalf("Err.Number = %d, %v; want 62", got, err)
+		}
+	})
+
+	t.Run("Put on read-only file maps to bad file mode", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["readonly.bin"] = &memoryVBAStream{}
+		source := "Dim value As Long\\nvalue = 7\\nOn Error Resume Next\\nOpen \\\"readonly.bin\\\" For Binary Access Read As #1\\nPut #1,, value"
+		if err := executeFileSourceResultForTest(ctx, source); err != nil {
+			t.Fatalf("execute Put: %v", err)
+		}
+		value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := value.Int64()
+		if err != nil || got != 54 {
+			t.Fatalf("Err.Number = %d, %v; want 54", got, err)
+		}
+	})
+}
