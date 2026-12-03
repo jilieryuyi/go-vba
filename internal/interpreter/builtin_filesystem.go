@@ -110,6 +110,18 @@ func (c *EvaluationContext) SetFileSystem(filesystem FileSystem) {
 	}
 }
 
+func (c *EvaluationContext) filePathIsOpen(path string) bool {
+	if c == nil {
+		return false
+	}
+	for _, file := range c.openFiles {
+		if file != nil && sameFileSystemPath(c.fileSystem, file.path, path) {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *EvaluationContext) requireFileSystem(name string) (FileSystem, error) {
 	if c == nil || c.fileSystem == nil {
 		return nil, fmt.Errorf("%s: filesystem capability is not configured", name)
@@ -240,6 +252,9 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if strings.TrimSpace(source) == "" || strings.TrimSpace(destination) == "" {
 				return runtime.Variant{}, fmt.Errorf("FileCopy: source and destination paths must not be empty")
 			}
+			if c.filePathIsOpen(source) || c.filePathIsOpen(destination) {
+				return runtime.Variant{}, fmt.Errorf("%w: FileCopy cannot copy an open file", ErrFileAlreadyOpen)
+			}
 			fs, err := c.requireFileSystem("FileCopy")
 			if err != nil {
 				return runtime.Variant{}, err
@@ -284,6 +299,9 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 					return runtime.Variant{}, fmt.Errorf("Kill %q: %w", pathname, err)
 				}
 				return runtime.Empty(), nil
+			}
+			if c.filePathIsOpen(pathname) {
+				return runtime.Variant{}, fmt.Errorf("%w: Kill cannot delete an open file", ErrFileAlreadyOpen)
 			}
 			mutator, ok := fs.(FileSystemMutator)
 			if !ok {
