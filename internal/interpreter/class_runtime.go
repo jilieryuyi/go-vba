@@ -1365,18 +1365,12 @@ func (o *classInstance) dispose() error {
 		return nil
 	}
 	if !o.initialized {
-		o.disposed = true
-		o.detachWithEvents()
-		o.listeners = nil
-		o.staticLocals = nil
+		o.finishDispose()
 		return nil
 	}
 	terminator := o.findProcedure("Class_Terminate", ast.SubProcedure)
 	if terminator == nil {
-		o.disposed = true
-		o.detachWithEvents()
-		o.listeners = nil
-		o.staticLocals = nil
+		o.finishDispose()
 		return nil
 	}
 	if len(terminator.Parameters) != 0 {
