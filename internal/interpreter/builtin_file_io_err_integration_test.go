@@ -133,7 +133,7 @@ func TestGetPutShortWriteErrorsReachVBAErrNumber(t *testing.T) {
 		},
 		{
 			name: "Random Put short write",
-undefined			open: `Open "short.dat" For Random Access Write As #1 Len = 4`,
+			open: `Open "short.dat" For Random Access Write As #1 Len = 4`,
 			put:  `Put #1, 1, value`,
 		},
 	}
