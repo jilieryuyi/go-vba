@@ -76,9 +76,6 @@ func TestFileIOStatementsMapHandleFailuresToErrNumber(t *testing.T) {
 	}
 }
 
-
-
-
 func TestGetPutStatementsMapShortReadAndAccessErrors(t *testing.T) {
 	t.Run("Get short read maps to input past end", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
