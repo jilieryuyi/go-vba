@@ -236,6 +236,13 @@ func TestParseOpenFileLockModes(t *testing.T) {
 	}
 }
 
+func TestParseOpenAppendDefaultsToReadWriteAccess(t *testing.T) {
+	stmt, ok := parseStatements(t, `Open "append.txt" For Append As #6`)[0].(*ast.OpenFileStatement)
+	if !ok || stmt.Access != ast.VBAFileReadWrite {
+		t.Fatalf("Append default access = %#v, want Read Write", stmt)
+	}
+}
+
 func TestParseOpenRandomFileRecordLength(t *testing.T) {
 	statements := parseStatements(t, "Open \"records.dat\" For Random As #3 Len = 16")
 	stmt, ok := statements[0].(*ast.OpenFileStatement)
