@@ -31,3 +31,12 @@
 - 对 Binary Put 与 Random Put 的 Writer 同时返回部分写入和 Provider error 的情况补充实际写入字节数；仍使用 %w 保留底层错误链，不改变既有 VBA 错误映射策略。
 - 新增四组回归：Binary/Random 部分读取字节数、Binary/Random 部分写入时 Provider cause 可由 errors.Is 识别且诊断包含记录/字节上下文。
 - 本轮不增加语言功能完成项；等待 Go 1.23 CI 的 gofmt、go test ./...、go vet ./... 实际执行后再评估任务状态。
+
+
+## Binary/Random Put 短写入 Err.Number 端到端覆盖
+
+- 新增源码级测试 TestGetPutShortWriteErrorsReachVBAErrNumber，覆盖 Binary Put 与 Random Put 在 Provider 返回短写入（n<len(data), nil）时的完整错误路径。
+- 测试经过 Parser/Interpreter 执行 Open 与 Put，并通过 On Error Resume Next 读取 Err.Number，预期 61（Disk full）。
+- Random 模式 Len=4，与 Long 的序列化宽度一致。
+- 提交：b6c3c84afc6840b0ac3063eef9e795bb36880e5c、2cd9f475f95b6c135e10f71bfdc9f20e0cdcdbce、b98fd67ca4e1386636310a96983ac243c955a517。
+- 测试待 Go 1.23 CI Runner 实际执行；不将未执行测试计入验收。
