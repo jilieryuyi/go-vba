@@ -70,7 +70,7 @@ func (fs *testFileSystem) CopyFile(source, destination string) error {
 	if !ok {
 		return errors.New("source file not found")
 	}
-	if info.IsDir {
+	if vbaFileInfoIsDir(info) {
 		return errors.New("source is a directory")
 	}
 	if _, exists := fs.entries[destination]; exists {
@@ -85,7 +85,7 @@ func (fs *testFileSystem) RemoveFile(path string) error {
 	if !ok {
 		return errors.New("file not found")
 	}
-	if info.IsDir {
+	if vbaFileInfoIsDir(info) {
 		return errors.New("path is a directory")
 	}
 	delete(fs.entries, path)
@@ -105,7 +105,7 @@ func (fs *testFileSystem) RemoveDir(name string) error {
 	if !exists {
 		return errors.New("directory not found")
 	}
-	if !info.IsDir {
+	if !vbaFileInfoIsDir(info) {
 		return errors.New("path is not a directory")
 	}
 	prefix := strings.TrimRight(name, "/\\") + "/"
@@ -120,7 +120,7 @@ func (fs *testFileSystem) RemoveDir(name string) error {
 
 func (fs *testFileSystem) ChangeDir(name string) error {
 	info, exists := fs.entries[name]
-	if !exists || !info.IsDir {
+	if !exists || !vbaFileInfoIsDir(info) {
 		return errors.New("directory not found")
 	}
 	fs.current = name
@@ -317,6 +317,54 @@ func TestFilesystemMetadataDirectoryAttributeIsHonored(t *testing.T) {
 	if _, exists := fs.entries["copy.txt"]; exists {
 		t.Fatal("FileCopy must not copy a directory represented only by vbDirectory")
 	}
+}
+
+func TestFilesystemMetadataDirectoryAttributeSupportsGetAttrRmDirAndChDir(t *testing.T) {
+	t.Run("GetAttr", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		ctx.SetFileSystem(&testFileSystem{entries: map[string]VBAFileInfo{
+			"attribute-dir": {Attributes: vbDirectoryAttr},
+		}})
+		value, err := ctx.Evaluate(parseExpressionForContext(`GetAttr("attribute-dir")`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := value.Int64()
+		if got&int64(vbDirectoryAttr) == 0 {
+			t.Fatalf("GetAttr = %d, directory bit is missing", got)
+		}
+	})
+
+	t.Run("RmDir", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		fs := &testFileSystem{entries: map[string]VBAFileInfo{
+			"attribute-dir": {Attributes: vbDirectoryAttr},
+		}}
+		ctx.SetFileSystem(fs)
+		if _, err := ctx.Evaluate(parseExpressionForContext(`RmDir("attribute-dir")`)); err != nil {
+			t.Fatalf("RmDir should accept a directory represented by vbDirectory: %v", err)
+		}
+		if _, exists := fs.entries["attribute-dir"]; exists {
+			t.Fatal("RmDir did not remove the directory")
+		}
+	})
+
+	t.Run("ChDir", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		fs := &testFileSystem{
+			entries: map[string]VBAFileInfo{
+				"attribute-dir": {Attributes: vbDirectoryAttr},
+			},
+			current: "/",
+		}
+		ctx.SetFileSystem(fs)
+		if _, err := ctx.Evaluate(parseExpressionForContext(`ChDir("attribute-dir")`)); err != nil {
+			t.Fatalf("ChDir should accept a directory represented by vbDirectory: %v", err)
+		}
+		if fs.current != "attribute-dir" {
+			t.Fatalf("current directory = %q, want attribute-dir", fs.current)
+		}
+	})
 }
 
 func TestDirEnumerationPatternAttributesAndReset(t *testing.T) {
