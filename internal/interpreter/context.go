@@ -1227,6 +1227,9 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 				return err
 			}
 		}
+		if err := validateEnumDeclarations(module); err != nil {
+			return err
+		}
 		if err := validateModuleProcedureTypes(module, c); err != nil {
 			return err
 		}
