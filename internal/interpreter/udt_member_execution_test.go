@@ -50,6 +50,7 @@ func TestFixedLengthStringUDTFieldsAndArrayElements(t *testing.T) {
 			},
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "record", Type: &ast.TypeReference{Name: "Record"}},
+				{Name: "codes", Type: &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("2")}, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("1"), Upper: parseExpressionForContext("2")}}},
 			}},
 		},
 	}
@@ -59,7 +60,8 @@ func TestFixedLengthStringUDTFieldsAndArrayElements(t *testing.T) {
 	if err := ctx.ExecuteModule("FixedStringUDT", parseStatementsForContext(
 		"record.Code = \"ABCDE\"\n" +
 			"record.Names(1) = \"X\"\n" +
-			"record.Names(2) = \"LONG\"",
+			"record.Names(2) = \"LONG\"\n" +
+			"codes(1) = \"WIDE\"",
 	)); err != nil {
 		t.Fatalf("assign fixed-length UDT fields: %v", err)
 	}
@@ -67,6 +69,7 @@ func TestFixedLengthStringUDTFieldsAndArrayElements(t *testing.T) {
 		"record.Code":       "ABC",
 		"record.Names(1)":   "X ",
 		"record.Names(2)":   "LO",
+		"codes(1)":          "WI",
 	} {
 		got, err := ctx.Evaluate(parseExpressionForContext(expression))
 		if err != nil {
