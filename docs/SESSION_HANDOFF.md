@@ -2033,3 +2033,5 @@
 2. 为 Close/Append seek/Size/Seek 失败建立 Provider 错误矩阵，避免未分类 I/O 错误全部落入应用程序错误。
 3. 复核 Random Get/Put 记录长度、越界与文件扩展行为，确认 Office VBA 的真实错误号和部分写入语义。
 4. 对 Open 的 Shared/Lock/Access 参数补齐语法层与运行时层语义；避免只做错误号而未覆盖实际共享控制。
+
+- 最新追加 Provider 级短写回归：通过包装 Stream 模拟 `Write` 返回部分字节且无底层错误，覆盖 `WriteFileNumber` 与 `PutFileBytes` 到 VBA 61 的映射；测试未执行，待有效 CI。
