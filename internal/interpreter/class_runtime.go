@@ -109,6 +109,9 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 			definition.events[eventKey] = item
 		}
 	}
+	if err := validateEnumDeclarations(module); err != nil {
+		return fmt.Errorf("class %s enums: %w", module.Name, err)
+	}
 	if err := validateModuleProcedureTypes(module, c); err != nil {
 		return fmt.Errorf("class %s declarations: %w", module.Name, err)
 	}
