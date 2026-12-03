@@ -2218,3 +2218,13 @@
 - Follow-up tests added after the initial Lock/Unlock batch: omitted-start range (`Lock #n, To end`) defaults to 1, and closing a file releases all provider-side ranges. Latest test commit: `22a95bf`.
 
 - 规范复核追加修正：Binary 模式 Len 不仅不求值，也不再错误调用 Random 记录长度 setter；Input/Output/Append 的 Lock/Unlock 区间参数按规范视为不存在，且不求值其表达式。新增未声明变量用例覆盖顺序模式锁语义。相关提交：`2598d7e`、`19e04f7`、`2ec72c5`。
+
+
+### Name 文件重命名语句（2026-12-03）
+
+- 新增 AST `RenameFileStatement`；Parser 支持 `Name oldPath As newPath`，并拒绝缺失 As / 新路径的输入。
+- 新增可选 Provider 能力 `FileSystemRenamer`，由宿主处理路径解析、同卷约束、目标存在策略及沙箱权限，不向解释器暴露 OS 路径。
+- Interpreter 执行前校验源/目标路径非空，并拒绝重命名当前仍由 VBA file number 打开的源文件（映射 VBA 55）；provider 负责源存在、目标冲突和具体 rename 操作。
+- 新增 Parser 与 interpreter/provider 集成测试，覆盖正常重命名、打开文件拒绝、目标已存在错误。
+- 提交：AST `d20bd32`、Parser `c2b5d17`、Provider `5b4ba0d`、Interpreter `6b5b766`、测试 `330ce7a`、测试导入修正 `0da81c8`。
+- 未运行本地 Go 测试；等待 GitHub Actions 实际执行。下一步：补 Name 路径/卷语义与错误号映射，再实现文件属性与时间能力的边界校验。
