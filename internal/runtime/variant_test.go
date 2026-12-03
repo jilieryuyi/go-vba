@@ -189,3 +189,26 @@ func TestCloneDeepCopiesNestedUDTAndArrayButPreservesObjectIdentity(t *testing.T
 		t.Fatalf("host object mutation through clone = %d, want shared value 42", hostObject.value)
 	}
 }
+
+
+func TestVariantEnumTypeMetadataSurvivesCloneAndIsNotPartOfNumericOperations(t *testing.T) {
+	value, err := Long(12).WithEnumType("Mode", "project.module.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cloned := value.Clone()
+	name, identity, ok := cloned.EnumType()
+	if !ok || name != "Mode" || identity != "project.module.mode" {
+		t.Fatalf("cloned Enum metadata = %q, %q, %v", name, identity, ok)
+	}
+	plain, err := Convert(value, LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, tagged := plain.EnumType(); tagged {
+		t.Fatal("numeric conversion unexpectedly retained Enum declaration metadata")
+	}
+	if _, _, tagged := Long(12).EnumType(); tagged {
+		t.Fatal("ordinary Long unexpectedly has Enum declaration metadata")
+	}
+}
