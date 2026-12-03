@@ -1,3 +1,9 @@
+### P4 — Host class method ByRef 参数元数据统一（2026-12-03，待验证）
+
+- 宿主 `InvokeMember` 与 indexed Property Let/Set 统一构造携带声明元数据的 ByRef 临时 cell；保留固定长度 String、对象类型及 UDT identity。
+- 新增宿主 class method 和 indexed property 固定长度 String ByRef 回归测试。
+- 提交：`d33b99f3`（实现）、`401a8309`（测试）。尚无有效 Runner 结果，待 Go 1.23 CI 执行 gofmt、go test ./...、go vet ./...。
+
 ### P4 — Host indexed Property Let/Set ByRef 索引参数元数据（2026-12-03，待验证）
 
 - 宿主成员 API 的 indexed Property Let/Set ByRef 索引参数统一使用声明元数据临时 cell，覆盖固定长度 String、对象类型和 UDT identity。
