@@ -132,3 +132,47 @@ func TestByValEnumParameterCopiesEnumValue(t *testing.T) {
 		}
 	}
 }
+
+
+func TestEnumFunctionReturnCarriesDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "EnumFunctionReturn",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "current", Type: &ast.TypeReference{Name: "Mode"}},
+				{Name: "copied", Type: &ast.TypeReference{Name: "Mode"}},
+			}},
+			procedure("GetMode", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Mode"}, "GetMode = 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	returned, err := ctx.Evaluate(parseExpressionForContext("GetMode()"))
+	if err != nil {
+		t.Fatalf("GetMode(): %v", err)
+	}
+	name, identity, ok := returned.EnumType()
+	if !ok || !strings.EqualFold(name, "Mode") || identity == "" {
+		t.Fatalf("function result Enum metadata = %q, %q, %v", name, identity, ok)
+	}
+	if err := ctx.ExecuteModule("EnumFunctionReturn", parseStatementsForContext("current = GetMode(): copied = current")); err != nil {
+		t.Fatalf("assign function result to Enum variables: %v", err)
+	}
+	for _, variableName := range []string{"current", "copied"} {
+		cell, err := ctx.modules["enumfunctionreturn"].variables.findVariable(variableName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		value, err := cell.currentValue()
+		if err != nil {
+			t.Fatal(err)
+		}
+		gotName, gotIdentity, tagged := value.EnumType()
+		if !tagged || !strings.EqualFold(gotName, "Mode") || gotIdentity != identity {
+			t.Fatalf("%s Enum metadata = %q, %q, %v; want identity %q", variableName, gotName, gotIdentity, tagged, identity)
+		}
+	}
+}
