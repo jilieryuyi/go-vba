@@ -183,7 +183,15 @@ func sameProcedureSignature(required, actual *ast.ProcedureDeclaration) bool {
 	}
 	for i := range required.Parameters {
 		left, right := required.Parameters[i], actual.Parameters[i]
-		if left == nil || right == nil || left.Passing != right.Passing || left.Optional != right.Optional || left.ParamArray != right.ParamArray || !sameTypeReference(left.Type, right.Type) {
+		if left == nil || right == nil ||
+			left.Passing != right.Passing ||
+			left.Optional != right.Optional ||
+			left.ParamArray != right.ParamArray ||
+			left.IsArray != right.IsArray ||
+			len(left.Dimensions) != len(right.Dimensions) ||
+			!sameArrayBounds(left.Dimensions, right.Dimensions) ||
+			!sameExpression(left.Default, right.Default) ||
+			!sameTypeReference(left.Type, right.Type) {
 			return false
 		}
 	}
@@ -194,7 +202,55 @@ func sameTypeReference(left, right *ast.TypeReference) bool {
 	if left == nil || right == nil {
 		return left == nil && right == nil
 	}
-	return strings.EqualFold(left.Name, right.Name) && left.IsObject == right.IsObject && left.IsVariant == right.IsVariant
+	return strings.EqualFold(left.Name, right.Name) &&
+		left.IsObject == right.IsObject &&
+		left.IsVariant == right.IsVariant &&
+		sameExpression(left.FixedLength, right.FixedLength)
+}
+
+func sameArrayBounds(left, right []*ast.ArrayBound) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if left[i] == nil || right[i] == nil {
+			if left[i] != right[i] {
+				return false
+			}
+			continue
+		}
+		if !sameExpression(left[i].Lower, right[i].Lower) || !sameExpression(left[i].Upper, right[i].Upper) {
+			return false
+		}
+	}
+	return true
+}
+
+// sameExpression compares the declaration-time expression forms used by
+// interface signatures. Source spans are intentionally ignored.
+func sameExpression(left, right ast.Expression) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	switch l := left.(type) {
+	case *ast.LiteralExpression:
+		r, ok := right.(*ast.LiteralExpression)
+		return ok && l.Token.Kind == r.Token.Kind && strings.EqualFold(l.Token.Lexeme, r.Token.Lexeme)
+	case *ast.IdentifierExpression:
+		r, ok := right.(*ast.IdentifierExpression)
+		return ok && strings.EqualFold(l.Name, r.Name)
+	case *ast.UnaryExpression:
+		r, ok := right.(*ast.UnaryExpression)
+		return ok && l.Operator.Kind == r.Operator.Kind && strings.EqualFold(l.Operator.Lexeme, r.Operator.Lexeme) && sameExpression(l.Operand, r.Operand)
+	case *ast.BinaryExpression:
+		r, ok := right.(*ast.BinaryExpression)
+		return ok && l.Operator.Kind == r.Operator.Kind && strings.EqualFold(l.Operator.Lexeme, r.Operator.Lexeme) && sameExpression(l.Left, r.Left) && sameExpression(l.Right, r.Right)
+	case *ast.ParenthesizedExpression:
+		r, ok := right.(*ast.ParenthesizedExpression)
+		return ok && sameExpression(l.Inner, r.Inner)
+	default:
+		return false
+	}
 }
 
 func (o *classInstance) VBATypeName() string {
