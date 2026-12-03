@@ -1449,3 +1449,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 类过程返回运行时错误后，调用方 Variables、procedures、Options、currentModule、currentObject 全部恢复。
 - [ ] 使用 defer 确保非正常退出时也恢复共享 EvaluationContext 调用帧。
 - **实现状态：** invokeBound 改用 defer 恢复调用方上下文；新增过程执行失败后的状态回归测试，待 Go 1.23 执行验收。
+
+### P6-EVENT-HANDLER-ERROR-RECOVERY — 事件回调错误传播与恢复（2026-12-03）
+- [ ] RaiseEvent 将 handler 错误包装返回，调用方可用 errors.Is/errors.As 检查根因。
+- [ ] 当前分发遇到 handler 错误后停止后续 handler；移除故障订阅后，后续 RaiseEvent 可正常继续。
+- **实现状态：** 新增错误传播、短路与下一次分发恢复测试，待 Go 1.23 执行验收。
