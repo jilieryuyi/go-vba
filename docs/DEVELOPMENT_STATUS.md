@@ -3761,3 +3761,5 @@
 - runtime_errors_test.go 增加 74/75 映射和标准描述回归。
 - 提交：43ff9ce（映射）、d57980a（测试）、5ed732f（Provider 契约说明）。
 - 验证：尚无 Go 测试成功证据；Actions Job 仍以 runner_id=0、steps=null 结束，不能作为代码失败或通过的证据。
+
+- 补充 runtime.VBAErrorCatalog 中 74/75 的规范名称和描述，确保 MapExecutionError 能取得稳定的标准描述，而不是仅返回 sentinel 的 Go 文本。提交：79f6108。
