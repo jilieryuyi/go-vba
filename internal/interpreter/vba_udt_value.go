@@ -112,7 +112,7 @@ func decodeVBAUDTInto(layout VBAUDTLayout, destination runtime.Variant, data []b
 	return updated, nil
 }
 
- 
+
 // decodeVBAUDTArrayInto updates a fixed array of nested UDT values in place
 // from the destination's point of view: each decoded element is merged into
 // its existing typed value so declaration identities survive Get #.
