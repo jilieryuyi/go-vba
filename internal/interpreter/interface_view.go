@@ -157,19 +157,20 @@ func (v *classInterfaceView) InvokeMemberWithNamedArguments(name string, supplie
 
 // AssignPropertyWithNamedArguments dispatches a typed interface Property
 // Let/Set using contract parameter names, including the final assigned value.
-func (v *classInterfaceView) AssignPropertyWithNamedArguments(name string, supplied []HostCallArgument, kind ast.AssignmentKind) error {
+func (v *classInterfaceView) AssignPropertyWithNamedArguments(name string, supplied []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error) {
+	updated := cloneHostCallArguments(supplied)
 	procedureKind := ast.PropertyLetProcedure
 	if kind == ast.SetAssignment {
 		procedureKind = ast.PropertySetProcedure
 	} else if kind != ast.LetAssignment {
-		return fmt.Errorf("%w: invalid property assignment kind", ErrUnsupportedArgument)
+		return updated, fmt.Errorf("%w: invalid property assignment kind", ErrUnsupportedArgument)
 	}
 	required, actual, err := v.contractMember(name, procedureKind)
 	if err != nil {
-		return err
+		return updated, err
 	}
 	if len(supplied) != len(required.Parameters) {
-		return fmt.Errorf("%w: %w: property %s requires %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, name, len(required.Parameters), len(supplied))
+		return updated, fmt.Errorf("%w: %w: property %s requires %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, name, len(required.Parameters), len(supplied))
 	}
 	forwarded := cloneHostCallArguments(supplied)
 	for i := range forwarded {
@@ -180,7 +181,7 @@ func (v *classInterfaceView) AssignPropertyWithNamedArguments(name string, suppl
 		for parameterIndex, parameter := range required.Parameters {
 			if parameter != nil && strings.EqualFold(parameter.Name, forwarded[i].Name) {
 				if parameterIndex >= len(actual.Parameters) || actual.Parameters[parameterIndex] == nil {
-					return fmt.Errorf("%w: incompatible interface parameter %s", ErrInvalidInterfaceImplementation, parameter.Name)
+					return updated, fmt.Errorf("%w: incompatible interface parameter %s", ErrInvalidInterfaceImplementation, parameter.Name)
 				}
 				forwarded[i].Name = actual.Parameters[parameterIndex].Name
 				found = true
@@ -188,11 +189,11 @@ func (v *classInterfaceView) AssignPropertyWithNamedArguments(name string, suppl
 			}
 		}
 		if !found {
-			return fmt.Errorf("%w: unknown named argument %s", ErrUnsupportedArgument, forwarded[i].Name)
+			return updated, fmt.Errorf("%w: unknown named argument %s", ErrUnsupportedArgument, forwarded[i].Name)
 		}
 	}
-	_, _, err = v.instance.invokeNamedProcedure(actual, forwarded)
-	return err
+	_, updated, err := v.instance.invokeNamedProcedure(actual, forwarded)
+	return updated, err
 }
 
 func (v *classInterfaceView) LetMember(name string, value runtime.Variant) error {
