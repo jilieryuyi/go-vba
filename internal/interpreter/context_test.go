@@ -792,3 +792,45 @@ func TestRegisterModuleAcceptsPrivateUDTInProcedureSignature(t *testing.T) {
 		t.Fatalf("RegisterModule rejected a private module UDT in a procedure signature: %v", err)
 	}
 }
+
+
+func TestRegisterModuleRejectsDuplicateEnumMembers(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "DuplicateEnumMembers",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{
+				Name: "Color",
+				Members: []*ast.EnumMember{{Name: "Red"}, {Name: "red"}},
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err == nil || !strings.Contains(strings.ToLower(err.Error()), "duplicate member") {
+		t.Fatalf("RegisterModule error = %v, want duplicate enum member", err)
+	}
+	if _, exists := ctx.modules["duplicateenummembers"]; exists {
+		t.Fatal("module with duplicate enum members was registered")
+	}
+}
+
+func TestRegisterModuleRejectsEnumMemberCollisionWithVariable(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "EnumVariableCollision",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "State", Members: []*ast.EnumMember{{Name: "Ready"}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "ready",
+				Type: &ast.TypeReference{Name: "Long"},
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err == nil || !strings.Contains(strings.ToLower(err.Error()), "conflicts") {
+		t.Fatalf("RegisterModule error = %v, want enum member/variable collision", err)
+	}
+	if _, exists := ctx.modules["enumvariablecollision"]; exists {
+		t.Fatal("module with enum member/variable collision was registered")
+	}
+}
