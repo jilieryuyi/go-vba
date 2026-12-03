@@ -3763,3 +3763,12 @@
 - 验证：尚无 Go 测试成功证据；Actions Job 仍以 runner_id=0、steps=null 结束，不能作为代码失败或通过的证据。
 
 - 补充 runtime.VBAErrorCatalog 中 74/75 的规范名称和描述，确保 MapExecutionError 能取得稳定的标准描述，而不是仅返回 sentinel 的 Go 文本。提交：79f6108。
+
+
+## 2026-12-03 — Name Provider 错误映射端到端回归（待验收）
+
+- 新增 `builtin_filesystem_rename_errors_test.go`，从 VBA `Name old As new` 语句执行入口验证 Provider 返回的错误经过解释器上下文包装后仍可正确映射。
+- 覆盖 `fs.ErrNotExist` → VBA 53、`fs.ErrExist` → VBA 58、`ErrDifferentDrive` → VBA 74、`ErrPathFileAccess` → VBA 75。
+- 增加缺少 `FileSystemRenamer` 可选能力时明确失败的回归；并验证 Provider 返回显式 HostError 时 Number、Description、Source、HelpFile、HelpContext 和 cause 均保留。
+- 测试提交：`ee5be410f3a2d62d70b157aa080b9414bc43d7a7`。
+- 本轮未运行本地 Go 工具链；Actions 也尚未提供本提交的有效 Runner 执行证据，因此该测试仅为已提交、待验收，不计入已验证完成项。不得宣称 `gofmt`、`go test ./...` 或 `go vet ./...` 通过。
