@@ -1543,3 +1543,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - **实现状态：** 新增 EvaluationContext.SetDictionaryKeyComparer，并使内置工厂在实例化时读取配置；新增解释器集成测试及对象身份测试。提交 `072f6663`、`ec83362a`、`0701039e`、`ea2fb0e1`，待 CI 验收。
 
 - **补充修正：** 复核发现 `Scripting.Dictionary` 工厂仍使用默认构造，已修复为与 `Dictionary` 别名工厂一致地读取上下文 comparer，提交 `2612c341`。
+
+### P6-DICTIONARY-COMPARER-ERROR-PROPAGATION — 宿主比较器错误链与工厂别名回归（2026-12-03）
+- [ ] 验证宿主 comparer 的错误通过 Add、Exists、Item、SetItem、SetKey、Remove 完整保留，且失败操作不改变 Dictionary 状态。
+- [ ] 验证 Dictionary 与 Scripting.Dictionary 两个内置激活名称均使用 EvaluationContext 配置的 comparer。
+- **实现状态：** Dictionary.key 为 comparer 错误增加上下文包装并保留 errors.Is 错误链；新增 Runtime 操作矩阵测试和 Interpreter 双别名端到端测试。提交 89bd10d3、74127fc8、e00e340e；待 Go 1.23 CI 实际执行验收。
