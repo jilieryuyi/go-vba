@@ -1459,6 +1459,21 @@ func (o *classInstance) InvokeMemberWithNamedArguments(name string, supplied []H
 	if err := o.checkProcedureAccess(procedure); err != nil {
 		return runtime.Variant{}, updated, err
 	}
+	return o.invokeNamedProcedure(procedure, supplied)
+}
+
+func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	updated := cloneHostCallArguments(supplied)
+	if err := o.ensureAlive(); err != nil {
+		return runtime.Variant{}, updated, err
+	}
+	procedure := o.findProcedure(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
+	if procedure == nil {
+		return runtime.Variant{}, updated, fmt.Errorf("%w: class member %s not found", ErrUnknownProcedure, name)
+	}
+	if err := o.checkProcedureAccess(procedure); err != nil {
+		return runtime.Variant{}, updated, err
+	}
 	parameters := procedure.Parameters
 	paramArrayIndex := -1
 	for i, parameter := range parameters {
