@@ -282,6 +282,14 @@ type CloseFileStatement struct {
 
 func (*CloseFileStatement) statementNode() {}
 
+type RenameFileStatement struct {
+	NodeBase
+	OldPath Expression
+	NewPath Expression
+}
+
+func (*RenameFileStatement) statementNode() {}
+
 type PrintFileStatement struct {
 	NodeBase
 	FileNumber        Expression
