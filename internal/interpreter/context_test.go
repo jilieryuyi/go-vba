@@ -904,3 +904,63 @@ func TestRegisterModuleRejectsEnumTypeNameCollisions(t *testing.T) {
 		})
 	}
 }
+
+
+func TestEvaluateQualifiedEnumMembers(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "EnumValues",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{Name: "BaseValue", Value: parseExpressionForContext("4")},
+			&ast.EnumDeclaration{
+				Access: ast.PublicAccess,
+				Name: "Color",
+				Members: []*ast.EnumMember{
+					{Name: "Red"},
+					{Name: "Green"},
+					{Name: "Blue", Value: parseExpressionForContext("BaseValue + 5")},
+					{Name: "Yellow"},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		expression string
+		want       int64
+	}{
+		{expression: "Color.Red", want: 0},
+		{expression: "Color.Green", want: 1},
+		{expression: "Color.Blue", want: 9},
+		{expression: "Color.Yellow", want: 10},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Fatalf("Evaluate(%s): %v", test.expression, err)
+		}
+		actual, err := value.Int64()
+		if err != nil || actual != test.want || value.Kind() != runtime.LongKind {
+			t.Fatalf("Evaluate(%s) = %v (%s), want Long(%d), err=%v", test.expression, actual, value.Kind(), test.want, err)
+		}
+	}
+}
+
+func TestEvaluateQualifiedEnumMemberRejectsPrivateCrossModuleAccess(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	owner := &ast.Module{
+		Name: "PrivateEnumOwner",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "SecretMode", Members: []*ast.EnumMember{{Name: "Hidden"}}},
+		},
+	}
+	if err := ctx.RegisterModule(owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("SecretMode.Hidden")); !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("private Enum access error = %v, want unknown identifier", err)
+	}
+}
