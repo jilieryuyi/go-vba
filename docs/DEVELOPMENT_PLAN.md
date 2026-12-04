@@ -2644,3 +2644,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 测试提交：`a16493f2213e54a790337927dbded97a469354e9`。
 - [x] 增加第二数组 CAS 冲突 + 第一数组补偿冲突的组合故障注入，验证外部写入保留及 `StorageMayBeInconsistent` 报告。
 - 新测试提交：`7d13b607a0a7410bcb8b1fb898cbdd254ad76b8d`。
+
+### P10-HOST-LEASE-PARTIAL-ACQUIRE-CLEANUP — Lease 部分获取失败清理
+
+- [x] acquisition 同时返回 error 与 cleanup closure 时，先清理本次部分获取资源，再逆序清理此前已获取的 leases。
+- [x] 聚合原始获取错误、当前部分清理错误及此前 leases 清理错误；cleanup panic 转为可检查错误。
+- [x] 增加 LIFO 顺序与 errors.Is 错误链回归测试。
+- [ ] 在可用 Go 1.23 CI runner 上验证新增测试及 `go test -race ./...`。
+- 代码/测试提交：`3cbe080b6ff64a3d762d200fa9dadbc790fd48da`、`bd787602ebb2738f4386d7d3538884a7ea35ac87`。
