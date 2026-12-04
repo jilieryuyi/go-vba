@@ -1929,6 +1929,7 @@ func (r *legacyAliasedScalarReference) ArgumentReferenceIdentity() string {
 
 type orderedVersionedScalarAlias struct {
 	identity string
+	transaction string
 	name string
 	target *versionedHostArgumentReference
 	selected *[]string
@@ -1942,6 +1943,9 @@ func (r *orderedVersionedScalarAlias) Write(value runtime.Variant) error {
 }
 func (r *orderedVersionedScalarAlias) ArgumentReferenceIdentity() string {
 	return r.identity
+}
+func (r *orderedVersionedScalarAlias) HostArgumentTransactionIdentity() string {
+	return r.transaction
 }
 func (r *orderedVersionedScalarAlias) ReadWithVersion() (runtime.Variant, string, error) {
 	*r.selected = append(*r.selected, "read:"+r.name)
@@ -1994,7 +1998,11 @@ func TestHostProcedureSelectsFirstVersionedScalarAliasInArgumentOrder(t *testing
 type leaseOnlyScalarAlias struct {
 	*legacyAliasedScalarReference
 	target *versionedHostArgumentReference
+	transaction string
 	events *[]string
+}
+func (r *leaseOnlyScalarAlias) HostArgumentTransactionIdentity() string {
+	return r.transaction
 }
 
 func (r *leaseOnlyScalarAlias) AcquireArgumentLease() (func() error, error) {
@@ -2003,6 +2011,57 @@ func (r *leaseOnlyScalarAlias) AcquireArgumentLease() (func() error, error) {
 		*r.events = append(*r.events, fmt.Sprintf("lease:release:cas=%d", r.target.compareCalls))
 		return nil
 	}, nil
+}
+
+func TestHostProcedureRejectsLeaseAndVersionedScalarAliasesFromDifferentTransactions(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostAliasTransactionMismatch",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "legacy", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "versioned", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "legacy = legacy + 1: versioned = versioned + 2: leased = leased + 3"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	target := &versionedHostArgumentReference{value: runtime.Long(7)}
+	selected := []string{}
+	events := []string{}
+	legacy := &legacyAliasedScalarReference{identity: "mismatched-transaction", target: target}
+	versioned := &orderedVersionedScalarAlias{
+		identity: "mismatched-transaction", transaction: "transaction-A",
+		name: "versioned", target: target, selected: &selected,
+	}
+	leaseReference := &leaseOnlyScalarAlias{
+		legacyAliasedScalarReference: &legacyAliasedScalarReference{identity: "mismatched-transaction", target: target},
+		target: target, transaction: "transaction-B", events: &events,
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostAliasTransactionMismatch", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: legacy},
+		{Value: runtime.Empty(), Reference: versioned},
+		{Value: runtime.Empty(), Reference: leaseReference},
+	})
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("invoke error = %v, want unsupported argument for transaction mismatch", err)
+	}
+	if len(selected) != 0 {
+		t.Fatalf("versioned provider was accessed before transaction validation: %#v", selected)
+	}
+	if target.compareCalls != 0 || target.writes != 0 {
+		t.Fatalf("CAS calls/writes = %d/%d, want 0/0", target.compareCalls, target.writes)
+	}
+	if got, _ := target.value.Int64(); got != 7 {
+		t.Fatalf("Host value = %d, want unchanged 7", got)
+	}
+	wantEvents := []string{"lease:acquire", "lease:release:cas=0"}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("lease events = %#v, want acquire/release without CAS %#v", events, wantEvents)
+	}
 }
 
 func TestHostProcedureNegotiatesLeaseAndVersionedProviderAcrossDifferentAliases(t *testing.T) {
@@ -2026,11 +2085,11 @@ func TestHostProcedureNegotiatesLeaseAndVersionedProviderAcrossDifferentAliases(
 	events := []string{}
 	legacy := &legacyAliasedScalarReference{identity: "composed-location", target: target}
 	versioned := &orderedVersionedScalarAlias{
-		identity: "composed-location", name: "versioned", target: target, selected: &selected,
+		identity: "composed-location", transaction: "host-db-transaction-1", name: "versioned", target: target, selected: &selected,
 	}
 	leaseReference := &leaseOnlyScalarAlias{
 		legacyAliasedScalarReference: &legacyAliasedScalarReference{identity: "composed-location", target: target},
-		target: target, events: &events,
+		target: target, transaction: "host-db-transaction-1", events: &events,
 	}
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostAliasCapabilityComposition", "Mutate", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: legacy},
