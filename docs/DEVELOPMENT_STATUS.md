@@ -1,3 +1,15 @@
+## 2026-12-05 — Scalar lease transaction identity: empty/mismatch cases
+
+- 增加空事务身份回归 `TestHostProcedureRejectsEmptyScalarLeaseTransactionIdentity`，覆盖同一 alias identity 下 versioned provider 返回非空身份、lease provider 返回空身份的场景。
+- 测试过程使用两个 ByRef 参数分别绑定两个 wrapper，确保实际进入 lease 获取和能力协商，而不是因参数个数不匹配提前返回。
+- 拒绝路径断言：版本化 provider 无 Read/CAS、Host 值不变、lease 完成 acquire/release。
+- 与前一提交的异事务域测试共同覆盖“身份为空”和“身份不相等”两类拒绝条件；同事务域成功路径继续由既有测试覆盖。
+- 测试提交：`7253dc2c52556119d3dc81d842434bc849f08e00`（此前实现与测试提交：`d38c17a`、`67a7b06`、`73b28a7`）。
+- CI Run #6118 failure；Jobs API 返回 `steps=null`，日志下载接口不可用。当前容器无法解析 GitHub 域名，无法 clone 仓库执行本地 Go 测试。验收状态仍为未确认。
+- 下一步：取得可诊断 CI 输出；完成缺少 HostArgumentTransactionIdentity 能力的负向用例；随后验证标量/数组混合多 location 提交、逆序补偿与 Lease 释放错误聚合。
+
+---
+
 ## 2026-12-05 — Scalar Lease/CAS transaction identity regression coverage
 
 - 扩展 `orderedVersionedScalarAlias` 与 `leaseOnlyScalarAlias` 测试 wrapper，使其显式暴露事务身份。
