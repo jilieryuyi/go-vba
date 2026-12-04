@@ -1,3 +1,16 @@
+# 2026-12-04 Variant Property Get UDT 数组身份回归
+
+- 新增 `TestCrossModulePrivateUDTVariantPropertyGetArrayRejectsSameNamedForeignElements`。
+- 场景：Class Property Get 声明为 Variant，内部返回另一个模块的动态 UDT 数组；调用方拥有同名但独立 Private UDT 声明。
+- 预期：`target = holder.Items` 返回 `ErrUDTTypeMismatch`，且目标数组保持未分配状态。
+- 代码提交：`2c729f6`。
+- 同一任务现覆盖 Variant Function 与 Variant Property Get 两种返回入口；嵌套 UDT 数组递归身份图仍需更多边界用例。
+- CI：本轮提交后尚未取得 Go 1.23 Runner 的可观测执行步骤和测试日志；不能宣称测试通过。此前 Actions Job 仍出现 steps 为空/日志 BlobNotFound。
+- 未运行本地 gofmt、`go test ./...`、`go vet ./...`；验收保持未完成。
+- 下一步：增加跨 Project 的 Variant 数组嵌套 UDT 混合身份测试，随后诊断 Actions Runner。
+
+---
+
 # 2026-12-04 Variant Function 返回 UDT 数组的跨模块身份边界
 
 - 新增 `TestCrossModulePrivateUDTVariantArrayFunctionReturnRejectsSameNamedForeignElements`，覆盖被调用模块以 Variant Function 返回其 Private UDT 动态数组，调用模块将结果赋给同名但不同声明身份的 Private UDT 数组。
