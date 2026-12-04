@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
@@ -62,6 +63,18 @@ func BuildProjectExportView(model *project.Project, scopes *ProjectScopes) (*Pro
 			view.Symbols[key] = append(view.Symbols[key], symbol)
 		}
 	}
+	// Publicly exposed Class Modules are type exports, but their members
+	// remain instance-scoped and are never flattened into the project export
+	// namespace. VB_Exposed is the explicit COM/VBA project exposure switch.
+	if scopes.Project != nil {
+		for _, symbol := range scopes.Project.LocalSymbols() {
+			if symbol == nil || symbol.Kind != ClassSymbol || !isExposedClassModule(symbol.Node) {
+				continue
+			}
+			key := normalizeName(symbol.Name)
+			view.Symbols[key] = append(view.Symbols[key], symbol)
+		}
+	}
 	for key := range view.Symbols {
 		sort.SliceStable(view.Symbols[key], func(i, j int) bool {
 			left, right := view.Symbols[key][i], view.Symbols[key][j]
@@ -82,12 +95,27 @@ func (v *ProjectExportView) Lookup(name string) []*Symbol {
 	return append([]*Symbol(nil), v.Symbols[normalizeName(name)]...)
 }
 
+func isExposedClassModule(node ast.Node) bool {
+	module, ok := node.(*ast.Module)
+	if !ok || module == nil || module.Kind != ast.ClassModule {
+		return false
+	}
+	for _, attribute := range module.Attributes {
+		if attribute == nil || !strings.EqualFold(strings.TrimSpace(attribute.Name), "VB_Exposed") {
+			continue
+		}
+		value, ok := attribute.Value.(*ast.IdentifierExpression)
+		return ok && strings.EqualFold(strings.TrimSpace(value.Name), "True")
+	}
+	return false
+}
+
 func isProjectExport(symbol *Symbol) bool {
 	if symbol == nil || (symbol.Access != ast.PublicAccess && symbol.Access != ast.GlobalAccess) {
 		return false
 	}
 	switch symbol.Kind {
-	case ProcedureSymbol, VariableSymbol, ConstantSymbol, EnumSymbol,
+	case ProcedureSymbol, VariableSymbol, ConstantSymbol, EnumSymbol, ClassSymbol,
 		EnumMemberSymbol, UserTypeSymbol, EventSymbol, ExternalProcedureSymbol:
 		return true
 	default:
