@@ -1,3 +1,11 @@
+## CI 补记 — 2026-12-05 Host ByRef 数组别名 metadata 预检
+
+- Actions Run `47374028551` 首次结论 failure；Job `145184231648` 没有 steps/logs_url，日志下载返回 BlobNotFound，无法归因于源码、编译或 Runner。
+- 已请求重跑该 Job（API 返回成功）；Run 当前 queued，等待可诊断结果。
+- 在重跑完成并取得真实 gofmt / `go test ./...` / `go vet ./...` 结果前，本轮测试保持未验收。
+
+---
+
 ## 2026-12-05 — Host ByRef 数组别名 metadata 冲突预检
 
 - 新增不同 Host wrapper 共用同一 identity、但报告不同数组 bounds metadata 的集成回归；在首次 Host storage Read/Write 前必须以 incompatible metadata 错误拒绝。
