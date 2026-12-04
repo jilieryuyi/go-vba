@@ -1,3 +1,12 @@
+## 2026-12-05 — WithEvents handler 局部 GoTo 错误处理
+
+- 新增 `TestWithEventsHandlerGoToResumeNextHandlesItsOwnError`（提交 `cd8d77c`）：事件处理器自身使用 `On Error GoTo Failed`，通过 `Err.Raise 777` 进入局部标签，捕获 Err.Number 后执行 `Resume Next`，并验证处理器继续执行 `lastValue = value`。
+- 测试同时检查 Err.Number=777、事件触发调用正常返回、handlerActive 退出后关闭、Resume Next 不泄漏到调用方，以及 class/module/procedure/options/variables/depth 调用帧恢复。
+- 本轮为新增回归测试，未改动生产运行时语义；提交 diff 已复核，但尚未在本地执行 Go 测试。
+- CI：对应 Actions Run #5451（47386832875）失败；Job 145229280711 没有 steps，logs_url 为空，无法取得日志。仍不能判断失败是否发生于 Runner 初始化或测试阶段，不能标记验收通过。
+
+---
+
 ## 2026-12-05 — WithEvents 嵌套事件 GoTo/Resume Next
 
 - 将嵌套事件错误回归场景升级为显式错误标签：outer_Changed 使用 `On Error GoTo Failed` 调用触发内层事件的 `inner.FireChanged`；内层处理器抛出 Err.Raise 778（Source=Nested.Event、Description=inner callback failed）。
