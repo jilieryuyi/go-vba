@@ -2816,3 +2816,40 @@ func TestHostByRefParameterTypeKeyDoesNotAssumeUnknownCustomTypeIdentity(t *test
 		t.Fatalf("unresolved custom type key = %q, want fail-closed node identity", firstKey)
 	}
 }
+
+
+func TestHostByRefParameterTypeKeySeparatesSameNamedTypesAcrossProjects(t *testing.T) {
+	makeContext := func(projectID string) *EvaluationContext {
+		t.Helper()
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.SetProjectIdentity(projectID); err != nil {
+			t.Fatalf("set project identity %q: %v", projectID, err)
+		}
+		module := &ast.Module{
+			Name: "SharedTypes",
+			Declarations: []ast.Declaration{
+				&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Status", Members: []*ast.EnumMember{{Name: "Ready"}}},
+				&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatalf("register types for project %q: %v", projectID, err)
+		}
+		return ctx
+	}
+	projectA := makeContext("project.alpha")
+	projectB := makeContext("project.beta")
+	for _, typeName := range []string{"Status", "Record"} {
+		parameter := func() *ast.Parameter {
+			return &ast.Parameter{Type: &ast.TypeReference{Name: typeName}, Passing: ast.ByRef}
+		}
+		keyA := hostByRefParameterTypeKey(projectA, parameter())
+		keyB := hostByRefParameterTypeKey(projectB, parameter())
+		if keyA == keyB {
+			t.Fatalf("same-named %s declarations in distinct projects share a ByRef key: %q", typeName, keyA)
+		}
+		if strings.Contains(keyA, "unresolved-") || strings.Contains(keyB, "unresolved-") {
+			t.Fatalf("%s declaration identity unexpectedly unresolved: A=%q B=%q", typeName, keyA, keyB)
+		}
+	}
+}
