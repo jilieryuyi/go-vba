@@ -747,7 +747,58 @@ func TestRegisterExternalTypeLibraryRejectsCollisionWithVBAClassAtomically(t *te
 	if _, exists := ctx.externalObjectTypes[normalizeIdentifier("IExistingClass")]; exists {
 		t.Fatal("failed type-library registration partially committed object type")
 	}
-	if ctx.registeredExternalMember(&batchRegistrationHost{}, "Refresh", typelib.InvokeMethod) != nil {
+	if ctx.registeredExternalMember(&collisionRegistrationHost{}, "Refresh", typelib.InvokeMethod) != nil {
 		t.Fatal("failed type-library registration partially committed member binding")
+	}
+}
+
+
+type collisionRegistrationHost struct{}
+func (*collisionRegistrationHost) VBATypeName() string { return "IExistingClass" }
+
+func TestTypeLibraryInterfaceTypeSupportsTypedByRefProcedureParameter(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{TYPED-BYREF-INTERFACE}", Version: "1.0", LCID: "0"},
+		Name: "TypedByRefInterface",
+		Types: []typelib.Type{{Name: "IWidgetAdvanced", Kind: typelib.KindDispatch}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register external type library: %v", err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("EchoExternalInterface", ast.FunctionProcedure,
+			[]*ast.Parameter{{Name: "target", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "IWidgetAdvanced"}}},
+			&ast.TypeReference{Name: "Object", IsObject: true},
+			"Set EchoExternalInterface = target"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register procedure with external interface parameter: %v", err)
+	}
+	host := &externalInterfaceQueryTestObject{
+		typeName: "IWidgetDefault",
+		interfaces: []string{"IWidgetDefault", "IWidgetAdvanced"},
+	}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim widget As IWidgetAdvanced\nSet widget = host")); err != nil {
+		t.Fatalf("declare and assign external interface variable: %v", err)
+	}
+	result, err := ctx.Evaluate(parseExpressionForContext("EchoExternalInterface(widget)"))
+	if err != nil {
+		t.Fatalf("invoke ByRef external interface parameter: %v", err)
+	}
+	object, err := result.Object()
+	if err != nil {
+		t.Fatalf("read returned interface object: %v", err)
+	}
+	typeProvider, ok := object.(runtime.ObjectTypeProvider)
+	if !ok || typeProvider.VBATypeName() != "IWidgetAdvanced" {
+		t.Fatalf("ByRef external interface result = %T, want IWidgetAdvanced view", object)
+	}
+	identity, ok := object.(runtime.ObjectIdentityProvider)
+	if !ok || identity.VBAObjectIdentity() != host {
+		t.Fatal("ByRef external interface parameter did not preserve host identity")
 	}
 }
