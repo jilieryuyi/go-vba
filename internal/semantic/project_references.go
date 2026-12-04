@@ -4,7 +4,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jilieryuyi/go-vba/internal/ast"\n\t"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
 )
 
 var (
