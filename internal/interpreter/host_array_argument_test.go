@@ -463,3 +463,80 @@ func TestValidateHostArrayReadSnapshotHandlesMissingParameterWithoutPanic(t *tes
 		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
 	}
 }
+
+
+// TestValidateHostArrayReadSnapshotRejectsBoundsAndElementSubtypeDrift verifies
+// the Host Read value cannot silently diverge from its preflight declaration.
+func TestValidateHostArrayReadSnapshotRejectsBoundsAndElementSubtypeDrift(t *testing.T) {
+	cases := []struct {
+		name string
+		metadata runtime.ArrayArgumentMetadata
+		value runtime.Variant
+	}{
+		{
+			name: "bounds",
+			metadata: runtime.ArrayArgumentMetadata{
+				ElementDefault: runtime.Long(0),
+				Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+			},
+			value: mustHostTestArray(t, runtime.Long(0), []runtime.ArrayBound{{Lower: 0, Upper: 2}}),
+		},
+		{
+			name: "element subtype",
+			metadata: runtime.ArrayArgumentMetadata{
+				ElementDefault: runtime.Long(0),
+				Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+			},
+			value: mustHostTestArray(t, runtime.String(""), []runtime.ArrayBound{{Lower: 0, Upper: 1}}),
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateHostArrayReadSnapshot(hostVariantArrayParameter("values"), tc.value, tc.metadata)
+			if err == nil {
+				t.Fatal("accepted Host Read snapshot with declaration drift")
+			}
+			if !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+			}
+		})
+	}
+}
+
+func TestEqualHostArrayElementDeclarationComparesEnumPresenceSymmetrically(t *testing.T) {
+	enumValue, err := runtime.Long(0).WithEnumType("Mode", "ModuleA.Mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignEnumValue, err := runtime.Long(0).WithEnumType("Mode", "ModuleB.Mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name string
+		left runtime.Variant
+		right runtime.Variant
+		want bool
+	}{
+		{name: "same enum", left: enumValue, right: enumValue, want: true},
+		{name: "enum to plain long", left: enumValue, right: runtime.Long(0), want: false},
+		{name: "plain long to enum", left: runtime.Long(0), right: enumValue, want: false},
+		{name: "foreign enum identity", left: enumValue, right: foreignEnumValue, want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := equalHostArrayElementDeclaration(tc.left, tc.right); got != tc.want {
+				t.Fatalf("equalHostArrayElementDeclaration() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func mustHostTestArray(t *testing.T, elementDefault runtime.Variant, bounds []runtime.ArrayBound) runtime.Variant {
+	t.Helper()
+	value, err := runtime.ArrayWithBounds(bounds, elementDefault)
+	if err != nil {
+		t.Fatalf("create Host test array: %v", err)
+	}
+	return value
+}
