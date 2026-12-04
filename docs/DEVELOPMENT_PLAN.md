@@ -62,6 +62,7 @@
 - [ ] P2-02-REF-03 实现引用优先级、限定项目名解析及同名歧义诊断（初版 resolver/API 与引用顺序优先级已实现；AST 限定链绑定与源位置诊断已初步实现（SEM012/SEM013）；未限定导入歧义源位置诊断已实现（SEM013））
 - [ ] P2-02-TLIB-01 建立 Type Library Provider 与 Project 加载（已实现 typelib.Identity/Library/Type/Member/Parameter 模型、结构校验、大小写不敏感查询、Provider/Registry，以及 Project.ResolveTypeLibraries 的引用顺序、去重、身份校验和原子发布；真实 OLE/注册表/文件 Provider 待实现；已将类型库类型、枚举成员、库级常量及方法/属性签名元数据导入 Semantic Scope，并按类型库声明顺序处理同名类型）
 - [ ] P2-03 实现 Option Explicit、Option Compare、Option Base 的模块语义（已新增 ModuleOptions 与模块/项目选项分析入口，覆盖默认值、Binary/Text/Database、Base 0/1 和选项诊断；已增加基于引用绑定的 Option Explicit 未声明标识符诊断入口（SEM007），并新增项目级 AnalyzeProjectSemantics 集成入口；建立独立的 VBA 内置名称作用域，覆盖常用基础类型、常量和内置函数名称；分析过程体、模块声明表达式、参数默认值和数组边界中的词法引用。该工作包仍未完成：内置目录不完整、加载项目的唯一导出已接入模块名称查找；限定成员链绑定已初步实现并产生 SEM012/SEM013；未限定导入歧义已产生 SEM013 源位置诊断；Type Library 的 host-neutral 数据模型、Provider 与 Project 级事务加载已完成首版；类型库类型/成员的完整表达式绑定、DISPID 调度与真实 COM 调用仍未完成，Option Compare/Option Base 尚未接入字符串比较和数组分配运行路径）
+- [ ] P2-04-PROJECT-BOOTSTRAP 从已验证 Project 构建 EvaluationContext：保持 Project Identity、模块顺序/Option 与 VBA Project Reference 运行时别名；语义失败不发布上下文（首版 API/测试已提交，CI 验收待完成；跨项目 UDT 自动导入仍待完成）
 - [ ] P2-04 实现执行上下文、调用栈和作用域生命周期（首版已建立模块选项与过程变量环境的 EvaluationContext；调用栈、过程/模块/全局多级作用域及生命周期隔离待实现）
 - [ ] P2-05 实现表达式求值及基本语句执行（表达式 evaluator 已接入；支持标识符赋值、表达式语句、嵌套 Block，以及 LocalDeclarationStatement 中标量 Dim/Const 的首版执行；基础标量类型默认值和赋值转换已接入；数组、Static 跨调用生命周期、用户类型初始化、块级 If/ElseIf/Else 已接入执行，循环及完整 Let/Set 默认成员语义待实现）
 - [ ] P2-06 建立解释器诊断与运行时错误模型
