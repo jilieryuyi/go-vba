@@ -3596,3 +3596,68 @@ func TestStandardModuleHostByRefArrayReadRejectsEnumIdentityDriftBeforeProcedure
 		t.Fatalf("Host array element identity after rejected call = %q, %v; want ProjectB.Mode", identity, ok)
 	}
 }
+
+
+// Identity-less Host references must not be grouped under the empty identity
+// sentinel. Each supplied location receives its own stage and write-back.
+func TestStandardModuleHostByRefIdentitylessArraysKeepIndependentStages(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "IdentitylessHostArrays",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "first(0) = first(0) + 1: second(0) = second(0) + 2"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	firstValue, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondValue, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := &hostArrayLifecycleTestReference{
+		value: firstValue,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	second := &hostArrayLifecycleTestReference{
+		value: secondValue,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("IdentitylessHostArrays", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("invoke with identity-less Host arrays: %v", err)
+	}
+	for name, reference := range map[string]*hostArrayLifecycleTestReference{"first": first, "second": second} {
+		if reference.reads != 1 || reference.writes != 1 {
+			t.Errorf("%s Host reads/writes = %d/%d, want 1/1", name, reference.reads, reference.writes)
+		}
+	}
+	for name, reference, want := range []struct {
+		name string
+		reference *hostArrayLifecycleTestReference
+		want int64
+	}{{"first", first, 1}, {"second", second, 2}} {
+		got, getErr := reference.value.ArrayAt([]int64{0})
+		if getErr != nil {
+			t.Fatalf("%s array read: %v", name, getErr)
+		}
+		if number, numberErr := got.Int64(); numberErr != nil || number != want {
+			t.Errorf("%s array value = %v, %v; want %d", name, got, numberErr, want)
+		}
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated argument count = %d, want 2", len(updated))
+	}
+}
