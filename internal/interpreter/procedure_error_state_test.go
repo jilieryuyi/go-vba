@@ -572,3 +572,62 @@ func TestErrorInsideActiveMiddleHandlerSkipsToInactiveOuterHandler(t *testing.T)
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+// Err.Raise inherits omitted optional metadata from the current Err object.
+// When invoked inside an active callee handler, the new error must propagate
+// outward with the inherited Source/Description/HelpFile/HelpContext intact.
+func TestErrRaiseInActiveCalleeHandlerPreservesOmittedMetadataToCaller(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "RaiseMetadataPropagation", Declarations: []ast.Declaration{
+		procedure("CalleeReraisesWithOmittedMetadata", ast.SubProcedure, nil, nil,
+			"On Error GoTo CalleeFailed\nErr.Raise 717, \"origin.project.component\", \"original failure\", \"origin-help.chm\", 7170\nExit Sub\nCalleeFailed:\nErr.Raise 718"),
+		procedure("CallerCapturesReraisedMetadata", ast.SubProcedure, nil, nil,
+			"On Error GoTo CallerFailed\nCalleeReraisesWithOmittedMetadata\nafterReraise = 1\nExit Sub\nCallerFailed:\nouterNumber = Err.Number\nouterSource = Err.Source\nouterDescription = Err.Description\nouterHelpFile = Err.HelpFile\nouterHelpContext = Err.HelpContext\nResume Next"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"outerNumber": runtime.Long(0),
+		"outerSource": runtime.String(""),
+		"outerDescription": runtime.String(""),
+		"outerHelpFile": runtime.String(""),
+		"outerHelpContext": runtime.Long(0),
+		"afterReraise": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("CallerCapturesReraisedMetadata")); err != nil {
+		t.Fatalf("caller should handle the reraised error: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"outerNumber": 718,
+		"outerHelpContext": 7170,
+		"afterReraise": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"outerSource": "origin.project.component",
+		"outerDescription": "original failure",
+		"outerHelpFile": "origin-help.chm",
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
