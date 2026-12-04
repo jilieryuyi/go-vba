@@ -1,3 +1,15 @@
+# 2026-12-04 Class Enum/UDT 数组生命周期回归
+
+- 新增/扩展 `TestClassArrayFieldsPreserveEnumAndUDTElementIdentity`：在真实 Class 实例字段上执行 Enum 与 UDT 数组的 ReDim、ReDim Preserve 扩展、Erase、再次 ReDim。
+- Enum 新分配元素检查 Enum 名称及 Enum Identity；Preserve 扩展出的新元素及 Erase 后重分配元素同样检查。
+- UDT 数组每个生命周期阶段检查 UDT Name 与 UserDefinedTypeIdentity，确认使用声明默认值而非退化为 Empty/无身份 Variant。
+- 本轮只增加回归测试，没有改变生产 ReDim/Erase 实现：底层 Variant 已使用 arrayDefaultValue 生成新元素，数组字段 cell 保留声明默认值，因此先用测试锁定该契约。
+- 测试提交：`82ab97cefb54d031ac2cf125814215730cd2cef8`。
+- Actions Run `47310222143` / Job `144963374975` 显示 failure，但 Jobs API 未返回 steps/logs_url；已请求重跑，当前无法判断测试是否实际启动。未声称 gofmt、`go test ./...` 或 `go vet ./...` 通过。
+- 下一步：增加 AST 语句执行层的 Class 字段 ReDim/Erase 测试（不只直接调用 Variant），再覆盖固定数组 Erase 重置语义和模块级数组对照。
+ 
+---
+
 # 2026-12-04 Class 字段 Enum/UDT 数组默认值与身份
 
 - Class 字段初始化从 `variableDefault` 改为递归 `variableDefaultForType`，支持与局部变量一致的 Enum/UDT 默认值构造；避免 Enum/UDT 字段数组因只调用基础类型解析而无法初始化。
