@@ -154,7 +154,11 @@ func (c *EvaluationContext) assignRegisteredExternalIndexedMember(
 	object runtime.Object, memberName string, arguments []*ast.Argument,
 	value runtime.Variant, kind ast.AssignmentKind,
 ) (error, bool) {
-	bound := c.registeredExternalMember(object, memberName)
+	expected := typelib.InvokePropertyPut
+	if kind == ast.SetAssignment {
+		expected = typelib.InvokePropertyPutRef
+	}
+	bound := c.registeredExternalMember(object, memberName, expected)
 	if bound == nil {
 		return nil, false
 	}
