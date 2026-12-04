@@ -2578,3 +2578,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - **实现提交：** \`9735469f0c5d23b59e65d87be9d18dcf4683b150\`。
 - **测试提交：** \`7415708dfd3f21cc429974e8a68b09e18e1b2d1b\`。
 - **协议文档提交：** \`31c3fd34ea290179818d268a3cc199fe33aee31b\`。
+
+
+### P10-HOST-VERSIONED-ARRAY-ALIAS-ORDER — 数组版本化 alias provider 确定性
+
+- [x] 新增两个 alias wrapper 均支持 VersionedArray 时的参数顺序选择测试。
+- [x] 验证 snapshot 与 CAS 由同一个首选 wrapper 执行，且底层只发生一次快照和一次条件写回。
+- [x] 在 Host Adapter 并发协议中明确数组版本 token 只能由生成它的 provider 对应版本域解释。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 go test ./...、go test -race ./... 与 go vet ./...。
+- 测试提交：bae7b8affdb69fb91f1a7dc02f30551e6dcbae58。
+- 协议文档提交：d15def278ed7df1f5584cee48778b588425a071d。
