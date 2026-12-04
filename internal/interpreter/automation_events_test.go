@@ -225,3 +225,83 @@ func TestAutomationEventByRefAliasedArgumentsRollbackToOriginalValue(t *testing.
 		t.Fatalf("aliased reference after rollback = %v, %v; want original 10", got, convErr)
 	}
 }
+
+
+func TestAutomationEventByRefAliasedArgumentsUseParameterOrder(t *testing.T) {
+	reference := &automationEventTestReference{value: runtime.Long(10)}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{ByReference: true, Direction: "inout", Reference: reference},
+		{ByReference: true, Direction: "inout", Reference: reference},
+	}
+	updated := []HostCallArgument{
+		{Value: runtime.Long(11)},
+		{Value: runtime.Long(22)},
+	}
+	if err := writeBackAutomationEventArguments("widget", "Changed", parameters, source, updated); err != nil {
+		t.Fatalf("write aliased arguments: %v", err)
+	}
+	got, err := reference.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	number, err := got.Int64()
+	if err != nil || number != 22 {
+		t.Fatalf("aliased reference after ordered writes = %v, %v; want last parameter value 22", got, err)
+	}
+}
+
+type automationEventRollbackFailureReference struct {
+	value       runtime.Variant
+	writes      int
+	writeErr    error
+	rollbackErr error
+}
+
+func (r *automationEventRollbackFailureReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *automationEventRollbackFailureReference) Write(value runtime.Variant) error {
+	r.writes++
+	switch r.writes {
+	case 2:
+		return r.writeErr
+	case 3:
+		return r.rollbackErr
+	default:
+		r.value = value.Clone()
+		return nil
+	}
+}
+
+func TestAutomationEventByRefRollbackErrorRemainsDiscoverable(t *testing.T) {
+	writeErr := errors.New("second parameter write rejected")
+	rollbackErr := errors.New("first rollback rejected")
+	first := &automationEventTestReference{value: runtime.Long(10)}
+	second := &automationEventRollbackFailureReference{
+		value: runtime.Long(20), writeErr: writeErr, rollbackErr: rollbackErr,
+	}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{ByReference: true, Direction: "inout", Reference: first},
+		{ByReference: true, Direction: "inout", Reference: second},
+	}
+	updated := []HostCallArgument{
+		{Value: runtime.Long(11)},
+		{Value: runtime.Long(22)},
+	}
+	err := writeBackAutomationEventArguments("widget", "Changed", parameters, source, updated)
+	if !errors.Is(err, writeErr) {
+		t.Fatalf("write-back error = %v; want errors.Is(writeErr)", err)
+	}
+	if !errors.Is(err, rollbackErr) {
+		t.Fatalf("write-back error = %v; want errors.Is(rollbackErr)", err)
+	}
+}
