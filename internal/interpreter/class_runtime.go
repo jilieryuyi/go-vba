@@ -1793,7 +1793,7 @@ func (o *classInstance) invokePropertyGetDefault(name string, call *ast.CallExpr
 // zero-argument object-valued Property Get when the property itself has no
 // matching Let/Set accessor. The original AST arguments are forwarded so
 // named arguments and ByRef l-values retain their binding semantics.
-func (o *classInstance) assignThroughPropertyGetDefault(name string, supplied []*ast.Argument, value runtime.Variant, kind ast.AssignmentKind, caller *EvaluationContext) (bool, error) {
+func (o *classInstance) assignThroughPropertyGetDefault(name string, supplied []*ast.Argument, value runtime.Variant, valueExpression ast.Expression, kind ast.AssignmentKind, caller *EvaluationContext) (bool, error) {
 	if o == nil || caller == nil || len(supplied) == 0 {
 		return false, nil
 	}
@@ -1820,7 +1820,7 @@ func (o *classInstance) assignThroughPropertyGetDefault(name string, supplied []
 	if !ok || instance.class == nil || instance.class.defaultMember == "" {
 		return false, nil
 	}
-	if err := instance.assignPropertyWithArguments(instance.class.defaultMember, supplied, value, kind, caller); err != nil {
+	if err := instance.assignPropertyWithArguments(instance.class.defaultMember, supplied, value, valueExpression, kind, caller); err != nil {
 		return true, err
 	}
 	return true, nil
