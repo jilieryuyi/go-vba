@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -891,4 +892,105 @@ var _ runtime.ArrayArgumentReference = (*leaseArrayAliasWrapper)(nil)
 var _ runtime.VersionedArrayArgumentReference = (*versionedArrayAliasWrapper)(nil)
 var _ runtime.HostArgumentTransactionIdentity = (*leaseArrayAliasWrapper)(nil)
 var _ runtime.HostArgumentTransactionIdentity = (*versionedArrayAliasWrapper)(nil)
+
+type leasedVersionedArrayTestReference struct {
+	*versionedHostArrayTestReference
+	mu sync.Mutex
+}
+
+func (r *leasedVersionedArrayTestReference) AcquireArgumentLease() (func() error, error) {
+	r.mu.Lock()
+	return func() error {
+		r.mu.Unlock()
+		return nil
+	}, nil
+}
+
+func (r *leasedVersionedArrayTestReference) HostArgumentTransactionIdentity() string {
+	return "transaction:" + r.identity
+}
+
+func TestHostProcedureVersionedArrayLeasePreventsLostUpdatesAcrossContexts(t *testing.T) {
+	const (
+		moduleName = "HostVersionedArrayLeaseConcurrency"
+		workers    = 8
+		iterations = 25
+	)
+	ctxs := make([]*EvaluationContext, workers)
+	for i := range ctxs {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		module := &ast.Module{
+			Name: moduleName,
+			Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				procedure("Increment", ast.SubProcedure, []*ast.Parameter{{
+					Name: "values", Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}},
+				}}, nil, "values(0) = values(0) + 1"),
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatalf("register module for worker %d: %v", i, err)
+		}
+		ctxs[i] = ctx
+	}
+
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := &leasedVersionedArrayTestReference{
+		versionedHostArrayTestReference: &versionedHostArrayTestReference{
+			identity: "concurrent-versioned-array",
+			value: value,
+			metadata: runtime.ArrayArgumentMetadata{
+				ElementDefault: runtime.Long(0),
+				Bounds: bounds,
+			},
+			version: "v1",
+		},
+	}
+
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for worker, ctx := range ctxs {
+		wg.Add(1)
+		go func(worker int, ctx *EvaluationContext) {
+			defer wg.Done()
+			for iteration := 0; iteration < iterations; iteration++ {
+				_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Increment", []HostCallArgument{{
+					Value: runtime.Empty(), Reference: storage,
+				}})
+				if invokeErr != nil {
+					errs <- fmt.Errorf("worker %d iteration %d: %w", worker, iteration, invokeErr)
+					return
+				}
+			}
+		}(worker, ctx)
+	}
+	wg.Wait()
+	close(errs)
+	for invokeErr := range errs {
+		t.Error(invokeErr)
+	}
+
+	got, err := storage.value.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if actual, _ := got.Int64(); actual != workers*iterations {
+		t.Fatalf("array value = %v, want %d (lost update)", got, workers*iterations)
+	}
+	if storage.snapshotCalls != workers*iterations || storage.compareCalls != workers*iterations {
+		t.Fatalf("snapshot/CAS = %d/%d, want %d/%d",
+			storage.snapshotCalls, storage.compareCalls, workers*iterations, workers*iterations)
+	}
+	if storage.version == "v1" {
+		t.Fatal("version token did not advance")
+	}
+}
+
+var _ runtime.ArgumentReferenceLease = (*leasedVersionedArrayTestReference)(nil)
+var _ runtime.HostArgumentTransactionIdentity = (*leasedVersionedArrayTestReference)(nil)
 
