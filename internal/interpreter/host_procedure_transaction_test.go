@@ -241,13 +241,17 @@ type transactionalHostArrayAliasReference struct {
 	arrayIdentity string
 	identityCalls int
 	metadataCalls int
+	readCalls int
+	writeCalls int
 }
 
 func (r *transactionalHostArrayAliasReference) Read() (runtime.Variant, error) {
+	r.readCalls++
 	return r.storage.Read()
 }
 
 func (r *transactionalHostArrayAliasReference) Write(value runtime.Variant) error {
+	r.writeCalls++
 	return r.storage.Write(value)
 }
 
@@ -358,6 +362,109 @@ func TestHostProcedureDistinctArrayAliasWrappersReDimAndWriteBackOnce(t *testing
 		}
 		if number, numberErr := value.Int64(); numberErr != nil || number != 1 {
 			t.Fatalf("updated alias %d element 3 = %v, %v; want 1", i, value, numberErr)
+		}
+	}
+}
+
+
+func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayDistinctAliasRollbackFailure",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("ResizeThroughAlias", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve first(-1 To 3): second(3) = 44"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := value.SetArrayAt([]int64{0}, runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := value.SetArrayAt([]int64{1}, runtime.Long(20)); err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "distinct-wrapper-rollback-storage",
+		value: value,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+		// The first write mutates the Host value and metadata before returning
+		// an error. The compensating write then fails before restoring storage.
+		failAfterWrites: map[int]bool{1: true},
+		failWrites: map[int]bool{2: true},
+	}
+	first := &transactionalHostArrayAliasReference{
+		storage: storage,
+		identity: storage.identity,
+		arrayIdentity: storage.identity,
+	}
+	second := &transactionalHostArrayAliasReference{
+		storage: storage,
+		identity: storage.identity,
+		arrayIdentity: storage.identity,
+	}
+
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayDistinctAliasRollbackFailure", "ResizeThroughAlias", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected partial Host write and compensating rollback to fail")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error type = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	if writeErr.InputIndex != 1 {
+		t.Fatalf("primary failure input index = %d, want 1", writeErr.InputIndex)
+	}
+	if len(writeErr.RollbackErrors) != 1 || writeErr.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback errors = %#v, want one failure for shared input 1", writeErr.RollbackErrors)
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("failed compensating write must report potentially inconsistent Host storage")
+	}
+	if !strings.Contains(err.Error(), "injected Host array write failure after mutation") ||
+		!strings.Contains(err.Error(), "injected Host array write failure") {
+		t.Fatalf("aggregate error does not expose both write and rollback failures: %v", err)
+	}
+	if storage.reads != 1 || storage.writes != 2 {
+		t.Fatalf("physical Host storage reads/writes = %d/%d, want 1/2 (commit + one compensation)", storage.reads, storage.writes)
+	}
+	if first.readCalls != 1 || first.writeCalls != 2 || second.readCalls != 0 || second.writeCalls != 0 {
+		t.Fatalf("wrapper calls first read/write=%d/%d second=%d/%d; want first 1/2 and second 0/0", first.readCalls, first.writeCalls, second.readCalls, second.writeCalls)
+	}
+	if first.identityCalls != 1 || second.identityCalls != 1 {
+		t.Fatalf("ByRef identity calls = %d/%d, want 1/1", first.identityCalls, second.identityCalls)
+	}
+	if first.metadataCalls+second.metadataCalls != 1 {
+		t.Fatalf("metadata calls = %d/%d, want one shared metadata snapshot", first.metadataCalls, second.metadataCalls)
+	}
+	// The failed rollback is deliberately non-mutating: the partial commit and
+	// its updated metadata remain visible, and the error reports that risk.
+	gotBounds, boundsErr := storage.value.ArrayBounds()
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 3}}
+	if boundsErr != nil || !reflect.DeepEqual(gotBounds, wantBounds) ||
+		!reflect.DeepEqual(storage.metadata.Bounds, wantBounds) {
+		t.Fatalf("Host bounds after failed rollback = %#v / %#v, %v; want %#v", gotBounds, storage.metadata.Bounds, boundsErr, wantBounds)
+	}
+	for index, want := range map[int64]int64{0: 10, 1: 20, 3: 44} {
+		got, getErr := storage.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatalf("read partially committed Host element %d: %v", index, getErr)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("Host element %d after failed rollback = %v, %v; want %d", index, got, numberErr, want)
 		}
 	}
 }
