@@ -930,3 +930,64 @@ func TestIndexedPropertyNamedByRefIndexAndValueWriteBack(t *testing.T) {
 		t.Fatalf("item.Item(5) = %v, %v; want 12", stored, intErr)
 	}
 }
+
+
+func TestHostIndexedPropertySetterUsesSharedOptionalVariantBinding(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant"}
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostOptionalVariantSetter",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "storedIndex", Type: variantType},
+				{Name: "storedValue", Type: longType},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: variantType, Passing: ast.ByVal, Optional: true},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("storedIndex = index\nstoredValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostOptionalVariantSetter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class instance type = %T", object)
+	}
+
+	// The host API supplies no index values, so the optional Variant index
+	// must be bound as Missing using the same binder as source-level assignment.
+	if err := instance.SetMemberWithArguments("Item", nil, runtime.Long(23)); err != nil {
+		t.Fatalf("host indexed Property Let with omitted Optional Variant index: %v", err)
+	}
+	index, err := instance.ReadMember("storedIndex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if index.Kind() != runtime.MissingKind {
+		t.Fatalf("stored optional index kind = %s, want Missing", index.Kind())
+	}
+	stored, err := instance.ReadMember("storedValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, intErr := stored.Int64(); intErr != nil || got != 23 {
+		t.Fatalf("stored value = %v, %v; want 23", stored, intErr)
+	}
+}
