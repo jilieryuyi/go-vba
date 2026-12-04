@@ -516,7 +516,7 @@ func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess(t
 		arrayIdentity: storage.identity,
 	}
 
-	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayDistinctAliasRollbackSuccess", "ResizeThroughAlias", []HostCallArgument{
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayDistinctAliasRollbackSuccess", "ResizeThroughAlias", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: first},
 		{Value: runtime.Empty(), Reference: second},
 	})
@@ -558,4 +558,4 @@ func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess(t
 	}
 	if !reflect.DeepEqual(storage.metadata, wantMetadata) {
 		t.Fatalf("restored Host array metadata = %#v, want %#v", storage.metadata, wantMetadata)
-	}}
+	}
