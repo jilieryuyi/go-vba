@@ -890,6 +890,87 @@ func TestStandardModuleHostByRefArrayPreservesMultidimensionalNonZeroBounds(t *t
 }
 
 
+func TestStandardModuleHostByRefArrayAliasesEraseThenReDimAcrossParameters(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	module := &ast.Module{
+		Name: "HostArrayAliasLifecycle",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("ResetAliases", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "first(0) = 10: Erase first: ReDim second(5 To 6): second(5) = 55: second(6) = 66"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "host-array-alias-lifecycle",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: bounds,
+		},
+	}
+	first := &hostArrayAliasMetadataReference{
+		storage: storage,
+		identity: storage.identity,
+		metadata: storage.metadata.Clone(),
+	}
+	second := &hostArrayAliasMetadataReference{
+		storage: storage,
+		identity: storage.identity,
+		metadata: storage.metadata.Clone(),
+	}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayAliasLifecycle", "ResetAliases", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("invoke aliased Host array lifecycle: %v", err)
+	}
+	if storage.reads != 1 || storage.writes != 1 {
+		t.Fatalf("shared Host storage reads/writes = %d/%d, want 1/1", storage.reads, storage.writes)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: 5, Upper: 6}}
+	gotBounds, err := storage.value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !equalHostArrayBounds(gotBounds, wantBounds) || !equalHostArrayBounds(storage.metadata.Bounds, wantBounds) {
+		t.Fatalf("shared Host bounds/metadata = %#v/%#v, want %#v", gotBounds, storage.metadata.Bounds, wantBounds)
+	}
+	for index, want := range map[int64]int64{5: 55, 6: 66} {
+		value, valueErr := storage.value.ArrayAt([]int64{index})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		got, numberErr := value.Int64()
+		if numberErr != nil || got != want {
+			t.Fatalf("shared Host array(%d) = %v, %v; want %d", index, value, numberErr, want)
+		}
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated Host argument count = %d, want 2", len(updated))
+	}
+	for index := range updated {
+		if updated[index].Value.Kind() != runtime.ArrayKind {
+			t.Fatalf("updated alias %d has kind %s, want Array", index, updated[index].Value.Kind())
+		}
+		got, boundsErr := updated[index].Value.ArrayBounds()
+		if boundsErr != nil || !equalHostArrayBounds(got, wantBounds) {
+			t.Fatalf("updated alias %d bounds = %#v, %v; want %#v", index, got, boundsErr, wantBounds)
+		}
+	}
+}
+
+
 func TestStandardModuleHostByRefArrayEraseThenReDimInSameCall(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	initialBounds := []runtime.ArrayBound{{Lower: -2, Upper: 0}}
