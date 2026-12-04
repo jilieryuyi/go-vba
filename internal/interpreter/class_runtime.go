@@ -1523,6 +1523,7 @@ func (o *classInstance) hostMemberArgumentWithReference(parameter *ast.Parameter
 				return procedureArgument{}, fmt.Errorf("read ByRef argument %s: %w", parameter.Name, readErr)
 			}
 			cell.value = current.Clone()
+			value = current.Clone()
 			cell.readValue = reference.Read
 			cell.writeValue = func(updated runtime.Variant, _ ast.AssignmentKind) error {
 				return reference.Write(updated.Clone())
