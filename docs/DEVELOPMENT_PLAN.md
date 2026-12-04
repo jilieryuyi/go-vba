@@ -82,6 +82,7 @@
 - [ ] P3-09-EXT-SOURCE-MAP 外部 Automation 参数规划直接返回源码实参到形参槽位映射，解释器按源码顺序求值时只消费映射，不再维护第二套 byName/visible/nextPositional
 - [ ] P3-10-EXT-DIRECT-SLOTS 外部 Automation 方法与 Property Get 从统一语义计划直接构造最终参数槽位并 Dispatch，避免求值后再次 BindArguments；保留源码顺序、副作用顺序、ByRef 引用和 ParamArray 顺序
 - [ ] P3-11-EXT-SETTER-ONEPLAN Property Put/PutRef 将索引实参与 RHS 合并成同一语义绑定计划，按源码顺序求值索引、填充预先求值的 RHS，直接 Dispatch；覆盖 Optional Missing、ByRef 索引、命名参数及 ParamArray 拒绝
+- [ ] P3-12-EXT-ASSIGN-EVAL-ORDER 外部索引属性赋值先完成接收对象/索引实参绑定与求值，再求值 RHS；非法签名在两类表达式求值前失败，并覆盖默认成员与显式成员
 - [ ] P3-07 实现数组维度、上下界、动态数组及 ReDim/Preserve（已实现过程局部与模块级固定/动态数组、多维上下界、ReDim、受限 ReDim Preserve、Erase、Array/LBound/UBound 和元素类型/Let/Set 语义；完整 VBA 数组函数、SAFEARRAY/宿主数组互操作仍待实现；类字段数组已支持实例隔离、固定/动态、多维、类内 ReDim/Erase 和 Public 索引访问/ByRef 回写）
 **验收：** 值和转换规则有边界测试；ByRef 修改行为可验证；数组上下界及维度语义有测试。
 
