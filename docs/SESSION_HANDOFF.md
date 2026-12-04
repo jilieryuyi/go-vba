@@ -1,3 +1,12 @@
+## 2026-12-05 — Host Enum/UDT 跨 Project 数组身份预检
+
+- 新增两个真实入口测试：`TestInvokeHostProcedureRejectsForeignProjectEnumArrayBeforeRead`、`TestInvokeHostProcedureRejectsForeignProjectUDTArrayBeforeRead`。
+- 两个测试均通过 `InvokePublicProcedureWithHostArguments` 调用强类型 ByRef 数组参数，提供来自另一 Project 的同名 Enum/UDT metadata。
+- 预期行为：拒绝发生于 Host metadata preflight；ArrayMetadata 采样一次，Host Read/Write 均为零。
+- 提交：`aa421ac`。查询时尚未出现 push workflow run；未本地运行 Go 工具链。
+- 下一步：补充别名共享存储的异声明冲突与合法公共声明正向对照，确认共享 metadata cache 不会掩盖 Project 声明差异。
+
+
 ## 2026-12-05 — Host Enum 数组 ReDim Preserve 声明身份
 
 - 新增 `TestHostProcedureReDimPreserveRetainsEnumElementDeclarationIdentity`，位于 `internal/interpreter/host_procedure_repeated_redim_test.go`。
