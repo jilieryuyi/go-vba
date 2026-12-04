@@ -420,4 +420,8 @@ func TestRegisterExternalPropertyGetAndPutForSameMember(t *testing.T) {
 	if err := ctx.RegisterExternalMemberBinding(put); err != nil {
 		t.Fatalf("Get and Put bindings for same property should coexist: %v", err)
 	}
+	putRef := propertySymbol(typelib.InvokePropertyPutRef, typelib.Parameter{Name: "rhs", Type: "Object"})
+	if err := ctx.RegisterExternalMemberBinding(putRef); err != nil {
+		t.Fatalf("Get, Put and PutRef bindings for same property should coexist: %v", err)
+	}
 }
