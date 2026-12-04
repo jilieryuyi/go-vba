@@ -1,3 +1,10 @@
+## 2026-12-04 — ReDim Preserve 回归提交后的 Runner 状态
+
+- Run `47338485254`（提交 `0f1cb12`）仍在 2 秒内以 failure 结束；Job `145059873418` 的 `runner_id=0`、`runner_name` 为空、`steps=[]`。没有 Go 1.23 编译/测试执行证据。
+- 本轮新增测试仍处于未验收状态；不可把 Actions 的启动失败表述为测试失败或通过。
+
+---
+
 ## 2026-12-04 — ReDim Preserve 嵌套 UDT 身份保持
 
 - 新增 `array_nested_udt_preserve_test.go`，覆盖二维 UDT 数组扩展最后一维时，原有元素的外层/嵌套 UDT declaration identity 与字段值均保持；新增元素继承完整 UDT 默认值身份。
