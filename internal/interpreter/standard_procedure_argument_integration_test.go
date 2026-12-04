@@ -2475,3 +2475,80 @@ func TestStandardModuleHostByRefRollbackFailureAggregatesPrimaryAndRestoreErrors
 		t.Fatalf("second Host storage = %d; want restored original 20", got)
 	}
 }
+
+func TestStandardModuleHostByRefDynamicUDTArrayEraseThenReDimPreservesDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostDynamicUDTArrayLifecycle",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			procedure("Reset", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Record"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "Erase values: ReDim values(3 To 4)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	ctx.currentModule = ctx.modules["hostdynamicudtarraylifecycle"]
+	identity := ctx.userTypeIdentity("Record")
+	if identity == "" {
+		t.Fatal("failed to resolve UDT declaration identity")
+	}
+	defaultValue := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{
+		"Value": runtime.Long(0),
+	})
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	array, err := runtime.ArrayWithBounds(bounds, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-dynamic-udt-array-lifecycle",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: defaultValue,
+			ElementTypeIdentity: identity,
+			Bounds: bounds,
+		},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostDynamicUDTArrayLifecycle", "Reset", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke dynamic UDT-array lifecycle: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: 3, Upper: 4}}
+	gotBounds, err := reference.value.ArrayBounds()
+	if err != nil || !equalHostArrayBounds(gotBounds, wantBounds) {
+		t.Fatalf("dynamic UDT array bounds = %#v, %v; want %#v", gotBounds, err, wantBounds)
+	}
+	elementDefault, err := reference.value.ArrayElementDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultName, nameErr := elementDefault.UserDefinedTypeName()
+	defaultIdentity, identityErr := elementDefault.UserDefinedTypeIdentity()
+	if nameErr != nil || identityErr != nil || !strings.EqualFold(defaultName, "Record") || defaultIdentity != identity {
+		t.Fatalf("reallocated UDT default declaration = %q/%q (%v/%v), want Record/%q", defaultName, defaultIdentity, nameErr, identityErr, identity)
+	}
+	if reference.metadata.ElementTypeIdentity != identity || !equalHostArrayBounds(reference.metadata.Bounds, wantBounds) {
+		t.Fatalf("Host metadata after ReDim = identity %q, bounds %#v; want %q and %#v", reference.metadata.ElementTypeIdentity, reference.metadata.Bounds, identity, wantBounds)
+	}
+	for _, index := range []int64{3, 4} {
+		value, getErr := reference.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		name, valueNameErr := value.UserDefinedTypeName()
+		gotIdentity, valueIdentityErr := value.UserDefinedTypeIdentity()
+		if valueNameErr != nil || valueIdentityErr != nil || !strings.EqualFold(name, "Record") || gotIdentity != identity {
+			t.Fatalf("UDT array(%d) declaration = %q/%q (%v/%v), want Record/%q", index, name, gotIdentity, valueNameErr, valueIdentityErr, identity)
+		}
+	}
+}
+
