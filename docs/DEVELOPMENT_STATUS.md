@@ -1,3 +1,14 @@
+## 2026-12-04 — Property Let/Set 声明签名统一校验
+
+- 在 `internal/interpreter/class_runtime.go` 新增 `validatePropertySetterSignature`，统一校验 Property Let/Set 的声明结构：过程种类、值参数存在性、索引参数声明规则、末尾值参数必须为必需参数，以及 ByRef/ByVal 模式。
+- 源码赋值路径 `assignPropertyWithArguments` 与宿主 API 路径 `invokePropertySetter` 现在共用该校验器，避免两条执行路径对非法声明产生不同接受结果。
+- 新增 `internal/interpreter/property_setter_signature_test.go`，覆盖合法标量 setter、Optional Variant 索引、Optional 顺序错误、ParamArray 索引、非法值参数模式、Optional 值参数、错误过程类型、nil/缺少值参数。
+- 提交：实现 `7d9bf411880e5e4899a7a374fb302b00af51a192`；测试 `7421ffa09c659d1c7bed306d4a3a11adc9aa5cba`。
+- 当前 GitHub Actions Run `47347951938` 结束为 failure，但 Job 未返回步骤明细，日志接口也未提供可读日志；尚无证据判断失败发生于 Runner 初始化还是 Go 测试阶段。未宣称测试通过。
+- 下一步：获得可用 Runner 或本地 Go 执行环境后运行 gofmt、定向测试、`go test ./...` 和 `go vet ./...`；随后继续抽取 AST 调用路径的 Setter 索引参数绑定器，减少 Optional/ByRef/ByVal 处理重复。
+
+---
+
 ## 2026-12-04 — Property Let/Set ByVal 表达式单次求值回归
 
 - 新增 `TestPropertySetByValValueExpressionEvaluatedOnce` 与 `TestPropertyLetByValValueExpressionEvaluatedOnce`，分别覆盖 Property Set 的 Object 值参数和 Property Let 的 Long 值参数。
