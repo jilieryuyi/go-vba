@@ -1,3 +1,14 @@
+## 2026-12-05 — Host ByRef 部分副作用与错误处理边界
+
+- 扩展 `TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue`：模拟 Host 先通过 live ByRef Reference 将值写为 99，再返回错误。
+- 未处理调用仍验证 Host 未写入时原始错误传播且调用方值保持 7；处理调用启用该写入，在 VBA `On Error Resume Next` 下继续执行 `amount = amount + 1`，最终调用方值为 100。
+- 该用例明确区分两种语义：Host 在写入前失败时调用方值不变；Host 已通过 ByRef 引用写入后才失败时，VBA 错误处理不会自动撤销该写入。普通 ByRef Dispatch 不应被误认为 Host 原子事务。
+- 代码提交：`171d3cadf6ffb9c3387a65211bec2f2eccb357fb`。提交后尚未返回 push workflow run；没有 Go 1.23 测试执行证据。
+- 最近可见的 Go 1.23 Run `47380650866`（#5384）失败，Job `145207524459` 的 steps/logs_url 均为空；已请求重跑，但目前无可诊断日志。不得据此判断源码测试通过或失败。
+- 下一步：实现/验证 `Err` 对象状态（Number/Description/Source/Clear）与 `On Error GoTo` 的 Host 错误映射；同时明确 Host Adapter 是否支持显式事务协议，不能由通用 ByRef 自动推断。
+
+---
+
 ## 2026-12-05 — Host ByRef Dispatch 错误处理继续覆盖
 
 - 扩展 `TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue`：同一真实 VBA 模块增加 `TryIncrementHandled`，在 `On Error Resume Next` 下调用返回错误的 Host ByRef 方法，随后继续执行 `amount = amount + 1`。
