@@ -278,11 +278,11 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 				if parameter == nil {
 					continue
 				}
-				if err := procedureScope.Declare(&Symbol{Name: parameter.Name, Kind: ParameterSymbol, Node: parameter}); err != nil {
+				if err := procedureScope.Declare(&Symbol{Name: parameter.Name, Kind: ParameterSymbol, Node: parameter, ModuleName: module.Name, ProjectIdentity: result.ProjectIdentity, DeclarationScope: procedureScope}); err != nil {
 					return fmt.Errorf("procedure %q parameter %q: %w", item.Name, parameter.Name, err)
 				}
 			}
-			if err := indexProcedureLocals(procedureScope, item.Body); err != nil {
+			if err := indexProcedureLocals(procedureScope, item.Body, module.Name, result.ProjectIdentity); err != nil {
 				return fmt.Errorf("procedure %q local declaration: %w", item.Name, err)
 			}
 			result.Procedures[item] = procedureScope
@@ -328,7 +328,7 @@ func indexModuleDeclarations(result *ProjectScopes, module *project.Module, scop
 // indexProcedureLocals collects declarations throughout a procedure body.
 // VBA procedure variables have procedure scope even when their declaration
 // appears inside a control-flow block.
-func indexProcedureLocals(scope *Scope, statements []ast.Statement) error {
+func indexProcedureLocals(scope *Scope, statements []ast.Statement, moduleName, projectIdentity string) error {
 	for _, statement := range statements {
 		if statement == nil {
 			continue
@@ -341,56 +341,56 @@ func indexProcedureLocals(scope *Scope, statements []ast.Statement) error {
 					if variable == nil {
 						continue
 					}
-					if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable, IsStatic: declaration.IsStatic}); err != nil {
+					if err := scope.Declare(&Symbol{Name: variable.Name, Kind: VariableSymbol, Node: variable, IsStatic: declaration.IsStatic, ModuleName: moduleName, ProjectIdentity: projectIdentity, DeclarationScope: scope}); err != nil {
 						return fmt.Errorf("variable %q: %w", variable.Name, err)
 					}
 				}
 			case *ast.ConstantDeclaration:
-				if err := scope.Declare(&Symbol{Name: declaration.Name, Kind: ConstantSymbol, Node: declaration}); err != nil {
+				if err := scope.Declare(&Symbol{Name: declaration.Name, Kind: ConstantSymbol, Node: declaration, ModuleName: moduleName, ProjectIdentity: projectIdentity, DeclarationScope: scope}); err != nil {
 					return fmt.Errorf("constant %q: %w", declaration.Name, err)
 				}
 			}
 		case *ast.IfStatement:
 			for _, branch := range node.Branches {
 				if branch != nil {
-					if err := indexProcedureLocals(scope, branch.Body); err != nil {
+					if err := indexProcedureLocals(scope, branch.Body, moduleName, projectIdentity); err != nil {
 						return err
 					}
 				}
 			}
-			if err := indexProcedureLocals(scope, node.ElseBody); err != nil {
+			if err := indexProcedureLocals(scope, node.ElseBody, moduleName, projectIdentity); err != nil {
 				return err
 			}
 		case *ast.ForStatement:
-			if err := indexProcedureLocals(scope, node.Body); err != nil {
+			if err := indexProcedureLocals(scope, node.Body, moduleName, projectIdentity); err != nil {
 				return err
 			}
 		case *ast.ForEachStatement:
-			if err := indexProcedureLocals(scope, node.Body); err != nil {
+			if err := indexProcedureLocals(scope, node.Body, moduleName, projectIdentity); err != nil {
 				return err
 			}
 		case *ast.DoStatement:
-			if err := indexProcedureLocals(scope, node.Body); err != nil {
+			if err := indexProcedureLocals(scope, node.Body, moduleName, projectIdentity); err != nil {
 				return err
 			}
 		case *ast.WhileStatement:
-			if err := indexProcedureLocals(scope, node.Body); err != nil {
+			if err := indexProcedureLocals(scope, node.Body, moduleName, projectIdentity); err != nil {
 				return err
 			}
 		case *ast.SelectStatement:
 			for _, clause := range node.Cases {
 				if clause != nil {
-					if err := indexProcedureLocals(scope, clause.Body); err != nil {
+					if err := indexProcedureLocals(scope, clause.Body, moduleName, projectIdentity); err != nil {
 						return err
 					}
 				}
 			}
 		case *ast.WithStatement:
-			if err := indexProcedureLocals(scope, node.Body); err != nil {
+			if err := indexProcedureLocals(scope, node.Body, moduleName, projectIdentity); err != nil {
 				return err
 			}
 		case *ast.BlockStatement:
-			if err := indexProcedureLocals(scope, node.Statements); err != nil {
+			if err := indexProcedureLocals(scope, node.Statements, moduleName, projectIdentity); err != nil {
 				return err
 			}
 		}

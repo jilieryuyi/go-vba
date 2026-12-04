@@ -330,3 +330,31 @@ func TestResolveClassInstanceMemberRejectsNonClassAndInvalidFriendSymbol(t *test
 		t.Fatal("Friend field was exposed; Friend visibility is limited to procedures")
 	}
 }
+
+func TestProcedureParametersAndLocalsInheritProjectAndModuleIdentity(t *testing.T) {
+	model, _ := project.New("IdentityProject")
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Work",
+		Parameters: []*ast.Parameter{{Name: "customer"}},
+		Body: []ast.Statement{
+			&ast.IfStatement{Branches: []*ast.IfBranch{{Body: []ast.Statement{
+				&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
+					Variables: []*ast.VariableDeclarator{{Name: "cached"}},
+				}},
+			}}}},
+		},
+	}
+	_, err := model.AddModule(&ast.Module{Name: "Orders", Kind: ast.StandardModule, Declarations: []ast.Declaration{procedure}}, "Orders.bas")
+	if err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	scope, ok := scopes.ProcedureScope(procedure)
+	if !ok { t.Fatal("procedure scope missing") }
+	for _, name := range []string{"customer", "cached"} {
+		symbol, found := scope.LookupLocal(name)
+		if !found { t.Fatalf("symbol %q missing", name) }
+		if symbol.ProjectIdentity != scopes.ProjectIdentity { t.Errorf("%s project identity = %q, want %q", name, symbol.ProjectIdentity, scopes.ProjectIdentity) }
+		if symbol.ModuleName != "Orders" { t.Errorf("%s module name = %q, want Orders", name, symbol.ModuleName) }
+		if symbol.DeclarationScope != scope { t.Errorf("%s declaration scope = %p, want procedure scope %p", name, symbol.DeclarationScope, scope) }
+	}
+}
