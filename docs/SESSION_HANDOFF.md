@@ -6342,3 +6342,12 @@
 - 新增测试提交：e3c4e5902b825c72f752a126ebf10267c05221d9。
 - 注意：尚未获得本地测试或 CI 成功结果。
 - 下一步：验证 alias wrapper 对版本令牌能力的协商，之后设计数组 metadata + value 的统一版本快照接口。
+
+
+## 最新交接 — Versioned alias negotiation
+
+- 新增同 identity alias wrapper 版本能力协商：若首个 Host reference 仅实现旧接口，但后续 alias 实现 VersionedArgumentReference，解释器会使用该 alias 取得一致快照并执行 CAS；VBA 参数仍共享同一个 stage。
+- 新增覆盖测试，确认共享值递增两次而 Host 只发生一次 CAS 写回。
+- 最新测试提交：e976b02d42cc6cf95234f96bb0124740b634d40f。
+- 最近 Go 1.23 Actions #5844 为 failure，但 job steps/logs 不可用；尚未获得可确认的编译/测试结果。
+- 后续重点：对空 token、CAS 返回空新 token、CAS 普通错误、数组 versioned metadata snapshot 分别增加契约测试与接口设计；同时解决 CI 日志不可用问题。
