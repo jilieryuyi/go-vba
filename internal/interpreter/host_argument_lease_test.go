@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -339,4 +340,120 @@ func (*panicReleaseHostReference) Read() (runtime.Variant, error) { return runti
 func (*panicReleaseHostReference) Write(runtime.Variant) error { return nil }
 func (*panicReleaseHostReference) AcquireArgumentLease() (func() error, error) {
 	return func() error { panic("release exploded") }, nil
+}
+
+type panicAcquireHostReference struct {
+	events *[]string
+}
+
+func (*panicAcquireHostReference) Read() (runtime.Variant, error) { return runtime.Empty(), nil }
+func (*panicAcquireHostReference) Write(runtime.Variant) error { return nil }
+func (*panicAcquireHostReference) AcquireArgumentLease() (func() error, error) {
+	panic("acquire exploded")
+}
+
+func TestAcquireHostArgumentLeasesReleaseEarlierLeaseWhenLaterAcquirePanics(t *testing.T) {
+	events := []string{}
+	first := &leaseAwareHostReference{identity: "a-location", value: runtime.Long(1), events: &events}
+	requests := []hostArgumentLeaseRequest{
+		{key: "identity:a-location", reference: first},
+		{key: "identity:z-location", reference: &panicAcquireHostReference{}},
+	}
+	func() {
+		defer func() {
+			if recovered := recover(); recovered == nil {
+				t.Fatal("expected acquire panic to propagate")
+			}
+		}()
+		_, _ = acquireHostArgumentLeases(requests)
+	}()
+	if first.held != 0 {
+		t.Fatalf("earlier lease remains held after acquire panic: %d", first.held)
+	}
+	want := []string{"acquire:a-location", "release:a-location"}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+}
+
+type blockingLeaseHostReference struct {
+	mu sync.Mutex
+	value runtime.Variant
+	entered chan<- struct{}
+	proceed <-chan struct{}
+}
+
+func (r *blockingLeaseHostReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *blockingLeaseHostReference) Write(value runtime.Variant) error {
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *blockingLeaseHostReference) AcquireArgumentLease() (func() error, error) {
+	r.mu.Lock()
+	r.entered <- struct{}{}
+	<-r.proceed
+	return func() error {
+		r.mu.Unlock()
+		return nil
+	}, nil
+}
+
+func TestHostProcedureAllowsIndependentHostLocationsToAcquireLeasesInParallel(t *testing.T) {
+	entered := make(chan struct{}, 2)
+	proceed := make(chan struct{})
+	makeContext := func() *EvaluationContext {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		module := &ast.Module{
+			Name: "IndependentHostLocation",
+			Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+					{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				}, nil, "value = value + 1"),
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatal(err)
+		}
+		return ctx
+	}
+	first := &blockingLeaseHostReference{value: runtime.Long(1), entered: entered, proceed: proceed}
+	second := &blockingLeaseHostReference{value: runtime.Long(10), entered: entered, proceed: proceed}
+	contexts := []*EvaluationContext{makeContext(), makeContext()}
+	refs := []*blockingLeaseHostReference{first, second}
+	errs := make(chan error, 2)
+	for i := range contexts {
+		go func(ctx *EvaluationContext, ref *blockingLeaseHostReference) {
+			_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+				"IndependentHostLocation", "Increment",
+				[]HostCallArgument{{Value: runtime.Empty(), Reference: ref}},
+			)
+			errs <- err
+		}(contexts[i], refs[i])
+	}
+
+	for i := 0; i < 2; i++ {
+		select {
+		case <-entered:
+		case <-time.After(2 * time.Second):
+			close(proceed)
+			t.Fatal("independent Host locations were serialized by a global lock")
+		}
+	}
+	close(proceed)
+	for i := 0; i < 2; i++ {
+		if err := <-errs; err != nil {
+			t.Fatalf("invoke %d: %v", i, err)
+		}
+	}
+	if got, _ := first.value.Int64(); got != 2 {
+		t.Fatalf("first location = %d, want 2", got)
+	}
+	if got, _ := second.value.Int64(); got != 11 {
+		t.Fatalf("second location = %d, want 11", got)
+	}
 }
