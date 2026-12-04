@@ -1756,10 +1756,13 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		positions[target] = inputIndex
 		assigned[target] = true
 	}
-	// Snapshot caller-owned ByRef values before normal parameter binding so
-	// stale Value snapshots supplied by an adapter cannot override live storage.
+	// Snapshot each distinct caller-owned ByRef location once before normal
+	// parameter binding. A host may opt into alias preservation by exposing a
+	// stable ArgumentReferenceIdentity; legacy references remain independent.
 	referenceSnapshots := make([]runtime.Variant, len(parameters))
 	hasReferenceSnapshot := make([]bool, len(parameters))
+	referenceSnapshotByIdentity := make(map[string]runtime.Variant)
+	referenceKeyByParameter := make([]string, len(parameters))
 	for parameterIndex, inputIndex := range positions {
 		if inputIndex < 0 || parameterIndex >= len(parameters) {
 			continue
@@ -1769,12 +1772,24 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil {
 			continue
 		}
-		current, readErr := reference.Read()
-		if readErr != nil {
-			return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
+		key := fmt.Sprintf("argument:%d", inputIndex)
+		if identified, ok := reference.(runtime.ArgumentReferenceIdentity); ok {
+			if identity := identified.ArgumentReferenceIdentity(); identity != "" {
+				key = "identity:" + identity
+			}
+		}
+		current, exists := referenceSnapshotByIdentity[key]
+		if !exists {
+			var readErr error
+			current, readErr = reference.Read()
+			if readErr != nil {
+				return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
+			}
+			referenceSnapshotByIdentity[key] = current.Clone()
 		}
 		referenceSnapshots[parameterIndex] = current.Clone()
 		hasReferenceSnapshot[parameterIndex] = true
+		referenceKeyByParameter[parameterIndex] = key
 		values[parameterIndex] = current.Clone()
 	}
 	values = append(values, extras...)
@@ -1782,16 +1797,74 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	if err != nil {
 		return runtime.Variant{}, updated, err
 	}
-	// Stage caller-owned ByRef writes until the procedure returns successfully.
-	// This prevents a VBA runtime error from leaking partially updated arguments.
-	type stagedReferenceWrite struct {
+	// Stage each distinct caller-owned location once. Parameters carrying the
+	// same explicit identity receive separate typed cells backed by one shared
+	// staged value, so writes through one alias are immediately visible to the
+	// others while each parameter retains its own declaration constraints.
+	type stagedReferenceGroup struct {
 		inputIndex int
 		reference  runtime.ArgumentReference
 		original   runtime.Variant
-		cell       *variable
 		value      runtime.Variant
+		cells      []*variable
 	}
-	stagedWrites := make([]stagedReferenceWrite, 0)
+	stagedByIdentity := make(map[string]*stagedReferenceGroup)
+	stagedWrites := make([]*stagedReferenceGroup, 0)
+	for parameterIndex, inputIndex := range positions {
+		if inputIndex < 0 || parameterIndex >= len(bound) || parameterIndex >= len(parameters) {
+			continue
+		}
+		parameter := parameters[parameterIndex]
+		reference := supplied[inputIndex].Reference
+		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || !hasReferenceSnapshot[parameterIndex] {
+			continue
+		}
+		key := referenceKeyByParameter[parameterIndex]
+		group := stagedByIdentity[key]
+		if group == nil {
+			group = &stagedReferenceGroup{
+				inputIndex: inputIndex,
+				reference:  reference,
+				original:   referenceSnapshots[parameterIndex].Clone(),
+				value:      referenceSnapshots[parameterIndex].Clone(),
+			}
+			stagedByIdentity[key] = group
+			stagedWrites = append(stagedWrites, group)
+		}
+		boundArgument, bindErr := o.hostMemberArgumentWithReference(parameter, referenceSnapshots[parameterIndex], nil)
+		if bindErr != nil {
+			return runtime.Variant{}, updated, bindErr
+		}
+		cell := boundArgument.cell
+		group.cells = append(group.cells, cell)
+		cell.value = group.value.Clone()
+		cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
+		cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
+			group.value = value.Clone()
+			for _, aliasCell := range group.cells {
+				aliasCell.value = group.value.Clone()
+			}
+			return nil
+		}
+		bound[parameterIndex] = boundArgument
+	}
+	result, err := o.invokeBound(procedure, bound)
+	if err != nil {
+		return result, updated, err
+	}
+	// Commit once per distinct host location. If a write fails, restore
+	// previously committed locations on a best-effort basis.
+	for i, group := range stagedWrites {
+		if writeErr := group.reference.Write(group.value.Clone()); writeErr != nil {
+			rollbackErr := ""
+			for j := i; j >= 0; j-- {
+				if restoreErr := stagedWrites[j].reference.Write(stagedWrites[j].original.Clone()); restoreErr != nil {
+					rollbackErr += fmt.Sprintf("; rollback argument %d: %v", stagedWrites[j].inputIndex+1, restoreErr)
+				}
+			}
+			return result, updated, fmt.Errorf("write ByRef argument %d: %w%s", group.inputIndex+1, writeErr, rollbackErr)
+		}
+	}
 	for parameterIndex, inputIndex := range positions {
 		if inputIndex < 0 || parameterIndex >= len(bound) || parameterIndex >= len(parameters) {
 			continue
