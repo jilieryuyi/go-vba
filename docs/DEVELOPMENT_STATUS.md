@@ -1,3 +1,13 @@
+# 2026-12-04 外部索引 Setter 参数预检原子性
+
+- 新增 `TestExternalIndexedSetterPreflightRejectsBeforeIndexAndRHS`，覆盖默认成员 `items(unknown:=...)` 与显式成员 `items.Item(unknown:=...)` 两条路径。
+- 两个副作用函数分别作为索引表达式和 RHS；未知命名参数必须在两者执行前被拒绝，且宿主 Dispatch 请求数必须为零。
+- 本轮仅增加回归测试和路线图记录，没有改变运行时行为。当前仍未取得可验证的 Go 测试、gofmt 或 go vet 结果。
+- 提交：`3f1a8c98`（Setter 参数结构错误原子性测试）。
+- 后续继续扩展复杂接收对象表达式：先明确静态类型识别与单次求值策略，避免为了识别 Automation 对象而重复执行有副作用的接收对象表达式。
+
+---
+
 # 2026-12-04 外部索引属性赋值求值顺序
 
 - 检查 `ExecuteStatement` 后确认此前所有赋值都在解析目标前执行 RHS，导致外部索引属性的 RHS 早于索引表达式求值，也让非法 Setter 签名可能发生 RHS 副作用。
