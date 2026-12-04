@@ -1,3 +1,15 @@
+## 2026-12-05 — Versioned Array CAS panic regression
+
+- 新增 `panicVersionedHostArrayReference` 与 `TestHostProcedureMarksVersionedArrayWritePanicAsUncertain`。
+- 测试模拟 `CompareAndWriteArray` 已更新数组 Value、metadata 和版本后发生 panic；断言解释器将其包装为 `HostArgumentAdapterPanicError`，错误链保留 panic error payload，并通过 `HostArgumentWriteError.RollbackErrors` 标记提交结果未知。
+- 验证数组只读取一次、CAS 只调用一次、版本只推进一次；禁止使用旧 token 猜测性重试。
+- 测试提交：`44f13513387f9af97656f3fb661063110617096e`；计划提交：`80fbf7cb7dc6a7a2bd2fdbb904105c7d92f86834`。
+- CI 结果待查询；此前 Go 1.23 runner jobs 仍曾出现 completed/failure 但无 steps/logs 的异常，不能把代码提交视为测试通过。
+- 本轮未运行本地 gofmt/test/race/vet；需在有真实 runner logs 后核验接口签名、编译和用例运行。
+- 下一步：增加前序数组 CAS 成功后，后续 location 失败时用最新 token 回滚原始数组值及完整 metadata；之后补数组 rollback panic 与多 location 混合事务矩阵。
+
+---
+
 ## 2026-12-05 — Host rollback panic 隔离与多 location 清理继续性
 
 - 新增 `TestHostProcedureReportsRollbackWritePanic`：验证初始 legacy Write panic 与补偿 Write panic 同时发生时，主错误、rollback error、panic error payload 错误链均保留，并将存储状态标记为可能不一致。
