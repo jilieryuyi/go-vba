@@ -153,9 +153,13 @@ func (l *Library) Validate() error {
 			if member.InvokeKind != "" && !validInvokeKind(member.InvokeKind) {
 				return fmt.Errorf("type %q member %q has invalid invoke kind %q", name, memberName, member.InvokeKind)
 			}
-			memberKey := strings.ToLower(memberName)
+			// Automation properties are represented by separate FUNCDESC
+			// entries for the same source-level name (propget, propput and
+			// propputref). Reject duplicate dispatch identities, not the
+			// legitimate accessor family sharing one VBA member name.
+			memberKey := strings.ToLower(memberName) + "|" + strings.ToLower(string(member.InvokeKind))
 			if _, exists := seenMembers[memberKey]; exists {
-				return fmt.Errorf("type %q contains duplicate member %q", name, memberName)
+				return fmt.Errorf("type %q contains duplicate member %q (%s)", name, memberName, member.InvokeKind)
 			}
 			seenMembers[memberKey] = struct{}{}
 			for _, parameter := range member.Parameters {
