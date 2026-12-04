@@ -4929,3 +4929,15 @@
 - 测试提交：459a3459f60a0aaf0aeca2224b40c50c1d0cf81。
 
 - CI 可观测性：Run 47226341968（Go 1.23）Job 144681881231 completed/failure，steps=[]、logs_url=null；已再次触发失败 Job 重跑。此 CI 记录对应较早提交，最新命名 ByRef 测试提交 459a3459 尚未取得对应 workflow run；因此本轮新增测试均未宣称通过。
+
+
+### 2026-12-04 — Automation 元数据扩展与命名参数宿主调用（待验收）
+- `typelib.Parameter` 新增 Direction（In/Out/InOut）、IsRetval、IsLCID、IsParamArray；原 Optional、ByReference、HasDefault、Default 保留。
+- `typelib.Member` 的 InvokeKind 改为强类型，支持 Method、PropertyGet、PropertyPut、PropertyPutRef；新增 DISPID/HasDISPID、HelpString、Hidden、Restricted。
+- `typelib.Type` 新增 DefaultInterface、SourceInterface、Hidden、Restricted。
+- `Library.Validate` 增加 TypeKind、MemberKind、InvokeKind、参数方向校验；拒绝 retval 与 LCID 同一参数、非 Constant 的库级全局成员及重复库级常量。
+- `runtime` 新增 NamedArgument 和 NamedMemberInvoker。解释器执行 `obj.Method(name:=value)` 时，评估参数后保留 Name 和原始顺序，优先交给 NamedMemberInvoker；不支持命名参数的旧 MemberInvoker 仍只接受位置参数并明确拒绝命名调用。
+- 新增 TypeLibrary Automation 标志校验测试及宿主命名参数调用测试（反序命名参数仍按名称绑定）。
+- 当前边界：NamedArgument 暂时只携带 Variant 值，不包含 ByRef l-value；调用协议尚未将 semantic 解析出的 DISPID/InvokeKind/类型签名附带给 Adapter；Property Put/PutRef 分派、COM 参数转换和真实 OLE Provider 尚未实现。
+- 提交：`092ba4aa`（Automation 参数/成员模型）、`ab7eeb32`（Type 标志）、`c327ec50`（模型校验测试）、`765472c0`（运行时命名参数协议）、`9f90fdd2`（解释器命名调用分派）、`ba2cf531`/`e9197be9`（调用契约修正）、`9d4ba126`（宿主调用测试）、`a4dfd62e`（语义测试 InvokeKind 对齐）。
+- GitHub Actions 尚无本轮可观测的 Go Runner 测试结果；不能宣称测试通过。
