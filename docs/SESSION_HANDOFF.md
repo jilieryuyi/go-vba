@@ -1,3 +1,12 @@
+## 2026-12-05 — Host 数组共享 Public UDT 与别名顺序覆盖
+
+- `5fbb313` 增加 `TestSnapshotHostArrayMetadataCacheAcceptsSharedPublicUDTAlias`，验证同一 Public UDT 声明在两个共享 Host wrapper 之间可复用 metadata。
+- `302b192` 增加/修正 `TestSnapshotHostArrayMetadataValidatesTypedDeclarationBeforeVariantAlias`：Enum 与 UDT 均覆盖 typed-first / Variant-second 顺序。注意该提交修正了测试先解析类型身份、后 RegisterModule 的顺序问题，类型身份现于模块注册后取得。
+- 两个测试均断言 metadata 仅采样一次，Host Read/Write 为零。
+- 最终提交：`302b192c681b6636e7ccd69c2ee283c2e746911b`。查询时未发现关联 push workflow run；没有本地 Go 测试环境验收，不要声称测试通过。
+- 下一步：补充真实 `InvokePublicProcedureWithHostArguments` 多参数同一 Host reference 的正向/反向顺序调用测试，再核查 Host call staging 的 alias write-back 是否只写一次。
+
+
 ## 2026-12-05 — Host 数组别名共享身份缓存防绕过
 
 - 提交 `350b7e2` 新增三个测试：
