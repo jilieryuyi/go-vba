@@ -407,3 +407,81 @@ func TestVariantFunctionUDTArrayReturnCanBePassedToByValUDTArrayParameter(t *tes
 		t.Fatalf("ByVal parameter mutation changed returned UDT value to %v, %v; want 41", value, valueErr)
 	}
 }
+
+// Assigning a Variant-returned UDT array to a typed UDT array must retain its
+// declared element identity so it can subsequently cross a typed ByRef call.
+func TestVariantFunctionUDTArrayReturnCanBeAssignedThenPassedByRef(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "VariantUDTArrayByRefBoundary",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "TransferRecord",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Value", Type: &ast.TypeReference{Name: "Long"}},
+				},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "records", Type: &ast.TypeReference{Name: "TransferRecord"}, IsArray: true},
+				{Name: "result", Type: &ast.TypeReference{Name: "TransferRecord"}, IsArray: true},
+			}},
+			procedure("GetRecords", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Variant", IsVariant: true},
+				"GetRecords = records"),
+			procedure("IncrementRecords", ast.SubProcedure,
+				[]*ast.Parameter{{
+					Name: "items", Type: &ast.TypeReference{Name: "TransferRecord"},
+					Passing: ast.ByRef, IsArray: true,
+					Dimensions: []*ast.ArrayBound{{}},
+				}}, nil, "items(5).Value = items(5).Value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"ReDim records(5 To 5)\nrecords(5).Value = 18\nresult = GetRecords()\nIncrementRecords result",
+	)); err != nil {
+		t.Fatalf("execute Variant UDT array return/ByRef chain: %v", err)
+	}
+
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	result, err := state.variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err := result.ArrayAt([]int64{5})
+	if err != nil {
+		t.Fatalf("read ByRef-mutated UDT array element: %v", err)
+	}
+	identity, err := element.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := ctx.userTypeIdentity("TransferRecord"); identity != want {
+		t.Fatalf("ByRef UDT element identity = %q, want %q", identity, want)
+	}
+	value, err := element.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 19 {
+		t.Fatalf("ByRef UDT array element value = %v, %v; want 19", value, valueErr)
+	}
+
+	records, err := state.variables.Get("records")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceElement, err := records.ArrayAt([]int64{5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceValue, err := sourceElement.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := sourceValue.Int64(); valueErr != nil || got != 18 {
+		t.Fatalf("ByRef mutation escaped assigned array and changed source to %v, %v; want 18", sourceValue, valueErr)
+	}
+}
