@@ -1699,13 +1699,18 @@ func hostByRefParameterTypeKey(parameter *ast.Parameter) string {
 	arrayShape := "scalar"
 	if parameter.IsArray || len(parameter.Dimensions) > 0 {
 		arrayShape = fmt.Sprintf("array:%d", len(parameter.Dimensions))
+		if len(parameter.Dimensions) > 0 {
+			// Bounds are not normalized yet. Distinct declaration nodes are
+			// conservatively treated as incompatible until their bounds can be
+			// compared semantically.
+			arrayShape += fmt.Sprintf(":bounds-node:%p", parameter.Dimensions[0])
+		}
 	}
 	fixedLength := "variable-length"
 	if parameter.Type != nil && parameter.Type.FixedLength != nil {
-		// Fixed-length String expressions are not normalized here. To avoid
-		// treating potentially different declared lengths as compatible, use
-		// a conservative marker that prevents assuming scalar String identity.
-		fixedLength = "fixed-length-unresolved"
+		// Fixed-length String expressions are not normalized here. Distinct
+		// expression nodes must not be assumed to declare the same length.
+		fixedLength = fmt.Sprintf("fixed-length-expression:%p", parameter.Type.FixedLength)
 	}
 	return fmt.Sprintf("%s|object=%t|variant=%t|%s|%s",
 		strings.ToLower(strings.TrimSpace(name)), isObject, isVariant, arrayShape, fixedLength)
