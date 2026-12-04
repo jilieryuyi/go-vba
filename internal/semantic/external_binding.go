@@ -25,6 +25,10 @@ type BoundExternalArgument struct {
 	Missing   bool
 	Variadic  []any
 	Reference any
+	// SourceIndices identifies the source-order arguments assigned to this
+	// parameter. It is populated by BindArguments and is the reusable mapping
+	// consumed by the interpreter during expression evaluation.
+	SourceIndices []int
 }
 
 // BoundExternalMember is the immutable call descriptor produced from a
@@ -151,6 +155,7 @@ func (bound *BoundExternalMember) BindArguments(arguments []ExternalArgument) ([
 					last := visible[len(visible)-1]
 					if parameters[last].IsParamArray {
 						slots[last].Variadic = append(slots[last].Variadic, argument.Value)
+						slots[last].SourceIndices = append(slots[last].SourceIndices, argumentIndex)
 						slots[last].Missing = false
 						continue
 					}
@@ -170,11 +175,13 @@ func (bound *BoundExternalMember) BindArguments(arguments []ExternalArgument) ([
 			} else {
 				slots[parameterIndex].Variadic = append(slots[parameterIndex].Variadic, argument.Value)
 			}
+			slots[parameterIndex].SourceIndices = append(slots[parameterIndex].SourceIndices, argumentIndex)
 			slots[parameterIndex].Missing = false
 			assigned[parameterIndex] = true
 			continue
 		}
 		slots[parameterIndex].Value = argument.Value
+		slots[parameterIndex].SourceIndices = append(slots[parameterIndex].SourceIndices, argumentIndex)
 		slots[parameterIndex].Missing = argument.Missing
 		slots[parameterIndex].Reference = argument.Reference
 		assigned[parameterIndex] = true
