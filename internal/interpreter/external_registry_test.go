@@ -1206,4 +1206,15 @@ func TestExternalDefaultMemberPropertySetPreservesObjectIdentity(t *testing.T) {
 	if gotObject != item {
 		t.Fatalf("default Property Set changed object identity: got %p, want %p", gotObject, item)
 	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set items(5) = Nothing")); err != nil {
+		t.Fatalf("default Property Set Nothing: %v", err)
+	}
+	if len(host.requests) != 2 || host.requests[1].InvokeKind != runtime.DispatchInvokePropertyPutRef {
+		t.Fatalf("Nothing assignment did not use Property PutRef: %#v", host.requests)
+	}
+	nothing := host.requests[1].Arguments[1].Value
+	if nothing.Kind() != runtime.NothingKind {
+		t.Fatalf("Property Set Nothing value kind = %s, want Nothing", nothing.Kind())
+	}
 }
