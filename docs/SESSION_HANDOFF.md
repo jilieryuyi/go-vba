@@ -6749,3 +6749,5 @@
 - 断言 Number/Source/Description、Error() 最近错误历史、调用方 Resume Next 跳过失败调用、handlerActive 复位及调用栈清空。
 - 测试提交：`8098405ce307f734870ea4f56348516b3a833864`。本轮未运行本地 gofmt/compile/test/race/vet。
 - 下一步：继续覆盖嵌套错误处理器退出方式（Resume、Resume Next、GoTo 0）与调用方 handler 状态隔离；取得 CI 实际日志后再判断格式/编译/断言失败。
+
+- 最新 CI：Run #6096（Go 1.23）失败；Jobs API `steps=null` 且 `logs_url=null`。继续排查仍未获得 runner 输出；本轮新增测试没有本地执行证据。
