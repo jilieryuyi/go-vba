@@ -6724,3 +6724,10 @@
 - 公开 Number/Description/Source/HelpFile/HelpContext 应清空；最近一次引发错误记录应保留，供 Error() 返回描述。
 - 测试提交：`b5c657a3f61731595640554bbde64fafda6d79d3`。未执行本地 gofmt/compile/test/race/vet。
 - 下一步：在现有 On Error/Resume 语义覆盖基础上，检查 `Resume` 目标和标签边界、handler-active 错误传播；优先补齐能发现状态机偏差的集成用例。
+
+
+## 2026-12-05 — Resume Label error-state lifecycle
+
+- 新增 `TestOnErrorResumeLabelClearsErrAndResolvesCaseInsensitively`，覆盖 Handler 读取 Err.Number、Resume Label 大小写不敏感跳转、Resume 后 Err.Number 清空、Error() 无参保留最近一次引发错误描述，以及 handlerActive 复位。
+- 测试提交：`07f21c70ea7b71b5c38893a58f60f254bc5712e4`。未执行本地 gofmt/compile/test/race/vet。
+- 下一步：扩展 Resume 当前语句与 Resume Next 的错误历史状态测试，并调查 Go 1.23 CI failure 的实际 runner 日志；当前 GitHub Jobs API 对多个失败 run 均未返回 steps/logs。
