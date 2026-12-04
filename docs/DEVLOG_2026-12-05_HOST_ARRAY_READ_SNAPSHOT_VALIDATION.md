@@ -110,3 +110,13 @@ Run `47406834641` 已创建并排队。此前多个 Run 失败且未提供 Job s
 - 这覆盖了两个身份契约不能混淆的情况：通用 ByRef identity 足以合并调用 staging；只有额外声明数组存储 identity，才允许跨 wrapper 复用一份数组 metadata 快照。
 - 提交：`a0fd6079`。
 - 验收：待 CI；远端 Actions 近期 Job 仍可能返回无 steps/logs 的 runner failure，不能据此判断 Go 测试结果。
+
+
+## 2026-12-05 后续增量：在 metadata preflight 阶段固定 ByRef identity
+
+- 调整 `snapshotHostArrayArgumentMetadata`：对每个实现 `ArgumentReferenceIdentity` 的 Host array wrapper，在读取其 `ArrayMetadata` 之前采样一次通用 ByRef identity。
+- `ArrayStorageIdentity` 仍然只由显式实现 `ArrayArgumentReferenceIdentity` 的 wrapper 提供；它只控制 metadata snapshot 是否跨 wrapper 复用，不再承担通用 ByRef identity 的采样职责。
+- 这样 alias staging 使用的 identity 与 metadata preflight 处于同一采样阶段，避免先采样 metadata、稍后才读取 identity 所形成的时间窗口；每个 wrapper 的 identity 方法仍只调用一次。
+- 扩展集成测试 helper，记录 metadata 读取时已经发生的 identity 调用次数，并断言身份采样先于 metadata 读取。
+- 实现提交：`68b73299`；测试提交：`6548ed55`。
+- 验收：待 CI。此前 Actions Job 缺少 steps/logs，且本地网络无法克隆 GitHub 仓库，当前不宣称测试通过。
