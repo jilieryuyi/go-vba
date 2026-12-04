@@ -2521,6 +2521,9 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		_, err := c.builtinRandomize(arguments)
 		return err
 	case *ast.AssignmentStatement:
+		if handled, assignErr := c.tryAssignRegisteredExternalExpression(node.Target, node.Value, node.Kind); handled {
+			return assignErr
+		}
 		value, err := c.Evaluate(node.Value)
 		if err != nil {
 			return err
