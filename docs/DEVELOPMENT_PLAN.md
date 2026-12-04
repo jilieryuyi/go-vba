@@ -1902,3 +1902,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 拒绝将 Property Put/PutRef 的最终 ParamArray 当作 RHS 值参数。
 - [x] 在调用宿主前返回明确 ErrUnsupportedArgument。
 - [x] 回归测试确认非法 setter 不发生 Dispatch。
+
+
+### P3-06-CLASS-ARRAY-IDENTITY — Class Module 数组字段的声明元数据与 ByRef 身份一致性
+- [ ] Class Module 对象数组字段初始化时保存 arrayDeclared、元素默认值、元素类型名及 Project Type Identity；标量对象字段继续使用标量声明元数据。
+- [ ] 通过真实 Class 实例字段取得数组，验证同项目 ByRef 数组参数接受、跨项目同名 Class 数组拒绝。
+- [ ] 补齐 Enum/UDT 数组字段的元素默认值与现有 ByRef 校验路径，确认不破坏已有数组字段行为。
+- **当前进展：** 前两项代码与回归测试已提交；第三项由统一写入 arrayElementDefault 支持基础路径，但仍需专项组合测试。Go Actions 尚未提供可执行步骤日志，因此保持未完成。
+- **验收：** gofmt、`go test ./...`、`go vet ./...` 实际通过；同项目/跨项目对象数组和既有 Enum/UDT 数组回归全部通过。
