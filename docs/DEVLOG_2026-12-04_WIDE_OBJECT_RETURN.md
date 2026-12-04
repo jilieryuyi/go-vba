@@ -61,3 +61,11 @@
 - 修正为：仅当形参 AST 明确携带维数信息时，才比较实参数组的秩；未指定维数的动态数组形参不再被错误地按零维数组处理。
 - 同时适用于 ByRef 与 ByVal 两条绑定路径。
 - 代码提交：`d74d57a`。此前新增的 Variant 数组 ByVal / ByRef 测试现在可以覆盖该路径，但当前环境仍未能运行 Go 测试。
+
+## 补充：数组作为 Variant 标量 ByVal 实参
+
+- 新增 `TestVariantScalarByValParameterReceivesArrayWithIndependentContainer`。
+- 与显式数组形参（`value() As Variant`）区分，测试将动态 Variant 数组传给普通标量形参 `value As Variant`。
+- 在过程内替换 Variant 数组元素，并检查调用方数组中的原对象引用未变化，覆盖 Variant 标量参数承载数组值时的容器隔离路径。
+- 该测试只定义 ByVal 行为，不据此推断 ByRef Variant 标量与数组形参具有相同规则。
+- 测试提交：`fd33e91`。尚未通过有效 Go Runner 执行。
