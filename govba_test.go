@@ -339,3 +339,16 @@ func TestPublicObjectValuePreservesVBAIdentity(t *testing.T) {
 		t.Fatalf("Nothing identity = %v, err = %v; want true", nothing, err)
 	}
 }
+
+func TestPublicObjectFactoryRejectsTypedNil(t *testing.T) {
+	session := NewSession()
+	var object *testPublicHostObject
+	if err := session.RegisterObjectFactory("NilWidget", func() (HostObject, error) {
+		return object, nil
+	}); err != nil {
+		t.Fatalf("register nil host factory: %v", err)
+	}
+	if _, err := session.NewObject("NilWidget"); err == nil {
+		t.Fatal("expected typed-nil factory result to be rejected")
+	}
+}
