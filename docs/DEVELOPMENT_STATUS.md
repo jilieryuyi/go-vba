@@ -1,7 +1,7 @@
 ### P4-07 — Property Let ByRef value 写回（2026-12-04，待 CI 验收）
 - 新增 `internal/interpreter/property_let_byref_test.go`：Setter 修改 ByRef value 参数后，分别断言调用方变量和属性存储值均更新。
 - 测试提交：`c12e0c7a35a434c84a18076bc52421519109c125`。
-- Go Runner 执行日志尚不可用，测试待验收。
+- CI Run 47262994427（Go 1.23）返回 failure，但 Job 144806791283 未提供 steps/logs_url；无测试日志可用于判断失败原因，测试待验收。
 
 ### P4-06 — Property Set Optional 索引默认值（2026-12-04，待 CI 验收）
 - 新增 `internal/interpreter/property_set_optional_default_test.go`，覆盖对象属性 Get/Set 配对及省略 Optional Long 索引时 Setter 默认值生效；同时验证对象引用可由 Getter 读回。
