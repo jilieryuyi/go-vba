@@ -6467,3 +6467,5 @@
 - ByVal Variant数组嵌套UDT复制边界：新增 `TestByValVariantArrayDeepCopiesNestedUDTAndPreservesHostObjectIdentity`。验证数组中的UDT标量字段在ByVal调用中隔离，同时嵌套Host Object保持引用身份并可观察到方法调用。提交：`b70fd57`；详见 `docs/DEVLOG_2026-12-04_ALIASED_BYREF_ARRAY_LIFECYCLE.md`。Actions Run `47345669599` 当时仍在排队，测试结果待确认。
 
 - ByRef Variant数组跨过程帧转发：新增 `TestByRefVariantArrayForwardsNestedUDTMutationAcrossProcedureFrames`，验证Variant数组中的UDT字段经两层ByRef过程转发后，最内层修改能够写回调用方。提交：`5d86409`；详见 `docs/DEVLOG_2026-12-04_ALIASED_BYREF_ARRAY_LIFECYCLE.md`。测试尚待CI执行确认。
+
+- Variant数组元素内的UDT字段ByRef写回：新增 `TestByRefUDTFieldInsideVariantArrayElementWritesBack`，覆盖 `values(0).Count` 作为 `ByRef Long` 参数传递时的复合l-value代理链。提交：`2ba124c`；测试尚待CI执行确认。
