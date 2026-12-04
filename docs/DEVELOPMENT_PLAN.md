@@ -1843,3 +1843,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 将默认成员解析接入 Interpreter 隐式取值/调用/赋值 AST 路径。
 - [ ] Provider 从真实 typelib 元数据填充 DefaultMember，并添加 DISPID_VALUE fixture。
 - [ ] Go 1.23 Runner 实际执行定向测试、全量测试和 go vet 并通过。
+### P2-02-AUTOMATION-15 — Interpreter 默认成员调用与索引赋值
+- [x] object(args) 通过 Type Library DefaultMember 元数据解析 Property Get / Method。
+- [x] CoClass 默认接口及外部 base-type 链参与默认成员查找。
+- [x] object(args) = value 接入 Property Put lvalue，并按 setter 签名绑定索引和值参数。
+- [x] 新增 fake Automation Host 集成测试覆盖默认 Get 和 Let。
+- [ ] Set object(args) = objectRef 接入 Property PutRef，并验证对象身份与 Variant 类型约束。
+- [ ] 不带括号的隐式默认属性值转换及链式默认成员表达式。
+- [ ] 多接口继承中的默认成员冲突检测和确定性解析。
+- [ ] Go 1.23 CI 实际执行 gofmt、go test ./...、go vet ./... 并通过。
