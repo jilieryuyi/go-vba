@@ -586,8 +586,12 @@ func (v *Variant) SetElement(index int, value Variant) error {
 	if index < 0 || index >= len(v.array) {
 		return fmt.Errorf("VBA array index %d is out of range", index)
 	}
-	v.array[index] = value.Clone()
-	return nil
+	if len(v.arrayBounds) == 0 {
+		return ErrArrayNotAllocated
+	}
+	// SetElement is the storage-index convenience API; route it through the
+	// same declared-element validation used by subscript-based assignment.
+	return v.SetArrayAt(arrayIndices(index, v.arrayBounds), value)
 }
 
 func (v Variant) Elements() ([]Variant, error) {
