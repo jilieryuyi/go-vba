@@ -5144,3 +5144,8 @@
 - Setter-only 默认属性可正常执行 `Set items(7) = child`，仍按 PutRef 发送并保留 rhs 对象身份。
 - 对缺少 Property Get 的属性读取返回明确的 `ErrUnsupportedMember`，不再因 nil binding 触发 panic。
 - 新增 `TestExternalWriteOnlyDefaultPropertyCanBeAssigned`。代码提交：4cd0c8c1、20a09f80；测试提交：9a02ed2a。
+
+### 2026-12-04 — Setter-only 默认 Property Put / Let
+- 新增 TestExternalWriteOnlyDefaultPropertyLetAssignment，验证只有 Property Put、没有 Property Get 的默认属性可执行 `items(9) = 11`。
+- 回归测试确认 Dispatch 使用 Property Put，索引与最终赋值值分别绑定到正确参数；与上一轮的 setter-only PutRef 场景形成对称覆盖。
+- 测试提交：51818c33。当前 setter-only Put/PutRef 已分别覆盖；命名索引参数、Optional 参数以及完整 ByRef 写回仍待专项测试。
