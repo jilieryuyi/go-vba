@@ -1,3 +1,10 @@
+## 2026-12-04 — ByRef UDT 数组嵌套 Project Identity
+
+- 新增 `TestByRefUDTArrayParameterRejectsForeignNestedDeclaration`，通过已声明的 UDT 数组和真实过程参数绑定，验证 ByRef UDT 数组入参拒绝“外层声明身份合法、内层嵌套 UDT 来自 foreign Project”的元素。
+- 测试模拟 Host 对数组元素的越界注入，确保 ByRef 参数绑定本身仍是身份图安全边界。
+- 当前测试尚未本地执行；检查 GitHub Actions 结果后再判断验收状态。
+- 下一步：补齐 ByRef UDT 数组参数成功写回嵌套字段的对照测试，并覆盖 Class Property Let 的 ByRef 数组参数传递路径。
+
 ## 2026-12-04 — Class Property UDT 嵌套声明身份边界
 
 - `context.go` 保留 UDT 函数/属性返回值递归身份校验，并将错误上下文区分为普通 Function 与 Property Get，便于宿主和调用方准确诊断。
