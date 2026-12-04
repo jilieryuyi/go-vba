@@ -1,3 +1,12 @@
+## 2026-12-05 — Follow-up correction
+
+- 修正多重回滚测试中的 VBA 源码字面量，改为 Go 原始多行字符串，避免把真实换行放进普通双引号字符串。
+- 修正提交：`d512e9b1bde94332bc919867bb8fa5c80169dfbf`。此前测试提交：`bf4144a50c439accd9db86660eb5a3c58334e50e`。
+- 修正后的提交 CI：Go 1.23 job 仍显示 failure，但 jobs API 返回 `steps=null`、`logs_url=null`，无法确认失败发生在 checkout、编译还是测试阶段。本轮没有本地 Go 执行结果。
+- 后续必须先获取可用 CI 日志或本地执行结果，再把这些测试标记为验收完成；当前任务勾选仅表示测试代码已编写，不表示已运行通过。
+
+---
+
 ## 2026-12-05 — Rollback aggregation and aliased array write-back
 
 - 新增 `TestHostProcedureAggregatesMultipleRollbackFailures`：第三个 Host 写回失败，第二和第一 location 的补偿分别 panic；断言两个 rollback error 均保留、按逆序提交顺序排列，且其他补偿仍继续执行。
