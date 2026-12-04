@@ -2302,3 +2302,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证标量参数失败后的补偿写回及原值恢复。
 - [ ] CI 执行 gofmt、定向测试、全量 `go test ./...` 和 `go vet ./...`。
 - [ ] 增加 ReDim Preserve + 多别名 + 后续参数失败组合，验证数组形状及元素元数据一并回滚。
+
+
+### P9-TYPED-ALIAS-REDIM-ROLLBACK — ReDim Preserve 别名事务回滚
+
+- [x] Enum 数组别名经第二参数 ReDim Preserve、修改新增元素，后续标量失败时恢复原数组。
+- [x] UDT 数组别名经第二参数 ReDim Preserve、修改新增字段，后续标量失败时恢复原数组。
+- [x] 断言共享 Host storage 仅一次 Read、一次提交 Write、一次补偿 Write。
+- [x] 断言 Bounds、原元素值、ElementDefault、ElementTypeIdentity 与 Enum/UDT declaration identity 恢复。
+- [ ] 等待 CI，并在可用 Go 环境运行 gofmt、定向测试、全量 `go test ./...`、`go vet ./...`。
+- [ ] 增加数组写回本身发生部分修改后失败的 Enum/UDT Preserve alias 场景，覆盖双层补偿错误聚合。
