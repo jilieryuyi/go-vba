@@ -7562,3 +7562,14 @@
 - 标量 Host 写入失败后，验证数组只执行一次物理 Read、一次提交 Write 和一次补偿 Write；第二 wrapper 不重复读写。
 - 验证原 Bounds、原元素值、Enum/UDT declaration identity、ElementDefault、ElementTypeIdentity 和标量原值完整恢复。
 - 代码提交：`48673a48071f04b17c7e1d258c6dfcd8a21531d6`。查询时尚无关联 push workflow run；Go 工具链未在本地执行，待 CI 验收。
+
+
+## 2026-12-05 — Host Adapter 并发与事务边界定义
+
+- 审查 `InvokePublicProcedureWithHostArguments`：调用流程先进行参数/数组 metadata 预检，再按唯一 ByRef identity 建立单次快照与 staging，过程成功后按首次出现顺序提交；写回失败时从失败位置逆序补偿。
+- 确认当前解释器没有覆盖 metadata、Read、VBA 执行、Write 的统一锁或版本令牌；单次 Read/Write 与补偿机制不构成并发隔离，也不能防止外部并发修改造成 lost update。
+- 新增 `docs/HOST_ADAPTER_CONCURRENCY.md`，明确 Adapter 的线程安全、identity 稳定、metadata/value 版本一致、Write 部分失败语义，以及对象级锁、线程亲和、乐观版本校验和宿主原生事务的适用边界。
+- 新增 P10 任务组，规划 invocation lease、乐观版本冲突、不同 storage 并行、回调重入、异常路径释放及 race 测试。
+- 文档提交：设计文档 `25f7500eae0466f0ce032225afaeecbbde46abd6`；计划 `536091da3b33c975184a813084ad322757016492`。
+- 本批未修改运行时代码；没有运行本地 Go 工具链，也没有声称测试通过。CI runner 启动问题仍是验收阻塞。
+- 下一步：先核对 ArgumentReference 定义与所有 Host 调用入口，设计可选 lease/version 扩展，确保不破坏现有 Host Adapter 兼容性，再补并发语义测试。
