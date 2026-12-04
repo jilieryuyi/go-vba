@@ -535,6 +535,7 @@ type versionedHostArgumentReference struct {
 	value runtime.Variant
 	version uint64
 	writes int
+	externalUpdateBeforeCompare bool
 }
 
 func (r *versionedHostArgumentReference) Read() (runtime.Variant, error) {
@@ -553,6 +554,11 @@ func (r *versionedHostArgumentReference) ReadWithVersion() (runtime.Variant, str
 }
 
 func (r *versionedHostArgumentReference) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
+	if r.externalUpdateBeforeCompare {
+		r.externalUpdateBeforeCompare = false
+		r.value = runtime.Long(99)
+		r.version++
+	}
 	if expected != fmt.Sprintf("%d", r.version) {
 		return "", ErrHostArgumentVersionConflict
 	}
