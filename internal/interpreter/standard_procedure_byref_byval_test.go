@@ -426,3 +426,58 @@ func TestStandardProcedureByRefArrayReDimPreserveAndEraseWriteBack(t *testing.T)
 		t.Fatalf("new caller element = %v, %v; want 0 after ByRef Erase", value, numberErr)
 	}
 }
+
+
+// Completed ByRef array writes and ReDim operations remain visible when the
+// callee subsequently raises a subscript error handled by the caller.
+func TestStandardProcedureByRefArrayMutationSurvivesHandledError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardByRefArrayHandledError",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "MutateThenFail",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef,
+					Dimensions: []*ast.ArrayBound{{}},
+				}},
+				Body: parseStatementsForContext(
+					"ReDim Preserve values(0 To 2)\nvalues(0) = 10\nvalues(2) = 30\nvalues(3) = 40",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"Dim values() As Long\nReDim values(0 To 0)\nvalues(0) = 1",
+	)); err != nil {
+		t.Fatalf("initialize caller array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\nMutateThenFail values\nvalues(0) = values(0) + 1",
+	)); err != nil {
+		t.Fatalf("caller Resume Next should handle callee subscript error: %v", err)
+	}
+	for expression, want := range map[string]int64{
+		"values(0)": 11,
+		"values(2)": 30,
+		"UBound(values)": 2,
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s after handled callee error: %v", expression, err)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("%s = %v, %v; want %d after handled callee error", expression, got, numberErr, want)
+		}
+	}
+	assertErrMetadata(t, ctx, 9, "Subscript out of range", "")
+	assertProcedureFrameRestored(t, ctx)
+}
