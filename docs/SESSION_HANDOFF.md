@@ -3990,3 +3990,8 @@
 - Real VBA source `items(index:=9) = 11` targets a Property Put signature with required index, Optional Variant locale, and final rhs.
 - Assertions cover parameter declaration order, named index mapping, Missing preservation for omitted locale, and correct rhs placement.
 - Commit: fb78febd. Next: add explicit Missing placeholder and ByRef index tests; inspect ParamArray edge cases before implementing context-sensitive implicit default-member coercion.
+
+## 2026-12-04 — ByRef index write-back for default properties
+- Added TestExternalDefaultPropertyByRefIndexWritesBack for `items(index) = 11`.
+- The fake Automation host writes through DispatchArgument.Reference; the test verifies ByReference metadata, initial argument value, and that the caller's VBA variable is updated.
+- Commit: 8bfb96a4. Next: cover explicit Missing placeholders and clarify ParamArray support for indexed property setters, then investigate implicit default-member scalar coercion.
