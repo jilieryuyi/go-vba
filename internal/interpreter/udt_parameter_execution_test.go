@@ -425,3 +425,89 @@ func TestUDTArrayElementAssignmentRejectsForeignNestedDeclaration(t *testing.T) 
 		t.Fatalf("failed assignment changed array element identity to %q", identity)
 	}
 }
+
+func TestMultidimensionalUDTArrayPreserveRetainsNestedIdentityAndRejectsForeignElement(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "MultiDimensionalUDTPreserveIdentity",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "InnerRecord", Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Inner", Type: udtType("InnerRecord")},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records", Type: udtType("OuterRecord"), IsArray: true,
+				Dimensions: []*ast.ArrayBound{
+					{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("1")},
+					{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("1")},
+				},
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(`
+records(1, 1).Inner.Value = 42
+ReDim Preserve records(0 To 1, 0 To 2)
+`)); err != nil {
+		t.Fatalf("initialize and preserve multidimensional UDT array: %v", err)
+	}
+
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	records, err := state.variables.Get("records")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultValue, err := records.ArrayElementDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultIdentity, err := defaultValue.UserDefinedTypeIdentity()
+	if err != nil || defaultIdentity != ctx.userTypeIdentity("OuterRecord") {
+		t.Fatalf("preserved array default identity = %q, %v; want %q", defaultIdentity, err, ctx.userTypeIdentity("OuterRecord"))
+	}
+
+	preserved, err := records.ArrayAt([]int64{1, 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner, err := preserved.Field("Inner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	innerIdentity, err := inner.UserDefinedTypeIdentity()
+	if err != nil || innerIdentity != ctx.userTypeIdentity("InnerRecord") {
+		t.Fatalf("preserved nested identity = %q, %v; want %q", innerIdentity, err, ctx.userTypeIdentity("InnerRecord"))
+	}
+
+	foreignInner := runtime.UserDefinedValueWithIdentity(
+		"InnerRecord", "{FOREIGN-PROJECT}.innerrecord",
+		map[string]runtime.Variant{"Value": runtime.Long(9)},
+	)
+	foreignOuter := runtime.UserDefinedValueWithIdentity(
+		"OuterRecord", ctx.userTypeIdentity("OuterRecord"),
+		map[string]runtime.Variant{"Inner": foreignInner},
+	)
+	element, err := ctx.resolveLValue(parseExpressionForContext("records(1, 2)"))
+	if err != nil {
+		t.Fatalf("resolve newly preserved multidimensional element: %v", err)
+	}
+	if err := element.assignValue(foreignOuter, ast.LetAssignment); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("foreign nested value assignment after Preserve = %v, want ErrUDTTypeMismatch", err)
+	}
+	unchanged, err := records.ArrayAt([]int64{1, 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unchangedInner, err := unchanged.Field("Inner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unchangedIdentity, err := unchangedInner.UserDefinedTypeIdentity()
+	if err != nil || unchangedIdentity != ctx.userTypeIdentity("InnerRecord") {
+		t.Fatalf("rejected write changed new element nested identity = %q, %v", unchangedIdentity, err)
+	}
+}
