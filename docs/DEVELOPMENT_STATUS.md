@@ -4,7 +4,7 @@
 - 新增 `TestStandardProcedureByRefRejectsNonVariableArguments`：分别传入常量和算术表达式，确认不能满足 ByRef 参数，且调用方变量保持原值。
 - 新增 `TestStandardProcedureNamedByRefArgumentWritesBack`：通过 `Increment value:=counter` 命名参数调用，断言 ByRef 修改写回调用方变量。
 - 本轮仍是运行时行为回归测试，没有修改生产代码；提交：`fce8ba4f52711b0996b76a2ab515dbbb25e75d8d`。
-- GitHub Actions 尚未提供该提交的 Runner 结果；以上用例均待执行验收。
+- 首次 GitHub Actions Run `47270025086` 的 Job 未返回 steps/logs；已触发失败 Job 重跑，Run 当前为 queued（attempt 2），等待 Runner 结果。以上用例仍待实际执行验收。
 
 ---
 
