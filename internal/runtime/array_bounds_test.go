@@ -189,3 +189,28 @@ func TestMultidimensionalArrayPreserveRejectsNonFinalDimensionChangesAtomically(
 		})
 	}
 }
+
+func TestReDimPreserveRejectsElementThatCannotBeCopied(t *testing.T) {
+	value, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 2}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate an invalid payload introduced by an embedding host or a prior
+	// runtime defect. Preserve must report the failed typed-element copy rather
+	// than silently replacing the element with its default value.
+	value.array[0] = String("not a Long")
+	if _, err := value.ReDim([]ArrayBound{{Lower: 1, Upper: 3}}, true); err == nil {
+		t.Fatal("ReDim Preserve must reject an element that cannot be copied")
+	}
+}
+
+func TestReDimPreserveRejectsInconsistentSourceStorage(t *testing.T) {
+	value, err := ArrayWithBounds([]ArrayBound{{Lower: -1, Upper: 1}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	value.array = value.array[:2]
+	if _, err := value.ReDim([]ArrayBound{{Lower: -1, Upper: 2}}, true); err == nil {
+		t.Fatal("ReDim Preserve must reject storage that does not match declared bounds")
+	}
+}
