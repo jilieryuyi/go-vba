@@ -3168,3 +3168,140 @@ func TestStandardModuleHostByRefEnumAliasesReDimPreservePartialWriteFailureResto
 	}
 }
 
+func TestStandardModuleHostByRefTypedArrayMultiStorageRollbackRestoresInReverseOrder(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	originalBounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	module := &ast.Module{
+		Name: "HostTypedArrayMultiStorageRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			procedure("ResizeBoth", ast.SubProcedure, []*ast.Parameter{
+				{Name: "records", Type: &ast.TypeReference{Name: "Record"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "modes", Type: &ast.TypeReference{Name: "Mode"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve records(-1 To 3): ReDim Preserve modes(-1 To 3)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	ctx.currentModule = ctx.modules["hosttypedarraymultistoragerollback"]
+	udtIdentity := ctx.userTypeIdentity("Record")
+	_, enumIdentity := ctx.declaredEnumType(&ast.TypeReference{Name: "Mode"})
+	if udtIdentity == "" || enumIdentity == "" {
+		t.Fatalf("declaration identities UDT=%q Enum=%q, want both non-empty", udtIdentity, enumIdentity)
+	}
+	udtDefault := runtime.UserDefinedValueWithIdentity("Record", udtIdentity, map[string]runtime.Variant{"Value": runtime.Long(0)})
+	udtArray, err := runtime.ArrayWithBounds(originalBounds, udtDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range map[int64]int64{-1: 11, 0: 22, 1: 33} {
+		value := runtime.UserDefinedValueWithIdentity("Record", udtIdentity, map[string]runtime.Variant{"Value": runtime.Long(want)})
+		if err := udtArray.SetArrayAt([]int64{index}, value); err != nil {
+			t.Fatalf("initialize UDT array(%d): %v", index, err)
+		}
+	}
+	enumDefault, err := runtime.Long(0).WithEnumType("Mode", enumIdentity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enumArray, err := runtime.ArrayWithBounds(originalBounds, enumDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, raw := range map[int64]int64{-1: 0, 0: 1, 1: 0} {
+		value, valueErr := runtime.Long(raw).WithEnumType("Mode", enumIdentity)
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		if err := enumArray.SetArrayAt([]int64{index}, value); err != nil {
+			t.Fatalf("initialize Enum array(%d): %v", index, err)
+		}
+	}
+	udtStorage := &hostArrayLifecycleTestReference{
+		identity: "host-typed-array-multi-rollback-udt",
+		value: udtArray,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: udtDefault.Clone(),
+			ElementTypeIdentity: udtIdentity,
+			Bounds: append([]runtime.ArrayBound(nil), originalBounds...),
+		},
+	}
+	enumStorage := &hostArrayLifecycleTestReference{
+		identity: "host-typed-array-multi-rollback-enum",
+		value: enumArray,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: enumDefault.Clone(),
+			ElementTypeIdentity: enumIdentity,
+			Bounds: append([]runtime.ArrayBound(nil), originalBounds...),
+		},
+		failAfterWrites: map[int]bool{1: true},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostTypedArrayMultiStorageRollback", "ResizeBoth", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: udtStorage},
+		{Value: runtime.Empty(), Reference: enumStorage},
+	})
+	if err == nil || !strings.Contains(err.Error(), "after mutation") {
+		t.Fatalf("typed multi-storage write error = %v, want second Host write failure after mutation", err)
+	}
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) || writeFailure.InputIndex != 2 ||
+		writeFailure.StorageMayBeInconsistent() || len(writeFailure.RollbackErrors) != 0 {
+		t.Fatalf("typed multi-storage failure = %#v, want input 2 failure and complete reverse rollback", writeFailure)
+	}
+	if udtStorage.reads != 1 || udtStorage.writes != 2 || enumStorage.reads != 1 || enumStorage.writes != 2 {
+		t.Fatalf("Host lifecycle UDT=%d/%d Enum=%d/%d; want one read and commit+rollback per storage",
+			udtStorage.reads, udtStorage.writes, enumStorage.reads, enumStorage.writes)
+	}
+	for _, item := range []struct {
+		name string
+		ref *hostArrayLifecycleTestReference
+		defaultValue runtime.Variant
+		identity string
+	}{
+		{name: "UDT", ref: udtStorage, defaultValue: udtDefault, identity: udtIdentity},
+		{name: "Enum", ref: enumStorage, defaultValue: enumDefault, identity: enumIdentity},
+	} {
+		gotBounds, boundsErr := item.ref.value.ArrayBounds()
+		if boundsErr != nil || !equalHostArrayBounds(gotBounds, originalBounds) ||
+			!equalHostArrayBounds(item.ref.metadata.Bounds, originalBounds) {
+			t.Fatalf("%s bounds after reverse rollback = %#v / %#v (%v), want %#v",
+				item.name, gotBounds, item.ref.metadata.Bounds, boundsErr, originalBounds)
+		}
+		if !equalHostArrayElementDeclaration(item.defaultValue, item.ref.metadata.ElementDefault) ||
+			item.ref.metadata.ElementTypeIdentity != item.identity {
+			t.Fatalf("%s metadata after reverse rollback = %#v, want original declaration identity %q",
+				item.name, item.ref.metadata, item.identity)
+		}
+	}
+	for index, want := range map[int64]int64{-1: 11, 0: 22, 1: 33} {
+		value, valueErr := udtStorage.value.ArrayAt([]int64{index})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		name, nameErr := value.UserDefinedTypeName()
+		gotIdentity, identityErr := value.UserDefinedTypeIdentity()
+		field, fieldErr := value.Field("Value")
+		number, numberErr := field.Int64()
+		if nameErr != nil || identityErr != nil || fieldErr != nil || numberErr != nil ||
+			!strings.EqualFold(name, "Record") || gotIdentity != udtIdentity || number != want {
+			t.Fatalf("UDT array(%d) after rollback = %q/%q (%v/%v), field %v (%v); want Record/%q Value=%d",
+				index, name, gotIdentity, nameErr, identityErr, field, numberErr, udtIdentity, want)
+		}
+	}
+	for index, want := range map[int64]int64{-1: 0, 0: 1, 1: 0} {
+		value, valueErr := enumStorage.value.ArrayAt([]int64{index})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		name, gotIdentity, annotated := value.EnumType()
+		number, numberErr := value.Int64()
+		if !annotated || name != "Mode" || gotIdentity != enumIdentity || numberErr != nil || number != want {
+			t.Fatalf("Enum array(%d) after rollback = %v (%q/%q/%v), %v; want %d Mode/%q",
+				index, value, name, gotIdentity, annotated, numberErr, want, enumIdentity)
+		}
+	}
+}
+
