@@ -865,15 +865,15 @@ func (c *EvaluationContext) RegisterClassModuleWithIdentity(projectIdentity stri
 // ClassDefinitionByIdentity returns the registered Class definition for an
 // exact project identity and class name. It never falls back to a name-only
 // match, which is important when resolving referenced projects.
-func (c *EvaluationContext) ClassDefinitionByIdentity(projectIdentity, className string) (string, bool) {
+func (c *EvaluationContext) ClassDefinitionByIdentity(projectIdentity, className string) (*ast.Module, bool) {
 	if c == nil || strings.TrimSpace(projectIdentity) == "" || strings.TrimSpace(className) == "" {
-		return "", false
+		return nil, false
 	}
 	definition := c.classesByIdentity[classDefinitionIdentityKey(projectIdentity, className)]
 	if definition == nil || definition.module == nil {
-		return "", false
+		return nil, false
 	}
-	return definition.module.Name, true
+	return definition.module, true
 }
 
 // NewClassInstanceByIdentity constructs a Class only when the exact owning
