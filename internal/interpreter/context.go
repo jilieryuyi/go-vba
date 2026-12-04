@@ -3053,6 +3053,37 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.executeLockUnlockFile(node.FileNumber, node.Range, true)
 	case *ast.UnlockFileStatement:
 		return c.executeLockUnlockFile(node.FileNumber, node.Range, false)
+	case *ast.ErrorStatement:
+		if node.Number == nil {
+			return fmt.Errorf("%w: Error statement requires an error number", ErrUnsupportedStatement)
+		}
+		value, err := c.Evaluate(node.Number)
+		if err != nil {
+			return err
+		}
+		converted, err := runtime.CLng(value)
+		if err != nil {
+			return err
+		}
+		number, err := converted.Int64()
+		if err != nil {
+			return err
+		}
+		if number == 0 || number < -2147483648 || number > 2147483647 {
+			return fmt.Errorf("%w: Error number must be a non-zero VBA Long", runtime.ErrInvalidProcedureCall)
+		}
+		description := "Application-defined or object-defined error"
+		if number > 0 {
+			if definition, ok := runtime.ErrorDefinitionFor(int(number)); ok {
+				description = definition.Description
+			}
+		} else if mapped, ok := runtime.VBAErrorNumberFromHRESULT(number); ok {
+			number = int64(mapped)
+			if definition, exists := runtime.ErrorDefinitionFor(int(number)); exists {
+				description = definition.Description
+			}
+		}
+		return &runtime.RuntimeError{Number: int(number), Description: description}
 	case *ast.OnErrorStatement:
 		// Every On Error statement resets the public Err properties.
 		if c.errState != nil {
