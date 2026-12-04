@@ -41,6 +41,33 @@ func (e *HostArgumentLeaseReleaseError) Unwrap() error {
 	return e.Cause
 }
 
+// HostArgumentInvocationPanicError preserves a panic raised after Host
+// invocation leases have been acquired when lease cleanup also fails. The
+// original panic payload remains available through Value; CleanupError exposes
+// the structured lease-release failure through errors.As / errors.Is.
+type HostArgumentInvocationPanicError struct {
+	Value        any
+	CleanupError error
+}
+
+func (e *HostArgumentInvocationPanicError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	message := fmt.Sprintf("Host ByRef invocation panicked: %v", e.Value)
+	if e.CleanupError != nil {
+		message += fmt.Sprintf("; lease cleanup failed: %v", e.CleanupError)
+	}
+	return message
+}
+
+func (e *HostArgumentInvocationPanicError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.CleanupError
+}
+
 type HostArgumentRollbackError struct {
 	InputIndex int
 	Err error
@@ -170,7 +197,20 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	}
 	hostWritesCommitted := false
 	defer func() {
-		if releaseErr := releaseLeases(); releaseErr != nil {
+		recovered := recover()
+		releaseErr := releaseLeases()
+		if recovered != nil {
+			if releaseErr != nil {
+				panic(&HostArgumentInvocationPanicError{
+					Value: recovered,
+					CleanupError: &HostArgumentLeaseReleaseError{
+						Cause: releaseErr, WritesCommitted: hostWritesCommitted,
+					},
+				})
+			}
+			panic(recovered)
+		}
+		if releaseErr != nil {
 			err = errors.Join(err, &HostArgumentLeaseReleaseError{
 				Cause: releaseErr, WritesCommitted: hostWritesCommitted,
 			})
