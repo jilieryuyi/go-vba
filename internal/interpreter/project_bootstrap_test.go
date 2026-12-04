@@ -110,3 +110,42 @@ func TestNewEvaluationContextFromProjectRejectsSemanticErrorsBeforePublishing(t 
 		t.Fatalf("error = %v, want ProjectValidationError", err)
 	}
 }
+
+
+func TestNewEvaluationContextFromProjectPreflightsAllReferenceGraphsBeforeJoining(t *testing.T) {
+	firstProject, _ := project.New("FirstLibrary")
+	secondProject, _ := project.New("SecondLibrary")
+	consumer, _ := project.New("Consumer")
+	if err := consumer.AddProjectReference("First", firstProject); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Second", secondProject); err != nil {
+		t.Fatal(err)
+	}
+
+	firstContext := NewEvaluationContext(semantic.ModuleOptions{})
+	secondContext := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := secondContext.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{procedure("Touch", ast.SubProcedure, nil, nil, "")},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := secondContext.Evaluate(parseExpressionForContext("Api.Touch()")); err != nil {
+		t.Fatal(err)
+	}
+	firstCoordinator := firstContext.projectExecution
+	secondCoordinator := secondContext.projectExecution
+	ctx, analysis, err := NewEvaluationContextFromProject(consumer, map[string]*EvaluationContext{
+		"First": firstContext,
+		"Second": secondContext,
+	})
+	if err == nil || ctx != nil || analysis == nil {
+		t.Fatalf("context=%v analysis=%v err=%v; want frozen reference graph failure", ctx, analysis != nil, err)
+	}
+	if firstContext.projectExecution != firstCoordinator {
+		t.Fatal("first referenced context was rebound before later reference preflight failed")
+	}
+	if secondContext.projectExecution != secondCoordinator {
+		t.Fatal("frozen second referenced context coordinator changed")
+	}
+}
