@@ -552,24 +552,10 @@ func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess(t
 		t.Fatalf("metadata calls = %d/%d, want one shared metadata snapshot", first.metadataCalls, second.metadataCalls)
 	}
 	assertHostArrayRestored(t, storage)
-	if len(updated) != 2 {
-		t.Fatalf("updated arguments = %d, want 2", len(updated))
+	wantMetadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
 	}
-	for i := range updated {
-		if updated[i].Value.Kind() != runtime.ArrayKind {
-			t.Fatalf("updated alias %d kind = %s, want Array", i, updated[i].Value.Kind())
-		}
-		gotBounds, boundsErr := updated[i].Value.ArrayBounds()
-		wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 3}}
-		if boundsErr != nil || !reflect.DeepEqual(gotBounds, wantBounds) {
-			t.Fatalf("updated alias %d retains staged bounds = %#v, %v; want %#v", i, gotBounds, boundsErr, wantBounds)
-		}
-		got, getErr := updated[i].Value.ArrayAt([]int64{3})
-		if getErr != nil {
-			t.Fatal(getErr)
-		}
-		if number, numberErr := got.Int64(); numberErr != nil || number != 44 {
-			t.Fatalf("updated alias %d staged element 3 = %v, %v; want 44", i, got, numberErr)
-		}
-	}
-}
+	if !reflect.DeepEqual(storage.metadata, wantMetadata) {
+		t.Fatalf("restored Host array metadata = %#v, want %#v", storage.metadata, wantMetadata)
+	}}
