@@ -5149,3 +5149,9 @@
 - 新增 TestExternalWriteOnlyDefaultPropertyLetAssignment，验证只有 Property Put、没有 Property Get 的默认属性可执行 `items(9) = 11`。
 - 回归测试确认 Dispatch 使用 Property Put，索引与最终赋值值分别绑定到正确参数；与上一轮的 setter-only PutRef 场景形成对称覆盖。
 - 测试提交：51818c33。当前 setter-only Put/PutRef 已分别覆盖；命名索引参数、Optional 参数以及完整 ByRef 写回仍待专项测试。
+
+### 2026-12-04 — 默认属性命名索引与 Optional 参数
+- 新增 TestExternalDefaultPropertyNamedIndexAndOptionalParameter，使用真实 VBA 赋值语句 `items(index:=9) = 11`。
+- Type Library 的 Property Put 签名包含必选 index、Optional Variant locale、最终 rhs。
+- 测试断言 Dispatch 参数按声明顺序排列，命名 index 正确绑定，未提供的 locale 保留 Missing，赋值值进入 rhs。
+- 提交：fb78febd。该用例覆盖了命名参数 + 未提供 Optional 参数的组合；Optional 参数显式省略占位符、ByRef 索引及 ParamArray 仍需继续验证。
