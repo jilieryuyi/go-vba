@@ -1918,40 +1918,19 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 	}
 	paramArrayValues := make([]runtime.Variant, 0)
 
-	nextPosition := 0
-	seenNamed := false
+	positions, planErr := planProcedureArgumentPositions(parameters, call.Arguments, paramArrayIndex, procedure.Name)
+	if planErr != nil {
+		return runtime.Variant{}, planErr
+	}
 	for i, argument := range call.Arguments {
-		if argument == nil || argument.Value == nil {
-			return runtime.Variant{}, fmt.Errorf("%w: missing argument at position %d", ErrUnsupportedArgument, i+1)
-		}
-		position := -1
-		if argument.Name != "" {
-			seenNamed = true
-			position = findNamedParameterIndex(parameters, argument.Name, len(parameters))
-			if position < 0 {
-				return runtime.Variant{}, fmt.Errorf("%w: %w: %s has no parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, procedure.Name, argument.Name)
+		position := positions[i]
+		if position < 0 {
+			value, err := c.Evaluate(argument.Value)
+			if err != nil {
+				return runtime.Variant{}, err
 			}
-		} else {
-			if seenNamed {
-				return runtime.Variant{}, fmt.Errorf("%w: %w: positional argument follows named argument", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-			}
-			nextPosition = nextUnassignedParameterIndex(assigned, nextPosition, len(parameters))
-			if paramArrayIndex >= 0 && nextPosition >= paramArrayIndex {
-				if _, omitted := argument.Value.(*ast.MissingExpression); omitted {
-					return runtime.Variant{}, fmt.Errorf("%w: omitted placeholders are not valid ParamArray elements", ErrUnsupportedArgument)
-				}
-				value, err := c.Evaluate(argument.Value)
-				if err != nil {
-					return runtime.Variant{}, err
-				}
-				paramArrayValues = append(paramArrayValues, value)
-				continue
-			}
-			position = nextPosition
-			nextPosition++
-			if position >= len(parameters) {
-				return runtime.Variant{}, fmt.Errorf("%w: %w: too many arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-			}
+			paramArrayValues = append(paramArrayValues, value)
+			continue
 		}
 		if assigned[position] {
 			return runtime.Variant{}, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameters[position].Name)
