@@ -619,9 +619,19 @@ func externalRuntimeConstantValue(value any) (runtime.Variant, error) {
 func externalRuntimeEnumValue(value any, enumName, identity string) (runtime.Variant, error) {
 	converted, err := externalRuntimeConstantValue(value)
 	if err != nil { return runtime.Variant{}, err }
-	number, err := converted.Int64()
-	if err != nil || number < -2147483648 || number > 2147483647 {
-		return runtime.Variant{}, fmt.Errorf("Enum value must be a signed 32-bit integer")
+	var number int64
+	if converted.Kind() == runtime.ByteKind {
+		unsigned, byteErr := converted.Uint64()
+		if byteErr != nil || unsigned > 2147483647 {
+			return runtime.Variant{}, fmt.Errorf("Enum value must be a signed 32-bit integer")
+		}
+		number = int64(unsigned)
+	} else {
+		var numberErr error
+		number, numberErr = converted.Int64()
+		if numberErr != nil || number < -2147483648 || number > 2147483647 {
+			return runtime.Variant{}, fmt.Errorf("Enum value must be a signed 32-bit integer")
+		}
 	}
 	return runtime.Long(int32(number)).WithEnumType(enumName, identity)
 }
