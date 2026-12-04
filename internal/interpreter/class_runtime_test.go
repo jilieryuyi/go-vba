@@ -1374,3 +1374,50 @@ func TestIdentityBoundNewExpressionKeepsHostFactoryPrecedence(t *testing.T) {
 		t.Fatalf("factory marker = %q, want host", created.marker)
 	}
 }
+
+
+func TestDeclaredObjectVariablesEnforceProjectIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{Name: "Customer", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	foreignContext := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := foreignContext.RegisterClassModuleWithIdentity("project.billing", &ast.Module{Name: "Customer", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	foreignValue, err := foreignContext.NewClassInstanceByIdentity("project.billing", "Customer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim customer As Customer")); err != nil {
+		t.Fatalf("declare typed variable: %v", err)
+	}
+	if err := ctx.DeclareVariable("foreignCustomer", foreignValue); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set customer = foreignCustomer")); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("assign same-named object from another project error = %v, want ErrObjectTypeMismatch", err)
+	}
+	ownValue, err := ctx.NewClassInstanceByIdentity("project.crm", "Customer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("ownCustomer", ownValue); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set customer = ownCustomer")); err != nil {
+		t.Fatalf("assign object from declaring project: %v", err)
+	}
+
+	// As New cells use a custom lazy reader/writer, but must retain the same
+	// project identity guard as ordinary object variables.
+	if err := ctx.declareAsNew(ctx.Variables, &ast.VariableDeclarator{
+		Name: "lazyCustomer",
+		Type: &ast.TypeReference{Name: "Customer"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set lazyCustomer = foreignCustomer")); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("assign foreign object to As New variable error = %v, want ErrObjectTypeMismatch", err)
+	}
+}
