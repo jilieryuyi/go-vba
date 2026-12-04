@@ -3,12 +3,29 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
+
+// isNilHostArgumentReference detects typed-nil values stored in the
+// Host reference interface. A non-nil interface can still contain a nil
+// pointer, which would otherwise panic when any optional capability is used.
+func isNilHostArgumentReference(reference runtime.ArgumentReference) bool {
+	if reference == nil {
+		return true
+	}
+	value := reflect.ValueOf(reference)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
+}
 
 // ErrHostArgumentVersionConflict is the runtime sentinel re-exported for
 // callers using the interpreter Host procedure API.
@@ -206,6 +223,18 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	positions, planErr := planHostProcedureArgumentPositions(parameters, inputs, paramArrayIndex, procedure.Name)
 	if planErr != nil {
 		return runtime.Variant{}, updated, planErr
+	}
+
+	// Reject typed-nil references before invoking identity or optional
+	// capability methods. A typed-nil interface is not equal to nil in Go.
+	for inputIndex, parameterIndex := range positions {
+		if parameterIndex < 0 || parameters[parameterIndex].Passing != ast.ByRef ||
+			supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+			continue
+		}
+		if isNilHostArgumentReference(supplied[inputIndex].Reference) {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: ByRef parameter %s has a nil Host reference", ErrUnsupportedArgument, parameters[parameterIndex].Name)
+		}
 	}
 
 	// Capture each ByRef identity exactly once before any Host callback.
