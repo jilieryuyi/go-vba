@@ -2740,3 +2740,72 @@ func TestHostProcedurePreservesNonErrorInvocationPanicPayloadAndLeaseReleaseFail
 		t.Fatalf("Host writes after Read panic = %d, want 0", reference.writes)
 	}
 }
+
+func TestHostProcedureAggregatesMultipleLeaseReleaseFailures(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseMultipleReleaseFailures",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 10: second = second + 20"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := []string{}
+	firstReleaseFailure := errors.New("first location release failed")
+	secondReleaseFailure := errors.New("second location release failed")
+	first := &leaseAwareHostReference{
+		identity: "a-location", value: runtime.Long(1), events: &events,
+		releaseErr: firstReleaseFailure,
+	}
+	second := &leaseAwareHostReference{
+		identity: "z-location", value: runtime.Long(2), events: &events,
+		releaseErr: secondReleaseFailure,
+	}
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostLeaseMultipleReleaseFailures", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected both lease release failures to be reported")
+	}
+	if !errors.Is(err, firstReleaseFailure) {
+		t.Fatalf("error chain does not expose first release failure: %v", err)
+	}
+	if !errors.Is(err, secondReleaseFailure) {
+		t.Fatalf("error chain does not expose second release failure: %v", err)
+	}
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &releaseErr) {
+		t.Fatalf("error = %T, want *HostArgumentLeaseReleaseError: %v", err, err)
+	}
+	if !releaseErr.WritesCommitted {
+		t.Fatal("release failures after successful write-back must report committed writes")
+	}
+
+	want := []string{
+		"acquire:a-location", "acquire:z-location",
+		"read:a-location", "read:z-location",
+		"write:a-location", "write:z-location",
+		"release:z-location", "release:a-location",
+	}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+	if first.held != 0 || second.held != 0 {
+		t.Fatalf("held lease counts = %d/%d, want 0/0", first.held, second.held)
+	}
+	if got, _ := first.value.Int64(); got != 11 {
+		t.Fatalf("first committed value = %d, want 11", got)
+	}
+	if got, _ := second.value.Int64(); got != 22 {
+		t.Fatalf("second committed value = %d, want 22", got)
+	}
+}
