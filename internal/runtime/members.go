@@ -92,6 +92,24 @@ type ArgumentReferenceIdentity interface {
 	ArgumentReferenceIdentity() string
 }
 
+// ArgumentReferenceLease is an optional extension for Host-owned ByRef
+// references that can hold their storage stable for one complete procedure
+// invocation. AcquireArgumentLease must return only after the location is
+// protected; the returned release function must release that protection
+// exactly once and must be safe to call after any later invocation error.
+//
+// The interpreter acquires leases before array metadata sampling and retains
+// them through Host Read, VBA execution, Write, and compensating rollback.
+// Distinct locations are acquired in deterministic identity order to avoid
+// lock-order deadlocks. References without this extension retain legacy
+// behavior and receive no additional concurrency guarantee. A lease protects
+// only the location represented by its reference; it does not create a
+// cross-location atomic transaction.
+type ArgumentReferenceLease interface {
+	ArgumentReference
+	AcquireArgumentLease() (release func() error, err error)
+}
+
 // NamedArgument preserves the source name and position of an Automation call
 // argument. An empty Name denotes a positional argument. Reference is optional;
 // when supplied, ByRef parameters bind directly to that caller-owned storage.
