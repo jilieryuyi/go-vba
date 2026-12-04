@@ -1,3 +1,14 @@
+## 2026-12-04 — 多目标 ReDim / Erase 事务一致性
+
+- ReDim 增加重复 cell 目标拒绝；仍先解析、校验并暂存所有目标，再提交。
+- Erase 改为同样的预检/暂存/提交流程，避免后续目标无效时前序数组已被清空；提交阶段失败逆序恢复此前 cell。
+- 新增多目标 ReDim Preserve 保留原值及重复目标回归；新增 Erase 后续非数组失败原子性、动态/固定数组联合 Erase、重复目标拒绝回归。
+- 代码提交 `baaf29d`；测试提交 `f3390f3`。
+- CI Run `47311742734` / Job `144968579545` failure；Steps API 为空，日志下载 BlobNotFound，失败原因未知。未声称测试通过。
+- 下一步：追查 CI Runner/log artifact 问题；验证 Class 字段和模块数组的 setter 失败恢复；补跨 Project Enum/UDT 数组身份隔离测试。
+ 
+---
+
 ## 2026-12-04 — 多目标 ReDim 预检与回滚
 
 - `executeReDim` 改为两阶段：先完成所有 target 的解析、当前值读取、bounds 求值、Variant ReDim 和隔离 cell 类型校验；预检通过后统一提交。
