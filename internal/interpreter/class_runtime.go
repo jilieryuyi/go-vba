@@ -1769,7 +1769,10 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		parameter := parameters[parameterIndex]
 		reference := supplied[inputIndex].Reference
-		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil {
+		// An explicit Missing sentinel on an Optional argument represents an
+		// omitted argument, not a caller-owned storage location. In particular,
+		// do not read or stage an attached adapter reference for this slot.
+		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
 			continue
 		}
 		key := fmt.Sprintf("argument:%d", inputIndex)
