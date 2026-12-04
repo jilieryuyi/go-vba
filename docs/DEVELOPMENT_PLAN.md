@@ -2190,3 +2190,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - **提交：** `0a3ea04`、`eb76948`。
 - **边界：** Runtime 只校验 Variant 已携带的声明身份，不从类型名称或 Go 对象地址推断 Project/Module 声明关系。
 
+
+
+### P6-HOST-ARRAY-REPEATED-REDIM — Host Array 连续 ReDim Preserve 一致性
+
+- [x] 增加真实 Host ByRef 调用测试，覆盖同一动态数组连续两次 ReDim Preserve、跨阶段元素保留和最终 Bounds。
+- [x] 断言 Host 仅进行一次快照读取与一次最终写回，并验证 ArrayArgumentMetadata 的 Bounds 更新且元素声明元数据保持不变。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。
+- [ ] 覆盖连续 ReDim 后其他 ByRef 参数写回失败时的完整 Host 数组值与声明元数据补偿恢复。
+- **提交：** `6a26170`。
+- **边界：** 该测试验证解释器一次调用内的最终 Host 提交语义；Host 专属元数据仍由 Adapter 在 Write 成功时同步维护，不能由解释器从 Variant 推断。
