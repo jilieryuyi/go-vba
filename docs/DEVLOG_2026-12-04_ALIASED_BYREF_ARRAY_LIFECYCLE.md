@@ -22,3 +22,10 @@
 - The caller uses `On Error Resume Next`, performs another write after the failed call, and asserts the preserved mutation, new element, upper bound, VBA error 9 metadata, and restored procedure frame.
 - Test commit: `dd31b20`. This is regression coverage only; no runtime implementation change was made.
 - No workflow run was returned for this commit at the time of recording. No local Go toolchain result is available; formatting, unit tests, full tests, and vet remain unverified.
+
+## Variant-held array aliasing
+
+- Added `TestStandardProcedureAliasedByRefVariantArrayParameters`.
+- A single `Variant` variable containing the result of `Array(10, 20)` is passed to two `ByRef Variant` parameters. The procedure writes the first element through one alias and the second element through the other.
+- Assertions verify that both updates are visible through the caller's Variant-held array after return. This distinguishes ByRef aliasing of a Variant cell from the typed dynamic-array parameter path.
+- Test commit: `08f14ef`. No runtime implementation change was made. No workflow run or local Go execution result is available yet.
