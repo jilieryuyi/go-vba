@@ -46,6 +46,9 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 		if err != nil {
 			return nil, fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, node.Name)
 		}
+		if cell, handled, cellErr := c.registeredExternalPropertyCell(object, node.Name, nil); handled {
+			return cell, cellErr
+		}
 		if instance, ok := object.(*classInstance); ok {
 			return instance.memberCell(node.Name), nil
 		}
@@ -83,6 +86,9 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			object, err := receiver.Object()
 			if err != nil {
 				return nil, fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
+			}
+			if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments); handled {
+				return cell, cellErr
 			}
 			indices, err := c.evaluateIndexedArguments(node.Arguments)
 			if err != nil {
