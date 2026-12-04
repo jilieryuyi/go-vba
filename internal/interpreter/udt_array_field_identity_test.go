@@ -1,0 +1,162 @@
+package interpreter
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestUDTArrayFieldAssignmentRejectsForeignNestedIdentityAtomically(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTArrayFieldIdentity",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "LeafRecord", Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "ItemRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Leaf", Type: udtType("LeafRecord")},
+			}},
+			&ast.UserTypeDeclaration{Name: "ContainerRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Items", Type: udtType("ItemRecord"), IsArray: true},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "target", Type: udtType("ContainerRecord")},
+				{Name: "sourceItems", Type: udtType("ItemRecord"), IsArray: true},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	leaf := runtime.UserDefinedValueWithIdentity(
+		"LeafRecord", "{FOREIGN-PROJECT}.leafrecord",
+		map[string]runtime.Variant{"Value": runtime.Long(17)},
+	)
+	item := runtime.UserDefinedValueWithIdentity(
+		"ItemRecord", ctx.userTypeIdentity("ItemRecord"),
+		map[string]runtime.Variant{"Leaf": leaf},
+	)
+	foreignArray, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 0, Upper: 0}}, item,
+	)
+	if err != nil {
+		t.Fatalf("construct foreign nested UDT array: %v", err)
+	}
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	sourceCell, err := state.variables.findVariable("sourceItems")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sourceCell.assignValue(foreignArray, ast.LetAssignment); err != nil {
+		t.Fatalf("inject host-originated array fixture: %v", err)
+	}
+
+	err = ctx.ExecuteModule(module.Name, parseStatementsForContext("target.Items = sourceItems"))
+	if !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("whole UDT array field assignment error = %v, want ErrUDTTypeMismatch", err)
+	}
+
+	target, err := state.variables.Get("target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := target.Field("Items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := items.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 0 {
+		t.Fatalf("failed assignment allocated target.Items with bounds %v", bounds)
+	}
+	defaultItem, err := items.ArrayElementDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultIdentity, err := defaultItem.UserDefinedTypeIdentity()
+	if err != nil || defaultIdentity != ctx.userTypeIdentity("ItemRecord") {
+		t.Fatalf("target.Items default identity = %q, %v; want %q", defaultIdentity, err, ctx.userTypeIdentity("ItemRecord"))
+	}
+}
+
+func TestUDTArrayFieldAssignmentAcceptsMatchingNestedIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTArrayFieldValidIdentity",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "LeafRecord", Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "ItemRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Leaf", Type: udtType("LeafRecord")},
+			}},
+			&ast.UserTypeDeclaration{Name: "ContainerRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Items", Type: udtType("ItemRecord"), IsArray: true},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "target", Type: udtType("ContainerRecord")},
+				{Name: "sourceItems", Type: udtType("ItemRecord"), IsArray: true},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	leaf := runtime.UserDefinedValueWithIdentity(
+		"LeafRecord", ctx.userTypeIdentity("LeafRecord"),
+		map[string]runtime.Variant{"Value": runtime.Long(23)},
+	)
+	item := runtime.UserDefinedValueWithIdentity(
+		"ItemRecord", ctx.userTypeIdentity("ItemRecord"),
+		map[string]runtime.Variant{"Leaf": leaf},
+	)
+	items, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	sourceCell, err := state.variables.findVariable("sourceItems")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sourceCell.assignValue(items, ast.LetAssignment); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("target.Items = sourceItems")); err != nil {
+		t.Fatalf("assign matching UDT array field: %v", err)
+	}
+	target, err := state.variables.Get("target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := target.Field("Items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := stored.ArrayAt([]int64{-1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafValue, err := value.Field("Leaf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafIdentity, err := leafValue.UserDefinedTypeIdentity()
+	if err != nil || leafIdentity != ctx.userTypeIdentity("LeafRecord") {
+		t.Fatalf("stored nested identity = %q, %v", leafIdentity, err)
+	}
+	leafNumber, err := leafValue.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := leafNumber.Int64(); err != nil || got != 23 {
+		t.Fatalf("stored nested value = %d, %v; want 23", got, err)
+	}
+}
