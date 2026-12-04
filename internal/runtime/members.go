@@ -132,3 +132,19 @@ type NamedMemberReader interface {
 type NamedMemberInvoker interface {
 	InvokeMemberWithNamedArguments(name string, arguments []NamedArgument) (Variant, error)
 }
+
+
+// VersionedArgumentReference is an optional optimistic-concurrency extension
+// for Host-owned ByRef storage. ReadWithVersion must return a value and a
+// non-empty opaque version token from one consistent snapshot. CompareAndWrite
+// must atomically compare the current token with expectedVersion and replace
+// the value only when they match; on mismatch it must return
+// ErrHostArgumentVersionConflict without modifying storage. On success it
+// returns the new non-empty token. Tokens are opaque and are meaningful only
+// to the reference that produced them. Implementations should also return an
+// error without modifying storage when the replacement itself is rejected.
+type VersionedArgumentReference interface {
+	ArgumentReference
+	ReadWithVersion() (value Variant, version string, err error)
+	CompareAndWrite(expectedVersion string, value Variant) (newVersion string, err error)
+}
