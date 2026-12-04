@@ -6295,3 +6295,11 @@
 - 新增 alias lease provider 和 release panic 测试。
 - 相关提交：`7fac1d9` 并发测试；`d7c81c3` mutex release 签名修正；`6fbc975` alias provider 修复；`ccacf3a` alias/release panic 测试；协议说明和任务登记随后更新。
 - 最新 push commit 尚无 workflow run，未获得可诊断 Go 1.23 测试结果。下一步应优先通过可运行环境编译与执行测试，再覆盖不同 Host location 并行、数组 metadata 版本一致性、panic/re-entry 与多 storage 部分提交。
+
+
+## 最新交接 — 2026-12-05 Host lease 异常清理与并行验证
+
+- 新增 Acquire panic 清理测试：后续 location 的 AcquireArgumentLease panic 时，之前已成功获取的 lease 应释放，panic 仍传播。
+- 新增不同 Host location 并行测试：两个独立引用必须能同时进入 Acquire 阶段，防止解释器引入全局串行锁。
+- 代码提交：`54e351f29cca9343fbda56f138491a589ae3920b`；计划与状态文档已更新。
+- 下一步优先检查新增并发测试稳定性和 Go 1.23 编译，继续覆盖多 release failure 聚合与 procedure panic 时 lease defer 清理；然后进入数组 metadata/version token 协议设计。
