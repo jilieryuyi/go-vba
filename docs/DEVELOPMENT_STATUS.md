@@ -1,3 +1,15 @@
+# 2026-12-04 类实例 Optional 默认值作用域修复
+
+- 新增 `bindOptionalClassProcedureArgument`：在类实例字段、类模块 Option、类成员过程及当前对象上下文中求值 Optional 默认值，并在结束后恢复调用方状态。
+- 普通类方法、Property Let/Set 的 AST 调用、宿主调用入口的类成员参数绑定均复用该路径；Property Set/Let 的宿主索引默认值也不再直接在调用上下文求值。
+- 新增 `TestClassMethodOptionalDefaultUsesInstanceScope`：调用方同名变量为 99，类实例字段初始化为 7，省略 Optional 参数应返回 7。
+- 标准模块过程与类实例过程的默认值作用域现分别按所属模块/实例处理。
+- `RegisterModule` 统一语义验证暂不在单模块注册入口强行执行：现有 `AnalyzeProjectSemantics` 依赖完整 Project scopes 和 project references；仅凭单模块构造 scope 会错误拒绝合法跨模块/跨项目常量。后续应在项目加载入口统一验证，或提供显式项目注册 API。
+- CI Run `47272223122` failure，GitHub 未提供 job steps/logs，无法判断测试失败原因。
+- 提交：`f916e1429c9777262f18bfd9370bf464a3c1af19`、`10fde54e38e2f83a7babc9fda8de9533047b543f`、`f9e59d021e0c3e29a214c0e50ee43e2876a1f55c`。
+
+---
+
 # 2026-12-04 Optional 默认值声明模块作用域修复
 
 - 修复普通过程省略 Optional 参数时的默认值求值上下文：新增 `bindOptionalProcedureArgumentInModule`，临时切换到过程所属模块的 Variables、Options、currentModule，再恢复调用方状态。
