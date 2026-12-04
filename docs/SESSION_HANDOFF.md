@@ -1,3 +1,16 @@
+## 2026-12-05 — Host write/rollback/lease-release error aggregation
+
+- Added `TestHostProcedureAggregatesWriteRollbackAndLeaseReleaseFailures`.
+- Scenario: two independent Host locations; first write commits; second write fails; both compensating writes fail; both lease release callbacks also fail.
+- Assertions preserve both typed errors (`HostArgumentWriteError`, `HostArgumentLeaseReleaseError`) in the same joined error tree, and preserve all five underlying causes for `errors.Is`.
+- Confirms `WritesCommitted=false` for a partial/failed transaction and both release callbacks are attempted.
+- Test commit: `368b6165d1ec8691c0818d35921215787356df21`.
+- Not verified by local gofmt/test/race/vet. Latest Actions Run #5905 failed without accessible job steps/logs; do not infer a source failure or a pass.
+- Next: specify Adapter-level recovery/quarantine/retry semantics after a release callback reports an error; inspect whether acquisition cleanup failures need a dedicated typed error.
+- Task completion rate 636/1060 (60.0%), task bookkeeping only.
+
+---
+
 ## 2026-12-05 — Host ByRef lease release failure classification
 
 - 新增 `HostArgumentLeaseReleaseError{Cause, WritesCommitted}`。调用方可用 `errors.As` 识别清理错误、用 `errors.Is` 匹配底层 Adapter 错误。
