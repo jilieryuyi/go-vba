@@ -1,3 +1,13 @@
+## 2026-12-05 — Reject successful Lease acquisition without Release callback
+
+- 新增 `TestAcquireHostArgumentLeasesRejectsNilReleaseAndCleansPriorLeases`：Adapter 返回 `nil, nil` 时拒绝该 Lease，验证此前已获取 Lease 仍被清理，cleanup error 保留在错误链中，失败 key 可诊断。
+- 更新 `docs/HOST_ADAPTER.md`，明确成功获取必须返回非 nil release 函数；`nil, nil` 是协议错误。
+- 测试提交：`5951f03c0b86ff3441c284e5011aa4f965af05a2`；契约文档提交：`08a28b5b27498a6d0e80fb5a7479814e1783d922`；计划提交：`604bb46406454404f7dc37ebec3faf0d0de249ca`。
+- 未执行本地 Go 测试；CI 结果另行核实。
+- 计划复选框统计：`730/1187 = 61.5%`，仅表示任务登记完成率。
+
+---
+
 ## 2026-12-05 — Acquire panic with multiple prior Lease cleanup failures
 
 - 新增 `TestHostProcedureAcquirePanicAggregatesMultiplePriorLeaseCleanupFailures`：第三个 Lease Acquire panic，前两个已获取 Lease 分别在 Release 时返回普通 error 与 panic；错误链保留原始 acquisition panic 和两种 cleanup failure。
