@@ -16,3 +16,6 @@
 - 新增 `TestUDTArrayFieldBulkAssignmentRejectsForeignProjectElements`，覆盖同项目接受与跨项目拒绝。
 - 代码变更提交：`afc91a97`；测试构造修正提交：`ddf3978f`。
 - 对应 Actions Run `47318227075` 仍以 `runner_id=0`、`steps=[]` 结束，没有 Go 编译或测试日志；本轮测试结果未验证。
+
+- 补充端到端回归测试 `TestUDTArrayFieldAssignmentRejectsForeignProjectThroughLValue`：通过真实 UDT 字段左值执行整体数组赋值，验证同项目数组可写入、跨项目同名 UDT 数组被拒绝，并验证失败赋值不会破坏字段原值。
+- 测试已提交：`46b04773`。对应 Actions Run `47318489097` 在查询时仍处于 queued，尚未产生执行步骤。
