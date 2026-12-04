@@ -986,6 +986,93 @@ func (r *leasedVersionedArrayTestReference) HostArgumentTransactionIdentity() st
 	return "transaction:" + r.identity
 }
 
+
+func TestHostProcedureCombinesArrayAndScalarLeasesInOneTransaction(t *testing.T) {
+	const moduleName = "HostMixedArrayScalarLeaseTransaction"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "arrayLease", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "arrayVersioned", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "scalarVersioned", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "scalarLease", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "arrayLease(0) = arrayLease(0) + 1: arrayVersioned(1) = arrayVersioned(1) + 2: scalarVersioned = scalarVersioned + 3: scalarLease = scalarLease + 4"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	arrayValue, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = arrayValue.SetArrayAt([]int64{0}, runtime.Long(10))
+	_ = arrayValue.SetArrayAt([]int64{1}, runtime.Long(20))
+	arrayStorage := &versionedHostArrayTestReference{
+		identity: "mixed-array-location",
+		value: arrayValue,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+		version: "array-v1",
+	}
+	const transaction = "shared-office-host-transaction"
+	arrayLease := &leaseArrayAliasWrapper{storage: arrayStorage, transaction: transaction}
+	arrayVersioned := &versionedArrayAliasWrapper{storage: arrayStorage, transaction: transaction}
+
+	scalarStorage := &versionedHostArgumentReference{value: runtime.Long(30)}
+	scalarSelected := []string{}
+	scalarEvents := []string{}
+	scalarVersioned := &orderedVersionedScalarAlias{
+		identity: "mixed-scalar-location", transaction: transaction,
+		name: "scalar", target: scalarStorage, selected: &scalarSelected,
+	}
+	scalarLease := &leaseOnlyScalarAlias{
+		legacyAliasedScalarReference: &legacyAliasedScalarReference{identity: "mixed-scalar-location", target: scalarStorage},
+		target: scalarStorage, transaction: transaction, events: &scalarEvents,
+	}
+
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: arrayLease},
+		{Value: runtime.Empty(), Reference: arrayVersioned},
+		{Value: runtime.Empty(), Reference: scalarVersioned},
+		{Value: runtime.Empty(), Reference: scalarLease},
+	})
+	if err != nil {
+		t.Fatalf("invoke mixed array/scalar transaction: %v", err)
+	}
+	if arrayLease.held != 0 {
+		t.Fatalf("array lease held after invoke = %d, want 0", arrayLease.held)
+	}
+	if !reflect.DeepEqual(scalarEvents, []string{"lease:acquire", "lease:release:cas=1"}) {
+		t.Fatalf("scalar lease events = %#v, want acquire and release after scalar CAS", scalarEvents)
+	}
+	if arrayStorage.snapshotCalls != 1 || arrayStorage.compareCalls != 1 {
+		t.Fatalf("array snapshot/CAS = %d/%d, want 1/1", arrayStorage.snapshotCalls, arrayStorage.compareCalls)
+	}
+	if !reflect.DeepEqual(scalarSelected, []string{"read:scalar", "write:scalar"}) {
+		t.Fatalf("scalar versioned operations = %#v", scalarSelected)
+	}
+	if scalarStorage.compareCalls != 1 || scalarStorage.writes != 1 {
+		t.Fatalf("scalar CAS/writes = %d/%d, want 1/1", scalarStorage.compareCalls, scalarStorage.writes)
+	}
+	for index, want := range map[int64]int64{0: 11, 1: 22} {
+		got, getErr := arrayStorage.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if actual, _ := got.Int64(); actual != want {
+			t.Errorf("array(%d) = %d, want %d", index, actual, want)
+		}
+	}
+	if got, _ := scalarStorage.value.Int64(); got != 37 {
+		t.Fatalf("scalar Host value = %d, want 37", got)
+	}
+}
+
 func TestHostProcedureVersionedArrayLeasePreventsLostUpdatesAcrossContexts(t *testing.T) {
 	const (
 		moduleName = "HostVersionedArrayLeaseConcurrency"
