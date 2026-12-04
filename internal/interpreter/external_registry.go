@@ -7,6 +7,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 // RegisterExternalMemberBinding installs one validated Type Library member
@@ -71,17 +72,33 @@ func (c *EvaluationContext) invokeRegisteredExternalMember(
 	if err := validateHostCallArgumentShape(call.Arguments); err != nil {
 		return runtime.Variant{}, true, err
 	}
-	supplied := make([]semantic.ExternalArgument, len(call.Arguments))
-	for i, argument := range call.Arguments {
+	supplied, err := c.evaluateExternalArguments(call.Arguments)
+	if err != nil {
+		return runtime.Variant{}, true, err
+	}
+	return c.invokeBoundExternalMember(object, bound, supplied)
+}
+
+func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.CallArgument) ([]semantic.ExternalArgument, error) {
+	supplied := make([]semantic.ExternalArgument, len(arguments))
+	for i, argument := range arguments {
 		if argument == nil || argument.Value == nil {
-			return runtime.Variant{}, true, fmt.Errorf("%w: invalid external member argument %d", ErrUnsupportedArgument, i+1)
+			return nil, fmt.Errorf("%w: invalid external member argument %d", ErrUnsupportedArgument, i+1)
 		}
 		value, err := c.Evaluate(argument.Value)
 		if err != nil {
-			return runtime.Variant{}, true, err
+			return nil, err
 		}
 		_, missing := argument.Value.(*ast.MissingExpression)
 		supplied[i] = semantic.ExternalArgument{Name: argument.Name, Value: value.Clone(), Missing: missing}
+	}
+	return supplied, nil
+}
+
+func (c *EvaluationContext) invokeBoundExternalMember(object runtime.Object, bound *semantic.BoundExternalMember, supplied []semantic.ExternalArgument) (runtime.Variant, bool, error) {
+	invoker, ok := object.(runtime.DispatchMemberInvoker)
+	if !ok {
+		return runtime.Variant{}, true, fmt.Errorf("%w: registered external member %s.%s requires DispatchMemberInvoker", ErrUnsupportedMember, bound.TypeName, bound.Member.Name)
 	}
 	slots, err := bound.BindArguments(supplied)
 	if err != nil {
@@ -93,4 +110,55 @@ func (c *EvaluationContext) invokeRegisteredExternalMember(
 	}
 	value, err := invoker.InvokeDispatch(request)
 	return value, true, err
+}
+
+func (c *EvaluationContext) readRegisteredExternalMember(object runtime.Object, memberName string) (runtime.Variant, bool, error) {
+	bound := c.registeredExternalMember(object, memberName)
+	if bound == nil {
+		return runtime.Variant{}, false, nil
+	}
+	if bound.Member.InvokeKind != typelib.InvokePropertyGet {
+		return runtime.Variant{}, false, nil
+	}
+	return c.invokeBoundExternalMember(object, bound, nil)
+}
+
+func (c *EvaluationContext) assignRegisteredExternalMember(
+	object runtime.Object, memberName string, indices []semantic.ExternalArgument,
+	value runtime.Variant, kind ast.AssignmentKind,
+) (bool, error) {
+	bound := c.registeredExternalMember(object, memberName)
+	if bound == nil {
+		return false, nil
+	}
+	expected := typelib.InvokePropertyPut
+	if kind == ast.SetAssignment {
+		expected = typelib.InvokePropertyPutRef
+	}
+	if bound.Member.InvokeKind != expected {
+		return true, fmt.Errorf("%w: %s.%s is %s, assignment requires %s", ErrUnsupportedMember, bound.TypeName, bound.Member.Name, bound.Member.InvokeKind, expected)
+	}
+	supplied := append([]semantic.ExternalArgument(nil), indices...)
+	supplied = append(supplied, semantic.ExternalArgument{Value: value.Clone()})
+	_, handled, err := c.invokeBoundExternalMember(object, bound, supplied)
+	return handled, err
+}
+
+func (c *EvaluationContext) assignRegisteredExternalIndexedMember(
+	object runtime.Object, memberName string, arguments []*ast.CallArgument,
+	value runtime.Variant, kind ast.AssignmentKind,
+) (error, bool) {
+	bound := c.registeredExternalMember(object, memberName)
+	if bound == nil {
+		return nil, false
+	}
+	if err := validateHostCallArgumentShape(arguments); err != nil {
+		return err, true
+	}
+	indices, err := c.evaluateExternalArguments(arguments)
+	if err != nil {
+		return err, true
+	}
+	handled, err := c.assignRegisteredExternalMember(object, memberName, indices, value, kind)
+	return err, handled
 }
