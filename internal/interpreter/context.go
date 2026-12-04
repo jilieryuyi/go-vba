@@ -1913,18 +1913,14 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 	if paramArrayIndex < 0 && len(call.Arguments) > len(parameters) {
 		return runtime.Variant{}, fmt.Errorf("%w: %w: %s accepts at most %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(parameters), len(call.Arguments))
 	}
-	if err := validateProcedureArgumentShape(procedure, call.Arguments, paramArrayIndex); err != nil {
-		return runtime.Variant{}, err
-	}
-	paramArrayValues := make([]runtime.Variant, 0)
-
+	// Build one complete binding plan before evaluating any supplied
+	// expression. Structural, Optional, ParamArray, and required-parameter
+	// validation therefore share a single source of truth.
 	positions, planErr := planProcedureArgumentPositions(parameters, call.Arguments, paramArrayIndex, procedure.Name)
 	if planErr != nil {
 		return runtime.Variant{}, planErr
 	}
-	if err := validatePlannedRequiredParameters(parameters, positions, paramArrayIndex, procedure.Name); err != nil {
-		return runtime.Variant{}, err
-	}
+	paramArrayValues := make([]runtime.Variant, 0)
 	for i, argument := range call.Arguments {
 		position := positions[i]
 		if position < 0 {
