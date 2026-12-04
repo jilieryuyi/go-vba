@@ -280,3 +280,99 @@ func TestSetElementRejectsForeignUDTDeclarationAtomically(t *testing.T) {
 		t.Fatalf("failed SetElement changed element identity to %q, %v", identity, err)
 	}
 }
+
+// Array element defaults are declaration state, not shared mutable values.
+// ReDim must materialize fresh nested UDT defaults while retaining COM/Host
+// object reference identity embedded in those defaults.
+func TestArrayDefaultDeepCopySurvivesCloneAndReDim(t *testing.T) {
+	hostObject := &cloneIdentityObject{value: 5}
+	defaultValue := UserDefinedValueWithIdentity("Record", "project.module.record", map[string]Variant{
+		"Count": Long(4),
+		"Nested": UserDefinedValue("Details", map[string]Variant{
+			"Label": String("declared"),
+		}),
+		"Host": ObjectValue(hostObject),
+	})
+
+	unallocated := UnallocatedArrayWithDefault(defaultValue)
+	// Mutating the constructor input after declaration must not mutate the
+	// array's retained element default.
+	if err := defaultValue.SetField("Count", Long(90)); err != nil {
+		t.Fatal(err)
+	}
+	cloned := unallocated.Clone()
+	clonedDefault, err := cloned.ArrayElementDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := clonedDefault.SetField("Count", Long(91)); err != nil {
+		t.Fatal(err)
+	}
+
+	allocated, err := unallocated.ReDim([]ArrayBound{{Lower: -1, Upper: 0}}, false)
+	if err != nil {
+		t.Fatalf("ReDim from UDT-default dynamic array: %v", err)
+	}
+	first, err := allocated.ArrayAt([]int64{-1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := first.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := count.Int64(); err != nil || got != 4 {
+		t.Fatalf("first element Count = %v, %v; want original declaration default 4", count, err)
+	}
+	nested, err := first.Field("Nested")
+	if err != nil {
+		t.Fatal(err)
+	}
+	label, err := nested.Field("Label")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := label.Text(); err != nil || got != "declared" {
+		t.Fatalf("nested default Label = %q, %v; want declared", got, err)
+	}
+	hostValue, err := first.Field("Host")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotObject, err := hostValue.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotObject != hostObject {
+		t.Fatalf("ReDim changed embedded object identity: got %p, want %p", gotObject, hostObject)
+	}
+
+	// Each allocated element receives its own deep value copy.
+	if err := allocated.SetArrayAt([]int64{-1}, first); err != nil {
+		t.Fatal(err)
+	}
+	if err := allocated.SetArrayAt([]int64{0}, first); err != nil {
+		t.Fatal(err)
+	}
+	mutated, err := allocated.ArrayAt([]int64{-1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := mutated.SetField("Count", Long(123)); err != nil {
+		t.Fatal(err)
+	}
+	if err := allocated.SetArrayAt([]int64{-1}, mutated); err != nil {
+		t.Fatal(err)
+	}
+	other, err := allocated.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherCount, err := other.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := otherCount.Int64(); err != nil || got != 4 {
+		t.Fatalf("sibling element Count = %v, %v; want independent value 4", otherCount, err)
+	}
+}
