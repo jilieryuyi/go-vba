@@ -1,3 +1,14 @@
+## 2026-12-04 — 显式 Missing 与 Optional ByRef Host 引用隔离
+
+- 审查发现 `invokeNamedProcedure` 会对显式传入 `runtime.Missing()` 的 Optional ByRef 参数读取其附带的 Host ArgumentReference；随后还可能把读取到的实际值重新绑定成 ByRef cell，从而把 Missing 错误地变成一个真实引用。
+- 修复：在 Host 引用快照阶段识别 `Value.Kind() == runtime.MissingKind`，将其视为 Optional 参数缺省，不读取、不暂存、不写回其附带引用；其他已提供参数仍按原始位置正常处理。代码提交：`693dab3`。
+- 新增 `TestHostByRefAliasWithExplicitMissingOptionalDoesNotTouchReference`：显式 Missing 的 Optional ByRef 参数携带一个带 identity 的 Host 引用，断言该引用 Read/Write 均为 0 且值不变；后续 ByRef 参数仍 Read/Write 一次并更新；返回参数快照保留 Missing。测试提交：`630d913`。
+- 这项修复只覆盖 Host 命名参数 API 的显式 Missing sentinel；Optional 默认表达式求值、ParamArray 零个/命名 extras 边界和真实 VBA 源码驱动测试仍待推进。
+- 最新 CI 对测试提交暂未返回 workflow run；本轮没有本地 Go 工具链结果，不宣称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。
+- 当前任务清单统计：531/901（58.9%），仅代表登记任务完成率。
+
+---
+
 ## 2026-12-04 — Optional 与 ParamArray 和 Host ByRef 的组合
 
 - 新增 `MutateWithOptional` 测试类成员：首个 Optional Variant ByRef 参数省略，只传入后续命名 ByRef 参数，验证 Optional 槽位保持 Missing、不创建引用组，实际引用仍只 Read/Write 一次，更新快照保留原始参数顺序。
