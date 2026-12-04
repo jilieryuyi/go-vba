@@ -3851,3 +3851,12 @@
 - 新增测试覆盖普通 Set 赋值自动视图转换、目标接口静态类型、对象身份保持、Dispatch 调用，以及跨接口视图重新赋值。
 - 提交：`a92c630`、`1bbc33b`、`19348a9`，测试格式整理提交随后追加。
 - 当前仍未把函数参数/返回值的所有类型转换路径统一接入，也未通过 Go 编译测试；需要 Go 1.23 环境执行 gofmt 和测试。
+
+## 2026-12-04 — 外部接口视图的括号强制 ByVal 参数转换
+
+- 检查了 invokeProcedureDeclaration 的参数绑定路径：普通 ByVal 参数已调用 interfaceViewValue；函数/Property Get 返回值也已有接口视图转换；但 ByRef 参数通过额外括号强制 ByVal 的隔离分支此前只做 validateObjectType，没有包装静态接口视图。
+- 修复 internal/interpreter/context.go：强制 ByVal 分支在验证宿主对象支持目标类型后，调用 interfaceViewValue，使过程帧中的临时值具有目标接口的静态 TypeName，同时保留宿主对象身份。临时值仍然隔离，不会将参数修改写回调用方变量。
+- 新增 TestForcedByValExternalInterfaceArgumentCreatesTypedView：注册接口类类型，使用实现 ObjectInterfaceProvider 的外部对象，调用 EchoInterface((widget))，断言过程返回值具备 IWidgetAdvanced 静态类型并保持原始宿主身份。
+- 提交：实现 d6f3c6156b07f2f182570625825c106d4a88b82a；回归测试 24b17e88a4d9abbea584a26ad8adf7a763d20a5c。
+- 验证限制：Go Actions run #4173（Go 1.23）failure；Job 144779870878 返回 steps: null、logs_url: null，日志下载为 BlobNotFound，无法据此判断源码或测试是否失败。尝试本地克隆仓库时执行环境无法解析 github.com，未能运行 gofmt/go test/go vet。因此该修复和测试已提交，但尚未验证通过。
+- 下一步：继续检查 Type Library 外部接口类型能否从已加载 Project/Reference 的声明类型解析到 declaredObjectType；随后实现 ByRef 对象接口参数的类型兼容规则，不能简单将调用方变量的声明类型改写为被调过程接口类型，以免破坏真正的 ByRef 存储别名语义。
