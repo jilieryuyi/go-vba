@@ -113,6 +113,7 @@ type EvaluationContext struct {
 	callStack              []runtime.ErrorFrame
 	projectReferences      map[string]*EvaluationContext
 	externalMembers        map[string]map[string]map[string]*semantic.BoundExternalMember
+	externalEnums          map[string]externalEnumRuntime
 	pendingCallSite        source.Span
 	random                 *rand.Rand
 	lastRandom             float32
