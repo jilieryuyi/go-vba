@@ -90,11 +90,18 @@ func (e *HostArgumentInvocationPanicError) Error() string {
 	return message
 }
 
-func (e *HostArgumentInvocationPanicError) Unwrap() error {
+func (e *HostArgumentInvocationPanicError) Unwrap() []error {
 	if e == nil {
 		return nil
 	}
-	return e.CleanupError
+	causes := make([]error, 0, 2)
+	if cause, ok := e.Value.(error); ok && cause != nil {
+		causes = append(causes, cause)
+	}
+	if e.CleanupError != nil {
+		causes = append(causes, e.CleanupError)
+	}
+	return causes
 }
 
 type HostArgumentRollbackError struct {
