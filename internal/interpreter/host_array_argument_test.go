@@ -575,3 +575,108 @@ func mustHostTestArray(t *testing.T, elementDefault runtime.Variant, bounds []ru
 	}
 	return value
 }
+
+
+func TestInvokeHostProcedureRejectsForeignProjectEnumArrayBeforeRead(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetProjectIdentity("guid:{host-enum-owner}"); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "HostEnumOwner",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			procedure("AcceptModes", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Mode"}, Passing: ast.ByRef, IsArray: true},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	parameter := &ast.TypeReference{Name: "Mode"}
+	enumName, expectedIdentity := ctx.declaredEnumType(parameter)
+	if enumName == "" || expectedIdentity == "" {
+		t.Fatalf("resolve owner Enum identity = %q/%q", enumName, expectedIdentity)
+	}
+	foreignIdentity := "guid:{different-host-project}.hostenumowner.mode"
+	foreignDefault, err := runtime.Long(0).WithEnumType(enumName, foreignIdentity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &countingHostArrayReference{
+		byRefIdentity: "foreign-enum-array",
+		arrayIdentity: "foreign-enum-array",
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: foreignDefault,
+			ElementTypeIdentity: foreignIdentity,
+			Bounds: []runtime.ArrayBound{{Lower: -1, Upper: 1}},
+		},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostEnumOwner", "AcceptModes", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil {
+		t.Fatal("accepted a same-named Enum array from another project")
+	}
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+	}
+	if reference.metadataCalls != 1 {
+		t.Fatalf("metadata calls = %d, want one declaration snapshot", reference.metadataCalls)
+	}
+	if reference.readCalls != 0 || reference.writeCalls != 0 {
+		t.Fatalf("foreign Enum was rejected after Host storage access: reads=%d writes=%d", reference.readCalls, reference.writeCalls)
+	}
+}
+
+func TestInvokeHostProcedureRejectsForeignProjectUDTArrayBeforeRead(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetProjectIdentity("guid:{host-udt-owner}"); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "HostUDTOwner",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Access: ast.PublicAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			procedure("AcceptRecords", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: udtType("Record"), Passing: ast.ByRef, IsArray: true},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	expectedIdentity := ctx.userTypeIdentity("Record")
+	if expectedIdentity == "" {
+		t.Fatal("owner UDT declaration identity is empty")
+	}
+	foreignIdentity := "guid:{different-host-project}.hostudtowner.record"
+	foreignDefault := runtime.UserDefinedValueWithIdentity("Record", foreignIdentity, map[string]runtime.Variant{
+		"Value": runtime.Long(0),
+	})
+	reference := &countingHostArrayReference{
+		byRefIdentity: "foreign-udt-array",
+		arrayIdentity: "foreign-udt-array",
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: foreignDefault,
+			ElementTypeIdentity: foreignIdentity,
+			Bounds: []runtime.ArrayBound{{Lower: -1, Upper: 1}},
+		},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostUDTOwner", "AcceptRecords", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil {
+		t.Fatal("accepted a same-named UDT array from another project")
+	}
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+	}
+	if reference.metadataCalls != 1 {
+		t.Fatalf("metadata calls = %d, want one declaration snapshot", reference.metadataCalls)
+	}
+	if reference.readCalls != 0 || reference.writeCalls != 0 {
+		t.Fatalf("foreign UDT was rejected after Host storage access: reads=%d writes=%d", reference.readCalls, reference.writeCalls)
+	}
+}
