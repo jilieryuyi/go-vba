@@ -1,3 +1,16 @@
+## 2026-12-04 — 修复 AST Property Let/Set 最终 ByRef 参数引用传递
+
+- 修复 `classInstance.assignPropertyWithArguments`：新增最终赋值参数 AST 表达式；当 Property Let/Set 最后一个参数为 ByRef 时，通过调用方 `resolveLValue` 获取真实存储 cell，并交给既有 `invokeBound` / `invokeProcedureDeclaration` 参数绑定与写回流程；ByVal 则继续使用已求值 Variant 的克隆值。
+- 修复普通成员赋值入口：`item.Value = sourceValue` 过去走值型 MemberLet/Set Writer，现对 GoVBA class instance/interface property setter 走 AST 参数绑定路径。索引属性、默认成员、接口默认属性以及 Property Get 返回对象的默认成员赋值也已传递原始 value expression。
+- 保留值型宿主 API（`LetMember` / `SetMember` / `*WithArguments`）原有临时 cell 行为，不改变 Office Adapter 的宿主调用契约。
+- 新增 `property_let_byval_test.go`，验证 ByVal setter 内部修改参数不会写回调用方；既有 `property_let_byref_test.go` 现在覆盖相反语义（ByRef 应写回）。
+- 生产代码提交：`07f7f959b77e488d73b13c3aeb0ee10e11705f08`、`7b783906ad880e6a03a4d69b1c7a13a5768b7eeb`、`9546f889f3ad06c889a7c277f87ab9ae5eb648bf`、`4ba919f3536ed678ff20b054a0e50a9a7ab57a0f`、`5527d2f52869d819e3a09dac1bbf70134004a6b5`、`1e05b517778188084cb62c65b86816195abe6d0c`。
+- 回归测试提交：`2a07e17d3832dc7d758efb3d9ec6a874eed94b29`。
+- CI Run 47263664292（Go 1.23）failure；Job 144808973059 未返回 steps，日志下载返回 BlobNotFound。没有有效 Runner 输出，本地也未执行 Go 测试，因此当前不能宣称测试通过。
+- 下一步：增加 Property Set 的 ByRef 对象引用替换测试；覆盖 ByRef 参数类型约束、常量拒绝和索引参数与最终 value 参数同时 ByRef 的场景；检查接口视图属性赋值路径的回归。
+
+---
+
 ## 2026-12-04 — 定位 Property Let/Set 最终 ByRef 值参数写回缺口
 
 - 审查 `class_runtime.go` 的属性赋值入口后，定位到明确的实现缺口：AST 路径 `assignPropertyWithArguments` 虽然对 ByRef 索引参数调用 `caller.resolveLValue` 并保留 `cell`，但最终赋值参数仍通过 `hostMemberArgument(valueParameter, value)` 创建私有临时 cell；该路径没有取得调用方赋值表达式的 LValue，也没有把 Setter 修改后的 cell 写回调用方。
