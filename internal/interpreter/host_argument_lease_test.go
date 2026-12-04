@@ -2301,7 +2301,7 @@ func TestHostProcedureNestedRuntimeErrorDoesNotCorruptOuterInvocation(t *testing
 		Declarations: []ast.Declaration{
 			procedure("Fail", ast.SubProcedure, []*ast.Parameter{
 				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-			}, nil, "value = value + 1\nErr.Raise 722, \\\"nested.failure\\\", \\\"inner procedure failed\\\""),
+			}, nil, "value = value + 1\nErr.Raise 722, \"nested.failure\", \"inner procedure failed\""),
 		},
 	}
 	if err := ctx.RegisterModule(outerModule); err != nil {
