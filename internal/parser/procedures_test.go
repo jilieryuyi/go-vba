@@ -151,3 +151,56 @@ func TestProcedureParameterListAcceptsValidOptionalAndParamArrayForms(t *testing
 		}
 	}
 }
+
+
+func TestOptionalParameterDefaultMustBeConstantExpression(t *testing.T) {
+	cases := []struct {
+		name   string
+		source string
+		code   string
+	}{
+		{name: "function call", source: "Sub Run(Optional value As Variant = Now())\nEnd Sub", code: diagPAR217},
+		{name: "member access", source: "Sub Run(Optional value As Variant = settings.Value)\nEnd Sub", code: diagPAR217},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tokens, lexDiags := lexer.New(tc.source).Scan()
+			if len(lexDiags) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiags)
+			}
+			procedure, diagnostics := New(tokens).ParseProcedureDeclaration()
+			if procedure == nil {
+				t.Fatal("procedure is nil")
+			}
+			found := false
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code == tc.code {
+					found = true
+					if !diagnostic.Span.IsValid() {
+						t.Fatalf("invalid diagnostic span: %+v", diagnostic)
+					}
+				}
+			}
+			if !found {
+				t.Fatalf("missing diagnostic %s; got %+v", tc.code, diagnostics)
+			}
+		})
+	}
+}
+
+func TestOptionalParameterDefaultAcceptsConstantExpressions(t *testing.T) {
+	for _, source := range []string{
+		"Sub Run(Optional value As Long = 1 + 2 * 3)\nEnd Sub",
+		"Sub Run(Optional value As Variant = (True))\nEnd Sub",
+		"Sub Run(Optional value As Long = DefaultCount)\nEnd Sub",
+	} {
+		tokens, lexDiags := lexer.New(source).Scan()
+		if len(lexDiags) != 0 {
+			t.Fatalf("%q: lexer diagnostics: %+v", source, lexDiags)
+		}
+		procedure, diagnostics := New(tokens).ParseProcedureDeclaration()
+		if procedure == nil || len(diagnostics) != 0 {
+			t.Fatalf("%q: procedure=%#v diagnostics=%+v", source, procedure, diagnostics)
+		}
+	}
+}
