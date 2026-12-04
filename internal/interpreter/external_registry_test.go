@@ -756,6 +756,9 @@ func TestRegisterExternalTypeLibraryRejectsCollisionWithVBAClassAtomically(t *te
 type collisionRegistrationHost struct{}
 func (*collisionRegistrationHost) VBATypeName() string { return "IExistingClass" }
 
+type conflictingNameRegistrationHost struct{}
+func (*conflictingNameRegistrationHost) VBATypeName() string { return "IConflictingName" }
+
 func TestTypeLibraryInterfaceTypeSupportsTypedByRefProcedureParameter(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{TYPED-BYREF-INTERFACE}", Version: "1.0", LCID: "0"},
@@ -829,7 +832,7 @@ func TestRegisterExternalObjectTypeRejectsRegisteredEnumCollisionAtomically(t *t
 	if _, exists := ctx.externalObjectTypes[normalizeIdentifier("IConflictingName")]; exists {
 		t.Fatal("Enum collision partially committed external object type")
 	}
-	if ctx.registeredExternalMember(&struct{ batchRegistrationHost }{}, "Refresh", typelib.InvokeMethod) != nil {
+	if ctx.registeredExternalMember(&conflictingNameRegistrationHost{}, "Refresh", typelib.InvokeMethod) != nil {
 		t.Fatal("Enum collision partially committed external member")
 	}
 }
