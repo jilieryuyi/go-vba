@@ -1,0 +1,99 @@
+package interpreter
+
+import (
+	"fmt"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
+)
+
+// BuildExternalDispatchRequest converts a semantic type-library binding and
+// its signature-bound argument slots into the runtime-neutral dispatch
+// protocol. It deliberately accepts only runtime.Variant payloads: arbitrary
+// provider values must be converted explicitly by the host boundary.
+func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []semantic.BoundExternalArgument) (runtime.DispatchRequest, error) {
+	if bound == nil {
+		return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: member binding is nil")
+	}
+	member := bound.Member
+	if len(slots) != len(member.Parameters) {
+		return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: member %s expects %d bound parameter slots, got %d", member.Name, len(member.Parameters), len(slots))
+	}
+
+	invokeKind, err := dispatchInvokeKind(member.InvokeKind)
+	if err != nil {
+		return runtime.DispatchRequest{}, err
+	}
+	request := runtime.DispatchRequest{
+		LibraryIdentity: bound.LibraryIdentity,
+		LibraryName: bound.LibraryName,
+		TypeName: bound.TypeName,
+		MemberName: member.Name,
+		DISPID: member.DISPID,
+		HasDISPID: member.HasDISPID,
+		InvokeKind: invokeKind,
+		Arguments: make([]runtime.DispatchArgument, len(slots)),
+	}
+	for i, slot := range slots {
+		parameter := member.Parameters[i]
+		if slot.Parameter.Name != parameter.Name {
+			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: slot %d parameter mismatch: expected %q, got %q", i+1, parameter.Name, slot.Parameter.Name)
+		}
+		argument := runtime.DispatchArgument{
+			Name: parameter.Name,
+			Missing: slot.Missing,
+			ByReference: parameter.ByReference,
+			Direction: string(parameter.Direction),
+			Optional: parameter.Optional,
+			HasDefault: parameter.HasDefault,
+			ParameterType: parameter.Type,
+			IsLCID: parameter.IsLCID,
+			IsRetval: parameter.IsRetval,
+			IsParamArray: parameter.IsParamArray,
+		}
+		if slot.Missing {
+			argument.Value = runtime.Missing()
+		} else {
+			value, ok := slot.Value.(runtime.Variant)
+			if !ok {
+				return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: parameter %q value has unsupported type %T; expected runtime.Variant", parameter.Name, slot.Value)
+			}
+			argument.Value = value.Clone()
+		}
+		if parameter.HasDefault {
+			defaultValue, ok := parameter.Default.(runtime.Variant)
+			if !ok {
+				return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: parameter %q default has unsupported type %T; expected runtime.Variant", parameter.Name, parameter.Default)
+			}
+			argument.Default = defaultValue.Clone()
+		}
+		if len(slot.Variadic) > 0 {
+			argument.Variadic = make([]runtime.Variant, len(slot.Variadic))
+			for j, raw := range slot.Variadic {
+				value, ok := raw.(runtime.Variant)
+				if !ok {
+					return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: ParamArray %q item %d has unsupported type %T; expected runtime.Variant", parameter.Name, j+1, raw)
+				}
+				argument.Variadic[j] = value.Clone()
+			}
+		}
+		request.Arguments[i] = argument
+	}
+	return request, nil
+}
+
+func dispatchInvokeKind(kind typelib.InvokeKind) (runtime.DispatchInvokeKind, error) {
+	switch kind {
+	case typelib.InvokeMethod:
+		return runtime.DispatchInvokeMethod, nil
+	case typelib.InvokePropertyGet:
+		return runtime.DispatchInvokePropertyGet, nil
+	case typelib.InvokePropertyPut:
+		return runtime.DispatchInvokePropertyPut, nil
+	case typelib.InvokePropertyPutRef:
+		return runtime.DispatchInvokePropertyPutRef, nil
+	default:
+		return runtime.DispatchInvokeUnknown, fmt.Errorf("external dispatch: unsupported invocation kind %q", kind)
+	}
+}
