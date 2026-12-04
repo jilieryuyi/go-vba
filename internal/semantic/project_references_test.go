@@ -636,3 +636,75 @@ func TestResolveQualifiedTypePathDetectsSameProjectThroughDifferentAliases(t *te
 		t.Fatalf("same project through different aliases error = %v, want ErrCyclicProjectReference", err)
 	}
 }
+
+
+// An explicit reference path must resolve the terminal project's declaration,
+// even when every intermediate project exports a same-named UDT.
+func TestQualifiedTypePathSelectsTerminalDeclarationAcrossSameNamedTypes(t *testing.T) {
+	newLibrary := func(name, guid, field string) *project.Project {
+		t.Helper()
+		library, err := project.New(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		library.GUID = guid
+		if _, err := library.AddModule(&ast.Module{
+			Name: "Types", Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{
+					Access: ast.PublicAccess, Name: "SharedRecord",
+					Fields: []*ast.VariableDeclarator{{Name: field, Type: &ast.TypeReference{Name: "Long"}}},
+				},
+			},
+		}, "Types.bas"); err != nil {
+			t.Fatal(err)
+		}
+		return library
+	}
+
+	third := newLibrary("TerminalLibrary", "{TERMINAL-LIBRARY}", "TerminalValue")
+	second := newLibrary("IntermediateLibrary", "{INTERMEDIATE-LIBRARY}", "IntermediateValue")
+	if err := second.AddProjectReference("ThirdAlias", third); err != nil {
+		t.Fatal(err)
+	}
+	first, err := project.New("PathConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := first.AddProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := BuildProjectReferenceResolver(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	direct, err := resolver.ResolveQualifiedType("SecondAlias", "Types", "SharedRecord")
+	if err != nil {
+		t.Fatalf("resolve intermediate declaration: %v", err)
+	}
+	terminal, err := resolver.ResolveQualifiedTypePath(
+		[]string{"SecondAlias", "ThirdAlias"}, "Types", "SharedRecord",
+	)
+	if err != nil {
+		t.Fatalf("resolve terminal declaration: %v", err)
+	}
+	if direct.ProjectIdentity != second.Identity() {
+		t.Fatalf("direct declaration identity = %q, want intermediate %q", direct.ProjectIdentity, second.Identity())
+	}
+	if terminal.ProjectIdentity != third.Identity() {
+		t.Fatalf("path declaration identity = %q, want terminal %q", terminal.ProjectIdentity, third.Identity())
+	}
+	if direct.Symbol == nil || terminal.Symbol == nil || direct.Symbol == terminal.Symbol {
+		t.Fatal("same-named declarations from distinct projects were not kept distinct")
+	}
+	if direct.Symbol.Declaration == nil || terminal.Symbol.Declaration == nil {
+		t.Fatal("resolved UDT symbols must retain their source declarations")
+	}
+	if direct.Symbol.Declaration.(*ast.UserTypeDeclaration).Fields[0].Name != "IntermediateValue" {
+		t.Fatal("direct lookup selected the wrong project's UDT declaration")
+	}
+	if terminal.Symbol.Declaration.(*ast.UserTypeDeclaration).Fields[0].Name != "TerminalValue" {
+		t.Fatal("qualified path selected the wrong project's UDT declaration")
+	}
+}
