@@ -971,3 +971,117 @@ func TestReferencedUDTGraphImportPreservesIdentityAcrossProjectReferenceChain(t 
 		t.Fatalf("nested field value = %d, want 137", got)
 	}
 }
+
+
+// A declaration in the referenced project must shadow a same-named type in
+// that project's own dependency graph. Importing the exported root must bind
+// its fields to the declaring project's local type, not the dependency's type.
+func TestReferencedUDTGraphImportPrefersDeclaringProjectLocalType(t *testing.T) {
+	third, err := project.New("ShadowThirdLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	third.GUID = "{SHADOW-THIRD-LIBRARY}"
+	_, err = third.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "LeafRecord",
+				Fields: []*ast.VariableDeclarator{{Name: "ThirdValue", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatalf("add dependency UDT: %v", err)
+	}
+
+	second, err := project.New("ShadowSecondLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second.GUID = "{SHADOW-SECOND-LIBRARY}"
+	if err := second.AddProjectReference("ThirdAlias", third); err != nil {
+		t.Fatal(err)
+	}
+	_, err = second.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "LeafRecord",
+				Fields: []*ast.VariableDeclarator{{Name: "SecondValue", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "EnvelopeRecord",
+				Fields: []*ast.VariableDeclarator{{Name: "Leaf", Type: &ast.TypeReference{Name: "LeafRecord"}}},
+			},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatalf("add declaring-project UDTs: %v", err)
+	}
+
+	first, err := project.New("ShadowFirstConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.GUID = "{SHADOW-FIRST-CONSUMER}"
+	if err := first.AddProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetProjectIdentity(first.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ImportReferencedUserTypeGraphFromResolver(
+		resolver, "SecondAlias", "Types", "EnvelopeRecord",
+	); err != nil {
+		t.Fatalf("import shadowed UDT graph: %v", err)
+	}
+
+	wantIdentity := second.Identity() + ".types.leafrecord"
+	if got := ctx.userTypeIdentity("LeafRecord"); got != wantIdentity {
+		t.Fatalf("resolved LeafRecord identity = %q, want local declaration %q", got, wantIdentity)
+	}
+	if _, exists := ctx.userTypes["thirdvalue"]; exists {
+		t.Fatal("dependency's shadowed LeafRecord was imported")
+	}
+
+	main := &ast.Module{
+		Name: "ShadowMain", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "item", Type: &ast.TypeReference{Name: "EnvelopeRecord"},
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(main); err != nil {
+		t.Fatalf("register consumer module: %v", err)
+	}
+	if err := ctx.ExecuteModule(main.Name, parseStatementsForContext(
+		"item.Leaf.SecondValue = 211",
+	)); err != nil {
+		t.Fatalf("execute against declaring-project local UDT: %v", err)
+	}
+	item, err := ctx.modules[normalizeIdentifier(main.Name)].variables.Get("item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := item.Field("Leaf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := leaf.UserDefinedTypeIdentity(); got != wantIdentity {
+		t.Fatalf("nested field identity = %q, want %q", got, wantIdentity)
+	}
+	value, err := leaf.Field("SecondValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 211 {
+		t.Fatalf("nested field value = %d, want 211", got)
+	}
+}
