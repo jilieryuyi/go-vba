@@ -1,3 +1,13 @@
+# 2026-12-04 身份化 Class 构造不再依赖名称索引
+
+- 抽取 `newClassInstanceDefinition(*classDefinition)` 作为 Class 实例初始化的唯一实现入口；旧名称构造路径先解析名称，再委托给该入口。
+- `NewClassInstanceByIdentity` 现在按 `classesByIdentity` 精确取得定义后直接构造，不再要求传统 `classes` 名称索引也指向该定义，也不再经名称索引二次解析。
+- 新增 `TestNewClassInstanceByIdentityDoesNotRequireLegacyNameIndex`：测试主动移除旧名称索引后，身份索引仍可构造实例，并验证实例身份。
+- 这为后续允许跨项目同名 Class 并存拆除了构造层的一个依赖，但注册、New 表达式语义绑定、成员/类型解析仍有名称索引路径，尚不能宣称同名 Class 并存已支持。
+- 最新 Actions Run `47296929526` 的 Job `144918659113` 为 failure，但 Steps 和日志地址均未提供；无法判定是否为代码问题。未运行本地 Go 工具链，不声称测试通过。
+
+---
+
 # 2026-12-04 Class 实例身份传播与 Set 赋值身份校验
 
 - `classInstance` 新增 `VBATypeIdentity()` 与 `VBAProjectIdentity()`，从其持有的 `classDefinition` 直接暴露所属项目身份。VBA 可见类型名 `VBATypeName()` 保持原样，避免把内部身份暴露为用户层名称。
