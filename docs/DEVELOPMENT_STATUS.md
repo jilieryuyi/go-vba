@@ -1,3 +1,15 @@
+## 2026-12-05 — Runtime Versioned Host Array 契约与基础回归
+
+- 新增 `runtime.VersionedArrayArgumentReference`，定义原子读取 `value + ArrayArgumentMetadata + version` 的 `ReadArrayWithMetadataAndVersion`，以及 value/metadata 一起 CAS 替换的 `CompareAndWriteArray`。
+- 新增 `ErrHostArrayVersionConflict` 与 `ErrHostArrayVersionTokenInvalid`，分别表达版本冲突和空/无效 token 契约违例；旧 `ArrayArgumentReference` 未改变，保持 Adapter 源码兼容。
+- 新增 Runtime contract fake 测试：检查快照 metadata 防御性复制、成功条件写入同时替换 metadata、stale token 冲突不修改 metadata。
+- 代码提交：`35a081b8155cd978b4fbe4ac02856acfd0702aaf`；测试提交：`54376df00a524c4da27ac8b1a15ae3087a15b407`；计划更新：`0f76693f98ee9457230f233a69ed861aee1e37c7`。
+- 截至检查时，测试提交尚无关联 push workflow run，combined status 为空；本地未执行 Go 工具链。因此本轮测试只完成代码编写，尚未验收，不能宣称 gofmt、定向测试、全量测试或 vet 通过。
+- **未完成边界：** Interpreter 尚未协商/调用新接口；数组 staging 仍走旧 metadata + Read + Write；CAS 提交、跨 location 补偿、alias 版本能力协商和真实并发冲突测试均未实现。
+- 当前计划登记进度：629/1055（59.6%），仅代表登记任务交付率，不代表 VBA/Office 兼容率。
+
+---
+
 ## 2026-12-05 — Host 数组版本化快照设计基线
 
 - 新增 `docs/HOST_ARRAY_VERSIONING.md`，定义可选的数组版本化接口方向：同一原子快照返回 Array Value、完整 ArrayArgumentMetadata 与非空 token；提交以 CAS 同时替换 value + metadata。
