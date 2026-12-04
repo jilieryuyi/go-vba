@@ -511,6 +511,21 @@ func (o *hostObject) AssignDefaultPropertyWithNamedArguments(arguments []CallArg
 	return publicArguments(updated), err
 }
 
+// VariableReference is an opaque reference to a writable VBA variable cell.
+// It can be used to preserve ByRef semantics across host and project calls.
+type VariableReference struct {
+	inner *interpreter.VariableReference
+}
+
+// ProcedureArgument describes one argument to a host-invoked public procedure.
+// A non-nil Reference is required when the target parameter is ByRef.
+type ProcedureArgument struct {
+	Name      string
+	Value     Value
+	Reference *VariableReference
+	Missing   bool
+}
+
 // Session owns an isolated VBA evaluation context. Calls must be serialized by
 // the embedding application; concurrent use of one Session is not supported.
 type Session struct {
@@ -540,6 +555,112 @@ func (s *Session) RegisterClassModule(name, sourceText string) error {
 		return err
 	}
 	return s.context.RegisterClassModule(module)
+}
+
+// SetProjectIdentity assigns the immutable identity used by project references.
+func (s *Session) SetProjectIdentity(identity string) error {
+	if s == nil || s.context == nil {
+		return fmt.Errorf("govba: nil session")
+	}
+	return s.context.SetProjectIdentity(identity)
+}
+
+// RegisterModule parses and registers a standard VBA module.
+func (s *Session) RegisterModule(name, sourceText string) error {
+	if s == nil || s.context == nil {
+		return fmt.Errorf("govba: nil session")
+	}
+	tokens, diagnostics := lexer.New(sourceText).Scan()
+	if err := frontEndError("lex", diagnostics); err != nil {
+		return err
+	}
+	module, diagnostics := parser.New(tokens).ParseModule(name, ast.StandardModule)
+	if err := frontEndError("parse", diagnostics); err != nil {
+		return err
+	}
+	return s.context.RegisterModule(module)
+}
+
+// ReferenceVariable obtains a stable reference to a visible writable variable.
+func (s *Session) ReferenceVariable(name string) (*VariableReference, error) {
+	if s == nil || s.context == nil {
+		return nil, fmt.Errorf("govba: nil session")
+	}
+	reference, err := s.context.ReferenceVariable(name)
+	if err != nil {
+		return nil, err
+	}
+	return &VariableReference{inner: reference}, nil
+}
+
+// ReferenceModuleVariable obtains a stable reference to module-level storage.
+func (s *Session) ReferenceModuleVariable(moduleName, variableName string) (*VariableReference, error) {
+	if s == nil || s.context == nil {
+		return nil, fmt.Errorf("govba: nil session")
+	}
+	reference, err := s.context.ReferenceModuleVariable(moduleName, variableName)
+	if err != nil {
+		return nil, err
+	}
+	return &VariableReference{inner: reference}, nil
+}
+
+// InvokePublicProcedure invokes an exported Sub or Function in a standard module.
+func (s *Session) InvokePublicProcedure(moduleName, procedureName string, supplied []ProcedureArgument) (Value, error) {
+	if s == nil || s.context == nil {
+		return Value{}, fmt.Errorf("govba: nil session")
+	}
+	internal := make([]interpreter.ProjectProcedureArgument, len(supplied))
+	for i, argument := range supplied {
+		if argument.Reference != nil && argument.Reference.inner == nil {
+			return Value{}, fmt.Errorf("govba: argument %d has an invalid variable reference", i+1)
+		}
+		internal[i] = interpreter.ProjectProcedureArgument{
+			Name: argument.Name, Value: argument.Value.inner.Clone(),
+			Missing: argument.Missing,
+		}
+		if argument.Reference != nil {
+			internal[i].Reference = argument.Reference.inner
+		}
+	}
+	value, err := s.context.InvokePublicProcedure(moduleName, procedureName, internal)
+	if err != nil {
+		return Value{}, err
+	}
+	return Value{inner: value.Clone()}, nil
+}
+
+// RegisterProjectReference binds an alias to another independently loaded VBA project.
+func (s *Session) RegisterProjectReference(alias string, target *Session) error {
+	if s == nil || s.context == nil || target == nil || target.context == nil {
+		return fmt.Errorf("govba: project reference requires two valid sessions")
+	}
+	return s.context.RegisterProjectReference(alias, target.context)
+}
+
+// InvokeReferencedPublicProcedure invokes a public procedure through a registered project alias.
+func (s *Session) InvokeReferencedPublicProcedure(alias, moduleName, procedureName string, supplied []ProcedureArgument) (Value, error) {
+	if s == nil || s.context == nil {
+		return Value{}, fmt.Errorf("govba: nil session")
+	}
+	internal := make([]interpreter.ProjectProcedureArgument, len(supplied))
+	for i, argument := range supplied {
+		if argument.Reference != nil && argument.Reference.inner == nil {
+			return Value{}, fmt.Errorf("govba: argument %d has an invalid variable reference", i+1)
+		}
+		internal[i] = interpreter.ProjectProcedureArgument{
+			Name: argument.Name, Value: argument.Value.inner.Clone(),
+			Missing: argument.Missing,
+		}
+		if argument.Reference != nil {
+			internal[i].Reference = argument.Reference.inner
+		}
+	}
+	value, err := s.context.InvokeReferencedPublicProcedure(alias, moduleName, procedureName, internal)
+	if err != nil {
+		return Value{}, err
+	}
+	return Value{inner: value.Clone()}, nil
 }
 
 // RegisterObjectFactory makes a host-provided object available to VBA through
