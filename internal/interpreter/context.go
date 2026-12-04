@@ -2628,7 +2628,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			if err != nil {
 				return fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, target.Name)
 			}
-			if value, handled, dispatchErr := c.assignRegisteredExternalMember(object, target.Name, nil, value, node.Kind); handled {
+			if handled, dispatchErr := c.assignRegisteredExternalMember(object, target.Name, nil, value, node.Kind); handled {
 				return dispatchErr
 			}
 			if node.Kind == ast.SetAssignment {
