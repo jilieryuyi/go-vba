@@ -2285,33 +2285,66 @@ func (r *nestedFailingInvocationHostReference) ArgumentReferenceIdentity() strin
 
 func TestHostProcedureNestedRuntimeErrorDoesNotCorruptOuterInvocation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	outerModule := &ast.Module{Name: "OuterAfterNestedFailure", Kind: ast.StandardModule, Declarations: []ast.Declaration{
-		procedure("Step", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Step = 10"),
-		procedure("Run", ast.SubProcedure, []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}}, nil, "value = value + Step()"),
-	}}
-	innerModule := &ast.Module{Name: "InnerRaisesRuntimeError", Kind: ast.StandardModule, Declarations: []ast.Declaration{
-		procedure("Fail", ast.SubProcedure, []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}}, nil, "value = value + 1\nErr.Raise 722, \"nested.failure\", \"inner procedure failed\""),
-	}}
-	if err := ctx.RegisterModule(outerModule); err != nil { t.Fatalf("register outer module: %v", err) }
-	if err := ctx.RegisterModule(innerModule); err != nil { t.Fatalf("register inner module: %v", err) }
+	outerModule := &ast.Module{
+		Name: "OuterAfterNestedFailure",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Step", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Step = 10"),
+			procedure("Run", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + Step()"),
+		},
+	}
+	innerModule := &ast.Module{
+		Name: "InnerRaisesRuntimeError",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Fail", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1\\nErr.Raise 722, \\\"nested.failure\\\", \\\"inner procedure failed\\\""),
+		},
+	}
+	if err := ctx.RegisterModule(outerModule); err != nil {
+		t.Fatalf("register outer module: %v", err)
+	}
+	if err := ctx.RegisterModule(innerModule); err != nil {
+		t.Fatalf("register inner module: %v", err)
+	}
 	events := []string{}
-	innerReference := &leaseAwareHostReference{identity: "nested-failing-inner", value: runtime.Long(1), events: &events}
+	innerReference := &leaseAwareHostReference{
+		identity: "nested-failing-inner", value: runtime.Long(1), events: &events,
+	}
 	outerReference := &nestedFailingInvocationHostReference{value: runtime.Long(1)}
 	var nestedErr error
 	outerReference.onRead = func() error {
-		_, _, nestedErr = ctx.InvokePublicProcedureWithHostArguments("InnerRaisesRuntimeError", "Fail", []HostCallArgument{{Value: runtime.Empty(), Reference: innerReference}})
+		_, _, nestedErr = ctx.InvokePublicProcedureWithHostArguments(
+			"InnerRaisesRuntimeError", "Fail",
+			[]HostCallArgument{{Value: runtime.Empty(), Reference: innerReference}},
+		)
 		return nil // The Host callback observes and accepts the nested VBA error.
 	}
-	_, _, err := ctx.InvokePublicProcedureWithHostArguments("OuterAfterNestedFailure", "Run", []HostCallArgument{{Value: runtime.Empty(), Reference: outerReference}})
-	if err != nil { t.Fatalf("outer invocation: %v", err) }
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+		"OuterAfterNestedFailure", "Run",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: outerReference}},
+	)
+	if err != nil {
+		t.Fatalf("outer invocation: %v", err)
+	}
 	mapped := MapExecutionError(nestedErr)
 	if mapped == nil || mapped.Number != 722 || mapped.Source != "nested.failure" || mapped.Description != "inner procedure failed" {
 		t.Fatalf("nested runtime error = %#v (raw %v), want error 722", mapped, nestedErr)
 	}
-	if got, _ := outerReference.value.Int64(); got != 11 { t.Fatalf("outer value = %d, want 11", got) }
-	if innerReference.held != 0 { t.Fatalf("inner lease remains held: %d", innerReference.held) }
-	if got, _ := innerReference.value.Int64(); got != 1 { t.Fatalf("inner Host value = %d, want 1 because failed VBA execution must not commit staging", got) }
+	if got, _ := outerReference.value.Int64(); got != 11 {
+		t.Fatalf("outer value = %d, want 11", got)
+	}
+	if innerReference.held != 0 {
+		t.Fatalf("inner lease remains held: %d", innerReference.held)
+	}
+	if got, _ := innerReference.value.Int64(); got != 1 {
+		t.Fatalf("inner Host value = %d, want 1 because failed VBA execution must not commit staging", got)
+	}
 	if ctx.currentModule != nil || ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
-		t.Fatalf("interpreter state leaked: module=%v callDepth=%d executeDepth=%d callStack=%d", ctx.currentModule, ctx.callDepth, ctx.executeDepth, len(ctx.callStack))
+		t.Fatalf("interpreter state leaked: module=%v callDepth=%d executeDepth=%d callStack=%d",
+			ctx.currentModule, ctx.callDepth, ctx.executeDepth, len(ctx.callStack))
 	}
 }
