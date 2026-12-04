@@ -371,6 +371,31 @@ func externalPropertyValueParameter(bound *semantic.BoundExternalMember) (string
 	return "", fmt.Errorf("external property assignment: %s.%s has no value parameter", bound.TypeName, bound.Member.Name)
 }
 
+func (c *EvaluationContext) assignRegisteredExternalExpression(
+	object runtime.Object, bound *semantic.BoundExternalMember, arguments []*ast.Argument,
+	valueExpression ast.Expression,
+) (bool, error) {
+	valueParameter, err := externalPropertyValueParameter(bound)
+	if err != nil { return true, err }
+	// Validate the complete signature before evaluating either index expressions
+	// or the RHS. The placeholder is replaced only after source-order indices run.
+	slots, err := c.evaluateExternalArgumentSlotsWithTrailing(arguments, bound, []semantic.ExternalArgument{{
+		Name: valueParameter, Value: runtime.Empty(),
+	}})
+	if err != nil { return true, err }
+	value, err := c.Evaluate(valueExpression)
+	if err != nil { return true, err }
+	for i := range slots {
+		if strings.EqualFold(slots[i].Parameter.Name, valueParameter) {
+			slots[i].Value = value.Clone()
+			slots[i].Missing = false
+			_, handled, dispatchErr := c.invokeBoundExternalSlots(object, bound, slots)
+			return handled, dispatchErr
+		}
+	}
+	return true, fmt.Errorf("%w: setter value parameter %q has no bound slot", ErrUnsupportedArgument, valueParameter)
+}
+
 func (c *EvaluationContext) assignRegisteredExternalSlots(
 	object runtime.Object, bound *semantic.BoundExternalMember, arguments []*ast.Argument,
 	value runtime.Variant,
