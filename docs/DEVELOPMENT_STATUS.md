@@ -1,3 +1,8 @@
+### P4-04 — Property Get Optional + ParamArray 组合调用（2026-12-04，待 CI 验收）
+- 新增 `internal/interpreter/property_optional_paramarray_test.go`：覆盖省略 Optional 固定参数后继续传递 ParamArray 尾参，以及 Optional 默认值 + 空 ParamArray 调用。
+- 测试提交：`b49ea070f0412401ce5a2f108d1d4e6b91ef7529`。
+- 尚未取得该提交的 GitHub Actions Go Runner 执行记录；不标记为通过。
+
 ### P4-03 — Property Get ParamArray 调用测试（2026-12-04，待 CI 验收）
 - 新增 ParamArray Variant() Property Get 端到端用例，覆盖多个尾随实参收集及 Getter 内数组索引读取；新增非末尾 ParamArray 注册失败用例。
 - 测试文件：`internal/interpreter/property_paramarray_test.go`；提交：`1cb8ef07f616a1cc0647ba7cbe0f61ca777998e2`。
