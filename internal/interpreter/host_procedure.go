@@ -10,8 +10,8 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
-// HostArgumentRollbackError describes a failed attempt to restore one
-// Host-owned ByRef location after a later write-back failed.
+// ErrHostArgumentVersionConflict is the runtime sentinel re-exported for
+// callers using the interpreter Host procedure API.
 var ErrHostArgumentVersionConflict = runtime.ErrHostArgumentVersionConflict
 
 // HostArgumentRollbackError describes a failed attempt to restore one Host-owned ByRef location.
