@@ -439,6 +439,7 @@ func TestImportReferencedUserTypeGraphPreservesNestedUDTArrayElementIdentity(t *
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "item", Type: &ast.TypeReference{Name: "Parent"}},
 				{Name: "result", Type: &ast.TypeReference{Name: "Variant"}},
+				{Name: "propertyResult", Type: &ast.TypeReference{Name: "Variant"}},
 			}},
 			procedure("GetChildren", ast.FunctionProcedure, nil,
 				&ast.TypeReference{Name: "Variant"}, "GetChildren = item.Children"),
@@ -447,8 +448,38 @@ func TestImportReferencedUserTypeGraphPreservesNestedUDTArrayElementIdentity(t *
 	if err := ctx.RegisterModule(main); err != nil {
 		t.Fatalf("register consumer module: %v", err)
 	}
+	propertyProvider := &ast.Module{
+		Name: "NestedArrayPropertyProvider", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "mChildren", Type: &ast.TypeReference{Name: "Variant"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Items",
+				ReturnType: &ast.TypeReference{Name: "Variant"},
+				Body: parseStatementsForContext("Items = mChildren"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Items",
+				Parameters: []*ast.Parameter{{
+					Name: "newItems", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal,
+				}},
+				Body: parseStatementsForContext("mChildren = newItems"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(propertyProvider); err != nil {
+		t.Fatalf("register Variant Property Get provider: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New NestedArrayPropertyProvider"))
+	if err != nil {
+		t.Fatalf("create Variant Property Get provider: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatalf("declare Property Get holder: %v", err)
+	}
 	if err := ctx.ExecuteModule(main.Name, parseStatementsForContext(
-		"ReDim item.Children(3 To 3)\nitem.Children(3).Value = 91\nresult = GetChildren()\nresult(3).Value = 92",
+		"ReDim item.Children(3 To 3)\nitem.Children(3).Value = 91\nresult = GetChildren()\nresult(3).Value = 92\nholder.Items = item.Children\npropertyResult = holder.Items\npropertyResult(3).Value = 93",
 	)); err != nil {
 		t.Fatalf("initialize nested UDT array: %v", err)
 	}
@@ -499,5 +530,25 @@ func TestImportReferencedUserTypeGraphPreservesNestedUDTArrayElementIdentity(t *
 	}
 	if got, _ := returnedValue.Int64(); got != 92 {
 		t.Fatalf("Variant-returned nested array element Value = %d, want 92", got)
+	}
+
+	propertyResult, err := ctx.modules[normalizeIdentifier(main.Name)].variables.Get("propertyResult")
+	if err != nil {
+		t.Fatal(err)
+	}
+	propertyChild, err := propertyResult.ArrayAt([]int64{3})
+	if err != nil {
+		t.Fatalf("read Project Reference UDT array from Variant Property Get: %v", err)
+	}
+	propertyIdentity, err := propertyChild.UserDefinedTypeIdentity()
+	if err != nil || propertyIdentity != wantIdentity {
+		t.Fatalf("Property Get nested array element identity = %q, err = %v; want %q", propertyIdentity, err, wantIdentity)
+	}
+	propertyValue, err := propertyChild.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := propertyValue.Int64(); got != 93 {
+		t.Fatalf("Property Get nested array element Value = %d, want 93", got)
 	}
 }
