@@ -1,3 +1,14 @@
+## 2026-12-04 — Host Property Set 命名索引参数
+
+- 新增 `SetMemberWithNamedArguments`，Host API 可按名称传入索引属性参数；保留原 `SetMemberWithArguments` 作为位置参数兼容入口，并统一委托到新 API。
+- `invokePropertySetter` 现按声明参数名进行不区分大小写的映射，支持乱序命名参数、命名/位置混合（位置参数必须先于命名参数），并在任何 Optional 默认表达式求值或 ByRef 单元创建之前完成结构预检。
+- 对未知参数名、重复参数名、命名参数后跟位置参数、缺失必需索引和 Required 参数传 Missing 均提前拒绝；最终 Property Set 值独立绑定。
+- 新增 `TestHostIndexedPropertySetSupportsNamedIndexArguments` 与 `TestHostIndexedPropertySetPreflightsNamedIndexArguments`，覆盖乱序大小写不敏感映射、对象引用身份保持及结构错误。
+- 提交：实现 `a54861a5cf890006e759fdb98694f9e96295a424`；测试 `411c6bbe33257d0bfdf153b4e15c3c3fcbb6ba39`、`cf2b52910204d0125fc52efde76dbfd1ee934cd4`。
+- 最新 Actions Run `47349214925` 快速失败，Job 无步骤摘要且日志下载返回 404；当前 CI 仍未提供有效 Go 测试结果。
+
+---
+
 ## 2026-12-04 — Host Property Setter 显式 Missing 索引参数
 
 - 修复 `invokePropertySetter` 对 Host API 显式传入 `runtime.Missing()` 的处理：Optional 索引位置将交给 `bindOptionalClassProcedureArgument`，从而应用声明默认值或 Missing Variant 语义；Required 索引位置显式传 Missing 时返回 Argument Not Optional。
