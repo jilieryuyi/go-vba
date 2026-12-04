@@ -75,10 +75,14 @@ func Decimal(v *big.Rat) (Value, error) {
 
 // Object wraps a public HostObject as a VBA object Variant.
 func Object(v HostObject) Value {
-	if v == nil {
-		return Nothing()
+	raw := runtime.ObjectValue(v)
+	if raw.Kind() != runtime.ObjectKind {
+		return Value{inner: raw}
 	}
-	return Value{inner: runtime.ObjectValue(v)}
+	if concrete, ok := v.(*hostObject); ok {
+		return Value{inner: runtime.ObjectValue(concrete.inner)}
+	}
+	return Value{inner: runtime.ObjectValue(&publicHostAdapter{object: v})}
 }
 
 // Clone returns a deep copy of language-owned payloads while preserving
@@ -287,6 +291,10 @@ type publicHostAdapter struct {
 
 func (a *publicHostAdapter) VBATypeName() string {
 	return a.object.VBATypeName()
+}
+
+func (a *publicHostAdapter) VBAObjectIdentity() runtime.Object {
+	return a.object
 }
 
 func (a *publicHostAdapter) ImplementsVBAType(name string) bool {
