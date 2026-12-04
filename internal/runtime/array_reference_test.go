@@ -206,7 +206,7 @@ func TestArrayArgumentMetadataCloneIsolatesNestedUDTDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read original UDT Label: %v", err)
 	}
-	if got, err := label.StringValue(); err != nil || got != "original" {
+	if got, err := label.Text(); err != nil || got != "original" {
 		t.Fatalf("original UDT Label = %q, %v; want original", got, err)
 	}
 	if metadata.Bounds[0].Lower != -1 {
