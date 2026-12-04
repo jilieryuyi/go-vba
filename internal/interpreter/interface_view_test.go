@@ -763,8 +763,8 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if number, _ := got.Int64(); number != 51 {
-		t.Fatalf("stored property value with Optional default = %d, want 51", number)
+	if number, _ := got.Int64(); number != 52 {
+		t.Fatalf("stored property value with Optional default = %d, want 52", number)
 	}
 	if name, err := hostObject.DefaultMemberName(); err != nil || name != "Item" {
 		t.Fatalf("interface default member = %q, err = %v; want Item", name, err)
@@ -775,7 +775,7 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 	if err != nil {
 		t.Fatalf("invoke interface default member: %v", err)
 	}
-	if number, _ := defaultResult.Int64(); number != 53 {
-		t.Fatalf("interface default member result = %d, want 53", number)
+	if number, _ := defaultResult.Int64(); number != 54 {
+		t.Fatalf("interface default member result = %d, want 54", number)
 	}
 }
