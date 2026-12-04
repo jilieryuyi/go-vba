@@ -1218,3 +1218,62 @@ func TestExternalDefaultMemberPropertySetPreservesObjectIdentity(t *testing.T) {
 		t.Fatalf("Property Set Nothing value kind = %s, want Nothing", nothing.Kind())
 	}
 }
+
+
+func TestExternalWriteOnlyDefaultPropertyCanBeAssigned(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-WRITE-ONLY}", Version: "1.0", LCID: "0"},
+		Name: "WriteOnlyDefaultAutomation",
+		Types: []typelib.Type{
+			{Name: "IItem", Kind: typelib.KindDispatch},
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	host := &defaultAutomationCollection{}
+	item := &defaultAutomationItem{id: "write-only"}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("child", runtime.ObjectValue(item)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set items(7) = child")); err != nil {
+		t.Fatalf("assign write-only default property: %v", err)
+	}
+	if len(host.requests) != 1 || host.requests[0].InvokeKind != runtime.DispatchInvokePropertyPutRef {
+		t.Fatalf("write-only default setter dispatch = %#v", host.requests)
+	}
+	if got, _ := host.requests[0].Arguments[0].Value.Int64(); got != 7 {
+		t.Fatalf("write-only default index = %v, want 7", host.requests[0].Arguments[0].Value)
+	}
+	got, err := host.requests[0].Arguments[1].Value.Object()
+	if err != nil || got != item {
+		t.Fatalf("write-only default rhs identity = %p, err=%v; want %p", got, err, item)
+	}
+
+	expression := parseExpressionForContext("items(8)")
+	call, ok := expression.(*ast.CallExpression)
+	if !ok {
+		t.Fatalf("parsed expression has type %T, want CallExpression", expression)
+	}
+	cell, handled, err := ctx.registeredExternalDefaultPropertyCell(host, call.Arguments)
+	if err != nil || !handled {
+		t.Fatalf("resolve write-only default property cell: handled=%v err=%v", handled, err)
+	}
+	if _, err := cell.currentValue(); err == nil || !strings.Contains(err.Error(), "no Property Get accessor") {
+		t.Fatalf("reading write-only default property error = %v, want missing Property Get", err)
+	}
+}
