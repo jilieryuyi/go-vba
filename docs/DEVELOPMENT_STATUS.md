@@ -1,3 +1,14 @@
+# 2026-12-04 普通过程 ByRef 多参数绑定预检原子性
+
+- 新增 `TestStandardProcedureByRefBindingPreflightsAllArguments`，过程有两个 ByRef Long 形参；第一个实参为有效 Long 变量，第二个实参为 String 变量。
+- 调用应在第二个实参类型校验阶段失败，过程体不得执行；测试断言第一个变量仍为 10，第二个变量仍为原始字符串。
+- 该用例锁定调用绑定阶段的全参数预检：不能因前面的 ByRef 形参已经建立引用，就提前执行过程或产生调用方写入。
+- 运行时当前先构造局部 frame 并逐项验证/绑定，只有全部完成后才进入过程体；本轮新增回归测试，未修改生产实现。
+- 提交：`6faebec4dc9e4106e366893cd8a56665f73b5827`。
+- CI 尚待该提交的 workflow 结果。
+
+---
+
 # 2026-12-04 普通过程 ByRef 命名参数与非变量实参约束
 
 - 继续扩展 `internal/interpreter/standard_procedure_byref_byval_test.go`。
