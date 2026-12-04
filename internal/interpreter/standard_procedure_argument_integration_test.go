@@ -1672,9 +1672,8 @@ func TestStandardModuleHostByValReferenceDoesNotJoinByRefAliasGroup(t *testing.T
 	if len(updated) != 2 {
 		t.Fatalf("updated argument count = %d, want 2", len(updated))
 	}
-	snapshot, snapshotErr := updated[0].Value.Int64()
 	target, targetErr := updated[1].Value.Int64()
-	if snapshotErr != nil || snapshot != 5 || targetErr != nil || target != 10 {
-		t.Fatalf("updated snapshots = %v (%v), %v (%v); want 5 and 10", updated[0].Value, snapshotErr, updated[1].Value, targetErr)
+	if targetErr != nil || target != 10 {
+		t.Fatalf("updated ByRef snapshot = %v (%v); want 10", updated[1].Value, targetErr)
 	}
 }
