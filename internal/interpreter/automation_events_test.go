@@ -99,11 +99,6 @@ func TestWithEventsAutomationEventWritesBackByRefArgument(t *testing.T) {
 	}}); err != nil {
 		t.Fatalf("dispatch Automation event: %v", err)
 	}
-	if err := source.fire([]runtime.AutomationEventArgument{{
-		Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: reference,
-	}}); err != nil {
-		t.Fatalf("dispatch Automation event: %v", err)
-	}
 	got, err := reference.Read()
 	if err != nil {
 		t.Fatal(err)
