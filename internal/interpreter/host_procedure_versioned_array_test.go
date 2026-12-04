@@ -1396,3 +1396,90 @@ var _ runtime.ArrayArgumentReference = (*sharedTransactionLeaseAlias)(nil)
 var _ runtime.VersionedArrayArgumentReference = (*sharedTransactionVersionedArrayAlias)(nil)
 var _ runtime.HostArgumentTransactionIdentity = (*sharedTransactionLeaseAlias)(nil)
 var _ runtime.HostArgumentTransactionIdentity = (*sharedTransactionVersionedArrayAlias)(nil)
+
+
+type panicAfterVersionedArrayWriteReference struct {
+	*versionedHostArrayTestReference
+	panicOnCompareCall int
+	panicValue         error
+}
+
+func (r *panicAfterVersionedArrayWriteReference) CompareAndWriteArray(
+	expected string,
+	value runtime.Variant,
+	metadata runtime.ArrayArgumentMetadata,
+) (string, error) {
+	version, err := r.versionedHostArrayTestReference.CompareAndWriteArray(expected, value, metadata)
+	if err == nil && r.compareCalls == r.panicOnCompareCall {
+		panic(r.panicValue)
+	}
+	return version, err
+}
+
+func TestHostProcedureVersionedArrayRollbackPanicReportsUncertainStorage(t *testing.T) {
+	const moduleName = "HostVersionedArrayRollbackPanic"
+	ctx, storage, marker := newVersionedArrayTestFixture(
+		t,
+		moduleName,
+		"ReDim Preserve values(-1 To 3): values(3) = 44: marker = marker + 1",
+		true,
+	)
+	markerFailure := errors.New("marker commit failed after array CAS")
+	rollbackPanic := errors.New("array rollback adapter panic after applying compensation")
+	marker.failAt[1] = markerFailure
+	array := &panicAfterVersionedArrayWriteReference{
+		versionedHostArrayTestReference: storage,
+		panicOnCompareCall: 2,
+		panicValue: rollbackPanic,
+	}
+
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+		{Value: runtime.Empty(), Reference: marker},
+	})
+	if invokeErr == nil {
+		t.Fatal("expected marker commit failure and array rollback panic")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(invokeErr, &writeErr) {
+		t.Fatalf("invoke error = %T %v, want HostArgumentWriteError", invokeErr, invokeErr)
+	}
+	if writeErr.InputIndex != 2 {
+		t.Fatalf("primary write input index = %d, want 2", writeErr.InputIndex)
+	}
+	if !errors.Is(invokeErr, markerFailure) {
+		t.Fatalf("error chain does not preserve primary marker failure: %v", invokeErr)
+	}
+	if !errors.Is(invokeErr, rollbackPanic) {
+		t.Fatalf("error chain does not preserve rollback panic payload: %v", invokeErr)
+	}
+	if len(writeErr.RollbackErrors) != 1 || writeErr.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback errors = %#v, want one rollback failure for input 1", writeErr.RollbackErrors)
+	}
+	var panicErr *HostArgumentAdapterPanicError
+	if !errors.As(writeErr.RollbackErrors[0].Err, &panicErr) {
+		t.Fatalf("rollback error = %T %v, want HostArgumentAdapterPanicError", writeErr.RollbackErrors[0].Err, writeErr.RollbackErrors[0].Err)
+	}
+	if panicErr.Operation != "CompareAndWriteArray" || !errors.Is(panicErr, rollbackPanic) {
+		t.Fatalf("rollback panic details = %#v, want CompareAndWriteArray and original payload", panicErr)
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("rollback panic must mark Host storage as potentially inconsistent even if adapter applied compensation")
+	}
+	if storage.compareCalls != 2 {
+		t.Fatalf("array CAS calls = %d, want initial commit + one rollback attempt", storage.compareCalls)
+	}
+	if storage.version != "v1-next-next" {
+		t.Fatalf("version after panic-after-compensation = %q, want v1-next-next", storage.version)
+	}
+	if !reflect.DeepEqual(storage.metadata.Bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+		t.Fatalf("array metadata after compensation = %#v, want original bounds", storage.metadata.Bounds)
+	}
+	bounds, boundsErr := storage.value.ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+		t.Fatalf("array value after compensation = %#v, %v; want original bounds", bounds, boundsErr)
+	}
+	if got, _ := marker.value.Int64(); got != 5 {
+		t.Fatalf("marker after failed commit = %d, want unchanged 5", got)
+	}
+}
