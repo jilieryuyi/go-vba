@@ -69,3 +69,74 @@ func TestValidateHostArrayArgumentMetadataRejectsFixedArrayForDynamicParameter(t
 		t.Fatal("expected fixed/dynamic declaration mismatch")
 	}
 }
+
+
+func TestValidateHostArrayArgumentMetadataChecksEnumDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostEnumArray",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PrivateAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	ctx.currentModule = ctx.modules["hostenumarray"]
+	parameter := &ast.Parameter{Name: "values", Type: &ast.TypeReference{Name: "Mode"}, IsArray: true}
+	enumName, identity := ctx.declaredEnumType(parameter.Type)
+	if enumName == "" || identity == "" {
+		t.Fatalf("failed to resolve Enum declaration identity: %q %q", enumName, identity)
+	}
+	base := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+		ElementTypeIdentity: identity,
+	}
+	if err := ctx.validateHostArrayArgumentMetadata(parameter, base); err != nil {
+		t.Fatalf("matching Enum array metadata rejected: %v", err)
+	}
+	base.ElementTypeIdentity = "foreign-project.hostenumarray.mode"
+	if err := ctx.validateHostArrayArgumentMetadata(parameter, base); err == nil {
+		t.Fatal("accepted same-named Enum array from a different declaration")
+	}
+	base.ElementTypeIdentity = ""
+	if err := ctx.validateHostArrayArgumentMetadata(parameter, base); err == nil {
+		t.Fatal("accepted Enum array metadata without declaration identity")
+	}
+}
+
+func TestValidateHostArrayArgumentMetadataChecksUDTDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostUDTArray",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	ctx.currentModule = ctx.modules["hostudtarray"]
+	parameter := &ast.Parameter{Name: "values", Type: udtType("Record"), IsArray: true}
+	identity := ctx.userTypeIdentity("Record")
+	if identity == "" {
+		t.Fatal("failed to resolve UDT declaration identity")
+	}
+	base := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(0)}),
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+		ElementTypeIdentity: identity,
+	}
+	if err := ctx.validateHostArrayArgumentMetadata(parameter, base); err != nil {
+		t.Fatalf("matching UDT array metadata rejected: %v", err)
+	}
+	base.ElementTypeIdentity = "foreign-project.hostudtarray.record"
+	if err := ctx.validateHostArrayArgumentMetadata(parameter, base); err == nil {
+		t.Fatal("accepted same-named UDT array from a different declaration")
+	}
+	base.ElementTypeIdentity = ""
+	if err := ctx.validateHostArrayArgumentMetadata(parameter, base); err == nil {
+		t.Fatal("accepted UDT array metadata without declaration identity")
+	}
+}
