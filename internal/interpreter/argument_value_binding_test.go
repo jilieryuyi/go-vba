@@ -32,7 +32,7 @@ func TestBindProcedureArgumentValueByRefAndForcedByVal(t *testing.T) {
 	if forced.cell != nil || !forced.forcedByVal {
 		t.Fatalf("parenthesized ByRef binding = %#v, want forced ByVal temporary", forced)
 	}
-	if err := ctx.Assign("source", runtime.Long(30), ast.LetAssignment); err != nil {
+	if err := ctx.Execute([]ast.Statement{assignment("source", "30", ast.LetAssignment)}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := forced.value.Int64(); got != 12 {
