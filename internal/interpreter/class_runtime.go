@@ -1162,35 +1162,13 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	}
 	arguments := make([]procedureArgument, len(parameters))
 	assigned := make([]bool, indexCount)
-	nextPosition, seenNamed := 0, false
+	positions, planErr := planProcedureArgumentPositions(parameters[:indexCount], supplied, -1, name)
+	if planErr != nil {
+		return planErr
+	}
 	for i, arg := range supplied {
-		if arg == nil || arg.Value == nil {
-			return fmt.Errorf("%w: missing property index argument %d", ErrUnsupportedArgument, i+1)
-		}
-		position := -1
-		if arg.Name != "" {
-			seenNamed = true
-			position = findNamedParameterIndex(parameters, arg.Name, indexCount)
-			if position < 0 {
-				return fmt.Errorf("%w: %w: property %s has no index parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, name, arg.Name)
-			}
-		} else {
-			if seenNamed {
-				return fmt.Errorf("%w: %w: positional argument follows named property index", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-			}
-			nextPosition = nextUnassignedParameterIndex(assigned, nextPosition, indexCount)
-			position = nextPosition
-		}
-		if position >= indexCount {
-			return fmt.Errorf("%w: %w: too many property index arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-		}
-		if assigned[position] {
-			return fmt.Errorf("%w: duplicate property index argument %s", ErrUnsupportedArgument, parameters[position].Name)
-		}
+		position := positions[i]
 		parameter := parameters[position]
-		if parameter == nil || parameter.ParamArray {
-			return fmt.Errorf("%w: invalid property index parameter", ErrUnsupportedArgument)
-		}
 		if _, missing := arg.Value.(*ast.MissingExpression); missing {
 			if !parameter.Optional || !isVariantParameter(parameter) {
 				return fmt.Errorf("%w: %w: omitted index %s must be Optional Variant", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
