@@ -39,6 +39,14 @@ func (m ArrayArgumentMetadata) Validate() error {
 	if m.ObjectTypeName == "" && m.ObjectTypeIdentity != "" {
 		return fmt.Errorf("VBA array object identity requires an object type name")
 	}
+	if m.ObjectTypeName != "" {
+		if m.ObjectTypeIdentity == "" {
+			return fmt.Errorf("VBA array object type requires a declaration identity")
+		}
+		if m.ElementDefault.Kind() != NothingKind {
+			return fmt.Errorf("VBA object array element default must be Nothing, got %v", m.ElementDefault.Kind())
+		}
+	}
 	return nil
 }
 
