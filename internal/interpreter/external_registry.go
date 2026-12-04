@@ -20,9 +20,10 @@ type externalEnumRuntime struct {
 }
 
 type pendingExternalObjectType struct {
-	key      string
-	name     string
-	baseType string
+	key              string
+	name             string
+	baseType         string
+	sourceInterfaces []string
 }
 
 func (c *EvaluationContext) RegisterExternalMemberBinding(symbol *semantic.Symbol) error {
@@ -449,6 +450,12 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 	seenObjectTypes := make(map[string]bool)
 	pending := make([]pendingBinding, 0)
 	seen := make(map[string]struct{})
+	typeLibraryTypes := make(map[string]*typelib.Type)
+	for _, library := range libraries {
+		for typeIndex := range library.Types {
+			typeLibraryTypes[normalizeIdentifier(library.Types[typeIndex].Name)] = &library.Types[typeIndex]
+		}
+	}
 	for _, library := range libraries {
 		for typeIndex := range library.Types {
 			externalType := &library.Types[typeIndex]
@@ -462,8 +469,25 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				if externalType.Kind == typelib.KindCoClass && strings.TrimSpace(externalType.DefaultInterface) != "" {
 					baseType = externalType.DefaultInterface
 				}
+				sourceInterfaces := make([]string, 0, len(externalType.SourceInterfaces))
+				seenSources := make(map[string]bool)
+				for _, sourceName := range externalType.SourceInterfaces {
+					sourceKey := normalizeIdentifier(sourceName)
+					sourceType := typeLibraryTypes[sourceKey]
+					if sourceKey == "" || sourceType == nil ||
+						(sourceType.Kind != typelib.KindInterface && sourceType.Kind != typelib.KindDispatch) ||
+						!sourceType.SourceInterface {
+						return fmt.Errorf("external type library registration: CoClass %s references invalid source interface %q", externalType.Name, sourceName)
+					}
+					if seenSources[sourceKey] {
+						return fmt.Errorf("external type library registration: CoClass %s repeats source interface %s", externalType.Name, sourceName)
+					}
+					seenSources[sourceKey] = true
+					sourceInterfaces = append(sourceInterfaces, sourceType.Name)
+				}
 				pendingObjectTypes = append(pendingObjectTypes, pendingExternalObjectType{
 					key: key, name: externalType.Name, baseType: normalizeIdentifier(baseType),
+					sourceInterfaces: sourceInterfaces,
 				})
 			}
 			for memberIndex := range externalType.Members {
@@ -592,10 +616,16 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		if current.externalObjectBases == nil {
 			current.externalObjectBases = make(map[string]string)
 		}
+		if current.externalSourceInterfaces == nil {
+			current.externalSourceInterfaces = make(map[string][]string)
+		}
 		for _, item := range pendingObjectTypes {
 			current.externalObjectTypes[item.key] = item.name
 			if item.baseType != "" {
 				current.externalObjectBases[item.key] = item.baseType
+			}
+			if len(item.sourceInterfaces) > 0 {
+				current.externalSourceInterfaces[item.key] = append([]string(nil), item.sourceInterfaces...)
 			}
 		}
 		if current.externalMembers == nil {
@@ -741,4 +771,15 @@ func validateExternalObjectBaseGraph(existing map[string]string, pending []pendi
 		}
 	}
 	return nil
+}
+
+
+// ExternalSourceInterfaces returns the source interfaces declared by a
+// registered CoClass. The result is detached from registry storage.
+func (c *EvaluationContext) ExternalSourceInterfaces(coClassName string) []string {
+	if c == nil {
+		return nil
+	}
+	names := c.externalSourceInterfaces[normalizeIdentifier(coClassName)]
+	return append([]string(nil), names...)
 }
