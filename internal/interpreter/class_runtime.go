@@ -1167,12 +1167,7 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 		position := -1
 		if arg.Name != "" {
 			seenNamed = true
-			for j := 0; j < indexCount; j++ {
-				if parameters[j] != nil && strings.EqualFold(parameters[j].Name, arg.Name) {
-					position = j
-					break
-				}
-			}
+			position = findNamedParameterIndex(parameters, arg.Name, indexCount)
 			if position < 0 {
 				return fmt.Errorf("%w: %w: property %s has no index parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, name, arg.Name)
 			}
@@ -1180,9 +1175,7 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 			if seenNamed {
 				return fmt.Errorf("%w: %w: positional argument follows named property index", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
 			}
-			for nextPosition < indexCount && assigned[nextPosition] {
-				nextPosition++
-			}
+			nextPosition = nextUnassignedParameterIndex(assigned, nextPosition, indexCount)
 			position = nextPosition
 		}
 		if position >= indexCount {
