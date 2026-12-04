@@ -762,3 +762,64 @@ func TestStandardModuleHostByRefArrayWriteFailureRestoresOriginal(t *testing.T) 
 		t.Fatalf("Host array after rollback = %v, %v; want original 42", got, numberErr)
 	}
 }
+
+
+func TestStandardModuleHostByRefArrayPreservesMultidimensionalNonZeroBounds(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	bounds := []runtime.ArrayBound{
+		{Lower: -1, Upper: 0},
+		{Lower: 2, Upper: 3},
+	}
+	module := &ast.Module{
+		Name: "HostArrayMultidimensionalBounds",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}, {}}},
+			}, nil, "values(-1, 2) = 17: values(0, 3) = 29"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatalf("allocate Host array: %v", err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-array-multidimensional-nonzero",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: bounds,
+		},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayMultidimensionalBounds", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host array procedure: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host array reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	for _, tc := range []struct {
+		indices []int64
+		want int64
+	}{
+		{indices: []int64{-1, 2}, want: 17},
+		{indices: []int64{0, 3}, want: 29},
+	} {
+		got, getErr := reference.value.ArrayAt(tc.indices)
+		if getErr != nil {
+			t.Fatalf("read Host array at %v: %v", tc.indices, getErr)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != tc.want {
+			t.Fatalf("Host array at %v = %v, %v; want %d", tc.indices, got, numberErr, tc.want)
+		}
+	}
+	if !equalHostArrayBounds(reference.metadata.Bounds, bounds) {
+		t.Fatalf("Host array metadata bounds changed: got %#v, want %#v", reference.metadata.Bounds, bounds)
+	}
+}
