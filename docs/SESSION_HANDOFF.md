@@ -5077,3 +5077,11 @@
 - Commit: `cd2deb0`.
 - No local Go toolchain result is available. GitHub Actions has historically failed before runner allocation (`runner_id=0`, no steps); the new run must be inspected for an actual runner and test logs before marking this test as passing.
 - Next: verify cross-class/project identity separation at the actual Host call boundary where the API can express two declarations in one invocation; otherwise retain the existing class-scope key tests as the appropriate boundary and move to rollback/write-failure lifecycle coverage.
+
+# 2026-12-04 Aliased Host ByRef commit failure rollback
+
+- Added `TestHostByRefAliasedLocationWriteFailureRestoresSingleOriginalSnapshot` to cover the failure path for a *single physical location shared by multiple ByRef parameters*.
+- The test injects a failure on the first Host write after both VBA aliases mutate the staged value. It verifies that only one snapshot read occurred, the grouped commit was attempted once, rollback wrote the original snapshot once, and the Host value remains unchanged.
+- Commit: `33fadb7`.
+- Latest Actions run should be inspected for runner allocation and Go output. No local Go toolchain result is available; do not mark the test as passing until it is actually executed.
+- Next: extend rollback behavior to UDT and Enum typed aliases (including identity preservation after rollback), then move from Host member invocation into standard-module procedure Host invocation so both entry paths share the same contract.
