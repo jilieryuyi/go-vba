@@ -51,6 +51,26 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 			}
 			return c.Resolve("__new_class__:" + progID)
 		},
+		"GetObject": func(args []runtime.Variant) (runtime.Variant, error) {
+			if err := requireBuiltinArity("GetObject", args, 0, 2); err != nil {
+				return runtime.Variant{}, err
+			}
+			if len(args) == 0 || (args[0].Kind() == runtime.MissingKind && (len(args) == 1 || args[1].Kind() == runtime.MissingKind)) {
+				return runtime.Variant{}, fmt.Errorf("%w: GetObject requires a pathname or class", ErrUnsupportedArgument)
+			}
+			if c.objectReferenceResolver == nil {
+				return runtime.Variant{}, fmt.Errorf("%w: GetObject requires a host object reference resolver", ErrUnsupportedArgument)
+			}
+			pathname, className := runtime.Missing(), runtime.Missing()
+			if len(args) > 0 { pathname = args[0].Clone() }
+			if len(args) > 1 { className = args[1].Clone() }
+			value, err := c.objectReferenceResolver(pathname, className)
+			if err != nil { return runtime.Variant{}, err }
+			if value.Kind() != runtime.ObjectKind {
+				return runtime.Variant{}, fmt.Errorf("%w: GetObject resolver returned Variant kind %d, expected Object", ErrUnsupportedArgument, value.Kind())
+			}
+			return value.Clone(), nil
+		},
 		"IsArray": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("IsArray", args, 1, 1); err != nil {
 				return runtime.Variant{}, err
