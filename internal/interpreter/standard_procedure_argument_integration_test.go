@@ -1835,6 +1835,7 @@ type hostArrayAliasMetadataReference struct {
 	metadata runtime.ArrayArgumentMetadata
 	identityCalls int
 	metadataReads int
+	identityCallsAtMetadataRead int
 }
 
 func (r *hostArrayAliasMetadataReference) Read() (runtime.Variant, error) {
@@ -1852,6 +1853,7 @@ func (r *hostArrayAliasMetadataReference) ArgumentReferenceIdentity() string {
 
 func (r *hostArrayAliasMetadataReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
 	r.metadataReads++
+	r.identityCallsAtMetadataRead = r.identityCalls
 	return r.metadata.Clone(), nil
 }
 
@@ -3762,6 +3764,9 @@ func TestStandardModuleHostByRefArrayAliasesWithoutStorageOptInSampleMetadataInd
 	}
 	if first.metadataReads != 1 || second.metadataReads != 1 {
 		t.Fatalf("metadata samples = %d/%d, want independent sample from each wrapper", first.metadataReads, second.metadataReads)
+	}
+	if first.identityCallsAtMetadataRead != 1 || second.identityCallsAtMetadataRead != 1 {
+		t.Fatalf("ByRef identity calls observed at metadata sampling = %d/%d, want identity captured before each metadata read", first.identityCallsAtMetadataRead, second.identityCallsAtMetadataRead)
 	}
 	if first.identityCalls != 1 || second.identityCalls != 1 {
 		t.Fatalf("identity calls = %d/%d, want one per wrapper", first.identityCalls, second.identityCalls)
