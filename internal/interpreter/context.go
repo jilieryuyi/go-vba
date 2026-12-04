@@ -1654,6 +1654,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 	}
 	var moduleTarget *moduleRuntime
 	var moduleProcedure *ast.ProcedureDeclaration
+	var procedureOwner *moduleRuntime
 	var moduleMemberName string
 	var referencedProjectTarget *EvaluationContext
 	if member, ok := call.Callee.(*ast.MemberExpression); ok {
@@ -1674,6 +1675,8 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 					}
 					moduleMemberName = member.Name
 					moduleProcedure = moduleTarget.procedures[normalizeIdentifier(member.Name)]
+					procedureOwner = moduleTarget
+					procedureOwner = moduleTarget
 					if moduleProcedure == nil {
 						return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrUnknownProcedure, modulePath.Name, member.Name)
 					}
@@ -1875,11 +1878,10 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 		procedure = moduleProcedure
 	} else {
 		procedureKey := normalizeIdentifier(identifier.Name)
-		var owner *moduleRuntime
 		if c.currentModule != nil {
 			procedure = c.currentModule.procedures[procedureKey]
 			if procedure != nil {
-				owner = c.currentModule
+				procedureOwner = c.currentModule
 			}
 		}
 		if procedure == nil {
@@ -1887,7 +1889,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				return runtime.Variant{}, fmt.Errorf("%w: %s", ErrAmbiguousProcedure, identifier.Name)
 			}
 			procedure = c.procedures[procedureKey]
-			owner = c.procedureModules[procedureKey]
+			procedureOwner = c.procedureModules[procedureKey]
 		}
 		if procedure == nil {
 			if value, handled, builtinErr := c.evaluateBuiltinFunction(identifier.Name, call.Arguments); handled {
@@ -1895,7 +1897,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			}
 			return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownProcedure, identifier.Name)
 		}
-		if owner != nil && semantic.EffectiveAccess(owner.module.Kind, procedure) == ast.PrivateAccess && c.currentModule != owner {
+		if procedureOwner != nil && semantic.EffectiveAccess(procedureOwner.module.Kind, procedure) == ast.PrivateAccess && c.currentModule != procedureOwner {
 			return runtime.Variant{}, fmt.Errorf("%w: %s", ErrMemberNotAccessible, procedure.Name)
 		}
 	}
@@ -1963,7 +1965,15 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 		if !parameter.Optional {
 			return runtime.Variant{}, fmt.Errorf("%w: %w: omitted required parameter %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
-		bound, bindErr := bindOptionalProcedureArgument(c, parameter)
+		defaultEvaluator := c
+		defaultModule := procedureOwner
+		if moduleTarget != nil {
+			defaultModule = moduleTarget
+			if referencedProjectTarget != nil {
+				defaultEvaluator = referencedProjectTarget
+			}
+		}
+		bound, bindErr := bindOptionalProcedureArgumentInModule(defaultEvaluator, defaultModule, parameter)
 		if bindErr != nil {
 			return runtime.Variant{}, bindErr
 		}
