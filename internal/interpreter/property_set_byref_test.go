@@ -23,7 +23,7 @@ func TestClassPropertySetByRefIndexAndObjectValueWriteBack(t *testing.T) {
 					{Name: "index", Type: longType, Passing: ast.ByRef},
 					{Name: "newValue", Type: variantType, Passing: ast.ByRef},
 				},
-				Body: parseStatementsForContext("index = index + 1\nSet newValue = Nothing\nSet storedObject = newValue"),
+				Body: parseStatementsForContext("index = index + 1\nSet newValue = Nothing"),
 			},
 		},
 	}
