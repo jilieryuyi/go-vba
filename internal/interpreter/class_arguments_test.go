@@ -895,3 +895,53 @@ func TestInvalidClassMethodArgumentShapeDoesNotEvaluateEarlierArguments(t *testi
 		})
 	}
 }
+
+
+func TestClassMethodOptionalDefaultUsesInstanceScope(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("DefaultValue", runtime.Long(99)); err != nil {
+		t.Fatal(err)
+	}
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "OptionalDefaultInstanceScope",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "DefaultValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "Class_Initialize",
+				Body: parseStatementsForContext("DefaultValue = 7"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "ReadDefault",
+				Parameters: []*ast.Parameter{{
+					Name: "value", Type: longType, Passing: ast.ByVal,
+					Optional: true, Default: parseExpressionForContext("DefaultValue"),
+				}},
+				ReturnType: longType,
+				Body: parseStatementsForContext("ReadDefault = value"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New OptionalDefaultInstanceScope"))
+	if err != nil {
+		t.Fatalf("create class instance: %v", err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("item.ReadDefault()"))
+	if err != nil {
+		t.Fatalf("invoke class method with omitted Optional argument: %v", err)
+	}
+	converted, err := runtime.Convert(value, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := converted.Int64(); got != 7 {
+		t.Fatalf("class Optional default resolved in caller scope = %d, want instance field value 7", got)
+	}
+}
