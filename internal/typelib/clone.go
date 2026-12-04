@@ -11,11 +11,7 @@ func (l *Library) Clone() *Library {
 	clone := *l
 	clone.Types = make([]Type, len(l.Types))
 	for i := range l.Types {
-		clone.Types[i] = l.Types[i]
-		clone.Types[i].Members = cloneMembers(l.Types[i].Members)
-		if l.Types[i].SourceInterfaces != nil {
-			clone.Types[i].SourceInterfaces = append([]string(nil), l.Types[i].SourceInterfaces...)
-		}
+		clone.Types[i] = *l.Types[i].Clone()
 	}
 	clone.Constants = cloneMembers(l.Constants)
 	return &clone
