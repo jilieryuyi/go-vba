@@ -1880,3 +1880,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] Type Library 声明 ByRef 索引参数时传递调用方存储引用。
 - [x] Automation 宿主写回后更新 VBA 变量。
 - [ ] 补充显式 Missing 占位符和 ParamArray 赋值边界。
+
+### P2-02-AUTOMATION-21 — 默认属性显式 Missing 占位符
+- [x] 解析并执行 `items(9, ) = value` 的显式 Optional Missing。
+- [x] 验证 Missing 在 DispatchArgument 中保持 Missing 标记。
+- [x] 验证最终 RHS 不受 Missing 占位符影响。
+- [ ] 明确 Property Put + ParamArray 最终参数的兼容性与错误策略。
