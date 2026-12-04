@@ -204,3 +204,16 @@ func TestOptionalParameterDefaultAcceptsConstantExpressions(t *testing.T) {
 		}
 	}
 }
+
+
+func TestOptionalParameterDefaultAcceptsQualifiedEnumCandidate(t *testing.T) {
+	source := "Sub Run(Optional mode As Long = ExecutionMode.Fast)\nEnd Sub"
+	tokens, lexDiags := lexer.New(source).Scan()
+	if len(lexDiags) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiags)
+	}
+	procedure, diagnostics := New(tokens).ParseProcedureDeclaration()
+	if procedure == nil || len(diagnostics) != 0 {
+		t.Fatalf("procedure=%#v diagnostics=%+v", procedure, diagnostics)
+	}
+}
