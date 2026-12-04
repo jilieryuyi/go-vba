@@ -3724,3 +3724,7 @@
 - 新增测试位于 `internal/interpreter/host_member_test.go` 与 `internal/interpreter/external_dispatch_test.go`；尚未运行 Go 1.23 测试，不能声称通过。
 - **Adapter 实现要求：** 读取参数请使用 `request.Arguments[i].Reference.Read()`；需要回写时使用 `Reference.Write(value)`。单独改写 request.Arguments[i].Value 不会自动写回 VBA 变量。必须在 InvokeDispatch 返回前完成写回。
 - 下一步：检查最新 Actions 日志；然后将外部 Type Library resolver 注入 ProjectExecutionCoordinator/ProjectExecutionContext，解决显式注册的手工步骤，并继续补齐默认成员、索引属性 Get 和异步/并发边界策略。
+
+- 后续扩展：`resolveLValue` 的 Host Object 分支已接入 `registeredExternalPropertyCell`。对于已注册的属性，读取走 PropertyGet，写入根据 Let/Set 选择 PropertyPut/PropertyPutRef；索引属性保留 AST 参数并在读写两端分别按各自 Type Library 签名绑定。
+- 测试 `TestRegisteredExternalByRefPropertyLValueWritesThroughPropertyPut` 覆盖将 `host.Value` 作为 ByRef 实参，Adapter 调用引用的 Write 后通过 PropertyPut 写回宿主属性。
+- `evaluateExternalArguments` 对 ParamArray 的额外位置参数会持续映射到尾部 ParamArray 槽。
