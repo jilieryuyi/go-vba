@@ -488,7 +488,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				if member.Kind != typelib.MemberConstant {
 					continue
 				}
-				value, err := externalEnumRuntimeValue(member.Value, externalType.Name, library.Identity.Key())
+				value, err := externalRuntimeEnumValue(member.Value, externalType.Name, library.Identity.Key())
 				if err != nil {
 					return fmt.Errorf("external type library registration: Enum %s.%s: %w", externalType.Name, member.Name, err)
 				}
