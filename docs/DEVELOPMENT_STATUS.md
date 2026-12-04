@@ -6,7 +6,7 @@
 - 新增测试覆盖 VBA 对宿主对象的属性读写、方法调用、默认成员读取和赋值；标准模块 ByRef 写回；跨项目直接调用与源代码级限定调用；同一/不同宿主对象的 `Is` 身份判断及 Nothing 比较；拒绝宿主对象工厂返回 typed-nil 指针。
 - 更新 `docs/HOST_ADAPTER.md`，说明公开模块/项目 API。
 - 主要提交：`4a409e50`、`5a8c9810`、`52cf9d9a`、`ce8eb7bd`、`b7cbb389`、`964403e1`、`7beb303c`、`6be503ed`、`76d3eb62`、`e9cc20f3`、`32100105`、`9efbc523`、`0898d11e`、`68d16fb8`、`fc5245d2`、`4f7e5d2e`、`49ff5069`、`73c01dae`、`e01e3139`、`27fcff6a`、`0f3a8a32`、`1e6b9f7d`、`a03343fa`、`88687088`。
-- 尚未获得 Go Runner 实际执行日志；不能声称 gofmt、go test、go vet 通过。
+- CI Runs `47236254756`、`47236277831`、`47236283195` 均显示 completed/failure，但对应 Job `runner_id=0`、`steps=[]`，没有实际 Go 命令执行日志；不能声称 gofmt、go test、go vet 通过。
 
 ### P5-07 — 根包公开嵌入 API（2026-12-04，待 CI 验收）
 - 根包 `govba` 新增公开 `Session`、`Value`、`ValueKind`、`CallArgument`、`AssignmentKind` 和 `HostObject`，外部调用签名不再要求导入 `internal/ast`、`internal/runtime` 或 `internal/interpreter`。
