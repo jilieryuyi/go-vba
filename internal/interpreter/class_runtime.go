@@ -1212,6 +1212,17 @@ func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.
 }
 
 func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
+	named := make([]runtime.NamedArgument, len(arguments))
+	for i, argument := range arguments {
+		named[i] = runtime.NamedArgument{Value: argument}
+	}
+	return o.SetMemberWithNamedArguments(name, named, value)
+}
+
+// SetMemberWithNamedArguments assigns a class Property Set using ordered
+// positional and/or named index arguments. The final assigned value is kept
+// separate from the index list, matching VBA Property Set call semantics.
+func (o *classInstance) SetMemberWithNamedArguments(name string, arguments []runtime.NamedArgument, value runtime.Variant) error {
 	if err := o.ensureAlive(); err != nil {
 		return err
 	}
@@ -1220,15 +1231,24 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 		if err := o.checkProcedureAccess(setter); err != nil {
 			return err
 		}
-		values := append([]runtime.Variant(nil), arguments...)
-		values = append(values, value)
-		_, err := o.invokePropertySetter(setter, values)
+		_, err := o.invokePropertySetter(setter, arguments, value)
 		return err
 	}
 	if o.hasReadOnlyProperty(name) && !o.hasDeclaredField(name) {
 		return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name)
 	}
-	indices, err := arrayArgumentIndices(arguments)
+	if len(arguments) > 0 {
+		for _, argument := range arguments {
+			if strings.TrimSpace(argument.Name) != "" {
+				return fmt.Errorf("%w: named arguments require a Property Set procedure", ErrUnsupportedArgument)
+			}
+		}
+	}
+	values := make([]runtime.Variant, len(arguments))
+	for i, argument := range arguments {
+		values[i] = argument.Value
+	}
+	indices, err := arrayArgumentIndices(values)
 	if err != nil {
 		return err
 	}
@@ -1358,53 +1378,86 @@ func validatePropertySetterSignature(procedure *ast.ProcedureDeclaration) (index
 // invokePropertySetter binds indexed-property arguments while reserving the
 // final supplied value for the final Property Let/Set parameter. This matters
 // when one or more leading index parameters are Optional and omitted.
-func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration, values []runtime.Variant) (runtime.Variant, error) {
+func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration, supplied []runtime.NamedArgument, value runtime.Variant) (runtime.Variant, error) {
 	indexParameters, valueParameter, signatureErr := validatePropertySetterSignature(procedure)
 	if signatureErr != nil {
 		return runtime.Variant{}, signatureErr
 	}
-	if len(values) == 0 {
-		return runtime.Variant{}, fmt.Errorf("%w: %w: property setter %s requires a value", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, procedure.Name)
-	}
-	parameters := procedure.Parameters
 	indexCount := len(indexParameters)
-	providedIndexCount := len(values) - 1
-	if providedIndexCount > indexCount {
-		return runtime.Variant{}, fmt.Errorf("%w: %w: property setter %s accepts at most %d index arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, indexCount, providedIndexCount)
-	}
-	arguments := make([]procedureArgument, len(parameters))
-	for i := 0; i < indexCount; i++ {
-		parameter := parameters[i]
-		if parameter == nil {
-			return runtime.Variant{}, fmt.Errorf("%w: nil property setter parameter", ErrUnsupportedArgument)
-		}
-		if i < providedIndexCount && values[i].Kind() != runtime.MissingKind {
-			argument, err := o.hostMemberArgument(parameter, values[i])
-			if err != nil {
-				return runtime.Variant{}, err
+	positions := make([]int, len(supplied))
+	assigned := make([]bool, indexCount)
+	nextPosition := 0
+	seenNamed := false
+
+	// Resolve the entire argument layout before evaluating Optional defaults or
+	// constructing ByRef cells. This mirrors source-call preflight behavior.
+	for i, argument := range supplied {
+		position := -1
+		name := strings.TrimSpace(argument.Name)
+		if name != "" {
+			seenNamed = true
+			position = findNamedParameterIndex(indexParameters, name, indexCount)
+			if position < 0 {
+				return runtime.Variant{}, fmt.Errorf("%w: %w: property setter %s has no index parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, procedure.Name, name)
 			}
-			arguments[i] = argument
-			continue
+		} else {
+			if seenNamed {
+				return runtime.Variant{}, fmt.Errorf("%w: %w: positional property index follows named argument", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
+			}
+			position = nextUnassignedParameterIndex(assigned, nextPosition, indexCount)
+			nextPosition = position + 1
+			if position >= indexCount {
+				return runtime.Variant{}, fmt.Errorf("%w: %w: too many property setter index arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
+			}
 		}
-		if i < providedIndexCount && !parameter.Optional {
-			return runtime.Variant{}, fmt.Errorf("%w: %w: required property setter index argument %s cannot be Missing", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
+		if assigned[position] {
+			return runtime.Variant{}, fmt.Errorf("%w: %w: property setter index %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, indexParameters[position].Name)
 		}
-		if !parameter.Optional {
+		if argument.Value.Kind() == runtime.MissingKind && !indexParameters[position].Optional {
+			return runtime.Variant{}, fmt.Errorf("%w: %w: required property setter index argument %s cannot be Missing", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, indexParameters[position].Name)
+		}
+		assigned[position] = true
+		positions[i] = position
+	}
+	for i, parameter := range indexParameters {
+		if !assigned[i] && !parameter.Optional {
 			return runtime.Variant{}, fmt.Errorf("%w: %w: missing property setter index argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
-		// Reuse the same Optional binder as source-level Property Let/Set
-		// assignment. It owns Missing-Variant and declaration-default semantics.
+	}
+
+	arguments := make([]procedureArgument, len(procedure.Parameters))
+	for i, suppliedArgument := range supplied {
+		position := positions[i]
+		parameter := indexParameters[position]
+		if suppliedArgument.Value.Kind() == runtime.MissingKind {
+			bound, bindErr := bindOptionalClassProcedureArgument(o.context, o, parameter)
+			if bindErr != nil {
+				return runtime.Variant{}, fmt.Errorf("optional property index %s: %w", parameter.Name, bindErr)
+			}
+			arguments[position] = bound
+			continue
+		}
+		bound, bindErr := o.hostMemberArgument(parameter, suppliedArgument.Value)
+		if bindErr != nil {
+			return runtime.Variant{}, bindErr
+		}
+		arguments[position] = bound
+	}
+	for i, parameter := range indexParameters {
+		if assigned[i] {
+			continue
+		}
 		bound, bindErr := bindOptionalClassProcedureArgument(o.context, o, parameter)
 		if bindErr != nil {
 			return runtime.Variant{}, fmt.Errorf("optional property index %s: %w", parameter.Name, bindErr)
 		}
 		arguments[i] = bound
 	}
-	valueArgument, err := o.hostMemberArgument(valueParameter, values[len(values)-1])
+	valueArgument, err := o.hostMemberArgument(valueParameter, value)
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	arguments[len(parameters)-1] = valueArgument
+	arguments[len(procedure.Parameters)-1] = valueArgument
 	return o.invokeBound(procedure, arguments)
 }
 
