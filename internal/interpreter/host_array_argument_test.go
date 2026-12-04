@@ -876,19 +876,11 @@ func TestSnapshotHostArrayMetadataValidatesTypedDeclarationBeforeVariantAlias(t 
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 			module := &ast.Module{Name: "TypedFirst" + kind}
 			var parameter *ast.Parameter
-			var elementDefault runtime.Variant
-			var identity string
 			if kind == "Enum" {
 				module.Declarations = []ast.Declaration{
 					&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
 				}
 				parameter = &ast.Parameter{Name: "typedValues", Type: &ast.TypeReference{Name: "Mode"}, IsArray: true}
-				_, identity = ctx.declaredEnumType(parameter.Type)
-				var err error
-				elementDefault, err = runtime.Long(0).WithEnumType("Mode", identity)
-				if err != nil {
-					t.Fatal(err)
-				}
 			} else {
 				module.Declarations = []ast.Declaration{
 					&ast.UserTypeDeclaration{Name: "Record", Access: ast.PublicAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
@@ -898,7 +890,16 @@ func TestSnapshotHostArrayMetadataValidatesTypedDeclarationBeforeVariantAlias(t 
 			if err := ctx.RegisterModule(module); err != nil {
 				t.Fatal(err)
 			}
-			if kind == "UDT" {
+			var identity string
+			var elementDefault runtime.Variant
+			if kind == "Enum" {
+				_, identity = ctx.declaredEnumType(parameter.Type)
+				var err error
+				elementDefault, err = runtime.Long(0).WithEnumType("Mode", identity)
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else {
 				identity = ctx.userTypeIdentity("Record")
 				elementDefault = runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{
 					"Value": runtime.Long(0),
