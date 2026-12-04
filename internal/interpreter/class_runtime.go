@@ -1815,7 +1815,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		write.value = write.cell.value.Clone()
 		if writeErr := write.reference.Write(write.value.Clone()); writeErr != nil {
 			rollbackErr := ""
-			for j := committed - 1; j >= 0; j-- {
+			for j := i; j >= 0; j-- {
 				if restoreErr := stagedWrites[j].reference.Write(stagedWrites[j].original.Clone()); restoreErr != nil {
 					rollbackErr += fmt.Sprintf("; rollback argument %d: %v", j+1, restoreErr)
 				}
