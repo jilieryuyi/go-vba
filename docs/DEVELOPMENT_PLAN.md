@@ -1886,3 +1886,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证 Missing 在 DispatchArgument 中保持 Missing 标记。
 - [x] 验证最终 RHS 不受 Missing 占位符影响。
 - [ ] 明确 Property Put + ParamArray 最终参数的兼容性与错误策略。
+
+### P2-02-AUTOMATION-22 — Property Put 与 ParamArray 冲突策略
+- [x] 拒绝将 Property Put/PutRef 的最终 ParamArray 当作 RHS 值参数。
+- [x] 在调用宿主前返回明确 ErrUnsupportedArgument。
+- [x] 回归测试确认非法 setter 不发生 Dispatch。
