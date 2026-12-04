@@ -194,3 +194,52 @@ func TestResolveExternalPropertyAccessorsByInvokeKind(t *testing.T) {
 		t.Fatal("lookup must not substitute a property accessor for a method")
 	}
 }
+
+
+func TestResolveExternalDefaultMemberUsesCoClassDefaultInterface(t *testing.T) {
+	model, _ := project.New("Consumer")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-INTERFACE}", Version: "1.0", LCID: "0"},
+		Name: "DefaultInterfaceAutomation",
+		Types: []typelib.Type{
+			{
+				Name: "ICollection", Kind: typelib.KindDispatch,
+				Members: []typelib.Member{
+					{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, DefaultMember: true, DISPID: 0, HasDISPID: true, ReturnType: "Variant"},
+					{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, DefaultMember: true, DISPID: 0, HasDISPID: true,
+						Parameters: []typelib.Parameter{{Name: "index", Type: "Long"}, {Name: "rhs", Type: "Variant"}}},
+				},
+			},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	if err := library.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	model.TypeLibraries = []*typelib.Library{library}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		kind typelib.InvokeKind
+		want string
+	}{
+		{typelib.InvokePropertyGet, "Item"},
+		{typelib.InvokePropertyPut, "Item"},
+	} {
+		got, err := scopes.ResolveExternalDefaultMember("Main", "Collection", tc.kind)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.kind, err)
+		}
+		if got.ExternalType.Name != "ICollection" || got.ExternalMember.Name != tc.want || got.ExternalMember.InvokeKind != tc.kind {
+			t.Fatalf("resolved default accessor = %#v", got)
+		}
+	}
+	if _, err := scopes.ResolveExternalDefaultMember("Main", "Collection", typelib.InvokeMethod); err == nil {
+		t.Fatal("must not substitute a property accessor for a method default")
+	}
+}
