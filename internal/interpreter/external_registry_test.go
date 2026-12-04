@@ -168,3 +168,39 @@ func TestRegisterExternalTypeLibraryRejectsFrozenProjectGraph(t *testing.T) {
 
 type frozenRegistrationHost struct{}
 func (*frozenRegistrationHost) VBATypeName() string { return "IFrozenWidget" }
+
+func TestRegisterExternalTypeLibraryIsAtomicAcrossProjectReferenceGraph(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{PROJECT-GRAPH-ATOMIC}", Version: "1.0", LCID: "0"},
+		Name: "ProjectGraphAtomic",
+		Types: []typelib.Type{{Name: "IAtomicGraphWidget", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "First", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+			{Name: "Second", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+		}}},
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{})
+	target := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := caller.RegisterProjectReference("AutomationLib", target); err != nil {
+		t.Fatal(err)
+	}
+	second := &semantic.Symbol{
+		Name: "Second", Kind: semantic.ExternalMemberSymbol,
+		ExternalLibrary: library, ExternalType: &library.Types[0],
+		ExternalMember: &library.Types[0].Members[1],
+	}
+	if err := target.RegisterExternalMemberBinding(second); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterExternalTypeLibrary(library); err == nil {
+		t.Fatal("expected collision in referenced context")
+	}
+	if caller.registeredExternalMember(&atomicGraphRegistrationHost{}, "First", typelib.InvokeMethod) != nil {
+		t.Fatal("caller context was partially mutated before referenced-context collision")
+	}
+	if target.registeredExternalMember(&atomicGraphRegistrationHost{}, "First", typelib.InvokeMethod) != nil {
+		t.Fatal("referenced context was partially mutated before collision")
+	}
+}
+
+type atomicGraphRegistrationHost struct{}
+func (*atomicGraphRegistrationHost) VBATypeName() string { return "IAtomicGraphWidget" }
