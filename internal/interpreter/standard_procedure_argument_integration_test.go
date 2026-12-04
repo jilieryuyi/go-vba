@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -566,5 +567,198 @@ func TestStandardModuleHostByRefArrayRejectsBeforeReadingHostReference(t *testin
 	}
 	if reference.reads != 0 || reference.writes != 0 {
 		t.Fatalf("Host reads/writes = %d/%d, want 0/0 for preflight rejection", reference.reads, reference.writes)
+	}
+}
+
+
+type hostArrayLifecycleTestReference struct {
+	identity string
+	value runtime.Variant
+	metadata runtime.ArrayArgumentMetadata
+	reads int
+	writes int
+	failWrites map[int]bool
+}
+
+func (r *hostArrayLifecycleTestReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *hostArrayLifecycleTestReference) Write(value runtime.Variant) error {
+	r.writes++
+	if r.failWrites[r.writes] {
+		return fmt.Errorf("injected Host array write failure")
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *hostArrayLifecycleTestReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func (r *hostArrayLifecycleTestReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	return r.metadata.Clone(), nil
+}
+
+func TestStandardModuleHostByRefArrayMutationWritesBackOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayWriteback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(0) = values(0) + 5: values(1) = values(1) + 7"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.ArraySet([]int64{0}, runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := array.ArraySet([]int64{1}, runtime.Long(20)); err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-array-writeback",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+		},
+	}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayWriteback", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host array procedure: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host array reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	for index, want := range map[int64]int64{0: 15, 1: 27} {
+		got, getErr := reference.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatalf("read Host array element %d: %v", index, getErr)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("Host array element %d = %v, %v; want %d", index, got, numberErr, want)
+		}
+	}
+	if len(updated) != 1 || updated[0].Value.Kind() != runtime.ArrayKind {
+		t.Fatalf("updated Host argument = %#v, want one array value", updated)
+	}
+}
+
+func TestStandardModuleHostByRefArrayAliasesShareStageAndWriteBackOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayAliases",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateAliases", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "first(0) = first(0) + 1: second(1) = second(1) + 2"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-array-shared",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+		},
+	}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayAliases", "MutateAliases", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke aliased Host array procedure: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("aliased Host array reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	for index, want := range map[int64]int64{0: 1, 1: 2} {
+		got, getErr := reference.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("aliased Host array element %d = %v, %v; want %d", index, got, numberErr, want)
+		}
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated argument count = %d, want 2", len(updated))
+	}
+	for i := range updated {
+		if updated[i].Value.Kind() != runtime.ArrayKind {
+			t.Fatalf("updated alias %d is %s, want Array", i, updated[i].Value.Kind())
+		}
+	}
+}
+
+func TestStandardModuleHostByRefArrayWriteFailureRestoresOriginal(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(0) = 99"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.ArraySet([]int64{-1}, runtime.Long(42)); err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-array-rollback",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: []runtime.ArrayBound{{Lower: -1, Upper: 0}},
+		},
+		failWrites: map[int]bool{1: true},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayRollback", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "injected Host array write failure") {
+		t.Fatalf("Host array write error = %v, want injected failure", err)
+	}
+	if reference.reads != 1 || reference.writes != 2 {
+		t.Fatalf("Host array reads/writes = %d/%d, want 1/2 including rollback", reference.reads, reference.writes)
+	}
+	got, getErr := reference.value.ArrayAt([]int64{-1})
+	if getErr != nil {
+		t.Fatal(getErr)
+	}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 42 {
+		t.Fatalf("Host array after rollback = %v, %v; want original 42", got, numberErr)
 	}
 }
