@@ -235,3 +235,48 @@ func TestEnumArrayDefaultPreservesDeclarationMetadataOnElements(t *testing.T) {
 		t.Fatalf("Enum array element metadata = %q, %q, %v", name, identity, ok)
 	}
 }
+
+func TestSetElementUsesDeclaredArrayElementValidation(t *testing.T) {
+	initial, err := Long(0).WithEnumType("Mode", "project.module.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 5, Upper: 6}}, initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetElement(1, Integer(7)); err != nil {
+		t.Fatalf("SetElement should apply the declared Long conversion: %v", err)
+	}
+	value, err := array.ArrayAt([]int64{6})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value.Kind() != LongKind {
+		t.Fatalf("SetElement stored subtype %s, want Long", value.Kind())
+	}
+	name, identity, ok := value.EnumType()
+	if !ok || name != "Mode" || identity != "project.module.mode" {
+		t.Fatalf("SetElement lost Enum metadata: %q %q %v", name, identity, ok)
+	}
+}
+
+func TestSetElementRejectsForeignUDTDeclarationAtomically(t *testing.T) {
+	local := UserDefinedValueWithIdentity("Record", "ModuleA.Record", map[string]Variant{"Value": Long(1)})
+	foreign := UserDefinedValueWithIdentity("Record", "ModuleB.Record", map[string]Variant{"Value": Long(2)})
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: -2, Upper: -1}}, local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetElement(1, foreign); err == nil {
+		t.Fatal("SetElement accepted a foreign UDT declaration")
+	}
+	stored, err := array.ArrayAt([]int64{-1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := stored.UserDefinedTypeIdentity()
+	if err != nil || identity != "ModuleA.Record" {
+		t.Fatalf("failed SetElement changed element identity to %q, %v", identity, err)
+	}
+}
