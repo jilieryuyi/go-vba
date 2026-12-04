@@ -218,3 +218,116 @@ func TestVariantFunctionReturnsUDTArrayAndPreservesNestedIdentity(t *testing.T) 
 		t.Fatalf("returned nested value = %v, %v; want 73", value, err)
 	}
 }
+
+
+func TestVariantFunctionArrayReturnCanBePassedToByValArrayParameter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "VariantArrayReturnArgument",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records",
+				Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			}}},
+			procedure("GetRecords", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Variant", IsVariant: true},
+				"GetRecords = records"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"records = Array(11, 22)",
+	)); err != nil {
+		t.Fatalf("initialize returned array: %v", err)
+	}
+	returned, err := ctx.Evaluate(parseExpressionForContext("GetRecords()"))
+	if err != nil {
+		t.Fatalf("evaluate array-returning function: %v", err)
+	}
+	if returned.Kind() != runtime.ArrayKind || !returned.IsArrayAllocated() {
+		t.Fatalf("function result = %s, allocated=%t; want allocated array", returned.Kind(), returned.IsArrayAllocated())
+	}
+	consumer := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "MutateReturnedArray",
+		Parameters: []*ast.Parameter{{
+			Name: "items",
+			Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			Passing: ast.ByVal,
+			IsArray: true,
+		}},
+		Body: parseStatementsForContext("items(0) = 99"),
+	}
+	if _, err := ctx.invokeProcedureDeclaration(consumer, nil, []procedureArgument{{value: returned}}); err != nil {
+		t.Fatalf("pass function result to ByVal array parameter: %v", err)
+	}
+	first, err := returned.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := first.Int64(); valueErr != nil || got != 11 {
+		t.Fatalf("ByVal parameter mutation changed function result element to %v, %v; want 11", first, valueErr)
+	}
+}
+
+func TestVariantFunctionArrayReturnCanBeAssignedThenPassedByRef(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "VariantArrayReturnByRef",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "records", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+				{Name: "result", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			}},
+			procedure("GetRecords", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Variant", IsVariant: true},
+				"GetRecords = records"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"records = Array(11, 22)\nresult = GetRecords()",
+	)); err != nil {
+		t.Fatalf("assign function array result: %v", err)
+	}
+	moduleContext := ctx.modules[normalizeIdentifier(module.Name)]
+	cell, err := moduleContext.variables.findVariable("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "MutateReturnedArrayByRef",
+		Parameters: []*ast.Parameter{{
+			Name: "items",
+			Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			Passing: ast.ByRef,
+			IsArray: true,
+		}},
+		Body: parseStatementsForContext("items(1) = 77"),
+	}
+	if _, err := ctx.invokeProcedureDeclaration(consumer, nil, []procedureArgument{{
+		cell: cell, value: value,
+	}}); err != nil {
+		t.Fatalf("pass assigned function result to ByRef array parameter: %v", err)
+	}
+	got, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err := got.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := element.Int64(); numberErr != nil || number != 77 {
+		t.Fatalf("ByRef mutation of returned array element = %v, %v; want 77", element, numberErr)
+	}
+}
