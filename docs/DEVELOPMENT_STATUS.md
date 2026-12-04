@@ -1,3 +1,14 @@
+## 2026-12-05 — Rollback aggregation and aliased array write-back
+
+- 新增 `TestHostProcedureAggregatesMultipleRollbackFailures`：第三个 Host 写回失败，第二和第一 location 的补偿分别 panic；断言两个 rollback error 均保留、按逆序提交顺序排列，且其他补偿仍继续执行。
+- 新增 `TestHostProcedureWritesAliasedVersionedArrayExactlyOnce`：同一数组 Host reference 作为两个 ByRef 数组参数传入，断言原子版本快照只读取一次、CAS 只提交一次。
+- 为版本化数组测试 fake 增加快照读取计数。
+- 测试提交：`bf4144a50c439accd9db86660eb5a3c58334e50e`；计划提交：`d9b9f06a453f3b22f56628b2d7063b265d7d5413`。
+- CI 状态见本轮执行记录；本轮未执行本地 gofmt/test/race/vet。新增测试仍需 CI 或本地执行确认。
+- 下一步：补足不同 wrapper（同一 storage identity）混合 legacy/versioned capability 的协商矩阵，并检查 rollback aggregation 与 errors.Join 的调用方可观测性；CI 目前没有可用日志时继续保留为未验收状态。
+
+---
+
 ## 2026-12-05 — Multi-array partial commit compensation
 
 - 补齐前一轮遗漏的数组回滚 panic 测试：`TestHostProcedureReportsVersionedArrayRollbackPanicAfterLaterWriteFailure`。该用例验证先提交数组、后续标量写回失败、数组 rollback CAS 已恢复值和 metadata 后 panic；断言 panic 错误链、InputIndex、StorageMayBeInconsistent 和 v0/v1 token 顺序。
