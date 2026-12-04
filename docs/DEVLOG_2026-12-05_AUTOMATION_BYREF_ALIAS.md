@@ -19,3 +19,6 @@
 - 相关提交：`facbb73`、`dc792a6`、`1bcd4de`、`7d3b88f`。
 - 未本地执行 Go 工具链，等待 CI 对 gofmt、定向测试、`go test ./...`、`go vet ./...` 给出可诊断结果。
 - 协议限制：不同 wrapper 即使指向同一底层存储，也无法仅凭当前 Read/Write 接口识别别名；下一轮设计显式稳定的存储身份接口后，再扩展跨 wrapper 的数组元数据预检。
+
+
+- CI 追踪补充：代码提交 `facbb73`、`dc792a6`、`1bcd4de`、`7d3b88f` 及开发日志提交 `e3fdbe3` 均触发 Actions，但对应 Run #5495、#5496、#5497、#5498、#5500 为 failure。检查 Run #5498 / #5500 的 Go 1.23 Job，均返回 `steps=[]`、`logs_url=null`；日志下载返回 BlobNotFound。失败仍不可诊断，不能归因于源码，也不能标记测试通过。需要先修复或更换 CI Runner/作业初始化环境，再验收。
