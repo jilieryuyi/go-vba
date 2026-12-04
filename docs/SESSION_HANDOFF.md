@@ -5899,3 +5899,8 @@
 - 验收：本地 Go 工具链未运行；CI 结果尚未确认，不得声称通过。
 - 下一步：继续核对 Host wrapper 的 identity / metadata 一致性契约，并诊断无 steps/logs 的 CI failure。
 
+### CI 诊断补充（Run #5567）
+
+- Run #5567 / ID `47396781058` 的 `Test (Go 1.23)` Job 为 completed/failure，但 GitHub 返回空 steps、空 artifacts、无 logs URL；独立日志下载返回 BlobNotFound。
+- 仍未获得实际 Go 编译/测试输出。后续需排查 workflow 配置、Actions 权限与 runner 初始化状态；不要把该结果误报为测试通过或源码断言失败。
+
