@@ -4,7 +4,7 @@
 - 新增 `TestHostArgumentTransactionIdentityValidationSamplesEachCallbackOnce`，覆盖匹配、不匹配、空身份及回调计数。
 - Adapter 契约说明事务身份必须在一次调用期间稳定，解释器不以重复调用刷新身份。
 - 实现提交：`57701a1170c315599e821a8b637af8cb2ff6b35a`；测试提交：`050cd1a66d1a6de9d3d210a1a76dfbc897f4343e`；契约文档提交：`2b3ec72af7e5bc9cedcbb09315ffa706c4f28fb6`；计划提交：`21b1ab9256179397396e72218a5193c9c2d14fd5`。
-- 未执行本地 Go 测试；CI 待核实。
+- 未执行本地 Go 测试。Go 1.23 push workflow Run #6240（ID `47450377142`）失败；针对失败 job `145450854306` 的单 job 重跑后，新 job `145451716069` 仍失败。Jobs API 两次均未提供 steps/logs URL，日志下载返回 `404 BlobNotFound`，因此无法判断失败发生于 checkout、gofmt、编译、测试或 runner 阶段；不得标记验收通过。
 - 计划复选框统计：`733/1191 = 61.5%`，仅表示登记任务完成率。
 
 ---
