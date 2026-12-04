@@ -1172,12 +1172,11 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	}
 	arguments := make([]procedureArgument, len(parameters))
 	assigned := make([]bool, indexCount)
+	// The shared planner also verifies that every non-Optional index
+	// parameter is assigned; do not maintain a second required-argument pass.
 	positions, planErr := planProcedureArgumentPositions(parameters[:indexCount], supplied, -1, name)
 	if planErr != nil {
 		return planErr
-	}
-	if err := validatePlannedRequiredParameters(parameters[:indexCount], positions, -1, name); err != nil {
-		return err
 	}
 	for i, arg := range supplied {
 		position := positions[i]
