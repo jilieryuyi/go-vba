@@ -1988,3 +1988,65 @@ func TestHostProcedureSelectsFirstVersionedScalarAliasInArgumentOrder(t *testing
 		t.Fatalf("CAS calls/writes = %d/%d, want 1/1", target.compareCalls, target.writes)
 	}
 }
+
+
+type leaseOnlyScalarAlias struct {
+	*legacyAliasedScalarReference
+	target *versionedHostArgumentReference
+	events *[]string
+}
+
+func (r *leaseOnlyScalarAlias) AcquireArgumentLease() (func() error, error) {
+	*r.events = append(*r.events, "lease:acquire")
+	return func() error {
+		*r.events = append(*r.events, fmt.Sprintf("lease:release:cas=%d", r.target.compareCalls))
+		return nil
+	}, nil
+}
+
+func TestHostProcedureNegotiatesLeaseAndVersionedProviderAcrossDifferentAliases(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostAliasCapabilityComposition",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "legacy", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "versioned", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "legacy = legacy + 1: versioned = versioned + 2: leased = leased + 3"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	target := &versionedHostArgumentReference{value: runtime.Long(7)}
+	selected := []string{}
+	events := []string{}
+	legacy := &legacyAliasedScalarReference{identity: "composed-location", target: target}
+	versioned := &orderedVersionedScalarAlias{
+		identity: "composed-location", name: "versioned", target: target, selected: &selected,
+	}
+	leaseReference := &leaseOnlyScalarAlias{
+		legacyAliasedScalarReference: &legacyAliasedScalarReference{identity: "composed-location", target: target},
+		target: target, events: &events,
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostAliasCapabilityComposition", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: legacy},
+		{Value: runtime.Empty(), Reference: versioned},
+		{Value: runtime.Empty(), Reference: leaseReference},
+	})
+	if err != nil {
+		t.Fatalf("invoke: %v", err)
+	}
+	if !reflect.DeepEqual(selected, []string{"read:versioned", "write:versioned"}) {
+		t.Fatalf("versioned provider operations = %#v", selected)
+	}
+	wantEvents := []string{"lease:acquire", "lease:release:cas=1"}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("lease provider events = %#v, want %#v", events, wantEvents)
+	}
+	if target.compareCalls != 1 || target.writes != 1 {
+		t.Fatalf("versioned CAS calls/writes = %d/%d, want 1/1", target.compareCalls, target.writes)
+	}
+}
