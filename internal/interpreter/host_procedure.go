@@ -152,6 +152,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	// simultaneously describe different bounds or element declarations.
 	aliasType := make(map[string]string)
 	aliasName := make(map[string]string)
+	aliasIsArray := make(map[string]bool)
 	aliasArrayMetadata := make(map[string]runtime.ArrayArgumentMetadata)
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 {
@@ -172,6 +173,11 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		if identity == "" {
 			continue
 		}
+		_, isArrayParameter := arrayMetadata[inputIndex]
+		if previous, exists := aliasIsArray[identity]; exists && previous != isArrayParameter {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: aliased ByRef arguments %s and %s mix scalar and array declarations", ErrUnsupportedArgument, aliasName[identity], parameter.Name)
+		}
+		aliasIsArray[identity] = isArrayParameter
 		if metadata, isArray := arrayMetadata[inputIndex]; isArray {
 			if previous, exists := aliasArrayMetadata[identity]; exists && !equalHostArrayMetadata(previous, metadata) {
 				return runtime.Variant{}, updated, fmt.Errorf("%w: aliased ByRef array arguments %s and %s have incompatible Host storage metadata", ErrUnsupportedArgument, aliasName[identity], parameter.Name)
