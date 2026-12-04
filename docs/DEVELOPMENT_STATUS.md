@@ -7593,3 +7593,12 @@
 - 代码提交：`31f33db`、`3085768`、`19377a9`、`4b88736`、`ffb63f5`、`a9756ec`、`4b066f3`；协议文档 `b66e28a`；计划 `96f0733`。
 - 验证限制：GitHub Actions Run #5789（提交 `ffb63f5`）为 failure，但 Job 没有 logs/steps；之后提交尚未取得新的 push run。未能执行本地 Go 工具链，因此不能宣称编译或测试通过。
 - 尚未覆盖：同一 storage 的真实并发竞争/lost-update、panic/re-entry 语义、跨多个 storage 的部分提交/补偿以及 race detector。
+
+
+## 2026-12-05 — Host lease 并发语义与别名补强
+
+- 新增并发回归测试：4 个独立 EvaluationContext 各执行 50 次对同一 Host ByRef 变量的递增，Host adapter 通过可选 lease 持有共享 mutex，预期最终值 200，用于检测 lost update。
+- 修正 lease provider 选择：同 identity 的首个 wrapper 仍是既有 Read/Write staging 代理；若它不支持 lease，则从同 identity 的后续 wrapper 选择 lease-capable provider，避免别名 wrapper 的能力遗漏。
+- 新增后续 alias wrapper 提供 lease、release callback panic 转换错误的测试。
+- 代码提交：`7fac1d9`、`d7c81c3`、`6fbc975`、`ccacf3a`；并发协议文档：`2126db2`；计划：`b6554aa`。
+- 最新代码提交尚未观察到关联 push workflow run；没有可用的 Go 1.23 执行环境结果。本轮不宣称编译、定向测试或 race 测试通过。
