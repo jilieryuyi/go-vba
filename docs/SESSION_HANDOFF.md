@@ -3972,3 +3972,9 @@
 - The fake Automation host verifies DISPATCH_PROPERTYPUTREF selection, index argument value, and pointer identity of the final rhs object. This guards against accidental Let coercion or object cloning at the dispatch boundary.
 - Test commit: cb7199b3.
 - Remaining work: Nothing handling; named/optional index arguments; provider-level DISPID_VALUE mapping; default member expression chains and broader inherited-interface conflict semantics.
+## 2026-12-04 — Write-only default Automation properties
+- `registeredExternalDefaultPropertyCell` now supports setter-only default properties. A default property LValue is created when any of Get/Put/PutRef is present; write operations resolve the appropriate setter independently.
+- Reading a setter-only property returns a clear `ErrUnsupportedMember` stating that Property Get is unavailable. The read closure checks for a nil Get binding before binding/evaluating arguments.
+- Added `TestExternalWriteOnlyDefaultPropertyCanBeAssigned`, covering `Set items(7) = child`, PutRef selection, index and object identity, plus the expected read error.
+- Commits: fix `4cd0c8c1`, guard `20a09f80`, test `9a02ed2a`.
+- Next: broaden setter-only coverage for Property Put/Let, named and optional indices; then tackle context-sensitive implicit default-value coercion without breaking object identity contexts.
