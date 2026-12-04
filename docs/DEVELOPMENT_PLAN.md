@@ -2573,7 +2573,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 新增 lease provider 与 versioned scalar provider 分属不同 alias wrapper 的调用级测试，验证 lease 覆盖快照/CAS 写回。
 - [x] 在 Host Adapter 并发协议中明确：相同 identity 不自动意味着共享锁、版本域或事务；Adapter 必须保证 lease、snapshot、CAS 指向同一底层存储。
 - [ ] 为多个 VersionedArray wrapper 增加同等确定性选择测试，并验证值、metadata、token 来自同一原子快照。
-- [ ] 对 Adapter wrapper 的共同 storage/transaction handle 建立可执行契约测试。
+- [x] 对 Adapter wrapper 的共同 storage/transaction handle 建立可执行契约测试。
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 \`go test ./...\`、\`go test -race ./...\` 与 \`go vet ./...\`。
 - **实现提交：** \`9735469f0c5d23b59e65d87be9d18dcf4683b150\`。
 - **测试提交：** \`7415708dfd3f21cc429974e8a68b09e18e1b2d1b\`。
