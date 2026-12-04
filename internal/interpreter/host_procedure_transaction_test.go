@@ -670,4 +670,19 @@ func TestHostProcedureSuccessfulReDimPreserveKeepsArrayDeclarationMetadata(t *te
 			t.Fatalf("Host array element %d = %v, %v; want %d", index, got, numberErr, want)
 		}
 	}
+
+	// A second call must be able to preflight the newly written declaration
+	// metadata without observing a stale pre-ReDim snapshot.
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayMetadataAfterSuccessfulReDim", "Resize", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: storage},
+	})
+	if err != nil {
+		t.Fatalf("second invocation with resized Host array metadata: %v", err)
+	}
+	if storage.reads != 2 || storage.writes != 2 {
+		t.Fatalf("Host reads/writes after second invocation = %d/%d, want 2/2", storage.reads, storage.writes)
+	}
+	if !reflect.DeepEqual(storage.metadata, wantMetadata) {
+		t.Fatalf("Host metadata after second invocation = %#v, want %#v", storage.metadata, wantMetadata)
+	}
 }
