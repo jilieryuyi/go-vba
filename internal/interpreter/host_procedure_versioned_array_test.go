@@ -944,10 +944,10 @@ func TestHostProcedureVersionedArrayLeasePreventsLostUpdatesAcrossContexts(t *te
 	storage := &leasedVersionedArrayTestReference{
 		versionedHostArrayTestReference: &versionedHostArrayTestReference{
 			identity: "concurrent-versioned-array",
-			value: value,
+			value:    value,
 			metadata: runtime.ArrayArgumentMetadata{
 				ElementDefault: runtime.Long(0),
-				Bounds: bounds,
+				Bounds:         bounds,
 			},
 			version: "v1",
 		},
