@@ -113,10 +113,18 @@ func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument,
 			}
 		} else {
 			if nextPositional >= len(visible) {
-				return nil, fmt.Errorf("%w: too many external member arguments", ErrUnsupportedArgument)
+				if len(visible) == 0 || !bound.Member.Parameters[visible[len(visible)-1]].IsParamArray {
+					return nil, fmt.Errorf("%w: too many external member arguments", ErrUnsupportedArgument)
+				}
+				parameterIndex = visible[len(visible)-1]
+			} else {
+				parameterIndex = visible[nextPositional]
+				if !bound.Member.Parameters[parameterIndex].IsParamArray {
+					nextPositional++
+				} else {
+					nextPositional = len(visible)
+				}
 			}
-			parameterIndex = visible[nextPositional]
-			nextPositional++
 		}
 		parameter := bound.Member.Parameters[parameterIndex]
 		_, missing := argument.Value.(*ast.MissingExpression)
@@ -196,6 +204,51 @@ func (c *EvaluationContext) invokeBoundExternalMember(object runtime.Object, bou
 	}
 	value, err := invoker.InvokeDispatch(request)
 	return value, true, err
+}
+
+
+func (c *EvaluationContext) registeredExternalPropertyCell(
+	object runtime.Object, memberName string, arguments []*ast.Argument,
+) (*variable, bool, error) {
+	getBound := c.registeredExternalMember(object, memberName, typelib.InvokePropertyGet)
+	if getBound == nil {
+		return nil, false, nil
+	}
+	putBound := c.registeredExternalMember(object, memberName, typelib.InvokePropertyPut)
+	putRefBound := c.registeredExternalMember(object, memberName, typelib.InvokePropertyPutRef)
+	if putBound == nil && putRefBound == nil {
+		return nil, false, nil
+	}
+	if arguments != nil {
+		if err := validateHostCallArgumentShape(arguments); err != nil {
+			return nil, true, err
+		}
+	}
+	read := func() (runtime.Variant, error) {
+		var supplied []semantic.ExternalArgument
+		var err error
+		if arguments != nil {
+			supplied, err = c.evaluateExternalArguments(arguments, getBound)
+			if err != nil { return runtime.Variant{}, err }
+		}
+		value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
+		return value, err
+	}
+	write := func(value runtime.Variant, kind ast.AssignmentKind) error {
+		if arguments == nil {
+			handled, err := c.assignRegisteredExternalMember(object, memberName, nil, value, kind)
+			if !handled && err == nil {
+				return fmt.Errorf("%w: external property %s has no matching setter", ErrUnsupportedMember, memberName)
+			}
+			return err
+		}
+		err, handled := c.assignRegisteredExternalIndexedMember(object, memberName, arguments, value, kind)
+		if !handled && err == nil {
+			return fmt.Errorf("%w: external indexed property %s has no matching setter", ErrUnsupportedMember, memberName)
+		}
+		return err
+	}
+	return &variable{name: memberName, readValue: read, writeValue: write}, true, nil
 }
 
 func (c *EvaluationContext) readRegisteredExternalMember(object runtime.Object, memberName string) (runtime.Variant, bool, error) {
