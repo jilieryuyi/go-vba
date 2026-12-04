@@ -1,3 +1,14 @@
+## 2026-12-04 — Host Property Let/Set 的 ByRef 索引引用写回
+
+- 在 `runtime.NamedArgument` 增加可选的 `Reference ArgumentReference`，并新增 `ArgumentReference` 接口（`Read() (Variant, error)` / `Write(Variant) error`）。Host 调用方可将自己的变量/单元格包装为引用，而不必把它降格为值拷贝。
+- Property Let / Set 共用的索引参数绑定器现在把引用传给 ByRef 参数单元：过程读取调用方当前值，执行参数类型、固定长度字符串、对象/UDT 等既有变量校验，并在过程写入时回写调用方存储。
+- ByVal 参数仍使用值语义，即使 NamedArgument 携带 Reference 也不会写回。
+- 新增测试覆盖 Let 与 Set 的 ByRef 索引参数写回，以及 ByVal 不写回；Set 测试同时验证对象赋值引用身份保持。
+- 提交：Runtime 引用契约 `d4a93c58e9bbae73d6cf69af98819036bdf7080a`；解释器绑定 `d7bc985a6c926be5c9b1453682226135ca057cc4`；回归测试 `0ad81ec782512e2785ebca692d4ccdfcb73b0dd2`。
+- 最新 Actions Run `47350812525` 仍快速失败，Job 无步骤摘要且日志接口不可用；没有成功的 Go 测试结果可报告。
+
+---
+
 ## 2026-12-04 — Host Property Let/Set 命名索引参数对称化
 
 - 新增 `LetMemberWithNamedArguments`，与上一轮的 `SetMemberWithNamedArguments` 对称；原位置参数 API 保留并委托给命名参数入口。
