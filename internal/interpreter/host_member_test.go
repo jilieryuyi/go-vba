@@ -1367,3 +1367,81 @@ End Sub
 		}
 	}
 }
+
+
+func TestHostHRESULTErrorReachesVBAErrHandlerFromParsedSource(t *testing.T) {
+	failure := runtime.NewHRESULTError(int32(-2147352571), fmt.Errorf("native Automation type mismatch"))
+	host := &failingHostPropertyDispatch{failure: failure}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{HOST-HRESULT-ERROR}", Version: "1.0", LCID: "0"},
+		Name: "HostHRESULTErrors",
+		Types: []typelib.Type{{Name: "IFailingHostPropertyDispatch", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet},
+		}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+		t.Fatalf("register Host property binding: %v", err)
+	}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"capturedNumber": runtime.Long(0),
+		"capturedDescription": runtime.String(""),
+		"capturedSource": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	source := `Option Explicit
+Public Sub ReadHostValue(ByVal target As Object, ByRef number As Long, ByRef description As String, ByRef source As String)
+    On Error GoTo Failed
+    number = target.Value
+    Exit Sub
+Failed:
+    number = Err.Number
+    description = Err.Description
+    source = Err.Source
+    Resume Next
+End Sub
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("HostHRESULTErrorModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register parsed VBA module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("ReadHostValue(obj, capturedNumber, capturedDescription, capturedSource)")); err != nil {
+		t.Fatalf("VBA handler should capture the HRESULT-backed Host error: %v", err)
+	}
+	for name, want := range map[string]string{
+		"capturedNumber": "13",
+		"capturedDescription": "Type mismatch",
+		"capturedSource": "",
+	} {
+		got, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "capturedNumber" {
+			value, valueErr := got.Int64()
+			if valueErr != nil || fmt.Sprint(value) != want {
+				t.Errorf("%s = %d, %v; want %s", name, value, valueErr, want)
+			}
+		} else {
+			value, valueErr := got.Text()
+			if valueErr != nil || value != want {
+				t.Errorf("%s = %q, %v; want %q", name, value, valueErr, want)
+			}
+		}
+	}
+}
