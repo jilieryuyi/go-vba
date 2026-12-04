@@ -10,12 +10,12 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
-// importReferencedUDTsUsedByProject discovers external UDT names appearing in
+// importReferencedTypesUsedByProject discovers external Enum and UDT names appearing in
 // module declarations and local declarations, then imports each complete
 // dependency graph before any module is registered. Local declarations retain
 // precedence; only names unresolved by the consumer project's own scopes are
 // considered for project-reference lookup.
-func importReferencedUDTsUsedByProject(context *EvaluationContext, model *project.Project, analysis *semantic.ProjectAnalysis) error {
+func importReferencedTypesUsedByProject(context *EvaluationContext, model *project.Project, analysis *semantic.ProjectAnalysis) error {
 	if context == nil || model == nil || analysis == nil || analysis.References == nil || len(model.References) == 0 {
 		return nil
 	}
