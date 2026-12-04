@@ -2661,7 +2661,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 ### P10-HOST-VERSIONED-ARRAY-SNAPSHOT-VALUE-INTEGRITY — 原子快照值与元数据一致性
 
-- [x] 增加 VersionedArray Adapter 返回非数组值、Value bounds 与 metadata bounds 不一致、元素默认声明与 metadata 不一致的回归测试。
+- [x] 增加 VersionedArray Adapter 返回非数组值、Value rank/bounds 与 metadata 不一致、元素默认声明与 metadata 不一致的回归测试。
 - [x] 验证异常快照在进入 VBA 前被拒绝，不执行 CAS、legacy Read/Write 或后续 Host 参数写回。
 - [ ] Go 1.23 定向、全量、race、vet 验收并取得真实 workflow steps/logs。
 - 测试提交：5b45cb45165e5d5c244e632b6f61aa1bd1bc718c。
