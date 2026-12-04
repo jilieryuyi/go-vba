@@ -1,3 +1,14 @@
+## 2026-12-05 — Versioned Array commit + later failure compensation
+
+- 新增 `trackingVersionedHostArrayReference`，记录每次 CAS 使用的 expected token，并支持在指定 CAS 调用提交后 panic。
+- 新增 `TestHostProcedureRollsBackCommittedVersionedArrayAfterLaterWriteFailure`：数组先以 v0 提交并返回 v1，后续标量写回 panic；断言数组使用 v1 恢复，原始 Value bounds 与完整 metadata（包括 Fixed、Bounds、ElementDefault）恢复，补偿成功且不误报存储不一致。
+- 新增 `TestHostProcedureReportsVersionedArrayRollbackPanicAfterLaterWriteFailure`：数组回滚 CAS 在恢复值和 metadata 后 panic；断言保留 rollback panic payload，记录输入位置，标记存储可能不一致，并且只使用 v0/v1 两个有效 token，不进行旧 token 重试。
+- 测试提交：`83b578304ec77c33454246c449d548a1bb688263`、`237193911e55794a30ae42c41ea46395d5c50dab`；计划提交：`37bec2ad2790d625e0e18f4008123187791358a1`。
+- CI 尚待执行结果；本轮未运行本地 gofmt/test/race/vet，新增用例尚未取得编译和运行通过证据。
+- 下一步：扩展为两个或多个数组/标量混合 location，验证多个回滚错误聚合、共享 alias 的一次性写回，以及 lease 生命周期覆盖整个补偿流程。
+
+---
+
 ## 2026-12-05 — Versioned Array CAS panic regression
 
 - 新增 `panicVersionedHostArrayReference` 与 `TestHostProcedureMarksVersionedArrayWritePanicAsUncertain`。
