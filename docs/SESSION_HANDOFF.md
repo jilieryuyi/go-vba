@@ -6675,3 +6675,9 @@
 - 测试提交：7a21930ea17fcae2b423832bd66473223669ea0b。
 - 尚无该提交对应的可诊断 workflow run；本地网络无法解析 github.com，未执行 gofmt/compile/test/race/vet。测试尚未验收通过。
 - 下一步：恢复 Go 1.23 CI 真实 steps/logs；随后增加“相同 transaction identity 字符串但实际 handle 不同”的 adapter conformance 负向示例，明确该错误属于 Adapter 契约违反，解释器无法仅凭 opaque identity 自动检测。
+
+
+## 2026-12-05 — Progress accounting refresh
+
+- 当前任务登记完成率：705/1155 = 61.0%。该比例只表示 DEVELOPMENT_PLAN.md 显式复选框完成数，不表示 VBA/Office 兼容率。
+- 当前最近测试代码提交：7a21930ea17fcae2b423832bd66473223669ea0b；测试提交之后尚无可诊断 Go 1.23 workflow 结果。
