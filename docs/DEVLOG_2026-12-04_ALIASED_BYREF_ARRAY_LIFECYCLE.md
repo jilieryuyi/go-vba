@@ -75,3 +75,10 @@
 - The call passes `values(0).Count` as a scalar `ByRef Long` argument, where `values` is a Variant array and its element is a UDT. The callee increments the field through the parameter; the caller must observe the updated field.
 - This covers the composed l-value proxy path (Variant array element -> UDT field -> ByRef parameter), not merely mutation through a Variant array parameter. It is a targeted regression test; runtime behavior remains unverified until CI can execute Go tests.
 - Test commit: `2ba124c`.
+
+## Property Let ByRef over a nested Variant-array UDT field
+
+- Added `TestClassPropertyLetByRefVariantArrayNestedUDTFieldWritesBack` in `internal/interpreter/property_let_byref_test.go`.
+- The Property Let value parameter is declared `ByRef Long`; the assignment supplies `values(0).Count`, where `values` is a Variant array containing a UDT. The setter increments the parameter and the caller must observe the field update.
+- This connects the previously tested composite l-value proxy chain to the Property Let invocation path. Existing scalar Property Let ByRef coverage did not combine these two dimensions.
+- Test commit: `193b7bc`. Go tests have not been executed locally; Actions status must be checked separately.
