@@ -18,6 +18,18 @@ func (c *EvaluationContext) RegisterExternalMemberBinding(symbol *semantic.Symbo
 	if c == nil {
 		return fmt.Errorf("external member registration: nil evaluation context")
 	}
+	coordinator := c.projectExecution
+	if coordinator == nil {
+		return ErrProjectReferencesFrozen
+	}
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	if coordinator.depthValue != 0 || coordinator.frozen {
+		return ErrProjectReferencesFrozen
+	}
+	if c.callDepth != 0 || c.executeDepth != 0 {
+		return ErrResetDuringExecution
+	}
 	bound, err := semantic.BindExternalMember(symbol)
 	if err != nil {
 		return err
