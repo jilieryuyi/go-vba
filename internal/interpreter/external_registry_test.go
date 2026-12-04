@@ -1590,3 +1590,45 @@ func TestExternalArgumentPreflightRejectsMalformedCallsBeforeEvaluation(t *testi
 		})
 	}
 }
+
+
+func TestExternalIndexedSetterEvaluatesIndicesBeforeRHS(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-SETTER-EVAL-ORDER}", Version: "1.0", LCID: "0"},
+		Name: "ExternalSetterEvaluationOrder",
+		Types: []typelib.Type{
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+	host := &defaultAutomationCollection{}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil { t.Fatal(err) }
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextIndex", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextIndex = sequence"),
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("items(NextIndex()) = NextValue()")); err != nil {
+		t.Fatalf("indexed external assignment: %v", err)
+	}
+	if len(host.requests) != 1 || len(host.requests[0].Arguments) != 2 {
+		t.Fatalf("setter requests = %#v", host.requests)
+	}
+	index, _ := host.requests[0].Arguments[0].Value.Int64()
+	value, _ := host.requests[0].Arguments[1].Value.Int64()
+	if index != 1 || value != 2 {
+		t.Fatalf("setter evaluation order: index=%d rhs=%d, want index=1 rhs=2", index, value)
+	}
+}
