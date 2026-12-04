@@ -104,8 +104,14 @@ func isExposedClassModule(node ast.Node) bool {
 		if attribute == nil || !strings.EqualFold(strings.TrimSpace(attribute.Name), "VB_Exposed") {
 			continue
 		}
-		value, ok := attribute.Value.(*ast.IdentifierExpression)
-		return ok && strings.EqualFold(strings.TrimSpace(value.Name), "True")
+		switch value := attribute.Value.(type) {
+		case *ast.IdentifierExpression:
+			return strings.EqualFold(strings.TrimSpace(value.Name), "True")
+		case *ast.LiteralExpression:
+			return strings.EqualFold(strings.TrimSpace(value.Token.Lexeme), "True")
+		default:
+			return false
+		}
 	}
 	return false
 }
