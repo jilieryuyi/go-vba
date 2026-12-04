@@ -8,3 +8,11 @@
 
 - 追加修正：数组元素的默认值为 `Nothing` 时，不应把 `NothingKind` 当作普通标量声明类型再执行 `runtime.Convert`；对象数组元素应由对象类型及 Project Identity 元数据约束。元素代理现跳过该标量强制转换，避免正确对象引用也被错误转换成 Nothing。
 - Actions Run `47317827562` 对应 Job 的 `runner_id=0`、`runner_name=""`、`steps=[]`，仍未实际启动 Runner；当前没有 Go 测试执行结果。
+
+# 2026-12-04 — UDT 数组字段整体赋值的项目身份校验
+
+- 补齐此前只覆盖逐元素赋值、没有覆盖整体数组替换的路径：当 UDT 字段声明为某个 UDT 类型的数组时，整体赋值会逐个检查数组元素的 UDT 名称与声明身份。
+- 同名但来自其他 VBA Project 的 UDT 元素现在会被拒绝；同项目元素正常接受。未分配的动态数组保留其未分配状态，不执行元素遍历。
+- 新增 `TestUDTArrayFieldBulkAssignmentRejectsForeignProjectElements`，覆盖同项目接受与跨项目拒绝。
+- 代码变更提交：`afc91a97`；测试构造修正提交：`ddf3978f`。
+- 对应 Actions Run `47318227075` 仍以 `runner_id=0`、`steps=[]` 结束，没有 Go 编译或测试日志；本轮测试结果未验证。
