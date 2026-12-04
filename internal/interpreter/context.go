@@ -577,6 +577,15 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 			}
 			return runtime.ObjectValue(object), nil
 		}
+		// Prefer the class definition owned by the currently executing VBA
+		// project. The legacy name index is intentionally retained for host
+		// factories and older callers, but it must not select a same-named
+		// Class imported from another project when an exact identity is known.
+		if strings.TrimSpace(c.projectIdentity) != "" {
+			if _, exists := c.ClassDefinitionByIdentity(c.projectIdentity, className); exists {
+				return c.NewClassInstanceByIdentity(c.projectIdentity, className)
+			}
+		}
 		return c.newClassInstance(className)
 	}
 	if strings.EqualFold(name, "Err") {
