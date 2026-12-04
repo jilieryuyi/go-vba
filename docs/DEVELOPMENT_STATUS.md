@@ -1,3 +1,13 @@
+# 2026-12-04 项目级语义验证加载入口
+
+- 新增 semantic 层 `LoadProjectSources`、`LoadProjectFiles`、`LoadVBAProject` 三个完整加载入口：先完成所有源文件解析、模块索引及 VBP 引用元数据登记，再调用 `ValidateProjectSemantics`。
+- 语义错误时不向调用方发布 Project；同时保留 `ProjectAnalysis` 和 `ProjectValidationError` 中的诊断。词法/语法错误仍遵循底层 loader 契约，以诊断返回且不发布项目，不伪装成语义错误。
+- 新增回归：跨模块 Public Const 作为 Optional 默认值；Option Explicit 未声明名称拒绝；FS 与 VBP 加载路径一致；语法错误不进入语义分析。
+- 该入口位于 semantic 包，避免 project -> semantic 反向依赖，也不改变 `RegisterModule` 单模块增量注册行为。
+- 实现提交 `90991732d9a6bfaacfacd0c2aa6fa3c39901eccc`；测试提交 `5123f01d1b796dabef4983d07ca280552948fb35`。CI 尚待确认；本地未执行 Go 测试。
+ 
+---
+
 # 2026-12-04 宿主公开过程调用的 Optional 默认值作用域修复
 
 - 修复 `EvaluationContext.InvokePublicProcedure`：省略 Optional 参数时，改为复用 `bindOptionalProcedureArgumentInModule`，在被调用过程所属模块的变量、常量和 Option 环境中求值。
