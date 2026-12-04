@@ -5077,3 +5077,9 @@
 - 新增 TestForcedByValExternalInterfaceArgumentCreatesTypedView 覆盖接口静态类型和对象身份。
 - 提交：d6f3c615（实现）、24b17e88（测试）。
 - CI：Go Actions run #4173 failure；Job 没有返回 steps/logs，日志 BlobNotFound，不能归因为源码测试失败或成功。当前执行环境无法解析 github.com，未能本地克隆运行 Go 1.23 测试；gofmt/go test/go vet 均未验证。
+### 2026-12-04 — Type Library 外部对象类型接入
+- 新增 externalObjectTypes 注册表，将 KindInterface、KindDispatch、KindCoClass 纳入声明对象类型解析；已注册外部类型可用于 Dim、ByRef 参数和函数返回类型，默认值为 Nothing。
+- Type Library 注册沿项目引用图原子传播，并预检与 VBA Class/UDT、Enum 及其他 Type Library 同名对象类型的冲突。
+- 新增 Type Library 类型声明解析、对象默认值、注册冲突原子性，以及外部接口 ByRef 过程参数的集成测试。
+- 提交：ce2d956f、1afd67fa、d8857046、8443052d、89590583。
+- Go Actions run #4180（Go 1.23）当前 queued；前序 #4176–#4179 均 failure 且无可读取步骤/日志。未取得有效 gofmt/go test/go vet 结果，不能宣称通过。
