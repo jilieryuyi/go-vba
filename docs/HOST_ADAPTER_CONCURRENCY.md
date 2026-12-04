@@ -214,3 +214,8 @@ Runtime 提供可选 `HostArgumentTransactionIdentity` 契约。若同一 ByRef 
 这项保证不等于 `EvaluationContext` 可被多个 goroutine 并发执行。除非后续引入并验证完整的 Context 级同步与状态隔离，否则同一 Context 的执行入口应由调用方串行化；需要并行执行时使用独立 Context，并通过 Host Adapter 的 lease/version 协议协调共享存储。
 
 该测试使用不同 Host location，不覆盖同一不可重入 Lease 在回调中被递归获取的情形。后者仍由 Adapter 明确选择可重入、fail-fast 或宿主线程调度策略；不得仅凭 Context 支持同步嵌套调用就推断同一存储 Lease 可重入。
+
+
+## Scalar versioned ByRef transaction domain
+
+When a scalar `VersionedArgumentReference` and an invocation lease are exposed by different wrappers for the same non-empty `ArgumentReferenceIdentity`, both wrappers must implement `HostArgumentTransactionIdentity` and return the same non-empty opaque value. The interpreter rejects a mismatch before calling `ReadWithVersion` or entering VBA. An alias identity alone identifies a logical location; it does not prove that a lease and a CAS token belong to the same lock or version domain. This is the scalar counterpart of the versioned-array rule.
