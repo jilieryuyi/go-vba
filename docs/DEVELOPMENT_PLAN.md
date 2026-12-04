@@ -2827,3 +2827,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 更新 `docs/HOST_ADAPTER.md`，明确 identity 在一次调用期间必须稳定。
 - 实现提交：`22c6dd2dd216eb6b97cc1066935b37c98bf85e2a`；数组预检提交：`d4c61503132581ac69f4afe3b28263ace7e4907a`；测试提交：`cb8e0b92be3704b0e7d22ea54f2954f46a969e37`；契约文档提交：`a891884195751c99ab96803a6eae14910f2fe0f7`。
 - 尚未执行本地 Go 测试；需检查本轮 CI。
+
+## 2026-12-05 — Reject typed-nil Host ByRef references before callbacks
+
+- 新增 `isNilHostArgumentReference`，识别 `runtime.ArgumentReference` 接口中底层为 nil 的指针/映射/切片等值。
+- Host procedure 在 identity 采样及任何可选能力调用前，统一拒绝 typed-nil ByRef 引用并返回 `ErrUnsupportedArgument`，避免 identity、Lease、versioned scalar/array 或 Read/Write 方法对 nil receiver 执行。
+- 新增 `TestHostProcedureRejectsTypedNilByRefReferenceBeforeCallbacks`，使用实现 Host 引用与 Lease 接口的 typed-nil 指针验证入口防御。
+- 更新 `docs/HOST_ADAPTER.md`，明确 ByRef 引用不得为 typed-nil。
+- 实现提交：`7036615965fbb9800581f2286f9a6b900ab077fa`；测试提交：`0f779126980b7b0563dd39845efffee58a13d8b5`；契约文档提交：`dd7739a84d59bbd2dbd8b1f26142eb169d3eb4d5`。
+- 未执行本地 Go 测试；CI 待核实。
