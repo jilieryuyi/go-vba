@@ -6116,3 +6116,14 @@
 - `invokeProcedureDeclaration` 的 ByRef 数组参数分支现在同时验证数组元素对象类型与项目身份，避免两个项目存在同名 Class 时错误地把对象数组视为可互换。
 - 新增 `TestByRefObjectArrayParameterEnforcesProjectIdentity`，覆盖同项目数组接受、跨项目同名 Class 数组拒绝。
 - 本批提交：`aa75a2cd`（数组身份元数据）、`317df659`（ByRef 数组校验）、`93d1a012`（回归测试）、`bdfe8af1`（字段格式）。CI 仍需恢复 Runner 后执行真实测试。
+
+---
+
+# 2026-12-04 引用项目 UDT 同名遮蔽规则
+
+- 新增 `TestReferencedUDTGraphImportPrefersDeclaringProjectLocalType`。
+- 构造 Consumer → Declaring Project → Dependency 的引用链；Declaring Project 与 Dependency 均导出同名 `LeafRecord`，而 `EnvelopeRecord.Leaf` 应绑定 Declaring Project 的本地声明。
+- 测试检查导入身份、被遮蔽的依赖声明不得泄漏，并通过真实解释执行修改嵌套字段，验证字段类型身份和值。
+- 代码提交：`36ec4ba`。
+- 本轮未执行本地 `gofmt`、`go test ./...`、`go vet ./...`；测试尚未验收。GitHub Actions 既有快速失败无 steps/logs 的问题仍需单独诊断。
+- 下一步：取得该提交的可观测 CI 结果；继续检查同名类型在多层引用链及限定名解析中的遮蔽/歧义规则，避免只验证导入图而遗漏语义解析。
