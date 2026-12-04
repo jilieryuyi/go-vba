@@ -180,3 +180,37 @@ func TestBindExternalMemberRejectsInconsistentAutomationMetadata(t *testing.T) {
 		})
 	}
 }
+
+
+func TestBindExternalArgumentsRejectsPositionalAfterNamed(t *testing.T) {
+	bound, err := BindExternalMember(externalBindingFixture())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = bound.BindArguments([]ExternalArgument{
+		{Name: "fileName", Value: "book.xlsx"},
+		{Value: int64(2)},
+	})
+	if err == nil {
+		t.Fatal("expected positional argument after named argument to be rejected")
+	}
+}
+
+func TestBindExternalArgumentsRejectsNamedParamArray(t *testing.T) {
+	symbol := externalBindingFixture()
+	symbol.ExternalMember.Parameters = []typelib.Parameter{
+		{Name: "prefix", Type: "String"},
+		{Name: "items", Type: "Variant", IsParamArray: true},
+	}
+	bound, err := BindExternalMember(symbol)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = bound.BindArguments([]ExternalArgument{
+		{Value: "p"},
+		{Name: "items", Value: []any{1, 2}},
+	})
+	if err == nil {
+		t.Fatal("expected named ParamArray argument to be rejected")
+	}
+}
