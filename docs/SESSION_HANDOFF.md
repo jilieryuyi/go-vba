@@ -1,3 +1,12 @@
+# 2026-12-04 CI 复查补记
+
+- `d12200c` 对应 Run `47326967781` 已结束，结论 failure。
+- Job `145020495390` 在约一秒内结束，`steps` 为空，`logs_url` 为空；Check Run 有 1 条 annotation，但当前 GitHub fetch 通道不能读取 annotation 端点。
+- 该结果不能证明新增测试编译失败或通过；仍无法定位失败阶段。
+- 暂无本地 Go 测试执行结果，代码仍未验收。
+
+---
+
 # 2026-12-04 Project Reference Public UDT Variant Property Get
 
 - 新增 `TestReferencedPublicUDTVariantPropertyGetSharesImportedDeclaration`。
