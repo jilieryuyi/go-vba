@@ -1,3 +1,12 @@
+# 2026-12-05 — Host 引用 identity 与包装器别名
+
+- 补充不同 Go wrapper 对同一 Host storage 的别名覆盖：相同 `ArgumentReferenceIdentity` 只建立一个 stage，首个引用 Read/Write 各一次，其余 wrapper 不重复触发 Host I/O；所有参数快照共享最终值。
+- `runtime.ArgumentReferenceIdentity` 注释明确 wrapper 可互换视图、identity 的稳定性/唯一性及错误复用风险。Host Adapter 必须保证相同 identity 指向同一底层位置且读写语义一致。
+- 提交：`3bdd56c`、`48ac7a4`。测试尚未在可诊断的 CI Runner 或本地执行。
+- 下一步：继续验证 identity 分组与数组 metadata 预检之间的边界，并设计显式批量事务能力；不能仅凭 identity 相同就推断 Host 支持原子 Commit/Rollback。
+
+---
+
 # 2026-12-05 — Host 存储一致性状态
 
 - `HostArgumentWriteError.StorageMayBeInconsistent()` 为调用方提供直接的风险判断：任一恢复失败即为 true；全部恢复写入成功为 false。
