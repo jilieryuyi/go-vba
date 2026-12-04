@@ -1582,7 +1582,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 ### P6-WITHEVENTS-NESTED-HANDLER-RESUME-NEXT — 嵌套事件错误由外层 handler 接管（2026-12-03）
 - [ ] 外层 WithEvents handler 的 Resume Next 能接管其触发的内层事件 handler 未处理错误，并从触发内层事件的下一条语句继续执行。
 - [ ] Err.Number/Source/Description 保留内层错误元数据；Resume Next 状态不泄漏到根调用方，所有执行帧字段正确恢复。
-- **实现状态：** 已新增源码级集成测试，覆盖 Err.Raise 778、外层 handler 后续赋值、Err.Number/Source/Description 保留与根调用帧恢复；测试已升级为 `On Error GoTo Failed` + 标签读取错误元数据 + `Resume Next`（提交 f81a14e、58a3b03、e52cfb9）。另增加处理器自身 `On Error GoTo Failed` / `Resume Next` 局部处理测试（`TestWithEventsHandlerGoToResumeNextHandlesItsOwnError`，提交 cd8d77c）。待可诊断 Go 1.23 CI 验收，暂不勾选。
+- **实现状态：** 已新增源码级集成测试，覆盖 Err.Raise 778、外层 handler 后续赋值、Err.Number/Source/Description 保留与根调用帧恢复；测试已升级为 `On Error GoTo Failed` + 标签读取错误元数据 + `Resume Next`（提交 f81a14e、58a3b03、e52cfb9）。另增加处理器自身 `On Error GoTo Failed` / `Resume Next` 局部处理测试（`TestWithEventsHandlerGoToResumeNextHandlesItsOwnError`，提交 cd8d77c），并验证局部恢复后 `Err.Number=0`、`Error()` 保留最近错误描述（提交 d090fdd）。待可诊断 Go 1.23 CI 验收，暂不勾选。
 
 
 ### P6-WITHEVENTS-UNICODE-FOLD — Unicode 标识符大小写折叠与事件处理器匹配（2026-12-03）
