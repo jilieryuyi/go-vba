@@ -347,3 +347,109 @@ func TestMultiTargetReDimPreflightsEveryTargetBeforeMutation(t *testing.T) {
 		}
 	})
 }
+
+
+func TestMultiTargetReDimPreserveAndDuplicateValidation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 1})
+	source := `
+Dim firstValues() As Long
+Dim secondValues() As Long
+ReDim firstValues(-1 To 1), secondValues(4 To 6)
+firstValues(0) = 17
+secondValues(5) = 29
+ReDim Preserve firstValues(-1 To 3), secondValues(4 To 8)
+`
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("multi-target ReDim Preserve: %v", err)
+	}
+	for expression, want := range map[string]int64{"firstValues(0)": 17, "secondValues(5)": 29} {
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Fatalf("%s = %v, want %d", expression, value, want)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("ReDim firstValues(0 To 1), firstValues(2 To 3)")); err == nil {
+		t.Fatal("duplicate target in one ReDim statement must fail")
+	}
+	boundsValue, err := ctx.Resolve("firstValues")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := boundsValue.ArrayBounds()
+	if err != nil || len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 3}) {
+		t.Fatalf("duplicate ReDim changed original bounds: %v, err=%v", bounds, err)
+	}
+}
+
+func TestMultiTargetErasePreflightsAllTargets(t *testing.T) {
+	t.Run("later non-array target leaves earlier array unchanged", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.Execute(parseStatementsForContext(`
+Dim firstValues() As Long
+Dim notAnArray As Long
+ReDim firstValues(2 To 3)
+firstValues(2) = 41
+notAnArray = 9
+`)); err != nil {
+			t.Fatalf("setup: %v", err)
+		}
+		if err := ctx.Execute(parseStatementsForContext("Erase firstValues, notAnArray")); err == nil {
+			t.Fatal("Erase must reject a non-array later target")
+		}
+		value, err := ctx.Evaluate(parseExpressionForContext("firstValues(2)"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != 41 {
+			t.Fatalf("firstValues(2) = %v after failed Erase, want 41", value)
+		}
+	})
+
+	t.Run("valid dynamic and fixed arrays erase together", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.Execute(parseStatementsForContext(`
+Dim dynamicValues() As Long
+Dim fixedValues(1 To 2) As Long
+ReDim dynamicValues(-2 To 0)
+dynamicValues(-2) = 5
+fixedValues(1) = 8
+Erase dynamicValues, fixedValues
+`)); err != nil {
+			t.Fatalf("multi-target Erase: %v", err)
+		}
+		dynamic, err := ctx.Resolve("dynamicValues")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dynamic.IsArrayAllocated() {
+			t.Fatal("dynamic array should be unallocated after Erase")
+		}
+		fixed, err := ctx.Evaluate(parseExpressionForContext("fixedValues(1)"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := fixed.Int64(); got != 0 {
+			t.Fatalf("fixedValues(1) = %v after Erase, want 0", fixed)
+		}
+	})
+
+	t.Run("duplicate target rejected without mutation", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.Execute(parseStatementsForContext("Dim values() As Long: ReDim values(0 To 1): values(0) = 12")); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.Execute(parseStatementsForContext("Erase values, values")); err == nil {
+			t.Fatal("duplicate Erase target must fail")
+		}
+		value, err := ctx.Evaluate(parseExpressionForContext("values(0)"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != 12 {
+			t.Fatalf("values(0) = %v after duplicate Erase, want 12", value)
+		}
+	})
+}
