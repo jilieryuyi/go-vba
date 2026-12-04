@@ -1,3 +1,13 @@
+## 2026-12-04 — 类实例 Optional 默认值作用域
+
+- 类实例 Optional 默认值现通过 `bindOptionalClassProcedureArgument` 在实例字段/类成员上下文中求值，恢复调用方上下文；覆盖类方法、Property Let/Set 的 AST 调用和宿主调用参数绑定。
+- 新增测试验证调用方同名变量 99 不会覆盖类实例字段默认值 7。
+- 不要在 `RegisterModule` 单模块路径直接调用 `AnalyzeProjectSemantics`：项目语义分析需要完整 Project scopes/reference resolver，单模块误用会破坏跨模块常量。下一步检查项目加载 API 的实际入口，再决定在哪里接入完整验证。
+- CI Run `47272223122` failure，步骤与日志未返回，暂不能判断测试结果。
+- 提交：`f916e1429c9777262f18bfd9370bf464a3c1af19`、`10fde54e38e2f83a7babc9fda8de9533047b543f`、`f9e59d021e0c3e29a214c0e50ee43e2876a1f55c`。
+
+---
+
 ## 2026-12-04 — Optional 默认值声明模块作用域修复
 
 - 普通过程省略 Optional 参数现在在声明模块环境中求值，而非调用方环境；求值前临时切换 Variables、Options 和 currentModule，结束后恢复调用方状态。
