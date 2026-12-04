@@ -5070,3 +5070,10 @@
 
 - 最新提交 `79b825d8` 对应 Go Actions run #4106（Go 1.23）为 failure；Job 返回 `steps: null`、`logs_url: null`，拉取日志返回 BlobNotFound，无法判定源码编译/测试失败原因。
 - 尝试在 Go 1.23.2 环境克隆仓库运行定向测试，但执行环境无法解析 github.com，仓库未能克隆，因此本轮仍没有本地 gofmt/go test/go vet 结果。
+
+### 2026-12-04 — 外部接口视图强制 ByVal 参数路径补齐
+- invokeProcedureDeclaration 的普通 ByVal 参数与函数返回值已有 interfaceViewValue 转换；本轮补齐 ByRef 参数通过额外括号强制 ByVal 时的临时参数转换。
+- 强制 ByVal 分支现在在对象类型验证后创建目标 externalInterfaceView，使过程帧中的临时参数可按目标接口静态类型分派；原始宿主对象身份保持不变，临时变量仍不写回调用方。
+- 新增 TestForcedByValExternalInterfaceArgumentCreatesTypedView 覆盖接口静态类型和对象身份。
+- 提交：d6f3c615（实现）、24b17e88（测试）。
+- CI：Go Actions run #4173 failure；Job 没有返回 steps/logs，日志 BlobNotFound，不能归因为源码测试失败或成功。当前执行环境无法解析 github.com，未能本地克隆运行 Go 1.23 测试；gofmt/go test/go vet 均未验证。
