@@ -2504,3 +2504,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 增加 legacy Write “先改值后 panic、随后补偿成功”与 versioned CAS “提交后 panic、不得使用旧 token 重试”两组回归测试。
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
 - **提交：** `8777670e0b70fc833034ebfeac740919017d6b58`、`543bede6e17475cd3f3d7ba824c9c481db3be7b6`、`75c5566d042ebf4cff665da1f0e96d58ff6f70f8`。
+
+
+### P10-HOST-ROLLBACK-PANIC-CONTINUATION — 回滚 panic 隔离与多 location 清理继续性
+
+- [x] 覆盖单 location 的初始 Write panic + rollback Write panic；确认主错误和回滚错误分别保留，panic payload 的 error 链可通过 errors.Is 检索，并将 Host storage 标记为可能不一致。
+- [x] 覆盖多 location 逆序补偿：第二个 location 初始写回 panic，第一个 location 回滚 panic；确认回滚循环不会因首个恢复失败而中止，后续 location 仍成功恢复。
+- [ ] 增加 versioned array CompareAndWriteArray panic、rollback panic 与元数据快照一致性测试。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
+- **测试提交：** `792e661e6f10a3a7acd867ea099e19c5772fd471`、`2889dc527b6e1848778f594d9584debc3dd0a3bc`。
