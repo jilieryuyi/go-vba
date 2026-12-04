@@ -2322,7 +2322,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 设计乐观版本令牌协议：metadata 与 Read 同版本、提交前版本校验、冲突错误类型及部分提交后的恢复语义。
 - [x] 增加独立 EvaluationContext 并发调用同一 Host location 的 lost-update 回归测试（4 个执行上下文 × 50 次递增，共享 mutex lease）。\n- [ ] 增加数组 metadata/值版本一致性与外部无 lease 写入冲突测试。
 - [ ] 增加不同 Host location 并行执行测试，确保无解释器全局锁。
-- [x] 增加 lease 获取稳定顺序、写回期间持有、获取失败逆序释放的单元测试。\n- [x] 增加同 identity 后续 wrapper 提供 lease、release panic 转错误的单元测试。\n- [ ] 增加 Host 回调重入、调用期间 panic/提前返回和多 storage 部分提交测试。
+- [x] 增加 lease 获取稳定顺序、写回期间持有、获取失败逆序释放的单元测试。\n- [x] 增加同 identity 后续 wrapper 提供 lease、release panic 转错误的单元测试。\n- [x] 增加后续 lease Acquire panic 时释放此前已取得租约的测试。\n- [ ] 增加 Host 回调重入、调用期间 panic/提前返回和多 storage 部分提交测试。
 - [ ] Go 1.23 下执行定向测试、全量 `go test ./...`、`go test -race ./...`、`go vet ./...` 并取得可诊断 CI 结果。
 - **设计文档：** `docs/HOST_ADAPTER_CONCURRENCY.md`。
 - **当前边界：** 本批仅固化契约与验收矩阵；尚未引入事务接口，也未声称当前实现具备并发隔离。
@@ -2355,7 +2355,15 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 增加 4 个独立 EvaluationContext 并发调用同一 Host ByRef location 的测试，每个上下文执行 50 次递增，验证共享 mutex lease 下最终值为 200。
 - [x] 增加同 identity 首个 wrapper 不支持 lease、后续 alias wrapper 提供 lease 的覆盖。
 - [x] 增加 release callback panic 被转换为可检查错误的覆盖。
-- [ ] 增加不同 Host location 无全局锁并行执行的测试。
+- [x] 增加不同 Host location 的并行租约获取测试，验证解释器不通过全局锁串行化独立 location。
 - [ ] 增加数组 metadata/Read 版本一致性、无 lease 外部写入冲突检测测试。
 - [ ] Go 1.23 定向/全量/race/vet 验证。
 - **提交：** `7fac1d9`、`d7c81c3`、`6fbc975`、`ccacf3a`。
+
+
+### P10-HOST-LEASE-PANIC-PARALLEL — 租约异常清理与独立位置并行
+
+- [x] 后续 location 的 AcquireArgumentLease panic 时，逆序释放此前成功获取的 lease，并保留 panic 传播行为。
+- [x] 两个独立 Host location 可同时进入各自的 lease 获取阶段，不受解释器全局锁串行化。
+- [ ] 进一步覆盖多 lease release 同时失败时的错误聚合，以及 Host 执行阶段 panic 的 defer 清理。
+- **提交：** `54e351f`。
