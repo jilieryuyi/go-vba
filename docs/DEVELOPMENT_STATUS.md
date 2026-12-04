@@ -6737,3 +6737,11 @@
 - Extended `InvokePublicProcedureWithHostArguments` to collect trailing positional Host arguments into a VBA `ParamArray` Variant array, delegating the final array construction to the existing `InvokePublicProcedure` binder. Added `TestStandardModuleHostParamArrayCollectsTrailingPositionalArguments`. Host ByRef array arguments remain explicitly unsupported; ParamArray elements are ByVal values.
 
 - Follow-up correction: the Host ParamArray collector now forwards variadic entries into `InvokePublicProcedure` rather than skipping them; commit `679ad93`. The initial `661fd02`/`adbe9e9` implementation had an unreachable variadic forwarding branch, corrected before closing this session.
+
+## 2026-12-04 — Host 参数绑定接入共享规划器
+
+- 新增 `planHostProcedureArgumentPositions`，复用 `findNamedParameterIndex`、`nextUnassignedParameterIndex` 与 `validatePlannedRequiredParameters`，统一 Host 标准模块调用与源码过程调用的位置/命名参数规则、Optional 缺省校验、ParamArray 槽位规划和 ByVal 声明数组拒绝规则。
+- `InvokePublicProcedureWithHostArguments` 删除独立的参数位置解析循环，改为先生成轻量 Host binding inputs，再调用共享规划器；Host 引用读取仍发生在完整参数形状预检之后。
+- 新增 `TestPlanHostProcedureArgumentPositionsSharesProcedureRules`，覆盖混合位置/命名参数、大小写不敏感命名、ParamArray 尾部收集、Optional Variant Missing、非法 ParamArray Missing、命名后位置参数、未知命名参数。
+- 提交：`c7de635` 共享规划器，`c2e9bf5` Host 入口接入，`4627ab2` ByVal 数组规则对齐，`94acfcd` 规划器测试。
+- 未获得本地 Go 测试结果；GitHub Actions Runner 基础设施故障需继续确认，不宣称通过。
