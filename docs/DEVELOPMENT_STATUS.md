@@ -8017,3 +8017,13 @@
 - 测试提交：`26f9963ef0b9487b3c5e54fc460ba423ecfb47fc`；移除重复 helper 方法：`b6d035e433bbf27b797405a967dd61c93e46112e`。
 - 未运行本地 Go 测试；待检查 Actions。该测试验证 Host panic 的跨层清理，不代表支持同一 Context 并发执行。
 - `b6d035e` 对应 Go 1.23 workflow Run #6045 结束为 failure；Job `145406587735` 仍返回 `steps=null`、`logs_url=null`。目前无法判断测试是否实际启动，新增 panic 回归没有可核验的 CI 通过证据。
+
+
+## 2026-12-05 — VersionedArray snapshot value integrity
+
+- 在 internal/interpreter/host_procedure_versioned_array_test.go 增加 malformed atomic snapshot 回归：Host 返回非数组 Variant、Variant 自身 bounds 与 metadata 不一致、数组元素默认值与 metadata 不一致。
+- 三种情况均要求在 VBA procedure 执行前拒绝；断言 metadata/snapshot 各一次、CAS 与 legacy Read/Write 均为零，后续标量 Host 参数不写回，版本 token 不变化。
+- 测试提交：5b45cb45165e5d5c244e632b6f61aa1bd1bc718c。
+- 尚未取得该提交的 workflow run；本轮未执行本地 Go 命令。测试代码提交不等于编译或测试通过。
+- 计划统计：新增 2 个复选框，1 项测试覆盖交付、1 项 Go 1.23 CI 验收待完成；按当前计划清单重新统计。
+- 下一步：补齐 snapshot value 的数组 rank / bounds / element declaration 一致性组合，以及跨 wrapper transaction handle 可执行契约；优先恢复 Go 1.23 CI 的可诊断日志。
