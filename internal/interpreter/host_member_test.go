@@ -869,3 +869,102 @@ End Sub
 		t.Fatalf("Host dispatch did not receive ByRef argument: %+v", host.request.Arguments)
 	}
 }
+
+
+type parsedHostAliasDispatch struct {
+	secondObserved int64
+	firstIsReference bool
+	secondIsReference bool
+}
+
+func (*parsedHostAliasDispatch) VBATypeName() string { return "IParsedHostAliasDispatch" }
+
+func (host *parsedHostAliasDispatch) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if !strings.EqualFold(request.MemberName, "MutateBoth") || request.InvokeKind != runtime.DispatchInvokeMethod {
+		return runtime.Variant{}, fmt.Errorf("unexpected dispatch %s %s", request.MemberName, request.InvokeKind)
+	}
+	if len(request.Arguments) != 2 {
+		return runtime.Variant{}, fmt.Errorf("MutateBoth got %d arguments, want 2", len(request.Arguments))
+	}
+	first, second := request.Arguments[0], request.Arguments[1]
+	host.firstIsReference = first.ByReference && first.Reference != nil
+	host.secondIsReference = second.ByReference && second.Reference != nil
+	if !host.firstIsReference || !host.secondIsReference {
+		return runtime.Variant{}, fmt.Errorf("expected two live ByRef references: %+v", request.Arguments)
+	}
+	if err := first.Reference.Write(runtime.Long(20)); err != nil {
+		return runtime.Variant{}, err
+	}
+	observed, err := second.Reference.Read()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	host.secondObserved, err = observed.Int64()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if err := second.Reference.Write(runtime.Long(int32(host.secondObserved + 2))); err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.Empty(), nil
+}
+
+func TestHostByRefAliasIsPreservedThroughParsedVBAProcedure(t *testing.T) {
+	host := &parsedHostAliasDispatch{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{PARSED-HOST-ALIAS}", Version: "1.0", LCID: "0"},
+		Name: "ParsedHostAlias",
+		Types: []typelib.Type{{Name: "IParsedHostAliasDispatch", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "MutateBoth", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{
+				{Name: "first", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+				{Name: "second", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+			},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+		t.Fatalf("register Host alias method: %v", err)
+	}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("counter", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+
+	source := `Option Explicit
+Public Sub MutateAlias(ByVal target As Object, ByRef amount As Long)
+    target.MutateBoth amount, amount
+End Sub
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("HostByRefAliasModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register parsed VBA module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("MutateAlias(obj, counter)")); err != nil {
+		t.Fatalf("execute parsed alias procedure: %v", err)
+	}
+	value, err := ctx.Resolve("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 22 {
+		t.Fatalf("counter after aliased Host writes = %d, want 22", got)
+	}
+	if host.secondObserved != 20 {
+		t.Fatalf("second Host ByRef alias observed %d, want shared value 20", host.secondObserved)
+	}
+	if !host.firstIsReference || !host.secondIsReference {
+		t.Fatalf("Host arguments did not preserve both ByRef references")
+	}
+}
