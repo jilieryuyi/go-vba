@@ -1,3 +1,14 @@
+# 2026-12-04 跨项目 Class 内部类型依赖递归扫描
+
+- 将 Class 依赖发现从“仅解析 Consumer 直接声明的类型”扩展为工作队列：每发现一个引用 Class，就扫描其字段、过程参数/返回值、事件/外部声明，以及过程体内局部变量声明的类型引用；继续处理新发现的 Class，直到依赖闭包稳定。
+- 依赖解析以 Class 所属 Project 的语义分析结果为准。对于该项目自身声明的 Enum，导入原始声明并保留项目身份；对于该项目引用的 Enum/UDT/Class，使用该项目自己的 Reference Resolver 解析，避免按 Consumer 的同名类型重新绑定。
+- Class 自身的 UDT 签名依赖通过拥有项目的引用别名导入既有递归 UDT 图；Class 依赖的外部 Class 会继续收集其 Implements 契约并加入后续扫描队列。
+- 新增端到端回归测试：Consumer 仅引用 Worker Class Library；Worker 的公开方法签名依赖另一个 Mode Library 中的 Public Enum RunMode 和 Public UDT Payload；启动 Consumer 时验证两种类型都被自动装配，且 Enum/UDT 身份仍指向 Mode Library。
+- 当前边界：同一引用项目内的 Class 依赖、其对其他直接引用项目的 Enum/UDT/Class 依赖已进入扫描闭包；跨多层间接引用项目的 UDT 依赖、不同 Project Identity 下同名 Class 的运行时隔离、跨项目 Class 参数/字段依赖的严格拓扑注册顺序仍需继续处理。Class 实例生命周期与 Office Host Adapter 仍按既有路线推进。
+- 未执行本地 Go 命令。最新 Actions Run 待查询；此前 Actions Job 仍出现 steps/logs 为空，不能据此声称 gofmt/go test/go vet 通过。
+
+---
+
 # 2026-12-04 跨项目 Class 类型首版装配
 
 - 扩展 `ProjectExportView`：仅将带有 `VB_Exposed = True` 的 Class Module 作为项目级 Class 类型导出；Class 实例成员不会被错误摊平为项目级过程/变量导出。未显式暴露的 Class 仍保持项目内部类型。
