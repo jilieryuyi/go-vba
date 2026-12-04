@@ -514,3 +514,61 @@ func TestErrorRaisedInsideActiveHandlerPropagatesOutward(t *testing.T) {
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+// VBA searches outward when an error occurs inside an active handler: the
+// active handler cannot re-enter, but an enabled, inactive caller handler can.
+func TestErrorInsideActiveMiddleHandlerSkipsToInactiveOuterHandler(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ActiveHandlerUnwind", Declarations: []ast.Declaration{
+		procedure("ActiveHandlerLeafFailure", ast.SubProcedure, nil, nil,
+			"Err.Raise 716, \"leaf.from.active.handler\", \"leaf failure\""),
+		procedure("MiddleHandlerCallsFailingLeaf", ast.SubProcedure, nil, nil,
+			"On Error GoTo MiddleFailed\nErr.Raise 715, \"middle.initial\", \"middle initial failure\"\nExit Sub\nMiddleFailed:\nmiddleNumber = Err.Number\nActiveHandlerLeafFailure\nResume Next"),
+		procedure("OuterHandlerCatchesPastActiveMiddle", ast.SubProcedure, nil, nil,
+			"On Error GoTo OuterFailed\nMiddleHandlerCallsFailingLeaf\nafterNestedCall = 1\nExit Sub\nOuterFailed:\nouterNumber = Err.Number\nouterSource = Err.Source\nouterDescription = Err.Description\nResume Next"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"middleNumber": runtime.Long(0),
+		"outerNumber": runtime.Long(0),
+		"outerSource": runtime.String(""),
+		"outerDescription": runtime.String(""),
+		"afterNestedCall": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("OuterHandlerCatchesPastActiveMiddle")); err != nil {
+		t.Fatalf("outer inactive handler should receive error past active middle handler: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"middleNumber": 715,
+		"outerNumber": 716,
+		"afterNestedCall": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"outerSource": "leaf.from.active.handler",
+		"outerDescription": "leaf failure",
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
