@@ -617,3 +617,54 @@ func TestHostProcedureVersionedArraySelectsFirstCapableAliasInArgumentOrder(t *t
 		t.Fatalf("version = %q, want v1-next", storage.version)
 	}
 }
+
+
+// changingSnapshotMetadataArrayReference simulates an Adapter whose declaration
+// metadata changes between preflight and its atomic value/metadata/version read.
+type changingSnapshotMetadataArrayReference struct {
+	*versionedHostArrayTestReference
+	snapshotMetadata runtime.ArrayArgumentMetadata
+}
+
+func (r *changingSnapshotMetadataArrayReference) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
+	r.snapshotCalls++
+	return r.value.Clone(), r.snapshotMetadata.Clone(), r.version, nil
+}
+
+func TestHostProcedureVersionedArrayRejectsMetadataChangedAfterPreflight(t *testing.T) {
+	const moduleName = "HostVersionedArrayMetadataChangedDuringSnapshot"
+	ctx, storage, marker := newVersionedArrayTestFixture(t, moduleName, "values(0) = 777: marker = marker + 1", true)
+	changedBounds := []runtime.ArrayBound{{Lower: -1, Upper: 2}}
+	reference := &changingSnapshotMetadataArrayReference{
+		versionedHostArrayTestReference: storage,
+		snapshotMetadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: changedBounds,
+		},
+	}
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+		{Value: runtime.Empty(), Reference: marker},
+	})
+	if err == nil {
+		t.Fatal("expected atomic snapshot metadata differing from preflight to be rejected")
+	}
+	if !strings.Contains(err.Error(), "metadata changed after declaration preflight") {
+		t.Fatalf("error = %v, want metadata-change diagnostic", err)
+	}
+	if storage.metadataCalls != 1 || storage.snapshotCalls != 1 || storage.compareCalls != 0 {
+		t.Fatalf("metadata/snapshot/CAS calls = %d/%d/%d, want 1/1/0",
+			storage.metadataCalls, storage.snapshotCalls, storage.compareCalls)
+	}
+	if marker.writes != 0 {
+		t.Fatalf("later Host argument was written despite rejected snapshot: writes=%d", marker.writes)
+	}
+	if got, _ := marker.value.Int64(); got != 5 {
+		t.Fatalf("marker = %d, want unchanged 5", got)
+	}
+	bounds, boundsErr := storage.value.ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+		t.Fatalf("Host array changed before snapshot validation: %#v, %v", bounds, boundsErr)
+	}
+}
