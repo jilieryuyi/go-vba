@@ -1974,8 +1974,8 @@ func TestStandardModuleHostByRefRollbackFailureAggregatesPrimaryAndRestoreErrors
 		!errors.Is(err, restoreFailure) || !writeFailure.StorageMayBeInconsistent() {
 		t.Fatalf("rollback failures = %#v; want input 1 failure and potentially inconsistent storage", writeFailure.RollbackErrors)
 	}
-	var rollbackFailure HostArgumentRollbackError
-	if !errors.As(err, &rollbackFailure) || rollbackFailure.InputIndex != 1 || !errors.Is(rollbackFailure, restoreFailure) {
+	var rollbackFailure *HostArgumentRollbackError
+	if !errors.As(err, &rollbackFailure) || rollbackFailure == nil || rollbackFailure.InputIndex != 1 || !errors.Is(rollbackFailure, restoreFailure) {
 		t.Fatalf("errors.As rollback error = %#v; want typed input 1 restore failure", rollbackFailure)
 	}
 	if got, _ := first.value.Int64(); got != 11 {
