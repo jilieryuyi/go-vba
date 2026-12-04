@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -388,5 +389,76 @@ func TestHostProcedureVersionedArrayEmptyRollbackTokenReportsUncertainty(t *test
 	bounds, boundsErr := array.value.ArrayBounds()
 	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
 		t.Fatalf("rollback value was not restored: %#v, %v", bounds, boundsErr)
+	}
+}
+
+
+func TestHostProcedureVersionedArrayPreserveRetainsEnumAndUDTIdentity(t *testing.T) {
+	for _, kind := range []string{"Enum", "UDT"} {
+		t.Run(kind, func(t *testing.T) {
+			const moduleNamePrefix = "HostVersionedArrayTyped"
+			moduleName := moduleNamePrefix + kind
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			var elementType *ast.TypeReference
+			var elementDefault runtime.Variant
+			var identity string
+			body := "ReDim Preserve values(-1 To 2): values(2) = 2"
+			module := &ast.Module{Name: moduleName, Kind: ast.StandardModule}
+			if kind == "Enum" {
+				elementType = &ast.TypeReference{Name: "Mode"}
+				module.Declarations = append(module.Declarations,
+					&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}})
+			} else {
+				elementType = udtType("Record")
+				body = "ReDim Preserve values(-1 To 2): values(2).Value = 77"
+				module.Declarations = append(module.Declarations,
+					&ast.UserTypeDeclaration{Name: "Record", Access: ast.PublicAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}})
+			}
+			module.Declarations = append(module.Declarations, procedure("Mutate", ast.SubProcedure, []*ast.Parameter{{
+				Name: "values", Type: elementType, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}},
+			}}, nil, body))
+			if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+			ctx.currentModule = ctx.modules[normalizeIdentifier(moduleName)]
+			if kind == "Enum" {
+				_, identity = ctx.declaredEnumType(elementType)
+				var err error
+				elementDefault, err = runtime.Long(0).WithEnumType("Mode", identity)
+				if err != nil { t.Fatal(err) }
+			} else {
+				identity = ctx.userTypeIdentity("Record")
+				elementDefault = runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(0)})
+			}
+			if identity == "" { t.Fatal("typed declaration identity is empty") }
+			bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+			value, err := runtime.ArrayWithBounds(bounds, elementDefault)
+			if err != nil { t.Fatal(err) }
+			array := &versionedHostArrayTestReference{
+				identity: "versioned-" + moduleName, value: value,
+				metadata: runtime.ArrayArgumentMetadata{ElementDefault: elementDefault, ElementTypeIdentity: identity, Bounds: bounds},
+				version: "v1",
+			}
+			_, _, err = ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{{Value: runtime.Empty(), Reference: array}})
+			if err != nil { t.Fatalf("invoke typed %s array: %v", kind, err) }
+			if array.snapshotCalls != 1 || array.compareCalls != 1 { t.Fatalf("snapshot/CAS calls = %d/%d, want 1/1", array.snapshotCalls, array.compareCalls) }
+			if array.metadata.ElementTypeIdentity != identity { t.Fatalf("metadata type identity = %q, want %q", array.metadata.ElementTypeIdentity, identity) }
+			if array.metadata.ElementDefault.Kind() != elementDefault.Kind() { t.Fatalf("metadata element default kind = %s, want %s", array.metadata.ElementDefault.Kind(), elementDefault.Kind()) }
+			got, err := array.value.ArrayAt([]int64{2})
+			if err != nil { t.Fatal(err) }
+			if kind == "Enum" {
+				name, gotIdentity, tagged := got.EnumType()
+				number, numberErr := got.Int64()
+				if !tagged || !strings.EqualFold(name, "Mode") || gotIdentity != identity || numberErr != nil || number != 2 {
+					t.Fatalf("Enum element = %v (%q/%q/%v), %v", got, name, gotIdentity, tagged, numberErr)
+				}
+			} else {
+				name, nameErr := got.UserDefinedTypeName()
+				gotIdentity, identityErr := got.UserDefinedTypeIdentity()
+				field, fieldErr := got.Field("Value")
+				number, numberErr := field.Int64()
+				if nameErr != nil || !strings.EqualFold(name, "Record") || identityErr != nil || gotIdentity != identity || fieldErr != nil || numberErr != nil || number != 77 {
+					t.Fatalf("UDT element = %v identity=%q/%v field=%v/%v", got, gotIdentity, identityErr, field, numberErr)
+				}
+			}
+		})
 	}
 }
