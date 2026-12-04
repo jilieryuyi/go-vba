@@ -7954,3 +7954,11 @@
 - Runtime/Interpreter 实现提交：`f8138dcee9b8671fe46939f5cd15b3de47ad38e3`、`f3f449d6844f47f8cafcd4aa6231a7f3075754bb`；测试提交：`5cfb1ff524706d83cff2fd6cf4e00a9eee9c9e0f`；协议文档提交：`e582b2854cad02d159c0b6c764f818129f3260b6`。
 - 尚未取得 Go 1.23 Actions 执行结果，也未在本环境运行 gofmt/go test/race/vet；本节记录的是实现与测试代码已提交，不代表验收通过。
 - 后续 push 触发 Go 1.23 Actions Run #5998，结论为 failure；Jobs API 未返回 steps，日志下载返回 BlobNotFound，无法据此定位源码或测试失败原因。该 Run 不能作为通过证据，也不能据此断言本轮新增用例已运行。
+
+## 2026-12-05 — Versioned Host 数组跨 Context 并发租约测试
+
+- 新增 `TestHostProcedureVersionedArrayLeasePreventsLostUpdatesAcrossContexts`：8 个独立 EvaluationContext 并发执行，每个执行 25 次同一 Host 数组元素递增。
+- 测试 Adapter 通过共享 mutex 实现 `ArgumentReferenceLease`，并通过同一 wrapper 提供原子数组快照、CAS 与 transaction identity；lease 覆盖 preflight metadata、snapshot、VBA staging 和 CAS 提交。
+- 断言最终值为 200，且成功快照/CAS 次数各为 200，用于检测跨 Context 的 lost update。
+- 测试提交：`27c7ae7fb9c98dc49665fa96e69b0e89e034ebd8`、`25a93062973640077e79cd7df960dd226ce5f35e`。
+- 最新 Go 1.23 Actions Run #6001 对应提交 `25a9306`，3 秒内失败；Jobs API 未返回 steps，无法取得可诊断日志。尚不能据此判断新增并发测试是否执行或通过；本地未运行 Go 工具链。
