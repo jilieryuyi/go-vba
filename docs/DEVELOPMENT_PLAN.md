@@ -189,7 +189,8 @@
 - [ ] P6-07 使用模拟 Host 验证适配协议
 - [ ] P6-08 扩展文件系统标准库能力（FileLen/FileDateTime/GetAttr/CurDir、Dir、FreeFile/EOF/LOF/Loc/Seek 及 Open/Close/Print#/Write#/Input#/Line Input#/Get/Put 首版已实现；FileCopy/Kill/MkDir/RmDir/ChDir、Lock/Unlock 已有子集；完整 VBA 文件语义与 Provider/Office 差分仍待完成）
 - [ ] P6-08-IO-ERR-DIAG 完善 Sequential/Binary/Random Read/Write/Get/Put 部分读写诊断：错误链保留、实际字节数/记录号上下文、VBA Err.Number 映射及 Go 1.23 CI 验收
-- [ ] P6-09 实现 Error / Error$ 错误描述查询：最近引发错误记录、编号目录查找、HRESULT 映射及返回类型/词法兼容（Error() / Error(number) / Error$ 已有初版实现；覆盖 FACILITY_CONTROL 与常见 Automation HRESULT 的映射及回归测试；Error 与 Error$ 的静态返回类型差异、完整 HRESULT 表、Err 属性在 On Error / Resume / Exit 处的清除时序、CI 与 Office 差分尚未验收）
+- [ ] P6-09 实现 Error / Error$ 错误描述查询：最近引发错误记录、编号目录查找、HRESULT 映射及返回类型/词法兼容（已增加 `HRESULTError` 显式承载与通用错误分类映射；HostError.Number=0 时可由 Cause 推导已知 VBA 错误号，显式非零 Host Number 优先；Runtime 和 VBA 源码 E2E 测试已提交，CI 验收待完成）
+- [ ] P6-09-HRESULT-PIPE 将 HRESULT 归一化接入 Host Adapter 的真实 Automation 错误提取：覆盖 Windows COM HRESULT 来源、HostError 元数据合并、未知 HRESULT 保留与 Go 1.23/Windows 差分验收（Error() / Error(number) / Error$ 已有初版实现；覆盖 FACILITY_CONTROL 与常见 Automation HRESULT 的映射及回归测试；Error 与 Error$ 的静态返回类型差异、完整 HRESULT 表、Err 属性在 On Error / Resume / Exit 处的清除时序、CI 与 Office 差分尚未验收）
 **验收：** 语言核心不依赖具体 Office 实现；模拟宿主可验证成员访问和错误传递；未授权能力不可调用。
 
 ### P7 — 兼容性验证与发布准备
