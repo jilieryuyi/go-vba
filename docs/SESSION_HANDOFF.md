@@ -1,3 +1,13 @@
+## 2026-12-04 — Optional 枚举常量默认值语法对齐
+
+- Parser 的 PAR217 现在允许单层 `EnumName.Member` 候选表达式；实际枚举身份和常量依赖仍由 semantic resolver 判定。普通对象成员访问不能通过 SEM026。
+- 新增 qualified enum parser 回归，补充 MemberExpression nil 防御。
+- 现有 `DiagnoseOptionalParameterDefaults` 已覆盖 Const 递归依赖、Enum、内置常量、跨项目引用、循环检测和参数类型转换，并由 `AnalyzeProjectSemantics` 调用。
+- 提交：`1e91cec52dd12f7d0d42ff61eebd5e58a4ef70af`、`1db00e5e665bad104c175070536c5702562c80e5`、`70383829c82e6a23887147be12e2711cee9d94b9`。
+- 下一步：确保运行时注册模块也执行统一语义诊断；Optional 默认值应在声明模块环境求值，避免调用方同名变量污染默认值。
+
+---
+
 ## 2026-12-04 — Optional 默认表达式语法约束
 
 - Parser 新增 PAR217，拒绝 Optional 默认值中的函数调用、成员访问和 New 等执行型表达式。
