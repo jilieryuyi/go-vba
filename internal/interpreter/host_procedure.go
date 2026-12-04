@@ -54,6 +54,14 @@ func (e *HostArgumentAdapterPanicError) Error() string {
 	return fmt.Sprintf("Host adapter panicked during %s: %v", e.Operation, e.Value)
 }
 
+func (e *HostArgumentAdapterPanicError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	cause, _ := e.Value.(error)
+	return cause
+}
+
 func callHostAdapterWrite(operation string, call func() error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
