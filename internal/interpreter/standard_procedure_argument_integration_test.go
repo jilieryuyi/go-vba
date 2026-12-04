@@ -3661,3 +3661,64 @@ func TestStandardModuleHostByRefIdentitylessArraysKeepIndependentStages(t *testi
 		t.Fatalf("updated argument count = %d, want 2", len(updated))
 	}
 }
+
+
+// A successful ReDim Preserve write-back must publish matching metadata for
+// the next invocation, not just return a correctly shaped Variant to this call.
+func TestStandardModuleHostByRefArrayReDimPreserveMetadataIsReusableNextInvocation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	module := &ast.Module{
+		Name: "HostArrayReDimAcrossCalls",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Resize", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve values(-1 To 3): values(3) = 44"),
+			procedure("MutateNewBound", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(3) = values(3) + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := value.SetArrayAt([]int64{-1}, runtime.Long(11)); err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "host-array-redim-across-calls",
+		value: value,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	argument := func() []HostCallArgument {
+		return []HostCallArgument{{Value: runtime.Empty(), Reference: storage}}
+	}
+	if _, _, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayReDimAcrossCalls", "Resize", argument()); err != nil {
+		t.Fatalf("first invocation (ReDim Preserve): %v", err)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 3}}
+	if !equalHostArrayBounds(storage.metadata.Bounds, wantBounds) {
+		t.Fatalf("metadata after resize = %#v, want %#v", storage.metadata.Bounds, wantBounds)
+	}
+	if _, _, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayReDimAcrossCalls", "MutateNewBound", argument()); err != nil {
+		t.Fatalf("second invocation using newly allocated bound: %v", err)
+	}
+	if storage.reads != 2 || storage.writes != 2 {
+		t.Fatalf("cross-call Host reads/writes = %d/%d, want 2/2", storage.reads, storage.writes)
+	}
+	got, err := storage.value.ArrayAt([]int64{3})
+	if err != nil {
+		t.Fatalf("read newly allocated element after second invocation: %v", err)
+	}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 45 {
+		t.Fatalf("newly allocated element after second invocation = %v, %v; want 45", got, numberErr)
+	}
+	if !equalHostArrayBounds(storage.metadata.Bounds, wantBounds) {
+		t.Fatalf("metadata after second invocation = %#v, want %#v", storage.metadata.Bounds, wantBounds)
+	}
+}
