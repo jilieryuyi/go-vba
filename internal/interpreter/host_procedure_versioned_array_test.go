@@ -126,6 +126,46 @@ func TestHostProcedureVersionedArrayUsesAtomicSnapshotAndCASForReDim(t *testing.
 	if len(updated) != 1 || updated[0].Value.Kind() != runtime.ArrayKind { t.Fatalf("updated args = %#v", updated) }
 }
 
+func TestHostProcedureRollsBackVersionedArrayWhenLaterScalarCASConflicts(t *testing.T) {
+	const moduleName = "HostMixedVersionedArrayScalarRollback"
+	ctx, array, _ := newVersionedArrayTestFixture(t, moduleName,
+		"ReDim Preserve values(-1 To 3): values(3) = 44: scalar = scalar + 1", true)
+	scalar := &versionedHostArgumentReference{value: runtime.Long(5)}
+	scalar.externalUpdateOnCall = 1
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+		{Value: runtime.Empty(), Reference: scalar},
+	})
+	if !errors.Is(err, ErrHostArgumentVersionConflict) {
+		t.Fatalf("invoke error = %v, want scalar CAS conflict", err)
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) || writeErr.InputIndex != 2 {
+		t.Fatalf("write error = %#v (%v), want scalar failure at input 2", writeErr, err)
+	}
+	if writeErr.StorageMayBeInconsistent() || len(writeErr.RollbackErrors) != 0 {
+		t.Fatalf("array compensation should succeed: %#v", writeErr.RollbackErrors)
+	}
+	if array.compareCalls != 2 || array.version != "v1-next-next" {
+		t.Fatalf("array CAS/version = %d/%q, want commit plus rollback", array.compareCalls, array.version)
+	}
+	if !reflect.DeepEqual(array.metadata.Bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+		t.Fatalf("array metadata after compensation = %#v, want original bounds", array.metadata.Bounds)
+	}
+	bounds, boundsErr := array.value.ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+		t.Fatalf("array bounds after compensation = %#v, %v", bounds, boundsErr)
+	}
+	if scalar.compareCalls != 1 || scalar.writes != 0 {
+		t.Fatalf("scalar CAS/writes = %d/%d, want one conflicting CAS and no write", scalar.compareCalls, scalar.writes)
+	}
+	if got, _ := scalar.value.Int64(); got != 99 {
+		t.Fatalf("external scalar update = %d, want preserved value 99", got)
+	}
+}
+
+
 func TestHostProcedureVersionedArrayConflictPreservesExternalMutation(t *testing.T) {
 	const moduleName = "HostVersionedArrayConflict"
 	ctx, array, _ := newVersionedArrayTestFixture(t, moduleName, "ReDim Preserve values(-1 To 3): values(3) = 44", false)
