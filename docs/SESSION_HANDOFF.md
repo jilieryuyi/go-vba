@@ -1,3 +1,14 @@
+## 2026-12-05 — Host Array 连续 ReDim Preserve
+
+- 新增测试 `TestHostProcedureRepeatedReDimPreserveCommitsFinalArrayMetadataOnce`，文件：`internal/interpreter/host_procedure_repeated_redim_test.go`。
+- 真实 VBA 过程对同一 Host ByRef 动态数组连续执行两次 `ReDim Preserve`，并在两次扩展后分别写入元素。
+- 验收断言：Host Read/Write 均为 1 次；最终 Bounds 为 `-1 To 5`；Host 元数据 Bounds 与数组值一致；ElementDefault 和 ElementTypeIdentity 保持不变；原始及两次新增元素均保留。
+- 提交：`6a26170`。
+- 尚未获得该提交的 Actions push run；本地 clone 因 DNS 无法访问 GitHub，未运行 gofmt、定向测试、`go test ./...` 或 `go vet ./...`。
+- 最近 Run #5723（47411179704）仍失败于无 steps、无 logs_url 的 Job 初始化状态，不能据此判定代码测试失败或通过。
+- 下一步：在可诊断 Runner 上验证本测试；随后补充连续 ReDim 后的第二参数写回失败场景，确认多次内部数组变更仍只触发一次 Host commit，并在失败时恢复完整原始值与声明元数据。
+
+
 ## 2026-12-05 — Host Array 完整声明 metadata 回滚覆盖
 
 - 扩展 `hostArrayLifecycleTestReference` 测试夹具，新增 `metadataAfterWrite` 按 Write 序号替换完整 metadata 的能力，仅用于模拟 Host Adapter。
