@@ -1759,7 +1759,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 实现位置参数和命名参数到签名槽的绑定，命名参数不区分大小写。
 - [x] 区分 Optional 缺省 Missing 与显式 nil；保留 LCID/retval 隐藏槽。
 - [x] 实现 ParamArray 收集及未知参数、重复参数、过量位置参数、缺少必需参数诊断。
-- [ ] 将 BoundExternalMember 参数槽接入 interpreter HostObject 实际调用路径。
+- [x] 建立 BoundExternalMember 参数槽到 runtime.DispatchRequest 的严格转换边界（仍未连接 EvaluationContext 的自动 receiver 解析）。
 - [ ] 将 opaque 参数值转换为 runtime.Variant，并落实 Optional Default/LCID/retval 的 Adapter 策略。
 - [ ] 建立 ByRef l-value 引用槽和调用后回写协议。
 - [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
@@ -1791,7 +1791,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 参数槽保留 Missing、ByRef、Direction、Optional、Default、Variadic 元数据。
 - [x] 解释器优先调用可选 DispatchMemberInvoker，并保留旧接口 fallback。
 - [x] 增加解释器端到端测试验证 Dispatch 优先级及参数顺序。
-- [ ] 将 semantic.BindExternalMember 的 Type Library 元数据映射到 DispatchRequest。
+- [x] 提供 BuildExternalDispatchRequest，将 BoundExternalMember/BoundExternalArgument 映射到 DispatchRequest，传递 DISPID/InvokeKind/参数标志/默认值/ParamArray。
 - [ ] 实现 Property Get / Put / PutRef 分派路径及 ByRef 写回。
 - [ ] Go 定向测试与全量测试实际通过。
 - **提交：** `6270af36`、`7a8b0d7a`、`4f6bc726`。
