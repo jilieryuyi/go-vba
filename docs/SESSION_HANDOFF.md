@@ -1,3 +1,13 @@
+# 2026-12-05 — Host 存储一致性状态
+
+- `HostArgumentWriteError.StorageMayBeInconsistent()` 为调用方提供直接的风险判断：任一恢复失败即为 true；全部恢复写入成功为 false。
+- 注意 false 仅代表恢复调用成功，不保证外部观察者未见过中间写入，也不意味着跨引用原子性。真正原子提交仍需 Host 侧事务协调器。
+- 测试覆盖回滚失败/成功两种状态。
+- 提交：`ac52651`、`289d3cc`、`cca6da7`。未执行本地 Go 测试，CI 状态待核验。
+- 下一步：在引入事务 API 前先把引用 identity、别名去重、写回顺序与 Host adapter 能力边界梳理清楚；事务接口应由 Host 显式提供，不改变普通 ArgumentReference 的兼容性。
+
+---
+
 # 2026-12-05 — Host 事务错误链完善
 
 - Host 写回错误实现 Go 多错误展开，主写入失败与所有恢复失败均参与 `errors.Is` / `errors.As` 遍历。
