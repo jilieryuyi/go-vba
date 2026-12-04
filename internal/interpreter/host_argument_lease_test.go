@@ -1518,3 +1518,113 @@ func TestHostProcedureMarksVersionedArrayWritePanicAsUncertain(t *testing.T) {
 		t.Fatalf("simulated committed array bounds = %#v, err=%v", bounds, boundsErr)
 	}
 }
+
+
+type trackingVersionedHostArrayReference struct {
+	identity string
+	value runtime.Variant
+	metadata runtime.ArrayArgumentMetadata
+	version int
+	calls []string
+}
+
+func (r *trackingVersionedHostArrayReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+func (r *trackingVersionedHostArrayReference) Write(value runtime.Variant) error {
+	r.value = value.Clone()
+	return nil
+}
+func (r *trackingVersionedHostArrayReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+func (r *trackingVersionedHostArrayReference) ArrayStorageIdentity() string {
+	return r.identity
+}
+func (r *trackingVersionedHostArrayReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	return r.metadata.Clone(), nil
+}
+func (r *trackingVersionedHostArrayReference) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
+	return r.value.Clone(), r.metadata.Clone(), fmt.Sprintf("v%d", r.version), nil
+}
+func (r *trackingVersionedHostArrayReference) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
+	r.calls = append(r.calls, expected)
+	if expected != fmt.Sprintf("v%d", r.version) {
+		return "", fmt.Errorf("array version conflict: got %s at v%d", expected, r.version)
+	}
+	r.value = value.Clone()
+	r.metadata = metadata.Clone()
+	r.version++
+	return fmt.Sprintf("v%d", r.version), nil
+}
+
+func TestHostProcedureRollsBackCommittedVersionedArrayAfterLaterWriteFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayRollbackAfterLaterFailure",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("AcceptBoth", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+				{Name: "scalar", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	originalMetadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: []runtime.ArrayBound{{Lower: -2, Upper: 3}, {Lower: 4, Upper: 5}},
+		Fixed: true,
+	}
+	originalValue, err := runtime.ArrayWithBounds(originalMetadata.Bounds, originalMetadata.ElementDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	arrayRef := &trackingVersionedHostArrayReference{
+		identity: "rollback-array",
+		value: originalValue.Clone(),
+		metadata: originalMetadata.Clone(),
+	}
+	scalarRef := &panicOnSelectedHostWriteReference{value: runtime.Long(9), panicOnWrite: 1}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayRollbackAfterLaterFailure", "AcceptBoth", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: arrayRef},
+		{Value: runtime.Empty(), Reference: scalarRef},
+	})
+	if err == nil {
+		t.Fatal("expected later scalar write panic")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	if writeErr.InputIndex != 2 {
+		t.Fatalf("failed input index = %d, want 2", writeErr.InputIndex)
+	}
+	if len(writeErr.RollbackErrors) != 0 {
+		t.Fatalf("rollback errors = %#v, want successful array compensation", writeErr.RollbackErrors)
+	}
+	if writeErr.StorageMayBeInconsistent() {
+		t.Fatal("successful versioned array compensation must leave storage consistent")
+	}
+	if len(arrayRef.calls) != 2 || arrayRef.calls[0] != "v0" || arrayRef.calls[1] != "v1" {
+		t.Fatalf("array CAS expected tokens = %#v, want [v0 v1] (rollback must use commit token)", arrayRef.calls)
+	}
+	if arrayRef.version != 2 {
+		t.Fatalf("array version = %d, want 2 after commit and compensation", arrayRef.version)
+	}
+	if !equalHostArrayMetadata(arrayRef.metadata, originalMetadata) {
+		t.Fatalf("array metadata after compensation = %#v, want original %#v", arrayRef.metadata, originalMetadata)
+	}
+	bounds, boundsErr := arrayRef.value.ArrayBounds()
+	if boundsErr != nil || !equalHostArrayBounds(bounds, originalMetadata.Bounds) {
+		t.Fatalf("array value bounds after compensation = %#v, err=%v", bounds, boundsErr)
+	}
+	if scalarRef.writes != 2 {
+		t.Fatalf("scalar writes = %d, want failed write plus successful rollback", scalarRef.writes)
+	}
+	if got, _ := scalarRef.value.Int64(); got != 9 {
+		t.Fatalf("scalar after compensation = %d, want original 9", got)
+	}
+}
