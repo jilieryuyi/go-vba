@@ -5763,3 +5763,12 @@
 - 过程局部变量、局部常量在 `If/For/For Each/Do/While/Select/With/Block` 等嵌套语句中索引时，统一继承同一过程的模块和项目身份；不改变 VBA 过程级局部作用域规则。
 - 新增 `TestProcedureParametersAndLocalsInheritProjectAndModuleIdentity`，覆盖参数及嵌套 `If` 中的局部变量。
 - 实现提交：`5172c999`；测试格式整理：`3144c756`。本轮尚未获得 CI 测试通过结果。
+
+
+# 2026-12-04 TypeReference 到 ResolvedType 的符号绑定
+
+- `semantic.Symbol` 新增 `DeclaredType` 与 `ReturnType` 元数据槽位，分别承载变量/参数/常量声明类型及过程返回类型。
+- `BuildProjectScopes` 在所有模块完成索引后执行 `bindDeclaredTypes`，利用 `ResolveTypeReference` 将模块变量、过程参数、过程局部变量/常量、函数返回类型及 UDT 字段绑定到 `ResolvedType`。Class 类型保留目标 `Symbol`、`ProjectIdentity` 与 `ModuleName`。
+- 无法解析的类型不在构建 Scope 时提前报错，仍交由既有 declaration type diagnostics 统一产生诊断，避免改变现有错误报告行为。
+- 新增 `TestBuildProjectScopesBindsDeclaredClassTypes`，覆盖模块变量、参数、局部变量及函数返回类型指向同一个 Class Symbol 的身份一致性。
+- 提交：`20b9e480`、`78e85e1d`、`ef5c1db0`。CI 执行结果待确认。
