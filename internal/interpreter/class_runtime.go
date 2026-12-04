@@ -1199,7 +1199,7 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 		if !parameter.Optional {
 			return fmt.Errorf("%w: %w: missing property index argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
-		bound, bindErr := bindOptionalProcedureArgument(caller, parameter)
+		bound, bindErr := bindOptionalClassProcedureArgument(caller, o, parameter)
 		if bindErr != nil {
 			return bindErr
 		}
@@ -1267,11 +1267,11 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 			return runtime.Variant{}, fmt.Errorf("%w: %w: missing property setter index argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
 		if parameter.Default != nil {
-			value, err := o.context.Evaluate(parameter.Default)
-			if err != nil {
-				return runtime.Variant{}, fmt.Errorf("optional property index %s: %w", parameter.Name, err)
+			bound, bindErr := bindOptionalClassProcedureArgument(o.context, o, parameter)
+			if bindErr != nil {
+				return runtime.Variant{}, fmt.Errorf("optional property index %s: %w", parameter.Name, bindErr)
 			}
-			arguments[i] = procedureArgument{value: value}
+			arguments[i] = bound
 		} else if isVariantParameter(parameter) {
 			arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
 		} else {
@@ -1290,7 +1290,7 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 	return o.invokeBound(procedure, arguments)
 }
 
-// hostMemberArgument builds a class-member argument when a host-facing
+// hostMemberArgument builds a class-member argument// hostMemberArgument builds a class-member argument when a host-facing
 // API supplies values rather than caller storage. A ByRef argument therefore
 // receives a private cell carrying the parameter's declared type metadata,
 // including fixed-width String, object, and UDT data.
@@ -1842,6 +1842,37 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 		arguments[i] = bound
 	}
 	return o.invokeBound(procedure, arguments)
+}
+
+
+func bindOptionalClassProcedureArgument(caller *EvaluationContext, instance *classInstance, parameter *ast.Parameter) (procedureArgument, error) {
+	if caller == nil || instance == nil || instance.class == nil {
+		return bindOptionalProcedureArgument(caller, parameter)
+	}
+	previousVariables, previousProcedures := caller.Variables, caller.procedures
+	previousOptions, previousModule, previousObject := caller.Options, caller.currentModule, caller.currentObject
+	merged := make(map[string]*ast.ProcedureDeclaration, len(previousProcedures)+len(instance.class.procedures))
+	for key, procedure := range previousProcedures {
+		merged[key] = procedure
+	}
+	for key, declarations := range instance.class.procedures {
+		for _, procedure := range declarations {
+			if procedure != nil && (procedure.Kind == ast.SubProcedure || procedure.Kind == ast.FunctionProcedure || procedure.Kind == ast.PropertyGetProcedure) {
+				merged[key] = procedure
+				break
+			}
+		}
+	}
+	caller.Variables = instance.fields
+	caller.procedures = merged
+	caller.Options = instance.class.options
+	caller.currentModule = nil
+	caller.currentObject = runtime.ObjectValue(instance)
+	defer func() {
+		caller.Variables, caller.procedures = previousVariables, previousProcedures
+		caller.Options, caller.currentModule, caller.currentObject = previousOptions, previousModule, previousObject
+	}()
+	return bindOptionalProcedureArgument(caller, parameter)
 }
 
 func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, arguments []procedureArgument) (runtime.Variant, error) {
