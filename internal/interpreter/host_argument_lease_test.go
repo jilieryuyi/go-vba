@@ -1806,7 +1806,9 @@ func TestHostProcedureAggregatesMultipleRollbackFailures(t *testing.T) {
 				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
 				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
 				{Name: "third", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-			}, nil, "first = first + 1\nsecond = second + 1\nthird = third + 1"),
+			}, nil, `first = first + 1
+second = second + 1
+third = third + 1`),
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
