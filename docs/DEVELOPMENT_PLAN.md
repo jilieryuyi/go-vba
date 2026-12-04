@@ -2557,6 +2557,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 验收定向测试、全量测试、race 与 vet。
 
 - [x] 覆盖 `Resume Label` 大小写不敏感跳转、handler 退出与公开 Err 属性清空，同时保留 `Error()` 最近一次引发错误描述。
+- [x] 覆盖调用方 `On Error Resume Next` 接收嵌套过程 `Err.Raise`：保留 Number/Source/Description 与 `Error()` 最近错误历史，跳过失败调用后继续执行，并验证调用栈恢复。
 
 ### P10-HOST-ROLLBACK-AGGREGATION-AND-ARRAY-ALIAS — 多重补偿失败与数组别名单次提交
 
