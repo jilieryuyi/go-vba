@@ -1238,6 +1238,82 @@ func TestStandardModuleHostByRefFixedArrayEraseRetainsBoundsAndResetsElements(t 
 }
 
 
+func TestStandardModuleHostByRefDynamicEnumArrayEraseThenReDimPreservesDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostDynamicEnumArrayLifecycle",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			procedure("Reset", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Mode"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "Erase values: ReDim values(3 To 4)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	ctx.currentModule = ctx.modules["hostdynamicenumarraylifecycle"]
+	_, identity := ctx.declaredEnumType(&ast.TypeReference{Name: "Mode"})
+	if identity == "" {
+		t.Fatal("failed to resolve Enum declaration identity")
+	}
+	defaultValue, err := runtime.Long(0).WithEnumType("Mode", identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	array, err := runtime.ArrayWithBounds(bounds, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-dynamic-enum-array-lifecycle",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: defaultValue,
+			ElementTypeIdentity: identity,
+			Bounds: bounds,
+		},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostDynamicEnumArrayLifecycle", "Reset", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke dynamic Enum-array lifecycle: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: 3, Upper: 4}}
+	gotBounds, err := reference.value.ArrayBounds()
+	if err != nil || !equalHostArrayBounds(gotBounds, wantBounds) {
+		t.Fatalf("dynamic Enum array bounds = %#v, %v; want %#v", gotBounds, err, wantBounds)
+	}
+	elementDefault, err := reference.value.ArrayElementDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultName, defaultIdentity, defaultAnnotated := elementDefault.EnumType()
+	if !defaultAnnotated || defaultName != "Mode" || defaultIdentity != identity {
+		t.Fatalf("reallocated Enum default declaration = %q/%q/%v, want Mode/%q/true", defaultName, defaultIdentity, defaultAnnotated, identity)
+	}
+	if reference.metadata.ElementTypeIdentity != identity || !equalHostArrayBounds(reference.metadata.Bounds, wantBounds) {
+		t.Fatalf("Host metadata after ReDim = identity %q, bounds %#v; want %q and %#v", reference.metadata.ElementTypeIdentity, reference.metadata.Bounds, identity, wantBounds)
+	}
+	for _, index := range []int64{3, 4} {
+		value, getErr := reference.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		name, gotIdentity, annotated := value.EnumType()
+		if !annotated || name != "Mode" || gotIdentity != identity {
+			t.Fatalf("Enum array(%d) declaration = %q/%q/%v, want Mode/%q/true", index, name, gotIdentity, annotated, identity)
+		}
+	}
+}
+
+
 func TestStandardModuleHostByRefFixedEnumArrayErasePreservesDeclarationIdentity(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
