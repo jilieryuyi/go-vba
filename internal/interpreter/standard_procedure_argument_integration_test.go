@@ -950,6 +950,40 @@ func TestStandardModuleHostByRefArrayEraseThenReDimInSameCall(t *testing.T) {
 }
 
 
+func TestStandardModuleHostByRefFailedReDimPreserveDoesNotWriteBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayFailedPreserve",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Allocate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve values(0 To 1)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-array-preserve-unallocated",
+		value: runtime.UnallocatedArrayWithDefault(runtime.Long(0)),
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0)},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayFailedPreserve", "Allocate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil {
+		t.Fatal("ReDim Preserve on an unallocated dynamic Host array unexpectedly succeeded")
+	}
+	if reference.reads != 1 || reference.writes != 0 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/0 when interpreter execution fails", reference.reads, reference.writes)
+	}
+	if reference.value.IsArrayAllocated() || len(reference.metadata.Bounds) != 0 {
+		t.Fatalf("Host array changed after failed Preserve: allocated=%t metadata bounds=%#v", reference.value.IsArrayAllocated(), reference.metadata.Bounds)
+	}
+}
+
+
 func TestStandardModuleHostByRefArrayReDimPreserveUpdatesHostBounds(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
