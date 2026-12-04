@@ -385,7 +385,7 @@ func TestNestedProcedureErrClearAndGoToZeroHaveDistinctScopes(t *testing.T) {
 		Name: "NestedErrClearScopes",
 		Declarations: []ast.Declaration{
 			procedure("CalleeClearsErrAndDisablesHandler", ast.SubProcedure, nil, nil,
-				"On Error GoTo CalleeFailed\nErr.Raise 711, \"callee.source\", \"callee failure\"\nExit Sub\nCalleeFailed:\ninnerNumber = Err.Number\nResume Next\nErr.Clear\nOn Error GoTo 0"),
+				"On Error GoTo CalleeFailed\nErr.Raise 711, \"callee.source\", \"callee failure\"\nAfterRaise:\nOn Error GoTo 0\nExit Sub\nCalleeFailed:\ninnerNumber = Err.Number\nErr.Clear\nResume Next"),
 			procedure("CallerObservesClearAndHandlesError", ast.SubProcedure, nil, nil,
 				"On Error GoTo CallerFailed\nCalleeClearsErrAndDisablesHandler\nobservedNumber = Err.Number\nobservedDescription = Err.Description\nobservedLastError = Error()\nErr.Raise 712, \"caller.source\", \"caller failure\"\nExit Sub\nCallerFailed:\nouterNumber = Err.Number\nResume Next"),
 		},
