@@ -316,16 +316,44 @@ func (c *EvaluationContext) assignRegisteredExternalIndexedMember(
 	return err, handled
 }
 
-// RegisterExternalTypeLibrary binds every callable method/property accessor
-// in a validated type library. Registration is atomic: malformed metadata or
-// a collision leaves the context's existing registry unchanged. Constants
-// and non-callable members remain available through semantic project scopes.
+// RegisterExternalTypeLibrary binds every callable member in a type library
+// to every EvaluationContext reachable through this project's reference graph.
+// Validation and collision checks complete for the whole graph before any
+// context is mutated. Registration is only allowed before execution freezes
+// the graph. Existing single-member registration remains available.
 func (c *EvaluationContext) RegisterExternalTypeLibrary(library *typelib.Library) error {
 	if c == nil {
 		return fmt.Errorf("external type library registration: nil evaluation context")
 	}
 	if err := library.Validate(); err != nil {
 		return fmt.Errorf("external type library registration: %w", err)
+	}
+	coordinator := c.projectExecution
+	if coordinator == nil || coordinator.depth() != 0 || coordinator.isFrozen() {
+		return ErrProjectReferencesFrozen
+	}
+
+	contexts := make([]*EvaluationContext, 0, 4)
+	visited := make(map[*EvaluationContext]bool)
+	var collect func(*EvaluationContext) error
+	collect = func(current *EvaluationContext) error {
+		if current == nil || visited[current] {
+			return nil
+		}
+		visited[current] = true
+		if current.projectExecution != coordinator || current.callDepth != 0 || current.executeDepth != 0 {
+			return ErrResetDuringExecution
+		}
+		contexts = append(contexts, current)
+		for _, referenced := range current.projectReferences {
+			if err := collect(referenced); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := collect(c); err != nil {
+		return fmt.Errorf("external type library registration: project graph is not mutable: %w", err)
 	}
 
 	type pendingBinding struct {
@@ -367,30 +395,35 @@ func (c *EvaluationContext) RegisterExternalTypeLibrary(library *typelib.Library
 		}
 	}
 
-	// Check all collisions before mutating the context, preserving atomicity.
-	for _, item := range pending {
-		if c.externalMembers[item.typeKey] != nil &&
-			c.externalMembers[item.typeKey][item.memberKey] != nil &&
-			c.externalMembers[item.typeKey][item.memberKey][item.invokeKey] != nil {
-			return fmt.Errorf("external type library registration: %s.%s (%s) already registered",
-				item.bound.TypeName, item.bound.Member.Name, item.bound.Member.InvokeKind)
+	// Preflight every target context. No writes occur until all contexts pass.
+	for _, current := range contexts {
+		for _, item := range pending {
+			if current.externalMembers[item.typeKey] != nil &&
+				current.externalMembers[item.typeKey][item.memberKey] != nil &&
+				current.externalMembers[item.typeKey][item.memberKey][item.invokeKey] != nil {
+				return fmt.Errorf("external type library registration: %s.%s (%s) already registered in project context",
+					item.bound.TypeName, item.bound.Member.Name, item.bound.Member.InvokeKind)
+			}
 		}
 	}
-	if c.externalMembers == nil {
-		c.externalMembers = make(map[string]map[string]map[string]*semantic.BoundExternalMember)
-	}
-	for _, item := range pending {
-		members := c.externalMembers[item.typeKey]
-		if members == nil {
-			members = make(map[string]map[string]*semantic.BoundExternalMember)
-			c.externalMembers[item.typeKey] = members
+
+	for _, current := range contexts {
+		if current.externalMembers == nil {
+			current.externalMembers = make(map[string]map[string]map[string]*semantic.BoundExternalMember)
 		}
-		invocations := members[item.memberKey]
-		if invocations == nil {
-			invocations = make(map[string]*semantic.BoundExternalMember)
-			members[item.memberKey] = invocations
+		for _, item := range pending {
+			members := current.externalMembers[item.typeKey]
+			if members == nil {
+				members = make(map[string]map[string]*semantic.BoundExternalMember)
+				current.externalMembers[item.typeKey] = members
+			}
+			invocations := members[item.memberKey]
+			if invocations == nil {
+				invocations = make(map[string]*semantic.BoundExternalMember)
+				members[item.memberKey] = invocations
+			}
+			invocations[item.invokeKey] = item.bound
 		}
-		invocations[item.invokeKey] = item.bound
 	}
 	return nil
 }
