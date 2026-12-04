@@ -2540,6 +2540,11 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				return runtime.Variant{}, defaultErr
 			}
 			cell.arrayElementDefault = defaultValue.Clone()
+			if length, fixed, lengthErr := fixedStringLength(parameter.Type); lengthErr != nil {
+				return runtime.Variant{}, lengthErr
+			} else if fixed {
+				cell.arrayElementFixedStringLength = length
+			}
 			if enumType, enumIdentity := c.declaredEnumType(parameter.Type); enumType != "" {
 				cell.declaredEnumType = enumType
 				cell.declaredEnumIdentity = enumIdentity
