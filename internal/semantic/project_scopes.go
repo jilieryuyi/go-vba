@@ -63,6 +63,29 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 				return nil, fmt.Errorf("type library %q type %q: %w", library.Name, externalType.Name, err)
 			}
 			seenExternalNames[key] = true
+			if externalType.Kind == typelib.KindEnum {
+				for memberIndex := range externalType.Members {
+					externalMember := &externalType.Members[memberIndex]
+					if externalMember.Kind != typelib.MemberConstant {
+						continue
+					}
+					memberKey := normalizeName(externalMember.Name)
+					if seenExternalNames[memberKey] {
+						continue
+					}
+					if err := result.TypeLibraries.Declare(&Symbol{
+						Name: externalMember.Name, Kind: ExternalMemberSymbol,
+						ContainerName: externalType.Name,
+						ExternalLibrary: library, ExternalType: externalType,
+						ExternalMember: externalMember,
+						ProjectIdentity: library.Identity.Key(),
+						DeclarationScope: result.TypeLibraries,
+					}); err != nil {
+						return nil, fmt.Errorf("type library %q enum %q member %q: %w", library.Name, externalType.Name, externalMember.Name, err)
+					}
+					seenExternalNames[memberKey] = true
+				}
+			}
 		}
 		for index := range library.Constants {
 			externalMember := &library.Constants[index]
