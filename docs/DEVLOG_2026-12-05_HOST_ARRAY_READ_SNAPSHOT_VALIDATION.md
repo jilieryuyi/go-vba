@@ -77,3 +77,12 @@ Run `47406834641` 已创建并排队。此前多个 Run 失败且未提供 Job s
 - VBA 过程体尝试将数组首元素改为 99；测试断言调用在快照校验阶段失败、Host 只 Read 一次、Write 为零，并且 Host 数组原值及 ProjectB identity 保持不变。
 - 提交：`415f9b14`。
 - 本地无法执行 Go 测试：运行环境无法解析 github.com，浅克隆失败。GitHub Actions Run `47407145080` 仍以 failure 结束，Jobs API 未返回 steps / logs_url；因此尚无编译或测试结果，不能宣称通过。
+
+
+## 2026-12-05 后续增量：无身份 Host 数组引用保持独立 staging
+
+- 新增 `TestStandardModuleHostByRefIdentitylessArraysKeepIndependentStages`。
+- 两个 Host ByRef 数组引用都没有提供非空 `ArgumentReferenceIdentity`。过程分别修改两个数组，测试验证二者各自 Read 一次、Write 一次，且结果分别保留，不会因为空字符串身份被错误合并成同一个 staging。
+- 该测试明确了 API 的保守行为：只有 Adapter 显式提供稳定、非空的 identity，解释器才合并别名；身份缺失时宁可独立处理，也不猜测两个引用指向同一存储。
+- 提交：`8803da26`（测试初稿），`2f2a61b9`（修正测试表循环语法）。
+- 验收：本地无法克隆仓库，执行环境无法解析 github.com；GitHub Actions 历史 Run 在 runner 分配前失败且没有 steps/logs。最新提交尚未获得有效 Go 测试结果。
