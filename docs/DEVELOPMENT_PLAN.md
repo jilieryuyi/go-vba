@@ -2146,3 +2146,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - **提交：** `d8ef27c`、`da64f0e`、`89bd575`。
 - **限制：** identity 是 Host Adapter 的显式契约；不可比较或不稳定的 identity 不用于跨 wrapper 合并。不得通过反射或当前值推断两个 wrapper 是否指向同一存储。
 
+
+
+### P6-AUTOMATION-EVENT-IDENTITY-INVALID-VALUES — Automation Event identity 异常值隔离
+
+- [x] 覆盖 nil identity 与不可比较 identity：不 panic，并回退为精确 DispatchReference 身份。
+- [x] 覆盖动态类型不同但文本表示相似的 identity：不得错误合并不同引用。
+- [ ] Go 1.23 CI 验收定向测试、全量 `go test ./...`、`gofmt` 与 `go vet ./...`。
+- **提交：** `ddf00c4`。
+- **当前边界：** 测试只证明 identity 无效/类型不同情况下引用不会被误合并；不推断 wrapper 指向的真实底层存储。
+
