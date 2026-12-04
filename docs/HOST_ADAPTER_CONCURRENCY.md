@@ -174,3 +174,10 @@ Adapter 必须保证以下条件，否则不得让这些 wrapper 声明相同 id
 解释器的确定性选择只消除“选中了哪个 wrapper”随 map 遍历变化的问题；它不能验证两个 Adapter wrapper 是否真的共享锁或事务上下文。Adapter 应在构造 wrapper 时建立共同的 storage/transaction handle，并在测试中验证 lease 持有期间版本快照与 CAS 均访问该 handle。
 
 新增回归覆盖 lease provider 与 scalar versioned provider 分属不同 alias wrapper 的组合：lease 在 Host 调用期间持有，版本化快照与 CAS 只执行一次，release 时确认 CAS 已完成。该测试验证调用顺序，不替代 Adapter 对共享底层存储的真实性保证。
+
+
+### 14.1 数组版本化 provider 的确定性选择
+
+对于同一 ByRef identity 暴露多个 VersionedArrayArgumentReference 的情况，解释器按 supplied 参数顺序选择第一个具备版本化数组能力的 wrapper，并由该实例同时执行 ReadArrayWithMetadataAndVersion 与 CompareAndWriteArray。不得从一个 wrapper 读取快照、再从另一个 wrapper 执行 CAS；opaque token 只对产生它的版本域有效。
+
+回归测试 TestHostProcedureVersionedArraySelectsFirstCapableAliasInArgumentOrder 覆盖两个 alias wrapper 都支持版本化数组接口的场景，断言只有第一个 wrapper 收到 snapshot 与 CAS 调用。该测试验证解释器选择规则；Adapter 仍须保证共享 identity 的 wrapper 指向同一逻辑数组存储，并遵守本节前述原子快照契约。
