@@ -621,12 +621,16 @@ func TestOuterHandlerResumeNextHandlesNestedEventCallbackError(t *testing.T) {
 		t.Fatalf("Err.Number after nested callback error = %d, want 778", got)
 	}
 	errSource, err := ctx.Evaluate(parseExpressionForContext("sink.ErrorSource"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got, _ := errSource.Text(); got != "Nested.Event" {
 		t.Fatalf("Err.Source captured by outer handler = %q, want Nested.Event", got)
 	}
 	errDescription, err := ctx.Evaluate(parseExpressionForContext("sink.ErrorDescription"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got, _ := errDescription.Text(); got != "inner callback failed" {
 		t.Fatalf("Err.Description captured by outer handler = %q, want inner callback failed", got)
 	}
