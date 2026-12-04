@@ -8230,3 +8230,12 @@
 - 新增 `TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError`：子过程先进入本地 Handler，再执行 `On Error GoTo 0`，随后显式 `Err.Raise 784`。
 - 验证本地 handler 不会再次捕获新错误；错误交由调用方 handler 接收，Number/Source/Description 保留；调用方 Resume Next 跳过失败调用，最终 handler 状态和调用栈恢复。
 - 测试提交：`d20090f476f35f0d3a5caeefccefe67e685a744b`。本轮未执行本地 Go 测试；CI 日志仍无法下载。
+
+
+## 2026-12-05 — Err.Raise optional metadata after Err.Clear
+
+- 新增 `TestErrRaiseAfterClearDoesNotReusePreviousRaisedDescription`：先引发带自定义 Description/Source/HelpFile/HelpContext 的错误，执行 `Err.Clear`，再以单一错误号调用 `Err.Raise`，省略全部可选参数。
+- 覆盖已知错误号和 `vbObjectError` 自定义错误号；验证新错误采用对应的标准/通用 Description，清除前的 Source、HelpFile、HelpContext 不会复活，`Error()` 指向第二次引发的错误。
+- 测试提交：`a662603d225c1a57b3a5e69f8486c6d857590102`；开发日志提交：`f862f6093888bf004eaa6c3cc6c7d1f774b3cf7e`。
+- Go 1.23 Run #6159（测试提交）和 #6160（文档提交）均结束为 failure；两个 Job 的 `runner_id=0`、`runner_name=""`、`steps=[]`，没有可见执行步骤。日志下载返回 BlobNotFound。结合此前 CI Runner 阻塞记录，这不是 Go 测试失败证据。
+- 本地容器有 Go 1.23.2，但无法解析 github.com，不能 clone 当前仓库；本轮未运行 gofmt、定向测试、全量测试、race 或 vet。测试代码已提交，尚未验收。
