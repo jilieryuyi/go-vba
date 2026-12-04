@@ -18,3 +18,6 @@
 
 - 修正默认返回值测试的调用形式：Class Module 的 Function 必须通过实例成员调用（`holder.NoObject()` / `holder.NoVariant()`），不能作为标准模块全局过程调用。修正提交：`ae31934`。
 - 截至该记录时，前序 Actions Run 均以 `runner_id=0`、空 `steps` 快速失败；没有 Go 编译/测试输出。该环境也没有本地 Go 工具链，故本批测试尚未验收。
+
+- 重命名 Variant Property Get 用例，使测试名与声明类型一致；Object Property Get 单独保留用例。提交：`b168b4d`。
+- 复查 Go 1.23 Run `47333352809`：Job `145042366062` 的 `runner_id=0`、`steps=[]`，日志端点返回 BlobNotFound；工作流定义本身包含 checkout、setup-go、gofmt、`go test ./...`、`go vet ./...`，但这些步骤均未启动。当前失败属于 Runner/Actions 作业启动层，不能归因于代码测试。
