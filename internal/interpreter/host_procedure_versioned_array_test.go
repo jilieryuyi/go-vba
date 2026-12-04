@@ -1575,3 +1575,105 @@ func TestHostProcedureVersionedArrayInitialCASPanicReportsUnknownCommitOutcome(t
 		t.Fatalf("marker = %d, want unchanged 5", got)
 	}
 }
+
+
+func TestHostProcedureSecondVersionedArrayCASPanicRollsBackEarlierArray(t *testing.T) {
+	const moduleName = "HostSecondVersionedArrayCASPanic"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "marker", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first(0) = first(0) + 1: second(0) = second(0) + 1: marker = marker + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	newArray := func(identity string, initial int64) *versionedHostArrayTestReference {
+		bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+		value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := value.SetArrayAt([]int64{0}, runtime.Long(initial)); err != nil {
+			t.Fatal(err)
+		}
+		return &versionedHostArrayTestReference{
+			identity: identity,
+			value: value,
+			metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+			version: "v1",
+		}
+	}
+	first := newArray("first-versioned-array", 10)
+	secondStorage := newArray("second-versioned-array", 20)
+	commitPanic := errors.New("second array CAS applied then adapter panicked")
+	second := &panicAfterVersionedArrayWriteReference{
+		versionedHostArrayTestReference: secondStorage,
+		panicOnCompareCall: 1,
+		panicValue: commitPanic,
+	}
+	marker := &transactionalHostScalarReference{
+		identity: "second-array-panic-marker",
+		value: runtime.Long(5),
+		failAt: map[int]error{},
+		events: &[]string{},
+		name: "marker",
+	}
+
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+		{Value: runtime.Long(5), Reference: marker},
+	})
+	if invokeErr == nil {
+		t.Fatal("expected second VersionedArray CAS panic")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(invokeErr, &writeErr) {
+		t.Fatalf("invoke error = %T %v, want HostArgumentWriteError", invokeErr, invokeErr)
+	}
+	if writeErr.InputIndex != 2 || !errors.Is(invokeErr, commitPanic) {
+		t.Fatalf("write error = %#v, want second array input and original panic", writeErr)
+	}
+	var panicErr *HostArgumentAdapterPanicError
+	if !errors.As(writeErr.Cause, &panicErr) || panicErr.Operation != "CompareAndWriteArray" {
+		t.Fatalf("primary cause = %#v, want initial CompareAndWriteArray adapter panic", writeErr.Cause)
+	}
+	if len(writeErr.RollbackErrors) != 1 || writeErr.RollbackErrors[0].InputIndex != 2 ||
+		!errors.Is(writeErr.RollbackErrors[0].Err, commitPanic) {
+		t.Fatalf("rollback errors = %#v, want only uncertain second array commit", writeErr.RollbackErrors)
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("unknown second array commit outcome must mark storage potentially inconsistent")
+	}
+	if first.compareCalls != 2 || first.version != "v1-next-next" {
+		t.Fatalf("first array CAS calls/version = %d/%q, want commit + compensation and v1-next-next", first.compareCalls, first.version)
+	}
+	if secondStorage.compareCalls != 1 || secondStorage.version != "v1-next" {
+		t.Fatalf("second array CAS calls/version = %d/%q, want one applied but uncertain commit", secondStorage.compareCalls, secondStorage.version)
+	}
+	firstValue, err := first.value.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := firstValue.Int64(); got != 10 {
+		t.Fatalf("first array after compensation = %d, want restored value 10", got)
+	}
+	secondValue, err := secondStorage.value.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := secondValue.Int64(); got != 21 {
+		t.Fatalf("second array after unknown commit = %d, want applied value 21", got)
+	}
+	if got, _ := marker.value.Int64(); got != 5 || marker.writes != 0 {
+		t.Fatalf("marker value/writes = %v/%d, want unchanged 5/0", got, marker.writes)
+	}
+}
