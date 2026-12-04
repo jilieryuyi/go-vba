@@ -879,3 +879,140 @@ func TestHostProcedureRejectsVariantAndTypedArrayAliasesBeforeRead(t *testing.T)
 		})
 	}
 }
+
+
+func TestHostProcedureTypedArrayAliasRollsBackOnceAfterLaterScalarFailure(t *testing.T) {
+	for _, kind := range []string{"Enum", "UDT"} {
+		t.Run(kind, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{Name: "TypedAliasRollback" + kind, Kind: ast.StandardModule}
+			var typed *ast.TypeReference
+			var body string
+			if kind == "Enum" {
+				module.Declarations = []ast.Declaration{
+					&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+				}
+				typed = &ast.TypeReference{Name: "Mode"}
+				body = "second(1) = 2: marker = marker + 1"
+			} else {
+				module.Declarations = []ast.Declaration{
+					&ast.UserTypeDeclaration{Name: "Record", Access: ast.PublicAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+				}
+				typed = udtType("Record")
+				body = "second(1).Value = 77: marker = marker + 1"
+			}
+			module.Declarations = append(module.Declarations, procedure("MutateThenFail", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: typed, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: typed, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "marker", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, body))
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			ctx.currentModule = ctx.modules[normalizeIdentifier(module.Name)]
+			var identity string
+			var elementDefault runtime.Variant
+			var originalElement runtime.Variant
+			if kind == "Enum" {
+				_, identity = ctx.declaredEnumType(typed)
+				var err error
+				elementDefault, err = runtime.Long(0).WithEnumType("Mode", identity)
+				if err != nil {
+					t.Fatal(err)
+				}
+				originalElement, err = runtime.Long(1).WithEnumType("Mode", identity)
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				identity = ctx.userTypeIdentity("Record")
+				elementDefault = runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(0)})
+				originalElement = runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(11)})
+			}
+			bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+			value, err := runtime.ArrayWithBounds(bounds, elementDefault)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := value.SetArrayAt([]int64{0}, originalElement); err != nil {
+				t.Fatal(err)
+			}
+			if err := value.SetArrayAt([]int64{1}, originalElement); err != nil {
+				t.Fatal(err)
+			}
+			initialMetadata := runtime.ArrayArgumentMetadata{
+				ElementDefault: elementDefault.Clone(),
+				Bounds: append([]runtime.ArrayBound(nil), bounds...),
+				ElementTypeIdentity: identity,
+			}
+			storage := &hostArrayLifecycleTestReference{
+				identity: "typed-alias-rollback-" + strings.ToLower(kind),
+				value: value,
+				metadata: initialMetadata.Clone(),
+			}
+			first := &transactionalHostArrayAliasReference{storage: storage, identity: storage.identity, arrayIdentity: storage.identity}
+			second := &transactionalHostArrayAliasReference{storage: storage, identity: storage.identity, arrayIdentity: storage.identity}
+			markerFailure := errors.New("typed alias later marker write failed")
+			events := make([]string, 0, 2)
+			marker := &transactionalHostScalarReference{
+				identity: "typed-alias-rollback-marker-" + strings.ToLower(kind),
+				value: runtime.Long(5),
+				failAt: map[int]error{1: markerFailure},
+				events: &events,
+				name: "marker",
+			}
+
+			_, _, err = ctx.InvokePublicProcedureWithHostArguments(module.Name, "MutateThenFail", []HostCallArgument{
+				{Value: runtime.Empty(), Reference: first},
+				{Value: runtime.Empty(), Reference: second},
+				{Value: runtime.Empty(), Reference: marker},
+			})
+			if err == nil {
+				t.Fatal("expected later scalar write failure")
+			}
+			var writeErr *HostArgumentWriteError
+			if !errors.As(err, &writeErr) || writeErr.InputIndex != 3 || !errors.Is(err, markerFailure) {
+				t.Fatalf("write error = %#v, want marker failure at input 3: %v", writeErr, err)
+			}
+			if len(writeErr.RollbackErrors) != 0 || writeErr.StorageMayBeInconsistent() {
+				t.Fatalf("successful alias rollback reported inconsistent storage: %#v", writeErr.RollbackErrors)
+			}
+			if storage.reads != 1 || storage.writes != 2 {
+				t.Fatalf("physical array reads/writes = %d/%d, want 1/2 (one commit and one rollback)", storage.reads, storage.writes)
+			}
+			if first.readCalls != 1 || first.writeCalls != 2 || second.readCalls != 0 || second.writeCalls != 0 {
+				t.Fatalf("alias wrapper calls first=%d/%d second=%d/%d, want first 1/2 second 0/0", first.readCalls, first.writeCalls, second.readCalls, second.writeCalls)
+			}
+			if first.metadataCalls+second.metadataCalls != 1 || first.identityCalls != 1 || second.identityCalls != 1 {
+				t.Fatalf("metadata/identity calls = %d; identity=%d/%d, want 1 and 1/1", first.metadataCalls+second.metadataCalls, first.identityCalls, second.identityCalls)
+			}
+			if !reflect.DeepEqual(storage.metadata, initialMetadata) {
+				t.Fatalf("array declaration metadata after rollback = %#v, want %#v", storage.metadata, initialMetadata)
+			}
+			for index := int64(0); index <= 1; index++ {
+				got, getErr := storage.value.ArrayAt([]int64{index})
+				if getErr != nil {
+					t.Fatal(getErr)
+				}
+				if kind == "Enum" {
+					name, gotIdentity, tagged := got.EnumType()
+					number, numberErr := got.Int64()
+					if !tagged || !strings.EqualFold(name, "Mode") || gotIdentity != identity || numberErr != nil || number != 1 {
+						t.Fatalf("restored Enum element %d = %v (%q/%q/%v), %v; want original tagged value", index, got, name, gotIdentity, tagged, numberErr)
+					}
+				} else {
+					name, nameErr := got.UserDefinedTypeName()
+					gotIdentity, identityErr := got.UserDefinedTypeIdentity()
+					field, fieldErr := got.Field("Value")
+					number, numberErr := field.Int64()
+					if nameErr != nil || !strings.EqualFold(name, "Record") || identityErr != nil || gotIdentity != identity || fieldErr != nil || numberErr != nil || number != 11 {
+						t.Fatalf("restored UDT element %d = %v identity=%q/%v field=%v/%v; want original Value=11", index, got, gotIdentity, identityErr, field, numberErr)
+					}
+				}
+			}
+			if got, _ := marker.value.Int64(); got != 5 || marker.writes != 2 {
+				t.Fatalf("marker after rollback = %d, writes=%d; want original 5 and failed+compensating writes", got, marker.writes)
+			}
+		})
+	}
+}
