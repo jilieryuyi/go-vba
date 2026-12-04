@@ -37,15 +37,28 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 		release func() error
 	}
 	acquired := make([]acquiredLease, 0, len(keys))
+	released := false
 	releaseAll := func() error {
+		if released {
+			return nil
+		}
+		released = true
 		var releaseErrors []error
 		for i := len(acquired) - 1; i >= 0; i-- {
-			if err := acquired[i].release(); err != nil {
+			if err := callHostLeaseRelease(acquired[i].release); err != nil {
 				releaseErrors = append(releaseErrors, fmt.Errorf("release Host ByRef lease %q: %w", acquired[i].key, err))
 			}
 		}
 		return errors.Join(releaseErrors...)
 	}
+	// A buggy adapter may panic while acquiring a later location. Do not leak
+	// leases already acquired for earlier locations.
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			_ = releaseAll()
+			panic(recovered)
+		}
+	}()
 
 	for _, key := range keys {
 		leased, ok := byKey[key].(runtime.ArgumentReferenceLease)
@@ -62,4 +75,13 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 		acquired = append(acquired, acquiredLease{key: key, release: release})
 	}
 	return releaseAll, nil
+}
+
+func callHostLeaseRelease(release func() error) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("Host lease release panicked: %v", recovered)
+		}
+	}()
+	return release()
 }
