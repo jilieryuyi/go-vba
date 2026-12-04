@@ -5797,3 +5797,12 @@
 - 对 Run `47305241317` 和 `47305390905` 直接读取 Actions Jobs API：Job 均在创建后约 1 秒结束，`runner_id=0`、`steps=[]`，没有分配 Runner，也没有执行 Go 1.23、gofmt、go test 或 go vet 步骤。
 - 因此这些 Run 的 failure 不能作为本轮代码测试失败的证据；当前 CI 属于未实际执行/Runner 未分配状态。仍未取得真实测试结果，不能标记为通过。需先恢复 GitHub Actions Runner/仓库 Actions 执行能力，再完成验收。
 - 另已修正 `Symbol` 新字段和 As New cell 字段的 gofmt 对齐。
+
+
+# 2026-12-04 ByRef 对象数组的项目身份约束
+
+- `variable` 新增数组元素对象声明元数据：`arrayElementObjectType` 与 `arrayElementObjectIdentity`。
+- 声明 `Dim customers() As Customer` 时记录元素 Class 的名称和所属项目身份；数组 cell 被 ByRef 传递时不丢失此声明约束。
+- `invokeProcedureDeclaration` 的 ByRef 数组参数分支现在同时验证数组元素对象类型与项目身份，避免两个项目存在同名 Class 时错误地把对象数组视为可互换。
+- 新增 `TestByRefObjectArrayParameterEnforcesProjectIdentity`，覆盖同项目数组接受、跨项目同名 Class 数组拒绝。
+- 本批提交：`aa75a2cd`（数组身份元数据）、`317df659`（ByRef 数组校验）、`93d1a012`（回归测试）、`bdfe8af1`（字段格式）。CI 仍需恢复 Runner 后执行真实测试。
