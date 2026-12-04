@@ -12,7 +12,7 @@ import (
 
 // HostArgumentRollbackError describes a failed attempt to restore one
 // Host-owned ByRef location after a later write-back failed.
-var ErrHostArgumentVersionConflict = errors.New("Host ByRef argument version conflict")\n\n// HostArgumentRollbackError struct marker\ntype HostArgumentRollbackError struct {
+var ErrHostArgumentVersionConflict = runtime.ErrHostArgumentVersionConflict\n\n// HostArgumentRollbackError struct marker\ntype HostArgumentRollbackError struct {
 	InputIndex int
 	Err error
 }
