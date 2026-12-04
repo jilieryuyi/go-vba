@@ -7970,3 +7970,9 @@
 - 修正提交触发 Actions Run #6007，仍在约 3 秒内失败；Jobs API 返回空 steps，Check Run annotations 计数为 1，但当前 GitHub connector 无法读取 annotations endpoint，日志下载仍返回 BlobNotFound。不能确认失败原因，也不能声称 gofmt 或测试已通过。
 - 本轮结论：已修正可明确识别的格式问题；仍需获取可读的 CI annotation/log，或在可用 Go 1.23 环境执行 `gofmt -l .`、定向测试、`go test ./...`、`go test -race ./...` 与 `go vet ./...`。
 - 并发回归断言进一步加强：除最终值、snapshot/CAS 次数外，精确校验 200 次版本 token 递进及数组 Bounds 元数据未漂移。提交：`38028a902bdc26690c9d7587f6d35acf4fbc4d35`。
+
+## 2026-12-05 — 多版本化数组与标量混合提交补偿测试
+
+- 新增 `TestHostProcedureMixedVersionedArraysAndScalarRollbackTogether`：同一 VBA 调用中修改两个独立 VersionedArray（含 ReDim Preserve 与元素写入）及一个标量 ByRef；标量提交故意失败，验证两个数组均通过各自最新 token 逆序补偿，恢复原值与 Bounds metadata，版本链推进至 `v1-next-next`，标量也恢复原值。
+- 该用例验证解释器现有按唯一 ByRef location 顺序提交、失败后逆序补偿的行为；没有宣称多个 Host location 具备真正跨位置原子可见性。
+- 测试代码提交：`a16493f2213e54a790337927dbded97a469354e9`。尚未运行 Go 测试及 race；CI 日志诊断仍未解决。
