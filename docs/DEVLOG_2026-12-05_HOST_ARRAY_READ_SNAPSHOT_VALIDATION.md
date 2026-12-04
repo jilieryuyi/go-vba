@@ -88,3 +88,13 @@ Run `47406834641` 已创建并排队。此前多个 Run 失败且未提供 Job s
 - 验收：本地无法克隆仓库，执行环境无法解析 github.com；GitHub Actions 历史 Run 在 runner 分配前失败且没有 steps/logs。最新提交尚未获得有效 Go 测试结果。
 
 - 提交补充：`9a349650` 对新增集成测试执行了格式对齐修正；该提交不改变测试语义。
+
+
+## 2026-12-05 后续增量：ReDim Preserve 元数据跨调用复用
+
+- 新增 `TestStandardModuleHostByRefArrayReDimPreserveMetadataIsReusableNextInvocation`。
+- 第一次 Host ByRef 调用执行 `ReDim Preserve`，扩展数组上界并写回；第二次调用重新执行完整的 metadata preflight 与 Host Read，再访问第一次调用新增的下标。
+- 断言两次调用各自完成一次 Read/Write，第二次调用读到更新后的边界并成功将新增元素从 44 改为 45；Host metadata 始终与实际数组 bounds 一致。
+- 该用例验证 Adapter 的成功 Write 契约不仅影响当前调用返回值，也必须更新后续调用读取的声明快照。
+- 提交：`41f646ea`。
+- 验收状态：等待 GitHub Actions；此前 Runner 失败没有测试步骤和日志，不能据此判断源码测试结果。
