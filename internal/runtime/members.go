@@ -75,9 +75,16 @@ type ArgumentReference interface {
 
 // ArgumentReferenceIdentity is an optional extension implemented by host references
 // that can identify the same caller-owned storage across multiple arguments.
-// The identity must be stable and non-empty for the duration of one invocation.
-// When one identity is supplied to multiple ByRef parameters, the interpreter
-// requires compatible declaration-level VBA types before it reads the reference.
+// The identity must be stable, non-empty, and unique per storage location for
+// the duration of one invocation. References returning the same identity must
+// address interchangeable views of the same value: the interpreter reads and
+// writes through only the first reference encountered for that identity, while
+// all aliased VBA parameters share one staged value and one write-back.
+// Implementations must not reuse an identity for unrelated locations or expose
+// inconsistent values through references with the same identity.
+//
+// Before reading a shared reference, the interpreter requires compatible
+// declaration-level VBA types (and, for arrays, compatible storage metadata).
 // ArgumentReferenceIdentity does not itself declare the Host storage type;
 // references without this interface (or with an empty identity) are treated as
 // distinct storage locations for backward compatibility.
