@@ -149,7 +149,19 @@
 - [ ] 接收端强类型 UDT 数组赋值必须递归校验元素声明身份；同名 Private UDT 不得跨模块/项目冒充。
 - [ ] 校验失败时目标数组及其分配状态保持不变；覆盖 Function 与 Property Get 两种返回入口。
 - [ ] 在 Go 1.23 可观测 Runner 上通过定向测试、全量 `go test ./...` 与 `go vet ./...`。
-- **当前进展：** 已覆盖跨模块同名 Private UDT 的 Variant Function 数组返回，以及 Class Property Get As Variant 返回同类数组；两条失败路径均断言目标数组保持未分配。另新增共享 Public UDT 数组经 Variant Function 返回的正向接受测试，并检查非零下界与元素字段值。本轮增加 Project Reference 导入的 Parent.Children() 嵌套 UDT 数组执行测试，并分别经 Variant Function 与 Variant Property Get 返回该数组，检查元素仍保留源 Project 的 Child 声明身份及字段值。最新 CI Run 仍在无可读 steps/logs 的情况下快速失败，未验收。
+- **# 2026-12-04 Project Reference Public UDT Variant 数组共享身份
+
+- 新增 `TestReferencedPublicUDTVariantArrayReturnSharesImportedDeclaration`。
+- 从独立 Library Project 导入 Public `SharedRecord` 声明；两个运行时模块分别声明该 UDT 数组，并通过 Variant Function 从 provider 返回数组给 receiver。
+- 断言返回前后数组元素均携带源 Library Project 的同一 UDT 声明身份，并验证数组下界与字段值。
+- 代码提交：`fd3254a`。
+- 对应 Actions Run `47326766732` 在记录时处于 queued，尚未验收。
+- 本环境未运行本地 gofmt、`go test ./...`、`go vet ./...`；不宣称测试通过。
+- 下一步：补充 Variant Property Get 的跨 Project 正向共享身份路径；随后针对两个不同 Project 中同名 UDT 的 resolver/import 语义补充隔离测试。持续跟进 CI 无 steps/日志问题。
+
+---
+
+当前进展：** 已覆盖跨模块同名 Private UDT 的 Variant Function 数组返回，以及 Class Property Get As Variant 返回同类数组；两条失败路径均断言目标数组保持未分配。另新增共享 Public UDT 数组经 Variant Function 返回的正向接受测试，并检查非零下界与元素字段值。本轮增加 Project Reference 导入的 Parent.Children() 嵌套 UDT 数组执行测试，并分别经 Variant Function 与 Variant Property Get 返回该数组，检查元素仍保留源 Project 的 Child 声明身份及字段值。最新 CI Run 仍在无可读 steps/logs 的情况下快速失败，未验收。
 - **验收边界：** Variant 可以承载数组，但不能抹除数组元素的 UDT 声明身份；此任务不等同于支持 `Function ... As SomeUDT()` 强类型数组返回语法。
 
 ## 4. 任务执行规则
