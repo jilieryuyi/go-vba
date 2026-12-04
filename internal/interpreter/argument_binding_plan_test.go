@@ -104,3 +104,51 @@ func TestPlanProcedureArgumentPositionsParamArray(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanProcedureArgumentPositionsValidatesOptionalAndArrayRules(t *testing.T) {
+	tests := []struct {
+		name       string
+		parameters []*ast.Parameter
+		arguments  []*ast.Argument
+		paramArray int
+		wantErr    error
+	}{
+		{
+			name: "omitted required parameter",
+			parameters: []*ast.Parameter{{Name: "required", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}}},
+			wantErr: runtime.ErrArgumentNotOptional,
+			paramArray: -1,
+		},
+		{
+			name: "missing placeholder requires optional variant",
+			parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}}},
+			arguments: []*ast.Argument{{Value: &ast.MissingExpression{}}},
+			wantErr: runtime.ErrArgumentNotOptional,
+			paramArray: -1,
+		},
+		{
+			name: "missing optional variant is accepted",
+			parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}}},
+			arguments: []*ast.Argument{{Value: &ast.MissingExpression{}}},
+			paramArray: -1,
+		},
+		{
+			name: "byval declared array is rejected before evaluation",
+			parameters: []*ast.Parameter{{Name: "values", Passing: ast.ByVal, Dimensions: []ast.ArrayDimension{{}}}},
+			arguments: []*ast.Argument{{Value: parseExpressionForContext("1")}},
+			wantErr: ErrUnsupportedArgument,
+			paramArray: -1,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := planProcedureArgumentPositions(tc.parameters, tc.arguments, tc.paramArray, "Validate")
+			if tc.wantErr != nil && !errors.Is(err, tc.wantErr) {
+				t.Fatalf("planning error = %v, want %v", err, tc.wantErr)
+			}
+			if tc.wantErr == nil && err != nil {
+				t.Fatalf("unexpected planning error: %v", err)
+			}
+		})
+	}
+}
