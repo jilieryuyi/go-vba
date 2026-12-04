@@ -1,3 +1,12 @@
+# 2026-12-04 — Host ReDim Preserve 事务回滚测试
+
+- 增加单数组 `ReDim Preserve` Host 写回失败回滚测试，覆盖数组内容与 bounds/metadata 恢复。
+- 增加双数组事务测试：第一个数组提交成功、第二个数组写回失败，要求两者都回滚到原内容和原 bounds；检查两引用各自 Read 1 / Write 2。
+- 测试提交：`becb745`、`3cc7f8d`。当前尚未获得 CI 或本地 Go 测试结果。
+- 下一步应重点审查 Host `Write` 返回错误时是否允许部分副作用，以及恢复失败的错误聚合/可观测性；Host adapter 必须实现可靠的原值恢复语义，解释器无法替外部系统撤销不可逆副作用。
+
+---
+
 # 2026-12-04 — Host 对象数组声明元数据约束
 
 - `ArrayArgumentMetadata.Validate()` 现在要求对象元素类型名称与 declaration identity 成对出现，并要求对象数组默认元素为 `Nothing`；在不读取 Host 存储的前提下拒绝不完整/错误默认值。
