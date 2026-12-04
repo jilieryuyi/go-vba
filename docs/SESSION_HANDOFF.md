@@ -6322,3 +6322,11 @@
 - 数组尚未纳入 version token：metadata 与 value 需同版本快照，当前继续依赖 lease/Adapter 同步。
 - 实现最后提交：`05d151e5b4ce9365b90dfdb528502abdd94c9e51`。
 - 下一步：补充多 location 部分提交 + rollback CAS 冲突测试，增加空 token/错误 token adapter contract tests；随后处理数组版本快照 API。
+
+
+### 后续修正
+
+- 修正 versioned snapshot 的标量/数组分支：当前只对标量 ByRef 使用 `ReadWithVersion`；数组仍通过普通 Read，并依赖 lease/Adapter 同步保护 metadata 与值的一致性。
+- 修正 runtime/interpreter 的版本冲突 sentinel 声明及测试 import。
+- 最后源码修正提交：`010a82a27df8f4b2876c30fc10017d777d5a98f1`。
+- Go 1.23 workflow #5828 仍显示 failure，但 Jobs API 没有 steps，日志接口返回 BlobNotFound；不能据此判断源码编译或测试失败原因。
