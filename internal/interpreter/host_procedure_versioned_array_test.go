@@ -205,3 +205,82 @@ func TestHostProcedureVersionedArrayEmptyCommitTokenReportsUncertainty(t *testin
 		t.Fatalf("successful but un-tokened commit value bounds = %#v, %v; want %#v", bounds, boundsErr, wantBounds)
 	}
 }
+
+
+type legacyHostArrayAliasWrapper struct {
+	storage *versionedHostArrayTestReference
+	identity string
+	metadataCalls int
+}
+func (r *legacyHostArrayAliasWrapper) ArgumentReferenceIdentity() string { return r.identity }
+func (r *legacyHostArrayAliasWrapper) ArrayStorageIdentity() string { return r.identity }
+func (r *legacyHostArrayAliasWrapper) Read() (runtime.Variant, error) { return r.storage.Read() }
+func (r *legacyHostArrayAliasWrapper) Write(v runtime.Variant) error { return r.storage.Write(v) }
+func (r *legacyHostArrayAliasWrapper) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	r.metadataCalls++
+	return r.storage.ArrayMetadata()
+}
+
+type versionedHostArrayAliasWrapper struct {
+	*legacyHostArrayAliasWrapper
+}
+func (r *versionedHostArrayAliasWrapper) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
+	return r.storage.ReadArrayWithMetadataAndVersion()
+}
+func (r *versionedHostArrayAliasWrapper) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
+	return r.storage.CompareAndWriteArray(expected, value, metadata)
+}
+var _ runtime.ArrayArgumentReferenceIdentity = (*legacyHostArrayAliasWrapper)(nil)
+var _ runtime.VersionedArrayArgumentReference = (*versionedHostArrayAliasWrapper)(nil)
+
+func TestHostProcedureVersionedArrayCapabilityNegotiatesAcrossAliasWrappers(t *testing.T) {
+	const moduleName = "HostVersionedArrayAliasNegotiation"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateAlias", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve first(-1 To 3): second(3) = second(3) + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	_ = value.SetArrayAt([]int64{0}, runtime.Long(10))
+	_ = value.SetArrayAt([]int64{1}, runtime.Long(20))
+	storage := &versionedHostArrayTestReference{
+		identity: "versioned-alias-shared",
+		value: value,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+		version: "v1",
+	}
+	firstBase := &legacyHostArrayAliasWrapper{storage: storage, identity: storage.identity}
+	secondBase := &legacyHostArrayAliasWrapper{storage: storage, identity: storage.identity}
+	first := firstBase
+	second := &versionedHostArrayAliasWrapper{legacyHostArrayAliasWrapper: secondBase}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "MutateAlias", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil { t.Fatalf("invoke aliased versioned wrappers: %v", err) }
+	if storage.snapshotCalls != 1 || storage.compareCalls != 1 || storage.legacyReads != 0 || storage.legacyWrites != 0 {
+		t.Fatalf("snapshot/CAS/legacy read/write = %d/%d/%d/%d, want 1/1/0/0", storage.snapshotCalls, storage.compareCalls, storage.legacyReads, storage.legacyWrites)
+	}
+	if first.metadataCalls != 1 || second.metadataCalls != 0 {
+		t.Fatalf("metadata calls first/second = %d/%d, want 1/0", first.metadataCalls, second.metadataCalls)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 3}}
+	if !reflect.DeepEqual(storage.metadata.Bounds, wantBounds) { t.Fatalf("metadata bounds = %#v, want %#v", storage.metadata.Bounds, wantBounds) }
+	valueAtThree, err := storage.value.ArrayAt([]int64{3})
+	if err != nil { t.Fatal(err) }
+	if got, _ := valueAtThree.Int64(); got != 1 { t.Fatalf("array(3) = %v, want 1", valueAtThree) }
+	if len(updated) != 2 { t.Fatalf("updated args = %d, want 2", len(updated)) }
+	for i := range updated {
+		b, err := updated[i].Value.ArrayBounds()
+		if err != nil || !reflect.DeepEqual(b, wantBounds) { t.Fatalf("updated alias %d bounds = %#v, %v", i, b, err) }
+	}
+}
