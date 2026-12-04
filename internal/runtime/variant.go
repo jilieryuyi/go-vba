@@ -254,6 +254,22 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 			}
 		case EmptyKind, MissingKind:
 			// Variant arrays preserve the incoming subtype.
+		case UserDefinedKind:
+			// UDT values are not scalar-coercible. Assignment is legal only
+			// between values carrying the same declared type identity.
+			if value.Kind() != UserDefinedKind {
+				return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+			}
+			wantName, _ := v.arrayDefault.UserDefinedTypeName()
+			gotName, _ := value.UserDefinedTypeName()
+			wantIdentity, _ := v.arrayDefault.UserDefinedTypeIdentity()
+			gotIdentity, _ := value.UserDefinedTypeIdentity()
+			if (wantIdentity != "" || gotIdentity != "") && wantIdentity != gotIdentity {
+				return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+			}
+			if wantName != "" && !strings.EqualFold(wantName, gotName) {
+				return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+			}
 		default:
 			converted, err := Convert(value, v.arrayDefault.Kind())
 			if err != nil {
