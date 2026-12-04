@@ -1780,13 +1780,15 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil {
 			continue
 		}
-		boundArgument, bindErr := o.hostMemberArgumentWithReference(parameter, values[parameterIndex], reference)
-		if bindErr != nil {
-			return runtime.Variant{}, updated, bindErr
-		}
 		original, readErr := reference.Read()
 		if readErr != nil {
 			return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
+		}
+		// Build the parameter cell from the same snapshot that will be used
+		// for rollback, avoiding a double-read race with mutable host storage.
+		boundArgument, bindErr := o.hostMemberArgumentWithReference(parameter, original, nil)
+		if bindErr != nil {
+			return runtime.Variant{}, updated, bindErr
 		}
 		cell := boundArgument.cell
 		staged := cell.value.Clone()
