@@ -1,6 +1,6 @@
 package runtime
 
-import "fmt"
+import (\n\t"errors"\n\t"fmt"\n)
 
 // ArrayArgumentMetadata describes the declaration-level storage contract for
 // a host-owned VBA array. Bounds are inclusive and may be empty only for an
@@ -121,3 +121,32 @@ type ArrayArgumentReferenceIdentity interface {
 	// method is sampled for the shared snapshot.
 	ArrayStorageIdentity() string
 }
+
+
+// VersionedArrayArgumentReference is an optional optimistic-concurrency
+// extension for Host-owned VBA arrays. ReadArrayWithMetadataAndVersion must
+// atomically return the array value, its complete declaration/storage metadata,
+// and a non-empty opaque version token from one consistent snapshot.
+// CompareAndWriteArray must atomically compare that token and replace both the
+// value and metadata. A version conflict must not modify Host storage.
+//
+// This interface is deliberately separate from ArrayArgumentReference so
+// existing adapters remain source-compatible. The interpreter may negotiate
+// this capability only among wrappers that already share the same stable
+// ArgumentReferenceIdentity. Tokens are opaque and must not be compared across
+// different Host locations.
+type VersionedArrayArgumentReference interface {
+	ArrayArgumentReference
+	ReadArrayWithMetadataAndVersion() (value Variant, metadata ArrayArgumentMetadata, version string, err error)
+	CompareAndWriteArray(expectedVersion string, value Variant, metadata ArrayArgumentMetadata) (newVersion string, err error)
+}
+
+// ErrHostArrayVersionConflict is returned when a versioned array adapter
+// observes that its current storage version differs from the supplied token.
+// The adapter must leave both array value and metadata unchanged.
+var ErrHostArrayVersionConflict = errors.New("Host array argument version conflict")
+
+// ErrHostArrayVersionTokenInvalid reports a versioned array adapter that
+// violates the non-empty opaque token contract. A post-write occurrence may
+// mean that Host storage changed without a usable token for safe compensation.
+var ErrHostArrayVersionTokenInvalid = errors.New("Host array argument version token is invalid")
