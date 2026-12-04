@@ -203,8 +203,9 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 
 	// Optional Host leases are acquired before metadata sampling and remain
 	// held through staging, VBA execution, commit, and compensating rollback.
-	// The first wrapper for a stable identity is the staging/write-back proxy,
-	// so it is also the lease authority for that logical storage location.
+// The first wrapper for a stable identity remains the staging/read proxy;
+// lease capability is negotiated independently across all wrappers for that
+// identity, selecting the first lease-capable wrapper in argument order.
 	leaseRequests := make([]hostArgumentLeaseRequest, 0, len(supplied))
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 || parameters[parameterIndex].Passing != ast.ByRef ||
