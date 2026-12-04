@@ -1744,6 +1744,105 @@ func TestClassArrayFieldsPreserveEnumAndUDTElementIdentity(t *testing.T) {
 	if _, err := ctx.invokeProcedureDeclaration(acceptCodes, nil, []procedureArgument{{cell: codesCell, value: mustCurrentValue(t, codesCell)}}); err != nil {
 		t.Fatalf("ByRef fixed-length String array field should preserve its element length: %v", err)
 	}
+
+	// ReDim, Preserve, Erase and a subsequent ReDim must all reuse the
+	// declaration's element default rather than degrading to Variant/Empty.
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	preservedBounds := []runtime.ArrayBound{{Lower: 0, Upper: 3}}
+	enumArray, err := enumCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	enumArray, err = enumArray.ReDim(bounds, false)
+	if err != nil {
+		t.Fatalf("ReDim Enum class field: %v", err)
+	}
+	redimEnum, err := enumArray.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name, identity, ok := redimEnum.EnumType(); !ok || !strings.EqualFold(name, "Color") || identity != enumCell.declaredEnumIdentity {
+		t.Fatalf("ReDim Enum element metadata = %q (%q, %v)", name, identity, ok)
+	}
+	if err := enumCell.assignValue(enumArray, ast.LetAssignment); err != nil {
+		t.Fatalf("assign ReDim Enum array: %v", err)
+	}
+	enumArray, err = enumCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	enumArray, err = enumArray.ReDim(preservedBounds, true)
+	if err != nil {
+		t.Fatalf("ReDim Preserve Enum class field: %v", err)
+	}
+	preservedEnum, err := enumArray.ArrayAt([]int64{3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name, identity, ok := preservedEnum.EnumType(); !ok || !strings.EqualFold(name, "Color") || identity != enumCell.declaredEnumIdentity {
+		t.Fatalf("Preserve Enum new element metadata = %q (%q, %v)", name, identity, ok)
+	}
+	erasedEnum, err := enumArray.EraseArray(false)
+	if err != nil {
+		t.Fatalf("Erase Enum class field: %v", err)
+	}
+	if erasedBounds, boundsErr := erasedEnum.ArrayBounds(); boundsErr != nil || len(erasedBounds) != 0 {
+		t.Fatalf("Erase Enum bounds = %v, err=%v; want unallocated", erasedBounds, boundsErr)
+	}
+	erasedEnum, err = erasedEnum.ReDim(bounds, false)
+	if err != nil {
+		t.Fatalf("ReDim Enum class field after Erase: %v", err)
+	}
+	reallocatedEnum, err := erasedEnum.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name, identity, ok := reallocatedEnum.EnumType(); !ok || !strings.EqualFold(name, "Color") || identity != enumCell.declaredEnumIdentity {
+		t.Fatalf("reallocated Enum element metadata = %q (%q, %v)", name, identity, ok)
+	}
+
+	udtArray, err := udtCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	udtArray, err = udtArray.ReDim(bounds, false)
+	if err != nil {
+		t.Fatalf("ReDim UDT class field: %v", err)
+	}
+	assertUDTIdentity := func(stage string, array runtime.Variant, index int64) {
+		t.Helper()
+		value, valueErr := array.ArrayAt([]int64{index})
+		if valueErr != nil {
+			t.Fatalf("%s: read UDT element: %v", stage, valueErr)
+		}
+		name, nameErr := value.UserDefinedTypeName()
+		identity, identityErr := value.UserDefinedTypeIdentity()
+		if nameErr != nil || identityErr != nil || !strings.EqualFold(name, "Point") || identity != expectedIdentity {
+			t.Fatalf("%s: UDT element identity = %q (%q), errors=(%v,%v), want Point (%q)", stage, name, identity, nameErr, identityErr, expectedIdentity)
+		}
+	}
+	assertUDTIdentity("ReDim", udtArray, 0)
+	if err := udtCell.assignValue(udtArray, ast.LetAssignment); err != nil {
+		t.Fatalf("assign ReDim UDT array: %v", err)
+	}
+	udtArray, err = udtCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	udtArray, err = udtArray.ReDim(preservedBounds, true)
+	if err != nil {
+		t.Fatalf("ReDim Preserve UDT class field: %v", err)
+	}
+	assertUDTIdentity("ReDim Preserve", udtArray, 3)
+	udtArray, err = udtArray.EraseArray(false)
+	if err != nil {
+		t.Fatalf("Erase UDT class field: %v", err)
+	}
+	udtArray, err = udtArray.ReDim(bounds, false)
+	if err != nil {
+		t.Fatalf("ReDim UDT class field after Erase: %v", err)
+	}
+	assertUDTIdentity("ReDim after Erase", udtArray, 0)
 }
 
 func mustCurrentValue(t *testing.T, cell *variable) runtime.Variant {
