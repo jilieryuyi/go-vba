@@ -312,3 +312,84 @@ ReDim Preserve customers(-1 To 0, 2 To 5)
 		t.Fatalf("failed assignment changed retained object: got %p, err=%v; want %p", object, err, original)
 	}
 }
+
+
+func TestVariantFunctionAndPropertyGetReturnObjectArrayWithoutLosingReferences(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+	replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+	if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("replacementCustomer", runtime.ObjectValue(replacement)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim customers() As Customer
+ReDim customers(4 To 5)
+Set customers(4) = originalCustomer
+Set customers(5) = replacementCustomer
+`)); err != nil {
+		t.Fatalf("initialize source object array: %v", err)
+	}
+
+	factory := &ast.Module{Name: "ArrayFactory", Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{
+			Kind: ast.FunctionProcedure, Name: "MakeCustomers",
+			ReturnType: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			Body: parseStatementsForContext("MakeCustomers = customers"),
+		},
+	}}
+	if err := ctx.RegisterModule(factory); err != nil {
+		t.Fatal(err)
+	}
+	holderModule := &ast.Module{Name: "ArrayHolder", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{
+			Kind: ast.PropertyGetProcedure, Name: "Customers",
+			ReturnType: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			Body: parseStatementsForContext("Customers = customers"),
+		},
+	}}
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", holderModule); err != nil {
+		t.Fatal(err)
+	}
+	holder, err := ctx.NewClassInstanceByIdentity("project.crm", "ArrayHolder")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, expression := range []string{"MakeCustomers()", "holder.Customers"} {
+		t.Run(expression, func(t *testing.T) {
+			value, evalErr := ctx.Evaluate(parseExpressionForContext(expression))
+			if evalErr != nil {
+				t.Fatalf("evaluate %s: %v", expression, evalErr)
+			}
+			bounds, boundsErr := value.ArrayBounds()
+			if boundsErr != nil {
+				t.Fatalf("%s did not return an array: %v (kind %s)", expression, boundsErr, value.Kind())
+			}
+			if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 4, Upper: 5}) {
+				t.Fatalf("%s bounds = %#v, want 4 To 5", expression, bounds)
+			}
+			for index, want := range map[int64]interface{}{4: original, 5: replacement} {
+				element, elementErr := value.ArrayAt([]int64{index})
+				if elementErr != nil {
+					t.Fatalf("%s element %d: %v", expression, index, elementErr)
+				}
+				object, objectErr := element.Object()
+				if objectErr != nil || object != want {
+					t.Fatalf("%s element %d object = %p, err=%v; want %p", expression, index, object, objectErr, want)
+				}
+			}
+		})
+	}
+}
