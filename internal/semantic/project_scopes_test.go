@@ -375,3 +375,72 @@ func TestProcedureParametersAndLocalsInheritProjectAndModuleIdentity(t *testing.
 		}
 	}
 }
+
+func TestBuildProjectScopesBindsDeclaredClassTypes(t *testing.T) {
+	model, _ := project.New("TypeBinding")
+	_, err := model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule}, "Customer.cls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	customerType := func() *ast.TypeReference { return &ast.TypeReference{Name: "Customer", IsObject: true} }
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Load",
+		Kind: ast.FunctionProcedure,
+		ReturnType: customerType(),
+		Parameters: []*ast.Parameter{{Name: "input", Type: customerType()}},
+		Body: []ast.Statement{
+			&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
+				Variables: []*ast.VariableDeclarator{{Name: "cached", Type: customerType()}},
+			}},
+		},
+	}
+	_, err = model.AddModule(&ast.Module{
+		Name: "Orders", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "current", Type: customerType()}}},
+			procedure,
+		},
+	}, "Orders.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	classSymbol, ok := scopes.Project.Lookup("Customer")
+	if !ok || classSymbol.Kind != ClassSymbol {
+		t.Fatal("Customer class symbol missing")
+	}
+	moduleScope, _ := scopes.ModuleScope("Orders")
+	current, _ := moduleScope.LookupLocal("current")
+	procedureSymbol, _ := moduleScope.LookupLocal("Load")
+	procedureScope, _ := scopes.ProcedureScope(procedure)
+	input, _ := procedureScope.LookupLocal("input")
+	cached, _ := procedureScope.LookupLocal("cached")
+	for name, symbol := range map[string]*Symbol{
+		"module variable": current,
+		"parameter": input,
+		"local variable": cached,
+	} {
+		if symbol == nil || symbol.DeclaredType == nil {
+			t.Errorf("%s has no resolved declared type", name)
+			continue
+		}
+		if symbol.DeclaredType.Kind != ClassInstanceType {
+			t.Errorf("%s type kind = %v, want ClassInstanceType", name, symbol.DeclaredType.Kind)
+		}
+		if symbol.DeclaredType.Symbol != classSymbol {
+			t.Errorf("%s resolved to wrong class symbol: %#v", name, symbol.DeclaredType.Symbol)
+		}
+		if symbol.DeclaredType.ProjectIdentity != scopes.ProjectIdentity {
+			t.Errorf("%s project identity = %q, want %q", name, symbol.DeclaredType.ProjectIdentity, scopes.ProjectIdentity)
+		}
+	}
+	if procedureSymbol == nil || procedureSymbol.ReturnType == nil {
+		t.Fatal("function return type was not bound")
+	}
+	if procedureSymbol.ReturnType.Symbol != classSymbol || procedureSymbol.ReturnType.ProjectIdentity != scopes.ProjectIdentity {
+		t.Fatalf("function return type binding = %#v", procedureSymbol.ReturnType)
+	}
+}
