@@ -1,3 +1,15 @@
+## 2026-12-04 — 下一轮：类模块 ByRef 运行时冲突测试与源码入口
+
+- 本轮修复 Host ByRef 声明身份预检的类模块作用域：hostByRefParameterTypeKeyForClass 在类型 key 计算期间临时建立 class module declaration scope，包含 Project identity、UDT 声明及身份，并恢复调用方 currentModule（5efd71f）。
+- lookupEnumType 现在优先处理活动模块自己的 Enum，保证类模块 Private Enum 不被其他模块同名 Public Enum 捕获（d38381b）。
+- 测试 e574df9 覆盖两个 Project 的同名类模块 Private Enum/UDT，确认类型 key 不同且解析成功，同时确认 currentModule 不泄漏。
+- 下一步补真正 invokeNamedProcedure Host ByRef alias group 测试：同一 Host 引用身份绑定 class procedure 中两个不同私有声明类型，必须在 Read 前拒绝；相同私有类型则允许正常共享。检查 classDefinition.projectIdentity 在注册/创建类实例流程中是否始终准确。
+- 再补 VBA 源码 Parse/Execute 路径的 ByRef alias 场景，以及跨 Project 引用类型导入 fixture。
+- 固定长度 String 与数组 bounds 仍按 AST 节点身份保守比较，之后可支持仅静态整数字面量的规范化。
+- 本地没有 Go 工具链结果；本轮 CI 状态待查。
+
+---
+
 ## 2026-12-04 — 下一轮：跨项目 ByRef 运行时拒绝与源码端到端
 
 - 新增 TestHostByRefParameterTypeKeySeparatesSameNamedTypesAcrossProjects（cb30a95）：两个独立 EvaluationContext 分别注册相同模块名、同名 Enum/UDT，但 project identity 不同；断言类型 key 不同且均解析成功。
