@@ -1,3 +1,16 @@
+# 2026-12-04 Class 字段 Enum/UDT 数组默认值与身份
+
+- Class 字段初始化从 `variableDefault` 改为递归 `variableDefaultForType`，支持与局部变量一致的 Enum/UDT 默认值构造；避免 Enum/UDT 字段数组因只调用基础类型解析而无法初始化。
+- Enum 数组元素默认值现在显式附加 Enum Type Identity；数组 cell 保留 Enum 声明元数据，供 ByRef Enum 数组参数精确校验。
+- UDT 数组元素默认值保留 `UserDefinedValueWithIdentity` 身份；不再把数组 cell 的 `declaredUDTType` 设置为标量类型约束，避免把数组赋值误判为标量 UDT。标量 UDT 字段现在同时记录声明身份。
+- Class 数组补齐固定长度 String 元素长度元数据。
+- 新增 `TestClassArrayFieldsPreserveEnumAndUDTElementIdentity`，通过真实 Class 实例验证 Enum/UDT 数组字段元数据，并分别传入 ByRef Enum/UDT 数组参数。
+- 实现提交：`c81b9d2cac1431dcf89ffe99b587a2e1d7063cde`；测试提交：`34bf57cc30befe76adb6ad8f4d8bd43ad281d111`。
+- Actions Run `47309260616` / Job `144960107376` 显示 failure，但 steps 为空、logs 返回 BlobNotFound；无法区分 Runner 未启动与源码执行失败。未取得有效 Go 1.23 执行结果，不声称 gofmt、`go test ./...` 或 `go vet ./...` 通过。
+- 下一步：恢复可执行 Runner 或从可用 Go 1.23 环境验证；补充固定数组与 ReDim/Preserve/Erase 对 Enum/UDT 元素默认值和身份的保持测试。
+ 
+---
+
 # 2026-12-04 Class Module 对象数组字段 ByRef 身份一致性
 
 - 修复 Class 实例字段数组初始化：除固定/动态边界外，统一设置 `arrayDeclared` 与 `arrayElementDefault`；对象数组将元素类型名和 Project Type Identity 写入数组元素元数据，不再错误写入标量对象声明字段。
