@@ -3539,3 +3539,60 @@ func TestStandardModuleHostArrayReadSnapshotMustMatchMetadata(t *testing.T) {
 		})
 	}
 }
+
+
+func TestStandardModuleHostByRefArrayReadRejectsEnumIdentityDriftBeforeProcedureBody(t *testing.T) {
+	metadataDefault, err := runtime.Long(0).WithEnumType("Mode", "ProjectA.Mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actualDefault, err := runtime.Long(0).WithEnumType("Mode", "ProjectB.Mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayEnumReadSnapshotMismatch",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(0) = 99"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, actualDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{0}, actualDefault); err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "host-array-enum-read-snapshot-mismatch",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: metadataDefault,
+			ElementTypeIdentity: "ProjectA.Mode",
+			Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+		},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayEnumReadSnapshotMismatch", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: storage},
+	})
+	if err == nil || !strings.Contains(err.Error(), "storage element declaration differs from declared metadata") {
+		t.Fatalf("Host Enum identity drift error = %v", err)
+	}
+	if storage.reads != 1 || storage.writes != 0 {
+		t.Fatalf("Host reads/writes = %d/%d, want one snapshot read and no write", storage.reads, storage.writes)
+	}
+	got, err := storage.value.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, identity, ok := got.EnumType(); !ok || identity != "ProjectB.Mode" {
+		t.Fatalf("Host array element identity after rejected call = %q, %v; want ProjectB.Mode", identity, ok)
+	}
+}
