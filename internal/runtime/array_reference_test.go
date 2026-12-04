@@ -153,3 +153,21 @@ func TestArrayArgumentMetadataAcceptsMatchingElementDeclarationIdentity(t *testi
 		}
 	}
 }
+
+
+// Identity-less declaration values remain available to legacy adapters. The
+// interpreter performs the stronger project-scoped check when binding a
+// concrete Enum/UDT parameter.
+func TestArrayArgumentMetadataKeepsIdentitylessLegacyDefaultsCompatible(t *testing.T) {
+	legacyUDT := UserDefinedValue("Record", map[string]Variant{
+		"Value": Long(0),
+	})
+	for _, metadata := range []ArrayArgumentMetadata{
+		{ElementDefault: Long(0)},
+		{ElementDefault: legacyUDT},
+	} {
+		if err := metadata.Validate(); err != nil {
+			t.Fatalf("identity-less legacy element default rejected: %v", err)
+		}
+	}
+}
