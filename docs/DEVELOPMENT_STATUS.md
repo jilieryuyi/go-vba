@@ -1,3 +1,15 @@
+# 2026-12-04 外部索引属性赋值求值顺序
+
+- 检查 `ExecuteStatement` 后确认此前所有赋值都在解析目标前执行 RHS，导致外部索引属性的 RHS 早于索引表达式求值，也让非法 Setter 签名可能发生 RHS 副作用。
+- 新增 `tryAssignRegisteredExternalExpression`，针对变量接收对象上的外部显式成员/默认成员索引赋值提前识别 Automation Setter；普通 VBA/内部对象路径保持原有流程。
+- 新增 `assignRegisteredExternalExpression`：先用 RHS 占位值将索引实参与 Setter 值参数一起执行完整 `BindArguments` 预检，再按源码顺序求值索引表达式，之后才求值 RHS，填入最终值槽位并直接 Dispatch。
+- 新增 `TestExternalIndexedSetterEvaluatesIndicesBeforeRHS`，以两个有副作用的 VBA 函数确认索引先于 RHS 求值。
+- 提交：`2976296a`（Setter 目标优先求值）、`196a0aab`（赋值入口延迟 RHS）、`aea28887`（补齐外部目标识别）、`ad0b9780`（求值顺序回归测试）。
+- 验收限制：当前环境未运行 Go 测试、gofmt 或 go vet；需要 CI Runner 正常提供执行日志后验收。
+- 下一步：将相同的目标优先求值规则覆盖非默认显式成员和复杂接收对象表达式；增加非法参数结构时索引/RHS 均零副作用测试。
+
+---
+
 # 2026-12-04 外部 Property Put/PutRef 单次参数计划
 
 - `evaluateExternalArgumentSlotsWithTrailing` 支持将已由赋值执行器求值的尾随参数纳入同一次 `BindArguments` 计划。Property Put/PutRef 将 RHS 按类型库声明的最终非 LCID/Retval 参数名加入规划，索引表达式仍按源码顺序求值，随后填入 RHS 值并直接 Dispatch。
