@@ -42,6 +42,17 @@ func TestParseVBPReferenceRetainsUnknownSyntaxWithoutFailure(t *testing.T) {
 	}
 }
 
+func TestParseVBPReferenceLeavesMalformedGUIDUnparsed(t *testing.T) {
+	raw := "*\\G{00000000000000000000000000000000}#1.0#0#x.tlb#Broken"
+	manifest, err := ParseVBP(strings.NewReader("Reference=" + raw + "\\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.ParsedReferences[0].Parsed {
+		t.Fatalf("malformed GUID was accepted: %#v", manifest.ParsedReferences[0])
+	}
+}
+
 func TestLoadVBPRegistersReferenceMetadata(t *testing.T) {
 	raw := "*\\G{00000000-0000-0000-0000-000000000001}#1.2#1033#C:\\libs\\automation.tlb#Automation Library"
 	filesystem := fstest.MapFS{
