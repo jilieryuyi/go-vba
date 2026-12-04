@@ -1489,6 +1489,60 @@ func TestExternalDefaultPropertyPutRejectsParamArrayAsValueSlot(t *testing.T) {
 }
 
 
+func TestExternalArgumentSlotsAreEvaluatedIntoFinalParameterOrder(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	bound := &semantic.BoundExternalMember{
+		TypeName: "IExternal",
+		Member: typelib.Member{
+			Name: "Combine", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{
+				{Name: "first", Type: "Long"},
+				{Name: "second", Type: "Long"},
+			},
+		},
+	}
+	call, ok := parseExpressionForContext("Combine(second:=NextValue(), first:=NextValue())").(*ast.CallExpression)
+	if !ok {
+		t.Fatal("expected CallExpression")
+	}
+	slots, err := ctx.evaluateExternalArgumentSlots(call.Arguments, bound)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(slots) != 2 {
+		t.Fatalf("got %d parameter slots, want 2", len(slots))
+	}
+	first, err := slots[0].Value.(runtime.Variant).Int64()
+	if err != nil || first != 2 {
+		t.Fatalf("first parameter = %v, %v; want second source expression value 2", first, err)
+	}
+	second, err := slots[1].Value.(runtime.Variant).Int64()
+	if err != nil || second != 1 {
+		t.Fatalf("second parameter = %v, %v; want first source expression value 1", second, err)
+	}
+	if len(slots[0].SourceIndices) != 1 || slots[0].SourceIndices[0] != 1 ||
+		len(slots[1].SourceIndices) != 1 || slots[1].SourceIndices[0] != 0 {
+		t.Fatalf("unexpected final slot mapping: %#v / %#v", slots[0].SourceIndices, slots[1].SourceIndices)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sequence.Int64(); err != nil || got != 2 {
+		t.Fatalf("source expressions were not evaluated exactly once in order: sequence=%v, err=%v", sequence, err)
+	}
+}
+
 func TestExternalArgumentPreflightRejectsMalformedCallsBeforeEvaluation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
