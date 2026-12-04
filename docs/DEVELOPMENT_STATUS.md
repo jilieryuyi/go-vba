@@ -1,3 +1,14 @@
+## 2026-12-05 — Multiple Lease release failures are aggregated
+
+- 新增 `TestHostProcedureAggregatesMultipleLeaseReleaseFailures`：两个不同 Host location 的 release 都返回独立 sentinel error；验证两个原因均可由 `errors.Is` 检索，`errors.As` 可取得 `HostArgumentLeaseReleaseError`，且 `WritesCommitted=true`。
+- 验证 release 仍按 LIFO 顺序全部尝试，两个 held 计数均归零，已经提交的 Host 值保持正确。
+- 测试提交：`c1f555391c1898248fbd5aa24459947e726d6422`；计划同步提交：`a98d9799ee5010a9beb5167329a4aef45cac214e`。
+- 本轮未在本地执行 Go 测试；必须等待本轮 CI 的真实测试输出，不能将测试代码已提交视为通过。
+- 当前 DEVELOPMENT_PLAN.md 复选框统计：`721/1174 = 61.4%`；这是登记任务交付率，不代表 VBA/Office 兼容率。
+- 下一步：继续覆盖 invocation panic 与多个 release failure 同时发生的错误链；随后验证 release callback panic 与 returned error 混合时的聚合和 LIFO 清理。
+
+---
+
 ## 2026-12-05 — Non-error invocation panic payload observability
 
 - 新增 `TestHostProcedurePreservesNonErrorInvocationPanicPayloadAndLeaseReleaseFailure`：使用 string 类型的 Host Read panic payload，并同时注入 Lease release error，验证结构化 `HostArgumentInvocationPanicError.Value` 原样保留非 error payload，`errors.Is/errors.As` 仍可检索 cleanup failure，Lease 归零且无 Host 写回。
