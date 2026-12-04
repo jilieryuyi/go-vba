@@ -145,6 +145,19 @@ func TestByValObjectArrayParameterRetainsIdentityThroughReDimAndErase(t *testing
 			if tc.want == nil && callErr != nil {
 				t.Fatalf("same-project object array assignment failed: %v", callErr)
 			}
+			// The ByVal frame owns a cloned array value. ReDim/Erase and
+			// element writes in the callee must not mutate the caller's array.
+			callerValue, valueErr := arrayCell.currentValue()
+			if valueErr != nil {
+				t.Fatal(valueErr)
+			}
+			callerBounds, boundsErr := callerValue.ArrayBounds()
+			if boundsErr != nil {
+				t.Fatal(boundsErr)
+			}
+			if len(callerBounds) != 0 {
+				t.Fatalf("ByVal procedure mutated caller array bounds: %v", callerBounds)
+			}
 		})
 	}
 }
