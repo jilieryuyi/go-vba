@@ -1,3 +1,16 @@
+## 2026-12-05 — Host invocation panic 与 lease cleanup 双重错误保留
+
+- 在 Host ByRef 调用入口补齐 panic 清理语义：若 Host 调用阶段发生 panic，且 lease release callback 同时失败，解释器现在 panic 一个 `HostArgumentInvocationPanicError`，通过 `Value` 保留原始 panic payload，通过 `CleanupError` 保留结构化 `HostArgumentLeaseReleaseError`。
+- 若 lease cleanup 成功，仍按原行为传播原始 panic，不改变既有 recover 调用方的正常路径。
+- 新增真实 Host procedure 回归：Host Read panic + lease release failure；验证原始 panic payload、errors.Is/errors.As、lease 计数归零、无 Host 写回、`WritesCommitted=false`。
+- 实现提交：`9922971a650403ee8c8dd12119616dda0d5bf38c`；测试提交：`20e07b4eb0c51dd59503b5065fe9afa81c44ddc9`；计划同步：`58f3556c9d287ecb59a2d5a963af05bbfe9ce772`。
+- 同时修正两处 Host alias lease 注释：首 wrapper 继续负责 staging/Read/Write；lease provider 独立协商，同 identity 的后续 wrapper 可以提供 lease。相关提交：`adc0f42768925f64d92e23c413afaae8a122c7f3`、`45d762ba26a5ee3d652da00349ee9c8eaa2b9ad7`。
+- CI：实现、测试、计划提交对应 Runs `47427199956`、`47427218508`、`47427240035` 均显示 failure；Jobs API 返回 `steps=null`、`logs_url=null`，无法取得执行日志。该状态不能证明 Go 编译/测试失败，也不能证明通过。本轮未运行本地 gofmt/test/race/vet，功能待真实执行验收。
+- 当前计划任务统计：`647/1075 = 60.2%`（按 DEVELOPMENT_PLAN.md 中 Markdown 复选框机械统计；表示登记任务交付率，不是 VBA/Office 兼容率）。
+- 下一步：扩展 Host Write/CAS panic、多个 lease release failure 与 callback re-entry；同时优先恢复 Go 1.23 CI runner 的真实执行和日志。
+
+---
+
 ## 2026-12-05 — Host alias lease capability 契约说明修正
 
 - 修正 `host_argument_lease.go` 与 `host_procedure.go` 中两处过时注释：同一 identity 的第一个 wrapper 仍是 staging/Read/Write 代理，但 lease provider 会独立协商，允许后续 alias wrapper 提供 lease 能力。
