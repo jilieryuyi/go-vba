@@ -984,6 +984,14 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 				cell, err = instance.fields.findVariable(field.Name)
 				if err == nil {
 					cell.arrayFixed = fixed
+					cell.arrayDeclared = true
+					cell.arrayElementDefault = initial.Clone()
+					cell.arrayElementObjectType = c.declaredObjectType(field.Type)
+					cell.arrayElementObjectIdentity = c.declaredObjectIdentity(field.Type)
+					if enumType, enumIdentity := c.declaredEnumType(field.Type); enumType != "" {
+						cell.declaredEnumType = enumType
+						cell.declaredEnumIdentity = enumIdentity
+					}
 				}
 			}
 		} else if typed {
@@ -994,7 +1002,7 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 		if err != nil {
 			return runtime.Variant{}, err
 		}
-		if objectType := c.declaredObjectType(field.Type); objectType != "" {
+		if objectType := c.declaredObjectType(field.Type); objectType != "" && !isArray {
 			storage, storageErr := instance.fields.findVariable(field.Name)
 			if storageErr != nil {
 				return runtime.Variant{}, storageErr
