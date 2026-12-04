@@ -536,7 +536,9 @@ type versionedHostArgumentReference struct {
 	value runtime.Variant
 	version uint64
 	writes int
-	externalUpdateBeforeCompare bool\n\tcompareCalls int\n\texternalUpdateOnCall int
+	externalUpdateBeforeCompare bool
+	compareCalls int
+	externalUpdateOnCall int
 }
 
 func (r *versionedHostArgumentReference) Read() (runtime.Variant, error) {
@@ -555,7 +557,8 @@ func (r *versionedHostArgumentReference) ReadWithVersion() (runtime.Variant, str
 }
 
 func (r *versionedHostArgumentReference) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
-	r.compareCalls++\n\tif r.externalUpdateBeforeCompare || (r.externalUpdateOnCall > 0 && r.compareCalls == r.externalUpdateOnCall) {
+	r.compareCalls++
+	if r.externalUpdateBeforeCompare || (r.externalUpdateOnCall > 0 && r.compareCalls == r.externalUpdateOnCall) {
 		r.externalUpdateBeforeCompare = false
 		r.value = runtime.Long(99)
 		r.version++
