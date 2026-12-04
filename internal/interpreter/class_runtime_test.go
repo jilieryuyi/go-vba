@@ -3112,3 +3112,28 @@ func TestClassHostByRefAliasAcceptsSamePrivateEnumDeclaration(t *testing.T) {
 		}
 	}
 }
+
+func TestHostByRefAliasedLocationWriteFailureRestoresSingleOriginalSnapshot(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	reference := &identityTestArgumentReference{
+		identity:   "aliased-write-failure",
+		value:      runtime.Long(10),
+		failWrites: map[int]bool{1: true},
+	}
+	_, _, err := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Empty(), Reference: reference},
+		{Name: "second", Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "injected host write failure") {
+		t.Fatalf("aliased write error = %v, want injected Host write failure", err)
+	}
+	if got, _ := reference.value.Int64(); got != 10 {
+		t.Fatalf("aliased Host value after failed commit = %d, want original 10", got)
+	}
+	if reference.reads != 1 {
+		t.Fatalf("aliased Host reads = %d, want one shared snapshot", reference.reads)
+	}
+	if reference.writes != 2 {
+		t.Fatalf("aliased Host writes = %d, want failed commit plus one rollback", reference.writes)
+	}
+}
