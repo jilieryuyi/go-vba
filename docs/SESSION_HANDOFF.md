@@ -6276,3 +6276,13 @@
 - 提交：源码注释 `0625dac`；计划 `ec31cc8`；状态 `5afe58f`。
 - 本轮未改变运行时同步实现；未运行 Go 工具链，不标记测试通过。
 - 下一步：补充 public API 并发使用示例；继续查明内部 ArgumentReference 定义位置，设计兼容的可选 lease/version extension；任何事务接口落地前必须补充多 storage、重入、异常释放和 race 测试。
+
+
+## 最新交接 — 2026-12-05 Host ByRef lease 首轮实现
+
+- 已引入可选 `runtime.ArgumentReferenceLease`；无需 lease 的旧 Adapter 保持兼容。
+- Host ByRef 过程入口在数组 metadata/Read 前按 identity 去重并排序获取，覆盖执行、提交、补偿；逆序释放。获取失败时不触碰 Host 值，释放错误与过程错误合并。
+- 新增 `internal/interpreter/host_argument_lease.go` 负责 lease 生命周期与 panic 清理；新增 `host_argument_lease_test.go` 覆盖稳定顺序、持有范围、获取失败、identity 去重、释放失败。
+- 关键提交：`31f33db` runtime interface；`3085768` helper；`19377a9` invoke integration；`4b88736` tests；`ffb63f5` test fix；`a9756ec` alias/release tests；`4b066f3` panic cleanup。
+- Actions Run #5789 对较早的测试提交失败且无 job logs/steps；最新提交尚未见新的 push run。当前没有可信 Go build/test 结果。
+- 下一步必须先验证代码编译（Go 1.23），修正潜在问题，再增加真正并发竞争测试。之后覆盖 panic/re-entry、释放失败和多 storage 部分提交；不要宣称 lease 是跨 storage 原子事务。
