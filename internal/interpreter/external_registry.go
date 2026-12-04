@@ -371,6 +371,45 @@ func externalPropertyValueParameter(bound *semantic.BoundExternalMember) (string
 	return "", fmt.Errorf("external property assignment: %s.%s has no value parameter", bound.TypeName, bound.Member.Name)
 }
 
+func (c *EvaluationContext) tryAssignRegisteredExternalExpression(
+	target ast.Expression, valueExpression ast.Expression, kind ast.AssignmentKind,
+) (bool, error) {
+	call, ok := target.(*ast.CallExpression)
+	if !ok || call == nil || valueExpression == nil { return false, nil }
+	var receiverExpression ast.Expression
+	var memberName string
+	isDefault := false
+	switch callee := call.Callee.(type) {
+	case *ast.MemberExpression:
+		if callee == nil { return false, nil }
+		receiverExpression, memberName = callee.Receiver, callee.Name
+	case *ast.IdentifierExpression:
+		if callee == nil { return false, nil }
+		receiverExpression, isDefault = callee, true
+	default:
+		return false, nil
+	}
+	identifier, ok := receiverExpression.(*ast.IdentifierExpression)
+	if !ok || identifier == nil { return false, nil }
+	cell, err := c.findVisibleVariable(identifier.Name)
+	if err != nil { return false, nil }
+	receiver, err := cell.currentValue()
+	if err != nil { return false, err }
+	object, err := receiver.Object()
+	if err != nil { return false, nil }
+	invokeKind := typelib.InvokePropertyPut
+	if kind == ast.SetAssignment { invokeKind = typelib.InvokePropertyPutRef }
+	var bound *semantic.BoundExternalMember
+	if isDefault {
+		bound = c.registeredExternalDefaultMember(object, invokeKind)
+	} else {
+		bound = c.registeredExternalMember(object, memberName, invokeKind)
+	}
+	if bound == nil { return false, nil }
+	handled, err := c.assignRegisteredExternalExpression(object, bound, call.Arguments, valueExpression)
+	return handled, err
+}
+
 func (c *EvaluationContext) assignRegisteredExternalExpression(
 	object runtime.Object, bound *semantic.BoundExternalMember, arguments []*ast.Argument,
 	valueExpression ast.Expression,
