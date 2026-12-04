@@ -54,6 +54,9 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		}
 		if slot.Missing || parameter.IsLCID || parameter.IsRetval {
 			argument.Value = runtime.Missing()
+		} else if parameter.IsParamArray {
+			// ParamArray is represented by Variadic, including the empty case.
+			argument.Value = runtime.Empty()
 		} else {
 			value, ok := slot.Value.(runtime.Variant)
 			if !ok {
