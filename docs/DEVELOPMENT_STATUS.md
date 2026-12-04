@@ -7459,3 +7459,10 @@
 - 验证第一次扩展的数据、原始元素以及第二次扩展新写入的元素均保留；ElementDefault 与 ElementTypeIdentity 不被 ReDim 过程覆盖。
 - 测试提交：`6a26170`。本环境无法连接 GitHub 以运行本地 Go 工具链；该提交目前尚未返回 push workflow run，不标记 gofmt、定向测试、全量测试或 vet 通过。
 - 最近已观察到的 Actions Run #5723（47411179704）仍是无 steps、无 logs_url 的 runner failure；不能据此归因为测试代码失败。
+
+
+## 2026-12-05 — 连续 ReDim 后的 Host 参数失败补偿
+
+- 新增 `TestHostProcedureRepeatedReDimPreserveRollsBackAfterLaterArgumentWriteFailure`：同一 Host ByRef 数组在过程内连续两次 `ReDim Preserve` 并修改元素，随后第二个标量 ByRef 参数写回失败。
+- 验证数组只读取一次；最终数组提交失败后执行一次补偿写回；完整恢复原始元素、Bounds、ElementDefault 与 ElementTypeIdentity；错误准确定位第二个输入参数，且 `StorageMayBeInconsistent()` 为 false。
+- 测试提交：`8a9c267`。该提交尚未观察到 push workflow run；本地 Go 工具链仍因 GitHub DNS 不可达而无法执行，不标记任何测试通过。
