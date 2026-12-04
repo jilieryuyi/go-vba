@@ -68,6 +68,7 @@ func (s *controlFlowSignal) Error() string {
 
 type moduleRuntime struct {
 	module        *ast.Module
+	projectIdentity string
 	userTypes     map[string]*ast.UserTypeDeclaration
 	udtIdentities map[string]string
 	variables     *Environment
@@ -114,6 +115,7 @@ type EvaluationContext struct {
 	projectExecution       *ProjectExecutionCoordinator
 	callStack              []runtime.ErrorFrame
 	projectReferences      map[string]*EvaluationContext
+	referencedEnums        []*moduleRuntime
 	externalMembers        map[string]map[string]map[string]*semantic.BoundExternalMember
 	externalObjectTypes    map[string]string
 	externalTypeDefinitions map[string]typelib.Type
@@ -159,6 +161,52 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 	_ = context.registerBuiltInFileIOFunctions()
 	_ = context.registerDirFunction()
 	return context
+}
+
+// ImportReferencedEnum installs one explicitly resolved Public Enum from a
+// referenced VBA project while retaining the declaration's owning identity.
+func (c *EvaluationContext) ImportReferencedEnum(resolved semantic.ResolvedType, module *ast.Module) error {
+	if c == nil || len(c.modules) != 0 {
+		return fmt.Errorf("referenced VBA Enum imports must be registered before local modules")
+	}
+	if resolved.Kind != semantic.EnumType || resolved.Symbol == nil {
+		return fmt.Errorf("referenced type %q is not an Enum", resolved.Name)
+	}
+	symbol := resolved.Symbol
+	if symbol.Kind != semantic.EnumSymbol ||
+		(symbol.Access != ast.PublicAccess && symbol.Access != ast.GlobalAccess) {
+		return fmt.Errorf("referenced VBA Enum %q is not publicly exported", resolved.Name)
+	}
+	declaration, ok := symbol.Node.(*ast.EnumDeclaration)
+	if !ok || declaration == nil || !strings.EqualFold(declaration.Name, resolved.Name) {
+		return fmt.Errorf("referenced VBA Enum %q has no matching declaration", resolved.Name)
+	}
+	if module == nil || !strings.EqualFold(module.Name, resolved.ModuleName) {
+		return fmt.Errorf("referenced VBA Enum %q has no owning module %q", resolved.Name, resolved.ModuleName)
+	}
+	found := false
+	for _, item := range module.Declarations {
+		if item == declaration {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return fmt.Errorf("referenced VBA Enum %q does not belong to module %q", resolved.Name, module.Name)
+	}
+	projectID := strings.TrimSpace(resolved.ProjectIdentity)
+	if projectID == "" {
+		return fmt.Errorf("referenced VBA Enum %q has no project identity", resolved.Name)
+	}
+	identity := projectID + "." + normalizeIdentifier(module.Name) + "." + normalizeIdentifier(declaration.Name)
+	for _, existing := range c.referencedEnums {
+		if existing != nil && existing.module != nil &&
+			existing.projectIdentity+"."+normalizeIdentifier(existing.module.Name)+"."+normalizeIdentifier(declaration.Name) == identity {
+			return nil
+		}
+	}
+	c.referencedEnums = append(c.referencedEnums, &moduleRuntime{module: module, projectIdentity: projectID})
+	return nil
 }
 
 // ImportReferencedUserType installs one explicitly resolved Public UDT from a
@@ -1120,7 +1168,21 @@ func (c *EvaluationContext) lookupEnumType(name string) (*ast.EnumDeclaration, *
 			}
 		}
 	}
-	return found, owner
+	if found != nil {
+		return found, owner
+	}
+	for _, candidate := range c.referencedEnums {
+		if candidate == nil || candidate.module == nil {
+			continue
+		}
+		for _, item := range candidate.module.Declarations {
+			enum, ok := item.(*ast.EnumDeclaration)
+			if ok && enum != nil && normalizeIdentifier(enum.Name) == key {
+				return enum, candidate
+			}
+		}
+	}
+	return nil, nil
 }
 
 func (c *EvaluationContext) declaredEnumType(reference *ast.TypeReference) (string, string) {
@@ -1132,8 +1194,12 @@ func (c *EvaluationContext) declaredEnumType(reference *ast.TypeReference) (stri
 		return "", ""
 	}
 	identity := normalizeIdentifier(owner.module.Name) + "." + normalizeIdentifier(enum.Name)
-	if c.projectIdentity != "" {
-		identity = c.projectIdentity + "." + identity
+	projectIdentity := strings.TrimSpace(owner.projectIdentity)
+	if projectIdentity == "" {
+		projectIdentity = c.projectIdentity
+	}
+	if projectIdentity != "" {
+		identity = projectIdentity + "." + identity
 	}
 	return enum.Name, identity
 }
@@ -1553,7 +1619,8 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 		}
 	}
 	moduleState := &moduleRuntime{
-		module: module, userTypes: moduleTypes, udtIdentities: moduleTypeIdentities, variables: moduleVariables, options: moduleOptions,
+		module: module, projectIdentity: c.projectIdentity,
+		userTypes: moduleTypes, udtIdentities: moduleTypeIdentities, variables: moduleVariables, options: moduleOptions,
 		procedures: pending, members: moduleMembers,
 	}
 	c.modules[moduleKey] = moduleState
