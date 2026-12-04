@@ -395,7 +395,6 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 // write, avoiding silent partial updates across multiple event arguments.
 func writeBackAutomationEventArguments(fieldName, eventName string, parameters []*ast.Parameter, source []runtime.AutomationEventArgument, updated []HostCallArgument) error {
 	type pendingWrite struct {
-		index     int
 		name      string
 		reference runtime.DispatchReference
 		before    runtime.Variant
@@ -414,14 +413,14 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 			return fmt.Errorf("WithEvents %s.%s ByRef parameter %s snapshot: %w", fieldName, eventName, parameter.Name, err)
 		}
 		pending = append(pending, pendingWrite{
-			index: i, name: parameter.Name, reference: source[i].Reference,
+			name: parameter.Name, reference: source[i].Reference,
 			before: before.Clone(), after: updated[i].Value.Clone(),
 		})
 	}
 	for i, write := range pending {
 		if err := write.reference.Write(write.after); err != nil {
 			rollbackErrors := make([]error, 0)
-			for j := i - 1; j >= 0; j-- {
+			for j := i; j >= 0; j-- {
 				if rollbackErr := pending[j].reference.Write(pending[j].before); rollbackErr != nil {
 					rollbackErrors = append(rollbackErrors, fmt.Errorf("parameter %s rollback: %w", pending[j].name, rollbackErr))
 				}
