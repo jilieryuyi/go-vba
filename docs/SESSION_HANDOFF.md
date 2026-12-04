@@ -1,3 +1,14 @@
+## 2026-12-04 — Property Set ByRef 对象类型与常量实参校验
+
+- 新增 `internal/interpreter/property_set_byref_validation_test.go`。
+- 覆盖 Property Set 最终 ByRef 对象形参声明类型不匹配，以及常量作为 ByRef 属性值实参两种拒绝路径；两项测试均通过观察 ByRef 索引变量保持 4，验证 Setter 体没有在绑定失败后执行。
+- 测试提交：`6550f88bd6208e14811b158ff61f2a577f4543be`。
+- 状态文档提交：见 `docs/DEVELOPMENT_STATUS.md` 本节。
+- CI Run 47269269097 为 failure，但 Job 144827562893 未提供 steps/logs_url；日志下载返回 BlobNotFound，无法确认 Runner 是否真正执行测试。因此本轮测试待验收，不得标记为通过或归因为源码失败。
+- 下一步：重试 CI；取得有效执行日志后，补充 Setter 执行错误时的 ByRef 写回/回滚语义测试，并审查属性访问器与普通过程参数绑定的一致性。
+
+---
+
 ## 2026-12-04 — Property Let ByRef 参数绑定失败原子性测试
 
 - 新增 `internal/interpreter/property_setter_binding_atomicity_test.go`。
