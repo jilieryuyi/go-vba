@@ -1909,3 +1909,82 @@ func TestHostProcedureWritesAliasedVersionedArrayExactlyOnce(t *testing.T) {
 		t.Fatalf("array version = %d, want 1", shared.version)
 	}
 }
+
+
+type legacyAliasedScalarReference struct {
+	identity string
+	target *versionedHostArgumentReference
+}
+
+func (r *legacyAliasedScalarReference) Read() (runtime.Variant, error) {
+	return r.target.Read()
+}
+func (r *legacyAliasedScalarReference) Write(value runtime.Variant) error {
+	return r.target.Write(value)
+}
+func (r *legacyAliasedScalarReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+type orderedVersionedScalarAlias struct {
+	identity string
+	name string
+	target *versionedHostArgumentReference
+	selected *[]string
+}
+
+func (r *orderedVersionedScalarAlias) Read() (runtime.Variant, error) {
+	return r.target.Read()
+}
+func (r *orderedVersionedScalarAlias) Write(value runtime.Variant) error {
+	return r.target.Write(value)
+}
+func (r *orderedVersionedScalarAlias) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+func (r *orderedVersionedScalarAlias) ReadWithVersion() (runtime.Variant, string, error) {
+	*r.selected = append(*r.selected, "read:"+r.name)
+	return r.target.ReadWithVersion()
+}
+func (r *orderedVersionedScalarAlias) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
+	*r.selected = append(*r.selected, "write:"+r.name)
+	return r.target.CompareAndWrite(expected, value)
+}
+
+func TestHostProcedureSelectsFirstVersionedScalarAliasInArgumentOrder(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostOrderedVersionedAlias",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("AcceptAll", ast.SubProcedure, []*ast.Parameter{
+				{Name: "legacy", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "versionedFirst", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "versionedSecond", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	target := &versionedHostArgumentReference{value: runtime.Long(7)}
+	selected := []string{}
+	legacy := &legacyAliasedScalarReference{identity: "shared-versioned-scalar", target: target}
+	first := &orderedVersionedScalarAlias{identity: "shared-versioned-scalar", name: "first", target: target, selected: &selected}
+	second := &orderedVersionedScalarAlias{identity: "shared-versioned-scalar", name: "second", target: target, selected: &selected}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostOrderedVersionedAlias", "AcceptAll", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: legacy},
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("invoke: %v", err)
+	}
+	want := []string{"read:first", "write:first"}
+	if !reflect.DeepEqual(selected, want) {
+		t.Fatalf("selected versioned wrapper operations = %#v, want %#v", selected, want)
+	}
+	if target.compareCalls != 1 || target.writes != 1 {
+		t.Fatalf("CAS calls/writes = %d/%d, want 1/1", target.compareCalls, target.writes)
+	}
+}
