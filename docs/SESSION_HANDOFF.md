@@ -1,3 +1,11 @@
+# 2026-12-04 — Host 对象数组声明元数据约束
+
+- `ArrayArgumentMetadata.Validate()` 现在要求对象元素类型名称与 declaration identity 成对出现，并要求对象数组默认元素为 `Nothing`；在不读取 Host 存储的前提下拒绝不完整/错误默认值。
+- 新增 runtime 元数据正反例测试；测试提交 `1c4fed4`，随后将错误默认值构造改为确定的 String Variant（`70dfc65`）。实现提交 `c39bef9`。
+- 下一步：CI 可诊断性与 Host 数组 ReDim Preserve 的 staged write/rollback。当前没有本地 Go 工具链测试结果，不能宣称通过。
+
+---
+
 # 2026-12-04 — Host 固定对象数组 Erase
 
 - 新增 `TestStandardModuleHostByRefFixedObjectArrayErasePreservesDeclarationAndNothing`，通过真实标准模块 Host ByRef 调用执行固定 `Range()` 对象数组的 `Erase`。
