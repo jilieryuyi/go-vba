@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"sync"
+	"strings"
 	"testing"
 	"time"
 
@@ -2103,6 +2104,60 @@ func TestAcquireHostArgumentLeasesCleansUpPartialLeaseReturnedWithError(t *testi
 	}
 	if first.held != 0 {
 		t.Fatalf("previous lease remains held after partial acquisition failure: %d", first.held)
+	}
+}
+
+type panickingPartialLeaseHostReference struct {
+	events *[]string
+	acquireErr error
+}
+
+func (*panickingPartialLeaseHostReference) Read() (runtime.Variant, error) { return runtime.Empty(), nil }
+func (*panickingPartialLeaseHostReference) Write(runtime.Variant) error { return nil }
+func (*panickingPartialLeaseHostReference) ArgumentReferenceIdentity() string { return "z-partial-panic" }
+func (r *panickingPartialLeaseHostReference) AcquireArgumentLease() (func() error, error) {
+	*r.events = append(*r.events, "acquire:partial-panic")
+	return func() error {
+		*r.events = append(*r.events, "release:partial-panic")
+		panic("partial cleanup panic")
+	}, r.acquireErr
+}
+
+func TestAcquireHostArgumentLeasesAggregatesPartialCleanupPanic(t *testing.T) {
+	events := []string{}
+	priorCleanupErr := errors.New("prior lease release failed")
+	acquireErr := errors.New("partial acquisition failed")
+	first := &leaseAwareHostReference{
+		identity: "a-first", value: runtime.Long(1), events: &events,
+		releaseErr: priorCleanupErr,
+	}
+	partial := &panickingPartialLeaseHostReference{events: &events, acquireErr: acquireErr}
+	_, err := acquireHostArgumentLeases([]hostArgumentLeaseRequest{
+		{key: "identity:a-first", reference: first},
+		{key: "identity:z-partial-panic", reference: partial},
+	})
+	if !errors.Is(err, acquireErr) || !errors.Is(err, priorCleanupErr) {
+		t.Fatalf("acquisition error = %v; want acquisition and prior cleanup errors", err)
+	}
+	var acquireFailure *HostArgumentLeaseAcquireError
+	if !errors.As(err, &acquireFailure) {
+		t.Fatalf("error type = %T, want *HostArgumentLeaseAcquireError", err)
+	}
+	if acquireFailure.CleanupError == nil || !strings.Contains(acquireFailure.CleanupError.Error(), "partial cleanup panic") {
+		t.Fatalf("cleanup error = %v, want partial cleanup panic", acquireFailure.CleanupError)
+	}
+	if !errors.Is(acquireFailure.CleanupError, priorCleanupErr) {
+		t.Fatalf("cleanup error does not preserve prior lease failure: %v", acquireFailure.CleanupError)
+	}
+	want := []string{
+		"acquire:a-first", "acquire:partial-panic",
+		"release:partial-panic", "release:a-first",
+	}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("lease events = %#v, want %#v", events, want)
+	}
+	if first.held != 0 {
+		t.Fatalf("prior lease remains held after partial cleanup panic: %d", first.held)
 	}
 }
 
