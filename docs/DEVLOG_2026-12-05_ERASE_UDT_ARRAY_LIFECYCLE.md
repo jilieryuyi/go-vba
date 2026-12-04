@@ -26,3 +26,10 @@
 - 补充 Erase 对 Enum 数组、Object 数组及嵌套数组默认值的覆盖。
 - 继续检查 ByVal 数组参数复制和 Host ByRef 写回的声明元数据保留。
 - 在可用 Runner 上运行 `go test ./internal/runtime`、`go test ./...`。
+
+## Enum / Object 数组补充覆盖
+
+- 新增 `TestEraseArrayRetainsEnumAndObjectElementContracts`。
+- Enum 数组 Erase 后验证数值重置为默认值，Enum 名称与声明 identity 仍保留。
+- Object 数组 Erase 后验证元素恢复为 Nothing；随后仍拒绝标量赋值、接受对象引用赋值。
+- 代码提交：`2bde1bac`。
