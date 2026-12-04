@@ -7,6 +7,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 type testHostObject struct {
@@ -225,5 +226,92 @@ func TestHostMemberInvocationPrefersDispatchContract(t *testing.T) {
 	}
 	if left, _ := host.request.Arguments[0].Value.Int64(); left != 19 {
 		t.Fatalf("first dispatch argument = %d, want 19", left)
+	}
+}
+
+type registeredExternalDispatchHost struct {
+	dispatchTestHostObject
+}
+
+func (*registeredExternalDispatchHost) VBATypeName() string { return "IWidget" }
+
+func (o *registeredExternalDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	o.request = request
+	o.called = true
+	return runtime.Long(7), nil
+}
+
+func TestRegisteredExternalMemberUsesTypeLibrarySignatureDuringVBAInvocation(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{AUTOMATION}", Version: "1.0", LCID: "0"},
+		Name: "Automation",
+		Types: []typelib.Type{{
+			Name: "IWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Open", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				DISPID: 42, HasDISPID: true, ReturnType: "Long",
+				Parameters: []typelib.Parameter{
+					{Name: "fileName", Type: "String", Direction: typelib.DirectionIn},
+					{Name: "mode", Type: "Long", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: int64(1)},
+					{Name: "locale", Type: "Long", IsLCID: true},
+					{Name: "result", Type: "Long", IsRetval: true},
+				},
+			}},
+		}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	host := &registeredExternalDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("obj.Open(\"report.xlsx\")"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 7 {
+		t.Fatalf("host result = %d, want 7", got)
+	}
+	request := host.request
+	if !host.called || request.LibraryName != "Automation" || request.TypeName != "IWidget" ||
+		request.MemberName != "Open" || request.DISPID != 42 || !request.HasDISPID ||
+		request.InvokeKind != runtime.DispatchInvokeMethod {
+		t.Fatalf("dispatch metadata not resolved: called=%v request=%+v", host.called, request)
+	}
+	if len(request.Arguments) != 4 {
+		t.Fatalf("got %d Automation slots, want 4", len(request.Arguments))
+	}
+	if request.Arguments[0].Name != "fileName" {
+		t.Fatalf("first argument slot = %+v", request.Arguments[0])
+	}
+	if !request.Arguments[1].Missing || request.Arguments[1].Default.Kind() != runtime.LongKind {
+		t.Fatalf("optional default not mapped: %+v", request.Arguments[1])
+	}
+	if !request.Arguments[2].IsLCID || !request.Arguments[2].Missing ||
+		!request.Arguments[3].IsRetval || !request.Arguments[3].Missing {
+		t.Fatalf("hidden slots not mapped: %+v %+v", request.Arguments[2], request.Arguments[3])
+	}
+}
+
+func TestRegisteredExternalMemberRejectsDuplicateBinding(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{AUTOMATION}", Version: "1.0", LCID: "0"},
+		Name: "Automation",
+		Types: []typelib.Type{{Name: "IWidget", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "Open", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err == nil {
+		t.Fatal("expected duplicate external member binding to be rejected")
 	}
 }
