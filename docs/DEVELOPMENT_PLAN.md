@@ -1863,3 +1863,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] Setter-only 属性读取时返回明确的不支持错误，而不是 panic。
 - [x] 覆盖默认 Property PutRef 的赋值、索引参数和对象身份。
 - [ ] 覆盖仅 Property Put 的 Let 赋值及命名/Optional 索引参数。
+
+### P2-02-AUTOMATION-18 — Setter-only 默认 Property Put / Let
+- [x] 仅有 Property Put 时允许 `items(index) = value`。
+- [x] 验证普通赋值选择 Property Put，而非 Property PutRef。
+- [x] 验证索引参数与 rhs 参数的顺序和数值。
+- [ ] 补充命名索引参数、Optional 参数和 ByRef 场景。
