@@ -6457,3 +6457,5 @@
 - Variant-held array alias regression: added `TestStandardProcedureAliasedByRefVariantArrayParameters`; the same Variant cell containing `Array(10, 20)` is passed to two ByRef Variant parameters and mutated through both aliases. Caller-visible element values are asserted. Commit: `08f14ef`. Devlog: `docs/DEVLOG_2026-12-04_ALIASED_BYREF_ARRAY_LIFECYCLE.md`. No runtime implementation change; workflow and local Go execution are pending.
 
 - ByVal Variant array isolation regression: added `TestStandardProcedureByValVariantArrayIsolatedFromCaller`; callee mutates elements of its ByVal Variant parameter while caller-held array must remain unchanged. Complements the ByRef Variant alias test and existing runtime deep-clone/object-identity coverage. Commit: `e491391`. Devlog: `docs/DEVLOG_2026-12-04_ALIASED_BYREF_ARRAY_LIFECYCLE.md`. No runtime implementation change; no Actions run or local Go execution result returned.
+
+- CI runner诊断：Run `47344740914` 第一次尝试和重跑后的 Job `145081652874` 均在首个步骤前失败，`runner_id=0`、`steps=[]`，日志归档也不存在。当前证据指向 Runner/job 启动问题，而非 Go 测试已执行失败。ByVal Variant 新测试仍待实际运行；需先恢复 GitHub Actions Runner 可用性。
