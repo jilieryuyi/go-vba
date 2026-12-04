@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/parser"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"github.com/jilieryuyi/go-vba/internal/typelib"
@@ -649,5 +652,40 @@ func TestRegisteredExternalIndexedPropertyByRefWritesThroughGetAndPut(t *testing
 		if host.invocations[i] != want[i] {
 			t.Fatalf("dispatch sequence = %v, want %v", host.invocations, want)
 		}
+	}
+}
+
+
+func TestHostObjectMemberInvocationFromParsedVBAProcedure(t *testing.T) {
+	host := &testHostObject{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+
+	source := `Option Explicit
+Public Function Calculate(ByVal target As Object) As Long
+    Calculate = target.Add(19, 23)
+End Function
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("HostSourceModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register parsed VBA module: %v", err)
+	}
+
+	result, err := ctx.Evaluate(parseExpressionForContext("Calculate(obj)"))
+	if err != nil {
+		t.Fatalf("execute parsed VBA procedure: %v", err)
+	}
+	number, err := result.Int64()
+	if err != nil || number != 42 {
+		t.Fatalf("Calculate(obj) = %v, %v; want 42", result, err)
 	}
 }
