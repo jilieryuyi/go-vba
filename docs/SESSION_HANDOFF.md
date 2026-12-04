@@ -1,3 +1,12 @@
+# 2026-12-04 — Host 固定对象数组 Erase
+
+- 新增 `TestStandardModuleHostByRefFixedObjectArrayErasePreservesDeclarationAndNothing`，通过真实标准模块 Host ByRef 调用执行固定 `Range()` 对象数组的 `Erase`。
+- 验证 fixed allocation/bounds、对象类型名称与 declaration identity 保留，元素重置为 `Nothing`，Host Read/Write 各一次。
+- 提交：`5b9a0c5`。
+- CI 注意：前一组 Enum/UDT 测试对应 Actions run `47369918360` 两次执行均失败，但 GitHub 未返回 job steps，下载日志接口报 BlobNotFound；目前无法归因。新提交未查到关联 workflow run，未有本地 Go 工具链结果。下一轮优先建立可诊断的 CI 反馈，再推进 ReDim Preserve 写回原子性，不应把这些测试描述为已通过。
+
+---
+
 # 2026-12-04 — Enum/UDT Erase 测试 CI 排查
 
 - Actions run `47369918360` 的首轮 `Test (Go 1.23)` job 状态为 failure，但 job steps 为空，日志下载返回 BlobNotFound，当前没有足够证据归因于代码或 Runner。
