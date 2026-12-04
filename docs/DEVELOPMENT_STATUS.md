@@ -1,7 +1,7 @@
 ### P4-03 — Property Get ParamArray 调用测试（2026-12-04，待 CI 验收）
 - 新增 ParamArray Variant() Property Get 端到端用例，覆盖多个尾随实参收集及 Getter 内数组索引读取；新增非末尾 ParamArray 注册失败用例。
 - 测试文件：`internal/interpreter/property_paramarray_test.go`；提交：`1cb8ef07f616a1cc0647ba7cbe0f61ca777998e2`。
-- 尚未获得该提交的 Go Runner 执行记录；前一轮 CI Job 日志下载返回 BlobNotFound。测试是否通过待 CI/本地 Go 1.23 实测。
+- CI Run 47262189598（Go 1.23）返回 failure，但 Job 144804066220 未提供 steps/logs_url，日志下载返回 BlobNotFound；无法判断是编译/测试失败还是 Runner/日志基础设施问题。测试是否通过待可用的 Go 1.23 执行记录。
 
 ### P4-02 — Property Optional 索引参数执行覆盖（2026-12-04，待 CI 验收）
 - 修正 `validatePropertyAccessorContracts`：Property Get 可声明 Optional 索引参数；末尾 ParamArray 遵循普通过程末尾参数规则。Property Let/Set 可声明 Optional 索引参数，但最终赋值参数必须 required，Setter 不接受 ParamArray。
