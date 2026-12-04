@@ -125,24 +125,30 @@ func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument,
 			continue
 		}
 		if parameter.ByReference {
-			if _, forcedByVal := argument.Value.(*ast.ParenthesizedExpression); !forcedByVal {
-				cell, err := c.resolveLValue(argument.Value)
-				if err != nil {
+			cell, err := c.resolveLValue(argument.Value)
+			if err != nil {
+				if _, forcedByVal := argument.Value.(*ast.ParenthesizedExpression); !forcedByVal {
 					return nil, fmt.Errorf("%w: ByRef parameter %s argument %d: %v", ErrUnsupportedArgument, parameter.Name, i+1, err)
 				}
-				if cell.constant {
-					return nil, fmt.Errorf("%w: ByRef parameter %s argument %d is constant", ErrUnsupportedArgument, parameter.Name, i+1)
-				}
-				value, err := cell.currentValue()
-				if err != nil {
-					return nil, err
-				}
+				value, evalErr := c.Evaluate(argument.Value)
+				if evalErr != nil { return nil, evalErr }
+				temporary := &variable{name: parameter.Name + " (ByVal temporary)", value: value.Clone()}
 				supplied[i] = semantic.ExternalArgument{
 					Name: argument.Name, Value: value.Clone(),
-					Reference: &externalVariableReference{cell: cell},
+					Reference: &externalVariableReference{cell: temporary},
 				}
 				continue
 			}
+			if cell.constant {
+				return nil, fmt.Errorf("%w: ByRef parameter %s argument %d is constant", ErrUnsupportedArgument, parameter.Name, i+1)
+			}
+			value, err := cell.currentValue()
+			if err != nil { return nil, err }
+			supplied[i] = semantic.ExternalArgument{
+				Name: argument.Name, Value: value.Clone(),
+				Reference: &externalVariableReference{cell: cell},
+			}
+			continue
 		}
 		value, err := c.Evaluate(argument.Value)
 		if err != nil {
