@@ -20,6 +20,7 @@ type leaseAwareHostReference struct {
 	held int
 	writes int
 	acquireErr error
+	acquirePanic any
 	releaseErr error
 }
 
@@ -42,6 +43,9 @@ func (r *leaseAwareHostReference) ArgumentReferenceIdentity() string { return r.
 
 func (r *leaseAwareHostReference) AcquireArgumentLease() (func() error, error) {
 	*r.events = append(*r.events, "acquire:"+r.identity)
+	if r.acquirePanic != nil {
+		panic(r.acquirePanic)
+	}
 	if r.acquireErr != nil {
 		return nil, r.acquireErr
 	}
@@ -992,5 +996,68 @@ func TestHostProcedureAggregatesWriteRollbackAndLeaseReleaseFailures(t *testing.
 	}
 	if first.writes != 2 || second.writes != 2 {
 		t.Fatalf("write/rollback attempts = %d/%d, want 2/2", first.writes, second.writes)
+	}
+}
+
+
+func TestHostProcedurePreservesCleanupFailureWhenLeaseAcquirePanics(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseAcquirePanicCleanup",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 1: second = second + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := []string{}
+	panicValue := "adapter acquisition panic"
+	cleanupFailure := errors.New("first lease cleanup failed after panic")
+	first := &leaseAwareHostReference{
+		identity: "a-location", value: runtime.Long(1), events: &events, releaseErr: cleanupFailure,
+	}
+	second := &leaseAwareHostReference{
+		identity: "z-location", value: runtime.Long(2), events: &events, acquirePanic: panicValue,
+	}
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _, _ = ctx.InvokePublicProcedureWithHostArguments("HostLeaseAcquirePanicCleanup", "Mutate", []HostCallArgument{
+			{Value: runtime.Empty(), Reference: first},
+			{Value: runtime.Empty(), Reference: second},
+		})
+	}()
+	if recovered == nil {
+		t.Fatal("expected Adapter acquisition panic to propagate")
+	}
+	panicErr, ok := recovered.(*HostArgumentLeaseAcquirePanicError)
+	if !ok {
+		t.Fatalf("recovered panic = %T, want *HostArgumentLeaseAcquirePanicError (%v)", recovered, recovered)
+	}
+	if panicErr.Key != "identity:z-location" {
+		t.Fatalf("panic key = %q, want identity:z-location", panicErr.Key)
+	}
+	if panicErr.Value != panicValue {
+		t.Fatalf("original panic value = %#v, want %#v", panicErr.Value, panicValue)
+	}
+	if !errors.Is(panicErr, cleanupFailure) {
+		t.Fatalf("panic error does not expose cleanup failure: %v", panicErr)
+	}
+	want := []string{"acquire:a-location", "acquire:z-location", "release:a-location"}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+	if first.held != 0 || second.held != 0 {
+		t.Fatalf("lease counts after panic = %d/%d, want 0/0", first.held, second.held)
+	}
+	if first.writes != 0 || second.writes != 0 {
+		t.Fatal("Host writes occurred after lease acquisition panicked")
 	}
 }
