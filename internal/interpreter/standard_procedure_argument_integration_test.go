@@ -999,3 +999,140 @@ func TestStandardModuleHostByRefFixedArrayEraseRetainsBoundsAndResetsElements(t 
 		}
 	}
 }
+
+
+func TestStandardModuleHostByRefFixedEnumArrayErasePreservesDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostFixedEnumArrayErase",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			procedure("Clear", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Mode"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "Erase values"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	ctx.currentModule = ctx.modules["hostfixedenumarrayerase"]
+	identity := ctx.declaredEnumType(&ast.TypeReference{Name: "Mode"})
+	if identity == "" {
+		t.Fatal("failed to resolve Enum declaration identity")
+	}
+	defaultValue, err := runtime.Long(0).WithEnumType("Mode", identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 1, Upper: 2}}
+	array, err := runtime.ArrayWithBounds(bounds, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-fixed-enum-array-erase",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			Fixed: true,
+			ElementDefault: defaultValue,
+			ElementTypeIdentity: identity,
+			Bounds: bounds,
+		},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostFixedEnumArrayErase", "Clear", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host fixed Enum-array Erase: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	for _, index := range []int64{1, 2} {
+		got, getErr := reference.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatalf("read Enum array(%d): %v", index, getErr)
+		}
+		name, gotIdentity, annotated := got.EnumType()
+		if !annotated || name != "Mode" || gotIdentity != identity {
+			t.Fatalf("Enum array(%d) declaration = %q/%q/%v, want Mode/%q/true", index, name, gotIdentity, annotated, identity)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != 0 {
+			t.Fatalf("Enum array(%d) after Erase = %v, %v; want 0", index, got, numberErr)
+		}
+	}
+	if !equalHostArrayBounds(reference.metadata.Bounds, bounds) || reference.metadata.ElementTypeIdentity != identity {
+		t.Fatalf("Host Enum metadata after Erase = %#v, want original bounds and identity %q", reference.metadata, identity)
+	}
+}
+
+func TestStandardModuleHostByRefFixedUDTArrayErasePreservesDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostFixedUDTArrayErase",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			procedure("Clear", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: udtType("Record"), Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "Erase values"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	ctx.currentModule = ctx.modules["hostfixedudtarrayerase"]
+	identity := ctx.userTypeIdentity("Record")
+	if identity == "" {
+		t.Fatal("failed to resolve UDT declaration identity")
+	}
+	defaultValue := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(0)})
+	bounds := []runtime.ArrayBound{{Lower: -2, Upper: -1}}
+	array, err := runtime.ArrayWithBounds(bounds, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-fixed-udt-array-erase",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			Fixed: true,
+			ElementDefault: defaultValue,
+			ElementTypeIdentity: identity,
+			Bounds: bounds,
+		},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostFixedUDTArrayErase", "Clear", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host fixed UDT-array Erase: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	for _, index := range []int64{-2, -1} {
+		got, getErr := reference.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatalf("read UDT array(%d): %v", index, getErr)
+		}
+		name, nameErr := got.UserDefinedTypeName()
+		gotIdentity, identityErr := got.UserDefinedTypeIdentity()
+		if nameErr != nil || name != "Record" || identityErr != nil || gotIdentity != identity {
+			t.Fatalf("UDT array(%d) declaration = %q/%q (%v/%v), want Record/%q", index, name, gotIdentity, nameErr, identityErr, identity)
+		}
+		fields, fieldsErr := got.UserDefinedFields()
+		if fieldsErr != nil {
+			t.Fatalf("read UDT array(%d) fields: %v", index, fieldsErr)
+		}
+		number, numberErr := fields["Value"].Int64()
+		if numberErr != nil || number != 0 {
+			t.Fatalf("UDT array(%d).Value after Erase = %v, %v; want 0", index, fields["Value"], numberErr)
+		}
+	}
+	if !equalHostArrayBounds(reference.metadata.Bounds, bounds) || reference.metadata.ElementTypeIdentity != identity {
+		t.Fatalf("Host UDT metadata after Erase = %#v, want original bounds and identity %q", reference.metadata, identity)
+	}
+}
