@@ -6361,3 +6361,10 @@
 - 最新测试提交：40c6476cac4efd1e8705c3610761ba290bde1b1a。
 - CI #5851 failure 但无 job steps/logs（BlobNotFound），尚无可确认的 Go 测试结果。
 - 下一步：覆盖多个位置中前序回滚 CAS 返回空 token 的部分不一致报告；继续设计数组 metadata/value 版本化快照。
+
+
+### 追加：补偿 CAS 返回空令牌
+
+- 新增多位置测试，覆盖先提交、后续冲突、补偿实际恢复原值但未返回新 token 的情况。
+- 错误同时保留原始版本冲突与 ErrHostArgumentVersionTokenInvalid；RollbackErrors 标记对应 Host location 的补偿状态不确定。
+- 测试提交：2f344213fd33d8fd9bbdf409bbb14a77371fe0c2。
