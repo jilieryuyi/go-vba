@@ -811,3 +811,63 @@ func TestByRefScalarParameterStillRejectsArrayArgument(t *testing.T) {
 		t.Fatalf("ByRef Long receiving array = %v, want ErrUnsupportedArgument", err)
 	}
 }
+
+
+func TestByRefVariantUDTFieldReplacesArrayAndKeepsAlias(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ByRefVariantUDTFieldArrayReplacement",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "ContainerRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: &ast.TypeReference{Name: "Variant"}},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "source", Type: udtType("ContainerRecord")},
+				{Name: "replacement", Type: &ast.TypeReference{Name: "Variant"}},
+			}},
+			procedure("ReplacePayload", ast.SubProcedure, []*ast.Parameter{{
+				Name: "payload", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Variant"},
+			}}, nil, "payload = replacement: payload(0) = 999"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	replacement, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacementCell, err := state.variables.findVariable("replacement")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := replacementCell.assignValue(replacement, ast.LetAssignment); err != nil {
+		t.Fatalf("initialize replacement array: %v", err)
+	}
+	sourceCell, err := state.variables.findVariable("source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ReplacePayload source.Payload")); err != nil {
+		t.Fatalf("replace ByRef Variant UDT field: %v", err)
+	}
+	stored, err := sourceCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := stored.Field("Payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload.Kind() != runtime.ArrayKind {
+		t.Fatalf("caller Variant field kind = %s, want Array", payload.Kind())
+	}
+	value, err := payload.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := value.Int64(); err != nil || got != 999 {
+		t.Fatalf("caller replacement array element = %d, %v; want 999", got, err)
+	}
+}
