@@ -1,3 +1,10 @@
+## 2026-12-04 — Property Let ByRef UDT 数组原子性与二维 Preserve
+
+- 新增 `TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation`，覆盖 foreign nested UDT 注入后，经 Class Property Let ByRef 参数绑定递归拒绝，并确认 setter body 不执行、源数组不发生部分修改。
+- 新增 `TestClassPropertyLetByRefMultidimensionalUDTArrayAfterPreserve`，覆盖二维 UDT 数组扩展最后一维 `ReDim Preserve` 后经 Property Let ByRef 传递；检查旧元素、扩展默认元素及嵌套字段写回。
+- 目前这批新增测试尚未本地运行；CI job logs 接口持续返回 BlobNotFound/404，需避免将 CI Failure 直接归因为源码错误。
+- 下一步检查 Property Get 的返回数组语义：ProcedureDeclaration 的 ReturnType 目前只有 TypeReference，未见独立数组返回声明元数据；先确认 parser/AST 是否支持 VBA Function/Property Get 返回数组，再决定是否补运行时支持或明确记录当前限制。
+
 ## 2026-12-04 — Property Let ByRef UDT 数组拒绝 foreign nested identity
 
 - 新增 `TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation`。
