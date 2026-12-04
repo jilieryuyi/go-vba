@@ -330,6 +330,41 @@ func TestSnapshotHostArrayArgumentMetadataRejectsIdentityMismatchBeforeSampling(
 	}
 }
 
+func TestSnapshotHostArrayArgumentMetadataRejectsEmptyOptInIdentitiesBeforeSampling(t *testing.T) {
+	tests := []struct {
+		name string
+		byRefIdentity string
+		arrayIdentity string
+	}{
+		{name: "empty array identity", byRefIdentity: "storage-A", arrayIdentity: ""},
+		{name: "empty ByRef identity", byRefIdentity: "", arrayIdentity: "storage-A"},
+		{name: "both empty", byRefIdentity: "", arrayIdentity: ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			reference := &countingHostArrayReference{
+				byRefIdentity: tc.byRefIdentity,
+				arrayIdentity: tc.arrayIdentity,
+				metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0)},
+			}
+			_, _, err := (&EvaluationContext{}).snapshotHostArrayArgumentMetadata([]hostArrayMetadataRequest{{
+				inputIndex: 0,
+				parameter: hostVariantArrayParameter("values"),
+				reference: reference,
+			}})
+			if err == nil {
+				t.Fatal("accepted empty identity from an adapter that opted into shared array identity")
+			}
+			if !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+			}
+			if reference.metadataCalls != 0 || reference.readCalls != 0 || reference.writeCalls != 0 {
+				t.Fatalf("invalid identity was detected after Host access: metadata=%d reads=%d writes=%d", reference.metadataCalls, reference.readCalls, reference.writeCalls)
+			}
+		})
+	}
+}
+
 func TestSnapshotHostArrayArgumentMetadataDoesNotCacheIdentitylessReferences(t *testing.T) {
 	ctx := &EvaluationContext{}
 	metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0)}
