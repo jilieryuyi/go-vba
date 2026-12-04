@@ -321,3 +321,21 @@ func TestPublicSessionRejectsInvalidVariableReference(t *testing.T) {
 		t.Fatal("expected invalid session/reference error")
 	}
 }
+
+func TestPublicObjectValuePreservesVBAIdentity(t *testing.T) {
+	host := &testPublicHostObject{value: 1}
+	left := Object(host)
+	right := Object(host)
+	same, err := left.Is(right)
+	if err != nil || !same {
+		t.Fatalf("same host object identity = %v, err = %v; want true", same, err)
+	}
+	other, err := Object(&testPublicHostObject{value: 1}).Is(left)
+	if err != nil || other {
+		t.Fatalf("distinct host object identity = %v, err = %v; want false", other, err)
+	}
+	nothing, err := Nothing().Is(Nothing())
+	if err != nil || !nothing {
+		t.Fatalf("Nothing identity = %v, err = %v; want true", nothing, err)
+	}
+}
