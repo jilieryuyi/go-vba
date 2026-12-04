@@ -60,7 +60,7 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 			}
 			name := strings.TrimSpace(typeReference.Name)
 			key := normalizeIdentifier(name)
-			if key == "" || seen[key] {
+			if key == "" {
 				continue
 			}
 
@@ -75,6 +75,10 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 				return fmt.Errorf("resolve referenced type %s used by module %s: %w", name, module.Name, resolveErr)
 			}
 			if symbol == nil {
+				continue
+			}
+			dependencyKey := symbol.ProjectIdentity + "." + fmt.Sprintf("%d", symbol.Kind) + "." + key
+			if seen[dependencyKey] {
 				continue
 			}
 			alias := aliasesByIdentity[symbol.ProjectIdentity]
@@ -101,7 +105,7 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 				if err := context.ImportReferencedEnum(resolved, ownerModule); err != nil {
 					return fmt.Errorf("auto-import referenced Enum %s from %s.%s: %w", name, alias, symbol.ModuleName, err)
 				}
-				seen[key] = true
+				seen[dependencyKey] = true
 			case semantic.UserTypeSymbol:
 				if alias == "" {
 					return fmt.Errorf("referenced UDT %s is exported by an unknown project identity %s", name, symbol.ProjectIdentity)
@@ -215,7 +219,7 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 					if symbol == nil {
 						continue
 					}
-					dependencyIdentity := symbol.ProjectIdentity + "." + strings.ToLower(symbol.Kind.String()) + "." + typeKey
+					dependencyIdentity := symbol.ProjectIdentity + "." + fmt.Sprintf("%d", symbol.Kind) + "." + typeKey
 					if seen[dependencyIdentity] {
 						continue
 					}
