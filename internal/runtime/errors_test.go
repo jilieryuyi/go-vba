@@ -165,3 +165,29 @@ func TestMapErrorHostWrapperCopiesNestedCallStack(t *testing.T) {
 		t.Fatalf("mapping host-wrapped error mutated nested call stack: %#v", nested.CallStack)
 	}
 }
+
+
+func TestMapErrorNestedHostWrappersMergeMetadataOuterWins(t *testing.T) {
+	nested := &RuntimeError{
+		Number: 13, Description: "Type mismatch", Source: "runtime.source",
+		CallStack: []ErrorFrame{{Procedure: "Workbook.Open"}},
+	}
+	inner := NewHostError(701, "inner description", "inner.adapter", "inner.chm", 11, nested)
+	outer := NewHostError(702, "", "outer.adapter", "", 0, inner)
+
+	mapped := MapError(outer)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != 702 || mapped.Description != "inner description" ||
+		mapped.Source != "outer.adapter" || mapped.HelpFile != "inner.chm" || mapped.HelpContext != 11 {
+		t.Fatalf("nested host metadata merge = %+v", mapped)
+	}
+	if len(mapped.CallStack) != 1 || mapped.CallStack[0].Procedure != "Workbook.Open" {
+		t.Fatalf("nested call stack was not preserved: %+v", mapped.CallStack)
+	}
+	mapped.CallStack[0].Procedure = "changed"
+	if nested.CallStack[0].Procedure != "Workbook.Open" {
+		t.Fatalf("mapping nested host wrappers aliased original call stack: %+v", nested.CallStack)
+	}
+}
