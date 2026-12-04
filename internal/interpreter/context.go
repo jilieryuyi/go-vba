@@ -625,6 +625,17 @@ func (c *EvaluationContext) evaluateModuleMember(member *ast.MemberExpression) (
 	}
 	module := c.modules[normalizeIdentifier(identifier.Name)]
 	if module == nil {
+		receiver, receiverErr := c.Evaluate(member.Receiver)
+		if receiverErr != nil {
+			return runtime.Variant{}, false, receiverErr
+		}
+		object, objectErr := receiver.Object()
+		if objectErr != nil {
+			return runtime.Variant{}, false, nil
+		}
+		if value, handled, dispatchErr := c.readRegisteredExternalMember(object, member.Name); handled {
+			return value, true, dispatchErr
+		}
 		return runtime.Variant{}, false, nil
 	}
 	cell, err := c.moduleMemberCell(module, member.Name)
@@ -2617,6 +2628,9 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			if err != nil {
 				return fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, target.Name)
 			}
+			if value, handled, dispatchErr := c.assignRegisteredExternalMember(object, target.Name, nil, value, node.Kind); handled {
+				return dispatchErr
+			}
 			if node.Kind == ast.SetAssignment {
 				writer, ok := object.(runtime.MemberSetWriter)
 				if !ok {
@@ -2727,6 +2741,9 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			object, err := receiver.Object()
 			if err != nil {
 				return fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
+			}
+			if dispatchErr, handled := c.assignRegisteredExternalIndexedMember(object, member.Name, target.Arguments, value, node.Kind); handled {
+				return dispatchErr
 			}
 			if view, isInterface := object.(*classInterfaceView); isInterface {
 				return view.assignPropertyWithArguments(member.Name, target.Arguments, value, node.Kind, c)
