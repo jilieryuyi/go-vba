@@ -796,6 +796,10 @@ func TestClassMethodArgumentExpressionsEvaluateInSourceOrder(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "sequence", Type: longType}}},
 			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Sequence", ReturnType: longType,
+				Body: parseStatementsForContext("Sequence = sequence"),
+			},
+			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure, Name: "NextValue", ReturnType: longType,
 				Body: parseStatementsForContext("sequence = sequence + 1\nNextValue = sequence"),
 			},
@@ -827,7 +831,7 @@ func TestClassMethodArgumentExpressionsEvaluateInSourceOrder(t *testing.T) {
 	if got, convErr := value.Int64(); convErr != nil || got != 21 {
 		t.Fatalf("named class method result = %v, %v; want 21", value, convErr)
 	}
-	sequence, err := ctx.Evaluate(parseExpressionForContext("service.sequence"))
+	sequence, err := ctx.Evaluate(parseExpressionForContext("service.Sequence"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -877,7 +881,7 @@ func TestInvalidClassMethodArgumentShapeDoesNotEvaluateEarlierArguments(t *testi
 			if _, callErr := ctx.Evaluate(parseExpressionForContext(expression)); callErr == nil {
 				t.Fatalf("%s: expected argument binding error", expression)
 			}
-			sequence, evalErr := ctx.Evaluate(parseExpressionForContext("service.sequence"))
+			sequence, evalErr := ctx.Evaluate(parseExpressionForContext("service.Sequence"))
 			if evalErr != nil {
 				t.Fatal(evalErr)
 			}
