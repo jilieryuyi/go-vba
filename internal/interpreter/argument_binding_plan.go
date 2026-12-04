@@ -71,8 +71,9 @@ func planProcedureArgumentPositions(parameters []*ast.Parameter, supplied []*ast
 }
 
 type hostArgumentBindingInput struct {
-	Name    string
-	Missing bool
+	Name         string
+	Missing      bool
+	HasReference bool
 }
 
 // planHostProcedureArgumentPositions shares the same named/positional slot
@@ -121,7 +122,7 @@ func planHostProcedureArgumentPositions(parameters []*ast.Parameter, supplied []
 		if assigned[position] {
 			return nil, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameter.Name)
 		}
-		if input.Missing && (!parameter.Optional || !isVariantParameter(parameter)) {
+		if input.Missing && (!parameter.Optional || !isVariantParameter(parameter) || input.HasReference) {
 			return nil, fmt.Errorf("%w: %w: parameter %s cannot be omitted", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
 		if parameter.Passing == ast.ByVal && len(parameter.Dimensions) > 0 {
