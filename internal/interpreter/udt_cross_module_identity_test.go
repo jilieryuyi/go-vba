@@ -350,3 +350,66 @@ func TestCrossModulePrivateUDTVariantPropertyGetArrayRejectsSameNamedForeignElem
 		t.Fatalf("failed Property Get array assignment mutated target: kind=%s allocated=%v", target.Kind(), target.IsArrayAllocated())
 	}
 }
+
+
+// A Variant return must not reject an array when both modules resolve the
+// element type to the same public UDT declaration.
+func TestCrossModulePublicUDTVariantArrayFunctionReturnAcceptsSharedDeclaration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	provider := &ast.Module{
+		Name: "SharedVariantArrayProvider",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "SharedRecord", Access: ast.PublicAccess,
+				Fields: []*ast.VariableDeclarator{udtField("Value", "Long")},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "source", Type: udtType("SharedRecord"), IsArray: true},
+			}},
+			procedure("BuildSharedRecords", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Variant"}, "BuildSharedRecords = source"),
+		},
+	}
+	consumer := &ast.Module{
+		Name: "SharedVariantArrayConsumer",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "target", Type: udtType("SharedRecord"), IsArray: true},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(provider); err != nil {
+		t.Fatalf("register provider: %v", err)
+	}
+	if err := ctx.RegisterModule(consumer); err != nil {
+		t.Fatalf("register consumer: %v", err)
+	}
+	if err := ctx.ExecuteModule(provider.Name, parseStatementsForContext(
+		"ReDim source(2 To 2)\nsource(2).Value = 42",
+	)); err != nil {
+		t.Fatalf("initialize shared UDT array: %v", err)
+	}
+	if err := ctx.ExecuteModule(consumer.Name, parseStatementsForContext(
+		"target = SharedVariantArrayProvider.BuildSharedRecords()",
+	)); err != nil {
+		t.Fatalf("assign shared public UDT array through Variant return: %v", err)
+	}
+	target, err := ctx.modules[normalizeIdentifier(consumer.Name)].variables.Get("target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !target.IsArrayAllocated() {
+		t.Fatal("target array should be allocated after successful assignment")
+	}
+	value, err := target.ArrayAt([]int64{2})
+	if err != nil {
+		t.Fatalf("read copied element at preserved lower bound: %v", err)
+	}
+	field, err := value.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := field.Int64(); got != 42 {
+		t.Fatalf("copied Value = %d, want 42", got)
+	}
+}
