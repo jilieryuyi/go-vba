@@ -175,7 +175,7 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 	} else if array, arrayErr := base.currentValue(); arrayErr == nil {
 		elementDefault, _ = array.ArrayElementDefault()
 	}
-	if elementDefault.Kind() != runtime.EmptyKind && elementDefault.Kind() != runtime.MissingKind {
+	if elementDefault.Kind() != runtime.EmptyKind && elementDefault.Kind() != runtime.MissingKind && elementDefault.Kind() != runtime.NothingKind {
 		declaredKind, hasDeclaredKind = elementDefault.Kind(), true
 	}
 	declaredUDTType := ""
