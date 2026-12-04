@@ -180,3 +180,64 @@ func TestByValVariantArrayIsolatedFromCaller(t *testing.T) {
 		}
 	}
 }
+
+
+func TestByValVariantArrayDeepCopiesNestedUDTAndPreservesHostObjectIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	counter := &udtByValHostCounter{}
+	record := runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"Count": runtime.Long(7),
+		"Ref":   runtime.ObjectValue(counter),
+	})
+	values := runtime.ArrayWithLowerBound([]runtime.Variant{record}, 0)
+	if err := ctx.DeclareVariable("values", values); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "ByValVariantArrayNestedUDT",
+		Declarations: []ast.Declaration{
+			procedure("ChangeNestedRecord", ast.SubProcedure,
+				[]*ast.Parameter{{
+					Name: "items", Passing: ast.ByVal,
+					Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+				}}, nil, "items(0).Count = 99: items(0).Ref.Increment"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute([]ast.Statement{
+		&ast.ExpressionStatement{Expression: parseExpressionForContext("ChangeNestedRecord(values)")},
+	}); err != nil {
+		t.Fatalf("call ByVal Variant array with nested UDT: %v", err)
+	}
+	got, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	callerRecord, err := got.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := callerRecord.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, numberErr := count.Int64(); numberErr != nil || n != 7 {
+		t.Fatalf("caller values(0).Count = %v, %v; want 7 (nested UDT value isolation)", count, numberErr)
+	}
+	ref, err := callerRecord.Field("Ref")
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := ref.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if object != counter {
+		t.Fatal("nested UDT copy changed the host object reference identity")
+	}
+	if counter.calls != 1 {
+		t.Fatalf("nested UDT host object calls = %d, want 1", counter.calls)
+	}
+}
