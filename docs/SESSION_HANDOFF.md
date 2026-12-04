@@ -3731,3 +3731,13 @@
 
 - CI 最新复核：HEAD `79b825d8` 对应 Actions #4106 failure；job 无 steps/logs，日志 API 返回 BlobNotFound。Go 1.23.2 本地环境存在，但当前网络 DNS 无法解析 github.com，不能拉取仓库执行测试。
 - 不要把 #4106 failure 归因为源码失败；目前没有可读执行步骤/日志，结论未知。
+
+
+## 2026-12-04 — 索引 Automation 属性 ByRef 回写回归覆盖
+
+- 新增 TestRegisteredExternalIndexedPropertyByRefWritesThroughGetAndPut：将 host.Item(5) 作为 Automation 方法的 ByRef 实参，验证解释器先按索引参数执行 PropertyGet，Adapter 对引用写入后再按相同索引执行 PropertyPut。
+- 测试同时检查最终值、索引值和 Dispatch 顺序（PropertyGet → Method → PropertyPut），用于防止索引参数在 l-value 代理闭包中丢失或被错误重排。
+- 提交：454e9a6082a22c3b32813ed445b93d15032d2f1c。
+- 本次提交触发 Actions Run #4108（47249414650），结果为 failure，但 job 的 runner_id=0 且 steps=[]；没有 Go 命令执行记录或可读日志。不能据此判定新增测试通过或源码失败。
+- 后续应优先取得可工作的 Go 1.23 Runner，执行 gofmt -w internal/interpreter/host_member_test.go、定向测试 go test ./internal/interpreter -run TestRegisteredExternalIndexedPropertyByRefWritesThroughGetAndPut -count=1，再执行 go test ./... 与 go vet ./...。
+- 下一步实现重点：将 Type Library 解析结果注入 ProjectExecutionCoordinator/ProjectExecutionContext，减少调用方逐个注册 Symbol 的手工步骤；随后补齐默认成员的静态/运行时解析、索引属性 Get/Put 的命名参数与 ByRef 语义，并定义 DispatchReference 的同步调用生命周期约束。
