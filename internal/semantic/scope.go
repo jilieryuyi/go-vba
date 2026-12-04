@@ -62,9 +62,9 @@ type Symbol struct {
 	ContainerName    string
 	ProjectIdentity  string
 	DeclarationScope *Scope
-	DeclaredType    *ResolvedType
-	ReturnType      *ResolvedType
-	ExternalLibrary   *typelib.Library
+	DeclaredType     *ResolvedType
+	ReturnType       *ResolvedType
+	ExternalLibrary  *typelib.Library
 	ExternalType      *typelib.Type
 	ExternalMember    *typelib.Member
 }
