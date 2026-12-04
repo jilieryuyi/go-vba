@@ -15,3 +15,6 @@
 - 新增用例提交：`eaa4fad`；修正重复测试名提交：`c541349`。
 - GitHub Actions Run `47333231792`（测试提交）与 Run `47333254672`（文档提交）均快速 failure；对应 Job `runner_id=0`、`runner_name=""`、`steps=[]`。这表明 Runner 未启动，不能据此判断 Go 源码或测试失败。
 - 后续提交 `c541349` 的 CI 结果仍待查询。本环境没有本地 Go 工具链，新增测试继续保持未验收。
+
+- 修正默认返回值测试的调用形式：Class Module 的 Function 必须通过实例成员调用（`holder.NoObject()` / `holder.NoVariant()`），不能作为标准模块全局过程调用。修正提交：`ae31934`。
+- 截至该记录时，前序 Actions Run 均以 `runner_id=0`、空 `steps` 快速失败；没有 Go 编译/测试输出。该环境也没有本地 Go 工具链，故本批测试尚未验收。
