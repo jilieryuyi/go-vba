@@ -5166,3 +5166,8 @@
 - 新增 TestExternalDefaultPropertyExplicitMissingOptionalIndex，执行 `items(9, ) = 11`，覆盖解析器生成 MissingExpression、解释器转为 runtime.Missing、语义绑定保留 Missing、DispatchArgument 标记 Missing 的完整链路。
 - 验证必选 index、显式省略的 Optional locale、赋值 RHS 三个参数仍按签名位置正确传递。
 - 提交：20cebeae。ParamArray 与 Property Put 最终 rhs 参数的签名约束仍需明确；不能把 rhs 错误地作为 ParamArray 元素。
+
+### 2026-12-04 — Property Put / ParamArray 边界
+- 修正 assignRegisteredExternalMember：若 Property Put/PutRef 的最后一个可见参数是 ParamArray，不再将赋值 RHS 伪装成命名 ParamArray 参数；在 Dispatch 前返回 ErrUnsupportedArgument 和明确诊断。
+- 新增 TestExternalDefaultPropertyPutRejectsParamArrayAsValueSlot，验证非法签名不会触发宿主 Dispatch。
+- 提交：3ca1f268（实现）、46930ec8（测试）。该策略基于 VBA Property Put 的 RHS 必须占据签名最后值参数位置，而 ParamArray 自身必须为最后参数，两者不能同时满足。
