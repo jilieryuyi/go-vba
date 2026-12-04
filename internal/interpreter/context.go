@@ -2724,12 +2724,12 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 				}
 				switch receiver := object.(type) {
 				case *classInterfaceView:
-					return receiver.assignDefaultProperty(target.Arguments, value, node.Kind, c)
+					return receiver.assignDefaultProperty(target.Arguments, value, node.Value, node.Kind, c)
 				case *classInstance:
 					if receiver.class.defaultMember == "" {
 						return fmt.Errorf("%w: %s has no default indexed member", ErrUnsupportedMember, identifier.Name)
 					}
-					return receiver.assignPropertyWithArguments(receiver.class.defaultMember, target.Arguments, value, node.Kind, c)
+					return receiver.assignPropertyWithArguments(receiver.class.defaultMember, target.Arguments, value, node.Value, node.Kind, c)
 				default:
 					arguments, argsErr := c.evaluateIndexedArguments(target.Arguments)
 					if argsErr != nil {
@@ -2777,13 +2777,13 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 				return dispatchErr
 			}
 			if view, isInterface := object.(*classInterfaceView); isInterface {
-				return view.assignPropertyWithArguments(member.Name, target.Arguments, value, node.Kind, c)
+				return view.assignPropertyWithArguments(member.Name, target.Arguments, value, node.Value, node.Kind, c)
 			}
 			if instance, isClass := object.(*classInstance); isClass {
-				if delegated, delegateErr := instance.assignThroughPropertyGetDefault(member.Name, target.Arguments, value, node.Kind, c); delegated || delegateErr != nil {
+				if delegated, delegateErr := instance.assignThroughPropertyGetDefault(member.Name, target.Arguments, value, node.Value, node.Kind, c); delegated || delegateErr != nil {
 					return delegateErr
 				}
-				return instance.assignPropertyWithArguments(member.Name, target.Arguments, value, node.Kind, c)
+				return instance.assignPropertyWithArguments(member.Name, target.Arguments, value, node.Value, node.Kind, c)
 			}
 			arguments, argsErr := c.evaluateIndexedArguments(target.Arguments)
 			if argsErr != nil {
