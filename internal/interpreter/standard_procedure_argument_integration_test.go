@@ -2805,3 +2805,98 @@ func TestStandardModuleHostByRefEnumAliasesEraseThenReDimPreservesDeclarationIde
 	}
 }
 
+func TestStandardModuleHostByRefUDTArrayReDimPreservePartialWriteFailureRestoresDeclarationMetadata(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	originalBounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	module := &ast.Module{
+		Name: "HostUDTArrayMetadataRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			procedure("Resize", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Record"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve values(-1 To 3)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	ctx.currentModule = ctx.modules["hostudtarraymetadatarollback"]
+	identity := ctx.userTypeIdentity("Record")
+	if identity == "" {
+		t.Fatal("failed to resolve UDT declaration identity")
+	}
+	defaultValue := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{
+		"Value": runtime.Long(0),
+	})
+	array, err := runtime.ArrayWithBounds(originalBounds, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range map[int64]int64{-1: 11, 0: 22, 1: 33} {
+		value := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{
+			"Value": runtime.Long(want),
+		})
+		if err := array.SetArrayAt([]int64{index}, value); err != nil {
+			t.Fatalf("initialize UDT array(%d): %v", index, err)
+		}
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-udt-array-metadata-rollback",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: defaultValue.Clone(),
+			ElementTypeIdentity: identity,
+			Bounds: append([]runtime.ArrayBound(nil), originalBounds...),
+		},
+		failAfterWrites: map[int]bool{1: true},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostUDTArrayMetadataRollback", "Resize", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "after mutation") {
+		t.Fatalf("Host UDT ReDim Preserve write error = %v, want failure after mutation", err)
+	}
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) || writeFailure.StorageMayBeInconsistent() {
+		t.Fatalf("Host UDT write failure = %#v; want structured error with successful rollback", writeFailure)
+	}
+	if reference.reads != 1 || reference.writes != 2 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/2 including rollback", reference.reads, reference.writes)
+	}
+	gotBounds, boundsErr := reference.value.ArrayBounds()
+	if boundsErr != nil || !equalHostArrayBounds(gotBounds, originalBounds) ||
+		!equalHostArrayBounds(reference.metadata.Bounds, originalBounds) {
+		t.Fatalf("UDT bounds after rollback = %#v / %#v (%v), want %#v", gotBounds, reference.metadata.Bounds, boundsErr, originalBounds)
+	}
+	metadataName, metadataNameErr := reference.metadata.ElementDefault.UserDefinedTypeName()
+	metadataIdentity, metadataIdentityErr := reference.metadata.ElementDefault.UserDefinedTypeIdentity()
+	if metadataNameErr != nil || metadataIdentityErr != nil ||
+		!strings.EqualFold(metadataName, "Record") || metadataIdentity != identity ||
+		reference.metadata.ElementTypeIdentity != identity {
+		t.Fatalf("Host UDT metadata after rollback = %q/%q (%v/%v), element identity %q; want Record/%q",
+			metadataName, metadataIdentity, metadataNameErr, metadataIdentityErr,
+			reference.metadata.ElementTypeIdentity, identity)
+	}
+	for index, want := range map[int64]int64{-1: 11, 0: 22, 1: 33} {
+		value, valueErr := reference.value.ArrayAt([]int64{index})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		name, nameErr := value.UserDefinedTypeName()
+		gotIdentity, identityErr := value.UserDefinedTypeIdentity()
+		if nameErr != nil || identityErr != nil || !strings.EqualFold(name, "Record") || gotIdentity != identity {
+			t.Fatalf("restored UDT array(%d) declaration = %q/%q (%v/%v), want Record/%q",
+				index, name, gotIdentity, nameErr, identityErr, identity)
+		}
+		field, fieldErr := value.UserDefinedField("Value")
+		if fieldErr != nil {
+			t.Fatal(fieldErr)
+		}
+		number, numberErr := field.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("restored UDT array(%d).Value = %v, %v; want %d", index, field, numberErr, want)
+		}
+	}
+}
+
