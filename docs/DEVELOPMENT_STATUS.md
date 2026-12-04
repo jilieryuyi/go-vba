@@ -6238,3 +6238,6 @@
 - 代码提交：`2fc38a8`（ByVal 数组身份校验和元数据复制）、`dc67517`（默认值初始化修正）、`eab8736`（固定长度字符串元素元数据）、`becf455`（跨项目同名数组回归测试）。
 - CI Run `47330781881`（Job `145033556298`，Go 1.23）结论 failure，但 Jobs API 未返回 steps 或 logs_url；目前仍无法确认 Runner 是否实际执行。没有本地 Go 工具链执行结果，不宣称 gofmt / go test / go vet 通过。
 - 下一步：补齐 ByVal 数组参数在过程体内的元素写入身份约束和 ReDim Preserve/Erase 后元数据保留测试；随后检查函数/Property Get 返回数组时声明元数据是否完整，并继续覆盖 ByRef/ByVal 对象参数和返回值的同名跨项目隔离。
+
+- 后续代码审阅补充：ByVal 对象数组已从标量对象校验分支中排除，避免把 ArrayKind 错误地按单个 Customer 对象验证；修正提交 `e7c0987`。
+- 最新 Run `47331087393` / Job `145034583218` 仍在无 steps、无 logs_url 的情况下快速 failure，无法据此判断 Go 编译或测试结果。
