@@ -105,3 +105,53 @@ func TestHostMemberInvocationRejectsNamedArguments(t *testing.T) {
 		t.Fatal("expected named host member arguments to be rejected until adapter binding is defined")
 	}
 }
+
+type namedTestHostObject struct {
+	called bool
+}
+
+func (o *namedTestHostObject) InvokeMemberWithNamedArguments(name string, arguments []runtime.NamedArgument) (runtime.Variant, error) {
+	if !strings.EqualFold(name, "Add") {
+		return runtime.Variant{}, fmt.Errorf("unsupported host invocation %s", name)
+	}
+	values := make(map[string]int64, len(arguments))
+	for _, argument := range arguments {
+		if argument.Name == "" {
+			return runtime.Variant{}, fmt.Errorf("expected named argument")
+		}
+		number, err := argument.Value.Int64()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		key := strings.ToLower(argument.Name)
+		if _, exists := values[key]; exists {
+			return runtime.Variant{}, fmt.Errorf("duplicate named argument %s", argument.Name)
+		}
+		values[key] = number
+	}
+	left, hasLeft := values["left"]
+	right, hasRight := values["right"]
+	if !hasLeft || !hasRight || len(values) != 2 {
+		return runtime.Variant{}, fmt.Errorf("Add requires left and right")
+	}
+	o.called = true
+	return runtime.Long(int32(left + right)), nil
+}
+
+func TestHostMemberInvocationSupportsNamedArgumentsThroughAdapter(t *testing.T) {
+	host := &namedTestHostObject{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("obj.Add(right:=23, left:=19)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := value.Int64(); number != 42 {
+		t.Fatalf("named host call result = %d, want 42", number)
+	}
+	if !host.called {
+		t.Fatal("named host adapter was not invoked")
+	}
+}
