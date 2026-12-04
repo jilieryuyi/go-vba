@@ -305,3 +305,114 @@ func TestAutomationEventByRefRollbackErrorRemainsDiscoverable(t *testing.T) {
 		t.Fatalf("write-back error = %v; want errors.Is(rollbackErr)", err)
 	}
 }
+
+
+type automationEventSnapshotFailureReference struct {
+	value   runtime.Variant
+	readErr error
+	writes  int
+}
+
+func (r *automationEventSnapshotFailureReference) Read() (runtime.Variant, error) {
+	if r.readErr != nil {
+		return runtime.Empty(), r.readErr
+	}
+	return r.value.Clone(), nil
+}
+
+func (r *automationEventSnapshotFailureReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func TestAutomationEventByRefSnapshotFailurePreventsAllWrites(t *testing.T) {
+	readErr := errors.New("snapshot read rejected")
+	first := &automationEventSnapshotFailureReference{value: runtime.Long(10)}
+	second := &automationEventSnapshotFailureReference{value: runtime.Long(20), readErr: readErr}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{ByReference: true, Direction: "inout", Reference: first},
+		{ByReference: true, Direction: "inout", Reference: second},
+	}
+	updated := []HostCallArgument{
+		{Value: runtime.Long(11)},
+		{Value: runtime.Long(22)},
+	}
+	err := writeBackAutomationEventArguments("widget", "Changed", parameters, source, updated)
+	if !errors.Is(err, readErr) {
+		t.Fatalf("snapshot error = %v; want errors.Is(readErr)", err)
+	}
+	if first.writes != 0 || second.writes != 0 {
+		t.Fatalf("writes after snapshot failure = (%d,%d); want (0,0)", first.writes, second.writes)
+	}
+	if number, _ := first.value.Int64(); number != 10 {
+		t.Fatalf("first reference changed to %v; want 10", first.value)
+	}
+}
+
+func TestAutomationEventByRefHandlerFailureDoesNotWriteBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sinkModule := &ast.Module{
+		Name: "AutomationEventFailingSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess, IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{Name: "widget", Type: &ast.TypeReference{Name: "WidgetClass", IsObject: true}}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "widget_Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("Err.Raise 5"),
+			},
+		},
+	}
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{AUTOMATION-EVENT-HANDLER-FAILURE}", Version: "1.0", LCID: "0"},
+		Name: "AutomationEventHandlerFailure",
+		Types: []typelib.Type{
+			{Name: "IWidgetEvents", Kind: typelib.KindDispatch, SourceInterface: true, Members: []typelib.Member{
+				{Name: "Changed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+					{Name: "value", Type: "LONG", Direction: typelib.DirectionInOut, ByReference: true},
+				}},
+			}},
+			{Name: "WidgetClass", Kind: typelib.KindCoClass, SourceInterfaces: []string{"IWidgetEvents"}},
+		},
+	}
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register Type Library: %v", err)
+	}
+	if err := ctx.RegisterClassModule(sinkModule); err != nil {
+		t.Fatalf("register sink class: %v", err)
+	}
+	sinkValue, err := ctx.Evaluate(parseExpressionForContext("New AutomationEventFailingSink"))
+	if err != nil {
+		t.Fatalf("create sink: %v", err)
+	}
+	sinkObject, _ := sinkValue.Object()
+	sink := sinkObject.(*classInstance)
+	source := &automationEventTestSource{}
+	if err := sink.bindWithEvents("widget", sink.fields.values["widget"], runtime.ObjectValue(source), ast.SetAssignment); err != nil {
+		t.Fatalf("bind source: %v", err)
+	}
+	reference := &automationEventTestReference{value: runtime.Long(10)}
+	err = source.fire([]runtime.AutomationEventArgument{{
+		Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: reference,
+	}})
+	if err == nil {
+		t.Fatal("expected VBA event handler error")
+	}
+	got, readErr := reference.Read()
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	number, convErr := got.Int64()
+	if convErr != nil || number != 10 {
+		t.Fatalf("host reference after handler failure = %v, %v; want unchanged 10", got, convErr)
+	}
+}
