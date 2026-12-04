@@ -13,7 +13,6 @@
 - `Session.RegisterClassModule` 提供源码词法/语法分析与 Class Module 注册；`Session.NewObject` 创建已注册类的实例并返回公开 HostObject 包装。
 - 公开 HostObject 转发成员读写、方法调用、命名参数调用、索引属性赋值和默认成员调用；ByRef 写回以公开 CallArgument 副本返回。
 - 公开 Value 已扩展 Empty/Null/Nothing/Missing/Error、数值、Currency、Decimal、Date、Object、Array、基础 UDT 构造与读取；新增 Clone，并在跨越公开/内部调用边界时复制语言值。
-- 新增 Session.RegisterObjectFactory，允许宿主注册返回公开 HostObject 的对象工厂，供解释器运行时使用。
 - 增加根包端到端测试，覆盖源码注册、对象创建、Property Let/Get、方法调用、语法错误、公开对象 Variant 往返、数组边界/元素、Date 与 UDT 字段读取；增加公开 API 使用指南 `docs/HOST_ADAPTER.md`。
 - 补充公开 Value 的数组 ReDim/Erase、数组元素默认值、UDT 类型元数据、枚举元数据及 AsHostObject 读取接口；公开对象参数和 ByRef 返回值在边界处执行防御性复制。
 - 当前公开 Session 仍是首版边界：完整工程文件装载、公开事件桥接、完整 UDT 声明身份与类型元数据、线程安全保证尚未提供。
@@ -27,7 +26,7 @@
 - 默认 Property Let/Set 命名调用保留 Optional 索引参数省略语义；统一命名绑定器负责 Missing/默认值绑定，并返回 ByRef 写回副本。
 - 新增测试覆盖类实例 HostObject 提取、接口视图 HostObject 提取、非对象拒绝、类默认成员 Property Let/Get、接口默认成员 Property Let/Get、Optional 索引省略与 ByRef 写回。
 - 主要提交：`d13d90cb`、`0544fb03`、`ce34d5be`、`5cc91735`、`01af8f1c`、`cef098a8`、`4447d9b8`、`7b2dd94a`、`6b4840be`、`5f7df0d9`、`4235be5c`。
-- 目前该契约位于 `internal/interpreter`，尚未通过根包 `govba` 暴露为外部模块可直接导入的公共 API；下一阶段需设计不泄漏 internal AST/runtime 类型的公共 façade。
+- 后续 P5-07 已通过根包 `govba` 暴露不泄漏 internal AST/runtime 类型的公共 façade；P5-08 进一步完成公开 HostObject 到解释器成员协议的适配。
 - CI 尚未取得有效 Go Runner 测试日志；未宣称 gofmt、定向测试、全量测试或 vet 通过。
 
 ### P5-05 — 宿主命名参数 Property Let/Set（2026-12-04，待 CI 验收）
