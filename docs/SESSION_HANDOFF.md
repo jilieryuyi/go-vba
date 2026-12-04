@@ -1,3 +1,13 @@
+# 2026-12-05 — Host ByRef 数组 Fixed metadata 别名冲突
+
+- 新增 `TestStandardModuleHostByRefArrayAliasFixedMetadataMismatchRejectsBeforeRead`：两个不同 Host wrapper 具有相同 identity、相同数组 bounds/element default，但 Fixed metadata 分别为 false/true；调用必须在 Host storage Read/Write 前拒绝。
+- 测试还验证两个 wrapper 的 identity 均只采样一次。
+- 代码/测试提交：`00288cd2bab197a4aa67128f1d9814f66c1cbf3a`。当前未返回 push workflow run，尚无测试结论；未执行本地 Go 测试。
+- 之前 CI Runs `47374721449`（#5336）和 `47374807822`（#5337）均 failure，Job steps/logs_url 为空，无法诊断为源码错误或 Runner 错误。
+- 下一步：继续覆盖 Host 数组 ElementTypeIdentity / ObjectTypeName / ObjectTypeIdentity 声明冲突；随后转向真实 VBA 源码驱动的 Host 成员/索引属性调用。所有新测试必须等待可诊断 Go 1.23 CI 验收。
+
+---
+
 ## CI 追加核验 — 2026-12-05
 
 - 修正后的代码提交 `6138625f804ba0a40d77a07426da7698e319a7d0` 对应 Run `47374721449`（#5336）failure；文档更新提交 `b5f391eca4e5cf4640a38383d223022cf292fcbe` 对应 Run `47374807822`（#5337）failure。
