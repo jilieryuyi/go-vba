@@ -78,6 +78,7 @@
 - [ ] P3-06 实现 ByRef/ByVal、可选参数和参数默认值（已覆盖具名 UDT ByVal 数组隔离、混合 ByVal/ByRef 同一 UDT 实参、两层 ByVal UDT 转发；参数错误原子性与 Office 差分仍待完成）（已补充 ByVal 具名 UDT 参数的嵌套数组隔离测试；完整参数模式、错误路径与 Office 差分仍待完成）（已覆盖额外括号强制 ByVal、Variant 多维数组副本隔离、UDT/数组复合值 Clone；解释器级新增 ByVal UDT 标量隔离与嵌套 Host Object 身份共享测试；完整类型/数组边界及 Windows Office VBA 差分仍待完成）
 - [ ] P3-06-ARG-ORDER 补齐过程参数求值顺序与绑定失败原子性的源码级回归；覆盖命名参数重排、未知名称、重复名称、命名参数后跟位置参数，并在 Go CI 与 Windows Office VBA 差分环境中验收
 - [ ] P3-07-CLASS-ARG-PLAN 类模块 Sub/Function/Property Get 调用统一复用过程参数绑定计划；覆盖命名参数重排、ByRef、Optional、ParamArray、非法参数零副作用
+- [ ] P3-08-EXT-ARG-PREFLIGHT 外部 Type Library 调用在实参求值前复用 semantic.BoundExternalMember.BindArguments 完成命名/位置/重复/Optional/ParamArray 结构预检，并覆盖无副作用失败
 - [ ] P3-07 实现数组维度、上下界、动态数组及 ReDim/Preserve（已实现过程局部与模块级固定/动态数组、多维上下界、ReDim、受限 ReDim Preserve、Erase、Array/LBound/UBound 和元素类型/Let/Set 语义；完整 VBA 数组函数、SAFEARRAY/宿主数组互操作仍待实现；类字段数组已支持实例隔离、固定/动态、多维、类内 ReDim/Erase 和 Public 索引访问/ByRef 回写）
 **验收：** 值和转换规则有边界测试；ByRef 修改行为可验证；数组上下界及维度语义有测试。
 
