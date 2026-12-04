@@ -6648,3 +6648,13 @@
 - 本轮未执行本地 gofmt、定向测试、全量测试、race 或 vet；不得将测试代码已提交视为通过。
 - 最近 push workflow #5981（Run `47431726441`）显示 failure；Jobs API 的 `steps` 与 `logs_url` 均为空，无法定位失败阶段。
 - 下一步：补充 snapshot metadata 中 Fixed、ElementTypeIdentity、ObjectTypeName/ObjectTypeIdentity 的漂移矩阵，确认声明预检与原子快照对每个字段均做对称比较；之后继续验证 lease/versioned wrapper 的共同事务句柄契约。恢复可诊断 CI 或取得本地 Go 执行环境后，优先执行 gofmt、定向测试、全量测试、race 与 vet。
+
+
+## 2026-12-05 — VersionedArray snapshot value integrity
+
+- 新增 malformedVersionedArraySnapshotReference，可在 metadata/version 保持稳定时返回不同的数组 Value。
+- 新增 TestHostProcedureVersionedArrayRejectsMalformedSnapshotValueBeforeExecution，覆盖三种不一致：返回值不是 Array、Variant Array bounds 与 metadata bounds 不一致、Variant Array element default 与 metadata 不一致。
+- 验证拒绝发生在 VBA 执行前：metadata 与原子 snapshot 各一次，CAS / legacy Read / legacy Write 均为零；后续 ByRef 标量参数不写回，Host 版本 token 不变化。
+- 测试提交：5b45cb45165e5d5c244e632b6f61aa1bd1bc718c。
+- 尚未取得该提交对应的 workflow run；本轮未运行本地 gofmt、编译、定向测试、全量测试、race 或 vet。当前只能确认测试代码已提交，不能声称通过。
+- 下一步：增加 snapshot value rank / bounds / element declaration 的边界矩阵，并将 alias transaction handle 的共享存储契约做成可执行测试；CI 仍需先恢复真实 steps/logs。
