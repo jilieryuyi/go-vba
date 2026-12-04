@@ -1182,33 +1182,11 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	for i, arg := range supplied {
 		position := positions[i]
 		parameter := parameters[position]
-		if _, missing := arg.Value.(*ast.MissingExpression); missing {
-			if !parameter.Optional || !isVariantParameter(parameter) {
-				return fmt.Errorf("%w: %w: omitted index %s must be Optional Variant", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
-			}
-			arguments[position] = procedureArgument{value: runtime.Missing(), missing: true}
-		} else if parameter.Passing == ast.ByRef {
-			cell, err := caller.resolveLValue(arg.Value)
-			if err != nil {
-				return fmt.Errorf("%w: ByRef property index %s: %v", ErrUnsupportedArgument, parameter.Name, err)
-			}
-			if cell.constant {
-				return fmt.Errorf("%w: ByRef property index %s is constant", ErrUnsupportedArgument, parameter.Name)
-			}
-			v, err := cell.currentValue()
-			if err != nil {
-				return err
-			}
-			arguments[position] = procedureArgument{value: v, cell: cell}
-		} else if parameter.Passing == ast.ByVal {
-			v, err := caller.Evaluate(arg.Value)
-			if err != nil {
-				return err
-			}
-			arguments[position] = procedureArgument{value: v}
-		} else {
-			return fmt.Errorf("%w: invalid property index passing mode", ErrUnsupportedArgument)
+		bound, bindErr := bindProcedureArgumentValue(caller, parameter, arg.Value, position+1)
+		if bindErr != nil {
+			return bindErr
 		}
+		arguments[position] = bound
 		assigned[position] = true
 	}
 	for i := 0; i < indexCount; i++ {
