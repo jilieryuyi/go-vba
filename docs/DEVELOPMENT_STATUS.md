@@ -7342,3 +7342,10 @@
 - Job 约 2 秒结束，`runner_id=0`、runner name 为空、`steps=[]`。没有证据显示 Go 编译/测试步骤启动；本地 Go 工具链也未运行。
 - 因此新增测试状态为“已提交、待有效执行”，不是通过或失败的 Go 测试。
 
+### 多数组回滚失败测试断言加固
+
+- 在 `TestStandardModuleHostByRefArrayMultipleRollbackFailuresAreAggregatedInReverseOrder` 中增加三个数组的逐元素原值校验，并确认各 Host metadata Bounds 已回到原始范围。
+- 明确区分 adapter 返回错误与实际存储状态：测试 adapter 在写入原值后再返回注入错误，因此数据可能已恢复，但接口仍报告失败；`StorageMayBeInconsistent()` 仍必须为 true。
+- 测试加固提交：`a9da7fdb5d1027935aa804dfcc55d00e5487579e`；开发日志：`98b21cbf86eab4251df120df2b27e0c77c016c19`。
+- 本地 Go 工具链未运行；CI Runner 分配阻塞仍未解决。
+
