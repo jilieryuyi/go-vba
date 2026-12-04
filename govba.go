@@ -264,7 +264,7 @@ func internalArguments(arguments []CallArgument) []interpreter.HostCallArgument 
 	for i, argument := range arguments {
 		out[i] = interpreter.HostCallArgument{
 			Name:  argument.Name,
-			Value: argument.Value.inner,
+			Value: argument.Value.inner.Clone(),
 		}
 	}
 	return out
