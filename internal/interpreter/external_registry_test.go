@@ -1063,3 +1063,85 @@ func TestExternalWithEventsHandlerSignatureValidation(t *testing.T) {
 		t.Fatal("expected handler for undeclared source event to be rejected")
 	}
 }
+
+
+type defaultAutomationCollection struct {
+	requests []runtime.DispatchRequest
+}
+
+func (*defaultAutomationCollection) VBATypeName() string { return "ICollection" }
+func (collection *defaultAutomationCollection) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	collection.requests = append(collection.requests, request)
+	if request.InvokeKind == runtime.DispatchInvokePropertyGet {
+		return runtime.Long(42), nil
+	}
+	return runtime.Empty(), nil
+}
+
+func TestExternalDefaultMemberCallAndIndexedAssignment(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{RUNTIME-DEFAULT-MEMBER}", Version: "1.0", LCID: "0"},
+		Name: "RuntimeDefaultMember",
+		Types: []typelib.Type{{
+			Name: "ICollection", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet,
+					DefaultMember: true, DISPID: 0, HasDISPID: true, ReturnType: "Long",
+					Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}}},
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn},
+					}},
+			},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	host := &defaultAutomationCollection{}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("items(2)"))
+	if err != nil {
+		t.Fatalf("implicit default Property Get: %v", err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("default Property Get = %v, want 42", value)
+	}
+	if len(host.requests) != 1 || host.requests[0].MemberName != "Item" ||
+		host.requests[0].InvokeKind != runtime.DispatchInvokePropertyGet ||
+		len(host.requests[0].Arguments) != 1 {
+		t.Fatalf("default getter dispatch = %#v", host.requests)
+	}
+	if got, _ := host.requests[0].Arguments[0].Value.Int64(); got != 2 {
+		t.Fatalf("default getter index = %v, want 2", host.requests[0].Arguments[0].Value)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("items(3) = 99")); err != nil {
+		t.Fatalf("implicit default Property Let: %v", err)
+	}
+	if len(host.requests) != 2 {
+		t.Fatalf("got %d dispatches, want getter + setter", len(host.requests))
+	}
+	setter := host.requests[1]
+	if setter.MemberName != "Item" || setter.InvokeKind != runtime.DispatchInvokePropertyPut || len(setter.Arguments) != 2 {
+		t.Fatalf("default setter dispatch = %#v", setter)
+	}
+	if got, _ := setter.Arguments[0].Value.Int64(); got != 3 {
+		t.Fatalf("default setter index = %v, want 3", setter.Arguments[0].Value)
+	}
+	if got, _ := setter.Arguments[1].Value.Int64(); got != 99 {
+		t.Fatalf("default setter value = %v, want 99", setter.Arguments[1].Value)
+	}
+}
