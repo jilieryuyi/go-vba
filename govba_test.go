@@ -152,12 +152,19 @@ func (o *testPublicHostObject) AssignPropertyWithNamedArguments(name string, arg
 	err := o.LetMember(name, arguments[len(arguments)-1].Value)
 	return arguments, err
 }
-func (o *testPublicHostObject) DefaultMemberName() (string, error) { return "", fmt.Errorf("no default member") }
+func (o *testPublicHostObject) DefaultMemberName() (string, error) { return "Item", nil }
 func (o *testPublicHostObject) InvokeDefaultMemberWithNamedArguments(arguments []CallArgument) (Value, []CallArgument, error) {
-	return Value{}, nil, fmt.Errorf("no default member")
+	if len(arguments) != 1 { return Value{}, nil, fmt.Errorf("Item expects one index") }
+	index, err := arguments[0].Value.Int64()
+	if err != nil { return Value{}, nil, err }
+	return Long(int32(o.value + index)), arguments, nil
 }
 func (o *testPublicHostObject) AssignDefaultPropertyWithNamedArguments(arguments []CallArgument, kind AssignmentKind) ([]CallArgument, error) {
-	return nil, fmt.Errorf("no default member")
+	if len(arguments) != 2 { return nil, fmt.Errorf("Item assignment expects index and value") }
+	value, err := arguments[1].Value.Int64()
+	if err != nil { return nil, err }
+	o.value = value
+	return arguments, nil
 }
 
 func TestPublicObjectFactoryBridgesHostObjectIntoVBA(t *testing.T) {
@@ -167,7 +174,7 @@ func TestPublicObjectFactoryBridgesHostObjectIntoVBA(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("register host factory: %v", err)
 	}
-	source := `Public Function ReadHostValue() As Long
+	hostSource := `Public Function ReadHostValue() As Long
     Dim host As Object
     Set host = New ExternalWidget
     ReadHostValue = host.Value
@@ -177,12 +184,22 @@ Public Function CallHostMethod() As Long
     Set host = New ExternalWidget
     CallHostMethod = host.Add(2)
 End Function
+Public Function ReadDefaultMember() As Long
+    Dim host As Object
+    Set host = New ExternalWidget
+    ReadDefaultMember = host(2)
+End Function
 Public Sub WriteHostValue()
     Dim host As Object
     Set host = New ExternalWidget
     host.Value = 42
+End Sub
+Public Sub WriteDefaultMember()
+    Dim host As Object
+    Set host = New ExternalWidget
+    host(0) = 55
 End Sub`
-	if err := session.RegisterClassModule("HostConsumer", source); err != nil {
+	if err := session.RegisterClassModule("HostConsumer", hostSource); err != nil {
 		t.Fatalf("register consumer class: %v", err)
 	}
 	consumer, err := session.NewObject("HostConsumer")
@@ -199,6 +216,16 @@ End Sub`
 	}
 	if _, err := consumer.InvokeMember("WriteHostValue", nil); err != nil {
 		t.Fatalf("write host property from VBA: %v", err)
+	}
+	defaultResult, err := consumer.InvokeMember("ReadDefaultMember", nil)
+	if err != nil {
+		t.Fatalf("invoke host default member from VBA: %v", err)
+	}
+	if got, err := defaultResult.Int64(); err != nil || got != 42 {
+		t.Fatalf("default member result = %d, err = %v; want 42", got, err)
+	}
+	if _, err := consumer.InvokeMember("WriteDefaultMember", nil); err != nil {
+		t.Fatalf("assign host default member from VBA: %v", err)
 	}
 }
 
