@@ -698,13 +698,13 @@ func TestQualifiedTypePathSelectsTerminalDeclarationAcrossSameNamedTypes(t *test
 	if direct.Symbol == nil || terminal.Symbol == nil || direct.Symbol == terminal.Symbol {
 		t.Fatal("same-named declarations from distinct projects were not kept distinct")
 	}
-	if direct.Symbol.Declaration == nil || terminal.Symbol.Declaration == nil {
+	if direct.Symbol.Node == nil || terminal.Symbol.Node == nil {
 		t.Fatal("resolved UDT symbols must retain their source declarations")
 	}
-	if direct.Symbol.Declaration.(*ast.UserTypeDeclaration).Fields[0].Name != "IntermediateValue" {
+	if direct.Symbol.Node.(*ast.UserTypeDeclaration).Fields[0].Name != "IntermediateValue" {
 		t.Fatal("direct lookup selected the wrong project's UDT declaration")
 	}
-	if terminal.Symbol.Declaration.(*ast.UserTypeDeclaration).Fields[0].Name != "TerminalValue" {
+	if terminal.Symbol.Node.(*ast.UserTypeDeclaration).Fields[0].Name != "TerminalValue" {
 		t.Fatal("qualified path selected the wrong project's UDT declaration")
 	}
 }
