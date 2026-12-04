@@ -897,6 +897,43 @@ func (r *versionedArrayAliasWrapper) CompareAndWriteArray(version string, value 
 	return r.storage.CompareAndWriteArray(version, value, metadata)
 }
 
+
+type leaseArrayAliasWithoutTransactionIdentity struct {
+	storage *versionedHostArrayTestReference
+	held int
+}
+
+func (r *leaseArrayAliasWithoutTransactionIdentity) ArgumentReferenceIdentity() string { return r.storage.identity }
+func (r *leaseArrayAliasWithoutTransactionIdentity) Read() (runtime.Variant, error) { return r.storage.Read() }
+func (r *leaseArrayAliasWithoutTransactionIdentity) Write(value runtime.Variant) error { return r.storage.Write(value) }
+func (r *leaseArrayAliasWithoutTransactionIdentity) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	return r.storage.ArrayMetadata()
+}
+func (r *leaseArrayAliasWithoutTransactionIdentity) AcquireArgumentLease() (func() error, error) {
+	r.held++
+	return func() error { r.held--; return nil }, nil
+}
+
+func TestHostProcedureRejectsArrayLeaseWithoutTransactionIdentityCapability(t *testing.T) {
+	const moduleName = "HostArrayLeaseMissingTransactionIdentity"
+	ctx, storage, _ := newVersionedArrayTestFixture(t, moduleName, "values(0) = values(0) + 1", false)
+	lease := &leaseArrayAliasWithoutTransactionIdentity{storage: storage}
+	versioned := &versionedArrayAliasWrapper{storage: storage, transaction: "host-array-tx"}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: lease},
+		{Value: runtime.Empty(), Reference: versioned},
+	})
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("invoke error = %v, want unsupported argument for missing lease transaction identity", err)
+	}
+	if storage.snapshotCalls != 0 || storage.compareCalls != 0 {
+		t.Fatalf("array snapshot/CAS = %d/%d, want 0/0 before rejection", storage.snapshotCalls, storage.compareCalls)
+	}
+	if lease.held != 0 {
+		t.Fatalf("lease held after rejection = %d, want 0", lease.held)
+	}
+}
+
 func TestHostProcedureRequiresSharedTransactionIdentityForLeaseAndVersionedArrayAliases(t *testing.T) {
 	for _, test := range []struct {
 		name string
