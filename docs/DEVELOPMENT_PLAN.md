@@ -1751,3 +1751,16 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 为 Member.Value / Parameter.Default 的不透明 payload 定义可选复制策略或不可变约束。
 - [ ] Go 1.23 CI 实际执行定向测试、go test ./...、go vet ./... 并通过。
 - **实现/测试提交：** `c231d687`、`cb5f1c65`、`851e4872`、`d49f01d6`、`7db3049d`。结构快照隔离测试已提交；CI 验收待有效 Runner。
+
+
+### P2-02-TLIB-05 — Automation 外部成员签名绑定（2026-12-04）
+- [x] 新增 BoundExternalMember，复制并保留 Type/Library identity、DISPID、InvokeKind、ReturnType 与参数签名。
+- [x] 验证外部成员可调用性、参数名称唯一性、Optional 顺序、ParamArray 约束及 retval/LCID 互斥。
+- [x] 实现位置参数和命名参数到签名槽的绑定，命名参数不区分大小写。
+- [x] 区分 Optional 缺省 Missing 与显式 nil；保留 LCID/retval 隐藏槽。
+- [x] 实现 ParamArray 收集及未知参数、重复参数、过量位置参数、缺少必需参数诊断。
+- [ ] 将 BoundExternalMember 参数槽接入 interpreter HostObject 实际调用路径。
+- [ ] 将 opaque 参数值转换为 runtime.Variant，并落实 Optional Default/LCID/retval 的 Adapter 策略。
+- [ ] 建立 ByRef l-value 引用槽和调用后回写协议。
+- [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
+- **实现/测试提交：** `1cde2211`、`5b4d6823`、`c02a8ce1`。测试已提交，CI 验收待有效 Runner。
