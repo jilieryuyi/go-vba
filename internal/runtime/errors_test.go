@@ -148,3 +148,21 @@ func TestMapErrorUsesPreservedHRESULTAtRuntimeBoundary(t *testing.T) {
 		t.Fatalf("unknown HRESULT mapping = %#v; want application-defined with preserved cause", mapped)
 	}
 }
+
+
+func TestMapErrorHostWrapperCopiesNestedCallStack(t *testing.T) {
+	nested := &RuntimeError{
+		Number: 13, Description: "Type mismatch",
+		CallStack: []ErrorFrame{{Procedure: "Workbook.Open", Module: "ThisWorkbook"}},
+	}
+	host := NewHostError(0, "host context", "Office.Adapter", "", 0, nested)
+	mapped := MapError(host)
+	if mapped == nil || len(mapped.CallStack) != 1 {
+		t.Fatalf("MapError(host-wrapped RuntimeError) = %#v, want one call-stack frame", mapped)
+	}
+	mapped.CallStack[0].Procedure = "mutated by caller"
+	mapped.CallStack[0].Module = "mutated module"
+	if nested.CallStack[0].Procedure != "Workbook.Open" || nested.CallStack[0].Module != "ThisWorkbook" {
+		t.Fatalf("mapping host-wrapped error mutated nested call stack: %#v", nested.CallStack)
+	}
+}
