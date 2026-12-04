@@ -107,3 +107,14 @@
 - 代码提交：`7a93322`。
 - CI：GitHub Actions Run #5536（ID `47394182128`）已创建，当前状态 queued，尚无测试结论。
 - 下一步：检查 ByRef alias 中数组与 Variant 参数混合、对象/UDT/Enum 数组重分配后的元素声明身份，以及 Host wrapper 对同一 storage 的身份承诺边界。
+
+
+## 2026-12-05 — 动态 Enum 数组 Erase / ReDim 声明身份
+
+- 新增 `TestStandardModuleHostByRefDynamicEnumArrayEraseThenReDimPreservesDeclarationIdentity`。
+- 使用模块级 Enum 声明 `Mode`，将带有声明 identity 的 Enum default 与已分配动态数组交给 Host ByRef 参数。
+- VBA 过程在同一次调用中执行 `Erase values: ReDim values(3 To 4)`。
+- 测试检查重新分配后的数组 Bounds、ArrayElementDefault、每个元素的 Enum 类型名与声明 identity，以及 Host ArrayArgumentMetadata 中的 identity 和 Bounds。
+- 该测试覆盖动态数组重新分配后是否保留强类型声明身份；它与已有 fixed Enum-array Erase 测试互补。
+- 代码提交：`89ea2f8`。
+- 本地 Go 测试尚未运行；提交后暂未观察到对应 CI run，不能将该测试标记为通过。
