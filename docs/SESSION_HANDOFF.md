@@ -1,3 +1,12 @@
+## 2026-12-04 — 下一轮：Host Array Enum/UDT 身份预检测试
+
+- 提交 2971af8：为 `validateHostArrayArgumentMetadata` 增加 Enum 与 UDT 声明身份测试。覆盖同一声明身份可通过、跨声明同名类型拒绝、缺失 `ElementTypeIdentity` 拒绝。
+- 测试使用真实模块注册和当前模块声明解析，不仅测试字符串比较。
+- 本轮仍未获得可用 Go Runner，测试尚未执行；必须在 CI Runner 恢复后确认编译与全量测试。
+- 下一步进入 Host ByRef 数组调用链设计：先扩展调用前预检和参数绑定计划，明确数组 metadata / rank / storage 读取时机，再实现单次快照、别名共享、写回和回滚。保留未支持路径保护，直到完整生命周期测试通过。
+
+---
+
 ## 2026-12-04 — 下一轮：Host Array Enum/UDT 元素声明身份与 ByRef 数组生命周期
 
 - 提交 36f7485：`validateHostArrayArgumentMetadata` 在已有 subtype、rank、fixed/dynamic、Object 元素检查之外，补充 Enum/UDT 元素的声明身份校验。只要当前声明解析器能得到 Enum/UDT identity，Host 的 `ElementTypeIdentity` 必须完全一致；缺失或跨 Project 同名异声明均在 Host storage Read 前拒绝。
