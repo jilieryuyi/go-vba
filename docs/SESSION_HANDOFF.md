@@ -1,3 +1,13 @@
+## 2026-12-04 — 普通过程 ByRef / ByVal 参数绑定对照
+
+- 新增 `internal/interpreter/standard_procedure_byref_byval_test.go`。
+- 已注册 Standard Module 的 Sub 调用路径覆盖 ByRef Long 参数修改调用方变量（40 → 41），以及 ByVal Long 参数重新赋值不影响调用方变量（仍为 40）。
+- 本轮新增测试，没有改动生产绑定代码；提交 `d47a5bd4cca86d2422dc40fef201163e9c176873`。
+- 该提交目前未返回可见 GitHub Actions workflow run，Go Runner 结果待验收。
+- 下一步：补充普通过程 ByRef 常量/表达式拒绝、类型不匹配前置原子性，以及命名参数 ByRef 写回测试；再扩展宿主 API 值快照协议。
+
+---
+
 ## 2026-12-04 — Property Set ByVal 参数隔离对照
 
 - 新增 `internal/interpreter/property_set_byval_isolation_test.go`。
