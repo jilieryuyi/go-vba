@@ -1741,3 +1741,67 @@ func TestStandardModuleHostByRefArrayAliasFixedMetadataMismatchRejectsBeforeRead
 		t.Fatalf("identity calls first=%d second=%d, want exactly once per ByRef wrapper", first.identityCalls, second.identityCalls)
 	}
 }
+
+
+func TestStandardModuleHostByRefVariantArrayAliasElementIdentityMismatchRejectsBeforeRead(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostVariantArrayAliasIdentityMismatch",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByRef, IsArray: true},
+				{Name: "second", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByRef, IsArray: true},
+			}, nil, "first(0) = 11: second(0) = 22"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "shared-variant-array-location",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: bounds,
+		},
+	}
+	first := &hostArrayAliasMetadataReference{
+		storage: storage,
+		identity: "shared-variant-array-location",
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: bounds,
+			ElementTypeIdentity: "project-a.module.record",
+		},
+	}
+	second := &hostArrayAliasMetadataReference{
+		storage: storage,
+		identity: "shared-variant-array-location",
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: bounds,
+			ElementTypeIdentity: "project-b.module.record",
+		},
+	}
+
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostVariantArrayAliasIdentityMismatch", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil || !strings.Contains(err.Error(), "incompatible Host storage metadata") {
+		t.Fatalf("alias metadata error = %v, want incompatible Host storage metadata", err)
+	}
+	if storage.reads != 0 || storage.writes != 0 {
+		t.Fatalf("Host storage reads/writes before element identity rejection = %d/%d, want 0/0", storage.reads, storage.writes)
+	}
+	if first.identityCalls != 1 || second.identityCalls != 1 {
+		t.Fatalf("identity calls first=%d second=%d, want exactly once per ByRef wrapper", first.identityCalls, second.identityCalls)
+	}
+}
