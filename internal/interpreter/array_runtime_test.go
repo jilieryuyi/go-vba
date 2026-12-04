@@ -545,3 +545,97 @@ secondValues(4) = 42
 		}
 	}
 }
+
+func TestFixedLengthStringArrayElementByRefRetainsWidthAndCallerIsolation(t *testing.T) {
+	for _, mode := range []struct {
+		name string
+		passing ast.PassingMode
+		wantCallerChange bool
+	}{
+		{name: "ByRef", passing: ast.ByRef, wantCallerChange: true},
+		{name: "ByVal", passing: ast.ByVal, wantCallerChange: false},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.Execute(parseStatementsForContext(`
+Dim codes() As String * 2
+ReDim codes(4 To 4)
+codes(4) = "A"
+`)); err != nil {
+				t.Fatalf("declare fixed-length String array: %v", err)
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ReplaceCode",
+				Parameters: []*ast.Parameter{{
+					Name: "code", Type: &ast.TypeReference{Name: "String"},
+					Passing: mode.passing,
+				}},
+				Body: parseStatementsForContext(`code = "WXYZ"`),
+			}
+			if err := ctx.RegisterModule(&ast.Module{Name: "FixedStringArrayMutator", Declarations: []ast.Declaration{procedure}}); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Execute(parseStatementsForContext("FixedStringArrayMutator.ReplaceCode codes(4)")); err != nil {
+				t.Fatalf("%s call with array element: %v", mode.name, err)
+			}
+			value, err := ctx.Evaluate(parseExpressionForContext("codes(4)"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := value.Text()
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "A "
+			if mode.wantCallerChange {
+				want = "WX"
+			}
+			if got != want {
+				t.Fatalf("%s caller element = %q, want %q", mode.name, got, want)
+			}
+		})
+	}
+}
+
+func TestFixedLengthStringArrayElementByRefPreserveKeepsNormalizedValues(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim codes() As String * 3
+ReDim codes(-1 To 0)
+codes(-1) = "AB"
+codes(0) = "LONG"
+`)); err != nil {
+		t.Fatalf("initialize fixed-length array: %v", err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure, Name: "Append",
+		Parameters: []*ast.Parameter{{
+			Name: "code", Type: &ast.TypeReference{Name: "String"}, Passing: ast.ByRef,
+		}},
+		Body: parseStatementsForContext(`code = code & "Z"`),
+	}
+	if err := ctx.RegisterModule(&ast.Module{Name: "FixedStringArrayPreserver", Declarations: []ast.Declaration{procedure}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("FixedStringArrayPreserver.Append codes(-1)\nReDim Preserve codes(-1 To 2)")); err != nil {
+		t.Fatalf("ByRef update and ReDim Preserve: %v", err)
+	}
+	for expression, want := range map[string]string{"codes(-1)": "ABZ", "codes(0)": "LON"} {
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := value.Text()
+		if err != nil || got != want {
+			t.Fatalf("%s = %q, %v; want %q", expression, got, err, want)
+		}
+	}
+	newValue, err := ctx.Evaluate(parseExpressionForContext("codes(2)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := newValue.Text(); err != nil || got != "   " {
+		t.Fatalf("new preserved element = %q, %v; want three spaces", got, err)
+	}
+}
