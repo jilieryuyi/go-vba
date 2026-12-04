@@ -6439,3 +6439,5 @@
 - Pre-bound ParamArray validation: the final invocation boundary now rejects non-array runtime values for structurally valid ParamArray parameters. This closes a gap for internal/host dispatch paths that bypass ordinary call-site packing. Added direct invocation regression. Commits: `e4dd578` (test), `c5f1b16` (implementation). Devlog: `docs/DEVLOG_2026-12-04_PARAMARRAY_INVOCATION_VALIDATION.md`.
 
 - ByVal array isolation regression: added an integration test confirming that element reassignment inside a procedure's ByVal dynamic-array parameter does not write back to the caller's array. This verifies the existing deep-copy behavior of `Variant.Clone` and parameter-local storage; no runtime implementation change was needed. Commit: `ecfcb98`. Devlog: `docs/DEVLOG_2026-12-04_BYVAL_ARRAY_ISOLATION.md`.
+
+- ByVal dynamic-array ReDim isolation: added a regression verifying that `ReDim` and element mutation inside a ByVal array parameter do not change the caller's array contents or bounds. Commit: `ff86874`. Devlog: `docs/DEVLOG_2026-12-04_BYVAL_ARRAY_REDIM_ISOLATION.md`.
