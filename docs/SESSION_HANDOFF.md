@@ -1,3 +1,14 @@
+# 2026-12-05 — 多个独立 Host ByRef 位置的快照、事务回滚与错误聚合
+
+- 在 `internal/interpreter/standard_procedure_argument_integration_test.go` 新增三项覆盖：
+  - `TestStandardModuleHostByRefDistinctWriteBackReturnsCommittedSnapshots`：两个独立 Host 引用成功写回，验证返回参数快照与 Host 存储均为 11 / 22。
+  - `TestStandardModuleHostByRefDistinctWriteFailureRestoresEveryCommittedLocation`：第一个位置提交成功、第二个位置写入后报错，验证两处存储均恢复原值。
+  - `TestStandardModuleHostByRefRollbackFailureAggregatesPrimaryAndRestoreErrors`：模拟主写入失败及另一位置恢复失败，验证 `HostArgumentWriteError`、`HostArgumentRollbackError`、`errors.Is/As` 和 `StorageMayBeInconsistent`。
+- 代码提交：`caf05cd5b094f6e9fc1ac57ed43d258fa6c93562`、`4f18b31ab3c09e4be7e63f8d21b42fcfc1b9ad88`。未在本地执行 Go 测试；等待 Go 1.23 CI 验收。
+- 说明：这些用例直接覆盖 `InvokePublicProcedureWithHostArguments` 的 Host 参数事务入口；不是 VBA Host Dispatch 的端到端测试。已有 Host Dispatch 源码链路仍独立保留。下一步应考虑把事务入口的独立存储测试扩展到 VBA 源码可达的适配路径，并补充调用过程本身报错时 Host 存储保持不变的断言。
+
+---
+
 # 2026-12-05 — 真实 VBA 源码驱动 Host ByVal / ByRef 混合传参隔离
 
 - 新增 `TestHostByValAndByRefMixedPassingFromParsedVBAProcedure`：VBA 将同一个调用方变量同时作为 Host 的 ByVal 与 ByRef 实参传递。Host 验证第一个参数只有值快照、没有 Reference；第二个参数带可写 Reference。
