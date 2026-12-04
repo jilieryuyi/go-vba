@@ -1,3 +1,12 @@
+### P2-01-LOAD-01 — 多模块源码集合的事务式装载（2026-12-04，待 CI 验收）
+- 新增 `internal/project.LoadSources` 与 `ModuleSource`：按输入顺序对每个模块执行 Lexer、Parser、AST 构建，再统一提交到 Project。
+- 同时保留词法/语法诊断；任一模块出现 Error 级诊断时返回 nil Project，避免部分模块已经注册、后续语义分析误用半成品工程。
+- 模块名称按 VBA 不区分大小写规则检查重复；保留源路径、Project GUID、模块种类、Class 视图及过程索引。
+- 新增测试覆盖标准模块与 Class Module 混合装载、过程索引、大小写不敏感查找、语法错误原子回滚、词法错误原子回滚、重复模块和空名称拒绝。
+- 代码提交：`288d8cb6`；测试提交：`af6cacf3`。
+- 本轮未实现磁盘目录扫描、.bas/.cls/.frm/.vbp 格式识别、编码探测、引用工程加载或语义分析；LoadSources 是纯内存源码装载层。
+- 当前执行环境未提供本地仓库工作副本/Go 工具链；需由 Go 1.23 Runner 执行 gofmt、`go test ./internal/project ./internal/parser ./internal/lexer`、`go test ./...`、`go vet ./...` 后验收。
+
 ### P6 — 默认成员 Property Let/Set 命名索引参数回归（2026-12-04，待 CI 验收）
 - 新增解释器端到端回归，覆盖默认索引属性的命名参数赋值：`item(index:=indexValue) = 41` 与 `Set item(index:=indexValue) = child`。
 - 两个场景均使用 ByRef 索引参数，并断言 setter 对索引的修改写回调用方变量；Let 场景验证标量值，Set 场景验证对象引用身份。
