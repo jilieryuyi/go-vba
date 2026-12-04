@@ -2057,6 +2057,6 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 为 Host ArgumentReference 定义可选且稳定的引用身份契约；未提供身份的旧引用保持独立绑定，不使用反射或值推断别名。
 - [x] 同一调用中多个 ByRef 形参绑定到同一显式引用身份时，共享暂存值；同一位置只读取一次、只提交一次，各参数仍保留独立类型约束 cell。
 - [ ] 不同引用保持隔离；混合 ByRef/ByVal 与命名参数重排已有回归；Optional/ParamArray 和写回失败路径仍需补齐。
-- [ ] 通过真实 VBA 源码驱动的 Host 成员调用/索引属性调用测试验证别名、返回参数快照和失败恢复边界；当前已有直接 Host class member API 测试，索引属性端到端覆盖待补。
+- [ ] 通过真实 VBA 源码驱动的 Host 成员调用/索引属性调用测试验证别名、返回参数快照和失败恢复边界；当前直接 Host API 已覆盖 Property Get/Let/Set 的 ByRef 索引参数别名，真实 VBA 源码驱动和失败恢复边界仍待补。
 - **当前进展：** Runtime 契约 ArgumentReferenceIdentity、Interpreter 共享暂存实现已提交（1f3396e、6f0083f）；测试覆盖同一 ByRef 引用、命名参数逆序、单次 Read/Write、旧引用隔离及 ByVal 排除（e34e0ee、3e5840b）。CI 尚未提供可观测 Go 步骤/日志，未验收。
 - **验收：** 定向测试、全量 `go test ./...`、`go vet ./...` 通过；对 Host 无法表达引用身份的情况记录明确限制。
