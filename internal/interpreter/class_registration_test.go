@@ -814,3 +814,31 @@ func TestRegisterClassModulesOrdersDependenciesAcrossProjectIdentities(t *testin
 		t.Fatalf("RemoteClient Implements = %#v, want IRemote", ctx.classes["remoteclient"].implements)
 	}
 }
+
+
+func TestClassRegistrySupportsExactProjectIdentityLookup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	first := &ast.Module{Name: "Customer", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", first); err != nil {
+		t.Fatalf("register first Customer: %v", err)
+	}
+	if got, ok := ctx.ClassDefinitionByIdentity("project.crm", "CUSTOMER"); !ok || !strings.EqualFold(got, "Customer") {
+		t.Fatalf("identity lookup = (%q, %v), want (Customer, true)", got, ok)
+	}
+	if _, ok := ctx.ClassDefinitionByIdentity("project.billing", "Customer"); ok {
+		t.Fatal("identity lookup unexpectedly resolved Customer from another project")
+	}
+	if _, err := ctx.NewClassInstanceByIdentity("project.crm", "Customer"); err != nil {
+		t.Fatalf("construct Customer by exact project identity: %v", err)
+	}
+	second := &ast.Module{Name: "Customer", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModuleWithIdentity("project.billing", second); err == nil {
+		t.Fatal("expected a clear conflict for same-name Class from another project")
+	}
+	if _, ok := ctx.ClassDefinitionByIdentity("project.crm", "Customer"); !ok {
+		t.Fatal("failed duplicate registration damaged the existing identity entry")
+	}
+	if _, ok := ctx.ClassDefinitionByIdentity("project.billing", "Customer"); ok {
+		t.Fatal("failed duplicate registration left a partial identity entry")
+	}
+}
