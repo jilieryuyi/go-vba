@@ -7659,3 +7659,12 @@
 - 新增测试：第一个 wrapper 只实现 ArgumentReference/Identity，第二个 alias 实现 VersionedArgumentReference；两个 VBA 参数共享一个 staging 值，最终只执行一次 CAS 写回。
 - 实现提交：f9b596f3770d655fca12de54a9ef0d64e1e31030、abea9792a41217100ff0404526b5e2221cae7a3a；测试提交：e976b02d42cc6cf95234f96bb0124740b634d40f。
 - Go 1.23 Actions #5844 显示 failure，但 Job steps/logs 未提供；不能据此判断源码失败原因，尚无测试通过证据。
+
+
+## 2026-12-05 — Host version token contract validation
+
+- Runtime 新增 ErrHostArgumentVersionTokenInvalid，用于区分版本冲突与 Adapter 返回空 token 的契约违例。
+- 初始快照空 token 会在执行 VBA 前失败；CAS 成功但返回空新 token 时，解释器将当前 location 加入 RollbackErrors，StorageMayBeInconsistent() 返回 true，避免误认为该 location 未修改。
+- 普通 CAS 错误遵循接口契约：Adapter 不得修改 Host 值；测试验证原值保持且不误报 rollback failure。
+- 测试提交：40c6476cac4efd1e8705c3610761ba290bde1b1a。
+- Go 1.23 Actions #5851 为 failure；Jobs API 没有 steps，日志返回 BlobNotFound，尚不能确认源码失败原因，也无测试通过证据。
