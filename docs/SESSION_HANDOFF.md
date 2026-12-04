@@ -3589,3 +3589,20 @@
 - 下一步：完善 Member 元数据（DISPID、InvokeKind 规范化、参数 COM 类型/方向/retval/LCID 等），随后设计 AST 成员访问绑定结果与宿主 Adapter 调用协议；不要让 semantic 直接依赖 COM 或 Office 内核。
 - 当前无有效 Go Runner 执行记录。
 
+
+
+## 2026-12-04 — Automation 元数据与命名参数宿主调用
+
+- `internal/typelib/model.go`：
+  - 新增 `InvokeKind` 强类型及 `InvokeMethod`、`InvokePropertyGet`、`InvokePropertyPut`、`InvokePropertyPutRef`。
+  - Member 增加 `DISPID int32`、`HasDISPID`、`HelpString`、`Hidden`、`Restricted`。
+  - Parameter 增加 Direction（In/Out/InOut）、IsRetval、IsLCID、IsParamArray；保留 Optional/ByReference/HasDefault/Default。
+  - Type 增加 DefaultInterface、SourceInterface、Hidden、Restricted。
+  - Validate 检查类型类别、成员类别、调用类别、参数方向；拒绝同一参数同时为 retval 与 LCID；检查全局常量只能是 MemberConstant 且不能重名。
+- `internal/runtime/members.go` 新增 `NamedArgument{Name,Value}` 和 `NamedMemberInvoker`。这是中立运行时接口，不依赖 typelib 或 COM。
+- `internal/interpreter/context.go` 在对象成员调用路径中识别 NamedMemberInvoker，保留 AST 参数的 Name 和顺序并传入 Adapter；若 Adapter 仅实现旧的 MemberInvoker，则仍支持纯位置参数，但命名参数明确报错。
+- 新增 `TestAutomationMemberPreservesDispatchAndParameterFlags`、`TestLibraryValidateRejectsInvalidAutomationMetadata`、`TestHostMemberInvocationSupportsNamedArgumentsThroughAdapter`。
+- 当前边界必须保留：NamedArgument 只有 Variant 值，暂未传 ByRef 引用；运行时调用尚未接收 Semantic Binder 解析出的 DISPID/InvokeKind/参数签名；属性 Get/Put/PutRef 的统一调度和 COM VARIANT 转换尚未实现。
+- 提交：`092ba4aa`、`ab7eeb32`、`c327ec50`、`765472c0`、`9f90fdd2`、`ba2cf531`、`e9197be9`、`9d4ba126`、`a4dfd62e`。
+- 本轮没有可读的 Go Runner 结果，不能宣称 gofmt/go test/go vet 已通过。
+- 下一步优先实现带元数据的 BoundHostMember/AutomationCall：由语义层提供 member identity、DISPID、InvokeKind、ReturnType 和参数定义；解释器执行时将 AST 参数绑定为按签名排序的参数槽，保留 Missing/Optional 和 named 参数；随后增加 Property Get/Put/PutRef 独立入口。ByRef 需要额外设计稳定 l-value 引用，不能通过复制 Variant 假装支持。
