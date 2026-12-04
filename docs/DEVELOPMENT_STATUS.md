@@ -1,3 +1,12 @@
+## 2026-12-05 — Host ByRef 数组别名 metadata 冲突预检
+
+- 新增不同 Host wrapper 共用同一 identity、但报告不同数组 bounds metadata 的集成回归；在首次 Host storage Read/Write 前必须以 incompatible metadata 错误拒绝。
+- 回归还检查每个 ByRef wrapper 的 `ArgumentReferenceIdentity()` 恰好调用一次。
+- 提交：`26c2b6210a9f0720d564f724d2e09f3061cab461`。本轮没有可诊断的 push workflow run，未取得本地 Go 测试结果；gofmt、定向测试、`go test ./...`、`go vet ./...` 均未确认。
+- 后续应在可诊断 CI 上验收，再补真实 VBA 源码驱动的 Host 成员/索引属性调用别名测试。Host identity 只定义别名关系，不承诺多引用原子事务。
+
+---
+
 ## 2026-12-05 — Host 引用 identity 单次快照
 
 - `InvokePublicProcedureWithHostArguments` 在 ByRef 别名预检阶段为每个带 identity 的输入读取一次 `ArgumentReferenceIdentity()`，并将结果保存到本次调用的 `argumentIdentity` 快照表。
