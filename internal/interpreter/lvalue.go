@@ -430,6 +430,17 @@ func validateUDTArrayElementIdentities(c *EvaluationContext, array runtime.Varia
 	if array.Kind() != runtime.ArrayKind {
 		return fmt.Errorf("%w: expected array of UDT %s, got %s", ErrUDTTypeMismatch, typeName, array.Kind())
 	}
+	// The element default carries the declared UDT identity even when a
+	// dynamic array is not allocated (and therefore has no values to inspect).
+	defaultValue, err := array.ArrayElementDefault()
+	if err != nil {
+		return err
+	}
+	if defaultValue.Kind() == runtime.UserDefinedKind && !c.matchesUDTValueIdentity(defaultValue, typeName, expectedIdentity) {
+		actualName, _ := defaultValue.UserDefinedTypeName()
+		actualIdentity, _ := defaultValue.UserDefinedTypeIdentity()
+		return fmt.Errorf("%w: array element declaration requires UDT %s declaration %s, got %s declaration %s", ErrUDTTypeMismatch, typeName, expectedIdentity, actualName, actualIdentity)
+	}
 	if !array.IsArrayAllocated() {
 		return nil
 	}

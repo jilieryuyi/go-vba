@@ -378,6 +378,13 @@ func TestUDTArrayFieldAssignmentRejectsForeignProjectThroughLValue(t *testing.T)
 	if err := ctx.Execute(parseStatementsForContext("holder.Items = foreignItems")); !errors.Is(err, ErrUDTTypeMismatch) {
 		t.Fatalf("cross-project UDT array field assignment = %v, want ErrUDTTypeMismatch", err)
 	}
+	foreignEmpty := runtime.UnallocatedArrayWithDefault(foreignRecord)
+	if err := ctx.DeclareVariable("foreignEmptyItems", foreignEmpty); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.Items = foreignEmptyItems")); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("unallocated cross-project UDT array field assignment = %v, want ErrUDTTypeMismatch", err)
+	}
 	got, err := ctx.Evaluate(parseExpressionForContext("holder.Items(0).Value"))
 	if err != nil {
 		t.Fatal(err)
