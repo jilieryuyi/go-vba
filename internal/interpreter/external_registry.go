@@ -77,7 +77,18 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 	if typeName == "" {
 		return nil
 	}
-	return c.externalMembers[normalizeIdentifier(typeName)][normalizeIdentifier(memberName)][string(invokeKind)]
+	typeKey := normalizeIdentifier(typeName)
+	memberKey := normalizeIdentifier(memberName)
+	invokeKey := string(invokeKind)
+	visited := make(map[string]bool)
+	for typeKey != "" && !visited[typeKey] {
+		visited[typeKey] = true
+		if bound := c.externalMembers[typeKey][memberKey][invokeKey]; bound != nil {
+			return bound
+		}
+		typeKey = normalizeIdentifier(c.externalObjectBases[typeKey])
+	}
+	return nil
 }
 
 func (c *EvaluationContext) invokeRegisteredExternalMember(
