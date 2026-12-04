@@ -5,6 +5,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestValidateHostArrayArgumentMetadataForVariantParameter(t *testing.T) {
@@ -138,5 +139,41 @@ func TestValidateHostArrayArgumentMetadataChecksUDTDeclarationIdentity(t *testin
 	base.ElementTypeIdentity = ""
 	if err := ctx.validateHostArrayArgumentMetadata(parameter, base); err == nil {
 		t.Fatal("accepted UDT array metadata without declaration identity")
+	}
+}
+
+func TestEqualHostArrayMetadataRejectsDifferentStorageContracts(t *testing.T) {
+	base := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: []runtime.ArrayBound{{Lower: -1, Upper: 2}, {Lower: 3, Upper: 5}},
+	}
+	tests := []struct {
+		name string
+		change func(*runtime.ArrayArgumentMetadata)
+	}{
+		{name: "different bounds", change: func(m *runtime.ArrayArgumentMetadata) { m.Bounds[0].Lower = 0 }},
+		{name: "different rank", change: func(m *runtime.ArrayArgumentMetadata) { m.Bounds = m.Bounds[:1] }},
+		{name: "fixed versus dynamic", change: func(m *runtime.ArrayArgumentMetadata) { m.Fixed = true }},
+		{name: "different element subtype", change: func(m *runtime.ArrayArgumentMetadata) { m.ElementDefault = runtime.String("") }},
+		{name: "different enum declaration", change: func(m *runtime.ArrayArgumentMetadata) {
+			m.ElementDefault, _ = runtime.Long(0).WithEnumType("Mode", "other.project.mode")
+			m.ElementTypeIdentity = "other.project.mode"
+		}},
+		{name: "different object declaration", change: func(m *runtime.ArrayArgumentMetadata) {
+			m.ObjectTypeName = "Range"
+			m.ObjectTypeIdentity = "other.project.range"
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			other := base.Clone()
+			test.change(&other)
+			if equalHostArrayMetadata(base, other) {
+				t.Fatal("metadata with a different storage contract compared equal")
+			}
+		})
+	}
+	if !equalHostArrayMetadata(base, base.Clone()) {
+		t.Fatal("identical cloned metadata must compare equal")
 	}
 }
