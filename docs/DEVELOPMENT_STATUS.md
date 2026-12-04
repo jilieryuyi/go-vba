@@ -5137,3 +5137,4 @@
 - 测试验证实际 dispatch 为 Property PutRef、索引参数保持 Long 值、最终 rhs 参数仍引用原始宿主对象指针，未被复制或转换为 Let。
 - 测试提交：cb7199b3。
 - 当前尚未覆盖：默认属性 PutRef 只有 setter、无 Property Get 的特殊元数据形态；Nothing 写入；命名索引参数和 Optional 索引参数；Provider 对真实 DISPID_VALUE 的映射。
+- 后续补充：同一 Property Set 集成测试继续覆盖 `Set items(5) = Nothing`，确认 Nothing 仍以 Property PutRef 发送；测试提交：108c9b51。
