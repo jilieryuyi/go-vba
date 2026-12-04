@@ -103,59 +103,25 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	}
 
 	// Resolve the complete argument shape before reading caller references or
-	// evaluating Optional defaults. This keeps invalid host calls side-effect free.
+	// evaluating Optional defaults. The same planner is used by Host entry points.
+	bindingInputs := make([]hostArgumentBindingInput, len(supplied))
+	for i, input := range supplied {
+		bindingInputs[i] = hostArgumentBindingInput{Name: input.Name, Missing: input.Missing}
+	}
+	positions, planErr := planHostProcedureArgumentPositions(parameters, bindingInputs, paramArrayIndex, procedure.Name)
+	if planErr != nil {
+		return runtime.Variant{}, planErr
+	}
 	assigned := make([]bool, len(parameters))
 	inputs := make([]ProjectProcedureArgument, len(parameters))
 	paramArrayInputs := make([]ProjectProcedureArgument, 0)
-	nextPosition := 0
-	seenNamed := false
-	for _, input := range supplied {
-		position := -1
-		if strings.TrimSpace(input.Name) != "" {
-			seenNamed = true
-			for j, parameter := range parameters {
-				if parameter != nil && strings.EqualFold(parameter.Name, strings.TrimSpace(input.Name)) {
-					position = j
-					break
-				}
-			}
-			if position < 0 {
-				return runtime.Variant{}, fmt.Errorf("%w: %w: %s has no parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, procedure.Name, input.Name)
-			}
-			if parameters[position].ParamArray {
-				return runtime.Variant{}, fmt.Errorf("%w: ParamArray %s cannot be supplied by name", ErrUnsupportedArgument, parameters[position].Name)
-			}
-		} else {
-			if seenNamed {
-				return runtime.Variant{}, fmt.Errorf("%w: %w: positional argument follows named argument", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-			}
-			for nextPosition < len(parameters) && assigned[nextPosition] {
-				nextPosition++
-			}
-			if paramArrayIndex >= 0 && nextPosition >= paramArrayIndex {
-				if input.Missing {
-					return runtime.Variant{}, fmt.Errorf("%w: omitted placeholders are not valid ParamArray elements", ErrUnsupportedArgument)
-				}
-				paramArrayInputs = append(paramArrayInputs, input)
-				continue
-			}
-			position = nextPosition
-			nextPosition++
-			if position >= len(parameters) {
-				return runtime.Variant{}, fmt.Errorf("%w: %w: too many arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-			}
-		}
-		if assigned[position] {
-			return runtime.Variant{}, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameters[position].Name)
-		}
-		if parameters[position] == nil {
-			return runtime.Variant{}, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, position+1)
-		}
-		if input.Missing && (!parameters[position].Optional || !isVariantParameter(parameters[position]) || input.Reference != nil) {
-			return runtime.Variant{}, fmt.Errorf("%w: %w: parameter %s cannot be omitted", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameters[position].Name)
+	for i, position := range positions {
+		if position < 0 {
+			paramArrayInputs = append(paramArrayInputs, supplied[i])
+			continue
 		}
 		assigned[position] = true
-		inputs[position] = input
+		inputs[position] = supplied[i]
 	}
 
 	arguments := make([]procedureArgument, len(parameters))
