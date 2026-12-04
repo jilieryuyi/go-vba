@@ -2618,3 +2618,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 补充共同事务句柄的并发/重入契约测试，并在 Go 1.23 CI 中完成 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
 - Runtime/Interpreter：`f8138dcee9b8671fe46939f5cd15b3de47ad38e3`、`f3f449d6844f47f8cafcd4aa6231a7f3075754bb`；测试：`5cfb1ff524706d83cff2fd6cf4e00a9eee9c9e0f`；协议文档：`e582b2854cad02d159c0b6c764f818129f3260b6`。
 - 当前勾选表示代码已提交，测试尚未执行验收。
+
+### P10-HOST-VERSIONED-ARRAY-LEASE-CONCURRENCY — 版本化数组租约并发
+
+- [x] 增加 8 个独立 EvaluationContext 并发访问同一 Host VersionedArray 的测试，每个执行 25 次递增。
+- [x] Adapter 使用同一共享 mutex lease 保护 metadata preflight、原子快照、staging 和 CAS；校验最终值为 200、snapshot/CAS 各 200 次。
+- [ ] 在 Go 1.23 环境执行定向测试与 `go test -race ./...`，确认无数据竞争及丢失更新。
+- 测试提交：`27c7ae7fb9c98dc49665fa96e69b0e89e034ebd8`、`25a93062973640077e79cd7df960dd226ce5f35e`。
+- 最新 Actions Run #6001 立即失败且未提供 job steps/logs，验收仍待诊断。
