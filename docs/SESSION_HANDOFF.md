@@ -1,3 +1,12 @@
+## 2026-12-04 — 普通过程 ByRef 同一实参别名
+
+- `standard_procedure_byref_byval_test.go` 新增两个 ByRef 参数传入同一个调用方变量的回归：过程体分别修改 first、second，最终共享变量应累计两次修改。
+- 运行时绑定路径使用 `frame.BindReference(parameter.Name, argument.cell)`，当前测试锁定同一 cell 的别名语义。
+- 提交：`968120b3e5c3ece29c5de017b87b3fcb9aab8fc3`；CI 尚无可见 Runner 结果。
+- 下一步：增加普通过程 ByRef 类型/参数绑定失败的完整测试矩阵，重点验证所有参数预检完成前不执行过程体、也不改变调用方存储；随后覆盖命名参数 ByRef。
+
+---
+
 ## 2026-12-04 — 普通过程 ByRef / ByVal 参数绑定对照
 
 - 新增 `internal/interpreter/standard_procedure_byref_byval_test.go`。
