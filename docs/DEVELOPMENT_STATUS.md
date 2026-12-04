@@ -1,3 +1,14 @@
+## 2026-12-04 — Optional 默认值与 ParamArray 边界
+
+- 新增 `MutateWithDefaultOptional`：Optional ByRef Long 参数带常量默认表达式 5，后续参数为 Host ByRef Long；省略前者时默认值只在被调过程本地使用，后续 Host 引用仍按一次 Read/Write 更新。测试：`TestHostOptionalDefaultForByRefParameterIsLocalAndDoesNotRequireHostReference`。提交：`32309f9`。
+- 新增 ParamArray 空 extras 测试 `TestHostByRefAliasWithEmptyParamArray`，验证没有额外参数时 ParamArray 仍可绑定为空数组，前置 ByRef 引用正确写回。新增 `TestHostByRefAliasRejectsNamedParamArrayBeforeReadingReferences`，显式按名称传入 ParamArray 被拒绝，且在拒绝前不读取任何 ByRef Host 引用。提交：`98baf33`。
+- 显式 Missing 的独立修复与测试：`693dab3`、`630d913`；Optional 默认值与 ParamArray 边界补齐：`32309f9`、`98baf33`。
+- CI Run `47355886159` failure；Job `145120151715` 未返回 steps 或 logs_url，无法判断测试是否真正启动。未执行本地 Go 工具链，不能宣称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。
+- 下一步：增加 ParamArray 在真实 VBA 源码路径的零/多参数调用覆盖；随后进入同一 ArgumentReferenceIdentity 对应不同 ByRef 声明类型的契约设计和测试矩阵。
+- 当前任务清单统计：533/903（59.0%），仅代表登记任务完成率。
+
+---
+
 ## 2026-12-04 — 显式 Missing 与 Optional ByRef Host 引用隔离
 
 - 审查发现 `invokeNamedProcedure` 会对显式传入 `runtime.Missing()` 的 Optional ByRef 参数读取其附带的 Host ArgumentReference；随后还可能把读取到的实际值重新绑定成 ByRef cell，从而把 Missing 错误地变成一个真实引用。
