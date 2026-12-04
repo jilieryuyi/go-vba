@@ -1,3 +1,15 @@
+## 2026-12-04 — Property Set ByRef 运行时错误后的写回语义
+
+- 新增 `internal/interpreter/property_set_byref_error_semantics_test.go`。
+- Setter 先修改 ByRef Long 索引参数，再将 ByRef Variant 对象实参设为 Nothing，随后调用未定义过程触发错误。
+- 测试要求赋值语句最终返回错误，同时调用方索引值仍为 5、对象变量仍为 Nothing。该行为验证 ByRef 是直接别名语义：执行中已完成的写入不会因后续运行时错误自动回滚。
+- 测试提交：`9dae73fd8387ac397ad4470399ca280325141a26`。
+- 尚未发现该提交对应的 CI Run；因此测试尚未获得 Runner 验收。
+- 重要语义边界：绑定/签名校验失败必须在 Setter 执行前拒绝，不产生过程体副作用；Setter 已经开始执行后发生错误，则此前完成的 ByRef 写入保留，不模拟事务回滚。
+- 下一步：增加普通过程、Property Let/Set、宿主 API 三种调用入口的 ByRef 与 ByVal 对照测试，确认值隔离和引用别名边界一致。
+
+---
+
 ## 2026-12-04 — Property Set ByRef 对象类型与常量实参校验
 
 - 新增 `internal/interpreter/property_set_byref_validation_test.go`。
