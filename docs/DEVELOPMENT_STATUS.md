@@ -6427,3 +6427,5 @@
 - These are focused behavioral tests; they do not claim full Property Get/Let/Set compatibility or completion of all Variant/UDT aliasing semantics.
 - CI status: the workflow for `e22ec5a` failed before runner allocation (`runner_id=0`, empty steps). The later documentation commit is not a substitute for an executable test result. No local Go toolchain result is available; `gofmt`, `go test ./...`, and `go vet ./...` remain unverified.
 - Next: add a Property Set test that forwards both indexed and object-value ByRef parameters through a helper procedure; then investigate whether the Property Get/Let/Set dispatch paths share the same argument binder and only consolidate code where a real behavioral divergence is found.
+
+- Follow-up: added `TestIndexedPropertySetForwardsByRefArgumentsToCaller` (`5febaf5`), which forwards both the indexed Property Set's ByRef index and Variant object-value parameter through helper procedures and checks caller-visible mutations. Devlog: `docs/DEVLOG_2026-12-04_PROPERTY_SET_BYREF_FORWARDING.md`. This test also remains unverified until a runner executes it.
