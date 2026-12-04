@@ -1,3 +1,9 @@
+### P4-09 — Property Set ByRef 对象引用写回（2026-12-04，待 CI 验收）
+- 新增 `property_set_byref_test.go`：Property Set 的 ByRef Variant value 参数在 Setter 内执行 `Set newValue = Nothing`，断言调用方对象变量同步变为 Nothing。
+- 同时使用 ByRef Long 索引参数并在 Setter 内递增，验证索引参数与最终 value 参数可同时保留调用方引用。
+- 提交：`1556907b`、`9e79882c`、`30c42d83`。
+- 尚未取得 CI 结果；用例待验收。
+
 ### P4-08 — AST Property Let/Set 最终 ByRef 参数引用传递（2026-12-04，待 CI 验收）
 - `assignPropertyWithArguments` 现在接收赋值表达式；ByRef value 参数绑定调用方真实 LValue cell，ByVal 继续传递值副本。
 - 普通成员属性赋值不再绕过 AST binder；同步覆盖索引属性、默认成员、接口视图和 Property Get 返回对象的默认成员委派路径。
