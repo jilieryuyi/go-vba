@@ -115,6 +115,7 @@ type EvaluationContext struct {
 	projectReferences      map[string]*EvaluationContext
 	externalMembers        map[string]map[string]map[string]*semantic.BoundExternalMember
 	externalObjectTypes    map[string]string
+	externalObjectBases     map[string]string
 	externalEnums          map[string]externalEnumRuntime
 	pendingCallSite        source.Span
 	random                 *rand.Rand
@@ -144,6 +145,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		projectExecution:    NewProjectExecutionCoordinator(),
 		externalMembers:     make(map[string]map[string]map[string]*semantic.BoundExternalMember),
 		externalObjectTypes: make(map[string]string),
+		externalObjectBases: make(map[string]string),
 		random:              rand.New(rand.NewSource(1)),
 	}
 	_ = context.registerBuiltInObjectFactories()
