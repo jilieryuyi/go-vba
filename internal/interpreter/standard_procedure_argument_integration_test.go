@@ -1017,7 +1017,7 @@ func TestStandardModuleHostByRefFixedEnumArrayErasePreservesDeclarationIdentity(
 		t.Fatalf("register module: %v", err)
 	}
 	ctx.currentModule = ctx.modules["hostfixedenumarrayerase"]
-	identity := ctx.declaredEnumType(&ast.TypeReference{Name: "Mode"})
+	_, identity := ctx.declaredEnumType(&ast.TypeReference{Name: "Mode"})
 	if identity == "" {
 		t.Fatal("failed to resolve Enum declaration identity")
 	}
