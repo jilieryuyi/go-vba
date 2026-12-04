@@ -1827,3 +1827,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 对 ByRef 缺少引用句柄、非可赋值表达式及常量参数进行拒绝；写回复用变量的类型转换、对象引用与属性存储校验。
 - [ ] Go 1.23 定向测试、gofmt、go test ./... 与 go vet ./... 在可读 CI Runner 中实际通过。
 - **边界：** Adapter 必须通过 DispatchArgument.Reference.Read/Write 操作真实引用；只读 Value 或 ByReference 标志不能完成回写。写回发生在 Adapter 调用期间，若 Adapter 返回后才异步写入，则不属于当前同步引用协议。
+
+### P2-02-AUTOMATION-13 — Type Library 属性 accessor 确定性解析
+- [x] 提供 ResolveExternalMembers，保留同名不同 InvokeKind 的完整声明集合。
+- [x] 提供 ResolveExternalMemberForInvokeKind，明确选择 Method/Property Get/Put/PutRef。
+- [x] 旧 ResolveExternalMember 在同名多 accessor 时报告歧义，禁止按 provider 顺序静默选择。
+- [x] 测试 Get/Put/PutRef 同名属性、大小写不敏感解析及错误路径。
+- [ ] Go 1.23 Runner 实际执行定向测试、全量测试和 go vet 并通过。
