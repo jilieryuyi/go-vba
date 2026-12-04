@@ -80,6 +80,6 @@ result, err := client.InvokeReferencedPublicProcedure(
 
 ## 当前边界
 
-当前公开 Session 首先支持注册 Class Module 源码并创建类实例。标准模块加载、完整工程/引用管理、公开事件连接、可注入宿主对象工厂及公开 Value 已覆盖常用标量、Decimal、Date、Array 和基础 UDT 字段；更完整的类型元数据、枚举/UDT 声明身份与高级数组分配策略仍待完善。
+当前公开 Session 支持注册 Class Module 与标准模块源码、创建类实例、注册宿主对象工厂、调用公开过程、传递 ByRef 变量引用，以及跨 Session 项目引用。它还不是完整的 VBA Project 文件加载器：工程文件导入、模块自动发现、Type Library 引用解析、项目初始化/终止顺序和完整生命周期管理仍待实现。公开 Value 已覆盖常用标量、Decimal、Date、Array 和基础 UDT 字段；更完整的类型元数据、带声明身份的 UDT/枚举构造及高级数组分配策略仍待完善。公开事件订阅和 WithEvents 桥接也尚未完成。
 
 一个 Session 及其对象必须由宿主串行访问；当前不承诺并发安全。GoVBA 不实现 Excel、Word 或 PowerPoint 对象模型，宿主应通过该调用边界连接自己的 Office 内核。
