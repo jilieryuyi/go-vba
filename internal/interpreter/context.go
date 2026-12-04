@@ -2535,19 +2535,16 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			cell.arrayDeclared = true
 			cell.arrayElementObjectType = c.declaredObjectType(parameter.Type)
 			cell.arrayElementObjectIdentity = c.declaredObjectIdentity(parameter.Type)
-			cell.arrayElementDefault, _, _, err = c.variableDefault(parameter.Type)
-			if err != nil {
-				return runtime.Variant{}, err
+			defaultValue, _, _, defaultErr := c.variableDefault(parameter.Type)
+			if defaultErr != nil {
+				return runtime.Variant{}, defaultErr
 			}
+			cell.arrayElementDefault = defaultValue.Clone()
 			if enumType, enumIdentity := c.declaredEnumType(parameter.Type); enumType != "" {
 				cell.declaredEnumType = enumType
 				cell.declaredEnumIdentity = enumIdentity
 			}
 			if udtType := c.declaredUDTType(parameter.Type); udtType != "" {
-				cell.arrayElementDefault, err = c.variableDefaultValue(parameter.Type)
-				if err != nil {
-					return runtime.Variant{}, err
-				}
 				cell.declaredUDTType = udtType
 				cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
 			}
