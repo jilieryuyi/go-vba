@@ -1,10 +1,10 @@
-## 2026-12-04 — Property Set ByVal 表达式单次求值回归
+## 2026-12-04 — Property Let/Set ByVal 表达式单次求值回归
 
-- 新增 `TestPropertySetByValValueExpressionEvaluatedOnce`，验证 Property Set 的 ByVal 最后参数使用函数调用表达式时，只求值一次。
-- 测试函数会递增类实例中的调用计数并返回 Object；断言计数为 1，同时确认 setter 内对 ByVal 参数赋值不会写回调用方对象变量。
-- 测试提交：`2fedb66925430707473598323a71514d05cc46b2`。
-- 对应 Actions Run `47347442823` 已结束为 failure；目前尚未取得实际 Go 测试步骤输出，不据此判断源码测试失败或通过。
-- 下一步：检查 Runner 分配和 Job 日志；取得有效执行环境后运行 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。随后依据真实测试结果继续统一 Property Let/Set 的参数绑定路径。
+- 新增 `TestPropertySetByValValueExpressionEvaluatedOnce` 与 `TestPropertyLetByValValueExpressionEvaluatedOnce`，分别覆盖 Property Set 的 Object 值参数和 Property Let 的 Long 值参数。
+- 两个测试均通过有可观察副作用的函数调用提供赋值表达式，断言函数只执行一次；同时验证 setter 对 ByVal 参数的局部修改不会写回调用方存储。
+- 提交：Property Set `2fedb66925430707473598323a71514d05cc46b2`；Property Let `d1ef42061a8a72f9758fa6ef37d15fa34bf9b7d6`。
+- 最新相关 Actions Runs 均以 failure 结束，但 Job 没有可用步骤输出；当前仍无真实 Go 测试执行证据，不能标记通过。
+- 下一步：检查 Runner 分配；获得可执行环境后运行 gofmt、定向测试、`go test ./...`、`go vet ./...`，再根据结果推进 Property Let/Set 参数绑定共用逻辑。
 
 ---
 
