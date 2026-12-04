@@ -1,3 +1,13 @@
+## 2026-12-04 — Host 动态数组 ReDim Preserve / Erase 集成测试
+
+- 提交 1e2d098：新增 Host-owned ByRef 动态数组的 `ReDim Preserve` 与 `Erase` 集成测试。
+  - Preserve 测试使用非零下界，扩展数组后验证原有元素保留、新增范围可写入，并验证一次 Host 写回。
+  - Erase 测试验证动态数组解除分配，同时保留 Long 元素默认值。
+- 测试 Host reference 在成功写回时同步更新 bounds metadata，使下一次调用的 metadata 描述当前数组分配状态。
+- 测试尚未实际执行，需等 CI Runner 分配后验证。不能据提交即宣称 Host 动态数组生命周期已经通过验收。
+
+---
+
 ## 2026-12-04 — 多维、非零下界 Host 数组测试
 
 - 提交 d1f7776：新增 Host ByRef 数组集成测试，使用二维 Long 数组，两个维度分别为 -1..0 和 2..3；VBA 过程写入 `values(-1, 2)` 与 `values(0, 3)`，验证真实下标读写和单次 Host 写回。
