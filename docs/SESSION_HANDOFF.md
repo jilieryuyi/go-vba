@@ -1,3 +1,14 @@
+## 2026-12-04 — 下一轮：Host ByRef 别名类型约束与失败恢复
+
+- 已删除 `invokeNamedProcedure` 中重复残留的旧 ByRef staging/commit 路径；当前只保留按显式 ArgumentReferenceIdentity 分组的共享暂存和单次提交。成功后更新原始 supplied 参数快照。
+- Property Get/Let/Set 的 Host API 测试均已覆盖同一引用作为两个 ByRef 索引参数：Get 验证返回值和快照，Let/Set 验证 named 参数乱序和写回一次。
+- 重点审查不同声明类型的 ByRef 参数是否能错误地共享同一 Host identity：当前每个形参有自己的 typed cell，但底层 group.value 是单一 Variant；需要明确 VBA 对不兼容 ByRef 类型（如 Long 与 Double）的拒绝规则，并在调用执行前完成类型/声明身份兼容检查，避免写入顺序决定转换结果。
+- 再补写回失败测试：第二个独立引用提交失败时，首个已提交引用应尽力回滚；回滚失败必须包含在错误中；过程体执行失败时所有 Host 引用都不应提交。对同一 identity 只提交一次。
+- 然后覆盖 Optional 参数、Missing、ParamArray 混用；确认 identity 不应把 ByVal 或未绑定参数纳入别名组。
+- 最后把 Host API 测试扩展到真实 VBA 源码解析/执行入口，并获取可观测 Go Runner。当前 CI Run `47354514713` Job `145115369168` failure 且 steps 为空；本地无 Go 执行证据，不可宣称测试通过。
+
+---
+
 ## 2026-12-04 — 下一轮：ByRef 别名扩展到索引属性与类型预检
 
 - 已完成可选 Runtime 接口 `runtime.ArgumentReferenceIdentity`，Host 引用可通过 `ArgumentReferenceIdentity() string` 声明稳定身份。
