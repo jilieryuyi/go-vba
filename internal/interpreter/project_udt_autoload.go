@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -38,6 +39,8 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 	}
 
 	seen := make(map[string]bool)
+	classModulesByIdentity := make(map[string][]*ast.Module)
+	classModuleNamesByIdentity := make(map[string]map[string]bool)
 	for _, module := range model.Modules {
 		if module == nil || module.Syntax == nil {
 			continue
@@ -107,7 +110,59 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 					return fmt.Errorf("auto-import referenced UDT %s from %s.%s: %w", name, alias, symbol.ModuleName, err)
 				}
 				seen[key] = true
+			case semantic.ClassSymbol:
+				target := projectsByIdentity[symbol.ProjectIdentity]
+				if target == nil {
+					return fmt.Errorf("referenced Class %s is exported by an unknown project identity %s", name, symbol.ProjectIdentity)
+				}
+				classModule, ok := target.FindModule(symbol.Name)
+				if !ok || classModule.Syntax == nil || classModule.Kind != ast.ClassModule {
+					return fmt.Errorf("referenced Class %s has no Class Module in project %s", name, target.Name)
+				}
+				if classModuleNamesByIdentity[symbol.ProjectIdentity] == nil {
+					classModuleNamesByIdentity[symbol.ProjectIdentity] = make(map[string]bool)
+				}
+				var collectClassDependencies func(*ast.Module) error
+				collectClassDependencies = func(candidate *ast.Module) error {
+					if candidate == nil || candidate.Kind != ast.ClassModule {
+						return fmt.Errorf("referenced Class dependency is not a Class Module")
+					}
+					candidateKey := normalizeIdentifier(candidate.Name)
+					if classModuleNamesByIdentity[symbol.ProjectIdentity][candidateKey] {
+						return nil
+					}
+					classModuleNamesByIdentity[symbol.ProjectIdentity][candidateKey] = true
+					classModulesByIdentity[symbol.ProjectIdentity] = append(classModulesByIdentity[symbol.ProjectIdentity], candidate)
+					for _, interfaceName := range candidate.Implements {
+						dependency, found := target.FindModule(interfaceName)
+						if !found || dependency.Syntax == nil || dependency.Kind != ast.ClassModule {
+							return fmt.Errorf("Class %s implements missing referenced Class %s in project %s", candidate.Name, interfaceName, target.Name)
+						}
+						if err := collectClassDependencies(dependency.Syntax); err != nil {
+							return err
+						}
+					}
+					return nil
+				}
+				if err := collectClassDependencies(classModule.Syntax); err != nil {
+					return err
+				}
+				seen[key] = true
 			}
+		}
+	}
+	identities := make([]string, 0, len(classModulesByIdentity))
+	for identity := range classModulesByIdentity {
+		identities = append(identities, identity)
+	}
+	sort.Strings(identities)
+	for _, identity := range identities {
+		previousIdentity := context.projectIdentity
+		context.projectIdentity = identity
+		err := context.RegisterClassModules(classModulesByIdentity[identity])
+		context.projectIdentity = previousIdentity
+		if err != nil {
+			return fmt.Errorf("auto-register referenced Class modules from project %s: %w", identity, err)
 		}
 	}
 	return nil
