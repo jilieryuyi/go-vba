@@ -409,3 +409,96 @@ func TestStandardProcedureOptionalDefaultUsesDeclaringModuleScope(t *testing.T) 
 		t.Fatalf("Optional default resolved in caller scope = %d, want declaring module constant 7", got)
 	}
 }
+
+func TestStandardModuleHostByRefAliasesShareOneCallerLocation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardHostAlias",
+		Declarations: []ast.Declaration{procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+			{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		}, nil, "first = first + 1: second = second + 1")},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	reference := &identityTestArgumentReference{identity: "standard-module-shared-cell", value: runtime.Long(10)}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("StandardHostAlias", "Mutate", []HostCallArgument{
+		{Name: "second", Value: runtime.Empty(), Reference: reference},
+		{Name: "first", Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke standard module Host procedure: %v", err)
+	}
+	if got, _ := reference.value.Int64(); got != 12 {
+		t.Fatalf("shared Host value = %d, want 12", got)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated argument count = %d, want 2", len(updated))
+	}
+	for i := range updated {
+		if got, _ := updated[i].Value.Int64(); got != 12 {
+			t.Fatalf("updated argument %d = %d, want 12", i+1, got)
+		}
+	}
+}
+
+func TestStandardModuleHostByRefAliasPreflightRejectsDifferentDeclarationsBeforeRead(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardHostAliasMismatch",
+		Declarations: []ast.Declaration{procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+			{Name: "integerValue", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			{Name: "floatingValue", Type: &ast.TypeReference{Name: "Double"}, Passing: ast.ByRef},
+		}, nil, "integerValue = integerValue + 1: floatingValue = floatingValue + 1")},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	reference := &identityTestArgumentReference{identity: "standard-module-incompatible-cell", value: runtime.Long(10)}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("StandardHostAliasMismatch", "Mutate", []HostCallArgument{
+		{Name: "integerValue", Value: runtime.Empty(), Reference: reference},
+		{Name: "floatingValue", Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "incompatible declarations") {
+		t.Fatalf("incompatible alias error = %v, want declaration mismatch", err)
+	}
+	if reference.reads != 0 || reference.writes != 0 {
+		t.Fatalf("Host reads/writes before alias rejection = %d/%d, want 0/0", reference.reads, reference.writes)
+	}
+}
+
+func TestStandardModuleHostByRefWriteFailureRollsBackOriginalValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardHostRollback",
+		Declarations: []ast.Declaration{procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+			{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		}, nil, "first = first + 1: second = second + 1")},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	reference := &identityTestArgumentReference{
+		identity: "standard-module-rollback-cell",
+		value: runtime.Long(10),
+		failWrites: map[int]bool{1: true},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("StandardHostRollback", "Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Empty(), Reference: reference},
+		{Name: "second", Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "injected host write failure") {
+		t.Fatalf("Host write error = %v, want injected failure", err)
+	}
+	if got, _ := reference.value.Int64(); got != 10 {
+		t.Fatalf("Host value after rollback = %d, want original 10", got)
+	}
+	if reference.reads != 1 || reference.writes != 2 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/2", reference.reads, reference.writes)
+	}
+}
