@@ -59,6 +59,10 @@ type Reference struct {
 	Name      string
 	Path      string
 	GUID      string
+	Version   string
+	LCID      string
+	Raw       string
+	Kind      string
 	IsBuiltIn bool
 	Target    *Project
 }
