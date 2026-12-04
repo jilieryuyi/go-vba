@@ -28,6 +28,14 @@ End Function`
 	if object.VBATypeName() != "Counter" {
 		t.Fatalf("type name = %q", object.VBATypeName())
 	}
+	objectValue := Object(object)
+	roundTrip, err := objectValue.AsHostObject()
+	if err != nil {
+		t.Fatalf("unwrap public HostObject value: %v", err)
+	}
+	if roundTrip.VBATypeName() != "Counter" {
+		t.Fatalf("round-trip object type = %q", roundTrip.VBATypeName())
+	}
 	if err := object.LetMember("Value", Long(40)); err != nil {
 		t.Fatalf("set Value: %v", err)
 	}
