@@ -70,6 +70,35 @@ func (o *classInstance) SubscribeEvent(eventName string, handler func([]runtime.
 	}, nil
 }
 
+func normalizeExternalEventType(name string) string {
+	switch normalizeIdentifier(name) {
+	case "bstr", "string":
+		return "string"
+	case "long", "longint", "int32", "i4", "integer4":
+		return "long"
+	case "short", "int16", "i2", "integer":
+		return "integer"
+	case "byte", "ui1":
+		return "byte"
+	case "single", "float", "r4":
+		return "single"
+	case "double", "r8":
+		return "double"
+	case "boolean", "bool", "variant_bool":
+		return "boolean"
+	case "date":
+		return "date"
+	case "currency", "cy":
+		return "currency"
+	case "decimal", "dec":
+		return "decimal"
+	case "variant":
+		return "variant"
+	default:
+		return normalizeIdentifier(name)
+	}
+}
+
 // validateExternalWithEventsHandler checks a VBA event procedure against
 // the event signature exported by the declared CoClass source interfaces.
 // Local GoVBA classes keep their existing runtime subscription behavior.
@@ -128,10 +157,10 @@ func (o *classInstance) validateExternalWithEventsHandler(fieldName, eventName s
 			return fmt.Errorf("WithEvents handler %s.%s has nil parameter at position %d", fieldName, eventName, i+1)
 		}
 		expected := parameters[i]
-		if actual.Type == nil || normalizeIdentifier(actual.Type.Name) == "variant" {
+		if actual.Type == nil || normalizeExternalEventType(actual.Type.Name) == "variant" {
 			continue
 		}
-		if expected.Type != "" && normalizeIdentifier(actual.Type.Name) != normalizeIdentifier(expected.Type) {
+		if expected.Type != "" && normalizeExternalEventType(actual.Type.Name) != normalizeExternalEventType(expected.Type) {
 			return fmt.Errorf("WithEvents handler %s.%s parameter %d (%s) has type %s; source interface %s declares %s",
 				fieldName, eventName, i+1, actual.Name, actual.Type.Name, sourceName, expected.Type)
 		}
