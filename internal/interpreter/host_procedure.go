@@ -127,6 +127,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	arrayMetadataByIdentity := make(map[string]runtime.ArrayArgumentMetadata)
 	// Cache the generic ByRef identity sampled for array references so the
 	// alias pass does not call adapter identity methods a second time.
+	argumentIdentity := make(map[int]string)
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 { continue }
 		parameter, input := parameters[parameterIndex], supplied[inputIndex]
@@ -170,7 +171,6 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	aliasType := make(map[string]string)
 	aliasName := make(map[string]string)
 	aliasArrayMetadata := make(map[string]runtime.ArrayArgumentMetadata)
-	argumentIdentity := make(map[int]string)
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 {
 			continue
@@ -187,26 +187,24 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 				argumentIdentity[inputIndex] = identity
 			}
 		}
-		if identity != "" {
-			if identity != "" {
-				if metadata, isArray := arrayMetadata[inputIndex]; isArray {
-					if previous, exists := aliasArrayMetadata[identity]; exists && !equalHostArrayMetadata(previous, metadata) {
-						return runtime.Variant{}, updated, fmt.Errorf("%w: aliased ByRef array arguments %s and %s have incompatible Host storage metadata", ErrUnsupportedArgument, aliasName[identity], parameter.Name)
-					}
-					aliasArrayMetadata[identity] = metadata
-				}
-				typeKey := hostByRefParameterTypeKey(c, parameter)
-				if previous, exists := aliasType[identity]; exists && previous != typeKey {
-					return runtime.Variant{}, updated, fmt.Errorf("%w: aliased ByRef arguments %s and %s have incompatible declarations (%s versus %s); Host storage type is not declared", ErrUnsupportedArgument, aliasName[identity], parameter.Name, previous, typeKey)
-				}
-				aliasType[identity] = typeKey
-				if aliasName[identity] == "" {
-					aliasName[identity] = parameter.Name
-				}
+		if identity == "" {
+			continue
+		}
+		if metadata, isArray := arrayMetadata[inputIndex]; isArray {
+			if previous, exists := aliasArrayMetadata[identity]; exists && !equalHostArrayMetadata(previous, metadata) {
+				return runtime.Variant{}, updated, fmt.Errorf("%w: aliased ByRef array arguments %s and %s have incompatible Host storage metadata", ErrUnsupportedArgument, aliasName[identity], parameter.Name)
 			}
+			aliasArrayMetadata[identity] = metadata
+		}
+		typeKey := hostByRefParameterTypeKey(c, parameter)
+		if previous, exists := aliasType[identity]; exists && previous != typeKey {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: aliased ByRef arguments %s and %s have incompatible declarations (%s versus %s); Host storage type is not declared", ErrUnsupportedArgument, aliasName[identity], parameter.Name, previous, typeKey)
+		}
+		aliasType[identity] = typeKey
+		if aliasName[identity] == "" {
+			aliasName[identity] = parameter.Name
 		}
 	}
-
 	type hostStage struct {
 		reference runtime.ArgumentReference
 		original runtime.Variant
