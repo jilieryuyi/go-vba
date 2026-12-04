@@ -1351,3 +1351,62 @@ func TestExternalDefaultPropertyNamedIndexAndOptionalParameter(t *testing.T) {
 		t.Fatalf("rhs = %v, want 11", request.Arguments[2].Value)
 	}
 }
+
+
+type byRefDefaultPropertyHost struct {
+	requests []runtime.DispatchRequest
+}
+
+func (*byRefDefaultPropertyHost) VBATypeName() string { return "Collection" }
+func (host *byRefDefaultPropertyHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.requests = append(host.requests, request)
+	if len(request.Arguments) > 0 && request.Arguments[0].Reference != nil {
+		if err := request.Arguments[0].Reference.Write(runtime.Long(27)); err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	return runtime.Empty(), nil
+}
+
+func TestExternalDefaultPropertyByRefIndexWritesBack(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-BYREF-INDEX}", Version: "1.0", LCID: "0"},
+		Name: "DefaultByRefIndexAutomation",
+		Types: []typelib.Type{
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+	host := &byRefDefaultPropertyHost{}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("index", runtime.Long(9)); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("items(index) = 11")); err != nil {
+		t.Fatalf("assign default property with ByRef index: %v", err)
+	}
+	if len(host.requests) != 1 { t.Fatalf("got %d dispatches, want 1", len(host.requests)) }
+	request := host.requests[0]
+	if request.InvokeKind != runtime.DispatchInvokePropertyPut || len(request.Arguments) != 2 {
+		t.Fatalf("ByRef default setter dispatch = %#v", request)
+	}
+	if !request.Arguments[0].ByReference || request.Arguments[0].Reference == nil {
+		t.Fatalf("index dispatch argument did not preserve ByRef reference: %#v", request.Arguments[0])
+	}
+	if got, _ := request.Arguments[0].Value.Int64(); got != 9 {
+		t.Fatalf("initial ByRef index = %v, want 9", request.Arguments[0].Value)
+	}
+	value, err := ctx.Variables.Get("index")
+	if err != nil { t.Fatal(err) }
+	if got, _ := value.Int64(); got != 27 {
+		t.Fatalf("ByRef index after host write-back = %v, want 27", value)
+	}
+}
