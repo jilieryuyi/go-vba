@@ -1339,3 +1339,72 @@ func TestHostProcedureReportsRollbackWritePanic(t *testing.T) {
 		t.Fatalf("simulated Host value = %d, want rollback payload 4 despite adapter panic", got)
 	}
 }
+
+
+type panicOnSelectedHostWriteReference struct {
+	value runtime.Variant
+	writes int
+	panicOnWrite int
+}
+
+func (r *panicOnSelectedHostWriteReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *panicOnSelectedHostWriteReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	if r.writes == r.panicOnWrite {
+		panic(fmt.Errorf("selected Host write panic on call %d", r.writes))
+	}
+	return nil
+}
+
+func TestHostProcedureContinuesRollbackAfterOneLocationPanics(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostContinueRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("IncrementBoth", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 1\nsecond = second + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	// The first location commits, then panics only when its rollback is
+	// attempted. The second location panics during its initial write, but
+	// accepts its own rollback. The first rollback panic must not abort the
+	// reverse-order cleanup loop.
+	first := &panicOnSelectedHostWriteReference{value: runtime.Long(10), panicOnWrite: 2}
+	second := &panicOnSelectedHostWriteReference{value: runtime.Long(20), panicOnWrite: 1}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostContinueRollback", "IncrementBoth", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected second location write panic")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	if len(writeErr.RollbackErrors) != 1 || writeErr.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback errors = %#v, want only first location rollback failure", writeErr.RollbackErrors)
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("first location rollback panic must report inconsistent Host storage")
+	}
+	if first.writes != 2 || second.writes != 2 {
+		t.Fatalf("write attempts = %d/%d, want 2/2 (rollback must continue)", first.writes, second.writes)
+	}
+	if got, _ := second.value.Int64(); got != 20 {
+		t.Fatalf("second location after rollback = %d, want original 20", got)
+	}
+	if got, _ := first.value.Int64(); got != 10 {
+		t.Fatalf("first location simulated rollback payload = %d, want 10", got)
+	}
+}
