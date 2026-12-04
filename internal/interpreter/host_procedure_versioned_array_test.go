@@ -1169,3 +1169,83 @@ func TestHostProcedureMultiArrayCommitConflictPreservesExternalRollbackConflict(
 	}
 }
 
+
+
+// malformedVersionedArraySnapshotReference deliberately returns a value whose
+// embedded array shape disagrees with the metadata returned in the same
+// versioned snapshot. The interpreter must reject the pair before VBA runs.
+type malformedVersionedArraySnapshotReference struct {
+	*versionedHostArrayTestReference
+	snapshotValue runtime.Variant
+}
+
+func (r *malformedVersionedArraySnapshotReference) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
+	r.snapshotCalls++
+	return r.snapshotValue.Clone(), r.metadata.Clone(), r.version, nil
+}
+
+func TestHostProcedureVersionedArrayRejectsMalformedSnapshotValueBeforeExecution(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		value func(*testing.T) runtime.Variant
+	}{
+		{
+			name: "bounds disagree with metadata",
+			value: func(t *testing.T) runtime.Variant {
+				t.Helper()
+				value, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 2}}, runtime.Long(0))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return value
+			},
+		},
+		{
+			name: "element default disagrees with metadata",
+			value: func(t *testing.T) runtime.Variant {
+				t.Helper()
+				value, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(1))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return value
+			},
+			},
+		{
+			name: "snapshot is not an array",
+			value: func(*testing.T) runtime.Variant { return runtime.Long(99) },
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			moduleName := "HostMalformedArraySnapshot" + strings.NewReplacer(" ", "", "-", "").Replace(test.name)
+			ctx, storage, marker := newVersionedArrayTestFixture(
+				t, moduleName, "values(0) = 777: marker = marker + 1", true,
+			)
+			reference := &malformedVersionedArraySnapshotReference{
+				versionedHostArrayTestReference: storage,
+				snapshotValue: test.value(t),
+			}
+			_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+				{Value: runtime.Empty(), Reference: reference},
+				{Value: runtime.Empty(), Reference: marker},
+			})
+			if invokeErr == nil || !errors.Is(invokeErr, ErrUnsupportedArgument) {
+				t.Fatalf("invoke error = %v, want malformed Host array snapshot rejection", invokeErr)
+			}
+			if storage.metadataCalls != 1 || storage.snapshotCalls != 1 || storage.compareCalls != 0 ||
+				storage.legacyReads != 0 || storage.legacyWrites != 0 {
+				t.Fatalf("metadata/snapshot/CAS/legacy read/write = %d/%d/%d/%d/%d, want 1/1/0/0/0",
+					storage.metadataCalls, storage.snapshotCalls, storage.compareCalls, storage.legacyReads, storage.legacyWrites)
+			}
+			if marker.writes != 0 {
+				t.Fatalf("later Host argument writes = %d, want 0 before VBA execution", marker.writes)
+			}
+			if got, _ := marker.value.Int64(); got != 5 {
+				t.Fatalf("marker = %d, want unchanged 5", got)
+			}
+			if storage.version != "v1" {
+				t.Fatalf("Host version = %q, want unchanged v1", storage.version)
+			}
+		})
+	}
+}
