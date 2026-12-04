@@ -52,9 +52,9 @@ func TestUDTArrayFieldAssignmentRejectsForeignNestedIdentityAtomically(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := sourceCell.assignValue(foreignArray, ast.LetAssignment); err != nil {
-		t.Fatalf("inject host-originated array fixture: %v", err)
-	}
+	// Simulate an unsafe legacy/host boundary that bypasses the typed
+	// assignment cell; the receiving UDT field must still validate the graph.
+	sourceCell.value = foreignArray.Clone()
 
 	err = ctx.ExecuteModule(module.Name, parseStatementsForContext("target.Items = sourceItems"))
 	if !errors.Is(err, ErrUDTTypeMismatch) {
