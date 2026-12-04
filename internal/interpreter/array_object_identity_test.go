@@ -166,7 +166,7 @@ func TestByValObjectArrayParameterRetainsIdentityThroughReDimAndErase(t *testing
 func TestObjectArrayParameterPassingPreservesReferenceAndContainerSemantics(t *testing.T) {
 	for _, passing := range []struct {
 		name string
-		mode ast.ParameterPassing
+		mode ast.PassingMode
 		wantCallerReplacement bool
 	}{
 		{name: "ByVal", mode: ast.ByVal, wantCallerReplacement: false},
