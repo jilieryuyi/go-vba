@@ -1,3 +1,11 @@
+## CI 复核 — 2026-12-05 HostError 端到端测试
+
+- 文档提交 `1c7c56fdee23111a99cfe5c13a4323c4c67c12b6` 对应 Actions Run `47381733128`（#5395），Job `145211366802`（Test Go 1.23）失败；GitHub 仍返回 `steps=null`、`logs_url=null`，没有可诊断的测试日志。
+- 已请求重跑该 Job，API 接受请求；重跑结果待后续检查。当前不能宣称测试通过，也不能据无步骤的失败判断源码失败。
+- 最新代码修正为 `211f0e8780adb40c3372c25fed7a03dfeb175da4`，最新文档提交为 `1c7c56fdee23111a99cfe5c13a4323c4c67c12b6`。
+
+---
+
 ## 2026-12-05 — HostError 测试夹具作用域校正
 
 - 检查提交 `66c987c59badd73f2ec09bffadc06bec8caee76a` 的实际 diff 时发现，三个用于接收 Err 元数据的变量最初插入到了相邻的 ByRef 正常路径测试中。
