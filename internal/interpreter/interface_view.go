@@ -309,7 +309,7 @@ func (v *classInterfaceView) invokeCall(name string, call *ast.CallExpression, c
 
 // assignPropertyWithArguments preserves AST argument metadata for indexed
 // interface Property Let/Set, including named and ByRef index arguments.
-func (v *classInterfaceView) assignPropertyWithArguments(name string, supplied []*ast.Argument, value runtime.Variant, kind ast.AssignmentKind, caller *EvaluationContext) error {
+func (v *classInterfaceView) assignPropertyWithArguments(name string, supplied []*ast.Argument, value runtime.Variant, valueExpression ast.Expression, kind ast.AssignmentKind, caller *EvaluationContext) error {
 	if caller == nil {
 		return ErrUnsupportedArgument
 	}
@@ -325,7 +325,7 @@ func (v *classInterfaceView) assignPropertyWithArguments(name string, supplied [
 	previousObject := caller.currentObject
 	caller.currentObject = runtime.ObjectValue(v.instance)
 	defer func() { caller.currentObject = previousObject }()
-	return v.instance.assignPropertyWithArguments(actual.Name, forwarded, value, kind, caller)
+	return v.instance.assignPropertyWithArguments(actual.Name, forwarded, value, valueExpression, kind, caller)
 }
 
 func (v *classInterfaceView) invokeDefault(call *ast.CallExpression, caller *EvaluationContext) (runtime.Variant, error) {
