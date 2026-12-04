@@ -5010,3 +5010,10 @@
 - 当前仍未将 Semantic external symbol 自动关联到 EvaluationContext 的运行时 receiver：解释器没有 ProjectScopes/静态 receiver type binding 的上下文，因此该映射函数是可测试的明确边界，不能宣称外部 COM 成员已可由 VBA 源码直接调用。
 - 未获得 Go Runner 执行结果；未验证 gofmt、go test 或 go vet。
 - 下一步：为模块/Project 执行上下文注入只读外部成员解析器，并在 receiver 静态类型可确定时建立 BoundExternalMember；同时扩展属性读取/赋值分支，使 Property Get/Put/PutRef 使用对应 InvokeKind。ByRef 仍需独立 LValue 引用/回写协议。
+
+
+## 2026-12-04 — Automation 参数槽边界补充
+- 修正空 ParamArray：当没有尾部实参时，参数槽不再要求一个不存在的 Variant 值；以空 Variadic 列表表达零个元素，Value 保持 Empty。
+- 增加 `TestBuildExternalDispatchRequestAcceptsEmptyParamArray`。
+- 当前计划清单复选框统计：471/780（60.4%）；仅表示任务登记完成率，不代表 VBA/Office 兼容率。
+- 最新提交 `dea04a0b087fa44bc90b6e88a07607b982b867ad` 对应 Go Actions run #4051，状态 queued；前一轮提交 `8489c42` 的 run #4049 为 failure，但尚未取得可读 job log，因此不能判断失败原因。本轮新增代码尚未获得实际测试结果。
