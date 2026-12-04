@@ -54,3 +54,10 @@
 
 - Push workflow runs `47345333899` (test commit) and `47345374215` (devlog commit) both ended as failures before a runner was assigned. Their jobs report `runner_id=0` and `steps=[]`.
 - Therefore the new array/object test has not yet been compiled or executed by Actions. No test-pass claim is made. This repeated infrastructure failure needs repository Actions runner investigation; it is not a source-level diagnosis.
+
+## Nested UDT values inside ByVal Variant arrays
+
+- Added `TestByValVariantArrayDeepCopiesNestedUDTAndPreservesHostObjectIdentity` in `internal/interpreter/udt_byval_object_identity_test.go`.
+- The test passes a Variant array containing a UDT to a ByVal Variant parameter. The callee changes a nested scalar field and invokes a method on a nested host-object field. The caller's nested scalar must remain unchanged, while the same host object receives the call and retains identity.
+- This closes a distinct copy-boundary case: array clone -> UDT clone -> scalar isolation, while opaque host-object references remain shared. No runtime implementation was changed because the current `Variant.Clone()` path already recursively clones arrays and UDT fields.
+- Test commit: `b70fd57`. Actions run `47345669599` was queued at the time of recording; execution result pending.
