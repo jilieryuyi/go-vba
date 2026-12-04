@@ -401,3 +401,90 @@ func TestHostProcedureThreeDimensionalReDimPreserveKeepsNonZeroLowerBounds(t *te
 		}
 	}
 }
+
+
+func TestHostProcedureReDimPreserveRetainsUDTElementDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayUDTPreserve",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record",
+				Fields: []*ast.VariableDeclarator{udtField("Value", "Long")},
+			},
+			procedure("GrowRecords", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: udtType("Record"), Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve values(-1 To 2): values(2).Value = 99"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	identity := ctx.userTypeIdentity("Record")
+	if identity == "" {
+		t.Fatal("UDT declaration identity is empty")
+	}
+	defaultValue := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{
+		"Value": runtime.Long(0),
+	})
+	initialBounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	value, err := runtime.ArrayWithBounds(initialBounds, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{
+		"Value": runtime.Long(11),
+	})
+	if err := value.SetArrayAt([]int64{-1}, first); err != nil {
+		t.Fatalf("initialize UDT element: %v", err)
+	}
+	initialMetadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: defaultValue,
+		Bounds: initialBounds,
+		ElementTypeIdentity: identity,
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "udt-redim-preserve-storage",
+		value: value,
+		metadata: initialMetadata.Clone(),
+	}
+
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayUDTPreserve", "GrowRecords", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: storage},
+	})
+	if err != nil {
+		t.Fatalf("invoke UDT array ReDim Preserve: %v", err)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 2}}
+	gotBounds, err := storage.value.ArrayBounds()
+	if err != nil || !reflect.DeepEqual(gotBounds, wantBounds) {
+		t.Fatalf("Host bounds = %#v, %v; want %#v", gotBounds, err, wantBounds)
+	}
+	wantMetadata := initialMetadata.Clone()
+	wantMetadata.Bounds = wantBounds
+	if !reflect.DeepEqual(storage.metadata, wantMetadata) {
+		t.Fatalf("Host metadata = %#v, want %#v", storage.metadata, wantMetadata)
+	}
+	if storage.reads != 1 || storage.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", storage.reads, storage.writes)
+	}
+	for index, want := range map[int64]int64{-1: 11, 0: 0, 1: 0, 2: 99} {
+		element, getErr := storage.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatalf("read UDT element %d: %v", index, getErr)
+		}
+		gotIdentity, identityErr := element.UserDefinedTypeIdentity()
+		if identityErr != nil || gotIdentity != identity {
+			t.Fatalf("element %d UDT identity = %q, %v; want %q", index, gotIdentity, identityErr, identity)
+		}
+		field, fieldErr := element.Field("Value")
+		if fieldErr != nil {
+			t.Fatalf("read UDT field at %d: %v", index, fieldErr)
+		}
+		got, numberErr := field.Int64()
+		if numberErr != nil || got != want {
+			t.Fatalf("element %d Value = %d, %v; want %d", index, got, numberErr, want)
+		}
+	}
+}
