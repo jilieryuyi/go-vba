@@ -4990,3 +4990,12 @@
 - 断言解释器先报告重复命名参数，而不是先执行/解析参数表达式；并断言 Host Adapter 未被调用。
 - 提交：`f1af5ce7`。
 - 测试仍需 Go Runner 实际执行确认。
+
+### 2026-12-04 — Runtime Automation Dispatch 契约接入
+- 新增 `internal/runtime/dispatch.go`：定义运行时中立的 `DispatchRequest`、`DispatchArgument`、`DispatchInvokeKind` 和可选接口 `DispatchMemberInvoker`。
+- 请求结构预留 Library identity/name、TypeName、DISPID/HasDISPID、InvokeKind 与完整参数槽；参数槽区分 Missing、ByReference、Direction、Optional、Default 和 Variadic。
+- 解释器 Host Object 调用优先探测 `DispatchMemberInvoker`，当前已填入 MemberName、Method 调用类型、源参数顺序/名称/Variant 值及 Missing 标志；未解析的 Type Library 字段保持空值，不伪造 DISPID。
+- 原有 `NamedMemberInvoker` 与 `MemberInvoker` 保留为 fallback，避免破坏现有适配器。
+- 新增端到端测试，验证 Dispatch 接口优先级、调用类型、参数顺序和命名参数保留。
+- 实现提交：`6270af36`、`7a8b0d7a`；测试提交：`4f6bc726`。
+- **验证限制：** 尚未取得有效 Go Runner 结果；不能宣称 gofmt、定向测试或全量测试通过。当前 Dispatch 接口是元数据承载基础，Type Library 符号解析与 DISPID 填充尚未接入。
