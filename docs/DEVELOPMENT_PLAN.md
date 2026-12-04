@@ -1784,3 +1784,14 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证非法参数结构不会调用 Host Adapter。
 - [ ] Go 定向测试与全量测试实际通过。
 - **测试提交：** `f1af5ce7`。
+
+### P2-02-AUTOMATION-09 — Runtime DispatchRequest 与可选适配器接口（2026-12-04）
+- [x] 定义不依赖 typelib 包的 DispatchInvokeKind。
+- [x] 定义携带库/类型/DISPID/InvokeKind/参数槽的 DispatchRequest。
+- [x] 参数槽保留 Missing、ByRef、Direction、Optional、Default、Variadic 元数据。
+- [x] 解释器优先调用可选 DispatchMemberInvoker，并保留旧接口 fallback。
+- [x] 增加解释器端到端测试验证 Dispatch 优先级及参数顺序。
+- [ ] 将 semantic.BindExternalMember 的 Type Library 元数据映射到 DispatchRequest。
+- [ ] 实现 Property Get / Put / PutRef 分派路径及 ByRef 写回。
+- [ ] Go 定向测试与全量测试实际通过。
+- **提交：** `6270af36`、`7a8b0d7a`、`4f6bc726`。
