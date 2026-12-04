@@ -1,3 +1,16 @@
+# 2026-12-04 Class Module 调用统一参数规划
+
+- 本轮在 `classInstance.invokeCall` 中移除独立的命名参数/位置参数映射、Optional 缺省处理及 ParamArray 分配逻辑，改为复用 `validateProcedureParameters`、`planProcedureArgumentPositions`、`bindProcedureArgumentValue` 与 `bindOptionalProcedureArgument`。
+- 类方法参数仍按源码顺序求值，绑定到规划后的形参位置；非法参数形状在任何实参表达式执行前拒绝。
+- Property Let/Set 的 AST 索引参数入口继续复用同一规划器，并移除重复的必需参数预检。
+- 新增 `class_arguments_test.go` 回归：命名参数重排与有副作用实参按源码顺序求值；未知参数、命名后位置参数、重复名称不会执行前置实参。
+- 相关提交：`634b7f64`、`a6938a08`、`78579cfb`、`bcd596e0`、`ff8e3774`。
+- CI 状态：最新工作流 #4409（若已触发）需复核；此前 #4405–#4408 的 Job 记录显示 `runner_id=0`、`runner_name` 为空、`steps=[]`，属于 runner 未实际启动，不能据此判断 Go 代码失败或通过。当前执行环境没有本地仓库/Go runner，尚无法执行 `gofmt`、`go test ./...`、`go vet ./...`。
+- 本轮新增类调用统一化任务保持未完成，直到 CI 能真实执行并通过；开发任务交付率不据此上调。
+- 下一步：将 `InvokeMemberWithNamedArguments` / `invokeNamedProcedure` 的 host 参数映射也迁移到同一参数规划模型；随后补 Property Let/Set 的 HostCallArgument 命名绑定及 ByRef 回写测试。
+
+---
+
 # 2026-12-04 过程参数绑定计划统一
 
 - 分支：`main`；未创建功能分支。
