@@ -4,7 +4,7 @@
 - 修复 `class_runtime.go`：Class 数组字段现在设置 `arrayDeclared`、`arrayElementDefault`、元素对象类型名/身份；Enum 数组字段也保留 Enum 元数据。标量对象字段仍走标量元数据。
 - 新增 `TestClassObjectArrayFieldsPreserveByRefDeclarationIdentity`：真实构造两个项目的 Class 数组持有者，验证 CRM 自身数组可传入 ByRef，而 Billing 项目同名 Customer 数组因 Project Identity 不同被拒绝。
 - 实现提交 `f7533fd14e29422f5aebdb09889d7e99b52350f6`；测试提交 `10930aabcd07fdbdf05d5943fa1cc4ec376de99c`。当前 main 指向测试提交。
-- Run `47308608274` Job `144957888128` failure，但无 steps/logs；已请求重跑，必须等待真实执行结果，不能标记测试通过。
+- Run `47308608274` Job `144957888128` 与测试提交对应 Run `47308614320` Job `144957908736` 均 failure；重跑仍无 steps，日志下载返回 BlobNotFound。无法归因源码或 Runner，不能标记测试通过。
 - 下一步：为 Class Module 数组字段补充 Enum/UDT 与固定数组/ReDim/Erase 组合验证；再检查模块级数组声明是否也完整保存相同元数据。持续推进跨项目 Class Identity 语义绑定，不重复实现 Office 内核。
  
 ---
