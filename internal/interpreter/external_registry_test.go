@@ -117,3 +117,54 @@ func TestTypeLibraryValidationRejectsDuplicateSameInvokeKind(t *testing.T) {
 		t.Fatalf("expected duplicate accessor identity error, got %v", err)
 	}
 }
+
+func TestRegisterExternalTypeLibraryPropagatesAcrossProjectReferenceGraph(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{PROJECT-GRAPH-LIBRARY}", Version: "1.0", LCID: "0"},
+		Name: "ProjectGraphAutomation",
+		Types: []typelib.Type{{Name: "IGraphWidget", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Refresh", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+		}}},
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{})
+	target := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := caller.RegisterProjectReference("AutomationLib", target); err != nil {
+		t.Fatalf("register project reference: %v", err)
+	}
+	if err := caller.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register type library on project graph: %v", err)
+	}
+	if caller.registeredExternalMember(&graphRegistrationHost{}, "Refresh", typelib.InvokeMethod) == nil {
+		t.Fatal("caller context did not receive external member binding")
+	}
+	if target.registeredExternalMember(&graphRegistrationHost{}, "Refresh", typelib.InvokeMethod) == nil {
+		t.Fatal("referenced project context did not receive external member binding")
+	}
+}
+
+type graphRegistrationHost struct{}
+func (*graphRegistrationHost) VBATypeName() string { return "IGraphWidget" }
+
+func TestRegisterExternalTypeLibraryRejectsFrozenProjectGraph(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{FROZEN-GRAPH-LIBRARY}", Version: "1.0", LCID: "0"},
+		Name: "FrozenGraphAutomation",
+		Types: []typelib.Type{{Name: "IFrozenWidget", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Refresh", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+		}}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.projectExecution.enter(runtime.ErrorFrame{Module: "Client", Procedure: "Run"}); err != nil {
+		t.Fatalf("freeze project execution graph: %v", err)
+	}
+	defer ctx.projectExecution.leave()
+	if err := ctx.RegisterExternalTypeLibrary(library); err == nil {
+		t.Fatal("expected type library registration to fail after project graph freeze")
+	}
+	if ctx.registeredExternalMember(&frozenRegistrationHost{}, "Refresh", typelib.InvokeMethod) != nil {
+		t.Fatal("frozen graph received a partial external member registration")
+	}
+}
+
+type frozenRegistrationHost struct{}
+func (*frozenRegistrationHost) VBATypeName() string { return "IFrozenWidget" }
