@@ -72,11 +72,18 @@ func (e *HostArgumentLeaseAcquirePanicError) Error() string {
 	return message
 }
 
-func (e *HostArgumentLeaseAcquirePanicError) Unwrap() error {
+func (e *HostArgumentLeaseAcquirePanicError) Unwrap() []error {
 	if e == nil {
 		return nil
 	}
-	return e.CleanupError
+	causes := make([]error, 0, 2)
+	if cause, ok := e.Value.(error); ok && cause != nil {
+		causes = append(causes, cause)
+	}
+	if e.CleanupError != nil {
+		causes = append(causes, e.CleanupError)
+	}
+	return causes
 }
 
 func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() error, error) {
