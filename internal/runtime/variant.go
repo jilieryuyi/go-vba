@@ -278,6 +278,34 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 	if v.kind != ArrayKind {
 		return Variant{}, ErrKindMismatch
 	}
+
+	// Validate Preserve constraints before allocating the destination. An
+	// invalid Preserve request must not allocate a potentially huge array only
+	// to discard it moments later.
+	if preserve {
+		if len(v.arrayBounds) == 0 {
+			return Variant{}, fmt.Errorf("%w: array must already be allocated", ErrInvalidArrayPreserve)
+		}
+		if len(v.arrayBounds) != len(bounds) || len(bounds) == 0 {
+			return Variant{}, fmt.Errorf("%w: cannot change the number of dimensions", ErrInvalidArrayPreserve)
+		}
+		previousCount, err := arrayElementCount(v.arrayBounds)
+		if err != nil {
+			return Variant{}, fmt.Errorf("%w: invalid source array bounds: %v", ErrInvalidArrayPreserve, err)
+		}
+		if len(v.array) != previousCount {
+			return Variant{}, fmt.Errorf("%w: source array storage has %d elements for %d declared elements", ErrInvalidArrayPreserve, len(v.array), previousCount)
+		}
+		for i := range bounds {
+			if v.arrayBounds[i].Lower != bounds[i].Lower {
+				return Variant{}, fmt.Errorf("%w: cannot change a lower bound", ErrInvalidArrayPreserve)
+			}
+			if i < len(bounds)-1 && v.arrayBounds[i].Upper != bounds[i].Upper {
+				return Variant{}, fmt.Errorf("%w: only the final upper bound may change", ErrInvalidArrayPreserve)
+			}
+		}
+	}
+
 	next, err := ArrayWithBounds(bounds, v.arrayDefaultValue())
 	if err != nil {
 		return Variant{}, err
@@ -285,30 +313,7 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 	if !preserve {
 		return next, nil
 	}
-	if len(v.arrayBounds) == 0 {
-		return Variant{}, fmt.Errorf("%w: array must already be allocated", ErrInvalidArrayPreserve)
-	}
-	if len(v.arrayBounds) != len(bounds) || len(bounds) == 0 {
-		return Variant{}, fmt.Errorf("%w: cannot change the number of dimensions", ErrInvalidArrayPreserve)
-	}
-	// A Variant's backing storage must agree with its declared bounds. Do not
-	// silently manufacture default-valued elements when preserving a malformed
-	// array supplied by an embedding host or corrupted by an earlier operation.
-	previousCount, err := arrayElementCount(v.arrayBounds)
-	if err != nil {
-		return Variant{}, fmt.Errorf("%w: invalid source array bounds: %v", ErrInvalidArrayPreserve, err)
-	}
-	if len(v.array) != previousCount {
-		return Variant{}, fmt.Errorf("%w: source array storage has %d elements for %d declared elements", ErrInvalidArrayPreserve, len(v.array), previousCount)
-	}
-	for i := range bounds {
-		if v.arrayBounds[i].Lower != bounds[i].Lower {
-			return Variant{}, fmt.Errorf("%w: cannot change a lower bound", ErrInvalidArrayPreserve)
-		}
-		if i < len(bounds)-1 && v.arrayBounds[i].Upper != bounds[i].Upper {
-			return Variant{}, fmt.Errorf("%w: only the final upper bound may change", ErrInvalidArrayPreserve)
-		}
-	}
+
 	for flat, value := range v.array {
 		indices := arrayIndices(flat, v.arrayBounds)
 		if _, err := arrayOffset(bounds, indices); err == nil {
