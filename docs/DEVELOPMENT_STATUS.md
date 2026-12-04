@@ -1,3 +1,11 @@
+## CI 追加核验 — 2026-12-05
+
+- 修正代码提交 `6138625` 对应 Run `47374721449`（#5336）failure；文档提交 `b5f391e` 对应 Run `47374807822`（#5337）failure。
+- 两个 Job 都没有 steps 和 logs_url（均为 null），无法区分 Runner 初始化失败与源码测试失败；不能把 GitHub 的 failure 直接归因于新增测试。
+- 本地未执行 gofmt、定向测试、`go test ./...` 或 `go vet ./...`。本轮保持未验收状态。
+
+---
+
 ## 2026-12-05 — Host ByVal/ByRef alias 测试校正与 CI 状态
 
 - ByVal/ByRef 相同 identity 隔离测试已提交（`20afbaa`）。审查输出语义后发现 ByVal 的 Host 读取值仅作为被调过程参数快照，`updated` 仅回填 ByRef 参数；已删除对 ByVal `updated[0].Value` 的错误断言。
