@@ -3539,3 +3539,15 @@
 - 待有效 Go Runner 执行 `gofmt -l .`、`go test ./internal/project`、`go test ./...`、`go vet ./...`。
 - 下一步：实现 `LoadVBP`：读取并解析 manifest、按 VBP 声明顺序加载 Module/Class，暂时对 Form/Document/Designer 文件保留 manifest 项并明确报告未支持；解析失败或任一模块错误时不发布 Project。随后再实现 Reference 结构化解析与 .frm 代码区抽取。
 
+## 2026-12-04 — P2-01-LOAD-05 VBP → Project 装载集成
+
+- `Project` 新增 `VBP *VBPManifest` 字段，保留原始工程描述信息。
+- 新增 `LoadVBP(manifestPath string, provider SourceProvider)`。
+- 从 manifest `Name` 读取 Project 名；为空时使用 VBP 文件名。
+- 按 VBP 声明顺序加载 Module（.bas）和 Class（.cls），使用 VBP 声明名作为模块名；相对文件路径以 VBP 所在目录为根。
+- Form/UserControl/PropertyPage/Designer/Document 暂时只保留元数据，不将设计器文件误解析成普通 VBA 源码。
+- 任一文件读取/扩展名问题均不发布 Project；解析诊断 Error 沿用 LoadSources 契约，返回 nil Project + diagnostics + nil error。
+- 测试覆盖模块顺序/逻辑名/相对路径、非代码文件保留、Name 缺省、缺失文件和语法错误的原子性、错误扩展名及 nil provider。
+- 提交：`7fbae023`（Project Manifest 字段）、`6d7a1543`（LoadVBP）、`52cbee06`（测试）。
+- 未取得有效 GitHub Actions Runner 结果。下一步：检查 VBP 解析的边界与路径模型，补充 Reference 的结构化解析（保留 Raw，按已知语法提取 GUID、版本、LCID、路径、描述；不把外部路径当作安全文件路径），并设计 Reference 到 Project.Reference 的后续解析/绑定层。随后评估 VB6 .frm 的代码区与设计器区分离；不要将 VB6 .vbp 等同于 Office VBA 的 OLE 工程容器。
+
