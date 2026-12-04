@@ -1414,6 +1414,7 @@ func TestHostPropertyGetSupportsNamedByRefIndexArguments(t *testing.T) {
 	})
 	if err != nil { t.Fatalf("named Property Get: %v", err) }
 	if number, _ := got.Int64(); number != 13 { t.Fatalf("getter result = %d, want 13", number) }
+	if ref.reads != 1 { t.Fatalf("ByRef reference read %d times, want exactly once", ref.reads) }
 	if number, _ := ref.value.Int64(); number != 13 || ref.writes != 1 {
 		t.Fatalf("ByRef reference = %d after %d writes, want 13 after one write", number, ref.writes)
 	}
