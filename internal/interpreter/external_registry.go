@@ -24,6 +24,7 @@ type pendingExternalObjectType struct {
 	name             string
 	baseType         string
 	sourceInterfaces []string
+	definition       typelib.Type
 }
 
 func (c *EvaluationContext) RegisterExternalMemberBinding(symbol *semantic.Symbol) error {
@@ -485,9 +486,13 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 					seenSources[sourceKey] = true
 					sourceInterfaces = append(sourceInterfaces, sourceType.Name)
 				}
+				definition := externalType.Clone()
+				if definition == nil {
+					return fmt.Errorf("external type library registration: unable to clone type %s", externalType.Name)
+				}
 				pendingObjectTypes = append(pendingObjectTypes, pendingExternalObjectType{
 					key: key, name: externalType.Name, baseType: normalizeIdentifier(baseType),
-					sourceInterfaces: sourceInterfaces,
+					sourceInterfaces: sourceInterfaces, definition: *definition,
 				})
 			}
 			for memberIndex := range externalType.Members {
@@ -613,6 +618,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		if current.externalObjectTypes == nil {
 			current.externalObjectTypes = make(map[string]string)
 		}
+		if current.externalTypeDefinitions == nil {
+			current.externalTypeDefinitions = make(map[string]typelib.Type)
+		}
 		if current.externalObjectBases == nil {
 			current.externalObjectBases = make(map[string]string)
 		}
@@ -621,6 +629,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		}
 		for _, item := range pendingObjectTypes {
 			current.externalObjectTypes[item.key] = item.name
+			current.externalTypeDefinitions[item.key] = *item.definition.Clone()
 			if item.baseType != "" {
 				current.externalObjectBases[item.key] = item.baseType
 			}
@@ -782,4 +791,23 @@ func (c *EvaluationContext) ExternalSourceInterfaces(coClassName string) []strin
 	}
 	names := c.externalSourceInterfaces[normalizeIdentifier(coClassName)]
 	return append([]string(nil), names...)
+}
+
+
+// ExternalTypeDefinition returns a defensive snapshot of a registered
+// Automation interface, dispatch interface, or CoClass definition. It
+// includes callable members and their complete parameter metadata.
+func (c *EvaluationContext) ExternalTypeDefinition(typeName string) (typelib.Type, bool) {
+	if c == nil {
+		return typelib.Type{}, false
+	}
+	definition, ok := c.externalTypeDefinitions[normalizeIdentifier(typeName)]
+	if !ok {
+		return typelib.Type{}, false
+	}
+	clone := definition.Clone()
+	if clone == nil {
+		return typelib.Type{}, false
+	}
+	return *clone, true
 }
