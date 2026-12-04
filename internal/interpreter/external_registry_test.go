@@ -380,6 +380,14 @@ func TestRegisterTypeLibraryCoClassFactorySupportsNameCLSIDAndProgID(t *testing.
 		t.Fatalf("register CoClass factory: %v", err)
 	}
 
+	newExpression, err := ctx.Evaluate(parseExpressionForContext("New Widget"))
+	if err != nil {
+		t.Fatalf("New CoClass activation: %v", err)
+	}
+	newObject, err := newExpression.Object()
+	if err != nil || newObject.(runtime.ObjectTypeProvider).VBATypeName() != "IWidget" {
+		t.Fatalf("New returned %T, %v", newObject, err)
+	}
 	for _, alias := range []string{"Widget", "{WIDGET-CLSID}", "Vendor.Widget"} {
 		value, err := ctx.Resolve("__new_class__:" + alias)
 		if err != nil {
@@ -401,7 +409,7 @@ func TestRegisterTypeLibraryCoClassFactorySupportsNameCLSIDAndProgID(t *testing.
 	if err != nil || createdObject.(runtime.ObjectTypeProvider).VBATypeName() != "IWidget" {
 		t.Fatalf("CreateObject returned %T, %v", createdObject, err)
 	}
-	if calls != 4 {
+	if calls != 5 {
 		t.Fatalf("factory called %d times, want one call per activation", calls)
 	}
 }
