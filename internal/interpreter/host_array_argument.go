@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -50,11 +51,20 @@ func (c *EvaluationContext) validateHostArrayArgumentMetadata(parameter *ast.Par
 		if metadata.ElementTypeIdentity != enumIdentity {
 			return fmt.Errorf("%w: Host array %s enum element declaration identity does not match", ErrUnsupportedArgument, parameter.Name)
 		}
+		actualName, actualIdentity, annotated := metadata.ElementDefault.EnumType()
+		if !annotated || !strings.EqualFold(actualName, enumName) || actualIdentity != enumIdentity {
+			return fmt.Errorf("%w: Host array %s element default does not carry the declared Enum identity", ErrUnsupportedArgument, parameter.Name)
+		}
 	}
 	if udtName := c.declaredUDTType(parameter.Type); udtName != "" {
 		expectedIdentity := c.userTypeIdentity(udtName)
 		if expectedIdentity != "" && metadata.ElementTypeIdentity != expectedIdentity {
 			return fmt.Errorf("%w: Host array %s UDT element declaration identity does not match", ErrUnsupportedArgument, parameter.Name)
+		}
+		actualName, nameErr := metadata.ElementDefault.UserDefinedTypeName()
+		actualIdentity, identityErr := metadata.ElementDefault.UserDefinedTypeIdentity()
+		if nameErr != nil || !strings.EqualFold(actualName, udtName) || identityErr != nil || actualIdentity != expectedIdentity {
+			return fmt.Errorf("%w: Host array %s element default does not carry the declared UDT identity", ErrUnsupportedArgument, parameter.Name)
 		}
 	}
 	return nil
