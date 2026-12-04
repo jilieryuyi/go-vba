@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/semantic"\n\t"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 func TestCrossModulePrivateEnumByRefRejectsSameNamedForeignEnum(t *testing.T) {
@@ -203,5 +203,68 @@ func TestEnumArrayElementDefaultCarriesDeclarationIdentity(t *testing.T) {
 	}
 	if value, err := cell.arrayElementDefault.Int64(); err != nil || value != 0 {
 		t.Fatalf("Enum array default = %v, %v; want Long(0)", value, err)
+	}
+}
+
+
+func TestEnumArrayElementAssignmentRetainsDestinationProjectIdentity(t *testing.T) {
+	newContext := func(t *testing.T, projectIdentity string) (*EvaluationContext, runtime.Variant) {
+		t.Helper()
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.SetProjectIdentity(projectIdentity); err != nil {
+			t.Fatal(err)
+		}
+		module := &ast.Module{
+			Name: "EnumArray",
+			Declarations: []ast.Declaration{
+				&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+					{Name: "current", Type: &ast.TypeReference{Name: "Mode"}},
+					{Name: "modes", Type: &ast.TypeReference{Name: "Mode"}, IsArray: true},
+				}},
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.ExecuteModule("EnumArray", parseStatementsForContext("current = 1: ReDim modes(0 To 0): modes(0) = current")); err != nil {
+			t.Fatal(err)
+		}
+		value, err := ctx.modules["enumarray"].variables.Get("current")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ctx, value
+	}
+	first, firstValue := newContext(t, "guid:{enum-project-a}")
+	second, secondValue := newContext(t, "guid:{enum-project-b}")
+	firstArray, err := first.modules["enumarray"].variables.findVariable("modes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err := first.resolveLValue(parseExpressionForContext("modes(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := element.assignValue(secondValue, ast.LetAssignment); err != nil {
+		t.Fatalf("assign foreign Enum value to Enum array element: %v", err)
+	}
+	stored, err := firstArray.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := stored.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, identity, ok := actual.EnumType()
+	wantIdentity := first.projectIdentity + ".enumarray.mode"
+	if !ok || !strings.EqualFold(name, "Mode") || identity != wantIdentity {
+		t.Fatalf("array element Enum metadata = %q, %q, %v; want destination identity %q", name, identity, ok, wantIdentity)
+	}
+	firstName, firstIdentity, firstTagged := firstValue.EnumType()
+	secondName, secondIdentity, secondTagged := secondValue.EnumType()
+	if !firstTagged || !secondTagged || firstIdentity == secondIdentity || !strings.EqualFold(firstName, "Mode") || !strings.EqualFold(secondName, "Mode") {
+		t.Fatalf("test values do not represent distinct project Enum declarations: first=%q/%q/%v second=%q/%q/%v", firstName, firstIdentity, firstTagged, secondName, secondIdentity, secondTagged)
 	}
 }
