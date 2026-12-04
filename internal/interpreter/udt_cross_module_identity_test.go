@@ -241,6 +241,11 @@ func TestCrossModulePrivateUDTVariantArrayFunctionReturnRejectsSameNamedForeignE
 		t.Fatalf("initialize callee array: %v", err)
 	}
 
+	if err := ctx.ExecuteModule(caller.Name, parseStatementsForContext(
+		"ReDim target(5 To 5)\ntarget(5).Value = 17",
+	)); err != nil {
+		t.Fatalf("initialize destination array: %v", err)
+	}
 	err := ctx.ExecuteModule(caller.Name, parseStatementsForContext(
 		"target = VariantArrayCallee.BuildRecords()",
 	))
@@ -255,8 +260,19 @@ func TestCrossModulePrivateUDTVariantArrayFunctionReturnRejectsSameNamedForeignE
 	if err != nil {
 		t.Fatal(err)
 	}
-	if target.Kind() != runtime.ArrayKind || target.IsArrayAllocated() {
-		t.Fatalf("failed foreign-array assignment mutated target: kind=%s allocated=%v", target.Kind(), target.IsArrayAllocated())
+	if target.Kind() != runtime.ArrayKind || !target.IsArrayAllocated() {
+		t.Fatalf("failed foreign-array assignment changed destination allocation: kind=%s allocated=%v", target.Kind(), target.IsArrayAllocated())
+	}
+	preserved, err := target.ArrayAt([]int64{5})
+	if err != nil {
+		t.Fatalf("destination array lost original bounds: %v", err)
+	}
+	preservedValue, err := preserved.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := preservedValue.Int64(); got != 17 {
+		t.Fatalf("failed foreign-array assignment changed destination element: got %d, want 17", got)
 	}
 }
 
@@ -334,6 +350,11 @@ func TestCrossModulePrivateUDTVariantPropertyGetArrayRejectsSameNamedForeignElem
 		t.Fatalf("store source array in Variant property: %v", err)
 	}
 
+	if err := ctx.ExecuteModule(caller.Name, parseStatementsForContext(
+		"ReDim target(7 To 7)\ntarget(7).Value = 23",
+	)); err != nil {
+		t.Fatalf("initialize Property Get destination array: %v", err)
+	}
 	err = ctx.ExecuteModule(caller.Name, parseStatementsForContext("target = holder.Items"))
 	if !errors.Is(err, ErrUDTTypeMismatch) {
 		t.Fatalf("assign Variant Property Get foreign UDT array = %v, want ErrUDTTypeMismatch", err)
@@ -346,8 +367,19 @@ func TestCrossModulePrivateUDTVariantPropertyGetArrayRejectsSameNamedForeignElem
 	if err != nil {
 		t.Fatal(err)
 	}
-	if target.Kind() != runtime.ArrayKind || target.IsArrayAllocated() {
-		t.Fatalf("failed Property Get array assignment mutated target: kind=%s allocated=%v", target.Kind(), target.IsArrayAllocated())
+	if target.Kind() != runtime.ArrayKind || !target.IsArrayAllocated() {
+		t.Fatalf("failed Property Get assignment changed destination allocation: kind=%s allocated=%v", target.Kind(), target.IsArrayAllocated())
+	}
+	preserved, err := target.ArrayAt([]int64{7})
+	if err != nil {
+		t.Fatalf("Property Get assignment changed destination bounds: %v", err)
+	}
+	preservedValue, err := preserved.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := preservedValue.Int64(); got != 23 {
+		t.Fatalf("failed Property Get assignment changed destination element: got %d, want 23", got)
 	}
 }
 
