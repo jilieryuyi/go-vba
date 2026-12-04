@@ -1,3 +1,11 @@
+## 2026-12-05 — Host ByVal / ByRef 混合传参隔离
+
+- 新增 `TestHostByValAndByRefMixedPassingFromParsedVBAProcedure`：真实 VBA 将同一变量同时传给 Host ByVal 与 ByRef 参数；Host 写 ByRef 后，ByVal 快照仍保持调用时的 7，调用方变量按 ByRef 更新为 31。
+- 提交：`bffa14a2321f8526716bcfea44503da81480bd6d`。测试待 Go 1.23 CI 验收。
+- 返回参数快照、Host 写回失败恢复与恢复失败聚合仍待补。
+
+---
+
 ## 2026-12-05 — Host ByRef alias 源码驱动测试
 
 - 新增 `TestHostByRefAliasIsPreservedThroughParsedVBAProcedure`，真实 VBA 将同一个 ByRef 变量作为两个 Host ByRef 实参；Host 通过第一引用写 20 后，第二引用立即读到 20，再通过第二引用写 22，调用方变量最终为 22。
