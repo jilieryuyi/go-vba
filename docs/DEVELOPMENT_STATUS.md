@@ -1,3 +1,11 @@
+# 2026-12-04 Property Let ByRef UDT 数组拒绝 foreign nested identity
+
+- 新增 `TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation`。
+- 在调用 Class Property Let 前，通过模拟 Host 越过 VBA 赋值边界，将 foreign Project 的嵌套 UDT 写入调用方 UDT 数组元素，同时保留外层 UDT 的本 Project identity。
+- 将该数组作为 Property Let 的 ByRef 参数传入，要求过程调用绑定阶段递归拒绝嵌套 identity 不匹配，错误为 `ErrUDTTypeMismatch`。
+- 进一步读取调用方数组，确认 setter body 未执行，原嵌套值仍为注入时的值，验证失败路径不发生部分写回。
+- 本轮只增加回归测试，未改运行时代码；未执行本地 Go 测试。
+
 # 2026-12-04 Class Property Let 的 ByRef UDT 数组写回回归
 
 - 新增 `TestClassPropertyLetByRefUDTArrayParameterWritesBackNestedFields`。
