@@ -411,3 +411,13 @@ func TestRegisteredExternalOptionalMissingIsPreservedAsMissing(t *testing.T) {
 		t.Fatalf("explicit Missing was not preserved: %+v", host.request.Arguments)
 	}
 }
+
+func TestRegisterExternalPropertyGetAndPutForSameMember(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	get := propertySymbol(typelib.InvokePropertyGet)
+	put := propertySymbol(typelib.InvokePropertyPut, typelib.Parameter{Name: "rhs", Type: "String"})
+	if err := ctx.RegisterExternalMemberBinding(get); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterExternalMemberBinding(put); err != nil {
+		t.Fatalf("Get and Put bindings for same property should coexist: %v", err)
+	}
+}
