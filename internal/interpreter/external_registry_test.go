@@ -217,7 +217,7 @@ func TestRegisterProjectTypeLibrariesLoadsResolvedLibrariesFromProjectGraph(t *t
 	referencedLibrary := &typelib.Library{Identity: typelib.Identity{GUID: "{REFERENCED-TYPELIB}", Version: "1.0", LCID: "0"}, Name: "ReferencedLibrary", Types: []typelib.Type{{
 		Name: "IReferencedAutomation", Kind: typelib.KindDispatch, Members: []typelib.Member{{Name: "ReferencedCall", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod}},
 	}}}
-	root.TypeLibraries = []*typelib.Library{rootLibrary}
+	root.TypeLibraries = []*typelib.Library{rootLibrary, referencedLibrary}
 	referenced.TypeLibraries = []*typelib.Library{referencedLibrary}
 	if err := root.AddProjectReference("Lib", referenced); err != nil { t.Fatal(err) }
 	if err := referenced.AddProjectReference("Root", root); err != nil { t.Fatal(err) }
