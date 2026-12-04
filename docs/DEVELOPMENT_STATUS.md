@@ -6745,3 +6745,5 @@
 - 新增 `TestPlanHostProcedureArgumentPositionsSharesProcedureRules`，覆盖混合位置/命名参数、大小写不敏感命名、ParamArray 尾部收集、Optional Variant Missing、非法 ParamArray Missing、命名后位置参数、未知命名参数。
 - 提交：`c7de635` 共享规划器，`c2e9bf5` Host 入口接入，`4627ab2` ByVal 数组规则对齐，`94acfcd` 规划器测试。
 - 未获得本地 Go 测试结果；GitHub Actions Runner 基础设施故障需继续确认，不宣称通过。
+
+- 后续扩展：`InvokePublicProcedure` 也已迁移到 `planHostProcedureArgumentPositions`，因此源码入口、ProjectProcedureArgument 入口和 HostCallArgument 入口现在共享同一套位置/命名参数映射与 Required/Optional/ParamArray 预检。ProjectProcedureArgument 的 ByRef cell 读取仍在规划完成后执行。提交：`c1ea699`。
