@@ -553,6 +553,125 @@ func TestImportReferencedUserTypeGraphPreservesNestedUDTArrayElementIdentity(t *
 	}
 }
 
+
+
+// Variant Property Get must preserve a referenced Public UDT declaration
+// when the value crosses a class-module boundary.
+func TestReferencedPublicUDTVariantPropertyGetSharesImportedDeclaration(t *testing.T) {
+	library, err := project.New("PropertyProjectUDTLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{PROPERTY-PROJECT-UDT-LIBRARY}"
+	_, err = library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "SharedRecord",
+				Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatalf("add referenced Public UDT: %v", err)
+	}
+	consumerProject, err := project.New("PropertyProjectUDTConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumerProject.GUID = "{PROPERTY-PROJECT-UDT-CONSUMER}"
+	if err := consumerProject.AddProjectReference("PropertyLibrary", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumerProject)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetProjectIdentity(consumerProject.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ImportReferencedUserTypeGraphFromResolver(
+		resolver, "PropertyLibrary", "Types", "SharedRecord",
+	); err != nil {
+		t.Fatalf("import referenced Public UDT: %v", err)
+	}
+	provider := &ast.Module{
+		Name: "ReferencedPropertyProvider", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "mItems", Type: &ast.TypeReference{Name: "Variant"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Items",
+				ReturnType: &ast.TypeReference{Name: "Variant"},
+				Body: parseStatementsForContext("Items = mItems"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Items",
+				Parameters: []*ast.Parameter{{
+					Name: "newItems", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal,
+				}},
+				Body: parseStatementsForContext("mItems = newItems"),
+			},
+		},
+	}
+	receiver := &ast.Module{
+		Name: "ReferencedPropertyReceiver", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "target", Type: &ast.TypeReference{Name: "SharedRecord"}, IsArray: true,
+			}}},
+		},
+	}
+	if err := ctx.RegisterClassModule(provider); err != nil {
+		t.Fatalf("register Property Get provider: %v", err)
+	}
+	if err := ctx.RegisterModule(receiver); err != nil {
+		t.Fatalf("register receiver module: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New ReferencedPropertyProvider"))
+	if err != nil {
+		t.Fatalf("create Property Get provider: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatalf("declare Property Get holder: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"ReDim source(6 To 6)\nsource(6).Value = 86\nholder.Items = source",
+	)); err != nil {
+		t.Fatalf("initialize source array and Property Let: %v", err)
+	}
+	if err := ctx.ExecuteModule(receiver.Name, parseStatementsForContext(
+		"target = holder.Items",
+	)); err != nil {
+		t.Fatalf("assign referenced UDT array through Variant Property Get: %v", err)
+	}
+	target, err := ctx.modules[normalizeIdentifier(receiver.Name)].variables.Get("target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err := target.ArrayAt([]int64{6})
+	if err != nil {
+		t.Fatalf("read Property Get result element: %v", err)
+	}
+	identity, err := element.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIdentity := library.Identity() + ".types.sharedrecord"
+	if identity != wantIdentity {
+		t.Fatalf("Property Get UDT identity = %q, want %q", identity, wantIdentity)
+	}
+	value, err := element.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 86 {
+		t.Fatalf("Property Get UDT value = %d, want 86", got)
+	}
+}
+
 // A Public UDT imported from a referenced project must retain one shared
 // declaration identity across runtime modules and Variant array returns.
 func TestReferencedPublicUDTVariantArrayReturnSharesImportedDeclaration(t *testing.T) {
