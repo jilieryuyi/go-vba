@@ -111,7 +111,13 @@ func isExposedClassModule(node ast.Node) bool {
 }
 
 func isProjectExport(symbol *Symbol) bool {
-	if symbol == nil || (symbol.Access != ast.PublicAccess && symbol.Access != ast.GlobalAccess) {
+	if symbol == nil {
+		return false
+	}
+	if symbol.Kind == ClassSymbol {
+		return isExposedClassModule(symbol.Node)
+	}
+	if symbol.Access != ast.PublicAccess && symbol.Access != ast.GlobalAccess {
 		return false
 	}
 	switch symbol.Kind {
