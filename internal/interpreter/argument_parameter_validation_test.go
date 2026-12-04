@@ -147,3 +147,27 @@ func TestInvokeProcedureDeclarationRejectsInvalidPassingModeBeforeBody(t *testin
 		t.Fatalf("error = %v; want ErrUnsupportedArgument", err)
 	}
 }
+
+
+func TestInvokeProcedureDeclarationRejectsNonArrayParamArrayValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "Collect",
+		Parameters: []*ast.Parameter{{
+			Name: "values",
+			Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			Passing: ast.ByVal,
+			ParamArray: true,
+		}},
+	}
+	_, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+		value: runtime.Long(7),
+	}})
+	if err == nil {
+		t.Fatal("expected scalar pre-bound value to be rejected for ParamArray")
+	}
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v; want ErrUnsupportedArgument", err)
+	}
+}
