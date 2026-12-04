@@ -1,3 +1,12 @@
+# 2026-12-05 — 真实 VBA 源码驱动 Host ByRef 别名共享
+
+- 新增 `TestHostByRefAliasIsPreservedThroughParsedVBAProcedure`：VBA 过程以同一个 `ByRef amount` 两次调用 Host `MutateBoth amount, amount`。Host 先通过第一个引用写入 20，再通过第二个引用读取，必须观察到 20；随后第二个引用写入 22，最终调用方变量也必须为 22。
+- 此测试覆盖 Lexer / Parser / ParseModule / 模块注册 / VBA ByRef 形参 / Host Dispatch 双引用共享 / 调用方写回，验证的是可观察别名语义，而非仅比较内部指针。
+- 提交：`5810c96ce53a32d5da4d5bcf4b887565b2421b5f`。提交后未查询到 push workflow run；本地未执行 gofmt 或 Go 测试，待 Go 1.23 CI 验收。
+- 目前源码驱动覆盖方法调用、索引属性 Get/Let/Set、单 ByRef 写回及同一变量双 ByRef alias。ByVal/ByRef 混合隔离、返回参数快照和 Host 写回失败恢复仍待补。
+
+---
+
 # 2026-12-05 — 已解析 VBA 源码驱动 Host Property Set 与 ByRef 写回
 
 - 新增 `TestIndexedHostPropertySetFromParsedVBAProcedure`：真实 VBA 过程执行 `Set target.Item = value`，验证 Host 收到 `DispatchInvokePropertyPutRef` 且对象值作为属性 RHS 传递。
