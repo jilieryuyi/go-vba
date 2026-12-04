@@ -7313,3 +7313,12 @@
 - 对代码提交 `6fed315` 的 Run #5567（ID `47396781058`）再次检查：Job 已完成但 `steps=[]`、`logs_url=null`；独立 steps 查询仍为空，logs 下载返回 BlobNotFound，artifacts 为空。
 - 当前 GitHub Actions 接口没有提供任何 Go 编译或测试输出。failure 仍无法归因，不能作为代码测试失败的确定证据，也绝不能视为通过。
 
+## 2026-12-05 — 不同 Host 存储位置的 UDT / Enum 数组逆序回滚
+
+- 新增 `TestStandardModuleHostByRefTypedArrayMultiStorageRollbackRestoresInReverseOrder`：同一调用中修改两个独立 Host storage，分别为 UDT 与 Enum 动态数组，均执行 `ReDim Preserve`。
+- 第一个 Host 写回成功，第二个 Host 写回在修改存储后失败；验证按逆序补偿两个位置，恢复原始 Bounds、元素值、声明 identity 与 Host ArrayArgumentMetadata。结构化错误保留第 2 个输入的主错误且无 rollback errors。
+- 代码提交：`4b40b58839c30ebf2b9ad2da8c48f6f47ed3e3da`；开发日志：`42b1f6cc693193b545f5592d161771a64f21dac9`。
+- CI 诊断：旧失败 Job 在约 1 秒内结束，GitHub Jobs API 显示 `runner_id=0`、空 runner name、空 steps，日志与 artifacts 均不可用。这表明问题发生在 runner 分配/启动之前的可能性较高，尚未获得 annotations 以确认原因。
+- 验收：本地 Go 工具链未运行；新测试尚无有效执行记录，不标记通过。
+- 下一步：取得 CI annotations 或 Actions 管理侧诊断；扩展多个 typed array 回滚失败的错误聚合覆盖。
+
