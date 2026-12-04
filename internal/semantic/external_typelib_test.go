@@ -117,6 +117,13 @@ func TestExternalEnumMembersAreIndexedAndEvaluatedAsConstants(t *testing.T) {
 	if err != nil || value.Kind != ConstantInteger || value.Int != 9 {
 		t.Fatalf("qualified enum constant = %#v, %v", value, err)
 	}
+	if !isConstantDefaultExpressionWithReferences(qualified, moduleScope, make(map[*Symbol]bool), nil) {
+		t.Fatal("qualified external enum member should be a valid constant default")
+	}
+	value, err = evaluateConstantExpressionWithReferences(qualified, moduleScope, nil)
+	if err != nil || value.Kind != ConstantInteger || value.Int != 9 {
+		t.Fatalf("qualified enum default constant = %#v, %v", value, err)
+	}
 }
 
 func TestExternalEnumConstantRejectsUnsupportedPayload(t *testing.T) {
