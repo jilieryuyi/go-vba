@@ -1,3 +1,10 @@
+# 2026-12-04 Class Property UDT 嵌套声明身份边界
+
+- `invokeProcedureDeclaration` 对 UDT Function 与 Property Get 返回值均递归验证完整声明身份图；本轮修正诊断上下文，Property Get 返回值身份冲突明确标记为 `Property Get <name> return value`，不再误报为普通 function。
+- 新增 `TestClassUDTPropertyAccessValidatesNestedDeclarationIdentity`：Property Let 的 ByVal UDT 参数含外层正确、内层 foreign Project 身份时必须拒绝；再通过模拟不安全 Host 写入污染 Class 字段，确认 Property Get 返回边界仍独立拒绝。
+- 本轮覆盖属性参数绑定、属性字段写入及属性返回三个阶段，验证错误均可通过 `errors.Is(err, ErrUDTTypeMismatch)` 稳定识别。
+- 尚未取得可读 Go Actions 日志；未在本地运行 gofmt/go test/go vet，不声明测试通过。
+
 # 2026-12-04 多维 UDT 数组 Preserve 身份回归
 
 - 新增 `TestMultidimensionalUDTArrayPreserveRetainsNestedIdentityAndRejectsForeignElement`：使用二维 UDT 数组执行真实 VBA `ReDim Preserve`，验证原元素的嵌套 UDT 声明身份及数组默认元素身份在扩展后保持。
