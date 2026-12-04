@@ -3978,3 +3978,9 @@
 - Added `TestExternalWriteOnlyDefaultPropertyCanBeAssigned`, covering `Set items(7) = child`, PutRef selection, index and object identity, plus the expected read error.
 - Commits: fix `4cd0c8c1`, guard `20a09f80`, test `9a02ed2a`.
 - Next: broaden setter-only coverage for Property Put/Let, named and optional indices; then tackle context-sensitive implicit default-value coercion without breaking object identity contexts.
+
+## 2026-12-04 — Setter-only default Property Put
+- Added TestExternalWriteOnlyDefaultPropertyLetAssignment for a Type Library default property exposing only Property Put (no Property Get).
+- Executing `items(9) = 11` dispatches Property Put, with the index and rhs value in their expected argument slots. Together with the prior PutRef test, both setter-only assignment kinds are now covered.
+- Test commit: 51818c33.
+- Next: test named index arguments and optional parameters on setter-only defaults; then verify ByRef/optional binding and proceed to context-sensitive implicit default-value coercion.
