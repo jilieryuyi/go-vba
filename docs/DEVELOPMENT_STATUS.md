@@ -6433,3 +6433,5 @@
 - Follow-up hardening: `validateProcedureParameters` now rejects out-of-range `PassingMode` values for required and Optional parameters before invocation; ParamArray retains its stricter ByVal Variant rule. Added positive and negative regressions. Commits: `86bfed2` (tests), `db8ee90` (implementation). Devlog: `docs/DEVLOG_2026-12-04_PARAMETER_PASSING_MODE_VALIDATION.md`. Go execution remains unverified pending a functioning runner.
 
 - Invocation-boundary hardening: `invokeProcedureDeclaration` now revalidates declaration signatures before changing scope, creating a frame, or executing a body. This protects internal/pre-bound dispatch paths in addition to ordinary call-expression binders. Added direct-invocation regression. Commits: `12fb4eb` (test), `e76725d` (implementation). Devlog: `docs/DEVLOG_2026-12-04_INVOCATION_SIGNATURE_GUARD.md`. CI remains blocked before runner allocation.
+
+- Regression fixture cleanup: the direct-invocation signature test now uses an empty body, isolating the guarantee that malformed signatures are rejected before body execution and avoiding parser behavior unrelated to the test. Commit: `fb9cf46`.
