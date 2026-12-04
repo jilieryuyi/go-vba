@@ -1903,35 +1903,9 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 	parameters := procedure.Parameters
 	arguments := make([]procedureArgument, len(parameters))
 	assigned := make([]bool, len(parameters))
-	required := 0
-	paramArrayIndex := -1
-	optionalSeen := false
-	for i, parameter := range parameters {
-		if parameter == nil {
-			return runtime.Variant{}, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
-		}
-		if parameter.ParamArray {
-			if optionalSeen {
-				return runtime.Variant{}, fmt.Errorf("%w: ParamArray cannot be combined with Optional parameters", ErrUnsupportedArgument)
-			}
-			if paramArrayIndex >= 0 || i != len(parameters)-1 || parameter.Optional || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
-				return runtime.Variant{}, fmt.Errorf("%w: ParamArray must be the final Variant parameter and cannot use Optional", ErrUnsupportedArgument)
-			}
-			paramArrayIndex = i
-			continue
-		}
-		if optionalSeen && !parameter.Optional {
-			return runtime.Variant{}, fmt.Errorf("%w: parameter %s follows an Optional parameter but is not Optional", ErrUnsupportedArgument, parameter.Name)
-		}
-		if parameter.Optional {
-			optionalSeen = true
-		}
-		if parameter.Optional && parameter.Default == nil && !isVariantParameter(parameter) {
-			return runtime.Variant{}, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
-		}
-		if !parameter.Optional {
-			required++
-		}
+	required, paramArrayIndex, signatureErr := validateProcedureParameters(parameters, true)
+	if signatureErr != nil {
+		return runtime.Variant{}, signatureErr
 	}
 	if len(call.Arguments) < required {
 		return runtime.Variant{}, fmt.Errorf("%w: %w: %s requires at least %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, procedure.Name, required, len(call.Arguments))
