@@ -1389,17 +1389,13 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 		if !parameter.Optional {
 			return runtime.Variant{}, fmt.Errorf("%w: %w: missing property setter index argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
-		if parameter.Default != nil {
-			bound, bindErr := bindOptionalClassProcedureArgument(o.context, o, parameter)
-			if bindErr != nil {
-				return runtime.Variant{}, fmt.Errorf("optional property index %s: %w", parameter.Name, bindErr)
-			}
-			arguments[i] = bound
-		} else if isVariantParameter(parameter) {
-			arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
-		} else {
-			return runtime.Variant{}, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
+		// Reuse the same Optional binder as source-level Property Let/Set
+		// assignment. It owns Missing-Variant and declaration-default semantics.
+		bound, bindErr := bindOptionalClassProcedureArgument(o.context, o, parameter)
+		if bindErr != nil {
+			return runtime.Variant{}, fmt.Errorf("optional property index %s: %w", parameter.Name, bindErr)
 		}
+		arguments[i] = bound
 	}
 	valueArgument, err := o.hostMemberArgument(valueParameter, values[len(values)-1])
 	if err != nil {
