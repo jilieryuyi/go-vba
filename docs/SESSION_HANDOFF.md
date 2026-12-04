@@ -3606,3 +3606,14 @@
 - 提交：`092ba4aa`、`ab7eeb32`、`c327ec50`、`765472c0`、`9f90fdd2`、`ba2cf531`、`e9197be9`、`9d4ba126`、`a4dfd62e`。
 - 本轮没有可读的 Go Runner 结果，不能宣称 gofmt/go test/go vet 已通过。
 - 下一步优先实现带元数据的 BoundHostMember/AutomationCall：由语义层提供 member identity、DISPID、InvokeKind、ReturnType 和参数定义；解释器执行时将 AST 参数绑定为按签名排序的参数槽，保留 Missing/Optional 和 named 参数；随后增加 Property Get/Put/PutRef 独立入口。ByRef 需要额外设计稳定 l-value 引用，不能通过复制 Variant 假装支持。
+
+
+## 2026-12-04 — Type Library Registry / Project 快照隔离
+- 新增 `internal/typelib/clone.go`：`Library.Clone()` 复制类型、成员、参数和全局常量的结构切片。
+- Registry 注册时复制输入；每次加载返回独立结构快照。修改源 Library 或某次读取结果不会影响后续读取。
+- Project.ResolveTypeLibraries 对 Provider 返回值及已有库建立 Project 自有快照；原子发布和引用顺序保持不变。
+- 测试覆盖 Registry 输入隔离、读取结果隔离，以及 Project 不再直接持有 Provider 返回指针。
+- 提交：`c231d687`、`cb5f1c65`、`851e4872`、`d49f01d6`、`7db3049d`。
+- 限制：只做结构切片复制；`Member.Value` / `Parameter.Default` 是不透明 `any`，未做任意对象深拷贝。宿主 Provider 必须保证这些 payload 不可变，或自行提供副本。
+- 当前 CI 的失败记录仍表现为 `runner_id=0`、`steps=[]`，没有 Go 测试执行证据；本轮不宣称测试通过。
+- 下一步：实现 BoundHostMember / AutomationCall，将 Semantic Member 的 DISPID、InvokeKind、参数签名传入运行时；再补 Property Get/Put/PutRef 与 ByRef 参数引用回写。
