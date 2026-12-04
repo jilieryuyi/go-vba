@@ -1,3 +1,14 @@
+## 2026-12-05 — Host ByRef lease release 错误分类
+
+- 新增 `HostArgumentLeaseReleaseError`，通过 `errors.As` 可识别 lease 清理失败，并通过 `errors.Is` 保留 Adapter 的原始 release error。
+- 增加 `WritesCommitted` 阶段标志：Host ByRef 写回全部成功后发生 release failure 时为 true；VBA 执行失败、尚未进入 Host 写回时为 false。避免调用方把“写回已提交但 lease 清理失败”误认为整个调用未产生 Host 变更。
+- 新增两条回归测试：提交后 release failure；VBA 执行除零失败后 release failure。测试检查错误类型、底层 cause 和 Host 值。
+- 生产代码提交：`cf09586`；测试提交：`9000ffe`、`08fb1e4`。
+- 本轮未执行 Go 测试或 gofmt。Actions Run #5897–#5899 失败但仍无 steps/logs，不能据此判断源码测试失败；本地无法解析 github.com。
+- 当前开发计划登记进度：636/1057（60.2%），仅为任务登记完成率，不代表 VBA 兼容率。
+
+---
+
 ## 2026-12-05 — Versioned array regression test cleanup
 
 - 将版本化数组回归测试尾部统一整理为多行 Go 语句，并修正 import 顺序与 fixture 字段对齐；提交 `d06a1f3`、`ab68ab2`。
