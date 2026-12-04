@@ -884,3 +884,99 @@ func TestHostProcedureLeaseReleaseFailureBeforeCommitIsClassified(t *testing.T) 
 		t.Fatalf("Host value = %d, want unchanged 1", got)
 	}
 }
+
+
+type leaseTransactionalHostReference struct {
+	*transactionalHostScalarReference
+	held int
+	releaseErr error
+}
+
+func (r *leaseTransactionalHostReference) AcquireArgumentLease() (func() error, error) {
+	r.held++
+	return func() error {
+		r.held--
+		return r.releaseErr
+	}, nil
+}
+
+func TestHostProcedureAggregatesWriteRollbackAndLeaseReleaseFailures(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseWriteRollbackReleaseAggregate",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 10: second = second + 20"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := []string{}
+	firstWriteRollbackFailure := errors.New("first rollback failed")
+	secondWriteFailure := errors.New("second write failed")
+	secondRollbackFailure := errors.New("second rollback failed")
+	firstReleaseFailure := errors.New("first lease release failed")
+	secondReleaseFailure := errors.New("second lease release failed")
+	first := &leaseTransactionalHostReference{
+		transactionalHostScalarReference: &transactionalHostScalarReference{
+			identity: "a-first", name: "first", events: &events, value: runtime.Long(1),
+			failAt: map[int]error{2: firstWriteRollbackFailure},
+		},
+		releaseErr: firstReleaseFailure,
+	}
+	second := &leaseTransactionalHostReference{
+		transactionalHostScalarReference: &transactionalHostScalarReference{
+			identity: "z-second", name: "second", events: &events, value: runtime.Long(2),
+			failAt: map[int]error{1: secondWriteFailure, 2: secondRollbackFailure},
+		},
+		releaseErr: secondReleaseFailure,
+	}
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostLeaseWriteRollbackReleaseAggregate", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected Host write, rollback, and lease release failures")
+	}
+
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	if writeErr.InputIndex != 2 {
+		t.Fatalf("primary write failure input = %d, want 2", writeErr.InputIndex)
+	}
+	if len(writeErr.RollbackErrors) != 2 {
+		t.Fatalf("rollback errors = %#v, want both failed compensations", writeErr.RollbackErrors)
+	}
+	for _, cause := range []error{secondWriteFailure, firstWriteRollbackFailure, secondRollbackFailure} {
+		if !errors.Is(err, cause) {
+			t.Errorf("aggregate error does not expose cause %q: %v", cause, err)
+		}
+	}
+
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &releaseErr) {
+		t.Fatalf("error = %T, want *HostArgumentLeaseReleaseError: %v", err, err)
+	}
+	if releaseErr.WritesCommitted {
+		t.Fatal("partial write failure must not be reported as fully committed")
+	}
+	for _, cause := range []error{firstReleaseFailure, secondReleaseFailure} {
+		if !errors.Is(err, cause) {
+			t.Errorf("aggregate error does not expose lease release cause %q: %v", cause, err)
+		}
+	}
+	if first.held != 0 || second.held != 0 {
+		t.Fatalf("lease counts after invocation = %d/%d, want 0/0", first.held, second.held)
+	}
+	if first.writes != 2 || second.writes != 2 {
+		t.Fatalf("write/rollback attempts = %d/%d, want 2/2", first.writes, second.writes)
+	}
+}
