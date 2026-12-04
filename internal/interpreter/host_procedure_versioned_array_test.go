@@ -999,3 +999,98 @@ func TestHostProcedureVersionedArrayLeasePreventsLostUpdatesAcrossContexts(t *te
 var _ runtime.ArgumentReferenceLease = (*leasedVersionedArrayTestReference)(nil)
 var _ runtime.HostArgumentTransactionIdentity = (*leasedVersionedArrayTestReference)(nil)
 
+func TestHostProcedureMixedVersionedArraysAndScalarRollbackTogether(t *testing.T) {
+	const moduleName = "HostMixedVersionedArraysAndScalarRollback"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	params := []*ast.Parameter{
+		{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+		{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+		{Name: "marker", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+	}
+	body := "ReDim Preserve first(-1 To 3): first(3) = 44: ReDim Preserve second(2 To 4): second(4) = 55: marker = marker + 1"
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{procedure("Mutate", ast.SubProcedure, params, nil, body)},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	newArray := func(identity string) *versionedHostArrayTestReference {
+		value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = value.SetArrayAt([]int64{0}, runtime.Long(10))
+		_ = value.SetArrayAt([]int64{1}, runtime.Long(20))
+		return &versionedHostArrayTestReference{
+			identity: identity,
+			value: value,
+			metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+			version: "v1",
+		}
+	}
+	first := newArray("mixed-first")
+	second := newArray("mixed-second")
+	events := []string{}
+	markerFailure := errors.New("mixed scalar commit failed")
+	marker := &transactionalHostScalarReference{
+		identity: "mixed-marker",
+		value: runtime.Long(5),
+		failAt: map[int]error{1: markerFailure},
+		events: &events,
+		name: "marker",
+	}
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+		{Value: runtime.Empty(), Reference: marker},
+	})
+	if err == nil || !errors.Is(err, markerFailure) {
+		t.Fatalf("invoke error = %v, want scalar commit failure", err)
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) || writeErr.InputIndex != 3 {
+		t.Fatalf("write error = %#v, want failure at argument 3", writeErr)
+	}
+	if writeErr.StorageMayBeInconsistent() {
+		t.Fatalf("successful mixed rollback marked inconsistent: %#v", writeErr.RollbackErrors)
+	}
+
+	for name, array := range map[string]*versionedHostArrayTestReference{"first": first, "second": second} {
+		if array.snapshotCalls != 1 || array.compareCalls != 2 {
+			t.Errorf("%s snapshot/CAS = %d/%d, want 1/2", name, array.snapshotCalls, array.compareCalls)
+		}
+		if array.version != "v1-next-next" {
+			t.Errorf("%s version = %q, want v1-next-next", name, array.version)
+		}
+		if !reflect.DeepEqual(array.metadata.Bounds, bounds) {
+			t.Errorf("%s metadata bounds = %#v, want %#v", name, array.metadata.Bounds, bounds)
+		}
+		gotBounds, boundsErr := array.value.ArrayBounds()
+		if boundsErr != nil || !reflect.DeepEqual(gotBounds, bounds) {
+			t.Errorf("%s value bounds = %#v, %v; want %#v", name, gotBounds, boundsErr, bounds)
+		}
+		for index, want := range map[int64]int64{0: 10, 1: 20} {
+			got, getErr := array.value.ArrayAt([]int64{index})
+			if getErr != nil {
+				t.Errorf("%s[%d] read: %v", name, index, getErr)
+				continue
+			}
+			actual, _ := got.Int64()
+			if actual != want {
+				t.Errorf("%s[%d] = %d, want restored value %d", name, index, actual, want)
+			}
+		}
+	}
+	if marker.writes != 2 {
+		t.Errorf("marker writes = %d, want failed commit + rollback", marker.writes)
+	}
+	if actual, _ := marker.value.Int64(); actual != 5 {
+		t.Errorf("marker = %d, want restored value 5", actual)
+	}
+}
+
