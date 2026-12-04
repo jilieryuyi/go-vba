@@ -1942,48 +1942,14 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 		if parameter == nil || parameter.ParamArray {
 			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, position+1, procedure.Name)
 		}
-		if _, omitted := argument.Value.(*ast.MissingExpression); omitted {
-			if !parameter.Optional || !isVariantParameter(parameter) {
-				return runtime.Variant{}, fmt.Errorf("%w: %w: omitted argument %s must be an Optional Variant", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
-			}
-			arguments[position] = procedureArgument{value: runtime.Missing(), missing: true}
-			assigned[position] = true
-			continue
-		}
 		if parameter.Passing == ast.ByVal && len(parameter.Dimensions) > 0 {
 			return runtime.Variant{}, fmt.Errorf("%w: VBA array parameter %s cannot be passed ByVal; use a Variant parameter for value isolation", ErrUnsupportedArgument, parameter.Name)
 		}
-		if parameter.Passing == ast.ByRef {
-			if _, forced := argument.Value.(*ast.ParenthesizedExpression); forced {
-				value, err := c.Evaluate(argument.Value)
-				if err != nil {
-					return runtime.Variant{}, err
-				}
-				arguments[position].value = value
-				arguments[position].forcedByVal = true
-				assigned[position] = true
-				continue
-			}
-			cell, err := c.resolveLValue(argument.Value)
-			if err != nil {
-				return runtime.Variant{}, fmt.Errorf("%w: ByRef argument %d: %v", ErrUnsupportedArgument, position+1, err)
-			}
-			if cell.constant {
-				return runtime.Variant{}, fmt.Errorf("%w: ByRef argument %d is constant", ErrUnsupportedArgument, position+1)
-			}
-			value, err := cell.currentValue()
-			if err != nil {
-				return runtime.Variant{}, err
-			}
-			arguments[position].cell = cell
-			arguments[position].value = value
-		} else {
-			value, err := c.Evaluate(argument.Value)
-			if err != nil {
-				return runtime.Variant{}, err
-			}
-			arguments[position].value = value
+		bound, bindErr := bindProcedureArgumentValue(c, parameter, argument.Value, position+1)
+		if bindErr != nil {
+			return runtime.Variant{}, bindErr
 		}
+		arguments[position] = bound
 		assigned[position] = true
 	}
 
