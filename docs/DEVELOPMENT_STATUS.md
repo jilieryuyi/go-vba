@@ -1,3 +1,12 @@
+## 2026-12-05 — 活动 Handler 向外层搜索与 VBA 规范核对
+
+- 新增 `TestErrorInsideActiveMiddleHandlerSkipsToInactiveOuterHandler`：中间过程先捕获错误 715，使自己的 Handler 处于 active 状态；随后该 Handler 调用叶子过程，叶子触发错误 716。测试要求 716 越过中间过程的 active Handler，由最外层 enabled 且 inactive 的 Handler 捕获，并验证 Number/Source/Description、恢复后的后续执行及过程帧状态。
+- 代码提交：`2e41675f0da9fdfd41d3b12a1a18cea16feaacbe`。已复核提交 diff，尚未取得 Go 测试执行结果。
+- 规范核对纠正：此前怀疑 `On Error` 语句执行时清空 `Err` 可能不符合 VBA；查阅 Microsoft VBA `Clear method` 文档后确认，任何 `On Error` 语句都会自动调用 `Err.Clear`，现有 `ExecuteStatement` 行为符合规范，不应删除该清理逻辑。`Err` 是全局范围对象；错误处理时若调用可能产生错误的过程，应先保存相关 Err 属性。
+- 参考：Microsoft Learn — On Error statement: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/on-error-statement；Clear method: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/clear-method-visual-basic-for-applications；Err object: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/err-object。
+
+---
+
 ## CI 复核 — 2026-12-05 深层错误传播测试
 
 - 代码提交 `abf0215e5b65c362920007099981f8a4602c5027` 对应 Actions Run `47383600997`（#5410），Go 1.23 Job `145217921511` 返回 failure，但 `steps=null`、`logs_url=null`，未提供可诊断日志。
