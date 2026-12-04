@@ -1,3 +1,13 @@
+## 2026-12-04 — Host ByRef alias 声明类型预检补记
+
+- 最新实现提交 d066de5 进一步收紧了尚未归一化的声明形状：不同 AST 节点上的固定长度 String 长度表达式、显式数组 bounds 不再仅因“都是固定长度/相同维度数量”而被视为相同；当前采用保守节点身份标记，宁可拒绝也不猜测表达式等价。
+- 代码与测试提交：5b18ac8、d123d60、6f78843、e481202、947e072、d066de5。
+- CI Run 47356968625 failure；Job 145123971151 无 steps/logs_url，下载日志返回 BlobNotFound。没有本地 Go 工具链执行证据，因此仍不能确认编译、gofmt 或测试结果。
+- 当前未解决的类型身份边界：UDT/Enum 的 Project 声明身份尚未进入 alias signature；数组 bounds 和固定长度 String 当前按 AST 节点身份保守比较，不是语义常量比较。下一轮应优先对接现有类型 identity resolver，不能简单只比较类型名称。
+- 当前任务清单统计：533/904（59.0%），仅代表登记任务完成率。
+
+---
+
 ## 2026-12-04 — Host ByRef alias 声明类型预检
 
 - internal/interpreter/class_runtime.go 新增 Host ByRef 参数声明签名生成与 alias preflight：相同非空 identity 的多个 ByRef 参数，必须在读取 Host 引用之前具有相同声明类型签名，否则拒绝调用。
