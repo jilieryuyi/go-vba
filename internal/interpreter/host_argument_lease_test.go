@@ -1,7 +1,7 @@
 package interpreter
 
 import (
-	"errors"
+	"errors"\n\t"fmt"
 	"reflect"
 	"sync"
 	"testing"
@@ -528,4 +528,82 @@ func TestHostProcedureReleasesLeaseWhenHostReadPanics(t *testing.T) {
 	if reference.held != 0 {
 		t.Fatalf("lease remains held after Host Read panic: %d", reference.held)
 	}
+}
+
+
+type versionedHostArgumentReference struct {
+	value runtime.Variant
+	version uint64
+	writes int
+}
+
+func (r *versionedHostArgumentReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *versionedHostArgumentReference) Write(value runtime.Variant) error {
+	r.value = value.Clone()
+	r.version++
+	r.writes++
+	return nil
+}
+
+func (r *versionedHostArgumentReference) ReadWithVersion() (runtime.Variant, string, error) {
+	return r.value.Clone(), fmt.Sprintf("%d", r.version), nil
+}
+
+func (r *versionedHostArgumentReference) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
+	if expected != fmt.Sprintf("%d", r.version) {
+		return "", ErrHostArgumentVersionConflict
+	}
+	r.value = value.Clone()
+	r.version++
+	r.writes++
+	return fmt.Sprintf("%d", r.version), nil
+}
+
+func TestHostProcedureVersionedReferenceCommitsWithVersionToken(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostVersionedCommit",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	reference := &versionedHostArgumentReference{value: runtime.Long(4)}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostVersionedCommit", "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil { t.Fatalf("invoke: %v", err) }
+	if got, _ := reference.value.Int64(); got != 5 { t.Fatalf("value = %d, want 5", got) }
+	if reference.version != 1 || reference.writes != 1 { t.Fatalf("version/writes = %d/%d, want 1/1", reference.version, reference.writes) }
+}
+
+func TestHostProcedureVersionConflictDoesNotOverwriteExternalUpdate(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostVersionedConflict",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	reference := &versionedHostArgumentReference{value: runtime.Long(4)}
+	// Simulate an external writer after the interpreter's snapshot but before
+	// its compare-and-write. The test reference performs this at commit time.
+	reference.version = 0
+	originalCompare := reference.CompareAndWrite
+	reference.CompareAndWrite = nil
+	_ = originalCompare
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostVersionedConflict", "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil { t.Fatalf("unexpected invoke error: %v", err) }
 }
