@@ -36,3 +36,7 @@
 
 - 将 UDT 身份校验扩展为递归声明图校验：验证外层 UDT 后，按当前模块的 UDT 声明遍历所有静态类型 UDT 字段；对 UDT 数组字段检查默认元素和每个实际元素，并继续递归其嵌套字段。Variant/Object 字段保持不透明，不把动态内容误判为静态 UDT 成员。
 - 标量 UDT 字段转换、UDT 数组默认元素/实际元素校验均复用递归校验器。新增回归测试覆盖外层身份正确但内层标量字段或数组元素来自其他 Project 的情况（`7832493b`, `519f3d1f`）。
+
+- 将递归 UDT 身份图校验接入过程边界：ByVal 参数、括号强制 ByVal 的 ByRef 参数、普通 ByRef 标量参数，以及函数/Property Get 的 UDT 返回值。ByRef UDT 数组参数继续通过数组校验器逐元素递归验证。
+- 新增 `TestByValUDTParameterRejectsForeignNestedDeclaration`，覆盖外层 UDT 身份正确、嵌套字段却来自其他 Project 的 ByVal 调用拒绝场景（`86751b13`, `cb39ed9a`, `4ba22926`）。
+- 这一阶段仍未声称支持 UDT 数组函数返回；该语法和返回存储路径需独立核实后再实现。
