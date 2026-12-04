@@ -100,6 +100,7 @@ func TestVBAErrorNumberFromHRESULT(t *testing.T) {
 		{name: "Automation type mismatch", value: -2147352571, want: 13, ok: true}, // 0x80020005
 		{name: "Automation overflow", value: -2147352566, want: 6, ok: true}, // 0x8002000A
 		{name: "unknown HRESULT", value: -2147221503, want: 0, ok: false}, // 0x80040001 (vbObjectError + 1)
+		{name: "facility control with zero VBA number", value: -2146828288, want: 0, ok: false}, // 0x800A0000
 		{name: "positive value", value: 6, want: 0, ok: false},
 	}
 	for _, test := range tests {
