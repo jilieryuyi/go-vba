@@ -488,3 +488,95 @@ func TestHostProcedureReDimPreserveRetainsUDTElementDeclarationIdentity(t *testi
 		}
 	}
 }
+
+
+func TestHostProcedureReDimPreserveRetainsEnumElementDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayEnumPreserve",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{
+				Name: "Mode",
+				Access: ast.PublicAccess,
+				Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "current", Type: &ast.TypeReference{Name: "Mode"}},
+			}},
+			procedure("GrowModes", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Mode"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve values(-1 To 2): values(2) = 2"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	cell, err := ctx.modules["hostarrayenumpreserve"].variables.findVariable("current")
+	if err != nil {
+		t.Fatal(err)
+	}
+	enumDefault, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	enumName, identity, ok := enumDefault.EnumType()
+	if !ok || !strings.EqualFold(enumName, "Mode") || identity == "" {
+		t.Fatalf("Enum declaration metadata = %q, %q, %v", enumName, identity, ok)
+	}
+	initialBounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	value, err := runtime.ArrayWithBounds(initialBounds, enumDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := runtime.Long(1).WithEnumType(enumName, identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := value.SetArrayAt([]int64{-1}, first); err != nil {
+		t.Fatalf("initialize Enum element: %v", err)
+	}
+	initialMetadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: enumDefault,
+		Bounds: initialBounds,
+		ElementTypeIdentity: identity,
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "enum-redim-preserve-storage",
+		value: value,
+		metadata: initialMetadata.Clone(),
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayEnumPreserve", "GrowModes", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: storage},
+	})
+	if err != nil {
+		t.Fatalf("invoke Enum array ReDim Preserve: %v", err)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 2}}
+	gotBounds, err := storage.value.ArrayBounds()
+	if err != nil || !reflect.DeepEqual(gotBounds, wantBounds) {
+		t.Fatalf("Host bounds = %#v, %v; want %#v", gotBounds, err, wantBounds)
+	}
+	wantMetadata := initialMetadata.Clone()
+	wantMetadata.Bounds = wantBounds
+	if !reflect.DeepEqual(storage.metadata, wantMetadata) {
+		t.Fatalf("Host metadata = %#v, want %#v", storage.metadata, wantMetadata)
+	}
+	if storage.reads != 1 || storage.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", storage.reads, storage.writes)
+	}
+	for index, want := range map[int64]int64{-1: 1, 0: 0, 1: 0, 2: 2} {
+		element, getErr := storage.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatalf("read Enum element %d: %v", index, getErr)
+		}
+		gotName, gotIdentity, tagged := element.EnumType()
+		if !tagged || !strings.EqualFold(gotName, enumName) || gotIdentity != identity {
+			t.Fatalf("element %d Enum identity = %q/%q/%v; want %q", index, gotName, gotIdentity, tagged, identity)
+		}
+		got, numberErr := element.Int64()
+		if numberErr != nil || got != want {
+			t.Fatalf("element %d = %d, %v; want %d", index, got, numberErr, want)
+		}
+	}
+}
