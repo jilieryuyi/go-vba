@@ -1,0 +1,39 @@
+package interpreter
+
+import (
+	"fmt"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+// HostObject is the stable interpreter-side contract exposed to Office and
+// other host adapters. Concrete VBA classes and typed Implements views share
+// this surface; callers do not need to depend on their private Go types.
+type HostObject interface {
+	runtime.ObjectTypeProvider
+	runtime.ObjectInterfaceProvider
+	ReadMember(name string) (runtime.Variant, error)
+	InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error)
+	InvokeMemberWithNamedArguments(name string, arguments []HostCallArgument) (runtime.Variant, []HostCallArgument, error)
+	AssignPropertyWithNamedArguments(name string, arguments []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error)
+}
+
+// HostObjectFromVariant unwraps a VBA object Variant into the stable host
+// invocation contract. Non-class host objects are intentionally rejected;
+// they may expose their own adapter contract without pretending to be a VBA
+// class instance.
+func HostObjectFromVariant(value runtime.Variant) (HostObject, error) {
+	if value.Kind() != runtime.ObjectKind {
+		return nil, fmt.Errorf("%w: expected VBA object, got Variant kind %d", ErrUnsupportedArgument, value.Kind())
+	}
+	object, err := value.Object()
+	if err != nil {
+		return nil, err
+	}
+	hostObject, ok := object.(HostObject)
+	if !ok || hostObject == nil {
+		return nil, fmt.Errorf("%w: object %T does not expose the VBA HostObject contract", ErrUnsupportedArgument, object)
+	}
+	return hostObject, nil
+}
