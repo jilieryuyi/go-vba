@@ -1,3 +1,15 @@
+# 2026-12-04 Class 数组事务与跨项目数组元素身份
+
+- 新增 `TestClassArrayFieldsRollbackMultiTargetReDimAndEraseOnWriterFailure`：通过公开 Class 数组成员执行多目标 ReDim/Erase，注入后续字段 writer 故障，验证先前字段恢复原 bounds 和元素。
+- 修复 `arrayElementCellFromBase`：数组元素 l-value 现在从数组默认元素继承 Enum 名称和声明身份；赋值时按目标 Enum 声明重新标注元素，避免把其他 Project 同名 Enum 的来源身份带入目标数组。
+- 新增 `TestEnumArrayElementAssignmentRetainsDestinationProjectIdentity`：两个 Project 声明同名 Enum，跨项目值写入后目标数组元素仍保留目标声明身份。
+- 新增 `TestSameNamedUDTArrayElementsRejectValuesFromDifferentProjects`：两个 Project 声明同名 UDT，验证同项目写入成功、跨项目写入返回 `ErrUDTTypeMismatch`，且原元素身份不变。
+- 生产代码提交：`c9cca1f`。测试提交：`6491c5f`、`3460a66`、`e76ff50`，导入修正提交：`7d85ada`、`fb4f958`、`008268e`。
+- CI Run `47313373080` Failure；Job Steps 返回空、日志下载无法取得 Blob。本轮未在本地运行 gofmt/go test/go vet，不能声明通过。
+- 下一步：复核数组元素身份修复对 ByRef、UDT 数组字段及引用项目类型导入的影响；继续补充多维数组和 Class 属性代理路径测试。
+ 
+---
+
 # 2026-12-04 数组提交回滚与引用项目 Enum 数组身份
 
 - 新增 `TestMultiTargetReDimRollsBackEarlierCellWhenLaterWriterFails`：注入第二个数组 cell 的失败 writer，确认第一个数组在提交失败后恢复原 bounds 和元素，第二个数组仍保持原值。
