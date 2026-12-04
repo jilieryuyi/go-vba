@@ -1865,62 +1865,16 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			return result, updated, fmt.Errorf("write ByRef argument %d: %w%s", group.inputIndex+1, writeErr, rollbackErr)
 		}
 	}
+	// Publish the final parameter snapshots to the adapter in the original
+	// argument order. Aliased parameters intentionally expose the same value.
 	for parameterIndex, inputIndex := range positions {
-		if inputIndex < 0 || parameterIndex >= len(bound) || parameterIndex >= len(parameters) {
+		if inputIndex < 0 || parameterIndex >= len(bound) {
 			continue
 		}
-		parameter := parameters[parameterIndex]
-		reference := supplied[inputIndex].Reference
-		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil {
-			continue
-		}
-		if !hasReferenceSnapshot[parameterIndex] {
-			continue
-		}
-		original := referenceSnapshots[parameterIndex]
-		// Build the parameter cell from the same snapshot used for binding
-		// and rollback, avoiding a second read of mutable host storage.
-		boundArgument, bindErr := o.hostMemberArgumentWithReference(parameter, original, nil)
-		if bindErr != nil {
-			return runtime.Variant{}, updated, bindErr
-		}
-		cell := boundArgument.cell
-		staged := cell.value.Clone()
-		cell.readValue = func() (runtime.Variant, error) { return staged.Clone(), nil }
-		cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
-			staged = value.Clone()
-			cell.value = staged.Clone()
-			return nil
-		}
-		bound[parameterIndex] = boundArgument
-		stagedWrites = append(stagedWrites, stagedReferenceWrite{
-			inputIndex: inputIndex, reference: reference, original: original.Clone(),
-			cell: cell, value: staged,
-		})
-	}
-	result, err := o.invokeBound(procedure, bound)
-	if err != nil {
-		return result, updated, err
-	}
-	// Commit each reference once. If a host write fails, restore references
-	// already committed in this call on a best-effort basis and report rollback
-	// failures explicitly rather than silently claiming atomicity.
-	for i := range stagedWrites {
-		write := &stagedWrites[i]
-		write.value = write.cell.value.Clone()
-		if writeErr := write.reference.Write(write.value.Clone()); writeErr != nil {
-			rollbackErr := ""
-			for j := i; j >= 0; j-- {
-				if restoreErr := stagedWrites[j].reference.Write(stagedWrites[j].original.Clone()); restoreErr != nil {
-					rollbackErr += fmt.Sprintf("; rollback argument %d: %v", j+1, restoreErr)
-				}
-			}
-			return result, updated, fmt.Errorf("write ByRef argument %d: %w%s", write.inputIndex+1, writeErr, rollbackErr)
-		}
-	}
-	for parameterIndex, inputIndex := range positions {
-		if inputIndex >= 0 && parameterIndex < len(bound) && bound[parameterIndex].cell != nil {
+		if bound[parameterIndex].cell != nil {
 			updated[inputIndex].Value = bound[parameterIndex].cell.value.Clone()
+		} else {
+			updated[inputIndex].Value = bound[parameterIndex].value.Clone()
 		}
 	}
 	return result, updated, nil
