@@ -1694,3 +1694,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 复用统一 HostCallArgument 绑定路径，拒绝错误赋值种类、参数数量和未知命名参数；返回 ByRef 索引参数写回副本。
 - [x] 新增类实例与接口视图的命名 Property Let 回归测试，覆盖 ByRef 索引参数写回。
 - **实现状态：** 实现提交 `87c0e7df`、`9622fc88`、`51165405`；测试提交 `ff3c7f12`、`ca025115`。CI Runner 尚未启动，待 Go 1.23 实际验收。
+
+### P5-06 — 统一 HostObject 调用契约与默认成员入口（2026-12-04）
+- [x] 定义统一 HostObject 接口，类实例与 typed interface view 使用同一成员访问/调用/属性赋值协议。
+- [x] 从 Object Variant 获取 HostObject，不向宿主暴露 classInstance/classInterfaceView 私有实现类型。
+- [x] 提供默认成员名称查询、命名默认成员调用及默认 Property Let/Set 入口。
+- [x] 接口视图的默认成员解析必须遵循静态接口契约，并将契约参数名映射至实现参数名。
+- [x] 覆盖 Optional 索引省略、ByRef 写回、默认成员属性读写与非对象拒绝。
+- [ ] 在根包 `govba` 建立外部模块可导入的公共 façade；避免将 `internal/ast`、`internal/runtime` 类型泄漏到公共签名。
+- **实现状态：** 内部 HostObject 契约与默认成员调用已提交；外部公共 façade 是下一阶段工作。CI 尚无有效 Runner 日志，待 Go 1.23 验收。
