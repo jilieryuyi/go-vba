@@ -1266,21 +1266,12 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	if err := o.checkProcedureAccess(procedure); err != nil {
 		return err
 	}
-	parameters := procedure.Parameters
-	if len(parameters) == 0 {
-		return fmt.Errorf("%w: property setter %s has no value parameter", ErrUnsupportedArgument, name)
-	}
-	indexCount := len(parameters) - 1
-	if _, _, signatureErr := validateProcedureParameters(parameters[:indexCount], false); signatureErr != nil {
+	indexParameters, valueParameter, signatureErr := validatePropertySetterSignature(procedure)
+	if signatureErr != nil {
 		return signatureErr
 	}
-	valueParameter := parameters[len(parameters)-1]
-	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
-		return fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, name)
-	}
-	if valueParameter.Passing != ast.ByRef && valueParameter.Passing != ast.ByVal {
-		return fmt.Errorf("%w: invalid property setter value parameter mode", ErrUnsupportedArgument)
-	}
+	parameters := procedure.Parameters
+	indexCount := len(indexParameters)
 	if valueParameter.Passing == ast.ByRef && valueExpression == nil {
 		return fmt.Errorf("%w: ByRef property value %s requires caller storage", ErrUnsupportedArgument, valueParameter.Name)
 	}
@@ -1338,21 +1329,45 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	return err
 }
 
+// validatePropertySetterSignature is the single declaration validator for
+// both source-level assignments and host-facing indexed-property writes. The
+// final parameter is the assigned value; every preceding parameter is an
+// ordinary non-variadic index parameter.
+func validatePropertySetterSignature(procedure *ast.ProcedureDeclaration) (indexParameters []*ast.Parameter, valueParameter *ast.Parameter, err error) {
+	if procedure == nil || (procedure.Kind != ast.PropertyLetProcedure && procedure.Kind != ast.PropertySetProcedure) {
+		return nil, nil, fmt.Errorf("%w: invalid property setter", ErrUnsupportedArgument)
+	}
+	parameters := procedure.Parameters
+	if len(parameters) == 0 {
+		return nil, nil, fmt.Errorf("%w: property setter %s has no value parameter", ErrUnsupportedArgument, procedure.Name)
+	}
+	indexParameters = parameters[:len(parameters)-1]
+	if _, _, err = validateProcedureParameters(indexParameters, false); err != nil {
+		return nil, nil, err
+	}
+	valueParameter = parameters[len(parameters)-1]
+	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
+		return nil, nil, fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, procedure.Name)
+	}
+	if valueParameter.Passing != ast.ByRef && valueParameter.Passing != ast.ByVal {
+		return nil, nil, fmt.Errorf("%w: invalid property setter value parameter mode", ErrUnsupportedArgument)
+	}
+	return indexParameters, valueParameter, nil
+}
+
 // invokePropertySetter binds indexed-property arguments while reserving the
 // final supplied value for the final Property Let/Set parameter. This matters
 // when one or more leading index parameters are Optional and omitted.
 func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration, values []runtime.Variant) (runtime.Variant, error) {
-	if procedure == nil || (procedure.Kind != ast.PropertyLetProcedure && procedure.Kind != ast.PropertySetProcedure) {
-		return runtime.Variant{}, fmt.Errorf("%w: invalid property setter", ErrUnsupportedArgument)
-	}
-	if len(procedure.Parameters) == 0 {
-		return runtime.Variant{}, fmt.Errorf("%w: property setter %s has no value parameter", ErrUnsupportedArgument, procedure.Name)
+	indexParameters, valueParameter, signatureErr := validatePropertySetterSignature(procedure)
+	if signatureErr != nil {
+		return runtime.Variant{}, signatureErr
 	}
 	if len(values) == 0 {
 		return runtime.Variant{}, fmt.Errorf("%w: %w: property setter %s requires a value", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, procedure.Name)
 	}
 	parameters := procedure.Parameters
-	indexCount := len(parameters) - 1
+	indexCount := len(indexParameters)
 	providedIndexCount := len(values) - 1
 	if providedIndexCount > indexCount {
 		return runtime.Variant{}, fmt.Errorf("%w: %w: property setter %s accepts at most %d index arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, indexCount, providedIndexCount)
@@ -1362,9 +1377,6 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 		parameter := parameters[i]
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: nil property setter parameter", ErrUnsupportedArgument)
-		}
-		if parameter.ParamArray {
-			return runtime.Variant{}, fmt.Errorf("%w: ParamArray is not supported in Property Let/Set index parameters", ErrUnsupportedArgument)
 		}
 		if i < providedIndexCount {
 			argument, err := o.hostMemberArgument(parameter, values[i])
@@ -1388,10 +1400,6 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 		} else {
 			return runtime.Variant{}, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
 		}
-	}
-	valueParameter := parameters[len(parameters)-1]
-	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
-		return runtime.Variant{}, fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, procedure.Name)
 	}
 	valueArgument, err := o.hostMemberArgument(valueParameter, values[len(values)-1])
 	if err != nil {
