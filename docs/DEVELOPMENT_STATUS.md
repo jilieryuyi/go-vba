@@ -7466,3 +7466,12 @@
 - 新增 `TestHostProcedureRepeatedReDimPreserveRollsBackAfterLaterArgumentWriteFailure`：同一 Host ByRef 数组在过程内连续两次 `ReDim Preserve` 并修改元素，随后第二个标量 ByRef 参数写回失败。
 - 验证数组只读取一次；最终数组提交失败后执行一次补偿写回；完整恢复原始元素、Bounds、ElementDefault 与 ElementTypeIdentity；错误准确定位第二个输入参数，且 `StorageMayBeInconsistent()` 为 false。
 - 测试提交：`8a9c267`。该提交尚未观察到 push workflow run；本地 Go 工具链仍因 GitHub DNS 不可达而无法执行，不标记任何测试通过。
+
+
+## 2026-12-05 — Host 多维数组 ReDim Preserve 约束
+
+- 新增 `TestHostProcedureMultiDimensionalReDimPreserveChangesOnlyLastDimension`：通过真实 Host ByRef 调用扩展二维数组最后一维，检查原有元素保留、新元素可写、Bounds 与 Host metadata 同步，且 Host 仅一次 Read/Write。
+- 新增 `TestHostProcedureMultiDimensionalReDimPreserveRejectsNonFinalDimensionChange`：尝试改变非最后一维，要求过程报错，Host 只读取快照、不执行 Write，原始 Bounds、metadata 和元素不变。
+- 代码提交：`e599041`。
+- Actions Run #5733（47411887020）Job 初始化后仍以无 steps、无 logs_url 的 failure 结束；已请求重跑。该状态不证明测试断言失败，也不证明测试通过。
+- 尚未获得 Go 1.23 可诊断测试结果；未标记 gofmt、定向测试、全量测试或 vet 通过。
