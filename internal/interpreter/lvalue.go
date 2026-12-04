@@ -181,6 +181,8 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 	declaredUDTType := ""
 	declaredUDTIdentity := ""
 	allowIdentitylessUDT := false
+	declaredEnumType := ""
+	declaredEnumIdentity := ""
 	fixedElementLength := base.arrayElementFixedStringLength
 	if elementDefault.Kind() == runtime.UserDefinedKind {
 		declaredUDTType, _ = elementDefault.UserDefinedTypeName()
@@ -188,9 +190,13 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 		declaredUDTIdentity = c.userTypeIdentity(declaredUDTType)
 		allowIdentitylessUDT = actualIdentity == "" && c.acceptsIdentitylessHostUDT(declaredUDTType, declaredUDTIdentity)
 	}
+	if elementDefault.Kind() == runtime.LongKind {
+		declaredEnumType, declaredEnumIdentity, _ = elementDefault.EnumType()
+	}
 	return &variable{
 		name: name, declaredKind: declaredKind, hasDeclaredKind: hasDeclaredKind,
 		declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity, allowIdentitylessUDT: allowIdentitylessUDT,
+		declaredEnumType: declaredEnumType, declaredEnumIdentity: declaredEnumIdentity,
 		fixedStringLength: fixedElementLength,
 		readValue: func() (runtime.Variant, error) {
 			array, err := base.currentValue()
