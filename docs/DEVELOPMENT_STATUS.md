@@ -5,7 +5,7 @@
 - Class 自身的 UDT 签名依赖通过拥有项目的引用别名导入既有递归 UDT 图；Class 依赖的外部 Class 会继续收集其 Implements 契约并加入后续扫描队列。
 - 新增端到端回归测试：Consumer 仅引用 Worker Class Library；Worker 的公开方法签名依赖另一个 Mode Library 中的 Public Enum RunMode 和 Public UDT Payload；启动 Consumer 时验证两种类型都被自动装配，且 Enum/UDT 身份仍指向 Mode Library。
 - 当前边界：同一引用项目内的 Class 依赖、其对其他直接引用项目的 Enum/UDT/Class 依赖已进入扫描闭包；跨多层间接引用项目的 UDT 依赖、不同 Project Identity 下同名 Class 的运行时隔离、跨项目 Class 参数/字段依赖的严格拓扑注册顺序仍需继续处理。Class 实例生命周期与 Office Host Adapter 仍按既有路线推进。
-- 未执行本地 Go 命令。最新 Actions Run 待查询；此前 Actions Job 仍出现 steps/logs 为空，不能据此声称 gofmt/go test/go vet 通过。
+- 未执行本地 Go 命令。最新 Actions Run `47294051014` 的 Job `144909130809` 为 failure，但 steps/logs 均为空；此前连续运行也存在相同情况。未执行本地 Go 命令，不能据此声称 gofmt/go test/go vet 通过。
 
 ---
 
