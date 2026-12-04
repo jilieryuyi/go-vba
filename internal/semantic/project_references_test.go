@@ -708,3 +708,75 @@ func TestQualifiedTypePathSelectsTerminalDeclarationAcrossSameNamedTypes(t *test
 		t.Fatal("qualified path selected the wrong project's UDT declaration")
 	}
 }
+
+
+func TestQualifiedTypePathSelectsTerminalEnumDeclarationAcrossSameNamedTypes(t *testing.T) {
+	newEnumLibrary := func(name, guid, member string) *project.Project {
+		t.Helper()
+		library, err := project.New(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		library.GUID = guid
+		if _, err := library.AddModule(&ast.Module{
+			Name: "Enums", Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.EnumDeclaration{
+					Access: ast.PublicAccess, Name: "SharedMode",
+					Members: []*ast.EnumMember{{Name: member}},
+				},
+			},
+		}, "Enums.bas"); err != nil {
+			t.Fatal(err)
+		}
+		return library
+	}
+
+	terminal := newEnumLibrary("TerminalEnums", "{TERMINAL-ENUMS}", "TerminalOnly")
+	intermediate := newEnumLibrary("IntermediateEnums", "{INTERMEDIATE-ENUMS}", "IntermediateOnly")
+	if err := intermediate.AddProjectReference("TerminalAlias", terminal); err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("EnumConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("IntermediateAlias", intermediate); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	direct, err := resolver.ResolveQualifiedType("IntermediateAlias", "Enums", "SharedMode")
+	if err != nil {
+		t.Fatalf("resolve intermediate enum: %v", err)
+	}
+	terminalType, err := resolver.ResolveQualifiedTypePath(
+		[]string{"IntermediateAlias", "TerminalAlias"}, "Enums", "SharedMode",
+	)
+	if err != nil {
+		t.Fatalf("resolve terminal enum: %v", err)
+	}
+	if direct.Kind != EnumType || terminalType.Kind != EnumType {
+		t.Fatalf("enum kinds = %v and %v, want EnumType", direct.Kind, terminalType.Kind)
+	}
+	if direct.ProjectIdentity != intermediate.Identity() {
+		t.Fatalf("direct enum identity = %q, want %q", direct.ProjectIdentity, intermediate.Identity())
+	}
+	if terminalType.ProjectIdentity != terminal.Identity() {
+		t.Fatalf("terminal enum identity = %q, want %q", terminalType.ProjectIdentity, terminal.Identity())
+	}
+	if direct.Symbol == nil || terminalType.Symbol == nil || direct.Symbol == terminalType.Symbol {
+		t.Fatal("same-named enums from different projects must retain distinct symbols")
+	}
+	directDeclaration, ok := direct.Symbol.Node.(*ast.EnumDeclaration)
+	if !ok || len(directDeclaration.Members) != 1 || directDeclaration.Members[0].Name != "IntermediateOnly" {
+		t.Fatalf("intermediate enum declaration = %#v", direct.Symbol.Node)
+	}
+	terminalDeclaration, ok := terminalType.Symbol.Node.(*ast.EnumDeclaration)
+	if !ok || len(terminalDeclaration.Members) != 1 || terminalDeclaration.Members[0].Name != "TerminalOnly" {
+		t.Fatalf("terminal enum declaration = %#v", terminalType.Symbol.Node)
+	}
+}
