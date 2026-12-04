@@ -76,6 +76,9 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		if parameter.Passing != ast.ByRef || input.Reference == nil || input.Value.Kind() == runtime.MissingKind {
 			continue
 		}
+		if parameter.IsArray || len(parameter.Dimensions) > 0 {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array arguments to standard modules are not yet supported", ErrUnsupportedArgument)
+		}
 		if identified, ok := input.Reference.(runtime.ArgumentReferenceIdentity); ok {
 			identity := identified.ArgumentReferenceIdentity()
 			if identity != "" {
@@ -150,9 +153,6 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex}
 			stageByKey[key] = stage
 			stages = append(stages, stage)
-		}
-		if parameter.IsArray || len(parameter.Dimensions) > 0 {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array arguments to standard modules are not yet supported", ErrUnsupportedArgument)
 		}
 		cell, err := c.newHostProcedureReferenceCell(parameter, stage.value)
 		if err != nil {
