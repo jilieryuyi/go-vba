@@ -25,28 +25,28 @@ type Environment struct {
 }
 
 type variable struct {
-	name                 string
-	value                runtime.Variant
-	constant             bool
-	declaredKind         runtime.Kind
-	hasDeclaredKind      bool
-	declaredVariant      bool
-	declaredObjectType        string
-	declaredObjectIdentity    string
-	arrayElementObjectType    string
-	arrayElementObjectIdentity string
-	declaredUDTType           string
-	declaredUDTIdentity  string
-	declaredEnumType     string
-	declaredEnumIdentity string
-	allowIdentitylessUDT bool
-	arrayFixed           bool
-	arrayDeclared        bool
-	arrayElementDefault  runtime.Variant
+	name                          string
+	value                         runtime.Variant
+	constant                      bool
+	declaredKind                  runtime.Kind
+	hasDeclaredKind               bool
+	declaredVariant               bool
+	declaredObjectType            string
+	declaredObjectIdentity        string
+	arrayElementObjectType        string
+	arrayElementObjectIdentity    string
+	declaredUDTType               string
+	declaredUDTIdentity           string
+	declaredEnumType              string
+	declaredEnumIdentity          string
+	allowIdentitylessUDT          bool
+	arrayFixed                    bool
+	arrayDeclared                 bool
+	arrayElementDefault           runtime.Variant
 	arrayElementFixedStringLength int
-	fixedStringLength    int
-	readValue            func() (runtime.Variant, error)
-	writeValue           func(runtime.Variant, ast.AssignmentKind) error
+	fixedStringLength             int
+	readValue                     func() (runtime.Variant, error)
+	writeValue                    func(runtime.Variant, ast.AssignmentKind) error
 }
 
 func (v *variable) currentValue() (runtime.Variant, error) {
