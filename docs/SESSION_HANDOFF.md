@@ -4716,3 +4716,16 @@
 - 提交：`f017f9d`（跨项目 Enum 成员值隔离测试）、`2ee422b`（类型成员来源元数据）、`1973d4d`（来源断言）、`22f795d`（Class 多级引用测试）、`8e7f59b`（公开 Class 类型限定解析）。
 - 尚未取得本地 Go 执行结果；必须由可观测 CI Runner 验证 `gofmt`、`go test ./...` 与 `go vet ./...`。此前 CI Job 缺失 steps/logs 的问题仍需关注。
 - 下一步：将跨项目 Class 类型身份进一步用于接收者成员解析（不能只按类名查找当前项目 ClassScope），并补齐 Class 成员可见性、跨项目同名类隔离及运行时实例的端到端测试。
+
+---
+
+# 2026-12-04 跨项目 Class 实例成员解析
+
+- 新增 `ProjectReferenceResolver.ResolveQualifiedClassMember(alias, className, memberName)`。解析过程先从指定引用别名的 export snapshot 中确认显式公开的 ClassSymbol，再进入该引用项目自己的 ClassScope 查找实例成员；不再借用消费项目中同名 Class 的 Scope。
+- 跨项目可见性严格限制为 `PublicAccess`。Private 与 Friend 成员均不通过项目引用边界泄漏；同名成员组若产生多个 Public 候选则返回歧义错误。
+- `ProjectExportView` 现在保留构建导出视图时对应的 `ProjectScopes` 快照，Class 成员查找复用同一 Scope/Symbol 图，避免每次成员解析都重新构建项目 Scope，并保证重复查找返回同一 Symbol 指针。
+- 新增 `TestResolveQualifiedClassMemberUsesReferencedProjectScopeAndVisibility`：两个引用项目均导出同名 Customer Class，但公开成员不同；验证别名分别命中各自项目的成员、ProjectIdentity/ModuleName/DeclarationScope 正确、重复查找保持 Symbol 指针稳定，并验证 Private/Friend 成员不可跨项目访问。
+- 提交：`d0717eb`（成员解析 API）、`5f08dca`（修正导入）、`fa12d3e`（跨项目隔离和可见性测试）、`daf52ae`（导出快照保留 Scope）、`52adce9`（复用 Scope）、`e04ca5c`（稳定 Symbol 回归断言）。
+- 当前能力是语义层显式 API，尚未宣称已经接入表达式接收者推断、对象实例运行时分派或完整 `New` 执行链。
+- 未取得本地 Go 工具链执行结果；`gofmt`、`go test ./...`、`go vet ./...` 仍待可观测 CI Runner 验收。
+- 下一步：把 Class Symbol/ResolvedType 与表达式接收者绑定衔接起来；优先检查现有 member-access AST、绑定结果及 evaluator/runtime 的对象表示，再确定最小完整接入点，避免另造一套平行解析接口。
