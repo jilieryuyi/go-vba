@@ -1,0 +1,91 @@
+# Host Adapter 并发与事务协议
+
+本文定义 Host ByRef 参数跨越 VBA 解释器边界时的并发安全要求。它是 Host Adapter 的实现契约，不表示解释器已经提供锁、事务隔离或并发冲突检测。
+
+## 1. 当前调用模型
+
+`InvokePublicProcedureWithHostArguments` 的调用顺序为：
+
+1. 解析过程和参数位置；
+2. 对数组参数采样声明元数据并完成类型/别名预检；
+3. 对每个唯一 ByRef identity 读取一次原始值，建立解释器内 staging；
+4. 在 staging 上执行 VBA 过程；
+5. 过程成功后按首次出现顺序写回 Host；
+6. 写回失败时，从失败位置开始逆序补偿已尝试的 Host 写入。
+
+相同非空 `ArgumentReferenceIdentity` 会被合并为一个逻辑位置。首个 wrapper 是该位置的 Read/Write 代理；后续 wrapper 不会自动参与提交或回滚。数组元数据跨 wrapper 缓存还要求显式实现 `ArrayArgumentReferenceIdentity`，并保证 `ArrayStorageIdentity` 与 ByRef identity 相同。
+
+## 2. 解释器当前不提供的保证
+
+上述 staging/补偿机制只约束一次调用内部的写回顺序，不等价于数据库事务，也不是并发控制机制。当前接口没有要求解释器在 metadata、Read、执行、Write 之间持有 Host 锁，也没有统一的存储版本令牌。
+
+因此不能假设：
+
+- metadata 与随后 Read 一定来自同一个 Host 版本；
+- Host 值在 Read 后不会被 UI、事件回调、其他 goroutine 或外部自动化客户端修改；
+- Write 失败意味着 Host 完全没有发生修改；
+- 补偿写回可以撤销已经触发的事件、通知、文件 I/O 或其他外部副作用；
+- 相同 identity 的两个 wrapper 天然线程安全或可重入；
+- 解释器的 staging 能阻止两个并发 VBA 调用发生 lost update。
+
+Adapter 必须明确说明其实际提供的保证。不得将“单次 Read/Write”描述为“原子事务”。
+
+## 3. Adapter 最低要求
+
+### 3.1 单次操作安全
+
+每个 Reference 的 `Read`、`Write` 和数组 `ArrayMetadata` 必须遵守 Adapter 自身的数据竞争安全约束。若多个 goroutine 可能并发访问同一对象，Adapter 应自行同步；不能要求解释器通过 Go 对象指针推断共享关系。
+
+### 3.2 Identity 稳定性
+
+在一次调用的完整生命周期内，identity 必须稳定且不得跨不同 Host 存储位置碰撞。共享 identity 的 wrapper 必须具有可互换的 Read/Write 语义。Identity 仅用于别名归并，不是锁，也不是版本号。
+
+### 3.3 元数据和值的一致性
+
+数组 Adapter 必须保证 `ArrayMetadata` 与紧随其后的 `Read` 之间的声明/存储关系符合其公开承诺。若允许并发重分配或声明变化，应通过版本检测或外部锁避免解释器把旧 metadata 与新数组值组合使用。
+
+### 3.4 写回语义
+
+`Write` 应尽可能采用单次逻辑替换：成功时值和数组元数据一致；失败时必须文档化是否可能已部分修改。解释器会尝试补偿，但 Adapter 不能把补偿失败隐藏为成功。
+
+## 4. 推荐的并发策略
+
+按宿主能力选择，不应由解释器强制采用一种锁策略：
+
+- **调用方串行化**：适合 UI 线程绑定对象。所有访问必须回到同一宿主线程；禁止从任意 goroutine 直接调用。
+- **对象级互斥锁**：适合纯 Go 内存对象。锁应覆盖一次完整 Host 调用事务，而不只是单个 Read/Write；锁的生命周期由 Adapter/调用入口管理。
+- **乐观版本校验**：适合无法长时间持锁的存储。快照时读取版本，提交前比较版本；版本变化则返回明确冲突错误，不得覆盖并发更新。
+- **宿主原生事务**：若 Office/外部存储提供事务或批量更新能力，Adapter 可在事务中实现 staging 提交；仍需定义失败与回滚边界。
+
+不要在解释器内部新增全局锁。不同 Host 对象应能并行执行；Host 回调可能重入解释器，锁策略必须避免跨线程等待和重入死锁。
+
+## 5. 后续 API 设计约束
+
+若增加可选事务扩展接口，必须先解决以下问题再落地：
+
+1. 锁/事务由谁获取和释放，如何保证所有错误路径释放；
+2. 同一调用中多个 identity 如何排序获取锁，避免死锁；
+3. 相同 identity 的多个 wrapper 如何共享同一 lease；
+4. metadata、Read、Write、rollback 是否处于同一 lease；
+5. Host 回调重入时采用可重入锁、拒绝重入还是线程亲和调度；
+6. 版本冲突发生在执行前、提交前或部分提交后时，错误如何表达；
+7. 多个 Host storage 无法提供共同事务时，如何准确报告部分提交与补偿失败。
+
+未经上述设计和并发测试，不得把新增接口命名为原子事务保证。
+
+## 6. 必须补充的验证矩阵
+
+- 两个 goroutine 同时调用同一 Host location：无数据竞争；若使用乐观并发，至少一个冲突必须被检测。
+- 两个 goroutine 调用不同 Host locations：允许并行，不被全局锁串行化。
+- metadata 与 Read 之间发生数组 ReDim：拒绝不一致快照，或通过 lease 保证同版本。
+- Host 在 VBA 执行期间被外部修改：提交前检测冲突，不静默覆盖。
+- 同一 identity 的多个 wrapper：只获取一次事务 lease，且提交/回滚代理一致。
+- Host 回调重入：行为确定，不死锁、不重复释放 lease。
+- 第二个 storage 提交失败：验证首个 storage 补偿、错误聚合及实际不一致状态。
+- 取消、panic/异常退出和所有提前返回路径：lease/锁均被释放。
+
+在可运行的 Go race 环境中，至少执行相关并发测试及 `go test -race ./...`。Race 检测通过也不能替代语义级 lost-update / version-conflict 测试。
+
+## 7. 当前结论
+
+当前 GoVBA 提供的是单次调用内的 ByRef staging、别名归并、顺序写回和尽力补偿。Host Adapter 负责线程安全、版本一致性和外部副作用边界。下一阶段应先引入可选的 Host 调用 lease / version contract，并通过真实并发测试验证，再决定是否接入默认调用路径。
