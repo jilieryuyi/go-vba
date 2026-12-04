@@ -71,10 +71,22 @@ func (m ArrayArgumentMetadata) Validate() error {
 // ArrayArgumentReference is an optional extension for host references that
 // represent declared VBA arrays. ArrayMetadata must describe the current
 // declaration/storage contract without calling Read; Bounds describes the
-// current allocation (and is empty for an unallocated dynamic array). A
-// successful Write of a resized array must leave the adapter's subsequent
+// current allocation (and is empty for an unallocated dynamic array).
+//
+// The metadata and the value returned by Read must describe the same logical
+// storage version for the duration of one invocation. Adapters that permit
+// concurrent mutation must provide their own synchronization or version check;
+// the interpreter does not lock Host storage between metadata sampling, Read,
+// and Write. In particular, metadata preflight is not a concurrency-control
+// mechanism.
+//
+// A successful Write of a resized array must leave the adapter's subsequent
 // ArrayMetadata result consistent with the newly stored value. This lets a
 // later call validate the updated bounds without observing storage first.
+// Write should either apply the supplied value as one logical replacement or
+// return an error with its actual mutation semantics documented by the
+// adapter. The interpreter attempts compensating writes after a failure, but
+// cannot reverse external side effects that the adapter cannot undo.
 type ArrayArgumentReference interface {
 	ArgumentReference
 	ArrayMetadata() (ArrayArgumentMetadata, error)
@@ -83,6 +95,9 @@ type ArrayArgumentReference interface {
 // ArrayArgumentReferenceIdentity optionally lets array references participate
 // in the same alias grouping as scalar ArgumentReference implementations.
 // Implementations should normally also implement ArgumentReferenceIdentity.
+// The identity must remain stable while an invocation is in progress; changing
+// it between metadata preflight and later operations can split one Host
+// location into multiple interpreter stages or merge distinct locations.
 //
 // When two ByRef wrappers return the same non-empty ArgumentReferenceIdentity,
 // the interpreter treats them as aliases of one Host location: it reads the
