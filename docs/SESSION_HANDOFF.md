@@ -1,3 +1,10 @@
+## 2026-12-04 — Variant Function 返回外部 UDT 的类型边界
+
+- 新增 `TestCrossModulePrivateUDTVariantFunctionReturnCannotAssignToSameNamedCallerType`，覆盖 Variant 返回值实际携带 UDT 时，跨模块赋给同名但不同 Private 声明的强类型 UDT 变量必须失败，并检查 `ErrUDTTypeMismatch`。
+- 语义结论：Variant 返回类型本身不预先限定元素/UDT 声明，因此不应在 Function 返回点强行套用某个 UDT 期望类型；但 Variant payload 携带的 UDT identity 不应被抹除，后续赋值到强类型 UDT 时必须验证目标声明身份。
+- 该测试与此前 Function / Property Get 返回 Variant UDT 数组的测试互补；尚未覆盖 Variant 数组中嵌套 foreign UDT 的注入/传递，以及 Property Get Variant 返回的跨 Project 身份边界。
+- 本轮只新增测试和文档，未修改生产代码；未本地执行 Go 测试。Actions 失败若无可读取日志，不得推断为源码错误。
+
 ## 2026-12-04 — Class Property Get 返回 Variant UDT 数组
 
 - 新增 `TestClassPropertyGetReturnsVariantUDTArrayAndPreservesNestedIdentity`：Class 内 Variant 字段保存数组，经 Property Let 写入，Property Get 返回 Variant；调用方接收后修改嵌套 UDT 字段并验证结果。
