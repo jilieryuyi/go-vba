@@ -97,3 +97,13 @@
 - 代码提交：`b8312b9`、`9f16dad`。
 - 验收：截至本记录时 GitHub 尚未返回这两个提交的 push workflow run；当前环境未执行本地 Go 测试。以上新增用例尚未获得 CI 验证，不宣称通过。
 - 下一步：持续检查 Host 数组 staging 对象类型/UDT/Enum 元数据在 Erase→ReDim 后的保留规则，并审查多参数共享数组时一个别名执行 Erase、另一个别名随后 ReDim 的一致性。
+
+
+## 2026-12-05 — 跨 ByRef 参数别名的数组生命周期
+
+- 新增 `TestStandardModuleHostByRefArrayAliasesEraseThenReDimAcrossParameters`，覆盖同一 Host 数组通过两个不同 wrapper、相同稳定 ByRef identity 传入同一个过程的情况。
+- 过程先通过第一个别名写入并执行 `Erase first`，随后通过第二个别名执行 `ReDim second(5 To 6)` 并写入两个元素。验证两个参数共享同一个 staging 数组，最终 Host storage 和 Bounds 元数据一致。
+- 同时断言底层 Host storage 只 Read 一次、只 Write 一次；两个返回的 updated 参数均反映最终 bounds。此用例覆盖别名共享不只适用于普通元素写入，也适用于动态数组生命周期操作。
+- 代码提交：`7a93322`。
+- CI：GitHub Actions Run #5536（ID `47394182128`）已创建，当前状态 queued，尚无测试结论。
+- 下一步：检查 ByRef alias 中数组与 Variant 参数混合、对象/UDT/Enum 数组重分配后的元素声明身份，以及 Host wrapper 对同一 storage 的身份承诺边界。
