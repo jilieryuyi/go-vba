@@ -2609,3 +2609,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
 - 实现提交：`8b79b10a585ed8a3de9e05ac8dc25d3cde10eabe`；测试提交：`56059297b6973f9bb2f3a62e7993985218819e31`。
 - 当前勾选表示实现与测试代码已提交，不代表测试执行通过。
+
+### P10-HOST-SHARED-TRANSACTION-IDENTITY — Lease 与版本化数组共享事务域
+
+- [x] 新增 Runtime `HostArgumentTransactionIdentity` 可选契约。
+- [x] Host procedure 在 versioned array snapshot 前验证 lease provider 与 array provider 的 transaction identity 一致且非空。
+- [x] 增加跨 wrapper 集成测试：匹配、冲突、lease identity 缺失、array identity 缺失；冲突时不读取快照、不执行 CAS，并释放 lease。
+- [ ] 补充共同事务句柄的并发/重入契约测试，并在 Go 1.23 CI 中完成 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
+- Runtime/Interpreter：`f8138dcee9b8671fe46939f5cd15b3de47ad38e3`、`f3f449d6844f47f8cafcd4aa6231a7f3075754bb`；测试：`5cfb1ff524706d83cff2fd6cf4e00a9eee9c9e0f`；协议文档：`e582b2854cad02d159c0b6c764f818129f3260b6`。
+- 当前勾选表示代码已提交，测试尚未执行验收。
