@@ -25,3 +25,6 @@
 
 - 扩展到过程参数边界：新增 `TestByRefUDTArrayParameterRejectsUnallocatedForeignProjectArray`，使用同名 `Record`、不同 Project Identity 的未分配动态数组，验证它不能作为本项目的强类型 ByRef UDT 数组参数传入。该用例覆盖参数绑定入口，而不只是 UDT 字段赋值入口。
 - 参数边界测试提交：`525d5e05`。
+
+- 扩展 ByRef UDT 数组参数校验：原有逻辑只核对声明的数组元素默认值身份，不能防止运行时数组中混入单个外部 Project 的同名 UDT 元素。现在在参数绑定阶段复用完整数组校验器，检查默认元素类型以及所有已分配元素；新增混合身份数组测试，并验证同身份数组仍可通过。
+- 参数逐元素校验实现与测试：`7cf12917`；随后修正校验调用的作用域：`c0a9e28f`。
