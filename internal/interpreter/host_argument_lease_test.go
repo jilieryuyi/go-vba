@@ -227,7 +227,10 @@ func (r *mutexBackedHostReference) ArgumentReferenceIdentity() string {
 
 func (r *mutexBackedHostReference) AcquireArgumentLease() (func() error, error) {
 	r.mu.Lock()
-	return r.mu.Unlock, nil
+	return func() error {
+		r.mu.Unlock()
+		return nil
+	}, nil
 }
 
 func TestHostProcedureLeasePreventsLostUpdatesAcrossIndependentContexts(t *testing.T) {
