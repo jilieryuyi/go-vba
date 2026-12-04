@@ -268,6 +268,9 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 			supplied, err = c.evaluateExternalArguments(arguments, getBound)
 			if err != nil { return runtime.Variant{}, err }
 		}
+		if getBound == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: default external property %s has no Property Get accessor", ErrUnsupportedMember, memberName)
+		}
 		value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
 		return value, err
 	}
@@ -873,13 +876,17 @@ func (c *EvaluationContext) registeredExternalDefaultPropertyCell(
 	object runtime.Object, arguments []*ast.Argument,
 ) (*variable, bool, error) {
 	getBound := c.registeredExternalDefaultMember(object, typelib.InvokePropertyGet)
-	if getBound == nil {
-		return nil, false, nil
-	}
 	putBound := c.registeredExternalDefaultMember(object, typelib.InvokePropertyPut)
 	putRefBound := c.registeredExternalDefaultMember(object, typelib.InvokePropertyPutRef)
-	if putBound == nil && putRefBound == nil {
+	if getBound == nil && putBound == nil && putRefBound == nil {
 		return nil, false, nil
+	}
+	memberName := ""
+	for _, candidate := range []*semantic.BoundExternalMember{getBound, putBound, putRefBound} {
+		if candidate != nil {
+			memberName = candidate.Member.Name
+			break
+		}
 	}
 	if err := validateHostCallArgumentShape(arguments); err != nil {
 		return nil, true, err
@@ -902,17 +909,17 @@ func (c *EvaluationContext) registeredExternalDefaultPropertyCell(
 			bound = putRefBound
 		}
 		if bound == nil {
-			return fmt.Errorf("%w: default external property %s has no %s accessor", ErrUnsupportedMember, getBound.Member.Name, expected)
+			return fmt.Errorf("%w: default external property %s has no %s accessor", ErrUnsupportedMember, memberName, expected)
 		}
 		indices, err := c.evaluateExternalArguments(arguments, bound)
 		if err != nil {
 			return err
 		}
-		handled, err := c.assignRegisteredExternalMember(object, bound.Member.Name, indices, value, kind)
+		handled, err := c.assignRegisteredExternalMember(object, memberName, indices, value, kind)
 		if !handled && err == nil {
-			return fmt.Errorf("%w: default external property %s has no matching setter", ErrUnsupportedMember, bound.Member.Name)
+			return fmt.Errorf("%w: default external property %s has no matching setter", ErrUnsupportedMember, memberName)
 		}
 		return err
 	}
-	return &variable{name: getBound.Member.Name + " (default member)", readValue: read, writeValue: write}, true, nil
+	return &variable{name: memberName + " (default member)", readValue: read, writeValue: write}, true, nil
 }
