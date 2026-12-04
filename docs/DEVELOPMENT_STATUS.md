@@ -5116,3 +5116,11 @@
 - 新增测试覆盖大小写不敏感查找、同一属性三种 accessor、DISPID 保留、Let/Set 参数类型差异、未指定 InvokeKind 的歧义拒绝，以及不存在 invocation kind 的拒绝。
 - 实现提交：9f433959；测试提交：db4df373。
 - 尚未取得本轮 Go 1.23 Runner 的有效执行日志；不能宣称 gofmt、定向测试、go test ./... 或 go vet ./... 通过。下一步应优先检查新 CI 的实际 job 日志，再继续外部默认成员/索引属性绑定。
+### 2026-12-04 — Automation Default Member 元数据与语义解析
+- Type Library Member 增加 DefaultMember 标记，明确由 Provider 根据权威类型库元数据（例如 DISPID_VALUE）填充；不在语言核心中仅凭 DISPID=0 猜测默认成员。
+- Library.Validate 校验默认成员必须为 Method/Property，且每个 Type 只能声明一个逻辑默认成员名称；同一默认属性允许 Get/Put/PutRef 多个 accessor 同时标记。
+- Type.FindDefaultMember 按明确 InvokeKind 返回对应 accessor；不会把 Property Get 误用于写入。
+- ProjectScopes.ResolveExternalDefaultMember 支持显式标记的默认成员，并在 CoClass 上从 DefaultInterface 解析；缺失接口、缺失 accessor 或空 InvokeKind 均返回明确错误。
+- 新增 Type Library 模型测试及 CoClass 默认接口解析测试。实现提交：dc69cf21、607a08f4；测试提交：68dccbab、e09c7226。
+- 当前边界：该提交建立 metadata 与 semantic lookup，尚未把所有隐式 VBA 默认成员语法自动改写为 dispatch；仍需在 AST/Interpreter 的对象取值、调用和赋值路径接入，并由真实 Provider 正确填充 DefaultMember。
+- Go Actions 仍需有效 Runner 日志确认；不将缺失步骤/日志的失败状态解释为测试通过。
