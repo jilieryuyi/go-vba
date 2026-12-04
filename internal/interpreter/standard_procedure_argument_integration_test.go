@@ -3645,9 +3645,9 @@ func TestStandardModuleHostByRefIdentitylessArraysKeepIndependentStages(t *testi
 		}
 	}
 	for _, tc := range []struct {
-		name string
+		name      string
 		reference *hostArrayLifecycleTestReference
-		want int64
+		want      int64
 	}{{"first", first, 1}, {"second", second, 2}} {
 		got, getErr := tc.reference.value.ArrayAt([]int64{0})
 		if getErr != nil {
