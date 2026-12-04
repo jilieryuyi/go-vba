@@ -214,3 +214,26 @@ func TestBindExternalArgumentsRejectsNamedParamArray(t *testing.T) {
 		t.Fatal("expected named ParamArray argument to be rejected")
 	}
 }
+
+func TestBindArgumentsRejectsMissingForRequiredParameter(t *testing.T) {
+	bound := &BoundExternalMember{Member: typelib.Member{
+		Name: "Open", InvokeKind: typelib.InvokeMethod,
+		Parameters: []typelib.Parameter{{Name: "path", Type: "String"}},
+	}}
+	_, err := bound.BindArguments([]ExternalArgument{{Value: "x", Missing: true}})
+	if err == nil {
+		t.Fatal("expected Missing for required parameter to be rejected")
+	}
+}
+
+func TestBindArgumentsPreservesExplicitMissingForOptionalParameter(t *testing.T) {
+	bound := &BoundExternalMember{Member: typelib.Member{
+		Name: "Open", InvokeKind: typelib.InvokeMethod,
+		Parameters: []typelib.Parameter{{Name: "mode", Type: "Long", Optional: true}},
+	}}
+	slots, err := bound.BindArguments([]ExternalArgument{{Value: "ignored", Missing: true}})
+	if err != nil { t.Fatal(err) }
+	if len(slots) != 1 || !slots[0].Missing {
+		t.Fatalf("optional Missing slot = %+v", slots)
+	}
+}
