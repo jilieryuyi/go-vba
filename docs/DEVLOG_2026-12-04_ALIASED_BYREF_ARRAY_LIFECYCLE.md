@@ -29,3 +29,10 @@
 - A single `Variant` variable containing the result of `Array(10, 20)` is passed to two `ByRef Variant` parameters. The procedure writes the first element through one alias and the second element through the other.
 - Assertions verify that both updates are visible through the caller's Variant-held array after return. This distinguishes ByRef aliasing of a Variant cell from the typed dynamic-array parameter path.
 - Test commit: `08f14ef`. No runtime implementation change was made. No workflow run or local Go execution result is available yet.
+
+## ByVal Variant array isolation
+
+- Added `TestStandardProcedureByValVariantArrayIsolatedFromCaller`.
+- A Variant variable holding `Array(10, 20)` is passed to a `ByVal Variant` parameter. The callee mutates both elements through its local parameter; the caller's original elements are asserted to remain 10 and 20.
+- This complements the existing aliased `ByRef Variant` test and pins the intended distinction: ByRef retains the caller cell; ByVal receives an isolated Variant value whose mutable array payload must not leak element writes back to the caller. Host object references remain identity-preserving under `Variant.Clone` and are covered by the runtime clone tests.
+- Test commit: `e491391`. No runtime implementation change was made; no workflow run or local Go execution result is available yet.
