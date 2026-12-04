@@ -291,6 +291,16 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 	if len(v.arrayBounds) != len(bounds) || len(bounds) == 0 {
 		return Variant{}, fmt.Errorf("%w: cannot change the number of dimensions", ErrInvalidArrayPreserve)
 	}
+	// A Variant's backing storage must agree with its declared bounds. Do not
+	// silently manufacture default-valued elements when preserving a malformed
+	// array supplied by an embedding host or corrupted by an earlier operation.
+	previousCount, err := arrayElementCount(v.arrayBounds)
+	if err != nil {
+		return Variant{}, fmt.Errorf("%w: invalid source array bounds: %v", ErrInvalidArrayPreserve, err)
+	}
+	if len(v.array) != previousCount {
+		return Variant{}, fmt.Errorf("%w: source array storage has %d elements for %d declared elements", ErrInvalidArrayPreserve, len(v.array), previousCount)
+	}
 	for i := range bounds {
 		if v.arrayBounds[i].Lower != bounds[i].Lower {
 			return Variant{}, fmt.Errorf("%w: cannot change a lower bound", ErrInvalidArrayPreserve)
@@ -302,7 +312,9 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 	for flat, value := range v.array {
 		indices := arrayIndices(flat, v.arrayBounds)
 		if _, err := arrayOffset(bounds, indices); err == nil {
-			_ = next.SetArrayAt(indices, value)
+			if err := next.SetArrayAt(indices, value); err != nil {
+				return Variant{}, fmt.Errorf("%w: preserve element at %v: %v", ErrInvalidArrayPreserve, indices, err)
+			}
 		}
 	}
 	return next, nil
