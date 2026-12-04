@@ -1,3 +1,13 @@
+## 2026-12-04 — ByRef Variant 数组实参与标量负向边界
+
+- 新增 `TestByRefScalarParameterStillRejectsArrayArgument`，确保本轮放宽只适用于 Variant 参数：`ByRef value As Long` 仍不能接收数组实参，并返回 `ErrUnsupportedArgument`。
+- 配合 `TestByRefVariantUDTFieldAliasesNestedArrayStorage`，形成正反两侧覆盖：`ByRef Variant` 可以接收 UDT Variant 字段中保存的数组并保持别名；普通标量 ByRef 仍拒绝数组。
+- 修复提交：`ec67657`；正向测试提交：`bd7005b`；负向测试提交：`6d48bcf`。
+- CI 对应 Job 仍未分配 Runner（`runner_id=0`、`steps=0`），Go 测试未执行；本地未运行 gofmt/go test/go vet。
+- 下一步：检查 Variant ByRef 赋值时是否可以将数组整体替换为标量/另一个数组，并确认字段 lvalue 的 write-through 链路对重新赋值同样有效，而不只是数组元素内部变更。
+
+---
+
 ## 2026-12-04 — 修复 ByRef Variant 接收数组实参
 
 - 修复 `invokeProcedureDeclaration` 的 ByRef 标量参数检查：仅当参数不是 Variant 时，才拒绝 `ArrayKind` 实参。
