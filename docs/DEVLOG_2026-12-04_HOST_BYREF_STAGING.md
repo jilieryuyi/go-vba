@@ -4,6 +4,7 @@
 
 Named host member calls now stage writes to supplied ByRef references for the duration of the VBA procedure.
 
+- Each reference is read once before invocation. The same snapshot initializes the typed parameter cell and is retained for rollback, avoiding a second-read race with mutable host storage.
 - The parameter cell reads from its staged value and updates that staged value when VBA assigns to the parameter.
 - No caller-owned storage is changed while the VBA procedure is executing.
 - If the VBA procedure returns an error, staged values are discarded.
