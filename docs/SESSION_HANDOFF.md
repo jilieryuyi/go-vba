@@ -1,3 +1,12 @@
+## 2026-12-05 — CI rerun still fails without diagnostic logs
+
+- 针对 transaction identity single-sample 测试提交 `050cd1a66d1a6de9d3d210a1a76dfbc897f4343e` 的 Go 1.23 Run #6240（ID `47450377142`）执行了失败 job 单独重跑。
+- 原 job `145450854306` 与重跑 job `145451716069` 均为 failure；Jobs API 未返回 steps 或 logs URL，日志下载返回 `404 BlobNotFound`。
+- 当前无法将失败归因于代码、测试、checkout 或 runner。未取得本地 Go 工具链执行结果；不得声称 gofmt、`go test ./...`、race 或 vet 通过。
+- 本轮没有修改生产代码。下一轮先取得可诊断的 CI 输出或本地 Go 1.23 验收环境，再依据真实失败阶段修复；不要盲目改动 workflow。
+
+---
+
 ## 2026-12-05 — Sample Host transaction identities once during capability validation
 
 - Lease 与 versioned scalar/array provider 的事务身份配对检查，改为每侧 callback 单次采样后比较，避免同一布尔表达式重复进入 Adapter。
