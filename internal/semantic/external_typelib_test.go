@@ -19,7 +19,7 @@ func TestSemanticScopeImportsTypeLibraryTypesAndMembers(t *testing.T) {
 				{Name: "Blue", Kind: typelib.MemberConstant, Value: int64(2)},
 			}},
 			{Name: "IWidget", Kind: typelib.KindDispatch, Members: []typelib.Member{
-				{Name: "Open", Kind: typelib.MemberMethod, InvokeKind: "func", ReturnType: "Long",
+				{Name: "Open", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, ReturnType: "Long",
 					Parameters: []typelib.Parameter{{Name: "fileName", Type: "String", Optional: true, ByReference: true}}},
 			}},
 		},
