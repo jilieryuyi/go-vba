@@ -1,3 +1,12 @@
+# 2026-12-05 — Host ByVal / ByRef alias 隔离
+
+- 新增 `TestStandardModuleHostByValReferenceDoesNotJoinByRefAliasGroup`：ByVal 和 ByRef Host wrapper 即使声明相同 identity，ByVal 仍作为值快照读取，不采样 identity、不进入 ByRef stage、不写回；ByRef identity 恰好采样一次并写回一次。
+- 提交：`20afbaa`。关联 Go Actions Run `47374491899`（run #5332）已创建，当前 queued；未取得测试结果。
+- 前一提交 `26c2b62` 的 Run `47374028551` 在重跑后仍报告 failure，但 job steps/logs 为空，日志下载 BlobNotFound；仍无法归因源码或 Runner。不得将相关测试标记为已验收。
+- 下一步：检查当前 Run 是否能取得可诊断 job steps/logs；随后继续完善 Host alias metadata 矩阵和真实 VBA 源码驱动的调用覆盖。
+
+---
+
 ## CI 补记 — 2026-12-05 Host ByRef 数组别名 metadata 预检
 
 - 代码提交 `26c2b6210a9f0720d564f724d2e09f3061cab461` 对应 Actions Run `47374028551` 首次结论 failure；Job `145184231648` 的 steps 为空、logs_url 为空，日志下载返回 BlobNotFound，无法判断测试是否实际执行。
