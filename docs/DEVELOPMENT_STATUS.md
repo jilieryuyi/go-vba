@@ -8115,3 +8115,10 @@
 - 测试提交：`8098405ce307f734870ea4f56348516b3a833864`。尚未取得 Go 1.23 runner 的步骤或日志，不宣称测试通过。
 
 - 最新 CI：Run #6096（Go 1.23）失败；Jobs API 未返回 steps，仍无法取得 runner 日志，故不能判断失败阶段，也不能将本轮测试记为通过。
+
+
+## 2026-12-05 — Callee On Error GoTo 0 isolation
+
+- 新增 `TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError`：子过程先进入本地 Handler，再执行 `On Error GoTo 0`，随后显式 `Err.Raise 784`。
+- 验证本地 handler 不会再次捕获新错误；错误交由调用方 handler 接收，Number/Source/Description 保留；调用方 Resume Next 跳过失败调用，最终 handler 状态和调用栈恢复。
+- 测试提交：`d20090f476f35f0d3a5caeefccefe67e685a744b`。本轮未执行本地 Go 测试；CI 日志仍无法下载。
