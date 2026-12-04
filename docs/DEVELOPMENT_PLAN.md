@@ -2767,3 +2767,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 定向、全量、race、vet 验收并取得真实 workflow steps/logs。
 - 测试提交：5b45cb45165e5d5c244e632b6f61aa1bd1bc718c。
 - 当前测试代码已提交，尚无该提交对应的可诊断 CI 运行结果；不得视为验收通过。
+
+### P10-HOST-NON-ERROR-PANIC-PAYLOAD — 非 error panic payload 可观测性
+
+- [x] 增加 Host Read panic 使用 string 等非 error payload、同时 Lease release 失败的端到端测试；验证原始 payload 通过结构化 wrapper 的 Value 保留，cleanup error 仍可由 errors.Is/errors.As 检索，Lease 释放且无 Host 写回。
+- [ ] Go 1.23 CI 验收定向测试、全量测试、race 与 vet。
+- **测试提交：** 3daef0207be2d432f9111b2c3688080346aae308。
