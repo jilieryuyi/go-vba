@@ -201,3 +201,43 @@ func diagnoseLocalDeclarationExpressions(statements []ast.Statement, scope *Scop
 	visit(statements)
 	return diagnostics
 }
+
+
+// ProjectValidationError reports all error-severity diagnostics produced by a
+// project semantic pass. The analysis is still returned by
+// ValidateProjectSemantics so callers can present warnings and source details.
+type ProjectValidationError struct {
+	Diagnostics []source.Diagnostic
+}
+
+func (e *ProjectValidationError) Error() string {
+	if e == nil || len(e.Diagnostics) == 0 {
+		return "VBA project semantic validation failed"
+	}
+	first := e.Diagnostics[0]
+	if len(e.Diagnostics) == 1 {
+		return first.Code + ": " + first.Message
+	}
+	return first.Code + ": " + first.Message + " (and " + strconv.Itoa(len(e.Diagnostics)-1) + " more semantic error(s))"
+}
+
+// ValidateProjectSemantics runs the complete project-level semantic pass and
+// returns an error when any error-severity diagnostic is present. Unlike
+// AnalyzeProjectSemantics, this is intended for load/registration boundaries
+// that must not publish a semantically invalid project.
+func ValidateProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		return nil, err
+	}
+	var failures []source.Diagnostic
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Severity == source.SeverityError {
+			failures = append(failures, diagnostic)
+		}
+	}
+	if len(failures) > 0 {
+		return analysis, &ProjectValidationError{Diagnostics: failures}
+	}
+	return analysis, nil
+}
