@@ -26,8 +26,8 @@ func NewRegistry() *Registry {
 	return &Registry{libraries: make(map[string]*Library)}
 }
 
-// Register validates and registers a library. Re-registering the same identity
-// replaces the previous snapshot.
+// Register validates and registers an isolated structural snapshot.
+// Re-registering the same identity replaces the previous snapshot.
 func (r *Registry) Register(library *Library) error {
 	if r == nil {
 		return fmt.Errorf("type library registry is nil")
@@ -39,16 +39,18 @@ func (r *Registry) Register(library *Library) error {
 	if strings.Trim(key, "|") == "" {
 		return fmt.Errorf("type library identity is empty")
 	}
+	snapshot := library.Clone()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.libraries == nil {
 		r.libraries = make(map[string]*Library)
 	}
-	r.libraries[key] = library
+	r.libraries[key] = snapshot
 	return nil
 }
 
-// LoadTypeLibrary implements Provider.
+// LoadTypeLibrary implements Provider. Each caller receives an independent
+// structural snapshot so mutations cannot affect the registry or other callers.
 func (r *Registry) LoadTypeLibrary(ctx context.Context, identity Identity) (*Library, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("type library registry: context is nil")
@@ -65,5 +67,5 @@ func (r *Registry) LoadTypeLibrary(ctx context.Context, identity Identity) (*Lib
 	if !ok {
 		return nil, fmt.Errorf("type library %q version %q LCID %q is not registered", identity.GUID, identity.Version, identity.LCID)
 	}
-	return library, nil
+	return library.Clone(), nil
 }
