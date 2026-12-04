@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/project"\n\t"github.com/jilieryuyi/go-vba/internal/runtime"\n\t"github.com/jilieryuyi/go-vba/internal/semantic"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -211,5 +211,70 @@ func TestRegisterVBAUDTLayoutRejectsArrayShapeMismatch(t *testing.T) {
 	}
 	if err := ctx.RegisterVBAUDTLayout(layout); err == nil {
 		t.Fatal("expected scalar layout for declared array field to be rejected")
+	}
+}
+
+
+func TestSameNamedUDTArrayElementsRejectValuesFromDifferentProjects(t *testing.T) {
+	newContext := func(t *testing.T, guid string) (*EvaluationContext, runtime.Variant) {
+		t.Helper()
+		model, err := project.New("SharedProject")
+		if err != nil {
+			t.Fatal(err)
+		}
+		model.GUID = guid
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.SetProjectIdentity(model.Identity()); err != nil {
+			t.Fatal(err)
+		}
+		module := &ast.Module{
+			Name: "Common",
+			Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+					{Name: "item", Type: udtType("Record")},
+					{Name: "items", Type: udtType("Record"), IsArray: true},
+				}},
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.ExecuteModule("Common", parseStatementsForContext("item.Value = 17: ReDim items(0 To 0): items(0) = item")); err != nil {
+			t.Fatal(err)
+		}
+		value, err := ctx.modules["common"].variables.Get("item")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ctx, value
+	}
+	first, firstValue := newContext(t, "{ARRAY-UDT-PROJECT-A}")
+	second, secondValue := newContext(t, "{ARRAY-UDT-PROJECT-B}")
+	element, err := first.resolveLValue(parseExpressionForContext("items(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := element.assignValue(firstValue, ast.LetAssignment); err != nil {
+		t.Fatalf("assign same-project UDT array element: %v", err)
+	}
+	if err := element.assignValue(secondValue, ast.LetAssignment); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("assign same-named foreign-project UDT array element = %v, want ErrUDTTypeMismatch", err)
+	}
+	stored, err := first.modules["common"].variables.Get("items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	arrayElement, err := stored.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := arrayElement.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIdentity, _ := firstValue.UserDefinedTypeIdentity()
+	if identity != wantIdentity {
+		t.Fatalf("stored UDT array element identity = %q, want %q", identity, wantIdentity)
 	}
 }
