@@ -19,3 +19,6 @@
 
 - 补充端到端回归测试 `TestUDTArrayFieldAssignmentRejectsForeignProjectThroughLValue`：通过真实 UDT 字段左值执行整体数组赋值，验证同项目数组可写入、跨项目同名 UDT 数组被拒绝，并验证失败赋值不会破坏字段原值。
 - 测试已提交：`46b04773`。对应 Actions Run `47318489097` 在查询时仍处于 queued，尚未产生执行步骤。
+
+- 进一步补齐未分配动态 UDT 数组的身份检查：数组没有元素时，仍从 `ArrayElementDefault` 读取元素默认值携带的 UDT 声明身份，避免空数组绕过跨 Project 类型检查。新增端到端断言，覆盖已分配的外部 UDT 数组与未分配但带外部 UDT 默认类型的动态数组。
+- 实现与测试提交：`a1868551`。该检查只在默认值确实为 UDT 时校验身份；对 Variant/Empty 默认值不擅自推断声明类型。
