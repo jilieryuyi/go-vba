@@ -335,8 +335,8 @@ func TestStandardProcedureByValArrayReDimDoesNotWriteBack(t *testing.T) {
 }
 
 
-// ByRef dynamic-array parameters alias the caller's variable cell, so ReDim
-// Preserve and Erase must update the caller's allocation and bounds.
+// ByRef dynamic-array parameters alias the caller's variable cell across nested
+// procedure frames, so ReDim Preserve and Erase must update caller state.
 func TestStandardProcedureByRefArrayReDimPreserveAndEraseWriteBack(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
@@ -355,6 +355,17 @@ func TestStandardProcedureByRefArrayReDimPreserveAndEraseWriteBack(t *testing.T)
 				Body: parseStatementsForContext(
 					"ReDim Preserve values(0 To 2)\nvalues(2) = 30",
 				),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ForwardGrow",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef,
+					Dimensions: []*ast.ArrayBound{{}},
+				}},
+				Body: parseStatementsForContext("Grow values"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
@@ -377,8 +388,8 @@ func TestStandardProcedureByRefArrayReDimPreserveAndEraseWriteBack(t *testing.T)
 	)); err != nil {
 		t.Fatalf("initialize caller array: %v", err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("Grow values")); err != nil {
-		t.Fatalf("invoke ByRef ReDim Preserve procedure: %v", err)
+	if err := ctx.Execute(parseStatementsForContext("ForwardGrow values")); err != nil {
+		t.Fatalf("invoke nested ByRef ReDim Preserve procedure: %v", err)
 	}
 	for expression, want := range map[string]int64{
 		"values(0)": 10,
