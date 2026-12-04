@@ -1209,3 +1209,66 @@ func TestStandardModuleHostByRefFixedObjectArrayErasePreservesDeclarationAndNoth
 		}
 	}
 }
+
+
+func TestStandardModuleHostByRefArrayReDimPreserveWriteFailureRestoresBoundsAndElements(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	originalBounds := []runtime.ArrayBound{{Lower: -2, Upper: 1}}
+	module := &ast.Module{
+		Name: "HostArrayReDimRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Resize", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(-2) = 12: values(1) = 34: ReDim Preserve values(-2 To 4): values(4) = 56"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	array, err := runtime.ArrayWithBounds(originalBounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{-2}, runtime.Long(12)); err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{1}, runtime.Long(34)); err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-array-redim-rollback",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: originalBounds,
+		},
+		failWrites: map[int]bool{1: true},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayReDimRollback", "Resize", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "injected Host array write failure") {
+		t.Fatalf("Host ReDim write error = %v, want injected failure", err)
+	}
+	if reference.reads != 1 || reference.writes != 2 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/2 including rollback", reference.reads, reference.writes)
+	}
+	gotBounds, err := reference.value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !equalHostArrayBounds(gotBounds, originalBounds) || !equalHostArrayBounds(reference.metadata.Bounds, originalBounds) {
+		t.Fatalf("Host bounds after failed ReDim = %#v / %#v, want original %#v", gotBounds, reference.metadata.Bounds, originalBounds)
+	}
+	for index, want := range map[int64]int64{-2: 12, 1: 34} {
+		got, getErr := reference.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("Host array(%d) after rollback = %v, %v; want %d", index, got, numberErr, want)
+		}
+	}
+}
