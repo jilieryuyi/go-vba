@@ -5044,3 +5044,7 @@
 - 属性写入目前仅支持将赋值值作为末尾位置参数；属性 setter 的命名 value 参数、默认成员和 ByRef 引用回写尚未完成。
 - 本轮未取得 Go Runner 可读日志；必须以 Actions 结果为准，不能宣称测试通过。
 - 计划清单基于本轮新增 3 项完成、3 项待办统计：478/794（60.2%），仅为任务登记完成率。
+
+- 后续修正：注册表改为 Type+Member+InvokeKind，允许同一属性同时注册 Property Get、Property Put、Property PutRef，并按读取/Let/Set 操作选择绑定。
+- Property Put/PutRef 的赋值值现在以 Type Library 声明的最后一个可见参数名称传递，因此索引参数使用命名实参时不会产生 positional-after-named 错误；集成测试改为命名索引参数。
+- Semantic ExternalArgument 增加 Missing 标志，BindArguments 保留显式 Missing 与 Empty 的区别，并拒绝将 Missing 传给非 Optional 参数。
