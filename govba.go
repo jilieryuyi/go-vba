@@ -91,6 +91,15 @@ func (v Value) Clone() Value {
 	return Value{inner: v.inner.Clone()}
 }
 
+// Is compares object references using VBA identity semantics.
+func (v Value) Is(other Value) (bool, error) {
+	result, err := runtime.ObjectIs(v.inner, other.inner)
+	if err != nil {
+		return false, err
+	}
+	return result.Bool()
+}
+
 // Kind reports the VBA subtype without exposing the internal Kind type.
 func (v Value) Kind() ValueKind { return ValueKind(v.inner.Kind().String()) }
 
@@ -727,6 +736,7 @@ func frontEndError(stage string, diagnostics []source.Diagnostic) error {
 var (
 	_ HostObject                     = (*hostObject)(nil)
 	_ interpreter.HostObject         = (*publicHostAdapter)(nil)
+	_ runtime.ObjectIdentityProvider = (*publicHostAdapter)(nil)
 	_ runtime.MemberReader            = (*publicHostAdapter)(nil)
 	_ runtime.MemberInvoker           = (*publicHostAdapter)(nil)
 	_ runtime.MemberLetWriter         = (*publicHostAdapter)(nil)
