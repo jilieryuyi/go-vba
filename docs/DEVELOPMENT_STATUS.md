@@ -1,3 +1,12 @@
+# 2026-12-04 本轮 CI 验收记录（Run 47297861817）
+
+- 回归测试提交 `c6a60e0` 对应 Go Actions Run `47297861817`，Job `144921763780`（Test Go 1.23）显示 failure。
+- GitHub Jobs API 未提供 steps 与 logs_url；下载 Job 日志返回 BlobNotFound。当前无法确定失败发生在 Runner 初始化、依赖/工具链还是 go test 阶段。
+- 本轮未取得可验证的本地 Go 工具链执行结果，因此测试状态标记为“未验收”，不得表述为通过。
+- 后续需要恢复可用 Runner/日志，或在具备 Go 1.23 的环境执行 `gofmt -w internal/interpreter/class_runtime_test.go`、`go test ./...` 与 `go vet ./...`，并修复实际发现的问题。
+
+---
+
 # 2026-12-04 New 表达式兼容性边界回归
 
 - 补充 `TestNewExpressionKeepsHostFactoryPrecedenceOverClassIdentity`：当 Host Object Factory 与当前项目 Class 同名时，仍由已注册的 Host Factory 优先构造，避免身份化 Class 解析破坏既有 Host Adapter 契约。
