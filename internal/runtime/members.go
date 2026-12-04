@@ -1,7 +1,6 @@
 package runtime
 
 import "errors"
-package runtime
 
 // MemberReader exposes a readable member on an opaque host object. Names are
 // VBA identifiers and are matched case-insensitively by the adapter.
