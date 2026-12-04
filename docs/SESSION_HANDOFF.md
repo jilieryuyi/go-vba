@@ -3882,3 +3882,5 @@
 - 新增派生接口继承基接口成员、循环继承注册原子性测试。
 - 提交：5b9cc75d（继承元数据）、6ab21ed6（继承成员查找）、497daad6（BaseType 注册/循环检查）、e1540e09（类型声明修正）、ba3f30a5（回归测试）。
 - 验证：本轮提交后的 Go Actions 结果待查询；之前 runner 仍返回无 steps/logs 的 failure，尚无可确认的 go test 结果。
+
+- CoClass 的默认接口已纳入同一成员解析链：当 `KindCoClass.DefaultInterface` 非空时，以该默认接口作为 CoClass 的成员继承入口；否则保留 `BaseType`。新增 CoClass 默认接口成员绑定测试。提交 d2c78bcc、412cd968。
