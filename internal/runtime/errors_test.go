@@ -213,3 +213,27 @@ func TestMapErrorHostNumberOverrideRefreshesCanonicalDescription(t *testing.T) {
 		t.Fatalf("mapping mutated nested RuntimeError: %+v", nested)
 	}
 }
+
+
+func TestMapErrorUnknownHostNumberDoesNotKeepNestedDescription(t *testing.T) {
+	nested := &RuntimeError{
+		Number: 13, Description: "Type mismatch", Source: "runtime.source",
+		CallStack: []ErrorFrame{{Procedure: "Document.Open"}},
+	}
+	mapped := MapError(NewHostError(70001, "", "Office.Adapter", "", 0, nested))
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != 70001 {
+		t.Fatalf("mapped Number = %d, want 70001", mapped.Number)
+	}
+	if mapped.Description != "" {
+		t.Fatalf("mapped Description = %q, want empty rather than stale inner description", mapped.Description)
+	}
+	if mapped.Source != "Office.Adapter" {
+		t.Fatalf("mapped Source = %q, want Office.Adapter", mapped.Source)
+	}
+	if len(mapped.CallStack) != 1 || mapped.CallStack[0].Procedure != "Document.Open" {
+		t.Fatalf("mapped CallStack = %#v, want preserved nested frame", mapped.CallStack)
+	}
+}
