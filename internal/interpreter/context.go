@@ -112,7 +112,7 @@ type EvaluationContext struct {
 	projectExecution       *ProjectExecutionCoordinator
 	callStack              []runtime.ErrorFrame
 	projectReferences      map[string]*EvaluationContext
-	externalMembers        map[string]map[string]*semantic.BoundExternalMember
+	externalMembers        map[string]map[string]map[string]*semantic.BoundExternalMember
 	pendingCallSite        source.Span
 	random                 *rand.Rand
 	lastRandom             float32
@@ -139,7 +139,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		formatLocale:        InvariantFormatLocale{},
 		errState:            &errState{},
 		projectExecution:    NewProjectExecutionCoordinator(),
-		externalMembers:     make(map[string]map[string]*semantic.BoundExternalMember),
+		externalMembers:     make(map[string]map[string]map[string]*semantic.BoundExternalMember),
 		random:              rand.New(rand.NewSource(1)),
 	}
 	_ = context.registerBuiltInObjectFactories()
