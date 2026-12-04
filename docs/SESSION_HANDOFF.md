@@ -1,3 +1,18 @@
+## 2026-12-05 — Host Array CAS Interpreter 集成已提交
+
+- 已将 Runtime `VersionedArrayArgumentReference` 接入 `InvokePublicProcedureWithHostArguments`。
+- 代码路径：先获取 Host lease；对每个数组参数做声明/alias metadata preflight；staging 时仅对相同非空 ByRef identity 的 wrappers 协商版本化数组 Adapter；使用其原子 `ReadArrayWithMetadataAndVersion` 取得 value+metadata+token，并要求 metadata 与 preflight snapshot 一致。
+- Host stage 保存 `originalArrayMetadata`、`arrayMetadata`、`arrayVersion`；VBA 仅修改 stage。CAS commit 用最终 Variant Bounds 更新 metadata，并通过 `CompareAndWriteArray` 同时写 value+metadata。
+- 多 location 失败时逆序回滚；数组 rollback 使用成功 commit 返回的最新 token。CAS conflict 不覆盖外部更新；空 initial token 在调用前拒绝；空 commit/rollback token 标记 storage uncertainty。
+- 版本化 Adapter 可由后出现的 alias wrapper 提供，第一 wrapper 可作为 legacy view；candidate identity 使用前置 preflight 捕获值，避免重复调用可能不稳定的 identity 方法。
+- 新测试：`internal/interpreter/host_procedure_versioned_array_test.go` 覆盖成功 ReDim Preserve、冲突保护、后续 scalar commit 失败时数组 CAS rollback、空初始/提交 token、跨 alias wrapper 能力协商。
+- 重要提交：`ebcbec1`（Interpreter 集成初版）、`704f071`（统一分支修正）、`c47b0a3`（identity preflight 修正）、`d9bf5d2` / `04aaff6` / `22a52ef`（测试）。文档状态更新 `cf64534`。
+- 最新 CI Run #5879（47422457527）Failure，Job 145354... 无 steps/logs_url；#5872–#5878 同样无可诊断步骤。不能将 failure 归因为 Go 测试失败，也不能宣称通过；本地没有 Go 工具链结果。
+- 下一轮优先处理：获取可诊断 CI 执行证据；验证编译与已有测试；补充 versioned Enum/UDT、多维数组、ReDim Preserve 多轮、rollback CAS conflict、empty rollback token、legacy fallback 及 race tests。不要再重复增加未验证的接口声明。
+- 计划登记进度 633/1055（60.0%），非 VBA 兼容率。
+
+---
+
 ## 2026-12-05 — Versioned Host Array Runtime 契约已落地
 
 - 新增 Runtime 可选接口于 `internal/runtime/array_reference.go`：`VersionedArrayArgumentReference`。
