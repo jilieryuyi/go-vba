@@ -1131,9 +1131,9 @@ func TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue(t *t
 		t.Fatal(err)
 	}
 	for name, initial := range map[string]runtime.Variant{
-		"capturedNumber": runtime.Long(0),
+		"capturedNumber":      runtime.Long(0),
 		"capturedDescription": runtime.String(""),
-		"capturedSource": runtime.String(""),
+		"capturedSource":      runtime.String(""),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
 			t.Fatal(err)
@@ -1368,7 +1368,6 @@ End Sub
 	}
 }
 
-
 func TestHostHRESULTErrorReachesVBAErrHandlerFromParsedSource(t *testing.T) {
 	failure := runtime.NewHostError(0, "", "Office.Range.Value", "office-help.chm", 23, runtime.NewHRESULTError(int32(-2147352571), fmt.Errorf("native Automation type mismatch")))
 	host := &failingHostPropertyDispatch{failure: failure}
@@ -1424,9 +1423,9 @@ End Sub
 		t.Fatalf("VBA handler should capture the HRESULT-backed Host error: %v", err)
 	}
 	for name, want := range map[string]string{
-		"capturedNumber": "13",
+		"capturedNumber":      "13",
 		"capturedDescription": "Type mismatch",
-		"capturedSource": "Office.Range.Value",
+		"capturedSource":      "Office.Range.Value",
 	} {
 		got, err := ctx.Resolve(name)
 		if err != nil {
