@@ -120,3 +120,13 @@ Run `47406834641` 已创建并排队。此前多个 Run 失败且未提供 Job s
 - 扩展集成测试 helper，记录 metadata 读取时已经发生的 identity 调用次数，并断言身份采样先于 metadata 读取。
 - 实现提交：`68b73299`；测试提交：`6548ed55`。
 - 验收：待 CI。此前 Actions Job 缺少 steps/logs，且本地网络无法克隆 GitHub 仓库，当前不宣称测试通过。
+
+
+## 2026-12-05 后续增量：拒绝标量与数组的 Host identity 冲突
+
+- 新增 `TestStandardModuleHostByRefScalarArrayIdentityCollisionRejectsBeforeRead`。
+- 测试构造一个 Long 标量 ByRef 引用和一个 Long 数组 ByRef 引用，并故意让二者返回同一个通用 `ArgumentReferenceIdentity`。
+- 该身份声明不能把标量存储与数组存储合并成同一个 staging。过程调用应在 Host Read 之前因参数声明不兼容而拒绝，且两个引用均不得发生 Read/Write。
+- 该用例将 identity 唯一性契约延伸到混合参数形态，防止 Adapter 的身份碰撞导致标量和数组共享错误的运行时值。
+- 测试提交：`f2a5b57e`。
+- 验收：等待 GitHub Actions；本地 Go 测试环境仍无法直接访问 GitHub 仓库，未获得测试通过证据。
