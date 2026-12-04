@@ -782,3 +782,113 @@ func assertVersionedArrayMetadataDriftRejected(
 		t.Fatalf("Host array became invalid before snapshot validation: %#v, %v", bounds, boundsErr)
 	}
 }
+
+type leaseArrayAliasWrapper struct {
+	storage *versionedHostArrayTestReference
+	transaction string
+	held int
+}
+
+func (r *leaseArrayAliasWrapper) ArgumentReferenceIdentity() string { return r.storage.identity }
+func (r *leaseArrayAliasWrapper) HostArgumentTransactionIdentity() string { return r.transaction }
+func (r *leaseArrayAliasWrapper) Read() (runtime.Variant, error) { return r.storage.Read() }
+func (r *leaseArrayAliasWrapper) Write(value runtime.Variant) error { return r.storage.Write(value) }
+func (r *leaseArrayAliasWrapper) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	return r.storage.ArrayMetadata()
+}
+func (r *leaseArrayAliasWrapper) AcquireArgumentLease() (func() error, error) {
+	r.held++
+	return func() error { r.held--; return nil }, nil
+}
+
+type versionedArrayAliasWrapper struct {
+	storage *versionedHostArrayTestReference
+	transaction string
+}
+
+func (r *versionedArrayAliasWrapper) ArgumentReferenceIdentity() string { return r.storage.identity }
+func (r *versionedArrayAliasWrapper) HostArgumentTransactionIdentity() string { return r.transaction }
+func (r *versionedArrayAliasWrapper) Read() (runtime.Variant, error) { return r.storage.Read() }
+func (r *versionedArrayAliasWrapper) Write(value runtime.Variant) error { return r.storage.Write(value) }
+func (r *versionedArrayAliasWrapper) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	return r.storage.ArrayMetadata()
+}
+func (r *versionedArrayAliasWrapper) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
+	return r.storage.ReadArrayWithMetadataAndVersion()
+}
+func (r *versionedArrayAliasWrapper) CompareAndWriteArray(version string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
+	return r.storage.CompareAndWriteArray(version, value, metadata)
+}
+
+func TestHostProcedureRequiresSharedTransactionIdentityForLeaseAndVersionedArrayAliases(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		leaseTransaction string
+		arrayTransaction string
+		wantError bool
+	}{
+		{name: "matching transaction", leaseTransaction: "host-tx-1", arrayTransaction: "host-tx-1"},
+		{name: "different transaction", leaseTransaction: "host-tx-1", arrayTransaction: "host-tx-2", wantError: true},
+		{name: "missing lease transaction", leaseTransaction: "", arrayTransaction: "host-tx-1", wantError: true},
+		{name: "missing array transaction", leaseTransaction: "host-tx-1", arrayTransaction: "", wantError: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			const moduleName = "HostArrayLeaseTransactionIdentity"
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{
+				Name: moduleName,
+				Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{
+					procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+						{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+						{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+					}, nil, "first(0) = first(0) + 1: second(1) = second(1) + 1"),
+				},
+			}
+			if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+			bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+			value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+			if err != nil { t.Fatal(err) }
+			_ = value.SetArrayAt([]int64{0}, runtime.Long(10))
+			_ = value.SetArrayAt([]int64{1}, runtime.Long(20))
+			storage := &versionedHostArrayTestReference{
+				identity: "shared-array-" + test.name,
+				value: value,
+				metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+				version: "v1",
+			}
+			lease := &leaseArrayAliasWrapper{storage: storage, transaction: test.leaseTransaction}
+			versioned := &versionedArrayAliasWrapper{storage: storage, transaction: test.arrayTransaction}
+			_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+				{Value: runtime.Empty(), Reference: lease},
+				{Value: runtime.Empty(), Reference: versioned},
+			})
+			if test.wantError {
+				if invokeErr == nil || !strings.Contains(invokeErr.Error(), "same non-empty transaction identity") {
+					t.Fatalf("error = %v, want shared transaction identity rejection", invokeErr)
+				}
+				if storage.snapshotCalls != 0 || storage.compareCalls != 0 {
+					t.Fatalf("snapshot/CAS = %d/%d, want 0/0", storage.snapshotCalls, storage.compareCalls)
+				}
+				if lease.held != 0 { t.Fatalf("lease held after rejection = %d, want 0", lease.held) }
+				return
+			}
+			if invokeErr != nil { t.Fatalf("invoke: %v", invokeErr) }
+			if storage.snapshotCalls != 1 || storage.compareCalls != 1 {
+				t.Fatalf("snapshot/CAS = %d/%d, want 1/1", storage.snapshotCalls, storage.compareCalls)
+			}
+			if lease.held != 0 { t.Fatalf("lease held after success = %d, want 0", lease.held) }
+			first, _ := storage.value.ArrayAt([]int64{0})
+			second, _ := storage.value.ArrayAt([]int64{1})
+			if got, _ := first.Int64(); got != 11 { t.Fatalf("first element = %v, want 11", first) }
+			if got, _ := second.Int64(); got != 21 { t.Fatalf("second element = %v, want 21", second) }
+		})
+	}
+}
+
+var _ runtime.ArgumentReferenceLease = (*leaseArrayAliasWrapper)(nil)
+var _ runtime.ArrayArgumentReference = (*leaseArrayAliasWrapper)(nil)
+var _ runtime.VersionedArrayArgumentReference = (*versionedArrayAliasWrapper)(nil)
+var _ runtime.HostArgumentTransactionIdentity = (*leaseArrayAliasWrapper)(nil)
+var _ runtime.HostArgumentTransactionIdentity = (*versionedArrayAliasWrapper)(nil)
+
