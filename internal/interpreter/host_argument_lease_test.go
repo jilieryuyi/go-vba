@@ -1525,6 +1525,7 @@ type trackingVersionedHostArrayReference struct {
 	value runtime.Variant
 	metadata runtime.ArrayArgumentMetadata
 	version int
+	reads int
 	calls []string
 	panicOnCall int
 	panicValue any
@@ -1547,6 +1548,7 @@ func (r *trackingVersionedHostArrayReference) ArrayMetadata() (runtime.ArrayArgu
 	return r.metadata.Clone(), nil
 }
 func (r *trackingVersionedHostArrayReference) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
+	r.reads++
 	return r.value.Clone(), r.metadata.Clone(), fmt.Sprintf("v%d", r.version), nil
 }
 func (r *trackingVersionedHostArrayReference) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
@@ -1790,5 +1792,118 @@ func TestHostProcedureRollsBackEarlierArrayWhenLaterArrayCASFails(t *testing.T) 
 	}
 	if len(second.calls) != 1 || second.calls[0] != "v0" || second.version != 0 {
 		t.Fatalf("second array calls/version = %#v/%d, want one rejected v0 CAS and no mutation", second.calls, second.version)
+	}
+}
+
+
+func TestHostProcedureAggregatesMultipleRollbackFailures(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostMultipleRollbackFailures",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("IncrementAll", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "third", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 1\nsecond = second + 1\nthird = third + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	first := &panicOnSelectedHostWriteReference{value: runtime.Long(10), panicOnWrite: 2}
+	second := &panicOnSelectedHostWriteReference{value: runtime.Long(20), panicOnWrite: 2}
+	third := &panicOnSelectedHostWriteReference{value: runtime.Long(30), panicOnWrite: 1}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostMultipleRollbackFailures", "IncrementAll", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+		{Value: runtime.Empty(), Reference: third},
+	})
+	if err == nil {
+		t.Fatal("expected third Host write to panic")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	if writeErr.InputIndex != 3 {
+		t.Fatalf("primary failure input = %d, want 3", writeErr.InputIndex)
+	}
+	if len(writeErr.RollbackErrors) != 2 {
+		t.Fatalf("rollback errors = %#v, want both earlier rollback failures", writeErr.RollbackErrors)
+	}
+	if writeErr.RollbackErrors[0].InputIndex != 2 || writeErr.RollbackErrors[1].InputIndex != 1 {
+		t.Fatalf("rollback error order = [%d %d], want reverse commit order [2 1]",
+			writeErr.RollbackErrors[0].InputIndex, writeErr.RollbackErrors[1].InputIndex)
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("multiple rollback failures must report potentially inconsistent Host storage")
+	}
+	for i, ref := range []*panicOnSelectedHostWriteReference{first, second, third} {
+		if ref.writes != 2 {
+			t.Errorf("reference %d write attempts = %d, want initial write plus rollback", i+1, ref.writes)
+		}
+	}
+	for i, pair := range []struct {
+		ref *panicOnSelectedHostWriteReference
+		want int64
+	}{{first, 10}, {second, 20}, {third, 30}} {
+		got, valueErr := pair.ref.value.Int64()
+		if valueErr != nil || got != pair.want {
+			t.Errorf("reference %d after simulated rollback = %d, err=%v; want %d", i+1, got, valueErr, pair.want)
+		}
+	}
+	var firstPanic, secondPanic *HostArgumentAdapterPanicError
+	if !errors.As(writeErr.RollbackErrors[0].Err, &firstPanic) ||
+		!errors.As(writeErr.RollbackErrors[1].Err, &secondPanic) {
+		t.Fatal("both rollback panic causes must remain discoverable as adapter panic errors")
+	}
+}
+
+func TestHostProcedureWritesAliasedVersionedArrayExactlyOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayAliasSingleWrite",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("AcceptBoth", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: []runtime.ArrayBound{{Lower: -2, Upper: 3}},
+		Fixed: true,
+	}
+	value, err := runtime.ArrayWithBounds(metadata.Bounds, metadata.ElementDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared := &trackingVersionedHostArrayReference{
+		identity: "aliased-array-storage",
+		value: value.Clone(),
+		metadata: metadata.Clone(),
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayAliasSingleWrite", "AcceptBoth", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: shared},
+		{Value: runtime.Empty(), Reference: shared},
+	})
+	if err != nil {
+		t.Fatalf("invoke aliased array: %v", err)
+	}
+	if shared.reads != 1 {
+		t.Fatalf("versioned array snapshots = %d, want exactly one", shared.reads)
+	}
+	if len(shared.calls) != 1 || shared.calls[0] != "v0" {
+		t.Fatalf("array CAS calls = %#v, want one commit using v0", shared.calls)
+	}
+	if shared.version != 1 {
+		t.Fatalf("array version = %d, want 1", shared.version)
 	}
 }
