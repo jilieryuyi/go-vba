@@ -457,3 +457,75 @@ func TestHostProcedureAllowsIndependentHostLocationsToAcquireLeasesInParallel(t 
 		t.Fatalf("second location = %d, want 11", got)
 	}
 }
+
+func TestAcquireHostArgumentLeasesAggregatesMultipleReleaseFailures(t *testing.T) {
+	events := []string{}
+	firstErr := errors.New("first release failed")
+	secondErr := errors.New("second release failed")
+	first := &leaseAwareHostReference{identity: "a-location", value: runtime.Long(1), events: &events, releaseErr: firstErr}
+	second := &leaseAwareHostReference{identity: "z-location", value: runtime.Long(2), events: &events, releaseErr: secondErr}
+	release, err := acquireHostArgumentLeases([]hostArgumentLeaseRequest{
+		{key: "identity:z-location", reference: second},
+		{key: "identity:a-location", reference: first},
+	})
+	if err != nil {
+		t.Fatalf("acquire leases: %v", err)
+	}
+	err = release()
+	if !errors.Is(err, firstErr) || !errors.Is(err, secondErr) {
+		t.Fatalf("release error = %v, want both release failures", err)
+	}
+	want := []string{"acquire:a-location", "acquire:z-location", "release:z-location", "release:a-location"}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+	if first.held != 0 || second.held != 0 {
+		t.Fatalf("leases still held: %d/%d", first.held, second.held)
+	}
+}
+
+type panicReadLeaseHostReference struct {
+	held int
+}
+
+func (*panicReadLeaseHostReference) Write(runtime.Variant) error { return nil }
+func (*panicReadLeaseHostReference) Read() (runtime.Variant, error) {
+	panic("Host Read exploded")
+}
+func (r *panicReadLeaseHostReference) AcquireArgumentLease() (func() error, error) {
+	r.held++
+	return func() error {
+		r.held--
+		return nil
+	}, nil
+}
+
+func TestHostProcedureReleasesLeaseWhenHostReadPanics(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseReadPanic",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	reference := &panicReadLeaseHostReference{}
+	func() {
+		defer func() {
+			if recovered := recover(); recovered == nil {
+				t.Fatal("expected Host Read panic to propagate")
+			}
+		}()
+		_, _, _ = ctx.InvokePublicProcedureWithHostArguments("HostLeaseReadPanic", "Mutate", []HostCallArgument{
+			{Value: runtime.Empty(), Reference: reference},
+		})
+	}()
+	if reference.held != 0 {
+		t.Fatalf("lease remains held after Host Read panic: %d", reference.held)
+	}
+}
