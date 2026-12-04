@@ -3,7 +3,7 @@
 - 新增 `internal/interpreter/property_set_optional_default_test.go`。
 - 使用对象属性的 Property Get/Set 配对，索引参数均为带默认值的 Optional Long；执行 `Set holder.Child = child` 时省略索引，通过类内观测方法验证 Setter 实际收到默认值 5，并确认对象引用可由 Getter 读回。
 - 测试提交：`1c17e695bcd0183ec38433bc7dd0d2b3f80bcf4a`。
-- 尚无 Go Runner 执行证据；测试待 CI 验收。
+- CI Run 47262752773（Go 1.23）返回 failure，但 Job 144805970744 未提供 steps/logs_url，当前无法判断源码测试结果；测试待可用日志验收。
 - 下一步：补齐 Property Let/Set 的 ByRef 参数写回与命名索引调用覆盖；之后统一检查普通过程与属性访问器的 Missing/ParamArray 绑定差异。
 
 ---
