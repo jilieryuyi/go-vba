@@ -191,17 +191,14 @@ func MapError(err error) *RuntimeError {
 		return nil
 	}
 
-	// A host adapter is authoritative when it supplies an explicit VBA number.
-	// Inspect it before RuntimeError so a wrapped host error cannot lose that
-	// number merely because its Cause already contains a RuntimeError.
+	// Host wrappers may be nested (for example, an Office adapter wrapping
+	// a transport adapter). Map the cause first so inner metadata is retained,
+	// then let each outer wrapper override only the fields it explicitly sets.
 	var host *HostError
 	if errors.As(err, &host) {
-		var nested *RuntimeError
-		if errors.As(host.Cause, &nested) {
-			copy := *nested
-			// RuntimeError owns a mutable call-stack slice. A HostError wrapper
-			// must not reintroduce aliasing when it enriches a copied error.
-			copy.CallStack = append([]ErrorFrame(nil), nested.CallStack...)
+		if mappedCause := MapError(host.Cause); mappedCause != nil {
+			copy := *mappedCause
+			copy.CallStack = append([]ErrorFrame(nil), mappedCause.CallStack...)
 			if host.Number != 0 {
 				copy.Number = host.Number
 			}
@@ -226,7 +223,6 @@ func MapError(err error) *RuntimeError {
 			}
 			return &copy
 		}
-
 		number := host.Number
 		if number == 0 {
 			number = classifyError(host.Cause)
