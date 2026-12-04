@@ -6227,3 +6227,14 @@
 - 新增 receiver-type 绑定测试提交 `37f4ad7` 对应 Actions Run `47330013885`，结论 failure。
 - Job `145030987903`（Test Go 1.23）未返回 steps 或 logs_url，仍无法确认失败发生在 Runner 初始化还是 Go 测试执行阶段。
 - 本轮随后修正了 resolver import 排版并增加 nil resolver 防护；没有本地 Go 工具链结果，相关改动均未验收。
+
+---
+
+# 2026-12-04 ByVal 对象数组参数身份绑定
+
+- 在 `invokeProcedureDeclaration` 的 ByVal 参数分支补齐数组参数路径：要求数组形态和声明数组 cell；检查已分配数组的 rank；对对象数组按参数声明的 Class 名称与 ProjectIdentity 校验实参 cell 的元素声明身份。
+- ByVal 参数仍然进入独立 frame cell（值按现有 Variant/Array 复制语义传入），但现在会把 `arrayDeclared`、元素对象类型/身份、元素默认值、固定长度 String 元素长度、Enum 身份和 UDT 身份元数据一并初始化，避免被调过程内的 ReDim/元素赋值把对象数组降级成无类型数组。
+- 新增 `TestByValObjectArrayParameterEnforcesProjectIdentity`：同名 Customer 分属 CRM/Billing，Billing 数组传给 CRM 的 ByVal Customer() 参数必须拒绝，CRM 自身数组允许。
+- 代码提交：`2fc38a8`（ByVal 数组身份校验和元数据复制）、`dc67517`（默认值初始化修正）、`eab8736`（固定长度字符串元素元数据）、`becf455`（跨项目同名数组回归测试）。
+- CI Run `47330781881`（Job `145033556298`，Go 1.23）结论 failure，但 Jobs API 未返回 steps 或 logs_url；目前仍无法确认 Runner 是否实际执行。没有本地 Go 工具链执行结果，不宣称 gofmt / go test / go vet 通过。
+- 下一步：补齐 ByVal 数组参数在过程体内的元素写入身份约束和 ReDim Preserve/Erase 后元数据保留测试；随后检查函数/Property Get 返回数组时声明元数据是否完整，并继续覆盖 ByRef/ByVal 对象参数和返回值的同名跨项目隔离。
