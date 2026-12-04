@@ -129,9 +129,8 @@ func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument,
 	if c == nil || bound == nil {
 		return nil, fmt.Errorf("%w: invalid external argument binding context", ErrUnsupportedArgument)
 	}
-	// Reuse the semantic binder as the single source of truth for positional
-	// and named argument shape. Perform this preflight before evaluating any
-	// source expression so malformed calls cannot trigger partial side effects.
+	// Bind once to obtain the source-index -> parameter-slot plan. This is the
+	// only place where external named/positional argument mapping is decided.
 	shape := make([]semantic.ExternalArgument, len(arguments))
 	for i, argument := range arguments {
 		if argument == nil || argument.Value == nil {
@@ -140,46 +139,30 @@ func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument,
 		_, missing := argument.Value.(*ast.MissingExpression)
 		shape[i] = semantic.ExternalArgument{Name: argument.Name, Missing: missing}
 	}
-	if _, err := bound.BindArguments(shape); err != nil {
+	plannedSlots, err := bound.BindArguments(shape)
+	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnsupportedArgument, err)
+	}
+	sourceParameters := make([]int, len(arguments))
+	for i := range sourceParameters {
+		sourceParameters[i] = -1
+	}
+	for parameterIndex, slot := range plannedSlots {
+		for _, sourceIndex := range slot.SourceIndices {
+			if sourceIndex < 0 || sourceIndex >= len(sourceParameters) || sourceParameters[sourceIndex] != -1 {
+				return nil, fmt.Errorf("%w: invalid external argument plan for parameter %s", ErrUnsupportedArgument, slot.Parameter.Name)
+			}
+			sourceParameters[sourceIndex] = parameterIndex
+		}
 	}
 
 	supplied := make([]semantic.ExternalArgument, len(arguments))
-	visible := make([]int, 0, len(bound.Member.Parameters))
-	byName := make(map[string]int, len(bound.Member.Parameters))
-	for i, parameter := range bound.Member.Parameters {
-		if parameter.IsLCID || parameter.IsRetval {
-			continue
-		}
-		visible = append(visible, i)
-		byName[normalizeIdentifier(parameter.Name)] = i
-	}
-	nextPositional := 0
+	// Evaluation remains in source order even when named arguments reorder
+	// their destination slots.
 	for i, argument := range arguments {
-		if argument == nil || argument.Value == nil {
-			return nil, fmt.Errorf("%w: invalid external member argument %d", ErrUnsupportedArgument, i+1)
-		}
-		parameterIndex := -1
-		if strings.TrimSpace(argument.Name) != "" {
-			var ok bool
-			parameterIndex, ok = byName[normalizeIdentifier(argument.Name)]
-			if !ok {
-				return nil, fmt.Errorf("%w: unknown external parameter %q", ErrUnsupportedArgument, argument.Name)
-			}
-		} else {
-			if nextPositional >= len(visible) {
-				if len(visible) == 0 || !bound.Member.Parameters[visible[len(visible)-1]].IsParamArray {
-					return nil, fmt.Errorf("%w: too many external member arguments", ErrUnsupportedArgument)
-				}
-				parameterIndex = visible[len(visible)-1]
-			} else {
-				parameterIndex = visible[nextPositional]
-				if !bound.Member.Parameters[parameterIndex].IsParamArray {
-					nextPositional++
-				} else {
-					nextPositional = len(visible)
-				}
-			}
+		parameterIndex := sourceParameters[i]
+		if parameterIndex < 0 || parameterIndex >= len(bound.Member.Parameters) {
+			return nil, fmt.Errorf("%w: external argument %d has no planned parameter", ErrUnsupportedArgument, i+1)
 		}
 		parameter := bound.Member.Parameters[parameterIndex]
 		_, missing := argument.Value.(*ast.MissingExpression)
@@ -194,7 +177,9 @@ func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument,
 					return nil, fmt.Errorf("%w: ByRef parameter %s argument %d: %v", ErrUnsupportedArgument, parameter.Name, i+1, err)
 				}
 				value, evalErr := c.Evaluate(argument.Value)
-				if evalErr != nil { return nil, evalErr }
+				if evalErr != nil {
+					return nil, evalErr
+				}
 				temporary := &variable{name: parameter.Name + " (ByVal temporary)", value: value.Clone()}
 				supplied[i] = semantic.ExternalArgument{
 					Name: argument.Name, Value: value.Clone(),
@@ -206,7 +191,9 @@ func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument,
 				return nil, fmt.Errorf("%w: ByRef parameter %s argument %d is constant", ErrUnsupportedArgument, parameter.Name, i+1)
 			}
 			value, err := cell.currentValue()
-			if err != nil { return nil, err }
+			if err != nil {
+				return nil, err
+			}
 			supplied[i] = semantic.ExternalArgument{
 				Name: argument.Name, Value: value.Clone(),
 				Reference: &externalVariableReference{cell: cell},
