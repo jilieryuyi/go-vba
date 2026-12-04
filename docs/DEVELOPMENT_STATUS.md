@@ -7928,3 +7928,12 @@
 
 
 - 补充多位置补偿测试：前一位置 CAS 成功，后一位置版本冲突；补偿 CAS 实际恢复原值却返回空令牌。解释器同时保留原始冲突与令牌契约错误，并在 RollbackErrors 中标记补偿不确定性。测试提交：2f344213fd33d8fd9bbdf409bbb14a77371fe0c2。
+
+## 2026-12-05 — Versioned Host array metadata drift matrix
+
+- 扩展 `TestHostProcedureVersionedArrayRejectsEverySnapshotMetadataDrift`，覆盖 `Fixed` 与 `ElementTypeIdentity` 的独立漂移；每个快照都保持自身 metadata 结构有效，确保测试针对 preflight 与原子 snapshot 的一致性比较。
+- 新增 `TestHostProcedureVersionedArrayRejectsObjectTypeMetadataDrift`，分别覆盖 `ObjectTypeName` 与 `ObjectTypeIdentity` 漂移；使用 Variant 对象数组，使快照 metadata 满足对象数组声明约束。
+- 所有用例验证在 VBA 执行前拒绝、只采样一次 preflight metadata 和原子 snapshot、不发生 CAS；带后续标量参数的用例同时确认其未写回。
+- 测试提交：`967dee3ff7ded2653befca28b4e7a590f084d97a`、`12e5849b42d94827a46698a907bffa0a5162a63f`。
+- 当前尚无对应 push workflow run，也未在本环境运行 Go 工具链；不得将测试代码已提交视为 gofmt、定向测试、全量测试、race 或 vet 通过。
+- 下一步：验证 metadata equality helper 是否覆盖所有字段，并取得可诊断 Go 1.23 执行结果；随后补充 lease + versioned array wrapper 的共同事务句柄一致性测试。
