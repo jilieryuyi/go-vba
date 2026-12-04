@@ -777,3 +777,40 @@ func TestResolveVBATypeKindPrefersCurrentModuleTypeOverProjectUDT(t *testing.T) 
 		})
 	}
 }
+
+
+func TestRegisterClassModulesOrdersDependenciesAcrossProjectIdentities(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	implementation := &ast.Module{
+		Name: "RemoteClient", Kind: ast.ClassModule, Implements: []string{"IRemote"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IRemote_Ping",
+			ReturnType: longType,
+			Body:       parseStatementsForContext("_IRemote_Ping = 1"),
+		}},
+	}
+	contract := &ast.Module{
+		Name: "IRemote", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Ping",
+			ReturnType: longType,
+		}},
+	}
+	identities := map[*ast.Module]string{
+		implementation: "project.remote-client",
+		contract:       "project.remote-contract",
+	}
+	if err := ctx.registerClassModulesWithIdentities([]*ast.Module{implementation, contract}, identities); err != nil {
+		t.Fatalf("register cross-project class graph: %v", err)
+	}
+	if got, want := ctx.classes["iremote"].projectIdentity, identities[contract]; got != want {
+		t.Fatalf("contract Project Identity = %q, want %q", got, want)
+	}
+	if got, want := ctx.classes["remoteclient"].projectIdentity, identities[implementation]; got != want {
+		t.Fatalf("implementation Project Identity = %q, want %q", got, want)
+	}
+	if len(ctx.classes["remoteclient"].implements) != 1 || !strings.EqualFold(ctx.classes["remoteclient"].implements[0], "IRemote") {
+		t.Fatalf("RemoteClient Implements = %#v, want IRemote", ctx.classes["remoteclient"].implements)
+	}
+}
