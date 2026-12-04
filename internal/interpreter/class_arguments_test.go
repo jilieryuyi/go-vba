@@ -785,3 +785,105 @@ func TestHostObjectDefaultMemberUsesUnifiedInvocationContract(t *testing.T) {
 		t.Fatalf("default property result = %d, want 44", number)
 	}
 }
+
+
+func TestClassMethodArgumentExpressionsEvaluateInSourceOrder(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "ClassArgumentEvaluationOrder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "sequence", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "NextValue", ReturnType: longType,
+				Body: parseStatementsForContext("sequence = sequence + 1\nNextValue = sequence"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "Combine", ReturnType: longType,
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByVal},
+					{Name: "second", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("Combine = first * 10 + second"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatal(err)
+	}
+	object, err := ctx.Evaluate(parseExpressionForContext("New ClassArgumentEvaluationOrder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("service", object); err != nil {
+		t.Fatal(err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("service.Combine(second:=service.NextValue(), first:=service.NextValue())"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, convErr := value.Int64(); convErr != nil || got != 21 {
+		t.Fatalf("named class method result = %v, %v; want 21", value, convErr)
+	}
+	sequence, err := ctx.Evaluate(parseExpressionForContext("service.sequence"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, convErr := sequence.Int64(); convErr != nil || got != 2 {
+		t.Fatalf("class argument side effects = %v, %v; want 2", sequence, convErr)
+	}
+}
+
+func TestInvalidClassMethodArgumentShapeDoesNotEvaluateEarlierArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "ClassArgumentPreflight",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "sequence", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "NextValue", ReturnType: longType,
+				Body: parseStatementsForContext("sequence = sequence + 1\nNextValue = sequence"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "Accept",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByVal},
+					{Name: "second", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("0")},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatal(err)
+	}
+	object, err := ctx.Evaluate(parseExpressionForContext("New ClassArgumentPreflight"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("service", object); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, expression := range []string{
+		"service.Accept(service.NextValue(), unknown:=1)",
+		"service.Accept(first:=1, service.NextValue())",
+		"service.Accept(first:=1, FIRST:=2)",
+	} {
+		t.Run(expression, func(t *testing.T) {
+			if _, callErr := ctx.Evaluate(parseExpressionForContext(expression)); callErr == nil {
+				t.Fatalf("%s: expected argument binding error", expression)
+			}
+			sequence, evalErr := ctx.Evaluate(parseExpressionForContext("service.sequence"))
+			if evalErr != nil {
+				t.Fatal(evalErr)
+			}
+			if got, convErr := sequence.Int64(); convErr != nil || got != 0 {
+				t.Fatalf("%s evaluated an earlier argument: sequence = %v, %v; want 0", expression, sequence, convErr)
+			}
+		})
+	}
+}
