@@ -1,3 +1,15 @@
+## 2026-12-05 — Host ByRef 写回、补偿与 Lease 释放的联合错误
+
+- [x] 增加多 Host location 场景：前一位置提交成功，后一位置写回失败，逆序补偿也失败，同时多个 Lease release 返回错误。
+- [x] 验证调用方可通过 `errors.As` 同时发现 `HostArgumentWriteError` 与 `HostArgumentLeaseReleaseError`。
+- [x] 验证 `errors.Is` 可分别发现主写回错误、每个补偿错误和每个 Lease release 错误。
+- [x] 验证部分提交失败时 `WritesCommitted=false`，且所有 Lease release callback 均已执行。
+- [ ] 继续定义 Host Adapter 对 release callback 返回错误后的资源隔离、重试与恢复契约。
+
+测试提交：`368b616`。尚未获得可诊断 CI 日志；未执行本地 gofmt/test/race/vet。
+
+---
+
 ## 2026-12-05 — Host ByRef Lease Release 结果分类
 
 - [x] 为 lease release 错误提供独立类型 `HostArgumentLeaseReleaseError`，保留原始错误链。
