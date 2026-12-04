@@ -1,3 +1,14 @@
+# 2026-12-04 Class 实例身份传播与 Set 赋值身份校验
+
+- `classInstance` 新增 `VBATypeIdentity()` 与 `VBAProjectIdentity()`，从其持有的 `classDefinition` 直接暴露所属项目身份。VBA 可见类型名 `VBATypeName()` 保持原样，避免把内部身份暴露为用户层名称。
+- `variable` 增加 `declaredObjectIdentity`；对象变量执行 `Set` 时，在既有 VBA 类型名检查之后增加身份精确匹配。Nothing 仍可赋值；未绑定身份的旧变量与 Host 对象继续沿用既有兼容路径。
+- Class 字段和 Class 方法参数的对象声明在运行时绑定其可解析的 Class Identity；身份检查只对身份已知的声明启用。
+- 新增测试覆盖实例的类型名/项目身份暴露，以及同名 Customer 对象跨项目赋值被拒绝、同项目赋值被接受。
+- 当前限制：标准模块变量、过程参数和函数返回值的声明身份传播还需继续接入；ByRef 参数的静态声明兼容检查与语义分析绑定也尚未全面身份化。因此本轮是运行时身份传播的一部分，不代表所有声明路径已完成。
+- 最新 Actions Run `47296351250` 的 Job `144916744471` 为 failure，但未返回 steps 或 logs_url；无法判断是否为源码测试失败。未执行本地 Go 命令，不声称 gofmt/go test/go vet 通过。
+
+---
+
 # 2026-12-04 身份化 Class Registry 首版
 
 - 在 EvaluationContext 增加 `classesByIdentity`，以 `ProjectIdentity + normalized ClassName` 建立独立索引；Class 定义在保留传统名称索引的同时登记到身份索引。
