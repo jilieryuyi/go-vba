@@ -2189,6 +2189,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				if err := validateObjectType(value, objectType); err != nil {
 					return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
 				}
+				if objectType != "" && value.Kind() == runtime.ObjectKind {
+					viewed, viewErr := interfaceViewValue(value, objectType)
+					if viewErr != nil {
+						return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, viewErr)
+					}
+					value = viewed
+				}
 				if parameter.Type != nil {
 					_, kind, typed, err := c.variableDefault(parameter.Type)
 					if err != nil {
