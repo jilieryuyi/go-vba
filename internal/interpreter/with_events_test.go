@@ -532,7 +532,7 @@ func TestWithEventsHandlerResumeNextHandlesItsOwnError(t *testing.T) {
 	}
 }
 
-func TestOuterHandlerResumeNextHandlesNestedEventCallbackError(t *testing.T) {
+func TestOuterHandlerGoToResumeNextHandlesNestedEventCallbackError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	makeSource := func(name string) *ast.Module {
@@ -559,7 +559,7 @@ func TestOuterHandlerResumeNextHandlesNestedEventCallbackError(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "outer_Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("On Error Resume Next\ninner.FireChanged(value + 1)\ncapturedSource = Err.Source\ncapturedDescription = Err.Description\nlastValue = value + 100"),
+				Body: parseStatementsForContext("On Error GoTo Failed\ninner.FireChanged(value + 1)\nlastValue = value + 100\nExit Sub\nFailed:\ncapturedSource = Err.Source\ncapturedDescription = Err.Description\nResume Next"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "inner_Changed",
@@ -608,12 +608,12 @@ func TestOuterHandlerResumeNextHandlesNestedEventCallbackError(t *testing.T) {
 	callerModule := ctx.currentModule
 	callerObjectKind := ctx.currentObject.Kind()
 	if err := ctx.Execute(parseStatementsForContext("outerSource.FireChanged(7)")); err != nil {
-		t.Fatalf("outer handler Resume Next should consume nested callback error: %v", err)
+		t.Fatalf("outer handler GoTo/Resume Next should consume nested callback error: %v", err)
 	}
 	last, err := ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
 	if err != nil { t.Fatal(err) }
 	if got, _ := last.Int64(); got != 107 {
-		t.Fatalf("outer handler did not continue after nested callback error: LastValue=%d, want 107", got)
+		t.Fatalf("outer handler Resume Next did not continue after nested callback error: LastValue=%d, want 107", got)
 	}
 	errNumber, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
 	if err != nil { t.Fatal(err) }
@@ -635,7 +635,7 @@ func TestOuterHandlerResumeNextHandlesNestedEventCallbackError(t *testing.T) {
 		t.Fatalf("Err.Description captured by outer handler = %q, want inner callback failed", got)
 	}
 	if ctx.resumeNext {
-		t.Fatal("outer handler Resume Next leaked into the root caller")
+		t.Fatal("outer handler GoTo/Resume Next state leaked into the root caller")
 	}
 	if ctx.procedures == nil || len(ctx.procedures) != len(callerProcedures) || ctx.Options != callerOptions || ctx.currentModule != callerModule || ctx.currentObject.Kind() != callerObjectKind {
 		t.Fatal("root caller class/module/procedure/options frame was not restored after nested callback error")
