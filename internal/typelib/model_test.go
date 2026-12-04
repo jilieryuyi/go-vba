@@ -171,3 +171,42 @@ func TestLibraryValidateRejectsInvalidAutomationMetadata(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRegistryReturnsIsolatedStructuralSnapshots(t *testing.T) {
+	registry := NewRegistry()
+	source := sampleLibrary()
+	if err := registry.Register(source); err != nil {
+		t.Fatal(err)
+	}
+
+	// Mutating the source after registration must not alter the registered copy.
+	source.Types[0].Name = "MutatedSource"
+	source.Types[0].Members[0].Parameters[0].Name = "mutatedParameter"
+
+	first, err := registry.LoadTypeLibrary(context.Background(), Identity{
+		GUID: "{LIB-GUID}", Version: "1.0", LCID: "0",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Types[0].Name != "IWidget" || first.Types[0].Members[0].Parameters[0].Name != "fileName" {
+		t.Fatalf("registered snapshot changed with source mutation: %#v", first)
+	}
+
+	// Mutating one loaded copy must not affect later loads.
+	first.Types[0].Name = "MutatedRead"
+	first.Types[0].Members[0].Parameters[0].Name = "mutatedReadParameter"
+	second, err := registry.LoadTypeLibrary(context.Background(), Identity{
+		GUID: "{LIB-GUID}", Version: "1.0", LCID: "0",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Types[0].Name != "IWidget" || second.Types[0].Members[0].Parameters[0].Name != "fileName" {
+		t.Fatalf("loaded snapshot mutation leaked into registry: %#v", second)
+	}
+	if first == second {
+		t.Fatal("registry returned the same library pointer to independent callers")
+	}
+}
