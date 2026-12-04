@@ -3777,3 +3777,14 @@
 - 相关提交：`903b248a9cda76b0a178aadd7cd7bde8794e022b`、`c06ec751d5c456bb5544f34f7c72a7b729ec2628`。
 - 使用顺序：先 `root.ResolveTypeLibrariesGraph(ctx, provider)`，成功后建立运行时 `RegisterProjectReference` 图，最后 `runtimeContext.RegisterProjectTypeLibraries(root)`。现有 `ResolveTypeLibraries` 保留为单项目兼容 API。
 - 本轮未获得本地 Go 编译/测试执行环境；需要在 Go 1.23 环境运行 `gofmt -w internal/project/typelibraries.go internal/project/typelibraries_test.go`、`go test ./internal/project ./internal/interpreter ./internal/typelib`、`go test ./...` 和 `go vet ./...`。不得把 GitHub Actions 的无步骤 failure 当成源码测试结果。
+
+
+## 2026-12-04 — 外部 Type Library Enum 成员与常量求值
+
+- `BuildProjectScopes` 现在将已导入 Type Library 中 Enum 的常量成员作为 `ExternalMemberSymbol` 注入 `TypeLibraries` scope；遵循现有 `seenExternalNames` 和 Type Library 引用顺序，避免后续库的同名符号覆盖先出现的定义。成员符号保留 Enum 名称、ExternalType、Library 和原始 Member 元数据。
+- `EvaluateConstantExpression` 支持 `EnumName.MemberName` 与可见的未限定外部枚举成员；支持整数、有符号/无符号整数、float32/float64、string、bool 的标准化常量载荷。超出 int64 范围的 uint64 返回 overflow；未知宿主载荷 fail-closed，不做字符串化猜测。
+- 同步扩展 Optional 参数默认值的常量判定和求值路径：外部 Enum 成员可用于常量默认表达式，不只是在普通常量求值 API 中可用。
+- 新增测试覆盖外部 Enum 成员进入 scope、未限定成员求值、限定成员求值、Optional 默认值求值以及不支持的宿主载荷拒绝。
+- 实现提交：`b10a1c422d6d1ed02bb94d2990994902c2afc234`、`ae89c85682d23bcebd785b3fdb176f808f041584`、`cae77b4960153e613d6ad615ded0daf4fd556f1c`、`8fcaa1f5c7deb4660f309bf7601aef9f2bb3198a`；测试提交：`196d564f7e385081fd688e6be6114cd76df04cfa`、`e4b0e0c21f82b025c479e0cd5aafbbf577d021fe`。
+- 边界：该改动完成的是 ProjectScopes/compile-time constant 语义层注入，不代表解释器运行期已把所有 Type Library 常量注册进 `EvaluationContext.Variables`；后续需基于现有执行入口明确连接语义分析结果与运行时环境，并处理本地声明遮蔽及 Option Explicit 的一致性。
+- 待真实 Go 1.23 环境执行 `gofmt -w internal/semantic/project_scopes.go internal/semantic/constant_eval.go internal/semantic/qualified_constant_defaults.go internal/semantic/parameter_defaults.go internal/semantic/external_typelib_test.go`、定向测试、`go test ./...` 和 `go vet ./...`。当前未实际执行，不能宣称通过。
