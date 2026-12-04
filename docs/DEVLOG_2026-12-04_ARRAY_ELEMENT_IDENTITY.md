@@ -22,3 +22,6 @@
 
 - 进一步补齐未分配动态 UDT 数组的身份检查：数组没有元素时，仍从 `ArrayElementDefault` 读取元素默认值携带的 UDT 声明身份，避免空数组绕过跨 Project 类型检查。新增端到端断言，覆盖已分配的外部 UDT 数组与未分配但带外部 UDT 默认类型的动态数组。
 - 实现与测试提交：`a1868551`。该检查只在默认值确实为 UDT 时校验身份；对 Variant/Empty 默认值不擅自推断声明类型。
+
+- 扩展到过程参数边界：新增 `TestByRefUDTArrayParameterRejectsUnallocatedForeignProjectArray`，使用同名 `Record`、不同 Project Identity 的未分配动态数组，验证它不能作为本项目的强类型 ByRef UDT 数组参数传入。该用例覆盖参数绑定入口，而不只是 UDT 字段赋值入口。
+- 参数边界测试提交：`525d5e05`。
