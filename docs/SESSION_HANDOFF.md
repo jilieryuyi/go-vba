@@ -1,3 +1,14 @@
+## 2026-12-05 — Scalar versioned ByRef lease transaction identity
+
+- 修复 `InvokePublicProcedureWithHostArguments` 的标量 ByRef 版本化写回能力协商：当同一非空 ByRef identity 的 lease provider 与 `VersionedArgumentReference` 来自不同 alias wrapper 时，必须同时实现 `HostArgumentTransactionIdentity`，并返回相同的非空 transaction identity。
+- 与此前数组 `VersionedArrayArgumentReference` 的规则对齐。仅有相同 `ArgumentReferenceIdentity` 不足以证明 lease 锁与 CAS version token 属于同一事务域。
+- 不满足契约时，在调用 `ReadWithVersion` 和进入 VBA 过程之前拒绝调用，避免错误锁保护错误版本域。
+- 实现提交：`d38c17a32d66c759ea821eca45256fe99974ea65`。
+- 本轮尚未新增对应标量 alias 回归测试，也未执行本地 gofmt、编译、定向测试、`go test ./...`、race 或 vet；该修复尚未验收。CI 需检查最新提交的实际 job steps/logs。
+- 下一步：补充 lease-only 与 versioned-only 两个不同 alias wrapper 的同事务/异事务测试，断言异事务在任何 versioned Read、VBA 执行和 Host 写回前被拒绝；随后覆盖 lease release 失败与多 location 回滚的组合场景。
+
+---
+
 ## 2026-12-05 — VersionedArray 多候选 alias provider 确定性
 
 - 新增 TestHostProcedureVersionedArraySelectsFirstCapableAliasInArgumentOrder：两个同 identity 的数组 wrapper 都支持 VersionedArrayArgumentReference，验证参数顺序中第一个 provider 执行 snapshot 和 CAS，第二个不参与。
