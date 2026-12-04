@@ -1001,3 +1001,138 @@ func TestClassDefaultMemberNamedByRefIndexArgument(t *testing.T) {
 		t.Fatalf("ByRef indexValue = %d, %v; want 9", updatedValue, err)
 	}
 }
+
+func TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments(t *testing.T) {
+	t.Run("Let", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		longType := &ast.TypeReference{Name: "Long"}
+		module := &ast.Module{
+			Name: "DefaultNamedLet",
+			Kind: ast.ClassModule,
+			Attributes: []*ast.Attribute{{
+				Name: "Item.VB_UserMemId",
+				Value: parseExpressionForContext("0"),
+			}},
+			Declarations: []ast.Declaration{
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+				&ast.ProcedureDeclaration{
+					Kind: ast.PropertyGetProcedure, Name: "Item", Access: ast.PublicAccess,
+					ReturnType: longType,
+					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByRef}},
+					Body: parseStatementsForContext("Item = stored"),
+				},
+				&ast.ProcedureDeclaration{
+					Kind: ast.PropertyLetProcedure, Name: "Item", Access: ast.PublicAccess,
+					Parameters: []*ast.Parameter{
+						{Name: "index", Type: longType, Passing: ast.ByRef},
+						{Name: "newValue", Type: longType, Passing: ast.ByVal},
+					},
+					Body: parseStatementsForContext("index = index + 1\nstored = newValue"),
+				},
+			},
+		}
+		if err := ctx.RegisterClassModule(module); err != nil {
+			t.Fatalf("register default Property Let: %v", err)
+		}
+		item, err := ctx.Evaluate(parseExpressionForContext("New DefaultNamedLet"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.DeclareVariable("item", item); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.DeclareVariable("indexValue", runtime.Long(3)); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.Execute(parseStatementsForContext("item(index:=indexValue) = 41")); err != nil {
+			t.Fatalf("assign through named default Property Let: %v", err)
+		}
+		updated, err := ctx.Evaluate(parseExpressionForContext("indexValue"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if value, _ := updated.Int64(); value != 4 {
+			t.Fatalf("Let ByRef index = %v, want 4", updated)
+		}
+		got, err := ctx.Evaluate(parseExpressionForContext("item(4)"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if value, _ := got.Int64(); value != 41 {
+			t.Fatalf("default Property Let value = %v, want 41", got)
+		}
+	})
+
+	t.Run("Set", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		longType := &ast.TypeReference{Name: "Long"}
+		objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+		module := &ast.Module{
+			Name: "DefaultNamedSet",
+			Kind: ast.ClassModule,
+			Attributes: []*ast.Attribute{{
+				Name: "Item.VB_UserMemId",
+				Value: parseExpressionForContext("0"),
+			}},
+			Declarations: []*ast.Declaration{
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: objectType}}},
+				&ast.ProcedureDeclaration{
+					Kind: ast.PropertyGetProcedure, Name: "Item", Access: ast.PublicAccess,
+					ReturnType: objectType,
+					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByRef}},
+					Body: parseStatementsForContext("Set Item = stored"),
+				},
+				&ast.ProcedureDeclaration{
+					Kind: ast.PropertySetProcedure, Name: "Item", Access: ast.PublicAccess,
+					Parameters: []*ast.Parameter{
+						{Name: "index", Type: longType, Passing: ast.ByRef},
+						{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+					},
+					Body: parseStatementsForContext("index = index + 1\nSet stored = newValue"),
+				},
+			},
+		}
+		if err := ctx.RegisterClassModule(module); err != nil {
+			t.Fatalf("register default Property Set: %v", err)
+		}
+		item, err := ctx.Evaluate(parseExpressionForContext("New DefaultNamedSet"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		child := runtime.ObjectValue(&testHostObject{})
+		if err := ctx.DeclareVariable("item", item); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.DeclareVariable("child", child); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.DeclareVariable("indexValue", runtime.Long(6)); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.Execute(parseStatementsForContext("Set item(index:=indexValue) = child")); err != nil {
+			t.Fatalf("assign through named default Property Set: %v", err)
+		}
+		updated, err := ctx.Evaluate(parseExpressionForContext("indexValue"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if value, _ := updated.Int64(); value != 7 {
+			t.Fatalf("Set ByRef index = %v, want 7", updated)
+		}
+		got, err := ctx.Evaluate(parseExpressionForContext("item(7)"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		gotObject, err := got.Object()
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantObject, err := child.Object()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if gotObject != wantObject {
+			t.Fatalf("default Property Set object = %T, want same reference %T", gotObject, wantObject)
+		}
+	})
+}
