@@ -8001,3 +8001,10 @@
 - 测试提交：`1e3a1cd627883bb5685a072148cd5e8a1857199b`；格式整理提交：`8c1f15eb7f8798d15dad8b4d4429201e8b1b005b`。
 - Go 1.23 Actions Run #6031 结束为 failure；Job `145402537456` 返回 `steps=null`、`logs_url=null`，Check Run 有一条 annotation，但当前连接无法读取 annotations endpoint。新增测试尚无有效执行证据；未宣称通过。
 - 该测试只覆盖同步、不同 Host location 的嵌套调用，不代表同一不可重入 Lease 的递归获取安全，也不代表 EvaluationContext 支持并发访问。
+
+## 2026-12-05 — 嵌套 Host 调用中的 VBA 运行时错误隔离
+
+- 新增 `TestHostProcedureNestedRuntimeErrorDoesNotCorruptOuterInvocation`：外层 Host ByRef `Read()` 回调同步重入同一 `EvaluationContext`，内层 Public Procedure 修改 ByRef staging 后显式 `Err.Raise 722`；Host 回调接收内层错误并继续外层调用。
+- 断言内层错误映射保留 Number/Source/Description；内层失败不会提交其 ByRef staging；内层 Lease 被释放；外层过程仍按自己的模块上下文执行并成功写回；最终调用深度、执行深度、调用栈和当前模块均恢复。
+- 提交：`7ab97f94aeaaa80afa4ee22d08d492e00bfe9e0c`（初始测试）、`dcbc842a189474e4cadb9a8ef1702477bbb0098f`、`199784eb19c7102434429a245f0a16fd132bbf8f`、`d1506173a82d68b9ebd031bbe5ce09bd1a3c9f22`、`7520400e6e8211a6095d973cff8666345843da0c`、`fe014f2fcc726886123a1eca0c0e3f13cd00ee40`（测试修订与格式/转义修正）。
+- 未运行本地 Go 测试；待检查最新 Actions 结果。此前 CI 的 steps/logs 缺失问题仍需独立诊断。
