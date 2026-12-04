@@ -66,14 +66,26 @@ type ArrayArgumentReference interface {
 // ArrayArgumentReferenceIdentity optionally lets array references participate
 // in the same alias grouping as scalar ArgumentReference implementations.
 // Implementations should normally also implement ArgumentReferenceIdentity.
+//
+// When two ByRef wrappers return the same non-empty ArgumentReferenceIdentity,
+// the interpreter treats them as aliases of one Host location: it reads the
+// location once and uses the first wrapper encountered for both commit and
+// rollback writes. Consequently, wrappers sharing an identity MUST have
+// interchangeable Read/Write semantics for that location. An identity must
+// be stable for the duration of an invocation and must not collide across
+// distinct Host locations. This is a behavioral contract; the interpreter
+// cannot verify it by comparing wrapper pointers.
 type ArrayArgumentReferenceIdentity interface {
 	ArrayArgumentReference
 	ArgumentReferenceIdentity
 
 	// ArrayStorageIdentity opts a reference into sharing declaration metadata
 	// snapshots across distinct wrappers for the same Host array storage.
-	// It must identify the same underlying location as
-	// ArgumentReferenceIdentity, but is a separate opt-in because scalar alias
-	// identity alone does not promise wrapper-independent array metadata.
+	// It must be non-empty and equal to ArgumentReferenceIdentity. It must
+	// identify the same underlying location, but is a separate opt-in because
+	// scalar alias identity alone does not promise wrapper-independent array
+	// metadata. Wrappers sharing this identity must expose one coherent array
+	// declaration/storage contract; only the first wrapper's ArrayMetadata
+	// method is sampled for the shared snapshot.
 	ArrayStorageIdentity() string
 }
