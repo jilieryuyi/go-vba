@@ -2889,7 +2889,7 @@ func TestStandardModuleHostByRefUDTArrayReDimPreservePartialWriteFailureRestores
 			t.Fatalf("restored UDT array(%d) declaration = %q/%q (%v/%v), want Record/%q",
 				index, name, gotIdentity, nameErr, identityErr, identity)
 		}
-		field, fieldErr := value.UserDefinedField("Value")
+		field, fieldErr := value.Field("Value")
 		if fieldErr != nil {
 			t.Fatal(fieldErr)
 		}
