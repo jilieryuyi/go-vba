@@ -5904,3 +5904,12 @@
 - Run #5567 / ID `47396781058` 的 `Test (Go 1.23)` Job 为 completed/failure，但 GitHub 返回空 steps、空 artifacts、无 logs URL；独立日志下载返回 BlobNotFound。
 - 仍未获得实际 Go 编译/测试输出。后续需排查 workflow 配置、Actions 权限与 runner 初始化状态；不要把该结果误报为测试通过或源码断言失败。
 
+## 2026-12-05 — 不同 Host 存储位置的 UDT / Enum 数组逆序回滚
+
+- 新增 `TestStandardModuleHostByRefTypedArrayMultiStorageRollbackRestoresInReverseOrder`，同时修改两个独立 Host 数组存储（UDT 与 Enum），在第二个 Host 写回已修改存储后注入失败。
+- 验证第二个位置先恢复、第一个已提交位置随后恢复；两者原始 Bounds、元素值、声明 identity 和 Host metadata 恢复，且结构化错误保留第 2 个输入的失败原因。
+- 代码提交：`4b40b58839c30ebf2b9ad2da8c48f6f47ed3e3da`；开发日志：`42b1f6cc693193b545f5592d161771a64f21dac9`。
+- CI Jobs API 显示此前 Job 约 1 秒内结束，`runner_id=0`、无 runner name/steps；日志和 artifacts 均缺失。疑似 runner 分配或启动前失败，但尚无 annotations 确认。
+- 本地 Go 工具链未运行；新增测试未得到有效执行结果。
+- 下一步：继续诊断 CI runner 分配问题，并覆盖多存储位置中补偿写回本身失败时的错误聚合与不一致状态。
+
