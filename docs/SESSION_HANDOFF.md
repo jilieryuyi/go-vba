@@ -3914,3 +3914,12 @@
 - 新增签名校验测试，覆盖 Long/BSTR 别名、可选尾参数、错误类型、过多参数和不存在的事件。
 - 提交：35b879a4（保留 WithEvents 字段类型）、4e959b3a（签名校验）、fc536799（测试）、4bf56df9（Automation 类型归一）、2283c666（可选参数位置校验）。
 - 限制：当前校验发生在运行时绑定阶段；尚未接入完整的编译期诊断，也尚未实现真实 COM Connection Point adapter。
+
+## 2026-12-04 — Automation 事件参数 ByRef 写回
+
+- 在 `internal/runtime/events.go` 新增 `AutomationEventArgument` 与可选接口 `AutomationEventSource`，保留原有 `EventSource` 的 `[]Variant` 兼容契约。
+- `WithEvents` 绑定优先使用 `AutomationEventSource`。事件回调将参数交给现有 `invokeNamedProcedure` / `bindHostMemberArguments`，复用过程参数绑定、ByRef 临时单元和写回语义；当处理器参数为 ByRef 且宿主事件参数提供 `DispatchReference` 时，将修改值写回宿主引用。
+- 写回错误会返回到事件分发方，并包含 WithEvents 字段、事件名和参数名。宿主未提供引用时仍可按 ByRef 局部临时变量执行，不会伪造宿主写回。
+- 新增 `TestWithEventsAutomationEventWritesBackByRefArgument`，以 LONG [in,out] 事件参数验证处理器对值加 5 后写回宿主引用。
+- 提交：d342c407（runtime 引用型事件契约）、49f75026（解释器写回）、5673835d（测试）。
+- 兼容性边界：旧 `EventSource` 继续只传值；要实现 COM Connection Point 的真实 ByRef 传递，平台 Adapter 必须实现 `AutomationEventSource` 并提供可读写 `DispatchReference`。
