@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -52,9 +53,23 @@ func NewEvaluationContextFromProject(
 	if err := importReferencedTypesUsedByProject(context, model, analysis); err != nil {
 		return nil, analysis, fmt.Errorf("import referenced VBA type dependencies: %w", err)
 	}
+	var localClassModules []*ast.Module
+	for _, module := range model.Modules {
+		if module != nil && module.Syntax != nil && module.Kind == ast.ClassModule {
+			localClassModules = append(localClassModules, module.Syntax)
+		}
+	}
+	if len(localClassModules) > 0 {
+		if err := context.RegisterClassModules(localClassModules); err != nil {
+			return nil, analysis, fmt.Errorf("register VBA project %q Class Modules: %w", model.Name, err)
+		}
+	}
 	for index, module := range model.Modules {
 		if module == nil || module.Syntax == nil {
 			return nil, analysis, fmt.Errorf("VBA project %q module %d has no syntax", model.Name, index)
+		}
+		if module.Kind == ast.ClassModule {
+			continue
 		}
 		if err := context.RegisterModule(module.Syntax); err != nil {
 			return nil, analysis, fmt.Errorf("register VBA project %q module %q: %w", model.Name, module.Name, err)
