@@ -1,3 +1,15 @@
+# 2026-12-04 多目标 ReDim 预检与原子性
+
+- 修改 `internal/interpreter/arrays.go` 的 `executeReDim`：先解析全部目标、读取当前数组、求值 bounds、执行 Variant ReDim，并在隔离的 variable 副本上验证声明类型规范化；所有目标预检通过后再提交。
+- 提交阶段某个 cell 写入失败时，按逆序恢复此前已提交的 cell。对外部宿主 setter 的不可逆副作用无法提供绝对事务保证，代码注释明确了边界。
+- 新增 `TestMultiTargetReDimPreflightsEveryTargetBeforeMutation`：覆盖第二目标是固定数组、第二目标上下界非法时第一动态数组不被提前分配，以及合法多目标 ReDim 一次成功提交。
+- 代码提交：`e3b6006d771305d98b55777790cab247b143601a`；测试提交：`5e8935cafa92197014f580f4bb5bb44484efde88`。
+- Actions Run `47311366580` 已进入 queued；当前未执行完成，不能宣称测试通过。此前连续多个 Run 出现 failure 但无 steps/logs_url；本轮以新 Run 状态为准继续观察。
+- 未在本地运行 gofmt、`go test ./...` 或 `go vet ./...`，不作通过声明。
+- 下一步：补充 ReDim Preserve 多目标预检、同一变量重复目标处理策略，并检查 Class 字段/模块数组在失败回滚时的写入回调行为。
+ 
+---
+
 # 2026-12-04 Class 字段数组的 VBA 语句级生命周期
 
 - 新增 `TestClassTypedArrayLifecycleThroughVBAStatements`，不再只直接调用 `runtime.Variant.ReDim/EraseArray`，而是注册真实 Class Module 并通过公开过程执行 VBA 语句。
