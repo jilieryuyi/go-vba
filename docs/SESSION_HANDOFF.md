@@ -1,3 +1,11 @@
+## 2026-12-04 — Host 数组 ElementDefault 声明身份闭环
+
+- 提交 510b243：修复 Enum/UDT 数组 metadata 的身份不一致漏洞。此前 `ElementTypeIdentity` 可以匹配当前参数声明，但 `ElementDefault` 本身却携带另一个 Project 的 Enum/UDT identity；后续 storage 校验只对比 storage 与这个错误 default，可能错误放行。现在 preflight 同时校验 ElementTypeIdentity 与 ElementDefault 内部的声明名称/identity。
+- 提交 55f1a19：增加 Enum/UDT 两类伪造 metadata 回归用例，确保“正确的独立 identity 字段 + 错误的 ElementDefault identity”会被拒绝。
+- 此修复补齐 metadata 内部一致性，不代表 Host ByRef 数组完整生命周期已经验收。后续仍需端到端验证 Host 读取次数、元素写回、别名、ReDim/Erase 和失败回滚；CI Runner 未分配时不能声称测试通过。
+
+---
+
 ## 2026-12-04 — Host 数组别名 metadata 一致性
 
 - 提交 cce1027：同一 Host reference identity 被多个 ByRef 数组参数引用时，除了校验参数声明类型，还必须保证所有参数看到同一份 storage contract。现在在第一次 Host Read 之前比较 Fixed/Dynamic、Bounds/rank、元素 Variant subtype、Enum/UDT identity、Object 元素类型及 identity。
