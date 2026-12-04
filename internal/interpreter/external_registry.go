@@ -118,11 +118,11 @@ func (c *EvaluationContext) invokeRegisteredExternalMember(
 	if err := validateHostCallArgumentShape(call.Arguments); err != nil {
 		return runtime.Variant{}, true, err
 	}
-	supplied, err := c.evaluateExternalArguments(call.Arguments, bound)
+	slots, err := c.evaluateExternalArgumentSlots(call.Arguments, bound)
 	if err != nil {
 		return runtime.Variant{}, true, err
 	}
-	return c.invokeBoundExternalMember(object, bound, supplied)
+	return c.invokeBoundExternalSlots(object, bound, slots)
 }
 
 func (c *EvaluationContext) evaluateExternalArgumentSlots(arguments []*ast.Argument, bound *semantic.BoundExternalMember) ([]semantic.BoundExternalArgument, error) {
@@ -310,16 +310,16 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		}
 	}
 	read := func() (runtime.Variant, error) {
-		var supplied []semantic.ExternalArgument
+		var slots []semantic.BoundExternalArgument
 		var err error
 		if arguments != nil {
-			supplied, err = c.evaluateExternalArguments(arguments, getBound)
+			slots, err = c.evaluateExternalArgumentSlots(arguments, getBound)
 			if err != nil { return runtime.Variant{}, err }
 		}
 		if getBound == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: default external property %s has no Property Get accessor", ErrUnsupportedMember, memberName)
 		}
-		value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
+		value, _, err := c.invokeBoundExternalSlots(object, getBound, slots)
 		return value, err
 	}
 	write := func(value runtime.Variant, kind ast.AssignmentKind) error {
