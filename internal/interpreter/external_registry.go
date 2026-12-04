@@ -224,7 +224,7 @@ func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument,
 		return nil, err
 	}
 	supplied := make([]semantic.ExternalArgument, len(arguments))
-	for parameterIndex, slot := range slots {
+	for _, slot := range slots {
 		for offset, sourceIndex := range slot.SourceIndices {
 			if sourceIndex < 0 || sourceIndex >= len(supplied) {
 				return nil, fmt.Errorf("%w: invalid external argument source index", ErrUnsupportedArgument)
@@ -243,7 +243,6 @@ func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument,
 				}
 			}
 		}
-		_ = parameterIndex
 	}
 	return supplied, nil
 }
@@ -310,15 +309,11 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		}
 	}
 	read := func() (runtime.Variant, error) {
-		var slots []semantic.BoundExternalArgument
-		var err error
-		if arguments != nil {
-			slots, err = c.evaluateExternalArgumentSlots(arguments, getBound)
-			if err != nil { return runtime.Variant{}, err }
-		}
 		if getBound == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: default external property %s has no Property Get accessor", ErrUnsupportedMember, memberName)
 		}
+		slots, err := c.evaluateExternalArgumentSlots(arguments, getBound)
+		if err != nil { return runtime.Variant{}, err }
 		value, _, err := c.invokeBoundExternalSlots(object, getBound, slots)
 		return value, err
 	}
