@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -25,7 +26,7 @@ func (r *transactionalHostScalarReference) Read() (runtime.Variant, error) {
 
 func (r *transactionalHostScalarReference) Write(value runtime.Variant) error {
 	r.writes++
-	*r.events = append(*r.events, r.name+":"+string(rune('0'+r.writes)))
+	*r.events = append(*r.events, fmt.Sprintf("%s:%d", r.name, r.writes))
 	if err := r.failAt[r.writes]; err != nil {
 		return err
 	}
