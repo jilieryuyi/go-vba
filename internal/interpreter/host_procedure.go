@@ -15,6 +15,32 @@ import (
 var ErrHostArgumentVersionConflict = runtime.ErrHostArgumentVersionConflict
 
 // HostArgumentRollbackError describes a failed attempt to restore one Host-owned ByRef location.
+// HostArgumentLeaseReleaseError reports a failure while releasing invocation
+// leases. WritesCommitted distinguishes a post-commit cleanup failure from a
+// release failure on an invocation that never completed Host write-back.
+type HostArgumentLeaseReleaseError struct {
+	Cause          error
+	WritesCommitted bool
+}
+
+func (e *HostArgumentLeaseReleaseError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	phase := "before Host write-back completed"
+	if e.WritesCommitted {
+		phase = "after Host writes were committed"
+	}
+	return fmt.Sprintf("release Host ByRef invocation leases %s: %v", phase, e.Cause)
+}
+
+func (e *HostArgumentLeaseReleaseError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Cause
+}
+
 type HostArgumentRollbackError struct {
 	InputIndex int
 	Err error
@@ -142,9 +168,12 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	if leaseErr != nil {
 		return runtime.Variant{}, updated, leaseErr
 	}
+	hostWritesCommitted := false
 	defer func() {
 		if releaseErr := releaseLeases(); releaseErr != nil {
-			err = errors.Join(err, fmt.Errorf("release Host ByRef invocation leases: %w", releaseErr))
+			err = errors.Join(err, &HostArgumentLeaseReleaseError{
+				Cause: releaseErr, WritesCommitted: hostWritesCommitted,
+			})
 		}
 	}()
 
@@ -498,6 +527,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			return result, updated, writeFailure
 		}
 	}
+	hostWritesCommitted = true
 	for inputIndex, stage := range inputStage {
 		updated[inputIndex].Value = stage.value.Clone()
 	}
