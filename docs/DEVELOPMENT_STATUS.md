@@ -7962,3 +7962,4 @@
 - 断言最终值为 200，且成功快照/CAS 次数各为 200，用于检测跨 Context 的 lost update。
 - 测试提交：`27c7ae7fb9c98dc49665fa96e69b0e89e034ebd8`、`25a93062973640077e79cd7df960dd226ce5f35e`。
 - 最新 Go 1.23 Actions Run #6001 对应提交 `25a9306`，3 秒内失败；Jobs API 未返回 steps，无法取得可诊断日志。尚不能据此判断新增并发测试是否执行或通过；本地未运行 Go 工具链。
+- 并发协议文档补充：`docs/HOST_ADAPTER_CONCURRENCY.md` 明确 lease 在数组 metadata preflight 之前获取，并新增共同事务身份、跨 Context 数组并发验证及 Lease 重入/线程亲和契约。提交：`eeda9ba645c3b140612e718679c59d4aa3a2d346`。
