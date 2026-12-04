@@ -5753,3 +5753,5 @@
 - Host Object Factory 仍优先于语言 Class 构造，保持既有 Adapter 契约。未绑定身份的旧 AST 继续使用旧名称解析路径。
 - 新增语义层身份绑定测试，以及当前执行项目为 Billing、语义绑定目标为 CRM 的同名 Customer 构造回归测试。
 - 实现提交：`39dc2b7e`。本轮尚未取得 Go 1.23 本地执行结果；需检查 Actions 实际 Runner 日志后才能判断 `go test ./...` 是否通过。
+
+- 格式整理提交：`471b0b32`；另补充身份绑定路径下 Host Factory 仍优先的回归测试，提交 `00fd8c6c`。
