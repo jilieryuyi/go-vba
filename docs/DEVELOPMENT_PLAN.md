@@ -2554,3 +2554,14 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证同一 VersionedArray storage identity 被两个 ByRef 数组参数引用时只读取一次快照、只执行一次 CAS 提交。
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
 - **测试提交：** `bf4144a50c439accd9db86660eb5a3c58334e50e`。
+
+
+### P10-HOST-DETERMINISTIC-ALIAS-CAPABILITY — 别名 wrapper 能力协商确定性
+
+- [x] 标量 ByRef 同一 identity 存在 legacy wrapper 与多个 versioned wrapper 时，按参数顺序选择第一个 versioned wrapper。
+- [x] 版本快照与 CAS 写回使用同一个被选中的 wrapper，避免 map 遍历顺序改变 Adapter 实例选择。
+- [x] 数组 versioned wrapper 候选遍历同步改为参数顺序，消除 map iteration 非确定性。
+- [x] 修正 Host procedure 中 staging proxy 与 lease provider 独立协商的注释契约。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
+- **实现提交：** `7a95271da87df507eed7cfbabec25860cfe72f5f`、`4dd0141c86b0f0c808feb8843c8217db0584d461`。
+- **测试提交：** `2e091c9ae3c713c2898e05b0ef92c546c07b2822`。
