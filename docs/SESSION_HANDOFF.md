@@ -5869,3 +5869,11 @@
 - 验收：当前尚无该提交的 CI 结果；本地未执行 Go 工具链。之前多个 CI Job 返回 failure 且没有 steps/logs，仍是独立验收障碍。
 - 下一步：覆盖 Enum 数组别名生命周期及 `ReDim Preserve` / 写回失败回滚时的类型元数据恢复。
 
+## 2026-12-05 — 跨参数别名 Enum 数组生命周期
+
+- 新增 `TestStandardModuleHostByRefEnumAliasesEraseThenReDimPreservesDeclarationIdentity`，通过两个独立 Host wrapper 的共享 ByRef identity 验证 Enum 动态数组跨参数 `Erase` → `ReDim`。
+- 检查 Host Read/Write 各一次、Bounds/元数据/Enum 默认值/元素/返回快照的 declaration identity 保留。
+- 代码提交：`12031fecbb01bdf3b982ea106dc4feb0ef2cc4ab`；开发日志提交：`2001fccd64272e3803a8fc6ecd2cb49c3a81a675`。
+- 验收：本地 Go 工具链未运行；CI 尚未确认通过。此前 GitHub Actions Jobs 失败但无 steps/logs，仍需单独诊断。
+- 下一步：验证 Enum/UDT 别名数组 `ReDim Preserve` 与 Host Write 失败后的值和元数据回滚。
+
