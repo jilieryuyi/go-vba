@@ -1,3 +1,13 @@
+## 2026-12-05 — Host Lease acquisition panic 的清理错误保留
+
+- [x] 新增 `HostArgumentLeaseAcquirePanicError`，保留 Adapter 原始 panic 值、触发 panic 的 location key，以及此前已获取 Lease 的清理错误。
+- [x] Lease acquisition panic 时仍按逆序释放已获取 Lease；清理失败不再被丢弃。
+- [x] 增加回归测试：第二个 location acquisition panic，第一个 location release 同时失败；验证 panic 原值、location、清理错误、释放顺序和零 Host 写回。
+- [ ] 评估调用方对 panic 值类型的兼容约束；当前由原始 panic 改为包装类型，原始值保存在 `Value`。
+- 生产提交：`b695817`；测试提交：`4f4d80d`。尚未执行本地 gofmt/test/race/vet。
+
+---
+
 ## 2026-12-05 — Host Lease acquisition 与前序清理错误分类
 
 - [x] 新增 `HostArgumentLeaseAcquireError`，区分当前 location 的获取失败与此前已获取 Lease 的清理失败。
