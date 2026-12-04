@@ -374,3 +374,66 @@ func TestNewEvaluationContextFromProjectAutomaticallyImportsReferencedEnum(t *te
 		t.Fatalf("stored Enum metadata = %q, %q, %v; want identity %q", name, identity, ok, wantIdentity)
 	}
 }
+
+
+func TestReferencedEnumAutoloadHonorsProjectReferenceOrder(t *testing.T) {
+	makeLibrary := func(name, guid string) (*project.Project, *EvaluationContext) {
+		library, err := project.New(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		library.GUID = guid
+		module := &ast.Module{
+			Name: "Enums", Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "RunMode", Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			},
+		}
+		if _, err := library.AddModule(module, "Enums.bas"); err != nil {
+			t.Fatal(err)
+		}
+		ctx, _, err := NewEvaluationContextFromProject(library, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return library, ctx
+	}
+	first, firstContext := makeLibrary("FirstEnumLibrary", "{FIRST-ENUM-LIB}")
+	second, secondContext := makeLibrary("SecondEnumLibrary", "{SECOND-ENUM-LIB}")
+
+	consumer, err := project.New("EnumPriorityConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("First", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Second", second); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "mode", Type: &ast.TypeReference{Name: "RunMode"}},
+			}},
+		},
+	}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, _, err := NewEvaluationContextFromProject(consumer, map[string]*EvaluationContext{
+		"First": firstContext, "Second": secondContext,
+	})
+	if err != nil {
+		t.Fatalf("bootstrap consumer with duplicate referenced Enum names: %v", err)
+	}
+	cell, err := ctx.modules["main"].variables.findVariable("mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := first.Identity() + ".enums.runmode"
+	if cell.declaredEnumIdentity != want {
+		t.Fatalf("selected Enum identity = %q, want first reference %q (second is %q)", cell.declaredEnumIdentity, want, second.Identity()+".enums.runmode")
+	}
+}
