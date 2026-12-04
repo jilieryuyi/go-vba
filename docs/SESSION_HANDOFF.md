@@ -1,3 +1,14 @@
+## 2026-12-04 — 下一轮：Host ByRef 引用别名
+
+- 从 `P6-HOST-BYREF-ALIAS-IDENTITY` 开始，不要重复实现刚完成的实时快照读取。
+- 当前 `invokeNamedProcedure` 为每个 ByRef 形参单独创建 staged cell。先设计可选的稳定引用 identity 契约（优先由 Host 显式提供；不支持 identity 的旧实现保持兼容且按独立引用处理），再让同一 identity 的形参共享暂存存储。
+- 回归必须验证：两个 ByRef 形参引用同一变量时，前一个形参的写入可被后一个形参读取；同一变量重复出现的最终写回只提交一次；不同引用不串扰；ByVal 即使携带同一 Reference 也不参与别名；命名参数乱序仍正确映射。
+- 扩展到 Property Get 的 ByRef 索引参数与 Property Let/Set 的索引 ByRef 参数；保持实时快照先于类型绑定的既有修复。
+- 先查阅 Host Adapter 公开接口和现有测试 helper，再实现完整代码/测试闭环；运行 gofmt、定向测试、`go test ./...`、`go vet ./...`。
+- CI 近期 Run `47353037774`、`47353084551`、`47353181850` 均显示 failure，但 Job 没有 steps/logs；先确认 Runner/Actions 初始化问题，不能把无步骤失败归因于 Go 代码。
+
+---
+
 ## 2026-12-04 — 多层转发的 ByRef Variant UDT 错误写回
 
 - 新增 `TestByRefVariantUDTFieldMutationSurvivesForwardedErrRaise`（`internal/interpreter/procedure_error_state_test.go`），覆盖 `source.Payload` → `ForwardPayload(ByRef Variant)` → `InnerMutatePayloadThenRaise(ByRef Variant)` 的两层过程转发。
