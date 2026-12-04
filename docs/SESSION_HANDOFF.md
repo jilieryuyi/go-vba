@@ -5104,3 +5104,11 @@
 - Commits: `345ff92` implementation, `7402114` import correction, `9bb3255` tests, `d0a592c` test import correction, `88f90e4` Go import ordering.
 - No local Go toolchain result is available. Verify Actions runner allocation and actual Go test logs before marking the new bridge as passing.
 - Next: remove duplicated argument-shape binding by extracting a shared procedure argument plan used by both `InvokePublicProcedure` and `InvokePublicProcedureWithHostArguments`; then add typed Enum/UDT alias cases and complete ParamArray/array semantics.
+
+# 2026-12-04 Host ParamArray support
+
+- `InvokePublicProcedureWithHostArguments` now accepts a valid final `ParamArray ... As Variant` declaration and routes trailing positional Host arguments into the existing `InvokePublicProcedure` binder. This avoids duplicating ParamArray array construction and preserves existing runtime semantics.
+- Added `TestStandardModuleHostParamArrayCollectsTrailingPositionalArguments` covering fixed leading argument plus two variadic values.
+- Host ByRef array arguments remain unsupported. ParamArray is ByVal and its individual elements are copied as values (or read from a supplied Host reference when caller explicitly supplies one).
+- Commit: `661fd02` implementation, `adbe9e9` binding correction, `7338a94` integration test.
+- Tests have not yet run locally; check Actions for actual runner allocation before claiming success.
