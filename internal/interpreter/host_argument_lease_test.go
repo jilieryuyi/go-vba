@@ -505,6 +505,15 @@ func TestAcquireHostArgumentLeasesReleaseEarlierLeaseWhenLaterAcquirePanics(t *t
 	}
 }
 
+type nilReleaseHostReference struct { events *[]string }
+func (*nilReleaseHostReference) Read() (runtime.Variant, error) { return runtime.Empty(), nil }
+func (*nilReleaseHostReference) Write(runtime.Variant) error { return nil }
+func (*nilReleaseHostReference) ArgumentReferenceIdentity() string { return "z-nil-release" }
+func (r *nilReleaseHostReference) AcquireArgumentLease() (func() error, error) {
+	*r.events = append(*r.events, "acquire:nil-release")
+	return nil, nil
+}
+
 type blockingLeaseHostReference struct {
 	mu sync.Mutex
 	value runtime.Variant
@@ -3049,5 +3058,38 @@ func TestHostProcedureAcquirePanicAggregatesMultiplePriorLeaseCleanupFailures(t 
 	}
 	if first.writes != 0 {
 		t.Fatalf("first Host writes = %d, want 0", first.writes)
+	}
+}
+
+func TestAcquireHostArgumentLeasesRejectsNilReleaseAndCleansPriorLeases(t *testing.T) {
+	events := []string{}
+	cleanupFailure := errors.New("prior lease cleanup failed")
+	first := &leaseAwareHostReference{
+		identity: "a-first", value: runtime.Long(1), events: &events, releaseErr: cleanupFailure,
+	}
+	second := &nilReleaseHostReference{events: &events}
+	_, err := acquireHostArgumentLeases([]hostArgumentLeaseRequest{
+		{key: "identity:a-first", reference: first},
+		{key: "identity:z-nil-release", reference: second},
+	})
+	var acquireErr *HostArgumentLeaseAcquireError
+	if !errors.As(err, &acquireErr) {
+		t.Fatalf("error = %T (%v), want *HostArgumentLeaseAcquireError", err, err)
+	}
+	if acquireErr.Key != "identity:z-nil-release" {
+		t.Fatalf("failed key = %q, want identity:z-nil-release", acquireErr.Key)
+	}
+	if acquireErr.Cause == nil || !strings.Contains(acquireErr.Cause.Error(), "nil release function") {
+		t.Fatalf("acquisition cause = %v, want nil release function", acquireErr.Cause)
+	}
+	if !errors.Is(err, cleanupFailure) {
+		t.Fatalf("error chain does not expose prior cleanup failure: %v", err)
+	}
+	want := []string{"acquire:a-first", "acquire:nil-release", "release:a-first"}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+	if first.held != 0 {
+		t.Fatalf("prior lease held = %d, want 0", first.held)
 	}
 }
