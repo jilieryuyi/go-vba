@@ -3682,3 +3682,15 @@
 - 最新 main HEAD：`dea04a0b087fa44bc90b6e88a07607b982b867ad`。
 - 该 HEAD 的 Go Actions run #4051 在检查时为 queued；更早 HEAD 的 run #4049 为 failure，但 job log 拉取超时，原因未知。不可将 queued/failure 描述成测试通过。
 - 计划清单统计：471/780（60.4%，任务登记完成率）。
+
+
+## 下一轮交接：外部 Type Library 方法调用已接入（2026-12-04）
+- 新增 `EvaluationContext.RegisterExternalMemberBinding(symbol *semantic.Symbol)`，调用方从 `ProjectScopes.ResolveExternalMember(moduleName, typeName, memberName)` 获得 symbol 后注册。
+- 宿主对象必须实现 `runtime.ObjectTypeProvider`（`VBATypeName() string`）和 `runtime.DispatchMemberInvoker`。执行时用 VBATypeName 与注册时 Type Library Type.Name 匹配，再将已签名绑定传入 DispatchRequest。
+- 普通 Host Object 方法调用现在优先走该注册绑定，调用顺序：参数结构预检 -> 表达式求值 -> BoundExternalMember.BindArguments -> BuildExternalDispatchRequest -> InvokeDispatch。
+- 默认值支持 nil、runtime.Variant、bool、string、Go 整数、浮点、time.Time 的显式转换；未知类型报错。
+- 集成测试在 `internal/interpreter/host_member_test.go`：`TestRegisteredExternalMemberUsesTypeLibrarySignatureDuringVBAInvocation`。
+- 注意：仅 Method 真实接入；属性读取和赋值分支还没有接入 Dispatch。不要声称 TypeLib 全自动解析；当前由调用方显式解析 symbol 并注册。外部 ByRef 参数只保留元数据，没有 l-value 写回。
+- 下轮建议：实现 host property read 的 PropertyGet 分派，再实现 PropertyLet/Set 的 Put/PutRef；之后引入 LValue reference slot。继续保留无注册绑定对象的原有 Dispatch/NamedMemberInvoker/MemberInvoker fallback。
+- 最新相关实现提交：`578c9100`、`4bdb8d26`、`053708a0`、`9db3cdb9`；最终 HEAD 以最新 GitHub 查询为准。
+- Go Runner 尚无本轮可观测测试结果。
