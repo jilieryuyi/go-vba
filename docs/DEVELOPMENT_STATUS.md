@@ -1,3 +1,15 @@
+# 2026-12-04 外部 Automation 直接填充最终参数槽位
+
+- 新增 `evaluateExternalArgumentSlots`：先由 `BoundExternalMember.BindArguments` 一次性完成结构规划，再按源码顺序求值，将值、Missing、ByRef 引用和 ParamArray 元素直接写入最终 `BoundExternalArgument` 槽位。
+- 新增 `invokeBoundExternalSlots`，方法调用和 Property Get 直接将最终槽位交给 `BuildExternalDispatchRequest`，不再在求值后重复调用 `BindArguments`。
+- 保留 `evaluateExternalArguments` 兼容 setter 现有索引参数合并路径；Property Put/PutRef 的 RHS 合并和二次绑定仍是下一步工作。空参数 Property Get 也经过语义绑定校验。
+- 新增 `TestExternalArgumentSlotsAreEvaluatedIntoFinalParameterOrder`，验证命名参数重排后槽位值正确，同时表达式严格按源码顺序且只执行一次。
+- 提交：`d1c92387`（直接填充最终槽位）、`46361bd8`（方法与 Getter 直接 Dispatch）、`114650fc`（空参数 Getter 校验）、`c0ca89b8`（回归测试）。
+- 尚未获得可验证的 Go 测试、格式化和 vet 结果；Actions runner 仍未提供步骤或日志，不能将本轮标记为通过。
+- 下一步：将 Property Put/PutRef 的索引参数与 RHS 合并为一个语义计划，确保 setter 同样只规划一次、只求值一次，并验证命名索引、ByRef 与 RHS 槽位。
+
+---
+
 # 2026-12-04 外部 Automation 参数映射计划复用
 
 - `semantic.BoundExternalArgument` 增加 `SourceIndices`，由 `BoundExternalMember.BindArguments` 在命名/位置参数规划时记录每个参数槽位对应的源码实参索引；ParamArray 记录全部来源索引。
