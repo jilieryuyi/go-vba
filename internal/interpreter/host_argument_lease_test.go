@@ -3121,3 +3121,62 @@ func TestAcquireHostArgumentLeasesRejectsTypedNilProviderBeforeAcquiringAnyLease
 		t.Fatalf("provider validation must precede all acquisition; events=%#v held=%d", events, first.held)
 	}
 }
+
+type changingIdentityHostReference struct {
+	*leaseAwareHostReference
+	identityCalls int
+}
+
+func (r *changingIdentityHostReference) ArgumentReferenceIdentity() string {
+	r.identityCalls++
+	if r.identityCalls == 1 {
+		return "stable-location"
+	}
+	return "identity-changed-after-first-sample"
+}
+
+func TestHostProcedureSamplesByRefIdentityOnceBeforeLeaseAcquisition(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostIdentitySnapshot",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := []string{}
+	base := &leaseAwareHostReference{
+		identity: "stable-location", value: runtime.Long(41), events: &events,
+	}
+	reference := &changingIdentityHostReference{leaseAwareHostReference: base}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostIdentitySnapshot", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host procedure: %v", err)
+	}
+	if reference.identityCalls != 1 {
+		t.Fatalf("ArgumentReferenceIdentity calls = %d, want exactly one", reference.identityCalls)
+	}
+	if got, _ := base.value.Int64(); got != 42 {
+		t.Fatalf("committed Host value = %d, want 42", got)
+	}
+	if base.writes != 1 || base.held != 0 {
+		t.Fatalf("writes/held = %d/%d, want 1/0", base.writes, base.held)
+	}
+	want := []string{
+		"acquire:stable-location",
+		"read:stable-location",
+		"write:stable-location",
+		"release:stable-location",
+	}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("Host events = %#v, want %#v", events, want)
+	}
+}
