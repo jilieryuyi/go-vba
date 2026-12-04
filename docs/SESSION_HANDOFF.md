@@ -1,3 +1,14 @@
+## 2026-12-05 — Host alias lease capability 契约说明修正
+
+- 修正 `host_argument_lease.go` 与 `host_procedure.go` 中两处过时注释：同一 identity 的第一个 wrapper 仍是 staging/Read/Write 代理，但 lease provider 会独立协商，允许后续 alias wrapper 提供 lease 能力。
+- 该区分与现有 `TestAcquireHostArgumentLeaseUsesLeaseCapableAliasWrapper` 及 Host alias lease 集成测试一致；本次仅修正文档性注释，没有改变运行时行为。
+- 提交：`adc0f42768925f64d92e23c413afaae8a122c7f3`、`45d762ba26a5ee3d652da00349ee9c8eaa2b9ad7`。
+- 未执行本地 gofmt/test/race/vet；本次提交尚未取得可诊断 CI 执行结果，不得标记验收通过。
+- 计划登记完成率沿用最近记录 645/1071（60.2%）；本轮未改变任务复选框，且该比例仅表示登记任务交付率，不代表 VBA 兼容率。
+- 下一步：继续覆盖 Host invocation 执行期间 panic、回调重入与多 location 部分提交；随后优先恢复 Go 1.23 CI runner 的可诊断执行证据。
+ 
+---
+
 ## 2026-12-05 — Preserve cleanup errors when Host lease acquisition panics
 
 - Added `HostArgumentLeaseAcquirePanicError{Key, Value, CleanupError}`.
