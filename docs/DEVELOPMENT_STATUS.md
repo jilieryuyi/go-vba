@@ -8009,3 +8009,10 @@
 - 提交：`7ab97f94aeaaa80afa4ee22d08d492e00bfe9e0c`（初始测试）、`dcbc842a189474e4cadb9a8ef1702477bbb0098f`、`199784eb19c7102434429a245f0a16fd132bbf8f`、`d1506173a82d68b9ebd031bbe5ce09bd1a3c9f22`、`7520400e6e8211a6095d973cff8666345843da0c`、`fe014f2fcc726886123a1eca0c0e3f13cd00ee40`（测试修订与格式/转义修正）。
 - 未运行本地 Go 测试；待检查最新 Actions 结果。此前 CI 的 steps/logs 缺失问题仍需独立诊断。
 - `fe014f2` 对应 Go 1.23 workflow Run #6040 结束为 failure；Job `145405136622` 的 `steps=null`、`logs_url=null`，下载日志返回 `BlobNotFound`。Check Run 有一条 annotation，但当前 GitHub 连接无法读取 annotations 内容。无法判断是否由测试失败导致，新增回归仍未获得有效执行证据。
+
+## 2026-12-05 — Host 重入调用中的 panic 双层清理
+
+- 新增 `TestHostProcedureNestedHostPanicRestoresBothInvocationFrames`：外层 Host `Read()` 回调重入同一 `EvaluationContext`，内层 Host `Read()` panic；panic 原样穿过内层调用和外层回调向调用方传播。
+- 两层调用分别持有 Host Lease。测试断言 panic 值不被替换、内外 Lease 均释放、外层不执行 Host 写回，且 `currentModule`、`callDepth`、`executeDepth`、`callStack` 全部恢复。
+- 测试提交：`26f9963ef0b9487b3c5e54fc460ba423ecfb47fc`；移除重复 helper 方法：`b6d035e433bbf27b797405a967dd61c93e46112e`。
+- 未运行本地 Go 测试；待检查 Actions。该测试验证 Host panic 的跨层清理，不代表支持同一 Context 并发执行。
