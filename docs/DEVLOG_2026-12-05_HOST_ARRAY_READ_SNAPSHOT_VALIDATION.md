@@ -68,3 +68,12 @@ VBA Enum 的运行时存储 subtype 是 Long。旧的 `equalHostArrayElementDecl
 ### CI
 
 Run `47406834641` 已创建并排队。此前多个 Run 失败且未提供 Job steps/logs；尚不能区分代码失败与 Runner/日志基础设施问题。本次新增代码尚未获得 Go 测试结果，不标记为验收通过。
+
+
+## 2026-12-05 端到端补充：Enum identity drift 在过程体之前拒绝
+
+- 在 `standard_procedure_argument_integration_test.go` 新增 `TestStandardModuleHostByRefArrayReadRejectsEnumIdentityDriftBeforeProcedureBody`。
+- Host metadata 声明 `ProjectA.Mode`，Read 返回的数组元素却携带 `ProjectB.Mode`。两者底层均为 Long，只有 declaration identity 不同。
+- VBA 过程体尝试将数组首元素改为 99；测试断言调用在快照校验阶段失败、Host 只 Read 一次、Write 为零，并且 Host 数组原值及 ProjectB identity 保持不变。
+- 提交：`415f9b14`。
+- 本地无法执行 Go 测试：运行环境无法解析 github.com，浅克隆失败。GitHub Actions Run `47407145080` 仍以 failure 结束，Jobs API 未返回 steps / logs_url；因此尚无编译或测试结果，不能宣称通过。
