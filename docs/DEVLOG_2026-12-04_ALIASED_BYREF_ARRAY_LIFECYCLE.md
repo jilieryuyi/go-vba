@@ -68,3 +68,10 @@
 - The caller stores a UDT inside a Variant array, passes the Variant cell ByRef to a forwarding procedure, and that procedure forwards its parameter ByRef again. The innermost procedure mutates a UDT field through the array element; the caller must observe the mutation.
 - This specifically exercises reference-cell forwarding across two procedure frames, distinct from ByVal clone semantics and from forwarding a declared typed array.
 - Test commit: `5d86409`. Execution status is pending CI; no local Go test execution is available in this environment.
+
+## ByRef binding to a UDT field inside a Variant array element
+
+- Added `TestByRefUDTFieldInsideVariantArrayElementWritesBack`.
+- The call passes `values(0).Count` as a scalar `ByRef Long` argument, where `values` is a Variant array and its element is a UDT. The callee increments the field through the parameter; the caller must observe the updated field.
+- This covers the composed l-value proxy path (Variant array element -> UDT field -> ByRef parameter), not merely mutation through a Variant array parameter. It is a targeted regression test; runtime behavior remains unverified until CI can execute Go tests.
+- Test commit: `2ba124c`.
