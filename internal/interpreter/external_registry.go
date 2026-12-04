@@ -428,11 +428,21 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		invokeKey string
 		bound *semantic.BoundExternalMember
 	}
+	type pendingObjectType struct { key string; name string }
+	pendingObjectTypes := make([]pendingObjectType, 0)
+	seenObjectTypes := make(map[string]bool)
 	pending := make([]pendingBinding, 0)
 	seen := make(map[string]struct{})
 	for _, library := range libraries {
 		for typeIndex := range library.Types {
 			externalType := &library.Types[typeIndex]
+			if externalType.Kind == typelib.KindInterface || externalType.Kind == typelib.KindDispatch || externalType.Kind == typelib.KindCoClass {
+				key := normalizeIdentifier(externalType.Name)
+				if !seenObjectTypes[key] {
+					seenObjectTypes[key] = true
+					pendingObjectTypes = append(pendingObjectTypes, pendingObjectType{key: key, name: externalType.Name})
+				}
+			}
 			for memberIndex := range externalType.Members {
 				member := &externalType.Members[memberIndex]
 				if member.Kind == typelib.MemberConstant {
@@ -521,6 +531,14 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 	}
 	// Preflight every target context. No writes occur until all contexts pass.
 	for _, current := range contexts {
+		for _, item := range pendingObjectTypes {
+			if current.classes[item.key] != nil || current.lookupUserType(item.name) != nil {
+				return fmt.Errorf("external type library registration: object type %s conflicts with a VBA class or UDT", item.name)
+			}
+			if existing, ok := current.externalObjectTypes[item.key]; ok && !strings.EqualFold(existing, item.name) {
+				return fmt.Errorf("external type library registration: object type %s conflicts with registered type %s", item.name, existing)
+			}
+		}
 		for _, item := range pending {
 			if current.externalMembers[item.typeKey] != nil &&
 				current.externalMembers[item.typeKey][item.memberKey] != nil &&
@@ -539,6 +557,12 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 	}
 
 	for _, current := range contexts {
+		if current.externalObjectTypes == nil {
+			current.externalObjectTypes = make(map[string]string)
+		}
+		for _, item := range pendingObjectTypes {
+			current.externalObjectTypes[item.key] = item.name
+		}
 		if current.externalMembers == nil {
 			current.externalMembers = make(map[string]map[string]map[string]*semantic.BoundExternalMember)
 		}
