@@ -5935,3 +5935,12 @@
 - 最新 Run #5581（ID `47398153533`）失败，但 Job 约 2 秒内结束，`runner_id=0`、空 runner name、`steps=[]`；没有证据显示 Go 编译/测试步骤启动。本地 Go 工具链未运行。
 - 下一步：优先恢复 GitHub Actions runner 可用性；runner 恢复后先执行定向测试 `TestStandardModuleHostByRefArrayMultipleRollbackFailuresAreAggregatedInReverseOrder`、多存储 UDT/Enum rollback 测试，再跑 `go test ./...` 与 `go vet ./...`。代码侧继续审查 rollback 错误聚合语义与 Host reference contract。
 
+## 2026-12-05 — 多数组回滚失败断言加固
+
+- 审查 Host 引用契约：`ArrayArgumentReference.ArrayMetadata` 必须在不调用 `Read` 的情况下描述当前声明与分配状态；成功写回 Resize 后，后续 metadata 必须与新数组一致。显式 `ArrayStorageIdentity` 是跨 wrapper 共享 metadata snapshot 的单独 opt-in，且必须与通用 ByRef identity 指向同一 Host 位置。
+- 现有实现已缓存每个 ByRef wrapper 的 identity，并在首次 Host Read 前比较 alias metadata；相同 identity 共用一个 stage，最终只通过首个 wrapper 执行一次提交/补偿。
+- 加固 `TestStandardModuleHostByRefArrayMultipleRollbackFailuresAreAggregatedInReverseOrder`：现在额外验证三个 Host 数组的每个元素确实恢复到原始值，并验证 metadata Bounds 恢复。注意测试 adapter 是“先恢复值再返回错误”，所以虽然数据内容可能已恢复，接口错误仍必须令 `StorageMayBeInconsistent()` 为 true。
+- 测试加固提交：`a9da7fdb5d1027935aa804dfcc55d00e5487579e`；开发日志：`98b21cbf86eab4251df120df2b27e0c77c016c19`。
+- 本地 Go 工具链未运行；CI Job 仍在 runner 分配前失败，新增测试尚未执行。
+- 下一步：审查共享 identity 下“首个 wrapper 是写回代理”的约束是否需要显式 API 文档；继续检查错误恢复和返回快照的一致性。
+
