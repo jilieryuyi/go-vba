@@ -366,3 +366,62 @@ func TestByRefUDTParameterRejectsForeignNestedDeclaration(t *testing.T) {
 		})
 	}
 }
+
+func TestUDTArrayElementAssignmentRejectsForeignNestedDeclaration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTArrayNestedIdentity",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "InnerRecord", Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Inner", Type: udtType("InnerRecord")},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records", Type: udtType("OuterRecord"), IsArray: true,
+				Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("0")}},
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	foreignInner := runtime.UserDefinedValueWithIdentity(
+		"InnerRecord", "{FOREIGN-PROJECT}.innerrecord",
+		map[string]runtime.Variant{"Value": runtime.Long(7)},
+	)
+	outer := runtime.UserDefinedValueWithIdentity(
+		"OuterRecord", ctx.userTypeIdentity("OuterRecord"),
+		map[string]runtime.Variant{"Inner": foreignInner},
+	)
+	cell, err := ctx.resolveLValue(parseExpressionForContext("records(0)"))
+	if err != nil {
+		t.Fatalf("resolve UDT array element: %v", err)
+	}
+	err = cell.assignValue(outer, ast.LetAssignment)
+	if !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("nested foreign UDT array element assignment error = %v, want ErrUDTTypeMismatch", err)
+	}
+
+	records, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("records")
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err := records.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner, err := element.Field("Inner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := inner.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if identity != ctx.userTypeIdentity("InnerRecord") {
+		t.Fatalf("failed assignment changed array element identity to %q", identity)
+	}
+}
