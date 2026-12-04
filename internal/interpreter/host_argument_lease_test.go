@@ -2365,6 +2365,7 @@ func TestAcquireHostArgumentLeasesCleansUpPartialLeaseReturnedWithError(t *testi
 type panickingPartialLeaseHostReference struct {
 	events *[]string
 	acquireErr error
+	cleanupPanic error
 }
 
 func (*panickingPartialLeaseHostReference) Read() (runtime.Variant, error) { return runtime.Empty(), nil }
@@ -2374,7 +2375,7 @@ func (r *panickingPartialLeaseHostReference) AcquireArgumentLease() (func() erro
 	*r.events = append(*r.events, "acquire:partial-panic")
 	return func() error {
 		*r.events = append(*r.events, "release:partial-panic")
-		panic("partial cleanup panic")
+		panic(r.cleanupPanic)
 	}, r.acquireErr
 }
 
@@ -2382,11 +2383,12 @@ func TestAcquireHostArgumentLeasesAggregatesPartialCleanupPanic(t *testing.T) {
 	events := []string{}
 	priorCleanupErr := errors.New("prior lease release failed")
 	acquireErr := errors.New("partial acquisition failed")
+	partialCleanupPanic := errors.New("partial cleanup panic cause")
 	first := &leaseAwareHostReference{
 		identity: "a-first", value: runtime.Long(1), events: &events,
 		releaseErr: priorCleanupErr,
 	}
-	partial := &panickingPartialLeaseHostReference{events: &events, acquireErr: acquireErr}
+	partial := &panickingPartialLeaseHostReference{events: &events, acquireErr: acquireErr, cleanupPanic: partialCleanupPanic}
 	_, err := acquireHostArgumentLeases([]hostArgumentLeaseRequest{
 		{key: "identity:a-first", reference: first},
 		{key: "identity:z-partial-panic", reference: partial},
@@ -2398,8 +2400,8 @@ func TestAcquireHostArgumentLeasesAggregatesPartialCleanupPanic(t *testing.T) {
 	if !errors.As(err, &acquireFailure) {
 		t.Fatalf("error type = %T, want *HostArgumentLeaseAcquireError", err)
 	}
-	if acquireFailure.CleanupError == nil || !strings.Contains(acquireFailure.CleanupError.Error(), "partial cleanup panic") {
-		t.Fatalf("cleanup error = %v, want partial cleanup panic", acquireFailure.CleanupError)
+	if acquireFailure.CleanupError == nil || !errors.Is(acquireFailure.CleanupError, partialCleanupPanic) {
+		t.Fatalf("cleanup error = %v, want partial cleanup panic cause in error chain", acquireFailure.CleanupError)
 	}
 	if !errors.Is(acquireFailure.CleanupError, priorCleanupErr) {
 		t.Fatalf("cleanup error does not preserve prior lease failure: %v", acquireFailure.CleanupError)
