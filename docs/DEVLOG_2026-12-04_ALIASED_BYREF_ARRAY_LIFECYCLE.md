@@ -36,3 +36,9 @@
 - A Variant variable holding `Array(10, 20)` is passed to a `ByVal Variant` parameter. The callee mutates both elements through its local parameter; the caller's original elements are asserted to remain 10 and 20.
 - This complements the existing aliased `ByRef Variant` test and pins the intended distinction: ByRef retains the caller cell; ByVal receives an isolated Variant value whose mutable array payload must not leak element writes back to the caller. Host object references remain identity-preserving under `Variant.Clone` and are covered by the runtime clone tests.
 - Test commit: `e491391`. No runtime implementation change was made; no workflow run or local Go execution result is available yet.
+
+## CI runner investigation
+
+- Latest workflow run observed for the status commit: Run `47344740914`, attempt 1 failed in under two seconds. Job `145081372134` had `runner_id=0`, an empty `steps` list, and no runner name; its log artifact endpoint returned `BlobNotFound`.
+- Retried only failed jobs (attempt 2). The replacement job `145081652874` also completed as failure with `runner_id=0` and no steps. This is consistent with a runner/job provisioning failure before checkout, not evidence that `gofmt`, `go test`, or `go vet` ran or failed.
+- The ByVal Variant test remains unverified. Repository workflow configuration is enabled for pushes to `main`; the failure currently appears to occur before the first workflow step. Investigate GitHub Actions runner availability/permissions separately from code correctness.
