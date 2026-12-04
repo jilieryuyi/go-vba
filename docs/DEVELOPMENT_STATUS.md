@@ -1,3 +1,13 @@
+### P5-06 — 统一 HostObject 调用契约与默认成员入口（2026-12-04，待 CI 验收）
+- 新增 `HostObject` 接口，统一类实例与 typed interface view 的成员读取、普通/命名方法调用、Property Let/Set、索引属性写入、默认成员查询及默认成员命名调用。
+- 新增 `HostObjectFromVariant`，宿主可从运行时 Object Variant 获取统一调用接口；非对象、Nothing 和不支持该契约的对象明确返回错误。
+- 类实例与接口视图均实现默认成员 API。接口视图的默认成员严格取自静态接口契约，不会误用实现类自身的默认成员。
+- 默认 Property Let/Set 命名调用保留 Optional 索引参数省略语义；统一命名绑定器负责 Missing/默认值绑定，并返回 ByRef 写回副本。
+- 新增测试覆盖类实例 HostObject 提取、接口视图 HostObject 提取、非对象拒绝、类默认成员 Property Let/Get、接口默认成员 Property Let/Get、Optional 索引省略与 ByRef 写回。
+- 主要提交：`d13d90cb`、`0544fb03`、`ce34d5be`、`5cc91735`、`01af8f1c`、`cef098a8`、`4447d9b8`、`7b2dd94a`、`6b4840be`、`5f7df0d9`、`4235be5c`。
+- 目前该契约位于 `internal/interpreter`，尚未通过根包 `govba` 暴露为外部模块可直接导入的公共 API；下一阶段需设计不泄漏 internal AST/runtime 类型的公共 façade。
+- CI 尚未取得有效 Go Runner 测试日志；未宣称 gofmt、定向测试、全量测试或 vet 通过。
+
 ### P5-05 — 宿主命名参数 Property Let/Set（2026-12-04，待 CI 验收）
 - 新增 `classInstance.AssignPropertyWithNamedArguments`，宿主可将 Property Let/Set 的全部形参（包含最后的赋值值参数）作为 HostCallArgument 传入；支持位置参数与命名参数混用、乱序命名绑定及参数数量校验，并返回 ByRef 参数写回后的副本。
 - 新增 `classInterfaceView.AssignPropertyWithNamedArguments`，先按接口契约定位属性过程，再将契约参数名映射为私有实现过程参数名，复用同一命名绑定器；不通过普通宿主入口暴露实现类 Private 属性。
