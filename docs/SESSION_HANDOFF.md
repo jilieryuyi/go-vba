@@ -6731,3 +6731,11 @@
 - 新增 `TestOnErrorResumeLabelClearsErrAndResolvesCaseInsensitively`，覆盖 Handler 读取 Err.Number、Resume Label 大小写不敏感跳转、Resume 后 Err.Number 清空、Error() 无参保留最近一次引发错误描述，以及 handlerActive 复位。
 - 测试提交：`07f21c70ea7b71b5c38893a58f60f254bc5712e4`。未执行本地 gofmt/compile/test/race/vet。
 - 下一步：扩展 Resume 当前语句与 Resume Next 的错误历史状态测试，并调查 Go 1.23 CI failure 的实际 runner 日志；当前 GitHub Jobs API 对多个失败 run 均未返回 steps/logs。
+
+
+## 2026-12-05 — Nested Err.Raise metadata under caller Resume Next
+
+- 新增 `TestCallerResumeNextPreservesNestedErrRaiseMetadata`：嵌套子过程引发显式错误 782，调用方 Resume Next 处理。
+- 断言 Err.Number/Source/Description 和 Error() 最近错误描述正确传播；调用方跳过失败的调用语句并继续执行；调用栈无泄漏，Resume Next 模式仍属调用方。
+- 测试提交：`9cbea4564abe2904d7a98287d1867b21b4c70367`。未运行本地 gofmt/compile/test/race/vet。
+- 之前 CI job logs endpoint 返回 BlobNotFound，steps endpoint 返回空数组；尚未取得真实 runner 输出。下一步应继续检查可复现的 CI 环境/工作流配置，并扩展错误处理器嵌套调用状态覆盖。
