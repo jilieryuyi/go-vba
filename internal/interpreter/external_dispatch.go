@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -65,11 +66,11 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 			argument.Value = value.Clone()
 		}
 		if parameter.HasDefault {
-			defaultValue, ok := parameter.Default.(runtime.Variant)
-			if !ok {
-				return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: parameter %q default has unsupported type %T; expected runtime.Variant", parameter.Name, parameter.Default)
+			defaultValue, conversionErr := externalDefaultVariant(parameter.Default)
+			if conversionErr != nil {
+				return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: parameter %q default: %w", parameter.Name, conversionErr)
 			}
-			argument.Default = defaultValue.Clone()
+			argument.Default = defaultValue
 		}
 		if len(slot.Variadic) > 0 {
 			argument.Variadic = make([]runtime.Variant, len(slot.Variadic))
@@ -98,5 +99,53 @@ func dispatchInvokeKind(kind typelib.InvokeKind) (runtime.DispatchInvokeKind, er
 		return runtime.DispatchInvokePropertyPutRef, nil
 	default:
 		return runtime.DispatchInvokeUnknown, fmt.Errorf("external dispatch: unsupported invocation kind %q", kind)
+	}
+}
+
+func externalDefaultVariant(value any) (runtime.Variant, error) {
+	switch item := value.(type) {
+	case nil:
+		return runtime.Empty(), nil
+	case runtime.Variant:
+		return item.Clone(), nil
+	case bool:
+		return runtime.Boolean(item), nil
+	case string:
+		return runtime.String(item), nil
+	case int:
+		if int64(item) >= -1<<31 && int64(item) <= 1<<31-1 {
+			return runtime.Long(int32(item)), nil
+		}
+		return runtime.LongLong(int64(item)), nil
+	case int8:
+		return runtime.Integer(int16(item)), nil
+	case int16:
+		return runtime.Integer(item), nil
+	case int32:
+		return runtime.Long(item), nil
+	case int64:
+		return runtime.LongLong(item), nil
+	case uint8:
+		return runtime.Byte(byte(item)), nil
+	case uint16:
+		return runtime.Long(int32(item)), nil
+	case uint32:
+		if item <= 1<<31-1 {
+			return runtime.Long(int32(item)), nil
+		}
+		return runtime.LongLong(int64(item)), nil
+	case uint64:
+		if item > 1<<63-1 {
+			return runtime.Variant{}, fmt.Errorf("unsigned default %d exceeds VBA LongLong range", item)
+		}
+		return runtime.LongLong(int64(item)), nil
+	case float32:
+		return runtime.Single(item), nil
+	case float64:
+		return runtime.Double(item), nil
+	case time.Time:
+		return runtime.Date(item), nil
+	default:
+		return runtime.Variant{}, fmt.Errorf("unsupported default payload type %T", value)
 	}
 }
