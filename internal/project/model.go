@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 var (
@@ -24,8 +25,9 @@ type Project struct {
 	Name       string
 	GUID       string
 	Modules    []*Module
-	References []Reference
-	VBP        *VBPManifest
+	References   []Reference
+	TypeLibraries []*typelib.Library
+	VBP          *VBPManifest
 }
 
 // Module is a project-owned view over a parsed AST module.
