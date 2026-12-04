@@ -67,6 +67,10 @@ func TestBindExternalArgumentsSupportsNamedOptionalAndHiddenSlots(t *testing.T) 
 		slots[1].Value != int64(3) || slots[1].Missing {
 		t.Fatalf("bound source slots = %#v", slots)
 	}
+	if len(slots[0].SourceIndices) != 1 || slots[0].SourceIndices[0] != 1 ||
+		len(slots[1].SourceIndices) != 1 || slots[1].SourceIndices[0] != 0 {
+		t.Fatalf("named argument source mapping = %#v / %#v; want parameter 0 <- source 1, parameter 1 <- source 0", slots[0].SourceIndices, slots[1].SourceIndices)
+	}
 	if !slots[2].Parameter.IsLCID || !slots[3].Parameter.IsRetval {
 		t.Fatalf("hidden Automation slots were lost: %#v", slots)
 	}
@@ -140,6 +144,10 @@ func TestBindExternalArgumentsCollectsParamArray(t *testing.T) {
 	}
 	if len(slots[1].Variadic) != 3 || slots[1].Variadic[0] != 1 || slots[1].Variadic[2] != 3 {
 		t.Fatalf("ParamArray values = %#v", slots[1].Variadic)
+	}
+	if len(slots[1].SourceIndices) != 3 || slots[1].SourceIndices[0] != 1 ||
+		slots[1].SourceIndices[1] != 2 || slots[1].SourceIndices[2] != 3 {
+		t.Fatalf("ParamArray source mapping = %#v; want [1 2 3]", slots[1].SourceIndices)
 	}
 }
 
