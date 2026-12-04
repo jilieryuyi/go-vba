@@ -1,3 +1,14 @@
+## 2026-12-04 — ByRef Variant UDT 字段别名写回
+
+- 新增 `TestByRefVariantUDTFieldAliasesNestedArrayStorage`。
+- 测试将 `source.Payload`（UDT 内的 Variant 字段，实际持有 `LeafRecord()`）作为 ByRef Variant 参数传入过程，在被调过程内修改 `payload(0).Value`，随后断言调用方 `source.Payload(0).Value` 已变为 777。
+- 这验证了 UDT 字段 lvalue 代理链不只支持 ByVal 深拷贝，也必须在 ByRef 下维持别名语义：对嵌套数组元素的写入应沿字段存储位置写回原 UDT，而不是落在临时 Variant 副本中。
+- 本轮只增加回归测试，没有声称该路径已通过；需要 CI Runner 真正执行后确认。
+- 提交：`bd7005b`。
+- 下一步：补齐 ByRef 对 UDT 字段的标量 Variant 重新赋值、数组整体替换、错误退出后已发生写入的可见性；检查字段代理是否会因父 UDT 的更新而持有过期快照。
+
+---
+
 ## 2026-12-04 — ByVal UDT 的 Variant 动态数组隔离
 
 - 新增 `TestByValUDTParameterClonesVariantArrayPayload`，覆盖 UDT 中 `Payload As Variant` 持有 `LeafRecord()` 的情况。
