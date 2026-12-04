@@ -7618,3 +7618,14 @@
 - 新增 Host Read panic 测试：验证调用期间 panic 不会泄漏已获取的 invocation lease，原 panic 仍向调用方传播。
 - 代码提交：`7b69d58dacd105d2d2da405459d24992e0c19fef`。
 - 尚未取得 Go 1.23 本地或 CI 测试成功证据；本轮不宣称测试通过。
+
+
+## 2026-12-05 — Host scalar ByRef version-token support
+
+- Runtime 增加可选 `VersionedArgumentReference` 和 `runtime.ErrHostArgumentVersionConflict`。
+- 标量 ByRef staging 使用 `ReadWithVersion` 取得值与 token；Host 提交通过 `CompareAndWrite` 完成。
+- CAS 冲突不会覆盖外部更新；此前成功提交的 versioned location 通过新 token 尝试补偿。
+- 新增成功提交和外部更新冲突测试。
+- 数组当前不使用该 token 扩展：ArrayMetadata 与 Read 的一致性仍依赖 lease/Adapter 同步，后续需单独设计版本化数组快照。
+- 相关实现提交从 `33306b6` 到 `05d151e`，详见开发计划。
+- 未取得本地 Go 测试或新的 CI 通过证据；本轮不宣称测试通过。
