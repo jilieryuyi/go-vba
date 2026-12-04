@@ -171,3 +171,48 @@ func TestArrayArgumentMetadataKeepsIdentitylessLegacyDefaultsCompatible(t *testi
 		}
 	}
 }
+
+// Array metadata is retained across Host ByRef staging and rollback. Its
+// element default can itself be a structured value, so Clone must isolate
+// nested UDT fields as well as the bounds slice.
+func TestArrayArgumentMetadataCloneIsolatesNestedUDTDefault(t *testing.T) {
+	const identity = "project-a:module-a:Record"
+	metadata := ArrayArgumentMetadata{
+		ElementDefault: UserDefinedValueWithIdentity("Record", identity, map[string]Variant{
+			"Count": Long(7),
+			"Label": String("original"),
+		}),
+		Bounds: []ArrayBound{{Lower: -1, Upper: 2}},
+		ElementTypeIdentity: identity,
+	}
+
+	cloned := metadata.Clone()
+	if err := cloned.ElementDefault.SetField("Count", Long(99)); err != nil {
+		t.Fatalf("mutate cloned UDT default: %v", err)
+	}
+	if err := cloned.ElementDefault.SetField("Label", String("changed")); err != nil {
+		t.Fatalf("mutate cloned UDT string field: %v", err)
+	}
+	cloned.Bounds[0].Lower = 10
+
+	count, err := metadata.ElementDefault.Field("Count")
+	if err != nil {
+		t.Fatalf("read original UDT Count: %v", err)
+	}
+	if got, err := count.Int64(); err != nil || got != 7 {
+		t.Fatalf("original UDT Count = %v, %v; want 7", count, err)
+	}
+	label, err := metadata.ElementDefault.Field("Label")
+	if err != nil {
+		t.Fatalf("read original UDT Label: %v", err)
+	}
+	if got, err := label.StringValue(); err != nil || got != "original" {
+		t.Fatalf("original UDT Label = %q, %v; want original", got, err)
+	}
+	if metadata.Bounds[0].Lower != -1 {
+		t.Fatalf("Clone shared bounds storage: original lower = %d, want -1", metadata.Bounds[0].Lower)
+	}
+	if metadata.ElementTypeIdentity != identity {
+		t.Fatalf("Clone changed element declaration identity: %q", metadata.ElementTypeIdentity)
+	}
+}
