@@ -214,3 +214,42 @@ func TestReDimPreserveRejectsInconsistentSourceStorage(t *testing.T) {
 		t.Fatal("ReDim Preserve must reject storage that does not match declared bounds")
 	}
 }
+
+func TestReDimPreserveRetainsEnumElementMetadata(t *testing.T) {
+	enumValue, err := Long(17).WithEnumType("Priority", "ModuleA.Priority")
+	if err != nil { t.Fatal(err) }
+	value, err := ArrayWithBounds([]ArrayBound{{Lower: 4, Upper: 5}}, enumValue)
+	if err != nil { t.Fatal(err) }
+	if err := value.SetArrayAt([]int64{5}, enumValue); err != nil { t.Fatal(err) }
+	resized, err := value.ReDim([]ArrayBound{{Lower: 4, Upper: 7}}, true)
+	if err != nil { t.Fatal(err) }
+	got, err := resized.ArrayAt([]int64{5})
+	if err != nil { t.Fatal(err) }
+	name, identity, ok := got.EnumType()
+	if !ok || name != "Priority" || identity != "ModuleA.Priority" {
+		t.Fatalf("preserved enum metadata = %q, %q, %v", name, identity, ok)
+	}
+}
+
+func TestReDimPreserveRetainsNestedUDTDeclarationIdentity(t *testing.T) {
+	inner := UserDefinedValueWithIdentity("Inner", "ModuleA.Inner", map[string]Variant{"Count": Long(31)})
+	outer := UserDefinedValueWithIdentity("Outer", "ModuleA.Outer", map[string]Variant{"Inner": inner})
+	value, err := ArrayWithBounds([]ArrayBound{{Lower: -2, Upper: -1}}, outer)
+	if err != nil { t.Fatal(err) }
+	if err := value.SetArrayAt([]int64{-1}, outer); err != nil { t.Fatal(err) }
+	resized, err := value.ReDim([]ArrayBound{{Lower: -2, Upper: 1}}, true)
+	if err != nil { t.Fatal(err) }
+	got, err := resized.ArrayAt([]int64{-1})
+	if err != nil { t.Fatal(err) }
+	name, err := got.UserDefinedTypeName()
+	if err != nil || name != "Outer" { t.Fatalf("outer UDT name = %q, %v", name, err) }
+	identity, err := got.UserDefinedTypeIdentity()
+	if err != nil || identity != "ModuleA.Outer" { t.Fatalf("outer UDT identity = %q, %v", identity, err) }
+	gotInner, err := got.Field("Inner")
+	if err != nil { t.Fatal(err) }
+	innerIdentity, err := gotInner.UserDefinedTypeIdentity()
+	if err != nil || innerIdentity != "ModuleA.Inner" { t.Fatalf("nested UDT identity = %q, %v", innerIdentity, err) }
+	count, err := gotInner.Field("Count")
+	if err != nil { t.Fatal(err) }
+	if number, _ := count.Int64(); number != 31 { t.Fatalf("nested UDT field = %v, want 31", count) }
+}
