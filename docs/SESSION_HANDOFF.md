@@ -3620,3 +3620,15 @@
 
 - 回归测试同步调整：`TestRegistryRegistersAndLoadsByIdentity` 不再要求返回注册时的原始指针，而是验证 identity 相同且返回值独立；提交 `9c13a338`。
 - 按 DEVELOPMENT_PLAN 复选框重新统计：451/752（60.0%）；仅为任务登记完成率。
+
+
+## 2026-12-04 — Automation 外部成员签名绑定
+- 新增 `internal/semantic/external_binding.go`：
+  - `BoundExternalMember` 是稳定调用描述符，复制成员参数切片并携带 Type/Library identity、DISPID、InvokeKind、ReturnType。
+  - `BindExternalMember` 验证调用元数据和参数签名，拒绝重复参数名、无效 ParamArray 和不合法的 Optional 顺序。
+  - `BindArguments` 把位置/命名参数绑定为声明顺序的参数槽，命名匹配不区分大小写；检查未知参数、重复赋值、过量位置参数和缺失必需参数。
+  - Optional 缺省用 Missing 标记，显式 nil 保持为已提供值；LCID/retval 为隐藏 Adapter 槽；ParamArray 汇集剩余位置参数。
+- 新增 `internal/semantic/external_binding_test.go`，覆盖 descriptor 参数快照、命名参数顺序、Optional Missing、隐藏槽、错误路径、ParamArray。
+- 提交：`1cde2211`、`5b4d6823`、`c02a8ce1`。
+- 边界：参数值目前为 opaque `any`，尚未转换为 runtime.Variant；ByRef 尚未携带 l-value 引用；Optional Default 的值转换由后续 Host Adapter 执行。未取得有效 Go Runner 测试日志，不宣称测试通过。
+- 下一步：把 BoundExternalMember/参数槽接入 interpreter HostObject；实现 Property Get/Put/PutRef 调度和 ByRef 引用回写。
