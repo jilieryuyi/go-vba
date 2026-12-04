@@ -5108,3 +5108,11 @@
 - Automation 事件参数结构补充 Direction/Optional/Default/ParameterType 等签名元数据；事件回调契约明确要求同步执行并提供可重复调用的取消函数。ByRef 写回现仅允许源参数方向为 `out` 或 `inout`，防止将 `[in]` 参数的处理器局部修改错误写回宿主。测试覆盖 `[in,out]` 写回和 `[in]` 不写回。提交 4f48355b、caa3332f、ccc5a7e9、36613141。
 
 - 多参数 Automation 事件 ByRef 写回增加预快照与尽力回滚：先读取所有可写引用旧值，再按参数顺序写入；写入失败时逆序恢复（包括失败目标本身），并报告回滚失败。新增测试验证第二个参数写入失败后第一个参数恢复。该机制不等于宿主侧原子事务；Out-only 类型化初值仍待统一的 VBA 默认值系统支持。提交 f5f26f14、b001f119、516d5cc7。
+
+### 2026-12-04 — Type Library 同名属性访问器的显式语义解析
+- 发现 ProjectScopes.ResolveExternalMember 对同名 Automation 成员直接返回第一个匹配项；但 Type Library 可用同名、不同 InvokeKind 的条目表示 Property Get/Put/PutRef。仅靠 provider 返回顺序选择会把读取绑定误用于写入，或反之。
+- 新增 ResolveExternalMembers，按声明顺序返回同名成员的全部 invocation 形式；新增 ResolveExternalMemberForInvokeKind，要求调用方明确选择 Method/Get/Put/PutRef。
+- 原 ResolveExternalMember 保留单一声明兼容行为；若名称对应多个 invocation 形式则返回 ErrAmbiguousExternalMember，不再静默选择第一项。
+- 新增测试覆盖大小写不敏感查找、同一属性三种 accessor、DISPID 保留、Let/Set 参数类型差异、未指定 InvokeKind 的歧义拒绝，以及不存在 invocation kind 的拒绝。
+- 实现提交：9f433959；测试提交：db4df373。
+- 尚未取得本轮 Go 1.23 Runner 的有效执行日志；不能宣称 gofmt、定向测试、go test ./... 或 go vet ./... 通过。下一步应优先检查新 CI 的实际 job 日志，再继续外部默认成员/索引属性绑定。
