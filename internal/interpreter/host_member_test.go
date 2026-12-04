@@ -387,3 +387,27 @@ func TestRegisteredExternalPropertySetUsesDispatchPropertyPutRef(t *testing.T) {
 		t.Fatalf("property putref request = %+v", host.requests)
 	}
 }
+
+func TestRegisteredExternalOptionalMissingIsPreservedAsMissing(t *testing.T) {
+	host := &registeredExternalDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{AUTOMATION}", Version: "1.0", LCID: "0"},
+		Name: "Automation",
+		Types: []typelib.Type{{Name: "IWidget", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "Open", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{
+				{Name: "path", Type: "String", Direction: typelib.DirectionIn},
+				{Name: "mode", Type: "Long", Direction: typelib.DirectionIn, Optional: true},
+			},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if _, err := ctx.Evaluate(parseExpressionForContext("obj.Open(\"x\", Missing)")); err != nil { t.Fatal(err) }
+	if len(host.request.Arguments) != 2 || !host.request.Arguments[1].Missing || host.request.Arguments[1].Value.Kind() != runtime.MissingKind {
+		t.Fatalf("explicit Missing was not preserved: %+v", host.request.Arguments)
+	}
+}
