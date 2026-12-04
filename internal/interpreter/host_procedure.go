@@ -12,7 +12,7 @@ import (
 
 // HostArgumentRollbackError describes a failed attempt to restore one
 // Host-owned ByRef location after a later write-back failed.
-type HostArgumentRollbackError struct {
+var ErrHostArgumentVersionConflict = errors.New("Host ByRef argument version conflict")\n\n// HostArgumentRollbackError struct marker\ntype HostArgumentRollbackError struct {
 	InputIndex int
 	Err error
 }
@@ -285,7 +285,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 					return runtime.Variant{}, updated, err
 				}
 			}
-			stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex}
+			stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex, versioned: versioned, version: version}
 			stageByKey[key] = stage
 			stages = append(stages, stage)
 		}
@@ -318,17 +318,39 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		return result, updated, err
 	}
 	for i, stage := range stages {
-		if writeErr := stage.reference.Write(stage.value.Clone()); writeErr != nil {
-			writeFailure := &HostArgumentWriteError{
-				InputIndex: stage.inputIndex + 1,
-				Cause: writeErr,
+		var writeErr error
+		if stage.versioned != nil {
+			var nextVersion string
+			nextVersion, writeErr = stage.versioned.CompareAndWrite(stage.version, stage.value.Clone())
+			if writeErr == nil && nextVersion == "" {
+				writeErr = fmt.Errorf("%w: Host ByRef argument %d returned an empty post-write version token", ErrUnsupportedArgument, stage.inputIndex+1)
 			}
-			for j := i; j >= 0; j-- {
-				if restoreErr := stages[j].reference.Write(stages[j].original.Clone()); restoreErr != nil {
-					writeFailure.RollbackErrors = append(writeFailure.RollbackErrors, HostArgumentRollbackError{
-						InputIndex: stages[j].inputIndex + 1,
-						Err: restoreErr,
-					})
+			if writeErr == nil { stage.version = nextVersion }
+		} else {
+			writeErr = stage.reference.Write(stage.value.Clone())
+		}
+		if writeErr != nil {
+			writeFailure := &HostArgumentWriteError{InputIndex: stage.inputIndex + 1, Cause: writeErr}
+			// A failed compare-and-write is guaranteed not to mutate the
+			// conflicting location. Legacy Write may have partially mutated it,
+			// so preserve the historical best-effort rollback of that location.
+			lastRollback := i
+			if stage.versioned != nil { lastRollback-- }
+			for j := lastRollback; j >= 0; j-- {
+				previous := stages[j]
+				var restoreErr error
+				if previous.versioned != nil {
+					var nextVersion string
+					nextVersion, restoreErr = previous.versioned.CompareAndWrite(previous.version, previous.original.Clone())
+					if restoreErr == nil && nextVersion == "" {
+						restoreErr = fmt.Errorf("%w: Host ByRef rollback returned an empty version token", ErrUnsupportedArgument)
+					}
+					if restoreErr == nil { previous.version = nextVersion }
+				} else {
+					restoreErr = previous.reference.Write(previous.original.Clone())
+				}
+				if restoreErr != nil {
+					writeFailure.RollbackErrors = append(writeFailure.RollbackErrors, HostArgumentRollbackError{InputIndex: previous.inputIndex + 1, Err: restoreErr})
 				}
 			}
 			return result, updated, writeFailure
