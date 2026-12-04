@@ -7668,3 +7668,6 @@
 - 普通 CAS 错误遵循接口契约：Adapter 不得修改 Host 值；测试验证原值保持且不误报 rollback failure。
 - 测试提交：40c6476cac4efd1e8705c3610761ba290bde1b1a。
 - Go 1.23 Actions #5851 为 failure；Jobs API 没有 steps，日志返回 BlobNotFound，尚不能确认源码失败原因，也无测试通过证据。
+
+
+- 补充多位置补偿测试：前一位置 CAS 成功，后一位置版本冲突；补偿 CAS 实际恢复原值却返回空令牌。解释器同时保留原始冲突与令牌契约错误，并在 RollbackErrors 中标记补偿不确定性。测试提交：2f344213fd33d8fd9bbdf409bbb14a77371fe0c2。
