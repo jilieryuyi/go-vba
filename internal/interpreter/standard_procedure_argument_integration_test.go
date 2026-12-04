@@ -3470,3 +3470,77 @@ func TestStandardModuleHostByRefArrayPreMutationWriteFailureRestoresFailingStage
 		}
 	}
 }
+
+// Metadata preflight is deliberately read-free, so the staging snapshot must
+// verify that the subsequently read Host value still matches that contract.
+// A mismatch is rejected before procedure execution and never written back.
+func TestStandardModuleHostArrayReadSnapshotMustMatchMetadata(t *testing.T) {
+	cases := []struct {
+		name string
+		metadataBounds []runtime.ArrayBound
+		actualBounds []runtime.ArrayBound
+		metadataDefault runtime.Variant
+		actualDefault runtime.Variant
+		wantError string
+	}{
+		{
+			name: "bounds changed after metadata snapshot",
+			metadataBounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+			actualBounds: []runtime.ArrayBound{{Lower: 0, Upper: 2}},
+			metadataDefault: runtime.Long(0),
+			actualDefault: runtime.Long(0),
+			wantError: "storage bounds differ from declared metadata",
+		},
+		{
+			name: "element declaration changed after metadata snapshot",
+			metadataBounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+			actualBounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+			metadataDefault: runtime.Long(0),
+			actualDefault: runtime.Double(0),
+			wantError: "storage element declaration differs from declared metadata",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{
+				Name: "HostArrayReadSnapshotMismatch",
+				Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{
+					procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+						{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+					}, nil, "values(0) = 99"),
+				},
+			}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatal(err)
+			}
+			array, err := runtime.ArrayWithBounds(tc.actualBounds, tc.actualDefault)
+			if err != nil {
+				t.Fatal(err)
+			}
+			storage := &hostArrayLifecycleTestReference{
+				identity: "host-array-read-snapshot-mismatch",
+				value: array,
+				metadata: runtime.ArrayArgumentMetadata{
+					ElementDefault: tc.metadataDefault,
+					Bounds: append([]runtime.ArrayBound(nil), tc.metadataBounds...),
+				},
+			}
+			_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayReadSnapshotMismatch", "Mutate", []HostCallArgument{
+				{Value: runtime.Empty(), Reference: storage},
+			})
+			if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+				t.Fatalf("Host snapshot mismatch error = %v, want %q", err, tc.wantError)
+			}
+			if storage.reads != 1 || storage.writes != 0 {
+				t.Fatalf("Host reads/writes = %d/%d, want one snapshot read and no write", storage.reads, storage.writes)
+			}
+			if storage.metadataReads != 0 {
+				// This concrete lifecycle reference exposes its metadata directly;
+				// the preflight method is counted by the metadata-aware wrapper.
+				t.Fatalf("unexpected metadataReads field value %d", storage.metadataReads)
+			}
+		})
+	}
+}
