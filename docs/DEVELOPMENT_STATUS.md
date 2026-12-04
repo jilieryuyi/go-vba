@@ -1,3 +1,10 @@
+# 2026-12-04 ByRef UDT 嵌套声明身份边界
+
+- 新增 `TestByRefUDTParameterRejectsForeignNestedDeclaration`：外层 UDT cell 的声明身份正确，但其嵌套 UDT 字段来自其他 Project 时，普通 ByRef 别名绑定必须拒绝。
+- 同一回归覆盖括号强制 ByVal 的 ByRef 参数路径，确保两条参数绑定路径都执行递归声明图校验。
+- 本轮只增加边界测试，未改变运行时语义；通过直接设置内部 cell 模拟不可信 Host 注入/损坏状态，避免被正常赋值校验提前拦截。
+- 尚未取得 Go 1.23 Runner 的有效测试日志；提交后需检查 Actions。不得把无 Runner/无日志的失败标记为源码测试失败，也不得声称测试通过。
+
 # 2026-12-04 Class 数组事务与跨项目数组元素身份
 
 - 新增 `TestClassArrayFieldsRollbackMultiTargetReDimAndEraseOnWriterFailure`：通过公开 Class 数组成员执行多目标 ReDim/Erase，注入后续字段 writer 故障，验证先前字段恢复原 bounds 和元素。
