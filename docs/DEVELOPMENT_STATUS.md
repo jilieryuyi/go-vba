@@ -7573,3 +7573,11 @@
 - 文档提交：设计文档 `25f7500eae0466f0ce032225afaeecbbde46abd6`；计划 `536091da3b33c975184a813084ad322757016492`。
 - 本批未修改运行时代码；没有运行本地 Go 工具链，也没有声称测试通过。CI runner 启动问题仍是验收阻塞。
 - 下一步：先核对 ArgumentReference 定义与所有 Host 调用入口，设计可选 lease/version 扩展，确保不破坏现有 Host Adapter 兼容性，再补并发语义测试。
+
+
+## 2026-12-05 — Public Session 并发边界明确
+
+- 更新 `govba.go` 中公开 `Session` API 注释：同一 Session 的模块注册、变量引用、对象激活和过程调用等所有操作均须由宿主调用方串行化；独立 Session 可用于独立并发执行。
+- 特别区分 Session 自身并发安全与 Host storage 并发安全：同一 HostObject/存储可能跨 Session 或被外部代码共享，Adapter 仍须自行同步并定义外部修改协调策略。
+- 源码注释提交：`0625dacb2b0a02e474fcfca0a5bd6b517ebc30e2`。
+- 本批仅更新公开 API 契约注释与计划登记，没有改变运行时同步行为；未运行 Go 工具链，不宣称测试通过。
