@@ -1,0 +1,60 @@
+package typelib
+
+import (
+	"context"
+	"fmt"
+	"strings"
+)
+
+// Provider loads a type library by its stable registered identity.
+// Implementations may use Windows OLE Automation, embedded metadata, or a
+// user-supplied Office-kernel adapter; this package makes no OS assumptions.
+type Provider interface {
+	LoadTypeLibrary(ctx context.Context, identity Identity) (*Library, error)
+}
+
+// Registry is an in-memory Provider useful for tests, embedded libraries,
+// and adapters that populate metadata from another source.
+type Registry struct {
+	libraries map[string]*Library
+}
+
+// NewRegistry creates an empty type-library registry.
+func NewRegistry() *Registry {
+	return &Registry{libraries: make(map[string]*Library)}
+}
+
+// Register validates and registers a library. Re-registering the same identity
+// replaces the previous snapshot.
+func (r *Registry) Register(library *Library) error {
+	if r == nil {
+		return fmt.Errorf("type library registry is nil")
+	}
+	if err := library.Validate(); err != nil {
+		return err
+	}
+	key := library.Identity.Key()
+	if strings.Trim(key, "|") == "" {
+		return fmt.Errorf("type library identity is empty")
+	}
+	if r.libraries == nil {
+		r.libraries = make(map[string]*Library)
+	}
+	r.libraries[key] = library
+	return nil
+}
+
+// LoadTypeLibrary implements Provider.
+func (r *Registry) LoadTypeLibrary(ctx context.Context, identity Identity) (*Library, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if r == nil {
+		return nil, fmt.Errorf("type library registry is nil")
+	}
+	library, ok := r.libraries[identity.Key()]
+	if !ok {
+		return nil, fmt.Errorf("type library %q version %q LCID %q is not registered", identity.GUID, identity.Version, identity.LCID)
+	}
+	return library, nil
+}
