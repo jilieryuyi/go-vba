@@ -1822,6 +1822,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] runtime 定义 typelib-neutral DispatchReference 读写接口，DispatchArgument 携带真实引用句柄。
 - [x] semantic ExternalArgument/BoundExternalArgument 在命名/位置参数绑定过程中保留引用对象。
 - [x] interpreter 根据 Type Library ByReference 元数据通过 resolveLValue 解析调用方存储，并在 Dispatch 后由 Adapter 写回原变量/属性/数组元素。
+- [x] 将注册的 Type Library Property Get/Put/PutRef 属性封装为可读写 LValue，支持属性本身作为外部 ByRef 参数。
 - [x] 遵循 VBA 括号强制 ByVal 语义：给 ByRef 参数传入括号表达式时创建隔离临时存储，不污染调用方变量。
 - [x] 对 ByRef 缺少引用句柄、非可赋值表达式及常量参数进行拒绝；写回复用变量的类型转换、对象引用与属性存储校验。
 - [ ] Go 1.23 定向测试、gofmt、go test ./... 与 go vet ./... 在可读 CI Runner 中实际通过。
