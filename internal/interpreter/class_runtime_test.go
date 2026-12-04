@@ -1136,3 +1136,64 @@ func TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments(t *testing.T)
 		}
 	})
 }
+
+
+func TestClassInstanceCarriesProjectTypeIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "Customer", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", module); err != nil {
+		t.Fatalf("register Customer: %v", err)
+	}
+	value, err := ctx.NewClassInstanceByIdentity("project.crm", "Customer")
+	if err != nil {
+		t.Fatalf("construct Customer: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	typed, ok := object.(interface {
+		VBATypeName() string
+		VBATypeIdentity() string
+		VBAProjectIdentity() string
+	})
+	if !ok {
+		t.Fatalf("class instance %T does not expose project type identity", object)
+	}
+	if got, want := typed.VBATypeName(), "Customer"; got != want {
+		t.Fatalf("VBATypeName() = %q, want %q", got, want)
+	}
+	if got, want := typed.VBATypeIdentity(), "project.crm::customer"; got != want {
+		t.Fatalf("VBATypeIdentity() = %q, want %q", got, want)
+	}
+	if got, want := typed.VBAProjectIdentity(), "project.crm"; got != want {
+		t.Fatalf("VBAProjectIdentity() = %q, want %q", got, want)
+	}
+}
+
+func TestObjectAssignmentRejectsSameNamedClassFromDifferentProject(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{Name: "Customer", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.NewClassInstanceByIdentity("project.crm", "Customer")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	matching := &variable{
+		name: "crmCustomer", declaredObjectType: "Customer",
+		declaredObjectIdentity: "project.crm::customer",
+	}
+	if err := matching.assignValue(value, ast.SetAssignment); err != nil {
+		t.Fatalf("assign matching project type: %v", err)
+	}
+
+	mismatching := &variable{
+		name: "billingCustomer", declaredObjectType: "Customer",
+		declaredObjectIdentity: "project.billing::customer",
+	}
+	if err := mismatching.assignValue(value, ast.SetAssignment); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("assign same-named class from another project error = %v, want ErrObjectTypeMismatch", err)
+	}
+}
