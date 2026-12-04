@@ -481,3 +481,65 @@ func TestStandardProcedureByRefArrayMutationSurvivesHandledError(t *testing.T) {
 	assertErrMetadata(t, ctx, 9, "Subscript out of range", "")
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+// Passing the same dynamic array to two ByRef parameters must preserve cell
+// identity: writes and ReDim through either alias are visible through the other.
+func TestStandardProcedureMultipleByRefParametersAliasSameArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardAliasedByRefArrays",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "MutateAliases",
+				Parameters: []*ast.Parameter{
+					{
+						Name: "first",
+						Type: &ast.TypeReference{Name: "Long"},
+						Passing: ast.ByRef,
+						Dimensions: []*ast.ArrayBound{{}},
+					},
+					{
+						Name: "second",
+						Type: &ast.TypeReference{Name: "Long"},
+						Passing: ast.ByRef,
+						Dimensions: []*ast.ArrayBound{{}},
+					},
+				},
+				Body: parseStatementsForContext(
+					"first(0) = first(0) + 1\n" +
+						"second(0) = second(0) + 1\n" +
+						"ReDim Preserve first(0 To 1)\n" +
+						"second(1) = 77",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"Dim values() As Long\nReDim values(0 To 0)\nvalues(0) = 10",
+	)); err != nil {
+		t.Fatalf("initialize caller array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("MutateAliases values, values")); err != nil {
+		t.Fatalf("invoke procedure with aliased ByRef arguments: %v", err)
+	}
+	for expression, want := range map[string]int64{
+		"values(0)": 12,
+		"values(1)": 77,
+		"UBound(values)": 1,
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s after aliased ByRef call: %v", expression, err)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("%s = %v, %v; want %d when both parameters alias one array", expression, got, numberErr, want)
+		}
+	}
+}
