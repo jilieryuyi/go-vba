@@ -1,3 +1,13 @@
+### P2-01-LOAD-05 — VBP 到 Project 的装载集成（2026-12-04，待 CI 验收）
+- 新增 `LoadVBP(manifestPath, provider)`：读取 UTF-8/BOM VBP，解析 Manifest，以 VBP 的 Name 作为 Project 名称；未声明 Name 时使用 manifest 文件名。
+- 按 VBP 声明顺序加载 Module（必须为 .bas）与 Class（必须为 .cls），并保留 VBP 声明的逻辑模块名，不再从文件 basename 推导。
+- 文件路径相对 VBP 所在目录解析；源路径记录在 Module.SourcePath。Form/UserControl/PropertyPage/Designer/Document 保留在 `Project.VBP`，不会被错误地送入普通模块 Parser。
+- Project 新增 `VBP *VBPManifest` 字段，加载后可继续访问完整配置、文件清单及 Reference 原文。
+- 文件读取或扩展名错误时返回 nil Project；语法诊断存在 Error 时沿用 LoadSources 的约定，返回 nil Project + diagnostics + nil error。
+- 新增测试覆盖声明顺序、相对路径、manifest 模块名、非代码资源保留、Name 缺省、缺失文件原子失败、语法错误原子失败、扩展名和 nil provider。
+- 提交：`7fbae023`（Project 保留 Manifest）、`6d7a1543`（LoadVBP）、`52cbee06`（集成测试）。
+- GitHub Actions 对本轮测试提交未返回 workflow run；没有实际 Go Runner 结果，不能声称测试通过。
+
 ### P2-01-LOAD-04 — VBP Manifest 解析器（2026-12-04，待 CI 验收）
 - 新增 `internal/project/vbp.go`，实现 `ParseVBP(io.Reader)`，解析 key=value 行并保留行号、原始键值和输入顺序。
 - 属性索引按键名大小写不敏感，支持重复属性的有序查询；未知属性不丢弃，便于后续兼容更多 VB6/VBA 工程设置。
