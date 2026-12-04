@@ -1,3 +1,15 @@
+## 2026-12-05 — Host 多维数组 ReDim Preserve
+
+- 新增测试位于 `internal/interpreter/host_procedure_repeated_redim_test.go`：
+  - `TestHostProcedureMultiDimensionalReDimPreserveChangesOnlyLastDimension`
+  - `TestHostProcedureMultiDimensionalReDimPreserveRejectsNonFinalDimensionChange`
+- 成功路径：二维 Host ByRef Long 数组从 `0 To 1, 1 To 2` 扩展为 `0 To 1, 1 To 4`；验证原元素、新元素、Bounds/metadata 一致以及一次 Read/Write。
+- 拒绝路径：尝试把第一维从 `0 To 1` 改为 `0 To 2`；要求报错且 Host 不发生 Write，原始 Bounds、metadata、元素保持不变。
+- 提交：`e599041`。
+- Actions Run #5733（47411887020）Job 无 steps、无 logs_url，已请求重跑；未获得可诊断 Go 1.23 结果，不宣称测试通过。
+- 下一步：验证多维 ReDim Preserve 对数组 rank、固定数组声明、元素 Enum/UDT 身份的交互；同时持续处理 runner 初始化无日志故障。
+
+
 ## 2026-12-05 — 连续 ReDim 后的跨参数失败补偿
 
 - 新增 `TestHostProcedureRepeatedReDimPreserveRollsBackAfterLaterArgumentWriteFailure`，文件：`internal/interpreter/host_procedure_repeated_redim_test.go`。
