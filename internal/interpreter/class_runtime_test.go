@@ -2196,10 +2196,11 @@ func (r *independentTestArgumentReference) Read() (runtime.Variant, error) { ret
 func (r *independentTestArgumentReference) Write(value runtime.Variant) error { r.value = value.Clone(); return nil }
 
 type identityTestArgumentReference struct {
-	identity string
-	value    runtime.Variant
-	reads    int
-	writes   int
+	identity   string
+	value      runtime.Variant
+	reads      int
+	writes     int
+	failWrites map[int]bool
 }
 
 func (r *identityTestArgumentReference) Read() (runtime.Variant, error) {
@@ -2209,6 +2210,9 @@ func (r *identityTestArgumentReference) Read() (runtime.Variant, error) {
 
 func (r *identityTestArgumentReference) Write(value runtime.Variant) error {
 	r.writes++
+	if r.failWrites[r.writes] {
+		return fmt.Errorf("injected host write failure at attempt %d", r.writes)
+	}
 	r.value = value.Clone()
 	return nil
 }
@@ -2233,6 +2237,15 @@ func newHostByRefAliasTestInstance(t *testing.T) *classInstance {
 					{Name: "second", Type: longType, Passing: ast.ByRef},
 				},
 				Body: parseStatementsForContext("first = first + 1: second = second + 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "FailAfterMutate",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 5: second = second + 5: Err.Raise 5, \"AliasHost\", \"intentional failure\""),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
@@ -2463,5 +2476,63 @@ func TestHostPropertySetByRefIndexArgumentsPreserveAliasIdentity(t *testing.T) {
 				t.Fatalf("Property Set updated %s = %d, want 12", updated[i].Name, got)
 			}
 		}
+	}
+}
+
+
+func TestHostByRefWriteFailureRollsBackEarlierReferences(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	first := &identityTestArgumentReference{identity: "rollback-first", value: runtime.Long(10)}
+	second := &identityTestArgumentReference{identity: "rollback-second", value: runtime.Long(20), failWrites: map[int]bool{1: true}}
+	_, _, err := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10), Reference: first},
+		{Name: "second", Value: runtime.Long(20), Reference: second},
+	})
+	if err == nil || !strings.Contains(err.Error(), "injected host write failure") {
+		t.Fatalf("write failure error = %v, want injected host write failure", err)
+	}
+	if got, _ := first.value.Int64(); got != 10 {
+		t.Fatalf("first reference after rollback = %d, want original 10", got)
+	}
+	if got, _ := second.value.Int64(); got != 20 {
+		t.Fatalf("second reference after failed write = %d, want original 20", got)
+	}
+	if first.writes != 2 || second.writes != 2 {
+		t.Fatalf("write attempts first/second = %d/%d, want 2/2 including rollback", first.writes, second.writes)
+	}
+}
+
+func TestHostByRefWriteFailureReportsRollbackFailure(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	first := &identityTestArgumentReference{identity: "rollback-error-first", value: runtime.Long(10), failWrites: map[int]bool{2: true}}
+	second := &identityTestArgumentReference{identity: "rollback-error-second", value: runtime.Long(20), failWrites: map[int]bool{1: true}}
+	_, _, err := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10), Reference: first},
+		{Name: "second", Value: runtime.Long(20), Reference: second},
+	})
+	if err == nil || !strings.Contains(err.Error(), "rollback argument 1") {
+		t.Fatalf("write failure error = %v, want explicit rollback argument 1 failure", err)
+	}
+}
+
+func TestHostByRefProcedureErrorDoesNotCommitReferences(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	first := &identityTestArgumentReference{identity: "procedure-error-first", value: runtime.Long(10)}
+	second := &identityTestArgumentReference{identity: "procedure-error-second", value: runtime.Long(20)}
+	_, _, err := instance.InvokeMemberWithNamedArguments("FailAfterMutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10), Reference: first},
+		{Name: "second", Value: runtime.Long(20), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected procedure execution error")
+	}
+	if got, _ := first.value.Int64(); got != 10 {
+		t.Fatalf("first reference after procedure error = %d, want 10", got)
+	}
+	if got, _ := second.value.Int64(); got != 20 {
+		t.Fatalf("second reference after procedure error = %d, want 20", got)
+	}
+	if first.writes != 0 || second.writes != 0 {
+		t.Fatalf("writes after procedure error = %d/%d, want 0/0", first.writes, second.writes)
 	}
 }
