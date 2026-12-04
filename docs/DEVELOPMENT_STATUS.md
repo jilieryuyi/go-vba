@@ -5106,3 +5106,5 @@
 - Automation 事件参数增加引用感知契约 `AutomationEventSource` / `AutomationEventArgument`，并在外部 WithEvents 回调中复用 VBA 过程 ByRef 绑定；处理器以 ByRef 声明参数且宿主提供 `DispatchReference` 时，回调结束将变更写回。旧 `EventSource` 保持兼容。新增 LONG [in,out] 事件写回测试。提交 d342c407、49f75026、5673835d。
 
 - Automation 事件参数结构补充 Direction/Optional/Default/ParameterType 等签名元数据；事件回调契约明确要求同步执行并提供可重复调用的取消函数。ByRef 写回现仅允许源参数方向为 `out` 或 `inout`，防止将 `[in]` 参数的处理器局部修改错误写回宿主。测试覆盖 `[in,out]` 写回和 `[in]` 不写回。提交 4f48355b、caa3332f、ccc5a7e9、36613141。
+
+- 多参数 Automation 事件 ByRef 写回增加预快照与尽力回滚：先读取所有可写引用旧值，再按参数顺序写入；写入失败时逆序恢复（包括失败目标本身），并报告回滚失败。新增测试验证第二个参数写入失败后第一个参数恢复。该机制不等于宿主侧原子事务；Out-only 类型化初值仍待统一的 VBA 默认值系统支持。提交 f5f26f14、b001f119、516d5cc7。
