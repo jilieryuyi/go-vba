@@ -1147,3 +1147,63 @@ func TestExternalDefaultMemberCallAndIndexedAssignment(t *testing.T) {
 		t.Fatalf("default setter value = %v, want 99", setter.Arguments[1].Value)
 	}
 }
+
+
+type defaultAutomationItem struct{ id string }
+
+func (*defaultAutomationItem) VBATypeName() string { return "IItem" }
+
+func TestExternalDefaultMemberPropertySetPreservesObjectIdentity(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-PUTREF}", Version: "1.0", LCID: "0"},
+		Name: "DefaultPutRefAutomation",
+		Types: []typelib.Type{
+			{Name: "IItem", Kind: typelib.KindDispatch},
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet,
+					DefaultMember: true, DISPID: 0, HasDISPID: true, ReturnType: "Object",
+					Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}}},
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	host := &defaultAutomationCollection{}
+	item := &defaultAutomationItem{id: "same-object"}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("child", runtime.ObjectValue(item)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set items(4) = child")); err != nil {
+		t.Fatalf("default Property Set: %v", err)
+	}
+	if len(host.requests) != 1 {
+		t.Fatalf("got %d dispatch requests, want 1", len(host.requests))
+	}
+	request := host.requests[0]
+	if request.MemberName != "Item" || request.InvokeKind != runtime.DispatchInvokePropertyPutRef || len(request.Arguments) != 2 {
+		t.Fatalf("default Property Set dispatch = %#v", request)
+	}
+	if got, _ := request.Arguments[0].Value.Int64(); got != 4 {
+		t.Fatalf("default Property Set index = %v, want 4", request.Arguments[0].Value)
+	}
+	gotObject, err := request.Arguments[1].Value.Object()
+	if err != nil {
+		t.Fatalf("default Property Set value is not an object: %v", err)
+	}
+	if gotObject != item {
+		t.Fatalf("default Property Set changed object identity: got %p, want %p", gotObject, item)
+	}
+}
