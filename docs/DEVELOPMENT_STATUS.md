@@ -7499,3 +7499,11 @@
 - 测试从模块声明变量读取真实 Enum 元数据，以该声明身份构造 Host 数组默认值和初始元素；扩展后向新元素赋值，检查原元素、新默认元素及新写入元素均保留相同 Enum 名称和 declaration identity。
 - 验证 Host ArrayArgumentMetadata 的 ElementDefault、ElementTypeIdentity、Bounds 一致，Host 只 Read/Write 各一次。
 - 测试提交：`26ff8b7`。查询时尚未出现对应 push workflow run；未本地执行 Go 工具链，测试状态待 CI 验收。
+
+
+## 2026-12-05 — Host Enum/UDT 跨 Project 数组身份预检
+
+- 新增 `TestInvokeHostProcedureRejectsForeignProjectEnumArrayBeforeRead` 与 `TestInvokeHostProcedureRejectsForeignProjectUDTArrayBeforeRead`。
+- 两项均通过真实 `InvokePublicProcedureWithHostArguments` 入口，将同名但来自不同 Project 的 Enum/UDT 数组绑定到当前 Project 的强类型 ByRef 数组参数。
+- 验证声明身份冲突在 Host metadata snapshot 阶段被拒绝；只采样一次 ArrayMetadata，Host Read/Write 均为零，调用过程不会读取或改写外部数组存储。
+- 测试提交：`aa421ac`。查询时尚未出现对应 push workflow run；未本地运行 Go 工具链，验收待 CI。
