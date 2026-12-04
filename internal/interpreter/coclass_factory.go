@@ -10,7 +10,7 @@ import (
 
 // CoClassFactory creates an instance of a Type Library CoClass through the
 // host's object model. The returned object remains opaque to the VBA runtime.
-type CoClassFactory func() (runtime.Object, error)
+type CoClassFactory func(CoClassActivation) (runtime.Object, error)
 
 // CoClassActivation describes the metadata an adapter needs to activate a
 // registered CoClass without exposing platform-specific COM implementation.
@@ -20,12 +20,6 @@ type CoClassActivation struct {
 	CoClassName     string
 	CLSID           string
 	DefaultInterface string
-}
-
-// CoClassActivationProvider is optionally implemented by adapter objects that
-// want to inspect the activation metadata selected by the interpreter.
-type CoClassActivationProvider interface {
-	VBACoClassActivation() CoClassActivation
 }
 
 // RegisterTypeLibraryCoClassFactory registers a validated CoClass under its
@@ -87,7 +81,7 @@ func (c *EvaluationContext) RegisterTypeLibraryCoClassFactory(
 	}
 
 	boundFactory := func() (runtime.Object, error) {
-		object, err := factory()
+		object, err := factory(activation)
 		if err != nil || object == nil {
 			return object, err
 		}
