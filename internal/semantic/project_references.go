@@ -2,7 +2,8 @@ package semantic
 
 import (
 	"errors"
-	"fmt"\n\t"strings"
+	"fmt"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
