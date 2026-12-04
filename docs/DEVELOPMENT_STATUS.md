@@ -8044,3 +8044,9 @@
 - 测试在 VersionedArray snapshot 和 CompareAndWriteArray 中通过 Mutex.TryLock 反向确认 lease 仍持有同一个具体 handle；同时验证一次 snapshot、一次 CAS、别名参数合并写回、最终数组值正确以及调用结束后 lease 释放。
 - 测试提交：7a21930ea17fcae2b423832bd66473223669ea0b。
 - 当前查询尚无该提交对应的 push workflow run；本地环境无法解析 github.com，未执行 Go 编译、定向测试、全量测试、race 或 vet。仅确认测试代码已提交。
+
+
+## 2026-12-05 — Progress accounting refresh
+
+- 当前 DEVELOPMENT_PLAN.md 复选框统计：705/1155 = 61.0%（按显式 [x]/[ ] 计数；仅表示已登记开发任务交付率，不代表 VBA 或 Office 兼容率）。
+- Host Adapter VersionedArray 快照完整性和跨 wrapper transaction handle 测试已写入仓库，但因 Go 1.23 workflow 缺少可诊断 steps/logs，且本地无法联网 clone，相关测试仍未验收。
