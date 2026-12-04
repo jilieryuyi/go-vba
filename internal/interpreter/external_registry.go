@@ -319,6 +319,9 @@ func (c *EvaluationContext) assignRegisteredExternalMember(
 	for i := len(bound.Member.Parameters) - 1; i >= 0; i-- {
 		parameter := bound.Member.Parameters[i]
 		if !parameter.IsLCID && !parameter.IsRetval {
+			if parameter.IsParamArray {
+				return true, fmt.Errorf("%w: Property Put/PutRef %s.%s cannot use its final ParamArray parameter %s as the assigned value slot", ErrUnsupportedArgument, bound.TypeName, bound.Member.Name, parameter.Name)
+			}
 			valueParameter = parameter.Name
 			break
 		}
