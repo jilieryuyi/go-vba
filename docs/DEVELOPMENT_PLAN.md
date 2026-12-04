@@ -2408,3 +2408,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 保留首个 wrapper 作为 location 的传统引用视图；版本能力只从相同 identity 的 alias 集合中协商，不跨 location 选择。
 - [x] 增加首个 alias 为 legacy wrapper、后续 alias 为 versioned wrapper 的调用测试。
 - **提交：** f9b596f、abea979、e976b02。
+
+
+### P10-HOST-VERSION-TOKEN-CONTRACT — 版本令牌契约错误处理
+
+- [x] 增加 runtime.ErrHostArgumentVersionTokenInvalid，区分版本冲突与 Adapter 违反 token 契约。
+- [x] 初始 ReadWithVersion 返回空 token 时拒绝执行 VBA 和 CAS 写回。
+- [x] CompareAndWrite 写入成功却返回空新 token 时，将当前 location 标记为潜在不一致，不进行不安全的盲目补偿。
+- [x] 普通 CompareAndWrite 错误按 Adapter 不修改存储的契约处理，并验证不误报部分提交。
+- [ ] 增加多个位置场景：先前 location 回滚返回空 token 的不一致状态验证。
+- **提交：** 876284f、a93d803、40c6476。
