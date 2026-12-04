@@ -236,3 +236,115 @@ func TestEqualHostArrayMetadataRejectsUDTNameMismatchWithSameIdentity(t *testing
 		t.Fatal("metadata with the same UDT identity but a different declaration name compared equal")
 	}
 }
+
+
+// countingHostArrayReference makes metadata and storage access independently
+// observable so preflight tests can prove it never reads or writes Host data.
+type countingHostArrayReference struct {
+	byRefIdentity string
+	arrayIdentity string
+	metadata runtime.ArrayArgumentMetadata
+	metadataCalls int
+	readCalls int
+	writeCalls int
+}
+
+func (r *countingHostArrayReference) Read() (runtime.Variant, error) {
+	r.readCalls++
+	return runtime.Array(nil), nil
+}
+
+func (r *countingHostArrayReference) Write(runtime.Variant) error {
+	r.writeCalls++
+	return nil
+}
+
+func (r *countingHostArrayReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	r.metadataCalls++
+	return r.metadata.Clone(), nil
+}
+
+func (r *countingHostArrayReference) ArgumentReferenceIdentity() string {
+	return r.byRefIdentity
+}
+
+func (r *countingHostArrayReference) ArrayStorageIdentity() string {
+	return r.arrayIdentity
+}
+
+func hostVariantArrayParameter(name string) *ast.Parameter {
+	return &ast.Parameter{
+		Name: name,
+		Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+		IsArray: true,
+	}
+}
+
+func TestSnapshotHostArrayArgumentMetadataSamplesSharedStorageOnce(t *testing.T) {
+	ctx := &EvaluationContext{}
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: []runtime.ArrayBound{{Lower: -2, Upper: 3}},
+	}
+	first := &countingHostArrayReference{byRefIdentity: "storage-A", arrayIdentity: "storage-A", metadata: metadata}
+	second := &countingHostArrayReference{byRefIdentity: "storage-A", arrayIdentity: "storage-A", metadata: metadata}
+	snapshots, identities, err := ctx.snapshotHostArrayArgumentMetadata([]hostArrayMetadataRequest{
+		{inputIndex: 0, parameter: hostVariantArrayParameter("first"), reference: first},
+		{inputIndex: 1, parameter: hostVariantArrayParameter("second"), reference: second},
+	})
+	if err != nil {
+		t.Fatalf("snapshot shared Host array metadata: %v", err)
+	}
+	if first.metadataCalls != 1 || second.metadataCalls != 0 {
+		t.Fatalf("metadata calls = first:%d second:%d, want 1 and 0", first.metadataCalls, second.metadataCalls)
+	}
+	if first.readCalls+second.readCalls != 0 || first.writeCalls+second.writeCalls != 0 {
+		t.Fatalf("preflight touched Host storage: reads=%d writes=%d", first.readCalls+second.readCalls, first.writeCalls+second.writeCalls)
+	}
+	if len(snapshots) != 2 || !equalHostArrayMetadata(snapshots[0], snapshots[1]) {
+		t.Fatalf("aliased inputs did not receive the same declaration snapshot: %#v", snapshots)
+	}
+	if identities[0] != "storage-A" || identities[1] != "storage-A" {
+		t.Fatalf("cached ByRef identities = %#v", identities)
+	}
+}
+
+func TestSnapshotHostArrayArgumentMetadataRejectsIdentityMismatchBeforeSampling(t *testing.T) {
+	ctx := &EvaluationContext{}
+	reference := &countingHostArrayReference{
+		byRefIdentity: "scalar-location",
+		arrayIdentity: "different-array-location",
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0)},
+	}
+	_, _, err := ctx.snapshotHostArrayArgumentMetadata([]hostArrayMetadataRequest{{
+		inputIndex: 4,
+		parameter: hostVariantArrayParameter("payload"),
+		reference: reference,
+	}})
+	if err == nil {
+		t.Fatal("accepted different ByRef and array storage identities")
+	}
+	if reference.metadataCalls != 0 || reference.readCalls != 0 || reference.writeCalls != 0 {
+		t.Fatalf("identity mismatch was detected after Host access: metadata=%d reads=%d writes=%d", reference.metadataCalls, reference.readCalls, reference.writeCalls)
+	}
+}
+
+func TestSnapshotHostArrayArgumentMetadataDoesNotCacheIdentitylessReferences(t *testing.T) {
+	ctx := &EvaluationContext{}
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0)}
+	first := &countingHostArrayReference{metadata: metadata}
+	second := &countingHostArrayReference{metadata: metadata}
+	_, identities, err := ctx.snapshotHostArrayArgumentMetadata([]hostArrayMetadataRequest{
+		{inputIndex: 0, parameter: hostVariantArrayParameter("first"), reference: first},
+		{inputIndex: 1, parameter: hostVariantArrayParameter("second"), reference: second},
+	})
+	if err != nil {
+		t.Fatalf("snapshot identity-less references: %v", err)
+	}
+	if first.metadataCalls != 1 || second.metadataCalls != 1 {
+		t.Fatalf("identity-less metadata calls = %d and %d, want one each", first.metadataCalls, second.metadataCalls)
+	}
+	if len(identities) != 0 {
+		t.Fatalf("identity-less references unexpectedly produced alias identities: %#v", identities)
+	}
+}
