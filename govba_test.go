@@ -201,3 +201,69 @@ End Sub`
 		t.Fatalf("write host property from VBA: %v", err)
 	}
 }
+
+func TestPublicSessionRegistersStandardModuleAndPreservesByRef(t *testing.T) {
+	session := NewSession()
+	source := `Public Count As Long
+Public Sub Add(ByRef target As Long, ByVal amount As Long)
+    target = target + amount
+End Sub
+Public Function ReadCount() As Long
+    ReadCount = Count
+End Function`
+	if err := session.RegisterModule("Numbers", source); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	reference, err := session.ReferenceModuleVariable("Numbers", "Count")
+	if err != nil {
+		t.Fatalf("reference module variable: %v", err)
+	}
+	if _, err := session.InvokePublicProcedure("Numbers", "Add", []ProcedureArgument{
+		{Reference: reference},
+		{Value: Long(7)},
+	}); err != nil {
+		t.Fatalf("invoke public ByRef procedure: %v", err)
+	}
+	result, err := session.InvokePublicProcedure("Numbers", "ReadCount", nil)
+	if err != nil {
+		t.Fatalf("read module variable: %v", err)
+	}
+	if got, err := result.Int64(); err != nil || got != 7 {
+		t.Fatalf("module Count = %d, err = %v; want 7", got, err)
+	}
+}
+
+func TestPublicSessionInvokesReferencedProjectProcedure(t *testing.T) {
+	library := NewSession()
+	if err := library.SetProjectIdentity("Example.Library"); err != nil {
+		t.Fatalf("set library identity: %v", err)
+	}
+	if err := library.RegisterModule("Math", `Public Function Twice(value As Long) As Long
+    Twice = value * 2
+End Function`); err != nil {
+		t.Fatalf("register library module: %v", err)
+	}
+	client := NewSession()
+	if err := client.SetProjectIdentity("Example.Client"); err != nil {
+		t.Fatalf("set client identity: %v", err)
+	}
+	if err := client.RegisterProjectReference("Lib", library); err != nil {
+		t.Fatalf("register project reference: %v", err)
+	}
+	result, err := client.InvokeReferencedPublicProcedure("Lib", "Math", "Twice", []ProcedureArgument{
+		{Value: Long(21)},
+	})
+	if err != nil {
+		t.Fatalf("invoke referenced procedure: %v", err)
+	}
+	if got, err := result.Int64(); err != nil || got != 42 {
+		t.Fatalf("referenced result = %d, err = %v; want 42", got, err)
+	}
+}
+
+func TestPublicSessionRejectsInvalidVariableReference(t *testing.T) {
+	session := NewSession()
+	if _, err := session.InvokePublicProcedure("Missing", "Run", []ProcedureArgument{{Reference: &VariableReference{}}}); err == nil {
+		t.Fatal("expected invalid session/reference error")
+	}
+}
