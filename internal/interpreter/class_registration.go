@@ -95,7 +95,7 @@ func (c *EvaluationContext) registerClassModulesWithIdentities(modules []*ast.Mo
 		}
 	}
 
-	registered := make([]string, 0, len(ordered))
+	registered := make([]*ast.Module, 0, len(ordered))
 	previousIdentity := c.projectIdentity
 	defer func() { c.projectIdentity = previousIdentity }()
 	for _, module := range ordered {
@@ -105,12 +105,17 @@ func (c *EvaluationContext) registerClassModulesWithIdentities(modules []*ast.Mo
 			c.projectIdentity = previousIdentity
 		}
 		if err := c.RegisterClassModule(module); err != nil {
-			for _, key := range registered {
-				delete(c.classes, key)
+			for _, registeredModule := range registered {
+				delete(c.classes, normalizeIdentifier(registeredModule.Name))
+				identity := identities[registeredModule]
+				if identity == "" {
+					identity = previousIdentity
+				}
+				delete(c.classesByIdentity, classDefinitionIdentityKey(identity, registeredModule.Name))
 			}
 			return err
 		}
-		registered = append(registered, normalizeIdentifier(module.Name))
+		registered = append(registered, module)
 	}
 	return nil
 }
