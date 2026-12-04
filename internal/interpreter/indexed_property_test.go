@@ -1251,11 +1251,17 @@ func TestHostIndexedPropertyLetPreflightsNamedIndexArguments(t *testing.T) {
 
 type testHostArgumentReference struct {
 	value    runtime.Variant
+	reads    int
 	writes   int
+	readErr  error
 	writeErr error
 }
 
 func (r *testHostArgumentReference) Read() (runtime.Variant, error) {
+	r.reads++
+	if r.readErr != nil {
+		return runtime.Variant{}, r.readErr
+	}
 	return r.value.Clone(), nil
 }
 
@@ -1375,8 +1381,8 @@ func TestHostPropertyByValIndexDoesNotWriteCallerReference(t *testing.T) {
 	if err := instance.LetMemberWithNamedArguments("Cell", []runtime.NamedArgument{
 		{Name: "row", Value: runtime.Long(6), Reference: ref},
 	}, runtime.Long(0)); err != nil { t.Fatalf("Property Let with ByVal index: %v", err) }
-	if got, _ := ref.value.Int64(); got != 6 || ref.writes != 0 {
-		t.Fatalf("ByVal caller reference = %d after %d writes, want 6 and no writes", got, ref.writes)
+	if got, _ := ref.value.Int64(); got != 6 || ref.writes != 0 || ref.reads != 0 {
+		t.Fatalf("ByVal caller reference = %d after %d reads and %d writes, want 6 and no reference access", got, ref.reads, ref.writes)
 	}
 }
 
@@ -1450,4 +1456,33 @@ func TestHostPropertyGetByRefWriteFailureRollsBackEarlierReferences(t *testing.T
 	if got, _ := second.value.Int64(); got != 20 {
 		t.Fatalf("failing reference changed to %d, want 20", got)
 	}
+}
+
+
+func TestHostPropertyGetByRefReadFailureDoesNotInvokeProcedure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostByRefReadFailure", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "calls", Type: longType}}},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Cell", ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "row", Type: longType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("calls = calls + 1\nrow = row + 1\nCell = row"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostByRefReadFailure"))
+	if err != nil { t.Fatal(err) }
+	instance := hostTestClassInstance(t, value)
+	ref := &testHostArgumentReference{value: runtime.Long(8), readErr: errors.New("reference is no longer valid")}
+	_, _, err = instance.ReadMemberWithNamedArguments("Cell", []runtime.NamedArgument{
+		{Name: "row", Value: runtime.Long(8), Reference: ref},
+	})
+	if err == nil { t.Fatal("expected reference read failure") }
+	if ref.reads != 1 || ref.writes != 0 { t.Fatalf("reference accessed %d times for read and %d writes", ref.reads, ref.writes) }
+	calls, err := instance.ReadMember("calls")
+	if err != nil { t.Fatal(err) }
+	if got, _ := calls.Int64(); got != 0 { t.Fatalf("procedure ran %d times after failed reference read", got) }
 }
