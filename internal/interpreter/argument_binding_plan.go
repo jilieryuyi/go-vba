@@ -11,6 +11,9 @@ import (
 // argument expression is evaluated. A position of -1 denotes a variadic
 // ParamArray element; all other positions index the declared parameter list.
 func planProcedureArgumentPositions(parameters []*ast.Parameter, supplied []*ast.Argument, paramArrayIndex int, procedureName string) ([]int, error) {
+	if paramArrayIndex < -1 || paramArrayIndex >= len(parameters) {
+		return nil, fmt.Errorf("%w: invalid ParamArray position for %s", ErrUnsupportedArgument, procedureName)
+	}
 	positions := make([]int, len(supplied))
 	assigned := make([]bool, len(parameters))
 	nextPosition := 0
@@ -20,9 +23,9 @@ func planProcedureArgumentPositions(parameters []*ast.Parameter, supplied []*ast
 			return nil, fmt.Errorf("%w: missing argument at position %d", ErrUnsupportedArgument, i+1)
 		}
 		position := -1
-		if argument.Name != "" {
+		if strings.TrimSpace(argument.Name) != "" {
 			seenNamed = true
-			position = findNamedParameterIndex(parameters, argument.Name, len(parameters))
+			position = findNamedParameterIndex(parameters, strings.TrimSpace(argument.Name), len(parameters))
 			if position < 0 {
 				return nil, fmt.Errorf("%w: %w: %s has no parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, procedureName, argument.Name)
 			}
@@ -47,11 +50,21 @@ func planProcedureArgumentPositions(parameters []*ast.Parameter, supplied []*ast
 		if position < 0 || position >= len(parameters) || parameters[position] == nil || parameters[position].ParamArray {
 			return nil, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, position+1, procedureName)
 		}
+		parameter := parameters[position]
 		if assigned[position] {
-			return nil, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameters[position].Name)
+			return nil, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameter.Name)
+		}
+		if _, omitted := argument.Value.(*ast.MissingExpression); omitted && (!parameter.Optional || !isVariantParameter(parameter)) {
+			return nil, fmt.Errorf("%w: %w: omitted argument %s must be an Optional Variant", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
+		}
+		if parameter.Passing == ast.ByVal && len(parameter.Dimensions) > 0 {
+			return nil, fmt.Errorf("%w: VBA array parameter %s cannot be passed ByVal; use a Variant parameter for value isolation", ErrUnsupportedArgument, parameter.Name)
 		}
 		assigned[position] = true
 		positions[i] = position
+	}
+	if err := validatePlannedRequiredParameters(parameters, positions, paramArrayIndex, procedureName); err != nil {
+		return nil, err
 	}
 	return positions, nil
 }
