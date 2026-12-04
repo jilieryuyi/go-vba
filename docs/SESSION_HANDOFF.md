@@ -1,3 +1,11 @@
+## 2026-12-05 — Host Array 元数据兼容测试 CI 跟进
+
+- 测试提交 `c9ed613` 对应 Actions Run #5615（47401999702）failure。Job 145282560910 没有 steps 与 logs_url；下载日志端点返回 404 BlobNotFound。已请求重跑失败 Job。
+- 本次 CI failure 无可诊断日志；不能判定为测试断言失败，也不能宣称测试通过。
+- Runtime/Interpreter 代码与测试均已提交；待 Go 1.23 CI 提供可诊断结果。
+
+---
+
 ## 2026-12-05 — Host Array 元数据身份校验兼容性补充
 
 - 在上一轮 Enum/UDT 元素声明身份一致性校验基础上，补充 identity-less legacy 数组默认值的兼容性测试，确保 Runtime 不会在缺少可用身份的旧适配器场景中擅自推断 Project/Module 身份。
