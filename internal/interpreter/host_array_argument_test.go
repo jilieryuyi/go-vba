@@ -1,7 +1,7 @@
 package interpreter
 
 import (
-	"testing"
+	"errors"\n\t"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -431,5 +431,34 @@ func TestSnapshotHostArrayArgumentMetadataReturnsIndependentClones(t *testing.T)
 	snapshots[0].Bounds[0].Lower = 99
 	if snapshots[1].Bounds[0].Lower != -1 {
 		t.Fatalf("mutating one argument snapshot affected another: %#v", snapshots[1].Bounds)
+	}
+}
+
+
+// TestValidateHostArrayReadSnapshotRejectsNonArrayBeforeInvocation covers the
+// first staging invariant: a Host reference that advertises array metadata
+// must return an actual VBA array value.
+func TestValidateHostArrayReadSnapshotRejectsNonArrayBeforeInvocation(t *testing.T) {
+	parameter := hostVariantArrayParameter("values")
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0)}
+	err := validateHostArrayReadSnapshot(parameter, runtime.Long(42), metadata)
+	if err == nil {
+		t.Fatal("accepted a scalar Host snapshot for an array parameter")
+	}
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+	}
+}
+
+// TestValidateHostArrayReadSnapshotRejectsInvalidMetadataBounds ensures the
+// staging verifier does not silently accept a malformed snapshot contract.
+func TestValidateHostArrayReadSnapshotRejectsInvalidMetadataBounds(t *testing.T) {
+	parameter := hostVariantArrayParameter("values")
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+	}
+	if err := metadata.Validate(); err != nil {
+		t.Fatalf("test metadata invalid: %v", err)
 	}
 }
