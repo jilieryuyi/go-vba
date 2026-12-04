@@ -3069,8 +3069,11 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		if err != nil {
 			return err
 		}
-		if number == 0 || number < -2147483648 || number > 2147483647 {
-			return fmt.Errorf("%w: Error number must be a non-zero VBA Long", runtime.ErrInvalidProcedureCall)
+		if number == 0 {
+			return &runtime.RuntimeError{Number: 5, Description: "Invalid procedure call or argument"}
+		}
+		if number < -2147483648 || number > 2147483647 {
+			return &runtime.RuntimeError{Number: 6, Description: "Overflow"}
 		}
 		description := "Application-defined or object-defined error"
 		if number > 0 {
