@@ -1,3 +1,12 @@
+## 2026-12-05 — 多个独立 Host ByRef 位置的提交、回滚与错误聚合
+
+- 新增三个 Host 参数事务集成测试：成功时返回参数快照与 Host 存储一致；第二个独立位置写入失败后，已提交的第一个位置及失败位置均恢复；恢复本身失败时，主错误和回滚错误可分别通过 `errors.Is/As` 检查，并报告存储可能不一致。
+- 测试：`TestStandardModuleHostByRefDistinctWriteBackReturnsCommittedSnapshots`、`TestStandardModuleHostByRefDistinctWriteFailureRestoresEveryCommittedLocation`、`TestStandardModuleHostByRefRollbackFailureAggregatesPrimaryAndRestoreErrors`。
+- 提交：`caf05cd5b094f6e9fc1ac57ed43d258fa6c93562`、`4f18b31ab3c09e4be7e63f8d21b42fcfc1b9ad88`。待 Go 1.23 CI 验收；本地未执行测试。
+- 这些测试针对 `InvokePublicProcedureWithHostArguments` 事务入口，不应误记为 VBA Host Dispatch E2E 覆盖。
+
+---
+
 ## 2026-12-05 — Host ByVal / ByRef 混合传参隔离
 
 - 新增 `TestHostByValAndByRefMixedPassingFromParsedVBAProcedure`：真实 VBA 将同一变量同时传给 Host ByVal 与 ByRef 参数；Host 写 ByRef 后，ByVal 快照仍保持调用时的 7，调用方变量按 ByRef 更新为 31。
