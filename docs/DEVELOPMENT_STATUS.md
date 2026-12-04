@@ -6,7 +6,7 @@
 - 启动入口在注册本地模块前自动预加载 UDT 图；新增端到端测试覆盖模块变量声明引用 Parent、Parent 嵌套 Child，以及过程局部变量引用 Envelope。
 - 额外修复自动装配扫描器的去重时机：本地同名类型在当前模块解析成功时不占用全局去重键，避免遮蔽后续模块中确实需要导入的引用 UDT。
 - 实现提交：`5300b505`、`e93b4d97`、`f1817832`、`0b4cfaf`、`2b44e247`、`96b38a36`、`56fd0bf`；测试提交：`01c22d49`、`da20b067`。
-- 尚未执行本地 Go 测试。最近 GitHub Actions Run `47291028337` 在 attempt 1 与 attempt 2 均于数秒内 failure；Job `144899458109` 的 steps 为空，下载日志返回 BlobNotFound。此前同批次多个 push Run 表现相同。当前没有 Runner 实际执行证据，不能声称 gofmt/go test/go vet 通过，也不能将失败归因于源码。需要恢复可用 Runner 后做完整验收。
+- 尚未执行本地 Go 测试。最近 GitHub Actions Run `47291164083`（Job `144899644233`）failure，steps 为空；此前 Run `47291028337` 的 attempt 1 与 attempt 2 也均于数秒内 failure，Job `144899458109` 无 steps 且下载日志返回 BlobNotFound。同批次多个 push Run 表现相同。当前没有 Runner 实际执行证据，不能声称 gofmt/go test/go vet 通过，也不能将失败归因于源码。需要恢复可用 Runner 后做完整验收。
 
 ---
 
