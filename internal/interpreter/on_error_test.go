@@ -982,7 +982,7 @@ func TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError(t 
 				"GoTo ChildDone\n"+
 				"ChildHandler:\n"+
 				"On Error GoTo 0\n"+
-				"missingAfterDisable = 2\n"+
+				"Err.Raise 784, \\"After.GoToZero\\", \\"error after disabling local handler\\"\n"+
 				"ChildDone:"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -1002,7 +1002,7 @@ func TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError(t 
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("caller handler should receive error after callee disables its handler: %v", err)
 	}
-	for name, want := range map[string]int64{"capturedNumber": 5, "result": 42} {
+	for name, want := range map[string]int64{"capturedNumber": 784, "result": 42} {
 		value, err := ctx.Variables.Get(name)
 		if err != nil {
 			t.Fatal(err)
@@ -1012,8 +1012,8 @@ func TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError(t 
 		}
 	}
 	for name, want := range map[string]string{
-		"capturedSource": "DisableLocalHandler",
-		"capturedDescription": "Variable not defined",
+		"capturedSource": "After.GoToZero",
+		"capturedDescription": "error after disabling local handler",
 	} {
 		value, err := ctx.Variables.Get(name)
 		if err != nil {
