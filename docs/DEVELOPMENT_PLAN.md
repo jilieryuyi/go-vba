@@ -2787,3 +2787,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证 `errors.As` 可取得 `HostArgumentLeaseReleaseError`，panic 发生在写回前时 `WritesCommitted=false`，且所有 Lease 按 LIFO 释放、无 Host 写回。
 - [ ] Go 1.23 定向测试、全量测试、race 与 vet 验收。
 - **测试提交：** d4ca7e20fc7a9d770c43f276cf9db7cbeb0994b9。
+
+### P10-HOST-MIXED-LEASE-RELEASE-FAILURES — Release panic 与普通错误混合聚合
+
+- [x] 新增 `TestHostProcedureAggregatesReleasePanicAndReturnedError`：一个 Lease release 返回普通 sentinel error，另一个 Lease release panic；验证两种故障均能通过 `errors.Is` 检索。
+- [x] 验证混合故障下仍按 LIFO 尝试释放所有 Lease，held 计数归零，Host 写回结果保持已提交，`WritesCommitted=true`。
+- [ ] Go 1.23 定向测试、全量测试、race 与 vet 验收。
+- **测试提交：** 8d057814f8448606ab9867b904b0e0d586214236。
