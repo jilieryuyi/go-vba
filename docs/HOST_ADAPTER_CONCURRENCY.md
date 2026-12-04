@@ -219,3 +219,8 @@ Runtime 提供可选 `HostArgumentTransactionIdentity` 契约。若同一 ByRef 
 ## Scalar versioned ByRef transaction domain
 
 When a scalar `VersionedArgumentReference` and an invocation lease are exposed by different wrappers for the same non-empty `ArgumentReferenceIdentity`, both wrappers must implement `HostArgumentTransactionIdentity` and return the same non-empty opaque value. The interpreter rejects a mismatch before calling `ReadWithVersion` or entering VBA. An alias identity alone identifies a logical location; it does not prove that a lease and a CAS token belong to the same lock or version domain. This is the scalar counterpart of the versioned-array rule.
+
+
+## 14.6 Scalar lease transaction identity negative coverage
+
+Scalar versioned capability composition is rejected if either wrapper omits `HostArgumentTransactionIdentity`, returns an empty identity, or returns an identity different from the lease wrapper. Regression tests cover empty and mismatched identities and assert that the versioned provider is not read, no CAS/write occurs, and any acquired lease is released. The matching non-empty path remains covered by `TestHostProcedureNegotiatesLeaseAndVersionedProviderAcrossDifferentAliases`. These tests verify interpreter negotiation; they cannot prove that an adapter's opaque identity truthfully represents its underlying lock/storage transaction.
