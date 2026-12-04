@@ -105,6 +105,15 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 		}
 		return nil
 	}
+	// Local classes can implement contracts from referenced projects even when
+	// no ordinary field or procedure type mentions the contract by name.
+	for _, module := range model.Modules {
+		if module != nil && module.Syntax != nil && module.Kind == ast.ClassModule {
+			if err := collectClassGraph(model, module.Syntax); err != nil {
+				return fmt.Errorf("collect Implements graph for local Class %s: %w", module.Name, err)
+			}
+		}
+	}
 	for _, module := range model.Modules {
 		if module == nil || module.Syntax == nil {
 			continue
@@ -414,6 +423,9 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 	}
 	sort.Strings(identities)
 	for _, identity := range identities {
+		if identity == model.Identity() {
+			continue // Local Class Modules are registered by project bootstrap.
+		}
 		modules := append([]*ast.Module(nil), classModulesByIdentity[identity]...)
 		sort.Slice(modules, func(i, j int) bool {
 			return normalizeIdentifier(modules[i].Name) < normalizeIdentifier(modules[j].Name)
