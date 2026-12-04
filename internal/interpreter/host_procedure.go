@@ -142,6 +142,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	aliasType := make(map[string]string)
 	aliasName := make(map[string]string)
 	aliasArrayMetadata := make(map[string]runtime.ArrayArgumentMetadata)
+	argumentIdentity := make(map[int]string)
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 {
 			continue
@@ -153,6 +154,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		}
 		if identified, ok := input.Reference.(runtime.ArgumentReferenceIdentity); ok {
 			identity := identified.ArgumentReferenceIdentity()
+			argumentIdentity[inputIndex] = identity
 			if identity != "" {
 				if metadata, isArray := arrayMetadata[inputIndex]; isArray {
 					if previous, exists := aliasArrayMetadata[identity]; exists && !equalHostArrayMetadata(previous, metadata) {
@@ -219,8 +221,8 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			return runtime.Variant{}, updated, fmt.Errorf("%w: ByRef parameter %s requires a Host reference", ErrUnsupportedArgument, parameter.Name)
 		}
 		key := fmt.Sprintf("argument:%d", inputIndex)
-		if identified, ok := input.Reference.(runtime.ArgumentReferenceIdentity); ok && identified.ArgumentReferenceIdentity() != "" {
-			key = "identity:" + identified.ArgumentReferenceIdentity()
+		if identity := argumentIdentity[inputIndex]; identity != "" {
+			key = "identity:" + identity
 		}
 		stage := stageByKey[key]
 		if stage == nil {
