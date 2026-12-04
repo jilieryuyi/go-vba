@@ -1,3 +1,12 @@
+## 2026-12-05 — Host ByVal/ByRef alias 测试校正与 CI 状态
+
+- `20afbaa` 新增 ByVal/ByRef 相同 identity 隔离测试；检查调用后参数快照时发现 Host API 只回填 ByRef 输出，ByVal 的输入快照保留在被调过程内部，不应断言 `updated[0].Value` 是读取后的值。
+- 已修正测试，只验证 ByRef 更新快照；修正提交 `6138625`。
+- Run `47374491899` 对 `20afbaa` 报 failure，但 Job steps/logs 为空，无法判断测试是否执行。对修正提交 `6138625` 暂未查到 push run；仍待 CI。
+- 下一步：检查修正提交 CI；取得可诊断结果后再继续扩大 Host alias metadata 测试矩阵。不要把未执行的测试或无法诊断的 CI 标记为通过。
+
+---
+
 # 2026-12-05 — Host ByVal / ByRef alias 隔离
 
 - 新增 `TestStandardModuleHostByValReferenceDoesNotJoinByRefAliasGroup`：ByVal 和 ByRef Host wrapper 即使声明相同 identity，ByVal 仍作为值快照读取，不采样 identity、不进入 ByRef stage、不写回；ByRef identity 恰好采样一次并写回一次。
