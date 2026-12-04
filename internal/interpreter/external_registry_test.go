@@ -393,7 +393,15 @@ func TestRegisterTypeLibraryCoClassFactorySupportsNameCLSIDAndProgID(t *testing.
 			t.Fatalf("activation %s returned type %q", alias, got)
 		}
 	}
-	if calls != 3 {
+	created, err := ctx.Evaluate(parseExpressionForContext(`CreateObject("Vendor.Widget")`))
+	if err != nil {
+		t.Fatalf("CreateObject activation: %v", err)
+	}
+	createdObject, err := created.Object()
+	if err != nil || createdObject.(runtime.ObjectTypeProvider).VBATypeName() != "IWidget" {
+		t.Fatalf("CreateObject returned %T, %v", createdObject, err)
+	}
+	if calls != 4 {
 		t.Fatalf("factory called %d times, want one call per activation", calls)
 	}
 }
