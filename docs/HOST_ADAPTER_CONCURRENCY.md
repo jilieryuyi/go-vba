@@ -154,3 +154,6 @@ type VersionedArgumentReference interface {
 ## 13. 版本令牌契约违例
 
 初始 ReadWithVersion 返回空 token 时，解释器必须在执行 VBA 过程之前拒绝该引用。CompareAndWrite 成功但返回空的新 token 属于 Adapter 契约违例：Host 值可能已经发生改变，解释器不得把它当作“CAS 未提交”而跳过当前 location 的状态报告，也不得通过重新读取一个 token 后盲目覆盖，因为读取后可能已经发生新的外部写入。此时应将当前 location 作为潜在不一致项报告。CompareAndWrite 返回普通错误或版本冲突时，Adapter 契约要求不修改 Host 值。
+
+
+补偿 CAS 若返回 nil error 但空的新 token，同样属于契约违例。即使 Host 值可能已经恢复，也必须把该 location 记录为 rollback uncertainty：解释器无法确认新的版本状态，不能将该补偿报告为完全成功。
