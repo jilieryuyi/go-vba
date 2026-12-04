@@ -1,3 +1,14 @@
+## 2026-12-05 — Reject typed-nil Host ByRef references before callbacks
+
+- Host procedure 在 identity 采样前检测 ByRef reference 的底层动态值是否为 nil；拒绝时返回 `ErrUnsupportedArgument`，不触发 identity/Lease/metadata/Read/Write 回调。
+- 新增 `TestHostProcedureRejectsTypedNilByRefReferenceBeforeCallbacks` 覆盖 typed-nil Host reference。
+- Adapter 文档新增 typed-nil ByRef 引用约束。
+- 实现提交：`7036615965fbb9800581f2286f9a6b900ab077fa`；测试提交：`0f779126980b7b0563dd39845efffee58a13d8b5`；契约文档提交：`dd7739a84d59bbd2dbd8b1f26142eb169d3eb4d5`；计划提交：`a63adf4d6e3ba6acc83acef3b2016752a42604b4`。
+- 未执行本地 Go 测试；CI 待核实。
+- 计划复选框统计：`733/1191 = 61.5%`，仅表示登记任务完成率。
+
+---
+
 ## 2026-12-05 — Sample Host ByRef identity once per invocation
 
 - ByRef identity 现在在 Lease acquisition 前采样，每个有效 ByRef 参数只调用一次；Lease key、别名判定、数组元数据快照、staging 和版本化 wrapper 选择统一使用该快照。
