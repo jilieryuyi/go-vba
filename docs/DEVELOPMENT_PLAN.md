@@ -1,3 +1,14 @@
+## 2026-12-05 — Host ByRef Lease Release 结果分类
+
+- [x] 为 lease release 错误提供独立类型 `HostArgumentLeaseReleaseError`，保留原始错误链。
+- [x] 明确区分 Host 写回已提交后释放失败，与 VBA 执行/写回前释放失败；增加两种阶段的回归测试。
+- [ ] 增加多个 Host location 中部分写回成功、后续失败、lease release 同时失败的聚合错误测试。
+- [ ] 评估 release 失败是否需要 Host Adapter 恢复/隔离协议，以及如何报告仍被锁定的资源。
+
+代码提交：`cf09586`；测试提交：`9000ffe`、`08fb1e4`。本轮未获得可诊断 CI 日志，测试尚未执行验收。
+
+---
+
 ## 2026-12-05 — Host Array 别名声明预检补强
 
 - [x] 同一 Host 数组被不同 VBA 声明别名引用时，逐个验证所有参数声明。
