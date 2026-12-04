@@ -5100,3 +5100,5 @@
 - `typelib.Library.Clone` 深拷贝 CoClass 的 SourceInterfaces 切片，新增副本隔离测试。提交 efdf9520、69d33d8b。
 
 - 新增 `typelib.Type.Clone()` 与 `EvaluationContext.ExternalTypeDefinition()`，运行时保留外部 Interface/Dispatch/CoClass 的完整签名快照，支持后续事件签名校验与 Adapter 绑定；返回值防御性深拷贝。新增事件源接口签名查询测试。提交 94ddcc84、1c4cbfa4、1bd0fb6f、b23ff596、e5376191。
+
+- 外部 WithEvents 运行时绑定已开始依据 CoClass SourceInterfaces 校验处理器签名：事件存在性、跨源接口歧义、参数数量、尾部 Optional 约束和 Automation/VBA 常见类型别名；Variant 参数可接收任意类型。ByReference 尚未直接映射 VBA ByRef。新增测试覆盖成功和失败路径。提交 35b879a4、4e959b3a、fc536799、4bf56df9、2283c666。
