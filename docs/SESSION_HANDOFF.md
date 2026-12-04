@@ -1,3 +1,13 @@
+## 2026-12-04 — Property Optional 索引参数执行闭环
+
+- 修正 Class Module Property 注册期约束：Property Get 允许 Optional 索引参数；Getter 的 ParamArray 允许处于末尾位置。Property Let/Set 允许 Optional 索引参数，但最终赋值参数必须 required，Setter 不允许 ParamArray。
+- 新增解释器端到端测试：Property Let 写入和 Property Get 读取均省略 Optional 索引参数。
+- 生产代码提交：de8de88bfc8ed4b32fd47ea607b8e4c0b5ee62cf；测试提交：aebba78205895c9ae814adc4b3df0732e674606d。
+- 本轮尚未取得 Go Runner 执行证据；不得将测试描述为通过。下一步补齐 Getter ParamArray 末尾参数的注册/调用测试，并核对普通过程参数验证与属性访问器是否共享相同的 ParamArray 规则。
+- 保留边界：Property Let/Set 的 Optional 索引默认值、命名索引、显式 Missing 和 ByRef 写回仍需分别覆盖；不能用单个省略参数用例代表全部兼容性。
+
+---
+
 ## 2026-12-04 — Property Optional/ParamArray 参数规则修正
 
 - 本轮纠正上轮错误收紧：VBA 允许 Property Get 的 Optional 索引参数，也允许 Property Let/Set 的 Optional 索引参数；Setter 最后的 value/reference 参数必须 required。
