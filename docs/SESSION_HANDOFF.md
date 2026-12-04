@@ -1,3 +1,12 @@
+## 2026-12-05 — Host Enum 数组 ReDim Preserve 声明身份
+
+- 新增 `TestHostProcedureReDimPreserveRetainsEnumElementDeclarationIdentity`，位于 `internal/interpreter/host_procedure_repeated_redim_test.go`。
+- 通过模块中真实 Enum 声明变量取得名称和 identity，构造 Host ByRef Enum 数组，执行 `ReDim Preserve values(-1 To 2)` 并写入新元素。
+- 验证所有元素（原元素、新增默认元素、新写入元素）保持同一 Enum declaration identity；验证 ElementDefault、ElementTypeIdentity、Bounds 同步和 Host Read/Write 各一次。
+- 提交：`26ff8b7`。查询时尚未出现对应 push workflow run；未本地执行 Go 工具链。
+- 下一步：覆盖跨 Project 同名 Enum/UDT 作为 Host 参数时的声明身份预检拒绝，确保在读取 Host 存储之前拒绝，且不发生写回。
+
+
 ## 2026-12-05 — Host UDT 数组 ReDim Preserve 声明身份
 
 - 新增 `TestHostProcedureReDimPreserveRetainsUDTElementDeclarationIdentity`，位于 `internal/interpreter/host_procedure_repeated_redim_test.go`。
