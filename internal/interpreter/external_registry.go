@@ -980,11 +980,7 @@ func (c *EvaluationContext) registeredExternalDefaultPropertyCell(
 		if bound == nil {
 			return fmt.Errorf("%w: default external property %s has no %s accessor", ErrUnsupportedMember, memberName, expected)
 		}
-		indices, err := c.evaluateExternalArguments(arguments, bound)
-		if err != nil {
-			return err
-		}
-		handled, err := c.assignRegisteredExternalMember(object, memberName, indices, value, kind)
+		handled, err := c.assignRegisteredExternalSlots(object, bound, arguments, value)
 		if !handled && err == nil {
 			return fmt.Errorf("%w: default external property %s has no matching setter", ErrUnsupportedMember, memberName)
 		}
