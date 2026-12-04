@@ -5772,3 +5772,11 @@
 - 无法解析的类型不在构建 Scope 时提前报错，仍交由既有 declaration type diagnostics 统一产生诊断，避免改变现有错误报告行为。
 - 新增 `TestBuildProjectScopesBindsDeclaredClassTypes`，覆盖模块变量、参数、局部变量及函数返回类型指向同一个 Class Symbol 的身份一致性。
 - 提交：`20b9e480`、`78e85e1d`、`ef5c1db0`。CI 执行结果待确认。
+
+
+# 2026-12-04 As New 对象单元格身份约束
+
+- `declareAsNew` 创建惰性对象变量时，除 `declaredObjectType` 外现在同步设置 `declaredObjectIdentity`，与普通 `Dim x As ClassName` 对象变量使用相同的身份校验路径。
+- 因 `variable.assignValue` 在调用自定义 `writeValue` 前统一执行对象类型和身份校验，`Set x = otherProject.Customer` 不再因 As New 单元格的自定义写入闭包而绕过项目身份约束；`Nothing` 仍然允许，并保留下一次读取时重新实例化的既有语义。
+- 提交：`db489e5e`。
+- Actions Run `47303274769` 仍显示 Test (Go 1.23) failure；Job Steps 和日志接口均未返回可用内容，不能据此判断具体失败点或声称测试通过。
