@@ -199,11 +199,11 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 				arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
 				continue
 			}
-			value, evalErr := c.Evaluate(parameter.Default)
-			if evalErr != nil {
-				return runtime.Variant{}, fmt.Errorf("default for %s: %w", parameter.Name, evalErr)
+			bound, bindErr := bindOptionalProcedureArgumentInModule(c, moduleState, parameter)
+			if bindErr != nil {
+				return runtime.Variant{}, fmt.Errorf("default for %s: %w", parameter.Name, bindErr)
 			}
-			arguments[i] = procedureArgument{value: value, forcedByVal: parameter.Passing == ast.ByRef}
+			arguments[i] = bound
 			continue
 		}
 
