@@ -6,6 +6,7 @@
 - FindExternalType 提供已加载类型库的顺序查找入口。当前尚未把 TypeLibrary 成员导入 semantic Scope，也没有实现 Windows OLE/注册表/文件 Provider。
 - 测试覆盖模型查找、重复项校验、Registry identity 查询、context 取消、引用顺序、去重、opaque/project reference 跳过、Provider identity mismatch 和事务失败。
 - 实现提交：`285ce668`、`1f0634d2`、`61e028b8`、`282ad6f6`；测试提交：`f87e8f60`、`591e2173`。
+- 补充健壮性：内存 Registry 使用 RWMutex 保护并发 Register/Load；LoadTypeLibrary 对 nil context 明确返回错误。补充测试提交：`584afe0d`、`9a5f2899`。
 - GitHub Actions 尚未返回有效 Go Runner 记录；测试未得到实际执行验收。
 
 ### P2-01-LOAD-06 — VBP Reference 结构化解析与工程登记（2026-12-04，待 CI 验收）
