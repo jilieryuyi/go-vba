@@ -337,6 +337,37 @@ func (a *publicHostAdapter) DefaultMemberName() (string, error) {
 	return a.object.DefaultMemberName()
 }
 
+func (a *publicHostAdapter) InvokeDefault(arguments []runtime.Variant) (runtime.Variant, error) {
+	value, _, err := a.object.InvokeDefaultMemberWithNamedArguments(runtimeValuesToCallArguments(arguments))
+	return value.inner.Clone(), err
+}
+
+func (a *publicHostAdapter) LetDefaultWithArguments(arguments []runtime.Variant, value runtime.Variant) error {
+	name, err := a.object.DefaultMemberName()
+	if err != nil {
+		return err
+	}
+	_, err = a.object.AssignPropertyWithNamedArguments(name, append(runtimeValuesToCallArguments(arguments), CallArgument{Value: Value{inner: value.Clone()}}), LetAssignment)
+	return err
+}
+
+func (a *publicHostAdapter) SetDefaultWithArguments(arguments []runtime.Variant, value runtime.Variant) error {
+	name, err := a.object.DefaultMemberName()
+	if err != nil {
+		return err
+	}
+	_, err = a.object.AssignPropertyWithNamedArguments(name, append(runtimeValuesToCallArguments(arguments), CallArgument{Value: Value{inner: value.Clone()}}), SetAssignment)
+	return err
+}
+
+func runtimeValuesToCallArguments(values []runtime.Variant) []CallArgument {
+	out := make([]CallArgument, len(values))
+	for i, value := range values {
+		out[i] = CallArgument{Value: Value{inner: value.Clone()}}
+	}
+	return out
+}
+
 func (a *publicHostAdapter) InvokeDefaultMemberWithNamedArguments(arguments []interpreter.HostCallArgument) (runtime.Variant, []interpreter.HostCallArgument, error) {
 	value, updated, err := a.object.InvokeDefaultMemberWithNamedArguments(publicCallArguments(arguments))
 	return value.inner.Clone(), internalPublicArguments(updated), err
