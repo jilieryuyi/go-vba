@@ -5114,3 +5114,11 @@
 - Tests have not yet run locally; check Actions for actual runner allocation before claiming success.
 
 - ParamArray follow-up correction: `679ad93` fixes the variadic forwarding loop so Host-supplied ParamArray elements actually reach `InvokePublicProcedure` (the earlier branch was unreachable due to an early `continue`).
+
+## 2026-12-04 — Host 参数规划统一
+
+- Host 标准模块入口已改用 `planHostProcedureArgumentPositions`，该函数复用共享的命名参数查找、位置参数游标和必需参数预检；并对齐 Optional Variant Missing、ParamArray 槽位和 ByVal 声明数组拒绝规则。
+- 新增共享规则测试，覆盖 mixed named/positional、case-insensitive names、ParamArray variadic tail、Missing、命名后位置参数及未知参数。
+- 提交：`c7de635`、`c2e9bf5`、`4627ab2`、`94acfcd`。
+- 下一步：将 ProjectProcedureArgument 绑定路径也迁移到共享规划器，避免三条调用路径分别维护参数映射；之后再统一参数值 materialization 与 ByRef staging。数组 Host ByRef 暂未实现，必须先建立数组引用读写与 bounds 元数据契约。
+- 尚无本地 Go 测试结果；查询 Actions 实际 Runner/steps 后再判断是否执行。
