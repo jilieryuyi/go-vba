@@ -1875,3 +1875,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证中间 Optional Variant 未提供时保留 Missing。
 - [x] 验证 RHS 仍绑定到 Type Library 最终值参数。
 - [ ] 验证显式 Missing 占位符、ByRef 索引及 ParamArray 边界。
+
+### P2-02-AUTOMATION-20 — 默认属性 ByRef 索引写回
+- [x] Type Library 声明 ByRef 索引参数时传递调用方存储引用。
+- [x] Automation 宿主写回后更新 VBA 变量。
+- [ ] 补充显式 Missing 占位符和 ParamArray 赋值边界。
