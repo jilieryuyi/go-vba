@@ -2603,3 +2603,35 @@ func TestHostByRefAliasWithParamArrayExtras(t *testing.T) {
 		t.Fatalf("updated first = %d, want 41", got)
 	}
 }
+
+
+func TestHostByRefAliasWithExplicitMissingOptionalDoesNotTouchReference(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	missingReference := &identityTestArgumentReference{identity: "explicit-missing-slot", value: runtime.Long(700)}
+	lastReference := &identityTestArgumentReference{identity: "after-explicit-missing", value: runtime.Long(50)}
+	_, updated, err := instance.InvokeMemberWithNamedArguments("MutateWithOptional", []HostCallArgument{
+		{Name: "middle", Value: runtime.Missing(), Reference: missingReference},
+		{Name: "last", Value: runtime.Long(-1), Reference: lastReference},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if missingReference.reads != 0 || missingReference.writes != 0 {
+		t.Fatalf("explicit Missing reference reads/writes = %d/%d, want 0/0", missingReference.reads, missingReference.writes)
+	}
+	if got, _ := missingReference.value.Int64(); got != 700 {
+		t.Fatalf("explicit Missing reference value = %d, want unchanged 700", got)
+	}
+	if lastReference.reads != 1 || lastReference.writes != 1 {
+		t.Fatalf("following ByRef reads/writes = %d/%d, want 1/1", lastReference.reads, lastReference.writes)
+	}
+	if got, _ := lastReference.value.Int64(); got != 51 {
+		t.Fatalf("following ByRef value = %d, want 51", got)
+	}
+	if len(updated) != 2 || updated[0].Value.Kind() != runtime.MissingKind {
+		t.Fatalf("updated arguments = %#v, want explicit Missing preserved in first slot", updated)
+	}
+	if got, _ := updated[1].Value.Int64(); got != 51 {
+		t.Fatalf("updated last = %d, want 51", got)
+	}
+}
