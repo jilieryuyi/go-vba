@@ -525,3 +525,66 @@ Set customers(2) = originalCustomer
 		t.Fatalf("ByVal Variant scalar changed caller array element: got %p, want %p", callerObject, original)
 	}
 }
+
+
+func TestUnallocatedVariantArrayParameterPassingPreservesAllocationOwnership(t *testing.T) {
+	for _, passing := range []struct {
+		name string
+		mode ast.PassingMode
+		wantCallerAllocated bool
+	}{
+		{name: "ByVal", mode: ast.ByVal, wantCallerAllocated: false},
+		{name: "ByRef", mode: ast.ByRef, wantCallerAllocated: true},
+	} {
+		t.Run(passing.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.Execute(parseStatementsForContext("Dim values() As Variant")); err != nil {
+				t.Fatalf("declare unallocated dynamic array: %v", err)
+			}
+			arrayCell, err := ctx.Variables.findVariable("values")
+			if err != nil {
+				t.Fatal(err)
+			}
+			initial, err := arrayCell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if initial.Kind() != runtime.ArrayKind || initial.IsArrayAllocated() {
+				t.Fatalf("initial value = %s, allocated=%t; want unallocated dynamic array", initial.Kind(), initial.IsArrayAllocated())
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "AllocateValues",
+				Parameters: []*ast.Parameter{{
+					Name: "items",
+					Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+					Passing: passing.mode,
+					IsArray: true,
+				}},
+				Body: parseStatementsForContext("ReDim items(1 To 2)\nitems(1) = 42"),
+			}
+			if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+				cell: arrayCell, value: initial,
+			}}); err != nil {
+				t.Fatalf("%s invocation with unallocated array failed: %v", passing.name, err)
+			}
+			got, err := arrayCell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.IsArrayAllocated() != passing.wantCallerAllocated {
+				t.Fatalf("%s caller allocation state = %t, want %t", passing.name, got.IsArrayAllocated(), passing.wantCallerAllocated)
+			}
+			if passing.wantCallerAllocated {
+				element, elementErr := got.ArrayAt([]int64{1})
+				if elementErr != nil {
+					t.Fatal(elementErr)
+				}
+				number, numberErr := element.Int64()
+				if numberErr != nil || number != 42 {
+					t.Fatalf("ByRef caller element = %v, %v; want 42", element, numberErr)
+				}
+			}
+		})
+	}
+}
