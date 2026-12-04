@@ -15,6 +15,8 @@ This is best-effort rollback, not a universal cross-store transaction guarantee.
 
 ## Regression coverage
 
+- A failing reference read is reported before the VBA procedure starts; the test checks that the procedure's observable call counter remains zero.
+- ByVal parameters do not read or write a supplied reference, and a ByRef reference is snapshotted exactly once.
 `TestHostPropertyGetByRefWriteFailureRollsBackEarlierReferences` makes the second reference reject its commit and verifies that the first reference is restored to its original value.
 
 ## Commits
