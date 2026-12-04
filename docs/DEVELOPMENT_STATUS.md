@@ -1,3 +1,10 @@
+### P4-17 — 普通过程实参绑定预检计划（2026-12-04，待 CI 验收）
+- 新增 `argument_binding_plan.go`，通过纯结构预检将每个调用实参映射到形参位置；ParamArray 的可变实参以 -1 标记。
+- 普通过程调用现在先完成参数位置规划，再进入表达式求值、ByRef LValue 解析及参数值构造阶段。重复命名参数、未知命名参数、位置参数跟随命名参数、参数超量及非法 ParamArray 占位符会在实参求值前被拒绝。
+- 新增 `argument_binding_plan_test.go`，覆盖混合位置/命名参数、命名参数大小写不敏感、重复/未知命名参数、位置参数顺序约束，以及 ParamArray 变参槽位规划。
+- 本轮预检计划先接入普通 Sub/Function；Property Let/Set 继续保留独立 Setter 语义，后续再复用该规划核心。
+- 相关提交：`a3146b2b`、`4f7c3bea`、`ea825b57`；待 CI 验收。
+
 ### P4-16 — 普通过程与属性索引参数共享声明校验（2026-12-04，待 CI 验收）
 - 新增 `argument_parameter_validation.go`：统一校验参数声明中的 Optional 顺序、Optional 无默认值时必须为 Variant、Required 参数数量，以及 ParamArray 的位置/类型/传递模式约束。
 - 普通 Sub/Function 调用改为使用共享校验器；Property Let/Set 在校验索引参数声明时复用同一规则，并明确禁止 ParamArray 索引参数。Setter 最终值参数仍按独立规则校验。
