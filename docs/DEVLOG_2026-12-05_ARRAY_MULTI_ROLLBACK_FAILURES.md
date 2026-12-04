@@ -14,3 +14,10 @@
 - Job 在约 2 秒内结束，Jobs API 仍返回 `runner_id=0`、空 runner name、`steps=[]`。因此没有证据表明 Go 编译或测试步骤已启动。
 - 文档提交触发的后续 Run #5582–#5584 也为 failure；本轮仍未获得源码测试执行结果。
 
+## 回滚失败测试断言加固
+
+- 在多回滚失败测试中增加三个数组的逐元素原值断言，并验证各 Host metadata Bounds 在补偿调用后回到原始范围。
+- 该检查区分“adapter 返回恢复错误”与“测试 adapter 实际保存的值”：当前注入点是在写入原始值/Bounds 后再返回错误，因此数据内容可已恢复，但 adapter 仍报告不确定性；`StorageMayBeInconsistent()` 仍应为 true。
+- 加固测试代码提交：`a9da7fdb5d1027935aa804dfcc55d00e5487579e`。
+- 尚未获得有效 Go 测试执行结果。
+
