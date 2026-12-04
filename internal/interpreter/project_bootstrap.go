@@ -10,8 +10,9 @@ import (
 
 // NewEvaluationContextFromProject creates an executable context from a fully
 // loaded project. Semantic validation runs before any runtime registration;
-// module registration then follows Project.Modules order and project-reference
-// aliases are connected before modules become callable.
+// module registration follows Project.Modules order. Reference contexts are
+// preflighted before registration and connected only after local registration
+// succeeds, so a local runtime-registration error cannot mutate target graphs.
 //
 // referencedContexts is keyed by the importing project's reference alias.
 // References that point to type libraries rather than loaded VBA Projects do
@@ -53,6 +54,14 @@ func NewEvaluationContextFromProject(
 			return nil, analysis, fmt.Errorf("VBA project %q reference %q cannot join execution graph: %w", model.Name, reference.Name, err)
 		}
 	}
+	for index, module := range model.Modules {
+		if module == nil || module.Syntax == nil {
+			return nil, analysis, fmt.Errorf("VBA project %q module %d has no syntax", model.Name, index)
+		}
+		if err := context.RegisterModule(module.Syntax); err != nil {
+			return nil, analysis, fmt.Errorf("register VBA project %q module %q: %w", model.Name, module.Name, err)
+		}
+	}
 	for _, reference := range model.References {
 		if reference.Target == nil {
 			continue
@@ -66,14 +75,6 @@ func NewEvaluationContextFromProject(
 		}
 		if err := context.RegisterProjectReference(reference.Name, target); err != nil {
 			return nil, analysis, fmt.Errorf("register VBA project reference %q: %w", reference.Name, err)
-		}
-	}
-	for index, module := range model.Modules {
-		if module == nil || module.Syntax == nil {
-			return nil, analysis, fmt.Errorf("VBA project %q module %d has no syntax", model.Name, index)
-		}
-		if err := context.RegisterModule(module.Syntax); err != nil {
-			return nil, analysis, fmt.Errorf("register VBA project %q module %q: %w", model.Name, module.Name, err)
 		}
 	}
 	return context, analysis, nil
