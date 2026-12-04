@@ -1,3 +1,14 @@
+# 2026-12-04 Project Reference 嵌套 UDT 数组 Variant 返回
+
+- 扩展 `TestImportReferencedUserTypeGraphPreservesNestedUDTArrayElementIdentity`：在 Project Reference 导入 `Parent.Children()` 的基础上，新增 Variant Function `GetChildren` 返回该数组。
+- 执行 `result = GetChildren()` 并修改返回数组元素，验证 Variant 数组元素仍保留引用库 `Child` 的声明身份，字段值可正常读写。
+- 代码提交：`ed27de4`（扩展后的完整测试）；此前基础测试提交 `68d9e6b`。
+- 最新 CI Run `47325965287` 在记录时处于 queued；之前的 Job 失败仍没有可读 steps/logs，暂时无法判定测试是否执行。
+- 未运行本地 gofmt、`go test ./...`、`go vet ./...`；保持未验收状态。
+- 下一步：补同一 Project Reference 嵌套数组通过 Variant Property Get 的路径，以及错误 Project 的同名 UDT 元素拒绝/目标不变断言。
+
+---
+
 # 2026-12-04 Project Reference 嵌套 UDT 数组身份
 
 - 新增 `TestImportReferencedUserTypeGraphPreservesNestedUDTArrayElementIdentity`。
