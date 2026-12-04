@@ -2294,26 +2294,6 @@ func (r *nestedFailingInvocationHostReference) AcquireArgumentLease() (func() er
 	}, nil
 }
 
-func (r *nestedFailingInvocationHostReference) Read() (runtime.Variant, error) {
-	if r.onRead != nil {
-		callback := r.onRead
-		r.onRead = nil
-		if err := callback(); err != nil {
-			return runtime.Variant{}, err
-		}
-	}
-	return r.value.Clone(), nil
-}
-
-func (r *nestedFailingInvocationHostReference) Write(value runtime.Variant) error {
-	r.value = value.Clone()
-	return nil
-}
-
-func (r *nestedFailingInvocationHostReference) ArgumentReferenceIdentity() string {
-	return "nested-failing-outer"
-}
-
 func TestHostProcedureNestedRuntimeErrorDoesNotCorruptOuterInvocation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	outerModule := &ast.Module{
