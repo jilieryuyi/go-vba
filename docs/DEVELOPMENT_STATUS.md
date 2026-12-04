@@ -5171,3 +5171,5 @@
 - 修正 assignRegisteredExternalMember：若 Property Put/PutRef 的最后一个可见参数是 ParamArray，不再将赋值 RHS 伪装成命名 ParamArray 参数；在 Dispatch 前返回 ErrUnsupportedArgument 和明确诊断。
 - 新增 TestExternalDefaultPropertyPutRejectsParamArrayAsValueSlot，验证非法签名不会触发宿主 Dispatch。
 - 提交：3ca1f268（实现）、46930ec8（测试）。该策略基于 VBA Property Put 的 RHS 必须占据签名最后值参数位置，而 ParamArray 自身必须为最后参数，两者不能同时满足。
+
+- 测试编译依赖补齐：为 ParamArray 拒绝用例显式引入标准库 errors，以便使用 errors.Is 检查错误类别；提交：65d4dbde。
