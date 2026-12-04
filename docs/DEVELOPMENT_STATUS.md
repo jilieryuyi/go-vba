@@ -5790,3 +5790,10 @@
 - 新增 `TestDeclaredObjectVariablesEnforceProjectIdentity`，覆盖普通对象变量和 As New 变量拒绝另一项目同名 Class 实例、接受本项目实例。
 - 恢复后 `context.go` 为约 162 KB，且只有一个 `package interpreter` 声明。新增回归测试已提交，但尚未获得可读 CI 日志，不能宣称 Go 测试通过。
 - 提交：`e7259c14`（核心文件恢复及身份绑定）、`a3bcc277`（对象声明身份测试）、`51ee6123`（Symbol 字段 gofmt）。
+
+
+# 2026-12-04 CI Runner 状态补充
+
+- 对 Run `47305241317` 和 `47305390905` 直接读取 Actions Jobs API：Job 均在创建后约 1 秒结束，`runner_id=0`、`steps=[]`，没有分配 Runner，也没有执行 Go 1.23、gofmt、go test 或 go vet 步骤。
+- 因此这些 Run 的 failure 不能作为本轮代码测试失败的证据；当前 CI 属于未实际执行/Runner 未分配状态。仍未取得真实测试结果，不能标记为通过。需先恢复 GitHub Actions Runner/仓库 Actions 执行能力，再完成验收。
+- 另已修正 `Symbol` 新字段和 As New cell 字段的 gofmt 对齐。
