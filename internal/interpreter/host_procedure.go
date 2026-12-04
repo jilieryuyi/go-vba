@@ -134,7 +134,10 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array parameter %s requires ArrayArgumentReference metadata", ErrUnsupportedArgument, parameter.Name)
 		}
 		identity := ""
-		if identified, ok := input.Reference.(runtime.ArgumentReferenceIdentity); ok {
+		// Array metadata may be cached across wrappers only when the adapter
+			// explicitly opts into the array-reference identity contract. A
+		// generic scalar identity alone does not promise stable array metadata.
+		if identified, ok := input.Reference.(runtime.ArrayArgumentReferenceIdentity); ok {
 			identity = identified.ArgumentReferenceIdentity()
 		}
 		metadata, cached := arrayMetadataByIdentity[identity]
