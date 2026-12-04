@@ -2700,3 +2700,108 @@ func TestStandardModuleHostByRefUDTAliasesEraseThenReDimPreservesDeclarationIden
 	}
 }
 
+func TestStandardModuleHostByRefEnumAliasesEraseThenReDimPreservesDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostEnumAliasLifecycle",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			procedure("ResetAliases", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Mode"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Mode"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "Erase first: ReDim second(2 To 3)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	ctx.currentModule = ctx.modules["hostenumaliaslifecycle"]
+	_, identity := ctx.declaredEnumType(&ast.TypeReference{Name: "Mode"})
+	if identity == "" {
+		t.Fatal("failed to resolve Enum declaration identity")
+	}
+	defaultValue, err := runtime.Long(0).WithEnumType("Mode", identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	array, err := runtime.ArrayWithBounds(bounds, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "host-enum-array-alias-lifecycle",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: defaultValue,
+			ElementTypeIdentity: identity,
+			Bounds: bounds,
+		},
+	}
+	first := &hostArrayAliasMetadataReference{
+		storage: storage,
+		identity: storage.identity,
+		metadata: storage.metadata.Clone(),
+	}
+	second := &hostArrayAliasMetadataReference{
+		storage: storage,
+		identity: storage.identity,
+		metadata: storage.metadata.Clone(),
+	}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostEnumAliasLifecycle", "ResetAliases", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("invoke aliased Host Enum-array lifecycle: %v", err)
+	}
+	if storage.reads != 1 || storage.writes != 1 {
+		t.Fatalf("shared Host storage reads/writes = %d/%d, want 1/1", storage.reads, storage.writes)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: 2, Upper: 3}}
+	gotBounds, err := storage.value.ArrayBounds()
+	if err != nil || !equalHostArrayBounds(gotBounds, wantBounds) {
+		t.Fatalf("shared Enum array bounds = %#v, %v; want %#v", gotBounds, err, wantBounds)
+	}
+	metadataName, metadataIdentity, metadataAnnotated := storage.metadata.ElementDefault.EnumType()
+	if !metadataAnnotated || metadataName != "Mode" || metadataIdentity != identity ||
+		storage.metadata.ElementTypeIdentity != identity ||
+		!equalHostArrayBounds(storage.metadata.Bounds, wantBounds) {
+		t.Fatalf("Host Enum metadata = %q/%q/%v, element identity %q, bounds %#v; want Mode/%q/true and %#v",
+			metadataName, metadataIdentity, metadataAnnotated, storage.metadata.ElementTypeIdentity, storage.metadata.Bounds, identity, wantBounds)
+	}
+	for _, index := range []int64{2, 3} {
+		value, valueErr := storage.value.ArrayAt([]int64{index})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		name, gotIdentity, annotated := value.EnumType()
+		if !annotated || name != "Mode" || gotIdentity != identity {
+			t.Fatalf("Enum alias array(%d) declaration = %q/%q/%v, want Mode/%q/true",
+				index, name, gotIdentity, annotated, identity)
+		}
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated alias count = %d, want 2", len(updated))
+	}
+	for i := range updated {
+		if updated[i].Value.Kind() != runtime.ArrayKind {
+			t.Fatalf("updated alias %d kind = %s, want Array", i, updated[i].Value.Kind())
+		}
+		updatedBounds, boundsErr := updated[i].Value.ArrayBounds()
+		if boundsErr != nil || !equalHostArrayBounds(updatedBounds, wantBounds) {
+			t.Fatalf("updated alias %d bounds = %#v, %v; want %#v", i, updatedBounds, boundsErr, wantBounds)
+		}
+		elementDefault, defaultErr := updated[i].Value.ArrayElementDefault()
+		if defaultErr != nil {
+			t.Fatal(defaultErr)
+		}
+		name, gotIdentity, annotated := elementDefault.EnumType()
+		if !annotated || name != "Mode" || gotIdentity != identity {
+			t.Fatalf("updated alias %d default declaration = %q/%q/%v, want Mode/%q/true",
+				i, name, gotIdentity, annotated, identity)
+		}
+	}
+}
+
