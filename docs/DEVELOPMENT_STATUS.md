@@ -8239,3 +8239,11 @@
 - 测试提交：`a662603d225c1a57b3a5e69f8486c6d857590102`；开发日志提交：`f862f6093888bf004eaa6c3cc6c7d1f774b3cf7e`。
 - Go 1.23 Run #6159（测试提交）和 #6160（文档提交）均结束为 failure；两个 Job 的 `runner_id=0`、`runner_name=""`、`steps=[]`，没有可见执行步骤。日志下载返回 BlobNotFound。结合此前 CI Runner 阻塞记录，这不是 Go 测试失败证据。
 - 本地容器有 Go 1.23.2，但无法解析 github.com，不能 clone 当前仓库；本轮未运行 gofmt、定向测试、全量测试、race 或 vet。测试代码已提交，尚未验收。
+
+
+## 2026-12-05 — Err.Raise validation failure is state-atomic
+
+- 新增 `TestErrRaiseValidationFailureDoesNotMutateExistingState`，覆盖错误号为 0、错误号超出 VBA Long 范围、HelpContext 超出 VBA Long 范围三种失败。
+- 每个用例预置公开 Err 属性、LastDllError 和最近一次引发错误记录；调用失败后断言整个 errState 与调用前完全一致，防止参数校验中途产生部分状态写入。
+- 测试提交：`b2b29879f7dca8873023502f6824af5adbf5d483`；开发日志提交：`163bffed491b451fa6a1e448212ea2cbf3f1ae2a`。
+- 本轮未运行本地 Go 工具链。Actions 的 Runner 分配/无 steps 阻塞仍未排除；新增测试尚无编译和执行通过证据。
