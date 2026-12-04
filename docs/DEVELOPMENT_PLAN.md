@@ -2794,3 +2794,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证混合故障下仍按 LIFO 尝试释放所有 Lease，held 计数归零，Host 写回结果保持已提交，`WritesCommitted=true`。
 - [ ] Go 1.23 定向测试、全量测试、race 与 vet 验收。
 - **测试提交：** 8d057814f8448606ab9867b904b0e0d586214236。
+
+### P10-HOST-ACQUIRE-PANIC-MULTI-CLEANUP — Acquire panic 与多 Lease 清理混合故障
+
+- [x] 新增 `TestHostProcedureAcquirePanicAggregatesMultiplePriorLeaseCleanupFailures`：第三个 Lease Acquire panic，前两个已获取 Lease 分别在 Release 时返回普通 error 与 panic；验证三个故障原因均通过 `errors.Is` 保留。
+- [x] 验证此前 Lease 按 LIFO 继续清理、全部 held 计数归零，且 acquisition 阶段失败不会发生 Host 写回。
+- [ ] Go 1.23 定向测试、全量测试、race 与 vet 验收。
+- **测试提交：** 792452206c1c76f37ef8ea5267a5483797d900bf。
