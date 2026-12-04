@@ -5138,3 +5138,9 @@
 - 测试提交：cb7199b3。
 - 当前尚未覆盖：默认属性 PutRef 只有 setter、无 Property Get 的特殊元数据形态；Nothing 写入；命名索引参数和 Optional 索引参数；Provider 对真实 DISPID_VALUE 的映射。
 - 后续补充：同一 Property Set 集成测试继续覆盖 `Set items(5) = Nothing`，确认 Nothing 仍以 Property PutRef 发送；测试提交：108c9b51。
+
+### 2026-12-04 — 支持只有 Setter 的默认 Automation 属性
+- 修正 `registeredExternalDefaultPropertyCell`：不再要求默认属性必须存在 Property Get；只要 Property Get、Put 或 PutRef 任一默认 accessor 存在，就能建立对应的默认属性 LValue。
+- Setter-only 默认属性可正常执行 `Set items(7) = child`，仍按 PutRef 发送并保留 rhs 对象身份。
+- 对缺少 Property Get 的属性读取返回明确的 `ErrUnsupportedMember`，不再因 nil binding 触发 panic。
+- 新增 `TestExternalWriteOnlyDefaultPropertyCanBeAssigned`。代码提交：4cd0c8c1、20a09f80；测试提交：9a02ed2a。
