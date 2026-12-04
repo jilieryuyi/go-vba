@@ -95,10 +95,16 @@ func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArr
 			return nil, nil, fmt.Errorf("%w: invalid Host array metadata request", ErrUnsupportedArgument)
 		}
 		identity := ""
+		// Capture the generic ByRef identity during the same preflight pass
+		// as array metadata, even when the reference does not opt into shared
+		// ArrayMetadata snapshots. This keeps the identity used by alias
+		// staging tied to the identity observed at metadata-preflight time.
+		if identified, ok := request.reference.(runtime.ArgumentReferenceIdentity); ok {
+			identityByInput[request.inputIndex] = identified.ArgumentReferenceIdentity()
+		}
 		if identified, ok := request.reference.(runtime.ArrayArgumentReferenceIdentity); ok {
-			byRefIdentity := identified.ArgumentReferenceIdentity()
 			identity = identified.ArrayStorageIdentity()
-			identityByInput[request.inputIndex] = byRefIdentity
+			byRefIdentity := identityByInput[request.inputIndex]
 			if identity != "" && identity != byRefIdentity {
 				return nil, nil, fmt.Errorf("%w: Host array storage identity for %s does not match its ByRef storage identity", ErrUnsupportedArgument, request.parameter.Name)
 			}
