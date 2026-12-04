@@ -3788,3 +3788,15 @@
 - 实现提交：`b10a1c422d6d1ed02bb94d2990994902c2afc234`、`ae89c85682d23bcebd785b3fdb176f808f041584`、`cae77b4960153e613d6ad615ded0daf4fd556f1c`、`8fcaa1f5c7deb4660f309bf7601aef9f2bb3198a`；测试提交：`196d564f7e385081fd688e6be6114cd76df04cfa`、`e4b0e0c21f82b025c479e0cd5aafbbf577d021fe`。
 - 边界：该改动完成的是 ProjectScopes/compile-time constant 语义层注入，不代表解释器运行期已把所有 Type Library 常量注册进 `EvaluationContext.Variables`；后续需基于现有执行入口明确连接语义分析结果与运行时环境，并处理本地声明遮蔽及 Option Explicit 的一致性。
 - 待真实 Go 1.23 环境执行 `gofmt -w internal/semantic/project_scopes.go internal/semantic/constant_eval.go internal/semantic/qualified_constant_defaults.go internal/semantic/parameter_defaults.go internal/semantic/external_typelib_test.go`、定向测试、`go test ./...` 和 `go vet ./...`。当前未实际执行，不能宣称通过。
+
+ 
+## 2026-12-04 — Type Library 常量与 Enum 运行时接入
+
+- `EvaluationContext.RegisterExternalTypeLibrary` / `RegisterProjectTypeLibraries` 现在除 callable member bindings 外，还会把 Type Library 全局常量和 Enum 常量注册到每个可达项目上下文的根 Environment。
+- 导入常量以只读 Environment cell 保存；模块 Environment 是根 Environment 的子作用域，因此模块局部声明自然优先于外部常量，外部常量不能被赋值。
+- 新增运行时 Enum 注册表，支持 `EnumName.MemberName` 限定访问；Enum 值要求符合 VBA Long 的有符号 32 位范围，并附带 `WithEnumType` 的类型名和 Type Library identity。
+- 标准常量转换支持有符号/无符号整数、Single/Double、String、Boolean；超出 LongLong 范围的 UInt64 和未知宿主载荷拒绝转换。所有常量在提交任何外部成员绑定前完成转换验证。
+- 注册仍沿用项目引用图事务：检查所有可达上下文的执行冻结状态，预检已有 callable/Enum 冲突，随后发布 bindings、Enum registry 和常量 cells。
+- 新增测试：运行时全局常量和 Enum 限定成员读取、Enum identity 保留、常量不可赋值、项目引用图中向所有上下文传播，以及不支持常量载荷时不发生部分 callable binding 注册。
+- 实现提交：`8026723`、`3d2e262`、`7d95568`、`a2193a2`；测试提交：`c7adfb5`、`95121d6`。
+- 尚未在本地 Go 环境执行格式化或测试。需要运行 `gofmt -w internal/interpreter/context.go internal/interpreter/external_registry.go internal/interpreter/external_registry_test.go`、`go test ./internal/interpreter ./internal/semantic ./internal/typelib`、`go test ./...` 和 `go vet ./...`。GitHub Actions 若无 runner steps，不视为测试结果。
