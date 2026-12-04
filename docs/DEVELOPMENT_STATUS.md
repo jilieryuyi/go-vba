@@ -8090,3 +8090,10 @@
 - 新增 `TestErrClearResetsPublicPropertiesButPreservesLastRaisedError`，通过 VBA 源码执行 `On Error Resume Next`、`Err.Raise`、`Err.Clear`，随后读取 Number/Description/Source/HelpFile/HelpContext 并调用 `Error()`。
 - 验证 Err.Clear 将公开 Err 属性恢复默认值，但保留 `lastRaisedNumber` 与 `lastRaisedDescription`，因此 `Error()` 无参形式仍返回最近一次引发错误的描述。
 - 测试提交：`b5c657a3f61731595640554bbde64fafda6d79d3`。尚未执行本地 Go 工具链；CI 结果需继续检查。
+
+
+## 2026-12-05 — Resume Label error-state lifecycle
+
+- 新增 `TestOnErrorResumeLabelClearsErrAndResolvesCaseInsensitively`：VBA 代码在 Handler 中读取 `Err.Number`，执行大小写不同的 `Resume retryPoint`，跳转到 `RETRYPOINT:`。
+- 验证跳转后 `Err.Number` 已清零、Handler 已退出，但 `Error()` 无参调用仍保留最近一次 `Err.Raise` 的描述。
+- 测试提交：`07f21c70ea7b71b5c38893a58f60f254bc5712e4`。本轮未运行本地 Go 工具链，需等待 CI 可诊断结果。
