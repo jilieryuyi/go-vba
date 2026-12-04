@@ -1,3 +1,12 @@
+## 2026-12-05 — WithEvents 嵌套事件错误元数据完整性
+
+- 加强 TestOuterHandlerResumeNextHandlesNestedEventCallbackError：内层 inner_Changed 通过 Err.Raise 778, "Nested.Event", "inner callback failed" 失败，外层 outer_Changed 用 On Error Resume Next 接管后，立即读取 Err.Source 与 Err.Description 并保存到实例字段。
+- 新增 ErrorSource / ErrorDescription 属性断言，分别要求精确保留 Nested.Event 与 inner callback failed；原有断言继续验证 Err.Number=778、外层处理器在失败调用后继续执行、Resume Next 不泄漏到根调用方，以及 procedures/options/module/object/variables/executeDepth/callDepth 均恢复。
+- 代码提交：f81a14e（测试扩展）、58a3b03（格式整理）。已复核 diff；GitHub push workflow 与 combined status 均未返回记录，未取得 Go 1.23 执行证据，不能标记通过。
+- 本次是针对既有 WithEvents 错误传播缺口补足 Source/Description 的端到端观测，不改变事件分发语义；下一步应在可诊断 Runner 上执行定向测试和全量测试，再决定是否修复运行时代码。
+
+---
+
 ## 2026-12-05 — HRESULT 到 VBA 错误号的运行时传播闭环
 
 - 在 `internal/runtime/errors.go` 新增 `HRESULTError` / `NewHRESULTError`，允许 Host Adapter 在无法直接提供 VBA 错误号时保留原始 HRESULT 与底层 cause；通用 `classifyError` 现在识别 `HRESULT() int32` 提供者，并复用 `VBAErrorNumberFromHRESULT` 完成映射。
