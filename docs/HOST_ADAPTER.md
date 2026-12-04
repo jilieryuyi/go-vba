@@ -89,6 +89,7 @@ result, err := client.InvokeReferencedPublicProcedure(
 实现 `runtime.ArgumentReferenceLease` 的 Host Adapter 必须遵守以下约定：
 
 - 传入 ByRef 的 `ArgumentReference` 不得是 Go typed-nil；解释器会在调用任何 identity、Lease、数组元数据或读写回调前拒绝此类引用，避免接口非 nil 但底层指针为 nil 时触发 panic。
+- `HostArgumentTransactionIdentity()` 是 Host 回调；解释器在每次 Lease/versioned provider 配对校验中，对两侧 provider 各采样一次，并只比较这两个快照。Adapter 必须在一次调用期间保持事务身份稳定，不得依赖解释器重复调用该方法刷新事务身份。
 - `ArgumentReferenceIdentity()` 必须在一次 Host procedure 调用期间保持稳定。解释器会在任何 Host Lease、元数据或值读取回调之前，对每个 ByRef 参数采样一次，并将该快照用于 Lease 分组、别名判定、数组元数据缓存及版本化引用选择；Adapter 不得依赖同一次调用中重复调用该方法来刷新身份。
 - `AcquireArgumentLease` 成功时必须返回非 nil release 函数；release 函数应当可安全地由调用方执行一次。 实现可选 Lease 接口的引用也不得是 Go typed-nil；解释器会在获取任何 Lease 前将其作为协议错误拒绝。 如果返回 `nil, nil`，解释器会将其视为协议错误，并清理此前已经获取的 Lease。
 - 如果获取过程失败但已经部分占有资源，应同时返回错误和 cleanup 函数。解释器会先执行该部分 cleanup，再按 LIFO 顺序释放此前成功获取的 Lease。
