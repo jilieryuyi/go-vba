@@ -3020,7 +3020,7 @@ func TestClassHostByRefAliasAcceptsSamePrivateUDTDeclaration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("same private UDT aliases should be accepted: %v", err)
 	}
-	field, err := reference.value.UserDefinedField("Value")
+	field, err := reference.value.Field("Value")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3034,7 +3034,7 @@ func TestClassHostByRefAliasAcceptsSamePrivateUDTDeclaration(t *testing.T) {
 		t.Fatalf("updated arguments = %d, want 2", len(updated))
 	}
 	for i := range updated {
-		updatedField, fieldErr := updated[i].Value.UserDefinedField("Value")
+		updatedField, fieldErr := updated[i].Value.Field("Value")
 		if fieldErr != nil {
 			t.Fatalf("updated argument %d field: %v", i+1, fieldErr)
 		}
