@@ -4668,3 +4668,14 @@
 - 新增 `TestByRefObjectArrayParameterEnforcesProjectIdentity`，构造 CRM/ Billing 两个项目同名 Customer 数组，断言外部项目拒绝、本项目接受。
 - 提交：`aa75a2cd`、`317df659`、`93d1a012`、`bdfe8af1`。
 - 下一步：扩展数组元素身份到 ByVal 数组复制/赋值语义；检查 ReDim Preserve、数组返回值与 Property Get 是否保留数组声明元数据；然后补齐 Property Set/Let 参数的类型身份测试。
+
+---
+
+# 2026-12-04 引用项目 UDT 同名遮蔽规则
+
+- 新增 `TestReferencedUDTGraphImportPrefersDeclaringProjectLocalType`。
+- 构造 Consumer → Declaring Project → Dependency 的引用链；Declaring Project 与 Dependency 均导出同名 `LeafRecord`，而 `EnvelopeRecord.Leaf` 应绑定 Declaring Project 的本地声明。
+- 测试检查导入身份、被遮蔽的依赖声明不得泄漏，并通过真实解释执行修改嵌套字段，验证字段类型身份和值。
+- 代码提交：`36ec4ba`。
+- 本轮未执行本地 `gofmt`、`go test ./...`、`go vet ./...`；测试尚未验收。GitHub Actions 既有快速失败无 steps/logs 的问题仍需单独诊断。
+- 下一步：取得该提交的可观测 CI 结果；继续检查同名类型在多层引用链及限定名解析中的遮蔽/歧义规则，避免只验证导入图而遗漏语义解析。
