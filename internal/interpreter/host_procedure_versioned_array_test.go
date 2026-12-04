@@ -126,6 +126,41 @@ func TestHostProcedureVersionedArrayUsesAtomicSnapshotAndCASForReDim(t *testing.
 	if len(updated) != 1 || updated[0].Value.Kind() != runtime.ArrayKind { t.Fatalf("updated args = %#v", updated) }
 }
 
+func TestHostProcedureCommitsVersionedArrayAndScalarTogether(t *testing.T) {
+	const moduleName = "HostMixedVersionedArrayScalarCommit"
+	ctx, array, _ := newVersionedArrayTestFixture(t, moduleName,
+		"ReDim Preserve values(-1 To 3): values(3) = 44: marker = marker + 1", true)
+	scalar := &versionedHostArgumentReference{value: runtime.Long(5)}
+
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+		{Value: runtime.Empty(), Reference: scalar},
+	})
+	if err != nil {
+		t.Fatalf("invoke mixed versioned arguments: %v", err)
+	}
+	if array.snapshotCalls != 1 || array.compareCalls != 1 {
+		t.Fatalf("array snapshot/CAS = %d/%d, want 1/1", array.snapshotCalls, array.compareCalls)
+	}
+	if scalar.compareCalls != 1 || scalar.writes != 1 {
+		t.Fatalf("scalar CAS/writes = %d/%d, want 1/1", scalar.compareCalls, scalar.writes)
+	}
+	if got, _ := scalar.value.Int64(); got != 6 {
+		t.Fatalf("scalar Host value = %d, want 6", got)
+	}
+	value, getErr := array.value.ArrayAt([]int64{3})
+	if getErr != nil {
+		t.Fatal(getErr)
+	}
+	if got, _ := value.Int64(); got != 44 {
+		t.Fatalf("array(3) = %d, want 44", got)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated arguments = %d, want 2", len(updated))
+	}
+}
+
+
 func TestHostProcedureRollsBackVersionedArrayWhenLaterScalarCASConflicts(t *testing.T) {
 	const moduleName = "HostMixedVersionedArrayScalarRollback"
 	ctx, array, _ := newVersionedArrayTestFixture(t, moduleName,
