@@ -1,6 +1,8 @@
 package interpreter
 
 import (
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -38,6 +40,56 @@ func (s *automationEventTestSource) fire(arguments []runtime.AutomationEventArgu
 		return nil
 	}
 	return s.handler(arguments)
+}
+
+
+type automationEventFailingReference struct {
+	value runtime.Variant
+	err   error
+}
+
+func (r *automationEventFailingReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *automationEventFailingReference) Write(value runtime.Variant) error {
+	if r.err != nil {
+		return r.err
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func TestAutomationEventByRefWriteBackRollsBackEarlierWrites(t *testing.T) {
+	first := &automationEventTestReference{value: runtime.Long(10)}
+	second := &automationEventFailingReference{value: runtime.Long(20), err: errors.New("write rejected")}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{ByReference: true, Direction: "inout", Reference: first},
+		{ByReference: true, Direction: "inout", Reference: second},
+	}
+	updated := []HostCallArgument{
+		{Value: runtime.Long(11)},
+		{Value: runtime.Long(22)},
+	}
+	err := writeBackAutomationEventArguments("widget", "Changed", parameters, source, updated)
+	if err == nil {
+		t.Fatal("expected write-back failure")
+	}
+	if !strings.Contains(err.Error(), "second") {
+		t.Fatalf("write-back error = %v; want failing parameter name", err)
+	}
+	got, _ := first.Read()
+	number, convErr := got.Int64()
+	if convErr != nil || number != 10 {
+		t.Fatalf("first reference after rollback = %v, %v; want 10", got, convErr)
+	}
+	if number, _ := second.value.Int64(); number != 20 {
+		t.Fatalf("second reference = %v; want unchanged 20", second.value)
+	}
 }
 
 func TestWithEventsAutomationEventWritesBackByRefArgument(t *testing.T) {
