@@ -940,3 +940,62 @@ func TestStandardModuleHostByRefArrayEraseLeavesDynamicArrayUnallocated(t *testi
 		t.Fatalf("Host array element default after Erase = %v, %v; want Long 0", defaultValue, numberErr)
 	}
 }
+
+
+func TestStandardModuleHostByRefFixedArrayEraseRetainsBoundsAndResetsElements(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	bounds := []runtime.ArrayBound{{Lower: 2, Upper: 3}}
+	module := &ast.Module{
+		Name: "HostFixedArrayErase",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Clear", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(2) = 77: values(3) = 88: Erase values"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-fixed-array-erase",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			Fixed: true,
+			ElementDefault: runtime.Long(0),
+			Bounds: bounds,
+		},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostFixedArrayErase", "Clear", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host fixed-array Erase: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	if !reference.value.IsArrayAllocated() {
+		t.Fatal("fixed Host array became unallocated after Erase")
+	}
+	gotBounds, err := reference.value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !equalHostArrayBounds(gotBounds, bounds) || !equalHostArrayBounds(reference.metadata.Bounds, bounds) {
+		t.Fatalf("fixed Host array bounds after Erase = %#v / %#v, want %#v", gotBounds, reference.metadata.Bounds, bounds)
+	}
+	for _, index := range []int64{2, 3} {
+		value, getErr := reference.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatalf("read fixed Host array(%d): %v", index, getErr)
+		}
+		if number, numberErr := value.Int64(); numberErr != nil || number != 0 {
+			t.Fatalf("fixed Host array(%d) after Erase = %v, %v; want default Long 0", index, value, numberErr)
+		}
+	}
+}
