@@ -737,12 +737,12 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 	if hostObject.VBATypeName() != "HostIndexedStore" {
 		t.Fatalf("HostObject VBA type = %q", hostObject.VBATypeName())
 	}
-	updated, err := view.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
+	updated, err := hostObject.AssignDefaultPropertyWithNamedArguments([]HostCallArgument{
 		{Name: "newValue", Value: runtime.Long(40)},
 		{Name: "index", Value: runtime.Long(2)},
 	}, ast.LetAssignment)
 	if err != nil {
-		t.Fatalf("named interface Property Let: %v", err)
+		t.Fatalf("named interface default Property Let: %v", err)
 	}
 	if number, _ := updated[1].Value.Int64(); number != 3 {
 		t.Fatalf("ByRef index write-back = %d, want 3", number)
