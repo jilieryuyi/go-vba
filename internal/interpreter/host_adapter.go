@@ -44,3 +44,8 @@ func HostObjectFromVariant(value runtime.Variant) (HostObject, error) {
 	}
 	return hostObject, nil
 }
+
+var (
+	_ HostObject = (*classInstance)(nil)
+	_ HostObject = (*classInterfaceView)(nil)
+)
