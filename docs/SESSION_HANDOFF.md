@@ -7,6 +7,8 @@
 - 验收状态：尚无本地 Go 执行结果；`7a79c5d` 无 push workflow run，combined status 为空。不要标记测试通过。下一步必须先获得可诊断 Go 1.23 执行环境，运行 gofmt、定向测试、`go test ./...`、`go vet ./...`。
 - 架构边界不变：GoVBA 仅提供语言运行时和 HRESULT 错误归一化；Office/COM 对象模型与具体 HRESULT 提取仍由未来 Host Adapter 负责。
 
+- 边界补充：FACILITY_CONTROL HRESULT 若低 16 位编码的 VBA 错误号为 0（例如 `0x800A0000`），现在返回未识别，避免把无效错误号 0 当成已映射错误；新增对应边界测试。修正提交：`ddcd93e`、`4f43dce`。该补充同样尚未获得 CI 执行证据。
+
 ---
 
 ## 2026-12-05 — Err.Raise 省略参数的跨过程再抛出
