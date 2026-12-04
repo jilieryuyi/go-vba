@@ -6201,3 +6201,9 @@
 - 当前能力是语义层显式 API，尚未宣称已经接入表达式接收者推断、对象实例运行时分派或完整 `New` 执行链。
 - 未取得本地 Go 工具链执行结果；`gofmt`、`go test ./...`、`go vet ./...` 仍待可观测 CI Runner 验收。
 - 下一步：把 Class Symbol/ResolvedType 与表达式接收者绑定衔接起来；优先检查现有 member-access AST、绑定结果及 evaluator/runtime 的对象表示，再确定最小完整接入点，避免另造一套平行解析接口。
+
+## 2026-12-04 — 跨项目 Class 成员解析 CI 状态
+
+- 回归测试提交 `e04ca5c` 对应 Actions Run `47329558650`，结论 failure。
+- Job `145029383581`（Test Go 1.23）未返回 steps 与 logs_url，无法确认失败发生于 Runner 初始化、工作流步骤还是测试执行阶段。
+- 当前无可用 Go 本地执行环境；本轮代码尚未获得可验证的格式、单测、全量测试及 vet 结果。
