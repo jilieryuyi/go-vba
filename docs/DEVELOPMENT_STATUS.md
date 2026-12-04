@@ -1,3 +1,14 @@
+# 2026-12-04 外部 Automation 参数映射计划复用
+
+- `semantic.BoundExternalArgument` 增加 `SourceIndices`，由 `BoundExternalMember.BindArguments` 在命名/位置参数规划时记录每个参数槽位对应的源码实参索引；ParamArray 记录全部来源索引。
+- `EvaluationContext.evaluateExternalArguments` 改为只调用一次 `BindArguments` 获取计划，再构造源码索引到形参槽位的反向索引，按源码顺序执行表达式与 ByRef 捕获。移除解释器内第二套 `visible`、`byName`、`nextPositional` 参数映射。
+- 扩充 semantic 测试，验证命名参数重排时映射为 parameter 0 <- source 1、parameter 1 <- source 0，以及 ParamArray 的连续来源索引。
+- 提交：`10562553`（语义绑定计划输出来源索引）、`756bd611`（解释器消费统一计划）、`89ed96ab`（来源索引测试）。
+- 本轮尚未执行可验证的 Go 格式化、单测和 vet；Actions runner 的步骤与日志缺失问题仍需单独解决，不能标记为通过。
+- 下一步：让 `invokeBoundExternalMember` 直接消费已规划/已求值的参数槽位，避免二次 `BindArguments`；再统一 Property Put/PutRef 的索引参数和赋值参数合并，确保 Setter 的最终值槽位与命名参数策略由同一计划完成。
+
+---
+
 # 2026-12-04 外部 Type Library 调用参数预检统一
 
 - `EvaluationContext.evaluateExternalArguments` 现在在执行任何 VBA 实参表达式前，先构造结构描述并调用 `semantic.BoundExternalMember.BindArguments`；该绑定器是外部 Automation 调用的命名参数、位置参数、重复参数、Optional、ParamArray 结构校验来源。
