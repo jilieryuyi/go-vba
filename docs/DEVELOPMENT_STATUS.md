@@ -7,7 +7,7 @@
 - 新增注册层测试，模拟实现类先于跨项目契约进入 batch，验证拓扑排序及两类 Class 的身份保留；新增项目启动端到端测试，覆盖 Consumer -> Implementation Project -> Contract Project 的跨项目 Implements 装配。
 - 修复依赖扫描中 Class 去重键与 Enum/UDT 不一致的问题，并避免把 Consumer 自身 Class 内部的本地 Enum/UDT 提前作为“引用类型”导入，防止后续本地模块注册冲突。
 - 当前边界：Class Registry 仍以不区分大小写的类名为主键，因此不同项目导入同名 Class 仍会冲突；New 表达式也尚未基于语义解析得到的 Project Identity 选择构造目标。下一阶段应引入身份化 Class Registry 与身份感知的构造/成员类型检查。跨引用项目图的环状引用策略也需要进一步明确。
-- 未执行本地 Go 命令。CI 结果待查询；不能据此声称 gofmt/go test/go vet 通过。
+- 未执行本地 Go 命令。最新 Actions Run `47294866696` 的 Job `144911822763` 为 failure，但 `steps` 与 `logs_url` 均为空；同批次此前多个 Run 也呈现相同结果。没有可用执行日志，不能据此归因源码问题，也不能声称 gofmt/go test/go vet 通过。
 
 ---
 
