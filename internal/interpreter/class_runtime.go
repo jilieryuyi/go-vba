@@ -1583,9 +1583,6 @@ func (o *classInstance) AssignPropertyWithNamedArguments(name string, supplied [
 	if err := o.checkProcedureAccess(procedure); err != nil {
 		return updated, err
 	}
-	if len(supplied) != len(procedure.Parameters) {
-		return updated, fmt.Errorf("%w: %w: property setter %s requires %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, name, len(procedure.Parameters), len(supplied))
-	}
 	_, updated, err = o.invokeNamedProcedure(procedure, supplied)
 	return updated, err
 }
