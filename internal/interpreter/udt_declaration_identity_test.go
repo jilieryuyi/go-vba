@@ -504,3 +504,60 @@ Erase items
 		t.Fatalf("erased array default identity = %s (%s), want Record (%s)", name, identity, ctx.userTypeIdentity("Record"))
 	}
 }
+
+
+func TestNestedUDTIdentityGraphRejectsForeignProjectFieldAndArrayElement(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "NestedUDTIdentityGraph",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "InnerRecord", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Inner", Type: udtType("InnerRecord")},
+				{Name: "Items", Type: udtType("InnerRecord"), IsArray: true},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	previous := ctx.currentModule
+	ctx.currentModule = ctx.modules[normalizeIdentifier("NestedUDTIdentityGraph")]
+	defer func() { ctx.currentModule = previous }()
+
+	innerIdentity := ctx.userTypeIdentity("InnerRecord")
+	outerIdentity := ctx.userTypeIdentity("OuterRecord")
+	ownInner := runtime.UserDefinedValueWithIdentity("InnerRecord", innerIdentity, map[string]runtime.Variant{"Value": runtime.Long(1)})
+	foreignInner := runtime.UserDefinedValueWithIdentity("InnerRecord", "{FOREIGN-PROJECT}.innerrecord", map[string]runtime.Variant{"Value": runtime.Long(2)})
+	ownItems, err := runtime.ArrayWithLowerBound([]runtime.Variant{ownInner}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignItems, err := runtime.ArrayWithLowerBound([]runtime.Variant{foreignInner}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	validOuter := runtime.UserDefinedValueWithIdentity("OuterRecord", outerIdentity, map[string]runtime.Variant{
+		"Inner": ownInner,
+		"Items": ownItems,
+	})
+	if err := validateUDTValueIdentityGraph(ctx, validOuter, "OuterRecord", outerIdentity); err != nil {
+		t.Fatalf("valid nested UDT graph rejected: %v", err)
+	}
+
+	foreignFieldOuter := runtime.UserDefinedValueWithIdentity("OuterRecord", outerIdentity, map[string]runtime.Variant{
+		"Inner": foreignInner,
+		"Items": ownItems,
+	})
+	if err := validateUDTValueIdentityGraph(ctx, foreignFieldOuter, "OuterRecord", outerIdentity); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("foreign nested UDT field = %v, want ErrUDTTypeMismatch", err)
+	}
+
+	foreignArrayOuter := runtime.UserDefinedValueWithIdentity("OuterRecord", outerIdentity, map[string]runtime.Variant{
+		"Inner": ownInner,
+		"Items": foreignItems,
+	})
+	if err := validateUDTValueIdentityGraph(ctx, foreignArrayOuter, "OuterRecord", outerIdentity); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("foreign nested UDT array element = %v, want ErrUDTTypeMismatch", err)
+	}
+}
