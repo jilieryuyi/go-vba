@@ -112,6 +112,7 @@ type EvaluationContext struct {
 	projectExecution       *ProjectExecutionCoordinator
 	callStack              []runtime.ErrorFrame
 	projectReferences      map[string]*EvaluationContext
+	externalMembers        map[string]map[string]*semantic.BoundExternalMember
 	pendingCallSite        source.Span
 	random                 *rand.Rand
 	lastRandom             float32
@@ -138,6 +139,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		formatLocale:        InvariantFormatLocale{},
 		errState:            &errState{},
 		projectExecution:    NewProjectExecutionCoordinator(),
+		externalMembers:     make(map[string]map[string]*semantic.BoundExternalMember),
 		random:              rand.New(rand.NewSource(1)),
 	}
 	_ = context.registerBuiltInObjectFactories()
@@ -1705,6 +1707,9 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			object, err := receiver.Object()
 			if err != nil {
 				return runtime.Variant{}, fmt.Errorf("%w: %w: %s receiver is not an object", ErrUnsupportedMember, runtime.ErrObjectRequired, member.Name)
+			}
+			if value, handled, dispatchErr := c.invokeRegisteredExternalMember(object, member.Name, call); handled {
+				return value, dispatchErr
 			}
 			if view, ok := object.(*classInterfaceView); ok {
 				return view.invokeCall(member.Name, call, c)
