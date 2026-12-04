@@ -1,3 +1,10 @@
+# 2026-12-04 ByRef UDT 数组嵌套 Project Identity
+
+- 新增 `TestByRefUDTArrayParameterRejectsForeignNestedDeclaration`：声明二维/一维 UDT 数组中的一维场景，先正常初始化数组，再模拟 Host 在不改变外层 UDT identity 的情况下将 foreign Project 的嵌套 UDT 写入元素。
+- 直接经过程调用绑定 ByRef UDT 数组参数，要求参数绑定阶段递归验证每个元素的完整 UDT identity graph，并以 `ErrUDTTypeMismatch` 拒绝。
+- 该测试补足了此前 ByRef UDT 数组仅验证元素声明类型/外层身份、未以独立回归证明嵌套身份图校验的缺口。
+- 本轮仅增加回归测试；未在本地运行 Go 测试。GitHub Actions 结果需等待检查，不提前宣称通过。
+
 # 2026-12-04 Class Property UDT 嵌套声明身份边界
 
 - `invokeProcedureDeclaration` 对 UDT Function 与 Property Get 返回值均递归验证完整声明身份图；本轮修正诊断上下文，Property Get 返回值身份冲突明确标记为 `Property Get <name> return value`，不再误报为普通 function。
