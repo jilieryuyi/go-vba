@@ -552,8 +552,11 @@ func TestQueryExternalInterfacePreservesIdentityAndDispatch(t *testing.T) {
 	object, err := view.Object()
 	if err != nil { t.Fatal(err) }
 	provider, ok := object.(runtime.ObjectTypeProvider)
-	if !ok || provider.VBATypeName() != "IWidgetAdvanced" {
-		t.Fatalf("view static type = %T / %q, want IWidgetAdvanced", object, provider.VBATypeName())
+	if !ok {
+		t.Fatalf("view %T does not expose VBATypeName", object)
+	}
+	if got := provider.VBATypeName(); got != "IWidgetAdvanced" {
+		t.Fatalf("view static type = %q, want IWidgetAdvanced", got)
 	}
 	identity, ok := object.(runtime.ObjectIdentityProvider)
 	if !ok || identity.VBAObjectIdentity() != host {
