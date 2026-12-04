@@ -8097,3 +8097,10 @@
 - 新增 `TestOnErrorResumeLabelClearsErrAndResolvesCaseInsensitively`：VBA 代码在 Handler 中读取 `Err.Number`，执行大小写不同的 `Resume retryPoint`，跳转到 `RETRYPOINT:`。
 - 验证跳转后 `Err.Number` 已清零、Handler 已退出，但 `Error()` 无参调用仍保留最近一次 `Err.Raise` 的描述。
 - 测试提交：`07f21c70ea7b71b5c38893a58f60f254bc5712e4`。本轮未运行本地 Go 工具链，需等待 CI 可诊断结果。
+
+
+## 2026-12-05 — Nested Err.Raise metadata under caller Resume Next
+
+- 新增 `TestCallerResumeNextPreservesNestedErrRaiseMetadata`：子过程执行 `Err.Raise 782`，调用方通过 `On Error Resume Next` 接收该失败。
+- 验证调用方仍可读取 Err.Number=782、Err.Source、Err.Description；`Error()` 无参调用保留最近一次引发错误描述；失败调用被跳过，后续语句继续执行；调用栈最终清空，调用方 Resume Next 模式仍保持。
+- 测试提交：`9cbea4564abe2904d7a98287d1867b21b4c70367`。本轮未执行本地 Go 工具链；等待 CI。
