@@ -166,7 +166,11 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 func callHostLeaseRelease(release func() error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("Host lease release panicked: %v", recovered)
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("Host lease release panicked: %w", cause)
+			} else {
+				err = fmt.Errorf("Host lease release panicked: %v", recovered)
+			}
 		}
 	}()
 	return release()
