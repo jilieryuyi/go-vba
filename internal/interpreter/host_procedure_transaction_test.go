@@ -573,3 +573,5 @@ func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess(t
 	if !reflect.DeepEqual(storage.metadata, wantMetadata) {
 		t.Fatalf("restored Host array metadata = %#v, want %#v", storage.metadata, wantMetadata)
 	}
+
+}
