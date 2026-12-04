@@ -1,3 +1,12 @@
+## 2026-12-04 — 下一轮：Host Array Enum/UDT 元素声明身份与 ByRef 数组生命周期
+
+- 提交 36f7485：`validateHostArrayArgumentMetadata` 在已有 subtype、rank、fixed/dynamic、Object 元素检查之外，补充 Enum/UDT 元素的声明身份校验。只要当前声明解析器能得到 Enum/UDT identity，Host 的 `ElementTypeIdentity` 必须完全一致；缺失或跨 Project 同名异声明均在 Host storage Read 前拒绝。
+- 该提交只收紧 metadata preflight，不代表 Host-owned ByRef 数组调用已经支持；`InvokePublicProcedureWithHostArguments` 仍保留明确的 unsupported guard。
+- 本轮未运行 Go 测试，不能宣称验证通过。后续先补 resolver-backed Enum/UDT identity mismatch 测试，再设计 Host ByRef 数组完整的 metadata → Read → stage/alias → Write/rollback 生命周期。
+- 不要在数组声明 metadata、实际 storage shape、aliasing 和事务写回全部覆盖前移除 unsupported guard。
+
+---
+
 ## 2026-12-04 — 下一轮：类模块 ByRef 运行时冲突测试与源码入口
 
 - 本轮修复 Host ByRef 声明身份预检的类模块作用域：hostByRefParameterTypeKeyForClass 在类型 key 计算期间临时建立 class module declaration scope，包含 Project identity、UDT 声明及身份，并恢复调用方 currentModule（5efd71f）。
