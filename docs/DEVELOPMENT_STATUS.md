@@ -1,3 +1,14 @@
+# 2026-12-04 Optional 默认表达式语法约束
+
+- Parser 新增诊断 `PAR217`：Optional 参数默认值必须是常量表达式。
+- `isPotentialConstantExpression` 允许字面量、标识符（可能是模块 Const/枚举成员）、一元/二元常量运算及括号表达式；拒绝函数调用、成员访问、New 等需要执行或运行时对象解析的表达式。
+- 新增 parser 测试：Now() 与 settings.Value 默认值报 PAR217；算术常量、括号常量及候选命名常量保持可解析。
+- 这是语法/表达式形态层的第一道约束；标识符是否确实解析为 Const/枚举常量，仍需后续在模块声明语义验证阶段落实，不能仅凭 parser 通过就视为完整常量验证。
+- 代码提交：`4040b6d0fcf06690b5d74e4b695a45369cec3798`、`4febf0bf032d2859485ddf6bddb8fc89dbfd6955`、`11a5b03c80ed23dea0472ac6ea07c14641f04679`。
+- CI 状态待查。
+
+---
+
 # 2026-12-04 普通过程 Optional Variant 显式 Missing 区分
 
 - 扩展 `TestStandardProcedureByRefAndOptionalVariantMissingEmptyNull`，新增显式省略槽位调用 `CheckOptional(counter,)`。
