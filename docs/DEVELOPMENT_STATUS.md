@@ -6221,3 +6221,9 @@
 - 当前完成的是可供绑定阶段消费的语义 API，尚未把它直接挂到 MemberExpression 的接收者类型推断或运行时调用分派；不宣称端到端 Class 调用闭环已完成。
 - 本环境未执行本地 gofmt / go test / go vet；CI 仍需检查是否有可观测 Runner steps 和日志。
 - 下一步：检查 `ProjectAnalysis` 的模块引用 Scope 构建和解释器 `MemberExpression`/调用分派的连接点；设计将 AST receiver 的静态 ResolvedType 绑定到表达式调用的最小数据结构，再增加真实 VBA 脚本的跨项目 `New`、字段读取和方法调用集成测试。
+
+## 2026-12-04 — ResolvedType Class receiver binding CI
+
+- 新增 receiver-type 绑定测试提交 `37f4ad7` 对应 Actions Run `47330013885`，结论 failure。
+- Job `145030987903`（Test Go 1.23）未返回 steps 或 logs_url，仍无法确认失败发生在 Runner 初始化还是 Go 测试执行阶段。
+- 本轮随后修正了 resolver import 排版并增加 nil resolver 防护；没有本地 Go 工具链结果，相关改动均未验收。
