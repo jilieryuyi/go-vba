@@ -50,3 +50,39 @@ func TestArrayArgumentMetadataRejectsInvalidDeclarationShape(t *testing.T) {
 	}
 }
 
+
+func TestArrayArgumentMetadataValidatesObjectElementDeclaration(t *testing.T) {
+	valid := ArrayArgumentMetadata{
+		ElementDefault: Nothing(),
+		Fixed: true,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+		ObjectTypeName: "Range",
+		ObjectTypeIdentity: "project-a:module-a:Range",
+	}
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("valid object array metadata rejected: %v", err)
+	}
+
+	tests := []struct {
+		name string
+		change func(*ArrayArgumentMetadata)
+	}{
+		{
+			name: "missing declaration identity",
+			change: func(m *ArrayArgumentMetadata) { m.ObjectTypeIdentity = "" },
+		},
+		{
+			name: "non-Nothing element default",
+			change: func(m *ArrayArgumentMetadata) { m.ElementDefault = Object(nil) },
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			metadata := valid.Clone()
+			test.change(&metadata)
+			if err := metadata.Validate(); err == nil {
+				t.Fatal("expected invalid object array metadata")
+			}
+		})
+	}
+}
