@@ -65,3 +65,14 @@ type DispatchReference interface {
 	Read() (Variant, error)
 	Write(Variant) error
 }
+
+
+// AutomationEventReferenceIdentity is an optional adapter contract for event
+// argument references. Distinct Go wrapper objects that expose the same
+// comparable identity are treated as aliases by the interpreter's event
+// ByRef snapshot and rollback transaction. The identity must be stable for
+// the lifetime of one event dispatch and unique within the source object.
+// Implementations that do not provide this contract retain legacy behavior.
+type AutomationEventReferenceIdentity interface {
+	AutomationEventReferenceIdentity() any
+}
