@@ -120,7 +120,11 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	defer func() { c.currentModule = previousModule }()
 
 	// Validate every array declaration contract before the first Host read.
+	// References with the same stable identity describe one storage location;
+	// sample its metadata once, then validate that snapshot against each
+	// parameter declaration that aliases the location.
 	arrayMetadata := make(map[int]runtime.ArrayArgumentMetadata)
+	arrayMetadataByIdentity := make(map[string]runtime.ArrayArgumentMetadata)
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 { continue }
 		parameter, input := parameters[parameterIndex], supplied[inputIndex]
@@ -129,11 +133,25 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		if !ok || arrayReference == nil {
 			return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array parameter %s requires ArrayArgumentReference metadata", ErrUnsupportedArgument, parameter.Name)
 		}
-		metadata, err := arrayReference.ArrayMetadata()
-		if err != nil { return runtime.Variant{}, updated, fmt.Errorf("read Host array metadata for %s: %w", parameter.Name, err) }
-		metadata = metadata.Clone()
+		identity := ""
+		if identified, ok := input.Reference.(runtime.ArgumentReferenceIdentity); ok {
+			identity = identified.ArgumentReferenceIdentity()
+		}
+		metadata, cached := arrayMetadataByIdentity[identity]
+		if identity == "" {
+			cached = false
+		}
+		if !cached {
+			var err error
+			metadata, err = arrayReference.ArrayMetadata()
+			if err != nil { return runtime.Variant{}, updated, fmt.Errorf("read Host array metadata for %s: %w", parameter.Name, err) }
+			metadata = metadata.Clone()
+			if identity != "" {
+				arrayMetadataByIdentity[identity] = metadata.Clone()
+			}
+		}
 		if err := c.validateHostArrayArgumentMetadata(parameter, metadata); err != nil { return runtime.Variant{}, updated, err }
-		arrayMetadata[inputIndex] = metadata
+		arrayMetadata[inputIndex] = metadata.Clone()
 	}
 
 	// Reject incompatible aliases before the first Host read. Array aliases
