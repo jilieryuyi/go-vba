@@ -16,19 +16,27 @@ type externalInterfaceView struct {
 }
 
 func (v *externalInterfaceView) VBATypeName() string {
-	if v == nil { return "" }
+	if v == nil {
+		return ""
+	}
 	return v.interfaceName
 }
 
 func (v *externalInterfaceView) ImplementsVBAType(name string) bool {
-	if v == nil || v.instance == nil { return false }
-	if strings.EqualFold(name, v.interfaceName) { return true }
+	if v == nil || v.instance == nil {
+		return false
+	}
+	if strings.EqualFold(name, v.interfaceName) {
+		return true
+	}
 	provider, ok := v.instance.(runtime.ObjectInterfaceProvider)
 	return ok && provider.ImplementsVBAType(name)
 }
 
 func (v *externalInterfaceView) VBAObjectIdentity() runtime.Object {
-	if v == nil || v.instance == nil { return nil }
+	if v == nil || v.instance == nil {
+		return nil
+	}
 	if provider, ok := v.instance.(runtime.ObjectIdentityProvider); ok {
 		return provider.VBAObjectIdentity()
 	}
@@ -36,7 +44,9 @@ func (v *externalInterfaceView) VBAObjectIdentity() runtime.Object {
 }
 
 func (v *externalInterfaceView) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
-	if v == nil || v.instance == nil { return runtime.Variant{}, ErrObjectDisposed }
+	if v == nil || v.instance == nil {
+		return runtime.Variant{}, ErrObjectDisposed
+	}
 	invoker, ok := v.instance.(runtime.DispatchMemberInvoker)
 	if !ok {
 		return runtime.Variant{}, fmt.Errorf("%w: host object %T does not expose DispatchMemberInvoker", ErrUnsupportedMember, v.instance)
@@ -58,15 +68,24 @@ func (c *EvaluationContext) QueryExternalInterface(value runtime.Variant, interf
 		return runtime.Variant{}, fmt.Errorf("%w: interface query requires an object reference", ErrUnsupportedArgument)
 	}
 	object, err := value.Object()
-	if err != nil { return runtime.Variant{}, err }
+	if err != nil {
+		return runtime.Variant{}, err
+	}
 	if view, ok := object.(*externalInterfaceView); ok {
-		if view == nil || view.instance == nil { return runtime.Variant{}, ErrObjectDisposed }
-		if strings.EqualFold(view.interfaceName, interfaceName) { return value.Clone(), nil }
+		if view == nil || view.instance == nil {
+			return runtime.Variant{}, ErrObjectDisposed
+		}
+		if strings.EqualFold(view.interfaceName, interfaceName) {
+			return value.Clone(), nil
+		}
 		object = view.instance
 	}
 	provider, ok := object.(runtime.ObjectInterfaceProvider)
 	if !ok || !provider.ImplementsVBAType(interfaceName) {
 		return runtime.Variant{}, fmt.Errorf("%w: host object %T does not implement %s", ErrInvalidInterfaceImplementation, object, interfaceName)
 	}
-	return runtime.ObjectValue(&externalInterfaceView{instance: object, interfaceName: strings.TrimSpace(interfaceName)}), nil
+	return runtime.ObjectValue(&externalInterfaceView{
+		instance:      object,
+		interfaceName: strings.TrimSpace(interfaceName),
+	}), nil
 }
