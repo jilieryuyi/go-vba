@@ -3768,3 +3768,12 @@
 - 补充一致性约束：旧的 `RegisterExternalMemberBinding` 也已串行化到同一 ProjectExecutionCoordinator，并在执行图冻结后拒绝注册，避免单成员兼容 API 绕过批量注册的生命周期限制；新增对应回归测试。
 - 后续 API 使用顺序：先建立全部运行时 `RegisterProjectReference` 边，再确保 `project.Project.ResolveTypeLibraries(ctx, provider)` 已成功，最后调用 `EvaluationContext.RegisterProjectTypeLibraries(root)`。不要在第一次过程执行之后修改项目引用或外部成员注册表。
 - 补充提交：`fbdd6108b43f0ab8b616ff347c366537bc605bc9`、`25f5f61418f9c1297a2534cfa28d37bfd3675a22`。
+
+## 2026-12-04 — 项目引用图级 Type Library 原子解析
+
+- 新增 `Project.ResolveTypeLibrariesGraph(ctx, provider)`：从根项目遍历完整 `Reference.Target` 图，支持循环引用；GUID 类型库引用按 Identity 全局去重，Provider 每个不同 Identity 最多调用一次。
+- 对每个项目分别构建拥有独立结构快照的 TypeLibraries staging slice；只有整个图全部解析、验证成功且 context 未取消时，才统一发布所有项目的结果。深层项目解析失败不会改变根项目或其他项目已有的 TypeLibraries。
+- 新增 `countingTypeLibraryProvider` 测试：覆盖循环引用、跨项目共享库去重、Provider 调用次数、每项目快照隔离，以及深层失败时整个项目图不发布部分结果。
+- 相关提交：`903b248a9cda76b0a178aadd7cd7bde8794e022b`、`c06ec751d5c456bb5544f34f7c72a7b729ec2628`。
+- 使用顺序：先 `root.ResolveTypeLibrariesGraph(ctx, provider)`，成功后建立运行时 `RegisterProjectReference` 图，最后 `runtimeContext.RegisterProjectTypeLibraries(root)`。现有 `ResolveTypeLibraries` 保留为单项目兼容 API。
+- 本轮未获得本地 Go 编译/测试执行环境；需要在 Go 1.23 环境运行 `gofmt -w internal/project/typelibraries.go internal/project/typelibraries_test.go`、`go test ./internal/project ./internal/interpreter ./internal/typelib`、`go test ./...` 和 `go vet ./...`。不得把 GitHub Actions 的无步骤 failure 当成源码测试结果。
