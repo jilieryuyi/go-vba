@@ -69,3 +69,48 @@ func TestPropertyLetOptionalIndexAndByRefValueParameter(t *testing.T) {
 		t.Fatalf("item.Value = %v, %v; want 17 (stored 12 + default index 5)", stored, intErr)
 	}
 }
+
+
+func TestPropertySetOptionalIndexAndByRefObjectValueParameter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	variantType := &ast.TypeReference{Name: "Variant"}
+	module := &ast.Module{
+		Name: "OptionalByRefObjectIndexedProperty",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure,
+				Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Optional: true, Default: parseExpressionForContext("7"), Passing: ast.ByVal},
+					{Name: "newValue", Type: variantType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("Set newValue = Nothing"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register Optional + ByRef Property Set: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New OptionalByRefObjectIndexedProperty"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&testHostObject{})); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set item.Child = sourceObject")); err != nil {
+		t.Fatalf("assign Property Set with omitted Optional index and ByRef object value: %v", err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("sourceObject"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if source.Kind() != runtime.NothingKind {
+		t.Fatalf("sourceObject kind = %s; want Nothing after ByRef Property Set write-back", source.Kind())
+	}
+}
