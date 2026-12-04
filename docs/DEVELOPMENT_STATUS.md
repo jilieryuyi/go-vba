@@ -1,3 +1,14 @@
+# 2026-12-04 Optional 默认值声明模块作用域修复
+
+- 修复普通过程省略 Optional 参数时的默认值求值上下文：新增 `bindOptionalProcedureArgumentInModule`，临时切换到过程所属模块的 Variables、Options、currentModule，再恢复调用方状态。
+- 调用路径覆盖普通模块过程、模块限定调用以及跨项目引用模块限定调用；无模块所有者的既有路径保留原行为。
+- 新增 `TestStandardProcedureOptionalDefaultUsesDeclaringModuleScope`：调用方根环境声明 DefaultValue=99，被调模块声明 Const DefaultValue=7，省略参数必须返回 7。
+- 本修复针对标准模块普通过程。Property Let/Set、类实例方法和外部过程有各自参数绑定路径，仍需分别审计，不能推定已覆盖。
+- 提交：`0dad29646fe2d0f07a82f3cb7cee3c3c99582486`、`72f0a9bae54328e2a196691a91568ed51523a796`、`ff2a53c0a5903976809b7df5630e9cc063272d15`。
+- CI 待检查。
+
+---
+
 # 2026-12-04 Optional 枚举常量默认值语法对齐
 
 - 修正 PAR217 语法候选检查：允许 `EnumName.Member` 形式进入语义分析；是否真的是枚举成员由既有 semantic 常量解析器确认，普通对象成员仍会被 SEM026 拒绝。
