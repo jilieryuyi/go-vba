@@ -19,6 +19,7 @@ type classDefinition struct {
 	procedures       map[string][]*ast.ProcedureDeclaration
 	events           map[string]*ast.EventDeclaration
 	withEventsFields map[string]bool
+	withEventsTypes  map[string]string
 	defaultMember    string
 	implements       []string
 }
@@ -60,6 +61,7 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 		procedures:       make(map[string][]*ast.ProcedureDeclaration),
 		events:           make(map[string]*ast.EventDeclaration),
 		withEventsFields: make(map[string]bool),
+		withEventsTypes:  make(map[string]string),
 	}
 	for _, declaration := range module.Declarations {
 		switch item := declaration.(type) {
@@ -80,6 +82,9 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 							return fmt.Errorf("%w: WithEvents field %s cannot be an array", ErrUnsupportedStatement, field.Name)
 						}
 						definition.withEventsFields[fieldKey] = true
+						if field.Type != nil {
+							definition.withEventsTypes[fieldKey] = field.Type.Name
+						}
 					}
 				}
 			}
