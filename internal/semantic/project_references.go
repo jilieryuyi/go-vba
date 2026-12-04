@@ -108,6 +108,26 @@ func (r *ProjectReferenceResolver) ResolveQualified(alias, moduleName, memberNam
 	}
 	moduleKey := normalizeName(moduleName)
 	if !view.Modules[moduleKey] {
+		// A VB Class Module is itself a public type when explicitly exposed.
+		// It is not a standard module and must not be treated as an exported
+		// container for flattened members, but its own type symbol remains
+		// addressable through the qualified type resolver.
+		matches := view.Lookup(memberName)
+		var classType *Symbol
+		for _, candidate := range matches {
+			if candidate == nil || candidate.Kind != ClassSymbol ||
+				normalizeName(candidate.ModuleName) != moduleKey ||
+				normalizeName(candidate.Name) != normalizeName(memberName) {
+				continue
+			}
+			if classType != nil {
+				return nil, fmt.Errorf("%w: %s.%s.%s", ErrAmbiguousReferencedName, alias, moduleName, memberName)
+			}
+			classType = candidate
+		}
+		if classType != nil {
+			return classType, nil
+		}
 		return nil, fmt.Errorf("%w: %s", ErrUnknownReferencedModule, moduleName)
 	}
 	matches := view.Lookup(memberName)
