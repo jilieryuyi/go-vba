@@ -81,27 +81,98 @@ func (c *EvaluationContext) invokeRegisteredExternalMember(
 	if err := validateHostCallArgumentShape(call.Arguments); err != nil {
 		return runtime.Variant{}, true, err
 	}
-	supplied, err := c.evaluateExternalArguments(call.Arguments)
+	supplied, err := c.evaluateExternalArguments(call.Arguments, bound)
 	if err != nil {
 		return runtime.Variant{}, true, err
 	}
 	return c.invokeBoundExternalMember(object, bound, supplied)
 }
 
-func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument) ([]semantic.ExternalArgument, error) {
+func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument, bound *semantic.BoundExternalMember) ([]semantic.ExternalArgument, error) {
 	supplied := make([]semantic.ExternalArgument, len(arguments))
+	visible := make([]int, 0, len(bound.Member.Parameters))
+	byName := make(map[string]int, len(bound.Member.Parameters))
+	for i, parameter := range bound.Member.Parameters {
+		if parameter.IsLCID || parameter.IsRetval {
+			continue
+		}
+		visible = append(visible, i)
+		byName[normalizeIdentifier(parameter.Name)] = i
+	}
+	nextPositional := 0
 	for i, argument := range arguments {
 		if argument == nil || argument.Value == nil {
 			return nil, fmt.Errorf("%w: invalid external member argument %d", ErrUnsupportedArgument, i+1)
+		}
+		parameterIndex := -1
+		if strings.TrimSpace(argument.Name) != "" {
+			var ok bool
+			parameterIndex, ok = byName[normalizeIdentifier(argument.Name)]
+			if !ok {
+				return nil, fmt.Errorf("%w: unknown external parameter %q", ErrUnsupportedArgument, argument.Name)
+			}
+		} else {
+			if nextPositional >= len(visible) {
+				return nil, fmt.Errorf("%w: too many external member arguments", ErrUnsupportedArgument)
+			}
+			parameterIndex = visible[nextPositional]
+			nextPositional++
+		}
+		parameter := bound.Member.Parameters[parameterIndex]
+		_, missing := argument.Value.(*ast.MissingExpression)
+		if missing {
+			supplied[i] = semantic.ExternalArgument{Name: argument.Name, Value: runtime.Missing(), Missing: true}
+			continue
+		}
+		if parameter.ByReference {
+			if _, forcedByVal := argument.Value.(*ast.ParenthesizedExpression); !forcedByVal {
+				cell, err := c.resolveLValue(argument.Value)
+				if err != nil {
+					return nil, fmt.Errorf("%w: ByRef parameter %s argument %d: %v", ErrUnsupportedArgument, parameter.Name, i+1, err)
+				}
+				if cell.constant {
+					return nil, fmt.Errorf("%w: ByRef parameter %s argument %d is constant", ErrUnsupportedArgument, parameter.Name, i+1)
+				}
+				value, err := cell.currentValue()
+				if err != nil {
+					return nil, err
+				}
+				supplied[i] = semantic.ExternalArgument{
+					Name: argument.Name, Value: value.Clone(),
+					Reference: &externalVariableReference{cell: cell},
+				}
+				continue
+			}
 		}
 		value, err := c.Evaluate(argument.Value)
 		if err != nil {
 			return nil, err
 		}
-		_, missing := argument.Value.(*ast.MissingExpression)
-		supplied[i] = semantic.ExternalArgument{Name: argument.Name, Value: value.Clone(), Missing: missing}
+		supplied[i] = semantic.ExternalArgument{Name: argument.Name, Value: value.Clone()}
 	}
 	return supplied, nil
+}
+
+type externalVariableReference struct {
+	cell *variable
+}
+
+func (reference *externalVariableReference) Read() (runtime.Variant, error) {
+	if reference == nil || reference.cell == nil {
+		return runtime.Variant{}, ErrUnknownVariable
+	}
+	return reference.cell.currentValue()
+}
+
+func (reference *externalVariableReference) Write(value runtime.Variant) error {
+	if reference == nil || reference.cell == nil {
+		return ErrUnknownVariable
+	}
+	kind := ast.LetAssignment
+	if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind {
+		kind = ast.SetAssignment
+	}
+	return reference.cell.assignValue(value, kind)
 }
 
 func (c *EvaluationContext) invokeBoundExternalMember(object runtime.Object, bound *semantic.BoundExternalMember, supplied []semantic.ExternalArgument) (runtime.Variant, bool, error) {
@@ -178,7 +249,7 @@ func (c *EvaluationContext) assignRegisteredExternalIndexedMember(
 	if err := validateHostCallArgumentShape(arguments); err != nil {
 		return err, true
 	}
-	indices, err := c.evaluateExternalArguments(arguments)
+	indices, err := c.evaluateExternalArguments(arguments, bound)
 	if err != nil {
 		return err, true
 	}
