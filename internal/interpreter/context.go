@@ -2411,7 +2411,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 					}
 				}
 			} else {
-				if argument.value.Kind() == runtime.ArrayKind {
+				if argument.value.Kind() == runtime.ArrayKind && !isVariantParameter(parameter) {
 					return runtime.Variant{}, fmt.Errorf("%w: scalar ByRef parameter %s cannot receive an array", ErrUnsupportedArgument, parameter.Name)
 				}
 				if parameter.Type != nil {
