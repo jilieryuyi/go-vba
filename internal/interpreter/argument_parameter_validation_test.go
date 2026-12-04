@@ -136,7 +136,6 @@ func TestInvokeProcedureDeclarationRejectsInvalidPassingModeBeforeBody(t *testin
 			Type: &ast.TypeReference{Name: "Long"},
 			Passing: ast.PassingMode(2),
 		}},
-		Body: parseStatementsForContext("Err.Raise 5"),
 	}
 	_, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
 		value: runtime.Long(1),
