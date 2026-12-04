@@ -1,0 +1,91 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestProcedureArgumentExpressionsEvaluateInSourceOrder(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+		procedure("Combine", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "second", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+		}, &ast.TypeReference{Name: "Long"}, "Combine = first * 10 + second"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("Combine(second:=NextValue(), first:=NextValue())"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	converted, err := runtime.Convert(value, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := converted.Int64(); got != 21 {
+		t.Fatalf("named argument result = %d, want 21 (source-order evaluation, parameter-order binding)", got)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	converted, err = runtime.Convert(sequence, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := converted.Int64(); got != 2 {
+		t.Fatalf("argument side effects = %d, want 2", got)
+	}
+}
+
+func TestInvalidProcedureArgumentShapeDoesNotEvaluateEarlierArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+		procedure("Accept", ast.SubProcedure, []*ast.Parameter{
+			{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "second", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("0"), Type: &ast.TypeReference{Name: "Long"}},
+		}, nil, ""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, expression := range []string{
+		"Accept(NextValue(), unknown:=1)",
+		"Accept(first:=1, NextValue())",
+		"Accept(first:=1, FIRST:=2)",
+	} {
+		t.Run(expression, func(t *testing.T) {
+			if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+				t.Fatalf("%s: expected argument binding error", expression)
+			}
+			value, err := ctx.Resolve("sequence")
+			if err != nil {
+				t.Fatal(err)
+			}
+			converted, err := runtime.Convert(value, runtime.LongKind)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := converted.Int64(); got != 0 {
+				t.Fatalf("%s evaluated an earlier argument: sequence = %d, want 0", expression, got)
+			}
+		})
+	}
+}
