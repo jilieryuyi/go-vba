@@ -892,6 +892,9 @@ func (c *EvaluationContext) registeredExternalDefaultPropertyCell(
 		return nil, true, err
 	}
 	read := func() (runtime.Variant, error) {
+		if getBound == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: default external property %s has no Property Get accessor", ErrUnsupportedMember, memberName)
+		}
 		supplied, err := c.evaluateExternalArguments(arguments, getBound)
 		if err != nil {
 			return runtime.Variant{}, err
