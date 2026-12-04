@@ -2588,3 +2588,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 go test ./...、go test -race ./... 与 go vet ./...。
 - 测试提交：bae7b8affdb69fb91f1a7dc02f30551e6dcbae58。
 - 协议文档提交：d15def278ed7df1f5584cee48778b588425a071d。
+
+
+### P10-HOST-VERSIONED-ARRAY-SNAPSHOT-METADATA-DRIFT — 数组原子快照 metadata 漂移
+
+- [x] 增加 preflight metadata 与原子 value/metadata/version snapshot 不一致的 Host Adapter 回归用例。
+- [x] 验证漂移在 VBA 执行前被拒绝，且不发生 CAS 或后续 Host 参数写回。
+- [ ] 扩展 Fixed、ElementTypeIdentity、ObjectTypeName/ObjectTypeIdentity 等字段的漂移矩阵，逐字段验证 metadata 比较契约。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
+- 测试提交：`eb91f608ca14e04447adfe28eee6d55be4c0b398`。
+- 当前勾选仅表示测试代码已提交；尚未取得编译或运行通过证据。
