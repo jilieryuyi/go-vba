@@ -1,3 +1,14 @@
+## 2026-12-04 — Host ByRef 类型预检恢复类模块声明作用域
+
+- 新增 hostByRefParameterTypeKeyForClass：Host 调用类实例过程时，临时以 classDefinition 的模块、Project identity 和 UDT 声明表建立静态声明作用域，仅用于 ByRef 声明类型身份解析；defer 恢复原 currentModule，避免污染调用方执行上下文。
+- lookupEnumType 现在优先解析 currentModule 的本地 Enum 声明，使类模块 Private Enum 能正确遮蔽其他模块的同名 Public Enum。
+- 新增 TestHostByRefParameterTypeKeyForClassUsesOwningModuleScope：分别使用两个 Project 的同名类模块 Private Enum/UDT，验证得到不同类型 key、声明解析成功，并验证 currentModule 被恢复。
+- 提交：5efd71f（类模块作用域）、d38381b（Enum 词法查找）、e574df9（测试）。
+- 本轮测试目前仅新增，尚无本地 Go 工具链执行结果；CI 需查询最新提交，不宣称通过。
+- 当前任务清单统计：533/904（59.0%），仅代表登记任务完成率。
+
+---
+
 ## 2026-12-04 — 跨 Project 同名 UDT/Enum ByRef 类型身份测试
 
 - 新增 TestHostByRefParameterTypeKeySeparatesSameNamedTypesAcrossProjects：分别建立 project.alpha 与 project.beta 两个 EvaluationContext，在两个项目中注册同名 SharedTypes.Status Enum 与 SharedTypes.Record UDT，断言同名声明得到不同 ByRef 类型 key，且两侧都能解析到稳定身份。
