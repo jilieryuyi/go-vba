@@ -44,8 +44,9 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 		return fmt.Errorf("%w: expected a named Class Module", ErrUnsupportedStatement)
 	}
 	key := normalizeIdentifier(module.Name)
-	if _, exists := c.classes[key]; exists {
-		return fmt.Errorf("%w: class %s", ErrDuplicateProcedure, module.Name)
+	if existing := c.classes[key]; existing != nil {
+		return fmt.Errorf("%w: class %s from project %s conflicts with existing class from project %s; identity-qualified lookup is required",
+			ErrDuplicateProcedure, module.Name, c.projectIdentity, existing.projectIdentity)
 	}
 	classOptions := c.Options
 	if len(module.Options) > 0 {
@@ -153,6 +154,15 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 	}
 	definition.defaultMember = defaultMember
 	c.classes[key] = definition
+	if c.classesByIdentity == nil {
+		c.classesByIdentity = make(map[string]*classDefinition)
+	}
+	identityKey := classDefinitionIdentityKey(definition.projectIdentity, module.Name)
+	if existing := c.classesByIdentity[identityKey]; existing != nil {
+		delete(c.classes, key)
+		return fmt.Errorf("%w: class identity %s", ErrDuplicateProcedure, identityKey)
+	}
+	c.classesByIdentity[identityKey] = definition
 	return nil
 }
 
