@@ -7349,3 +7349,10 @@
 - 测试加固提交：`a9da7fdb5d1027935aa804dfcc55d00e5487579e`；开发日志：`98b21cbf86eab4251df120df2b27e0c77c016c19`。
 - 本地 Go 工具链未运行；CI Runner 分配阻塞仍未解决。
 
+### Host ByRef alias wrapper contract 明确化
+
+- 在 `internal/runtime/array_reference.go` 明确规定：相同非空 ByRef identity 的 wrappers 必须代表同一 Host 位置，identity 在一次调用期间稳定且不得跨位置碰撞；解释器使用首个 wrapper 执行读取、提交和回滚，因此共享 identity 的 wrappers 必须具有可互换的 Read/Write 语义。
+- `ArrayStorageIdentity` 额外要求首个 wrapper 的 metadata snapshot 能代表该共享数组位置；只有显式 opt-in 才跨 wrapper 复用 metadata。
+- API 注释提交：`dfef4610536b52531b9e94f979adff3da199ac7c`；开发日志：`9bd276ea353d15f1804d7280a07e726087c53ee8`。
+- 尚无有效 Go 测试执行结果；CI Runner 启动前失败仍未解决。
+
