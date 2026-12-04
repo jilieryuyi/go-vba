@@ -1930,3 +1930,58 @@ func TestStandardModuleHostByRefDistinctWriteFailureRestoresEveryCommittedLocati
 		}
 	}
 }
+
+
+func TestStandardModuleHostByRefRollbackFailureAggregatesPrimaryAndRestoreErrors(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostScalarRollbackErrorAggregation",
+		Declarations: []ast.Declaration{procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+			{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		}, nil, "first = first + 1: second = second + 1")},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	primaryFailure := errors.New("injected second scalar write failure")
+	restoreFailure := errors.New("injected first scalar rollback failure")
+	first := &hostScalarTransactionReference{
+		identity: "scalar-rollback-error-first",
+		value: runtime.Long(10),
+		failBeforeMutation: map[int]error{2: restoreFailure},
+	}
+	second := &hostScalarTransactionReference{
+		identity: "scalar-rollback-error-second",
+		value: runtime.Long(20),
+		failAfterMutation: map[int]error{1: primaryFailure},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostScalarRollbackErrorAggregation", "Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10), Reference: first},
+		{Name: "second", Value: runtime.Long(20), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected primary write and rollback failures")
+	}
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) {
+		t.Fatalf("error type = %T, want *HostArgumentWriteError", err)
+	}
+	if writeFailure.InputIndex != 2 || !errors.Is(err, primaryFailure) {
+		t.Fatalf("primary failure = %#v; want input 2 and original cause", writeFailure)
+	}
+	if len(writeFailure.RollbackErrors) != 1 || writeFailure.RollbackErrors[0].InputIndex != 1 ||
+		!errors.Is(err, restoreFailure) || !writeFailure.StorageMayBeInconsistent() {
+		t.Fatalf("rollback failures = %#v; want input 1 failure and potentially inconsistent storage", writeFailure.RollbackErrors)
+	}
+	var rollbackFailure HostArgumentRollbackError
+	if !errors.As(err, &rollbackFailure) || rollbackFailure.InputIndex != 1 || !errors.Is(rollbackFailure, restoreFailure) {
+		t.Fatalf("errors.As rollback error = %#v; want typed input 1 restore failure", rollbackFailure)
+	}
+	if got, _ := first.value.Int64(); got != 11 {
+		t.Fatalf("first Host storage = %d; want 11 to reflect failed restoration", got)
+	}
+	if got, _ := second.value.Int64(); got != 20 {
+		t.Fatalf("second Host storage = %d; want restored original 20", got)
+	}
+}
