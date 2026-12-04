@@ -1,3 +1,12 @@
+## 2026-12-05 — Host 三维数组 ReDim Preserve 与非零下界
+
+- 新增 `TestHostProcedureThreeDimensionalReDimPreserveKeepsNonZeroLowerBounds`，文件 `internal/interpreter/host_procedure_repeated_redim_test.go`。
+- 通过真实 Host ByRef 调用，将三维动态数组 Bounds 从 `-1 To 0, 2 To 3, -2 To 0` 扩展到 `-1 To 0, 2 To 3, -2 To 1`。
+- 验证前两维和所有下界不变、原元素保留、新位置可写、Host metadata Bounds 同步，Host 只 Read/Write 各一次。
+- 提交：`99d6806`。查询时尚未观察到 push workflow run；未运行本地 Go 工具链，不宣称测试通过。
+- 下一步：补充三维非最后维度拒绝与 rank 不匹配边界，再进入 Enum/UDT 元素声明身份的 Preserve 覆盖。
+
+
 ## 2026-12-05 — Host 多维数组 ReDim Preserve
 
 - 新增测试位于 `internal/interpreter/host_procedure_repeated_redim_test.go`：
