@@ -2211,7 +2211,7 @@ func (r *identityTestArgumentReference) Read() (runtime.Variant, error) {
 func (r *identityTestArgumentReference) Write(value runtime.Variant) error {
 	r.writes++
 	if r.failWrites[r.writes] {
-		return fmt.Errorf("injected host write failure at attempt %d", r.writes)
+		return errors.New("injected host write failure")
 	}
 	r.value = value.Clone()
 	return nil
