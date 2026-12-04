@@ -2433,10 +2433,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 - [x] 新增可选 Runtime `VersionedArrayArgumentReference` 契约，原子返回 Array Value + 完整 ArrayArgumentMetadata + 非空版本令牌。
 - [x] 定义数组版本冲突与 token 契约错误，明确普通失败、部分提交和 rollback uncertainty 的区别。
-- [ ] Host procedure 对同 identity alias 协商同一个版本化视图；快照前完成 lease 获取，快照后逐个验证所有 VBA 声明。
-- [ ] staging 保存原始 value、完整 metadata 与 version；ReDim/Erase/元素写入只改变 staging。
-- [ ] 实现 value + metadata 的 CompareAndWriteArray，提交时只写一次最终状态。
-- [ ] 实现多 location 逆序 CAS 补偿；使用每次成功提交返回的新 token，冲突时不得覆盖外部更新。
+- [x] Host procedure 对同 identity alias 协商同一个版本化视图；快照前完成 lease 获取，快照后逐个验证所有 VBA 声明。
+- [x] staging 保存原始 value、完整 metadata 与 version；ReDim/Erase/元素写入只改变 staging。
+- [x] 实现 value + metadata 的 CompareAndWriteArray，提交时只写一次最终状态。
+- [x] 实现多 location 逆序 CAS 补偿；使用每次成功提交返回的新 token，冲突时不得覆盖外部更新。
 - [ ] 覆盖空初始/提交/补偿 token、部分提交、alias、Enum/UDT、ReDim Preserve、多维数组及 legacy Adapter 回退。
 - [ ] Go 1.23 定向、全量、race、vet 验收并取得包含真实 steps/logs 的 CI 结果。
 - **设计文档：** `docs/HOST_ARRAY_VERSIONING.md`。
