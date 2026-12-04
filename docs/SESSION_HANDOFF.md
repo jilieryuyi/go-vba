@@ -4691,3 +4691,14 @@
 - 提交：`439aa18`（测试初版）；`a4b7b6e`（修正 AST 节点字段访问）。
 - 本轮未执行本地 `gofmt`、`go test ./...`、`go vet ./...`；CI 尚待确认，不宣称通过。
 - 下一步：继续验证多级引用路径中同名 Class/Enum 的终点绑定，以及在语义绑定阶段消费该 ResolvedType 时是否保留原始 Symbol 和 Project Identity。
+
+---
+
+# 2026-12-04 多级引用链同名 Enum 的终点解析
+
+- 新增 `TestQualifiedTypePathSelectsTerminalEnumDeclarationAcrossSameNamedTypes`。
+- 构造 Consumer → Intermediate Enums → Terminal Enums；中间与终点项目均导出同名 Public Enum `SharedMode`，但成员集合分别为 `IntermediateOnly` 与 `TerminalOnly`。
+- 验证单级限定解析绑定中间项目，多级限定解析绑定终点项目；两者均保留 `EnumType`、独立 Symbol、正确 ProjectIdentity 和原始 Enum AST 声明。
+- 提交：`7d0c245`。
+- 本轮未执行本地 `gofmt`、`go test ./...`、`go vet ./...`；需 CI/本地执行验收。
+- 下一步：先取得本测试 CI 的 Runner/日志可观测状态；再验证 Enum 成员值解析是否沿用同一个 Enum Symbol，避免只保留 Enum 类型身份而成员常量被同名全局成员覆盖。随后推进跨项目 Class 类型的构造与成员解析闭环。
