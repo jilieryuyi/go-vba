@@ -6,7 +6,7 @@
 - 生产提交：`b695817ab1e9d138d94149c50a2b1eb65c51a59e`；测试提交：`4f4d80de3ef39b0b8d5189c30b006f21ff981230`。
 - 注意：panic 的动态类型从原始值变为 `*HostArgumentLeaseAcquirePanicError`；原始 panic 值可从 `Value` 读取。调用方若依赖直接 recover 原值，需要迁移到包装类型检查。
 - 未执行本地 gofmt/test/race/vet。Actions 仍无可用 job steps/logs，未验收。
-- 当前任务登记进度待本轮文档更新后重新统计。
+- 当前开发计划登记进度：645/1071（60.2%），仅代表任务登记完成率。
 
 ---
 
