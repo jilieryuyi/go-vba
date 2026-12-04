@@ -1,3 +1,15 @@
+# 2026-12-04 UDT 数组类型不匹配的目标原子性
+
+- 扩展 `udt_cross_module_identity_test.go` 中 Variant Function 和 Variant Property Get 的 foreign UDT 数组拒绝测试。
+- 不再只验证目标数组未分配时拒绝赋值；现在先分配目标数组并写入哨兵值，再执行同名异声明 UDT 数组赋值。
+- 两条路径均断言返回 `ErrUDTTypeMismatch`，且目标数组仍保持原分配状态、原下界/元素及哨兵字段值。
+- 代码提交：`29c8fbc`。
+- 对应 Actions Run `47326479950` 在检查时仍 queued；尚无测试验收结果。
+- 本环境未执行本地 gofmt、`go test ./...`、`go vet ./...`；不宣称测试通过。
+- 下一步：跟进本次 CI；继续补跨 Project Reference 的 Public 同名 UDT 声明隔离与 Variant 数组传递测试，并检查类型导入/引用解析边界。
+
+---
+
 # GoVBA 开发任务与实施大纲
 
 > 本文是任务分解基准。任务状态以 `docs/DEVELOPMENT_STATUS.md` 为准；本文件记录范围、依赖和验收条件。
