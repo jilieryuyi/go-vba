@@ -278,9 +278,25 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		}
 		stage := stageByKey[key]
 		if stage == nil {
-			value, err := input.Reference.Read()
-			if err != nil {
-				return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, err)
+			var value runtime.Variant
+			var version string
+			var versioned runtime.VersionedArgumentReference
+			if candidate, ok := input.Reference.(runtime.VersionedArgumentReference); ok {
+				versioned = candidate
+				var readErr error
+				value, version, readErr = versioned.ReadWithVersion()
+				if readErr != nil {
+					return runtime.Variant{}, updated, fmt.Errorf("snapshot versioned ByRef argument %s: %w", parameter.Name, readErr)
+				}
+				if version == "" {
+					return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef argument %s returned an empty version token", ErrUnsupportedArgument, parameter.Name)
+				}
+			} else {
+				var readErr error
+				value, readErr = input.Reference.Read()
+				if readErr != nil {
+					return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
+				}
 			}
 			if metadata, isArray := arrayMetadata[inputIndex]; isArray {
 				if err := validateHostArrayReadSnapshot(parameter, value, metadata); err != nil {
