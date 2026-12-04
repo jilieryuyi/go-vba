@@ -30,6 +30,13 @@ func TestRegisterExternalTypeLibraryRegistersPropertyAccessorFamily(t *testing.T
 	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
 		t.Fatalf("batch registration rejected valid accessor family: %v", err)
 	}
+	if got := ctx.declaredObjectType(&ast.TypeReference{Name: "IBatchWidget"}); got != "IBatchWidget" {
+		t.Fatalf("registered dispatch type resolution = %q, want IBatchWidget", got)
+	}
+	initial, kind, typed, err := ctx.variableDefault(&ast.TypeReference{Name: "IBatchWidget"})
+	if err != nil || typed || kind != runtime.NothingKind || initial.Kind() != runtime.NothingKind {
+		t.Fatalf("registered dispatch type default = %v, %v, %v, %v; want untyped Nothing object", initial, kind, typed, err)
+	}
 	for _, invoke := range []typelib.InvokeKind{typelib.InvokePropertyGet, typelib.InvokePropertyPut, typelib.InvokePropertyPutRef} {
 		if ctx.registeredExternalMember(&batchRegistrationHost{}, "Caption", invoke) == nil {
 			t.Fatalf("Caption %s accessor was not registered", invoke)
@@ -717,5 +724,30 @@ func TestForcedByValExternalInterfaceArgumentCreatesTypedView(t *testing.T) {
 	identity, ok := object.(runtime.ObjectIdentityProvider)
 	if !ok || identity.VBAObjectIdentity() != host {
 		t.Fatal("forced ByVal interface argument did not preserve host object identity")
+	}
+}
+
+
+func TestRegisterExternalTypeLibraryRejectsCollisionWithVBAClassAtomically(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{TYPE-COLLISION}", Version: "1.0", LCID: "0"},
+		Name: "TypeCollision",
+		Types: []typelib.Type{{
+			Name: "IExistingClass", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{Name: "Refresh", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "IExistingClass", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterExternalTypeLibrary(library); err == nil {
+		t.Fatal("expected external object type to conflict with existing VBA class")
+	}
+	if _, exists := ctx.externalObjectTypes[normalizeIdentifier("IExistingClass")]; exists {
+		t.Fatal("failed type-library registration partially committed object type")
+	}
+	if ctx.registeredExternalMember(&batchRegistrationHost{}, "Refresh", typelib.InvokeMethod) != nil {
+		t.Fatal("failed type-library registration partially committed member binding")
 	}
 }
