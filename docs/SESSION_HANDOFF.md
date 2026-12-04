@@ -6666,3 +6666,12 @@
 - 5b45cb4 对应 Run #6049 failure；Go 1.23 job 的 steps/logs 均不可用，logs 下载返回 BlobNotFound。52fc46b 测试提交查询时尚无 push run。
 - 本地 clone 因运行环境无法解析 github.com 而失败；没有本地 gofmt/compile/test/race/vet 证据。
 - 不要将新增测试记为通过。下一步优先恢复 CI runner 日志或在可联网 Go 1.23 环境执行定向与全量验证；随后继续补齐跨 wrapper 共同 transaction handle 的可执行契约。
+
+
+## 2026-12-05 — Cross-wrapper shared transaction handle contract
+
+- 新增跨 wrapper 集成测试：lease capability 位于第一个 alias wrapper，VersionedArray snapshot/CAS capability 位于第二个 wrapper；两者通过同一具体 sync.Mutex handle 协作。
+- Snapshot 与 CAS 回调使用 Mutex.TryLock 确认租约仍覆盖两个阶段；同时验证同 identity 数组别名只执行一次 snapshot/CAS，更新值正确，lease 在调用结束后释放。
+- 测试提交：7a21930ea17fcae2b423832bd66473223669ea0b。
+- 尚无该提交对应的可诊断 workflow run；本地网络无法解析 github.com，未执行 gofmt/compile/test/race/vet。测试尚未验收通过。
+- 下一步：恢复 Go 1.23 CI 真实 steps/logs；随后增加“相同 transaction identity 字符串但实际 handle 不同”的 adapter conformance 负向示例，明确该错误属于 Adapter 契约违反，解释器无法仅凭 opaque identity 自动检测。
