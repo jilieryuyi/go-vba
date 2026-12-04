@@ -1,3 +1,13 @@
+# 2026-12-04 普通过程 ByRef 同一实参别名语义
+
+- 扩展 `internal/interpreter/standard_procedure_byref_byval_test.go`，新增 `TestStandardProcedureByRefArgumentsPreserveAliasing`。
+- 同一调用将调用方变量 `counter` 同时传给两个 ByRef Long 形参；过程体依次对两个形参各加 1，断言调用方最终值为 12（初始值 10）。
+- 该用例验证两个形参绑定到同一 caller storage，而不是各自创建独立临时副本。当前运行时实现通过 `frame.BindReference` 绑定原始 cell，本测试用于锁定这一别名行为。
+- 提交：`968120b3e5c3ece29c5de017b87b3fcb9aab8fc3`。
+- 本次提交尚未取得 GitHub Actions Runner 执行记录；测试待验收。
+
+---
+
 # 2026-12-04 普通过程 ByRef / ByVal 参数绑定对照
 
 - 新增 `internal/interpreter/standard_procedure_byref_byval_test.go`，从已注册 Standard Module 的真实过程调用路径执行两个回归用例。
