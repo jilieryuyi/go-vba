@@ -1,3 +1,12 @@
+## 2026-12-05 — Partial lease cleanup panic cause verification
+
+- 强化 `TestAcquireHostArgumentLeasesAggregatesPartialCleanupPanic`：部分 Lease 的 Acquire 返回 error 和 cleanup 函数；cleanup 函数现在以 sentinel error panic。测试不仅确认之前已获取的 Lease 仍按 LIFO 释放，还通过 `errors.Is` 验证该 panic cause 穿过 `callHostLeaseRelease`、`errors.Join` 和 `HostArgumentLeaseAcquireError.CleanupError` 保持可发现。
+- 代码/测试提交：`f29402012c1a0f524569a109dd3e2e017f2abfa9`。
+- CI 最新可见 Run #6139（ID `47444398122`）为 failure；Jobs API 只返回单个失败 job，`steps=null`、`logs_url=null`。尝试读取 job logs 返回 404 BlobNotFound，无法确定失败原因。未取得本地 Go 测试结果，不能声称测试通过。
+- 当前判断：部分 cleanup panic 的实现路径已有测试覆盖；接下来优先定位 GitHub Actions 失败是否为 runner/日志基础设施问题，避免在没有证据时改动 CI workflow；同时继续审查 acquisition panic 的原始 panic payload 与已获取 Lease cleanup failure 的组合可观察性。
+
+---
+
 ## 2026-12-05 — Lease release panic cleanup and error-chain preservation
 
 - 新增 `TestHostProcedureContinuesReleasingLeasesAfterReleasePanic`：两个不同 Host location 均成功获取 Lease、执行 VBA 并提交写回；后获取的 Lease 在释放时 panic，断言释放仍按 LIFO 继续处理前一个 Lease、两个 held 计数归零、写回结果保留，并返回 `HostArgumentLeaseReleaseError` 且 `WritesCommitted=true`。
