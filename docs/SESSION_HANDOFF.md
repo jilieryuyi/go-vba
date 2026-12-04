@@ -6741,3 +6741,11 @@
 - 之前 CI job logs endpoint 返回 BlobNotFound，steps endpoint 返回空数组；尚未取得真实 runner 输出。下一步应继续检查可复现的 CI 环境/工作流配置，并扩展错误处理器嵌套调用状态覆盖。
 
 - CI 最新记录：Run #6090（Go 1.23）失败；Jobs API `steps=null`，job steps 接口为空，logs 下载接口返回 BlobNotFound。当前工作容器有 Go 1.23.2，但没有仓库 checkout，且无法解析 github.com，不能据此运行项目测试；不要将该环境误报为本地验证。
+
+
+## 2026-12-05 — Explicit Err.Raise inside nested procedure handler
+
+- 新增 `TestExplicitErrRaiseInsideCalleeHandlerPreservesMetadataForCallerHandler`：子过程进入本地错误处理器后显式 Err.Raise 783，验证错误向调用方 handler 传播时不丢失错误元数据。
+- 断言 Number/Source/Description、Error() 最近错误历史、调用方 Resume Next 跳过失败调用、handlerActive 复位及调用栈清空。
+- 测试提交：`8098405ce307f734870ea4f56348516b3a833864`。本轮未运行本地 gofmt/compile/test/race/vet。
+- 下一步：继续覆盖嵌套错误处理器退出方式（Resume、Resume Next、GoTo 0）与调用方 handler 状态隔离；取得 CI 实际日志后再判断格式/编译/断言失败。
