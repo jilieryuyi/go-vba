@@ -2970,3 +2970,37 @@ Done:`),
 		t.Fatalf("shared coordinator depth = %d, want 0", projectA.projectExecution.depth())
 	}
 }
+
+
+func TestInvokePublicProcedureEvaluatesOptionalDefaultInDeclaringModuleScope(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "OptionalDefaults",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{
+				Name: "DefaultValue",
+				Type: longType,
+				Value: parseExpressionForContext("7"),
+			},
+			procedure("ReadDefault", ast.FunctionProcedure, []*ast.Parameter{{
+				Name: "value", Type: longType, Passing: ast.ByVal,
+				Optional: true, Default: &ast.IdentifierExpression{Name: "DefaultValue"},
+			}}, longType, "ReadDefault = value"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("DefaultValue", runtime.Long(99)); err != nil {
+		t.Fatal(err)
+	}
+	result, err := ctx.InvokePublicProcedure("OptionalDefaults", "ReadDefault", nil)
+	if err != nil {
+		t.Fatalf("invoke public procedure: %v", err)
+	}
+	if got, _ := result.Int64(); got != 7 {
+		t.Fatalf("Optional default = %d, want declaring-module constant 7", got)
+	}
+}
