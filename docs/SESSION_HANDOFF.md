@@ -1,3 +1,10 @@
+# 2026-12-05 — 回滚错误断言类型修正
+
+- 修正 `TestStandardModuleHostByRefRollbackFailureAggregatesPrimaryAndRestoreErrors`：`HostArgumentWriteError.Unwrap` 暴露的是 `*HostArgumentRollbackError`，因此 `errors.As` 应使用指针目标。
+- 提交：`5ee62f1fea917b117a6262d0e204a7c1059d5bb4`。仍待 CI 验收。
+
+---
+
 # 2026-12-05 — 多个独立 Host ByRef 位置的快照、事务回滚与错误聚合
 
 - 在 `internal/interpreter/standard_procedure_argument_integration_test.go` 新增三项覆盖：
