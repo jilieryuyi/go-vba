@@ -64,11 +64,12 @@ type ArrayArgumentReference interface {
 // Implementations should normally also implement ArgumentReferenceIdentity.
 type ArrayArgumentReferenceIdentity interface {
 	ArrayArgumentReference
+	ArgumentReferenceIdentity
 
 	// ArrayStorageIdentity opts a reference into sharing declaration metadata
 	// snapshots across distinct wrappers for the same Host array storage.
-	// It is intentionally separate from ArgumentReferenceIdentity: scalar
-	// alias identity alone does not promise that array metadata is wrapper-
-	// independent or stable for the duration of a call.
+	// It must identify the same underlying location as
+	// ArgumentReferenceIdentity, but is a separate opt-in because scalar alias
+	// identity alone does not promise wrapper-independent array metadata.
 	ArrayStorageIdentity() string
 }
