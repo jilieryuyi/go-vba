@@ -1309,3 +1309,45 @@ func TestExternalWriteOnlyDefaultPropertyLetAssignment(t *testing.T) {
 	if got, _ := request.Arguments[0].Value.Int64(); got != 9 { t.Fatalf("index = %v, want 9", request.Arguments[0].Value) }
 	if got, _ := request.Arguments[1].Value.Int64(); got != 11 { t.Fatalf("value = %v, want 11", request.Arguments[1].Value) }
 }
+
+
+func TestExternalDefaultPropertyNamedIndexAndOptionalParameter(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-NAMED-OPTIONAL}", Version: "1.0", LCID: "0"},
+		Name: "DefaultNamedOptionalAutomation",
+		Types: []typelib.Type{
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "locale", Type: "Variant", Direction: typelib.DirectionIn, Optional: true},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+	host := &defaultAutomationCollection{}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("items(index:=9) = 11")); err != nil {
+		t.Fatalf("named-index default Property Put with omitted Optional parameter: %v", err)
+	}
+	if len(host.requests) != 1 { t.Fatalf("got %d dispatches, want 1", len(host.requests)) }
+	request := host.requests[0]
+	if request.InvokeKind != runtime.DispatchInvokePropertyPut || len(request.Arguments) != 3 {
+		t.Fatalf("named/optional default setter dispatch = %#v", request)
+	}
+	if got, _ := request.Arguments[0].Value.Int64(); got != 9 {
+		t.Fatalf("index = %v, want 9", request.Arguments[0].Value)
+	}
+	if request.Arguments[1].Value.Kind() != runtime.MissingKind {
+		t.Fatalf("omitted Optional locale kind = %s, want Missing", request.Arguments[1].Value.Kind())
+	}
+	if got, _ := request.Arguments[2].Value.Int64(); got != 11 {
+		t.Fatalf("rhs = %v, want 11", request.Arguments[2].Value)
+	}
+}
