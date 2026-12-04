@@ -1937,3 +1937,93 @@ func TestClassUDTPropertyAccessValidatesNestedDeclarationIdentity(t *testing.T) 
 		t.Fatalf("Property Get error context = %v, want Property Get-specific return context", err)
 	}
 }
+
+func TestClassPropertyGetReturnsVariantUDTArrayAndPreservesNestedIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	innerType := &ast.TypeReference{Name: "InnerRecord"}
+	outerType := &ast.TypeReference{Name: "OuterRecord"}
+	standard := &ast.Module{
+		Name: "PropertyGetVariantUDTArraySource",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "InnerRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Value", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Inner", Type: innerType},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "records", Type: outerType, IsArray: true},
+				{Name: "result", Type: &ast.TypeReference{Name: "Variant"}},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(standard); err != nil {
+		t.Fatalf("register source module: %v", err)
+	}
+	classModule := &ast.Module{
+		Name: "VariantUDTArrayProperty",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "mRecords", Type: &ast.TypeReference{Name: "Variant"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Items",
+				ReturnType: &ast.TypeReference{Name: "Variant"},
+				Body: parseStatementsForContext("Items = mRecords"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Items",
+				Parameters: []*ast.Parameter{{
+					Name: "newItems", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal,
+				}},
+				Body: parseStatementsForContext("mRecords = newItems"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New VariantUDTArrayProperty"))
+	if err != nil {
+		t.Fatalf("create property holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule(standard.Name, parseStatementsForContext(
+		"ReDim records(0 To 0)\n" +
+			"records(0).Inner.Value = 41",
+	)); err != nil {
+		t.Fatalf("initialize source UDT array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"holder.Items = records\n" +
+			"result = holder.Items\n" +
+			"result(0).Inner.Value = 86",
+	)); err != nil {
+		t.Fatalf("assign/read Property Get Variant UDT array: %v", err)
+	}
+	result, err := ctx.modules[normalizeIdentifier(standard.Name)].variables.Get("result")
+	if err != nil {
+		t.Fatalf("read result variable: %v", err)
+	}
+	element, err := result.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatalf("read returned array element: %v", err)
+	}
+	inner, err := element.Field("Inner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := inner.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != 86 {
+		t.Fatalf("Property Get returned nested value = %v, %v; want 86", value, err)
+	}
+}
