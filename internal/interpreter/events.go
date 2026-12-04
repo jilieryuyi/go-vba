@@ -232,6 +232,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 					for i, parameter := range handler.Parameters {
 						if i >= len(arguments) || i >= len(updated) || parameter == nil ||
 							parameter.Passing != ast.ByRef || !arguments[i].ByReference ||
+							(arguments[i].Direction != "out" && arguments[i].Direction != "inout") ||
 							arguments[i].Reference == nil {
 							continue
 						}
