@@ -208,6 +208,9 @@ func (r *ProjectReferenceResolver) ResolveQualifiedClassMember(alias, className,
 // cached ClassScope. A same-named class from another reference cannot be
 // substituted merely because its VBA type name matches.
 func (r *ProjectReferenceResolver) ResolveClassInstanceMemberForType(alias string, receiver ResolvedType, memberName string) (*Symbol, error) {
+	if r == nil {
+		return nil, ErrUnknownProjectReference
+	}
 	if receiver.Kind != ClassInstanceType || receiver.Symbol == nil ||
 		strings.TrimSpace(receiver.ProjectIdentity) == "" ||
 		strings.TrimSpace(receiver.ModuleName) == "" {
