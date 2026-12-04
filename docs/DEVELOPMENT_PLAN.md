@@ -137,7 +137,7 @@
 - [ ] 接收端强类型 UDT 数组赋值必须递归校验元素声明身份；同名 Private UDT 不得跨模块/项目冒充。
 - [ ] 校验失败时目标数组及其分配状态保持不变；覆盖 Function 与 Property Get 两种返回入口。
 - [ ] 在 Go 1.23 可观测 Runner 上通过定向测试、全量 `go test ./...` 与 `go vet ./...`。
-- **当前进展：** 已覆盖跨模块同名 Private UDT 的 Variant Function 数组返回，以及 Class Property Get As Variant 返回同类数组；两条失败路径均断言目标数组保持未分配。另新增共享 Public UDT 数组经 Variant Function 返回的正向接受测试，并检查非零下界与元素字段值。本轮增加 Project Reference 导入的 Parent.Children() 嵌套 UDT 数组执行测试，并经 Variant Function 返回该数组，检查元素仍保留源 Project 的 Child 声明身份及字段值。最新代码提交的 CI 正在排队；此前失败 Job 无可读 steps/logs，尚未验收。
+- **当前进展：** 已覆盖跨模块同名 Private UDT 的 Variant Function 数组返回，以及 Class Property Get As Variant 返回同类数组；两条失败路径均断言目标数组保持未分配。另新增共享 Public UDT 数组经 Variant Function 返回的正向接受测试，并检查非零下界与元素字段值。本轮增加 Project Reference 导入的 Parent.Children() 嵌套 UDT 数组执行测试，并分别经 Variant Function 与 Variant Property Get 返回该数组，检查元素仍保留源 Project 的 Child 声明身份及字段值。最新 CI Run 仍在无可读 steps/logs 的情况下快速失败，未验收。
 - **验收边界：** Variant 可以承载数组，但不能抹除数组元素的 UDT 声明身份；此任务不等同于支持 `Function ... As SomeUDT()` 强类型数组返回语法。
 
 ## 4. 任务执行规则
