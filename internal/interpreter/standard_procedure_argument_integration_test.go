@@ -1446,3 +1446,69 @@ func TestStandardModuleHostByRefArrayRollbackFailureIsStructured(t *testing.T) {
 		t.Fatalf("error string %q does not retain rollback context", err)
 	}
 }
+
+
+type distinctIdentityArgumentStorage struct {
+	value runtime.Variant
+}
+
+type distinctIdentityArgumentReference struct {
+	storage *distinctIdentityArgumentStorage
+	identity string
+	reads int
+	writes int
+}
+
+func (r *distinctIdentityArgumentReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.storage.value.Clone(), nil
+}
+
+func (r *distinctIdentityArgumentReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.storage.value = value.Clone()
+	return nil
+}
+
+func (r *distinctIdentityArgumentReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func TestStandardModuleHostByRefDistinctReferencesWithSameIdentityShareOneStage(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "DistinctHostAlias",
+		Declarations: []ast.Declaration{procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+			{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		}, nil, "first = first + 1: second = second + 1")},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+
+	storage := &distinctIdentityArgumentStorage{value: runtime.Long(10)}
+	first := &distinctIdentityArgumentReference{storage: storage, identity: "same-host-location"}
+	second := &distinctIdentityArgumentReference{storage: storage, identity: "same-host-location"}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("DistinctHostAlias", "Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Empty(), Reference: first},
+		{Name: "second", Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("invoke procedure with distinct wrappers for same Host location: %v", err)
+	}
+	if got, _ := storage.value.Int64(); got != 12 {
+		t.Fatalf("shared Host storage = %d, want 12", got)
+	}
+	if first.reads != 1 || first.writes != 1 || second.reads != 0 || second.writes != 0 {
+		t.Fatalf("reference lifecycle first=%d/%d second=%d/%d; want first 1/1 and second 0/0", first.reads, first.writes, second.reads, second.writes)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated argument count = %d, want 2", len(updated))
+	}
+	for i := range updated {
+		if got, _ := updated[i].Value.Int64(); got != 12 {
+			t.Fatalf("updated argument %d = %d, want 12", i+1, got)
+		}
+	}
+}
