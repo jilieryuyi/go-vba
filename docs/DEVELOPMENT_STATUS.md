@@ -1,3 +1,13 @@
+## 2026-12-05 — WithEvents 嵌套事件 GoTo/Resume Next
+
+- 将嵌套事件错误回归场景升级为显式错误标签：outer_Changed 使用 `On Error GoTo Failed` 调用触发内层事件的 `inner.FireChanged`；内层处理器抛出 Err.Raise 778（Source=Nested.Event、Description=inner callback failed）。
+- Failed 标签读取并保存 Err.Source / Err.Description，随后执行 `Resume Next`；测试继续断言失败调用后的 LastValue=107、Err.Number=778、Source/Description 精确保留，以及 Resume Next 状态和根调用帧恢复。
+- 测试函数更名为 `TestOuterHandlerGoToResumeNextHandlesNestedEventCallbackError`，提交 `e52cfb9`。Diff 已复核；当前尚无该提交的 workflow run / combined status，尚未执行 Go 1.23 测试，不标记通过。
+- CI 配置已确认 `.github/workflows/ci.yml` 会在 push 时执行 gofmt 检查、`go test ./...`、`go vet ./...`。此前 Run #5439 的 job 在无 steps、无日志的情况下失败，重跑仍不可诊断；这不是代码失败的证据，也不是通过证据。
+- 下一步：确认新提交是否产生可诊断 CI；若仍无 steps，优先修复 workflow runner/诊断能力，再据真实测试结果调整事件错误帧实现。
+
+---
+
 ## 2026-12-05 — WithEvents 嵌套事件错误元数据完整性
 
 - 加强 TestOuterHandlerResumeNextHandlesNestedEventCallbackError：内层 inner_Changed 通过 Err.Raise 778, "Nested.Event", "inner callback failed" 失败，外层 outer_Changed 用 On Error Resume Next 接管后，立即读取 Err.Source 与 Err.Description 并保存到实例字段。
