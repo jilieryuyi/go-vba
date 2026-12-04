@@ -687,7 +687,7 @@ func (s *Session) RegisterObjectFactory(name string, factory func() (HostObject,
 		if err != nil {
 			return nil, err
 		}
-		if object == nil {
+		if Object(object).Kind() != ObjectValueKind {
 			return nil, fmt.Errorf("govba: object factory %q returned nil", name)
 		}
 		return &publicHostAdapter{object: object}, nil
