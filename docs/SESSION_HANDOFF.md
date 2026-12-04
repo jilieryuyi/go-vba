@@ -1,3 +1,14 @@
+## 2026-12-05 — Host Array 写回与元数据事务回滚
+
+- 新增 `TestHostProcedureArrayReDimMetadataRollsBackAfterLaterArgumentWriteFailure`：数组 ReDim 成功提交后，第二个标量参数写回失败，验证数组补偿写回恢复原始元素、Bounds 与 Adapter 元数据。
+- 新增 `TestHostProcedureArrayPartialWriteFailureRestoresValueAndMetadata`：Host 数组 Write 先改变存储与 Bounds 再返回错误，验证解释器会补偿当前失败 stage，且不会继续写入后续参数。
+- 两个测试均通过真实 `InvokePublicProcedureWithHostArguments` 路径执行；共享 fixture 检查读取次数、写入次数、最终数据和元数据一致性。
+- 测试提交：`7c4046f`；开发记录：`docs/DEVLOG_2026-12-05_HOST_ARRAY_TRANSACTION_ROLLBACK.md`。
+- 尚未取得可诊断 Go 工具链结果，不宣称 gofmt、定向测试、全量测试或 vet 通过。
+- 下一步：验证相同 Host Array storage identity 的别名参数在多参数修改/ReDim 生命周期中只进行一次物理 Read/Write，且各返回参数值一致。
+
+---
+
 ## 2026-12-05 — Host ByRef 写回逆序回滚与错误聚合
 
 - 新增 `internal/interpreter/host_procedure_transaction_test.go`：通过真实 `InvokePublicProcedureWithHostArguments` 调用两个独立 Host ByRef 参数，注入第二个参数提交失败以及两个参数的回滚失败。
