@@ -1,3 +1,14 @@
+# 2026-12-04 Property Set ByRef 对象类型与常量实参校验
+
+- 新增 `internal/interpreter/property_set_byref_validation_test.go`。
+- `TestPropertySetByRefObjectTypeMismatchDoesNotExecuteSetter` 覆盖 Property Set 最终 ByRef 对象形参的声明类型不匹配；Setter 体会递增 ByRef 索引参数，测试断言类型校验失败后索引仍为 4。
+- `TestPropertySetByRefConstantValueDoesNotExecuteSetter` 覆盖常量作为最终 ByRef 属性值实参；测试断言常量拒绝发生在 Setter 执行前，索引无部分副作用。
+- 提交：`6550f88bd6208e14811b158ff61f2a577f4543be`。
+- CI Run 47269269097 返回 failure，但 Job 144827562893 的 steps 为 null，logs_url 为空；日志下载返回 BlobNotFound。没有 Runner 执行证据，不能判定源码测试失败，也不能宣称通过。
+- 下一步：取得有效 Runner 结果后，继续覆盖 Setter 体执行错误时的 ByRef 写回语义，并核对 Property Let/Set 与普通过程调用是否共享一致的参数验证路径。
+
+---
+
 # 2026-12-04 外部索引 Setter 参数预检原子性
 
 - 新增 `TestExternalIndexedSetterPreflightRejectsBeforeIndexAndRHS`，覆盖默认成员 `items(unknown:=...)` 与显式成员 `items.Item(unknown:=...)` 两条路径。
