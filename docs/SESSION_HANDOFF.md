@@ -1,3 +1,15 @@
+## 2026-12-05 — Preserve cleanup errors when Host lease acquisition panics
+
+- Added `HostArgumentLeaseAcquirePanicError{Key, Value, CleanupError}`.
+- If a later Adapter `AcquireArgumentLease` panics, previously acquired leases are still released in reverse order; cleanup errors are now attached instead of discarded.
+- Regression test: first lease acquired, second acquisition panics, first release fails. Asserts original panic value in `Value`, location key, discoverable cleanup error, reverse cleanup event order, zero Host writes, and no held leases.
+- Commits: production `b695817ab1e9d138d94149c50a2b1eb65c51a59e`; test `4f4d80de3ef39b0b8d5189c30b006f21ff981230`.
+- Compatibility note: recovered panic dynamic type is now the wrapper; original panic value is preserved in `Value`. Callers that compare recovered panic values directly must adapt.
+- Not verified locally with gofmt/test/race/vet. CI remains non-diagnostic.
+- Next: decide whether wrapping Adapter panics is an acceptable public contract; consider an opt-in panic observer or structured invocation panic boundary if preserving exact recovered values is required.
+
+---
+
 ## 2026-12-05 — Host Lease acquisition cleanup classification
 
 - Added `HostArgumentLeaseAcquireError{Key, Cause, CleanupError}` in `host_argument_lease.go`.
