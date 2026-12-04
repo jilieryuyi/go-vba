@@ -72,3 +72,58 @@ func TestStandardProcedureAliasedByRefArrayEraseAndReallocate(t *testing.T) {
 		}
 	}
 }
+
+
+// Aliased array references must remain aliases when both are forwarded through
+// another ByRef procedure frame before Erase and reallocation occur.
+func TestStandardProcedureForwardedAliasedByRefArrayEraseAndReallocate(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardForwardedAliasedByRefArrayErase",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "EraseAndGrow",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				},
+				Body: parseStatementsForContext("Erase first\nReDim second(2 To 3)\nsecond(2) = 23\nsecond(3) = 37"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ForwardAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "left", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "right", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				},
+				Body: parseStatementsForContext("EraseAndGrow left, right"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim values() As Long\nReDim values(0 To 0)\nvalues(0) = 9")); err != nil {
+		t.Fatalf("initialize caller array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("ForwardAliases values, values")); err != nil {
+		t.Fatalf("forward aliased ByRef arrays: %v", err)
+	}
+	for expression, want := range map[string]int64{
+		"LBound(values)": 2,
+		"UBound(values)": 3,
+		"values(2)":      23,
+		"values(3)":      37,
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s after forwarded aliased Erase/ReDim: %v", expression, err)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("%s = %v, %v; want %d after forwarding aliased array references", expression, got, numberErr, want)
+		}
+	}
+}
