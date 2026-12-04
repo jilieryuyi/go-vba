@@ -8050,3 +8050,12 @@
 
 - 当前 DEVELOPMENT_PLAN.md 复选框统计：705/1155 = 61.0%（按显式 [x]/[ ] 计数；仅表示已登记开发任务交付率，不代表 VBA 或 Office 兼容率）。
 - Host Adapter VersionedArray 快照完整性和跨 wrapper transaction handle 测试已写入仓库，但因 Go 1.23 workflow 缺少可诊断 steps/logs，且本地无法联网 clone，相关测试仍未验收。
+
+
+## 2026-12-05 — VersionedArray rollback CAS panic after compensation
+
+- 新增 `TestHostProcedureVersionedArrayRollbackPanicReportsUncertainStorage`：数组 CAS 首次提交成功，后续标量 ByRef 写回失败，随后数组补偿 CAS 实际恢复原始值和完整 metadata 后 panic。
+- 断言主写回错误与 panic payload 均可通过 errors.Is 检索；`HostArgumentAdapterPanicError.Operation` 为 `CompareAndWriteArray rollback`；RollbackErrors 指向数组参数；StorageMayBeInconsistent 为 true。即使 fake 已恢复数据，Adapter panic 仍意味着调用方无法依赖其完整后置条件。
+- 进一步验证恢复后的 Bounds、ElementDefault、每个数组元素值及标量 marker 未变。
+- 测试提交：`c2f77afb729e85bc7899e1178d09aba83b6ed949`（前序实现/断言：`556a9fd`、`b9a3db5`）。
+- 尚无该提交对应的 push workflow run；本轮未执行本地 Go 工具链。代码已提交但未编译/运行验收。
