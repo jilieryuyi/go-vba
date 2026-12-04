@@ -416,3 +416,43 @@ func TestAutomationEventByRefHandlerFailureDoesNotWriteBack(t *testing.T) {
 		t.Fatalf("host reference after handler failure = %v, %v; want unchanged 10", got, convErr)
 	}
 }
+
+
+func TestAutomationEventByRefAliasedRollbackPreservesBothErrors(t *testing.T) {
+	writeErr := errors.New("aliased parameter write rejected")
+	rollbackErr := errors.New("aliased reference rollback rejected")
+	reference := &automationEventRollbackFailureReference{
+		value: runtime.Long(10), writeErr: writeErr, rollbackErr: rollbackErr,
+	}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{ByReference: true, Direction: "inout", Reference: reference},
+		{ByReference: true, Direction: "inout", Reference: reference},
+	}
+	updated := []HostCallArgument{
+		{Value: runtime.Long(11)},
+		{Value: runtime.Long(22)},
+	}
+
+	err := writeBackAutomationEventArguments("widget", "Changed", parameters, source, updated)
+	if !errors.Is(err, writeErr) {
+		t.Fatalf("write-back error = %v; want original aliased write error", err)
+	}
+	if !errors.Is(err, rollbackErr) {
+		t.Fatalf("write-back error = %v; want aliased rollback error", err)
+	}
+	if reference.writes != 3 {
+		t.Fatalf("aliased reference writes = %d; want first write, failed second write, and rollback", reference.writes)
+	}
+	got, readErr := reference.Read()
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	number, convErr := got.Int64()
+	if convErr != nil || number != 11 {
+		t.Fatalf("aliased reference after failed rollback = %v, %v; want last committed value 11", got, convErr)
+	}
+}
