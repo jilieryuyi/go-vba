@@ -552,3 +552,120 @@ func TestImportReferencedUserTypeGraphPreservesNestedUDTArrayElementIdentity(t *
 		t.Fatalf("Property Get nested array element Value = %d, want 93", got)
 	}
 }
+
+// A Public UDT imported from a referenced project must retain one shared
+// declaration identity across runtime modules and Variant array returns.
+func TestReferencedPublicUDTVariantArrayReturnSharesImportedDeclaration(t *testing.T) {
+	library, err := project.New("SharedProjectUDTLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{SHARED-PROJECT-UDT-LIBRARY}"
+	_, err = library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "SharedRecord",
+				Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatalf("add referenced Public UDT: %v", err)
+	}
+
+	consumerProject, err := project.New("SharedProjectUDTConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumerProject.GUID = "{SHARED-PROJECT-UDT-CONSUMER}"
+	if err := consumerProject.AddProjectReference("SharedLibrary", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumerProject)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetProjectIdentity(consumerProject.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ImportReferencedUserTypeGraphFromResolver(
+		resolver, "SharedLibrary", "Types", "SharedRecord",
+	); err != nil {
+		t.Fatalf("import referenced Public UDT: %v", err)
+	}
+
+	provider := &ast.Module{
+		Name: "ReferencedArrayProvider", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "source", Type: &ast.TypeReference{Name: "SharedRecord"}, IsArray: true,
+			}}},
+			procedure("BuildRecords", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Variant"}, "BuildRecords = source"),
+		},
+	}
+	receiver := &ast.Module{
+		Name: "ReferencedArrayReceiver", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "target", Type: &ast.TypeReference{Name: "SharedRecord"}, IsArray: true,
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(provider); err != nil {
+		t.Fatalf("register provider runtime module: %v", err)
+	}
+	if err := ctx.RegisterModule(receiver); err != nil {
+		t.Fatalf("register receiver runtime module: %v", err)
+	}
+	if err := ctx.ExecuteModule(provider.Name, parseStatementsForContext(
+		"ReDim source(4 To 4)\nsource(4).Value = 64",
+	)); err != nil {
+		t.Fatalf("initialize referenced UDT array: %v", err)
+	}
+	if err := ctx.ExecuteModule(receiver.Name, parseStatementsForContext(
+		"target = ReferencedArrayProvider.BuildRecords()",
+	)); err != nil {
+		t.Fatalf("assign Variant-returned referenced UDT array: %v", err)
+	}
+
+	source, err := ctx.modules[normalizeIdentifier(provider.Name)].variables.Get("source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := ctx.modules[normalizeIdentifier(receiver.Name)].variables.Get("target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceElement, err := source.ArrayAt([]int64{4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetElement, err := target.ArrayAt([]int64{4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceIdentity, err := sourceElement.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetIdentity, err := targetElement.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIdentity := library.Identity() + ".types.sharedrecord"
+	if sourceIdentity != wantIdentity || targetIdentity != wantIdentity {
+		t.Fatalf("referenced UDT identities = (%q, %q), want both %q", sourceIdentity, targetIdentity, wantIdentity)
+	}
+	value, err := targetElement.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 64 {
+		t.Fatalf("received referenced UDT array value = %d, want 64", got)
+	}
+}
+
