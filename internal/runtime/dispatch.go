@@ -31,6 +31,7 @@ type DispatchArgument struct {
 	IsLCID       bool
 	IsRetval     bool
 	IsParamArray bool
+	Reference DispatchReference
 }
 
 // DispatchRequest is the host-neutral invocation descriptor passed to an
@@ -53,4 +54,14 @@ type DispatchRequest struct {
 // remain supported as compatibility fallbacks.
 type DispatchMemberInvoker interface {
 	InvokeDispatch(request DispatchRequest) (Variant, error)
+}
+
+
+// DispatchReference exposes a caller-owned VBA storage location to an
+// Automation adapter. Adapters may read the current value and write a new
+// value through this contract; the interpreter applies the variable's
+// declared type, object-reference rules, and write-back behavior.
+type DispatchReference interface {
+	Read() (Variant, error)
+	Write(Variant) error
 }
