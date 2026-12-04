@@ -2493,3 +2493,14 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
 - [ ] 扩展至 Host Write/CompareAndWrite panic、多个 lease release 同时失败及回调重入场景。
 - **提交：** `9922971a650403ee8c8dd12119616dda0d5bf38c`、`20e07b4eb0c51dd59503b5065fe9afa81c44ddc9`。
+
+
+### P10-HOST-ADAPTER-WRITE-PANIC — Host 写回阶段 Adapter panic 安全
+
+- [x] 将 Host `Write`、`CompareAndWrite`、`CompareAndWriteArray` 的 panic 转换为结构化 `HostArgumentAdapterPanicError`，纳入既有 HostArgumentWriteError / 补偿流程。
+- [x] legacy `Write` panic 后允许对当前 location 执行 best-effort 原值补偿；补偿 panic 转为 rollback error，不再逃逸并中断后续清理。
+- [x] versioned CAS panic 视为提交结果未知，不使用旧 version token 盲目重试；通过 rollback error 明确标记 Host storage 可能不一致。
+- [x] Adapter panic payload 若本身为 error，通过 Unwrap 暴露给 errors.Is / errors.As。
+- [x] 增加 legacy Write “先改值后 panic、随后补偿成功”与 versioned CAS “提交后 panic、不得使用旧 token 重试”两组回归测试。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
+- **提交：** `8777670e0b70fc833034ebfeac740919017d6b58`、`543bede6e17475cd3f3d7ba824c9c481db3be7b6`、`75c5566d042ebf4cff665da1f0e96d58ff6f70f8`。
