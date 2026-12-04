@@ -1197,3 +1197,29 @@ func TestObjectAssignmentRejectsSameNamedClassFromDifferentProject(t *testing.T)
 		t.Fatalf("assign same-named class from another project error = %v, want ErrObjectTypeMismatch", err)
 	}
 }
+
+
+func TestNewClassInstanceByIdentityDoesNotRequireLegacyNameIndex(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "IdentityOnly", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModuleWithIdentity("project.identity-only", module); err != nil {
+		t.Fatal(err)
+	}
+	delete(ctx.classes, normalizeIdentifier(module.Name))
+
+	value, err := ctx.NewClassInstanceByIdentity("project.identity-only", "IdentityOnly")
+	if err != nil {
+		t.Fatalf("construct through identity registry without legacy name entry: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object has type %T, want *classInstance", object)
+	}
+	if got, want := instance.VBATypeIdentity(), "project.identity-only::identityonly"; got != want {
+		t.Fatalf("constructed instance identity = %q, want %q", got, want)
+	}
+}
