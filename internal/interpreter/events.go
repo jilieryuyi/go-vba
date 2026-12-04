@@ -394,19 +394,42 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 // handler has completed successfully. It snapshots every target before the
 // first write and makes a best-effort rollback if a later target rejects a
 // write, avoiding silent partial updates across multiple event arguments.
+type automationEventReferenceKey struct {
+	kind  uint8
+	value any
+}
+
+func automationEventReferenceKeyFor(reference runtime.DispatchReference) (automationEventReferenceKey, bool) {
+	if reference == nil {
+		return automationEventReferenceKey{}, false
+	}
+	if identified, ok := reference.(runtime.AutomationEventReferenceIdentity); ok {
+		identity := identified.AutomationEventReferenceIdentity()
+		if identity != nil && reflect.TypeOf(identity).Comparable() {
+			return automationEventReferenceKey{kind: 1, value: identity}, true
+		}
+	}
+	referenceType := reflect.TypeOf(reference)
+	if referenceType != nil && referenceType.Comparable() {
+		return automationEventReferenceKey{kind: 2, value: reference}, true
+	}
+	return automationEventReferenceKey{}, false
+}
+
 func writeBackAutomationEventArguments(fieldName, eventName string, parameters []*ast.Parameter, source []runtime.AutomationEventArgument, updated []HostCallArgument) error {
 	type pendingWrite struct {
 		name      string
 		reference runtime.DispatchReference
+		key       automationEventReferenceKey
+		hasKey    bool
 		before    runtime.Variant
 		after     runtime.Variant
 	}
 	pending := make([]pendingWrite, 0, len(parameters))
-	// A DispatchReference is an identity-bearing storage handle. When the
-	// exact same comparable handle is supplied for multiple aliased
-	// parameters, capture its original value once so every write in this
-	// invocation rolls back to the same pre-invocation snapshot.
-	snapshots := make(map[runtime.DispatchReference]runtime.Variant)
+	// Adapters may wrap one physical storage location in different Go
+	// objects. A stable comparable identity makes those wrappers one
+	// transaction; legacy comparable references retain exact-handle behavior.
+	snapshots := make(map[automationEventReferenceKey]runtime.Variant)
 	for i, parameter := range parameters {
 		if i >= len(source) || i >= len(updated) || parameter == nil ||
 			parameter.Passing != ast.ByRef || !source[i].ByReference ||
@@ -415,11 +438,10 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 			continue
 		}
 		reference := source[i].Reference
+		key, hasKey := automationEventReferenceKeyFor(reference)
 		before, hasSnapshot := runtime.Variant{}, false
-		referenceType := reflect.TypeOf(reference)
-		comparableReference := referenceType != nil && referenceType.Comparable()
-		if comparableReference {
-			before, hasSnapshot = snapshots[reference]
+		if hasKey {
+			before, hasSnapshot = snapshots[key]
 		}
 		if !hasSnapshot {
 			var err error
@@ -428,28 +450,26 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 				return fmt.Errorf("WithEvents %s.%s ByRef parameter %s snapshot: %w", fieldName, eventName, parameter.Name, err)
 			}
 			before = before.Clone()
-			if comparableReference {
-				snapshots[reference] = before
+			if hasKey {
+				snapshots[key] = before
 			}
 		}
 		pending = append(pending, pendingWrite{
-			name: parameter.Name, reference: reference,
+			name: parameter.Name, reference: reference, key: key, hasKey: hasKey,
 			before: before.Clone(), after: updated[i].Value.Clone(),
 		})
 	}
 	for i, write := range pending {
 		if err := write.reference.Write(write.after); err != nil {
 			rollbackErrors := make([]error, 0)
-			rolledBack := make(map[runtime.DispatchReference]struct{})
+			rolledBack := make(map[automationEventReferenceKey]struct{})
 			for j := i; j >= 0; j-- {
 				reference := pending[j].reference
-				referenceType := reflect.TypeOf(reference)
-				comparableReference := referenceType != nil && referenceType.Comparable()
-				if comparableReference {
-					if _, alreadyRolledBack := rolledBack[reference]; alreadyRolledBack {
+				if pending[j].hasKey {
+					if _, alreadyRolledBack := rolledBack[pending[j].key]; alreadyRolledBack {
 						continue
 					}
-					rolledBack[reference] = struct{}{}
+					rolledBack[pending[j].key] = struct{}{}
 				}
 				if rollbackErr := reference.Write(pending[j].before); rollbackErr != nil {
 					rollbackErrors = append(rollbackErrors, fmt.Errorf("parameter %s rollback: %w", pending[j].name, rollbackErr))
