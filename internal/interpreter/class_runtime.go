@@ -1761,25 +1761,68 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	if err != nil {
 		return runtime.Variant{}, updated, err
 	}
-	// Attach caller storage only to explicitly supplied ByRef arguments.
-	// Optional defaults and ParamArray values remain interpreter-owned.
+	// Stage caller-owned ByRef writes until the procedure returns successfully.
+	// This prevents a VBA runtime error from leaking partially updated arguments.
+	type stagedReferenceWrite struct {
+		inputIndex int
+		reference  runtime.ArgumentReference
+		original   runtime.Variant
+		cell       *variable
+		value      runtime.Variant
+	}
+	stagedWrites := make([]stagedReferenceWrite, 0)
 	for parameterIndex, inputIndex := range positions {
 		if inputIndex < 0 || parameterIndex >= len(bound) || parameterIndex >= len(parameters) {
 			continue
 		}
 		parameter := parameters[parameterIndex]
-		if parameter == nil || parameter.Passing != ast.ByRef || supplied[inputIndex].Reference == nil {
+		reference := supplied[inputIndex].Reference
+		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil {
 			continue
 		}
-		boundArgument, bindErr := o.hostMemberArgumentWithReference(parameter, values[parameterIndex], supplied[inputIndex].Reference)
+		boundArgument, bindErr := o.hostMemberArgumentWithReference(parameter, values[parameterIndex], reference)
 		if bindErr != nil {
 			return runtime.Variant{}, updated, bindErr
 		}
+		original, readErr := reference.Read()
+		if readErr != nil {
+			return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
+		}
+		cell := boundArgument.cell
+		staged := cell.value.Clone()
+		cell.readValue = func() (runtime.Variant, error) { return staged.Clone(), nil }
+		cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
+			staged = value.Clone()
+			cell.value = staged.Clone()
+			return nil
+		}
 		bound[parameterIndex] = boundArgument
+		stagedWrites = append(stagedWrites, stagedReferenceWrite{
+			inputIndex: inputIndex, reference: reference, original: original.Clone(),
+			cell: cell, value: staged,
+		})
 	}
 	result, err := o.invokeBound(procedure, bound)
 	if err != nil {
 		return result, updated, err
+	}
+	// Commit each reference once. If a host write fails, restore references
+	// already committed in this call on a best-effort basis and report rollback
+	// failures explicitly rather than silently claiming atomicity.
+	committed := 0
+	for i := range stagedWrites {
+		write := &stagedWrites[i]
+		write.value = write.cell.value.Clone()
+		if writeErr := write.reference.Write(write.value.Clone()); writeErr != nil {
+			rollbackErr := ""
+			for j := committed - 1; j >= 0; j-- {
+				if restoreErr := stagedWrites[j].reference.Write(stagedWrites[j].original.Clone()); restoreErr != nil {
+					rollbackErr += fmt.Sprintf("; rollback argument %d: %v", j+1, restoreErr)
+				}
+			}
+			return result, updated, fmt.Errorf("write ByRef argument %d: %w%s", write.inputIndex+1, writeErr, rollbackErr)
+		}
+		committed++
 	}
 	for parameterIndex, inputIndex := range positions {
 		if inputIndex >= 0 && parameterIndex < len(bound) && bound[parameterIndex].cell != nil {
