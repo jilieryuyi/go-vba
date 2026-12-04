@@ -8104,3 +8104,5 @@
 - 新增 `TestCallerResumeNextPreservesNestedErrRaiseMetadata`：子过程执行 `Err.Raise 782`，调用方通过 `On Error Resume Next` 接收该失败。
 - 验证调用方仍可读取 Err.Number=782、Err.Source、Err.Description；`Error()` 无参调用保留最近一次引发错误描述；失败调用被跳过，后续语句继续执行；调用栈最终清空，调用方 Resume Next 模式仍保持。
 - 测试提交：`9cbea4564abe2904d7a98287d1867b21b4c70367`。本轮未执行本地 Go 工具链；等待 CI。
+
+- CI 记录补充：代码提交 `9cbea4564abe2904d7a98287d1867b21b4c70367` 对应 Run #6090（Go 1.23）失败；Jobs API 未返回 steps，日志下载接口返回 BlobNotFound。当前无法从远端结果判断是格式、编译还是测试失败。
