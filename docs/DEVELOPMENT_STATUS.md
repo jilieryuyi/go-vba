@@ -6463,3 +6463,5 @@
 - ByVal Variant数组对象引用语义：将新回归用例扩展为“值元素隔离、Host Object 引用身份保留”双重验证。被调用过程修改数组中的标量元素，并调用数组中 Host Object 的方法；调用方标量值保持不变，但对象方法调用对同一 Host Object 生效。提交：`7679748`；详见 `docs/DEVLOG_2026-12-04_ALIASED_BYREF_ARRAY_LIFECYCLE.md`。CI 尚待确认。
 
 - 最新验证状态：测试提交 `7679748` 对应的 Actions Run `47345333899`，以及文档提交后的 Run `47345374215` 均在 Runner 分配前失败（`runner_id=0`、`steps=[]`）。因此新增测试尚未经过编译或执行，不能标记为通过；当前阻塞仍是 Actions Runner 启动问题。
+
+- ByVal Variant数组嵌套UDT复制边界：新增 `TestByValVariantArrayDeepCopiesNestedUDTAndPreservesHostObjectIdentity`。验证数组中的UDT标量字段在ByVal调用中隔离，同时嵌套Host Object保持引用身份并可观察到方法调用。提交：`b70fd57`；详见 `docs/DEVLOG_2026-12-04_ALIASED_BYREF_ARRAY_LIFECYCLE.md`。Actions Run `47345669599` 当时仍在排队，测试结果待确认。
