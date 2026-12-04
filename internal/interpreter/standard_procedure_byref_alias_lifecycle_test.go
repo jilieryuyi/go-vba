@@ -186,3 +186,50 @@ func TestStandardProcedureAliasedByRefArrayMutationSurvivesHandledError(t *testi
 	assertErrMetadata(t, ctx, 9, "Subscript out of range", "")
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+// Variant parameters can carry dynamic arrays too. Passing the same Variant
+// cell ByRef twice must preserve the shared array value and element updates.
+func TestStandardProcedureAliasedByRefVariantArrayParameters(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardAliasedByRefVariantArrays",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "MutateVariantAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByRef},
+					{Name: "second", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext(
+					"first(0) = first(0) + 1\n" +
+						"second(1) = second(1) + 2",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim payload As Variant\npayload = Array(10, 20)")); err != nil {
+		t.Fatalf("initialize Variant array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("MutateVariantAliases payload, payload")); err != nil {
+		t.Fatalf("invoke with aliased ByRef Variant arguments: %v", err)
+	}
+	for expression, want := range map[string]int64{
+		"payload(0)": 11,
+		"payload(1)": 22,
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s after aliased Variant-array call: %v", expression, err)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("%s = %v, %v; want %d after aliased ByRef Variant-array call", expression, got, numberErr, want)
+		}
+	}
+}
