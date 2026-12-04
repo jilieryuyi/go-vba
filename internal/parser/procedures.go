@@ -294,6 +294,12 @@ func isPotentialConstantExpression(expression ast.Expression) bool {
 		return value != nil && isPotentialConstantExpression(value.Operand)
 	case *ast.BinaryExpression:
 		return value != nil && isPotentialConstantExpression(value.Left) && isPotentialConstantExpression(value.Right)
+	case *ast.MemberExpression:
+		// A single qualified name may be an Enum.Member constant. The
+		// semantic pass must prove that the receiver is actually an Enum;
+		// arbitrary object/member access remains invalid there.
+		_, receiverIsIdentifier := value.Receiver.(*ast.IdentifierExpression)
+		return value != nil && receiverIsIdentifier
 	default:
 		return false
 	}
