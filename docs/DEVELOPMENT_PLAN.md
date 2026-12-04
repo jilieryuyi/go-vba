@@ -2326,3 +2326,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 下执行定向测试、全量 `go test ./...`、`go test -race ./...`、`go vet ./...` 并取得可诊断 CI 结果。
 - **设计文档：** `docs/HOST_ADAPTER_CONCURRENCY.md`。
 - **当前边界：** 本批仅固化契约与验收矩阵；尚未引入事务接口，也未声称当前实现具备并发隔离。
+
+
+### P10-SESSION-CONCURRENCY-CONTRACT — Public Session 并发边界
+
+- [x] 在 public API 的 `Session` 文档中明确同一 Session 的所有操作均须由调用方串行化，不限于过程执行。
+- [x] 明确独立 Session 可用于独立并发 VBA 执行；共享 HostObject/Host storage 的同步责任仍由 Adapter 承担。
+- [ ] 增加公共 API 示例，展示每个并发执行单元使用独立 Session 的安全模式。
+- [ ] 审查所有公开入口是否均通过同一 Session context，避免遗漏注册、引用获取、对象激活等操作。
+- [ ] 若未来引入 Session 内部并发保护，先定义重入行为；不得把互斥锁误当作 Host storage transaction。
+- **提交：** `0625dacb2b0a02e474fcfca0a5bd6b517ebc30e2`。
