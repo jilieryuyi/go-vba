@@ -2,9 +2,11 @@
 - 根包 `govba` 新增公开 `Session`、`Value`、`ValueKind`、`CallArgument`、`AssignmentKind` 和 `HostObject`，外部调用签名不再要求导入 `internal/ast`、`internal/runtime` 或 `internal/interpreter`。
 - `Session.RegisterClassModule` 提供源码词法/语法分析与 Class Module 注册；`Session.NewObject` 创建已注册类的实例并返回公开 HostObject 包装。
 - 公开 HostObject 转发成员读写、方法调用、命名参数调用、索引属性赋值和默认成员调用；ByRef 写回以公开 CallArgument 副本返回。
+- 公开 Value 已扩展 Empty/Null/Nothing/Missing/Error、数值、Currency、Decimal、Date、Object、Array、基础 UDT 构造与读取；新增 Clone，并在跨越公开/内部调用边界时复制语言值。
+- 新增 Session.RegisterObjectFactory，允许宿主注册返回公开 HostObject 的对象工厂，供解释器运行时使用。
 - 增加根包端到端测试，覆盖源码注册、对象创建、Property Let/Get、方法调用和语法错误；增加公开 API 使用指南 `docs/HOST_ADAPTER.md`。
-- 当前公开 Session 仍是首版边界：标准模块/完整项目装载、公开事件桥接、可注入宿主对象工厂、完整 Variant/数组/UDT 构造器及线程安全保证尚未提供。
-- 主要提交：`e8ee9791`、`3f8ffa50`、`98282928`、`d299139b`。
+- 当前公开 Session 仍是首版边界：标准模块/完整项目装载、公开事件桥接、可注入宿主对象工厂、完整工程装载、公开事件桥接、完整 UDT 声明身份与类型元数据、线程安全保证尚未提供。
+- 主要提交：`e8ee9791`、`3f8ffa50`、`98282928`、`d299139b`、`e43e7745`、`ab53de2a`、`5685bc36`、`bb8d09f5`、`a8da7070`、`980f6d88`、`cdbd9879`。
 - 尚未取得有效 Go Runner 测试日志；不能宣称 gofmt、定向测试、全量测试或 vet 通过。
 
 ### P5-06 — 统一 HostObject 调用契约与默认成员入口（2026-12-04，待 CI 验收）
