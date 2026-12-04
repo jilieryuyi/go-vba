@@ -604,6 +604,16 @@ func TestWithEventsHandlerGoToResumeNextHandlesItsOwnError(t *testing.T) {
 	if got, _ := errorNumber.Int64(); got != 777 {
 		t.Fatalf("handler captured Err.Number = %d, want 777", got)
 	}
+	callerErrNumber, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := callerErrNumber.Int64(); got != 0 {
+		t.Fatalf("Err.Number after locally handled event callback = %d, want 0", got)
+	}
+	lastError, err := ctx.Evaluate(parseExpressionForContext("Error()"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := lastError.Text(); got != "handled locally" {
+		t.Fatalf("Error() after local Resume Next = %q, want handled locally", got)
+	}
 	if ctx.handlerActive {
 		t.Fatal("handler should be inactive after Resume Next")
 	}
