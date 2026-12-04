@@ -2365,5 +2365,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 - [x] 后续 location 的 AcquireArgumentLease panic 时，逆序释放此前成功获取的 lease，并保留 panic 传播行为。
 - [x] 两个独立 Host location 可同时进入各自的 lease 获取阶段，不受解释器全局锁串行化。
-- [ ] 进一步覆盖多 lease release 同时失败时的错误聚合，以及 Host 执行阶段 panic 的 defer 清理。
+- [x] 覆盖多个 lease release 同时失败时的 errors.Is 错误聚合。\n- [x] 覆盖 Host Read panic 时 invocation defer 释放已获取租约。\n- [ ] 覆盖 VBA 执行期间 panic 与回调重入策略。
 - **提交：** `54e351f`。
+
+
+### P10-HOST-LEASE-RELEASE-ERRORS — 释放错误聚合与调用期 panic 清理
+
+- [x] 多个 Host lease release 同时失败时，仍尝试释放全部租约，并通过 errors.Join 保留每个错误供 errors.Is 检查。
+- [x] Host Read 在租约持有期间 panic 时，调用入口 defer 释放租约后继续传播 panic。
+- [ ] 覆盖 VBA 过程执行阶段 panic、Host 回调重入以及 release panic 与原始执行错误的组合。
+- **提交：** `7b69d58`。
