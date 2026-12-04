@@ -437,3 +437,71 @@ func TestReferencedEnumAutoloadHonorsProjectReferenceOrder(t *testing.T) {
 		t.Fatalf("selected Enum identity = %q, want first reference %q (second is %q)", cell.declaredEnumIdentity, want, second.Identity()+".enums.runmode")
 	}
 }
+
+
+func TestNewEvaluationContextFromProjectAutomaticallyImportsReferencedClass(t *testing.T) {
+	library, err := project.New("ClassLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{CLASS-LIBRARY}"
+	classModule := &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "GetID",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body:       parseStatementsForContext("GetID = 42"),
+			},
+		},
+	}
+	if _, err := library.AddModule(classModule, "Customer.cls"); err != nil {
+		t.Fatal(err)
+	}
+	libraryContext, _, err := NewEvaluationContextFromProject(library, nil)
+	if err != nil {
+		t.Fatalf("bootstrap Class library: %v", err)
+	}
+
+	consumer, err := project.New("ClassConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Classes", library); err != nil {
+		t.Fatal(err)
+	}
+	mainModule := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "customer", Type: &ast.TypeReference{Name: "Customer"}},
+				{Name: "result", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+		},
+	}
+	if _, err := consumer.AddModule(mainModule, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, _, err := NewEvaluationContextFromProject(consumer, map[string]*EvaluationContext{"Classes": libraryContext})
+	if err != nil {
+		t.Fatalf("bootstrap consumer with referenced Class: %v", err)
+	}
+	definition := ctx.classes["customer"]
+	if definition == nil {
+		t.Fatal("referenced Class was not registered")
+	}
+	if definition.projectIdentity != library.Identity() {
+		t.Fatalf("Class project identity = %q, want %q", definition.projectIdentity, library.Identity())
+	}
+	if err := ctx.ExecuteModule("Main", parseStatementsForContext("Set customer = New Customer\nresult = customer.GetID()")); err != nil {
+		t.Fatalf("execute referenced Class instance call: %v", err)
+	}
+	value, err := ctx.modules["main"].variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("customer.GetID() = %v, want 42", value)
+	}
+}
