@@ -7450,3 +7450,12 @@
 - API 注释提交：`dfef4610536b52531b9e94f979adff3da199ac7c`；开发日志：`9bd276ea353d15f1804d7280a07e726087c53ee8`。
 - 尚无有效 Go 测试执行结果；CI Runner 启动前失败仍未解决。
 
+
+
+## 2026-12-05 — Host Array 多次 ReDim Preserve 的最终提交一致性
+
+- 新增 `TestHostProcedureRepeatedReDimPreserveCommitsFinalArrayMetadataOnce`，通过真实 `InvokePublicProcedureWithHostArguments` 执行同一 ByRef 动态数组的两次连续 `ReDim Preserve`。
+- 验证调用期间 Host 只读取一次、最终只写回一次；两次维度扩展后的最终 Bounds 同时反映在 Host 存储、Host ArrayArgumentMetadata 和返回参数快照中。
+- 验证第一次扩展的数据、原始元素以及第二次扩展新写入的元素均保留；ElementDefault 与 ElementTypeIdentity 不被 ReDim 过程覆盖。
+- 测试提交：`6a26170`。本环境无法连接 GitHub 以运行本地 Go 工具链；该提交目前尚未返回 push workflow run，不标记 gofmt、定向测试、全量测试或 vet 通过。
+- 最近已观察到的 Actions Run #5723（47411179704）仍是无 steps、无 logs_url 的 runner failure；不能据此归因为测试代码失败。
