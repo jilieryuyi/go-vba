@@ -802,3 +802,34 @@ func TestTypeLibraryInterfaceTypeSupportsTypedByRefProcedureParameter(t *testing
 		t.Fatal("ByRef external interface parameter did not preserve host identity")
 	}
 }
+
+
+func TestRegisterExternalObjectTypeRejectsRegisteredEnumCollisionAtomically(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	enumLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{OBJECT-ENUM-COLLISION-A}", Version: "1.0", LCID: "0"},
+		Name: "ObjectEnumCollisionA",
+		Types: []typelib.Type{{Name: "IConflictingName", Kind: typelib.KindEnum, Members: []typelib.Member{
+			{Name: "ConflictValue", Kind: typelib.MemberConstant, Value: int32(1)},
+		}}},
+	}
+	if err := ctx.RegisterExternalTypeLibrary(enumLibrary); err != nil {
+		t.Fatalf("register existing Enum: %v", err)
+	}
+	objectLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{OBJECT-ENUM-COLLISION-B}", Version: "1.0", LCID: "0"},
+		Name: "ObjectEnumCollisionB",
+		Types: []typelib.Type{{Name: "IConflictingName", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Refresh", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+		}}},
+	}
+	if err := ctx.RegisterExternalTypeLibrary(objectLibrary); err == nil {
+		t.Fatal("expected object type registration to reject existing Enum name")
+	}
+	if _, exists := ctx.externalObjectTypes[normalizeIdentifier("IConflictingName")]; exists {
+		t.Fatal("Enum collision partially committed external object type")
+	}
+	if ctx.registeredExternalMember(&struct{ batchRegistrationHost }{}, "Refresh", typelib.InvokeMethod) != nil {
+		t.Fatal("Enum collision partially committed external member")
+	}
+}
