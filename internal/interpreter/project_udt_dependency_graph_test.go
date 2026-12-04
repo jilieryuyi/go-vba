@@ -859,3 +859,115 @@ func TestReferencedPublicUDTImportRejectsSameNameFromDifferentProjectsAtomically
 		t.Fatal("failed graph import leaked the second project's staged nested dependency")
 	}
 }
+
+
+
+// Importing a Public UDT from B must follow B's own reference to C when one
+// of its fields is declared by C; the nested value keeps C's identity.
+func TestReferencedUDTGraphImportPreservesIdentityAcrossProjectReferenceChain(t *testing.T) {
+	third, err := project.New("ChainThirdLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	third.GUID = "{CHAIN-THIRD-LIBRARY}"
+	_, err = third.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "LeafRecord",
+				Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatalf("add third-project UDT: %v", err)
+	}
+
+	second, err := project.New("ChainSecondLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second.GUID = "{CHAIN-SECOND-LIBRARY}"
+	if err := second.AddProjectReference("ThirdAlias", third); err != nil {
+		t.Fatal(err)
+	}
+	_, err = second.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "EnvelopeRecord",
+				Fields: []*ast.VariableDeclarator{{Name: "Leaf", Type: &ast.TypeReference{Name: "LeafRecord"}}},
+			},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatalf("add second-project UDT: %v", err)
+	}
+
+	first, err := project.New("ChainFirstConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.GUID = "{CHAIN-FIRST-CONSUMER}"
+	if err := first.AddProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetProjectIdentity(first.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ImportReferencedUserTypeGraphFromResolver(
+		resolver, "SecondAlias", "Types", "EnvelopeRecord",
+	); err != nil {
+		t.Fatalf("import chained referenced UDT graph: %v", err)
+	}
+	if got := ctx.userTypeIdentity("EnvelopeRecord"); got != second.Identity()+".types.enveloperecord" {
+		t.Fatalf("envelope identity = %q, want %q", got, second.Identity()+".types.enveloperecord")
+	}
+	if got := ctx.userTypeIdentity("LeafRecord"); got != third.Identity()+".types.leafrecord" {
+		t.Fatalf("leaf identity = %q, want %q", got, third.Identity()+".types.leafrecord")
+	}
+
+	main := &ast.Module{
+		Name: "ChainMain", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "item", Type: &ast.TypeReference{Name: "EnvelopeRecord"},
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(main); err != nil {
+		t.Fatalf("register chain consumer module: %v", err)
+	}
+	if err := ctx.ExecuteModule(main.Name, parseStatementsForContext(
+		"item.Leaf.Value = 137",
+	)); err != nil {
+		t.Fatalf("write through chained referenced UDT field: %v", err)
+	}
+	item, err := ctx.modules[normalizeIdentifier(main.Name)].variables.Get("item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := item.Field("Leaf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := leaf.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if identity != third.Identity()+".types.leafrecord" {
+		t.Fatalf("nested field identity = %q, want %q", identity, third.Identity()+".types.leafrecord")
+	}
+	value, err := leaf.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 137 {
+		t.Fatalf("nested field value = %d, want 137", got)
+	}
+}
