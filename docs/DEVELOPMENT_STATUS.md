@@ -5090,3 +5090,4 @@
 - 注册时对已知外部类型继承图执行循环检测，发现循环时原子拒绝注册；未知基类型保留以兼容系统 Automation 基接口。
 - 新增继承成员查找及循环继承无部分写入测试。提交：5b9cc75d、6ab21ed6、497daad6、e1540e09、ba3f30a5。
 - Go Actions 测试结果待复查；此前 workflow failure 缺少 runner steps/logs，尚不能认定测试通过。
+- CoClass 成员解析现在使用 Type Library 的 DefaultInterface 作为默认成员入口（优先于 CoClass BaseType）；新增 CoClass 默认接口回归测试。提交 d2c78bcc、412cd968。
