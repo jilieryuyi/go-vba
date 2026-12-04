@@ -1487,3 +1487,70 @@ func TestClassProcedureArgumentsEnforceProjectIdentity(t *testing.T) {
 		t.Fatalf("ByRef argument with foreign declaration identity error = %v, want ErrObjectTypeMismatch", err)
 	}
 }
+
+
+
+func TestByRefObjectArrayParameterEnforcesProjectIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "AcceptCustomers",
+		Parameters: []*ast.Parameter{{
+			Name: "customers",
+			Type: &ast.TypeReference{Name: "Customer"},
+			Passing: ast.ByRef,
+			IsArray: true,
+		}},
+	}
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+		Name: "CustomerService", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{procedure},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Dim ownCustomers() As Customer")); err != nil {
+		t.Fatalf("declare local object array: %v", err)
+	}
+	ownCell, err := ctx.Variables.findVariable("ownCustomers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownValue, err := ownCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ownCell.arrayElementObjectType != "Customer" || ownCell.arrayElementObjectIdentity == "" {
+		t.Fatalf("object array metadata = (%q, %q), want Customer and a project identity", ownCell.arrayElementObjectType, ownCell.arrayElementObjectIdentity)
+	}
+
+	foreignContext := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := foreignContext.RegisterClassModuleWithIdentity("project.billing", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := foreignContext.Execute(parseStatementsForContext("Dim foreignCustomers() As Customer")); err != nil {
+		t.Fatalf("declare foreign object array: %v", err)
+	}
+	foreignCell, err := foreignContext.Variables.findVariable("foreignCustomers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignValue, err := foreignCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{cell: foreignCell, value: foreignValue}}); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("ByRef object array from another project error = %v, want ErrObjectTypeMismatch", err)
+	}
+	if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{cell: ownCell, value: ownValue}}); err != nil {
+		t.Fatalf("ByRef object array from declaring project: %v", err)
+	}
+}
