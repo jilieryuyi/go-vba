@@ -1680,6 +1680,54 @@ func TestStandardModuleHostArrayStorageIdentityCachesMetadataAcrossWrappers(t *t
 }
 
 
+func TestStandardModuleHostArrayStorageIdentityMustMatchByRefIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayStorageIdentityMismatch",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(0) = 99"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "actual-byref-location",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	base := &hostArrayAliasMetadataReference{
+		storage: storage,
+		identity: "generic-byref-location",
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	reference := &hostArrayStorageIdentityReference{
+		hostArrayAliasMetadataReference: base,
+		arrayIdentity: "different-array-location",
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayStorageIdentityMismatch", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "does not match its ByRef storage identity") {
+		t.Fatalf("identity mismatch error = %v, want explicit storage identity rejection", err)
+	}
+	if storage.reads != 0 || storage.writes != 0 || base.metadataReads != 0 {
+		t.Fatalf("Host reads/writes/metadata reads = %d/%d/%d, want 0/0/0", storage.reads, storage.writes, base.metadataReads)
+	}
+	if base.identityCalls != 1 {
+		t.Fatalf("generic identity calls = %d, want exactly once", base.identityCalls)
+	}
+}
+
+
 type hostIdentityCountingReference struct {
 	identity string
 	value runtime.Variant
