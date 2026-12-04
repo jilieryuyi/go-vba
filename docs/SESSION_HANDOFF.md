@@ -5,7 +5,7 @@
 - 相关提交：`ea7dd5e`（测试）、`8bc6d1b`（失败状态断言）、`a653a2b`（导入格式）。
 - GitHub Actions Run `47324868670`（Go 1.23）为 failure；Job `145013312367` 没有 steps，日志下载返回 BlobNotFound。当前无法确认 Runner 是否执行测试；本轮未运行本地 gofmt、`go test ./...` 或 `go vet ./...`，因此测试未验收，不声明通过。
 - 任务计划新增 `P3-UDT-VARIANT-RETURN-IDENTITY`，覆盖 Variant Function/Property Get 返回 UDT 数组的身份保留、接收端递归验证及失败原子性。
-- 当前任务清单：526 / 891，交付完成率 59.04%。该比例只表示已登记任务交付率，不代表 VBA 兼容率。
+- 当前任务清单：526 / 894，交付完成率 58.84%。该比例只表示已登记任务交付率，不代表 VBA 兼容率。
 - 下一步：补充 Class Property Get 返回 foreign UDT 数组的接收端拒绝测试；再覆盖 Variant 数组中嵌套 UDT 的跨 Project 注入/传递边界。继续追查 Go 1.23 Actions Runner 无 steps/日志问题。
 
 ---
