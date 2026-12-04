@@ -2836,3 +2836,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 更新 `docs/HOST_ADAPTER.md`，明确 ByRef 引用不得为 typed-nil。
 - 实现提交：`7036615965fbb9800581f2286f9a6b900ab077fa`；测试提交：`0f779126980b7b0563dd39845efffee58a13d8b5`；契约文档提交：`dd7739a84d59bbd2dbd8b1f26142eb169d3eb4d5`。
 - 未执行本地 Go 测试；CI 待核实。
+
+## 2026-12-05 — Sample Host transaction identities once during capability validation
+
+- 将 Lease/versioned scalar 与 Lease/versioned array 的事务身份比较收敛到 `hostArgumentTransactionIdentitiesMatch`。
+- 每次配对校验分别对 Lease provider 与 versioned provider 调用一次 `HostArgumentTransactionIdentity()`，缓存局部快照后比较；不再在布尔条件中重复调用 Adapter callback。
+- 缺失能力、typed-nil provider、空事务身份或身份不一致均拒绝配对。
+- 新增 `TestHostArgumentTransactionIdentityValidationSamplesEachCallbackOnce`，覆盖匹配、不匹配、空身份及每侧只调用一次。
+- 更新 `docs/HOST_ADAPTER.md` 明确事务身份方法的单次采样契约。
+- 实现提交：`57701a1170c315599e821a8b637af8cb2ff6b35a`；测试提交：`050cd1a66d1a6de9d3d210a1a76dfbc897f4343e`；契约文档提交：`2b3ec72af7e5bc9cedcbb09315ffa706c4f28fb6`。
+- 未执行本地 Go 测试；CI 待核实。
