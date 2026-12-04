@@ -3636,3 +3636,9 @@
 - 后续增加元数据一致性约束：Method 只允许 InvokeMethod；Property 不允许 InvokeMethod；ParamArray 必须是最后一个 Variant 参数且不能 Optional/Default；HasDefault 要求 Optional。测试覆盖这些非法组合。
 - 新提交：`5a468d9e`、`c90fc14d`。
 - 当前计划统计 456/761（59.9%，按 DEVELOPMENT_PLAN 复选框计算）。当前代码提交没有可用 CI status；没有本地 Go Runner，本轮不声称测试通过。
+
+## 2026-12-04 — 外部 Automation 参数绑定边界修正
+- `BoundExternalMember.BindArguments` 现在追踪是否已出现命名参数；后续位置参数立即报错。
+- ParamArray 不允许命名传入，只能由尾部位置参数收集。
+- 新增回归测试：`TestBindExternalArgumentsRejectsPositionalAfterNamed`、`TestBindExternalArgumentsRejectsNamedParamArray`。
+- 提交：`49171a0f`、`78394bf7`。未取得实际 Go 测试运行结果。
