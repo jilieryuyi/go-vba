@@ -2,7 +2,7 @@ package semantic
 
 import (
 	"errors"
-	"fmt"
+	"fmt"\n\t"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
@@ -198,6 +198,30 @@ func (r *ProjectReferenceResolver) ResolveQualifiedClassMember(alias, className,
 		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownReferencedMember, className, memberName)
 	}
 	return found, nil
+}
+
+
+// ResolveClassInstanceMemberForType binds member lookup to a previously
+// resolved receiver type. It verifies that the receiver's declaration identity
+// belongs to the selected reference alias before consulting that project's
+// cached ClassScope. A same-named class from another reference cannot be
+// substituted merely because its VBA type name matches.
+func (r *ProjectReferenceResolver) ResolveClassInstanceMemberForType(alias string, receiver ResolvedType, memberName string) (*Symbol, error) {
+	if receiver.Kind != ClassInstanceType || receiver.Symbol == nil ||
+		strings.TrimSpace(receiver.ProjectIdentity) == "" ||
+		strings.TrimSpace(receiver.ModuleName) == "" {
+		return nil, fmt.Errorf("%w: receiver is not a resolved Class instance type", ErrInvalidTypeTarget)
+	}
+	view := r.aliases[normalizeName(alias)]
+	if view == nil || view.ProjectIdentity != receiver.ProjectIdentity {
+		return nil, fmt.Errorf("%w: receiver type %s does not belong to reference %s", ErrUnknownProjectReference, receiver.Name, alias)
+	}
+	if receiver.Symbol.ProjectIdentity != receiver.ProjectIdentity ||
+		normalizeName(receiver.Symbol.Name) != normalizeName(receiver.Name) ||
+		normalizeName(receiver.Symbol.ModuleName) != normalizeName(receiver.ModuleName) {
+		return nil, fmt.Errorf("%w: inconsistent Class declaration identity for %s", ErrInvalidTypeTarget, receiver.Name)
+	}
+	return r.ResolveQualifiedClassMember(alias, receiver.Name, memberName)
 }
 
 // ReferencedResolver returns the resolver for a referenced project while
