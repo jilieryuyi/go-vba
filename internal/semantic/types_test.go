@@ -219,9 +219,17 @@ func TestResolveImportedEnumMembersAndUDTFields(t *testing.T) {
 	if err != nil || enumMember.Name != "Red" || enumMember.Kind != EnumMemberSymbol {
 		t.Fatalf("imported Enum member = %#v, %v", enumMember, err)
 	}
+	if enumMember.ProjectIdentity != library.Identity() || enumMember.ContainerName != "Color" ||
+		enumMember.DeclarationScope == nil || enumMember.DeclarationScope.Name != "API" {
+		t.Fatalf("imported Enum member lost declaration provenance: %#v", enumMember)
+	}
 	field, err := analysis.Scopes.ResolveUDTField("Main", "Point", "x")
 	if err != nil || field.Name != "X" || field.Kind != VariableSymbol {
 		t.Fatalf("imported UDT field = %#v, %v", field, err)
+	}
+	if field.ProjectIdentity != library.Identity() || field.ContainerName != "Point" ||
+		field.DeclarationScope == nil || field.DeclarationScope.Name != "API" {
+		t.Fatalf("imported UDT field lost declaration provenance: %#v", field)
 	}
 	if _, err := analysis.Scopes.ResolveEnumMember("Main", "Color", "Green"); !errors.Is(err, ErrUnknownEnumMember) {
 		t.Fatalf("unknown Enum member error = %v", err)
