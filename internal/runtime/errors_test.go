@@ -113,8 +113,6 @@ func TestVBAErrorNumberFromHRESULT(t *testing.T) {
 	}
 }
 
-
-
 func TestMapErrorUsesPreservedHRESULTAtRuntimeBoundary(t *testing.T) {
 	cause := errors.New("Automation dispatch rejected the argument")
 	native := NewHRESULTError(int32(-2147352571), cause)
