@@ -1094,3 +1094,78 @@ func TestHostProcedureMixedVersionedArraysAndScalarRollbackTogether(t *testing.T
 	}
 }
 
+func TestHostProcedureMultiArrayCommitConflictPreservesExternalRollbackConflict(t *testing.T) {
+	const moduleName = "HostMultiArrayRollbackConflict"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	params := []*ast.Parameter{
+		{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+		{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+	}
+	body := "ReDim Preserve first(-1 To 3): first(3) = 44: ReDim Preserve second(2 To 4): second(4) = 55"
+	module := &ast.Module{Name: moduleName, Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{procedure("Mutate", ast.SubProcedure, params, nil, body)}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	newArray := func(identity string) *versionedHostArrayTestReference {
+		value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = value.SetArrayAt([]int64{0}, runtime.Long(10))
+		_ = value.SetArrayAt([]int64{1}, runtime.Long(20))
+		return &versionedHostArrayTestReference{
+			identity: identity, value: value,
+			metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+			version: "v1",
+		}
+	}
+	first := newArray("rollback-conflict-first")
+	second := newArray("rollback-conflict-second")
+	externalBounds := []runtime.ArrayBound{{Lower: 10, Upper: 11}}
+	external, err := runtime.ArrayWithBounds(externalBounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = external.SetArrayAt([]int64{10}, runtime.Long(777))
+	first.conflictOnCompareCall = 2 // first commit succeeds; its compensation conflicts
+	first.externalValue = external
+	first.externalMetadata = runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: externalBounds}
+	second.conflictOnFirstCompare = true // second location's initial commit fails
+	second.externalValue = external.Clone()
+	second.externalMetadata = runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: externalBounds}
+
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if !errors.Is(err, runtime.ErrHostArrayVersionConflict) {
+		t.Fatalf("invoke error = %v, want array version conflict", err)
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) || !writeErr.StorageMayBeInconsistent() {
+		t.Fatalf("write error must report failed compensation: %#v (%v)", writeErr, err)
+	}
+	if len(writeErr.RollbackErrors) != 1 || writeErr.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback errors = %#v, want one failure for argument 1", writeErr.RollbackErrors)
+	}
+	if first.compareCalls != 2 || second.compareCalls != 1 {
+		t.Fatalf("first/second CAS calls = %d/%d, want 2/1", first.compareCalls, second.compareCalls)
+	}
+	for name, array := range map[string]*versionedHostArrayTestReference{"first": first, "second": second} {
+		gotBounds, boundsErr := array.value.ArrayBounds()
+		if boundsErr != nil || !reflect.DeepEqual(gotBounds, externalBounds) {
+			t.Errorf("%s external bounds = %#v, %v; want %#v", name, gotBounds, boundsErr, externalBounds)
+		}
+		got, getErr := array.value.ArrayAt([]int64{10})
+		if getErr != nil {
+			t.Errorf("%s external value read: %v", name, getErr)
+			continue
+		}
+		if actual, _ := got.Int64(); actual != 777 {
+			t.Errorf("%s external value = %v, want 777", name, got)
+		}
+	}
+}
+
