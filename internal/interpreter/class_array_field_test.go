@@ -1,6 +1,8 @@
 package interpreter
 
 import (
+	"errors"
+	"strings"
 	"testing"
 	"strings"
 
@@ -350,4 +352,112 @@ func TestClassTypedArrayLifecycleThroughVBAStatements(t *testing.T) {
 	if err != nil || point.Kind() != runtime.UserDefinedKind {
 		t.Fatalf("new UDT element kind = %s, err=%v; want UserDefined", point.Kind(), err)
 	}
+}
+
+
+func TestClassArrayFieldsRollbackMultiTargetReDimAndEraseOnWriterFailure(t *testing.T) {
+	newHolder := func(t *testing.T) (*EvaluationContext, *classInstance, *variable, *variable) {
+		t.Helper()
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		classModule := &ast.Module{
+			Name: "TransactionalArrayHolder",
+			Kind: ast.ClassModule,
+			Declarations: []ast.Declaration{
+				&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+					{Name: "firstValues", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+					{Name: "secondValues", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+				}},
+				&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Initialize", Body: parseStatementsForContext(
+					"ReDim firstValues(0 To 1), secondValues(4 To 5)\n" +
+						"firstValues(0) = 51\nsecondValues(4) = 62",
+				)},
+			},
+		}
+		if err := ctx.RegisterClassModule(classModule); err != nil {
+			t.Fatal(err)
+		}
+		instanceValue, err := ctx.Evaluate(parseExpressionForContext("New TransactionalArrayHolder"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.DeclareVariable("holder", instanceValue); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.Execute(parseStatementsForContext("holder.Initialize()")); err != nil {
+			t.Fatal(err)
+		}
+		object, err := instanceValue.Object()
+		if err != nil {
+			t.Fatal(err)
+		}
+		instance := object.(*classInstance)
+		first, err := instance.arrayFieldCell("firstValues")
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := instance.arrayFieldCell("secondValues")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ctx, instance, first, second
+	}
+	assertOriginal := func(t *testing.T, first, second *variable) {
+		t.Helper()
+		for name, item := range map[string]*variable{"firstValues": first, "secondValues": second} {
+			value, err := item.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			bounds, err := value.ArrayBounds()
+			if err != nil || len(bounds) != 1 {
+				t.Fatalf("%s bounds = %v, err=%v", name, bounds, err)
+			}
+			want := runtime.ArrayBound{Lower: 0, Upper: 1}
+			if name == "secondValues" {
+				want = runtime.ArrayBound{Lower: 4, Upper: 5}
+			}
+			if bounds[0] != want {
+				t.Fatalf("%s bounds = %v, want %#v", name, bounds, want)
+			}
+		}
+		for name, item := range map[string]*variable{"firstValues": first, "secondValues": second} {
+			value, err := item.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			index, want := int64(0), int64(51)
+			if name == "secondValues" {
+				index, want = 4, 62
+			}
+			element, err := value.ArrayAt([]int64{index})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := element.Int64(); got != want {
+				t.Fatalf("%s(%d) = %v, want %d", name, index, element, want)
+			}
+		}
+	}
+	failSecondWriter := func(second *variable) {
+		second.writeValue = func(runtime.Variant, ast.AssignmentKind) error {
+			return errors.New("simulated class-field writer failure")
+		}
+	}
+
+	t.Run("ReDim", func(t *testing.T) {
+		ctx, _, first, second := newHolder(t)
+		failSecondWriter(second)
+		if err := ctx.Execute(parseStatementsForContext("ReDim holder.firstValues(0 To 3), holder.secondValues(4 To 7)")); err == nil {
+			t.Fatal("expected class field writer failure")
+		}
+		assertOriginal(t, first, second)
+	})
+	t.Run("Erase", func(t *testing.T) {
+		ctx, _, first, second := newHolder(t)
+		failSecondWriter(second)
+		if err := ctx.Execute(parseStatementsForContext("Erase holder.firstValues, holder.secondValues")); err == nil {
+			t.Fatal("expected class field writer failure")
+		}
+		assertOriginal(t, first, second)
+	})
 }
