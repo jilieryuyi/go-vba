@@ -228,3 +228,87 @@ func TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation
 		t.Fatalf("source nested value after rejected Property Let = %v, %v; want unchanged 99 (setter body must not run)", value, err)
 	}
 }
+
+func TestClassPropertyLetByRefMultidimensionalUDTArrayAfterPreserve(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	innerType := &ast.TypeReference{Name: "InnerRecord"}
+	outerType := &ast.TypeReference{Name: "OuterRecord"}
+	standard := &ast.Module{
+		Name: "PropertyLetPreservedUDTArraySource",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "InnerRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Value", Type: longType},
+			}},
+			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Inner", Type: innerType},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records", Type: outerType, IsArray: true,
+				Dimensions: []*ast.ArrayBound{
+					{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("1")},
+					{Lower: parseExpressionForContext("1"), Upper: parseExpressionForContext("2")},
+				},
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(standard); err != nil {
+		t.Fatalf("register source module: %v", err)
+	}
+	classModule := &ast.Module{
+		Name: "PreservedUDTArrayPropertyHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Items",
+				Parameters: []*ast.Parameter{{
+					Name: "newItems", Type: outerType, Passing: ast.ByRef,
+					IsArray: true, Dimensions: []*ast.ArrayBound{{}, {}},
+				}},
+				Body: parseStatementsForContext(
+					"newItems(0, 1).Inner.Value = newItems(0, 1).Inner.Value + 5\n" +
+						"newItems(1, 3).Inner.Value = newItems(1, 3).Inner.Value + 5",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New PreservedUDTArrayPropertyHolder"))
+	if err != nil {
+		t.Fatalf("create class instance: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule(standard.Name, parseStatementsForContext(
+		"records(0, 1).Inner.Value = 12\n" +
+			"records(1, 2).Inner.Value = 20\n" +
+			"ReDim Preserve records(0 To 1, 1 To 3)",
+	)); err != nil {
+		t.Fatalf("initialize and preserve multidimensional UDT array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.Items = records")); err != nil {
+		t.Fatalf("pass preserved multidimensional UDT array through Property Let: %v", err)
+	}
+
+	for _, check := range []struct {
+		expression string
+		want       int64
+	}{
+		{expression: "records(0, 1).Inner.Value", want: 17},
+		{expression: "records(1, 2).Inner.Value", want: 20},
+		{expression: "records(1, 3).Inner.Value", want: 5},
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(check.expression))
+		if err != nil {
+			t.Fatalf("evaluate %s after Property Let: %v", check.expression, err)
+		}
+		number, err := got.Int64()
+		if err != nil || number != check.want {
+			t.Fatalf("%s = %v, %v; want %d", check.expression, got, err, check.want)
+		}
+	}
+}
