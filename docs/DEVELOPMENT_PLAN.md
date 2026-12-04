@@ -80,6 +80,7 @@
 - [ ] P3-07-CLASS-ARG-PLAN 类模块 Sub/Function/Property Get 调用统一复用过程参数绑定计划；覆盖命名参数重排、ByRef、Optional、ParamArray、非法参数零副作用
 - [ ] P3-08-EXT-ARG-PREFLIGHT 外部 Type Library 调用在实参求值前复用 semantic.BoundExternalMember.BindArguments 完成命名/位置/重复/Optional/ParamArray 结构预检，并覆盖无副作用失败
 - [ ] P3-09-EXT-SOURCE-MAP 外部 Automation 参数规划直接返回源码实参到形参槽位映射，解释器按源码顺序求值时只消费映射，不再维护第二套 byName/visible/nextPositional
+- [ ] P3-10-EXT-DIRECT-SLOTS 外部 Automation 方法与 Property Get 从统一语义计划直接构造最终参数槽位并 Dispatch，避免求值后再次 BindArguments；保留源码顺序、副作用顺序、ByRef 引用和 ParamArray 顺序
 - [ ] P3-07 实现数组维度、上下界、动态数组及 ReDim/Preserve（已实现过程局部与模块级固定/动态数组、多维上下界、ReDim、受限 ReDim Preserve、Erase、Array/LBound/UBound 和元素类型/Let/Set 语义；完整 VBA 数组函数、SAFEARRAY/宿主数组互操作仍待实现；类字段数组已支持实例隔离、固定/动态、多维、类内 ReDim/Erase 和 Public 索引访问/ByRef 回写）
 **验收：** 值和转换规则有边界测试；ByRef 修改行为可验证；数组上下界及维度语义有测试。
 
