@@ -40,6 +40,7 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 		Types:           make(map[*ast.UserTypeDeclaration]*Scope),
 	}
 	result.TypeLibraries.Parent = result.Project
+	seenExternalNames := make(map[string]bool)
 	for _, library := range model.TypeLibraries {
 		if library == nil {
 			return nil, fmt.Errorf("type library scope: nil library")
@@ -49,6 +50,10 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 		}
 		for index := range library.Types {
 			externalType := &library.Types[index]
+			key := normalizeName(externalType.Name)
+			if seenExternalNames[key] {
+				continue
+			}
 			if err := result.TypeLibraries.Declare(&Symbol{
 				Name: externalType.Name, Kind: ExternalTypeSymbol,
 				ExternalLibrary: library, ExternalType: externalType,
@@ -57,9 +62,14 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 			}); err != nil {
 				return nil, fmt.Errorf("type library %q type %q: %w", library.Name, externalType.Name, err)
 			}
+			seenExternalNames[key] = true
 		}
 		for index := range library.Constants {
 			externalMember := &library.Constants[index]
+			key := normalizeName(externalMember.Name)
+			if seenExternalNames[key] {
+				continue
+			}
 			if err := result.TypeLibraries.Declare(&Symbol{
 				Name: externalMember.Name, Kind: ExternalMemberSymbol,
 				ExternalLibrary: library, ExternalMember: externalMember,
@@ -68,6 +78,7 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 			}); err != nil {
 				return nil, fmt.Errorf("type library %q constant %q: %w", library.Name, externalMember.Name, err)
 			}
+			seenExternalNames[key] = true
 		}
 	}
 	for _, module := range model.Modules {
