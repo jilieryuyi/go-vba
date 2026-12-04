@@ -126,6 +126,24 @@ func (c *EvaluationContext) invokeRegisteredExternalMember(
 }
 
 func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument, bound *semantic.BoundExternalMember) ([]semantic.ExternalArgument, error) {
+	if c == nil || bound == nil {
+		return nil, fmt.Errorf("%w: invalid external argument binding context", ErrUnsupportedArgument)
+	}
+	// Reuse the semantic binder as the single source of truth for positional
+	// and named argument shape. Perform this preflight before evaluating any
+	// source expression so malformed calls cannot trigger partial side effects.
+	shape := make([]semantic.ExternalArgument, len(arguments))
+	for i, argument := range arguments {
+		if argument == nil || argument.Value == nil {
+			return nil, fmt.Errorf("%w: invalid external member argument %d", ErrUnsupportedArgument, i+1)
+		}
+		_, missing := argument.Value.(*ast.MissingExpression)
+		shape[i] = semantic.ExternalArgument{Name: argument.Name, Missing: missing}
+	}
+	if _, err := bound.BindArguments(shape); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnsupportedArgument, err)
+	}
+
 	supplied := make([]semantic.ExternalArgument, len(arguments))
 	visible := make([]int, 0, len(bound.Member.Parameters))
 	byName := make(map[string]int, len(bound.Member.Parameters))
