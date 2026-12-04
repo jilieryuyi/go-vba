@@ -1,3 +1,16 @@
+# 2026-12-04 过程参数绑定计划统一
+
+- 分支：`main`；未创建功能分支。
+- 本轮实现：将普通过程调用的实参位置映射、命名参数规则、Optional Variant Missing 检查、ByVal 数组参数限制及必需参数检查集中到 `planProcedureArgumentPositions`，在任何实参表达式求值前生成完整计划。
+- `validateProcedureArgumentShape` 改为复用统一计划，避免维护第二套映射算法；`context.go` 的普通过程调用路径改为只生成一次计划后再按源码顺序求值和绑定。
+- 新增计划层测试：缺少必需参数、非法 Missing、合法 Optional Variant Missing、ByVal 固定数组参数拒绝；原有命名参数顺序、重复参数、ParamArray 测试继续覆盖。
+- 相关提交：`138d9d81`、`ae4fe346`、`47796823`、`2ab1ffce`、`36d3bf9d`、`5ae0f04d`。
+- CI：最新 Run #4403（提交 `5ae0f04d`）仍在数秒内失败；Jobs API 没有返回 steps/logs_url，日志端点不可取。该失败不能归因于代码，也不能视为测试通过。当前无法从 GitHub Actions 取得 Go 编译/测试输出；后续必须先恢复可观察的 runner 日志，再据真实输出修复。
+- 计划任务交付率仍为 526/850（61.88%）；本轮代码尚未获得 CI 验收，因此不增加已完成项，也不把任务交付率解释为 VBA 兼容率。
+- 下一步：在可执行环境验证 `gofmt -w`、`go test ./...`、`go vet ./...`；再将同一绑定计划模型扩展至 Property Let/Set 索引参数与 `InvokePublicProcedure`，消除这些入口的重复映射实现。
+
+---
+
 # 2026-12-04 参数绑定回归补充
 
 - 基线分支：main；本轮未创建功能分支。
