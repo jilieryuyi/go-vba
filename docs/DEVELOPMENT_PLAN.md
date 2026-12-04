@@ -2523,3 +2523,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 增加“前序数组 CAS 已成功、后续 location 写回失败”时使用最新 token 恢复原始 Value + 完整 metadata 的回归。
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
 - **测试提交：** `44f13513387f9af97656f3fb661063110617096e`。
+
+
+### P10-HOST-ARRAY-ROLLBACK-AFTER-LATER-FAILURE — 数组提交后的后续写回失败与补偿
+
+- [x] 覆盖 VersionedArray CAS 首次提交成功、后续标量 Host Write panic 的组合事务。
+- [x] 验证数组补偿使用首次 CAS 返回的新 token，而不是最初读取 token。
+- [x] 验证恢复原始数组 Value 与完整 metadata（Bounds、Fixed、ElementDefault 等），且补偿成功时不误报 StorageMayBeInconsistent。
+- [x] 覆盖数组补偿 CAS 已恢复 Value/metadata 后发生 panic：保留 rollback AdapterPanic 与 panic payload，标记存储状态不确定，且不使用旧 token 重试。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
+- **测试提交：** `83b578304ec77c33454246c449d548a1bb688263`、`237193911e55794a30ae42c41ea46395d5c50dab`。
