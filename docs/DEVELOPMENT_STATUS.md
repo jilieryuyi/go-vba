@@ -7534,3 +7534,12 @@
 - 新增 Enum/UDT 两组 Variant 数组 + 强类型数组混合别名负向用例，验证声明冲突在 Host Read/Write 前拒绝。
 - 代码提交：`bfbea30`。
 - CI Run #5762 当前失败，但 job 没有 steps/logs；已请求一次重跑。未本地运行 Go 工具链，不能据此宣称测试通过。
+
+
+## 2026-12-05 — Enum/UDT Host 数组别名的后续参数失败回滚
+
+- 新增 `TestHostProcedureTypedArrayAliasRollsBackOnceAfterLaterScalarFailure`，分别覆盖 Enum 与 UDT。
+- 真实 procedure 通过第二个数组别名修改元素，随后修改标量 ByRef 参数；标量 Host 写入失败触发事务补偿。
+- 断言共享数组物理存储仅 Read 一次、Write 两次（一次提交、一次回滚），第二个 wrapper 不重复读写。
+- 验证原始 Enum/UDT 元素值、类型声明身份、Bounds、ElementDefault、ElementTypeIdentity 全部恢复；后续标量参数也恢复原值。
+- 代码提交：`1bd3348`。查询时尚无关联 push workflow run；未在本地运行 Go 工具链，待 CI 验收。
