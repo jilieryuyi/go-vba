@@ -1,3 +1,14 @@
+## 2026-12-05 — 不同 Host Array wrapper 的别名生命周期
+
+- 新增 `TestHostProcedureDistinctArrayAliasWrappersReDimAndWriteBackOnce`，覆盖两个不同 Adapter wrapper 指向同一 Host Array storage 的真实调用。
+- 两个 wrapper 具有相同 `ArgumentReferenceIdentity` 与 `ArrayStorageIdentity`，显式 opt-in 共享 ArrayMetadata snapshot；过程通过第一个别名 `ReDim Preserve`，再通过第二个别名写入新元素。
+- 断言每个 wrapper 的 ByRef identity 只采样一次、共享 metadata 只采样一次、物理 Host Read/Write 各一次、Preserve 数据保留、Host Bounds/metadata 一致，两个返回值均反映相同最终数组。
+- 测试提交：`0b2d567`；开发记录：`docs/DEVLOG_2026-12-05_HOST_ARRAY_ALIAS_WRAPPERS.md`。
+- 尚未取得可诊断 Go 测试结果，不宣称 gofmt、定向测试、全量测试或 vet 通过。
+- 下一步：覆盖不同 wrapper 的别名数组写回失败/补偿回滚，确认共享 storage 只发生一次物理补偿写入，并正确聚合回滚错误。
+
+---
+
 ## 2026-12-05 — Host Array 写回与元数据事务回滚
 
 - 新增 `TestHostProcedureArrayReDimMetadataRollsBackAfterLaterArgumentWriteFailure`：数组 ReDim 成功提交后，第二个标量参数写回失败，验证数组补偿写回恢复原始元素、Bounds 与 Adapter 元数据。
