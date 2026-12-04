@@ -1,3 +1,9 @@
+### P4-14 — 命名索引参数与 ByRef 双向写回（2026-12-04，待 CI 验收）
+- 新增 `TestIndexedPropertyNamedByRefIndexAndValueWriteBack`：通过真实 VBA 语句 `item.Item(index:=row) = sourceValue` 调用索引 Property Let。
+- 命名索引参数和最终赋值参数均为 ByRef；Setter 分别修改索引与值，断言两个调用方变量均写回，并通过 Getter 验证属性存储结果。
+- 本用例覆盖命名参数映射与 ByRef 引用绑定的组合路径；尚未扩展为统一参数绑定器生产代码重构。
+- 测试提交：`a8a6acaf`；待 Go 1.23 CI 验收。
+
 ### P4-13 — Optional 索引参数与 ByRef 最终值参数组合（2026-12-04，待 CI 验收）
 - 新增 `internal/interpreter/property_optional_byref_test.go`，覆盖 Property Let 的 Optional Long 索引默认值 + ByRef Long 最终值参数；省略索引后，Setter 修改最终值并验证调用方变量写回。
 - 同文件覆盖 Property Set 的 Optional Long 索引默认值 + ByRef Variant 对象值参数；省略索引后，Setter 将对象参数设为 Nothing，验证调用方对象变量同步写回。
