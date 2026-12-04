@@ -5091,3 +5091,8 @@
 - 新增继承成员查找及循环继承无部分写入测试。提交：5b9cc75d、6ab21ed6、497daad6、e1540e09、ba3f30a5。
 - Go Actions 测试结果待复查；此前 workflow failure 缺少 runner steps/logs，尚不能认定测试通过。
 - CoClass 成员解析现在使用 Type Library 的 DefaultInterface 作为默认成员入口（优先于 CoClass BaseType）；新增 CoClass 默认接口回归测试。提交 d2c78bcc、412cd968。
+### 2026-12-04 — CoClass SourceInterface 元数据
+- Type Library Type 新增 SourceInterfaces 列表；注册时校验 CoClass 引用的源接口必须存在、为 Interface/Dispatch 且标记 SourceInterface，拒绝重复/无效引用并保持批量注册原子性。
+- EvaluationContext 新增 externalSourceInterfaces 和 ExternalSourceInterfaces 查询 API，返回防御性副本并传播至项目引用上下文。
+- 新增有效事件源注册、查询副本隔离和非法事件源引用原子拒绝测试。提交：c1d0e67e、fc878eaf、d0b4d716、f470d771。
+- 下一步将事件接口成员/参数签名与 WithEvents 处理过程绑定，并补足外部 EventSource adapter 的连接生命周期测试。
