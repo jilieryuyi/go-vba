@@ -374,10 +374,18 @@ func validateHostArrayReadSnapshot(parameter *ast.Parameter, value runtime.Varia
 }
 
 func equalHostArrayElementDeclaration(expected, actual runtime.Variant) bool {
-	if expected.Kind() != actual.Kind() { return false }
-	if enumName, enumIdentity, ok := expected.EnumType(); ok {
-		actualName, actualIdentity, actualOK := actual.EnumType()
-		return actualOK && strings.EqualFold(actualName, enumName) && actualIdentity == enumIdentity
+	if expected.Kind() != actual.Kind() {
+		return false
+	}
+	// Enum values use Long as their storage subtype. Compare declaration
+	// annotations symmetrically so an ordinary Long cannot impersonate an
+	// Enum (or vice versa) at the Host Read boundary.
+	expectedEnumName, expectedEnumIdentity, expectedIsEnum := expected.EnumType()
+	actualEnumName, actualEnumIdentity, actualIsEnum := actual.EnumType()
+	if expectedIsEnum || actualIsEnum {
+		return expectedIsEnum && actualIsEnum &&
+			strings.EqualFold(expectedEnumName, actualEnumName) &&
+			expectedEnumIdentity == actualEnumIdentity
 	}
 	if expected.Kind() == runtime.UserDefinedKind {
 		expectedName, expectedNameErr := expected.UserDefinedTypeName()
