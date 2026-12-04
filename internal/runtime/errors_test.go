@@ -116,7 +116,7 @@ func TestVBAErrorNumberFromHRESULT(t *testing.T) {
 
 func TestMapErrorUsesPreservedHRESULTAtRuntimeBoundary(t *testing.T) {
 	cause := errors.New("Automation dispatch rejected the argument")
-	native := NewHRESULTError(int32(uint32(0x80020005)), cause)
+	native := NewHRESULTError(int32(-2147352571), cause)
 	mapped := MapError(native)
 	if mapped.Number != 13 || mapped.Description != "Type mismatch" {
 		t.Fatalf("MapError(HRESULT) = %#v, want VBA error 13", mapped)
@@ -143,7 +143,7 @@ func TestMapErrorUsesPreservedHRESULTAtRuntimeBoundary(t *testing.T) {
 
 	// Unknown HRESULTs remain application-defined and retain their cause.
 	unknownCause := errors.New("unknown native failure")
-	unknown := NewHRESULTError(int32(uint32(0x80040001)), unknownCause)
+	unknown := NewHRESULTError(int32(-2147221503), unknownCause)
 	mapped = MapError(unknown)
 	if mapped.Number != ErrNumberApplicationDefined || !errors.Is(mapped, unknownCause) {
 		t.Fatalf("unknown HRESULT mapping = %#v; want application-defined with preserved cause", mapped)
