@@ -1315,15 +1315,31 @@ func TestNewExpressionUsesLegacyClassLookupWithoutProjectIdentity(t *testing.T) 
 
 func TestNewExpressionUsesSemanticProjectIdentityInsteadOfCurrentProject(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{Name: "Customer", Kind: ast.ClassModule}); err != nil { t.Fatal(err) }
-	if err := ctx.RegisterClassModuleWithIdentity("project.billing", &ast.Module{Name: "Customer", Kind: ast.ClassModule}); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModuleWithIdentity("project.billing", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	ctx.projectIdentity = "project.billing"
 	bound := &ast.NewExpression{TypeName: "Customer", ProjectIdentity: "project.crm"}
 	value, err := ctx.Evaluate(bound)
-	if err != nil { t.Fatalf("evaluate identity-bound New Customer: %v", err) }
+	if err != nil {
+		t.Fatalf("evaluate identity-bound New Customer: %v", err)
+	}
 	object, err := value.Object()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	instance, ok := object.(*classInstance)
-	if !ok { t.Fatalf("New Customer returned %T, want *classInstance", object) }
-	if got, want := instance.VBAProjectIdentity(), "project.crm"; got != want { t.Fatalf("constructed project identity = %q, want %q", got, want) }
+	if !ok {
+		t.Fatalf("New Customer returned %T, want *classInstance", object)
+	}
+	if got, want := instance.VBAProjectIdentity(), "project.crm"; got != want {
+		t.Fatalf("constructed project identity = %q, want %q", got, want)
+	}
 }

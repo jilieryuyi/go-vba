@@ -575,8 +575,12 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 		// including when semantic analysis has bound a project-owned Class.
 		if factory := c.objectFactories[normalizeIdentifier(className)]; factory != nil {
 			object, err := factory()
-			if err != nil { return runtime.Variant{}, err }
-			if object == nil { return runtime.Nothing(), nil }
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if object == nil {
+				return runtime.Nothing(), nil
+			}
 			return runtime.ObjectValue(object), nil
 		}
 		return c.NewClassInstanceByIdentity(projectIdentity, className)
