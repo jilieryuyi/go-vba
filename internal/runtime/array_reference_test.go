@@ -38,6 +38,7 @@ func TestArrayArgumentMetadataRejectsInvalidDeclarationShape(t *testing.T) {
 		{name: "array element default", metadata: ArrayArgumentMetadata{ElementDefault: Array(nil)}},
 		{name: "missing element default", metadata: ArrayArgumentMetadata{ElementDefault: Missing()}},
 		{name: "invalid bounds", metadata: ArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 4, Upper: 2}}}},
+		{name: "bounds exceed runtime limit", metadata: ArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: maxArrayElements}}}},
 		{name: "object identity without type", metadata: ArrayArgumentMetadata{ElementDefault: Nothing(), ObjectTypeIdentity: "project-a:class-a"}},
 	}
 	for _, test := range tests {
