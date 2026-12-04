@@ -6271,3 +6271,12 @@
 - 测试提交：`c7f7842`。
 - 对应 CI Run `47332367172` / Job `145038987291`（Go 1.23）结论 failure；尝试下载 Job 日志时 GitHub 返回 BlobNotFound，Jobs API 也未提供 steps。当前仍无法判断是否进入 Runner 或获得具体 Go 编译/测试错误；不宣称测试通过。
 - 下一步：如果返回测试确认有效，再扩展正确项目对象的成功返回、Nothing 返回、Object/Variant 宽类型返回；随后检查函数/Property Get 的数组返回表达能力。目前 AST 的 `ProcedureDeclaration.ReturnType` 只有 `TypeReference`，没有数组返回标记，不能把普通 Variant 数组误称为带有 Class 元素声明身份的 typed array。
+---
+
+# 2026-12-04 对象返回值成功路径与 Nothing 语义
+
+- 在 `class_runtime_test.go` 增加 `TestFunctionObjectReturnAcceptsMatchingIdentityAndNothing`：Function 返回同项目 Customer 时必须保留原对象实例；未显式赋值的对象返回变量必须得到 Nothing。
+- 增加 `TestPropertyGetObjectReturnAcceptsMatchingIdentityAndNothing`：Property Get 同样覆盖同项目对象实例返回与默认 Nothing 返回。
+- 与上一轮跨项目拒绝测试形成正反向矩阵：同名异项目拒绝、同项目对象接受、未赋值对象返回为 Nothing。
+- 测试提交：`a9e0407`。提交后暂未发现关联 workflow run；没有本地 Go 工具链，故尚未执行 gofmt / go test / go vet。
+- 当前 AST 的过程返回类型是单一 `TypeReference`，没有返回数组声明标记。下一步应继续核实 VBA 语言层的数组返回限制，并检查 Variant 返回数组的复制/对象身份传播，而不是未经语言规范确认就扩展 `As Customer()` 语法。
