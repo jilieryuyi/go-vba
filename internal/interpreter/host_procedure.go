@@ -120,14 +120,9 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	defer func() { c.currentModule = previousModule }()
 
 	// Validate every array declaration contract before the first Host read.
-	// References with the same stable identity describe one storage location;
-	// sample its metadata once, then validate that snapshot against each
-	// parameter declaration that aliases the location.
-	arrayMetadata := make(map[int]runtime.ArrayArgumentMetadata)
-	arrayMetadataByIdentity := make(map[string]runtime.ArrayArgumentMetadata)
-	// Cache the generic ByRef identity sampled for array references so the
-	// alias pass does not call adapter identity methods a second time.
-	argumentIdentity := make(map[int]string)
+	// The helper samples shared storage metadata once and checks every aliased
+	// parameter declaration without touching Host-owned array values.
+	arrayRequests := make([]hostArrayMetadataRequest, 0, len(supplied))
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 {
 			continue
@@ -141,37 +136,15 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		if !ok || arrayReference == nil {
 			return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array parameter %s requires ArrayArgumentReference metadata", ErrUnsupportedArgument, parameter.Name)
 		}
-		identity := ""
-		// Array metadata is shared across wrappers only when the adapter
-		// explicitly provides a stable array-storage identity. A non-empty
-		// array identity must name the same location as the ByRef identity.
-		if identified, ok := input.Reference.(runtime.ArrayArgumentReferenceIdentity); ok {
-			byRefIdentity := identified.ArgumentReferenceIdentity()
-			identity = identified.ArrayStorageIdentity()
-			argumentIdentity[inputIndex] = byRefIdentity
-			if identity != "" && identity != byRefIdentity {
-				return runtime.Variant{}, updated, fmt.Errorf("%w: Host array storage identity for %s does not match its ByRef storage identity", ErrUnsupportedArgument, parameter.Name)
-			}
-		}
-		metadata, cached := arrayMetadataByIdentity[identity]
-		if identity == "" {
-			cached = false
-		}
-		if !cached {
-			var err error
-			metadata, err = arrayReference.ArrayMetadata()
-			if err != nil {
-				return runtime.Variant{}, updated, fmt.Errorf("read Host array metadata for %s: %w", parameter.Name, err)
-			}
-			metadata = metadata.Clone()
-			if identity != "" {
-				arrayMetadataByIdentity[identity] = metadata.Clone()
-			}
-		}
-		if err := c.validateHostArrayArgumentMetadata(parameter, metadata); err != nil {
-			return runtime.Variant{}, updated, err
-		}
-		arrayMetadata[inputIndex] = metadata.Clone()
+		arrayRequests = append(arrayRequests, hostArrayMetadataRequest{
+			inputIndex: inputIndex,
+			parameter: parameter,
+			reference: arrayReference,
+		})
+	}
+	arrayMetadata, argumentIdentity, metadataErr := c.snapshotHostArrayArgumentMetadata(arrayRequests)
+	if metadataErr != nil {
+		return runtime.Variant{}, updated, metadataErr
 	}
 
 	// Reject incompatible aliases before the first Host read. Array aliases
