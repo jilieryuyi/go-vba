@@ -7475,3 +7475,11 @@
 - 代码提交：`e599041`。
 - Actions Run #5733（47411887020）Job 初始化后仍以无 steps、无 logs_url 的 failure 结束；已请求重跑。该状态不证明测试断言失败，也不证明测试通过。
 - 尚未获得 Go 1.23 可诊断测试结果；未标记 gofmt、定向测试、全量测试或 vet 通过。
+
+
+## 2026-12-05 — Host 三维数组 ReDim Preserve 与非零下界
+
+- 新增 `TestHostProcedureThreeDimensionalReDimPreserveKeepsNonZeroLowerBounds`，通过真实 Host ByRef 调用覆盖三维 Long 动态数组最后一维扩展。
+- 初始 Bounds 为 `-1 To 0, 2 To 3, -2 To 0`，扩展后仅最后一维变为 `-2 To 1`；验证所有维度的非零/负下界保留、已有元素保留、新位置可写、Host Array metadata Bounds 同步。
+- 断言 Host 仅执行一次快照 Read 与一次最终 Write。
+- 测试提交：`99d6806`。查询时尚未观察到该提交对应 push workflow run；本地 Go 工具链未执行，不标记 gofmt、定向测试、全量测试或 vet 通过。
