@@ -1,3 +1,12 @@
+## 2026-12-05 — Host ByRef Variant 数组 ElementTypeIdentity 别名冲突
+
+- 新增 `TestStandardModuleHostByRefVariantArrayAliasElementIdentityMismatchRejectsBeforeRead`：相同 identity 的两个 Variant 数组 wrapper，bounds/element default 一致但 `ElementTypeIdentity` 不同；调用在首次 Host Read/Write 前拒绝，并验证 identity 每个 wrapper 只采样一次。
+- 提交：`bfc924785dba41a9b1491d9f815bafbc7b82a4cc`。Run `47375708003`（#5345）failure，Job 无 steps/logs_url。
+- Fixed metadata 冲突入口测试提交 `00288cd`，Run `47375291340`（#5341）亦为 runner_id=0、steps=[]、logs_url=null。CI workflow active，定义 ubuntu-latest + Go 1.23；目前证据指向 Runner 启动/分配层，不能归因于源码测试。
+- 本地未执行 gofmt、定向测试、`go test ./...`、`go vet ./...`；新增用例均保持待验收。
+
+---
+
 ## 2026-12-05 — Host ByRef 数组 Fixed metadata 别名冲突
 
 - 新增 `TestStandardModuleHostByRefArrayAliasFixedMetadataMismatchRejectsBeforeRead`，覆盖同一 Host identity 的两个 wrapper 数组 bounds 和 element default 相同、但 Fixed 标志不同的情况；必须在首次 Host Read/Write 前拒绝。
