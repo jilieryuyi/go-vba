@@ -1,3 +1,12 @@
+## 2026-12-04 — Optional Variant 显式 Missing 与 Empty/Null 区分
+
+- 扩展 `TestStandardProcedureByRefAndOptionalVariantMissingEmptyNull`，覆盖 `CheckOptional(counter,)` 显式 Missing 位置槽位。
+- 对照完全省略、显式 Missing、Empty、Null，锁定只有 Missing 状态使 `IsMissing` 为 True；ByRef counter 仍按每次调用写回。
+- 提交：`0a7c14f32afccc1530ea50cc0c52e80e6794d64a`；CI 待验收。
+- 下一步：审查 Optional 默认表达式合法性和求值上下文；确认常量默认值的类型转换规则，并为非法非恒定默认表达式补充注册期拒绝测试。
+
+---
+
 ## 2026-12-04 — 普通过程 Optional ByRef 缺省值隔离
 
 - 新增 `TestStandardProcedureOptionalByRefDefaultIsLocalButSuppliedArgumentAliases`。
