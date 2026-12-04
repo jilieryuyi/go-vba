@@ -5845,3 +5845,12 @@
 - 该测试覆盖动态数组重新分配后是否保留强类型声明身份；它与已有 fixed Enum-array Erase 测试互补。
 - 代码提交：`89ea2f8`。
 - 本地 Go 测试尚未运行；提交后暂未观察到对应 CI run，不能将该测试标记为通过。
+
+## 2026-12-05 — Host ByRef 动态 UDT 数组身份生命周期
+
+- 新增 `TestStandardModuleHostByRefDynamicUDTArrayEraseThenReDimPreservesDeclarationIdentity`，使用模块级 `Type Record` 声明验证动态 UDT 数组从已分配状态经 `Erase` 再 `ReDim` 后仍保留 declaration identity。
+- 端到端断言覆盖 Host Read/Write 各一次、数组 Bounds、ArrayElementDefault、每个元素的 UDT 类型名与 identity，以及 Host ArrayArgumentMetadata 的同步。
+- 代码提交：`a296f7882dc3923461a68a0d723b00028073d2a2`；开发日志提交：`9cc0eb49da5b86b22c272edfed55fc90d7e27c3a`；状态文档提交：`4170cdcfcaf300c20a3f2e641d370885a43cb37b`。
+- 验收：当前未观察到对应 push workflow run；本地未执行 Go 工具链。不得声称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。
+- 下一步：继续检查 ByRef 数组与 Variant 参数的同存储别名冲突，以及 UDT/Enum 数组跨参数别名的 `Erase` / `ReDim Preserve` 生命周期。
+
