@@ -23,12 +23,14 @@ func importReferencedUDTsUsedByProject(context *EvaluationContext, model *projec
 	if err != nil {
 		return err
 	}
+
 	aliasesByIdentity := make(map[string]string)
 	for _, reference := range model.References {
-		if reference.Target != nil {
-			if _, exists := aliasesByIdentity[reference.Target.Identity()]; !exists {
-				aliasesByIdentity[reference.Target.Identity()] = reference.Name
-			}
+		if reference.Target == nil {
+			continue
+		}
+		if _, exists := aliasesByIdentity[reference.Target.Identity()]; !exists {
+			aliasesByIdentity[reference.Target.Identity()] = reference.Name
 		}
 	}
 
@@ -37,16 +39,16 @@ func importReferencedUDTsUsedByProject(context *EvaluationContext, model *projec
 		if module == nil || module.Syntax == nil {
 			continue
 		}
-		var references []*ast.TypeReference
+		var typeReferences []*ast.TypeReference
 		for _, declaration := range module.Syntax.Declarations {
-			references = appendDeclarationTypeReferences(references, declaration)
+			typeReferences = appendDeclarationTypeReferences(typeReferences, declaration)
 			if procedure, ok := declaration.(*ast.ProcedureDeclaration); ok && procedure != nil {
-				references = collectStatementTypeReferences(references, procedure.Body)
+				typeReferences = collectStatementTypeReferences(typeReferences, procedure.Body)
 			}
 		}
-		references = collectStatementTypeReferences(references, module.Syntax.Body)
+		typeReferences = collectStatementTypeReferences(typeReferences, module.Syntax.Body)
 
-		for _, typeReference := range references {
+		for _, typeReference := range typeReferences {
 			if typeReference == nil || typeReference.IsObject || typeReference.IsVariant {
 				continue
 			}
@@ -56,13 +58,12 @@ func importReferencedUDTsUsedByProject(context *EvaluationContext, model *projec
 				continue
 			}
 
-			_, localErr := scopes.ResolveTypeReference(module.Name, typeReference)
-			if localErr == nil {
+			if _, localErr := scopes.ResolveTypeReference(module.Name, typeReference); localErr == nil {
 				continue
-			}
-			if !errors.Is(localErr, semantic.ErrUnknownType) {
+			} else if !errors.Is(localErr, semantic.ErrUnknownType) {
 				return fmt.Errorf("resolve local type %s in module %s: %w", name, module.Name, localErr)
 			}
+
 			symbol, resolveErr := analysis.References.ResolveUnqualified(name)
 			if resolveErr != nil {
 				return fmt.Errorf("resolve referenced type %s used by module %s: %w", name, module.Name, resolveErr)
@@ -70,7 +71,6 @@ func importReferencedUDTsUsedByProject(context *EvaluationContext, model *projec
 			if symbol == nil || symbol.Kind != semantic.UserTypeSymbol {
 				continue
 			}
-			seen[key] = true
 			alias := aliasesByIdentity[symbol.ProjectIdentity]
 			if alias == "" {
 				return fmt.Errorf("referenced UDT %s is exported by an unknown project identity %s", name, symbol.ProjectIdentity)
@@ -78,6 +78,7 @@ func importReferencedUDTsUsedByProject(context *EvaluationContext, model *projec
 			if err := context.ImportReferencedUserTypeGraphFromResolver(analysis.References, alias, symbol.ModuleName, symbol.Name); err != nil {
 				return fmt.Errorf("auto-import referenced UDT %s from %s.%s: %w", name, alias, symbol.ModuleName, err)
 			}
+			seen[key] = true
 		}
 	}
 	return nil
@@ -99,7 +100,9 @@ func appendDeclarationTypeReferences(out []*ast.TypeReference, declaration ast.D
 	switch node := declaration.(type) {
 	case *ast.VariableDeclaration:
 		for _, variable := range node.Variables {
-			if variable != nil { add(variable.Type) }
+			if variable != nil {
+				add(variable.Type)
+			}
 		}
 	case *ast.ConstantDeclaration:
 		add(node.Type)
@@ -108,7 +111,9 @@ func appendDeclarationTypeReferences(out []*ast.TypeReference, declaration ast.D
 		addParameters(node.Parameters)
 	case *ast.UserTypeDeclaration:
 		for _, field := range node.Fields {
-			if field != nil { add(field.Type) }
+			if field != nil {
+				add(field.Type)
+			}
 		}
 	case *ast.EventDeclaration:
 		addParameters(node.Parameters)
@@ -123,32 +128,52 @@ func collectStatementTypeReferences(out []*ast.TypeReference, statements []ast.S
 	for _, statement := range statements {
 		switch node := statement.(type) {
 		case *ast.LocalDeclarationStatement:
-			if node != nil { out = appendDeclarationTypeReferences(out, node.Declaration) }
-		case *ast.BlockStatement:
-			out = collectStatementTypeReferences(out, node.Statements)
-		case *ast.IfStatement:
 			if node != nil {
-				for _, branch := range node.Branches {
-					if branch != nil { out = collectStatementTypeReferences(out, branch.Body) }
-				}
-				out = collectStatementTypeReferences(out, node.ElseBody)
+				out = appendDeclarationTypeReferences(out, node.Declaration)
 			}
-		case *ast.ForStatement:
-			out = collectStatementTypeReferences(out, node.Body)
-		case *ast.ForEachStatement:
-			out = collectStatementTypeReferences(out, node.Body)
-		case *ast.DoStatement:
-			out = collectStatementTypeReferences(out, node.Body)
-		case *ast.WhileStatement:
-			out = collectStatementTypeReferences(out, node.Body)
-		case *ast.SelectStatement:
+		case *ast.BlockStatement:
 			if node != nil {
-				for _, clause := range node.Cases {
-					if clause != nil { out = collectStatementTypeReferences(out, clause.Body) }
+				out = collectStatementTypeReferences(out, node.Statements)
+			}
+		case *ast.IfStatement:
+			if node == nil {
+				continue
+			}
+			for _, branch := range node.Branches {
+				if branch != nil {
+					out = collectStatementTypeReferences(out, branch.Body)
+				}
+			}
+			out = collectStatementTypeReferences(out, node.ElseBody)
+		case *ast.ForStatement:
+			if node != nil {
+				out = collectStatementTypeReferences(out, node.Body)
+			}
+		case *ast.ForEachStatement:
+			if node != nil {
+				out = collectStatementTypeReferences(out, node.Body)
+			}
+		case *ast.DoStatement:
+			if node != nil {
+				out = collectStatementTypeReferences(out, node.Body)
+			}
+		case *ast.WhileStatement:
+			if node != nil {
+				out = collectStatementTypeReferences(out, node.Body)
+			}
+		case *ast.SelectStatement:
+			if node == nil {
+				continue
+			}
+			for _, clause := range node.Cases {
+				if clause != nil {
+					out = collectStatementTypeReferences(out, clause.Body)
 				}
 			}
 		case *ast.WithStatement:
-			out = collectStatementTypeReferences(out, node.Body)
+			if node != nil {
+				out = collectStatementTypeReferences(out, node.Body)
+			}
 		}
 	}
 	return out
