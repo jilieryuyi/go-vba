@@ -1,3 +1,15 @@
+## 2026-12-04 — ByVal UDT 的 Variant 动态数组隔离
+
+- 新增 `TestByValUDTParameterClonesVariantArrayPayload`，覆盖 UDT 中 `Payload As Variant` 持有 `LeafRecord()` 的情况。
+- 测试通过 Host/runtime 边界向 Variant 字段注入带声明身份的 UDT 数组，再以 ByVal 传入过程并修改 `item.Payload(0).Value`；断言调用方数组值仍为 20，嵌套 UDT identity 未变化。
+- 该场景补充了此前仅覆盖静态声明 UDT 数组字段的 ByVal 深层隔离测试，确保 Variant 容器中的数组仍遵守值复制，而不是被误当作 Object 引用共享。
+- 实现未改动：`Variant.Clone()` 已递归复制数组及 UDT 字段；Object payload 保留引用身份，符合对象引用语义。本轮通过解释器层回归测试锁定此边界。
+- 提交：`12bb1e8`。
+- CI 需等待本次提交对应的 Actions 结果；本地环境未运行 gofmt / go test / go vet，不能宣称测试已通过。
+- 下一步：继续验证 Variant 字段内嵌套 Variant 数组、数组元素中的 Object 引用身份，以及 ByRef 对 Variant 字段的别名/写回行为；优先修复测试揭示的真实缺口，避免重复添加仅验证既有 Clone 行为的测试。
+
+---
+
 ## 2026-12-04 — ByVal UDT 深层副本隔离
 
 - 新增 `TestByValUDTParameterDeepCopiesNestedUDTArray`，覆盖 `ByVal ContainerRecord` 参数内部含动态 `LeafRecord()` 字段的情况。
