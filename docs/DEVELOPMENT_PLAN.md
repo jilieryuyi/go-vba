@@ -2318,11 +2318,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 - [x] 审查当前 Host ByRef 调用顺序、identity alias 合并、首 wrapper 提交代理和数组 metadata snapshot 边界。
 - [x] 明确解释器当前只提供单次调用内 staging/补偿，不提供跨 metadata/Read/执行/Write 的并发隔离。
-- [ ] 设计可选 Host invocation lease：定义获取/释放时机、同 identity 去重、多个 storage 的稳定锁顺序和全部错误路径释放。
+- [x] 设计并实现可选 Host invocation lease：定义获取/释放时机、同 identity 去重、多个 storage 的稳定锁顺序和全部错误路径释放。
 - [ ] 设计乐观版本令牌协议：metadata 与 Read 同版本、提交前版本校验、冲突错误类型及部分提交后的恢复语义。
-- [ ] 增加同一 Host location 的并发调用测试，覆盖 lost update 检测与数组 metadata/值版本一致性。
+- [ ] 增加同一 Host location 的并发调用测试，覆盖 lost update 检测与数组 metadata/值版本一致性（当前 lease 是 Adapter opt-in；仍需并发语义测试）。
 - [ ] 增加不同 Host location 并行执行测试，确保无解释器全局锁。
-- [ ] 增加 Host 回调重入、panic/提前返回、lease 释放和多 storage 部分提交测试。
+- [x] 增加 lease 获取稳定顺序、写回期间持有、获取失败逆序释放的单元测试。\n- [ ] 增加 Host 回调重入、panic/提前返回、释放函数失败和多 storage 部分提交测试。
 - [ ] Go 1.23 下执行定向测试、全量 `go test ./...`、`go test -race ./...`、`go vet ./...` 并取得可诊断 CI 结果。
 - **设计文档：** `docs/HOST_ADAPTER_CONCURRENCY.md`。
 - **当前边界：** 本批仅固化契约与验收矩阵；尚未引入事务接口，也未声称当前实现具备并发隔离。
@@ -2336,3 +2336,15 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 审查所有公开入口是否均通过同一 Session context，避免遗漏注册、引用获取、对象激活等操作。
 - [ ] 若未来引入 Session 内部并发保护，先定义重入行为；不得把互斥锁误当作 Host storage transaction。
 - **提交：** `0625dacb2b0a02e474fcfca0a5bd6b517ebc30e2`。
+
+
+### P10-HOST-REFERENCE-LEASE-IMPLEMENTATION — 可选 Host ByRef invocation lease 接入
+
+- [x] Runtime 新增兼容扩展 `ArgumentReferenceLease`，旧 `ArgumentReference` 实现不受影响。
+- [x] Host ByRef 入口在数组 metadata/Host Read 前获取 lease，覆盖 VBA 执行、Write 与补偿回滚。
+- [x] 按 identity 去重并稳定排序获取，逆序释放；获取失败时释放已获取 lease 且不触碰 Host 值。
+- [x] 增加稳定获取顺序、写回期间 lease 持有、获取失败清理测试。
+- [ ] 补充同 identity wrapper lease 去重、释放错误、panic/重入及多 location 部分提交测试。
+- [ ] 在可诊断 Go 1.23 CI 中完成定向、全量及 race 测试。
+- **提交：** `31f33db`、`3085768`、`19377a9`、`4b88736`、`ffb63f5`。
+- **边界：** lease 只保护主动实现扩展的 Host location；它不是多 location 原子事务，也不为旧 Adapter 自动增加隔离。
