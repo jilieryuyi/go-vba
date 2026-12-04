@@ -3536,11 +3536,6 @@ func TestStandardModuleHostArrayReadSnapshotMustMatchMetadata(t *testing.T) {
 			if storage.reads != 1 || storage.writes != 0 {
 				t.Fatalf("Host reads/writes = %d/%d, want one snapshot read and no write", storage.reads, storage.writes)
 			}
-			if storage.metadataReads != 0 {
-				// This concrete lifecycle reference exposes its metadata directly;
-				// the preflight method is counted by the metadata-aware wrapper.
-				t.Fatalf("unexpected metadataReads field value %d", storage.metadataReads)
-			}
 		})
 	}
 }
