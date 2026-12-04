@@ -1,3 +1,12 @@
+## 2026-12-05 — Host Property Get/Let/Set 错误处理集成覆盖
+
+- 新增 `TestHostPropertyGetLetSetErrorsReachVBAErrObject`，以真实 VBA 源码分别执行 Host Property Get、Property Let、Property Set 三种访问路径。
+- Host Dispatch 对三种 InvokeKind 均返回带元数据的 `runtime.HostError`（Number=4622、Description=`The document is read-only`、Source=`Office.Document.Content`）。VBA 过程通过 `On Error GoTo` 捕获，并读取 `Err.Number`、`Err.Description`、`Err.Source`；测试逐一校验三项元数据以及实际 Dispatch InvokeKind 顺序。
+- 代码提交：`7f7f2aea`（Get/Let 初始覆盖）、`419374bb`（扩展 Set）、`28e758f8`（测试命名）。本轮尚未取得本地或 CI 可诊断的 Go 测试结果。
+- 覆盖范围是 Host 错误经 Property Get/Let/Set 进入 VBA Err 对象的链路；并不代表已经实现 Office COM HRESULT 自动转换、所有 Property 参数组合或 Windows COM 适配层。
+
+---
+
 ## CI 复核 — 2026-12-05 HostError 端到端测试
 
 - 文档提交 `1c7c56fdee23111a99cfe5c13a4323c4c67c12b6` 对应 Actions Run `47381733128`（#5395），Job `145211366802`（Test Go 1.23）失败；GitHub 仍返回 `steps=null`、`logs_url=null`，没有可诊断的测试日志。
