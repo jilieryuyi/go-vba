@@ -1428,6 +1428,10 @@ func TestStandardModuleHostByRefArrayRollbackFailureIsStructured(t *testing.T) {
 	if len(writeFailure.RollbackErrors) != 1 || writeFailure.RollbackErrors[0].InputIndex != 1 || writeFailure.RollbackErrors[0].Err == nil {
 		t.Fatalf("structured rollback failures = %#v, want one failure for argument 1", writeFailure.RollbackErrors)
 	}
+	var rollbackFailure *HostArgumentRollbackError
+	if !errors.As(err, &rollbackFailure) || rollbackFailure.InputIndex != 1 {
+		t.Fatalf("errors.As rollback failure = %#v, want typed argument 1 failure", rollbackFailure)
+	}
 	if !strings.Contains(err.Error(), "rollback argument 1") {
 		t.Fatalf("error string %q does not retain rollback context", err)
 	}
