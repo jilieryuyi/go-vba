@@ -1,3 +1,12 @@
+## 2026-12-05 — Err.Raise 省略参数的跨过程再抛出
+
+- 新增 `TestErrRaiseInActiveCalleeHandlerPreservesOmittedMetadataToCaller`：被调过程先抛出错误 717，设置 Source、Description、HelpFile、HelpContext；其活动 Handler 再执行 `Err.Raise 718`，省略全部可选参数。最外层调用方 Handler 捕获 718，并验证四项元数据按 VBA 规范从未清除的 Err 属性继承，且 Resume Next 后继续执行。
+- 该覆盖将此前直接测试 `errObject.InvokeMember` 的参数继承规则扩展到真实 VBA 解析、过程调用、活动 Handler 向外传播和调用方捕获的完整链路。
+- 代码提交：`64f046ee88bed117871af77d99c28b18978024c3`。已复核 diff；尚无本地 Go 测试执行证据。
+- 规范依据：Microsoft Learn `Raise method` 明确规定，省略的参数若在 Err 对象中仍有未清除的属性值，则这些值用于新错误；MS-VBAL 对此有相同运行时语义。链接：https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/raise-method 和 https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/51d5d48c-8c9c-4a5d-a5f0-855eb28739f1。
+
+---
+
 ## 2026-12-05 — 活动 Handler 向外层搜索与 VBA 规范核对
 
 - 新增 `TestErrorInsideActiveMiddleHandlerSkipsToInactiveOuterHandler`：中间过程先捕获错误 715，使自己的 Handler 处于 active 状态；随后该 Handler 调用叶子过程，叶子触发错误 716。测试要求 716 越过中间过程的 active Handler，由最外层 enabled 且 inactive 的 Handler 捕获，并验证 Number/Source/Description、恢复后的后续执行及过程帧状态。
