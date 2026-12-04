@@ -1450,7 +1450,7 @@ func (r *panicVersionedHostArrayReference) ReadArrayWithMetadataAndVersion() (ru
 func (r *panicVersionedHostArrayReference) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
 	r.writes++
 	if expected != fmt.Sprintf("%d", r.version) {
-		return "", runtime.ErrHostArrayVersionConflict
+		return "", fmt.Errorf("versioned array token mismatch")
 	}
 	r.value = value.Clone()
 	r.metadata = metadata.Clone()
