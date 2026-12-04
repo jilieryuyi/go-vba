@@ -8008,3 +8008,4 @@
 - 断言内层错误映射保留 Number/Source/Description；内层失败不会提交其 ByRef staging；内层 Lease 被释放；外层过程仍按自己的模块上下文执行并成功写回；最终调用深度、执行深度、调用栈和当前模块均恢复。
 - 提交：`7ab97f94aeaaa80afa4ee22d08d492e00bfe9e0c`（初始测试）、`dcbc842a189474e4cadb9a8ef1702477bbb0098f`、`199784eb19c7102434429a245f0a16fd132bbf8f`、`d1506173a82d68b9ebd031bbe5ce09bd1a3c9f22`、`7520400e6e8211a6095d973cff8666345843da0c`、`fe014f2fcc726886123a1eca0c0e3f13cd00ee40`（测试修订与格式/转义修正）。
 - 未运行本地 Go 测试；待检查最新 Actions 结果。此前 CI 的 steps/logs 缺失问题仍需独立诊断。
+- `fe014f2` 对应 Go 1.23 workflow Run #6040 结束为 failure；Job `145405136622` 的 `steps=null`、`logs_url=null`，下载日志返回 `BlobNotFound`。Check Run 有一条 annotation，但当前 GitHub 连接无法读取 annotations 内容。无法判断是否由测试失败导致，新增回归仍未获得有效执行证据。
