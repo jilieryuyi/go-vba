@@ -1,3 +1,11 @@
+## 2026-12-04 — Host ByRef 固定数组 Erase 语义
+
+- 新增 `TestStandardModuleHostByRefFixedArrayEraseRetainsBoundsAndResetsElements`，通过标准模块 Host ByRef 数组入口执行真实 VBA 语句 `Erase values`。
+- 测试区分动态数组与固定数组：固定数组 Erase 后仍保持已分配状态和原 bounds，所有元素恢复声明默认值；Host 引用仍只读取/写回一次，bounds 元数据保持一致。
+- 测试提交：`28c2682`。本轮没有本地 Go 工具链结果，且该提交尚未关联到 push workflow run；因此定向测试、`go test ./...`、`go vet ./...` 均未验证，不标记通过。
+
+---
+
 ## 2026-12-04 — Host ByRef 类型预检恢复类模块声明作用域
 
 - 新增 hostByRefParameterTypeKeyForClass：Host 调用类实例过程时，临时以 classDefinition 的模块、Project identity 和 UDT 声明表建立静态声明作用域，仅用于 ByRef 声明类型身份解析；defer 恢复原 currentModule，避免污染调用方执行上下文。
