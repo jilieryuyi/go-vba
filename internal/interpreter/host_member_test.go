@@ -492,3 +492,27 @@ func TestRegisterExternalPropertyGetAndPutForSameMember(t *testing.T) {
 		t.Fatalf("Get, Put and PutRef bindings for same property should coexist: %v", err)
 	}
 }
+
+func TestRegisteredExternalByRefParenthesesUseDetachedTemporary(t *testing.T) {
+	host := &byRefDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{BYREF-HOST-PAREN}", Version: "1.0", LCID: "0"},
+		Name: "ByRefHost",
+		Types: []typelib.Type{{Name: "IByRefHost", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{{Name: "target", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true}},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("counter", runtime.Long(7)); err != nil { t.Fatal(err) }
+	if _, err := ctx.Evaluate(parseExpressionForContext("host.Mutate((counter))")); err != nil { t.Fatal(err) }
+	value, err := ctx.Resolve("counter")
+	if err != nil { t.Fatal(err) }
+	number, _ := value.Int64()
+	if number != 7 { t.Fatalf("parenthesized ByRef temporary leaked write-back: %d", number) }
+	if host.request.Arguments[0].Reference == nil { t.Fatal("parenthesized ByRef did not receive detached temporary reference") }
+}
