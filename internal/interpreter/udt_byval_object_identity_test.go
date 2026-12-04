@@ -241,3 +241,56 @@ func TestByValVariantArrayDeepCopiesNestedUDTAndPreservesHostObjectIdentity(t *t
 		t.Fatalf("nested UDT host object calls = %d, want 1", counter.calls)
 	}
 }
+
+
+func TestByRefVariantArrayForwardsNestedUDTMutationAcrossProcedureFrames(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	values := runtime.Array([]runtime.Variant{
+		runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+			"Count": runtime.Long(5),
+		}),
+	})
+	if err := ctx.DeclareVariable("values", values); err != nil {
+		t.Fatal(err)
+	}
+	variantByRef := func(name string) *ast.Parameter {
+		return &ast.Parameter{
+			Name: name, Passing: ast.ByRef,
+			Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+		}
+	}
+	module := &ast.Module{
+		Name: "ByRefVariantArrayNestedUDTForwarding",
+		Declarations: []ast.Declaration{
+			procedure("MutateNestedRecord", ast.SubProcedure,
+				[]*ast.Parameter{variantByRef("items")}, nil,
+				"items(0).Count = items(0).Count + 10"),
+			procedure("ForwardNestedRecord", ast.SubProcedure,
+				[]*ast.Parameter{variantByRef("items")}, nil,
+				"MutateNestedRecord items"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute([]ast.Statement{
+		&ast.ExpressionStatement{Expression: parseExpressionForContext("ForwardNestedRecord(values)")},
+	}); err != nil {
+		t.Fatalf("forward ByRef Variant array through two procedure frames: %v", err)
+	}
+	got, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := got.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := record.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := count.Int64(); numberErr != nil || number != 15 {
+		t.Fatalf("caller values(0).Count = %v, %v; want 15 after nested ByRef forwarding", count, numberErr)
+	}
+}
