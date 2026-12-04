@@ -3984,3 +3984,9 @@
 - Executing `items(9) = 11` dispatches Property Put, with the index and rhs value in their expected argument slots. Together with the prior PutRef test, both setter-only assignment kinds are now covered.
 - Test commit: 51818c33.
 - Next: test named index arguments and optional parameters on setter-only defaults; then verify ByRef/optional binding and proceed to context-sensitive implicit default-value coercion.
+
+## 2026-12-04 — Named and Optional default-property arguments
+- Added TestExternalDefaultPropertyNamedIndexAndOptionalParameter.
+- Real VBA source `items(index:=9) = 11` targets a Property Put signature with required index, Optional Variant locale, and final rhs.
+- Assertions cover parameter declaration order, named index mapping, Missing preservation for omitted locale, and correct rhs placement.
+- Commit: fb78febd. Next: add explicit Missing placeholder and ByRef index tests; inspect ParamArray edge cases before implementing context-sensitive implicit default-member coercion.
