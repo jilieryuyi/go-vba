@@ -961,3 +961,72 @@ func TestExplicitErrRaiseInsideCalleeHandlerPreservesMetadataForCallerHandler(t 
 		t.Fatalf("call stack leaked after nested handler failure: %+v", ctx.callStack)
 	}
 }
+
+
+func TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"capturedNumber": runtime.Long(0),
+		"capturedSource": runtime.String(""),
+		"capturedDescription": runtime.String(""),
+		"result": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Name: "CalleeGoToZero", Declarations: []ast.Declaration{
+		procedure("DisableLocalHandler", ast.SubProcedure, nil, nil,
+			"On Error GoTo ChildHandler\n"+
+				"missingBeforeDisable = 1\n"+
+				"GoTo ChildDone\n"+
+				"ChildHandler:\n"+
+				"On Error GoTo 0\n"+
+				"missingAfterDisable = 2\n"+
+				"ChildDone:"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo CallerHandler\n"+
+			"DisableLocalHandler()\n"+
+			"result = 1\nGoTo Done\n"+
+			"CallerHandler:\n"+
+			"capturedNumber = Err.Number\n"+
+			"capturedSource = Err.Source\n"+
+			"capturedDescription = Err.Description\n"+
+			"Resume Next\n"+
+			"Done:\nresult = 42",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("caller handler should receive error after callee disables its handler: %v", err)
+	}
+	for name, want := range map[string]int64{"capturedNumber": 5, "result": 42} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"capturedSource": "DisableLocalHandler",
+		"capturedDescription": "Variable not defined",
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
+	if ctx.handlerActive || ctx.errorLabel != "" {
+		t.Fatalf("handler state leaked after caller Resume Next: active=%v label=%q", ctx.handlerActive, ctx.errorLabel)
+	}
+	if len(ctx.callStack) != 0 {
+		t.Fatalf("call stack leaked: %+v", ctx.callStack)
+	}
+}
