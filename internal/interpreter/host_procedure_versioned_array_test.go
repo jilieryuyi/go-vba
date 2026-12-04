@@ -1,0 +1,157 @@
+package interpreter
+
+import (
+	"errors"
+	"reflect"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+type versionedHostArrayTestReference struct {
+	identity string
+	value runtime.Variant
+	metadata runtime.ArrayArgumentMetadata
+	version string
+	snapshotCalls int
+	compareCalls int
+	legacyReads int
+	legacyWrites int
+	conflictOnFirstCompare bool
+	externalValue runtime.Variant
+	externalMetadata runtime.ArrayArgumentMetadata
+}
+
+func (r *versionedHostArrayTestReference) ArgumentReferenceIdentity() string { return r.identity }
+func (r *versionedHostArrayTestReference) Read() (runtime.Variant, error) {
+	r.legacyReads++
+	return r.value.Clone(), nil
+}
+func (r *versionedHostArrayTestReference) Write(value runtime.Variant) error {
+	r.legacyWrites++
+	r.value = value.Clone()
+	return nil
+}
+func (r *versionedHostArrayTestReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	return r.metadata.Clone(), nil
+}
+func (r *versionedHostArrayTestReference) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
+	r.snapshotCalls++
+	return r.value.Clone(), r.metadata.Clone(), r.version, nil
+}
+func (r *versionedHostArrayTestReference) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
+	r.compareCalls++
+	if r.conflictOnFirstCompare && r.compareCalls == 1 {
+		r.value = r.externalValue.Clone()
+		r.metadata = r.externalMetadata.Clone()
+		r.version = r.version + "-external"
+		return r.version, runtime.ErrHostArrayVersionConflict
+	}
+	if expected != r.version {
+		return r.version, runtime.ErrHostArrayVersionConflict
+	}
+	r.value = value.Clone()
+	r.metadata = metadata.Clone()
+	r.version = r.version + "-next"
+	return r.version, nil
+}
+
+var _ runtime.VersionedArrayArgumentReference = (*versionedHostArrayTestReference)(nil)
+
+func newVersionedArrayTestFixture(t *testing.T, moduleName, body string, withMarker bool) (*EvaluationContext, *versionedHostArrayTestReference, *transactionalHostScalarReference) {
+	t.Helper()
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	params := []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}}}
+	if withMarker {
+		params = append(params, &ast.Parameter{Name: "marker", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef})
+	}
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{procedure("Mutate", ast.SubProcedure, params, nil, body)},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	_ = value.SetArrayAt([]int64{0}, runtime.Long(10))
+	_ = value.SetArrayAt([]int64{1}, runtime.Long(20))
+	array := &versionedHostArrayTestReference{
+		identity: "versioned-" + moduleName,
+		value: value,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+		version: "v1",
+	}
+	events := []string{}
+	marker := &transactionalHostScalarReference{
+		identity: "marker-" + moduleName,
+		value: runtime.Long(5),
+		failAt: map[int]error{},
+		events: &events,
+		name: "marker",
+	}
+	return ctx, array, marker
+}
+
+func TestHostProcedureVersionedArrayUsesAtomicSnapshotAndCASForReDim(t *testing.T) {
+	const moduleName = "HostVersionedArrayReDim"
+	ctx, array, _ := newVersionedArrayTestFixture(t, moduleName, "ReDim Preserve values(-1 To 3): values(3) = 44", false)
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+	})
+	if err != nil { t.Fatalf("invoke: %v", err) }
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 3}}
+	gotBounds, err := array.value.ArrayBounds()
+	if err != nil || !reflect.DeepEqual(gotBounds, wantBounds) { t.Fatalf("Host bounds = %#v, %v; want %#v", gotBounds, err, wantBounds) }
+	if !reflect.DeepEqual(array.metadata.Bounds, wantBounds) { t.Fatalf("Host metadata bounds = %#v, want %#v", array.metadata.Bounds, wantBounds) }
+	if array.snapshotCalls != 1 || array.compareCalls != 1 || array.legacyReads != 0 || array.legacyWrites != 0 {
+		t.Fatalf("snapshot/CAS/legacy read/write = %d/%d/%d/%d, want 1/1/0/0", array.snapshotCalls, array.compareCalls, array.legacyReads, array.legacyWrites)
+	}
+	if array.version != "v1-next" { t.Fatalf("version = %q, want v1-next", array.version) }
+	if len(updated) != 1 || updated[0].Value.Kind() != runtime.ArrayKind { t.Fatalf("updated args = %#v", updated) }
+}
+
+func TestHostProcedureVersionedArrayConflictPreservesExternalMutation(t *testing.T) {
+	const moduleName = "HostVersionedArrayConflict"
+	ctx, array, _ := newVersionedArrayTestFixture(t, moduleName, "ReDim Preserve values(-1 To 3): values(3) = 44", false)
+	externalBounds := []runtime.ArrayBound{{Lower: 10, Upper: 11}}
+	external, err := runtime.ArrayWithBounds(externalBounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	_ = external.SetArrayAt([]int64{10}, runtime.Long(777))
+	array.conflictOnFirstCompare = true
+	array.externalValue = external
+	array.externalMetadata = runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: externalBounds}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+	})
+	if !errors.Is(err, runtime.ErrHostArrayVersionConflict) { t.Fatalf("error = %v, want array version conflict", err) }
+	gotBounds, boundsErr := array.value.ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(gotBounds, externalBounds) { t.Fatalf("external bounds overwritten: %#v, %v", gotBounds, boundsErr) }
+	value, getErr := array.value.ArrayAt([]int64{10})
+	if getErr != nil { t.Fatal(getErr) }
+	if got, _ := value.Int64(); got != 777 { t.Fatalf("external value = %v, want 777", value) }
+	if array.compareCalls != 1 || array.version != "v1-external" { t.Fatalf("compare calls/version = %d/%q", array.compareCalls, array.version) }
+}
+
+func TestHostProcedureVersionedArrayRollbackUsesPostCommitToken(t *testing.T) {
+	const moduleName = "HostVersionedArrayRollback"
+	ctx, array, marker := newVersionedArrayTestFixture(t, moduleName, "ReDim Preserve values(-1 To 3): values(3) = 44: marker = marker + 1", true)
+	marker.failAt[1] = errors.New("marker commit failed")
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+		{Value: runtime.Empty(), Reference: marker},
+	})
+	if err == nil { t.Fatal("expected marker commit failure") }
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) || writeErr.InputIndex != 2 { t.Fatalf("write error = %#v, %v", writeErr, err) }
+	if writeErr.StorageMayBeInconsistent() { t.Fatalf("successful array rollback marked inconsistent: %#v", writeErr.RollbackErrors) }
+	if array.compareCalls != 2 { t.Fatalf("array CAS calls = %d, want commit + rollback", array.compareCalls) }
+	if array.version != "v1-next-next" { t.Fatalf("version after rollback = %q", array.version) }
+	if !reflect.DeepEqual(array.metadata.Bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) { t.Fatalf("array metadata not restored: %#v", array.metadata) }
+	bounds, boundsErr := array.value.ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) { t.Fatalf("array value not restored: %#v, %v", bounds, boundsErr) }
+}
