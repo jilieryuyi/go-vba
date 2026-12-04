@@ -5559,6 +5559,6 @@
 - 新增 `ValidateProjectSemantics`，供项目加载和运行时注册边界使用：复用同一项目分析结果，汇总所有 Error 级诊断并返回 `ProjectValidationError`；Warning/Info 不会阻止验证通过。
 - 验证失败时仍返回 `ProjectAnalysis`，调用方可以同时展示完整诊断、模块选项和引用解析上下文，不必重新执行分析。
 - 新增测试覆盖：多条错误诊断汇总、保留分析结果、错误类型与错误消息，以及无错误项目通过验证。
-- 代码提交：`883b14450d95c5625452f1e3a36c9b8c2ab70a77`、`8cc57da6725da915b0158ff2d09c50c4df1cb369`、`859a2d291b276880db3cbd559745e517c3bce67b`。
+- 代码提交：`883b14450d95c5625452f1e3a36c9b8c2ab70a77`、`8cc57da6725da915b0158ff2d09c50c4df1cb369`、`859a2d291b276880db3cbd559745e517c3bce67b`、`6be844a6e3772ef5cf63096d318aef0702737a66`。
 - 当前尚未取得可验证的 Go 测试、gofmt、go vet 结果；GitHub Actions 的 Runner/Job 日志问题仍需单独处理。本项不标记为测试通过。
 - 下一步：在项目注册 API 中接入该验证边界，并统一多模块/类模块的预检与原子注册；不能在单模块注册入口构造不完整项目作用域。
