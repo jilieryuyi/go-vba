@@ -376,3 +376,82 @@ func TestArrayDefaultDeepCopySurvivesCloneAndReDim(t *testing.T) {
 		t.Fatalf("sibling element Count = %v, %v; want independent value 4", otherCount, err)
 	}
 }
+
+// ReDim Preserve must retain existing UDT element values and initialize
+// newly exposed slots from the array's independent declaration default.
+func TestReDimPreserveUsesNestedUDTArrayDefaultForNewElements(t *testing.T) {
+	hostObject := &cloneIdentityObject{value: 8}
+	defaultValue := UserDefinedValueWithIdentity("Record", "project.module.record", map[string]Variant{
+		"Count": Long(3),
+		"Nested": UserDefinedValue("Details", map[string]Variant{
+			"Label": String("fresh"),
+		}),
+		"Host": ObjectValue(hostObject),
+	})
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 2, Upper: 2}}, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	existing, err := array.ArrayAt([]int64{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := existing.SetField("Count", Long(77)); err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{2}, existing); err != nil {
+		t.Fatal(err)
+	}
+
+	grown, err := array.ReDim([]ArrayBound{{Lower: 2, Upper: 4}}, true)
+	if err != nil {
+		t.Fatalf("ReDim Preserve nested UDT array: %v", err)
+	}
+	preserved, err := grown.ArrayAt([]int64{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	preservedCount, err := preserved.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := preservedCount.Int64(); err != nil || got != 77 {
+		t.Fatalf("preserved element Count = %v, %v; want 77", preservedCount, err)
+	}
+
+	for _, index := range []int64{3, 4} {
+		added, err := grown.ArrayAt([]int64{index})
+		if err != nil {
+			t.Fatalf("read newly allocated element %d: %v", index, err)
+		}
+		count, err := added.Field("Count")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := count.Int64(); err != nil || got != 3 {
+			t.Fatalf("new element %d Count = %v, %v; want declaration default 3", index, count, err)
+		}
+		nested, err := added.Field("Nested")
+		if err != nil {
+			t.Fatal(err)
+		}
+		label, err := nested.Field("Label")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := label.Text(); err != nil || got != "fresh" {
+			t.Fatalf("new element %d nested Label = %q, %v; want fresh", index, got, err)
+		}
+		objectValue, err := added.Field("Host")
+		if err != nil {
+			t.Fatal(err)
+		}
+		object, err := objectValue.Object()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if object != hostObject {
+			t.Fatalf("new element %d Host identity changed: got %p, want %p", index, object, hostObject)
+		}
+	}
+}
