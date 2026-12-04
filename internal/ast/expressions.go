@@ -86,7 +86,8 @@ func (*IndexExpression) expressionNode() {}
 
 type NewExpression struct {
 	NodeBase
-	TypeName string
+	TypeName        string
+	ProjectIdentity string
 }
 
 func (*NewExpression) expressionNode() {}

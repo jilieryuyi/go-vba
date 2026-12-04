@@ -565,6 +565,22 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 	if c == nil || c.Variables == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
+	if strings.HasPrefix(strings.ToLower(name), "__new_class_identity__:") {
+		payload := name[len("__new_class_identity__:"):]
+		projectIdentity, className, ok := strings.Cut(payload, "\x00")
+		if !ok || strings.TrimSpace(projectIdentity) == "" || strings.TrimSpace(className) == "" {
+			return runtime.Variant{}, fmt.Errorf("%w: invalid identity-bound New expression", ErrUnsupportedStatement)
+		}
+		// Host factories retain precedence over language Class construction,
+		// including when semantic analysis has bound a project-owned Class.
+		if factory := c.objectFactories[normalizeIdentifier(className)]; factory != nil {
+			object, err := factory()
+			if err != nil { return runtime.Variant{}, err }
+			if object == nil { return runtime.Nothing(), nil }
+			return runtime.ObjectValue(object), nil
+		}
+		return c.NewClassInstanceByIdentity(projectIdentity, className)
+	}
 	if strings.HasPrefix(strings.ToLower(name), "__new_class__:") {
 		className := name[len("__new_class__:"):]
 		if factory := c.objectFactories[normalizeIdentifier(className)]; factory != nil {

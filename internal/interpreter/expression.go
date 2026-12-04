@@ -71,7 +71,11 @@ func evaluateExpression(
 		if resolve == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: New %s requires an evaluation context", ErrUnsupportedExpression, node.TypeName)
 		}
-		value, err := resolve("__new_class__:" + node.TypeName)
+		lookup := "__new_class__:" + node.TypeName
+		if strings.TrimSpace(node.ProjectIdentity) != "" {
+			lookup = "__new_class_identity__:" + node.ProjectIdentity + "\x00" + node.TypeName
+		}
+		value, err := resolve(lookup)
 		if err != nil {
 			return runtime.Variant{}, err
 		}

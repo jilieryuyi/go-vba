@@ -73,3 +73,13 @@ func TestResolveNewExpressionLooksUpClassName(t *testing.T) {
 		t.Fatalf("New expression bindings = %#v", bindings)
 	}
 }
+
+func TestResolveNewExpressionBindsOwningProjectIdentity(t *testing.T) {
+	scope := NewScope("Project", ProjectScope, nil)
+	class := &Symbol{Name: "Customer", Kind: ClassSymbol, ProjectIdentity: "project.crm"}
+	if err := scope.Declare(class); err != nil { t.Fatal(err) }
+	expression := &ast.NewExpression{TypeName: "customer"}
+	bindings := ResolveExpression(expression, scope)
+	if len(bindings) != 1 || bindings[0].Symbol != class { t.Fatalf("New expression bindings = %#v", bindings) }
+	if got, want := expression.ProjectIdentity, "project.crm"; got != want { t.Fatalf("New expression project identity = %q, want %q", got, want) }
+}

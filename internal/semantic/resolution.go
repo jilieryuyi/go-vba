@@ -33,7 +33,12 @@ func ResolveExpression(expression ast.Expression, scope *Scope) []IdentifierBind
 		case *ast.IdentifierExpression:
 			bindings = append(bindings, IdentifierBinding{Name: node.Name, Node: node, Symbol: lookup(node.Name)})
 		case *ast.NewExpression:
-			bindings = append(bindings, IdentifierBinding{Name: node.TypeName, Node: node, Symbol: lookup(node.TypeName)})
+			symbol := lookup(node.TypeName)
+			node.ProjectIdentity = ""
+			if symbol != nil && symbol.Kind == ClassSymbol {
+				node.ProjectIdentity = symbol.ProjectIdentity
+			}
+			bindings = append(bindings, IdentifierBinding{Name: node.TypeName, Node: node, Symbol: symbol})
 		case *ast.UnaryExpression:
 			visit(node.Operand)
 		case *ast.BinaryExpression:
