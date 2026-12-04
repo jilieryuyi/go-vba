@@ -3826,3 +3826,15 @@
 - 新增测试覆盖 pathname/class 参数、已存在对象身份、无 resolver、空参数、Missing 参数保留、非法返回类型和 resolver 重复注册。
 - 提交：`109eaca`、`28e7e65`、`bb710d0`、`944b392`、`992ccf2`、`e076977`。
 - 待验证：gofmt 与 Go 1.23 测试。建议先执行 `gofmt -w internal/interpreter/context.go internal/interpreter/builtin_functions.go internal/interpreter/object_reference.go internal/interpreter/external_registry_test.go`，再执行 `go test ./internal/interpreter ./internal/runtime ./internal/typelib`、`go test ./...`、`go vet ./...`。
+
+ 
+## 2026-12-04 — 外部 Automation 对象接口视图
+
+- 新增 `externalInterfaceView`：为外部宿主对象创建静态 VBA 接口视图，视图的 `VBATypeName()` 返回所查询的接口名，成员绑定因此可以按接口 TypeName 命中。
+- 新增 `EvaluationContext.QueryExternalInterface(value, interfaceName)`：只接受 Object/Nothing；Nothing 保持 Nothing；必须由宿主对象的 `runtime.ObjectInterfaceProvider` 明确报告支持目标接口，否则拒绝查询。
+- 视图转发 `runtime.DispatchMemberInvoker.InvokeDispatch` 到原始宿主对象，保留原始 DISPID、InvokeKind、TypeName 和参数请求；通过 `runtime.ObjectIdentityProvider` 保持 VBA 对象身份不变。
+- 这是一种 host-neutral 接口查询 contract，不直接依赖 COM IUnknown/QueryInterface，也不假设 GoVBA 管理 COM 引用计数。宿主可在自己的 `ImplementsVBAType` 中桥接真实接口查询。
+- 新增测试覆盖接口视图静态类型、原始对象身份、DispatchRequest 转发，以及 Nothing/不支持接口/标量/空接口名拒绝行为。
+- 提交：`6416347`、`417e093`，以及后续断言修正提交。
+- 注意：本 API 是宿主可调用的显式接口视图入口；目前还没有把所有 VBA 变量声明的接口类型自动转换接入此入口。后续需要在类型赋值和参数传递时统一接入 QueryExternalInterface，同时补上 Type Library 接口注册校验。
+- 待验证：Go 1.23 环境执行 gofmt、解释器测试和全量测试。
