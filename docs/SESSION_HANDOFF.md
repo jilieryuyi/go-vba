@@ -3665,3 +3665,13 @@
 - 提交：`6270af36`（runtime contract）、`7a8b0d7a`（interpreter integration）、`4f6bc726`（test）。
 - 当前 Type Library metadata 还未进入该调用路径，因此 Library/Type/DISPID 暂空；ByRef/Direction/Optional/Default 槽位先建立承载结构，未声称已实现回写。
 - 未获得有效 Go Runner 测试结果。下轮优先审查 Type Library external symbol 如何在 Project/semantic resolution 中关联到 receiver/member，再把 BindExternalMember 输出映射到 DispatchRequest；同时扩展 Property Get/Put/PutRef 写路径，不能把当前普通 Call 的 Method 默认值误用于属性赋值。
+
+
+## 下一轮交接：外部 Dispatch 元数据映射（2026-12-04）
+- 最新实现：`BuildExternalDispatchRequest(bound, slots)` 位于 `internal/interpreter/external_dispatch.go`。
+- 它将 semantic BoundExternalMember/BoundExternalArgument 映射到 runtime DispatchRequest；runtime DispatchArgument 现在额外携带 ParameterType、IsLCID、IsRetval、IsParamArray。
+- 该 mapper 不自动连接 EvaluationContext。当前 EvaluationContext 不持有 ProjectScopes 或 external symbol resolver，且 receiver/member AST 尚未做静态类型绑定。下一步先设计显式注入的只读 resolver/Project execution context，避免在每次调用时全局猜测同名成员。
+- 参数值必须是 runtime.Variant；opaque any 被明确拒绝。LCID/retval 标记为隐藏槽并填充 Missing sentinel，Adapter 决定 LCID 注入及 retval 输出处理。
+- 属性 InvokeKind 映射已由纯函数覆盖，但解释器 property read/assignment 尚未接入 DispatchMemberInvoker。
+- ByRef 仅传递声明标志，尚无稳定 LValue handle 或调用后回写。
+- 本轮 Go 测试未运行，不能声称通过。先对 mapper/测试执行 gofmt、定向测试和全量测试，再继续扩展。
