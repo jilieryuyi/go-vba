@@ -5085,3 +5085,12 @@
 - Commit: `33fadb7`.
 - Latest Actions run should be inspected for runner allocation and Go output. No local Go toolchain result is available; do not mark the test as passing until it is actually executed.
 - Next: extend rollback behavior to UDT and Enum typed aliases (including identity preservation after rollback), then move from Host member invocation into standard-module procedure Host invocation so both entry paths share the same contract.
+
+# 2026-12-04 Host ByRef aliases through Implements interface views
+
+- Added `TestImplementsInterfaceViewHostByRefAliasesShareOneCallerLocation` in `internal/interpreter/interface_view_test.go`.
+- The test creates a class implementing an interface whose parameter names differ from the implementation's private method names. It obtains the public `HostObject` through `HostObjectFromVariant`, calls the interface member using named Host arguments, and supplies the same identified Host reference twice.
+- It checks interface-name remapping, shared staged storage, one snapshot read, one commit write, and final values returned in the original supplied argument order.
+- Commit: `3353af0`.
+- This verifies that interface dispatch delegates to the same ByRef alias lifecycle as concrete class dispatch. CI status must be checked; no local Go test result is available.
+- Next: add negative interface-view alias preflight coverage (mismatched parameter declarations must reject before Host reads), then investigate standard-module Host invocation support without weakening the existing `VariableReference`-based project bridge.
