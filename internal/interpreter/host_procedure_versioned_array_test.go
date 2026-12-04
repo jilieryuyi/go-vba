@@ -16,7 +16,9 @@ type versionedHostArrayTestReference struct {
 	metadata runtime.ArrayArgumentMetadata
 	version string
 	snapshotCalls int
+	metadataCalls int
 	compareCalls int
+	emptyCommitToken bool
 	legacyReads int
 	legacyWrites int
 	conflictOnFirstCompare bool
@@ -35,6 +37,7 @@ func (r *versionedHostArrayTestReference) Write(value runtime.Variant) error {
 	return nil
 }
 func (r *versionedHostArrayTestReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	r.metadataCalls++
 	return r.metadata.Clone(), nil
 }
 func (r *versionedHostArrayTestReference) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
@@ -55,6 +58,9 @@ func (r *versionedHostArrayTestReference) CompareAndWriteArray(expected string, 
 	r.value = value.Clone()
 	r.metadata = metadata.Clone()
 	r.version = r.version + "-next"
+	if r.emptyCommitToken && r.compareCalls == 1 {
+		return "", nil
+	}
 	return r.version, nil
 }
 
@@ -154,4 +160,48 @@ func TestHostProcedureVersionedArrayRollbackUsesPostCommitToken(t *testing.T) {
 	if !reflect.DeepEqual(array.metadata.Bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) { t.Fatalf("array metadata not restored: %#v", array.metadata) }
 	bounds, boundsErr := array.value.ArrayBounds()
 	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) { t.Fatalf("array value not restored: %#v, %v", bounds, boundsErr) }
+}
+
+
+func TestHostProcedureVersionedArrayRejectsEmptySnapshotTokenBeforeVBA(t *testing.T) {
+	const moduleName = "HostVersionedArrayEmptySnapshotToken"
+	ctx, array, _ := newVersionedArrayTestFixture(t, moduleName, "ReDim Preserve values(-1 To 3): values(3) = 44", false)
+	array.version = ""
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+	})
+	if !errors.Is(err, runtime.ErrHostArrayVersionTokenInvalid) {
+		t.Fatalf("error = %v, want invalid array version token", err)
+	}
+	if array.snapshotCalls != 1 || array.compareCalls != 0 || array.legacyReads != 0 || array.legacyWrites != 0 {
+		t.Fatalf("snapshot/CAS/legacy read/write = %d/%d/%d/%d; VBA staging must not proceed", array.snapshotCalls, array.compareCalls, array.legacyReads, array.legacyWrites)
+	}
+	bounds, boundsErr := array.value.ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+		t.Fatalf("Host value changed before VBA invocation: %#v, %v", bounds, boundsErr)
+	}
+}
+
+func TestHostProcedureVersionedArrayEmptyCommitTokenReportsUncertainty(t *testing.T) {
+	const moduleName = "HostVersionedArrayEmptyCommitToken"
+	ctx, array, _ := newVersionedArrayTestFixture(t, moduleName, "ReDim Preserve values(-1 To 3): values(3) = 44", false)
+	array.emptyCommitToken = true
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+	})
+	if !errors.Is(err, runtime.ErrHostArrayVersionTokenInvalid) {
+		t.Fatalf("error = %v, want invalid array version token", err)
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) || !writeErr.StorageMayBeInconsistent() {
+		t.Fatalf("write error must report unknown storage state: %#v (%v)", writeErr, err)
+	}
+	if array.compareCalls != 1 {
+		t.Fatalf("CAS calls = %d, want one; unsafe blind rollback must not occur", array.compareCalls)
+	}
+	bounds, boundsErr := array.value.ArrayBounds()
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 3}}
+	if boundsErr != nil || !reflect.DeepEqual(bounds, wantBounds) {
+		t.Fatalf("successful but un-tokened commit value bounds = %#v, %v; want %#v", bounds, boundsErr, wantBounds)
+	}
 }
