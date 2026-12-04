@@ -12,21 +12,21 @@ import (
 )
 
 type versionedHostArrayTestReference struct {
-	identity string
-	value runtime.Variant
-	metadata runtime.ArrayArgumentMetadata
-	version string
-	snapshotCalls int
-	metadataCalls int
-	compareCalls int
-	emptyCommitToken bool
+	identity                string
+	value                   runtime.Variant
+	metadata                runtime.ArrayArgumentMetadata
+	version                 string
+	snapshotCalls           int
+	metadataCalls           int
+	compareCalls            int
+	emptyCommitToken        bool
 	emptyTokenOnCompareCall int
-	legacyReads int
-	legacyWrites int
-	conflictOnFirstCompare bool
-	conflictOnCompareCall int
-	externalValue runtime.Variant
-	externalMetadata runtime.ArrayArgumentMetadata
+	legacyReads             int
+	legacyWrites            int
+	conflictOnFirstCompare  bool
+	conflictOnCompareCall   int
+	externalValue           runtime.Variant
+	externalMetadata        runtime.ArrayArgumentMetadata
 }
 
 func (r *versionedHostArrayTestReference) ArgumentReferenceIdentity() string { return r.identity }
