@@ -1677,3 +1677,107 @@ func TestHostProcedureSecondVersionedArrayCASPanicRollsBackEarlierArray(t *testi
 		t.Fatalf("marker value/writes = %v/%d, want unchanged 5/0", got, marker.writes)
 	}
 }
+
+
+func TestHostProcedureThreeVersionedArraysAggregateReverseRollbackConflicts(t *testing.T) {
+	const moduleName = "HostThreeVersionedArrayRollbackConflicts"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	params := []*ast.Parameter{
+		{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+		{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+		{Name: "third", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+	}
+	body := "first(0) = 101: second(0) = 202: third(0) = 303"
+	module := &ast.Module{Name: moduleName, Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{procedure("Mutate", ast.SubProcedure, params, nil, body)}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	newArray := func(identity string, externalValue int64) *versionedHostArrayTestReference {
+		value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := value.SetArrayAt([]int64{0}, runtime.Long(10)); err != nil {
+			t.Fatal(err)
+		}
+		if err := value.SetArrayAt([]int64{1}, runtime.Long(20)); err != nil {
+			t.Fatal(err)
+		}
+		external, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := external.SetArrayAt([]int64{0}, runtime.Long(externalValue)); err != nil {
+			t.Fatal(err)
+		}
+		return &versionedHostArrayTestReference{
+			identity: identity,
+			value: value,
+			metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+			version: "v1",
+			conflictOnCompareCall: 2,
+			externalValue: external,
+			externalMetadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+		}
+	}
+	first := newArray("three-array-first", 901)
+	second := newArray("three-array-second", 902)
+	third := newArray("three-array-third", 903)
+	third.conflictOnCompareCall = 1 // third's initial commit conflicts before any third-array write.
+	third.conflictOnFirstCompare = true
+
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+		{Value: runtime.Empty(), Reference: third},
+	})
+	if !errors.Is(invokeErr, runtime.ErrHostArrayVersionConflict) {
+		t.Fatalf("invoke error = %v, want initial third-array version conflict", invokeErr)
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(invokeErr, &writeErr) || writeErr.InputIndex != 3 {
+		t.Fatalf("write error = %#v, want primary failure at third argument", writeErr)
+	}
+	if len(writeErr.RollbackErrors) != 2 {
+		t.Fatalf("rollback errors = %#v, want both earlier array compensation conflicts", writeErr.RollbackErrors)
+	}
+	if got := []int{writeErr.RollbackErrors[0].InputIndex, writeErr.RollbackErrors[1].InputIndex}; !reflect.DeepEqual(got, []int{2, 1}) {
+		t.Fatalf("rollback input order = %v, want reverse commit order [2 1]", got)
+	}
+	for _, rollbackErr := range writeErr.RollbackErrors {
+		if !errors.Is(rollbackErr, runtime.ErrHostArrayVersionConflict) {
+			t.Errorf("rollback error for input %d lost version conflict: %v", rollbackErr.InputIndex, rollbackErr)
+		}
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("two failed compensations must report potentially inconsistent Host storage")
+	}
+	if first.compareCalls != 2 || second.compareCalls != 2 || third.compareCalls != 1 {
+		t.Fatalf("CAS calls first/second/third = %d/%d/%d, want 2/2/1", first.compareCalls, second.compareCalls, third.compareCalls)
+	}
+	for _, item := range []struct {
+		name string
+		ref *versionedHostArrayTestReference
+		want int64
+	}{
+		{name: "first", ref: first, want: 901},
+		{name: "second", ref: second, want: 902},
+		{name: "third", ref: third, want: 903},
+	} {
+		got, readErr := item.ref.value.ArrayAt([]int64{0})
+		if readErr != nil {
+			t.Errorf("%s read: %v", item.name, readErr)
+			continue
+		}
+		if actual, _ := got.Int64(); actual != item.want {
+			t.Errorf("%s external value = %d, want %d", item.name, actual, item.want)
+		}
+		gotBounds, boundsErr := item.ref.value.ArrayBounds()
+		if boundsErr != nil || !reflect.DeepEqual(gotBounds, bounds) {
+			t.Errorf("%s bounds = %#v, %v; want original bounds %#v", item.name, gotBounds, boundsErr, bounds)
+		}
+	}
+}
