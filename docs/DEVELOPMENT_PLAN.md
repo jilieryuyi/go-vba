@@ -2262,3 +2262,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 等待 Run #5753，完成 Go 1.23 全量 CI 验收。
 - [ ] 补充共享 Public UDT 别名正向用例，并覆盖实际 procedure invoke 的多参数 alias 入口。
 - **提交：** `350b7e2`。
+
+
+### P6-HOST-ALIAS-ORDER-AND-UDT-POSITIVE — 别名顺序与 Public UDT 正向覆盖
+
+- [x] 相同 Public UDT declaration identity 可在共享 Host array alias 间复用 metadata。
+- [x] typed-first / Variant-second 顺序覆盖 Enum 与 UDT。
+- [x] 验证单次 metadata sampling、等价快照、零 Host Read/Write。
+- [ ] 等待最终提交 `302b192` 对应 CI，验收 gofmt、定向测试、`go test ./...`、`go vet ./...`。
+- [ ] 增加真实 procedure invoke 的多参数共享 Host alias 正向与反向顺序测试。
+- **提交：** `5fbb313`、`302b192`。
