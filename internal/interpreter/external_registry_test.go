@@ -348,3 +348,94 @@ func TestRegisterExternalTypeLibraryRejectsUnsupportedConstantAtomically(t *test
 		t.Fatal("unsupported constant must not be visible in the runtime")
 	}
 }
+
+
+type coclassFactoryTestObject struct {
+	typeName string
+}
+func (o *coclassFactoryTestObject) VBATypeName() string { return o.typeName }
+func (o *coclassFactoryTestObject) ImplementsVBAType(name string) bool { return strings.EqualFold(name, o.typeName) }
+
+func TestRegisterTypeLibraryCoClassFactorySupportsNameCLSIDAndProgID(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{COCLASS-FACTORY-LIB}", Version: "1.0", LCID: "0"},
+		Name: "WidgetAutomation",
+		Types: []typelib.Type{
+			{Name: "IWidget", Kind: typelib.KindDispatch},
+			{Name: "Widget", Kind: typelib.KindCoClass, GUID: "{WIDGET-CLSID}", DefaultInterface: "IWidget"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	calls := 0
+	if err := ctx.RegisterTypeLibraryCoClassFactory(library, "Widget", "Vendor.Widget", func(activation CoClassActivation) (runtime.Object, error) {
+		calls++
+		if activation.LibraryIdentity != library.Identity.Key() ||
+			activation.CoClassName != "Widget" ||
+			activation.CLSID != "{WIDGET-CLSID}" ||
+			activation.DefaultInterface != "IWidget" {
+			t.Fatalf("unexpected activation metadata: %#v", activation)
+		}
+		return &coclassFactoryTestObject{typeName: "IWidget"}, nil
+	}); err != nil {
+		t.Fatalf("register CoClass factory: %v", err)
+	}
+
+	for _, alias := range []string{"Widget", "{WIDGET-CLSID}", "Vendor.Widget"} {
+		value, err := ctx.Resolve("__new_class__:" + alias)
+		if err != nil {
+			t.Fatalf("activate through %s: %v", alias, err)
+		}
+		object, err := value.Object()
+		if err != nil {
+			t.Fatalf("activation %s did not return an object: %v", alias, err)
+		}
+		if got := object.(runtime.ObjectTypeProvider).VBATypeName(); got != "IWidget" {
+			t.Fatalf("activation %s returned type %q", alias, got)
+		}
+	}
+	if calls != 3 {
+		t.Fatalf("factory called %d times, want one call per activation", calls)
+	}
+}
+
+func TestRegisterTypeLibraryCoClassFactoryValidatesBeforePublishingAliases(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{COCLASS-INVALID-LIB}", Version: "1.0", LCID: "0"},
+		Name: "InvalidWidgetAutomation",
+		Types: []typelib.Type{
+			{Name: "Widget", Kind: typelib.KindCoClass, GUID: "{INVALID-WIDGET-CLSID}", DefaultInterface: "IMissing"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	err := ctx.RegisterTypeLibraryCoClassFactory(library, "Widget", "Vendor.InvalidWidget", func(CoClassActivation) (runtime.Object, error) {
+		return &coclassFactoryTestObject{typeName: "IMissing"}, nil
+	})
+	if err == nil {
+		t.Fatal("expected missing default interface to be rejected")
+	}
+	for _, alias := range []string{"Widget", "{INVALID-WIDGET-CLSID}", "Vendor.InvalidWidget"} {
+		if _, exists := ctx.objectFactories[normalizeIdentifier(alias)]; exists {
+			t.Fatalf("invalid CoClass partially published factory alias %q", alias)
+		}
+	}
+}
+
+func TestTypeLibraryCoClassFactoryRejectsObjectWithoutDefaultInterface(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{COCLASS-WRONG-INTERFACE-LIB}", Version: "1.0", LCID: "0"},
+		Name: "WrongInterfaceAutomation",
+		Types: []typelib.Type{
+			{Name: "IWidget", Kind: typelib.KindDispatch},
+			{Name: "Widget", Kind: typelib.KindCoClass, GUID: "{WRONG-INTERFACE-CLSID}", DefaultInterface: "IWidget"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterTypeLibraryCoClassFactory(library, "Widget", "Vendor.WrongWidget", func(CoClassActivation) (runtime.Object, error) {
+		return &coclassFactoryTestObject{typeName: "IOther"}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.Resolve("__new_class__:Vendor.WrongWidget"); err == nil {
+		t.Fatal("expected activation to reject object that does not expose the CoClass default interface")
+	}
+}
