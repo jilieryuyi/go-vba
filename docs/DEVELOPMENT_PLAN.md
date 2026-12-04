@@ -2599,3 +2599,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 基础 bounds 漂移测试：`eb91f608ca14e04447adfe28eee6d55be4c0b398`。
 - 元数据漂移矩阵：`967dee3ff7ded2653befca28b4e7a590f084d97a`、`12e5849b42d94827a46698a907bffa0a5162a63f`。
 - 当前勾选仅表示测试代码已提交；尚未取得编译或运行通过证据。
+
+
+### P10-HOST-ARRAY-ELEMENT-DEFAULT-EQUALITY — Host 数组默认元素值一致性
+
+- [x] 元数据比较在 Variant Kind 与类型身份匹配后继续比较可比较的标量默认值。
+- [x] Enum 默认值同时比较 Enum declaration identity 与底层数值；UDT 默认值按声明名与 identity 比较。
+- [x] 增加 Long 默认值从 0 漂移到 1 的原子快照拒绝测试。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
+- 实现提交：`8b79b10a585ed8a3de9e05ac8dc25d3cde10eabe`；测试提交：`56059297b6973f9bb2f3a62e7993985218819e31`。
+- 当前勾选表示实现与测试代码已提交，不代表测试执行通过。
