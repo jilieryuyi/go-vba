@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 )
 
 // Provider loads a type library by its stable registered identity.
@@ -16,6 +17,7 @@ type Provider interface {
 // Registry is an in-memory Provider useful for tests, embedded libraries,
 // and adapters that populate metadata from another source.
 type Registry struct {
+	mu        sync.RWMutex
 	libraries map[string]*Library
 }
 
@@ -37,6 +39,8 @@ func (r *Registry) Register(library *Library) error {
 	if strings.Trim(key, "|") == "" {
 		return fmt.Errorf("type library identity is empty")
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if r.libraries == nil {
 		r.libraries = make(map[string]*Library)
 	}
@@ -46,12 +50,17 @@ func (r *Registry) Register(library *Library) error {
 
 // LoadTypeLibrary implements Provider.
 func (r *Registry) LoadTypeLibrary(ctx context.Context, identity Identity) (*Library, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("type library registry: context is nil")
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if r == nil {
 		return nil, fmt.Errorf("type library registry is nil")
 	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	library, ok := r.libraries[identity.Key()]
 	if !ok {
 		return nil, fmt.Errorf("type library %q version %q LCID %q is not registered", identity.GUID, identity.Version, identity.LCID)
