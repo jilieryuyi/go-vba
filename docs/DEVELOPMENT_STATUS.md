@@ -1,3 +1,15 @@
+## 2026-12-05 — Host Array 元数据预检快照抽取与别名覆盖
+
+- 将 Host 数组元数据预检抽取为 `snapshotHostArrayArgumentMetadata`，由 `InvokePublicProcedureWithHostArguments` 在任何 Host Read 之前统一调用。
+- 具备相同非空 ByRef/ArrayStorage identity 的不同 wrapper 只采样第一个 wrapper 的 ArrayMetadata；该快照会分别校验每个对应 VBA 参数声明，并复制到各输入槽。
+- 增加回归测试：共享存储元数据只采样一次；ByRef identity 与 ArrayStorage identity 冲突时在采样前拒绝；缺少身份协议的旧 wrapper 不共享缓存。
+- 测试 fake 独立计数 ArrayMetadata、Read、Write，验证预检不触碰 Host 值存储。
+- 代码提交：`9c31743`（预检抽取）、`9a21717`（调用路径接入）、`3ecc440`（测试）。
+- 尚未本地执行 Go 工具链；截至记录时尚未观察到对应 push workflow run，不能标记测试通过。
+- 任务登记完成率沿用当前计划统计：541/918（58.9%），本轮没有新增计划任务。
+
+---
+
 ## 2026-12-05 — Host Array 元数据兼容测试 CI 跟进
 
 - 测试提交 `c9ed613` 对应 Actions Run #5615（47401999702）failure。Job 145282560910 没有 steps 与 logs_url；下载日志端点返回 404 BlobNotFound。已请求重跑失败 Job。
