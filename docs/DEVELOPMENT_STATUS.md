@@ -1,3 +1,11 @@
+## 2026-12-05 — 已解析 VBA 源码驱动 Host 索引属性 Get/Let
+
+- 新增 `TestIndexedHostPropertyGetAndLetFromParsedVBAProcedures`：真实 VBA 模块经 Lexer/Parser/注册后执行索引属性 Get 与 Let；分别验证 DispatchInvokePropertyGet / DispatchInvokePropertyPut、索引值 3 和 RHS "changed"。
+- 提交：`162d666595a40a734508accf65010d89679c43b9`。Run `47376689642`（#5354）failure，Job steps/logs_url 均为 null，无法判断测试是否执行。
+- 本地未运行 gofmt / Go 测试 / vet。局部 E2E 用例待可信 CI 验收；Property Set、ByRef alias/write-back 和失败恢复尚未覆盖。
+
+---
+
 ## 2026-12-05 — 从已解析 VBA 模块调用 HostObject 成员
 
 - 新增 `TestHostObjectMemberInvocationFromParsedVBAProcedure`：VBA 源码经 Lexer、Parser、ParseModule 和模块注册后执行 `Calculate(obj)`；过程体通过 HostObject 调用 `target.Add(19, 23)`，预期返回 42。
