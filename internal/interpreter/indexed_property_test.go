@@ -12,6 +12,7 @@ import (
 var (
 	_ runtime.NamedIndexedMemberLetWriter = (*classInstance)(nil)
 	_ runtime.NamedIndexedMemberSetWriter = (*classInstance)(nil)
+	_ runtime.NamedMemberReader            = (*classInstance)(nil)
 )
 
 func TestIndexedPropertyLetByRefFixedLengthStringValueParameter(t *testing.T) {
