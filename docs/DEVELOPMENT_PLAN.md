@@ -2556,6 +2556,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证 `Err.Clear` 不清除供 `Error()` 无参调用使用的最近一次已引发错误描述与编号。
 - [ ] Go 1.23 CI 验收定向测试、全量测试、race 与 vet。
 
+- [x] 覆盖 `Resume Label` 大小写不敏感跳转、handler 退出与公开 Err 属性清空，同时保留 `Error()` 最近一次引发错误描述。
+
 ### P10-HOST-ROLLBACK-AGGREGATION-AND-ARRAY-ALIAS — 多重补偿失败与数组别名单次提交
 
 - [x] 验证多个 Legacy ByRef location 的初始写回与逆序补偿均可独立失败。
