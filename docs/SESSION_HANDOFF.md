@@ -5144,3 +5144,10 @@
 - 该提交仅建立契约，不代表 Host ByRef 数组调用已支持；下一步把 metadata 与 Host procedure staging、array-aware variable cell、ReDim/Erase 和 alias/writeback 事务集成起来。旧入口仍在读取前拒绝数组引用。
 
 - 元数据验证已改为调用 `arrayElementCount` 而非 `ArrayWithBounds`，因此只校验维度/元素总数，不会为了预检分配数组内存；新增超出 runtime 元素上限的 bounds 测试（`86e3133`、`5bf5ca9`）。
+
+## 2026-12-04 — Host 数组参数声明预检
+
+- 新增 `validateHostArrayArgumentMetadata`，将 Host 提供的数组声明元数据与 VBA 数组参数做无副作用预检：数组声明、metadata 合法性、显式 rank、Fixed/Dynamic 约束、typed element kind、Object element type/name identity。
+- 新增测试覆盖 Variant 数组、非数组参数、维度不匹配、固定/动态声明冲突。
+- 提交：`e4672cc`、`f8201a3`、`8a21e63`。
+- 当前 helper 尚未接入 Host 调用流程，ByRef 数组依旧在读取前拒绝。后续应接入 preflight，再实现带 array declaration metadata 的 variable cell、数组操作与事务写回；不能将当前状态描述为已支持 Host ByRef 数组。
