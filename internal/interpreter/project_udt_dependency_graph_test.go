@@ -385,3 +385,96 @@ func TestImportReferencedUserTypeGraphDoesNotBindPrivateLocalTypeToReferenceExpo
 		t.Fatalf("failed shadowed UDT import leaked staged declarations: %v", context.userTypeIdentities)
 	}
 }
+
+
+func TestImportReferencedUserTypeGraphPreservesNestedUDTArrayElementIdentity(t *testing.T) {
+	library, err := project.New("NestedArrayLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{NESTED-ARRAY-LIBRARY}"
+	_, err = library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Child",
+				Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Parent",
+				Fields: []*ast.VariableDeclarator{{
+					Name: "Children", Type: &ast.TypeReference{Name: "Child"}, IsArray: true,
+				}},
+			},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatalf("add library module: %v", err)
+	}
+
+	consumer, err := project.New("NestedArrayConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("NestedArrayLib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ImportReferencedUserTypeGraphFromResolver(
+		resolver, "NestedArrayLib", "Types", "Parent",
+	); err != nil {
+		t.Fatalf("import nested UDT array graph: %v", err)
+	}
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "item", Type: &ast.TypeReference{Name: "Parent"},
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(main); err != nil {
+		t.Fatalf("register consumer module: %v", err)
+	}
+	if err := ctx.ExecuteModule(main.Name, parseStatementsForContext(
+		"ReDim item.Children(3 To 3)\nitem.Children(3).Value = 91",
+	)); err != nil {
+		t.Fatalf("initialize nested UDT array: %v", err)
+	}
+
+	item, err := ctx.modules[normalizeIdentifier(main.Name)].variables.Get("item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	children, err := item.Field("Children")
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := children.ArrayAt([]int64{3})
+	if err != nil {
+		t.Fatalf("read nested array element: %v", err)
+	}
+	identity, err := child.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIdentity := library.Identity() + ".types.child"
+	if identity != wantIdentity {
+		t.Fatalf("nested array element identity = %q, want %q", identity, wantIdentity)
+	}
+	value, err := child.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 91 {
+		t.Fatalf("nested array element Value = %d, want 91", got)
+	}
+}
