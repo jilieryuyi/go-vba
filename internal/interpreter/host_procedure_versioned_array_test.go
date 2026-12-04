@@ -1460,7 +1460,7 @@ func TestHostProcedureVersionedArrayRollbackPanicReportsUncertainStorage(t *test
 	if !errors.As(writeErr.RollbackErrors[0].Err, &panicErr) {
 		t.Fatalf("rollback error = %T %v, want HostArgumentAdapterPanicError", writeErr.RollbackErrors[0].Err, writeErr.RollbackErrors[0].Err)
 	}
-	if panicErr.Operation != "CompareAndWriteArray" || !errors.Is(panicErr, rollbackPanic) {
+	if panicErr.Operation != "CompareAndWriteArray rollback" || !errors.Is(panicErr, rollbackPanic) {
 		t.Fatalf("rollback panic details = %#v, want CompareAndWriteArray and original payload", panicErr)
 	}
 	if !writeErr.StorageMayBeInconsistent() {
