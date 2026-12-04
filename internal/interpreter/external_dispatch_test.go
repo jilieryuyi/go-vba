@@ -8,6 +8,11 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
+type testDispatchReference struct { value runtime.Variant }
+
+func (reference *testDispatchReference) Read() (runtime.Variant, error) { return reference.value.Clone(), nil }
+func (reference *testDispatchReference) Write(value runtime.Variant) error { reference.value = value.Clone(); return nil }
+
 func TestBuildExternalDispatchRequestPreservesTypeLibraryMetadata(t *testing.T) {
 	member := typelib.Member{
 		Name: "Transform", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
@@ -21,7 +26,7 @@ func TestBuildExternalDispatchRequestPreservesTypeLibraryMetadata(t *testing.T) 
 	}
 	bound := &semantic.BoundExternalMember{LibraryIdentity: "lib-guid|1.0|0", LibraryName: "Example", TypeName: "Transformer", Member: member}
 	slots := []semantic.BoundExternalArgument{
-		{Parameter: member.Parameters[0], Value: runtime.Long(7)},
+		{Parameter: member.Parameters[0], Value: runtime.Long(7), Reference: &testDispatchReference{value: runtime.Long(7)}},
 		{Parameter: member.Parameters[1], Missing: true},
 		{Parameter: member.Parameters[2], Missing: true},
 		{Parameter: member.Parameters[3], Variadic: []any{runtime.String("a"), runtime.String("b")}},
