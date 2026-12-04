@@ -761,3 +761,71 @@ func TestErrRaiseValidationFailureDoesNotMutateExistingState(t *testing.T) {
 		})
 	}
 }
+
+
+func TestErrRaiseMixedOmittedAndExplicitOptionalArguments(t *testing.T) {
+	tests := []struct {
+		name      string
+		wantNumber int32
+		arguments []runtime.Variant
+		source    string
+		desc      string
+		helpFile  string
+		context   int32
+	}{
+		{
+			name: "omitted source and help file", wantNumber: 721,
+			arguments: []runtime.Variant{
+				runtime.Long(721), runtime.Missing(), runtime.String("new description"),
+				runtime.Missing(), runtime.Long(7210),
+			},
+			source: "Prior.Module", desc: "new description",
+			helpFile: "prior-help.chm", context: 7210,
+		},
+		{
+			name: "omitted description and context", wantNumber: 722,
+			arguments: []runtime.Variant{
+				runtime.Long(722), runtime.String("New.Module"), runtime.Missing(),
+				runtime.String("new-help.chm"), runtime.Missing(),
+			},
+			source: "New.Module", desc: "prior description",
+			helpFile: "new-help.chm", context: 314,
+		},
+		{
+			name: "explicit empty source with omitted remaining values", wantNumber: 723,
+			arguments: []runtime.Variant{
+				runtime.Long(723), runtime.Empty(), runtime.Missing(),
+				runtime.Missing(), runtime.Missing(),
+			},
+			source: "", desc: "prior description",
+			helpFile: "prior-help.chm", context: 314,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			state := &errState{
+				number: 17, description: "prior description", source: "Prior.Module",
+				helpFile: "prior-help.chm", helpContext: 314,
+			}
+			object := &errObject{state: state}
+			_, raised := object.InvokeMember("Raise", tc.arguments)
+			var runtimeErr *runtime.RuntimeError
+			if !errors.As(raised, &runtimeErr) {
+				t.Fatalf("Err.Raise = %v, want RuntimeError", raised)
+			}
+			if state.number != int32(tc.wantNumber) {
+				t.Fatalf("Err.Number = %d, want supplied number", state.number)
+			}
+			if state.source != tc.source || state.description != tc.desc ||
+				state.helpFile != tc.helpFile || state.helpContext != tc.context {
+				t.Fatalf("Err state = %#v, want source=%q description=%q helpFile=%q helpContext=%d",
+					state, tc.source, tc.desc, tc.helpFile, tc.context)
+			}
+			if runtimeErr.Source != tc.source || runtimeErr.Description != tc.desc ||
+				runtimeErr.HelpFile != tc.helpFile || runtimeErr.HelpContext != int(tc.context) {
+				t.Fatalf("raised metadata = %#v, want source=%q description=%q helpFile=%q helpContext=%d",
+					runtimeErr, tc.source, tc.desc, tc.helpFile, tc.context)
+			}
+		})
+	}
+}
