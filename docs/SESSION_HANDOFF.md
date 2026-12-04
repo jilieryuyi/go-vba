@@ -3712,3 +3712,15 @@
 
 - 最新代码提交 `ec4bceeb` 的 Actions #4086 失败，job steps 为空、日志 BlobNotFound；重跑后仍无 steps/logs，不能据此确认 Go 源码失败原因。需要可读 CI 日志或可运行 Go 1.23 的本地/远程 runner。
 - 当前计划统计：479/794（60.3%）。
+
+
+## 下一轮交接：外部 Automation ByRef 引用与回写（2026-12-04）
+- 新增 runtime.DispatchReference 接口，见 `internal/runtime/dispatch.go`；`DispatchArgument.Reference` 是真正的调用方存储句柄，不是仅供描述的 ByReference bool。
+- `semantic.ExternalArgument.Reference` 和 `BoundExternalArgument.Reference` 传递 opaque 引用；`BindArguments` 会将引用放到正确的签名槽。
+- `evaluateExternalArguments(arguments, bound)` 通过参数名/位置映射识别 Type Library ByReference 参数；常规 l-value 使用 `resolveLValue`，并在进入 Adapter 前读取当前值。
+- `externalVariableReference.Read/Write` 桥接到 variable.currentValue/assignValue。Adapter 可在同步 `InvokeDispatch` 内读写引用，写回覆盖普通变量、数组元素、属性和 UDT field 等 resolveLValue 已支持的目标。
+- 对括号表达式（如 `host.Mutate((counter))`）创建隔离临时引用，模拟 VBA 强制 ByVal；不会将 Adapter 的修改写回原 counter。
+- 非 l-value（例如 `1 + 2`）、常量和无引用句柄的非 Missing ByRef 槽会报错。
+- 新增测试位于 `internal/interpreter/host_member_test.go` 与 `internal/interpreter/external_dispatch_test.go`；尚未运行 Go 1.23 测试，不能声称通过。
+- **Adapter 实现要求：** 读取参数请使用 `request.Arguments[i].Reference.Read()`；需要回写时使用 `Reference.Write(value)`。单独改写 request.Arguments[i].Value 不会自动写回 VBA 变量。必须在 InvokeDispatch 返回前完成写回。
+- 下一步：检查最新 Actions 日志；然后将外部 Type Library resolver 注入 ProjectExecutionCoordinator/ProjectExecutionContext，解决显式注册的手工步骤，并继续补齐默认成员、索引属性 Get 和异步/并发边界策略。
