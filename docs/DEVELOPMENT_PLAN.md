@@ -2544,6 +2544,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 覆盖前序数组提交后续标量失败时，数组 rollback CAS 自身 panic 的错误聚合与未知状态标记。
 - [x] 覆盖首次 VersionedArray CAS 已应用修改后 Adapter panic：保留原始 panic、标记提交结果未知、不用过期 token 补偿，并阻止后续 Host location 写回。
 - [x] 覆盖第二个 VersionedArray CAS 已应用修改后 panic：第二个位置不使用旧 token 重试，前一个已提交数组仍用自身新 token 逆序补偿，且后续标量不写回。
+- [x] 覆盖三个 VersionedArray 中第三个初始 CAS 冲突、前两个补偿 CAS 连续冲突：聚合两个补偿错误并按逆序提交顺序报告，同时保留外部写入。
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
 - **测试提交：** `3d85bab92b37a799d26ed60749436224ed2c9eb1`、`e9b641b3e47780322fced086af9555d9a864bfee`。
 
