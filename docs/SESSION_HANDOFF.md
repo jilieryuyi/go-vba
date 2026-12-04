@@ -1,3 +1,12 @@
+## 2026-12-04 — Property Get ParamArray 调用覆盖（待 CI 验收）
+
+- 新增 `internal/interpreter/property_paramarray_test.go`：构造带 ParamArray Variant() 的 Property Get，验证末尾多个实参被收集为数组并可在 Getter 内按索引读取；另覆盖 ParamArray 非末尾时注册失败。
+- 测试提交：`1cb8ef07f616a1cc0647ba7cbe0f61ca777998e2`。
+- 运行状态：提交后未发现关联的 GitHub Actions push workflow run；此前 Run 47261941866 的 Job 日志 API 返回 BlobNotFound，无法取得测试执行证据。当前不宣称测试通过。
+- 下一步：核对 ParamArray 参数 AST 的数组/Variant 归一化要求，以及 Property Get 的 positional/named invocation 分派；然后补充 Optional 固定参数 + ParamArray 尾参混合调用与零尾参场景。
+
+---
+
 ## 2026-12-04 — Property Optional 索引参数执行闭环
 
 - 修正 Class Module Property 注册期约束：Property Get 允许 Optional 索引参数；Getter 的 ParamArray 允许处于末尾位置。Property Let/Set 允许 Optional 索引参数，但最终赋值参数必须 required，Setter 不允许 ParamArray。
