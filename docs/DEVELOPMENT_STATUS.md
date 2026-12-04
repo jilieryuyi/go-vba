@@ -4954,3 +4954,14 @@
 
 - 后续修正：Registry 现返回结构快照，原有注册/读取测试同步改为验证身份相等且指针隔离；提交：`9c13a338`。
 - 当前计划任务统计（按 DEVELOPMENT_PLAN Markdown 复选框）：451/752，60.0%。该数字只代表已登记任务完成率，不代表 VBA/Office 兼容率。
+
+
+### 2026-12-04 — Automation 外部成员签名绑定（代码已提交，测试待执行）
+- 新增 `semantic.BoundExternalMember`，从外部成员 Symbol 提取并复制 Library identity、Type 名称、DISPID/HasDISPID、InvokeKind、ReturnType 和参数签名。
+- 新增 `BindExternalMember`，拒绝不完整符号、常量调用、缺失 InvokeKind、重复参数名、非法 retval/LCID 组合和非法 ParamArray/Optional 顺序。
+- 新增 `BindArguments`，按签名顺序绑定位置参数与大小写不敏感命名参数；检测未知名、重复赋值、过量位置参数及缺少必需参数；Optional 缺省以 Missing 标记，与显式 nil 区分；ParamArray 收集额外参数。
+- LCID/retval 保留为 Adapter 管理的隐藏参数槽，不消耗 VBA 源参数。
+- 新增测试覆盖描述符快照、命名参数重排、Optional Missing、隐藏槽、未知/重复/缺参错误和 ParamArray。
+- 提交：`1cde2211`（实现）、`5b4d6823`（测试）、`c02a8ce1`（Optional 语义断言修正）。
+- 当前边界：这是 semantic 层的参数槽绑定，不是完整 COM VARIANT 转换；ByRef 仍未携带 l-value 引用，Optional Default 的实际 Variant 转换由后续 Adapter 层负责。尚未取得有效 Go Runner 测试结果。
+- 下一步：将 BoundExternalMember 接入 interpreter HostObject 调用；引入 Property Get/Put/PutRef 独立 InvokeKind 路径，并设计引用型参数槽支持 ByRef 回写。
