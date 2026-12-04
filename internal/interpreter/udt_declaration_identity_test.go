@@ -300,10 +300,9 @@ func TestUDTArrayFieldBulkAssignmentRejectsForeignProjectElements(t *testing.T) 
 		if err := ctx.RegisterModule(module); err != nil {
 			t.Fatal(err)
 		}
-		value, err := ctx.newUserDefinedValue("Record")
-		if err != nil {
-			t.Fatal(err)
-		}
+		value := runtime.UserDefinedValueWithIdentity("Record", ctx.userTypeIdentity("Record"), map[string]runtime.Variant{
+			"Value": runtime.Long(0),
+		})
 		return ctx, value
 	}
 	first, firstValue := newValue(t, "{ARRAY-FIELD-PROJECT-A}")
