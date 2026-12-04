@@ -1,7 +1,8 @@
 package interpreter
 
 import (
-	"errors"\n\t"fmt"
+	"errors"
+	"fmt"
 	"reflect"
 	"sync"
 	"testing"
