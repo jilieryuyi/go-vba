@@ -1,3 +1,14 @@
+# 2026-12-04 New 表达式优先使用当前项目的 Class Identity
+
+- 修复 `EvaluationContext.Resolve` 对 `New ClassName` 的构造选择：当当前执行上下文带有 Project Identity，且身份索引中存在该项目自己的 Class 定义时，直接调用 `NewClassInstanceByIdentity`；不再让被覆盖/被导入的传统名称索引选择另一个项目的同名 Class。
+- Host object factory 的既有优先级保持不变；当前项目没有对应身份定义时仍走原有名称解析兼容路径。
+- 新增 `TestNewExpressionPrefersCurrentProjectClassIdentity`：构造两个项目的同名 Customer，模拟 legacy name index 指向 project-B，验证 `New Customer` 在 project-A 上仍创建 project-A 实例。
+- 实现提交：`3c2b1b3`；回归测试提交：`a1944f6`。
+- 本轮尚未获得 Go 工具链本地执行结果。对应 Actions 需在本轮提交后检查；此前 Run `47297018278` 的 Job 失败且 GitHub 日志返回 BlobNotFound，不能据此归因源码，也不能声称测试通过。
+- 当前仍未完成语义分析对 `NewExpression` 的项目身份绑定；此修复使用当前执行项目身份，是迁移过程中的运行时优先级保护，不代表跨项目同名 Class 全链路支持。下一步应把语义解析得到的 `ResolvedType.ProjectIdentity` 绑定到 New AST 节点/执行计划，并让成员访问、声明类型检查及 ByRef 参数校验消费同一身份。
+
+---
+
 # 2026-12-04 身份化 Class 构造不再依赖名称索引
 
 - 抽取 `newClassInstanceDefinition(*classDefinition)` 作为 Class 实例初始化的唯一实现入口；旧名称构造路径先解析名称，再委托给该入口。
