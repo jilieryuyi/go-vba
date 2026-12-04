@@ -2594,7 +2594,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 - [x] 增加 preflight metadata 与原子 value/metadata/version snapshot 不一致的 Host Adapter 回归用例。
 - [x] 验证漂移在 VBA 执行前被拒绝，且不发生 CAS 或后续 Host 参数写回。
-- [ ] 扩展 Fixed、ElementTypeIdentity、ObjectTypeName/ObjectTypeIdentity 等字段的漂移矩阵，逐字段验证 metadata 比较契约。
+- [x] 扩展 Fixed、ElementTypeIdentity、ObjectTypeName、ObjectTypeIdentity 的独立漂移用例；测试代码已提交，尚待执行验收。
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
-- 测试提交：`eb91f608ca14e04447adfe28eee6d55be4c0b398`。
+- 基础 bounds 漂移测试：`eb91f608ca14e04447adfe28eee6d55be4c0b398`。
+- 元数据漂移矩阵：`967dee3ff7ded2653befca28b4e7a590f084d97a`、`12e5849b42d94827a46698a907bffa0a5162a63f`。
 - 当前勾选仅表示测试代码已提交；尚未取得编译或运行通过证据。
