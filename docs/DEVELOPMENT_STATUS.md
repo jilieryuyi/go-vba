@@ -8059,3 +8059,11 @@
 - 进一步验证恢复后的 Bounds、ElementDefault、每个数组元素值及标量 marker 未变。
 - 测试提交：`c2f77afb729e85bc7899e1178d09aba83b6ed949`（前序实现/断言：`556a9fd`、`b9a3db5`）。
 - 尚无该提交对应的 push workflow run；本轮未执行本地 Go 工具链。代码已提交但未编译/运行验收。
+
+
+## 2026-12-05 — Initial VersionedArray CAS panic with unknown commit outcome
+
+- 新增 `TestHostProcedureVersionedArrayInitialCASPanicReportsUnknownCommitOutcome`。故障注入在底层 CAS 已实际更新 Array Value、Bounds metadata 和 version token 后立即 panic，模拟 Adapter 无法返回提交 token 的不确定结果。
+- 断言 `HostArgumentWriteError` 指向首个数组参数，主错误链保留 `HostArgumentAdapterPanicError` 与原始 panic payload；RollbackErrors 显式记录无法安全补偿的当前数组位置，`StorageMayBeInconsistent()` 为 true。
+- 关键安全断言：CAS 总调用次数为 1，禁止使用旧 token 重试；已提交数组状态保留；后续 scalar Host 参数不写回。
+- 测试提交：`8abbecf12dcc121ef79f6ec52595a088229d9889`。查询时该 SHA 尚无 push workflow run；本轮未执行本地 Go 工具链，不能声称编译或测试通过。
