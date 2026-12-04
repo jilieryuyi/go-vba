@@ -5746,3 +5746,6 @@
 - 代码提交：`facbb73`（单次快照）、`1bcd4de`（单次回滚）、测试提交 `dc792a6`、`7d3b88f`。
 - 验收：本轮尚未执行本地 Go 工具链；CI 需确认 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。不可在 CI 无可诊断输出时标记通过。
 - 下一步：为 Host ByRef 引用增加显式、稳定的存储身份协议，使不同 wrapper 可声明共享底层存储；随后才能可靠实施跨 wrapper 的数组元数据冲突预检（Bounds、Fixed、ElementTypeIdentity）。
+
+
+- CI 追踪补充：代码提交 `facbb73`、`dc792a6`、`1bcd4de`、`7d3b88f` 及开发日志提交 `e3fdbe3` 均触发 Actions，但对应 Run #5495、#5496、#5497、#5498、#5500 为 failure。检查 Run #5498 / #5500 的 Go 1.23 Job，均返回 `steps=[]`、`logs_url=null`；日志下载返回 BlobNotFound。失败仍不可诊断，不能归因于源码，也不能标记测试通过。需要先修复或更换 CI Runner/作业初始化环境，再验收。
