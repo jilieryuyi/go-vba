@@ -1,3 +1,12 @@
+## 2026-12-05 — 嵌套 VBA 过程错误处理程序隔离
+
+- 新增 `TestNestedProcedureHandlersRestoreCallerHandler`：调用方过程先设置 `On Error GoTo CallerFailed`，调用方过程再调用内部设置独立 `On Error GoTo CalleeFailed` 的被调过程。
+- 被调过程通过 `Err.Raise 709` 进入自己的处理程序，读取 `Err.Number` 后 `Resume Next` 正常返回；调用方随后独立触发 `Err.Raise 710`，必须进入调用方原先的 `CallerFailed`，不能跳转到被调过程的处理程序。
+- 断言两个过程分别捕获 709 和 710，并验证执行结束后 call stack、变量环境和错误处理配置均恢复。
+- 测试提交：`dc6efdd5`。本轮尚未取得本地 Go 测试结果；等待 GitHub Actions 可诊断结果后再验收。
+
+---
+
 ## 2026-12-05 — Host Property Get/Let/Set 错误处理集成覆盖
 
 - 新增 `TestHostPropertyGetLetSetErrorsReachVBAErrObject`，以真实 VBA 源码分别执行 Host Property Get、Property Let、Property Set 三种访问路径。
