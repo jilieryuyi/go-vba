@@ -32,7 +32,7 @@ func (m ArrayArgumentMetadata) Validate() error {
 		return fmt.Errorf("fixed VBA array metadata requires allocated bounds")
 	}
 	if len(m.Bounds) > 0 {
-		if _, err := ArrayWithBounds(m.Bounds, m.ElementDefault); err != nil {
+		if _, err := arrayElementCount(m.Bounds); err != nil {
 			return fmt.Errorf("invalid VBA array metadata bounds: %w", err)
 		}
 	}
