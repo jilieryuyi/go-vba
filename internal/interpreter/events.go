@@ -440,8 +440,18 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 	for i, write := range pending {
 		if err := write.reference.Write(write.after); err != nil {
 			rollbackErrors := make([]error, 0)
+			rolledBack := make(map[runtime.DispatchReference]struct{})
 			for j := i; j >= 0; j-- {
-				if rollbackErr := pending[j].reference.Write(pending[j].before); rollbackErr != nil {
+				reference := pending[j].reference
+				referenceType := reflect.TypeOf(reference)
+				comparableReference := referenceType != nil && referenceType.Comparable()
+				if comparableReference {
+					if _, alreadyRolledBack := rolledBack[reference]; alreadyRolledBack {
+						continue
+					}
+					rolledBack[reference] = struct{}{}
+				}
+				if rollbackErr := reference.Write(pending[j].before); rollbackErr != nil {
 					rollbackErrors = append(rollbackErrors, fmt.Errorf("parameter %s rollback: %w", pending[j].name, rollbackErr))
 				}
 			}
