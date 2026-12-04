@@ -7,3 +7,11 @@
 - 测试提交：`99c2107`（`99c210787723f6385f2e3aa4ee5b6584371a9e40`）。
 - 本环境没有执行本地 Go 工具链；尚未运行 `gofmt`、`go test ./...`、`go vet ./...`。本次提交未获得有效 CI Runner 结果前，不将新增用例计入已验收任务，也不宣称测试通过。
 - 下一步：补齐 `Property Get ... As Object` 的正向路径及宽类型返回 Nothing 的语义；再检查对象数组经 Variant/Object 宽类型参数和返回值传递时的对象引用身份与数组复制边界。
+
+## 补充：Property Get 与默认返回值
+
+- 增加 `Property Get ... As Object` 返回 foreign Project 对象的正向用例；确认 Object 宽类型不按当前 Project 的 Customer 声明进行错误拦截，并保留原对象实例。
+- 增加 Function / Property Get 的默认返回值矩阵：未赋值的 Object 返回 Nothing；未赋值的 Variant 返回 Empty。
+- 新增用例提交：`eaa4fad`；修正重复测试名提交：`c541349`。
+- GitHub Actions Run `47333231792`（测试提交）与 Run `47333254672`（文档提交）均快速 failure；对应 Job `runner_id=0`、`runner_name=""`、`steps=[]`。这表明 Runner 未启动，不能据此判断 Go 源码或测试失败。
+- 后续提交 `c541349` 的 CI 结果仍待查询。本环境没有本地 Go 工具链，新增测试继续保持未验收。
