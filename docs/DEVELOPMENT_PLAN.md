@@ -2520,7 +2520,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 新增版本化数组 Host fake，覆盖 CompareAndWriteArray 已修改数组值/metadata 与版本后 panic 的情形。
 - [x] 验证 panic 被包装为 HostArgumentAdapterPanicError，保留原始 error payload，并纳入 HostArgumentWriteError。
 - [x] 验证未知提交结果被记入 RollbackErrors / StorageMayBeInconsistent，且不使用过期 token 盲目补偿或重试。
-- [ ] 增加“前序数组 CAS 已成功、后续 location 写回失败”时使用最新 token 恢复原始 Value + 完整 metadata 的回归。
+- [x] 增加“前序数组 CAS 已成功、后续 location 写回失败”时使用最新 token 恢复原始 Value + 完整 metadata 的回归；补偿 CAS 在完成恢复后 panic 时保留错误并标记状态不确定。
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
 - **测试提交：** `44f13513387f9af97656f3fb661063110617096e`。
 
