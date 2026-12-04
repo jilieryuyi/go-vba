@@ -199,6 +199,9 @@ func MapError(err error) *RuntimeError {
 		var nested *RuntimeError
 		if errors.As(host.Cause, &nested) {
 			copy := *nested
+			// RuntimeError owns a mutable call-stack slice. A HostError wrapper
+			// must not reintroduce aliasing when it enriches a copied error.
+			copy.CallStack = append([]ErrorFrame(nil), nested.CallStack...)
 			if host.Number != 0 {
 				copy.Number = host.Number
 			}
