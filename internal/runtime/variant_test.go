@@ -455,3 +455,125 @@ func TestReDimPreserveUsesNestedUDTArrayDefaultForNewElements(t *testing.T) {
 		}
 	}
 }
+
+// Erase has different storage effects for fixed and dynamic arrays: fixed
+// arrays are reset in place, while dynamic arrays become unallocated. Both
+// retain the declaration-level element default for subsequent operations.
+func TestEraseArrayPreservesNestedUDTDeclarationDefault(t *testing.T) {
+	hostObject := &cloneIdentityObject{value: 13}
+	defaultValue := UserDefinedValueWithIdentity("Record", "project.module.record", map[string]Variant{
+		"Count": Long(6),
+		"Details": UserDefinedValue("Details", map[string]Variant{
+			"Name": String("default"),
+		}),
+		"Host": ObjectValue(hostObject),
+	})
+	bounds := []ArrayBound{{Lower: -2, Upper: 0}}
+
+	fixed, err := ArrayWithBounds(bounds, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed, err := fixed.ArrayAt([]int64{-1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := changed.SetField("Count", Long(101)); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixed.SetArrayAt([]int64{-1}, changed); err != nil {
+		t.Fatal(err)
+	}
+
+	reset, err := fixed.EraseArray(true)
+	if err != nil {
+		t.Fatalf("Erase fixed UDT array: %v", err)
+	}
+	if !reset.IsArrayAllocated() {
+		t.Fatal("Erase fixed array unexpectedly deallocated its storage")
+	}
+	gotBounds, err := reset.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotBounds) != 1 || gotBounds[0] != bounds[0] {
+		t.Fatalf("fixed array bounds after Erase = %#v, want %#v", gotBounds, bounds)
+	}
+	for _, index := range []int64{-2, -1, 0} {
+		element, err := reset.ArrayAt([]int64{index})
+		if err != nil {
+			t.Fatal(err)
+		}
+		count, err := element.Field("Count")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := count.Int64(); err != nil || got != 6 {
+			t.Fatalf("fixed element %d Count after Erase = %v, %v; want 6", index, count, err)
+		}
+		identity, err := element.UserDefinedTypeIdentity()
+		if err != nil || identity != "project.module.record" {
+			t.Fatalf("fixed element %d UDT identity = %q, %v", index, identity, err)
+		}
+		objectValue, err := element.Field("Host")
+		if err != nil {
+			t.Fatal(err)
+		}
+		object, err := objectValue.Object()
+		if err != nil || object != hostObject {
+			t.Fatalf("fixed element %d Host identity = %p, %v; want %p", index, object, err, hostObject)
+		}
+	}
+
+	dynamic := UnallocatedArrayWithDefault(defaultValue)
+	allocated, err := dynamic.ReDim(bounds, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dynamicElement, err := allocated.ArrayAt([]int64{-2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dynamicElement.SetField("Count", Long(202)); err != nil {
+		t.Fatal(err)
+	}
+	if err := allocated.SetArrayAt([]int64{-2}, dynamicElement); err != nil {
+		t.Fatal(err)
+	}
+	erasedDynamic, err := allocated.EraseArray(false)
+	if err != nil {
+		t.Fatalf("Erase dynamic UDT array: %v", err)
+	}
+	if erasedDynamic.IsArrayAllocated() {
+		t.Fatal("Erase dynamic array retained allocated dimensions")
+	}
+	if _, err := erasedDynamic.ArrayAt([]int64{-2}); err != ErrArrayNotAllocated {
+		t.Fatalf("ArrayAt after dynamic Erase error = %v, want ErrArrayNotAllocated", err)
+	}
+	reallocated, err := erasedDynamic.ReDim(bounds, false)
+	if err != nil {
+		t.Fatalf("ReDim after dynamic Erase: %v", err)
+	}
+	reinitialized, err := reallocated.ArrayAt([]int64{-2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reinitializedCount, err := reinitialized.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := reinitializedCount.Int64(); err != nil || got != 6 {
+		t.Fatalf("dynamic element Count after Erase/ReDim = %v, %v; want declaration default 6", reinitializedCount, err)
+	}
+	reinitializedDetails, err := reinitialized.Field("Details")
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, err := reinitializedDetails.Field("Name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := name.Text(); err != nil || got != "default" {
+		t.Fatalf("dynamic nested default Name = %q, %v; want default", got, err)
+	}
+}
