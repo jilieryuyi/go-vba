@@ -555,11 +555,11 @@ func TestOuterHandlerResumeNextHandlesNestedEventCallbackError(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "outer", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "inner", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}, {Name: "capturedSource", Type: &ast.TypeReference{Name: "String"}}, {Name: "capturedDescription", Type: &ast.TypeReference{Name: "String"}}}},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "outer_Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("On Error Resume Next\ninner.FireChanged(value + 1)\nlastValue = value + 100"),
+				Body: parseStatementsForContext("On Error Resume Next\ninner.FireChanged(value + 1)\ncapturedSource = Err.Source\ncapturedDescription = Err.Description\nlastValue = value + 100"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "inner_Changed",
@@ -578,6 +578,8 @@ func TestOuterHandlerResumeNextHandlesNestedEventCallbackError(t *testing.T) {
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue",
 				ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue"),
 			},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "ErrorSource", ReturnType: &ast.TypeReference{Name: "String"}, Body: parseStatementsForContext("ErrorSource = capturedSource")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "ErrorDescription", ReturnType: &ast.TypeReference{Name: "String"}, Body: parseStatementsForContext("ErrorDescription = capturedDescription")},
 		},
 	}
 	if err := ctx.RegisterClassModule(makeSource("NestedResumeNextOuterSource")); err != nil {
@@ -617,6 +619,16 @@ func TestOuterHandlerResumeNextHandlesNestedEventCallbackError(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if got, _ := errNumber.Int64(); got != 778 {
 		t.Fatalf("Err.Number after nested callback error = %d, want 778", got)
+	}
+	errSource, err := ctx.Evaluate(parseExpressionForContext("sink.ErrorSource"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := errSource.Text(); got != "Nested.Event" {
+		t.Fatalf("Err.Source captured by outer handler = %q, want Nested.Event", got)
+	}
+	errDescription, err := ctx.Evaluate(parseExpressionForContext("sink.ErrorDescription"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := errDescription.Text(); got != "inner callback failed" {
+		t.Fatalf("Err.Description captured by outer handler = %q, want inner callback failed", got)
 	}
 	if ctx.resumeNext {
 		t.Fatal("outer handler Resume Next leaked into the root caller")
