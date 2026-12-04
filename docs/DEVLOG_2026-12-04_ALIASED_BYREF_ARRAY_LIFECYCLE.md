@@ -14,3 +14,11 @@
 - Workflow Run `47343867114` completed with conclusion `failure`.
 - Job `145078353760` (`Test (Go 1.23)`) returned no `steps` and no `logs_url`; the failure is not diagnostically attributable to compilation, formatting, or test assertions from the available data.
 - No local Go toolchain execution was available in this session. `gofmt`, `go test ./...`, and `go vet ./...` remain unverified.
+
+## Handled runtime error through aliased parameters
+
+- Added `TestStandardProcedureAliasedByRefArrayMutationSurvivesHandledError`.
+- The same caller array is passed to two ByRef parameters. The procedure mutates an existing element, grows the array with `ReDim Preserve` through the first alias, writes a new element through the second alias, and then deliberately accesses an out-of-range element.
+- The caller uses `On Error Resume Next`, performs another write after the failed call, and asserts the preserved mutation, new element, upper bound, VBA error 9 metadata, and restored procedure frame.
+- Test commit: `dd31b20`. This is regression coverage only; no runtime implementation change was made.
+- No workflow run was returned for this commit at the time of recording. No local Go toolchain result is available; formatting, unit tests, full tests, and vet remain unverified.
