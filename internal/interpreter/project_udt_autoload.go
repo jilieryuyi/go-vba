@@ -55,7 +55,6 @@ func importReferencedUDTsUsedByProject(context *EvaluationContext, model *projec
 			if key == "" || seen[key] {
 				continue
 			}
-			seen[key] = true
 
 			_, localErr := scopes.ResolveTypeReference(module.Name, typeReference)
 			if localErr == nil {
@@ -71,6 +70,7 @@ func importReferencedUDTsUsedByProject(context *EvaluationContext, model *projec
 			if symbol == nil || symbol.Kind != semantic.UserTypeSymbol {
 				continue
 			}
+			seen[key] = true
 			alias := aliasesByIdentity[symbol.ProjectIdentity]
 			if alias == "" {
 				return fmt.Errorf("referenced UDT %s is exported by an unknown project identity %s", name, symbol.ProjectIdentity)
