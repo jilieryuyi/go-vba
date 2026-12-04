@@ -1,6 +1,9 @@
 package runtime
 
-import (\n\t"errors"\n\t"fmt"\n)
+import (
+	"errors"
+	"fmt"
+)
 
 // ArrayArgumentMetadata describes the declaration-level storage contract for
 // a host-owned VBA array. Bounds are inclusive and may be empty only for an
