@@ -5031,3 +5031,5 @@
 - 本轮计划清单统计按新增 4 项完成、3 项待办计算：475/788（60.3%）；仅为任务登记完成率，不代表 VBA/Office 兼容率。
 
 - 复核修正：当前 DEVELOPMENT_PLAN.md 复选框统计为 475/788（60.3%）；上一条记录中的分母 783 有误。
+
+- CI 复核补充：最终文档 HEAD `392188fd` 的 Go Actions #4062 初始为 failure，Job steps 为空且日志 BlobNotFound；已重新触发该 job，复查时状态回到 queued，仍需后续检查最终结果。
