@@ -663,3 +663,47 @@ func TestHostProcedureVersionedRollbackConflictPreservesExternalUpdate(t *testin
 		t.Fatalf("right value = %d, want preserved external value 99", got)
 	}
 }
+
+
+type legacyAliasHostArgumentReference struct {
+	identity string
+	target *versionedHostArgumentReference
+}
+
+func (r *legacyAliasHostArgumentReference) Read() (runtime.Variant, error) {
+	return r.target.Read()
+}
+func (r *legacyAliasHostArgumentReference) Write(value runtime.Variant) error {
+	return r.target.Write(value)
+}
+func (r *legacyAliasHostArgumentReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func TestHostProcedureFindsVersionedCapabilityOnAliasedReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostVersionedAlias",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateBoth", ast.SubProcedure, []*ast.Parameter{
+				{Name: "left", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "right", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "left = left + 1\nright = right + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	target := &versionedHostArgumentReference{value: runtime.Long(4)}
+	legacyView := &legacyAliasHostArgumentReference{identity: "shared-location", target: target}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostVersionedAlias", "MutateBoth", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: legacyView},
+		{Value: runtime.Empty(), Reference: target},
+	})
+	if err != nil { t.Fatalf("invoke: %v", err) }
+	if got, _ := target.value.Int64(); got != 6 {
+		t.Fatalf("shared value = %d, want 6", got)
+	}
+	if target.version != 1 || target.writes != 1 {
+		t.Fatalf("version/writes = %d/%d, want 1/1", target.version, target.writes)
+	}
+}
