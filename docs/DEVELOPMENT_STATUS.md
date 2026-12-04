@@ -1,3 +1,14 @@
+# 2026-12-04 身份化 Class Registry 首版
+
+- 在 EvaluationContext 增加 `classesByIdentity`，以 `ProjectIdentity + normalized ClassName` 建立独立索引；Class 定义在保留传统名称索引的同时登记到身份索引。
+- 新增 `RegisterClassModuleWithIdentity`、`ClassDefinitionByIdentity` 和 `NewClassInstanceByIdentity`，为 Host Adapter、项目引用解析及后续语义绑定的 New 表达式提供显式身份入口。身份查找严格匹配，不会退回名称猜测。
+- 传统名称索引暂时仍是解释器现有成员/类型检查路径的主要入口。若不同项目导入同名 Class，注册会返回包含双方 Project Identity 的明确冲突，而不是覆盖既有 Class 或产生不确定绑定。当前尚未实现同名 Class 并存；身份索引是迁移基础，不代表整个运行时已经身份隔离。
+- 批量 Class 注册失败回滚现在同时清理名称索引和身份索引，避免留下半注册的身份记录。
+- 新增身份索引测试：大小写不敏感的精确身份查找、错误 Project Identity 不得命中、按身份构造对象，以及跨项目同名 Class 的显式冲突和失败后状态完整性。
+- 最新 Actions Run `47295462325` 的 Job `144913807484` 为 failure，但 `steps` 与 `logs_url` 均为空；未执行本地 Go 命令，不能声称 gofmt/go test/go vet 通过。
+
+---
+
 # 2026-12-04 跨项目 Class Implements 依赖图与全局拓扑注册
 
 - 将引用项目 Class 的注册从“按 Project Identity 分组逐批注册”改为统一依赖图注册。所有待导入 Class 进入同一个拓扑排序批次，Implements 契约先于实现类注册，消除了项目身份字典序与接口注册顺序之间的偶然耦合。
