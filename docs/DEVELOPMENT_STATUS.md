@@ -7977,3 +7977,11 @@
 - 该用例验证解释器现有按唯一 ByRef location 顺序提交、失败后逆序补偿的行为；没有宣称多个 Host location 具备真正跨位置原子可见性。
 - 测试代码提交：`a16493f2213e54a790337927dbded97a469354e9`。尚未运行 Go 测试及 race；CI 日志诊断仍未解决。
 - 追加故障注入：`TestHostProcedureMultiArrayCommitConflictPreservesExternalRollbackConflict` 覆盖第二个数组首次 CAS 冲突、前一个数组补偿再次冲突；断言两个 location 的外部 Bounds/值均保留，并通过 `StorageMayBeInconsistent` 与按参数索引的 RollbackErrors 报告无法恢复的第一数组。提交：`7d13b607a0a7410bcb8b1fb898cbdd254ad76b8d`。
+
+## 2026-12-05 — Lease 部分获取失败的资源清理
+
+- 修复 `acquireHostArgumentLeases` 的防御性清理缺口：若 Adapter 在 `AcquireArgumentLease` 返回错误的同时给出非 nil release closure，解释器现在先清理该次部分获取的资源，再按逆序释放此前成功获取的 leases。
+- 部分清理 panic 会被转换为错误；部分清理错误与原始 acquisition error、此前 leases 的释放错误均保留在 `HostArgumentLeaseAcquireError` 的错误链中。
+- 新增 `TestAcquireHostArgumentLeasesCleansUpPartialLeaseReturnedWithError`，验证清理顺序为当前部分资源优先、此前资源随后（严格 LIFO），并检查所有错误可通过 `errors.Is` 找到。
+- 代码提交：`3cbe080b6ff64a3d762d200fa9dadbc790fd48da`；测试提交：`bd787602ebb2738f4386d7d3538884a7ea35ac87`。
+- CI：此前两项事务测试提交对应的 Go 1.23 workflow（Run #6013、#6016）均失败，Job steps 仍为空，日志端点返回 BlobNotFound；目前无法确认失败发生于 runner 初始化还是测试执行。新提交尚未取得可诊断的运行结果。未宣称测试通过。
