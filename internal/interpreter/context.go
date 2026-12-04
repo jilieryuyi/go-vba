@@ -755,6 +755,31 @@ func (c *EvaluationContext) evaluateUnqualifiedEnumMember(memberName string) (ru
 		}
 	}
 	if owner == nil {
+		for _, candidate := range c.referencedEnums {
+			if candidate == nil || candidate.module == nil {
+				continue
+			}
+			for _, item := range candidate.module.Declarations {
+				enum, ok := item.(*ast.EnumDeclaration)
+				if !ok || enum == nil {
+					continue
+				}
+				for _, member := range enum.Members {
+					if member != nil && strings.EqualFold(member.Name, memberName) {
+						enumName, owner = enum.Name, candidate
+						break
+					}
+				}
+				if owner != nil {
+					break
+				}
+			}
+			if owner != nil {
+				break
+			}
+		}
+	}
+	if owner == nil {
 		return runtime.Variant{}, false, nil
 	}
 	return c.evaluateQualifiedEnumMember(enumName, memberName)
@@ -788,6 +813,24 @@ func (c *EvaluationContext) evaluateQualifiedEnumMember(enumName, memberName str
 				return runtime.Variant{}, true, fmt.Errorf("%w: Enum %s", ErrAmbiguousIdentifier, enumName)
 			}
 			declaration, owner = enum, candidate
+		}
+	}
+	if declaration == nil {
+		for _, candidate := range c.referencedEnums {
+			if candidate == nil || candidate.module == nil {
+				continue
+			}
+			for _, item := range candidate.module.Declarations {
+				enum, ok := item.(*ast.EnumDeclaration)
+				if !ok || enum == nil || !strings.EqualFold(enum.Name, enumName) {
+					continue
+				}
+				declaration, owner = enum, candidate
+				break
+			}
+			if declaration != nil {
+				break
+			}
 		}
 	}
 	if declaration == nil {
