@@ -64,3 +64,62 @@ func TestPropertyLetMultipleByRefIndicesRemainUnchangedWhenValueBindingFails(t *
 		}
 	}
 }
+
+
+// Property Set uses object assignment semantics for its final value argument.
+// A scalar value must be rejected before the setter runs, without partially
+// writing back any earlier ByRef index arguments.
+func TestPropertySetMultipleByRefIndicesRemainUnchangedWhenValueBindingFails(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object"}
+	module := &ast.Module{
+		Name: "AtomicMultiIndexPropertySetHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure,
+				Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "rowIndex", Type: longType, Passing: ast.ByRef},
+					{Name: "columnIndex", Type: longType, Passing: ast.ByRef},
+					{Name: "newValue", Type: objectType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("rowIndex = rowIndex + 1\ncolumnIndex = columnIndex + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register Property Set: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New AtomicMultiIndexPropertySetHolder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range map[string]int32{"rowValue": 3, "columnValue": 8} {
+		if err := ctx.DeclareVariable(name, runtime.Long(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.DeclareVariable("sourceValue", runtime.String("not an object")); err != nil {
+		t.Fatal(err)
+	}
+
+	err = ctx.Execute(parseStatementsForContext("Set holder.Child(rowValue, columnValue) = sourceValue"))
+	if err == nil {
+		t.Fatal("expected Property Set object value argument type mismatch")
+	}
+	for name, want := range map[string]int64{"rowValue": 3, "columnValue": 8} {
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(name))
+		if evalErr != nil {
+			t.Fatalf("evaluate %s: %v", name, evalErr)
+		}
+		got, intErr := value.Int64()
+		if intErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d because failed binding must not execute the setter", name, value, intErr, want)
+		}
+	}
+}
