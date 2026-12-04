@@ -1,3 +1,15 @@
+# 2026-12-04 Project Reference Public UDT Variant 数组共享身份
+
+- 新增 `TestReferencedPublicUDTVariantArrayReturnSharesImportedDeclaration`。
+- 从独立 Library Project 导入 Public `SharedRecord` 声明；两个运行时模块分别声明该 UDT 数组，并通过 Variant Function 从 provider 返回数组给 receiver。
+- 断言返回前后数组元素均携带源 Library Project 的同一 UDT 声明身份，并验证数组下界与字段值。
+- 代码提交：`fd3254a`。
+- 对应 Actions Run `47326766732` 在记录时处于 queued，尚未验收。
+- 本环境未运行本地 gofmt、`go test ./...`、`go vet ./...`；不宣称测试通过。
+- 下一步：补充 Variant Property Get 的跨 Project 正向共享身份路径；随后针对两个不同 Project 中同名 UDT 的 resolver/import 语义补充隔离测试。持续跟进 CI 无 steps/日志问题。
+
+---
+
 # 2026-12-04 UDT 数组类型不匹配的目标原子性
 
 - 扩展 `udt_cross_module_identity_test.go` 中 Variant Function 和 Variant Property Get 的 foreign UDT 数组拒绝测试。
