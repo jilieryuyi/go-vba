@@ -1198,6 +1198,17 @@ func (c *EvaluationContext) lookupEnumType(name string) (*ast.EnumDeclaration, *
 		return nil, nil
 	}
 	key := normalizeIdentifier(name)
+	// Lexical declarations in the active module (including a class module's
+	// temporary declaration scope during Host ByRef preflight) shadow public
+	// declarations imported from other modules.
+	if c.currentModule != nil && c.currentModule.module != nil {
+		for _, item := range c.currentModule.module.Declarations {
+			enum, ok := item.(*ast.EnumDeclaration)
+			if ok && enum != nil && normalizeIdentifier(enum.Name) == key {
+				return enum, c.currentModule
+			}
+		}
+	}
 	var found *ast.EnumDeclaration
 	var owner *moduleRuntime
 	for _, candidate := range c.modules {
