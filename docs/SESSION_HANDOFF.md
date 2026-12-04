@@ -3482,3 +3482,7 @@
 
 - 新增公开 `Value.Is` 与宿主 Object Variant 身份透传：`Object(*hostObject)` 解包原始类对象，外部 HostObject 使用 `publicHostAdapter`；适配器实现 `runtime.ObjectIdentityProvider` 并返回底层宿主对象，确保重复包装同一宿主指针时仍符合 VBA `Is` 语义。新增同一对象、不同对象和 Nothing 身份测试。
 - 相关提交：`0898d11e`、`68d16fb8`、`fc5245d2`、`d37bc57f`、`4f7e5d2e`、`49ff5069`。
+
+- 增加 typed-nil HostObject 工厂返回值防护：使用 Variant 对象构造路径判断接口中封装的 nil 指针，避免仅用 `object == nil` 漏检 typed-nil 并在后续成员调用时 panic；新增工厂拒绝测试。
+- 修正 `docs/HOST_ADAPTER.md` 的当前能力边界说明，并将 P5-07/P5-08 计划条目重新分层，避免把公开 HostObject 适配、多项目调用误记到初版 façade。
+- 新增提交：`0f3a8a32`、`1e6b9f7d`、`a03343fa`、`88687088`、`a8d36f2b`。
