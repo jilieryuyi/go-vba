@@ -1250,8 +1250,9 @@ func TestHostIndexedPropertyLetPreflightsNamedIndexArguments(t *testing.T) {
 
 
 type testHostArgumentReference struct {
-	value runtime.Variant
-	writes int
+	value    runtime.Variant
+	writes   int
+	writeErr error
 }
 
 func (r *testHostArgumentReference) Read() (runtime.Variant, error) {
@@ -1259,6 +1260,9 @@ func (r *testHostArgumentReference) Read() (runtime.Variant, error) {
 }
 
 func (r *testHostArgumentReference) Write(value runtime.Variant) error {
+	if r.writeErr != nil {
+		return r.writeErr
+	}
 	r.value = value.Clone()
 	r.writes++
 	return nil
@@ -1410,5 +1414,40 @@ func TestHostPropertyGetSupportsNamedByRefIndexArguments(t *testing.T) {
 	if len(updated) != 2 { t.Fatalf("updated arguments = %d, want 2", len(updated)) }
 	if number, _ := updated[1].Value.Int64(); number != 13 {
 		t.Fatalf("updated ByRef argument = %d, want 13", number)
+	}
+}
+
+
+func TestHostPropertyGetByRefWriteFailureRollsBackEarlierReferences(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostByRefRollbackGetter", Kind: ast.ClassModule,
+		Declarations: []*ast.ProcedureDeclaration{
+			{Kind: ast.PropertyGetProcedure, Name: "Cell", ReturnType: longType,
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByRef},
+					{Name: "column", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("row = row + 1\ncolumn = column + 1\nCell = row + column"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostByRefRollbackGetter"))
+	if err != nil { t.Fatal(err) }
+	instance := hostTestClassInstance(t, value)
+	first := &testHostArgumentReference{value: runtime.Long(10)}
+	second := &testHostArgumentReference{value: runtime.Long(20), writeErr: errors.New("host storage unavailable")}
+	_, _, err = instance.ReadMemberWithNamedArguments("Cell", []runtime.NamedArgument{
+		{Name: "row", Value: runtime.Long(10), Reference: first},
+		{Name: "column", Value: runtime.Long(20), Reference: second},
+	})
+	if err == nil { t.Fatal("expected ByRef commit failure") }
+	if got, _ := first.value.Int64(); got != 10 || first.writes != 2 {
+		t.Fatalf("first reference = %d after %d writes, want restored value 10 after commit and rollback", got, first.writes)
+	}
+	if got, _ := second.value.Int64(); got != 20 {
+		t.Fatalf("failing reference changed to %d, want 20", got)
 	}
 }
