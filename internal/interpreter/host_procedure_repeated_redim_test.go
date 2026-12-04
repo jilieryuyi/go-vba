@@ -312,3 +312,92 @@ func TestHostProcedureMultiDimensionalReDimPreserveRejectsNonFinalDimensionChang
 		t.Fatalf("original element = %v, %v; want 22", got, numberErr)
 	}
 }
+
+
+func TestHostProcedureThreeDimensionalReDimPreserveKeepsNonZeroLowerBounds(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayThreeDimensionalReDim",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("GrowLastDimension", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}, {}, {}}},
+			}, nil, "ReDim Preserve values(-1 To 0, 2 To 3, -2 To 1): values(0, 3, 1) = 631"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	initialBounds := []runtime.ArrayBound{
+		{Lower: -1, Upper: 0},
+		{Lower: 2, Upper: 3},
+		{Lower: -2, Upper: 0},
+	}
+	value, err := runtime.ArrayWithBounds(initialBounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []struct {
+		index []int64
+		value int64
+	}{
+		{[]int64{-1, 2, -2}, 122},
+		{[]int64{0, 3, 0}, 330},
+	} {
+		if err := value.SetArrayAt(item.index, runtime.Long(item.value)); err != nil {
+			t.Fatalf("initialize element %v: %v", item.index, err)
+		}
+	}
+	initialMetadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: initialBounds,
+		ElementTypeIdentity: "host-long-3d-v1",
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "three-dimensional-redim-storage",
+		value: value,
+		metadata: initialMetadata.Clone(),
+	}
+
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayThreeDimensionalReDim", "GrowLastDimension", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: storage},
+	})
+	if err != nil {
+		t.Fatalf("invoke three-dimensional ReDim Preserve: %v", err)
+	}
+	wantBounds := []runtime.ArrayBound{
+		{Lower: -1, Upper: 0},
+		{Lower: 2, Upper: 3},
+		{Lower: -2, Upper: 1},
+	}
+	gotBounds, err := storage.value.ArrayBounds()
+	if err != nil || !reflect.DeepEqual(gotBounds, wantBounds) {
+		t.Fatalf("Host bounds = %#v, %v; want %#v", gotBounds, err, wantBounds)
+	}
+	wantMetadata := initialMetadata.Clone()
+	wantMetadata.Bounds = wantBounds
+	if !reflect.DeepEqual(storage.metadata, wantMetadata) {
+		t.Fatalf("Host metadata = %#v, want %#v", storage.metadata, wantMetadata)
+	}
+	if storage.reads != 1 || storage.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", storage.reads, storage.writes)
+	}
+	for _, item := range []struct {
+		index []int64
+		value int64
+	}{
+		{[]int64{-1, 2, -2}, 122},
+		{[]int64{0, 3, 0}, 330},
+		{[]int64{0, 3, 1}, 631},
+	} {
+		got, getErr := storage.value.ArrayAt(item.index)
+		if getErr != nil {
+			t.Fatalf("read element %v: %v", item.index, getErr)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != item.value {
+			t.Fatalf("element %v = %v, %v; want %d", item.index, got, numberErr, item.value)
+		}
+	}
+}
