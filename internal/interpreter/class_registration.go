@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -15,6 +16,14 @@ import (
 // The batch is validated before registration and rolled back if a class fails
 // to register, so callers never observe a partially registered batch.
 func (c *EvaluationContext) RegisterClassModules(modules []*ast.Module) error {
+	return c.registerClassModulesWithIdentities(modules, nil)
+}
+
+// registerClassModulesWithIdentities registers one dependency graph spanning
+// multiple VBA projects. The owner identity is applied only while each module
+// is registered, so Implements dependencies can be topologically ordered
+// across project boundaries without losing their declaration provenance.
+func (c *EvaluationContext) registerClassModulesWithIdentities(modules []*ast.Module, identities map[*ast.Module]string) error {
 	if c == nil {
 		return fmt.Errorf("%w: nil evaluation context", ErrUnsupportedStatement)
 	}
@@ -75,14 +84,26 @@ func (c *EvaluationContext) RegisterClassModules(modules []*ast.Module) error {
 		return nil
 	}
 
+	keys := make([]string, 0, len(batch))
 	for key := range batch {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
 		if err := visit(key); err != nil {
 			return err
 		}
 	}
 
 	registered := make([]string, 0, len(ordered))
+	previousIdentity := c.projectIdentity
+	defer func() { c.projectIdentity = previousIdentity }()
 	for _, module := range ordered {
+		if identity := identities[module]; identity != "" {
+			c.projectIdentity = identity
+		} else {
+			c.projectIdentity = previousIdentity
+		}
 		if err := c.RegisterClassModule(module); err != nil {
 			for _, key := range registered {
 				delete(c.classes, key)
