@@ -1,3 +1,12 @@
+## 2026-12-05 — WithEvents 局部恢复后的 Err 生命周期
+
+- 扩展 `TestWithEventsHandlerGoToResumeNextHandlesItsOwnError`（提交 `d090fdd`）：事件处理器通过 `On Error GoTo Failed` `Resume Next` 局部处理 Err.Raise 777 后，额外验证触发方看到的 `Err.Number` 已清零，而 `Error()` 仍保留最近一次错误描述 `handled locally`。
+- 该断言把 Err 的公开属性生命周期与最近错误描述生命周期区分开，防止局部恢复后错误编号泄漏或 Error() 历史描述被意外清空。
+- 本轮仅增加回归断言，没有改动运行时实现；diff 已复核，尚未在本地执行 Go 测试。提交暂未观察到对应 push workflow run，不能视为 CI 通过。
+- 后续应继续验证多个 WithEvents 订阅者的分发语义：一个订阅者局部处理错误后，后续订阅者仍应收到同一事件；未处理错误则应停止分发并传播给调用方。
+
+---
+
 ## 2026-12-05 — WithEvents handler 局部 GoTo 错误处理
 
 - 新增 `TestWithEventsHandlerGoToResumeNextHandlesItsOwnError`（提交 `cd8d77c`）：事件处理器自身使用 `On Error GoTo Failed`，通过 `Err.Raise 777` 进入局部标签，捕获 Err.Number 后执行 `Resume Next`，并验证处理器继续执行 `lastValue = value`。
