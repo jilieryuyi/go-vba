@@ -3728,3 +3728,6 @@
 - 后续扩展：`resolveLValue` 的 Host Object 分支已接入 `registeredExternalPropertyCell`。对于已注册的属性，读取走 PropertyGet，写入根据 Let/Set 选择 PropertyPut/PropertyPutRef；索引属性保留 AST 参数并在读写两端分别按各自 Type Library 签名绑定。
 - 测试 `TestRegisteredExternalByRefPropertyLValueWritesThroughPropertyPut` 覆盖将 `host.Value` 作为 ByRef 实参，Adapter 调用引用的 Write 后通过 PropertyPut 写回宿主属性。
 - `evaluateExternalArguments` 对 ParamArray 的额外位置参数会持续映射到尾部 ParamArray 槽。
+
+- CI 最新复核：HEAD `79b825d8` 对应 Actions #4106 failure；job 无 steps/logs，日志 API 返回 BlobNotFound。Go 1.23.2 本地环境存在，但当前网络 DNS 无法解析 github.com，不能拉取仓库执行测试。
+- 不要把 #4106 failure 归因为源码失败；目前没有可读执行步骤/日志，结论未知。
