@@ -450,15 +450,15 @@ func TestValidateHostArrayReadSnapshotRejectsNonArrayBeforeInvocation(t *testing
 	}
 }
 
-// TestValidateHostArrayReadSnapshotRejectsInvalidMetadataBounds ensures the
-// staging verifier does not silently accept a malformed snapshot contract.
-func TestValidateHostArrayReadSnapshotRejectsInvalidMetadataBounds(t *testing.T) {
-	parameter := hostVariantArrayParameter("values")
-	metadata := runtime.ArrayArgumentMetadata{
-		ElementDefault: runtime.Long(0),
-		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+// TestValidateHostArrayReadSnapshotHandlesMissingParameterWithoutPanic keeps
+// diagnostics deterministic even if an internal caller violates its contract.
+func TestValidateHostArrayReadSnapshotHandlesMissingParameterWithoutPanic(t *testing.T) {
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0)}
+	err := validateHostArrayReadSnapshot(nil, runtime.Long(42), metadata)
+	if err == nil {
+		t.Fatal("accepted a scalar Host snapshot without a parameter declaration")
 	}
-	if err := metadata.Validate(); err != nil {
-		t.Fatalf("test metadata invalid: %v", err)
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
 	}
 }
