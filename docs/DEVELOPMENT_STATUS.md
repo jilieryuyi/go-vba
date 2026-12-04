@@ -8113,3 +8113,5 @@
 - 新增 `TestExplicitErrRaiseInsideCalleeHandlerPreservesMetadataForCallerHandler`：子过程先触发普通运行时错误进入自身 Handler，再由 Handler 执行 `Err.Raise 783`；子过程处理器已处于活动状态，因此该显式错误传播给调用方处理器。
 - 验证调用方读取到 Number=783、Source=`Child.Handler.Source`、Description 与 `Error()` 最近错误描述正确；Resume Next 跳过失败的子过程调用；handlerActive 复位且调用栈清空。
 - 测试提交：`8098405ce307f734870ea4f56348516b3a833864`。尚未取得 Go 1.23 runner 的步骤或日志，不宣称测试通过。
+
+- 最新 CI：Run #6096（Go 1.23）失败；Jobs API 未返回 steps，仍无法取得 runner 日志，故不能判断失败阶段，也不能将本轮测试记为通过。
