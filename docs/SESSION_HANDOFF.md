@@ -3696,3 +3696,12 @@
 - 最新 HEAD 的 Go Actions #4060 状态为 failure；Job 返回 completed/failure 但 steps 为空，日志接口返回 BlobNotFound，当前无法判断是代码测试失败还是 Runner/基础设施故障。已请求 rerun 该 job，仍待结果。
 
 - CI 复核补充：文档 HEAD `392188fd` 对应 Go Actions #4062 初始 failure（job steps 为空、日志 BlobNotFound），已重新触发并在复查时变为 queued；不能据此判断代码编译或测试失败。
+
+
+## 下一轮交接：外部属性分派（2026-12-04）
+- `readRegisteredExternalMember` 接入无参数 Property Get；`obj.Item` 在注册类型绑定存在时进入 DispatchInvokePropertyGet。
+- 普通成员赋值接入 Property Let/Set；`obj.Item = value` 对应 PropertyPut，`Set obj.Item = object` 对应 PropertyPutRef。
+- 索引属性赋值 `obj.Item(3) = "changed"` 将索引实参和最终赋值值按 Type Library 参数签名绑定后分派。
+- 测试位于 `internal/interpreter/host_member_test.go`，新增 Property Get、indexed Property Let、Property Set 覆盖。
+- 重要限制：注册表当前 key 为 Type+Member，一个属性的 Get/Put/PutRef 不能同时注册；需要改成 Type+Member+InvokeKind，读写上下文选择具体绑定。当前 setter 的 value 一律作为最后一个位置参数；命名参数 value/ByRef l-value 回写尚未支持。
+- 需要先验证 Actions job 日志或运行环境，再继续处理注册表多 InvokeKind 与 ByRef。
