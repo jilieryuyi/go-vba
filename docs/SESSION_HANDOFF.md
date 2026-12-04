@@ -1,3 +1,15 @@
+## 2026-12-05 — Host Lease acquisition cleanup classification
+
+- Added `HostArgumentLeaseAcquireError{Key, Cause, CleanupError}` in `host_argument_lease.go`.
+- Acquisition failure now preserves both the failed location's cause and failures while releasing previously acquired leases through `Unwrap() []error`.
+- Extended the partial-acquisition cleanup test: first lease acquisition succeeds but its release fails; second location acquisition fails. Both causes remain discoverable with `errors.Is`, and the typed acquisition error is available with `errors.As`.
+- Commits: production `413b012342566984810706711eacd64dd5df999c`; test `440a1c444d6d9dbe98986ed972cb7e5414257ba7`.
+- Not locally verified with gofmt/test/race/vet. CI remains non-diagnostic.
+- Remaining edge: panic during a later Acquire currently triggers best-effort release then re-panics; cleanup failures are not attached to the panic. Decide whether a panic wrapper is desirable without violating panic semantics.
+- Task completion rate 642/1067 (60.2%), task bookkeeping only.
+
+---
+
 ## 2026-12-05 — Host write/rollback/lease-release error aggregation
 
 - Added `TestHostProcedureAggregatesWriteRollbackAndLeaseReleaseFailures`.
