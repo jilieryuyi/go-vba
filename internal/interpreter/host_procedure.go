@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -67,8 +68,8 @@ func (e *HostArgumentWriteError) StorageMayBeInconsistent() bool {
 // procedure from a host adapter. Unlike InvokePublicProcedure, this entry point
 // accepts host-owned ByRef locations and applies their updates transactionally.
 // Stable ArgumentReferenceIdentity values preserve aliasing between parameters.
-func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, procedureName string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
-	updated := cloneHostCallArguments(supplied)
+func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, procedureName string, supplied []HostCallArgument) (result runtime.Variant, updated []HostCallArgument, err error) {
+	updated = cloneHostCallArguments(supplied)
 	if c == nil {
 		return runtime.Variant{}, updated, ErrUnknownProcedure
 	}
@@ -114,6 +115,35 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	if planErr != nil {
 		return runtime.Variant{}, updated, planErr
 	}
+
+	// Optional Host leases are acquired before metadata sampling and remain
+	// held through staging, VBA execution, commit, and compensating rollback.
+	// The first wrapper for a stable identity is the staging/write-back proxy,
+	// so it is also the lease authority for that logical storage location.
+	leaseRequests := make([]hostArgumentLeaseRequest, 0, len(supplied))
+	for inputIndex, parameterIndex := range positions {
+		if parameterIndex < 0 || parameters[parameterIndex].Passing != ast.ByRef ||
+			supplied[inputIndex].Reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+			continue
+		}
+		reference := supplied[inputIndex].Reference
+		key := fmt.Sprintf("argument:%020d", inputIndex)
+		if identified, ok := reference.(runtime.ArgumentReferenceIdentity); ok {
+			if identity := identified.ArgumentReferenceIdentity(); identity != "" {
+				key = "identity:" + identity
+			}
+		}
+		leaseRequests = append(leaseRequests, hostArgumentLeaseRequest{key: key, reference: reference})
+	}
+	releaseLeases, leaseErr := acquireHostArgumentLeases(leaseRequests)
+	if leaseErr != nil {
+		return runtime.Variant{}, updated, leaseErr
+	}
+	defer func() {
+		if releaseErr := releaseLeases(); releaseErr != nil {
+			err = errors.Join(err, fmt.Errorf("release Host ByRef invocation leases: %w", releaseErr))
+		}
+	}()
 
 	previousModule := c.currentModule
 	c.currentModule = moduleState
@@ -283,7 +313,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		inputStage[inputIndex] = stage
 	}
 
-	result, err := c.InvokePublicProcedure(moduleName, procedureName, projectArguments)
+	result, err = c.InvokePublicProcedure(moduleName, procedureName, projectArguments)
 	if err != nil {
 		return result, updated, err
 	}
