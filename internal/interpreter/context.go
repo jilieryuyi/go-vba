@@ -2222,6 +2222,12 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	if procedure == nil {
 		return runtime.Variant{}, ErrUnknownProcedure
 	}
+	// Keep the final invocation boundary defensive as well as the call-site
+	// binders: event dispatch, host adapters, and internal callers may provide
+	// already-bound arguments without passing through invokeCall.
+	if _, _, signatureErr := validateProcedureParameters(procedure.Parameters, true); signatureErr != nil {
+		return runtime.Variant{}, signatureErr
+	}
 	// Resolve parameter and return declarations in the callee's module scope.
 	// This is essential when caller and callee each declare a same-named Private Type.
 	previousBindingModule := c.currentModule
