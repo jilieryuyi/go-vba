@@ -52,11 +52,14 @@ func (p *ProjectScopes) ResolveEnumMember(moduleName, enumName, memberName strin
 			continue
 		}
 		return &Symbol{
-			Name:       member.Name,
-			Kind:       EnumMemberSymbol,
-			Node:       member,
-			Access:     resolved.Symbol.Access,
-			ModuleName: resolved.Symbol.ModuleName,
+			Name:             member.Name,
+			Kind:             EnumMemberSymbol,
+			Node:             member,
+			Access:           resolved.Symbol.Access,
+			ModuleName:       resolved.Symbol.ModuleName,
+			ContainerName:    resolved.Symbol.Name,
+			ProjectIdentity:  resolved.Symbol.ProjectIdentity,
+			DeclarationScope: resolved.Symbol.DeclarationScope,
 		}, nil
 	}
 	return nil, fmt.Errorf("%w: %s.%s", ErrUnknownEnumMember, enumName, memberName)
@@ -82,10 +85,13 @@ func (p *ProjectScopes) ResolveUDTField(moduleName, typeName, fieldName string) 
 			continue
 		}
 		return &Symbol{
-			Name:       field.Name,
-			Kind:       VariableSymbol,
-			Node:       field,
-			ModuleName: resolved.Symbol.ModuleName,
+			Name:             field.Name,
+			Kind:             VariableSymbol,
+			Node:             field,
+			ModuleName:       resolved.Symbol.ModuleName,
+			ContainerName:    resolved.Symbol.Name,
+			ProjectIdentity:  resolved.Symbol.ProjectIdentity,
+			DeclarationScope: resolved.Symbol.DeclarationScope,
 		}, nil
 	}
 	return nil, fmt.Errorf("%w: %s.%s", ErrUnknownUDTField, typeName, fieldName)
