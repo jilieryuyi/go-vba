@@ -1,3 +1,15 @@
+## 2026-12-05 — Host Array versioned snapshot 下一轮交接
+
+- 本轮新增设计文档 `docs/HOST_ARRAY_VERSIONING.md`，README 已加入入口，开发计划新增 P10-HOST-ARRAY-VERSIONED-SNAPSHOT 8 项验收任务。
+- 目标接口方向：`VersionedArrayArgumentReference` 原子返回 value + full metadata + version，并以 CompareAndWriteArray 原子替换 value + metadata。
+- 必须保留现有 `ArrayArgumentReference` 兼容路径；只在相同非空 ArgumentReferenceIdentity 的 alias 集合内协商版本能力；lease 在 metadata/value snapshot 前取得并覆盖执行/提交/补偿。
+- 关键实现约束：所有 alias 声明在执行 VBA 前逐项校验；同一数组 location 只快照/提交一次；ReDim Preserve/Erase 只操作 staging；CAS conflict 不覆盖外部值；补偿使用最新成功 token；空 token 和补偿冲突必须进入 rollback uncertainty。
+- 最新已知代码头提交：`a747e77fe2a4e9c96ff849601f3066312c81e5ab`。Run #5860（47421311052）失败，但 Job 145350263348 的 steps/logs_url 均为空，无可诊断 Go 执行证据；没有本地 Go 工具链结果。不得标记 CI 通过或将无日志 failure 归因为源码错误。
+- 下一轮实施顺序：先读 `internal/runtime/members.go` 中现有 scalar version contract、`internal/interpreter/host_procedure.go` 中 scalar staging/rollback；定位 `ArrayArgumentReference` 与 metadata validation 的定义；实现 Runtime contract + fake tests；然后集成 Interpreter snapshot/commit/rollback。
+- 开发计划登记进度更新为 627/1055（59.4%），仅代表登记任务交付率。当前版本化数组仍未实现。
+
+---
+
 ## 2026-12-05 — ReDim Preserve + typed Host alias + later argument rollback
 
 - 提交 `48673a48071f04b17c7e1d258c6dfcd8a21531d6` 新增 `TestHostProcedureTypedArrayAliasReDimPreserveRollsBackAfterLaterFailure`，Enum/UDT 各一组。
