@@ -1735,6 +1735,38 @@ func hostByRefParameterTypeKey(context *EvaluationContext, parameter *ast.Parame
 		strings.ToLower(strings.TrimSpace(name)), isObject, isVariant, declarationIdentity, arrayShape, fixedLength)
 }
 
+func hostByRefParameterTypeKeyForClass(context *EvaluationContext, class *classDefinition, parameter *ast.Parameter) string {
+	if context == nil || class == nil || class.module == nil {
+		return hostByRefParameterTypeKey(context, parameter)
+	}
+	// Class procedures execute with currentModule cleared because their storage
+	// frame is the class instance. Restore the class declaration scope only for
+	// static type identity resolution, then put the caller's scope back.
+	previousModule := context.currentModule
+	declarationScope := &moduleRuntime{
+		module: class.module, projectIdentity: class.projectIdentity,
+		userTypes: make(map[string]*ast.UserTypeDeclaration),
+		udtIdentities: make(map[string]string),
+	}
+	moduleName := normalizeIdentifier(class.module.Name)
+	identityPrefix := moduleName
+	if strings.TrimSpace(class.projectIdentity) != "" {
+		identityPrefix = strings.TrimSpace(class.projectIdentity) + "." + moduleName
+	}
+	for _, declaration := range class.module.Declarations {
+		userType, ok := declaration.(*ast.UserTypeDeclaration)
+		if !ok || userType == nil {
+			continue
+		}
+		key := normalizeIdentifier(userType.Name)
+		declarationScope.userTypes[key] = userType
+		declarationScope.udtIdentities[key] = identityPrefix + "." + key
+	}
+	context.currentModule = declarationScope
+	defer func() { context.currentModule = previousModule }()
+	return hostByRefParameterTypeKey(context, parameter)
+}
+
 func isIntrinsicVBAType(name string) bool {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "variant", "object", "boolean", "byte", "integer", "long", "longlong", "longptr", "single", "double", "currency", "date", "string", "decimal", "error":
@@ -1838,7 +1870,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			continue
 		}
 		identity := identified.ArgumentReferenceIdentity()
-		typeKey := hostByRefParameterTypeKey(o.context, parameter)
+		typeKey := hostByRefParameterTypeKeyForClass(o.context, o.class, parameter)
 		if previous, exists := aliasTypeByIdentity[identity]; exists && previous != typeKey {
 			return runtime.Variant{}, updated, fmt.Errorf(
 				"%w: aliased ByRef arguments %s and %s have incompatible declarations (%s versus %s); Host storage type is not declared",
