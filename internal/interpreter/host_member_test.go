@@ -174,3 +174,56 @@ func TestHostCallArgumentPreflightRunsBeforeArgumentEvaluation(t *testing.T) {
 		t.Fatal("host adapter must not be invoked for structurally invalid arguments")
 	}
 }
+
+
+type dispatchTestHostObject struct {
+	request runtime.DispatchRequest
+	called  bool
+}
+
+func (o *dispatchTestHostObject) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	o.request = request
+	o.called = true
+	var total int64
+	for _, argument := range request.Arguments {
+		value, err := argument.Value.Int64()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		total += value
+	}
+	return runtime.Long(int32(total)), nil
+}
+
+func TestHostMemberInvocationPrefersDispatchContract(t *testing.T) {
+	host := &dispatchTestHostObject{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("obj.Add(19, right:=23)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("dispatch result = %d, want 42", got)
+	}
+	if !host.called {
+		t.Fatal("DispatchMemberInvoker was not called")
+	}
+	if host.request.MemberName != "Add" || host.request.InvokeKind != runtime.DispatchInvokeMethod {
+		t.Fatalf("dispatch descriptor = %+v, want Add method", host.request)
+	}
+	if host.request.HasDISPID || host.request.LibraryIdentity != "" || host.request.TypeName != "" {
+		t.Fatalf("unresolved type-library metadata should remain unset: %+v", host.request)
+	}
+	if len(host.request.Arguments) != 2 {
+		t.Fatalf("dispatch argument count = %d, want 2", len(host.request.Arguments))
+	}
+	if host.request.Arguments[0].Name != "" || host.request.Arguments[1].Name != "right" {
+		t.Fatalf("dispatch argument source order/names lost: %+v", host.request.Arguments)
+	}
+	if left, _ := host.request.Arguments[0].Value.Int64(); left != 19 {
+		t.Fatalf("first dispatch argument = %d, want 19", left)
+	}
+}
