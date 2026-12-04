@@ -2,6 +2,7 @@
 
 - 对命名成员调用中携带的 Host ByRef 引用采用调用级暂存：VBA 过程内部读写暂存单元，只有过程成功返回后才向 Host 存储提交，每个参数最多提交一次。
 - 若过程本身返回错误，暂存值不会写回 Host，避免 VBA 执行中途失败造成外部参数的部分修改。
+- 每个 ByRef 参数只读取一次 Host 初始快照；同一快照用于参数类型归一化、暂存初值和失败回滚，避免重复读取造成的竞态窗口。
 - 若 Host 引用提交失败，尝试按逆序恢复本次已提交及当前失败的引用，并把恢复失败追加到返回错误。该策略属于 best-effort rollback；若 Host 的 Write 本身无法恢复，通用接口无法保证跨多个独立存储的绝对原子性。
 - 新增 `TestHostPropertyGetByRefWriteFailureRollsBackEarlierReferences`，覆盖第二个引用提交失败时，第一个引用恢复原值的路径。
 - 提交：暂存实现 `766c9f179ccd434cc6ca5837ae21b7b50e93dccd`；失败目标回滚修正 `de5036ca48ea3a7e6573d5cd5d5ddbfc0f057720`；回归测试 `a4f48c3e56c3211a5757ba834e254c9af1e1e4f9`；AST 测试声明类型修正 `4124e1071c292a2bc2fbc326f19d015db028d124`。
