@@ -2484,3 +2484,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 定向、全量、race、vet 验收并取得包含真实 steps/logs 的 CI 结果。
 - **设计文档：** `docs/HOST_ARRAY_VERSIONING.md`。
 - **边界：** 版本化数组快照与 CAS 已接入 Host procedure；旧 Adapter 仍走 legacy metadata + Read + Write 路径。完整 Enum/UDT/多维/异常补偿矩阵尚未在版本化路径验收。
+
+
+### P10-HOST-INVOCATION-PANIC-CLEANUP — 调用期 panic 与租约清理错误
+
+- [x] Host ByRef 调用在持有 lease 期间发生 panic，且 release callback 同时失败时，使用结构化 panic wrapper 同时保留原始 panic payload 与 cleanup error。
+- [x] 增加真实 Host procedure Read panic 回归，验证 lease 释放、零 Host 写回、原始 panic payload 可取回、cleanup error 可由 errors.Is / errors.As 检索，并正确标记 WritesCommitted=false。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
+- [ ] 扩展至 Host Write/CompareAndWrite panic、多个 lease release 同时失败及回调重入场景。
+- **提交：** `9922971a650403ee8c8dd12119616dda0d5bf38c`、`20e07b4eb0c51dd59503b5065fe9afa81c44ddc9`。
