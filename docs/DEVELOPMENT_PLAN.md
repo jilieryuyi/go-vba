@@ -2059,7 +2059,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 不同引用保持隔离；混合 ByRef/ByVal 与命名参数重排已有回归；写回失败、已提交引用回滚、回滚错误上报及过程执行错误不提交均有回归覆盖。
 - [x] Optional 参数省略和 ParamArray extras 与 ByRef 引用混用；验证未绑定 Optional 不创建引用组、ParamArray 不捕获 ByRef 引用。
 - [x] 显式 Missing 与 Optional ByRef 组合：Missing sentinel 不读取、不写回附带的 Host 引用，后续 ByRef 参数位置与写回保持正确。
-- [ ] Optional 默认值表达式和 ParamArray 边界（零个/多个 extras、命名参数约束）仍需补齐。
+- [x] Optional 默认常量表达式与 ByRef 形参的缺省绑定：默认值在被调过程局部生效，不要求 Host 引用，后续显式 ByRef 参数仍正常写回。
+- [x] ParamArray 零个 extras、多个 extras 与拒绝按名称绑定 ParamArray；非法命名参数在读取任何 ByRef Host 引用前拒绝。
+- [ ] ParamArray 命名参数约束之外的语法级/真实 VBA 源码端到端覆盖仍需补齐。
 - [ ] 通过真实 VBA 源码驱动的 Host 成员调用/索引属性调用测试验证别名、返回参数快照和失败恢复边界；当前直接 Host API 已覆盖 Property Get/Let/Set 的 ByRef 索引参数别名，真实 VBA 源码驱动和失败恢复边界仍待补。
-- **当前进展：** Runtime 契约 ArgumentReferenceIdentity、Interpreter 共享暂存实现已提交（1f3396e、6f0083f）；清理重复旧 staging 路径（412ac2f）；Property Get/Let/Set 同引用索引参数测试（47ba8d8、f606e2d）；写回失败、回滚失败上报和过程错误不提交测试（a73fc15、ac0aa5e）；Optional 省略与 ParamArray extras 组合测试（aba65d3）；显式 Missing 不触碰 Host 引用的修复/测试（693dab3、630d913）。新 CI Run 待检查；尚未取得本轮测试执行结果。
+- **当前进展：** Runtime 契约 ArgumentReferenceIdentity、Interpreter 共享暂存实现已提交（1f3396e、6f0083f）；清理重复旧 staging 路径（412ac2f）；Property Get/Let/Set 同引用索引参数测试（47ba8d8、f606e2d）；写回失败、回滚失败上报和过程错误不提交测试（a73fc15、ac0aa5e）；Optional 省略与 ParamArray extras 组合测试（aba65d3）；显式 Missing 不触碰 Host 引用的修复/测试（693dab3、630d913）。Optional 默认表达式、ParamArray 空 extras/命名绑定边界测试提交（32309f9、98baf33）。CI Run 47355886159 仍 failure 且 Job 无 steps/logs，不能判定 Go 测试执行情况。
 - **验收：** 定向测试、全量 `go test ./...`、`go vet ./...` 通过；对 Host 无法表达引用身份的情况记录明确限制。
