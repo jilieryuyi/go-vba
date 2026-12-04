@@ -63,6 +63,19 @@ func TestClassPropertySetOptionalIndexDefaultIsApplied(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext("Set holder.Child = child")); err != nil {
 		t.Fatalf("assign while omitting Property Set Optional index: %v", err)
 	}
+	// The host API can express an omitted optional slot explicitly with Missing.
+	// It must apply the declaration default just like an entirely omitted slot.
+	holderObject, err := holder.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	holderInstance, ok := holderObject.(*classInstance)
+	if !ok {
+		t.Fatalf("holder instance type = %T", holderObject)
+	}
+	if err := holderInstance.SetMemberWithArguments("Child", []runtime.Variant{runtime.Missing()}, child); err != nil {
+		t.Fatalf("host Property Set with Missing Optional index: %v", err)
+	}
 	indexValue, err := ctx.Evaluate(parseExpressionForContext("holder.StoredIndex()"))
 	if err != nil {
 		t.Fatalf("read index captured by Property Set: %v", err)
