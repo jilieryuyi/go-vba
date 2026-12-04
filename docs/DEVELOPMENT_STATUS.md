@@ -7251,3 +7251,12 @@
 - 新增 `host_array_argument_test.go` 覆盖 Variant 数组的合法元数据、非数组参数、rank mismatch 和 fixed/dynamic 不匹配。
 - 注意：该校验函数尚未接入 `InvokePublicProcedureWithHostArguments`，也未启用数组快照/写回；Host ByRef 数组仍保持安全拒绝。下一步将把校验接入 Host 入口，再构建 array-aware cell/staging。
 - 提交：`e4672cc`、`f8201a3`、`8a21e63`。
+
+## 2026-12-05 — Host ByRef 动态 UDT 数组声明身份
+
+- 新增 `TestStandardModuleHostByRefDynamicUDTArrayEraseThenReDimPreservesDeclarationIdentity`，覆盖模块级 UDT 数组经 Host ByRef 传入后，在同一次 VBA 调用内执行 `Erase` 再 `ReDim` 的完整生命周期。
+- 测试验证 UDT declaration identity 在数组默认值、重新分配后的每个元素及 Host 元数据中保持一致，同时确认 Host storage 仅执行一次 Read 和一次 Write。
+- 代码提交：`a296f7882dc3923461a68a0d723b00028073d2a2`；开发记录：`docs/DEVLOG_2026-12-05_DYNAMIC_UDT_ARRAY_IDENTITY.md`。
+- 验收状态：提交后尚未观察到 push workflow run；未执行本地 Go 工具链。gofmt、定向测试、`go test ./...` 与 `go vet ./...` 均未获验证，不得标记为通过。
+- 下一步：扩展 ByRef 数组与 Variant 参数别名冲突预检，并覆盖跨参数别名的 UDT/Enum 数组 `Erase`、`ReDim Preserve` 与元数据写回。
+
