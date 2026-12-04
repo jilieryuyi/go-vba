@@ -21,3 +21,11 @@
 
 - 重命名 Variant Property Get 用例，使测试名与声明类型一致；Object Property Get 单独保留用例。提交：`b168b4d`。
 - 复查 Go 1.23 Run `47333352809`：Job `145042366062` 的 `runner_id=0`、`steps=[]`，日志端点返回 BlobNotFound；工作流定义本身包含 checkout、setup-go、gofmt、`go test ./...`、`go vet ./...`，但这些步骤均未启动。当前失败属于 Runner/Actions 作业启动层，不能归因于代码测试。
+
+## 补充：对象数组 ByVal / ByRef 传递边界
+
+- 新增 `TestObjectArrayParameterPassingPreservesReferenceAndContainerSemantics`，通过真实解释器语句创建并初始化 `Customer()` 数组，再调用声明为对象数组参数的过程。
+- ByVal 路径验证：过程内替换数组元素不写回调用方数组；调用方仍持有原对象引用。数组容器按值隔离，但对象元素仍是引用，不进行对象深拷贝。
+- ByRef 路径验证：过程内替换数组元素会写回调用方数组。
+- 修正测试使用的 AST 参数传递类型为 `ast.PassingMode`。测试提交：`00439dc`、`c906265`。
+- 本轮仅新增解释器回归测试，没有修改生产运行时代码；待有效 Go 1.23 Runner 执行后才能验收。
