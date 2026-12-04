@@ -1,3 +1,12 @@
+# 2026-12-04 普通过程 Optional Variant 显式 Missing 区分
+
+- 扩展 `TestStandardProcedureByRefAndOptionalVariantMissingEmptyNull`，新增显式省略槽位调用 `CheckOptional(counter,)`。
+- 现有用例同时区分完全省略 Optional 参数、显式 Missing、Empty 和 Null；只有前两者应使 `IsMissing(value)` 返回 True，Empty/Null 必须保持各自 Variant 子类型语义。
+- ByRef counter 每次调用均递增，断言连续调用后的调用方存储值，确保 Optional 槽位处理不破坏前置 ByRef 实参。
+- 提交：`0a7c14f32afccc1530ea50cc0c52e80e6794d64a`；CI 待验收。
+
+---
+
 # 2026-12-04 普通过程 Optional ByRef 缺省值隔离
 
 - 扩展 `internal/interpreter/standard_procedure_argument_integration_test.go`，新增 `TestStandardProcedureOptionalByRefDefaultIsLocalButSuppliedArgumentAliases`。
