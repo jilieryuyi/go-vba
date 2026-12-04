@@ -5734,3 +5734,15 @@
 - 代码提交：`beb1993a16667ec92ffde59ff10669628eb22aa3`。
 - 验收：提交后尚未观察到 push workflow run，combined status 为空；未执行本地 Go 工具链。不得宣称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。
 - 下一步：获得可诊断的 Go 1.23 Runner 后先执行该定向测试，再执行全量测试与 vet；随后继续补齐 Host ByRef alias 的数组元数据冲突预检（Bounds、Fixed、ElementTypeIdentity）以及 identity 每次调用只采样一次的端到端覆盖。
+
+
+## 2026-12-05 — Automation ByRef 别名引用单次快照与回滚
+
+- 生产修复：`writeBackAutomationEventArguments` 对同一个、动态类型可比较的 `runtime.DispatchReference` 句柄只读取一次初始快照。别名参数仍按声明顺序逐项写入，但共用同一份调用前快照。
+- 生产修复：写回失败后逆序回滚时，同一个可比较引用句柄只尝试回滚一次，避免对别名存储重复写入同一旧值；不同引用仍按逆序独立回滚。
+- 对动态类型不可比较的引用实现，不将其用作 map key；保留逐参数快照和回滚行为，避免运行时 panic。不同 wrapper 若未显式提供相同可比较句柄，当前协议无法推断其底层存储别名。
+- 新增 `TestAutomationEventByRefAliasedArgumentsShareOneSnapshot`：同一引用被两个 ByRef 参数使用时，断言 Read 恰好一次、Write 两次、最终值按参数顺序为 22。
+- 加强 `TestAutomationEventByRefAliasedArgumentsRollbackToOriginalValue`：第二次写入失败时，断言只进行一次回滚尝试（总 Write 次数为 3），共享引用恢复为初始值 10。
+- 代码提交：`facbb73`（单次快照）、`1bcd4de`（单次回滚）、测试提交 `dc792a6`、`7d3b88f`。
+- 验收：本轮尚未执行本地 Go 工具链；CI 需确认 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。不可在 CI 无可诊断输出时标记通过。
+- 下一步：为 Host ByRef 引用增加显式、稳定的存储身份协议，使不同 wrapper 可声明共享底层存储；随后才能可靠实施跨 wrapper 的数组元数据冲突预检（Bounds、Fixed、ElementTypeIdentity）。
