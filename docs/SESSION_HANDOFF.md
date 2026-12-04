@@ -1,3 +1,14 @@
+## 2026-12-04 — ByRef Variant UDT 字段整体替换
+
+- 新增 `TestByRefVariantUDTFieldReplacesArrayAndKeepsAlias`：ByRef 过程先把 Variant 字段替换为另一个数组，再立即通过同一参数修改数组元素，验证引用代理没有停留在旧数组快照，调用方最终观察到新数组元素 999。
+- 新增 `TestByRefVariantUDTFieldCanBeReassignedToScalar`：验证 ByRef Variant 字段允许从数组/Variant 容器语义切换到标量，调用方字段最终得到 123。
+- 本轮没有发现必须修改 `udtFieldCell` 的依据；现有代理每次读写都重新读取 parent，写入时更新父 UDT 并沿 parent.assignValue 写回。新增测试用于验证这条链路的整体替换语义。
+- 测试提交：`9bd888f`（数组替换后继续修改）、`a07b3e5`（标量替换）。
+- 这些测试尚未由 Go Runner 执行；此前 Actions jobs 的 `runner_id=0`、`steps=0` 表示 Runner 未启动，不能当作测试失败或通过。本轮未运行本地 gofmt/go test/go vet。
+- 下一步：追查 ByRef 写入遇到后续运行时错误时的可见性，随后把参数绑定与 UDT 字段代理相关测试集中执行并处理真实失败。
+
+---
+
 ## 2026-12-04 — ByRef Variant 数组实参与标量负向边界
 
 - 新增 `TestByRefScalarParameterStillRejectsArrayArgument`，确保本轮放宽只适用于 Variant 参数：`ByRef value As Long` 仍不能接收数组实参，并返回 `ErrUnsupportedArgument`。
