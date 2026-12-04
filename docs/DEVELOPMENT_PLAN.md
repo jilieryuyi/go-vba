@@ -1,3 +1,14 @@
+## 2026-12-05 — Lease acquisition panic cause is now discoverable
+
+- 修复 `HostArgumentLeaseAcquirePanicError.Unwrap`：由只暴露 `CleanupError` 的单错误 unwrap 改为多错误 unwrap；当原始 panic payload 是 `error` 时，同时暴露原始 panic cause 与此前 Lease 清理错误。原始非 error panic payload 仍保留在 `Value` 字段中。
+- 强化 `TestHostProcedurePreservesCleanupFailureWhenLeaseAcquirePanics`：原始 panic 改为 sentinel error，并同时断言 `errors.Is(panicErr, panicValue)` 与 `errors.Is(panicErr, cleanupFailure)` 成立。
+- 实现提交：`e9322bb8d10bba05ebb3efe2f9350cc4d3a7dd65`；测试提交：`624c9cb422f4bbe547e5772ffe2ae083970eb01d`。
+- 该修复补齐 acquisition panic 的错误链可观察性；仍保留原有 panic 传播语义，不把 Adapter acquisition panic 静默转换为普通调用错误。
+- CI 尚未取得针对本轮代码的可用执行日志；未在本地运行 Go 测试，不能标记为通过。前序 Actions job 日志接口曾返回 404 BlobNotFound，继续单独追查。
+- 下一步：检查 HostArgumentLeaseAcquirePanicError 多错误 unwrap 是否在所有调用边界（尤其是外层 invocation panic 包装）都可发现；继续审查 Host Adapter 契约文档中关于 panic/cleanup 的约定。
+
+---
+
 ## 2026-12-05 — Partial lease cleanup panic cause verification
 
 - 强化 `TestAcquireHostArgumentLeasesAggregatesPartialCleanupPanic`：部分 Lease 的 Acquire 返回 error 和 cleanup 函数；cleanup 函数现在以 sentinel error panic。测试不仅确认之前已获取的 Lease 仍按 LIFO 释放，还通过 `errors.Is` 验证该 panic cause 穿过 `callHostLeaseRelease`、`errors.Join` 和 `HostArgumentLeaseAcquireError.CleanupError` 保持可发现。
