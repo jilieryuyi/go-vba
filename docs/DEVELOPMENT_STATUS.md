@@ -7945,3 +7945,11 @@
 - 新增 ElementDefault 数值漂移用例；与此前 Fixed、ElementTypeIdentity、ObjectTypeName、ObjectTypeIdentity 漂移用例组成元数据矩阵。
 - 实现提交：`8b79b10a585ed8a3de9e05ac8dc25d3cde10eabe`；测试提交：`56059297b6973f9bb2f3a62e7993985218819e31`。
 - 尚无该测试提交的有效 CI 执行结果；本地 Go 工具链未运行，不标记 gofmt、定向测试、全量测试、race 或 vet 通过。
+
+## 2026-12-05 — Lease 与 VersionedArray 共同事务域校验
+
+- Runtime 新增可选 `HostArgumentTransactionIdentity` 契约，用非空 opaque identity 表达 lease provider 与 versioned array provider 是否处于同一 Host 事务/同步域。
+- Host procedure 在版本化数组快照前协商 lease provider 与数组 provider；当两者由不同 alias wrapper 提供时，必须都实现该契约且返回相同 identity，否则在读取原子快照、执行 VBA 和 CAS 之前拒绝调用。
+- 新增集成测试覆盖 transaction identity 相同、不同、lease 侧缺失、array 侧缺失四种情形；验证不匹配时零快照/零 CAS，并且已获取 lease 会释放。
+- Runtime/Interpreter 实现提交：`f8138dcee9b8671fe46939f5cd15b3de47ad38e3`、`f3f449d6844f47f8cafcd4aa6231a7f3075754bb`；测试提交：`5cfb1ff524706d83cff2fd6cf4e00a9eee9c9e0f`；协议文档提交：`e582b2854cad02d159c0b6c764f818129f3260b6`。
+- 尚未取得 Go 1.23 Actions 执行结果，也未在本环境运行 gofmt/go test/race/vet；本节记录的是实现与测试代码已提交，不代表验收通过。
