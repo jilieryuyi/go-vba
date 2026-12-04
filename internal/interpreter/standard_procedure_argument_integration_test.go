@@ -3385,5 +3385,26 @@ func TestStandardModuleHostByRefArrayMultipleRollbackFailuresAreAggregatedInReve
 	if got, _ := third.value.ArrayBounds(); !equalHostArrayBounds(got, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
 		t.Fatalf("third bounds after rollback = %#v", got)
 	}
+	for _, item := range []struct {
+		name string
+		ref *hostArrayLifecycleTestReference
+		original int64
+	}{
+		{name: "first", ref: first, original: 10},
+		{name: "second", ref: second, original: 20},
+		{name: "third", ref: third, original: 30},
+	} {
+		for offset, want := range []int64{item.original, item.original + 1} {
+			got, readErr := item.ref.value.ArrayAt([]int64{int64(offset)})
+			number, numberErr := got.Int64()
+			if readErr != nil || numberErr != nil || number != want {
+				t.Fatalf("%s array(%d) after rollback attempt = %v (%v/%v), want %d",
+					item.name, offset, got, readErr, numberErr, want)
+			}
+		}
+		if !equalHostArrayBounds(item.ref.metadata.Bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+			t.Fatalf("%s Host metadata bounds after rollback attempt = %#v", item.name, item.ref.metadata.Bounds)
+		}
+	}
 }
 
