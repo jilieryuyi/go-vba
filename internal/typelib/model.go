@@ -54,15 +54,15 @@ const (
 // separately from ByReference because COM [out] and [in,out] flags are not
 // equivalent to VBA's ByRef passing rule in every adapter.
 type Parameter struct {
-	Name        string
-	Type        string
-	Direction   ParameterDirection
-	Optional    bool
-	ByReference bool
-	HasDefault  bool
-	Default     any
-	IsRetval    bool
-	IsLCID      bool
+	Name         string
+	Type         string
+	Direction    ParameterDirection
+	Optional     bool
+	ByReference  bool
+	HasDefault   bool
+	Default      any
+	IsRetval     bool
+	IsLCID       bool
 	IsParamArray bool
 }
 
@@ -70,9 +70,9 @@ type Parameter struct {
 type InvokeKind string
 
 const (
-	InvokeMethod      InvokeKind = "method"
-	InvokePropertyGet InvokeKind = "property-get"
-	InvokePropertyPut InvokeKind = "property-put"
+	InvokeMethod         InvokeKind = "method"
+	InvokePropertyGet    InvokeKind = "property-get"
+	InvokePropertyPut    InvokeKind = "property-put"
 	InvokePropertyPutRef InvokeKind = "property-put-ref"
 )
 
@@ -93,11 +93,15 @@ type Member struct {
 
 // Type describes one named type exported by a library.
 type Type struct {
-	Name       string
-	Kind       TypeKind
-	GUID       string
-	BaseType   string
-	Members    []Member
+	Name              string
+	Kind              TypeKind
+	GUID              string
+	BaseType          string
+	DefaultInterface  string
+	SourceInterface   bool
+	Hidden            bool
+	Restricted        bool
+	Members           []Member
 }
 
 // Library is a normalized, host-neutral type-library snapshot.
@@ -128,6 +132,9 @@ func (l *Library) Validate() error {
 		name := strings.TrimSpace(typ.Name)
 		if name == "" {
 			return fmt.Errorf("type library %q contains a type with an empty name", l.Name)
+		}
+		if !validTypeKind(typ.Kind) {
+			return fmt.Errorf("type library %q type %q has invalid kind %q", l.Name, name, typ.Kind)
 		}
 		key := strings.ToLower(name)
 		if _, exists := seenTypes[key]; exists {
@@ -180,6 +187,11 @@ func (l *Library) Validate() error {
 		seenConstants[key] = struct{}{}
 	}
 	return nil
+}
+
+func validTypeKind(kind TypeKind) bool {
+	return kind == KindEnum || kind == KindRecord || kind == KindInterface ||
+		kind == KindDispatch || kind == KindCoClass || kind == KindAlias || kind == KindModule
 }
 
 func validMemberKind(kind MemberKind) bool {
