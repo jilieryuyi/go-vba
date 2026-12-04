@@ -7507,3 +7507,12 @@
 - 两项均通过真实 `InvokePublicProcedureWithHostArguments` 入口，将同名但来自不同 Project 的 Enum/UDT 数组绑定到当前 Project 的强类型 ByRef 数组参数。
 - 验证声明身份冲突在 Host metadata snapshot 阶段被拒绝；只采样一次 ArrayMetadata，Host Read/Write 均为零，调用过程不会读取或改写外部数组存储。
 - 测试提交：`aa421ac`。查询时尚未出现对应 push workflow run；未本地运行 Go 工具链，验收待 CI。
+
+
+## 2026-12-05 — Host 数组别名共享身份缓存防绕过
+
+- 新增 Enum/UDT 两项别名预检测试：首个 Variant 参数触发共享 Host metadata snapshot，第二个强类型数组参数必须仍按自己的 Project declaration identity 校验。
+- 同名但不同 Project 的 Enum/UDT，即使两个参数复用同一 ArrayStorageIdentity/ByRef identity，缓存也不能让强类型参数绕过声明检查。
+- 新增合法共享 Public Enum 别名正向测试，确认相同声明可复用一次 metadata snapshot。
+- 所有测试均断言 metadata 只采样一次、Host Read/Write 均为零。
+- 代码提交：`350b7e2`。CI Run #5753 已排队，尚未完成；本地 Go 工具链未执行。
