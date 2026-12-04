@@ -315,3 +315,82 @@ func (c *EvaluationContext) assignRegisteredExternalIndexedMember(
 	handled, err := c.assignRegisteredExternalMember(object, memberName, indices, value, kind)
 	return err, handled
 }
+
+// RegisterExternalTypeLibrary binds every callable method/property accessor
+// in a validated type library. Registration is atomic: malformed metadata or
+// a collision leaves the context's existing registry unchanged. Constants
+// and non-callable members remain available through semantic project scopes.
+func (c *EvaluationContext) RegisterExternalTypeLibrary(library *typelib.Library) error {
+	if c == nil {
+		return fmt.Errorf("external type library registration: nil evaluation context")
+	}
+	if err := library.Validate(); err != nil {
+		return fmt.Errorf("external type library registration: %w", err)
+	}
+
+	type pendingBinding struct {
+		typeKey string
+		memberKey string
+		invokeKey string
+		bound *semantic.BoundExternalMember
+	}
+	pending := make([]pendingBinding, 0)
+	seen := make(map[string]struct{})
+	for typeIndex := range library.Types {
+		externalType := &library.Types[typeIndex]
+		for memberIndex := range externalType.Members {
+			member := &externalType.Members[memberIndex]
+			if member.Kind == typelib.MemberConstant {
+				continue
+			}
+			symbol := &semantic.Symbol{
+				Name: member.Name,
+				Kind: semantic.ExternalMemberSymbol,
+				ExternalLibrary: library,
+				ExternalType: externalType,
+				ExternalMember: member,
+				ProjectIdentity: library.Identity.Key(),
+			}
+			bound, err := semantic.BindExternalMember(symbol)
+			if err != nil {
+				return fmt.Errorf("external type library registration: %s.%s: %w", externalType.Name, member.Name, err)
+			}
+			typeKey := normalizeIdentifier(bound.TypeName)
+			memberKey := normalizeIdentifier(bound.Member.Name)
+			invokeKey := string(bound.Member.InvokeKind)
+			registryKey := typeKey + "|" + memberKey + "|" + invokeKey
+			if _, exists := seen[registryKey]; exists {
+				return fmt.Errorf("external type library registration: duplicate binding %s.%s (%s)", bound.TypeName, bound.Member.Name, bound.Member.InvokeKind)
+			}
+			seen[registryKey] = struct{}{}
+			pending = append(pending, pendingBinding{typeKey: typeKey, memberKey: memberKey, invokeKey: invokeKey, bound: bound})
+		}
+	}
+
+	// Check all collisions before mutating the context, preserving atomicity.
+	for _, item := range pending {
+		if c.externalMembers[item.typeKey] != nil &&
+			c.externalMembers[item.typeKey][item.memberKey] != nil &&
+			c.externalMembers[item.typeKey][item.memberKey][item.invokeKey] != nil {
+			return fmt.Errorf("external type library registration: %s.%s (%s) already registered",
+				item.bound.TypeName, item.bound.Member.Name, item.bound.Member.InvokeKind)
+		}
+	}
+	if c.externalMembers == nil {
+		c.externalMembers = make(map[string]map[string]map[string]*semantic.BoundExternalMember)
+	}
+	for _, item := range pending {
+		members := c.externalMembers[item.typeKey]
+		if members == nil {
+			members = make(map[string]map[string]*semantic.BoundExternalMember)
+			c.externalMembers[item.typeKey] = members
+		}
+		invocations := members[item.memberKey]
+		if invocations == nil {
+			invocations = make(map[string]*semantic.BoundExternalMember)
+			members[item.memberKey] = invocations
+		}
+		invocations[item.invokeKey] = item.bound
+	}
+	return nil
+}
