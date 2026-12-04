@@ -2298,7 +2298,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 					if err != nil || !strings.EqualFold(actual, udtType) || identityErr != nil || (actualIdentity != expectedIdentity && !(actualIdentity == "" && c.acceptsIdentitylessHostUDT(udtType, expectedIdentity))) {
 						return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s (%s), got %s (%s)", parameter.Name, ErrUDTTypeMismatch, udtType, expectedIdentity, actual, actualIdentity)
 					}
-		if err := validateUDTValueIdentityGraph(c, value, udtType, expectedIdentity); err != nil {
+					if err := validateUDTValueIdentityGraph(c, value, udtType, expectedIdentity); err != nil {
 						return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
 					}
 				}
@@ -2438,6 +2438,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 						if !strings.EqualFold(argument.cell.declaredUDTType, udtType) || (!identityMatches && !identitylessHostMatches) {
 							return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires UDT %s (%s), got %s (%s)", ErrUDTTypeMismatch, parameter.Name, udtType, expectedIdentity, argument.cell.declaredUDTType, argument.cell.declaredUDTIdentity)
 						}
+						if err := validateUDTValueIdentityGraph(c, argument.value, udtType, expectedIdentity); err != nil {
+							return runtime.Variant{}, fmt.Errorf("ByRef parameter %s: %w", parameter.Name, err)
+						}
 					}
 					if enumType, enumIdentity := c.declaredEnumType(parameter.Type); enumType != "" {
 						if !strings.EqualFold(argument.cell.declaredEnumType, enumType) || argument.cell.declaredEnumIdentity != enumIdentity {
@@ -2497,7 +2500,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			if typeErr != nil || !strings.EqualFold(actual, udtType) || identityErr != nil || (actualIdentity != expectedIdentity && !(actualIdentity == "" && c.acceptsIdentitylessHostUDT(udtType, expectedIdentity))) {
 				return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s (%s), got %s (%s)", parameter.Name, ErrUDTTypeMismatch, udtType, expectedIdentity, actual, actualIdentity)
 			}
-	if err := validateUDTValueIdentityGraph(c, value, udtType, expectedIdentity); err != nil {
+			if err := validateUDTValueIdentityGraph(c, value, udtType, expectedIdentity); err != nil {
 				return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
 			}
 		}
