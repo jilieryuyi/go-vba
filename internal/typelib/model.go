@@ -1,0 +1,152 @@
+// Package typelib defines a host-neutral representation of Automation type libraries.
+package typelib
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Identity uniquely identifies a registered type library.
+type Identity struct {
+	GUID    string
+	Version string
+	LCID    string
+}
+
+// Key returns a stable, case-insensitive identity key.
+func (i Identity) Key() string {
+	return strings.ToLower(strings.TrimSpace(i.GUID)) + "|" +
+		strings.TrimSpace(i.Version) + "|" + strings.TrimSpace(i.LCID)
+}
+
+// TypeKind identifies a type-library type category.
+type TypeKind string
+
+const (
+	KindEnum       TypeKind = "enum"
+	KindRecord     TypeKind = "record"
+	KindInterface  TypeKind = "interface"
+	KindDispatch   TypeKind = "dispatch"
+	KindCoClass    TypeKind = "coclass"
+	KindAlias      TypeKind = "alias"
+	KindModule     TypeKind = "module"
+)
+
+// MemberKind identifies an Automation member category.
+type MemberKind string
+
+const (
+	MemberMethod   MemberKind = "method"
+	MemberProperty MemberKind = "property"
+	MemberConstant MemberKind = "constant"
+)
+
+// Parameter describes a function or property parameter.
+type Parameter struct {
+	Name       string
+	Type       string
+	Optional   bool
+	ByReference bool
+	HasDefault bool
+	Default    any
+}
+
+// Member describes a method, property, or constant exported by a type.
+type Member struct {
+	Name       string
+	Kind       MemberKind
+	InvokeKind string
+	ReturnType string
+	Parameters []Parameter
+	Value      any
+}
+
+// Type describes one named type exported by a library.
+type Type struct {
+	Name       string
+	Kind       TypeKind
+	GUID       string
+	BaseType   string
+	Members    []Member
+}
+
+// Library is a normalized, host-neutral type-library snapshot.
+type Library struct {
+	Identity    Identity
+	Name        string
+	Major       uint16
+	Minor       uint16
+	LCID        string
+	Types       []Type
+	Constants   []Member
+}
+
+// Validate checks structural invariants without imposing platform-specific
+// rules on how a provider obtained the metadata.
+func (l *Library) Validate() error {
+	if l == nil {
+		return fmt.Errorf("type library is nil")
+	}
+	if strings.TrimSpace(l.Name) == "" {
+		return fmt.Errorf("type library name is empty")
+	}
+	if strings.TrimSpace(l.Identity.GUID) == "" {
+		return fmt.Errorf("type library GUID is empty")
+	}
+	seenTypes := make(map[string]struct{}, len(l.Types))
+	for _, typ := range l.Types {
+		name := strings.TrimSpace(typ.Name)
+		if name == "" {
+			return fmt.Errorf("type library %q contains a type with an empty name", l.Name)
+		}
+		key := strings.ToLower(name)
+		if _, exists := seenTypes[key]; exists {
+			return fmt.Errorf("type library %q contains duplicate type %q", l.Name, name)
+		}
+		seenTypes[key] = struct{}{}
+		seenMembers := make(map[string]struct{}, len(typ.Members))
+		for _, member := range typ.Members {
+			memberName := strings.TrimSpace(member.Name)
+			if memberName == "" {
+				return fmt.Errorf("type %q contains a member with an empty name", name)
+			}
+			memberKey := strings.ToLower(memberName)
+			if _, exists := seenMembers[memberKey]; exists {
+				return fmt.Errorf("type %q contains duplicate member %q", name, memberName)
+			}
+			seenMembers[memberKey] = struct{}{}
+			for _, parameter := range member.Parameters {
+				if strings.TrimSpace(parameter.Name) == "" {
+					return fmt.Errorf("member %q.%q contains a parameter with an empty name", name, memberName)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// FindType performs VBA-style case-insensitive type-name lookup.
+func (l *Library) FindType(name string) (*Type, bool) {
+	if l == nil {
+		return nil, false
+	}
+	for i := range l.Types {
+		if strings.EqualFold(l.Types[i].Name, name) {
+			return &l.Types[i], true
+		}
+	}
+	return nil, false
+}
+
+// FindMember performs case-insensitive lookup within a type.
+func (t *Type) FindMember(name string) (*Member, bool) {
+	if t == nil {
+		return nil, false
+	}
+	for i := range t.Members {
+		if strings.EqualFold(t.Members[i].Name, name) {
+			return &t.Members[i], true
+		}
+	}
+	return nil, false
+}
