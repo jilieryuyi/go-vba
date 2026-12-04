@@ -1703,3 +1703,92 @@ func TestHostProcedureReportsVersionedArrayRollbackPanicAfterLaterWriteFailure(t
 		t.Fatalf("scalar writes = %d, want failed write plus compensation", scalarRef.writes)
 	}
 }
+
+
+type failFirstVersionedHostArrayReference struct {
+	*trackingVersionedHostArrayReference
+	failure error
+}
+
+func (r *failFirstVersionedHostArrayReference) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
+	if len(r.calls) == 0 {
+		r.calls = append(r.calls, expected)
+		return "", r.failure
+	}
+	return r.trackingVersionedHostArrayReference.CompareAndWriteArray(expected, value, metadata)
+}
+
+func TestHostProcedureRollsBackEarlierArrayWhenLaterArrayCASFails(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostTwoArrayRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("AcceptBoth", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: []runtime.ArrayBound{{Lower: -1, Upper: 2}},
+		Fixed: true,
+	}
+	firstValue, err := runtime.ArrayWithBounds(metadata.Bounds, metadata.ElementDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondValue, err := runtime.ArrayWithBounds(metadata.Bounds, metadata.ElementDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := &trackingVersionedHostArrayReference{
+		identity: "two-array-first",
+		value: firstValue.Clone(),
+		metadata: metadata.Clone(),
+	}
+	secondBase := &trackingVersionedHostArrayReference{
+		identity: "two-array-second",
+		value: secondValue.Clone(),
+		metadata: metadata.Clone(),
+	}
+	conflict := errors.New("second array rejected conditional write")
+	second := &failFirstVersionedHostArrayReference{
+		trackingVersionedHostArrayReference: secondBase,
+		failure: conflict,
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostTwoArrayRollback", "AcceptBoth", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected second array CAS failure")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	if writeErr.InputIndex != 2 || !errors.Is(err, conflict) {
+		t.Fatalf("write failure = input %d / %v, want input 2 and conflict", writeErr.InputIndex, err)
+	}
+	if len(writeErr.RollbackErrors) != 0 || writeErr.StorageMayBeInconsistent() {
+		t.Fatalf("rollback errors = %#v; storage inconsistent=%v, want successful first-array rollback", writeErr.RollbackErrors, writeErr.StorageMayBeInconsistent())
+	}
+	if len(first.calls) != 2 || first.calls[0] != "v0" || first.calls[1] != "v1" {
+		t.Fatalf("first array CAS tokens = %#v, want [v0 v1]", first.calls)
+	}
+	if first.version != 2 || !equalHostArrayMetadata(first.metadata, metadata) {
+		t.Fatalf("first array after rollback version=%d metadata=%#v", first.version, first.metadata)
+	}
+	firstBounds, boundsErr := first.value.ArrayBounds()
+	if boundsErr != nil || !equalHostArrayBounds(firstBounds, metadata.Bounds) {
+		t.Fatalf("first array bounds after rollback = %#v, err=%v", firstBounds, boundsErr)
+	}
+	if len(second.calls) != 1 || second.calls[0] != "v0" || second.version != 0 {
+		t.Fatalf("second array calls/version = %#v/%d, want one rejected v0 CAS and no mutation", second.calls, second.version)
+	}
+}
