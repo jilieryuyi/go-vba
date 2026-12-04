@@ -3452,3 +3452,15 @@
 - 下一步补默认 Property Let/Set 的命名索引参数测试，再检查递归默认成员委派的保护。
 
 - CI 可观测性：Run 47226341968（Go 1.23）Job 144681881231 completed/failure，steps=[]、logs_url=null；已再次触发失败 Job 重跑。此 CI 记录对应较早提交，最新命名 ByRef 测试提交 459a3459 尚未取得对应 workflow run；因此本轮新增测试均未宣称通过。
+
+## 2026-12-04 — 根包公开 Host Adapter 首版
+
+- 根包新增公开 `Session`、`Value`、`ValueKind`、`CallArgument`、`AssignmentKind` 与 `HostObject`，签名不泄漏 internal AST/runtime 类型。
+- `Session.RegisterClassModule` 解析并注册 Class Module 源码；`Session.NewObject` 创建实例并返回公开包装对象。
+- 公开 HostObject 转发属性/方法/命名参数/索引属性/默认成员调用；ByRef 参数通过公开 CallArgument 返回。
+- Value 增加常用标量、Decimal、Date、Object、Array、基础 UDT 构造器与读取，数组 ReDim/Erase、UDT 字段/元数据、枚举元数据、AsHostObject 和 Clone；跨 API 参数边界执行 Variant 克隆。
+- 增加宿主对象工厂注册入口 `Session.RegisterObjectFactory`，根 README 链接 `docs/HOST_ADAPTER.md`。
+- 测试新增公开 Session 类注册/对象创建/属性读写/方法调用、非法源码、AssignmentKind、数组边界/元素、Date/UDT 字段和对象 Variant 往返。
+- 主要提交：`e8ee9791`、`3f8ffa50`、`5685bc36`、`e43e7745`、`ab53de2a`、`13af997d`、`9f9f53ea`、`aab65f59`、`0895e65f`、`89c93f79`、`bb3a36d6`、`19082f92`。
+- CI Run `47234360567` Job 返回 completed/failure，但 `runner_id=0`、`steps=[]`，无 Go 测试执行证据。不能声称 gofmt、go test 或 go vet 通过。
+- 下一轮：增加公共 API 的 typed interface 对象创建/解析能力，补齐标准模块/项目加载生命周期；定义可注入宿主对象工厂与公开 HostObject 的运行时分派契约，并持续排查 CI Runner 不启动的问题。
