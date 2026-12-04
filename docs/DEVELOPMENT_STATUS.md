@@ -1,3 +1,12 @@
+### P2-01-LOAD-06 — VBP Reference 结构化解析与工程登记（2026-12-04，待 CI 验收）
+- 新增 `VBPReference`：保留 Raw、Prefix，并在匹配已知 `*\G{GUID}#version#LCID#path#description` 结构时提取 GUID、版本、LCID、路径和描述。
+- GUID 校验包含标准 8-4-4-4-12 分段及十六进制检查；不匹配的未知/损坏格式不会导致整个 Manifest 解析失败，而是以 Parsed=false 保留 Raw。
+- `Project.Reference` 增加 Version、LCID、Raw、Kind 字段；`LoadVBP` 将 Manifest 引用登记为 Project.References，名称优先使用描述，其次 GUID，最后 Raw。
+- 引用路径仅作为元数据保存，不进行文件读取或路径拼接；当前未加载 Type Library，也未将引用解析成可执行符号。
+- 新增测试覆盖标准引用字段、未知格式保留、畸形 GUID 降级保留、LoadVBP 登记和重复引用别名的原子失败。
+- 实现提交：`cf58da11`、`bbb640ab`、`5cd2fed8`、`a29a2d3e`；测试提交：`0e892916`、`c990b641`。
+- GitHub Actions 未返回有效 Go Runner 记录；测试尚未得到实际执行验收。
+
 ### P2-01-LOAD-05 — VBP 到 Project 的装载集成（2026-12-04，待 CI 验收）
 - 新增 `LoadVBP(manifestPath, provider)`：读取 UTF-8/BOM VBP，解析 Manifest，以 VBP 的 Name 作为 Project 名称；未声明 Name 时使用 manifest 文件名。
 - 按 VBP 声明顺序加载 Module（必须为 .bas）与 Class（必须为 .cls），并保留 VBP 声明的逻辑模块名，不再从文件 basename 推导。
