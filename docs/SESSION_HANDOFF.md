@@ -5942,5 +5942,14 @@
 - 加固 `TestStandardModuleHostByRefArrayMultipleRollbackFailuresAreAggregatedInReverseOrder`：现在额外验证三个 Host 数组的每个元素确实恢复到原始值，并验证 metadata Bounds 恢复。注意测试 adapter 是“先恢复值再返回错误”，所以虽然数据内容可能已恢复，接口错误仍必须令 `StorageMayBeInconsistent()` 为 true。
 - 测试加固提交：`a9da7fdb5d1027935aa804dfcc55d00e5487579e`；开发日志：`98b21cbf86eab4251df120df2b27e0c77c016c19`。
 - 本地 Go 工具链未运行；CI Job 仍在 runner 分配前失败，新增测试尚未执行。
-- 下一步：审查共享 identity 下“首个 wrapper 是写回代理”的约束是否需要显式 API 文档；继续检查错误恢复和返回快照的一致性。
+- 下一步：审查共享 identity 下“首个 wrapper 是写回代理”的约束是否需要显式 API 文档；继续检查错误恢复和返回快照的一致性。 
+
+## 2026-12-05 — Host ByRef alias wrapper contract
+
+- 审查 `host_procedure.go` 后确认，同一 identity 的参数只创建一个 stage，首次出现的引用对象保存为 `stage.reference`；后续别名只共享解释器内存 cell，不会轮流调用各自 wrapper 的 Write。
+- 因此把该隐含要求正式写入 `internal/runtime/array_reference.go`：共享 ByRef identity 的 wrapper 必须对同一位置提供可互换的 Read/Write 语义；identity 必须在调用期间稳定、不可跨位置碰撞。ArrayStorageIdentity 还要求 metadata 声明一致，且只调用首个 wrapper 的 ArrayMetadata。
+- 这属于 Host Adapter 的行为契约，运行时不能通过 wrapper pointer 相等来证明其正确。
+- API 注释提交：`dfef4610536b52531b9e94f979adff3da199ac7c`；开发日志提交：`9bd276ea353d15f1804d7280a07e726087c53ee8`。
+- 当前仍未运行 Go 测试；CI Runner 启动前失败问题未解决。
+- 下一步：继续检查 Host ByRef 引用的并发/重入约束，以及同一 identity 在一次调用中被多个参数引用时，Host adapter 是否需要提供显式事务或锁定边界。
 
