@@ -5155,3 +5155,9 @@
 - Type Library 的 Property Put 签名包含必选 index、Optional Variant locale、最终 rhs。
 - 测试断言 Dispatch 参数按声明顺序排列，命名 index 正确绑定，未提供的 locale 保留 Missing，赋值值进入 rhs。
 - 提交：fb78febd。该用例覆盖了命名参数 + 未提供 Optional 参数的组合；Optional 参数显式省略占位符、ByRef 索引及 ParamArray 仍需继续验证。
+
+### 2026-12-04 — 默认属性 ByRef 索引写回
+- 新增 TestExternalDefaultPropertyByRefIndexWritesBack，使用 ByRef Long 索引执行 `items(index) = 11`。
+- 测试宿主通过 DispatchArgument.Reference 写入新索引值，验证 ByReference 标志、初始值和写回后的 VBA 变量值。
+- 覆盖默认属性 setter 的 ByRef 实参引用传递链路，不只是检查 Dispatch 元数据。
+- 提交：8bfb96a4。显式 Missing 占位符和 ParamArray 仍待专项覆盖。
