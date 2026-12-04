@@ -6681,3 +6681,12 @@
 
 - 当前任务登记完成率：705/1155 = 61.0%。该比例只表示 DEVELOPMENT_PLAN.md 显式复选框完成数，不表示 VBA/Office 兼容率。
 - 当前最近测试代码提交：7a21930ea17fcae2b423832bd66473223669ea0b；测试提交之后尚无可诊断 Go 1.23 workflow 结果。
+
+
+## 2026-12-05 — VersionedArray rollback CAS panic after compensation
+
+- 新增 `TestHostProcedureVersionedArrayRollbackPanicReportsUncertainStorage`。
+- 场景：VersionedArray 初次 CAS 提交成功；后续标量 Host Write 失败；数组补偿 CAS 使用提交后的新 token 执行，fake 先恢复原始 Value + 完整 metadata，再 panic。
+- 断言主错误与 panic payload 的 errors.Is 链、结构化 `HostArgumentAdapterPanicError` 操作名、RollbackErrors 输入位置、`StorageMayBeInconsistent()`，并检查 bounds、element default、数组元素值及标量参数未改变。
+- 最新测试提交：`c2f77afb729e85bc7899e1178d09aba83b6ed949`；尚无 push workflow run，且本轮未执行本地 Go 工具链，不能声称测试通过。
+- 下一步：继续覆盖初始 VersionedArray CAS panic 后的未知提交状态及多 location 后续补偿继续性；同时恢复可诊断 Go 1.23 CI。
