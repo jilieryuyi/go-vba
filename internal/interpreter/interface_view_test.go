@@ -670,7 +670,7 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
 				Parameters: []*ast.Parameter{
-					{Name: "index", Type: longType, Passing: ast.ByRef},
+					{Name: "index", Type: longType, Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("1")},
 					{Name: "newValue", Type: longType, Passing: ast.ByVal},
 				},
 			},
@@ -690,7 +690,7 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IHostIndexed_Item",
 				Parameters: []*ast.Parameter{
-					{Name: "slot", Type: longType, Passing: ast.ByRef},
+					{Name: "slot", Type: longType, Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("1")},
 					{Name: "stored", Type: longType, Passing: ast.ByVal},
 				},
 				Body: parseStatementsForContext("slot = slot + 1\nmValue = stored + slot"),
@@ -742,5 +742,17 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 	}
 	if number, _ := got.Int64(); number != 43 {
 		t.Fatalf("stored property value = %d, want 43", number)
+	}
+	if _, err := hostObject.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
+		{Name: "newValue", Value: runtime.Long(50)},
+	}, ast.LetAssignment); err != nil {
+		t.Fatalf("named interface Property Let with omitted Optional index: %v", err)
+	}
+	got, err = hostObject.ReadMember("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 51 {
+		t.Fatalf("stored property value with Optional default = %d, want 51", number)
 	}
 }
