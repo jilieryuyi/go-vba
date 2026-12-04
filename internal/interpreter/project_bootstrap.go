@@ -49,6 +49,9 @@ func NewEvaluationContextFromProject(
 			return nil, analysis, fmt.Errorf("VBA project %q reference %q cannot join execution graph: %w", model.Name, reference.Name, err)
 		}
 	}
+	if err := importReferencedUDTsUsedByProject(context, model, analysis); err != nil {
+		return nil, analysis, fmt.Errorf("import referenced VBA UDT dependencies: %w", err)
+	}
 	for index, module := range model.Modules {
 		if module == nil || module.Syntax == nil {
 			return nil, analysis, fmt.Errorf("VBA project %q module %d has no syntax", model.Name, index)
