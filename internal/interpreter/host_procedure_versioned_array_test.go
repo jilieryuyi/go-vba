@@ -668,3 +668,70 @@ func TestHostProcedureVersionedArrayRejectsMetadataChangedAfterPreflight(t *test
 		t.Fatalf("Host array changed before snapshot validation: %#v, %v", bounds, boundsErr)
 	}
 }
+
+// TestHostProcedureVersionedArrayRejectsEverySnapshotMetadataDrift guards the
+// complete metadata contract, not only bounds. Each snapshot remains internally
+// valid so rejection specifically exercises preflight/snapshot equality.
+func TestHostProcedureVersionedArrayRejectsEverySnapshotMetadataDrift(t *testing.T) {
+	tests := []struct {
+		name   string
+		mutate func(*runtime.ArrayArgumentMetadata)
+	}{
+		{
+			name: "fixed",
+			mutate: func(metadata *runtime.ArrayArgumentMetadata) {
+				metadata.Fixed = true
+			},
+		},
+		{
+			name: "element type identity",
+			mutate: func(metadata *runtime.ArrayArgumentMetadata) {
+				metadata.ElementTypeIdentity = "host:Long:foreign"
+			},
+		},
+		{
+			name: "object type declaration",
+			mutate: func(metadata *runtime.ArrayArgumentMetadata) {
+				metadata.ElementDefault = runtime.Nothing()
+				metadata.ObjectTypeName = "Widget"
+				metadata.ObjectTypeIdentity = "project:Widget"
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			moduleName := "HostVersionedArrayMetadataDrift" + strings.NewReplacer(" ", "", "-", "").Replace(test.name)
+			ctx, storage, marker := newVersionedArrayTestFixture(t, moduleName, "values(0) = 777: marker = marker + 1", true)
+			snapshotMetadata := storage.metadata.Clone()
+			test.mutate(&snapshotMetadata)
+			reference := &changingSnapshotMetadataArrayReference{
+				versionedHostArrayTestReference: storage,
+				snapshotMetadata:                snapshotMetadata,
+			}
+
+			_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+				{Value: runtime.Empty(), Reference: reference},
+				{Value: runtime.Empty(), Reference: marker},
+			})
+			if err == nil || !strings.Contains(err.Error(), "metadata changed after declaration preflight") {
+				t.Fatalf("error = %v, want metadata drift rejection", err)
+			}
+			if storage.metadataCalls != 1 || storage.snapshotCalls != 1 || storage.compareCalls != 0 {
+				t.Fatalf("metadata/snapshot/CAS calls = %d/%d/%d, want 1/1/0",
+					storage.metadataCalls, storage.snapshotCalls, storage.compareCalls)
+			}
+			if marker.writes != 0 {
+				t.Fatalf("later Host argument was written: writes=%d", marker.writes)
+			}
+			if got, _ := marker.value.Int64(); got != 5 {
+				t.Fatalf("marker = %d, want unchanged 5", got)
+			}
+			bounds, boundsErr := storage.value.ArrayBounds()
+			if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+				t.Fatalf("Host array changed before snapshot validation: %#v, %v", bounds, boundsErr)
+			}
+		})
+	}
+}
+
