@@ -472,7 +472,7 @@ func TestGetObjectUsesHostReferenceResolverWithoutCreating(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("register GetObject resolver: %v", err)
 	}
-	value, err := ctx.Evaluate(parseExpressionForContext(`GetObject("C:\\Docs\\Book.xlsx", "Excel.Application")`))
+	value, err := ctx.Evaluate(parseExpressionForContext(`GetObject("C:\Docs\Book.xlsx", "Excel.Application")`))
 	if err != nil {
 		t.Fatalf("GetObject: %v", err)
 	}
