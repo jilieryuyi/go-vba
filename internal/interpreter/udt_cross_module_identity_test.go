@@ -259,3 +259,94 @@ func TestCrossModulePrivateUDTVariantArrayFunctionReturnRejectsSameNamedForeignE
 		t.Fatalf("failed foreign-array assignment mutated target: kind=%s allocated=%v", target.Kind(), target.IsArrayAllocated())
 	}
 }
+
+
+// Property Get must preserve the declaration identity of UDT array elements
+// even when the property itself is declared As Variant.
+func TestCrossModulePrivateUDTVariantPropertyGetArrayRejectsSameNamedForeignElements(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	caller := &ast.Module{
+		Name: "VariantPropertyArrayCaller",
+			Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record", Access: ast.PrivateAccess,
+				Fields: []*ast.VariableDeclarator{udtField("Value", "Long")},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "target", Type: udtType("Record"), IsArray: true,
+			}}},
+		},
+	}
+	source := &ast.Module{
+		Name: "VariantPropertyArraySource",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record", Access: ast.PrivateAccess,
+				Fields: []*ast.VariableDeclarator{udtField("Label", "String")},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records", Type: udtType("Record"), IsArray: true,
+			}}},
+		},
+	}
+	provider := &ast.Module{
+		Name: "VariantPropertyArrayProvider",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "mRecords", Type: &ast.TypeReference{Name: "Variant"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Items",
+				ReturnType: &ast.TypeReference{Name: "Variant"},
+				Body: parseStatementsForContext("Items = mRecords"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Items",
+				Parameters: []*ast.Parameter{{
+					Name: "newItems", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal,
+				}},
+				Body: parseStatementsForContext("mRecords = newItems"),
+			},
+		},
+	}
+	for _, module := range []*ast.Module{caller, source} {
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatalf("register module %s: %v", module.Name, err)
+		}
+	}
+	if err := ctx.RegisterClassModule(provider); err != nil {
+		t.Fatalf("register Property Get provider: %v", err)
+	}
+	if err := ctx.ExecuteModule(source.Name, parseStatementsForContext(
+		"ReDim records(0 To 0)\nrecords(0).Label = \"foreign\"",
+	)); err != nil {
+		t.Fatalf("initialize source UDT array: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New VariantPropertyArrayProvider"))
+	if err != nil {
+		t.Fatalf("create property provider: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatalf("declare property provider: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.Items = records")); err != nil {
+		t.Fatalf("store source array in Variant property: %v", err)
+	}
+
+	err = ctx.ExecuteModule(caller.Name, parseStatementsForContext("target = holder.Items"))
+	if !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("assign Variant Property Get foreign UDT array = %v, want ErrUDTTypeMismatch", err)
+	}
+	targetCell, err := ctx.modules[normalizeIdentifier(caller.Name)].variables.findVariable("target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := targetCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if target.Kind() != runtime.ArrayKind || target.IsArrayAllocated() {
+		t.Fatalf("failed Property Get array assignment mutated target: kind=%s allocated=%v", target.Kind(), target.IsArrayAllocated())
+	}
+}
