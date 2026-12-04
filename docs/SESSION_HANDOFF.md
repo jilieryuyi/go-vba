@@ -7,7 +7,7 @@
 - Test commit: `368b6165d1ec8691c0818d35921215787356df21`.
 - Not verified by local gofmt/test/race/vet. Latest Actions Run #5905 failed without accessible job steps/logs; do not infer a source failure or a pass.
 - Next: specify Adapter-level recovery/quarantine/retry semantics after a release callback reports an error; inspect whether acquisition cleanup failures need a dedicated typed error.
-- Task completion rate 636/1060 (60.0%), task bookkeeping only.
+- Task completion rate 640/1064 (60.2%), task bookkeeping only.
 
 ---
 
