@@ -830,6 +830,23 @@ func (o *classInstance) VBATypeName() string {
 	return o.class.module.Name
 }
 
+// VBATypeIdentity exposes the owning project and class name as a stable
+// runtime type identity. It is intentionally separate from VBATypeName,
+// which remains the user-visible, project-local VBA class name.
+func (o *classInstance) VBATypeIdentity() string {
+	if o == nil || o.class == nil || o.class.module == nil {
+		return ""
+	}
+	return classDefinitionIdentityKey(o.class.projectIdentity, o.class.module.Name)
+}
+
+func (o *classInstance) VBAProjectIdentity() string {
+	if o == nil || o.class == nil {
+		return ""
+	}
+	return o.class.projectIdentity
+}
+
 func (o *classInstance) ImplementsVBAType(name string) bool {
 	if o == nil || o.class == nil {
 		return false
