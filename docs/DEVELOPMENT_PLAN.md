@@ -2312,3 +2312,17 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 断言 Bounds、原元素值、ElementDefault、ElementTypeIdentity 与 Enum/UDT declaration identity 恢复。
 - [ ] 等待 CI，并在可用 Go 环境运行 gofmt、定向测试、全量 `go test ./...`、`go vet ./...`。
 - [ ] 增加数组写回本身发生部分修改后失败的 Enum/UDT Preserve alias 场景，覆盖双层补偿错误聚合。
+
+
+### P10-HOST-REFERENCE-CONCURRENCY — Host ByRef 并发与事务 lease
+
+- [x] 审查当前 Host ByRef 调用顺序、identity alias 合并、首 wrapper 提交代理和数组 metadata snapshot 边界。
+- [x] 明确解释器当前只提供单次调用内 staging/补偿，不提供跨 metadata/Read/执行/Write 的并发隔离。
+- [ ] 设计可选 Host invocation lease：定义获取/释放时机、同 identity 去重、多个 storage 的稳定锁顺序和全部错误路径释放。
+- [ ] 设计乐观版本令牌协议：metadata 与 Read 同版本、提交前版本校验、冲突错误类型及部分提交后的恢复语义。
+- [ ] 增加同一 Host location 的并发调用测试，覆盖 lost update 检测与数组 metadata/值版本一致性。
+- [ ] 增加不同 Host location 并行执行测试，确保无解释器全局锁。
+- [ ] 增加 Host 回调重入、panic/提前返回、lease 释放和多 storage 部分提交测试。
+- [ ] Go 1.23 下执行定向测试、全量 `go test ./...`、`go test -race ./...`、`go vet ./...` 并取得可诊断 CI 结果。
+- **设计文档：** `docs/HOST_ADAPTER_CONCURRENCY.md`。
+- **当前边界：** 本批仅固化契约与验收矩阵；尚未引入事务接口，也未声称当前实现具备并发隔离。
