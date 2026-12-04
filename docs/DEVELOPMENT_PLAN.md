@@ -2282,3 +2282,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证 Variant/Enum 与 Variant/UDT 混合别名在 Host Read/Write 前拒绝。
 - [ ] 等待 Run #5762 重跑结果；随后在可用 Go 环境执行 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。
 - [ ] 扩展真实调用的后续参数写回失败场景，确认同一别名只回滚一次且恢复完整声明元数据。
+
+
+### P8-TYPED-ALIAS-ROLLBACK — 强类型 Host 数组别名事务回滚
+
+- [x] Enum 两个 ByRef 数组别名修改后，后续标量写入失败，验证共享数组只提交/回滚一次。
+- [x] UDT 两个 ByRef 数组别名修改后，后续标量写入失败，验证共享数组只提交/回滚一次。
+- [x] 回滚验证元素值、Enum/UDT declaration identity、Bounds、ElementDefault、ElementTypeIdentity。
+- [x] 验证标量参数失败后的补偿写回及原值恢复。
+- [ ] CI 执行 gofmt、定向测试、全量 `go test ./...` 和 `go vet ./...`。
+- [ ] 增加 ReDim Preserve + 多别名 + 后续参数失败组合，验证数组形状及元素元数据一并回滚。
