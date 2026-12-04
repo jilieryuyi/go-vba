@@ -80,5 +80,26 @@ func LoadVBP(manifestPath string, provider SourceProvider) (*Project, []source.D
 		return loaded, diagnostics, err
 	}
 	loaded.VBP = manifest
+	for _, parsedReference := range manifest.ParsedReferences {
+		name := parsedReference.Description
+		if name == "" {
+			name = parsedReference.GUID
+		}
+		if name == "" {
+			name = parsedReference.Raw
+		}
+		reference := Reference{
+			Name:    name,
+			Path:    parsedReference.Path,
+			GUID:    parsedReference.GUID,
+			Version: parsedReference.Version,
+			LCID:    parsedReference.LCID,
+			Raw:     parsedReference.Raw,
+			Kind:    parsedReference.Prefix,
+		}
+		if err := loaded.AddReference(reference); err != nil {
+			return nil, diagnostics, fmt.Errorf("project vbp loader: add reference %q: %w", name, err)
+		}
+	}
 	return loaded, diagnostics, nil
 }
