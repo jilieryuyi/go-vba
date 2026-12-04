@@ -965,3 +965,46 @@ func TestExternalCoClassRejectsInvalidSourceInterfaceAtomically(t *testing.T) {
 		t.Fatal("invalid source interface registration partially committed event metadata")
 	}
 }
+
+
+func TestExternalTypeDefinitionReturnsSourceInterfaceSignatureSnapshot(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{SOURCE-INTERFACE-SIGNATURE}", Version: "1.0", LCID: "0"},
+		Name: "SourceInterfaceSignature",
+		Types: []typelib.Type{
+			{Name: "IWidgetEvents", Kind: typelib.KindDispatch, SourceInterface: true, Members: []typelib.Member{
+				{
+					Name: "Changed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+					DISPID: 42, HasDISPID: true, ReturnType: "HRESULT",
+					Parameters: []typelib.Parameter{
+						{Name: "value", Type: "LONG", Direction: typelib.DirectionIn, ByReference: true},
+					},
+				},
+			}},
+			{Name: "WidgetClass", Kind: typelib.KindCoClass, SourceInterfaces: []string{"IWidgetEvents"}},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register type library: %v", err)
+	}
+	definition, ok := ctx.ExternalTypeDefinition("iwidgetevents")
+	if !ok {
+		t.Fatal("source interface definition was not registered")
+	}
+	if !definition.SourceInterface || len(definition.Members) != 1 {
+		t.Fatalf("source interface definition = %#v", definition)
+	}
+	member := definition.Members[0]
+	if member.Name != "Changed" || member.DISPID != 42 || !member.HasDISPID ||
+		len(member.Parameters) != 1 || member.Parameters[0].Direction != typelib.DirectionIn ||
+		!member.Parameters[0].ByReference {
+		t.Fatalf("source interface member signature = %#v", member)
+	}
+	definition.Members[0].Name = "Corrupted"
+	definition.Members[0].Parameters[0].Name = "Corrupted"
+	if got, _ := ctx.ExternalTypeDefinition("IWidgetEvents"); got.Members[0].Name != "Changed" ||
+		got.Members[0].Parameters[0].Name != "value" {
+		t.Fatal("mutating returned definition changed the registered signature")
+	}
+}
