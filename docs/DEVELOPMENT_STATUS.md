@@ -7953,3 +7953,4 @@
 - 新增集成测试覆盖 transaction identity 相同、不同、lease 侧缺失、array 侧缺失四种情形；验证不匹配时零快照/零 CAS，并且已获取 lease 会释放。
 - Runtime/Interpreter 实现提交：`f8138dcee9b8671fe46939f5cd15b3de47ad38e3`、`f3f449d6844f47f8cafcd4aa6231a7f3075754bb`；测试提交：`5cfb1ff524706d83cff2fd6cf4e00a9eee9c9e0f`；协议文档提交：`e582b2854cad02d159c0b6c764f818129f3260b6`。
 - 尚未取得 Go 1.23 Actions 执行结果，也未在本环境运行 gofmt/go test/race/vet；本节记录的是实现与测试代码已提交，不代表验收通过。
+- 后续 push 触发 Go 1.23 Actions Run #5998，结论为 failure；Jobs API 未返回 steps，日志下载返回 BlobNotFound，无法据此定位源码或测试失败原因。该 Run 不能作为通过证据，也不能据此断言本轮新增用例已运行。
