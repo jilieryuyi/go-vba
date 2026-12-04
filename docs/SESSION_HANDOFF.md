@@ -3518,3 +3518,13 @@
 - 验收仍待有效 Go Runner；需要执行 `gofmt -l .`、`go test ./internal/project ./internal/parser ./internal/lexer`、`go test ./...`、`go vet ./...`。
 - 下一步：实现目录扫描时只纳入受支持文件并稳定排序；随后设计独立 VBP parser，把 project name/GUID/Module/Class/Document/Reference 元数据解析为 manifest，再将 manifest 交给现有 LoadFiles。不要在此阶段解析 .frm 的控件二进制/设计片段。
 
+## 2026-12-04 — P2-01-LOAD-03 递归源码发现
+
+- 新增 `internal/project/discovery.go`：`DiscoverSourceFiles(fsys, root)` 递归发现 .bas/.cls；扩展名不区分大小写，其他文件忽略，结果按路径字典序排序。
+- 新增 `LoadDirectory(name, guid, fsys, root)`，把目录发现交给 LoadFiles，后者再调用 LoadSources，保持全工程解析成功后才发布 Project 的原子语义。
+- root 为空时按 `.` 处理；拒绝非法 fs 路径；根目录不存在或 WalkDir 遇到读取错误时返回错误。
+- 测试使用 MapFS 覆盖嵌套目录、混合大小写扩展名、非源码文件过滤、稳定模块顺序、ClassModule 识别、缺失根目录及 nil FS。
+- 实现提交：`85b48f88`；测试提交：`51517fb6`。
+- 待有效 Go Runner 执行 `gofmt -l .`、项目包定向测试、`go test ./...` 和 `go vet ./...`。
+- 下一步：实现 .vbp Manifest 解析（保留原始属性与顺序，识别 Module/Class/Form/Document/Reference）；解析后先建立文件清单，再由装载层按明确策略处理 .frm，不将设计器文本直接送入 VBA Lexer。
+
