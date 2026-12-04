@@ -6708,3 +6708,11 @@
 - 检查两个数组各自 CAS 次数、版本链、数组值、错误链及 `StorageMayBeInconsistent()`。
 - 测试提交：`6a1ab3c45bfd4b12d823cfc5fc41cf6b36cfcb21`。本轮未运行 gofmt/compile/test/race/vet；必须等待 CI 或本地执行证据。
 - 下一步：继续覆盖三个及以上 Host location 混合提交中多项补偿连续失败/成功的错误聚合；随后处理 `On Error`、`Err` 与 `Resume` 的语义和执行帧恢复。
+
+
+## 2026-12-05 — Three-array rollback conflict aggregation
+
+- 新增 `TestHostProcedureThreeVersionedArraysAggregateReverseRollbackConflicts`：三个数组依次提交，第三个初始 CAS 冲突，前两个已提交数组的补偿 CAS 连续发生外部版本冲突。
+- 断言主错误定位第三个参数；`RollbackErrors` 同时保留参数 2、参数 1 的冲突并按逆序提交顺序排列；`StorageMayBeInconsistent()` 为 true；外部写入和值 bounds 保留。
+- 测试提交：`b5b3a8ebcc3f7dc717ef1ad63b8b08e4359aa2a6`。Run #6078 failure，GitHub Jobs API 未提供 steps/logs；没有本地 gofmt/compile/test/race/vet 证据。
+- 下一步：检查 `On Error`、`Resume`、`Err` 在 lexer/parser/AST/interpreter 中的实际实现与缺口，优先补齐一个可执行语义闭环，而非继续只扩展 Host 故障测试。
