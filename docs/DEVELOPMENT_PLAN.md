@@ -2375,3 +2375,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] Host Read 在租约持有期间 panic 时，调用入口 defer 释放租约后继续传播 panic。
 - [ ] 覆盖 VBA 过程执行阶段 panic、Host 回调重入以及 release panic 与原始执行错误的组合。
 - **提交：** `7b69d58`。
+
+
+### P10-HOST-VERSIONED-SCALAR — Host 标量 ByRef 乐观并发控制
+
+- [x] 增加可选 `runtime.VersionedArgumentReference`，以原子值+token 快照和 compare-and-write 支持标量 ByRef。
+- [x] Host ByRef staging 捕获版本 token；提交前 CAS，冲突时拒绝覆盖外部更新。
+- [x] 对此前已提交的 versioned location 使用新 token 执行补偿 CAS，避免回滚覆盖并发外部写入。
+- [x] 测试 versioned commit 成功，以及快照后外部更新导致的冲突保护。
+- [ ] 为多 location 部分提交补充 CAS rollback 冲突测试；数组需单独设计 versioned metadata snapshot。
+- **实现提交：** `33306b6`, `fd02e59`, `0c6051f`, `b820540`, `63f8e12`, `d92dea1`, `63eeaf6`, `01eaad6`, `c329650`, `be25d52`, `6ef0ac9`, `2a96bc0`, `0a0f56e`, `e01616e`, `05d151e`。
