@@ -131,3 +131,66 @@ func TestExternalEnumConstantRejectsUnsupportedPayload(t *testing.T) {
 		t.Fatal("unsupported external constant payload must not be guessed")
 	}
 }
+
+
+func TestResolveExternalPropertyAccessorsByInvokeKind(t *testing.T) {
+	model, _ := project.New("Consumer")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{PROPERTY-ACCESSORS}", Version: "1.0", LCID: "0"},
+		Name: "PropertyAutomation",
+		Types: []typelib.Type{{
+			Name: "IWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{
+				{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "Long", DISPID: 7, HasDISPID: true},
+				{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, DISPID: 7, HasDISPID: true,
+					Parameters: []typelib.Parameter{{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn}}},
+				{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef, DISPID: 7, HasDISPID: true,
+					Parameters: []typelib.Parameter{{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn}}},
+			},
+		}},
+	}
+	if err := library.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	model.TypeLibraries = []*typelib.Library{library}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := scopes.ResolveExternalMembers("Main", "iwidget", "VALUE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 3 {
+		t.Fatalf("got %d property accessors, want 3", len(all))
+	}
+	for _, tc := range []struct {
+		kind typelib.InvokeKind
+		want string
+	}{
+		{typelib.InvokePropertyGet, "Long"},
+		{typelib.InvokePropertyPut, "Long"},
+		{typelib.InvokePropertyPutRef, "Object"},
+	} {
+		got, err := scopes.ResolveExternalMemberForInvokeKind("Main", "IWidget", "value", tc.kind)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.kind, err)
+		}
+		if got.ExternalMember.InvokeKind != tc.kind {
+			t.Fatalf("%s resolved as %s", tc.kind, got.ExternalMember.InvokeKind)
+		}
+		if tc.kind != typelib.InvokePropertyGet && got.ExternalMember.Parameters[0].Type != tc.want {
+			t.Fatalf("%s value parameter type = %s, want %s", tc.kind, got.ExternalMember.Parameters[0].Type, tc.want)
+		}
+	}
+	if _, err := scopes.ResolveExternalMember("Main", "IWidget", "Value"); err == nil {
+		t.Fatal("unqualified lookup must reject a property with multiple invocation forms")
+	}
+	if _, err := scopes.ResolveExternalMemberForInvokeKind("Main", "IWidget", "Value", typelib.InvokeMethod); err == nil {
+		t.Fatal("lookup must not substitute a property accessor for a method")
+	}
+}
