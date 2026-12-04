@@ -54,8 +54,8 @@ End Function`
 - `CallArgument{Name, Value}` 支持命名参数；空名称表示位置参数。
 - 命名调用和属性赋值返回参数副本，其中包含 ByRef 写回结果。
 - `AssignmentKind` 区分 `LetAssignment` 与 `SetAssignment`。
-- `Value` 是不透明 Variant 包装，提供标量、Decimal、Date、Object、Array、UDT 构造器，以及数组边界/元素、UDT 字段和标量读取方法；`Clone` 提供防御性深拷贝。
-- `Session.RegisterObjectFactory` 可注册由宿主创建的 `HostObject`，使宿主对象通过解释器的对象工厂机制提供给 VBA。
+- `Value` 是不透明 Variant 包装，提供标量、Decimal、Date、Object、Array、UDT 构造器，以及数组边界/元素、UDT 字段和标量读取方法；`Clone` 提供防御性深拷贝，`Is` 按 VBA 对象引用身份比较。
+- `Session.RegisterObjectFactory` 可注册由宿主创建的 `HostObject`，适配器会将其桥接为解释器的成员读取、调用、Let/Set 和默认成员协议；宿主对象身份通过 `VBAObjectIdentity` 保持稳定。
 
 ## 标准模块与多项目调用
 
