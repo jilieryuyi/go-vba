@@ -5112,3 +5112,5 @@
 - Host ByRef array arguments remain unsupported. ParamArray is ByVal and its individual elements are copied as values (or read from a supplied Host reference when caller explicitly supplies one).
 - Commit: `661fd02` implementation, `adbe9e9` binding correction, `7338a94` integration test.
 - Tests have not yet run locally; check Actions for actual runner allocation before claiming success.
+
+- ParamArray follow-up correction: `679ad93` fixes the variadic forwarding loop so Host-supplied ParamArray elements actually reach `InvokePublicProcedure` (the earlier branch was unreachable due to an early `continue`).
