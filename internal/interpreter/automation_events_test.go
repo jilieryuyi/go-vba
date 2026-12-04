@@ -517,7 +517,7 @@ type automationEventSharedStorage struct {
 
 type automationEventReferenceWrapper struct {
 	storage  *automationEventSharedStorage
-	identity string
+	identity any
 	failNext bool
 }
 
@@ -596,5 +596,60 @@ func TestAutomationEventByRefDistinctWrappersRollbackSharedIdentityOnce(t *testi
 	number, convErr := storage.value.Int64()
 	if convErr != nil || number != 10 {
 		t.Fatalf("shared storage after rollback = %v, %v; want original 10", storage.value, convErr)
+	}
+}
+
+
+// Invalid optional identities must not panic or merge otherwise distinct
+// DispatchReference handles. Different dynamic identity types are distinct
+// even when their human-readable representations could look alike.
+func TestAutomationEventByRefInvalidAndCrossTypeIdentitiesRemainIsolated(t *testing.T) {
+	tests := []struct {
+		name       string
+		firstID    any
+		secondID   any
+	}{
+		{name: "nil identities", firstID: nil, secondID: nil},
+		{name: "non-comparable identities", firstID: []int{7}, secondID: []int{7}},
+		{name: "different dynamic types", firstID: int(7), secondID: "7"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			firstStorage := &automationEventSharedStorage{value: runtime.Long(10)}
+			secondStorage := &automationEventSharedStorage{value: runtime.Long(20)}
+			first := &automationEventReferenceWrapper{storage: firstStorage, identity: test.firstID}
+			second := &automationEventReferenceWrapper{storage: secondStorage, identity: test.secondID}
+			parameters := []*ast.Parameter{
+				{Name: "first", Passing: ast.ByRef},
+				{Name: "second", Passing: ast.ByRef},
+			}
+			source := []runtime.AutomationEventArgument{
+				{ByReference: true, Direction: "inout", Reference: first},
+				{ByReference: true, Direction: "inout", Reference: second},
+			}
+			updated := []HostCallArgument{
+				{Value: runtime.Long(11)},
+				{Value: runtime.Long(22)},
+			}
+
+			if err := writeBackAutomationEventArguments("widget", "Changed", parameters, source, updated); err != nil {
+				t.Fatalf("write isolated references: %v", err)
+			}
+			if firstStorage.reads != 1 || secondStorage.reads != 1 {
+				t.Fatalf("snapshot reads = (%d, %d); want (1, 1)", firstStorage.reads, secondStorage.reads)
+			}
+			if firstStorage.writes != 1 || secondStorage.writes != 1 {
+				t.Fatalf("write counts = (%d, %d); want (1, 1)", firstStorage.writes, secondStorage.writes)
+			}
+			firstValue, firstErr := firstStorage.value.Int64()
+			secondValue, secondErr := secondStorage.value.Int64()
+			if firstErr != nil || firstValue != 11 {
+				t.Fatalf("first storage = %v, %v; want 11", firstStorage.value, firstErr)
+			}
+			if secondErr != nil || secondValue != 22 {
+				t.Fatalf("second storage = %v, %v; want 22", secondStorage.value, secondErr)
+			}
+		})
 	}
 }
