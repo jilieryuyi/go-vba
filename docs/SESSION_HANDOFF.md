@@ -3705,3 +3705,7 @@
 - 测试位于 `internal/interpreter/host_member_test.go`，新增 Property Get、indexed Property Let、Property Set 覆盖。
 - 重要限制：注册表当前 key 为 Type+Member，一个属性的 Get/Put/PutRef 不能同时注册；需要改成 Type+Member+InvokeKind，读写上下文选择具体绑定。当前 setter 的 value 一律作为最后一个位置参数；命名参数 value/ByRef l-value 回写尚未支持。
 - 需要先验证 Actions job 日志或运行环境，再继续处理注册表多 InvokeKind 与 ByRef。
+
+- 注册表现为 Type+Member+InvokeKind 三层键，同一属性 Get/Put/PutRef 可以共存；方法调用优先 Method，若无 Method 则尝试 PropertyGet，属性读取只选 PropertyGet，Let/Set 分别选 PropertyPut/PropertyPutRef。
+- Setter 的 value 实参按 Type Library 最后一个可见参数名称传递，支持前面的索引参数使用命名实参。
+- `semantic.ExternalArgument.Missing` 已加入并由 BindArguments 保留；显式 Missing 不能用于非 Optional 参数。
