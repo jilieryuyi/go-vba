@@ -1,3 +1,13 @@
+## 2026-12-05 — Host ByRef Dispatch 错误处理继续覆盖
+
+- 扩展 `TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue`：同一真实 VBA 模块增加 `TryIncrementHandled`，在 `On Error Resume Next` 下调用返回错误的 Host ByRef 方法，随后继续执行 `amount = amount + 1`。
+- 断言未处理路径保留原始 Host 错误（`errors.Is`）且调用方值不变；错误处理路径不向 Go 调用方返回错误，并继续执行后续语句，调用方值由 7 变为 8。
+- 测试提交：`aeb5b5485a8a645c2192c50c0433fe249665acd0`；尚未查到该提交的 push workflow run，未取得测试执行结果。
+- 前一代码提交 `ef5f50381ab174dd1684860f5104cb74f991d181` 对应 Run `47380443823`（#5381）failure；Job `145206791619` 的 `steps=null`、`logs_url=null`。已请求重跑，API 接受请求；仍需等待可诊断的 Job/日志。
+- 以上仅验证 Host 在修改 ByRef 值之前返回错误时的调用方状态与 VBA 错误处理；不代表 Host 已发生部分写入后可以自动回滚。
+
+---
+
 ## 2026-12-05 — 真实 VBA Host ByRef Dispatch 失败路径
 
 - 在 `internal/interpreter/host_member_test.go` 新增 `TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue`。
