@@ -1632,3 +1632,52 @@ func TestExternalIndexedSetterEvaluatesIndicesBeforeRHS(t *testing.T) {
 		t.Fatalf("setter evaluation order: index=%d rhs=%d, want index=1 rhs=2", index, value)
 	}
 }
+
+
+func TestExternalIndexedSetterPreflightRejectsBeforeIndexAndRHS(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-SETTER-PREFLIGHT}", Version: "1.0", LCID: "0"},
+		Name: "ExternalSetterPreflight",
+		Types: []typelib.Type{
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	for _, source := range []string{
+		"items(unknown:=NextIndex()) = NextValue()",
+		"items.Item(unknown:=NextIndex()) = NextValue()",
+	} {
+		t.Run(source, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+			host := &defaultAutomationCollection{}
+			if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+			if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil { t.Fatal(err) }
+			module := &ast.Module{Declarations: []ast.Declaration{
+				procedure("NextIndex", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+					"sequence = sequence + 1\nNextIndex = sequence"),
+				procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+					"sequence = sequence + 1\nNextValue = sequence"),
+			}}
+			if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+			if err := ctx.Execute(parseStatementsForContext(source)); err == nil {
+				t.Fatal("expected unknown setter argument to be rejected")
+			}
+			sequence, err := ctx.Resolve("sequence")
+			if err != nil { t.Fatal(err) }
+			if got, _ := sequence.Int64(); got != 0 {
+				t.Fatalf("index or RHS expression ran before preflight rejection: sequence=%v", sequence)
+			}
+			if len(host.requests) != 0 {
+				t.Fatalf("invalid setter dispatched: %#v", host.requests)
+			}
+		})
+	}
+}
