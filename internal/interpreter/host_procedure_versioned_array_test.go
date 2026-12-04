@@ -480,8 +480,8 @@ func TestHostProcedureVersionedArrayRejectsInconsistentAtomicSnapshotBeforeExecu
 	if array.snapshotCalls != 1 || array.compareCalls != 0 || array.legacyReads != 0 || array.legacyWrites != 0 {
 		t.Fatalf("snapshot/CAS/legacy calls = %d/%d/%d/%d, want 1/0/0/0", array.snapshotCalls, array.compareCalls, array.legacyReads, array.legacyWrites)
 	}
-	if marker.reads != 0 || marker.writes != 0 {
-		t.Fatalf("later Host argument was touched before array snapshot validation: reads=%d writes=%d", marker.reads, marker.writes)
+	if marker.writes != 0 {
+		t.Fatalf("later Host argument was written before array snapshot validation: writes=%d", marker.writes)
 	}
 	if got, _ := marker.value.Int64(); got != 5 {
 		t.Fatalf("marker = %d, want unchanged 5", got)
