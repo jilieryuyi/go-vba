@@ -53,7 +53,7 @@
 **验收：** 词法与语法测试覆盖已声明范围；错误输入有定位明确的诊断；不以“解析成功”宣称运行时兼容。
 
 ### P2 — 语义分析与执行骨架
-- [ ] P2-01-LOAD-01 工程源码装载闭环（已实现内存源文件集合的 Lexer/Parser/AST/Project 原子装载、模块名大小写不敏感重复检查、源路径与过程索引；目录扫描、磁盘文件编码/格式识别、引用解析与 .vbp 元数据读取待实现）
+- [ ] P2-01-LOAD-01 工程源码装载闭环（已实现内存源码集合原子装载，以及基于 fs.FS/SourceProvider 的 .bas/.cls 显式文件装载、UTF-8/BOM 检查、源路径保留；目录自动发现、Windows 代码页解码、.frm/.vbp 元数据及 References 解析待实现）
 - [x] P2-01 定义模块、过程、类等项目模型（已完成：独立 project 容器层、模块索引、过程索引、类模块视图与项目引用均有测试）
 - [ ] P2-02 实现符号表、作用域和名称解析（进行中：Scope/Symbol、Project 声明映射、模块/过程/UDT 作用域、大小写不敏感查找、Property 访问器组、限定模块成员查找、表达式与语句树引用收集已通过 CI；已补充过程体 Dim/Static/Const 的 AST 节点、解析及递归符号收集，并保留 Static 局部变量标志；已新增 Access/ModuleName 符号元数据、显式 Public/Global 标准模块导出、Private 隔离、限定模块查找和公开同名歧义检测（格式修复后的 gofmt、go test、go vet 均通过）；已新增 EffectiveAccess：模块变量/常量默认 Private，过程默认 Public，并将有效访问级别写入所有模块声明符号；新增 SEM008 检查 Friend 仅能用于类/窗体模块过程，SEM009 检查类/窗体模块常量必须 Private；类实例成员查找与标准模块跨模块解析使用有效访问级别。Option Private Module 已纳入 ModuleOptions 并产生独立配置值，SEM011 校验配置语法；属性 Get/Let/Set 访问级别一致性已增加 SEM010 初步检查。项目引用模型新增已加载项目 Target 指针和别名查找；跨项目导出视图初版已实现 Public/Global、标准模块和 Option Private Module 过滤；已新增 ProjectReferenceResolver：按 References 顺序解析未限定名称、提供 alias.module.member 查询 API，并将唯一导出导入每个模块的查找链；AnalyzeProjectSemantics 已接入导入作用域，引用别名已进入语义作用域。剩余：完善引用优先级/声明类别的兼容性证据，并实现 Type Library 引用加载；事件过程自动 Private 仍待实现）
 - [ ] P2-02-REF-01 建立已加载 Project 引用图与别名索引（已实现基础模型；跨项目符号导入和可见性过滤待实现）
