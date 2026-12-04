@@ -6151,3 +6151,14 @@
 - 提交 `a4b7b6e` 对应 Actions Run `47328291973`，结论 failure。
 - Job `145025059024` 未返回 steps 或 logs_url；目前无法确认是否进入 Runner 执行阶段，不能归因为新增测试编译或断言失败。
 - 本轮仍无本地 Go 工具链执行结果；`gofmt`、`go test ./...`、`go vet ./...` 未验收。
+
+---
+
+# 2026-12-04 多级引用链同名 Enum 的终点解析
+
+- 新增 `TestQualifiedTypePathSelectsTerminalEnumDeclarationAcrossSameNamedTypes`。
+- 构造 Consumer → Intermediate Enums → Terminal Enums；中间与终点项目均导出同名 Public Enum `SharedMode`，但成员集合分别为 `IntermediateOnly` 与 `TerminalOnly`。
+- 验证单级限定解析绑定中间项目，多级限定解析绑定终点项目；两者均保留 `EnumType`、独立 Symbol、正确 ProjectIdentity 和原始 Enum AST 声明。
+- 提交：`7d0c245`。
+- 本轮未执行本地 `gofmt`、`go test ./...`、`go vet ./...`；需 CI/本地执行验收。
+- 下一步：先取得本测试 CI 的 Runner/日志可观测状态；再验证 Enum 成员值解析是否沿用同一个 Enum Symbol，避免只保留 Enum 类型身份而成员常量被同名全局成员覆盖。随后推进跨项目 Class 类型的构造与成员解析闭环。
