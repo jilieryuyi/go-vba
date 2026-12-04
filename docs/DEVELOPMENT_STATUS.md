@@ -7260,3 +7260,11 @@
 - 验收状态：提交后尚未观察到 push workflow run；未执行本地 Go 工具链。gofmt、定向测试、`go test ./...` 与 `go vet ./...` 均未获验证，不得标记为通过。
 - 下一步：扩展 ByRef 数组与 Variant 参数别名冲突预检，并覆盖跨参数别名的 UDT/Enum 数组 `Erase`、`ReDim Preserve` 与元数据写回。
 
+## 2026-12-05 — 数组与 Variant ByRef 别名冲突预检
+
+- 新增 `TestStandardModuleHostByRefArrayAndVariantAliasRejectsIncompatibleDeclarationsBeforeRead`：同一 Host 引用同时作为动态 Long 数组 ByRef 参数和 Variant ByRef 参数传入，验证声明不兼容时在 Host Read/Write 前拒绝。
+- 代码提交：`f3c1db3`；开发日志：`docs/DEVLOG_2026-12-05_ARRAY_VARIANT_BYREF_ALIAS.md`（提交 `561ecdb`）。
+- 验收：提交后尚未返回 push workflow run；本地未执行 Go 工具链。新增测试未获 CI 验证，不标记为通过。
+- CI 诊断：对先前失败 Job 重跑后仍是 failure，且 GitHub 返回 `steps=null`、`logs_url=null`；无法区分源码检查失败与 Job 初始化失败。
+- 下一步：取得可观测 CI 日志或本地 Go 工具链结果后确认预期错误路径，再覆盖 Variant 与 UDT/Enum 数组别名及事务回滚。
+
