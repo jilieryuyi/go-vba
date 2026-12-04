@@ -5134,3 +5134,11 @@
 - 提交：`7b3e214`、`8f445e7`、`41b8291`。
 - 下一步：为 Host ByRef 数组设计明确的存储元数据接口（元素 Variant 默认类型/声明身份、数组 rank、fixed/dynamic 状态及 bounds），之后再接入标准过程执行器；不能把 Variant 数组值本身误当成宿主变量的声明信息。
 - 尚未执行本地 Go 测试，CI 需确认 Runner 是否真正启动。
+
+## 2026-12-04 — Host ByRef 数组元数据契约初版
+
+- Runtime 新增 `ArrayArgumentMetadata` / `ArrayArgumentReference` 可选接口，声明 Host 数组的元素默认类型、固定/动态状态、bounds、元素类型身份及对象元素类型身份；`ArrayMetadata()` 必须无副作用，不得通过 `Read()` 取值。
+- `Clone()` 对 bounds 做防御性复制；`Validate()` 检查数组默认值、fixed bounds、bounds 合法性和对象身份字段完整性。新增 `ArrayArgumentReferenceIdentity` 组合接口。
+- 新增 runtime 测试覆盖合法固定数组、未分配动态数组、非法元数据和 bounds 拷贝隔离。
+- 提交：`9c90c22`、`60e2456`。
+- 该提交仅建立契约，不代表 Host ByRef 数组调用已支持；下一步把 metadata 与 Host procedure staging、array-aware variable cell、ReDim/Erase 和 alias/writeback 事务集成起来。旧入口仍在读取前拒绝数组引用。
