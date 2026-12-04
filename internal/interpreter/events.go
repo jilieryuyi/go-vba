@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -229,18 +230,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 					if invokeErr != nil {
 						return invokeErr
 					}
-					for i, parameter := range handler.Parameters {
-						if i >= len(arguments) || i >= len(updated) || parameter == nil ||
-							parameter.Passing != ast.ByRef || !arguments[i].ByReference ||
-							(arguments[i].Direction != "out" && arguments[i].Direction != "inout") ||
-							arguments[i].Reference == nil {
-							continue
-						}
-						if err := arguments[i].Reference.Write(updated[i].Value); err != nil {
-							return fmt.Errorf("WithEvents %s.%s ByRef parameter %s write-back: %w", fieldName, eventName, parameter.Name, err)
-						}
-					}
-					return nil
+					return writeBackAutomationEventArguments(fieldName, eventName, handler.Parameters, arguments, updated)
 				})
 			} else {
 				unsubscribe, err = source.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
@@ -393,6 +383,54 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 		}
 		if err := handler(copied); err != nil {
 			return fmt.Errorf("event %s handler: %w", event.Name, err)
+		}
+	}
+	return nil
+}
+
+
+// writeBackAutomationEventArguments applies event ByRef updates after the VBA
+// handler has completed successfully. It snapshots every target before the
+// first write and makes a best-effort rollback if a later target rejects a
+// write, avoiding silent partial updates across multiple event arguments.
+func writeBackAutomationEventArguments(fieldName, eventName string, parameters []*ast.Parameter, source []runtime.AutomationEventArgument, updated []HostCallArgument) error {
+	type pendingWrite struct {
+		index     int
+		name      string
+		reference runtime.DispatchReference
+		before    runtime.Variant
+		after     runtime.Variant
+	}
+	pending := make([]pendingWrite, 0, len(parameters))
+	for i, parameter := range parameters {
+		if i >= len(source) || i >= len(updated) || parameter == nil ||
+			parameter.Passing != ast.ByRef || !source[i].ByReference ||
+			(source[i].Direction != "out" && source[i].Direction != "inout") ||
+			source[i].Reference == nil {
+			continue
+		}
+		before, err := source[i].Reference.Read()
+		if err != nil {
+			return fmt.Errorf("WithEvents %s.%s ByRef parameter %s snapshot: %w", fieldName, eventName, parameter.Name, err)
+		}
+		pending = append(pending, pendingWrite{
+			index: i, name: parameter.Name, reference: source[i].Reference,
+			before: before.Clone(), after: updated[i].Value.Clone(),
+		})
+	}
+	for i, write := range pending {
+		if err := write.reference.Write(write.after); err != nil {
+			rollbackErrors := make([]error, 0)
+			for j := i - 1; j >= 0; j-- {
+				if rollbackErr := pending[j].reference.Write(pending[j].before); rollbackErr != nil {
+					rollbackErrors = append(rollbackErrors, fmt.Errorf("parameter %s rollback: %w", pending[j].name, rollbackErr))
+				}
+			}
+			writeErr := fmt.Errorf("WithEvents %s.%s ByRef parameter %s write-back: %w", fieldName, eventName, write.name, err)
+			if len(rollbackErrors) > 0 {
+				return fmt.Errorf("%w (rollback incomplete: %v)", writeErr, errors.Join(rollbackErrors...))
+			}
+			return writeErr
 		}
 	}
 	return nil
