@@ -148,7 +148,11 @@ func VBAErrorNumberFromHRESULT(value int64) (int, bool) {
 		facilityControl uint32 = 0x000a0000
 	)
 	if hresult&facilityMask == facilityControl {
-		return int(hresult & 0xffff), true
+		number := int(hresult & 0xffff)
+		if number == 0 {
+			return 0, false
+		}
+		return number, true
 	}
 	switch hresult {
 	case 0x80020003, // DISP_E_MEMBERNOTFOUND
