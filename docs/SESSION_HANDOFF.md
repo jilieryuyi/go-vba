@@ -1,3 +1,12 @@
+## 2026-12-04 — 普通过程 ByRef 命名实参与非变量拒绝
+
+- `standard_procedure_byref_byval_test.go` 新增 ByRef 常量/表达式实参拒绝测试，并检查拒绝后调用方变量未改变。
+- 新增命名实参 `Increment value:=counter` 的写回测试，验证命名参数路径仍绑定调用方 cell。
+- 提交：`fce8ba4f52711b0996b76a2ab515dbbb25e75d8d`；CI 尚无可见 Go Runner 执行结果。
+- 下一步：复核命名参数/Optional/Missing 的参数位置计划与 ByRef cell 绑定交界，补齐多参数调用中后续参数绑定失败时的无副作用保证；再进入宿主过程 ByRef 写回错误语义。
+
+---
+
 ## 2026-12-04 — 普通过程 ByRef 同一实参别名
 
 - `standard_procedure_byref_byval_test.go` 新增两个 ByRef 参数传入同一个调用方变量的回归：过程体分别修改 first、second，最终共享变量应累计两次修改。
