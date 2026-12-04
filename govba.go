@@ -105,9 +105,13 @@ func (v Value) ArrayElementDefault() (Value, error) {
 }
 func (v Value) Elements() ([]Value, error) {
 	values, err := v.inner.Elements()
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Value, len(values))
-	for i, value := range values { out[i] = Value{inner: value} }
+	for i, value := range values {
+		out[i] = Value{inner: value}
+	}
 	return out, nil
 }
 func (v Value) ReDim(bounds []ArrayBound, preserve bool) (Value, error) {
@@ -126,9 +130,17 @@ func (v Value) Field(name string) (Value, error) {
 	value, err := v.inner.Field(name)
 	return Value{inner: value}, err
 }
-func (v Value) UserDefinedTypeName() (string, error) { return v.inner.UserDefinedTypeName() }
-func (v Value) UserDefinedTypeIdentity() (string, error) { return v.inner.UserDefinedTypeIdentity() }
-func (v Value) EnumType() (string, string, bool) { return v.inner.EnumType() }
+func (v Value) UserDefinedTypeName() (string, error) {
+	return v.inner.UserDefinedTypeName()
+}
+
+func (v Value) UserDefinedTypeIdentity() (string, error) {
+	return v.inner.UserDefinedTypeIdentity()
+}
+
+func (v Value) EnumType() (string, string, bool) {
+	return v.inner.EnumType()
+}
 func (v Value) AsHostObject() (HostObject, error) {
 	object, err := v.inner.Object()
 	if err != nil {
