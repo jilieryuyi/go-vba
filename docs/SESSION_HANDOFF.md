@@ -5126,3 +5126,11 @@
 - `InvokePublicProcedure`（ProjectProcedureArgument 外部桥接）也迁移到共享 Host argument planner（`c1ea699`）。目前 source AST planner 与两个 Host/project bridge planner 仍分别保留输入适配层，但位置槽位查找、命名参数规则、Missing/Optional 预检、ParamArray 尾部规则及 ByVal 声明数组限制已统一到同一函数。
 
 - 共享参数规划器补齐 `HasReference`，保留原有 Missing + Reference 非法组合的预检行为；Project 与 Host bridge 均传入引用状态，并新增测试（`6239939`、`d340a86`、`c68ccbe`、`99b0e3a`）。
+
+## 2026-12-04 — Host ByRef 数组预检完善
+
+- 修复标准模块 Host ByRef 数组的副作用顺序：数组引用现在在 alias 预检阶段即被拒绝，不再先执行 `Read()` 再返回 unsupported。
+- 新增测试验证此类失败时 Host `Read/Write` 均为 0；共享规划器增加 ParamArray 禁止命名传入测试。
+- 提交：`7b3e214`、`8f445e7`、`41b8291`。
+- 下一步：为 Host ByRef 数组设计明确的存储元数据接口（元素 Variant 默认类型/声明身份、数组 rank、fixed/dynamic 状态及 bounds），之后再接入标准过程执行器；不能把 Variant 数组值本身误当成宿主变量的声明信息。
+- 尚未执行本地 Go 测试，CI 需确认 Runner 是否真正启动。
