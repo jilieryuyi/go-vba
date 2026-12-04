@@ -14,6 +14,11 @@ import (
 // RegisterExternalMemberBinding installs one validated Type Library member
 // binding for the VBA-visible receiver type. The binding is selected only
 // when the host object's VBATypeName matches the Type Library type name.
+type externalEnumRuntime struct {
+	Identity string
+	Members  map[string]runtime.Variant
+}
+
 func (c *EvaluationContext) RegisterExternalMemberBinding(symbol *semantic.Symbol) error {
 	if c == nil {
 		return fmt.Errorf("external member registration: nil evaluation context")
@@ -457,6 +462,63 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			}
 		}
 	}
+	// Stage library constants and Enum values alongside callable bindings.
+	// First declaration wins, matching ProjectScopes reference-order lookup.
+	type pendingConstant struct {
+		name  string
+		value runtime.Variant
+	}
+	type pendingEnum struct {
+		name string
+		enum externalEnumRuntime
+	}
+	constants := make([]pendingConstant, 0)
+	enums := make([]pendingEnum, 0)
+	seenConstants := make(map[string]bool)
+	seenEnums := make(map[string]bool)
+	for _, library := range libraries {
+		for typeIndex := range library.Types {
+			externalType := &library.Types[typeIndex]
+			if externalType.Kind != typelib.KindEnum {
+				continue
+			}
+			enum := externalEnumRuntime{Identity: library.Identity.Key(), Members: make(map[string]runtime.Variant)}
+			for memberIndex := range externalType.Members {
+				member := &externalType.Members[memberIndex]
+				if member.Kind != typelib.MemberConstant {
+					continue
+				}
+				value, err := externalEnumRuntimeValue(member.Value, externalType.Name, library.Identity.Key())
+				if err != nil {
+					return fmt.Errorf("external type library registration: Enum %s.%s: %w", externalType.Name, member.Name, err)
+				}
+				memberKey := normalizeIdentifier(member.Name)
+				enum.Members[memberKey] = value
+				if !seenConstants[memberKey] {
+					seenConstants[memberKey] = true
+					constants = append(constants, pendingConstant{name: member.Name, value: value})
+				}
+			}
+			enumKey := normalizeIdentifier(externalType.Name)
+			if len(enum.Members) > 0 && !seenEnums[enumKey] {
+				seenEnums[enumKey] = true
+				enums = append(enums, pendingEnum{name: externalType.Name, enum: enum})
+			}
+		}
+		for memberIndex := range library.Constants {
+			member := &library.Constants[memberIndex]
+			key := normalizeIdentifier(member.Name)
+			if seenConstants[key] {
+				continue
+			}
+			value, err := externalRuntimeConstantValue(member.Value)
+			if err != nil {
+				return fmt.Errorf("external type library registration: constant %s.%s: %w", library.Name, member.Name, err)
+			}
+			seenConstants[key] = true
+			constants = append(constants, pendingConstant{name: member.Name, value: value})
+		}
+	}
 	// Preflight every target context. No writes occur until all contexts pass.
 	for _, current := range contexts {
 		for _, item := range pending {
@@ -465,6 +527,13 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				current.externalMembers[item.typeKey][item.memberKey][item.invokeKey] != nil {
 				return fmt.Errorf("external type library registration: %s.%s (%s) already registered in project context",
 					item.bound.TypeName, item.bound.Member.Name, item.bound.Member.InvokeKind)
+			}
+		}
+	}
+	for _, current := range contexts {
+		for _, item := range enums {
+			if existing, ok := current.externalEnums[normalizeIdentifier(item.name)]; ok && existing.Identity != item.enum.Identity {
+				return fmt.Errorf("external type library registration: Enum %s already registered from another type library", item.name)
 			}
 		}
 	}
@@ -486,6 +555,82 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			}
 			invocations[item.invokeKey] = item.bound
 		}
+		if current.externalEnums == nil {
+			current.externalEnums = make(map[string]externalEnumRuntime)
+		}
+		root := current.projectEnvironment()
+		for _, item := range enums {
+			if _, exists := current.externalEnums[normalizeIdentifier(item.name)]; !exists {
+				current.externalEnums[normalizeIdentifier(item.name)] = item.enum
+			}
+		}
+		for _, item := range constants {
+			key := normalizeIdentifier(item.name)
+			if root != nil && root.values[key] == nil {
+				if err := root.Declare(item.name, item.value, true); err != nil {
+					return fmt.Errorf("external type library registration: declare constant %s: %w", item.name, err)
+				}
+			}
+		}
 	}
 	return nil
+}
+
+ 
+func externalRuntimeConstantValue(value any) (runtime.Variant, error) {
+	switch item := value.(type) {
+	case int:
+		return externalRuntimeConstantValue(int64(item))
+	case int8:
+		return runtime.Integer(int16(item)), nil
+	case int16:
+		return runtime.Integer(item), nil
+	case int32:
+		return runtime.Long(item), nil
+	case int64:
+		if item >= -2147483648 && item <= 2147483647 { return runtime.Long(int32(item)), nil }
+		return runtime.LongLong(item), nil
+	case uint8:
+		return runtime.Byte(item), nil
+	case uint16:
+		if item <= 32767 { return runtime.Integer(int16(item)), nil }
+		return runtime.Long(int32(item)), nil
+	case uint32:
+		if item <= 2147483647 { return runtime.Long(int32(item)), nil }
+		return runtime.LongLong(int64(item)), nil
+	case uint:
+		return externalRuntimeConstantValue(uint64(item))
+	case uint64:
+		if item > uint64(^uint64(0)>>1) { return runtime.Variant{}, fmt.Errorf("unsigned constant exceeds LongLong range") }
+		return externalRuntimeConstantValue(int64(item))
+	case float32:
+		return runtime.Single(item), nil
+	case float64:
+		return runtime.Double(item), nil
+	case string:
+		return runtime.String(item), nil
+	case bool:
+		return runtime.Boolean(item), nil
+	default:
+		return runtime.Variant{}, fmt.Errorf("unsupported constant payload %T", value)
+	}
+}
+
+func externalRuntimeEnumValue(value any, enumName, identity string) (runtime.Variant, error) {
+	converted, err := externalRuntimeConstantValue(value)
+	if err != nil { return runtime.Variant{}, err }
+	number, err := converted.Int64()
+	if err != nil || number < -2147483648 || number > 2147483647 {
+		return runtime.Variant{}, fmt.Errorf("Enum value must be a signed 32-bit integer")
+	}
+	return runtime.Long(int32(number)).WithEnumType(enumName, identity)
+}
+
+func (c *EvaluationContext) evaluateExternalEnumMember(enumName, memberName string) (runtime.Variant, bool, error) {
+	if c == nil { return runtime.Variant{}, false, nil }
+	enum, ok := c.externalEnums[normalizeIdentifier(enumName)]
+	if !ok { return runtime.Variant{}, false, nil }
+	value, ok := enum.Members[normalizeIdentifier(memberName)]
+	if !ok { return runtime.Variant{}, true, fmt.Errorf("%w: %s.%s", ErrUnknownIdentifier, enumName, memberName) }
+	return value.Clone(), true, nil
 }
