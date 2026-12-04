@@ -137,7 +137,7 @@
 - [ ] 接收端强类型 UDT 数组赋值必须递归校验元素声明身份；同名 Private UDT 不得跨模块/项目冒充。
 - [ ] 校验失败时目标数组及其分配状态保持不变；覆盖 Function 与 Property Get 两种返回入口。
 - [ ] 在 Go 1.23 可观测 Runner 上通过定向测试、全量 `go test ./...` 与 `go vet ./...`。
-- **当前进展：** 已新增跨模块同名 Private UDT 的 Variant Function 数组返回拒绝测试，并断言失败后目标数组仍未分配；尚无有效 CI 日志，未验收。
+- **当前进展：** 已覆盖跨模块同名 Private UDT 的 Variant Function 数组返回，以及 Class Property Get As Variant 返回同类数组；两条失败路径均断言目标数组保持未分配。Go 1.23 CI 尚无有效步骤/日志，未验收。
 - **验收边界：** Variant 可以承载数组，但不能抹除数组元素的 UDT 声明身份；此任务不等同于支持 `Function ... As SomeUDT()` 强类型数组返回语法。
 
 ## 4. 任务执行规则
