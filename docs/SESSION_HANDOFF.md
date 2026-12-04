@@ -1,3 +1,14 @@
+## 2026-12-05 — Host Array 完整声明 metadata 回滚覆盖
+
+- 扩展 `hostArrayLifecycleTestReference` 测试夹具，新增 `metadataAfterWrite` 按 Write 序号替换完整 metadata 的能力，仅用于模拟 Host Adapter。
+- 扩展 `TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess`：首次部分写入后同时改变 ElementDefault、Fixed、Bounds、ElementTypeIdentity、ObjectTypeName、ObjectTypeIdentity；补偿写回成功后，完整原始 `ArrayArgumentMetadata` 恢复。
+- 同时验证原始数组 Bounds 与元素值恢复。该测试强调：解释器补偿时提交原始 Variant 快照，Host Adapter 负责在成功 Write 中同步维护所有 Host 声明元数据；解释器无法从 Variant 自动推导 Host 专属声明身份。
+- 提交：`f094412`（测试夹具）、`ad0d3cf`（测试断言）；开发记录：`docs/DEVLOG_2026-12-05_HOST_ARRAY_FULL_METADATA_ROLLBACK.md`。
+- 尚未获得可诊断 CI 日志或本地 Go 测试结果；不宣称 gofmt、定向测试、全量测试或 vet 通过。
+- 下一步：审视动态数组 ReDim 成功后的完整 metadata 一致性，并排查 CI runner 无日志失败。
+
+---
+
 ## 2026-12-05 — 不同 Host Array wrapper 的部分写回与成功补偿
 
 - 新增 `TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess`，两个独立 wrapper 指向同一 Host Array storage；首次 Write 在修改数组值与 Bounds metadata 后返回错误，补偿 Write 成功。
