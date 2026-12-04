@@ -2910,3 +2910,71 @@ func TestHostProcedurePanicPreservesMultipleLeaseReleaseFailures(t *testing.T) {
 		t.Fatalf("held lease counts = %d/%d, want 0/0", first.held, second.held)
 	}
 }
+
+func TestHostProcedureAggregatesReleasePanicAndReturnedError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseMixedReleaseFailures",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 10: second = second + 20"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := []string{}
+	returnedFailure := errors.New("first lease returned release failure")
+	releasePanic := errors.New("second lease release panic failure")
+	first := &leaseAwareHostReference{
+		identity: "a-returned-error", value: runtime.Long(1), events: &events,
+		releaseErr: returnedFailure,
+	}
+	second := &panicOnReleaseLeaseReference{
+		identity: "z-release-panic", value: runtime.Long(2), events: &events,
+		releasePanic: releasePanic,
+	}
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostLeaseMixedReleaseFailures", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected returned release error and release panic to be aggregated")
+	}
+	if !errors.Is(err, returnedFailure) {
+		t.Fatalf("error chain lost returned release failure: %v", err)
+	}
+	if !errors.Is(err, releasePanic) {
+		t.Fatalf("error chain lost panic payload: %v", err)
+	}
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &releaseErr) {
+		t.Fatalf("error = %T, want *HostArgumentLeaseReleaseError", err)
+	}
+	if !releaseErr.WritesCommitted {
+		t.Fatal("successful Host write-back must remain committed despite cleanup failures")
+	}
+	want := []string{
+		"acquire:a-returned-error", "acquire:z-release-panic",
+		"read:a-returned-error", "read:z-release-panic",
+		"write:a-returned-error", "write:z-release-panic",
+		"release:z-release-panic", "release:a-returned-error",
+	}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+	if first.held != 0 || second.held != 0 {
+		t.Fatalf("held lease counts = %d/%d, want 0/0", first.held, second.held)
+	}
+	if got, _ := first.value.Int64(); got != 11 {
+		t.Fatalf("first committed value = %d, want 11", got)
+	}
+	if got, _ := second.value.Int64(); got != 22 {
+		t.Fatalf("second committed value = %d, want 22", got)
+	}
+}
