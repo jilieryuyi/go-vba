@@ -1791,108 +1791,38 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 	if err := o.checkProcedureAccess(procedure); err != nil {
 		return runtime.Variant{}, err
 	}
+
 	parameters := procedure.Parameters
+	_, paramArrayIndex, signatureErr := validateProcedureParameters(parameters, true)
+	if signatureErr != nil {
+		return runtime.Variant{}, signatureErr
+	}
+	// Class methods and standard-module procedures share the same structural
+	// plan. This rejects malformed calls before any argument expression runs.
+	positions, err := planProcedureArgumentPositions(parameters, call.Arguments, paramArrayIndex, procedure.Name)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+
 	arguments := make([]procedureArgument, len(parameters))
 	assigned := make([]bool, len(parameters))
-	required := 0
-	paramArrayIndex := -1
-	nextPosition := 0
-	seenNamed := false
-	for i, parameter := range parameters {
-		if parameter == nil {
-			return runtime.Variant{}, fmt.Errorf("%w: nil class member parameter", ErrUnsupportedArgument)
-		}
-		if parameter.ParamArray {
-			if paramArrayIndex >= 0 || i != len(parameters)-1 || parameter.Optional || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
-				return runtime.Variant{}, fmt.Errorf("%w: ParamArray must be the final ByVal Variant parameter", ErrUnsupportedArgument)
+	paramArrayValues := make([]runtime.Variant, 0)
+	// Evaluate in source order, but bind each result to its planned parameter.
+	for i, supplied := range call.Arguments {
+		position := positions[i]
+		if position < 0 {
+			value, evaluateErr := caller.Evaluate(supplied.Value)
+			if evaluateErr != nil {
+				return runtime.Variant{}, evaluateErr
 			}
-			paramArrayIndex = i
+			paramArrayValues = append(paramArrayValues, value)
 			continue
 		}
-		if parameter.Optional {
-			if parameter.Default == nil && !isVariantParameter(parameter) {
-				return runtime.Variant{}, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
-			}
-		} else {
-			required++
+		bound, bindErr := bindProcedureArgumentValue(caller, parameters[position], supplied.Value, position+1)
+		if bindErr != nil {
+			return runtime.Variant{}, bindErr
 		}
-	}
-	if len(call.Arguments) < required {
-		return runtime.Variant{}, fmt.Errorf("%w: %w: %s requires at least %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, name, required, len(call.Arguments))
-	}
-	if paramArrayIndex < 0 && len(call.Arguments) > len(parameters) {
-		return runtime.Variant{}, fmt.Errorf("%w: %w: %s accepts at most %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, name, len(parameters), len(call.Arguments))
-	}
-	paramArrayValues := make([]runtime.Variant, 0)
-	for i, argument := range call.Arguments {
-		if argument == nil || argument.Value == nil {
-			return runtime.Variant{}, fmt.Errorf("%w: missing class member argument at position %d", ErrUnsupportedArgument, i+1)
-		}
-		position := -1
-		if argument.Name != "" {
-			seenNamed = true
-			for j, parameter := range parameters {
-				if strings.EqualFold(parameter.Name, argument.Name) {
-					position = j
-					break
-				}
-			}
-			if position < 0 {
-				return runtime.Variant{}, fmt.Errorf("%w: %w: %s has no parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, name, argument.Name)
-			}
-			if position == paramArrayIndex {
-				return runtime.Variant{}, fmt.Errorf("%w: ParamArray cannot be supplied by name", ErrUnsupportedArgument)
-			}
-		} else {
-			if seenNamed {
-				return runtime.Variant{}, fmt.Errorf("%w: %w: positional argument follows named class member argument", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-			}
-			for nextPosition < len(parameters) && assigned[nextPosition] {
-				nextPosition++
-			}
-			if paramArrayIndex >= 0 && nextPosition >= paramArrayIndex {
-				if _, omitted := argument.Value.(*ast.MissingExpression); omitted {
-					return runtime.Variant{}, fmt.Errorf("%w: omitted placeholders are not valid ParamArray elements", ErrUnsupportedArgument)
-				}
-				value, err := caller.Evaluate(argument.Value)
-				if err != nil {
-					return runtime.Variant{}, err
-				}
-				paramArrayValues = append(paramArrayValues, value)
-				continue
-			}
-			position = nextPosition
-			nextPosition++
-		}
-		if position >= len(parameters) {
-			return runtime.Variant{}, fmt.Errorf("%w: %w: too many class member arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-		}
-		if assigned[position] {
-			return runtime.Variant{}, fmt.Errorf("%w: %w: class member parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameters[position].Name)
-		}
-		parameter := parameters[position]
-		if parameter.Passing == ast.ByRef {
-			cell, err := caller.resolveLValue(argument.Value)
-			if err != nil {
-				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s: %v", ErrUnsupportedArgument, parameter.Name, err)
-			}
-			if cell.constant {
-				return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s is constant", ErrUnsupportedArgument, parameter.Name)
-			}
-			value, err := cell.currentValue()
-			if err != nil {
-				return runtime.Variant{}, err
-			}
-			arguments[position] = procedureArgument{value: value, cell: cell}
-		} else if parameter.Passing == ast.ByVal {
-			value, err := caller.Evaluate(argument.Value)
-			if err != nil {
-				return runtime.Variant{}, err
-			}
-			arguments[position] = procedureArgument{value: value}
-		} else {
-			return runtime.Variant{}, fmt.Errorf("%w: invalid class member parameter mode", ErrUnsupportedArgument)
-		}
+		arguments[position] = bound
 		assigned[position] = true
 	}
 	if paramArrayIndex >= 0 {
@@ -1903,18 +1833,14 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 		if assigned[i] {
 			continue
 		}
-		if !parameter.Optional {
-			return runtime.Variant{}, fmt.Errorf("%w: missing class member argument %s", ErrUnsupportedArgument, parameter.Name)
+		if parameter == nil {
+			return runtime.Variant{}, fmt.Errorf("%w: nil class member parameter at position %d", ErrUnsupportedArgument, i+1)
 		}
-		if parameter.Default != nil {
-			value, err := caller.Evaluate(parameter.Default)
-			if err != nil {
-				return runtime.Variant{}, fmt.Errorf("optional argument %s: %w", parameter.Name, err)
-			}
-			arguments[i] = procedureArgument{value: value}
-		} else {
-			arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
+		bound, bindErr := bindOptionalProcedureArgument(caller, parameter)
+		if bindErr != nil {
+			return runtime.Variant{}, bindErr
 		}
+		arguments[i] = bound
 	}
 	return o.invokeBound(procedure, arguments)
 }
