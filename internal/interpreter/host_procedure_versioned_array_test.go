@@ -129,7 +129,7 @@ func TestHostProcedureVersionedArrayUsesAtomicSnapshotAndCASForReDim(t *testing.
 func TestHostProcedureRollsBackVersionedArrayWhenLaterScalarCASConflicts(t *testing.T) {
 	const moduleName = "HostMixedVersionedArrayScalarRollback"
 	ctx, array, _ := newVersionedArrayTestFixture(t, moduleName,
-		"ReDim Preserve values(-1 To 3): values(3) = 44: scalar = scalar + 1", true)
+		"ReDim Preserve values(-1 To 3): values(3) = 44: marker = marker + 1", true)
 	scalar := &versionedHostArgumentReference{value: runtime.Long(5)}
 	scalar.externalUpdateOnCall = 1
 
