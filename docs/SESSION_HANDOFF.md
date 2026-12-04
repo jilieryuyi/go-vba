@@ -1,3 +1,11 @@
+## 2026-12-04 — UDT 数组元素嵌套身份写入校验
+
+- `arrayElementCellFromBase.writeValue` 在更新数组元素前递归调用 `validateUDTValueIdentityGraph`，覆盖静态嵌套 UDT 字段与嵌套 UDT 数组字段。
+- 此路径用于数组元素 l-value/ByRef proxy，也用于 UDT 内部数组字段的元素代理；外层 UDT 名称和 Project Identity 正确不再足以绕过内部声明身份校验。
+- 新增 `TestUDTArrayElementAssignmentRejectsForeignNestedDeclaration`，验证跨 Project 嵌套 UDT 写入被拒绝，且失败后原元素未被污染。
+- 待验收：Go 1.23 Actions Runner 尚未提供可读测试日志；取得实际执行结果后再决定是否需要调整实现。
+- 下一步：对照多维 UDT 数组的元素代理与 ReDim Preserve，检查默认元素、每个元素及 ByRef 写回在维度变更后是否保留完整声明图身份。
+
 ## 2026-12-04 — ByRef UDT 嵌套声明身份回归
 
 - 新增 ByRef UDT 参数测试：外层 UDT 声明身份正确，但嵌套字段携带其他 Project 的 UDT identity 时，ByRef 别名绑定拒绝。
