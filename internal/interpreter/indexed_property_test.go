@@ -1374,3 +1374,40 @@ func TestHostPropertyByValIndexDoesNotWriteCallerReference(t *testing.T) {
 		t.Fatalf("ByVal caller reference = %d after %d writes, want 6 and no writes", got, ref.writes)
 	}
 }
+
+
+func TestHostPropertyGetSupportsNamedByRefIndexArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostNamedByRefGetter", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Cell", ReturnType: longType,
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByRef},
+					{Name: "column", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("row = row + column\nCell = row"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostNamedByRefGetter"))
+	if err != nil { t.Fatal(err) }
+	instance := hostTestClassInstance(t, value)
+	ref := &testHostArgumentReference{value: runtime.Long(10)}
+	got, updated, err := instance.ReadMemberWithNamedArguments("Cell", []runtime.NamedArgument{
+		{Name: "COLUMN", Value: runtime.Long(3)},
+		{Name: "Row", Value: runtime.Long(10), Reference: ref},
+	})
+	if err != nil { t.Fatalf("named Property Get: %v", err) }
+	if number, _ := got.Int64(); number != 13 { t.Fatalf("getter result = %d, want 13", number) }
+	if number, _ := ref.value.Int64(); number != 13 || ref.writes != 1 {
+		t.Fatalf("ByRef reference = %d after %d writes, want 13 after one write", number, ref.writes)
+	}
+	if len(updated) != 2 { t.Fatalf("updated arguments = %d, want 2", len(updated)) }
+	if number, _ := updated[1].Value.Int64(); number != 13 {
+		t.Fatalf("updated ByRef argument = %d, want 13", number)
+	}
+}
