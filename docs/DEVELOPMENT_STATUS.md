@@ -1,3 +1,14 @@
+## 2026-12-05 — Host ByRef 写回/补偿/Lease 释放联合错误
+
+- 新增 `TestHostProcedureAggregatesWriteRollbackAndLeaseReleaseFailures`：两个 Host location 中，第一个写回成功、第二个写回失败；两个补偿写回均失败；两个 Lease release callback 也均返回错误。
+- 验证错误树同时保留 `HostArgumentWriteError` 和 `HostArgumentLeaseReleaseError`，并通过 `errors.Is` 分别检索主写回错误、两个 rollback 错误和两个 release 错误。
+- 验证部分写回失败不会被标记为全部提交（`WritesCommitted=false`），并确认两个 Lease callback 均被执行。
+- 测试提交：`368b6165d1ec8691c0818d35921215787356df21`。
+- 尚未执行本地 gofmt、定向测试、全量测试、race 或 vet。最新 Actions Run #5905 failure，job steps/logs 仍不可用，不能归因于源码测试。
+- 开发计划登记进度：636/1060（60.0%）；该比例只表示登记任务状态，不表示 VBA 兼容率。
+
+---
+
 ## 2026-12-05 — Host ByRef lease release 错误分类
 
 - 新增 `HostArgumentLeaseReleaseError`，通过 `errors.As` 可识别 lease 清理失败，并通过 `errors.Is` 保留 Adapter 的原始 release error。
