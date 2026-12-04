@@ -1,3 +1,13 @@
+## 2026-12-04 — Optional 默认值声明模块作用域修复
+
+- 普通过程省略 Optional 参数现在在声明模块环境中求值，而非调用方环境；求值前临时切换 Variables、Options 和 currentModule，结束后恢复调用方状态。
+- 覆盖普通模块、模块限定及跨项目模块限定调用。新增回归测试：调用方 DefaultValue=99、声明模块 Const DefaultValue=7，调用必须取 7。
+- 当前只确认标准模块普通过程路径；Property Let/Set、类实例方法和外部过程的独立绑定路径仍待审计。
+- 提交：`0dad29646fe2d0f07a82f3cb7cee3c3c99582486`、`72f0a9bae54328e2a196691a91568ed51523a796`、`ff2a53c0a5903976809b7df5630e9cc063272d15`。
+- CI 待检查。
+
+---
+
 ## 2026-12-04 — Optional 枚举常量默认值语法对齐
 
 - Parser 的 PAR217 现在允许单层 `EnumName.Member` 候选表达式；实际枚举身份和常量依赖仍由 semantic resolver 判定。普通对象成员访问不能通过 SEM026。
