@@ -1123,7 +1123,7 @@ func TestStandardModuleHostByRefFixedUDTArrayErasePreservesDeclarationIdentity(t
 		if nameErr != nil || name != "Record" || identityErr != nil || gotIdentity != identity {
 			t.Fatalf("UDT array(%d) declaration = %q/%q (%v/%v), want Record/%q", index, name, gotIdentity, nameErr, identityErr, identity)
 		}
-		fields, fieldsErr := got.UserDefinedFields()
+		fields, fieldsErr := got.Fields()
 		if fieldsErr != nil {
 			t.Fatalf("read UDT array(%d) fields: %v", index, fieldsErr)
 		}
