@@ -7322,3 +7322,10 @@
 - 验收：本地 Go 工具链未运行；新测试尚无有效执行记录，不标记通过。
 - 下一步：取得 CI annotations 或 Actions 管理侧诊断；扩展多个 typed array 回滚失败的错误聚合覆盖。
 
+### CI runner 诊断更新（Run #5574）
+
+- 工作流 `.github/workflows/ci.yml` 已通过 GitHub Contents API 确认存在且 active，配置为普通 `ubuntu-latest` job，步骤为 checkout、setup-go、gofmt、`go test ./...`、`go vet ./...`。
+- Run #5574（ID `47397556567`）首次尝试 Job 与官方 rerun 的 Attempt 2 均在约 1–2 秒内结束，Jobs API 均显示 `runner_id=0`、空 runner name、空 steps；没有进入任何 workflow step。
+- 因此当前 CI failure 更符合 runner 分配/启动前失败，而不是 Go 测试断言失败。当前集成无法读取私有仓库 Actions 管理设置和 check-run annotations；需要在 GitHub Settings → Actions → Runners / Actions permissions 检查 runner 可用性、队列和策略。
+- 最新多存储 typed array 回滚测试仍未获得有效执行结果，不标记通过。
+
