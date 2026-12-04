@@ -1272,3 +1272,72 @@ func TestStandardModuleHostByRefArrayReDimPreserveWriteFailureRestoresBoundsAndE
 		}
 	}
 }
+
+
+func TestStandardModuleHostByRefMultipleArrayCommitFailureRollsBackAllArrays(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostMultipleArrayRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("ResizeBoth", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve first(0 To 2): first(2) = 22: ReDim Preserve second(5 To 7): second(7) = 77"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	firstBounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	secondBounds := []runtime.ArrayBound{{Lower: 5, Upper: 6}}
+	firstArray, err := runtime.ArrayWithBounds(firstBounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	secondArray, err := runtime.ArrayWithBounds(secondBounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := firstArray.SetArrayAt([]int64{1}, runtime.Long(11)); err != nil { t.Fatal(err) }
+	if err := secondArray.SetArrayAt([]int64{6}, runtime.Long(66)); err != nil { t.Fatal(err) }
+	first := &hostArrayLifecycleTestReference{
+		identity: "host-multi-array-first",
+		value: firstArray,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: firstBounds},
+	}
+	second := &hostArrayLifecycleTestReference{
+		identity: "host-multi-array-second",
+		value: secondArray,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: secondBounds},
+		failWrites: map[int]bool{1: true},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostMultipleArrayRollback", "ResizeBoth", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil || !strings.Contains(err.Error(), "injected Host array write failure") {
+		t.Fatalf("multi-array Host write error = %v, want injected failure", err)
+	}
+	if first.reads != 1 || first.writes != 2 || second.reads != 1 || second.writes != 2 {
+		t.Fatalf("Host access counts first=%d/%d second=%d/%d, want reads 1 and writes 2 each", first.reads, first.writes, second.reads, second.writes)
+	}
+	for _, item := range []struct {
+		name string
+		ref *hostArrayLifecycleTestReference
+		bounds []runtime.ArrayBound
+		index int64
+		want int64
+	}{
+		{name: "first", ref: first, bounds: firstBounds, index: 1, want: 11},
+		{name: "second", ref: second, bounds: secondBounds, index: 6, want: 66},
+	} {
+		gotBounds, boundsErr := item.ref.value.ArrayBounds()
+		if boundsErr != nil { t.Fatal(boundsErr) }
+		if !equalHostArrayBounds(gotBounds, item.bounds) || !equalHostArrayBounds(item.ref.metadata.Bounds, item.bounds) {
+			t.Fatalf("%s bounds after rollback = %#v / %#v, want %#v", item.name, gotBounds, item.ref.metadata.Bounds, item.bounds)
+		}
+		got, getErr := item.ref.value.ArrayAt([]int64{item.index})
+		if getErr != nil { t.Fatal(getErr) }
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != item.want {
+			t.Fatalf("%s(%d) after rollback = %v, %v; want %d", item.name, item.index, got, numberErr, item.want)
+		}
+	}
+}
