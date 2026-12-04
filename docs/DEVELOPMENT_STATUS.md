@@ -5033,3 +5033,14 @@
 - 复核修正：当前 DEVELOPMENT_PLAN.md 复选框统计为 475/788（60.3%）；上一条记录中的分母 783 有误。
 
 - CI 复核补充：最终文档 HEAD `392188fd` 的 Go Actions #4062 初始为 failure，Job steps 为空且日志 BlobNotFound；已重新触发该 job，复查时状态回到 queued，仍需后续检查最终结果。
+
+
+## 2026-12-04 — Type Library Property Get/Put/PutRef 接入
+- `evaluateModuleMember` 现在会在普通变量对象上查询已注册的外部 Property Get 绑定；无参数属性读取会构造 `DispatchInvokePropertyGet` 请求。
+- 普通成员赋值路径接入 Property Let/Set：Let 对应 `DispatchInvokePropertyPut`，Set 对应 `DispatchInvokePropertyPutRef`。
+- 索引成员赋值路径会先执行参数结构预检，再求值索引参数，最后将赋值值追加为 Property Put 的末尾参数并通过 Type Library 签名绑定。
+- 新增测试覆盖无参 Property Get、索引 Property Let、对象引用 Property Set。
+- 当前每个 Type.Member 只允许注册一个 InvokeKind；实际 COM Type Library 可能将同一属性的 Get/Put/PutRef 表示为同名不同 invocation kind，后续需将注册键扩展为 Type+Member+InvokeKind 并按读/写上下文选择。
+- 属性写入目前仅支持将赋值值作为末尾位置参数；属性 setter 的命名 value 参数、默认成员和 ByRef 引用回写尚未完成。
+- 本轮未取得 Go Runner 可读日志；必须以 Actions 结果为准，不能宣称测试通过。
+- 计划清单基于本轮新增 3 项完成、3 项待办统计：478/794（60.2%），仅为任务登记完成率。
