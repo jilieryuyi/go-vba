@@ -1,3 +1,12 @@
+## 2026-12-05 — Automation ByRef 快照失败与 Handler 失败隔离
+
+- 新增 \`TestAutomationEventByRefSnapshotFailurePreventsAllWrites\`（代码提交 \`0ab6db8\`）：第二个参数读取快照失败时，验证第一个参数也没有被写入，且底层引用保持原值。当前实现先完成全部快照，再进入写入阶段，此测试将其固定为回归约束。
+- 新增 \`TestAutomationEventByRefHandlerFailureDoesNotWriteBack\`（代码提交 \`0ab6db8\`）：VBA WithEvents Handler 执行 \`Err.Raise\` 失败后，宿主 ByRef 引用保持原值，确认失败 Handler 不会进入写回阶段。
+- 本轮只增加测试，没有改变生产逻辑；生产代码已有“快照阶段任一 Read 失败立即返回”和“invokeNamedProcedure 失败立即返回”的顺序保护。
+- 尚未本地执行 Go 测试；CI 待检查。
+
+---
+
 ## 2026-12-05 — Automation ByRef 别名顺序与回滚错误链
 
 - 生产修复（\`4bf9076\`）：当 Automation ByRef 写回失败且回滚也失败时，改用 \`errors.Join\` 同时包装原始写回错误与回滚错误。调用方现在可分别通过 \`errors.Is\` 识别两类底层错误，而不只是从错误字符串中看到回滚信息。
