@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -1068,5 +1069,89 @@ End Sub
 	}
 	if host.byValObserved != 7 || !host.byValFlag || !host.byRefFlag {
 		t.Fatalf("Host passing metadata/snapshot = %+v; want ByVal snapshot 7 and distinct ByRef reference", host)
+	}
+}
+
+
+type parsedHostFailingByRefDispatch struct {
+	failure error
+	called bool
+	byRefSeen bool
+}
+
+func (*parsedHostFailingByRefDispatch) VBATypeName() string { return "IParsedHostFailingByRefDispatch" }
+
+func (host *parsedHostFailingByRefDispatch) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.called = true
+	if request.MemberName != "Mutate" || request.InvokeKind != runtime.DispatchInvokeMethod {
+		return runtime.Variant{}, fmt.Errorf("unexpected dispatch %s %s", request.MemberName, request.InvokeKind)
+	}
+	if len(request.Arguments) != 1 {
+		return runtime.Variant{}, fmt.Errorf("Mutate got %d arguments, want 1", len(request.Arguments))
+	}
+	argument := request.Arguments[0]
+	host.byRefSeen = argument.ByReference && argument.Reference != nil
+	if !host.byRefSeen {
+		return runtime.Variant{}, fmt.Errorf("expected live ByRef argument")
+	}
+	// Simulate a Host method rejecting the operation before changing the
+	// referenced value. The original adapter error must survive VBA dispatch.
+	return runtime.Variant{}, host.failure
+}
+
+func TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue(t *testing.T) {
+	failure := fmt.Errorf("host rejected update")
+	host := &parsedHostFailingByRefDispatch{failure: failure}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{PARSED-BYREF-FAILURE}", Version: "1.0", LCID: "0"},
+		Name: "ParsedByRefFailure",
+		Types: []typelib.Type{{Name: "IParsedHostFailingByRefDispatch", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{{Name: "target", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true}},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+		t.Fatalf("register Host failing ByRef method: %v", err)
+	}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("counter", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+
+	source := `Option Explicit
+Public Sub TryIncrement(ByVal target As Object, ByRef amount As Long)
+    target.Mutate amount
+End Sub
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("HostByRefFailureModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register parsed VBA module: %v", err)
+	}
+
+	err := ctx.Execute(parseStatementsForContext("TryIncrement(obj, counter)"))
+	if !errors.Is(err, failure) {
+		t.Fatalf("parsed VBA Host dispatch error = %v; want original Host error", err)
+	}
+	if !host.called || !host.byRefSeen {
+		t.Fatalf("Host dispatch state = %+v; want invoked with a live ByRef argument", host)
+	}
+	value, resolveErr := ctx.Resolve("counter")
+	if resolveErr != nil {
+		t.Fatal(resolveErr)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 7 {
+		t.Fatalf("caller value after Host rejected operation = %v, %v; want unchanged 7", value, valueErr)
 	}
 }
