@@ -6182,3 +6182,9 @@
 - 提交：`f017f9d`（跨项目 Enum 成员值隔离测试）、`2ee422b`（类型成员来源元数据）、`1973d4d`（来源断言）、`22f795d`（Class 多级引用测试）、`8e7f59b`（公开 Class 类型限定解析）。
 - 尚未取得本地 Go 执行结果；必须由可观测 CI Runner 验证 `gofmt`、`go test ./...` 与 `go vet ./...`。此前 CI Job 缺失 steps/logs 的问题仍需关注。
 - 下一步：将跨项目 Class 类型身份进一步用于接收者成员解析（不能只按类名查找当前项目 ClassScope），并补齐 Class 成员可见性、跨项目同名类隔离及运行时实例的端到端测试。
+
+## 2026-12-04 — Enum/Class identity changes CI status
+
+- 最后一个代码提交 `8e7f59b` 对应 Actions Run `47329047223`，结论 failure；Job `145027633891` 未返回 steps、logs_url。
+- 由于没有 Runner 步骤或测试日志，无法确认代码是否真正进入 Go 测试阶段，也不能据此判定本轮代码失败原因。
+- 本轮没有可用本地 Go 工具链结果；`gofmt`、`go test ./...`、`go vet ./...` 均标记为未验收。
