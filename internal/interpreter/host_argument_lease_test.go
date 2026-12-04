@@ -287,3 +287,56 @@ func TestHostProcedureLeasePreventsLostUpdatesAcrossIndependentContexts(t *testi
 		t.Fatalf("shared counter = %d, want %d (lost update)", shared.value, want)
 	}
 }
+
+type legacyHostArgumentReference struct{}
+
+func (legacyHostArgumentReference) Read() (runtime.Variant, error) {
+	return runtime.Empty(), nil
+}
+
+func (legacyHostArgumentReference) Write(runtime.Variant) error { return nil }
+
+func TestAcquireHostArgumentLeaseUsesLeaseCapableAliasWrapper(t *testing.T) {
+	events := []string{}
+	leased := &leaseAwareHostReference{identity: "same-location", value: runtime.Long(1), events: &events}
+	release, err := acquireHostArgumentLeases([]hostArgumentLeaseRequest{
+		{key: "identity:same-location", reference: legacyHostArgumentReference{}},
+		{key: "identity:same-location", reference: leased},
+	})
+	if err != nil {
+		t.Fatalf("acquire leases: %v", err)
+	}
+	if leased.held != 1 {
+		t.Fatalf("lease held = %d, want 1", leased.held)
+	}
+	if err := release(); err != nil {
+		t.Fatalf("release leases: %v", err)
+	}
+	if leased.held != 0 {
+		t.Fatalf("lease held after release = %d, want 0", leased.held)
+	}
+	want := []string{"acquire:same-location", "release:same-location"}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+}
+
+func TestAcquireHostArgumentLeasesReleasePanicIsReported(t *testing.T) {
+	request := hostArgumentLeaseRequest{key: "identity:panic-release", reference: &panicReleaseHostReference{}}
+	release, err := acquireHostArgumentLeases([]hostArgumentLeaseRequest{request})
+	if err != nil {
+		t.Fatalf("acquire leases: %v", err)
+	}
+	err = release()
+	if err == nil {
+		t.Fatal("expected release panic to be converted to an error")
+	}
+}
+
+type panicReleaseHostReference struct{}
+
+func (*panicReleaseHostReference) Read() (runtime.Variant, error) { return runtime.Empty(), nil }
+func (*panicReleaseHostReference) Write(runtime.Variant) error { return nil }
+func (*panicReleaseHostReference) AcquireArgumentLease() (func() error, error) {
+	return func() error { panic("release exploded") }, nil
+}
