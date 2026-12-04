@@ -1720,6 +1720,9 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			if !supportsNamed && !supportsPositional {
 				return runtime.Variant{}, fmt.Errorf("%w: %w: host object does not support method %s", ErrUnsupportedMember, runtime.ErrObjectDoesNotSupportMember, member.Name)
 			}
+			if err := validateHostCallArgumentShape(call.Arguments); err != nil {
+				return runtime.Variant{}, err
+			}
 			hasNamedArgument := false
 			automationArguments := make([]runtime.NamedArgument, len(call.Arguments))
 			positionalArguments := make([]runtime.Variant, len(call.Arguments))
