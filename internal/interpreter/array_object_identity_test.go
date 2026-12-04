@@ -161,3 +161,86 @@ func TestByValObjectArrayParameterRetainsIdentityThroughReDimAndErase(t *testing
 		})
 	}
 }
+
+
+func TestObjectArrayParameterPassingPreservesReferenceAndContainerSemantics(t *testing.T) {
+	for _, passing := range []struct {
+		name string
+		mode ast.ParameterPassing
+		wantCallerReplacement bool
+	}{
+		{name: "ByVal", mode: ast.ByVal, wantCallerReplacement: false},
+		{name: "ByRef", mode: ast.ByRef, wantCallerReplacement: true},
+	} {
+		t.Run(passing.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+				Name: "Customer", Kind: ast.ClassModule,
+			}); err != nil {
+				t.Fatal(err)
+			}
+
+			original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+			replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+			if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("replacementCustomer", runtime.ObjectValue(replacement)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Execute(parseStatementsForContext("Dim customers() As Customer\nReDim customers(0 To 0)\nSet customers(0) = originalCustomer")); err != nil {
+				t.Fatal(err)
+			}
+			arrayCell, err := ctx.Variables.findVariable("customers")
+			if err != nil {
+				t.Fatal(err)
+			}
+			arrayValue, err := arrayCell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ReplaceCustomer",
+				Parameters: []*ast.Parameter{{
+					Name: "customers",
+					Type: &ast.TypeReference{Name: "Customer"},
+					Passing: passing.mode,
+					IsArray: true,
+				}},
+				Body: parseStatementsForContext("Set customers(0) = replacementCustomer"),
+			}
+			if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+				cell: arrayCell, value: arrayValue,
+			}}); err != nil {
+				t.Fatalf("%s invocation failed: %v", passing.name, err)
+			}
+
+			callerValue, err := arrayCell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			element, err := callerValue.ArrayAt([]int64{0})
+			if err != nil {
+				t.Fatal(err)
+			}
+			object, err := element.Object()
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := runtime.Object(original)
+			if passing.wantCallerReplacement {
+				want = replacement
+			}
+			if object != want {
+				t.Fatalf("%s caller element = %p, want %p", passing.name, object, want)
+			}
+
+			// Even when the array container is copied (ByVal), its elements
+			// remain object references; the original object instance is not cloned.
+			if !passing.wantCallerReplacement && object != original {
+				t.Fatalf("ByVal changed the caller's original object reference: got %p, want %p", object, original)
+			}
+		})
+	}
+}
