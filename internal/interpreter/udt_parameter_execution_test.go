@@ -295,3 +295,74 @@ func TestByValUDTParameterRejectsForeignNestedDeclaration(t *testing.T) {
 		t.Fatalf("ByVal nested foreign UDT argument error = %v, want ErrUDTTypeMismatch", err)
 	}
 }
+
+func TestByRefUDTParameterRejectsForeignNestedDeclaration(t *testing.T) {
+	for _, forcedByVal := range []bool{false, true} {
+		name := "ByRef alias"
+		if forcedByVal {
+			name = "parenthesized ByRef argument"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{
+				Name: "ByRefNestedIdentity",
+				Declarations: []ast.Declaration{
+					&ast.UserTypeDeclaration{Name: "InnerRecord", Fields: []*ast.VariableDeclarator{
+						udtField("Value", "Long"),
+					}},
+					&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
+						{Name: "Inner", Type: udtType("InnerRecord")},
+					}},
+					&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+						Name: "item", Type: udtType("OuterRecord"),
+					}}},
+					procedure("Consume", ast.SubProcedure, []*ast.Parameter{{
+						Name: "target", Passing: ast.ByRef, Type: udtType("OuterRecord"),
+					}}, nil, ""),
+				},
+			}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			state := ctx.modules[normalizeIdentifier(module.Name)]
+			var consume *ast.ProcedureDeclaration
+			for _, declaration := range module.Declarations {
+				if candidate, ok := declaration.(*ast.ProcedureDeclaration); ok && candidate.Name == "Consume" {
+					consume = candidate
+					break
+				}
+			}
+			if consume == nil {
+				t.Fatal("Consume procedure not registered")
+			}
+
+			foreignInner := runtime.UserDefinedValueWithIdentity(
+				"InnerRecord", "{FOREIGN-PROJECT}.innerrecord",
+				map[string]runtime.Variant{"Value": runtime.Long(7)},
+			)
+			outer := runtime.UserDefinedValueWithIdentity(
+				"OuterRecord", ctx.userTypeIdentity("OuterRecord"),
+				map[string]runtime.Variant{"Inner": foreignInner},
+			)
+
+			var argument procedureArgument
+			if forcedByVal {
+				argument = procedureArgument{value: outer, forcedByVal: true}
+			} else {
+				cell, err := state.variables.findVariable("item")
+				if err != nil {
+					t.Fatalf("find declared UDT cell: %v", err)
+				}
+				// Simulate a corrupted/foreign value entering through an unsafe host
+				// boundary while preserving the caller cell's declared outer identity.
+				cell.value = outer
+				argument = procedureArgument{cell: cell, value: outer}
+			}
+
+			_, err := ctx.invokeProcedureDeclaration(consume, state, []procedureArgument{argument})
+			if !errors.Is(err, ErrUDTTypeMismatch) {
+				t.Fatalf("nested foreign UDT argument error = %v, want ErrUDTTypeMismatch", err)
+			}
+		})
+	}
+}
