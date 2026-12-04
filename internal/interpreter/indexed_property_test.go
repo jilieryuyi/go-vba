@@ -1,7 +1,7 @@
 package interpreter
 
 import (
-	"testing"
+	"errors"\n\t"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -989,5 +989,139 @@ func TestHostIndexedPropertySetterUsesSharedOptionalVariantBinding(t *testing.T)
 	}
 	if got, intErr := stored.Int64(); intErr != nil || got != 23 {
 		t.Fatalf("stored value = %v, %v; want 23", stored, intErr)
+	}
+}
+
+
+func TestHostIndexedPropertySetSupportsNamedIndexArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object"}
+	classModule := &ast.Module{
+		Name: "NamedHostIndexedProperty",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "storedRow", Type: longType},
+				{Name: "storedColumn", Type: longType},
+				{Name: "storedValue", Type: objectType},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure,
+				Name: "Cell",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByVal},
+					{Name: "column", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("storedRow = row\nstoredColumn = column\nSet storedValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New NamedHostIndexedProperty"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class instance type = %T", object)
+	}
+	child := runtime.ObjectValue(&testHostObject{})
+	if err := instance.SetMemberWithNamedArguments("Cell", []runtime.NamedArgument{
+		{Name: "COLUMN", Value: runtime.Long(8)},
+		{Name: "Row", Value: runtime.Long(3)},
+	}, child); err != nil {
+		t.Fatalf("host Property Set with named indexes: %v", err)
+	}
+	row, err := instance.ReadMember("storedRow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := row.Int64(); got != 3 {
+		t.Fatalf("stored row = %d, want 3", got)
+	}
+	column, err := instance.ReadMember("storedColumn")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := column.Int64(); got != 8 {
+		t.Fatalf("stored column = %d, want 8", got)
+	}
+	stored, err := instance.ReadMember("storedValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !stored.SameObject(child) {
+		t.Fatalf("stored object identity was not preserved: %v", stored)
+	}
+}
+
+func TestHostIndexedPropertySetPreflightsNamedIndexArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object"}
+	classModule := &ast.Module{
+		Name: "NamedHostIndexedPropertyPreflight",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure,
+				Name: "Cell",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByVal},
+					{Name: "column", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New NamedHostIndexedPropertyPreflight"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+	cases := []struct {
+		name string
+		args []runtime.NamedArgument
+		want error
+	}{
+		{
+			name: "unknown name",
+			args: []runtime.NamedArgument{{Name: "missing", Value: runtime.Long(1)}},
+			want: runtime.ErrNamedArgumentNotFound,
+		},
+		{
+			name: "duplicate name case insensitive",
+			args: []runtime.NamedArgument{{Name: "row", Value: runtime.Long(1)}, {Name: "ROW", Value: runtime.Long(2)}, {Name: "column", Value: runtime.Long(3)}},
+			want: runtime.ErrWrongNumberOfArguments,
+		},
+		{
+			name: "positional after named",
+			args: []runtime.NamedArgument{{Name: "row", Value: runtime.Long(1)}, {Value: runtime.Long(2)}},
+			want: runtime.ErrWrongNumberOfArguments,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := instance.SetMemberWithNamedArguments("Cell", tc.args, runtime.ObjectValue(&testHostObject{}))
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("error = %v, want %v", err, tc.want)
+			}
+		})
 	}
 }
