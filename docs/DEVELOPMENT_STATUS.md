@@ -8027,3 +8027,12 @@
 - 尚未取得该提交的 workflow run；本轮未执行本地 Go 命令。测试代码提交不等于编译或测试通过。
 - 计划统计：新增 2 个复选框，1 项测试覆盖交付、1 项 Go 1.23 CI 验收待完成；按当前计划清单重新统计。
 - 下一步：补齐 snapshot value 的数组 rank / bounds / element declaration 一致性组合，以及跨 wrapper transaction handle 可执行契约；优先恢复 Go 1.23 CI 的可诊断日志。
+
+
+## 2026-12-05 — Snapshot integrity test verification update
+
+- malformed VersionedArray snapshot 测试扩展为四类：非数组 Variant、数组 rank 不一致、数组 bounds 不一致、元素默认值不一致。
+- 初始测试提交 5b45cb4 对应 Actions Run #6049（Go 1.23）结束为 failure；Jobs API 返回 steps=null、logs_url=null，日志下载返回 BlobNotFound，无法判断 checkout、编译或测试是否启动。
+- 后续 rank mismatch 测试提交：52fc46b9814dcfa38bb9359a27945a261a08da66；查询时尚无对应 push workflow run。
+- 本地环境无法解析 github.com，未能 clone 仓库执行 Go 命令。因此 gofmt、定向测试、全量测试、race、vet 均未验证。
+- 结论：本轮交付的是已提交的回归测试代码，不是已验收的运行时修复；CI 验收仍阻塞。
