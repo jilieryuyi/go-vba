@@ -1,3 +1,12 @@
+## 2026-12-05 — Host ByVal/ByRef alias 测试校正与 CI 状态
+
+- ByVal/ByRef 相同 identity 隔离测试已提交（`20afbaa`）。审查输出语义后发现 ByVal 的 Host 读取值仅作为被调过程参数快照，`updated` 仅回填 ByRef 参数；已删除对 ByVal `updated[0].Value` 的错误断言。
+- 测试校正提交：`6138625f804ba0a40d77a07426da7698e319a7d0`。
+- `20afbaa` 对应 Run `47374491899` 报 failure，Job steps/logs 为空；修正提交暂未查到 push run。没有本地 Go 测试结果，不宣称通过。
+- 下一步先核验修正提交 CI；再继续补齐数组 metadata 的声明身份冲突矩阵和真实 VBA 源码驱动的 Host 调用。
+
+---
+
 ## 2026-12-05 — Host ByVal / ByRef alias 隔离
 
 - 新增 ByVal 与 ByRef wrapper 使用相同 identity 的回归：ByVal identity 调用次数为 0、只读取不写回；ByRef identity 采样一次、读取一次、写回一次；ByRef 结果正确，返回参数快照分别保持 5 与 10。
