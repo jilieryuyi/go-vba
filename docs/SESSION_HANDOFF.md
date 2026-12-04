@@ -3870,3 +3870,6 @@
 - 提交：ce2d956f（类型解析）、1afd67fa（Type Library 注册）、d8857046（基础测试）、8443052d（ByRef 集成测试）、89590583（歧义类型校验）。
 - 验证：Go Actions run #4180 当前 queued；此前连续 runs #4176–#4179 均快速 failure，Job 没有返回 steps/logs，不能判断源码编译/测试结果。尚未取得有效 Go 1.23 gofmt/go test/go vet 结果。
 - 下一步：为外部类型声明补充 Type Library BaseType/继承链解析和接口兼容性验证；继续检查 CoClass 默认接口与 SourceInterface/WithEvents 的类型关联，避免把所有 COM 类型都简单视为互相可赋值的对象。
+
+- 后续冲突边界补充：外部对象类型注册现拒绝与本地/外部 Enum 同名，也拒绝重复注册同名外部对象类型；新增 Enum 冲突原子性回归测试。提交 d9fbdd8b、efa544d9、ee6bcfa7。
+- 最新 Actions run #4185（Go 1.23）为 queued；此前 #4180–#4184 仍是 failure 且无 steps/logs。验证状态仍未确定，必须在取得可读 Runner 日志或本地 Go 1.23 执行结果后才能判断。
