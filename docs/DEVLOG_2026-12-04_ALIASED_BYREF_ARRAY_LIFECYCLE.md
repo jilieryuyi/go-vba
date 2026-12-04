@@ -61,3 +61,10 @@
 - The test passes a Variant array containing a UDT to a ByVal Variant parameter. The callee changes a nested scalar field and invokes a method on a nested host-object field. The caller's nested scalar must remain unchanged, while the same host object receives the call and retains identity.
 - This closes a distinct copy-boundary case: array clone -> UDT clone -> scalar isolation, while opaque host-object references remain shared. No runtime implementation was changed because the current `Variant.Clone()` path already recursively clones arrays and UDT fields.
 - Test commit: `b70fd57`. Actions run `47345669599` was queued at the time of recording; execution result pending.
+
+## Forwarded ByRef Variant array containing a UDT
+
+- Added `TestByRefVariantArrayForwardsNestedUDTMutationAcrossProcedureFrames`.
+- The caller stores a UDT inside a Variant array, passes the Variant cell ByRef to a forwarding procedure, and that procedure forwards its parameter ByRef again. The innermost procedure mutates a UDT field through the array element; the caller must observe the mutation.
+- This specifically exercises reference-cell forwarding across two procedure frames, distinct from ByVal clone semantics and from forwarding a declared typed array.
+- Test commit: `5d86409`. Execution status is pending CI; no local Go test execution is available in this environment.
