@@ -1,3 +1,13 @@
+## 2026-12-04 — Host Property Setter 复用 Optional 参数绑定
+
+- `invokePropertySetter` 对缺省索引参数不再自行区分 Optional 默认值和无默认值 Variant；统一调用 `bindOptionalClassProcedureArgument`。源码赋值路径此前已使用同一绑定器，因此 Host API 与 VBA 源码调用现在共享 Missing Variant 和声明默认值语义。
+- 新增 `TestHostIndexedPropertySetterUsesSharedOptionalVariantBinding`，直接通过 `SetMemberWithArguments` 调用索引 Property Let，省略 Optional Variant 索引，验证 Setter 收到的值为 `Missing` 且最终值仍正确写入。
+- 提交：实现 `6895d94bd1a7667cd6d79438589ba451470bc128`；回归测试 `2c800d8dd0e3142fd1ca5b60ca3aa3fac68e5f92`。
+- 最新 Actions Run `47348360565` 已创建并处于 queued；前序 Run 的快速 failure 仍未提供有效 Go 测试步骤日志，当前不宣称测试通过。
+- 下一步：等待本次 Run 的 Job 状态；若 Runner 仍无法启动，排查 workflow/Runner 配置。之后继续统一 Host 与源码路径的索引参数预绑定，并补充 Optional 默认表达式的执行上下文一致性测试。
+
+---
+
 ## 2026-12-04 — Property Let/Set 声明签名统一校验
 
 - 在 `internal/interpreter/class_runtime.go` 新增 `validatePropertySetterSignature`，统一校验 Property Let/Set 的声明结构：过程种类、值参数存在性、索引参数声明规则、末尾值参数必须为必需参数，以及 ByRef/ByVal 模式。
