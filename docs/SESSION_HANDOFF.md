@@ -6699,3 +6699,12 @@
 - 断言不使用旧 token 进行第二次 CAS（总 CAS 次数 1），Host 已发生的数组更新保持，后续 scalar location 不写回。
 - 测试提交：`8abbecf12dcc121ef79f6ec52595a088229d9889`；尚无对应 push workflow run；本轮没有本地 gofmt/compile/test/race/vet 证据。
 - 下一步：补齐多 location 提交序列中第二个 VersionedArray CAS panic、前序已提交数组的逆序补偿与 panic/冲突组合；随后推进 Err/On Error/Resume 语义链。
+
+
+## 2026-12-05 — Multi-VersionedArray commit panic and earlier rollback
+
+- 新增 `TestHostProcedureSecondVersionedArrayCASPanicRollsBackEarlierArray`：首个 VersionedArray 提交成功，第二个 VersionedArray CAS 实际应用修改后 Adapter panic，导致第二位置 token 丢失。
+- 断言第二位置不使用旧 token 再次 CAS，并记录为不确定状态；第一位置仍用自身新 token 逆序补偿成功并恢复原值；后续标量 Host location 不写回。
+- 检查两个数组各自 CAS 次数、版本链、数组值、错误链及 `StorageMayBeInconsistent()`。
+- 测试提交：`6a1ab3c45bfd4b12d823cfc5fc41cf6b36cfcb21`。本轮未运行 gofmt/compile/test/race/vet；必须等待 CI 或本地执行证据。
+- 下一步：继续覆盖三个及以上 Host location 混合提交中多项补偿连续失败/成功的错误聚合；随后处理 `On Error`、`Err` 与 `Resume` 的语义和执行帧恢复。
