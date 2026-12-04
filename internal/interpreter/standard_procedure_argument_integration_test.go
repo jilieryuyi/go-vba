@@ -591,6 +591,9 @@ func (r *hostArrayLifecycleTestReference) Write(value runtime.Variant) error {
 		return fmt.Errorf("injected Host array write failure")
 	}
 	r.value = value.Clone()
+	if value.Kind() == runtime.ArrayKind {
+		r.metadata.Bounds, _ = value.ArrayBounds()
+	}
 	return nil
 }
 
@@ -821,5 +824,119 @@ func TestStandardModuleHostByRefArrayPreservesMultidimensionalNonZeroBounds(t *t
 	}
 	if !equalHostArrayBounds(reference.metadata.Bounds, bounds) {
 		t.Fatalf("Host array metadata bounds changed: got %#v, want %#v", reference.metadata.Bounds, bounds)
+	}
+}
+
+
+func TestStandardModuleHostByRefArrayReDimPreserveUpdatesHostBounds(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	module := &ast.Module{
+		Name: "HostArrayReDimPreserve",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Resize", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(-1) = 11: values(1) = 33: ReDim Preserve values(-1 To 3): values(3) = 44"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{-1}, runtime.Long(11)); err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{1}, runtime.Long(33)); err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-array-redim-preserve",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: bounds,
+		},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayReDimPreserve", "Resize", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host ReDim Preserve: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	gotBounds, err := reference.value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !equalHostArrayBounds(gotBounds, []runtime.ArrayBound{{Lower: -1, Upper: 3}}) ||
+		!equalHostArrayBounds(reference.metadata.Bounds, gotBounds) {
+		t.Fatalf("Host bounds/storage metadata = %#v/%#v, want -1 To 3", gotBounds, reference.metadata.Bounds)
+	}
+	for index, want := range map[int64]int64{-1: 11, 1: 33, 3: 44} {
+		got, getErr := reference.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("Host array(%d) = %v, %v; want %d", index, got, numberErr, want)
+		}
+	}
+}
+
+func TestStandardModuleHostByRefArrayEraseLeavesDynamicArrayUnallocated(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	bounds := []runtime.ArrayBound{{Lower: 2, Upper: 3}}
+	module := &ast.Module{
+		Name: "HostArrayErase",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Clear", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(2) = 77: Erase values"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-array-erase",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: bounds,
+		},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayErase", "Clear", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host Erase: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	if reference.value.IsArrayAllocated() {
+		t.Fatal("dynamic Host array remains allocated after Erase")
+	}
+	if len(reference.metadata.Bounds) != 0 {
+		t.Fatalf("Host metadata bounds after Erase = %#v, want unallocated bounds", reference.metadata.Bounds)
+	}
+	defaultValue, err := reference.value.ArrayElementDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := defaultValue.Int64(); numberErr != nil || number != 0 {
+		t.Fatalf("Host array element default after Erase = %v, %v; want Long 0", defaultValue, numberErr)
 	}
 }
