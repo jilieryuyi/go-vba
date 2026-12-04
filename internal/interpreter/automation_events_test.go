@@ -177,3 +177,51 @@ func TestWithEventsAutomationEventWritesBackByRefArgument(t *testing.T) {
 		t.Fatalf("ByRef [in] event argument = %v, %v; want unchanged 20", got, err)
 	}
 }
+
+
+type automationEventNthWriteFailureReference struct {
+	value runtime.Variant
+	writes int
+	failAt int
+}
+
+func (r *automationEventNthWriteFailureReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *automationEventNthWriteFailureReference) Write(value runtime.Variant) error {
+	r.writes++
+	if r.writes == r.failAt {
+		return errors.New("injected aliased write failure")
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func TestAutomationEventByRefAliasedArgumentsRollbackToOriginalValue(t *testing.T) {
+	reference := &automationEventNthWriteFailureReference{value: runtime.Long(10), failAt: 2}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{ByReference: true, Direction: "inout", Reference: reference},
+		{ByReference: true, Direction: "inout", Reference: reference},
+	}
+	updated := []HostCallArgument{
+		{Value: runtime.Long(11)},
+		{Value: runtime.Long(22)},
+	}
+	err := writeBackAutomationEventArguments("widget", "Changed", parameters, source, updated)
+	if err == nil {
+		t.Fatal("expected aliased second write to fail")
+	}
+	got, readErr := reference.Read()
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	number, convErr := got.Int64()
+	if convErr != nil || number != 10 {
+		t.Fatalf("aliased reference after rollback = %v, %v; want original 10", got, convErr)
+	}
+}
