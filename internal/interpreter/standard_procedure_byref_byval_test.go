@@ -568,11 +568,13 @@ func TestStandardProcedureByValVariantArrayDeepCopiesNestedUDT(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register standard module: %v", err)
 	}
+	hostObject := &struct{ marker string }{marker: "shared-host-identity"}
 	record := runtime.UserDefinedValueWithIdentity("Record", "project.module.record", map[string]runtime.Variant{
 		"Count": runtime.Long(7),
 		"Nested": runtime.UserDefinedValue("Details", map[string]runtime.Variant{
 			"Label": runtime.String("caller"),
 		}),
+		"Host": runtime.ObjectValue(hostObject),
 	})
 	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, record)
 	if err != nil {
@@ -606,6 +608,17 @@ func TestStandardProcedureByValVariantArrayDeepCopiesNestedUDT(t *testing.T) {
 	}
 	if got, err := label.Text(); err != nil || got != "caller" {
 		t.Fatalf("caller nested UDT Label = %q, %v; want caller", got, err)
+	}
+	hostValue, err := callerElement.Field("Host")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotHost, err := hostValue.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotHost != hostObject {
+		t.Fatalf("caller Host object identity = %p, want original %p", gotHost, hostObject)
 	}
 }
 
