@@ -1738,8 +1738,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				positionalArguments[i] = value
 			}
 			if supportsNamed {
-				result, _, invokeErr := namedInvoker.InvokeMemberWithNamedArguments(member.Name, automationArguments)
-				return result, invokeErr
+				return namedInvoker.InvokeMemberWithNamedArguments(member.Name, automationArguments)
 			}
 			if hasNamedArgument {
 				return runtime.Variant{}, fmt.Errorf("%w: host object does not support named arguments for %s", ErrUnsupportedArgument, member.Name)
