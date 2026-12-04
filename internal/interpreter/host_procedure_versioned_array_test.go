@@ -538,3 +538,82 @@ func TestHostProcedureVersionedArrayRejectsInconsistentAtomicSnapshotBeforeExecu
 		t.Fatalf("marker = %d, want unchanged 5", got)
 	}
 }
+
+
+type orderedVersionedHostArrayAliasWrapper struct {
+	*legacyHostArrayAliasWrapper
+	name string
+	operations *[]string
+}
+
+func (r *orderedVersionedHostArrayAliasWrapper) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
+	*r.operations = append(*r.operations, "snapshot:"+r.name)
+	return r.storage.ReadArrayWithMetadataAndVersion()
+}
+
+func (r *orderedVersionedHostArrayAliasWrapper) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
+	*r.operations = append(*r.operations, "cas:"+r.name)
+	return r.storage.CompareAndWriteArray(expected, value, metadata)
+}
+
+func TestHostProcedureVersionedArraySelectsFirstCapableAliasInArgumentOrder(t *testing.T) {
+	const moduleName = "HostVersionedArrayOrderedAliasNegotiation"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateAlias", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve first(-1 To 3): second(3) = second(3) + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := value.SetArrayAt([]int64{0}, runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := value.SetArrayAt([]int64{1}, runtime.Long(20)); err != nil {
+		t.Fatal(err)
+	}
+	storage := &versionedHostArrayTestReference{
+		identity: "versioned-array-ordered-alias",
+		value: value,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+		version: "v1",
+	}
+	operations := []string{}
+	first := &orderedVersionedHostArrayAliasWrapper{
+		legacyHostArrayAliasWrapper: &legacyHostArrayAliasWrapper{storage: storage, identity: storage.identity},
+		name: "first", operations: &operations,
+	}
+	second := &orderedVersionedHostArrayAliasWrapper{
+		legacyHostArrayAliasWrapper: &legacyHostArrayAliasWrapper{storage: storage, identity: storage.identity},
+		name: "second", operations: &operations,
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(moduleName, "MutateAlias", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("invoke aliased versioned arrays: %v", err)
+	}
+	wantOperations := []string{"snapshot:first", "cas:first"}
+	if !reflect.DeepEqual(operations, wantOperations) {
+		t.Fatalf("selected array provider operations = %#v, want %#v", operations, wantOperations)
+	}
+	if storage.snapshotCalls != 1 || storage.compareCalls != 1 || storage.legacyReads != 0 || storage.legacyWrites != 0 {
+		t.Fatalf("snapshot/CAS/legacy read/write = %d/%d/%d/%d, want 1/1/0/0",
+			storage.snapshotCalls, storage.compareCalls, storage.legacyReads, storage.legacyWrites)
+	}
+	if storage.version != "v1-next" {
+		t.Fatalf("version = %q, want v1-next", storage.version)
+	}
+}
