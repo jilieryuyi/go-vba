@@ -5161,3 +5161,8 @@
 - 测试宿主通过 DispatchArgument.Reference 写入新索引值，验证 ByReference 标志、初始值和写回后的 VBA 变量值。
 - 覆盖默认属性 setter 的 ByRef 实参引用传递链路，不只是检查 Dispatch 元数据。
 - 提交：8bfb96a4。显式 Missing 占位符和 ParamArray 仍待专项覆盖。
+
+### 2026-12-04 — 默认属性显式 Missing 占位符
+- 新增 TestExternalDefaultPropertyExplicitMissingOptionalIndex，执行 `items(9, ) = 11`，覆盖解析器生成 MissingExpression、解释器转为 runtime.Missing、语义绑定保留 Missing、DispatchArgument 标记 Missing 的完整链路。
+- 验证必选 index、显式省略的 Optional locale、赋值 RHS 三个参数仍按签名位置正确传递。
+- 提交：20cebeae。ParamArray 与 Property Put 最终 rhs 参数的签名约束仍需明确；不能把 rhs 错误地作为 ParamArray 元素。
