@@ -8272,3 +8272,11 @@
 - Regression coverage: `TestMapErrorNestedHostWrappersMergeMetadataOuterWins`.
 - Implementation: `47795c82d98eaa4c572f39d9d7af13054c53515f`; test: `cdcf882d4a6b5b0cfa256ed5616685b54b7d9ea7`; devlog: `ad89473ebc4dfa8844606a4354a055f98b5352ae`.
 - Local tests not run; CI runner execution remains unverified.
+
+
+## 2026-12-05 — HostError Number/Description consistency
+
+- When an outer HostError overrides a nested RuntimeError's VBA Number but omits Description, MapError now uses the canonical description for the overridden number. For unknown numbers it clears the stale inner description; an explicitly supplied host description remains authoritative.
+- Regression test: `TestMapErrorHostNumberOverrideRefreshesCanonicalDescription`.
+- Implementation: `88e89e3e9ede2878f8987694cc694b54a5731872`; cleanup: `c0bcd0201b35d77174f8370c1741a86a1e4824a3`; test: `0550ee6cdc004ce2d375465b842b6b0d554ae852`; devlog: `8fd2c4e779b59b700bc67175ad9990788366df4c`.
+- Local tests not run; CI runner execution remains unverified.
