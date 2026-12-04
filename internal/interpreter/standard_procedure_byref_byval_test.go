@@ -282,3 +282,54 @@ func TestStandardProcedureByValArrayMutationDoesNotWriteBack(t *testing.T) {
 		t.Fatalf("caller values(0) = %v, %v; want 10 after callee mutation", got, numberErr)
 	}
 }
+
+
+// ReDim on a ByVal dynamic-array parameter must replace only the callee's
+// parameter storage; the caller retains both its original bounds and data.
+func TestStandardProcedureByValArrayReDimDoesNotWriteBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardByValArrayReDim",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Resize",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByVal,
+					Dimensions: []*ast.ArrayBound{{}},
+				}},
+				Body: parseStatementsForContext(
+					"ReDim values(0 To 1)\nvalues(0) = 99",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"Dim values() As Long\nReDim values(0 To 0)\nvalues(0) = 10",
+	)); err != nil {
+		t.Fatalf("initialize caller array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Resize values")); err != nil {
+		t.Fatalf("invoke ByVal array procedure: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("values(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 10 {
+		t.Fatalf("caller values(0) = %v, %v; want 10 after callee ReDim", got, numberErr)
+	}
+	upper, err := ctx.Evaluate(parseExpressionForContext("UBound(values)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bound, boundErr := upper.Int64(); boundErr != nil || bound != 0 {
+		t.Fatalf("caller UBound(values) = %v, %v; want 0 after callee ReDim", upper, boundErr)
+	}
+}
