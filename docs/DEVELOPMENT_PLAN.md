@@ -2272,3 +2272,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 等待最终提交 `302b192` 对应 CI，验收 gofmt、定向测试、`go test ./...`、`go vet ./...`。
 - [ ] 增加真实 procedure invoke 的多参数共享 Host alias 正向与反向顺序测试。
 - **提交：** `5fbb313`、`302b192`。
+
+
+### P7-HOST-TYPED-ARRAY-ALIAS-INVOKE — 强类型数组别名真实调用
+
+- [x] 同一 Host storage 经不同 wrapper 绑定两个 ByRef Enum 数组参数，验证第二参数可观察并修改共享数组。
+- [x] 同一 Host storage 经不同 wrapper 绑定两个 ByRef UDT 数组参数，验证字段写入与 UDT identity 保持。
+- [x] 验证两类正向场景均只发生一次 Host Read、一次 Host Write、一次 metadata snapshot。
+- [x] 验证 Variant/Enum 与 Variant/UDT 混合别名在 Host Read/Write 前拒绝。
+- [ ] 等待 Run #5762 重跑结果；随后在可用 Go 环境执行 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。
+- [ ] 扩展真实调用的后续参数写回失败场景，确认同一别名只回滚一次且恢复完整声明元数据。
