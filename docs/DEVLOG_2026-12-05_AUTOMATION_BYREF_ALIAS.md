@@ -87,3 +87,13 @@
 - 代码提交：`964c195`（允许未分配动态数组预检）、`3b588b0`（单元测试）、`3304fb9`（Runtime 生命周期契约）、`4407a2e`（ReDim 端到端集成测试）。
 - 验收：截至文档更新时，最新提交未返回 push workflow run；本轮未获得本地 Go 工具链执行结果。不得宣称 gofmt、定向测试、全量测试或 vet 已通过。
 - 下一步：增加 `ReDim Preserve` 在 Host ByRef 参数上的端到端覆盖，并验证 Preserve 失败不会触发 Host 写回；随后覆盖动态数组 `Erase` 写回后 Bounds 清空，以及后续再次 ReDim 的连续生命周期。
+
+
+## 2026-12-05 — Host 动态数组连续生命周期回归
+
+- 检查当前分支后确认，Host ByRef 数组已有独立的 ReDim Preserve、Erase、Preserve 写回失败回滚及多数组提交回滚测试。本轮避免重复实现，补足状态转换组合。
+- 新增 `TestStandardModuleHostByRefArrayEraseThenReDimInSameCall`：同一次 Host ByRef 调用中先写入并 Erase 已分配动态数组，再 ReDim 为非零下界 5 To 6 并写入数据；断言最终 Host 数组和元数据 Bounds 一致，Host 仅执行一次 Read 和一次 Write。
+- 新增 `TestStandardModuleHostByRefFailedReDimPreserveDoesNotWriteBack`：对未分配动态 Host 数组执行非法的 `ReDim Preserve`，断言解释器返回错误且没有 Host Write，原始未分配状态和元数据保持不变。
+- 代码提交：`b8312b9`、`9f16dad`。
+- 验收：截至本记录时 GitHub 尚未返回这两个提交的 push workflow run；当前环境未执行本地 Go 测试。以上新增用例尚未获得 CI 验证，不宣称通过。
+- 下一步：持续检查 Host 数组 staging 对象类型/UDT/Enum 元数据在 Erase→ReDim 后的保留规则，并审查多参数共享数组时一个别名执行 Erase、另一个别名随后 ReDim 的一致性。
