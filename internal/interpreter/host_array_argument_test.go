@@ -348,3 +348,88 @@ func TestSnapshotHostArrayArgumentMetadataDoesNotCacheIdentitylessReferences(t *
 		t.Fatalf("identity-less references unexpectedly produced alias identities: %#v", identities)
 	}
 }
+
+
+func TestSnapshotHostArrayArgumentMetadataValidatesEveryAliasedDeclaration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayAliasDeclarations",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PrivateAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	ctx.currentModule = ctx.modules["hostarrayaliasdeclarations"]
+	enumParameter := &ast.Parameter{Name: "typedValues", Type: &ast.TypeReference{Name: "Mode"}, IsArray: true}
+	_, enumIdentity := ctx.declaredEnumType(enumParameter.Type)
+	if enumIdentity == "" {
+		t.Fatal("failed to resolve Enum identity")
+	}
+	enumDefault, err := runtime.Long(0).WithEnumType("Mode", enumIdentity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: enumDefault,
+		ElementTypeIdentity: enumIdentity,
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+	}
+	first := &countingHostArrayReference{byRefIdentity: "shared", arrayIdentity: "shared", metadata: metadata}
+	second := &countingHostArrayReference{byRefIdentity: "shared", arrayIdentity: "shared", metadata: metadata}
+	_, _, err = ctx.snapshotHostArrayArgumentMetadata([]hostArrayMetadataRequest{
+		{inputIndex: 0, parameter: hostVariantArrayParameter("variantValues"), reference: first},
+		{inputIndex: 1, parameter: enumParameter, reference: second},
+	})
+	if err != nil {
+		t.Fatalf("valid shared metadata rejected by an aliased typed declaration: %v", err)
+	}
+	if first.metadataCalls != 1 || second.metadataCalls != 0 {
+		t.Fatalf("metadata calls = %d and %d, want one shared sample", first.metadataCalls, second.metadataCalls)
+	}
+
+	foreignDefault, err := runtime.Long(0).WithEnumType("Mode", "foreign.project.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignMetadata := metadata.Clone()
+	foreignMetadata.ElementDefault = foreignDefault
+	foreignMetadata.ElementTypeIdentity = "foreign.project.mode"
+	first = &countingHostArrayReference{byRefIdentity: "shared", arrayIdentity: "shared", metadata: foreignMetadata}
+	second = &countingHostArrayReference{byRefIdentity: "shared", arrayIdentity: "shared", metadata: foreignMetadata}
+	_, _, err = ctx.snapshotHostArrayArgumentMetadata([]hostArrayMetadataRequest{
+		{inputIndex: 0, parameter: hostVariantArrayParameter("variantValues"), reference: first},
+		{inputIndex: 1, parameter: enumParameter, reference: second},
+	})
+	if err == nil {
+		t.Fatal("accepted shared metadata that conflicts with the second parameter's Enum declaration")
+	}
+	if first.metadataCalls != 1 || second.metadataCalls != 0 {
+		t.Fatalf("invalid shared metadata sampled more than once: %d and %d", first.metadataCalls, second.metadataCalls)
+	}
+	if first.readCalls+second.readCalls+first.writeCalls+second.writeCalls != 0 {
+		t.Fatal("declaration validation touched Host array storage")
+	}
+}
+
+func TestSnapshotHostArrayArgumentMetadataReturnsIndependentClones(t *testing.T) {
+	ctx := &EvaluationContext{}
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: []runtime.ArrayBound{{Lower: -1, Upper: 2}},
+	}
+	first := &countingHostArrayReference{byRefIdentity: "shared", arrayIdentity: "shared", metadata: metadata}
+	second := &countingHostArrayReference{byRefIdentity: "shared", arrayIdentity: "shared", metadata: metadata}
+	snapshots, _, err := ctx.snapshotHostArrayArgumentMetadata([]hostArrayMetadataRequest{
+		{inputIndex: 0, parameter: hostVariantArrayParameter("first"), reference: first},
+		{inputIndex: 1, parameter: hostVariantArrayParameter("second"), reference: second},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshots[0].Bounds[0].Lower = 99
+	if snapshots[1].Bounds[0].Lower != -1 {
+		t.Fatalf("mutating one argument snapshot affected another: %#v", snapshots[1].Bounds)
+	}
+}
