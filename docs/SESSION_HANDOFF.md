@@ -6,6 +6,8 @@
 - 后续 CI 需要确认该测试可编译、可运行；若通过，再补充两个接收者先后顺序及未处理错误阻断的对照场景。既有 \`TestRaiseEventPropagatesHandlerErrorAndStopsCurrentDispatch\` 已覆盖宿主订阅者未处理错误时停止分发。
 - 当前尚未观察到该提交的 push workflow run，不得标记验收通过。
 
+- CI 追踪：代码提交 `8a71481` 对应 Actions Run #5461（47387653826）失败；Go 1.23 Job 145232231108 的 `steps` 为空且 `logs_url=null`，没有可诊断测试输出。不能据此判断测试失败原因，也不能标记通过。
+
 ---
 
 ## 2026-12-05 — WithEvents 局部恢复后的 Err 生命周期
