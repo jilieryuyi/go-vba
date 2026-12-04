@@ -505,3 +505,70 @@ func TestNewEvaluationContextFromProjectAutomaticallyImportsReferencedClass(t *t
 		t.Fatalf("customer.GetID() = %v, want 42", value)
 	}
 }
+
+
+func TestReferencedClassAutoloadIncludesImplementsContract(t *testing.T) {
+	library, err := project.New("WorkerLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{WORKER-LIBRARY}"
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IWorker", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Run", ReturnType: longType},
+		},
+	}
+	implementation := &ast.Module{
+		Name: "Worker", Kind: ast.ClassModule, Implements: []string{"IWorker"},
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IWorker_Run",
+				ReturnType: longType, Body: parseStatementsForContext("_IWorker_Run = 7"),
+			},
+		},
+	}
+	if _, err := library.AddModule(contract, "IWorker.cls"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.AddModule(implementation, "Worker.cls"); err != nil {
+		t.Fatal(err)
+	}
+	libraryContext, _, err := NewEvaluationContextFromProject(library, nil)
+	if err != nil {
+		t.Fatalf("bootstrap Worker library: %v", err)
+	}
+	consumer, err := project.New("WorkerConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Workers", library); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "worker", Type: &ast.TypeReference{Name: "Worker"}},
+			}},
+		},
+	}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, _, err := NewEvaluationContextFromProject(consumer, map[string]*EvaluationContext{"Workers": libraryContext})
+	if err != nil {
+		t.Fatalf("bootstrap consumer with Implements dependency: %v", err)
+	}
+	worker := ctx.classes["worker"]
+	if worker == nil {
+		t.Fatal("referenced Worker class was not registered")
+	}
+	if ctx.classes["iworker"] == nil {
+		t.Fatal("referenced Implements contract was not registered")
+	}
+	if len(worker.implements) != 1 || !strings.EqualFold(worker.implements[0], "IWorker") {
+		t.Fatalf("Worker Implements = %#v, want IWorker", worker.implements)
+	}
+}
