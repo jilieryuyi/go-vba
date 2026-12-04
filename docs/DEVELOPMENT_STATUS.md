@@ -1,3 +1,12 @@
+# 2026-12-04 项目启动引用图装配原子性补强
+
+- 启动入口先对所有目标引用的可达执行上下文图做只读生命周期预检，检查 call/execute depth、共享 coordinator depth 与 frozen 状态；任一目标不可加入时，在触碰任何目标 coordinator 前失败。
+- 本地模块先在尚未发布的新 EvaluationContext 中注册成功，再连接外部项目引用图；模块注册失败不会重绑定外部上下文 coordinator。
+- 新增多引用回归：第一个引用可加入、第二个引用已执行并冻结时，启动必须失败，且第一个引用的 coordinator 保持原样。
+- 修复提交 `37cc4dc07a3011aee6e3f309bafdd000e174c8fb`；测试 `a739c82277e3f1338a4afb9123307248194b9b88`、`aca81703ad58bb560db49f9620eeb4b0b23d631d`；启动顺序修复 `b422b59df7c1f67f6f78ae733fea4d303fbb1a1b`。CI 尚无有效 Runner 验收记录，本地未执行 Go 命令。
+ 
+---
+
 # 2026-12-04 已验证项目到解释器运行时的启动入口
 
 - 新增 `interpreter.NewEvaluationContextFromProject`：对完整 `project.Project` 重新执行 `semantic.ValidateProjectSemantics`，语义错误时不返回可执行上下文，同时保留 `ProjectAnalysis`。
