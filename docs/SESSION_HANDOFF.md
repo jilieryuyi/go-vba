@@ -1,3 +1,13 @@
+## 2026-12-04 — 已验证项目到解释器运行时的启动入口
+
+- 新增 `interpreter.NewEvaluationContextFromProject(model, referencedContexts)`：先运行 `semantic.ValidateProjectSemantics`，成功后设置 `Project.Identity()`，按 `Project.Modules` 顺序注册模块，并按引用别名接入已加载 VBA 项目的 EvaluationContext。
+- 启动失败时不返回部分构建的上下文；语义失败保留 `ProjectAnalysis`。VBA Project Reference 需要提供对应运行时上下文，Type Library 引用不需要。
+- 测试覆盖身份、模块顺序/AST、Option、跨项目调用、缺失引用上下文和语义错误拒绝。
+- 实现 `54c9856071a3054b7815425c32db6211258ab968`；测试 `aa6ec224f648889b17dd7b308f386d02aee03672`。CI 待验收，本地未运行 Go 命令。
+- 已知边界：此启动入口尚未自动导入跨项目 UDT；调用方需在本地模块注册前使用 `ImportReferencedUserTypeGraphFromResolver`。下一步应把加载后的项目引用图、UDT 依赖导入与运行时启动整合成原子装配计划，并覆盖 A→B→A 循环引用、同名类型与初始化失败回滚。
+
+---
+
 ## 2026-12-04 — 项目级语义验证加载入口
 
 - 新增 `semantic.LoadProjectSources`、`LoadProjectFiles`、`LoadVBAProject`；均先由 project loader 原子解析/索引完整项目，再执行 `ValidateProjectSemantics`，不将语义错误项目返回为可发布 Project。
