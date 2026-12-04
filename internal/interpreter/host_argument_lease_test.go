@@ -2021,8 +2021,9 @@ func TestHostProcedureRejectsEmptyScalarLeaseTransactionIdentity(t *testing.T) {
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
-				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-			}, nil, "value = value + 1"),
+				{Name: "versioned", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "versioned = versioned + 1: leased = leased + 1"),
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
