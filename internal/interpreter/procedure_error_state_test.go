@@ -374,3 +374,63 @@ func TestNestedProcedureHandlersRestoreCallerHandler(t *testing.T) {
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+// Err is shared by the project execution context, while On Error mode is
+// restored per procedure frame. Clearing Err in a callee therefore clears the
+// caller-visible Err properties without disabling the caller's handler.
+func TestNestedProcedureErrClearAndGoToZeroHaveDistinctScopes(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "NestedErrClearScopes",
+		Declarations: []ast.Declaration{
+			procedure("CalleeClearsErrAndDisablesHandler", ast.SubProcedure, nil, nil,
+				"On Error GoTo CalleeFailed\nErr.Raise 711, \"callee.source\", \"callee failure\"\nExit Sub\nCalleeFailed:\ninnerNumber = Err.Number\nResume Next\nErr.Clear\nOn Error GoTo 0"),
+			procedure("CallerObservesClearAndHandlesError", ast.SubProcedure, nil, nil,
+				"On Error GoTo CallerFailed\nCalleeClearsErrAndDisablesHandler\nobservedNumber = Err.Number\nobservedDescription = Err.Description\nobservedLastError = Error()\nErr.Raise 712, \"caller.source\", \"caller failure\"\nExit Sub\nCallerFailed:\nouterNumber = Err.Number\nResume Next"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"innerNumber": runtime.Long(0),
+		"observedNumber": runtime.Long(-1),
+		"observedDescription": runtime.String("not cleared"),
+		"observedLastError": runtime.String(""),
+		"outerNumber": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("CallerObservesClearAndHandlesError")); err != nil {
+		t.Fatalf("nested Err lifecycle should complete: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"innerNumber": 711,
+		"observedNumber": 0,
+		"outerNumber": 712,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"observedDescription": "",
+		"observedLastError": "callee failure",
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
