@@ -1,3 +1,13 @@
+## 2026-12-04 — Class Enum/UDT 数组 ReDim 生命周期
+
+- 扩展 `TestClassArrayFieldsPreserveEnumAndUDTElementIdentity`，通过真实 Class 实例字段 cell 检查 Enum/UDT 数组的 ReDim、ReDim Preserve 扩展、Erase、再次 ReDim。
+- Enum 数组每个新元素均检查 Enum Name/Identity；UDT 数组检查 UserDefinedTypeName 与 UserDefinedTypeIdentity。
+- 目前测试直接调用 runtime.Variant 的数组生命周期 API，再通过 field cell 读写；尚未覆盖 AST ReDim/Erase 语句分发和固定数组 Erase。生产 ReDim/Erase 代码本轮未修改。
+- 测试提交：`82ab97c`。CI Run `47310222143` Job `144963374975` failure，但 steps/logs_url 缺失；已请求重跑，不能据此判定源码失败，也不能标记通过。
+- 下一步：在解释器层用 AST ReDimStatement/EraseStatement 对 Class 数组字段做端到端测试；覆盖固定数组 Erase 重置、模块级数组对照，并排查 CI Runner/日志服务问题。
+ 
+---
+
 ## 2026-12-04 — Class 字段 Enum/UDT 数组默认值统一
 
 - Class 字段初始化现在调用 `variableDefaultForType`，而非只处理内建类型的 `variableDefault`；使 UDT/Enum 字段能走与局部变量一致的递归默认值构造。
