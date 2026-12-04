@@ -129,3 +129,102 @@ func TestClassPropertyLetByRefUDTArrayParameterWritesBackNestedFields(t *testing
 		t.Fatalf("records(0).Inner.Value = %v, %v; want 17 after ByRef write-back", got, err)
 	}
 }
+
+func TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	innerType := &ast.TypeReference{Name: "InnerRecord"}
+	outerType := &ast.TypeReference{Name: "OuterRecord"}
+	standard := &ast.Module{
+		Name: "PropertyLetUDTArrayIdentitySource",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "InnerRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Value", Type: longType},
+			}},
+			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Inner", Type: innerType},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records", Type: outerType, IsArray: true,
+				Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("0")}},
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(standard); err != nil {
+		t.Fatalf("register source module: %v", err)
+	}
+	classModule := &ast.Module{
+		Name: "ByRefUDTArrayIdentityPropertyHolder",
+		Kind: ast.ClassModule,
+		Declarations: []*ast.Declaration{},
+	}
+	classModule.Declarations = []ast.Declaration{
+		&ast.ProcedureDeclaration{
+			Kind: ast.PropertyLetProcedure,
+			Name: "Items",
+			Parameters: []*ast.Parameter{{
+				Name: "newItems", Type: outerType, Passing: ast.ByRef,
+				IsArray: true, Dimensions: []*ast.ArrayBound{{}},
+			}},
+			Body: parseStatementsForContext("newItems(0).Inner.Value = 777"),
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New ByRefUDTArrayIdentityPropertyHolder"))
+	if err != nil {
+		t.Fatalf("create class instance: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule(standard.Name, parseStatementsForContext("records(0).Inner.Value = 12")); err != nil {
+		t.Fatalf("initialize source array: %v", err)
+	}
+
+	state := ctx.modules[normalizeIdentifier(standard.Name)]
+	arrayCell, err := state.variables.findVariable("records")
+	if err != nil {
+		t.Fatalf("find source array cell: %v", err)
+	}
+	foreignInner := runtime.UserDefinedValueWithIdentity(
+		"InnerRecord", "{FOREIGN-PROJECT}.innerrecord",
+		map[string]runtime.Variant{"Value": runtime.Long(99)},
+	)
+	foreignOuter := runtime.UserDefinedValueWithIdentity(
+		"OuterRecord", ctx.userTypeIdentity("OuterRecord"),
+		map[string]runtime.Variant{"Inner": foreignInner},
+	)
+	corrupted := arrayCell.value.Clone()
+	if err := corrupted.SetArrayAt([]int64{0}, foreignOuter); err != nil {
+		t.Fatalf("inject foreign nested declaration: %v", err)
+	}
+	arrayCell.value = corrupted
+
+	err = ctx.Execute(parseStatementsForContext("holder.Items = records"))
+	if !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("Property Let with foreign nested UDT array error = %v, want ErrUDTTypeMismatch", err)
+	}
+
+	after, err := arrayCell.currentValue()
+	if err != nil {
+		t.Fatalf("read source array after rejected assignment: %v", err)
+	}
+	element, err := after.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatalf("read source array element: %v", err)
+	}
+	inner, err := element.Field("Inner")
+	if err != nil {
+		t.Fatalf("read nested UDT after rejected assignment: %v", err)
+	}
+	value, err := inner.Field("Value")
+	if err != nil {
+		t.Fatalf("read nested field after rejected assignment: %v", err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != 99 {
+		t.Fatalf("source nested value after rejected Property Let = %v, %v; want unchanged 99 (setter body must not run)", value, err)
+	}
+}
