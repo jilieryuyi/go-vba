@@ -2298,6 +2298,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 					if err != nil || !strings.EqualFold(actual, udtType) || identityErr != nil || (actualIdentity != expectedIdentity && !(actualIdentity == "" && c.acceptsIdentitylessHostUDT(udtType, expectedIdentity))) {
 						return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s (%s), got %s (%s)", parameter.Name, ErrUDTTypeMismatch, udtType, expectedIdentity, actual, actualIdentity)
 					}
+		if err := validateUDTValueIdentityGraph(c, value, udtType, expectedIdentity); err != nil {
+						return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
+					}
 				}
 				if err := frame.Declare(parameter.Name, value, false); err != nil {
 					return runtime.Variant{}, err
@@ -2494,6 +2497,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			if typeErr != nil || !strings.EqualFold(actual, udtType) || identityErr != nil || (actualIdentity != expectedIdentity && !(actualIdentity == "" && c.acceptsIdentitylessHostUDT(udtType, expectedIdentity))) {
 				return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s (%s), got %s (%s)", parameter.Name, ErrUDTTypeMismatch, udtType, expectedIdentity, actual, actualIdentity)
 			}
+	if err := validateUDTValueIdentityGraph(c, value, udtType, expectedIdentity); err != nil {
+				return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
+			}
 		}
 		if err := frame.Declare(parameter.Name, value, false); err != nil {
 			return runtime.Variant{}, err
@@ -2668,6 +2674,11 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		value, err := frame.Get(procedure.Name)
 		if err != nil {
 			return runtime.Variant{}, err
+		}
+		if udtType := c.declaredUDTType(procedure.ReturnType); udtType != "" {
+			if err := validateUDTValueIdentityGraph(c, value, udtType, c.userTypeIdentity(udtType)); err != nil {
+				return runtime.Variant{}, fmt.Errorf("function %s return value: %w", procedure.Name, err)
+			}
 		}
 		if objectType := c.declaredObjectType(procedure.ReturnType); objectType != "" && value.Kind() == runtime.ObjectKind {
 			return interfaceViewValue(value, objectType)
