@@ -99,6 +99,7 @@ type EvaluationContext struct {
 	userTypeIdentities     map[string]string
 	udtLayouts             map[string]VBAUDTLayout
 	objectFactories        map[string]func() (runtime.Object, error)
+	objectReferenceResolver ObjectReferenceResolver
 	dictionaryKeyComparer runtime.DictionaryKeyComparer
 	fileSystem             FileSystem
 	openFiles              map[int]*vbaOpenFile
