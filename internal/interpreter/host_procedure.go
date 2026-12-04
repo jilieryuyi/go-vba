@@ -230,6 +230,8 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		value runtime.Variant
 		cells []*variable
 		inputIndex int
+		versioned runtime.VersionedArgumentReference
+		version string
 	}
 	stages := make([]*hostStage, 0)
 	stageByKey := make(map[string]*hostStage)
