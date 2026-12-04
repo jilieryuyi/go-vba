@@ -11,26 +11,19 @@ import (
 func TestClassPropertySetByRefIndexAndObjectValueWriteBack(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
-	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	variantType := &ast.TypeReference{Name: "Variant"}
 	module := &ast.Module{
 		Name: "ByRefPropertySetHolder",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "storedObject", Type: objectType}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertySetProcedure,
 				Name: "Child",
 				Parameters: []*ast.Parameter{
 					{Name: "index", Type: longType, Passing: ast.ByRef},
-					{Name: "newValue", Type: objectType, Passing: ast.ByRef},
+					{Name: "newValue", Type: variantType, Passing: ast.ByRef},
 				},
 				Body: parseStatementsForContext("index = index + 1\nSet newValue = Nothing\nSet storedObject = newValue"),
-			},
-			&ast.ProcedureDeclaration{
-				Kind: ast.FunctionProcedure,
-				Name: "StoredIndex",
-				ReturnType: longType,
-				Body: parseStatementsForContext("StoredIndex = 0"),
 			},
 		},
 	}
