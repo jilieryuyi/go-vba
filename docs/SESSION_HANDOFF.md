@@ -5802,3 +5802,15 @@
 - 代码提交：`e21e9e3`。
 - 验收：提交后暂未返回 push workflow run；本轮未获得本地 Go 工具链执行结果。不得宣称定向测试、全量测试、gofmt 或 vet 已通过。
 - 下一步：继续检查 Host 数组参数写回和解释器内部 ReDim/Erase 对 Host 引用的实际支持边界；当前 ReDim/Erase 实现以 interpreter variable cell 为中心，不能在没有明确 Host lifecycle contract 的情况下假设外部 Host 数组元数据会自动同步。
+
+
+## 2026-12-05 — Host 动态数组未分配状态与 ReDim 写回
+
+- 新增混合身份 opt-in 集成测试 `TestStandardModuleHostArrayMetadataOptInCannotHideByRefAliasMismatch`：同一通用 ByRef identity 下，一个 wrapper 提供数组身份 opt-in、另一个不提供；两份 Bounds 元数据不一致时必须分别采样并在 Host Read/Write 前拒绝。验证 opt-in 缓存不会隐藏普通 wrapper 的声明差异。提交：`e21e9e3`。
+- 生命周期审查发现：Runtime 元数据明确允许动态数组处于未分配状态（`Bounds == nil`），但 Host 参数验证此前仍无条件按参数维度数量比较 rank，导致合法的未分配动态数组无法传给 `ByRef values() As Long` 并在过程内部首次 `ReDim`。
+- 修正 rank 预检：仅当 Host 动态数组当前已分配（Bounds 非空）时才比较实际 rank；未分配动态数组的 rank 暂由参数声明约束，首次 ReDim 后再由写回值和适配器元数据建立实际 bounds。
+- 新增单元测试 `TestValidateHostArrayArgumentMetadataAcceptsUnallocatedDynamicArray`，并新增端到端集成测试 `TestStandardModuleHostByRefUnallocatedDynamicArrayCanReDim`：从未分配 Host 数组开始，VBA 过程内 ReDim 为 0 To 1、写入两个元素，验证 Host 只 Read/Write 各一次，数组值和后续 metadata Bounds 同步更新。
+- Runtime 接口文档补充生命周期要求：`ArrayMetadata()` 返回当前分配状态；成功 `Write` 一个重分配数组后，后续 `ArrayMetadata()` 必须反映新 bounds。该要求明确适配器责任，不假设解释器能自动修改外部 Host 元数据。
+- 代码提交：`964c195`（允许未分配动态数组预检）、`3b588b0`（单元测试）、`3304fb9`（Runtime 生命周期契约）、`4407a2e`（ReDim 端到端集成测试）。
+- 验收：截至文档更新时，最新提交未返回 push workflow run；本轮未获得本地 Go 工具链执行结果。不得宣称 gofmt、定向测试、全量测试或 vet 已通过。
+- 下一步：增加 `ReDim Preserve` 在 Host ByRef 参数上的端到端覆盖，并验证 Preserve 失败不会触发 Host 写回；随后覆盖动态数组 `Erase` 写回后 Bounds 清空，以及后续再次 ReDim 的连续生命周期。
