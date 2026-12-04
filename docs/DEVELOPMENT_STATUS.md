@@ -1,3 +1,14 @@
+## 2026-12-05 — Host alias 多能力 wrapper 组合
+
+- 继续审查发现：上一轮虽然把 VersionedArray alias 候选扫描改成参数顺序，但标量 VersionedArgumentReference 分支仍保留 `range argumentIdentity` map 遍历。已补齐修复，标量和数组 provider 选择均按 supplied 参数顺序执行。
+- 新增 `TestHostProcedureNegotiatesLeaseAndVersionedProviderAcrossDifferentAliases`：同一 identity 由 legacy staging wrapper、versioned snapshot/CAS wrapper、lease-only wrapper 分别提供能力；验证 lease provider 在整个调用期持有，versioned provider 只执行一次 snapshot/CAS，release 发生在 CAS 完成后。
+- 更新 `docs/HOST_ADAPTER_CONCURRENCY.md`：明确相同 identity 不自动意味着共享锁、版本域或宿主事务。Adapter 必须确保 lease、snapshot、CAS 访问同一底层存储及版本域；解释器的确定性选择不能验证这一事实。
+- 修复提交：`9735469f0c5d23b59e65d87be9d18dcf4683b150`；测试提交：`7415708dfd3f21cc429974e8a68b09e18e1b2d1b`；协议文档：`31c3fd34ea290179818d268a3cc199fe33aee31b`；计划：`2c64082cc2c1ef3776735c1966b9c2fdc7832e31`。
+- 本轮未本地执行 Go 编译或测试；CI 需以最新提交对应 workflow 为准。代码提交和测试编写不等于验收通过。
+- 下一步：为 VersionedArray 多候选 wrapper 补同等测试，并进一步验证数组 Value、metadata、version token 的原子快照契约；随后恢复可诊断 CI 日志。
+
+---
+
 ## 2026-12-05 — Deterministic alias capability negotiation
 
 - 发现 Host ByRef 标量/数组版本化能力协商遍历 alias identity 的 Go map，导致同一 identity 有多个可选 wrapper 时，versioned snapshot/CAS provider 可能随 map iteration 随机变化。
