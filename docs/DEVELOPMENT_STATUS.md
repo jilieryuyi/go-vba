@@ -1,3 +1,13 @@
+# 2026-12-04 普通过程 Optional ByRef 缺省值隔离
+
+- 扩展 `internal/interpreter/standard_procedure_argument_integration_test.go`，新增 `TestStandardProcedureOptionalByRefDefaultIsLocalButSuppliedArgumentAliases`。
+- 同一 Optional ByRef Long 参数分别覆盖省略和显式命名传参：省略时使用声明默认值 5，在过程体内递增但不得写回任何调用方变量；显式传入 `counter` 时必须保持 ByRef 别名并将 counter 从 20 更新为 21。
+- 该测试验证 Optional ByRef 的关键边界：缺省参数没有调用方存储位置，应在被调过程内作为局部参数；显式提供变量时则恢复正常 ByRef 写回。
+- 本轮新增回归测试，未修改生产代码；提交：`b9c68a515252cfd480851ddaae321bdb52fa3286`。
+- CI 待验收。
+
+---
+
 # 2026-12-04 普通过程 ByRef 多参数绑定预检原子性
 
 - 新增 `TestStandardProcedureByRefBindingPreflightsAllArguments`，过程有两个 ByRef Long 形参；第一个实参为有效 Long 变量，第二个实参为 String 变量。
