@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/project"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
@@ -204,3 +205,46 @@ func TestRegisterExternalTypeLibraryIsAtomicAcrossProjectReferenceGraph(t *testi
 
 type atomicGraphRegistrationHost struct{}
 func (*atomicGraphRegistrationHost) VBATypeName() string { return "IAtomicGraphWidget" }
+
+func TestRegisterProjectTypeLibrariesLoadsResolvedLibrariesFromProjectGraph(t *testing.T) {
+	root, err := project.New("RootProject")
+	if err != nil { t.Fatal(err) }
+	referenced, err := project.New("ReferencedProject")
+	if err != nil { t.Fatal(err) }
+	rootLibrary := &typelib.Library{Identity: typelib.Identity{GUID: "{ROOT-TYPELIB}", Version: "1.0", LCID: "0"}, Name: "RootLibrary", Types: []typelib.Type{{
+		Name: "IRootAutomation", Kind: typelib.KindDispatch, Members: []typelib.Member{{Name: "RootCall", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod}},
+	}}}
+	referencedLibrary := &typelib.Library{Identity: typelib.Identity{GUID: "{REFERENCED-TYPELIB}", Version: "1.0", LCID: "0"}, Name: "ReferencedLibrary", Types: []typelib.Type{{
+		Name: "IReferencedAutomation", Kind: typelib.KindDispatch, Members: []typelib.Member{{Name: "ReferencedCall", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod}},
+	}}}
+	root.TypeLibraries = []*typelib.Library{rootLibrary}
+	referenced.TypeLibraries = []*typelib.Library{referencedLibrary}
+	if err := root.AddProjectReference("Lib", referenced); err != nil { t.Fatal(err) }
+	if err := referenced.AddProjectReference("Root", root); err != nil { t.Fatal(err) }
+
+	caller := NewEvaluationContext(semantic.ModuleOptions{})
+	target := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil { t.Fatal(err) }
+	if err := caller.RegisterProjectTypeLibraries(root); err != nil {
+		t.Fatalf("register project graph type libraries: %v", err)
+	}
+	for _, check := range []struct {
+		ctx *EvaluationContext
+		host runtime.Object
+		member string
+	}{
+		{caller, &rootProjectLibraryHost{}, "RootCall"},
+		{caller, &referencedProjectLibraryHost{}, "ReferencedCall"},
+		{target, &rootProjectLibraryHost{}, "RootCall"},
+		{target, &referencedProjectLibraryHost{}, "ReferencedCall"},
+	} {
+		if check.ctx.registeredExternalMember(check.host, check.member, typelib.InvokeMethod) == nil {
+			t.Errorf("%s was not registered in project context", check.member)
+		}
+	}
+}
+
+type rootProjectLibraryHost struct{}
+func (*rootProjectLibraryHost) VBATypeName() string { return "IRootAutomation" }
+type referencedProjectLibraryHost struct{}
+func (*referencedProjectLibraryHost) VBATypeName() string { return "IReferencedAutomation" }
