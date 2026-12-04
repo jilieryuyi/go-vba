@@ -13,6 +13,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/project"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 	"github.com/jilieryuyi/go-vba/internal/source"
 	"github.com/jilieryuyi/go-vba/internal/token"
 )
@@ -115,6 +116,7 @@ type EvaluationContext struct {
 	projectReferences      map[string]*EvaluationContext
 	externalMembers        map[string]map[string]map[string]*semantic.BoundExternalMember
 	externalObjectTypes    map[string]string
+	externalTypeDefinitions map[string]typelib.Type
 	externalObjectBases     map[string]string
 	externalSourceInterfaces map[string][]string
 	externalEnums          map[string]externalEnumRuntime
@@ -146,6 +148,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		projectExecution:    NewProjectExecutionCoordinator(),
 		externalMembers:     make(map[string]map[string]map[string]*semantic.BoundExternalMember),
 		externalObjectTypes: make(map[string]string),
+		externalTypeDefinitions: make(map[string]typelib.Type),
 		externalObjectBases: make(map[string]string),
 		externalSourceInterfaces: make(map[string][]string),
 		random:              rand.New(rand.NewSource(1)),
