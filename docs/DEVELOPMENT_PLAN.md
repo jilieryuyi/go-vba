@@ -2544,3 +2544,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 覆盖前序数组提交后续标量失败时，数组 rollback CAS 自身 panic 的错误聚合与未知状态标记。
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
 - **测试提交：** `3d85bab92b37a799d26ed60749436224ed2c9eb1`、`e9b641b3e47780322fced086af9555d9a864bfee`。
+
+
+### P10-HOST-ROLLBACK-AGGREGATION-AND-ARRAY-ALIAS — 多重补偿失败与数组别名单次提交
+
+- [x] 验证多个 Legacy ByRef location 的初始写回与逆序补偿均可独立失败。
+- [x] 验证多个 rollback error 全部聚合，主写回错误与每个 rollback 错误均可通过错误链检索。
+- [x] 验证 rollback error 按逆向提交顺序排列，并继续处理其余 location。
+- [x] 验证同一 VersionedArray storage identity 被两个 ByRef 数组参数引用时只读取一次快照、只执行一次 CAS 提交。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
+- **测试提交：** `bf4144a50c439accd9db86660eb5a3c58334e50e`。
