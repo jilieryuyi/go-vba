@@ -25,12 +25,15 @@ func importReferencedUDTsUsedByProject(context *EvaluationContext, model *projec
 	}
 
 	aliasesByIdentity := make(map[string]string)
+	projectsByIdentity := make(map[string]*project.Project)
 	for _, reference := range model.References {
 		if reference.Target == nil {
 			continue
 		}
-		if _, exists := aliasesByIdentity[reference.Target.Identity()]; !exists {
-			aliasesByIdentity[reference.Target.Identity()] = reference.Name
+		identity := reference.Target.Identity()
+		if _, exists := aliasesByIdentity[identity]; !exists {
+			aliasesByIdentity[identity] = reference.Name
+			projectsByIdentity[identity] = reference.Target
 		}
 	}
 
@@ -68,17 +71,43 @@ func importReferencedUDTsUsedByProject(context *EvaluationContext, model *projec
 			if resolveErr != nil {
 				return fmt.Errorf("resolve referenced type %s used by module %s: %w", name, module.Name, resolveErr)
 			}
-			if symbol == nil || symbol.Kind != semantic.UserTypeSymbol {
+			if symbol == nil {
 				continue
 			}
 			alias := aliasesByIdentity[symbol.ProjectIdentity]
-			if alias == "" {
-				return fmt.Errorf("referenced UDT %s is exported by an unknown project identity %s", name, symbol.ProjectIdentity)
+			switch symbol.Kind {
+			case semantic.EnumSymbol:
+				target := projectsByIdentity[symbol.ProjectIdentity]
+				if target == nil {
+					return fmt.Errorf("referenced Enum %s is exported by an unknown project identity %s", name, symbol.ProjectIdentity)
+				}
+				var ownerModule *ast.Module
+				for _, candidate := range target.Modules {
+					if candidate != nil && candidate.Syntax != nil && strings.EqualFold(candidate.Name, symbol.ModuleName) {
+						ownerModule = candidate.Syntax
+						break
+					}
+				}
+				if ownerModule == nil {
+					return fmt.Errorf("referenced Enum %s has no owning module %s in project %s", name, symbol.ModuleName, target.Name)
+				}
+				resolved := semantic.ResolvedType{
+					Name: symbol.Name, Kind: semantic.EnumType, Symbol: symbol,
+					ProjectIdentity: symbol.ProjectIdentity, ModuleName: symbol.ModuleName,
+				}
+				if err := context.ImportReferencedEnum(resolved, ownerModule); err != nil {
+					return fmt.Errorf("auto-import referenced Enum %s from %s.%s: %w", name, alias, symbol.ModuleName, err)
+				}
+				seen[key] = true
+			case semantic.UserTypeSymbol:
+				if alias == "" {
+					return fmt.Errorf("referenced UDT %s is exported by an unknown project identity %s", name, symbol.ProjectIdentity)
+				}
+				if err := context.ImportReferencedUserTypeGraphFromResolver(analysis.References, alias, symbol.ModuleName, symbol.Name); err != nil {
+					return fmt.Errorf("auto-import referenced UDT %s from %s.%s: %w", name, alias, symbol.ModuleName, err)
+				}
+				seen[key] = true
 			}
-			if err := context.ImportReferencedUserTypeGraphFromResolver(analysis.References, alias, symbol.ModuleName, symbol.Name); err != nil {
-				return fmt.Errorf("auto-import referenced UDT %s from %s.%s: %w", name, alias, symbol.ModuleName, err)
-			}
-			seen[key] = true
 		}
 	}
 	return nil
