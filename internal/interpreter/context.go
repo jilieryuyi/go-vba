@@ -2551,10 +2551,6 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				cell.declaredEnumType = enumType
 				cell.declaredEnumIdentity = enumIdentity
 			}
-			if udtType := c.declaredUDTType(parameter.Type); udtType != "" {
-				cell.declaredUDTType = udtType
-				cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
-			}
 		}
 		if isVariantParameter(parameter) {
 			cell, err := frame.findVariable(parameter.Name)
@@ -2563,7 +2559,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			}
 			cell.declaredVariant = true
 		}
-		if objectType != "" {
+		if objectType != "" && !isArrayParameter {
 			cell, err := frame.findVariable(parameter.Name)
 			if err != nil {
 				return runtime.Variant{}, err
@@ -2571,7 +2567,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			cell.declaredObjectType = objectType
 			cell.declaredObjectIdentity = c.declaredObjectIdentity(parameter.Type)
 		}
-		if udtType != "" {
+		if udtType != "" && !isArrayParameter {
 			cell, err := frame.findVariable(parameter.Name)
 			if err != nil {
 				return runtime.Variant{}, err
