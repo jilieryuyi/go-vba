@@ -779,3 +779,65 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 		t.Fatalf("interface default member result = %d, want 54", number)
 	}
 }
+
+func TestImplementsInterfaceViewHostByRefAliasesShareOneCallerLocation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IAliasMutator", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Mutate",
+			Parameters: []*ast.Parameter{
+				{Name: "leftValue", Type: longType, Passing: ast.ByRef},
+				{Name: "rightValue", Type: longType, Passing: ast.ByRef},
+			},
+		}},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "AliasMutator", Kind: ast.ClassModule, Implements: []string{"IAliasMutator"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "_IAliasMutator_Mutate",
+			Parameters: []*ast.Parameter{
+				{Name: "first", Type: longType, Passing: ast.ByRef},
+				{Name: "second", Type: longType, Passing: ast.ByRef},
+			},
+			Body: parseStatementsForContext("first = first + 1: second = second + 1"),
+		}},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim item As IAliasMutator\nSet item = New AliasMutator")); err != nil {
+		t.Fatalf("create interface view: %v", err)
+	}
+	value, err := ctx.Variables.Get("item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostObject, err := HostObjectFromVariant(value)
+	if err != nil {
+		t.Fatalf("unwrap interface HostObject: %v", err)
+	}
+	reference := &identityTestArgumentReference{identity: "interface-caller-cell", value: runtime.Long(10)}
+	_, updated, err := hostObject.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+		{Name: "rightValue", Value: runtime.Empty(), Reference: reference},
+		{Name: "leftValue", Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke interface member with aliased Host ByRef arguments: %v", err)
+	}
+	if got, _ := reference.value.Int64(); got != 12 {
+		t.Fatalf("shared caller value = %d, want 12", got)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host reference reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	for i := range updated {
+		if got, _ := updated[i].Value.Int64(); got != 12 {
+			t.Fatalf("updated argument %d = %d, want shared value 12", i+1, got)
+		}
+	}
+}
