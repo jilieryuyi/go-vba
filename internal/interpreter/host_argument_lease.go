@@ -138,7 +138,20 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 		leased := byKey[key]
 		release, err := leased.AcquireArgumentLease()
 		if err != nil {
-			return nil, &HostArgumentLeaseAcquireError{Key: key, Cause: err, CleanupError: releaseAll()}
+			// Some adapters may partially acquire a resource before discovering
+			// an error. If they return a cleanup function with that error, run it
+			// before releasing earlier locations so cleanup remains strict LIFO.
+			var partialCleanupErr error
+			if release != nil {
+				partialCleanupErr = callHostLeaseRelease(release)
+				if partialCleanupErr != nil {
+					partialCleanupErr = fmt.Errorf("cleanup partially acquired Host ByRef lease %q: %w", key, partialCleanupErr)
+				}
+			}
+			return nil, &HostArgumentLeaseAcquireError{
+				Key: key, Cause: err,
+				CleanupError: errors.Join(partialCleanupErr, releaseAll()),
+			}
 		}
 		if release == nil {
 			return nil, &HostArgumentLeaseAcquireError{
