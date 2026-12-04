@@ -2320,9 +2320,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 明确解释器当前只提供单次调用内 staging/补偿，不提供跨 metadata/Read/执行/Write 的并发隔离。
 - [x] 设计并实现可选 Host invocation lease：定义获取/释放时机、同 identity 去重、多个 storage 的稳定锁顺序和全部错误路径释放。
 - [ ] 设计乐观版本令牌协议：metadata 与 Read 同版本、提交前版本校验、冲突错误类型及部分提交后的恢复语义。
-- [x] 增加独立 EvaluationContext 并发调用同一 Host location 的 lost-update 回归测试（4 个执行上下文 × 50 次递增，共享 mutex lease）。\n- [ ] 增加数组 metadata/值版本一致性与外部无 lease 写入冲突测试。
+- [x] 增加独立 EvaluationContext 并发调用同一 Host location 的 lost-update 回归测试（4 个执行上下文 × 50 次递增，共享 mutex lease）。
+- [ ] 增加数组 metadata/值版本一致性与外部无 lease 写入冲突测试。
 - [ ] 增加不同 Host location 并行执行测试，确保无解释器全局锁。
-- [x] 增加 lease 获取稳定顺序、写回期间持有、获取失败逆序释放的单元测试。\n- [x] 增加同 identity 后续 wrapper 提供 lease、release panic 转错误的单元测试。\n- [x] 增加后续 lease Acquire panic 时释放此前已取得租约的测试。\n- [ ] 增加 Host 回调重入、调用期间 panic/提前返回和多 storage 部分提交测试。
+- [x] 增加 lease 获取稳定顺序、写回期间持有、获取失败逆序释放的单元测试。
+- [x] 增加同 identity 后续 wrapper 提供 lease、release panic 转错误的单元测试。
+- [x] 增加后续 lease Acquire panic 时释放此前已取得租约的测试。
+- [ ] 增加 Host 回调重入、调用期间 panic/提前返回和多 storage 部分提交测试。
 - [ ] Go 1.23 下执行定向测试、全量 `go test ./...`、`go test -race ./...`、`go vet ./...` 并取得可诊断 CI 结果。
 - **设计文档：** `docs/HOST_ADAPTER_CONCURRENCY.md`。
 - **当前边界：** 本批仅固化契约与验收矩阵；尚未引入事务接口，也未声称当前实现具备并发隔离。
@@ -2365,7 +2369,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 - [x] 后续 location 的 AcquireArgumentLease panic 时，逆序释放此前成功获取的 lease，并保留 panic 传播行为。
 - [x] 两个独立 Host location 可同时进入各自的 lease 获取阶段，不受解释器全局锁串行化。
-- [x] 覆盖多个 lease release 同时失败时的 errors.Is 错误聚合。\n- [x] 覆盖 Host Read panic 时 invocation defer 释放已获取租约。\n- [ ] 覆盖 VBA 执行期间 panic 与回调重入策略。
+- [x] 覆盖多个 lease release 同时失败时的 errors.Is 错误聚合。
+- [x] 覆盖 Host Read panic 时 invocation defer 释放已获取租约。
+- [ ] 覆盖 VBA 执行期间 panic 与回调重入策略。
 - **提交：** `54e351f`。
 
 
@@ -2385,3 +2391,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 测试 versioned commit 成功，以及快照后外部更新导致的冲突保护。
 - [ ] 为多 location 部分提交补充 CAS rollback 冲突测试；数组需单独设计 versioned metadata snapshot。
 - **实现提交：** `33306b6`, `fd02e59`, `0c6051f`, `b820540`, `63f8e12`, `d92dea1`, `63eeaf6`, `01eaad6`, `c329650`, `be25d52`, `6ef0ac9`, `2a96bc0`, `0a0f56e`, `e01616e`, `05d151e`。
+
+
+### P10-HOST-VERSIONED-ROLLBACK-CONFLICT — 多位置版本化补偿冲突
+
+- [x] 增加两个标量 Host location 的部分提交测试：第二个 location 的 CAS 因外部修改失败。
+- [x] 验证解释器对第一个已提交 location 执行补偿 CAS；若补偿前又发生外部修改，保留外部值并报告 rollback error。
+- [x] 验证 HostArgumentWriteError.StorageMayBeInconsistent() 反映补偿失败，且 errors.Is 可识别版本冲突。
+- [ ] 增加重复 identity / alias 参数共享版本 token 的专门覆盖。
+- **提交：** 3021a27、e3c4e59。
