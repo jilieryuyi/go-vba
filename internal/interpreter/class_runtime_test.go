@@ -2328,3 +2328,104 @@ func TestHostByRefAliasDoesNotCaptureByValParameter(t *testing.T) {
 		t.Fatalf("ByRef reference reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
 	}
 }
+
+
+func newHostByRefAliasPropertyInstance(t *testing.T) *classInstance {
+	t.Helper()
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "AliasPropertyHost",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Item",
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1: second = second + 1: Item = first + second"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+					{Name: "value", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("first = first + 1: second = second + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New AliasPropertyHost"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("New AliasPropertyHost returned %T, want *classInstance", object)
+	}
+	return instance
+}
+
+func TestHostPropertyGetByRefIndexArgumentsPreserveAliasIdentity(t *testing.T) {
+	instance := newHostByRefAliasPropertyInstance(t)
+	reference := &identityTestArgumentReference{identity: "property-get-index", value: runtime.Long(10)}
+	value, updated, err := instance.ReadMemberWithNamedArguments("Item", []runtime.NamedArgument{
+		{Name: "second", Value: runtime.Long(-2), Reference: reference},
+		{Name: "first", Value: runtime.Long(-1), Reference: reference},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 24 {
+		t.Fatalf("Property Get result = %d, want 24", got)
+	}
+	if got, _ := reference.value.Int64(); got != 12 {
+		t.Fatalf("Property Get shared index reference = %d, want 12", got)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Property Get reference reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	for i := range updated {
+		if got, _ := updated[i].Value.Int64(); got != 12 {
+			t.Fatalf("Property Get updated index %d = %d, want 12", i+1, got)
+		}
+	}
+}
+
+func TestHostPropertyLetByRefIndexArgumentsPreserveAliasIdentity(t *testing.T) {
+	instance := newHostByRefAliasPropertyInstance(t)
+	reference := &identityTestArgumentReference{identity: "property-let-index", value: runtime.Long(10)}
+	updated, err := instance.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
+		{Name: "value", Value: runtime.Long(99)},
+		{Name: "second", Value: runtime.Long(-2), Reference: reference},
+		{Name: "first", Value: runtime.Long(-1), Reference: reference},
+	}, ast.LetAssignment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := reference.value.Int64(); got != 12 {
+		t.Fatalf("Property Let shared index reference = %d, want 12", got)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Property Let reference reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	for i := range updated {
+		if updated[i].Name == "first" || updated[i].Name == "second" {
+			if got, _ := updated[i].Value.Int64(); got != 12 {
+				t.Fatalf("Property Let updated %s = %d, want 12", updated[i].Name, got)
+			}
+		}
+	}
+}
