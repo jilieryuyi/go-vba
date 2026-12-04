@@ -1,3 +1,15 @@
+# 2026-12-04 Class Module 对象数组字段 ByRef 身份一致性
+
+- 修复 Class 实例字段数组初始化：除固定/动态边界外，统一设置 `arrayDeclared` 与 `arrayElementDefault`；对象数组将元素类型名和 Project Type Identity 写入数组元素元数据，不再错误写入标量对象声明字段。
+- Enum 数组字段同时保存 Enum 声明身份；UDT 元素默认值沿用原始 Variant 身份，供既有 ByRef UDT 数组校验读取。
+- 新增 `TestClassObjectArrayFieldsPreserveByRefDeclarationIdentity`：从真实 Class 实例读取动态对象数组字段，验证同项目 ByRef 参数接受、另一个项目同名 Customer 数组拒绝。
+- 实现提交：`f7533fd14e29422f5aebdb09889d7e99b52350f6`；测试提交：`10930aabcd07fdbdf05d5943fa1cc4ec376de99c`。
+- Actions Run `47308608274`（Job `144957888128`）显示 failure，但 Jobs API 未提供 steps/logs_url；已请求重跑失败 Job，重跑结果待确认。当前没有可验证的 Go Runner 执行记录，不声称 gofmt、`go test ./...` 或 `go vet ./...` 通过。
+- 统计口径：计划任务 `[x] 526`、`[ ] 335`，合计 861，登记任务交付完成率 `61.09%`。该比例不代表 VBA 兼容率。
+- 下一步：补齐 Class 数组字段的 Enum/UDT、固定数组与 ReDim/Erase 组合回归；随后继续把语义解析的 Project Identity 绑定贯穿 New、成员访问和过程参数签名。
+ 
+---
+
 # 2026-12-04 本轮 CI 验收记录（Run 47297861817）
 
 - 回归测试提交 `c6a60e0` 对应 Go Actions Run `47297861817`，Job `144921763780`（Test Go 1.23）显示 failure。
