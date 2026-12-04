@@ -233,3 +233,49 @@ func TestStandardProcedureAliasedByRefVariantArrayParameters(t *testing.T) {
 		}
 	}
 }
+
+
+// ByVal Variant arguments must isolate mutable array storage while preserving
+// the caller's original Variant-held array.
+func TestStandardProcedureByValVariantArrayIsolatedFromCaller(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardByValVariantArrayIsolation",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "MutateVariantCopy",
+				Parameters: []*ast.Parameter{
+					{Name: "payload", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(
+					"payload(0) = payload(0) + 100\n" +
+						"payload(1) = payload(1) + 200",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim payload As Variant\npayload = Array(10, 20)")); err != nil {
+		t.Fatalf("initialize Variant array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("MutateVariantCopy payload")); err != nil {
+		t.Fatalf("invoke ByVal Variant procedure: %v", err)
+	}
+	for expression, want := range map[string]int64{
+		"payload(0)": 10,
+		"payload(1)": 20,
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s after ByVal Variant call: %v", expression, err)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("%s = %v, %v; want %d because ByVal Variant must isolate array storage", expression, got, numberErr, want)
+		}
+	}
+}
