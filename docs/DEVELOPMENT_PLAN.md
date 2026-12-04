@@ -1834,3 +1834,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 旧 ResolveExternalMember 在同名多 accessor 时报告歧义，禁止按 provider 顺序静默选择。
 - [x] 测试 Get/Put/PutRef 同名属性、大小写不敏感解析及错误路径。
 - [ ] Go 1.23 Runner 实际执行定向测试、全量测试和 go vet 并通过。
+### P2-02-AUTOMATION-14 — Default Member 元数据与显式语义解析
+- [x] Type Library Member 保存 Provider 确认的 DefaultMember 标记。
+- [x] 校验每个 Type 仅有一个逻辑默认成员，允许属性 accessor 家族共享标记。
+- [x] 按 InvokeKind 查找默认 accessor。
+- [x] CoClass 默认成员从 DefaultInterface 解析。
+- [x] 测试 accessor 家族、非法标记及 CoClass default interface。
+- [ ] 将默认成员解析接入 Interpreter 隐式取值/调用/赋值 AST 路径。
+- [ ] Provider 从真实 typelib 元数据填充 DefaultMember，并添加 DISPID_VALUE fixture。
+- [ ] Go 1.23 Runner 实际执行定向测试、全量测试和 go vet 并通过。
