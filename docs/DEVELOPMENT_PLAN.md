@@ -1,3 +1,13 @@
+## 2026-12-05 — Automation ByRef 别名顺序与回滚错误链
+
+- 生产修复（\`4bf9076\`）：当 Automation ByRef 写回失败且回滚也失败时，改用 \`errors.Join\` 同时包装原始写回错误与回滚错误。调用方现在可分别通过 \`errors.Is\` 识别两类底层错误，而不只是从错误字符串中看到回滚信息。
+- 新增测试（\`11b5b83\`）：\`TestAutomationEventByRefAliasedArgumentsUseParameterOrder\` 固定同一引用被两个参数别名引用时按参数声明顺序写入，成功情况下后一个参数的值 22 成为最终值。
+- 新增测试（\`11b5b83\`）：\`TestAutomationEventByRefRollbackErrorRemainsDiscoverable\` 验证第二次写入失败且回滚也失败时，\`errors.Is\` 能分别发现写入错误和回滚错误。
+- 之前已有别名回滚测试覆盖：第二次写入失败但回滚成功时，共享引用恢复到最初值。以上行为是当前 GoVBA 写回策略的明确约定，不宣称所有第三方 COM Server 都必然采用相同的内部参数别名语义。
+- 本轮已复核生产代码和测试 diff；未在本地执行 Go 测试。CI 结果待检查。
+
+---
+
 ## 2026-12-05 — Automation ByRef 别名参数回滚
 
 - 新增 \`TestAutomationEventByRefAliasedArgumentsRollbackToOriginalValue\`（代码提交 \`0d8ff26\`）：两个 Automation 事件参数指向同一个 DispatchReference，第二次写入注入失败；验证回滚后共享引用恢复为最初的值 10。
