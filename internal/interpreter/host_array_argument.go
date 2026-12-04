@@ -34,7 +34,7 @@ func (c *EvaluationContext) validateHostArrayArgumentMetadata(parameter *ast.Par
 	}
 	expectedObject := c.declaredObjectType(parameter.Type)
 	if expectedObject != "" {
-		if metadata.ObjectTypeName == "" || !equalIdentifier(metadata.ObjectTypeName, expectedObject) {
+		if metadata.ObjectTypeName == "" || normalizeIdentifier(metadata.ObjectTypeName) != normalizeIdentifier(expectedObject) {
 			return fmt.Errorf("%w: Host array %s object element type is %q; VBA parameter requires %q", ErrUnsupportedArgument, parameter.Name, metadata.ObjectTypeName, expectedObject)
 		}
 		expectedIdentity := c.declaredObjectIdentity(parameter.Type)
