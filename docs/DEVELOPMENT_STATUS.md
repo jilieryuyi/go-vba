@@ -7308,3 +7308,8 @@
 - 验收：本地 Go 工具链未运行；CI 尚待确认，不标记测试通过。
 - 下一步：审查 wrapper identity / metadata contract，并持续诊断 CI Job 缺少 steps 与日志的问题。
 
+### CI 诊断补充（Run #5567）
+
+- 对代码提交 `6fed315` 的 Run #5567（ID `47396781058`）再次检查：Job 已完成但 `steps=[]`、`logs_url=null`；独立 steps 查询仍为空，logs 下载返回 BlobNotFound，artifacts 为空。
+- 当前 GitHub Actions 接口没有提供任何 Go 编译或测试输出。failure 仍无法归因，不能作为代码测试失败的确定证据，也绝不能视为通过。
+
