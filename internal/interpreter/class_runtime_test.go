@@ -1257,3 +1257,58 @@ func TestNewExpressionPrefersCurrentProjectClassIdentity(t *testing.T) {
 		t.Fatalf("New Customer project identity = %q, want project-A", got)
 	}
 }
+
+func TestNewExpressionKeepsHostFactoryPrecedenceOverClassIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.factory", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	type factoryObject struct{ marker string }
+	if err := ctx.RegisterObjectFactory("Customer", func() (runtime.Object, error) {
+		return &factoryObject{marker: "host"}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	ctx.projectIdentity = "project.factory"
+
+	value, err := ctx.Evaluate(parseExpressionForContext("New Customer"))
+	if err != nil {
+		t.Fatalf("evaluate New Customer: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, ok := object.(*factoryObject)
+	if !ok {
+		t.Fatalf("New Customer returned %T, want host factory object", object)
+	}
+	if created.marker != "host" {
+		t.Fatalf("factory marker = %q, want host", created.marker)
+	}
+}
+
+func TestNewExpressionUsesLegacyClassLookupWithoutProjectIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "LegacyCustomer", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("New LegacyCustomer"))
+	if err != nil {
+		t.Fatalf("evaluate legacy New expression: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("New LegacyCustomer returned %T, want *classInstance", object)
+	}
+	if got := instance.VBATypeName(); !strings.EqualFold(got, "LegacyCustomer") {
+		t.Fatalf("legacy instance type name = %q, want LegacyCustomer", got)
+	}
+}
