@@ -2251,3 +2251,14 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。
 - [ ] 增加共享 ArrayStorageIdentity/ByRef alias、同名不同 Project 声明组合，以及合法共享 Public 声明的正向对照。
 - **提交：** `aa421ac`。
+
+
+### P6-HOST-ALIAS-DECLARATION-CACHE — Host 别名共享缓存声明身份覆盖
+
+- [x] 同一 Host storage identity 先经 Variant alias 缓存后，Enum 强类型参数仍拒绝异 Project 同名声明。
+- [x] 同一 Host storage identity 先经 Variant alias 缓存后，UDT 强类型参数仍拒绝异 Project 同名声明。
+- [x] 相同 Public Enum 声明的别名可安全复用 metadata snapshot。
+- [x] 验证每组仅采样一次 metadata，且不发生 Host Read/Write。
+- [ ] 等待 Run #5753，完成 Go 1.23 全量 CI 验收。
+- [ ] 补充共享 Public UDT 别名正向用例，并覆盖实际 procedure invoke 的多参数 alias 入口。
+- **提交：** `350b7e2`。
