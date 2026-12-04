@@ -1,3 +1,14 @@
+## 2026-12-05 — Host 数组版本化快照设计基线
+
+- 新增 `docs/HOST_ARRAY_VERSIONING.md`，定义可选的数组版本化接口方向：同一原子快照返回 Array Value、完整 ArrayArgumentMetadata 与非空 token；提交以 CAS 同时替换 value + metadata。
+- 设计覆盖同 identity alias 能力协商、lease 组合、ReDim Preserve staging、多 location 逆序补偿、外部并发冲突、空 token 契约违例及 legacy Adapter 回退。
+- 同步将 P10 Host Array versioning 拆为 8 个可验收任务；本轮只完成设计与任务拆分，**没有声称 Runtime 接口或 Interpreter 数组 CAS 已实现**。
+- 最新可见提交 `a747e77fe2a4e9c96ff849601f3066312c81e5ab` 对应 Actions Run #5860（47421311052）failure；Job 145350263348 的 steps 与 logs_url 均为空。当前 CI 无法判断 gofmt、定向测试、全量测试或 vet 是否执行；不能据此判定源码失败，也不能宣称通过。
+- 本轮未本地执行 Go 工具链。下一轮按设计先实现 Runtime 可选接口与错误契约，再用 fake Adapter 建立原子快照/CAS/legacy 兼容测试，随后接入 Interpreter。
+- 任务登记完成率：原 627/1047；新增 8 项未完成任务后为 627/1055（59.4%）。这是开发计划登记交付率，不是 VBA/Office 兼容率。
+
+---
+
 ## 2026-12-05 — Host Array 别名声明逐项验证
 
 - 新增 `TestSnapshotHostArrayArgumentMetadataValidatesEveryAliasedDeclaration`：同一 Host 数组被不同 wrapper 作为 Variant 与 Enum 参数别名传入时，预检复用一次元数据采样，但仍逐项验证每个 VBA 声明；第二个 Enum 声明身份冲突时在任何 Host Read/Write 前拒绝。
