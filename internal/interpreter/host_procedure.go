@@ -408,6 +408,31 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 						break
 					}
 				}
+				if candidate != nil && identity != "" {
+					// A lease and a versioned array view may be supplied by
+					// different alias wrappers. Matching ByRef identity alone
+					// is insufficient: both capabilities must identify the
+					// same concrete Host transaction domain.
+					var leaseProvider runtime.ArgumentReferenceLease
+					for _, request := range leaseRequests {
+						if request.key != "identity:"+identity {
+							continue
+						}
+						if provider, ok := request.reference.(runtime.ArgumentReferenceLease); ok && provider != nil {
+							leaseProvider = provider
+							break
+						}
+					}
+					if leaseProvider != nil {
+						leaseIdentity, leaseOK := leaseProvider.(runtime.HostArgumentTransactionIdentity)
+						arrayIdentity, arrayOK := candidate.(runtime.HostArgumentTransactionIdentity)
+						if !leaseOK || !arrayOK ||
+							leaseIdentity.HostArgumentTransactionIdentity() == "" ||
+							leaseIdentity.HostArgumentTransactionIdentity() != arrayIdentity.HostArgumentTransactionIdentity() {
+							return runtime.Variant{}, updated, fmt.Errorf("%w: Host lease and versioned array provider for ByRef identity %q must expose the same non-empty transaction identity", ErrUnsupportedArgument, identity)
+						}
+					}
+				}
 				arrayMetadata := metadata.Clone()
 				var arrayVersion string
 				var readErr error
