@@ -27,6 +27,23 @@ func isNilHostArgumentReference(reference runtime.ArgumentReference) bool {
 	}
 }
 
+// hostArgumentTransactionIdentitiesMatch samples each capability exactly
+// once. Adapter identity methods are callbacks and must not be invoked twice
+// merely to validate one transaction boundary.
+func hostArgumentTransactionIdentitiesMatch(leaseReference, versionedReference runtime.ArgumentReference) bool {
+	if isNilHostArgumentReference(leaseReference) || isNilHostArgumentReference(versionedReference) {
+		return false
+	}
+	leaseIdentity, leaseOK := leaseReference.(runtime.HostArgumentTransactionIdentity)
+	versionedIdentity, versionedOK := versionedReference.(runtime.HostArgumentTransactionIdentity)
+	if !leaseOK || !versionedOK {
+		return false
+	}
+	leaseTransaction := leaseIdentity.HostArgumentTransactionIdentity()
+	versionedTransaction := versionedIdentity.HostArgumentTransactionIdentity()
+	return leaseTransaction != "" && leaseTransaction == versionedTransaction
+}
+
 // ErrHostArgumentVersionConflict is the runtime sentinel re-exported for
 // callers using the interpreter Host procedure API.
 var ErrHostArgumentVersionConflict = runtime.ErrHostArgumentVersionConflict
@@ -466,11 +483,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 						}
 					}
 					if leaseProvider != nil {
-						leaseIdentity, leaseOK := leaseProvider.(runtime.HostArgumentTransactionIdentity)
-						arrayIdentity, arrayOK := candidate.(runtime.HostArgumentTransactionIdentity)
-						if !leaseOK || !arrayOK ||
-							leaseIdentity.HostArgumentTransactionIdentity() == "" ||
-							leaseIdentity.HostArgumentTransactionIdentity() != arrayIdentity.HostArgumentTransactionIdentity() {
+						if !hostArgumentTransactionIdentitiesMatch(leaseProvider, candidate) {
 							return runtime.Variant{}, updated, fmt.Errorf("%w: Host lease and versioned array provider for ByRef identity %q must expose the same non-empty transaction identity", ErrUnsupportedArgument, identity)
 						}
 					}
@@ -546,11 +559,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 						}
 					}
 					if leaseProvider != nil {
-						leaseIdentity, leaseOK := leaseProvider.(runtime.HostArgumentTransactionIdentity)
-						versionedIdentity, versionedOK := candidate.(runtime.HostArgumentTransactionIdentity)
-						if !leaseOK || !versionedOK ||
-							leaseIdentity.HostArgumentTransactionIdentity() == "" ||
-							leaseIdentity.HostArgumentTransactionIdentity() != versionedIdentity.HostArgumentTransactionIdentity() {
+						if !hostArgumentTransactionIdentitiesMatch(leaseProvider, candidate) {
 							return runtime.Variant{}, updated, fmt.Errorf("%w: Host lease and versioned scalar provider for ByRef identity %q must expose the same non-empty transaction identity", ErrUnsupportedArgument, identity)
 						}
 					}
