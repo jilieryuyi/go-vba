@@ -6,7 +6,7 @@
 - 提交：生产 `cf09586`；测试 `9000ffe`、`08fb1e4`。
 - 尚未执行 gofmt、定向测试、全量测试、race 或 vet。Actions Run #5897–#5899 仍 failure 且 logs/steps 不可见；不能将其归因为源码。
 - 后续：增加多 location 部分提交失败 + rollback + release error 的聚合测试；评估 Adapter 是否需要可恢复 lease / quarantining 协议；优先恢复可诊断 CI。
-- 任务登记完成率 636/1057（60.2%），不是语言兼容率。
+- 任务登记完成率 636/1059（60.1%），不是语言兼容率。
 
 ---
 
