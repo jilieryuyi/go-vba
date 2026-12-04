@@ -689,3 +689,81 @@ End Function
 		t.Fatalf("Calculate(obj) = %v, %v; want 42", result, err)
 	}
 }
+
+
+func TestIndexedHostPropertyGetAndLetFromParsedVBAProcedures(t *testing.T) {
+	host := &propertyDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	get := propertySymbol(typelib.InvokePropertyGet,
+		typelib.Parameter{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+	)
+	put := propertySymbol(typelib.InvokePropertyPut,
+		typelib.Parameter{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+		typelib.Parameter{Name: "rhs", Type: "String", Direction: typelib.DirectionIn},
+	)
+	if err := ctx.RegisterExternalMemberBinding(get); err != nil {
+		t.Fatalf("register Property Get binding: %v", err)
+	}
+	if err := ctx.RegisterExternalMemberBinding(put); err != nil {
+		t.Fatalf("register Property Let binding: %v", err)
+	}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+
+	source := `Option Explicit
+Public Function ReadItem(ByVal target As Object) As String
+    ReadItem = target.Item(3)
+End Function
+
+Public Sub WriteItem(ByVal target As Object)
+    target.Item(3) = "changed"
+End Sub
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("IndexedHostPropertyModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register parsed VBA module: %v", err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("ReadItem(obj)"))
+	if err != nil {
+		t.Fatalf("execute parsed Property Get: %v", err)
+	}
+	if got, _ := value.Text(); got != "read-value" {
+		t.Fatalf("ReadItem(obj) = %q, want read-value", got)
+	}
+	if len(host.requests) != 1 {
+		t.Fatalf("Property Get dispatch count = %d, want 1", len(host.requests))
+	}
+	getRequest := host.requests[0]
+	if getRequest.InvokeKind != runtime.DispatchInvokePropertyGet || len(getRequest.Arguments) != 1 {
+		t.Fatalf("Property Get request = %+v", getRequest)
+	}
+	if index, _ := getRequest.Arguments[0].Value.Int64(); index != 3 {
+		t.Fatalf("Property Get index = %d, want 3", index)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("WriteItem(obj)")); err != nil {
+		t.Fatalf("execute parsed Property Let: %v", err)
+	}
+	if len(host.requests) != 2 {
+		t.Fatalf("Property Let dispatch count = %d, want 2", len(host.requests))
+	}
+	putRequest := host.requests[1]
+	if putRequest.InvokeKind != runtime.DispatchInvokePropertyPut || len(putRequest.Arguments) != 2 {
+		t.Fatalf("Property Let request = %+v", putRequest)
+	}
+	if index, _ := putRequest.Arguments[0].Value.Int64(); index != 3 {
+		t.Fatalf("Property Let index = %d, want 3", index)
+	}
+	if assigned, _ := putRequest.Arguments[1].Value.Text(); assigned != "changed" {
+		t.Fatalf("Property Let assigned value = %q, want changed", assigned)
+	}
+}
