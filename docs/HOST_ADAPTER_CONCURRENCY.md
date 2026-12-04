@@ -113,3 +113,10 @@ type ArgumentReferenceLease interface {
 - 所有正常返回、VBA 执行失败、Host 写回失败和补偿路径均通过 defer 释放 lease；释放错误会与调用错误合并返回。
 
 该接口只为选择实现它的单个 Host location 提供调用期保护。它不把多个 location 变成一个原子事务；没有实现 lease 的引用仍由 Adapter 自行协调。Adapter 必须定义 lease 的重入策略、线程亲和要求和释放错误语义。若成功提交后释放失败，调用可能返回释放错误，但 Host 写入不因此自动撤销。
+
+
+## 9. Lease 错误与异常退出的补充语义
+
+解释器在释放多个 location 的 lease 时按获取顺序逆序尝试全部 release；某个 release 返回错误或 panic 不会阻止其他 lease 的释放。错误通过聚合错误返回。Host 调用期间发生 panic 时，调用入口的 defer 仍会尝试释放全部已获取租约，然后保留 panic 传播语义。
+
+Adapter 的 release 实现应当幂等或至少满足“一次成功获取对应一次 release”的契约；调用方不应跨 goroutine 并发调用同一 release closure。
