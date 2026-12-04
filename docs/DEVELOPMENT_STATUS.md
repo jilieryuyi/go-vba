@@ -7976,3 +7976,4 @@
 - 新增 `TestHostProcedureMixedVersionedArraysAndScalarRollbackTogether`：同一 VBA 调用中修改两个独立 VersionedArray（含 ReDim Preserve 与元素写入）及一个标量 ByRef；标量提交故意失败，验证两个数组均通过各自最新 token 逆序补偿，恢复原值与 Bounds metadata，版本链推进至 `v1-next-next`，标量也恢复原值。
 - 该用例验证解释器现有按唯一 ByRef location 顺序提交、失败后逆序补偿的行为；没有宣称多个 Host location 具备真正跨位置原子可见性。
 - 测试代码提交：`a16493f2213e54a790337927dbded97a469354e9`。尚未运行 Go 测试及 race；CI 日志诊断仍未解决。
+- 追加故障注入：`TestHostProcedureMultiArrayCommitConflictPreservesExternalRollbackConflict` 覆盖第二个数组首次 CAS 冲突、前一个数组补偿再次冲突；断言两个 location 的外部 Bounds/值均保留，并通过 `StorageMayBeInconsistent` 与按参数索引的 RollbackErrors 报告无法恢复的第一数组。提交：`7d13b607a0a7410bcb8b1fb898cbdd254ad76b8d`。
