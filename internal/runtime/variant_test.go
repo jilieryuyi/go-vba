@@ -309,7 +309,7 @@ func TestArrayDefaultDeepCopySurvivesCloneAndReDim(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	allocated, err := unallocated.ReDim([]ArrayBound{{Lower: -1, Upper: 0}}, false)
+	allocated, err := cloned.ReDim([]ArrayBound{{Lower: -1, Upper: 0}}, false)
 	if err != nil {
 		t.Fatalf("ReDim from UDT-default dynamic array: %v", err)
 	}
