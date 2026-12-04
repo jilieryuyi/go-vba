@@ -134,7 +134,7 @@ func TestPlanProcedureArgumentPositionsValidatesOptionalAndArrayRules(t *testing
 		},
 		{
 			name: "byval declared array is rejected before evaluation",
-			parameters: []*ast.Parameter{{Name: "values", Passing: ast.ByVal, Dimensions: []ast.ArrayDimension{{}}}},
+			parameters: []*ast.Parameter{{Name: "values", Passing: ast.ByVal, Dimensions: []*ast.ArrayBound{{}}}},
 			arguments: []*ast.Argument{{Value: parseExpressionForContext("1")}},
 			wantErr: ErrUnsupportedArgument,
 			paramArray: -1,
