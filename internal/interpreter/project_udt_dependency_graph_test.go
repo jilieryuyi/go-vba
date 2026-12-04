@@ -436,16 +436,19 @@ func TestImportReferencedUserTypeGraphPreservesNestedUDTArrayElementIdentity(t *
 	main := &ast.Module{
 		Name: "Main", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
-				Name: "item", Type: &ast.TypeReference{Name: "Parent"},
-			}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "item", Type: &ast.TypeReference{Name: "Parent"}},
+				{Name: "result", Type: &ast.TypeReference{Name: "Variant"}},
+			}},
+			procedure("GetChildren", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Variant"}, "GetChildren = item.Children"),
 		},
 	}
 	if err := ctx.RegisterModule(main); err != nil {
 		t.Fatalf("register consumer module: %v", err)
 	}
 	if err := ctx.ExecuteModule(main.Name, parseStatementsForContext(
-		"ReDim item.Children(3 To 3)\nitem.Children(3).Value = 91",
+		"ReDim item.Children(3 To 3)\nitem.Children(3).Value = 91\nresult = GetChildren()\nresult(3).Value = 92",
 	)); err != nil {
 		t.Fatalf("initialize nested UDT array: %v", err)
 	}
@@ -476,5 +479,25 @@ func TestImportReferencedUserTypeGraphPreservesNestedUDTArrayElementIdentity(t *
 	}
 	if got, _ := value.Int64(); got != 91 {
 		t.Fatalf("nested array element Value = %d, want 91", got)
+	}
+
+	result, err := ctx.modules[normalizeIdentifier(main.Name)].variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	returnedChild, err := result.ArrayAt([]int64{3})
+	if err != nil {
+		t.Fatalf("read Project Reference UDT array from Variant Function: %v", err)
+	}
+	returnedIdentity, err := returnedChild.UserDefinedTypeIdentity()
+	if err != nil || returnedIdentity != wantIdentity {
+		t.Fatalf("Variant-returned nested array element identity = %q, err = %v; want %q", returnedIdentity, err, wantIdentity)
+	}
+	returnedValue, err := returnedChild.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := returnedValue.Int64(); got != 92 {
+		t.Fatalf("Variant-returned nested array element Value = %d, want 92", got)
 	}
 }
