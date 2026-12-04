@@ -1,0 +1,41 @@
+package interpreter
+
+import (
+	"fmt"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+)
+
+// validateProcedureParameters validates declaration-level argument rules that
+// are shared by ordinary procedures and Property Let/Set index parameters.
+// The final setter value parameter is deliberately excluded by the caller.
+func validateProcedureParameters(parameters []*ast.Parameter, allowParamArray bool) (required, paramArrayIndex int, err error) {
+	paramArrayIndex = -1
+	optionalSeen := false
+	for i, parameter := range parameters {
+		if parameter == nil {
+			return 0, -1, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
+		}
+		if parameter.ParamArray {
+			if !allowParamArray || optionalSeen || paramArrayIndex >= 0 ||
+				i != len(parameters)-1 || parameter.Optional ||
+				parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
+				return 0, -1, fmt.Errorf("%w: invalid ParamArray parameter %s", ErrUnsupportedArgument, parameter.Name)
+			}
+			paramArrayIndex = i
+			continue
+		}
+		if optionalSeen && !parameter.Optional {
+			return 0, -1, fmt.Errorf("%w: parameter %s follows an Optional parameter but is not Optional", ErrUnsupportedArgument, parameter.Name)
+		}
+		if parameter.Optional {
+			optionalSeen = true
+			if parameter.Default == nil && !isVariantParameter(parameter) {
+				return 0, -1, fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
+			}
+		} else {
+			required++
+		}
+	}
+	return required, paramArrayIndex, nil
+}
