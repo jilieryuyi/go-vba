@@ -137,6 +137,23 @@ func (l *Library) Validate() error {
 		if !validTypeKind(typ.Kind) {
 			return fmt.Errorf("type library %q type %q has invalid kind %q", l.Name, name, typ.Kind)
 		}
+		if typ.SourceInterface && typ.Kind != KindInterface && typ.Kind != KindDispatch {
+			return fmt.Errorf("type library %q type %q marks a non-interface type as a source interface", l.Name, name)
+		}
+		if len(typ.SourceInterfaces) > 0 && typ.Kind != KindCoClass {
+			return fmt.Errorf("type library %q type %q declares source interfaces but is not a CoClass", l.Name, name)
+		}
+		seenSources := make(map[string]bool, len(typ.SourceInterfaces))
+		for _, sourceName := range typ.SourceInterfaces {
+			sourceKey := strings.ToLower(strings.TrimSpace(sourceName))
+			if sourceKey == "" {
+				return fmt.Errorf("CoClass %q contains an empty source interface name", name)
+			}
+			if seenSources[sourceKey] {
+				return fmt.Errorf("CoClass %q repeats source interface %q", name, sourceName)
+			}
+			seenSources[sourceKey] = true
+		}
 		key := strings.ToLower(name)
 		if _, exists := seenTypes[key]; exists {
 			return fmt.Errorf("type library %q contains duplicate type %q", l.Name, name)
