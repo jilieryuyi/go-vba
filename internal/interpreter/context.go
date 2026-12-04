@@ -1676,7 +1676,6 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 					moduleMemberName = member.Name
 					moduleProcedure = moduleTarget.procedures[normalizeIdentifier(member.Name)]
 					procedureOwner = moduleTarget
-					procedureOwner = moduleTarget
 					if moduleProcedure == nil {
 						return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrUnknownProcedure, modulePath.Name, member.Name)
 					}
@@ -1696,6 +1695,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				if moduleTarget != nil {
 					moduleMemberName = member.Name
 					moduleProcedure = moduleTarget.procedures[normalizeIdentifier(member.Name)]
+					procedureOwner = moduleTarget
 					if moduleProcedure == nil {
 						cell, err := c.moduleMemberCell(moduleTarget, member.Name)
 						if err != nil {
