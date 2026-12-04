@@ -1160,6 +1160,16 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	if _, _, signatureErr := validateProcedureParameters(parameters[:indexCount], false); signatureErr != nil {
 		return signatureErr
 	}
+	valueParameter := parameters[len(parameters)-1]
+	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
+		return fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, name)
+	}
+	if valueParameter.Passing != ast.ByRef && valueParameter.Passing != ast.ByVal {
+		return fmt.Errorf("%w: invalid property setter value parameter mode", ErrUnsupportedArgument)
+	}
+	if valueParameter.Passing == ast.ByRef && valueExpression == nil {
+		return fmt.Errorf("%w: ByRef property value %s requires caller storage", ErrUnsupportedArgument, valueParameter.Name)
+	}
 	arguments := make([]procedureArgument, len(parameters))
 	assigned := make([]bool, indexCount)
 	positions, planErr := planProcedureArgumentPositions(parameters[:indexCount], supplied, -1, name)
@@ -1221,15 +1231,8 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 			return fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
 		}
 	}
-	valueParameter := parameters[len(parameters)-1]
-	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
-		return fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, name)
-	}
 	var valueArgument procedureArgument
 	if valueParameter.Passing == ast.ByRef {
-		if valueExpression == nil {
-			return fmt.Errorf("%w: ByRef property value %s requires caller storage", ErrUnsupportedArgument, valueParameter.Name)
-		}
 		cell, resolveErr := caller.resolveLValue(valueExpression)
 		if resolveErr != nil {
 			return fmt.Errorf("%w: ByRef property value %s: %v", ErrUnsupportedArgument, valueParameter.Name, resolveErr)
@@ -1244,8 +1247,6 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 		valueArgument = procedureArgument{value: current, cell: cell}
 	} else if valueParameter.Passing == ast.ByVal {
 		valueArgument = procedureArgument{value: value.Clone()}
-	} else {
-		return fmt.Errorf("%w: invalid property setter value parameter mode", ErrUnsupportedArgument)
 	}
 	arguments[len(parameters)-1] = valueArgument
 	_, err := o.invokeBound(procedure, arguments)
