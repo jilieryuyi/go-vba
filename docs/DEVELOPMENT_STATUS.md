@@ -1,3 +1,12 @@
+## 2026-12-04 — Host ByRef 固定 Enum/UDT 数组 Erase 身份回归
+
+- 在标准模块 Host ByRef 数组调用链新增两项集成测试：固定 Enum 数组执行 `Erase` 后，每个元素必须恢复带原 Enum 名称与 declaration identity 的默认值；固定 UDT 数组执行 `Erase` 后，每个元素必须恢复完整 UDT 默认值及原 declaration identity。
+- 两项测试均验证固定 bounds 保留、Host metadata 中 `ElementTypeIdentity` 不变，以及一次 Host Read/Write 生命周期。
+- 测试提交：`817e072`；随后修正 Enum identity 的双返回值接收与 UDT `Fields()` 访问器：`8ec1406`、`fbbdcf4`。
+- GitHub Actions push run `47369918360` 已创建，当前状态 queued；尚无测试执行结果。不得标记测试通过。
+
+---
+
 ## 2026-12-04 — Host ByRef 固定数组 Erase 语义
 
 - 新增 `TestStandardModuleHostByRefFixedArrayEraseRetainsBoundsAndResetsElements`，通过标准模块 Host ByRef 数组入口执行真实 VBA 语句 `Erase values`。
