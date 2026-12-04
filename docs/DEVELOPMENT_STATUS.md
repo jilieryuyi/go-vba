@@ -7516,3 +7516,12 @@
 - 新增合法共享 Public Enum 别名正向测试，确认相同声明可复用一次 metadata snapshot。
 - 所有测试均断言 metadata 只采样一次、Host Read/Write 均为零。
 - 代码提交：`350b7e2`。CI Run #5753 已排队，尚未完成；本地 Go 工具链未执行。
+
+
+## 2026-12-05 — Host 数组共享 Public UDT 与别名顺序覆盖
+
+- 新增共享 Public UDT 的正向别名测试：同一 UDT declaration identity 通过两个 Host wrapper 共享存储时，可复用单次 metadata snapshot。
+- 新增 typed-first / Variant-second 的反向顺序测试，分别覆盖 Enum 与 UDT；与此前 Variant-first / typed-second 负向测试形成双向顺序覆盖。
+- 每项均验证 metadata 只采样一次、两个参数得到等价快照、Host Read/Write 均为零。
+- 代码提交：`5fbb313`（新增用例）、`302b192`（修正测试中模块注册与类型身份解析顺序）。
+- 对最终提交 SHA 查询时尚无 push workflow run；未本地执行 Go 工具链，测试待 CI。
