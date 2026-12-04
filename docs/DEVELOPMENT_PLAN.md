@@ -1706,10 +1706,14 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 ### P5-07 — 根包公开嵌入 API
 - [x] 提供不泄漏 internal 类型的公开 Value、CallArgument、AssignmentKind 与 HostObject。
+- [x] 提供基础标量/Decimal/Date/Object/Array/UDT Value 构造和读取，以及跨 API 边界的深拷贝。
+- [x] 提供宿主 HostObject 工厂注册入口。
 - [x] 提供 Session、Class Module 源码注册、类实例创建和公开成员调用转发。
 - [x] 增加根包端到端测试及 Host Adapter 使用指南。
 - [ ] 扩展标准模块与完整 VBA Project 装载、引用解析及项目生命周期 API。
-- [ ] 提供公开宿主对象工厂注册、对象回调及事件连接 API。
-- [ ] 补齐公开 Variant 的 Decimal、Date、Array、UDT、Error、Missing 和 Object 构造/读取能力。
+- [x] 提供公开宿主对象工厂注册入口。
+- [ ] 完善对象回调及事件连接 API。
+- [x] 补齐公开 Variant 的 Decimal、Date、Array、基础 UDT、Error、Missing 和 Object 构造/读取能力。
+- [ ] 补齐 UDT 声明身份、枚举类型元数据及完整 Variant 转换协议。
 - [ ] 定义 Session 并发策略、关闭/释放语义和执行资源限制。
 - **实现状态：** 首版 Class Module/HostObject façade 已提交；CI 尚未取得有效 Go Runner 日志，待编译与行为验收。
