@@ -5877,3 +5877,10 @@
 - 验收：本地 Go 工具链未运行；CI 尚未确认通过。此前 GitHub Actions Jobs 失败但无 steps/logs，仍需单独诊断。
 - 下一步：验证 Enum/UDT 别名数组 `ReDim Preserve` 与 Host Write 失败后的值和元数据回滚。
 
+## 2026-12-05 — UDT 数组 Host 部分写回失败后的元数据恢复
+
+- 新增 `TestStandardModuleHostByRefUDTArrayReDimPreservePartialWriteFailureRestoresDeclarationMetadata`，针对 Host Write 已修改存储及 Bounds 后返回错误的情况，验证补偿写回恢复原始 UDT 数组值、Bounds、ElementDefault、ElementTypeIdentity 和各元素的 declaration identity。
+- 代码提交：`316b7deb719320ec2fb417c52af760ec5fa44e5b`；Variant 字段访问 API 修正：`b14030a5c3623c3d72a65abc7364197f20896f00`；开发日志：`a0e6e57785723f055cde0a2d2cc5925ff634e65d`。
+- 验收：本地 Go 工具链未运行；CI 尚无成功结果。不要宣称测试通过。
+- 下一步：增加 Enum 数组相同回滚场景，再检查共享 identity 别名的单次提交与恢复。
+
