@@ -88,7 +88,7 @@ result, err := client.InvokeReferencedPublicProcedure(
 
 实现 `runtime.ArgumentReferenceLease` 的 Host Adapter 必须遵守以下约定：
 
-- `AcquireArgumentLease` 成功时必须返回非 nil release 函数；release 函数应当可安全地由调用方执行一次。 如果返回 `nil, nil`，解释器会将其视为协议错误，并清理此前已经获取的 Lease。
+- `AcquireArgumentLease` 成功时必须返回非 nil release 函数；release 函数应当可安全地由调用方执行一次。 实现可选 Lease 接口的引用也不得是 Go typed-nil；解释器会在获取任何 Lease 前将其作为协议错误拒绝。 如果返回 `nil, nil`，解释器会将其视为协议错误，并清理此前已经获取的 Lease。
 - 如果获取过程失败但已经部分占有资源，应同时返回错误和 cleanup 函数。解释器会先执行该部分 cleanup，再按 LIFO 顺序释放此前成功获取的 Lease。
 - 如果获取或释放回调 panic，解释器会尽可能清理此前已获取的 Lease。Adapter 应优先返回 error，而不是使用 panic 表示可预期的失败。
 - release 返回错误或 panic 表示资源清理状态可能不完整；调用方应检查结构化错误，而不能假定 Host 状态已完全恢复。
