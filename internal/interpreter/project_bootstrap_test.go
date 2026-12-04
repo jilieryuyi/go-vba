@@ -126,7 +126,7 @@ func TestNewEvaluationContextFromProjectPreflightsAllReferenceGraphsBeforeJoinin
 	firstContext := NewEvaluationContext(semantic.ModuleOptions{})
 	secondContext := NewEvaluationContext(semantic.ModuleOptions{})
 	if err := secondContext.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule,
-		Declarations: []ast.Declaration{procedure("Touch", ast.SubProcedure, nil, nil, "")},
+		Declarations: []ast.Declaration{procedure("Touch", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Touch = 1")},
 	}); err != nil {
 		t.Fatal(err)
 	}
