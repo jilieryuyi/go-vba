@@ -3642,3 +3642,10 @@
 - ParamArray 不允许命名传入，只能由尾部位置参数收集。
 - 新增回归测试：`TestBindExternalArgumentsRejectsPositionalAfterNamed`、`TestBindExternalArgumentsRejectsNamedParamArray`。
 - 提交：`49171a0f`、`78394bf7`。未取得实际 Go 测试运行结果。
+
+## 2026-12-04 — Host 调用参数预检
+- 新增 `validateHostCallArgumentShape`，在 Host Object 调用路径求值参数前运行。
+- 预检拒绝 nil/缺失参数节点、重复命名参数（大小写不敏感）、命名参数之后的位置参数。
+- 新增 `TestValidateHostCallArgumentShape` 表驱动测试。
+- 实现/测试提交：`f1f27fdf`、`fcfbd1bc`、`ac786faa`。
+- 未取得 Go 测试实际执行结果；后续可进一步增加参数表达式副作用测试。
