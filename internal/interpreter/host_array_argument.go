@@ -17,7 +17,10 @@ func (c *EvaluationContext) validateHostArrayArgumentMetadata(parameter *ast.Par
 	if err := metadata.Validate(); err != nil {
 		return fmt.Errorf("%w: invalid Host array metadata: %v", ErrUnsupportedArgument, err)
 	}
-	if len(parameter.Dimensions) > 0 && len(metadata.Bounds) != len(parameter.Dimensions) {
+	// An unallocated dynamic array has no bounds yet, so its current rank
+	// cannot be inferred from Bounds. Its parameter declaration still
+	// establishes the rank that a later ReDim must provide.
+	if len(metadata.Bounds) > 0 && len(parameter.Dimensions) > 0 && len(metadata.Bounds) != len(parameter.Dimensions) {
 		return fmt.Errorf("%w: Host array %s has rank %d, parameter requires rank %d", ErrUnsupportedArgument, parameter.Name, len(metadata.Bounds), len(parameter.Dimensions))
 	}
 	if len(parameter.Dimensions) == 0 && metadata.Fixed {
