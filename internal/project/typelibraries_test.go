@@ -89,3 +89,81 @@ func TestProjectRejectsProviderIdentityMismatch(t *testing.T) {
 		t.Fatal("expected provider identity mismatch")
 	}
 }
+
+ 
+type countingTypeLibraryProvider struct {
+	libraries map[string]*typelib.Library
+	calls map[string]int
+	errs map[string]error
+}
+
+func (p *countingTypeLibraryProvider) LoadTypeLibrary(_ context.Context, identity typelib.Identity) (*typelib.Library, error) {
+	key := identity.Key()
+	p.calls[key]++
+	if err := p.errs[key]; err != nil {
+		return nil, err
+	}
+	library := p.libraries[key]
+	if library == nil {
+		return nil, errors.New("type library not found")
+	}
+	return library, nil
+}
+
+func TestProjectGraphResolvesTypeLibrariesAcrossCyclesAndDeduplicates(t *testing.T) {
+	root, _ := New("Root")
+	child, _ := New("Child")
+	_ = root.AddProjectReference("Child", child)
+	_ = child.AddProjectReference("Root", root)
+	_ = root.AddReference(Reference{Name: "Shared", GUID: "{SHARED}", Version: "1", LCID: "0"})
+	_ = child.AddReference(Reference{Name: "SharedAgain", GUID: "{shared}", Version: "1", LCID: "0"})
+	_ = child.AddReference(Reference{Name: "ChildOnly", GUID: "{CHILD}", Version: "1", LCID: "0"})
+
+	shared := &typelib.Library{Identity: typelib.Identity{GUID: "{SHARED}", Version: "1", LCID: "0"}, Name: "Shared"}
+	childOnly := &typelib.Library{Identity: typelib.Identity{GUID: "{CHILD}", Version: "1", LCID: "0"}, Name: "ChildOnly"}
+	provider := &countingTypeLibraryProvider{
+		libraries: map[string]*typelib.Library{shared.Identity.Key(): shared, childOnly.Identity.Key(): childOnly},
+		calls: make(map[string]int),
+		errs: make(map[string]error),
+	}
+	if err := root.ResolveTypeLibrariesGraph(context.Background(), provider); err != nil {
+		t.Fatal(err)
+	}
+	if provider.calls[shared.Identity.Key()] != 1 || provider.calls[childOnly.Identity.Key()] != 1 {
+		t.Fatalf("provider calls = %#v; want one call per distinct library", provider.calls)
+	}
+	if len(root.TypeLibraries) != 1 || len(child.TypeLibraries) != 2 {
+		t.Fatalf("root/child libraries = %d/%d", len(root.TypeLibraries), len(child.TypeLibraries))
+	}
+	if root.TypeLibraries[0] == shared || child.TypeLibraries[0] == shared {
+		t.Fatal("projects must own snapshots, not provider pointers")
+	}
+}
+
+func TestProjectGraphTypeLibraryResolutionIsAtomic(t *testing.T) {
+	root, _ := New("Root")
+	child, _ := New("Child")
+	_ = root.AddProjectReference("Child", child)
+	rootOriginal := &typelib.Library{Identity: typelib.Identity{GUID: "{ROOT-OLD}"}, Name: "RootOld"}
+	childOriginal := &typelib.Library{Identity: typelib.Identity{GUID: "{CHILD-OLD}"}, Name: "ChildOld"}
+	root.TypeLibraries = []*typelib.Library{rootOriginal}
+	child.TypeLibraries = []*typelib.Library{childOriginal}
+	_ = root.AddReference(Reference{Name: "RootNew", GUID: "{ROOT-NEW}", Version: "1", LCID: "0"})
+	_ = child.AddReference(Reference{Name: "ChildMissing", GUID: "{CHILD-MISSING}", Version: "1", LCID: "0"})
+	expected := errors.New("provider unavailable")
+	rootNew := &typelib.Library{Identity: typelib.Identity{GUID: "{ROOT-NEW}", Version: "1", LCID: "0"}, Name: "RootNew"}
+	provider := &countingTypeLibraryProvider{
+		libraries: map[string]*typelib.Library{rootNew.Identity.Key(): rootNew},
+		calls: make(map[string]int),
+		errs: map[string]error{(typelib.Identity{GUID: "{CHILD-MISSING}", Version: "1", LCID: "0"}).Key(): expected},
+	}
+	if err := root.ResolveTypeLibrariesGraph(context.Background(), provider); !errors.Is(err, expected) {
+		t.Fatalf("resolution error = %v, want %v", err, expected)
+	}
+	if len(root.TypeLibraries) != 1 || root.TypeLibraries[0] != rootOriginal {
+		t.Fatal("root project was partially updated")
+	}
+	if len(child.TypeLibraries) != 1 || child.TypeLibraries[0] != childOriginal {
+		t.Fatal("referenced project was partially updated")
+	}
+}
