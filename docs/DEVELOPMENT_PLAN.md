@@ -2241,3 +2241,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。
 - [ ] 增加跨 Project 同名 UDT/Enum 的 Host 参数声明预检拒绝及零写回回归。
 - **提交：** `26ff8b7`。
+
+
+### P6-HOST-CROSS-PROJECT-ARRAY-PREFLIGHT — 跨 Project Host 数组身份预检
+
+- [x] 真实 Host procedure 入口拒绝同名异声明 Enum 数组，且拒绝发生在 Host Read 之前。
+- [x] 真实 Host procedure 入口拒绝同名异声明 UDT 数组，且拒绝发生在 Host Read 之前。
+- [x] 断言只采样一次 ArrayMetadata，Host Read/Write 均为零。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。
+- [ ] 增加共享 ArrayStorageIdentity/ByRef alias、同名不同 Project 声明组合，以及合法共享 Public 声明的正向对照。
+- **提交：** `aa421ac`。
