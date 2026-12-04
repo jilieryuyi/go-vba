@@ -5048,3 +5048,6 @@
 - 后续修正：注册表改为 Type+Member+InvokeKind，允许同一属性同时注册 Property Get、Property Put、Property PutRef，并按读取/Let/Set 操作选择绑定。
 - Property Put/PutRef 的赋值值现在以 Type Library 声明的最后一个可见参数名称传递，因此索引参数使用命名实参时不会产生 positional-after-named 错误；集成测试改为命名索引参数。
 - Semantic ExternalArgument 增加 Missing 标志，BindArguments 保留显式 Missing 与 Empty 的区别，并拒绝将 Missing 传给非 Optional 参数。
+
+- CI 复核：提交 `ec4bceeb` 对应 Actions run #4086 为 failure；job 未返回任何 steps，日志接口返回 BlobNotFound。已重跑 job，重跑仍以 failure 结束且同样没有 steps/logs。该状态不足以定位源码编译或测试错误，需恢复可读 Runner 日志后验证。
+- 本轮最新计划统计：479/794（60.3%），任务登记完成率，不代表兼容率。
