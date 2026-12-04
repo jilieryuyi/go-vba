@@ -3464,3 +3464,14 @@
 - 主要提交：`e8ee9791`、`3f8ffa50`、`5685bc36`、`e43e7745`、`ab53de2a`、`13af997d`、`9f9f53ea`、`aab65f59`、`0895e65f`、`89c93f79`、`bb3a36d6`、`19082f92`。
 - CI Run `47234360567` Job 返回 completed/failure，但 `runner_id=0`、`steps=[]`，无 Go 测试执行证据。不能声称 gofmt、go test 或 go vet 通过。
 - 下一轮：增加公共 API 的 typed interface 对象创建/解析能力，补齐标准模块/项目加载生命周期；定义可注入宿主对象工厂与公开 HostObject 的运行时分派契约，并持续排查 CI Runner 不启动的问题。
+
+## 2026-12-04 — 公开宿主互操作与多项目过程调用
+
+- 修复公开 `Session.RegisterObjectFactory` 的关键边界：工厂返回的公开 `HostObject` 不再直接作为不透明 runtime.Object 塞入解释器，而是由 `publicHostAdapter` 转换为 Variant 成员读取、方法调用、Let/Set、索引属性和默认成员协议。
+- 新增编译期接口断言，约束 publicHostAdapter 同时满足 interpreter.HostObject 和 runtime 各成员协议。
+- 新增端到端测试：VBA Class Module 使用 `New ExternalWidget` 创建宿主对象，并读取其属性、调用其方法及写入属性。
+- 根包新增标准模块 `Session.RegisterModule`、`SetProjectIdentity`、`ReferenceVariable`、`ReferenceModuleVariable`、`InvokePublicProcedure`、`RegisterProjectReference`、`InvokeReferencedPublicProcedure`；公开 `VariableReference` / `ProcedureArgument` 隔离内部引用类型，同时保留 ByRef cell 写回。
+- 新增测试覆盖标准模块注册、ByRef 参数写回和跨 Session 项目别名调用。
+- 更新 `docs/HOST_ADAPTER.md`、`docs/DEVELOPMENT_STATUS.md`、`docs/DEVELOPMENT_PLAN.md`。
+- 本轮提交：`4a409e50`、`5a8c9810`、`52cf9d9a`、`ce8eb7bd`、`b7cbb389`、`964403e1`、`7beb303c`、`001a1d7b`、`b76d7a1f`。
+- 待验证：本环境未执行本地 `gofmt` / `go test` / `go vet`；必须继续检查 GitHub Actions 是否分配 Runner 并产生真实步骤日志。公开 Session 仍不是完整工程文件加载器，事件连接和源代码级项目限定名调用也待完善。
