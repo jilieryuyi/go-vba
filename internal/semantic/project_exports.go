@@ -17,6 +17,7 @@ var ErrNilProjectScopes = errors.New("project scopes are nil")
 // cross-project visibility without changing visibility inside the owning project.
 type ProjectExportView struct {
 	project         *project.Project
+	scopes          *ProjectScopes
 	ProjectName     string
 	ProjectIdentity string
 	Modules         map[string]bool
@@ -37,6 +38,7 @@ func BuildProjectExportView(model *project.Project, scopes *ProjectScopes) (*Pro
 
 	view := &ProjectExportView{
 		project:         model,
+		scopes:          scopes,
 		ProjectName:     model.Name,
 		ProjectIdentity: model.Identity(),
 		Modules:         make(map[string]bool),
