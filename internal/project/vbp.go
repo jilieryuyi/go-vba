@@ -39,11 +39,25 @@ type VBPEntry struct {
 
 // VBPManifest is a loss-minimizing representation of a Visual Basic project
 // file. Unknown settings and reference strings are retained, not discarded.
+type VBPReference struct {
+	Raw         string
+	Prefix      string
+	GUID        string
+	Version     string
+	LCID        string
+	Path        string
+	Description string
+	Parsed      bool
+}
+
+// VBPManifest is a loss-minimizing representation of a Visual Basic project
+// file. Unknown settings and reference strings are retained, not discarded.
 type VBPManifest struct {
-	Entries    []VBPEntry
-	Files      []VBPFile
-	References []string
-	Properties map[string][]string
+	Entries           []VBPEntry
+	Files             []VBPFile
+	References        []string
+	ParsedReferences  []VBPReference
+	Properties        map[string][]string
 }
 
 // Values returns all values for a property, preserving source order.
@@ -102,6 +116,7 @@ func ParseVBP(reader io.Reader) (*VBPManifest, error) {
 			manifest.Files = append(manifest.Files, file)
 		case "reference":
 			manifest.References = append(manifest.References, value)
+			manifest.ParsedReferences = append(manifest.ParsedReferences, parseVBPReference(value))
 		}
 	}
 	if err := scanner.Err(); err != nil {
@@ -151,4 +166,39 @@ func parseVBPFileEntry(kind VBPFileKind, value string) (VBPFile, error) {
 		return VBPFile{}, fmt.Errorf("%s declaration has unsafe relative path %q", kind, filePath)
 	}
 	return VBPFile{Kind: kind, Name: name, Path: cleaned, Raw: value}, nil
+}
+
+func parseVBPReference(value string) VBPReference {
+	reference := VBPReference{Raw: value}
+	parts := strings.SplitN(value, "#", 5)
+	if len(parts) != 5 {
+		return reference
+	}
+	first := parts[0]
+	open := strings.IndexByte(first, '{')
+	close := strings.IndexByte(first, '}')
+	if open < 0 || close <= open+1 {
+		return reference
+	}
+	guid := first[open : close+1]
+	if len(guid) != 38 || guid[0] != '{' || guid[len(guid)-1] != '}' {
+		return reference
+	}
+	hexDigits := strings.ReplaceAll(guid[1:len(guid)-1], "-", "")
+	if len(hexDigits) != 32 {
+		return reference
+	}
+	for _, digit := range hexDigits {
+		if !((digit >= '0' && digit <= '9') || (digit >= 'a' && digit <= 'f') || (digit >= 'A' && digit <= 'F')) {
+			return reference
+		}
+	}
+	reference.Prefix = first[:open]
+	reference.GUID = strings.ToUpper(guid)
+	reference.Version = strings.TrimSpace(parts[1])
+	reference.LCID = strings.TrimSpace(parts[2])
+	reference.Path = strings.TrimSpace(parts[3])
+	reference.Description = strings.TrimSpace(parts[4])
+	reference.Parsed = true
+	return reference
 }
