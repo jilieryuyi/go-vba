@@ -5124,3 +5124,11 @@
 - 新增 Type Library 模型测试及 CoClass 默认接口解析测试。实现提交：dc69cf21、607a08f4；测试提交：68dccbab、e09c7226。
 - 当前边界：该提交建立 metadata 与 semantic lookup，尚未把所有隐式 VBA 默认成员语法自动改写为 dispatch；仍需在 AST/Interpreter 的对象取值、调用和赋值路径接入，并由真实 Provider 正确填充 DefaultMember。
 - Go Actions 仍需有效 Runner 日志确认；不将缺失步骤/日志的失败状态解释为测试通过。
+### 2026-12-04 — Interpreter 接入外部对象隐式默认成员调用与索引赋值
+- 外部对象 object(args) 调用现在先检查已注册 Type Library 的显式 DefaultMember 元数据；默认 Property Get 和默认 Method 分别按准确 InvokeKind dispatch。
+- 默认成员解析会沿 CoClass DefaultInterface / 外部对象 base-type 链查找，并且最终必须命中同一类型链上已注册的 accessor binding。
+- 外部默认索引属性已接入 LValue：object(args) = value 选择 Property Put，Set object(args) = objectRef 选择 Property PutRef；索引参数与 setter 最终 value 参数按 Type Library 参数名绑定，保留声明顺序和命名参数语义。
+- 新增 TestExternalDefaultMemberCallAndIndexedAssignment，覆盖默认 Property Get、索引参数传递、Property Let setter、value 参数顺序。
+- 实现提交：e62ed0f3、dc8092d8、41021d9f；集成测试提交：6b708e92。
+- 当前边界：尚未覆盖不带括号的隐式默认属性强制取值、默认成员链式访问、默认 Property Set 的对象引用写入回归、以及多级接口继承中的冲突默认成员；这些继续列为后续工作。
+- Go Actions 仍然是 completed/failure 且 Job Steps 与日志缺失；不能据此判断代码测试结果。
