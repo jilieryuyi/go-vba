@@ -1,7 +1,9 @@
-// Package govba provides the public entry point for the GoVBA project.
+// Package govba provides the public embedding API for the GoVBA language
+// runtime.
 //
-// GoVBA is an independent VBA language implementation. The language front end,
-// interpreter, runtime, and host integration are developed as separate layers.
-// At this stage the package only establishes the module's public namespace;
-// VBA execution is not implemented yet.
+// A Session owns an isolated VBA evaluation context. Hosts can register VBA
+// Class Module source, create class instances, and invoke public members through
+// HostObject without importing internal interpreter, AST, or runtime packages.
+// The Session and objects obtained from it must be serialized by the caller;
+// concurrent use of one session is not supported.
 package govba
