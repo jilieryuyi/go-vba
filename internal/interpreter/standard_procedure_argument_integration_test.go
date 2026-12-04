@@ -1805,3 +1805,128 @@ func TestStandardModuleHostByRefVariantArrayAliasElementIdentityMismatchRejectsB
 		t.Fatalf("identity calls first=%d second=%d, want exactly once per ByRef wrapper", first.identityCalls, second.identityCalls)
 	}
 }
+
+
+type hostScalarTransactionReference struct {
+	identity string
+	value runtime.Variant
+	writes int
+	reads int
+	failAfterMutation map[int]error
+	failBeforeMutation map[int]error
+}
+
+func (r *hostScalarTransactionReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *hostScalarTransactionReference) Write(value runtime.Variant) error {
+	r.writes++
+	if err := r.failBeforeMutation[r.writes]; err != nil {
+		return err
+	}
+	r.value = value.Clone()
+	if err := r.failAfterMutation[r.writes]; err != nil {
+		return err
+	}
+	return nil
+}
+
+func (r *hostScalarTransactionReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func TestStandardModuleHostByRefDistinctWriteBackReturnsCommittedSnapshots(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostScalarCommitSnapshots",
+		Declarations: []ast.Declaration{procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+			{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		}, nil, "first = first + 1: second = second + 2")},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	first := &hostScalarTransactionReference{identity: "scalar-first", value: runtime.Long(10)}
+	second := &hostScalarTransactionReference{identity: "scalar-second", value: runtime.Long(20)}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostScalarCommitSnapshots", "Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10), Reference: first},
+		{Name: "second", Value: runtime.Long(20), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host procedure: %v", err)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated argument count = %d, want 2", len(updated))
+	}
+	for i, want := range []int64{11, 22} {
+		got, valueErr := updated[i].Value.Int64()
+		if valueErr != nil || got != want {
+			t.Fatalf("updated argument %d = %v, %v; want committed snapshot %d", i+1, updated[i].Value, valueErr, want)
+		}
+	}
+	for name, item := range map[string]struct {
+		ref *hostScalarTransactionReference
+		want int64
+	}{"first": {first, 11}, "second": {second, 22}} {
+		got, valueErr := item.ref.value.Int64()
+		if valueErr != nil || got != item.want {
+			t.Fatalf("%s Host storage = %v, %v; want %d", name, item.ref.value, valueErr, item.want)
+		}
+		if item.ref.reads != 1 || item.ref.writes != 1 {
+			t.Fatalf("%s Host reads/writes = %d/%d, want 1/1", name, item.ref.reads, item.ref.writes)
+		}
+	}
+}
+
+func TestStandardModuleHostByRefDistinctWriteFailureRestoresEveryCommittedLocation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostScalarMultiRollback",
+		Declarations: []ast.Declaration{procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+			{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		}, nil, "first = first + 1: second = second + 1")},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	primaryFailure := errors.New("injected second scalar write failure after mutation")
+	first := &hostScalarTransactionReference{identity: "scalar-rollback-first", value: runtime.Long(10)}
+	second := &hostScalarTransactionReference{
+		identity: "scalar-rollback-second",
+		value: runtime.Long(20),
+		failAfterMutation: map[int]error{1: primaryFailure},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostScalarMultiRollback", "Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10), Reference: first},
+		{Name: "second", Value: runtime.Long(20), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected injected Host write failure")
+	}
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) {
+		t.Fatalf("write error type = %T, want *HostArgumentWriteError", err)
+	}
+	if writeFailure.InputIndex != 2 || !errors.Is(err, primaryFailure) {
+		t.Fatalf("primary write failure = %#v; want argument 2 and original cause", writeFailure)
+	}
+	if writeFailure.StorageMayBeInconsistent() || len(writeFailure.RollbackErrors) != 0 {
+		t.Fatalf("rollback status = %#v; want successful restoration of every location", writeFailure)
+	}
+	for name, item := range map[string]struct {
+		ref *hostScalarTransactionReference
+		want int64
+	}{"first": {first, 10}, "second": {second, 20}} {
+		got, valueErr := item.ref.value.Int64()
+		if valueErr != nil || got != item.want {
+			t.Fatalf("%s Host storage after rollback = %v, %v; want original %d", name, item.ref.value, valueErr, item.want)
+		}
+		if item.ref.reads != 1 || item.ref.writes != 2 {
+			t.Fatalf("%s Host reads/writes = %d/%d, want one snapshot and commit/rollback writes", name, item.ref.reads, item.ref.writes)
+		}
+	}
+}
