@@ -2986,3 +2986,185 @@ func TestStandardModuleHostByRefEnumArrayReDimPreservePartialWriteFailureRestore
 	}
 }
 
+func TestStandardModuleHostByRefUDTAliasesReDimPreservePartialWriteFailureRestoresSharedStorage(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	originalBounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	module := &ast.Module{
+		Name: "HostUDTAliasPreserveRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			procedure("ResizeAliases", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Record"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Record"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve first(-1 To 3): ReDim Preserve second(-1 To 4)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	ctx.currentModule = ctx.modules["hostudtaliaspreserverollback"]
+	identity := ctx.userTypeIdentity("Record")
+	if identity == "" {
+		t.Fatal("failed to resolve UDT declaration identity")
+	}
+	defaultValue := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(0)})
+	array, err := runtime.ArrayWithBounds(originalBounds, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range map[int64]int64{-1: 11, 0: 22, 1: 33} {
+		value := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(want)})
+		if err := array.SetArrayAt([]int64{index}, value); err != nil {
+			t.Fatalf("initialize UDT array(%d): %v", index, err)
+		}
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "host-udt-alias-preserve-rollback",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: defaultValue.Clone(),
+			ElementTypeIdentity: identity,
+			Bounds: append([]runtime.ArrayBound(nil), originalBounds...),
+		},
+		failAfterWrites: map[int]bool{1: true},
+	}
+	first := &hostArrayAliasMetadataReference{storage: storage, identity: storage.identity, metadata: storage.metadata.Clone()}
+	second := &hostArrayAliasMetadataReference{storage: storage, identity: storage.identity, metadata: storage.metadata.Clone()}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostUDTAliasPreserveRollback", "ResizeAliases", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil || !strings.Contains(err.Error(), "after mutation") {
+		t.Fatalf("aliased UDT Preserve write error = %v, want injected partial-write failure", err)
+	}
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) || writeFailure.InputIndex != 1 || writeFailure.StorageMayBeInconsistent() {
+		t.Fatalf("aliased UDT write failure = %#v; want first input and successful restoration", writeFailure)
+	}
+	if storage.reads != 1 || storage.writes != 2 || first.identityCalls != 1 || second.identityCalls != 1 {
+		t.Fatalf("shared storage lifecycle reads/writes=%d/%d, identity calls=%d/%d; want 1/2 and 1/1",
+			storage.reads, storage.writes, first.identityCalls, second.identityCalls)
+	}
+	gotBounds, boundsErr := storage.value.ArrayBounds()
+	if boundsErr != nil || !equalHostArrayBounds(gotBounds, originalBounds) ||
+		!equalHostArrayBounds(storage.metadata.Bounds, originalBounds) {
+		t.Fatalf("shared UDT bounds after rollback = %#v / %#v (%v), want %#v",
+			gotBounds, storage.metadata.Bounds, boundsErr, originalBounds)
+	}
+	metadataName, nameErr := storage.metadata.ElementDefault.UserDefinedTypeName()
+	metadataIdentity, identityErr := storage.metadata.ElementDefault.UserDefinedTypeIdentity()
+	if nameErr != nil || identityErr != nil || !strings.EqualFold(metadataName, "Record") ||
+		metadataIdentity != identity || storage.metadata.ElementTypeIdentity != identity {
+		t.Fatalf("shared UDT metadata after rollback = %q/%q (%v/%v), type identity %q; want Record/%q",
+			metadataName, metadataIdentity, nameErr, identityErr, storage.metadata.ElementTypeIdentity, identity)
+	}
+	for index, want := range map[int64]int64{-1: 11, 0: 22, 1: 33} {
+		value, valueErr := storage.value.ArrayAt([]int64{index})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		name, typeErr := value.UserDefinedTypeName()
+		gotIdentity, identityErr := value.UserDefinedTypeIdentity()
+		field, fieldErr := value.Field("Value")
+		number, numberErr := field.Int64()
+		if typeErr != nil || identityErr != nil || fieldErr != nil || numberErr != nil ||
+			!strings.EqualFold(name, "Record") || gotIdentity != identity || number != want {
+			t.Fatalf("shared UDT array(%d) after rollback = %q/%q (%v/%v), field %v (%v), want Record/%q Value=%d",
+				index, name, gotIdentity, typeErr, identityErr, field, numberErr, identity, want)
+		}
+	}
+}
+
+func TestStandardModuleHostByRefEnumAliasesReDimPreservePartialWriteFailureRestoresSharedStorage(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	originalBounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	module := &ast.Module{
+		Name: "HostEnumAliasPreserveRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			procedure("ResizeAliases", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Mode"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Mode"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve first(-1 To 3): ReDim Preserve second(-1 To 4)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	ctx.currentModule = ctx.modules["hostenumaliaspreserverollback"]
+	_, identity := ctx.declaredEnumType(&ast.TypeReference{Name: "Mode"})
+	if identity == "" {
+		t.Fatal("failed to resolve Enum declaration identity")
+	}
+	defaultValue, err := runtime.Long(0).WithEnumType("Mode", identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	array, err := runtime.ArrayWithBounds(originalBounds, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, raw := range map[int64]int64{-1: 0, 0: 1, 1: 0} {
+		value, valueErr := runtime.Long(raw).WithEnumType("Mode", identity)
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		if err := array.SetArrayAt([]int64{index}, value); err != nil {
+			t.Fatalf("initialize Enum array(%d): %v", index, err)
+		}
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "host-enum-alias-preserve-rollback",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: defaultValue.Clone(),
+			ElementTypeIdentity: identity,
+			Bounds: append([]runtime.ArrayBound(nil), originalBounds...),
+		},
+		failAfterWrites: map[int]bool{1: true},
+	}
+	first := &hostArrayAliasMetadataReference{storage: storage, identity: storage.identity, metadata: storage.metadata.Clone()}
+	second := &hostArrayAliasMetadataReference{storage: storage, identity: storage.identity, metadata: storage.metadata.Clone()}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostEnumAliasPreserveRollback", "ResizeAliases", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil || !strings.Contains(err.Error(), "after mutation") {
+		t.Fatalf("aliased Enum Preserve write error = %v, want injected partial-write failure", err)
+	}
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) || writeFailure.InputIndex != 1 || writeFailure.StorageMayBeInconsistent() {
+		t.Fatalf("aliased Enum write failure = %#v; want first input and successful restoration", writeFailure)
+	}
+	if storage.reads != 1 || storage.writes != 2 || first.identityCalls != 1 || second.identityCalls != 1 {
+		t.Fatalf("shared storage lifecycle reads/writes=%d/%d, identity calls=%d/%d; want 1/2 and 1/1",
+			storage.reads, storage.writes, first.identityCalls, second.identityCalls)
+	}
+	gotBounds, boundsErr := storage.value.ArrayBounds()
+	if boundsErr != nil || !equalHostArrayBounds(gotBounds, originalBounds) ||
+		!equalHostArrayBounds(storage.metadata.Bounds, originalBounds) {
+		t.Fatalf("shared Enum bounds after rollback = %#v / %#v (%v), want %#v",
+			gotBounds, storage.metadata.Bounds, boundsErr, originalBounds)
+	}
+	metadataName, metadataIdentity, annotated := storage.metadata.ElementDefault.EnumType()
+	if !annotated || metadataName != "Mode" || metadataIdentity != identity ||
+		storage.metadata.ElementTypeIdentity != identity {
+		t.Fatalf("shared Enum metadata after rollback = %q/%q/%v, element identity %q; want Mode/%q/true",
+			metadataName, metadataIdentity, annotated, storage.metadata.ElementTypeIdentity, identity)
+	}
+	for index, want := range map[int64]int64{-1: 0, 0: 1, 1: 0} {
+		value, valueErr := storage.value.ArrayAt([]int64{index})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		name, gotIdentity, isAnnotated := value.EnumType()
+		number, numberErr := value.Int64()
+		if !isAnnotated || name != "Mode" || gotIdentity != identity || numberErr != nil || number != want {
+			t.Fatalf("shared Enum array(%d) after rollback = %v (%q/%q/%v), %v; want %d Mode/%q",
+				index, value, name, gotIdentity, isAnnotated, numberErr, want, identity)
+		}
+	}
+}
+
