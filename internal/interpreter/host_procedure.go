@@ -129,9 +129,14 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	// alias pass does not call adapter identity methods a second time.
 	argumentIdentity := make(map[int]string)
 	for inputIndex, parameterIndex := range positions {
-		if parameterIndex < 0 { continue }
+		if parameterIndex < 0 {
+			continue
+		}
 		parameter, input := parameters[parameterIndex], supplied[inputIndex]
-		if parameter.Passing != ast.ByRef || input.Value.Kind() == runtime.MissingKind || (!parameter.IsArray && len(parameter.Dimensions) == 0) { continue }
+		if parameter.Passing != ast.ByRef || input.Value.Kind() == runtime.MissingKind ||
+			(!parameter.IsArray && len(parameter.Dimensions) == 0) {
+			continue
+		}
 		arrayReference, ok := input.Reference.(runtime.ArrayArgumentReference)
 		if !ok || arrayReference == nil {
 			return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array parameter %s requires ArrayArgumentReference metadata", ErrUnsupportedArgument, parameter.Name)
@@ -155,13 +160,17 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		if !cached {
 			var err error
 			metadata, err = arrayReference.ArrayMetadata()
-			if err != nil { return runtime.Variant{}, updated, fmt.Errorf("read Host array metadata for %s: %w", parameter.Name, err) }
+			if err != nil {
+				return runtime.Variant{}, updated, fmt.Errorf("read Host array metadata for %s: %w", parameter.Name, err)
+			}
 			metadata = metadata.Clone()
 			if identity != "" {
 				arrayMetadataByIdentity[identity] = metadata.Clone()
 			}
 		}
-		if err := c.validateHostArrayArgumentMetadata(parameter, metadata); err != nil { return runtime.Variant{}, updated, err }
+		if err := c.validateHostArrayArgumentMetadata(parameter, metadata); err != nil {
+			return runtime.Variant{}, updated, err
+		}
 		arrayMetadata[inputIndex] = metadata.Clone()
 	}
 
@@ -205,6 +214,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			aliasName[identity] = parameter.Name
 		}
 	}
+
 	type hostStage struct {
 		reference runtime.ArgumentReference
 		original runtime.Variant
