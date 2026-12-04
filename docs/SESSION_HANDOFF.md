@@ -3967,3 +3967,8 @@
 - 提交：e62ed0f3、dc8092d8、41021d9f、6b708e92。
 - 未验证边界：无括号的隐式默认值转换、默认属性链式表达式、PutRef 的对象身份写回、多个继承接口出现同名 default metadata 时的歧义诊断。
 - CI 最新 run 47260027372 仍显示 failure，但 jobs API 没有 steps 且日志不可下载；目前没有有效的 Go test/gofmt/vet 结果，不得声称通过。
+## 2026-12-04 — Default Property Set identity regression
+- Added TestExternalDefaultMemberPropertySetPreservesObjectIdentity to exercise `Set items(4) = child` through a CoClass default interface and default Property PutRef accessor.
+- The fake Automation host verifies DISPATCH_PROPERTYPUTREF selection, index argument value, and pointer identity of the final rhs object. This guards against accidental Let coercion or object cloning at the dispatch boundary.
+- Test commit: cb7199b3.
+- Remaining work: Nothing handling; named/optional index arguments; provider-level DISPID_VALUE mapping; default member expression chains and broader inherited-interface conflict semantics.
