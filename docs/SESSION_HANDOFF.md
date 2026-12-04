@@ -1,3 +1,13 @@
+## 2026-12-05 — 真实 VBA Host ByRef Dispatch 失败路径
+
+- 在 `internal/interpreter/host_member_test.go` 新增 `TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue`。
+- 测试从真实 VBA 源码经 Lexer / Parser / 模块注册执行 `TryIncrement(obj, counter)`，再进入 TypeLib Host Dispatch；Host 收到带 live ByRef Reference 的参数后，在未修改引用值的前提下返回原始错误。
+- 断言原始 Host 错误可通过 `errors.Is` 穿透 VBA 调用链，Host 确实收到 ByRef 引用，调用方变量仍保持 7。该测试只证明 Host 拒绝且未写入时的传播/状态保持，不宣称对 Host 已发生的部分副作用具备自动回滚能力。
+- 提交：`ef5f50381ab174dd1684860f5104cb74f991d181`。提交后查询暂未返回 push workflow run；未取得 Go 1.23 编译/测试结果，待 CI 或本地可信工具链验收。
+- 下一步：扩展同一真实源码路径的 Host 写入后失败场景，明确部分副作用语义；随后补充调用方错误处理（`On Error`）对 Host 错误的 Err 状态/继续执行行为。
+
+---
+
 ## 2026-12-05 — 本轮交付：Host ByRef 回滚错误断言与 CI Runner 复核
 
 - 已检查默认分支：仅发现 `main`，继续直接在 `main` 上工作。
