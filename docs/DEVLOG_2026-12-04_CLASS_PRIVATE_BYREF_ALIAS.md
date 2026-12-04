@@ -11,3 +11,5 @@
 
 - Positive counterpart added: `TestClassHostByRefAliasAcceptsSamePrivateUDTDeclaration`. Two ByRef parameters declared with the same class-private `Payload` UDT share one Host reference; mutations through both names are expected to be visible in the shared staged UDT value, with exactly one Host read and one Host write. Commits: `7000b6e` (test), `2537bf9` (use the public `Variant.Field` accessor).
 - CI follow-up: Runs `47359851072`, `47359874563`, and `47359923008` all completed as failure before runner allocation; their Go 1.23 jobs had `runner_id=0` and `steps=[]`. This provides no compiler/test output and does not establish a test-code failure. The test remains unverified until an observable runner executes it.
+
+- Positive Private Enum counterpart added: `TestClassHostByRefAliasAcceptsSamePrivateEnumDeclaration`. Two ByRef parameters of the same class-private `Mode` declaration share one identified Host reference; the test checks one read/one write and preserves the Enum declaration identity in both returned arguments. Commit: `cd2deb0`. CI pending.
