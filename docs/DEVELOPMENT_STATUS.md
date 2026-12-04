@@ -6168,3 +6168,17 @@
 - 提交 `7d0c245` 对应 Actions Run `47328546421`，结论 failure。
 - Job `145025929073` 未返回 steps 与 logs_url；当前仍无法证明 Go Runner 已执行，也无法把失败归因于测试代码。
 - 本轮无本地 Go 工具链执行结果，格式、单测、全量测试与 vet 均未验收。
+
+---
+
+# 2026-12-04 Enum 成员与 Class 类型的跨项目身份闭环
+
+- 新增 `TestQualifiedEnumMembersKeepDeclaringProjectIdentityAndValues`：两个引用库各自导出同名 Enum `Mode`，成员同名但显式起始值不同；验证 `First.API.Mode.Value/Next` 与 `Second.API.Mode.Value/Next` 分别得到 11/12 和 21/22，并且解析出的 EnumMemberSymbol 保留正确的 ProjectIdentity。
+- 修复 `ProjectScopes.ResolveEnumMember`：解析导入 Enum 成员时此前只返回名称、AST 和模块名，丢失所属 Enum、ProjectIdentity 与 DeclarationScope。现在补齐 `ContainerName`、`ProjectIdentity`、`DeclarationScope`，后续常量求值/诊断可继续沿声明来源追踪。
+- 同步修复 `ResolveUDTField` 的字段符号元数据，保留所属 UDT、项目身份和声明 Scope，避免跨项目 UDT 字段同样丢失来源。
+- 更新 `TestResolveImportedEnumMembersAndUDTFields`，明确断言导入 Enum 成员及 UDT 字段的完整声明来源。
+- 新增 `TestQualifiedTypePathSelectsTerminalExposedClassDeclaration`，覆盖引用链中间/终点项目同名且均显式 VB_Exposed 的 Class Module。
+- 修复 `ProjectReferenceResolver.ResolveQualified`：Class Module 自身作为公开类型导出，但不是标准模块，原逻辑只接受标准模块名，导致导出的 ClassSymbol 无法经限定类型路径解析。现在允许精确匹配 ClassSymbol 自身，不会把类实例成员平铺导出。
+- 提交：`f017f9d`（跨项目 Enum 成员值隔离测试）、`2ee422b`（类型成员来源元数据）、`1973d4d`（来源断言）、`22f795d`（Class 多级引用测试）、`8e7f59b`（公开 Class 类型限定解析）。
+- 尚未取得本地 Go 执行结果；必须由可观测 CI Runner 验证 `gofmt`、`go test ./...` 与 `go vet ./...`。此前 CI Job 缺失 steps/logs 的问题仍需关注。
+- 下一步：将跨项目 Class 类型身份进一步用于接收者成员解析（不能只按类名查找当前项目 ClassScope），并补齐 Class 成员可见性、跨项目同名类隔离及运行时实例的端到端测试。
