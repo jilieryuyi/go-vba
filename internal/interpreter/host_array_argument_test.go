@@ -251,7 +251,7 @@ type countingHostArrayReference struct {
 
 func (r *countingHostArrayReference) Read() (runtime.Variant, error) {
 	r.readCalls++
-	return runtime.Array(nil), nil
+	return runtime.Variant{}, nil
 }
 
 func (r *countingHostArrayReference) Write(runtime.Variant) error {
