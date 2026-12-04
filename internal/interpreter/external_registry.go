@@ -335,7 +335,7 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 	}
 	write := func(value runtime.Variant, kind ast.AssignmentKind) error {
 		if arguments == nil {
-			handled, err := c.assignRegisteredExternalMember(object, memberName, nil, value, kind)
+			handled, err := c.assignRegisteredExternalMember(object, memberName, value, kind)
 			if !handled && err == nil {
 				return fmt.Errorf("%w: external property %s has no matching setter", ErrUnsupportedMember, memberName)
 			}
@@ -386,8 +386,7 @@ func (c *EvaluationContext) assignRegisteredExternalSlots(
 }
 
 func (c *EvaluationContext) assignRegisteredExternalMember(
-	object runtime.Object, memberName string, indices []semantic.ExternalArgument,
-	value runtime.Variant, kind ast.AssignmentKind,
+	object runtime.Object, memberName string, value runtime.Variant, kind ast.AssignmentKind,
 ) (bool, error) {
 	expected := typelib.InvokePropertyPut
 	if kind == ast.SetAssignment { expected = typelib.InvokePropertyPutRef }
@@ -396,11 +395,7 @@ func (c *EvaluationContext) assignRegisteredExternalMember(
 	if bound.Member.InvokeKind != expected {
 		return true, fmt.Errorf("%w: %s.%s is %s, assignment requires %s", ErrUnsupportedMember, bound.TypeName, bound.Member.Name, bound.Member.InvokeKind, expected)
 	}
-	valueParameter, err := externalPropertyValueParameter(bound)
-	if err != nil { return true, err }
-	supplied := append([]semantic.ExternalArgument(nil), indices...)
-	supplied = append(supplied, semantic.ExternalArgument{Name: valueParameter, Value: value.Clone()})
-	return c.invokeBoundExternalMember(object, bound, supplied)
+	return c.assignRegisteredExternalSlots(object, bound, nil, value)
 }
 
 func (c *EvaluationContext) assignRegisteredExternalIndexedMember(
