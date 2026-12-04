@@ -7969,3 +7969,4 @@
 - 复核 `TestHostProcedureVersionedArrayLeasePreventsLostUpdatesAcrossContexts` 后发现并修正了并发 fixture 中的 gofmt 字段对齐问题，避免格式检查因新增测试代码失败。提交：`a51795ed341987c837e2e891c5ef777cabe9c9db`。
 - 修正提交触发 Actions Run #6007，仍在约 3 秒内失败；Jobs API 返回空 steps，Check Run annotations 计数为 1，但当前 GitHub connector 无法读取 annotations endpoint，日志下载仍返回 BlobNotFound。不能确认失败原因，也不能声称 gofmt 或测试已通过。
 - 本轮结论：已修正可明确识别的格式问题；仍需获取可读的 CI annotation/log，或在可用 Go 1.23 环境执行 `gofmt -l .`、定向测试、`go test ./...`、`go test -race ./...` 与 `go vet ./...`。
+- 并发回归断言进一步加强：除最终值、snapshot/CAS 次数外，精确校验 200 次版本 token 递进及数组 Bounds 元数据未漂移。提交：`38028a902bdc26690c9d7587f6d35acf4fbc4d35`。
