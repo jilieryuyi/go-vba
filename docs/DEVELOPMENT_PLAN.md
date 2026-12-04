@@ -2684,6 +2684,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 定向、全量、race、vet 验收并取得真实 workflow steps/logs。
 - 实现提交：d38c17a32d66c759ea821eca45256fe99974ea65；测试提交：67a7b06328596b66987c34d7cdc04588d4d8d5b2。
 - 当前仅实现与文档已提交；对应回归测试和运行验收尚未完成，不得标记为兼容性验收通过。
+- 补充空事务身份拒绝回归：`TestHostProcedureRejectsEmptyScalarLeaseTransactionIdentity`；异事务域拒绝回归：`TestHostProcedureRejectsLeaseAndVersionedScalarAliasesFromDifferentTransactions`。
+- 最新测试提交：`7253dc2c52556119d3dc81d842434bc849f08e00`；CI Run #6118 仍 failure，Jobs API 返回 steps=null，日志下载不可用，不能定位为代码失败或环境失败。
+
 ### P10-HOST-VERSIONED-ARRAY-SNAPSHOT-VALUE-INTEGRITY — 原子快照值与元数据一致性
 
 - [x] 增加 VersionedArray Adapter 返回非数组值、Value rank/bounds 与 metadata 不一致、元素默认声明与 metadata 不一致的回归测试。
