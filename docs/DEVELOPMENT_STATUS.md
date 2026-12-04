@@ -1,3 +1,15 @@
+## 2026-12-05 — Automation Event ByRef 跨包装器别名身份
+
+- Runtime 新增可选接口 `runtime.AutomationEventReferenceIdentity`。Automation Event Adapter 可为不同 Go wrapper 提供同一个稳定、可比较的底层存储身份；不实现该接口的旧 Adapter 保持兼容，仍按可比较的 DispatchReference 实例身份识别别名。
+- Interpreter 的 `writeBackAutomationEventArguments` 将别名身份用于事务快照与失败回滚：同一物理存储只读取一次快照；成功写回仍按 VBA 参数顺序逐个提交；失败时同一身份只回滚一次，避免多个 wrapper 对同一底层存储重复回滚。
+- 新增两项测试：不同 wrapper 共享 identity 时只做一次快照且按参数顺序写入；第二个 wrapper 写入失败时通过共享 identity 回滚一次并恢复原始值。
+- 代码提交：Runtime `d8ef27c`；Interpreter `da64f0e`；测试 `89bd575`。
+- 当前边界：identity 必须在一次事件分发期间稳定、非 nil、可比较，并在同一事件源内唯一。无效/不可比较 identity 不参与跨 wrapper 合并；旧接口仍可用。该接口是适配器提供的身份声明，不会通过反射猜测不同 wrapper 的底层存储关系。
+- 未在本地执行 Go 工具链。Actions Run #5598（47399977950）失败，但 Job 145275481135 的 `steps=null`、`logs_url=null`，没有可诊断日志；不能判定 gofmt、定向测试、全量测试或 vet 的实际结果，也不能标记通过。
+- 任务统计口径：本轮计划新增 5 项，其中 4 项实现与回归测试已交付，CI 验收 1 项未完成。当前计划任务完成率为 537/912（58.9%）；该比例仅代表登记任务交付率，不代表 VBA 兼容率。
+
+---
+
 ## 2026-12-05 — Automation ByRef 快照失败与 Handler 失败隔离
 
 - 新增 \`TestAutomationEventByRefSnapshotFailurePreventsAllWrites\`（代码提交 \`0ab6db8\`）：第二个参数读取快照失败时，验证第一个参数也没有被写入，且底层引用保持原值。当前实现先完成全部快照，再进入写入阶段，此测试将其固定为回归约束。
