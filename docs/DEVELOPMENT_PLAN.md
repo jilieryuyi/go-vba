@@ -2533,3 +2533,14 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 覆盖数组补偿 CAS 已恢复 Value/metadata 后发生 panic：保留 rollback AdapterPanic 与 panic payload，标记存储状态不确定，且不使用旧 token 重试。
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
 - **测试提交：** `83b578304ec77c33454246c449d548a1bb688263`、`237193911e55794a30ae42c41ea46395d5c50dab`。
+
+
+### P10-HOST-MULTI-ARRAY-COMPENSATION — 多数组 location 部分提交与逆序补偿
+
+- [x] 覆盖第一个 VersionedArray location CAS 成功、第二个数组 location CAS 返回冲突的部分提交场景。
+- [x] 验证第一个 location 使用首次提交返回的新 token 执行补偿 CAS。
+- [x] 验证补偿恢复原始 Array Value bounds 与完整 metadata，且成功补偿不报告 storage inconsistency。
+- [x] 验证冲突的第二个 location 按 CAS 契约不发生修改、不执行不安全的 legacy rollback。
+- [x] 覆盖前序数组提交后续标量失败时，数组 rollback CAS 自身 panic 的错误聚合与未知状态标记。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
+- **测试提交：** `3d85bab92b37a799d26ed60749436224ed2c9eb1`、`e9b641b3e47780322fced086af9555d9a864bfee`。
