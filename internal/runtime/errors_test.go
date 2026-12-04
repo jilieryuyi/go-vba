@@ -112,3 +112,40 @@ func TestVBAErrorNumberFromHRESULT(t *testing.T) {
 	}
 }
 
+
+
+func TestMapErrorUsesPreservedHRESULTAtRuntimeBoundary(t *testing.T) {
+	cause := errors.New("Automation dispatch rejected the argument")
+	native := NewHRESULTError(int32(uint32(0x80020005)), cause)
+	mapped := MapError(native)
+	if mapped.Number != 13 || mapped.Description != "Type mismatch" {
+		t.Fatalf("MapError(HRESULT) = %#v, want VBA error 13", mapped)
+	}
+	if !errors.Is(mapped, cause) {
+		t.Fatal("mapped HRESULT error did not preserve its native cause")
+	}
+
+	host := NewHostError(0, "", "Office.Range.Value", "office-help.chm", 23, native)
+	mapped = MapError(host)
+	if mapped.Number != 13 || mapped.Description != "Type mismatch" {
+		t.Fatalf("MapError(HostError(HRESULT)) = %#v, want VBA error 13", mapped)
+	}
+	if mapped.Source != "Office.Range.Value" || mapped.HelpFile != "office-help.chm" || mapped.HelpContext != 23 {
+		t.Fatalf("host metadata lost while mapping HRESULT: %#v", mapped)
+	}
+
+	// An explicit host-selected VBA number remains authoritative.
+	override := NewHostError(91, "host-selected object error", "Office.Range", "", 0, native)
+	mapped = MapError(override)
+	if mapped.Number != 91 || mapped.Description != "host-selected object error" {
+		t.Fatalf("explicit HostError metadata did not override HRESULT: %#v", mapped)
+	}
+
+	// Unknown HRESULTs remain application-defined and retain their cause.
+	unknownCause := errors.New("unknown native failure")
+	unknown := NewHRESULTError(int32(uint32(0x80040001)), unknownCause)
+	mapped = MapError(unknown)
+	if mapped.Number != ErrNumberApplicationDefined || !errors.Is(mapped, unknownCause) {
+		t.Fatalf("unknown HRESULT mapping = %#v; want application-defined with preserved cause", mapped)
+	}
+}
