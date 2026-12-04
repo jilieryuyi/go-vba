@@ -2780,3 +2780,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证多个 release 均失败时仍按 LIFO 尝试释放全部 Lease，held 计数归零，已经完成的 Host 写回不被错误报告为未提交。
 - [ ] Go 1.23 CI 定向测试、全量测试、race 与 vet 验收。
 - **测试提交：** c1f555391c1898248fbd5aa24459947e726d6422。
+
+### P10-HOST-PANIC-MULTI-LEASE-CLEANUP — Invocation panic 与多 Lease 清理失败
+
+- [x] 新增 `TestHostProcedurePanicPreservesMultipleLeaseReleaseFailures`：Host Read panic 与两个 Lease release error 同时发生时，验证原始 panic payload 保留，两个 cleanup 原因均可由 `errors.Is` 检索。
+- [x] 验证 `errors.As` 可取得 `HostArgumentLeaseReleaseError`，panic 发生在写回前时 `WritesCommitted=false`，且所有 Lease 按 LIFO 释放、无 Host 写回。
+- [ ] Go 1.23 定向测试、全量测试、race 与 vet 验收。
+- **测试提交：** d4ca7e20fc7a9d770c43f276cf9db7cbeb0994b9。
