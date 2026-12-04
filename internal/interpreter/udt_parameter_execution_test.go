@@ -211,3 +211,41 @@ func TestByRefUDTArrayParameterRejectsDifferentElementType(t *testing.T) {
 		t.Fatal("expected ByRef UDT array element type mismatch")
 	}
 }
+
+
+func TestByRefUDTArrayParameterRejectsUnallocatedForeignProjectArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTArrayProjectBoundary",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record",
+				Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+			procedure("ConsumeRecords", ast.SubProcedure,
+				[]*ast.Parameter{{
+					Name: "items", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"},
+					IsArray: true, Dimensions: []*ast.ArrayBound{{}},
+				}}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	foreignRecord := runtime.UserDefinedValueWithIdentity(
+		"Record", "another-project.record",
+		map[string]runtime.Variant{"Value": runtime.Long(0)},
+	)
+	foreignArray := runtime.UnallocatedArrayWithDefault(foreignRecord)
+	if err := ctx.DeclareVariable("foreignItems", foreignArray); err != nil {
+		t.Fatal(err)
+	}
+
+	err := ctx.Execute([]ast.Statement{
+		&ast.ExpressionStatement{Expression: parseExpressionForContext("ConsumeRecords(foreignItems)")},
+	})
+	if err == nil {
+		t.Fatal("expected unallocated foreign-project UDT array to be rejected by typed ByRef parameter")
+	}
+}
