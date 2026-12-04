@@ -786,3 +786,53 @@ func TestWithEventsHandlerSuffixUsesCaseFoldedIdentifier(t *testing.T) {
 		t.Fatalf("Unicode WithEvents handler value = %d, want 73", got)
 	}
 }
+
+
+func TestWithEventsLocalHandlerRecoveryDoesNotStopNextSubscriber(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceClass := &ast.Module{
+		Name: "MultiSinkRecoverySource", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("RaiseEvent Changed(value)")},
+		},
+	}
+	makeSink := func(name, body string) *ast.Module {
+		return &ast.Module{Name: name, Kind: ast.ClassModule, Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "MultiSinkRecoverySource", IsObject: true}}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "seen", Type: longType}, {Name: "captured", Type: longType}}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext(body)},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach", Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "MultiSinkRecoverySource", IsObject: true}, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set source = item")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Seen", ReturnType: longType, Body: parseStatementsForContext("Seen = seen")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Captured", ReturnType: longType, Body: parseStatementsForContext("Captured = captured")},
+		}}
+	}
+	firstClass := makeSink("MultiSinkRecoveryFirst", "On Error GoTo Failed\nErr.Raise 779, \"First.Subscriber\", \"locally handled\"\nseen = value\nExit Sub\nFailed:\ncaptured = Err.Number\nResume Next")
+	secondClass := makeSink("MultiSinkRecoverySecond", "seen = value")
+	for _, module := range []*ast.Module{sourceClass, firstClass, secondClass} {
+		if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("New MultiSinkRecoverySource"))
+	if err != nil { t.Fatal(err) }
+	first, err := ctx.Evaluate(parseExpressionForContext("New MultiSinkRecoveryFirst"))
+	if err != nil { t.Fatal(err) }
+	second, err := ctx.Evaluate(parseExpressionForContext("New MultiSinkRecoverySecond"))
+	if err != nil { t.Fatal(err) }
+	for name, value := range map[string]runtime.Variant{"source": source, "first": first, "second": second} {
+		if err := ctx.DeclareVariable(name, value); err != nil { t.Fatal(err) }
+	}
+	if err := ctx.Execute(parseStatementsForContext("first.Attach(source)\nsecond.Attach(source)")); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("source.Fire(41)")); err != nil {
+		t.Fatalf("locally handled error from first WithEvents subscriber stopped dispatch: %v", err)
+	}
+	for _, item := range []struct{name string; want int64}{
+		{"first.Seen", 41}, {"second.Seen", 41}, {"first.Captured", 779},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(item.name))
+		if err != nil { t.Fatal(err) }
+		got, err := value.Int64()
+		if err != nil { t.Fatal(err) }
+		if got != item.want { t.Errorf("%s = %d, want %d", item.name, got, item.want) }
+	}
+}
