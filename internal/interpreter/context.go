@@ -2463,6 +2463,26 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
 		}
 		value := argument.value
+		isArrayParameter := parameter.IsArray || len(parameter.Dimensions) > 0
+		if isArrayParameter {
+			if value.Kind() != runtime.ArrayKind || argument.cell == nil || !argument.cell.arrayDeclared {
+				return runtime.Variant{}, fmt.Errorf("%w: ByVal array parameter %s requires a declared array argument", ErrUnsupportedArgument, parameter.Name)
+			}
+			if bounds, boundsErr := value.ArrayBounds(); boundsErr != nil {
+				return runtime.Variant{}, fmt.Errorf("%w: inspect ByVal array parameter %s: %v", ErrUnsupportedArgument, parameter.Name, boundsErr)
+			} else if len(bounds) > 0 && len(bounds) != len(parameter.Dimensions) {
+				return runtime.Variant{}, fmt.Errorf("%w: ByVal array parameter %s requires %d dimensions, got %d", ErrUnsupportedArgument, parameter.Name, len(parameter.Dimensions), len(bounds))
+			}
+			if objectType := c.declaredObjectType(parameter.Type); objectType != "" {
+				if !strings.EqualFold(argument.cell.arrayElementObjectType, objectType) {
+					return runtime.Variant{}, fmt.Errorf("%w: ByVal array parameter %s requires %s elements, got %s", ErrObjectTypeMismatch, parameter.Name, objectType, argument.cell.arrayElementObjectType)
+				}
+				expectedIdentity := c.declaredObjectIdentity(parameter.Type)
+				if expectedIdentity != "" && argument.cell.arrayElementObjectIdentity != expectedIdentity {
+					return runtime.Variant{}, fmt.Errorf("%w: ByVal array parameter %s requires object identity %s, got %s", ErrObjectTypeMismatch, parameter.Name, expectedIdentity, argument.cell.arrayElementObjectIdentity)
+				}
+			}
+		}
 		objectType := c.declaredObjectType(parameter.Type)
 		if err := validateObjectType(value, objectType); err != nil {
 			return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
@@ -2506,6 +2526,31 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		}
 		if err := frame.Declare(parameter.Name, value, false); err != nil {
 			return runtime.Variant{}, err
+		}
+		if isArrayParameter {
+			cell, err := frame.findVariable(parameter.Name)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			cell.arrayDeclared = true
+			cell.arrayElementObjectType = c.declaredObjectType(parameter.Type)
+			cell.arrayElementObjectIdentity = c.declaredObjectIdentity(parameter.Type)
+			cell.arrayElementDefault, _, _, err = c.variableDefault(parameter.Type)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if enumType, enumIdentity := c.declaredEnumType(parameter.Type); enumType != "" {
+				cell.declaredEnumType = enumType
+				cell.declaredEnumIdentity = enumIdentity
+			}
+			if udtType := c.declaredUDTType(parameter.Type); udtType != "" {
+				cell.arrayElementDefault, err = c.variableDefaultValue(parameter.Type)
+				if err != nil {
+					return runtime.Variant{}, err
+				}
+				cell.declaredUDTType = udtType
+				cell.declaredUDTIdentity = c.userTypeIdentity(udtType)
+			}
 		}
 		if isVariantParameter(parameter) {
 			cell, err := frame.findVariable(parameter.Name)
