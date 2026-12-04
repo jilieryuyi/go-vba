@@ -1,3 +1,11 @@
+# 2026-12-04 CI 诊断：Go Actions 未启动 Runner
+
+- Nested UDT array commits `dd7b128` / `aef9d42` 对应的 Go 1.23 Actions Run `47338169281`、`47338194601` 均在 1–2 秒内结束为 failure。
+- 两个 Job 均 `runner_id=0`、`runner_name` 为空、`steps=[]`，没有开始时间间隔，也没有可读执行步骤；因此这不是可归因于 Go 编译或测试断言的结果。
+- 本轮没有本地 Go 工具链执行环境，不能声称 `gofmt`、定向测试、`go test ./...` 或 `go vet ./...` 通过。代码继续标记为未验收。
+
+---
+
 # 2026-12-04 Runtime nested UDT array identity validation
 
 - `runtime.Variant.SetArrayAt` previously checked only the outer UDT name/identity. A same-identity outer UDT could therefore carry a nested UDT or nested UDT-array value from another declaration.
