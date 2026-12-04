@@ -440,8 +440,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		bound *semantic.BoundExternalMember
 	}
 	type pendingObjectType struct {
-		key  string
-		name string
+		key      string
+		name     string
+		baseType string
 	}
 	pendingObjectTypes := make([]pendingObjectType, 0)
 	seenObjectTypes := make(map[string]bool)
@@ -456,7 +457,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 					return fmt.Errorf("external type library registration: duplicate object type %s across registered libraries", externalType.Name)
 				}
 				seenObjectTypes[key] = true
-				pendingObjectTypes = append(pendingObjectTypes, pendingObjectType{key: key, name: externalType.Name})
+				pendingObjectTypes = append(pendingObjectTypes, pendingObjectType{
+					key: key, name: externalType.Name, baseType: normalizeIdentifier(externalType.BaseType),
+				})
 			}
 			for memberIndex := range externalType.Members {
 				member := &externalType.Members[memberIndex]
@@ -546,6 +549,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 	}
 	// Preflight every target context. No writes occur until all contexts pass.
 	for _, current := range contexts {
+		if err := validateExternalObjectBaseGraph(current.externalObjectBases, pendingObjectTypes); err != nil {
+			return fmt.Errorf("external type library registration: %w", err)
+		}
 		for _, item := range pendingObjectTypes {
 			if current.classes[item.key] != nil || current.lookupUserType(item.name) != nil {
 				return fmt.Errorf("external type library registration: object type %s conflicts with a VBA class or UDT", item.name)
@@ -578,8 +584,14 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		if current.externalObjectTypes == nil {
 			current.externalObjectTypes = make(map[string]string)
 		}
+		if current.externalObjectBases == nil {
+			current.externalObjectBases = make(map[string]string)
+		}
 		for _, item := range pendingObjectTypes {
 			current.externalObjectTypes[item.key] = item.name
+			if item.baseType != "" {
+				current.externalObjectBases[item.key] = item.baseType
+			}
 		}
 		if current.externalMembers == nil {
 			current.externalMembers = make(map[string]map[string]map[string]*semantic.BoundExternalMember)
@@ -685,4 +697,47 @@ func (c *EvaluationContext) evaluateExternalEnumMember(enumName, memberName stri
 	value, ok := enum.Members[normalizeIdentifier(memberName)]
 	if !ok { return runtime.Variant{}, true, fmt.Errorf("%w: %s.%s", ErrUnknownIdentifier, enumName, memberName) }
 	return value.Clone(), true, nil
+}
+
+
+func validateExternalObjectBaseGraph(existing map[string]string, pending []struct {
+	key      string
+	name     string
+	baseType string
+}) error {
+	bases := make(map[string]string, len(existing)+len(pending))
+	for key, base := range existing {
+		bases[key] = base
+	}
+	for _, item := range pending {
+		if item.baseType != "" {
+			bases[item.key] = item.baseType
+		}
+	}
+	state := make(map[string]uint8, len(bases))
+	var visit func(string) error
+	visit = func(key string) error {
+		switch state[key] {
+		case 1:
+			return fmt.Errorf("cyclic external object type inheritance involving %s", key)
+		case 2:
+			return nil
+		}
+		state[key] = 1
+		if parent := bases[key]; parent != "" {
+			if _, known := bases[parent]; known {
+				if err := visit(parent); err != nil {
+					return err
+				}
+			}
+		}
+		state[key] = 2
+		return nil
+	}
+	for key := range bases {
+		if err := visit(key); err != nil {
+			return err
+		}
+	}
+	return nil
 }
