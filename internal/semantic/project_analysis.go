@@ -26,7 +26,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 	if err != nil {
 		return nil, err
 	}
-	referenceScope := NewScope("project reference aliases", ProjectScope, scopes.Project)
+	referenceScope := NewScope("project reference aliases", ProjectScope, scopes.TypeLibraries)
 	for _, reference := range model.References {
 		if reference.Name == "" {
 			continue
