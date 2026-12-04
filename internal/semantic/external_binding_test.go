@@ -84,8 +84,8 @@ func TestBindExternalArgumentsDistinguishesOmittedOptionalFromEmpty(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if slots[1].Missing || slots[1].Value != nil {
-		t.Fatalf("optional defaulted slot = %#v; adapter must apply metadata default", slots[1])
+	if !slots[1].Missing || slots[1].Value != nil {
+		t.Fatalf("omitted Optional slot = %#v; adapter must apply metadata default", slots[1])
 	}
 	// Explicit nil is still an explicitly supplied value, not Missing.
 	slots, err = bound.BindArguments([]ExternalArgument{{Value: "book.xlsx"}, {Name: "mode", Value: nil}})
