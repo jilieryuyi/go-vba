@@ -6258,3 +6258,6 @@
 - 测试提交：`ca98100`。
 - CI Run `47331623475` / Job `145036435251`（Go 1.23）仍 failure，但 Jobs API 没有 steps 和 logs_url；未能确认 Runner 是否真正执行测试。未取得本地 Go 执行结果。
 - 下一步：检查 ByVal 参数数组的值语义是否与 VBA 对数组参数的实际规则一致，重点覆盖过程体修改元素是否影响调用者、数组对象引用是否正确复制，以及函数/Property Get 返回的 typed array 是否携带元素身份。避免把身份修复误扩展成错误的数组复制语义。
+
+- 补充同一回归测试的 ByVal 隔离断言：过程体执行 ReDim / ReDim Preserve / Erase / 元素赋值后，调用者数组仍保持未分配状态，确认参数 frame 修改的是深拷贝数组值；Variant.Clone 对数组递归复制，而其中对象引用仍保留对象身份。测试补充提交：`4a356d7`。
+- 截至本次记录，提交 `4a356d7` 尚未返回关联 workflow run；前一测试提交的 Run `47331623475` 仍为无 steps/logs 的不可诊断 failure。
