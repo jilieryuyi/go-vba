@@ -1074,7 +1074,7 @@ func TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments(t *testing.T)
 				Name: "Item.VB_UserMemId",
 				Value: parseExpressionForContext("0"),
 			}},
-			Declarations: []*ast.Declaration{
+			Declarations: []ast.Declaration{
 				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: objectType}}},
 				&ast.ProcedureDeclaration{
 					Kind: ast.PropertyGetProcedure, Name: "Item", Access: ast.PublicAccess,
