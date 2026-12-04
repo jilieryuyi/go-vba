@@ -2559,6 +2559,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 覆盖 `Resume Label` 大小写不敏感跳转、handler 退出与公开 Err 属性清空，同时保留 `Error()` 最近一次引发错误描述。
 - [x] 覆盖调用方 `On Error Resume Next` 接收嵌套过程 `Err.Raise`：保留 Number/Source/Description 与 `Error()` 最近错误历史，跳过失败调用后继续执行，并验证调用栈恢复。
 - [x] 覆盖子过程错误处理器内部再次执行显式 `Err.Raise`：调用方 handler 接收原始 Number/Source/Description 与 Error() 历史，Resume Next 跳过失败调用，调用栈与 handler 状态恢复。
+- [x] 覆盖子过程在自身 Handler 内执行 `On Error GoTo 0` 后，后续显式 Err.Raise 不再被本地 handler 截获，而是交由调用方 handler 处理；验证错误元数据与调用状态恢复。
 
 ### P10-HOST-ROLLBACK-AGGREGATION-AND-ARRAY-ALIAS — 多重补偿失败与数组别名单次提交
 
