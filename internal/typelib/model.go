@@ -105,6 +105,20 @@ type Type struct {
 	Members           []Member
 }
 
+// Clone returns an independent copy of a type definition, including
+// parameter and source-interface slices.
+func (t *Type) Clone() *Type {
+	if t == nil {
+		return nil
+	}
+	clone := *t
+	clone.Members = cloneMembers(t.Members)
+	if t.SourceInterfaces != nil {
+		clone.SourceInterfaces = append([]string(nil), t.SourceInterfaces...)
+	}
+	return &clone
+}
+
 // Library is a normalized, host-neutral type-library snapshot.
 type Library struct {
 	Identity    Identity
