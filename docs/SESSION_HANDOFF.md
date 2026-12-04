@@ -3564,3 +3564,16 @@
 - 尚无有效 Go Runner 测试结果。
 - 下一步：检查 Reference alias 语义和重复描述兼容性，设计独立的 ReferenceResolver/TypeLibraryProvider 接口；随后处理 VBP 文件路径与旧代码页解码，继续区分 VB6 VBP 与 Office OLE VBA 项目容器。
 
+## 2026-12-04 — Type Library Provider 与 Project 加载首版
+
+- 新增 `internal/typelib`，保持与操作系统、COM/OLE 和具体 Office 内核解耦。
+- 核心模型：`Identity{GUID, Version, LCID}`、`Library`、`Type`、`Member`、`Parameter`；类型分类覆盖 Enum、Record、Interface、Dispatch、CoClass、Alias、Module。
+- `Library.Validate` 检查空名称/GUID、重复类型名、重复成员名和空参数名；FindType/FindMember 按名称不区分大小写查找。
+- `Provider.LoadTypeLibrary(ctx, identity)` 是宿主接入点；`Registry` 是内存 Provider，可用于测试、嵌入数据或适配器预加载元数据。
+- Project 增加 `TypeLibraries []*typelib.Library`；`ResolveTypeLibraries` 按 References 顺序加载 GUID 引用，跳过 Target 非空的 Project 引用与无 GUID 的 opaque 引用，验证返回身份，去重并事务式发布。加载失败、无效元数据、身份不匹配或 context 取消均不发布部分结果。
+- `FindExternalType` 可在已加载库中按引用顺序查找类型；还没有把这些类型/成员映射到 semantic Scope，故不能称为 VBA 源码已经可直接调用外部 COM 成员。
+- 当前没有 Windows OLE/注册表/TypeLib 文件 Provider，也没有调用用户已有 Go Office Kernel；未来可通过 Provider/Adapter 接入，不在 GoVBA 重复实现 Office 内核。
+- 提交：`285ce668`（模型）、`1f0634d2`（Provider/Registry）、`f87e8f60`（模型测试）、`61e028b8`（Project 集成）、`282ad6f6`（Project 测试）、`591e2173`（集成测试）。
+- 测试尚无有效 Go Runner 执行记录。
+- 下一步：先建立 typelib → semantic 导出符号的映射（Enum 常量、CoClass/Interface、方法/属性签名、DISPID/InvokeKind 等），并保留引用别名和优先级；随后实现 Windows Provider 或可注入的外部 TypeLib Provider。不要让 semantic 包反向依赖 Project，先检查现有 Scope/TypeSymbol API。
+
