@@ -824,3 +824,112 @@ func TestSnapshotHostArrayMetadataCacheAcceptsSharedPublicEnumAlias(t *testing.T
 		t.Fatal("metadata preflight unexpectedly touched Host storage")
 	}
 }
+
+
+func TestSnapshotHostArrayMetadataCacheAcceptsSharedPublicUDTAlias(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "SharedAliasUDT",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Access: ast.PublicAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	parameter := &ast.Parameter{Name: "typedValues", Type: udtType("Record"), IsArray: true}
+	identity := ctx.userTypeIdentity("Record")
+	if identity == "" {
+		t.Fatal("Public UDT declaration identity is empty")
+	}
+	defaultValue := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{
+		"Value": runtime.Long(0),
+	})
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: defaultValue,
+		ElementTypeIdentity: identity,
+		Bounds: []runtime.ArrayBound{{Lower: -1, Upper: 1}},
+	}
+	first := &countingHostArrayReference{byRefIdentity: "shared-public-udt", arrayIdentity: "shared-public-udt", metadata: metadata}
+	second := &countingHostArrayReference{byRefIdentity: "shared-public-udt", arrayIdentity: "shared-public-udt", metadata: metadata}
+	snapshots, _, err := ctx.snapshotHostArrayArgumentMetadata([]hostArrayMetadataRequest{
+		{inputIndex: 0, parameter: hostVariantArrayParameter("untypedAlias"), reference: first},
+		{inputIndex: 1, parameter: parameter, reference: second},
+	})
+	if err != nil {
+		t.Fatalf("same Public UDT declaration through shared Host alias rejected: %v", err)
+	}
+	if first.metadataCalls != 1 || second.metadataCalls != 0 {
+		t.Fatalf("shared metadata sampling = %d/%d, want one cached sample", first.metadataCalls, second.metadataCalls)
+	}
+	if len(snapshots) != 2 || !equalHostArrayMetadata(snapshots[0], snapshots[1]) {
+		t.Fatal("shared Public UDT aliases did not receive equivalent metadata snapshots")
+	}
+	if first.readCalls+second.readCalls+first.writeCalls+second.writeCalls != 0 {
+		t.Fatal("metadata preflight unexpectedly touched Host storage")
+	}
+}
+
+func TestSnapshotHostArrayMetadataValidatesTypedDeclarationBeforeVariantAlias(t *testing.T) {
+	for _, kind := range []string{"Enum", "UDT"} {
+		t.Run(kind, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{Name: "TypedFirst" + kind}
+			var parameter *ast.Parameter
+			var elementDefault runtime.Variant
+			var identity string
+			if kind == "Enum" {
+				module.Declarations = []ast.Declaration{
+					&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+				}
+				parameter = &ast.Parameter{Name: "typedValues", Type: &ast.TypeReference{Name: "Mode"}, IsArray: true}
+				_, identity = ctx.declaredEnumType(parameter.Type)
+				var err error
+				elementDefault, err = runtime.Long(0).WithEnumType("Mode", identity)
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				module.Declarations = []ast.Declaration{
+					&ast.UserTypeDeclaration{Name: "Record", Access: ast.PublicAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+				}
+				parameter = &ast.Parameter{Name: "typedValues", Type: udtType("Record"), IsArray: true}
+			}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatal(err)
+			}
+			if kind == "UDT" {
+				identity = ctx.userTypeIdentity("Record")
+				elementDefault = runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{
+					"Value": runtime.Long(0),
+				})
+			}
+			if identity == "" {
+				t.Fatal("declaration identity is empty")
+			}
+			metadata := runtime.ArrayArgumentMetadata{
+				ElementDefault: elementDefault,
+				ElementTypeIdentity: identity,
+				Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+			}
+			first := &countingHostArrayReference{byRefIdentity: "typed-first-" + kind, arrayIdentity: "typed-first-" + kind, metadata: metadata}
+			second := &countingHostArrayReference{byRefIdentity: "typed-first-" + kind, arrayIdentity: "typed-first-" + kind, metadata: metadata}
+			snapshots, _, err := ctx.snapshotHostArrayArgumentMetadata([]hostArrayMetadataRequest{
+				{inputIndex: 0, parameter: parameter, reference: first},
+				{inputIndex: 1, parameter: hostVariantArrayParameter("variantAlias"), reference: second},
+			})
+			if err != nil {
+				t.Fatalf("typed-first alias rejected: %v", err)
+			}
+			if first.metadataCalls != 1 || second.metadataCalls != 0 {
+				t.Fatalf("metadata sampling = %d/%d, want one cached sample", first.metadataCalls, second.metadataCalls)
+			}
+			if len(snapshots) != 2 || !equalHostArrayMetadata(snapshots[0], snapshots[1]) {
+				t.Fatal("typed-first aliases did not receive equivalent snapshots")
+			}
+			if first.readCalls+second.readCalls+first.writeCalls+second.writeCalls != 0 {
+				t.Fatal("typed-first metadata preflight touched Host storage")
+			}
+		})
+	}
+}
