@@ -1077,6 +1077,7 @@ type parsedHostFailingByRefDispatch struct {
 	failure error
 	called bool
 	byRefSeen bool
+	writeBeforeFailure bool
 }
 
 func (*parsedHostFailingByRefDispatch) VBATypeName() string { return "IParsedHostFailingByRefDispatch" }
@@ -1094,8 +1095,14 @@ func (host *parsedHostFailingByRefDispatch) InvokeDispatch(request runtime.Dispa
 	if !host.byRefSeen {
 		return runtime.Variant{}, fmt.Errorf("expected live ByRef argument")
 	}
-	// Simulate a Host method rejecting the operation before changing the
-	// referenced value. The original adapter error must survive VBA dispatch.
+	// Some Host implementations can mutate an argument before reporting
+	// failure. Such external side effects are not implicitly transactional.
+	if host.writeBeforeFailure {
+		if err := argument.Reference.Write(runtime.Long(99)); err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	// The original adapter error must survive VBA dispatch.
 	return runtime.Variant{}, host.failure
 }
 
@@ -1161,6 +1168,10 @@ End Sub
 		t.Fatalf("caller value after Host rejected operation = %v, %v; want unchanged 7", value, valueErr)
 	}
 
+	// In the second call the Host writes through the live ByRef reference
+	// and only then returns an error. Resume Next handles the error but cannot
+	// roll back a side effect already performed by the Host.
+	host.writeBeforeFailure = true
 	if err := ctx.Execute(parseStatementsForContext("TryIncrementHandled(obj, counter)")); err != nil {
 		t.Fatalf("On Error Resume Next did not handle Host dispatch failure: %v", err)
 	}
@@ -1168,7 +1179,7 @@ End Sub
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, valueErr := value.Int64(); valueErr != nil || got != 8 {
-		t.Fatalf("caller value after handled Host failure and continuation = %v, %v; want 8", value, valueErr)
+	if got, valueErr := value.Int64(); valueErr != nil || got != 100 {
+		t.Fatalf("caller value after handled Host failure and continuation = %v, %v; want 100", value, valueErr)
 	}
 }
