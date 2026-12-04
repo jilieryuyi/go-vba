@@ -2,6 +2,7 @@
 
 ## Behavior
 
+- Read each supplied ByRef reference before parameter type binding, and bind from that live snapshot. A stale adapter-provided `Value` field can no longer override caller storage or cause an unrelated conversion error.
 Named host member calls now stage writes to supplied ByRef references for the duration of the VBA procedure.
 
 - Each reference is read once before invocation. The same snapshot initializes the typed parameter cell and is retained for rollback, avoiding a second-read race with mutable host storage.
