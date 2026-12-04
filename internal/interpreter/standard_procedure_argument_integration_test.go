@@ -610,6 +610,63 @@ func (r *hostArrayLifecycleTestReference) ArrayMetadata() (runtime.ArrayArgument
 	return r.metadata.Clone(), nil
 }
 
+func TestStandardModuleHostByRefUnallocatedDynamicArrayCanReDim(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostUnallocatedDynamicArray",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Allocate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim values(0 To 1): values(0) = 41: values(1) = 42"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "unallocated-dynamic-host-array",
+		value: runtime.UnallocatedArrayWithDefault(runtime.Long(0)),
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Fixed: false,
+		},
+	}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostUnallocatedDynamicArray", "Allocate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: storage},
+	})
+	if err != nil {
+		t.Fatalf("invoke procedure with unallocated dynamic Host array: %v", err)
+	}
+	if storage.reads != 1 || storage.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", storage.reads, storage.writes)
+	}
+	bounds, err := storage.value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 1}) {
+		t.Fatalf("Host array bounds after ReDim = %#v, want 0 To 1", bounds)
+	}
+	if len(storage.metadata.Bounds) != 1 || storage.metadata.Bounds[0] != bounds[0] {
+		t.Fatalf("Host metadata bounds after writeback = %#v, want %#v", storage.metadata.Bounds, bounds)
+	}
+	for index, want := range []int64{41, 42} {
+		value, valueErr := storage.value.ArrayAt([]int64{int64(index)})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		got, numberErr := value.Int64()
+		if numberErr != nil || got != want {
+			t.Fatalf("Host array value at %d = %v, %v; want %d", index, value, numberErr, want)
+		}
+	}
+	if len(updated) != 1 || updated[0].Value.Kind() != runtime.ArrayKind {
+		t.Fatalf("updated Host argument = %#v, want returned array value", updated)
+	}
+}
+
+
 func TestStandardModuleHostByRefArrayMutationWritesBackOnce(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
