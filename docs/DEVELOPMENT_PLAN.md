@@ -2431,8 +2431,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 设计依据：`docs/HOST_ARRAY_VERSIONING.md`。本任务组当前均为待实现，不得将设计文档视为 Runtime 能力已落地。
 
-- [ ] 新增可选 Runtime `VersionedArrayArgumentReference` 契约，原子返回 Array Value + 完整 ArrayArgumentMetadata + 非空版本令牌。
-- [ ] 定义数组版本冲突与 token 契约错误，明确普通失败、部分提交和 rollback uncertainty 的区别。
+- [x] 新增可选 Runtime `VersionedArrayArgumentReference` 契约，原子返回 Array Value + 完整 ArrayArgumentMetadata + 非空版本令牌。
+- [x] 定义数组版本冲突与 token 契约错误，明确普通失败、部分提交和 rollback uncertainty 的区别。
 - [ ] Host procedure 对同 identity alias 协商同一个版本化视图；快照前完成 lease 获取，快照后逐个验证所有 VBA 声明。
 - [ ] staging 保存原始 value、完整 metadata 与 version；ReDim/Erase/元素写入只改变 staging。
 - [ ] 实现 value + metadata 的 CompareAndWriteArray，提交时只写一次最终状态。
