@@ -1963,3 +1963,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 扩展到同名 Enum/UDT 分属不同 Project 时的数组赋值与 ByRef 拒绝路径。
 - **当前进展：** 新增模拟后续 host writer 失败的 ReDim/Erase 回滚测试；引用项目 Enum 测试现已同时声明动态数组、执行 ReDim 和赋值，并检查默认值与元素身份。CI Run `47312406789` 当前 queued，尚未验收。
 - **验收：** Go 1.23 下相关回归、全量 `go test ./...` 与 `go vet ./...` 通过。
+
+
+### P3-08E-CLASS-ARRAY-AND-CROSS-PROJECT-ARRAY-IDENTITY — Class 数组事务与跨项目数组元素身份
+- [ ] Class 实例数组字段通过成员访问执行多目标 ReDim/Erase 时，后续字段 writer 失败必须恢复先前字段。
+- [ ] 不同 Project 中同名 Enum 的数组元素写入后，元素元数据必须归属于目标数组声明，而非来源 Enum 值。
+- [ ] 不同 Project 中同名 UDT 的数组元素必须拒绝跨声明身份赋值。
+- [ ] 为引用项目导入的 Enum/UDT 数组增加同等回归覆盖，并验证 ByRef 绑定。
+- **当前进展：** 新增 Class 字段多目标 ReDim/Erase writer 失败回滚测试；修复数组元素 l-value 未携带声明 Enum Identity 的问题；新增跨 Project 同名 Enum/UDT 数组身份测试。CI Run `47313373080` 失败，但 Job Steps/日志接口仍无诊断内容，尚未验收。
+- **验收：** Go 1.23 下新增回归、全量 `go test ./...`、`go vet ./...` 通过。
