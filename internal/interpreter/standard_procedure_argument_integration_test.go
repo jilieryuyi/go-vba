@@ -1623,6 +1623,67 @@ func TestStandardModuleHostByRefArrayAliasMetadataMismatchRejectsBeforeRead(t *t
 }
 
 
+func TestStandardModuleHostArrayMetadataOptInCannotHideByRefAliasMismatch(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayMetadataMixedOptIn",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "first(0) = 11: second(0) = 22"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "mixed-opt-in-shared-location",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	firstBase := &hostArrayAliasMetadataReference{
+		storage: storage,
+		identity: "mixed-opt-in-shared-location",
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	second := &hostArrayAliasMetadataReference{
+		storage: storage,
+		identity: "mixed-opt-in-shared-location",
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: []runtime.ArrayBound{{Lower: 1, Upper: 2}},
+		},
+	}
+	first := &hostArrayStorageIdentityReference{
+		hostArrayAliasMetadataReference: firstBase,
+		arrayIdentity: "mixed-opt-in-shared-location",
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayMetadataMixedOptIn", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil || !strings.Contains(err.Error(), "incompatible Host storage metadata") {
+		t.Fatalf("mixed opt-in alias error = %v, want incompatible Host storage metadata", err)
+	}
+	if firstBase.metadataReads != 1 || second.metadataReads != 1 {
+		t.Fatalf("metadata reads opt-in=%d plain=%d, want independent snapshots", firstBase.metadataReads, second.metadataReads)
+	}
+	if storage.reads != 0 || storage.writes != 0 {
+		t.Fatalf("Host reads/writes = %d/%d, want 0/0 before alias rejection", storage.reads, storage.writes)
+	}
+	if firstBase.identityCalls != 1 || second.identityCalls != 1 {
+		t.Fatalf("ByRef identity calls opt-in=%d plain=%d, want once each", firstBase.identityCalls, second.identityCalls)
+	}
+}
+
+
 func TestStandardModuleHostArrayStorageIdentityCachesMetadataAcrossWrappers(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
