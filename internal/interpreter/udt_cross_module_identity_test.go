@@ -151,3 +151,46 @@ func TestCrossModulePublicUDTByRefParameterAcceptsSharedDeclaration(t *testing.T
 		t.Fatalf("item.Value = %d, want 5", got)
 	}
 }
+
+func TestCrossModulePrivateUDTVariantFunctionReturnCannotAssignToSameNamedCallerType(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	caller := &ast.Module{
+		Name: "VariantReturnCaller",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Long"),
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "target", Type: udtType("Record"),
+			}}},
+		},
+	}
+	callee := &ast.Module{
+		Name: "VariantReturnCallee",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{
+				udtField("Label", "String"),
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "source", Type: udtType("Record"),
+			}}},
+			procedure("BuildVariantRecord", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Variant"}, "BuildVariantRecord = source"),
+		},
+	}
+	if err := ctx.RegisterModule(caller); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(callee); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.ExecuteModule(caller.Name, parseStatementsForContext(
+		"target = VariantReturnCallee.BuildVariantRecord()",
+	))
+	if err == nil {
+		t.Fatal("Variant Function result containing a foreign same-named Private UDT must not assign to caller's UDT")
+	}
+	if !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("assignment error = %v, want ErrUDTTypeMismatch", err)
+	}
+}
