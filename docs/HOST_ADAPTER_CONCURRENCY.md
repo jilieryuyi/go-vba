@@ -201,3 +201,8 @@ Runtime 提供可选 `HostArgumentTransactionIdentity` 契约。若同一 ByRef 
 ## 14.4 Lease 重入与线程亲和
 
 `ArgumentReferenceLease` 是调用期资源，不隐含可重入性。Adapter 必须明确其 lease 是否可重入、是否绑定 goroutine/宿主线程，以及 Host 回调在持有 lease 时再次进入同一 location 的处理方式。若底层锁不可重入，Adapter 应提供确定的 fail-fast/调度策略，不能让回调无限等待自身持有的 lease。解释器不会在未知 Adapter 上自动升级为可重入锁，也不会通过全局锁解决该问题。
+
+## 15. Lease acquisition 返回错误时的部分资源清理
+
+`AcquireArgumentLease` 若在部分获取资源后返回错误，可以同时返回非 nil release closure；解释器会立即调用该 closure，再按逆序释放此前已成功获取的 location leases。Adapter 应确保这种错误路径返回的 cleanup closure 可安全调用，并且只清理本次尝试已获取的资源。若没有发生任何部分获取，应返回 nil release。清理函数的错误或 panic 会与原始 acquisition error 及此前 leases 的清理错误一起保留；不能因一个 cleanup 失败而跳过其他 location 的释放。
+
