@@ -1,3 +1,14 @@
+## 2026-12-05 — Host Array 身份协议空值拒绝
+
+- `ArrayArgumentReferenceIdentity` 是适配器主动选择的跨 wrapper 元数据共享协议；其 `ArrayStorageIdentity` 与 `ArgumentReferenceIdentity` 必须均为非空且完全一致。
+- 修复 `snapshotHostArrayArgumentMetadata`：对数组身份为空、ByRef 身份为空或二者均为空的 opt-in wrapper，在调用 `ArrayMetadata`、Host `Read`、Host `Write` 前拒绝，并返回可由 `errors.Is(..., ErrUnsupportedArgument)` 识别的错误。
+- 不实现该 opt-in 接口的旧适配器继续保持兼容，不参与跨 wrapper 元数据缓存。
+- 新增 `TestSnapshotHostArrayArgumentMetadataRejectsEmptyOptInIdentitiesBeforeSampling`，覆盖三种空身份组合及零 Host 访问断言。
+- 生产提交：`69064df`；测试提交：`f566327`；开发记录：`docs/DEVLOG_2026-12-05_HOST_ARRAY_EMPTY_IDENTITY.md`。
+- 尚未取得可诊断 Go 工具链结果；不得宣称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。后续先检查对应 Actions 是否真正执行了步骤。
+
+---
+
 ## 2026-12-05 — Host Array 别名声明逐项验证
 
 - 新增 `TestSnapshotHostArrayArgumentMetadataValidatesEveryAliasedDeclaration`：同一 Host 数组被不同 wrapper 作为 Variant 与 Enum 参数别名传入时，预检复用一次元数据采样，但仍逐项验证每个 VBA 声明；第二个 Enum 声明身份冲突时在任何 Host Read/Write 前拒绝。
