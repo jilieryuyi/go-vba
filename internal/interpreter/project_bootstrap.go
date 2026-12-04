@@ -97,6 +97,19 @@ func resolveProjectRuntimeTargets(model *project.Project, supplied map[string]*E
 		if target == nil {
 			return nil, fmt.Errorf("VBA project %q reference %q has no runtime context", model.Name, reference.Name)
 		}
+		// Contexts created through NewEvaluationContextFromProject carry an
+		// immutable project identity. When supplied, it must agree with the
+		// semantic reference target; otherwise qualified runtime calls could
+		// execute a different project than the one whose exports were checked.
+		// Empty identities remain accepted for legacy host-created contexts.
+		expectedIdentity := reference.Target.Identity()
+		if actualIdentity := strings.TrimSpace(target.projectIdentity); actualIdentity != "" &&
+			!strings.EqualFold(actualIdentity, expectedIdentity) {
+			return nil, fmt.Errorf(
+				"VBA project %q reference %q runtime context identity mismatch: got %q, want %q",
+				model.Name, reference.Name, actualIdentity, expectedIdentity,
+			)
+		}
 	}
 	return targets, nil
 }
