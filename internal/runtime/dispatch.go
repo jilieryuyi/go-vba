@@ -27,6 +27,10 @@ type DispatchArgument struct {
 	HasDefault  bool
 	Default     Variant
 	Variadic    []Variant
+	ParameterType string
+	IsLCID       bool
+	IsRetval     bool
+	IsParamArray bool
 }
 
 // DispatchRequest is the host-neutral invocation descriptor passed to an
