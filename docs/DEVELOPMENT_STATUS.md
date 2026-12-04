@@ -7268,3 +7268,11 @@
 - CI 诊断：对先前失败 Job 重跑后仍是 failure，且 GitHub 返回 `steps=null`、`logs_url=null`；无法区分源码检查失败与 Job 初始化失败。
 - 下一步：取得可观测 CI 日志或本地 Go 工具链结果后确认预期错误路径，再覆盖 Variant 与 UDT/Enum 数组别名及事务回滚。
 
+## 2026-12-05 — 跨参数别名 UDT 数组生命周期
+
+- 新增 `TestStandardModuleHostByRefUDTAliasesEraseThenReDimPreservesDeclarationIdentity`：两个不同 Host adapter wrapper 使用同一 ByRef storage identity 指向同一个 UDT 数组；过程先通过第一个别名执行 `Erase`，再通过第二个别名执行 `ReDim`。
+- 覆盖 Host 只读/写各一次、两个参数共享 staged array、Bounds、Host 元数据、数组默认元素、每个新元素及两个 updated snapshots 的 UDT declaration identity 保留。
+- 代码提交：`787cfbb`；开发日志：`docs/DEVLOG_2026-12-05_UDT_ARRAY_ALIAS_LIFECYCLE.md`（提交 `9e7d3b7`）。
+- 验收：尚未获得该提交对应的 CI 结果；本地未执行 Go 工具链。不得标记测试通过。
+- 下一步：扩展 Enum 数组别名生命周期，并覆盖 `ReDim Preserve` 与失败写回回滚时的 UDT/Enum 元数据恢复。
+
