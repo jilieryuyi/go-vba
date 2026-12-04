@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -247,5 +248,50 @@ func TestByRefUDTArrayParameterRejectsUnallocatedForeignProjectArray(t *testing.
 	})
 	if err == nil {
 		t.Fatal("expected unallocated foreign-project UDT array to be rejected by typed ByRef parameter")
+	}
+}
+
+
+func TestByValUDTParameterRejectsForeignNestedDeclaration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ByValNestedIdentity",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "InnerRecord", Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Inner", Type: udtType("InnerRecord")},
+			}},
+			procedure("Consume", ast.SubProcedure, []*ast.Parameter{{
+				Name: "item", Passing: ast.ByVal, Type: udtType("OuterRecord"),
+			}}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	var consume *ast.ProcedureDeclaration
+	for _, declaration := range module.Declarations {
+		if candidate, ok := declaration.(*ast.ProcedureDeclaration); ok && candidate.Name == "Consume" {
+			consume = candidate
+			break
+		}
+	}
+	if consume == nil {
+		t.Fatal("Consume procedure not registered")
+	}
+	foreignInner := runtime.UserDefinedValueWithIdentity(
+		"InnerRecord", "{FOREIGN-PROJECT}.innerrecord",
+		map[string]runtime.Variant{"Value": runtime.Long(7)},
+	)
+	outer := runtime.UserDefinedValueWithIdentity(
+		"OuterRecord", ctx.userTypeIdentity("OuterRecord"),
+		map[string]runtime.Variant{"Inner": foreignInner},
+	)
+	_, err := ctx.invokeProcedureDeclaration(consume, state, []procedureArgument{{value: outer}})
+	if !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("ByVal nested foreign UDT argument error = %v, want ErrUDTTypeMismatch", err)
 	}
 }
