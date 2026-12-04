@@ -325,3 +325,64 @@ func TestUDTArrayFieldBulkAssignmentRejectsForeignProjectElements(t *testing.T) 
 		t.Fatalf("foreign-project UDT array assignment = %v, want ErrUDTTypeMismatch", err)
 	}
 }
+
+func TestUDTArrayFieldAssignmentRejectsForeignProjectThroughLValue(t *testing.T) {
+	model, err := project.New("UDTArrayFieldOwner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	model.GUID = "{UDT-ARRAY-FIELD-OWNER}"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetProjectIdentity(model.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "ArrayFieldOwner",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			&ast.UserTypeDeclaration{Name: "Holder", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{{
+				Name: "Items", Type: udtType("Record"), IsArray: true,
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	recordIdentity := ctx.userTypeIdentity("Record")
+	holder := runtime.UserDefinedValueWithIdentity("Holder", ctx.userTypeIdentity("Holder"), map[string]runtime.Variant{
+		"Items": runtime.UnallocatedArrayWithDefault(runtime.UserDefinedValueWithIdentity("Record", recordIdentity, map[string]runtime.Variant{"Value": runtime.Long(0)})),
+	})
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	ownRecord := runtime.UserDefinedValueWithIdentity("Record", recordIdentity, map[string]runtime.Variant{"Value": runtime.Long(1)})
+	ownArray, err := runtime.ArrayWithLowerBound([]runtime.Variant{ownRecord}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("ownItems", ownArray); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.Items = ownItems")); err != nil {
+		t.Fatalf("assign same-project UDT array field: %v", err)
+	}
+
+	foreignRecord := runtime.UserDefinedValueWithIdentity("Record", "another-project.record", map[string]runtime.Variant{"Value": runtime.Long(2)})
+	foreignArray, err := runtime.ArrayWithLowerBound([]runtime.Variant{foreignRecord}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("foreignItems", foreignArray); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.Items = foreignItems")); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("cross-project UDT array field assignment = %v, want ErrUDTTypeMismatch", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("holder.Items(0).Value"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := got.Int64(); n != 1 {
+		t.Fatalf("failed assignment modified existing UDT array field: got %v, want 1", got)
+	}
+}
