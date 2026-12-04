@@ -909,6 +909,10 @@ func TestResolveQualifiedClassMemberUsesReferencedProjectScopeAndVisibility(t *t
 			member.DeclarationScope == nil || member.DeclarationScope.Kind != ClassScope {
 			t.Fatalf("%s member lost class/project provenance: %#v", tc.alias, member)
 		}
+		again, err := resolver.ResolveQualifiedClassMember(tc.alias, "Customer", tc.wantName)
+		if err != nil || again != member {
+			t.Fatalf("%s member lookup did not reuse the export snapshot: first=%p second=%p err=%v", tc.alias, member, again, err)
+		}
 	}
 
 	for _, tc := range []struct{ alias, name string }{
