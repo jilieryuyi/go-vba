@@ -142,3 +142,41 @@ func TestBindExternalArgumentsCollectsParamArray(t *testing.T) {
 		t.Fatalf("ParamArray values = %#v", slots[1].Variadic)
 	}
 }
+
+
+func TestBindExternalMemberRejectsInconsistentAutomationMetadata(t *testing.T) {
+	cases := []struct {
+		name string
+		edit func(*typelib.Member)
+	}{
+		{
+			name: "method with property invoke kind",
+			edit: func(member *typelib.Member) { member.InvokeKind = typelib.InvokePropertyGet },
+		},
+		{
+			name: "property with method invoke kind",
+			edit: func(member *typelib.Member) { member.Kind = typelib.MemberProperty },
+		},
+		{
+			name: "ParamArray non Variant",
+			edit: func(member *typelib.Member) {
+				member.Parameters = []typelib.Parameter{{Name: "items", Type: "Long", IsParamArray: true}}
+			},
+		},
+		{
+			name: "default without Optional",
+			edit: func(member *typelib.Member) {
+				member.Parameters = []typelib.Parameter{{Name: "mode", Type: "Long", HasDefault: true, Default: int64(1)}}
+			},
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			symbol := externalBindingFixture()
+			test.edit(symbol.ExternalMember)
+			if _, err := BindExternalMember(symbol); err == nil {
+				t.Fatal("expected metadata validation error")
+			}
+		})
+	}
+}
