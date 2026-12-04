@@ -597,3 +597,55 @@ func TestBuiltinErrorDollarAndHRESULTLookup(t *testing.T) {
 		}
 	}
 }
+
+
+// Err.Clear separates the public Err metadata from Error()'s historical
+// last-raised record. A later Err.Raise with omitted optional arguments must
+// use the cleared public metadata, not resurrect the older description.
+func TestErrRaiseAfterClearDoesNotReusePreviousRaisedDescription(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		number int64
+		want   string
+	}{
+		{name: "known error catalog", number: 6, want: "Overflow"},
+		{name: "custom error fallback", number: runtime.VBObjectError + 91, want: "Application-defined or object-defined error"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			object := &errObject{state: ctx.errState}
+
+			_, firstErr := object.InvokeMember("Raise", []runtime.Variant{
+				runtime.Long(70001), runtime.String("old.source"), runtime.String("stale description"),
+				runtime.String("old-help.chm"), runtime.Long(91),
+			})
+			var firstRuntimeErr *runtime.RuntimeError
+			if !errors.As(firstErr, &firstRuntimeErr) {
+				t.Fatalf("first Err.Raise = %v, want RuntimeError", firstErr)
+			}
+			if _, err := object.InvokeMember("Clear", nil); err != nil {
+				t.Fatalf("Err.Clear: %v", err)
+			}
+
+			_, secondErr := object.InvokeMember("Raise", []runtime.Variant{runtime.LongLong(tc.number)})
+			var secondRuntimeErr *runtime.RuntimeError
+			if !errors.As(secondErr, &secondRuntimeErr) {
+				t.Fatalf("second Err.Raise = %v, want RuntimeError", secondErr)
+			}
+			if secondRuntimeErr.Description != tc.want || ctx.errState.description != tc.want {
+				t.Fatalf("description after Clear + Raise = %q / %q, want %q",
+					secondRuntimeErr.Description, ctx.errState.description, tc.want)
+			}
+			if ctx.errState.source != "" || ctx.errState.helpFile != "" || ctx.errState.helpContext != 0 {
+				t.Fatalf("omitted metadata resurrected values from before Err.Clear: %#v", ctx.errState)
+			}
+			value, err := ctx.Evaluate(parseExpressionForContext("Error()"))
+			if err != nil {
+				t.Fatalf("Error(): %v", err)
+			}
+			if got, _ := value.Text(); got != tc.want {
+				t.Fatalf("Error() after second Raise = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
