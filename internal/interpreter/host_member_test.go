@@ -569,3 +569,85 @@ func TestRegisteredExternalByRefPropertyLValueWritesThroughPropertyPut(t *testin
 		t.Fatalf("ByRef property value = %d, want 13", number)
 	}
 }
+
+
+type indexedByRefPropertyHost struct {
+	value runtime.Variant
+	lastIndex int64
+	invocations []runtime.DispatchInvokeKind
+}
+
+func (*indexedByRefPropertyHost) VBATypeName() string { return "IIndexedByRefPropertyHost" }
+
+func (host *indexedByRefPropertyHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.invocations = append(host.invocations, request.InvokeKind)
+	switch strings.ToLower(request.MemberName) {
+	case "item":
+		if request.InvokeKind == runtime.DispatchInvokePropertyGet {
+			if len(request.Arguments) != 1 { return runtime.Variant{}, fmt.Errorf("Item get: got %d arguments, want 1", len(request.Arguments)) }
+			index, err := request.Arguments[0].Value.Int64()
+			if err != nil { return runtime.Variant{}, err }
+			host.lastIndex = index
+			return host.value.Clone(), nil
+		}
+		if request.InvokeKind == runtime.DispatchInvokePropertyPut {
+			if len(request.Arguments) != 2 { return runtime.Variant{}, fmt.Errorf("Item put: got %d arguments, want 2", len(request.Arguments)) }
+			index, err := request.Arguments[0].Value.Int64()
+			if err != nil { return runtime.Variant{}, err }
+			host.lastIndex = index
+			host.value = request.Arguments[1].Value.Clone()
+			return runtime.Empty(), nil
+		}
+	case "mutate":
+		if len(request.Arguments) != 1 || request.Arguments[0].Reference == nil {
+			return runtime.Variant{}, fmt.Errorf("Mutate: missing ByRef reference")
+		}
+		current, err := request.Arguments[0].Reference.Read()
+		if err != nil { return runtime.Variant{}, err }
+		number, err := current.Int64()
+		if err != nil { return runtime.Variant{}, err }
+		if err := request.Arguments[0].Reference.Write(runtime.Long(int32(number + 3))); err != nil { return runtime.Variant{}, err }
+		return runtime.Empty(), nil
+	}
+	return runtime.Variant{}, fmt.Errorf("unsupported dispatch %s %s", request.MemberName, request.InvokeKind)
+}
+
+func TestRegisteredExternalIndexedPropertyByRefWritesThroughGetAndPut(t *testing.T) {
+	host := &indexedByRefPropertyHost{value: runtime.Long(8)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{INDEXED-BYREF-PROPERTY}", Version: "1.0", LCID: "0"},
+		Name: "IndexedByRefProperty",
+		Types: []typelib.Type{{Name: "IIndexedByRefPropertyHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}}},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}, {Name: "rhs", Type: "Long", Direction: typelib.DirectionIn}}},
+			{Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{{Name: "target", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true}}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatal(err) }
+	}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if _, err := ctx.Evaluate(parseExpressionForContext("host.Mutate(host.Item(5))")); err != nil { t.Fatal(err) }
+	if number, _ := host.value.Int64(); number != 11 {
+		t.Fatalf("indexed property ByRef write-back = %d, want 11", number)
+	}
+	if host.lastIndex != 5 {
+		t.Fatalf("indexed property write-back used index %d, want 5", host.lastIndex)
+	}
+	want := []runtime.DispatchInvokeKind{
+		runtime.DispatchInvokePropertyGet,
+		runtime.DispatchInvokeMethod,
+		runtime.DispatchInvokePropertyPut,
+	}
+	if len(host.invocations) != len(want) {
+		t.Fatalf("got dispatch sequence %v, want %v", host.invocations, want)
+	}
+	for i := range want {
+		if host.invocations[i] != want[i] {
+			t.Fatalf("dispatch sequence = %v, want %v", host.invocations, want)
+		}
+	}
+}
