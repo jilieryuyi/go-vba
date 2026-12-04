@@ -4951,3 +4951,6 @@
 - 实现提交：`c231d687`、`cb5f1c65`、`851e4872`；测试提交：`d49f01d6`、`7db3049d`。
 - 验收状态：本轮未取得 Go 1.23 Runner 的有效执行日志；不能宣称 gofmt、go test 或 go vet 通过。Registry/Project 快照只复制结构切片，任意 `Default`/`Value` payload 的所有权仍由 Provider 负责。
 - 下一步：将 Semantic 解析得到的外部成员元数据绑定为运行时调用描述，优先建立 BoundHostMember 与调用参数槽；随后打通 Property Get/Put/PutRef，并设计保留 ByRef 左值的 Automation 参数引用协议。
+
+- 后续修正：Registry 现返回结构快照，原有注册/读取测试同步改为验证身份相等且指针隔离；提交：`9c13a338`。
+- 当前计划任务统计（按 DEVELOPMENT_PLAN Markdown 复选框）：451/752，60.0%。该数字只代表已登记任务完成率，不代表 VBA/Office 兼容率。
