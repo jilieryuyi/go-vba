@@ -6461,3 +6461,5 @@
 - CI runner诊断：Run `47344740914` 第一次尝试和重跑后的 Job `145081652874` 均在首个步骤前失败，`runner_id=0`、`steps=[]`，日志归档也不存在。当前证据指向 Runner/job 启动问题，而非 Go 测试已执行失败。ByVal Variant 新测试仍待实际运行；需先恢复 GitHub Actions Runner 可用性。
 
 - ByVal Variant数组对象引用语义：将新回归用例扩展为“值元素隔离、Host Object 引用身份保留”双重验证。被调用过程修改数组中的标量元素，并调用数组中 Host Object 的方法；调用方标量值保持不变，但对象方法调用对同一 Host Object 生效。提交：`7679748`；详见 `docs/DEVLOG_2026-12-04_ALIASED_BYREF_ARRAY_LIFECYCLE.md`。CI 尚待确认。
+
+- 最新验证状态：测试提交 `7679748` 对应的 Actions Run `47345333899`，以及文档提交后的 Run `47345374215` 均在 Runner 分配前失败（`runner_id=0`、`steps=[]`）。因此新增测试尚未经过编译或执行，不能标记为通过；当前阻塞仍是 Actions Runner 启动问题。
