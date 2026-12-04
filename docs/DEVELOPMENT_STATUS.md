@@ -1,3 +1,15 @@
+## 2026-12-04 — Optional 与 ParamArray 和 Host ByRef 的组合
+
+- 新增 `MutateWithOptional` 测试类成员：首个 Optional Variant ByRef 参数省略，只传入后续命名 ByRef 参数，验证 Optional 槽位保持 Missing、不创建引用组，实际引用仍只 Read/Write 一次，更新快照保留原始参数顺序。
+- 新增 `MutateWithParamArray`：一个 ByRef Long 参数后接 ParamArray Variant，Host 额外传入多个位置参数，验证 extras 被 ParamArray 消费，ByRef 参数仍正确写回且只提交一次。
+- 新增测试：`TestHostByRefAliasWithOmittedOptionalParameter`、`TestHostByRefAliasWithParamArrayExtras`。提交：`aba65d3`。
+- 结合本轮之前的失败路径测试：`TestHostByRefWriteFailureRollsBackEarlierReferences`、`TestHostByRefWriteFailureReportsRollbackFailure`、`TestHostByRefProcedureErrorDoesNotCommitReferences`，Host ByRef 的提交失败/回滚边界已有直接 API 回归覆盖。
+- CI 对 `aba65d3` 暂未返回 workflow run；之前 Run `47355025878` / Job `145117133198` 仍是无 steps、日志 BlobNotFound。没有本地 Go 工具链结果，不能宣称新测试编译或通过。
+- 后续优先：显式 Missing 与 Optional 默认表达式；ParamArray 零/多 extras 和命名参数非法组合；再建立同一 Host 引用绑定不同声明类型的明确类型契约。
+- 当前任务清单统计：530/900（58.9%），仅代表登记任务完成率。
+
+---
+
 ## 2026-12-04 — Host ByRef 写回失败与事务边界测试
 
 - 扩展 `identityTestArgumentReference`，支持按写回序号注入失败，以测试 Host 存储写回错误与回滚错误。
