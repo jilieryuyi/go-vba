@@ -6435,3 +6435,5 @@
 - Invocation-boundary hardening: `invokeProcedureDeclaration` now revalidates declaration signatures before changing scope, creating a frame, or executing a body. This protects internal/pre-bound dispatch paths in addition to ordinary call-expression binders. Added direct-invocation regression. Commits: `12fb4eb` (test), `e76725d` (implementation). Devlog: `docs/DEVLOG_2026-12-04_INVOCATION_SIGNATURE_GUARD.md`. CI remains blocked before runner allocation.
 
 - Regression fixture cleanup: the direct-invocation signature test now uses an empty body, isolating the guarantee that malformed signatures are rejected before body execution and avoiding parser behavior unrelated to the test. Commit: `fb9cf46`.
+
+- Pre-bound ParamArray validation: the final invocation boundary now rejects non-array runtime values for structurally valid ParamArray parameters. This closes a gap for internal/host dispatch paths that bypass ordinary call-site packing. Added direct invocation regression. Commits: `e4dd578` (test), `c5f1b16` (implementation). Devlog: `docs/DEVLOG_2026-12-04_PARAMARRAY_INVOCATION_VALIDATION.md`.
