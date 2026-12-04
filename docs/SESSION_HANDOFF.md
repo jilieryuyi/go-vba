@@ -4000,3 +4000,9 @@
 - Added TestExternalDefaultPropertyExplicitMissingOptionalIndex for `items(9, ) = 11`.
 - Covers parser MissingExpression -> runtime.Missing -> semantic slot -> DispatchArgument.Missing, while preserving the required index and final Property Put rhs positions.
 - Commit: 20cebeae. Next: define/reject the Property Put + ParamArray signature edge safely (the assignment rhs is not a ParamArray element), then continue scalar-context default-member coercion.
+
+## 2026-12-04 — Property Put + ParamArray boundary
+- `assignRegisteredExternalMember` now rejects a setter whose final visible parameter is ParamArray. The assignment RHS must occupy the setter's final value slot, while ParamArray itself must be final; treating RHS as a named ParamArray argument would be incorrect.
+- Added TestExternalDefaultPropertyPutRejectsParamArrayAsValueSlot and verified by assertion that the host is never dispatched.
+- Commits: 3ca1f268 (guard), 46930ec8 (test).
+- Next: proceed to context-sensitive implicit default-member coercion; first map current scalar conversion paths and preserve object identity/Set semantics.
