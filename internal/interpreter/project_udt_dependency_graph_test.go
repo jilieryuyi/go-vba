@@ -788,3 +788,73 @@ func TestReferencedPublicUDTVariantArrayReturnSharesImportedDeclaration(t *testi
 	}
 }
 
+
+
+
+// Two referenced projects may each export a same-named Public UDT, but a
+// single evaluation context must not silently replace the first declaration.
+func TestReferencedPublicUDTImportRejectsSameNameFromDifferentProjectsAtomically(t *testing.T) {
+	newLibrary := func(name, guid string, fieldName string) *project.Project {
+		t.Helper()
+		library, err := project.New(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		library.GUID = guid
+		_, err = library.AddModule(&ast.Module{
+			Name: "Types", Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{
+					Access: ast.PublicAccess, Name: "SharedRecord",
+					Fields: []*ast.VariableDeclarator{{Name: fieldName, Type: &ast.TypeReference{Name: "Long"}}},
+				},
+			},
+		}, "Types.bas")
+		if err != nil {
+			t.Fatalf("add %s.SharedRecord: %v", name, err)
+		}
+		return library
+	}
+	first := newLibrary("FirstUDTLibrary", "{FIRST-UDT-LIBRARY}", "FirstValue")
+	second := newLibrary("SecondUDTLibrary", "{SECOND-UDT-LIBRARY}", "SecondValue")
+	consumer, err := project.New("SameNameUDTConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{SAME-NAME-UDT-CONSUMER}"
+	if err := consumer.AddProjectReference("FirstLib", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("SecondLib", second); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ImportReferencedUserTypeGraphFromResolver(resolver, "FirstLib", "Types", "SharedRecord"); err != nil {
+		t.Fatalf("import first project's UDT: %v", err)
+	}
+	firstDeclaration := ctx.lookupUserType("SharedRecord")
+	firstIdentity := ctx.userTypeIdentity("SharedRecord")
+	wantFirstIdentity := first.Identity() + ".types.sharedrecord"
+	if firstIdentity != wantFirstIdentity {
+		t.Fatalf("first imported identity = %q, want %q", firstIdentity, wantFirstIdentity)
+	}
+	if err := ctx.ImportReferencedUserTypeGraphFromResolver(resolver, "SecondLib", "Types", "SharedRecord"); err == nil {
+		t.Fatal("expected same-named UDT from a different project to be rejected")
+	}
+	if got := ctx.lookupUserType("SharedRecord"); got != firstDeclaration {
+		t.Fatal("conflicting import replaced the first project's UDT declaration")
+	}
+	if got := ctx.userTypeIdentity("SharedRecord"); got != wantFirstIdentity {
+		t.Fatalf("conflicting import changed UDT identity to %q, want %q", got, wantFirstIdentity)
+	}
+	if _, exists := ctx.userTypes["secondvalue"]; exists {
+		t.Fatal("failed graph import leaked the second project's staged declaration")
+	}
+}
