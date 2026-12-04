@@ -5780,3 +5780,13 @@
 - 因 `variable.assignValue` 在调用自定义 `writeValue` 前统一执行对象类型和身份校验，`Set x = otherProject.Customer` 不再因 As New 单元格的自定义写入闭包而绕过项目身份约束；`Nothing` 仍然允许，并保留下一次读取时重新实例化的既有语义。
 - 提交：`db489e5e`。
 - Actions Run `47303274769` 仍显示 Test (Go 1.23) failure；Job Steps 和日志接口均未返回可用内容，不能据此判断具体失败点或声称测试通过。
+
+
+# 2026-12-04 解释器核心文件恢复与对象声明身份回归
+
+- 追溯发现 `7fe6e5ed` 对 `internal/interpreter/context.go` 异常增加 24,606 行；该文件从正常的约 159 KB 膨胀至约 1.1 MB，出现多处重复 `package interpreter`，解释器核心源文件因此不再具备正常 Go 文件结构。这是此前 CI 持续失败的重要根因线索。
+- 已从该异常提交的父版本 `af17fc7a` 恢复 `context.go`，并重新应用后续有效改动：身份索引 Class registry 字段、按项目身份执行 `New`、语义绑定的 identity-qualified `New`、Host Factory 优先级，以及 As New 的对象身份元数据。
+- 同时重建声明对象身份链路：模块变量、强制 ByVal 参数、ByVal 参数、函数返回变量及 As New cell 写入 `declaredObjectIdentity`；ByRef 标量对象参数比较声明类型身份；ByVal/强制 ByVal 对象参数校验传入实例身份。
+- 新增 `TestDeclaredObjectVariablesEnforceProjectIdentity`，覆盖普通对象变量和 As New 变量拒绝另一项目同名 Class 实例、接受本项目实例。
+- 恢复后 `context.go` 为约 162 KB，且只有一个 `package interpreter` 声明。新增回归测试已提交，但尚未获得可读 CI 日志，不能宣称 Go 测试通过。
+- 提交：`e7259c14`（核心文件恢复及身份绑定）、`a3bcc277`（对象声明身份测试）、`51ee6123`（Symbol 字段 gofmt）。
