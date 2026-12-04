@@ -3205,3 +3205,49 @@ func TestHostProcedureRejectsTypedNilByRefReferenceBeforeCallbacks(t *testing.T)
 		t.Fatalf("invoke error = %v, want nil Host reference diagnostic", err)
 	}
 }
+
+type transactionIdentityProbe struct {
+	identity string
+	calls int
+	value string
+}
+
+func (r *transactionIdentityProbe) Read() (runtime.Variant, error) { return runtime.Empty(), nil }
+func (r *transactionIdentityProbe) Write(runtime.Variant) error { return nil }
+func (r *transactionIdentityProbe) ArgumentReferenceIdentity() string { return r.identity }
+func (r *transactionIdentityProbe) HostArgumentTransactionIdentity() string {
+	r.calls++
+	if r.calls == 1 {
+		return r.value
+	}
+	return r.value + "-changed"
+}
+
+func TestHostArgumentTransactionIdentityValidationSamplesEachCallbackOnce(t *testing.T) {
+	lease := &transactionIdentityProbe{identity: "shared-location", value: "transaction-1"}
+	versioned := &transactionIdentityProbe{identity: "shared-location", value: "transaction-1"}
+	if !hostArgumentTransactionIdentitiesMatch(lease, versioned) {
+		t.Fatal("matching transaction identities were rejected")
+	}
+	if lease.calls != 1 || versioned.calls != 1 {
+		t.Fatalf("transaction identity callback counts = %d/%d, want 1/1", lease.calls, versioned.calls)
+	}
+
+	lease = &transactionIdentityProbe{identity: "shared-location", value: "transaction-1"}
+	versioned = &transactionIdentityProbe{identity: "shared-location", value: "transaction-2"}
+	if hostArgumentTransactionIdentitiesMatch(lease, versioned) {
+		t.Fatal("different transaction identities were accepted")
+	}
+	if lease.calls != 1 || versioned.calls != 1 {
+		t.Fatalf("mismatch callback counts = %d/%d, want 1/1", lease.calls, versioned.calls)
+	}
+
+	lease = &transactionIdentityProbe{identity: "shared-location", value: ""}
+	versioned = &transactionIdentityProbe{identity: "shared-location", value: "transaction-1"}
+	if hostArgumentTransactionIdentitiesMatch(lease, versioned) {
+		t.Fatal("empty transaction identity was accepted")
+	}
+	if lease.calls != 1 || versioned.calls != 1 {
+		t.Fatalf("empty callback counts = %d/%d, want 1/1", lease.calls, versioned.calls)
+	}
+}
