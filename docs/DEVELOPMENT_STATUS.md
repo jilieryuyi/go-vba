@@ -1,3 +1,12 @@
+## 2026-12-05 — Host Property Set 与 ByRef 源码执行覆盖
+
+- 新增真实 VBA 源码驱动的 `Set target.Item = value` 测试，验证 Property Set 分派到 `DispatchInvokePropertyPutRef`。
+- 新增真实 VBA `ByRef amount As Long` 过程调用 Host ByRef 方法的写回测试，验证 Host 修改值从 7 回写为 12。
+- 提交：`9a65794c40fc4c9d566fe575dfb6531c6111e4a2`。提交后暂未查到 push workflow run；本地未执行 gofmt 或 Go 测试。两项均待 Go 1.23 验收。
+- 当前源码 E2E 覆盖方法调用、索引属性 Get/Let、Property Set、ByRef 写回；alias 场景与失败恢复尚未补齐。
+
+---
+
 ## 2026-12-05 — 已解析 VBA 源码驱动 Host 索引属性 Get/Let
 
 - 新增 `TestIndexedHostPropertyGetAndLetFromParsedVBAProcedures`：真实 VBA 模块经 Lexer/Parser/注册后执行索引属性 Get 与 Let；分别验证 DispatchInvokePropertyGet / DispatchInvokePropertyPut、索引值 3 和 RHS "changed"。
