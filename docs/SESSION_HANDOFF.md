@@ -1,3 +1,12 @@
+## 2026-12-05 — 嵌套 Err.Clear 与 On Error GoTo 0 生命周期
+
+- 新增 `TestNestedProcedureErrClearAndGoToZeroHaveDistinctScopes`：被调过程通过 `On Error GoTo` 捕获错误 711，在处理程序中读取 `Err.Number`、执行 `Err.Clear`，再以 `Resume Next` 返回正常语句路径并执行 `On Error GoTo 0`。
+- 调用方随后验证共享 Err 对象的 Number/Description 已清空、`Error()` 仍保留最近一次 Raise 的描述，并再次触发错误 712。该错误必须由调用方原先的处理程序捕获，证明被调过程关闭自身 Handler 不会关闭调用方 Handler。
+- 测试提交：`a96a6122`（初始测试）、`68f7eabd`（修正控制流，确保清理和 GoTo 0 位于可达路径）。本轮尚未取得可诊断的 Go 测试结果。
+- 该测试明确区分两种生命周期：Err 公共属性是 EvaluationContext 级共享状态；On Error handler 配置随过程帧保存/恢复。`Error()` 的最近 Raise 记录独立于 `Err.Clear`。
+
+---
+
 ## 2026-12-05 — 嵌套 VBA 过程错误处理程序隔离
 
 - 新增 `TestNestedProcedureHandlersRestoreCallerHandler`：调用方过程先设置 `On Error GoTo CallerFailed`，调用方过程再调用内部设置独立 `On Error GoTo CalleeFailed` 的被调过程。
