@@ -333,3 +333,44 @@ func TestByRefVariantUDTFieldMutationSurvivesForwardedErrRaise(t *testing.T) {
 	assertErrMetadata(t, ctx, 705, "forwarded Variant failure", "variant.forward.inner")
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+// Error handlers belong to their procedure frames. A callee that handles its
+// own error must not replace the caller's handler; the caller can still handle
+// a later, independent error after the callee returns.
+func TestNestedProcedureHandlersRestoreCallerHandler(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "NestedErrorHandlerFrames",
+		Declarations: []ast.Declaration{
+			procedure("CalleeHandlesError", ast.SubProcedure, nil, nil,
+				"On Error GoTo CalleeFailed\nErr.Raise 709, \"callee.source\", \"callee failure\"\nExit Sub\nCalleeFailed:\ninnerNumber = Err.Number\nResume Next"),
+			procedure("CallerHandlesLaterError", ast.SubProcedure, nil, nil,
+				"On Error GoTo CallerFailed\nCalleeHandlesError\nErr.Raise 710, \"caller.source\", \"caller failure\"\nExit Sub\nCallerFailed:\nouterNumber = Err.Number\nResume Next"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"innerNumber": runtime.Long(0),
+		"outerNumber": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("CallerHandlesLaterError")); err != nil {
+		t.Fatalf("nested procedure error handlers should complete: %v", err)
+	}
+	for name, want := range map[string]int64{"innerNumber": 709, "outerNumber": 710} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
