@@ -65,11 +65,21 @@ type DefaultMemberSetWriter interface {
 }
 
 
+// ArgumentReference exposes caller-owned storage to a ByRef VBA parameter.
+// Read returns the current value; Write stores the value after VBA type and
+// assignment validation has been applied by the interpreter.
+type ArgumentReference interface {
+	Read() (Variant, error)
+	Write(Variant) error
+}
+
 // NamedArgument preserves the source name and position of an Automation call
-// argument. An empty Name denotes a positional argument.
+// argument. An empty Name denotes a positional argument. Reference is optional;
+// when supplied, ByRef parameters bind directly to that caller-owned storage.
 type NamedArgument struct {
-	Name  string
-	Value Variant
+	Name      string
+	Value     Variant
+	Reference ArgumentReference
 }
 
 // NamedMemberInvoker is the adapter contract for calls that may contain
