@@ -10,6 +10,7 @@ import (
 
 // ResolveTypeLibraries loads every GUID-backed type-library reference into a
 // staging slice and publishes the result only if all provider calls succeed.
+// Published libraries are structural snapshots owned by this Project.
 // Project-to-project references (Target != nil) and opaque references without
 // a GUID are retained but are not sent to the type-library provider.
 func (p *Project) ResolveTypeLibraries(ctx context.Context, provider typelib.Provider) error {
@@ -35,7 +36,7 @@ func (p *Project) ResolveTypeLibraries(ctx context.Context, provider typelib.Pro
 		key := library.Identity.Key()
 		if _, exists := seen[key]; !exists {
 			seen[key] = struct{}{}
-			staged = append(staged, library)
+			staged = append(staged, library.Clone())
 		}
 	}
 
@@ -63,7 +64,7 @@ func (p *Project) ResolveTypeLibraries(ctx context.Context, provider typelib.Pro
 			return fmt.Errorf("project type libraries: provider identity mismatch for reference %q", reference.Name)
 		}
 		seen[key] = struct{}{}
-		staged = append(staged, library)
+		staged = append(staged, library.Clone())
 	}
 	if err := ctx.Err(); err != nil {
 		return err
