@@ -2964,3 +2964,82 @@ func TestClassHostByRefAliasPreflightSeparatesPrivateEnumAndUDT(t *testing.T) {
 		t.Fatal("class ByRef preflight leaked its declaration scope into the caller")
 	}
 }
+
+func TestClassHostByRefAliasAcceptsSamePrivateUDTDeclaration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "SharedPrivateUDT",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Payload",
+				Fields: []*ast.VariableDeclarator{{
+					Name: "Value",
+					Type: &ast.TypeReference{Name: "Long"},
+				}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind:   ast.SubProcedure,
+				Name:   "Mutate",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Payload"}, Passing: ast.ByRef},
+					{Name: "second", Type: &ast.TypeReference{Name: "Payload"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first.Value = first.Value + 1: second.Value = second.Value + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New SharedPrivateUDT"))
+	if err != nil {
+		t.Fatalf("create class instance: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class instance type = %T", object)
+	}
+
+	reference := &identityTestArgumentReference{
+		identity: "same-private-udt-cell",
+		value: runtime.UserDefinedValueWithIdentity(
+			"Payload", "sharedprivateudt.payload",
+			map[string]runtime.Variant{"Value": runtime.Long(10)},
+		),
+	}
+	_, updated, err := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Empty(), Reference: reference},
+		{Name: "second", Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("same private UDT aliases should be accepted: %v", err)
+	}
+	field, err := reference.value.UserDefinedField("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := field.Int64(); got != 12 {
+		t.Fatalf("shared private UDT field = %v, want 12", field)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host reference reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated arguments = %d, want 2", len(updated))
+	}
+	for i := range updated {
+		updatedField, fieldErr := updated[i].Value.UserDefinedField("Value")
+		if fieldErr != nil {
+			t.Fatalf("updated argument %d field: %v", i+1, fieldErr)
+		}
+		if got, _ := updatedField.Int64(); got != 12 {
+			t.Fatalf("updated argument %d field = %v, want 12", i+1, updatedField)
+		}
+	}
+}
