@@ -176,9 +176,9 @@ func (r *ProjectReferenceResolver) ResolveQualifiedClassMember(alias, className,
 	if classSymbol == nil {
 		return nil, fmt.Errorf("%w: %s", ErrUnknownReferencedMember, className)
 	}
-	scopes, err := BuildProjectScopes(view.project)
-	if err != nil {
-		return nil, fmt.Errorf("referenced class %s: %w", className, err)
+	scopes := view.scopes
+	if scopes == nil {
+		return nil, fmt.Errorf("%w: semantic scopes unavailable for %s", ErrUnknownProjectReference, alias)
 	}
 	classScope, ok := scopes.ModuleScope(classSymbol.ModuleName)
 	if !ok || classScope.Kind != ClassScope {
