@@ -5861,3 +5861,11 @@
 - 对 UDT 动态数组测试对应的失败 Job 重跑后仍失败，且 Job 的 `steps` 与日志地址均为空；当前无法判断是否由源码导致。当前新增测试尚无 push workflow run，也未执行本地 Go 工具链。
 - 下一步：先恢复 CI 可观测性或取得本地测试结果，再扩展 Variant 与 UDT/Enum 数组别名和事务回滚覆盖。
 
+## 2026-12-05 — 跨参数别名 UDT 数组生命周期
+
+- 新增 `TestStandardModuleHostByRefUDTAliasesEraseThenReDimPreservesDeclarationIdentity`，使用两个独立 Host adapter wrapper 的相同 ByRef storage identity，验证 `Erase` 经第一个别名、`ReDim` 经第二个别名后仍为同一 staged array。
+- 验证 Host 读写各一次、Bounds/Host 元数据/ElementDefault/新元素/两个更新快照均保留 UDT declaration identity。
+- 代码提交：`787cfbb9b39944de8d4f9dd7bec5a4eb1193a3df`；开发日志提交：`9e7d3b7a22c5757f936c6839a0fa162a34eef202`。
+- 验收：当前尚无该提交的 CI 结果；本地未执行 Go 工具链。之前多个 CI Job 返回 failure 且没有 steps/logs，仍是独立验收障碍。
+- 下一步：覆盖 Enum 数组别名生命周期及 `ReDim Preserve` / 写回失败回滚时的类型元数据恢复。
+
