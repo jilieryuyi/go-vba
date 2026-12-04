@@ -1,3 +1,14 @@
+# 2026-12-04 宿主公开过程调用的 Optional 默认值作用域修复
+
+- 修复 `EvaluationContext.InvokePublicProcedure`：省略 Optional 参数时，改为复用 `bindOptionalProcedureArgumentInModule`，在被调用过程所属模块的变量、常量和 Option 环境中求值。
+- 此前该宿主 API 路径只设置 `currentModule`，却仍使用调用上下文的 `Variables`；调用方同名变量可能遮蔽声明模块常量，导致默认值与源码过程调用路径不一致。
+- 新增 `TestInvokePublicProcedureEvaluatesOptionalDefaultInDeclaringModuleScope`：声明模块常量 DefaultValue=7，执行上下文根环境同名变量为 99；省略参数必须得到 7。
+- 实现提交：`5e3692cf8b9936f3815e94dcc6aab4c9632497b5`；测试提交：`147bb185f5946ea8502f41e4aa36004c1efbab2e`。
+- GitHub Actions Run `47289165694` 返回 failure，但 Job `144893090602` 未提供 steps 或 logs_url；当前没有 Runner 实际执行证据，不能判定测试通过，也不能归因为源码失败。本地未执行 Go 命令。
+- 下一步：继续审计 `InvokePublicProcedure` 的 Optional Variant/Missing、ByRef 缺省局部化、ParamArray 与命名参数组合；然后处理统一项目加载入口的完整语义诊断，避免在单模块注册时错误拒绝跨模块常量。
+ 
+---
+
 # 2026-12-04 类实例 Optional 默认值作用域修复
 
 - 新增 `bindOptionalClassProcedureArgument`：在类实例字段、类模块 Option、类成员过程及当前对象上下文中求值 Optional 默认值，并在结束后恢复调用方状态。
