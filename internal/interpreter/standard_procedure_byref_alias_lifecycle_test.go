@@ -127,3 +127,62 @@ func TestStandardProcedureForwardedAliasedByRefArrayEraseAndReallocate(t *testin
 		}
 	}
 }
+
+
+// Mutations made through aliased ByRef array parameters before a subscript
+// error must remain visible when the caller handles the error with Resume Next.
+func TestStandardProcedureAliasedByRefArrayMutationSurvivesHandledError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardAliasedByRefArrayHandledError",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "MutateAliasesThenFail",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				},
+				Body: parseStatementsForContext(
+					"first(0) = first(0) + 5\n" +
+						"ReDim Preserve first(0 To 2)\n" +
+						"second(2) = 32\n" +
+						"second(3) = 99",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"Dim values() As Long\nReDim values(0 To 0)\nvalues(0) = 10",
+	)); err != nil {
+		t.Fatalf("initialize caller array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"MutateAliasesThenFail values, values\n" +
+			"values(0) = values(0) + 1",
+	)); err != nil {
+		t.Fatalf("caller Resume Next should handle aliased callee subscript error: %v", err)
+	}
+
+	for expression, want := range map[string]int64{
+		"values(0)":   16,
+		"values(2)":   32,
+		"UBound(values)": 2,
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s after handled aliased-array error: %v", expression, err)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("%s = %v, %v; want %d after handled aliased-array error", expression, got, numberErr, want)
+		}
+	}
+	assertErrMetadata(t, ctx, 9, "Subscript out of range", "")
+	assertProcedureFrameRestored(t, ctx)
+}
