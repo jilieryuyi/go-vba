@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -452,4 +453,95 @@ Erase dynamicValues, fixedValues
 			t.Fatalf("values(0) = %v after duplicate Erase, want 12", value)
 		}
 	})
+}
+
+
+func TestMultiTargetReDimRollsBackEarlierCellWhenLaterWriterFails(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim firstValues() As Long
+Dim secondValues() As Long
+ReDim firstValues(0 To 1), secondValues(4 To 5)
+firstValues(0) = 11
+secondValues(4) = 22
+`)); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	second, err := ctx.Variables.findVariable("secondValues")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second.writeValue = func(runtime.Variant, ast.AssignmentKind) error {
+		return errors.New("simulated host write failure")
+	}
+	if err := ctx.Execute(parseStatementsForContext("ReDim firstValues(0 To 3), secondValues(4 To 7)")); err == nil {
+		t.Fatal("expected second target writer failure")
+	}
+	for name, want := range map[string]runtime.ArrayBound{
+		"firstValues":  {Lower: 0, Upper: 1},
+		"secondValues": {Lower: 4, Upper: 5},
+	} {
+		value, resolveErr := ctx.Resolve(name)
+		if resolveErr != nil {
+			t.Fatal(resolveErr)
+		}
+		bounds, boundsErr := value.ArrayBounds()
+		if boundsErr != nil || len(bounds) != 1 || bounds[0] != want {
+			t.Fatalf("%s bounds after failed commit = %v, err=%v; want %#v", name, bounds, boundsErr, want)
+		}
+	}
+	for expression, want := range map[string]int64{"firstValues(0)": 11, "secondValues(4)": 22} {
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(expression))
+		if evalErr != nil {
+			t.Fatal(evalErr)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Fatalf("%s = %v after failed commit, want %d", expression, value, want)
+		}
+	}
+}
+
+func TestMultiTargetEraseRollsBackEarlierCellWhenLaterWriterFails(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim firstValues() As Long
+Dim secondValues() As Long
+ReDim firstValues(0 To 1), secondValues(4 To 5)
+firstValues(0) = 31
+secondValues(4) = 42
+`)); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	second, err := ctx.Variables.findVariable("secondValues")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second.writeValue = func(runtime.Variant, ast.AssignmentKind) error {
+		return errors.New("simulated host write failure")
+	}
+	if err := ctx.Execute(parseStatementsForContext("Erase firstValues, secondValues")); err == nil {
+		t.Fatal("expected second target writer failure")
+	}
+	for name, want := range map[string]runtime.ArrayBound{
+		"firstValues":  {Lower: 0, Upper: 1},
+		"secondValues": {Lower: 4, Upper: 5},
+	} {
+		value, resolveErr := ctx.Resolve(name)
+		if resolveErr != nil {
+			t.Fatal(resolveErr)
+		}
+		bounds, boundsErr := value.ArrayBounds()
+		if boundsErr != nil || len(bounds) != 1 || bounds[0] != want {
+			t.Fatalf("%s bounds after failed Erase = %v, err=%v; want %#v", name, bounds, boundsErr, want)
+		}
+	}
+	for expression, want := range map[string]int64{"firstValues(0)": 31, "secondValues(4)": 42} {
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(expression))
+		if evalErr != nil {
+			t.Fatal(evalErr)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Fatalf("%s = %v after failed Erase, want %d", expression, value, want)
+		}
+	}
 }
