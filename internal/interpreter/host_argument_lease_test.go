@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"reflect"
+	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -199,5 +200,87 @@ func TestHostProcedureReportsLeaseReleaseFailureAfterCommit(t *testing.T) {
 	}
 	if reference.held != 0 {
 		t.Fatalf("lease held count = %d, want 0", reference.held)
+	}
+}
+
+type mutexBackedHostReference struct {
+	mu sync.Mutex
+	value int64
+}
+
+func (r *mutexBackedHostReference) Read() (runtime.Variant, error) {
+	return runtime.Long(r.value), nil
+}
+
+func (r *mutexBackedHostReference) Write(value runtime.Variant) error {
+	n, err := value.Int64()
+	if err != nil {
+		return err
+	}
+	r.value = n
+	return nil
+}
+
+func (r *mutexBackedHostReference) ArgumentReferenceIdentity() string {
+	return "shared-counter"
+}
+
+func (r *mutexBackedHostReference) AcquireArgumentLease() (func() error, error) {
+	r.mu.Lock()
+	return r.mu.Unlock, nil
+}
+
+func TestHostProcedureLeasePreventsLostUpdatesAcrossIndependentContexts(t *testing.T) {
+	const workers = 4
+	const iterations = 50
+
+	shared := &mutexBackedHostReference{}
+	contexts := make([]*EvaluationContext, workers)
+	for i := range contexts {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		module := &ast.Module{
+			Name: "ConcurrentHostCounter",
+			Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+					{Name: "counter", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				}, nil, "counter = counter + 1"),
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatalf("register module for worker %d: %v", i, err)
+		}
+		contexts[i] = ctx
+	}
+
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for _, ctx := range contexts {
+		wg.Add(1)
+		go func(ctx *EvaluationContext) {
+			defer wg.Done()
+			<-start
+			for i := 0; i < iterations; i++ {
+				_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+					"ConcurrentHostCounter", "Increment",
+					[]HostCallArgument{{Value: runtime.Empty(), Reference: shared}},
+				)
+				if err != nil {
+					errs <- err
+					return
+				}
+			}
+		}(ctx)
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Errorf("concurrent invocation: %v", err)
+	}
+	want := int64(workers * iterations)
+	if shared.value != want {
+		t.Fatalf("shared counter = %d, want %d (lost update)", shared.value, want)
 	}
 }
