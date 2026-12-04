@@ -3905,3 +3905,12 @@
 - 新增回归测试验证源接口事件签名可查询、参数元数据完整，以及调用方修改查询结果不会污染注册表。
 - 提交：94ddcc84（Type.Clone）、1c4cbfa4（运行时存储）、1bd0fb6f（注册与查询）、b23ff596（签名快照测试）、e5376191（Clone 实现复用）。
 - 该 API 是事件签名校验和宿主 Adapter 的元数据基础；尚未宣称已完成 WithEvents 与外部 COM Connection Point 的实际连接。
+
+## 2026-12-04 — 外部 WithEvents 处理器签名校验
+
+- ClassDefinition 保存每个 WithEvents 字段声明的类型名；绑定事件时，根据字段类型定位 CoClass 的 SourceInterfaces，并从已注册 Type Definition 中解析事件成员。
+- 外部事件处理器校验事件是否真实声明、是否跨多个源接口产生歧义、参数数量是否符合 required/trailing optional 约束，以及参数类型是否兼容。Variant 处理器参数可接收任意源类型；Automation 类型名映射了 BSTR/String、LONG/Long、I4/Long、I2/Integer、R8/Double、VARIANT_BOOL/Boolean 等常见别名。
+- 参数比较明确暂不把 COM ByReference 标志直接等同 VBA ByRef：Type Library 文档模型已指出两者语义并非完全一致，需要结合实际 Automation 调用约定另行处理。
+- 新增签名校验测试，覆盖 Long/BSTR 别名、可选尾参数、错误类型、过多参数和不存在的事件。
+- 提交：35b879a4（保留 WithEvents 字段类型）、4e959b3a（签名校验）、fc536799（测试）、4bf56df9（Automation 类型归一）、2283c666（可选参数位置校验）。
+- 限制：当前校验发生在运行时绑定阶段；尚未接入完整的编译期诊断，也尚未实现真实 COM Connection Point adapter。
