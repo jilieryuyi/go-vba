@@ -120,3 +120,22 @@ type ArgumentReferenceLease interface {
 解释器在释放多个 location 的 lease 时按获取顺序逆序尝试全部 release；某个 release 返回错误或 panic 不会阻止其他 lease 的释放。错误通过聚合错误返回。Host 调用期间发生 panic 时，调用入口的 defer 仍会尝试释放全部已获取租约，然后保留 panic 传播语义。
 
 Adapter 的 release 实现应当幂等或至少满足“一次成功获取对应一次 release”的契约；调用方不应跨 goroutine 并发调用同一 release closure。
+
+
+## 10. 可选的标量 ByRef 版本校验
+
+Runtime 新增 `VersionedArgumentReference`，用于不适合在整个 VBA 执行期间持锁的标量 Host ByRef location：
+
+```go
+type VersionedArgumentReference interface {
+    ArgumentReference
+    ReadWithVersion() (value Variant, version string, err error)
+    CompareAndWrite(expectedVersion string, value Variant) (newVersion string, err error)
+}
+```
+
+`ReadWithVersion` 必须原子地返回同一快照中的值和非空 opaque token。`CompareAndWrite` 必须原子比较 token 并写入；token 不匹配时返回 `runtime.ErrHostArgumentVersionConflict`，且不得修改 Host 值。成功时返回新的非空 token。解释器提交前使用快照 token；若冲突则拒绝覆盖，并对本次调用中此前已提交的 location 尝试按各自最新 token 补偿。补偿本身也执行 compare-and-write，因此若期间又发生外部修改，会报告 rollback error 而不会覆盖外部更新。
+
+当前版本令牌扩展只用于**标量 ByRef**。数组参数的 metadata 与数组值必须处于同一 Host 版本；当前接口尚未提供 versioned metadata snapshot，因此数组仍使用普通 Read，并应由 `ArgumentReferenceLease` 或 Adapter 自身同步保证 metadata/Read 一致。不要将标量版本令牌能力误认为数组快照保证。
+
+该接口与 lease 可组合：若 Adapter 同时实现两者，解释器仍会在 lease 生命周期内执行 compare-and-write；否则由 CAS 检测从快照到提交之间的并发修改。token 必须由对应 reference 解释，解释器不解析、不排序，也不跨 location 比较。
