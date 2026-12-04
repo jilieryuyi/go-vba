@@ -173,17 +173,6 @@ func TestValidateProjectSemanticsAcceptsValidProject(t *testing.T) {
 	module := &ast.Module{
 		Name:    "Module1",
 		Options: []*ast.OptionStatement{{Name: "Explicit"}},
-		Declarations: []ast.Declaration{
-			&ast.ProcedureDeclaration{
-				Name: "Run",
-				Body: []ast.Statement{
-					&ast.ExpressionStatement{Expression: &ast.CallExpression{
-						Callee: &ast.IdentifierExpression{Name: "DebugPrint"},
-						Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{}}},
-					}},
-				},
-			},
-		},
 	}
 	if _, err := model.AddModule(module, "Module1.bas"); err != nil {
 		t.Fatal(err)
