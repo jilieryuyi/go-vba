@@ -4760,3 +4760,17 @@
 
 - 进一步将 ByVal 数组参数的元素元数据与标量参数元数据分离：数组 cell 仅保存元素类型约束，不再错误设置标量 `declaredObjectType` / `declaredUDTType`；修正提交 `e1957ab`。
 - 该轮仍未获得可观测 CI Runner 或本地 Go 测试结果；后续应优先验证 ByVal 参数体内 ReDim/元素赋值实际消费这些元数据，再扩展其他数组类型。
+
+---
+
+# 2026-12-04 ByVal 对象数组在过程体内的身份约束
+
+- 新增 `TestByValObjectArrayParameterRetainsIdentityThroughReDimAndErase`，不再只断言参数入口的元数据，而是实际执行 ByVal 参数过程体：
+  - `ReDim customers(...)` 后写入另一个项目的同名 Customer，必须返回 `ErrObjectTypeMismatch`。
+  - `ReDim Preserve` 扩容后写入外部项目对象，仍必须拒绝。
+  - `Erase` 后重新 `ReDim`，仍必须拒绝外部项目对象。
+  - 同项目 Customer 在 ReDim 后仍可写入。
+- 该测试覆盖的实际链路是：ByVal frame cell 元数据初始化 → `executeReDim` / `executeErase` → `arrayElementCellFromBase` → 元素 cell 的 `declaredObjectIdentity` → `assignValue` 的对象身份校验。数组声明身份保存在 cell 元数据中，ReDim/Erase 只改变数组值，不应改变声明身份。
+- 测试提交：`ca98100`。
+- CI Run `47331623475` / Job `145036435251`（Go 1.23）仍 failure，但 Jobs API 没有 steps 和 logs_url；未能确认 Runner 是否真正执行测试。未取得本地 Go 执行结果。
+- 下一步：检查 ByVal 参数数组的值语义是否与 VBA 对数组参数的实际规则一致，重点覆盖过程体修改元素是否影响调用者、数组对象引用是否正确复制，以及函数/Property Get 返回的 typed array 是否携带元素身份。避免把身份修复误扩展成错误的数组复制语义。
