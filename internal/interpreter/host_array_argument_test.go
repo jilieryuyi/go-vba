@@ -680,3 +680,147 @@ func TestInvokeHostProcedureRejectsForeignProjectUDTArrayBeforeRead(t *testing.T
 		t.Fatalf("foreign UDT was rejected after Host storage access: reads=%d writes=%d", reference.readCalls, reference.writeCalls)
 	}
 }
+
+
+func TestSnapshotHostArrayMetadataCacheCannotHideForeignProjectEnumAlias(t *testing.T) {
+	newContext := func(t *testing.T, projectID string) *EvaluationContext {
+		t.Helper()
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.SetProjectIdentity(projectID); err != nil {
+			t.Fatal(err)
+		}
+		module := &ast.Module{
+			Name: "AliasEnumProject",
+			Declarations: []ast.Declaration{
+				&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatal(err)
+		}
+		return ctx
+	}
+	owner := newContext(t, "guid:{alias-enum-owner}")
+	foreign := newContext(t, "guid:{alias-enum-foreign}")
+	parameter := &ast.Parameter{Name: "typedValues", Type: &ast.TypeReference{Name: "Mode"}, IsArray: true}
+	foreignName, foreignIdentity := foreign.declaredEnumType(parameter.Type)
+	if foreignName == "" || foreignIdentity == "" {
+		t.Fatalf("resolve foreign Enum declaration: %q/%q", foreignName, foreignIdentity)
+	}
+	foreignDefault, err := runtime.Long(0).WithEnumType(foreignName, foreignIdentity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: foreignDefault,
+		ElementTypeIdentity: foreignIdentity,
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 2}},
+	}
+	first := &countingHostArrayReference{byRefIdentity: "aliased-enum", arrayIdentity: "aliased-enum", metadata: metadata}
+	second := &countingHostArrayReference{byRefIdentity: "aliased-enum", arrayIdentity: "aliased-enum", metadata: metadata}
+	_, _, err = owner.snapshotHostArrayArgumentMetadata([]hostArrayMetadataRequest{
+		{inputIndex: 0, parameter: hostVariantArrayParameter("untypedAlias"), reference: first},
+		{inputIndex: 1, parameter: parameter, reference: second},
+	})
+	if err == nil {
+		t.Fatal("shared metadata cache hid the foreign Enum declaration from the typed alias")
+	}
+	if first.metadataCalls != 1 || second.metadataCalls != 0 {
+		t.Fatalf("shared metadata sampling = %d/%d, want one cached sample", first.metadataCalls, second.metadataCalls)
+	}
+	if first.readCalls+second.readCalls+first.writeCalls+second.writeCalls != 0 {
+		t.Fatal("foreign Enum alias preflight touched Host storage")
+	}
+}
+
+func TestSnapshotHostArrayMetadataCacheCannotHideForeignProjectUDTAlias(t *testing.T) {
+	newContext := func(t *testing.T, projectID string) *EvaluationContext {
+		t.Helper()
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.SetProjectIdentity(projectID); err != nil {
+			t.Fatal(err)
+		}
+		module := &ast.Module{
+			Name: "AliasUDTProject",
+			Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Name: "Record", Access: ast.PublicAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatal(err)
+		}
+		return ctx
+	}
+	owner := newContext(t, "guid:{alias-udt-owner}")
+	foreign := newContext(t, "guid:{alias-udt-foreign}")
+	parameter := &ast.Parameter{Name: "typedValues", Type: udtType("Record"), IsArray: true}
+	foreignIdentity := foreign.userTypeIdentity("Record")
+	if foreignIdentity == "" {
+		t.Fatal("foreign UDT declaration identity is empty")
+	}
+	foreignDefault := runtime.UserDefinedValueWithIdentity("Record", foreignIdentity, map[string]runtime.Variant{
+		"Value": runtime.Long(0),
+	})
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: foreignDefault,
+		ElementTypeIdentity: foreignIdentity,
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 2}},
+	}
+	first := &countingHostArrayReference{byRefIdentity: "aliased-udt", arrayIdentity: "aliased-udt", metadata: metadata}
+	second := &countingHostArrayReference{byRefIdentity: "aliased-udt", arrayIdentity: "aliased-udt", metadata: metadata}
+	_, _, err := owner.snapshotHostArrayArgumentMetadata([]hostArrayMetadataRequest{
+		{inputIndex: 0, parameter: hostVariantArrayParameter("untypedAlias"), reference: first},
+		{inputIndex: 1, parameter: parameter, reference: second},
+	})
+	if err == nil {
+		t.Fatal("shared metadata cache hid the foreign UDT declaration from the typed alias")
+	}
+	if first.metadataCalls != 1 || second.metadataCalls != 0 {
+		t.Fatalf("shared metadata sampling = %d/%d, want one cached sample", first.metadataCalls, second.metadataCalls)
+	}
+	if first.readCalls+second.readCalls+first.writeCalls+second.writeCalls != 0 {
+		t.Fatal("foreign UDT alias preflight touched Host storage")
+	}
+}
+
+func TestSnapshotHostArrayMetadataCacheAcceptsSharedPublicEnumAlias(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "SharedAliasEnum",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	parameter := &ast.Parameter{Name: "typedValues", Type: &ast.TypeReference{Name: "Mode"}, IsArray: true}
+	name, identity := ctx.declaredEnumType(parameter.Type)
+	defaultValue, err := runtime.Long(0).WithEnumType(name, identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: defaultValue,
+		ElementTypeIdentity: identity,
+		Bounds: []runtime.ArrayBound{{Lower: -1, Upper: 1}},
+	}
+	first := &countingHostArrayReference{byRefIdentity: "shared-public-enum", arrayIdentity: "shared-public-enum", metadata: metadata}
+	second := &countingHostArrayReference{byRefIdentity: "shared-public-enum", arrayIdentity: "shared-public-enum", metadata: metadata}
+	snapshots, _, err := ctx.snapshotHostArrayArgumentMetadata([]hostArrayMetadataRequest{
+		{inputIndex: 0, parameter: hostVariantArrayParameter("untypedAlias"), reference: first},
+		{inputIndex: 1, parameter: parameter, reference: second},
+	})
+	if err != nil {
+		t.Fatalf("same declaration through a shared Host alias rejected: %v", err)
+	}
+	if first.metadataCalls != 1 || second.metadataCalls != 0 {
+		t.Fatalf("shared metadata sampling = %d/%d, want one cached sample", first.metadataCalls, second.metadataCalls)
+	}
+	if len(snapshots) != 2 || !equalHostArrayMetadata(snapshots[0], snapshots[1]) {
+		t.Fatal("shared Public Enum aliases did not receive equivalent metadata snapshots")
+	}
+	if first.readCalls+second.readCalls+first.writeCalls+second.writeCalls != 0 {
+		t.Fatal("metadata preflight unexpectedly touched Host storage")
+	}
+}
