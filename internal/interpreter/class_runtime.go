@@ -1455,7 +1455,7 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 			arguments[position] = bound
 			continue
 		}
-		bound, bindErr := o.hostMemberArgument(parameter, suppliedArgument.Value)
+		bound, bindErr := o.hostMemberArgumentWithReference(parameter, suppliedArgument.Value, suppliedArgument.Reference)
 		if bindErr != nil {
 			return runtime.Variant{}, bindErr
 		}
@@ -1484,6 +1484,13 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 // receives a private cell carrying the parameter's declared type metadata,
 // including fixed-width String, object, and UDT data.
 func (o *classInstance) hostMemberArgument(parameter *ast.Parameter, value runtime.Variant) (procedureArgument, error) {
+	return o.hostMemberArgumentWithReference(parameter, value, nil)
+}
+
+// hostMemberArgumentWithReference binds a host argument. When a reference is
+// supplied to a ByRef parameter, the procedure's variable cell reads and writes
+// the caller's storage directly instead of using a detached temporary.
+func (o *classInstance) hostMemberArgumentWithReference(parameter *ast.Parameter, value runtime.Variant, reference runtime.ArgumentReference) (procedureArgument, error) {
 	if parameter == nil {
 		return procedureArgument{}, fmt.Errorf("%w: nil property setter value parameter", ErrUnsupportedArgument)
 	}
@@ -1492,6 +1499,17 @@ func (o *classInstance) hostMemberArgument(parameter *ast.Parameter, value runti
 		return procedureArgument{value: value.Clone()}, nil
 	case ast.ByRef:
 		cell := &variable{name: parameter.Name, value: value.Clone()}
+		if reference != nil {
+			current, readErr := reference.Read()
+			if readErr != nil {
+				return procedureArgument{}, fmt.Errorf("read ByRef argument %s: %w", parameter.Name, readErr)
+			}
+			cell.value = current.Clone()
+			cell.readValue = reference.Read
+			cell.writeValue = func(updated runtime.Variant, _ ast.AssignmentKind) error {
+				return reference.Write(updated.Clone())
+			}
+		}
 		if length, fixed, err := fixedStringLength(parameter.Type); err != nil {
 			return procedureArgument{}, err
 		} else if fixed {
