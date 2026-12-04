@@ -1452,3 +1452,37 @@ func TestExternalDefaultPropertyExplicitMissingOptionalIndex(t *testing.T) {
 		t.Fatalf("rhs = %v, want 11", request.Arguments[2].Value)
 	}
 }
+
+
+func TestExternalDefaultPropertyPutRejectsParamArrayAsValueSlot(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-PUT-PARAMARRAY}", Version: "1.0", LCID: "0"},
+		Name: "DefaultPutParamArrayAutomation",
+		Types: []typelib.Type{
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "values", Type: "Variant", Direction: typelib.DirectionIn, IsParamArray: true},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+	host := &defaultAutomationCollection{}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+
+	err := ctx.Execute(parseStatementsForContext("items(9) = 11"))
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("ParamArray Property Put error = %v, want ErrUnsupportedArgument", err)
+	}
+	if !strings.Contains(err.Error(), "cannot use its final ParamArray") {
+		t.Fatalf("ParamArray Property Put error = %v, want explicit value-slot diagnostic", err)
+	}
+	if len(host.requests) != 0 {
+		t.Fatalf("unsupported ParamArray setter dispatched %d times", len(host.requests))
+	}
+}
