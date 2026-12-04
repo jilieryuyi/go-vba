@@ -1,3 +1,8 @@
+### P4-06 — Property Set Optional 索引默认值（2026-12-04，待 CI 验收）
+- 新增 `internal/interpreter/property_set_optional_default_test.go`，覆盖对象属性 Get/Set 配对及省略 Optional Long 索引时 Setter 默认值生效；同时验证对象引用可由 Getter 读回。
+- 测试提交：`1c17e695bcd0183ec38433bc7dd0d2b3f80bcf4a`。
+- 尚无 Go Runner 执行记录，测试待验收。
+
 ### P4-05 — Property Optional 索引默认值执行（2026-12-04，待 CI 验收）
 - 新增 `internal/interpreter/property_optional_default_test.go`，验证省略 Optional Long 索引时 Property Let 与 Property Get 各自应用默认值，且通过最终属性值验证两端语义。
 - 测试提交：`a0d773769fdf3aed8a9eb82636b4f5313ff66426`。
