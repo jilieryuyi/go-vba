@@ -462,3 +462,28 @@ func TestHostProcedureVersionedArrayPreserveRetainsEnumAndUDTIdentity(t *testing
 		})
 	}
 }
+
+
+func TestHostProcedureVersionedArrayRejectsInconsistentAtomicSnapshotBeforeExecution(t *testing.T) {
+	const moduleName = "HostVersionedArrayInconsistentSnapshot"
+	ctx, array, marker := newVersionedArrayTestFixture(t, moduleName, "values(0) = 777: marker = marker + 1", true)
+	// The metadata preflight and atomic snapshot agree with one another, but
+	// the snapshot metadata does not describe the actual array value.
+	array.metadata.Bounds = []runtime.ArrayBound{{Lower: 0, Upper: 2}}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+		{Value: runtime.Empty(), Reference: marker},
+	})
+	if err == nil {
+		t.Fatal("expected inconsistent Host array snapshot to be rejected")
+	}
+	if array.snapshotCalls != 1 || array.compareCalls != 0 || array.legacyReads != 0 || array.legacyWrites != 0 {
+		t.Fatalf("snapshot/CAS/legacy calls = %d/%d/%d/%d, want 1/0/0/0", array.snapshotCalls, array.compareCalls, array.legacyReads, array.legacyWrites)
+	}
+	if marker.reads != 0 || marker.writes != 0 {
+		t.Fatalf("later Host argument was touched before array snapshot validation: reads=%d writes=%d", marker.reads, marker.writes)
+	}
+	if got, _ := marker.value.Int64(); got != 5 {
+		t.Fatalf("marker = %d, want unchanged 5", got)
+	}
+}
