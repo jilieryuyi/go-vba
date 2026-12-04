@@ -2809,3 +2809,104 @@ func TestHostProcedureAggregatesMultipleLeaseReleaseFailures(t *testing.T) {
 		t.Fatalf("second committed value = %d, want 22", got)
 	}
 }
+
+type panicReadWithReleaseFailureHostReference struct {
+	identity string
+	events *[]string
+	held int
+	panicValue any
+	releaseErr error
+}
+
+func (r *panicReadWithReleaseFailureHostReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func (r *panicReadWithReleaseFailureHostReference) Read() (runtime.Variant, error) {
+	*r.events = append(*r.events, "read:"+r.identity)
+	panic(r.panicValue)
+}
+
+func (*panicReadWithReleaseFailureHostReference) Write(runtime.Variant) error {
+	return errors.New("Write must not run after Host Read panic")
+}
+
+func (r *panicReadWithReleaseFailureHostReference) AcquireArgumentLease() (func() error, error) {
+	*r.events = append(*r.events, "acquire:"+r.identity)
+	r.held++
+	return func() error {
+		*r.events = append(*r.events, "release:"+r.identity)
+		r.held--
+		return r.releaseErr
+	}, nil
+}
+
+func TestHostProcedurePanicPreservesMultipleLeaseReleaseFailures(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostPanicMultipleLeaseReleaseFailures",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 1: second = second + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := []string{}
+	panicValue := "Host Read panic before VBA execution"
+	firstReleaseFailure := errors.New("first lease release failed during panic cleanup")
+	secondReleaseFailure := errors.New("second lease release failed during panic cleanup")
+	first := &panicReadWithReleaseFailureHostReference{
+		identity: "a-first", events: &events, panicValue: panicValue,
+		releaseErr: firstReleaseFailure,
+	}
+	second := &panicReadWithReleaseFailureHostReference{
+		identity: "z-second", events: &events, panicValue: panicValue,
+		releaseErr: secondReleaseFailure,
+	}
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _, _ = ctx.InvokePublicProcedureWithHostArguments("HostPanicMultipleLeaseReleaseFailures", "Mutate", []HostCallArgument{
+			{Value: runtime.Empty(), Reference: first},
+			{Value: runtime.Empty(), Reference: second},
+		})
+	}()
+	panicErr, ok := recovered.(*HostArgumentInvocationPanicError)
+	if !ok {
+		t.Fatalf("recovered panic = %T (%v), want *HostArgumentInvocationPanicError", recovered, recovered)
+	}
+	if panicErr.Value != panicValue {
+		t.Fatalf("panic payload = %#v, want %#v", panicErr.Value, panicValue)
+	}
+	if !errors.Is(panicErr, firstReleaseFailure) {
+		t.Fatalf("panic error chain lost first release failure: %v", panicErr)
+	}
+	if !errors.Is(panicErr, secondReleaseFailure) {
+		t.Fatalf("panic error chain lost second release failure: %v", panicErr)
+	}
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(panicErr, &releaseErr) {
+		t.Fatalf("cleanup error = %T, want *HostArgumentLeaseReleaseError", panicErr.CleanupError)
+	}
+	if releaseErr.WritesCommitted {
+		t.Fatal("writes must not be marked committed when Host Read panics")
+	}
+	want := []string{
+		"acquire:a-first", "acquire:z-second",
+		"read:a-first",
+		"release:z-second", "release:a-first",
+	}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+	if first.held != 0 || second.held != 0 {
+		t.Fatalf("held lease counts = %d/%d, want 0/0", first.held, second.held)
+	}
+}
