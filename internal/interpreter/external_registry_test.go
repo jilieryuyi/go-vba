@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/project"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
