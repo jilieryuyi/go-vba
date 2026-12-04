@@ -1922,6 +1922,9 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 	if planErr != nil {
 		return runtime.Variant{}, planErr
 	}
+	if err := validatePlannedRequiredParameters(parameters, positions, paramArrayIndex, procedure.Name); err != nil {
+		return runtime.Variant{}, err
+	}
 	for i, argument := range call.Arguments {
 		position := positions[i]
 		if position < 0 {
