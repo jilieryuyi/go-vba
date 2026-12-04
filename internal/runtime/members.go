@@ -83,11 +83,11 @@ type NamedArgument struct {
 }
 
 // NamedMemberInvoker is the adapter contract for calls that may contain
-// named arguments. Implementations own parameter binding; ByRef l-value
-// propagation is handled by a future reference-aware call contract.
+// named arguments. Implementations own parameter binding.
 // NamedMemberReader exposes indexed Property Get calls with named arguments.
-// Returned arguments contain updated values for ByRef parameters; supplied
-// ArgumentReference values, when present, are updated during invocation.
+// Returned arguments contain updated values for ByRef parameters. When a
+// caller supplies an ArgumentReference, the interpreter stages its updates and
+// writes them back only after successful procedure completion.
 type NamedMemberReader interface {
 	ReadMemberWithNamedArguments(name string, arguments []NamedArgument) (Variant, []NamedArgument, error)
 }
