@@ -3940,3 +3940,13 @@
 - 新增 `TestAutomationEventByRefWriteBackRollsBackEarlierWrites`，覆盖第二个引用写入失败时第一个引用恢复旧值。
 - 提交：f5f26f14（提取并实现回滚保护）、b001f119（回滚测试）、516d5cc7（同时恢复失败目标）。
 - 仍未实现 Out-only 参数的类型化初始值生成；目前不应把 `Empty`/零值策略假定为所有 VBA 类型都正确，后续需按 VBA 类型系统统一实现默认值构造。
+
+## 2026-12-04 — Type Library Property accessor 显式解析
+
+- ProjectScopes.ResolveExternalMember 过去对同名成员返回首个条目；对于同名 Property Get/Put/PutRef，这种行为依赖 Type Library provider 的声明顺序，可能把 getter 错当 setter。
+- 新增 ResolveExternalMembers(moduleName, typeName, memberName)，返回同名所有 invocation 形式并保留声明顺序。
+- 新增 ResolveExternalMemberForInvokeKind(...)，按明确的 typelib.InvokeKind 选择单个 accessor；不存在或重复 invocation 都返回错误。
+- 原 ResolveExternalMember(...) 现在只接受唯一声明；同名多 accessor 返回 ErrAmbiguousExternalMember，要求调用者显式选择。
+- 新增三 accessor 测试：Get/Put/PutRef 均能独立解析，大小写不敏感，未指定 kind 的查询被拒绝。
+- 提交：9f4339590c2340198cc3d546b4799d4e0547e179（实现）、db4df37308527caad65aea508d5079da5f211228（测试）。
+- 验证待办：尚无有效 Go 1.23 Runner 测试日志；下一步检查 CI job logs，再补充 Property 默认成员与索引参数绑定回归。
