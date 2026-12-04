@@ -2261,6 +2261,37 @@ func TestHostProcedureNestedInvocationRestoresOuterModuleContext(t *testing.T) {
 type nestedFailingInvocationHostReference struct {
 	value runtime.Variant
 	onRead func() error
+	held int
+	writes int
+}
+
+func (r *nestedFailingInvocationHostReference) Read() (runtime.Variant, error) {
+	if r.onRead != nil {
+		callback := r.onRead
+		r.onRead = nil
+		if err := callback(); err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	return r.value.Clone(), nil
+}
+
+func (r *nestedFailingInvocationHostReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *nestedFailingInvocationHostReference) ArgumentReferenceIdentity() string {
+	return "nested-failing-outer"
+}
+
+func (r *nestedFailingInvocationHostReference) AcquireArgumentLease() (func() error, error) {
+	r.held++
+	return func() error {
+		r.held--
+		return nil
+	}, nil
 }
 
 func (r *nestedFailingInvocationHostReference) Read() (runtime.Variant, error) {
@@ -2342,6 +2373,66 @@ func TestHostProcedureNestedRuntimeErrorDoesNotCorruptOuterInvocation(t *testing
 	}
 	if got, _ := innerReference.value.Int64(); got != 1 {
 		t.Fatalf("inner Host value = %d, want 1 because failed VBA execution must not commit staging", got)
+	}
+	if ctx.currentModule != nil || ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("interpreter state leaked: module=%v callDepth=%d executeDepth=%d callStack=%d",
+			ctx.currentModule, ctx.callDepth, ctx.executeDepth, len(ctx.callStack))
+	}
+}
+func TestHostProcedureNestedHostPanicRestoresBothInvocationFrames(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	outerModule := &ast.Module{
+		Name: "OuterAfterNestedPanic",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Run", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 10"),
+		},
+	}
+	innerModule := &ast.Module{
+		Name: "InnerHostReadPanic",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Run", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(outerModule); err != nil {
+		t.Fatalf("register outer module: %v", err)
+	}
+	if err := ctx.RegisterModule(innerModule); err != nil {
+		t.Fatalf("register inner module: %v", err)
+	}
+	innerReference := &panicReadLeaseHostReference{}
+	outerReference := &nestedFailingInvocationHostReference{value: runtime.Long(1)}
+	outerReference.onRead = func() error {
+		_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+			"InnerHostReadPanic", "Run",
+			[]HostCallArgument{{Value: runtime.Empty(), Reference: innerReference}},
+		)
+		return err
+	}
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _, _ = ctx.InvokePublicProcedureWithHostArguments(
+			"OuterAfterNestedPanic", "Run",
+			[]HostCallArgument{{Value: runtime.Empty(), Reference: outerReference}},
+		)
+	}()
+	if recovered != "Host Read exploded" {
+		t.Fatalf("recovered panic = %#v, want original inner Host Read panic", recovered)
+	}
+	if innerReference.held != 0 {
+		t.Fatalf("inner Lease count = %d, want 0", innerReference.held)
+	}
+	if outerReference.held != 0 {
+		t.Fatalf("outer Lease count = %d, want 0", outerReference.held)
+	}
+	if outerReference.writes != 0 {
+		t.Fatalf("outer Host writes = %d, want 0 after nested panic", outerReference.writes)
 	}
 	if ctx.currentModule != nil || ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatalf("interpreter state leaked: module=%v callDepth=%d executeDepth=%d callStack=%d",
