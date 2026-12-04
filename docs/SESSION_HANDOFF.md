@@ -1,3 +1,14 @@
+## 2026-12-04 — ByRef Variant UDT 写入与运行时错误
+
+- 新增 `TestByRefVariantUDTFieldMutationSurvivesErrRaiseAndCallerResumeNext`（`internal/interpreter/procedure_error_state_test.go`）。测试将含有 `LeafRecord()` 数组的 Variant 字段作为 `ByRef Variant` 传入，被调过程修改 `payload(0).Value = 888` 后主动 `Err.Raise`；调用方使用 `On Error Resume Next` 接管错误。
+- 断言调用方仍能读取到 888，且 Err.Number/Description/Source 保留被调过程的错误信息，过程栈、变量环境和调用方错误处理状态正确恢复。
+- 本轮未改运行时实现：仓库已有标量 ByRef、数组 ByRef、UDT ByRef 的错误后写入保留测试，本次补齐 Variant 字段代理这一组合路径。
+- 测试提交：`6769e8d`。
+- 未执行本地 gofmt/go test/go vet；GitHub Actions 之前持续出现无 Runner 的 jobs（`runner_id=0`、`steps=0`），尚无有效测试结果。
+- 下一步：检查该测试是否覆盖“嵌套代理链 + 多层转发 + 错误”的边界；进一步检查 On Error Resume Next 在 Variant ByRef 写入后被调用方继续执行时的 Err 状态和 frame 恢复，并争取获得可执行测试环境。
+
+---
+
 ## 2026-12-04 — ByRef Variant UDT 字段整体替换
 
 - 新增 `TestByRefVariantUDTFieldReplacesArrayAndKeepsAlias`：ByRef 过程先把 Variant 字段替换为另一个数组，再立即通过同一参数修改数组元素，验证引用代理没有停留在旧数组快照，调用方最终观察到新数组元素 999。
