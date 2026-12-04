@@ -24,3 +24,11 @@
 
 - 继续检查数组默认值在 Erase、ReDim Preserve、ByVal 参数复制和 Host ByRef 回写中的声明身份保持。
 - 将数组元素默认值、数组元素值、对象引用 identity 三类语义分别建立回归测试，避免将深拷贝误实现为对象实例复制。
+
+## ReDim Preserve 补充覆盖
+
+- 新增 `TestReDimPreserveUsesNestedUDTArrayDefaultForNewElements`。
+- 先修改已有 UDT 数组元素，再扩展最后一维；验证旧元素值保留。
+- 验证新增元素从声明默认值初始化，包含嵌套 UDT 字段与 Host 对象引用 identity。
+- 该测试把普通 ReDim 与 ReDim Preserve 的默认值生命周期分开验证。
+- 代码提交：`0c816f3d`。
