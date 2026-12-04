@@ -2549,6 +2549,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - **测试提交：** `3d85bab92b37a799d26ed60749436224ed2c9eb1`、`e9b641b3e47780322fced086af9555d9a864bfee`。
 
 
+
+### P11-ERR-CLEAR-HISTORY — Err.Clear 与最近一次错误记录生命周期
+
+- [x] 验证 `Err.Clear` 清空 Number/Description/Source/HelpFile/HelpContext 等公开 Err 属性。
+- [x] 验证 `Err.Clear` 不清除供 `Error()` 无参调用使用的最近一次已引发错误描述与编号。
+- [ ] Go 1.23 CI 验收定向测试、全量测试、race 与 vet。
+
 ### P10-HOST-ROLLBACK-AGGREGATION-AND-ARRAY-ALIAS — 多重补偿失败与数组别名单次提交
 
 - [x] 验证多个 Legacy ByRef location 的初始写回与逆序补偿均可独立失败。
