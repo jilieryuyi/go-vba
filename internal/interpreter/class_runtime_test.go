@@ -1343,3 +1343,34 @@ func TestNewExpressionUsesSemanticProjectIdentityInsteadOfCurrentProject(t *test
 		t.Fatalf("constructed project identity = %q, want %q", got, want)
 	}
 }
+
+func TestIdentityBoundNewExpressionKeepsHostFactoryPrecedence(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.factory", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	type factoryObject struct{ marker string }
+	if err := ctx.RegisterObjectFactory("Customer", func() (runtime.Object, error) {
+		return &factoryObject{marker: "host"}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	bound := &ast.NewExpression{TypeName: "Customer", ProjectIdentity: "project.factory"}
+	value, err := ctx.Evaluate(bound)
+	if err != nil {
+		t.Fatalf("evaluate identity-bound New Customer: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, ok := object.(*factoryObject)
+	if !ok {
+		t.Fatalf("identity-bound New Customer returned %T, want host factory object", object)
+	}
+	if created.marker != "host" {
+		t.Fatalf("factory marker = %q, want host", created.marker)
+	}
+}
