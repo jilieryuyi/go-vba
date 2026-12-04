@@ -95,3 +95,30 @@ func validateProcedureArgumentShape(
 	}
 	return nil
 }
+
+
+// validateHostCallArgumentShape validates syntax-level Automation argument
+// constraints before evaluating any argument expression. This prevents an
+// invalid call from triggering side effects in earlier argument expressions.
+func validateHostCallArgumentShape(arguments []*ast.Argument) error {
+	seenNamed := false
+	seenNames := make(map[string]struct{}, len(arguments))
+	for index, argument := range arguments {
+		if argument == nil || argument.Value == nil {
+			return fmt.Errorf("%w: invalid host member argument %d", ErrUnsupportedArgument, index+1)
+		}
+		if strings.TrimSpace(argument.Name) == "" {
+			if seenNamed {
+				return fmt.Errorf("%w: positional argument follows named argument", ErrUnsupportedArgument)
+			}
+			continue
+		}
+		seenNamed = true
+		key := strings.ToLower(strings.TrimSpace(argument.Name))
+		if _, exists := seenNames[key]; exists {
+			return fmt.Errorf("%w: duplicate named host argument %q", ErrUnsupportedArgument, argument.Name)
+		}
+		seenNames[key] = struct{}{}
+	}
+	return nil
+}
