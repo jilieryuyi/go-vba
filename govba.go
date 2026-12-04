@@ -130,9 +130,18 @@ func (v Value) UserDefinedTypeName() (string, error) { return v.inner.UserDefine
 func (v Value) UserDefinedTypeIdentity() (string, error) { return v.inner.UserDefinedTypeIdentity() }
 func (v Value) EnumType() (string, string, bool) { return v.inner.EnumType() }
 func (v Value) AsHostObject() (HostObject, error) {
-	object, err := interpreter.HostObjectFromVariant(v.inner)
-	if err != nil { return nil, err }
-	return &hostObject{inner: object}, nil
+	object, err := v.inner.Object()
+	if err != nil {
+		return nil, err
+	}
+	switch value := object.(type) {
+	case interpreter.HostObject:
+		return &hostObject{inner: value}, nil
+	case HostObject:
+		return value, nil
+	default:
+		return nil, fmt.Errorf("govba: object %T does not expose the public HostObject contract", object)
+	}
 }
 
 // ArrayBound describes one inclusive VBA array dimension.
