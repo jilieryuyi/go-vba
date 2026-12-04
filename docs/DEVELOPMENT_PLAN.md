@@ -2634,3 +2634,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 取得 Actions Run #6007 的 annotation/log，定位 3 秒内失败原因；当前 Jobs steps 为空，logs 下载返回 BlobNotFound。
 - [ ] 在 Go 1.23 环境执行 gofmt、定向并发测试、全量测试、race 和 vet；在真实执行前不标记验收完成。
 - 并发测试新增精确 token 递进和 Bounds 元数据稳定性断言；提交 `38028a902bdc26690c9d7587f6d35acf4fbc4d35`。
+
+### P10-HOST-MIXED-ARRAY-SCALAR-ROLLBACK — 多数组与标量混合补偿
+
+- [x] 新增两个 VersionedArray + 一个标量 ByRef 的混合提交失败测试。
+- [x] 验证标量写回失败后两个数组均恢复原值及 Bounds metadata，CAS 使用提交后的新 token，版本链分别推进两次。
+- [ ] 在 Go 1.23 环境运行定向测试、全量测试和 race 检测。
+- [ ] 增加第二个数组 CAS 失败、前一数组补偿冲突的组合故障注入，验证外部写入保留及 `StorageMayBeInconsistent` 精确性。
+- 测试提交：`a16493f2213e54a790337927dbded97a469354e9`。
