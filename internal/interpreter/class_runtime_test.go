@@ -2775,3 +2775,44 @@ func TestHostByRefAliasRejectsIncompatibleDeclaredTypesBeforeReading(t *testing.
 		})
 	}
 }
+
+
+func TestHostByRefParameterTypeKeyUsesResolvedDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	typesModule := &ast.Module{
+		Name: "AliasIdentityTypes",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Status", Members: []*ast.EnumMember{{Name: "Ready"}}},
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+		},
+	}
+	if err := ctx.RegisterModule(typesModule); err != nil {
+		t.Fatalf("register declaration types: %v", err)
+	}
+	for _, typeName := range []string{"Status", "Record"} {
+		first := &ast.Parameter{Type: &ast.TypeReference{Name: typeName}, Passing: ast.ByRef}
+		second := &ast.Parameter{Type: &ast.TypeReference{Name: typeName}, Passing: ast.ByRef}
+		firstKey := hostByRefParameterTypeKey(ctx, first)
+		secondKey := hostByRefParameterTypeKey(ctx, second)
+		if firstKey != secondKey {
+			t.Fatalf("%s declaration keys differ for separately parsed references: %q != %q", typeName, firstKey, secondKey)
+		}
+		if strings.Contains(firstKey, "unresolved-") {
+			t.Fatalf("%s declaration identity was not resolved: %q", typeName, firstKey)
+		}
+	}
+}
+
+func TestHostByRefParameterTypeKeyDoesNotAssumeUnknownCustomTypeIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	first := &ast.Parameter{Type: &ast.TypeReference{Name: "ExternalRecord"}, Passing: ast.ByRef}
+	second := &ast.Parameter{Type: &ast.TypeReference{Name: "ExternalRecord"}, Passing: ast.ByRef}
+	firstKey := hostByRefParameterTypeKey(ctx, first)
+	secondKey := hostByRefParameterTypeKey(ctx, second)
+	if firstKey == secondKey {
+		t.Fatalf("unresolved custom type names were treated as identical: %q", firstKey)
+	}
+	if !strings.Contains(firstKey, "unresolved-custom-node:") {
+		t.Fatalf("unresolved custom type key = %q, want fail-closed node identity", firstKey)
+	}
+}
