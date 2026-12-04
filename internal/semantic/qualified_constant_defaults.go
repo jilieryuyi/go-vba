@@ -1,6 +1,9 @@
 package semantic
 
-import "github.com/jilieryuyi/go-vba/internal/ast"
+import (
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
+)
 
 // resolveQualifiedConstantExpression resolves only explicit
 // ProjectAlias.ModuleName.Member and ProjectAlias.ModuleName.Enum.Member
@@ -71,6 +74,11 @@ func evaluateConstantSymbolWithReferences(symbol *Symbol, scope *Scope, visiting
 		scope = symbol.DeclarationScope
 	}
 	switch symbol.Kind {
+	case ExternalMemberSymbol:
+		if symbol.ExternalMember == nil || symbol.ExternalMember.Kind != typelib.MemberConstant {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
+		return externalConstantValue(symbol.ExternalMember.Value)
 	case ConstantSymbol:
 		declaration, ok := symbol.Node.(*ast.ConstantDeclaration)
 		if !ok || declaration == nil || declaration.Value == nil {
@@ -165,8 +173,20 @@ func isConstantDefaultExpressionWithReferences(expression ast.Expression, scope 
 			return false
 		}
 		enumSymbol, enumOK := scope.Lookup(receiver.Name)
+		if !enumOK {
+			return false
+		}
+		if enumSymbol.Kind == ExternalTypeSymbol && enumSymbol.ExternalType != nil && enumSymbol.ExternalType.Kind == typelib.KindEnum {
+			for index := range enumSymbol.ExternalType.Members {
+				member := &enumSymbol.ExternalType.Members[index]
+				if member.Kind == typelib.MemberConstant && normalizeName(member.Name) == normalizeName(node.Name) {
+					return true
+				}
+			}
+			return false
+		}
 		memberSymbol, memberOK := scope.Lookup(node.Name)
-		if !enumOK || enumSymbol.Kind != EnumSymbol || !memberOK ||
+		if enumSymbol.Kind != EnumSymbol || !memberOK ||
 			memberSymbol.Kind != EnumMemberSymbol ||
 			normalizeName(memberSymbol.ContainerName) != normalizeName(enumSymbol.Name) {
 			return false
@@ -244,7 +264,19 @@ func evaluateConstantExpressionWithReferencesAndVisiting(expression ast.Expressi
 			return ConstantValue{}, ErrNotConstantExpression
 		}
 		enumSymbol, ok := scope.Lookup(receiver.Name)
-		if !ok || enumSymbol.Kind != EnumSymbol {
+		if !ok {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
+		if enumSymbol.Kind == ExternalTypeSymbol && enumSymbol.ExternalType != nil && enumSymbol.ExternalType.Kind == typelib.KindEnum {
+			for index := range enumSymbol.ExternalType.Members {
+				member := &enumSymbol.ExternalType.Members[index]
+				if member.Kind == typelib.MemberConstant && normalizeName(member.Name) == normalizeName(node.Name) {
+					return externalConstantValue(member.Value)
+				}
+			}
+			return ConstantValue{}, ErrNotConstantExpression
+		}
+		if enumSymbol.Kind != EnumSymbol {
 			return ConstantValue{}, ErrNotConstantExpression
 		}
 		declaration, ok := enumSymbol.Node.(*ast.EnumDeclaration)
