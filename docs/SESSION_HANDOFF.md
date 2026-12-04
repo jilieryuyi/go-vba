@@ -1,3 +1,17 @@
+## 2026-12-05 — Versioned Host Array Runtime 契约已落地
+
+- 新增 Runtime 可选接口于 `internal/runtime/array_reference.go`：`VersionedArrayArgumentReference`。
+- 方法：`ReadArrayWithMetadataAndVersion() (value, metadata, version, err)` 原子返回同版本快照；`CompareAndWriteArray(expectedVersion, value, metadata) (newVersion, err)` 原子条件替换数组值与完整 metadata。
+- 新增 sentinel：`ErrHostArrayVersionConflict`、`ErrHostArrayVersionTokenInvalid`。既有 `ArrayArgumentReference` 不变。
+- 新增 `internal/runtime/array_reference_versioned_test.go`，覆盖 contract fake 的 defensive metadata snapshot、CAS 成功、stale token 不修改 metadata。
+- 提交：runtime `35a081b8155cd978b4fbe4ac02856acfd0702aaf`；测试 `54376df00a524c4da27ac8b1a15ae3087a15b407`；计划 `0f76693f98ee9457230f233a69ed861aee1e37c7`。状态记录另有后续提交。
+- CI：检查测试 SHA 时 workflow_runs 与 combined status 均为空；本地无 Go 工具链执行证据。测试未验收。
+- 立即下一步：在 `internal/interpreter/host_procedure.go` 中对同 identity alias 协商 `VersionedArrayArgumentReference`；数组 snapshot 改为 value+metadata+token；在 hostStage 保存 original metadata/current metadata/version；成功时 CAS 写回，失败时用最新 token 逆序补偿；保持 legacy fallback。
+- 之后补齐真实 interpreter 测试：初始 token 为空、快照后外部修改冲突、ReDim Preserve 更新 metadata、后续 location 失败回滚、rollback 冲突、空 post-write/rollback token、Enum/UDT identity、alias wrapper 与 legacy Adapter。
+- 当前计划任务完成率 629/1055（59.6%）；该比例仅代表登记任务交付率。
+
+---
+
 ## 2026-12-05 — Host Array versioned snapshot 下一轮交接
 
 - 本轮新增设计文档 `docs/HOST_ARRAY_VERSIONING.md`，README 已加入入口，开发计划新增 P10-HOST-ARRAY-VERSIONED-SNAPSHOT 8 项验收任务。
