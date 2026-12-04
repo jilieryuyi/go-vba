@@ -199,6 +199,8 @@ func TestNewEvaluationContextFromProjectAutomaticallyImportsReferencedUDTGraph(t
 				Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
 			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Parent",
 				Fields: []*ast.VariableDeclarator{{Name: "Nested", Type: &ast.TypeReference{Name: "Child"}}}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Envelope",
+				Fields: []*ast.VariableDeclarator{{Name: "Nested", Type: &ast.TypeReference{Name: "Child"}}}},
 		},
 	}, "Types.bas"); err != nil {
 		t.Fatal(err)
@@ -221,6 +223,14 @@ func TestNewEvaluationContextFromProjectAutomaticallyImportsReferencedUDTGraph(t
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "item", Type: &ast.TypeReference{Name: "Parent"}},
 			}},
+			&ast.ProcedureDeclaration{
+				Name: "UseEnvelope", Kind: ast.SubProcedure,
+				Body: []ast.Statement{
+					&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+						{Name: "value", Type: &ast.TypeReference{Name: "Envelope"}},
+					}}},
+				},
+			},
 		},
 	}
 	if _, err := consumer.AddModule(module, "Main.bas"); err != nil {
@@ -234,6 +244,9 @@ func TestNewEvaluationContextFromProjectAutomaticallyImportsReferencedUDTGraph(t
 	}
 	if context.lookupUserType("Parent") == nil || context.lookupUserType("Child") == nil {
 		t.Fatalf("expected root and nested UDTs to be imported: %#v", context.userTypes)
+	}
+	if context.lookupUserType("Envelope") == nil {
+		t.Fatalf("expected UDT referenced by a procedure-local declaration to be imported: %#v", context.userTypes)
 	}
 	if got, want := context.userTypeIdentities["parent"], library.Identity()+".types.parent"; got != want {
 		t.Fatalf("Parent identity = %q, want %q", got, want)
