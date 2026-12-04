@@ -3475,3 +3475,7 @@
 - 更新 `docs/HOST_ADAPTER.md`、`docs/DEVELOPMENT_STATUS.md`、`docs/DEVELOPMENT_PLAN.md`。
 - 本轮提交：`4a409e50`、`5a8c9810`、`52cf9d9a`、`ce8eb7bd`、`b7cbb389`、`964403e1`、`7beb303c`、`001a1d7b`、`b76d7a1f`。
 - 待验证：本环境未执行本地 `gofmt` / `go test` / `go vet`；必须继续检查 GitHub Actions 是否分配 Runner 并产生真实步骤日志。公开 Session 仍不是完整工程文件加载器，事件连接和源代码级项目限定名调用也待完善。
+
+- 后续补充默认成员适配：`InvokeDefault` 调用公开默认成员接口；Let/Set 默认成员写入改为调用 `AssignDefaultPropertyWithNamedArguments`，不再错误地退化为普通命名属性写入。测试加入 VBA 的 `host(index)` 读取和 `host(index) = value` 赋值。
+- 跨项目测试继续增加源码级 `Lib.Math.Twice(21)` 调用，验证并非只有宿主直接 API 可用。
+- 新增提交：`6be503ed`、`76d3eb62`、`32100105`、`9efbc523`、`1ac281ad`、`7a6ea337`。
