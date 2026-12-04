@@ -2369,7 +2369,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				// runtime bounds to inspect yet.
 				if bounds, boundsErr := argument.value.ArrayBounds(); boundsErr != nil {
 					return runtime.Variant{}, fmt.Errorf("%w: inspect ByRef array parameter %s: %v", ErrUnsupportedArgument, parameter.Name, boundsErr)
-				} else if len(bounds) > 0 && len(bounds) != len(parameter.Dimensions) {
+				} else if len(parameter.Dimensions) > 0 && len(bounds) != len(parameter.Dimensions) {
 					return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires %d dimensions, got %d", ErrUnsupportedArgument, parameter.Name, len(parameter.Dimensions), len(bounds))
 				}
 				if parameter.Type != nil {
@@ -2470,7 +2470,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			}
 			if bounds, boundsErr := value.ArrayBounds(); boundsErr != nil {
 				return runtime.Variant{}, fmt.Errorf("%w: inspect ByVal array parameter %s: %v", ErrUnsupportedArgument, parameter.Name, boundsErr)
-			} else if len(bounds) > 0 && len(bounds) != len(parameter.Dimensions) {
+			} else if len(parameter.Dimensions) > 0 && len(bounds) != len(parameter.Dimensions) {
 				return runtime.Variant{}, fmt.Errorf("%w: ByVal array parameter %s requires %d dimensions, got %d", ErrUnsupportedArgument, parameter.Name, len(parameter.Dimensions), len(bounds))
 			}
 			if objectType := c.declaredObjectType(parameter.Type); objectType != "" {
