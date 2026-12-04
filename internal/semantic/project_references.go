@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/ast"\n\t"github.com/jilieryuyi/go-vba/internal/project"
 )
 
 var (
@@ -143,6 +143,58 @@ func (r *ProjectReferenceResolver) ResolveQualified(alias, moduleName, memberNam
 	}
 	if found == nil {
 		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownReferencedMember, moduleName, memberName)
+	}
+	return found, nil
+}
+
+
+// ResolveQualifiedClassMember resolves a Public instance member on an
+// explicitly exposed class in a referenced project. The lookup is performed
+// against the declaring project's ClassScope, never the consumer's same-named
+// class. Friend and Private members are intentionally unavailable across a
+// project boundary.
+func (r *ProjectReferenceResolver) ResolveQualifiedClassMember(alias, className, memberName string) (*Symbol, error) {
+	if r == nil {
+		return nil, ErrUnknownProjectReference
+	}
+	view := r.aliases[normalizeName(alias)]
+	if view == nil || view.project == nil {
+		return nil, fmt.Errorf("%w: %s", ErrUnknownProjectReference, alias)
+	}
+	var classSymbol *Symbol
+	for _, candidate := range view.Lookup(className) {
+		if candidate == nil || candidate.Kind != ClassSymbol ||
+			normalizeName(candidate.Name) != normalizeName(className) {
+			continue
+		}
+		if classSymbol != nil {
+			return nil, fmt.Errorf("%w: %s.%s", ErrAmbiguousReferencedName, alias, className)
+		}
+		classSymbol = candidate
+	}
+	if classSymbol == nil {
+		return nil, fmt.Errorf("%w: %s", ErrUnknownReferencedMember, className)
+	}
+	scopes, err := BuildProjectScopes(view.project)
+	if err != nil {
+		return nil, fmt.Errorf("referenced class %s: %w", className, err)
+	}
+	classScope, ok := scopes.ModuleScope(classSymbol.ModuleName)
+	if !ok || classScope.Kind != ClassScope {
+		return nil, fmt.Errorf("%w: class scope %s", ErrUnknownReferencedModule, className)
+	}
+	var found *Symbol
+	for _, member := range classScope.LookupLocalAll(memberName) {
+		if member == nil || member.Access != ast.PublicAccess {
+			continue
+		}
+		if found != nil {
+			return nil, fmt.Errorf("%w: %s.%s.%s", ErrAmbiguousReferencedName, alias, className, memberName)
+		}
+		found = member
+	}
+	if found == nil {
+		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownReferencedMember, className, memberName)
 	}
 	return found, nil
 }
