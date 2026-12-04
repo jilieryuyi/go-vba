@@ -1497,3 +1497,81 @@ func TestHostProcedureVersionedArrayRollbackPanicReportsUncertainStorage(t *test
 		t.Fatalf("marker after failed commit = %d, want unchanged 5", got)
 	}
 }
+
+
+func TestHostProcedureVersionedArrayInitialCASPanicReportsUnknownCommitOutcome(t *testing.T) {
+	const moduleName = "HostVersionedArrayInitialCASPanic"
+	ctx, storage, marker := newVersionedArrayTestFixture(
+		t,
+		moduleName,
+		"ReDim Preserve values(-1 To 3): values(3) = 44: marker = marker + 1",
+		true,
+	)
+	commitPanic := errors.New("initial array CAS applied then adapter panicked")
+	array := &panicAfterVersionedArrayWriteReference{
+		versionedHostArrayTestReference: storage,
+		panicOnCompareCall: 1,
+		panicValue: commitPanic,
+	}
+
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+		{Value: runtime.Empty(), Reference: marker},
+	})
+	if invokeErr == nil {
+		t.Fatal("expected initial VersionedArray CAS panic")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(invokeErr, &writeErr) {
+		t.Fatalf("invoke error = %T %v, want HostArgumentWriteError", invokeErr, invokeErr)
+	}
+	if writeErr.InputIndex != 1 {
+		t.Fatalf("failed write input index = %d, want 1", writeErr.InputIndex)
+	}
+	if !errors.Is(invokeErr, commitPanic) {
+		t.Fatalf("error chain does not preserve CAS panic payload: %v", invokeErr)
+	}
+	var panicErr *HostArgumentAdapterPanicError
+	if !errors.As(writeErr.Cause, &panicErr) {
+		t.Fatalf("primary cause = %T %v, want HostArgumentAdapterPanicError", writeErr.Cause, writeErr.Cause)
+	}
+	if panicErr.Operation != "CompareAndWriteArray" || !errors.Is(panicErr, commitPanic) {
+		t.Fatalf("panic details = %#v, want initial CompareAndWriteArray panic", panicErr)
+	}
+	if len(writeErr.RollbackErrors) != 1 || writeErr.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback errors = %#v, want one uncertain array commit for input 1", writeErr.RollbackErrors)
+	}
+	if !errors.Is(writeErr.RollbackErrors[0].Err, commitPanic) {
+		t.Fatalf("uncertain commit error chain lost panic payload: %v", writeErr.RollbackErrors[0].Err)
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("panic after an unknown CAS outcome must mark Host storage potentially inconsistent")
+	}
+	if storage.compareCalls != 1 {
+		t.Fatalf("CAS calls = %d, want 1; stale-token compensation must not be attempted", storage.compareCalls)
+	}
+	if storage.version != "v1-next" {
+		t.Fatalf("Host version = %q, want applied commit token v1-next", storage.version)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 3}}
+	if !reflect.DeepEqual(storage.metadata.Bounds, wantBounds) {
+		t.Fatalf("Host metadata bounds = %#v, want committed bounds %#v", storage.metadata.Bounds, wantBounds)
+	}
+	gotBounds, boundsErr := storage.value.ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(gotBounds, wantBounds) {
+		t.Fatalf("Host array bounds = %#v, %v; want committed bounds %#v", gotBounds, boundsErr, wantBounds)
+	}
+	newValue, readErr := storage.value.ArrayAt([]int64{3})
+	if readErr != nil {
+		t.Fatalf("read committed array[3]: %v", readErr)
+	}
+	if got, _ := newValue.Int64(); got != 44 {
+		t.Fatalf("Host array[3] = %d, want committed value 44", got)
+	}
+	if marker.writes != 0 {
+		t.Fatalf("later scalar Host writes = %d, want 0 after uncertain array commit", marker.writes)
+	}
+	if got, _ := marker.value.Int64(); got != 5 {
+		t.Fatalf("marker = %d, want unchanged 5", got)
+	}
+}
