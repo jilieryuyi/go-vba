@@ -58,6 +58,108 @@ func (r *leaseAwareHostReference) AcquireArgumentLease() (func() error, error) {
 	}, nil
 }
 
+
+type panicOnReleaseLeaseReference struct {
+	identity string
+	value runtime.Variant
+	events *[]string
+	held int
+	releasePanic any
+}
+
+func (r *panicOnReleaseLeaseReference) ArgumentReferenceIdentity() string { return r.identity }
+func (r *panicOnReleaseLeaseReference) Read() (runtime.Variant, error) {
+	*r.events = append(*r.events, "read:"+r.identity)
+	return r.value.Clone(), nil
+}
+func (r *panicOnReleaseLeaseReference) Write(value runtime.Variant) error {
+	if r.held != 1 {
+		return fmt.Errorf("write %s without lease", r.identity)
+	}
+	r.value = value.Clone()
+	*r.events = append(*r.events, "write:"+r.identity)
+	return nil
+}
+func (r *panicOnReleaseLeaseReference) AcquireArgumentLease() (func() error, error) {
+	*r.events = append(*r.events, "acquire:"+r.identity)
+	r.held++
+	return func() error {
+		*r.events = append(*r.events, "release:"+r.identity)
+		r.held--
+		if r.releasePanic != nil {
+			panic(r.releasePanic)
+		}
+		return nil
+	}, nil
+}
+
+func TestHostProcedureContinuesReleasingLeasesAfterReleasePanic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseReleasePanicContinues",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 1: second = second + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	events := []string{}
+	releasePanic := errors.New("second lease release panic")
+	first := &panicOnReleaseLeaseReference{
+		identity: "a-first", value: runtime.Long(1), events: &events,
+	}
+	second := &panicOnReleaseLeaseReference{
+		identity: "z-second", value: runtime.Long(2), events: &events, releasePanic: releasePanic,
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostLeaseReleasePanicContinues", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected lease release panic to be reported")
+	}
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &releaseErr) {
+		t.Fatalf("error = %T, want *HostArgumentLeaseReleaseError: %v", err, err)
+	}
+	if !releaseErr.WritesCommitted {
+		t.Fatal("release panic after successful write-back must report committed writes")
+	}
+	if !strings.Contains(err.Error(), "Host lease release panicked") {
+		t.Fatalf("error = %v, want converted lease release panic", err)
+	}
+	want := []string{
+		"acquire:a-first", "acquire:z-second",
+		"read:a-first", "read:z-second",
+		"write:a-first", "write:z-second",
+		"release:z-second", "release:a-first",
+	}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+	if first.held != 0 || second.held != 0 {
+		t.Fatalf("held lease counts = %d/%d, want 0/0", first.held, second.held)
+	}
+	if got, _ := first.value.Int64(); got != 2 {
+		t.Fatalf("first committed value = %d, want 2", got)
+	}
+	if got, _ := second.value.Int64(); got != 3 {
+		t.Fatalf("second committed value = %d, want 3", got)
+	}
+	if !errors.Is(err, releasePanic) {
+		// The panic payload is intentionally normalized to a descriptive error;
+		// it is not an error-chain cause unless the release adapter returns it.
+		if !strings.Contains(err.Error(), releasePanic.Error()) {
+			t.Fatalf("error chain/string lost panic payload %q: %v", releasePanic, err)
+		}
+	}
+}
+
 func TestHostProcedureAcquiresLeasesInStableOrderAndHoldsThroughWriteback(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
