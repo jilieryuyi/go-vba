@@ -1,3 +1,12 @@
+## 2026-12-05 — Host UDT 数组 ReDim Preserve 声明身份
+
+- 新增 `TestHostProcedureReDimPreserveRetainsUDTElementDeclarationIdentity`，位于 `internal/interpreter/host_procedure_repeated_redim_test.go`。
+- 使用真实 Host ByRef 调用，对 UDT `Record` 动态数组执行 `ReDim Preserve values(-1 To 2)`，并写入新元素的字段。
+- 检查原元素字段值保留、新元素字段默认值正确、所有元素 UDT identity 与声明一致；Host 元数据 ElementDefault、ElementTypeIdentity、Bounds 同步，物理 Read/Write 各一次。
+- 提交：`1c65068`。Actions Run #5741（47412491526）当前 queued，尚无测试结果；未本地运行 Go 工具链。
+- 下一步：以同一真实 Host 调用路径补充 Enum 数组 Preserve，再覆盖跨 Project 同名 UDT 的预检拒绝与无写回保证。
+
+
 ## 2026-12-05 — Host 三维数组 ReDim Preserve 与非零下界
 
 - 新增 `TestHostProcedureThreeDimensionalReDimPreserveKeepsNonZeroLowerBounds`，文件 `internal/interpreter/host_procedure_repeated_redim_test.go`。
