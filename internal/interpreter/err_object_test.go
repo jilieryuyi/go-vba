@@ -718,3 +718,46 @@ lastDescription = Error()`)
 		}
 	}
 }
+
+
+func TestErrRaiseValidationFailureDoesNotMutateExistingState(t *testing.T) {
+	tests := []struct {
+		name      string
+		arguments []runtime.Variant
+		wantErr   error
+	}{
+		{
+			name:      "zero number",
+			arguments: []runtime.Variant{runtime.Long(0)},
+			wantErr:   ErrUnsupportedArgument,
+		},
+		{
+			name:      "help context overflow",
+			arguments: []runtime.Variant{runtime.Long(703), runtime.Missing(), runtime.Missing(), runtime.Missing(), runtime.LongLong(2147483648)},
+			wantErr:   runtime.ErrOverflow,
+		},
+		{
+			name:      "number conversion overflow",
+			arguments: []runtime.Variant{runtime.LongLong(2147483648)},
+			wantErr:   runtime.ErrOverflow,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			before := errState{
+				number: 17, description: "prior description", source: "Prior.Module",
+				helpFile: "prior-help.chm", helpContext: 314, lastDllError: 123,
+				lastRaisedNumber: 16, lastRaisedDescription: "last raised description",
+			}
+			state := before
+			object := &errObject{state: &state}
+			_, err := object.InvokeMember("Raise", tc.arguments)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("Err.Raise error = %v, want errors.Is(_, %v)", err, tc.wantErr)
+			}
+			if state != before {
+				t.Fatalf("failed Err.Raise mutated state: before=%#v after=%#v", before, state)
+			}
+		})
+	}
+}
