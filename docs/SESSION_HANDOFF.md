@@ -3496,3 +3496,14 @@
 - 本轮没有修改生产代码；GitHub workflow 对该提交尚未返回可观测 Go Runner 结果，因此测试状态为待验收。
 - 下一步：检查该提交对应的 Actions run/job；若仍无 Runner steps/logs，先定位执行平台问题。取得可用 Runner 后执行 gofmt、该测试、`go test ./...`、`go vet ./...`，再根据真实失败继续扩展默认成员/对象属性委派链路。
 
+## 2026-12-04 — P2-01-LOAD-01 事务式多模块源码装载
+
+- 新增 `internal/project/loader.go`：`ModuleSource{Name, Kind, Path, Text}` 与 `LoadSources(name, guid, sources)`。
+- 装载过程先完成所有模块的 Lexer/Parser，聚合词法/语法诊断；只有全体模块无 Error 诊断时才构造并返回 Project。
+- 任一源文件存在词法/语法错误时返回 nil Project；重复模块名（大小写不敏感）与空模块名返回错误；模块输入顺序、SourcePath、Project GUID 和过程索引均保留。
+- 新增 loader 测试覆盖标准模块/Class Module 混合工程、索引、语法/词法失败原子性、重复名称与空名称。
+- 提交：`288d8cb6`（实现）、`af6cacf3`（测试）。
+- 未实现磁盘扫描、VBE 导出文件格式/编码识别、.vbp 项目元数据解析、References 解析和语义绑定；不可将当前能力描述为完整 VBE Project Loader。
+- 下一步：补齐装载器的文件系统边界和可测试的 SourceProvider；先定义 .bas/.cls/.frm/.vbp 元数据模型，明确 UTF-8/Windows-1252/本地代码页的解码策略，再引入目录装载与引用图解析。
+- 验收：当前没有 Go Runner 实际测试证据；执行 gofmt、project/parser/lexer 定向测试、go test ./...、go vet ./... 后更新状态。
+
