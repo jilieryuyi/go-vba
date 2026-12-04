@@ -69,3 +69,11 @@
 - 在过程内替换 Variant 数组元素，并检查调用方数组中的原对象引用未变化，覆盖 Variant 标量参数承载数组值时的容器隔离路径。
 - 该测试只定义 ByVal 行为，不据此推断 ByRef Variant 标量与数组形参具有相同规则。
 - 测试提交：`fd33e91`。尚未通过有效 Go Runner 执行。
+
+## 补充：未分配 Variant 动态数组的参数传递与显式秩校验
+
+- 新增 `TestUnallocatedVariantArrayParameterPassingPreservesAllocationOwnership`：将尚未分配的 `Variant()` 动态数组分别传入 ByVal / ByRef 数组形参，过程内执行 `ReDim` 并写入元素。
+- 预期 ByVal 只在局部参数变量上分配，调用方仍保持未分配；ByRef 则通过共享变量 cell 将分配结果和元素写回调用方。
+- 新增 `TestExplicitArrayParameterRankRejectsMismatchedActualRank`：二维实参数组传入显式声明为一维的 Variant 数组形参，ByVal / ByRef 均应拒绝。
+- 这两组测试补足了此前“未指定维数的形参不应被当作零维”修复的反向约束：未指定秩允许推断，显式秩仍必须匹配。
+- 测试提交：`1496a6e`、`e11a41e`。当前尚无可用 Runner 执行这些测试，不能视为验收通过。
