@@ -216,6 +216,9 @@ func TestAutomationEventByRefAliasedArgumentsRollbackToOriginalValue(t *testing.
 	if err == nil {
 		t.Fatal("expected aliased second write to fail")
 	}
+	if reference.writes != 3 {
+		t.Fatalf("aliased reference writes including rollback = %d; want 3", reference.writes)
+	}
 	got, readErr := reference.Read()
 	if readErr != nil {
 		t.Fatal(readErr)
