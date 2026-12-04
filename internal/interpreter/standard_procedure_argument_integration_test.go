@@ -342,3 +342,41 @@ func TestParamArrayElementsCanBeForwardedThroughAnotherProcedure(t *testing.T) {
 		t.Fatalf("forwarded ParamArray count = %d, want 3", got)
 	}
 }
+
+
+func TestStandardProcedureOptionalByRefDefaultIsLocalButSuppliedArgumentAliases(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("counter", runtime.Long(20)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("IncrementOptional", ast.SubProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("5"), Type: &ast.TypeReference{Name: "Long"}},
+		}, nil, "value = value + 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register Optional ByRef procedure: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("IncrementOptional")); err != nil {
+		t.Fatalf("invoke with omitted Optional ByRef argument: %v", err)
+	}
+	counter, err := ctx.Evaluate(parseExpressionForContext("counter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := counter.Int64(); valueErr != nil || got != 20 {
+		t.Fatalf("counter after omitted Optional ByRef call = %v, %v; want unchanged 20", counter, valueErr)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("IncrementOptional value:=counter")); err != nil {
+		t.Fatalf("invoke with supplied Optional ByRef argument: %v", err)
+	}
+	counter, err = ctx.Evaluate(parseExpressionForContext("counter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := counter.Int64(); valueErr != nil || got != 21 {
+		t.Fatalf("counter after supplied Optional ByRef call = %v, %v; want 21", counter, valueErr)
+	}
+}
