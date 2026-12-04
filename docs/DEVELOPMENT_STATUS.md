@@ -5744,3 +5744,12 @@
 - 代码提交：`883b14450d95c5625452f1e3a36c9b8c2ab70a77`、`8cc57da6725da915b0158ff2d09c50c4df1cb369`、`859a2d291b276880db3cbd559745e517c3bce67b`、`6be844a6e3772ef5cf63096d318aef0702737a66`。
 - 当前尚未取得可验证的 Go 测试、gofmt、go vet 结果；GitHub Actions 的 Runner/Job 日志问题仍需单独处理。本项不标记为测试通过。
 - 下一步：在项目注册 API 中接入该验证边界，并统一多模块/类模块的预检与原子注册；不能在单模块注册入口构造不完整项目作用域。
+
+
+# 2026-12-04 New 表达式语义绑定 Class Project Identity
+
+- `ast.NewExpression` 新增 `ProjectIdentity`，语义解析 `ResolveExpression` 命中 `ClassSymbol` 时将其所属项目身份绑定到 AST；非 Class 名称与未解析名称继续保留旧行为。
+- 解释器执行带身份的 `New` 时通过独立内部解析标记传递 `ProjectIdentity + ClassName`，运行时直接调用 `NewClassInstanceByIdentity`，不再依赖当前执行项目身份或传统名称索引选择同名类。
+- Host Object Factory 仍优先于语言 Class 构造，保持既有 Adapter 契约。未绑定身份的旧 AST 继续使用旧名称解析路径。
+- 新增语义层身份绑定测试，以及当前执行项目为 Billing、语义绑定目标为 CRM 的同名 Customer 构造回归测试。
+- 实现提交：`39dc2b7e`。本轮尚未取得 Go 1.23 本地执行结果；需检查 Actions 实际 Runner 日志后才能判断 `go test ./...` 是否通过。
