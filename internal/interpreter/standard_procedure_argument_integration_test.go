@@ -3722,3 +3722,63 @@ func TestStandardModuleHostByRefArrayReDimPreserveMetadataIsReusableNextInvocati
 		t.Fatalf("metadata after second invocation = %#v, want %#v", storage.metadata.Bounds, wantBounds)
 	}
 }
+
+
+// Generic ByRef identity aliases staging, but does not implicitly opt into
+// sharing ArrayMetadata snapshots across distinct wrappers.
+func TestStandardModuleHostByRefArrayAliasesWithoutStorageOptInSampleMetadataIndependently(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayAliasWithoutMetadataOptIn",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "first(0) = first(0) + 1: second(1) = second(1) + 2"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "host-array-shared-without-metadata-opt-in",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	first := &hostArrayAliasMetadataReference{storage: storage, identity: storage.identity, metadata: storage.metadata.Clone()}
+	second := &hostArrayAliasMetadataReference{storage: storage, identity: storage.identity, metadata: storage.metadata.Clone()}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayAliasWithoutMetadataOptIn", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("invoke aliased Host arrays without metadata opt-in: %v", err)
+	}
+	if first.metadataReads != 1 || second.metadataReads != 1 {
+		t.Fatalf("metadata samples = %d/%d, want independent sample from each wrapper", first.metadataReads, second.metadataReads)
+	}
+	if first.identityCalls != 1 || second.identityCalls != 1 {
+		t.Fatalf("identity calls = %d/%d, want one per wrapper", first.identityCalls, second.identityCalls)
+	}
+	if storage.reads != 1 || storage.writes != 1 {
+		t.Fatalf("shared storage reads/writes = %d/%d, want one staged read and one write", storage.reads, storage.writes)
+	}
+	for index, want := range map[int64]int64{0: 1, 1: 2} {
+		got, getErr := storage.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatalf("read shared Host array(%d): %v", index, getErr)
+		}
+		if number, numberErr := got.Int64(); numberErr != nil || number != want {
+			t.Fatalf("shared Host array(%d) = %v, %v; want %d", index, got, numberErr, want)
+		}
+	}
+	if len(updated) != 2 || updated[0].Value.Kind() != runtime.ArrayKind || updated[1].Value.Kind() != runtime.ArrayKind {
+		t.Fatalf("updated aliased arguments = %#v; want two array values", updated)
+	}
+}
