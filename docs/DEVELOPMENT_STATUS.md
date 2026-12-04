@@ -7581,3 +7581,15 @@
 - 特别区分 Session 自身并发安全与 Host storage 并发安全：同一 HostObject/存储可能跨 Session 或被外部代码共享，Adapter 仍须自行同步并定义外部修改协调策略。
 - 源码注释提交：`0625dacb2b0a02e474fcfca0a5bd6b517ebc30e2`。
 - 本批仅更新公开 API 契约注释与计划登记，没有改变运行时同步行为；未运行 Go 工具链，不宣称测试通过。
+
+
+## 2026-12-05 — Host ByRef invocation lease 首轮实现
+
+- Runtime 新增可选 `ArgumentReferenceLease`，保持原 `ArgumentReference` 兼容。
+- `InvokePublicProcedureWithHostArguments` 在数组 metadata 和 Host Read 之前获取租约，覆盖 VBA 执行、Host Write 与补偿回滚；函数退出时逆序释放。
+- 获取按 identity 去重并按稳定 key 排序；获取失败时已获取租约逆序释放，且不触发 Host Read/Write。
+- 增加测试：稳定获取顺序、写回期间持有、获取失败清理、同 identity 只获取/读取/写回一次、释放失败可被调用方识别。
+- 增加 acquire panic 清理与 release panic 转错误，尽量避免 adapter panic 导致已获取租约泄漏。
+- 代码提交：`31f33db`、`3085768`、`19377a9`、`4b88736`、`ffb63f5`、`a9756ec`、`4b066f3`；协议文档 `b66e28a`；计划 `96f0733`。
+- 验证限制：GitHub Actions Run #5789（提交 `ffb63f5`）为 failure，但 Job 没有 logs/steps；之后提交尚未取得新的 push run。未能执行本地 Go 工具链，因此不能宣称编译或测试通过。
+- 尚未覆盖：同一 storage 的真实并发竞争/lost-update、panic/re-entry 语义、跨多个 storage 的部分提交/补偿以及 race detector。
