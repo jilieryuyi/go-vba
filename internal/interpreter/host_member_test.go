@@ -516,3 +516,56 @@ func TestRegisteredExternalByRefParenthesesUseDetachedTemporary(t *testing.T) {
 	if number != 7 { t.Fatalf("parenthesized ByRef temporary leaked write-back: %d", number) }
 	if host.request.Arguments[0].Reference == nil { t.Fatal("parenthesized ByRef did not receive detached temporary reference") }
 }
+
+type byRefPropertyDispatchHost struct { value runtime.Variant }
+
+func (*byRefPropertyDispatchHost) VBATypeName() string { return "IByRefPropertyHost" }
+
+func (host *byRefPropertyDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	switch strings.ToLower(request.MemberName) {
+	case "value":
+		switch request.InvokeKind {
+		case runtime.DispatchInvokePropertyGet:
+			return host.value.Clone(), nil
+		case runtime.DispatchInvokePropertyPut:
+			if len(request.Arguments) == 0 { return runtime.Variant{}, fmt.Errorf("missing property value") }
+			host.value = request.Arguments[len(request.Arguments)-1].Value.Clone()
+			return runtime.Empty(), nil
+		}
+	case "mutate":
+		if len(request.Arguments) == 0 || request.Arguments[0].Reference == nil {
+			return runtime.Variant{}, fmt.Errorf("missing ByRef argument reference")
+		}
+		current, err := request.Arguments[0].Reference.Read()
+		if err != nil { return runtime.Variant{}, err }
+		number, err := current.Int64()
+		if err != nil { return runtime.Variant{}, err }
+		if err := request.Arguments[0].Reference.Write(runtime.Long(int32(number + 9))); err != nil { return runtime.Variant{}, err }
+		return runtime.Empty(), nil
+	}
+	return runtime.Variant{}, fmt.Errorf("unsupported dispatch %s %s", request.MemberName, request.InvokeKind)
+}
+
+func TestRegisteredExternalByRefPropertyLValueWritesThroughPropertyPut(t *testing.T) {
+	host := &byRefPropertyDispatchHost{value: runtime.Long(4)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{BYREF-PROPERTY}", Version: "1.0", LCID: "0"},
+		Name: "ByRefProperty",
+		Types: []typelib.Type{{Name: "IByRefPropertyHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet},
+			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "rhs", Type: "Long"}}},
+			{Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{{Name: "target", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true}}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatal(err) }
+	}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if _, err := ctx.Evaluate(parseExpressionForContext("host.Mutate(host.Value)")); err != nil { t.Fatal(err) }
+	if number, _ := host.value.Int64(); number != 13 {
+		t.Fatalf("ByRef property value = %d, want 13", number)
+	}
+}
