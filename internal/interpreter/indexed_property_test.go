@@ -1487,3 +1487,31 @@ func TestHostPropertyGetByRefReadFailureDoesNotInvokeProcedure(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if got, _ := calls.Int64(); got != 0 { t.Fatalf("procedure ran %d times after failed reference read", got) }
 }
+
+
+func TestHostPropertyGetByRefUsesLiveReferenceBeforeArgumentBinding(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostByRefLiveSnapshot", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Cell", ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "row", Type: longType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("row = row + 2\nCell = row"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostByRefLiveSnapshot"))
+	if err != nil { t.Fatal(err) }
+	instance := hostTestClassInstance(t, value)
+	ref := &testHostArgumentReference{value: runtime.Long(9)}
+	got, _, err := instance.ReadMemberWithNamedArguments("Cell", []runtime.NamedArgument{
+		{Name: "row", Value: runtime.String("stale adapter snapshot"), Reference: ref},
+	})
+	if err != nil { t.Fatalf("Property Get with live ByRef value: %v", err) }
+	if number, _ := got.Int64(); number != 11 { t.Fatalf("getter result = %d, want 11", number) }
+	if number, _ := ref.value.Int64(); number != 11 || ref.reads != 1 || ref.writes != 1 {
+		t.Fatalf("reference = %d after %d reads and %d writes, want 11 after one read and one write", number, ref.reads, ref.writes)
+	}
+}
