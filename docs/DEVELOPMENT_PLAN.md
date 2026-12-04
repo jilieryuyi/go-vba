@@ -1,3 +1,13 @@
+## 2026-12-05 — Lease release panic cleanup and error-chain preservation
+
+- 新增 `TestHostProcedureContinuesReleasingLeasesAfterReleasePanic`：两个不同 Host location 均成功获取 Lease、执行 VBA 并提交写回；后获取的 Lease 在释放时 panic，断言释放仍按 LIFO 继续处理前一个 Lease、两个 held 计数归零、写回结果保留，并返回 `HostArgumentLeaseReleaseError` 且 `WritesCommitted=true`。
+- 修复 `callHostLeaseRelease`：当 Lease release 回调 panic 的 payload 本身是 error 时，使用 `%w` 保留原始 cause，使调用方可用 `errors.Is` 检查；非 error payload 仍转换为描述性错误。
+- 代码提交：测试 `88d27d9fb5e61123360dcbfd635356e280642c73`；实现修复 `912c2bfe7e0e77ae7507908b715c04975353d082`；强化 errors.Is 断言 `01dfadcac9bdff3c4b963d35890ddf70eea26d69`。
+- CI：最新提交对应 Run #6138（ID `47444325463`）当前 queued；前序 Run #6137/#6136 failure。尚未获得本地 Go 测试结果，不能标记验收通过。
+- 后续：继续核对跨类型别名解析边界；验证 Lease acquire 返回 error 同时返回部分 cleanup 函数且 cleanup panic 时，之前已获取 Lease 是否仍严格 LIFO 释放；检查 panic cause 的 errors.Is/errors.As 可观察性。
+
+---
+
 ## 2026-12-05 — Reject Lease providers without transaction identity capability
 
 - 新增数组负向测试 `TestHostProcedureRejectsArrayLeaseWithoutTransactionIdentityCapability`：Lease alias 不实现 `runtime.HostArgumentTransactionIdentity`，versioned array alias 声明事务身份；调用必须以 `ErrUnsupportedArgument` 拒绝，且拒绝前不执行数组 snapshot/CAS，Lease 必须释放。
