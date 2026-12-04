@@ -1,3 +1,11 @@
+## 2026-12-04 — 多维 UDT 数组 Preserve 身份回归
+
+- 新增二维 UDT 数组端到端回归：初始化二维数组、写入嵌套 UDT 字段、执行 VBA `ReDim Preserve` 扩展末维。
+- 验证 Preserve 后数组默认 UDT identity 与既有元素内部嵌套 UDT identity 均保持。
+- 对扩展新增的元素尝试写入外层身份正确、内层来自其他 Project 的 UDT，要求 `ErrUDTTypeMismatch`，且失败后元素未污染。
+- 本轮是测试覆盖扩展，尚未取得可读 Go Actions 日志，不声明通过。
+- 下一步：运行/修复 Go 1.23 CI 的日志与 Runner 诊断；再覆盖 UDT 数组经 Property Get/Let 和 ByRef 参数代理的 Preserve 后写回路径。
+
 ## 2026-12-04 — UDT 数组元素嵌套身份写入校验
 
 - `arrayElementCellFromBase.writeValue` 在更新数组元素前递归调用 `validateUDTValueIdentityGraph`，覆盖静态嵌套 UDT 字段与嵌套 UDT 数组字段。
