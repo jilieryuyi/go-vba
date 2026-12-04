@@ -22,12 +22,12 @@ var (
 
 // Project is the compilation unit containing VBA modules and project references.
 type Project struct {
-	Name       string
-	GUID       string
-	Modules    []*Module
-	References   []Reference
+	Name          string
+	GUID          string
+	Modules       []*Module
+	References    []Reference
 	TypeLibraries []*typelib.Library
-	VBP          *VBPManifest
+	VBP           *VBPManifest
 }
 
 // Module is a project-owned view over a parsed AST module.
