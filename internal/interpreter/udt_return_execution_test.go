@@ -163,3 +163,58 @@ func TestUDTFunctionReturnRejectsWrongDeclaredType(t *testing.T) {
 		t.Fatal("expected assignment of a different UDT type to fail")
 	}
 }
+
+func TestVariantFunctionReturnsUDTArrayAndPreservesNestedIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	innerType := &ast.TypeReference{Name: "InnerRecord"}
+	outerType := &ast.TypeReference{Name: "OuterRecord"}
+	module := &ast.Module{
+		Name: "VariantUDTArrayFunctionReturn",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "InnerRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Value", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Inner", Type: innerType},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "records", Type: outerType, IsArray: true},
+				{Name: "result", Type: &ast.TypeReference{Name: "Variant"}},
+			}},
+			procedure("GetRecords", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Variant"},
+				"GetRecords = records"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"ReDim records(0 To 0)\n" +
+			"records(0).Inner.Value = 41\n" +
+			"result = GetRecords()\n" +
+			"result(0).Inner.Value = 73",
+	)); err != nil {
+		t.Fatalf("execute Variant function array return: %v", err)
+	}
+	result, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err := result.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatalf("read returned UDT array element: %v", err)
+	}
+	inner, err := element.Field("Inner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := inner.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != 73 {
+		t.Fatalf("returned nested value = %v, %v; want 73", value, err)
+	}
+}
