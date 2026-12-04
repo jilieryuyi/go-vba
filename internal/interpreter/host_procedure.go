@@ -125,6 +125,8 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	// parameter declaration that aliases the location.
 	arrayMetadata := make(map[int]runtime.ArrayArgumentMetadata)
 	arrayMetadataByIdentity := make(map[string]runtime.ArrayArgumentMetadata)
+	// Cache the generic ByRef identity sampled for array references so the
+	// alias pass does not call adapter identity methods a second time.
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 { continue }
 		parameter, input := parameters[parameterIndex], supplied[inputIndex]
@@ -135,9 +137,15 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		}
 		identity := ""
 		// Array metadata is shared across wrappers only when the adapter
-		// explicitly provides a stable array-storage identity.
+		// explicitly provides a stable array-storage identity. A non-empty
+		// array identity must name the same location as the ByRef identity.
 		if identified, ok := input.Reference.(runtime.ArrayArgumentReferenceIdentity); ok {
+			byRefIdentity := identified.ArgumentReferenceIdentity()
 			identity = identified.ArrayStorageIdentity()
+			argumentIdentity[inputIndex] = byRefIdentity
+			if identity != "" && identity != byRefIdentity {
+				return runtime.Variant{}, updated, fmt.Errorf("%w: Host array storage identity for %s does not match its ByRef storage identity", ErrUnsupportedArgument, parameter.Name)
+			}
 		}
 		metadata, cached := arrayMetadataByIdentity[identity]
 		if identity == "" {
@@ -172,9 +180,14 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		if parameter.Passing != ast.ByRef || input.Reference == nil || input.Value.Kind() == runtime.MissingKind {
 			continue
 		}
-		if identified, ok := input.Reference.(runtime.ArgumentReferenceIdentity); ok {
-			identity := identified.ArgumentReferenceIdentity()
-			argumentIdentity[inputIndex] = identity
+		identity, hasSampledIdentity := argumentIdentity[inputIndex]
+		if !hasSampledIdentity {
+			if identified, ok := input.Reference.(runtime.ArgumentReferenceIdentity); ok {
+				identity = identified.ArgumentReferenceIdentity()
+				argumentIdentity[inputIndex] = identity
+			}
+		}
+		if identity != "" {
 			if identity != "" {
 				if metadata, isArray := arrayMetadata[inputIndex]; isArray {
 					if previous, exists := aliasArrayMetadata[identity]; exists && !equalHostArrayMetadata(previous, metadata) {
