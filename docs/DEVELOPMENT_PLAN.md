@@ -1708,6 +1708,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 ### P5-08 — 公开宿主互操作与多项目 Session API
 - [x] 将公开 HostObject 工厂对象适配到解释器的成员读取、方法调用、Let/Set、索引和默认成员协议。
 - [x] 覆盖 VBA 源码通过 `New FactoryName` 创建宿主对象并读写属性、调用方法和默认成员。
+- [x] 公开 Object Variant 保留宿主引用身份，并提供 VBA `Is` 对象身份比较。
 - [x] 在根包公开标准模块注册、项目身份、公开过程调用和稳定 ByRef 变量引用。
 - [x] 在根包公开跨 Session 项目引用注册、直接引用调用及源代码级 `Alias.Module.Procedure` 调用。
 - [ ] 补齐跨项目调用的完整错误上下文、ByRef 类型转换及 Optional/ParamArray 边界用例。
