@@ -7986,3 +7986,9 @@
 - 代码提交：`3cbe080b6ff64a3d762d200fa9dadbc790fd48da`；测试提交：`bd787602ebb2738f4386d7d3538884a7ea35ac87`。
 - CI：此前两项事务测试提交对应的 Go 1.23 workflow（Run #6013、#6016）均失败，Job steps 仍为空，日志端点返回 BlobNotFound；目前无法确认失败发生于 runner 初始化还是测试执行。新提交尚未取得可诊断的运行结果。未宣称测试通过。
 - 后续提交 `bd78760` 的 Run #6020 也以 failure 结束，Job `Test (Go 1.23)` 仍返回 `steps=null`；尚无可用日志。该结果不能作为新增代码编译失败或测试断言失败的证据，需恢复 CI runner/日志可见性后再判断。
+
+## 2026-12-05 — Lease 部分清理 panic 的组合故障覆盖
+
+- 新增 `TestAcquireHostArgumentLeasesAggregatesPartialCleanupPanic`：Lease 获取返回错误并提供 cleanup closure，cleanup 随后 panic；同时此前已获取 Lease 的 release 也返回错误。
+- 验证部分 cleanup panic 被转换为错误、此前 Lease 仍按 LIFO 顺序释放，原始 acquisition error 与此前 release error 均可通过 `errors.Is` 检查，且不会因当前 cleanup panic 跳过剩余清理。
+- 测试提交：`95b4bf8d7293542c7007a536836e72b3cf2ad642`。未运行本地 Go 测试；待 CI 诊断恢复后验收。
