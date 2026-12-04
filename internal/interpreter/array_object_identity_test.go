@@ -244,3 +244,71 @@ func TestObjectArrayParameterPassingPreservesReferenceAndContainerSemantics(t *t
 		})
 	}
 }
+
+
+func TestMultidimensionalObjectArrayPreserveRetainsObjectIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+	foreign := &arrayIdentityTestObject{name: "Customer", identity: "project.billing.customer"}
+	if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("foreignCustomer", runtime.ObjectValue(foreign)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim customers() As Customer
+ReDim customers(-1 To 0, 2 To 3)
+Set customers(-1, 2) = originalCustomer
+ReDim Preserve customers(-1 To 0, 2 To 5)
+`)); err != nil {
+		t.Fatalf("declare, assign and preserve multidimensional object array: %v", err)
+	}
+
+	value, err := ctx.Resolve("customers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 5}}
+	if len(bounds) != len(wantBounds) || bounds[0] != wantBounds[0] || bounds[1] != wantBounds[1] {
+		t.Fatalf("bounds after Preserve = %#v, want %#v", bounds, wantBounds)
+	}
+	element, err := value.ArrayAt([]int64{-1, 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := element.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if object != original {
+		t.Fatalf("Preserve replaced object identity: got %p, want %p", object, original)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set customers(0, 5) = foreignCustomer")); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("cross-project assignment after Preserve = %v, want ErrObjectTypeMismatch", err)
+	}
+	// A failed typed-element assignment must leave the preserved array and
+	// previously stored object reference unchanged.
+	value, err = ctx.Resolve("customers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err = value.ArrayAt([]int64{-1, 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err = element.Object()
+	if err != nil || object != original {
+		t.Fatalf("failed assignment changed retained object: got %p, err=%v; want %p", object, err, original)
+	}
+}
