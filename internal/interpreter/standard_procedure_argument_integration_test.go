@@ -79,8 +79,9 @@ func TestStandardProcedureByRefAndOptionalVariantMissingEmptyNull(t *testing.T) 
 		want       int64
 	}{
 		{name: "omitted", expression: "CheckOptional(target:=counter)", missing: true, want: 21},
-		{name: "Empty", expression: "CheckOptional(target:=counter, value:=Empty)", want: 22},
-		{name: "Null", expression: "CheckOptional(target:=counter, value:=Null)", want: 23},
+		{name: "explicit Missing", expression: "CheckOptional(counter,)", missing: true, want: 22},
+		{name: "Empty", expression: "CheckOptional(target:=counter, value:=Empty)", want: 23},
+		{name: "Null", expression: "CheckOptional(target:=counter, value:=Null)", want: 24},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
