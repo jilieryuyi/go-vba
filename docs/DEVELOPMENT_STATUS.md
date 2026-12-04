@@ -7937,3 +7937,11 @@
 - 测试提交：`967dee3ff7ded2653befca28b4e7a590f084d97a`、`12e5849b42d94827a46698a907bffa0a5162a63f`。
 - 当前尚无对应 push workflow run，也未在本环境运行 Go 工具链；不得将测试代码已提交视为 gofmt、定向测试、全量测试、race 或 vet 通过。
 - 下一步：验证 metadata equality helper 是否覆盖所有字段，并取得可诊断 Go 1.23 执行结果；随后补充 lease + versioned array wrapper 的共同事务句柄一致性测试。
+
+## 2026-12-05 — Host array ElementDefault 完整值比较
+
+- 修正 `equalHostArrayMetadata`：在 Kind 与声明 identity 匹配后，继续比较可比较的 Variant 默认值，避免 `Long(0)` 与 `Long(1)` 被视为相同数组声明元数据。
+- Enum 元数据先比较 Enum 名称与 declaration identity，再比较底层 Variant 数值；UDT 继续按类型名与 declaration identity 比较，避免对不可比较的复合值调用通用相等逻辑。
+- 新增 ElementDefault 数值漂移用例；与此前 Fixed、ElementTypeIdentity、ObjectTypeName、ObjectTypeIdentity 漂移用例组成元数据矩阵。
+- 实现提交：`8b79b10a585ed8a3de9e05ac8dc25d3cde10eabe`；测试提交：`56059297b6973f9bb2f3a62e7993985218819e31`。
+- 尚无该测试提交的有效 CI 执行结果；本地 Go 工具链未运行，不标记 gofmt、定向测试、全量测试、race 或 vet 通过。
