@@ -1,5 +1,7 @@
 ## 2026-12-04 — Host ByRef 写回暂存与失败回滚
 
+- 修正 ByRef 快照时序：现在先从 Reference.Read 获取实时值，再进行 VBA 参数类型绑定；Host 提供的旧 Value 快照不会覆盖真实引用值，也不会让过期快照提前触发类型错误。
+- 新增 `TestHostPropertyGetByRefUsesLiveReferenceBeforeArgumentBinding`，以错误类型的旧 Value 搭配有效 Long 引用，验证实时引用值优先且只读取一次。
 - 新增 ByRef 引用读取失败测试：确认 Host Read 失败时过程体不会开始执行；同时加强 ByVal 隔离测试，确认 ByVal 参数不会触碰传入的 Reference，并验证 ByRef 初始值只读取一次。
 - 修正 Runtime 接口注释，明确命名 Property Get 的引用写回在过程成功后执行，而非未来待实现的能力。
 - 对命名成员调用中携带的 Host ByRef 引用采用调用级暂存：VBA 过程内部读写暂存单元，只有过程成功返回后才向 Host 存储提交，每个参数最多提交一次。
