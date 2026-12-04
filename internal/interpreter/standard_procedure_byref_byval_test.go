@@ -608,3 +608,55 @@ func TestStandardProcedureByValVariantArrayDeepCopiesNestedUDT(t *testing.T) {
 		t.Fatalf("caller nested UDT Label = %q, %v; want caller", got, err)
 	}
 }
+
+// ReDim of an array carried by a Variant ByVal parameter must detach the
+// callee's Variant storage from the caller before replacing its dimensions.
+func TestStandardProcedureByValVariantArrayReDimIsLocal(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardByValVariantArrayReDim",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ResizeVariant",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Variant"},
+					Passing: ast.ByVal,
+				}},
+				Body: parseStatementsForContext("ReDim values(0 To 1)\nvalues(0) = 99"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	array, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 0, Upper: 0}},
+		runtime.Long(10),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("values", array); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("ResizeVariant values")); err != nil {
+		t.Fatalf("invoke ByVal Variant array ReDim: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("values(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := value.Int64(); err != nil || got != 10 {
+		t.Fatalf("caller values(0) = %v, %v; want 10", value, err)
+	}
+	upper, err := ctx.Evaluate(parseExpressionForContext("UBound(values)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := upper.Int64(); err != nil || got != 0 {
+		t.Fatalf("caller UBound(values) = %v, %v; want 0", upper, err)
+	}
+}
