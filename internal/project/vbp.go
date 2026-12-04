@@ -1,0 +1,129 @@
+package project
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"path"
+	"strings"
+)
+
+// VBPFileKind identifies a source/design file declaration in a VB project file.
+type VBPFileKind string
+
+const (
+	VBPStandardModule VBPFileKind = "Module"
+	VBPClassModule    VBPFileKind = "Class"
+	VBPForm           VBPFileKind = "Form"
+	VBPUserControl    VBPFileKind = "UserControl"
+	VBPPropertyPage   VBPFileKind = "PropertyPage"
+	VBPDesigner       VBPFileKind = "Designer"
+	VBPDocument       VBPFileKind = "Document"
+)
+
+// VBPFile is one ordered file declaration from a .vbp manifest.
+type VBPFile struct {
+	Kind VBPFileKind
+	Name string
+	Path string
+	Raw  string
+}
+
+// VBPEntry retains a key/value pair exactly enough to preserve ordering and
+// unknown project settings for future compatibility work.
+type VBPEntry struct {
+	Key   string
+	Value string
+	Line  int
+}
+
+// VBPManifest is a loss-minimizing representation of a Visual Basic project
+// file. Unknown settings and reference strings are retained, not discarded.
+type VBPManifest struct {
+	Entries    []VBPEntry
+	Files      []VBPFile
+	References []string
+	Properties map[string][]string
+}
+
+// Values returns all values for a property, preserving source order.
+func (m *VBPManifest) Values(key string) []string {
+	if m == nil {
+		return nil
+	}
+	return append([]string(nil), m.Properties[strings.ToLower(strings.TrimSpace(key))]...)
+}
+
+// First returns the first declared value for a property.
+func (m *VBPManifest) First(key string) string {
+	values := m.Values(key)
+	if len(values) == 0 {
+		return ""
+	}
+	return values[0]
+}
+
+// ParseVBP parses a .vbp text stream. It does not access the filesystem,
+// resolve references, or decode legacy code pages.
+func ParseVBP(reader io.Reader) (*VBPManifest, error) {
+	if reader == nil {
+		return nil, fmt.Errorf("project vbp: reader is nil")
+	}
+	manifest := &VBPManifest{Properties: make(map[string][]string)}
+	scanner := bufio.NewScanner(reader)
+	scanner.Buffer(make([]byte, 4096), 1024*1024)
+	lineNumber := 0
+	for scanner.Scan() {
+		lineNumber++
+		line := strings.TrimSpace(strings.TrimPrefix(scanner.Text(), "\uFEFF"))
+		if line == "" {
+			continue
+		}
+		separator := strings.IndexByte(line, '=')
+		if separator <= 0 {
+			return nil, fmt.Errorf("project vbp: line %d: expected key=value", lineNumber)
+		}
+		key := strings.TrimSpace(line[:separator])
+		value := strings.TrimSpace(line[separator+1:])
+		if key == "" {
+			return nil, fmt.Errorf("project vbp: line %d: empty property name", lineNumber)
+		}
+		entry := VBPEntry{Key: key, Value: value, Line: lineNumber}
+		manifest.Entries = append(manifest.Entries, entry)
+		normalizedKey := strings.ToLower(key)
+		manifest.Properties[normalizedKey] = append(manifest.Properties[normalizedKey], value)
+
+		switch normalizedKey {
+		case "module", "class", "form", "usercontrol", "propertypage", "designer", "document":
+			file, err := parseVBPFileEntry(VBPFileKind(key), value)
+			if err != nil {
+				return nil, fmt.Errorf("project vbp: line %d: %w", lineNumber, err)
+			}
+			manifest.Files = append(manifest.Files, file)
+		case "reference":
+			manifest.References = append(manifest.References, value)
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("project vbp: read manifest: %w", err)
+	}
+	return manifest, nil
+}
+
+func parseVBPFileEntry(kind VBPFileKind, value string) (VBPFile, error) {
+	parts := strings.SplitN(value, ";", 2)
+	if len(parts) != 2 {
+		return VBPFile{}, fmt.Errorf("%s declaration must contain name;path", kind)
+	}
+	name := strings.TrimSpace(parts[0])
+	filePath := strings.TrimSpace(parts[1])
+	if name == "" || filePath == "" {
+		return VBPFile{}, fmt.Errorf("%s declaration has an empty name or path", kind)
+	}
+	filePath = strings.ReplaceAll(filePath, "\\", "/")
+	cleaned := path.Clean(filePath)
+	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") || strings.HasPrefix(cleaned, "/") {
+		return VBPFile{}, fmt.Errorf("%s declaration has unsafe relative path %q", kind, filePath)
+	}
+	return VBPFile{Kind: kind, Name: name, Path: cleaned, Raw: value}, nil
+}
