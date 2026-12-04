@@ -1,3 +1,12 @@
+## 2026-12-05 — ReDim Preserve + typed Host alias + later argument rollback
+
+- 提交 `48673a48071f04b17c7e1d258c6dfcd8a21531d6` 新增 `TestHostProcedureTypedArrayAliasReDimPreserveRollsBackAfterLaterFailure`，Enum/UDT 各一组。
+- 每组 procedure 有两个强类型 ByRef 数组参数（不同 wrapper、同一 Host storage）和第三个标量 ByRef 参数。通过第二数组别名执行 `ReDim Preserve` 并写入扩展位置，再修改标量；标量 Host 写入故障触发事务回滚。
+- 验证数组 Host Read=1、Write=2（提交一次、补偿一次）；第二 wrapper 不重复读写；数组 Bounds、原元素、ElementDefault、ElementTypeIdentity、Enum/UDT identity 和标量原值恢复。
+- 此前 `1bd3348` 已覆盖不含 ReDim 的 Enum/UDT alias 后续标量失败回滚。
+- `48673a4` 查询时尚无关联 push workflow run；Run #5766 对前一提交仍失败且无 steps/logs。未本地运行 Go 工具链，所有新增测试必须标记为待 CI 验收。
+- 下一步：关注 CI 日志可用性；补充 Host 数组本身部分写入后失败、再回滚的 typed alias Preserve 测试，检查主写入错误与回滚错误聚合。
+
 ## 2026-12-05 — Enum/UDT Host 数组别名后续参数失败回滚
 
 - 提交 `1bd33488a465f61e4e7607f08ce0f1143dd0b1bd` 新增 `TestHostProcedureTypedArrayAliasRollsBackOnceAfterLaterScalarFailure`。
