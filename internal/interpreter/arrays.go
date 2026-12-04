@@ -89,6 +89,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		resized  runtime.Variant
 	}
 	pending := make([]pendingResize, 0, len(statement.Targets))
+	seenCells := make(map[*variable]struct{}, len(statement.Targets))
 	for _, target := range statement.Targets {
 		if target == nil {
 			return ErrUnsupportedStatement
@@ -103,6 +104,10 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		if err != nil {
 			return err
 		}
+		if _, duplicate := seenCells[cell]; duplicate {
+			return fmt.Errorf("%w: duplicate ReDim target %s", ErrInvalidAssignment, target.Name)
+		}
+		seenCells[cell] = struct{}{}
 		targetName := target.Name
 		if target.Target != nil && targetName == "" {
 			targetName = "array target"
@@ -157,7 +162,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 }
 
 func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
-	if statement == nil || len(statement.Names) == 0 {
+	if statement == nil || (len(statement.Names) == 0 && len(statement.Targets) == 0) {
 		return ErrUnsupportedStatement
 	}
 	targets := statement.Targets
@@ -166,22 +171,34 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 			targets = append(targets, &ast.IdentifierExpression{Name: name})
 		}
 	}
+
+	type pendingErase struct {
+		cell     *variable
+		name     string
+		previous runtime.Variant
+		cleared  runtime.Variant
+	}
+	pending := make([]pendingErase, 0, len(targets))
+	seenCells := make(map[*variable]struct{}, len(targets))
 	for index, target := range targets {
-		var cell *variable
-		var err error
-		if target != nil {
-			cell, err = c.resolveLValue(target)
+		if target == nil {
+			return ErrInvalidAssignment
 		}
+		cell, err := c.resolveLValue(target)
 		if err != nil {
 			return err
-		}
-		name := "array"
-		if index < len(statement.Names) {
-			name = statement.Names[index]
 		}
 		if cell == nil {
 			return ErrInvalidAssignment
 		}
+		name := "array"
+		if index < len(statement.Names) && statement.Names[index] != "" {
+			name = statement.Names[index]
+		}
+		if _, duplicate := seenCells[cell]; duplicate {
+			return fmt.Errorf("%w: duplicate Erase target %s", ErrInvalidAssignment, name)
+		}
+		seenCells[cell] = struct{}{}
 		current, err := cell.currentValue()
 		if err != nil {
 			return err
@@ -191,11 +208,29 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 		}
 		cleared, err := current.EraseArray(cell.arrayFixed)
 		if err != nil {
-			return err
+			return fmt.Errorf("Erase %s: %w", name, err)
 		}
-		if err := cell.assignValue(cleared, ast.LetAssignment); err != nil {
-			return err
+		staged := *cell
+		staged.readValue = nil
+		staged.writeValue = nil
+		staged.value = current.Clone()
+		if err := staged.assignValue(cleared, ast.LetAssignment); err != nil {
+			return fmt.Errorf("Erase %s: %w", name, err)
 		}
+		pending = append(pending, pendingErase{
+			cell: cell, name: name, previous: current, cleared: staged.value.Clone(),
+		})
+	}
+
+	committed := make([]pendingErase, 0, len(pending))
+	for _, item := range pending {
+		if err := item.cell.assignValue(item.cleared, ast.LetAssignment); err != nil {
+			for i := len(committed) - 1; i >= 0; i-- {
+				_ = committed[i].cell.assignValue(committed[i].previous, ast.LetAssignment)
+			}
+			return fmt.Errorf("Erase %s: %w", item.name, err)
+		}
+		committed = append(committed, item)
 	}
 	return nil
 }
