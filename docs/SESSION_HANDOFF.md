@@ -1,3 +1,12 @@
+## 2026-12-05 — Host ByRef 写回错误链测试
+
+- 新增 `internal/interpreter/host_procedure_error_test.go`，覆盖 `HostArgumentWriteError` 的主错误与回滚错误 `errors.Is` 遍历、回滚错误 `errors.As` 提取、`StorageMayBeInconsistent` 状态，以及 nil receiver 安全性。
+- 提交：`6d541b4`；开发记录：`docs/DEVLOG_2026-12-05_HOST_ARGUMENT_ERROR_CHAIN_TESTS.md`。
+- 当前未能在容器中 clone（网络 DNS 不可用），GitHub Actions 最近 Job 仍无 steps/logs_url；仅确认代码提交，不宣称 gofmt 或 Go 测试通过。
+- 下一步：补齐 Host procedure 写回端到端测试，覆盖多独立参数顺序提交、失败后的逆序补偿写回、多回滚错误链，以及别名参数的单次物理写回。
+
+---
+
 ## 2026-12-05 — Host Array 身份协议空值拒绝
 
 - `ArrayArgumentReferenceIdentity` 是适配器主动选择的跨 wrapper 元数据共享协议；其 `ArrayStorageIdentity` 与 `ArgumentReferenceIdentity` 必须均为非空且完全一致。
