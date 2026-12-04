@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"github.com/jilieryuyi/go-vba/internal/typelib"
@@ -322,11 +323,41 @@ func (c *EvaluationContext) assignRegisteredExternalIndexedMember(
 // context is mutated. Registration is only allowed before execution freezes
 // the graph. Existing single-member registration remains available.
 func (c *EvaluationContext) RegisterExternalTypeLibrary(library *typelib.Library) error {
+	return c.registerExternalTypeLibraries([]*typelib.Library{library})
+}
+
+// RegisterProjectTypeLibraries installs the resolved type libraries owned by
+// a project and all of its loaded project references. Cyclic project graphs
+// are visited once. All libraries are validated and bound as one transaction.
+func (c *EvaluationContext) RegisterProjectTypeLibraries(root *project.Project) error {
+	if root == nil {
+		return fmt.Errorf("external type library registration: nil VBA project")
+	}
+	libraries := make([]*typelib.Library, 0)
+	visited := make(map[*project.Project]bool)
+	var collect func(*project.Project)
+	collect = func(current *project.Project) {
+		if current == nil || visited[current] {
+			return
+		}
+		visited[current] = true
+		libraries = append(libraries, current.TypeLibraries...)
+		for _, reference := range current.References {
+			collect(reference.Target)
+		}
+	}
+	collect(root)
+	return c.registerExternalTypeLibraries(libraries)
+}
+
+func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.Library) error {
 	if c == nil {
 		return fmt.Errorf("external type library registration: nil evaluation context")
 	}
-	if err := library.Validate(); err != nil {
-		return fmt.Errorf("external type library registration: %w", err)
+	for _, library := range libraries {
+		if err := library.Validate(); err != nil {
+			return fmt.Errorf("external type library registration: %w", err)
+		}
 	}
 	coordinator := c.projectExecution
 	if coordinator == nil {
@@ -371,8 +402,9 @@ func (c *EvaluationContext) RegisterExternalTypeLibrary(library *typelib.Library
 	}
 	pending := make([]pendingBinding, 0)
 	seen := make(map[string]struct{})
-	for typeIndex := range library.Types {
-		externalType := &library.Types[typeIndex]
+	for _, library := range libraries {
+		for typeIndex := range library.Types {
+			externalType := &library.Types[typeIndex]
 		for memberIndex := range externalType.Members {
 			member := &externalType.Members[memberIndex]
 			if member.Kind == typelib.MemberConstant {
@@ -399,6 +431,7 @@ func (c *EvaluationContext) RegisterExternalTypeLibrary(library *typelib.Library
 			}
 			seen[registryKey] = struct{}{}
 			pending = append(pending, pendingBinding{typeKey: typeKey, memberKey: memberKey, invokeKey: invokeKey, bound: bound})
+		}
 		}
 	}
 
