@@ -50,3 +50,17 @@ type DefaultMemberLetWriter interface {
 type DefaultMemberSetWriter interface {
 	SetDefaultWithArguments(arguments []Variant, value Variant) error
 }
+
+
+// NamedArgument preserves the source name and position of an Automation call
+// argument. An empty Name denotes a positional argument.
+type NamedArgument struct {
+	Name  string
+	Value Variant
+}
+
+// NamedMemberInvoker is the adapter contract for calls that may contain
+// named arguments. Implementations own parameter binding and ByRef write-back.
+type NamedMemberInvoker interface {
+	InvokeMemberWithNamedArguments(name string, arguments []NamedArgument) (Variant, []NamedArgument, error)
+}
