@@ -1,3 +1,10 @@
+# 2026-12-04 多维 UDT 数组 Preserve 身份回归
+
+- 新增 `TestMultidimensionalUDTArrayPreserveRetainsNestedIdentityAndRejectsForeignElement`：使用二维 UDT 数组执行真实 VBA `ReDim Preserve`，验证原元素的嵌套 UDT 声明身份及数组默认元素身份在扩展后保持。
+- 对 Preserve 新增的元素注入外层身份正确、内部 UDT 来自其他 Project 的值，验证元素 l-value 写入代理仍拒绝，并确认失败写入不污染新元素。
+- 该测试将 ReDim Preserve 生命周期、多维索引、嵌套 UDT identity graph 和数组元素写入边界串成同一条回归链路。
+- 尚未取得有效 Go Actions 日志；不声明测试通过，需在可读 Runner 结果或本地 Go 环境验收。
+
 # 2026-12-04 UDT 数组元素嵌套 Project Identity 写入边界
 
 - 修复 `arrayElementCellFromBase` 的写入代理：目标元素为声明型 UDT 时，在写入数组前调用 `validateUDTValueIdentityGraph`，递归验证外层及所有静态嵌套 UDT 字段的声明身份。
