@@ -1727,3 +1727,17 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 建立完整 VBA Project 文件装载器，统一模块发现、引用解析、初始化顺序和生命周期。
 - [ ] 为公开 HostObject 补充事件订阅/取消订阅与 WithEvents 桥接。
 - **实现状态：** 根包桥接和 Session 多项目过程调用已提交；GitHub Actions Runner 仍未启动，尚无有效 Go 测试结果。
+
+
+### P2-02-TLIB-03 — Automation 元数据与命名参数宿主调用（2026-12-04）
+- [x] 为 TypeLibrary Member 增加强类型 InvokeKind、DISPID/HasDISPID、HelpString、Hidden、Restricted。
+- [x] 为 Parameter 增加 COM Direction（In/Out/InOut）、Retval、LCID、ParamArray 标志；保留 VBA ByReference、Optional、Default 元数据。
+- [x] 为 Type 增加 DefaultInterface、SourceInterface、Hidden、Restricted 元数据。
+- [x] 扩展 Library.Validate：校验 TypeKind/MemberKind/InvokeKind/ParameterDirection、retval 与 LCID 冲突、库级常量类别及重名。
+- [x] runtime 增加 NamedArgument / NamedMemberInvoker 中立调用接口；interpreter 在调用宿主对象时保留位置参数与命名参数名称，交给 Adapter 绑定。
+- [x] 增加命名参数宿主调用测试，并保留不支持命名参数的旧宿主对象拒绝行为。
+- [ ] 将语义绑定结果（Type/Member/DISPID/InvokeKind）传递给运行时调用层；当前调用协议只传成员名称和参数，不会自动携带 typelib 元数据。
+- [ ] 为 ByRef 命名参数建立引用/l-value 传递协议及回写机制；当前 NamedArgument 仅携带 Variant 值。
+- [ ] 实现 Property Get/Let/Set 与 DISPID 调度、COM VARIANT 参数转换和真实 TypeLib Provider。
+- [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
+- 实现/测试提交：`092ba4aa`、`ab7eeb32`、`c327ec50`、`765472c0`、`9f90fdd2`、`ba2cf531`、`e9197be9`、`9d4ba126`、`a4dfd62e`。
