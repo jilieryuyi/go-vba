@@ -210,3 +210,56 @@ func TestRegistryReturnsIsolatedStructuralSnapshots(t *testing.T) {
 		t.Fatal("registry returned the same library pointer to independent callers")
 	}
 }
+
+
+func TestLibraryValidateSourceInterfaceMetadata(t *testing.T) {
+	tests := []struct {
+		name string
+		types []Type
+		wantErr bool
+	}{
+		{
+			name: "source flag only on interfaces",
+			types: []Type{{Name: "WidgetClass", Kind: KindCoClass, SourceInterface: true}},
+			wantErr: true,
+		},
+		{
+			name: "source list only on coclass",
+			types: []Type{{Name: "IWidget", Kind: KindDispatch, SourceInterfaces: []string{"IWidgetEvents"}}},
+			wantErr: true,
+		},
+		{
+			name: "empty source name",
+			types: []Type{{Name: "WidgetClass", Kind: KindCoClass, SourceInterfaces: []string{" "}}},
+			wantErr: true,
+		},
+		{
+			name: "duplicate source name",
+			types: []Type{{Name: "WidgetClass", Kind: KindCoClass, SourceInterfaces: []string{"IEvents", "ievents"}}},
+			wantErr: true,
+		},
+		{
+			name: "valid source interface metadata",
+			types: []Type{
+				{Name: "IWidgetEvents", Kind: KindDispatch, SourceInterface: true},
+				{Name: "WidgetClass", Kind: KindCoClass, SourceInterfaces: []string{"IWidgetEvents"}},
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			library := &Library{
+				Identity: Identity{GUID: "{SOURCE-METADATA-VALIDATION}", Version: "1.0", LCID: "0"},
+				Name: "SourceMetadataValidation",
+				Types: test.types,
+			}
+			err := library.Validate()
+			if test.wantErr && err == nil {
+				t.Fatal("expected validation error")
+			}
+			if !test.wantErr && err != nil {
+				t.Fatalf("unexpected validation error: %v", err)
+			}
+		})
+	}
+}
