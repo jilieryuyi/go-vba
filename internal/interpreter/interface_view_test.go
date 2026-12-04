@@ -665,7 +665,8 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	contract := &ast.Module{
-		Name: "IHostIndexed", Kind: ast.ClassModule,\n\t\tAttributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
+		Name: "IHostIndexed", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
