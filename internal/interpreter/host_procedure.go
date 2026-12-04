@@ -286,7 +286,8 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			var versioned runtime.VersionedArgumentReference
 			if _, isArray := arrayMetadata[inputIndex]; !isArray {
 				candidate, hasVersionedReference := input.Reference.(runtime.VersionedArgumentReference)
-				if !hasVersionedReference && identity := argumentIdentity[inputIndex]; identity != "" {
+				identity := argumentIdentity[inputIndex]
+				if !hasVersionedReference && identity != "" {
 					for aliasIndex, aliasIdentity := range argumentIdentity {
 						if aliasIdentity != identity || aliasIndex >= len(supplied) || supplied[aliasIndex].Reference == nil {
 							continue
