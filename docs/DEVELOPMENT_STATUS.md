@@ -1,3 +1,11 @@
+## 2026-12-05 — Host ByRef alias 源码驱动测试
+
+- 新增 `TestHostByRefAliasIsPreservedThroughParsedVBAProcedure`，真实 VBA 将同一个 ByRef 变量作为两个 Host ByRef 实参；Host 通过第一引用写 20 后，第二引用立即读到 20，再通过第二引用写 22，调用方变量最终为 22。
+- 提交：`5810c96ce53a32d5da4d5bcf4b887565b2421b5f`。未发现 push workflow run；本地未执行 Go 测试。待 Go 1.23 验收。
+- ByVal/ByRef 混合隔离、返回参数快照、写回失败恢复仍待补。
+
+---
+
 ## 2026-12-05 — Host Property Set 与 ByRef 源码执行覆盖
 
 - 新增真实 VBA 源码驱动的 `Set target.Item = value` 测试，验证 Property Set 分派到 `DispatchInvokePropertyPutRef`。
