@@ -279,6 +279,113 @@ type hostObject struct {
 	inner interpreter.HostObject
 }
 
+// publicHostAdapter bridges a host implementation of the stable public API
+// into the interpreter's Variant-based host contract.
+type publicHostAdapter struct {
+	object HostObject
+}
+
+func (a *publicHostAdapter) VBATypeName() string {
+	return a.object.VBATypeName()
+}
+
+func (a *publicHostAdapter) ImplementsVBAType(name string) bool {
+	return a.object.ImplementsVBAType(name)
+}
+
+func (a *publicHostAdapter) ReadMember(name string) (runtime.Variant, error) {
+	value, err := a.object.ReadMember(name)
+	return value.inner.Clone(), err
+}
+
+func (a *publicHostAdapter) LetMember(name string, value runtime.Variant) error {
+	return a.object.LetMember(name, Value{inner: value.Clone()})
+}
+
+func (a *publicHostAdapter) SetMember(name string, value runtime.Variant) error {
+	return a.object.SetMember(name, Value{inner: value.Clone()})
+}
+
+func (a *publicHostAdapter) LetMemberWithArguments(name string, indices []runtime.Variant, value runtime.Variant) error {
+	return a.object.LetMemberWithArguments(name, publicRuntimeValues(indices), Value{inner: value.Clone()})
+}
+
+func (a *publicHostAdapter) SetMemberWithArguments(name string, indices []runtime.Variant, value runtime.Variant) error {
+	return a.object.SetMemberWithArguments(name, publicRuntimeValues(indices), Value{inner: value.Clone()})
+}
+
+func (a *publicHostAdapter) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	value, err := a.object.InvokeMember(name, publicRuntimeValues(arguments))
+	return value.inner.Clone(), err
+}
+
+func (a *publicHostAdapter) InvokeMemberWithNamedArguments(name string, arguments []interpreter.HostCallArgument) (runtime.Variant, []interpreter.HostCallArgument, error) {
+	value, updated, err := a.object.InvokeMemberWithNamedArguments(name, publicCallArguments(arguments))
+	return value.inner.Clone(), internalPublicArguments(updated), err
+}
+
+func (a *publicHostAdapter) AssignPropertyWithNamedArguments(name string, arguments []interpreter.HostCallArgument, kind ast.AssignmentKind) ([]interpreter.HostCallArgument, error) {
+	publicKind, err := publicAssignmentKind(kind)
+	if err != nil {
+		return nil, err
+	}
+	updated, err := a.object.AssignPropertyWithNamedArguments(name, publicCallArguments(arguments), publicKind)
+	return internalPublicArguments(updated), err
+}
+
+func (a *publicHostAdapter) DefaultMemberName() (string, error) {
+	return a.object.DefaultMemberName()
+}
+
+func (a *publicHostAdapter) InvokeDefaultMemberWithNamedArguments(arguments []interpreter.HostCallArgument) (runtime.Variant, []interpreter.HostCallArgument, error) {
+	value, updated, err := a.object.InvokeDefaultMemberWithNamedArguments(publicCallArguments(arguments))
+	return value.inner.Clone(), internalPublicArguments(updated), err
+}
+
+func (a *publicHostAdapter) AssignDefaultPropertyWithNamedArguments(arguments []interpreter.HostCallArgument, kind ast.AssignmentKind) ([]interpreter.HostCallArgument, error) {
+	publicKind, err := publicAssignmentKind(kind)
+	if err != nil {
+		return nil, err
+	}
+	updated, err := a.object.AssignDefaultPropertyWithNamedArguments(publicCallArguments(arguments), publicKind)
+	return internalPublicArguments(updated), err
+}
+
+func publicRuntimeValues(values []runtime.Variant) []Value {
+	out := make([]Value, len(values))
+	for i, value := range values {
+		out[i] = Value{inner: value.Clone()}
+	}
+	return out
+}
+
+func publicCallArguments(arguments []interpreter.HostCallArgument) []CallArgument {
+	out := make([]CallArgument, len(arguments))
+	for i, argument := range arguments {
+		out[i] = CallArgument{Name: argument.Name, Value: Value{inner: argument.Value.Clone()}}
+	}
+	return out
+}
+
+func internalPublicArguments(arguments []CallArgument) []interpreter.HostCallArgument {
+	out := make([]interpreter.HostCallArgument, len(arguments))
+	for i, argument := range arguments {
+		out[i] = interpreter.HostCallArgument{Name: argument.Name, Value: argument.Value.inner.Clone()}
+	}
+	return out
+}
+
+func publicAssignmentKind(kind ast.AssignmentKind) (AssignmentKind, error) {
+	switch kind {
+	case ast.LetAssignment:
+		return LetAssignment, nil
+	case ast.SetAssignment:
+		return SetAssignment, nil
+	default:
+		return 0, fmt.Errorf("govba: unsupported internal assignment kind %d", kind)
+	}
+}
+
 func (o *hostObject) VBATypeName() string { return o.inner.VBATypeName() }
 
 func (o *hostObject) ImplementsVBAType(name string) bool {
@@ -422,7 +529,7 @@ func (s *Session) RegisterObjectFactory(name string, factory func() (HostObject,
 		if object == nil {
 			return nil, fmt.Errorf("govba: object factory %q returned nil", name)
 		}
-		return object, nil
+		return &publicHostAdapter{object: object}, nil
 	})
 }
 
