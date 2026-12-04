@@ -1,3 +1,12 @@
+## 2026-12-05 — 连续 ReDim 后的跨参数失败补偿
+
+- 新增 `TestHostProcedureRepeatedReDimPreserveRollsBackAfterLaterArgumentWriteFailure`，文件：`internal/interpreter/host_procedure_repeated_redim_test.go`。
+- 过程先对同一 Host 数组连续两次 ReDim Preserve 并写入新元素，再修改第二个标量 ByRef 参数；注入第二参数 Host Write 失败。
+- 断言数组只有一次 Read、两次 Write（最终提交 + 补偿）；原始数组值、Bounds、ElementDefault、ElementTypeIdentity 全部恢复；错误 InputIndex=2；无 rollback errors，存储一致。
+- 提交：`8a9c267`。当前尚未观察到 push workflow run，未执行本地 Go 工具链。
+- 下一步：优先修复/诊断 Actions 无 steps、无 logs_url 的 Job 初始化问题；取得可诊断 CI 后运行定向测试、全量测试和 vet，再继续扩展 Enum/UDT/Object 数组元数据的 ReDim Preserve 组合。
+
+
 ## 2026-12-05 — Host Array 连续 ReDim Preserve
 
 - 新增测试 `TestHostProcedureRepeatedReDimPreserveCommitsFinalArrayMetadataOnce`，文件：`internal/interpreter/host_procedure_repeated_redim_test.go`。
