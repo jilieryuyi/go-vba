@@ -227,6 +227,9 @@ func (p *Parser) validateParameterList(params []*ast.Parameter) {
 		if param.Default != nil && !param.Optional {
 			p.parameterDiagnostic(param, diagPAR216, "default value requires the Optional modifier")
 		}
+		if param.Default != nil && !isPotentialConstantExpression(param.Default) {
+			p.parameterDiagnostic(param, diagPAR217, "Optional parameter default must be a constant expression")
+		}
 	}
 }
 
@@ -274,4 +277,24 @@ func (p *Parser) parseEmptyArrayDimensions() []*ast.ArrayBound {
 		p.advance()
 	}
 	return nil
+}
+
+
+// isPotentialConstantExpression rejects expressions that require execution or
+// member access when an Optional default is evaluated. Identifiers remain
+// admissible because they may refer to module-level Const or enum members;
+// name resolution is performed by the module/runtime validation layers.
+func isPotentialConstantExpression(expression ast.Expression) bool {
+	switch value := expression.(type) {
+	case *ast.LiteralExpression, *ast.IdentifierExpression:
+		return true
+	case *ast.ParenthesizedExpression:
+		return value != nil && isPotentialConstantExpression(value.Inner)
+	case *ast.UnaryExpression:
+		return value != nil && isPotentialConstantExpression(value.Operand)
+	case *ast.BinaryExpression:
+		return value != nil && isPotentialConstantExpression(value.Left) && isPotentialConstantExpression(value.Right)
+	default:
+		return false
+	}
 }
