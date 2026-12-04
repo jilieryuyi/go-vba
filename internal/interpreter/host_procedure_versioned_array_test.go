@@ -1479,6 +1479,20 @@ func TestHostProcedureVersionedArrayRollbackPanicReportsUncertainStorage(t *test
 	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
 		t.Fatalf("array value after compensation = %#v, %v; want original bounds", bounds, boundsErr)
 	}
+	wantMetadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}}}
+	if !reflect.DeepEqual(storage.metadata, wantMetadata) {
+		t.Fatalf("array metadata after compensation = %#v, want %#v", storage.metadata, wantMetadata)
+	}
+	for index, want := range map[int64]int64{0: 10, 1: 20} {
+		got, readErr := storage.value.ArrayAt([]int64{index})
+		if readErr != nil {
+			t.Errorf("read restored array[%d]: %v", index, readErr)
+			continue
+		}
+		if actual, _ := got.Int64(); actual != want {
+			t.Errorf("restored array[%d] = %d, want %d", index, actual, want)
+		}
+	}
 	if got, _ := marker.value.Int64(); got != 5 {
 		t.Fatalf("marker after failed commit = %d, want unchanged 5", got)
 	}
