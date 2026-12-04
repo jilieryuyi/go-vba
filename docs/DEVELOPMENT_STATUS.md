@@ -1,3 +1,14 @@
+# 2026-12-04 Project Reference 嵌套 UDT 数组身份
+
+- 新增 `TestImportReferencedUserTypeGraphPreservesNestedUDTArrayElementIdentity`。
+- 通过 Project Reference 导入 Public `Parent`，其字段 `Children()` 为另一个 Public UDT `Child` 的动态数组。
+- 注册消费者模块并执行 `ReDim item.Children(3 To 3)` 与字段写入，随后检查数组元素的 UDT identity 等于源库的 `Child` 声明身份，并验证字段值。
+- 代码提交：`68d9e6b`。
+- Actions Run `47325750666`（提交 `68d9e6b`）仍快速 Failure；Job 未暴露 steps，日志不可读取。本轮未运行本地 gofmt、`go test ./...`、`go vet ./...`，不能验收或宣称测试通过。
+- 下一步：在此基础上补跨 Project Variant Function/Property Get 数组往返与 foreign identity 拒绝用例，并继续查明 Actions Job 在无 steps 情况下失败的原因。
+
+---
+
 # 2026-12-04 Variant UDT 数组共享声明正向路径
 
 - 新增 `TestCrossModulePublicUDTVariantArrayFunctionReturnAcceptsSharedDeclaration`：同一 Public UDT 声明在两个模块共享，提供方通过 Variant Function 返回动态数组，接收方强类型数组赋值应成功。
