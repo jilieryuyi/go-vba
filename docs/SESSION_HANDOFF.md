@@ -1,3 +1,13 @@
+## 2026-12-04 — Host ByRef Array 首轮 staging
+
+- 提交 26852a0：Host ByRef 数组参数开始接入现有事务 staging。要求参数引用实现 `runtime.ArrayArgumentReference`；先读取并验证声明 metadata，再读取 Host storage。
+- 单次 snapshot 后校验实际值必须为 Array，Bounds、元素 Variant subtype、Enum/UDT declaration identity 与 metadata 一致。数组参数使用带 `arrayDeclared`、Fixed/Dynamic、element default 和 Object element declaration 信息的 interpreter cell，复用既有 alias/stage/write-back/rollback 路径。
+- 提交 9ec0ed8：补强 snapshot storage 的 Enum/UDT 元素身份核对，并避免先构造标量 cell。
+- 当前仅完成首轮实现，未测试验收。必须补齐 Host ByRef 数组端到端测试：读次数、数组元素修改写回、同引用多参数 alias、ReDim/Erase、storage 与 metadata 不一致、写回失败回滚。未完成前不得宣称生产可用。
+- GitHub Actions Runner 当前未分配（`runner_id=0`、`steps=[]`），测试尚未执行。
+
+---
+
 ## 2026-12-04 — 下一轮：Host Array Enum/UDT 身份预检测试
 
 - 提交 2971af8：为 `validateHostArrayArgumentMetadata` 增加 Enum 与 UDT 声明身份测试。覆盖同一声明身份可通过、跨声明同名类型拒绝、缺失 `ElementTypeIdentity` 拒绝。
