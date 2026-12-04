@@ -641,3 +641,78 @@ MutateCopy source
 		t.Fatalf("caller nested array identity = %q, %v; want declared identity %q", identity, err, ctx.userTypeIdentity("LeafRecord"))
 	}
 }
+
+
+func TestByValUDTParameterClonesVariantArrayPayload(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ByValUDTVariantArrayIsolation",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "LeafRecord", Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "ContainerRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: &ast.TypeReference{Name: "Variant"}},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "source", Type: udtType("ContainerRecord"),
+			}}},
+			procedure("MutateVariantCopy", ast.SubProcedure, []*ast.Parameter{{
+				Name: "item", Passing: ast.ByVal, Type: udtType("ContainerRecord"),
+			}}, nil, "item.Payload(0).Value = 300"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	leaf := runtime.UserDefinedValueWithIdentity(
+		"LeafRecord", ctx.userTypeIdentity("LeafRecord"),
+		map[string]runtime.Variant{"Value": runtime.Long(20)},
+	)
+	payload, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, leaf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	sourceCell, err := state.variables.findVariable("source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := sourceCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := source.SetField("Payload", payload); err != nil {
+		t.Fatal(err)
+	}
+	if err := sourceCell.assignValue(source, ast.LetAssignment); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("MutateVariantCopy source")); err != nil {
+		t.Fatalf("invoke ByVal UDT with Variant array payload: %v", err)
+	}
+
+	stored, err := sourceCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	storedPayload, err := stored.Field("Payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	storedLeaf, err := storedPayload.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	storedValue, err := storedLeaf.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := storedValue.Int64(); err != nil || got != 20 {
+		t.Fatalf("caller Variant array payload value = %d, %v; want 20", got, err)
+	}
+	identity, err := storedLeaf.UserDefinedTypeIdentity()
+	if err != nil || identity != ctx.userTypeIdentity("LeafRecord") {
+		t.Fatalf("caller Variant array nested identity = %q, %v; want %q", identity, err, ctx.userTypeIdentity("LeafRecord"))
+	}
+}
