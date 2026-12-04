@@ -199,7 +199,7 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 				if err := collectClassGraph(target, classModule.Syntax); err != nil {
 					return fmt.Errorf("collect Implements graph for referenced Class %s: %w", name, err)
 				}
-				seen[key] = true
+				seen[dependencyKey] = true
 			}
 		}
 	}
@@ -258,6 +258,9 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 					if localType, localErr := sourceAnalysis.Scopes.ResolveTypeReference(classModule.Name, typeReference); localErr == nil && localType.ProjectIdentity == sourceProject.Identity() {
 						switch localType.Kind {
 						case semantic.EnumType:
+							if identity == model.Identity() {
+								continue // Local declarations are registered with their owning project below.
+							}
 							var ownerModule *ast.Module
 							for _, candidate := range sourceProject.Modules {
 								if candidate != nil && candidate.Syntax != nil && strings.EqualFold(candidate.Name, localType.ModuleName) {
@@ -272,6 +275,9 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 								return fmt.Errorf("import Class-local Enum dependency %s from %s: %w", typeName, sourceProject.Name, err)
 							}
 						case semantic.UserDefinedType:
+							if identity == model.Identity() {
+								continue // Do not import a local UDT ahead of its own module registration.
+							}
 							alias := aliasesByIdentity[identity]
 							if alias != "" {
 								if err := context.ImportReferencedUserTypeGraphFromResolver(analysis.References, alias, localType.ModuleName, localType.Name); err != nil {
