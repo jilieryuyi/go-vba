@@ -5891,3 +5891,11 @@
 - 验收：本地 Go 工具链未运行；CI 未确认成功，不得宣称通过。
 - 下一步：覆盖共享 ByRef identity 的 UDT/Enum 多别名 Preserve 失败回滚，确保同一 Host 位置只写入一次、补偿一次。
 
+## 2026-12-05 — 共享 ByRef identity 的 UDT / Enum Preserve 回滚
+
+- 新增 `TestStandardModuleHostByRefUDTAliasesReDimPreservePartialWriteFailureRestoresSharedStorage` 与 Enum 对应测试。两个独立 wrapper 共用稳定 ByRef identity，连续通过不同别名执行 `ReDim Preserve`，并模拟 Host 已修改存储后返回错误。
+- 断言共享存储只 Read 一次，提交失败后仅补偿一次；原始数组 Bounds、元素值、声明 identity 和 Host 数组元数据全部恢复。
+- 代码提交：`6fed3158b618b0de71419ca2dc785ee8586c1417`；开发日志：`8b6d50d94fdb55ba082250a894eb386c3b6be9d0`。
+- 验收：本地 Go 工具链未运行；CI 结果尚未确认，不得声称通过。
+- 下一步：继续核对 Host wrapper 的 identity / metadata 一致性契约，并诊断无 steps/logs 的 CI failure。
+
