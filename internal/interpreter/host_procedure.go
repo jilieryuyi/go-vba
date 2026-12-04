@@ -50,7 +50,7 @@ func (e *HostArgumentWriteError) Unwrap() []error {
 	causes := make([]error, 0, 1+len(e.RollbackErrors))
 	if e.Cause != nil { causes = append(causes, e.Cause) }
 	for i := range e.RollbackErrors {
-		causes = append(causes, e.RollbackErrors[i])
+		causes = append(causes, &e.RollbackErrors[i])
 	}
 	return causes
 }
