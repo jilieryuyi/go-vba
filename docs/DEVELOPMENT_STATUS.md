@@ -7610,3 +7610,11 @@
 - 新增测试：两个不同 Host location 的租约获取阶段必须能并行进入，防止未来误加解释器全局锁导致所有 Host 调用串行化。
 - 代码提交：`54e351f29cca9343fbda56f138491a589ae3920b`。
 - 本轮未获得 Go 1.23 编译/测试执行结果；新增测试尚未标记通过。
+
+
+## 2026-12-05 — Host lease 释放错误聚合与 panic 清理
+
+- 新增多租约释放失败测试：验证逆序释放继续执行，且 errors.Is 可分别识别多个 release error。
+- 新增 Host Read panic 测试：验证调用期间 panic 不会泄漏已获取的 invocation lease，原 panic 仍向调用方传播。
+- 代码提交：`7b69d58dacd105d2d2da405459d24992e0c19fef`。
+- 尚未取得 Go 1.23 本地或 CI 测试成功证据；本轮不宣称测试通过。
