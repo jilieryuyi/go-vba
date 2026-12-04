@@ -78,3 +78,49 @@ func TestSemanticTypeLibraryReferenceOrderAndLocalShadowing(t *testing.T) {
 		t.Fatalf("reference priority = %#v, %v", resolved, err)
 	}
 }
+
+ 
+func TestExternalEnumMembersAreIndexedAndEvaluatedAsConstants(t *testing.T) {
+	model, _ := project.New("Consumer")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{ENUM-EVAL}", Version: "1.0", LCID: "0"},
+		Name: "EnumAutomation",
+		Types: []typelib.Type{{
+			Name: "WidgetMode", Kind: typelib.KindEnum,
+			Members: []typelib.Member{
+				{Name: "WidgetFast", Kind: typelib.MemberConstant, Value: int32(3)},
+				{Name: "WidgetSafe", Kind: typelib.MemberConstant, Value: int64(9)},
+			},
+		}},
+	}
+	model.TypeLibraries = []*typelib.Library{library}
+	_, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas")
+	if err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	moduleScope, _ := scopes.ModuleScope("Main")
+
+	unqualified, ok := moduleScope.Lookup("widgetfast")
+	if !ok || unqualified.Kind != ExternalMemberSymbol || unqualified.ContainerName != "WidgetMode" {
+		t.Fatalf("unqualified enum member = %#v, %v", unqualified, ok)
+	}
+	value, err := EvaluateConstantExpression(&ast.IdentifierExpression{Name: "WidgetFast"}, moduleScope)
+	if err != nil || value.Kind != ConstantInteger || value.Int != 3 {
+		t.Fatalf("unqualified enum constant = %#v, %v", value, err)
+	}
+
+	qualified := &ast.MemberExpression{
+		Receiver: &ast.IdentifierExpression{Name: "WidgetMode"},
+		Name: "WidgetSafe",
+	}
+	value, err = EvaluateConstantExpression(qualified, moduleScope)
+	if err != nil || value.Kind != ConstantInteger || value.Int != 9 {
+		t.Fatalf("qualified enum constant = %#v, %v", value, err)
+	}
+}
+
+func TestExternalEnumConstantRejectsUnsupportedPayload(t *testing.T) {
+	if _, err := externalConstantValue(struct{ Value int }{Value: 1}); err == nil {
+		t.Fatal("unsupported external constant payload must not be guessed")
+	}
+}
