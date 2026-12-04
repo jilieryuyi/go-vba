@@ -122,7 +122,7 @@ func (v *classInterfaceView) InvokeMember(name string, arguments []runtime.Varia
 }
 
 
- // InvokeMemberWithNamedArguments exposes the same host argument/write-back
+// InvokeMemberWithNamedArguments exposes the same host argument/write-back
  // contract through a typed interface reference. Contract parameter names are
  // translated to implementation parameter names before binding.
 func (v *classInterfaceView) InvokeMemberWithNamedArguments(name string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
