@@ -1,3 +1,14 @@
+## 2026-12-04 — 下一轮：跨项目 ByRef 运行时拒绝与源码端到端
+
+- 新增 TestHostByRefParameterTypeKeySeparatesSameNamedTypesAcrossProjects（cb30a95）：两个独立 EvaluationContext 分别注册相同模块名、同名 Enum/UDT，但 project identity 不同；断言类型 key 不同且均解析成功。
+- 该测试只验证 declaration key，不是跨项目 Host 调用端到端验证。下一步应构造可共存的引用类型导入/模块环境，验证同一 ArgumentReferenceIdentity 传给两个声明身份不同的 ByRef 参数时，在任何 Host Read/Write 前拒绝。
+- 审查 class procedure 的身份解析上下文：invokeBound 将 currentModule 置 nil。对公开类型目前可通过唯一可见声明解析；若存在同名歧义必须 fail closed。评估是否应让 Host ByRef 预检显式使用 o.class.module 与 o.class.projectIdentity 作为声明 owner，避免依赖全局唯一性。
+- 再补真实 VBA 源码 Parse/Execute 路径的 ByRef alias 场景，覆盖同一变量绑定两形参、声明类型冲突和命名参数重排。
+- 固定长度 String 表达式与数组 bounds 仍保守按 AST 节点身份比较；后续可支持安全的整数常量规范化。
+- 本地无 Go 工具链测试结果；CI 状态需按最新 commit 查询。
+
+---
+
 ## 2026-12-04 — 下一轮：跨 Project 自定义类型身份集成与源码级 ByRef 测试
 
 - 最新实现提交 13f0261：ByRef alias 声明签名接入 EvaluationContext 的现有类型身份解析。Enum 使用 declaredEnumType 的 Project/Module/Enum identity；UDT 使用 declaredUDTType + userTypeIdentity；Class 使用 declaredObjectIdentity。
