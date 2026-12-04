@@ -149,3 +149,37 @@ func TestNewEvaluationContextFromProjectPreflightsAllReferenceGraphsBeforeJoinin
 		t.Fatal("frozen second referenced context coordinator changed")
 	}
 }
+
+
+func TestNewEvaluationContextFromProjectRejectsAmbiguousRuntimeAliases(t *testing.T) {
+	library, err := project.New("Library")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+
+	first := NewEvaluationContext(semantic.ModuleOptions{})
+	second := NewEvaluationContext(semantic.ModuleOptions{})
+	firstCoordinator := first.projectExecution
+	secondCoordinator := second.projectExecution
+
+	ctx, analysis, err := NewEvaluationContextFromProject(consumer, map[string]*EvaluationContext{
+		"Lib": first,
+		"lib": second,
+	})
+	if err == nil || ctx != nil || analysis == nil {
+		t.Fatalf("context=%v analysis=%v err=%v; want ambiguous alias failure", ctx, analysis != nil, err)
+	}
+	if !strings.Contains(err.Error(), "duplicate case-insensitive alias") {
+		t.Fatalf("error = %v, want duplicate case-insensitive alias diagnostic", err)
+	}
+	if first.projectExecution != firstCoordinator || second.projectExecution != secondCoordinator {
+		t.Fatal("ambiguous aliases must be rejected before mutating referenced execution graphs")
+	}
+}
