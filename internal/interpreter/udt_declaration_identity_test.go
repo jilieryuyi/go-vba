@@ -435,3 +435,52 @@ func TestUDTArrayParameterIdentityValidationChecksEveryElement(t *testing.T) {
 		t.Fatalf("same-identity UDT array validation: %v", err)
 	}
 }
+
+
+func TestUDTArrayIdentitySurvivesReDimPreserveAndErase(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTArrayLifecycle",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "items", Type: udtType("Record"), IsArray: true}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("UDTArrayLifecycle", parseStatementsForContext(`
+ReDim items(0 To 0)
+items(0).Value = 41
+ReDim Preserve items(0 To 1)
+Erase items
+`)); err != nil {
+		t.Fatalf("execute UDT array lifecycle: %v", err)
+	}
+	cell, err := ctx.modules[normalizeIdentifier("UDTArrayLifecycle")].variables.findVariable("items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	array, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if array.Kind() != runtime.ArrayKind {
+		t.Fatalf("Erased array kind = %s, want Array", array.Kind())
+	}
+	if array.IsArrayAllocated() {
+		t.Fatal("Erase should leave the dynamic array unallocated")
+	}
+	defaultValue, err := array.ArrayElementDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, nameErr := defaultValue.UserDefinedTypeName()
+	identity, identityErr := defaultValue.UserDefinedTypeIdentity()
+	if nameErr != nil || identityErr != nil {
+		t.Fatalf("read erased array UDT default: name error=%v, identity error=%v", nameErr, identityErr)
+	}
+	if name != "Record" || identity != ctx.userTypeIdentity("Record") {
+		t.Fatalf("erased array default identity = %s (%s), want Record (%s)", name, identity, ctx.userTypeIdentity("Record"))
+	}
+}
