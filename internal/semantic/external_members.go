@@ -7,31 +7,84 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
-// ResolveExternalMember resolves a method, property, or constant declared by
-// an imported type-library type. The returned Symbol keeps the original
-// metadata pointers so adapters can inspect signatures without copying them.
-func (p *ProjectScopes) ResolveExternalMember(moduleName, typeName, memberName string) (*Symbol, error) {
+// ErrAmbiguousExternalMember indicates that a name identifies multiple
+// Automation invocation forms and the caller did not select one.
+var ErrAmbiguousExternalMember = fmt.Errorf("ambiguous external member invocation")
+
+// ResolveExternalMembers returns every declaration with the requested name.
+// This is important for Automation properties: one VBA property may be
+// represented by distinct Property Get, Property Put, and Property PutRef
+// entries. Results preserve the provider's declaration order.
+func (p *ProjectScopes) ResolveExternalMembers(moduleName, typeName, memberName string) ([]*Symbol, error) {
 	resolved, err := p.ResolveTypeReference(moduleName, &ast.TypeReference{Name: typeName})
 	if err != nil {
 		return nil, err
 	}
-	if resolved.Kind != ExternalLibraryType || resolved.ExternalType == nil {
+	if resolved.Kind != ExternalLibraryType || resolved.ExternalType == nil || resolved.ExternalLibrary == nil {
 		return nil, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, typeName)
 	}
+	matches := make([]*Symbol, 0, 3)
 	for index := range resolved.ExternalType.Members {
 		member := &resolved.ExternalType.Members[index]
 		if normalizeName(member.Name) != normalizeName(memberName) {
 			continue
 		}
-		return &Symbol{
+		matches = append(matches, &Symbol{
 			Name: member.Name, Kind: ExternalMemberSymbol,
 			ExternalLibrary: resolved.ExternalLibrary,
 			ExternalType: resolved.ExternalType,
 			ExternalMember: member,
 			ProjectIdentity: resolved.ExternalLibrary.Identity.Key(),
-		}, nil
+		})
 	}
-	return nil, fmt.Errorf("unknown external member: %s.%s", typeName, memberName)
+	if len(matches) == 0 {
+		return nil, fmt.Errorf("unknown external member: %s.%s", typeName, memberName)
+	}
+	return matches, nil
+}
+
+// ResolveExternalMemberForInvokeKind resolves one exact Automation invocation
+// form. It never substitutes a getter for a setter or vice versa.
+func (p *ProjectScopes) ResolveExternalMemberForInvokeKind(
+	moduleName, typeName, memberName string,
+	invokeKind typelib.InvokeKind,
+) (*Symbol, error) {
+	if invokeKind == "" {
+		return nil, fmt.Errorf("external member resolution: invocation kind is required")
+	}
+	matches, err := p.ResolveExternalMembers(moduleName, typeName, memberName)
+	if err != nil {
+		return nil, err
+	}
+	var selected *Symbol
+	for _, candidate := range matches {
+		if candidate.ExternalMember.InvokeKind != invokeKind {
+			continue
+		}
+		if selected != nil {
+			return nil, fmt.Errorf("%w: %s.%s (%s)", ErrAmbiguousExternalMember, typeName, memberName, invokeKind)
+		}
+		selected = candidate
+	}
+	if selected == nil {
+		return nil, fmt.Errorf("unknown external member invocation: %s.%s (%s)", typeName, memberName, invokeKind)
+	}
+	return selected, nil
+}
+
+// ResolveExternalMember is the unqualified compatibility form. It succeeds
+// only when the name denotes one declaration; callers resolving an Automation
+// property family must select its invocation kind explicitly.
+func (p *ProjectScopes) ResolveExternalMember(moduleName, typeName, memberName string) (*Symbol, error) {
+	matches, err := p.ResolveExternalMembers(moduleName, typeName, memberName)
+	if err != nil {
+		return nil, err
+	}
+	if len(matches) != 1 {
+		return nil, fmt.Errorf("%w: %s.%s has %d invocation forms; use ResolveExternalMemberForInvokeKind",
+			ErrAmbiguousExternalMember, typeName, memberName, len(matches))
+	}
+	return matches[0], nil
 }
 
 // ResolveExternalConstant resolves a library-level constant imported from a
