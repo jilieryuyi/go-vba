@@ -124,6 +124,9 @@ func planHostProcedureArgumentPositions(parameters []*ast.Parameter, supplied []
 		if input.Missing && (!parameter.Optional || !isVariantParameter(parameter)) {
 			return nil, fmt.Errorf("%w: %w: parameter %s cannot be omitted", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
+		if parameter.Passing == ast.ByVal && len(parameter.Dimensions) > 0 {
+			return nil, fmt.Errorf("%w: VBA array parameter %s cannot be passed ByVal; use a Variant parameter for value isolation", ErrUnsupportedArgument, parameter.Name)
+		}
 		assigned[position] = true
 		positions[i] = position
 	}
