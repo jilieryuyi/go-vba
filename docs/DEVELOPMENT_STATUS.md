@@ -1,3 +1,16 @@
+
+
+### 2026-12-04 — Host ByRef 引用别名身份与共享暂存
+
+- 在 `internal/runtime/members.go` 增加可选接口 `ArgumentReferenceIdentity`。Host 引用实现可返回调用期间稳定且非空的身份；未实现该接口或返回空身份的旧引用继续按独立存储处理，保持兼容。
+- `invokeNamedProcedure` 现在按显式身份对 ByRef 引用分组：每个不同存储位置只读取一次初始值、只提交一次最终值；同一身份对应的多个形参保留各自类型约束 cell，但通过共享暂存值即时观察彼此写入。
+- 写回仍采用调用级暂存：过程返回错误时不提交 Host 引用；提交阶段失败时继续按逆序执行 best-effort rollback。
+- 新增测试覆盖同一引用传入两个 ByRef 形参、命名参数逆序映射、别名共享值、单次读取/提交、未提供身份的旧引用保持独立，以及 ByVal 参数不加入 ByRef 别名组。
+- 提交：Runtime 契约 `1f3396e`；Interpreter 实现 `6f0083f`；基础测试 `e34e0ee`；命名参数重排及 ByVal 隔离测试 `3e5840b`。
+- CI Run `47353891005` / Job `145113164894` 为 failure，Steps API 返回空数组，日志下载返回 BlobNotFound；当前仍无法确认 Go 编译/测试是否启动。本轮未运行本地 Go 工具链，不宣称 gofmt、`go test ./...` 或 `go vet ./...` 通过。
+- 下一步：为 Host Property Get/Let/Set 统一调用路径补充引用身份集成测试；再检查不同参数声明类型共享同一 Host 引用时，类型兼容性是否在调用预检阶段得到一致拒绝/接受；最后解决 CI Runner 无步骤失败问题。
+
+---
 ## 2026-12-04 — Host ByRef 同一实参别名语义审查
 
 - 检查最新实现 `internal/interpreter/class_runtime.go` 的 `invokeNamedProcedure`：Host ByRef 参数目前按形参分别建立调用级暂存 cell，并在过程成功后逐个写回。
