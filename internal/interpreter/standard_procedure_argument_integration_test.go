@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -1387,5 +1388,47 @@ func TestStandardModuleHostByRefArrayPartialWriteFailureRestoresOriginal(t *test
 	if err != nil { t.Fatal(err) }
 	if number, numberErr := got.Int64(); numberErr != nil || number != 41 {
 		t.Fatalf("Host array(-1) after partial-write rollback = %v, %v; want 41", got, numberErr)
+	}
+}
+
+
+func TestStandardModuleHostByRefArrayRollbackFailureIsStructured(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayRollbackFailure",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(0) = 99"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{0}, runtime.Long(17)); err != nil { t.Fatal(err) }
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-array-rollback-error",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+		failWrites: map[int]bool{1: true, 2: true},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayRollbackFailure", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil { t.Fatal("expected Host write and rollback failures") }
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) {
+		t.Fatalf("error type = %T (%v), want *HostArgumentWriteError", err, err)
+	}
+	if writeFailure.InputIndex != 1 || writeFailure.Cause == nil {
+		t.Fatalf("structured primary failure = %#v, want argument 1 and cause", writeFailure)
+	}
+	if len(writeFailure.RollbackErrors) != 1 || writeFailure.RollbackErrors[0].InputIndex != 1 || writeFailure.RollbackErrors[0].Err == nil {
+		t.Fatalf("structured rollback failures = %#v, want one failure for argument 1", writeFailure.RollbackErrors)
+	}
+	if !strings.Contains(err.Error(), "rollback argument 1") {
+		t.Fatalf("error string %q does not retain rollback context", err)
 	}
 }
