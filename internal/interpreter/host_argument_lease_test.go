@@ -152,11 +152,7 @@ func TestHostProcedureContinuesReleasingLeasesAfterReleasePanic(t *testing.T) {
 		t.Fatalf("second committed value = %d, want 3", got)
 	}
 	if !errors.Is(err, releasePanic) {
-		// The panic payload is intentionally normalized to a descriptive error;
-		// it is not an error-chain cause unless the release adapter returns it.
-		if !strings.Contains(err.Error(), releasePanic.Error()) {
-			t.Fatalf("error chain/string lost panic payload %q: %v", releasePanic, err)
-		}
+		t.Fatalf("error chain does not preserve panic cause %q: %v", releasePanic, err)
 	}
 }
 
