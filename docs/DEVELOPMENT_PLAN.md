@@ -1918,3 +1918,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 固定长度 String 数组记录元素长度；补齐固定数组、ReDim/Preserve/Erase 对元素声明元数据的回归。
 - **当前进展：** 实现与 Enum/UDT ByRef 集成测试已提交；CI Job 未分配可用 Runner，日志缺失，尚未验收。
 - **验收：** Go 1.23 下 gofmt、`go test ./...`、`go vet ./...` 通过；Class/局部数组在 Enum、UDT、Object、固定长度 String 类型上的声明行为一致。
+
+
+### P3-08-CLASS-ARRAY-LIFECYCLE — Class 字段 Enum/UDT 数组的 ReDim 生命周期
+- [ ] Enum 数组字段 ReDim 后，新元素保留 Enum Name/Identity；ReDim Preserve 扩展后新元素继续保留；Erase 后重新 ReDim 恢复声明默认值。
+- [ ] UDT 数组字段 ReDim、ReDim Preserve、Erase、再次 ReDim 全流程保留 UDT Name/Declaration Identity。
+- [ ] 通过源代码执行路径覆盖 Class 数组字段的 ReDim/Erase，并与模块级数组行为对照；固定数组 Erase 重置为声明默认值。
+- **当前进展：** 新增 Class 字段 Enum/UDT 数组生命周期回归，覆盖 runtime Variant 的 ReDim/Preserve/Erase/重分配；源级语句路径和固定数组对照仍待补齐。CI 未提供 steps/logs，尚未验收。
+- **验收：** Go 1.23 下相关单测与全量 `go test ./...`、`go vet ./...` 通过；声明身份在整个数组生命周期中保持。
