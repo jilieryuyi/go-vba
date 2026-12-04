@@ -540,3 +540,31 @@ func TestStandardModuleHostParamArrayCollectsTrailingPositionalArguments(t *test
 		t.Fatalf("updated argument count = %d, want 3", len(updated))
 	}
 }
+
+func TestStandardModuleHostByRefArrayRejectsBeforeReadingHostReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardHostArrayPreflight",
+		Declarations: []ast.Declaration{
+			procedure("TouchArray", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(0) = 99"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	reference := &identityTestArgumentReference{
+		identity: "host-array-preflight",
+		value: runtime.Array([]runtime.Variant{runtime.Long(1)}),
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("StandardHostArrayPreflight", "TouchArray", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "Host ByRef array") {
+		t.Fatalf("Host ByRef array error = %v, want unsupported-array rejection", err)
+	}
+	if reference.reads != 0 || reference.writes != 0 {
+		t.Fatalf("Host reads/writes = %d/%d, want 0/0 for preflight rejection", reference.reads, reference.writes)
+	}
+}
