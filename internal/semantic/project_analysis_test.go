@@ -113,3 +113,91 @@ func testSpan() source.Span {
 		End:   source.Position{Line: 1, Column: 8},
 	}
 }
+
+
+func TestValidateProjectSemanticsReturnsAllErrorsAndKeepsAnalysis(t *testing.T) {
+	model, err := project.New("Invalid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name:    "Module1",
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "item",
+				Type: &ast.TypeReference{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "MissingType"},
+			}}},
+			&ast.ConstantDeclaration{
+				Name: "Answer",
+				Value: &ast.IdentifierExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Name:     "MissingConstant",
+				},
+			},
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := ValidateProjectSemantics(model)
+	if err == nil {
+		t.Fatal("expected project validation error")
+	}
+	if analysis == nil {
+		t.Fatal("validation error must retain the analysis result")
+	}
+	validation, ok := err.(*ProjectValidationError)
+	if !ok {
+		t.Fatalf("error type = %T, want *ProjectValidationError", err)
+	}
+	if len(validation.Diagnostics) != 2 {
+		t.Fatalf("validation diagnostics = %d, want 2: %#v", len(validation.Diagnostics), validation.Diagnostics)
+	}
+	for _, diagnostic := range validation.Diagnostics {
+		if diagnostic.Severity != source.SeverityError {
+			t.Fatalf("validation included non-error diagnostic: %#v", diagnostic)
+		}
+	}
+	if validation.Error() == "" {
+		t.Fatal("validation error must have a useful message")
+	}
+}
+
+func TestValidateProjectSemanticsAcceptsValidProject(t *testing.T) {
+	model, err := project.New("Valid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name:    "Module1",
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Name: "Run",
+				Body: []ast.Statement{
+					&ast.ExpressionStatement{Expression: &ast.CallExpression{
+						Callee: &ast.IdentifierExpression{Name: "DebugPrint"},
+						Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{}}},
+					}},
+				},
+			},
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := ValidateProjectSemantics(model)
+	if err != nil {
+		t.Fatalf("valid project rejected: %v", err)
+	}
+	if analysis == nil {
+		t.Fatal("valid project returned no analysis")
+	}
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Severity == source.SeverityError {
+			t.Fatalf("valid project has error diagnostic: %#v", diagnostic)
+		}
+	}
+}
