@@ -235,6 +235,10 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		inputIndex int
 		versioned runtime.VersionedArgumentReference
 		version string
+		arrayVersioned runtime.VersionedArrayArgumentReference
+		arrayVersion string
+		arrayMetadata runtime.ArrayArgumentMetadata
+		originalArrayMetadata runtime.ArrayArgumentMetadata
 	}
 	stages := make([]*hostStage, 0)
 	stageByKey := make(map[string]*hostStage)
@@ -284,7 +288,71 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			var value runtime.Variant
 			var version string
 			var versioned runtime.VersionedArgumentReference
-			if _, isArray := arrayMetadata[inputIndex]; !isArray {
+			if metadata, isArray := arrayMetadata[inputIndex]; isArray {
+				// Array versioning is negotiated only across wrappers for the
+				// same non-empty Host ByRef identity. All declarations were
+				// preflighted above; now obtain value + metadata + token from
+				// one atomic Host snapshot before entering VBA.
+				var candidate runtime.VersionedArrayArgumentReference
+				identity := argumentIdentity[inputIndex]
+				if identity != "" {
+					for aliasIndex, aliasIdentity := range argumentIdentity {
+						if aliasIdentity != identity || aliasIndex >= len(supplied) || supplied[aliasIndex].Reference == nil {
+							continue
+						}
+						arrayCandidate, ok := supplied[aliasIndex].Reference.(runtime.VersionedArrayArgumentReference)
+						if !ok {
+							continue
+						}
+						identified, ok := supplied[aliasIndex].Reference.(runtime.ArgumentReferenceIdentity)
+						if !ok || identified.ArgumentReferenceIdentity() != identity {
+							continue
+						}
+						candidate = arrayCandidate
+						break
+					}
+				}
+				var arrayMetadata runtime.ArrayArgumentMetadata
+				var arrayVersion string
+				var readErr error
+				if candidate != nil {
+					value, arrayMetadata, arrayVersion, readErr = candidate.ReadArrayWithMetadataAndVersion()
+					if readErr != nil {
+						return runtime.Variant{}, updated, fmt.Errorf("snapshot versioned ByRef array argument %s: %w", parameter.Name, readErr)
+					}
+					if arrayVersion == "" {
+						return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array argument %s returned an empty version token", runtime.ErrHostArrayVersionTokenInvalid, parameter.Name)
+					}
+					arrayMetadata = arrayMetadata.Clone()
+					if err := arrayMetadata.Validate(); err != nil {
+						return runtime.Variant{}, updated, fmt.Errorf("%w: invalid versioned Host array metadata for %s: %v", ErrUnsupportedArgument, parameter.Name, err)
+					}
+					if !equalHostArrayMetadata(metadata, arrayMetadata) {
+						return runtime.Variant{}, updated, fmt.Errorf("%w: versioned Host array %s metadata changed after declaration preflight", ErrUnsupportedArgument, parameter.Name)
+					}
+					if err := c.validateHostArrayArgumentMetadata(parameter, arrayMetadata); err != nil {
+						return runtime.Variant{}, updated, err
+					}
+				} else {
+					value, readErr = input.Reference.Read()
+					if readErr != nil {
+						return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef array argument %s: %w", parameter.Name, readErr)
+					}
+					arrayMetadata = metadata.Clone()
+				}
+				if err := validateHostArrayReadSnapshot(parameter, value, arrayMetadata); err != nil {
+					return runtime.Variant{}, updated, err
+				}
+				stageReference := input.Reference
+				if candidate != nil {
+					stageReference = candidate
+				}
+				stage = &hostStage{
+					reference: stageReference, original: value.Clone(), value: value.Clone(),
+					inputIndex: inputIndex, arrayVersioned: candidate, arrayVersion: arrayVersion,
+					arrayMetadata: arrayMetadata.Clone(), originalArrayMetadata: arrayMetadata.Clone(),
+				}
+			} else {
 				candidate, hasVersionedReference := input.Reference.(runtime.VersionedArgumentReference)
 				identity := argumentIdentity[inputIndex]
 				if !hasVersionedReference && identity != "" {
@@ -322,12 +390,9 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 					return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef array argument %s: %w", parameter.Name, readErr)
 				}
 			}
-			if metadata, isArray := arrayMetadata[inputIndex]; isArray {
-				if err := validateHostArrayReadSnapshot(parameter, value, metadata); err != nil {
-					return runtime.Variant{}, updated, err
-				}
+			if _, isArray := arrayMetadata[inputIndex]; !isArray {
+				stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex, versioned: versioned, version: version}
 			}
-			stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex, versioned: versioned, version: version}
 			stageByKey[key] = stage
 			stages = append(stages, stage)
 		}
@@ -361,7 +426,28 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	}
 	for i, stage := range stages {
 		var writeErr error
-		if stage.versioned != nil {
+		if stage.arrayVersioned != nil {
+			metadata := stage.arrayMetadata.Clone()
+			bounds, boundsErr := stage.value.ArrayBounds()
+			if boundsErr != nil {
+				writeErr = fmt.Errorf("inspect staged Host array bounds: %w", boundsErr)
+			} else {
+				metadata.Bounds = append([]runtime.ArrayBound(nil), bounds...)
+				if metadataErr := metadata.Validate(); metadataErr != nil {
+					writeErr = fmt.Errorf("validate staged Host array metadata: %w", metadataErr)
+				} else {
+					var nextVersion string
+					nextVersion, writeErr = stage.arrayVersioned.CompareAndWriteArray(stage.arrayVersion, stage.value.Clone(), metadata.Clone())
+					if writeErr == nil && nextVersion == "" {
+						writeErr = fmt.Errorf("%w: Host ByRef array argument %d returned an empty post-write version token", runtime.ErrHostArrayVersionTokenInvalid, stage.inputIndex+1)
+					}
+					if writeErr == nil {
+						stage.arrayVersion = nextVersion
+						stage.arrayMetadata = metadata.Clone()
+					}
+				}
+			}
+		} else if stage.versioned != nil {
 			var nextVersion string
 			nextVersion, writeErr = stage.versioned.CompareAndWrite(stage.version, stage.value.Clone())
 			if writeErr == nil && nextVersion == "" {
@@ -377,13 +463,15 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			// conflicting location. Legacy Write may have partially mutated it,
 			// so preserve the historical best-effort rollback of that location.
 			lastRollback := i
-			if stage.versioned != nil {
+			if stage.versioned != nil || stage.arrayVersioned != nil {
 				lastRollback--
-				// CompareAndWrite may have committed before violating the
-				// contract by returning an empty token. We cannot safely
-				// compensate without a token, so report this location as
-				// potentially inconsistent instead of pretending it was untouched.
-				if errors.Is(writeErr, runtime.ErrHostArgumentVersionTokenInvalid) {
+				// A successful conditional write with an empty returned token
+				// may have committed, but cannot be safely compensated.
+				invalidToken := runtime.ErrHostArgumentVersionTokenInvalid
+				if stage.arrayVersioned != nil {
+					invalidToken = runtime.ErrHostArrayVersionTokenInvalid
+				}
+				if errors.Is(writeErr, invalidToken) {
 					writeFailure.RollbackErrors = append(writeFailure.RollbackErrors, HostArgumentRollbackError{
 						InputIndex: stage.inputIndex + 1,
 						Err: fmt.Errorf("cannot safely compensate a successful versioned write without its new token: %w", writeErr),
@@ -393,7 +481,17 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			for j := lastRollback; j >= 0; j-- {
 				previous := stages[j]
 				var restoreErr error
-				if previous.versioned != nil {
+				if previous.arrayVersioned != nil {
+					var nextVersion string
+					nextVersion, restoreErr = previous.arrayVersioned.CompareAndWriteArray(previous.arrayVersion, previous.original.Clone(), previous.originalArrayMetadata.Clone())
+					if restoreErr == nil && nextVersion == "" {
+						restoreErr = fmt.Errorf("%w: Host ByRef array rollback returned an empty version token", runtime.ErrHostArrayVersionTokenInvalid)
+					}
+					if restoreErr == nil {
+						previous.arrayVersion = nextVersion
+						previous.arrayMetadata = previous.originalArrayMetadata.Clone()
+					}
+				} else if previous.versioned != nil {
 					var nextVersion string
 					nextVersion, restoreErr = previous.versioned.CompareAndWrite(previous.version, previous.original.Clone())
 					if restoreErr == nil && nextVersion == "" {
