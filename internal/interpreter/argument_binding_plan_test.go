@@ -169,6 +169,7 @@ func TestPlanHostProcedureArgumentPositionsSharesProcedureRules(t *testing.T) {
 		{name: "case insensitive named order", inputs: []hostArgumentBindingInput{{Name: "RIGHT"}, {Name: "left"}}, want: []int{1, 0}},
 		{name: "variadic tail", inputs: []hostArgumentBindingInput{{}, {}, {}}, want: []int{0, 1, -1}},
 		{name: "missing optional variant", inputs: []hostArgumentBindingInput{{}, {Name: "right", Missing: true}}, want: []int{0, 1}},
+		{name: "missing optional with reference", inputs: []hostArgumentBindingInput{{}, {Name: "right", Missing: true, HasReference: true}}, wantErr: runtime.ErrArgumentNotOptional},
 		{name: "missing param array element", inputs: []hostArgumentBindingInput{{}, {Missing: true}}, wantErr: ErrUnsupportedArgument},
 		{name: "positional after named", inputs: []hostArgumentBindingInput{{Name: "left"}, {}}, wantErr: runtime.ErrWrongNumberOfArguments},
 		{name: "unknown named", inputs: []hostArgumentBindingInput{{Name: "unknown"}}, wantErr: runtime.ErrNamedArgumentNotFound},
