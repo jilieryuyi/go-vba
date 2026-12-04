@@ -5066,3 +5066,14 @@
 - 与上一轮跨项目拒绝测试形成正反向矩阵：同名异项目拒绝、同项目对象接受、未赋值对象返回为 Nothing。
 - 测试提交：`a9e0407`。提交后暂未发现关联 workflow run；没有本地 Go 工具链，故尚未执行 gofmt / go test / go vet。
 - 当前 AST 的过程返回类型是单一 `TypeReference`，没有返回数组声明标记。下一步应继续核实 VBA 语言层的数组返回限制，并检查 Variant 返回数组的复制/对象身份传播，而不是未经语言规范确认就扩展 `As Customer()` 语法。
+
+---
+
+# 2026-12-04 Class Host ByRef alias positive Enum case
+
+- Added `TestClassHostByRefAliasAcceptsSamePrivateEnumDeclaration` to complete the positive side of the class-private alias matrix for both UDT and Enum declarations.
+- The test registers a Class Module with Private Enum `Mode` and a public method accepting two `ByRef Mode` parameters. Both Host arguments expose the same `ArgumentReferenceIdentity`.
+- Expected behavior: preflight recognizes one declaration identity; the Host location is read once and written once; both returned argument values retain the same Enum name and identity.
+- Commit: `cd2deb0`.
+- No local Go toolchain result is available. GitHub Actions has historically failed before runner allocation (`runner_id=0`, no steps); the new run must be inspected for an actual runner and test logs before marking this test as passing.
+- Next: verify cross-class/project identity separation at the actual Host call boundary where the API can express two declarations in one invocation; otherwise retain the existing class-scope key tests as the appropriate boundary and move to rollback/write-failure lifecycle coverage.
