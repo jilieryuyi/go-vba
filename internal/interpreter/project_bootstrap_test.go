@@ -184,3 +184,64 @@ func TestNewEvaluationContextFromProjectRejectsAmbiguousRuntimeAliases(t *testin
 		t.Fatal("ambiguous aliases must be rejected before mutating referenced execution graphs")
 	}
 }
+
+
+func TestNewEvaluationContextFromProjectAutomaticallyImportsReferencedUDTGraph(t *testing.T) {
+	library, err := project.New("TypesLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{AUTO-UDT-LIBRARY}"
+	if _, err := library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Child",
+				Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Parent",
+				Fields: []*ast.VariableDeclarator{{Name: "Nested", Type: &ast.TypeReference{Name: "Child"}}}},
+		},
+	}, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+	libraryContext, _, err := NewEvaluationContextFromProject(library, nil)
+	if err != nil {
+		t.Fatalf("bootstrap referenced type library: %v", err)
+	}
+
+	consumer, err := project.New("AutoUDTConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("TypesLib", library); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "item", Type: &ast.TypeReference{Name: "Parent"}},
+			}},
+		},
+	}
+	if _, err := consumer.AddModule(module, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	context, _, err := NewEvaluationContextFromProject(consumer, map[string]*EvaluationContext{
+		"TypesLib": libraryContext,
+	})
+	if err != nil {
+		t.Fatalf("bootstrap consumer with automatic UDT import: %v", err)
+	}
+	if context.lookupUserType("Parent") == nil || context.lookupUserType("Child") == nil {
+		t.Fatalf("expected root and nested UDTs to be imported: %#v", context.userTypes)
+	}
+	if got, want := context.userTypeIdentities["parent"], library.Identity()+".types.parent"; got != want {
+		t.Fatalf("Parent identity = %q, want %q", got, want)
+	}
+	if got, want := context.userTypeIdentities["child"], library.Identity()+".types.child"; got != want {
+		t.Fatalf("Child identity = %q, want %q", got, want)
+	}
+	if context.modules["main"] == nil {
+		t.Fatal("consumer module was not registered after UDT preloading")
+	}
+}
