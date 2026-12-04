@@ -3,7 +3,7 @@
 - 同时保留词法/语法诊断；任一模块出现 Error 级诊断时返回 nil Project，避免部分模块已经注册、后续语义分析误用半成品工程。
 - 模块名称按 VBA 不区分大小写规则检查重复；保留源路径、Project GUID、模块种类、Class 视图及过程索引。
 - 新增测试覆盖标准模块与 Class Module 混合装载、过程索引、大小写不敏感查找、语法错误原子回滚、词法错误原子回滚、重复模块和空名称拒绝。
-- 代码提交：`288d8cb6`；测试提交：`af6cacf3`。
+- 代码提交：`288d8cb6`；测试提交：`af6cacf3`；重复模块名预检修正：`e0c41905`。
 - 本轮未实现磁盘目录扫描、.bas/.cls/.frm/.vbp 格式识别、编码探测、引用工程加载或语义分析；LoadSources 是纯内存源码装载层。
 - 当前执行环境未提供本地仓库工作副本/Go 工具链；需由 Go 1.23 Runner 执行 gofmt、`go test ./internal/project ./internal/parser ./internal/lexer`、`go test ./...`、`go vet ./...` 后验收。
 
