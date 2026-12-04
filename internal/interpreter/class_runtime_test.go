@@ -2358,6 +2358,16 @@ func newHostByRefAliasPropertyInstance(t *testing.T) *classInstance {
 				},
 				Body: parseStatementsForContext("first = first + 1: second = second + 1"),
 			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure,
+				Name: "ObjectItem",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+					{Name: "value", Type: &ast.TypeReference{Name: "Object"}, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("first = first + 1: second = second + 1"),
+			},
 		},
 	}
 	if err := ctx.RegisterClassModule(module); err != nil {
@@ -2425,6 +2435,32 @@ func TestHostPropertyLetByRefIndexArgumentsPreserveAliasIdentity(t *testing.T) {
 		if updated[i].Name == "first" || updated[i].Name == "second" {
 			if got, _ := updated[i].Value.Int64(); got != 12 {
 				t.Fatalf("Property Let updated %s = %d, want 12", updated[i].Name, got)
+			}
+		}
+	}
+}
+
+func TestHostPropertySetByRefIndexArgumentsPreserveAliasIdentity(t *testing.T) {
+	instance := newHostByRefAliasPropertyInstance(t)
+	reference := &identityTestArgumentReference{identity: "property-set-index", value: runtime.Long(10)}
+	updated, err := instance.AssignPropertyWithNamedArguments("ObjectItem", []HostCallArgument{
+		{Name: "value", Value: runtime.ObjectValue(&struct{}{})},
+		{Name: "second", Value: runtime.Long(-2), Reference: reference},
+		{Name: "first", Value: runtime.Long(-1), Reference: reference},
+	}, ast.SetAssignment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := reference.value.Int64(); got != 12 {
+		t.Fatalf("Property Set shared index reference = %d, want 12", got)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Property Set reference reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	for i := range updated {
+		if updated[i].Name == "first" || updated[i].Name == "second" {
+			if got, _ := updated[i].Value.Int64(); got != 12 {
+				t.Fatalf("Property Set updated %s = %d, want 12", updated[i].Name, got)
 			}
 		}
 	}
