@@ -1,3 +1,14 @@
+## 2026-12-05 — Versioned Host array snapshot consistency
+
+- 在 `internal/interpreter/host_procedure_versioned_array_test.go` 新增不一致原子快照拒绝测试：Host 元数据与数组 Value 的实际 Bounds 不匹配时，必须在 VBA procedure 执行和 CAS 写回之前拒绝。
+- 该测试还检查后续 ByRef 标量没有发生写回，版本化数组没有触发 CAS，也没有回退到 legacy Read/Write。
+- 最新相关提交：`ac3b6f4`（测试初稿），`8390aff`（修正测试断言）。
+- 最新 CI Run #5889/#5890 均失败，但 jobs API 返回 `steps=null`、`logs_url=null`；日志 API 返回 BlobNotFound。当前无法判断失败是否来自 gofmt、编译、测试或 runner 层。
+- 当前环境无法解析 github.com，无法 clone 仓库；本轮没有执行本地 gofmt / go test / go vet。新增测试尚未获得执行验证。
+- 开发计划计数保持 634/1055（60.1%），不是语言兼容率。
+
+---
+
 ## 2026-12-05 — Versioned Host Array 回归矩阵扩展
 
 - 在 `internal/interpreter/host_procedure_versioned_array_test.go` 新增多维数组 `ReDim Preserve` 测试：验证所有维度 bounds 被保留/更新，最终值与 metadata 通过单次 CAS 同步提交。
