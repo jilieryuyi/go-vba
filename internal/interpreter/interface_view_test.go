@@ -719,6 +719,13 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 	if !ok {
 		t.Fatalf("interface value type = %T", object)
 	}
+	hostObject, err := HostObjectFromVariant(value)
+	if err != nil {
+		t.Fatalf("obtain HostObject contract: %v", err)
+	}
+	if hostObject.VBATypeName() != "HostIndexedStore" {
+		t.Fatalf("HostObject VBA type = %q", hostObject.VBATypeName())
+	}
 	updated, err := view.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
 		{Name: "newValue", Value: runtime.Long(40)},
 		{Name: "index", Value: runtime.Long(2)},
