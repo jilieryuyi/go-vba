@@ -455,3 +455,68 @@ func TestTypeLibraryCoClassFactoryRejectsObjectWithoutDefaultInterface(t *testin
 		t.Fatal("expected activation to reject object that does not expose the CoClass default interface")
 	}
 }
+
+
+func TestGetObjectUsesHostReferenceResolverWithoutCreating(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	existing := &coclassFactoryTestObject{typeName: "IWidget"}
+	calls := 0
+	if err := ctx.RegisterObjectReferenceResolver(func(pathname, className runtime.Variant) (runtime.Variant, error) {
+		calls++
+		path, pathErr := pathname.Text()
+		class, classErr := className.Text()
+		if pathErr != nil || classErr != nil || path != "C:\\Docs\\Book.xlsx" || class != "Excel.Application" {
+			t.Fatalf("unexpected GetObject arguments: pathname=%v (%v), class=%v (%v)", pathname, pathErr, className, classErr)
+		}
+		return runtime.ObjectValue(existing), nil
+	}); err != nil {
+		t.Fatalf("register GetObject resolver: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext(`GetObject("C:\\Docs\\Book.xlsx", "Excel.Application")`))
+	if err != nil {
+		t.Fatalf("GetObject: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil || object != existing {
+		t.Fatalf("GetObject returned %T, %v; want existing object", object, err)
+	}
+	if calls != 1 {
+		t.Fatalf("resolver called %d times, want 1", calls)
+	}
+}
+
+func TestGetObjectPreservesMissingArgumentsAndRejectsInvalidResults(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if _, err := ctx.Evaluate(parseExpressionForContext(`GetObject()`)); err == nil {
+		t.Fatal("GetObject without arguments must fail")
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`GetObject("Book.xlsx")`)); err == nil {
+		t.Fatal("GetObject without host resolver must fail")
+	}
+	missingObserved := false
+	if err := ctx.RegisterObjectReferenceResolver(func(pathname, className runtime.Variant) (runtime.Variant, error) {
+		missingObserved = pathname.Kind() == runtime.StringKind && className.Kind() == runtime.MissingKind
+		return runtime.Long(1), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`GetObject("Book.xlsx")`)); err == nil {
+		t.Fatal("GetObject resolver returning a scalar must fail")
+	}
+	if !missingObserved {
+		t.Fatal("omitted class argument must be passed as Missing")
+	}
+}
+
+func TestGetObjectResolverCanBeRegisteredOnlyOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	resolver := ObjectReferenceResolver(func(runtime.Variant, runtime.Variant) (runtime.Variant, error) {
+		return runtime.ObjectValue(&coclassFactoryTestObject{typeName: "IWidget"}), nil
+	})
+	if err := ctx.RegisterObjectReferenceResolver(resolver); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterObjectReferenceResolver(resolver); err == nil {
+		t.Fatal("second GetObject resolver registration must fail")
+	}
+}
