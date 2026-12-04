@@ -1,3 +1,13 @@
+## 2026-12-04 — ReDim Preserve 嵌套 UDT 身份保持
+
+- 新增 `array_nested_udt_preserve_test.go`，覆盖二维 UDT 数组扩展最后一维时，原有元素的外层/嵌套 UDT declaration identity 与字段值均保持；新增元素继承完整 UDT 默认值身份。
+- 新增畸形/旧 Host 写入数据回归：即使数组内部已存在外层 identity 正确、嵌套 identity 错误的元素，`ReDim Preserve` 也必须拒绝，并且不改变源数组。
+- 测试提交：`0f1cb12c80df89b4f2da7c516b2689f353492aaf`。
+- 对应 Actions Run `47338485254` 当前 queued；前序 Runs 的 Job 没有 Runner/Steps，尚无可读 Go 测试结果。本环境未执行 gofmt/go test/go vet，不标记验收通过。
+- 下一步：把同一声明图校验补到 UDT 内部数组字段整体赋值、ByRef 元素代理和属性代理的写回边界；避免仅数组索引写入路径有防护。
+
+---
+
 # 2026-12-04 CI 诊断：Go Actions 未启动 Runner
 
 - Nested UDT array commits `dd7b128` / `aef9d42` 对应的 Go 1.23 Actions Run `47338169281`、`47338194601` 均在 1–2 秒内结束为 failure。
