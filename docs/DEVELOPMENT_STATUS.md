@@ -3,9 +3,9 @@
 - 修复 `Session.RegisterObjectFactory` 的互操作边界：工厂对象经适配器注入解释器，不再仅作为 opaque runtime.Object 存放；VBA Class Module 可通过 `New FactoryName` 使用宿主对象。
 - 根包新增标准模块注册、项目身份、公开过程调用、ByRef 变量引用、跨 Session 项目引用及引用过程调用 API；同时验证源代码中的 `Lib.Math.Twice(...)` 项目限定调用路径。
 - 修正公开 `Object(HostObject)` 的边界：内部类对象直接保留原始对象引用，外部 HostObject 使用适配器包装；适配器通过 `VBAObjectIdentity` 返回宿主对象身份，避免同一宿主对象被重复包装后 `Is` 比较错误。公开 `Value.Is` 暴露 VBA 对象身份比较。
-- 新增测试覆盖 VBA 对宿主对象的属性读写、方法调用、默认成员读取和赋值；标准模块 ByRef 写回；跨项目直接调用与源代码级限定调用；同一/不同宿主对象的 `Is` 身份判断及 Nothing 比较。
+- 新增测试覆盖 VBA 对宿主对象的属性读写、方法调用、默认成员读取和赋值；标准模块 ByRef 写回；跨项目直接调用与源代码级限定调用；同一/不同宿主对象的 `Is` 身份判断及 Nothing 比较；拒绝宿主对象工厂返回 typed-nil 指针。
 - 更新 `docs/HOST_ADAPTER.md`，说明公开模块/项目 API。
-- 主要提交：`4a409e50`、`5a8c9810`、`52cf9d9a`、`ce8eb7bd`、`b7cbb389`、`964403e1`、`7beb303c`、`6be503ed`、`76d3eb62`、`e9cc20f3`、`32100105`、`9efbc523`、`0898d11e`、`68d16fb8`、`fc5245d2`、`4f7e5d2e`、`49ff5069`、`73c01dae`、`e01e3139`、`27fcff6a`。
+- 主要提交：`4a409e50`、`5a8c9810`、`52cf9d9a`、`ce8eb7bd`、`b7cbb389`、`964403e1`、`7beb303c`、`6be503ed`、`76d3eb62`、`e9cc20f3`、`32100105`、`9efbc523`、`0898d11e`、`68d16fb8`、`fc5245d2`、`4f7e5d2e`、`49ff5069`、`73c01dae`、`e01e3139`、`27fcff6a`、`0f3a8a32`、`1e6b9f7d`、`a03343fa`、`88687088`。
 - 尚未获得 Go Runner 实际执行日志；不能声称 gofmt、go test、go vet 通过。
 
 ### P5-07 — 根包公开嵌入 API（2026-12-04，待 CI 验收）
