@@ -577,3 +577,60 @@ func TestEraseArrayPreservesNestedUDTDeclarationDefault(t *testing.T) {
 		t.Fatalf("dynamic nested default Name = %q, %v; want default", got, err)
 	}
 }
+
+func TestEraseArrayRetainsEnumAndObjectElementContracts(t *testing.T) {
+	enumDefault, err := Long(0).WithEnumType("Mode", "project.module.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	enumArray, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 2}}, enumDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := enumArray.SetArrayAt([]int64{2}, Long(9)); err != nil {
+		t.Fatal(err)
+	}
+	erasedEnum, err := enumArray.EraseArray(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enumValue, err := erasedEnum.ArrayAt([]int64{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, identity, ok := enumValue.EnumType()
+	if !ok || name != "Mode" || identity != "project.module.mode" {
+		t.Fatalf("Enum metadata after Erase = %q, %q, %v", name, identity, ok)
+	}
+	if got, err := enumValue.Int64(); err != nil || got != 0 {
+		t.Fatalf("Enum value after Erase = %d, %v; want 0", got, err)
+	}
+
+	hostObject := &cloneIdentityObject{value: 22}
+	objectArray, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Nothing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := objectArray.SetArrayAt([]int64{0}, ObjectValue(hostObject)); err != nil {
+		t.Fatalf("assign object to object array: %v", err)
+	}
+	erasedObjects, err := objectArray.EraseArray(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	objectElement, err := erasedObjects.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if objectElement.Kind() != NothingKind {
+		t.Fatalf("object array element after Erase = %s, want Nothing", objectElement.Kind())
+	}
+	// The declaration default remains Nothing, so subsequent assignments
+	// continue to enforce object-reference element semantics.
+	if err := erasedObjects.SetArrayAt([]int64{0}, Long(1)); err == nil {
+		t.Fatal("object array accepted a scalar after Erase")
+	}
+	if err := erasedObjects.SetArrayAt([]int64{0}, ObjectValue(hostObject)); err != nil {
+		t.Fatalf("object array rejected object after Erase: %v", err)
+	}
+}
