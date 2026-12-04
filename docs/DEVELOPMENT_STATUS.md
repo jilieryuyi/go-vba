@@ -5,6 +5,8 @@
 - 本轮只增加测试，没有改变生产逻辑；生产代码已有“快照阶段任一 Read 失败立即返回”和“invokeNamedProcedure 失败立即返回”的顺序保护。
 - 尚未本地执行 Go 测试；CI 待检查。
 
+- CI 追踪：提交 `0ab6db8` 对应 Actions Run #5486（47389426718）失败；Job 145238478602 的 `steps=null` 且 `logs_url=null`，没有可用测试日志，不能据此判断测试失败原因或宣称通过。
+
 ---
 
 ## 2026-12-05 — Automation ByRef 别名顺序与回滚错误链
