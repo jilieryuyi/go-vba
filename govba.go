@@ -95,6 +95,45 @@ func (v Value) Int64() (int64, error)     { return v.inner.Int64() }
 func (v Value) Float64() (float64, error) { return v.inner.Float64() }
 func (v Value) Text() (string, error)     { return v.inner.Text() }
 func (v Value) Time() (time.Time, error)  { return v.inner.Time() }
+func (v Value) Uint64() (uint64, error)   { return v.inner.Uint64() }
+func (v Value) ErrorCode() (int32, error) { return v.inner.ErrorCode() }
+func (v Value) DecimalValue() (*big.Rat, error) { return v.inner.DecimalValue() }
+func (v Value) IsArrayAllocated() bool { return v.inner.IsArrayAllocated() }
+func (v Value) ArrayElementDefault() (Value, error) {
+	value, err := v.inner.ArrayElementDefault()
+	return Value{inner: value}, err
+}
+func (v Value) Elements() ([]Value, error) {
+	values, err := v.inner.Elements()
+	if err != nil { return nil, err }
+	out := make([]Value, len(values))
+	for i, value := range values { out[i] = Value{inner: value} }
+	return out, nil
+}
+func (v Value) ReDim(bounds []ArrayBound, preserve bool) (Value, error) {
+	internalBounds := make([]runtime.ArrayBound, len(bounds))
+	for i, bound := range bounds {
+		internalBounds[i] = runtime.ArrayBound{Lower: bound.Lower, Upper: bound.Upper}
+	}
+	value, err := v.inner.ReDim(internalBounds, preserve)
+	return Value{inner: value}, err
+}
+func (v Value) EraseArray(fixed bool) (Value, error) {
+	value, err := v.inner.EraseArray(fixed)
+	return Value{inner: value}, err
+}
+func (v Value) Field(name string) (Value, error) {
+	value, err := v.inner.Field(name)
+	return Value{inner: value}, err
+}
+func (v Value) UserDefinedTypeName() (string, error) { return v.inner.UserDefinedTypeName() }
+func (v Value) UserDefinedTypeIdentity() (string, error) { return v.inner.UserDefinedTypeIdentity() }
+func (v Value) EnumType() (string, string, bool) { return v.inner.EnumType() }
+func (v Value) AsHostObject() (HostObject, error) {
+	object, err := interpreter.HostObjectFromVariant(v.inner)
+	if err != nil { return nil, err }
+	return &hostObject{inner: object}, nil
+}
 
 // ArrayBound describes one inclusive VBA array dimension.
 type ArrayBound struct {
