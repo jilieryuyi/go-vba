@@ -3528,3 +3528,14 @@
 - 待有效 Go Runner 执行 `gofmt -l .`、项目包定向测试、`go test ./...` 和 `go vet ./...`。
 - 下一步：实现 .vbp Manifest 解析（保留原始属性与顺序，识别 Module/Class/Form/Document/Reference）；解析后先建立文件清单，再由装载层按明确策略处理 .frm，不将设计器文本直接送入 VBA Lexer。
 
+## 2026-12-04 — P2-01-LOAD-04 VBP Manifest 解析
+
+- 新增 `internal/project/vbp.go`：`ParseVBP(io.Reader)`、`VBPManifest`、`VBPEntry`、`VBPFile`、`VBPFileKind`。
+- Manifest 保留所有 key/value 原文（去除外围空白）、行号、输入顺序；Properties 索引键名小写化并保留重复值；未知属性不丢弃。
+- 识别 Module/Class/Form/UserControl/PropertyPage/Designer/Document 声明；将文件路径反斜杠转换为 slash，拒绝绝对路径、盘符路径和目录穿越。
+- Reference 只保留原始字符串和顺序，尚未解析引用格式或加载 TLB/其他项目。不要把当前 VBP parser 描述成完整工程加载器。
+- 测试覆盖 BOM/CRLF、属性查询、重复键、未知属性、各种文件声明、Reference 原文和非法路径。
+- 提交：`f4575abb`（实现）、`51c1178a`（测试）、`113bea43`（盘符绝对路径安全修正）。
+- 待有效 Go Runner 执行 `gofmt -l .`、`go test ./internal/project`、`go test ./...`、`go vet ./...`。
+- 下一步：实现 `LoadVBP`：读取并解析 manifest、按 VBP 声明顺序加载 Module/Class，暂时对 Form/Document/Designer 文件保留 manifest 项并明确报告未支持；解析失败或任一模块错误时不发布 Project。随后再实现 Reference 结构化解析与 .frm 代码区抽取。
+
