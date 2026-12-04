@@ -2249,6 +2249,24 @@ func newHostByRefAliasTestInstance(t *testing.T) *classInstance {
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
+				Name: "MutateWithOptional",
+				Parameters: []*ast.Parameter{
+					{Name: "middle", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByRef, Optional: true},
+					{Name: "last", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("last = last + 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "MutateWithParamArray",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "rest", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
+				},
+				Body: parseStatementsForContext("first = first + 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
 				Name: "MutateMixed",
 				Parameters: []*ast.Parameter{
 					{Name: "first", Type: longType, Passing: ast.ByRef},
@@ -2534,5 +2552,54 @@ func TestHostByRefProcedureErrorDoesNotCommitReferences(t *testing.T) {
 	}
 	if first.writes != 0 || second.writes != 0 {
 		t.Fatalf("writes after procedure error = %d/%d, want 0/0", first.writes, second.writes)
+	}
+}
+
+
+func TestHostByRefAliasWithOmittedOptionalParameter(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	reference := &identityTestArgumentReference{identity: "optional-skipped", value: runtime.Long(30)}
+	_, updated, err := instance.InvokeMemberWithNamedArguments("MutateWithOptional", []HostCallArgument{
+		{Name: "last", Value: runtime.Long(-1), Reference: reference},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := reference.value.Int64(); got != 31 {
+		t.Fatalf("ByRef value with omitted Optional = %d, want 31", got)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("ByRef reads/writes with omitted Optional = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	if len(updated) != 1 || updated[0].Name != "last" {
+		t.Fatalf("updated Optional call arguments = %#v, want original single named argument", updated)
+	}
+	if got, _ := updated[0].Value.Int64(); got != 31 {
+		t.Fatalf("updated last = %d, want 31", got)
+	}
+}
+
+func TestHostByRefAliasWithParamArrayExtras(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	reference := &identityTestArgumentReference{identity: "paramarray-first", value: runtime.Long(40)}
+	_, updated, err := instance.InvokeMemberWithNamedArguments("MutateWithParamArray", []HostCallArgument{
+		{Name: "", Value: runtime.Long(-1), Reference: reference},
+		{Name: "", Value: runtime.String("extra-1")},
+		{Name: "", Value: runtime.Long(7)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := reference.value.Int64(); got != 41 {
+		t.Fatalf("ByRef value with ParamArray extras = %d, want 41", got)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("ByRef reads/writes with ParamArray extras = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	if len(updated) != 3 {
+		t.Fatalf("updated ParamArray call arguments = %d, want original 3 entries", len(updated))
+	}
+	if got, _ := updated[0].Value.Int64(); got != 41 {
+		t.Fatalf("updated first = %d, want 41", got)
 	}
 }
