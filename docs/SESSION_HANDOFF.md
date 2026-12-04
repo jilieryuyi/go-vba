@@ -3841,3 +3841,13 @@
 
 - 后续格式整理：`8547098`，统一 `external_interface_view.go` 的 Go 格式。
 - 集成边界说明：当前接口视图可被宿主显式取得，并可直接承载已注册到接口 TypeName 的外部成员绑定；尚未自动把 VBA 声明类型、函数参数/返回值的接口强制转换统一路由到 `QueryExternalInterface`。继续开发时应优先补齐这一层，再扩展事件源接口与多接口属性访问。
+
+ 
+## 2026-12-04 — 外部接口视图接入 Set 类型赋值
+
+- 扩展 `interfaceViewValue`：外部宿主对象实现 `runtime.ObjectInterfaceProvider` 并声明支持目标接口时，赋值给 `As InterfaceName` 变量会自动包装为 `externalInterfaceView`。
+- 已有 class module 的 `classInterfaceView` 路径保持原样；外部对象和内部类接口视图继续分开处理，避免破坏内部 Implements 的契约成员解析。
+- 外部接口视图再次赋值到另一个接口类型变量时，会从现有视图解包到原始对象，再验证并创建目标接口视图，避免错误地保留旧静态接口名。
+- 新增测试覆盖普通 Set 赋值自动视图转换、目标接口静态类型、对象身份保持、Dispatch 调用，以及跨接口视图重新赋值。
+- 提交：`a92c630`、`1bbc33b`、`19348a9`，测试格式整理提交随后追加。
+- 当前仍未把函数参数/返回值的所有类型转换路径统一接入，也未通过 Go 编译测试；需要 Go 1.23 环境执行 gofmt 和测试。
