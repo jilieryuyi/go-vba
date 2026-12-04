@@ -1,3 +1,16 @@
+# 2026-12-04 A → B → C Project Reference UDT identity
+
+- 新增 `TestReferencedUDTGraphImportPreservesIdentityAcrossProjectReferenceChain`。
+- 构造 First Consumer → Second Library → Third Library 的引用链：Second 导出的 `EnvelopeRecord` 字段使用 Third 导出的 `LeafRecord`。
+- 从 First 只通过 Second 的直接引用导入 `EnvelopeRecord`，验证导入器递归解析 Second 自己的引用图，并保留 Envelope 与 Leaf 各自所属 Project 的身份。
+- 注册模块后执行 `item.Leaf.Value = 137`，验证嵌套 UDT 字段实际可写且身份和值均正确。
+- 代码提交：`f50f82e`。
+- 之前跨 Project 同名类型冲突与回滚测试：`26f4597`。
+- 未执行本地 gofmt、`go test ./...`、`go vet ./...`；测试尚未验收。
+- 下一步：补充同名 UDT 在引用链不同层级出现时的遮蔽/绑定测试，检查 resolver 的声明作用域规则；随后继续排查 CI 快速失败。
+
+---
+
 # 2026-12-04 跨 Project 同名 Public UDT 冲突回滚
 
 - 新增 `TestReferencedPublicUDTImportRejectsSameNameFromDifferentProjectsAtomically`。
