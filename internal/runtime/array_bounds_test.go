@@ -253,3 +253,49 @@ func TestReDimPreserveRetainsNestedUDTDeclarationIdentity(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if number, _ := count.Int64(); number != 31 { t.Fatalf("nested UDT field = %v, want 31", count) }
 }
+
+func TestUDTArraySetAndReDimPreserveRetainDeclaredIdentity(t *testing.T) {
+	record := UserDefinedValueWithIdentity("Record", "ModuleA.Record", map[string]Variant{
+		"Value": Long(42),
+	})
+	value, err := ArrayWithBounds([]ArrayBound{{Lower: 3, Upper: 4}}, record)
+	if err != nil { t.Fatal(err) }
+	if err := value.SetArrayAt([]int64{4}, record); err != nil {
+		t.Fatalf("assign same declared UDT: %v", err)
+	}
+	resized, err := value.ReDim([]ArrayBound{{Lower: 3, Upper: 6}}, true)
+	if err != nil {
+		t.Fatalf("ReDim Preserve UDT array: %v", err)
+	}
+	got, err := resized.ArrayAt([]int64{4})
+	if err != nil { t.Fatal(err) }
+	identity, err := got.UserDefinedTypeIdentity()
+	if err != nil || identity != "ModuleA.Record" {
+		t.Fatalf("preserved UDT identity = %q, %v", identity, err)
+	}
+	field, err := got.Field("Value")
+	if err != nil { t.Fatal(err) }
+	if number, _ := field.Int64(); number != 42 {
+		t.Fatalf("preserved UDT field = %v, want 42", field)
+	}
+}
+
+func TestUDTArraySetRejectsSameNamedForeignDeclaration(t *testing.T) {
+	local := UserDefinedValueWithIdentity("Record", "ModuleA.Record", map[string]Variant{
+		"Value": Long(1),
+	})
+	foreign := UserDefinedValueWithIdentity("Record", "ModuleB.Record", map[string]Variant{
+		"Value": Long(2),
+	})
+	value, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, local)
+	if err != nil { t.Fatal(err) }
+	if err := value.SetArrayAt([]int64{0}, foreign); err == nil {
+		t.Fatal("array assignment must reject a same-named UDT from another declaration")
+	}
+	got, err := value.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	identity, err := got.UserDefinedTypeIdentity()
+	if err != nil || identity != "ModuleA.Record" {
+		t.Fatalf("failed assignment changed array element identity to %q, %v", identity, err)
+	}
+}
