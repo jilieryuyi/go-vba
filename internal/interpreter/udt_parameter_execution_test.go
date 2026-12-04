@@ -787,3 +787,27 @@ func TestByRefVariantUDTFieldAliasesNestedArrayStorage(t *testing.T) {
 		t.Fatalf("caller Variant field after ByRef mutation = %d, %v; want 777", got, err)
 	}
 }
+
+
+func TestByRefScalarParameterStillRejectsArrayArgument(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ByRefScalarRejectsArrayArgument",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true,
+				Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("0")}},
+			}}},
+			procedure("ConsumeLong", ast.SubProcedure, []*ast.Parameter{{
+				Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"},
+			}}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ConsumeLong values"))
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("ByRef Long receiving array = %v, want ErrUnsupportedArgument", err)
+	}
+}
