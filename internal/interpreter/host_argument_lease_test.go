@@ -541,6 +541,7 @@ type versionedHostArgumentReference struct {
 	externalUpdateOnCall int
 	emptyReadVersion bool
 	emptyWriteVersion bool
+	emptyWriteOnCall int
 	compareError error
 }
 
@@ -575,7 +576,7 @@ func (r *versionedHostArgumentReference) CompareAndWrite(expected string, value 
 	r.value = value.Clone()
 	r.version++
 	r.writes++
-	if r.emptyWriteVersion { return "", nil }
+	if r.emptyWriteVersion || (r.emptyWriteOnCall > 0 && r.compareCalls == r.emptyWriteOnCall) { return "", nil }
 	return fmt.Sprintf("%d", r.version), nil
 }
 
@@ -793,4 +794,45 @@ func TestHostProcedureVersionedCompareErrorDoesNotMutateLocation(t *testing.T) {
 	if !errors.As(err, &writeFailure) { t.Fatalf("invoke error type = %T, want *HostArgumentWriteError", err) }
 	if writeFailure.StorageMayBeInconsistent() { t.Fatal("unexpected rollback failure for a CAS operation that did not mutate") }
 	if got, _ := reference.value.Int64(); got != 4 { t.Fatalf("Host value = %d, want unchanged 4", got) }
+}
+
+
+func TestHostProcedureReportsEmptyTokenDuringCompensatingCAS(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostEmptyRollbackToken",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateBoth", ast.SubProcedure, []*ast.Parameter{
+				{Name: "left", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "right", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "left = left + 1\nright = right + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	left := &versionedHostArgumentReference{value: runtime.Long(10), emptyWriteOnCall: 2}
+	right := &versionedHostArgumentReference{value: runtime.Long(20), externalUpdateBeforeCompare: true}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostEmptyRollbackToken", "MutateBoth", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: left},
+		{Value: runtime.Empty(), Reference: right},
+	})
+	if !errors.Is(err, ErrHostArgumentVersionConflict) {
+		t.Fatalf("invoke error = %v, want later location version conflict", err)
+	}
+	if !errors.Is(err, runtime.ErrHostArgumentVersionTokenInvalid) {
+		t.Fatalf("invoke error = %v, want invalid rollback token", err)
+	}
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) || !writeFailure.StorageMayBeInconsistent() {
+		t.Fatalf("write error = %#v, want rollback uncertainty", writeFailure)
+	}
+	if len(writeFailure.RollbackErrors) != 1 || writeFailure.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback errors = %#v, want left argument rollback token error", writeFailure.RollbackErrors)
+	}
+	if got, _ := left.value.Int64(); got != 10 {
+		t.Fatalf("left value = %d, want restored value 10", got)
+	}
+	if got, _ := right.value.Int64(); got != 99 {
+		t.Fatalf("right value = %d, want preserved external value 99", got)
+	}
 }
