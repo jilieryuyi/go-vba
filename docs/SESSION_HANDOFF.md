@@ -3873,3 +3873,12 @@
 
 - 后续冲突边界补充：外部对象类型注册现拒绝与本地/外部 Enum 同名，也拒绝重复注册同名外部对象类型；新增 Enum 冲突原子性回归测试。提交 d9fbdd8b、efa544d9、ee6bcfa7。
 - 最新 Actions run #4185（Go 1.23）为 queued；此前 #4180–#4184 仍是 failure 且无 steps/logs。验证状态仍未确定，必须在取得可读 Runner 日志或本地 Go 1.23 执行结果后才能判断。
+
+## 2026-12-04 — Type Library 接口继承链
+
+- EvaluationContext 新增 externalObjectBases，批量注册 Type Library 时记录 Interface/Dispatch/CoClass 的 BaseType。
+- registeredExternalMember 从宿主对象的 VBATypeName 开始查找成员；当前类型没有对应 InvokeKind 时沿 BaseType 逐级回溯，因此派生接口可调用基接口声明的方法和属性访问器。
+- 注册前执行继承图 DFS 循环检测；循环继承会在任何类型、基类型或成员绑定写入前失败。未知基类型允许保留，以兼容 IUnknown/IDispatch 等未随 Type Library 一同提供的 Automation 基接口。
+- 新增派生接口继承基接口成员、循环继承注册原子性测试。
+- 提交：5b9cc75d（继承元数据）、6ab21ed6（继承成员查找）、497daad6（BaseType 注册/循环检查）、e1540e09（类型声明修正）、ba3f30a5（回归测试）。
+- 验证：本轮提交后的 Go Actions 结果待查询；之前 runner 仍返回无 steps/logs 的 failure，尚无可确认的 go test 结果。
