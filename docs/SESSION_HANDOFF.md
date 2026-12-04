@@ -3995,3 +3995,8 @@
 - Added TestExternalDefaultPropertyByRefIndexWritesBack for `items(index) = 11`.
 - The fake Automation host writes through DispatchArgument.Reference; the test verifies ByReference metadata, initial argument value, and that the caller's VBA variable is updated.
 - Commit: 8bfb96a4. Next: cover explicit Missing placeholders and clarify ParamArray support for indexed property setters, then investigate implicit default-member scalar coercion.
+
+## 2026-12-04 — Explicit Missing placeholders in default-property assignment
+- Added TestExternalDefaultPropertyExplicitMissingOptionalIndex for `items(9, ) = 11`.
+- Covers parser MissingExpression -> runtime.Missing -> semantic slot -> DispatchArgument.Missing, while preserving the required index and final Property Put rhs positions.
+- Commit: 20cebeae. Next: define/reject the Property Put + ParamArray signature edge safely (the assignment rhs is not a ParamArray element), then continue scalar-context default-member coercion.
