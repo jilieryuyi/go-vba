@@ -1,3 +1,18 @@
+## 2026-12-05 — Versioned Host Array 回归矩阵扩展
+
+- 在 `internal/interpreter/host_procedure_versioned_array_test.go` 新增多维数组 `ReDim Preserve` 测试：验证所有维度 bounds 被保留/更新，最终值与 metadata 通过单次 CAS 同步提交。
+- 新增补偿 CAS 冲突测试：数组第一次 CAS 提交成功，后续标量提交失败；在数组补偿时模拟 Host 外部更新，验证回滚不覆盖外部 bounds/value，并通过 `HostArgumentWriteError.RollbackErrors` 报告存储不确定。
+- 新增空 rollback token 测试：Host 已执行补偿写入但未返回新 token，解释器必须报告 `ErrHostArrayVersionTokenInvalid` 和 storage uncertainty，不能假称完全回滚。
+- 新增版本化 Enum/UDT 数组 `ReDim Preserve` 测试：验证 project-scoped declaration identity、元素值及 metadata 在 CAS 后保留。
+- 既有测试继续覆盖：原子快照/CAS、提交冲突保留外部修改、成功补偿使用 post-commit token、空初始/提交 token、跨 alias wrapper 的能力协商；既有 legacy lifecycle 测试覆盖非版本化 Read/Write 回退。
+- 本轮测试提交：`1b37d91`（多维与 rollback conflict）、`d040c74`（空 rollback token）、`1fe668b`（Enum/UDT identity）。计划登记同步：`3beea8a`。
+- CI：Run #5883/#5884 已失败；#5885 对最新测试提交已排队/等待结果。GitHub Actions job API 持续返回 `steps=null`、`logs_url=null`，尝试取日志得到 BlobNotFound；不能把这些状态归因为 Go 测试失败，也不能声称测试通过。
+- 本地环境有 Go 1.23.2，但无法解析 github.com，尝试浅克隆失败，因此本轮没有本地 `go test`、`go test -race` 或 `go vet` 结果。
+- **当前未验收：** 最新完整 CI 结果；gofmt；全量 Go 1.23 测试/race/vet。功能回归矩阵的测试代码已补齐，执行证据仍缺失。
+- 当前开发计划登记进度：634/1055（60.1%），只代表任务登记完成率，不代表 VBA 语言兼容率。
+
+---
+
 ## 2026-12-05 — Interpreter Host Array CAS 集成
 
 - 在 `internal/interpreter/host_procedure.go` 接入 `VersionedArrayArgumentReference`：仅对相同非空 `ArgumentReferenceIdentity` 的 ByRef alias 协商能力；执行前先完成既有声明预检，再从选定 Adapter 获取原子 value + metadata + version 快照，并确认 metadata 与预检一致。
