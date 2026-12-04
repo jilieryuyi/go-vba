@@ -4,8 +4,8 @@
 - Enum 数组元素默认值现在显式附加 Enum Type Identity；数组 cell 保留 Enum 声明元数据，供 ByRef Enum 数组参数精确校验。
 - UDT 数组元素默认值保留 `UserDefinedValueWithIdentity` 身份；不再把数组 cell 的 `declaredUDTType` 设置为标量类型约束，避免把数组赋值误判为标量 UDT。标量 UDT 字段现在同时记录声明身份。
 - Class 数组补齐固定长度 String 元素长度元数据。
-- 新增 `TestClassArrayFieldsPreserveEnumAndUDTElementIdentity`，通过真实 Class 实例验证 Enum/UDT 数组字段元数据，并分别传入 ByRef Enum/UDT 数组参数。
-- 实现提交：`c81b9d2cac1431dcf89ffe99b587a2e1d7063cde`；测试提交：`34bf57cc30befe76adb6ad8f4d8bd43ad281d111`。
+- 新增 `TestClassArrayFieldsPreserveEnumAndUDTElementIdentity`，通过真实 Class 实例验证 Enum/UDT 数组字段元数据，并分别传入 ByRef Enum/UDT 数组参数；追加固定长度 String 数组字段的元素长度与 ByRef 参数验证。
+- 实现提交：`c81b9d2cac1431dcf89ffe99b587a2e1d7063cde`；测试提交：`34bf57cc30befe76adb6ad8f4d8bd43ad281d111`；固定长度 String 数组补充测试提交：`7cee54594b523655662ca2777cb19fcd034ffa21`。
 - Actions Run `47309260616` / Job `144960107376` 显示 failure，但 steps 为空、logs 返回 BlobNotFound；无法区分 Runner 未启动与源码执行失败。未取得有效 Go 1.23 执行结果，不声称 gofmt、`go test ./...` 或 `go vet ./...` 通过。
 - 下一步：恢复可执行 Runner 或从可用 Go 1.23 环境验证；补充固定数组与 ReDim/Preserve/Erase 对 Enum/UDT 元素默认值和身份的保持测试。
  
