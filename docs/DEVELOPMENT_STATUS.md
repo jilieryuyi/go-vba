@@ -7543,3 +7543,13 @@
 - 断言共享数组物理存储仅 Read 一次、Write 两次（一次提交、一次回滚），第二个 wrapper 不重复读写。
 - 验证原始 Enum/UDT 元素值、类型声明身份、Bounds、ElementDefault、ElementTypeIdentity 全部恢复；后续标量参数也恢复原值。
 - 代码提交：`1bd3348`。查询时尚无关联 push workflow run；未在本地运行 Go 工具链，待 CI 验收。
+
+
+## 2026-12-05 — Enum/UDT Host 数组别名的后续参数失败回滚
+
+- 新增 `TestHostProcedureTypedArrayAliasRollsBackOnceAfterLaterScalarFailure`，分别覆盖 Enum 与 UDT。
+- 真实 procedure 通过第二个数组别名修改元素，随后修改标量 ByRef 参数；标量 Host 写入失败触发事务补偿。
+- 断言共享数组物理存储仅 Read 一次、Write 两次（一次提交、一次回滚），第二个 wrapper 不重复读写。
+- 验证原始 Enum/UDT 元素值、类型声明身份、Bounds、ElementDefault、ElementTypeIdentity 全部恢复；后续标量参数也恢复原值。
+- 代码提交：`1bd33488a465f61e4e7607f08ce0f1143dd0b1bd`。
+- 关联 Run #5766 失败，Job #145327191857 未返回 steps/logs；重跑 #5762 也仍是无步骤日志失败。不能据此判定测试代码失败；本地未运行 Go 工具链，当前提交待验收。
