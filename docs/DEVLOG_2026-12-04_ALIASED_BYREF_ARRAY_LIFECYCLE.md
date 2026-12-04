@@ -42,3 +42,10 @@
 - Latest workflow run observed for the status commit: Run `47344740914`, attempt 1 failed in under two seconds. Job `145081372134` had `runner_id=0`, an empty `steps` list, and no runner name; its log artifact endpoint returned `BlobNotFound`.
 - Retried only failed jobs (attempt 2). The replacement job `145081652874` also completed as failure with `runner_id=0` and no steps. This is consistent with a runner/job provisioning failure before checkout, not evidence that `gofmt`, `go test`, or `go vet` ran or failed.
 - The ByVal Variant test remains unverified. Repository workflow configuration is enabled for pushes to `main`; the failure currently appears to occur before the first workflow step. Investigate GitHub Actions runner availability/permissions separately from code correctness.
+
+## ByVal Variant array object-reference semantics
+
+- Refined the ByVal Variant array regression to cover the distinction between copied value storage and shared host-object identity.
+- The callee changes a scalar array element and invokes a method on a host object stored in another element. The caller's scalar element remains unchanged, while the host object receives the method call and remains the same reference after the call.
+- This avoids duplicating the existing scalar-only ByVal array isolation regression and directly verifies the runtime contract documented by `Variant.Clone`: language-owned arrays are copied; opaque host objects retain identity.
+- Test commit: `7679748`. Awaiting GitHub Actions execution; prior CI failures were before runner startup, with no Go test result.
