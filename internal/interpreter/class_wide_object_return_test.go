@@ -133,7 +133,7 @@ func TestWideObjectAndVariantReturnsPreserveDefaultValues(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	objectCases := []string{"NoObject()", "holder.NoObjectProperty"}
+	objectCases := []string{"holder.NoObject()", "holder.NoObjectProperty"}
 	for _, expression := range objectCases {
 		t.Run(expression, func(t *testing.T) {
 			value, err := ctx.Evaluate(parseExpressionForContext(expression))
@@ -145,7 +145,7 @@ func TestWideObjectAndVariantReturnsPreserveDefaultValues(t *testing.T) {
 			}
 		})
 	}
-	variantCases := []string{"NoVariant()", "holder.NoVariantProperty"}
+	variantCases := []string{"holder.NoVariant()", "holder.NoVariantProperty"}
 	for _, expression := range variantCases {
 		t.Run(expression, func(t *testing.T) {
 			value, err := ctx.Evaluate(parseExpressionForContext(expression))
