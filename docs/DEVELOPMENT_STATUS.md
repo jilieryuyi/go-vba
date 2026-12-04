@@ -1,3 +1,9 @@
+### P4-19 — 统一必需实参映射预检（2026-12-04，待 CI 验收）
+- 新增 `validatePlannedRequiredParameters`，根据结构规划结果统一判断 Required 参数是否已被提供；ParamArray 变参槽位与固定参数槽位分别处理。
+- 普通过程调用和 Property Let/Set AST Setter 调用均在求值任何实参表达式前执行该校验，修复“实参数量足够但命名参数映射遗漏某个 Required 参数”时，仍可能先执行其他实参表达式的问题。
+- 新增测试覆盖首尾 Required 缺失、Optional 参数、ParamArray 变参槽位、非法位置和 nil 参数声明。
+- 本轮提交：`a5fa0071`、`2475b1da`、`dfce7358`、`304f8261`。
+
 ### P4-18 — Property Let/Set 复用实参预检计划（2026-12-04，待 CI 验收）
 - Property Let/Set 的 AST 参数绑定路径接入 `planProcedureArgumentPositions`，共享普通过程的命名参数解析、位置参数顺序、重复参数、未知参数和参数槽位规划。
 - Setter 预检时仅向规划器传入索引参数切片，最后一个值参数不会被误认为索引参数；ParamArray 仍被属性索引声明校验明确禁止。
