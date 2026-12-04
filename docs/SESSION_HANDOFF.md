@@ -1,3 +1,14 @@
+## 2026-12-04 — ByVal UDT 深层副本隔离
+
+- 新增 `TestByValUDTParameterDeepCopiesNestedUDTArray`，覆盖 `ByVal ContainerRecord` 参数内部含动态 `LeafRecord()` 字段的情况。
+- 过程体同时修改参数的普通字段与嵌套数组元素，调用返回后断言调用方的普通字段、嵌套数组值及 LeafRecord 声明身份均保持不变。
+- 该测试用于锁定 VBA ByVal UDT 的值隔离边界，防止未来 Variant/数组存储优化意外引入跨帧共享写入。
+- 提交：`c4017d3`。
+- 对应 Actions Run `47339153333` 刚触发，当前显示 queued；尚未取得 Runner 执行结果，因此测试未验收。此前失败的 Actions Job 均表现为 `runner_id=0`、无 steps，不能据此判断 Go 测试失败。
+- 下一步：继续覆盖 ByVal UDT 的多层嵌套数组、对象/Variant 字段的浅/深复制边界；检查 ByRef 数组参数的元素身份校验和失败原子性，并持续观察 CI Runner。
+
+---
+
 ## 2026-12-04 — UDT 数组字段整体赋值与 ByRef 回归覆盖
 
 - 新增 `internal/interpreter/udt_array_field_identity_test.go`。
