@@ -1,0 +1,119 @@
+package interpreter
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
+)
+
+func TestRegisterExternalTypeLibraryRegistersPropertyAccessorFamily(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{BATCH-REGISTRATION}", Version: "1.0", LCID: "0"},
+		Name: "BatchAutomation",
+		Types: []typelib.Type{{
+			Name: "IBatchWidget",
+			Kind: typelib.KindDispatch,
+			Members: []typelib.Member{
+				{Name: "Caption", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, DISPID: 10, HasDISPID: true},
+				{Name: "Caption", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, DISPID: 10, HasDISPID: true, Parameters: []typelib.Parameter{{Name: "rhs", Type: "String"}}},
+				{Name: "Caption", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef, DISPID: 10, HasDISPID: true, Parameters: []typelib.Parameter{{Name: "rhs", Type: "Variant"}}},
+				{Name: "Refresh", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, DISPID: 11, HasDISPID: true},
+			},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("batch registration rejected valid accessor family: %v", err)
+	}
+	for _, invoke := range []typelib.InvokeKind{typelib.InvokePropertyGet, typelib.InvokePropertyPut, typelib.InvokePropertyPutRef} {
+		if ctx.registeredExternalMember(&batchRegistrationHost{}, "Caption", invoke) == nil {
+			t.Fatalf("Caption %s accessor was not registered", invoke)
+		}
+	}
+	if ctx.registeredExternalMember(&batchRegistrationHost{}, "Refresh", typelib.InvokeMethod) == nil {
+		t.Fatal("Refresh method was not registered")
+	}
+}
+
+type batchRegistrationHost struct{}
+func (*batchRegistrationHost) VBATypeName() string { return "IBatchWidget" }
+func (*batchRegistrationHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	return runtime.Empty(), nil
+}
+
+func TestRegisterExternalTypeLibraryIsAtomicOnInvalidSignature(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{BATCH-ATOMIC}", Version: "1.0", LCID: "0"},
+		Name: "BatchAtomic",
+		Types: []typelib.Type{{
+			Name: "IAtomicWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{
+				{Name: "Valid", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+				{Name: "Invalid", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokePropertyGet},
+			},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err == nil {
+		t.Fatal("expected invalid method invocation kind to be rejected")
+	}
+	if ctx.registeredExternalMember(&batchRegistrationHostForAtomic{}, "Valid", typelib.InvokeMethod) != nil {
+		t.Fatal("partial registration occurred before validation completed")
+	}
+}
+
+type batchRegistrationHostForAtomic struct{}
+func (*batchRegistrationHostForAtomic) VBATypeName() string { return "IAtomicWidget" }
+
+func TestRegisterExternalTypeLibraryRejectsExistingCollisionWithoutPartialWrites(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{BATCH-COLLISION}", Version: "1.0", LCID: "0"},
+		Name: "BatchCollision",
+		Types: []typelib.Type{{Name: "ICollisionWidget", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "First", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+			{Name: "Second", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+		}}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	first := &semantic.Symbol{Name: "First", Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: &library.Types[0].Members[0]}
+	if err := ctx.RegisterExternalMemberBinding(first); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterExternalTypeLibrary(library); err == nil {
+		t.Fatal("expected existing member collision")
+	}
+	if ctx.registeredExternalMember(&batchRegistrationHostForCollision{}, "Second", typelib.InvokeMethod) != nil {
+		t.Fatal("batch registration partially committed before detecting collision")
+	}
+}
+type batchRegistrationHostForCollision struct{}
+func (*batchRegistrationHostForCollision) VBATypeName() string { return "ICollisionWidget" }
+
+func TestTypeLibraryValidationAllowsDistinctPropertyAccessors(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{ACCESSOR-VALIDATION}", Version: "1.0", LCID: "0"},
+		Name: "AccessorValidation",
+		Types: []typelib.Type{{Name: "IProperties", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet},
+			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "rhs", Type: "Variant"}}},
+		}}},
+	}
+	if err := library.Validate(); err != nil {
+		t.Fatalf("valid property accessor family rejected: %v", err)
+	}
+}
+
+func TestTypeLibraryValidationRejectsDuplicateSameInvokeKind(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{ACCESSOR-DUPLICATE}", Version: "1.0", LCID: "0"},
+		Name: "AccessorDuplicate",
+		Types: []typelib.Type{{Name: "IProperties", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet},
+			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet},
+		}}},
+	}
+	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "duplicate member") {
+		t.Fatalf("expected duplicate accessor identity error, got %v", err)
+	}
+}
