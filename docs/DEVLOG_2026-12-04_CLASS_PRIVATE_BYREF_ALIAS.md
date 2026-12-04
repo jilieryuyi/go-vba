@@ -13,3 +13,5 @@
 - CI follow-up: Runs `47359851072`, `47359874563`, and `47359923008` all completed as failure before runner allocation; their Go 1.23 jobs had `runner_id=0` and `steps=[]`. This provides no compiler/test output and does not establish a test-code failure. The test remains unverified until an observable runner executes it.
 
 - Positive Private Enum counterpart added: `TestClassHostByRefAliasAcceptsSamePrivateEnumDeclaration`. Two ByRef parameters of the same class-private `Mode` declaration share one identified Host reference; the test checks one read/one write and preserves the Enum declaration identity in both returned arguments. Commit: `cd2deb0`. CI pending.
+
+- Added `TestHostByRefAliasedLocationWriteFailureRestoresSingleOriginalSnapshot`: an identified Host reference passed to two ByRef parameters is snapshotted once; after the procedure mutates both aliases, an injected failure on the grouped commit must trigger one rollback and leave the original Host value intact. Expected counters: one read, two writes (commit attempt and rollback). Commit: `33fadb7`.
