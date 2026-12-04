@@ -5927,3 +5927,11 @@
 - 代码提交：`8a148fe31375b7e8dbff9a253111b0e978010a5e`；开发日志：`2d1ac29820635c7be142f694ce9ef37d73559511`。
 - 本地 Go 工具链未运行；新增测试没有有效 CI 执行记录。CI 的 runner_id=0 / 空 steps 问题仍未解决，后续需先检查仓库 Actions runner 与权限设置。
 
+## 2026-12-05 — 多数组回滚错误聚合（最新）
+
+- 新增 `TestStandardModuleHostByRefArrayMultipleRollbackFailuresAreAggregatedInReverseOrder`：三个独立 Host ByRef Long 动态数组，第三个提交部分失败，第二与第一存储的补偿写回也分别失败。
+- 断言主错误 InputIndex=3、RollbackErrors 顺序 [2,1]、errors.As 首个回滚错误为输入 2、StorageMayBeInconsistent=true；三个存储各 Read 一次、Write 两次。
+- 代码提交：`8a148fe31375b7e8dbff9a253111b0e978010a5e`；开发日志：`2d1ac29820635c7be142f694ce9ef37d73559511`，CI 诊断追加：`f6777e60c3fb95233039a878b65419a398a05d5a`。
+- 最新 Run #5581（ID `47398153533`）失败，但 Job 约 2 秒内结束，`runner_id=0`、空 runner name、`steps=[]`；没有证据显示 Go 编译/测试步骤启动。本地 Go 工具链未运行。
+- 下一步：优先恢复 GitHub Actions runner 可用性；runner 恢复后先执行定向测试 `TestStandardModuleHostByRefArrayMultipleRollbackFailuresAreAggregatedInReverseOrder`、多存储 UDT/Enum rollback 测试，再跑 `go test ./...` 与 `go vet ./...`。代码侧继续审查 rollback 错误聚合语义与 Host reference contract。
+
