@@ -1,3 +1,9 @@
+### P4-13 — Optional 索引参数与 ByRef 最终值参数组合（2026-12-04，待 CI 验收）
+- 新增 `internal/interpreter/property_optional_byref_test.go`，覆盖 Property Let 的 Optional Long 索引默认值 + ByRef Long 最终值参数；省略索引后，Setter 修改最终值并验证调用方变量写回。
+- 同文件覆盖 Property Set 的 Optional Long 索引默认值 + ByRef Variant 对象值参数；省略索引后，Setter 将对象参数设为 Nothing，验证调用方对象变量同步写回。
+- 这组用例将 Optional 参数默认值应用与 ByRef 调用方存储别名组合验证，覆盖 Let/Set 两条路径。
+- 提交：`d4f3a8b3`、`6040879b`；CI 待验收。
+
 ### CI 追踪 — P4-12（2026-12-04）
 - 原始 Run：`47264847867`，Go 1.23 Job `144812857333` 显示 failure，但 GitHub Jobs API 未返回 steps/logs_url，无法区分测试失败与 Runner/日志基础设施故障。
 - 已对该失败 Job 发起重跑；重跑结果待回查。当前不得将本轮或此前 P4-01 至 P4-12 的未验收用例标记为通过。
