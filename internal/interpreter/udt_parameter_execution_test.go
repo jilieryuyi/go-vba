@@ -576,3 +576,68 @@ func TestByRefUDTArrayParameterRejectsForeignNestedDeclaration(t *testing.T) {
 		t.Fatalf("ByRef UDT array with foreign nested declaration = %v, want ErrUDTTypeMismatch", err)
 	}
 }
+
+
+func TestByValUDTParameterDeepCopiesNestedUDTArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ByValNestedUDTArrayIsolation",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "LeafRecord", Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "ContainerRecord", Fields: []*ast.VariableDeclarator{
+				udtField("Count", "Long"),
+				{Name: "Children", Type: udtType("LeafRecord"), IsArray: true},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "source", Type: udtType("ContainerRecord"),
+			}}},
+			procedure("MutateCopy", ast.SubProcedure, []*ast.Parameter{{
+				Name: "item", Passing: ast.ByVal, Type: udtType("ContainerRecord"),
+			}}, nil, "item.Count = 200: item.Children(0).Value = 300"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(`
+source.Count = 10
+ReDim source.Children(0 To 0)
+source.Children(0).Value = 20
+MutateCopy source
+`)); err != nil {
+		t.Fatalf("invoke ByVal UDT procedure: %v", err)
+	}
+
+	source, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := source.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := count.Int64(); err != nil || got != 10 {
+		t.Fatalf("caller Count = %d, %v; want 10 after ByVal mutation", got, err)
+	}
+	children, err := source.Field("Children")
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := children.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := child.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := value.Int64(); err != nil || got != 20 {
+		t.Fatalf("caller nested array value = %d, %v; want 20 after ByVal mutation", got, err)
+	}
+	identity, err := child.UserDefinedTypeIdentity()
+	if err != nil || identity != ctx.userTypeIdentity("LeafRecord") {
+		t.Fatalf("caller nested array identity = %q, %v; want declared identity %q", identity, err, ctx.userTypeIdentity("LeafRecord"))
+	}
+}
