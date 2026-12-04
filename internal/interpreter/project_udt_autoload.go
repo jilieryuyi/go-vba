@@ -393,18 +393,26 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 		}
 	}
 
+	var orderedClassModules []*ast.Module
+	classIdentities := make(map[*ast.Module]string)
 	identities := make([]string, 0, len(classModulesByIdentity))
 	for identity := range classModulesByIdentity {
 		identities = append(identities, identity)
 	}
 	sort.Strings(identities)
 	for _, identity := range identities {
-		previousIdentity := context.projectIdentity
-		context.projectIdentity = identity
-		err := context.RegisterClassModules(classModulesByIdentity[identity])
-		context.projectIdentity = previousIdentity
-		if err != nil {
-			return fmt.Errorf("auto-register referenced Class modules from project %s: %w", identity, err)
+		modules := append([]*ast.Module(nil), classModulesByIdentity[identity]...)
+		sort.Slice(modules, func(i, j int) bool {
+			return normalizeIdentifier(modules[i].Name) < normalizeIdentifier(modules[j].Name)
+		})
+		for _, classModule := range modules {
+			orderedClassModules = append(orderedClassModules, classModule)
+			classIdentities[classModule] = identity
+		}
+	}
+	if len(orderedClassModules) > 0 {
+		if err := context.registerClassModulesWithIdentities(orderedClassModules, classIdentities); err != nil {
+			return fmt.Errorf("auto-register referenced Class dependency graph: %w", err)
 		}
 	}
 	return nil
