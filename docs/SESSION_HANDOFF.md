@@ -1,3 +1,14 @@
+## 2026-12-04 — 下一轮：ByRef 别名扩展到索引属性与类型预检
+
+- 已完成可选 Runtime 接口 `runtime.ArgumentReferenceIdentity`，Host 引用可通过 `ArgumentReferenceIdentity() string` 声明稳定身份。
+- 已在 `invokeNamedProcedure` 中按身份共享暂存值，保持每个参数独立的 typed cell；同一身份只 Read 一次、只 Write 一次，未提供身份的旧引用仍按独立位置处理。
+- 已有测试：同一引用两个 ByRef 参数、命名参数逆序、更新快照一致、Read/Write 次数、无身份引用隔离、ByVal 不参与别名。
+- 下一轮优先为 Property Get/Let/Set 的 Host 命名索引参数添加端到端身份别名测试，确认它们都进入同一个 `invokeNamedProcedure` 实现；覆盖两个索引参数同引用、索引参数与 Property Let/Set 值参数同引用。
+- 随后检查同一引用绑定到不同声明类型的 ByRef 参数时，参数绑定是否应拒绝不兼容类型，避免共享存储的不同 typed cell 产生未定义转换次序；测试 Long/Variant、Long/Double、Object/Variant 等边界。
+- CI Run `47353891005` Job `145113164894` 失败但 Steps 为空且日志 BlobNotFound；仍没有 Go 执行证据。本地未运行 Go 工具链，必须明确报告未验收。
+
+---
+
 ## 2026-12-04 — 下一轮：Host ByRef 引用别名
 
 - 从 `P6-HOST-BYREF-ALIAS-IDENTITY` 开始，不要重复实现刚完成的实时快照读取。
