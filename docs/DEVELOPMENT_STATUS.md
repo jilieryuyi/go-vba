@@ -8255,3 +8255,11 @@
 - 同时断言 Err 公开属性与最终 RuntimeError 元数据一致。
 - 测试提交：`b1695569e63c176e087f6ee628b14e232a8b026c`；开发日志提交：`c44599afe60045cdd3892ad53a565a5ae54a8c2e`。
 - 未执行本地 Go 编译/测试；CI Runner 阻塞未解除，测试尚未验收。
+
+
+## 2026-12-05 — HostError nested RuntimeError call-stack ownership
+
+- 修复 `runtime.MapError` 合并 HostError 与嵌套 RuntimeError 时浅拷贝 `CallStack` 的问题；现在映射结果拥有独立的调用栈切片。
+- 新增 `TestMapErrorHostWrapperCopiesNestedCallStack`，确保修改映射结果不会修改原始嵌套错误的调用栈。
+- 实现提交：`cb66d9296b13f13bf3d488b68dda7ee589acccd5`；回归测试最终提交：`1897e56cdf86b8f268f66ab3c1e32367e38564a4`；日志：`dcf30477c31b1c2ef1557dbd6a18594a496b52a7`。
+- 本轮未执行本地 Go 测试；CI 尚待实际 Runner 执行结果。
