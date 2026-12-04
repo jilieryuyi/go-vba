@@ -3694,3 +3694,5 @@
 - 下轮建议：实现 host property read 的 PropertyGet 分派，再实现 PropertyLet/Set 的 Put/PutRef；之后引入 LValue reference slot。继续保留无注册绑定对象的原有 Dispatch/NamedMemberInvoker/MemberInvoker fallback。
 - 最新相关实现提交：`578c9100`、`4bdb8d26`、`053708a0`、`9db3cdb9`；最终 HEAD 以最新 GitHub 查询为准。
 - 最新 HEAD 的 Go Actions #4060 状态为 failure；Job 返回 completed/failure 但 steps 为空，日志接口返回 BlobNotFound，当前无法判断是代码测试失败还是 Runner/基础设施故障。已请求 rerun 该 job，仍待结果。
+
+- CI 复核补充：文档 HEAD `392188fd` 对应 Go Actions #4062 初始 failure（job steps 为空、日志 BlobNotFound），已重新触发并在复查时变为 queued；不能据此判断代码编译或测试失败。
