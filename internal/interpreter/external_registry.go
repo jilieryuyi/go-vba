@@ -27,21 +27,27 @@ func (c *EvaluationContext) RegisterExternalMemberBinding(symbol *semantic.Symbo
 		return fmt.Errorf("external member registration: empty type or member name")
 	}
 	if c.externalMembers == nil {
-		c.externalMembers = make(map[string]map[string]*semantic.BoundExternalMember)
+		c.externalMembers = make(map[string]map[string]map[string]*semantic.BoundExternalMember)
 	}
 	members := c.externalMembers[typeKey]
 	if members == nil {
-		members = make(map[string]*semantic.BoundExternalMember)
+		members = make(map[string]map[string]*semantic.BoundExternalMember)
 		c.externalMembers[typeKey] = members
 	}
-	if _, exists := members[memberKey]; exists {
-		return fmt.Errorf("external member registration: %s.%s already registered", bound.TypeName, bound.Member.Name)
+	invocations := members[memberKey]
+	if invocations == nil {
+		invocations = make(map[string]*semantic.BoundExternalMember)
+		members[memberKey] = invocations
 	}
-	members[memberKey] = bound
+	invokeKey := string(bound.Member.InvokeKind)
+	if _, exists := invocations[invokeKey]; exists {
+		return fmt.Errorf("external member registration: %s.%s (%s) already registered", bound.TypeName, bound.Member.Name, bound.Member.InvokeKind)
+	}
+	invocations[invokeKey] = bound
 	return nil
 }
 
-func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memberName string) *semantic.BoundExternalMember {
+func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memberName string, invokeKind typelib.InvokeKind) *semantic.BoundExternalMember {
 	if c == nil || object == nil {
 		return nil
 	}
@@ -53,7 +59,7 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 	if typeName == "" {
 		return nil
 	}
-	return c.externalMembers[normalizeIdentifier(typeName)][normalizeIdentifier(memberName)]
+	return c.externalMembers[normalizeIdentifier(typeName)][normalizeIdentifier(memberName)][string(invokeKind)]
 }
 
 func (c *EvaluationContext) invokeRegisteredExternalMember(
@@ -61,7 +67,10 @@ func (c *EvaluationContext) invokeRegisteredExternalMember(
 	memberName string,
 	call *ast.CallExpression,
 ) (runtime.Variant, bool, error) {
-	bound := c.registeredExternalMember(object, memberName)
+	bound := c.registeredExternalMember(object, memberName, typelib.InvokeMethod)
+	if bound == nil {
+		bound = c.registeredExternalMember(object, memberName, typelib.InvokePropertyGet)
+	}
 	if bound == nil {
 		return runtime.Variant{}, false, nil
 	}
@@ -113,11 +122,8 @@ func (c *EvaluationContext) invokeBoundExternalMember(object runtime.Object, bou
 }
 
 func (c *EvaluationContext) readRegisteredExternalMember(object runtime.Object, memberName string) (runtime.Variant, bool, error) {
-	bound := c.registeredExternalMember(object, memberName)
+	bound := c.registeredExternalMember(object, memberName, typelib.InvokePropertyGet)
 	if bound == nil {
-		return runtime.Variant{}, false, nil
-	}
-	if bound.Member.InvokeKind != typelib.InvokePropertyGet {
 		return runtime.Variant{}, false, nil
 	}
 	return c.invokeBoundExternalMember(object, bound, nil)
@@ -127,13 +133,13 @@ func (c *EvaluationContext) assignRegisteredExternalMember(
 	object runtime.Object, memberName string, indices []semantic.ExternalArgument,
 	value runtime.Variant, kind ast.AssignmentKind,
 ) (bool, error) {
-	bound := c.registeredExternalMember(object, memberName)
-	if bound == nil {
-		return false, nil
-	}
 	expected := typelib.InvokePropertyPut
 	if kind == ast.SetAssignment {
 		expected = typelib.InvokePropertyPutRef
+	}
+	bound := c.registeredExternalMember(object, memberName, expected)
+	if bound == nil {
+		return false, nil
 	}
 	if bound.Member.InvokeKind != expected {
 		return true, fmt.Errorf("%w: %s.%s is %s, assignment requires %s", ErrUnsupportedMember, bound.TypeName, bound.Member.Name, bound.Member.InvokeKind, expected)
