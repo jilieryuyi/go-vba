@@ -62,3 +62,47 @@ func TestClassPropertySetByRefIndexAndObjectValueWriteBack(t *testing.T) {
 		t.Fatalf("sourceObject kind = %s; want Nothing after Property Set ByRef replacement", source.Kind())
 	}
 }
+
+
+// Parentheses around a Property Set value argument force a temporary just as
+// they do for ordinary ByRef procedure arguments and Property Let values.
+func TestClassPropertySetParenthesizedByRefValueDoesNotMutateCaller(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant"}
+	classModule := &ast.Module{
+		Name: "ParenthesizedPropertySetByRef",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure,
+				Name: "Child",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: variantType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("Set newValue = Nothing"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New ParenthesizedPropertySetByRef"))
+	if err != nil {
+		t.Fatalf("create class instance: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&testHostObject{})); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Child = (sourceObject)")); err != nil {
+		t.Fatalf("assign Property Set with parenthesized ByRef actual: %v", err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("sourceObject"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if source.Kind() != runtime.ObjectKind {
+		t.Fatalf("sourceObject kind = %s; want Object because parentheses force ByVal", source.Kind())
+	}
+}
