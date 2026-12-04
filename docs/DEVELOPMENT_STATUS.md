@@ -1,3 +1,12 @@
+## 2026-12-05 — Host 事务错误支持标准 errors 链
+
+- `HostArgumentWriteError.Unwrap()` 改为多错误展开：同时暴露原始写回 `Cause` 和每一项 `HostArgumentRollbackError`；后者也实现 `Unwrap()`，继续暴露 Host 恢复操作的原始错误。
+- 调用方可用 `errors.Is` / `errors.As` 穿透主写回错误及回滚错误，不必遍历自定义字段或解析字符串；`RollbackErrors` 仍保留参数序号与错误明细。
+- 测试扩展：`TestStandardModuleHostByRefArrayRollbackFailureIsStructured` 现在验证 `errors.As` 可提取具体 `*HostArgumentRollbackError`。
+- 提交：`aaea4c2`、`3c51f44`、`f34f5d5`。CI run `47371862487` 显示 failure，但 job 无 steps / runner_id=0；未取得本地测试结果。
+
+---
+
 ## 2026-12-05 — Host ByRef 写回错误结构化
 
 - `InvokePublicProcedureWithHostArguments` 的 Host 写回失败现在返回 `*HostArgumentWriteError`，保留失败参数位置与原始 `Cause`，并以 `RollbackErrors` 独立记录每个恢复失败的参数位置和错误。
