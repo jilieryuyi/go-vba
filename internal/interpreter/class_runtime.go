@@ -1157,6 +1157,9 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 		return fmt.Errorf("%w: property setter %s has no value parameter", ErrUnsupportedArgument, name)
 	}
 	indexCount := len(parameters) - 1
+	if _, _, signatureErr := validateProcedureParameters(parameters[:indexCount], false); signatureErr != nil {
+		return signatureErr
+	}
 	arguments := make([]procedureArgument, len(parameters))
 	assigned := make([]bool, indexCount)
 	nextPosition, seenNamed := 0, false
