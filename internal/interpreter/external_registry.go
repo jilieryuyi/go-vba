@@ -428,7 +428,10 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		invokeKey string
 		bound *semantic.BoundExternalMember
 	}
-	type pendingObjectType struct { key string; name string }
+	type pendingObjectType struct {
+		key  string
+		name string
+	}
 	pendingObjectTypes := make([]pendingObjectType, 0)
 	seenObjectTypes := make(map[string]bool)
 	pending := make([]pendingBinding, 0)
