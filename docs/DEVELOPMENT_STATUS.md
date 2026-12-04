@@ -1,3 +1,15 @@
+## 2026-12-04 — ByRef alias 类型签名接入声明身份解析
+
+- class_runtime.go 的 hostByRefParameterTypeKey 现在接收 EvaluationContext，优先使用现有语义解析结果构造自定义类型身份：Enum 使用 declaredEnumType 返回的 Project/Module/Enum identity；UDT 使用 declaredUDTType + userTypeIdentity；Class 使用 declaredObjectIdentity。
+- 对于无法解析到稳定声明身份的自定义类型和外部对象类型，类型 key 使用 AST 节点身份保守区分，不再仅因名称相同就允许共享 Host ByRef 引用。
+- 新增 TestHostByRefParameterTypeKeyUsesResolvedDeclarationIdentity，验证分别创建的 TypeReference 对同一已解析 UDT/Enum 得到相同 key；新增 TestHostByRefParameterTypeKeyDoesNotAssumeUnknownCustomTypeIdentity，验证未知同名自定义类型不会被误认为同一声明。
+- 实现提交 13f0261；测试提交 c2079e7。
+- 尚未覆盖不同 VBA Project 中同名 UDT/Enum 的真实 resolver integration 场景，也未增加外部 TypeLib identity；无法解析时当前策略为 fail closed。
+- 最新 CI 尚未查询到本轮提交的结果；本地没有 Go 工具链执行结果，不宣称 gofmt、定向测试、go test ./... 或 go vet ./... 通过。
+- 当前任务清单统计：533/904（59.0%），仅代表登记任务完成率。
+
+---
+
 ## 2026-12-04 — Host ByRef alias 声明类型预检补记
 
 - 最新实现提交 d066de5 进一步收紧了尚未归一化的声明形状：不同 AST 节点上的固定长度 String 长度表达式、显式数组 bounds 不再仅因“都是固定长度/相同维度数量”而被视为相同；当前采用保守节点身份标记，宁可拒绝也不猜测表达式等价。
