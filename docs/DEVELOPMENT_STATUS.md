@@ -1,3 +1,16 @@
+# 2026-12-04 跨项目 Class Implements 依赖图与全局拓扑注册
+
+- 将引用项目 Class 的注册从“按 Project Identity 分组逐批注册”改为统一依赖图注册。所有待导入 Class 进入同一个拓扑排序批次，Implements 契约先于实现类注册，消除了项目身份字典序与接口注册顺序之间的偶然耦合。
+- 新增 `registerClassModulesWithIdentities`：沿用原有批量预校验、循环依赖检测和失败回滚；每个 Class 实际注册时临时切换到其所属 Project Identity，注册完成恢复调用方身份。排序入口固定为规范化类名，降低 Go map 迭代顺序带来的非确定性。
+- Implements 依赖图现在支持跨项目引用：先解析当前项目内部 Class；否则通过该项目自己的 `ProjectReferenceResolver` 解析公开 ClassSymbol，再按 Symbol.ProjectIdentity 定位目标 Project，并递归收集其契约及其契约依赖。
+- 项目本地 Class 的 Implements 外部契约也纳入依赖发现；外部契约先注册，本地 Class 再由正常项目启动流程注册。避免只扫描 Consumer 声明类型而遗漏没有出现在字段/方法签名中的 Implements 依赖。
+- 新增注册层测试，模拟实现类先于跨项目契约进入 batch，验证拓扑排序及两类 Class 的身份保留；新增项目启动端到端测试，覆盖 Consumer -> Implementation Project -> Contract Project 的跨项目 Implements 装配。
+- 修复依赖扫描中 Class 去重键与 Enum/UDT 不一致的问题，并避免把 Consumer 自身 Class 内部的本地 Enum/UDT 提前作为“引用类型”导入，防止后续本地模块注册冲突。
+- 当前边界：Class Registry 仍以不区分大小写的类名为主键，因此不同项目导入同名 Class 仍会冲突；New 表达式也尚未基于语义解析得到的 Project Identity 选择构造目标。下一阶段应引入身份化 Class Registry 与身份感知的构造/成员类型检查。跨引用项目图的环状引用策略也需要进一步明确。
+- 未执行本地 Go 命令。CI 结果待查询；不能据此声称 gofmt/go test/go vet 通过。
+
+---
+
 # 2026-12-04 跨项目 Class 内部类型依赖递归扫描
 
 - 将 Class 依赖发现从“仅解析 Consumer 直接声明的类型”扩展为工作队列：每发现一个引用 Class，就扫描其字段、过程参数/返回值、事件/外部声明，以及过程体内局部变量声明的类型引用；继续处理新发现的 Class，直到依赖闭包稳定。
