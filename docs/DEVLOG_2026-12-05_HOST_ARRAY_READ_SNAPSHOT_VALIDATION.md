@@ -130,3 +130,13 @@ Run `47406834641` 已创建并排队。此前多个 Run 失败且未提供 Job s
 - 该用例将 identity 唯一性契约延伸到混合参数形态，防止 Adapter 的身份碰撞导致标量和数组共享错误的运行时值。
 - 测试提交：`f2a5b57e`。
 - 验收：等待 GitHub Actions；本地 Go 测试环境仍无法直接访问 GitHub 仓库，未获得测试通过证据。
+
+
+## 2026-12-05 后续增量：显式区分别名参数的标量/数组形态
+
+- 在 Host ByRef alias preflight 中新增按 identity 记录参数形态的检查。
+- 同一非空 identity 若同时用于标量 ByRef 参数与声明为数组的 ByRef 参数，现在会在首次 Host Read 前直接拒绝。
+- 该检查独立于类型键比较：即使标量与数组的基础元素类型相同，也不会因类型键相同而被错误合并为一个 stage。
+- 对应回归测试：`TestStandardModuleHostByRefScalarArrayIdentityCollisionRejectsBeforeRead`。
+- 实现提交：`7765fcc0`。
+- 本轮未获得本地 Go 测试执行结果；CI 状态以对应 Actions Run 为准。
