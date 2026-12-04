@@ -7491,3 +7491,11 @@
 - 数组元素声明为模块内 UDT `Record`，初始下界为 -1；扩展至 2 后验证旧元素字段值保留、新元素使用正确 UDT 默认值、写入新元素字段成功。
 - 对每个元素检查完整 UDT declaration identity；同时验证 Host Array metadata 的 ElementDefault、Bounds、ElementTypeIdentity 保持一致，Host 仅 Read/Write 各一次。
 - 测试提交：`1c65068`。对应 Actions Run #5741（47412491526）已创建，当前 queued；未获得测试结果，本地未执行 Go 工具链。
+
+
+## 2026-12-05 — Host Enum 数组 ReDim Preserve 声明身份
+
+- 新增 `TestHostProcedureReDimPreserveRetainsEnumElementDeclarationIdentity`，通过真实 Host ByRef 调用执行 Enum 动态数组 `ReDim Preserve`。
+- 测试从模块声明变量读取真实 Enum 元数据，以该声明身份构造 Host 数组默认值和初始元素；扩展后向新元素赋值，检查原元素、新默认元素及新写入元素均保留相同 Enum 名称和 declaration identity。
+- 验证 Host ArrayArgumentMetadata 的 ElementDefault、ElementTypeIdentity、Bounds 一致，Host 只 Read/Write 各一次。
+- 测试提交：`26ff8b7`。查询时尚未出现对应 push workflow run；未本地执行 Go 工具链，测试状态待 CI 验收。
