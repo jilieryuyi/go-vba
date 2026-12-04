@@ -245,10 +245,6 @@ func TestClassPropertyLetByRefMultidimensionalUDTArrayAfterPreserve(t *testing.T
 			}},
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
 				Name: "records", Type: outerType, IsArray: true,
-				Dimensions: []*ast.ArrayBound{
-					{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("1")},
-					{Lower: parseExpressionForContext("1"), Upper: parseExpressionForContext("2")},
-				},
 			}}},
 		},
 	}
@@ -284,7 +280,8 @@ func TestClassPropertyLetByRefMultidimensionalUDTArrayAfterPreserve(t *testing.T
 		t.Fatal(err)
 	}
 	if err := ctx.ExecuteModule(standard.Name, parseStatementsForContext(
-		"records(0, 1).Inner.Value = 12\n" +
+		"ReDim records(0 To 1, 1 To 2)\n" +
+			"records(0, 1).Inner.Value = 12\n" +
 			"records(1, 2).Inner.Value = 20\n" +
 			"ReDim Preserve records(0 To 1, 1 To 3)",
 	)); err != nil {
