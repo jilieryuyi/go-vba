@@ -1,3 +1,18 @@
+# 2026-12-04 参数绑定回归补充
+
+- 基线分支：main；本轮未创建功能分支。
+- 基线提交：59e9e0d7c5793c755870d402a0f8ef829a68c108。
+- 本轮提交：7791dea5d81e8b8c00118850b9091f2efcef829f（test(interpreter): verify argument evaluation atomicity and order）。
+- 新增 `internal/interpreter/argument_binding_integration_test.go`，以真实 VBA 过程调用覆盖：
+  - 命名实参按源码出现顺序求值，同时按形参位置绑定；
+  - 未知命名实参、命名后跟位置实参、重复命名实参在求值任何前置实参前被拒绝，避免调用副作用。
+- 本轮未修改参数绑定运行时代码；现有 `validateProcedureArgumentShape` / 绑定预检逻辑作为被测对象。
+- 验证限制：GitHub Actions Run 4395（`7791dea5d81e8b8c00118850b9091f2efcef829f`）状态为 completed/failure；Jobs API 返回 steps=null、logs_url=null，下载日志端点返回 BlobNotFound。无法据此确认是格式、测试还是 vet 阶段失败；不得将本轮测试描述为通过。需要恢复可用的 Actions runner/log 后重新执行 gofmt、`go test ./...`、`go vet ./...`。
+- 计划统计：526/850（61.88%），按 DEVELOPMENT_PLAN.md 当前显式复选框统计；新增验收项保持未完成。该比例仅表示登记任务交付率，不代表 VBA 兼容率。
+- 下一步：先恢复并查明 CI 执行环境，再继续将过程与 Property Let/Set 的参数形状预检统一为单一规划结果，避免重复实现映射规则。
+
+---
+
 ### P4-20 — 显式实参与 Optional 参数值绑定统一（2026-12-04，待 CI 验收）
 - 新增 `bindProcedureArgumentValue`，统一显式实参的 ByRef LValue 解析、常量拒绝、ByVal 求值、Parenthesized ByRef 强制临时 ByVal，以及 Optional Variant 的 Missing 处理。
 - 普通过程调用与 AST Property Let/Set 索引参数绑定均复用该函数，消除两条路径在 Parenthesized ByRef 等行为上的实现漂移。
