@@ -500,10 +500,29 @@ func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess(t
 	storage := &hostArrayLifecycleTestReference{
 		identity: "distinct-wrapper-rollback-success-storage",
 		value: value,
-		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
-		// The initial commit mutates storage and then fails. The compensating
-		// write is allowed to complete and must restore the original snapshot.
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: bounds,
+			ElementTypeIdentity: "host-long-declaration-v1",
+		},
+		// The initial commit mutates both the value and every declaration
+		// metadata field before failing. The compensating write restores them.
 		failAfterWrites: map[int]bool{1: true},
+		metadataAfterWrite: map[int]runtime.ArrayArgumentMetadata{
+			1: {
+				ElementDefault: runtime.Long(99),
+				Fixed: true,
+				Bounds: []runtime.ArrayBound{{Lower: -1, Upper: 3}},
+				ElementTypeIdentity: "mutated-element-type",
+				ObjectTypeName: "MutatedObject",
+				ObjectTypeIdentity: "mutated-object-identity",
+			},
+			2: {
+				ElementDefault: runtime.Long(0),
+				Bounds: bounds,
+				ElementTypeIdentity: "host-long-declaration-v1",
+			},
+		},
 	}
 	first := &transactionalHostArrayAliasReference{
 		storage: storage,
@@ -569,6 +588,7 @@ func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess(t
 	wantMetadata := runtime.ArrayArgumentMetadata{
 		ElementDefault: runtime.Long(0),
 		Bounds: wantBounds,
+		ElementTypeIdentity: "host-long-declaration-v1",
 	}
 	if !reflect.DeepEqual(storage.metadata, wantMetadata) {
 		t.Fatalf("restored Host array metadata = %#v, want %#v", storage.metadata, wantMetadata)
