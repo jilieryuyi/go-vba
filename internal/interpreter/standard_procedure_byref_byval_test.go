@@ -673,3 +673,47 @@ func TestStandardProcedureByValVariantArrayReDimIsLocal(t *testing.T) {
 		t.Fatalf("caller UBound(values) = %v, %v; want 0", upper, err)
 	}
 }
+
+// Replacing a ByVal Variant parameter with another array value must remain
+// local to the callee, just like ReDim: the caller keeps its original array.
+func TestStandardProcedureByValVariantArrayWholeAssignmentIsLocal(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardByValVariantArrayAssignment",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ReplaceVariant",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Variant"},
+					Passing: ast.ByVal,
+				}},
+				Body: parseStatementsForContext("values = replacement"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	original, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Long(10))
+	if err != nil { t.Fatal(err) }
+	replacement, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 5, Upper: 6}}, runtime.Long(90))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("values", original); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("replacement", replacement); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("ReplaceVariant values")); err != nil {
+		t.Fatalf("invoke ByVal Variant whole-array assignment: %v", err)
+	}
+	first, err := ctx.Evaluate(parseExpressionForContext("values(0)"))
+	if err != nil { t.Fatal(err) }
+	if got, err := first.Int64(); err != nil || got != 10 {
+		t.Fatalf("caller values(0) = %v, %v; want original value 10", first, err)
+	}
+	upper, err := ctx.Evaluate(parseExpressionForContext("UBound(values)"))
+	if err != nil { t.Fatal(err) }
+	if got, err := upper.Int64(); err != nil || got != 0 {
+		t.Fatalf("caller UBound(values) = %v, %v; want original upper bound 0", upper, err)
+	}
+}
