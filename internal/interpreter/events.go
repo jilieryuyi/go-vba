@@ -427,7 +427,8 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 			}
 			writeErr := fmt.Errorf("WithEvents %s.%s ByRef parameter %s write-back: %w", fieldName, eventName, write.name, err)
 			if len(rollbackErrors) > 0 {
-				return fmt.Errorf("%w (rollback incomplete: %v)", writeErr, errors.Join(rollbackErrors...))
+				rollbackErr := fmt.Errorf("rollback incomplete: %w", errors.Join(rollbackErrors...))
+				return errors.Join(writeErr, rollbackErr)
 			}
 			return writeErr
 		}
