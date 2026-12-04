@@ -3923,3 +3923,12 @@
 - 新增 `TestWithEventsAutomationEventWritesBackByRefArgument`，以 LONG [in,out] 事件参数验证处理器对值加 5 后写回宿主引用。
 - 提交：d342c407（runtime 引用型事件契约）、49f75026（解释器写回）、5673835d（测试）。
 - 兼容性边界：旧 `EventSource` 继续只传值；要实现 COM Connection Point 的真实 ByRef 传递，平台 Adapter 必须实现 `AutomationEventSource` 并提供可读写 `DispatchReference`。
+
+## 2026-12-04 — Automation 事件参数方向与元数据
+
+- 扩展 `runtime.AutomationEventArgument`，补充 Name、Direction、Optional、ParameterType、HasDefault、Default，避免 Adapter 为传递事件签名元数据另建解释器依赖；Direction 使用 Automation 的 `in` / `out` / `inout` 字符串约定。
+- 明确 `AutomationEventSource` 的同步回调约束：订阅处理器必须在底层事件回调返回前完成执行，以保证 ByRef 引用写回在事件派发期间完成；unsubscribe 必须可重复调用。
+- 修正写回条件：仅当 VBA handler 参数为 ByRef、Automation 参数 ByReference=true 且方向为 out/inout 时写回；[in] 参数即使以可引用形式传入，也只能修改 VBA 临时单元，不得写回宿主。
+- 扩展回归测试覆盖 [in,out] 写回与 [in] 不写回，并修正测试中重复触发导致预期值变化的问题。
+- 提交：4f48355b（事件参数元数据）、caa3332f（方向控制写回）、ccc5a7e9（方向测试）、36613141（修正重复派发测试）。
+- 仍需后续完善：Out-only 参数的初始值处理、多个 ByRef 参数的写回失败策略，以及真实 COM Adapter 的参数封送。
