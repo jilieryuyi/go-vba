@@ -1,3 +1,15 @@
+## 2026-12-04 — Named Property Get 与 ByRef 引用
+
+- 新增 Runtime 接口 `NamedMemberReader`，用于 Host Adapter 以统一的 `runtime.NamedArgument` 调用带命名参数的属性读取，并接收 ByRef 更新值。
+- `classInstance.ReadMemberWithNamedArguments` 将命名参数交由既有命名成员调用路径处理；对明确提供的 ByRef 引用，直接绑定调用方存储，并在结果参数中返回更新后的值。
+- `HostCallArgument` 增加可选引用字段，普通命名成员调用与 Property Get 共用同一引用绑定能力；ByVal 不绑定引用。
+- 修正 ByRef 参数绑定时以 `Reference.Read()` 的当前值作为类型归一化及后续校验的输入，避免旧快照覆盖真实调用方值。
+- 新增 `TestHostPropertyGetSupportsNamedByRefIndexArguments`，覆盖乱序命名索引、Property Get 返回值、ByRef 写回和返回参数快照。
+- 提交：`df768a2a00c2a11f4df933d6173d3787a0fd6569`、`0c000a1565330eef11ba369973f8536f20fcf1e5`、`e5056c327b1557a439846fc91e8632a8e85b7086`、`125dd46afd54c3f59e51c1c6d4323a22e3de1e3c`。
+- 最新 Actions Run `47351393393` 已结束但无 steps；日志端点返回 BlobNotFound，无法确认失败阶段，也没有可报告的成功测试结果。
+
+---
+
 ## 2026-12-04 — Host Property Let/Set 的 ByRef 索引引用写回
 
 - 在 `runtime.NamedArgument` 增加可选的 `Reference ArgumentReference`，并新增 `ArgumentReference` 接口（`Read() (Variant, error)` / `Write(Variant) error`）。Host 调用方可将自己的变量/单元格包装为引用，而不必把它降格为值拷贝。
