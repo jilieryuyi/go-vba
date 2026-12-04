@@ -169,9 +169,6 @@ func (v *classInterfaceView) AssignPropertyWithNamedArguments(name string, suppl
 	if err != nil {
 		return updated, err
 	}
-	if len(supplied) != len(required.Parameters) {
-		return updated, fmt.Errorf("%w: %w: property %s requires %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, name, len(required.Parameters), len(supplied))
-	}
 	forwarded := cloneHostCallArguments(supplied)
 	for i := range forwarded {
 		if forwarded[i].Name == "" {
