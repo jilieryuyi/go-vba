@@ -187,3 +187,19 @@ func TestEqualHostArrayMetadataRejectsDifferentStorageContracts(t *testing.T) {
 		t.Fatal("identical cloned metadata must compare equal")
 	}
 }
+
+func TestEqualHostArrayElementDeclarationChecksEnumAndUDTIdentity(t *testing.T) {
+	enumValue, err := runtime.Long(0).WithEnumType("Mode", "project.module.mode")
+	if err != nil { t.Fatal(err) }
+	foreignEnum, err := runtime.Long(0).WithEnumType("OtherMode", "project.module.mode")
+	if err != nil { t.Fatal(err) }
+	if !equalHostArrayElementDeclaration(enumValue, enumValue.Clone()) { t.Fatal("matching Enum declaration rejected") }
+	if equalHostArrayElementDeclaration(enumValue, foreignEnum) { t.Fatal("accepted Enum with matching identity but different declaration name") }
+
+	udtValue := runtime.UserDefinedValueWithIdentity("Record", "project.module.record", map[string]runtime.Variant{"Value": runtime.Long(0)})
+	foreignUDTName := runtime.UserDefinedValueWithIdentity("OtherRecord", "project.module.record", map[string]runtime.Variant{"Value": runtime.Long(0)})
+	foreignUDTIdentity := runtime.UserDefinedValueWithIdentity("Record", "other.project.record", map[string]runtime.Variant{"Value": runtime.Long(0)})
+	if !equalHostArrayElementDeclaration(udtValue, udtValue.Clone()) { t.Fatal("matching UDT declaration rejected") }
+	if equalHostArrayElementDeclaration(udtValue, foreignUDTName) { t.Fatal("accepted UDT with matching identity but different declaration name") }
+	if equalHostArrayElementDeclaration(udtValue, foreignUDTIdentity) { t.Fatal("accepted UDT with matching name but different identity") }
+}
