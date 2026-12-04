@@ -1,3 +1,12 @@
+# 2026-12-04 Runtime nested UDT array identity validation
+
+- `runtime.Variant.SetArrayAt` now validates nested UDT declaration identity recursively before replacing a typed UDT-array element, including UDT fields that contain another UDT and fields that contain UDT arrays.
+- Regression tests cover direct nested UDT and nested UDT-array mismatches, including failure atomicity.
+- Commits: `aef9d42b25e4fd93d1bf0886b699978fd4a30b9b`, `dd7b128765c50587afe7b13b3a8eb974c3dfa787`.
+- Verification: not run locally (`gofmt`, targeted `go test`, `go test ./...`, `go vet ./...` pending); do not count this task as accepted until CI provides an executable result.
+
+---
+
 # 2026-12-04 A → B → C Project Reference UDT identity
 
 - 新增 `TestReferencedUDTGraphImportPreservesIdentityAcrossProjectReferenceChain`。
