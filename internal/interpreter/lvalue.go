@@ -401,6 +401,11 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 				if value.Kind() != runtime.ArrayKind {
 					return fmt.Errorf("%w: UDT array field %s requires an array value", ErrInvalidAssignment, name)
 				}
+				if declaredUDTType != "" {
+					if err := validateUDTArrayElementIdentities(c, value, declaredUDTType, declaredUDTIdentity); err != nil {
+						return fmt.Errorf("assign UDT array field %s: %w", name, err)
+					}
+				}
 				converted = value.Clone()
 			} else {
 				converted, err = c.convertUDTFieldValue(declaredType, value)
@@ -418,6 +423,28 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 			return parent.assignValue(container, ast.LetAssignment)
 		},
 	}, nil
+}
+
+
+func validateUDTArrayElementIdentities(c *EvaluationContext, array runtime.Variant, typeName, expectedIdentity string) error {
+	if array.Kind() != runtime.ArrayKind {
+		return fmt.Errorf("%w: expected array of UDT %s, got %s", ErrUDTTypeMismatch, typeName, array.Kind())
+	}
+	if !array.IsArrayAllocated() {
+		return nil
+	}
+	elements, err := array.Elements()
+	if err != nil {
+		return err
+	}
+	for index, element := range elements {
+		if element.Kind() != runtime.UserDefinedKind || !c.matchesUDTValueIdentity(element, typeName, expectedIdentity) {
+			actualName, _ := element.UserDefinedTypeName()
+			actualIdentity, _ := element.UserDefinedTypeIdentity()
+			return fmt.Errorf("%w: element %d requires UDT %s declaration %s, got %s declaration %s", ErrUDTTypeMismatch, index, typeName, expectedIdentity, actualName, actualIdentity)
+		}
+	}
+	return nil
 }
 
 // convertUDTFieldValue applies the declared field type when the receiver has

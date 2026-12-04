@@ -278,3 +278,51 @@ func TestSameNamedUDTArrayElementsRejectValuesFromDifferentProjects(t *testing.T
 		t.Fatalf("stored UDT array element identity = %q, want %q", identity, wantIdentity)
 	}
 }
+
+func TestUDTArrayFieldBulkAssignmentRejectsForeignProjectElements(t *testing.T) {
+	newValue := func(t *testing.T, guid string) (*EvaluationContext, runtime.Variant) {
+		t.Helper()
+		model, err := project.New("ArrayFieldProject")
+		if err != nil {
+			t.Fatal(err)
+		}
+		model.GUID = guid
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.SetProjectIdentity(model.Identity()); err != nil {
+			t.Fatal(err)
+		}
+		module := &ast.Module{
+			Name: "Types",
+			Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatal(err)
+		}
+		value, err := ctx.newUserDefinedValue("Record")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ctx, value
+	}
+	first, firstValue := newValue(t, "{ARRAY-FIELD-PROJECT-A}")
+	second, secondValue := newValue(t, "{ARRAY-FIELD-PROJECT-B}")
+	identity := first.userTypeIdentity("Record")
+
+	sameProject, err := runtime.ArrayWithLowerBound([]runtime.Variant{firstValue}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateUDTArrayElementIdentities(first, sameProject, "Record", identity); err != nil {
+		t.Fatalf("same-project UDT array assignment: %v", err)
+	}
+
+	foreignProject, err := runtime.ArrayWithLowerBound([]runtime.Variant{secondValue}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateUDTArrayElementIdentities(first, foreignProject, "Record", identity); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("foreign-project UDT array assignment = %v, want ErrUDTTypeMismatch", err)
+	}
+}
