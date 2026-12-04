@@ -3709,3 +3709,6 @@
 - 注册表现为 Type+Member+InvokeKind 三层键，同一属性 Get/Put/PutRef 可以共存；方法调用优先 Method，若无 Method 则尝试 PropertyGet，属性读取只选 PropertyGet，Let/Set 分别选 PropertyPut/PropertyPutRef。
 - Setter 的 value 实参按 Type Library 最后一个可见参数名称传递，支持前面的索引参数使用命名实参。
 - `semantic.ExternalArgument.Missing` 已加入并由 BindArguments 保留；显式 Missing 不能用于非 Optional 参数。
+
+- 最新代码提交 `ec4bceeb` 的 Actions #4086 失败，job steps 为空、日志 BlobNotFound；重跑后仍无 steps/logs，不能据此确认 Go 源码失败原因。需要可读 CI 日志或可运行 Go 1.23 的本地/远程 runner。
+- 当前计划统计：479/794（60.3%）。
