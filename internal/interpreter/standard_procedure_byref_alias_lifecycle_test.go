@@ -235,12 +235,17 @@ func TestStandardProcedureAliasedByRefVariantArrayParameters(t *testing.T) {
 }
 
 
-// ByVal Variant arguments must isolate mutable array storage while preserving
-// the caller's original Variant-held array.
-func TestStandardProcedureByValVariantArrayIsolatedFromCaller(t *testing.T) {
+// ByVal Variant array copies isolate value elements while retaining the
+// identity of host objects stored inside the copied array.
+func TestStandardProcedureByValVariantArrayPreservesObjectReferences(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	counter := &udtByValHostCounter{}
+	payload := runtime.Array([]runtime.Variant{runtime.Long(10), runtime.ObjectValue(counter)})
+	if err := ctx.DeclareVariable("payload", payload); err != nil {
+		t.Fatalf("declare caller Variant array: %v", err)
+	}
 	module := &ast.Module{
-		Name: "StandardByValVariantArrayIsolation",
+		Name: "StandardByValVariantArrayObjectIdentity",
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
@@ -251,7 +256,7 @@ func TestStandardProcedureByValVariantArrayIsolatedFromCaller(t *testing.T) {
 				},
 				Body: parseStatementsForContext(
 					"payload(0) = payload(0) + 100\n" +
-						"payload(1) = payload(1) + 200",
+						"payload(1).Increment",
 				),
 			},
 		},
@@ -259,23 +264,32 @@ func TestStandardProcedureByValVariantArrayIsolatedFromCaller(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register standard module: %v", err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("Dim payload As Variant\npayload = Array(10, 20)")); err != nil {
-		t.Fatalf("initialize Variant array: %v", err)
-	}
 	if err := ctx.Execute(parseStatementsForContext("MutateVariantCopy payload")); err != nil {
 		t.Fatalf("invoke ByVal Variant procedure: %v", err)
 	}
-	for expression, want := range map[string]int64{
-		"payload(0)": 10,
-		"payload(1)": 20,
-	} {
-		got, err := ctx.Evaluate(parseExpressionForContext(expression))
-		if err != nil {
-			t.Fatalf("evaluate %s after ByVal Variant call: %v", expression, err)
-		}
-		number, numberErr := got.Int64()
-		if numberErr != nil || number != want {
-			t.Fatalf("%s = %v, %v; want %d because ByVal Variant must isolate array storage", expression, got, numberErr, want)
-		}
+	got, err := ctx.Variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := got.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := first.Int64(); numberErr != nil || number != 10 {
+		t.Fatalf("caller payload(0) = %v, %v; want 10 (ByVal value isolation)", first, numberErr)
+	}
+	second, err := got.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := second.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if object != counter {
+		t.Fatal("ByVal array copy changed the host object reference identity")
+	}
+	if counter.calls != 1 {
+		t.Fatalf("host object Increment calls = %d, want 1 (shared reference identity)", counter.calls)
 	}
 }
