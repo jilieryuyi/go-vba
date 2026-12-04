@@ -97,6 +97,11 @@ func TestValidateHostArrayArgumentMetadataChecksEnumDeclarationIdentity(t *testi
 	if err := ctx.validateHostArrayArgumentMetadata(parameter, base); err != nil {
 		t.Fatalf("matching Enum array metadata rejected: %v", err)
 	}
+	base.ElementDefault, _ = runtime.Long(0).WithEnumType("Mode", "foreign-project.hostenumarray.mode")
+	if err := ctx.validateHostArrayArgumentMetadata(parameter, base); err == nil {
+		t.Fatal("accepted expected Enum metadata identity paired with a foreign element default")
+	}
+	base.ElementDefault, _ = runtime.Long(0).WithEnumType("Mode", identity)
 	base.ElementTypeIdentity = "foreign-project.hostenumarray.mode"
 	if err := ctx.validateHostArrayArgumentMetadata(parameter, base); err == nil {
 		t.Fatal("accepted same-named Enum array from a different declaration")
@@ -132,6 +137,11 @@ func TestValidateHostArrayArgumentMetadataChecksUDTDeclarationIdentity(t *testin
 	if err := ctx.validateHostArrayArgumentMetadata(parameter, base); err != nil {
 		t.Fatalf("matching UDT array metadata rejected: %v", err)
 	}
+	base.ElementDefault = runtime.UserDefinedValueWithIdentity("Record", "foreign-project.hostudtarray.record", map[string]runtime.Variant{"Value": runtime.Long(0)})
+	if err := ctx.validateHostArrayArgumentMetadata(parameter, base); err == nil {
+		t.Fatal("accepted expected UDT metadata identity paired with a foreign element default")
+	}
+	base.ElementDefault = runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(0)})
 	base.ElementTypeIdentity = "foreign-project.hostudtarray.record"
 	if err := ctx.validateHostArrayArgumentMetadata(parameter, base); err == nil {
 		t.Fatal("accepted same-named UDT array from a different declaration")
