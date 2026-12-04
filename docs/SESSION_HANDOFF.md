@@ -5124,3 +5124,5 @@
 - 尚无本地 Go 测试结果；查询 Actions 实际 Runner/steps 后再判断是否执行。
 
 - `InvokePublicProcedure`（ProjectProcedureArgument 外部桥接）也迁移到共享 Host argument planner（`c1ea699`）。目前 source AST planner 与两个 Host/project bridge planner 仍分别保留输入适配层，但位置槽位查找、命名参数规则、Missing/Optional 预检、ParamArray 尾部规则及 ByVal 声明数组限制已统一到同一函数。
+
+- 共享参数规划器补齐 `HasReference`，保留原有 Missing + Reference 非法组合的预检行为；Project 与 Host bridge 均传入引用状态，并新增测试（`6239939`、`d340a86`、`c68ccbe`、`99b0e3a`）。
