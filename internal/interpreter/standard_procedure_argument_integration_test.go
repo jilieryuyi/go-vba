@@ -1455,6 +1455,7 @@ type distinctIdentityArgumentStorage struct {
 type distinctIdentityArgumentReference struct {
 	storage *distinctIdentityArgumentStorage
 	identity string
+	identityCalls int
 	reads int
 	writes int
 }
@@ -1471,6 +1472,7 @@ func (r *distinctIdentityArgumentReference) Write(value runtime.Variant) error {
 }
 
 func (r *distinctIdentityArgumentReference) ArgumentReferenceIdentity() string {
+	r.identityCalls++
 	return r.identity
 }
 
@@ -1502,6 +1504,9 @@ func TestStandardModuleHostByRefDistinctReferencesWithSameIdentityShareOneStage(
 	}
 	if first.reads != 1 || first.writes != 1 || second.reads != 0 || second.writes != 0 {
 		t.Fatalf("reference lifecycle first=%d/%d second=%d/%d; want first 1/1 and second 0/0", first.reads, first.writes, second.reads, second.writes)
+	}
+	if first.identityCalls != 1 || second.identityCalls != 1 {
+		t.Fatalf("identity calls first=%d second=%d, want exactly once per supplied reference", first.identityCalls, second.identityCalls)
 	}
 	if len(updated) != 2 {
 		t.Fatalf("updated argument count = %d, want 2", len(updated))
