@@ -6747,3 +6747,5 @@
 - 未获得本地 Go 测试结果；GitHub Actions Runner 基础设施故障需继续确认，不宣称通过。
 
 - 后续扩展：`InvokePublicProcedure` 也已迁移到 `planHostProcedureArgumentPositions`，因此源码入口、ProjectProcedureArgument 入口和 HostCallArgument 入口现在共享同一套位置/命名参数映射与 Required/Optional/ParamArray 预检。ProjectProcedureArgument 的 ByRef cell 读取仍在规划完成后执行。提交：`c1ea699`。
+
+- 兼容性补正：共享规划输入新增 `HasReference`，保留原 Project/Host 桥接规则：Missing 占位符不能同时携带引用。两种桥接均传递引用存在状态，并新增对应规划器测试。提交：`6239939`、`d340a86`、`c68ccbe`、`99b0e3a`。
