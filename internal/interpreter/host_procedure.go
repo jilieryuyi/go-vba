@@ -52,6 +52,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		inputs[i] = hostArgumentBindingInput{
 			Name: input.Name,
 			Missing: input.Value.Kind() == runtime.MissingKind,
+			HasReference: input.Reference != nil,
 		}
 	}
 	positions, planErr := planHostProcedureArgumentPositions(parameters, inputs, paramArrayIndex, procedure.Name)
