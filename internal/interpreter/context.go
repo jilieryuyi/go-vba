@@ -1084,9 +1084,9 @@ func (c *EvaluationContext) declareAsNew(environment *Environment, declaration *
 	}
 	stored := runtime.Nothing()
 	cell := &variable{
-		name:                  declaration.Name,
-		value:                 stored,
-		declaredObjectType:    declaration.Type.Name,
+		name:                   declaration.Name,
+		value:                  stored,
+		declaredObjectType:     declaration.Type.Name,
 		declaredObjectIdentity: c.declaredObjectIdentity(declaration.Type),
 		readValue: func() (runtime.Variant, error) {
 			if stored.Kind() == runtime.NothingKind {
