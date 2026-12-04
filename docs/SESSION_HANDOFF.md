@@ -6690,3 +6690,12 @@
 - 断言主错误与 panic payload 的 errors.Is 链、结构化 `HostArgumentAdapterPanicError` 操作名、RollbackErrors 输入位置、`StorageMayBeInconsistent()`，并检查 bounds、element default、数组元素值及标量参数未改变。
 - 最新测试提交：`c2f77afb729e85bc7899e1178d09aba83b6ed949`；尚无 push workflow run，且本轮未执行本地 Go 工具链，不能声称测试通过。
 - 下一步：继续覆盖初始 VersionedArray CAS panic 后的未知提交状态及多 location 后续补偿继续性；同时恢复可诊断 Go 1.23 CI。
+
+
+## 2026-12-05 — Initial VersionedArray CAS panic / unknown commit outcome
+
+- 新增 `TestHostProcedureVersionedArrayInitialCASPanicReportsUnknownCommitOutcome`，注入 CAS 底层已完成 Value + metadata + version 更新后 Adapter panic，模拟写入结果未知且 next token 丢失。
+- 断言主错误保留 `HostArgumentAdapterPanicError` 和原始 panic；`RollbackErrors` 记录当前数组 location 不可安全补偿；`StorageMayBeInconsistent()` 为 true。
+- 断言不使用旧 token 进行第二次 CAS（总 CAS 次数 1），Host 已发生的数组更新保持，后续 scalar location 不写回。
+- 测试提交：`8abbecf12dcc121ef79f6ec52595a088229d9889`；尚无对应 push workflow run；本轮没有本地 gofmt/compile/test/race/vet 证据。
+- 下一步：补齐多 location 提交序列中第二个 VersionedArray CAS panic、前序已提交数组的逆序补偿与 panic/冲突组合；随后推进 Err/On Error/Resume 语义链。
