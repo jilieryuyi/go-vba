@@ -6638,3 +6638,13 @@
 - 新增多位置测试，覆盖先提交、后续冲突、补偿实际恢复原值但未返回新 token 的情况。
 - 错误同时保留原始版本冲突与 ErrHostArgumentVersionTokenInvalid；RollbackErrors 标记对应 Host location 的补偿状态不确定。
 - 测试提交：2f344213fd33d8fd9bbdf409bbb14a77371fe0c2。
+
+
+## 2026-12-05 — VersionedArray 原子快照 metadata 漂移回归
+
+- 新增 `changingSnapshotMetadataArrayReference`，让 Host 的 `ArrayMetadata()` 预检结果与 `ReadArrayWithMetadataAndVersion()` 原子快照返回的 metadata 不同。
+- 新增 `TestHostProcedureVersionedArrayRejectsMetadataChangedAfterPreflight`：验证解释器在 VBA 执行前拒绝 metadata 漂移，不进行 CAS，不写入后续 Host 标量参数，并保留原始数组 bounds。
+- 测试提交：`eb91f608ca14e04447adfe28eee6d55be4c0b398`。
+- 本轮未执行本地 gofmt、定向测试、全量测试、race 或 vet；不得将测试代码已提交视为通过。
+- 最近 push workflow #5981（Run `47431726441`）显示 failure；Jobs API 的 `steps` 与 `logs_url` 均为空，无法定位失败阶段。
+- 下一步：补充 snapshot metadata 中 Fixed、ElementTypeIdentity、ObjectTypeName/ObjectTypeIdentity 的漂移矩阵，确认声明预检与原子快照对每个字段均做对称比较；之后继续验证 lease/versioned wrapper 的共同事务句柄契约。恢复可诊断 CI 或取得本地 Go 执行环境后，优先执行 gofmt、定向测试、全量测试、race 与 vet。
