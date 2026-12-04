@@ -3802,3 +3802,16 @@
 - 尚未在本地 Go 环境执行格式化或测试。需要运行 `gofmt -w internal/interpreter/context.go internal/interpreter/external_registry.go internal/interpreter/external_registry_test.go`、`go test ./internal/interpreter ./internal/semantic ./internal/typelib`、`go test ./...` 和 `go vet ./...`。GitHub Actions 若无 runner steps，不视为测试结果。
 
 - 后续边界修正：Enum 常量转换也接受 Byte 载荷（并检查其 32 位范围），避免无符号 8 位值被误判为非整数；提交 `5006237`。
+
+ 
+## 2026-12-04 — Type Library CoClass 工厂与对象创建入口
+
+- 新增 `EvaluationContext.RegisterTypeLibraryCoClassFactory(library, coClassName, progID, factory)`，将经过验证的 CoClass 注册到现有 object factory registry。
+- 注册时校验目标类型确实是 `KindCoClass`、具有 CLSID、声明默认接口，且默认接口存在并且是 Interface/Dispatch 类型。
+- 注册别名包括 CoClass 名称、CLSID 和可选 ProgID；所有别名先统一预检冲突，再一次性写入，避免重复工厂导致部分别名发布。
+- 新增 `CoClassActivation` 元数据，工厂回调可获得 Type Library identity/name、CoClass name、CLSID 和 default interface；实际 COM/Office 激活仍由宿主 Adapter 实现。
+- 激活返回对象必须实现 `runtime.ObjectTypeProvider`，并匹配默认接口名或通过 `runtime.ObjectInterfaceProvider.ImplementsVBAType` 声明支持默认接口。
+- 已接入现有 `New CoClassName` 和 CLSID/ProgID factory alias；新增 `CreateObject("ProgID")` 内建入口，但它只激活已显式注册的 Adapter factory，不调用系统 COM、不创建隐式进程内 COM 服务。
+- 新增测试覆盖类名、CLSID、ProgID、New、CreateObject、默认接口校验及注册失败不发布别名。
+- 实现提交：`31689f1`、`8c3ec1b`、`29f2025`；测试提交：`860fe19`、`e1a629c`、`7d1de18`。
+- 验证仍待可用 Go 1.23 环境：执行 gofmt、`go test ./internal/interpreter ./internal/typelib ./internal/semantic`、`go test ./...`、`go vet ./...`。不得将没有执行步骤的 GitHub Actions failure 解释为源码测试失败或通过。
