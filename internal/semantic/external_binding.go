@@ -13,6 +13,7 @@ type ExternalArgument struct {
 	Name    string
 	Value   any
 	Missing bool
+	Reference any
 }
 
 // BoundExternalArgument is one parameter slot after signature binding.
@@ -23,6 +24,7 @@ type BoundExternalArgument struct {
 	Value     any
 	Missing   bool
 	Variadic  []any
+	Reference any
 }
 
 // BoundExternalMember is the immutable call descriptor produced from a
@@ -174,6 +176,7 @@ func (bound *BoundExternalMember) BindArguments(arguments []ExternalArgument) ([
 		}
 		slots[parameterIndex].Value = argument.Value
 		slots[parameterIndex].Missing = argument.Missing
+		slots[parameterIndex].Reference = argument.Reference
 		assigned[parameterIndex] = true
 	}
 	for _, index := range visible {
