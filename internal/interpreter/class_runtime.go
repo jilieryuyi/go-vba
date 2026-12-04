@@ -1587,6 +1587,38 @@ func (o *classInstance) AssignPropertyWithNamedArguments(name string, supplied [
 	return updated, err
 }
 
+// DefaultMemberName returns the registered VBA default member for host
+// adapters without exposing the class definition.
+func (o *classInstance) DefaultMemberName() (string, error) {
+	if err := o.ensureAlive(); err != nil {
+		return "", err
+	}
+	if o.class == nil || o.class.defaultMember == "" {
+		return "", fmt.Errorf("%w: class %s has no default member", ErrUnknownProcedure, o.VBATypeName())
+	}
+	return o.class.defaultMember, nil
+}
+
+// InvokeDefaultMemberWithNamedArguments invokes the class default member using
+// the same Optional, ParamArray, named-argument, and ByRef write-back rules.
+func (o *classInstance) InvokeDefaultMemberWithNamedArguments(arguments []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	name, err := o.DefaultMemberName()
+	if err != nil {
+		return runtime.Variant{}, cloneHostCallArguments(arguments), err
+	}
+	return o.InvokeMemberWithNamedArguments(name, arguments)
+}
+
+// AssignDefaultPropertyWithNamedArguments assigns through a default Property
+// Let/Set while preserving the unified named-argument and ByRef contract.
+func (o *classInstance) AssignDefaultPropertyWithNamedArguments(arguments []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error) {
+	name, err := o.DefaultMemberName()
+	if err != nil {
+		return cloneHostCallArguments(arguments), err
+	}
+	return o.AssignPropertyWithNamedArguments(name, arguments, kind)
+}
+
 // InvokeMemberWithWriteBack invokes a class member using host-supplied positional
 // values and returns updated copies of arguments whose declared parameters are
 // ByRef. The caller can explicitly apply those values to its own storage.
