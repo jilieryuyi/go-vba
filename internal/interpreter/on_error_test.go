@@ -827,3 +827,69 @@ func TestOnErrorResumeLabelClearsErrAndResolvesCaseInsensitively(t *testing.T) {
 		t.Fatal("handler must be inactive after Resume label")
 	}
 }
+
+
+func TestCallerResumeNextPreservesNestedErrRaiseMetadata(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"capturedNumber": runtime.Long(0),
+		"capturedSource": runtime.String(""),
+		"capturedDescription": runtime.String(""),
+		"lastRaisedDescription": runtime.String(""),
+		"continued": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Name: "NestedErrMetadata", Declarations: []ast.Declaration{
+		procedure("RaiseInChild", ast.SubProcedure, nil, nil,
+			"Err.Raise 782, \"Nested.Child.Source\", \"nested procedure failure\""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"RaiseInChild()\n" +
+			"capturedNumber = Err.Number\n" +
+			"capturedSource = Err.Source\n" +
+			"capturedDescription = Err.Description\n" +
+			"lastRaisedDescription = Error()\n" +
+			"continued = 42",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("caller Resume Next should handle nested Err.Raise: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"capturedNumber": 782,
+		"continued": 42,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"capturedSource": "Nested.Child.Source",
+		"capturedDescription": "nested procedure failure",
+		"lastRaisedDescription": "nested procedure failure",
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
+	if !ctx.resumeNext {
+		t.Fatal("caller Resume Next mode should remain active after handling nested procedure failure")
+	}
+	if len(ctx.callStack) != 0 {
+		t.Fatalf("nested call stack leaked after Resume Next: %+v", ctx.callStack)
+	}
+}
