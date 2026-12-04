@@ -1,3 +1,15 @@
+# 2026-12-04 多目标数组操作事务一致性
+
+- `executeReDim`：增加 cell 去重检查，拒绝同一变量在一个 ReDim 列表重复出现；保留先预检全部目标再提交的行为。
+- `executeErase`：由逐个修改改为预检、暂存、提交；先解析全部目标、验证 Array 类型并计算 Erase 结果，再写入。提交失败时逆序恢复已提交 cell；外部 host setter 仍可能存在不可逆副作用。
+- 新增 `TestMultiTargetReDimPreserveAndDuplicateValidation`：两个数组在同一 ReDim Preserve 中扩展并保留既有元素，重复 ReDim 目标失败且原边界不变。
+- 新增 `TestMultiTargetErasePreflightsAllTargets`：后续非数组目标失败时前序数组不被清空；合法动态/固定数组联合 Erase；重复 Erase 目标拒绝且原值不变。
+- 代码提交：`baaf29d58f51c92d55aa389bf52a2d859595972b`；测试提交：`f3390f3354c8a07e6ec70729ddb48b1d001eb22b`。
+- Actions Run `47311742734` / Job `144968579545` 为 failure；Steps API 返回空数组，日志下载返回 BlobNotFound。不能据此判断具体失败原因；本轮未能本地运行 Go 测试或 gofmt，不作通过声明。
+- 下一步：继续定位 CI 日志服务/runner 问题；检查 class field、module/global array setter 回调的提交失败恢复；推进跨 Project Enum/UDT 数组声明身份拒绝测试。
+ 
+---
+
 # 2026-12-04 多目标 ReDim 预检与原子性
 
 - 修改 `internal/interpreter/arrays.go` 的 `executeReDim`：先解析全部目标、读取当前数组、求值 bounds、执行 Variant ReDim，并在隔离的 variable 副本上验证声明类型规范化；所有目标预检通过后再提交。
