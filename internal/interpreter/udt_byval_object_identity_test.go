@@ -294,3 +294,49 @@ func TestByRefVariantArrayForwardsNestedUDTMutationAcrossProcedureFrames(t *test
 		t.Fatalf("caller values(0).Count = %v, %v; want 15 after nested ByRef forwarding", count, numberErr)
 	}
 }
+
+
+func TestByRefUDTFieldInsideVariantArrayElementWritesBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	values := runtime.Array([]runtime.Variant{
+		runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+			"Count": runtime.Long(12),
+		}),
+	})
+	if err := ctx.DeclareVariable("values", values); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "ByRefUDTFieldInsideVariantArray",
+		Declarations: []ast.Declaration{
+			procedure("IncrementField", ast.SubProcedure,
+				[]*ast.Parameter{{
+					Name: "value", Passing: ast.ByRef,
+					Type: &ast.TypeReference{Name: "Long"},
+				}}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute([]ast.Statement{
+		&ast.ExpressionStatement{Expression: parseExpressionForContext("IncrementField values(0).Count")},
+	}); err != nil {
+		t.Fatalf("pass nested UDT field as ByRef argument: %v", err)
+	}
+	got, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := got.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := record.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := count.Int64(); numberErr != nil || number != 13 {
+		t.Fatalf("caller values(0).Count = %v, %v; want 13 after ByRef field write-back", count, numberErr)
+	}
+}
