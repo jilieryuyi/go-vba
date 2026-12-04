@@ -1,3 +1,14 @@
+## 2026-12-05 — Mixed Array + Scalar Lease/Versioned capability composition
+
+- 新增 `TestHostProcedureCombinesArrayAndScalarLeasesInOneTransaction`（`internal/interpreter/host_procedure_versioned_array_test.go`）：一次 VBA 调用包含数组 Lease alias + versioned array alias，以及标量 Lease alias + versioned scalar alias；每组 alias 使用独立 ByRef identity，但都声明相同的非空 Host transaction identity。
+- 成功路径断言数组和标量各自完成一次快照/CAS，标量选择了预期 versioned provider，两组 Lease 均在调用结束后释放，Host 数组元素和标量值均符合 VBA 计算结果。
+- 该用例验证的是跨类型、多 ByRef location 的能力组合；当前实现对每个 ByRef identity 分别校验 Lease 与 Versioned provider 的 transaction identity，不把不同 location 强制合并为一个全局事务，也不声称跨 location 原子提交。
+- 测试提交：`f19bd5fed02b864d921a9e90ff546537b6b9cd4d`。
+- CI Run #6128（Go 1.23）报告 failure，但 Jobs API 仍返回 `steps=null` 且无日志 URL，无法区分 gofmt、go test、vet 或 runner 故障；本轮未获得本地测试执行环境，验收仍未确认。
+- 后续：为该混合用例增加 Lease/Versioned transaction identity mismatch 的跨类型矩阵；补充 Lease 缺少 identity interface 的拒绝测试；继续审查多个 location 的 lease acquire/release 顺序与失败聚合。
+
+---
+
 ## 2026-12-05 — Mixed versioned Array + Scalar ByRef commit/compensation
 
 - 在 `internal/interpreter/host_procedure_versioned_array_test.go` 新增 `TestHostProcedureCommitsVersionedArrayAndScalarTogether`：同一 VBA 过程同时修改 versioned array 与 versioned scalar，分别断言数组快照/CAS 和标量 CAS 成功一次，Host 值均正确提交。
