@@ -2,7 +2,7 @@
 
 - `standard_procedure_byref_byval_test.go` 新增 ByRef 常量/表达式实参拒绝测试，并检查拒绝后调用方变量未改变。
 - 新增命名实参 `Increment value:=counter` 的写回测试，验证命名参数路径仍绑定调用方 cell。
-- 提交：`fce8ba4f52711b0996b76a2ab515dbbb25e75d8d`；CI 尚无可见 Go Runner 执行结果。
+- 提交：`fce8ba4f52711b0996b76a2ab515dbbb25e75d8d`；首次 CI Job 没有 steps/logs，已重跑失败 Job，Run `47270025086` 当前 queued（attempt 2），仍待执行结果。
 - 下一步：复核命名参数/Optional/Missing 的参数位置计划与 ByRef cell 绑定交界，补齐多参数调用中后续参数绑定失败时的无副作用保证；再进入宿主过程 ByRef 写回错误语义。
 
 ---
