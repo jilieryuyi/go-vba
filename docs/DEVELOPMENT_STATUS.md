@@ -1,3 +1,13 @@
+# 2026-12-04 普通过程 ByRef 命名参数与非变量实参约束
+
+- 继续扩展 `internal/interpreter/standard_procedure_byref_byval_test.go`。
+- 新增 `TestStandardProcedureByRefRejectsNonVariableArguments`：分别传入常量和算术表达式，确认不能满足 ByRef 参数，且调用方变量保持原值。
+- 新增 `TestStandardProcedureNamedByRefArgumentWritesBack`：通过 `Increment value:=counter` 命名参数调用，断言 ByRef 修改写回调用方变量。
+- 本轮仍是运行时行为回归测试，没有修改生产代码；提交：`fce8ba4f52711b0996b76a2ab515dbbb25e75d8d`。
+- GitHub Actions 尚未提供该提交的 Runner 结果；以上用例均待执行验收。
+
+---
+
 # 2026-12-04 普通过程 ByRef 同一实参别名语义
 
 - 扩展 `internal/interpreter/standard_procedure_byref_byval_test.go`，新增 `TestStandardProcedureByRefArgumentsPreserveAliasing`。
