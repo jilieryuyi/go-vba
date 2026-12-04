@@ -78,6 +78,17 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 	if statement == nil || len(statement.Targets) == 0 {
 		return ErrUnsupportedStatement
 	}
+
+	// Resolve, validate and allocate every target before mutating any cell.
+	// A later invalid target or invalid bound must not leave earlier arrays
+	// partially resized by the same ReDim statement.
+	type pendingResize struct {
+		cell     *variable
+		name     string
+		previous runtime.Variant
+		resized  runtime.Variant
+	}
+	pending := make([]pendingResize, 0, len(statement.Targets))
 	for _, target := range statement.Targets {
 		if target == nil {
 			return ErrUnsupportedStatement
@@ -94,7 +105,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		}
 		targetName := target.Name
 		if target.Target != nil && targetName == "" {
-			targetName = "UDT array field"
+			targetName = "array target"
 		}
 		if cell.arrayFixed {
 			return fmt.Errorf("%w: ReDim cannot resize fixed array %s", ErrInvalidAssignment, targetName)
@@ -114,9 +125,33 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		if err != nil {
 			return fmt.Errorf("ReDim %s: %w", targetName, err)
 		}
-		if err := cell.assignValue(resized, ast.LetAssignment); err != nil {
-			return err
+
+		// Run the cell's declaration/type normalization against an isolated
+		// copy now, so a type/assignment error is discovered before commit.
+		staged := *cell
+		staged.readValue = nil
+		staged.writeValue = nil
+		staged.value = current.Clone()
+		if err := staged.assignValue(resized, ast.LetAssignment); err != nil {
+			return fmt.Errorf("ReDim %s: %w", targetName, err)
 		}
+		pending = append(pending, pendingResize{
+			cell: cell, name: targetName, previous: current, resized: staged.value.Clone(),
+		})
+	}
+
+	committed := make([]pendingResize, 0, len(pending))
+	for _, item := range pending {
+		if err := item.cell.assignValue(item.resized, ast.LetAssignment); err != nil {
+			// Restore earlier cells if a backing cell rejects its write. This
+			// covers interpreter-owned variables and class fields; external
+			// host setters may still have irreversible side effects.
+			for i := len(committed) - 1; i >= 0; i-- {
+				_ = committed[i].cell.assignValue(committed[i].previous, ast.LetAssignment)
+			}
+			return fmt.Errorf("ReDim %s: %w", item.name, err)
+		}
+		committed = append(committed, item)
 	}
 	return nil
 }
