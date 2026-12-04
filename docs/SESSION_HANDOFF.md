@@ -3617,3 +3617,6 @@
 - 限制：只做结构切片复制；`Member.Value` / `Parameter.Default` 是不透明 `any`，未做任意对象深拷贝。宿主 Provider 必须保证这些 payload 不可变，或自行提供副本。
 - 当前 CI 的失败记录仍表现为 `runner_id=0`、`steps=[]`，没有 Go 测试执行证据；本轮不宣称测试通过。
 - 下一步：实现 BoundHostMember / AutomationCall，将 Semantic Member 的 DISPID、InvokeKind、参数签名传入运行时；再补 Property Get/Put/PutRef 与 ByRef 参数引用回写。
+
+- 回归测试同步调整：`TestRegistryRegistersAndLoadsByIdentity` 不再要求返回注册时的原始指针，而是验证 identity 相同且返回值独立；提交 `9c13a338`。
+- 按 DEVELOPMENT_PLAN 复选框重新统计：451/752（60.0%）；仅为任务登记完成率。
