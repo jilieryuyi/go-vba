@@ -1,3 +1,12 @@
+## 2026-12-04 — Host 对象数组元数据约束
+
+- 收紧 `runtime.ArrayArgumentMetadata.Validate()`：一旦声明 `ObjectTypeName`，必须同时提供非空 `ObjectTypeIdentity`，且 `ElementDefault` 必须为 `Nothing`；保留“identity 不可脱离 type name 存在”的反向约束。
+- 原因：对象数组的默认元素语义固定为 `Nothing`，而仅靠类型名称无法跨 VBA Project 唯一识别类声明。此校验在 Host Read 前运行，避免不完整声明进入数组快照/写回阶段。
+- 新增 `TestArrayArgumentMetadataValidatesObjectElementDeclaration`，覆盖合法声明、缺失身份、错误默认值。
+- 提交：`c39bef9`、`1c4fed4`、`70dfc65`。未获得 Go 测试/CI 结果。
+
+---
+
 ## 2026-12-04 — Host 固定对象数组 Erase 回归
 
 - 新增 `TestStandardModuleHostByRefFixedObjectArrayErasePreservesDeclarationAndNothing`：注册 `Range` 类模块，构造带对象声明名称/identity 的固定 Host 数组，经标准模块 ByRef 入口执行 `Erase items`。
