@@ -686,3 +686,196 @@ func TestHostProcedureSuccessfulReDimPreserveKeepsArrayDeclarationMetadata(t *te
 		t.Fatalf("Host metadata after second invocation = %#v, want %#v", storage.metadata, wantMetadata)
 	}
 }
+
+
+func TestHostProcedureTypedArrayAliasesInvokeAndWriteBackOnce(t *testing.T) {
+	for _, kind := range []string{"Enum", "UDT"} {
+		t.Run(kind, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{
+				Name: "HostTypedAlias" + kind,
+				Kind: ast.StandardModule,
+			}
+			var typeRef *ast.TypeReference
+			var body string
+			if kind == "Enum" {
+				module.Declarations = []ast.Declaration{
+					&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+				}
+				typeRef = &ast.TypeReference{Name: "Mode"}
+				body = "second(1) = 2"
+			} else {
+				module.Declarations = []ast.Declaration{
+					&ast.UserTypeDeclaration{Name: "Record", Access: ast.PublicAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+				}
+				typeRef = udtType("Record")
+				body = "second(1).Value = 77"
+			}
+			module.Declarations = append(module.Declarations, procedure("MutateAlias", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: typeRef, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: typeRef, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, body))
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			ctx.currentModule = ctx.modules[normalizeIdentifier(module.Name)]
+			var identity string
+			var elementDefault runtime.Variant
+			if kind == "Enum" {
+				_, identity = ctx.declaredEnumType(typeRef)
+				var err error
+				elementDefault, err = runtime.Long(0).WithEnumType("Mode", identity)
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				identity = ctx.userTypeIdentity("Record")
+				elementDefault = runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{
+					"Value": runtime.Long(0),
+				})
+			}
+			if identity == "" {
+				t.Fatal("typed array declaration identity is empty")
+			}
+			bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+			value, err := runtime.ArrayWithBounds(bounds, elementDefault)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if kind == "Enum" {
+				initial, tagErr := runtime.Long(1).WithEnumType("Mode", identity)
+				if tagErr != nil {
+					t.Fatal(tagErr)
+				}
+				if err := value.SetArrayAt([]int64{0}, initial); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				initial := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(11)})
+				if err := value.SetArrayAt([]int64{0}, initial); err != nil {
+					t.Fatal(err)
+				}
+			}
+			storage := &hostArrayLifecycleTestReference{
+				identity: "typed-alias-" + strings.ToLower(kind),
+				value: value,
+				metadata: runtime.ArrayArgumentMetadata{
+					ElementDefault: elementDefault,
+					Bounds: bounds,
+					ElementTypeIdentity: identity,
+				},
+			}
+			first := &transactionalHostArrayAliasReference{storage: storage, identity: storage.identity, arrayIdentity: storage.identity}
+			second := &transactionalHostArrayAliasReference{storage: storage, identity: storage.identity, arrayIdentity: storage.identity}
+
+			_, updated, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "MutateAlias", []HostCallArgument{
+				{Value: runtime.Empty(), Reference: first},
+				{Value: runtime.Empty(), Reference: second},
+			})
+			if err != nil {
+				t.Fatalf("invoke aliased %s array parameters: %v", kind, err)
+			}
+			if storage.reads != 1 || storage.writes != 1 {
+				t.Fatalf("physical Host reads/writes = %d/%d, want 1/1", storage.reads, storage.writes)
+			}
+			if first.readCalls != 1 || first.writeCalls != 1 || second.readCalls != 0 || second.writeCalls != 0 {
+				t.Fatalf("wrapper reads/writes first=%d/%d second=%d/%d; want first 1/1 and second 0/0", first.readCalls, first.writeCalls, second.readCalls, second.writeCalls)
+			}
+			if first.metadataCalls+second.metadataCalls != 1 || first.identityCalls != 1 || second.identityCalls != 1 {
+				t.Fatalf("metadata/identity sampling = %d; identities=%d/%d, want 1 and 1/1", first.metadataCalls+second.metadataCalls, first.identityCalls, second.identityCalls)
+			}
+			if len(updated) != 2 {
+				t.Fatalf("updated argument count = %d, want 2", len(updated))
+			}
+			updatedElement, err := updated[0].Value.ArrayAt([]int64{1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if kind == "Enum" {
+				name, gotIdentity, tagged := updatedElement.EnumType()
+				number, numberErr := updatedElement.Int64()
+				if !tagged || !strings.EqualFold(name, "Mode") || gotIdentity != identity || numberErr != nil || number != 2 {
+					t.Fatalf("updated Enum element = %v (%q/%q/%v), %v; want Mode identity %q value 2", updatedElement, name, gotIdentity, tagged, numberErr, identity)
+				}
+			} else {
+				name, nameErr := updatedElement.UserDefinedTypeName()
+				gotIdentity, identityErr := updatedElement.UserDefinedTypeIdentity()
+				field, fieldErr := updatedElement.Field("Value")
+				number, numberErr := field.Int64()
+				if nameErr != nil || !strings.EqualFold(name, "Record") || identityErr != nil || gotIdentity != identity || fieldErr != nil || numberErr != nil || number != 77 {
+					t.Fatalf("updated UDT element = %v, identity=%q/%v, field=%v/%v; want Record identity %q Value=77", updatedElement, gotIdentity, identityErr, field, numberErr, identity)
+				}
+			}
+			if !reflect.DeepEqual(storage.metadata.Bounds, bounds) || storage.metadata.ElementTypeIdentity != identity {
+				t.Fatalf("Host metadata changed unexpectedly: %#v", storage.metadata)
+			}
+		})
+	}
+}
+
+func TestHostProcedureRejectsVariantAndTypedArrayAliasesBeforeRead(t *testing.T) {
+	for _, kind := range []string{"Enum", "UDT"} {
+		t.Run(kind, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{Name: "HostMixedAlias" + kind, Kind: ast.StandardModule}
+			var typed *ast.TypeReference
+			var elementDefault runtime.Variant
+			var identity string
+			if kind == "Enum" {
+				module.Declarations = []ast.Declaration{
+					&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+				}
+				typed = &ast.TypeReference{Name: "Mode"}
+			} else {
+				module.Declarations = []ast.Declaration{
+					&ast.UserTypeDeclaration{Name: "Record", Access: ast.PublicAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+				}
+				typed = udtType("Record")
+			}
+			module.Declarations = append(module.Declarations, procedure("RejectMixedAliases", ast.SubProcedure, []*ast.Parameter{
+				{Name: "untyped", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByRef, IsArray: true},
+				{Name: "typed", Type: typed, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "typed(0) = typed(0)"))
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatal(err)
+			}
+			ctx.currentModule = ctx.modules[normalizeIdentifier(module.Name)]
+			if kind == "Enum" {
+				_, identity = ctx.declaredEnumType(typed)
+				var err error
+				elementDefault, err = runtime.Long(0).WithEnumType("Mode", identity)
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				identity = ctx.userTypeIdentity("Record")
+				elementDefault = runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(0)})
+			}
+			bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+			value, err := runtime.ArrayWithBounds(bounds, elementDefault)
+			if err != nil {
+				t.Fatal(err)
+			}
+			storage := &hostArrayLifecycleTestReference{
+				identity: "mixed-alias-" + strings.ToLower(kind),
+				value: value,
+				metadata: runtime.ArrayArgumentMetadata{ElementDefault: elementDefault, Bounds: bounds, ElementTypeIdentity: identity},
+			}
+			first := &transactionalHostArrayAliasReference{storage: storage, identity: storage.identity, arrayIdentity: storage.identity}
+			second := &transactionalHostArrayAliasReference{storage: storage, identity: storage.identity, arrayIdentity: storage.identity}
+			_, _, err = ctx.InvokePublicProcedureWithHostArguments(module.Name, "RejectMixedAliases", []HostCallArgument{
+				{Value: runtime.Empty(), Reference: first},
+				{Value: runtime.Empty(), Reference: second},
+			})
+			if err == nil || !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("mixed Variant/%s aliases error = %v, want ErrUnsupportedArgument", kind, err)
+			}
+			if storage.reads != 0 || storage.writes != 0 || first.readCalls+second.readCalls+first.writeCalls+second.writeCalls != 0 {
+				t.Fatalf("mixed aliases reached Host storage: physical reads/writes=%d/%d wrappers=%d/%d/%d/%d", storage.reads, storage.writes, first.readCalls, first.writeCalls, second.readCalls, second.writeCalls)
+			}
+			if first.metadataCalls+second.metadataCalls != 1 {
+				t.Fatalf("metadata samples = %d, want one shared preflight snapshot", first.metadataCalls+second.metadataCalls)
+			}
+		})
+	}
+}
