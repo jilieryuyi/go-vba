@@ -9,6 +9,8 @@
 
 - 边界补充：FACILITY_CONTROL HRESULT 若低 16 位编码的 VBA 错误号为 0（例如 `0x800A0000`），现在返回未识别，避免把无效错误号 0 当成已映射错误；新增对应边界测试。修正提交：`ddcd93e`、`4f43dce`。该补充同样尚未获得 CI 执行证据。
 
+- 后续修订：拒绝 `0x800A0000` 这类 FACILITY_CONTROL 低字为 0 的无效 VBA 错误号；修正 HRESULTError / HostError API 注释，并整理新增测试格式。相关提交：`ddcd93e`、`4f43dce`、`3027d34`、`ab140bf`、`60a358e`。最新代码提交 `60a358e` 仍无 push workflow run，combined status 为空；格式与测试执行状态均未得到 CI 证实。
+
 ---
 
 ## 2026-12-05 — Err.Raise 省略参数的跨过程再抛出
