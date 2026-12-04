@@ -6716,3 +6716,11 @@
 - 断言主错误定位第三个参数；`RollbackErrors` 同时保留参数 2、参数 1 的冲突并按逆序提交顺序排列；`StorageMayBeInconsistent()` 为 true；外部写入和值 bounds 保留。
 - 测试提交：`b5b3a8ebcc3f7dc717ef1ad63b8b08e4359aa2a6`。Run #6078 failure，GitHub Jobs API 未提供 steps/logs；没有本地 gofmt/compile/test/race/vet 证据。
 - 下一步：检查 `On Error`、`Resume`、`Err` 在 lexer/parser/AST/interpreter 中的实际实现与缺口，优先补齐一个可执行语义闭环，而非继续只扩展 Host 故障测试。
+
+
+## 2026-12-05 — Err.Clear history lifecycle regression
+
+- 新增 `TestErrClearResetsPublicPropertiesButPreservesLastRaisedError`，覆盖 Err.Raise → Err.Clear → 读取公开 Err 属性 → `Error()` 无参调用的完整 VBA 执行链。
+- 公开 Number/Description/Source/HelpFile/HelpContext 应清空；最近一次引发错误记录应保留，供 Error() 返回描述。
+- 测试提交：`b5c657a3f61731595640554bbde64fafda6d79d3`。未执行本地 gofmt/compile/test/race/vet。
+- 下一步：在现有 On Error/Resume 语义覆盖基础上，检查 `Resume` 目标和标签边界、handler-active 错误传播；优先补齐能发现状态机偏差的集成用例。
