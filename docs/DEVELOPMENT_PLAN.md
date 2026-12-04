@@ -2051,3 +2051,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 为引用项目导入的 Enum/UDT 数组增加同等回归覆盖，并验证 ByRef 绑定。
 - **当前进展：** 新增 Class 字段多目标 ReDim/Erase writer 失败回滚测试；修复数组元素 l-value 未携带声明 Enum Identity 的问题；新增跨 Project 同名 Enum/UDT 数组身份测试。CI Run `47313373080` 失败，但 Job Steps/日志接口仍无诊断内容，尚未验收。
 - **验收：** Go 1.23 下新增回归、全量 `go test ./...`、`go vet ./...` 通过。
+
+
+### P6-HOST-BYREF-ALIAS-IDENTITY — Host ByRef 引用别名一致性
+- [ ] 为 Host ArgumentReference 定义可选且稳定的引用身份契约；无法提供身份的引用必须保持独立绑定，不得按值或不安全反射推断别名。
+- [ ] 同一调用中多个 ByRef 形参绑定到同一引用时，过程帧内必须共享同一暂存单元，读写顺序与 VBA 别名语义一致，并避免重复提交。
+- [ ] 不同引用保持隔离；混合 ByRef/ByVal、命名参数重排、Optional/ParamArray 和写回失败路径均有明确行为。
+- [ ] 通过真实 VBA 源码驱动的 Host 成员调用/索引属性调用测试验证别名、返回参数快照和失败恢复边界。
+- **验收：** 定向测试、全量 `go test ./...`、`go vet ./...` 通过；对 Host 无法表达引用身份的情况记录明确限制。
