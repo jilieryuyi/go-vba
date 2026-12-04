@@ -1,3 +1,12 @@
+## 2026-12-04 — Host 数组部分写入失败恢复
+
+- 扩展 Host 数组测试引用，支持模拟 `Write` 已经改变外部值/边界后才返回错误的情况。
+- 新增 `TestStandardModuleHostByRefArrayPartialWriteFailureRestoresOriginal`：在 Host 写入先应用扩容数组、再报告错误的情况下，验证解释器会对当前失败引用也执行恢复写入，最终恢复原 bounds、元数据 bounds 和原元素值。
+- 同时保留单数组 ReDim Preserve 回滚、双数组跨引用回滚覆盖。提交：`becb745`、`3cc7f8d`、`30c18e6`。
+- 最近可见 Actions run `47371241889`、`47371308185` 均为 failure，job API 显示 `runner_id=0`、空 steps，日志 BlobNotFound；无法从现有反馈判断源码测试结果。`30c18e6` 暂未返回 push run。
+
+---
+
 ## 2026-12-04 — Host ReDim Preserve 失败回滚覆盖
 
 - 新增 `TestStandardModuleHostByRefArrayReDimPreserveWriteFailureRestoresBoundsAndElements`：Host 首次写回失败后验证原始数组 bounds 与保留元素恢复，Host 访问次数为 Read 1 / Write 2（失败提交 + 恢复）。
