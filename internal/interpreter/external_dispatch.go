@@ -82,6 +82,9 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 				argument.Variadic[j] = value.Clone()
 			}
 		}
+		if parameter.ByReference && !slot.Missing && slot.Reference == nil {
+			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: ByRef parameter %q has no caller storage reference", parameter.Name)
+		}
 		if slot.Reference != nil {
 			reference, ok := slot.Reference.(runtime.DispatchReference)
 			if !ok {
