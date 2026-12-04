@@ -6449,3 +6449,5 @@
 - Aliased ByRef array coverage: the same dynamic array passed to two ByRef parameters is mutated and resized through both aliases; caller-visible element values and bounds are asserted. Commit: `2f814ca`. Devlog: `docs/DEVLOG_2026-12-04_ALIASED_BYREF_ARRAYS.md`.
 
 - Aliased ByRef array lifecycle extension: added `TestStandardProcedureAliasedByRefArrayEraseAndReallocate`; one alias executes `Erase`, the other performs a fresh non-zero-based `ReDim` and writes elements. Caller-visible bounds and values are asserted. Commit: `4870a02`. Devlog: `docs/DEVLOG_2026-12-04_ALIASED_BYREF_ARRAY_LIFECYCLE.md`. This is regression coverage only; runtime implementation unchanged. Go execution remains unverified pending observable CI runner logs.
+
+- CI 补记：提交 `4870a02` 对应 Actions Run `47343867114`，结论 `failure`；Job `145078353760`（Go 1.23）未返回 `steps` 与 `logs_url`，无法确认是否进入 Runner 或 Go 测试阶段，不能将失败归因于本次测试代码。本轮无本地 Go 工具链结果，`gofmt`、`go test ./...`、`go vet ./...` 仍未验收。
