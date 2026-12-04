@@ -5132,3 +5132,8 @@
 - 实现提交：e62ed0f3、dc8092d8、41021d9f；集成测试提交：6b708e92。
 - 当前边界：尚未覆盖不带括号的隐式默认属性强制取值、默认成员链式访问、默认 Property Set 的对象引用写入回归、以及多级接口继承中的冲突默认成员；这些继续列为后续工作。
 - Go Actions 仍然是 completed/failure 且 Job Steps 与日志缺失；不能据此判断代码测试结果。
+### 2026-12-04 — 默认索引属性 Property Set 对象身份验证
+- 新增 TestExternalDefaultMemberPropertySetPreservesObjectIdentity，使用 CoClass -> DefaultInterface -> default Property Get/PutRef 模型，执行 `Set items(4) = child`。
+- 测试验证实际 dispatch 为 Property PutRef、索引参数保持 Long 值、最终 rhs 参数仍引用原始宿主对象指针，未被复制或转换为 Let。
+- 测试提交：cb7199b3。
+- 当前尚未覆盖：默认属性 PutRef 只有 setter、无 Property Get 的特殊元数据形态；Nothing 写入；命名索引参数和 Optional 索引参数；Provider 对真实 DISPID_VALUE 的映射。
