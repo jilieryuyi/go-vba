@@ -14,9 +14,16 @@ type HostObject interface {
 	runtime.ObjectTypeProvider
 	runtime.ObjectInterfaceProvider
 	ReadMember(name string) (runtime.Variant, error)
+	LetMember(name string, value runtime.Variant) error
+	SetMember(name string, value runtime.Variant) error
+	LetMemberWithArguments(name string, indices []runtime.Variant, value runtime.Variant) error
+	SetMemberWithArguments(name string, indices []runtime.Variant, value runtime.Variant) error
 	InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error)
 	InvokeMemberWithNamedArguments(name string, arguments []HostCallArgument) (runtime.Variant, []HostCallArgument, error)
 	AssignPropertyWithNamedArguments(name string, arguments []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error)
+	DefaultMemberName() (string, error)
+	InvokeDefaultMemberWithNamedArguments(arguments []HostCallArgument) (runtime.Variant, []HostCallArgument, error)
+	AssignDefaultPropertyWithNamedArguments(arguments []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error)
 }
 
 // HostObjectFromVariant unwraps a VBA object Variant into the stable host
