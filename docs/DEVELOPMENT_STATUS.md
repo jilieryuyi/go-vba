@@ -5102,3 +5102,5 @@
 - 新增 `typelib.Type.Clone()` 与 `EvaluationContext.ExternalTypeDefinition()`，运行时保留外部 Interface/Dispatch/CoClass 的完整签名快照，支持后续事件签名校验与 Adapter 绑定；返回值防御性深拷贝。新增事件源接口签名查询测试。提交 94ddcc84、1c4cbfa4、1bd0fb6f、b23ff596、e5376191。
 
 - 外部 WithEvents 运行时绑定已开始依据 CoClass SourceInterfaces 校验处理器签名：事件存在性、跨源接口歧义、参数数量、尾部 Optional 约束和 Automation/VBA 常见类型别名；Variant 参数可接收任意类型。ByReference 尚未直接映射 VBA ByRef。新增测试覆盖成功和失败路径。提交 35b879a4、4e959b3a、fc536799、4bf56df9、2283c666。
+
+- Automation 事件参数增加引用感知契约 `AutomationEventSource` / `AutomationEventArgument`，并在外部 WithEvents 回调中复用 VBA 过程 ByRef 绑定；处理器以 ByRef 声明参数且宿主提供 `DispatchReference` 时，回调结束将变更写回。旧 `EventSource` 保持兼容。新增 LONG [in,out] 事件写回测试。提交 d342c407、49f75026、5673835d。
