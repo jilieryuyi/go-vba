@@ -2212,3 +2212,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。
 - [ ] 扩展 rank 大于 2、非零/负下界、Enum/UDT 元素声明及固定数组约束组合。
 - **提交：** `e599041`。
+
+
+### P6-HOST-3D-REDIM-PRESERVE-LOWER-BOUNDS — Host 三维数组与非零下界
+
+- [x] 增加真实 Host ByRef 三维 Long 数组 ReDim Preserve 最后一维测试。
+- [x] 覆盖负下界、非零下界、原元素保留、新元素写入、Host Bounds metadata 同步及单次 Read/Write。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。
+- [ ] 增加三维非最后维度拒绝、rank 变化拒绝和 Enum/UDT 元素类型身份组合。
+- **提交：** `99d6806`。
