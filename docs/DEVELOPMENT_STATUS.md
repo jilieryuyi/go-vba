@@ -1,3 +1,13 @@
+## 2026-12-05 — Automation ByRef 别名参数回滚
+
+- 新增 \`TestAutomationEventByRefAliasedArgumentsRollbackToOriginalValue\`（代码提交 \`0d8ff26\`）：两个 Automation 事件参数指向同一个 DispatchReference，第二次写入注入失败；验证回滚后共享引用恢复为最初的值 10。
+- 该用例覆盖普通多参数回滚之外的别名边界：参数引用可能重合，不能假设每个 ByRef 参数都对应独立存储单元。
+- 本轮只增加回归测试，未改写回算法；已复核代码 diff，尚未本地执行 Go 测试。现有算法按参数顺序提交写回，并在失败时逆序尝试回滚；本测试将验证这一策略对别名引用的表现。
+- 后续还需明确成功写回时同一引用出现多次的最终值规则，并覆盖 rollback 本身失败时错误信息是否同时保留原始写回错误与回滚错误。
+- CI 验收待跟进；无 steps/logs 的失败不能当作测试结果。
+
+---
+
 ## 2026-12-05 — 事件订阅者参数隔离
 
 - 新增 `TestRaiseEventGivesEachSubscriberIndependentArgumentValues`（代码提交 `3afd8e5`）：第一个宿主订阅者替换收到的参数切片元素，第二个订阅者仍必须观察到原始事件值 41。
