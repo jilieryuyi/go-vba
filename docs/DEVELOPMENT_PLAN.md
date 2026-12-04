@@ -1,3 +1,15 @@
+# 2026-12-04 Project Reference Public UDT Variant Property Get
+
+- 新增 `TestReferencedPublicUDTVariantPropertyGetSharesImportedDeclaration`。
+- 测试从独立 Library Project 导入 Public `SharedRecord`，由 Class Module 通过 Variant Property Let 保存数组，再通过 Variant Property Get 返回给另一个标准模块。
+- 验证目标数组可成功接收，元素身份仍等于源 Library Project 的 `SharedRecord` 声明身份，并验证数组下界和字段值。
+- 代码提交：`d12200c`。
+- 对应 Actions Run `47326967781` 在记录时 queued，尚未验收。
+- 本环境未执行本地 gofmt、`go test ./...`、`go vet ./...`；不宣称测试通过。
+- 下一步：补两个不同引用 Project 各自声明同名 Public UDT 时的 resolver/import 身份隔离与冲突行为测试；继续跟进 Actions 无 steps/logs 的快速失败。
+
+---
+
 # 2026-12-04 UDT 数组类型不匹配的目标原子性
 
 - 扩展 `udt_cross_module_identity_test.go` 中 Variant Function 和 Variant Property Get 的 foreign UDT 数组拒绝测试。
