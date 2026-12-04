@@ -780,3 +780,72 @@ func TestQualifiedTypePathSelectsTerminalEnumDeclarationAcrossSameNamedTypes(t *
 		t.Fatalf("terminal enum declaration = %#v", terminalType.Symbol.Node)
 	}
 }
+
+
+func TestQualifiedTypePathSelectsTerminalExposedClassDeclaration(t *testing.T) {
+	newClassLibrary := func(name, guid, member string) *project.Project {
+		t.Helper()
+		library, err := project.New(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		library.GUID = guid
+		if _, err := library.AddModule(&ast.Module{
+			Name: "Customer", Kind: ast.ClassModule,
+			Attributes: []*ast.Attribute{{
+				Name: "VB_Exposed",
+				Value: &ast.IdentifierExpression{Name: "True"},
+			}},
+			Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: member, Kind: ast.SubProcedure},
+			},
+		}, "Customer.cls"); err != nil {
+			t.Fatal(err)
+		}
+		return library
+	}
+
+	terminal := newClassLibrary("TerminalClasses", "{TERMINAL-CLASS}", "TerminalOperation")
+	intermediate := newClassLibrary("IntermediateClasses", "{INTERMEDIATE-CLASS}", "IntermediateOperation")
+	if err := intermediate.AddProjectReference("TerminalAlias", terminal); err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("ClassConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("IntermediateAlias", intermediate); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	direct, err := resolver.ResolveQualifiedType("IntermediateAlias", "Customer", "Customer")
+	if err != nil {
+		t.Fatalf("resolve intermediate class: %v", err)
+	}
+	terminalType, err := resolver.ResolveQualifiedTypePath(
+		[]string{"IntermediateAlias", "TerminalAlias"}, "Customer", "Customer",
+	)
+	if err != nil {
+		t.Fatalf("resolve terminal class: %v", err)
+	}
+	if direct.Kind != ClassInstanceType || terminalType.Kind != ClassInstanceType {
+		t.Fatalf("class kinds = %v and %v, want ClassInstanceType", direct.Kind, terminalType.Kind)
+	}
+	if direct.ProjectIdentity != intermediate.Identity() || terminalType.ProjectIdentity != terminal.Identity() {
+		t.Fatalf("class identities = %q and %q, want %q and %q",
+			direct.ProjectIdentity, terminalType.ProjectIdentity, intermediate.Identity(), terminal.Identity())
+	}
+	if direct.Symbol == nil || terminalType.Symbol == nil || direct.Symbol == terminalType.Symbol {
+		t.Fatal("same-named exposed classes must retain distinct declaration symbols")
+	}
+	if direct.Symbol.Node.(*ast.Module).Declarations[0].(*ast.ProcedureDeclaration).Name != "IntermediateOperation" {
+		t.Fatal("direct class resolution selected the wrong declaration")
+	}
+	if terminalType.Symbol.Node.(*ast.Module).Declarations[0].(*ast.ProcedureDeclaration).Name != "TerminalOperation" {
+		t.Fatal("terminal class resolution selected the wrong declaration")
+	}
+}
