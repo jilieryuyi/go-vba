@@ -84,3 +84,10 @@
 - 新增 `TestReDimPreserveParameterRespectsByValAndByRefOwnership`：在数组形参内执行 `ReDim Preserve` 并写入扩展元素，验证 ByVal 的边界变化不写回，ByRef 的边界和新元素写回，同时检查原有元素保留。
 - 新增 `TestVariantScalarByRefParameterAliasesArrayContainer`：Variant 标量变量当前承载数组时，通过 ByRef Variant 标量参数修改数组元素，验证调用方看到同一容器的变更；与此前 ByVal Variant 标量容器隔离测试形成对照。
 - 测试提交：`bfb799f`、`8d40226`。本轮只新增测试与开发记录，没有修改生产逻辑；由于 GitHub Actions Runner 未启动，以上测试仍未获得实际执行结果。
+
+## 补充：Variant 函数数组返回值进入参数调用链
+
+- 新增 `TestVariantFunctionArrayReturnCanBePassedToByValArrayParameter`：通过真实模块函数调用取得 Variant 数组返回值，再将该值作为 ByVal 数组形参实参；过程内修改元素后，检查函数返回值副本未被修改。
+- 新增 `TestVariantFunctionArrayReturnCanBeAssignedThenPassedByRef`：将 Variant 数组函数返回值赋给变量，再以 ByRef 数组形参传入过程；检查元素修改写回该变量。
+- 这两项测试覆盖“函数返回 -> 临时值/变量 -> 参数绑定 -> 数组元素修改”的不同路径。ByRef 测试特意先赋值给可寻址变量，不将函数调用表达式直接当作 ByRef 实参。
+- 测试提交：`10d37b8`。本轮仍为测试覆盖扩展，没有修改运行时生产逻辑；需等待有效 CI Runner 执行。
