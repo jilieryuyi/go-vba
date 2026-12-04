@@ -3,8 +3,8 @@ package interpreter
 import (
 	"errors"
 	"reflect"
-	"testing"
 	"strings"
+	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -289,17 +289,23 @@ func TestHostProcedureVersionedArrayCapabilityNegotiatesAcrossAliasWrappers(t *t
 }
 
 
+
 func TestHostProcedureVersionedArrayRollbackConflictPreservesExternalMutation(t *testing.T) {
 	const moduleName = "HostVersionedArrayRollbackConflict"
 	ctx, array, marker := newVersionedArrayTestFixture(t, moduleName, "ReDim Preserve values(-1 To 3): values(3) = 44: marker = marker + 1", true)
 	marker.failAt[1] = errors.New("marker commit failed")
 	externalBounds := []runtime.ArrayBound{{Lower: 20, Upper: 21}}
 	external, err := runtime.ArrayWithBounds(externalBounds, runtime.Long(0))
-	if err != nil { t.Fatal(err) }
-	if err := external.SetArrayAt([]int64{20}, runtime.Long(909)); err != nil { t.Fatal(err) }
-	array.conflictOnCompareCall = 2 // the compensating CAS, after the initial commit
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := external.SetArrayAt([]int64{20}, runtime.Long(909)); err != nil {
+		t.Fatal(err)
+	}
+	array.conflictOnCompareCall = 2
 	array.externalValue = external
 	array.externalMetadata = runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: externalBounds}
+
 	_, _, err = ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: array},
 		{Value: runtime.Empty(), Reference: marker},
@@ -322,8 +328,12 @@ func TestHostProcedureVersionedArrayRollbackConflictPreservesExternalMutation(t 
 		t.Fatalf("external bounds overwritten by rollback: %#v, %v", bounds, boundsErr)
 	}
 	value, getErr := array.value.ArrayAt([]int64{20})
-	if getErr != nil { t.Fatal(getErr) }
-	if got, _ := value.Int64(); got != 909 { t.Fatalf("external value = %v, want 909", value) }
+	if getErr != nil {
+		t.Fatal(getErr)
+	}
+	if got, _ := value.Int64(); got != 909 {
+		t.Fatalf("external value = %v, want 909", value)
+	}
 }
 
 func TestHostProcedureVersionedArrayPreserveRetainsAllDimensionBounds(t *testing.T) {
@@ -340,35 +350,56 @@ func TestHostProcedureVersionedArrayPreserveRetainsAllDimensionBounds(t *testing
 			}}, nil, "ReDim Preserve values(0 To 1, -1 To 3): values(1, 3) = 88"),
 		},
 	}
-	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
-	if err != nil { t.Fatal(err) }
-	if err := value.SetArrayAt([]int64{1, 1}, runtime.Long(22)); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := value.SetArrayAt([]int64{1, 1}, runtime.Long(22)); err != nil {
+		t.Fatal(err)
+	}
 	array := &versionedHostArrayTestReference{
-		identity: "versioned-" + moduleName, value: value,
-		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds}, version: "v1",
+		identity: "versioned-" + moduleName,
+		value: value,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+		version: "v1",
 	}
 	_, updated, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: array},
 	})
-	if err != nil { t.Fatalf("invoke multidimensional array: %v", err) }
+	if err != nil {
+		t.Fatalf("invoke multidimensional array: %v", err)
+	}
 	wantBounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}, {Lower: -1, Upper: 3}}
 	gotBounds, err := array.value.ArrayBounds()
-	if err != nil || !reflect.DeepEqual(gotBounds, wantBounds) { t.Fatalf("Host bounds = %#v, %v; want %#v", gotBounds, err, wantBounds) }
-	if !reflect.DeepEqual(array.metadata.Bounds, wantBounds) { t.Fatalf("metadata bounds = %#v, want %#v", array.metadata.Bounds, wantBounds) }
+	if err != nil || !reflect.DeepEqual(gotBounds, wantBounds) {
+		t.Fatalf("Host bounds = %#v, %v; want %#v", gotBounds, err, wantBounds)
+	}
+	if !reflect.DeepEqual(array.metadata.Bounds, wantBounds) {
+		t.Fatalf("metadata bounds = %#v, want %#v", array.metadata.Bounds, wantBounds)
+	}
 	cell, err := array.value.ArrayAt([]int64{1, 3})
-	if err != nil { t.Fatal(err) }
-	if got, _ := cell.Int64(); got != 88 { t.Fatalf("values(1, 3) = %v, want 88", cell) }
-	if array.snapshotCalls != 1 || array.compareCalls != 1 { t.Fatalf("snapshot/CAS calls = %d/%d, want 1/1", array.snapshotCalls, array.compareCalls) }
-	if len(updated) != 1 || updated[0].Value.Kind() != runtime.ArrayKind { t.Fatalf("updated args = %#v", updated) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := cell.Int64(); got != 88 {
+		t.Fatalf("values(1, 3) = %v, want 88", cell)
+	}
+	if array.snapshotCalls != 1 || array.compareCalls != 1 {
+		t.Fatalf("snapshot/CAS calls = %d/%d, want 1/1", array.snapshotCalls, array.compareCalls)
+	}
+	if len(updated) != 1 || updated[0].Value.Kind() != runtime.ArrayKind {
+		t.Fatalf("updated args = %#v", updated)
+	}
 }
-
 
 func TestHostProcedureVersionedArrayEmptyRollbackTokenReportsUncertainty(t *testing.T) {
 	const moduleName = "HostVersionedArrayEmptyRollbackToken"
 	ctx, array, marker := newVersionedArrayTestFixture(t, moduleName, "ReDim Preserve values(-1 To 3): values(3) = 44: marker = marker + 1", true)
 	marker.failAt[1] = errors.New("marker commit failed")
-	array.emptyTokenOnCompareCall = 2 // rollback applies, but fails to return its new token
+	array.emptyTokenOnCompareCall = 2
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: array},
 		{Value: runtime.Empty(), Reference: marker},
@@ -392,12 +423,10 @@ func TestHostProcedureVersionedArrayEmptyRollbackTokenReportsUncertainty(t *test
 	}
 }
 
-
 func TestHostProcedureVersionedArrayPreserveRetainsEnumAndUDTIdentity(t *testing.T) {
 	for _, kind := range []string{"Enum", "UDT"} {
 		t.Run(kind, func(t *testing.T) {
-			const moduleNamePrefix = "HostVersionedArrayTyped"
-			moduleName := moduleNamePrefix + kind
+			moduleName := "HostVersionedArrayTyped" + kind
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 			var elementType *ast.TypeReference
 			var elementDefault runtime.Variant
@@ -417,33 +446,58 @@ func TestHostProcedureVersionedArrayPreserveRetainsEnumAndUDTIdentity(t *testing
 			module.Declarations = append(module.Declarations, procedure("Mutate", ast.SubProcedure, []*ast.Parameter{{
 				Name: "values", Type: elementType, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}},
 			}}, nil, body))
-			if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatal(err)
+			}
 			ctx.currentModule = ctx.modules[normalizeIdentifier(moduleName)]
 			if kind == "Enum" {
 				_, identity = ctx.declaredEnumType(elementType)
 				var err error
 				elementDefault, err = runtime.Long(0).WithEnumType("Mode", identity)
-				if err != nil { t.Fatal(err) }
+				if err != nil {
+					t.Fatal(err)
+				}
 			} else {
 				identity = ctx.userTypeIdentity("Record")
-				elementDefault = runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(0)})
+				elementDefault = runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{
+					"Value": runtime.Long(0),
+				})
 			}
-			if identity == "" { t.Fatal("typed declaration identity is empty") }
+			if identity == "" {
+				t.Fatal("typed declaration identity is empty")
+			}
 			bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
 			value, err := runtime.ArrayWithBounds(bounds, elementDefault)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			array := &versionedHostArrayTestReference{
-				identity: "versioned-" + moduleName, value: value,
-				metadata: runtime.ArrayArgumentMetadata{ElementDefault: elementDefault, ElementTypeIdentity: identity, Bounds: bounds},
+				identity: "versioned-" + moduleName,
+				value: value,
+				metadata: runtime.ArrayArgumentMetadata{
+					ElementDefault: elementDefault, ElementTypeIdentity: identity, Bounds: bounds,
+				},
 				version: "v1",
 			}
-			_, _, err = ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{{Value: runtime.Empty(), Reference: array}})
-			if err != nil { t.Fatalf("invoke typed %s array: %v", kind, err) }
-			if array.snapshotCalls != 1 || array.compareCalls != 1 { t.Fatalf("snapshot/CAS calls = %d/%d, want 1/1", array.snapshotCalls, array.compareCalls) }
-			if array.metadata.ElementTypeIdentity != identity { t.Fatalf("metadata type identity = %q, want %q", array.metadata.ElementTypeIdentity, identity) }
-			if array.metadata.ElementDefault.Kind() != elementDefault.Kind() { t.Fatalf("metadata element default kind = %s, want %s", array.metadata.ElementDefault.Kind(), elementDefault.Kind()) }
+			_, _, err = ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+				{Value: runtime.Empty(), Reference: array},
+			})
+			if err != nil {
+				t.Fatalf("invoke typed %s array: %v", kind, err)
+			}
+			if array.snapshotCalls != 1 || array.compareCalls != 1 {
+				t.Fatalf("snapshot/CAS calls = %d/%d, want 1/1", array.snapshotCalls, array.compareCalls)
+			}
+			if array.metadata.ElementTypeIdentity != identity {
+				t.Fatalf("metadata type identity = %q, want %q", array.metadata.ElementTypeIdentity, identity)
+			}
+			if array.metadata.ElementDefault.Kind() != elementDefault.Kind() {
+				t.Fatalf("metadata element default kind = %s, want %s", array.metadata.ElementDefault.Kind(), elementDefault.Kind())
+			}
 			got, err := array.value.ArrayAt([]int64{2})
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			if kind == "Enum" {
 				name, gotIdentity, tagged := got.EnumType()
 				number, numberErr := got.Int64()
@@ -463,12 +517,9 @@ func TestHostProcedureVersionedArrayPreserveRetainsEnumAndUDTIdentity(t *testing
 	}
 }
 
-
 func TestHostProcedureVersionedArrayRejectsInconsistentAtomicSnapshotBeforeExecution(t *testing.T) {
 	const moduleName = "HostVersionedArrayInconsistentSnapshot"
 	ctx, array, marker := newVersionedArrayTestFixture(t, moduleName, "values(0) = 777: marker = marker + 1", true)
-	// The metadata preflight and atomic snapshot agree with one another, but
-	// the snapshot metadata does not describe the actual array value.
 	array.metadata.Bounds = []runtime.ArrayBound{{Lower: 0, Upper: 2}}
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: array},
