@@ -13,6 +13,7 @@ import (
 
 type classDefinition struct {
 	module           *ast.Module
+	projectIdentity  string
 	options          semantic.ModuleOptions
 	fields           []*ast.VariableDeclarator
 	fieldAccess      map[string]ast.AccessModifier
@@ -56,6 +57,7 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 	}
 	definition := &classDefinition{
 		module:           module,
+		projectIdentity:  c.projectIdentity,
 		options:          classOptions,
 		fieldAccess:      make(map[string]ast.AccessModifier),
 		procedures:       make(map[string][]*ast.ProcedureDeclaration),
