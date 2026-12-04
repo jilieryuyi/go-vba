@@ -4999,3 +4999,14 @@
 - 新增端到端测试，验证 Dispatch 接口优先级、调用类型、参数顺序和命名参数保留。
 - 实现提交：`6270af36`、`7a8b0d7a`；测试提交：`4f6bc726`。
 - **验证限制：** 尚未取得有效 Go Runner 结果；不能宣称 gofmt、定向测试或全量测试通过。当前 Dispatch 接口是元数据承载基础，Type Library 符号解析与 DISPID 填充尚未接入。
+
+
+## 2026-12-04 — Type Library 参数槽到 Runtime Dispatch 映射
+- 新增 `internal/interpreter/external_dispatch.go`：`BuildExternalDispatchRequest` 将 `semantic.BoundExternalMember` 与签名绑定后的参数槽转换为 runtime.DispatchRequest。
+- 完整传递 Library identity/name、Type name、Member name、DISPID/HasDISPID 与 Method/PropertyGet/PropertyPut/PropertyPutRef。
+- 参数槽传递参数类型、ByReference、Direction、Optional、Default、ParamArray，以及 LCID/retval 隐藏槽标志。
+- 仅接受明确的 `runtime.Variant` 参数/default/ParamArray 值；不对 opaque `any` 做猜测性转换。LCID/retval 由 Adapter 保留为隐藏槽并使用 Missing sentinel，避免将它们误当作普通 VBA 实参。
+- 新增测试覆盖 DISPID/身份、方向/ByRef、Missing、LCID/retval、ParamArray、属性 InvokeKind 映射、opaque 值拒绝和参数槽顺序校验。
+- 当前仍未将 Semantic external symbol 自动关联到 EvaluationContext 的运行时 receiver：解释器没有 ProjectScopes/静态 receiver type binding 的上下文，因此该映射函数是可测试的明确边界，不能宣称外部 COM 成员已可由 VBA 源码直接调用。
+- 未获得 Go Runner 执行结果；未验证 gofmt、go test 或 go vet。
+- 下一步：为模块/Project 执行上下文注入只读外部成员解析器，并在 receiver 静态类型可确定时建立 BoundExternalMember；同时扩展属性读取/赋值分支，使 Property Get/Put/PutRef 使用对应 InvokeKind。ByRef 仍需独立 LValue 引用/回写协议。
