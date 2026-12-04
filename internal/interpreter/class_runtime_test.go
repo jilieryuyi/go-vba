@@ -3043,3 +3043,72 @@ func TestClassHostByRefAliasAcceptsSamePrivateUDTDeclaration(t *testing.T) {
 		}
 	}
 }
+
+func TestClassHostByRefAliasAcceptsSamePrivateEnumDeclaration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "SharedPrivateEnum",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{
+				Access: ast.PrivateAccess,
+				Name:   "Mode",
+				Members: []*ast.EnumMember{
+					{Name: "Ready", Value: parseExpressionForContext("1")},
+				},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind:   ast.SubProcedure,
+				Name:   "AcceptAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Mode"}, Passing: ast.ByRef},
+					{Name: "second", Type: &ast.TypeReference{Name: "Mode"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New SharedPrivateEnum"))
+	if err != nil {
+		t.Fatalf("create class instance: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class instance type = %T", object)
+	}
+	enumValue, err := runtime.Long(1).WithEnumType("Mode", "sharedprivateenum.mode")
+	if err != nil {
+		t.Fatalf("tag Enum value: %v", err)
+	}
+	reference := &identityTestArgumentReference{
+		identity: "same-private-enum-cell",
+		value:    enumValue,
+	}
+	_, updated, err := instance.InvokeMemberWithNamedArguments("AcceptAliases", []HostCallArgument{
+		{Name: "first", Value: runtime.Empty(), Reference: reference},
+		{Name: "second", Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("same private Enum aliases should be accepted: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host reference reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated arguments = %d, want 2", len(updated))
+	}
+	for i := range updated {
+		name, identity, ok := updated[i].Value.EnumType()
+		if !ok || !strings.EqualFold(name, "Mode") || identity != "sharedprivateenum.mode" {
+			t.Fatalf("updated argument %d Enum metadata = %q (%q, %v)", i+1, name, identity, ok)
+		}
+	}
+}
