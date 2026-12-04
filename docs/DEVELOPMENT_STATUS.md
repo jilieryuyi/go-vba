@@ -1,3 +1,10 @@
+## 2026-12-05 — Host ByRef 回滚错误断言类型修正
+
+- 将 `errors.As` 目标修正为 `*HostArgumentRollbackError`，与 `HostArgumentWriteError.Unwrap() []error` 实际暴露的错误动态类型一致。
+- 提交：`5ee62f1fea917b117a6262d0e204a7c1059d5bb4`。待 Go 1.23 CI 验收。
+
+---
+
 ## 2026-12-05 — 多个独立 Host ByRef 位置的提交、回滚与错误聚合
 
 - 新增三个 Host 参数事务集成测试：成功时返回参数快照与 Host 存储一致；第二个独立位置写入失败后，已提交的第一个位置及失败位置均恢复；恢复本身失败时，主错误和回滚错误可分别通过 `errors.Is/As` 检查，并报告存储可能不一致。
