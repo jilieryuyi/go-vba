@@ -2680,9 +2680,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 - [x] 当标量 VersionedArgumentReference 与 invocation lease 由不同 alias wrapper 提供时，要求双方实现 HostArgumentTransactionIdentity，并校验相同的非空事务域。
 - [x] 在 ReadWithVersion 与 VBA 过程执行前拒绝事务域不匹配，避免错误 lease 保护错误 CAS 版本域。
-- [ ] 增加同事务域成功路径与异事务域拒绝路径的端到端回归测试；断言拒绝路径不执行版本化 Read、VBA 过程或 Host 写回。
+- [x] 增加同事务域成功路径与异事务域拒绝路径的端到端回归测试；拒绝路径断言版本化 Provider 未被调用、CAS/写回次数为零且 Host 值不变。
 - [ ] Go 1.23 定向、全量、race、vet 验收并取得真实 workflow steps/logs。
-- 实现提交：d38c17a32d66c759ea821eca45256fe99974ea65。
+- 实现提交：d38c17a32d66c759ea821eca45256fe99974ea65；测试提交：67a7b06328596b66987c34d7cdc04588d4d8d5b2。
 - 当前仅实现与文档已提交；对应回归测试和运行验收尚未完成，不得标记为兼容性验收通过。
 ### P10-HOST-VERSIONED-ARRAY-SNAPSHOT-VALUE-INTEGRITY — 原子快照值与元数据一致性
 
