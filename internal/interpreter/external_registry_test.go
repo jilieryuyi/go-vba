@@ -836,3 +836,55 @@ func TestRegisterExternalObjectTypeRejectsRegisteredEnumCollisionAtomically(t *t
 		t.Fatal("Enum collision partially committed external member")
 	}
 }
+
+
+type derivedInterfaceRegistrationHost struct{}
+func (*derivedInterfaceRegistrationHost) VBATypeName() string { return "IDerivedWidget" }
+func (*derivedInterfaceRegistrationHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	return runtime.Empty(), nil
+}
+
+func TestExternalInterfaceInheritsBaseInterfaceMembers(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{INTERFACE-INHERITANCE}", Version: "1.0", LCID: "0"},
+		Name: "InterfaceInheritance",
+		Types: []typelib.Type{
+			{Name: "IBaseWidget", Kind: typelib.KindInterface, Members: []typelib.Member{
+				{Name: "Refresh", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, DISPID: 17, HasDISPID: true},
+			}},
+			{Name: "IDerivedWidget", Kind: typelib.KindInterface, BaseType: "IBaseWidget"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register interface inheritance library: %v", err)
+	}
+	bound := ctx.registeredExternalMember(&derivedInterfaceRegistrationHost{}, "Refresh", typelib.InvokeMethod)
+	if bound == nil {
+		t.Fatal("derived interface did not inherit base interface member")
+	}
+	if bound.TypeName != "IBaseWidget" {
+		t.Fatalf("inherited member owner = %q, want IBaseWidget", bound.TypeName)
+	}
+}
+
+func TestRegisterExternalTypeLibraryRejectsCyclicInterfaceInheritanceAtomically(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{INTERFACE-INHERITANCE-CYCLE}", Version: "1.0", LCID: "0"},
+		Name: "InterfaceInheritanceCycle",
+		Types: []typelib.Type{
+			{Name: "IFirst", Kind: typelib.KindInterface, BaseType: "ISecond"},
+			{Name: "ISecond", Kind: typelib.KindInterface, BaseType: "IFirst"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err == nil || !strings.Contains(err.Error(), "cyclic external object type inheritance") {
+		t.Fatalf("expected cyclic inheritance error, got %v", err)
+	}
+	if _, exists := ctx.externalObjectTypes[normalizeIdentifier("IFirst")]; exists {
+		t.Fatal("cyclic inheritance registration partially committed object types")
+	}
+	if _, exists := ctx.externalObjectBases[normalizeIdentifier("IFirst")]; exists {
+		t.Fatal("cyclic inheritance registration partially committed base type metadata")
+	}
+}
