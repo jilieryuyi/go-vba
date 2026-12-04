@@ -490,6 +490,30 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 						}
 					}
 				}
+				if hasVersionedReference && identity != "" {
+					// Scalar and array versioned views obey the same transaction
+					// boundary: a lease supplied by another alias wrapper must
+					// protect the exact storage/version domain used by CAS.
+					var leaseProvider runtime.ArgumentReferenceLease
+					for _, request := range leaseRequests {
+						if request.key != "identity:"+identity {
+							continue
+						}
+						if provider, ok := request.reference.(runtime.ArgumentReferenceLease); ok && provider != nil {
+							leaseProvider = provider
+							break
+						}
+					}
+					if leaseProvider != nil {
+						leaseIdentity, leaseOK := leaseProvider.(runtime.HostArgumentTransactionIdentity)
+						versionedIdentity, versionedOK := candidate.(runtime.HostArgumentTransactionIdentity)
+						if !leaseOK || !versionedOK ||
+							leaseIdentity.HostArgumentTransactionIdentity() == "" ||
+							leaseIdentity.HostArgumentTransactionIdentity() != versionedIdentity.HostArgumentTransactionIdentity() {
+							return runtime.Variant{}, updated, fmt.Errorf("%w: Host lease and versioned scalar provider for ByRef identity %q must expose the same non-empty transaction identity", ErrUnsupportedArgument, identity)
+						}
+					}
+				}
 				if hasVersionedReference {
 					versioned = candidate
 					var readErr error
