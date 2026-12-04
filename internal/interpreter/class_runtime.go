@@ -1378,13 +1378,16 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: nil property setter parameter", ErrUnsupportedArgument)
 		}
-		if i < providedIndexCount {
+		if i < providedIndexCount && values[i].Kind() != runtime.MissingKind {
 			argument, err := o.hostMemberArgument(parameter, values[i])
 			if err != nil {
 				return runtime.Variant{}, err
 			}
 			arguments[i] = argument
 			continue
+		}
+		if i < providedIndexCount && !parameter.Optional {
+			return runtime.Variant{}, fmt.Errorf("%w: %w: required property setter index argument %s cannot be Missing", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
 		if !parameter.Optional {
 			return runtime.Variant{}, fmt.Errorf("%w: %w: missing property setter index argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
