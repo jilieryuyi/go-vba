@@ -1376,6 +1376,13 @@ func TestStandardModuleHostByRefArrayPartialWriteFailureRestoresOriginal(t *test
 	if err == nil || !strings.Contains(err.Error(), "after mutation") {
 		t.Fatalf("Host partial write error = %v, want failure after mutation", err)
 	}
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) {
+		t.Fatalf("Host partial write error type = %T, want *HostArgumentWriteError", err)
+	}
+	if writeFailure.StorageMayBeInconsistent() {
+		t.Fatal("Host storage marked inconsistent although restoration succeeded")
+	}
 	if reference.reads != 1 || reference.writes != 2 {
 		t.Fatalf("Host reads/writes = %d/%d, want 1/2 including rollback", reference.reads, reference.writes)
 	}
