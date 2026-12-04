@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 var (
@@ -46,6 +47,8 @@ const (
 	ExternalProcedureSymbol
 	BuiltinSymbol
 	ProjectReferenceSymbol
+	ExternalTypeSymbol
+	ExternalMemberSymbol
 )
 
 // Symbol is a named declaration visible to semantic analysis.
@@ -59,6 +62,9 @@ type Symbol struct {
 	ContainerName    string
 	ProjectIdentity  string
 	DeclarationScope *Scope
+	ExternalLibrary   *typelib.Library
+	ExternalType      *typelib.Type
+	ExternalMember    *typelib.Member
 }
 
 // Scope stores declarations local to one lexical environment.
