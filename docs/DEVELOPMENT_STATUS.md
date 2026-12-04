@@ -1,3 +1,13 @@
+# 2026-12-04 项目引用运行时身份一致性校验
+
+- 加固 `resolveProjectRuntimeTargets`：当调用方提供的引用运行时上下文已携带非空 `projectIdentity` 时，必须与语义层 `ProjectReference.Target.Identity()` 一致；不一致立即拒绝启动，防止语义分析针对项目 A 的导出符号，而限定运行时调用却被路由到项目 B。
+- 为兼容既有宿主手工创建的上下文，空 `projectIdentity` 暂时保留兼容路径；通过 `NewEvaluationContextFromProject` 创建的上下文始终带身份并受严格校验。
+- 新增回归测试：将不同项目的已标识 EvaluationContext 错误绑定到引用别名，必须在执行图 coordinator 被修改前失败。
+- 实现提交：`5ebf4468df664e3058a033c6a659fb0b51e39be9`；测试提交：`e2c31ec6c87f9f6904282627ac82fa3521300807`。
+- 未执行本地 Go 命令。对应 Actions Run `47291489347` 的 Job `144900714877` 返回 failure，但 steps 为空、logs_url 为空；同批次此前 Run 也存在相同问题。不能据此判定源码测试失败，也不能声称 gofmt/go test/go vet 通过。
+
+---
+
 # 2026-12-04 跨项目 UDT 自动装配首版
 
 - 新增 `importReferencedUDTsUsedByProject`：项目启动时扫描模块声明、过程签名、UDT 字段、事件/外部声明，以及过程体和模块体中的局部 Dim/Static/Const 类型引用。
