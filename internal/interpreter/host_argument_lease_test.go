@@ -2978,3 +2978,76 @@ func TestHostProcedureAggregatesReleasePanicAndReturnedError(t *testing.T) {
 		t.Fatalf("second committed value = %d, want 22", got)
 	}
 }
+
+func TestHostProcedureAcquirePanicAggregatesMultiplePriorLeaseCleanupFailures(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostAcquirePanicMultipleCleanupFailures",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "third", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 1: second = second + 1: third = third + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := []string{}
+	firstReleaseErr := errors.New("first prior lease release returned error")
+	secondReleasePanic := errors.New("second prior lease release panicked")
+	acquirePanic := errors.New("third lease acquisition panicked")
+	first := &leaseAwareHostReference{
+		identity: "a-first", value: runtime.Long(1), events: &events,
+		releaseErr: firstReleaseErr,
+	}
+	second := &panicOnReleaseLeaseReference{
+		identity: "b-second", value: runtime.Long(2), events: &events,
+		releasePanic: secondReleasePanic,
+	}
+	third := &leaseAwareHostReference{
+		identity: "z-third", value: runtime.Long(3), events: &events,
+		acquirePanic: acquirePanic,
+	}
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _, _ = ctx.InvokePublicProcedureWithHostArguments("HostAcquirePanicMultipleCleanupFailures", "Mutate", []HostCallArgument{
+			{Value: runtime.Empty(), Reference: first},
+			{Value: runtime.Empty(), Reference: second},
+			{Value: runtime.Empty(), Reference: third},
+		})
+	}()
+	panicErr, ok := recovered.(*HostArgumentLeaseAcquirePanicError)
+	if !ok {
+		t.Fatalf("recovered panic = %T (%v), want *HostArgumentLeaseAcquirePanicError", recovered, recovered)
+	}
+	if panicErr.Key != "identity:z-third" {
+		t.Fatalf("panic key = %q, want identity:z-third", panicErr.Key)
+	}
+	if panicErr.Value != acquirePanic {
+		t.Fatalf("panic payload = %#v, want %#v", panicErr.Value, acquirePanic)
+	}
+	for _, cause := range []error{acquirePanic, firstReleaseErr, secondReleasePanic} {
+		if !errors.Is(panicErr, cause) {
+			t.Errorf("panic error chain does not expose %q: %v", cause, panicErr)
+		}
+	}
+	want := []string{
+		"acquire:a-first", "acquire:b-second", "acquire:z-third",
+		"release:b-second", "release:a-first",
+	}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+	if first.held != 0 || second.held != 0 || third.held != 0 {
+		t.Fatalf("held lease counts = %d/%d/%d, want 0/0/0", first.held, second.held, third.held)
+	}
+	if first.writes != 0 {
+		t.Fatalf("first Host writes = %d, want 0", first.writes)
+	}
+}
