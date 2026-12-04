@@ -456,3 +456,51 @@ func TestAutomationEventByRefAliasedRollbackPreservesBothErrors(t *testing.T) {
 		t.Fatalf("aliased reference after failed rollback = %v, %v; want last committed value 11", got, convErr)
 	}
 }
+
+
+type automationEventCountingReference struct {
+	value runtime.Variant
+	reads int
+	writes int
+}
+
+func (r *automationEventCountingReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *automationEventCountingReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func TestAutomationEventByRefAliasedArgumentsShareOneSnapshot(t *testing.T) {
+	reference := &automationEventCountingReference{value: runtime.Long(10)}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{ByReference: true, Direction: "inout", Reference: reference},
+		{ByReference: true, Direction: "inout", Reference: reference},
+	}
+	updated := []HostCallArgument{
+		{Value: runtime.Long(11)},
+		{Value: runtime.Long(22)},
+	}
+
+	if err := writeBackAutomationEventArguments("widget", "Changed", parameters, source, updated); err != nil {
+		t.Fatalf("write aliased arguments: %v", err)
+	}
+	if reference.reads != 1 {
+		t.Fatalf("aliased reference snapshots = %d; want exactly one", reference.reads)
+	}
+	if reference.writes != 2 {
+		t.Fatalf("aliased reference writes = %d; want one ordered write per parameter", reference.writes)
+	}
+	number, err := reference.value.Int64()
+	if err != nil || number != 22 {
+		t.Fatalf("aliased reference final value = %v, %v; want 22", reference.value, err)
+	}
+}
