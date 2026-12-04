@@ -1,3 +1,10 @@
+### P6 — 默认成员 Property Let/Set 命名索引参数回归（2026-12-04，待 CI 验收）
+- 新增解释器端到端回归，覆盖默认索引属性的命名参数赋值：`item(index:=indexValue) = 41` 与 `Set item(index:=indexValue) = child`。
+- 两个场景均使用 ByRef 索引参数，并断言 setter 对索引的修改写回调用方变量；Let 场景验证标量值，Set 场景验证对象引用身份。
+- 测试文件：`internal/interpreter/class_runtime_test.go`；提交：`2e2e4e9a`（初始测试）与 `ea7ec76f`（修正声明切片类型）。
+- 本轮只增加回归覆盖，没有修改生产语义；尚未取得 Go 1.23 Runner 的实际执行证据，不宣称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。
+- 下一步：取得有效 CI 日志后先运行本测试及全量测试；若测试暴露默认赋值参数绑定差异，再按失败用例修复解释器路径，不预先推断语义。
+
 ### P5-08 — 公开宿主互操作与多项目 Session API（2026-12-04，待 CI 验收）
 - 根包新增 `publicHostAdapter`，将外部实现的公开 `HostObject` 桥接为解释器的 `interpreter.HostObject` 与 runtime 成员协议；支持属性读取、方法调用、Let/Set、索引属性以及默认成员调用/赋值。增加编译期接口断言。
 - 修复 `Session.RegisterObjectFactory` 的互操作边界：工厂对象经适配器注入解释器，不再仅作为 opaque runtime.Object 存放；VBA Class Module 可通过 `New FactoryName` 使用宿主对象。
