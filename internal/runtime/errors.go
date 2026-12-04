@@ -209,7 +209,7 @@ func MapError(err error) *RuntimeError {
 				// do not retain a description belonging to the previous number.
 				if definition, ok := ErrorDefinitionFor(copy.Number); ok {
 					copy.Description = definition.Description
-				} else if copy.Description == "" {
+				} else if host.Number != 0 {
 					copy.Description = ""
 				}
 			}
