@@ -1,3 +1,15 @@
+## 2026-12-05 — Deterministic alias capability negotiation
+
+- 发现 Host ByRef 标量/数组版本化能力协商遍历 alias identity 的 Go map，导致同一 identity 有多个可选 wrapper 时，versioned snapshot/CAS provider 可能随 map iteration 随机变化。
+- 修复标量和数组候选扫描：按 supplied 参数顺序选择第一个同 identity 且支持对应 versioned interface 的 wrapper；快照与条件写回保持使用同一 wrapper。
+- 新增 `TestHostProcedureSelectsFirstVersionedScalarAliasInArgumentOrder`，用 legacy staging wrapper 和两个共享底层存储的 versioned wrapper，验证按参数顺序选择第一个 versioned wrapper。
+- 修正 Host procedure 注释：staging/read proxy 与 lease provider 独立协商。
+- 实现提交：`7a95271da87df507eed7cfbabec25860cfe72f5f`、`4dd0141c86b0f0c808feb8843c8217db0584d461`；测试提交：`2e091c9ae3c713c2898e05b0ef92c546c07b2822`；计划提交：`69464eb06aa593c98e6978abe673c9456a15be80`。
+- CI 尚未获得可诊断日志；本轮未本地执行 Go 编译或测试。任务勾选表示代码已提交，不代表运行验收通过。
+- 下一步：为数组 wrapper 多候选协商增加同等确定性测试；明确 lease provider 与 versioned snapshot/CAS provider 跨 wrapper 时的 shared transaction context 契约。
+
+---
+
 ## 2026-12-05 — Follow-up correction
 
 - 修正多重回滚测试中的 VBA 源码字面量，改为 Go 原始多行字符串，避免把真实换行放进普通双引号字符串。
