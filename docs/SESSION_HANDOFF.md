@@ -1,3 +1,14 @@
+## 2026-12-05 — Atomic Host Array Snapshot Validation
+
+- 新增版本化 Host 数组原子快照一致性回归：即使 preflight metadata 与 atomic snapshot metadata 相同，只要 metadata Bounds 不匹配数组 Value 的真实 Bounds，也必须拒绝调用 VBA procedure；不触发 CAS、不写回后续参数、不走 legacy Read/Write。
+- 相关提交：`ac3b6f4`、`8390aff`。
+- CI Run #5889/#5890 对应提交均显示 failure，但 GitHub jobs API 没有 steps/logs；job logs endpoint 返回 BlobNotFound，无法诊断失败原因。
+- CI workflow 当前包含 gofmt、`go test ./...`、`go vet ./...`。不要因为 run conclusion=failure 就断言源码测试失败；也不能称为通过。
+- 本地尝试浅克隆失败：当前执行环境无法解析 github.com。因此本轮未执行 gofmt/test/vet。
+- 下一轮优先恢复 CI 日志可见性或取得本地仓库副本，随后先运行 gofmt 与新增定向测试，再跑全量/race/vet。
+
+---
+
 ## 2026-12-05 — Host Array CAS Regression Matrix 扩展
 
 - 版本化 Host 数组 CAS 已接入 Interpreter Host procedure。核心路径：lease → metadata preflight → 原子 value+metadata+version snapshot → VBA staging → 单次 value+metadata CAS → 失败时逆序 CAS 补偿。
