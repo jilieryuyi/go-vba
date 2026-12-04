@@ -50,6 +50,34 @@ type hostArgumentLeaseRequest struct {
 // acquireHostArgumentLeases acquires each unique Host location at most once.
 // The first wrapper for an identity is the same wrapper used by staging and
 // write-back, so it is also the lease authority for that location.
+// HostArgumentLeaseAcquirePanicError preserves a panic raised by an Adapter
+// while acquiring a lease, together with failures while releasing leases that
+// had already been acquired. Callers recovering the panic can inspect Value
+// and use errors.Is / errors.As on the cleanup failure.
+type HostArgumentLeaseAcquirePanicError struct {
+	Key          string
+	Value        any
+	CleanupError error
+}
+
+func (e *HostArgumentLeaseAcquirePanicError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	message := fmt.Sprintf("Host ByRef lease acquisition panicked for %q: %v", e.Key, e.Value)
+	if e.CleanupError != nil {
+		message += fmt.Sprintf("; cleanup previously acquired leases: %v", e.CleanupError)
+	}
+	return message
+}
+
+func (e *HostArgumentLeaseAcquirePanicError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.CleanupError
+}
+
 func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() error, error) {
 	// A location may be represented by several interchangeable wrappers.
 	// Keep the first lease-capable wrapper, not merely the first wrapper: the
@@ -80,6 +108,7 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 	}
 	acquired := make([]acquiredLease, 0, len(keys))
 	released := false
+	acquiringKey := ""
 	releaseAll := func() error {
 		if released {
 			return nil
@@ -97,12 +126,14 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 	// leases already acquired for earlier locations.
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			_ = releaseAll()
-			panic(recovered)
+			panic(&HostArgumentLeaseAcquirePanicError{
+				Key: acquiringKey, Value: recovered, CleanupError: releaseAll(),
+			})
 		}
 	}()
 
 	for _, key := range keys {
+		acquiringKey = key
 		leased := byKey[key]
 		release, err := leased.AcquireArgumentLease()
 		if err != nil {
