@@ -36,6 +36,18 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 
 	// Resolve the complete argument shape before reading any Host reference.
 	parameters := procedure.Parameters
+	paramArrayIndex := -1
+	for i, parameter := range parameters {
+		if parameter == nil {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
+		}
+		if parameter.ParamArray {
+			if paramArrayIndex >= 0 || i != len(parameters)-1 || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) || len(parameter.Dimensions) != 0 {
+				return runtime.Variant{}, updated, fmt.Errorf("%w: invalid ParamArray declaration %s", ErrUnsupportedArgument, parameter.Name)
+			}
+			paramArrayIndex = i
+		}
+	}
 	positions := make([]int, len(supplied))
 	for i := range positions {
 		positions[i] = -1
@@ -68,6 +80,13 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			}
 			position = nextPosition
 			nextPosition++
+			if paramArrayIndex >= 0 && position >= paramArrayIndex {
+				if input.Value.Kind() == runtime.MissingKind {
+					return runtime.Variant{}, updated, fmt.Errorf("%w: omitted placeholders are not valid ParamArray elements", ErrUnsupportedArgument)
+				}
+				positions[inputIndex] = -1
+				continue
+			}
 			if position >= len(parameters) {
 				return runtime.Variant{}, updated, fmt.Errorf("%w: %w: too many arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
 			}
@@ -91,9 +110,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		if !assigned[i] && !parameter.Optional {
 			return runtime.Variant{}, updated, fmt.Errorf("%w: %w: omitted required parameter %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
-		if parameter.ParamArray {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: Host standard-module ParamArray invocation is not yet supported", ErrUnsupportedArgument)
-		}
+
 	}
 
 	previousModule := c.currentModule
@@ -104,6 +121,9 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	aliasType := make(map[string]string)
 	aliasName := make(map[string]string)
 	for inputIndex, parameterIndex := range positions {
+		if parameterIndex < 0 {
+			continue
+		}
 		if parameterIndex < 0 {
 			continue
 		}
@@ -142,6 +162,18 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	for inputIndex, input := range supplied {
 		parameterIndex := positions[inputIndex]
 		if parameterIndex < 0 {
+			continue
+		}
+		if parameterIndex < 0 {
+			value := input.Value.Clone()
+			if input.Reference != nil {
+				var err error
+				value, err = input.Reference.Read()
+				if err != nil {
+					return runtime.Variant{}, updated, fmt.Errorf("read ParamArray element: %w", err)
+				}
+			}
+			projectArguments = append(projectArguments, ProjectProcedureArgument{Value: value})
 			continue
 		}
 		parameter := parameters[parameterIndex]
