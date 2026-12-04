@@ -1,3 +1,7 @@
+### CI 追踪 — P4-12（2026-12-04）
+- 原始 Run：`47264847867`，Go 1.23 Job `144812857333` 显示 failure，但 GitHub Jobs API 未返回 steps/logs_url，无法区分测试失败与 Runner/日志基础设施故障。
+- 已对该失败 Job 发起重跑；重跑结果待回查。当前不得将本轮或此前 P4-01 至 P4-12 的未验收用例标记为通过。
+
 ### P4-12 — Property Set 多索引 ByRef 失败绑定原子性（2026-12-04，待 CI 验收）
 - 扩展 `property_setter_multi_index_atomicity_test.go`：新增 Property Set 场景，两个 ByRef Long 索引参数后接 ByRef Object value 参数。
 - 使用 String 变量作为最终对象赋值参数，验证绑定失败时 Setter 不执行，两个前置索引变量不发生部分写回。
