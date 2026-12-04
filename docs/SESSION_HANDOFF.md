@@ -3959,3 +3959,11 @@
 - 测试覆盖 default property Get/Put/PutRef metadata、非默认成员隔离、重复逻辑默认成员拒绝、常量不得作为默认成员，以及 CoClass 默认接口解析。
 - 提交：dc69cf21（模型）、68dccbab（模型测试）、607a08f4（语义解析）、e09c7226（CoClass 测试）。
 - 后续：把语义解析接入 Interpreter 的隐式默认成员读/调用/赋值路径，并确保 Provider 映射 default metadata；当前尚未声称已实现完整 VBA 默认成员语法。
+## 2026-12-04 — Interpreter default-member execution integration
+- external_registry.go 增加 registeredExternalDefaultMember，沿外部对象类型及 base/default-interface 链查找 Type Library 中显式标记的 default accessor，并使用准确的 InvokeKind 查找注册绑定。
+- evaluateCallAt 对 object(args) 增加外部默认成员 dispatch：优先 Property Get，其次 Method；不再要求宿主对象自己实现 runtime.DefaultMemberInvoker 才能执行 Type Library 已声明的默认成员。
+- resolveLValue 对变量对象的 object(args) 增加默认索引属性 lvalue；写入时严格区分 Property Put / PutRef，索引参数由 Type Library setter 签名绑定，最终赋值参数按其真实参数名补入。
+- 回归测试 TestExternalDefaultMemberCallAndIndexedAssignment 构造 fake Automation Host，验证 getter/Let dispatch、DISPID、索引值及 setter value 参数。
+- 提交：e62ed0f3、dc8092d8、41021d9f、6b708e92。
+- 未验证边界：无括号的隐式默认值转换、默认属性链式表达式、PutRef 的对象身份写回、多个继承接口出现同名 default metadata 时的歧义诊断。
+- CI 最新 run 47260027372 仍显示 failure，但 jobs API 没有 steps 且日志不可下载；目前没有有效的 Go test/gofmt/vet 结果，不得声称通过。
