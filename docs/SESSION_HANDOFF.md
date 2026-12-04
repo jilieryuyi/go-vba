@@ -5769,3 +5769,14 @@
 - 提交：`03c8e94`（协议收紧）、`d8824cb`（注释格式）。
 - 验收：本轮未获得本地 Go 工具链执行结果；CI 必须检查实际 Runner 和测试步骤。不可据此宣称 gofmt / go test / go vet 通过。
 - 后续：增加一个只实现通用身份的 ArrayArgumentReference wrapper，断言每个参数分别读取 metadata；再增加实现 ArrayArgumentReferenceIdentity 的 wrapper，断言相同身份只读取一次。随后覆盖 rank / fixed-dynamic / Enum-UDT ElementTypeIdentity 冲突在 Host Read 前拒绝。
+
+
+## 2026-12-05 — Host 数组身份协议真正分离与集成测试
+
+- 复核上一轮的接口后发现，原 `ArrayArgumentReferenceIdentity` 只是组合 `ArrayArgumentReference` 与通用 `ArgumentReferenceIdentity`，并没有提供独立的数组元数据稳定性承诺。因此，单独对它做类型断言并不能构成真正的 opt-in；上一轮“身份协议已收紧”的描述不准确。
+- 修正 Runtime 契约：`ArrayArgumentReferenceIdentity` 现在要求同时实现通用 `ArgumentReferenceIdentity`，并额外提供 `ArrayStorageIdentity() string`。两种身份必须指向同一底层存储，但数组身份额外明确承诺 wrapper 间声明元数据可共享。
+- 修正 Host procedure metadata cache：只使用 `ArrayStorageIdentity()` 作为元数据快照缓存键；通用 ByRef alias staging 仍使用 `ArgumentReferenceIdentity()`。这样 scalar alias identity 不会自动变成数组元数据缓存许可。
+- 新增集成覆盖：两个不同 wrapper 只有通用 ByRef identity、但元数据不同，必须分别读取元数据并在 Host Read/Write 前拒绝；显式提供相同 ArrayStorageIdentity 的 wrapper 只读取一次元数据，并对同一 Host 数组只进行一次 Read/Write。
+- 代码提交：`053ea2c`（增加显式数组身份方法）、`363ff1e`（缓存使用新身份）、`a87b209`（集成测试）、`7166b55`（确保显式数组身份同时具备通用 ByRef 身份）。
+- CI：Run #5513 failure；Go 1.23 Job 的 `steps=null`、`logs_url=null`，仍无执行日志。当前不能确认格式检查、编译、测试或 vet 结果；不得宣称通过。
+- 下一步：修复/诊断 Actions Job 初始化可观测性；随后为显式数组身份加入空身份、身份不一致和不同 ArrayStorageIdentity 的回归覆盖，并进一步检查数组 ReDim/Erase 的声明元数据是否与 Host staging 保持一致。
