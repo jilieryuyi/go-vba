@@ -1008,3 +1008,58 @@ func TestExternalTypeDefinitionReturnsSourceInterfaceSignatureSnapshot(t *testin
 		t.Fatal("mutating returned definition changed the registered signature")
 	}
 }
+
+
+func TestExternalWithEventsHandlerSignatureValidation(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{WITHEVENTS-SIGNATURE-CHECK}", Version: "1.0", LCID: "0"},
+		Name: "WithEventsSignatureCheck",
+		Types: []typelib.Type{
+			{Name: "IWidgetEvents", Kind: typelib.KindDispatch, SourceInterface: true, Members: []typelib.Member{
+				{Name: "Changed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+					{Name: "value", Type: "LONG", Direction: typelib.DirectionIn},
+					{Name: "label", Type: "BSTR", Direction: typelib.DirectionIn, Optional: true},
+				}},
+			}},
+			{Name: "WidgetClass", Kind: typelib.KindCoClass, SourceInterfaces: []string{"IWidgetEvents"}},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register Type Library: %v", err)
+	}
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{withEventsTypes: map[string]string{"widget": "WidgetClass"}},
+	}
+	valid := &ast.ProcedureDeclaration{Parameters: []*ast.Parameter{
+		{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+	}}
+	if err := instance.validateExternalWithEventsHandler("widget", "Changed", valid); err != nil {
+		t.Fatalf("valid handler signature rejected: %v", err)
+	}
+	validOptional := &ast.ProcedureDeclaration{Parameters: []*ast.Parameter{
+		{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+		{Name: "label", Type: &ast.TypeReference{Name: "String"}, Passing: ast.ByVal},
+	}}
+	if err := instance.validateExternalWithEventsHandler("widget", "Changed", validOptional); err != nil {
+		t.Fatalf("valid full handler signature rejected: %v", err)
+	}
+	wrongType := &ast.ProcedureDeclaration{Parameters: []*ast.Parameter{
+		{Name: "value", Type: &ast.TypeReference{Name: "String"}, Passing: ast.ByVal},
+	}}
+	if err := instance.validateExternalWithEventsHandler("widget", "Changed", wrongType); err == nil {
+		t.Fatal("expected incompatible event parameter type to be rejected")
+	}
+	tooMany := &ast.ProcedureDeclaration{Parameters: []*ast.Parameter{
+		{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+		{Name: "label", Type: &ast.TypeReference{Name: "String"}, Passing: ast.ByVal},
+		{Name: "extra", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+	}}
+	if err := instance.validateExternalWithEventsHandler("widget", "Changed", tooMany); err == nil {
+		t.Fatal("expected excessive handler parameter count to be rejected")
+	}
+	if err := instance.validateExternalWithEventsHandler("widget", "Missing", valid); err == nil {
+		t.Fatal("expected handler for undeclared source event to be rejected")
+	}
+}
