@@ -4,7 +4,8 @@ import "fmt"
 
 // ArrayArgumentMetadata describes the declaration-level storage contract for
 // a host-owned VBA array. Bounds are inclusive and may be empty only for an
-// unallocated dynamic array. ElementDefault carries the runtime element
+// unallocated dynamic array; in that state the parameter declaration supplies
+// the rank until the first ReDim. ElementDefault carries the runtime element
 // subtype (including Enum and UDT identity where applicable); the explicit
 // type identity fields cover host object element declarations.
 type ArrayArgumentMetadata struct {
@@ -51,9 +52,12 @@ func (m ArrayArgumentMetadata) Validate() error {
 }
 
 // ArrayArgumentReference is an optional extension for host references that
-// represent declared VBA arrays. ArrayMetadata must describe the declaration
-// without calling Read; the interpreter can therefore reject incompatible
-// signatures before observing or changing host storage.
+// represent declared VBA arrays. ArrayMetadata must describe the current
+// declaration/storage contract without calling Read; Bounds describes the
+// current allocation (and is empty for an unallocated dynamic array). A
+// successful Write of a resized array must leave the adapter's subsequent
+// ArrayMetadata result consistent with the newly stored value. This lets a
+// later call validate the updated bounds without observing storage first.
 type ArrayArgumentReference interface {
 	ArgumentReference
 	ArrayMetadata() (ArrayArgumentMetadata, error)
