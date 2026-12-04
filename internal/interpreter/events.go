@@ -142,15 +142,15 @@ func (o *classInstance) validateExternalWithEventsHandler(fieldName, eventName s
 			parameters = append(parameters, parameter)
 		}
 	}
-	required := 0
-	for _, parameter := range parameters {
+	minimumArguments := 0
+	for i, parameter := range parameters {
 		if !parameter.Optional {
-			required++
+			minimumArguments = i + 1
 		}
 	}
-	if len(handler.Parameters) < required || len(handler.Parameters) > len(parameters) {
+	if len(handler.Parameters) < minimumArguments || len(handler.Parameters) > len(parameters) {
 		return fmt.Errorf("WithEvents handler %s.%s has %d parameters; %s.%s requires %d to %d",
-			fieldName, eventName, len(handler.Parameters), sourceName, eventMember.Name, required, len(parameters))
+			fieldName, eventName, len(handler.Parameters), sourceName, eventMember.Name, minimumArguments, len(parameters))
 	}
 	for i, actual := range handler.Parameters {
 		if actual == nil {
