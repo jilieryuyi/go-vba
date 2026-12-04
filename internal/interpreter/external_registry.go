@@ -329,7 +329,14 @@ func (c *EvaluationContext) RegisterExternalTypeLibrary(library *typelib.Library
 		return fmt.Errorf("external type library registration: %w", err)
 	}
 	coordinator := c.projectExecution
-	if coordinator == nil || coordinator.depth() != 0 || coordinator.isFrozen() {
+	if coordinator == nil {
+		return ErrProjectReferencesFrozen
+	}
+	// Serialize registration with procedure entry so the graph cannot freeze
+	// between the mutability check and the atomic registry commit.
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	if coordinator.depthValue != 0 || coordinator.frozen {
 		return ErrProjectReferencesFrozen
 	}
 
