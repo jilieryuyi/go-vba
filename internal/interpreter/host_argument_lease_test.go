@@ -856,7 +856,7 @@ func TestHostProcedureLeaseReleaseFailureBeforeCommitIsClassified(t *testing.T) 
 		Declarations: []ast.Declaration{
 			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
 				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-			}, nil, "value = value + 1: Err.Raise 5"),
+			}, nil, "value = 1 / 0"),
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
