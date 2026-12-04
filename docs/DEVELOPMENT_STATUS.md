@@ -1,3 +1,10 @@
+### P4-15 — 普通过程与属性 Setter 共享参数槽位解析（2026-12-04，待 CI 验收）
+- 新增 `internal/interpreter/argument_binding_slots.go`，抽取命名参数位置查找与下一个未分配位置参数槽位查找。
+- 普通 Sub/Function 调用与 Property Let/Set 的 AST 参数绑定现已复用同一组纯解析函数。
+- Property Setter 仍通过 `limit=indexCount` 排除最终赋值值参数，避免将 newValue 错误暴露为可命名索引参数；Optional、ParamArray、ByRef/ByVal 求值和写回规则仍保留在各自调用路径。
+- 新增 `argument_binding_slots_test.go` 覆盖大小写不敏感命名查找、Setter 最终值参数隔离、跳过已分配位置及参数槽位耗尽。
+- 相关提交：`f4331719`、`1c978b79`、`ba9f0285`、`25c99e92`；待 CI 验收。
+
 ### P4-14 — 命名索引参数与 ByRef 双向写回（2026-12-04，待 CI 验收）
 - 新增 `TestIndexedPropertyNamedByRefIndexAndValueWriteBack`：通过真实 VBA 语句 `item.Item(index:=row) = sourceValue` 调用索引 Property Let。
 - 命名索引参数和最终赋值参数均为 ByRef；Setter 分别修改索引与值，断言两个调用方变量均写回，并通过 Getter 验证属性存储结果。
