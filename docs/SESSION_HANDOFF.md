@@ -1,3 +1,14 @@
+## 2026-12-05 — Reject typed-nil Host Lease providers before acquisition
+
+- `acquireHostArgumentLeases` 现在检测实现了 Lease 接口但底层为 typed-nil 的 provider，避免 nil receiver panic；返回带 location key 的 `HostArgumentLeaseAcquireError`。
+- 新增 `TestAcquireHostArgumentLeasesRejectsTypedNilProviderBeforeAcquiringAnyLease`，验证 provider 收集/校验先于任何 Acquire，前序合法 Lease 不会因后续 typed-nil provider 而被部分获取。
+- 更新 Host Adapter 文档，明确 typed-nil Lease provider 属于协议错误。
+- 实现提交：`9e3a73f3a20106e608ac3cf30e036378b2ccecb8`；测试提交：`a042e12703255dec632fb75f5d4efd10170c6954`；契约文档提交：`e4bb4ae6756a2c9f93ab650046b7a8fae5b5099c`；计划提交：`be518b1d62abe299b075c10b8dc1c5ba06e445f0`。
+- 未执行本地 Go 测试；CI 需按本轮测试提交单独核实。
+- 计划复选框统计：`733/1191 = 61.5%`，仅表示登记任务完成率。
+
+---
+
 ## 2026-12-05 — Reject successful Lease acquisition without Release callback
 
 - 新增 `TestAcquireHostArgumentLeasesRejectsNilReleaseAndCleansPriorLeases`：Adapter 返回 `nil, nil` 时拒绝该 Lease，验证此前已获取 Lease 仍被清理，cleanup error 保留在错误链中，失败 key 可诊断。
