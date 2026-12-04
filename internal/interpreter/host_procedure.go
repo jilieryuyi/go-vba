@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -171,14 +172,26 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 				if !equalHostArrayBounds(bounds, metadata.Bounds) { return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage bounds differ from declared metadata", ErrUnsupportedArgument, parameter.Name) }
 				defaultValue, defaultErr := value.ArrayElementDefault()
 				if defaultErr != nil || defaultValue.Kind() != metadata.ElementDefault.Kind() { return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage element type differs from declared metadata", ErrUnsupportedArgument, parameter.Name) }
+				if enumName, enumIdentity, ok := metadata.ElementDefault.EnumType(); ok {
+					actualName, actualIdentity, actualOK := defaultValue.EnumType()
+					if !actualOK || !strings.EqualFold(actualName, enumName) || actualIdentity != enumIdentity { return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage Enum identity differs from declared metadata", ErrUnsupportedArgument, parameter.Name) }
+				}
+				if metadata.ElementDefault.Kind() == runtime.UserDefinedKind {
+					wantIdentity, wantErr := metadata.ElementDefault.UserDefinedTypeIdentity()
+					gotIdentity, gotErr := defaultValue.UserDefinedTypeIdentity()
+					if wantErr != nil || gotErr != nil || wantIdentity != gotIdentity { return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage UDT identity differs from declared metadata", ErrUnsupportedArgument, parameter.Name) }
+				}
 			}
 			stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex}
 			stageByKey[key] = stage
 			stages = append(stages, stage)
 		}
-		cell, err := c.newHostProcedureReferenceCell(parameter, stage.value)
+		var cell *variable
+		var err error
 		if metadata, isArray := arrayMetadata[inputIndex]; isArray {
 			cell, err = c.newHostProcedureArrayReferenceCell(parameter, stage.value, metadata)
+		} else {
+			cell, err = c.newHostProcedureReferenceCell(parameter, stage.value)
 		}
 		if err != nil {
 			return runtime.Variant{}, updated, err
