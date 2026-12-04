@@ -4,10 +4,10 @@
 - 扩展跨项目类型自动装配：当 Consumer 的声明类型解析命中引用项目的 ClassSymbol 时，定位原始 Class Module，并递归收集该 Class 的 `Implements` 契约模块，按依赖批量注册。
 - `classDefinition` 保存所属 Project Identity；引用 Class 注册期间临时使用其拥有项目身份，注册完成恢复 Consumer 身份，避免 Class 归属信息丢失。
 - 项目启动流程现在显式批量注册本地 Class Modules，并跳过将 Class Module 错误作为普通模块注册；既有标准模块仍按 Project.Modules 顺序注册。
-- 新增语义导出测试，覆盖 VB_Exposed 门控、未暴露 Class 不导出、Class 实例成员不进入项目级导出；新增端到端测试覆盖跨项目 Class 类型声明、New 实例化、公开方法调用和 Project Identity 保留。
+- 新增语义导出测试，覆盖 VB_Exposed 门控、解析后的 Boolean Literal、未暴露 Class 不导出、Class 实例成员不进入项目级导出；新增端到端测试覆盖跨项目 Class 类型声明、New 实例化、公开方法调用、Project Identity 保留，以及 Implements 契约类的递归装配。
 - 相关提交：`e9a44fd34c19`、`17d6e9885558`、`19cb0e893eba`、`87d4eb9fd0a8`、`2d26936cf3ee`、`4634931dbd33`、`4a39622eadd2`。
 - 当前首版边界：Class 的 `Implements` 依赖仅在同一引用项目内递归装配；Class 字段/方法签名引用其他外部 Class/UDT/Enum 的依赖扫描、跨项目接口契约与同名 Class 身份隔离仍需继续完善。
-- 未执行本地 Go 命令。最新 Actions Run `47292881071` 的 Job `144905269447` failure，但 steps/logs 为空；此前同批次 Run 也相同。不能据此判定源码失败，也不能声称 gofmt/go test/go vet 通过。
+- 未执行本地 Go 命令。最新 Actions Run `47293219627` 的 Job `144906382559` failure，但 steps/logs 为空；此前同批次 Run 也相同。不能据此判定源码失败，也不能声称 gofmt/go test/go vet 通过。
 
 ---
 
