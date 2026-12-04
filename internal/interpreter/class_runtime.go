@@ -842,6 +842,58 @@ func (o *classInstance) ImplementsVBAType(name string) bool {
 	return false
 }
 
+// classDefinitionIdentityKey creates a stable, case-insensitive key for a
+// Class declaration in its owning VBA project.
+func classDefinitionIdentityKey(projectIdentity, className string) string {
+	return strings.TrimSpace(projectIdentity) + "::" + normalizeIdentifier(className)
+}
+
+// RegisterClassModuleWithIdentity registers a Class Module under an explicit
+// owning project identity. The legacy name index remains available for VBA
+// name resolution; duplicate names across projects are rejected rather than
+// silently resolving to whichever project registered last.
+func (c *EvaluationContext) RegisterClassModuleWithIdentity(projectIdentity string, module *ast.Module) error {
+	if c == nil || strings.TrimSpace(projectIdentity) == "" {
+		return fmt.Errorf("%w: Class registration requires a project identity", ErrUnsupportedStatement)
+	}
+	previousIdentity := c.projectIdentity
+	c.projectIdentity = projectIdentity
+	defer func() { c.projectIdentity = previousIdentity }()
+	return c.RegisterClassModule(module)
+}
+
+// ClassDefinitionByIdentity returns the registered Class definition for an
+// exact project identity and class name. It never falls back to a name-only
+// match, which is important when resolving referenced projects.
+func (c *EvaluationContext) ClassDefinitionByIdentity(projectIdentity, className string) (string, bool) {
+	if c == nil || strings.TrimSpace(projectIdentity) == "" || strings.TrimSpace(className) == "" {
+		return "", false
+	}
+	definition := c.classesByIdentity[classDefinitionIdentityKey(projectIdentity, className)]
+	if definition == nil || definition.module == nil {
+		return "", false
+	}
+	return definition.module.Name, true
+}
+
+// NewClassInstanceByIdentity constructs a Class only when the exact owning
+// project identity is registered. This explicit entry point is the safe
+// foundation for semantic-bound New expressions and Host Adapters.
+func (c *EvaluationContext) NewClassInstanceByIdentity(projectIdentity, className string) (runtime.Variant, error) {
+	if c == nil || strings.TrimSpace(projectIdentity) == "" || strings.TrimSpace(className) == "" {
+		return runtime.Variant{}, fmt.Errorf("%w: Class construction requires project identity and class name", ErrUnsupportedStatement)
+	}
+	definition := c.classesByIdentity[classDefinitionIdentityKey(projectIdentity, className)]
+	if definition == nil {
+		return runtime.Variant{}, fmt.Errorf("%w: class %s in project %s", ErrUnknownProcedure, className, projectIdentity)
+	}
+	if c.classes[normalizeIdentifier(definition.module.Name)] != definition {
+		return runtime.Variant{}, fmt.Errorf("%w: class %s in project %s is not available through the legacy name resolver",
+			ErrAmbiguousIdentifier, className, projectIdentity)
+	}
+	return c.newClassInstance(definition.module.Name)
+}
+
 func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, error) {
 	definition, ok := c.classes[normalizeIdentifier(name)]
 	if !ok {
