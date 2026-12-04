@@ -145,7 +145,20 @@ func (c *EvaluationContext) assignRegisteredExternalMember(
 		return true, fmt.Errorf("%w: %s.%s is %s, assignment requires %s", ErrUnsupportedMember, bound.TypeName, bound.Member.Name, bound.Member.InvokeKind, expected)
 	}
 	supplied := append([]semantic.ExternalArgument(nil), indices...)
-	supplied = append(supplied, semantic.ExternalArgument{Value: value.Clone()})
+	valueParameter := ""
+	for i := len(bound.Member.Parameters) - 1; i >= 0; i-- {
+		parameter := bound.Member.Parameters[i]
+		if !parameter.IsLCID && !parameter.IsRetval {
+			valueParameter = parameter.Name
+			break
+		}
+	}
+	if valueParameter == "" {
+		return true, fmt.Errorf("external property assignment: %s.%s has no value parameter", bound.TypeName, bound.Member.Name)
+	}
+	// The assigned value is passed by its declared parameter name. This keeps
+	// named index arguments valid and avoids positional-after-named violations.
+	supplied = append(supplied, semantic.ExternalArgument{Name: valueParameter, Value: value.Clone()})
 	_, handled, err := c.invokeBoundExternalMember(object, bound, supplied)
 	return handled, err
 }
