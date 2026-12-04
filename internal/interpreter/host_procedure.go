@@ -208,6 +208,20 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		return runtime.Variant{}, updated, planErr
 	}
 
+	// Capture each ByRef identity exactly once before any Host callback.
+	// Lease grouping, array metadata preflight, alias staging, and versioned
+	// wrapper selection must all consume this immutable per-invocation snapshot.
+	argumentIdentity := make(map[int]string, len(supplied))
+	for inputIndex, parameterIndex := range positions {
+		if parameterIndex < 0 || parameters[parameterIndex].Passing != ast.ByRef ||
+			supplied[inputIndex].Reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+			continue
+		}
+		if identified, ok := supplied[inputIndex].Reference.(runtime.ArgumentReferenceIdentity); ok {
+			argumentIdentity[inputIndex] = identified.ArgumentReferenceIdentity()
+		}
+	}
+
 	// Optional Host leases are acquired before metadata sampling and remain
 	// held through staging, VBA execution, commit, and compensating rollback.
 // The first wrapper for a stable identity remains the staging/read proxy;
@@ -221,10 +235,8 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		}
 		reference := supplied[inputIndex].Reference
 		key := fmt.Sprintf("argument:%020d", inputIndex)
-		if identified, ok := reference.(runtime.ArgumentReferenceIdentity); ok {
-			if identity := identified.ArgumentReferenceIdentity(); identity != "" {
-				key = "identity:" + identity
-			}
+		if identity := argumentIdentity[inputIndex]; identity != "" {
+			key = "identity:" + identity
 		}
 		leaseRequests = append(leaseRequests, hostArgumentLeaseRequest{key: key, reference: reference})
 	}
@@ -281,7 +293,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			reference: arrayReference,
 		})
 	}
-	arrayMetadata, argumentIdentity, metadataErr := c.snapshotHostArrayArgumentMetadata(arrayRequests)
+	arrayMetadata, _, metadataErr := c.snapshotHostArrayArgumentMetadata(arrayRequests, argumentIdentity)
 	if metadataErr != nil {
 		return runtime.Variant{}, updated, metadataErr
 	}
@@ -302,13 +314,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		if parameter.Passing != ast.ByRef || input.Reference == nil || input.Value.Kind() == runtime.MissingKind {
 			continue
 		}
-		identity, hasSampledIdentity := argumentIdentity[inputIndex]
-		if !hasSampledIdentity {
-			if identified, ok := input.Reference.(runtime.ArgumentReferenceIdentity); ok {
-				identity = identified.ArgumentReferenceIdentity()
-				argumentIdentity[inputIndex] = identity
-			}
-		}
+		identity := argumentIdentity[inputIndex]
 		if identity == "" {
 			continue
 		}
@@ -489,8 +495,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 							continue
 						}
 						if aliasCandidate, ok := supplied[aliasIndex].Reference.(runtime.VersionedArgumentReference); ok {
-							identified, ok := supplied[aliasIndex].Reference.(runtime.ArgumentReferenceIdentity)
-							if ok && identified.ArgumentReferenceIdentity() == identity {
+							if argumentIdentity[aliasIndex] == identity {
 								candidate, hasVersionedReference = aliasCandidate, true
 								break
 							}
