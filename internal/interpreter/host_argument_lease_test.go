@@ -115,7 +115,8 @@ func TestHostProcedureReleasesPreviouslyAcquiredLeaseWhenAcquireFails(t *testing
 	}
 	events := []string{}
 	acquireFailure := errors.New("second lease unavailable")
-	first := &leaseAwareHostReference{identity: "a-location", value: runtime.Long(1), events: &events}
+	cleanupFailure := errors.New("first lease cleanup failed")
+	first := &leaseAwareHostReference{identity: "a-location", value: runtime.Long(1), events: &events, releaseErr: cleanupFailure}
 	second := &leaseAwareHostReference{identity: "z-location", value: runtime.Long(2), events: &events, acquireErr: acquireFailure}
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostLeaseAcquireFailure", "Mutate", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: first},
@@ -123,6 +124,19 @@ func TestHostProcedureReleasesPreviouslyAcquiredLeaseWhenAcquireFails(t *testing
 	})
 	if !errors.Is(err, acquireFailure) {
 		t.Fatalf("error = %v, want acquire failure", err)
+	}
+	if !errors.Is(err, cleanupFailure) {
+		t.Fatalf("error = %v, want acquired-lease cleanup failure too", err)
+	}
+	var acquireErr *HostArgumentLeaseAcquireError
+	if !errors.As(err, &acquireErr) {
+		t.Fatalf("error = %T, want *HostArgumentLeaseAcquireError", err)
+	}
+	if acquireErr.Key != "identity:z-location" {
+		t.Fatalf("failed acquisition key = %q, want identity:z-location", acquireErr.Key)
+	}
+	if !errors.Is(acquireErr.CleanupError, cleanupFailure) {
+		t.Fatalf("cleanup error = %v, want cleanup failure", acquireErr.CleanupError)
 	}
 	want := []string{"acquire:a-location", "acquire:z-location", "release:a-location"}
 	if !reflect.DeepEqual(events, want) {
