@@ -695,6 +695,13 @@ func TestHostClassSupportsNamedPropertyLetArguments(t *testing.T) {
 	if !ok {
 		t.Fatalf("class instance type = %T", object)
 	}
+	hostObject, err := HostObjectFromVariant(value)
+	if err != nil {
+		t.Fatalf("obtain HostObject contract: %v", err)
+	}
+	if hostObject.VBATypeName() != "NamedHostProperty" {
+		t.Fatalf("HostObject VBA type = %q", hostObject.VBATypeName())
+	}
 	if _, err := instance.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
 		{Name: "newValue", Value: runtime.Long(40)},
 		{Name: "index", Value: runtime.Long(2)},
