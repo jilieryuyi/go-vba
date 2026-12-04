@@ -8075,3 +8075,11 @@
 - 断言第二数组作为未知提交结果被记录为 rollback uncertainty，绝不使用旧 token 重试；第一数组使用自己的 `v1-next` token 执行补偿 CAS 并恢复原值。
 - 同时检查两个位置的 CAS 次数与版本链、原始 panic/error chain、`StorageMayBeInconsistent()`、后续标量 ByRef 不写回。
 - 测试提交：`6a1ab3c45bfd4b12d823cfc5fc41cf6b36cfcb21`。本轮未执行本地 Go 工具链；CI 是否启动及其结果需继续查询，不将代码提交等同测试通过。
+
+
+## 2026-12-05 — Three-array reverse rollback conflict aggregation
+
+- 新增 `TestHostProcedureThreeVersionedArraysAggregateReverseRollbackConflicts`，三个独立 VersionedArray 按序提交；第三个初始 CAS 冲突，前两个已提交数组的补偿 CAS 均遭遇外部版本冲突。
+- 断言主错误仍定位第三个参数，两个补偿错误都保留 `ErrHostArrayVersionConflict`，顺序为参数 2、参数 1（逆序提交顺序），`StorageMayBeInconsistent()` 为 true。
+- 检查三个位置 CAS 次数分别为 2/2/1，并确认外部写入与原 bounds 被保留。
+- 测试提交：`b5b3a8ebcc3f7dc717ef1ad63b8b08e4359aa2a6`。对应 Run #6078 失败，但 Jobs API 仍返回 `steps=null`、`logs_url=null`，无法确认失败阶段；本轮未执行本地 Go 工具链，测试尚未验收。
