@@ -1,3 +1,13 @@
+# 2026-12-05 — Host ByRef 数组别名 metadata 冲突预检
+
+- 新增 `TestStandardModuleHostByRefArrayAliasMetadataMismatchRejectsBeforeRead`：两个不同 Go wrapper 声明同一 `ArgumentReferenceIdentity`，但提供不同数组 bounds metadata；调用必须在任何 Host storage Read/Write 前拒绝。
+- 测试同时断言每个 ByRef wrapper 的 identity 只采样一次，防止预检和 staging 使用不同身份快照。
+- 代码/测试提交：`26c2b62`。本轮尚未取得可诊断的 Go CI 结果，也未执行本地 Go 测试；不得视为验收通过。
+- ParamArray extras 和 ByVal 参数不进入 ByRef alias identity 采样路径；本轮未改变该行为。
+- 下一步：检查 CI 对本提交的 push run；通过后继续补真实 VBA 源码驱动的 Host 成员/索引属性别名测试，并设计显式 Host 批量事务能力，不能把普通引用的恢复写入描述为原子事务。
+
+---
+
 # 2026-12-05 — Host identity 单次采样
 
 - 每个有效 ByRef Host 引用的 `ArgumentReferenceIdentity()` 在调用预检时只采样一次；快照被复用于别名类型/数组 metadata 校验及 stage 分组。
