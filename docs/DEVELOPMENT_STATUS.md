@@ -6447,3 +6447,5 @@
 - ByRef array forwarding and handled-error coverage: nested `ForwardGrow -> Grow` verifies `ReDim Preserve` write-back across procedure frames; a handled subscript error test verifies completed writes, bounds, caller continuation, and frame restoration. Commits: `4bf5142`, `49bc54a`. Devlog: `docs/DEVLOG_2026-12-04_BYREF_ARRAY_FORWARDING_ERRORS.md`.
 
 - Aliased ByRef array coverage: the same dynamic array passed to two ByRef parameters is mutated and resized through both aliases; caller-visible element values and bounds are asserted. Commit: `2f814ca`. Devlog: `docs/DEVLOG_2026-12-04_ALIASED_BYREF_ARRAYS.md`.
+
+- Aliased ByRef array lifecycle extension: added `TestStandardProcedureAliasedByRefArrayEraseAndReallocate`; one alias executes `Erase`, the other performs a fresh non-zero-based `ReDim` and writes elements. Caller-visible bounds and values are asserted. Commit: `4870a02`. Devlog: `docs/DEVLOG_2026-12-04_ALIASED_BYREF_ARRAY_LIFECYCLE.md`. This is regression coverage only; runtime implementation unchanged. Go execution remains unverified pending observable CI runner logs.
