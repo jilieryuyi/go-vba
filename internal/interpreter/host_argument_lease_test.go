@@ -1117,7 +1117,7 @@ func TestHostProcedurePreservesCleanupFailureWhenLeaseAcquirePanics(t *testing.T
 	}
 
 	events := []string{}
-	panicValue := "adapter acquisition panic"
+	panicValue := errors.New("adapter acquisition panic")
 	cleanupFailure := errors.New("first lease cleanup failed after panic")
 	first := &leaseAwareHostReference{
 		identity: "a-location", value: runtime.Long(1), events: &events, releaseErr: cleanupFailure,
@@ -1149,6 +1149,9 @@ func TestHostProcedurePreservesCleanupFailureWhenLeaseAcquirePanics(t *testing.T
 	}
 	if !errors.Is(panicErr, cleanupFailure) {
 		t.Fatalf("panic error does not expose cleanup failure: %v", panicErr)
+	}
+	if !errors.Is(panicErr, panicValue) {
+		t.Fatalf("panic error does not expose original panic cause: %v", panicErr)
 	}
 	want := []string{"acquire:a-location", "acquire:z-location", "release:a-location"}
 	if !reflect.DeepEqual(events, want) {
