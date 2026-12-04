@@ -7483,3 +7483,11 @@
 - 初始 Bounds 为 `-1 To 0, 2 To 3, -2 To 0`，扩展后仅最后一维变为 `-2 To 1`；验证所有维度的非零/负下界保留、已有元素保留、新位置可写、Host Array metadata Bounds 同步。
 - 断言 Host 仅执行一次快照 Read 与一次最终 Write。
 - 测试提交：`99d6806`。查询时尚未观察到该提交对应 push workflow run；本地 Go 工具链未执行，不标记 gofmt、定向测试、全量测试或 vet 通过。
+
+
+## 2026-12-05 — Host UDT 数组 ReDim Preserve 声明身份
+
+- 新增 `TestHostProcedureReDimPreserveRetainsUDTElementDeclarationIdentity`，通过真实 Host ByRef 调用执行 UDT 动态数组的 `ReDim Preserve`。
+- 数组元素声明为模块内 UDT `Record`，初始下界为 -1；扩展至 2 后验证旧元素字段值保留、新元素使用正确 UDT 默认值、写入新元素字段成功。
+- 对每个元素检查完整 UDT declaration identity；同时验证 Host Array metadata 的 ElementDefault、Bounds、ElementTypeIdentity 保持一致，Host 仅 Read/Write 各一次。
+- 测试提交：`1c65068`。对应 Actions Run #5741（47412491526）已创建，当前 queued；未获得测试结果，本地未执行 Go 工具链。
