@@ -1,6 +1,9 @@
 package govba
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestPublicSessionRegistersAndInvokesClassObject(t *testing.T) {
 	session:=NewSession()
@@ -36,4 +39,30 @@ func TestPublicSessionReportsInvalidClassSource(t *testing.T) {
 
 func TestPublicAssignmentKindValidation(t *testing.T) {
 	if _,err:=AssignmentKind(99).internal(); err==nil { t.Fatal("expected invalid assignment kind error") }
+}
+
+func TestPublicValuePreservesArrayBoundsAndElements(t *testing.T) {
+	value,err:=ArrayWithBounds([]ArrayBound{{Lower:1,Upper:2},{Lower:3,Upper:4}},Long(0))
+	if err!=nil { t.Fatalf("allocate array: %v",err) }
+	if err:=value.SetArrayAt([]int64{2,4},Long(99)); err!=nil { t.Fatalf("set array element: %v",err) }
+	got,err:=value.ArrayAt([]int64{2,4})
+	if err!=nil { t.Fatalf("read array element: %v",err) }
+	if number,err:=got.Int64(); err!=nil || number!=99 { t.Fatalf("array value = %d, err = %v; want 99",number,err) }
+	bounds,err:=value.ArrayBounds()
+	if err!=nil || len(bounds)!=2 || bounds[0].Lower!=1 || bounds[1].Upper!=4 {
+		t.Fatalf("array bounds = %#v, err = %v",bounds,err)
+	}
+}
+
+func TestPublicValueExposesDateAndUDTFields(t *testing.T) {
+	fields:=UserDefinedValue("Record",map[string]Value{"Count":Long(7)})
+	got,err:=fields.Fields()
+	if err!=nil { t.Fatalf("read UDT fields: %v",err) }
+	if number,err:=got["Count"].Int64(); err!=nil || number!=7 {
+		t.Fatalf("UDT field = %d, err = %v; want 7",number,err)
+	}
+	date:=Date(time.Date(2026,time.December,4,12,0,0,0,time.UTC))
+	if value,err:=date.Time(); err!=nil || value.Year()!=2026 || value.Month()!=time.December {
+		t.Fatalf("date = %v, err = %v",value,err)
+	}
 }
