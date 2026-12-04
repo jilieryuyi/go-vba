@@ -1869,3 +1869,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证普通赋值选择 Property Put，而非 Property PutRef。
 - [x] 验证索引参数与 rhs 参数的顺序和数值。
 - [ ] 补充命名索引参数、Optional 参数和 ByRef 场景。
+
+### P2-02-AUTOMATION-19 — 默认属性命名索引与 Optional 参数
+- [x] 使用真实 VBA 语法验证命名索引参数赋值。
+- [x] 验证中间 Optional Variant 未提供时保留 Missing。
+- [x] 验证 RHS 仍绑定到 Type Library 最终值参数。
+- [ ] 验证显式 Missing 占位符、ByRef 索引及 ParamArray 边界。
