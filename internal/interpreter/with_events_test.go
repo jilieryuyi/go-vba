@@ -532,6 +532,90 @@ func TestWithEventsHandlerResumeNextHandlesItsOwnError(t *testing.T) {
 	}
 }
 
+func TestWithEventsHandlerGoToResumeNextHandlesItsOwnError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceClass := &ast.Module{
+		Name: "HandlerGoToResumeNextSource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "FireChanged",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("RaiseEvent Changed(value)"),
+			},
+		},
+	}
+	sinkClass := &ast.Module{
+		Name: "HandlerGoToResumeNextSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}, {Name: "capturedError", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("On Error GoTo Failed\nErr.Raise 777, \"Event.Handler\", \"handled locally\"\nlastValue = value\nExit Sub\nFailed:\ncapturedError = Err.Number\nResume Next"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set source = item"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue",
+				ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "CapturedError",
+				ReturnType: longType, Body: parseStatementsForContext("CapturedError = capturedError"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceClass); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterClassModule(sinkClass); err != nil { t.Fatal(err) }
+	source, err := ctx.Evaluate(parseExpressionForContext("New HandlerGoToResumeNextSource"))
+	if err != nil { t.Fatal(err) }
+	sink, err := ctx.Evaluate(parseExpressionForContext("New HandlerGoToResumeNextSink"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("source", source); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("sink", sink); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("sink.Attach(source)")); err != nil {
+		t.Fatalf("attach event sink: %v", err)
+	}
+	callerProcedures := ctx.procedures
+	callerOptions := ctx.Options
+	callerModule := ctx.currentModule
+	callerObjectKind := ctx.currentObject.Kind()
+	if err := ctx.Execute(parseStatementsForContext("source.FireChanged(23)")); err != nil {
+		t.Fatalf("handler-local GoTo/Resume Next should consume its own error: %v", err)
+	}
+	last, err := ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := last.Int64(); got != 23 {
+		t.Fatalf("handler did not continue after locally handled error: LastValue=%d, want 23", got)
+	}
+	if ctx.resumeNext {
+		t.Fatal("handler-local GoTo/Resume Next leaked into the caller")
+	}
+	errorNumber, err := ctx.Evaluate(parseExpressionForContext("sink.CapturedError"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := errorNumber.Int64(); got != 777 {
+		t.Fatalf("handler captured Err.Number = %d, want 777", got)
+	}
+	if ctx.handlerActive {
+		t.Fatal("handler should be inactive after Resume Next")
+	}
+	if ctx.procedures == nil || len(ctx.procedures) != len(callerProcedures) || ctx.Options != callerOptions || ctx.currentModule != callerModule || ctx.currentObject.Kind() != callerObjectKind {
+		t.Fatal("caller class/module/procedure/options frame was not restored after handler-local GoTo/Resume Next error")
+	}
+	if ctx.Variables != ctx.rootVariables || ctx.executeDepth != 0 || ctx.callDepth != 0 {
+		t.Fatalf("caller frame leaked after locally handled event error: variablesRestored=%t executeDepth=%d callDepth=%d",
+			ctx.Variables == ctx.rootVariables, ctx.executeDepth, ctx.callDepth)
+	}
+}
+
 func TestOuterHandlerGoToResumeNextHandlesNestedEventCallbackError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
