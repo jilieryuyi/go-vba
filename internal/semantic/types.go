@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 // TypeKind identifies the language-level category of a resolved VBA type.
@@ -18,6 +19,7 @@ const (
 	EnumType
 	UserDefinedType
 	ClassInstanceType
+	ExternalLibraryType
 )
 
 // ResolvedType is a stable semantic description of a VBA type reference.
@@ -28,6 +30,8 @@ type ResolvedType struct {
 	Symbol          *Symbol
 	ProjectIdentity string
 	ModuleName      string
+	ExternalLibrary *typelib.Library
+	ExternalType    *typelib.Type
 }
 
 var (
@@ -76,9 +80,13 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 		}
 		// The integrated project analysis places loaded project-reference
 		// exports between the local module and owning project scopes.
-		if imported, found := moduleScope.Lookup(name); found &&
-			(imported.Kind == EnumSymbol || imported.Kind == UserTypeSymbol || imported.Kind == ClassSymbol) {
-			return resolvedDeclaredType(name, []*Symbol{imported})
+		if imported, found := moduleScope.Lookup(name); found {
+			if imported.Kind == ExternalTypeSymbol {
+				return resolvedExternalType(imported)
+			}
+			if imported.Kind == EnumSymbol || imported.Kind == UserTypeSymbol || imported.Kind == ClassSymbol {
+				return resolvedDeclaredType(name, []*Symbol{imported})
+			}
 		}
 	}
 	if p.Project == nil {
@@ -149,4 +157,17 @@ func resolvedDeclaredType(name string, symbols []*Symbol) (ResolvedType, error) 
 		kind = ClassInstanceType
 	}
 	return ResolvedType{Name: selected.Name, Kind: kind, Symbol: selected, ProjectIdentity: selected.ProjectIdentity, ModuleName: selected.ModuleName}, nil
+}
+
+func resolvedExternalType(symbol *Symbol) (ResolvedType, error) {
+	if symbol == nil || symbol.ExternalType == nil || symbol.ExternalLibrary == nil {
+		return ResolvedType{}, fmt.Errorf("%w: incomplete external type metadata", ErrInvalidTypeTarget)
+	}
+	return ResolvedType{
+		Name: symbol.Name, Kind: ExternalLibraryType, Symbol: symbol,
+		ProjectIdentity: symbol.ExternalLibrary.Identity.Key(),
+		ModuleName: symbol.ExternalLibrary.Name,
+		ExternalLibrary: symbol.ExternalLibrary,
+		ExternalType: symbol.ExternalType,
+	}, nil
 }
