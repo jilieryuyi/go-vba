@@ -767,3 +767,60 @@ func TestReDimPreserveParameterRespectsByValAndByRefOwnership(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVariantScalarByRefParameterAliasesArrayContainer(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+	replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+	if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("replacementCustomer", runtime.ObjectValue(replacement)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim customers As Variant
+customers = Array(originalCustomer)
+`)); err != nil {
+		t.Fatalf("initialize Variant scalar containing array: %v", err)
+	}
+	cell, err := ctx.Variables.findVariable("customers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "ReplaceVariantArrayElement",
+		Parameters: []*ast.Parameter{{
+			Name: "value",
+			Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			Passing: ast.ByRef,
+		}},
+		Body: parseStatementsForContext("Set value(0) = replacementCustomer"),
+	}
+	if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+		cell: cell, value: value,
+	}}); err != nil {
+		t.Fatalf("ByRef Variant scalar invocation failed: %v", err)
+	}
+	got, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err := got.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := element.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if object != replacement {
+		t.Fatalf("ByRef Variant scalar array element = %p, want replacement object %p", object, replacement)
+	}
+}
