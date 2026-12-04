@@ -1,3 +1,16 @@
+## 2026-12-05 — Host Array 元数据预检快照
+
+- [x] 抽取 Host Array metadata preflight，集中完成参数元数据采样与声明验证。
+- [x] 相同非空 storage identity 的 wrapper 共享一次元数据快照。
+- [x] identity mismatch 在元数据采样前拒绝。
+- [x] identity-less wrapper 保持逐个采样的兼容行为。
+- [ ] 增加端到端 Host 调用测试：元数据冲突时 Host Read/Write 均为零；元数据一致时底层数组仅 Read 一次。
+- [ ] 覆盖多参数数组写回失败、回滚及错误聚合。
+
+代码提交：`9c31743`、`9a21717`、`3ecc440`。尚无可确认的 Go CI 结果。
+
+---
+
 ## 2026-12-05 — Automation ByRef 快照失败与 Handler 失败隔离
 
 - 新增 \`TestAutomationEventByRefSnapshotFailurePreventsAllWrites\`（代码提交 \`0ab6db8\`）：第二个参数读取快照失败时，验证第一个参数也没有被写入，且底层引用保持原值。当前实现先完成全部快照，再进入写入阶段，此测试将其固定为回归约束。
