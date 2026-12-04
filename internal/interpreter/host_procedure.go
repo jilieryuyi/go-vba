@@ -9,6 +9,41 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
+// HostArgumentRollbackError describes a failed attempt to restore one
+// Host-owned ByRef location after a later write-back failed.
+type HostArgumentRollbackError struct {
+	InputIndex int
+	Err error
+}
+
+func (e HostArgumentRollbackError) Error() string {
+	return fmt.Sprintf("rollback argument %d: %v", e.InputIndex, e.Err)
+}
+
+// HostArgumentWriteError preserves the original Host write failure separately
+// from any failures encountered while restoring the staged arguments.
+// Callers can inspect the primary failure with errors.Unwrap and enumerate
+// rollback failures without parsing an error string.
+type HostArgumentWriteError struct {
+	InputIndex int
+	Cause error
+	RollbackErrors []HostArgumentRollbackError
+}
+
+func (e *HostArgumentWriteError) Error() string {
+	if e == nil { return "<nil>" }
+	message := fmt.Sprintf("write ByRef argument %d: %v", e.InputIndex, e.Cause)
+	for _, rollbackErr := range e.RollbackErrors {
+		message += "; " + rollbackErr.Error()
+	}
+	return message
+}
+
+func (e *HostArgumentWriteError) Unwrap() error {
+	if e == nil { return nil }
+	return e.Cause
+}
+
 // InvokePublicProcedureWithHostArguments invokes a public standard-module
 // procedure from a host adapter. Unlike InvokePublicProcedure, this entry point
 // accepts host-owned ByRef locations and applies their updates transactionally.
@@ -218,13 +253,19 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	}
 	for i, stage := range stages {
 		if writeErr := stage.reference.Write(stage.value.Clone()); writeErr != nil {
-			rollbackErr := ""
+			writeFailure := &HostArgumentWriteError{
+				InputIndex: stage.inputIndex + 1,
+				Cause: writeErr,
+			}
 			for j := i; j >= 0; j-- {
 				if restoreErr := stages[j].reference.Write(stages[j].original.Clone()); restoreErr != nil {
-					rollbackErr += fmt.Sprintf("; rollback argument %d: %v", stages[j].inputIndex+1, restoreErr)
+					writeFailure.RollbackErrors = append(writeFailure.RollbackErrors, HostArgumentRollbackError{
+						InputIndex: stages[j].inputIndex + 1,
+						Err: restoreErr,
+					})
 				}
 			}
-			return result, updated, fmt.Errorf("write ByRef argument %d: %w%s", stage.inputIndex+1, writeErr, rollbackErr)
+			return result, updated, writeFailure
 		}
 	}
 	for inputIndex, stage := range inputStage {
