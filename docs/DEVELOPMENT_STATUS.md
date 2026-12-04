@@ -7963,3 +7963,9 @@
 - 测试提交：`27c7ae7fb9c98dc49665fa96e69b0e89e034ebd8`、`25a93062973640077e79cd7df960dd226ce5f35e`。
 - 最新 Go 1.23 Actions Run #6001 对应提交 `25a9306`，3 秒内失败；Jobs API 未返回 steps，无法取得可诊断日志。尚不能据此判断新增并发测试是否执行或通过；本地未运行 Go 工具链。
 - 并发协议文档补充：`docs/HOST_ADAPTER_CONCURRENCY.md` 明确 lease 在数组 metadata preflight 之前获取，并新增共同事务身份、跨 Context 数组并发验证及 Lease 重入/线程亲和契约。提交：`eeda9ba645c3b140612e718679c59d4aa3a2d346`。
+
+## 2026-12-05 — 并发测试格式检查修正与 CI 诊断
+
+- 复核 `TestHostProcedureVersionedArrayLeasePreventsLostUpdatesAcrossContexts` 后发现并修正了并发 fixture 中的 gofmt 字段对齐问题，避免格式检查因新增测试代码失败。提交：`a51795ed341987c837e2e891c5ef777cabe9c9db`。
+- 修正提交触发 Actions Run #6007，仍在约 3 秒内失败；Jobs API 返回空 steps，Check Run annotations 计数为 1，但当前 GitHub connector 无法读取 annotations endpoint，日志下载仍返回 BlobNotFound。不能确认失败原因，也不能声称 gofmt 或测试已通过。
+- 本轮结论：已修正可明确识别的格式问题；仍需获取可读的 CI annotation/log，或在可用 Go 1.23 环境执行 `gofmt -l .`、定向测试、`go test ./...`、`go test -race ./...` 与 `go vet ./...`。
