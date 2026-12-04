@@ -107,10 +107,9 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		if parameter == nil {
 			return runtime.Variant{}, updated, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
 		}
-		if !assigned[i] && !parameter.Optional {
+		if !assigned[i] && !parameter.Optional && !parameter.ParamArray {
 			return runtime.Variant{}, updated, fmt.Errorf("%w: %w: omitted required parameter %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
-
 	}
 
 	previousModule := c.currentModule
@@ -121,9 +120,6 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	aliasType := make(map[string]string)
 	aliasName := make(map[string]string)
 	for inputIndex, parameterIndex := range positions {
-		if parameterIndex < 0 {
-			continue
-		}
 		if parameterIndex < 0 {
 			continue
 		}
