@@ -1,3 +1,11 @@
+## 2026-12-04 — Host 数组别名 UDT 名称一致性
+
+- 提交 91e0983：`equalHostArrayMetadata` 比较 UDT 元素默认值时，同时核对规范化后的声明名称和 project-scoped identity；此前只比较 identity。
+- 提交 83ef794：新增回归测试，两个 UDT metadata 即使 identity 相同，只要声明名称不同，也不能视为同一 Host 数组存储契约。
+- 本轮补齐的是别名预检的一致性，不等于 Host 数组写回、rollback 或完整生命周期已验收。测试尚未执行，CI Runner 分配问题仍需解决。
+
+---
+
 ## 2026-12-04 — Host 数组实际存储的 UDT 名称校验
 
 - 提交 0237ff6：Host 数组快照验证 UDT 元素时，除 project-scoped identity 外，同时核对 UDT 声明名称。避免 malformed Host storage 使用相同 identity、不同类型名的 UDT Variant 绕过检查。
