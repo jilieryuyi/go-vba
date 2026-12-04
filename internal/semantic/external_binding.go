@@ -47,11 +47,17 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 	if member.Kind == typelib.MemberConstant {
 		return nil, fmt.Errorf("external member binding: %q is a constant, not callable", member.Name)
 	}
+	if member.Kind != typelib.MemberMethod && member.Kind != typelib.MemberProperty {
+		return nil, fmt.Errorf("external member binding: %q has unsupported member kind %q", member.Name, member.Kind)
+	}
 	if member.InvokeKind == "" {
 		return nil, fmt.Errorf("external member binding: %q has no invocation kind", member.Name)
 	}
-	if member.HasDISPID == false && member.DISPID != 0 {
-		return nil, fmt.Errorf("external member binding: %q has DISPID without HasDISPID", member.Name)
+	if member.Kind == typelib.MemberMethod && member.InvokeKind != typelib.InvokeMethod {
+		return nil, fmt.Errorf("external member binding: method %q has incompatible invoke kind %q", member.Name, member.InvokeKind)
+	}
+	if member.Kind == typelib.MemberProperty && member.InvokeKind == typelib.InvokeMethod {
+		return nil, fmt.Errorf("external member binding: property %q has method invoke kind", member.Name)
 	}
 	seen := make(map[string]struct{}, len(member.Parameters))
 	optionalSeen := false
@@ -69,10 +75,14 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 			return nil, fmt.Errorf("external member binding: %q parameter %q cannot be retval and LCID", member.Name, parameter.Name)
 		}
 		if parameter.IsParamArray {
-			if paramArraySeen || i != len(member.Parameters)-1 || parameter.Optional || parameter.HasDefault {
+			if paramArraySeen || i != len(member.Parameters)-1 || parameter.Optional || parameter.HasDefault ||
+				!strings.EqualFold(strings.TrimSpace(parameter.Type), "Variant") {
 				return nil, fmt.Errorf("external member binding: %q has invalid ParamArray parameter %q", member.Name, parameter.Name)
 			}
 			paramArraySeen = true
+		}
+		if parameter.HasDefault && !parameter.Optional {
+			return nil, fmt.Errorf("external member binding: %q parameter %q has a default but is not Optional", member.Name, parameter.Name)
 		}
 		if parameter.Optional {
 			optionalSeen = true
