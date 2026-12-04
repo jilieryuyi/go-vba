@@ -97,6 +97,23 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			return indexedMemberCell(object, member.Name, indices)
 		}
 		if identifier, ok := node.Callee.(*ast.IdentifierExpression); ok {
+			if base, lookupErr := c.findVisibleVariable(identifier.Name); lookupErr == nil {
+				value, valueErr := base.currentValue()
+				if valueErr != nil {
+					return nil, valueErr
+				}
+				if value.Kind() == runtime.ObjectKind {
+					object, objectErr := value.Object()
+					if objectErr != nil {
+						return nil, objectErr
+					}
+					if cell, handled, cellErr := c.registeredExternalDefaultPropertyCell(object, node.Arguments); handled {
+						return cell, cellErr
+					}
+				}
+			} else if !errors.Is(lookupErr, ErrUnknownVariable) {
+				return nil, lookupErr
+			}
 			return c.arrayElementCell(identifier.Name, node.Arguments)
 		}
 		return nil, fmt.Errorf("%w: unsupported ByRef call target %T", ErrInvalidAssignment, node.Callee)
