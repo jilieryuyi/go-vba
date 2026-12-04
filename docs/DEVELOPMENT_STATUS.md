@@ -1,3 +1,14 @@
+## 2026-12-05 — Runtime Host Array 元素声明身份一致性
+
+- `runtime.ArrayArgumentMetadata.Validate()` 新增 Enum/UDT 元素声明身份交叉校验：当 `ElementDefault` 自身携带非空 Enum/UDT declaration identity 时，必须与 `ElementTypeIdentity` 一致；不一致或元数据遗漏身份均拒绝。
+- 保留兼容边界：identity-less legacy Variant 默认值不强制推断身份；普通基础类型的 `ElementTypeIdentity` 不受影响；不读取或修改 Host array storage。
+- 新增 Runtime 回归：Enum/UDT identity mismatch、identity missing 均拒绝；identity 匹配时接受。
+- 代码提交：Runtime `0a3ea04`；测试 `eb76948`。
+- Actions：测试提交对应 push run 尚未返回；未在本地执行 Go 工具链，当前不标记测试通过。
+- 计划任务完成率：2/2（100.0%）；仅为登记任务交付率，不代表 VBA 兼容率。
+
+---
+
 ## 2026-12-05 — Automation Event 引用身份异常值与类型隔离（CI 跟进）
 
 - 回归测试提交：`ddf00c4`。覆盖 nil、不可比较切片 identity，以及 `int(7)` / `"7"` 不同动态类型；预期无 panic，且独立引用不发生误合并。
