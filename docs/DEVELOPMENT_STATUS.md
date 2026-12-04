@@ -1,3 +1,10 @@
+### P4-08 — AST Property Let/Set 最终 ByRef 参数引用传递（2026-12-04，待 CI 验收）
+- `assignPropertyWithArguments` 现在接收赋值表达式；ByRef value 参数绑定调用方真实 LValue cell，ByVal 继续传递值副本。
+- 普通成员属性赋值不再绕过 AST binder；同步覆盖索引属性、默认成员、接口视图和 Property Get 返回对象的默认成员委派路径。
+- 保留 host-facing 值 API 的原有语义。
+- 新增 ByVal 不写回测试，与已有 ByRef 写回测试形成正反语义对照。
+- CI Run 47263664292 failure，但 Job 144808973059 无 steps，日志 BlobNotFound；当前无有效 Go 测试执行证据。
+
 ### P4-07 — Property Let ByRef value 写回（2026-12-04，待 CI 验收）
 - 新增 `internal/interpreter/property_let_byref_test.go`：Setter 修改 ByRef value 参数后，分别断言调用方变量和属性存储值均更新。
 - 测试提交：`c12e0c7a35a434c84a18076bc52421519109c125`。
