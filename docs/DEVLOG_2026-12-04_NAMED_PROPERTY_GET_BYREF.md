@@ -21,6 +21,8 @@ The result includes updated argument snapshots. An optional `ArgumentReference` 
 
 `TestHostPropertyGetSupportsNamedByRefIndexArguments` checks out-of-order named index arguments, the getter result, caller-storage writeback, and the returned updated argument snapshot. A compile-time assertion verifies that the class runtime implements `runtime.NamedMemberReader`.
 
+The named read API explicitly resolves only a Property Get accessor, so it cannot accidentally invoke a same-named Sub or Function.
+
 ## Commits
 
 - Named Property Get API: `df768a2a00c2a11f4df933d6173d3787a0fd6569`
