@@ -2591,3 +2591,112 @@ func TestStandardModuleHostByRefArrayAndVariantAliasRejectsIncompatibleDeclarati
 	}
 }
 
+func TestStandardModuleHostByRefUDTAliasesEraseThenReDimPreservesDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostUDTAliasLifecycle",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			procedure("ResetAliases", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Record"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Record"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "Erase first: ReDim second(2 To 3)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	ctx.currentModule = ctx.modules["hostudtaliaslifecycle"]
+	identity := ctx.userTypeIdentity("Record")
+	if identity == "" {
+		t.Fatal("failed to resolve UDT declaration identity")
+	}
+	defaultValue := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{
+		"Value": runtime.Long(0),
+	})
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	array, err := runtime.ArrayWithBounds(bounds, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "host-udt-array-alias-lifecycle",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: defaultValue,
+			ElementTypeIdentity: identity,
+			Bounds: bounds,
+		},
+	}
+	first := &hostArrayAliasMetadataReference{
+		storage: storage,
+		identity: storage.identity,
+		metadata: storage.metadata.Clone(),
+	}
+	second := &hostArrayAliasMetadataReference{
+		storage: storage,
+		identity: storage.identity,
+		metadata: storage.metadata.Clone(),
+	}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostUDTAliasLifecycle", "ResetAliases", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("invoke aliased Host UDT-array lifecycle: %v", err)
+	}
+	if storage.reads != 1 || storage.writes != 1 {
+		t.Fatalf("shared Host storage reads/writes = %d/%d, want 1/1", storage.reads, storage.writes)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: 2, Upper: 3}}
+	gotBounds, err := storage.value.ArrayBounds()
+	if err != nil || !equalHostArrayBounds(gotBounds, wantBounds) {
+		t.Fatalf("shared UDT array bounds = %#v, %v; want %#v", gotBounds, err, wantBounds)
+	}
+	metadataName, metadataNameErr := storage.metadata.ElementDefault.UserDefinedTypeName()
+	metadataIdentity, metadataIdentityErr := storage.metadata.ElementDefault.UserDefinedTypeIdentity()
+	if metadataNameErr != nil || metadataIdentityErr != nil ||
+		!strings.EqualFold(metadataName, "Record") || metadataIdentity != identity ||
+		storage.metadata.ElementTypeIdentity != identity ||
+		!equalHostArrayBounds(storage.metadata.Bounds, wantBounds) {
+		t.Fatalf("Host UDT metadata = %q/%q (%v/%v), element identity %q, bounds %#v; want Record/%q and %#v",
+			metadataName, metadataIdentity, metadataNameErr, metadataIdentityErr,
+			storage.metadata.ElementTypeIdentity, storage.metadata.Bounds, identity, wantBounds)
+	}
+	for _, index := range []int64{2, 3} {
+		value, valueErr := storage.value.ArrayAt([]int64{index})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		name, nameErr := value.UserDefinedTypeName()
+		gotIdentity, identityErr := value.UserDefinedTypeIdentity()
+		if nameErr != nil || identityErr != nil || !strings.EqualFold(name, "Record") || gotIdentity != identity {
+			t.Fatalf("UDT alias array(%d) declaration = %q/%q (%v/%v), want Record/%q",
+				index, name, gotIdentity, nameErr, identityErr, identity)
+		}
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated alias count = %d, want 2", len(updated))
+	}
+	for i := range updated {
+		if updated[i].Value.Kind() != runtime.ArrayKind {
+			t.Fatalf("updated alias %d kind = %s, want Array", i, updated[i].Value.Kind())
+		}
+		updatedBounds, boundsErr := updated[i].Value.ArrayBounds()
+		if boundsErr != nil || !equalHostArrayBounds(updatedBounds, wantBounds) {
+			t.Fatalf("updated alias %d bounds = %#v, %v; want %#v", i, updatedBounds, boundsErr, wantBounds)
+		}
+		elementDefault, defaultErr := updated[i].Value.ArrayElementDefault()
+		if defaultErr != nil {
+			t.Fatal(defaultErr)
+		}
+		name, nameErr := elementDefault.UserDefinedTypeName()
+		gotIdentity, identityErr := elementDefault.UserDefinedTypeIdentity()
+		if nameErr != nil || identityErr != nil || !strings.EqualFold(name, "Record") || gotIdentity != identity {
+			t.Fatalf("updated alias %d default declaration = %q/%q (%v/%v), want Record/%q",
+				i, name, gotIdentity, nameErr, identityErr, identity)
+		}
+	}
+}
+
