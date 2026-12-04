@@ -69,3 +69,66 @@ func planProcedureArgumentPositions(parameters []*ast.Parameter, supplied []*ast
 	}
 	return positions, nil
 }
+
+type hostArgumentBindingInput struct {
+	Name    string
+	Missing bool
+}
+
+// planHostProcedureArgumentPositions shares the same named/positional slot
+// rules and required-parameter preflight as source-level procedure calls.
+func planHostProcedureArgumentPositions(parameters []*ast.Parameter, supplied []hostArgumentBindingInput, paramArrayIndex int, procedureName string) ([]int, error) {
+	if paramArrayIndex < -1 || paramArrayIndex >= len(parameters) {
+		return nil, fmt.Errorf("%w: invalid ParamArray position for %s", ErrUnsupportedArgument, procedureName)
+	}
+	positions := make([]int, len(supplied))
+	assigned := make([]bool, len(parameters))
+	nextPosition := 0
+	seenNamed := false
+	for i, input := range supplied {
+		position := -1
+		if strings.TrimSpace(input.Name) != "" {
+			seenNamed = true
+			position = findNamedParameterIndex(parameters, strings.TrimSpace(input.Name), len(parameters))
+			if position < 0 {
+				return nil, fmt.Errorf("%w: %w: %s has no parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, procedureName, input.Name)
+			}
+			if parameters[position].ParamArray {
+				return nil, fmt.Errorf("%w: ParamArray %s cannot be supplied by name", ErrUnsupportedArgument, parameters[position].Name)
+			}
+		} else {
+			if seenNamed {
+				return nil, fmt.Errorf("%w: %w: positional argument follows named argument", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
+			}
+			nextPosition = nextUnassignedParameterIndex(assigned, nextPosition, len(parameters))
+			if paramArrayIndex >= 0 && nextPosition >= paramArrayIndex {
+				if input.Missing {
+					return nil, fmt.Errorf("%w: omitted placeholders are not valid ParamArray elements", ErrUnsupportedArgument)
+				}
+				positions[i] = -1
+				continue
+			}
+			position = nextPosition
+			nextPosition++
+			if position >= len(parameters) {
+				return nil, fmt.Errorf("%w: %w: too many arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
+			}
+		}
+		if position < 0 || position >= len(parameters) || parameters[position] == nil || parameters[position].ParamArray {
+			return nil, fmt.Errorf("%w: invalid parameter position %d for %s", ErrUnsupportedArgument, position+1, procedureName)
+		}
+		parameter := parameters[position]
+		if assigned[position] {
+			return nil, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameter.Name)
+		}
+		if input.Missing && (!parameter.Optional || !isVariantParameter(parameter)) {
+			return nil, fmt.Errorf("%w: %w: parameter %s cannot be omitted", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
+		}
+		assigned[position] = true
+		positions[i] = position
+	}
+	if err := validatePlannedRequiredParameters(parameters, positions, paramArrayIndex, procedureName); err != nil {
+		return nil, err
+	}
+	return positions, nil
+}
