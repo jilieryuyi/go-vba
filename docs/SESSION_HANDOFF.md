@@ -1,3 +1,15 @@
+## 2026-12-05 — 不同 Host Array wrapper 的部分写回与回滚失败
+
+- 新增 `TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackFailure`，两个不同 wrapper 以相同 ByRef identity 和 ArrayStorageIdentity 指向同一 Host Array storage。
+- 模拟第一次 Host Write 已修改数组值和 Bounds metadata 后返回错误，随后补偿 Write 在恢复前再次失败。
+- 验证共享 Host storage 只 Read 一次、只 Write 两次（一次提交尝试 + 一次补偿尝试）；首 wrapper 承担实际 Read/Write，第二 wrapper 不重复触碰存储；identity 各采样一次、metadata snapshot 共享一次。
+- 验证 `HostArgumentWriteError` 的主错误 InputIndex=1、一个 rollback error 归属输入 1，且 `StorageMayBeInconsistent()` 为 true。Host 保留部分提交后的值与 Bounds，测试明确检查该不一致状态。
+- 测试提交：`d42a5d4`；计数与断言修正：`753f26b`；开发记录：`docs/DEVLOG_2026-12-05_DISTINCT_HOST_ARRAY_ALIAS_ROLLBACK_FAILURE.md`。
+- 尚未获得可诊断的 runner 执行日志或本地 Go 测试结果，不宣称 gofmt、定向测试、全量测试或 vet 通过。
+- 下一步：补充同一别名存储下“提交失败但补偿成功”的跨 wrapper 测试，并检查错误归属始终指向首个 stage 输入。
+
+---
+
 ## 2026-12-05 — 不同 Host Array wrapper 的别名生命周期
 
 - 新增 `TestHostProcedureDistinctArrayAliasWrappersReDimAndWriteBackOnce`，覆盖两个不同 Adapter wrapper 指向同一 Host Array storage 的真实调用。
