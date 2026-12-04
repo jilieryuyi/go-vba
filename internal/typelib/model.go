@@ -89,6 +89,10 @@ type Member struct {
 	HelpString string
 	Hidden     bool
 	Restricted bool
+	// DefaultMember marks the Automation default member (DISPID_VALUE or
+	// provider metadata). Accessor entries for the same logical property may
+	// all carry this flag, but a type cannot expose two default member names.
+	DefaultMember bool
 }
 
 // Type describes one named type exported by a library.
@@ -174,6 +178,7 @@ func (l *Library) Validate() error {
 		}
 		seenTypes[key] = struct{}{}
 		seenMembers := make(map[string]struct{}, len(typ.Members))
+		defaultMemberName := ""
 		for _, member := range typ.Members {
 			memberName := strings.TrimSpace(member.Name)
 			if memberName == "" {
@@ -181,6 +186,15 @@ func (l *Library) Validate() error {
 			}
 			if !validMemberKind(member.Kind) {
 				return fmt.Errorf("type %q member %q has invalid kind %q", name, memberName, member.Kind)
+			}
+			if member.DefaultMember {
+				if member.Kind != MemberMethod && member.Kind != MemberProperty {
+					return fmt.Errorf("type %q member %q marks a non-callable member as default", name, memberName)
+				}
+				if defaultMemberName != "" && !strings.EqualFold(defaultMemberName, memberName) {
+					return fmt.Errorf("type %q declares multiple default members %q and %q", name, defaultMemberName, memberName)
+				}
+				defaultMemberName = memberName
 			}
 			if member.InvokeKind != "" && !validInvokeKind(member.InvokeKind) {
 				return fmt.Errorf("type %q member %q has invalid invoke kind %q", name, memberName, member.InvokeKind)
@@ -251,6 +265,22 @@ func (l *Library) FindType(name string) (*Type, bool) {
 	for i := range l.Types {
 		if strings.EqualFold(l.Types[i].Name, name) {
 			return &l.Types[i], true
+		}
+	}
+	return nil, false
+}
+
+// FindDefaultMember returns the default member accessor for the requested
+// invocation kind. A type may represent one default property with multiple
+// accessors (Get/Put/PutRef); callers must still request the correct kind.
+func (t *Type) FindDefaultMember(invokeKind InvokeKind) (*Member, bool) {
+	if t == nil {
+		return nil, false
+	}
+	for i := range t.Members {
+		member := &t.Members[i]
+		if member.DefaultMember && member.InvokeKind == invokeKind {
+			return member, true
 		}
 	}
 	return nil, false
