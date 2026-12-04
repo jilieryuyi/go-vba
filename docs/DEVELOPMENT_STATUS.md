@@ -1,3 +1,15 @@
+# 2026-12-04 数组提交回滚与引用项目 Enum 数组身份
+
+- 新增 `TestMultiTargetReDimRollsBackEarlierCellWhenLaterWriterFails`：注入第二个数组 cell 的失败 writer，确认第一个数组在提交失败后恢复原 bounds 和元素，第二个数组仍保持原值。
+- 新增 `TestMultiTargetEraseRollsBackEarlierCellWhenLaterWriterFails`：模拟后续 Erase 写回失败，确认前序动态数组恢复原 bounds 和元素。
+- 扩展 `TestNewEvaluationContextFromProjectAutomaticallyImportsReferencedEnum`：引用项目 Enum 现在覆盖动态数组声明、ReDim、Enum 成员赋值，并验证 ArrayElementDefault 与 ArrayAt 元素都携带引用 Project 的声明身份。
+- 测试提交：`21c6909a3776bd40c1640c047ab1c32f6c2445ae`、`f7a9a388e20aeaa2441f481474b755d017d31042`。
+- Actions Run `47312406789` 当前 queued；尚未取得运行结果。本轮未在本地运行 gofmt/go test/go vet，不声明通过。
+- 上一轮 CI Run `47311742734` 的 Steps API 为空，日志 BlobNotFound；需继续跟踪新 Run 是否可提供诊断。
+- 下一步：做两个 Project 含同名 Public Enum/UDT 的数组身份隔离拒绝测试；再验证 Class 字段 writer 回滚及多维数组 Preserve 失败路径。
+ 
+---
+
 # 2026-12-04 多目标数组操作事务一致性
 
 - `executeReDim`：增加 cell 去重检查，拒绝同一变量在一个 ReDim 列表重复出现；保留先预检全部目标再提交的行为。
