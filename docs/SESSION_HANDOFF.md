@@ -1,3 +1,14 @@
+# 2026-12-04 — Host 固定 Enum/UDT 数组 Erase 身份回归
+
+- 新增 `TestStandardModuleHostByRefFixedEnumArrayErasePreservesDeclarationIdentity`：使用实际 Enum 声明及带 identity 的 Long 默认值，通过 Host 标准模块 ByRef 入口执行 `Erase values`；检查所有元素重置后仍携带同一 Enum name/identity，bounds 与 metadata identity 保持不变。
+- 新增 `TestStandardModuleHostByRefFixedUDTArrayErasePreservesDeclarationIdentity`：使用实际 UDT 声明及带 identity 的结构默认值，执行相同生命周期；检查每个元素的 UDT name/identity、字段默认值、bounds 和 metadata identity。
+- 两项测试均检查 Host 引用仅 Read 一次、Write 一次。
+- 提交：`817e072`（测试初版）、`8ec1406`（Enum identity 接收修正）、`fbbdcf4`（改用 runtime `Fields()` accessor）。
+- Actions push run `47369918360` 已创建，状态 queued；没有本地 Go 工具链结果，不能宣称编译或通过。
+- 下一步：查看该 Actions run 的实际 job/测试结果；若通过，再推进 Host 固定对象数组 Erase 的声明身份及 Nothing 默认值，或开始覆盖 ReDim Preserve 失败路径的 Host 元数据原子性。
+
+---
+
 # 2026-12-04 — Host ByRef 固定数组 Erase 回归
 
 - 新增 `TestStandardModuleHostByRefFixedArrayEraseRetainsBoundsAndResetsElements`，覆盖标准模块 Host ByRef 固定数组的语句级 `Erase`。
