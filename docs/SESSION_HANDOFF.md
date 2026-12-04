@@ -3815,3 +3815,14 @@
 - 新增测试覆盖类名、CLSID、ProgID、New、CreateObject、默认接口校验及注册失败不发布别名。
 - 实现提交：`31689f1`、`8c3ec1b`、`29f2025`；测试提交：`860fe19`、`e1a629c`、`7d1de18`。
 - 验证仍待可用 Go 1.23 环境：执行 gofmt、`go test ./internal/interpreter ./internal/typelib ./internal/semantic`、`go test ./...`、`go vet ./...`。不得将没有执行步骤的 GitHub Actions failure 解释为源码测试失败或通过。
+
+ 
+## 2026-12-04 — GetObject 运行中对象引用解析
+
+- 新增 `ObjectReferenceResolver` 和 `EvaluationContext.RegisterObjectReferenceResolver`，为宿主提供独立的运行中对象查找入口。
+- 新增 VBA 内建 `GetObject(pathname, class)`，支持 0–2 个语法参数并在运行时要求至少提供 pathname 或 class；省略参数以 `runtime.Missing()` 传给 Adapter，保留 Missing 与 Empty 的区别。
+- GetObject 与 CreateObject 严格分离：GetObject 只委托给 host reference resolver，不调用 CoClass factory；CreateObject 仍只调用显式注册的工厂。
+- resolver 必须返回 Object Variant；返回标量或未配置 resolver 时给出明确错误。宿主查找失败错误原样向 VBA 调用方传播。
+- 新增测试覆盖 pathname/class 参数、已存在对象身份、无 resolver、空参数、Missing 参数保留、非法返回类型和 resolver 重复注册。
+- 提交：`109eaca`、`28e7e65`、`bb710d0`、`944b392`、`992ccf2`、`e076977`。
+- 待验证：gofmt 与 Go 1.23 测试。建议先执行 `gofmt -w internal/interpreter/context.go internal/interpreter/builtin_functions.go internal/interpreter/object_reference.go internal/interpreter/external_registry_test.go`，再执行 `go test ./internal/interpreter ./internal/runtime ./internal/typelib`、`go test ./...`、`go vet ./...`。
