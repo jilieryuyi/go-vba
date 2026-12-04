@@ -120,9 +120,11 @@ func (bound *BoundExternalMember) BindArguments(arguments []ExternalArgument) ([
 	}
 	assigned := make([]bool, len(parameters))
 	nextPositional := 0
+	seenNamed := false
 	for argumentIndex, argument := range arguments {
 		var parameterIndex int
 		if strings.TrimSpace(argument.Name) != "" {
+			seenNamed = true
 			var ok bool
 			parameterIndex, ok = byName[normalizeName(argument.Name)]
 			if !ok {
@@ -131,7 +133,13 @@ func (bound *BoundExternalMember) BindArguments(arguments []ExternalArgument) ([
 			if assigned[parameterIndex] {
 				return nil, fmt.Errorf("external argument binding: parameter %q is supplied more than once", parameters[parameterIndex].Name)
 			}
+			if parameters[parameterIndex].IsParamArray {
+				return nil, fmt.Errorf("external argument binding: ParamArray %q cannot be supplied by name", parameters[parameterIndex].Name)
+			}
 		} else {
+			if seenNamed {
+				return nil, fmt.Errorf("external argument binding: positional argument follows a named argument")
+			}
 			for nextPositional < len(visible) && assigned[visible[nextPositional]] {
 				nextPositional++
 			}
