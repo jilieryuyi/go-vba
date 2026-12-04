@@ -1,3 +1,10 @@
+# 2026-12-04 UDT 数组元素嵌套 Project Identity 写入边界
+
+- 修复 `arrayElementCellFromBase` 的写入代理：目标元素为声明型 UDT 时，在写入数组前调用 `validateUDTValueIdentityGraph`，递归验证外层及所有静态嵌套 UDT 字段的声明身份。
+- 该写入边界同时服务普通数组元素赋值、ByRef 数组元素代理和 UDT 数组字段代理；不再只依赖外层 UDT 名称/身份检查。
+- 新增 `TestUDTArrayElementAssignmentRejectsForeignNestedDeclaration`：外层 UDT 身份正确、内部 UDT 来自其他 Project 时，拒绝写入，并确认原数组元素身份未改变。
+- 本轮尚未取得有效 Go Runner 日志；需继续检查 Actions runner 分配与执行结果，不得将 CI 状态解释为测试通过或源码失败。
+
 # 2026-12-04 ByRef UDT 嵌套声明身份边界
 
 - 新增 `TestByRefUDTParameterRejectsForeignNestedDeclaration`：外层 UDT cell 的声明身份正确，但其嵌套 UDT 字段来自其他 Project 时，普通 ByRef 别名绑定必须拒绝。
