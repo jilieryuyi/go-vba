@@ -2221,3 +2221,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。
 - [ ] 增加三维非最后维度拒绝、rank 变化拒绝和 Enum/UDT 元素类型身份组合。
 - **提交：** `99d6806`。
+
+
+### P6-HOST-UDT-REDIM-PRESERVE-IDENTITY — Host UDT 数组 Preserve 身份保持
+
+- [x] 增加真实 Host ByRef UDT 动态数组 ReDim Preserve 回归。
+- [x] 验证已有元素和新元素均携带目标 UDT declaration identity，字段值与默认值正确。
+- [x] 验证 ElementDefault、ElementTypeIdentity、Bounds 元数据一致及 Host 单次 Read/Write。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。
+- [ ] 扩展 Enum 数组及跨 Project 同名 UDT 冲突的 Host 写回和 Preserve 场景。
+- **提交：** `1c65068`。
