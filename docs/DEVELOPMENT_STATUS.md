@@ -1,3 +1,8 @@
+### P4-05 — Property Optional 索引默认值执行（2026-12-04，待 CI 验收）
+- 新增 `internal/interpreter/property_optional_default_test.go`，验证省略 Optional Long 索引时 Property Let 与 Property Get 各自应用默认值，且通过最终属性值验证两端语义。
+- 测试提交：`a0d773769fdf3aed8a9eb82636b4f5313ff66426`。
+- 尚无 Go Runner 执行记录，测试待验收。
+
 ### P4-04 — Property Get Optional + ParamArray 组合调用（2026-12-04，待 CI 验收）
 - 新增 `internal/interpreter/property_optional_paramarray_test.go`：覆盖省略 Optional 固定参数后继续传递 ParamArray 尾参，以及 Optional 默认值 + 空 ParamArray 调用。
 - 测试提交：`b49ea070f0412401ce5a2f108d1d4e6b91ef7529`。
