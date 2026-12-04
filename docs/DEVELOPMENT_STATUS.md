@@ -4965,3 +4965,7 @@
 - 提交：`1cde2211`（实现）、`5b4d6823`（测试）、`c02a8ce1`（Optional 语义断言修正）。
 - 当前边界：这是 semantic 层的参数槽绑定，不是完整 COM VARIANT 转换；ByRef 仍未携带 l-value 引用，Optional Default 的实际 Variant 转换由后续 Adapter 层负责。尚未取得有效 Go Runner 测试结果。
 - 下一步：将 BoundExternalMember 接入 interpreter HostObject 调用；引入 Property Get/Put/PutRef 独立 InvokeKind 路径，并设计引用型参数槽支持 ByRef 回写。
+
+- 后续校验增强：`BindExternalMember` 现在进一步拒绝 MemberKind/InvokeKind 不一致、ParamArray 非 Variant、非 Optional 参数声明 Default 等不一致元数据；新增对应回归用例。提交：`5a468d9e`、`c90fc14d`。
+- 最新计划统计：456/761（59.9%）；统计口径为开发计划复选框，新增任务使分母变化，不能解读为项目能力倒退或兼容率。
+- CI：当前实现提交未返回可用状态检查记录（commit combined status 为空）；本轮未运行/未验证 Go 测试。
