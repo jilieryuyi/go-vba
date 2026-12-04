@@ -888,3 +888,31 @@ func TestRegisterExternalTypeLibraryRejectsCyclicInterfaceInheritanceAtomically(
 		t.Fatal("cyclic inheritance registration partially committed base type metadata")
 	}
 }
+
+
+type defaultInterfaceCoClassHost struct{}
+func (*defaultInterfaceCoClassHost) VBATypeName() string { return "WidgetClass" }
+func (*defaultInterfaceCoClassHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	return runtime.Empty(), nil
+}
+
+func TestExternalCoClassUsesDefaultInterfaceMembers(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{COCLASS-DEFAULT-INTERFACE}", Version: "1.0", LCID: "0"},
+		Name: "CoClassDefaultInterface",
+		Types: []typelib.Type{
+			{Name: "IWidget", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Refresh", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, DISPID: 21, HasDISPID: true},
+			}},
+			{Name: "WidgetClass", Kind: typelib.KindCoClass, DefaultInterface: "IWidget"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register CoClass library: %v", err)
+	}
+	bound := ctx.registeredExternalMember(&defaultInterfaceCoClassHost{}, "Refresh", typelib.InvokeMethod)
+	if bound == nil || bound.TypeName != "IWidget" {
+		t.Fatalf("CoClass default interface member = %#v, want IWidget.Refresh", bound)
+	}
+}
