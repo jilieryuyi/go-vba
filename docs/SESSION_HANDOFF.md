@@ -6257,3 +6257,13 @@
 - 当前仍未运行 Go 测试；CI Runner 启动前失败问题未解决。
 - 下一步：继续检查 Host ByRef 引用的并发/重入约束，以及同一 identity 在一次调用中被多个参数引用时，Host adapter 是否需要提供显式事务或锁定边界。
 
+
+
+## 2026-12-05 — Host Adapter 并发与事务协议（最新）
+
+- 已审查 Host ByRef 数组调用的 metadata 预检、identity 归并、首 wrapper 读写代理、staging、顺序提交与逆序补偿流程。
+- 新增 `docs/HOST_ADAPTER_CONCURRENCY.md`：明确当前实现不提供跨 metadata/Read/执行/Write 的并发隔离；定义 Adapter 最低线程安全要求、identity 约束、版本一致性、部分写入语义、推荐锁/版本策略和验证矩阵。
+- 新增 P10-HOST-REFERENCE-CONCURRENCY 任务组。下一阶段先查明 ArgumentReference 的定义与所有调用入口，再设计可选 invocation lease / version token；不得引入解释器全局锁，也不得破坏旧 Adapter。
+- 文档提交：`25f7500`（并发协议）、`536091d`（计划）、后续 status/handoff 更新。
+- 本轮没有运行时代码改动；本地 Go 工具链未执行，CI 尚无可诊断成功记录，不标记任何测试通过。
+- 当前计划复选框统计：588 / 999 = 58.86%（按 DEVELOPMENT_PLAN.md 当前所有 Markdown 任务复选框机械统计；仅表示登记任务完成率）。
