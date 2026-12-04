@@ -2655,3 +2655,4 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 增加部分 Lease cleanup panic 与此前 Lease release error 同时发生的组合故障测试，确认清理继续执行且错误链保留。
 - 新测试提交：`95b4bf8d7293542c7007a536836e72b3cf2ad642`。
 - [x] 增加 Host Adapter `Read()` 回调同步重入同一 EvaluationContext 的集成测试，验证内外层同名模块过程解析及调用状态恢复；同一 Lease 重入和 Context 并发安全仍独立待定义/验证。
+- [x] 覆盖 Host `Read()` 回调重入同一 Context 时，内层 VBA `Err.Raise` 的错误信息、ByRef staging 不提交、Lease 清理及外层调用继续执行。
