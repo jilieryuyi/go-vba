@@ -990,6 +990,7 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 				return runtime.Variant{}, storageErr
 			}
 			storage.declaredObjectType = objectType
+			storage.declaredObjectIdentity = c.declaredObjectIdentity(field.Type)
 		}
 		if udtType := c.declaredUDTType(field.Type); udtType != "" {
 			storage, storageErr := instance.fields.findVariable(field.Name)
@@ -1396,6 +1397,7 @@ func (o *classInstance) hostMemberArgument(parameter *ast.Parameter, value runti
 		}
 		if objectType := o.context.declaredObjectType(parameter.Type); objectType != "" {
 			cell.declaredObjectType = objectType
+			cell.declaredObjectIdentity = o.context.declaredObjectIdentity(parameter.Type)
 		}
 		if udtType := o.context.declaredUDTType(parameter.Type); udtType != "" {
 			cell.declaredUDTType = udtType
