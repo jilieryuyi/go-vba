@@ -17,6 +17,7 @@ type leaseAwareHostReference struct {
 	held int
 	writes int
 	acquireErr error
+	releaseErr error
 }
 
 func (r *leaseAwareHostReference) Read() (runtime.Variant, error) {
@@ -45,7 +46,7 @@ func (r *leaseAwareHostReference) AcquireArgumentLease() (func() error, error) {
 	return func() error {
 		*r.events = append(*r.events, "release:"+r.identity)
 		r.held--
-		return nil
+		return r.releaseErr
 	}, nil
 }
 
@@ -129,5 +130,74 @@ func TestHostProcedureReleasesPreviouslyAcquiredLeaseWhenAcquireFails(t *testing
 	}
 	if first.writes != 0 || second.writes != 0 {
 		t.Fatal("Host writes occurred after lease acquisition failed")
+	}
+}
+
+func TestHostProcedureAcquiresOneLeaseForAliasedByRefLocation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseAlias",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 1: second = second + 2"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	events := []string{}
+	shared := &leaseAwareHostReference{identity: "shared-location", value: runtime.Long(1), events: &events}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostLeaseAlias", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: shared},
+		{Value: runtime.Empty(), Reference: shared},
+	})
+	if err != nil {
+		t.Fatalf("invoke: %v", err)
+	}
+	want := []string{"acquire:shared-location", "read:shared-location", "write:shared-location", "release:shared-location"}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+	if got, _ := shared.value.Int64(); got != 4 {
+		t.Fatalf("aliased value = %d, want 4", got)
+	}
+	if shared.writes != 1 || shared.held != 0 {
+		t.Fatalf("writes/held = %d/%d, want 1/0", shared.writes, shared.held)
+	}
+}
+
+func TestHostProcedureReportsLeaseReleaseFailureAfterCommit(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseReleaseFailure",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	events := []string{}
+	releaseFailure := errors.New("release failed")
+	reference := &leaseAwareHostReference{
+		identity: "release-location", value: runtime.Long(1), events: &events, releaseErr: releaseFailure,
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostLeaseReleaseFailure", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, releaseFailure) {
+		t.Fatalf("error = %v, want release failure", err)
+	}
+	if got, _ := reference.value.Int64(); got != 2 {
+		t.Fatalf("committed value = %d, want 2 despite release error", got)
+	}
+	if reference.held != 0 {
+		t.Fatalf("lease held count = %d, want 0", reference.held)
 	}
 }
