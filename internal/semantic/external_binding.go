@@ -159,6 +159,9 @@ func (bound *BoundExternalMember) BindArguments(arguments []ExternalArgument) ([
 			nextPositional++
 		}
 		parameter := parameters[parameterIndex]
+		if argument.Missing && !parameter.Optional {
+			return nil, fmt.Errorf("external argument binding: required parameter %q cannot be Missing", parameter.Name)
+		}
 		if parameter.IsParamArray {
 			if values, ok := argument.Value.([]any); ok {
 				slots[parameterIndex].Variadic = append(slots[parameterIndex].Variadic, values...)
