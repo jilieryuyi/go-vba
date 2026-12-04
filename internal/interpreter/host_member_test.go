@@ -1229,3 +1229,122 @@ End Sub
 		t.Fatalf("caller value after handled Host failure and continuation = %v, %v; want 100", value, valueErr)
 	}
 }
+
+
+type failingHostPropertyDispatch struct {
+	failure error
+	invocations []runtime.DispatchInvokeKind
+}
+
+func (*failingHostPropertyDispatch) VBATypeName() string { return "IFailingHostPropertyDispatch" }
+
+func (host *failingHostPropertyDispatch) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.invocations = append(host.invocations, request.InvokeKind)
+	return runtime.Variant{}, host.failure
+}
+
+func TestHostPropertyGetAndLetErrorsReachVBAErrObject(t *testing.T) {
+	failure := runtime.NewHostError(4622, "The document is read-only", "Office.Document.Content", "office-help.chm", 91, fmt.Errorf("read-only document"))
+	host := &failingHostPropertyDispatch{failure: failure}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{HOST-PROPERTY-ERRORS}", Version: "1.0", LCID: "0"},
+		Name: "HostPropertyErrors",
+		Types: []typelib.Type{{Name: "IFailingHostPropertyDispatch", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "rhs", Type: "String", Direction: typelib.DirectionIn}}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+			t.Fatalf("register Host property binding (%s): %v", member.InvokeKind, err)
+		}
+	}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"capturedNumber": runtime.Long(0),
+		"capturedDescription": runtime.String(""),
+		"capturedSource": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	source := `Option Explicit
+Public Sub ReadHostProperty(ByVal target As Object, ByRef number As Long, ByRef description As String, ByRef source As String)
+    On Error GoTo Failed
+    number = target.Item
+    Exit Sub
+Failed:
+    number = Err.Number
+    description = Err.Description
+    source = Err.Source
+    Resume Next
+End Sub
+
+Public Sub WriteHostProperty(ByVal target As Object, ByRef number As Long, ByRef description As String, ByRef source As String)
+    On Error GoTo Failed
+    target.Item = "updated"
+    Exit Sub
+Failed:
+    number = Err.Number
+    description = Err.Description
+    source = Err.Source
+    Resume Next
+End Sub
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("HostPropertyErrorModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register parsed VBA module: %v", err)
+	}
+
+	for _, procedure := range []string{"ReadHostProperty", "WriteHostProperty"} {
+		if err := ctx.Execute(parseStatementsForContext(
+			procedure + "(obj, capturedNumber, capturedDescription, capturedSource)",
+		)); err != nil {
+			t.Fatalf("%s did not handle Host property error: %v", procedure, err)
+		}
+		for name, want := range map[string]string{
+			"capturedNumber": "4622",
+			"capturedDescription": "The document is read-only",
+			"capturedSource": "Office.Document.Content",
+		} {
+			got, resolveErr := ctx.Resolve(name)
+			if resolveErr != nil {
+				t.Fatal(resolveErr)
+			}
+			if name == "capturedNumber" {
+				number, valueErr := got.Int64()
+				if valueErr != nil || fmt.Sprint(number) != want {
+					t.Errorf("%s after %s = %d, %v; want %s", name, procedure, number, valueErr, want)
+				}
+			} else {
+				value, valueErr := got.Text()
+				if valueErr != nil || value != want {
+					t.Errorf("%s after %s = %q, %v; want %q", name, procedure, value, valueErr, want)
+				}
+			}
+		}
+	}
+	wantInvocations := []runtime.DispatchInvokeKind{runtime.DispatchInvokePropertyGet, runtime.DispatchInvokePropertyPut}
+	if len(host.invocations) != len(wantInvocations) {
+		t.Fatalf("Host property invocations = %v; want %v", host.invocations, wantInvocations)
+	}
+	for i, want := range wantInvocations {
+		if host.invocations[i] != want {
+			t.Errorf("Host property invocation %d = %v; want %v", i, host.invocations[i], want)
+		}
+	}
+}
