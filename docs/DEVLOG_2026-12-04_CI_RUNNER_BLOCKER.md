@@ -28,3 +28,12 @@ GitHub Actions Run `47335556973` 对应当前 HEAD，状态为 `completed / fail
 1. 优先恢复可观测的 Go 1.23 CI Runner，或在具备 Go 1.23 工具链的环境运行 `gofmt`、定向测试、`go test ./...`、`go vet ./...`。
 2. 只有拿到真实测试输出后，才关闭相关数组语义任务；若出现失败，再按具体失败修复实现。
 3. 验收后继续推进 Variant/UDT 数组跨 Project 身份边界，不以增加未执行的测试数量替代功能验收。
+
+## 重跑结果（2026-12-04 12:37 UTC）
+
+- 对 Run `47335556973` 执行了仅重跑失败 Job 的操作，GitHub API 返回成功。
+- 新 Job `145051061077` 随后仍以 `completed / failure` 结束。
+- 新 Job 仍为 `runner_id = 0`、`runner_name = ""`、`steps = []`；没有任何步骤启动。
+- 同期最新 Run `47335805976`（对应本次文档提交 `d1b86f2`）也以相同形态失败。
+
+**结论：** 重跑不能恢复 Runner 分配。当前证据进一步指向 GitHub Actions 执行环境/Runner 分配层，而非某个 Go 测试用例。CI 阻塞仍未解除；不得据此修改业务代码或声称测试失败。
