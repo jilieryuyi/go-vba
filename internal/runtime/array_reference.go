@@ -48,6 +48,23 @@ func (m ArrayArgumentMetadata) Validate() error {
 			return fmt.Errorf("VBA object array element default must be Nothing, got %v", m.ElementDefault.Kind())
 		}
 	}
+	// When the element default carries declaration identity, the parallel
+	// metadata field must describe that same declaration. Keep identity-less
+	// legacy values compatible; a Host adapter can still provide the explicit
+	// metadata identity for those values.
+	if _, enumIdentity, isEnum := m.ElementDefault.EnumType(); isEnum &&
+		enumIdentity != "" && m.ElementTypeIdentity != enumIdentity {
+		return fmt.Errorf("VBA array Enum element identity %q does not match metadata identity %q", enumIdentity, m.ElementTypeIdentity)
+	}
+	if m.ElementDefault.Kind() == UserDefinedKind {
+		identity, err := m.ElementDefault.UserDefinedTypeIdentity()
+		if err != nil {
+			return fmt.Errorf("read VBA array UDT element identity: %w", err)
+		}
+		if identity != "" && m.ElementTypeIdentity != identity {
+			return fmt.Errorf("VBA array UDT element identity %q does not match metadata identity %q", identity, m.ElementTypeIdentity)
+		}
+	}
 	return nil
 }
 
