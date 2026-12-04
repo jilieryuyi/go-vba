@@ -284,21 +284,29 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			var value runtime.Variant
 			var version string
 			var versioned runtime.VersionedArgumentReference
-			if _, isArray := arrayMetadata[inputIndex]; !isArray {\n\t\t\t\tif candidate, ok := input.Reference.(runtime.VersionedArgumentReference); ok {
-				versioned = candidate
-				var readErr error
-				value, version, readErr = versioned.ReadWithVersion()
-				if readErr != nil {
-					return runtime.Variant{}, updated, fmt.Errorf("snapshot versioned ByRef argument %s: %w", parameter.Name, readErr)
-				}
-				if version == "" {
-					return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef argument %s returned an empty version token", ErrUnsupportedArgument, parameter.Name)
+			if _, isArray := arrayMetadata[inputIndex]; !isArray {
+				if candidate, ok := input.Reference.(runtime.VersionedArgumentReference); ok {
+					versioned = candidate
+					var readErr error
+					value, version, readErr = versioned.ReadWithVersion()
+					if readErr != nil {
+						return runtime.Variant{}, updated, fmt.Errorf("snapshot versioned ByRef argument %s: %w", parameter.Name, readErr)
+					}
+					if version == "" {
+						return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef argument %s returned an empty version token", ErrUnsupportedArgument, parameter.Name)
+					}
+				} else {
+					var readErr error
+					value, readErr = input.Reference.Read()
+					if readErr != nil {
+						return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
+					}
 				}
 			} else {
 				var readErr error
 				value, readErr = input.Reference.Read()
 				if readErr != nil {
-					return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
+					return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef array argument %s: %w", parameter.Name, readErr)
 				}
 			}
 			if metadata, isArray := arrayMetadata[inputIndex]; isArray {
