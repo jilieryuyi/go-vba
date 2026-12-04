@@ -292,6 +292,18 @@ End Function`); err != nil {
 	if err := client.RegisterProjectReference("Lib", library); err != nil {
 		t.Fatalf("register project reference: %v", err)
 	}
+	if err := client.RegisterModule("Caller", `Public Function ViaSource() As Long
+    ViaSource = Lib.Math.Twice(21)
+End Function`); err != nil {
+		t.Fatalf("register caller module: %v", err)
+	}
+	sourceResult, err := client.InvokePublicProcedure("Caller", "ViaSource", nil)
+	if err != nil {
+		t.Fatalf("invoke source-level project-qualified call: %v", err)
+	}
+	if got, err := sourceResult.Int64(); err != nil || got != 42 {
+		t.Fatalf("source-level project result = %d, err = %v; want 42", got, err)
+	}
 	result, err := client.InvokeReferencedPublicProcedure("Lib", "Math", "Twice", []ProcedureArgument{
 		{Value: Long(21)},
 	})
