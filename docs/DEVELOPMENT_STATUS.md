@@ -5067,3 +5067,6 @@
 - 补充实现：`resolveLValue` 现在识别已注册 Type Library 属性，将 PropertyGet 作为读取端、PropertyPut/PropertyPutRef 作为写入端，支持将 `host.Value` 这类外部属性直接作为另一个 Automation 调用的 ByRef 实参。索引属性也复用签名绑定后的读写路径。
 - 外部实参映射同步保留 ParamArray 尾部多个位置实参，避免 ByRef 解析阶段与 BoundExternalMember.BindArguments 的参数槽分配不一致。
 - 新增 `TestRegisteredExternalByRefPropertyLValueWritesThroughPropertyPut`，验证 Adapter 对 ByRef 引用的写回经过 Type Library PropertyPut 返回并更新原宿主属性。
+
+- 最新提交 `79b825d8` 对应 Go Actions run #4106（Go 1.23）为 failure；Job 返回 `steps: null`、`logs_url: null`，拉取日志返回 BlobNotFound，无法判定源码编译/测试失败原因。
+- 尝试在 Go 1.23.2 环境克隆仓库运行定向测试，但执行环境无法解析 github.com，仓库未能克隆，因此本轮仍没有本地 gofmt/go test/go vet 结果。
