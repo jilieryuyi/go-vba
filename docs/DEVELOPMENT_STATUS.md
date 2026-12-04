@@ -5755,3 +5755,11 @@
 - 实现提交：`39dc2b7e`。本轮尚未取得 Go 1.23 本地执行结果；需检查 Actions 实际 Runner 日志后才能判断 `go test ./...` 是否通过。
 
 - 格式整理提交：`471b0b32`；另补充身份绑定路径下 Host Factory 仍优先的回归测试，提交 `00fd8c6c`。
+
+
+# 2026-12-04 过程级符号身份继承
+
+- `BuildProjectScopes` 为过程参数补齐所属 `ModuleName`、`ProjectIdentity` 与 `DeclarationScope`。
+- 过程局部变量、局部常量在 `If/For/For Each/Do/While/Select/With/Block` 等嵌套语句中索引时，统一继承同一过程的模块和项目身份；不改变 VBA 过程级局部作用域规则。
+- 新增 `TestProcedureParametersAndLocalsInheritProjectAndModuleIdentity`，覆盖参数及嵌套 `If` 中的局部变量。
+- 实现提交：`5172c999`；测试格式整理：`3144c756`。本轮尚未获得 CI 测试通过结果。
