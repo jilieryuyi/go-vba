@@ -180,8 +180,9 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 		if err != nil {
 			return err
 		}
-		source, ok := object.(runtime.EventSource)
-		if !ok {
+		automationSource, hasAutomationEvents := object.(runtime.AutomationEventSource)
+		source, hasLegacyEvents := object.(runtime.EventSource)
+		if !hasAutomationEvents && !hasLegacyEvents {
 			return fmt.Errorf("%w: WithEvents source %s does not expose events", ErrUnsupportedMember, fieldName)
 		}
 		prefix := key + "_"
@@ -207,16 +208,51 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 				return err
 			}
 			generation := nextGeneration
-			unsubscribe, err := source.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
-				if o.disposed || o.withEventsGeneration[key] != generation {
+			var unsubscribe func()
+			if hasAutomationEvents {
+				unsubscribe, err = automationSource.SubscribeAutomationEvent(eventName, func(arguments []runtime.AutomationEventArgument) error {
+					if o.disposed || o.withEventsGeneration[key] != generation {
+						return nil
+					}
+					if err := o.ensureAlive(); err != nil {
+						return err
+					}
+					supplied := make([]HostCallArgument, len(arguments))
+					for i, argument := range arguments {
+						value := argument.Value.Clone()
+						if argument.Missing {
+							value = runtime.Missing()
+						}
+						supplied[i] = HostCallArgument{Value: value}
+					}
+					_, updated, invokeErr := o.invokeNamedProcedure(handler, supplied)
+					if invokeErr != nil {
+						return invokeErr
+					}
+					for i, parameter := range handler.Parameters {
+						if i >= len(arguments) || i >= len(updated) || parameter == nil ||
+							parameter.Passing != ast.ByRef || !arguments[i].ByReference ||
+							arguments[i].Reference == nil {
+							continue
+						}
+						if err := arguments[i].Reference.Write(updated[i].Value); err != nil {
+							return fmt.Errorf("WithEvents %s.%s ByRef parameter %s write-back: %w", fieldName, eventName, parameter.Name, err)
+						}
+					}
 					return nil
-				}
-				if err := o.ensureAlive(); err != nil {
-					return err
-				}
-				_, invokeErr := o.invoke(handler, arguments)
-				return invokeErr
-			})
+				})
+			} else {
+				unsubscribe, err = source.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
+					if o.disposed || o.withEventsGeneration[key] != generation {
+						return nil
+					}
+					if err := o.ensureAlive(); err != nil {
+						return err
+					}
+					_, invokeErr := o.invoke(handler, arguments)
+					return invokeErr
+				})
+			}
 			if err != nil {
 				for _, remove := range nextUnsubs {
 					remove()
