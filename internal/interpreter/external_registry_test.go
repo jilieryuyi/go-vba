@@ -248,3 +248,16 @@ type rootProjectLibraryHost struct{}
 func (*rootProjectLibraryHost) VBATypeName() string { return "IRootAutomation" }
 type referencedProjectLibraryHost struct{}
 func (*referencedProjectLibraryHost) VBATypeName() string { return "IReferencedAutomation" }
+
+func TestRegisterExternalMemberBindingRejectsFrozenProjectGraph(t *testing.T) {
+	library := &typelib.Library{Identity: typelib.Identity{GUID: "{FROZEN-SINGLE-BINDING}", Version: "1.0", LCID: "0"}, Name: "FrozenSingleBinding",
+		Types: []typelib.Type{{Name: "IFrozenSingle", Kind: typelib.KindDispatch, Members: []typelib.Member{{Name: "Run", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod}}}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.projectExecution.enter(runtime.ErrorFrame{Module: "Client", Procedure: "Run"}); err != nil { t.Fatal(err) }
+	defer ctx.projectExecution.leave()
+	symbol := &semantic.Symbol{Name: "Run", Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: &library.Types[0].Members[0]}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != ErrProjectReferencesFrozen {
+		t.Fatalf("single member registration error = %v, want ErrProjectReferencesFrozen", err)
+	}
+}
