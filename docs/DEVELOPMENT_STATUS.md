@@ -1,3 +1,14 @@
+## 2026-12-05 — Host Lease acquisition cleanup 错误分类
+
+- 新增 `HostArgumentLeaseAcquireError`，携带失败的 location key、当前 Acquire cause，以及此前成功获取的 Lease 在清理阶段产生的 CleanupError。
+- `Unwrap() []error` 同时暴露 acquisition 与 cleanup 错误；不会因第二个 location 获取失败而丢失第一个 location 的 release failure。
+- 扩展 `TestHostProcedureReleasesPreviouslyAcquiredLeaseWhenAcquireFails`：首个 Lease 获取成功但 release 返回错误，第二个 Lease 获取失败；验证两类错误都可通过 `errors.Is` 检索，且可通过 `errors.As` 取得结构化错误。
+- 生产提交：`413b012342566984810706711eacd64dd5df999c`；测试提交：`440a1c444d6d9dbe98986ed972cb7e5414257ba7`。
+- 尚未执行本地 gofmt/test/race/vet；CI 失败且缺少 job steps/logs，未验收。
+- 开发计划登记进度：642/1067（60.2%），仅代表任务登记完成率。
+
+---
+
 ## 2026-12-05 — Host ByRef 写回/补偿/Lease 释放联合错误
 
 - 新增 `TestHostProcedureAggregatesWriteRollbackAndLeaseReleaseFailures`：两个 Host location 中，第一个写回成功、第二个写回失败；两个补偿写回均失败；两个 Lease release callback 也均返回错误。
