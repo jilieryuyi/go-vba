@@ -1487,3 +1487,52 @@ func TestExternalDefaultPropertyPutRejectsParamArrayAsValueSlot(t *testing.T) {
 		t.Fatalf("unsupported ParamArray setter dispatched %d times", len(host.requests))
 	}
 }
+
+
+func TestExternalArgumentPreflightRejectsMalformedCallsBeforeEvaluation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	bound := &semantic.BoundExternalMember{
+		TypeName: "IExternal",
+		Member: typelib.Member{
+			Name: "Combine", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{
+				{Name: "first", Type: "Long"},
+				{Name: "second", Type: "Long", Optional: true},
+			},
+		},
+	}
+
+	for _, source := range []string{
+		"Combine(NextValue(), unknown:=1)",
+		"Combine(first:=1, NextValue())",
+		"Combine(first:=1, FIRST:=2)",
+	} {
+		t.Run(source, func(t *testing.T) {
+			call, ok := parseExpressionForContext(source).(*ast.CallExpression)
+			if !ok {
+				t.Fatalf("expected CallExpression for %q", source)
+			}
+			if _, err := ctx.evaluateExternalArguments(call.Arguments, bound); err == nil {
+				t.Fatalf("%s: expected structural argument error", source)
+			}
+			sequence, err := ctx.Resolve("sequence")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := sequence.Int64()
+			if err != nil || got != 0 {
+				t.Fatalf("%s evaluated a prior argument: sequence = %v, %v; want 0", source, sequence, err)
+			}
+		})
+	}
+}
