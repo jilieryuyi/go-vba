@@ -5098,3 +5098,5 @@
 - 下一步将事件接口成员/参数签名与 WithEvents 处理过程绑定，并补足外部 EventSource adapter 的连接生命周期测试。
 - SourceInterface 结构约束现由 typelib.Library.Validate 提前检查：源接口标志仅限 Interface/Dispatch，CoClass 源接口列表仅限 CoClass，名称非空且不重复；新增模型层表驱动测试。提交 e00e6594、ee778e9e。
 - `typelib.Library.Clone` 深拷贝 CoClass 的 SourceInterfaces 切片，新增副本隔离测试。提交 efdf9520、69d33d8b。
+
+- 新增 `typelib.Type.Clone()` 与 `EvaluationContext.ExternalTypeDefinition()`，运行时保留外部 Interface/Dispatch/CoClass 的完整签名快照，支持后续事件签名校验与 Adapter 绑定；返回值防御性深拷贝。新增事件源接口签名查询测试。提交 94ddcc84、1c4cbfa4、1bd0fb6f、b23ff596、e5376191。
