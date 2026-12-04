@@ -1928,11 +1928,11 @@ func (r *legacyAliasedScalarReference) ArgumentReferenceIdentity() string {
 }
 
 type orderedVersionedScalarAlias struct {
-	identity string
+	identity    string
 	transaction string
-	name string
-	target *versionedHostArgumentReference
-	selected *[]string
+	name        string
+	target      *versionedHostArgumentReference
+	selected    *[]string
 }
 
 func (r *orderedVersionedScalarAlias) Read() (runtime.Variant, error) {
@@ -1997,9 +1997,9 @@ func TestHostProcedureSelectsFirstVersionedScalarAliasInArgumentOrder(t *testing
 
 type leaseOnlyScalarAlias struct {
 	*legacyAliasedScalarReference
-	target *versionedHostArgumentReference
+	target      *versionedHostArgumentReference
 	transaction string
-	events *[]string
+	events      *[]string
 }
 func (r *leaseOnlyScalarAlias) HostArgumentTransactionIdentity() string {
 	return r.transaction
@@ -2011,6 +2011,49 @@ func (r *leaseOnlyScalarAlias) AcquireArgumentLease() (func() error, error) {
 		*r.events = append(*r.events, fmt.Sprintf("lease:release:cas=%d", r.target.compareCalls))
 		return nil
 	}, nil
+}
+
+func TestHostProcedureRejectsEmptyScalarLeaseTransactionIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostEmptyLeaseTransactionIdentity",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	target := &versionedHostArgumentReference{value: runtime.Long(9)}
+	selected := []string{}
+	events := []string{}
+	versioned := &orderedVersionedScalarAlias{
+		identity: "empty-transaction", transaction: "storage-transaction",
+		name: "versioned", target: target, selected: &selected,
+	}
+	leased := &leaseOnlyScalarAlias{
+		legacyAliasedScalarReference: &legacyAliasedScalarReference{identity: "empty-transaction", target: target},
+		target: target, transaction: "", events: &events,
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostEmptyLeaseTransactionIdentity", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: versioned},
+		{Value: runtime.Empty(), Reference: leased},
+	})
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("invoke error = %v, want unsupported argument for empty transaction identity", err)
+	}
+	if len(selected) != 0 || target.compareCalls != 0 || target.writes != 0 {
+		t.Fatalf("versioned operations=%#v CAS/writes=%d/%d, want no access", selected, target.compareCalls, target.writes)
+	}
+	if got, _ := target.value.Int64(); got != 9 {
+		t.Fatalf("Host value = %d, want unchanged 9", got)
+	}
+	if !reflect.DeepEqual(events, []string{"lease:acquire", "lease:release:cas=0"}) {
+		t.Fatalf("lease events = %#v, want acquire and release before any CAS", events)
+	}
 }
 
 func TestHostProcedureRejectsLeaseAndVersionedScalarAliasesFromDifferentTransactions(t *testing.T) {
