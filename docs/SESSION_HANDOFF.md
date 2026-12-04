@@ -1,3 +1,15 @@
+## 2026-12-04 — Property Let ByRef 参数绑定失败原子性测试
+
+- 新增 `internal/interpreter/property_setter_binding_atomicity_test.go`。
+- 测试 Property Let 的索引参数和最终 value 参数均为 ByRef；索引实参为 Long，最终 value 实参为 String，而形参要求 Long。
+- 断言赋值因 ByRef 类型不匹配而报错，并且 Setter 体内对索引执行的递增没有发生，调用方 `indexValue` 仍为 4。
+- 该用例验证所有 ByRef 参数必须在 Setter 执行前完成绑定和类型校验，避免后续参数绑定失败时出现部分副作用。
+- 提交：`f59040140fc9be6908544d3561fddb2ae76a6212`。
+- CI 待检查；当前测试结果未确认。
+- 下一步：扩展到 Property Set 对象形参类型不匹配、常量实参拒绝，并确认运行时参数校验覆盖属性 setter 的 AST 路径。
+
+---
+
 ## 2026-12-04 — Property Set ByRef 对象变量替换回归测试
 
 - 新增 `internal/interpreter/property_set_byref_test.go`。
