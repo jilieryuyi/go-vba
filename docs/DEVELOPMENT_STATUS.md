@@ -1,3 +1,9 @@
+### P4-11 — 多个 ByRef 索引参数的失败绑定原子性回归（2026-12-04，待 CI 验收）
+- 新增 `internal/interpreter/property_setter_multi_index_atomicity_test.go`：Property Let 包含两个 ByRef Long 索引参数及最终 ByRef Long value 参数；传入 String value 触发绑定失败。
+- 断言两个索引调用方变量均保持原值，确保最终 value 参数绑定失败时 Setter 不执行，也不会部分修改多个前置 ByRef 索引。
+- 本测试仅补强失败原子性回归覆盖，不代表生产代码行为已通过 Go Runner 验证。
+- 提交：`87ca8161`；CI 待验收。
+
 ### P4-10 — Property Let ByRef 参数绑定原子性（2026-12-04，待 CI 验收）
 - 新增 `property_setter_binding_atomicity_test.go`：最终 ByRef value 参数类型不匹配时，Setter 不应执行，前置 ByRef 索引参数不得部分写回。
 - 提交：`f5904014`。
