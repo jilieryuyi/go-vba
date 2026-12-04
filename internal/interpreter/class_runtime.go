@@ -1176,14 +1176,8 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	if planErr != nil {
 		return planErr
 	}
-	planned := make([]bool, indexCount)
-	for _, position := range positions {
-		planned[position] = true
-	}
-	for i := 0; i < indexCount; i++ {
-		if !planned[i] && !parameters[i].Optional {
-			return fmt.Errorf("%w: %w: missing property index argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameters[i].Name)
-		}
+	if err := validatePlannedRequiredParameters(parameters[:indexCount], positions, -1, name); err != nil {
+		return err
 	}
 	for i, arg := range supplied {
 		position := positions[i]
