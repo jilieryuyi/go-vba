@@ -2203,3 +2203,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 
 - [x] 增加连续两次 ReDim Preserve 后第二个 Host ByRef 参数写回失败的事务回滚测试，验证原始数组值和完整声明元数据恢复。
+
+
+### P6-HOST-MULTIDIMENSIONAL-REDIM-PRESERVE — Host 多维数组 ReDim Preserve 约束
+
+- [x] 增加二维 Host ByRef 数组成功扩展最后一维的真实调用回归，验证原元素保留、新元素可写、最终 Bounds 与 metadata 同步。
+- [x] 增加改变非最后一维时拒绝操作的回归，验证 Host 不发生 Write，原始数组值与声明元数据不变。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。
+- [ ] 扩展 rank 大于 2、非零/负下界、Enum/UDT 元素声明及固定数组约束组合。
+- **提交：** `e599041`。
