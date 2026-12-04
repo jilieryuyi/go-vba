@@ -1133,3 +1133,110 @@ func TestHostIndexedPropertySetPreflightsNamedIndexArguments(t *testing.T) {
 		})
 	}
 }
+
+
+func TestHostIndexedPropertyLetSupportsNamedIndexArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "NamedHostIndexedPropertyLet",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "storedRow", Type: longType},
+				{Name: "storedColumn", Type: longType},
+				{Name: "storedValue", Type: longType},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Cell",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByVal},
+					{Name: "column", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("storedRow = row\nstoredColumn = column\nstoredValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New NamedHostIndexedPropertyLet"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+	if err := instance.LetMemberWithNamedArguments("Cell", []runtime.NamedArgument{
+		{Name: "COLUMN", Value: runtime.Long(8)},
+		{Name: "Row", Value: runtime.Long(3)},
+	}, runtime.Long(91)); err != nil {
+		t.Fatalf("host Property Let with named indexes: %v", err)
+	}
+	for _, check := range []struct {
+		name string
+		want int64
+	}{{"storedRow", 3}, {"storedColumn", 8}, {"storedValue", 91}} {
+		got, readErr := instance.ReadMember(check.name)
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		if number, _ := got.Int64(); number != check.want {
+			t.Fatalf("%s = %d, want %d", check.name, number, check.want)
+		}
+	}
+}
+
+func TestHostIndexedPropertyLetPreflightsNamedIndexArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "NamedHostIndexedPropertyLetPreflight",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Cell",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByVal},
+					{Name: "column", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New NamedHostIndexedPropertyLetPreflight"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+	cases := []struct {
+		name string
+		args []runtime.NamedArgument
+		want error
+	}{
+		{name: "unknown name", args: []runtime.NamedArgument{{Name: "missing", Value: runtime.Long(1)}}, want: runtime.ErrNamedArgumentNotFound},
+		{name: "duplicate case insensitive", args: []runtime.NamedArgument{{Name: "row", Value: runtime.Long(1)}, {Name: "ROW", Value: runtime.Long(2)}, {Name: "column", Value: runtime.Long(3)}}, want: runtime.ErrWrongNumberOfArguments},
+		{name: "positional after named", args: []runtime.NamedArgument{{Name: "row", Value: runtime.Long(1)}, {Value: runtime.Long(2)}}, want: runtime.ErrWrongNumberOfArguments},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := instance.LetMemberWithNamedArguments("Cell", tc.args, runtime.Long(9))
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("error = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
