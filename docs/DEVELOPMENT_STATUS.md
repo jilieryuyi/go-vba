@@ -1,3 +1,10 @@
+### P4-20 — 显式实参与 Optional 参数值绑定统一（2026-12-04，待 CI 验收）
+- 新增 `bindProcedureArgumentValue`，统一显式实参的 ByRef LValue 解析、常量拒绝、ByVal 求值、Parenthesized ByRef 强制临时 ByVal，以及 Optional Variant 的 Missing 处理。
+- 普通过程调用与 AST Property Let/Set 索引参数绑定均复用该函数，消除两条路径在 Parenthesized ByRef 等行为上的实现漂移。
+- 新增 `bindOptionalProcedureArgument`，统一未提供 Optional 参数的默认值求值、Variant Missing 和 ByRef 默认值的局部存储语义；普通过程与 Property Setter 均已接入。
+- 新增测试覆盖 ByRef 保留调用方存储、括号强制 ByVal、ByVal 独立值、Missing、Optional 默认值及 Optional ByRef 默认值的局部绑定。
+- 本轮提交：`113b7fd4`、`7a9adccb`、`4555fd51`、`87b21684`、`651bab25`、`fbbdf720`、`0f3c47de`。
+
 ### P4-19 — 统一必需实参映射预检（2026-12-04，待 CI 验收）
 - 新增 `validatePlannedRequiredParameters`，根据结构规划结果统一判断 Required 参数是否已被提供；ParamArray 变参槽位与固定参数槽位分别处理。
 - 普通过程调用和 Property Let/Set AST Setter 调用均在求值任何实参表达式前执行该校验，修复“实参数量足够但命名参数映射遗漏某个 Required 参数”时，仍可能先执行其他实参表达式的问题。
