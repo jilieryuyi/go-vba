@@ -1,3 +1,10 @@
+## 2026-12-04 — Variant Function 返回 UDT 数组
+
+- 新增 `TestVariantFunctionReturnsUDTArrayAndPreservesNestedIdentity`，覆盖 Function 返回 Variant 数组、调用方接收、索引访问及嵌套 UDT 字段修改。
+- AST `ProcedureDeclaration` 目前只有 `ReturnType *TypeReference`，没有独立 `IsArray`/Dimensions 返回声明字段；Parser 的过程声明也只解析 `As TypeReference`。因此本轮先覆盖可表达的 Variant 数组返回，不将其描述为强类型数组返回支持。
+- 需继续补充 Class Property Get 返回 Variant UDT 数组的测试，并研究返回数组中各元素嵌套 UDT identity graph 是否应在 Variant 声明边界执行结构校验。
+- 本轮只新增测试，未运行本地 Go 测试。
+
 ## 2026-12-04 — Property Let ByRef UDT 数组原子性与二维 Preserve
 
 - 新增 `TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation`，覆盖 foreign nested UDT 注入后，经 Class Property Let ByRef 参数绑定递归拒绝，并确认 setter body 不执行、源数组不发生部分修改。
