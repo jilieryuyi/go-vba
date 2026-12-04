@@ -6739,3 +6739,5 @@
 - 断言 Err.Number/Source/Description 和 Error() 最近错误描述正确传播；调用方跳过失败的调用语句并继续执行；调用栈无泄漏，Resume Next 模式仍属调用方。
 - 测试提交：`9cbea4564abe2904d7a98287d1867b21b4c70367`。未运行本地 gofmt/compile/test/race/vet。
 - 之前 CI job logs endpoint 返回 BlobNotFound，steps endpoint 返回空数组；尚未取得真实 runner 输出。下一步应继续检查可复现的 CI 环境/工作流配置，并扩展错误处理器嵌套调用状态覆盖。
+
+- CI 最新记录：Run #6090（Go 1.23）失败；Jobs API `steps=null`，job steps 接口为空，logs 下载接口返回 BlobNotFound。当前工作容器有 Go 1.23.2，但没有仓库 checkout，且无法解析 github.com，不能据此运行项目测试；不要将该环境误报为本地验证。
