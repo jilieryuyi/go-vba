@@ -3551,3 +3551,16 @@
 - 提交：`7fbae023`（Project Manifest 字段）、`6d7a1543`（LoadVBP）、`52cbee06`（测试）。
 - 未取得有效 GitHub Actions Runner 结果。下一步：检查 VBP 解析的边界与路径模型，补充 Reference 的结构化解析（保留 Raw，按已知语法提取 GUID、版本、LCID、路径、描述；不把外部路径当作安全文件路径），并设计 Reference 到 Project.Reference 的后续解析/绑定层。随后评估 VB6 .frm 的代码区与设计器区分离；不要将 VB6 .vbp 等同于 Office VBA 的 OLE 工程容器。
 
+## 2026-12-04 — P2-01-LOAD-06 VBP Reference 结构化解析
+
+- `VBPManifest` 新增 `ParsedReferences []VBPReference`；原 `References []string` 保留兼容。
+- `VBPReference` 保留 Raw/Prefix；识别已知 `*\\G{GUID}#version#LCID#path#description` 格式并提取 GUID、Version、LCID、Path、Description；GUID 采用标准分段和十六进制校验。
+- 未知/损坏格式以 Parsed=false 保留原始内容，不因 Reference 解析失败中断整个 VBP。
+- `Project.Reference` 增加 Version、LCID、Raw、Kind；LoadVBP 把解析引用加入 Project.References，别名优先 Description，其次 GUID，再次 Raw。
+- 引用 Path 仅作为声明元数据，不读取该路径、不假定它相对 VBP，也不宣称已加载类型库或完成绑定。
+- 重复引用别名按现有 Project.AddReference 规则报错，并且 LoadVBP 不返回半成品 Project。
+- 测试新增标准字段、未知格式、错误 GUID、工程登记、重复别名等场景。
+- 提交：`cf58da11`（VBPReference）、`bbb640ab`（Reference 元数据）、`5cd2fed8`（装载登记）、`0e892916`（测试）、`a29a2d3e`（GUID 校验）、`c990b641`（回归测试）。
+- 尚无有效 Go Runner 测试结果。
+- 下一步：检查 Reference alias 语义和重复描述兼容性，设计独立的 ReferenceResolver/TypeLibraryProvider 接口；随后处理 VBP 文件路径与旧代码页解码，继续区分 VB6 VBP 与 Office OLE VBA 项目容器。
+
