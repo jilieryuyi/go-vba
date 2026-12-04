@@ -1,3 +1,14 @@
+### P2-02-TLIB-02 — Type Library → Semantic Scope 导入（2026-12-04，待 CI 验收）
+- `ProjectScopes` 新增独立 TypeLibraries 作用域；构建时校验已加载的 `Project.TypeLibraries`，为每个外部类型建立 `ExternalTypeSymbol`，为库级常量建立 `ExternalMemberSymbol`。
+- 模块查找链调整为：模块本地声明 → 已加载 Project 引用导入 → 引用别名 → Type Library 符号 → Project Scope → VBA Builtins。保留现有模块/项目声明优先级。
+- 对多个类型库中同名类型/常量，按 `Project.TypeLibraries` 顺序采用首个声明，后续同名项不覆盖；模块本地声明仍可遮蔽外部类型。
+- `ResolvedType` 增加外部 Library/Type 元数据，并新增 `ExternalLibraryType` 分类；`ResolveTypeReference` 现在可解析类型库中的 Enum、Record、Interface、Dispatch、CoClass、Alias、Module 等类型，同时保留具体 `typelib.Type.Kind`。
+- `ResolveEnumMember` 支持外部 Enum 常量成员；新增 `ResolveExternalMember` 查询方法/属性/常量并保留原始签名元数据（InvokeKind、ReturnType、Parameters、Optional、ByReference、Default）；`ResolveExternalConstant` 查询库级常量。
+- 新增测试覆盖外部类型声明诊断通过、大小写不敏感类型查询、Enum 成员、Dispatch 方法签名、库级常量、引用顺序和同名类型优先级。
+- 尚未实现 AST MemberExpression 自动绑定、类型库成员的运行时 Invoke/Property Get/Let/Set、DISPID/InvokeKind 的调用调度、真实 OLE/注册表/文件 Provider。该提交仅提供语义元数据解析入口，不代表已经能执行外部 COM 调用。
+- 实现提交：`e6ba203b`、`af9d1926`、`90200b0a`、`de8bb341`、`18b3ee0d`、`2da57ccf`、`f36ee6f0`、`9d1c7804`；测试提交：`8a78a559`。
+- GitHub Actions 尚未提供本轮 Go 测试执行记录；测试尚未得到实际 Runner 验收。
+
 ### P2-02-TLIB-01 — Type Library 模型、Provider 与 Project 加载（2026-12-04，待 CI 验收）
 - 新增独立 `internal/typelib` 包，定义 Identity、Library、Type、Member、Parameter 等与操作系统无关的 Automation 类型库模型；类型分类覆盖 Enum、Record、Interface、Dispatch、CoClass、Alias、Module。
 - Library.Validate 检查名称、GUID、类型/成员重名和参数名；FindType/FindMember 提供大小写不敏感查询。
