@@ -63,3 +63,69 @@ func TestClassPropertyLetByRefValueParameterWritesBack(t *testing.T) {
 		t.Fatalf("item.Value = %v, %v; want 11", stored, err)
 	}
 }
+
+func TestClassPropertyLetByRefUDTArrayParameterWritesBackNestedFields(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	innerType := &ast.TypeReference{Name: "InnerRecord"}
+	outerType := &ast.TypeReference{Name: "OuterRecord"}
+	standard := &ast.Module{
+		Name: "PropertyLetUDTArraySource",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "InnerRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Value", Type: longType},
+			}},
+			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Inner", Type: innerType},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records", Type: outerType, IsArray: true,
+				Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("0")}},
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(standard); err != nil {
+		t.Fatalf("register source module: %v", err)
+	}
+
+	classModule := &ast.Module{
+		Name: "ByRefUDTArrayPropertyHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Items",
+				Parameters: []*ast.Parameter{{
+					Name: "newItems", Type: outerType, Passing: ast.ByRef,
+					IsArray: true, Dimensions: []*ast.ArrayBound{{}},
+				}},
+				Body: parseStatementsForContext("newItems(0).Inner.Value = newItems(0).Inner.Value + 5"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New ByRefUDTArrayPropertyHolder"))
+	if err != nil {
+		t.Fatalf("create class instance: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule(standard.Name, parseStatementsForContext("records(0).Inner.Value = 12")); err != nil {
+		t.Fatalf("initialize source array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.Items = records")); err != nil {
+		t.Fatalf("invoke Property Let with ByRef UDT array: %v", err)
+	}
+
+	got, err := ctx.Evaluate(parseExpressionForContext("records(0).Inner.Value"))
+	if err != nil {
+		t.Fatalf("read caller nested field after Property Let: %v", err)
+	}
+	number, err := got.Int64()
+	if err != nil || number != 17 {
+		t.Fatalf("records(0).Inner.Value = %v, %v; want 17 after ByRef write-back", got, err)
+	}
+}
