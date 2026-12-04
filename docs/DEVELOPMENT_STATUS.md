@@ -1,3 +1,9 @@
+# 2026-12-04 Property Let ByRef UDT 数组校验原子性与 Preserve 交互
+
+- 新增 `TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation`：向已声明数组注入外层身份正确、内层来自 foreign Project 的 UDT，验证 Class Property Let 的 ByRef 数组绑定拒绝该参数，且 setter body 不执行、源数组值不变。
+- 新增 `TestClassPropertyLetByRefMultidimensionalUDTArrayAfterPreserve`：在二维 UDT 数组上执行 `ReDim Preserve` 扩展最后一维，再经 Class Property Let ByRef 传入；验证原有元素保持、扩展元素默认初始化正确，属性过程对两个元素的嵌套字段修改均写回调用方数组。
+- 本轮仅增加端到端回归测试，未修改运行时生产代码；未在本地执行 Go 测试。
+
 # 2026-12-04 Property Let ByRef UDT 数组拒绝 foreign nested identity
 
 - 新增 `TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation`。
