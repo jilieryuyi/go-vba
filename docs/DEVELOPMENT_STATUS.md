@@ -1,3 +1,18 @@
+## 2026-12-05 — Interpreter Host Array CAS 集成
+
+- 在 `internal/interpreter/host_procedure.go` 接入 `VersionedArrayArgumentReference`：仅对相同非空 `ArgumentReferenceIdentity` 的 ByRef alias 协商能力；执行前先完成既有声明预检，再从选定 Adapter 获取原子 value + metadata + version 快照，并确认 metadata 与预检一致。
+- `hostStage` 现保存数组原值、完整原始/当前 metadata、数组版本 token；VBA 中的 ReDim/Erase/元素修改只作用于 staging。
+- 提交时从最终 Variant 取 Bounds，并以 `CompareAndWriteArray` 一次提交最终 value + metadata。CAS 冲突不回写当前 location；之前成功的 location 按逆序补偿，数组补偿使用最近一次成功提交返回的 token。
+- 对空初始 token、空提交 token、空补偿 token分别处理；空提交 token代表 Host 可能已变更但没有可用令牌，明确加入 rollback error / storage uncertainty，禁止盲目补偿。
+- 新增 `internal/interpreter/host_procedure_versioned_array_test.go`：覆盖 ReDim Preserve CAS、并发版本冲突保留外部修改、后续标量提交失败时用新 token 回滚、空初始/提交 token、版本能力通过 alias wrapper 协商。
+- 修复上一轮 `array_reference.go` import 块误写为字面转义字符的问题，当前 import 已恢复为合法 Go 格式。
+- 主要提交：Interpreter 集成 `ebcbec1`；staging 分支修正 `704f071`；alias identity 修正 `c47b0a3`；集成测试 `d9bf5d2`、token 测试 `04aaff6`、alias 测试 `22a52ef`；计划同步 `85cc94a`。
+- CI 最新 Run #5879（47422457527）失败，但 Job 没有返回 steps/logs_url；此前 #5872–#5878 也相同，无法从 GitHub Actions 获取 Go 执行阶段证据。不能判定源码通过或失败；本地未运行 Go 工具链。
+- **未验收范围：** 版本化 Enum/UDT 与多维数组全矩阵、ReDim Preserve 多轮操作、补偿冲突/空 rollback token 专项、race/vet/全量 Go 1.23 仍待跑。legacy Adapter 回退逻辑保持旧路径，但仍需回归验证。
+- 当前计划登记进度：633/1055（60.0%），仅表示登记任务交付率。
+
+---
+
 ## 2026-12-05 — Runtime Versioned Host Array 契约与基础回归
 
 - 新增 `runtime.VersionedArrayArgumentReference`，定义原子读取 `value + ArrayArgumentMetadata + version` 的 `ReadArrayWithMetadataAndVersion`，以及 value/metadata 一起 CAS 替换的 `CompareAndWriteArray`。
