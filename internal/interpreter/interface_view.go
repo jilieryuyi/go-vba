@@ -339,7 +339,7 @@ func (v *classInterfaceView) invokeDefault(call *ast.CallExpression, caller *Eva
 	return v.invokeCall(contract.defaultMember, call, caller)
 }
 
-func (v *classInterfaceView) assignDefaultProperty(supplied []*ast.Argument, value runtime.Variant, kind ast.AssignmentKind, caller *EvaluationContext) error {
+func (v *classInterfaceView) assignDefaultProperty(supplied []*ast.Argument, value runtime.Variant, valueExpression ast.Expression, kind ast.AssignmentKind, caller *EvaluationContext) error {
 	if v == nil || v.instance == nil {
 		return ErrObjectDisposed
 	}
@@ -347,7 +347,7 @@ func (v *classInterfaceView) assignDefaultProperty(supplied []*ast.Argument, val
 	if contract == nil || contract.defaultMember == "" {
 		return fmt.Errorf("%w: interface %s has no default member", ErrUnknownProcedure, v.interfaceName)
 	}
-	return v.assignPropertyWithArguments(contract.defaultMember, supplied, value, kind, caller)
+	return v.assignPropertyWithArguments(contract.defaultMember, supplied, value, valueExpression, kind, caller)
 }
 
 func remapInterfaceArgumentNames(supplied []*ast.Argument, required, actual *ast.ProcedureDeclaration) []*ast.Argument {
