@@ -268,3 +268,82 @@ ReDim Preserve points(-2 To 2)
 		t.Fatalf("new UDT element identity = %q, %v; want %q", newIdentity, err, identity)
 	}
 }
+
+
+func TestMultiTargetReDimPreflightsEveryTargetBeforeMutation(t *testing.T) {
+	t.Run("fixed array target", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.Execute(parseStatementsForContext(
+			"Dim dynamicValues() As Long\n" +
+				"Dim fixedValues(0 To 1) As Long",
+		)); err != nil {
+			t.Fatalf("declare arrays: %v", err)
+		}
+		err := ctx.Execute(parseStatementsForContext(
+			"ReDim dynamicValues(0 To 2), fixedValues(0 To 2)",
+		))
+		if err == nil {
+			t.Fatal("ReDim with a fixed array target must fail")
+		}
+		value, resolveErr := ctx.Resolve("dynamicValues")
+		if resolveErr != nil {
+			t.Fatal(resolveErr)
+		}
+		if value.IsArrayAllocated() {
+			t.Fatal("earlier dynamic array was allocated even though a later target failed")
+		}
+	})
+
+	t.Run("invalid later bounds", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.Execute(parseStatementsForContext(
+			"Dim firstValues() As Long\n" +
+				"Dim secondValues() As Long",
+		)); err != nil {
+			t.Fatalf("declare arrays: %v", err)
+		}
+		err := ctx.Execute(parseStatementsForContext(
+			"ReDim firstValues(0 To 2), secondValues(3 To 1)",
+		))
+		if err == nil {
+			t.Fatal("ReDim with descending bounds must fail")
+		}
+		for _, name := range []string{"firstValues", "secondValues"} {
+			value, resolveErr := ctx.Resolve(name)
+			if resolveErr != nil {
+				t.Fatal(resolveErr)
+			}
+			if value.IsArrayAllocated() {
+				t.Fatalf("%s was allocated despite a later ReDim validation failure", name)
+			}
+		}
+	})
+
+	t.Run("valid targets commit together", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.Execute(parseStatementsForContext(
+			"Dim firstValues() As Long\n" +
+				"Dim secondValues() As Long",
+		)); err != nil {
+			t.Fatalf("declare arrays: %v", err)
+		}
+		if err := ctx.Execute(parseStatementsForContext(
+			"ReDim firstValues(-1 To 1), secondValues(4 To 6)",
+		)); err != nil {
+			t.Fatalf("ReDim valid target list: %v", err)
+		}
+		for name, want := range map[string]runtime.ArrayBound{
+			"firstValues":  {Lower: -1, Upper: 1},
+			"secondValues": {Lower: 4, Upper: 6},
+		} {
+			value, resolveErr := ctx.Resolve(name)
+			if resolveErr != nil {
+				t.Fatal(resolveErr)
+			}
+			bounds, boundsErr := value.ArrayBounds()
+			if boundsErr != nil || len(bounds) != 1 || bounds[0] != want {
+				t.Fatalf("%s bounds = %v, err=%v; want %#v", name, bounds, boundsErr, want)
+			}
+		}
+	})
+}
