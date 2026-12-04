@@ -86,3 +86,70 @@ func TestArrayArgumentMetadataValidatesObjectElementDeclaration(t *testing.T) {
 		})
 	}
 }
+
+
+// ElementDefault may carry a project-scoped declaration identity. The
+// metadata identity must not silently describe a different Enum or UDT.
+func TestArrayArgumentMetadataRejectsConflictingElementDeclarationIdentity(t *testing.T) {
+	enumDefault, err := Long(0).WithEnumType("Mode", "project-a:module-a:Mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	udtDefault := UserDefinedValueWithIdentity("Record", "project-a:module-a:Record", map[string]Variant{
+		"Value": Long(0),
+	})
+
+	tests := []struct {
+		name string
+		metadata ArrayArgumentMetadata
+	}{
+		{
+			name: "Enum identity mismatch",
+			metadata: ArrayArgumentMetadata{
+				ElementDefault: enumDefault,
+				ElementTypeIdentity: "project-b:module-b:Mode",
+			},
+		},
+		{
+			name: "UDT identity mismatch",
+			metadata: ArrayArgumentMetadata{
+				ElementDefault: udtDefault,
+				ElementTypeIdentity: "project-b:module-b:Record",
+			},
+		},
+		{
+			name: "Enum identity omitted",
+			metadata: ArrayArgumentMetadata{ElementDefault: enumDefault},
+		},
+		{
+			name: "UDT identity omitted",
+			metadata: ArrayArgumentMetadata{ElementDefault: udtDefault},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := test.metadata.Validate(); err == nil {
+				t.Fatal("expected conflicting declaration identity to be rejected")
+			}
+		})
+	}
+}
+
+func TestArrayArgumentMetadataAcceptsMatchingElementDeclarationIdentity(t *testing.T) {
+	enumDefault, err := Long(0).WithEnumType("Mode", "project-a:module-a:Mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	udtIdentity := "project-a:module-a:Record"
+	udtDefault := UserDefinedValueWithIdentity("Record", udtIdentity, map[string]Variant{
+		"Value": Long(0),
+	})
+	for _, metadata := range []ArrayArgumentMetadata{
+		{ElementDefault: enumDefault, ElementTypeIdentity: "project-a:module-a:Mode"},
+		{ElementDefault: udtDefault, ElementTypeIdentity: udtIdentity},
+	} {
+		if err := metadata.Validate(); err != nil {
+			t.Fatalf("matching declaration identity rejected: %v", err)
+		}
+	}
+}
