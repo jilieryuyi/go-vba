@@ -1,3 +1,14 @@
+## 2026-12-04 — Class 字段 Enum/UDT 数组默认值统一
+
+- Class 字段初始化现在调用 `variableDefaultForType`，而非只处理内建类型的 `variableDefault`；使 UDT/Enum 字段能走与局部变量一致的递归默认值构造。
+- Enum 数组默认 Long 附加 Enum Identity；UDT 数组默认 Variant 自带 UDT Declaration Identity。数组 cell 不再设置标量 `declaredUDTType`，避免数组被标量赋值校验错误拦截。标量 UDT 字段补充 `declaredUDTIdentity`。
+- Class 固定长度 String 数组记录 `arrayElementFixedStringLength`。
+- 新增 `TestClassArrayFieldsPreserveEnumAndUDTElementIdentity`：创建含 Enum/UDT 数组字段的真实 Class 实例，验证元素默认值身份及 ByRef 参数接受。
+- 实现提交 `c81b9d2`；测试提交 `34bf57c`。CI Run `47309260616` Job `144960107376` failure，steps 为空且日志 BlobNotFound；不可归因源码，不能标记测试通过。
+- 下一步：验证 Go 1.23；补齐 Class 固定数组与 ReDim/Preserve/Erase 对 Enum/UDT 元素身份的保持，之后继续模块级数组与 Class 数组的声明元数据一致性。
+ 
+---
+
 ## 2026-12-04 — Class Module 对象数组字段的 ByRef 类型身份
 
 - 发现局部对象数组声明已设置 `arrayElementObjectType/Identity`，但 Class Module 字段数组只设置 `arrayFixed`；并且把 Class 类型元数据写入标量 `declaredObjectType/Identity`，导致数组 ByRef 校验无法获得完整声明信息。
