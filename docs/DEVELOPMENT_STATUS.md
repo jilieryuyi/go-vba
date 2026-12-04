@@ -8083,3 +8083,10 @@
 - 断言主错误仍定位第三个参数，两个补偿错误都保留 `ErrHostArrayVersionConflict`，顺序为参数 2、参数 1（逆序提交顺序），`StorageMayBeInconsistent()` 为 true。
 - 检查三个位置 CAS 次数分别为 2/2/1，并确认外部写入与原 bounds 被保留。
 - 测试提交：`b5b3a8ebcc3f7dc717ef1ad63b8b08e4359aa2a6`。对应 Run #6078 失败，但 Jobs API 仍返回 `steps=null`、`logs_url=null`，无法确认失败阶段；本轮未执行本地 Go 工具链，测试尚未验收。
+
+
+## 2026-12-05 — Err.Clear public state and last-raised history
+
+- 新增 `TestErrClearResetsPublicPropertiesButPreservesLastRaisedError`，通过 VBA 源码执行 `On Error Resume Next`、`Err.Raise`、`Err.Clear`，随后读取 Number/Description/Source/HelpFile/HelpContext 并调用 `Error()`。
+- 验证 Err.Clear 将公开 Err 属性恢复默认值，但保留 `lastRaisedNumber` 与 `lastRaisedDescription`，因此 `Error()` 无参形式仍返回最近一次引发错误的描述。
+- 测试提交：`b5c657a3f61731595640554bbde64fafda6d79d3`。尚未执行本地 Go 工具链；CI 结果需继续检查。
