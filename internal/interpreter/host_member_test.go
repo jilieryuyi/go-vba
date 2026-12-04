@@ -155,3 +155,22 @@ func TestHostMemberInvocationSupportsNamedArgumentsThroughAdapter(t *testing.T) 
 		t.Fatal("named host adapter was not invoked")
 	}
 }
+
+
+func TestHostCallArgumentPreflightRunsBeforeArgumentEvaluation(t *testing.T) {
+	host := &namedTestHostObject{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ctx.Evaluate(parseExpressionForContext("obj.Add(left:=UnknownSideEffect(), LEFT:=2)"))
+	if err == nil {
+		t.Fatal("expected duplicate named argument error")
+	}
+	if !strings.Contains(strings.ToLower(err.Error()), "duplicate named host argument") {
+		t.Fatalf("argument expression was evaluated before structural validation: %v", err)
+	}
+	if host.called {
+		t.Fatal("host adapter must not be invoked for structurally invalid arguments")
+	}
+}
