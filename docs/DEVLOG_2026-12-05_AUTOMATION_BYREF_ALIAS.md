@@ -7,3 +7,15 @@
 - 代码提交：`beb1993a16667ec92ffde59ff10669628eb22aa3`。
 - CI：提交后 workflow runs 为空、combined status 为空；尚无 Runner 执行证据。本轮未本地执行 Go 工具链，因此不宣称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。
 - 下一步：先在可诊断 Go 1.23 Runner 上完成验证，再推进 Host ByRef alias 数组元数据冲突预检及 identity 采样次数约束。
+
+
+## 2026-12-05 开发增量：Automation ByRef 别名引用单次快照与回滚
+
+- `writeBackAutomationEventArguments` 现在对同一个可比较的 DispatchReference 句柄复用一次初始 Read 快照。
+- 成功写回仍按参数声明顺序执行，因此两个别名参数分别写 11、22 时最终值为 22。
+- 写回失败时逆序回滚，但同一可比较引用只回滚一次；不同引用仍各自回滚。不可比较的动态引用类型不进入 map，避免 panic。
+- 新增单次快照测试：Read=1、Write=2、最终值=22。
+- 加强别名回滚测试：第二次写入失败后总 Write=3（首次成功、第二次失败、一次回滚），最终恢复为 10。
+- 相关提交：`facbb73`、`dc792a6`、`1bcd4de`、`7d3b88f`。
+- 未本地执行 Go 工具链，等待 CI 对 gofmt、定向测试、`go test ./...`、`go vet ./...` 给出可诊断结果。
+- 协议限制：不同 wrapper 即使指向同一底层存储，也无法仅凭当前 Read/Write 接口识别别名；下一轮设计显式稳定的存储身份接口后，再扩展跨 wrapper 的数组元数据预检。
