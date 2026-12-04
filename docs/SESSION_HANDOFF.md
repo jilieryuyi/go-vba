@@ -4679,3 +4679,15 @@
 - 代码提交：`36ec4ba`。
 - 本轮未执行本地 `gofmt`、`go test ./...`、`go vet ./...`；测试尚未验收。GitHub Actions 既有快速失败无 steps/logs 的问题仍需单独诊断。
 - 下一步：取得该提交的可观测 CI 结果；继续检查同名类型在多层引用链及限定名解析中的遮蔽/歧义规则，避免只验证导入图而遗漏语义解析。
+
+---
+
+# 2026-12-04 多级引用链同名 UDT 的终点解析
+
+- 新增 `TestQualifiedTypePathSelectsTerminalDeclarationAcrossSameNamedTypes`。
+- 构造 Consumer → Intermediate Library → Terminal Library；两个 Library 都导出同名 Public UDT `SharedRecord`，但字段分别为 `IntermediateValue` 与 `TerminalValue`。
+- 验证直接限定到中间项目时绑定中间项目声明；显式路径 `SecondAlias.ThirdAlias.Types.SharedRecord` 必须绑定终点项目声明。
+- 额外检查两条解析路径的 Symbol 指针不同，且源 AST 声明节点确实来自各自项目，避免仅比较类型名或 ProjectIdentity 字符串。
+- 提交：`439aa18`（测试初版）；`a4b7b6e`（修正 AST 节点字段访问）。
+- 本轮未执行本地 `gofmt`、`go test ./...`、`go vet ./...`；CI 尚待确认，不宣称通过。
+- 下一步：继续验证多级引用路径中同名 Class/Enum 的终点绑定，以及在语义绑定阶段消费该 ResolvedType 时是否保留原始 Symbol 和 Project Identity。
