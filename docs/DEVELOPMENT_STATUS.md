@@ -1,3 +1,12 @@
+## 2026-12-05 — Host 引用 identity 单次快照
+
+- `InvokePublicProcedureWithHostArguments` 在 ByRef 别名预检阶段为每个带 identity 的输入读取一次 `ArgumentReferenceIdentity()`，并将结果保存到本次调用的 `argumentIdentity` 快照表。
+- 后续暂存分组直接使用该快照，不再二次调用适配器方法，确保预检时的别名分组与实际 stage key 完全一致，也避免非纯实现或并发变化造成分组漂移。
+- 扩展不同 wrapper 共用 identity 的测试，断言每个 wrapper 的 identity 方法恰好调用一次。
+- 提交：`b3e9919`、`e63d428`。尚未取得本轮可诊断的 CI 或本地 Go 测试结果。
+
+---
+
 ## 2026-12-05 — 不同 Host 引用包装器共享同一存储身份
 
 - 新增 `TestStandardModuleHostByRefDistinctReferencesWithSameIdentityShareOneStage`：两个不同 Go 引用包装器指向同一 Host 存储并返回相同 identity；过程通过两个 ByRef 参数连续修改同一值，最终结果为 12。
