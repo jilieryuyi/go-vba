@@ -1,3 +1,14 @@
+## 2026-12-05 — Invocation panic with multiple Lease cleanup failures
+
+- 新增 `TestHostProcedurePanicPreservesMultipleLeaseReleaseFailures`：Host Read panic 与两个 Lease release error 同时发生；验证原始 panic payload 仍保留，两个 cleanup sentinel 均能通过 `errors.Is` 检索，`errors.As` 可取得 `HostArgumentLeaseReleaseError`。
+- 验证 Lease 按 LIFO 释放且全部归零；Read panic 发生在提交前，故不得发生 Host 写回，`WritesCommitted=false`。
+- 测试提交：`d4ca7e20fc7a9d770c43f276cf9db7cbeb0994b9`；计划同步提交：`1d19210049fe1994f7d9ba8f55ae5c57b5881e44`。
+- 本轮未执行本地 Go 测试；CI 运行结果必须单独核实，不将测试代码提交等同于通过。
+- DEVELOPMENT_PLAN.md 复选框统计：`723/1177 = 61.4%`，仅表示计划任务登记完成率。
+- 下一步：检查 invocation panic wrapper 对多个 cleanup errors 的结构化可枚举性，并继续完善 Host Adapter 错误契约与真实 Go 1.23 验收。
+
+---
+
 ## 2026-12-05 — Multiple Lease release failures are aggregated
 
 - 新增 `TestHostProcedureAggregatesMultipleLeaseReleaseFailures`：两个不同 Host location 的 release 都返回独立 sentinel error；验证两个原因均可由 `errors.Is` 检索，`errors.As` 可取得 `HostArgumentLeaseReleaseError`，且 `WritesCommitted=true`。
