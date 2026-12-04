@@ -1,3 +1,13 @@
+## 2026-12-04 — Property Set ByVal 表达式单次求值回归
+
+- 新增 `TestPropertySetByValValueExpressionEvaluatedOnce`，验证 Property Set 的 ByVal 最后参数使用函数调用表达式时，只求值一次。
+- 测试函数会递增类实例中的调用计数并返回 Object；断言计数为 1，同时确认 setter 内对 ByVal 参数赋值不会写回调用方对象变量。
+- 测试提交：`2fedb66925430707473598323a71514d05cc46b2`。
+- 对应 Actions Run `47347442823` 已结束为 failure；目前尚未取得实际 Go 测试步骤输出，不据此判断源码测试失败或通过。
+- 下一步：检查 Runner 分配和 Job 日志；取得有效执行环境后运行 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。随后依据真实测试结果继续统一 Property Let/Set 的参数绑定路径。
+
+---
+
 ## 2026-12-04 — 多层转发的 ByRef Variant UDT 错误写回
 
 - 新增 `TestByRefVariantUDTFieldMutationSurvivesForwardedErrRaise`（`internal/interpreter/procedure_error_state_test.go`），覆盖 `source.Payload` → `ForwardPayload(ByRef Variant)` → `InnerMutatePayloadThenRaise(ByRef Variant)` 的两层过程转发。
