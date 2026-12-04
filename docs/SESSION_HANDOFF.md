@@ -1,3 +1,13 @@
+## 2026-12-04 — 宿主公开过程调用 Optional 默认值作用域
+
+- `InvokePublicProcedure` 现在通过 `bindOptionalProcedureArgumentInModule` 在声明模块作用域中求值省略的 Optional 默认值；避免宿主根环境中的同名变量遮蔽模块常量。
+- 新增回归：模块 Const DefaultValue=7，执行上下文根变量 DefaultValue=99，宿主调用省略参数应返回 7。
+- 提交：实现 `5e3692cf8b9936f3815e94dcc6aab4c9632497b5`；测试 `147bb185f5946ea8502f41e4aa36004c1efbab2e`。
+- CI Run `47289165694` failure，但 Job 没有 steps/logs_url，仍无 Runner 验收证据；本地未运行 gofmt、go test 或 go vet。
+- 下一步：覆盖宿主公开过程的 Optional Variant/Missing、Optional ByRef 缺省局部化和 ParamArray/命名参数组合；之后从项目加载入口统一接入完整语义分析，不在单模块 RegisterModule 中强制分析。
+
+---
+
 ## 2026-12-04 — 类实例 Optional 默认值作用域
 
 - 类实例 Optional 默认值现通过 `bindOptionalClassProcedureArgument` 在实例字段/类成员上下文中求值，恢复调用方上下文；覆盖类方法、Property Let/Set 的 AST 调用和宿主调用参数绑定。
