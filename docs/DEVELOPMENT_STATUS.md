@@ -1,3 +1,15 @@
+# 2026-12-04 Property Set ByVal 参数隔离对照测试
+
+- 新增 `internal/interpreter/property_set_byval_isolation_test.go`。
+- 覆盖 Property Set 的 ByVal Long 索引参数与 ByVal Variant 对象值参数；Setter 在局部参数上执行递增和 `Set newValue = Nothing`。
+- 断言调用方索引仍为 4，调用方对象变量仍保持 Object，确认 ByVal 参数重新赋值不会写回调用方变量。
+- 与 ByRef 错误语义测试组成对照：ByRef 已执行写入在后续错误时保留；ByVal 局部重新赋值不影响调用方存储。
+- 提交：`308b3822a42fba96cf2695dc623b97a6e43240bf`。
+- 当前未发现该提交对应的 CI Run；测试仍待 Runner 验收。
+- 下一步：把同样的 ByVal/ByRef 对照覆盖到普通过程与宿主 API 调用入口，检查宿主 API 的 ByRef 返回值是否明确标注为写回快照而非共享引用。
+
+---
+
 # 2026-12-04 Property Set ByRef 运行时错误后的写回语义
 
 - 新增 `internal/interpreter/property_set_byref_error_semantics_test.go`。
