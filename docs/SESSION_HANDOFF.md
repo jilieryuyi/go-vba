@@ -5920,3 +5920,10 @@
 - 下一会话应优先检查仓库 Settings → Actions → Runners / Actions permissions、runner group 可用性和队列策略；当前连接无法读取该私有仓库的管理设置及 annotations。
 - 不要把当前 CI failure 归因于 Go 源码，也不要将其视为测试通过。新增的 typed array multi-storage rollback 测试仍待真正执行。
 
+## 2026-12-05 — 多个 Host 数组回滚失败聚合
+
+- 新增 `TestStandardModuleHostByRefArrayMultipleRollbackFailuresAreAggregatedInReverseOrder`，覆盖三个独立 Host 数组存储：第三个提交发生部分写入失败，第二和第一存储的补偿写回也失败。
+- 验证回滚不会因首个补偿错误而中止，错误按逆序聚合 [2, 1]；主错误 InputIndex=3；`StorageMayBeInconsistent()` 为 true；`errors.As` 能取得首个结构化回滚错误。
+- 代码提交：`8a148fe31375b7e8dbff9a253111b0e978010a5e`；开发日志：`2d1ac29820635c7be142f694ce9ef37d73559511`。
+- 本地 Go 工具链未运行；新增测试没有有效 CI 执行记录。CI 的 runner_id=0 / 空 steps 问题仍未解决，后续需先检查仓库 Actions runner 与权限设置。
+
