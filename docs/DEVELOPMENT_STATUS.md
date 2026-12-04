@@ -7292,3 +7292,11 @@
 - 验收：未执行本地 Go 工具链；CI 尚待确认，不得标记测试通过。
 - 下一步：增加 Enum 数组同类部分写回回滚测试，并覆盖共享 identity 的 UDT/Enum 数组别名单次提交/恢复。
 
+## 2026-12-05 — Enum 数组 Host 部分写回失败后的元数据恢复
+
+- 新增 `TestStandardModuleHostByRefEnumArrayReDimPreservePartialWriteFailureRestoresDeclarationMetadata`，覆盖 Host 已应用新数组并更新 Bounds、随后返回错误的场景。
+- 验证补偿写回恢复原始 Enum 数组 Bounds、元素值和声明 identity，以及 Host metadata 的 Enum ElementDefault、ElementTypeIdentity 和 Bounds。与本日 UDT 对应测试形成成对覆盖。
+- 代码提交：`17cb2260ffab603682a89d37a5fb94a6bf16c9a7`；开发日志：`docs/DEVLOG_2026-12-05_ENUM_ARRAY_METADATA_ROLLBACK.md`（提交 `e147e08`）。
+- 验收：未运行本地 Go 工具链；CI 未确认成功，不标记测试通过。
+- 下一步：测试共享 ByRef storage identity 的 UDT/Enum 多别名 Preserve 失败恢复，验证共享 Host 位置只提交/补偿一次。
+
