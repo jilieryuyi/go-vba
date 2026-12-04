@@ -7284,3 +7284,11 @@
 - 验收：尚未取得本地 Go 测试或该代码提交的 CI 成功结果；不标记为通过。
 - 下一步：覆盖 Enum/UDT 别名数组 Preserve 与 Host 写回失败回滚，核对 Host value 和 ArrayArgumentMetadata 是否共同恢复。
 
+## 2026-12-05 — UDT 数组 Host 部分写回失败后的元数据恢复
+
+- 新增 `TestStandardModuleHostByRefUDTArrayReDimPreservePartialWriteFailureRestoresDeclarationMetadata`：Host Write 先修改数组和 Bounds 元数据，再注入错误，验证补偿写回恢复原始 UDT 数组元素、Bounds、UDT declaration identity、ElementDefault 与 ElementTypeIdentity。
+- 该测试把既有 Long 数组部分写回失败回滚场景扩展到 UDT 声明身份元数据。
+- 代码提交：`316b7deb719320ec2fb417c52af760ec5fa44e5b`，API 名称修正提交：`b14030a5c3623c3d72a65abc7364197f20896f00`；开发日志提交：`a0e6e57785723f055cde0a2d2cc5925ff634e65d`。
+- 验收：未执行本地 Go 工具链；CI 尚待确认，不得标记测试通过。
+- 下一步：增加 Enum 数组同类部分写回回滚测试，并覆盖共享 identity 的 UDT/Enum 数组别名单次提交/恢复。
+
