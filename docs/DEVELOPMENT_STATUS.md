@@ -7525,3 +7525,12 @@
 - 每项均验证 metadata 只采样一次、两个参数得到等价快照、Host Read/Write 均为零。
 - 代码提交：`5fbb313`（新增用例）、`302b192`（修正测试中模块注册与类型身份解析顺序）。
 - 对最终提交 SHA 查询时尚无 push workflow run；未本地执行 Go 工具链，测试待 CI。
+
+
+## 2026-12-05 — 真实 Host procedure 的 Enum/UDT 数组别名调用
+
+- 新增真实 `InvokePublicProcedureWithHostArguments` 端到端测试：两个不同 wrapper、同一 storage identity、两个同类型 ByRef Enum 数组参数；procedure 通过第二个参数修改元素，验证共享 staging 与单次物理 Host Read/Write。
+- 同样覆盖两个 ByRef UDT 数组参数，通过第二个参数修改 UDT 字段，检查元素的 UDT declaration identity 和字段值。
+- 新增 Enum/UDT 两组 Variant 数组 + 强类型数组混合别名负向用例，验证声明冲突在 Host Read/Write 前拒绝。
+- 代码提交：`bfbea30`。
+- CI Run #5762 当前失败，但 job 没有 steps/logs；已请求一次重跑。未本地运行 Go 工具链，不能据此宣称测试通过。
