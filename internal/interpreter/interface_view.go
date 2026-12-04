@@ -193,6 +193,45 @@ func (v *classInterfaceView) AssignPropertyWithNamedArguments(name string, suppl
 	return updated, err
 }
 
+// DefaultMemberName returns the default member declared by the static
+// interface contract, not an unrelated default member on the concrete class.
+func (v *classInterfaceView) DefaultMemberName() (string, error) {
+	if v == nil || v.instance == nil {
+		return "", ErrObjectDisposed
+	}
+	if err := v.instance.ensureAlive(); err != nil {
+		return "", err
+	}
+	contract := v.instance.context.classes[normalizeIdentifier(v.interfaceName)]
+	if contract == nil {
+		return "", fmt.Errorf("%w: interface %s is not registered", ErrInvalidInterfaceImplementation, v.interfaceName)
+	}
+	if contract.defaultMember == "" {
+		return "", fmt.Errorf("%w: interface %s has no default member", ErrUnknownProcedure, v.interfaceName)
+	}
+	return contract.defaultMember, nil
+}
+
+// InvokeDefaultMemberWithNamedArguments dispatches through the static
+// interface's default-member contract.
+func (v *classInterfaceView) InvokeDefaultMemberWithNamedArguments(arguments []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	name, err := v.DefaultMemberName()
+	if err != nil {
+		return runtime.Variant{}, cloneHostCallArguments(arguments), err
+	}
+	return v.InvokeMemberWithNamedArguments(name, arguments)
+}
+
+// AssignDefaultPropertyWithNamedArguments assigns through the static
+// interface's default Property Let/Set contract.
+func (v *classInterfaceView) AssignDefaultPropertyWithNamedArguments(arguments []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error) {
+	name, err := v.DefaultMemberName()
+	if err != nil {
+		return cloneHostCallArguments(arguments), err
+	}
+	return v.AssignPropertyWithNamedArguments(name, arguments, kind)
+}
+
 func (v *classInterfaceView) LetMember(name string, value runtime.Variant) error {
 	_, actual, err := v.contractMember(name, ast.PropertyLetProcedure)
 	if err != nil {
