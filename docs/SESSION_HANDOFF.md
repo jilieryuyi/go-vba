@@ -3579,14 +3579,14 @@
 
 ## 2026-12-04 — Type Library 导入 Semantic Scope
 
-- `internal/semantic/scope.go` 增加 `ExternalTypeSymbol` / `ExternalMemberSymbol`，Symbol 保留 `*typelib.Library`、`*typelib.Type`、`*typelib.Member` 指针，避免复制丢失 DISPID/InvokeKind/参数等后续元数据（当前 Member 模型尚未包含 DISPID）。
+- `internal/semantic/scope.go` 增加 `ExternalTypeSymbol` / `ExternalMemberSymbol`，Symbol 保留 `*typelib.Library`、`*typelib.Type`、`*typelib.Member` 指针，避免复制丢失 DISPID/InvokeKind/参数等元数据；后续 P2-02-TLIB-03 已补齐 DISPID 与 COM 参数标志。
 - `ProjectScopes` 增加独立 `TypeLibraries` Scope。构建时遍历 `Project.TypeLibraries`，按库顺序导入类型和库级常量；同名声明首个优先，后续跳过。模块作用域链在原有项目引用和引用别名之后接入类型库 Scope；本地模块声明和已加载 Project 引用仍优先。
 - `ResolvedType` 增加 ExternalLibrary/ExternalType 指针与 `ExternalLibraryType` 分类。ResolveTypeReference 可解析外部类型；具体枚举/接口/记录等类别仍由 `ExternalType.Kind` 提供。
 - `ResolveEnumMember` 支持外部 Enum 的 MemberConstant；新增 `ResolveExternalMember(moduleName,typeName,memberName)` 读取外部方法/属性/常量的原始签名；新增 `ResolveExternalConstant` 查询库级常量。
 - 测试文件 `internal/semantic/external_typelib_test.go` 覆盖外部类型、Enum 成员、Dispatch 方法签名、库级常量、大小写不敏感查找及同名类型按类型库顺序优先。
 - 提醒：当前并未自动解析 AST MemberExpression，也没有执行外部 COM Invoke/PropertyGet/Let/Set；DISPID 字段和真实 OLE TypeLib Provider 尚未实现。不能宣称 VBA 源码已经能直接调用外部 Automation 对象。
 - 实现提交：`e6ba203b`（Symbol 外部元数据）、`af9d1926`（外部类型分类）、`90200b0a`（TypeLibrary Scope）、`de8bb341`（分析查找链）、`18b3ee0d`（外部成员 API）、`2da57ccf`（AST TypeReference 修正）、`f36ee6f0`（外部 Enum 成员）、`9d1c7804`（同名引用优先级）、`8a78a559`（语义测试）。
-- 下一步：完善 Member 元数据（DISPID、InvokeKind 规范化、参数 COM 类型/方向/retval/LCID 等），随后设计 AST 成员访问绑定结果与宿主 Adapter 调用协议；不要让 semantic 直接依赖 COM 或 Office 内核。
+- 下一步：将现有 Semantic Member 元数据传递给运行时 BoundHostMember/AutomationCall，并实现 Property Get/Put/PutRef 分派；不要让 semantic 直接依赖 COM 或 Office 内核。
 - 当前无有效 Go Runner 执行记录。
 
 
