@@ -1,3 +1,13 @@
+## 2026-12-04 — 多目标 ReDim 预检与回滚
+
+- `executeReDim` 改为两阶段：先完成所有 target 的解析、当前值读取、bounds 求值、Variant ReDim 和隔离 cell 类型校验；预检通过后统一提交。
+- 提交时某 cell 拒绝写入，逆序恢复此前成功写入的 cell。外部 host setter 可能有不可逆副作用，不能宣称跨外部系统绝对原子。
+- 新增 `TestMultiTargetReDimPreflightsEveryTargetBeforeMutation`：后续固定数组目标失败、后续 bounds 失败都不能提前分配首个动态数组；合法多目标正常分配。
+- 实现提交 `e3b6006`；测试提交 `5e8935c`。Actions Run `47311366580` 当前 queued，尚未验收。
+- 下一步：覆盖 ReDim Preserve 多目标语句、重复目标策略，以及 class field/module array 写回失败回滚；再扩展跨 Project Enum/UDT 数组身份拒绝路径。
+ 
+---
+
 ## 2026-12-04 — Class 数组字段的 VBA 语句级生命周期
 
 - 新增 `TestClassTypedArrayLifecycleThroughVBAStatements`：通过 Class 实例公开方法实际执行 `ReDim`、`ReDim Preserve`、`Erase`、再次 `ReDim`，而非直接调用 Variant API。
