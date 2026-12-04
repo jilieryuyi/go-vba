@@ -192,3 +192,51 @@ func TestStandardProcedureNamedByRefArgumentWritesBack(t *testing.T) {
 		t.Fatalf("counter = %v, %v; want 21 after named ByRef write-back", got, numberErr)
 	}
 }
+
+
+func TestStandardProcedureByRefBindingPreflightsAllArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardByRefPreflight",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Mutate",
+				Parameters: []*ast.Parameter{
+					{Name: "counter", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "label", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("counter = counter + 1\nlabel = label + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.DeclareVariable("counter", runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("label", runtime.String("not a Long")); err != nil {
+		t.Fatal(err)
+	}
+
+	err := ctx.Execute(parseStatementsForContext("Mutate counter, label"))
+	if err == nil {
+		t.Fatal("expected second ByRef argument type mismatch")
+	}
+	counter, err := ctx.Evaluate(parseExpressionForContext("counter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, valueErr := counter.Int64(); valueErr != nil || value != 10 {
+		t.Fatalf("counter = %v, %v; want 10 because binding failure must prevent procedure execution", counter, valueErr)
+	}
+	label, err := ctx.Evaluate(parseExpressionForContext("label"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, valueErr := label.Text(); valueErr != nil || value != "not a Long" {
+		t.Fatalf("label = %v, %v; want original string after rejected call", label, valueErr)
+	}
+}
