@@ -312,7 +312,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 						break
 					}
 				}
-				var arrayMetadata runtime.ArrayArgumentMetadata
+				arrayMetadata := metadata.Clone()
 				var arrayVersion string
 				var readErr error
 				if candidate != nil {
@@ -338,7 +338,6 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 					if readErr != nil {
 						return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef array argument %s: %w", parameter.Name, readErr)
 					}
-					arrayMetadata = metadata.Clone()
 				}
 				if err := validateHostArrayReadSnapshot(parameter, value, arrayMetadata); err != nil {
 					return runtime.Variant{}, updated, err
@@ -361,8 +360,11 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 							continue
 						}
 						if aliasCandidate, ok := supplied[aliasIndex].Reference.(runtime.VersionedArgumentReference); ok {
-							candidate, hasVersionedReference = aliasCandidate, true
-							break
+							identified, ok := supplied[aliasIndex].Reference.(runtime.ArgumentReferenceIdentity)
+							if ok && identified.ArgumentReferenceIdentity() == identity {
+								candidate, hasVersionedReference = aliasCandidate, true
+								break
+							}
 						}
 					}
 				}
@@ -383,14 +385,6 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 						return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
 					}
 				}
-			} else {
-				var readErr error
-				value, readErr = input.Reference.Read()
-				if readErr != nil {
-					return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef array argument %s: %w", parameter.Name, readErr)
-				}
-			}
-			if _, isArray := arrayMetadata[inputIndex]; !isArray {
 				stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex, versioned: versioned, version: version}
 			}
 			stageByKey[key] = stage
