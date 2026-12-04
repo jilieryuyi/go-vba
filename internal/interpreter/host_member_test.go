@@ -341,6 +341,73 @@ func propertySymbol(kind typelib.InvokeKind, parameters ...typelib.Parameter) *s
 	return &semantic.Symbol{Name: "Item", Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: &library.Types[0].Members[0]}
 }
 
+type byRefDispatchHost struct {
+	request runtime.DispatchRequest
+}
+
+func (*byRefDispatchHost) VBATypeName() string { return "IByRefHost" }
+
+func (host *byRefDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.request = request
+	if len(request.Arguments) == 0 || request.Arguments[0].Reference == nil {
+		return runtime.Variant{}, fmt.Errorf("expected live ByRef reference in first argument")
+	}
+	current, err := request.Arguments[0].Reference.Read()
+	if err != nil { return runtime.Variant{}, err }
+	number, err := current.Int64()
+	if err != nil { return runtime.Variant{}, err }
+	if err := request.Arguments[0].Reference.Write(runtime.Long(int32(number + 5))); err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.Empty(), nil
+}
+
+func TestRegisteredExternalByRefArgumentWritesBackToVBAVariable(t *testing.T) {
+	host := &byRefDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{BYREF-HOST}", Version: "1.0", LCID: "0"},
+		Name: "ByRefHost",
+		Types: []typelib.Type{{Name: "IByRefHost", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{{Name: "target", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true}},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("counter", runtime.Long(7)); err != nil { t.Fatal(err) }
+	if _, err := ctx.Evaluate(parseExpressionForContext("host.Mutate(counter)")); err != nil { t.Fatal(err) }
+	value, err := ctx.Resolve("counter")
+	if err != nil { t.Fatal(err) }
+	number, _ := value.Int64()
+	if number != 12 { t.Fatalf("ByRef write-back = %d, want 12", number) }
+	if host.request.Arguments[0].Reference == nil || !host.request.Arguments[0].ByReference {
+		t.Fatalf("dispatch did not carry a ByRef reference: %+v", host.request.Arguments[0])
+	}
+}
+
+func TestRegisteredExternalByRefRejectsNonAssignableExpression(t *testing.T) {
+	host := &byRefDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{BYREF-HOST-2}", Version: "1.0", LCID: "0"},
+		Name: "ByRefHost",
+		Types: []typelib.Type{{Name: "IByRefHost", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{{Name: "target", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true}},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if _, err := ctx.Evaluate(parseExpressionForContext("host.Mutate(1 + 2)")); err == nil {
+		t.Fatal("expected a ByRef temporary expression to be rejected")
+	}
+}
+
 func TestRegisteredExternalPropertyGetUsesDispatchPropertyGet(t *testing.T) {
 	host := &propertyDispatchHost{}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
