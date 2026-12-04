@@ -1517,3 +1517,91 @@ func TestStandardModuleHostByRefDistinctReferencesWithSameIdentityShareOneStage(
 		}
 	}
 }
+
+
+// hostArrayAliasMetadataReference models distinct adapter wrappers that claim
+// to address one Host location while exposing their own array metadata view.
+type hostArrayAliasMetadataReference struct {
+	storage *hostArrayLifecycleTestReference
+	identity string
+	metadata runtime.ArrayArgumentMetadata
+	identityCalls int
+}
+
+func (r *hostArrayAliasMetadataReference) Read() (runtime.Variant, error) {
+	return r.storage.Read()
+}
+
+func (r *hostArrayAliasMetadataReference) Write(value runtime.Variant) error {
+	return r.storage.Write(value)
+}
+
+func (r *hostArrayAliasMetadataReference) ArgumentReferenceIdentity() string {
+	r.identityCalls++
+	return r.identity
+}
+
+func (r *hostArrayAliasMetadataReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	return r.metadata.Clone(), nil
+}
+
+func TestStandardModuleHostByRefArrayAliasMetadataMismatchRejectsBeforeRead(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayAliasMetadataMismatch",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "first(0) = 11: second(0) = 22"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	actualBounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	array, err := runtime.ArrayWithBounds(actualBounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "shared-array-location",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: actualBounds,
+		},
+	}
+	first := &hostArrayAliasMetadataReference{
+		storage: storage,
+		identity: "shared-array-location",
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: actualBounds,
+		},
+	}
+	second := &hostArrayAliasMetadataReference{
+		storage: storage,
+		identity: "shared-array-location",
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: []runtime.ArrayBound{{Lower: 1, Upper: 2}},
+		},
+	}
+
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayAliasMetadataMismatch", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil || !strings.Contains(err.Error(), "incompatible Host storage metadata") {
+		t.Fatalf("alias metadata error = %v, want incompatible Host storage metadata", err)
+	}
+	if storage.reads != 0 || storage.writes != 0 {
+		t.Fatalf("Host storage reads/writes before metadata rejection = %d/%d, want 0/0", storage.reads, storage.writes)
+	}
+	if first.identityCalls != 1 || second.identityCalls != 1 {
+		t.Fatalf("identity calls first=%d second=%d, want exactly once per ByRef wrapper", first.identityCalls, second.identityCalls)
+	}
+}
