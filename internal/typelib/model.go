@@ -41,24 +41,54 @@ const (
 	MemberConstant MemberKind = "constant"
 )
 
-// Parameter describes a function or property parameter.
+// ParameterDirection describes the COM direction flags for a parameter.
+type ParameterDirection string
+
+const (
+	DirectionIn    ParameterDirection = "in"
+	DirectionOut   ParameterDirection = "out"
+	DirectionInOut ParameterDirection = "inout"
+)
+
+// Parameter describes a function or property parameter. Direction is kept
+// separately from ByReference because COM [out] and [in,out] flags are not
+// equivalent to VBA's ByRef passing rule in every adapter.
 type Parameter struct {
-	Name       string
-	Type       string
-	Optional   bool
+	Name        string
+	Type        string
+	Direction   ParameterDirection
+	Optional    bool
 	ByReference bool
-	HasDefault bool
-	Default    any
+	HasDefault  bool
+	Default     any
+	IsRetval    bool
+	IsLCID      bool
+	IsParamArray bool
 }
+
+// InvokeKind identifies the Automation invocation form.
+type InvokeKind string
+
+const (
+	InvokeMethod      InvokeKind = "method"
+	InvokePropertyGet InvokeKind = "property-get"
+	InvokePropertyPut InvokeKind = "property-put"
+	InvokePropertyPutRef InvokeKind = "property-put-ref"
+)
 
 // Member describes a method, property, or constant exported by a type.
 type Member struct {
 	Name       string
 	Kind       MemberKind
-	InvokeKind string
+	InvokeKind InvokeKind
+	DISPID     int32
+	HasDISPID  bool
 	ReturnType string
 	Parameters []Parameter
 	Value      any
+	HelpString string
+	Hidden     bool
+	Restricted bool
 }
 
 // Type describes one named type exported by a library.
@@ -110,6 +140,12 @@ func (l *Library) Validate() error {
 			if memberName == "" {
 				return fmt.Errorf("type %q contains a member with an empty name", name)
 			}
+			if !validMemberKind(member.Kind) {
+				return fmt.Errorf("type %q member %q has invalid kind %q", name, memberName, member.Kind)
+			}
+			if member.InvokeKind != "" && !validInvokeKind(member.InvokeKind) {
+				return fmt.Errorf("type %q member %q has invalid invoke kind %q", name, memberName, member.InvokeKind)
+			}
 			memberKey := strings.ToLower(memberName)
 			if _, exists := seenMembers[memberKey]; exists {
 				return fmt.Errorf("type %q contains duplicate member %q", name, memberName)
@@ -119,10 +155,44 @@ func (l *Library) Validate() error {
 				if strings.TrimSpace(parameter.Name) == "" {
 					return fmt.Errorf("member %q.%q contains a parameter with an empty name", name, memberName)
 				}
+				if parameter.Direction != "" && !validParameterDirection(parameter.Direction) {
+					return fmt.Errorf("member %q.%q parameter %q has invalid direction %q", name, memberName, parameter.Name, parameter.Direction)
+				}
+				if parameter.IsRetval && parameter.IsLCID {
+					return fmt.Errorf("member %q.%q parameter %q cannot be both retval and LCID", name, memberName, parameter.Name)
+				}
 			}
 		}
 	}
+	seenConstants := make(map[string]struct{}, len(l.Constants))
+	for _, constant := range l.Constants {
+		name := strings.TrimSpace(constant.Name)
+		if name == "" {
+			return fmt.Errorf("type library %q contains a constant with an empty name", l.Name)
+		}
+		if constant.Kind != MemberConstant {
+			return fmt.Errorf("type library %q global member %q is not a constant", l.Name, name)
+		}
+		key := strings.ToLower(name)
+		if _, exists := seenConstants[key]; exists {
+			return fmt.Errorf("type library %q contains duplicate constant %q", l.Name, name)
+		}
+		seenConstants[key] = struct{}{}
+	}
 	return nil
+}
+
+func validMemberKind(kind MemberKind) bool {
+	return kind == MemberMethod || kind == MemberProperty || kind == MemberConstant
+}
+
+func validInvokeKind(kind InvokeKind) bool {
+	return kind == InvokeMethod || kind == InvokePropertyGet ||
+		kind == InvokePropertyPut || kind == InvokePropertyPutRef
+}
+
+func validParameterDirection(direction ParameterDirection) bool {
+	return direction == DirectionIn || direction == DirectionOut || direction == DirectionInOut
 }
 
 // FindType performs VBA-style case-insensitive type-name lookup.
