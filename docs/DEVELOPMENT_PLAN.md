@@ -2156,3 +2156,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - **提交：** `ddf00c4`。
 - **当前边界：** 测试只证明 identity 无效/类型不同情况下引用不会被误合并；不推断 wrapper 指向的真实底层存储。
 
+
+
+### P6-HOST-ARRAY-ELEMENT-DECLARATION-CONSISTENCY — Host 数组元素声明身份一致性
+
+- [x] Runtime 元数据验证交叉检查 Enum/UDT ElementDefault 内部身份与 ElementTypeIdentity；身份不一致或遗漏时拒绝。
+- [x] 增加 Enum/UDT 一致与冲突回归测试，保留 identity-less legacy 值和普通元素类型兼容。
+- [ ] Go 1.23 CI 验收定向测试、全量 `go test ./...`、`gofmt` 与 `go vet ./...`。
+- **提交：** `0a3ea04`、`eb76948`。
+- **边界：** Runtime 只校验 Variant 已携带的声明身份，不从类型名称或 Go 对象地址推断 Project/Module 声明关系。
+
