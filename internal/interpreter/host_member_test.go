@@ -1127,6 +1127,12 @@ func TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue(t *t
 Public Sub TryIncrement(ByVal target As Object, ByRef amount As Long)
     target.Mutate amount
 End Sub
+
+Public Sub TryIncrementHandled(ByVal target As Object, ByRef amount As Long)
+    On Error Resume Next
+    target.Mutate amount
+    amount = amount + 1
+End Sub
 `
 	tokens, lexDiagnostics := lexer.New(source).Scan()
 	if len(lexDiagnostics) != 0 {
@@ -1153,5 +1159,16 @@ End Sub
 	}
 	if got, valueErr := value.Int64(); valueErr != nil || got != 7 {
 		t.Fatalf("caller value after Host rejected operation = %v, %v; want unchanged 7", value, valueErr)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("TryIncrementHandled(obj, counter)")); err != nil {
+		t.Fatalf("On Error Resume Next did not handle Host dispatch failure: %v", err)
+	}
+	value, err = ctx.Resolve("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 8 {
+		t.Fatalf("caller value after handled Host failure and continuation = %v, %v; want 8", value, valueErr)
 	}
 }
