@@ -64,6 +64,23 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	c.currentModule = moduleState
 	defer func() { c.currentModule = previousModule }()
 
+	// Validate every array declaration contract before the first Host read.
+	arrayMetadata := make(map[int]runtime.ArrayArgumentMetadata)
+	for inputIndex, parameterIndex := range positions {
+		if parameterIndex < 0 { continue }
+		parameter, input := parameters[parameterIndex], supplied[inputIndex]
+		if parameter.Passing != ast.ByRef || input.Value.Kind() == runtime.MissingKind || (!parameter.IsArray && len(parameter.Dimensions) == 0) { continue }
+		arrayReference, ok := input.Reference.(runtime.ArrayArgumentReference)
+		if !ok || arrayReference == nil {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array parameter %s requires ArrayArgumentReference metadata", ErrUnsupportedArgument, parameter.Name)
+		}
+		metadata, err := arrayReference.ArrayMetadata()
+		if err != nil { return runtime.Variant{}, updated, fmt.Errorf("read Host array metadata for %s: %w", parameter.Name, err) }
+		metadata = metadata.Clone()
+		if err := c.validateHostArrayArgumentMetadata(parameter, metadata); err != nil { return runtime.Variant{}, updated, err }
+		arrayMetadata[inputIndex] = metadata
+	}
+
 	// Reject incompatible aliases before the first Host read.
 	aliasType := make(map[string]string)
 	aliasName := make(map[string]string)
@@ -75,9 +92,6 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		input := supplied[inputIndex]
 		if parameter.Passing != ast.ByRef || input.Reference == nil || input.Value.Kind() == runtime.MissingKind {
 			continue
-		}
-		if parameter.IsArray || len(parameter.Dimensions) > 0 {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array arguments to standard modules are not yet supported", ErrUnsupportedArgument)
 		}
 		if identified, ok := input.Reference.(runtime.ArgumentReferenceIdentity); ok {
 			identity := identified.ArgumentReferenceIdentity()
@@ -150,11 +164,22 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			if err != nil {
 				return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, err)
 			}
+			if metadata, isArray := arrayMetadata[inputIndex]; isArray {
+				if value.Kind() != runtime.ArrayKind { return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array %s read returned %s", ErrUnsupportedArgument, parameter.Name, value.Kind()) }
+				bounds, boundsErr := value.ArrayBounds()
+				if boundsErr != nil { return runtime.Variant{}, updated, fmt.Errorf("inspect Host array %s bounds: %w", parameter.Name, boundsErr) }
+				if !equalHostArrayBounds(bounds, metadata.Bounds) { return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage bounds differ from declared metadata", ErrUnsupportedArgument, parameter.Name) }
+				defaultValue, defaultErr := value.ArrayElementDefault()
+				if defaultErr != nil || defaultValue.Kind() != metadata.ElementDefault.Kind() { return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage element type differs from declared metadata", ErrUnsupportedArgument, parameter.Name) }
+			}
 			stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex}
 			stageByKey[key] = stage
 			stages = append(stages, stage)
 		}
 		cell, err := c.newHostProcedureReferenceCell(parameter, stage.value)
+		if metadata, isArray := arrayMetadata[inputIndex]; isArray {
+			cell, err = c.newHostProcedureArrayReferenceCell(parameter, stage.value, metadata)
+		}
 		if err != nil {
 			return runtime.Variant{}, updated, err
 		}
@@ -229,6 +254,25 @@ func (c *EvaluationContext) newHostProcedureReferenceCell(parameter *ast.Paramet
 		return nil, lengthErr
 	} else if fixed {
 		cell.fixedStringLength = length
+	}
+	return cell, nil
+}
+
+func equalHostArrayBounds(left, right []runtime.ArrayBound) bool {
+	if len(left) != len(right) { return false }
+	for i := range left { if left[i] != right[i] { return false } }
+	return true
+}
+
+func (c *EvaluationContext) newHostProcedureArrayReferenceCell(parameter *ast.Parameter, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (*variable, error) {
+	if value.Kind() != runtime.ArrayKind { return nil, fmt.Errorf("%w: Host array parameter %s requires an array value", ErrUnsupportedArgument, parameter.Name) }
+	cell := &variable{name: parameter.Name, value: value.Clone(), arrayDeclared: true, arrayFixed: metadata.Fixed, arrayElementDefault: metadata.ElementDefault.Clone()}
+	if parameter.Type != nil && !isVariantParameter(parameter) {
+		if objectType := c.declaredObjectType(parameter.Type); objectType != "" {
+			cell.arrayElementObjectType = objectType
+			cell.arrayElementObjectIdentity = c.declaredObjectIdentity(parameter.Type)
+		}
+		if length, fixed, err := fixedStringLength(parameter.Type); err != nil { return nil, err } else if fixed { cell.arrayElementFixedStringLength = length }
 	}
 	return cell, nil
 }
