@@ -37,8 +37,8 @@ type VBPEntry struct {
 	Line  int
 }
 
-// VBPManifest is a loss-minimizing representation of a Visual Basic project
-// file. Unknown settings and reference strings are retained, not discarded.
+// VBPReference is a parsed view of one reference declaration. Raw is always
+// retained; Parsed is false when the declaration does not match the known form.
 type VBPReference struct {
 	Raw         string
 	Prefix      string
@@ -184,7 +184,12 @@ func parseVBPReference(value string) VBPReference {
 	if len(guid) != 38 || guid[0] != '{' || guid[len(guid)-1] != '}' {
 		return reference
 	}
-	hexDigits := strings.ReplaceAll(guid[1:len(guid)-1], "-", "")
+	guidBody := guid[1 : len(guid)-1]
+	if len(guidBody) != 36 || guidBody[8] != '-' || guidBody[13] != '-' ||
+		guidBody[18] != '-' || guidBody[23] != '-' {
+		return reference
+	}
+	hexDigits := strings.ReplaceAll(guidBody, "-", "")
 	if len(hexDigits) != 32 {
 		return reference
 	}
