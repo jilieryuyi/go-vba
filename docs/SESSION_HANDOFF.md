@@ -3895,3 +3895,5 @@
 - 说明：GoVBA 已有 runtime.EventSource、SubscribeEvent 与 WithEvents 绑定/解绑机制；本轮先把 CoClass 事件源接口声明接入元数据层。下一步将把事件源接口签名与 WithEvents handler 签名校验、EventSource adapter 绑定整合起来。
 
 - SourceInterface 模型校验进一步前移到 `typelib.Library.Validate`：`SourceInterface` 标志只能用于 Interface/Dispatch，`SourceInterfaces` 列表只能用于 CoClass，名称必须非空且大小写不敏感去重。新增模型层表驱动验证测试。提交 e00e6594、ee778e9e。
+
+- `typelib.Library.Clone` 已同步深拷贝新增的 `Type.SourceInterfaces` 切片，避免快照副本与原始库共享底层数组；新增 Clone 隔离测试。提交 efdf9520、69d33d8b。
