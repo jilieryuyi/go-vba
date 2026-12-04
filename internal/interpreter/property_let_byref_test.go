@@ -356,3 +356,61 @@ func TestClassPropertyLetByRefVariantArrayNestedUDTFieldWritesBack(t *testing.T)
 		t.Fatalf("values(0).Count = %v, %v; want 17 after Property Let ByRef mutation", got, numberErr)
 	}
 }
+
+
+// Parentheses around a ByRef Property Let value expression force a temporary
+// value, matching the language's ordinary procedure-argument semantics.
+func TestClassPropertyLetParenthesizedByRefValueDoesNotMutateCaller(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "ParenthesizedPropertyLetByRef",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Value",
+				ReturnType: longType,
+				Body: parseStatementsForContext("Value = stored"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("newValue = newValue + 1\nstored = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New ParenthesizedPropertyLetByRef"))
+	if err != nil {
+		t.Fatalf("create class instance: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sourceValue", runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("holder.Value = (sourceValue)")); err != nil {
+		t.Fatalf("assign Property Let with parenthesized ByRef actual: %v", err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("sourceValue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := source.Int64(); numberErr != nil || number != 10 {
+		t.Fatalf("sourceValue = %v, %v; want 10 because parentheses force ByVal", source, numberErr)
+	}
+	stored, err := ctx.Evaluate(parseExpressionForContext("holder.Value"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := stored.Int64(); numberErr != nil || number != 11 {
+		t.Fatalf("holder.Value = %v, %v; want 11 from mutation of the temporary", stored, numberErr)
+	}
+}
