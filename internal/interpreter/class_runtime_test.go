@@ -2258,6 +2258,15 @@ func newHostByRefAliasTestInstance(t *testing.T) *classInstance {
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
+				Name: "MutateWithDefaultOptional",
+				Parameters: []*ast.Parameter{
+					{Name: "middle", Type: longType, Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("5")},
+					{Name: "last", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("last = last + middle"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
 				Name: "MutateWithParamArray",
 				Parameters: []*ast.Parameter{
 					{Name: "first", Type: longType, Passing: ast.ByRef},
@@ -2672,5 +2681,29 @@ func TestHostByRefAliasRejectsNamedParamArrayBeforeReadingReferences(t *testing.
 	}
 	if got, _ := reference.value.Int64(); got != 70 {
 		t.Fatalf("ByRef value after invalid named ParamArray = %d, want unchanged 70", got)
+	}
+}
+
+
+func TestHostOptionalDefaultForByRefParameterIsLocalAndDoesNotRequireHostReference(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	reference := &identityTestArgumentReference{identity: "default-optional-last", value: runtime.Long(80)}
+	_, updated, err := instance.InvokeMemberWithNamedArguments("MutateWithDefaultOptional", []HostCallArgument{
+		{Name: "last", Value: runtime.Long(-1), Reference: reference},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := reference.value.Int64(); got != 85 {
+		t.Fatalf("ByRef value after applying Optional default = %d, want 85", got)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("ByRef reads/writes with Optional default = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	if len(updated) != 1 || updated[0].Name != "last" {
+		t.Fatalf("updated arguments = %#v, want only supplied last argument", updated)
+	}
+	if got, _ := updated[0].Value.Int64(); got != 85 {
+		t.Fatalf("updated last = %d, want 85", got)
 	}
 }
