@@ -1375,7 +1375,6 @@ func TestIdentityBoundNewExpressionKeepsHostFactoryPrecedence(t *testing.T) {
 	}
 }
 
-
 func TestDeclaredObjectVariablesEnforceProjectIdentity(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{Name: "Customer", Kind: ast.ClassModule}); err != nil {
@@ -1419,5 +1418,72 @@ func TestDeclaredObjectVariablesEnforceProjectIdentity(t *testing.T) {
 	}
 	if err := ctx.Execute(parseStatementsForContext("Set lazyCustomer = foreignCustomer")); !errors.Is(err, ErrObjectTypeMismatch) {
 		t.Fatalf("assign foreign object to As New variable error = %v, want ErrObjectTypeMismatch", err)
+	}
+}
+
+
+func TestClassProcedureArgumentsEnforceProjectIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{Name: "Customer", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	serviceModule := &ast.Module{
+		Name: "CustomerService",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "AcceptByVal",
+				Parameters: []*ast.Parameter{{
+					Name: "customer", Type: &ast.TypeReference{Name: "Customer"}, Passing: ast.ByVal,
+				}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "AcceptByRef",
+				Parameters: []*ast.Parameter{{
+					Name: "customer", Type: &ast.TypeReference{Name: "Customer"}, Passing: ast.ByRef,
+				}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", serviceModule); err != nil {
+		t.Fatal(err)
+	}
+	service, err := ctx.NewClassInstanceByIdentity("project.crm", "CustomerService")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("service", service); err != nil {
+		t.Fatal(err)
+	}
+
+	foreignContext := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := foreignContext.RegisterClassModuleWithIdentity("project.billing", &ast.Module{Name: "Customer", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	foreignCustomer, err := foreignContext.NewClassInstanceByIdentity("project.billing", "Customer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("foreignCustomer", foreignCustomer); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("service.AcceptByVal foreignCustomer")); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("ByVal argument from another project error = %v, want ErrObjectTypeMismatch", err)
+	}
+	cell, err := ctx.Variables.findVariable("foreignCustomer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a caller variable whose declared type name matches but whose
+	// declaration belongs to another project; ByRef must compare identities.
+	cell.declaredObjectType = "Customer"
+	cell.declaredObjectIdentity = "project.billing::customer"
+	if err := ctx.Execute(parseStatementsForContext("service.AcceptByRef foreignCustomer")); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("ByRef argument with foreign declaration identity error = %v, want ErrObjectTypeMismatch", err)
 	}
 }
