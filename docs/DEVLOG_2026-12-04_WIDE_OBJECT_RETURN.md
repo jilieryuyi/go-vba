@@ -77,3 +77,10 @@
 - 新增 `TestExplicitArrayParameterRankRejectsMismatchedActualRank`：二维实参数组传入显式声明为一维的 Variant 数组形参，ByVal / ByRef 均应拒绝。
 - 这两组测试补足了此前“未指定维数的形参不应被当作零维”修复的反向约束：未指定秩允许推断，显式秩仍必须匹配。
 - 测试提交：`1496a6e`、`e11a41e`。当前尚无可用 Runner 执行这些测试，不能视为验收通过。
+
+## 补充：数组生命周期操作与 Variant 标量引用传递
+
+- 新增 `TestEraseDynamicArrayParameterRespectsByValAndByRefOwnership`：在数组形参内执行 `Erase`，验证 ByVal 仅清除局部数组，ByRef 清除调用方动态数组。
+- 新增 `TestReDimPreserveParameterRespectsByValAndByRefOwnership`：在数组形参内执行 `ReDim Preserve` 并写入扩展元素，验证 ByVal 的边界变化不写回，ByRef 的边界和新元素写回，同时检查原有元素保留。
+- 新增 `TestVariantScalarByRefParameterAliasesArrayContainer`：Variant 标量变量当前承载数组时，通过 ByRef Variant 标量参数修改数组元素，验证调用方看到同一容器的变更；与此前 ByVal Variant 标量容器隔离测试形成对照。
+- 测试提交：`bfb799f`、`8d40226`。本轮只新增测试与开发记录，没有修改生产逻辑；由于 GitHub Actions Runner 未启动，以上测试仍未获得实际执行结果。
