@@ -1715,21 +1715,36 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				}
 				return instance.invokeCall(member.Name, call, c)
 			}
-			invoker, ok := object.(runtime.MemberInvoker)
-			if !ok {
+			namedInvoker, supportsNamed := object.(runtime.NamedMemberInvoker)
+			invoker, supportsPositional := object.(runtime.MemberInvoker)
+			if !supportsNamed && !supportsPositional {
 				return runtime.Variant{}, fmt.Errorf("%w: %w: host object does not support method %s", ErrUnsupportedMember, runtime.ErrObjectDoesNotSupportMember, member.Name)
 			}
-			arguments := make([]runtime.Variant, len(call.Arguments))
+			hasNamedArgument := false
+			automationArguments := make([]runtime.NamedArgument, len(call.Arguments))
+			positionalArguments := make([]runtime.Variant, len(call.Arguments))
 			for i, argument := range call.Arguments {
-				if argument == nil || argument.Value == nil || argument.Name != "" {
+				if argument == nil || argument.Value == nil {
 					return runtime.Variant{}, fmt.Errorf("%w: invalid host member argument %d", ErrUnsupportedArgument, i+1)
 				}
-				arguments[i], err = c.Evaluate(argument.Value)
-				if err != nil {
-					return runtime.Variant{}, err
+				if argument.Name != "" {
+					hasNamedArgument = true
 				}
+				value, evalErr := c.Evaluate(argument.Value)
+				if evalErr != nil {
+					return runtime.Variant{}, evalErr
+				}
+				automationArguments[i] = runtime.NamedArgument{Name: argument.Name, Value: value.Clone()}
+				positionalArguments[i] = value
 			}
-			return invoker.InvokeMember(member.Name, arguments)
+			if supportsNamed {
+				result, _, invokeErr := namedInvoker.InvokeMemberWithNamedArguments(member.Name, automationArguments)
+				return result, invokeErr
+			}
+			if hasNamedArgument {
+				return runtime.Variant{}, fmt.Errorf("%w: host object does not support named arguments for %s", ErrUnsupportedArgument, member.Name)
+			}
+			return invoker.InvokeMember(member.Name, positionalArguments)
 		}
 	}
 	var identifier *ast.IdentifierExpression
