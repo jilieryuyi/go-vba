@@ -599,21 +599,29 @@ func TestTypedObjectAssignmentAutomaticallyCreatesExternalInterfaceView(t *testi
 		t.Fatal(err)
 	}
 	cell, err := env.findVariable("target")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	cell.declaredObjectType = "IWidgetAdvanced"
 	host := &externalInterfaceQueryTestObject{
-		typeName: "IWidgetDefault",
+		typeName:   "IWidgetDefault",
 		interfaces: []string{"IWidgetDefault", "IWidgetAdvanced"},
 	}
 	if err := cell.assignValue(runtime.ObjectValue(host), ast.SetAssignment); err != nil {
 		t.Fatalf("Set typed interface variable: %v", err)
 	}
 	value, err := cell.currentValue()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	view, err := value.Object()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	typeProvider, ok := view.(runtime.ObjectTypeProvider)
-	if !ok { t.Fatalf("stored object %T has no type provider", view) }
+	if !ok {
+		t.Fatalf("stored object %T has no type provider", view)
+	}
 	if got := typeProvider.VBATypeName(); got != "IWidgetAdvanced" {
 		t.Fatalf("stored interface type = %q, want IWidgetAdvanced", got)
 	}
@@ -622,9 +630,12 @@ func TestTypedObjectAssignmentAutomaticallyCreatesExternalInterfaceView(t *testi
 		t.Fatal("typed assignment did not preserve host object identity")
 	}
 	invoker, ok := view.(runtime.DispatchMemberInvoker)
-	if !ok { t.Fatal("stored interface view does not expose dispatch") }
+	if !ok {
+		t.Fatal("stored interface view does not expose dispatch")
+	}
 	if _, err := invoker.InvokeDispatch(runtime.DispatchRequest{
-		TypeName: "IWidgetAdvanced", MemberName: "Refresh",
+		TypeName:   "IWidgetAdvanced",
+		MemberName: "Refresh",
 		InvokeKind: runtime.DispatchInvokeMethod,
 	}); err != nil {
 		t.Fatalf("invoke through typed variable: %v", err)
@@ -633,25 +644,38 @@ func TestTypedObjectAssignmentAutomaticallyCreatesExternalInterfaceView(t *testi
 
 func TestTypedObjectAssignmentRetargetsExternalInterfaceView(t *testing.T) {
 	env := NewEnvironment()
-	if err := env.Declare("target", runtime.Nothing(), false); err != nil { t.Fatal(err) }
+	if err := env.Declare("target", runtime.Nothing(), false); err != nil {
+		t.Fatal(err)
+	}
 	cell, err := env.findVariable("target")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	cell.declaredObjectType = "IWidgetDefault"
 	host := &externalInterfaceQueryTestObject{
-		typeName: "IWidgetDefault",
+		typeName:   "IWidgetDefault",
 		interfaces: []string{"IWidgetDefault", "IWidgetAdvanced"},
 	}
 	advanced, err := (&EvaluationContext{}).QueryExternalInterface(runtime.ObjectValue(host), "IWidgetAdvanced")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := cell.assignValue(advanced, ast.SetAssignment); err != nil {
 		t.Fatalf("assign interface view to another interface variable: %v", err)
 	}
 	value, err := cell.currentValue()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	object, err := value.Object()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	typed, ok := object.(runtime.ObjectTypeProvider)
-	if !ok || typed.VBATypeName() != "IWidgetDefault" {
-		t.Fatalf("retargeted view = %T (%v), want IWidgetDefault", object, typed)
+	if !ok {
+		t.Fatalf("retargeted object %T does not expose VBATypeName", object)
+	}
+	if got := typed.VBATypeName(); got != "IWidgetDefault" {
+		t.Fatalf("retargeted view type = %q, want IWidgetDefault", got)
 	}
 }
