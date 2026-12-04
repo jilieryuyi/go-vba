@@ -6429,3 +6429,5 @@
 - Next: add a Property Set test that forwards both indexed and object-value ByRef parameters through a helper procedure; then investigate whether the Property Get/Let/Set dispatch paths share the same argument binder and only consolidate code where a real behavioral divergence is found.
 
 - Follow-up: added `TestIndexedPropertySetForwardsByRefArgumentsToCaller` (`5febaf5`), which forwards both the indexed Property Set's ByRef index and Variant object-value parameter through helper procedures and checks caller-visible mutations. Devlog: `docs/DEVLOG_2026-12-04_PROPERTY_SET_BYREF_FORWARDING.md`. This test also remains unverified until a runner executes it.
+
+- Follow-up hardening: `validateProcedureParameters` now rejects out-of-range `PassingMode` values for required and Optional parameters before invocation; ParamArray retains its stricter ByVal Variant rule. Added positive and negative regressions. Commits: `86bfed2` (tests), `db8ee90` (implementation). Devlog: `docs/DEVLOG_2026-12-04_PARAMETER_PASSING_MODE_VALIDATION.md`. Go execution remains unverified pending a functioning runner.
