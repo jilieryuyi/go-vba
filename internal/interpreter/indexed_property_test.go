@@ -1423,8 +1423,8 @@ func TestHostPropertyGetByRefWriteFailureRollsBackEarlierReferences(t *testing.T
 	longType := &ast.TypeReference{Name: "Long"}
 	module := &ast.Module{
 		Name: "HostByRefRollbackGetter", Kind: ast.ClassModule,
-		Declarations: []*ast.ProcedureDeclaration{
-			{Kind: ast.PropertyGetProcedure, Name: "Cell", ReturnType: longType,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Cell", ReturnType: longType,
 				Parameters: []*ast.Parameter{
 					{Name: "row", Type: longType, Passing: ast.ByRef},
 					{Name: "column", Type: longType, Passing: ast.ByRef},
