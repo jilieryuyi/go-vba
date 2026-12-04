@@ -3897,3 +3897,11 @@
 - SourceInterface 模型校验进一步前移到 `typelib.Library.Validate`：`SourceInterface` 标志只能用于 Interface/Dispatch，`SourceInterfaces` 列表只能用于 CoClass，名称必须非空且大小写不敏感去重。新增模型层表驱动验证测试。提交 e00e6594、ee778e9e。
 
 - `typelib.Library.Clone` 已同步深拷贝新增的 `Type.SourceInterfaces` 切片，避免快照副本与原始库共享底层数组；新增 Clone 隔离测试。提交 efdf9520、69d33d8b。
+
+## 2026-12-04 — External Type Definition 运行时快照
+
+- `typelib.Type.Clone()` 新增类型级深拷贝，包含成员参数和 CoClass SourceInterfaces 切片；`Library.Clone()` 复用该实现。
+- EvaluationContext 新增 `externalTypeDefinitions`，在批量注册 Interface/Dispatch/CoClass 时保存类型定义快照，并提供 `ExternalTypeDefinition(typeName)` 防御性查询。查询结果保留事件成员的 DISPID、InvokeKind、ReturnType、参数 Direction、ByReference、Optional 等元数据。
+- 新增回归测试验证源接口事件签名可查询、参数元数据完整，以及调用方修改查询结果不会污染注册表。
+- 提交：94ddcc84（Type.Clone）、1c4cbfa4（运行时存储）、1bd0fb6f（注册与查询）、b23ff596（签名快照测试）、e5376191（Clone 实现复用）。
+- 该 API 是事件签名校验和宿主 Adapter 的元数据基础；尚未宣称已完成 WithEvents 与外部 COM Connection Point 的实际连接。
