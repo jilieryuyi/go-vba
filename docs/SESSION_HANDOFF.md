@@ -1,3 +1,10 @@
+## 2026-12-04 — Class Property Get 返回 Variant UDT 数组
+
+- 新增 `TestClassPropertyGetReturnsVariantUDTArrayAndPreservesNestedIdentity`：Class 内 Variant 字段保存数组，经 Property Let 写入，Property Get 返回 Variant；调用方接收后修改嵌套 UDT 字段并验证结果。
+- 配合 `TestVariantFunctionReturnsUDTArrayAndPreservesNestedIdentity`，目前 Function 与 Class Property Get 两条 Variant 数组返回路径均有测试覆盖。
+- 尚未覆盖强类型数组返回语法；ProcedureDeclaration 仍缺少数组返回声明元数据。也尚未证明 Variant 返回数组在跨 Project 身份边界上应如何验证，需先定义 Variant 包含 UDT/数组时的声明身份语义，再设计拒绝用例。
+- 本轮只新增测试，未修改生产代码；未执行本地 Go 测试。Actions 日志无法读取时，不应把 Failure 直接归因于源码。
+
 ## 2026-12-04 — Variant Function 返回 UDT 数组
 
 - 新增 `TestVariantFunctionReturnsUDTArrayAndPreservesNestedIdentity`，覆盖 Function 返回 Variant 数组、调用方接收、索引访问及嵌套 UDT 字段修改。
