@@ -849,3 +849,76 @@ func TestQualifiedTypePathSelectsTerminalExposedClassDeclaration(t *testing.T) {
 		t.Fatal("terminal class resolution selected the wrong declaration")
 	}
 }
+
+
+func TestResolveQualifiedClassMemberUsesReferencedProjectScopeAndVisibility(t *testing.T) {
+	newLibrary := func(name, guid, publicName string) *project.Project {
+		t.Helper()
+		library, err := project.New(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		library.GUID = guid
+		if _, err := library.AddModule(&ast.Module{
+			Name: "Customer", Kind: ast.ClassModule,
+			Attributes: []*ast.Attribute{{
+				Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"},
+			}},
+			Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: publicName, Kind: ast.FunctionProcedure},
+				&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Name: "InternalOnly", Kind: ast.FunctionProcedure},
+				&ast.ProcedureDeclaration{Access: ast.FriendAccess, Name: "FriendOnly", Kind: ast.SubProcedure},
+			},
+		}, "Customer.cls"); err != nil {
+			t.Fatal(err)
+		}
+		return library
+	}
+
+	first := newLibrary("FirstClassLibrary", "{FIRST-CLASS-MEMBERS}", "ReadFirst")
+	second := newLibrary("SecondClassLibrary", "{SECOND-CLASS-MEMBERS}", "ReadSecond")
+	consumer, err := project.New("ClassMemberConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("First", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Second", second); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		alias, wantName, identity string
+	}{
+		{"First", "ReadFirst", first.Identity()},
+		{"Second", "ReadSecond", second.Identity()},
+	} {
+		member, err := resolver.ResolveQualifiedClassMember(tc.alias, "Customer", tc.wantName)
+		if err != nil {
+			t.Fatalf("%s.Customer.%s: %v", tc.alias, tc.wantName, err)
+		}
+		if member.Name != tc.wantName || member.Kind != ProcedureSymbol {
+			t.Fatalf("%s member = %#v", tc.alias, member)
+		}
+		if member.ProjectIdentity != tc.identity || member.ModuleName != "Customer" ||
+			member.DeclarationScope == nil || member.DeclarationScope.Kind != ClassScope {
+			t.Fatalf("%s member lost class/project provenance: %#v", tc.alias, member)
+		}
+	}
+
+	for _, tc := range []struct{ alias, name string }{
+		{"First", "InternalOnly"},
+		{"First", "FriendOnly"},
+		{"Second", "InternalOnly"},
+		{"Second", "FriendOnly"},
+	} {
+		if _, err := resolver.ResolveQualifiedClassMember(tc.alias, "Customer", tc.name); !errors.Is(err, ErrUnknownReferencedMember) {
+			t.Errorf("%s.Customer.%s error = %v, want ErrUnknownReferencedMember", tc.alias, tc.name, err)
+		}
+	}
+}
