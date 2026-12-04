@@ -1147,3 +1147,124 @@ func TestHostProcedurePreservesInvocationPanicAndLeaseReleaseFailure(t *testing.
 		t.Fatalf("Host writes after Read panic = %d, want 0", reference.writes)
 	}
 }
+
+
+type panicOnceHostArgumentReference struct {
+	value runtime.Variant
+	writes int
+	panicValue any
+}
+
+func (r *panicOnceHostArgumentReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *panicOnceHostArgumentReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	if r.writes == 1 {
+		panic(r.panicValue)
+	}
+	return nil
+}
+
+func TestHostProcedureCompensatesLegacyWritePanic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLegacyWritePanic",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	panicValue := "write mutated then panicked"
+	reference := &panicOnceHostArgumentReference{value: runtime.Long(4), panicValue: panicValue}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostLegacyWritePanic", "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil {
+		t.Fatal("expected adapter panic to become a write-back error")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	var adapterPanic *HostArgumentAdapterPanicError
+	if !errors.As(err, &adapterPanic) {
+		t.Fatalf("write cause = %T, want *HostArgumentAdapterPanicError", writeErr.Cause)
+	}
+	if adapterPanic.Operation != "Write" || adapterPanic.Value != panicValue {
+		t.Fatalf("adapter panic = %#v, want Write / %#v", adapterPanic, panicValue)
+	}
+	if writeErr.StorageMayBeInconsistent() {
+		t.Fatalf("successful compensation reported inconsistent storage: %#v", writeErr.RollbackErrors)
+	}
+	if got, _ := reference.value.Int64(); got != 4 {
+		t.Fatalf("Host value after compensation = %d, want original 4", got)
+	}
+	if reference.writes != 2 {
+		t.Fatalf("Host write attempts = %d, want failed write plus compensation", reference.writes)
+	}
+}
+
+type panicVersionedHostArgumentReference struct {
+	*versionedHostArgumentReference
+	panicValue any
+}
+
+func (r *panicVersionedHostArgumentReference) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
+	r.versionedHostArgumentReference.value = value.Clone()
+	r.versionedHostArgumentReference.version++
+	r.versionedHostArgumentReference.writes++
+	panic(r.panicValue)
+}
+
+func TestHostProcedureMarksVersionedWritePanicAsPotentiallyInconsistent(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostVersionedWritePanic",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	panicValue := "CAS committed without returning token"
+	base := &versionedHostArgumentReference{value: runtime.Long(4)}
+	reference := &panicVersionedHostArgumentReference{versionedHostArgumentReference: base, panicValue: panicValue}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostVersionedWritePanic", "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil {
+		t.Fatal("expected versioned adapter panic to become a write-back error")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	var adapterPanic *HostArgumentAdapterPanicError
+	if !errors.As(err, &adapterPanic) {
+		t.Fatalf("write cause = %T, want *HostArgumentAdapterPanicError", writeErr.Cause)
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("versioned write panic must report unknown Host commit outcome")
+	}
+	if len(writeErr.RollbackErrors) != 1 || writeErr.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback errors = %#v, want one uncertainty record for argument 1", writeErr.RollbackErrors)
+	}
+	if base.compareCalls != 0 || base.writes != 1 {
+		t.Fatalf("CAS calls/writes = %d/%d, want no stale-token retry and one simulated commit", base.compareCalls, base.writes)
+	}
+	if got, _ := base.value.Int64(); got != 5 {
+		t.Fatalf("Host value = %d, want simulated committed value 5", got)
+	}
+}
