@@ -1210,7 +1210,7 @@ func TestHostProcedurePreservesInvocationPanicAndLeaseReleaseFailure(t *testing.
 		t.Fatalf("register module: %v", err)
 	}
 
-	panicValue := "host read panic"
+	panicValue := errors.New("host read panic")
 	cleanupFailure := errors.New("lease release failed after host read panic")
 	reference := &panicReadLeaseHostReference{
 		identity: "panic-read-location", panicValue: panicValue, releaseErr: cleanupFailure,
@@ -1235,6 +1235,9 @@ func TestHostProcedurePreservesInvocationPanicAndLeaseReleaseFailure(t *testing.
 	}
 	if !errors.Is(panicErr, cleanupFailure) {
 		t.Fatalf("panic wrapper does not expose lease cleanup failure: %v", panicErr)
+	}
+	if !errors.Is(panicErr, panicValue) {
+		t.Fatalf("panic wrapper does not expose original Host panic cause: %v", panicErr)
 	}
 	var releaseErr *HostArgumentLeaseReleaseError
 	if !errors.As(panicErr, &releaseErr) {
