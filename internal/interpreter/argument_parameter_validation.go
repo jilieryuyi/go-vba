@@ -25,6 +25,9 @@ func validateProcedureParameters(parameters []*ast.Parameter, allowParamArray bo
 			paramArrayIndex = i
 			continue
 		}
+		if parameter.Passing != ast.ByRef && parameter.Passing != ast.ByVal {
+			return 0, -1, fmt.Errorf("%w: invalid passing mode for parameter %s", ErrUnsupportedArgument, parameter.Name)
+		}
 		if optionalSeen && !parameter.Optional {
 			return 0, -1, fmt.Errorf("%w: parameter %s follows an Optional parameter but is not Optional", ErrUnsupportedArgument, parameter.Name)
 		}
