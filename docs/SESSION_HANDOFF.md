@@ -5122,3 +5122,5 @@
 - 提交：`c7de635`、`c2e9bf5`、`4627ab2`、`94acfcd`。
 - 下一步：将 ProjectProcedureArgument 绑定路径也迁移到共享规划器，避免三条调用路径分别维护参数映射；之后再统一参数值 materialization 与 ByRef staging。数组 Host ByRef 暂未实现，必须先建立数组引用读写与 bounds 元数据契约。
 - 尚无本地 Go 测试结果；查询 Actions 实际 Runner/steps 后再判断是否执行。
+
+- `InvokePublicProcedure`（ProjectProcedureArgument 外部桥接）也迁移到共享 Host argument planner（`c1ea699`）。目前 source AST planner 与两个 Host/project bridge planner 仍分别保留输入适配层，但位置槽位查找、命名参数规则、Missing/Optional 预检、ParamArray 尾部规则及 ByVal 声明数组限制已统一到同一函数。
