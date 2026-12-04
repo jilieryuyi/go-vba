@@ -21,3 +21,14 @@
 - 加固测试代码提交：`a9da7fdb5d1027935aa804dfcc55d00e5487579e`。
 - 尚未获得有效 Go 测试执行结果。
 
+## Host alias wrapper contract 明确化
+
+- 在 `internal/runtime/array_reference.go` 补充 `ArrayArgumentReferenceIdentity` 行为契约：
+  - 相同非空 ByRef identity 表示同一 Host 位置，必须在一次调用期间稳定且不能跨不同位置碰撞；
+  - 解释器只读取一次，并使用首次出现的 wrapper 执行提交与补偿写回；
+  - 因此共享 identity 的 wrapper 必须具有可互换的 Read/Write 语义；
+  - 相同非空 `ArrayStorageIdentity` 还要求 metadata 描述同一声明/存储契约，且只采样首个 wrapper 的 metadata。
+- 这是 Adapter 侧必须遵守的契约，解释器无法仅凭 wrapper 指针验证其真实性。
+- 文档/API 注释提交：`dfef4610536b52531b9e94f979adff3da199ac7c`。
+- 尚未运行 Go 测试；CI runner 启动问题仍待处理。
+
