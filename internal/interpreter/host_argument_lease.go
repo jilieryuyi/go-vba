@@ -48,8 +48,9 @@ type hostArgumentLeaseRequest struct {
 }
 
 // acquireHostArgumentLeases acquires each unique Host location at most once.
-// The first wrapper for an identity is the same wrapper used by staging and
-// write-back, so it is also the lease authority for that location.
+// The first wrapper for an identity remains the staging and write-back proxy.
+// Lease capability is negotiated independently: the first lease-capable
+// wrapper among aliases protects that same logical Host location.
 // HostArgumentLeaseAcquirePanicError preserves a panic raised by an Adapter
 // while acquiring a lease, together with failures while releasing leases that
 // had already been acquired. Callers recovering the panic can inspect Value
