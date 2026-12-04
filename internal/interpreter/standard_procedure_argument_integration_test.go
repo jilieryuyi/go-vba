@@ -620,10 +620,10 @@ func TestStandardModuleHostByRefArrayMutationWritesBackOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := array.ArraySet([]int64{0}, runtime.Long(10)); err != nil {
+	if err := array.SetArrayAt([]int64{0}, runtime.Long(10)); err != nil {
 		t.Fatal(err)
 	}
-	if err := array.ArraySet([]int64{1}, runtime.Long(20)); err != nil {
+	if err := array.SetArrayAt([]int64{1}, runtime.Long(20)); err != nil {
 		t.Fatal(err)
 	}
 	reference := &hostArrayLifecycleTestReference{
@@ -733,7 +733,7 @@ func TestStandardModuleHostByRefArrayWriteFailureRestoresOriginal(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := array.ArraySet([]int64{-1}, runtime.Long(42)); err != nil {
+	if err := array.SetArrayAt([]int64{-1}, runtime.Long(42)); err != nil {
 		t.Fatal(err)
 	}
 	reference := &hostArrayLifecycleTestReference{
