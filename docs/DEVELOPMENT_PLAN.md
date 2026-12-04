@@ -1708,12 +1708,14 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 提供不泄漏 internal 类型的公开 Value、CallArgument、AssignmentKind 与 HostObject。
 - [x] 提供基础标量/Decimal/Date/Object/Array/UDT Value 构造和读取，以及跨 API 边界的深拷贝。
 - [x] 暴露数组 bounds/元素/ReDim/Erase、UDT 字段与类型元数据、枚举元数据和对象解包接口。
-- [x] 提供宿主 HostObject 工厂注册入口。
+- [x] 提供宿主 HostObject 工厂注册入口，并桥接到解释器的成员读取/调用/Let/Set/默认成员协议。
+- [x] 提供标准模块注册、公开过程调用、ByRef 变量引用与跨 Session 项目引用调用。
 - [x] 提供 Session、Class Module 源码注册、类实例创建和公开成员调用转发。
 - [x] 增加根包端到端测试及 Host Adapter 使用指南。
-- [ ] 扩展标准模块与完整 VBA Project 装载、引用解析及项目生命周期 API。
+- [ ] 扩展完整 VBA Project 文件装载、项目/模块自动发现、引用解析与项目生命周期 API。
 - [x] 提供公开宿主对象工厂注册入口。
 - [ ] 完善对象回调及事件连接 API。
+- [ ] 为跨项目公开调用补齐完整 ByRef 类型转换、Optional/ParamArray/错误上下文和源代码级限定名调用集成测试。
 - [x] 补齐公开 Variant 的 Decimal、Date、Array、基础 UDT、Error、Missing 和 Object 构造/读取能力。
 - [ ] 补齐带声明身份的 UDT/枚举构造器，以及面向所有运行时对象的完整 Variant 转换协议。
 - [ ] 定义 Session 并发策略、关闭/释放语义和执行资源限制。
