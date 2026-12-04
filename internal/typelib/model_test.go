@@ -57,8 +57,8 @@ func TestRegistryRegistersAndLoadsByIdentity(t *testing.T) {
 	got, err := registry.LoadTypeLibrary(context.Background(), Identity{
 		GUID: "{lib-guid}", Version: "1.0", LCID: "0",
 	})
-	if err != nil || got != library {
-		t.Fatalf("loaded=%p err=%v", got, err)
+	if err != nil || got == library || got.Identity.Key() != library.Identity.Key() {
+		t.Fatalf("loaded=%p source=%p err=%v", got, library, err)
 	}
 }
 
