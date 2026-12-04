@@ -6267,3 +6267,12 @@
 - 文档提交：`25f7500`（并发协议）、`536091d`（计划）、后续 status/handoff 更新。
 - 本轮没有运行时代码改动；本地 Go 工具链未执行，CI 尚无可诊断成功记录，不标记任何测试通过。
 - 当前计划复选框统计：588 / 999 = 58.86%（按 DEVELOPMENT_PLAN.md 当前所有 Markdown 任务复选框机械统计；仅表示登记任务完成率）。
+
+
+## 2026-12-05 — Public Session 并发契约补充（最新）
+
+- 在 `govba.go` 的 `Session` API 注释中明确：同一 Session 的所有操作都必须由调用方串行化，包括注册、引用获取、对象激活和过程调用；独立 Session 可用于独立并发执行。
+- 明确 Session 串行化不等于 Host storage 隔离。HostObject/Host 存储若跨 Session 或与外部代码共享，仍由 Adapter 自行同步并协调外部修改。
+- 提交：源码注释 `0625dac`；计划 `ec31cc8`；状态 `5afe58f`。
+- 本轮未改变运行时同步实现；未运行 Go 工具链，不标记测试通过。
+- 下一步：补充 public API 并发使用示例；继续查明内部 ArgumentReference 定义位置，设计兼容的可选 lease/version extension；任何事务接口落地前必须补充多 storage、重入、异常释放和 race 测试。
