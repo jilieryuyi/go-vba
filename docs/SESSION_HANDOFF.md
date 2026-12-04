@@ -3649,3 +3649,8 @@
 - 新增 `TestValidateHostCallArgumentShape` 表驱动测试。
 - 实现/测试提交：`f1f27fdf`、`fcfbd1bc`、`ac786faa`。
 - 未取得 Go 测试实际执行结果；后续可进一步增加参数表达式副作用测试。
+
+## 2026-12-04 — Host 参数预检执行顺序测试
+- 在 `host_member_test.go` 增加 `TestHostCallArgumentPreflightRunsBeforeArgumentEvaluation`。
+- 使用重复命名参数和未知表达式组合，验证结构校验先于参数表达式求值，并确认 Adapter 未调用。
+- 提交：`f1af5ce7`。测试未实际运行。
