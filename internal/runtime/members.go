@@ -33,6 +33,19 @@ type IndexedMemberSetWriter interface {
 	SetMemberWithArguments(name string, arguments []Variant, value Variant) error
 }
 
+// NamedIndexedMemberLetWriter handles Property Let assignments whose index
+// arguments may include names. Implementations preserve argument source order;
+// an empty Name denotes a positional argument.
+type NamedIndexedMemberLetWriter interface {
+	LetMemberWithNamedArguments(name string, arguments []NamedArgument, value Variant) error
+}
+
+// NamedIndexedMemberSetWriter handles named and positional Property Set
+// index arguments using the same argument representation as Automation calls.
+type NamedIndexedMemberSetWriter interface {
+	SetMemberWithNamedArguments(name string, arguments []NamedArgument, value Variant) error
+}
+
 // DefaultMemberInvoker exposes a VBA object's default member for call syntax
 // such as value(index), without requiring the member name at the call site.
 type DefaultMemberInvoker interface {
