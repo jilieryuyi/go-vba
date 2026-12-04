@@ -1,3 +1,12 @@
+## 2026-12-05 — 不同 Host 引用包装器共享同一存储身份
+
+- 新增 `TestStandardModuleHostByRefDistinctReferencesWithSameIdentityShareOneStage`：两个不同 Go 引用包装器指向同一 Host 存储并返回相同 identity；过程通过两个 ByRef 参数连续修改同一值，最终结果为 12。
+- 生命周期断言确认解释器只通过首个引用执行一次 Read 和一次 Write；第二个包装器不重复读取或写回；两个 `updated` 参数快照均反映同一最终值。
+- 加强 `runtime.ArgumentReferenceIdentity` 契约：identity 在单次调用期间必须稳定、非空、按存储位置唯一；相同 identity 的引用必须是同一值的可互换视图，因为解释器只通过首个引用读写。重复 identity 不得用于无关存储，也不得暴露互相矛盾的值。
+- 提交：`3bdd56c`、`48ac7a4`。尚未取得本轮 CI 或本地 Go 测试结果。
+
+---
+
 ## 2026-12-05 — Host 存储一致性状态可查询
 
 - `HostArgumentWriteError.StorageMayBeInconsistent()` 根据回滚结果提供明确状态：只要任一 Host 恢复失败即返回 `true`；全部恢复成功则返回 `false`。
