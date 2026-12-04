@@ -3632,3 +3632,7 @@
 - 提交：`1cde2211`、`5b4d6823`、`c02a8ce1`。
 - 边界：参数值目前为 opaque `any`，尚未转换为 runtime.Variant；ByRef 尚未携带 l-value 引用；Optional Default 的值转换由后续 Host Adapter 执行。未取得有效 Go Runner 测试日志，不宣称测试通过。
 - 下一步：把 BoundExternalMember/参数槽接入 interpreter HostObject；实现 Property Get/Put/PutRef 调度和 ByRef 引用回写。
+
+- 后续增加元数据一致性约束：Method 只允许 InvokeMethod；Property 不允许 InvokeMethod；ParamArray 必须是最后一个 Variant 参数且不能 Optional/Default；HasDefault 要求 Optional。测试覆盖这些非法组合。
+- 新提交：`5a468d9e`、`c90fc14d`。
+- 当前计划统计 456/761（59.9%，按 DEVELOPMENT_PLAN 复选框计算）。当前代码提交没有可用 CI status；没有本地 Go Runner，本轮不声称测试通过。
