@@ -263,3 +263,17 @@ func TestLibraryValidateSourceInterfaceMetadata(t *testing.T) {
 		})
 	}
 }
+
+
+func TestLibraryCloneCopiesSourceInterfaceLists(t *testing.T) {
+	library := &Library{
+		Name: "CloneSourceInterfaces",
+		Identity: Identity{GUID: "{CLONE-SOURCE-INTERFACES}", Version: "1.0", LCID: "0"},
+		Types: []Type{{Name: "WidgetClass", Kind: KindCoClass, SourceInterfaces: []string{"IWidgetEvents"}}},
+	}
+	clone := library.Clone()
+	clone.Types[0].SourceInterfaces[0] = "Changed"
+	if got := library.Types[0].SourceInterfaces[0]; got != "IWidgetEvents" {
+		t.Fatalf("clone mutation changed original source interface: %q", got)
+	}
+}
