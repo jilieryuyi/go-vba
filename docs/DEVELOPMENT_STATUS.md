@@ -1,3 +1,13 @@
+## 2026-12-04 — 跨 Project 同名 UDT/Enum ByRef 类型身份测试
+
+- 新增 TestHostByRefParameterTypeKeySeparatesSameNamedTypesAcrossProjects：分别建立 project.alpha 与 project.beta 两个 EvaluationContext，在两个项目中注册同名 SharedTypes.Status Enum 与 SharedTypes.Record UDT，断言同名声明得到不同 ByRef 类型 key，且两侧都能解析到稳定身份。
+- 测试提交：cb30a95。前序实现：13f0261；基础身份测试：c2079e7。
+- 本测试验证声明类型 key 的 project identity 隔离，不等同于真实跨项目 Host 调用端到端测试；同一 EvaluationContext 中多项目同名类型的导入/解析约束仍需单独验证。
+- 本地没有 Go 工具链执行结果；CI 需要查询本轮提交，不能宣称测试通过。
+- 当前任务清单统计：533/904（59.0%），仅代表登记任务完成率。
+
+---
+
 ## 2026-12-04 — ByRef alias 类型签名接入声明身份解析
 
 - class_runtime.go 的 hostByRefParameterTypeKey 现在接收 EvaluationContext，优先使用现有语义解析结果构造自定义类型身份：Enum 使用 declaredEnumType 返回的 Project/Module/Enum identity；UDT 使用 declaredUDTType + userTypeIdentity；Class 使用 declaredObjectIdentity。
