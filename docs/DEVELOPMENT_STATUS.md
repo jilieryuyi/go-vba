@@ -1,3 +1,15 @@
+# 2026-12-04 Variant UDT 数组共享声明正向路径
+
+- 新增 `TestCrossModulePublicUDTVariantArrayFunctionReturnAcceptsSharedDeclaration`：同一 Public UDT 声明在两个模块共享，提供方通过 Variant Function 返回动态数组，接收方强类型数组赋值应成功。
+- 正向断言包括：数组分配成功、非零下界 2 保留、元素字段 `Value=42` 保留。
+- 同时修正 Property Get 回归测试的结构缩进。
+- 代码提交：`83f2489`（正向测试）、`5374a9d`（格式修正）。
+- CI Run `47325528467` 对提交 `5374a9d` 在约 3 秒内结束为 failure；Job 没有可读 steps，Run logs 返回空内容。无法据此区分 Runner 启动失败、GitHub 执行服务异常或工作流早期失败；不得把它归因为 Go 测试失败。
+- 本轮未执行本地 `gofmt`、`go test ./...`、`go vet ./...`。本任务继续保持未验收。
+- 下一步：继续覆盖跨 Project 的嵌套 UDT Variant 数组，并调查 Actions check-suite/job 原始状态；CI 恢复后先执行定向测试，再执行全量测试与 vet。
+
+---
+
 # 2026-12-04 Variant Property Get UDT 数组身份回归
 
 - 新增 `TestCrossModulePrivateUDTVariantPropertyGetArrayRejectsSameNamedForeignElements`。
