@@ -207,7 +207,65 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 					if typeKey == "" {
 						continue
 					}
-					if _, localErr := sourceAnalysis.Scopes.ResolveTypeReference(classModule.Name, typeReference); localErr == nil {
+					if localType, localErr := sourceAnalysis.Scopes.ResolveTypeReference(classModule.Name, typeReference); localErr == nil {
+						switch localType.Kind {
+						case semantic.EnumType:
+							var ownerModule *ast.Module
+							for _, candidate := range sourceProject.Modules {
+								if candidate != nil && candidate.Syntax != nil && strings.EqualFold(candidate.Name, localType.ModuleName) {
+									ownerModule = candidate.Syntax
+									break
+								}
+							}
+							if ownerModule == nil {
+								return fmt.Errorf("local Class dependency Enum %s has no owner module %s in project %s", typeName, localType.ModuleName, sourceProject.Name)
+							}
+							if err := context.ImportReferencedEnum(localType, ownerModule); err != nil {
+								return fmt.Errorf("import Class-local Enum dependency %s from %s: %w", typeName, sourceProject.Name, err)
+							}
+						case semantic.UserDefinedType:
+							alias := aliasesByIdentity[identity]
+							if alias != "" {
+								if err := context.ImportReferencedUserTypeGraphFromResolver(analysis.References, alias, localType.ModuleName, localType.Name); err != nil {
+									return fmt.Errorf("import Class-local UDT dependency %s from %s: %w", typeName, sourceProject.Name, err)
+								}
+							} else if err := context.ImportReferencedUserType(localType); err != nil {
+								return fmt.Errorf("import transitive Class-local UDT dependency %s from %s: %w", typeName, sourceProject.Name, err)
+							}
+						case semantic.ClassInstanceType:
+							dependencyModule, found := sourceProject.FindModule(localType.Name)
+							if !found || dependencyModule.Syntax == nil || dependencyModule.Kind != ast.ClassModule {
+								return fmt.Errorf("local Class dependency %s has no Class Module in project %s", typeName, sourceProject.Name)
+							}
+							if classModuleNamesByIdentity[identity] == nil {
+								classModuleNamesByIdentity[identity] = make(map[string]bool)
+							}
+							var collectLocalClass func(*ast.Module) error
+							collectLocalClass = func(candidate *ast.Module) error {
+								if candidate == nil || candidate.Kind != ast.ClassModule {
+									return fmt.Errorf("local Class dependency is not a Class Module")
+								}
+								candidateKey := normalizeIdentifier(candidate.Name)
+								if classModuleNamesByIdentity[identity][candidateKey] {
+									return nil
+								}
+								classModuleNamesByIdentity[identity][candidateKey] = true
+								classModulesByIdentity[identity] = append(classModulesByIdentity[identity], candidate)
+								for _, interfaceName := range candidate.Implements {
+									interfaceModule, ok := sourceProject.FindModule(interfaceName)
+									if !ok || interfaceModule.Syntax == nil || interfaceModule.Kind != ast.ClassModule {
+										return fmt.Errorf("Class %s implements missing Class %s in project %s", candidate.Name, interfaceName, sourceProject.Name)
+									}
+									if err := collectLocalClass(interfaceModule.Syntax); err != nil {
+										return err
+									}
+								}
+								return nil
+							}
+							if err := collectLocalClass(dependencyModule.Syntax); err != nil {
+								return err
+							}
+						}
 						continue
 					} else if !errors.Is(localErr, semantic.ErrUnknownType) {
 						return fmt.Errorf("resolve local Class dependency %s in %s.%s: %w", typeName, sourceProject.Name, classModule.Name, localErr)
