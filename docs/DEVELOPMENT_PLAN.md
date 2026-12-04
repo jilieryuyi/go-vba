@@ -2068,7 +2068,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 ### P6-HOST-BYREF-ALIAS-IDENTITY — Host ByRef 引用别名一致性
 - [x] 为 Host ArgumentReference 定义可选且稳定的引用身份契约；未提供身份的旧引用保持独立绑定，不使用反射或值推断别名。
 - [x] 同一调用中多个 ByRef 形参绑定到同一显式引用身份时，共享暂存值；同一位置只读取一次、只提交一次，各参数仍保留独立类型约束 cell。
-- [ ] 不同 Host wrapper 共用 identity、但数组 metadata（bounds/rank/fixed/element declaration）冲突时，必须在任何 Host storage Read/Write 前拒绝；identity 每个 ByRef wrapper 每次调用只采样一次（测试已提交，待 Go 1.23 CI 验收）。
+- [ ] 不同 Host wrapper 共用 identity、但数组 metadata（bounds/rank/fixed/element declaration）冲突时，必须在任何 Host storage Read/Write 前拒绝；identity 每个 ByRef wrapper 每次调用只采样一次（测试已提交，待 Go 1.23 CI 验收）。 已覆盖 Bounds；新增 Fixed 冲突测试待验收。
 - [x] 不同引用保持隔离；混合 ByRef/ByVal 与命名参数重排已有回归；写回失败、已提交引用回滚、回滚错误上报及过程执行错误不提交均有回归覆盖。
 - [x] ByVal Host wrapper 即使与 ByRef wrapper 声明相同 identity，也只读取值快照、不采样 identity、不加入 ByRef stage 且不写回；ByRef identity 每次调用只采样一次（回归已提交，待 CI 验收）。
 - [x] Optional 参数省略和 ParamArray extras 与 ByRef 引用混用；验证未绑定 Optional 不创建引用组、ParamArray 不捕获 ByRef 引用。
@@ -2083,4 +2083,3 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 <!-- 2026-12-05 Host ByRef array alias metadata preflight: checklist 533/905 (58.9%). -->
 
-<!-- 2026-12-05 Host ByVal/ByRef alias isolation: checklist 0/0 (NaN%). -->
