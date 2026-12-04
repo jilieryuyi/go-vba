@@ -3654,3 +3654,14 @@
 - 在 `host_member_test.go` 增加 `TestHostCallArgumentPreflightRunsBeforeArgumentEvaluation`。
 - 使用重复命名参数和未知表达式组合，验证结构校验先于参数表达式求值，并确认 Adapter 未调用。
 - 提交：`f1af5ce7`。测试未实际运行。
+
+## 2026-12-04 — Automation Dispatch 契约接入交接
+- 运行时新增 `internal/runtime/dispatch.go`：
+  - `DispatchRequest`：LibraryIdentity/LibraryName/TypeName/MemberName/DISPID/HasDISPID/InvokeKind/Arguments。
+  - `DispatchArgument`：Name、Value、Missing、ByReference、Direction、Optional、HasDefault、Default、Variadic。
+  - `DispatchMemberInvoker.InvokeDispatch` 为可选接口。
+- `EvaluationContext.evaluateCallAt`（Host Object 分支）现在先查找 DispatchMemberInvoker；若支持则传递 Method 调用、成员名及参数槽；否则退回 NamedMemberInvoker / MemberInvoker。
+- 新测试 `TestHostMemberInvocationPrefersDispatchContract` 检查 Dispatch 优先级、Method 类型、源参数顺序和命名参数。
+- 提交：`6270af36`（runtime contract）、`7a8b0d7a`（interpreter integration）、`4f6bc726`（test）。
+- 当前 Type Library metadata 还未进入该调用路径，因此 Library/Type/DISPID 暂空；ByRef/Direction/Optional/Default 槽位先建立承载结构，未声称已实现回写。
+- 未获得有效 Go Runner 测试结果。下轮优先审查 Type Library external symbol 如何在 Project/semantic resolution 中关联到 receiver/member，再把 BindExternalMember 输出映射到 DispatchRequest；同时扩展 Property Get/Put/PutRef 写路径，不能把当前普通 Call 的 Method 默认值误用于属性赋值。
