@@ -89,3 +89,27 @@ Adapter 必须明确说明其实际提供的保证。不得将“单次 Read/Wri
 ## 7. 当前结论
 
 当前 GoVBA 提供的是单次调用内的 ByRef staging、别名归并、顺序写回和尽力补偿。Host Adapter 负责线程安全、版本一致性和外部副作用边界。下一阶段应先引入可选的 Host 调用 lease / version contract，并通过真实并发测试验证，再决定是否接入默认调用路径。
+
+
+## 8. 可选的 ByRef invocation lease（已接入）
+
+Runtime 新增可选扩展 `runtime.ArgumentReferenceLease`：
+
+```go
+type ArgumentReferenceLease interface {
+    ArgumentReference
+    AcquireArgumentLease() (release func() error, err error)
+}
+```
+
+实现此扩展的引用可在一次公开过程调用期间保护自己的 Host location。解释器在数组 metadata 采样之前获取 lease，并一直持有到 Host Read、VBA 执行、Write/补偿回滚全部结束。旧的 `ArgumentReference` 实现无需修改，仍保持原有行为，但不会自动获得并发保护。
+
+获取规则：
+
+- 同一非空 `ArgumentReferenceIdentity` 只向首个 wrapper 获取一次 lease；这与该 identity 的 Read/Write 代理保持一致。
+- 没有 identity 的引用按 supplied argument 位置视为独立 location。
+- 按稳定 key 排序获取，按逆序释放，降低多个 location 之间的锁顺序死锁风险。
+- 获取中途失败时，已成功获取的 lease 立即逆序释放，且不执行 Host Read/Write。
+- 所有正常返回、VBA 执行失败、Host 写回失败和补偿路径均通过 defer 释放 lease；释放错误会与调用错误合并返回。
+
+该接口只为选择实现它的单个 Host location 提供调用期保护。它不把多个 location 变成一个原子事务；没有实现 lease 的引用仍由 Adapter 自行协调。Adapter 必须定义 lease 的重入策略、线程亲和要求和释放错误语义。若成功提交后释放失败，调用可能返回释放错误，但 Host 写入不因此自动撤销。
