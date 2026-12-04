@@ -1,3 +1,11 @@
+## 2026-12-04 — 多维、非零下界 Host 数组测试
+
+- 提交 d1f7776：新增 Host ByRef 数组集成测试，使用二维 Long 数组，两个维度分别为 -1..0 和 2..3；VBA 过程写入 `values(-1, 2)` 与 `values(0, 3)`，验证真实下标读写和单次 Host 写回。
+- 该提交只增加测试覆盖，不代表 Host 数组上的 `ReDim Preserve` 或 `Erase` 已支持。
+- 测试尚未实际运行；CI 需等待 Runner 正常分配后才能确认。
+
+---
+
 ## 2026-12-04 — Host ByRef 数组生命周期集成测试
 
 - 提交 5e6bd78：新增通过 `InvokePublicProcedureWithHostArguments` 调用的 Host-owned ByRef 数组集成测试，覆盖元素修改写回、相同引用身份的两个 ByRef 数组参数共享 stage 且只写回一次、Host 写入失败后恢复原数组。
