@@ -1,3 +1,13 @@
+## 2026-12-05 — Host Lease acquisition 与前序清理错误分类
+
+- [x] 新增 `HostArgumentLeaseAcquireError`，区分当前 location 的获取失败与此前已获取 Lease 的清理失败。
+- [x] 使用多错误 Unwrap 保留 acquisition cause 和 cleanup cause，支持 `errors.Is` / `errors.As`。
+- [ ] 覆盖 Lease acquisition panic 后清理失败的可诊断错误语义；当前 panic 仍向上传播，清理错误不能替代原 panic。
+- 测试覆盖：第二个 location 获取失败、首个 location 的 release 同时失败。
+- 生产提交：`413b012`；测试提交：`440a1c4`。尚未获得可诊断 CI 日志，未执行本地 Go 验收。
+
+---
+
 ## 2026-12-05 — Host ByRef 写回、补偿与 Lease 释放的联合错误
 
 - [x] 增加多 Host location 场景：前一位置提交成功，后一位置写回失败，逆序补偿也失败，同时多个 Lease release 返回错误。
