@@ -1,3 +1,14 @@
+## 2026-12-04 — 下一轮：ParamArray 源码端到端与 ByRef 类型契约
+
+- 显式 Missing 已修复：`693dab3`；测试 `630d913` 验证显式 Missing Optional ByRef 不读取/写回附带 Host 引用，后续 ByRef 参数仍保持正确位置和写回。
+- Optional 默认常量表达式：`32309f9`，测试验证 Optional ByRef 参数省略后使用默认值，但默认值属于被调过程本地，不要求 Host 引用；后续显式 ByRef Host 引用正常更新。
+- ParamArray 边界：`98baf33`，覆盖零 extras 和拒绝命名绑定 ParamArray，非法绑定发生在任何 ByRef 引用读取之前；此前 `aba65d3` 覆盖多个 extras。
+- 下一步将上述 Host API 场景提升到真实 VBA 源码 parse/execute 路径：Optional positional Missing、命名参数跳过 Optional、ParamArray 零/多个 extras，以及非法 ParamArray 命名调用不得产生副作用。
+- 随后设计同一 Host ArgumentReferenceIdentity 绑定不同声明类型的契约。Host 引用当前只声明身份，不声明静态 VBA 存储类型；建立 Long/Double、Long/Variant、Object/Variant、数组/标量矩阵，先决定元数据扩展还是在声明冲突时 fail closed，不能按 Variant 当前值猜测。
+- CI Run `47355886159` / Job `145120151715` failure，但没有 steps/logs_url；无法判断是否实际执行 go test。本地未运行 Go 工具链。
+
+---
+
 ## 2026-12-04 — 下一轮：Optional 默认表达式与 ParamArray 完整边界
 
 - 显式 Missing 修复已提交：`693dab3`。Optional ByRef 形参对应的 HostCallArgument.Value 为 `runtime.Missing()` 时，不能读取/写回即使附带的 ArgumentReference；否则会把缺省参数错误转换为真实 Host 存储。
