@@ -1,3 +1,13 @@
+## 2026-12-05 — Host Array 别名声明逐项验证
+
+- 新增 `TestSnapshotHostArrayArgumentMetadataValidatesEveryAliasedDeclaration`：同一 Host 数组被不同 wrapper 作为 Variant 与 Enum 参数别名传入时，预检复用一次元数据采样，但仍逐项验证每个 VBA 声明；第二个 Enum 声明身份冲突时在任何 Host Read/Write 前拒绝。
+- 新增 `TestSnapshotHostArrayArgumentMetadataReturnsIndependentClones`：各参数槽获得独立的 Bounds 元数据副本，修改一个快照不会污染另一个。
+- 测试提交：`016a53d`。
+- CI Run #5631（47403458792）failure；Job 145287750667 无 steps/logs_url，已请求重跑。无诊断日志，不能据此认定测试失败原因或测试通过。
+- 尚未本地执行 Go 工具链。
+
+---
+
 ## 2026-12-05 — Host Array 元数据预检快照抽取与别名覆盖
 
 - 将 Host 数组元数据预检抽取为 `snapshotHostArrayArgumentMetadata`，由 `InvokePublicProcedureWithHostArguments` 在任何 Host Read 之前统一调用。
