@@ -2810,3 +2810,11 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 定向测试、全量测试、race 与 vet 验收。
 - **测试提交：** 5951f03c0b86ff3441c284e5011aa4f965af05a2。
 - **契约文档提交：** 08a28b5b27498a6d0e80fb5a7479814e1783d922。
+
+### P10-HOST-TYPED-NIL-LEASE-PROVIDER — typed-nil Lease capability 防御
+
+- [x] 修复 `acquireHostArgumentLeases`：识别实现了 `ArgumentReferenceLease` 但底层值为 typed-nil 的接口值，返回带 location key 的结构化 acquisition error，不调用 nil receiver。
+- [x] 新增 `TestAcquireHostArgumentLeasesRejectsTypedNilProviderBeforeAcquiringAnyLease`：即使前面已有合法 Lease provider，也必须在开始任何 Acquire 前完成 provider 预检；typed-nil 不得造成 panic 或部分持锁。
+- [x] 更新 `docs/HOST_ADAPTER.md`，明确 Lease provider 不得是 typed-nil。
+- [ ] Go 1.23 定向测试、全量测试、race 与 vet 验收。
+- **实现提交：** 9e3a73f3a20106e608ac3cf30e036378b2ccecb8；**测试提交：** a042e12703255dec632fb75f5d4efd10170c6954；**契约文档提交：** e4bb4ae6756a2c9f93ab650046b7a8fae5b5099c。
