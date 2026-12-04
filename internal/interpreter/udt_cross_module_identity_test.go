@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -192,5 +193,68 @@ func TestCrossModulePrivateUDTVariantFunctionReturnCannotAssignToSameNamedCaller
 	}
 	if !errors.Is(err, ErrUDTTypeMismatch) {
 		t.Fatalf("assignment error = %v, want ErrUDTTypeMismatch", err)
+	}
+}
+
+
+// A Variant result may carry an array whose elements are UDT values. The
+// Variant return type must not erase the element declaration identity before
+// the receiving module applies its own strongly typed array constraint.
+func TestCrossModulePrivateUDTVariantArrayFunctionReturnRejectsSameNamedForeignElements(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	caller := &ast.Module{
+		Name: "VariantArrayCaller",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record", Access: ast.PrivateAccess,
+				Fields: []*ast.VariableDeclarator{udtField("Value", "Long")},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "target", Type: udtType("Record"), IsArray: true,
+			}}},
+		},
+	}
+	callee := &ast.Module{
+		Name: "VariantArrayCallee",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record", Access: ast.PrivateAccess,
+				Fields: []*ast.VariableDeclarator{udtField("Label", "String")},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "source", Type: udtType("Record"), IsArray: true,
+			}}},
+			procedure("BuildRecords", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Variant"}, "BuildRecords = source"),
+		},
+	}
+	if err := ctx.RegisterModule(caller); err != nil {
+		t.Fatalf("register caller: %v", err)
+	}
+	if err := ctx.RegisterModule(callee); err != nil {
+		t.Fatalf("register callee: %v", err)
+	}
+	if err := ctx.ExecuteModule(callee.Name, parseStatementsForContext(
+		"ReDim source(0 To 0)\nsource(0).Label = \"foreign\"",
+	)); err != nil {
+		t.Fatalf("initialize callee array: %v", err)
+	}
+
+	err := ctx.ExecuteModule(caller.Name, parseStatementsForContext(
+		"target = VariantArrayCallee.BuildRecords()",
+	))
+	if !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("assign Variant-returned foreign UDT array = %v, want ErrUDTTypeMismatch", err)
+	}
+	targetCell, err := ctx.modules[normalizeIdentifier(caller.Name)].variables.findVariable("target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := targetCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if target.Kind() != runtime.ArrayKind || target.IsArrayAllocated() {
+		t.Fatalf("failed foreign-array assignment mutated target: kind=%s allocated=%v", target.Kind(), target.IsArrayAllocated())
 	}
 }
