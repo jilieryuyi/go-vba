@@ -1685,35 +1685,63 @@ func (o *classInstance) InvokeMemberWithNamedArguments(name string, supplied []H
 // used when several ByRef parameters alias one Host location. It deliberately
 // does not inspect the current Variant value: runtime values cannot establish
 // the caller's declared VBA storage type.
-func hostByRefParameterTypeKey(parameter *ast.Parameter) string {
+func hostByRefParameterTypeKey(context *EvaluationContext, parameter *ast.Parameter) string {
 	if parameter == nil {
 		return "<nil>"
 	}
 	name := "Variant"
 	isObject, isVariant := false, true
+	declarationIdentity := "builtin"
 	if parameter.Type != nil {
 		name = parameter.Type.Name
 		isObject = parameter.Type.IsObject
 		isVariant = parameter.Type.IsVariant
+		if context != nil && !isObject && !isVariant {
+			if enumName, enumIdentity := context.declaredEnumType(parameter.Type); enumName != "" {
+				declarationIdentity = "enum:" + enumIdentity
+			} else if udtName := context.declaredUDTType(parameter.Type); udtName != "" {
+				identity := context.userTypeIdentity(udtName)
+				if identity != "" {
+					declarationIdentity = "udt:" + identity
+				} else {
+					// A name-only UDT match is unsafe across VBA projects.
+					declarationIdentity = fmt.Sprintf("unresolved-udt-node:%p", parameter.Type)
+				}
+			} else if objectIdentity := context.declaredObjectIdentity(parameter.Type); objectIdentity != "" {
+				declarationIdentity = "class:" + objectIdentity
+			} else if context.declaredObjectType(parameter.Type) != "" {
+				// External object names are not project-qualified by the current
+				// registry, so do not assume that equal names imply equal types.
+				declarationIdentity = fmt.Sprintf("unresolved-object-node:%p", parameter.Type)
+			} else if !isIntrinsicVBAType(name) {
+				// Unknown custom type names must not be treated as identical
+				// without a semantic declaration identity.
+				declarationIdentity = fmt.Sprintf("unresolved-custom-node:%p", parameter.Type)
+			}
+		}
 	}
 	arrayShape := "scalar"
 	if parameter.IsArray || len(parameter.Dimensions) > 0 {
 		arrayShape = fmt.Sprintf("array:%d", len(parameter.Dimensions))
 		if len(parameter.Dimensions) > 0 {
-			// Bounds are not normalized yet. Distinct declaration nodes are
-			// conservatively treated as incompatible until their bounds can be
-			// compared semantically.
 			arrayShape += fmt.Sprintf(":bounds-node:%p", parameter.Dimensions[0])
 		}
 	}
 	fixedLength := "variable-length"
 	if parameter.Type != nil && parameter.Type.FixedLength != nil {
-		// Fixed-length String expressions are not normalized here. Distinct
-		// expression nodes must not be assumed to declare the same length.
 		fixedLength = fmt.Sprintf("fixed-length-expression:%p", parameter.Type.FixedLength)
 	}
-	return fmt.Sprintf("%s|object=%t|variant=%t|%s|%s",
-		strings.ToLower(strings.TrimSpace(name)), isObject, isVariant, arrayShape, fixedLength)
+	return fmt.Sprintf("%s|object=%t|variant=%t|declaration=%s|%s|%s",
+		strings.ToLower(strings.TrimSpace(name)), isObject, isVariant, declarationIdentity, arrayShape, fixedLength)
+}
+
+func isIntrinsicVBAType(name string) bool {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "variant", "object", "boolean", "byte", "integer", "long", "longlong", "longptr", "single", "double", "currency", "date", "string", "decimal", "error":
+		return true
+	default:
+		return false
+	}
 }
 
 func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
@@ -1810,7 +1838,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			continue
 		}
 		identity := identified.ArgumentReferenceIdentity()
-		typeKey := hostByRefParameterTypeKey(parameter)
+		typeKey := hostByRefParameterTypeKey(o.context, parameter)
 		if previous, exists := aliasTypeByIdentity[identity]; exists && previous != typeKey {
 			return runtime.Variant{}, updated, fmt.Errorf(
 				"%w: aliased ByRef arguments %s and %s have incompatible declarations (%s versus %s); Host storage type is not declared",
