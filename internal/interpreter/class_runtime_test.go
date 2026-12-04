@@ -2276,6 +2276,15 @@ func newHostByRefAliasTestInstance(t *testing.T) *classInstance {
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
+				Name: "MutateObjectAndVariant",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByRef},
+					{Name: "second", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("Set first = second"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
 				Name: "MutateWithOptional",
 				Parameters: []*ast.Parameter{
 					{Name: "middle", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByRef, Optional: true},
@@ -2744,6 +2753,7 @@ func TestHostByRefAliasRejectsIncompatibleDeclaredTypesBeforeReading(t *testing.
 		{name: "Long and Double", procedure: "MutateLongAndDouble"},
 		{name: "Long and Variant", procedure: "MutateLongAndVariant"},
 		{name: "Long scalar and Long array", procedure: "MutateLongAndLongArray"},
+		{name: "Object and Variant", procedure: "MutateObjectAndVariant"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
