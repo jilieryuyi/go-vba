@@ -524,3 +524,36 @@ func TestParseNameFileStatementRejectsMissingAsOrDestination(t *testing.T) {
 		})
 	}
 }
+
+
+func TestParseErrorStatement(t *testing.T) {
+	statements := parseStatements(t, "Error 91")
+	if len(statements) != 1 {
+		t.Fatalf("got %d statements, want 1", len(statements))
+	}
+	statement, ok := statements[0].(*ast.ErrorStatement)
+	if !ok {
+		t.Fatalf("statement = %T, want *ast.ErrorStatement", statements[0])
+	}
+	literal, ok := statement.Number.(*ast.LiteralExpression)
+	if !ok || literal.Token.Lexeme != "91" {
+		t.Fatalf("Error number = %#v, want literal 91", statement.Number)
+	}
+	if !statement.GetSpan().IsValid() {
+		t.Fatalf("Error statement has invalid source span: %#v", statement)
+	}
+}
+
+func TestParseErrorStatementRequiresNumber(t *testing.T) {
+	tokens, lexDiagnostics := lexer.New("Error").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, diagnostics := New(tokens).ParseStatements()
+	if len(statements) != 0 {
+		t.Fatalf("got %d statements, want none", len(statements))
+	}
+	if len(diagnostics) == 0 {
+		t.Fatal("expected diagnostic for missing Error number")
+	}
+}
