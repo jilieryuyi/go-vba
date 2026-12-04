@@ -5913,3 +5913,10 @@
 - 本地 Go 工具链未运行；新增测试未得到有效执行结果。
 - 下一步：继续诊断 CI runner 分配问题，并覆盖多存储位置中补偿写回本身失败时的错误聚合与不一致状态。
 
+### CI runner 诊断更新（Run #5574）
+
+- 已读取 `.github/workflows/ci.yml`：workflow active，标准 ubuntu-latest job，包含 checkout、setup-go、gofmt、`go test ./...`、`go vet ./...`。
+- Run #5574 首次执行和官方 rerun Attempt 2 均在约 1–2 秒内失败；Jobs API 均返回 `runner_id=0`、空 runner name、空 steps。尚未进入 Go 工具链步骤。
+- 下一会话应优先检查仓库 Settings → Actions → Runners / Actions permissions、runner group 可用性和队列策略；当前连接无法读取该私有仓库的管理设置及 annotations。
+- 不要把当前 CI failure 归因于 Go 源码，也不要将其视为测试通过。新增的 typed array multi-storage rollback 测试仍待真正执行。
+
