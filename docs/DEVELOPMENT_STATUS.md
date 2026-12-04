@@ -1,3 +1,14 @@
+## 2026-12-04 — Host Property Let/Set 命名索引参数对称化
+
+- 新增 `LetMemberWithNamedArguments`，与上一轮的 `SetMemberWithNamedArguments` 对称；原位置参数 API 保留并委托给命名参数入口。
+- Property Let 与 Property Set 共用 `invokePropertySetter` 的索引参数映射和结构预检逻辑，统一大小写不敏感名称解析、乱序命名参数、位置参数先于命名参数、重复/未知名称与必需参数检查。
+- 在 `internal/runtime/members.go` 新增 `NamedIndexedMemberLetWriter` / `NamedIndexedMemberSetWriter` 接口，供外部适配器通过能力断言发现命名索引写入能力。
+- 新增 Let 路径乱序映射和结构预检测试，并加入编译期接口实现断言。
+- 提交：Let 实现 `979796ccdf3b567fa4d85ab04a6b0abbd3a58d65`；测试 `ca465102b06e3e5c04d48e987aee902bda75496b`；Runtime 接口 `156811643d6f22daf762d37489bbc8a694e667fa`；接口断言与测试文件格式修复 `6714c2b8c89042a9b8e81acc56b7942f42264890`。
+- 本轮尚未获得可读 CI 日志；在 Actions 返回有效 Go 测试步骤之前，不标记测试通过。
+
+---
+
 ## 2026-12-04 — Host Property Set 命名索引参数
 
 - 新增 `SetMemberWithNamedArguments`，Host API 可按名称传入索引属性参数；保留原 `SetMemberWithArguments` 作为位置参数兼容入口，并统一委托到新 API。
