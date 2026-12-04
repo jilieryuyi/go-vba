@@ -1,3 +1,10 @@
+# 2026-12-04 — Enum/UDT Erase 测试 CI 排查
+
+- Actions run `47369918360` 的首轮 `Test (Go 1.23)` job 状态为 failure，但 job steps 为空，日志下载返回 BlobNotFound，当前没有足够证据归因于代码或 Runner。
+- 已调用 GitHub 仅重跑失败 job，API 返回 success；重跑结果尚未出现。后续应先检查重跑 job 状态和日志，再决定是否修改测试。
+
+---
+
 # 2026-12-04 — Host 固定 Enum/UDT 数组 Erase 身份回归
 
 - 新增 `TestStandardModuleHostByRefFixedEnumArrayErasePreservesDeclarationIdentity`：使用实际 Enum 声明及带 identity 的 Long 默认值，通过 Host 标准模块 ByRef 入口执行 `Erase values`；检查所有元素重置后仍携带同一 Enum name/identity，bounds 与 metadata identity 保持不变。
