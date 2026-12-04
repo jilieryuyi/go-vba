@@ -245,13 +245,8 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 				return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, err)
 			}
 			if metadata, isArray := arrayMetadata[inputIndex]; isArray {
-				if value.Kind() != runtime.ArrayKind { return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array %s read returned %s", ErrUnsupportedArgument, parameter.Name, value.Kind()) }
-				bounds, boundsErr := value.ArrayBounds()
-				if boundsErr != nil { return runtime.Variant{}, updated, fmt.Errorf("inspect Host array %s bounds: %w", parameter.Name, boundsErr) }
-				if !equalHostArrayBounds(bounds, metadata.Bounds) { return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage bounds differ from declared metadata", ErrUnsupportedArgument, parameter.Name) }
-				defaultValue, defaultErr := value.ArrayElementDefault()
-				if defaultErr != nil || !equalHostArrayElementDeclaration(metadata.ElementDefault, defaultValue) {
-					return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage element declaration differs from declared metadata", ErrUnsupportedArgument, parameter.Name)
+				if err := validateHostArrayReadSnapshot(parameter, value, metadata); err != nil {
+					return runtime.Variant{}, updated, err
 				}
 			}
 			stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex}
@@ -352,6 +347,32 @@ func (c *EvaluationContext) newHostProcedureReferenceCell(parameter *ast.Paramet
 // equalHostArrayElementDeclaration compares the declaration carried by an
 // array's element default, not merely its Variant subtype. Enum and UDT names
 // remain part of the contract alongside their project-scoped identities.
+// validateHostArrayReadSnapshot verifies that the value read from Host storage
+// matches the metadata sampled during declaration preflight. Keep this check
+// before procedure invocation so a stale or dishonest adapter snapshot cannot
+// enter the VBA call frame or be written back later.
+func validateHostArrayReadSnapshot(parameter *ast.Parameter, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
+	name := "<unknown>"
+	if parameter != nil && parameter.Name != "" {
+		name = parameter.Name
+	}
+	if value.Kind() != runtime.ArrayKind {
+		return fmt.Errorf("%w: Host ByRef array %s read returned %s", ErrUnsupportedArgument, name, value.Kind())
+	}
+	bounds, err := value.ArrayBounds()
+	if err != nil {
+		return fmt.Errorf("inspect Host array %s bounds: %w", name, err)
+	}
+	if !equalHostArrayBounds(bounds, metadata.Bounds) {
+		return fmt.Errorf("%w: Host array %s storage bounds differ from declared metadata", ErrUnsupportedArgument, name)
+	}
+	defaultValue, err := value.ArrayElementDefault()
+	if err != nil || !equalHostArrayElementDeclaration(metadata.ElementDefault, defaultValue) {
+		return fmt.Errorf("%w: Host array %s storage element declaration differs from declared metadata", ErrUnsupportedArgument, name)
+	}
+	return nil
+}
+
 func equalHostArrayElementDeclaration(expected, actual runtime.Variant) bool {
 	if expected.Kind() != actual.Kind() { return false }
 	if enumName, enumIdentity, ok := expected.EnumType(); ok {
