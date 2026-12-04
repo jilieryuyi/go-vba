@@ -1,3 +1,11 @@
+## 2026-12-04 — Class Property UDT 嵌套声明身份边界
+
+- `context.go` 保留 UDT 函数/属性返回值递归身份校验，并将错误上下文区分为普通 Function 与 Property Get，便于宿主和调用方准确诊断。
+- 新增 Class Property Let / Property Get 端到端回归：Property Let 参数中的嵌套 foreign UDT 必须拒绝；即使 Host 绕过普通赋值直接污染 Class UDT 字段，Property Get 返回时仍必须拒绝。
+- 关键测试：`TestClassUDTPropertyAccessValidatesNestedDeclarationIdentity`。
+- 当前未获得有效 Go Actions 日志，测试尚未验收。
+- 下一步：继续覆盖 UDT 数组经 Property Get 返回、Property Let 整体替换，以及 ByRef 属性参数代理读写的数组声明身份和嵌套身份。
+
 ## 2026-12-04 — 多维 UDT 数组 Preserve 身份回归
 
 - 新增二维 UDT 数组端到端回归：初始化二维数组、写入嵌套 UDT 字段、执行 VBA `ReDim Preserve` 扩展末维。
