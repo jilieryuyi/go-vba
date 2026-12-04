@@ -1,3 +1,15 @@
+## 2026-12-05 — Sample Host ByRef identity once per invocation
+
+- ByRef identity 现在在 Lease acquisition 前采样，每个有效 ByRef 参数只调用一次；Lease key、别名判定、数组元数据快照、staging 和版本化 wrapper 选择统一使用该快照。
+- `snapshotHostArrayArgumentMetadata` 接受可选的已采样 identity map，旧内部调用方式仍兼容。
+- 新增 `TestHostProcedureSamplesByRefIdentityOnceBeforeLeaseAcquisition`，使用会在第二次查询时改变身份的引用验证一次采样语义。
+- 契约文档明确 Adapter 必须在一次调用期间保持 identity 稳定。
+- 实现提交：`22c6dd2dd216eb6b97cc1066935b37c98bf85e2a`；数组预检提交：`d4c61503132581ac69f4afe3b28263ace7e4907a`；测试提交：`cb8e0b92be3704b0e7d22ea54f2954f46a969e37`；契约文档提交：`a891884195751c99ab96803a6eae14910f2fe0f7`；计划提交：`e6b03120a866608041714129f9775d4ec02717ec`。
+- 未执行本地 Go 测试；CI 结果待核实。
+- 计划复选框统计：`733/1191 = 61.5%`，仅表示登记任务完成率。
+
+---
+
 ## 2026-12-05 — Reject typed-nil Host Lease providers before acquisition
 
 - `acquireHostArgumentLeases` 现在检测实现了 Lease 接口但底层为 typed-nil 的 provider，避免 nil receiver panic；返回带 location key 的 `HostArgumentLeaseAcquireError`。
