@@ -1,3 +1,12 @@
+# 2026-12-05 — 真实 VBA 源码驱动 Host ByVal / ByRef 混合传参隔离
+
+- 新增 `TestHostByValAndByRefMixedPassingFromParsedVBAProcedure`：VBA 将同一个调用方变量同时作为 Host 的 ByVal 与 ByRef 实参传递。Host 验证第一个参数只有值快照、没有 Reference；第二个参数带可写 Reference。
+- Host 先确认两个参数的初始值均为 7，再通过 ByRef 写入 31，并再次检查 ByVal 快照仍为 7；最终调用方变量为 31。覆盖 Lexer / Parser / ParseModule / 模块注册 / VBA 过程参数绑定 / TypeLib Host Dispatch。
+- 代码提交：`bffa14a2321f8526716bcfea44503da81480bd6d`。未在本地执行 Go 测试；需 Go 1.23 CI 验收。
+- Host 源码链路当前覆盖双 ByRef alias 共享及 ByVal/ByRef 混合隔离。仍待返回参数快照、Host 写回失败恢复与恢复失败聚合边界。
+
+---
+
 # 2026-12-05 — 真实 VBA 源码驱动 Host ByRef 别名共享
 
 - 新增 `TestHostByRefAliasIsPreservedThroughParsedVBAProcedure`：VBA 过程以同一个 `ByRef amount` 两次调用 Host `MutateBoth amount, amount`。Host 先通过第一个引用写入 20，再通过第二个引用读取，必须观察到 20；随后第二个引用写入 22，最终调用方变量也必须为 22。
