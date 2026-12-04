@@ -4319,3 +4319,11 @@
 - 已提交 `5172c999`：过程参数、过程局部变量及局部常量符号现在携带 `ProjectIdentity`、`ModuleName`、`DeclarationScope`。递归遍历过程控制流时显式传递所属模块和项目身份，确保嵌套块中的局部声明不丢失上下文。
 - 新增测试验证参数 `customer` 与嵌套 If 中的局部变量 `cached` 均继承 `Orders` 模块及当前 Project Identity，并归属同一个 ProcedureScope。测试格式整理提交 `3144c756`。
 - 后续应把 TypeReference 解析为明确的类型符号绑定，并基于绑定结果将 Object Identity 写入参数/局部变量运行时 cell；当前提交只补齐符号归属元数据，不代表 ByRef/ByVal 类型兼容已经完成。
+
+
+# 2026-12-04 TypeReference 符号绑定
+
+- 已在 `main` 增加 `Symbol.DeclaredType` / `Symbol.ReturnType`，并在 `BuildProjectScopes` 完成所有模块声明索引后调用 `bindDeclaredTypes`。
+- 当前绑定覆盖模块变量、模块常量、过程参数、过程局部变量/常量、函数/Property 返回类型及 UDT 字段；类型解析成功时保留完整 `ResolvedType`，Class 类型包含所属项目身份和原始 Class Symbol。未知/歧义类型继续由既有诊断阶段报告，不在 Scope 构建阶段吞掉或改变错误语义。
+- 回归测试 `TestBuildProjectScopesBindsDeclaredClassTypes` 验证模块变量、参数、局部变量、函数返回值均绑定到同一 Customer Class Symbol 和 Project Identity。
+- 下一步：将 `ResolvedType` 真正接入解释器变量创建和过程参数绑定，重点处理 `Object` / `As New` / `Nothing`、ByRef 别名单元格，以及跨项目 Class 实例的身份兼容；不要仅靠类型名字符串比较。
