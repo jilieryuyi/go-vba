@@ -916,3 +916,52 @@ func TestExternalCoClassUsesDefaultInterfaceMembers(t *testing.T) {
 		t.Fatalf("CoClass default interface member = %#v, want IWidget.Refresh", bound)
 	}
 }
+
+
+func TestExternalCoClassRegistersSourceInterfaces(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{COCLASS-SOURCE-INTERFACES}", Version: "1.0", LCID: "0"},
+		Name: "CoClassSourceInterfaces",
+		Types: []typelib.Type{
+			{Name: "IWidget", Kind: typelib.KindDispatch},
+			{Name: "IWidgetEvents", Kind: typelib.KindDispatch, SourceInterface: true, Members: []typelib.Member{
+				{Name: "Changed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, DISPID: 31, HasDISPID: true},
+			}},
+			{Name: "WidgetClass", Kind: typelib.KindCoClass, DefaultInterface: "IWidget", SourceInterfaces: []string{"IWidgetEvents"}},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register source interface library: %v", err)
+	}
+	sources := ctx.ExternalSourceInterfaces("WidgetClass")
+	if len(sources) != 1 || sources[0] != "IWidgetEvents" {
+		t.Fatalf("CoClass source interfaces = %#v, want [IWidgetEvents]", sources)
+	}
+	sources[0] = "corrupted"
+	if got := ctx.ExternalSourceInterfaces("WidgetClass")[0]; got != "IWidgetEvents" {
+		t.Fatalf("source interface query exposed registry storage: %q", got)
+	}
+}
+
+func TestExternalCoClassRejectsInvalidSourceInterfaceAtomically(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{COCLASS-INVALID-SOURCE}", Version: "1.0", LCID: "0"},
+		Name: "CoClassInvalidSource",
+		Types: []typelib.Type{
+			{Name: "IWidget", Kind: typelib.KindDispatch},
+			{Name: "IWidgetEvents", Kind: typelib.KindDispatch, SourceInterface: false},
+			{Name: "WidgetClass", Kind: typelib.KindCoClass, DefaultInterface: "IWidget", SourceInterfaces: []string{"IWidgetEvents"}},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err == nil {
+		t.Fatal("expected non-source interface to be rejected")
+	}
+	if _, exists := ctx.externalObjectTypes[normalizeIdentifier("WidgetClass")]; exists {
+		t.Fatal("invalid source interface registration partially committed CoClass")
+	}
+	if _, exists := ctx.externalSourceInterfaces[normalizeIdentifier("WidgetClass")]; exists {
+		t.Fatal("invalid source interface registration partially committed event metadata")
+	}
+}
