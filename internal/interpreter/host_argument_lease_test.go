@@ -1408,3 +1408,113 @@ func TestHostProcedureContinuesRollbackAfterOneLocationPanics(t *testing.T) {
 		t.Fatalf("first location simulated rollback payload = %d, want 10", got)
 	}
 }
+
+
+type panicVersionedHostArrayReference struct {
+	identity string
+	value runtime.Variant
+	metadata runtime.ArrayArgumentMetadata
+	version uint64
+	reads int
+	writes int
+	panicValue any
+}
+
+func (r *panicVersionedHostArrayReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *panicVersionedHostArrayReference) Write(value runtime.Variant) error {
+	r.value = value.Clone()
+	r.writes++
+	return nil
+}
+
+func (r *panicVersionedHostArrayReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func (r *panicVersionedHostArrayReference) ArrayStorageIdentity() string {
+	return r.identity
+}
+
+func (r *panicVersionedHostArrayReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	return r.metadata.Clone(), nil
+}
+
+func (r *panicVersionedHostArrayReference) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
+	r.reads++
+	return r.value.Clone(), r.metadata.Clone(), fmt.Sprintf("%d", r.version), nil
+}
+
+func (r *panicVersionedHostArrayReference) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
+	r.writes++
+	if expected != fmt.Sprintf("%d", r.version) {
+		return "", runtime.ErrHostArrayVersionConflict
+	}
+	r.value = value.Clone()
+	r.metadata = metadata.Clone()
+	r.version++
+	panic(r.panicValue)
+}
+
+func TestHostProcedureMarksVersionedArrayWritePanicAsUncertain(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostVersionedArrayWritePanic",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("AcceptValues", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	initialMetadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+	}
+	initialValue, err := runtime.ArrayWithBounds(initialMetadata.Bounds, initialMetadata.ElementDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	panicValue := errors.New("array CAS committed before panic")
+	reference := &panicVersionedHostArrayReference{
+		identity: "versioned-array-location",
+		value: initialValue,
+		metadata: initialMetadata,
+		panicValue: panicValue,
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostVersionedArrayWritePanic", "AcceptValues", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil {
+		t.Fatal("expected versioned array adapter panic")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	var adapterPanic *HostArgumentAdapterPanicError
+	if !errors.As(writeErr.Cause, &adapterPanic) {
+		t.Fatalf("primary cause = %T, want *HostArgumentAdapterPanicError", writeErr.Cause)
+	}
+	if adapterPanic.Operation != "CompareAndWriteArray" || !errors.Is(err, panicValue) {
+		t.Fatalf("adapter panic = %#v, panic payload not preserved: %v", adapterPanic, err)
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("array CAS panic must report an unknown Host commit outcome")
+	}
+	if len(writeErr.RollbackErrors) != 1 || writeErr.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback errors = %#v, want one uncertainty entry for argument 1", writeErr.RollbackErrors)
+	}
+	if reference.reads != 1 || reference.writes != 1 || reference.version != 1 {
+		t.Fatalf("array reads/writes/version = %d/%d/%d, want 1/1/1; stale-token retry is forbidden", reference.reads, reference.writes, reference.version)
+	}
+	bounds, boundsErr := reference.value.ArrayBounds()
+	if boundsErr != nil || !equalHostArrayBounds(bounds, initialMetadata.Bounds) {
+		t.Fatalf("simulated committed array bounds = %#v, err=%v", bounds, boundsErr)
+	}
+}
