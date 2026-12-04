@@ -197,6 +197,16 @@ func TestHostProcedureReportsLeaseReleaseFailureAfterCommit(t *testing.T) {
 	if !errors.Is(err, releaseFailure) {
 		t.Fatalf("error = %v, want release failure", err)
 	}
+	var leaseReleaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &leaseReleaseErr) {
+		t.Fatalf("error = %T, want *HostArgumentLeaseReleaseError", err)
+	}
+	if !leaseReleaseErr.WritesCommitted {
+		t.Fatal("lease release error must report that Host writes were already committed")
+	}
+	if !errors.Is(leaseReleaseErr, releaseFailure) {
+		t.Fatalf("typed lease release error does not unwrap cause: %v", leaseReleaseErr)
+	}
 	if got, _ := reference.value.Int64(); got != 2 {
 		t.Fatalf("committed value = %d, want 2 despite release error", got)
 	}
@@ -834,5 +844,43 @@ func TestHostProcedureReportsEmptyTokenDuringCompensatingCAS(t *testing.T) {
 	}
 	if got, _ := right.value.Int64(); got != 99 {
 		t.Fatalf("right value = %d, want preserved external value 99", got)
+	}
+}
+
+
+func TestHostProcedureLeaseReleaseFailureBeforeCommitIsClassified(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseReleaseFailureBeforeCommit",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1: Err.Raise 5"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	events := []string{}
+	releaseFailure := errors.New("release failed before commit")
+	reference := &leaseAwareHostReference{
+		identity: "release-before-commit", value: runtime.Long(1), events: &events, releaseErr: releaseFailure,
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostLeaseReleaseFailureBeforeCommit", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, releaseFailure) {
+		t.Fatalf("error = %v, want release failure", err)
+	}
+	var leaseReleaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &leaseReleaseErr) {
+		t.Fatalf("error = %T, want *HostArgumentLeaseReleaseError", err)
+	}
+	if leaseReleaseErr.WritesCommitted {
+		t.Fatal("lease release error must report no Host write-back commit")
+	}
+	if got, _ := reference.value.Int64(); got != 1 {
+		t.Fatalf("Host value = %d, want unchanged 1", got)
 	}
 }
