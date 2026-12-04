@@ -1,0 +1,167 @@
+package semantic
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/typelib"
+)
+
+// ExternalArgument is one source-level argument supplied to an imported
+// Automation member. An empty Name denotes a positional argument.
+type ExternalArgument struct {
+	Name  string
+	Value any
+}
+
+// BoundExternalArgument is one parameter slot after signature binding.
+// Missing distinguishes an omitted Optional argument from an explicit Empty
+// value. Values are opaque; the interpreter/adapter owns Variant conversion.
+type BoundExternalArgument struct {
+	Parameter typelib.Parameter
+	Value     any
+	Missing   bool
+	Variadic  []any
+}
+
+// BoundExternalMember is the immutable call descriptor produced from a
+// resolved type-library member. It carries dispatch identity and a copied
+// signature so later provider mutations cannot silently change a call.
+type BoundExternalMember struct {
+	LibraryIdentity string
+	LibraryName     string
+	TypeName        string
+	Member          typelib.Member
+}
+
+// BindExternalMember creates a stable call descriptor from a semantic symbol.
+func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
+	if symbol == nil || symbol.Kind != ExternalMemberSymbol ||
+		symbol.ExternalLibrary == nil || symbol.ExternalType == nil || symbol.ExternalMember == nil {
+		return nil, fmt.Errorf("external member binding: incomplete semantic symbol")
+	}
+	member := *symbol.ExternalMember
+	if member.Parameters != nil {
+		member.Parameters = append([]typelib.Parameter(nil), member.Parameters...)
+	}
+	if member.Kind == typelib.MemberConstant {
+		return nil, fmt.Errorf("external member binding: %q is a constant, not callable", member.Name)
+	}
+	if member.InvokeKind == "" {
+		return nil, fmt.Errorf("external member binding: %q has no invocation kind", member.Name)
+	}
+	if member.HasDISPID == false && member.DISPID != 0 {
+		return nil, fmt.Errorf("external member binding: %q has DISPID without HasDISPID", member.Name)
+	}
+	seen := make(map[string]struct{}, len(member.Parameters))
+	optionalSeen := false
+	paramArraySeen := false
+	for i, parameter := range member.Parameters {
+		key := normalizeName(parameter.Name)
+		if key == "" {
+			return nil, fmt.Errorf("external member binding: %q parameter %d has an empty name", member.Name, i+1)
+		}
+		if _, exists := seen[key]; exists {
+			return nil, fmt.Errorf("external member binding: %q has duplicate parameter %q", member.Name, parameter.Name)
+		}
+		seen[key] = struct{}{}
+		if parameter.IsRetval && parameter.IsLCID {
+			return nil, fmt.Errorf("external member binding: %q parameter %q cannot be retval and LCID", member.Name, parameter.Name)
+		}
+		if parameter.IsParamArray {
+			if paramArraySeen || i != len(member.Parameters)-1 || parameter.Optional || parameter.HasDefault {
+				return nil, fmt.Errorf("external member binding: %q has invalid ParamArray parameter %q", member.Name, parameter.Name)
+			}
+			paramArraySeen = true
+		}
+		if parameter.Optional {
+			optionalSeen = true
+		} else if optionalSeen && !parameter.IsLCID && !parameter.IsRetval && !parameter.IsParamArray {
+			return nil, fmt.Errorf("external member binding: %q required parameter %q follows Optional parameter", member.Name, parameter.Name)
+		}
+	}
+	return &BoundExternalMember{
+		LibraryIdentity: symbol.ExternalLibrary.Identity.Key(),
+		LibraryName: symbol.ExternalLibrary.Name,
+		TypeName: symbol.ExternalType.Name,
+		Member: member,
+	}, nil
+}
+
+// BindArguments maps positional and named source arguments to the member's
+// declared parameter order. LCID and retval slots are reserved for the
+// Automation adapter and are not consumed by source arguments.
+func (bound *BoundExternalMember) BindArguments(arguments []ExternalArgument) ([]BoundExternalArgument, error) {
+	if bound == nil {
+		return nil, fmt.Errorf("external argument binding: member descriptor is nil")
+	}
+	parameters := bound.Member.Parameters
+	slots := make([]BoundExternalArgument, len(parameters))
+	visible := make([]int, 0, len(parameters))
+	byName := make(map[string]int, len(parameters))
+	for i, parameter := range parameters {
+		slots[i].Parameter = parameter
+		slots[i].Missing = parameter.Optional
+		if parameter.IsLCID || parameter.IsRetval {
+			continue
+		}
+		visible = append(visible, i)
+		byName[normalizeName(parameter.Name)] = i
+	}
+	assigned := make([]bool, len(parameters))
+	nextPositional := 0
+	for argumentIndex, argument := range arguments {
+		var parameterIndex int
+		if strings.TrimSpace(argument.Name) != "" {
+			var ok bool
+			parameterIndex, ok = byName[normalizeName(argument.Name)]
+			if !ok {
+				return nil, fmt.Errorf("external argument binding: %q has no parameter named %q", bound.Member.Name, argument.Name)
+			}
+			if assigned[parameterIndex] {
+				return nil, fmt.Errorf("external argument binding: parameter %q is supplied more than once", parameters[parameterIndex].Name)
+			}
+		} else {
+			for nextPositional < len(visible) && assigned[visible[nextPositional]] {
+				nextPositional++
+			}
+			if nextPositional >= len(visible) {
+				if len(visible) > 0 {
+					last := visible[len(visible)-1]
+					if parameters[last].IsParamArray {
+						slots[last].Variadic = append(slots[last].Variadic, argument.Value)
+						slots[last].Missing = false
+						continue
+					}
+				}
+				return nil, fmt.Errorf("external argument binding: %q received too many positional arguments (at %d)", bound.Member.Name, argumentIndex+1)
+			}
+			parameterIndex = visible[nextPositional]
+			nextPositional++
+		}
+		parameter := parameters[parameterIndex]
+		if parameter.IsParamArray {
+			if values, ok := argument.Value.([]any); ok {
+				slots[parameterIndex].Variadic = append(slots[parameterIndex].Variadic, values...)
+			} else {
+				slots[parameterIndex].Variadic = append(slots[parameterIndex].Variadic, argument.Value)
+			}
+			slots[parameterIndex].Missing = false
+			assigned[parameterIndex] = true
+			continue
+		}
+		slots[parameterIndex].Value = argument.Value
+		slots[parameterIndex].Missing = false
+		assigned[parameterIndex] = true
+	}
+	for _, index := range visible {
+		parameter := parameters[index]
+		if assigned[index] || parameter.IsParamArray {
+			continue
+		}
+		if !parameter.Optional {
+			return nil, fmt.Errorf("external argument binding: required parameter %q was not supplied", parameter.Name)
+		}
+	}
+	return slots, nil
+}
