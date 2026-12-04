@@ -6658,3 +6658,11 @@
 - 测试提交：5b45cb45165e5d5c244e632b6f61aa1bd1bc718c。
 - 尚未取得该提交对应的 workflow run；本轮未运行本地 gofmt、编译、定向测试、全量测试、race 或 vet。当前只能确认测试代码已提交，不能声称通过。
 - 下一步：增加 snapshot value rank / bounds / element declaration 的边界矩阵，并将 alias transaction handle 的共享存储契约做成可执行测试；CI 仍需先恢复真实 steps/logs。
+
+
+## 2026-12-05 — Snapshot integrity verification follow-up
+
+- 将 malformed VersionedArray snapshot 用例扩展到 rank mismatch，现覆盖非数组 Variant、rank mismatch、bounds mismatch、element-default mismatch。
+- 5b45cb4 对应 Run #6049 failure；Go 1.23 job 的 steps/logs 均不可用，logs 下载返回 BlobNotFound。52fc46b 测试提交查询时尚无 push run。
+- 本地 clone 因运行环境无法解析 github.com 而失败；没有本地 gofmt/compile/test/race/vet 证据。
+- 不要将新增测试记为通过。下一步优先恢复 CI runner 日志或在可联网 Go 1.23 环境执行定向与全量验证；随后继续补齐跨 wrapper 共同 transaction handle 的可执行契约。
