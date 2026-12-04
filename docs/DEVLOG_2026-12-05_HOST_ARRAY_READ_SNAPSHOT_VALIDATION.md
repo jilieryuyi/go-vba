@@ -40,3 +40,8 @@
 1. 补齐 Host Array Read 快照的端到端测试：bounds 漂移、元素 subtype 漂移、Enum/UDT identity 漂移均必须证明过程体未执行且 Host Write 次数为零。
 2. 覆盖 Host Array 多别名、多参数写回与失败补偿的组合场景。
 3. 明确 Adapter 对 metadata/Read/Write 逻辑版本一致性的可测试约束；如需强并发保证，再评估版本令牌接口，而不是假设当前快照已提供事务隔离。
+
+
+## 后续修正
+
+CI 首次运行暴露测试文件 import 行被错误写入转义换行字符的问题。已在提交 `d0815043` 修正为正常 Go import 声明。修正后的 GitHub Actions Run `47406560503` 已排队，尚未取得执行结果。此前失败的 Run 不作为功能验收通过的依据。
