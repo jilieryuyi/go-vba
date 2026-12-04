@@ -4941,3 +4941,13 @@
 - 当前边界：NamedArgument 暂时只携带 Variant 值，不包含 ByRef l-value；调用协议尚未将 semantic 解析出的 DISPID/InvokeKind/类型签名附带给 Adapter；Property Put/PutRef 分派、COM 参数转换和真实 OLE Provider 尚未实现。
 - 提交：`092ba4aa`（Automation 参数/成员模型）、`ab7eeb32`（Type 标志）、`c327ec50`（模型校验测试）、`765472c0`（运行时命名参数协议）、`9f90fdd2`（解释器命名调用分派）、`ba2cf531`/`e9197be9`（调用契约修正）、`9d4ba126`（宿主调用测试）、`a4dfd62e`（语义测试 InvokeKind 对齐）。
 - GitHub Actions 尚无本轮可观测的 Go Runner 测试结果；不能宣称测试通过。
+
+
+### 2026-12-04 — Type Library 元数据快照隔离（实现待 CI 验收）
+- 新增 `typelib.Library.Clone`：独立复制 Type、Member、Parameter、Constants 的结构切片；Default/Value 中的任意 payload 仍按不透明值处理，不承诺递归深拷贝。
+- `typelib.Registry.Register` 改为保存结构快照；`LoadTypeLibrary` 每次返回独立快照，避免调用者修改原始输入或读取结果后污染 Registry。
+- `Project.ResolveTypeLibraries` 对既有库和 Provider 返回库均建立 Project 自有结构快照，保留原有引用顺序、身份校验与失败不发布的事务语义。
+- 新增 Registry 输入/输出隔离测试；更新 Project 测试，验证解析结果与 Provider 对象不共享顶层指针。
+- 实现提交：`c231d687`、`cb5f1c65`、`851e4872`；测试提交：`d49f01d6`、`7db3049d`。
+- 验收状态：本轮未取得 Go 1.23 Runner 的有效执行日志；不能宣称 gofmt、go test 或 go vet 通过。Registry/Project 快照只复制结构切片，任意 `Default`/`Value` payload 的所有权仍由 Provider 负责。
+- 下一步：将 Semantic 解析得到的外部成员元数据绑定为运行时调用描述，优先建立 BoundHostMember 与调用参数槽；随后打通 Property Get/Put/PutRef，并设计保留 ByRef 左值的 Automation 参数引用协议。
