@@ -31,9 +31,11 @@ type variable struct {
 	declaredKind         runtime.Kind
 	hasDeclaredKind      bool
 	declaredVariant      bool
-	declaredObjectType   string
-	declaredObjectIdentity string
-	declaredUDTType      string
+	declaredObjectType        string
+	declaredObjectIdentity    string
+	arrayElementObjectType    string
+	arrayElementObjectIdentity string
+	declaredUDTType           string
 	declaredUDTIdentity  string
 	declaredEnumType     string
 	declaredEnumIdentity string
