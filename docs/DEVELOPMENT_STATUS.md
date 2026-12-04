@@ -1,3 +1,13 @@
+## 2026-12-05 — Acquire panic with multiple prior Lease cleanup failures
+
+- 新增 `TestHostProcedureAcquirePanicAggregatesMultiplePriorLeaseCleanupFailures`：第三个 Lease Acquire panic，前两个已获取 Lease 分别在 Release 时返回普通 error 与 panic；错误链保留原始 acquisition panic 和两种 cleanup failure。
+- 验证按 LIFO 尝试释放所有已获取 Lease、held 计数归零，且获取阶段失败不发生 Host 写回。
+- 测试提交：`792452206c1c76f37ef8ea5267a5483797d900bf`；开发计划提交：`5aa314dd05676d28739fef7ad3a33ad02263af58`。
+- 本轮未执行本地 Go 测试；CI 结果需单独核实，不能将提交视为通过。
+- DEVELOPMENT_PLAN.md 复选框统计：`727/1183 = 61.5%`，仅表示任务登记完成率。
+
+---
+
 ## 2026-12-05 — Mixed Lease release panic and returned error
 
 - 新增 `TestHostProcedureAggregatesReleasePanicAndReturnedError`：一个 Host Lease release 返回普通 error，另一个 release panic；验证两个故障均保留在统一错误链中。
