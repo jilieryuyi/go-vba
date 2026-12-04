@@ -572,3 +572,79 @@ func TestReferencedClassAutoloadIncludesImplementsContract(t *testing.T) {
 		t.Fatalf("Worker Implements = %#v, want IWorker", worker.implements)
 	}
 }
+
+
+func TestReferencedClassAutoloadImportsItsReferencedEnumSignature(t *testing.T) {
+	enumProject, err := project.New("ModeLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	enumProject.GUID = "{MODE-LIBRARY}"
+	if _, err := enumProject.AddModule(&ast.Module{
+		Name: "Modes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "RunMode", Members: []*ast.EnumMember{{Name: "Normal"}, {Name: "Safe"}}},
+		},
+	}, "Modes.bas"); err != nil {
+		t.Fatal(err)
+	}
+	enumContext, _, err := NewEvaluationContextFromProject(enumProject, nil)
+	if err != nil {
+		t.Fatalf("bootstrap Mode library: %v", err)
+	}
+
+	classProject, err := project.New("WorkerLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	classProject.GUID = "{WORKER-LIBRARY}"
+	if err := classProject.AddProjectReference("Modes", enumProject); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := classProject.AddModule(&ast.Module{
+		Name: "Worker", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Run",
+				Parameters: []*ast.Parameter{{Name: "mode", Type: &ast.TypeReference{Name: "RunMode"}, Passing: ast.ByVal}},
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body:       parseStatementsForContext("Run = mode"),
+			},
+		},
+	}, "Worker.cls"); err != nil {
+		t.Fatal(err)
+	}
+	classContext, _, err := NewEvaluationContextFromProject(classProject, map[string]*EvaluationContext{"Modes": enumContext})
+	if err != nil {
+		t.Fatalf("bootstrap Worker library: %v", err)
+	}
+
+	consumer, err := project.New("WorkerConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Workers", classProject); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "worker", Type: &ast.TypeReference{Name: "Worker"}},
+			}},
+		},
+	}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, _, err := NewEvaluationContextFromProject(consumer, map[string]*EvaluationContext{"Workers": classContext})
+	if err != nil {
+		t.Fatalf("bootstrap Consumer with transitive Class Enum dependency: %v", err)
+	}
+	if len(ctx.referencedEnums) != 1 {
+		t.Fatalf("referenced Enum declarations = %d, want 1", len(ctx.referencedEnums))
+	}
+	if got, want := ctx.referencedEnums[0].projectIdentity, enumProject.Identity(); got != want {
+		t.Fatalf("transitive Enum project identity = %q, want %q", got, want)
+	}
+}
