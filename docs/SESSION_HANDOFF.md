@@ -4729,3 +4729,17 @@
 - 当前能力是语义层显式 API，尚未宣称已经接入表达式接收者推断、对象实例运行时分派或完整 `New` 执行链。
 - 未取得本地 Go 工具链执行结果；`gofmt`、`go test ./...`、`go vet ./...` 仍待可观测 CI Runner 验收。
 - 下一步：把 Class Symbol/ResolvedType 与表达式接收者绑定衔接起来；优先检查现有 member-access AST、绑定结果及 evaluator/runtime 的对象表示，再确定最小完整接入点，避免另造一套平行解析接口。
+
+---
+
+# 2026-12-04 ResolvedType 驱动的 Class 接收者成员绑定
+
+- 新增 `ProjectReferenceResolver.ResolveClassInstanceMemberForType(alias, receiver, memberName)`，将成员查找入口从“别名 + 类名”提升为“别名 + 已解析接收者类型 + 成员名”。
+- 解析前验证接收者必须是 `ClassInstanceType`，且必须携带 Symbol、ProjectIdentity、ModuleName；进一步验证 Symbol 自身的名称、模块和项目身份与 ResolvedType 一致。
+- 必须满足 alias 对应导出视图的 ProjectIdentity 与 receiver.ProjectIdentity 完全一致。两个引用项目存在同名 Class 时，错误别名不能借用另一个项目的同名类型或成员。
+- 底层仍复用 `ResolveQualifiedClassMember` 与 export snapshot 中缓存的 ClassScope，成员访问继续限制为 Public。
+- 新增 `TestResolveClassInstanceMemberForTypeRejectsSameNamedForeignReceiver`：分别解析两个引用项目的同名 Customer Class，验证正确别名成功、交叉别名失败、身份不完整的 receiver 被拒绝。
+- 代码提交：`d6486a3`、`37f4ad7`；导入格式修复：`2f1a439`；nil resolver 防护：`0d7b296`。
+- 当前完成的是可供绑定阶段消费的语义 API，尚未把它直接挂到 MemberExpression 的接收者类型推断或运行时调用分派；不宣称端到端 Class 调用闭环已完成。
+- 本环境未执行本地 gofmt / go test / go vet；CI 仍需检查是否有可观测 Runner steps 和日志。
+- 下一步：检查 `ProjectAnalysis` 的模块引用 Scope 构建和解释器 `MemberExpression`/调用分派的连接点；设计将 AST receiver 的静态 ResolvedType 绑定到表达式调用的最小数据结构，再增加真实 VBA 脚本的跨项目 `New`、字段读取和方法调用集成测试。
