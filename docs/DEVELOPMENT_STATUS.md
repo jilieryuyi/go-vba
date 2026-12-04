@@ -6133,3 +6133,15 @@
 - 提交 `36ec4ba` 对应 Actions Run `47328000465`，结论为 failure。
 - Job `145024050668` 未返回 steps 或 logs_url；下载 Job 日志返回 `BlobNotFound`。因此不能判断是否启动 Go Runner，也不能将该失败归因于新增测试或源码。
 - 本轮没有可用的本地 Go 执行环境结果；`gofmt`、`go test ./...`、`go vet ./...` 仍未验收。
+
+---
+
+# 2026-12-04 多级引用链同名 UDT 的终点解析
+
+- 新增 `TestQualifiedTypePathSelectsTerminalDeclarationAcrossSameNamedTypes`。
+- 构造 Consumer → Intermediate Library → Terminal Library；两个 Library 都导出同名 Public UDT `SharedRecord`，但字段分别为 `IntermediateValue` 与 `TerminalValue`。
+- 验证直接限定到中间项目时绑定中间项目声明；显式路径 `SecondAlias.ThirdAlias.Types.SharedRecord` 必须绑定终点项目声明。
+- 额外检查两条解析路径的 Symbol 指针不同，且源 AST 声明节点确实来自各自项目，避免仅比较类型名或 ProjectIdentity 字符串。
+- 提交：`439aa18`（测试初版）；`a4b7b6e`（修正 AST 节点字段访问）。
+- 本轮未执行本地 `gofmt`、`go test ./...`、`go vet ./...`；CI 尚待确认，不宣称通过。
+- 下一步：继续验证多级引用路径中同名 Class/Enum 的终点绑定，以及在语义绑定阶段消费该 ResolvedType 时是否保留原始 Symbol 和 Project Identity。
