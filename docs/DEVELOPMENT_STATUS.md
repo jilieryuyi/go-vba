@@ -7,6 +7,8 @@
 - 验证限制：本轮未能执行本地 Go 工具链；最新提交 `7a79c5d` 查询不到 push workflow run，combined status 也没有状态记录。不能宣称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。代码与测试已提交，保持待 CI 验收。
 - 下一步：先检查并恢复可诊断的 Go 1.23 Runner；随后对新增测试执行 gofmt、定向测试、全量测试和 vet。之后扩展 HRESULT 映射的 Windows COM/Automation 真实错误来源适配，不把通用接口映射误称为已完成 COM 集成。
 
+- 边界补充：FACILITY_CONTROL HRESULT 若低 16 位编码的 VBA 错误号为 0（例如 `0x800A0000`），现在返回未识别，避免把无效错误号 0 当成已映射错误；新增对应边界测试。修正提交：`ddcd93e`、`4f43dce`。该补充同样尚未获得 CI 执行证据。
+
 ---
 
 ## 2026-12-05 — Err.Raise 省略参数的跨过程再抛出
