@@ -1605,3 +1605,76 @@ func TestStandardModuleHostByRefArrayAliasMetadataMismatchRejectsBeforeRead(t *t
 		t.Fatalf("identity calls first=%d second=%d, want exactly once per ByRef wrapper", first.identityCalls, second.identityCalls)
 	}
 }
+
+
+type hostIdentityCountingReference struct {
+	identity string
+	value runtime.Variant
+	reads int
+	writes int
+	identityCalls int
+}
+
+func (r *hostIdentityCountingReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *hostIdentityCountingReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *hostIdentityCountingReference) ArgumentReferenceIdentity() string {
+	r.identityCalls++
+	return r.identity
+}
+
+func TestStandardModuleHostByValReferenceDoesNotJoinByRefAliasGroup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostByValAliasIsolation",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("AddSnapshot", ast.SubProcedure, []*ast.Parameter{
+				{Name: "snapshot", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+				{Name: "target", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "target = target + snapshot"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	// The wrappers deliberately advertise the same storage identity. ByVal
+	// must nevertheless be copied as a value and must not participate in the
+	// ByRef alias preflight/staging protocol.
+	byVal := &hostIdentityCountingReference{identity: "shared-location", value: runtime.Long(5)}
+	byRef := &hostIdentityCountingReference{identity: "shared-location", value: runtime.Long(5)}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostByValAliasIsolation", "AddSnapshot", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: byVal},
+		{Value: runtime.Empty(), Reference: byRef},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host procedure: %v", err)
+	}
+	if byVal.identityCalls != 0 || byRef.identityCalls != 1 {
+		t.Fatalf("identity calls ByVal=%d ByRef=%d, want 0/1", byVal.identityCalls, byRef.identityCalls)
+	}
+	if byVal.reads != 1 || byVal.writes != 0 || byRef.reads != 1 || byRef.writes != 1 {
+		t.Fatalf("Host I/O ByVal=%d/%d ByRef=%d/%d, want ByVal 1/0 and ByRef 1/1", byVal.reads, byVal.writes, byRef.reads, byRef.writes)
+	}
+	got, valueErr := byRef.value.Int64()
+	if valueErr != nil || got != 10 {
+		t.Fatalf("ByRef value = %v, %v; want 10", byRef.value, valueErr)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated argument count = %d, want 2", len(updated))
+	}
+	snapshot, snapshotErr := updated[0].Value.Int64()
+	target, targetErr := updated[1].Value.Int64()
+	if snapshotErr != nil || snapshot != 5 || targetErr != nil || target != 10 {
+		t.Fatalf("updated snapshots = %v (%v), %v (%v); want 5 and 10", updated[0].Value, snapshotErr, updated[1].Value, targetErr)
+	}
+}
