@@ -875,7 +875,7 @@ func TestIndexedPropertyNamedByRefIndexAndValueWriteBack(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
 				Name: "Item",
-				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByRef}},
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
 				ReturnType: longType,
 				Body: parseStatementsForContext("Item = stored"),
 			},
