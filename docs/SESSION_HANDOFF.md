@@ -1,3 +1,15 @@
+## 2026-12-05 — Host rollback panic 隔离与多 location 清理继续性
+
+- 新增 `TestHostProcedureReportsRollbackWritePanic`：验证初始 legacy Write panic 与补偿 Write panic 同时发生时，主错误、rollback error、panic error payload 错误链均保留，并将存储状态标记为可能不一致。
+- 新增 `TestHostProcedureContinuesRollbackAfterOneLocationPanics`：构造两个 Host location，第二个 location 写回 panic，第一个 location 回滚 panic；验证逆序回滚继续执行，第二个 location 仍恢复到原值，不因前一项 rollback panic 提前退出。
+- 测试提交：`792e661e6f10a3a7acd867ea099e19c5772fd471`、`2889dc527b6e1848778f594d9584debc3dd0a3bc`；计划提交：`cc968ab55d6d81ebea73f077aceb011f38722360`。
+- CI Run `47428155143` 为 failure；Jobs API 返回 `steps=null`、`logs_url=null`，仍无可诊断执行日志。未取得 Go 编译、定向测试或全量测试通过证据。
+- 本轮未运行本地 gofmt/test/race/vet；新增测试尚待真实执行验收。
+- 任务统计沿用当前计划文件机械复选框统计；不得将任务完成率表述为 VBA 兼容率。
+- 下一步：补齐 VersionedArray CompareAndWriteArray panic 与 rollback panic 的 Value + metadata 一致性覆盖，再进入跨 location 混合 CAS/legacy 写回失败矩阵；持续排查 CI runner/logs 失效。
+
+---
+
 ## 2026-12-05 — Host Adapter 写回阶段 panic 补偿
 
 - 发现 Host Adapter 在事务写回阶段直接 panic 时，旧流程只会释放 invocation lease，未进入普通 Write error 的补偿路径；这会让已部分变更的 Host location 留在未知状态。
