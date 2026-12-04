@@ -1200,17 +1200,11 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 		if !parameter.Optional {
 			return fmt.Errorf("%w: %w: missing property index argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
-		if parameter.Default != nil {
-			v, err := caller.Evaluate(parameter.Default)
-			if err != nil {
-				return fmt.Errorf("optional property index %s: %w", parameter.Name, err)
-			}
-			arguments[i] = procedureArgument{value: v}
-		} else if isVariantParameter(parameter) {
-			arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
-		} else {
-			return fmt.Errorf("%w: Optional parameter %s without a default must be Variant", ErrUnsupportedArgument, parameter.Name)
+		bound, bindErr := bindOptionalProcedureArgument(caller, parameter)
+		if bindErr != nil {
+			return bindErr
 		}
+		arguments[i] = bound
 	}
 	var valueArgument procedureArgument
 	if valueParameter.Passing == ast.ByRef {
