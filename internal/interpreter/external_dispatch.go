@@ -42,7 +42,7 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		}
 		argument := runtime.DispatchArgument{
 			Name: parameter.Name,
-			Missing: slot.Missing,
+			Missing: slot.Missing || parameter.IsLCID || parameter.IsRetval,
 			ByReference: parameter.ByReference,
 			Direction: string(parameter.Direction),
 			Optional: parameter.Optional,
@@ -52,7 +52,7 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 			IsRetval: parameter.IsRetval,
 			IsParamArray: parameter.IsParamArray,
 		}
-		if slot.Missing {
+		if slot.Missing || parameter.IsLCID || parameter.IsRetval {
 			argument.Value = runtime.Missing()
 		} else {
 			value, ok := slot.Value.(runtime.Variant)
