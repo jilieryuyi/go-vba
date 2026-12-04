@@ -649,3 +649,72 @@ func TestErrRaiseAfterClearDoesNotReusePreviousRaisedDescription(t *testing.T) {
 		})
 	}
 }
+
+
+func TestErrRaiseAfterClearOptionalMetadataEndToEnd(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	initial := map[string]runtime.Variant{
+		"number": runtime.Long(0),
+		"description": runtime.String(""),
+		"source": runtime.String(""),
+		"helpFile": runtime.String(""),
+		"helpContext": runtime.Long(0),
+		"lastDescription": runtime.String(""),
+	}
+	for name, value := range initial {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(`On Error Resume Next
+Err.Raise 70001, "old.source", "stale description", "old-help.chm", 91
+Err.Clear
+Err.Raise 6
+number = Err.Number
+description = Err.Description
+source = Err.Source
+helpFile = Err.HelpFile
+helpContext = Err.HelpContext
+lastDescription = Error()`)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute Err.Raise lifecycle: %v", err)
+	}
+
+	for name, want := range map[string]string{
+		"description": "Overflow",
+		"source": "",
+		"helpFile": "",
+		"lastDescription": "Overflow",
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		got, err := runtime.CStr(value)
+		if err != nil {
+			t.Fatalf("convert %s: %v", name, err)
+		}
+		actual, _ := got.Text()
+		if actual != want {
+			t.Errorf("%s = %q, want %q", name, actual, want)
+		}
+	}
+
+	for name, want := range map[string]int64{
+		"number": 6,
+		"helpContext": 0,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		got, err := value.Int64()
+		if err != nil {
+			t.Fatalf("convert %s: %v", name, err)
+		}
+		if got != want {
+			t.Errorf("%s = %d, want %d", name, got, want)
+		}
+	}
+}
