@@ -1370,7 +1370,7 @@ End Sub
 
 
 func TestHostHRESULTErrorReachesVBAErrHandlerFromParsedSource(t *testing.T) {
-	failure := runtime.NewHRESULTError(int32(-2147352571), fmt.Errorf("native Automation type mismatch"))
+	failure := runtime.NewHostError(0, "", "Office.Range.Value", "office-help.chm", 23, runtime.NewHRESULTError(int32(-2147352571), fmt.Errorf("native Automation type mismatch")))
 	host := &failingHostPropertyDispatch{failure: failure}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	library := &typelib.Library{
@@ -1426,7 +1426,7 @@ End Sub
 	for name, want := range map[string]string{
 		"capturedNumber": "13",
 		"capturedDescription": "Type mismatch",
-		"capturedSource": "",
+		"capturedSource": "Office.Range.Value",
 	} {
 		got, err := ctx.Resolve(name)
 		if err != nil {
