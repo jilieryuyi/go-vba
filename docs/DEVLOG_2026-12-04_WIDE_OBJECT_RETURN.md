@@ -29,3 +29,11 @@
 - ByRef 路径验证：过程内替换数组元素会写回调用方数组。
 - 修正测试使用的 AST 参数传递类型为 `ast.PassingMode`。测试提交：`00439dc`、`c906265`。
 - 本轮仅新增解释器回归测试，没有修改生产运行时代码；待有效 Go 1.23 Runner 执行后才能验收。
+
+## 补充：多维对象数组 Preserve
+
+- 新增 `TestMultidimensionalObjectArrayPreserveRetainsObjectIdentity`。
+- 使用二维强类型对象数组，验证 `ReDim Preserve` 扩展最后一维后，原有元素的对象实例指针不变，两个维度的上下界保持正确。
+- 在扩容后的新区域写入另一个 Project 的同名 Customer，验证仍由声明类型身份校验拒绝；失败后再次读取原元素，确认既有引用没有被破坏。
+- 测试提交：`4c91b35`。
+- 本轮仍以回归测试为主，没有修改生产执行器逻辑。Go 1.23 Actions Job 仍有 runner_id=0 / steps=[] 的启动故障，尚无可用测试结果。
