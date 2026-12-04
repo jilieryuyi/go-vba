@@ -8247,3 +8247,11 @@
 - 每个用例预置公开 Err 属性、LastDllError 和最近一次引发错误记录；调用失败后断言整个 errState 与调用前完全一致，防止参数校验中途产生部分状态写入。
 - 测试提交：`b2b29879f7dca8873023502f6824af5adbf5d483`；开发日志提交：`163bffed491b451fa6a1e448212ea2cbf3f1ae2a`。
 - 本轮未运行本地 Go 工具链。Actions 的 Runner 分配/无 steps 阻塞仍未排除；新增测试尚无编译和执行通过证据。
+
+
+## 2026-12-05 — Err.Raise mixed optional argument inheritance
+
+- 新增 `TestErrRaiseMixedOmittedAndExplicitOptionalArguments`，覆盖可选 Source/Description/HelpFile/HelpContext 混合省略与显式传值；额外验证显式 Empty 会覆盖旧 Source，而 Missing 才继承旧值。
+- 同时断言 Err 公开属性与最终 RuntimeError 元数据一致。
+- 测试提交：`b1695569e63c176e087f6ee628b14e232a8b026c`；开发日志提交：`c44599afe60045cdd3892ad53a565a5ae54a8c2e`。
+- 未执行本地 Go 编译/测试；CI Runner 阻塞未解除，测试尚未验收。
