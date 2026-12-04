@@ -1856,6 +1856,9 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 					case *classInstance:
 						return receiver.invokeDefault(call, c)
 					}
+					if value, handled, defaultErr := c.invokeRegisteredExternalDefaultMember(object, call); handled {
+						return value, defaultErr
+					}
 					if invoker, ok := object.(runtime.DefaultMemberInvoker); ok {
 						arguments, argsErr := c.evaluateIndexedArguments(call.Arguments)
 						if argsErr != nil {
