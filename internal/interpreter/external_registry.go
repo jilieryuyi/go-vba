@@ -334,6 +334,7 @@ func (c *EvaluationContext) RegisterProjectTypeLibraries(root *project.Project) 
 		return fmt.Errorf("external type library registration: nil VBA project")
 	}
 	libraries := make([]*typelib.Library, 0)
+	seenLibraries := make(map[string]bool)
 	visited := make(map[*project.Project]bool)
 	var collect func(*project.Project)
 	collect = func(current *project.Project) {
@@ -341,7 +342,17 @@ func (c *EvaluationContext) RegisterProjectTypeLibraries(root *project.Project) 
 			return
 		}
 		visited[current] = true
-		libraries = append(libraries, current.TypeLibraries...)
+		for _, library := range current.TypeLibraries {
+			if library == nil {
+				libraries = append(libraries, nil)
+				continue
+			}
+			key := library.Identity.Key()
+			if !seenLibraries[key] {
+				seenLibraries[key] = true
+				libraries = append(libraries, library)
+			}
+		}
 		for _, reference := range current.References {
 			collect(reference.Target)
 		}
