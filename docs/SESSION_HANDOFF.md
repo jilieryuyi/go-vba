@@ -5142,3 +5142,5 @@
 - 新增 runtime 测试覆盖合法固定数组、未分配动态数组、非法元数据和 bounds 拷贝隔离。
 - 提交：`9c90c22`、`60e2456`。
 - 该提交仅建立契约，不代表 Host ByRef 数组调用已支持；下一步把 metadata 与 Host procedure staging、array-aware variable cell、ReDim/Erase 和 alias/writeback 事务集成起来。旧入口仍在读取前拒绝数组引用。
+
+- 元数据验证已改为调用 `arrayElementCount` 而非 `ArrayWithBounds`，因此只校验维度/元素总数，不会为了预检分配数组内存；新增超出 runtime 元素上限的 bounds 测试（`86e3133`、`5bf5ca9`）。
