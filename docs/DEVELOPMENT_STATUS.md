@@ -1,3 +1,12 @@
+## 2026-12-04 — Host ReDim Preserve 失败回滚覆盖
+
+- 新增 `TestStandardModuleHostByRefArrayReDimPreserveWriteFailureRestoresBoundsAndElements`：Host 首次写回失败后验证原始数组 bounds 与保留元素恢复，Host 访问次数为 Read 1 / Write 2（失败提交 + 恢复）。
+- 新增 `TestStandardModuleHostByRefMultipleArrayCommitFailureRollsBackAllArrays`：同一过程修改两个 Host ByRef 数组，第二个 Host 写回失败时验证两个数组都恢复原 bounds、元数据 bounds 和原元素值。
+- 这组测试针对现有 `InvokePublicProcedureWithHostArguments` staged snapshot/commit/rollback 路径，不改变运行时实现。
+- 提交：`becb745`、`3cc7f8d`。测试尚未取得 CI 或本地 Go 执行结果。
+
+---
+
 ## CI 反馈补充 — 2026-12-04
 
 - 新增对象数组元数据校验的实现提交 `c39bef9` 对应 Actions run `47370707377`，结果为 failure。GitHub job API 未返回 steps，下载日志返回 BlobNotFound；与前序 run `47369918360` 相同，当前 CI 故障仍不可诊断，不能据此判断具体源码失败点。
