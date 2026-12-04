@@ -5780,3 +5780,15 @@
 - 代码提交：`053ea2c`（增加显式数组身份方法）、`363ff1e`（缓存使用新身份）、`a87b209`（集成测试）、`7166b55`（确保显式数组身份同时具备通用 ByRef 身份）。
 - CI：Run #5513 failure；Go 1.23 Job 的 `steps=null`、`logs_url=null`，仍无执行日志。当前不能确认格式检查、编译、测试或 vet 结果；不得宣称通过。
 - 下一步：修复/诊断 Actions Job 初始化可观测性；随后为显式数组身份加入空身份、身份不一致和不同 ArrayStorageIdentity 的回归覆盖，并进一步检查数组 ReDim/Erase 的声明元数据是否与 Host staging 保持一致。
+
+
+## 2026-12-05 — Host 数组身份与 ByRef 存储身份一致性
+
+- 调用链复核发现：如果 wrapper 的 `ArrayStorageIdentity()` 与 `ArgumentReferenceIdentity()` 指向不同身份，元数据缓存可能把不同存储位置合并，或使元数据分组与 ByRef staging 分组不一致。
+- 在 Host procedure 预检阶段新增约束：非空 `ArrayStorageIdentity()` 必须与同一引用的 `ArgumentReferenceIdentity()` 完全相同；不满足时在调用 `ArrayMetadata()` 和 Host `Read/Write` 之前拒绝。
+- 对数组引用的通用 ByRef identity 在元数据预检时采样一次并保留，后续别名分组复用该采样值，避免适配器身份方法被重复调用、也避免同一次调用中返回值不稳定造成分组漂移。
+- 对不实现数组身份 opt-in 的引用，仍按原有通用 ByRef identity 分组，但不跨 wrapper 共享数组元数据快照。
+- 新增 `TestStandardModuleHostArrayStorageIdentityMustMatchByRefIdentity`：身份不一致时断言返回明确错误，且元数据读取、Host Read、Host Write 均为零；通用身份方法恰好调用一次。
+- 代码提交：`38ccde9`（身份一致性预检）、`8bef36e`（缓存身份采样并复用）、`74ed84b`（回归测试）、`ba60ba5`（格式整理）、`8987c8a`（明确 Runtime 身份契约）。
+- CI：Run #5520 failure；Go 1.23 Job 仍返回 `steps=null`、`logs_url=null`，无可诊断步骤和日志。当前无法确认源码是否通过格式检查、编译、测试或 vet；本轮尝试克隆仓库进行本地验证，但执行环境无法解析 github.com，未能完成本地验证。
+- 下一步：继续覆盖同一通用 ByRef identity 但不同 ArrayStorageIdentity 的情形、空数组身份 opt-out，以及动态数组生命周期（ReDim / ReDim Preserve / Erase）与 Host 元数据更新契约；CI 诊断恢复前，不将未执行的检查标记为通过。
