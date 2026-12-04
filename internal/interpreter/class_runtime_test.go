@@ -2102,3 +2102,89 @@ func TestPropertyGetObjectReturnRejectsSameNamedForeignProject(t *testing.T) {
         t.Fatalf("Property Get return error = %v, want ErrObjectTypeMismatch", err)
     }
 }
+func TestFunctionObjectReturnAcceptsMatchingIdentityAndNothing(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{Name: "Customer", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	factory := &ast.Module{Name: "CustomerFactory", Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "MakeCustomer", ReturnType: &ast.TypeReference{Name: "Customer"}, Body: parseStatementsForContext("Set MakeCustomer = ownCustomer")},
+		&ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "NoCustomer", ReturnType: &ast.TypeReference{Name: "Customer"}},
+	}}
+	if err := ctx.RegisterModule(factory); err != nil {
+		t.Fatal(err)
+	}
+	instance, err := ctx.NewClassInstanceByIdentity("project.crm", "Customer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("ownCustomer", instance); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("MakeCustomer()"))
+	if err != nil {
+		t.Fatalf("same-project Function return: %v", err)
+	}
+	gotObject, err := got.Object()
+	if err != nil {
+		t.Fatalf("same-project Function result is not an object: %v", err)
+	}
+	wantObject, _ := instance.Object()
+	if gotObject != wantObject {
+		t.Fatal("Function returned a different object instance")
+	}
+	nothing, err := ctx.Evaluate(parseExpressionForContext("NoCustomer()"))
+	if err != nil {
+		t.Fatalf("Nothing Function return: %v", err)
+	}
+	if nothing.Kind() != runtime.NothingKind {
+		t.Fatalf("Nothing Function result kind = %v, want Nothing", nothing.Kind())
+	}
+}
+
+func TestPropertyGetObjectReturnAcceptsMatchingIdentityAndNothing(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{Name: "Customer", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	getter := &ast.Module{Name: "CustomerFactory", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Customer", ReturnType: &ast.TypeReference{Name: "Customer"}, Body: parseStatementsForContext("Set Customer = ownCustomer")},
+		&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "NoCustomer", ReturnType: &ast.TypeReference{Name: "Customer"}},
+	}}
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", getter); err != nil {
+		t.Fatal(err)
+	}
+	instance, err := ctx.NewClassInstanceByIdentity("project.crm", "Customer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("ownCustomer", instance); err != nil {
+		t.Fatal(err)
+	}
+	factory, err := ctx.NewClassInstanceByIdentity("project.crm", "CustomerFactory")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("factory", factory); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("factory.Customer"))
+	if err != nil {
+		t.Fatalf("same-project Property Get return: %v", err)
+	}
+	gotObject, err := got.Object()
+	if err != nil {
+		t.Fatalf("same-project Property Get result is not an object: %v", err)
+	}
+	wantObject, _ := instance.Object()
+	if gotObject != wantObject {
+		t.Fatal("Property Get returned a different object instance")
+	}
+	nothing, err := ctx.Evaluate(parseExpressionForContext("factory.NoCustomer"))
+	if err != nil {
+		t.Fatalf("Nothing Property Get return: %v", err)
+	}
+	if nothing.Kind() != runtime.NothingKind {
+		t.Fatalf("Nothing Property Get result kind = %v, want Nothing", nothing.Kind())
+	}
+}
