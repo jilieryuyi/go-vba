@@ -5104,3 +5104,5 @@
 - 外部 WithEvents 运行时绑定已开始依据 CoClass SourceInterfaces 校验处理器签名：事件存在性、跨源接口歧义、参数数量、尾部 Optional 约束和 Automation/VBA 常见类型别名；Variant 参数可接收任意类型。ByReference 尚未直接映射 VBA ByRef。新增测试覆盖成功和失败路径。提交 35b879a4、4e959b3a、fc536799、4bf56df9、2283c666。
 
 - Automation 事件参数增加引用感知契约 `AutomationEventSource` / `AutomationEventArgument`，并在外部 WithEvents 回调中复用 VBA 过程 ByRef 绑定；处理器以 ByRef 声明参数且宿主提供 `DispatchReference` 时，回调结束将变更写回。旧 `EventSource` 保持兼容。新增 LONG [in,out] 事件写回测试。提交 d342c407、49f75026、5673835d。
+
+- Automation 事件参数结构补充 Direction/Optional/Default/ParameterType 等签名元数据；事件回调契约明确要求同步执行并提供可重复调用的取消函数。ByRef 写回现仅允许源参数方向为 `out` 或 `inout`，防止将 `[in]` 参数的处理器局部修改错误写回宿主。测试覆盖 `[in,out]` 写回和 `[in]` 不写回。提交 4f48355b、caa3332f、ccc5a7e9、36613141。
