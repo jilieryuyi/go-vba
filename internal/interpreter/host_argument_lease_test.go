@@ -595,15 +595,20 @@ func TestHostProcedureVersionConflictDoesNotOverwriteExternalUpdate(t *testing.T
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
-	reference := &versionedHostArgumentReference{value: runtime.Long(4)}
-	// Simulate an external writer after the interpreter's snapshot but before
-	// its compare-and-write. The test reference performs this at commit time.
-	reference.version = 0
-	originalCompare := reference.CompareAndWrite
-	reference.CompareAndWrite = nil
-	_ = originalCompare
+	reference := &versionedHostArgumentReference{
+		value: runtime.Long(4),
+		externalUpdateBeforeCompare: true,
+	}
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostVersionedConflict", "Increment", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: reference},
 	})
-	if err != nil { t.Fatalf("unexpected invoke error: %v", err) }
+	if !errors.Is(err, ErrHostArgumentVersionConflict) {
+		t.Fatalf("invoke error = %v, want version conflict", err)
+	}
+	if got, _ := reference.value.Int64(); got != 99 {
+		t.Fatalf("value = %d, want preserved external value 99", got)
+	}
+	if reference.version != 1 {
+		t.Fatalf("version = %d, want 1 (external update only)", reference.version)
+	}
 }
