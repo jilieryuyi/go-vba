@@ -1,3 +1,14 @@
+## 2026-12-04 — Property Get Optional + ParamArray 组合调用覆盖（待 CI 验收）
+
+- 新增 `internal/interpreter/property_optional_paramarray_test.go`。
+- 用例一：Optional 固定参数带默认值，调用时用空位置占位省略该参数，后续多个实参进入 ParamArray，验证 Getter 中组合计算结果。
+- 用例二：Optional 固定参数与 ParamArray 同时存在，调用时两者均不显式传入，验证默认值生效且空 ParamArray 不影响调用。
+- 测试提交：`b49ea070f0412401ce5a2f108d1d4e6b91ef7529`。
+- 本次提交查询未发现关联 push workflow run；此前 CI Job 日志多次返回 BlobNotFound。当前没有 Go Runner 执行证据，测试结果待验收。
+- 下一步：将相同组合扩展到 Property Let/Set，并审查普通成员调用、属性 Getter、Setter 在命名参数及 ParamArray 绑定上的重复实现和差异。
+
+---
+
 ## 2026-12-04 — Property Get ParamArray 调用覆盖（待 CI 验收）
 
 - 新增 `internal/interpreter/property_paramarray_test.go`：构造带 ParamArray Variant() 的 Property Get，验证末尾多个实参被收集为数组并可在 Getter 内按索引读取；另覆盖 ParamArray 非末尾时注册失败。
