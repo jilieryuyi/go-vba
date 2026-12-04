@@ -33,22 +33,17 @@ func NewEvaluationContextFromProject(
 	if err := context.SetProjectIdentity(model.Identity()); err != nil {
 		return nil, analysis, err
 	}
+	targets, err := resolveProjectRuntimeTargets(model, referencedContexts)
+	if err != nil {
+		return nil, analysis, err
+	}
 	// Preflight every referenced execution graph before RegisterProjectReference
 	// can rebind any coordinator. This prevents a later frozen/active target
 	// from leaving earlier referenced contexts partially joined on failure.
 	for _, reference := range model.References {
-		if reference.Target == nil {
-			continue
-		}
-		var target *EvaluationContext
-		for alias, candidate := range referencedContexts {
-			if strings.EqualFold(strings.TrimSpace(alias), reference.Name) {
-				target = candidate
-				break
-			}
-		}
+		target := targets[normalizeIdentifier(reference.Name)]
 		if target == nil {
-			return nil, analysis, fmt.Errorf("VBA project %q reference %q has no runtime context", model.Name, reference.Name)
+			continue
 		}
 		if err := validateProjectRuntimeGraphCanJoin(target); err != nil {
 			return nil, analysis, fmt.Errorf("VBA project %q reference %q cannot join execution graph: %w", model.Name, reference.Name, err)
@@ -63,15 +58,9 @@ func NewEvaluationContextFromProject(
 		}
 	}
 	for _, reference := range model.References {
-		if reference.Target == nil {
+		target := targets[normalizeIdentifier(reference.Name)]
+		if target == nil {
 			continue
-		}
-		var target *EvaluationContext
-		for alias, candidate := range referencedContexts {
-			if strings.EqualFold(strings.TrimSpace(alias), reference.Name) {
-				target = candidate
-				break
-			}
 		}
 		if err := context.RegisterProjectReference(reference.Name, target); err != nil {
 			return nil, analysis, fmt.Errorf("register VBA project reference %q: %w", reference.Name, err)
@@ -80,6 +69,34 @@ func NewEvaluationContextFromProject(
 	return context, analysis, nil
 }
 
+// resolveProjectRuntimeTargets canonicalizes caller-supplied aliases once.
+// A Go map may contain keys that differ only by VBA's case-insensitive
+// identifier rules; silently selecting one would make project bootstrap
+// nondeterministic.
+func resolveProjectRuntimeTargets(model *project.Project, supplied map[string]*EvaluationContext) (map[string]*EvaluationContext, error) {
+	targets := make(map[string]*EvaluationContext)
+	for alias, target := range supplied {
+		key := normalizeIdentifier(strings.TrimSpace(alias))
+		if key == "" {
+			return nil, fmt.Errorf("VBA project runtime context has an empty reference alias")
+		}
+		if _, exists := targets[key]; exists {
+			return nil, fmt.Errorf("VBA project runtime context contains duplicate case-insensitive alias %q", alias)
+		}
+		targets[key] = target
+	}
+	for _, reference := range model.References {
+		if reference.Target == nil {
+			continue
+		}
+		key := normalizeIdentifier(strings.TrimSpace(reference.Name))
+		target := targets[key]
+		if target == nil {
+			return nil, fmt.Errorf("VBA project %q reference %q has no runtime context", model.Name, reference.Name)
+		}
+	}
+	return targets, nil
+}
 
 // validateProjectRuntimeGraphCanJoin checks the same lifecycle constraints as
 // UseProjectExecutionCoordinator without mutating any context. Bootstrap uses
