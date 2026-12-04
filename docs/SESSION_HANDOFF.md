@@ -5724,3 +5724,13 @@
 - 新增测试覆盖 Variant 数组、非数组参数、维度不匹配、固定/动态声明冲突。
 - 提交：`e4672cc`、`f8201a3`、`8a21e63`。
 - 当前 helper 尚未接入 Host 调用流程，ByRef 数组依旧在读取前拒绝。后续应接入 preflight，再实现带 array declaration metadata 的 variable cell、数组操作与事务写回；不能将当前状态描述为已支持 Host ByRef 数组。
+
+
+## 2026-12-05 — Automation ByRef 别名回滚错误链补充
+
+- 新增 `TestAutomationEventByRefAliasedRollbackPreservesBothErrors`，覆盖两个 Automation ByRef 形参指向同一个 DispatchReference 的组合故障：第一次写入成功、第二次写入失败、随后对同一引用的回滚也失败。
+- 测试验证返回错误通过 `errors.Is` 同时保留原始写入错误和回滚错误；并固定写入调用顺序为 3 次（首次提交、第二参数失败、回滚尝试）。
+- 在回滚失败的预期情形下，共享引用保留最后一次成功写入的值 11；测试明确不把回滚失败误报为状态已恢复。
+- 代码提交：`beb1993a16667ec92ffde59ff10669628eb22aa3`。
+- 验收：提交后尚未观察到 push workflow run，combined status 为空；未执行本地 Go 工具链。不得宣称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。
+- 下一步：获得可诊断的 Go 1.23 Runner 后先执行该定向测试，再执行全量测试与 vet；随后继续补齐 Host ByRef alias 的数组元数据冲突预检（Bounds、Fixed、ElementTypeIdentity）以及 identity 每次调用只采样一次的端到端覆盖。
