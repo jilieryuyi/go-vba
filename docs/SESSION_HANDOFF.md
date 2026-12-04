@@ -1,3 +1,13 @@
+# 2026-12-05 — Host ByRef Variant 数组 ElementTypeIdentity 别名冲突
+
+- 新增 `TestStandardModuleHostByRefVariantArrayAliasElementIdentityMismatchRejectsBeforeRead`：两个 Variant 数组 ByRef wrapper 使用相同 Host identity、bounds 和 element default，但 `ElementTypeIdentity` 指向不同 Project/UDT 声明；必须在 Host storage Read/Write 前拒绝。
+- 两个 wrapper 的 identity 均断言只采样一次。Variant 参数允许保留元素声明身份 metadata，因此该测试直接覆盖 alias metadata 比较，而不依赖 Long/UDT 参数声明预检先行拒绝。
+- 提交：`bfc924785dba41a9b1491d9f815bafbc7b82a4cc`。Run `47375708003`（#5345）failure，Job steps/logs_url 为空；尚无 Go 测试执行证据。
+- 先前新增的 Fixed metadata 冲突入口测试提交 `00288cd`，Run `47375291340`（#5341）同样 runner_id=0、steps=[]、logs_url=null。当前 CI 工作流文件本身启用且配置了 ubuntu-latest / Go 1.23；失败发生在 Runner 启动之前，需检查仓库 Actions 权限/额度/服务状态。
+- 下一步：继续检查 HostObject 成员调用路径与真实 VBA 源码编译入口；CI 可诊断前所有新回归保持待验收。
+
+---
+
 # 2026-12-05 — Host ByRef 数组 Fixed metadata 别名冲突
 
 - 新增 `TestStandardModuleHostByRefArrayAliasFixedMetadataMismatchRejectsBeforeRead`：两个不同 Host wrapper 具有相同 identity、相同数组 bounds/element default，但 Fixed metadata 分别为 false/true；调用必须在 Host storage Read/Write 前拒绝。
