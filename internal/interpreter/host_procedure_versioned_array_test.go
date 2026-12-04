@@ -19,6 +19,7 @@ type versionedHostArrayTestReference struct {
 	metadataCalls int
 	compareCalls int
 	emptyCommitToken bool
+	emptyTokenOnCompareCall int
 	legacyReads int
 	legacyWrites int
 	conflictOnFirstCompare bool
@@ -59,7 +60,7 @@ func (r *versionedHostArrayTestReference) CompareAndWriteArray(expected string, 
 	r.value = value.Clone()
 	r.metadata = metadata.Clone()
 	r.version = r.version + "-next"
-	if r.emptyCommitToken && r.compareCalls == 1 {
+	if (r.emptyCommitToken && r.compareCalls == 1) || (r.emptyTokenOnCompareCall > 0 && r.compareCalls == r.emptyTokenOnCompareCall) {
 		return "", nil
 	}
 	return r.version, nil
@@ -359,4 +360,33 @@ func TestHostProcedureVersionedArrayPreserveRetainsAllDimensionBounds(t *testing
 	if got, _ := cell.Int64(); got != 88 { t.Fatalf("values(1, 3) = %v, want 88", cell) }
 	if array.snapshotCalls != 1 || array.compareCalls != 1 { t.Fatalf("snapshot/CAS calls = %d/%d, want 1/1", array.snapshotCalls, array.compareCalls) }
 	if len(updated) != 1 || updated[0].Value.Kind() != runtime.ArrayKind { t.Fatalf("updated args = %#v", updated) }
+}
+
+
+func TestHostProcedureVersionedArrayEmptyRollbackTokenReportsUncertainty(t *testing.T) {
+	const moduleName = "HostVersionedArrayEmptyRollbackToken"
+	ctx, array, marker := newVersionedArrayTestFixture(t, moduleName, "ReDim Preserve values(-1 To 3): values(3) = 44: marker = marker + 1", true)
+	marker.failAt[1] = errors.New("marker commit failed")
+	array.emptyTokenOnCompareCall = 2 // rollback applies, but fails to return its new token
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+		{Value: runtime.Empty(), Reference: marker},
+	})
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) || writeErr.InputIndex != 2 {
+		t.Fatalf("write error = %#v (%v), want marker failure at input 2", writeErr, err)
+	}
+	if !writeErr.StorageMayBeInconsistent() || len(writeErr.RollbackErrors) != 1 {
+		t.Fatalf("empty rollback token must report uncertain storage: %#v", writeErr.RollbackErrors)
+	}
+	if writeErr.RollbackErrors[0].InputIndex != 1 || !errors.Is(writeErr.RollbackErrors[0].Err, runtime.ErrHostArrayVersionTokenInvalid) {
+		t.Fatalf("rollback error = %#v, want invalid array token at input 1", writeErr.RollbackErrors[0])
+	}
+	if array.compareCalls != 2 {
+		t.Fatalf("CAS calls = %d, want commit + rollback only", array.compareCalls)
+	}
+	bounds, boundsErr := array.value.ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+		t.Fatalf("rollback value was not restored: %#v, %v", bounds, boundsErr)
+	}
 }
