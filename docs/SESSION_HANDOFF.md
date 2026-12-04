@@ -1,3 +1,11 @@
+## 2026-12-04 — Property Let ByRef UDT 数组拒绝 foreign nested identity
+
+- 新增 `TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation`。
+- 用例模拟 Host 将 foreign nested UDT 注入到本 Project 的 UDT 数组，再经 `holder.Items = records` 触发 Class Property Let ByRef 参数绑定。
+- 断言调用返回 `ErrUDTTypeMismatch`，并验证 setter body 没有执行、源数组嵌套字段保持原值，覆盖校验失败原子性。
+- 本轮只新增测试，未执行本地测试。CI 如无法获取日志，需保持验收状态未知。
+- 下一步：检查 Property Get 数组返回值的数据模型与调用表达式支持情况，并补齐 `ReDim Preserve` 后通过属性/ByRef 的交互验证。
+
 ## 2026-12-04 — Class Property Let ByRef UDT 数组
 
 - 新增 `TestClassPropertyLetByRefUDTArrayParameterWritesBackNestedFields`，覆盖 Class Property Let 接收 ByRef UDT 数组，过程体修改数组元素的嵌套 UDT 字段后，调用方数组可观察到写回。
