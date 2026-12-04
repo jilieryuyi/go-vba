@@ -6261,3 +6261,13 @@
 
 - 补充同一回归测试的 ByVal 隔离断言：过程体执行 ReDim / ReDim Preserve / Erase / 元素赋值后，调用者数组仍保持未分配状态，确认参数 frame 修改的是深拷贝数组值；Variant.Clone 对数组递归复制，而其中对象引用仍保留对象身份。测试补充提交：`4a356d7`。
 - 截至本次记录，提交 `4a356d7` 尚未返回关联 workflow run；前一测试提交的 Run `47331623475` 仍为无 steps/logs 的不可诊断 failure。
+---
+
+# 2026-12-04 Function / Property Get 对象返回身份回归
+
+- 新增 `TestFunctionObjectReturnRejectsSameNamedForeignProject`：CRM 项目的 `Function MakeCustomer() As Customer` 尝试返回 Billing 项目的同名 Customer，预期在返回变量赋值阶段以 `ErrObjectTypeMismatch` 拒绝。
+- 新增 `TestPropertyGetObjectReturnRejectsSameNamedForeignProject`：CRM 项目的 Class Property Get 返回 Billing 的同名 Customer，预期同样拒绝。
+- 两项测试使用运行时对象身份 `VBATypeIdentity()`，验证过程返回变量的声明类型约束，而非仅比较对象显示名称。
+- 测试提交：`c7f7842`。
+- 对应 CI Run `47332367172` / Job `145038987291`（Go 1.23）结论 failure；尝试下载 Job 日志时 GitHub 返回 BlobNotFound，Jobs API 也未提供 steps。当前仍无法判断是否进入 Runner 或获得具体 Go 编译/测试错误；不宣称测试通过。
+- 下一步：如果返回测试确认有效，再扩展正确项目对象的成功返回、Nothing 返回、Object/Variant 宽类型返回；随后检查函数/Property Get 的数组返回表达能力。目前 AST 的 `ProcedureDeclaration.ReturnType` 只有 `TypeReference`，没有数组返回标记，不能把普通 Variant 数组误称为带有 Class 元素声明身份的 typed array。
