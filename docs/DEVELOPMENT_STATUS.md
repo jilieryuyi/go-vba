@@ -1,3 +1,10 @@
+## CI 反馈补充 — 2026-12-04
+
+- 新增对象数组元数据校验的实现提交 `c39bef9` 对应 Actions run `47370707377`，结果为 failure。GitHub job API 未返回 steps，下载日志返回 BlobNotFound；与前序 run `47369918360` 相同，当前 CI 故障仍不可诊断，不能据此判断具体源码失败点。
+- 本地执行环境没有可用 Go 测试结果。后续应先恢复可用的 Actions 日志/Runner 反馈，再判断测试失败原因；不得将 failure 归因为测试代码或基础设施中的任一方。
+
+---
+
 ## 2026-12-04 — Host 对象数组元数据约束
 
 - 收紧 `runtime.ArrayArgumentMetadata.Validate()`：一旦声明 `ObjectTypeName`，必须同时提供非空 `ObjectTypeIdentity`，且 `ElementDefault` 必须为 `Nothing`；保留“identity 不可脱离 type name 存在”的反向约束。
