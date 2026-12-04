@@ -1,3 +1,13 @@
+### P2-01-LOAD-04 — VBP Manifest 解析器（2026-12-04，待 CI 验收）
+- 新增 `internal/project/vbp.go`，实现 `ParseVBP(io.Reader)`，解析 key=value 行并保留行号、原始键值和输入顺序。
+- 属性索引按键名大小写不敏感，支持重复属性的有序查询；未知属性不丢弃，便于后续兼容更多 VB6/VBA 工程设置。
+- 识别 Module、Class、Form、UserControl、PropertyPage、Designer、Document 文件声明；统一提取 name/path，Windows 反斜杠路径规范化为 slash。
+- Reference 当前保留原始字符串和声明顺序，尚未拆解 GUID/版本/LCID/路径，也没有进行类型库加载。
+- 文件声明路径拒绝绝对路径、盘符路径和目录穿越；注意 VBP 中 Reference 的内部路径仍是原始数据，不能直接当作已验证文件路径。
+- 新增测试覆盖 BOM、CRLF、重复/未知属性、混合文件类型、引用原文、畸形声明和不安全路径。
+- 实现提交：`f4575abb`；测试提交：`51c1178a`；路径安全修正：`113bea43`。
+- 未取得有效 Go Runner 执行记录；未宣称 gofmt、定向测试、全量测试或 vet 通过。
+
 ### P2-01-LOAD-03 — 递归源码发现与目录装载（2026-12-04，待 CI 验收）
 - 新增 `DiscoverSourceFiles(fsys, root)`：递归扫描 `fs.FS`，只收集 .bas/.cls，扩展名大小写不敏感；忽略 .frm、.vbp、文档等非源码文件。
 - 对发现结果执行显式字典序排序，确保不同文件系统实现下模块注册顺序可复现；扫描错误（包括根目录不存在）直接返回。
