@@ -1,3 +1,12 @@
+## 2026-12-05 — Host ByRef 数组 Fixed metadata 别名冲突
+
+- 新增 `TestStandardModuleHostByRefArrayAliasFixedMetadataMismatchRejectsBeforeRead`，覆盖同一 Host identity 的两个 wrapper 数组 bounds 和 element default 相同、但 Fixed 标志不同的情况；必须在首次 Host Read/Write 前拒绝。
+- 同时断言 identity 每个 wrapper 每次调用只采样一次。
+- 提交：`00288cd2bab197a4aa67128f1d9814f66c1cbf3a`。当前未查到 push workflow run；本地未执行 gofmt、定向测试、`go test ./...` 或 `go vet ./...`，保持未验收。
+- CI 环境仍不可诊断：此前 #5336/#5337 的 Go 1.23 Job 都返回空 steps 与空 logs_url。
+
+---
+
 ## CI 追加核验 — 2026-12-05
 
 - 修正代码提交 `6138625` 对应 Run `47374721449`（#5336）failure；文档提交 `b5f391e` 对应 Run `47374807822`（#5337）failure。
