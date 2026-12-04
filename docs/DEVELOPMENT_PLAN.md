@@ -1704,6 +1704,17 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 在根包 `govba` 建立外部模块可导入的公共 façade；避免将 `internal/ast`、`internal/runtime` 类型泄漏到公共签名。
 - **实现状态：** 内部 HostObject 契约与默认成员调用已提交；外部公共 façade 是下一阶段工作。CI 尚无有效 Runner 日志，待 Go 1.23 验收。
 
+
+### P5-08 — 公开宿主互操作与多项目 Session API
+- [x] 将公开 HostObject 工厂对象适配到解释器的成员读取、方法调用、Let/Set、索引和默认成员协议。
+- [x] 覆盖 VBA 源码通过 `New FactoryName` 创建宿主对象并读写属性、调用方法和默认成员。
+- [x] 在根包公开标准模块注册、项目身份、公开过程调用和稳定 ByRef 变量引用。
+- [x] 在根包公开跨 Session 项目引用注册、直接引用调用及源代码级 `Alias.Module.Procedure` 调用。
+- [ ] 补齐跨项目调用的完整错误上下文、ByRef 类型转换及 Optional/ParamArray 边界用例。
+- [ ] 建立完整 VBA Project 文件装载器，统一模块发现、引用解析、初始化顺序和生命周期。
+- [ ] 为公开 HostObject 补充事件订阅/取消订阅与 WithEvents 桥接。
+- **实现状态：** 根包桥接和 Session 多项目过程调用已提交；GitHub Actions Runner 仍未启动，尚无有效 Go 测试结果。
+
 ### P5-07 — 根包公开嵌入 API
 - [x] 提供不泄漏 internal 类型的公开 Value、CallArgument、AssignmentKind 与 HostObject。
 - [x] 提供基础标量/Decimal/Date/Object/Array/UDT Value 构造和读取，以及跨 API 边界的深拷贝。
