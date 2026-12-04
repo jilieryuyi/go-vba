@@ -158,9 +158,6 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	for inputIndex, input := range supplied {
 		parameterIndex := positions[inputIndex]
 		if parameterIndex < 0 {
-			continue
-		}
-		if parameterIndex < 0 {
 			value := input.Value.Clone()
 			if input.Reference != nil {
 				var err error
