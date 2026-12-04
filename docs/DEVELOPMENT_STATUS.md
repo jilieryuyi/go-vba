@@ -5063,3 +5063,7 @@
 - 新增集成测试：普通变量 ByRef 修改写回、不可赋值表达式拒绝、括号临时值隔离；DispatchRequest 单元测试同步要求 ByRef 槽提供引用句柄。
 - 当前协议为同步调用引用；Adapter 应在 InvokeDispatch 返回前完成写回。异步延迟写回、跨 goroutine 生命周期及并发安全策略尚未定义。
 - 未取得有效 Go 1.23 Runner 测试结果，不能宣称 gofmt/go test/go vet 通过。此前 Actions failure job 未提供 steps/logs；本轮需继续检查最新 CI。
+
+- 补充实现：`resolveLValue` 现在识别已注册 Type Library 属性，将 PropertyGet 作为读取端、PropertyPut/PropertyPutRef 作为写入端，支持将 `host.Value` 这类外部属性直接作为另一个 Automation 调用的 ByRef 实参。索引属性也复用签名绑定后的读写路径。
+- 外部实参映射同步保留 ParamArray 尾部多个位置实参，避免 ByRef 解析阶段与 BoundExternalMember.BindArguments 的参数槽分配不一致。
+- 新增 `TestRegisteredExternalByRefPropertyLValueWritesThroughPropertyPut`，验证 Adapter 对 ByRef 引用的写回经过 Type Library PropertyPut 返回并更新原宿主属性。
