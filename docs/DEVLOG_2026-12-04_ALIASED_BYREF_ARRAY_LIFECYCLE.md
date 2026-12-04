@@ -82,3 +82,11 @@
 - The Property Let value parameter is declared `ByRef Long`; the assignment supplies `values(0).Count`, where `values` is a Variant array containing a UDT. The setter increments the parameter and the caller must observe the field update.
 - This connects the previously tested composite l-value proxy chain to the Property Let invocation path. Existing scalar Property Let ByRef coverage did not combine these two dimensions.
 - Test commit: `193b7bc`. Go tests have not been executed locally; Actions status must be checked separately.
+
+## Property Let ByRef parenthesized actual-argument semantics
+
+- Code inspection found that `assignPropertyWithArguments` resolved a ByRef setter value directly with `resolveLValue`, bypassing `bindProcedureArgumentValue`'s explicit `ParenthesizedExpression` handling.
+- Updated the ByRef value-parameter path to use the shared binder. Parentheses now produce the same forced-temporary/ByVal behavior as ordinary procedure arguments; unparenthesized l-values remain aliased.
+- Kept the ByVal setter path on the already evaluated `value.Clone()` to avoid evaluating side-effecting assignment expressions twice.
+- Added `TestClassPropertyLetParenthesizedByRefValueDoesNotMutateCaller`: the setter mutates its parameter and stores the result; `(sourceValue)` must leave the caller at 10 while the property stores 11.
+- Implementation commit: `ecf07bf`; regression test commit: `a4623ed`. Execution remains pending CI.
