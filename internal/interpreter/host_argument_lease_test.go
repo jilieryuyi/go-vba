@@ -2014,6 +2014,59 @@ func (r *leaseOnlyScalarAlias) AcquireArgumentLease() (func() error, error) {
 	}, nil
 }
 
+
+type leaseScalarAliasWithoutTransactionIdentity struct {
+	*legacyAliasedScalarReference
+	held int
+}
+
+func (r *leaseScalarAliasWithoutTransactionIdentity) AcquireArgumentLease() (func() error, error) {
+	r.held++
+	return func() error { r.held--; return nil }, nil
+}
+
+func TestHostProcedureRejectsScalarLeaseWithoutTransactionIdentityCapability(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostScalarLeaseMissingTransactionIdentity",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "versioned", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "versioned = versioned + 1: leased = leased + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	target := &versionedHostArgumentReference{value: runtime.Long(12)}
+	selected := []string{}
+	versioned := &orderedVersionedScalarAlias{
+		identity: "missing-scalar-transaction", transaction: "host-scalar-tx",
+		name: "versioned", target: target, selected: &selected,
+	}
+	leased := &leaseScalarAliasWithoutTransactionIdentity{
+		legacyAliasedScalarReference: &legacyAliasedScalarReference{
+			identity: "missing-scalar-transaction", target: target,
+		},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostScalarLeaseMissingTransactionIdentity", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: versioned},
+		{Value: runtime.Empty(), Reference: leased},
+	})
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("invoke error = %v, want unsupported argument for missing transaction identity", err)
+	}
+	if len(selected) != 0 || target.compareCalls != 0 || target.writes != 0 {
+		t.Fatalf("versioned operations=%#v CAS/writes=%d/%d, want no access", selected, target.compareCalls, target.writes)
+	}
+	if got, _ := target.value.Int64(); got != 12 {
+		t.Fatalf("Host scalar = %d, want unchanged 12", got)
+	}
+	if leased.held != 0 {
+		t.Fatalf("lease held after rejection = %d, want 0", leased.held)
+	}
+}
+
 func TestHostProcedureRejectsEmptyScalarLeaseTransactionIdentity(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
