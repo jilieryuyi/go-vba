@@ -261,3 +261,89 @@ func TestRegisterExternalMemberBindingRejectsFrozenProjectGraph(t *testing.T) {
 		t.Fatalf("single member registration error = %v, want ErrProjectReferencesFrozen", err)
 	}
 }
+
+ 
+func TestRegisterExternalTypeLibraryPublishesRuntimeConstantsAndEnums(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{RUNTIME-CONSTANTS}", Version: "1.0", LCID: "0"},
+		Name: "RuntimeConstants",
+		Types: []typelib.Type{{
+			Name: "WidgetColor", Kind: typelib.KindEnum,
+			Members: []typelib.Member{
+				{Name: "WidgetRed", Kind: typelib.MemberConstant, Value: int32(4)},
+				{Name: "WidgetBlue", Kind: typelib.MemberConstant, Value: int32(8)},
+			},
+		}},
+		Constants: []typelib.Member{
+			{Name: "WidgetDefaultWidth", Kind: typelib.MemberConstant, Value: int32(640)},
+			{Name: "WidgetFeatureEnabled", Kind: typelib.MemberConstant, Value: true},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register type library: %v", err)
+	}
+
+	for name, want := range map[string]int64{"WidgetRed": 4, "WidgetBlue": 8, "WidgetDefaultWidth": 640} {
+		value, err := ctx.Resolve(name)
+		if err != nil { t.Fatalf("resolve %s: %v", name, err) }
+		got, err := value.Int64()
+		if err != nil || got != want { t.Fatalf("%s = %v, %v; want %d", name, got, err, want) }
+	}
+	enabled, err := ctx.Resolve("WidgetFeatureEnabled")
+	if err != nil { t.Fatal(err) }
+	if got, err := enabled.Bool(); err != nil || !got { t.Fatalf("boolean constant = %v, %v", got, err) }
+
+	qualified, err := ctx.Evaluate(parseExpressionForContext("WidgetColor.WidgetBlue"))
+	if err != nil { t.Fatalf("evaluate qualified Enum member: %v", err) }
+	if got, err := qualified.Int64(); err != nil || got != 8 { t.Fatalf("qualified Enum value = %v, %v", got, err) }
+	enumName, identity, ok := qualified.EnumType()
+	if !ok || enumName != "WidgetColor" || identity != library.Identity.Key() {
+		t.Fatalf("qualified Enum identity = %q, %q, %v", enumName, identity, ok)
+	}
+	if err := ctx.Variables.Assign("WidgetDefaultWidth", runtime.Long(1), ast.LetAssignment); err == nil {
+		t.Fatal("registered type library constant must be immutable")
+	}
+}
+
+func TestRegisterProjectTypeLibrariesPublishesConstantsToReferencedContexts(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{GRAPH-RUNTIME-CONSTANTS}", Version: "1.0", LCID: "0"},
+		Name: "GraphRuntimeConstants",
+		Constants: []typelib.Member{{Name: "GraphAnswer", Kind: typelib.MemberConstant, Value: int32(42)}},
+	}
+	model, err := project.New("Root")
+	if err != nil { t.Fatal(err) }
+	model.TypeLibraries = []*typelib.Library{library}
+	caller := NewEvaluationContext(semantic.ModuleOptions{})
+	target := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := caller.RegisterProjectReference("AutomationLib", target); err != nil { t.Fatal(err) }
+	if err := caller.RegisterProjectTypeLibraries(model); err != nil { t.Fatal(err) }
+	for label, context := range map[string]*EvaluationContext{"caller": caller, "target": target} {
+		value, err := context.Resolve("GraphAnswer")
+		if err != nil { t.Fatalf("%s resolve constant: %v", label, err) }
+		got, err := value.Int64()
+		if err != nil || got != 42 { t.Fatalf("%s constant = %v, %v", label, got, err) }
+	}
+}
+
+func TestRegisterExternalTypeLibraryRejectsUnsupportedConstantAtomically(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{UNSUPPORTED-RUNTIME-CONSTANT}", Version: "1.0", LCID: "0"},
+		Name: "UnsupportedRuntimeConstant",
+		Types: []typelib.Type{{Name: "IUnsupported", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Ping", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+		}}},
+		Constants: []typelib.Member{{Name: "UnsupportedPayload", Kind: typelib.MemberConstant, Value: struct{ N int }{N: 1}}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err == nil {
+		t.Fatal("expected unsupported runtime constant payload to fail")
+	}
+	if ctx.registeredExternalMember(&batchRegistrationHost{}, "Ping", typelib.InvokeMethod) != nil {
+		t.Fatal("callable bindings were partially committed before constant conversion failed")
+	}
+	if _, err := ctx.Resolve("UnsupportedPayload"); err == nil {
+		t.Fatal("unsupported constant must not be visible in the runtime")
+	}
+}
