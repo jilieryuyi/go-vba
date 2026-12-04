@@ -2070,7 +2070,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 同一调用中多个 ByRef 形参绑定到同一显式引用身份时，共享暂存值；同一位置只读取一次、只提交一次，各参数仍保留独立类型约束 cell。
 - [ ] 不同 Host wrapper 共用 identity、但数组 metadata（bounds/rank/fixed/element declaration）冲突时，必须在任何 Host storage Read/Write 前拒绝；identity 每个 ByRef wrapper 每次调用只采样一次（测试已提交，待 Go 1.23 CI 验收）。 已覆盖 Bounds；新增 Fixed 冲突测试待验收。 新增 Variant 数组 ElementTypeIdentity 冲突入口测试待验收。
 - [x] 不同引用保持隔离；混合 ByRef/ByVal 与命名参数重排已有回归；写回失败、已提交引用回滚、回滚错误上报及过程执行错误不提交均有回归覆盖。
-- [x] ByVal Host wrapper 即使与 ByRef wrapper 声明相同 identity，也只读取值快照、不采样 identity、不加入 ByRef stage 且不写回；ByRef identity 每次调用只采样一次（回归已提交，待 CI 验收）。
+- [ ] ByVal Host wrapper 即使与 ByRef wrapper 声明相同 identity，也只读取值快照、不采样 identity、不加入 ByRef stage 且不写回；ByRef identity 每次调用只采样一次（回归已提交，待 CI 验收）。
 - [x] Optional 参数省略和 ParamArray extras 与 ByRef 引用混用；验证未绑定 Optional 不创建引用组、ParamArray 不捕获 ByRef 引用。
 - [x] 显式 Missing 与 Optional ByRef 组合：Missing sentinel 不读取、不写回附带的 Host 引用，后续 ByRef 参数位置与写回保持正确。
 - [x] Optional 默认常量表达式与 ByRef 形参的缺省绑定：默认值在被调过程局部生效，不要求 Host 引用，后续显式 ByRef 参数仍正常写回。
@@ -2081,5 +2081,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - **当前进展：** Runtime 契约 ArgumentReferenceIdentity、Interpreter 共享暂存实现已提交（1f3396e、6f0083f）；清理重复旧 staging 路径（412ac2f）；Property Get/Let/Set 同引用索引参数测试（47ba8d8、f606e2d）；写回失败、回滚失败上报和过程错误不提交测试（a73fc15、ac0aa5e）；Optional 省略与 ParamArray extras 组合测试（aba65d3）；显式 Missing 不触碰 Host 引用的修复/测试（693dab3、630d913）。Optional 默认表达式、ParamArray 空 extras/命名绑定边界测试提交（32309f9、98baf33）；Host ByRef alias 类型预检与冲突矩阵（5b18ac8、d123d60、6f78843、e481202、947e072、d066de5）。CI Run 47356968625 failure，Job 无 steps/logs；不能判定 Go 测试执行情况。
 - **验收：** 定向测试、全量 `go test ./...`、`go vet ./...` 通过；对 Host 无法表达引用身份的情况记录明确限制。
 
-<!-- 2026-12-05 Host ByRef array alias metadata preflight: checklist 533/905 (58.9%). -->
 
+
+
+<!-- 2026-12-05 Host ByRef alias coverage: checklist 533/906 (58.8%); pending CI runner recovery. -->
