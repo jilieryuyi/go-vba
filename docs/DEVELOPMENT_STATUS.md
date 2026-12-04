@@ -1,3 +1,11 @@
+### P2-01-LOAD-03 — 递归源码发现与目录装载（2026-12-04，待 CI 验收）
+- 新增 `DiscoverSourceFiles(fsys, root)`：递归扫描 `fs.FS`，只收集 .bas/.cls，扩展名大小写不敏感；忽略 .frm、.vbp、文档等非源码文件。
+- 对发现结果执行显式字典序排序，确保不同文件系统实现下模块注册顺序可复现；扫描错误（包括根目录不存在）直接返回。
+- 新增 `LoadDirectory`，将目录发现与现有 LoadFiles/LoadSources 原子装载串联；解析错误时仍不发布半成品 Project。
+- 测试覆盖递归子目录、扩展名大小写、无关文件过滤、稳定排序、模块类型和缺失目录/nil FS。
+- 实现提交：`85b48f88`；测试提交：`51517fb6`。
+- 当前未取得有效 Go Runner 执行记录；未宣称 gofmt、定向测试、全量测试或 vet 通过。
+
 ### P2-01-LOAD-02 — fs.FS 文件源提供器与 .bas/.cls 装载（2026-12-04，待 CI 验收）
 - 新增 `SourceProvider` 接口与 `FSProvider`，允许接入 `os.DirFS`、`embed.FS`、ZIP FS 和测试文件系统；核心装载器不依赖具体磁盘实现。
 - 新增 `LoadFiles`：按显式路径读取 .bas/.cls，扩展名大小写不敏感；.bas 映射 StandardModule，.cls 映射 ClassModule；模块名取文件 basename，SourcePath 保留原始 slash 路径。
