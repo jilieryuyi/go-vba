@@ -507,3 +507,94 @@ func TestAutomationEventByRefAliasedArgumentsShareOneSnapshot(t *testing.T) {
 		t.Fatalf("aliased reference final value = %v, %v; want 22", reference.value, err)
 	}
 }
+
+
+type automationEventSharedStorage struct {
+	value runtime.Variant
+	reads int
+	writes int
+}
+
+type automationEventReferenceWrapper struct {
+	storage  *automationEventSharedStorage
+	identity string
+	failNext bool
+}
+
+func (r *automationEventReferenceWrapper) Read() (runtime.Variant, error) {
+	r.storage.reads++
+	return r.storage.value.Clone(), nil
+}
+
+func (r *automationEventReferenceWrapper) Write(value runtime.Variant) error {
+	r.storage.writes++
+	if r.failNext {
+		r.failNext = false
+		return errors.New("wrapped storage write rejected")
+	}
+	r.storage.value = value.Clone()
+	return nil
+}
+
+func (r *automationEventReferenceWrapper) AutomationEventReferenceIdentity() any {
+	return r.identity
+}
+
+func TestAutomationEventByRefDistinctWrappersShareIdentitySnapshotAndOrderedWrites(t *testing.T) {
+	storage := &automationEventSharedStorage{value: runtime.Long(10)}
+	first := &automationEventReferenceWrapper{storage: storage, identity: "storage-1"}
+	second := &automationEventReferenceWrapper{storage: storage, identity: "storage-1"}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{ByReference: true, Direction: "inout", Reference: first},
+		{ByReference: true, Direction: "inout", Reference: second},
+	}
+	updated := []HostCallArgument{{Value: runtime.Long(11)}, {Value: runtime.Long(22)}}
+
+	if err := writeBackAutomationEventArguments("widget", "Changed", parameters, source, updated); err != nil {
+		t.Fatalf("write wrapped aliases: %v", err)
+	}
+	if storage.reads != 1 {
+		t.Fatalf("shared storage snapshots = %d; want exactly 1", storage.reads)
+	}
+	if storage.writes != 2 {
+		t.Fatalf("shared storage writes = %d; want ordered write per parameter (2)", storage.writes)
+	}
+	number, err := storage.value.Int64()
+	if err != nil || number != 22 {
+		t.Fatalf("shared storage final value = %v, %v; want 22", storage.value, err)
+	}
+}
+
+func TestAutomationEventByRefDistinctWrappersRollbackSharedIdentityOnce(t *testing.T) {
+	storage := &automationEventSharedStorage{value: runtime.Long(10)}
+	first := &automationEventReferenceWrapper{storage: storage, identity: "storage-2"}
+	second := &automationEventReferenceWrapper{storage: storage, identity: "storage-2", failNext: true}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{ByReference: true, Direction: "inout", Reference: first},
+		{ByReference: true, Direction: "inout", Reference: second},
+	}
+	updated := []HostCallArgument{{Value: runtime.Long(11)}, {Value: runtime.Long(22)}}
+
+	err := writeBackAutomationEventArguments("widget", "Changed", parameters, source, updated)
+	if err == nil {
+		t.Fatal("expected second wrapper write failure")
+	}
+	if storage.reads != 1 {
+		t.Fatalf("shared storage snapshots = %d; want exactly 1", storage.reads)
+	}
+	if storage.writes != 3 {
+		t.Fatalf("shared storage writes including rollback = %d; want 3", storage.writes)
+	}
+	number, convErr := storage.value.Int64()
+	if convErr != nil || number != 10 {
+		t.Fatalf("shared storage after rollback = %v, %v; want original 10", storage.value, convErr)
+	}
+}
