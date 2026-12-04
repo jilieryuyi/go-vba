@@ -1,3 +1,14 @@
+# 2026-12-04 外部 Property Put/PutRef 单次参数计划
+
+- `evaluateExternalArgumentSlotsWithTrailing` 支持将已由赋值执行器求值的尾随参数纳入同一次 `BindArguments` 计划。Property Put/PutRef 将 RHS 按类型库声明的最终非 LCID/Retval 参数名加入规划，索引表达式仍按源码顺序求值，随后填入 RHS 值并直接 Dispatch。
+- 新增 `externalPropertyValueParameter`，集中确定 Setter RHS 槽位并显式拒绝将 ParamArray 当作 RHS；索引参数与 RHS 的重复名称、未知名称、Optional Missing 和位置/命名规则由同一语义绑定器校验。
+- `assignRegisteredExternalIndexedMember` 和默认属性 Setter 均改为 `assignRegisteredExternalSlots`，不再先单独绑定索引参数再重新绑定追加 RHS。非索引 Setter 继续使用原有单次绑定入口。
+- 已有端到端回归覆盖默认 Property Let/Set、ByRef 索引回写、Optional Missing 和 ParamArray RHS 拒绝；本轮尚未获得可验证的 Go 测试/格式化/vet 结果。
+- 提交：`476b5c60`（统一 Setter RHS 绑定计划）、`07648d43`（默认属性 Setter 接入统一计划）。
+- 下一步：检查 setter 的 RHS 求值时机与索引实参求值顺序，确认赋值执行器是否在构造 lvalue 之前/之后求值 RHS；再为普通命名索引属性补充独立测试，之后推进 Dispatch ByRef 回写和 HRESULT/COM 错误映射。
+
+---
+
 # 2026-12-04 外部 Automation 直接填充最终参数槽位
 
 - 新增 `evaluateExternalArgumentSlots`：先由 `BoundExternalMember.BindArguments` 一次性完成结构规划，再按源码顺序求值，将值、Missing、ByRef 引用和 ParamArray 元素直接写入最终 `BoundExternalArgument` 槽位。
