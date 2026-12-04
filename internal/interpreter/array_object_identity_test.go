@@ -64,3 +64,87 @@ func TestObjectArrayElementAssignmentEnforcesProjectIdentity(t *testing.T) {
 		t.Fatalf("stored array element = %#v, want CRM Customer", object)
 	}
 }
+
+
+func TestByValObjectArrayParameterRetainsIdentityThroughReDimAndErase(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure, Name: "ExerciseCustomers",
+		Parameters: []*ast.Parameter{{
+			Name: "customers", Type: &ast.TypeReference{Name: "Customer"},
+			Passing: ast.ByVal, IsArray: true,
+		}},
+	}
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+		Name: "CustomerService", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{procedure},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim customers() As Customer")); err != nil {
+		t.Fatal(err)
+	}
+	arrayCell, err := ctx.Variables.findVariable("customers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	arrayValue, err := arrayCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("foreignCustomer", runtime.ObjectValue(&arrayIdentityTestObject{
+		name: "Customer", identity: "project.billing::customer",
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("ownCustomer", runtime.ObjectValue(&arrayIdentityTestObject{
+		name: "Customer", identity: "project.crm::customer",
+	})); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name string
+		body string
+		want error
+	}{
+		{
+			name: "ReDim rejects foreign project element",
+			body: "ReDim customers(0 To 1)\nSet customers(0) = foreignCustomer",
+			want: ErrObjectTypeMismatch,
+		},
+		{
+			name: "ReDim Preserve rejects foreign project element",
+			body: "ReDim customers(0 To 1)\nReDim Preserve customers(0 To 3)\nSet customers(3) = foreignCustomer",
+			want: ErrObjectTypeMismatch,
+		},
+		{
+			name: "Erase and ReDim reject foreign project element",
+			body: "ReDim customers(0 To 1)\nErase customers\nReDim customers(0 To 0)\nSet customers(0) = foreignCustomer",
+			want: ErrObjectTypeMismatch,
+		},
+		{
+			name: "same project element remains assignable",
+			body: "ReDim customers(0 To 0)\nSet customers(0) = ownCustomer",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			procedure.Body = parseStatementsForContext(tc.body)
+			_, callErr := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+				cell: arrayCell, value: arrayValue,
+			}})
+			if tc.want != nil && !errors.Is(callErr, tc.want) {
+				t.Fatalf("procedure error = %v, want %v", callErr, tc.want)
+			}
+			if tc.want == nil && callErr != nil {
+				t.Fatalf("same-project object array assignment failed: %v", callErr)
+			}
+		})
+	}
+}
