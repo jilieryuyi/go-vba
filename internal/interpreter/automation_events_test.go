@@ -95,7 +95,12 @@ func TestWithEventsAutomationEventWritesBackByRefArgument(t *testing.T) {
 	}
 	reference := &automationEventTestReference{value: runtime.Long(10)}
 	if err := source.fire([]runtime.AutomationEventArgument{{
-		Value: runtime.Long(10), ByReference: true, Reference: reference,
+		Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: reference,
+	}}); err != nil {
+		t.Fatalf("dispatch Automation event: %v", err)
+	}
+	if err := source.fire([]runtime.AutomationEventArgument{{
+		Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: reference,
 	}}); err != nil {
 		t.Fatalf("dispatch Automation event: %v", err)
 	}
@@ -105,6 +110,23 @@ func TestWithEventsAutomationEventWritesBackByRefArgument(t *testing.T) {
 	}
 	number, err := got.Int64()
 	if err != nil || number != 15 {
-		t.Fatalf("ByRef event argument = %v, %v; want 15", got, err)
+		t.Fatalf("ByRef [in,out] event argument = %v, %v; want 15", got, err)
+	}
+
+	// A source [in] argument may be passed to a VBA ByRef handler through a
+	// temporary cell, but must not be written back to the host.
+	inputOnly := &automationEventTestReference{value: runtime.Long(20)}
+	if err := source.fire([]runtime.AutomationEventArgument{{
+		Value: runtime.Long(20), ByReference: true, Direction: "in", Reference: inputOnly,
+	}}); err != nil {
+		t.Fatalf("dispatch input-only Automation event: %v", err)
+	}
+	got, err = inputOnly.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	number, err = got.Int64()
+	if err != nil || number != 20 {
+		t.Fatalf("ByRef [in] event argument = %v, %v; want unchanged 20", got, err)
 	}
 }
