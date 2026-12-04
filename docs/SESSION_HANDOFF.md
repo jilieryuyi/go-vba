@@ -1,3 +1,11 @@
+## 2026-12-04 — Host 数组别名 metadata 一致性
+
+- 提交 cce1027：同一 Host reference identity 被多个 ByRef 数组参数引用时，除了校验参数声明类型，还必须保证所有参数看到同一份 storage contract。现在在第一次 Host Read 之前比较 Fixed/Dynamic、Bounds/rank、元素 Variant subtype、Enum/UDT identity、Object 元素类型及 identity。
+- 提交 1946d57：新增 metadata 一致性回归测试，覆盖 Bounds、rank、Fixed、元素 subtype、Enum identity、Object identity 差异；同时补齐此前 Enum/UDT 测试使用 semantic 包但缺少 import 的问题。
+- 此轮仍未完成 Host 数组端到端生命周期验收。下一步必须实现/测试同引用多参数共享、元素写回、ReDim/Erase、写回失败回滚，并确认 Host 读写次数。Actions Runner 未分配时不能声称测试通过。
+
+---
+
 ## 2026-12-04 — Host ByRef Array 首轮 staging
 
 - 提交 26852a0：Host ByRef 数组参数开始接入现有事务 staging。要求参数引用实现 `runtime.ArrayArgumentReference`；先读取并验证声明 metadata，再读取 Host storage。
