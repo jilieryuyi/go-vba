@@ -1736,9 +1736,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 扩展 Library.Validate：校验 TypeKind/MemberKind/InvokeKind/ParameterDirection、retval 与 LCID 冲突、库级常量类别及重名。
 - [x] runtime 增加 NamedArgument / NamedMemberInvoker 中立调用接口；interpreter 在调用宿主对象时保留位置参数与命名参数名称，交给 Adapter 绑定。
 - [x] 增加命名参数宿主调用测试，并保留不支持命名参数的旧宿主对象拒绝行为。
-- [ ] 将语义绑定结果（Type/Member/DISPID/InvokeKind）传递给运行时调用层；当前调用协议只传成员名称和参数，不会自动携带 typelib 元数据。
-- [ ] 为 ByRef 命名参数建立引用/l-value 传递协议及回写机制；当前 NamedArgument 仅携带 Variant 值。
-- [ ] 实现 Property Get/Let/Set 与 DISPID 调度、COM VARIANT 参数转换和真实 TypeLib Provider。
+- [x] 将语义绑定结果（Type/Member/DISPID/InvokeKind）传递给运行时调用层，注册绑定已接入 DispatchRequest。
+- [x] 为 ByRef 命名参数建立引用/l-value 传递协议及回写机制，保留命名参数与真实存储引用。
+- [x] 实现 Property Get/Let/Set 与 DISPID 调度；COM VARIANT 全类型转换和真实 TypeLib Provider 仍由后续任务覆盖。
 - [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
 - 实现/测试提交：`092ba4aa`、`ab7eeb32`、`c327ec50`、`765472c0`、`9f90fdd2`、`ba2cf531`、`e9197be9`、`9d4ba126`、`a4dfd62e`。
 
@@ -1761,7 +1761,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 实现 ParamArray 收集及未知参数、重复参数、过量位置参数、缺少必需参数诊断。
 - [x] 建立 BoundExternalMember 参数槽到 runtime.DispatchRequest 的严格转换边界（仍未连接 EvaluationContext 的自动 receiver 解析）。
 - [ ] 将 opaque 参数值转换为 runtime.Variant，并落实 Optional Default/LCID/retval 的 Adapter 策略。
-- [ ] 建立 ByRef l-value 引用槽和调用后回写协议。
+- [x] 建立 ByRef l-value 引用槽和调用后回写协议。
 - [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
 - **实现/测试提交：** `1cde2211`、`5b4d6823`、`c02a8ce1`。测试已提交，CI 验收待有效 Runner。
 
@@ -1792,7 +1792,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 解释器优先调用可选 DispatchMemberInvoker，并保留旧接口 fallback。
 - [x] 增加解释器端到端测试验证 Dispatch 优先级及参数顺序。
 - [x] 提供 BuildExternalDispatchRequest，将 BoundExternalMember/BoundExternalArgument 映射到 DispatchRequest，传递 DISPID/InvokeKind/参数标志/默认值/ParamArray。
-- [ ] 实现 Property Get / Put / PutRef 分派路径及 ByRef 写回。
+- [x] 实现 Property Get / Put / PutRef 分派路径及 ByRef 写回。
 - [ ] Go 定向测试与全量测试实际通过。
 - **提交：** `6270af36`、`7a8b0d7a`、`4f6bc726`。
 
@@ -1802,9 +1802,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 仅通过宿主对象的 runtime.ObjectTypeProvider.VBATypeName 与 Type Library Type.Name 精确匹配，不按全局成员名猜测。
 - [x] 将注册成员的 VBA 方法调用接入 DispatchMemberInvoker，按 Type Library 参数顺序绑定命名/位置参数，并传递 DISPID、库/类型身份、InvokeKind。
 - [x] 将常见 Type Library 默认值（Variant、nil、bool、string、整数、浮点、time.Time）安全转换为 runtime.Variant；不支持的 opaque payload 明确报错。
-- [ ] 将 Property Get 成员读取接入 DispatchInvokePropertyGet。
-- [ ] 将 Property Let/Set 赋值接入 DispatchInvokePropertyPut/PropertyPutRef，并覆盖索引属性。
-- [ ] 建立外部调用 ByRef LValue 引用槽与调用后写回。
+- [x] 将 Property Get 成员读取接入 DispatchInvokePropertyGet。
+- [x] 将 Property Let/Set 赋值接入 DispatchInvokePropertyPut/PropertyPutRef，并覆盖索引属性。
+- [x] 建立外部调用 ByRef LValue 引用槽与调用后写回。
 - [ ] Go 1.23 Runner 执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
 - **当前边界：** 调用方需先从 ProjectScopes.ResolveExternalMember 得到 semantic.Symbol，再注册到 EvaluationContext；尚未自动将 ProjectScopes 注入执行上下文，也未自动解析 receiver 静态类型。
 
@@ -1816,3 +1816,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 支持同一 Property 的 Get/Let/Set 多个 InvokeKind 元数据项，并按访问操作选择对应绑定。
 - [ ] 为 Property Put/PutRef 增加默认成员及完整索引参数回归覆盖（setter value 参数已按 Type Library 名称传递）。
 - [ ] 建立外部调用 ByRef LValue 引用槽与调用后写回。
+
+
+### P2-02-AUTOMATION-12 — 外部 Automation ByRef 引用与回写（2026-12-04）
+- [x] runtime 定义 typelib-neutral DispatchReference 读写接口，DispatchArgument 携带真实引用句柄。
+- [x] semantic ExternalArgument/BoundExternalArgument 在命名/位置参数绑定过程中保留引用对象。
+- [x] interpreter 根据 Type Library ByReference 元数据通过 resolveLValue 解析调用方存储，并在 Dispatch 后由 Adapter 写回原变量/属性/数组元素。
+- [x] 遵循 VBA 括号强制 ByVal 语义：给 ByRef 参数传入括号表达式时创建隔离临时存储，不污染调用方变量。
+- [x] 对 ByRef 缺少引用句柄、非可赋值表达式及常量参数进行拒绝；写回复用变量的类型转换、对象引用与属性存储校验。
+- [ ] Go 1.23 定向测试、gofmt、go test ./... 与 go vet ./... 在可读 CI Runner 中实际通过。
+- **边界：** Adapter 必须通过 DispatchArgument.Reference.Read/Write 操作真实引用；只读 Value 或 ByReference 标志不能完成回写。写回发生在 Adapter 调用期间，若 Adapter 返回后才异步写入，则不属于当前同步引用协议。
