@@ -3507,3 +3507,14 @@
 - 下一步：补齐装载器的文件系统边界和可测试的 SourceProvider；先定义 .bas/.cls/.frm/.vbp 元数据模型，明确 UTF-8/Windows-1252/本地代码页的解码策略，再引入目录装载与引用图解析。
 - 验收：当前没有 Go Runner 实际测试证据；执行 gofmt、project/parser/lexer 定向测试、go test ./...、go vet ./... 后更新状态。
 
+## 2026-12-04 — P2-01-LOAD-02 fs.FS 文件源装载
+
+- 新增 `internal/project/filesystem.go`：`SourceProvider.ReadFile`、`FSProvider{FS fs.FS}`、`LoadFiles(name, guid, provider, paths)`。
+- 仅支持明确列出的 .bas/.cls；扩展名大小写不敏感，分别映射 StandardModule/ClassModule，模块名由 basename 得到，SourcePath 原样保留。
+- UTF-8 BOM 剥离；非法 UTF-8 拒绝并要求调用者先完成旧代码页解码。没有做不可靠的编码自动探测。
+- .frm/.vbp 目前显式拒绝，避免错误解析窗体设计内容；不包含目录自动发现、VBP 元数据、References 或旧代码页转换。
+- 测试使用 `testing/fstest.MapFS`，覆盖混合文件加载、BOM、扩展名/路径校验、编码失败、缺失文件和 nil provider。
+- 提交：`4b6ec4dc`（实现）、`7e02b34b`（测试）。
+- 验收仍待有效 Go Runner；需要执行 `gofmt -l .`、`go test ./internal/project ./internal/parser ./internal/lexer`、`go test ./...`、`go vet ./...`。
+- 下一步：实现目录扫描时只纳入受支持文件并稳定排序；随后设计独立 VBP parser，把 project name/GUID/Module/Class/Document/Reference 元数据解析为 manifest，再将 manifest 交给现有 LoadFiles。不要在此阶段解析 .frm 的控件二进制/设计片段。
+
