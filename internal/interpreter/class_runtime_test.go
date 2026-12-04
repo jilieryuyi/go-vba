@@ -2234,6 +2234,15 @@ func newHostByRefAliasTestInstance(t *testing.T) *classInstance {
 				},
 				Body: parseStatementsForContext("first = first + 1: second = second + 1"),
 			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "MutateMixed",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("first = first + 1: second = second + 1"),
+			},
 		},
 	}
 	if err := ctx.RegisterClassModule(module); err != nil {
@@ -2258,8 +2267,8 @@ func TestHostByRefArgumentsWithSameIdentityShareStagedStorage(t *testing.T) {
 	instance := newHostByRefAliasTestInstance(t)
 	reference := &identityTestArgumentReference{identity: "caller-cell-1", value: runtime.Long(10)}
 	result, updated, err := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
-		{Name: "first", Value: runtime.Long(-1), Reference: reference},
 		{Name: "second", Value: runtime.Long(-2), Reference: reference},
+		{Name: "first", Value: runtime.Long(-1), Reference: reference},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -2299,5 +2308,23 @@ func TestHostByRefArgumentsWithoutIdentityRemainIndependent(t *testing.T) {
 	}
 	if got, _ := second.value.Int64(); got != 21 {
 		t.Fatalf("second reference = %d, want 21", got)
+	}
+}
+
+func TestHostByRefAliasDoesNotCaptureByValParameter(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	reference := &identityTestArgumentReference{identity: "caller-cell-mixed", value: runtime.Long(10)}
+	_, _, err := instance.InvokeMemberWithNamedArguments("MutateMixed", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(-1), Reference: reference},
+		{Name: "second", Value: runtime.Long(10), Reference: reference},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := reference.value.Int64(); got != 11 {
+		t.Fatalf("ByRef caller value = %d, want 11; ByVal parameter must not join the alias group", got)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("ByRef reference reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
 	}
 }
