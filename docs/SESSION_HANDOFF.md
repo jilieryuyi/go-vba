@@ -1,3 +1,14 @@
+## 2026-12-04 — 下一轮：Missing 语义与 ByRef 声明类型契约
+
+- 本轮新增 Optional/ParamArray 组合测试提交 `aba65d3`：省略 Optional Variant ByRef 后传后续命名 ByRef 参数；ParamArray extras 与首个 ByRef 引用混用，验证 ParamArray 不参与引用暂存。
+- 已有事务失败测试提交 `a73fc15`、`ac0aa5e`：Host Write 失败回滚、回滚失败错误上报、过程执行错误不提交任何 Host 引用。
+- 下一步补显式 `Missing` 与 Optional 默认值表达式：区分 omitted Optional、显式 Missing（若当前 Host API 能表示）和真正传入 Variant Empty/Null；核对更新参数快照和位置映射。
+- 补 ParamArray 零个/多个 extras、位置参数转命名参数后的非法额外参数、ParamArray 不能被命名绑定等边界，避免仅覆盖两个 extras 就视为完整兼容。
+- 随后处理同一 ArgumentReferenceIdentity 被不同 ByRef 声明类型共享的问题。AST TypeReference 有 Name/IsObject/IsVariant/FixedLength，Parameter 有 IsArray；当前 Host 引用契约没有静态存储类型。不可猜测类型兼容规则；先确定是否扩展可选存储类型接口，或对冲突声明 fail closed，并建立 Long/Double、Long/Variant、Object/Variant、数组/标量矩阵。
+- CI 仍无可观测 Go Runner：Run `47355025878` Job `145117133198` 无 steps，日志 BlobNotFound；`aba65d3` 暂无 workflow run。本地未运行 Go 测试。
+
+---
+
 ## 2026-12-04 — 下一轮：Optional/ParamArray 与 ByRef 引用类型契约
 
 - 已完成 Host ByRef 共享 staging 的重复旧逻辑清理（`412ac2f`），Property Get/Let/Set 三条 Host API 路径的索引参数别名测试（`47ba8d8`、`f606e2d`）。
