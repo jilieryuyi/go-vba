@@ -8263,3 +8263,12 @@
 - 新增 `TestMapErrorHostWrapperCopiesNestedCallStack`，确保修改映射结果不会修改原始嵌套错误的调用栈。
 - 实现提交：`cb66d9296b13f13bf3d488b68dda7ee589acccd5`；回归测试最终提交：`1897e56cdf86b8f268f66ab3c1e32367e38564a4`；日志：`dcf30477c31b1c2ef1557dbd6a18594a496b52a7`。
 - 本轮未执行本地 Go 测试；CI 尚待实际 Runner 执行结果。
+
+
+## 2026-12-05 — Nested HostError metadata propagation
+
+- `runtime.MapError` now maps the wrapped cause first, then overlays explicitly supplied metadata from each HostError layer. Outer non-empty metadata takes precedence; omitted fields retain inner adapter/runtime metadata.
+- RuntimeError CallStack is independently copied during each merge.
+- Regression coverage: `TestMapErrorNestedHostWrappersMergeMetadataOuterWins`.
+- Implementation: `47795c82d98eaa4c572f39d9d7af13054c53515f`; test: `cdcf882d4a6b5b0cfa256ed5616685b54b7d9ea7`; devlog: `ad89473ebc4dfa8844606a4354a055f98b5352ae`.
+- Local tests not run; CI runner execution remains unverified.
