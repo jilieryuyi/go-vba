@@ -1653,6 +1653,10 @@ func TestExternalIndexedSetterPreflightRejectsBeforeIndexAndRHS(t *testing.T) {
 	for _, source := range []string{
 		"items(unknown:=NextIndex()) = NextValue()",
 		"items.Item(unknown:=NextIndex()) = NextValue()",
+		"items(index:=NextIndex(), NextValue()) = 0",
+		"items.Item(index:=NextIndex(), NextValue()) = 0",
+		"items(index:=NextIndex(), INDEX:=NextValue()) = 0",
+		"items.Item(index:=NextIndex(), INDEX:=NextValue()) = 0",
 	} {
 		t.Run(source, func(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
