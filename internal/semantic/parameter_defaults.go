@@ -2,6 +2,7 @@ package semantic
 
 import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 	"github.com/jilieryuyi/go-vba/internal/source"
 )
 
@@ -106,6 +107,8 @@ func isConstantDefaultSymbolWithReferences(symbol *Symbol, scope *Scope, visitin
 		scope = symbol.DeclarationScope
 	}
 	switch symbol.Kind {
+	case ExternalMemberSymbol:
+		return symbol.ExternalMember != nil && symbol.ExternalMember.Kind == typelib.MemberConstant
 	case ConstantSymbol:
 		declaration, ok := symbol.Node.(*ast.ConstantDeclaration)
 		if !ok || declaration == nil || declaration.Value == nil || visiting[symbol] {
