@@ -151,6 +151,177 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 			}
 		}
 	}
+
+	// A referenced Class can itself expose fields, parameters, return values,
+	// or local declarations typed by another referenced project. Walk the
+	// discovered Class graph before registering any Class so all dependent
+	// Enum/UDT/Class runtime declarations are available during validation.
+	analysesByIdentity := map[string]*semantic.ProjectAnalysis{model.Identity(): analysis}
+	processedClasses := make(map[string]bool)
+	for {
+		progress := false
+		identitiesToScan := make([]string, 0, len(classModulesByIdentity))
+		for identity := range classModulesByIdentity {
+			identitiesToScan = append(identitiesToScan, identity)
+		}
+		sort.Strings(identitiesToScan)
+		for _, identity := range identitiesToScan {
+			sourceProject := projectsByIdentity[identity]
+			if sourceProject == nil {
+				continue
+			}
+			sourceAnalysis := analysesByIdentity[identity]
+			if sourceAnalysis == nil {
+				var analysisErr error
+				sourceAnalysis, analysisErr = semantic.AnalyzeProjectSemantics(sourceProject)
+				if analysisErr != nil {
+					return fmt.Errorf("analyze referenced project %s while resolving Class dependencies: %w", sourceProject.Name, analysisErr)
+				}
+				analysesByIdentity[identity] = sourceAnalysis
+			}
+			for _, classModule := range classModulesByIdentity[identity] {
+				classKey := identity + "." + normalizeIdentifier(classModule.Name)
+				if processedClasses[classKey] {
+					continue
+				}
+				processedClasses[classKey] = true
+				progress = true
+				var references []*ast.TypeReference
+				for _, declaration := range classModule.Declarations {
+					references = appendDeclarationTypeReferences(references, declaration)
+					if procedure, ok := declaration.(*ast.ProcedureDeclaration); ok && procedure != nil {
+						references = collectStatementTypeReferences(references, procedure.Body)
+					}
+				}
+				references = collectStatementTypeReferences(references, classModule.Body)
+				for _, typeReference := range references {
+					if typeReference == nil || typeReference.IsObject || typeReference.IsVariant {
+						continue
+					}
+					typeName := strings.TrimSpace(typeReference.Name)
+					typeKey := normalizeIdentifier(typeName)
+					if typeKey == "" {
+						continue
+					}
+					if _, localErr := sourceAnalysis.Scopes.ResolveTypeReference(classModule.Name, typeReference); localErr == nil {
+						continue
+					} else if !errors.Is(localErr, semantic.ErrUnknownType) {
+						return fmt.Errorf("resolve local Class dependency %s in %s.%s: %w", typeName, sourceProject.Name, classModule.Name, localErr)
+					}
+					symbol, resolveErr := sourceAnalysis.References.ResolveUnqualified(typeName)
+					if resolveErr != nil {
+						return fmt.Errorf("resolve referenced Class dependency %s from %s.%s: %w", typeName, sourceProject.Name, classModule.Name, resolveErr)
+					}
+					if symbol == nil {
+						continue
+					}
+					dependencyIdentity := symbol.ProjectIdentity + "." + strings.ToLower(symbol.Kind.String()) + "." + typeKey
+					if seen[dependencyIdentity] {
+						continue
+					}
+					dependencyAlias := ""
+					for _, reference := range sourceProject.References {
+						if reference.Target != nil && reference.Target.Identity() == symbol.ProjectIdentity {
+							dependencyAlias = reference.Name
+							break
+						}
+					}
+					switch symbol.Kind {
+					case semantic.EnumSymbol:
+						target := projectsByIdentity[symbol.ProjectIdentity]
+						if target == nil {
+							for _, reference := range sourceProject.References {
+								if reference.Target != nil && reference.Target.Identity() == symbol.ProjectIdentity {
+									target = reference.Target
+									projectsByIdentity[symbol.ProjectIdentity] = target
+									aliasesByIdentity[symbol.ProjectIdentity] = reference.Name
+									break
+								}
+							}
+						}
+						if target == nil {
+							return fmt.Errorf("referenced Enum %s is exported by unknown project identity %s", typeName, symbol.ProjectIdentity)
+						}
+						var ownerModule *ast.Module
+						for _, candidate := range target.Modules {
+							if candidate != nil && candidate.Syntax != nil && strings.EqualFold(candidate.Name, symbol.ModuleName) {
+								ownerModule = candidate.Syntax
+								break
+							}
+						}
+						if ownerModule == nil {
+							return fmt.Errorf("referenced Enum %s has no owner module %s in project %s", typeName, symbol.ModuleName, target.Name)
+						}
+						resolved := semantic.ResolvedType{Name: symbol.Name, Kind: semantic.EnumType, Symbol: symbol, ProjectIdentity: symbol.ProjectIdentity, ModuleName: symbol.ModuleName}
+						if err := context.ImportReferencedEnum(resolved, ownerModule); err != nil {
+							return fmt.Errorf("auto-import Class dependency Enum %s: %w", typeName, err)
+						}
+						seen[dependencyIdentity] = true
+					case semantic.UserTypeSymbol:
+						if dependencyAlias == "" {
+							return fmt.Errorf("referenced UDT %s has no project reference alias", typeName)
+						}
+						if err := context.ImportReferencedUserTypeGraphFromResolver(sourceAnalysis.References, dependencyAlias, symbol.ModuleName, symbol.Name); err != nil {
+							return fmt.Errorf("auto-import Class dependency UDT %s: %w", typeName, err)
+						}
+						seen[dependencyIdentity] = true
+					case semantic.ClassSymbol:
+						target := projectsByIdentity[symbol.ProjectIdentity]
+						if target == nil {
+							for _, reference := range sourceProject.References {
+								if reference.Target != nil && reference.Target.Identity() == symbol.ProjectIdentity {
+									target = reference.Target
+									projectsByIdentity[symbol.ProjectIdentity] = target
+									aliasesByIdentity[symbol.ProjectIdentity] = reference.Name
+									break
+								}
+							}
+						}
+						if target == nil {
+							return fmt.Errorf("referenced Class %s is exported by unknown project identity %s", typeName, symbol.ProjectIdentity)
+						}
+						dependency, found := target.FindModule(symbol.Name)
+						if !found || dependency.Syntax == nil || dependency.Kind != ast.ClassModule {
+							return fmt.Errorf("referenced Class %s has no Class Module in project %s", typeName, target.Name)
+						}
+						if classModuleNamesByIdentity[symbol.ProjectIdentity] == nil {
+							classModuleNamesByIdentity[symbol.ProjectIdentity] = make(map[string]bool)
+						}
+						var collect func(*ast.Module) error
+						collect = func(candidate *ast.Module) error {
+							if candidate == nil || candidate.Kind != ast.ClassModule {
+								return fmt.Errorf("referenced Class dependency is not a Class Module")
+							}
+							candidateKey := normalizeIdentifier(candidate.Name)
+							if classModuleNamesByIdentity[symbol.ProjectIdentity][candidateKey] {
+								return nil
+							}
+							classModuleNamesByIdentity[symbol.ProjectIdentity][candidateKey] = true
+							classModulesByIdentity[symbol.ProjectIdentity] = append(classModulesByIdentity[symbol.ProjectIdentity], candidate)
+							for _, interfaceName := range candidate.Implements {
+								interfaceModule, ok := target.FindModule(interfaceName)
+								if !ok || interfaceModule.Syntax == nil || interfaceModule.Kind != ast.ClassModule {
+									return fmt.Errorf("Class %s implements missing Class %s in project %s", candidate.Name, interfaceName, target.Name)
+								}
+								if err := collect(interfaceModule.Syntax); err != nil {
+									return err
+								}
+							}
+							return nil
+						}
+						if err := collect(dependency.Syntax); err != nil {
+							return err
+						}
+						seen[dependencyIdentity] = true
+					}
+				}
+			}
+		}
+		if !progress {
+			break
+		}
+	}
+
 	identities := make([]string, 0, len(classModulesByIdentity))
 	for identity := range classModulesByIdentity {
 		identities = append(identities, identity)
