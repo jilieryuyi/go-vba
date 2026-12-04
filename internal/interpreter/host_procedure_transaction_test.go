@@ -233,3 +233,131 @@ func TestHostProcedureArrayPartialWriteFailureRestoresValueAndMetadata(t *testin
 		t.Fatalf("later marker was written %d times after first-stage failure; want 0", markerRef.writes)
 	}
 }
+
+
+type transactionalHostArrayAliasReference struct {
+	storage *hostArrayLifecycleTestReference
+	identity string
+	arrayIdentity string
+	identityCalls int
+	metadataCalls int
+}
+
+func (r *transactionalHostArrayAliasReference) Read() (runtime.Variant, error) {
+	return r.storage.Read()
+}
+
+func (r *transactionalHostArrayAliasReference) Write(value runtime.Variant) error {
+	return r.storage.Write(value)
+}
+
+func (r *transactionalHostArrayAliasReference) ArgumentReferenceIdentity() string {
+	r.identityCalls++
+	return r.identity
+}
+
+func (r *transactionalHostArrayAliasReference) ArrayStorageIdentity() string {
+	return r.arrayIdentity
+}
+
+func (r *transactionalHostArrayAliasReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	r.metadataCalls++
+	return r.storage.ArrayMetadata()
+}
+
+func TestHostProcedureDistinctArrayAliasWrappersReDimAndWriteBackOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayDistinctAliasWrappers",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("ResizeThroughAlias", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve first(-1 To 3): second(3) = second(3) + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := value.SetArrayAt([]int64{0}, runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := value.SetArrayAt([]int64{1}, runtime.Long(20)); err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "distinct-wrapper-array-storage",
+		value: value,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	first := &transactionalHostArrayAliasReference{
+		storage: storage,
+		identity: storage.identity,
+		arrayIdentity: storage.identity,
+	}
+	second := &transactionalHostArrayAliasReference{
+		storage: storage,
+		identity: storage.identity,
+		arrayIdentity: storage.identity,
+	}
+
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayDistinctAliasWrappers", "ResizeThroughAlias", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("invoke with distinct wrappers for one Host array: %v", err)
+	}
+	if storage.reads != 1 || storage.writes != 1 {
+		t.Fatalf("shared Host array reads/writes = %d/%d, want 1/1", storage.reads, storage.writes)
+	}
+	if first.identityCalls != 1 || second.identityCalls != 1 {
+		t.Fatalf("ByRef identity calls = %d/%d, want 1/1", first.identityCalls, second.identityCalls)
+	}
+	if first.metadataCalls+second.metadataCalls != 1 {
+		t.Fatalf("opt-in metadata calls = %d/%d, want exactly one shared snapshot", first.metadataCalls, second.metadataCalls)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 3}}
+	gotBounds, err := storage.value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(gotBounds, wantBounds) || !reflect.DeepEqual(storage.metadata.Bounds, wantBounds) {
+		t.Fatalf("Host bounds/value metadata = %#v/%#v, want %#v", gotBounds, storage.metadata.Bounds, wantBounds)
+	}
+	for index, want := range map[int64]int64{0: 10, 1: 20, 3: 1} {
+		got, getErr := storage.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatalf("read Host array(%d): %v", index, getErr)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("Host array(%d) = %v, %v; want %d", index, got, numberErr, want)
+		}
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated arguments = %d, want 2", len(updated))
+	}
+	for i := range updated {
+		if updated[i].Value.Kind() != runtime.ArrayKind {
+			t.Fatalf("updated alias %d kind = %s, want Array", i, updated[i].Value.Kind())
+		}
+		bounds, boundsErr := updated[i].Value.ArrayBounds()
+		if boundsErr != nil || !reflect.DeepEqual(bounds, wantBounds) {
+			t.Fatalf("updated alias %d bounds = %#v, %v; want %#v", i, bounds, boundsErr, wantBounds)
+		}
+		value, valueErr := updated[i].Value.ArrayAt([]int64{3})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		if number, numberErr := value.Int64(); numberErr != nil || number != 1 {
+			t.Fatalf("updated alias %d element 3 = %v, %v; want 1", i, value, numberErr)
+		}
+	}
+}
