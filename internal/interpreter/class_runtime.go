@@ -1756,6 +1756,27 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		positions[target] = inputIndex
 		assigned[target] = true
 	}
+	// Snapshot caller-owned ByRef values before normal parameter binding so
+	// stale Value snapshots supplied by an adapter cannot override live storage.
+	referenceSnapshots := make([]runtime.Variant, len(parameters))
+	hasReferenceSnapshot := make([]bool, len(parameters))
+	for parameterIndex, inputIndex := range positions {
+		if inputIndex < 0 || parameterIndex >= len(parameters) {
+			continue
+		}
+		parameter := parameters[parameterIndex]
+		reference := supplied[inputIndex].Reference
+		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil {
+			continue
+		}
+		current, readErr := reference.Read()
+		if readErr != nil {
+			return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
+		}
+		referenceSnapshots[parameterIndex] = current.Clone()
+		hasReferenceSnapshot[parameterIndex] = true
+		values[parameterIndex] = current.Clone()
+	}
 	values = append(values, extras...)
 	bound, _, err := o.bindHostMemberArguments(procedure, values)
 	if err != nil {
@@ -1780,12 +1801,12 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil {
 			continue
 		}
-		original, readErr := reference.Read()
-		if readErr != nil {
-			return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
+		if !hasReferenceSnapshot[parameterIndex] {
+			continue
 		}
-		// Build the parameter cell from the same snapshot that will be used
-		// for rollback, avoiding a double-read race with mutable host storage.
+		original := referenceSnapshots[parameterIndex]
+		// Build the parameter cell from the same snapshot used for binding
+		// and rollback, avoiding a second read of mutable host storage.
 		boundArgument, bindErr := o.hostMemberArgumentWithReference(parameter, original, nil)
 		if bindErr != nil {
 			return runtime.Variant{}, updated, bindErr
@@ -1811,7 +1832,6 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	// Commit each reference once. If a host write fails, restore references
 	// already committed in this call on a best-effort basis and report rollback
 	// failures explicitly rather than silently claiming atomicity.
-	committed := 0
 	for i := range stagedWrites {
 		write := &stagedWrites[i]
 		write.value = write.cell.value.Clone()
@@ -1824,7 +1844,6 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			}
 			return result, updated, fmt.Errorf("write ByRef argument %d: %w%s", write.inputIndex+1, writeErr, rollbackErr)
 		}
-		committed++
 	}
 	for parameterIndex, inputIndex := range positions {
 		if inputIndex >= 0 && parameterIndex < len(bound) && bound[parameterIndex].cell != nil {
