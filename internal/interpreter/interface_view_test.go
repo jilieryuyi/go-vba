@@ -665,8 +665,13 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	contract := &ast.Module{
-		Name: "IHostIndexed", Kind: ast.ClassModule,
+		Name: "IHostIndexed", Kind: ast.ClassModule,\n\t\tAttributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
 		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("1")}},
+				ReturnType: longType,
+			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
 				Parameters: []*ast.Parameter{
@@ -687,6 +692,11 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 		Name: "HostIndexedStore", Kind: ast.ClassModule, Implements: []string{"IHostIndexed"},
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IHostIndexed_Item",
+				Parameters: []*ast.Parameter{{Name: "slot", Type: longType, Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("1")}},
+				ReturnType: longType, Body: parseStatementsForContext("_IHostIndexed_Item = mValue + slot"),
+			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IHostIndexed_Item",
 				Parameters: []*ast.Parameter{
@@ -754,5 +764,17 @@ func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
 	}
 	if number, _ := got.Int64(); number != 51 {
 		t.Fatalf("stored property value with Optional default = %d, want 51", number)
+	}
+	if name, err := hostObject.DefaultMemberName(); err != nil || name != "Item" {
+		t.Fatalf("interface default member = %q, err = %v; want Item", name, err)
+	}
+	defaultResult, _, err := hostObject.InvokeDefaultMemberWithNamedArguments([]HostCallArgument{
+		{Name: "index", Value: runtime.Long(2)},
+	})
+	if err != nil {
+		t.Fatalf("invoke interface default member: %v", err)
+	}
+	if number, _ := defaultResult.Int64(); number != 53 {
+		t.Fatalf("interface default member result = %d, want 53", number)
 	}
 }
