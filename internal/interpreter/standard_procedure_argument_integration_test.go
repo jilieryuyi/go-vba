@@ -1526,6 +1526,7 @@ type hostArrayAliasMetadataReference struct {
 	identity string
 	metadata runtime.ArrayArgumentMetadata
 	identityCalls int
+	metadataReads int
 }
 
 func (r *hostArrayAliasMetadataReference) Read() (runtime.Variant, error) {
@@ -1542,7 +1543,19 @@ func (r *hostArrayAliasMetadataReference) ArgumentReferenceIdentity() string {
 }
 
 func (r *hostArrayAliasMetadataReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	r.metadataReads++
 	return r.metadata.Clone(), nil
+}
+
+// hostArrayStorageIdentityReference explicitly opts into cross-wrapper array
+// metadata snapshot reuse. Its embedded generic identity alone is insufficient.
+type hostArrayStorageIdentityReference struct {
+	*hostArrayAliasMetadataReference
+	arrayIdentity string
+}
+
+func (r *hostArrayStorageIdentityReference) ArrayStorageIdentity() string {
+	return r.arrayIdentity
 }
 
 func TestStandardModuleHostByRefArrayAliasMetadataMismatchRejectsBeforeRead(t *testing.T) {
@@ -1603,6 +1616,66 @@ func TestStandardModuleHostByRefArrayAliasMetadataMismatchRejectsBeforeRead(t *t
 	}
 	if first.identityCalls != 1 || second.identityCalls != 1 {
 		t.Fatalf("identity calls first=%d second=%d, want exactly once per ByRef wrapper", first.identityCalls, second.identityCalls)
+	}
+	if first.metadataReads != 1 || second.metadataReads != 1 {
+		t.Fatalf("metadata reads first=%d second=%d, want independent snapshots without explicit array identity", first.metadataReads, second.metadataReads)
+	}
+}
+
+
+func TestStandardModuleHostArrayStorageIdentityCachesMetadataAcrossWrappers(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayStorageIdentity",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "first(0) = first(0) + 1: second(0) = second(0) + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "array-storage-shared",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	firstBase := &hostArrayAliasMetadataReference{
+		storage: storage, identity: "array-storage-shared",
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	secondBase := &hostArrayAliasMetadataReference{
+		storage: storage, identity: "array-storage-shared",
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	first := &hostArrayStorageIdentityReference{hostArrayAliasMetadataReference: firstBase, arrayIdentity: "array-storage-shared"}
+	second := &hostArrayStorageIdentityReference{hostArrayAliasMetadataReference: secondBase, arrayIdentity: "array-storage-shared"}
+
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayStorageIdentity", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host array procedure with explicit shared identity: %v", err)
+	}
+	if first.metadataReads != 1 || second.metadataReads != 0 {
+		t.Fatalf("metadata reads first=%d second=%d, want one shared snapshot", first.metadataReads, second.metadataReads)
+	}
+	if storage.reads != 1 || storage.writes != 1 {
+		t.Fatalf("Host storage reads/writes = %d/%d, want 1/1 for aliased storage", storage.reads, storage.writes)
+	}
+	if got, valueErr := storage.value.ArrayAt([]int64{0}); valueErr != nil {
+		t.Fatal(valueErr)
+	} else if number, numberErr := got.Int64(); numberErr != nil || number != 2 {
+		t.Fatalf("aliased array element = %v (%v), want 2", got, numberErr)
 	}
 }
 
