@@ -926,3 +926,62 @@ func TestResolveQualifiedClassMemberUsesReferencedProjectScopeAndVisibility(t *t
 		}
 	}
 }
+
+
+func TestResolveClassInstanceMemberForTypeRejectsSameNamedForeignReceiver(t *testing.T) {
+	newLibrary := func(name, guid, member string) *project.Project {
+		t.Helper()
+		library, err := project.New(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		library.GUID = guid
+		if _, err := library.AddModule(&ast.Module{
+			Name: "Customer", Kind: ast.ClassModule,
+			Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+			Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: member, Kind: ast.SubProcedure},
+			},
+		}, "Customer.cls"); err != nil {
+			t.Fatal(err)
+		}
+		return library
+	}
+	first := newLibrary("ReceiverFirst", "{RECEIVER-FIRST}", "FirstOnly")
+	second := newLibrary("ReceiverSecond", "{RECEIVER-SECOND}", "SecondOnly")
+	consumer, err := project.New("ReceiverConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("First", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Second", second); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstType, err := resolver.ResolveQualifiedType("First", "Customer", "Customer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondType, err := resolver.ResolveQualifiedType("Second", "Customer", "Customer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	member, err := resolver.ResolveClassInstanceMemberForType("First", firstType, "FirstOnly")
+	if err != nil || member.ProjectIdentity != first.Identity() {
+		t.Fatalf("first receiver member = %#v, err=%v", member, err)
+	}
+	if _, err := resolver.ResolveClassInstanceMemberForType("Second", firstType, "SecondOnly"); !errors.Is(err, ErrUnknownProjectReference) {
+		t.Fatalf("foreign receiver error = %v, want ErrUnknownProjectReference", err)
+	}
+	if _, err := resolver.ResolveClassInstanceMemberForType("First", secondType, "FirstOnly"); !errors.Is(err, ErrUnknownProjectReference) {
+		t.Fatalf("mismatched receiver error = %v, want ErrUnknownProjectReference", err)
+	}
+	if _, err := resolver.ResolveClassInstanceMemberForType("First", ResolvedType{Name: "Customer", Kind: ClassInstanceType}, "FirstOnly"); !errors.Is(err, ErrInvalidTypeTarget) {
+		t.Fatalf("incomplete receiver error = %v, want ErrInvalidTypeTarget", err)
+	}
+}
