@@ -1,3 +1,16 @@
+## 2026-12-05 — Host 数组别名共享身份缓存防绕过
+
+- 提交 `350b7e2` 新增三个测试：
+  - `TestSnapshotHostArrayMetadataCacheCannotHideForeignProjectEnumAlias`
+  - `TestSnapshotHostArrayMetadataCacheCannotHideForeignProjectUDTAlias`
+  - `TestSnapshotHostArrayMetadataCacheAcceptsSharedPublicEnumAlias`
+- 负向用例用两个不同 Project context 生成同名 Enum/UDT 声明身份，再让两个 Host wrapper 声明相同 ArrayStorageIdentity 与 ByRef identity。第一个 Variant alias 缓存 metadata 后，第二个强类型参数仍必须执行自己的 declaration identity 校验。
+- 正向用例确认相同 Public Enum declaration 可共享 snapshot。
+- 所有用例检查 metadata 只采样一次、Host Read/Write 均为零。
+- CI Run #5753 当前 queued；未完成前不报告通过。尚未在本地执行 gofmt/go test/go vet。
+- 下一步：补共享 Public UDT 正向对照，并从真实 Host procedure invocation 验证两个参数 alias 的整体行为。
+
+
 ## 2026-12-05 — Host Enum/UDT 跨 Project 数组身份预检
 
 - 新增两个真实入口测试：`TestInvokeHostProcedureRejectsForeignProjectEnumArrayBeforeRead`、`TestInvokeHostProcedureRejectsForeignProjectUDTArrayBeforeRead`。
