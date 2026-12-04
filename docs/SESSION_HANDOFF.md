@@ -3675,3 +3675,10 @@
 - 属性 InvokeKind 映射已由纯函数覆盖，但解释器 property read/assignment 尚未接入 DispatchMemberInvoker。
 - ByRef 仅传递声明标志，尚无稳定 LValue handle 或调用后回写。
 - 本轮 Go 测试未运行，不能声称通过。先对 mapper/测试执行 gofmt、定向测试和全量测试，再继续扩展。
+
+
+### 最近补充（2026-12-04）
+- BuildExternalDispatchRequest 现在支持零元素 ParamArray：Variadic 为空切片，Value 为 Empty；新增回归测试。
+- 最新 main HEAD：`dea04a0b087fa44bc90b6e88a07607b982b867ad`。
+- 该 HEAD 的 Go Actions run #4051 在检查时为 queued；更早 HEAD 的 run #4049 为 failure，但 job log 拉取超时，原因未知。不可将 queued/failure 描述成测试通过。
+- 计划清单统计：471/780（60.4%，任务登记完成率）。
