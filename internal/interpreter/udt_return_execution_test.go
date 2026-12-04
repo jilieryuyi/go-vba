@@ -485,3 +485,112 @@ func TestVariantFunctionUDTArrayReturnCanBeAssignedThenPassedByRef(t *testing.T)
 		t.Fatalf("ByRef mutation escaped assigned array and changed source to %v, %v; want 18", sourceValue, valueErr)
 	}
 }
+
+// Variant return and assignment must preserve the bounds and nested declaration
+// identities of a multidimensional UDT array, while producing an independent
+// destination array value.
+func TestVariantFunctionMultidimensionalNestedUDTArrayReturnPreservesShapeAndIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "VariantMultiDimNestedUDTReturn",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "InnerRecord",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Value", Type: &ast.TypeReference{Name: "Long"}},
+				},
+			},
+			&ast.UserTypeDeclaration{
+				Name: "OuterRecord",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Inner", Type: &ast.TypeReference{Name: "InnerRecord"}},
+					{Name: "Label", Type: &ast.TypeReference{Name: "String"}},
+				},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "source", Type: &ast.TypeReference{Name: "OuterRecord"}, IsArray: true},
+				{Name: "target", Type: &ast.TypeReference{Name: "OuterRecord"}, IsArray: true},
+			}},
+			procedure("BuildRecords", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Variant", IsVariant: true},
+				"BuildRecords = source"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register nested UDT array module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"ReDim source(2 To 3, 4 To 5)\nsource(3, 5).Inner.Value = 73\nsource(3, 5).Label = \"source\"\ntarget = BuildRecords()",
+	)); err != nil {
+		t.Fatalf("initialize and assign Variant-returned multidimensional array: %v", err)
+	}
+
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	source, err := state.variables.Get("source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := state.variables.Get("target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, index := range [][]int64{{2, 4}, {3, 5}} {
+		sourceElement, sourceErr := source.ArrayAt(index)
+		targetElement, targetErr := target.ArrayAt(index)
+		if sourceErr != nil || targetErr != nil {
+			t.Fatalf("read source/target element at %v: %v / %v", index, sourceErr, targetErr)
+		}
+		sourceIdentity, sourceErr := sourceElement.UserDefinedTypeIdentity()
+		targetIdentity, targetErr := targetElement.UserDefinedTypeIdentity()
+		wantOuter := ctx.userTypeIdentity("OuterRecord")
+		if sourceErr != nil || targetErr != nil || sourceIdentity != wantOuter || targetIdentity != wantOuter {
+			t.Fatalf("outer identities at %v = %q (%v), %q (%v); want %q", index, sourceIdentity, sourceErr, targetIdentity, targetErr, wantOuter)
+		}
+	}
+	targetElement, err := target.ArrayAt([]int64{3, 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner, err := targetElement.Field("Inner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, innerErr := inner.UserDefinedTypeIdentity(); innerErr != nil || got != ctx.userTypeIdentity("InnerRecord") {
+		t.Fatalf("nested UDT identity = %q, %v; want %q", got, innerErr, ctx.userTypeIdentity("InnerRecord"))
+	}
+	value, err := inner.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 73 {
+		t.Fatalf("nested value = %v, %v; want 73", value, valueErr)
+	}
+
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"target(3, 5).Inner.Value = 99\ntarget(3, 5).Label = \"target\"",
+	)); err != nil {
+		t.Fatalf("mutate assigned target array: %v", err)
+	}
+	sourceElement, err := source.ArrayAt([]int64{3, 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceInner, err := sourceElement.Field("Inner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceValue, err := sourceInner.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := sourceValue.Int64(); valueErr != nil || got != 73 {
+		t.Fatalf("target mutation changed source nested value to %v, %v; want 73", sourceValue, valueErr)
+	}
+	sourceLabel, err := sourceElement.Field("Label")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := sourceLabel.Text(); got != "source" {
+		t.Fatalf("target mutation changed source label to %q; want source", got)
+	}
+}
