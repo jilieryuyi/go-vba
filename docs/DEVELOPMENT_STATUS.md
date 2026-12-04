@@ -2,7 +2,7 @@
 - 新增 `property_set_byref_test.go`：Property Set 的 ByRef Variant value 参数在 Setter 内执行 `Set newValue = Nothing`，断言调用方对象变量同步变为 Nothing。
 - 同时使用 ByRef Long 索引参数并在 Setter 内递增，验证索引参数与最终 value 参数可同时保留调用方引用。
 - 提交：`1556907b`、`9e79882c`、`30c42d83`。
-- 尚未取得 CI 结果；用例待验收。
+- CI Run 47264099653 返回 failure，但 Job 144810402020 无 steps/logs_url，日志下载 BlobNotFound；缺少测试输出，暂无法判断用例结果。
 
 ### P4-08 — AST Property Let/Set 最终 ByRef 参数引用传递（2026-12-04，待 CI 验收）
 - `assignPropertyWithArguments` 现在接收赋值表达式；ByRef value 参数绑定调用方真实 LValue cell，ByVal 继续传递值副本。
