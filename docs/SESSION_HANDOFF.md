@@ -1,3 +1,15 @@
+## 2026-12-05 — 不同 Host Array wrapper 的部分写回与成功补偿
+
+- 新增 `TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess`，两个独立 wrapper 指向同一 Host Array storage；首次 Write 在修改数组值与 Bounds metadata 后返回错误，补偿 Write 成功。
+- 验证主错误 InputIndex=1 且保留原始部分写入错误；RollbackErrors 为空，`StorageMayBeInconsistent()` 为 false。
+- 验证底层 storage 只 Read 一次、Write 两次（提交尝试 + 一次补偿），实际 Read/Write 只经首 wrapper；两个 wrapper 的 identity 各采样一次、metadata snapshot 共享一次。
+- 验证调用前的数组 Bounds、元素值及完整 `ArrayArgumentMetadata` 均恢复。
+- 测试提交：`96a8d0c`、`6ca71b6`、`1072beb`、`0ded714`、`075391b`；开发记录：`docs/DEVLOG_2026-12-05_DISTINCT_HOST_ARRAY_ALIAS_ROLLBACK_SUCCESS.md`。
+- 尚无可诊断 runner 日志或本地 Go 测试结果；不宣称 gofmt、定向测试、全量测试或 vet 通过。
+- 下一步：扩大 ArrayMetadata 声明字段回滚覆盖，并继续排查 CI 无日志失败。
+
+---
+
 ## 2026-12-05 — 不同 Host Array wrapper 的部分写回与回滚失败
 
 - 新增 `TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackFailure`，两个不同 wrapper 以相同 ByRef identity 和 ArrayStorageIdentity 指向同一 Host Array storage。
