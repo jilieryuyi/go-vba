@@ -79,3 +79,45 @@ func TestValidateProcedureParametersSharedRules(t *testing.T) {
 		})
 	}
 }
+
+
+func TestValidateProcedureParametersRejectsInvalidPassingMode(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	tests := []struct {
+		name       string
+		parameters []*ast.Parameter
+	}{
+		{
+			name: "required parameter",
+			parameters: []*ast.Parameter{{
+				Name: "value", Type: longType, Passing: ast.PassingMode(2),
+			}},
+		},
+		{
+			name: "optional parameter",
+			parameters: []*ast.Parameter{{
+				Name: "value", Type: longType, Optional: true,
+				Default: parseExpressionForContext("1"), Passing: ast.PassingMode(2),
+			}},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, _, err := validateProcedureParameters(tc.parameters, true); err == nil {
+				t.Fatal("expected invalid passing mode to be rejected")
+			}
+		})
+	}
+}
+
+func TestValidateProcedureParametersAcceptsExplicitByRefAndByVal(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	for _, mode := range []ast.PassingMode{ast.ByRef, ast.ByVal} {
+		parameters := []*ast.Parameter{{
+			Name: "value", Type: longType, Passing: mode,
+		}}
+		if _, _, err := validateProcedureParameters(parameters, true); err != nil {
+			t.Fatalf("passing mode %d rejected: %v", mode, err)
+		}
+	}
+}
