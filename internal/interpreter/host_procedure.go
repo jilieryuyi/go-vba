@@ -759,9 +759,19 @@ func equalHostArrayMetadata(left, right runtime.ArrayArgumentMetadata) bool {
 	leftEnumName, leftEnumIdentity, leftIsEnum := left.ElementDefault.EnumType()
 	rightEnumName, rightEnumIdentity, rightIsEnum := right.ElementDefault.EnumType()
 	if leftIsEnum || rightIsEnum {
-		return leftIsEnum && rightIsEnum &&
-			normalizeIdentifier(leftEnumName) == normalizeIdentifier(rightEnumName) &&
-			leftEnumIdentity == rightEnumIdentity
+		if !leftIsEnum || !rightIsEnum ||
+			normalizeIdentifier(leftEnumName) != normalizeIdentifier(rightEnumName) ||
+			leftEnumIdentity != rightEnumIdentity {
+			return false
+		}
+		// Enum values carry both declaration identity and an underlying
+		// numeric value. Matching the declaration alone is not a complete
+		// comparison of the array's element default.
+		equal, err := left.ElementDefault.Equal(right.ElementDefault)
+		return err == nil && equal
 	}
-	return true
+	// Variant subtype equality is insufficient for scalar defaults: Long(0)
+	// and Long(1), for example, have the same Kind but different contracts.
+	equal, err := left.ElementDefault.Equal(right.ElementDefault)
+	return err == nil && equal
 }
