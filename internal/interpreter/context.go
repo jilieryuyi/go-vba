@@ -991,6 +991,8 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 				cell.arrayFixed = fixed
 				cell.arrayDeclared = true
 				cell.arrayElementDefault = arrayElementInitial.Clone()
+				cell.arrayElementObjectType = c.declaredObjectType(item.Type)
+				cell.arrayElementObjectIdentity = c.declaredObjectIdentity(item.Type)
 				if length, fixed, lengthErr := fixedStringLength(item.Type); lengthErr != nil {
 					return fmt.Errorf("declare array %s: %w", item.Name, lengthErr)
 				} else if fixed {
@@ -2348,6 +2350,15 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			if isArrayParameter {
 				if argument.value.Kind() != runtime.ArrayKind || !argument.cell.arrayDeclared {
 					return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires a declared array argument", ErrUnsupportedArgument, parameter.Name)
+				}
+				if objectType := c.declaredObjectType(parameter.Type); objectType != "" {
+					if !strings.EqualFold(argument.cell.arrayElementObjectType, objectType) {
+						return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires %s elements, got %s", ErrObjectTypeMismatch, parameter.Name, objectType, argument.cell.arrayElementObjectType)
+					}
+					expectedIdentity := c.declaredObjectIdentity(parameter.Type)
+					if expectedIdentity != "" && argument.cell.arrayElementObjectIdentity != expectedIdentity {
+						return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires object identity %s, got %s", ErrObjectTypeMismatch, parameter.Name, expectedIdentity, argument.cell.arrayElementObjectIdentity)
+					}
 				}
 				// A declared array parameter fixes the rank, not the caller's
 				// lower/upper bounds. Compare rank only when the actual dynamic
