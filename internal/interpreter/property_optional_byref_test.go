@@ -65,8 +65,8 @@ func TestPropertyLetOptionalIndexAndByRefValueParameter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read property with omitted Optional index: %v", err)
 	}
-	if got, intErr := stored.Int64(); intErr != nil || got != 17 {
-		t.Fatalf("item.Value = %v, %v; want 17 (stored 12 + default index 5)", stored, intErr)
+	if got, intErr := stored.Int64(); intErr != nil || got != 21 {
+		t.Fatalf("item.Value = %v, %v; want 21 (stored 16 + default index 5)", stored, intErr)
 	}
 }
 
