@@ -3860,3 +3860,13 @@
 - 提交：实现 d6f3c6156b07f2f182570625825c106d4a88b82a；回归测试 24b17e88a4d9abbea584a26ad8adf7a763d20a5c。
 - 验证限制：Go Actions run #4173（Go 1.23）failure；Job 144779870878 返回 steps: null、logs_url: null，日志下载为 BlobNotFound，无法据此判断源码或测试是否失败。尝试本地克隆仓库时执行环境无法解析 github.com，未能运行 gofmt/go test/go vet。因此该修复和测试已提交，但尚未验证通过。
 - 下一步：继续检查 Type Library 外部接口类型能否从已加载 Project/Reference 的声明类型解析到 declaredObjectType；随后实现 ByRef 对象接口参数的类型兼容规则，不能简单将调用方变量的声明类型改写为被调过程接口类型，以免破坏真正的 ByRef 存储别名语义。
+
+## 2026-12-04 — Type Library 外部对象类型进入声明类型系统
+
+- `EvaluationContext` 新增 externalObjectTypes 注册表；批量注册 Type Library 时，将 KindInterface、KindDispatch、KindCoClass 作为外部对象类型登记，并沿 Project Reference Graph 原子传播。
+- `declaredObjectType` 现在能够解析已注册的外部接口/Dispatch/CoClass 类型；`variableDefaultForType` 将其识别为对象类型，默认值为 Nothing。因而 `Dim x As IWidget`、过程参数 `ByRef x As IWidget` 和函数返回类型不再被误判为未知 UDT/不支持类型。
+- 注册前对整个项目引用图进行冲突检查：拒绝与 VBA Class/UDT、已注册 Enum 冲突的外部对象类型，并拒绝多 Type Library 之间同名对象类型的歧义；校验完成前不写入任何上下文。
+- 新增测试覆盖 Type Library Dispatch 类型解析、Nothing 默认值、与 VBA Class 冲突时无部分注册，以及外部接口类型作为 ByRef 过程参数的端到端声明/赋值/调用与对象身份保持。
+- 提交：ce2d956f（类型解析）、1afd67fa（Type Library 注册）、d8857046（基础测试）、8443052d（ByRef 集成测试）、89590583（歧义类型校验）。
+- 验证：Go Actions run #4180 当前 queued；此前连续 runs #4176–#4179 均快速 failure，Job 没有返回 steps/logs，不能判断源码编译/测试结果。尚未取得有效 Go 1.23 gofmt/go test/go vet 结果。
+- 下一步：为外部类型声明补充 Type Library BaseType/继承链解析和接口兼容性验证；继续检查 CoClass 默认接口与 SourceInterface/WithEvents 的类型关联，避免把所有 COM 类型都简单视为互相可赋值的对象。
