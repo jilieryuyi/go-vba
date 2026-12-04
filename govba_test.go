@@ -203,14 +203,20 @@ End Sub`
 		t.Fatalf("register consumer class: %v", err)
 	}
 	consumer, err := session.NewObject("HostConsumer")
-	if err != nil { t.Fatalf("create consumer: %v", err) }
+	if err != nil {
+		t.Fatalf("create consumer: %v", err)
+	}
 	value, err := consumer.InvokeMember("ReadHostValue", nil)
-	if err != nil { t.Fatalf("read host property from VBA: %v", err) }
+	if err != nil {
+		t.Fatalf("read host property from VBA: %v", err)
+	}
 	if got, err := value.Int64(); err != nil || got != 40 {
 		t.Fatalf("host property value = %d, err = %v; want 40", got, err)
 	}
 	value, err = consumer.InvokeMember("CallHostMethod", nil)
-	if err != nil { t.Fatalf("call host method from VBA: %v", err) }
+	if err != nil {
+		t.Fatalf("call host method from VBA: %v", err)
+	}
 	if got, err := value.Int64(); err != nil || got != 42 {
 		t.Fatalf("host method result = %d, err = %v; want 42", got, err)
 	}
