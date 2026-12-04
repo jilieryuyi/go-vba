@@ -1,3 +1,13 @@
+## 2026-12-04 — Optional 默认表达式语法约束
+
+- Parser 新增 PAR217，拒绝 Optional 默认值中的函数调用、成员访问和 New 等执行型表达式。
+- 允许字面量、标识符候选、常量一元/二元运算和括号表达式；新增正反向 parser 测试。
+- 重要边界：标识符是否为真实 Const/枚举成员尚未在语义层验证。下一步必须补上模块级名称解析，避免将可变变量误认为合法默认常量。
+- 提交：`4040b6d0fcf06690b5d74e4b695a45369cec3798`、`4febf0bf032d2859485ddf6bddb8fc89dbfd6955`、`11a5b03c80ed23dea0472ac6ea07c14641f04679`。
+- CI 待验收。
+
+---
+
 ## 2026-12-04 — Optional Variant 显式 Missing 与 Empty/Null 区分
 
 - 扩展 `TestStandardProcedureByRefAndOptionalVariantMissingEmptyNull`，覆盖 `CheckOptional(counter,)` 显式 Missing 位置槽位。
