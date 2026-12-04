@@ -1,3 +1,12 @@
+## 2026-12-04 — 普通过程 Optional ByRef 缺省值隔离
+
+- 新增 `TestStandardProcedureOptionalByRefDefaultIsLocalButSuppliedArgumentAliases`。
+- Optional ByRef Long 参数省略时，默认值在被调过程局部使用，修改不得写回调用方；显式命名传入变量时必须继续别名写回。
+- 提交：`b9c68a515252cfd480851ddaae321bdb52fa3286`；CI 待验收。
+- 下一步：验证 Optional Variant 的显式 Missing 与省略参数、Empty、Null 的区别；再审查 Optional 默认表达式的声明期合法性，避免在调用方上下文中错误求值非恒定表达式。
+
+---
+
 ## 2026-12-04 — 普通过程 ByRef 多参数预检原子性
 
 - 新增 `TestStandardProcedureByRefBindingPreflightsAllArguments`：第一个 ByRef Long 实参有效，第二个 ByRef Long 实参实际为 String；绑定必须失败且过程体不得执行，两个调用方变量保持原值。
