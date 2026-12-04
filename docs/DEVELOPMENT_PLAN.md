@@ -2801,3 +2801,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证此前 Lease 按 LIFO 继续清理、全部 held 计数归零，且 acquisition 阶段失败不会发生 Host 写回。
 - [ ] Go 1.23 定向测试、全量测试、race 与 vet 验收。
 - **测试提交：** 792452206c1c76f37ef8ea5267a5483797d900bf。
+
+### P10-HOST-NIL-LEASE-RELEASE — 成功获取却缺少 Release 回调
+
+- [x] 新增 `TestAcquireHostArgumentLeasesRejectsNilReleaseAndCleansPriorLeases`：Lease provider 返回 `nil, nil` 时，验证解释器将其作为 acquisition 协议错误拒绝。
+- [x] 验证此前已成功获取的 Lease 仍被释放，清理失败仍可通过 `errors.Is` 检索，并确认失败 location key 可诊断。
+- [x] 在 `docs/HOST_ADAPTER.md` 明确 `nil, nil` 不属于成功获取，且必须清理此前 Lease。
+- [ ] Go 1.23 定向测试、全量测试、race 与 vet 验收。
+- **测试提交：** 5951f03c0b86ff3441c284e5011aa4f965af05a2。
+- **契约文档提交：** 08a28b5b27498a6d0e80fb5a7479814e1783d922。
