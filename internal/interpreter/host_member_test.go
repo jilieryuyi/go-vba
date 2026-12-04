@@ -767,3 +767,105 @@ End Sub
 		t.Fatalf("Property Let assigned value = %q, want changed", assigned)
 	}
 }
+
+
+func TestIndexedHostPropertySetFromParsedVBAProcedure(t *testing.T) {
+	host := &propertyDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	putRef := propertySymbol(typelib.InvokePropertyPutRef,
+		typelib.Parameter{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn, ByReference: true},
+	)
+	if err := ctx.RegisterExternalMemberBinding(putRef); err != nil {
+		t.Fatalf("register Property Set binding: %v", err)
+	}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("child", runtime.Nothing()); err != nil {
+		t.Fatal(err)
+	}
+
+	source := `Option Explicit
+Public Sub AttachChild(ByVal target As Object, ByVal value As Object)
+    Set target.Item = value
+End Sub
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("HostPropertySetModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register parsed VBA module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("AttachChild(obj, child)")); err != nil {
+		t.Fatalf("execute parsed Property Set: %v", err)
+	}
+	if len(host.requests) != 1 {
+		t.Fatalf("Property Set dispatch count = %d, want 1", len(host.requests))
+	}
+	request := host.requests[0]
+	if request.InvokeKind != runtime.DispatchInvokePropertyPutRef {
+		t.Fatalf("Property Set invoke kind = %v, want PropertyPutRef", request.InvokeKind)
+	}
+	if len(request.Arguments) != 1 || request.Arguments[0].Value.Kind() != runtime.NothingKind {
+		t.Fatalf("Property Set arguments = %+v, want one Nothing object reference", request.Arguments)
+	}
+}
+
+func TestHostByRefParameterWriteBackFromParsedVBAProcedure(t *testing.T) {
+	host := &byRefDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{PARSED-BYREF-HOST}", Version: "1.0", LCID: "0"},
+		Name: "ParsedByRefHost",
+		Types: []typelib.Type{{Name: "IByRefHost", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{{Name: "target", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true}},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+		t.Fatalf("register Host ByRef method: %v", err)
+	}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("counter", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+
+	source := `Option Explicit
+Public Sub Increment(ByVal target As Object, ByRef amount As Long)
+    target.Mutate amount
+End Sub
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("HostByRefSourceModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register parsed VBA module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Increment(obj, counter)")); err != nil {
+		t.Fatalf("execute parsed ByRef procedure: %v", err)
+	}
+	value, err := ctx.Resolve("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 12 {
+		t.Fatalf("counter after parsed ByRef call = %d, want 12", got)
+	}
+	if len(host.request.Arguments) != 1 || !host.request.Arguments[0].ByReference || host.request.Arguments[0].Reference == nil {
+		t.Fatalf("Host dispatch did not receive ByRef argument: %+v", host.request.Arguments)
+	}
+}
