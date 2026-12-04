@@ -655,3 +655,91 @@ func TestReferencedClassAutoloadImportsItsReferencedEnumSignature(t *testing.T) 
 		t.Fatalf("transitive UDT identity = %q, want %q", got, want)
 	}
 }
+
+
+func TestReferencedClassAutoloadResolvesImplementsAcrossProjects(t *testing.T) {
+	contractProject, err := project.New("RemoteContractLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	contractProject.GUID = "{REMOTE-CONTRACT}"
+	if _, err := contractProject.AddModule(&ast.Module{
+		Name: "IRemote", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Ping",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+			},
+		},
+	}, "IRemote.cls"); err != nil {
+		t.Fatal(err)
+	}
+	contractContext, _, err := NewEvaluationContextFromProject(contractProject, nil)
+	if err != nil {
+		t.Fatalf("bootstrap contract project: %v", err)
+	}
+
+	implementationProject, err := project.New("RemoteImplementationLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	implementationProject.GUID = "{REMOTE-IMPLEMENTATION}"
+	if err := implementationProject.AddProjectReference("Contracts", contractProject); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := implementationProject.AddModule(&ast.Module{
+		Name: "RemoteClient", Kind: ast.ClassModule, Implements: []string{"IRemote"},
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IRemote_Ping",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body:       parseStatementsForContext("_IRemote_Ping = 9"),
+			},
+		},
+	}, "RemoteClient.cls"); err != nil {
+		t.Fatal(err)
+	}
+	implementationContext, _, err := NewEvaluationContextFromProject(
+		implementationProject,
+		map[string]*EvaluationContext{"Contracts": contractContext},
+	)
+	if err != nil {
+		t.Fatalf("bootstrap implementation project: %v", err)
+	}
+
+	consumer, err := project.New("RemoteConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Implementations", implementationProject); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "client", Type: &ast.TypeReference{Name: "RemoteClient"}},
+			}},
+		},
+	}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, _, err := NewEvaluationContextFromProject(
+		consumer,
+		map[string]*EvaluationContext{"Implementations": implementationContext},
+	)
+	if err != nil {
+		t.Fatalf("bootstrap consumer with transitive cross-project Implements: %v", err)
+	}
+	if got, want := ctx.classes["iremote"].projectIdentity, contractProject.Identity(); got != want {
+		t.Fatalf("contract class identity = %q, want %q", got, want)
+	}
+	if got, want := ctx.classes["remoteclient"].projectIdentity, implementationProject.Identity(); got != want {
+		t.Fatalf("implementation class identity = %q, want %q", got, want)
+	}
+	if len(ctx.classes["remoteclient"].implements) != 1 || !strings.EqualFold(ctx.classes["remoteclient"].implements[0], "IRemote") {
+		t.Fatalf("RemoteClient Implements = %#v, want IRemote", ctx.classes["remoteclient"].implements)
+	}
+}
