@@ -55,6 +55,14 @@ func (e *HostArgumentWriteError) Unwrap() []error {
 	return causes
 }
 
+// StorageMayBeInconsistent reports whether at least one Host location could
+// not be restored after the failed write-back. A false result means every
+// attempted restoration succeeded; it does not imply the original write had
+// no externally visible intermediate effects.
+func (e *HostArgumentWriteError) StorageMayBeInconsistent() bool {
+	return e != nil && len(e.RollbackErrors) != 0
+}
+
 // InvokePublicProcedureWithHostArguments invokes a public standard-module
 // procedure from a host adapter. Unlike InvokePublicProcedure, this entry point
 // accepts host-owned ByRef locations and applies their updates transactionally.
