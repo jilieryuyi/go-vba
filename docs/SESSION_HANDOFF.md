@@ -1,3 +1,14 @@
+## 2026-12-04 — New 表达式按当前项目身份构造 Class
+
+- `EvaluationContext.Resolve` 在执行 `New ClassName` 时，若当前 Project Identity 的身份索引含该 Class，则直接走 `NewClassInstanceByIdentity`，避免 legacy 名称索引指向另一个项目的同名 Class。
+- Host object factory 优先级与无身份/未命中时的旧名称回退保持不变。
+- 回归测试：`TestNewExpressionPrefersCurrentProjectClassIdentity`，模拟名称索引被 project-B 的同名 Customer 覆盖，验证 project-A 的 New 仍构造 A 实例。
+- 实现 `3c2b1b3`；测试 `a1944f6`；状态文档已同步。
+- 未有本地 Go 工具链执行证据；本轮提交后的 Actions 仍需检查。之前 `47297018278` 日志不可取，不能把它视为源码失败，也不能声称测试通过。
+- 下一步：为 `NewExpression` 增加语义绑定身份，避免仅依赖当前执行项目身份；随后将身份传播到对象声明、成员解析、ByRef/ByVal 参数与返回值，完成同名 Class 的跨项目隔离闭环。
+
+---
+
 ## 2026-12-04 — 项目启动引用图装配原子性补强
 
 - `NewEvaluationContextFromProject` 现在先只读预检全部引用项目可达图，再在新上下文内注册全部本地模块，最后才加入共享执行协调器/引用图。
