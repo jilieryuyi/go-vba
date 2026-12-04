@@ -1,3 +1,14 @@
+## 2026-12-05 — VersionedArray 多候选 alias provider 确定性
+
+- 新增 TestHostProcedureVersionedArraySelectsFirstCapableAliasInArgumentOrder：两个同 identity 的数组 wrapper 都支持 VersionedArrayArgumentReference，验证参数顺序中第一个 provider 执行 snapshot 和 CAS，第二个不参与。
+- 测试同时验证底层存储只发生一次原子快照、一次条件写回，且不退回 legacy Read/Write。
+- 更新 HOST_ADAPTER_CONCURRENCY.md：数组 version token 只能由生成它的 provider 对应版本域解释；同一 stage 的 snapshot 与 CAS 必须由同一个 wrapper 完成。
+- 测试提交：bae7b8affdb69fb91f1a7dc02f30551e6dcbae58；协议文档：d15def278ed7df1f5584cee48778b588425a071d；开发计划：7a62c65d50246a41136052ba6b9e853ea3c25da4。
+- 本轮未本地执行 gofmt、编译或测试；需等待 CI 的定向与全量验收。不要将测试代码已提交视为测试通过。
+- 下一步：审查数组 versioned snapshot 返回值本身的完整性（metadata、bounds、Variant array 的 bounds 是否一致），以及 provider 的 identity/capability 约束；随后补充数组 rollback 与 lease release 失败的组合场景。
+
+---
+
 ## 2026-12-05 — Host alias 多能力 wrapper 组合
 
 - 继续审查发现：上一轮虽然把 VersionedArray alias 候选扫描改成参数顺序，但标量 VersionedArgumentReference 分支仍保留 `range argumentIdentity` map 遍历。已补齐修复，标量和数组 provider 选择均按 supplied 参数顺序执行。
