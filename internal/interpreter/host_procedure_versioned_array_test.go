@@ -1201,6 +1201,17 @@ func TestHostProcedureVersionedArrayRejectsMalformedSnapshotValueBeforeExecution
 			},
 		},
 		{
+			name: "array rank disagrees with metadata",
+			value: func(t *testing.T) runtime.Variant {
+				t.Helper()
+				value, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}, {Lower: 0, Upper: 1}}, runtime.Long(0))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return value
+			},
+		},
+		{
 			name: "element default disagrees with metadata",
 			value: func(t *testing.T) runtime.Variant {
 				t.Helper()
