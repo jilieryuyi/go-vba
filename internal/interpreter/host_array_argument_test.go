@@ -203,3 +203,17 @@ func TestEqualHostArrayElementDeclarationChecksEnumAndUDTIdentity(t *testing.T) 
 	if equalHostArrayElementDeclaration(udtValue, foreignUDTName) { t.Fatal("accepted UDT with matching identity but different declaration name") }
 	if equalHostArrayElementDeclaration(udtValue, foreignUDTIdentity) { t.Fatal("accepted UDT with matching name but different identity") }
 }
+
+func TestEqualHostArrayMetadataRejectsUDTNameMismatchWithSameIdentity(t *testing.T) {
+	identity := "project.module.record"
+	base := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(0)}),
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+		ElementTypeIdentity: identity,
+	}
+	other := base.Clone()
+	other.ElementDefault = runtime.UserDefinedValueWithIdentity("OtherRecord", identity, map[string]runtime.Variant{"Value": runtime.Long(0)})
+	if equalHostArrayMetadata(base, other) {
+		t.Fatal("metadata with the same UDT identity but a different declaration name compared equal")
+	}
+}
