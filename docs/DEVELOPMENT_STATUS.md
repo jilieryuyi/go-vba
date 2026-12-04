@@ -1,3 +1,10 @@
+## 2026-12-04 — Host Enum/UDT Erase 测试 CI 状态补记
+
+- Actions run `47369918360` 首次 job `Test (Go 1.23)` 返回 failure；GitHub 未提供 job steps，下载日志接口返回 BlobNotFound，因此目前无法区分测试断言失败、编译错误或 Runner/日志基础设施问题。
+- 已请求仅重跑失败 job（rerun 请求成功）；重跑结果待观察。未将该轮标记为通过。
+
+---
+
 ## 2026-12-04 — Host ByRef 固定 Enum/UDT 数组 Erase 身份回归
 
 - 在标准模块 Host ByRef 数组调用链新增两项集成测试：固定 Enum 数组执行 `Erase` 后，每个元素必须恢复带原 Enum 名称与 declaration identity 的默认值；固定 UDT 数组执行 `Erase` 后，每个元素必须恢复完整 UDT 默认值及原 declaration identity。
