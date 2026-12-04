@@ -1123,7 +1123,7 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 
 // assignPropertyWithArguments binds indexed Property Let/Set arguments from
 // their AST nodes, preserving names and caller storage for ByRef parameters.
-func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast.Argument, value runtime.Variant, kind ast.AssignmentKind, caller *EvaluationContext) error {
+func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast.Argument, value runtime.Variant, valueExpression ast.Expression, kind ast.AssignmentKind, caller *EvaluationContext) error {
 	if err := o.ensureAlive(); err != nil {
 		return err
 	}
@@ -1251,9 +1251,27 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
 		return fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, name)
 	}
-	valueArgument, err := o.hostMemberArgument(valueParameter, value)
-	if err != nil {
-		return err
+	var valueArgument procedureArgument
+	if valueParameter.Passing == ast.ByRef {
+		if valueExpression == nil {
+			return fmt.Errorf("%w: ByRef property value %s requires caller storage", ErrUnsupportedArgument, valueParameter.Name)
+		}
+		cell, resolveErr := caller.resolveLValue(valueExpression)
+		if resolveErr != nil {
+			return fmt.Errorf("%w: ByRef property value %s: %v", ErrUnsupportedArgument, valueParameter.Name, resolveErr)
+		}
+		if cell.constant {
+			return fmt.Errorf("%w: ByRef property value %s is constant", ErrUnsupportedArgument, valueParameter.Name)
+		}
+		current, currentErr := cell.currentValue()
+		if currentErr != nil {
+			return currentErr
+		}
+		valueArgument = procedureArgument{value: current, cell: cell}
+	} else if valueParameter.Passing == ast.ByVal {
+		valueArgument = procedureArgument{value: value.Clone()}
+	} else {
+		return fmt.Errorf("%w: invalid property setter value parameter mode", ErrUnsupportedArgument)
 	}
 	arguments[len(parameters)-1] = valueArgument
 	_, err := o.invokeBound(procedure, arguments)
