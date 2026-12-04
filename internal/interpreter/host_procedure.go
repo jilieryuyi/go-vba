@@ -306,7 +306,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 						return runtime.Variant{}, updated, fmt.Errorf("snapshot versioned ByRef argument %s: %w", parameter.Name, readErr)
 					}
 					if version == "" {
-						return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef argument %s returned an empty version token", ErrUnsupportedArgument, parameter.Name)
+						return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef argument %s returned an empty version token", runtime.ErrHostArgumentVersionTokenInvalid, parameter.Name)
 					}
 				} else {
 					var readErr error
@@ -365,7 +365,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			var nextVersion string
 			nextVersion, writeErr = stage.versioned.CompareAndWrite(stage.version, stage.value.Clone())
 			if writeErr == nil && nextVersion == "" {
-				writeErr = fmt.Errorf("%w: Host ByRef argument %d returned an empty post-write version token", ErrUnsupportedArgument, stage.inputIndex+1)
+				writeErr = fmt.Errorf("%w: Host ByRef argument %d returned an empty post-write version token", runtime.ErrHostArgumentVersionTokenInvalid, stage.inputIndex+1)
 			}
 			if writeErr == nil { stage.version = nextVersion }
 		} else {
@@ -377,7 +377,19 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			// conflicting location. Legacy Write may have partially mutated it,
 			// so preserve the historical best-effort rollback of that location.
 			lastRollback := i
-			if stage.versioned != nil { lastRollback-- }
+			if stage.versioned != nil {
+				lastRollback--
+				// CompareAndWrite may have committed before violating the
+				// contract by returning an empty token. We cannot safely
+				// compensate without a token, so report this location as
+				// potentially inconsistent instead of pretending it was untouched.
+				if errors.Is(writeErr, runtime.ErrHostArgumentVersionTokenInvalid) {
+					writeFailure.RollbackErrors = append(writeFailure.RollbackErrors, HostArgumentRollbackError{
+						InputIndex: stage.inputIndex + 1,
+						Err: fmt.Errorf("cannot safely compensate a successful versioned write without its new token: %w", writeErr),
+					})
+				}
+			}
 			for j := lastRollback; j >= 0; j-- {
 				previous := stages[j]
 				var restoreErr error
@@ -385,7 +397,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 					var nextVersion string
 					nextVersion, restoreErr = previous.versioned.CompareAndWrite(previous.version, previous.original.Clone())
 					if restoreErr == nil && nextVersion == "" {
-						restoreErr = fmt.Errorf("%w: Host ByRef rollback returned an empty version token", ErrUnsupportedArgument)
+						restoreErr = fmt.Errorf("%w: Host ByRef rollback returned an empty version token", runtime.ErrHostArgumentVersionTokenInvalid)
 					}
 					if restoreErr == nil { previous.version = nextVersion }
 				} else {
