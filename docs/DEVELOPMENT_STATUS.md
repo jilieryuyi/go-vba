@@ -1,3 +1,16 @@
+## 2026-12-04 — Host ByRef 写回失败与事务边界测试
+
+- 扩展 `identityTestArgumentReference`，支持按写回序号注入失败，以测试 Host 存储写回错误与回滚错误。
+- 新增 `TestHostByRefWriteFailureRollsBackEarlierReferences`：第二个独立引用提交失败时，验证第一个已提交引用被恢复、失败引用本身也尝试恢复，最终原值保持不变。
+- 新增 `TestHostByRefWriteFailureReportsRollbackFailure`：故意让回滚再次失败，验证错误明确包含失败的 rollback argument，避免把 best-effort 回滚误报为原子成功。
+- 新增 `TestHostByRefProcedureErrorDoesNotCommitReferences`：过程体已修改暂存参数后主动抛出错误，验证 Host 引用完全没有 Write 调用，外部值不变。
+- 前序修复提交：`412ac2f`（删除重复旧 staging/commit 路径）；Property Get/Let 测试 `47ba8d8`；Property Set 测试 `f606e2d`；本轮失败路径测试 `a73fc15`，测试辅助函数修正 `ac0aa5e`。
+- CI Run `47355025878` / Job `145117133198` 为 failure，但 Job 没有 steps；日志下载返回 BlobNotFound。不能确认是否进入 Go 测试阶段。未运行本地 Go 工具链，不宣称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。
+- 下一步：补 Optional/Missing/ParamArray 组合；然后设计同一引用身份绑定不同声明类型时的类型契约预检，避免在没有 Host 存储类型元数据时做不可靠的类型猜测；最后增加真实 VBA 源码驱动测试。
+- 当前任务清单统计：529/899（58.8%），仅代表登记任务完成率。
+
+---
+
 ## 2026-12-04 — Host ByRef 别名路径清理与 Property Get/Let/Set 覆盖
 
 - 代码审查发现 `invokeNamedProcedure` 在新共享暂存实现之后残留整段旧版 ByRef 暂存/提交逻辑，造成两套机制并存，并存在旧 `stagedReferenceWrite` 类型与新 staged group 不一致的风险。已删除重复路径，仅保留按引用身份分组的单次暂存/提交，并在成功后按原始输入位置发布更新后的参数快照。修复提交：`412ac2f`。
