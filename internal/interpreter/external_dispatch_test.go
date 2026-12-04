@@ -92,3 +92,18 @@ func TestBuildExternalDispatchRequestRejectsSlotOrderMismatch(t *testing.T) {
 		t.Fatal("expected parameter slot mismatch")
 	}
 }
+
+func TestBuildExternalDispatchRequestAcceptsEmptyParamArray(t *testing.T) {
+	parameter := typelib.Parameter{Name: "items", Type: "Variant", IsParamArray: true}
+	member := typelib.Member{Name: "Collect", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{parameter}}
+	request, err := BuildExternalDispatchRequest(
+		&semantic.BoundExternalMember{Member: member},
+		[]semantic.BoundExternalArgument{{Parameter: parameter}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !request.Arguments[0].IsParamArray || len(request.Arguments[0].Variadic) != 0 || request.Arguments[0].Value.Kind() != runtime.EmptyKind {
+		t.Fatalf("empty ParamArray slot not preserved: %#v", request.Arguments[0])
+	}
+}
