@@ -1,3 +1,13 @@
+## 2026-12-05 — 多个 WithEvents 订阅者的局部错误恢复
+
+- 新增 \`TestWithEventsLocalHandlerRecoveryDoesNotStopNextSubscriber\`（代码提交 \`8a71481\`）：同一事件源依次绑定两个真实 VBA WithEvents 接收者。第一个接收者通过 \`On Error GoTo Failed\` 捕获并恢复错误 779，随后继续处理事件参数；第二个接收者仍须收到同一次事件。
+- 断言覆盖第一接收者的后续语句、捕获的 Err.Number=779，以及第二接收者收到的参数值 41。该场景区别于“回调返回 nil”的宿主层测试，直接经过 VBA Handler 与事件订阅链路。
+- 本轮只增加集成回归测试，未改动生产运行时代码；已复核 GitHub commit diff，尚未在本地执行 Go 测试。
+- 后续 CI 需要确认该测试可编译、可运行；若通过，再补充两个接收者先后顺序及未处理错误阻断的对照场景。既有 \`TestRaiseEventPropagatesHandlerErrorAndStopsCurrentDispatch\` 已覆盖宿主订阅者未处理错误时停止分发。
+- 当前尚未观察到该提交的 push workflow run，不得标记验收通过。
+
+---
+
 ## 2026-12-04 — Host ByRef 同一引用身份的声明类型预检
 
 - invokeNamedProcedure 在读取 Host ArgumentReference 之前，对具有相同非空 ArgumentReferenceIdentity 的 ByRef 参数执行声明类型预检。
