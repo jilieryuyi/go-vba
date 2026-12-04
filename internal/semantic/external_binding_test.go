@@ -1,0 +1,144 @@
+package semantic
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/typelib"
+)
+
+func externalBindingFixture() *Symbol {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{AUTOMATION}", Version: "1.0", LCID: "0"},
+		Name: "Automation",
+		Types: []typelib.Type{{
+			Name: "IWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Open", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				DISPID: 42, HasDISPID: true, ReturnType: "Long",
+				Parameters: []typelib.Parameter{
+					{Name: "fileName", Type: "String", Direction: typelib.DirectionIn},
+					{Name: "mode", Type: "Long", Optional: true, HasDefault: true, Default: int64(1)},
+					{Name: "locale", Type: "Long", IsLCID: true},
+					{Name: "result", Type: "Long", IsRetval: true},
+				},
+			}},
+		}},
+	}
+	member := &library.Types[0].Members[0]
+	return &Symbol{
+		Name: member.Name, Kind: ExternalMemberSymbol,
+		ExternalLibrary: library, ExternalType: &library.Types[0],
+		ExternalMember: member,
+	}
+}
+
+func TestBindExternalMemberCapturesDispatchSignature(t *testing.T) {
+	symbol := externalBindingFixture()
+	bound, err := BindExternalMember(symbol)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bound.Member.DISPID != 42 || !bound.Member.HasDISPID ||
+		bound.Member.InvokeKind != typelib.InvokeMethod ||
+		bound.LibraryName != "Automation" || bound.TypeName != "IWidget" {
+		t.Fatalf("unexpected bound descriptor: %#v", bound)
+	}
+	// The descriptor owns its parameter slice and remains stable after the
+	// source metadata is changed.
+	symbol.ExternalMember.Parameters[0].Name = "changed"
+	if bound.Member.Parameters[0].Name != "fileName" {
+		t.Fatal("bound signature aliases source parameter slice")
+	}
+}
+
+func TestBindExternalArgumentsSupportsNamedOptionalAndHiddenSlots(t *testing.T) {
+	bound, err := BindExternalMember(externalBindingFixture())
+	if err != nil {
+		t.Fatal(err)
+	}
+	slots, err := bound.BindArguments([]ExternalArgument{
+		{Name: "mode", Value: int64(3)},
+		{Name: "fileName", Value: "report.xlsx"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(slots) != 4 || slots[0].Value != "report.xlsx" || slots[0].Missing ||
+		slots[1].Value != int64(3) || slots[1].Missing {
+		t.Fatalf("bound source slots = %#v", slots)
+	}
+	if !slots[2].Parameter.IsLCID || !slots[3].Parameter.IsRetval {
+		t.Fatalf("hidden Automation slots were lost: %#v", slots)
+	}
+	if slots[2].Missing || slots[3].Missing {
+		t.Fatal("hidden Automation slots must not be represented as omitted Optional arguments")
+	}
+}
+
+func TestBindExternalArgumentsDistinguishesOmittedOptionalFromEmpty(t *testing.T) {
+	bound, err := BindExternalMember(externalBindingFixture())
+	if err != nil {
+		t.Fatal(err)
+	}
+	slots, err := bound.BindArguments([]ExternalArgument{{Value: "book.xlsx"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slots[1].Missing || slots[1].Value != nil {
+		t.Fatalf("optional defaulted slot = %#v; adapter must apply metadata default", slots[1])
+	}
+	// Explicit nil is still an explicitly supplied value, not Missing.
+	slots, err = bound.BindArguments([]ExternalArgument{{Value: "book.xlsx"}, {Name: "mode", Value: nil}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slots[1].Missing || slots[1].Value != nil {
+		t.Fatalf("explicit nil slot = %#v", slots[1])
+	}
+}
+
+func TestBindExternalArgumentsRejectsUnknownDuplicateAndMissing(t *testing.T) {
+	bound, err := BindExternalMember(externalBindingFixture())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name string
+		args []ExternalArgument
+	}{
+		{name: "unknown", args: []ExternalArgument{{Value: "x"}, {Name: "other", Value: 1}}},
+		{name: "duplicate", args: []ExternalArgument{{Value: "x"}, {Name: "FILENAME", Value: "y"}}},
+		{name: "missing required", args: nil},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := bound.BindArguments(test.args); err == nil {
+				t.Fatal("expected argument binding error")
+			}
+		})
+	}
+}
+
+func TestBindExternalArgumentsCollectsParamArray(t *testing.T) {
+	symbol := externalBindingFixture()
+	symbol.ExternalMember.Parameters = []typelib.Parameter{
+		{Name: "prefix", Type: "String"},
+		{Name: "items", Type: "Variant", IsParamArray: true},
+	}
+	bound, err := BindExternalMember(symbol)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slots, err := bound.BindArguments([]ExternalArgument{
+		{Value: "p"},
+		{Value: 1},
+		{Value: 2},
+		{Value: 3},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(slots[1].Variadic) != 3 || slots[1].Variadic[0] != 1 || slots[1].Variadic[2] != 3 {
+		t.Fatalf("ParamArray values = %#v", slots[1].Variadic)
+	}
+}
