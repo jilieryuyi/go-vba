@@ -315,3 +315,75 @@ func TestRegisteredExternalMemberRejectsDuplicateBinding(t *testing.T) {
 		t.Fatal("expected duplicate external member binding to be rejected")
 	}
 }
+
+type propertyDispatchHost struct {
+	requests []runtime.DispatchRequest
+}
+
+func (*propertyDispatchHost) VBATypeName() string { return "IPropertyBag" }
+
+func (o *propertyDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	o.requests = append(o.requests, request)
+	if request.InvokeKind == runtime.DispatchInvokePropertyGet {
+		return runtime.String("read-value"), nil
+	}
+	return runtime.Empty(), nil
+}
+
+func propertySymbol(kind typelib.InvokeKind, parameters ...typelib.Parameter) *semantic.Symbol {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{PROPERTY-BAG}", Version: "1.0", LCID: "0"},
+		Name: "PropertyBag",
+		Types: []typelib.Type{{Name: "IPropertyBag", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "Item", Kind: typelib.MemberProperty, InvokeKind: kind, DISPID: 7, HasDISPID: true, Parameters: parameters,
+		}}}},
+	}
+	return &semantic.Symbol{Name: "Item", Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: &library.Types[0].Members[0]}
+}
+
+func TestRegisteredExternalPropertyGetUsesDispatchPropertyGet(t *testing.T) {
+	host := &propertyDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalMemberBinding(propertySymbol(typelib.InvokePropertyGet)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("obj.Item"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := value.Text(); got != "read-value" { t.Fatalf("property value = %q", got) }
+	if len(host.requests) != 1 || host.requests[0].InvokeKind != runtime.DispatchInvokePropertyGet || host.requests[0].DISPID != 7 {
+		t.Fatalf("property get dispatch = %+v", host.requests)
+	}
+}
+
+func TestRegisteredExternalIndexedPropertyLetUsesDispatchPropertyPut(t *testing.T) {
+	host := &propertyDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	symbol := propertySymbol(typelib.InvokePropertyPut,
+		typelib.Parameter{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+		typelib.Parameter{Name: "rhs", Type: "String", Direction: typelib.DirectionIn},
+	)
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("obj.Item(3) = \"changed\"")); err != nil { t.Fatal(err) }
+	if len(host.requests) != 1 { t.Fatalf("got %d dispatches", len(host.requests)) }
+	request := host.requests[0]
+	if request.InvokeKind != runtime.DispatchInvokePropertyPut || len(request.Arguments) != 2 {
+		t.Fatalf("property put request = %+v", request)
+	}
+	if got, _ := request.Arguments[0].Value.Int64(); got != 3 { t.Fatalf("index = %d", got) }
+	if got, _ := request.Arguments[1].Value.Text(); got != "changed" { t.Fatalf("assigned value = %q", got) }
+}
+
+func TestRegisteredExternalPropertySetUsesDispatchPropertyPutRef(t *testing.T) {
+	host := &propertyDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	symbol := propertySymbol(typelib.InvokePropertyPutRef,
+		typelib.Parameter{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn, ByReference: true},
+	)
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("child", runtime.Nothing()); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("Set obj.Item = child")); err != nil { t.Fatal(err) }
+	if len(host.requests) != 1 || host.requests[0].InvokeKind != runtime.DispatchInvokePropertyPutRef {
+		t.Fatalf("property putref request = %+v", host.requests)
+	}
+}
