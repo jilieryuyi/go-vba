@@ -3169,7 +3169,19 @@
 - 验证：代码与测试提交 `20683040c163556fe50b03fa3f11b79828170578` 对应 Actions run `46341960535` 已通过 gofmt、`go test ./...`、`go vet ./...`。
 - 已知限制：尚未将 Option Compare 配置传入执行上下文；Text 比较不具备 locale-aware collation；混合字符串/数值/日期比较只走当前显式数值解析子集；未实现完整 VBA 比较转换矩阵、对象身份、数组/UDT 比较和参考环境差分验证。
 - 下一步：为 BinaryOperator 补充逻辑运算符和对象 Is 比较语义，再与 AST evaluator 对接；在接入前先核对现有 AST operator 表达方式，避免重复定义或转换丢失。
-\n\n### 2026-11-30 — P3-R03 Variant 逻辑运算首批实现\n\n- 新增 `internal/runtime/logical.go`：实现 And、Or、Xor、Eqv、Imp 五种二元逻辑/位运算，以及独立的一元 Not 分派。\n- Boolean 输入采用 VBA -1/0 表示；Boolean/Boolean 结果返回 Boolean；Byte、Integer、Long、LongLong、LongPtr 整数输入执行 64 位补码位运算并返回 LongLong。\n- 将五种二元逻辑运算接入 `BinaryOperator` 与 `EvalBinary`；Not 通过 `UnaryOperator` 与 `EvalUnary` 暴露。\n- 特殊值：Null 当前统一传播，Error 保留原错误码，Nothing 返回错误 91。尚未实现 Null 与确定值组合的细粒度 VBA 逻辑结果。\n- 测试覆盖 Boolean 真值表、整数位运算、Not、Null/Error/Nothing 和不支持类型。\n- 限制：不接受浮点、Currency、Decimal、String、Date、Object、Array、UDT 的隐式转换；64 位结果类型和 Null 传播策略尚待 VBA 参考环境差分确认；尚未接入 AST evaluator。\n- 验证状态：代码已提交，等待 GitHub Actions 对 gofmt、`go test ./...`、`go vet ./...` 的执行结果；未完成 CI 前不标记验收通过。\n- 下一步：补充逻辑运算与比较/算术边界的参考行为用例，随后实现 Object 身份比较 Is，并推进 AST evaluator 运算符绑定。\n
+
+
+### 2026-11-30 — P3-R03 Variant 逻辑运算首批实现
+
+- 新增 `internal/runtime/logical.go`：实现 And、Or、Xor、Eqv、Imp 五种二元逻辑/位运算，以及独立的一元 Not 分派。
+- Boolean 输入采用 VBA -1/0 表示；Boolean/Boolean 结果返回 Boolean；Byte、Integer、Long、LongLong、LongPtr 整数输入执行 64 位补码位运算并返回 LongLong。
+- 将五种二元逻辑运算接入 `BinaryOperator` 与 `EvalBinary`；Not 通过 `UnaryOperator` 与 `EvalUnary` 暴露。
+- 特殊值：Null 当前统一传播，Error 保留原错误码，Nothing 返回错误 91。尚未实现 Null 与确定值组合的细粒度 VBA 逻辑结果。
+- 测试覆盖 Boolean 真值表、整数位运算、Not、Null/Error/Nothing 和不支持类型。
+- 限制：不接受浮点、Currency、Decimal、String、Date、Object、Array、UDT 的隐式转换；64 位结果类型和 Null 传播策略尚待 VBA 参考环境差分确认；尚未接入 AST evaluator。
+- 验证状态：代码已提交，等待 GitHub Actions 对 gofmt、`go test ./...`、`go vet ./...` 的执行结果；未完成 CI 前不标记验收通过。
+- 下一步：补充逻辑运算与比较/算术边界的参考行为用例，随后实现 Object 身份比较 Is，并推进 AST evaluator 运算符绑定。
+
 
 ### 2026-11-30 — P3-R04 对象身份比较 Is 首版
 
@@ -3973,7 +3985,8 @@
 - 类型信息：`TypeName` 支持基础 Variant 子类型、数组、Nothing、GoVBA Class Module 和实现 `runtime.ObjectTypeProvider` 的宿主对象；`VarType` 返回对应 VbVarType 数值，并为 Variant 数组设置 vbArray 标志。
 - 边界：本轮注册回调接收已求值 Variant，暂不保留命名参数/ByRef 左值；转换函数复用 runtime.Convert 的显式转换规则；`IsNumeric` 的字符串判断按 Go 浮点解析规则实现，区域性小数/千位分隔符尚未纳入；TypeName 对未提供 VBA 类型元数据的宿主对象返回 Object。
 - 回归：覆盖核心类型判断、TypeName/VarType 数值、数组标志、大小写不敏感的宿主函数注册与重复注册拒绝。
-- 核心判断函数验收：GitHub Actions run `46563571323`（commit `c831ca6c`）gofmt、`go test ./...`、`go vet ./...` 全部通过。\n- 转换函数扩展验收：GitHub Actions run `46563835642`（commit `1232c22b`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 核心判断函数验收：GitHub Actions run `46563571323`（commit `c831ca6c`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
+- 转换函数扩展验收：GitHub Actions run `46563835642`（commit `1232c22b`）gofmt、`go test ./...`、`go vet ./...` 全部通过。
 
 ### P6 — 字符串与数学标准函数扩展（2026-12-01）
 
@@ -7629,3 +7642,12 @@
 - 数组当前不使用该 token 扩展：ArrayMetadata 与 Read 的一致性仍依赖 lease/Adapter 同步，后续需单独设计版本化数组快照。
 - 相关实现提交从 `33306b6` 到 `05d151e`，详见开发计划。
 - 未取得本地 Go 测试或新的 CI 通过证据；本轮不宣称测试通过。
+
+
+## 2026-12-05 — Versioned Host 多位置补偿冲突
+
+- 新增两个 Host 标量 ByRef location 的部分提交场景：第一个 CAS 成功，第二个 CAS 检测到外部更新并失败。
+- 测试随后让第一个 location 在补偿期间再次被外部更新，验证补偿 CAS 不覆盖该更新。
+- 验证 HostArgumentWriteError 包含对应 rollback error，StorageMayBeInconsistent() 返回 true，且版本冲突可由 errors.Is 识别。
+- 提交：3021a274f57d013d58bd1dc3c04a30b329a526a4、e3c4e5902b825c72f752a126ebf10267c05221d9。
+- 尚未获得 Go 测试执行成功证据。
