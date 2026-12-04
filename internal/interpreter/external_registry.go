@@ -126,12 +126,16 @@ func (c *EvaluationContext) invokeRegisteredExternalMember(
 }
 
 func (c *EvaluationContext) evaluateExternalArgumentSlots(arguments []*ast.Argument, bound *semantic.BoundExternalMember) ([]semantic.BoundExternalArgument, error) {
+	return c.evaluateExternalArgumentSlotsWithTrailing(arguments, bound, nil)
+}
+
+func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments []*ast.Argument, bound *semantic.BoundExternalMember, trailing []semantic.ExternalArgument) ([]semantic.BoundExternalArgument, error) {
 	if c == nil || bound == nil {
 		return nil, fmt.Errorf("%w: invalid external argument binding context", ErrUnsupportedArgument)
 	}
 	// Bind once to obtain the source-index -> parameter-slot plan. The same
 	// slots are populated below and passed directly to the dispatch builder.
-	shape := make([]semantic.ExternalArgument, len(arguments))
+	shape := make([]semantic.ExternalArgument, len(arguments)+len(trailing))
 	for i, argument := range arguments {
 		if argument == nil || argument.Value == nil {
 			return nil, fmt.Errorf("%w: invalid external member argument %d", ErrUnsupportedArgument, i+1)
@@ -139,11 +143,12 @@ func (c *EvaluationContext) evaluateExternalArgumentSlots(arguments []*ast.Argum
 		_, missing := argument.Value.(*ast.MissingExpression)
 		shape[i] = semantic.ExternalArgument{Name: argument.Name, Missing: missing}
 	}
+	copy(shape[len(arguments):], trailing)
 	slots, err := bound.BindArguments(shape)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnsupportedArgument, err)
 	}
-	sourceParameters := make([]int, len(arguments))
+	sourceParameters := make([]int, len(shape))
 	for i := range sourceParameters {
 		sourceParameters[i] = -1
 	}
@@ -212,6 +217,17 @@ func (c *EvaluationContext) evaluateExternalArgumentSlots(arguments []*ast.Argum
 			slots[parameterIndex].Reference = reference
 			slots[parameterIndex].Missing = false
 		}
+	}
+	for sourceIndex := len(arguments); sourceIndex < len(shape); sourceIndex++ {
+		parameterIndex := sourceParameters[sourceIndex]
+		if parameterIndex < 0 || parameterIndex >= len(slots) {
+			return nil, fmt.Errorf("%w: trailing external argument has no planned parameter", ErrUnsupportedArgument)
+		}
+		if slots[parameterIndex].Parameter.IsParamArray {
+			return nil, fmt.Errorf("%w: trailing setter value cannot target ParamArray", ErrUnsupportedArgument)
+		}
+		slots[parameterIndex].Value = trailing[sourceIndex-len(arguments)].Value
+		slots[parameterIndex].Missing = trailing[sourceIndex-len(arguments)].Missing
 	}
 	return slots, nil
 }
@@ -342,41 +358,49 @@ func (c *EvaluationContext) readRegisteredExternalMember(object runtime.Object, 
 	return c.invokeBoundExternalMember(object, bound, nil)
 }
 
+func externalPropertyValueParameter(bound *semantic.BoundExternalMember) (string, error) {
+	for i := len(bound.Member.Parameters) - 1; i >= 0; i-- {
+		parameter := bound.Member.Parameters[i]
+		if !parameter.IsLCID && !parameter.IsRetval {
+			if parameter.IsParamArray {
+				return "", fmt.Errorf("%w: Property Put/PutRef %s.%s cannot use its final ParamArray parameter %s as the assigned value slot", ErrUnsupportedArgument, bound.TypeName, bound.Member.Name, parameter.Name)
+			}
+			return parameter.Name, nil
+		}
+	}
+	return "", fmt.Errorf("external property assignment: %s.%s has no value parameter", bound.TypeName, bound.Member.Name)
+}
+
+func (c *EvaluationContext) assignRegisteredExternalSlots(
+	object runtime.Object, bound *semantic.BoundExternalMember, arguments []*ast.Argument,
+	value runtime.Variant,
+) (bool, error) {
+	valueParameter, err := externalPropertyValueParameter(bound)
+	if err != nil { return true, err }
+	slots, err := c.evaluateExternalArgumentSlotsWithTrailing(arguments, bound, []semantic.ExternalArgument{{
+		Name: valueParameter, Value: value.Clone(),
+	}})
+	if err != nil { return true, err }
+	_, handled, err := c.invokeBoundExternalSlots(object, bound, slots)
+	return handled, err
+}
+
 func (c *EvaluationContext) assignRegisteredExternalMember(
 	object runtime.Object, memberName string, indices []semantic.ExternalArgument,
 	value runtime.Variant, kind ast.AssignmentKind,
 ) (bool, error) {
 	expected := typelib.InvokePropertyPut
-	if kind == ast.SetAssignment {
-		expected = typelib.InvokePropertyPutRef
-	}
+	if kind == ast.SetAssignment { expected = typelib.InvokePropertyPutRef }
 	bound := c.registeredExternalMember(object, memberName, expected)
-	if bound == nil {
-		return false, nil
-	}
+	if bound == nil { return false, nil }
 	if bound.Member.InvokeKind != expected {
 		return true, fmt.Errorf("%w: %s.%s is %s, assignment requires %s", ErrUnsupportedMember, bound.TypeName, bound.Member.Name, bound.Member.InvokeKind, expected)
 	}
+	valueParameter, err := externalPropertyValueParameter(bound)
+	if err != nil { return true, err }
 	supplied := append([]semantic.ExternalArgument(nil), indices...)
-	valueParameter := ""
-	for i := len(bound.Member.Parameters) - 1; i >= 0; i-- {
-		parameter := bound.Member.Parameters[i]
-		if !parameter.IsLCID && !parameter.IsRetval {
-			if parameter.IsParamArray {
-				return true, fmt.Errorf("%w: Property Put/PutRef %s.%s cannot use its final ParamArray parameter %s as the assigned value slot", ErrUnsupportedArgument, bound.TypeName, bound.Member.Name, parameter.Name)
-			}
-			valueParameter = parameter.Name
-			break
-		}
-	}
-	if valueParameter == "" {
-		return true, fmt.Errorf("external property assignment: %s.%s has no value parameter", bound.TypeName, bound.Member.Name)
-	}
-	// The assigned value is passed by its declared parameter name. This keeps
-	// named index arguments valid and avoids positional-after-named violations.
 	supplied = append(supplied, semantic.ExternalArgument{Name: valueParameter, Value: value.Clone()})
-	_, handled, err := c.invokeBoundExternalMember(object, bound, supplied)
-	return handled, err
+	return c.invokeBoundExternalMember(object, bound, supplied)
 }
 
 func (c *EvaluationContext) assignRegisteredExternalIndexedMember(
@@ -394,11 +418,7 @@ func (c *EvaluationContext) assignRegisteredExternalIndexedMember(
 	if err := validateHostCallArgumentShape(arguments); err != nil {
 		return err, true
 	}
-	indices, err := c.evaluateExternalArguments(arguments, bound)
-	if err != nil {
-		return err, true
-	}
-	handled, err := c.assignRegisteredExternalMember(object, memberName, indices, value, kind)
+	handled, err := c.assignRegisteredExternalSlots(object, bound, arguments, value)
 	return err, handled
 }
 
