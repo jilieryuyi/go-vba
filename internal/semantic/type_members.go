@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 var (
@@ -20,6 +21,24 @@ func (p *ProjectScopes) ResolveEnumMember(moduleName, enumName, memberName strin
 	resolved, err := p.ResolveTypeReference(moduleName, &ast.TypeReference{Name: enumName})
 	if err != nil {
 		return nil, err
+	}
+	if resolved.Kind == ExternalLibraryType && resolved.ExternalType != nil {
+		if resolved.ExternalType.Kind != typelib.KindEnum {
+			return nil, fmt.Errorf("%w: %s", ErrNotEnumType, enumName)
+		}
+		for index := range resolved.ExternalType.Members {
+			member := &resolved.ExternalType.Members[index]
+			if member.Kind == typelib.MemberConstant && normalizeName(member.Name) == normalizeName(memberName) {
+				return &Symbol{
+					Name: member.Name, Kind: ExternalMemberSymbol,
+					ExternalLibrary: resolved.ExternalLibrary,
+					ExternalType: resolved.ExternalType,
+					ExternalMember: member,
+					ProjectIdentity: resolved.ExternalLibrary.Identity.Key(),
+				}, nil
+			}
+		}
+		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownEnumMember, enumName, memberName)
 	}
 	if resolved.Kind != EnumType {
 		return nil, fmt.Errorf("%w: %s", ErrNotEnumType, enumName)
