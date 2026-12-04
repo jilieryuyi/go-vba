@@ -7651,3 +7651,11 @@
 - 验证 HostArgumentWriteError 包含对应 rollback error，StorageMayBeInconsistent() 返回 true，且版本冲突可由 errors.Is 识别。
 - 提交：3021a274f57d013d58bd1dc3c04a30b329a526a4、e3c4e5902b825c72f752a126ebf10267c05221d9。
 - 尚未获得 Go 测试执行成功证据。
+
+
+## 2026-12-05 — Alias version capability negotiation
+
+- Host ByRef staging 现在会在相同 ArgumentReferenceIdentity 的 alias wrappers 中查找 VersionedArgumentReference；首个 wrapper 为 legacy 实现时，也能使用后续 alias 的版本化快照与 CAS 写回。
+- 新增测试：第一个 wrapper 只实现 ArgumentReference/Identity，第二个 alias 实现 VersionedArgumentReference；两个 VBA 参数共享一个 staging 值，最终只执行一次 CAS 写回。
+- 实现提交：f9b596f3770d655fca12de54a9ef0d64e1e31030、abea9792a41217100ff0404526b5e2221cae7a3a；测试提交：e976b02d42cc6cf95234f96bb0124740b634d40f。
+- Go 1.23 Actions #5844 显示 failure，但 Job steps/logs 未提供；不能据此判断源码失败原因，尚无测试通过证据。
