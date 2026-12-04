@@ -4327,3 +4327,11 @@
 - 当前绑定覆盖模块变量、模块常量、过程参数、过程局部变量/常量、函数/Property 返回类型及 UDT 字段；类型解析成功时保留完整 `ResolvedType`，Class 类型包含所属项目身份和原始 Class Symbol。未知/歧义类型继续由既有诊断阶段报告，不在 Scope 构建阶段吞掉或改变错误语义。
 - 回归测试 `TestBuildProjectScopesBindsDeclaredClassTypes` 验证模块变量、参数、局部变量、函数返回值均绑定到同一 Customer Class Symbol 和 Project Identity。
 - 下一步：将 `ResolvedType` 真正接入解释器变量创建和过程参数绑定，重点处理 `Object` / `As New` / `Nothing`、ByRef 别名单元格，以及跨项目 Class 实例的身份兼容；不要仅靠类型名字符串比较。
+
+
+# 2026-12-04 As New 运行时身份修正
+
+- `declareAsNew` 的惰性对象 cell 已补上 `declaredObjectIdentity: c.declaredObjectIdentity(declaration.Type)`。普通 `variable.assignValue` 会在调用 As New 的 `writeValue` 前执行 `validateObjectType` 和 `validateObjectTypeIdentity`，因此显式 Set 替换对象也受到项目/类身份约束；Set Nothing 保持允许，后续读取仍惰性重建。
+- 最近提交：`db489e5e5d3db8190716d14d768d2cf1e17e6a14`。
+- 最新 CI Run `47303274769` 失败，工具未能取得 Job steps 或 logs；需要后续修复 CI 可观测性或从可执行环境复现，不能假定失败由本次变更造成。
+- 下一步：继续处理过程参数绑定。特别是 ByRef 参数必须保留原始 cell 的声明对象身份；ByVal/强制 ByVal 参数应在创建独立 cell 前验证参数类型及身份。随后补充函数返回值身份校验与对应跨项目同名类测试。
