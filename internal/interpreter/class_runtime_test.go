@@ -1644,3 +1644,95 @@ func TestClassObjectArrayFieldsPreserveByRefDeclarationIdentity(t *testing.T) {
 		t.Fatalf("ByRef parameter should reject same-named foreign-project class array: %v", err)
 	}
 }
+
+
+func TestClassArrayFieldsPreserveEnumAndUDTElementIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	typesModule := &ast.Module{
+		Name: "SharedTypes",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Color", Members: []*ast.EnumMember{{Name: "Red"}, {Name: "Blue"}}},
+			&ast.UserTypeDeclaration{Name: "Point", Fields: []*ast.VariableDeclarator{{Name: "X", Type: &ast.TypeReference{Name: "Long"}}}},
+		},
+	}
+	if err := ctx.RegisterModule(typesModule); err != nil {
+		t.Fatalf("register shared types: %v", err)
+	}
+	enumType := &ast.TypeReference{Name: "Color"}
+	udtType := &ast.TypeReference{Name: "Point"}
+	acceptEnum := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure, Name: "AcceptColors",
+		Parameters: []*ast.Parameter{{Name: "values", Type: enumType, Passing: ast.ByRef, IsArray: true}},
+	}
+	acceptUDT := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure, Name: "AcceptPoints",
+		Parameters: []*ast.Parameter{{Name: "values", Type: udtType, Passing: ast.ByRef, IsArray: true}},
+	}
+	holderModule := &ast.Module{
+		Name: "TypedArrayHolder", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "colors", Type: enumType, IsArray: true},
+				{Name: "points", Type: udtType, IsArray: true},
+			}},
+			acceptEnum,
+			acceptUDT,
+		},
+	}
+	if err := ctx.RegisterClassModuleWithIdentity("project.shared", holderModule); err != nil {
+		t.Fatalf("register typed array holder: %v", err)
+	}
+	instanceValue, err := ctx.NewClassInstanceByIdentity("project.shared", "TypedArrayHolder")
+	if err != nil {
+		t.Fatalf("construct typed array holder: %v", err)
+	}
+	object, err := instanceValue.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+
+	enumCell, err := instance.arrayFieldCell("colors")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.EqualFold(enumCell.declaredEnumType, "Color") || enumCell.declaredEnumIdentity == "" {
+		t.Fatalf("Enum array declaration metadata = %q (%q)", enumCell.declaredEnumType, enumCell.declaredEnumIdentity)
+	}
+	if enumCell.arrayElementDefault.Kind() != runtime.LongKind {
+		t.Fatalf("Enum array element default kind = %s, want Long", enumCell.arrayElementDefault.Kind())
+	}
+	if _, err := ctx.invokeProcedureDeclaration(acceptEnum, nil, []procedureArgument{{cell: enumCell, value: mustCurrentValue(t, enumCell)}}); err != nil {
+		t.Fatalf("ByRef Enum array field should preserve its declaration identity: %v", err)
+	}
+
+	udtCell, err := instance.arrayFieldCell("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actualUDT, err := udtCell.arrayElementDefault.UserDefinedTypeName()
+	if err != nil || !strings.EqualFold(actualUDT, "Point") {
+		t.Fatalf("UDT array element default type = %q, err=%v", actualUDT, err)
+	}
+	actualIdentity, err := udtCell.arrayElementDefault.UserDefinedTypeIdentity()
+	expectedIdentity := ctx.userTypeIdentity("Point")
+	if err != nil || expectedIdentity == "" || actualIdentity != expectedIdentity {
+		t.Fatalf("UDT array element identity = %q, err=%v; want %q", actualIdentity, err, expectedIdentity)
+	}
+	if udtCell.declaredUDTType != "" {
+		t.Fatalf("array cell must not use scalar UDT metadata, got %q", udtCell.declaredUDTType)
+	}
+	if _, err := ctx.invokeProcedureDeclaration(acceptUDT, nil, []procedureArgument{{cell: udtCell, value: mustCurrentValue(t, udtCell)}}); err != nil {
+		t.Fatalf("ByRef UDT array field should preserve its declaration identity: %v", err)
+	}
+}
+
+func mustCurrentValue(t *testing.T, cell *variable) runtime.Variant {
+	t.Helper()
+	value, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
