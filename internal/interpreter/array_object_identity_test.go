@@ -630,3 +630,140 @@ func TestExplicitArrayParameterRankRejectsMismatchedActualRank(t *testing.T) {
 		})
 	}
 }
+
+
+func TestEraseDynamicArrayParameterRespectsByValAndByRefOwnership(t *testing.T) {
+	for _, passing := range []struct {
+		name string
+		mode ast.PassingMode
+		wantCallerAllocated bool
+	}{
+		{name: "ByVal", mode: ast.ByVal, wantCallerAllocated: true},
+		{name: "ByRef", mode: ast.ByRef, wantCallerAllocated: false},
+	} {
+		t.Run(passing.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.Execute(parseStatementsForContext(
+				"Dim values() As Variant\nReDim values(4 To 5)\nvalues(4) = 17",
+			)); err != nil {
+				t.Fatalf("initialize dynamic array: %v", err)
+			}
+			cell, err := ctx.Variables.findVariable("values")
+			if err != nil {
+				t.Fatal(err)
+			}
+			value, err := cell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "EraseValues",
+				Parameters: []*ast.Parameter{{
+					Name: "items",
+					Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+					Passing: passing.mode,
+					IsArray: true,
+				}},
+				Body: parseStatementsForContext("Erase items"),
+			}
+			if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+				cell: cell, value: value,
+			}}); err != nil {
+				t.Fatalf("%s Erase invocation failed: %v", passing.name, err)
+			}
+			got, err := cell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.IsArrayAllocated() != passing.wantCallerAllocated {
+				t.Fatalf("%s caller allocation state = %t, want %t", passing.name, got.IsArrayAllocated(), passing.wantCallerAllocated)
+			}
+			if passing.wantCallerAllocated {
+				element, elementErr := got.ArrayAt([]int64{4})
+				if elementErr != nil {
+					t.Fatal(elementErr)
+				}
+				number, numberErr := element.Int64()
+				if numberErr != nil || number != 17 {
+					t.Fatalf("ByVal Erase changed caller element = %v, %v; want 17", element, numberErr)
+				}
+			}
+		})
+	}
+}
+
+func TestReDimPreserveParameterRespectsByValAndByRefOwnership(t *testing.T) {
+	for _, passing := range []struct {
+		name string
+		mode ast.PassingMode
+		wantCallerUpper int64
+	}{
+		{name: "ByVal", mode: ast.ByVal, wantCallerUpper: 2},
+		{name: "ByRef", mode: ast.ByRef, wantCallerUpper: 4},
+	} {
+		t.Run(passing.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.Execute(parseStatementsForContext(
+				"Dim values() As Variant\nReDim values(1 To 2)\nvalues(1) = 31\nvalues(2) = 32",
+			)); err != nil {
+				t.Fatalf("initialize dynamic array: %v", err)
+			}
+			cell, err := ctx.Variables.findVariable("values")
+			if err != nil {
+				t.Fatal(err)
+			}
+			value, err := cell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ExtendValues",
+				Parameters: []*ast.Parameter{{
+					Name: "items",
+					Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+					Passing: passing.mode,
+					IsArray: true,
+				}},
+				Body: parseStatementsForContext("ReDim Preserve items(1 To 4)\nitems(4) = 44"),
+			}
+			if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+				cell: cell, value: value,
+			}}); err != nil {
+				t.Fatalf("%s ReDim Preserve invocation failed: %v", passing.name, err)
+			}
+			got, err := cell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			bounds, err := got.ArrayBounds()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(bounds) != 1 || bounds[0].Upper != passing.wantCallerUpper {
+				t.Fatalf("%s caller bounds = %#v, want upper bound %d", passing.name, bounds, passing.wantCallerUpper)
+			}
+			for index, want := range map[int64]int64{1: 31, 2: 32} {
+				element, elementErr := got.ArrayAt([]int64{index})
+				if elementErr != nil {
+					t.Fatal(elementErr)
+				}
+				number, numberErr := element.Int64()
+				if numberErr != nil || number != want {
+					t.Fatalf("%s preserved element %d = %v, %v; want %d", passing.name, index, element, numberErr, want)
+				}
+			}
+			if passing.mode == ast.ByRef {
+				element, elementErr := got.ArrayAt([]int64{4})
+				if elementErr != nil {
+					t.Fatal(elementErr)
+				}
+				number, numberErr := element.Int64()
+				if numberErr != nil || number != 44 {
+					t.Fatalf("ByRef appended element = %v, %v; want 44", element, numberErr)
+				}
+			}
+		})
+	}
+}
