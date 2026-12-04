@@ -3,7 +3,7 @@
 - 新增 `internal/interpreter/property_let_byref_test.go`。
 - 测试定义 ByRef Property Let value 参数，在 Setter 内修改参数值（+1），随后验证调用方变量与属性存储值均反映修改结果，覆盖 ByRef 写回的端到端路径。
 - 测试提交：`c12e0c7a35a434c84a18076bc52421519109c125`。
-- 当前尚未取得 Go Runner 测试日志；结果待 CI 验收。
+- CI Run 47262994427（Go 1.23）返回 failure，但 Job 144806791283 未提供 steps/logs_url；缺少实际测试日志，不能判断具体失败原因，结果待验收。
 - 下一步：增加 Property Set ByRef 对象引用参数的可观察写回测试，并检查属性赋值表达式是否保留源变量的可寻址引用。
 
 ---
