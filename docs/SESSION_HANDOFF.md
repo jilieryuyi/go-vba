@@ -3479,3 +3479,6 @@
 - 后续补充默认成员适配：`InvokeDefault` 调用公开默认成员接口；Let/Set 默认成员写入改为调用 `AssignDefaultPropertyWithNamedArguments`，不再错误地退化为普通命名属性写入。测试加入 VBA 的 `host(index)` 读取和 `host(index) = value` 赋值。
 - 跨项目测试继续增加源码级 `Lib.Math.Twice(21)` 调用，验证并非只有宿主直接 API 可用。
 - 新增提交：`6be503ed`、`76d3eb62`、`32100105`、`9efbc523`、`1ac281ad`、`7a6ea337`。
+
+- 新增公开 `Value.Is` 与宿主 Object Variant 身份透传：`Object(*hostObject)` 解包原始类对象，外部 HostObject 使用 `publicHostAdapter`；适配器实现 `runtime.ObjectIdentityProvider` 并返回底层宿主对象，确保重复包装同一宿主指针时仍符合 VBA `Is` 语义。新增同一对象、不同对象和 Nothing 身份测试。
+- 相关提交：`0898d11e`、`68d16fb8`、`fc5245d2`、`d37bc57f`、`4f7e5d2e`、`49ff5069`。
