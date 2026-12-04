@@ -1,3 +1,13 @@
+## 2026-12-04 — 数组提交回滚与引用项目 Enum 数组身份
+
+- 新增两个多目标数组提交失败回滚测试：ReDim 和 Erase 的第二个 cell writer 故意失败，验证前一个数组的 bounds 与元素恢复。
+- 扩展项目引用 Enum 测试：consumer 的动态 Enum 数组通过 ReDim/赋值后，数组默认元素和实际元素均保留引用项目的 Enum declaration identity。
+- 测试提交 `21c6909`、`f7a9a38`。CI Run `47312406789` queued，尚未验收。
+- 上一轮 Run `47311742734` 的 Job Steps 为空，日志 API 返回 BlobNotFound，失败原因未知。
+- 下一步：双 Project 同名 Public Enum/UDT 数组身份隔离与 ByRef 拒绝测试；Class 字段写回失败回滚；多维 Preserve 的失败原子性。
+ 
+---
+
 ## 2026-12-04 — 多目标 ReDim / Erase 事务一致性
 
 - ReDim 增加重复 cell 目标拒绝；仍先解析、校验并暂存所有目标，再提交。
