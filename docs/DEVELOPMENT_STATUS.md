@@ -7602,3 +7602,11 @@
 - 新增后续 alias wrapper 提供 lease、release callback panic 转换错误的测试。
 - 代码提交：`7fac1d9`、`d7c81c3`、`6fbc975`、`ccacf3a`；并发协议文档：`2126db2`；计划：`b6554aa`。
 - 最新代码提交尚未观察到关联 push workflow run；没有可用的 Go 1.23 执行环境结果。本轮不宣称编译、定向测试或 race 测试通过。
+
+
+## 2026-12-05 — Host lease panic 清理与独立位置并行
+
+- 新增测试：第二个 Host location 获取 lease 时 panic，验证此前已获取的第一个 lease 被释放，同时原 panic 继续向调用方传播。
+- 新增测试：两个不同 Host location 的租约获取阶段必须能并行进入，防止未来误加解释器全局锁导致所有 Host 调用串行化。
+- 代码提交：`54e351f29cca9343fbda56f138491a589ae3920b`。
+- 本轮未获得 Go 1.23 编译/测试执行结果；新增测试尚未标记通过。
