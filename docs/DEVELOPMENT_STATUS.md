@@ -7276,3 +7276,11 @@
 - 验收：尚未获得该提交对应的 CI 结果；本地未执行 Go 工具链。不得标记测试通过。
 - 下一步：扩展 Enum 数组别名生命周期，并覆盖 `ReDim Preserve` 与失败写回回滚时的 UDT/Enum 元数据恢复。
 
+## 2026-12-05 — 跨参数别名 Enum 数组生命周期
+
+- 新增 `TestStandardModuleHostByRefEnumAliasesEraseThenReDimPreservesDeclarationIdentity`：两个独立 Host wrapper 使用同一 ByRef storage identity；过程先经第一个别名 `Erase`，再经第二个别名 `ReDim`。
+- 验证 Host 读写各一次，数组 Bounds、Host 元数据、Enum ElementDefault、各元素及两个 updated snapshots 保留同一 Enum declaration identity。
+- 代码提交：`12031fecbb01bdf3b982ea106dc4feb0ef2cc4ab`；开发日志：`docs/DEVLOG_2026-12-05_ENUM_ARRAY_ALIAS_LIFECYCLE.md`（提交 `2001fcc`）。
+- 验收：尚未取得本地 Go 测试或该代码提交的 CI 成功结果；不标记为通过。
+- 下一步：覆盖 Enum/UDT 别名数组 Preserve 与 Host 写回失败回滚，核对 Host value 和 ArrayArgumentMetadata 是否共同恢复。
+
