@@ -1,3 +1,13 @@
+## 2026-12-04 — Property Optional 索引默认值执行测试（待 CI 验收）
+
+- 新增 `internal/interpreter/property_optional_default_test.go`。
+- 覆盖同名 Property Get/Let 的 Optional Long 索引参数均带默认值；省略索引执行 Let 时应用 Setter 默认值，随后省略索引读取时应用 Getter 默认值，并通过最终结果验证两端均生效。
+- 测试提交：`a0d773769fdf3aed8a9eb82636b4f5313ff66426`。
+- 未取得 Go Runner 执行结果；该测试尚未标记通过。
+- 下一步：扩展 Property Set 的 Optional 索引默认值场景，并对 AST 调用、宿主命名参数调用两条路径的参数绑定行为做一致性测试。
+
+---
+
 ## 2026-12-04 — Property Get Optional + ParamArray 组合调用覆盖（待 CI 验收）
 
 - 新增 `internal/interpreter/property_optional_paramarray_test.go`。
