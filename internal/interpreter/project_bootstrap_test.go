@@ -584,6 +584,7 @@ func TestReferencedClassAutoloadImportsItsReferencedEnumSignature(t *testing.T) 
 		Name: "Modes", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "RunMode", Members: []*ast.EnumMember{{Name: "Normal"}, {Name: "Safe"}}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Payload", Fields: []*ast.VariableDeclarator{{Name: "ID", Type: &ast.TypeReference{Name: "Long"}}}},
 		},
 	}, "Modes.bas"); err != nil {
 		t.Fatal(err)
@@ -607,7 +608,10 @@ func TestReferencedClassAutoloadImportsItsReferencedEnumSignature(t *testing.T) 
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Run",
-				Parameters: []*ast.Parameter{{Name: "mode", Type: &ast.TypeReference{Name: "RunMode"}, Passing: ast.ByVal}},
+				Parameters: []*ast.Parameter{
+					{Name: "mode", Type: &ast.TypeReference{Name: "RunMode"}, Passing: ast.ByVal},
+					{Name: "payload", Type: &ast.TypeReference{Name: "Payload"}, Passing: ast.ByVal},
+				},
 				ReturnType: &ast.TypeReference{Name: "Long"},
 				Body:       parseStatementsForContext("Run = mode"),
 			},
@@ -646,5 +650,8 @@ func TestReferencedClassAutoloadImportsItsReferencedEnumSignature(t *testing.T) 
 	}
 	if got, want := ctx.referencedEnums[0].projectIdentity, enumProject.Identity(); got != want {
 		t.Fatalf("transitive Enum project identity = %q, want %q", got, want)
+	}
+	if got, want := ctx.userTypeIdentities["payload"], enumProject.Identity()+".modes.payload"; got != want {
+		t.Fatalf("transitive UDT identity = %q, want %q", got, want)
 	}
 }
