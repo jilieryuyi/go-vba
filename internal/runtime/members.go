@@ -156,3 +156,8 @@ type VersionedArgumentReference interface {
 // reference when CompareAndWrite observes a token different from the expected
 // snapshot. The operation must leave the Host value unchanged.
 var ErrHostArgumentVersionConflict = errors.New("Host ByRef argument version conflict")
+
+// ErrHostArgumentVersionTokenInvalid reports a versioned Host reference that
+// violates the non-empty token contract. A post-write occurrence may mean the
+// Host value changed even though the adapter cannot provide a usable token.
+var ErrHostArgumentVersionTokenInvalid = errors.New("Host ByRef argument version token is invalid")
