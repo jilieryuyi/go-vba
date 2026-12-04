@@ -2231,3 +2231,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Go 1.23 CI 验收 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。
 - [ ] 扩展 Enum 数组及跨 Project 同名 UDT 冲突的 Host 写回和 Preserve 场景。
 - **提交：** `1c65068`。
+
+
+### P6-HOST-ENUM-REDIM-PRESERVE-IDENTITY — Host Enum 数组 Preserve 身份保持
+
+- [x] 增加真实 Host ByRef Enum 动态数组 ReDim Preserve 回归。
+- [x] 使用模块声明派生 Enum identity，验证原元素、新增默认元素和新写入元素均保留该身份。
+- [x] 验证 Host 元数据 ElementDefault、ElementTypeIdentity、Bounds 同步及单次 Read/Write。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、`go test ./...` 与 `go vet ./...`。
+- [ ] 增加跨 Project 同名 UDT/Enum 的 Host 参数声明预检拒绝及零写回回归。
+- **提交：** `26ff8b7`。
