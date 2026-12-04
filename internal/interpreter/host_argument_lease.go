@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"sort"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -99,6 +100,15 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 		leased, ok := request.reference.(runtime.ArgumentReferenceLease)
 		if !ok || leased == nil {
 			continue
+		}
+		leaseValue := reflect.ValueOf(leased)
+		switch leaseValue.Kind() {
+		case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+			if leaseValue.IsNil() {
+				return nil, &HostArgumentLeaseAcquireError{
+					Key: request.key, Cause: errors.New("nil Host ByRef lease provider"),
+				}
+			}
 		}
 		if _, exists := byKey[request.key]; !exists {
 			byKey[request.key] = leased
