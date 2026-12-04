@@ -255,20 +255,11 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 		case EmptyKind, MissingKind:
 			// Variant arrays preserve the incoming subtype.
 		case UserDefinedKind:
-			// UDT values are not scalar-coercible. Assignment is legal only
-			// between values carrying the same declared type identity.
-			if value.Kind() != UserDefinedKind {
-				return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
-			}
-			wantName, _ := v.arrayDefault.UserDefinedTypeName()
-			gotName, _ := value.UserDefinedTypeName()
-			wantIdentity, _ := v.arrayDefault.UserDefinedTypeIdentity()
-			gotIdentity, _ := value.UserDefinedTypeIdentity()
-			if (wantIdentity != "" || gotIdentity != "") && wantIdentity != gotIdentity {
-				return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
-			}
-			if wantName != "" && !strings.EqualFold(wantName, gotName) {
-				return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+			// UDT values are not scalar-coercible. Validate the complete nested
+			// declaration graph before replacing the array element; checking only
+			// the outer name would allow a foreign nested UDT to enter the array.
+			if err := validateUDTIdentityGraph(*v.arrayDefault, value); err != nil {
+				return err
 			}
 		default:
 			converted, err := Convert(value, v.arrayDefault.Kind())
@@ -285,6 +276,67 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 		}
 	}
 	v.array[offset] = value.Clone()
+	return nil
+}
+
+// validateUDTIdentityGraph checks declaration identity recursively through
+// nested UDT fields and arrays. Scalar field values are intentionally not
+// compared here: this is a type-identity check, not value equality.
+func validateUDTIdentityGraph(expected, actual Variant) error {
+	mismatch := func() error {
+		return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+	}
+	switch expected.Kind() {
+	case UserDefinedKind:
+		if actual.Kind() != UserDefinedKind {
+			return mismatch()
+		}
+		wantName, _ := expected.UserDefinedTypeName()
+		gotName, _ := actual.UserDefinedTypeName()
+		wantIdentity, _ := expected.UserDefinedTypeIdentity()
+		gotIdentity, _ := actual.UserDefinedTypeIdentity()
+		if (wantIdentity != "" || gotIdentity != "") && wantIdentity != gotIdentity {
+			return mismatch()
+		}
+		if wantName != "" && !strings.EqualFold(wantName, gotName) {
+			return mismatch()
+		}
+		for fieldName, expectedField := range expected.fields {
+			var actualField Variant
+			found := false
+			for candidateName, candidate := range actual.fields {
+				if strings.EqualFold(fieldName, candidateName) {
+					actualField, found = candidate, true
+					break
+				}
+			}
+			if !found {
+				return mismatch()
+			}
+			if expectedField.Kind() == UserDefinedKind || (expectedField.Kind() == ArrayKind && expectedField.arrayDefault != nil && expectedField.arrayDefault.Kind() == UserDefinedKind) {
+				if err := validateUDTIdentityGraph(expectedField, actualField); err != nil {
+					return err
+				}
+			}
+		}
+	case ArrayKind:
+		if actual.Kind() != ArrayKind {
+			return mismatch()
+		}
+		if expected.arrayDefault != nil && expected.arrayDefault.Kind() == UserDefinedKind {
+			if actual.arrayDefault == nil {
+				return mismatch()
+			}
+			if err := validateUDTIdentityGraph(*expected.arrayDefault, *actual.arrayDefault); err != nil {
+				return err
+			}
+			for _, element := range actual.array {
+				if err := validateUDTIdentityGraph(*expected.arrayDefault, element); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	return nil
 }
 
