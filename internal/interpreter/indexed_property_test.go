@@ -1246,3 +1246,131 @@ func TestHostIndexedPropertyLetPreflightsNamedIndexArguments(t *testing.T) {
 		})
 	}
 }
+
+
+type testHostArgumentReference struct {
+	value runtime.Variant
+	writes int
+}
+
+func (r *testHostArgumentReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *testHostArgumentReference) Write(value runtime.Variant) error {
+	r.value = value.Clone()
+	r.writes++
+	return nil
+}
+
+func hostTestClassInstance(t *testing.T, value runtime.Variant) *classInstance {
+	t.Helper()
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance, ok := object.(*classInstance)
+	if !ok { t.Fatalf("class object = %T, want *classInstance", object) }
+	return instance
+}
+
+func TestHostPropertyLetByRefIndexWritesBackToCallerReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostByRefLetIndex", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "storedRow", Type: longType}}},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Cell",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByRef},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("row = row + 1\nstoredRow = row"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostByRefLetIndex"))
+	if err != nil { t.Fatal(err) }
+	instance := hostTestClassInstance(t, value)
+	ref := &testHostArgumentReference{value: runtime.Long(10)}
+	if err := instance.LetMemberWithNamedArguments("Cell", []runtime.NamedArgument{
+		{Name: "row", Value: runtime.Long(10), Reference: ref},
+	}, runtime.Long(77)); err != nil { t.Fatalf("Property Let with ByRef index: %v", err) }
+	if got, _ := ref.value.Int64(); got != 11 || ref.writes != 1 {
+		t.Fatalf("caller reference = %d after %d writes, want 11 after one write", got, ref.writes)
+	}
+	stored, err := instance.ReadMember("storedRow")
+	if err != nil { t.Fatal(err) }
+	if got, _ := stored.Int64(); got != 11 { t.Fatalf("storedRow = %d, want 11", got) }
+}
+
+func TestHostPropertySetByRefIndexWritesBackToCallerReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object"}
+	module := &ast.Module{
+		Name: "HostByRefSetIndex", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "storedRow", Type: longType}, {Name: "storedObject", Type: objectType},
+			}},
+			&ast.ProcedureDeclaration{Kind: ast.PropertySetProcedure, Name: "Cell",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByRef},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("row = row + 1\nstoredRow = row\nSet storedObject = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostByRefSetIndex"))
+	if err != nil { t.Fatal(err) }
+	instance := hostTestClassInstance(t, value)
+	ref := &testHostArgumentReference{value: runtime.Long(4)}
+	child := runtime.ObjectValue(&testHostObject{})
+	if err := instance.SetMemberWithNamedArguments("Cell", []runtime.NamedArgument{
+		{Name: "row", Value: runtime.Long(4), Reference: ref},
+	}, child); err != nil { t.Fatalf("Property Set with ByRef index: %v", err) }
+	if got, _ := ref.value.Int64(); got != 5 || ref.writes != 1 {
+		t.Fatalf("caller reference = %d after %d writes, want 5 after one write", got, ref.writes)
+	}
+	stored, err := instance.ReadMember("storedRow")
+	if err != nil { t.Fatal(err) }
+	if got, _ := stored.Int64(); got != 5 { t.Fatalf("storedRow = %d, want 5", got) }
+	storedObject, err := instance.ReadMember("storedObject")
+	if err != nil { t.Fatal(err) }
+	gotObject, err := storedObject.Object()
+	if err != nil { t.Fatal(err) }
+	wantObject, _ := child.Object()
+	if gotObject != wantObject { t.Fatal("Property Set value object identity was not preserved") }
+}
+
+func TestHostPropertyByValIndexDoesNotWriteCallerReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostByValIndex", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "storedRow", Type: longType}}},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Cell",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("row = row + 1\nstoredRow = row"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostByValIndex"))
+	if err != nil { t.Fatal(err) }
+	instance := hostTestClassInstance(t, value)
+	ref := &testHostArgumentReference{value: runtime.Long(6)}
+	if err := instance.LetMemberWithNamedArguments("Cell", []runtime.NamedArgument{
+		{Name: "row", Value: runtime.Long(6), Reference: ref},
+	}, runtime.Long(0)); err != nil { t.Fatalf("Property Let with ByVal index: %v", err) }
+	if got, _ := ref.value.Int64(); got != 6 || ref.writes != 0 {
+		t.Fatalf("ByVal caller reference = %d after %d writes, want 6 and no writes", got, ref.writes)
+	}
+}
