@@ -1104,7 +1104,17 @@ func (o *classInstance) ReadMemberWithNamedArguments(name string, supplied []run
 		updated[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value.Clone(), Reference: argument.Reference}
 		arguments[i] = HostCallArgument{Name: argument.Name, Value: argument.Value.Clone(), Reference: argument.Reference}
 	}
-	value, returned, err := o.InvokeMemberWithNamedArguments(name, arguments)
+	if err := o.ensureAlive(); err != nil {
+		return runtime.Variant{}, updated, err
+	}
+	getter := o.findProcedure(name, ast.PropertyGetProcedure)
+	if getter == nil {
+		return runtime.Variant{}, updated, fmt.Errorf("%w: Property Get %s not found", ErrUnknownProcedure, name)
+	}
+	if err := o.checkProcedureAccess(getter); err != nil {
+		return runtime.Variant{}, updated, err
+	}
+	value, returned, err := o.invokeNamedProcedure(getter, arguments)
 	for i := range updated {
 		if i < len(returned) {
 			updated[i].Value = returned[i].Value.Clone()
