@@ -1,3 +1,10 @@
+## 2026-12-05 — 真实 Host procedure Enum/UDT 数组别名调用
+
+- `bfbea30` 新增 `TestHostProcedureTypedArrayAliasesInvokeAndWriteBackOnce`：Enum 与 UDT 两种子用例。两个不同 Host wrapper 共享相同 ByRef / Array storage identity，传入两个同类型 ByRef 数组参数。过程体经第二个参数修改元素，断言共享值可见、物理 storage 只 Read/Write 一次、metadata 只采样一次。
+- 同一提交新增 `TestHostProcedureRejectsVariantAndTypedArrayAliasesBeforeRead`：Variant 与强类型 Enum/UDT 数组混合别名，真实入口必须在 Host Read/Write 前拒绝。
+- CI Run #5762 / Job #145325729826 显示 failure，但没有 steps 和日志；已请求一次 rerun。之前 Run #5758 rerun 后仍是无日志 failure。未本地运行 Go 工具链，必须保留待验收状态。
+- 下一步：检查 Run #5762 重跑；继续补充同一 Enum/UDT alias 在后续其他参数写回失败时的回滚，特别是验证同一 storage 只补偿写回一次、值和完整 metadata 均恢复。
+
 ## 2026-12-05 — Host 数组共享 Public UDT 与别名顺序覆盖
 
 - `5fbb313` 增加 `TestSnapshotHostArrayMetadataCacheAcceptsSharedPublicUDTAlias`，验证同一 Public UDT 声明在两个共享 Host wrapper 之间可复用 metadata。
