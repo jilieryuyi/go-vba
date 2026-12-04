@@ -1741,3 +1741,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 实现 Property Get/Let/Set 与 DISPID 调度、COM VARIANT 参数转换和真实 TypeLib Provider。
 - [ ] Go 1.23 CI 实际执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
 - 实现/测试提交：`092ba4aa`、`ab7eeb32`、`c327ec50`、`765472c0`、`9f90fdd2`、`ba2cf531`、`e9197be9`、`9d4ba126`、`a4dfd62e`。
+
+
+### P2-02-TLIB-04 — Type Library 元数据快照所有权（2026-12-04）
+- [x] 增加 Library.Clone，复制 Type/Member/Parameter/Constants 结构切片。
+- [x] Registry.Register 保存独立结构快照，避免调用方修改注册输入污染注册表。
+- [x] Registry.LoadTypeLibrary 每次返回独立快照，隔离不同读取方的结构修改。
+- [x] Project.ResolveTypeLibraries 对既有库及 Provider 结果建立 Project 自有结构快照。
+- [ ] 为 Member.Value / Parameter.Default 的不透明 payload 定义可选复制策略或不可变约束。
+- [ ] Go 1.23 CI 实际执行定向测试、go test ./...、go vet ./... 并通过。
+- **实现/测试提交：** `c231d687`、`cb5f1c65`、`851e4872`、`d49f01d6`、`7db3049d`。结构快照隔离测试已提交；CI 验收待有效 Runner。
