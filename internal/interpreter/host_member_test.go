@@ -839,15 +839,6 @@ func TestHostByRefParameterWriteBackFromParsedVBAProcedure(t *testing.T) {
 	if err := ctx.DeclareVariable("counter", runtime.Long(7)); err != nil {
 		t.Fatal(err)
 	}
-	for name, initial := range map[string]runtime.Variant{
-		"capturedNumber": runtime.Long(0),
-		"capturedDescription": runtime.String(""),
-		"capturedSource": runtime.String(""),
-	} {
-		if err := ctx.DeclareVariable(name, initial); err != nil {
-			t.Fatal(err)
-		}
-	}
 
 	source := `Option Explicit
 Public Sub Increment(ByVal target As Object, ByRef amount As Long)
@@ -1138,6 +1129,15 @@ func TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue(t *t
 	}
 	if err := ctx.DeclareVariable("counter", runtime.Long(7)); err != nil {
 		t.Fatal(err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"capturedNumber": runtime.Long(0),
+		"capturedDescription": runtime.String(""),
+		"capturedSource": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	source := `Option Explicit
