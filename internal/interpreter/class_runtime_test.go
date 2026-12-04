@@ -2073,3 +2073,32 @@ func TestByValObjectArrayParameterEnforcesProjectIdentity(t *testing.T) {
 		t.Fatalf("ByVal object array from declaring project: %v", err)
 	}
 }
+
+func TestFunctionObjectReturnRejectsSameNamedForeignProject(t *testing.T) {
+    ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+    if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{Name: "Customer", Kind: ast.ClassModule}); err != nil { t.Fatal(err) }
+    factory := &ast.Module{Name: "CustomerFactory", Declarations: []ast.Declaration{
+        &ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "MakeCustomer", ReturnType: &ast.TypeReference{Name: "Customer"}, Body: parseStatementsForContext("Set MakeCustomer = foreignCustomer")},
+    }}
+    if err := ctx.RegisterModule(factory); err != nil { t.Fatal(err) }
+    if err := ctx.DeclareVariable("foreignCustomer", runtime.ObjectValue(&arrayIdentityTestObject{name: "Customer", identity: "project.billing::customer"})); err != nil { t.Fatal(err) }
+    if _, err := ctx.Evaluate(parseExpressionForContext("MakeCustomer()")); !errors.Is(err, ErrObjectTypeMismatch) {
+        t.Fatalf("Function return error = %v, want ErrObjectTypeMismatch", err)
+    }
+}
+
+func TestPropertyGetObjectReturnRejectsSameNamedForeignProject(t *testing.T) {
+    ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+    if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{Name: "Customer", Kind: ast.ClassModule}); err != nil { t.Fatal(err) }
+    getter := &ast.Module{Name: "CustomerFactory", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+        &ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Customer", ReturnType: &ast.TypeReference{Name: "Customer"}, Body: parseStatementsForContext("Set Customer = foreignCustomer")},
+    }}
+    if err := ctx.RegisterClassModuleWithIdentity("project.crm", getter); err != nil { t.Fatal(err) }
+    if err := ctx.DeclareVariable("foreignCustomer", runtime.ObjectValue(&arrayIdentityTestObject{name: "Customer", identity: "project.billing::customer"})); err != nil { t.Fatal(err) }
+    instance, err := ctx.Evaluate(parseExpressionForContext("New CustomerFactory"))
+    if err != nil { t.Fatal(err) }
+    if err := ctx.DeclareVariable("factory", instance); err != nil { t.Fatal(err) }
+    if _, err := ctx.Evaluate(parseExpressionForContext("factory.Customer")); !errors.Is(err, ErrObjectTypeMismatch) {
+        t.Fatalf("Property Get return error = %v, want ErrObjectTypeMismatch", err)
+    }
+}
