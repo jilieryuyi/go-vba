@@ -61,6 +61,44 @@ var VBAErrorCatalog = map[int]ErrorDefinition{
 // HostError is the stable boundary contract for errors raised by an embedding
 // host (for example, an Office document engine). Number zero asks GoVBA to
 // classify the underlying cause; non-zero preserves the host's VBA error code.
+// HRESULTError preserves a native Automation/COM HRESULT at the host boundary.
+// Adapters should use this wrapper when the host does not already provide a VBA
+// error number through HostError.Number.
+type HRESULTError struct {
+	Value int32
+	Cause error
+}
+
+func (e *HRESULTError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	if e.Cause != nil {
+		return e.Cause.Error()
+	}
+	return fmt.Sprintf("HRESULT 0x%08X", uint32(e.Value))
+}
+
+func (e *HRESULTError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Cause
+}
+
+// HRESULT returns the original signed 32-bit HRESULT value.
+func (e *HRESULTError) HRESULT() int32 {
+	if e == nil {
+		return 0
+	}
+	return e.Value
+}
+
+// NewHRESULTError wraps a native HRESULT without coupling the runtime to COM.
+func NewHRESULTError(value int32, cause error) error {
+	return &HRESULTError{Value: value, Cause: cause}
+}
+
 type HostError struct {
 	Number      int
 	Description string
@@ -213,6 +251,15 @@ func MapError(err error) *RuntimeError {
 }
 
 func classifyError(err error) int {
+	// Native Automation errors may reach GoVBA through an adapter that cannot
+	// supply a VBA number directly. Preserve the HRESULT until this boundary,
+	// then apply the same mapping used by the public conversion helper.
+	var hresultProvider interface{ HRESULT() int32 }
+	if errors.As(err, &hresultProvider) {
+		if number, ok := VBAErrorNumberFromHRESULT(int64(hresultProvider.HRESULT())); ok {
+			return number
+		}
+	}
 	switch {
 	case err == nil:
 		return ErrNumberApplicationDefined
