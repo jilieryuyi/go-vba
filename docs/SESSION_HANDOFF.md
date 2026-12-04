@@ -1,3 +1,13 @@
+## 2026-12-05 — HostError 元数据端到端进入 VBA Err 对象
+
+- 扩展 `TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue`：Host Dispatch 不再只返回普通 Go error，而是返回 `runtime.HostError`（Number=4605、Description=`Document is locked`、Source=`Office.Document.Save`，并携带原始 cause）。
+- 新增真实 VBA 过程 `TryIncrementWithHandler`，通过 `On Error GoTo Failed` 捕获 Host 调用失败，在处理程序中读取 `Err.Number`、`Err.Description`、`Err.Source` 并通过 `Resume Next` 恢复执行。
+- 测试断言上述三项元数据从 Host Adapter 穿过 Dispatch、运行时错误映射和 VBA 错误处理程序，最终写入调用方 ByRef 参数。此前的 Host 写入后失败场景仍保留，明确非事务性副作用。
+- 代码提交：`66c987c59badd73f2ec09bffadc06bec8caee76a`。尚未取得 Go 1.23 的可诊断测试结果。
+- 备注：`Err` 对象、`On Error GoTo` 和 `Resume` 基础机制在仓库已有实现；本轮补的是 HostError 元数据到 VBA 处理程序的端到端集成覆盖，不是重新实现这些功能。
+
+---
+
 ## 2026-12-05 — Host ByRef 部分副作用与错误处理边界
 
 - 扩展 `TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue`：模拟 Host 先通过 live ByRef Reference 将值写为 99，再返回错误。
