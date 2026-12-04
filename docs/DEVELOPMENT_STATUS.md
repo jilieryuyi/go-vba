@@ -1,3 +1,15 @@
+## 2026-12-05 — Lease acquisition panic 清理错误
+
+- 新增 `HostArgumentLeaseAcquirePanicError{Key, Value, CleanupError}`。
+- Adapter 在获取后续 Lease 时 panic，解释器仍会逆序释放此前获取的 Lease；现在将原始 panic 值放在 `Value`，并将清理失败放入 `CleanupError`，通过 `Unwrap` 可使用 `errors.Is` 检索清理错误。
+- 新增回归测试：第一个 Lease 获取成功但释放失败，第二个 Lease acquisition panic；检查 panic 原值和 location、清理错误、逆序释放、无 Host 写回、Lease 计数归零。
+- 生产提交：`b695817ab1e9d138d94149c50a2b1eb65c51a59e`；测试提交：`4f4d80de3ef39b0b8d5189c30b006f21ff981230`。
+- 注意：panic 的动态类型从原始值变为 `*HostArgumentLeaseAcquirePanicError`；原始 panic 值可从 `Value` 读取。调用方若依赖直接 recover 原值，需要迁移到包装类型检查。
+- 未执行本地 gofmt/test/race/vet。Actions 仍无可用 job steps/logs，未验收。
+- 当前任务登记进度待本轮文档更新后重新统计。
+
+---
+
 ## 2026-12-05 — Host Lease acquisition cleanup 错误分类
 
 - 新增 `HostArgumentLeaseAcquireError`，携带失败的 location key、当前 Acquire cause，以及此前成功获取的 Lease 在清理阶段产生的 CleanupError。
