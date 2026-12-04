@@ -90,3 +90,9 @@
 - Kept the ByVal setter path on the already evaluated `value.Clone()` to avoid evaluating side-effecting assignment expressions twice.
 - Added `TestClassPropertyLetParenthesizedByRefValueDoesNotMutateCaller`: the setter mutates its parameter and stores the result; `(sourceValue)` must leave the caller at 10 while the property stores 11.
 - Implementation commit: `ecf07bf`; regression test commit: `a4623ed`. Execution remains pending CI.
+
+## Property Set shares the forced-ByVal correction
+
+- `assignPropertyWithArguments` is the common indexed/default property setter path for both Property Let and Property Set. The prior `ecf07bf` fix therefore applies to both setter kinds; no separate runtime patch was needed.
+- Added `TestClassPropertySetParenthesizedByRefValueDoesNotMutateCaller` to exercise the object-assignment (`Set`) path: the setter clears its ByRef Variant parameter, but `Set holder.Child = (sourceObject)` must leave the caller's object variable unchanged because parentheses force a temporary.
+- Regression-test commit: `495407c`. Test execution remains pending because the hosted Actions runner has not been provisioned.
