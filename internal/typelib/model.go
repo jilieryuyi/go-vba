@@ -99,6 +99,7 @@ type Type struct {
 	BaseType          string
 	DefaultInterface  string
 	SourceInterface   bool
+	SourceInterfaces  []string
 	Hidden            bool
 	Restricted        bool
 	Members           []Member
