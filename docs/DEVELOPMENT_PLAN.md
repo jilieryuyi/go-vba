@@ -2652,3 +2652,5 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 增加 LIFO 顺序与 errors.Is 错误链回归测试。
 - [ ] 在可用 Go 1.23 CI runner 上验证新增测试及 `go test -race ./...`。
 - 代码/测试提交：`3cbe080b6ff64a3d762d200fa9dadbc790fd48da`、`bd787602ebb2738f4386d7d3538884a7ea35ac87`。
+- [x] 增加部分 Lease cleanup panic 与此前 Lease release error 同时发生的组合故障测试，确认清理继续执行且错误链保留。
+- 新测试提交：`95b4bf8d7293542c7007a536836e72b3cf2ad642`。
