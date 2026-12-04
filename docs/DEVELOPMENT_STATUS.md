@@ -7553,3 +7553,12 @@
 - 验证原始 Enum/UDT 元素值、类型声明身份、Bounds、ElementDefault、ElementTypeIdentity 全部恢复；后续标量参数也恢复原值。
 - 代码提交：`1bd33488a465f61e4e7607f08ce0f1143dd0b1bd`。
 - 关联 Run #5766 失败，Job #145327191857 未返回 steps/logs；重跑 #5762 也仍是无步骤日志失败。不能据此判定测试代码失败；本地未运行 Go 工具链，当前提交待验收。
+
+
+## 2026-12-05 — Enum/UDT Host 数组别名的 ReDim Preserve 事务回滚
+
+- 新增 `TestHostProcedureTypedArrayAliasReDimPreserveRollsBackAfterLaterFailure`，分别覆盖 Enum 和 UDT 数组。
+- 两个 ByRef 参数经不同 wrapper 共享同一 Host storage；过程通过第二个别名执行 `ReDim Preserve`、写入新增元素，再修改第三个标量参数。
+- 标量 Host 写入失败后，验证数组只执行一次物理 Read、一次提交 Write 和一次补偿 Write；第二 wrapper 不重复读写。
+- 验证原 Bounds、原元素值、Enum/UDT declaration identity、ElementDefault、ElementTypeIdentity 和标量原值完整恢复。
+- 代码提交：`48673a48071f04b17c7e1d258c6dfcd8a21531d6`。查询时尚无关联 push workflow run；Go 工具链未在本地执行，待 CI 验收。
