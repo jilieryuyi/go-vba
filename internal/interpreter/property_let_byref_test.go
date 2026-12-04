@@ -156,7 +156,7 @@ func TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation
 	classModule := &ast.Module{
 		Name: "ByRefUDTArrayIdentityPropertyHolder",
 		Kind: ast.ClassModule,
-		Declarations: []*ast.Declaration{},
+		Declarations: []ast.Declaration{},
 	}
 	classModule.Declarations = []ast.Declaration{
 		&ast.ProcedureDeclaration{
