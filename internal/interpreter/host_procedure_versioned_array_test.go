@@ -679,6 +679,7 @@ func TestHostProcedureVersionedArrayRejectsEverySnapshotMetadataDrift(t *testing
 	}{
 		{name: "fixed", mutate: func(m *runtime.ArrayArgumentMetadata) { m.Fixed = true }},
 		{name: "element type identity", mutate: func(m *runtime.ArrayArgumentMetadata) { m.ElementTypeIdentity = "host:Long:foreign" }},
+		{name: "element default value", mutate: func(m *runtime.ArrayArgumentMetadata) { m.ElementDefault = runtime.Long(1) }},
 	}
 
 	for _, test := range tests {
