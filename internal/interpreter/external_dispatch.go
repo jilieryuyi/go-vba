@@ -82,6 +82,16 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 				argument.Variadic[j] = value.Clone()
 			}
 		}
+		if slot.Reference != nil {
+			reference, ok := slot.Reference.(runtime.DispatchReference)
+			if !ok {
+				return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: parameter %q reference has unsupported type %T", parameter.Name, slot.Reference)
+			}
+			if !parameter.ByReference {
+				return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: parameter %q has a reference but is not declared ByRef", parameter.Name)
+			}
+			argument.Reference = reference
+		}
 		request.Arguments[i] = argument
 	}
 	return request, nil
