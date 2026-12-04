@@ -19,6 +19,12 @@ type externalEnumRuntime struct {
 	Members  map[string]runtime.Variant
 }
 
+type pendingExternalObjectType struct {
+	key      string
+	name     string
+	baseType string
+}
+
 func (c *EvaluationContext) RegisterExternalMemberBinding(symbol *semantic.Symbol) error {
 	if c == nil {
 		return fmt.Errorf("external member registration: nil evaluation context")
@@ -439,12 +445,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		invokeKey string
 		bound *semantic.BoundExternalMember
 	}
-	type pendingObjectType struct {
-		key      string
-		name     string
-		baseType string
-	}
-	pendingObjectTypes := make([]pendingObjectType, 0)
+	pendingObjectTypes := make([]pendingExternalObjectType, 0)
 	seenObjectTypes := make(map[string]bool)
 	pending := make([]pendingBinding, 0)
 	seen := make(map[string]struct{})
@@ -457,7 +458,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 					return fmt.Errorf("external type library registration: duplicate object type %s across registered libraries", externalType.Name)
 				}
 				seenObjectTypes[key] = true
-				pendingObjectTypes = append(pendingObjectTypes, pendingObjectType{
+				pendingObjectTypes = append(pendingObjectTypes, pendingExternalObjectType{
 					key: key, name: externalType.Name, baseType: normalizeIdentifier(externalType.BaseType),
 				})
 			}
@@ -700,11 +701,7 @@ func (c *EvaluationContext) evaluateExternalEnumMember(enumName, memberName stri
 }
 
 
-func validateExternalObjectBaseGraph(existing map[string]string, pending []struct {
-	key      string
-	name     string
-	baseType string
-}) error {
+func validateExternalObjectBaseGraph(existing map[string]string, pending []pendingExternalObjectType) error {
 	bases := make(map[string]string, len(existing)+len(pending))
 	for key, base := range existing {
 		bases[key] = base
