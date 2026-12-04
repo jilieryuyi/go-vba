@@ -1,3 +1,14 @@
+## 2026-12-04 — 定位 Property Let/Set 最终 ByRef 值参数写回缺口
+
+- 审查 `class_runtime.go` 的属性赋值入口后，定位到明确的实现缺口：AST 路径 `assignPropertyWithArguments` 虽然对 ByRef 索引参数调用 `caller.resolveLValue` 并保留 `cell`，但最终赋值参数仍通过 `hostMemberArgument(valueParameter, value)` 创建私有临时 cell；该路径没有取得调用方赋值表达式的 LValue，也没有把 Setter 修改后的 cell 写回调用方。
+- 同文件中的 `invokePropertySetter` / `LetMemberWithArguments` / `SetMemberWithArguments` 属于值型宿主 API，ByRef 临时 cell 对宿主调用是合理的；不能将宿主 API 的参数模型直接用于解释器 AST 调用。
+- 新增的 `property_let_byref_test.go` 正是针对 AST 调用写回语义的回归测试；由于 CI Job 47262994427 未返回日志，目前不能确认 Runner 是否已执行到该断言。
+- 后续实现必须将最终赋值参数的 AST 表达式传入 AST setter binder：ByRef 时通过 caller.resolveLValue 取得调用方 cell，ByVal 时 Evaluate；Setter 成功后由 invokeBound 的既有 cell 写回机制更新原变量。对象 Property Set 也应采用同一规则，同时保留 Nothing/对象类型检查。
+- 暂不改造值型宿主 API，避免破坏 adapter 的既有契约。先检查赋值语句 evaluator 的调用点，再以最小签名变更贯通 AST 表达式；补充 Property Set ByRef 对象变量替换测试及 ByVal 不写回测试。
+- 本次仅记录实现定位与重构边界，未修改生产代码。
+
+---
+
 ## 2026-12-04 — Property Let ByRef 赋值参数写回测试（待 CI 验收）
 
 - 新增 `internal/interpreter/property_let_byref_test.go`。
