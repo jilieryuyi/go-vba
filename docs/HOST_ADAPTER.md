@@ -57,6 +57,27 @@ End Function`
 - `Value` 是不透明 Variant 包装，提供标量、Decimal、Date、Object、Array、UDT 构造器，以及数组边界/元素、UDT 字段和标量读取方法；`Clone` 提供防御性深拷贝。
 - `Session.RegisterObjectFactory` 可注册由宿主创建的 `HostObject`，使宿主对象通过解释器的对象工厂机制提供给 VBA。
 
+## 标准模块与多项目调用
+
+`Session.RegisterModule` 注册标准模块。宿主可通过 `InvokePublicProcedure` 调用模块公开过程；对于 ByRef 参数，先用 `ReferenceVariable` 或 `ReferenceModuleVariable` 获取稳定变量引用，再通过 `ProcedureArgument.Reference` 传入。
+
+多个 Session 可分别代表独立 VBA 项目。调用方通过 `RegisterProjectReference` 绑定项目别名，再使用 `InvokeReferencedPublicProcedure` 调用被引用项目的公开过程。项目身份可通过 `SetProjectIdentity` 设置。项目引用仍遵循解释器的冻结时机与执行协调器规则。
+
+```go
+library := govba.NewSession()
+_ = library.SetProjectIdentity("Example.Library")
+_ = library.RegisterModule("Math", `Public Function Twice(value As Long) As Long
+    Twice = value * 2
+End Function`)
+
+client := govba.NewSession()
+_ = client.RegisterProjectReference("Lib", library)
+result, err := client.InvokeReferencedPublicProcedure(
+    "Lib", "Math", "Twice",
+    []govba.ProcedureArgument{{Value: govba.Long(21)}},
+)
+```
+
 ## 当前边界
 
 当前公开 Session 首先支持注册 Class Module 源码并创建类实例。标准模块加载、完整工程/引用管理、公开事件连接、可注入宿主对象工厂及公开 Value 已覆盖常用标量、Decimal、Date、Array 和基础 UDT 字段；更完整的类型元数据、枚举/UDT 声明身份与高级数组分配策略仍待完善。
