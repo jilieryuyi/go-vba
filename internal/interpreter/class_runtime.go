@@ -284,8 +284,11 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 					if parameter == nil {
 						return fmt.Errorf("property %s getter parameter %d is nil", propertyName, index+1)
 					}
-					if parameter.Optional || parameter.ParamArray {
-						return fmt.Errorf("property %s getter parameters cannot be Optional or ParamArray", propertyName)
+					// Property Get follows ordinary procedure parameter rules:
+					// Optional index parameters are valid, and ParamArray may
+					// appear only in the final position.
+					if parameter.ParamArray && index != len(procedure.Parameters)-1 {
+						return fmt.Errorf("property %s getter ParamArray must be the final parameter", propertyName)
 					}
 				}
 			case ast.PropertyLetProcedure, ast.PropertySetProcedure:
@@ -303,8 +306,14 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 				if parameter == nil {
 					return fmt.Errorf("property %s setter parameter %d is nil", propertyName, index+1)
 				}
-				if parameter.Optional || parameter.ParamArray {
-					return fmt.Errorf("property %s setter parameters cannot be Optional or ParamArray", propertyName)
+				// Optional index parameters are valid. The final setter
+				// parameter is the assigned value and must remain required;
+				// ParamArray cannot occupy an index or value slot.
+				if parameter.ParamArray {
+					return fmt.Errorf("property %s setter parameters cannot be ParamArray", propertyName)
+				}
+				if index == len(setter.Parameters)-1 && parameter.Optional {
+					return fmt.Errorf("property %s setter value parameter cannot be Optional", propertyName)
 				}
 			}
 			// Validate the assigned value type for every accessor, including
