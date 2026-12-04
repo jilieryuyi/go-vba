@@ -467,3 +467,61 @@ Set customers(2) = originalCustomer
 		})
 	}
 }
+
+
+func TestVariantScalarByValParameterReceivesArrayWithIndependentContainer(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+	replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+	if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("replacementCustomer", runtime.ObjectValue(replacement)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim customers() As Variant
+ReDim customers(2 To 2)
+Set customers(2) = originalCustomer
+`)); err != nil {
+		t.Fatalf("initialize source Variant array: %v", err)
+	}
+	arrayCell, err := ctx.Variables.findVariable("customers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	arrayValue, err := arrayCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "ReplaceVariantContainer",
+		Parameters: []*ast.Parameter{{
+			Name: "value",
+			Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			Passing: ast.ByVal,
+		}},
+		Body: parseStatementsForContext("Set value(2) = replacementCustomer"),
+	}
+	if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+		cell: arrayCell, value: arrayValue,
+	}}); err != nil {
+		t.Fatalf("ByVal Variant scalar invocation with array value failed: %v", err)
+	}
+	callerValue, err := arrayCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	callerElement, err := callerValue.ArrayAt([]int64{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	callerObject, err := callerElement.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if callerObject != original {
+		t.Fatalf("ByVal Variant scalar changed caller array element: got %p, want %p", callerObject, original)
+	}
+}
