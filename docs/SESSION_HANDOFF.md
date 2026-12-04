@@ -1,3 +1,12 @@
+## 2026-12-05 — Automation Event 引用身份异常值与类型隔离（CI 跟进）
+
+- 回归测试提交：`ddf00c4`。覆盖 nil、不可比较切片 identity，以及 `int(7)` / `"7"` 不同动态类型；预期无 panic，且独立引用不发生误合并。
+- Actions Run #5602（47400522604）返回 failure，但 Job 145277409602 的 `steps=null`、`logs_url=null`，仍无可诊断执行日志。已请求重跑失败 Job；重跑结果待观察。
+- 当前不能据此宣称 gofmt、定向测试、全量测试或 vet 通过，也不能断言失败由新增测试引起。
+- 计划登记任务完成率：539/915（58.9%），不代表 VBA 兼容率。
+
+---
+
 ## 2026-12-05 — Automation Event 引用身份异常值与类型隔离
 
 - 将 Automation Event 测试 wrapper 的 identity 类型扩展为 `any`，新增表驱动回归：nil identity、不可比较 identity（`[]int`）和不同动态类型但相似文本表示（`int(7)` / `"7"`）。
