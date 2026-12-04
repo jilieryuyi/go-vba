@@ -4969,3 +4969,10 @@
 - 后续校验增强：`BindExternalMember` 现在进一步拒绝 MemberKind/InvokeKind 不一致、ParamArray 非 Variant、非 Optional 参数声明 Default 等不一致元数据；新增对应回归用例。提交：`5a468d9e`、`c90fc14d`。
 - 最新计划统计：456/761（59.9%）；统计口径为开发计划复选框，新增任务使分母变化，不能解读为项目能力倒退或兼容率。
 - CI：当前实现提交未返回可用状态检查记录（commit combined status 为空）；本轮未运行/未验证 Go 测试。
+
+### 2026-12-04 — Automation 参数绑定规则收紧
+- 修复外部签名绑定器接受“命名参数之后继续出现位置参数”的问题；现在与 VBA 调用语法一致地拒绝该顺序。
+- 禁止通过名称传入 ParamArray；ParamArray 只能通过尾部位置参数收集。
+- 新增两项回归测试，覆盖位置/命名参数混排错误及命名 ParamArray 错误。
+- 提交：`49171a0f`（实现）、`78394bf7`（测试）。
+- 尚未获得 Go Runner 实际执行结果。
