@@ -578,6 +578,7 @@ type hostArrayLifecycleTestReference struct {
 	reads int
 	writes int
 	failWrites map[int]bool
+	failAfterWrites map[int]bool
 }
 
 func (r *hostArrayLifecycleTestReference) Read() (runtime.Variant, error) {
@@ -593,6 +594,9 @@ func (r *hostArrayLifecycleTestReference) Write(value runtime.Variant) error {
 	r.value = value.Clone()
 	if value.Kind() == runtime.ArrayKind {
 		r.metadata.Bounds, _ = value.ArrayBounds()
+	}
+	if r.failAfterWrites[r.writes] {
+		return fmt.Errorf("injected Host array write failure after mutation")
 	}
 	return nil
 }
@@ -1339,5 +1343,49 @@ func TestStandardModuleHostByRefMultipleArrayCommitFailureRollsBackAllArrays(t *
 		if numberErr != nil || number != item.want {
 			t.Fatalf("%s(%d) after rollback = %v, %v; want %d", item.name, item.index, got, numberErr, item.want)
 		}
+	}
+}
+
+
+func TestStandardModuleHostByRefArrayPartialWriteFailureRestoresOriginal(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	module := &ast.Module{
+		Name: "HostArrayPartialWriteRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(-1) = 99: ReDim Preserve values(-1 To 2): values(2) = 22"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{-1}, runtime.Long(41)); err != nil { t.Fatal(err) }
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-array-partial-write-rollback",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+		failAfterWrites: map[int]bool{1: true},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayPartialWriteRollback", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "after mutation") {
+		t.Fatalf("Host partial write error = %v, want failure after mutation", err)
+	}
+	if reference.reads != 1 || reference.writes != 2 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/2 including rollback", reference.reads, reference.writes)
+	}
+	gotBounds, err := reference.value.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if !equalHostArrayBounds(gotBounds, bounds) || !equalHostArrayBounds(reference.metadata.Bounds, bounds) {
+		t.Fatalf("Host bounds after partial-write rollback = %#v / %#v, want %#v", gotBounds, reference.metadata.Bounds, bounds)
+	}
+	got, err := reference.value.ArrayAt([]int64{-1})
+	if err != nil { t.Fatal(err) }
+	if number, numberErr := got.Int64(); numberErr != nil || number != 41 {
+		t.Fatalf("Host array(-1) after partial-write rollback = %v, %v; want 41", got, numberErr)
 	}
 }
