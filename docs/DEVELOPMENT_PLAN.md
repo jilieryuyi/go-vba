@@ -1807,3 +1807,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 建立外部调用 ByRef LValue 引用槽与调用后写回。
 - [ ] Go 1.23 Runner 执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
 - **当前边界：** 调用方需先从 ProjectScopes.ResolveExternalMember 得到 semantic.Symbol，再注册到 EvaluationContext；尚未自动将 ProjectScopes 注入执行上下文，也未自动解析 receiver 静态类型。
+
+
+### P2-02-AUTOMATION-11 — 外部 Automation 属性分派（2026-12-04）
+- [x] 无参数 Property Get 读取通过 DispatchInvokePropertyGet。
+- [x] 带索引参数的 Property Let 赋值通过 DispatchInvokePropertyPut，按 Type Library 参数签名绑定索引和值。
+- [x] 对象引用 Property Set 赋值通过 DispatchInvokePropertyPutRef。
+- [ ] 支持同一 Property 的 Get/Let/Set 多个 InvokeKind 元数据项并避免注册键冲突（当前每类型/成员名只允许一个绑定）。
+- [ ] 为 Property Put/PutRef 增加 named value 参数、默认成员及完整索引参数回归覆盖。
+- [ ] 建立外部调用 ByRef LValue 引用槽与调用后写回。
