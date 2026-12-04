@@ -1268,3 +1268,74 @@ func TestHostProcedureMarksVersionedWritePanicAsPotentiallyInconsistent(t *testi
 		t.Fatalf("Host value = %d, want simulated committed value 5", got)
 	}
 }
+
+
+type panicOnEveryHostWriteReference struct {
+	value runtime.Variant
+	writes int
+	panicValue any
+}
+
+func (r *panicOnEveryHostWriteReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *panicOnEveryHostWriteReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	panic(r.panicValue)
+}
+
+func TestHostProcedureReportsRollbackWritePanic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostRollbackWritePanic",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	panicValue := errors.New("adapter panicked during both write and rollback")
+	reference := &panicOnEveryHostWriteReference{value: runtime.Long(4), panicValue: panicValue}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostRollbackWritePanic", "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil {
+		t.Fatal("expected write and rollback panic to be reported")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	var adapterPanic *HostArgumentAdapterPanicError
+	if !errors.As(writeErr.Cause, &adapterPanic) {
+		t.Fatalf("primary cause = %T, want *HostArgumentAdapterPanicError", writeErr.Cause)
+	}
+	if !errors.Is(err, panicValue) {
+		t.Fatalf("error chain does not preserve panic error payload: %v", err)
+	}
+	if len(writeErr.RollbackErrors) != 1 {
+		t.Fatalf("rollback errors = %#v, want exactly one", writeErr.RollbackErrors)
+	}
+	if writeErr.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback input index = %d, want 1", writeErr.RollbackErrors[0].InputIndex)
+	}
+	var rollbackPanic *HostArgumentAdapterPanicError
+	if !errors.As(writeErr.RollbackErrors[0].Err, &rollbackPanic) {
+		t.Fatalf("rollback cause = %T, want *HostArgumentAdapterPanicError", writeErr.RollbackErrors[0].Err)
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("rollback panic must report potentially inconsistent Host storage")
+	}
+	if reference.writes != 2 {
+		t.Fatalf("write attempts = %d, want original write plus rollback", reference.writes)
+	}
+	if got, _ := reference.value.Int64(); got != 4 {
+		t.Fatalf("simulated Host value = %d, want rollback payload 4 despite adapter panic", got)
+	}
+}
