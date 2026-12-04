@@ -144,3 +144,8 @@ type VersionedArgumentReference interface {
 ## 11. 多位置 CAS 补偿失败
 
 若一个 Host location 的 compare-and-write 已成功，而后续 location 提交失败，解释器会尝试用前者成功提交后返回的新 token 执行补偿 CAS。补偿期间若该 location 又被外部修改，补偿 CAS 必须失败并保留外部值；解释器通过 HostArgumentWriteError.RollbackErrors 暴露该失败，StorageMayBeInconsistent() 返回 true。此状态意味着调用未能恢复所有已提交位置，调用方必须按错误信息处理部分提交，而不能假设跨 location 具备原子性。
+
+
+## 12. 同 identity alias 的版本能力协商
+
+一个调用可能通过多个 wrapper 暴露同一个 Host location。解释器按 ArgumentReferenceIdentity 将它们归并为一个 staging location。若首个 wrapper 未实现 VersionedArgumentReference，解释器会在同 identity 的 alias wrapper 中寻找该可选能力；一旦找到，则通过该版本化视图读取快照并执行 CAS。不得从不同 identity 的 Host location 借用版本化能力。所有 alias 必须满足 ArgumentReferenceIdentity 契约：它们确实是同一可互换存储位置的视图。
