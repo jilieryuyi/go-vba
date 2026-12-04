@@ -6441,3 +6441,5 @@
 - ByVal array isolation regression: added an integration test confirming that element reassignment inside a procedure's ByVal dynamic-array parameter does not write back to the caller's array. This verifies the existing deep-copy behavior of `Variant.Clone` and parameter-local storage; no runtime implementation change was needed. Commit: `ecfcb98`. Devlog: `docs/DEVLOG_2026-12-04_BYVAL_ARRAY_ISOLATION.md`.
 
 - ByVal dynamic-array ReDim isolation: added a regression verifying that `ReDim` and element mutation inside a ByVal array parameter do not change the caller's array contents or bounds. Commit: `ff86874`. Devlog: `docs/DEVLOG_2026-12-04_BYVAL_ARRAY_REDIM_ISOLATION.md`.
+
+- ByRef dynamic-array lifecycle coverage: added a regression for caller-visible `ReDim Preserve`, element writes, `UBound`, `Erase`, and subsequent reallocation through ByRef procedure parameters. Commit: `5a48342`. Devlog: `docs/DEVLOG_2026-12-04_BYREF_ARRAY_LIFECYCLE.md`.
