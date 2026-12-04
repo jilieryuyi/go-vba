@@ -298,3 +298,79 @@ func TestNewEvaluationContextFromProjectRejectsMismatchedReferencedRuntimeIdenti
 		t.Fatal("identity mismatch must be rejected before joining or rebinding the referenced execution graph")
 	}
 }
+
+
+func TestNewEvaluationContextFromProjectAutomaticallyImportsReferencedEnum(t *testing.T) {
+	library, err := project.New("EnumLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{ENUM-LIBRARY}"
+	enumModule := &ast.Module{
+		Name: "SharedEnums", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{
+				Access: ast.PublicAccess, Name: "RunMode",
+				Members: []*ast.EnumMember{{Name: "Disabled"}, {Name: "Enabled"}},
+			},
+		},
+	}
+	if _, err := library.AddModule(enumModule, "SharedEnums.bas"); err != nil {
+		t.Fatal(err)
+	}
+	libraryContext, _, err := NewEvaluationContextFromProject(library, nil)
+	if err != nil {
+		t.Fatalf("bootstrap Enum library: %v", err)
+	}
+
+	consumer, err := project.New("EnumConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Enums", library); err != nil {
+		t.Fatal(err)
+	}
+	mainModule := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "mode", Type: &ast.TypeReference{Name: "RunMode"}},
+				{Name: "result", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+		},
+	}
+	if _, err := consumer.AddModule(mainModule, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, _, err := NewEvaluationContextFromProject(consumer, map[string]*EvaluationContext{"Enums": libraryContext})
+	if err != nil {
+		t.Fatalf("bootstrap consumer with referenced Enum: %v", err)
+	}
+	cell, err := ctx.modules["main"].variables.findVariable("mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIdentity := library.Identity() + ".sharedenums.runmode"
+	if cell.declaredEnumIdentity != wantIdentity {
+		t.Fatalf("declared Enum identity = %q, want %q", cell.declaredEnumIdentity, wantIdentity)
+	}
+	value, handled, err := ctx.evaluateQualifiedEnumMember("RunMode", "Enabled")
+	if err != nil || !handled {
+		t.Fatalf("resolve imported Enum member: value=%v handled=%v err=%v", value, handled, err)
+	}
+	if got, _ := value.Int64(); got != 1 {
+		t.Fatalf("RunMode.Enabled = %v, want 1", value)
+	}
+	if err := ctx.ExecuteModule("Main", parseStatementsForContext("mode = RunMode.Enabled")); err != nil {
+		t.Fatalf("assign imported Enum member: %v", err)
+	}
+	stored, err := ctx.modules["main"].variables.Get("mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, identity, ok := stored.EnumType()
+	if !ok || !strings.EqualFold(name, "RunMode") || identity != wantIdentity {
+		t.Fatalf("stored Enum metadata = %q, %q, %v; want identity %q", name, identity, ok, wantIdentity)
+	}
+}
