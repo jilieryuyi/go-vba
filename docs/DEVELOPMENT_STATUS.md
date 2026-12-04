@@ -5028,4 +5028,6 @@
 - 新增解释器集成测试验证 `obj.Open("report.xlsx")` 真正进入 metadata-aware Dispatch 路径，以及重复绑定被拒绝。
 - **明确限制：** 目前需宿主/Project loader 从 `ProjectScopes.ResolveExternalMember` 获取 Symbol 并显式调用注册 API；尚未自动注入 ProjectScopes 或做 receiver 静态类型解析。当前只接入 Method 调用；Property Get/Put/PutRef 和外部 ByRef 回写未实现。
 - 本轮尚未取得 Go Runner 实际测试结果；不宣称 gofmt、定向测试或全量测试通过。
-- 本轮计划清单统计按新增 4 项完成、3 项待办计算：475/783（60.7%）；仅为任务登记完成率，不代表 VBA/Office 兼容率。
+- 本轮计划清单统计按新增 4 项完成、3 项待办计算：475/788（60.3%）；仅为任务登记完成率，不代表 VBA/Office 兼容率。
+
+- 复核修正：当前 DEVELOPMENT_PLAN.md 复选框统计为 475/788（60.3%）；上一条记录中的分母 783 有误。
