@@ -3741,3 +3741,14 @@
 - 本次提交触发 Actions Run #4108（47249414650），结果为 failure，但 job 的 runner_id=0 且 steps=[]；没有 Go 命令执行记录或可读日志。不能据此判定新增测试通过或源码失败。
 - 后续应优先取得可工作的 Go 1.23 Runner，执行 gofmt -w internal/interpreter/host_member_test.go、定向测试 go test ./internal/interpreter -run TestRegisteredExternalIndexedPropertyByRefWritesThroughGetAndPut -count=1，再执行 go test ./... 与 go vet ./...。
 - 下一步实现重点：将 Type Library 解析结果注入 ProjectExecutionCoordinator/ProjectExecutionContext，减少调用方逐个注册 Symbol 的手工步骤；随后补齐默认成员的静态/运行时解析、索引属性 Get/Put 的命名参数与 ByRef 语义，并定义 DispatchReference 的同步调用生命周期约束。
+
+
+## 2026-12-04 — Type Library 批量注册与属性访问器模型
+
+- 修正 `typelib.Library.Validate` 的成员唯一性规则：现在以“成员名 + InvokeKind”作为唯一键，允许同一 Automation 属性同时包含 PropertyGet、PropertyPut、PropertyPutRef；仍拒绝同名同 InvokeKind 的重复描述。
+- 新增 `EvaluationContext.RegisterExternalTypeLibrary(library)`：一次性绑定一个 Type Library 内所有方法和属性访问器；先完成 Library.Validate 与所有 semantic.BindExternalMember，再检查既有注册冲突，最后统一提交，保证失败时不留下部分注册。
+- 保留 `RegisterExternalMemberBinding(symbol)`，现有逐成员集成代码无需迁移。
+- 新增 `internal/interpreter/external_registry_test.go`：覆盖 Get/Put/PutRef 同名属性共存、方法批量注册、无效签名失败不产生部分注册、已有成员冲突失败不产生部分注册，以及重复 accessor identity 检查。
+- 相关提交（均在 main）：`de46904e823a3c7d17b641a9aa6d298d87801412`、`698c0de74a787607e6bdc143bd7eb91cf8c5cd30`、`195ee5c127fa2c5eb3a607d7dfd7e2d7366f26a1`。
+- Actions 对三个提交均触发失败，但最新 job 未提供可读步骤/日志（此前同一 workflow jobs 的 runner_id 为 0，日志下载返回 BlobNotFound）。目前没有 Go 编译或测试执行证据；不得声称通过。
+- 后续优先在有效 Go 1.23 环境执行 `gofmt`、`go test ./internal/typelib ./internal/interpreter`、`go test ./...` 和 `go vet ./...`。随后再实现 Type Library Provider/Resolver 到 ProjectExecutionContext 的生命周期集成；本轮批量注册 API 是底层运行时接口，不等于已完成自动加载。
