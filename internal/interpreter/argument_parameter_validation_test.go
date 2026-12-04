@@ -1,0 +1,81 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+)
+
+func TestValidateProcedureParametersSharedRules(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	variantType := &ast.TypeReference{Name: "Variant"}
+	tests := []struct {
+		name            string
+		parameters      []*ast.Parameter
+		allowParamArray bool
+		wantRequired    int
+		wantParamArray  int
+		wantErr         bool
+	}{
+		{
+			name: "required followed by optional default",
+			parameters: []*ast.Parameter{
+				{Name: "first", Type: longType},
+				{Name: "second", Type: longType, Optional: true, Default: parseExpressionForContext("3")},
+			},
+			wantRequired: 1, wantParamArray: -1,
+		},
+		{
+			name: "optional variant without default",
+			parameters: []*ast.Parameter{
+				{Name: "first", Type: variantType, Optional: true},
+			},
+			wantRequired: 0, wantParamArray: -1,
+		},
+		{
+			name: "required after optional",
+			parameters: []*ast.Parameter{
+				{Name: "first", Type: longType, Optional: true, Default: parseExpressionForContext("1")},
+				{Name: "second", Type: longType},
+			},
+			wantParamArray: -1, wantErr: true,
+		},
+		{
+			name: "optional typed parameter without default",
+			parameters: []*ast.Parameter{
+				{Name: "first", Type: longType, Optional: true},
+			},
+			wantParamArray: -1, wantErr: true,
+		},
+		{
+			name: "final ParamArray Variant",
+			parameters: []*ast.Parameter{
+				{Name: "first", Type: longType},
+				{Name: "rest", Type: variantType, ParamArray: true, Passing: ast.ByVal},
+			},
+			allowParamArray: true, wantRequired: 1, wantParamArray: 1,
+		},
+		{
+			name: "ParamArray rejected for property indices",
+			parameters: []*ast.Parameter{
+				{Name: "rest", Type: variantType, ParamArray: true, Passing: ast.ByVal},
+			},
+			allowParamArray: false, wantParamArray: -1, wantErr: true,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			required, paramArray, err := validateProcedureParameters(tc.parameters, tc.allowParamArray)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("error = %v, wantErr %v", err, tc.wantErr)
+			}
+			if err != nil {
+				return
+			}
+			if required != tc.wantRequired || paramArray != tc.wantParamArray {
+				t.Fatalf("got required=%d ParamArray=%d; want required=%d ParamArray=%d",
+					required, paramArray, tc.wantRequired, tc.wantParamArray)
+			}
+		})
+	}
+}
