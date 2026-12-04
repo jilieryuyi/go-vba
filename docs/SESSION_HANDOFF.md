@@ -1,3 +1,14 @@
+## 2026-12-05 — Sample Host transaction identities once during capability validation
+
+- Lease 与 versioned scalar/array provider 的事务身份配对检查，改为每侧 callback 单次采样后比较，避免同一布尔表达式重复进入 Adapter。
+- 新增 `TestHostArgumentTransactionIdentityValidationSamplesEachCallbackOnce`，覆盖匹配、不匹配、空身份及回调计数。
+- Adapter 契约说明事务身份必须在一次调用期间稳定，解释器不以重复调用刷新身份。
+- 实现提交：`57701a1170c315599e821a8b637af8cb2ff6b35a`；测试提交：`050cd1a66d1a6de9d3d210a1a76dfbc897f4343e`；契约文档提交：`2b3ec72af7e5bc9cedcbb09315ffa706c4f28fb6`；计划提交：`21b1ab9256179397396e72218a5193c9c2d14fd5`。
+- 未执行本地 Go 测试；CI 待核实。
+- 计划复选框统计：`733/1191 = 61.5%`，仅表示登记任务完成率。
+
+---
+
 ## 2026-12-05 — Reject typed-nil Host ByRef references before callbacks
 
 - Host procedure 在 identity 采样前检测 ByRef reference 的底层动态值是否为 nil；拒绝时返回 `ErrUnsupportedArgument`，不触发 identity/Lease/metadata/Read/Write 回调。
