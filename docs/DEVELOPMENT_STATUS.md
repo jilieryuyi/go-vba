@@ -8280,3 +8280,10 @@
 - Regression test: `TestMapErrorHostNumberOverrideRefreshesCanonicalDescription`.
 - Implementation: `88e89e3e9ede2878f8987694cc694b54a5731872`; cleanup: `c0bcd0201b35d77174f8370c1741a86a1e4824a3`; test: `0550ee6cdc004ce2d375465b842b6b0d554ae852`; devlog: `8fd2c4e779b59b700bc67175ad9990788366df4c`.
 - Local tests not run; CI runner execution remains unverified.
+
+
+## 2026-12-05 — Custom HostError description isolation
+
+- Added `TestMapErrorUnknownHostNumberDoesNotKeepNestedDescription`: custom host error numbers must not inherit a misleading description from a nested RuntimeError; outer Source and nested CallStack remain intact.
+- Test commit: `a8c70d6fea8f2a4e5c219594e28aa152136e874e`; devlog: `e73f57c5b2fa0afc0d8cc7080c954ab71c0a2516`.
+- Local Go tests not run; CI runner has not executed test steps.
