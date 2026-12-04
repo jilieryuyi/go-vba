@@ -520,3 +520,71 @@ func TestGetObjectResolverCanBeRegisteredOnlyOnce(t *testing.T) {
 		t.Fatal("second GetObject resolver registration must fail")
 	}
 }
+
+
+type externalInterfaceQueryTestObject struct {
+	typeName string
+	interfaces []string
+	lastRequest runtime.DispatchRequest
+}
+
+func (o *externalInterfaceQueryTestObject) VBATypeName() string { return o.typeName }
+func (o *externalInterfaceQueryTestObject) ImplementsVBAType(name string) bool {
+	for _, candidate := range o.interfaces {
+		if strings.EqualFold(candidate, name) { return true }
+	}
+	return strings.EqualFold(o.typeName, name)
+}
+func (o *externalInterfaceQueryTestObject) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	o.lastRequest = request
+	return runtime.String("dispatched:" + request.MemberName), nil
+}
+
+func TestQueryExternalInterfacePreservesIdentityAndDispatch(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	host := &externalInterfaceQueryTestObject{
+		typeName: "IWidgetDefault",
+		interfaces: []string{"IWidgetDefault", "IWidgetAdvanced"},
+	}
+	original := runtime.ObjectValue(host)
+	view, err := ctx.QueryExternalInterface(original, "IWidgetAdvanced")
+	if err != nil { t.Fatalf("query interface: %v", err) }
+	object, err := view.Object()
+	if err != nil { t.Fatal(err) }
+	provider, ok := object.(runtime.ObjectTypeProvider)
+	if !ok || provider.VBATypeName() != "IWidgetAdvanced" {
+		t.Fatalf("view static type = %T / %q, want IWidgetAdvanced", object, provider.VBATypeName())
+	}
+	identity, ok := object.(runtime.ObjectIdentityProvider)
+	if !ok || identity.VBAObjectIdentity() != host {
+		t.Fatalf("view did not preserve host object identity")
+	}
+	invoker, ok := object.(runtime.DispatchMemberInvoker)
+	if !ok { t.Fatal("interface view does not expose metadata-aware dispatch") }
+	request := runtime.DispatchRequest{TypeName:"IWidgetAdvanced", MemberName:"Refresh", DISPID:17, HasDISPID:true, InvokeKind:runtime.DispatchInvokeMethod}
+	result, err := invoker.InvokeDispatch(request)
+	if err != nil { t.Fatalf("dispatch through interface view: %v", err) }
+	text, err := result.Text()
+	if err != nil || text != "dispatched:Refresh" { t.Fatalf("dispatch result = %q, %v", text, err) }
+	if host.lastRequest.TypeName != request.TypeName || host.lastRequest.DISPID != 17 {
+		t.Fatalf("dispatch metadata was not forwarded: %#v", host.lastRequest)
+	}
+}
+
+func TestQueryExternalInterfaceRejectsUnsupportedAndPreservesNothing(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	nothing, err := ctx.QueryExternalInterface(runtime.Nothing(), "IWidget")
+	if err != nil || nothing.Kind() != runtime.NothingKind {
+		t.Fatalf("Nothing query = %v, %v; want Nothing", nothing, err)
+	}
+	host := &externalInterfaceQueryTestObject{typeName:"IWidget", interfaces:[]string{"IWidget"}}
+	if _, err := ctx.QueryExternalInterface(runtime.ObjectValue(host), "IUnknownLike"); err == nil {
+		t.Fatal("query for unsupported interface must fail")
+	}
+	if _, err := ctx.QueryExternalInterface(runtime.Long(1), "IWidget"); err == nil {
+		t.Fatal("query on scalar must fail")
+	}
+	if _, err := ctx.QueryExternalInterface(runtime.ObjectValue(host), " "); err == nil {
+		t.Fatal("empty interface name must fail")
+	}
+}
