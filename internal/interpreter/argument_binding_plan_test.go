@@ -152,3 +152,47 @@ func TestPlanProcedureArgumentPositionsValidatesOptionalAndArrayRules(t *testing
 		})
 	}
 }
+
+func TestPlanHostProcedureArgumentPositionsSharesProcedureRules(t *testing.T) {
+	parameters := []*ast.Parameter{
+		{Name: "left", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+		{Name: "right", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+	}
+	tests := []struct {
+		name string
+		inputs []hostArgumentBindingInput
+		want []int
+		wantErr error
+	}{
+		{name: "positional and named", inputs: []hostArgumentBindingInput{{}, {Name: "right"}}, want: []int{0, 1}},
+		{name: "case insensitive named order", inputs: []hostArgumentBindingInput{{Name: "RIGHT"}, {Name: "left"}}, want: []int{1, 0}},
+		{name: "variadic tail", inputs: []hostArgumentBindingInput{{}, {}, {}}, want: []int{0, 1, -1}},
+		{name: "missing optional variant", inputs: []hostArgumentBindingInput{{}, {Name: "right", Missing: true}}, want: []int{0, 1}},
+		{name: "missing param array element", inputs: []hostArgumentBindingInput{{}, {Missing: true}}, wantErr: ErrUnsupportedArgument},
+		{name: "positional after named", inputs: []hostArgumentBindingInput{{Name: "left"}, {}}, wantErr: runtime.ErrWrongNumberOfArguments},
+		{name: "unknown named", inputs: []hostArgumentBindingInput{{Name: "unknown"}}, wantErr: runtime.ErrNamedArgumentNotFound},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := planHostProcedureArgumentPositions(parameters, tc.inputs, 2, "HostPlan")
+			if tc.wantErr != nil {
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("error = %v, want %v", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if len(got) != len(tc.want) {
+				t.Fatalf("positions = %v, want %v", got, tc.want)
+			}
+			for i := range got {
+				if got[i] != tc.want[i] {
+					t.Fatalf("positions = %v, want %v", got, tc.want)
+				}
+			}
+		})
+	}
+}
