@@ -5051,3 +5051,15 @@
 
 - CI 复核：提交 `ec4bceeb` 对应 Actions run #4086 为 failure；job 未返回任何 steps，日志接口返回 BlobNotFound。已重跑 job，重跑仍以 failure 结束且同样没有 steps/logs。该状态不足以定位源码编译或测试错误，需恢复可读 Runner 日志后验证。
 - 本轮最新计划统计：479/794（60.3%），任务登记完成率，不代表兼容率。
+
+
+## 2026-12-04 — 外部 Automation ByRef 引用与写回
+- Runtime 新增 `DispatchReference` 接口（`Read() (Variant, error)` / `Write(Variant) error`），`DispatchArgument.Reference` 携带调用方存储引用；runtime 不依赖 semantic/typelib/interpreter。
+- Semantic `ExternalArgument` 与 `BoundExternalArgument` 增加 opaque Reference 字段，签名绑定时保持引用句柄与对应参数槽同步。
+- Interpreter 在 Type Library 参数标记 `ByReference` 时，按命名/位置参数解析对应参数；通过既有 `resolveLValue` 获得变量、属性、数组元素或 UDT 字段存储单元，并将实时引用交给 Adapter。
+- Adapter 在 `InvokeDispatch` 内可通过 Reference.Read 获取当前值、Reference.Write 写回；写回复用 `variable.assignValue`，因此继续执行声明类型转换、常量保护、对象 Set/Let 规则及底层属性/数组写入。
+- VBA 括号强制 ByVal 的场景创建隔离临时变量引用；Adapter 对临时引用的修改不会回写调用方变量。
+- 对非可赋值表达式、常量、缺失引用句柄明确报错；显式 Missing 的 Optional 参数不创建引用。
+- 新增集成测试：普通变量 ByRef 修改写回、不可赋值表达式拒绝、括号临时值隔离；DispatchRequest 单元测试同步要求 ByRef 槽提供引用句柄。
+- 当前协议为同步调用引用；Adapter 应在 InvokeDispatch 返回前完成写回。异步延迟写回、跨 goroutine 生命周期及并发安全策略尚未定义。
+- 未取得有效 Go 1.23 Runner 测试结果，不能宣称 gofmt/go test/go vet 通过。此前 Actions failure job 未提供 steps/logs；本轮需继续检查最新 CI。
