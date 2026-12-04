@@ -5097,3 +5097,4 @@
 - 新增有效事件源注册、查询副本隔离和非法事件源引用原子拒绝测试。提交：c1d0e67e、fc878eaf、d0b4d716、f470d771。
 - 下一步将事件接口成员/参数签名与 WithEvents 处理过程绑定，并补足外部 EventSource adapter 的连接生命周期测试。
 - SourceInterface 结构约束现由 typelib.Library.Validate 提前检查：源接口标志仅限 Interface/Dispatch，CoClass 源接口列表仅限 CoClass，名称非空且不重复；新增模型层表驱动测试。提交 e00e6594、ee778e9e。
+- `typelib.Library.Clone` 深拷贝 CoClass 的 SourceInterfaces 切片，新增副本隔离测试。提交 efdf9520、69d33d8b。
