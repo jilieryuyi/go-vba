@@ -1795,3 +1795,15 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 实现 Property Get / Put / PutRef 分派路径及 ByRef 写回。
 - [ ] Go 定向测试与全量测试实际通过。
 - **提交：** `6270af36`、`7a8b0d7a`、`4f6bc726`。
+
+
+### P2-02-AUTOMATION-10 — 显式类型绑定与真实 Host 方法调用（2026-12-04）
+- [x] 增加 EvaluationContext.RegisterExternalMemberBinding，基于 semantic.BindExternalMember 注册经过签名校验的外部成员。
+- [x] 仅通过宿主对象的 runtime.ObjectTypeProvider.VBATypeName 与 Type Library Type.Name 精确匹配，不按全局成员名猜测。
+- [x] 将注册成员的 VBA 方法调用接入 DispatchMemberInvoker，按 Type Library 参数顺序绑定命名/位置参数，并传递 DISPID、库/类型身份、InvokeKind。
+- [x] 将常见 Type Library 默认值（Variant、nil、bool、string、整数、浮点、time.Time）安全转换为 runtime.Variant；不支持的 opaque payload 明确报错。
+- [ ] 将 Property Get 成员读取接入 DispatchInvokePropertyGet。
+- [ ] 将 Property Let/Set 赋值接入 DispatchInvokePropertyPut/PropertyPutRef，并覆盖索引属性。
+- [ ] 建立外部调用 ByRef LValue 引用槽与调用后写回。
+- [ ] Go 1.23 Runner 执行 gofmt、定向测试、go test ./...、go vet ./... 并通过。
+- **当前边界：** 调用方需先从 ProjectScopes.ResolveExternalMember 得到 semantic.Symbol，再注册到 EvaluationContext；尚未自动将 ProjectScopes 注入执行上下文，也未自动解析 receiver 静态类型。
