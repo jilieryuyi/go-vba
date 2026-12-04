@@ -1,3 +1,15 @@
+## 2026-12-04 — 下一轮：跨 Project 自定义类型身份集成与源码级 ByRef 测试
+
+- 最新实现提交 13f0261：ByRef alias 声明签名接入 EvaluationContext 的现有类型身份解析。Enum 使用 declaredEnumType 的 Project/Module/Enum identity；UDT 使用 declaredUDTType + userTypeIdentity；Class 使用 declaredObjectIdentity。
+- 未解析的自定义类型、外部对象类型不再按名字直接判等，而使用声明 AST 节点身份 fail closed。测试提交 c2079e7：分别创建的 TypeReference 对同一 UDT/Enum 得到稳定相同 key；未知同名自定义类型得到不同 key。
+- 下一步构建两项目同名 UDT/Enum 的 resolver integration fixture，确认 project identity 进入 type key，跨项目别名在 Host Read 前被拒绝；再验证同项目相同声明仍允许。
+- 需要关注 class procedure 调用时 currentModule 是否设置正确；Host 注册 procedure 可能没有 module frame，若解析不到 Private UDT/Enum 应继续 fail closed，而不是退化为名称匹配。
+- 后续增加真实 VBA 源码 Parse/Execute 的 ByRef alias 测试，覆盖同一变量传入两个 ByRef 参数、跨声明类型别名冲突，以及命名参数重排。
+- 固定长度 String 长度表达式和数组 bounds 目前仍按 AST 节点身份保守比较；可在之后加入仅限静态整数常量的规范化，不能执行任意表达式来决定别名类型兼容性。
+- 本地未运行 Go 工具链；CI 尚待查询本轮提交的 workflow run，不能宣称测试通过。
+
+---
+
 ## 2026-12-04 — 下一轮：UDT/Enum identity 与 ByRef 类型签名
 
 - ByRef alias preflight 已提交：5b18ac8；冲突矩阵测试：d123d60、6f78843、947e072；Runtime identity 契约注释：e481202；对未归一化数组 bounds / 固定长度 String 表达式进一步 fail closed：d066de5。
