@@ -580,6 +580,7 @@ type hostArrayLifecycleTestReference struct {
 	writes int
 	failWrites map[int]bool
 	failAfterWrites map[int]bool
+	metadataAfterWrite map[int]runtime.ArrayArgumentMetadata
 }
 
 func (r *hostArrayLifecycleTestReference) Read() (runtime.Variant, error) {
@@ -595,6 +596,9 @@ func (r *hostArrayLifecycleTestReference) Write(value runtime.Variant) error {
 	r.value = value.Clone()
 	if value.Kind() == runtime.ArrayKind {
 		r.metadata.Bounds, _ = value.ArrayBounds()
+	}
+	if metadata, ok := r.metadataAfterWrite[r.writes]; ok {
+		r.metadata = metadata.Clone()
 	}
 	if r.failAfterWrites[r.writes] {
 		return fmt.Errorf("injected Host array write failure after mutation")
