@@ -5,6 +5,8 @@
 - 提交：f81a14e（测试扩展）、58a3b03（格式整理）。无 push workflow / combined status 记录；未执行 Go 1.23 测试，不能标记通过。
 - 下一步：先在可诊断 Runner 上执行该定向测试、go test ./... 和 go vet ./...；如失败，依据实际日志修复事件调用/错误传播帧。
 
+- CI 复核：提交 58a3b03 对应 Actions Run 47385693125（#5439），Go 1.23 Job 145225310482 首次 failure，steps/logs_url 均为空；已请求重跑，Job 145226071251 再次在无 steps/logs 的状态下 failure。尝试读取日志返回 BlobNotFound。该结果属于 Runner/作业初始化不可诊断，不能据此判定新增测试失败或通过。
+
 ---
 
 ## 2026-12-05 — HRESULT 到 VBA Err 的 Host 错误传播
