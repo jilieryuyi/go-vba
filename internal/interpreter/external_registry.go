@@ -536,11 +536,11 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			if current.classes[item.key] != nil || current.lookupUserType(item.name) != nil {
 				return fmt.Errorf("external type library registration: object type %s conflicts with a VBA class or UDT", item.name)
 			}
-			if existing, ok := current.externalObjectTypes[item.key]; ok && !strings.EqualFold(existing, item.name) {
-				return fmt.Errorf("external type library registration: object type %s conflicts with registered type %s", item.name, existing)
+			if _, exists := current.externalObjectTypes[item.key]; exists {
+				return fmt.Errorf("external type library registration: object type %s is already registered", item.name)
 			}
-			if _, exists := current.externalEnums[item.key]; exists {
-				return fmt.Errorf("external type library registration: object type %s conflicts with a registered Enum", item.name)
+			if enum, _ := current.lookupEnumType(item.name); enum != nil {
+				return fmt.Errorf("external type library registration: object type %s conflicts with an Enum", item.name)
 			}
 		}
 		for _, item := range pending {
