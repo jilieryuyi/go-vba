@@ -536,7 +536,7 @@ type versionedHostArgumentReference struct {
 	value runtime.Variant
 	version uint64
 	writes int
-	externalUpdateBeforeCompare bool
+	externalUpdateBeforeCompare bool\n\tcompareCalls int\n\texternalUpdateOnCall int
 }
 
 func (r *versionedHostArgumentReference) Read() (runtime.Variant, error) {
@@ -555,7 +555,7 @@ func (r *versionedHostArgumentReference) ReadWithVersion() (runtime.Variant, str
 }
 
 func (r *versionedHostArgumentReference) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
-	if r.externalUpdateBeforeCompare {
+	r.compareCalls++\n\tif r.externalUpdateBeforeCompare || (r.externalUpdateOnCall > 0 && r.compareCalls == r.externalUpdateOnCall) {
 		r.externalUpdateBeforeCompare = false
 		r.value = runtime.Long(99)
 		r.version++
@@ -617,5 +617,46 @@ func TestHostProcedureVersionConflictDoesNotOverwriteExternalUpdate(t *testing.T
 	}
 	if reference.version != 1 {
 		t.Fatalf("version = %d, want 1 (external update only)", reference.version)
+	}
+}
+
+
+func TestHostProcedureVersionedRollbackConflictPreservesExternalUpdate(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostVersionedRollbackConflict",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateBoth", ast.SubProcedure, []*ast.Parameter{
+				{Name: "left", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "right", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "left = left + 1\nright = right + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	left := &versionedHostArgumentReference{value: runtime.Long(10), externalUpdateOnCall: 2}
+	right := &versionedHostArgumentReference{value: runtime.Long(20), externalUpdateOnCall: 1}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostVersionedRollbackConflict", "MutateBoth", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: left},
+		{Value: runtime.Empty(), Reference: right},
+	})
+	if !errors.Is(err, ErrHostArgumentVersionConflict) {
+		t.Fatalf("invoke error = %v, want version conflict", err)
+	}
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) {
+		t.Fatalf("invoke error type = %T, want *HostArgumentWriteError", err)
+	}
+	if !writeFailure.StorageMayBeInconsistent() {
+		t.Fatal("expected rollback conflict to report potentially inconsistent Host state")
+	}
+	if len(writeFailure.RollbackErrors) != 1 || writeFailure.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback errors = %#v, want one conflict for argument 1", writeFailure.RollbackErrors)
+	}
+	if got, _ := left.value.Int64(); got != 99 {
+		t.Fatalf("left value = %d, want preserved external value 99", got)
+	}
+	if got, _ := right.value.Int64(); got != 99 {
+		t.Fatalf("right value = %d, want preserved external value 99", got)
 	}
 }
