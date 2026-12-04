@@ -6286,3 +6286,12 @@
 - 关键提交：`31f33db` runtime interface；`3085768` helper；`19377a9` invoke integration；`4b88736` tests；`ffb63f5` test fix；`a9756ec` alias/release tests；`4b066f3` panic cleanup。
 - Actions Run #5789 对较早的测试提交失败且无 job logs/steps；最新提交尚未见新的 push run。当前没有可信 Go build/test 结果。
 - 下一步必须先验证代码编译（Go 1.23），修正潜在问题，再增加真正并发竞争测试。之后覆盖 panic/re-entry、释放失败和多 storage 部分提交；不要宣称 lease 是跨 storage 原子事务。
+
+
+## 最新交接 — 2026-12-05 Host lease 并发测试补强
+
+- 新增共享 mutex Host reference 并发测试：4 个独立 EvaluationContext 并发调用，每个调用 50 次递增同一 Host location，期望最终值 200。
+- lease provider 选择逻辑改进：同 identity 首个 wrapper 仍负责 Read/Write；若它不实现 lease，则选择同 identity 后续 wrapper 中首个 lease-capable wrapper 保护同一 location。
+- 新增 alias lease provider 和 release panic 测试。
+- 相关提交：`7fac1d9` 并发测试；`d7c81c3` mutex release 签名修正；`6fbc975` alias provider 修复；`ccacf3a` alias/release panic 测试；协议说明和任务登记随后更新。
+- 最新 push commit 尚无 workflow run，未获得可诊断 Go 1.23 测试结果。下一步应优先通过可运行环境编译与执行测试，再覆盖不同 Host location 并行、数组 metadata 版本一致性、panic/re-entry 与多 storage 部分提交。
