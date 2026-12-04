@@ -2,7 +2,6 @@ package interpreter
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -48,68 +47,16 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			paramArrayIndex = i
 		}
 	}
-	positions := make([]int, len(supplied))
-	for i := range positions {
-		positions[i] = -1
+	inputs := make([]hostArgumentBindingInput, len(supplied))
+	for i, input := range supplied {
+		inputs[i] = hostArgumentBindingInput{
+			Name: input.Name,
+			Missing: input.Value.Kind() == runtime.MissingKind,
+		}
 	}
-	assigned := make([]bool, len(parameters))
-	nextPosition := 0
-	seenNamed := false
-	for inputIndex, input := range supplied {
-		position := -1
-		if strings.TrimSpace(input.Name) != "" {
-			seenNamed = true
-			for j, parameter := range parameters {
-				if parameter != nil && strings.EqualFold(parameter.Name, strings.TrimSpace(input.Name)) {
-					position = j
-					break
-				}
-			}
-			if position < 0 {
-				return runtime.Variant{}, updated, fmt.Errorf("%w: %w: %s has no parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, procedure.Name, input.Name)
-			}
-			if parameters[position].ParamArray {
-				return runtime.Variant{}, updated, fmt.Errorf("%w: ParamArray %s cannot be supplied by name", ErrUnsupportedArgument, parameters[position].Name)
-			}
-		} else {
-			if seenNamed {
-				return runtime.Variant{}, updated, fmt.Errorf("%w: %w: positional argument follows named argument", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-			}
-			for nextPosition < len(parameters) && assigned[nextPosition] {
-				nextPosition++
-			}
-			position = nextPosition
-			nextPosition++
-			if paramArrayIndex >= 0 && position >= paramArrayIndex {
-				if input.Value.Kind() == runtime.MissingKind {
-					return runtime.Variant{}, updated, fmt.Errorf("%w: omitted placeholders are not valid ParamArray elements", ErrUnsupportedArgument)
-				}
-				positions[inputIndex] = -1
-				continue
-			}
-			if position >= len(parameters) {
-				return runtime.Variant{}, updated, fmt.Errorf("%w: %w: too many arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-			}
-		}
-		if parameters[position] == nil {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, position+1)
-		}
-		if assigned[position] {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameters[position].Name)
-		}
-		if input.Value.Kind() == runtime.MissingKind && (!parameters[position].Optional || !isVariantParameter(parameters[position]) || input.Reference != nil) {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: %w: parameter %s cannot be omitted", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameters[position].Name)
-		}
-		assigned[position] = true
-		positions[inputIndex] = position
-	}
-	for i, parameter := range parameters {
-		if parameter == nil {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
-		}
-		if !assigned[i] && !parameter.Optional && !parameter.ParamArray {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: %w: omitted required parameter %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
-		}
+	positions, planErr := planHostProcedureArgumentPositions(parameters, inputs, paramArrayIndex, procedure.Name)
+	if planErr != nil {
+		return runtime.Variant{}, updated, planErr
 	}
 
 	previousModule := c.currentModule
