@@ -1,0 +1,46 @@
+package interpreter
+
+import (
+	"fmt"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+// validateHostArrayArgumentMetadata checks a host array's declaration contract
+// against a VBA array parameter without reading the host-owned storage.
+func (c *EvaluationContext) validateHostArrayArgumentMetadata(parameter *ast.Parameter, metadata runtime.ArrayArgumentMetadata) error {
+	if parameter == nil || (!parameter.IsArray && len(parameter.Dimensions) == 0) {
+		return fmt.Errorf("%w: parameter is not declared as an array", ErrUnsupportedArgument)
+	}
+	if err := metadata.Validate(); err != nil {
+		return fmt.Errorf("%w: invalid Host array metadata: %v", ErrUnsupportedArgument, err)
+	}
+	if len(parameter.Dimensions) > 0 && len(metadata.Bounds) != len(parameter.Dimensions) {
+		return fmt.Errorf("%w: Host array %s has rank %d, parameter requires rank %d", ErrUnsupportedArgument, parameter.Name, len(metadata.Bounds), len(parameter.Dimensions))
+	}
+	if len(parameter.Dimensions) == 0 && metadata.Fixed {
+		return fmt.Errorf("%w: Host fixed array %s cannot bind to an unbounded VBA array parameter", ErrUnsupportedArgument, parameter.Name)
+	}
+	if parameter.Type == nil || isVariantParameter(parameter) {
+		return nil
+	}
+	_, expectedKind, typed, err := c.variableDefault(parameter.Type)
+	if err != nil {
+		return fmt.Errorf("resolve array element declaration %s: %w", parameter.Name, err)
+	}
+	if typed && metadata.ElementDefault.Kind() != expectedKind {
+		return fmt.Errorf("%w: Host array %s element type is %s; VBA parameter requires %s", ErrUnsupportedArgument, parameter.Name, metadata.ElementDefault.Kind(), expectedKind)
+	}
+	expectedObject := c.declaredObjectType(parameter.Type)
+	if expectedObject != "" {
+		if metadata.ObjectTypeName == "" || !equalIdentifier(metadata.ObjectTypeName, expectedObject) {
+			return fmt.Errorf("%w: Host array %s object element type is %q; VBA parameter requires %q", ErrUnsupportedArgument, parameter.Name, metadata.ObjectTypeName, expectedObject)
+		}
+		expectedIdentity := c.declaredObjectIdentity(parameter.Type)
+		if expectedIdentity != "" && metadata.ObjectTypeIdentity != expectedIdentity {
+			return fmt.Errorf("%w: Host array %s object element declaration identity does not match", ErrUnsupportedArgument, parameter.Name)
+		}
+	}
+	return nil
+}
