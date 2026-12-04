@@ -45,3 +45,26 @@
 ## 后续修正
 
 CI 首次运行暴露测试文件 import 行被错误写入转义换行字符的问题。已在提交 `d0815043` 修正为正常 Go import 声明。修正后的 GitHub Actions Run `47406560503` 已排队，尚未取得执行结果。此前失败的 Run 不作为功能验收通过的依据。
+
+
+## 2026-12-05 后续增量：Enum 声明身份对称校验
+
+### 问题
+
+VBA Enum 的运行时存储 subtype 是 Long。旧的 `equalHostArrayElementDeclaration` 仅在 expected 值带 Enum 注解时比较身份；当 expected 是普通 Long、actual 是带 Enum 注解的 Long 时，会因 Kind 相同而误判相等。这会让 Host Read 快照把普通 Long 与 Enum 数组声明混为一谈。
+
+### 修复
+
+- 比较 expected / actual 两侧的 Enum 注解是否同时存在。
+- 两侧均为 Enum 时，比较大小写不敏感的声明名称和精确 declaration identity。
+- 一侧为 Enum、另一侧为普通 Long 时拒绝。
+- 新增 bounds 漂移、元素 subtype 漂移，以及 Enum -> Long / Long -> Enum / 跨声明 Enum identity 的回归测试。
+
+### 提交
+
+- `7a160d89`：修复 Enum 元数据对称比较。
+- `98493fc4`：增加 Host Array 声明漂移回归测试。
+
+### CI
+
+Run `47406834641` 已创建并排队。此前多个 Run 失败且未提供 Job steps/logs；尚不能区分代码失败与 Runner/日志基础设施问题。本次新增代码尚未获得 Go 测试结果，不标记为验收通过。
