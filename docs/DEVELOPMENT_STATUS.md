@@ -6437,3 +6437,5 @@
 - Regression fixture cleanup: the direct-invocation signature test now uses an empty body, isolating the guarantee that malformed signatures are rejected before body execution and avoiding parser behavior unrelated to the test. Commit: `fb9cf46`.
 
 - Pre-bound ParamArray validation: the final invocation boundary now rejects non-array runtime values for structurally valid ParamArray parameters. This closes a gap for internal/host dispatch paths that bypass ordinary call-site packing. Added direct invocation regression. Commits: `e4dd578` (test), `c5f1b16` (implementation). Devlog: `docs/DEVLOG_2026-12-04_PARAMARRAY_INVOCATION_VALIDATION.md`.
+
+- ByVal array isolation regression: added an integration test confirming that element reassignment inside a procedure's ByVal dynamic-array parameter does not write back to the caller's array. This verifies the existing deep-copy behavior of `Variant.Clone` and parameter-local storage; no runtime implementation change was needed. Commit: `ecfcb98`. Devlog: `docs/DEVLOG_2026-12-04_BYVAL_ARRAY_ISOLATION.md`.
