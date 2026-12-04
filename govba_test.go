@@ -2,6 +2,7 @@ package govba
 
 import (
 	"testing"
+	"fmt"
 	"time"
 )
 
@@ -105,5 +106,98 @@ func TestPublicValueExposesDateAndUDTFields(t *testing.T) {
 	date := Date(time.Date(2026, time.December, 4, 12, 0, 0, 0, time.UTC))
 	if value, err := date.Time(); err != nil || value.Year() != 2026 || value.Month() != time.December {
 		t.Fatalf("date = %v, err = %v", value, err)
+	}
+}
+
+type testPublicHostObject struct {
+	value int64
+}
+
+func (o *testPublicHostObject) VBATypeName() string { return "ExternalWidget" }
+func (o *testPublicHostObject) ImplementsVBAType(name string) bool { return false }
+func (o *testPublicHostObject) ReadMember(name string) (Value, error) {
+	if name == "Value" { return Long(int32(o.value)), nil }
+	return Value{}, fmt.Errorf("unknown member %s", name)
+}
+func (o *testPublicHostObject) LetMember(name string, value Value) error {
+	if name != "Value" { return fmt.Errorf("unknown member %s", name) }
+	number, err := value.Int64()
+	if err != nil { return err }
+	o.value = number
+	return nil
+}
+func (o *testPublicHostObject) SetMember(name string, value Value) error {
+	return fmt.Errorf("member %s is not an object property", name)
+}
+func (o *testPublicHostObject) LetMemberWithArguments(name string, indices []Value, value Value) error {
+	return fmt.Errorf("member %s is not indexed", name)
+}
+func (o *testPublicHostObject) SetMemberWithArguments(name string, indices []Value, value Value) error {
+	return fmt.Errorf("member %s is not indexed", name)
+}
+func (o *testPublicHostObject) InvokeMember(name string, arguments []Value) (Value, error) {
+	if name != "Add" || len(arguments) != 1 { return Value{}, fmt.Errorf("unsupported call %s", name) }
+	amount, err := arguments[0].Int64()
+	if err != nil { return Value{}, err }
+	return Long(int32(o.value + amount)), nil
+}
+func (o *testPublicHostObject) InvokeMemberWithNamedArguments(name string, arguments []CallArgument) (Value, []CallArgument, error) {
+	values := make([]Value, len(arguments))
+	for i, argument := range arguments { values[i] = argument.Value }
+	value, err := o.InvokeMember(name, values)
+	return value, arguments, err
+}
+func (o *testPublicHostObject) AssignPropertyWithNamedArguments(name string, arguments []CallArgument, kind AssignmentKind) ([]CallArgument, error) {
+	if len(arguments) == 0 { return nil, fmt.Errorf("missing value") }
+	err := o.LetMember(name, arguments[len(arguments)-1].Value)
+	return arguments, err
+}
+func (o *testPublicHostObject) DefaultMemberName() (string, error) { return "", fmt.Errorf("no default member") }
+func (o *testPublicHostObject) InvokeDefaultMemberWithNamedArguments(arguments []CallArgument) (Value, []CallArgument, error) {
+	return Value{}, nil, fmt.Errorf("no default member")
+}
+func (o *testPublicHostObject) AssignDefaultPropertyWithNamedArguments(arguments []CallArgument, kind AssignmentKind) ([]CallArgument, error) {
+	return nil, fmt.Errorf("no default member")
+}
+
+func TestPublicObjectFactoryBridgesHostObjectIntoVBA(t *testing.T) {
+	session := NewSession()
+	if err := session.RegisterObjectFactory("ExternalWidget", func() (HostObject, error) {
+		return &testPublicHostObject{value: 40}, nil
+	}); err != nil {
+		t.Fatalf("register host factory: %v", err)
+	}
+	source := `Public Function ReadHostValue() As Long
+    Dim host As Object
+    Set host = New ExternalWidget
+    ReadHostValue = host.Value
+End Function
+Public Function CallHostMethod() As Long
+    Dim host As Object
+    Set host = New ExternalWidget
+    CallHostMethod = host.Add(2)
+End Function
+Public Sub WriteHostValue()
+    Dim host As Object
+    Set host = New ExternalWidget
+    host.Value = 42
+End Sub`
+	if err := session.RegisterClassModule("HostConsumer", source); err != nil {
+		t.Fatalf("register consumer class: %v", err)
+	}
+	consumer, err := session.NewObject("HostConsumer")
+	if err != nil { t.Fatalf("create consumer: %v", err) }
+	value, err := consumer.InvokeMember("ReadHostValue", nil)
+	if err != nil { t.Fatalf("read host property from VBA: %v", err) }
+	if got, err := value.Int64(); err != nil || got != 40 {
+		t.Fatalf("host property value = %d, err = %v; want 40", got, err)
+	}
+	value, err = consumer.InvokeMember("CallHostMethod", nil)
+	if err != nil { t.Fatalf("call host method from VBA: %v", err) }
+	if got, err := value.Int64(); err != nil || got != 42 {
+		t.Fatalf("host method result = %d, err = %v; want 42", got, err)
+	}
+	if _, err := consumer.InvokeMember("WriteHostValue", nil); err != nil {
+		t.Fatalf("write host property from VBA: %v", err)
 	}
 }
