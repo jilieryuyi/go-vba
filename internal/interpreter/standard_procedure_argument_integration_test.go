@@ -890,6 +890,66 @@ func TestStandardModuleHostByRefArrayPreservesMultidimensionalNonZeroBounds(t *t
 }
 
 
+func TestStandardModuleHostByRefArrayEraseThenReDimInSameCall(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	initialBounds := []runtime.ArrayBound{{Lower: -2, Upper: 0}}
+	module := &ast.Module{
+		Name: "HostArrayEraseThenReDim",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Reset", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(-2) = 12: Erase values: ReDim values(5 To 6): values(5) = 55: values(6) = 66"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	array, err := runtime.ArrayWithBounds(initialBounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-array-erase-redim-cycle",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: initialBounds,
+		},
+	}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayEraseThenReDim", "Reset", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host Erase/ReDim cycle: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1 for one staged lifecycle transaction", reference.reads, reference.writes)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: 5, Upper: 6}}
+	gotBounds, err := reference.value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !equalHostArrayBounds(gotBounds, wantBounds) || !equalHostArrayBounds(reference.metadata.Bounds, wantBounds) {
+		t.Fatalf("Host bounds/storage metadata = %#v/%#v, want %#v", gotBounds, reference.metadata.Bounds, wantBounds)
+	}
+	for index, want := range map[int64]int64{5: 55, 6: 66} {
+		value, valueErr := reference.value.ArrayAt([]int64{index})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		got, numberErr := value.Int64()
+		if numberErr != nil || got != want {
+			t.Fatalf("Host array(%d) = %v, %v; want %d", index, value, numberErr, want)
+		}
+	}
+	if len(updated) != 1 || updated[0].Value.Kind() != runtime.ArrayKind {
+		t.Fatalf("updated Host arguments = %#v, want one returned array", updated)
+	}
+}
+
+
 func TestStandardModuleHostByRefArrayReDimPreserveUpdatesHostBounds(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
