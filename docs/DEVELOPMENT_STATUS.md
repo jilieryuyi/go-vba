@@ -1,3 +1,12 @@
+## 2026-12-05 — Host ByRef 写回错误结构化
+
+- `InvokePublicProcedureWithHostArguments` 的 Host 写回失败现在返回 `*HostArgumentWriteError`，保留失败参数位置与原始 `Cause`，并以 `RollbackErrors` 独立记录每个恢复失败的参数位置和错误。
+- `HostArgumentWriteError` 实现 `Unwrap()`，调用方可用 `errors.Is` / `errors.As` 检查底层 Host 错误；错误文本仍保留原有的 `write ByRef argument N` 与 `rollback argument N` 诊断信息。
+- 新增 `TestStandardModuleHostByRefArrayRollbackFailureIsStructured`，验证提交失败与恢复失败同时发生时，结构化错误完整暴露两类故障。
+- 提交：`e3996b5`、`bf0443d`。尚未取得可用 CI / 本地 Go 测试结果。
+
+---
+
 ## 2026-12-04 — Host 数组部分写入失败恢复
 
 - 扩展 Host 数组测试引用，支持模拟 `Write` 已经改变外部值/边界后才返回错误的情况。
