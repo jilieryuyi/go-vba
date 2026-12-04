@@ -165,3 +165,150 @@ func TestHostProcedureRepeatedReDimPreserveRollsBackAfterLaterArgumentWriteFailu
 		t.Fatalf("marker value = %d, want original 5", got)
 	}
 }
+
+
+func TestHostProcedureMultiDimensionalReDimPreserveChangesOnlyLastDimension(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayMultiDimensionalReDim",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("GrowLastDimension", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}, {}}},
+			}, nil, "ReDim Preserve values(0 To 1, 1 To 4): values(1, 4) = 66"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	initialBounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}, {Lower: 1, Upper: 2}}
+	value, err := runtime.ArrayWithBounds(initialBounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []struct {
+		index []int64
+		value int64
+	}{
+		{[]int64{0, 1}, 11},
+		{[]int64{0, 2}, 12},
+		{[]int64{1, 1}, 21},
+		{[]int64{1, 2}, 22},
+	} {
+		if err := value.SetArrayAt(item.index, runtime.Long(item.value)); err != nil {
+			t.Fatalf("initialize element %v: %v", item.index, err)
+		}
+	}
+	initialMetadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: initialBounds,
+		ElementTypeIdentity: "host-long-2d-v1",
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "multidimensional-redim-storage",
+		value: value,
+		metadata: initialMetadata.Clone(),
+	}
+
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayMultiDimensionalReDim", "GrowLastDimension", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: storage},
+	})
+	if err != nil {
+		t.Fatalf("invoke multidimensional ReDim Preserve: %v", err)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}, {Lower: 1, Upper: 4}}
+	gotBounds, err := storage.value.ArrayBounds()
+	if err != nil || !reflect.DeepEqual(gotBounds, wantBounds) {
+		t.Fatalf("Host bounds = %#v, %v; want %#v", gotBounds, err, wantBounds)
+	}
+	wantMetadata := initialMetadata.Clone()
+	wantMetadata.Bounds = wantBounds
+	if !reflect.DeepEqual(storage.metadata, wantMetadata) {
+		t.Fatalf("Host metadata = %#v, want %#v", storage.metadata, wantMetadata)
+	}
+	if storage.reads != 1 || storage.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", storage.reads, storage.writes)
+	}
+	for _, item := range []struct {
+		index []int64
+		value int64
+	}{
+		{[]int64{0, 1}, 11},
+		{[]int64{0, 2}, 12},
+		{[]int64{1, 1}, 21},
+		{[]int64{1, 2}, 22},
+		{[]int64{1, 4}, 66},
+	} {
+		got, getErr := storage.value.ArrayAt(item.index)
+		if getErr != nil {
+			t.Fatalf("read element %v: %v", item.index, getErr)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != item.value {
+			t.Fatalf("element %v = %v, %v; want %d", item.index, got, numberErr, item.value)
+		}
+	}
+	if len(updated) != 1 {
+		t.Fatalf("updated arguments = %d, want 1", len(updated))
+	}
+}
+
+func TestHostProcedureMultiDimensionalReDimPreserveRejectsNonFinalDimensionChange(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayInvalidMultiDimensionalReDim",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("GrowFirstDimension", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}, {}}},
+			}, nil, "ReDim Preserve values(0 To 2, 1 To 2)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	initialBounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}, {Lower: 1, Upper: 2}}
+	value, err := runtime.ArrayWithBounds(initialBounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := value.SetArrayAt([]int64{1, 2}, runtime.Long(22)); err != nil {
+		t.Fatal(err)
+	}
+	initialMetadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: initialBounds,
+		ElementTypeIdentity: "host-long-2d-invalid-v1",
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "invalid-multidimensional-redim-storage",
+		value: value,
+		metadata: initialMetadata.Clone(),
+	}
+
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayInvalidMultiDimensionalReDim", "GrowFirstDimension", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: storage},
+	})
+	if err == nil {
+		t.Fatal("expected ReDim Preserve to reject changing a non-final dimension")
+	}
+	if storage.reads != 1 || storage.writes != 0 {
+		t.Fatalf("Host reads/writes = %d/%d, want one snapshot and no write", storage.reads, storage.writes)
+	}
+	gotBounds, boundsErr := storage.value.ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(gotBounds, initialBounds) {
+		t.Fatalf("Host bounds after rejected ReDim = %#v, %v; want %#v", gotBounds, boundsErr, initialBounds)
+	}
+	if !reflect.DeepEqual(storage.metadata, initialMetadata) {
+		t.Fatalf("Host metadata changed after rejected ReDim: got %#v, want %#v", storage.metadata, initialMetadata)
+	}
+	got, getErr := storage.value.ArrayAt([]int64{1, 2})
+	if getErr != nil {
+		t.Fatalf("read original element: %v", getErr)
+	}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 22 {
+		t.Fatalf("original element = %v, %v; want 22", got, numberErr)
+	}
+}
