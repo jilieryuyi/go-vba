@@ -3093,3 +3093,31 @@ func TestAcquireHostArgumentLeasesRejectsNilReleaseAndCleansPriorLeases(t *testi
 		t.Fatalf("prior lease held = %d, want 0", first.held)
 	}
 }
+type typedNilLeaseProvider struct{}
+func (*typedNilLeaseProvider) Read() (runtime.Variant, error) { return runtime.Empty(), nil }
+func (*typedNilLeaseProvider) Write(runtime.Variant) error { return nil }
+func (*typedNilLeaseProvider) ArgumentReferenceIdentity() string { return "z-typed-nil" }
+func (*typedNilLeaseProvider) AcquireArgumentLease() (func() error, error) { panic("typed nil provider must not be invoked") }
+
+func TestAcquireHostArgumentLeasesRejectsTypedNilProviderBeforeAcquiringAnyLease(t *testing.T) {
+	events := []string{}
+	first := &leaseAwareHostReference{identity: "a-first", value: runtime.Long(1), events: &events}
+	var typedNil *typedNilLeaseProvider
+	_, err := acquireHostArgumentLeases([]hostArgumentLeaseRequest{
+		{key: "identity:a-first", reference: first},
+		{key: "identity:z-typed-nil", reference: typedNil},
+	})
+	var acquireErr *HostArgumentLeaseAcquireError
+	if !errors.As(err, &acquireErr) {
+		t.Fatalf("error = %T (%v), want *HostArgumentLeaseAcquireError", err, err)
+	}
+	if acquireErr.Key != "identity:z-typed-nil" {
+		t.Fatalf("failed key = %q, want identity:z-typed-nil", acquireErr.Key)
+	}
+	if acquireErr.Cause == nil || !strings.Contains(acquireErr.Cause.Error(), "nil Host ByRef lease provider") {
+		t.Fatalf("cause = %v, want typed-nil provider diagnostic", acquireErr.Cause)
+	}
+	if len(events) != 0 || first.held != 0 {
+		t.Fatalf("provider validation must precede all acquisition; events=%#v held=%d", events, first.held)
+	}
+}
