@@ -1,3 +1,12 @@
+### P2-01-LOAD-02 — fs.FS 文件源提供器与 .bas/.cls 装载（2026-12-04，待 CI 验收）
+- 新增 `SourceProvider` 接口与 `FSProvider`，允许接入 `os.DirFS`、`embed.FS`、ZIP FS 和测试文件系统；核心装载器不依赖具体磁盘实现。
+- 新增 `LoadFiles`：按显式路径读取 .bas/.cls，扩展名大小写不敏感；.bas 映射 StandardModule，.cls 映射 ClassModule；模块名取文件 basename，SourcePath 保留原始 slash 路径。
+- UTF-8 BOM 自动剥离；非法 UTF-8 明确报错，避免将 Windows 代码页文件静默解码为乱码。当前不自动猜测代码页。
+- .frm 与 .vbp 当前明确拒绝，不把窗体设计数据误当普通源码；目录扫描和 .vbp References 仍未实现。
+- 新增测试覆盖 fs.FS 装载、BOM、模块类型和路径、扩展名拒绝、非法路径、非法 UTF-8、缺失文件及 nil provider/filesystem。
+- 实现提交：`4b6ec4dc`；测试提交：`7e02b34b`。
+- 当前未取得可观察的 Go Runner 执行记录；未宣称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。
+
 ### P2-01-LOAD-01 — 多模块源码集合的事务式装载（2026-12-04，待 CI 验收）
 - 新增 `internal/project.LoadSources` 与 `ModuleSource`：按输入顺序对每个模块执行 Lexer、Parser、AST 构建，再统一提交到 Project。
 - 同时保留词法/语法诊断；任一模块出现 Error 级诊断时返回 nil Project，避免部分模块已经注册、后续语义分析误用半成品工程。
