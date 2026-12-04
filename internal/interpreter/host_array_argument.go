@@ -86,7 +86,7 @@ type hostArrayMetadataRequest struct {
 // snapshotHostArrayArgumentMetadata samples each explicitly identified Host
 // array storage location once, then validates the shared immutable snapshot
 // against every aliased parameter declaration. It never calls Read or Write.
-func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArrayMetadataRequest) (map[int]runtime.ArrayArgumentMetadata, map[int]string, error) {
+func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArrayMetadataRequest, sampledIdentities ...map[int]string) (map[int]runtime.ArrayArgumentMetadata, map[int]string, error) {
 	metadataByInput := make(map[int]runtime.ArrayArgumentMetadata, len(requests))
 	identityByInput := make(map[int]string, len(requests))
 	metadataByStorage := make(map[string]runtime.ArrayArgumentMetadata)
@@ -95,12 +95,18 @@ func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArr
 			return nil, nil, fmt.Errorf("%w: invalid Host array metadata request", ErrUnsupportedArgument)
 		}
 		identity := ""
-		// Capture the generic ByRef identity during the same preflight pass
-		// as array metadata, even when the reference does not opt into shared
-		// ArrayMetadata snapshots. This keeps the identity used by alias
-		// staging tied to the identity observed at metadata-preflight time.
-		if identified, ok := request.reference.(runtime.ArgumentReferenceIdentity); ok {
-			identityByInput[request.inputIndex] = identified.ArgumentReferenceIdentity()
+		// Prefer the invocation-wide identity snapshot sampled before Lease
+		// acquisition. The fallback preserves compatibility for internal
+		// callers that invoke this helper without a supplied snapshot.
+		if len(sampledIdentities) > 0 && sampledIdentities[0] != nil {
+			if sampled, exists := sampledIdentities[0][request.inputIndex]; exists {
+				identityByInput[request.inputIndex] = sampled
+			}
+		}
+		if _, exists := identityByInput[request.inputIndex]; !exists {
+			if identified, ok := request.reference.(runtime.ArgumentReferenceIdentity); ok {
+				identityByInput[request.inputIndex] = identified.ArgumentReferenceIdentity()
+			}
 		}
 		if identified, ok := request.reference.(runtime.ArrayArgumentReferenceIdentity); ok {
 			identity = identified.ArrayStorageIdentity()
