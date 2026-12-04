@@ -24,6 +24,25 @@ func TestValidateHostArrayArgumentMetadataForVariantParameter(t *testing.T) {
 	}
 }
 
+
+func TestValidateHostArrayArgumentMetadataAcceptsUnallocatedDynamicArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	parameter := &ast.Parameter{
+		Name: "values",
+		Type: &ast.TypeReference{Name: "Long"},
+		Passing: ast.ByRef,
+		Dimensions: []*ast.ArrayBound{{Lower: nil, Upper: nil}},
+	}
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: nil,
+		Fixed: false,
+	}
+	if err := ctx.validateHostArrayArgumentMetadata(parameter, metadata); err != nil {
+		t.Fatalf("unallocated dynamic Host array metadata rejected: %v", err)
+	}
+}
+
 func TestValidateHostArrayArgumentMetadataRejectsNonArrayParameter(t *testing.T) {
 	context := &EvaluationContext{}
 	parameter := &ast.Parameter{Name: "value", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}}
