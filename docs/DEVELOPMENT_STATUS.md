@@ -6,6 +6,8 @@
 - CI 配置已确认 `.github/workflows/ci.yml` 会在 push 时执行 gofmt 检查、`go test ./...`、`go vet ./...`。此前 Run #5439 的 job 在无 steps、无日志的情况下失败，重跑仍不可诊断；这不是代码失败的证据，也不是通过证据。
 - 下一步：确认新提交是否产生可诊断 CI；若仍无 steps，优先修复 workflow runner/诊断能力，再据真实测试结果调整事件错误帧实现。
 
+- CI 结果更新：e52cfb9 对应 Actions Run #5445（47386257147）已结束为 failure；Job 145227268073 的 steps 为空，日志下载再次返回 BlobNotFound。与 #5439 一样，失败发生在无可见步骤的状态，不能归因于 gofmt/测试/代码，也无法据此验收。
+
 ---
 
 ## 2026-12-05 — WithEvents 嵌套事件错误元数据完整性
