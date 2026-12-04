@@ -382,3 +382,10 @@ type UnlockFileStatement struct {
 }
 
 func (*UnlockFileStatement) statementNode() {}
+
+type ErrorStatement struct {
+	NodeBase
+	Number Expression
+}
+
+func (*ErrorStatement) statementNode() {}
