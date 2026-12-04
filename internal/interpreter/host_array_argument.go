@@ -42,5 +42,20 @@ func (c *EvaluationContext) validateHostArrayArgumentMetadata(parameter *ast.Par
 			return fmt.Errorf("%w: Host array %s object element declaration identity does not match", ErrUnsupportedArgument, parameter.Name)
 		}
 	}
+	// Enum and UDT names are not sufficient to identify a declaration: two
+	// referenced VBA projects may legally contain same-named declarations.
+	// Host metadata therefore carries the declaration identity separately
+	// from the element's Variant subtype.
+	if enumName, enumIdentity := c.declaredEnumType(parameter.Type); enumName != "" && enumIdentity != "" {
+		if metadata.ElementTypeIdentity != enumIdentity {
+			return fmt.Errorf("%w: Host array %s enum element declaration identity does not match", ErrUnsupportedArgument, parameter.Name)
+		}
+	}
+	if udtName := c.declaredUDTType(parameter.Type); udtName != "" {
+		expectedIdentity := c.userTypeIdentity(udtName)
+		if expectedIdentity != "" && metadata.ElementTypeIdentity != expectedIdentity {
+			return fmt.Errorf("%w: Host array %s UDT element declaration identity does not match", ErrUnsupportedArgument, parameter.Name)
+		}
+	}
 	return nil
 }
