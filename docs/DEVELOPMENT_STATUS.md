@@ -8287,3 +8287,11 @@
 - Added `TestMapErrorUnknownHostNumberDoesNotKeepNestedDescription`: custom host error numbers must not inherit a misleading description from a nested RuntimeError; outer Source and nested CallStack remain intact.
 - Test commit: `a8c70d6fea8f2a4e5c219594e28aa152136e874e`; devlog: `e73f57c5b2fa0afc0d8cc7080c954ab71c0a2516`.
 - Local Go tests not run; CI runner has not executed test steps.
+
+
+## 2026-12-05 — VBA Error statement
+
+- Added AST, parser, and interpreter support for `Error errornumber`; known error numbers use canonical descriptions, recognized HRESULT values map to VBA numbers, and invalid zero/out-of-Long-range values map to VBA runtime errors.
+- Added parser tests for valid and missing operands, plus interpreter tests for `On Error Resume Next`, Err metadata population, and zero rejection.
+- Commits: AST `bd88746`, parser `6485b1b`, interpreter `039a608`, parser tests `4baa8d1`, interpreter tests `78364d0`, boundary correction `f7f8350`, devlog `2dc640f`.
+- Local tests not run; CI execution remains unverified.
