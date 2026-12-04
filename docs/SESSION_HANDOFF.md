@@ -1,3 +1,11 @@
+## 2026-12-05 — Enum/UDT Host 数组别名后续参数失败回滚
+
+- 提交 `1bd33488a465f61e4e7607f08ce0f1143dd0b1bd` 新增 `TestHostProcedureTypedArrayAliasRollsBackOnceAfterLaterScalarFailure`。
+- Enum/UDT 各自建立真实 VBA procedure，两个强类型 ByRef 数组参数经不同 wrapper 共享同一 Host storage；过程通过第二参数修改数组元素，再修改第三个标量 ByRef 参数。
+- 标量 Host 写入故障触发整体回滚。断言数组物理 Read=1、Write=2；第一个 wrapper 完成唯一一次提交和一次补偿，第二个 wrapper 不重复读写；metadata 只采样一次。
+- 回滚检查覆盖数组全部元素值、Enum/UDT identity、Bounds、ElementDefault、ElementTypeIdentity，以及标量原值。
+- 查询提交 SHA 时尚无 push workflow run；未本地运行 Go 工具链。下一步先检查 CI，再扩展 ReDim Preserve + alias + 后续参数失败的组合事务测试。
+
 ## 2026-12-05 — 真实 Host procedure Enum/UDT 数组别名调用
 
 - `bfbea30` 新增 `TestHostProcedureTypedArrayAliasesInvokeAndWriteBackOnce`：Enum 与 UDT 两种子用例。两个不同 Host wrapper 共享相同 ByRef / Array storage identity，传入两个同类型 ByRef 数组参数。过程体经第二个参数修改元素，断言共享值可见、物理 storage 只 Read/Write 一次、metadata 只采样一次。
