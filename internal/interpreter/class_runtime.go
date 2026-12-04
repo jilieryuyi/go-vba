@@ -1321,19 +1321,16 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	}
 	var valueArgument procedureArgument
 	if valueParameter.Passing == ast.ByRef {
-		cell, resolveErr := caller.resolveLValue(valueExpression)
-		if resolveErr != nil {
-			return fmt.Errorf("%w: ByRef property value %s: %v", ErrUnsupportedArgument, valueParameter.Name, resolveErr)
+		// Keep property-value binding aligned with ordinary procedure calls:
+		// parentheses around a ByRef actual argument force a temporary ByVal.
+		bound, bindErr := bindProcedureArgumentValue(caller, valueParameter, valueExpression, len(parameters))
+		if bindErr != nil {
+			return fmt.Errorf("property value argument %s: %w", valueParameter.Name, bindErr)
 		}
-		if cell.constant {
-			return fmt.Errorf("%w: ByRef property value %s is constant", ErrUnsupportedArgument, valueParameter.Name)
-		}
-		current, currentErr := cell.currentValue()
-		if currentErr != nil {
-			return currentErr
-		}
-		valueArgument = procedureArgument{value: current, cell: cell}
+		valueArgument = bound
 	} else if valueParameter.Passing == ast.ByVal {
+		// The assignment evaluator has already evaluated this expression. Do not
+		// evaluate it again here: it may contain function calls or other effects.
 		valueArgument = procedureArgument{value: value.Clone()}
 	}
 	arguments[len(parameters)-1] = valueArgument
