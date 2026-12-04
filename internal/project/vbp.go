@@ -95,7 +95,7 @@ func ParseVBP(reader io.Reader) (*VBPManifest, error) {
 
 		switch normalizedKey {
 		case "module", "class", "form", "usercontrol", "propertypage", "designer", "document":
-			file, err := parseVBPFileEntry(VBPFileKind(key), value)
+			file, err := parseVBPFileEntry(vbpFileKind(normalizedKey), value)
 			if err != nil {
 				return nil, fmt.Errorf("project vbp: line %d: %w", lineNumber, err)
 			}
@@ -110,6 +110,27 @@ func ParseVBP(reader io.Reader) (*VBPManifest, error) {
 	return manifest, nil
 }
 
+func vbpFileKind(key string) VBPFileKind {
+	switch key {
+	case "module":
+		return VBPStandardModule
+	case "class":
+		return VBPClassModule
+	case "form":
+		return VBPForm
+	case "usercontrol":
+		return VBPUserControl
+	case "propertypage":
+		return VBPPropertyPage
+	case "designer":
+		return VBPDesigner
+	case "document":
+		return VBPDocument
+	default:
+		return VBPFileKind(key)
+	}
+}
+
 func parseVBPFileEntry(kind VBPFileKind, value string) (VBPFile, error) {
 	parts := strings.SplitN(value, ";", 2)
 	if len(parts) != 2 {
@@ -122,7 +143,11 @@ func parseVBPFileEntry(kind VBPFileKind, value string) (VBPFile, error) {
 	}
 	filePath = strings.ReplaceAll(filePath, "\\", "/")
 	cleaned := path.Clean(filePath)
-	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") || strings.HasPrefix(cleaned, "/") {
+	windowsDrivePath := len(cleaned) >= 2 &&
+		((cleaned[0] >= 'A' && cleaned[0] <= 'Z') || (cleaned[0] >= 'a' && cleaned[0] <= 'z')) &&
+		cleaned[1] == ':'
+	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") ||
+		strings.HasPrefix(cleaned, "/") || windowsDrivePath {
 		return VBPFile{}, fmt.Errorf("%s declaration has unsafe relative path %q", kind, filePath)
 	}
 	return VBPFile{Kind: kind, Name: name, Path: cleaned, Raw: value}, nil
