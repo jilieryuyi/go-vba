@@ -1069,7 +1069,7 @@ type defaultAutomationCollection struct {
 	requests []runtime.DispatchRequest
 }
 
-func (*defaultAutomationCollection) VBATypeName() string { return "ICollection" }
+func (*defaultAutomationCollection) VBATypeName() string { return "Collection" }
 func (collection *defaultAutomationCollection) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
 	collection.requests = append(collection.requests, request)
 	if request.InvokeKind == runtime.DispatchInvokePropertyGet {
@@ -1101,6 +1101,8 @@ func TestExternalDefaultMemberCallAndIndexedAssignment(t *testing.T) {
 						{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn},
 					}},
 			},
+		}, {
+			Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection",
 		}},
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
