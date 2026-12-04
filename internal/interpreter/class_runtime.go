@@ -1095,6 +1095,24 @@ func (o *classInstance) ensureAlive() error {
 	return nil
 }
 
+// ReadMemberWithNamedArguments invokes a Property Get with host-supplied
+// positional/named indexes and preserves caller references for ByRef parameters.
+func (o *classInstance) ReadMemberWithNamedArguments(name string, supplied []runtime.NamedArgument) (runtime.Variant, []runtime.NamedArgument, error) {
+	updated := make([]runtime.NamedArgument, len(supplied))
+	arguments := make([]HostCallArgument, len(supplied))
+	for i, argument := range supplied {
+		updated[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value.Clone(), Reference: argument.Reference}
+		arguments[i] = HostCallArgument{Name: argument.Name, Value: argument.Value.Clone(), Reference: argument.Reference}
+	}
+	value, returned, err := o.InvokeMemberWithNamedArguments(name, arguments)
+	for i := range updated {
+		if i < len(returned) {
+			updated[i].Value = returned[i].Value.Clone()
+		}
+	}
+	return value, updated, err
+}
+
 func (o *classInstance) ReadMember(name string) (runtime.Variant, error) {
 	if err := o.ensureAlive(); err != nil {
 		return runtime.Variant{}, err
@@ -1628,8 +1646,9 @@ func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []run
 // HostCallArgument represents one host-supplied argument. An empty Name is
 // positional; a non-empty Name is matched case-insensitively to a VBA parameter.
 type HostCallArgument struct {
-	Name  string
-	Value runtime.Variant
+	Name      string
+	Value     runtime.Variant
+	Reference runtime.ArgumentReference
 }
 
 // InvokeMemberWithNamedArguments invokes a public class procedure with positional
@@ -1731,6 +1750,22 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	if err != nil {
 		return runtime.Variant{}, updated, err
 	}
+	// Attach caller storage only to explicitly supplied ByRef arguments.
+	// Optional defaults and ParamArray values remain interpreter-owned.
+	for parameterIndex, inputIndex := range positions {
+		if inputIndex < 0 || parameterIndex >= len(bound) || parameterIndex >= len(parameters) {
+			continue
+		}
+		parameter := parameters[parameterIndex]
+		if parameter == nil || parameter.Passing != ast.ByRef || supplied[inputIndex].Reference == nil {
+			continue
+		}
+		boundArgument, bindErr := o.hostMemberArgumentWithReference(parameter, values[parameterIndex], supplied[inputIndex].Reference)
+		if bindErr != nil {
+			return runtime.Variant{}, updated, bindErr
+		}
+		bound[parameterIndex] = boundArgument
+	}
 	result, err := o.invokeBound(procedure, bound)
 	if err != nil {
 		return result, updated, err
@@ -1746,7 +1781,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 func cloneHostCallArguments(values []HostCallArgument) []HostCallArgument {
 	cloned := make([]HostCallArgument, len(values))
 	for i, value := range values {
-		cloned[i] = HostCallArgument{Name: value.Name, Value: value.Value.Clone()}
+		cloned[i] = HostCallArgument{Name: value.Name, Value: value.Value.Clone(), Reference: value.Reference}
 	}
 	return cloned
 }
