@@ -2773,3 +2773,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 增加 Host Read panic 使用 string 等非 error payload、同时 Lease release 失败的端到端测试；验证原始 payload 通过结构化 wrapper 的 Value 保留，cleanup error 仍可由 errors.Is/errors.As 检索，Lease 释放且无 Host 写回。
 - [ ] Go 1.23 CI 验收定向测试、全量测试、race 与 vet。
 - **测试提交：** 3daef0207be2d432f9111b2c3688080346aae308。
+
+### P10-HOST-MULTI-LEASE-RELEASE-FAILURES — 多 Lease 释放失败聚合
+
+- [x] 新增 `TestHostProcedureAggregatesMultipleLeaseReleaseFailures`：两个不同 Host location 的 Lease release 均返回独立 sentinel error；验证两个错误都可由 `errors.Is` 检索，`errors.As` 可取得结构化 `HostArgumentLeaseReleaseError`，并保留 `WritesCommitted=true)。
+- [x] 验证多个 release 均失败时仍按 LIFO 尝试释放全部 Lease，held 计数归零，已经完成的 Host 写回不被错误报告为未提交。
+- [ ] Go 1.23 CI 定向测试、全量测试、race 与 vet 验收。
+- **测试提交：** c1f555391c1898248fbd5aa24459947e726d6422。
