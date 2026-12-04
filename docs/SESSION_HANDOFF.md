@@ -1,3 +1,13 @@
+# 2026-12-04 — Host 数组部分写入失败恢复
+
+- Host 测试 double 支持“外部存储已经被写入、Write 随后才返回 error”的部分副作用场景。
+- 新增 `TestStandardModuleHostByRefArrayPartialWriteFailureRestoresOriginal`，验证失败引用本身也必须恢复，而不仅仅回滚此前成功提交的引用；检查原数组值与 bounds/metadata bounds。
+- 连同此前两个测试，覆盖 ReDim Preserve 单数组回滚、多 Host 数组事务回滚、部分写入失败回滚。
+- 提交：`becb745`、`3cc7f8d`、`30c18e6`。CI 当前不可诊断：可见 run `47371241889` / `47371308185` 立即 failure，job `runner_id=0` 且无 steps，日志 BlobNotFound。新提交暂未关联到 push run；没有本地 Go 测试结果。
+- 下一步应审查恢复写入本身失败时的错误聚合与 Host adapter 事务能力边界；不能承诺对不可逆外部副作用实现绝对回滚。
+
+---
+
 # 2026-12-04 — Host ReDim Preserve 事务回滚测试
 
 - 增加单数组 `ReDim Preserve` Host 写回失败回滚测试，覆盖数组内容与 bounds/metadata 恢复。
