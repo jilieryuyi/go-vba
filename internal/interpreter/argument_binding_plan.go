@@ -44,11 +44,11 @@ func planProcedureArgumentPositions(parameters []*ast.Parameter, supplied []*ast
 				return nil, fmt.Errorf("%w: %w: too many arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
 			}
 		}
+		if position < 0 || position >= len(parameters) || parameters[position] == nil || parameters[position].ParamArray {
+			return nil, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, position+1, procedureName)
+		}
 		if assigned[position] {
 			return nil, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameters[position].Name)
-		}
-		if parameters[position] == nil || parameters[position].ParamArray {
-			return nil, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, position+1, procedureName)
 		}
 		assigned[position] = true
 		positions[i] = position
