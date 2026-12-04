@@ -2188,3 +2188,116 @@ func TestPropertyGetObjectReturnAcceptsMatchingIdentityAndNothing(t *testing.T) 
 		t.Fatalf("Nothing Property Get result kind = %v, want Nothing", nothing.Kind())
 	}
 }
+
+
+
+type independentTestArgumentReference struct { value runtime.Variant }
+func (r *independentTestArgumentReference) Read() (runtime.Variant, error) { return r.value.Clone(), nil }
+func (r *independentTestArgumentReference) Write(value runtime.Variant) error { r.value = value.Clone(); return nil }
+
+type identityTestArgumentReference struct {
+	identity string
+	value    runtime.Variant
+	reads    int
+	writes   int
+}
+
+func (r *identityTestArgumentReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *identityTestArgumentReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *identityTestArgumentReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func newHostByRefAliasTestInstance(t *testing.T) *classInstance {
+	t.Helper()
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "AliasHost",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Mutate",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1: second = second + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New AliasHost"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("New AliasHost returned %T, want *classInstance", object)
+	}
+	return instance
+}
+
+func TestHostByRefArgumentsWithSameIdentityShareStagedStorage(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	reference := &identityTestArgumentReference{identity: "caller-cell-1", value: runtime.Long(10)}
+	result, updated, err := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(-1), Reference: reference},
+		{Name: "second", Value: runtime.Long(-2), Reference: reference},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Kind() != runtime.EmptyKind {
+		t.Fatalf("Sub result kind = %v, want Empty", result.Kind())
+	}
+	if got, _ := reference.value.Int64(); got != 12 {
+		t.Fatalf("shared caller value = %d, want 12", got)
+	}
+	if reference.reads != 1 {
+		t.Fatalf("shared reference reads = %d, want 1", reference.reads)
+	}
+	if reference.writes != 1 {
+		t.Fatalf("shared reference writes = %d, want 1", reference.writes)
+	}
+	for i := range updated {
+		if got, _ := updated[i].Value.Int64(); got != 12 {
+			t.Fatalf("updated argument %d = %d, want shared value 12", i+1, got)
+		}
+	}
+}
+
+func TestHostByRefArgumentsWithoutIdentityRemainIndependent(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	first := &independentTestArgumentReference{value: runtime.Long(10)}
+	second := &independentTestArgumentReference{value: runtime.Long(20)}
+	_, _, err := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(-1), Reference: first},
+		{Name: "second", Value: runtime.Long(-2), Reference: second},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := first.value.Int64(); got != 11 {
+		t.Fatalf("first reference = %d, want 11", got)
+	}
+	if got, _ := second.value.Int64(); got != 21 {
+		t.Fatalf("second reference = %d, want 21", got)
+	}
+}
