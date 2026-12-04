@@ -2818,3 +2818,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 更新 `docs/HOST_ADAPTER.md`，明确 Lease provider 不得是 typed-nil。
 - [ ] Go 1.23 定向测试、全量测试、race 与 vet 验收。
 - **实现提交：** 9e3a73f3a20106e608ac3cf30e036378b2ccecb8；**测试提交：** a042e12703255dec632fb75f5d4efd10170c6954；**契约文档提交：** e4bb4ae6756a2c9f93ab650046b7a8fae5b5099c。
+
+## 2026-12-05 — Sample Host ByRef identity once per invocation
+
+- 将 ByRef identity 采样移动到 Lease acquisition 之前：每个有效 ByRef 参数只调用一次 `ArgumentReferenceIdentity()`。
+- Lease 分组、数组元数据预检、别名声明检查、共享 staging 和版本化 alias wrapper 选择统一复用同一份 `argumentIdentity` 快照；数组元数据 helper 增加可选快照参数，保留既有内部调用兼容性。
+- 新增 `TestHostProcedureSamplesByRefIdentityOnceBeforeLeaseAcquisition`：测试引用在第一次身份查询后故意改变返回值，验证整次调用只查询一次，仍使用首次身份获取 Lease、读取、写回与释放。
+- 更新 `docs/HOST_ADAPTER.md`，明确 identity 在一次调用期间必须稳定。
+- 实现提交：`22c6dd2dd216eb6b97cc1066935b37c98bf85e2a`；数组预检提交：`d4c61503132581ac69f4afe3b28263ace7e4907a`；测试提交：`cb8e0b92be3704b0e7d22ea54f2954f46a969e37`；契约文档提交：`a891884195751c99ab96803a6eae14910f2fe0f7`。
+- 尚未执行本地 Go 测试；需检查本轮 CI。
