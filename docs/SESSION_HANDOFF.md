@@ -3764,3 +3764,7 @@
 - 相关提交：`62ca4c1b60c01b63c19a5c8c7928baedcd245bc5`、`229544466276f779f4b029ab41832b6820b5e03b`、`9b442083e4e11d049e0ab30c678a61ee92ddd9a2`、`15cce54d396e90fd69354b9fb1df3157e577b816`、`257a5101dd079bfd0ea3712e6b364709ba37d61a`、`34fb7767ed6460de0de621c5096cac01678a20fe`、`23c4a0133dfe3fdd6ecec336b3d5399a72b924d8`、`ce8f6397a9c641fa6cf226cfdfb8b5744f15289d`、`b0bb093da62e022ef60fc27c1c2f0021c8070fd3`。
 - 验证限制：本地 `git clone` 失败，执行环境无法解析 `github.com`；GitHub Actions 最新 job `Test (Go 1.23)` 为 failure，但 job 无 steps，日志下载返回 BlobNotFound，无法判断 Go 编译/测试是否实际运行。不得将其报告为源码测试失败或通过。
 - 下一步：在可用 Go 1.23 环境运行 `gofmt`、`go test ./internal/interpreter ./internal/typelib`、`go test ./...`、`go vet ./...`。之后继续把 `Project.ResolveTypeLibraries(ctx, provider)` 与 `RegisterProjectTypeLibraries` 串接为统一 Project Runtime 初始化入口，并处理类型库常量/枚举、CoClass 默认接口和 ProgID/CLSID 实例化映射。
+
+- 补充一致性约束：旧的 `RegisterExternalMemberBinding` 也已串行化到同一 ProjectExecutionCoordinator，并在执行图冻结后拒绝注册，避免单成员兼容 API 绕过批量注册的生命周期限制；新增对应回归测试。
+- 后续 API 使用顺序：先建立全部运行时 `RegisterProjectReference` 边，再确保 `project.Project.ResolveTypeLibraries(ctx, provider)` 已成功，最后调用 `EvaluationContext.RegisterProjectTypeLibraries(root)`。不要在第一次过程执行之后修改项目引用或外部成员注册表。
+- 补充提交：`fbdd6108b43f0ab8b616ff347c366537bc605bc9`、`25f5f61418f9c1297a2534cfa28d37bfd3675a22`。
