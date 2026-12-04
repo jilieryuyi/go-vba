@@ -1,3 +1,13 @@
+# 2026-12-04 — Host ByRef 固定数组 Erase 回归
+
+- 新增 `TestStandardModuleHostByRefFixedArrayEraseRetainsBoundsAndResetsElements`，覆盖标准模块 Host ByRef 固定数组的语句级 `Erase`。
+- 与动态数组 Erase 后解除分配的既有测试形成对照：固定数组必须保持原 bounds/分配状态，并将每个元素重置为元素声明默认值；Host 侧 bounds 元数据在一次 Read/Write 生命周期后保持一致。
+- 提交：`28c2682`。
+- 当前只完成测试代码与文档记录；没有本地 Go 工具链结果，且查询不到该提交对应的 push workflow run。不得宣称测试编译或通过。
+- 下一步：继续覆盖固定 Enum/UDT 数组经 Host ByRef Erase 后的声明身份恢复，再补充 Host ByRef 多目标 ReDim/Erase 的提交失败与回滚边界；之后再推进真实 VBA 源码端到端的宿主调用。
+
+---
+
 ## 2026-12-04 — Host 动态数组 ReDim Preserve / Erase 集成测试
 
 - 提交 1e2d098：新增 Host-owned ByRef 动态数组的 `ReDim Preserve` 与 `Erase` 集成测试。
