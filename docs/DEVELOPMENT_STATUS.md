@@ -1,3 +1,15 @@
+# 2026-12-04 跨项目 UDT 自动装配首版
+
+- 新增 `importReferencedUDTsUsedByProject`：项目启动时扫描模块声明、过程签名、UDT 字段、事件/外部声明，以及过程体和模块体中的局部 Dim/Static/Const 类型引用。
+- 类型解析顺序保持本项目作用域优先；仅对本地无法解析且由已加载项目引用导出的 UDT 启动自动导入。引用 UDT 使用现有 `ImportReferencedUserTypeGraphFromResolver`，递归导入嵌套依赖，并复用其原子 staging、跨项目依赖解析、Private/Option Private Module 可见性和原始 Project Identity 校验。
+- semantic 项目验证同步增加 reference-aware 类型诊断：本地类型解析失败后，允许从按引用顺序构建的 ProjectReferenceResolver 解析已加载项目导出的 Enum/UDT/Class 类型；未知类型、非类型导出及歧义仍产生诊断。局部声明也走同一规则。
+- 启动入口在注册本地模块前自动预加载 UDT 图；新增端到端测试覆盖模块变量声明引用 Parent、Parent 嵌套 Child，以及过程局部变量引用 Envelope。
+- 额外修复自动装配扫描器的去重时机：本地同名类型在当前模块解析成功时不占用全局去重键，避免遮蔽后续模块中确实需要导入的引用 UDT。
+- 实现提交：`5300b505`、`e93b4d97`、`f1817832`、`0b4cfaf`、`2b44e247`、`96b38a36`、`56fd0bf`；测试提交：`01c22d49`、`da20b067`。
+- 尚未执行本地 Go 测试。最近 GitHub Actions Run `47290845678`（及同一批次后续提交对应 Runs）均在约 2–3 秒内 failure；Job 没有 steps，下载日志返回 BlobNotFound。当前没有 Runner 执行证据，不能声称 gofmt/go test/go vet 通过，也不能将失败归因于源码。需要恢复可用 Runner 后做完整验收。
+
+---
+
 # 2026-12-04 项目运行时引用别名确定性校验
 
 - 修复 `NewEvaluationContextFromProject` 对调用方 `referencedContexts` 的处理：先按 VBA 标识符规则（去除首尾空白、大小写不敏感）建立一次规范化索引，再统一检查项目引用所需的运行时上下文。
