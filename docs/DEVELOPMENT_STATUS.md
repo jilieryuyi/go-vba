@@ -1,3 +1,14 @@
+# 2026-12-04 Project Reference 嵌套 UDT 数组 Property Get 返回
+
+- 扩展 `TestImportReferencedUserTypeGraphPreservesNestedUDTArrayElementIdentity`：新增 Class 模块，使用 Variant 字段保存 Project Reference 导入的 `Parent.Children()` 数组。
+- 通过 Property Let 写入、Property Get 读取，并验证返回数组元素仍保留引用库 `Child` 的声明身份，且字段值可读写。
+- 代码提交：`32abcd1`。
+- Actions Run `47326186152` 对提交 `32abcd1` 快速失败；Job `145017819203` 的 steps 为空，logs_url 为空。无法确认是否进入 Go 测试阶段。
+- 未运行本地 gofmt、`go test ./...`、`go vet ./...`；本轮测试未验收。
+- 下一步：调查 check-run annotation 和 Runner/Actions 早期失败；再增加跨 Project 同名 Public UDT 的身份冲突测试，避免仅依赖不同 Private UDT 的已有覆盖。
+
+---
+
 # 2026-12-04 Project Reference 嵌套 UDT 数组 Variant 返回
 
 - 扩展 `TestImportReferencedUserTypeGraphPreservesNestedUDTArrayElementIdentity`：在 Project Reference 导入 `Parent.Children()` 的基础上，新增 Variant Function `GetChildren` 返回该数组。
