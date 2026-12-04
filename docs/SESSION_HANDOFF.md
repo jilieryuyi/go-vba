@@ -1,3 +1,13 @@
+# 2026-12-05 — 从已解析 VBA 模块调用 HostObject 成员
+
+- 新增 `TestHostObjectMemberInvocationFromParsedVBAProcedure`：使用真实 VBA 模块源码 `Public Function Calculate(ByVal target As Object) As Long`，经 Lexer、Parser、`ParseModule`、模块注册后执行 `Calculate(obj)`，由 VBA 过程体调用 Host 对象的 `Add(19, 23)`，预期结果 42。
+- 该测试覆盖源码解析、过程注册、Object 参数绑定、Host 成员调用分派，不再仅依赖手工 AST 构造或独立表达式测试。
+- 提交：`bddb9334738ef4405deb27ff1e49e8582da29395`。Run `47376325502`（#5350）failure；Job `145192269877` 的 `steps=null`、`logs_url=null`，没有测试执行证据。不得视为源码失败或测试通过。
+- 本地未执行 gofmt / 定向测试 / `go test ./...` / `go vet ./...`。
+- 下一步：扩展真实源码路径到 Host 默认成员和索引属性 Get/Let/Set，并验证 VBA 源码中 ByRef 参数的引用回写和失败恢复；先解决 Actions Runner 启动问题，或在可信 Go 1.23 环境验收。
+
+---
+
 # 2026-12-05 — Host ByRef Variant 数组 ElementTypeIdentity 别名冲突
 
 - 新增 `TestStandardModuleHostByRefVariantArrayAliasElementIdentityMismatchRejectsBeforeRead`：两个 Variant 数组 ByRef wrapper 使用相同 Host identity、bounds 和 element default，但 `ElementTypeIdentity` 指向不同 Project/UDT 声明；必须在 Host storage Read/Write 前拒绝。
