@@ -5,6 +5,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 func TestBuildProjectExportViewFiltersAccessAndModuleOptions(t *testing.T) {
@@ -93,7 +94,7 @@ func TestBuildProjectExportViewExportsOnlyExplicitlyExposedClasses(t *testing.T)
 	model, _ := project.New("ClassLibrary")
 	_, _ = model.AddModule(&ast.Module{
 		Name: "VisibleCustomer", Kind: ast.ClassModule,
-		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.LiteralExpression{Token: token.Token{Kind: token.Keyword, Lexeme: "True"}}}},
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "DisplayName", Kind: ast.FunctionProcedure},
 		},
