@@ -3752,3 +3752,15 @@
 - 相关提交（均在 main）：`de46904e823a3c7d17b641a9aa6d298d87801412`、`698c0de74a787607e6bdc143bd7eb91cf8c5cd30`、`195ee5c127fa2c5eb3a607d7dfd7e2d7366f26a1`。
 - Actions 对三个提交均触发失败，但最新 job 未提供可读步骤/日志（此前同一 workflow jobs 的 runner_id 为 0，日志下载返回 BlobNotFound）。目前没有 Go 编译或测试执行证据；不得声称通过。
 - 后续优先在有效 Go 1.23 环境执行 `gofmt`、`go test ./internal/typelib ./internal/interpreter`、`go test ./...` 和 `go vet ./...`。随后再实现 Type Library Provider/Resolver 到 ProjectExecutionContext 的生命周期集成；本轮批量注册 API 是底层运行时接口，不等于已完成自动加载。
+
+
+## 2026-12-04 — 项目引用图级 Type Library 注册
+
+- 将 `RegisterExternalTypeLibrary` 提升为项目引用图级操作：遍历当前 `EvaluationContext` 可达的 `projectReferences`，在每个上下文写入相同的外部成员绑定。
+- 注册过程先校验全部库、构建全部绑定，再对整个运行时项目图预检冲突，最后统一提交；新增跨项目图冲突测试，确保引用项目发生冲突时调用方上下文也不会留下部分注册。
+- 使用 `ProjectExecutionCoordinator.mu` 串行化注册与过程入口；一旦执行图冻结或调用深度非零，禁止注册，避免检查与提交之间出现过程入口竞态。
+- 新增 `RegisterProjectTypeLibraries(root *project.Project)`：遍历已加载项目及其 `Reference.Target` 图（支持循环引用），收集已解析 `TypeLibraries`，再一次性安装到运行时项目引用图。按 Type Library Identity 去重，避免同一 GUID 库被多个项目引用时重复注册。
+- 新增测试：运行时项目引用图传播、冻结后拒绝注册、跨运行时上下文原子性、项目模型引用图遍历/循环引用及重复库去重。
+- 相关提交：`62ca4c1b60c01b63c19a5c8c7928baedcd245bc5`、`229544466276f779f4b029ab41832b6820b5e03b`、`9b442083e4e11d049e0ab30c678a61ee92ddd9a2`、`15cce54d396e90fd69354b9fb1df3157e577b816`、`257a5101dd079bfd0ea3712e6b364709ba37d61a`、`34fb7767ed6460de0de621c5096cac01678a20fe`、`23c4a0133dfe3fdd6ecec336b3d5399a72b924d8`、`ce8f6397a9c641fa6cf226cfdfb8b5744f15289d`、`b0bb093da62e022ef60fc27c1c2f0021c8070fd3`。
+- 验证限制：本地 `git clone` 失败，执行环境无法解析 `github.com`；GitHub Actions 最新 job `Test (Go 1.23)` 为 failure，但 job 无 steps，日志下载返回 BlobNotFound，无法判断 Go 编译/测试是否实际运行。不得将其报告为源码测试失败或通过。
+- 下一步：在可用 Go 1.23 环境运行 `gofmt`、`go test ./internal/interpreter ./internal/typelib`、`go test ./...`、`go vet ./...`。之后继续把 `Project.ResolveTypeLibraries(ctx, provider)` 与 `RegisterProjectTypeLibraries` 串接为统一 Project Runtime 初始化入口，并处理类型库常量/枚举、CoClass 默认接口和 ProgID/CLSID 实例化映射。
