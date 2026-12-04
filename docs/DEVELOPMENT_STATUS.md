@@ -7329,3 +7329,10 @@
 - 因此当前 CI failure 更符合 runner 分配/启动前失败，而不是 Go 测试断言失败。当前集成无法读取私有仓库 Actions 管理设置和 check-run annotations；需要在 GitHub Settings → Actions → Runners / Actions permissions 检查 runner 可用性、队列和策略。
 - 最新多存储 typed array 回滚测试仍未获得有效执行结果，不标记通过。
 
+## 2026-12-05 — 多个 Host 数组回滚失败聚合
+
+- 新增 `TestStandardModuleHostByRefArrayMultipleRollbackFailuresAreAggregatedInReverseOrder`：三个独立 Host ByRef Long 动态数组中，第三个提交在 Host 已修改后失败；第二、第一存储的补偿写回也分别返回错误。
+- 验证解释器继续执行全部逆序补偿；主错误定位输入 3，RollbackErrors 按 [2, 1] 收集，`errors.As` 返回首个 rollback error，`StorageMayBeInconsistent()` 正确为 true；每个存储 Read 一次、Write 两次。
+- 代码提交：`8a148fe31375b7e8dbff9a253111b0e978010a5e`；开发日志：`2d1ac29820635c7be142f694ce9ef37d73559511`。
+- 验收：本地 Go 工具链未运行；新增测试未获有效 CI 执行结果。此前 CI Job 在 Runner 分配前失败（runner_id=0、空 runner name、空 steps）。
+
