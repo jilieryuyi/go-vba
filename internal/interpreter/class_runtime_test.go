@@ -2891,3 +2891,76 @@ func TestHostByRefParameterTypeKeyForClassUsesOwningModuleScope(t *testing.T) {
 		t.Fatal("class declaration scope leaked into caller evaluation context")
 	}
 }
+
+// A Host alias must not be accepted merely because two class-private VBA
+// declarations have the same runtime value. The owning class module supplies
+// the lexical scope used to resolve both declaration identities.
+func TestClassHostByRefAliasPreflightSeparatesPrivateEnumAndUDT(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "ScopedAliasTypes",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{
+				Access: ast.PrivateAccess,
+				Name:   "Mode",
+				Members: []*ast.EnumMember{{Name: "Ready", Value: parseExpressionForContext("1")}},
+			},
+			&ast.UserTypeDeclaration{
+				Name: "Payload",
+				Fields: []*ast.VariableDeclarator{{
+					Name: "Value",
+					Type: &ast.TypeReference{Name: "Long"},
+				}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind:   ast.SubProcedure,
+				Name:   "Accept",
+				Parameters: []*ast.Parameter{
+					{Name: "mode", Type: &ast.TypeReference{Name: "Mode"}, Passing: ast.ByRef},
+					{Name: "payload", Type: &ast.TypeReference{Name: "Payload"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New ScopedAliasTypes"))
+	if err != nil {
+		t.Fatalf("create class instance: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class instance type = %T", object)
+	}
+
+	callerModule := &moduleRuntime{
+		module:          &ast.Module{Name: "Caller"},
+		projectIdentity: "caller.project",
+	}
+	ctx.currentModule = callerModule
+	reference := &identityTestArgumentReference{
+		identity: "same-host-location",
+		value:    runtime.Empty(),
+	}
+	_, _, err = instance.InvokeMemberWithNamedArguments("Accept", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil {
+		t.Fatal("expected incompatible class-private Enum/UDT aliases to be rejected")
+	}
+	if reference.reads != 0 || reference.writes != 0 {
+		t.Fatalf("host reference reads/writes = %d/%d, want 0/0 before alias rejection", reference.reads, reference.writes)
+	}
+	if ctx.currentModule != callerModule {
+		t.Fatal("class ByRef preflight leaked its declaration scope into the caller")
+	}
+}
