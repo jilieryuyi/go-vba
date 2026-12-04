@@ -191,3 +191,25 @@ func TestMapErrorNestedHostWrappersMergeMetadataOuterWins(t *testing.T) {
 		t.Fatalf("mapping nested host wrappers aliased original call stack: %+v", nested.CallStack)
 	}
 }
+
+
+func TestMapErrorHostNumberOverrideRefreshesCanonicalDescription(t *testing.T) {
+	nested := &RuntimeError{
+		Number: 13, Description: "Type mismatch", Source: "runtime.source",
+		CallStack: []ErrorFrame{{Procedure: "Document.Open"}},
+	}
+	host := NewHostError(91, "", "Office.Range", "", 0, nested)
+	mapped := MapError(host)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != 91 {
+		t.Fatalf("mapped Number = %d, want 91", mapped.Number)
+	}
+	if mapped.Description != "Object variable or With block variable not set" {
+		t.Fatalf("mapped Description = %q, want canonical description for error 91", mapped.Description)
+	}
+	if nested.Description != "Type mismatch" || nested.Number != 13 {
+		t.Fatalf("mapping mutated nested RuntimeError: %+v", nested)
+	}
+}
