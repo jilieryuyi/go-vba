@@ -6,6 +6,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 var ErrNilProject = errors.New("project is nil")
@@ -15,6 +16,7 @@ type ProjectScopes struct {
 	Project         *Scope
 	ProjectIdentity string
 	Builtins        *Scope
+	TypeLibraries   *Scope
 	Modules         map[string]*Scope
 	Procedures      map[*ast.ProcedureDeclaration]*Scope
 	Types           map[*ast.UserTypeDeclaration]*Scope
@@ -32,9 +34,41 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 		ProjectIdentity: model.Identity(),
 		Builtins:        builtins,
 		Project:         NewScope(model.Name, ProjectScope, builtins),
+		TypeLibraries:   NewScope("external type libraries", TypeScope, nil),
 		Modules:         make(map[string]*Scope),
 		Procedures:      make(map[*ast.ProcedureDeclaration]*Scope),
 		Types:           make(map[*ast.UserTypeDeclaration]*Scope),
+	}
+	result.TypeLibraries.Parent = result.Project
+	for _, library := range model.TypeLibraries {
+		if library == nil {
+			return nil, fmt.Errorf("type library scope: nil library")
+		}
+		if err := library.Validate(); err != nil {
+			return nil, fmt.Errorf("type library %q: %w", library.Name, err)
+		}
+		for index := range library.Types {
+			externalType := &library.Types[index]
+			if err := result.TypeLibraries.Declare(&Symbol{
+				Name: externalType.Name, Kind: ExternalTypeSymbol,
+				ExternalLibrary: library, ExternalType: externalType,
+				ProjectIdentity: library.Identity.Key(),
+				DeclarationScope: result.TypeLibraries,
+			}); err != nil {
+				return nil, fmt.Errorf("type library %q type %q: %w", library.Name, externalType.Name, err)
+			}
+		}
+		for index := range library.Constants {
+			externalMember := &library.Constants[index]
+			if err := result.TypeLibraries.Declare(&Symbol{
+				Name: externalMember.Name, Kind: ExternalMemberSymbol,
+				ExternalLibrary: library, ExternalMember: externalMember,
+				ProjectIdentity: library.Identity.Key(),
+				DeclarationScope: result.TypeLibraries,
+			}); err != nil {
+				return nil, fmt.Errorf("type library %q constant %q: %w", library.Name, externalMember.Name, err)
+			}
+		}
 	}
 	for _, module := range model.Modules {
 		if module == nil || module.Syntax == nil {
@@ -59,6 +93,7 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 			scopeKind = ClassScope
 		}
 		moduleScope := result.Project.Child(module.Name, scopeKind)
+		moduleScope.Parent = result.TypeLibraries
 		result.Modules[normalizeName(module.Name)] = moduleScope
 		if err := indexModuleDeclarations(result, module, moduleScope); err != nil {
 			return nil, fmt.Errorf("module %q: %w", module.Name, err)
