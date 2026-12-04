@@ -125,12 +125,12 @@ func (c *EvaluationContext) invokeRegisteredExternalMember(
 	return c.invokeBoundExternalMember(object, bound, supplied)
 }
 
-func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument, bound *semantic.BoundExternalMember) ([]semantic.ExternalArgument, error) {
+func (c *EvaluationContext) evaluateExternalArgumentSlots(arguments []*ast.Argument, bound *semantic.BoundExternalMember) ([]semantic.BoundExternalArgument, error) {
 	if c == nil || bound == nil {
 		return nil, fmt.Errorf("%w: invalid external argument binding context", ErrUnsupportedArgument)
 	}
-	// Bind once to obtain the source-index -> parameter-slot plan. This is the
-	// only place where external named/positional argument mapping is decided.
+	// Bind once to obtain the source-index -> parameter-slot plan. The same
+	// slots are populated below and passed directly to the dispatch builder.
 	shape := make([]semantic.ExternalArgument, len(arguments))
 	for i, argument := range arguments {
 		if argument == nil || argument.Value == nil {
@@ -139,7 +139,7 @@ func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument,
 		_, missing := argument.Value.(*ast.MissingExpression)
 		shape[i] = semantic.ExternalArgument{Name: argument.Name, Missing: missing}
 	}
-	plannedSlots, err := bound.BindArguments(shape)
+	slots, err := bound.BindArguments(shape)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnsupportedArgument, err)
 	}
@@ -147,7 +147,7 @@ func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument,
 	for i := range sourceParameters {
 		sourceParameters[i] = -1
 	}
-	for parameterIndex, slot := range plannedSlots {
+	for parameterIndex, slot := range slots {
 		for _, sourceIndex := range slot.SourceIndices {
 			if sourceIndex < 0 || sourceIndex >= len(sourceParameters) || sourceParameters[sourceIndex] != -1 {
 				return nil, fmt.Errorf("%w: invalid external argument plan for parameter %s", ErrUnsupportedArgument, slot.Parameter.Name)
@@ -155,10 +155,9 @@ func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument,
 			sourceParameters[sourceIndex] = parameterIndex
 		}
 	}
-
-	supplied := make([]semantic.ExternalArgument, len(arguments))
-	// Evaluation remains in source order even when named arguments reorder
-	// their destination slots.
+	variadicOffsets := make([]int, len(slots))
+	// Evaluate in source order to preserve VBA expression side effects while
+	// writing each result directly into its final parameter slot.
 	for i, argument := range arguments {
 		parameterIndex := sourceParameters[i]
 		if parameterIndex < 0 || parameterIndex >= len(bound.Member.Parameters) {
@@ -167,44 +166,84 @@ func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument,
 		parameter := bound.Member.Parameters[parameterIndex]
 		_, missing := argument.Value.(*ast.MissingExpression)
 		if missing {
-			supplied[i] = semantic.ExternalArgument{Name: argument.Name, Value: runtime.Missing(), Missing: true}
+			slots[parameterIndex].Value = runtime.Missing()
+			slots[parameterIndex].Missing = true
 			continue
 		}
+		var value runtime.Variant
+		var reference any
 		if parameter.ByReference {
-			cell, err := c.resolveLValue(argument.Value)
-			if err != nil {
+			cell, resolveErr := c.resolveLValue(argument.Value)
+			if resolveErr != nil {
 				if _, forcedByVal := argument.Value.(*ast.ParenthesizedExpression); !forcedByVal {
-					return nil, fmt.Errorf("%w: ByRef parameter %s argument %d: %v", ErrUnsupportedArgument, parameter.Name, i+1, err)
+					return nil, fmt.Errorf("%w: ByRef parameter %s argument %d: %v", ErrUnsupportedArgument, parameter.Name, i+1, resolveErr)
 				}
-				value, evalErr := c.Evaluate(argument.Value)
-				if evalErr != nil {
-					return nil, evalErr
+				value, err = c.Evaluate(argument.Value)
+				if err != nil {
+					return nil, err
 				}
 				temporary := &variable{name: parameter.Name + " (ByVal temporary)", value: value.Clone()}
-				supplied[i] = semantic.ExternalArgument{
-					Name: argument.Name, Value: value.Clone(),
-					Reference: &externalVariableReference{cell: temporary},
+				reference = &externalVariableReference{cell: temporary}
+			} else {
+				if cell.constant {
+					return nil, fmt.Errorf("%w: ByRef parameter %s argument %d is constant", ErrUnsupportedArgument, parameter.Name, i+1)
 				}
-				continue
+				value, err = cell.currentValue()
+				if err != nil {
+					return nil, err
+				}
+				reference = &externalVariableReference{cell: cell}
 			}
-			if cell.constant {
-				return nil, fmt.Errorf("%w: ByRef parameter %s argument %d is constant", ErrUnsupportedArgument, parameter.Name, i+1)
-			}
-			value, err := cell.currentValue()
+		} else {
+			value, err = c.Evaluate(argument.Value)
 			if err != nil {
 				return nil, err
 			}
-			supplied[i] = semantic.ExternalArgument{
-				Name: argument.Name, Value: value.Clone(),
-				Reference: &externalVariableReference{cell: cell},
+		}
+		if parameter.IsParamArray {
+			offset := variadicOffsets[parameterIndex]
+			if offset >= len(slots[parameterIndex].Variadic) {
+				return nil, fmt.Errorf("%w: invalid ParamArray source mapping for %s", ErrUnsupportedArgument, parameter.Name)
 			}
-			continue
+			slots[parameterIndex].Variadic[offset] = value.Clone()
+			variadicOffsets[parameterIndex]++
+		} else {
+			slots[parameterIndex].Value = value.Clone()
+			slots[parameterIndex].Reference = reference
+			slots[parameterIndex].Missing = false
 		}
-		value, err := c.Evaluate(argument.Value)
-		if err != nil {
-			return nil, err
+	}
+	return slots, nil
+}
+
+// evaluateExternalArguments retains source-order arguments for setter paths
+// that append a Property Put/PutRef RHS before their final binding pass.
+func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument, bound *semantic.BoundExternalMember) ([]semantic.ExternalArgument, error) {
+	slots, err := c.evaluateExternalArgumentSlots(arguments, bound)
+	if err != nil {
+		return nil, err
+	}
+	supplied := make([]semantic.ExternalArgument, len(arguments))
+	for parameterIndex, slot := range slots {
+		for offset, sourceIndex := range slot.SourceIndices {
+			if sourceIndex < 0 || sourceIndex >= len(supplied) {
+				return nil, fmt.Errorf("%w: invalid external argument source index", ErrUnsupportedArgument)
+			}
+			if slot.Parameter.IsParamArray {
+				if offset >= len(slot.Variadic) {
+					return nil, fmt.Errorf("%w: invalid ParamArray value mapping", ErrUnsupportedArgument)
+				}
+				supplied[sourceIndex] = semantic.ExternalArgument{
+					Name: arguments[sourceIndex].Name, Value: slot.Variadic[offset],
+				}
+			} else {
+				supplied[sourceIndex] = semantic.ExternalArgument{
+					Name: arguments[sourceIndex].Name, Value: slot.Value,
+					Missing: slot.Missing, Reference: slot.Reference,
+				}
+			}
 		}
-		supplied[i] = semantic.ExternalArgument{Name: argument.Name, Value: value.Clone()}
+		_ = parameterIndex
 	}
 	return supplied, nil
 }
@@ -231,14 +270,10 @@ func (reference *externalVariableReference) Write(value runtime.Variant) error {
 	return reference.cell.assignValue(value, kind)
 }
 
-func (c *EvaluationContext) invokeBoundExternalMember(object runtime.Object, bound *semantic.BoundExternalMember, supplied []semantic.ExternalArgument) (runtime.Variant, bool, error) {
+func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, bound *semantic.BoundExternalMember, slots []semantic.BoundExternalArgument) (runtime.Variant, bool, error) {
 	invoker, ok := object.(runtime.DispatchMemberInvoker)
 	if !ok {
 		return runtime.Variant{}, true, fmt.Errorf("%w: registered external member %s.%s requires DispatchMemberInvoker", ErrUnsupportedMember, bound.TypeName, bound.Member.Name)
-	}
-	slots, err := bound.BindArguments(supplied)
-	if err != nil {
-		return runtime.Variant{}, true, err
 	}
 	request, err := BuildExternalDispatchRequest(bound, slots)
 	if err != nil {
@@ -246,6 +281,14 @@ func (c *EvaluationContext) invokeBoundExternalMember(object runtime.Object, bou
 	}
 	value, err := invoker.InvokeDispatch(request)
 	return value, true, err
+}
+
+func (c *EvaluationContext) invokeBoundExternalMember(object runtime.Object, bound *semantic.BoundExternalMember, supplied []semantic.ExternalArgument) (runtime.Variant, bool, error) {
+	slots, err := bound.BindArguments(supplied)
+	if err != nil {
+		return runtime.Variant{}, true, err
+	}
+	return c.invokeBoundExternalSlots(object, bound, slots)
 }
 
 
