@@ -32,6 +32,7 @@ type variable struct {
 	hasDeclaredKind      bool
 	declaredVariant      bool
 	declaredObjectType   string
+	declaredObjectIdentity string
 	declaredUDTType      string
 	declaredUDTIdentity  string
 	declaredEnumType     string
@@ -114,6 +115,9 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 		if err := validateObjectType(value, v.declaredObjectType); err != nil {
 			return fmt.Errorf("%w: variable %s: %v", err, v.name, err)
 		}
+		if err := validateObjectTypeIdentity(value, v.declaredObjectIdentity); err != nil {
+			return fmt.Errorf("%w: variable %s: %v", ErrObjectTypeMismatch, v.name, err)
+		}
 		if v.declaredObjectType != "" && value.Kind() == runtime.ObjectKind {
 			viewed, err := interfaceViewValue(value, v.declaredObjectType)
 			if err != nil {
@@ -152,6 +156,30 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 		return v.writeValue(value.Clone(), kind)
 	}
 	v.value = value.Clone()
+	return nil
+}
+
+// validateObjectTypeIdentity prevents a same-named Class from another
+// referenced VBA project from satisfying an identity-bound declaration.
+func validateObjectTypeIdentity(value runtime.Variant, expectedIdentity string) error {
+	if expectedIdentity == "" || value.Kind() == runtime.NothingKind {
+		return nil
+	}
+	if value.Kind() != runtime.ObjectKind {
+		return fmt.Errorf("expected object identity %s, got %s", expectedIdentity, value.Kind())
+	}
+	object, err := value.Object()
+	if err != nil {
+		return err
+	}
+	typed, ok := object.(interface{ VBATypeIdentity() string })
+	if !ok {
+		return fmt.Errorf("expected object identity %s, got object without VBA type identity", expectedIdentity)
+	}
+	actual := typed.VBATypeIdentity()
+	if actual != expectedIdentity {
+		return fmt.Errorf("expected object identity %s, got %s", expectedIdentity, actual)
+	}
 	return nil
 }
 
