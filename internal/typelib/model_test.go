@@ -76,3 +76,98 @@ func TestRegistryHonorsCanceledContextAndMissingIdentity(t *testing.T) {
 		t.Fatal("expected nil-context error")
 	}
 }
+
+func TestAutomationMemberPreservesDispatchAndParameterFlags(t *testing.T) {
+	library := sampleLibrary()
+	member := &library.Types[0].Members[0]
+	member.InvokeKind = InvokeMethod
+	member.DISPID = 42
+	member.HasDISPID = true
+	member.HelpString = "Opens a document"
+	member.Parameters[0].Direction = DirectionInOut
+	member.Parameters[0].ByReference = true
+	member.Parameters[0].Optional = true
+	member.Parameters[0].HasDefault = true
+	member.Parameters[0].Default = "default.txt"
+	if err := library.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	got, ok := library.FindType("IWidget")
+	if !ok {
+		t.Fatal("type lookup failed")
+	}
+	gotMember, ok := got.FindMember("Open")
+	if !ok {
+		t.Fatal("member lookup failed")
+	}
+	if !gotMember.HasDISPID || gotMember.DISPID != 42 || gotMember.InvokeKind != InvokeMethod {
+		t.Fatalf("dispatch identity = %#v", gotMember)
+	}
+	parameter := gotMember.Parameters[0]
+	if parameter.Direction != DirectionInOut || !parameter.ByReference ||
+		!parameter.Optional || !parameter.HasDefault || parameter.Default != "default.txt" {
+		t.Fatalf("parameter flags = %#v", parameter)
+	}
+}
+
+func TestLibraryValidateRejectsInvalidAutomationMetadata(t *testing.T) {
+	tests := []struct {
+		name string
+		edit func(*Library)
+		want string
+	}{
+		{
+			name: "unknown type kind",
+			edit: func(library *Library) { library.Types[0].Kind = TypeKind("unknown") },
+			want: "invalid kind",
+		},
+		{
+			name: "unknown member kind",
+			edit: func(library *Library) { library.Types[0].Members[0].Kind = MemberKind("event") },
+			want: "invalid kind",
+		},
+		{
+			name: "unknown invoke kind",
+			edit: func(library *Library) { library.Types[0].Members[0].InvokeKind = InvokeKind("invoke-unknown") },
+			want: "invalid invoke kind",
+		},
+		{
+			name: "unknown parameter direction",
+			edit: func(library *Library) { library.Types[0].Members[0].Parameters[0].Direction = ParameterDirection("sideways") },
+			want: "invalid direction",
+		},
+		{
+			name: "retval and lcid",
+			edit: func(library *Library) {
+				parameter := &library.Types[0].Members[0].Parameters[0]
+				parameter.IsRetval = true
+				parameter.IsLCID = true
+			},
+			want: "both retval and LCID",
+		},
+		{
+			name: "global member is not constant",
+			edit: func(library *Library) { library.Constants = []Member{{Name: "Bad", Kind: MemberMethod}} },
+			want: "not a constant",
+		},
+		{
+			name: "duplicate global constant",
+			edit: func(library *Library) {
+				library.Constants = []Member{
+					{Name: "Flag", Kind: MemberConstant},
+					{Name: "flag", Kind: MemberConstant},
+				}
+			},
+			want: "duplicate constant",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			library := sampleLibrary()
+			test.edit(library)
+			if err := library.Validate(); err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("validation error = %v, want substring %q", err, test.want)
+			}
+		})
+	}
+}
