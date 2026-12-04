@@ -3644,17 +3644,17 @@ func TestStandardModuleHostByRefIdentitylessArraysKeepIndependentStages(t *testi
 			t.Errorf("%s Host reads/writes = %d/%d, want 1/1", name, reference.reads, reference.writes)
 		}
 	}
-	for name, reference, want := range []struct {
+	for _, tc := range []struct {
 		name string
 		reference *hostArrayLifecycleTestReference
 		want int64
 	}{{"first", first, 1}, {"second", second, 2}} {
-		got, getErr := reference.value.ArrayAt([]int64{0})
+		got, getErr := tc.reference.value.ArrayAt([]int64{0})
 		if getErr != nil {
-			t.Fatalf("%s array read: %v", name, getErr)
+			t.Fatalf("%s array read: %v", tc.name, getErr)
 		}
-		if number, numberErr := got.Int64(); numberErr != nil || number != want {
-			t.Errorf("%s array value = %v, %v; want %d", name, got, numberErr, want)
+		if number, numberErr := got.Int64(); numberErr != nil || number != tc.want {
+			t.Errorf("%s array value = %v, %v; want %d", tc.name, got, numberErr, tc.want)
 		}
 	}
 	if len(updated) != 2 {
