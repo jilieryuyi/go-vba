@@ -2398,5 +2398,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 增加两个标量 Host location 的部分提交测试：第二个 location 的 CAS 因外部修改失败。
 - [x] 验证解释器对第一个已提交 location 执行补偿 CAS；若补偿前又发生外部修改，保留外部值并报告 rollback error。
 - [x] 验证 HostArgumentWriteError.StorageMayBeInconsistent() 反映补偿失败，且 errors.Is 可识别版本冲突。
-- [ ] 增加重复 identity / alias 参数共享版本 token 的专门覆盖。
+- [x] 增加重复 identity / alias 参数共享版本 token 的专门覆盖：首个 wrapper 仅实现旧接口，后续 alias 提供 versioned 扩展。
 - **提交：** 3021a27、e3c4e59。
+
+
+### P10-HOST-VERSIONED-ALIAS-NEGOTIATION — Alias 版本能力协商
+
+- [x] 同一 Host identity 的任意 alias wrapper 实现 VersionedArgumentReference 时，staging 选择该版本化视图进行一致快照与 CAS 写回。
+- [x] 保留首个 wrapper 作为 location 的传统引用视图；版本能力只从相同 identity 的 alias 集合中协商，不跨 location 选择。
+- [x] 增加首个 alias 为 legacy wrapper、后续 alias 为 versioned wrapper 的调用测试。
+- **提交：** f9b596f、abea979、e976b02。
