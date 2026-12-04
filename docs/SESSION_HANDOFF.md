@@ -1,3 +1,12 @@
+## 2026-12-04 — Host ByRef 数组生命周期集成测试
+
+- 提交 5e6bd78：新增通过 `InvokePublicProcedureWithHostArguments` 调用的 Host-owned ByRef 数组集成测试，覆盖元素修改写回、相同引用身份的两个 ByRef 数组参数共享 stage 且只写回一次、Host 写入失败后恢复原数组。
+- 提交 5708c20：将测试数组元素赋值改为 runtime 正式 API `SetArrayAt`。
+- 当前这些测试尚未实际执行。最新 Actions Run 47368821660 为 failure，但 Job 的 `runner_id=0`、`steps=[]`，说明 Runner 未分配，不能据此认定 Go 编译或测试断言失败。
+- 后续优先在可用 Go Runner 上执行完整测试；通过后继续扩展非零下界、多维数组，以及 Host 引用上的 ReDim/Erase 行为测试。
+
+---
+
 ## 2026-12-04 — Host 数组别名 UDT 名称一致性
 
 - 提交 91e0983：`equalHostArrayMetadata` 比较 UDT 元素默认值时，同时核对规范化后的声明名称和 project-scoped identity；此前只比较 identity。
