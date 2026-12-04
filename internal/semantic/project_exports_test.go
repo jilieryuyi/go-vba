@@ -87,3 +87,39 @@ func TestBuildProjectExportViewRejectsNilInputs(t *testing.T) {
 		t.Fatalf("nil scopes error = %v", err)
 	}
 }
+
+
+func TestBuildProjectExportViewExportsOnlyExplicitlyExposedClasses(t *testing.T) {
+	model, _ := project.New("ClassLibrary")
+	_, _ = model.AddModule(&ast.Module{
+		Name: "VisibleCustomer", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "DisplayName", Kind: ast.FunctionProcedure},
+		},
+	}, "VisibleCustomer.cls")
+	_, _ = model.AddModule(&ast.Module{
+		Name: "InternalCustomer", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Secret", Kind: ast.FunctionProcedure},
+		},
+	}, "InternalCustomer.cls")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := BuildProjectExportView(model, scopes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	visible := view.Lookup("VisibleCustomer")
+	if len(visible) != 1 || visible[0].Kind != ClassSymbol {
+		t.Fatalf("VisibleCustomer export = %#v, want one ClassSymbol", visible)
+	}
+	if hidden := view.Lookup("InternalCustomer"); len(hidden) != 0 {
+		t.Fatalf("unexposed class unexpectedly exported: %#v", hidden)
+	}
+	if members := view.Lookup("DisplayName"); len(members) != 0 {
+		t.Fatalf("class instance member was flattened into project exports: %#v", members)
+	}
+}
