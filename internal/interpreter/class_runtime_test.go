@@ -1554,3 +1554,93 @@ func TestByRefObjectArrayParameterEnforcesProjectIdentity(t *testing.T) {
 		t.Fatalf("ByRef object array from declaring project: %v", err)
 	}
 }
+
+
+func TestClassObjectArrayFieldsPreserveByRefDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	customerType := &ast.TypeReference{Name: "Customer"}
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "AcceptCustomers",
+		Parameters: []*ast.Parameter{{
+			Name: "customers", Type: customerType, Passing: ast.ByRef, IsArray: true,
+		}},
+	}
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+		Name: "CustomerService", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{procedure},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	holderModule := &ast.Module{
+		Name: "CustomerArrayHolder", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "customers", Type: customerType, IsArray: true,
+			}}},
+		},
+	}
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", holderModule); err != nil {
+		t.Fatalf("register CRM array holder: %v", err)
+	}
+	holderValue, err := ctx.NewClassInstanceByIdentity("project.crm", "CustomerArrayHolder")
+	if err != nil {
+		t.Fatalf("construct CRM array holder: %v", err)
+	}
+	holderObject, err := holderValue.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	holder := holderObject.(*classInstance)
+	ownCell, err := holder.arrayFieldCell("customers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownValue, err := ownCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ownCell.arrayDeclared || ownCell.arrayElementObjectType != "Customer" ||
+		ownCell.arrayElementObjectIdentity != "project.crm::customer" {
+		t.Fatalf("class array metadata = declared:%v type:%q identity:%q",
+			ownCell.arrayDeclared, ownCell.arrayElementObjectType, ownCell.arrayElementObjectIdentity)
+	}
+	if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{cell: ownCell, value: ownValue}}); err != nil {
+		t.Fatalf("ByRef parameter should accept same-project class array field: %v", err)
+	}
+
+	foreign := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := foreign.RegisterClassModuleWithIdentity("project.billing", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := foreign.RegisterClassModuleWithIdentity("project.billing", holderModule); err != nil {
+		t.Fatal(err)
+	}
+	foreignValue, err := foreign.NewClassInstanceByIdentity("project.billing", "CustomerArrayHolder")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignObject, err := foreignValue.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignHolder := foreignObject.(*classInstance)
+	foreignCell, err := foreignHolder.arrayFieldCell("customers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignArray, err := foreignCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{cell: foreignCell, value: foreignArray}}); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("ByRef parameter should reject same-named foreign-project class array: %v", err)
+	}
+}
