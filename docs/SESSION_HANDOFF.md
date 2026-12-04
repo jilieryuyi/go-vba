@@ -1,3 +1,13 @@
+## 2026-12-04 — 下一轮：Optional/ParamArray 与 ByRef 引用类型契约
+
+- 已完成 Host ByRef 共享 staging 的重复旧逻辑清理（`412ac2f`），Property Get/Let/Set 三条 Host API 路径的索引参数别名测试（`47ba8d8`、`f606e2d`）。
+- 新增写回事务边界测试（`a73fc15`、`ac0aa5e`）：第二个独立引用提交失败时恢复先前已提交引用；回滚本身失败时错误必须显式包含 rollback argument；过程体抛错时不应对任何 Host 引用 Write。
+- 下一步先覆盖 Optional 参数省略、显式 Missing、命名 Optional 跳过、ParamArray extras 与 ByRef 引用混用；验证未绑定参数与 ByVal 参数绝不加入 alias group，且原始参数位置快照正确。
+- 再研究同一 identity 绑定不同参数声明类型时的合法性。AST `TypeReference` 包含 Name、IsObject、IsVariant、FixedLength，Parameter 另有 IsArray；Host ArgumentReference 当前只声明存储身份，不声明存储的静态 VBA 类型。不要仅凭 Long/Variant 或 Object/Variant 的名称推测兼容性；优先考虑增加可选 Host 存储类型元数据契约，或者在信息不足时明确拒绝同 identity 的声明冲突。先写规范/测试矩阵，再实现。
+- 最后把 Host API 测试推进到真实 VBA 源码执行入口。CI Run `47355025878` / Job `145117133198` failure，steps 为空且日志 BlobNotFound；本地没有 Go 工具链执行证据，所有新测试仍待实际执行验收。
+
+---
+
 ## 2026-12-04 — 下一轮：Host ByRef 别名类型约束与失败恢复
 
 - 已删除 `invokeNamedProcedure` 中重复残留的旧 ByRef staging/commit 路径；当前只保留按显式 ArgumentReferenceIdentity 分组的共享暂存和单次提交。成功后更新原始 supplied 参数快照。
