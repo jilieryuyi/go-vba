@@ -1425,6 +1425,9 @@ func TestStandardModuleHostByRefArrayRollbackFailureIsStructured(t *testing.T) {
 	if writeFailure.InputIndex != 1 || writeFailure.Cause == nil {
 		t.Fatalf("structured primary failure = %#v, want argument 1 and cause", writeFailure)
 	}
+	if !writeFailure.StorageMayBeInconsistent() {
+		t.Fatal("Host storage consistency = false, want true after failed rollback")
+	}
 	if len(writeFailure.RollbackErrors) != 1 || writeFailure.RollbackErrors[0].InputIndex != 1 || writeFailure.RollbackErrors[0].Err == nil {
 		t.Fatalf("structured rollback failures = %#v, want one failure for argument 1", writeFailure.RollbackErrors)
 	}
