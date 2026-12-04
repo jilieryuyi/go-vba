@@ -204,9 +204,13 @@ func MapError(err error) *RuntimeError {
 			}
 			if host.Description != "" {
 				copy.Description = host.Description
-			} else if copy.Description == "" {
+			} else if host.Number != 0 || copy.Description == "" {
+				// When the host changes the VBA number but omits a description,
+				// do not retain a description belonging to the previous number.
 				if definition, ok := ErrorDefinitionFor(copy.Number); ok {
 					copy.Description = definition.Description
+				} else if copy.Description == "" {
+					copy.Description = ""
 				}
 			}
 			if host.Source != "" {
