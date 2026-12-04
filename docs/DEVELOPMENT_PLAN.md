@@ -2627,3 +2627,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 测试提交：`27c7ae7fb9c98dc49665fa96e69b0e89e034ebd8`、`25a93062973640077e79cd7df960dd226ce5f35e`。
 - 最新 Actions Run #6001 立即失败且未提供 job steps/logs，验收仍待诊断。
 - 协议补充：`docs/HOST_ADAPTER_CONCURRENCY.md` 已记录共同事务身份、数组 lease 并发测试和重入/线程亲和要求；提交 `eeda9ba645c3b140612e718679c59d4aa3a2d346`。
+
+### P10-HOST-CI-DIAGNOSTICS — Host 并发测试 CI 可诊断性
+
+- [x] 复核并修正新增 VersionedArray 并发 fixture 的字段格式对齐。
+- [ ] 取得 Actions Run #6007 的 annotation/log，定位 3 秒内失败原因；当前 Jobs steps 为空，logs 下载返回 BlobNotFound。
+- [ ] 在 Go 1.23 环境执行 gofmt、定向并发测试、全量测试、race 和 vet；在真实执行前不标记验收完成。
