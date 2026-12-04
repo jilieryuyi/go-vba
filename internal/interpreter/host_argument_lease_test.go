@@ -1526,6 +1526,8 @@ type trackingVersionedHostArrayReference struct {
 	metadata runtime.ArrayArgumentMetadata
 	version int
 	calls []string
+	panicOnCall int
+	panicValue any
 }
 
 func (r *trackingVersionedHostArrayReference) Read() (runtime.Variant, error) {
@@ -1555,7 +1557,11 @@ func (r *trackingVersionedHostArrayReference) CompareAndWriteArray(expected stri
 	r.value = value.Clone()
 	r.metadata = metadata.Clone()
 	r.version++
-	return fmt.Sprintf("v%d", r.version), nil
+	next := fmt.Sprintf("v%d", r.version)
+	if r.panicOnCall > 0 && len(r.calls) == r.panicOnCall {
+		panic(r.panicValue)
+	}
+	return next, nil
 }
 
 func TestHostProcedureRollsBackCommittedVersionedArrayAfterLaterWriteFailure(t *testing.T) {
@@ -1626,5 +1632,74 @@ func TestHostProcedureRollsBackCommittedVersionedArrayAfterLaterWriteFailure(t *
 	}
 	if got, _ := scalarRef.value.Int64(); got != 9 {
 		t.Fatalf("scalar after compensation = %d, want original 9", got)
+	}
+}
+
+
+func TestHostProcedureReportsVersionedArrayRollbackPanicAfterLaterWriteFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayRollbackPanic",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("AcceptBoth", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+				{Name: "scalar", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: []runtime.ArrayBound{{Lower: -3, Upper: 2}, {Lower: 7, Upper: 8}},
+		Fixed: true,
+	}
+	value, err := runtime.ArrayWithBounds(metadata.Bounds, metadata.ElementDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	panicValue := errors.New("array rollback committed before panic")
+	arrayRef := &trackingVersionedHostArrayReference{
+		identity: "array-rollback-panic",
+		value: value.Clone(),
+		metadata: metadata.Clone(),
+		panicOnCall: 2,
+		panicValue: panicValue,
+	}
+	scalarRef := &panicOnSelectedHostWriteReference{value: runtime.Long(12), panicOnWrite: 1}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayRollbackPanic", "AcceptBoth", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: arrayRef},
+		{Value: runtime.Empty(), Reference: scalarRef},
+	})
+	if err == nil {
+		t.Fatal("expected scalar write failure")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	if len(writeErr.RollbackErrors) != 1 || writeErr.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback errors = %#v, want array rollback panic for input 1", writeErr.RollbackErrors)
+	}
+	var adapterPanic *HostArgumentAdapterPanicError
+	if !errors.As(writeErr.RollbackErrors[0].Err, &adapterPanic) {
+		t.Fatalf("rollback error = %T, want *HostArgumentAdapterPanicError", writeErr.RollbackErrors[0].Err)
+	}
+	if adapterPanic.Operation != "CompareAndWriteArray rollback" || !errors.Is(err, panicValue) {
+		t.Fatalf("rollback panic = %#v, payload not preserved: %v", adapterPanic, err)
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("array rollback panic must report potentially inconsistent Host storage")
+	}
+	if len(arrayRef.calls) != 2 || arrayRef.calls[0] != "v0" || arrayRef.calls[1] != "v1" {
+		t.Fatalf("array CAS tokens = %#v, want [v0 v1] without stale-token retry", arrayRef.calls)
+	}
+	if arrayRef.version != 2 || !equalHostArrayMetadata(arrayRef.metadata, metadata) {
+		t.Fatalf("simulated array state version=%d metadata=%#v, want restored metadata %#v", arrayRef.version, arrayRef.metadata, metadata)
+	}
+	if scalarRef.writes != 2 {
+		t.Fatalf("scalar writes = %d, want failed write plus compensation", scalarRef.writes)
 	}
 }
