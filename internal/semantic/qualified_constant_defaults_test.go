@@ -453,3 +453,99 @@ func TestOptionalDefaultsRejectMixedCrossProjectConstantEnumCycle(t *testing.T) 
 	}
 	t.Fatalf("expected SEM026 for Const -> Enum -> Const cycle, got %+v", analysis.Diagnostics)
 }
+
+
+func TestQualifiedEnumMembersKeepDeclaringProjectIdentityAndValues(t *testing.T) {
+	newLibrary := func(name, guid, start string) *project.Project {
+		t.Helper()
+		library, err := project.New(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		library.GUID = guid
+		if _, err := library.AddModule(&ast.Module{
+			Name: "API", Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.EnumDeclaration{
+					Name: "Mode", Access: ast.PublicAccess,
+					Members: []*ast.EnumMember{
+						{Name: "Value", Value: integerConstant(start)},
+						{Name: "Next"},
+					},
+				},
+			},
+		}, "API.bas"); err != nil {
+			t.Fatal(err)
+		}
+		return library
+	}
+
+	first := newLibrary("FirstLibrary", "{FIRST-ENUM-LIB}", "11")
+	second := newLibrary("SecondLibrary", "{SECOND-ENUM-LIB}", "21")
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("First", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Second", second); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "UseEnums", Kind: ast.SubProcedure,
+		Parameters: []*ast.Parameter{
+			{Name: "first", Optional: true, Default: parseQualifiedDefault(t, "First.API.Mode.Value")},
+			{Name: "firstNext", Optional: true, Default: parseQualifiedDefault(t, "First.API.Mode.Next")},
+			{Name: "second", Optional: true, Default: parseQualifiedDefault(t, "Second.API.Mode.Value")},
+			{Name: "secondNext", Optional: true, Default: parseQualifiedDefault(t, "Second.API.Mode.Next")},
+		},
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "ConsumerAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{procedure},
+	}, "ConsumerAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM026" || diagnostic.Code == "SEM027" || diagnostic.Code == "SEM028" {
+			t.Fatalf("valid qualified enum member rejected: %+v", diagnostic)
+		}
+	}
+	scope, ok := analysis.Scopes.ModuleScope("ConsumerAPI")
+	if !ok {
+		t.Fatal("consumer module scope missing")
+	}
+
+	for _, tc := range []struct {
+		expression string
+		identity   string
+		want       int64
+	}{
+		{"First.API.Mode.Value", first.Identity(), 11},
+		{"First.API.Mode.Next", first.Identity(), 12},
+		{"Second.API.Mode.Value", second.Identity(), 21},
+		{"Second.API.Mode.Next", second.Identity(), 22},
+	} {
+		expression := parseQualifiedDefault(t, tc.expression)
+		symbol, ok := resolveQualifiedConstantExpression(expression, analysis.References)
+		if !ok || symbol == nil || symbol.Kind != EnumMemberSymbol {
+			t.Fatalf("%s did not resolve to an EnumMemberSymbol: %#v", tc.expression, symbol)
+		}
+		if symbol.ProjectIdentity != tc.identity {
+			t.Fatalf("%s resolved project identity = %q, want %q", tc.expression, symbol.ProjectIdentity, tc.identity)
+		}
+		value, err := evaluateConstantExpressionWithReferences(expression, scope, analysis.References)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.expression, err)
+		}
+		if value.Kind != ConstantInteger || value.Int != tc.want {
+			t.Fatalf("%s = %+v, want %d", tc.expression, value, tc.want)
+		}
+	}
+}
