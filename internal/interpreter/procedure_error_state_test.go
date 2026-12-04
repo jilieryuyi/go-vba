@@ -434,3 +434,83 @@ func TestNestedProcedureErrClearAndGoToZeroHaveDistinctScopes(t *testing.T) {
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+// An unhandled error in a leaf procedure must unwind through intermediate
+// procedures until it reaches the first caller frame with an enabled handler.
+func TestCallerGoToHandlerReceivesUnhandledErrorFromNestedCallee(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "DeepGoToHandler", Declarations: []ast.Declaration{
+		procedure("DeepLeafFailure", ast.SubProcedure, nil, nil,
+			"Err.Raise 713, \"deep.leaf\", \"deep failure\""),
+		procedure("MiddlePassesFailure", ast.SubProcedure, nil, nil,
+			"DeepLeafFailure"),
+		procedure("CallerHandlesDeepFailure", ast.SubProcedure, nil, nil,
+			"On Error GoTo CallerFailed\nMiddlePassesFailure\nafterCall = 1\nExit Sub\nCallerFailed:\nouterNumber = Err.Number\nouterSource = Err.Source\nouterDescription = Err.Description\nResume Next"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"afterCall": runtime.Long(0),
+		"outerNumber": runtime.Long(0),
+		"outerSource": runtime.String(""),
+		"outerDescription": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("CallerHandlesDeepFailure")); err != nil {
+		t.Fatalf("caller GoTo handler should receive the nested error: %v", err)
+	}
+	for name, want := range map[string]int64{"outerNumber": 713, "afterCall": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"outerSource": "deep.leaf",
+		"outerDescription": "deep failure",
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
+
+// An error raised while a procedure's handler is active cannot be handled
+// recursively by that same handler; it must propagate to the caller.
+func TestErrorRaisedInsideActiveHandlerPropagatesOutward(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ActiveHandlerRaise", Declarations: []ast.Declaration{
+		procedure("RaiseAgainInsideHandler", ast.SubProcedure, nil, nil,
+			"On Error GoTo Handler\nErr.Raise 714, \"first.error\", \"first failure\"\nExit Sub\nHandler:\nErr.Raise 715, \"handler.error\", \"handler failure\""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	err := ctx.Execute(parseStatementsForContext("RaiseAgainInsideHandler"))
+	mapped := MapExecutionError(err)
+	if mapped == nil || mapped.Number != 715 || mapped.Source != "handler.error" ||
+		mapped.Description != "handler failure" {
+		t.Fatalf("error escaping active handler = %#v (raw %v), want error 715 from handler body", mapped, err)
+	}
+	if ctx.handlerActive {
+		t.Fatal("handler-active state leaked after procedure unwound")
+	}
+	if ctx.errState.number != 715 || ctx.errState.description != "handler failure" {
+		t.Fatalf("Err after active-handler failure = (%d, %q), want (715, handler failure)",
+			ctx.errState.number, ctx.errState.description)
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
