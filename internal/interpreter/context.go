@@ -2662,6 +2662,18 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			if handled, dispatchErr := c.assignRegisteredExternalMember(object, target.Name, nil, value, node.Kind); handled {
 				return dispatchErr
 			}
+			if view, ok := object.(*classInterfaceView); ok {
+				return view.assignPropertyWithArguments(target.Name, nil, value, node.Value, node.Kind, c)
+			}
+			if instance, ok := object.(*classInstance); ok {
+				procedureKind := ast.PropertyLetProcedure
+				if node.Kind == ast.SetAssignment {
+					procedureKind = ast.PropertySetProcedure
+				}
+				if instance.findProcedure(target.Name, procedureKind) != nil {
+					return instance.assignPropertyWithArguments(target.Name, nil, value, node.Value, node.Kind, c)
+				}
+			}
 			if node.Kind == ast.SetAssignment {
 				writer, ok := object.(runtime.MemberSetWriter)
 				if !ok {
