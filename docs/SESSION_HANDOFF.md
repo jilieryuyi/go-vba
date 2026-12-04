@@ -1,3 +1,11 @@
+## 2026-12-05 — Versioned array test formatting follow-up
+
+- 整理 `host_procedure_versioned_array_test.go` 新增回归测试代码，统一 import 顺序、fixture 字段对齐与新测试函数格式。提交 `d06a1f3`、`ab68ab2`。
+- 最新测试点包括：rollback CAS conflict、empty rollback token、多维 Preserve、Enum/UDT identity、不一致原子快照拒绝。
+- 仍需在可用环境实际运行 `gofmt -l .`、定向测试和完整 CI。GitHub Actions logs API 返回 BlobNotFound，当前失败原因不可诊断；本地 clone 因 DNS 失败。
+
+---
+
 ## 2026-12-05 — Atomic Host Array Snapshot Validation
 
 - 新增版本化 Host 数组原子快照一致性回归：即使 preflight metadata 与 atomic snapshot metadata 相同，只要 metadata Bounds 不匹配数组 Value 的真实 Bounds，也必须拒绝调用 VBA procedure；不触发 CAS、不写回后续参数、不走 legacy Read/Write。
