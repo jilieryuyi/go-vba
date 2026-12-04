@@ -2249,6 +2249,24 @@ func newHostByRefAliasTestInstance(t *testing.T) *classInstance {
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
+				Name: "MutateLongAndDouble",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: &ast.TypeReference{Name: "Double"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1: second = second + 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "MutateLongAndVariant",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1: second = second + 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
 				Name: "MutateWithOptional",
 				Parameters: []*ast.Parameter{
 					{Name: "middle", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByRef, Optional: true},
@@ -2705,5 +2723,35 @@ func TestHostOptionalDefaultForByRefParameterIsLocalAndDoesNotRequireHostReferen
 	}
 	if got, _ := updated[0].Value.Int64(); got != 85 {
 		t.Fatalf("updated last = %d, want 85", got)
+	}
+}
+
+
+func TestHostByRefAliasRejectsIncompatibleDeclaredTypesBeforeReading(t *testing.T) {
+	cases := []struct {
+		name      string
+		procedure string
+	}{
+		{name: "Long and Double", procedure: "MutateLongAndDouble"},
+		{name: "Long and Variant", procedure: "MutateLongAndVariant"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			instance := newHostByRefAliasTestInstance(t)
+			reference := &identityTestArgumentReference{identity: "incompatible-type-alias", value: runtime.Long(90)}
+			_, _, err := instance.InvokeMemberWithNamedArguments(tc.procedure, []HostCallArgument{
+				{Name: "first", Value: runtime.Long(-1), Reference: reference},
+				{Name: "second", Value: runtime.Long(-2), Reference: reference},
+			})
+			if err == nil || !strings.Contains(err.Error(), "incompatible declarations") {
+				t.Fatalf("aliased ByRef type error = %v, want incompatible declaration error", err)
+			}
+			if reference.reads != 0 || reference.writes != 0 {
+				t.Fatalf("reference reads/writes after incompatible alias = %d/%d, want 0/0", reference.reads, reference.writes)
+			}
+			if got, _ := reference.value.Int64(); got != 90 {
+				t.Fatalf("reference value after rejected call = %d, want unchanged 90", got)
+			}
+		})
 	}
 }
