@@ -4,7 +4,7 @@
 - 测试以 Variant 变量承载对象引用，Property Set 的最终 Variant 参数声明 ByRef，Setter 执行 `Set newValue = Nothing`；调用后断言调用方 `sourceObject` 已变为 Nothing。
 - 同一 Setter 的 ByRef Long 索引参数也执行递增，断言 `indexValue` 从 4 变为 5。该用例同时覆盖索引参数和最终赋值参数均为 ByRef 的绑定组合。
 - 提交：`1556907b7ed53ddae77c3e04bb59bd2cff93164a`（初始测试），`9e79882c311538e14fb24909e3c3fdc3e220c769`、`30c42d8336da31cce31c18af2523a6633fa8f035`（测试修订）。
-- 尚未取得该测试的 CI 运行结果；需确认 parser、Property Set 合约校验和 ByRef Variant 的 Set 赋值路径均能通过。
+- CI Run 47264099653（Go 1.23）返回 failure；Job 144810402020 未返回 steps/logs_url，日志下载返回 BlobNotFound。无法判断是测试失败还是 Runner/日志基础设施异常，不能据此认定该测试失败或通过。
 - 下一步：核查测试执行结果；随后增加 ByRef 常量拒绝、对象变量声明类型约束，以及 Setter 出错时是否避免错误写回的测试。
 
 ---
