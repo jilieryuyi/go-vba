@@ -1,3 +1,9 @@
+### P4-02 — Property Optional 索引参数执行覆盖（2026-12-04，待 CI 验收）
+- 修正 `validatePropertyAccessorContracts`：Property Get 可声明 Optional 索引参数；末尾 ParamArray 遵循普通过程末尾参数规则。Property Let/Set 可声明 Optional 索引参数，但最终赋值参数必须 required，Setter 不接受 ParamArray。
+- 新增 `internal/interpreter/property_optional_test.go`：从真实 VBA 源码执行省略 Optional 索引参数的 Property Let 写入及 Property Get 读取。
+- 实现提交：`de8de88bfc8ed4b32fd47ea607b8e4c0b5ee62cf`；测试提交：`aebba78205895c9ae814adc4b3df0732e674606d`。
+- CI 尚无有效 Go Runner 执行结果；测试、gofmt、vet 均待验收。Getter ParamArray 调用与 setter Optional 索引默认值/命名参数/显式 Missing/ByRef 仍未完整覆盖。
+
 ### P2-02-TLIB-02 — Type Library → Semantic Scope 导入（2026-12-04，待 CI 验收）
 - `ProjectScopes` 新增独立 TypeLibraries 作用域；构建时校验已加载的 `Project.TypeLibraries`，为每个外部类型建立 `ExternalTypeSymbol`，为库级常量建立 `ExternalMemberSymbol`。
 - 模块查找链调整为：模块本地声明 → 已加载 Project 引用导入 → 引用别名 → Type Library 符号 → Project Scope → VBA Builtins。保留现有模块/项目声明优先级。
