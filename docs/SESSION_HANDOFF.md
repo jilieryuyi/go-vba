@@ -1,3 +1,14 @@
+## 2026-12-05 — Automation Event 引用身份异常值与类型隔离
+
+- 将 Automation Event 测试 wrapper 的 identity 类型扩展为 `any`，新增表驱动回归：nil identity、不可比较 identity（`[]int`）和不同动态类型但相似文本表示（`int(7)` / `"7"`）。
+- 这些情况不得 panic，也不得把不同 DispatchReference 错误合并；应回退到可比较 DispatchReference 的精确句柄身份。测试分别断言独立快照、独立写回和各自最终值。
+- 代码提交：`ddf00c4`。
+- GitHub Actions Run #5602（47400522604）已创建，当前 queued；尚无测试结论。上一轮 Run #5598 仍是无可诊断日志的 failure，不能当作代码测试失败或通过。
+- 本轮只增加测试覆盖，没有改变生产语义；不比较/猜测底层存储关系，跨 wrapper 合并仍要求 Adapter 提供稳定、可比较 identity。
+- 当前计划任务完成率更新为 1/1（100.0%）；该数字是登记任务完成率，不是 VBA 兼容率。
+
+---
+
 ## 2026-12-05 — Automation Event ByRef 跨包装器别名身份
 
 - Runtime 新增可选接口 `runtime.AutomationEventReferenceIdentity`。Automation Event Adapter 可为不同 Go wrapper 提供同一个稳定、可比较的底层存储身份；不实现该接口的旧 Adapter 保持兼容，仍按可比较的 DispatchReference 实例身份识别别名。
