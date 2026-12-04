@@ -335,6 +335,7 @@ func TestNewEvaluationContextFromProjectAutomaticallyImportsReferencedEnum(t *te
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "mode", Type: &ast.TypeReference{Name: "RunMode"}},
+				{Name: "modes", Type: &ast.TypeReference{Name: "RunMode"}, IsArray: true},
 				{Name: "result", Type: &ast.TypeReference{Name: "Long"}},
 			}},
 		},
@@ -362,8 +363,32 @@ func TestNewEvaluationContextFromProjectAutomaticallyImportsReferencedEnum(t *te
 	if got, _ := value.Int64(); got != 1 {
 		t.Fatalf("RunMode.Enabled = %v, want 1", value)
 	}
-	if err := ctx.ExecuteModule("Main", parseStatementsForContext("mode = RunMode.Enabled")); err != nil {
-		t.Fatalf("assign imported Enum member: %v", err)
+	if err := ctx.ExecuteModule("Main", parseStatementsForContext("mode = RunMode.Enabled: ReDim modes(0 To 1): modes(0) = RunMode.Enabled")); err != nil {
+		t.Fatalf("assign imported Enum member and initialize Enum array: %v", err)
+	}
+	arrayCell, err := ctx.modules["main"].variables.findVariable("modes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	arrayValue, err := arrayCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	arrayDefault, err := arrayValue.ArrayElementDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultName, defaultIdentity, defaultTagged := arrayDefault.EnumType()
+	if !defaultTagged || !strings.EqualFold(defaultName, "RunMode") || defaultIdentity != wantIdentity {
+		t.Fatalf("imported Enum array default metadata = %q, %q, %v; want identity %q", defaultName, defaultIdentity, defaultTagged, wantIdentity)
+	}
+	arrayElement, err := arrayValue.ArrayAt(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	elementName, elementIdentity, elementTagged := arrayElement.EnumType()
+	if !elementTagged || !strings.EqualFold(elementName, "RunMode") || elementIdentity != wantIdentity {
+		t.Fatalf("imported Enum array element metadata = %q, %q, %v; want identity %q", elementName, elementIdentity, elementTagged, wantIdentity)
 	}
 	stored, err := ctx.modules["main"].variables.Get("mode")
 	if err != nil {
