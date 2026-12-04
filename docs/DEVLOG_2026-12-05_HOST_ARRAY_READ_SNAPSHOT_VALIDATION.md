@@ -100,3 +100,13 @@ Run `47406834641` 已创建并排队。此前多个 Run 失败且未提供 Job s
 - 验收状态：等待 GitHub Actions；此前 Runner 失败没有测试步骤和日志，不能据此判断源码测试结果。
 
 - CI 复查：Run `47407999949` 对应测试提交 `41f646ea`，Job 显示 failure，但 Jobs API 仍返回 `logs_url=null`、`steps=null`；没有可用的测试输出。不得将其归因为 Go 测试断言失败，也不能标记通过。
+
+
+## 2026-12-05 后续增量：ByRef alias 与 ArrayMetadata 共享 opt-in 分离
+
+- 新增 `TestStandardModuleHostByRefArrayAliasesWithoutStorageOptInSampleMetadataIndependently`。
+- 两个不同 wrapper 提供相同的非空 `ArgumentReferenceIdentity`，但不实现 `ArrayArgumentReferenceIdentity`（因此没有 `ArrayStorageIdentity` opt-in）。
+- 测试验证：解释器仍将二者作为同一 ByRef 存储进行一次 Read、一次 Write；与此同时，两个 wrapper 各自调用一次 `ArrayMetadata`，并在 preflight 阶段比较两份快照。
+- 这覆盖了两个身份契约不能混淆的情况：通用 ByRef identity 足以合并调用 staging；只有额外声明数组存储 identity，才允许跨 wrapper 复用一份数组 metadata 快照。
+- 提交：`a0fd6079`。
+- 验收：待 CI；远端 Actions 近期 Job 仍可能返回无 steps/logs 的 runner failure，不能据此判断 Go 测试结果。
