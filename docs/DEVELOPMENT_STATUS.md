@@ -2,6 +2,7 @@
 
 - 新增 `TestExternalIndexedSetterPreflightRejectsBeforeIndexAndRHS`，覆盖默认成员 `items(unknown:=...)` 与显式成员 `items.Item(unknown:=...)` 两条路径。
 - 两个副作用函数分别作为索引表达式和 RHS；未知命名参数必须在两者执行前被拒绝，且宿主 Dispatch 请求数必须为零。
+- 扩展原子性测试用例：默认成员和显式成员分别覆盖未知命名参数、命名参数后跟位置参数、大小写不敏感的重复命名参数。所有结构错误均要求索引/RHS 副作用计数保持为零，且不产生宿主 Dispatch。
 - 本轮仅增加回归测试和路线图记录，没有改变运行时行为。当前仍未取得可验证的 Go 测试、gofmt 或 go vet 结果。
 - 提交：`3f1a8c98`（Setter 参数结构错误原子性测试）。
 - 后续继续扩展复杂接收对象表达式：先明确静态类型识别与单次求值策略，避免为了识别 Automation 对象而重复执行有副作用的接收对象表达式。
