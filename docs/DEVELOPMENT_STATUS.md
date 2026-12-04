@@ -1,3 +1,14 @@
+## 2026-12-05 — HRESULT 到 VBA 错误号的运行时传播闭环
+
+- 在 `internal/runtime/errors.go` 新增 `HRESULTError` / `NewHRESULTError`，允许 Host Adapter 在无法直接提供 VBA 错误号时保留原始 HRESULT 与底层 cause；通用 `classifyError` 现在识别 `HRESULT() int32` 提供者，并复用 `VBAErrorNumberFromHRESULT` 完成映射。
+- 映射优先级保持明确：HostError 显式非零 Number 仍具有最高权威；HostError.Number 为 0 时才从 Cause 的 HRESULT 推导；未知 HRESULT 保持 application-defined，不猜测错误号。
+- 新增 Runtime 测试覆盖直接 HRESULT、HostError 包装、Host 元数据保留、显式 Host Number 覆盖及未知 HRESULT cause 保留；新增真实 VBA 源码 E2E 测试，覆盖 Host Property Get → HRESULT HostError → RuntimeError → Err.Number/Description/Source → On Error GoTo。
+- 代码提交：`f057a50`（运行时）、`3066794` / `825a19e`（Runtime 测试）、`89c6d2f` / `7a79c5d`（解释器 E2E 与 Host 元数据）。
+- 验证限制：本轮未能执行本地 Go 工具链；最新提交 `7a79c5d` 查询不到 push workflow run，combined status 也没有状态记录。不能宣称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。代码与测试已提交，保持待 CI 验收。
+- 下一步：先检查并恢复可诊断的 Go 1.23 Runner；随后对新增测试执行 gofmt、定向测试、全量测试和 vet。之后扩展 HRESULT 映射的 Windows COM/Automation 真实错误来源适配，不把通用接口映射误称为已完成 COM 集成。
+
+---
+
 ## 2026-12-05 — Err.Raise 省略参数的跨过程再抛出
 
 - 新增 `TestErrRaiseInActiveCalleeHandlerPreservesOmittedMetadataToCaller`：被调过程先抛出错误 717，设置 Source、Description、HelpFile、HelpContext；其活动 Handler 再执行 `Err.Raise 718`，省略全部可选参数。最外层调用方 Handler 捕获 718，并验证四项元数据按 VBA 规范从未清除的 Err 属性继承，且 Resume Next 后继续执行。
