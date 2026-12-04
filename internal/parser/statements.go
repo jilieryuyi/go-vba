@@ -124,6 +124,8 @@ func (p *Parser) parseStatement() ast.Statement {
 			return p.parseAssignmentStatement()
 		case "call":
 			return p.parseCallStatement()
+		case "error":
+			return p.parseErrorStatement()
 		case "on":
 			return p.parseOnErrorStatement()
 		case "resume":
@@ -1313,3 +1315,17 @@ func (p *Parser) parseRenameFileStatement() ast.Statement {
 		NewPath: newPath,
 	}
 }
+
+func (p *Parser) parseErrorStatement() ast.Statement {
+	start := p.advance()
+	number := p.parse(0)
+	if number == nil {
+		p.errorAt(p.peek(), diagPAR102, "expected error number after Error")
+		return nil
+	}
+	return &ast.ErrorStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: number.GetSpan().End}},
+		Number: number,
+	}
+}
+
