@@ -7,8 +7,9 @@
 `InvokePublicProcedureWithHostArguments` 的调用顺序为：
 
 1. 解析过程和参数位置；
-2. 对数组参数采样声明元数据并完成类型/别名预检；
-3. 对每个唯一 ByRef identity 读取一次原始值，建立解释器内 staging；
+2. 对每个唯一 ByRef identity 获取可选 Host invocation lease；
+3. 在 lease 生命周期内对数组参数采样声明元数据并完成类型/别名预检；
+4. 对每个唯一 ByRef identity 读取一次原始值，建立解释器内 staging；
 4. 在 staging 上执行 VBA 过程；
 5. 过程成功后按首次出现顺序写回 Host；
 6. 写回失败时，从失败位置开始逆序补偿已尝试的 Host 写入。
@@ -181,3 +182,22 @@ Adapter 必须保证以下条件，否则不得让这些 wrapper 声明相同 id
 对于同一 ByRef identity 暴露多个 VersionedArrayArgumentReference 的情况，解释器按 supplied 参数顺序选择第一个具备版本化数组能力的 wrapper，并由该实例同时执行 ReadArrayWithMetadataAndVersion 与 CompareAndWriteArray。不得从一个 wrapper 读取快照、再从另一个 wrapper 执行 CAS；opaque token 只对产生它的版本域有效。
 
 回归测试 TestHostProcedureVersionedArraySelectsFirstCapableAliasInArgumentOrder 覆盖两个 alias wrapper 都支持版本化数组接口的场景，断言只有第一个 wrapper 收到 snapshot 与 CAS 调用。该测试验证解释器选择规则；Adapter 仍须保证共享 identity 的 wrapper 指向同一逻辑数组存储，并遵守本节前述原子快照契约。
+
+
+## 14.2 Lease 与版本化数组的共同事务身份
+
+Runtime 提供可选 `HostArgumentTransactionIdentity` 契约。若同一 ByRef identity 的 lease provider 与 versioned array provider 由不同 wrapper 提供，二者必须返回相同的非空 opaque transaction identity。解释器在数组原子快照前校验该身份；缺失或不一致时拒绝调用，不读取版本化快照、不执行 VBA、不执行 CAS。
+
+该身份用于证明两个能力视图属于同一 Host 事务/同步域，不替代 `ArgumentReferenceIdentity`：前者标识事务域，后者用于 ByRef location alias 合并。Adapter 应从同一个底层 storage/transaction handle 派生这两个 wrapper 的身份，不能仅为通过校验而返回相同常量。
+
+当 lease 与 versioned array 能力由同一个 wrapper 提供时，也应实现该身份接口；当一次调用实际组合了 lease 与版本化数组视图时，解释器要求所选 provider 都实现并匹配该接口。没有 lease 的 legacy/versioned Adapter 不受该组合校验影响，但必须自行保证其并发安全。
+
+## 14.3 版本化数组租约并发验证
+
+集成测试 `TestHostProcedureVersionedArrayLeasePreventsLostUpdatesAcrossContexts` 使用 8 个独立 EvaluationContext 并发递增同一个 Host 数组元素，每个 Context 执行 25 次。Adapter 使用共享 mutex lease 覆盖 metadata preflight、原子数组快照、VBA staging 与 CAS。测试断言最终值为 200，且快照与 CAS 各执行 200 次。
+
+该测试验证语义级 lost-update 防护；仍需在 Go race 环境执行 `go test -race ./...`。它不证明多个 Host location 具备跨位置原子事务，也不验证任意外部回调的重入行为。
+
+## 14.4 Lease 重入与线程亲和
+
+`ArgumentReferenceLease` 是调用期资源，不隐含可重入性。Adapter 必须明确其 lease 是否可重入、是否绑定 goroutine/宿主线程，以及 Host 回调在持有 lease 时再次进入同一 location 的处理方式。若底层锁不可重入，Adapter 应提供确定的 fail-fast/调度策略，不能让回调无限等待自身持有的 lease。解释器不会在未知 Adapter 上自动升级为可重入锁，也不会通过全局锁解决该问题。
