@@ -24,6 +24,27 @@ func interfaceViewValue(value runtime.Variant, expected string) (runtime.Variant
 	if err != nil {
 		return runtime.Variant{}, err
 	}
+	switch current := object.(type) {
+	case *externalInterfaceView:
+		if current == nil || current.instance == nil {
+			return runtime.Variant{}, ErrObjectDisposed
+		}
+		if strings.EqualFold(current.interfaceName, expected) {
+			return value, nil
+		}
+		return runtime.ObjectValue(current.instance), nil
+	case *classInstance, *classInterfaceView:
+		// Preserve the existing class-module interface dispatch path below.
+	default:
+		provider, ok := object.(runtime.ObjectInterfaceProvider)
+		if !ok || !provider.ImplementsVBAType(expected) {
+			return value, nil
+		}
+		return runtime.ObjectValue(&externalInterfaceView{
+			instance: object,
+			interfaceName: strings.TrimSpace(expected),
+		}), nil
+	}
 	var instance *classInstance
 	switch current := object.(type) {
 	case *classInstance:
@@ -33,8 +54,6 @@ func interfaceViewValue(value runtime.Variant, expected string) (runtime.Variant
 		if strings.EqualFold(current.interfaceName, expected) {
 			return value, nil
 		}
-	default:
-		return value, nil
 	}
 	if instance == nil {
 		return value, nil
