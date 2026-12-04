@@ -1,3 +1,12 @@
+# 2026-12-04 New 表达式兼容性边界回归
+
+- 补充 `TestNewExpressionKeepsHostFactoryPrecedenceOverClassIdentity`：当 Host Object Factory 与当前项目 Class 同名时，仍由已注册的 Host Factory 优先构造，避免身份化 Class 解析破坏既有 Host Adapter 契约。
+- 补充 `TestNewExpressionUsesLegacyClassLookupWithoutProjectIdentity`：未设置 Project Identity 的旧式 EvaluationContext 仍可通过名称索引执行 `New ClassName`。
+- 测试提交：`c6a60e0`。尚未获得本地 Go 测试结果；GitHub Actions 需要继续观察。此前 Actions Job 日志下载接口持续返回 BlobNotFound，不能据此判断源码是否失败。
+- 当前 `New` 解析策略已覆盖：Host Factory 优先、当前项目身份精确命中、无身份/未命中时兼容旧名称解析。真正的语义绑定 Project Identity、同名 Class 并存注册及全链路类型身份传播仍未完成。
+
+---
+
 # 2026-12-04 New 表达式优先使用当前项目的 Class Identity
 
 - 修复 `EvaluationContext.Resolve` 对 `New ClassName` 的构造选择：当当前执行上下文带有 Project Identity，且身份索引中存在该项目自己的 Class 定义时，直接调用 `NewClassInstanceByIdentity`；不再让被覆盖/被导入的传统名称索引选择另一个项目的同名 Class。
