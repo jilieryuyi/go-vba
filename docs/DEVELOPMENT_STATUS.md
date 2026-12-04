@@ -5083,3 +5083,5 @@
 - 新增 Type Library 类型声明解析、对象默认值、注册冲突原子性，以及外部接口 ByRef 过程参数的集成测试。
 - 提交：ce2d956f、1afd67fa、d8857046、8443052d、89590583。
 - Go Actions run #4180（Go 1.23）当前 queued；前序 #4176–#4179 均 failure 且无可读取步骤/日志。未取得有效 gofmt/go test/go vet 结果，不能宣称通过。
+- 冲突校验进一步覆盖本地/外部 Enum 与重复注册的外部对象类型；新增 Enum 冲突无部分写入测试。补充提交 d9fbdd8b、efa544d9、ee6bcfa7。
+- 最新 Go Actions run #4185 queued；前序 #4180–#4184 failure 仍无可读取 steps/logs，测试状态未验证。
