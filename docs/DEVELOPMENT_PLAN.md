@@ -1,3 +1,14 @@
+## 2026-12-05 — Invocation panic cause preserved through Lease cleanup wrapper
+
+- 修复 `HostArgumentInvocationPanicError.Unwrap`：与 acquisition panic wrapper 一致，改为多错误 unwrap；当 invocation 期间的原始 panic payload 是 error 时，`errors.Is` / `errors.As` 可同时遍历原始 panic cause 与 Lease cleanup failure。
+- 强化 `TestHostProcedurePreservesInvocationPanicAndLeaseReleaseFailure`：Host Read panic 使用 sentinel error，并断言原始 panic cause 和 release failure 均可由 `errors.Is` 找到，原有 typed cleanup error、WritesCommitted=false、Lease 归零及无写回断言继续保留。
+- 更新 `docs/HOST_ADAPTER.md`，正式记录 Lease acquisition/release 回调契约、部分获取后的 cleanup 顺序、panic 错误包装、WritesCommitted 含义，以及 Lease 仅提供同一逻辑 location 的协作式互斥，不构成跨 location 全局原子事务。
+- 实现提交：`2db10c6149dcf1df142f21c2dacc208e70d44808`；测试提交：`ce18757e05af375b128ca4e39cfac210d2c723b6`；契约文档提交：`6c02e34d7c592279c32976f98873def1e1de67b9`。
+- 尚未取得本轮本地 Go 测试结果。CI 前序 run 持续 failure 且 job log endpoint 返回 404 BlobNotFound；本轮不宣称测试通过。
+- 下一步：检查多错误 unwrap 在所有 panic wrapper 的一致性；补充 panic payload 为非 error 值时的可观测性测试；继续排查 CI failure 是否来自 runner/log storage 基础设施。
+
+---
+
 ## 2026-12-05 — Lease acquisition panic cause is now discoverable
 
 - 修复 `HostArgumentLeaseAcquirePanicError.Unwrap`：由只暴露 `CleanupError` 的单错误 unwrap 改为多错误 unwrap；当原始 panic payload 是 `error` 时，同时暴露原始 panic cause 与此前 Lease 清理错误。原始非 error panic payload 仍保留在 `Value` 字段中。
