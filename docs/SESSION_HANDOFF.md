@@ -1,3 +1,14 @@
+## 2026-12-04 — 下一轮：Optional 默认表达式与 ParamArray 完整边界
+
+- 显式 Missing 修复已提交：`693dab3`。Optional ByRef 形参对应的 HostCallArgument.Value 为 `runtime.Missing()` 时，不能读取/写回即使附带的 ArgumentReference；否则会把缺省参数错误转换为真实 Host 存储。
+- 对应测试提交：`630d913`，验证 Missing 引用 Read/Write 均为 0、原值不变，后续 ByRef 参数仍正常写回，updated 快照保留 Missing。
+- 下一步：补 Optional 默认表达式在 Host class procedure 中的求值上下文（所属 class/module，不应意外读取 caller 的局部变量），并覆盖默认表达式错误传播与默认值 ByRef 的 forced-ByVal 生命周期。
+- 补 ParamArray 0 extras、多个 extras、在 ParamArray 后传命名参数、显式向 ParamArray 名称传参等边界；验证非法组合在执行过程体前拒绝，且不触碰已传入 ByRef Host 引用。
+- 之后再进入同一 identity 不同 ByRef 声明类型契约设计，建立 Long/Double、Long/Variant、Object/Variant、数组/标量测试矩阵；当前 Host ArgumentReferenceIdentity 只描述身份，不描述静态存储类型，不得用 Variant 当前值推断类型。
+- 最新测试提交 `630d913` 尚未返回 workflow run；本地未执行 Go 工具链。不要宣称测试通过，先跟进 CI 的真实 runner/steps。
+
+---
+
 ## 2026-12-04 — 下一轮：Missing 语义与 ByRef 声明类型契约
 
 - 本轮新增 Optional/ParamArray 组合测试提交 `aba65d3`：省略 Optional Variant ByRef 后传后续命名 ByRef 参数；ParamArray extras 与首个 ByRef 引用混用，验证 ParamArray 不参与引用暂存。
