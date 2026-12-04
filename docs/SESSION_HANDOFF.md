@@ -4,6 +4,8 @@
 - `.github/workflows/ci.yml` 依次执行 gofmt、go test ./...、go vet ./...。新提交尚无 workflow 结果；此前 Run #5439 job 无 steps/logs，重跑仍 failure 且日志 BlobNotFound，无法判断是 Runner 初始化还是代码问题。
 - 不得声称测试通过。下一步先查看 e52cfb9 的 push run；如仍无可诊断步骤，检查/修复 CI 工作流可观测性，再进行 Go 1.23 验收。
 
+- CI 结果更新：e52cfb9 对应 Actions Run #5445（47386257147）已结束为 failure；Job 145227268073 的 steps 为空，日志下载再次返回 BlobNotFound。与 #5439 一样，失败发生在无可见步骤的状态，不能归因于 gofmt/测试/代码，也无法据此验收。
+
 ---
 
 ## 2026-12-05 — WithEvents 嵌套事件错误元数据完整性
