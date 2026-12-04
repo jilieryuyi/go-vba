@@ -3950,3 +3950,12 @@
 - 新增三 accessor 测试：Get/Put/PutRef 均能独立解析，大小写不敏感，未指定 kind 的查询被拒绝。
 - 提交：9f4339590c2340198cc3d546b4799d4e0547e179（实现）、db4df37308527caad65aea508d5079da5f211228（测试）。
 - 验证待办：尚无有效 Go 1.23 Runner 测试日志；下一步检查 CI job logs，再补充 Property 默认成员与索引参数绑定回归。
+## 2026-12-04 — Automation Default Member metadata and resolution
+
+- Type Library Member 新增 DefaultMember bool。该标记由 Provider 按真实 Type Library 元数据填充（通常对应 DISPID_VALUE）；核心不直接根据 DISPID=0 猜测，以免把不完整/不规范元数据解释成默认成员。
+- Library.Validate 限制默认成员必须是 Method/Property；一个 Type 仅允许一个逻辑默认成员名称，但同名属性的 Get/Put/PutRef accessor 可同时标记。
+- Type.FindDefaultMember(invokeKind) 按指定 invocation kind 找 accessor。
+- ProjectScopes.ResolveExternalDefaultMember(moduleName, typeName, invokeKind) 解析显式默认成员；CoClass 优先进入 DefaultInterface，再按 InvokeKind 选 accessor。
+- 测试覆盖 default property Get/Put/PutRef metadata、非默认成员隔离、重复逻辑默认成员拒绝、常量不得作为默认成员，以及 CoClass 默认接口解析。
+- 提交：dc69cf21（模型）、68dccbab（模型测试）、607a08f4（语义解析）、e09c7226（CoClass 测试）。
+- 后续：把语义解析接入 Interpreter 的隐式默认成员读/调用/赋值路径，并确保 Provider 映射 default metadata；当前尚未声称已实现完整 VBA 默认成员语法。
