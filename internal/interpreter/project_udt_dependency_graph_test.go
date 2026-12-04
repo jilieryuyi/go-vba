@@ -794,29 +794,30 @@ func TestReferencedPublicUDTVariantArrayReturnSharesImportedDeclaration(t *testi
 // Two referenced projects may each export a same-named Public UDT, but a
 // single evaluation context must not silently replace the first declaration.
 func TestReferencedPublicUDTImportRejectsSameNameFromDifferentProjectsAtomically(t *testing.T) {
-	newLibrary := func(name, guid string, fieldName string) *project.Project {
+	newLibrary := func(name, guid string, fieldName string, nested bool) *project.Project {
 		t.Helper()
 		library, err := project.New(name)
-		if err != nil {
-			t.Fatal(err)
-		}
+		if err != nil { t.Fatal(err) }
 		library.GUID = guid
-		_, err = library.AddModule(&ast.Module{
-			Name: "Types", Kind: ast.StandardModule,
-			Declarations: []ast.Declaration{
-				&ast.UserTypeDeclaration{
-					Access: ast.PublicAccess, Name: "SharedRecord",
-					Fields: []*ast.VariableDeclarator{{Name: fieldName, Type: &ast.TypeReference{Name: "Long"}}},
-				},
-			},
-		}, "Types.bas")
-		if err != nil {
-			t.Fatalf("add %s.SharedRecord: %v", name, err)
+		fieldType := "Long"
+		declarations := []ast.Declaration{}
+		if nested {
+			fieldType = "ExtraRecord"
+			declarations = append(declarations, &ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "ExtraRecord",
+				Fields: []*ast.VariableDeclarator{{Name: "Payload", Type: &ast.TypeReference{Name: "Long"}}},
+			})
 		}
+		declarations = append(declarations, &ast.UserTypeDeclaration{
+			Access: ast.PublicAccess, Name: "SharedRecord",
+			Fields: []*ast.VariableDeclarator{{Name: fieldName, Type: &ast.TypeReference{Name: fieldType}}},
+		})
+		_, err = library.AddModule(&ast.Module{Name: "Types", Kind: ast.StandardModule, Declarations: declarations}, "Types.bas")
+		if err != nil { t.Fatalf("add %s UDT declarations: %v", name, err) }
 		return library
 	}
-	first := newLibrary("FirstUDTLibrary", "{FIRST-UDT-LIBRARY}", "FirstValue")
-	second := newLibrary("SecondUDTLibrary", "{SECOND-UDT-LIBRARY}", "SecondValue")
+	first := newLibrary("FirstUDTLibrary", "{FIRST-UDT-LIBRARY}", "FirstValue", false)
+	second := newLibrary("SecondUDTLibrary", "{SECOND-UDT-LIBRARY}", "Extra", true)
 	consumer, err := project.New("SameNameUDTConsumer")
 	if err != nil {
 		t.Fatal(err)
@@ -854,7 +855,7 @@ func TestReferencedPublicUDTImportRejectsSameNameFromDifferentProjectsAtomically
 	if got := ctx.userTypeIdentity("SharedRecord"); got != wantFirstIdentity {
 		t.Fatalf("conflicting import changed UDT identity to %q, want %q", got, wantFirstIdentity)
 	}
-	if _, exists := ctx.userTypes["secondvalue"]; exists {
-		t.Fatal("failed graph import leaked the second project's staged declaration")
+	if _, exists := ctx.userTypes["extrarecord"]; exists {
+		t.Fatal("failed graph import leaked the second project's staged nested dependency")
 	}
 }
