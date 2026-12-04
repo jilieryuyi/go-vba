@@ -469,3 +469,107 @@ func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackFailure(t
 		}
 	}
 }
+
+
+func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayDistinctAliasRollbackSuccess",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("ResizeThroughAlias", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve first(-1 To 3): second(3) = 44"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := value.SetArrayAt([]int64{0}, runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := value.SetArrayAt([]int64{1}, runtime.Long(20)); err != nil {
+		t.Fatal(err)
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "distinct-wrapper-rollback-success-storage",
+		value: value,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+		// The initial commit mutates storage and then fails. The compensating
+		// write is allowed to complete and must restore the original snapshot.
+		failAfterWrites: map[int]bool{1: true},
+	}
+	first := &transactionalHostArrayAliasReference{
+		storage: storage,
+		identity: storage.identity,
+		arrayIdentity: storage.identity,
+	}
+	second := &transactionalHostArrayAliasReference{
+		storage: storage,
+		identity: storage.identity,
+		arrayIdentity: storage.identity,
+	}
+
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayDistinctAliasRollbackSuccess", "ResizeThroughAlias", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected initial Host write to fail after partial mutation")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error type = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	if writeErr.InputIndex != 1 {
+		t.Fatalf("primary failure input index = %d, want 1", writeErr.InputIndex)
+	}
+	if len(writeErr.RollbackErrors) != 0 {
+		t.Fatalf("rollback errors = %#v, want none after successful compensation", writeErr.RollbackErrors)
+	}
+	if writeErr.StorageMayBeInconsistent() {
+		t.Fatal("successful compensating write must report consistent Host storage")
+	}
+	if !strings.Contains(err.Error(), "injected Host array write failure after mutation") {
+		t.Fatalf("primary partial-write failure missing from error: %v", err)
+	}
+	if storage.reads != 1 || storage.writes != 2 {
+		t.Fatalf("physical Host storage reads/writes = %d/%d, want 1/2", storage.reads, storage.writes)
+	}
+	if first.readCalls != 1 || first.writeCalls != 2 || second.readCalls != 0 || second.writeCalls != 0 {
+		t.Fatalf("wrapper calls first read/write=%d/%d second=%d/%d; want first 1/2 and second 0/0", first.readCalls, first.writeCalls, second.readCalls, second.writeCalls)
+	}
+	if first.identityCalls != 1 || second.identityCalls != 1 {
+		t.Fatalf("ByRef identity calls = %d/%d, want 1/1", first.identityCalls, second.identityCalls)
+	}
+	if first.metadataCalls+second.metadataCalls != 1 {
+		t.Fatalf("metadata calls = %d/%d, want one shared metadata snapshot", first.metadataCalls, second.metadataCalls)
+	}
+	assertHostArrayRestored(t, storage)
+	if len(updated) != 2 {
+		t.Fatalf("updated arguments = %d, want 2", len(updated))
+	}
+	for i := range updated {
+		if updated[i].Value.Kind() != runtime.ArrayKind {
+			t.Fatalf("updated alias %d kind = %s, want Array", i, updated[i].Value.Kind())
+		}
+		gotBounds, boundsErr := updated[i].Value.ArrayBounds()
+		wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 3}}
+		if boundsErr != nil || !reflect.DeepEqual(gotBounds, wantBounds) {
+			t.Fatalf("updated alias %d retains staged bounds = %#v, %v; want %#v", i, gotBounds, boundsErr, wantBounds)
+		}
+		got, getErr := updated[i].Value.ArrayAt([]int64{3})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if number, numberErr := got.Int64(); numberErr != nil || number != 44 {
+			t.Fatalf("updated alias %d staged element 3 = %v, %v; want 44", i, got, numberErr)
+		}
+	}
+}
