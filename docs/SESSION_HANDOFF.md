@@ -1,3 +1,12 @@
+## 2026-12-04 — 普通过程 ByRef 多参数预检原子性
+
+- 新增 `TestStandardProcedureByRefBindingPreflightsAllArguments`：第一个 ByRef Long 实参有效，第二个 ByRef Long 实参实际为 String；绑定必须失败且过程体不得执行，两个调用方变量保持原值。
+- 当前实现逐项创建局部 frame 绑定引用，但调用过程体发生在全部参数绑定成功之后；本测试用于锁定该边界。
+- 提交：`6faebec4dc9e4106e366893cd8a56665f73b5827`；CI 待验收。
+- 下一步：核查 Optional ByRef 的缺省值/Missing 语义以及 Optional Variant 与 Optional typed parameter 的合法性边界；再覆盖宿主 API ByRef 返回快照在失败情况下的可观察行为。
+
+---
+
 ## 2026-12-04 — 普通过程 ByRef 命名实参与非变量拒绝
 
 - `standard_procedure_byref_byval_test.go` 新增 ByRef 常量/表达式实参拒绝测试，并检查拒绝后调用方变量未改变。
