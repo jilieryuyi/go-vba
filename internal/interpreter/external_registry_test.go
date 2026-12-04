@@ -1410,3 +1410,45 @@ func TestExternalDefaultPropertyByRefIndexWritesBack(t *testing.T) {
 		t.Fatalf("ByRef index after host write-back = %v, want 27", value)
 	}
 }
+
+
+func TestExternalDefaultPropertyExplicitMissingOptionalIndex(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-EXPLICIT-MISSING}", Version: "1.0", LCID: "0"},
+		Name: "DefaultExplicitMissingAutomation",
+		Types: []typelib.Type{
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "locale", Type: "Variant", Direction: typelib.DirectionIn, Optional: true},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+	host := &defaultAutomationCollection{}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("items(9, ) = 11")); err != nil {
+		t.Fatalf("assign default property with explicit Missing Optional argument: %v", err)
+	}
+	if len(host.requests) != 1 { t.Fatalf("got %d dispatches, want 1", len(host.requests)) }
+	request := host.requests[0]
+	if request.InvokeKind != runtime.DispatchInvokePropertyPut || len(request.Arguments) != 3 {
+		t.Fatalf("explicit Missing default setter dispatch = %#v", request)
+	}
+	if got, _ := request.Arguments[0].Value.Int64(); got != 9 {
+		t.Fatalf("index = %v, want 9", request.Arguments[0].Value)
+	}
+	if request.Arguments[1].Value.Kind() != runtime.MissingKind || !request.Arguments[1].Missing {
+		t.Fatalf("explicit Optional placeholder = %#v, want Missing", request.Arguments[1])
+	}
+	if got, _ := request.Arguments[2].Value.Int64(); got != 11 {
+		t.Fatalf("rhs = %v, want 11", request.Arguments[2].Value)
+	}
+}
