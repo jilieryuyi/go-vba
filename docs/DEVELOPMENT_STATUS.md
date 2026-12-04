@@ -1,3 +1,11 @@
+## 2026-12-05 — HostError 测试夹具作用域校正
+
+- 检查提交 `66c987c59badd73f2ec09bffadc06bec8caee76a` 的实际 diff 时发现，三个用于接收 Err 元数据的变量最初插入到了相邻的 ByRef 正常路径测试中。
+- 已将变量声明移入正确的 HostError 端到端测试 `TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue`，避免污染其他测试上下文。修正提交：`211f0e8780adb40c3372c25fed7a03dfeb175da4`。
+- 该修正仅调整测试夹具作用域，不改变运行时行为；仍需 Go 1.23 测试执行结果确认。
+
+---
+
 ## 2026-12-05 — HostError 元数据端到端进入 VBA Err 对象
 
 - 扩展 `TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue`：Host Dispatch 不再只返回普通 Go error，而是返回 `runtime.HostError`（Number=4605、Description=`Document is locked`、Source=`Office.Document.Save`，并携带原始 cause）。
