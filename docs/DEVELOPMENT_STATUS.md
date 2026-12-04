@@ -1,3 +1,15 @@
+## 2026-12-04 — Host ByRef 别名路径清理与 Property Get/Let/Set 覆盖
+
+- 代码审查发现 `invokeNamedProcedure` 在新共享暂存实现之后残留整段旧版 ByRef 暂存/提交逻辑，造成两套机制并存，并存在旧 `stagedReferenceWrite` 类型与新 staged group 不一致的风险。已删除重复路径，仅保留按引用身份分组的单次暂存/提交，并在成功后按原始输入位置发布更新后的参数快照。修复提交：`412ac2f`。
+- 新增 Property Get 索引参数别名测试：`TestHostPropertyGetByRefIndexArgumentsPreserveAliasIdentity`，验证两个 ByRef 索引形参共享一个引用时可观察连续修改、读取/写回各一次、返回值和 updated 参数快照正确。
+- 新增 Property Let 索引参数别名测试：`TestHostPropertyLetByRefIndexArgumentsPreserveAliasIdentity`，覆盖值参数在前、索引参数命名重排、共享引用写回。
+- 新增 Property Set 索引参数别名测试：`TestHostPropertySetByRefIndexArgumentsPreserveAliasIdentity`，覆盖对象值参数与 ByRef 索引参数组合。
+- 测试提交：`47ba8d8`（Get/Let）；`f606e2d`（Set）。三个属性入口最终共用 `invokeNamedProcedure`，本轮验证的是 Host API 层，不宣称已完成真实 VBA 源码端到端调用。
+- 修复提交 `412ac2f` 的 Actions Run `47354514713` / Job `145115369168` 仍为快速 failure，Jobs API 无 steps，未获得日志；后续测试提交暂未返回 workflow run。未执行本地 Go 工具链，不能宣称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。
+- 当前任务登记统计：528 项完成、370 项未完成（58.8%）；仅为计划复选框统计，不代表 VBA 兼容率。
+
+---
+
 ## 2026-12-04 — Host ByRef 别名回归的 CI 结果
 
 - 测试提交 `3e5840b` 对应 Actions Run `47354072487` / Job `145113809290`，结论 failure；Steps API 返回空数组，Job 日志下载返回 BlobNotFound。
