@@ -103,6 +103,18 @@ result.Label = "changed"
 	if err != nil || typeName != "OuterRecord" {
 		t.Fatalf("result UDT type = %q, err = %v", typeName, err)
 	}
+	outerIdentity, err := result.UserDefinedTypeIdentity()
+	if err != nil || outerIdentity != ctx.userTypeIdentity("OuterRecord") {
+		t.Fatalf("returned outer UDT identity = %q, err = %v; want %q", outerIdentity, err, ctx.userTypeIdentity("OuterRecord"))
+	}
+	innerValue, err := result.Field("Inner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	innerIdentity, err := innerValue.UserDefinedTypeIdentity()
+	if err != nil || innerIdentity != ctx.userTypeIdentity("InnerRecord") {
+		t.Fatalf("returned nested UDT identity = %q, err = %v; want %q", innerIdentity, err, ctx.userTypeIdentity("InnerRecord"))
+	}
 }
 
 func TestUDTFunctionReturnRejectsWrongDeclaredType(t *testing.T) {
