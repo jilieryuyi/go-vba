@@ -1,7 +1,7 @@
 ### P4-10 — Property Let ByRef 参数绑定原子性（2026-12-04，待 CI 验收）
 - 新增 `property_setter_binding_atomicity_test.go`：最终 ByRef value 参数类型不匹配时，Setter 不应执行，前置 ByRef 索引参数不得部分写回。
 - 提交：`f5904014`。
-- CI 待验收；尚无 Runner 结果。
+- CI Run 47264434479 返回 failure，但 Job 144811495914 无 steps/logs_url，未取得 Runner 输出；暂不能确认具体测试结果。
 
 ### P4-09 — Property Set ByRef 对象引用写回（2026-12-04，待 CI 验收）
 - 新增 `property_set_byref_test.go`：Property Set 的 ByRef Variant value 参数在 Setter 内执行 `Set newValue = Nothing`，断言调用方对象变量同步变为 Nothing。
