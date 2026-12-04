@@ -1,3 +1,15 @@
+# 2026-12-04 跨项目 Enum 运行时自动装配首版
+
+- 将项目启动时的外部类型扫描器扩展为 Enum/UDT 统一入口。对本地作用域无法解析、且按项目引用声明顺序命中的 Public/Global Enum，定位其原始声明模块并装入 consumer EvaluationContext；UDT 仍走既有递归依赖图导入。
+- 新增 `EvaluationContext.ImportReferencedEnum`：校验 ResolvedType 类别、导出可见性、声明节点与所属模块一致性、Project Identity；只允许在本地模块注册前导入，并按完整身份去重。
+- 运行时 Enum 查找可识别引用项目中的导入声明；变量/参数声明通过原始项目身份生成 Enum identity，Enum.Member 常量求值沿用声明模块的常量作用域，避免把外部 Enum 伪装成本项目同名声明。
+- `moduleRuntime` 增加 Project Identity，统一本地与引用 Enum identity 生成；项目引用顺序保持由 ProjectReferenceResolver 决定。
+- 新增项目启动回归：引用 Enum 自动导入、Enum.Member 求值、赋值后 Variant Enum identity 保留；另测两个引用项目导出同名 Enum 时，首个引用项目优先。
+- 相关提交：`832c75cef596`、`c4c113e5520c`、`1adc2a674506`、`b4fb876ffc50`、`6209416d45b7`、`9edc56e35aa7`、`d6c0ae1bda94`。
+- 本地未执行 Go 命令。对应 Actions Runs `47291882801`、`47291916434`、`47291941891`、`47291978454` 均为 failure，但 Job steps/logs 未提供；不能将其视为源码测试失败，也不能声称 gofmt/go test/go vet 已通过。需要可用 Runner 或本地 Go 环境验收。
+
+---
+
 # 2026-12-04 项目引用运行时身份一致性校验
 
 - 加固 `resolveProjectRuntimeTargets`：当调用方提供的引用运行时上下文已携带非空 `projectIdentity` 时，必须与语义层 `ProjectReference.Target.Identity()` 一致；不一致立即拒绝启动，防止语义分析针对项目 A 的导出符号，而限定运行时调用却被路由到项目 B。
