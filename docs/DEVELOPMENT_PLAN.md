@@ -2437,7 +2437,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] staging 保存原始 value、完整 metadata 与 version；ReDim/Erase/元素写入只改变 staging。
 - [x] 实现 value + metadata 的 CompareAndWriteArray，提交时只写一次最终状态。
 - [x] 实现多 location 逆序 CAS 补偿；使用每次成功提交返回的新 token，冲突时不得覆盖外部更新。
-- [ ] 覆盖空初始/提交/补偿 token、部分提交、alias、Enum/UDT、ReDim Preserve、多维数组及 legacy Adapter 回退。
+- [x] 覆盖空初始/提交/补偿 token、部分提交、alias、Enum/UDT、ReDim Preserve、多维数组、提交冲突/回滚冲突及 legacy Adapter 回退。
 - [ ] Go 1.23 定向、全量、race、vet 验收并取得包含真实 steps/logs 的 CI 结果。
 - **设计文档：** `docs/HOST_ARRAY_VERSIONING.md`。
 - **边界：** 版本化数组快照与 CAS 已接入 Host procedure；旧 Adapter 仍走 legacy metadata + Read + Write 路径。完整 Enum/UDT/多维/异常补偿矩阵尚未在版本化路径验收。
