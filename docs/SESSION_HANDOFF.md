@@ -4757,3 +4757,6 @@
 
 - 后续代码审阅补充：ByVal 对象数组已从标量对象校验分支中排除，避免把 ArrayKind 错误地按单个 Customer 对象验证；修正提交 `e7c0987`。
 - 最新 Run `47331087393` / Job `145034583218` 仍在无 steps、无 logs_url 的情况下快速 failure，无法据此判断 Go 编译或测试结果。
+
+- 进一步将 ByVal 数组参数的元素元数据与标量参数元数据分离：数组 cell 仅保存元素类型约束，不再错误设置标量 `declaredObjectType` / `declaredUDTType`；修正提交 `e1957ab`。
+- 该轮仍未获得可观测 CI Runner 或本地 Go 测试结果；后续应优先验证 ByVal 参数体内 ReDim/元素赋值实际消费这些元数据，再扩展其他数组类型。
