@@ -679,3 +679,43 @@ func TestTypedObjectAssignmentRetargetsExternalInterfaceView(t *testing.T) {
 		t.Fatalf("retargeted view type = %q, want IWidgetDefault", got)
 	}
 }
+
+
+func TestForcedByValExternalInterfaceArgumentCreatesTypedView(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "IWidgetAdvanced", Kind: ast.ClassModule}); err != nil {
+		t.Fatalf("register interface type: %v", err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("EchoInterface", ast.FunctionProcedure,
+			[]*ast.Parameter{{Name: "target", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "IWidgetAdvanced"}}},
+			&ast.TypeReference{Name: "Object", IsObject: true},
+			"Set EchoInterface = target"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register procedure: %v", err)
+	}
+	host := &externalInterfaceQueryTestObject{
+		typeName: "IWidgetDefault",
+		interfaces: []string{"IWidgetDefault", "IWidgetAdvanced"},
+	}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(host)); err != nil {
+		t.Fatalf("declare host object: %v", err)
+	}
+	result, err := ctx.Evaluate(parseExpressionForContext("EchoInterface((widget))"))
+	if err != nil {
+		t.Fatalf("invoke with parenthesized ByRef argument: %v", err)
+	}
+	object, err := result.Object()
+	if err != nil {
+		t.Fatalf("read returned object: %v", err)
+	}
+	typeProvider, ok := object.(runtime.ObjectTypeProvider)
+	if !ok || typeProvider.VBATypeName() != "IWidgetAdvanced" {
+		t.Fatalf("forced ByVal argument view = %T (%v), want IWidgetAdvanced", object, typeProvider)
+	}
+	identity, ok := object.(runtime.ObjectIdentityProvider)
+	if !ok || identity.VBAObjectIdentity() != host {
+		t.Fatal("forced ByVal interface argument did not preserve host object identity")
+	}
+}
