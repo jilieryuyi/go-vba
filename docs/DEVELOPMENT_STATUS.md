@@ -6758,3 +6758,12 @@
 - 提交：`7b3e214`、`8f445e7`、`41b8291`。
 - Host ByRef 数组本身仍未实现；下一阶段需定义可选 Host 数组引用元数据契约，不能仅凭 `Variant.ArrayKind` 推断宿主数组的声明类型、维度契约和元素类型。
 - 本地无 Go 工具链测试结果；CI Runner 状态待确认。
+
+## 2026-12-04 — Runtime Host 数组引用元数据契约
+
+- 新增 `runtime.ArrayArgumentMetadata`：描述 Host 数组元素默认 Variant、Fixed/Dynamic 状态、已分配 bounds、元素声明身份以及对象元素类型/身份。
+- 新增可选扩展接口 `runtime.ArrayArgumentReference`，在原 `ArgumentReference` 读写契约上增加 `ArrayMetadata()`；该方法明确要求不调用 `Read()`，使解释器可在观察/修改宿主数组前完成声明预检。新增组合接口 `ArrayArgumentReferenceIdentity`，允许同时表达数组引用和别名身份。
+- 元数据提供 `Clone()` 防止 bounds 切片别名，并提供 `Validate()` 检查固定数组必须有 bounds、动态未分配数组允许空 bounds、元素默认值不能为 Array/Missing、bounds 合法及对象类型身份完整。
+- 新增 `internal/runtime/array_reference_test.go`，覆盖元数据校验、bounds 防御性复制、动态未分配数组和非法声明形态。
+- 提交：`9c90c22`、`60e2456`。
+- 注意：本提交仅建立 runtime 契约，尚未把 Host ByRef 数组接入标准模块/类过程执行与写回；现有入口继续在读取前拒绝，避免对外宣称已支持数组传参。
