@@ -811,3 +811,108 @@ func (c *EvaluationContext) ExternalTypeDefinition(typeName string) (typelib.Typ
 	}
 	return *clone, true
 }
+
+
+// registeredExternalDefaultMember finds the explicitly declared default
+// accessor on the object's Type Library type or its default/base interface.
+// Invocation kind is selected by the operation; no accessor fallback occurs.
+func (c *EvaluationContext) registeredExternalDefaultMember(
+	object runtime.Object, invokeKind typelib.InvokeKind,
+) *semantic.BoundExternalMember {
+	if c == nil || object == nil || invokeKind == "" {
+		return nil
+	}
+	provider, ok := object.(runtime.ObjectTypeProvider)
+	if !ok {
+		return nil
+	}
+	typeKey := normalizeIdentifier(provider.VBATypeName())
+	visited := make(map[string]bool)
+	for typeKey != "" && !visited[typeKey] {
+		visited[typeKey] = true
+		definition, exists := c.externalTypeDefinitions[typeKey]
+		if exists {
+			if member, found := definition.FindDefaultMember(invokeKind); found {
+				if bound := c.registeredExternalMember(object, member.Name, invokeKind); bound != nil {
+					return bound
+				}
+			}
+		}
+		typeKey = normalizeIdentifier(c.externalObjectBases[typeKey])
+	}
+	return nil
+}
+
+// invokeRegisteredExternalDefaultMember dispatches object(args) through the
+// Type Library's explicit default member metadata.
+func (c *EvaluationContext) invokeRegisteredExternalDefaultMember(
+	object runtime.Object, call *ast.CallExpression,
+) (runtime.Variant, bool, error) {
+	bound := c.registeredExternalDefaultMember(object, typelib.InvokePropertyGet)
+	if bound == nil {
+		bound = c.registeredExternalDefaultMember(object, typelib.InvokeMethod)
+	}
+	if bound == nil {
+		return runtime.Variant{}, false, nil
+	}
+	if err := validateHostCallArgumentShape(call.Arguments); err != nil {
+		return runtime.Variant{}, true, err
+	}
+	supplied, err := c.evaluateExternalArguments(call.Arguments, bound)
+	if err != nil {
+		return runtime.Variant{}, true, err
+	}
+	value, handled, err := c.invokeBoundExternalMember(object, bound, supplied)
+	return value, handled, err
+}
+
+// registeredExternalDefaultPropertyCell creates an assignable lvalue for
+// object(args) when the default member is a property. Get, Put and PutRef
+// are independently resolved from the same default logical member.
+func (c *EvaluationContext) registeredExternalDefaultPropertyCell(
+	object runtime.Object, arguments []*ast.Argument,
+) (*variable, bool, error) {
+	getBound := c.registeredExternalDefaultMember(object, typelib.InvokePropertyGet)
+	if getBound == nil {
+		return nil, false, nil
+	}
+	putBound := c.registeredExternalDefaultMember(object, typelib.InvokePropertyPut)
+	putRefBound := c.registeredExternalDefaultMember(object, typelib.InvokePropertyPutRef)
+	if putBound == nil && putRefBound == nil {
+		return nil, false, nil
+	}
+	if err := validateHostCallArgumentShape(arguments); err != nil {
+		return nil, true, err
+	}
+	read := func() (runtime.Variant, error) {
+		supplied, err := c.evaluateExternalArguments(arguments, getBound)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
+		return value, err
+	}
+	write := func(value runtime.Variant, kind ast.AssignmentKind) error {
+		expected := typelib.InvokePropertyPut
+		if kind == ast.SetAssignment {
+			expected = typelib.InvokePropertyPutRef
+		}
+		bound := putBound
+		if expected == typelib.InvokePropertyPutRef {
+			bound = putRefBound
+		}
+		if bound == nil {
+			return fmt.Errorf("%w: default external property %s has no %s accessor", ErrUnsupportedMember, getBound.Member.Name, expected)
+		}
+		indices, err := c.evaluateExternalArguments(arguments, bound)
+		if err != nil {
+			return err
+		}
+		handled, err := c.assignRegisteredExternalMember(object, bound.Member.Name, indices, value, kind)
+		if !handled && err == nil {
+			return fmt.Errorf("%w: default external property %s has no matching setter", ErrUnsupportedMember, bound.Member.Name)
+		}
+		return err
+	}
+	return &variable{name: getBound.Member.Name + " (default member)", readValue: read, writeValue: write}, true, nil
+}
