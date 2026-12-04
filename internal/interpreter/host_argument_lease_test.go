@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"sync"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -2163,87 +2163,97 @@ func TestAcquireHostArgumentLeasesAggregatesPartialCleanupPanic(t *testing.T) {
 
 
 type nestedInvocationHostReference struct {
-    value runtime.Variant
-    onRead func() error
-    reads int
-    writes int
+	value  runtime.Variant
+	onRead func() error
+	reads  int
+	writes int
 }
 
 func (r *nestedInvocationHostReference) Read() (runtime.Variant, error) {
-    r.reads++
-    if r.onRead != nil {
-        callback := r.onRead
-        r.onRead = nil
-        if err := callback(); err != nil { return runtime.Variant{}, err }
-    }
-    return r.value.Clone(), nil
+	r.reads++
+	if r.onRead != nil {
+		callback := r.onRead
+		r.onRead = nil
+		if err := callback(); err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	return r.value.Clone(), nil
 }
 
 func (r *nestedInvocationHostReference) Write(value runtime.Variant) error {
-    r.writes++
-    r.value = value.Clone()
-    return nil
+	r.writes++
+	r.value = value.Clone()
+	return nil
 }
 
-func (r *nestedInvocationHostReference) ArgumentReferenceIdentity() string { return "nested-outer" }
+func (r *nestedInvocationHostReference) ArgumentReferenceIdentity() string {
+	return "nested-outer"
+}
 
 func TestHostProcedureNestedInvocationRestoresOuterModuleContext(t *testing.T) {
-    ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-    outerModule := &ast.Module{
-        Name: "OuterReentrantModule",
-        Kind: ast.StandardModule,
-        Declarations: []ast.Declaration{
-            procedure("Step", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Step = 10"),
-            procedure("Run", ast.SubProcedure, []*ast.Parameter{
-                {Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-            }, nil, "value = value + Step()"),
-        },
-    }
-    innerModule := &ast.Module{
-        Name: "InnerReentrantModule",
-        Kind: ast.StandardModule,
-        Declarations: []ast.Declaration{
-            procedure("Step", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Step = 100"),
-            procedure("Run", ast.SubProcedure, []*ast.Parameter{
-                {Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-            }, nil, "value = value + Step()"),
-        },
-    }
-    if err := ctx.RegisterModule(outerModule); err != nil { t.Fatalf("register outer module: %v", err) }
-    if err := ctx.RegisterModule(innerModule); err != nil { t.Fatalf("register inner module: %v", err) }
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	outerModule := &ast.Module{
+		Name: "OuterReentrantModule",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Step", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Step = 10"),
+			procedure("Run", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + Step()"),
+		},
+	}
+	innerModule := &ast.Module{
+		Name: "InnerReentrantModule",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Step", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Step = 100"),
+			procedure("Run", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + Step()"),
+		},
+	}
+	if err := ctx.RegisterModule(outerModule); err != nil {
+		t.Fatalf("register outer module: %v", err)
+	}
+	if err := ctx.RegisterModule(innerModule); err != nil {
+		t.Fatalf("register inner module: %v", err)
+	}
 
-    events := []string{}
-    innerReference := &leaseAwareHostReference{
-        identity: "inner-reentrant-value", value: runtime.Long(1), events: &events,
-    }
-    outerReference := &nestedInvocationHostReference{value: runtime.Long(1)}
-    outerReference.onRead = func() error {
-        _, _, err := ctx.InvokePublicProcedureWithHostArguments(
-            "InnerReentrantModule", "Run",
-            []HostCallArgument{{Value: runtime.Empty(), Reference: innerReference}},
-        )
-        return err
-    }
+	events := []string{}
+	innerReference := &leaseAwareHostReference{
+		identity: "inner-reentrant-value", value: runtime.Long(1), events: &events,
+	}
+	outerReference := &nestedInvocationHostReference{value: runtime.Long(1)}
+	outerReference.onRead = func() error {
+		_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+			"InnerReentrantModule", "Run",
+			[]HostCallArgument{{Value: runtime.Empty(), Reference: innerReference}},
+		)
+		return err
+	}
 
-    _, _, err := ctx.InvokePublicProcedureWithHostArguments(
-        "OuterReentrantModule", "Run",
-        []HostCallArgument{{Value: runtime.Empty(), Reference: outerReference}},
-    )
-    if err != nil { t.Fatalf("outer invocation: %v", err) }
-    if got, _ := innerReference.value.Int64(); got != 101 {
-        t.Fatalf("inner value = %d, want 101", got)
-    }
-    if got, _ := outerReference.value.Int64(); got != 11 {
-        t.Fatalf("outer value = %d, want 11 (outer module's Step)", got)
-    }
-    if outerReference.reads != 1 || outerReference.writes != 1 {
-        t.Fatalf("outer Host read/write counts = %d/%d, want 1/1", outerReference.reads, outerReference.writes)
-    }
-    if innerReference.held != 0 {
-        t.Fatalf("inner lease remains held after nested invocation: %d", innerReference.held)
-    }
-    if ctx.currentModule != nil || ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
-        t.Fatalf("interpreter state leaked after nested invocation: module=%v callDepth=%d executeDepth=%d callStack=%d",
-            ctx.currentModule, ctx.callDepth, ctx.executeDepth, len(ctx.callStack))
-    }
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+		"OuterReentrantModule", "Run",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: outerReference}},
+	)
+	if err != nil {
+		t.Fatalf("outer invocation: %v", err)
+	}
+	if got, _ := innerReference.value.Int64(); got != 101 {
+		t.Fatalf("inner value = %d, want 101", got)
+	}
+	if got, _ := outerReference.value.Int64(); got != 11 {
+		t.Fatalf("outer value = %d, want 11 (outer module's Step)", got)
+	}
+	if outerReference.reads != 1 || outerReference.writes != 1 {
+		t.Fatalf("outer Host read/write counts = %d/%d, want 1/1", outerReference.reads, outerReference.writes)
+	}
+	if innerReference.held != 0 {
+		t.Fatalf("inner lease remains held after nested invocation: %d", innerReference.held)
+	}
+	if ctx.currentModule != nil || ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("interpreter state leaked after nested invocation: module=%v callDepth=%d executeDepth=%d callStack=%d",
+			ctx.currentModule, ctx.callDepth, ctx.executeDepth, len(ctx.callStack))
+	}
 }
