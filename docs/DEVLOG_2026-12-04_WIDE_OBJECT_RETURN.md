@@ -45,3 +45,11 @@
 - 验证返回值仍是数组、保留非零下界及数组长度，并逐项核对对象实例指针，确保返回过程没有把对象引用替换成副本或丢失。
 - 本用例覆盖 Variant 对象数组的 Function / Property Get 读取路径；不代表 Variant 数组的 ByVal/ByRef 全部边界已经完成。
 - 测试提交：`373035c`。尚未获得可执行 Go 测试的 CI Runner 结果。
+
+## 补充：Variant 对象数组参数传递
+
+- 新增 `TestVariantObjectArrayParameterPassingCopiesOrAliasesContainer`，分别验证 Variant 数组形参的 ByVal / ByRef 行为。
+- 测试将对象引用放入 `Variant()` 数组，再由过程将其中一个元素替换为另一个对象实例。
+- ByVal 应复制数组容器，调用方原元素不变；ByRef 应共享调用方数组变量，元素替换写回调用方。
+- 两种方式都应保留元素所指向的对象实例，不执行对象深拷贝。
+- 测试提交：`a69b940`。目前仅增加回归测试，尚未改变参数绑定实现；Actions Runner 需恢复后才能完成验收。
