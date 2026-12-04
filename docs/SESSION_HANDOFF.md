@@ -1,3 +1,14 @@
+## 2026-12-04 — 下一轮：完善 Host ByRef 声明类型契约
+
+- 本轮提交 5b18ac8：在 Host 引用 Read 之前，按 ArgumentReferenceIdentity 对同一物理位置的 ByRef 形参声明类型做预检；无 Host 静态类型元数据时，只允许声明签名一致的 alias group。
+- 测试提交 d123d60、6f78843、947e072 覆盖 Long/Double、Long/Variant、Long scalar/array、Object/Variant；冲突时断言 Read/Write 均为 0。e481202 更新了 runtime 引用身份契约说明。
+- 已有相同 Long 声明的别名路径测试覆盖通过逻辑，但本环境没有 Go 工具链，CI 还未对最新提交返回 run；不得宣称测试通过。
+- 当前类型签名仍有保守/未完成边界：固定长度 String 只标记 unresolved，尚未比较长度表达式；UDT/Enum 同名异 Project identity 尚未编码到签名；数组当前比较元素类型和维度数量，尚未比较具体 bounds。下一步先完善这些声明身份信息，或在信息不充分时进一步 fail closed。
+- 随后评估是否需要可选 Host storage type metadata 接口；若引入，需定义稳定格式、类型身份与数组形状，不得用 Variant 当前值推断。
+- 再补真实 VBA 源码调用入口的 ByRef alias 场景，确保 Host API 与解释器源码调用共享同一参数绑定语义。
+
+---
+
 ## 2026-12-04 — 下一轮：ParamArray 源码端到端与 ByRef 类型契约
 
 - 显式 Missing 已修复：`693dab3`；测试 `630d913` 验证显式 Missing Optional ByRef 不读取/写回附带 Host 引用，后续 ByRef 参数仍保持正确位置和写回。
