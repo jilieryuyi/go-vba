@@ -7993,3 +7993,11 @@
 - 验证部分 cleanup panic 被转换为错误、此前 Lease 仍按 LIFO 顺序释放，原始 acquisition error 与此前 release error 均可通过 `errors.Is` 检查，且不会因当前 cleanup panic 跳过剩余清理。
 - 测试提交：`95b4bf8d7293542c7007a536836e72b3cf2ad642`。未运行本地 Go 测试；待 CI 诊断恢复后验收。
 - `95b4bf8` 对应 Go 1.23 workflow Run #6025 结束为 failure；Job `145400168829` 的 `steps=null` 且 `logs_url=null`。当前仍无法区分 Runner 初始化故障与测试失败，新增测试未获得有效执行证据。
+
+## 2026-12-05 — Host Adapter 回调触发嵌套 VBA 调用
+
+- 新增 `TestHostProcedureNestedInvocationRestoresOuterModuleContext`：外层 Host ByRef 的 `Read()` 回调中，同步重入同一个 `EvaluationContext`，调用另一个标准模块的 Public Sub；两个模块声明同名 `Step()`，分别返回 10 与 100。
+- 断言内层调用得到 101，外层在嵌套返回后仍解析到外层模块的 `Step()` 并得到 11；同时检查外层 Host 读写次数、内层 Lease 释放，以及最终 `currentModule`、`callDepth`、`executeDepth`、`callStack` 均恢复。
+- 测试提交：`1e3a1cd627883bb5685a072148cd5e8a1857199b`；格式整理提交：`8c1f15eb7f8798d15dad8b4d4429201e8b1b005b`。
+- Go 1.23 Actions Run #6031 结束为 failure；Job `145402537456` 返回 `steps=null`、`logs_url=null`，Check Run 有一条 annotation，但当前连接无法读取 annotations endpoint。新增测试尚无有效执行证据；未宣称通过。
+- 该测试只覆盖同步、不同 Host location 的嵌套调用，不代表同一不可重入 Lease 的递归获取安全，也不代表 EvaluationContext 支持并发访问。
