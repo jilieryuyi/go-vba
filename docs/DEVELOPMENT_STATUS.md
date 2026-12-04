@@ -1,3 +1,12 @@
+### P5-07 — 根包公开嵌入 API（2026-12-04，待 CI 验收）
+- 根包 `govba` 新增公开 `Session`、`Value`、`ValueKind`、`CallArgument`、`AssignmentKind` 和 `HostObject`，外部调用签名不再要求导入 `internal/ast`、`internal/runtime` 或 `internal/interpreter`。
+- `Session.RegisterClassModule` 提供源码词法/语法分析与 Class Module 注册；`Session.NewObject` 创建已注册类的实例并返回公开 HostObject 包装。
+- 公开 HostObject 转发成员读写、方法调用、命名参数调用、索引属性赋值和默认成员调用；ByRef 写回以公开 CallArgument 副本返回。
+- 增加根包端到端测试，覆盖源码注册、对象创建、Property Let/Get、方法调用和语法错误；增加公开 API 使用指南 `docs/HOST_ADAPTER.md`。
+- 当前公开 Session 仍是首版边界：标准模块/完整项目装载、公开事件桥接、可注入宿主对象工厂、完整 Variant/数组/UDT 构造器及线程安全保证尚未提供。
+- 主要提交：`e8ee9791`、`3f8ffa50`、`98282928`、`d299139b`。
+- 尚未取得有效 Go Runner 测试日志；不能宣称 gofmt、定向测试、全量测试或 vet 通过。
+
 ### P5-06 — 统一 HostObject 调用契约与默认成员入口（2026-12-04，待 CI 验收）
 - 新增 `HostObject` 接口，统一类实例与 typed interface view 的成员读取、普通/命名方法调用、Property Let/Set、索引属性写入、默认成员查询及默认成员命名调用。
 - 新增 `HostObjectFromVariant`，宿主可从运行时 Object Variant 获取统一调用接口；非对象、Nothing 和不支持该契约的对象明确返回错误。
