@@ -535,8 +535,18 @@ type ProcedureArgument struct {
 	Missing   bool
 }
 
-// Session owns an isolated VBA evaluation context. Calls must be serialized by
-// the embedding application; concurrent use of one Session is not supported.
+// Session owns an isolated VBA evaluation context.
+//
+// A Session is not safe for concurrent use. The embedding application must
+// serialize every operation that touches the same Session, including module
+// registration, variable references, object activation, and procedure calls.
+// Use independent Sessions for independent concurrent VBA executions.
+//
+// This serialization requirement is separate from Host storage safety:
+// a HostObject or other adapter may be shared by multiple Sessions or by
+// non-GoVBA code. Such adapters must synchronize their own storage and define
+// how external modifications are coordinated. Session serialization does not
+// provide a transaction or isolation guarantee for shared Host state.
 type Session struct {
 	context *interpreter.EvaluationContext
 }
