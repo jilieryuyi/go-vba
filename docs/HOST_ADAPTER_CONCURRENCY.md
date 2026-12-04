@@ -106,7 +106,7 @@ type ArgumentReferenceLease interface {
 
 获取规则：
 
-- 同一非空 `ArgumentReferenceIdentity` 只向首个 wrapper 获取一次 lease；这与该 identity 的 Read/Write 代理保持一致。
+- 同一非空 `ArgumentReferenceIdentity` 只获取一次 lease。若首个 Read/Write 代理没有实现 lease 扩展，解释器会从同 identity 的其他 wrapper 中选择首个实现扩展者作为 lease provider；该 provider 必须保护同一 Host location。
 - 没有 identity 的引用按 supplied argument 位置视为独立 location。
 - 按稳定 key 排序获取，按逆序释放，降低多个 location 之间的锁顺序死锁风险。
 - 获取中途失败时，已成功获取的 lease 立即逆序释放，且不执行 Host Read/Write。
