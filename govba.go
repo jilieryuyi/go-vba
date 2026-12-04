@@ -724,4 +724,16 @@ func frontEndError(stage string, diagnostics []source.Diagnostic) error {
 	return fmt.Errorf("govba: %s failed: %s", stage, strings.Join(messages, "; "))
 }
 
-var _ HostObject = (*hostObject)(nil)
+var (
+	_ HostObject                    = (*hostObject)(nil)
+	_ interpreter.HostObject        = (*publicHostAdapter)(nil)
+	_ runtime.MemberReader          = (*publicHostAdapter)(nil)
+	_ runtime.MemberInvoker         = (*publicHostAdapter)(nil)
+	_ runtime.MemberLetWriter       = (*publicHostAdapter)(nil)
+	_ runtime.MemberSetWriter       = (*publicHostAdapter)(nil)
+	_ runtime.IndexedMemberLetWriter = (*publicHostAdapter)(nil)
+	_ runtime.IndexedMemberSetWriter = (*publicHostAdapter)(nil)
+	_ runtime.DefaultMemberInvoker  = (*publicHostAdapter)(nil)
+	_ runtime.DefaultMemberLetWriter = (*publicHostAdapter)(nil)
+	_ runtime.DefaultMemberSetWriter = (*publicHostAdapter)(nil)
+)
