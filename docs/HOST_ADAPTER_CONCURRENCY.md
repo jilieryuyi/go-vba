@@ -157,3 +157,20 @@ type VersionedArgumentReference interface {
 
 
 补偿 CAS 若返回 nil error 但空的新 token，同样属于契约违例。即使 Host 值可能已经恢复，也必须把该 location 记录为 rollback uncertainty：解释器无法确认新的版本状态，不能将该补偿报告为完全成功。
+
+
+## 14. 跨 wrapper 能力组合的额外约束
+
+同一 identity 的多个 wrapper 可以分别提供 staging 代理、lease provider、版本快照/CAS provider；解释器按参数顺序确定性选择各项可选能力。但这种能力协商**不自动证明**这些 wrapper 共享同一把锁、同一版本域或同一个宿主事务。
+
+Adapter 必须保证以下条件，否则不得让这些 wrapper 声明相同 identity：
+
+- 所有 wrapper 指向同一个逻辑存储位置，且 Read/Write 视图可互换；
+- lease provider 的 lease 覆盖版本快照 provider 与 CAS provider 所访问的同一底层存储；
+- versioned snapshot 返回的 token 必须由被选中的 CAS provider 理解，且 token 的比较与写入针对同一版本域；
+- 数组版本化快照的值、metadata 与 token 必须属于同一个原子快照；数组 CAS provider 必须提交到该快照对应的存储；
+- 若 wrapper 之间无法共享这些语义，应使用不同 identity，并通过宿主级事务协调，而不能依赖解释器 alias coalescing。
+
+解释器的确定性选择只消除“选中了哪个 wrapper”随 map 遍历变化的问题；它不能验证两个 Adapter wrapper 是否真的共享锁或事务上下文。Adapter 应在构造 wrapper 时建立共同的 storage/transaction handle，并在测试中验证 lease 持有期间版本快照与 CAS 均访问该 handle。
+
+新增回归覆盖 lease provider 与 scalar versioned provider 分属不同 alias wrapper 的组合：lease 在 Host 调用期间持有，版本化快照与 CAS 只执行一次，release 时确认 CAS 已完成。该测试验证调用顺序，不替代 Adapter 对共享底层存储的真实性保证。
