@@ -1243,7 +1243,7 @@ func (host *failingHostPropertyDispatch) InvokeDispatch(request runtime.Dispatch
 	return runtime.Variant{}, host.failure
 }
 
-func TestHostPropertyGetAndLetErrorsReachVBAErrObject(t *testing.T) {
+func TestHostPropertyGetLetSetErrorsReachVBAErrObject(t *testing.T) {
 	failure := runtime.NewHostError(4622, "The document is read-only", "Office.Document.Content", "office-help.chm", 91, fmt.Errorf("read-only document"))
 	host := &failingHostPropertyDispatch{failure: failure}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
