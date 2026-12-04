@@ -1,3 +1,12 @@
+## 2026-12-05 — Versioned array regression test cleanup
+
+- 将版本化数组回归测试尾部统一整理为多行 Go 语句，并修正 import 顺序与 fixture 字段对齐；提交 `d06a1f3`、`ab68ab2`。
+- 原子快照不一致测试已纳入：Bounds 元数据与真实 Array Value 不一致时，在执行 VBA 代码和提交 CAS 前拒绝。
+- 本轮仍未获得可用 CI 日志，Run #5890 失败，#5892 文档提交对应 run 尚待确认；当前不能宣称 gofmt 或测试通过。
+- 本地无法解析 github.com，不能 clone 仓库执行 gofmt/test/vet。
+
+---
+
 ## 2026-12-05 — Versioned Host array snapshot consistency
 
 - 在 `internal/interpreter/host_procedure_versioned_array_test.go` 新增不一致原子快照拒绝测试：Host 元数据与数组 Value 的实际 Bounds 不匹配时，必须在 VBA procedure 执行和 CAS 写回之前拒绝。
