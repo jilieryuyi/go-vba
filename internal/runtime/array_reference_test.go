@@ -73,7 +73,7 @@ func TestArrayArgumentMetadataValidatesObjectElementDeclaration(t *testing.T) {
 		},
 		{
 			name: "non-Nothing element default",
-			change: func(m *ArrayArgumentMetadata) { m.ElementDefault = Object(nil) },
+			change: func(m *ArrayArgumentMetadata) { m.ElementDefault = String("not Nothing") },
 		},
 	}
 	for _, test := range tests {
