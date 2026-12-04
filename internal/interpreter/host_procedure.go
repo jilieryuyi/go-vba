@@ -186,9 +186,14 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 					if !actualOK || !strings.EqualFold(actualName, enumName) || actualIdentity != enumIdentity { return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage Enum identity differs from declared metadata", ErrUnsupportedArgument, parameter.Name) }
 				}
 				if metadata.ElementDefault.Kind() == runtime.UserDefinedKind {
-					wantIdentity, wantErr := metadata.ElementDefault.UserDefinedTypeIdentity()
-					gotIdentity, gotErr := defaultValue.UserDefinedTypeIdentity()
-					if wantErr != nil || gotErr != nil || wantIdentity != gotIdentity { return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage UDT identity differs from declared metadata", ErrUnsupportedArgument, parameter.Name) }
+					wantName, wantNameErr := metadata.ElementDefault.UserDefinedTypeName()
+					gotName, gotNameErr := defaultValue.UserDefinedTypeName()
+					wantIdentity, wantIdentityErr := metadata.ElementDefault.UserDefinedTypeIdentity()
+					gotIdentity, gotIdentityErr := defaultValue.UserDefinedTypeIdentity()
+					if wantNameErr != nil || gotNameErr != nil || !strings.EqualFold(wantName, gotName) ||
+						wantIdentityErr != nil || gotIdentityErr != nil || wantIdentity != gotIdentity {
+						return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage UDT declaration differs from declared metadata", ErrUnsupportedArgument, parameter.Name)
+					}
 				}
 			}
 			stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex}
