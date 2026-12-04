@@ -240,3 +240,45 @@ func TestStandardProcedureByRefBindingPreflightsAllArguments(t *testing.T) {
 		t.Fatalf("label = %v, %v; want original string after rejected call", label, valueErr)
 	}
 }
+
+
+// ByVal array parameters receive an independent array value. Mutating an
+// element in the callee must not mutate the caller's dynamic array.
+func TestStandardProcedureByValArrayMutationDoesNotWriteBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardByValArray",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Overwrite",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByVal,
+					Dimensions: []*ast.ArrayBound{{}},
+				}},
+				Body: parseStatementsForContext("values(0) = 99"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"Dim values() As Long\nReDim values(0 To 0)\nvalues(0) = 10",
+	)); err != nil {
+		t.Fatalf("initialize caller array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Overwrite values")); err != nil {
+		t.Fatalf("invoke ByVal array procedure: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("values(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 10 {
+		t.Fatalf("caller values(0) = %v, %v; want 10 after callee mutation", got, numberErr)
+	}
+}
