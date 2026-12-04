@@ -1,3 +1,14 @@
+## 2026-12-04 — Class 数组事务与跨项目数组元素身份
+
+- 新增 Class 实例数组字段的多目标 ReDim/Erase 提交失败回滚测试：第二个字段 writer 失败时检查第一个字段的 bounds 和元素值恢复。
+- `arrayElementCellFromBase` 现在从数组默认元素继承 Enum declaration identity；写入 Enum 数组元素时按目标数组声明标记身份。
+- 新增跨 Project 同名 Enum 数组元素测试，确认写入后保留目标 Project 身份；新增跨 Project 同名 UDT 数组元素测试，确认 foreign UDT 被拒绝。
+- 生产提交 `c9cca1f`；测试提交 `6491c5f`、`3460a66`、`e76ff50`；测试 import 清理提交 `7d85ada`、`fb4f958`、`008268e`。
+- CI Run `47313373080` Failure，Job Steps 为空、日志 BlobNotFound；未运行本地 gofmt/go test/go vet，不作通过声明。
+- 下一步：验证数组元素 ByRef 的 Enum/UDT 身份保持、UDT 数组字段代理写回、二维 Preserve 和属性代理写入。
+ 
+---
+
 ## 2026-12-04 — 数组提交回滚与引用项目 Enum 数组身份
 
 - 新增两个多目标数组提交失败回滚测试：ReDim 和 Erase 的第二个 cell writer 故意失败，验证前一个数组的 bounds 与元素恢复。
