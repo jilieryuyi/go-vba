@@ -4302,3 +4302,11 @@
 - Added TestExternalDefaultPropertyPutRejectsParamArrayAsValueSlot and verified by assertion that the host is never dispatched.
 - Commits: 3ca1f268 (guard), 46930ec8 (test).
 - Next: proceed to context-sensitive implicit default-member coercion; first map current scalar conversion paths and preserve object identity/Set semantics.
+
+
+# 2026-12-04 New 表达式 Project Identity 端到端绑定
+
+- 已在 `main` 提交 `39dc2b7e`：`ast.NewExpression` 增加 `ProjectIdentity`；语义解析在 `ClassSymbol` 命中时绑定 `Symbol.ProjectIdentity`；解释器把身份编码进内部解析请求，`EvaluationContext.Resolve` 按身份调用 `NewClassInstanceByIdentity`。
+- 身份绑定优先于当前执行上下文的 Project Identity，解决 Consumer 代码通过引用项目构造同名 Class 时误选 Consumer/其他项目类的问题。Host Object Factory 仍保持最高优先级；未绑定身份的旧 AST 继续兼容旧解析。
+- 回归覆盖：语义解析身份绑定；执行项目为 `project.billing`、AST 绑定 `project.crm` 时，`New Customer` 必须实例化 CRM 类。
+- 下一步：把 Project Identity 绑定扩展到声明类型、成员访问、ByRef/ByVal 参数兼容与函数返回值的统一类型身份链；同时恢复可用 CI Runner，取得 gofmt、`go test ./...`、`go vet ./...` 的真实结果。在没有执行日志前不得宣称测试通过。
