@@ -4312,3 +4312,10 @@
 - 下一步：把 Project Identity 绑定扩展到声明类型、成员访问、ByRef/ByVal 参数兼容与函数返回值的统一类型身份链；同时恢复可用 CI Runner，取得 gofmt、`go test ./...`、`go vet ./...` 的真实结果。在没有执行日志前不得宣称测试通过。
 
 - 后续补充 `TestIdentityBoundNewExpressionKeepsHostFactoryPrecedence`，直接覆盖带 Project Identity 的 New AST 仍优先走 Host Object Factory；提交 `00fd8c6c`。格式整理提交为 `471b0b32`。
+
+
+# 2026-12-04 过程参数和局部符号 Project Identity
+
+- 已提交 `5172c999`：过程参数、过程局部变量及局部常量符号现在携带 `ProjectIdentity`、`ModuleName`、`DeclarationScope`。递归遍历过程控制流时显式传递所属模块和项目身份，确保嵌套块中的局部声明不丢失上下文。
+- 新增测试验证参数 `customer` 与嵌套 If 中的局部变量 `cached` 均继承 `Orders` 模块及当前 Project Identity，并归属同一个 ProcedureScope。测试格式整理提交 `3144c756`。
+- 后续应把 TypeReference 解析为明确的类型符号绑定，并基于绑定结果将 Object Identity 写入参数/局部变量运行时 cell；当前提交只补齐符号归属元数据，不代表 ByRef/ByVal 类型兼容已经完成。
