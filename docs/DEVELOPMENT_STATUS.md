@@ -1,3 +1,12 @@
+## 2026-12-05 — 事件订阅者参数隔离
+
+- 新增 `TestRaiseEventGivesEachSubscriberIndependentArgumentValues`（代码提交 `3afd8e5`）：第一个宿主订阅者替换收到的参数切片元素，第二个订阅者仍必须观察到原始事件值 41。
+- 该测试固定 `executeRaiseEvent` 对每个回调分别 Clone 参数 Variant 的隔离约束，避免订阅者通过修改参数切片污染后续回调。与 Automation ByRef 写回不同，此处验证的是普通事件分发的 ByVal/值隔离。
+- 本轮仅增加测试，未改生产代码；已复核 diff，尚未本地执行 Go 测试。
+- CI 验收待跟进；若无可诊断 job steps/logs，不得视为通过。
+
+---
+
 ## 2026-12-05 — 多个 WithEvents 订阅者的局部错误恢复
 
 - 新增 \`TestWithEventsLocalHandlerRecoveryDoesNotStopNextSubscriber\`（代码提交 \`8a71481\`）：同一事件源依次绑定两个真实 VBA WithEvents 接收者。第一个接收者通过 \`On Error GoTo Failed\` 捕获并恢复错误 779，随后继续处理事件参数；第二个接收者仍须收到同一次事件。
