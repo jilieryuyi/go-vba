@@ -10,8 +10,9 @@ import (
 // ExternalArgument is one source-level argument supplied to an imported
 // Automation member. An empty Name denotes a positional argument.
 type ExternalArgument struct {
-	Name  string
-	Value any
+	Name    string
+	Value   any
+	Missing bool
 }
 
 // BoundExternalArgument is one parameter slot after signature binding.
@@ -169,7 +170,7 @@ func (bound *BoundExternalMember) BindArguments(arguments []ExternalArgument) ([
 			continue
 		}
 		slots[parameterIndex].Value = argument.Value
-		slots[parameterIndex].Missing = false
+		slots[parameterIndex].Missing = argument.Missing
 		assigned[parameterIndex] = true
 	}
 	for _, index := range visible {
