@@ -503,3 +503,40 @@ func TestStandardModuleHostByRefWriteFailureRollsBackOriginalValue(t *testing.T)
 		t.Fatalf("Host reads/writes = %d/%d, want 1/2", reference.reads, reference.writes)
 	}
 }
+
+func TestStandardModuleHostParamArrayCollectsTrailingPositionalArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardHostParamArray",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "SumTail",
+				Parameters: []*ast.Parameter{
+					{Name: "base", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+					{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true},
+				},
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body: parseStatementsForContext("SumTail = base + values(0) + values(1)"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	result, updated, err := ctx.InvokePublicProcedureWithHostArguments("StandardHostParamArray", "SumTail", []HostCallArgument{
+		{Value: runtime.Long(10)},
+		{Value: runtime.Long(2)},
+		{Value: runtime.Long(4)},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host ParamArray procedure: %v", err)
+	}
+	if got, valueErr := result.Int64(); valueErr != nil || got != 16 {
+		t.Fatalf("ParamArray result = %v, %v; want 16", result, valueErr)
+	}
+	if len(updated) != 3 {
+		t.Fatalf("updated argument count = %d, want 3", len(updated))
+	}
+}
