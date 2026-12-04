@@ -725,3 +725,63 @@ func TestHostObjectFromVariantRejectsNonObjects(t *testing.T) {
 		t.Fatal("expected Nothing to be rejected")
 	}
 }
+
+func TestHostObjectDefaultMemberUsesUnifiedInvocationContract(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "HostDefaultItem",
+		Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: longType,
+				Body: parseStatementsForContext("Item = mValue + index"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mValue = newValue + index"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostDefaultItem"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostObject, err := HostObjectFromVariant(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name, err := hostObject.DefaultMemberName(); err != nil || name != "Item" {
+		t.Fatalf("default member = %q, err = %v; want Item", name, err)
+	}
+	updated, err := hostObject.AssignDefaultPropertyWithNamedArguments([]HostCallArgument{
+		{Name: "newValue", Value: runtime.Long(40)},
+		{Name: "index", Value: runtime.Long(2)},
+	}, ast.LetAssignment)
+	if err != nil {
+		t.Fatalf("assign default property: %v", err)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("default property write-back length = %d, want 2", len(updated))
+	}
+	result, _, err := hostObject.InvokeDefaultMemberWithNamedArguments([]HostCallArgument{
+		{Name: "index", Value: runtime.Long(2)},
+	})
+	if err != nil {
+		t.Fatalf("invoke default property: %v", err)
+	}
+	if number, _ := result.Int64(); number != 44 {
+		t.Fatalf("default property result = %d, want 44", number)
+	}
+}
