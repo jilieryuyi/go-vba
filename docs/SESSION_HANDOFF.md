@@ -1,3 +1,12 @@
+## 2026-12-04 — Host 数组实际存储的 UDT 名称校验
+
+- 提交 0237ff6：Host 数组快照验证 UDT 元素时，除 project-scoped identity 外，同时核对 UDT 声明名称。避免 malformed Host storage 使用相同 identity、不同类型名的 UDT Variant 绕过检查。
+- 提交 2af2634：抽取 `equalHostArrayElementDeclaration`，集中比较元素默认值携带的 Variant subtype、Enum 声明名称/identity、UDT 声明名称/identity。
+- 提交 8a56395：新增直接回归测试，覆盖 Enum 名称/identity 与 UDT 名称/identity 不一致，尤其覆盖“identity 相同但 UDT 名称不同”。
+- 尚未完成完整 Host ByRef array lifecycle 验收；当前 CI 没有分配 Runner，测试没有实际运行。
+
+---
+
 ## 2026-12-04 — Host 数组 ElementDefault 声明身份闭环
 
 - 提交 510b243：修复 Enum/UDT 数组 metadata 的身份不一致漏洞。此前 `ElementTypeIdentity` 可以匹配当前参数声明，但 `ElementDefault` 本身却携带另一个 Project 的 Enum/UDT identity；后续 storage 校验只对比 storage 与这个错误 default，可能错误放行。现在 preflight 同时校验 ElementTypeIdentity 与 ElementDefault 内部的声明名称/identity。
