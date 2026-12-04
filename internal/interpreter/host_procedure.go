@@ -82,9 +82,12 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		arrayMetadata[inputIndex] = metadata
 	}
 
-	// Reject incompatible aliases before the first Host read.
+	// Reject incompatible aliases before the first Host read. Array aliases
+	// must agree on their storage contract too: the same Host location cannot
+	// simultaneously describe different bounds or element declarations.
 	aliasType := make(map[string]string)
 	aliasName := make(map[string]string)
+	aliasArrayMetadata := make(map[string]runtime.ArrayArgumentMetadata)
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 {
 			continue
@@ -97,6 +100,12 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		if identified, ok := input.Reference.(runtime.ArgumentReferenceIdentity); ok {
 			identity := identified.ArgumentReferenceIdentity()
 			if identity != "" {
+				if metadata, isArray := arrayMetadata[inputIndex]; isArray {
+					if previous, exists := aliasArrayMetadata[identity]; exists && !equalHostArrayMetadata(previous, metadata) {
+						return runtime.Variant{}, updated, fmt.Errorf("%w: aliased ByRef array arguments %s and %s have incompatible Host storage metadata", ErrUnsupportedArgument, aliasName[identity], parameter.Name)
+					}
+					aliasArrayMetadata[identity] = metadata
+				}
 				typeKey := hostByRefParameterTypeKey(c, parameter)
 				if previous, exists := aliasType[identity]; exists && previous != typeKey {
 					return runtime.Variant{}, updated, fmt.Errorf("%w: aliased ByRef arguments %s and %s have incompatible declarations (%s versus %s); Host storage type is not declared", ErrUnsupportedArgument, aliasName[identity], parameter.Name, previous, typeKey)
@@ -288,4 +297,28 @@ func (c *EvaluationContext) newHostProcedureArrayReferenceCell(parameter *ast.Pa
 		if length, fixed, err := fixedStringLength(parameter.Type); err != nil { return nil, err } else if fixed { cell.arrayElementFixedStringLength = length }
 	}
 	return cell, nil
+}
+
+func equalHostArrayMetadata(left, right runtime.ArrayArgumentMetadata) bool {
+	if left.Fixed != right.Fixed ||
+		left.ElementDefault.Kind() != right.ElementDefault.Kind() ||
+		left.ElementTypeIdentity != right.ElementTypeIdentity ||
+		normalizeIdentifier(left.ObjectTypeName) != normalizeIdentifier(right.ObjectTypeName) ||
+		left.ObjectTypeIdentity != right.ObjectTypeIdentity ||
+		!equalHostArrayBounds(left.Bounds, right.Bounds) {
+		return false
+	}
+	if left.ElementDefault.Kind() == runtime.UserDefinedKind {
+		leftIdentity, leftErr := left.ElementDefault.UserDefinedTypeIdentity()
+		rightIdentity, rightErr := right.ElementDefault.UserDefinedTypeIdentity()
+		return leftErr == nil && rightErr == nil && leftIdentity == rightIdentity
+	}
+	leftEnumName, leftEnumIdentity, leftIsEnum := left.ElementDefault.EnumType()
+	rightEnumName, rightEnumIdentity, rightIsEnum := right.ElementDefault.EnumType()
+	if leftIsEnum || rightIsEnum {
+		return leftIsEnum && rightIsEnum &&
+			normalizeIdentifier(leftEnumName) == normalizeIdentifier(rightEnumName) &&
+			leftEnumIdentity == rightEnumIdentity
+	}
+	return true
 }
