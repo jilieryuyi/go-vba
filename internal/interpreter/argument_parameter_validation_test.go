@@ -1,9 +1,12 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestValidateProcedureParametersSharedRules(t *testing.T) {
@@ -119,5 +122,29 @@ func TestValidateProcedureParametersAcceptsExplicitByRefAndByVal(t *testing.T) {
 		if _, _, err := validateProcedureParameters(parameters, true); err != nil {
 			t.Fatalf("passing mode %d rejected: %v", mode, err)
 		}
+	}
+}
+
+
+func TestInvokeProcedureDeclarationRejectsInvalidPassingModeBeforeBody(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "InvalidPassingMode",
+		Parameters: []*ast.Parameter{{
+			Name: "value",
+			Type: &ast.TypeReference{Name: "Long"},
+			Passing: ast.PassingMode(2),
+		}},
+		Body: parseStatementsForContext("Err.Raise 5"),
+	}
+	_, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+		value: runtime.Long(1),
+	}})
+	if err == nil {
+		t.Fatal("expected invalid parameter declaration to be rejected")
+	}
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v; want ErrUnsupportedArgument", err)
 	}
 }
