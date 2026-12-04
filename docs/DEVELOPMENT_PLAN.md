@@ -1858,3 +1858,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 验证对象身份在 Automation Dispatch 边界保持不变。
 - [ ] 覆盖 Nothing、命名索引参数、Optional 索引参数及 ByRef 参数。
 - [ ] 补齐 Provider 对真实 Type Library DISPID_VALUE/default metadata 的映射测试。
+### P2-02-AUTOMATION-17 — Setter-only 默认成员属性
+- [x] 允许仅声明 Property Put 或 Property PutRef 的默认属性建立赋值 LValue。
+- [x] Setter-only 属性读取时返回明确的不支持错误，而不是 panic。
+- [x] 覆盖默认 Property PutRef 的赋值、索引参数和对象身份。
+- [ ] 覆盖仅 Property Put 的 Let 赋值及命名/Optional 索引参数。
