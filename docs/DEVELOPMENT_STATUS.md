@@ -1,3 +1,14 @@
+## 2026-12-05 — Non-error invocation panic payload observability
+
+- 新增 `TestHostProcedurePreservesNonErrorInvocationPanicPayloadAndLeaseReleaseFailure`：使用 string 类型的 Host Read panic payload，并同时注入 Lease release error，验证结构化 `HostArgumentInvocationPanicError.Value` 原样保留非 error payload，`errors.Is/errors.As` 仍可检索 cleanup failure，Lease 归零且无 Host 写回。
+- 该测试补齐与 error panic payload 测试的互补边界；非 error payload 不伪装为 error cause，也不丢失原始值。
+- 测试提交：`3daef0207be2d432f9111b2c3688080346aae308`；计划同步提交：`d17cf4afb2e463faed0bd8df834b1cfcb247404d`。
+- 本轮未在本地执行 Go 测试；CI 结果需以本轮提交对应的真实 workflow 为准。测试代码已提交不代表验收通过。
+- 当前 DEVELOPMENT_PLAN.md 复选框统计：`719/1171 = 61.4%`；这是登记任务交付率，不是 VBA 或 Office 兼容率。
+- 下一步：取得本轮 Go 1.23 CI 的真实 steps/logs；随后审查其他 panic wrapper 对非 error payload 的保留方式，并继续完成 P10 Host Adapter 组合故障矩阵。
+
+---
+
 ## 2026-12-05 — Invocation panic cause preserved through Lease cleanup wrapper
 
 - 修复 `HostArgumentInvocationPanicError.Unwrap`：与 acquisition panic wrapper 一致，改为多错误 unwrap；当 invocation 期间的原始 panic payload 是 error 时，`errors.Is` / `errors.As` 可同时遍历原始 panic cause 与 Lease cleanup failure。
