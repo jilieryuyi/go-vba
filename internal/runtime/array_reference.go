@@ -126,6 +126,16 @@ type ArrayArgumentReferenceIdentity interface {
 }
 
 
+// HostArgumentTransactionIdentity optionally identifies the concrete Host
+// transaction domain shared by an invocation lease and versioned array view.
+// Equal ByRef identities alone do not prove that two wrappers share a lock,
+// transaction, or version domain. When an adapter exposes both capabilities
+// through different wrappers, both wrappers must return the same non-empty
+// transaction identity. The value is opaque and scoped to the adapter.
+type HostArgumentTransactionIdentity interface {
+	HostArgumentTransactionIdentity() string
+}
+
 // VersionedArrayArgumentReference is an optional optimistic-concurrency
 // extension for Host-owned VBA arrays. ReadArrayWithMetadataAndVersion must
 // atomically return the array value, its complete declaration/storage metadata,
