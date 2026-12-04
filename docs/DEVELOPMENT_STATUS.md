@@ -1,3 +1,12 @@
+## 2026-12-05 — Host Array 元数据身份校验兼容性补充
+
+- 在上一轮 Enum/UDT 元素声明身份一致性校验基础上，补充 identity-less legacy 数组默认值的兼容性测试，确保 Runtime 不会在缺少可用身份的旧适配器场景中擅自推断 Project/Module 身份。
+- 测试提交：`c9ed613`。本轮未改变生产代码。
+- 代码验收仍待 CI；当前没有本提交对应的 Actions push run 返回，未本地执行 Go 工具链。
+- 登记任务完成率沿用上一轮统计口径；本轮仅补充兼容性验证，不新增计划任务。
+
+---
+
 ## 2026-12-05 — Host Array 元素声明身份一致性（CI 跟进）
 
 - 实现提交 `0a3ea04`，测试提交 `eb76948`。Runtime Validate 现在会拒绝 Enum/UDT 元素默认值携带的非空身份与 `ElementTypeIdentity` 不一致或缺失的元数据。
