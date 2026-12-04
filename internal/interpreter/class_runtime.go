@@ -960,20 +960,27 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 			}
 			continue
 		}
-		initial, kind, typed, err := c.variableDefault(field.Type)
+		initial, kind, typed, err := c.variableDefaultForType(field.Type, make(map[string]bool))
 		if err != nil {
 			return runtime.Variant{}, err
 		}
 		isArray := field.IsArray || len(field.Dimensions) > 0
 		if isArray {
-			arrayValue := runtime.UnallocatedArrayWithDefault(initial)
+			arrayElementInitial := initial.Clone()
+			if enumType, enumIdentity := c.declaredEnumType(field.Type); enumType != "" && arrayElementInitial.Kind() == runtime.LongKind {
+				arrayElementInitial, err = arrayElementInitial.WithEnumType(enumType, enumIdentity)
+				if err != nil {
+					return runtime.Variant{}, fmt.Errorf("declare class Enum array %s: %w", field.Name, err)
+				}
+			}
+			arrayValue := runtime.UnallocatedArrayWithDefault(arrayElementInitial)
 			fixed := len(field.Dimensions) > 0
 			if fixed {
 				bounds, boundsErr := c.evaluateArrayBounds(field.Dimensions)
 				if boundsErr != nil {
 					return runtime.Variant{}, fmt.Errorf("declare class array %s: %w", field.Name, boundsErr)
 				}
-				arrayValue, err = runtime.ArrayWithBounds(bounds, initial)
+				arrayValue, err = runtime.ArrayWithBounds(bounds, arrayElementInitial)
 				if err != nil {
 					return runtime.Variant{}, err
 				}
@@ -985,12 +992,17 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 				if err == nil {
 					cell.arrayFixed = fixed
 					cell.arrayDeclared = true
-					cell.arrayElementDefault = initial.Clone()
+					cell.arrayElementDefault = arrayElementInitial.Clone()
 					cell.arrayElementObjectType = c.declaredObjectType(field.Type)
 					cell.arrayElementObjectIdentity = c.declaredObjectIdentity(field.Type)
 					if enumType, enumIdentity := c.declaredEnumType(field.Type); enumType != "" {
 						cell.declaredEnumType = enumType
 						cell.declaredEnumIdentity = enumIdentity
+					}
+					if length, fixedLength, lengthErr := fixedStringLength(field.Type); lengthErr != nil {
+						return runtime.Variant{}, fmt.Errorf("declare class array %s: %w", field.Name, lengthErr)
+					} else if fixedLength {
+						cell.arrayElementFixedStringLength = length
 					}
 				}
 			}
@@ -1010,12 +1022,14 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 			storage.declaredObjectType = objectType
 			storage.declaredObjectIdentity = c.declaredObjectIdentity(field.Type)
 		}
-		if udtType := c.declaredUDTType(field.Type); udtType != "" {
+		if udtType := c.declaredUDTType(field.Type); udtType != "" && !isArray {
 			storage, storageErr := instance.fields.findVariable(field.Name)
 			if storageErr != nil {
 				return runtime.Variant{}, storageErr
 			}
 			storage.declaredUDTType = udtType
+			storage.declaredUDTIdentity = c.userTypeIdentity(udtType)
+			storage.allowIdentitylessUDT = c.acceptsIdentitylessHostUDT(udtType, storage.declaredUDTIdentity)
 		}
 		if definition.withEventsFields[normalizeIdentifier(field.Name)] {
 			storage, storageErr := instance.fields.findVariable(field.Name)
