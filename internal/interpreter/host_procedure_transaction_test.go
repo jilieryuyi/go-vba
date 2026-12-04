@@ -551,10 +551,24 @@ func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess(t
 	if first.metadataCalls+second.metadataCalls != 1 {
 		t.Fatalf("metadata calls = %d/%d, want one shared metadata snapshot", first.metadataCalls, second.metadataCalls)
 	}
-	assertHostArrayRestored(t, storage)
+	wantBounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	gotBounds, boundsErr := storage.value.ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(gotBounds, wantBounds) {
+		t.Fatalf("restored Host array bounds = %#v, %v; want %#v", gotBounds, boundsErr, wantBounds)
+	}
+	for index, want := range map[int64]int64{0: 10, 1: 20} {
+		got, getErr := storage.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatalf("read restored Host array element %d: %v", index, getErr)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("restored Host array element %d = %v, %v; want %d", index, got, numberErr, want)
+		}
+	}
 	wantMetadata := runtime.ArrayArgumentMetadata{
 		ElementDefault: runtime.Long(0),
-		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+		Bounds: wantBounds,
 	}
 	if !reflect.DeepEqual(storage.metadata, wantMetadata) {
 		t.Fatalf("restored Host array metadata = %#v, want %#v", storage.metadata, wantMetadata)
