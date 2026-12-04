@@ -1,3 +1,15 @@
+## 2026-12-05 — Scalar Lease/CAS transaction identity regression coverage
+
+- 扩展 `orderedVersionedScalarAlias` 与 `leaseOnlyScalarAlias` 测试 wrapper，使其显式暴露事务身份。
+- 修复原有跨 wrapper 能力组合成功用例：Lease 与 versioned scalar provider 使用相同的非空事务域。
+- 新增异事务域拒绝用例，验证在版本化 Read/CAS 和 VBA 写回之前拒绝；Host 值保持不变，Lease 正常释放。
+- 测试提交：`67a7b06328596b66987c34d7cdc04588d4d8d5b2`。
+- GitHub Actions Go 1.23 Run #6112 为 failure，但 job steps 返回空数组，下载日志接口返回 BlobNotFound；无法据此判断失败属于测试、编译还是 runner/日志基础设施。当前环境无法解析 github.com，未能本地 clone 执行 Go 测试。
+- 因此本轮测试已编写并触发 CI，但尚未获得可诊断的实际执行结果；不得标记验收通过。
+- 下一步：恢复可诊断 CI，执行定向测试、`go test ./...`、`go test -race ./...` 与 `go vet ./...`；再覆盖缺失/空事务身份及多位置混合回滚。
+
+---
+
 ## 2026-12-05 — Scalar versioned ByRef lease transaction identity
 
 - 修复 `InvokePublicProcedureWithHostArguments` 的标量 ByRef 版本化写回能力协商：当同一非空 ByRef identity 的 lease provider 与 `VersionedArgumentReference` 来自不同 alias wrapper 时，必须同时实现 `HostArgumentTransactionIdentity`，并返回相同的非空 transaction identity。
