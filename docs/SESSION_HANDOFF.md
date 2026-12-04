@@ -6751,3 +6751,11 @@
 - 下一步：继续覆盖嵌套错误处理器退出方式（Resume、Resume Next、GoTo 0）与调用方 handler 状态隔离；取得 CI 实际日志后再判断格式/编译/断言失败。
 
 - 最新 CI：Run #6096（Go 1.23）失败；Jobs API `steps=null` 且 `logs_url=null`。继续排查仍未获得 runner 输出；本轮新增测试没有本地执行证据。
+
+
+## 2026-12-05 — Callee On Error GoTo 0 isolation
+
+- 新增 `TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError`：子过程进入本地错误处理器后执行 `On Error GoTo 0`，再显式 Err.Raise 784。
+- 验证本地处理器已禁用，错误转交调用方处理器；调用方读取到 784 与完整 Source/Description，Resume Next 跳过失败调用，调用栈和 handler 状态恢复。
+- 测试提交：`d20090f476f35f0d3a5caeefccefe67e685a744b`。本轮未执行本地 gofmt/compile/test/race/vet。
+- 最近 CI Run #6096 的 job logs 下载返回 BlobNotFound，steps 为空；仍无 runner 日志证据。
