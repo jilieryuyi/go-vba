@@ -3800,3 +3800,5 @@
 - 新增测试：运行时全局常量和 Enum 限定成员读取、Enum identity 保留、常量不可赋值、项目引用图中向所有上下文传播，以及不支持常量载荷时不发生部分 callable binding 注册。
 - 实现提交：`8026723`、`3d2e262`、`7d95568`、`a2193a2`；测试提交：`c7adfb5`、`95121d6`。
 - 尚未在本地 Go 环境执行格式化或测试。需要运行 `gofmt -w internal/interpreter/context.go internal/interpreter/external_registry.go internal/interpreter/external_registry_test.go`、`go test ./internal/interpreter ./internal/semantic ./internal/typelib`、`go test ./...` 和 `go vet ./...`。GitHub Actions 若无 runner steps，不视为测试结果。
+
+- 后续边界修正：Enum 常量转换也接受 Byte 载荷（并检查其 32 位范围），避免无符号 8 位值被误判为非整数；提交 `5006237`。
