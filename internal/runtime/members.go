@@ -60,7 +60,8 @@ type NamedArgument struct {
 }
 
 // NamedMemberInvoker is the adapter contract for calls that may contain
-// named arguments. Implementations own parameter binding and ByRef write-back.
+// named arguments. Implementations own parameter binding; ByRef l-value
+// propagation is handled by a future reference-aware call contract.
 type NamedMemberInvoker interface {
-	InvokeMemberWithNamedArguments(name string, arguments []NamedArgument) (Variant, []NamedArgument, error)
+	InvokeMemberWithNamedArguments(name string, arguments []NamedArgument) (Variant, error)
 }
