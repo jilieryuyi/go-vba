@@ -1,3 +1,14 @@
+## 2026-12-05 — 本轮交付：Host ByRef 回滚错误断言与 CI Runner 复核
+
+- 已检查默认分支：仅发现 `main`，继续直接在 `main` 上工作。
+- 最新代码提交 `5ee62f1fea917b117a6262d0e204a7c1059d5bb4` 修正 `errors.As` 的目标类型：`HostArgumentRollbackError.Unwrap` 暴露指针，因此断言目标必须为 `*HostArgumentRollbackError`。
+- 对应 Actions Run `47379429632`（#5375）报告 failure；Job `145203213465` 返回 `steps=null`、`logs_url=null`，没有测试实际执行的证据。已请求重跑该 Job，GitHub 接受请求；随后查询暂未返回可检查的 Job。当前不得把该提交标记为测试通过，也不能把 failure 归因于源码。
+- 本轮审查确认：真实 VBA 源码到 Host Dispatch 已覆盖方法调用、索引属性 Get/Let、Property Set、ByRef 写回、同变量 ByRef alias 共享及 ByVal/ByRef 隔离；Host 参数事务入口另有多位置提交快照、失败恢复和错误聚合测试。它们仍都需要可诊断 Go 1.23 执行结果。
+- 下一批优先补齐 VBA 源码驱动的 Host Dispatch 写回失败/恢复失败路径，并继续检查 Runner 启动故障；在获得可信执行结果前，不扩大“已通过”范围。
+- 架构边界不变：GoVBA 负责 VBA 语言与运行时；Office 文档模型继续由宿主通过 Adapter 提供。
+
+---
+
 ## 2026-12-05 — Host ByRef 回滚错误断言类型修正
 
 - 将 `errors.As` 目标修正为 `*HostArgumentRollbackError`，与 `HostArgumentWriteError.Unwrap() []error` 实际暴露的错误动态类型一致。
