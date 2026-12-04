@@ -73,6 +73,15 @@ type ArgumentReference interface {
 	Write(Variant) error
 }
 
+// ArgumentReferenceIdentity is an optional extension implemented by host references
+// that can identify the same caller-owned storage across multiple arguments.
+// The identity must be stable and non-empty for the duration of one invocation.
+// References without this interface (or with an empty identity) are treated as
+// distinct storage locations for backward compatibility.
+type ArgumentReferenceIdentity interface {
+	ArgumentReferenceIdentity() string
+}
+
 // NamedArgument preserves the source name and position of an Automation call
 // argument. An empty Name denotes a positional argument. Reference is optional;
 // when supplied, ByRef parameters bind directly to that caller-owned storage.
