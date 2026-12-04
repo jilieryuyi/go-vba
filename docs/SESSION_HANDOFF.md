@@ -1,3 +1,13 @@
+# 2026-12-05 — Host 事务错误链完善
+
+- Host 写回错误实现 Go 多错误展开，主写入失败与所有恢复失败均参与 `errors.Is` / `errors.As` 遍历。
+- 每项 `HostArgumentRollbackError` 继续 unwrap 到 Host adapter 原始错误，保留错误链的可诊断性。
+- 集成测试增加 `errors.As` 提取回滚失败对象的断言。
+- 提交：`aaea4c2`、`3c51f44`、`f34f5d5`。CI 仍受 GitHub runner/job 无 steps 问题影响，没有本地测试结果。
+- 下一步：设计事务协调能力时区分单引用恢复与多引用原子事务；不要让普通引用接口隐式承诺事务性，也不要把多个独立引用的 Commit 失败伪装成全局原子回滚。
+
+---
+
 # 2026-12-05 — Host ByRef 事务错误结构化
 
 - Host 写回失败改为 `*HostArgumentWriteError`，含 `InputIndex`、`Cause`、`RollbackErrors`，并实现 `Unwrap()`；上层可通过标准 errors API 检查底层错误。
