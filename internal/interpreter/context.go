@@ -2259,6 +2259,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			if i != len(procedure.Parameters)-1 || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
 				return runtime.Variant{}, fmt.Errorf("%w: invalid ParamArray parameter %s", ErrUnsupportedArgument, parameter.Name)
 			}
+			if argument.value.Kind() != runtime.ArrayKind {
+				return runtime.Variant{}, fmt.Errorf("%w: ParamArray parameter %s requires an array value, got %s", ErrUnsupportedArgument, parameter.Name, argument.value.Kind())
+			}
 			if err := frame.Declare(parameter.Name, argument.value, false); err != nil {
 				return runtime.Variant{}, err
 			}
