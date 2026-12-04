@@ -539,6 +539,9 @@ type versionedHostArgumentReference struct {
 	externalUpdateBeforeCompare bool
 	compareCalls int
 	externalUpdateOnCall int
+	emptyReadVersion bool
+	emptyWriteVersion bool
+	compareError error
 }
 
 func (r *versionedHostArgumentReference) Read() (runtime.Variant, error) {
@@ -553,11 +556,14 @@ func (r *versionedHostArgumentReference) Write(value runtime.Variant) error {
 }
 
 func (r *versionedHostArgumentReference) ReadWithVersion() (runtime.Variant, string, error) {
-	return r.value.Clone(), fmt.Sprintf("%d", r.version), nil
+	version := fmt.Sprintf("%d", r.version)
+	if r.emptyReadVersion { version = "" }
+	return r.value.Clone(), version, nil
 }
 
 func (r *versionedHostArgumentReference) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
 	r.compareCalls++
+	if r.compareError != nil { return "", r.compareError }
 	if r.externalUpdateBeforeCompare || (r.externalUpdateOnCall > 0 && r.compareCalls == r.externalUpdateOnCall) {
 		r.externalUpdateBeforeCompare = false
 		r.value = runtime.Long(99)
@@ -569,6 +575,7 @@ func (r *versionedHostArgumentReference) CompareAndWrite(expected string, value 
 	r.value = value.Clone()
 	r.version++
 	r.writes++
+	if r.emptyWriteVersion { return "", nil }
 	return fmt.Sprintf("%d", r.version), nil
 }
 
@@ -706,4 +713,84 @@ func TestHostProcedureFindsVersionedCapabilityOnAliasedReference(t *testing.T) {
 	if target.version != 1 || target.writes != 1 {
 		t.Fatalf("version/writes = %d/%d, want 1/1", target.version, target.writes)
 	}
+}
+
+
+func TestHostProcedureRejectsEmptyInitialVersionToken(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostEmptyInitialVersion",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	reference := &versionedHostArgumentReference{value: runtime.Long(4), emptyReadVersion: true}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostEmptyInitialVersion", "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, runtime.ErrHostArgumentVersionTokenInvalid) {
+		t.Fatalf("invoke error = %v, want invalid version token", err)
+	}
+	if reference.compareCalls != 0 || reference.writes != 0 {
+		t.Fatalf("compare/writes = %d/%d, want 0/0", reference.compareCalls, reference.writes)
+	}
+}
+
+func TestHostProcedureReportsEmptyPostWriteVersionTokenAsInconsistent(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostEmptyPostWriteVersion",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	reference := &versionedHostArgumentReference{value: runtime.Long(4), emptyWriteVersion: true}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostEmptyPostWriteVersion", "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, runtime.ErrHostArgumentVersionTokenInvalid) {
+		t.Fatalf("invoke error = %v, want invalid version token", err)
+	}
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) || !writeFailure.StorageMayBeInconsistent() {
+		t.Fatalf("write error = %#v, want potentially inconsistent Host state", writeFailure)
+	}
+	if len(writeFailure.RollbackErrors) != 1 || writeFailure.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback errors = %#v, want uncertainty for current location", writeFailure.RollbackErrors)
+	}
+	if got, _ := reference.value.Int64(); got != 5 {
+		t.Fatalf("Host value = %d, want committed value 5 (unknown token prevents safe compensation)", got)
+	}
+}
+
+func TestHostProcedureVersionedCompareErrorDoesNotMutateLocation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostVersionedCompareError",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	compareErr := errors.New("adapter rejected compare-and-write")
+	reference := &versionedHostArgumentReference{value: runtime.Long(4), compareError: compareErr}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostVersionedCompareError", "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, compareErr) { t.Fatalf("invoke error = %v, want adapter error", err) }
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) { t.Fatalf("invoke error type = %T, want *HostArgumentWriteError", err) }
+	if writeFailure.StorageMayBeInconsistent() { t.Fatal("unexpected rollback failure for a CAS operation that did not mutate") }
+	if got, _ := reference.value.Int64(); got != 4 { t.Fatalf("Host value = %d, want unchanged 4", got) }
 }
