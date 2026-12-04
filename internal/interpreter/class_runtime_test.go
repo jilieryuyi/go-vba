@@ -1661,6 +1661,7 @@ func TestClassArrayFieldsPreserveEnumAndUDTElementIdentity(t *testing.T) {
 	}
 	enumType := &ast.TypeReference{Name: "Color"}
 	udtType := &ast.TypeReference{Name: "Point"}
+	fixedStringType := &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("3")}
 	acceptEnum := &ast.ProcedureDeclaration{
 		Kind: ast.SubProcedure, Name: "AcceptColors",
 		Parameters: []*ast.Parameter{{Name: "values", Type: enumType, Passing: ast.ByRef, IsArray: true}},
@@ -1669,15 +1670,21 @@ func TestClassArrayFieldsPreserveEnumAndUDTElementIdentity(t *testing.T) {
 		Kind: ast.SubProcedure, Name: "AcceptPoints",
 		Parameters: []*ast.Parameter{{Name: "values", Type: udtType, Passing: ast.ByRef, IsArray: true}},
 	}
+	acceptCodes := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure, Name: "AcceptCodes",
+		Parameters: []*ast.Parameter{{Name: "values", Type: fixedStringType, Passing: ast.ByRef, IsArray: true}},
+	}
 	holderModule := &ast.Module{
 		Name: "TypedArrayHolder", Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "colors", Type: enumType, IsArray: true},
 				{Name: "points", Type: udtType, IsArray: true},
+				{Name: "codes", Type: fixedStringType, IsArray: true},
 			}},
 			acceptEnum,
 			acceptUDT,
+			acceptCodes,
 		},
 	}
 	if err := ctx.RegisterClassModuleWithIdentity("project.shared", holderModule); err != nil {
@@ -1725,6 +1732,17 @@ func TestClassArrayFieldsPreserveEnumAndUDTElementIdentity(t *testing.T) {
 	}
 	if _, err := ctx.invokeProcedureDeclaration(acceptUDT, nil, []procedureArgument{{cell: udtCell, value: mustCurrentValue(t, udtCell)}}); err != nil {
 		t.Fatalf("ByRef UDT array field should preserve its declaration identity: %v", err)
+	}
+
+	codesCell, err := instance.arrayFieldCell("codes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if codesCell.arrayElementFixedStringLength != 3 {
+		t.Fatalf("fixed String array element length = %d, want 3", codesCell.arrayElementFixedStringLength)
+	}
+	if _, err := ctx.invokeProcedureDeclaration(acceptCodes, nil, []procedureArgument{{cell: codesCell, value: mustCurrentValue(t, codesCell)}}); err != nil {
+		t.Fatalf("ByRef fixed-length String array field should preserve its element length: %v", err)
 	}
 }
 
