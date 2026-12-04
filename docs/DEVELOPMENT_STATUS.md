@@ -6445,3 +6445,5 @@
 - ByRef dynamic-array lifecycle coverage: added a regression for caller-visible `ReDim Preserve`, element writes, `UBound`, `Erase`, and subsequent reallocation through ByRef procedure parameters. Commit: `5a48342`. Devlog: `docs/DEVLOG_2026-12-04_BYREF_ARRAY_LIFECYCLE.md`.
 
 - ByRef array forwarding and handled-error coverage: nested `ForwardGrow -> Grow` verifies `ReDim Preserve` write-back across procedure frames; a handled subscript error test verifies completed writes, bounds, caller continuation, and frame restoration. Commits: `4bf5142`, `49bc54a`. Devlog: `docs/DEVLOG_2026-12-04_BYREF_ARRAY_FORWARDING_ERRORS.md`.
+
+- Aliased ByRef array coverage: the same dynamic array passed to two ByRef parameters is mutated and resized through both aliases; caller-visible element values and bounds are asserted. Commit: `2f814ca`. Devlog: `docs/DEVLOG_2026-12-04_ALIASED_BYREF_ARRAYS.md`.
