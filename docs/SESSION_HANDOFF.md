@@ -1,3 +1,13 @@
+## 2026-12-05 — Reject Lease providers without transaction identity capability
+
+- 新增数组负向测试 `TestHostProcedureRejectsArrayLeaseWithoutTransactionIdentityCapability`：Lease alias 不实现 `runtime.HostArgumentTransactionIdentity`，versioned array alias 声明事务身份；调用必须以 `ErrUnsupportedArgument` 拒绝，且拒绝前不执行数组 snapshot/CAS，Lease 必须释放。
+- 新增标量负向测试 `TestHostProcedureRejectsScalarLeaseWithoutTransactionIdentityCapability`：Lease alias 缺少事务身份接口，而 versioned scalar alias 声明事务身份；调用必须拒绝，versioned provider 不得读取或 CAS，Host 值保持不变，Lease 释放。
+- 两个测试分别提交：数组 `a48051ad6ddcb251707d32a273317554dfc718fc`；标量 `50bc271c17ad218ee13f5df03af8adb6cc92037a`。
+- CI Runs #6131/#6132 仍为 failure；Jobs API 返回 `steps=null`、`logs_url=null`，无法确认具体失败步骤。尚无本地 Go 执行结果，因此测试验收未完成。
+- 下一步：跨类型 transaction identity mismatch 组合矩阵，以及多 Lease release 错误的聚合边界检查。
+
+---
+
 ## 2026-12-05 — Mixed Array + Scalar Lease/Versioned capability composition
 
 - 新增 `TestHostProcedureCombinesArrayAndScalarLeasesInOneTransaction`（`internal/interpreter/host_procedure_versioned_array_test.go`）：一次 VBA 调用包含数组 Lease alias + versioned array alias，以及标量 Lease alias + versioned scalar alias；每组 alias 使用独立 ByRef identity，但都声明相同的非空 Host transaction identity。
