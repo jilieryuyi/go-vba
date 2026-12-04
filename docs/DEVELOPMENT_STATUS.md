@@ -1,3 +1,18 @@
+## 2026-12-05 — Host Adapter 写回阶段 panic 补偿
+
+- 发现 Host Adapter 在事务写回阶段直接 panic 时，旧流程只会释放 invocation lease，未进入普通 Write error 的补偿路径；这会让已部分变更的 Host location 留在未知状态。
+- 新增 `HostArgumentAdapterPanicError` 与 `callHostAdapterWrite`，覆盖 legacy Write、Versioned CompareAndWrite、VersionedArray CompareAndWriteArray，以及各自的 rollback 调用。
+- legacy Write panic：纳入当前 location 的 best-effort 原值补偿；补偿若再次 panic，记录结构化 rollback error，继续处理其余 rollback。
+- Versioned CAS panic：提交结果未知，禁止使用旧 version token 盲目 CAS 回滚；以 `HostArgumentRollbackError` 标记该 location 可能不一致。普通 CAS 返回错误仍遵守接口保证的“不修改 Host”语义。
+- `HostArgumentAdapterPanicError.Unwrap` 暴露 panic payload 本身若为 error 时的错误链。
+- 新增两项回归：legacy Write 修改后 panic 并成功恢复；versioned CAS 模拟提交后 panic，验证不执行旧 token 重试且明确报告存储不一致。
+- 提交：`8777670e0b70fc833034ebfeac740919017d6b58`（实现）、`543bede6e17475cd3f3d7ba824c9c481db3be7b6`（测试）、`75c5566d042ebf4cff665da1f0e96d58ff6f70f8`（错误链）、`70df418768a6406cc180e5ae929eb5a1b81c5e0c`（计划）。
+- CI Run `47427801035` 为 failure；Jobs API 仍返回 `steps=null`、`logs_url=null`，未取得可诊断执行日志。尚未获得编译/测试通过证据，本轮不得标记验收通过。
+- 当前计划复选框统计：`652/1081 = 60.3%`；这是任务登记交付率，不是 VBA/Office 兼容率。
+- 下一步：覆盖多个 location 中前序 CAS 已提交、后序 legacy Write panic 的组合补偿；补齐数组 CAS panic 和 rollback panic 专项回归；修复/恢复 CI runner 后完成 gofmt、全量测试、race 与 vet。
+
+---
+
 ## 2026-12-05 — Host invocation panic 与 lease cleanup 双重错误保留
 
 - 在 Host ByRef 调用入口补齐 panic 清理语义：若 Host 调用阶段发生 panic，且 lease release callback 同时失败，解释器现在 panic 一个 `HostArgumentInvocationPanicError`，通过 `Value` 保留原始 panic payload，通过 `CleanupError` 保留结构化 `HostArgumentLeaseReleaseError`。
