@@ -438,10 +438,11 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			externalType := &library.Types[typeIndex]
 			if externalType.Kind == typelib.KindInterface || externalType.Kind == typelib.KindDispatch || externalType.Kind == typelib.KindCoClass {
 				key := normalizeIdentifier(externalType.Name)
-				if !seenObjectTypes[key] {
-					seenObjectTypes[key] = true
-					pendingObjectTypes = append(pendingObjectTypes, pendingObjectType{key: key, name: externalType.Name})
+				if seenObjectTypes[key] {
+					return fmt.Errorf("external type library registration: duplicate object type %s across registered libraries", externalType.Name)
 				}
+				seenObjectTypes[key] = true
+				pendingObjectTypes = append(pendingObjectTypes, pendingObjectType{key: key, name: externalType.Name})
 			}
 			for memberIndex := range externalType.Members {
 				member := &externalType.Members[memberIndex]
@@ -537,6 +538,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			}
 			if existing, ok := current.externalObjectTypes[item.key]; ok && !strings.EqualFold(existing, item.name) {
 				return fmt.Errorf("external type library registration: object type %s conflicts with registered type %s", item.name, existing)
+			}
+			if _, exists := current.externalEnums[item.key]; exists {
+				return fmt.Errorf("external type library registration: object type %s conflicts with a registered Enum", item.name)
 			}
 		}
 		for _, item := range pending {
