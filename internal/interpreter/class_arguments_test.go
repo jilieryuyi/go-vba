@@ -849,6 +849,10 @@ func TestInvalidClassMethodArgumentShapeDoesNotEvaluateEarlierArguments(t *testi
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "sequence", Type: longType}}},
 			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Sequence", ReturnType: longType,
+				Body: parseStatementsForContext("Sequence = sequence"),
+			},
+			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure, Name: "NextValue", ReturnType: longType,
 				Body: parseStatementsForContext("sequence = sequence + 1\nNextValue = sequence"),
 			},
