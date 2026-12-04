@@ -1,11 +1,17 @@
 package interpreter
 
 import (
-	"errors"\n\t"testing"
+	"errors"
+	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+var (
+	_ runtime.NamedIndexedMemberLetWriter = (*classInstance)(nil)
+	_ runtime.NamedIndexedMemberSetWriter = (*classInstance)(nil)
 )
 
 func TestIndexedPropertyLetByRefFixedLengthStringValueParameter(t *testing.T) {
