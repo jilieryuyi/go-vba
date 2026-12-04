@@ -1,3 +1,14 @@
+## 2026-12-04 — 下一轮：UDT/Enum identity 与 ByRef 类型签名
+
+- ByRef alias preflight 已提交：5b18ac8；冲突矩阵测试：d123d60、6f78843、947e072；Runtime identity 契约注释：e481202；对未归一化数组 bounds / 固定长度 String 表达式进一步 fail closed：d066de5。
+- 当前同一非空 ArgumentReferenceIdentity 的 ByRef 参数必须声明类型签名一致，冲突在 Host 引用 Read 前拒绝。测试覆盖 Long/Double、Long/Variant、Object/Variant、Long scalar/array，并断言 Read/Write 为 0。
+- 下一步不要只比较类型名：研究现有 declared UDT / Enum identity resolver，把 Project identity 纳入 ByRef type key。若暂时无法无歧义解析，遇到自定义类型 alias group 应保守拒绝，不可将跨 Project 同名类型视为相同。
+- 对数组 bounds 与固定长度 String 长度表达式，目前使用 AST 节点身份保守拒绝不同声明节点；下一步可评估安全的常量规范化，无法静态证明相同时继续 fail closed。
+- 后续补充真实 VBA 源码 parse/execute 的 ByRef alias 测试，以及 Host Adapter 端可选 storage type metadata 的设计评估。
+- CI Run 47356968625 / Job 145123971151 failure；steps/logs_url 均缺失，日志 BlobNotFound。本地未运行 Go 工具链，不能声称测试通过。
+
+---
+
 ## 2026-12-04 — 下一轮：完善 Host ByRef 声明类型契约
 
 - 本轮提交 5b18ac8：在 Host 引用 Read 之前，按 ArgumentReferenceIdentity 对同一物理位置的 ByRef 形参声明类型做预检；无 Host 静态类型元数据时，只允许声明签名一致的 alias group。
