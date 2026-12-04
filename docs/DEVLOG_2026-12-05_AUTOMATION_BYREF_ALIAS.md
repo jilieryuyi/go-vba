@@ -22,3 +22,13 @@
 
 
 - CI 追踪补充：代码提交 `facbb73`、`dc792a6`、`1bcd4de`、`7d3b88f` 及开发日志提交 `e3fdbe3` 均触发 Actions，但对应 Run #5495、#5496、#5497、#5498、#5500 为 failure。检查 Run #5498 / #5500 的 Go 1.23 Job，均返回 `steps=[]`、`logs_url=null`；日志下载返回 BlobNotFound。失败仍不可诊断，不能归因于源码，也不能标记测试通过。需要先修复或更换 CI Runner/作业初始化环境，再验收。
+
+
+## 2026-12-05 — Host ByRef 数组别名元数据单次采样
+
+- 修改 `InvokePublicProcedureWithHostArguments`：在读取 Host 数组值之前，先根据非空 `ArgumentReferenceIdentity` 缓存 `ArrayArgumentMetadata` 快照。同一稳定身份的多个参数只调用一次 `ArrayMetadata()`，随后分别针对各自 VBA 参数声明执行校验。
+- 每个参数槽仍保存独立的 metadata 防御性副本；无稳定身份的引用不跨槽缓存，避免把未知别名错误合并。
+- 此修改仅减少同一存储身份的重复元数据采样，不改变后续数组值 Read、VBA staging、写回顺序及 rollback 语义。
+- 提交：`6bcb94a`。
+- 验收：Actions Run #5503 failure；Go 1.23 Job 返回 `steps=[]`、`logs_url=null`，无可诊断日志。本轮未本地运行 Go 工具链，不能宣称测试通过。
+- 后续：补充跨 wrapper 相同 identity 的 ArrayMetadata 单次调用集成测试；并覆盖同一 identity 绑定到不兼容 Bounds/Fixed/ElementTypeIdentity 声明时，在任何 Host Read 前拒绝。
