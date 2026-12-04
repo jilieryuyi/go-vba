@@ -1,3 +1,14 @@
+# 2026-12-04 外部 Type Library 调用参数预检统一
+
+- `EvaluationContext.evaluateExternalArguments` 现在在执行任何 VBA 实参表达式前，先构造结构描述并调用 `semantic.BoundExternalMember.BindArguments`；该绑定器是外部 Automation 调用的命名参数、位置参数、重复参数、Optional、ParamArray 结构校验来源。
+- 保留按源码顺序求值和 ByRef 引用捕获，预检通过后才读取实参；避免未知名称、重复名称、命名参数后跟位置参数等结构错误触发前置实参副作用。
+- 新增 `TestExternalArgumentPreflightRejectsMalformedCallsBeforeEvaluation`，覆盖三类错误并验证 `NextValue()` 未被执行。
+- 提交：`875342e3`（外部调用预检复用 semantic binder）、`9b3c1edd`（回归测试）。
+- CI 仍有 runner 无法启动的系统性故障；此前 job 记录没有 runner、steps 和 logs，代码未获得可验证的 gofmt/test/vet 结果。不得将该状态记作通过。
+- 下一步：消除 `evaluateExternalArguments` 中第二套可见参数位置映射，令语义绑定器输出可复用的源码实参到参数槽位计划；再统一外部 Property Put/PutRef 的赋值参数合并与索引预检。
+
+---
+
 # 2026-12-04 Class Module 调用统一参数规划
 
 - 本轮在 `classInstance.invokeCall` 中移除独立的命名参数/位置参数映射、Optional 缺省处理及 ParamArray 分配逻辑，改为复用 `validateProcedureParameters`、`planProcedureArgumentPositions`、`bindProcedureArgumentValue` 与 `bindOptionalProcedureArgument`。
