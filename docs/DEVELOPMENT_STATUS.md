@@ -1,3 +1,10 @@
+## CI 复核 — 2026-12-05 深层错误传播测试
+
+- 代码提交 `abf0215e5b65c362920007099981f8a4602c5027` 对应 Actions Run `47383600997`（#5410），Go 1.23 Job `145217921511` 返回 failure，但 `steps=null`、`logs_url=null`，未提供可诊断日志。
+- 已请求重跑，API 接受后新 Job `145218416600` 仍返回 failure，依旧没有步骤和日志。当前不能据此判断新增测试失败，也不能宣称通过；需要获得可诊断的 runner 输出后才能验收。
+
+---
+
 ## 2026-12-05 — 深层未处理错误传播与活动 Handler 重入边界
 
 - 新增 `TestCallerGoToHandlerReceivesUnhandledErrorFromNestedCallee`：叶子过程触发带有 Number/Source/Description 的错误 713，中间过程不处理，调用方过程通过 `On Error GoTo` 接管，并验证 `Resume Next` 后继续执行。
