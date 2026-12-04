@@ -393,3 +393,45 @@ func TestUDTArrayFieldAssignmentRejectsForeignProjectThroughLValue(t *testing.T)
 		t.Fatalf("failed assignment modified existing UDT array field: got %v, want 1", got)
 	}
 }
+
+
+func TestUDTArrayParameterIdentityValidationChecksEveryElement(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	model, err := project.New("UDTArrayParameterOwner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	model.GUID = "{UDT-ARRAY-PARAMETER-OWNER}"
+	if err := ctx.SetProjectIdentity(model.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "ArrayParameterOwner",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	own := runtime.UserDefinedValueWithIdentity("Record", ctx.userTypeIdentity("Record"), map[string]runtime.Variant{
+		"Value": runtime.Long(1),
+	})
+	foreign := runtime.UserDefinedValueWithIdentity("Record", "{FOREIGN-UDT-DECLARATION}", map[string]runtime.Variant{
+		"Value": runtime.Long(2),
+	})
+	mixed, err := runtime.ArrayWithLowerBound([]runtime.Variant{own, foreign}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateUDTArrayElementIdentities(ctx, mixed, "Record", ctx.userTypeIdentity("Record")); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("mixed-identity UDT array validation = %v, want ErrUDTTypeMismatch", err)
+	}
+	valid, err := runtime.ArrayWithLowerBound([]runtime.Variant{own, own}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateUDTArrayElementIdentities(ctx, valid, "Record", ctx.userTypeIdentity("Record")); err != nil {
+		t.Fatalf("same-identity UDT array validation: %v", err)
+	}
+}

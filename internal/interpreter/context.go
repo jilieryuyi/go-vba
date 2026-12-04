@@ -2398,6 +2398,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 							return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires UDT %s (%s), got %s (%s)", ErrUDTTypeMismatch, parameter.Name, udtType, expectedIdentity, actual, actualIdentity)
 						}
 					}
+						if err := validateUDTArrayElementIdentities(c, argument.value, udtType, expectedIdentity); err != nil {
+							return runtime.Variant{}, fmt.Errorf("ByRef array parameter %s: %w", parameter.Name, err)
+						}
 					if length, fixed, lengthErr := fixedStringLength(parameter.Type); lengthErr != nil {
 						return runtime.Variant{}, lengthErr
 					} else if fixed && argument.cell.arrayElementFixedStringLength != length {
