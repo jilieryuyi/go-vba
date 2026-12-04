@@ -968,3 +968,105 @@ End Sub
 		t.Fatalf("Host arguments did not preserve both ByRef references")
 	}
 }
+
+
+type parsedHostMixedPassingDispatch struct {
+	byValObserved int64
+	byValFlag bool
+	byRefFlag bool
+}
+
+func (*parsedHostMixedPassingDispatch) VBATypeName() string { return "IParsedHostMixedPassingDispatch" }
+
+func (host *parsedHostMixedPassingDispatch) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if !strings.EqualFold(request.MemberName, "MutateMixed") || request.InvokeKind != runtime.DispatchInvokeMethod {
+		return runtime.Variant{}, fmt.Errorf("unexpected dispatch %s %s", request.MemberName, request.InvokeKind)
+	}
+	if len(request.Arguments) != 2 {
+		return runtime.Variant{}, fmt.Errorf("MutateMixed got %d arguments, want 2", len(request.Arguments))
+	}
+	byVal, byRef := request.Arguments[0], request.Arguments[1]
+	host.byValFlag = !byVal.ByReference && byVal.Reference == nil
+	host.byRefFlag = byRef.ByReference && byRef.Reference != nil
+	var err error
+	host.byValObserved, err = byVal.Value.Int64()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if !host.byRefFlag {
+		return runtime.Variant{}, fmt.Errorf("second argument did not preserve ByRef metadata: %+v", byRef)
+	}
+	current, err := byRef.Reference.Read()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if got, valueErr := current.Int64(); valueErr != nil || got != 7 {
+		return runtime.Variant{}, fmt.Errorf("initial ByRef value = %v, %v; want 7", current, valueErr)
+	}
+	if err := byRef.Reference.Write(runtime.Long(31)); err != nil {
+		return runtime.Variant{}, err
+	}
+	// Re-read the ByVal argument after the ByRef write. It must remain the
+	// call-time value rather than becoming an alias of the caller's variable.
+	if got, valueErr := byVal.Value.Int64(); valueErr != nil || got != 7 {
+		return runtime.Variant{}, fmt.Errorf("ByVal snapshot changed after ByRef write: %v, %v; want 7", byVal.Value, valueErr)
+	}
+	return runtime.Empty(), nil
+}
+
+func TestHostByValAndByRefMixedPassingFromParsedVBAProcedure(t *testing.T) {
+	host := &parsedHostMixedPassingDispatch{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{PARSED-HOST-MIXED-PASSING}", Version: "1.0", LCID: "0"},
+		Name: "ParsedHostMixedPassing",
+		Types: []typelib.Type{{Name: "IParsedHostMixedPassingDispatch", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "MutateMixed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{
+				{Name: "snapshot", Type: "Long", Direction: typelib.DirectionIn},
+				{Name: "live", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+			},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+		t.Fatalf("register Host mixed-passing method: %v", err)
+	}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("counter", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+
+	source := `Option Explicit
+Public Sub MutateMixed(ByVal target As Object, ByVal snapshot As Long, ByRef live As Long)
+    target.MutateMixed snapshot, live
+End Sub
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("HostMixedPassingModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register parsed VBA module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("MutateMixed(obj, counter, counter)")); err != nil {
+		t.Fatalf("execute parsed mixed-passing procedure: %v", err)
+	}
+	value, err := ctx.Resolve("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 31 {
+		t.Fatalf("counter after mixed Host call = %v, %v; want 31", value, valueErr)
+	}
+	if host.byValObserved != 7 || !host.byValFlag || !host.byRefFlag {
+		t.Fatalf("Host passing metadata/snapshot = %+v; want ByVal snapshot 7 and distinct ByRef reference", host)
+	}
+}
