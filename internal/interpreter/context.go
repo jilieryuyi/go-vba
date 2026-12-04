@@ -114,6 +114,7 @@ type EvaluationContext struct {
 	callStack              []runtime.ErrorFrame
 	projectReferences      map[string]*EvaluationContext
 	externalMembers        map[string]map[string]map[string]*semantic.BoundExternalMember
+	externalObjectTypes    map[string]string
 	externalEnums          map[string]externalEnumRuntime
 	pendingCallSite        source.Span
 	random                 *rand.Rand
@@ -142,6 +143,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		errState:            &errState{},
 		projectExecution:    NewProjectExecutionCoordinator(),
 		externalMembers:     make(map[string]map[string]map[string]*semantic.BoundExternalMember),
+		externalObjectTypes: make(map[string]string),
 		random:              rand.New(rand.NewSource(1)),
 	}
 	_ = context.registerBuiltInObjectFactories()
@@ -1163,8 +1165,12 @@ func (c *EvaluationContext) declaredObjectType(reference *ast.TypeReference) str
 		return ""
 	default:
 		if c != nil {
-			if _, exists := c.classes[normalizeIdentifier(reference.Name)]; exists {
+			key := normalizeIdentifier(reference.Name)
+			if _, exists := c.classes[key]; exists {
 				return reference.Name
+			}
+			if externalName, exists := c.externalObjectTypes[key]; exists {
+				return externalName
 			}
 		}
 	}
@@ -1234,6 +1240,9 @@ func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference,
 	}
 	key := normalizeIdentifier(reference.Name)
 	if _, exists := c.classes[key]; exists {
+		return runtime.Nothing(), runtime.NothingKind, false, nil
+	}
+	if _, exists := c.externalObjectTypes[key]; exists {
 		return runtime.Nothing(), runtime.NothingKind, false, nil
 	}
 	declaration := c.lookupUserType(reference.Name)
