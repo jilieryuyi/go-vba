@@ -1,3 +1,13 @@
+## 2026-12-04 — 项目启动引用图装配原子性补强
+
+- `NewEvaluationContextFromProject` 现在先只读预检全部引用项目可达图，再在新上下文内注册全部本地模块，最后才加入共享执行协调器/引用图。
+- 避免第二个引用已冻结或模块注册失败时，首个外部项目上下文被意外重绑定。
+- 新增测试覆盖：后续冻结引用导致启动失败时，前序引用 coordinator 保持不变。
+- 修复 `37cc4dc07a3011aee6e3f309bafdd000e174c8fb`；测试 `a739c82277e3f1338a4afb9123307248194b9b88`、`aca81703ad58bb560db49f9620eeb4b0b23d631d`；顺序修复 `b422b59df7c1f67f6f78ae733fea4d303fbb1a1b`。尚未执行本地 Go 测试，CI 待有效 Runner。
+- 后续优先：跨项目 UDT 依赖自动导入与类型身份装配；引用上下文身份一致性校验；测试运行后再完成该工作包验收。
+
+---
+
 ## 2026-12-04 — 已验证项目到解释器运行时的启动入口
 
 - 新增 `interpreter.NewEvaluationContextFromProject(model, referencedContexts)`：先运行 `semantic.ValidateProjectSemantics`，成功后设置 `Project.Identity()`，按 `Project.Modules` 顺序注册模块，并按引用别名接入已加载 VBA 项目的 EvaluationContext。
