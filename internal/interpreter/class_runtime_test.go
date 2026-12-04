@@ -2853,3 +2853,41 @@ func TestHostByRefParameterTypeKeySeparatesSameNamedTypesAcrossProjects(t *testi
 		}
 	}
 }
+
+
+func TestHostByRefParameterTypeKeyForClassUsesOwningModuleScope(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	callerModule := &moduleRuntime{module: &ast.Module{Name: "Caller"}, projectIdentity: "caller.project"}
+	ctx.currentModule = callerModule
+	makeClass := func(projectID string) *classDefinition {
+		return &classDefinition{
+			projectIdentity: projectID,
+			module: &ast.Module{
+				Name: "Widget",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{
+					&ast.EnumDeclaration{Access: ast.PrivateAccess, Name: "Mode", Members: []*ast.EnumMember{{Name: "Ready"}}},
+					&ast.UserTypeDeclaration{Name: "Payload", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+				},
+			},
+		}
+	}
+	classA := makeClass("project.alpha")
+	classB := makeClass("project.beta")
+	for _, typeName := range []string{"Mode", "Payload"} {
+		parameter := func() *ast.Parameter {
+			return &ast.Parameter{Type: &ast.TypeReference{Name: typeName}, Passing: ast.ByRef}
+		}
+		keyA := hostByRefParameterTypeKeyForClass(ctx, classA, parameter())
+		keyB := hostByRefParameterTypeKeyForClass(ctx, classB, parameter())
+		if keyA == keyB {
+			t.Fatalf("class-owned %s declarations from different projects share a key: %q", typeName, keyA)
+		}
+		if strings.Contains(keyA, "unresolved-") || strings.Contains(keyB, "unresolved-") {
+			t.Fatalf("class-owned %s declaration did not resolve: A=%q B=%q", typeName, keyA, keyB)
+		}
+	}
+	if ctx.currentModule != callerModule {
+		t.Fatal("class declaration scope leaked into caller evaluation context")
+	}
+}
