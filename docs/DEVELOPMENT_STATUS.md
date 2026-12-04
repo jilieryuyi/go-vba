@@ -5,7 +5,7 @@
 - 传统名称索引暂时仍是解释器现有成员/类型检查路径的主要入口。若不同项目导入同名 Class，注册会返回包含双方 Project Identity 的明确冲突，而不是覆盖既有 Class 或产生不确定绑定。当前尚未实现同名 Class 并存；身份索引是迁移基础，不代表整个运行时已经身份隔离。
 - 批量 Class 注册失败回滚现在同时清理名称索引和身份索引，避免留下半注册的身份记录。
 - 新增身份索引测试：大小写不敏感的精确身份查找、错误 Project Identity 不得命中、按身份构造对象，以及跨项目同名 Class 的显式冲突和失败后状态完整性。
-- 最新 Actions Run `47295462325` 的 Job `144913807484` 为 failure，但 `steps` 与 `logs_url` 均为空；未执行本地 Go 命令，不能声称 gofmt/go test/go vet 通过。
+- 最新已完成 Actions Run `47295635641` 的 Job `144914393666` 为 failure，但 `steps` 与 `logs_url` 均为空；后续文档提交对应 Run `47295647131` 尚处于 queued。未执行本地 Go 命令，不能声称 gofmt/go test/go vet 通过。
 
 ---
 
