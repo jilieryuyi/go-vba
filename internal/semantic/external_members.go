@@ -3,6 +3,7 @@ package semantic
 import (
 	"fmt"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
@@ -10,7 +11,7 @@ import (
 // an imported type-library type. The returned Symbol keeps the original
 // metadata pointers so adapters can inspect signatures without copying them.
 func (p *ProjectScopes) ResolveExternalMember(moduleName, typeName, memberName string) (*Symbol, error) {
-	resolved, err := p.ResolveTypeReference(moduleName, &astTypeReference(typeName))
+	resolved, err := p.ResolveTypeReference(moduleName, &ast.TypeReference{Name: typeName})
 	if err != nil {
 		return nil, err
 	}
