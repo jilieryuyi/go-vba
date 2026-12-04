@@ -70,7 +70,7 @@ func String(v string) Value       { return Value{inner: runtime.String(v)} }
 // Decimal constructs an exact VBA Decimal value.
 func Decimal(v *big.Rat) (Value, error) {
 	value, err := runtime.Decimal(v)
-	return Value{inner: value}, err
+	return Value{inner: value.Clone()}, err
 }
 
 // Object wraps a public HostObject as a VBA object Variant.
@@ -79,6 +79,12 @@ func Object(v HostObject) Value {
 		return Nothing()
 	}
 	return Value{inner: runtime.ObjectValue(v)}
+}
+
+// Clone returns a deep copy of language-owned payloads while preserving
+// object identity, matching VBA Variant copy semantics.
+func (v Value) Clone() Value {
+	return Value{inner: v.inner.Clone()}
 }
 
 // Kind reports the VBA subtype without exposing the internal Kind type.
@@ -111,7 +117,7 @@ func ArrayWithBounds(bounds []ArrayBound, initial Value) (Value, error) {
 		}
 	}
 	value, err := runtime.ArrayWithBounds(internalBounds, initial.inner)
-	return Value{inner: value}, err
+	return Value{inner: value.Clone()}, err
 }
 
 // UserDefinedValue constructs a UDT-like value with the supplied named fields.
@@ -235,7 +241,7 @@ func (o *hostObject) SetMember(name string, value Value) error {
 func publicValues(values []Value) []runtime.Variant {
 	out := make([]runtime.Variant, len(values))
 	for i, value := range values {
-		out[i] = value.inner
+		out[i] = value.inner.Clone()
 	}
 	return out
 }
@@ -269,7 +275,7 @@ func publicArguments(arguments []interpreter.HostCallArgument) []CallArgument {
 	for i, argument := range arguments {
 		out[i] = CallArgument{
 			Name:  argument.Name,
-			Value: Value{inner: argument.Value},
+			Value: Value{inner: argument.Value.Clone()},
 		}
 	}
 	return out
