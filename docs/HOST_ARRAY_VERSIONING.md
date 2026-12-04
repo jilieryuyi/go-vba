@@ -86,6 +86,14 @@ type VersionedArrayArgumentReference interface {
 - 所有 alias 均不支持新接口时，继续使用当前 metadata snapshot + Read + Write 路径，行为保持兼容。
 - Adapter 同时支持 lease 和版本化数组时，解释器可在 lease 生命周期内继续使用版本化接口；这不构成跨 location 原子事务。
 
+## 5.1 Lease 与版本化数组视图的共同事务域
+
+- `ArgumentReferenceIdentity` 只用于 ByRef alias 分组，不代表 wrapper 共享锁、事务或版本域。
+- Adapter 若通过不同 alias wrapper 暴露 `ArgumentReferenceLease` 与 `VersionedArrayArgumentReference`，两个 wrapper 必须实现 Runtime 的 `HostArgumentTransactionIdentity`，并返回相同的非空 opaque transaction identity。
+- 解释器在读取版本化数组快照前完成该校验；缺失或不一致时拒绝调用，不进入 VBA，也不执行 CAS。
+- 该标识描述的是同一个底层事务/同步域，不要求 Go wrapper 指针相同；Adapter 仍负责保证 lease 生命周期覆盖快照、条件写入及补偿。
+- 不支持共同事务身份的 legacy Adapter 继续使用既有兼容路径；当一次调用确实组合 lease 与版本化数组视图时，不允许把“相同 ByRef identity”当作共同事务域的替代证明。
+
 ## 6. 错误模型
 
 至少区分：
