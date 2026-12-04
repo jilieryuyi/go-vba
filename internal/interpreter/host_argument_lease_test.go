@@ -15,6 +15,7 @@ type leaseAwareHostReference struct {
 	value runtime.Variant
 	events *[]string
 	held int
+	writes int
 	acquireErr error
 }
 
@@ -28,6 +29,7 @@ func (r *leaseAwareHostReference) Write(value runtime.Variant) error {
 		return errors.New("Host reference write occurred without its invocation lease")
 	}
 	*r.events = append(*r.events, "write:"+r.identity)
+	r.writes++
 	r.value = value.Clone()
 	return nil
 }
