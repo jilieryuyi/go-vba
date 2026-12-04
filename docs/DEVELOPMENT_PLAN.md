@@ -1852,3 +1852,9 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 不带括号的隐式默认属性值转换及链式默认成员表达式。
 - [ ] 多接口继承中的默认成员冲突检测和确定性解析。
 - [ ] Go 1.23 CI 实际执行 gofmt、go test ./...、go vet ./... 并通过。
+### P2-02-AUTOMATION-16 — Default Property Set 对象引用写回
+- [x] `Set object(args) = objectRef` 选择 Property PutRef。
+- [x] 验证索引参数与最终 rhs 参数正确 dispatch。
+- [x] 验证对象身份在 Automation Dispatch 边界保持不变。
+- [ ] 覆盖 Nothing、命名索引参数、Optional 索引参数及 ByRef 参数。
+- [ ] 补齐 Provider 对真实 Type Library DISPID_VALUE/default metadata 的映射测试。
