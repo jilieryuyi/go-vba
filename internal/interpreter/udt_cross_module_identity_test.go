@@ -267,7 +267,7 @@ func TestCrossModulePrivateUDTVariantPropertyGetArrayRejectsSameNamedForeignElem
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	caller := &ast.Module{
 		Name: "VariantPropertyArrayCaller",
-			Declarations: []ast.Declaration{
+		Declarations: []ast.Declaration{
 			&ast.UserTypeDeclaration{
 				Name: "Record", Access: ast.PrivateAccess,
 				Fields: []*ast.VariableDeclarator{udtField("Value", "Long")},
