@@ -6749,3 +6749,12 @@
 - 后续扩展：`InvokePublicProcedure` 也已迁移到 `planHostProcedureArgumentPositions`，因此源码入口、ProjectProcedureArgument 入口和 HostCallArgument 入口现在共享同一套位置/命名参数映射与 Required/Optional/ParamArray 预检。ProjectProcedureArgument 的 ByRef cell 读取仍在规划完成后执行。提交：`c1ea699`。
 
 - 兼容性补正：共享规划输入新增 `HasReference`，保留原 Project/Host 桥接规则：Missing 占位符不能同时携带引用。两种桥接均传递引用存在状态，并新增对应规划器测试。提交：`6239939`、`d340a86`、`c68ccbe`、`99b0e3a`。
+
+## 2026-12-04 — Host ByRef 数组不支持路径的预检副作用修复
+
+- `InvokePublicProcedureWithHostArguments` 原先在完成参数槽位规划后，会先读取 Host ByRef 数组引用，再在创建临时变量 cell 前拒绝数组参数；这会让明确不支持的调用产生不必要的 Host Read 副作用。
+- 已将 ByRef 数组形态拒绝前移到 alias 类型预检阶段，保证此类调用在任何 Host Read/Write 前失败。
+- 新增 `TestStandardModuleHostByRefArrayRejectsBeforeReadingHostReference`，断言拒绝时 Host reads/writes 均为 0；共享规划器测试补充 ParamArray 不可命名传入。
+- 提交：`7b3e214`、`8f445e7`、`41b8291`。
+- Host ByRef 数组本身仍未实现；下一阶段需定义可选 Host 数组引用元数据契约，不能仅凭 `Variant.ArrayKind` 推断宿主数组的声明类型、维度契约和元素类型。
+- 本地无 Go 工具链测试结果；CI Runner 状态待确认。
