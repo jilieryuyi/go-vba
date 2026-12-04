@@ -2633,3 +2633,4 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 复核并修正新增 VersionedArray 并发 fixture 的字段格式对齐。
 - [ ] 取得 Actions Run #6007 的 annotation/log，定位 3 秒内失败原因；当前 Jobs steps 为空，logs 下载返回 BlobNotFound。
 - [ ] 在 Go 1.23 环境执行 gofmt、定向并发测试、全量测试、race 和 vet；在真实执行前不标记验收完成。
+- 并发测试新增精确 token 递进和 Bounds 元数据稳定性断言；提交 `38028a902bdc26690c9d7587f6d35acf4fbc4d35`。
