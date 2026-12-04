@@ -588,3 +588,45 @@ func TestUnallocatedVariantArrayParameterPassingPreservesAllocationOwnership(t *
 		})
 	}
 }
+
+
+func TestExplicitArrayParameterRankRejectsMismatchedActualRank(t *testing.T) {
+	for _, passing := range []struct {
+		name string
+		mode ast.PassingMode
+	}{
+		{name: "ByVal", mode: ast.ByVal},
+		{name: "ByRef", mode: ast.ByRef},
+	} {
+		t.Run(passing.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.Execute(parseStatementsForContext("Dim values() As Variant\nReDim values(0 To 1, 0 To 1)")); err != nil {
+				t.Fatalf("declare two-dimensional actual array: %v", err)
+			}
+			cell, err := ctx.Variables.findVariable("values")
+			if err != nil {
+				t.Fatal(err)
+			}
+			value, err := cell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "AcceptOneDimension",
+				Parameters: []*ast.Parameter{{
+					Name: "items",
+					Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+					Passing: passing.mode,
+					IsArray: true,
+					Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("3")}},
+				}},
+			}
+			if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+				cell: cell, value: value,
+			}}); err == nil {
+				t.Fatalf("%s accepted a two-dimensional actual array for an explicitly one-dimensional parameter", passing.name)
+			}
+		})
+	}
+}
