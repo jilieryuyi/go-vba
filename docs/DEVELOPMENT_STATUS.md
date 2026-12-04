@@ -6767,3 +6767,5 @@
 - 新增 `internal/runtime/array_reference_test.go`，覆盖元数据校验、bounds 防御性复制、动态未分配数组和非法声明形态。
 - 提交：`9c90c22`、`60e2456`。
 - 注意：本提交仅建立 runtime 契约，尚未把 Host ByRef 数组接入标准模块/类过程执行与写回；现有入口继续在读取前拒绝，避免对外宣称已支持数组传参。
+
+- 安全性补正：`ArrayArgumentMetadata.Validate()` 最初通过 `ArrayWithBounds` 验证 bounds，会在预检时分配完整数组；已改为调用纯计数校验 `arrayElementCount`，避免恶意/超大 bounds 触发不必要内存分配，并增加超过 runtime 元素上限的测试。提交：`86e3133`、`5bf5ca9`。
