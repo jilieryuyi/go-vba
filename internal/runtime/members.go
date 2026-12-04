@@ -1,4 +1,7 @@
-package runtime\n\nimport "errors"\npackage runtime
+package runtime
+
+import "errors"
+package runtime
 
 // MemberReader exposes a readable member on an opaque host object. Names are
 // VBA identifiers and are matched case-insensitively by the adapter.
@@ -148,4 +151,9 @@ type VersionedArgumentReference interface {
 	ReadWithVersion() (value Variant, version string, err error)
 	CompareAndWrite(expectedVersion string, value Variant) (newVersion string, err error)
 }
-\n\n// ErrHostArgumentVersionConflict is returned by a versioned Host argument\n// reference when CompareAndWrite observes a token different from the expected\n// snapshot. The operation must leave the Host value unchanged.\nvar ErrHostArgumentVersionConflict = errors.New("Host ByRef argument version conflict")\n
+
+
+// ErrHostArgumentVersionConflict is returned by a versioned Host argument
+// reference when CompareAndWrite observes a token different from the expected
+// snapshot. The operation must leave the Host value unchanged.
+var ErrHostArgumentVersionConflict = errors.New("Host ByRef argument version conflict")
