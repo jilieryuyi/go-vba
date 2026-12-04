@@ -1,0 +1,66 @@
+// Package project organizes parsed VBA modules into project-level containers.
+package project
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/parser"
+	"github.com/jilieryuyi/go-vba/internal/source"
+)
+
+// ModuleSource is one source unit supplied to the project loader. Name and Kind
+// are project metadata (for example, a .bas module name or .cls class name);
+// Path is retained for diagnostics and source navigation.
+type ModuleSource struct {
+	Name string
+	Kind ast.ModuleKind
+	Path string
+	Text string
+}
+
+// LoadSources lexes and parses every source module, then publishes the Project
+// only when all modules are valid. Input order is preserved. No partially
+// populated Project escapes when a source or module registration fails.
+func LoadSources(name, guid string, sources []ModuleSource) (*Project, []source.Diagnostic, error) {
+	staging, err := New(name)
+	if err != nil {
+		return nil, nil, err
+	}
+	staging.GUID = strings.TrimSpace(guid)
+
+	var diagnostics []source.Diagnostic
+	parsed := make([]*ast.Module, 0, len(sources))
+	for index, input := range sources {
+		moduleName := strings.TrimSpace(input.Name)
+		if moduleName == "" {
+			return nil, diagnostics, fmt.Errorf("project loader: source %d has an empty module name", index)
+		}
+		if _, exists := staging.FindModule(moduleName); exists {
+			return nil, diagnostics, fmt.Errorf("project loader: duplicate module %q", moduleName)
+		}
+
+		tokens, lexDiagnostics := lexer.New(input.Text).Scan()
+		diagnostics = append(diagnostics, lexDiagnostics...)
+		module, parseDiagnostics := parser.New(tokens).ParseModule(moduleName, input.Kind)
+		diagnostics = append(diagnostics, parseDiagnostics...)
+		if module == nil {
+			return nil, diagnostics, fmt.Errorf("project loader: parser returned no AST for module %q", moduleName)
+		}
+		parsed = append(parsed, module)
+	}
+
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Severity == source.SeverityError {
+			return nil, diagnostics, nil
+		}
+	}
+	for index, module := range parsed {
+		if _, err := staging.AddModule(module, sources[index].Path); err != nil {
+			return nil, diagnostics, fmt.Errorf("project loader: register module %q: %w", module.Name, err)
+		}
+	}
+	return staging, diagnostics, nil
+}
