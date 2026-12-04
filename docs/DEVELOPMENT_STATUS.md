@@ -1,3 +1,9 @@
+### P4-16 — 普通过程与属性索引参数共享声明校验（2026-12-04，待 CI 验收）
+- 新增 `argument_parameter_validation.go`：统一校验参数声明中的 Optional 顺序、Optional 无默认值时必须为 Variant、Required 参数数量，以及 ParamArray 的位置/类型/传递模式约束。
+- 普通 Sub/Function 调用改为使用共享校验器；Property Let/Set 在校验索引参数声明时复用同一规则，并明确禁止 ParamArray 索引参数。Setter 最终值参数仍按独立规则校验。
+- 新增 `argument_parameter_validation_test.go`，覆盖合法 Required+Optional、Optional Variant/Missing、Optional 后接 Required、非 Variant Optional 无默认值、合法末尾 ParamArray，以及属性索引拒绝 ParamArray。
+- 相关提交：`7338f623`、`604cb92e`、`36507fd6`、`37f8022c`；待 CI 验收。
+
 ### P4-15 — 普通过程与属性 Setter 共享参数槽位解析（2026-12-04，待 CI 验收）
 - 新增 `internal/interpreter/argument_binding_slots.go`，抽取命名参数位置查找与下一个未分配位置参数槽位查找。
 - 普通 Sub/Function 调用与 Property Let/Set 的 AST 参数绑定现已复用同一组纯解析函数。
