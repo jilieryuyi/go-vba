@@ -1,3 +1,15 @@
+# 2026-12-04 跨 Project 同名 Public UDT 冲突回滚
+
+- 新增 `TestReferencedPublicUDTImportRejectsSameNameFromDifferentProjectsAtomically`。
+- 构造两个独立 Project，各自导出同名 Public `SharedRecord`；第二个类型还依赖 `ExtraRecord`。
+- 先导入第一个 Project 的 UDT，再尝试导入第二个 Project 的同名 UDT。
+- 验证冲突被拒绝，原声明指针与 Project Identity 保持不变，并且第二个导入过程中暂存的 `ExtraRecord` 不会泄漏到 EvaluationContext。
+- 代码提交：`3575a98`（测试初版）；`26f4597`（加强为含嵌套依赖的回滚验证）。
+- 本轮未执行本地 gofmt、`go test ./...`、`go vet ./...`；测试尚未验收。
+- 下一步：继续覆盖不同 Project 同名 UDT 的限定解析和引用链路，随后跟进 CI 的快速失败及 Annotation。
+
+---
+
 # 2026-12-04 CI 复查补记
 
 - `d12200c` 对应 Run `47326967781` 已结束，结论 failure。
