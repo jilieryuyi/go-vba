@@ -6351,3 +6351,13 @@
 - 最新测试提交：e976b02d42cc6cf95234f96bb0124740b634d40f。
 - 最近 Go 1.23 Actions #5844 为 failure，但 job steps/logs 不可用；尚未获得可确认的编译/测试结果。
 - 后续重点：对空 token、CAS 返回空新 token、CAS 普通错误、数组 versioned metadata snapshot 分别增加契约测试与接口设计；同时解决 CI 日志不可用问题。
+
+
+## 最新交接 — Version token contract errors
+
+- 新增 runtime.ErrHostArgumentVersionTokenInvalid，初始空 token 会阻止过程执行。
+- 若 Adapter 的 CompareAndWrite 实际写入却返回空 token，解释器无法安全 CAS 回滚，因此将该位置作为潜在不一致项记录在 HostArgumentWriteError.RollbackErrors 中。
+- 普通 CAS error 按接口契约应不修改存储；测试覆盖该语义。
+- 最新测试提交：40c6476cac4efd1e8705c3610761ba290bde1b1a。
+- CI #5851 failure 但无 job steps/logs（BlobNotFound），尚无可确认的 Go 测试结果。
+- 下一步：覆盖多个位置中前序回滚 CAS 返回空 token 的部分不一致报告；继续设计数组 metadata/value 版本化快照。
