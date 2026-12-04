@@ -2074,7 +2074,7 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] Optional 默认常量表达式与 ByRef 形参的缺省绑定：默认值在被调过程局部生效，不要求 Host 引用，后续显式 ByRef 参数仍正常写回。
 - [x] ParamArray 零个 extras、多个 extras 与拒绝按名称绑定 ParamArray；非法命名参数在读取任何 ByRef Host 引用前拒绝。
 - [ ] ParamArray 命名参数约束之外的语法级/真实 VBA 源码端到端覆盖仍需补齐。
-- [ ] Host ByRef alias 声明类型预检需经 Go 1.23 CI 验收；跨 Project 同名 UDT/Enum 的 resolver integration、数组 bounds、固定长度 String 长度表达式仍需补齐。现已接入现有 UDT/Enum/Class 声明身份解析；未解析的自定义类型按 AST 节点身份 fail closed（13f0261、c2079e7）。
+- [ ] Host ByRef alias 声明类型预检需经 Go 1.23 CI 验收；跨 Project 同名 UDT/Enum 的真实 Host 调用集成、数组 bounds、固定长度 String 长度表达式仍需补齐。现已接入 UDT/Enum/Class 声明身份解析，并为类过程预检恢复所属模块词法作用域（13f0261、c2079e7、5efd71f、d38381b、e574df9）。
 - [ ] 通过真实 VBA 源码驱动的 Host 成员调用/索引属性调用测试验证别名、返回参数快照和失败恢复边界；当前直接 Host API 已覆盖 Property Get/Let/Set 的 ByRef 索引参数别名，真实 VBA 源码驱动和失败恢复边界仍待补。
 - **当前进展：** Runtime 契约 ArgumentReferenceIdentity、Interpreter 共享暂存实现已提交（1f3396e、6f0083f）；清理重复旧 staging 路径（412ac2f）；Property Get/Let/Set 同引用索引参数测试（47ba8d8、f606e2d）；写回失败、回滚失败上报和过程错误不提交测试（a73fc15、ac0aa5e）；Optional 省略与 ParamArray extras 组合测试（aba65d3）；显式 Missing 不触碰 Host 引用的修复/测试（693dab3、630d913）。Optional 默认表达式、ParamArray 空 extras/命名绑定边界测试提交（32309f9、98baf33）；Host ByRef alias 类型预检与冲突矩阵（5b18ac8、d123d60、6f78843、e481202、947e072、d066de5）。CI Run 47356968625 failure，Job 无 steps/logs；不能判定 Go 测试执行情况。
 - **验收：** 定向测试、全量 `go test ./...`、`go vet ./...` 通过；对 Host 无法表达引用身份的情况记录明确限制。
