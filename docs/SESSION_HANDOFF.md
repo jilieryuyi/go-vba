@@ -1,3 +1,13 @@
+# 2026-12-05 — 已解析 VBA 源码驱动 Host Property Set 与 ByRef 写回
+
+- 新增 `TestIndexedHostPropertySetFromParsedVBAProcedure`：真实 VBA 过程执行 `Set target.Item = value`，验证 Host 收到 `DispatchInvokePropertyPutRef` 且对象值作为属性 RHS 传递。
+- 新增 `TestHostByRefParameterWriteBackFromParsedVBAProcedure`：真实 VBA 过程声明 `ByRef amount As Long`，过程体调用 TypeLib 标记为 ByRef 的 Host 方法；Host 将 7 修改为 12，验证变更沿 Host Dispatch reference → VBA 参数 → 调用方变量完成写回。
+- 代码提交：`9a65794c40fc4c9d566fe575dfb6531c6111e4a2`。提交后立即查询尚未发现 push workflow run；需后续检查 Actions。此前 #5354（`47376689642`）Job steps/logs_url 为空，不能据此判断源码测试。
+- 本地未执行 gofmt、定向测试、`go test ./...`、`go vet ./...`。新测试待 Go 1.23 环境验收。
+- 当前真实源码链路测试覆盖 Host 方法调用、索引属性 Get/Let/Set、Host ByRef 参数写回。仍待补：源码驱动的 alias 共享/隔离、Host 返回参数快照与写回失败恢复；Host 批量回滚不等同于原子事务。
+
+---
+
 # 2026-12-05 — 已解析 VBA 源码驱动 Host 索引属性 Get/Let
 
 - 新增 `TestIndexedHostPropertyGetAndLetFromParsedVBAProcedures`：通过 Lexer / Parser / ParseModule 注册真实 VBA 模块，模块内 `ReadItem(ByVal target As Object)` 读取 `target.Item(3)`，`WriteItem(ByVal target As Object)` 执行 `target.Item(3) = "changed"`。
