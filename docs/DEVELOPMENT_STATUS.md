@@ -1,3 +1,14 @@
+## 2026-12-05 — Multi-array partial commit compensation
+
+- 补齐前一轮遗漏的数组回滚 panic 测试：`TestHostProcedureReportsVersionedArrayRollbackPanicAfterLaterWriteFailure`。该用例验证先提交数组、后续标量写回失败、数组 rollback CAS 已恢复值和 metadata 后 panic；断言 panic 错误链、InputIndex、StorageMayBeInconsistent 和 v0/v1 token 顺序。
+- 新增 `failFirstVersionedHostArrayReference` 与 `TestHostProcedureRollsBackEarlierArrayWhenLaterArrayCASFails`：第一个数组 CAS 成功，第二个数组 CAS 按契约返回冲突；解释器使用第一个数组的新 token 回滚，恢复 bounds/metadata，第二个数组不发生写入。
+- 测试提交：`3d85bab92b37a799d26ed60749436224ed2c9eb1`、`e9b641b3e47780322fced086af9555d9a864bfee`；计划提交：`401c98813c115a46b33c1d57047029546d2ca0a6`。
+- 本轮明确发现此前记录中“数组 rollback panic 测试已存在”不准确：当时文件并未包含该测试；本轮已补入并通过 fetch_file 复核。
+- CI 待检查；本轮未执行本地 gofmt/test/race/vet。不能宣称新增用例已编译或通过。
+- 下一步：增加多个 location 回滚同时失败的错误聚合，以及数组 alias 只提交一次、多个 wrapper 共用一个 Host storage identity 时的回滚验证；持续排查 Go 1.23 CI 无 steps/logs 问题。
+
+---
+
 ## 2026-12-05 — Versioned Array commit + later failure compensation
 
 - 新增 `trackingVersionedHostArrayReference`，记录每次 CAS 使用的 expected token，并支持在指定 CAS 调用提交后 panic。
