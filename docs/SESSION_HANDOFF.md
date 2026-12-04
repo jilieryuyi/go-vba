@@ -1,3 +1,11 @@
+## 2026-12-04 — ByRef UDT 嵌套声明身份回归
+
+- 新增 ByRef UDT 参数测试：外层 UDT 声明身份正确，但嵌套字段携带其他 Project 的 UDT identity 时，ByRef 别名绑定拒绝。
+- 同一测试覆盖括号强制 ByVal 的 ByRef 参数路径；两条路径均要求返回 `ErrUDTTypeMismatch`。
+- 测试通过直接写入内部 variable cell 构造不可信 Host 输入，确认参数边界自身具备递归防御，而非依赖普通 VBA 赋值阶段。
+- 本轮尚未获得 Go 1.23 测试执行结果；CI 日志需核实后再验收。
+- 下一步：扩展到 UDT 数组元素的 ByRef/Property 代理访问与二维 Preserve，重点验证数组元素身份在代理读写后不丢失。
+
 ## 2026-12-04 — Class 数组事务与跨项目数组元素身份
 
 - 新增 Class 实例数组字段的多目标 ReDim/Erase 提交失败回滚测试：第二个字段 writer 失败时检查第一个字段的 bounds 和元素值恢复。
