@@ -173,6 +173,7 @@ func TestPlanHostProcedureArgumentPositionsSharesProcedureRules(t *testing.T) {
 		{name: "missing param array element", inputs: []hostArgumentBindingInput{{}, {Missing: true}}, wantErr: ErrUnsupportedArgument},
 		{name: "positional after named", inputs: []hostArgumentBindingInput{{Name: "left"}, {}}, wantErr: runtime.ErrWrongNumberOfArguments},
 		{name: "unknown named", inputs: []hostArgumentBindingInput{{Name: "unknown"}}, wantErr: runtime.ErrNamedArgumentNotFound},
+		{name: "ParamArray cannot be named", inputs: []hostArgumentBindingInput{{}, {Name: "tail"}}, wantErr: ErrUnsupportedArgument},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
