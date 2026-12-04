@@ -58,9 +58,6 @@ var VBAErrorCatalog = map[int]ErrorDefinition{
 	451: {Number: 451, Name: "PropertyLetNotDefined", Description: "Property let procedure not defined and property get procedure did not return an object"},
 }
 
-// HostError is the stable boundary contract for errors raised by an embedding
-// host (for example, an Office document engine). Number zero asks GoVBA to
-// classify the underlying cause; non-zero preserves the host's VBA error code.
 // HRESULTError preserves a native Automation/COM HRESULT at the host boundary.
 // Adapters should use this wrapper when the host does not already provide a VBA
 // error number through HostError.Number.
@@ -99,6 +96,9 @@ func NewHRESULTError(value int32, cause error) error {
 	return &HRESULTError{Value: value, Cause: cause}
 }
 
+// HostError is the stable boundary contract for errors raised by an embedding
+// host (for example, an Office document engine). Number zero asks GoVBA to
+// classify the underlying cause; non-zero preserves the host's VBA error code.
 type HostError struct {
 	Number      int
 	Description string
