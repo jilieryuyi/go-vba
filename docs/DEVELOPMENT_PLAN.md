@@ -1703,3 +1703,13 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 覆盖 Optional 索引省略、ByRef 写回、默认成员属性读写与非对象拒绝。
 - [ ] 在根包 `govba` 建立外部模块可导入的公共 façade；避免将 `internal/ast`、`internal/runtime` 类型泄漏到公共签名。
 - **实现状态：** 内部 HostObject 契约与默认成员调用已提交；外部公共 façade 是下一阶段工作。CI 尚无有效 Runner 日志，待 Go 1.23 验收。
+
+### P5-07 — 根包公开嵌入 API
+- [x] 提供不泄漏 internal 类型的公开 Value、CallArgument、AssignmentKind 与 HostObject。
+- [x] 提供 Session、Class Module 源码注册、类实例创建和公开成员调用转发。
+- [x] 增加根包端到端测试及 Host Adapter 使用指南。
+- [ ] 扩展标准模块与完整 VBA Project 装载、引用解析及项目生命周期 API。
+- [ ] 提供公开宿主对象工厂注册、对象回调及事件连接 API。
+- [ ] 补齐公开 Variant 的 Decimal、Date、Array、UDT、Error、Missing 和 Object 构造/读取能力。
+- [ ] 定义 Session 并发策略、关闭/释放语义和执行资源限制。
+- **实现状态：** 首版 Class Module/HostObject façade 已提交；CI 尚未取得有效 Go Runner 日志，待编译与行为验收。
