@@ -6311,3 +6311,14 @@
 - 新增 Host Read panic 测试，确认调用入口 defer 释放已取得租约，panic 仍传播。
 - 代码提交：`7b69d58dacd105d2d2da405459d24992e0c19fef`；计划与状态文档已更新。
 - 下一步应优先引入可选的 Host version token/CAS 协议：读取时捕获版本，提交时 compare-and-write，冲突时避免覆盖外部修改；需要兼容 lease adapter、数组 metadata 版本和 rollback 语义。然后补 VBA 执行阶段 panic、重入测试。
+
+
+## 最新交接 — Host scalar ByRef version tokens（2026-12-05）
+
+- 新增 runtime 可选接口 `VersionedArgumentReference`：`ReadWithVersion` + `CompareAndWrite`。
+- `InvokePublicProcedureWithHostArguments` 对标量 ByRef 捕获版本 token，提交时 compare-and-write；token 冲突时返回 `runtime.ErrHostArgumentVersionConflict`，不覆盖外部更新。
+- 多 location 提交失败时，已提交的 versioned location 用最新 token 做补偿 CAS；若外部再次修改，rollback 会报告错误并保留外部值。
+- 新增 versioned commit 成功和快照后外部修改冲突测试。
+- 数组尚未纳入 version token：metadata 与 value 需同版本快照，当前继续依赖 lease/Adapter 同步。
+- 实现最后提交：`05d151e5b4ce9365b90dfdb528502abdd94c9e51`。
+- 下一步：补充多 location 部分提交 + rollback CAS 冲突测试，增加空 token/错误 token adapter contract tests；随后处理数组版本快照 API。
