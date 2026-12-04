@@ -1,3 +1,15 @@
+# 2026-12-04 普通过程 ByRef / ByVal 参数绑定对照
+
+- 新增 `internal/interpreter/standard_procedure_byref_byval_test.go`，从已注册 Standard Module 的真实过程调用路径执行两个回归用例。
+- `TestStandardProcedureByRefAliasesCallerVariable`：Sub 的 Long 参数声明为 ByRef，过程体递增参数，断言调用方变量由 40 变为 41。
+- `TestStandardProcedureByValReassignmentDoesNotWriteBack`：Sub 的 Long 参数声明为 ByVal，过程体将参数改为 99，断言调用方变量仍为 40。
+- 该测试把此前 Property Let/Set 的 ByRef/ByVal 对照扩展到普通过程调用入口；本轮仅新增测试，未修改运行时绑定实现。
+- 提交：`d47a5bd4cca86d2422dc40fef201163e9c176873`。
+- GitHub Actions 尚未返回该提交对应的 workflow run；测试待 Runner 验收，不能宣称通过。
+- 下一步：继续验证普通过程的 ByRef 非变量实参拒绝、ByRef 类型不匹配的前置原子性，以及命名参数绑定与 ByRef cell 传递的一致性。
+
+---
+
 # 2026-12-04 Property Set ByVal 参数隔离对照测试
 
 - 新增 `internal/interpreter/property_set_byval_isolation_test.go`。
