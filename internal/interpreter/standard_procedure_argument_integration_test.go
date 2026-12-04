@@ -3305,3 +3305,85 @@ func TestStandardModuleHostByRefTypedArrayMultiStorageRollbackRestoresInReverseO
 	}
 }
 
+func TestStandardModuleHostByRefArrayMultipleRollbackFailuresAreAggregatedInReverseOrder(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayMultipleRollbackFailures",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("ResizeAll", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "third", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve first(0 To 2): ReDim Preserve second(0 To 2): ReDim Preserve third(0 To 2)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	newStorage := func(identity string, initial int64, failAfter map[int]bool) *hostArrayLifecycleTestReference {
+		bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+		value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := value.SetArrayAt([]int64{0}, runtime.Long(initial)); err != nil {
+			t.Fatal(err)
+		}
+		if err := value.SetArrayAt([]int64{1}, runtime.Long(initial+1)); err != nil {
+			t.Fatal(err)
+		}
+		return &hostArrayLifecycleTestReference{
+			identity: identity,
+			value: value,
+			metadata: runtime.ArrayArgumentMetadata{
+				ElementDefault: runtime.Long(0),
+				Bounds: append([]runtime.ArrayBound(nil), bounds...),
+			},
+			failAfterWrites: failAfter,
+		}
+	}
+	first := newStorage("multi-rollback-first", 10, map[int]bool{2: true})
+	second := newStorage("multi-rollback-second", 20, map[int]bool{2: true})
+	third := newStorage("multi-rollback-third", 30, map[int]bool{1: true})
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayMultipleRollbackFailures", "ResizeAll", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+		{Value: runtime.Empty(), Reference: third},
+	})
+	if err == nil || !strings.Contains(err.Error(), "after mutation") {
+		t.Fatalf("multi-array write error = %v, want injected third-storage write failure", err)
+	}
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) {
+		t.Fatalf("error type = %T, want *HostArgumentWriteError", err)
+	}
+	if writeFailure.InputIndex != 3 || writeFailure.Cause == nil || !writeFailure.StorageMayBeInconsistent() {
+		t.Fatalf("primary failure = %#v, want input 3 and potentially inconsistent storage", writeFailure)
+	}
+	if len(writeFailure.RollbackErrors) != 2 {
+		t.Fatalf("rollback errors = %#v, want failures for inputs 2 and 1", writeFailure.RollbackErrors)
+	}
+	if writeFailure.RollbackErrors[0].InputIndex != 2 || writeFailure.RollbackErrors[1].InputIndex != 1 {
+		t.Fatalf("rollback error order = %#v, want reverse input order [2, 1]", writeFailure.RollbackErrors)
+	}
+	var rollbackFailure *HostArgumentRollbackError
+	if !errors.As(err, &rollbackFailure) || rollbackFailure.InputIndex != 2 {
+		t.Fatalf("first errors.As rollback failure = %#v, want input 2", rollbackFailure)
+	}
+	if first.reads != 1 || first.writes != 2 || second.reads != 1 || second.writes != 2 ||
+		third.reads != 1 || third.writes != 2 {
+		t.Fatalf("Host lifecycle first=%d/%d second=%d/%d third=%d/%d; want one read and two writes each",
+			first.reads, first.writes, second.reads, second.writes, third.reads, third.writes)
+	}
+	if got, _ := first.value.ArrayBounds(); !equalHostArrayBounds(got, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+		t.Fatalf("first bounds after rollback attempt = %#v", got)
+	}
+	if got, _ := second.value.ArrayBounds(); !equalHostArrayBounds(got, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+		t.Fatalf("second bounds after rollback attempt = %#v", got)
+	}
+	if got, _ := third.value.ArrayBounds(); !equalHostArrayBounds(got, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+		t.Fatalf("third bounds after rollback = %#v", got)
+	}
+}
+
