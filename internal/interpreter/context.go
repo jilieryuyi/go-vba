@@ -2680,7 +2680,11 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		}
 		if udtType := c.declaredUDTType(procedure.ReturnType); udtType != "" {
 			if err := validateUDTValueIdentityGraph(c, value, udtType, c.userTypeIdentity(udtType)); err != nil {
-				return runtime.Variant{}, fmt.Errorf("function %s return value: %w", procedure.Name, err)
+				returnKind := "function"
+				if procedure.Kind == ast.PropertyGetProcedure {
+					returnKind = "Property Get"
+				}
+				return runtime.Variant{}, fmt.Errorf("%s %s return value: %w", returnKind, procedure.Name, err)
 			}
 		}
 		if objectType := c.declaredObjectType(procedure.ReturnType); objectType != "" && value.Kind() == runtime.ObjectKind {
