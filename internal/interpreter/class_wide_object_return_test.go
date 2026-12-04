@@ -60,7 +60,7 @@ func TestWideObjectFunctionReturnPreservesForeignObjectIdentity(t *testing.T) {
 	}
 }
 
-func TestWideObjectPropertyGetObjectReturnPreservesForeignObjectIdentity(t *testing.T) {
+func TestWideVariantPropertyGetReturnPreservesForeignObjectIdentity(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
 		Name: "Customer", Kind: ast.ClassModule,
