@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"sort"
 	"strings"
 
@@ -401,6 +402,11 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 		after     runtime.Variant
 	}
 	pending := make([]pendingWrite, 0, len(parameters))
+	// A DispatchReference is an identity-bearing storage handle. When the
+	// exact same comparable handle is supplied for multiple aliased
+	// parameters, capture its original value once so every write in this
+	// invocation rolls back to the same pre-invocation snapshot.
+	snapshots := make(map[runtime.DispatchReference]runtime.Variant)
 	for i, parameter := range parameters {
 		if i >= len(source) || i >= len(updated) || parameter == nil ||
 			parameter.Passing != ast.ByRef || !source[i].ByReference ||
@@ -408,12 +414,26 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 			source[i].Reference == nil {
 			continue
 		}
-		before, err := source[i].Reference.Read()
-		if err != nil {
-			return fmt.Errorf("WithEvents %s.%s ByRef parameter %s snapshot: %w", fieldName, eventName, parameter.Name, err)
+		reference := source[i].Reference
+		before, hasSnapshot := runtime.Variant{}, false
+		referenceType := reflect.TypeOf(reference)
+		comparableReference := referenceType != nil && referenceType.Comparable()
+		if comparableReference {
+			before, hasSnapshot = snapshots[reference]
+		}
+		if !hasSnapshot {
+			var err error
+			before, err = reference.Read()
+			if err != nil {
+				return fmt.Errorf("WithEvents %s.%s ByRef parameter %s snapshot: %w", fieldName, eventName, parameter.Name, err)
+			}
+			before = before.Clone()
+			if comparableReference {
+				snapshots[reference] = before
+			}
 		}
 		pending = append(pending, pendingWrite{
-			name: parameter.Name, reference: source[i].Reference,
+			name: parameter.Name, reference: reference,
 			before: before.Clone(), after: updated[i].Value.Clone(),
 		})
 	}
