@@ -1136,3 +1136,76 @@ func TestStandardModuleHostByRefFixedUDTArrayErasePreservesDeclarationIdentity(t
 		t.Fatalf("Host UDT metadata after Erase = %#v, want original bounds and identity %q", reference.metadata, identity)
 	}
 }
+
+
+func TestStandardModuleHostByRefFixedObjectArrayErasePreservesDeclarationAndNothing(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{Name: "Range", Kind: ast.ClassModule}
+	if err := ctx.RegisterModule(classModule); err != nil {
+		t.Fatalf("register object class: %v", err)
+	}
+	module := &ast.Module{
+		Name: "HostFixedObjectArrayErase",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Clear", ast.SubProcedure, []*ast.Parameter{
+				{Name: "items", Type: &ast.TypeReference{Name: "Range"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "Erase items"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	ctx.currentModule = ctx.modules["hostfixedobjectarrayerase"]
+	objectIdentity := ctx.declaredObjectIdentity(&ast.TypeReference{Name: "Range"})
+	if objectIdentity == "" {
+		t.Fatal("failed to resolve object declaration identity")
+	}
+	bounds := []runtime.ArrayBound{{Lower: 4, Upper: 5}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Nothing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-fixed-object-array-erase",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			Fixed: true,
+			ElementDefault: runtime.Nothing(),
+			ObjectTypeName: "Range",
+			ObjectTypeIdentity: objectIdentity,
+			Bounds: bounds,
+		},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostFixedObjectArrayErase", "Clear", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke Host fixed object-array Erase: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	if !reference.value.IsArrayAllocated() {
+		t.Fatal("fixed Host object array became unallocated after Erase")
+	}
+	gotBounds, err := reference.value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !equalHostArrayBounds(gotBounds, bounds) ||
+		!equalHostArrayBounds(reference.metadata.Bounds, bounds) ||
+		reference.metadata.ObjectTypeName != "Range" ||
+		reference.metadata.ObjectTypeIdentity != objectIdentity {
+		t.Fatalf("Host object-array metadata after Erase = %#v, want Range/%q and original bounds", reference.metadata, objectIdentity)
+	}
+	for _, index := range []int64{4, 5} {
+		got, getErr := reference.value.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatalf("read object array(%d): %v", index, getErr)
+		}
+		if got.Kind() != runtime.NothingKind {
+			t.Fatalf("object array(%d) after Erase = %v, want Nothing", index, got.Kind())
+		}
+	}
+}
