@@ -4335,3 +4335,14 @@
 - 最近提交：`db489e5e5d3db8190716d14d768d2cf1e17e6a14`。
 - 最新 CI Run `47303274769` 失败，工具未能取得 Job steps 或 logs；需要后续修复 CI 可观测性或从可执行环境复现，不能假定失败由本次变更造成。
 - 下一步：继续处理过程参数绑定。特别是 ByRef 参数必须保留原始 cell 的声明对象身份；ByVal/强制 ByVal 参数应在创建独立 cell 前验证参数类型及身份。随后补充函数返回值身份校验与对应跨项目同名类测试。
+
+
+# 2026-12-04 核心文件恢复与对象身份链路
+
+- 关键事故：提交 `7fe6e5ed` 令 `internal/interpreter/context.go` 增加 24,606 行，出现多处重复 `package interpreter`。已确认其父版本 `af17fc7a` 是正常源文件版本。当前 `main` 已用父版本重建该文件，并重新应用后续有效改动，避免回退其他文件或项目进展。
+- 已保留：`classesByIdentity` 索引；legacy `New` 当前项目优先；语义绑定 `New` 的项目身份分派及 Host Factory 优先级；As New identity；并补齐模块变量、参数、函数返回 cell 的 Class identity 绑定。ByRef 标量对象参数检查调用方 cell 的声明身份，ByVal 和 forced ByVal 检查实参对象身份。
+- 新增 `TestDeclaredObjectVariablesEnforceProjectIdentity`，验证普通变量与 As New cell 拒绝跨项目同名 Class 实例并接受所属项目实例。
+- `context.go` 已确认约 161,835 字符，只有一个 package 声明。Symbol 字段格式已修正。
+- 最新 CI Run `47304812614` 仍失败，GitHub Jobs API 未返回 steps/logs。由于核心文件恢复后仍失败，需要继续排查其他格式/编译/测试问题；不能将本次变更描述为已通过 CI。
+- 最新提交：`e7259c14258f5fc1e3fff8afd56af5d3e285b2de`、`a3bcc27785e3f82128e531b826c0e3822c3baefa`、`51ee61239df739f5365ebc0dae7b6b500e916138`。
+- 后续优先：检查 `gofmt -l .` 失败来源；在能获得日志或本地执行环境后复现 `go test ./...`。再扩展跨项目 ByRef/ByVal 参数和函数返回值的端到端回归。
