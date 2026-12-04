@@ -904,18 +904,28 @@ func (c *EvaluationContext) NewClassInstanceByIdentity(projectIdentity, classNam
 	if definition == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: class %s in project %s", ErrUnknownProcedure, className, projectIdentity)
 	}
-	if c.classes[normalizeIdentifier(definition.module.Name)] != definition {
-		return runtime.Variant{}, fmt.Errorf("%w: class %s in project %s is not available through the legacy name resolver",
-			ErrAmbiguousIdentifier, className, projectIdentity)
-	}
-	return c.newClassInstance(definition.module.Name)
+	return c.newClassInstanceDefinition(definition)
 }
 
 func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, error) {
+	if c == nil {
+		return runtime.Variant{}, fmt.Errorf("%w: nil evaluation context", ErrUnsupportedStatement)
+	}
 	definition, ok := c.classes[normalizeIdentifier(name)]
 	if !ok {
 		return runtime.Variant{}, fmt.Errorf("%w: class %s", ErrUnknownProcedure, name)
 	}
+	return c.newClassInstanceDefinition(definition)
+}
+
+// newClassInstanceDefinition constructs directly from a resolved Class
+// definition. Identity-qualified construction must not fall back through the
+// legacy name index after resolving the exact project-owned declaration.
+func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefinition) (runtime.Variant, error) {
+	if c == nil || definition == nil || definition.module == nil {
+		return runtime.Variant{}, fmt.Errorf("%w: invalid Class definition", ErrUnsupportedStatement)
+	}
+	name := definition.module.Name
 	instance := &classInstance{
 		context:              c,
 		class:                definition,
