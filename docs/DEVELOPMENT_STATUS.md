@@ -1,3 +1,12 @@
+## 2026-12-05 — Host 存储一致性状态可查询
+
+- `HostArgumentWriteError.StorageMayBeInconsistent()` 根据回滚结果提供明确状态：只要任一 Host 恢复失败即返回 `true`；全部恢复成功则返回 `false`。
+- 文档明确：`false` 只表示所有已尝试的恢复写入均成功，不代表外部系统从未观察到中间状态，也不等同于 Host 原生原子事务。
+- 测试分别覆盖恢复失败时状态为 `true`、部分写入后恢复成功时状态为 `false`。
+- 提交：`ac52651`、`289d3cc`、`cca6da7`。本轮尚未获得可用 CI 或本地 Go 测试结果。
+
+---
+
 ## 2026-12-05 — Host 事务错误支持标准 errors 链
 
 - `HostArgumentWriteError.Unwrap()` 改为多错误展开：同时暴露原始写回 `Cause` 和每一项 `HostArgumentRollbackError`；后者也实现 `Unwrap()`，继续暴露 Host 恢复操作的原始错误。
