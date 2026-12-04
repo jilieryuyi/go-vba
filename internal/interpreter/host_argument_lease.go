@@ -17,13 +17,21 @@ type hostArgumentLeaseRequest struct {
 // The first wrapper for an identity is the same wrapper used by staging and
 // write-back, so it is also the lease authority for that location.
 func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() error, error) {
-	byKey := make(map[string]runtime.ArgumentReference, len(requests))
+	// A location may be represented by several interchangeable wrappers.
+	// Keep the first lease-capable wrapper, not merely the first wrapper: the
+	// first staging proxy may implement legacy ArgumentReference only while a
+	// later alias supplies the optional lease capability for the same identity.
+	byKey := make(map[string]runtime.ArgumentReferenceLease, len(requests))
 	for _, request := range requests {
 		if request.reference == nil {
 			continue
 		}
+		leased, ok := request.reference.(runtime.ArgumentReferenceLease)
+		if !ok || leased == nil {
+			continue
+		}
 		if _, exists := byKey[request.key]; !exists {
-			byKey[request.key] = request.reference
+			byKey[request.key] = leased
 		}
 	}
 	keys := make([]string, 0, len(byKey))
@@ -61,10 +69,7 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 	}()
 
 	for _, key := range keys {
-		leased, ok := byKey[key].(runtime.ArgumentReferenceLease)
-		if !ok {
-			continue
-		}
+		leased := byKey[key]
 		release, err := leased.AcquireArgumentLease()
 		if err != nil {
 			return nil, errors.Join(fmt.Errorf("acquire Host ByRef lease %q: %w", key, err), releaseAll())
