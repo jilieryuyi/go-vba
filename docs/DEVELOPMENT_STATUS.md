@@ -6415,3 +6415,15 @@
 - 与上一轮跨项目拒绝测试形成正反向矩阵：同名异项目拒绝、同项目对象接受、未赋值对象返回为 Nothing。
 - 测试提交：`a9e0407`。提交后暂未发现关联 workflow run；没有本地 Go 工具链，故尚未执行 gofmt / go test / go vet。
 - 当前 AST 的过程返回类型是单一 `TypeReference`，没有返回数组声明标记。下一步应继续核实 VBA 语言层的数组返回限制，并检查 Variant 返回数组的复制/对象身份传播，而不是未经语言规范确认就扩展 `As Customer()` 语法。
+
+
+---
+
+# 2026-12-04 Property Get ByRef forwarding and Variant/UDT error path
+
+- Added `TestByRefVariantUDTArrayMutationSurvivesForwardedSubscriptError`: a Variant field carrying a UDT array is passed through two ByRef procedure frames; an inner valid write remains visible after a subsequent subscript-out-of-range error, and the caller's `On Error Resume Next` continuation is checked.
+- Added `TestIndexedPropertyGetForwardsByRefArgumentToCaller`: an indexed Property Get receives a ByRef index, forwards it to another procedure, and verifies that the caller's variable and the getter result both observe the mutation.
+- Commits: `e22ec5a` (Variant/UDT runtime subscript error regression), `09f147b` (error-path devlog), `61183a9` (Property Get ByRef forwarding regression), `9ddb511` (Property Get devlog).
+- These are focused behavioral tests; they do not claim full Property Get/Let/Set compatibility or completion of all Variant/UDT aliasing semantics.
+- CI status: the workflow for `e22ec5a` failed before runner allocation (`runner_id=0`, empty steps). The later documentation commit is not a substitute for an executable test result. No local Go toolchain result is available; `gofmt`, `go test ./...`, and `go vet ./...` remain unverified.
+- Next: add a Property Set test that forwards both indexed and object-value ByRef parameters through a helper procedure; then investigate whether the Property Get/Let/Set dispatch paths share the same argument binder and only consolidate code where a real behavioral divergence is found.
