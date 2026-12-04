@@ -449,6 +449,26 @@ func TestUDTArrayIdentitySurvivesReDimPreserveAndErase(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
+	initialCell, err := ctx.modules[normalizeIdentifier("UDTArrayLifecycle")].variables.findVariable("items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	initialArray, err := initialCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	initialDefault, err := initialArray.ArrayElementDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantName, err := initialDefault.UserDefinedTypeName()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIdentity, err := initialDefault.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := ctx.ExecuteModule("UDTArrayLifecycle", parseStatementsForContext(`
 ReDim items(0 To 0)
 items(0).Value = 41
