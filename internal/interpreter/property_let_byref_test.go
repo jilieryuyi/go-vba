@@ -309,3 +309,50 @@ func TestClassPropertyLetByRefMultidimensionalUDTArrayAfterPreserve(t *testing.T
 		}
 	}
 }
+
+
+// Property Let's value parameter follows the same ByRef l-value rules as an
+// ordinary procedure parameter, including a field nested in a Variant array.
+func TestClassPropertyLetByRefVariantArrayNestedUDTFieldWritesBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "ByRefPropertyLetVariantArrayField",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("newValue = newValue + 3"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New ByRefPropertyLetVariantArrayField"))
+	if err != nil {
+		t.Fatalf("create class instance: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", instance); err != nil {
+		t.Fatal(err)
+	}
+	values := runtime.Array([]runtime.Variant{
+		runtime.UserDefinedValue("Record", map[string]runtime.Variant{"Count": runtime.Long(14)}),
+	})
+	if err := ctx.DeclareVariable("values", values); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("holder.Value = values(0).Count")); err != nil {
+		t.Fatalf("assign Property Let with nested UDT field ByRef: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("values(0).Count"))
+	if err != nil {
+		t.Fatalf("read caller nested field: %v", err)
+	}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 17 {
+		t.Fatalf("values(0).Count = %v, %v; want 17 after Property Let ByRef mutation", got, numberErr)
+	}
+}
