@@ -1277,3 +1277,35 @@ func TestExternalWriteOnlyDefaultPropertyCanBeAssigned(t *testing.T) {
 		t.Fatalf("reading write-only default property error = %v, want missing Property Get", err)
 	}
 }
+
+
+func TestExternalWriteOnlyDefaultPropertyLetAssignment(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-WRITE-ONLY-PUT}", Version: "1.0", LCID: "0"},
+		Name: "WriteOnlyDefaultPutAutomation",
+		Types: []typelib.Type{
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+	host := &defaultAutomationCollection{}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("items(9) = 11")); err != nil {
+		t.Fatalf("assign write-only default Property Put: %v", err)
+	}
+	if len(host.requests) != 1 { t.Fatalf("got %d dispatches, want 1", len(host.requests)) }
+	request := host.requests[0]
+	if request.MemberName != "Item" || request.InvokeKind != runtime.DispatchInvokePropertyPut || len(request.Arguments) != 2 {
+		t.Fatalf("write-only default Property Put dispatch = %#v", request)
+	}
+	if got, _ := request.Arguments[0].Value.Int64(); got != 9 { t.Fatalf("index = %v, want 9", request.Arguments[0].Value) }
+	if got, _ := request.Arguments[1].Value.Int64(); got != 11 { t.Fatalf("value = %v, want 11", request.Arguments[1].Value) }
+}
