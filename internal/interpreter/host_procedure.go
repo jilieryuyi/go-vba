@@ -304,10 +304,6 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 						if !ok {
 							continue
 						}
-						identified, ok := supplied[aliasIndex].Reference.(runtime.ArgumentReferenceIdentity)
-						if !ok || identified.ArgumentReferenceIdentity() != identity {
-							continue
-						}
 						candidate = arrayCandidate
 						break
 					}
