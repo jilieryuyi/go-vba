@@ -1,3 +1,15 @@
+## 2026-12-05 — Host ByRef lease release failure classification
+
+- 新增 `HostArgumentLeaseReleaseError{Cause, WritesCommitted}`。调用方可用 `errors.As` 识别清理错误、用 `errors.Is` 匹配底层 Adapter 错误。
+- `WritesCommitted=true` 表示所有 staged Host ByRef 写回已完成，之后 release 失败；false 表示 VBA 执行/写回尚未成功完成。该标志不代表 release 失败时资源仍然锁定：lease release callback 是否真正释放由 Adapter 契约决定，当前错误只报告 callback 返回错误。
+- 新增提交后 release failure 和 VBA 除零失败后 release failure 两条测试。
+- 提交：生产 `cf09586`；测试 `9000ffe`、`08fb1e4`。
+- 尚未执行 gofmt、定向测试、全量测试、race 或 vet。Actions Run #5897–#5899 仍 failure 且 logs/steps 不可见；不能将其归因为源码。
+- 后续：增加多 location 部分提交失败 + rollback + release error 的聚合测试；评估 Adapter 是否需要可恢复 lease / quarantining 协议；优先恢复可诊断 CI。
+- 任务登记完成率 636/1057（60.2%），不是语言兼容率。
+
+---
+
 ## 2026-12-05 — Versioned array test formatting follow-up
 
 - 整理 `host_procedure_versioned_array_test.go` 新增回归测试代码，统一 import 顺序、fixture 字段对齐与新测试函数格式。提交 `d06a1f3`、`ab68ab2`。
