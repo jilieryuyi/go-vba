@@ -716,3 +716,12 @@ func TestHostClassSupportsNamedPropertyLetArguments(t *testing.T) {
 		t.Fatalf("property value = %d, want 42", number)
 	}
 }
+
+func TestHostObjectFromVariantRejectsNonObjects(t *testing.T) {
+	if _, err := HostObjectFromVariant(runtime.Long(1)); err == nil {
+		t.Fatal("expected non-object Variant to be rejected")
+	}
+	if _, err := HostObjectFromVariant(runtime.Nothing()); err == nil {
+		t.Fatal("expected Nothing to be rejected")
+	}
+}
