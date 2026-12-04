@@ -133,7 +133,67 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 			return nil, fmt.Errorf("module %q: %w", module.Name, err)
 		}
 	}
+	result.bindDeclaredTypes()
 	return result, nil
+}
+
+// bindDeclaredTypes attaches successfully resolved declaration types to their symbols.
+// Unresolved names remain the responsibility of declaration diagnostics.
+func (p *ProjectScopes) bindDeclaredTypes() {
+	if p == nil {
+		return
+	}
+	bind := func(symbol *Symbol, reference *ast.TypeReference, isReturn bool) {
+		if symbol == nil || reference == nil {
+			return
+		}
+		resolved, err := p.ResolveTypeReference(symbol.ModuleName, reference)
+		if err != nil {
+			return
+		}
+		if isReturn {
+			symbol.ReturnType = &resolved
+		} else {
+			symbol.DeclaredType = &resolved
+		}
+	}
+	for _, moduleScope := range p.Modules {
+		for _, symbol := range moduleScope.LocalSymbols() {
+			switch node := symbol.Node.(type) {
+			case *ast.VariableDeclarator:
+				bind(symbol, node.Type, false)
+			case *ast.ConstantDeclaration:
+				bind(symbol, node.Type, false)
+			case *ast.ProcedureDeclaration:
+				bind(symbol, node.ReturnType, true)
+			}
+		}
+	}
+	for procedure, scope := range p.Procedures {
+		if procedure == nil || scope == nil {
+			continue
+		}
+		for _, symbol := range scope.LocalSymbols() {
+			switch node := symbol.Node.(type) {
+			case *ast.Parameter:
+				bind(symbol, node.Type, false)
+			case *ast.VariableDeclarator:
+				bind(symbol, node.Type, false)
+			case *ast.ConstantDeclaration:
+				bind(symbol, node.Type, false)
+			}
+		}
+	}
+	for declaration, scope := range p.Types {
+		if declaration == nil || scope == nil {
+			continue
+		}
+		for _, symbol := range scope.LocalSymbols() {
+			if field, ok := symbol.Node.(*ast.VariableDeclarator); ok {
+				bind(symbol, field.Type, false)
+			}
+		}
+	}
 }
 
 // ModuleScope returns the indexed scope for a module name.
