@@ -97,6 +97,7 @@ type EvaluationContext struct {
 	moduleSequence         uint64
 	projectIdentity        string
 	classes                map[string]*classDefinition
+	classesByIdentity      map[string]*classDefinition
 	userTypes              map[string]*ast.UserTypeDeclaration
 	userTypeIdentities     map[string]string
 	udtLayouts             map[string]VBAUDTLayout
@@ -139,6 +140,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		modules:             make(map[string]*moduleRuntime),
 		staticLocals:        make(map[*ast.ProcedureDeclaration]*Environment),
 		classes:             make(map[string]*classDefinition),
+		classesByIdentity:   make(map[string]*classDefinition),
 		userTypes:           make(map[string]*ast.UserTypeDeclaration),
 		userTypeIdentities:  make(map[string]string),
 		udtLayouts:          make(map[string]VBAUDTLayout),
