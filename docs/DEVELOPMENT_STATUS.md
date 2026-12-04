@@ -1,3 +1,13 @@
+# 2026-12-04 项目运行时引用别名确定性校验
+
+- 修复 `NewEvaluationContextFromProject` 对调用方 `referencedContexts` 的处理：先按 VBA 标识符规则（去除首尾空白、大小写不敏感）建立一次规范化索引，再统一检查项目引用所需的运行时上下文。
+- 当输入 map 同时含有 `Lib` 与 `lib` 等冲突键时，启动入口现在明确拒绝，不再依赖 Go map 迭代顺序随机选择目标；缺失的已加载 VBA 项目上下文仍在任何模块注册和引用图绑定前失败。
+- 新增回归测试，验证大小写冲突别名会在执行图发生任何 coordinator 变更前被拒绝。
+- 实现提交：`e0d48fa080b1dbe80081cc1a8a596399bf553006`；测试提交：`8bc1d683c3f845f6ef0d603d82271dfdb0b07f17`。
+- 当前环境未执行本地 Go 命令；该提交对应的 GitHub Actions Runner 结果待检查。不能将新增测试标记为通过。
+ 
+---
+
 # 2026-12-04 项目启动引用图装配原子性补强
 
 - 启动入口先对所有目标引用的可达执行上下文图做只读生命周期预检，检查 call/execute depth、共享 coordinator depth 与 frozen 状态；任一目标不可加入时，在触碰任何目标 coordinator 前失败。
