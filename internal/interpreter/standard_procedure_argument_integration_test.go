@@ -3408,3 +3408,65 @@ func TestStandardModuleHostByRefArrayMultipleRollbackFailuresAreAggregatedInReve
 	}
 }
 
+// Even when a Host Write reports failure before mutating storage, the
+// interpreter restores the failing stage as well as any earlier stages. This
+// protects adapters whose failure point is not observable to the caller.
+func TestStandardModuleHostByRefArrayPreMutationWriteFailureRestoresFailingStage(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayPreMutationWriteFailure",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "values(0) = 99: values(1) = 101"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	for index, value := range map[int64]int64{-1: 17, 0: 23} {
+		if err := array.SetArrayAt([]int64{index}, runtime.Long(value)); err != nil {
+			t.Fatalf("initialize array(%d): %v", index, err)
+		}
+	}
+	storage := &hostArrayLifecycleTestReference{
+		identity: "host-array-pre-mutation-failure",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: append([]runtime.ArrayBound(nil), bounds...),
+		},
+		failWrites: map[int]bool{1: true},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayPreMutationWriteFailure", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: storage},
+	})
+	if err == nil || !strings.Contains(err.Error(), "injected Host array write failure") {
+		t.Fatalf("Host write error = %v, want injected pre-mutation failure", err)
+	}
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) {
+		t.Fatalf("error type = %T, want *HostArgumentWriteError", err)
+	}
+	if writeFailure.InputIndex != 1 || writeFailure.StorageMayBeInconsistent() || len(writeFailure.RollbackErrors) != 0 {
+		t.Fatalf("write failure = %#v; want input 1 with successful restoration", writeFailure)
+	}
+	if storage.reads != 1 || storage.writes != 2 {
+		t.Fatalf("Host reads/writes = %d/%d, want one snapshot, failed commit, and restoration", storage.reads, storage.writes)
+	}
+	gotBounds, err := storage.value.ArrayBounds()
+	if err != nil || !equalHostArrayBounds(gotBounds, bounds) {
+		t.Fatalf("Host bounds after restoration = %#v (%v), want %#v", gotBounds, err, bounds)
+	}
+	for index, want := range map[int64]int64{-1: 17, 0: 23} {
+		value, readErr := storage.value.ArrayAt([]int64{index})
+		got, numberErr := value.Int64()
+		if readErr != nil || numberErr != nil || got != want {
+			t.Fatalf("Host array(%d) after restoration = %v (%v/%v), want %d", index, value, readErr, numberErr, want)
+		}
+	}
+}
