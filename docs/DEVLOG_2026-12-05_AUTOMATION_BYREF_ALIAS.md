@@ -65,3 +65,13 @@
 - 代码提交：`38ccde9`（身份一致性预检）、`8bef36e`（缓存身份采样并复用）、`74ed84b`（回归测试）、`ba60ba5`（格式整理）、`8987c8a`（明确 Runtime 身份契约）。
 - CI：Run #5520 failure；Go 1.23 Job 仍返回 `steps=null`、`logs_url=null`，无可诊断步骤和日志。当前无法确认源码是否通过格式检查、编译、测试或 vet；本轮尝试克隆仓库进行本地验证，但执行环境无法解析 github.com，未能完成本地验证。
 - 下一步：继续覆盖同一通用 ByRef identity 但不同 ArrayStorageIdentity 的情形、空数组身份 opt-out，以及动态数组生命周期（ReDim / ReDim Preserve / Erase）与 Host 元数据更新契约；CI 诊断恢复前，不将未执行的检查标记为通过。
+
+
+## 2026-12-05 — 混合数组身份 opt-in 的别名预检覆盖
+
+- 复核已有测试后，补足一个真实的协议边界：两个 Host 数组 wrapper 指向同一通用 ByRef identity，其中一个显式实现 `ArrayArgumentReferenceIdentity`，另一个只实现通用身份接口。
+- 新增 `TestStandardModuleHostArrayMetadataOptInCannotHideByRefAliasMismatch`：opt-in wrapper 和普通 wrapper 分别提供不兼容 Bounds；解释器必须分别读取两份元数据，并依据通用 ByRef identity 将它们识别为同一别名位置，随后在 Host Read/Write 前拒绝。
+- 测试同时断言两侧通用 identity 都只采样一次、两侧元数据各读取一次，Host Read/Write 均为零。这证明 opt-in 缓存不会遮蔽未 opt-in wrapper 的元数据差异。
+- 代码提交：`e21e9e3`。
+- 验收：提交后暂未返回 push workflow run；本轮未获得本地 Go 工具链执行结果。不得宣称定向测试、全量测试、gofmt 或 vet 已通过。
+- 下一步：继续检查 Host 数组参数写回和解释器内部 ReDim/Erase 对 Host 引用的实际支持边界；当前 ReDim/Erase 实现以 interpreter variable cell 为中心，不能在没有明确 Host lifecycle contract 的情况下假设外部 Host 数组元数据会自动同步。
