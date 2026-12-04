@@ -2682,3 +2682,61 @@ func TestHostProcedureNestedHostPanicRestoresBothInvocationFrames(t *testing.T) 
 			ctx.currentModule, ctx.callDepth, ctx.executeDepth, len(ctx.callStack))
 	}
 }
+
+func TestHostProcedurePreservesNonErrorInvocationPanicPayloadAndLeaseReleaseFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostInvocationNonErrorPanicCleanup",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	// Non-error panic payloads cannot participate in errors.Is/As. They must
+	// remain available verbatim through the structured panic wrapper instead.
+	panicValue := "host read panic payload"
+	cleanupFailure := errors.New("lease release failed after non-error panic")
+	reference := &panicReadLeaseHostReference{
+		identity: "non-error-panic-location", panicValue: panicValue, releaseErr: cleanupFailure,
+	}
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _, _ = ctx.InvokePublicProcedureWithHostArguments("HostInvocationNonErrorPanicCleanup", "Mutate", []HostCallArgument{
+			{Value: runtime.Empty(), Reference: reference},
+		})
+	}()
+	if recovered == nil {
+		t.Fatal("expected Host Read panic to propagate")
+	}
+	panicErr, ok := recovered.(*HostArgumentInvocationPanicError)
+	if !ok {
+		t.Fatalf("recovered panic = %T, want *HostArgumentInvocationPanicError (%v)", recovered, recovered)
+	}
+	if panicErr.Value != panicValue {
+		t.Fatalf("original panic payload = %#v, want %#v", panicErr.Value, panicValue)
+	}
+	if !errors.Is(panicErr, cleanupFailure) {
+		t.Fatalf("panic wrapper does not expose lease cleanup failure: %v", panicErr)
+	}
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(panicErr, &releaseErr) {
+		t.Fatalf("cleanup error = %T, want *HostArgumentLeaseReleaseError", panicErr.CleanupError)
+	}
+	if releaseErr.WritesCommitted {
+		t.Fatal("Host writes must not be reported committed when Read panicked")
+	}
+	if reference.held != 0 {
+		t.Fatalf("lease count after panic = %d, want 0", reference.held)
+	}
+	if reference.writes != 0 {
+		t.Fatalf("Host writes after Read panic = %d, want 0", reference.writes)
+	}
+}
