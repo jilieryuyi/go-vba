@@ -1,3 +1,12 @@
+## 2026-12-04 — Host Property Setter 显式 Missing 索引参数
+
+- 修复 `invokePropertySetter` 对 Host API 显式传入 `runtime.Missing()` 的处理：Optional 索引位置将交给 `bindOptionalClassProcedureArgument`，从而应用声明默认值或 Missing Variant 语义；Required 索引位置显式传 Missing 时返回 Argument Not Optional。
+- 扩展 `TestClassPropertySetOptionalIndexDefaultIsApplied`：除源码调用省略索引外，还通过 `SetMemberWithArguments` 显式传入 Missing，验证 Property Set 的 Optional 默认值仍被应用。
+- 提交：实现 `ba14cb4ec44ad321cbe3653ad4cb163e8ef65a5b`；回归测试 `06ff46e75a1b71567a6de8ed48a530cd24d68a4d`。
+- 本轮测试结果以 Actions 实际运行状态为准；目前不能将无日志的快速失败解释为代码测试失败或通过。
+
+---
+
 ## 2026-12-04 — Host Property Setter 复用 Optional 参数绑定
 
 - `invokePropertySetter` 对缺省索引参数不再自行区分 Optional 默认值和无默认值 Variant；统一调用 `bindOptionalClassProcedureArgument`。源码赋值路径此前已使用同一绑定器，因此 Host API 与 VBA 源码调用现在共享 Missing Variant 和声明默认值语义。
