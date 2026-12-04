@@ -102,7 +102,7 @@ func TestHostMemberInvocationRejectsNamedArguments(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := ctx.Evaluate(parseExpressionForContext("obj.Add(left:=1, right:=2)")); err == nil {
-		t.Fatal("expected named host member arguments to be rejected until adapter binding is defined")
+		t.Fatal("expected positional-only host adapter to reject named arguments")
 	}
 }
 
