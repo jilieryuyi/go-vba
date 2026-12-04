@@ -8067,3 +8067,11 @@
 - 断言 `HostArgumentWriteError` 指向首个数组参数，主错误链保留 `HostArgumentAdapterPanicError` 与原始 panic payload；RollbackErrors 显式记录无法安全补偿的当前数组位置，`StorageMayBeInconsistent()` 为 true。
 - 关键安全断言：CAS 总调用次数为 1，禁止使用旧 token 重试；已提交数组状态保留；后续 scalar Host 参数不写回。
 - 测试提交：`8abbecf12dcc121ef79f6ec52595a088229d9889`。查询时该 SHA 尚无 push workflow run；本轮未执行本地 Go 工具链，不能声称编译或测试通过。
+
+
+## 2026-12-05 — Later VersionedArray CAS panic with earlier compensation
+
+- 新增 `TestHostProcedureSecondVersionedArrayCASPanicRollsBackEarlierArray`，在同一过程依次修改两个独立 VersionedArray，第一数组 CAS 成功，第二数组 CAS 在底层已应用值和版本更新后 panic。
+- 断言第二数组作为未知提交结果被记录为 rollback uncertainty，绝不使用旧 token 重试；第一数组使用自己的 `v1-next` token 执行补偿 CAS 并恢复原值。
+- 同时检查两个位置的 CAS 次数与版本链、原始 panic/error chain、`StorageMayBeInconsistent()`、后续标量 ByRef 不写回。
+- 测试提交：`6a1ab3c45bfd4b12d823cfc5fc41cf6b36cfcb21`。本轮未执行本地 Go 工具链；CI 是否启动及其结果需继续查询，不将代码提交等同测试通过。
