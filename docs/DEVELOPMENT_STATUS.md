@@ -6145,3 +6145,9 @@
 - 提交：`439aa18`（测试初版）；`a4b7b6e`（修正 AST 节点字段访问）。
 - 本轮未执行本地 `gofmt`、`go test ./...`、`go vet ./...`；CI 尚待确认，不宣称通过。
 - 下一步：继续验证多级引用路径中同名 Class/Enum 的终点绑定，以及在语义绑定阶段消费该 ResolvedType 时是否保留原始 Symbol 和 Project Identity。
+
+## 2026-12-04 — 多级同名 UDT 解析 CI 补记
+
+- 提交 `a4b7b6e` 对应 Actions Run `47328291973`，结论 failure。
+- Job `145025059024` 未返回 steps 或 logs_url；目前无法确认是否进入 Runner 执行阶段，不能归因为新增测试编译或断言失败。
+- 本轮仍无本地 Go 工具链执行结果；`gofmt`、`go test ./...`、`go vet ./...` 未验收。
