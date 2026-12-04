@@ -381,3 +381,31 @@ func TestStandardProcedureOptionalByRefDefaultIsLocalButSuppliedArgumentAliases(
 		t.Fatalf("counter after supplied Optional ByRef call = %v, %v; want 21", counter, valueErr)
 	}
 }
+
+
+func TestStandardProcedureOptionalDefaultUsesDeclaringModuleScope(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("DefaultValue", runtime.Long(99)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Name: "Defaults", Declarations: []ast.Declaration{
+		&ast.ConstantDeclaration{Name: "DefaultValue", Value: parseExpressionForContext("7")},
+		procedure("ReadDefault", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("DefaultValue"), Type: &ast.TypeReference{Name: "Long"}},
+		}, &ast.TypeReference{Name: "Long"}, "ReadDefault = value"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("Defaults.ReadDefault()"))
+	if err != nil {
+		t.Fatalf("call procedure with omitted Optional argument: %v", err)
+	}
+	converted, err := runtime.Convert(value, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := converted.Int64(); got != 7 {
+		t.Fatalf("Optional default resolved in caller scope = %d, want declaring module constant 7", got)
+	}
+}
