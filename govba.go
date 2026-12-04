@@ -343,20 +343,12 @@ func (a *publicHostAdapter) InvokeDefault(arguments []runtime.Variant) (runtime.
 }
 
 func (a *publicHostAdapter) LetDefaultWithArguments(arguments []runtime.Variant, value runtime.Variant) error {
-	name, err := a.object.DefaultMemberName()
-	if err != nil {
-		return err
-	}
-	_, err = a.object.AssignPropertyWithNamedArguments(name, append(runtimeValuesToCallArguments(arguments), CallArgument{Value: Value{inner: value.Clone()}}), LetAssignment)
+	_, err := a.object.AssignDefaultPropertyWithNamedArguments(append(runtimeValuesToCallArguments(arguments), CallArgument{Value: Value{inner: value.Clone()}}), LetAssignment)
 	return err
 }
 
 func (a *publicHostAdapter) SetDefaultWithArguments(arguments []runtime.Variant, value runtime.Variant) error {
-	name, err := a.object.DefaultMemberName()
-	if err != nil {
-		return err
-	}
-	_, err = a.object.AssignPropertyWithNamedArguments(name, append(runtimeValuesToCallArguments(arguments), CallArgument{Value: Value{inner: value.Clone()}}), SetAssignment)
+	_, err := a.object.AssignDefaultPropertyWithNamedArguments(append(runtimeValuesToCallArguments(arguments), CallArgument{Value: Value{inner: value.Clone()}}), SetAssignment)
 	return err
 }
 
