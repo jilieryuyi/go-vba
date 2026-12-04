@@ -1715,9 +1715,10 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				}
 				return instance.invokeCall(member.Name, call, c)
 			}
+			dispatchInvoker, supportsDispatch := object.(runtime.DispatchMemberInvoker)
 			namedInvoker, supportsNamed := object.(runtime.NamedMemberInvoker)
 			invoker, supportsPositional := object.(runtime.MemberInvoker)
-			if !supportsNamed && !supportsPositional {
+			if !supportsDispatch && !supportsNamed && !supportsPositional {
 				return runtime.Variant{}, fmt.Errorf("%w: %w: host object does not support method %s", ErrUnsupportedMember, runtime.ErrObjectDoesNotSupportMember, member.Name)
 			}
 			if err := validateHostCallArgumentShape(call.Arguments); err != nil {
@@ -1725,6 +1726,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			}
 			hasNamedArgument := false
 			automationArguments := make([]runtime.NamedArgument, len(call.Arguments))
+			dispatchArguments := make([]runtime.DispatchArgument, len(call.Arguments))
 			positionalArguments := make([]runtime.Variant, len(call.Arguments))
 			for i, argument := range call.Arguments {
 				if argument == nil || argument.Value == nil {
@@ -1737,8 +1739,17 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				if evalErr != nil {
 					return runtime.Variant{}, evalErr
 				}
+				_, missing := argument.Value.(*ast.MissingExpression)
 				automationArguments[i] = runtime.NamedArgument{Name: argument.Name, Value: value.Clone()}
+				dispatchArguments[i] = runtime.DispatchArgument{Name: argument.Name, Value: value.Clone(), Missing: missing}
 				positionalArguments[i] = value
+			}
+			if supportsDispatch {
+				return dispatchInvoker.InvokeDispatch(runtime.DispatchRequest{
+					MemberName: member.Name,
+					InvokeKind: runtime.DispatchInvokeMethod,
+					Arguments:  dispatchArguments,
+				})
 			}
 			if supportsNamed {
 				return namedInvoker.InvokeMemberWithNamedArguments(member.Name, automationArguments)
