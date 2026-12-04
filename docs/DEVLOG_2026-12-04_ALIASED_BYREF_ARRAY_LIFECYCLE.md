@@ -49,3 +49,8 @@
 - The callee changes a scalar array element and invokes a method on a host object stored in another element. The caller's scalar element remains unchanged, while the host object receives the method call and remains the same reference after the call.
 - This avoids duplicating the existing scalar-only ByVal array isolation regression and directly verifies the runtime contract documented by `Variant.Clone`: language-owned arrays are copied; opaque host objects retain identity.
 - Test commit: `7679748`. Awaiting GitHub Actions execution; prior CI failures were before runner startup, with no Go test result.
+
+## Latest CI observation for the expanded regression
+
+- Push workflow runs `47345333899` (test commit) and `47345374215` (devlog commit) both ended as failures before a runner was assigned. Their jobs report `runner_id=0` and `steps=[]`.
+- Therefore the new array/object test has not yet been compiled or executed by Actions. No test-pass claim is made. This repeated infrastructure failure needs repository Actions runner investigation; it is not a source-level diagnosis.
