@@ -1,3 +1,15 @@
+## 2026-12-04 — UDT 数组字段整体赋值与 ByRef 回归覆盖
+
+- 新增 `internal/interpreter/udt_array_field_identity_test.go`。
+- 覆盖 `ContainerRecord.Items As ItemRecord()` 整体赋值：拒绝数组元素中嵌套 `LeafRecord` 来自外部 Project 的值，并确认目标字段仍保持未分配状态及原声明默认身份。
+- 覆盖合法嵌套 UDT 数组整体赋值，确认元素身份和数据保留。
+- 覆盖把 UDT 的动态数组字段作为 `ByRef ItemRecord()` 参数传递，过程内修改 `items(0).Leaf.Value` 后，写回调用方并保留嵌套声明身份。
+- 提交：`df2fbfe`（整体赋值回归）、`16dd131`（模拟不安全 Host 注入）、`1e24a92`（ByRef 写回回归）。
+- 最新 Actions Run `47338879040` 的 Job `145061230417` 在约 2 秒内失败，`runner_id=0`、`steps=[]`，没有执行 Go 测试；前序相邻 Run 亦同。当前新增测试均未验收，未声称 gofmt / go test / go vet 通过。
+- 下一步：检查并补齐 UDT 数组参数的 ByVal/ByRef 复制边界，以及 `Variant`/`Object` 字段作为动态容器时应保留的 VBA 语义；同时排查 CI Runner 无法分配的问题。
+
+---
+
 ## 2026-12-04 — ReDim Preserve 回归提交后的 Runner 状态
 
 - Run `47338485254`（提交 `0f1cb12`）仍在 2 秒内以 failure 结束；Job `145059873418` 的 `runner_id=0`、`runner_name` 为空、`steps=[]`。没有 Go 1.23 编译/测试执行证据。
