@@ -405,36 +405,35 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 	for _, library := range libraries {
 		for typeIndex := range library.Types {
 			externalType := &library.Types[typeIndex]
-		for memberIndex := range externalType.Members {
-			member := &externalType.Members[memberIndex]
-			if member.Kind == typelib.MemberConstant {
-				continue
+			for memberIndex := range externalType.Members {
+				member := &externalType.Members[memberIndex]
+				if member.Kind == typelib.MemberConstant {
+					continue
+				}
+				symbol := &semantic.Symbol{
+					Name: member.Name,
+					Kind: semantic.ExternalMemberSymbol,
+					ExternalLibrary: library,
+					ExternalType: externalType,
+					ExternalMember: member,
+					ProjectIdentity: library.Identity.Key(),
+				}
+				bound, err := semantic.BindExternalMember(symbol)
+				if err != nil {
+					return fmt.Errorf("external type library registration: %s.%s: %w", externalType.Name, member.Name, err)
+				}
+				typeKey := normalizeIdentifier(bound.TypeName)
+				memberKey := normalizeIdentifier(bound.Member.Name)
+				invokeKey := string(bound.Member.InvokeKind)
+				registryKey := typeKey + "|" + memberKey + "|" + invokeKey
+				if _, exists := seen[registryKey]; exists {
+					return fmt.Errorf("external type library registration: duplicate binding %s.%s (%s)", bound.TypeName, bound.Member.Name, bound.Member.InvokeKind)
+				}
+				seen[registryKey] = struct{}{}
+				pending = append(pending, pendingBinding{typeKey: typeKey, memberKey: memberKey, invokeKey: invokeKey, bound: bound})
 			}
-			symbol := &semantic.Symbol{
-				Name: member.Name,
-				Kind: semantic.ExternalMemberSymbol,
-				ExternalLibrary: library,
-				ExternalType: externalType,
-				ExternalMember: member,
-				ProjectIdentity: library.Identity.Key(),
-			}
-			bound, err := semantic.BindExternalMember(symbol)
-			if err != nil {
-				return fmt.Errorf("external type library registration: %s.%s: %w", externalType.Name, member.Name, err)
-			}
-			typeKey := normalizeIdentifier(bound.TypeName)
-			memberKey := normalizeIdentifier(bound.Member.Name)
-			invokeKey := string(bound.Member.InvokeKind)
-			registryKey := typeKey + "|" + memberKey + "|" + invokeKey
-			if _, exists := seen[registryKey]; exists {
-				return fmt.Errorf("external type library registration: duplicate binding %s.%s (%s)", bound.TypeName, bound.Member.Name, bound.Member.InvokeKind)
-			}
-			seen[registryKey] = struct{}{}
-			pending = append(pending, pendingBinding{typeKey: typeKey, memberKey: memberKey, invokeKey: invokeKey, bound: bound})
-		}
 		}
 	}
-
 	// Preflight every target context. No writes occur until all contexts pass.
 	for _, current := range contexts {
 		for _, item := range pending {
