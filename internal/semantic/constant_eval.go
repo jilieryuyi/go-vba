@@ -10,6 +10,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/token"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 var (
@@ -83,7 +84,19 @@ func evaluateConstantExpression(expression ast.Expression, scope *Scope, visitin
 			return ConstantValue{}, ErrNotConstantExpression
 		}
 		enum, enumOK := scope.Lookup(receiver.Name)
-		if !enumOK || enum.Kind != EnumSymbol {
+		if !enumOK {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
+		if enum.Kind == ExternalTypeSymbol && enum.ExternalType != nil && enum.ExternalType.Kind == typelib.KindEnum {
+			for index := range enum.ExternalType.Members {
+				member := &enum.ExternalType.Members[index]
+				if member.Kind == typelib.MemberConstant && normalizeName(member.Name) == normalizeName(node.Name) {
+					return externalConstantValue(member.Value)
+				}
+			}
+			return ConstantValue{}, ErrNotConstantExpression
+		}
+		if enum.Kind != EnumSymbol {
 			return ConstantValue{}, ErrNotConstantExpression
 		}
 		declaration, ok := enum.Node.(*ast.EnumDeclaration)
@@ -155,6 +168,11 @@ func evaluateConstantSymbol(symbol *Symbol, scope *Scope, visiting map[*Symbol]b
 		scope = symbol.DeclarationScope
 	}
 	switch symbol.Kind {
+	case ExternalMemberSymbol:
+		if symbol.ExternalMember == nil || symbol.ExternalMember.Kind != typelib.MemberConstant {
+			return ConstantValue{}, ErrNotConstantExpression
+		}
+		return externalConstantValue(symbol.ExternalMember.Value)
 	case ConstantSymbol:
 		declaration, ok := symbol.Node.(*ast.ConstantDeclaration)
 		if !ok || declaration == nil || declaration.Value == nil {
@@ -447,4 +465,45 @@ func findEnumMemberSymbol(scope *Scope, enumName string, member *ast.EnumMember)
 		}
 	}
 	return nil
+}
+
+ 
+// externalConstantValue converts the scalar payloads used by normalized type
+// libraries into the semantic constant domain. Unsupported host payloads fail
+// closed rather than being stringified or guessed.
+func externalConstantValue(value any) (ConstantValue, error) {
+	switch item := value.(type) {
+	case int:
+		return ConstantValue{Kind: ConstantInteger, Int: int64(item)}, nil
+	case int8:
+		return ConstantValue{Kind: ConstantInteger, Int: int64(item)}, nil
+	case int16:
+		return ConstantValue{Kind: ConstantInteger, Int: int64(item)}, nil
+	case int32:
+		return ConstantValue{Kind: ConstantInteger, Int: int64(item)}, nil
+	case int64:
+		return ConstantValue{Kind: ConstantInteger, Int: item}, nil
+	case uint:
+		if uint64(item) > math.MaxInt64 { return ConstantValue{}, ErrConstantOverflow }
+		return ConstantValue{Kind: ConstantInteger, Int: int64(item)}, nil
+	case uint8:
+		return ConstantValue{Kind: ConstantInteger, Int: int64(item)}, nil
+	case uint16:
+		return ConstantValue{Kind: ConstantInteger, Int: int64(item)}, nil
+	case uint32:
+		return ConstantValue{Kind: ConstantInteger, Int: int64(item)}, nil
+	case uint64:
+		if item > math.MaxInt64 { return ConstantValue{}, ErrConstantOverflow }
+		return ConstantValue{Kind: ConstantInteger, Int: int64(item)}, nil
+	case float32:
+		return ConstantValue{Kind: ConstantFloat, Float: float64(item)}, nil
+	case float64:
+		return ConstantValue{Kind: ConstantFloat, Float: item}, nil
+	case string:
+		return ConstantValue{Kind: ConstantString, Text: item}, nil
+	case bool:
+		return ConstantValue{Kind: ConstantBoolean, Bool: item}, nil
+	default:
+		return ConstantValue{}, fmt.Errorf("%w: unsupported external constant payload %T", ErrNotConstantExpression, value)
+	}
 }
