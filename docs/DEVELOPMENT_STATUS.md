@@ -1,3 +1,12 @@
+## 2026-12-05 — Host ByVal / ByRef alias 隔离
+
+- 新增 ByVal 与 ByRef wrapper 使用相同 identity 的回归：ByVal identity 调用次数为 0、只读取不写回；ByRef identity 采样一次、读取一次、写回一次；ByRef 结果正确，返回参数快照分别保持 5 与 10。
+- 提交：`20afbaafd1b7be3ad1c2a8556ed3fd0c0ffc8850`；Go Actions Run `47374491899`（#5332）已创建，状态 queued，尚未验收。
+- 上一提交 Run `47374028551` 重跑后仍 failure，但 job steps/logs 为空，日志下载返回 BlobNotFound；不能据此判断源码是否失败。
+- 本轮未取得本地 Go 测试结果。gofmt、定向测试、`go test ./...`、`go vet ./...` 均待可诊断 Runner 验证。
+
+---
+
 ## CI 补记 — 2026-12-05 Host ByRef 数组别名 metadata 预检
 
 - Actions Run `47374028551` 首次结论 failure；Job `145184231648` 没有 steps/logs_url，日志下载返回 BlobNotFound，无法归因于源码、编译或 Runner。
