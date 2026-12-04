@@ -1,3 +1,10 @@
+# 2026-12-04 Class Property Let 的 ByRef UDT 数组写回回归
+
+- 新增 `TestClassPropertyLetByRefUDTArrayParameterWritesBackNestedFields`。
+- 测试通过 Class Property Let 的数组参数，将标准模块中声明的 UDT 数组以 ByRef 传入类属性过程。
+- 属性过程修改数组元素中的嵌套 UDT 字段，返回后验证调用方数组中的嵌套字段已同步更新。
+- 本轮新增端到端测试，未修改运行时生产代码；测试执行与 CI 验收状态以 GitHub Actions 为准。
+
 # 2026-12-04 ByRef UDT 数组嵌套 Project Identity
 
 - 新增 `TestByRefUDTArrayParameterRejectsForeignNestedDeclaration`：声明二维/一维 UDT 数组中的一维场景，先正常初始化数组，再模拟 Host 在不改变外层 UDT identity 的情况下将 foreign Project 的嵌套 UDT 写入元素。
