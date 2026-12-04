@@ -2,6 +2,7 @@ package semantic
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/typelib"
@@ -102,4 +103,46 @@ func (p *ProjectScopes) ResolveExternalConstant(moduleName, name string) (*Symbo
 		return nil, false
 	}
 	return symbol, true
+}
+
+
+// ResolveExternalDefaultMember resolves a type's explicitly marked
+// Automation default member. For a CoClass, lookup starts at its declared
+// DefaultInterface rather than at the class name. The invocation kind is
+// mandatory so a default property's Get/Put/PutRef accessors cannot be
+// interchanged accidentally.
+func (p *ProjectScopes) ResolveExternalDefaultMember(
+	moduleName, typeName string,
+	invokeKind typelib.InvokeKind,
+) (*Symbol, error) {
+	if invokeKind == "" {
+		return nil, fmt.Errorf("external default member resolution: invocation kind is required")
+	}
+	resolved, err := p.ResolveTypeReference(moduleName, &ast.TypeReference{Name: typeName})
+	if err != nil {
+		return nil, err
+	}
+	if resolved.Kind != ExternalLibraryType || resolved.ExternalType == nil || resolved.ExternalLibrary == nil {
+		return nil, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, typeName)
+	}
+	target := resolved.ExternalType
+	if target.Kind == typelib.KindCoClass && strings.TrimSpace(target.DefaultInterface) != "" {
+		var ok bool
+		target, ok = resolved.ExternalLibrary.FindType(target.DefaultInterface)
+		if !ok {
+			return nil, fmt.Errorf("external default member resolution: CoClass %s references missing default interface %s",
+				resolved.ExternalType.Name, resolved.ExternalType.DefaultInterface)
+		}
+	}
+	member, ok := target.FindDefaultMember(invokeKind)
+	if !ok {
+		return nil, fmt.Errorf("external default member resolution: %s has no default member for %s", target.Name, invokeKind)
+	}
+	return &Symbol{
+		Name: member.Name, Kind: ExternalMemberSymbol,
+		ExternalLibrary: resolved.ExternalLibrary,
+		ExternalType: target,
+		ExternalMember: member,
+		ProjectIdentity: resolved.ExternalLibrary.Identity.Key(),
+	}, nil
 }
