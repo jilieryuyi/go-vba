@@ -3884,3 +3884,12 @@
 - 验证：本轮提交后的 Go Actions 结果待查询；之前 runner 仍返回无 steps/logs 的 failure，尚无可确认的 go test 结果。
 
 - CoClass 的默认接口已纳入同一成员解析链：当 `KindCoClass.DefaultInterface` 非空时，以该默认接口作为 CoClass 的成员继承入口；否则保留 `BaseType`。新增 CoClass 默认接口成员绑定测试。提交 d2c78bcc、412cd968。
+
+## 2026-12-04 — CoClass SourceInterface 元数据接入
+
+- `typelib.Type` 增加 `SourceInterfaces []string`，用于表达 CoClass 实现的事件源接口列表；既有 `SourceInterface` 标志用于标识事件接口本身。
+- Type Library 注册预先建立类型索引，并校验 CoClass 的每个 SourceInterfaces 项均指向同一注册批次中声明为 Interface/Dispatch 且标记 SourceInterface 的类型；拒绝空名称、未知类型、非事件接口和重复引用，校验失败不提交 CoClass、成员或事件元数据。
+- EvaluationContext 新增 `externalSourceInterfaces`，沿项目引用图传播；新增 `ExternalSourceInterfaces(coClassName)` 查询 API，返回副本，避免调用方修改注册表。
+- 新增 SourceInterface 正常注册/防御性副本测试和非法事件接口原子拒绝测试。
+- 提交：c1d0e67e（Type Library 模型）、fc878eaf（运行时注册表）、d0b4d716（注册与查询）、f470d771（回归测试）。
+- 说明：GoVBA 已有 runtime.EventSource、SubscribeEvent 与 WithEvents 绑定/解绑机制；本轮先把 CoClass 事件源接口声明接入元数据层。下一步将把事件源接口签名与 WithEvents handler 签名校验、EventSource adapter 绑定整合起来。
