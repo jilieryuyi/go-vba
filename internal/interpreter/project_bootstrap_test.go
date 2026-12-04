@@ -258,3 +258,43 @@ func TestNewEvaluationContextFromProjectAutomaticallyImportsReferencedUDTGraph(t
 		t.Fatal("consumer module was not registered after UDT preloading")
 	}
 }
+
+
+func TestNewEvaluationContextFromProjectRejectsMismatchedReferencedRuntimeIdentity(t *testing.T) {
+	library, err := project.New("ExpectedLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{EXPECTED-LIBRARY}"
+	wrongProject, err := project.New("DifferentLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrongProject.GUID = "{DIFFERENT-LIBRARY}"
+
+	wrongContext := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := wrongContext.SetProjectIdentity(wrongProject.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("IdentityConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+
+	coordinator := wrongContext.projectExecution
+	ctx, analysis, err := NewEvaluationContextFromProject(consumer, map[string]*EvaluationContext{
+		"Lib": wrongContext,
+	})
+	if err == nil || ctx != nil || analysis == nil {
+		t.Fatalf("context=%v analysis=%v err=%v; want referenced identity mismatch", ctx, analysis != nil, err)
+	}
+	if !strings.Contains(err.Error(), "runtime context identity mismatch") {
+		t.Fatalf("error = %v, want runtime context identity mismatch", err)
+	}
+	if wrongContext.projectExecution != coordinator {
+		t.Fatal("identity mismatch must be rejected before joining or rebinding the referenced execution graph")
+	}
+}
