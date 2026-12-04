@@ -1,3 +1,13 @@
+### P2-02-TLIB-01 — Type Library 模型、Provider 与 Project 加载（2026-12-04，待 CI 验收）
+- 新增独立 `internal/typelib` 包，定义 Identity、Library、Type、Member、Parameter 等与操作系统无关的 Automation 类型库模型；类型分类覆盖 Enum、Record、Interface、Dispatch、CoClass、Alias、Module。
+- Library.Validate 检查名称、GUID、类型/成员重名和参数名；FindType/FindMember 提供大小写不敏感查询。
+- 新增 Provider 接口，以 context.Context + Identity 加载类型库；新增内存 Registry 实现，供测试、内嵌元数据和后续宿主适配器使用。
+- Project 增加 TypeLibraries；ResolveTypeLibraries 按引用声明顺序加载 GUID 引用，跳过已加载 Project 引用和不透明引用，对 Identity 做校验并去重；任一加载失败或 context 取消时不发布部分结果。
+- FindExternalType 提供已加载类型库的顺序查找入口。当前尚未把 TypeLibrary 成员导入 semantic Scope，也没有实现 Windows OLE/注册表/文件 Provider。
+- 测试覆盖模型查找、重复项校验、Registry identity 查询、context 取消、引用顺序、去重、opaque/project reference 跳过、Provider identity mismatch 和事务失败。
+- 实现提交：`285ce668`、`1f0634d2`、`61e028b8`、`282ad6f6`；测试提交：`f87e8f60`、`591e2173`。
+- GitHub Actions 尚未返回有效 Go Runner 记录；测试未得到实际执行验收。
+
 ### P2-01-LOAD-06 — VBP Reference 结构化解析与工程登记（2026-12-04，待 CI 验收）
 - 新增 `VBPReference`：保留 Raw、Prefix，并在匹配已知 `*\G{GUID}#version#LCID#path#description` 结构时提取 GUID、版本、LCID、路径和描述。
 - GUID 校验包含标准 8-4-4-4-12 分段及十六进制检查；不匹配的未知/损坏格式不会导致整个 Manifest 解析失败，而是以 Parsed=false 保留 Raw。
