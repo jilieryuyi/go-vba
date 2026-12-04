@@ -81,7 +81,7 @@
 
 ### P4 — 过程、控制流与错误处理
 - [ ] P4-01 实现 Sub、Function 和返回值语义（已实现模块注册、模块变量环境及过程所属模块绑定；调用时继承所属模块变量和 Option，支持 CallExpression、隔离调用帧、ByVal/ByRef、Optional、命名参数、ParamArray、Function 同名结果变量、Exit Sub/Function 与递归。已支持 ModuleName.Procedure 限定调用、有名模块同名过程隔离及 Private 过程跨模块拒绝；模块成员支持 ModuleName.PublicVariable/Constant/Array 限定访问；唯一 Public/Global 模块变量还可无限定读取、赋值、下标访问和 ByRef，重名时返回 ErrAmbiguousIdentifier，局部/当前模块变量优先。仍缺少模块级 Property、UDT/Enum 限定成员、跨 Project 导出及完整 VBA 兼容性；类成员源码调用与宿主 InvokeMember 现均支持 Optional 默认值和 ParamArray（宿主 API 仅提供位置参数，不含命名参数/ByRef 左值），待 Go 1.23 CI 验收）
-- [ ] P4-02 实现 Property Get/Let/Set
+- [ ] P4-02 实现 Property Get/Let/Set（Optional 索引参数省略调用已有首个端到端用例；Getter ParamArray、命名索引、显式 Missing、ByRef 与 Office 差分仍待完成）
 - [ ] P4-03 实现 If、Select Case、循环及过程退出语句（块级 If/ElseIf/Else、Select Case、For...Next、Do...Loop、While...Wend 已接入执行首版；For Each 已支持 Variant 一维数组迭代及 Exit For，Collection/宿主枚举器、多维数组和过程级退出待实现）
 - [ ] P4-04 实现 On Error、Resume、Resume Next 和错误传播（已实现 On Error Resume Next、On Error GoTo 0、On Error GoTo label；现已支持 Resume 原语句重试、Resume Next 继续及 Resume label 跳转。处理程序状态在过程调用期间隔离；跨过程 Resume 和完整错误传播语义仍待实现；Err 对象首版已实现）
 - [ ] P4-05 实现 Err 对象及错误编号、描述和清除行为（已实现 EvaluationContext 级 Err.Number/Description/Source 读写、Err.Raise、Err.Clear；Raise 支持 1–3 个位置参数并返回带编号/来源的 RuntimeError；运行时错误映射首版覆盖 Type mismatch/Object not set 与除零（11），其他错误暂映射为 5；完整错误号目录及宿主错误策略仍待实现；HelpFile/HelpContext 已实现，LastDllError 当前为无 DLL 子系统的只读 0）
