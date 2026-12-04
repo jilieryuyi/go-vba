@@ -277,3 +277,76 @@ func TestLibraryCloneCopiesSourceInterfaceLists(t *testing.T) {
 		t.Fatalf("clone mutation changed original source interface: %q", got)
 	}
 }
+
+
+func TestDefaultMemberMetadataSupportsPropertyAccessorFamily(t *testing.T) {
+	library := &Library{
+		Identity: Identity{GUID: "{DEFAULT-MEMBER}", Version: "1.0", LCID: "0"},
+		Name: "DefaultMemberAutomation",
+		Types: []Type{{
+			Name: "ICollection", Kind: KindDispatch,
+			Members: []Member{
+				{Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyGet, DISPID: 0, HasDISPID: true, DefaultMember: true, ReturnType: "Variant"},
+				{Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyPut, DISPID: 0, HasDISPID: true, DefaultMember: true,
+					Parameters: []Parameter{{Name: "index", Type: "Long"}, {Name: "rhs", Type: "Variant"}}},
+				{Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyPutRef, DISPID: 0, HasDISPID: true, DefaultMember: true,
+					Parameters: []Parameter{{Name: "index", Type: "Long"}, {Name: "rhs", Type: "Object"}}},
+				{Name: "Count", Kind: MemberProperty, InvokeKind: InvokePropertyGet, DISPID: 1, HasDISPID: true, ReturnType: "Long"},
+			},
+		}},
+	}
+	if err := library.Validate(); err != nil {
+		t.Fatalf("valid default property accessor family rejected: %v", err)
+	}
+	typ, ok := library.FindType("icollection")
+	if !ok {
+		t.Fatal("type lookup failed")
+	}
+	for _, tc := range []struct {
+		kind InvokeKind
+		want string
+	}{
+		{InvokePropertyGet, "Item"},
+		{InvokePropertyPut, "Item"},
+		{InvokePropertyPutRef, "Item"},
+	} {
+		member, ok := typ.FindDefaultMember(tc.kind)
+		if !ok || member.Name != tc.want || !member.DefaultMember {
+			t.Fatalf("default %s accessor = %#v, %v", tc.kind, member, ok)
+		}
+	}
+	if _, ok := typ.FindDefaultMember(InvokeMethod); ok {
+		t.Fatal("property default must not be returned for method invocation")
+	}
+}
+
+func TestTypeLibraryRejectsMultipleLogicalDefaultMembers(t *testing.T) {
+	library := &Library{
+		Identity: Identity{GUID: "{MULTIPLE-DEFAULTS}", Version: "1.0", LCID: "0"},
+		Name: "MultipleDefaults",
+		Types: []Type{{
+			Name: "IInvalid", Kind: KindDispatch,
+			Members: []Member{
+				{Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyGet, DefaultMember: true},
+				{Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyGet, DefaultMember: true},
+			},
+		}},
+	}
+	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "multiple default members") {
+		t.Fatalf("expected multiple default member validation error, got %v", err)
+	}
+}
+
+func TestTypeLibraryRejectsConstantAsDefaultMember(t *testing.T) {
+	library := &Library{
+		Identity: Identity{GUID: "{CONSTANT-DEFAULT}", Version: "1.0", LCID: "0"},
+		Name: "ConstantDefault",
+		Types: []Type{{
+			Name: "IInvalid", Kind: KindDispatch,
+			Members: []Member{{Name: "Answer", Kind: MemberConstant, DefaultMember: true}},
+		}},
+	}
+	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "non-callable") {
+		t.Fatalf("expected non-callable default member validation error, got %v", err)
+	}
+}
