@@ -83,3 +83,16 @@ result, err := client.InvokeReferencedPublicProcedure(
 当前公开 Session 支持注册 Class Module 与标准模块源码、创建类实例、注册宿主对象工厂、调用公开过程、传递 ByRef 变量引用，以及跨 Session 项目引用。它还不是完整的 VBA Project 文件加载器：工程文件导入、模块自动发现、Type Library 引用解析、项目初始化/终止顺序和完整生命周期管理仍待实现。公开 Value 已覆盖常用标量、Decimal、Date、Array 和基础 UDT 字段；更完整的类型元数据、带声明身份的 UDT/枚举构造及高级数组分配策略仍待完善。公开事件订阅和 WithEvents 桥接也尚未完成。
 
 一个 Session 及其对象必须由宿主串行访问；当前不承诺并发安全。GoVBA 不实现 Excel、Word 或 PowerPoint 对象模型，宿主应通过该调用边界连接自己的 Office 内核。
+
+## ByRef Lease 的异常与清理契约
+
+实现 `runtime.ArgumentReferenceLease` 的 Host Adapter 必须遵守以下约定：
+
+- `AcquireArgumentLease` 成功时必须返回非 nil release 函数；release 函数应当可安全地由调用方执行一次。
+- 如果获取过程失败但已经部分占有资源，应同时返回错误和 cleanup 函数。解释器会先执行该部分 cleanup，再按 LIFO 顺序释放此前成功获取的 Lease。
+- 如果获取或释放回调 panic，解释器会尽可能清理此前已获取的 Lease。Adapter 应优先返回 error，而不是使用 panic 表示可预期的失败。
+- release 返回错误或 panic 表示资源清理状态可能不完整；调用方应检查结构化错误，而不能假定 Host 状态已完全恢复。
+- acquisition panic 被包装为 `HostArgumentLeaseAcquirePanicError`；invocation 期间 panic 且 Lease 清理也失败时，被包装为 `HostArgumentInvocationPanicError`。当原始 panic payload 是 `error` 时，`errors.Is` / `errors.As` 可同时遍历原始 panic cause 与 cleanup cause；原始 payload 始终可从错误的 `Value` 字段读取。
+- 正常调用完成后发生的 Lease release failure 会作为 `HostArgumentLeaseReleaseError` 返回。其 `WritesCommitted` 字段用于区分 Host 写回已经提交还是尚未完成。
+
+Lease 只保证遵守同一逻辑 Host location 的协作式互斥；它不自动构成多个 Host location 之间的全局原子事务。Adapter 必须确保同一 location 的别名共享一致的 Lease 互斥域，并避免在持有 Lease 时从其他路径绕过该互斥协议修改底层存储。
