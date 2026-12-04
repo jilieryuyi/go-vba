@@ -862,3 +862,71 @@ func TestPrivatePropertyAccessorIndexSignatureMustMatch(t *testing.T) {
 		})
 	}
 }
+
+
+func TestIndexedPropertyNamedByRefIndexAndValueWriteBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "NamedByRefIndexedProperty",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByRef}},
+				ReturnType: longType,
+				Body: parseStatementsForContext("Item = stored"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByRef},
+					{Name: "newValue", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("index = index + 1\nnewValue = newValue + 2\nstored = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register named ByRef indexed property: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New NamedByRefIndexedProperty"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("row", runtime.Long(4)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sourceValue", runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("item.Item(index:=row) = sourceValue")); err != nil {
+		t.Fatalf("assign named indexed Property Let: %v", err)
+	}
+	for _, check := range []struct {
+		name string
+		want int64
+	}{{"row", 5}, {"sourceValue", 12}} {
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(check.name))
+		if evalErr != nil {
+			t.Fatal(evalErr)
+		}
+		got, intErr := value.Int64()
+		if intErr != nil || got != check.want {
+			t.Fatalf("%s = %v, %v; want %d", check.name, value, intErr, check.want)
+		}
+	}
+	stored, err := ctx.Evaluate(parseExpressionForContext("item.Item(5)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, intErr := stored.Int64(); intErr != nil || got != 12 {
+		t.Fatalf("item.Item(5) = %v, %v; want 12", stored, intErr)
+	}
+}
