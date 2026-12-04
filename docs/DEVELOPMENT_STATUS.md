@@ -1,3 +1,14 @@
+# 2026-12-04 Class 字段数组的 VBA 语句级生命周期
+
+- 新增 `TestClassTypedArrayLifecycleThroughVBAStatements`，不再只直接调用 `runtime.Variant.ReDim/EraseArray`，而是注册真实 Class Module 并通过公开过程执行 VBA 语句。
+- 覆盖动态 Enum/UDT 数组的 `ReDim`、`ReDim Preserve` 扩展、`Erase`、再次 `ReDim`；检查新元素 Enum Name/Identity、UDT Name/Declaration Identity。
+- 增加固定 Enum 数组 Erase 回归：确认固定边界仍为 0 To 1，元素重置为 Enum 默认值 0，且 Enum Identity 保留。
+- 测试提交：`8525f630807cb129a430e638af4891cc9f55acd4`。
+- Actions Run `47310845115` / Job `144965487883` 显示 failure，但 Jobs API 未返回 steps/logs_url；已请求重跑。当前无法判断源码测试是否真正启动，不能标记测试通过，也未声称 gofmt、`go test ./...` 或 `go vet ./...` 通过。
+- 下一步：检查 ReDim 多目标执行时的失败原子性；补充 Class 数组跨 Project 同名 Enum/UDT 的拒绝路径，并追查 Actions 日志不可用问题。
+ 
+---
+
 # 2026-12-04 Class Enum/UDT 数组生命周期回归
 
 - 新增/扩展 `TestClassArrayFieldsPreserveEnumAndUDTElementIdentity`：在真实 Class 实例字段上执行 Enum 与 UDT 数组的 ReDim、ReDim Preserve 扩展、Erase、再次 ReDim。
