@@ -5094,3 +5094,13 @@
 - Commit: `3353af0`.
 - This verifies that interface dispatch delegates to the same ByRef alias lifecycle as concrete class dispatch. CI status must be checked; no local Go test result is available.
 - Next: add negative interface-view alias preflight coverage (mismatched parameter declarations must reject before Host reads), then investigate standard-module Host invocation support without weakening the existing `VariableReference`-based project bridge.
+
+# 2026-12-04 Standard-module Host ByRef bridge
+
+- Implemented `InvokePublicProcedureWithHostArguments` in `internal/interpreter/host_procedure.go`. It exposes the standard-module host entry path without changing the existing `ProjectProcedureArgument` API.
+- The bridge resolves names/positions and validates required/Optional slots before reading caller references; rejects incompatible declaration aliases before reads; snapshots each identified ByRef Host location once; creates callee-typed staging cells; invokes the existing `InvokePublicProcedure`; and commits each Host location once with best-effort rollback on write failure.
+- Added tests for same-location alias sharing, incompatible Long/Double alias preflight, and failed commit rollback.
+- Explicit current limitations: Host ParamArray calls and Host ByRef array arguments are rejected with a clear unsupported error. These should be added only after a shared binder and array-storage contract is defined; do not silently flatten or copy them.
+- Commits: `345ff92` implementation, `7402114` import correction, `9bb3255` tests, `d0a592c` test import correction.
+- No local Go toolchain result is available. Verify Actions runner allocation and actual Go test logs before marking the new bridge as passing.
+- Next: remove duplicated argument-shape binding by extracting a shared procedure argument plan used by both `InvokePublicProcedure` and `InvokePublicProcedureWithHostArguments`; then add typed Enum/UDT alias cases and complete ParamArray/array semantics.
