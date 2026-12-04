@@ -37,3 +37,11 @@
 - 在扩容后的新区域写入另一个 Project 的同名 Customer，验证仍由声明类型身份校验拒绝；失败后再次读取原元素，确认既有引用没有被破坏。
 - 测试提交：`4c91b35`。
 - 本轮仍以回归测试为主，没有修改生产执行器逻辑。Go 1.23 Actions Job 仍有 runner_id=0 / steps=[] 的启动故障，尚无可用测试结果。
+
+## 补充：Variant 返回对象数组
+
+- 新增 `TestVariantFunctionAndPropertyGetReturnObjectArrayWithoutLosingReferences`。
+- 通过 VBA 语句创建 `Customer()` 强类型对象数组，再分别经标准模块 `Function ... As Variant` 与 Class Module `Property Get ... As Variant` 返回。
+- 验证返回值仍是数组、保留非零下界及数组长度，并逐项核对对象实例指针，确保返回过程没有把对象引用替换成副本或丢失。
+- 本用例覆盖 Variant 对象数组的 Function / Property Get 读取路径；不代表 Variant 数组的 ByVal/ByRef 全部边界已经完成。
+- 测试提交：`373035c`。尚未获得可执行 Go 测试的 CI Runner 结果。
