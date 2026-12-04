@@ -6473,3 +6473,5 @@
 - Property Let的ByRef复合字段参数：新增 `TestClassPropertyLetByRefVariantArrayNestedUDTFieldWritesBack`，验证 `holder.Value = values(0).Count` 中的ByRef属性参数可以修改Variant数组元素内的UDT字段并写回调用方。提交：`193b7bc`；测试待CI实际执行确认。
 
 - Property Let ByRef括号语义已对齐普通过程：属性值参数现在复用 `bindProcedureArgumentValue`，因此 `(sourceValue)` 会按VBA规则强制创建临时值；未加括号的左值仍保留ByRef别名。ByVal属性值继续使用赋值阶段已求值的值，避免重复执行表达式。新增回归测试 `TestClassPropertyLetParenthesizedByRefValueDoesNotMutateCaller`。实现提交 `ecf07bf`，测试提交 `a4623ed`；尚待CI实际运行。
+
+- Property Set也覆盖了ByRef值参数的括号强制按值规则：新增 `TestClassPropertySetParenthesizedByRefValueDoesNotMutateCaller`，验证 setter 清空临时 Variant 对象参数不会改变调用方变量。Property Let/Set共用 `assignPropertyWithArguments`，因此共用绑定修复已覆盖两种 setter；本次仅补充Property Set专项回归测试。提交 `495407c`；待CI执行。
