@@ -6769,3 +6769,11 @@
 - 注意：本提交仅建立 runtime 契约，尚未把 Host ByRef 数组接入标准模块/类过程执行与写回；现有入口继续在读取前拒绝，避免对外宣称已支持数组传参。
 
 - 安全性补正：`ArrayArgumentMetadata.Validate()` 最初通过 `ArrayWithBounds` 验证 bounds，会在预检时分配完整数组；已改为调用纯计数校验 `arrayElementCount`，避免恶意/超大 bounds 触发不必要内存分配，并增加超过 runtime 元素上限的测试。提交：`86e3133`、`5bf5ca9`。
+
+## 2026-12-04 — Host 数组参数声明预检
+
+- 新增 `internal/interpreter/host_array_argument.go`：在不读取 Host 存储的前提下，将 `ArrayArgumentMetadata` 与 VBA 数组参数声明进行基础一致性校验。
+- 当前检查包括：参数必须声明为数组、元数据自身合法、显式维度数量匹配、无界动态数组参数不能绑定固定数组；Typed Object 元素还会校验对象类型名称和声明身份，Typed 元素校验 Variant kind。
+- 新增 `host_array_argument_test.go` 覆盖 Variant 数组的合法元数据、非数组参数、rank mismatch 和 fixed/dynamic 不匹配。
+- 注意：该校验函数尚未接入 `InvokePublicProcedureWithHostArguments`，也未启用数组快照/写回；Host ByRef 数组仍保持安全拒绝。下一步将把校验接入 Host 入口，再构建 array-aware cell/staging。
+- 提交：`e4672cc`、`f8201a3`、`8a21e63`。
