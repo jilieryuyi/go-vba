@@ -105,8 +105,12 @@ func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArr
 		if identified, ok := request.reference.(runtime.ArrayArgumentReferenceIdentity); ok {
 			identity = identified.ArrayStorageIdentity()
 			byRefIdentity := identityByInput[request.inputIndex]
-			if identity != "" && identity != byRefIdentity {
-				return nil, nil, fmt.Errorf("%w: Host array storage identity for %s does not match its ByRef storage identity", ErrUnsupportedArgument, request.parameter.Name)
+			// Implementing ArrayArgumentReferenceIdentity is an explicit
+			// opt-in to cross-wrapper metadata caching. An empty identity
+			// cannot safely identify shared storage, so reject it rather
+			// than silently treating the adapter as identity-less.
+			if identity == "" || byRefIdentity == "" || identity != byRefIdentity {
+				return nil, nil, fmt.Errorf("%w: Host array storage identity for %s must be non-empty and match its ByRef storage identity", ErrUnsupportedArgument, request.parameter.Name)
 			}
 		}
 		metadata, cached := metadataByStorage[identity]
