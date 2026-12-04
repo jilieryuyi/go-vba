@@ -1,3 +1,11 @@
+## 2026-12-05 — 深层未处理错误传播与活动 Handler 重入边界
+
+- 新增 `TestCallerGoToHandlerReceivesUnhandledErrorFromNestedCallee`：叶子过程触发带有 Number/Source/Description 的错误 713，中间过程不处理，调用方过程通过 `On Error GoTo` 接管，并验证 `Resume Next` 后继续执行。
+- 新增 `TestErrorRaisedInsideActiveHandlerPropagatesOutward`：过程的错误处理程序处理错误 714 时再次触发错误 715；第二个错误不能递归进入同一个活动 Handler，必须向外传播，同时验证过程退出后 Handler frame 已恢复、Err 保留 715 的元数据。
+- 代码提交：`abf0215e`。提交 diff 已复核；尚未取得 Go 测试结果。
+
+---
+
 ## 2026-12-05 — 嵌套 Err.Clear 与 On Error GoTo 0 生命周期
 
 - 新增 `TestNestedProcedureErrClearAndGoToZeroHaveDistinctScopes`：被调过程通过 `On Error GoTo` 捕获错误 711，在处理程序中读取 `Err.Number`、执行 `Err.Clear`，再以 `Resume Next` 返回正常语句路径并执行 `On Error GoTo 0`。
