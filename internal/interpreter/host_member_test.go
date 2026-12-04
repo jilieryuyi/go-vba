@@ -839,6 +839,15 @@ func TestHostByRefParameterWriteBackFromParsedVBAProcedure(t *testing.T) {
 	if err := ctx.DeclareVariable("counter", runtime.Long(7)); err != nil {
 		t.Fatal(err)
 	}
+	for name, initial := range map[string]runtime.Variant{
+		"capturedNumber": runtime.Long(0),
+		"capturedDescription": runtime.String(""),
+		"capturedSource": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	source := `Option Explicit
 Public Sub Increment(ByVal target As Object, ByRef amount As Long)
@@ -1108,7 +1117,8 @@ func (host *parsedHostFailingByRefDispatch) InvokeDispatch(request runtime.Dispa
 
 func TestHostByRefDispatchFailureFromParsedVBAProcedurePreservesCallerValue(t *testing.T) {
 	failure := fmt.Errorf("host rejected update")
-	host := &parsedHostFailingByRefDispatch{failure: failure}
+	hostFailure := runtime.NewHostError(4605, "Document is locked", "Office.Document.Save", "office-help.chm", 88, failure)
+	host := &parsedHostFailingByRefDispatch{failure: hostFailure}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{PARSED-BYREF-FAILURE}", Version: "1.0", LCID: "0"},
@@ -1140,6 +1150,17 @@ Public Sub TryIncrementHandled(ByVal target As Object, ByRef amount As Long)
     target.Mutate amount
     amount = amount + 1
 End Sub
+
+Public Sub TryIncrementWithHandler(ByVal target As Object, ByRef amount As Long, ByRef number As Long, ByRef description As String, ByRef source As String)
+    On Error GoTo Failed
+    target.Mutate amount
+    Exit Sub
+Failed:
+    number = Err.Number
+    description = Err.Description
+    source = Err.Source
+    Resume Next
+End Sub
 `
 	tokens, lexDiagnostics := lexer.New(source).Scan()
 	if len(lexDiagnostics) != 0 {
@@ -1166,6 +1187,31 @@ End Sub
 	}
 	if got, valueErr := value.Int64(); valueErr != nil || got != 7 {
 		t.Fatalf("caller value after Host rejected operation = %v, %v; want unchanged 7", value, valueErr)
+	}
+
+	// Exercise the complete HostError -> VBA error handler -> Err object path.
+	if err := ctx.Execute(parseStatementsForContext(
+		"TryIncrementWithHandler(obj, counter, capturedNumber, capturedDescription, capturedSource)",
+	)); err != nil {
+		t.Fatalf("VBA On Error GoTo handler did not handle HostError: %v", err)
+	}
+	for name, want := range map[string]string{
+		"capturedNumber": "4605",
+		"capturedDescription": "Document is locked",
+		"capturedSource": "Office.Document.Save",
+	} {
+		got, resolveErr := ctx.Resolve(name)
+		if resolveErr != nil {
+			t.Fatal(resolveErr)
+		}
+		if name == "capturedDescription" || name == "capturedSource" {
+			textValue, valueErr := got.Text()
+			if valueErr != nil || textValue != want {
+				t.Errorf("%s = %q, %v; want %q", name, textValue, valueErr, want)
+			}
+		} else if number, valueErr := got.Int64(); valueErr != nil || fmt.Sprint(number) != want {
+			t.Errorf("%s = %d, %v; want %s", name, number, valueErr, want)
+		}
 	}
 
 	// In the second call the Host writes through the live ByRef reference
