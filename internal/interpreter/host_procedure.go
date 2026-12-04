@@ -20,10 +20,14 @@ func (e HostArgumentRollbackError) Error() string {
 	return fmt.Sprintf("rollback argument %d: %v", e.InputIndex, e.Err)
 }
 
+func (e HostArgumentRollbackError) Unwrap() error {
+	return e.Err
+}
+
 // HostArgumentWriteError preserves the original Host write failure separately
 // from any failures encountered while restoring the staged arguments.
-// Callers can inspect the primary failure with errors.Unwrap and enumerate
-// rollback failures without parsing an error string.
+// Callers can inspect the primary and rollback failures with errors.Is /
+// errors.As, and enumerate rollback failures without parsing an error string.
 type HostArgumentWriteError struct {
 	InputIndex int
 	Cause error
@@ -39,9 +43,16 @@ func (e *HostArgumentWriteError) Error() string {
 	return message
 }
 
-func (e *HostArgumentWriteError) Unwrap() error {
+// Unwrap exposes both the primary write failure and every rollback failure
+// to the standard errors.Is / errors.As traversal.
+func (e *HostArgumentWriteError) Unwrap() []error {
 	if e == nil { return nil }
-	return e.Cause
+	causes := make([]error, 0, 1+len(e.RollbackErrors))
+	if e.Cause != nil { causes = append(causes, e.Cause) }
+	for i := range e.RollbackErrors {
+		causes = append(causes, e.RollbackErrors[i])
+	}
+	return causes
 }
 
 // InvokePublicProcedureWithHostArguments invokes a public standard-module
