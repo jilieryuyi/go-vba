@@ -1,3 +1,13 @@
+## 2026-12-05 — Mixed Lease release panic and returned error
+
+- 新增 `TestHostProcedureAggregatesReleasePanicAndReturnedError`：一个 Host Lease release 返回普通 error，另一个 release panic；验证两个故障均保留在统一错误链中。
+- 验证 LIFO 清理继续执行、两个 held 计数归零，Host 写回值仍为已提交结果，`WritesCommitted=true`。
+- 测试提交：`8d057814f8448606ab9867b904b0e0d586214236`；开发计划提交：`dba61503c8511fe868131d685bd619ae726d23e6`。
+- 本轮未执行本地 Go 测试；等待 CI 真实执行结果，不将测试代码提交视为通过。
+- DEVELOPMENT_PLAN.md 复选框统计：`725/1180 = 61.4%`，仅代表任务登记完成率。
+
+---
+
 ## 2026-12-05 — Invocation panic with multiple Lease cleanup failures
 
 - 新增 `TestHostProcedurePanicPreservesMultipleLeaseReleaseFailures`：Host Read panic 与两个 Lease release error 同时发生；验证原始 panic payload 仍保留，两个 cleanup sentinel 均能通过 `errors.Is` 检索，`errors.As` 可取得 `HostArgumentLeaseReleaseError`。
