@@ -41,6 +41,27 @@ func (e *HostArgumentLeaseReleaseError) Unwrap() error {
 	return e.Cause
 }
 
+// HostArgumentAdapterPanicError converts a panic raised by a Host adapter
+// during transactional write-back into an ordinary error so compensation
+// can follow the same path as a returned adapter error.
+type HostArgumentAdapterPanicError struct {
+	Operation string
+	Value any
+}
+
+func (e *HostArgumentAdapterPanicError) Error() string {
+	if e == nil { return "<nil>" }
+	return fmt.Sprintf("Host adapter panicked during %s: %v", e.Operation, e.Value)
+}
+
+func callHostAdapterWrite(operation string, call func() error) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = &HostArgumentAdapterPanicError{Operation: operation, Value: recovered}
+		}
+	}()
+	return call()
+}
 // HostArgumentInvocationPanicError preserves a panic raised after Host
 // invocation leases have been acquired when lease cleanup also fails. The
 // original panic payload remains available through Value; CleanupError exposes
@@ -496,7 +517,11 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 					writeErr = fmt.Errorf("validate staged Host array metadata: %w", metadataErr)
 				} else {
 					var nextVersion string
-					nextVersion, writeErr = stage.arrayVersioned.CompareAndWriteArray(stage.arrayVersion, stage.value.Clone(), metadata.Clone())
+					writeErr = callHostAdapterWrite("CompareAndWriteArray", func() error {
+						var err error
+						nextVersion, err = stage.arrayVersioned.CompareAndWriteArray(stage.arrayVersion, stage.value.Clone(), metadata.Clone())
+						return err
+					})
 					if writeErr == nil && nextVersion == "" {
 						writeErr = fmt.Errorf("%w: Host ByRef array argument %d returned an empty post-write version token", runtime.ErrHostArrayVersionTokenInvalid, stage.inputIndex+1)
 					}
@@ -508,13 +533,19 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			}
 		} else if stage.versioned != nil {
 			var nextVersion string
-			nextVersion, writeErr = stage.versioned.CompareAndWrite(stage.version, stage.value.Clone())
+			writeErr = callHostAdapterWrite("CompareAndWrite", func() error {
+				var err error
+				nextVersion, err = stage.versioned.CompareAndWrite(stage.version, stage.value.Clone())
+				return err
+			})
 			if writeErr == nil && nextVersion == "" {
 				writeErr = fmt.Errorf("%w: Host ByRef argument %d returned an empty post-write version token", runtime.ErrHostArgumentVersionTokenInvalid, stage.inputIndex+1)
 			}
 			if writeErr == nil { stage.version = nextVersion }
 		} else {
-			writeErr = stage.reference.Write(stage.value.Clone())
+			writeErr = callHostAdapterWrite("Write", func() error {
+				return stage.reference.Write(stage.value.Clone())
+			})
 		}
 		if writeErr != nil {
 			writeFailure := &HostArgumentWriteError{InputIndex: stage.inputIndex + 1, Cause: writeErr}
@@ -524,16 +555,18 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			lastRollback := i
 			if stage.versioned != nil || stage.arrayVersioned != nil {
 				lastRollback--
-				// A successful conditional write with an empty returned token
-				// may have committed, but cannot be safely compensated.
+				// A successful conditional write with an empty returned token,
+				// or a panic with an unknown mutation outcome, cannot be safely
+				// compensated using the stale pre-write token.
 				invalidToken := runtime.ErrHostArgumentVersionTokenInvalid
 				if stage.arrayVersioned != nil {
 					invalidToken = runtime.ErrHostArrayVersionTokenInvalid
 				}
-				if errors.Is(writeErr, invalidToken) {
+				var adapterPanic *HostArgumentAdapterPanicError
+				if errors.Is(writeErr, invalidToken) || errors.As(writeErr, &adapterPanic) {
 					writeFailure.RollbackErrors = append(writeFailure.RollbackErrors, HostArgumentRollbackError{
 						InputIndex: stage.inputIndex + 1,
-						Err: fmt.Errorf("cannot safely compensate a successful versioned write without its new token: %w", writeErr),
+						Err: fmt.Errorf("cannot safely compensate a versioned write with an unknown commit outcome: %w", writeErr),
 					})
 				}
 			}
@@ -542,7 +575,11 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 				var restoreErr error
 				if previous.arrayVersioned != nil {
 					var nextVersion string
-					nextVersion, restoreErr = previous.arrayVersioned.CompareAndWriteArray(previous.arrayVersion, previous.original.Clone(), previous.originalArrayMetadata.Clone())
+					restoreErr = callHostAdapterWrite("CompareAndWriteArray rollback", func() error {
+						var err error
+						nextVersion, err = previous.arrayVersioned.CompareAndWriteArray(previous.arrayVersion, previous.original.Clone(), previous.originalArrayMetadata.Clone())
+						return err
+					})
 					if restoreErr == nil && nextVersion == "" {
 						restoreErr = fmt.Errorf("%w: Host ByRef array rollback returned an empty version token", runtime.ErrHostArrayVersionTokenInvalid)
 					}
@@ -552,13 +589,19 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 					}
 				} else if previous.versioned != nil {
 					var nextVersion string
-					nextVersion, restoreErr = previous.versioned.CompareAndWrite(previous.version, previous.original.Clone())
+					restoreErr = callHostAdapterWrite("CompareAndWrite rollback", func() error {
+						var err error
+						nextVersion, err = previous.versioned.CompareAndWrite(previous.version, previous.original.Clone())
+						return err
+					})
 					if restoreErr == nil && nextVersion == "" {
 						restoreErr = fmt.Errorf("%w: Host ByRef rollback returned an empty version token", runtime.ErrHostArgumentVersionTokenInvalid)
 					}
 					if restoreErr == nil { previous.version = nextVersion }
 				} else {
-					restoreErr = previous.reference.Write(previous.original.Clone())
+					restoreErr = callHostAdapterWrite("Write rollback", func() error {
+						return previous.reference.Write(previous.original.Clone())
+					})
 				}
 				if restoreErr != nil {
 					writeFailure.RollbackErrors = append(writeFailure.RollbackErrors, HostArgumentRollbackError{InputIndex: previous.inputIndex + 1, Err: restoreErr})
