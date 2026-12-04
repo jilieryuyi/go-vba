@@ -331,3 +331,79 @@ func TestVariantFunctionArrayReturnCanBeAssignedThenPassedByRef(t *testing.T) {
 		t.Fatalf("ByRef mutation of returned array element = %v, %v; want 77", element, numberErr)
 	}
 }
+
+// A Variant-returning function may return a typed UDT array. Passing that
+// result directly to a strongly typed ByVal array parameter must preserve the
+// element declaration identity while keeping the caller's array independent.
+func TestVariantFunctionUDTArrayReturnCanBePassedToByValUDTArrayParameter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	recordType := &ast.TypeReference{Name: "TransferRecord"}
+	module := &ast.Module{
+		Name: "VariantUDTArrayByValBoundary",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "TransferRecord",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Value", Type: &ast.TypeReference{Name: "Long"}},
+				},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "records", Type: recordType, IsArray: true},
+			}},
+			procedure("GetRecords", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Variant", IsVariant: true},
+				"GetRecords = records"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register UDT array module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"ReDim records(3 To 3)\nrecords(3).Value = 41",
+	)); err != nil {
+		t.Fatalf("initialize source UDT array: %v", err)
+	}
+
+	returned, err := ctx.Evaluate(parseExpressionForContext("GetRecords()"))
+	if err != nil {
+		t.Fatalf("evaluate Variant UDT array return: %v", err)
+	}
+	if returned.Kind() != runtime.ArrayKind || !returned.IsArrayAllocated() {
+		t.Fatalf("function result = %s, allocated=%t; want allocated UDT array", returned.Kind(), returned.IsArrayAllocated())
+	}
+
+	consumer := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "MutateTypedRecords",
+		Parameters: []*ast.Parameter{{
+			Name: "items",
+			Type: &ast.TypeReference{Name: "TransferRecord"},
+			Passing: ast.ByVal,
+			IsArray: true,
+		}},
+		Body: parseStatementsForContext("items(3).Value = 99"),
+	}
+	if _, err := ctx.invokeProcedureDeclaration(consumer, nil, []procedureArgument{{value: returned}}); err != nil {
+		t.Fatalf("pass Variant function result to typed ByVal UDT array parameter: %v", err)
+	}
+
+	element, err := returned.ArrayAt([]int64{3})
+	if err != nil {
+		t.Fatalf("read returned UDT array element: %v", err)
+	}
+	identity, err := element.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatalf("read returned UDT identity: %v", err)
+	}
+	wantIdentity := ctx.userTypeIdentity("TransferRecord")
+	if identity != wantIdentity {
+		t.Fatalf("returned UDT identity = %q, want %q", identity, wantIdentity)
+	}
+	value, err := element.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 41 {
+		t.Fatalf("ByVal parameter mutation changed returned UDT value to %v, %v; want 41", value, valueErr)
+	}
+}
