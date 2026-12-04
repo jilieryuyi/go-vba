@@ -1188,6 +1188,17 @@ func (o *classInstance) SetMember(name string, value runtime.Variant) error {
 }
 
 func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
+	named := make([]runtime.NamedArgument, len(arguments))
+	for i, argument := range arguments {
+		named[i] = runtime.NamedArgument{Value: argument}
+	}
+	return o.LetMemberWithNamedArguments(name, named, value)
+}
+
+// LetMemberWithNamedArguments assigns a class Property Let using ordered
+// positional and/or named index arguments. The final scalar value is separate
+// from the index arguments.
+func (o *classInstance) LetMemberWithNamedArguments(name string, arguments []runtime.NamedArgument, value runtime.Variant) error {
 	if err := o.ensureAlive(); err != nil {
 		return err
 	}
@@ -1196,15 +1207,22 @@ func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.
 		if err := o.checkProcedureAccess(setter); err != nil {
 			return err
 		}
-		values := append([]runtime.Variant(nil), arguments...)
-		values = append(values, value)
-		_, err := o.invokePropertySetter(setter, values)
+		_, err := o.invokePropertySetter(setter, arguments, value)
 		return err
 	}
 	if o.hasReadOnlyProperty(name) && !o.hasDeclaredField(name) {
 		return fmt.Errorf("%w: %s", runtime.ErrPropertyLetNotDefined, name)
 	}
-	indices, err := arrayArgumentIndices(arguments)
+	for _, argument := range arguments {
+		if strings.TrimSpace(argument.Name) != "" {
+			return fmt.Errorf("%w: named arguments require a Property Let procedure", ErrUnsupportedArgument)
+		}
+	}
+	values := make([]runtime.Variant, len(arguments))
+	for i, argument := range arguments {
+		values[i] = argument.Value
+	}
+	indices, err := arrayArgumentIndices(values)
 	if err != nil {
 		return err
 	}
