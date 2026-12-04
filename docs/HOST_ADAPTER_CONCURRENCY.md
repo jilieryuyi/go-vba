@@ -206,3 +206,11 @@ Runtime 提供可选 `HostArgumentTransactionIdentity` 契约。若同一 ByRef 
 
 `AcquireArgumentLease` 若在部分获取资源后返回错误，可以同时返回非 nil release closure；解释器会立即调用该 closure，再按逆序释放此前已成功获取的 location leases。Adapter 应确保这种错误路径返回的 cleanup closure 可安全调用，并且只清理本次尝试已获取的资源。若没有发生任何部分获取，应返回 nil release。清理函数的错误或 panic 会与原始 acquisition error 及此前 leases 的清理错误一起保留；不能因一个 cleanup 失败而跳过其他 location 的释放。
 部分获取路径的 cleanup closure 即使 panic，解释器也会将 panic 转换为清理错误，并继续释放此前成功获取的 leases。Adapter 的 cleanup closure 应避免 panic；若确实发生，解释器只能报告异常，无法保证 Adapter 内部已释放全部资源。
+
+## 14.5 EvaluationContext 的同步嵌套调用与并发边界
+
+`EvaluationContext` 包含当前模块、变量环境、错误处理状态、调用深度、调用栈及待处理调用位置等可变执行状态。当前实现通过调用帧保存/恢复这些字段，支持 Host Adapter 在外层调用的同步回调中再次调用同一 Context 的公开过程；集成回归 `TestHostProcedureNestedInvocationRestoresOuterModuleContext` 覆盖了 Host ByRef `Read()` 回调触发内层调用、内外层模块包含同名过程、返回后外层继续按自身模块解析的场景。
+
+这项保证不等于 `EvaluationContext` 可被多个 goroutine 并发执行。除非后续引入并验证完整的 Context 级同步与状态隔离，否则同一 Context 的执行入口应由调用方串行化；需要并行执行时使用独立 Context，并通过 Host Adapter 的 lease/version 协议协调共享存储。
+
+该测试使用不同 Host location，不覆盖同一不可重入 Lease 在回调中被递归获取的情形。后者仍由 Adapter 明确选择可重入、fail-fast 或宿主线程调度策略；不得仅凭 Context 支持同步嵌套调用就推断同一存储 Lease 可重入。
