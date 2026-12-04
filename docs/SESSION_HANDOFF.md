@@ -1,3 +1,13 @@
+# 2026-12-05 — Host identity 单次采样
+
+- 每个有效 ByRef Host 引用的 `ArgumentReferenceIdentity()` 在调用预检时只采样一次；快照被复用于别名类型/数组 metadata 校验及 stage 分组。
+- 这样避免同一次调用内重复向 Adapter 查询 identity，确保 preflight 和 commit 阶段对 alias 的理解一致。Identity 仍须由 Host Adapter 保证调用期间稳定。
+- 测试验证两个不同 wrapper 共享同一 identity 时，各自 identity 方法只调用一次，同时只通过首个 wrapper Read/Write 一次。
+- 提交：`b3e9919`、`e63d428`。尚未取得本轮可诊断的 CI 或本地 Go 测试结果。
+- 下一步：增加同一 identity 的数组 wrapper metadata 不兼容预检测试，并审查 ParamArray/ByVal 引用是否应参与 identity 采样；随后再推进显式 Host 批量事务协议。
+
+---
+
 # 2026-12-05 — Host 引用 identity 与包装器别名
 
 - 补充不同 Go wrapper 对同一 Host storage 的别名覆盖：相同 `ArgumentReferenceIdentity` 只建立一个 stage，首个引用 Read/Write 各一次，其余 wrapper 不重复触发 Host I/O；所有参数快照共享最终值。
