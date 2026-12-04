@@ -214,6 +214,14 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 			if err := validateArrayAssignment(kind, value); err != nil {
 				return err
 			}
+			// A typed UDT array element must preserve the complete declaration
+			// graph, not merely the outer UDT name and Project identity. This
+			// boundary is also used by ByRef proxy cells and UDT array fields.
+			if declaredUDTType != "" {
+				if err := validateUDTValueIdentityGraph(c, value, declaredUDTType, declaredUDTIdentity); err != nil {
+					return fmt.Errorf("assign UDT array element %s: %w", name, err)
+				}
+			}
 			if err := array.SetArrayAt(copied, value); err != nil {
 				return err
 			}
