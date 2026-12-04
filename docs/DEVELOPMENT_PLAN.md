@@ -1,3 +1,14 @@
+## 2026-12-05 — Mixed versioned Array + Scalar ByRef commit/compensation
+
+- 在 `internal/interpreter/host_procedure_versioned_array_test.go` 新增 `TestHostProcedureCommitsVersionedArrayAndScalarTogether`：同一 VBA 过程同时修改 versioned array 与 versioned scalar，分别断言数组快照/CAS 和标量 CAS 成功一次，Host 值均正确提交。
+- 新增 `TestHostProcedureRollsBackVersionedArrayWhenLaterScalarCASConflicts`：数组先提交，后续标量 CAS 因外部更新发生冲突；解释器必须使用数组提交后返回的新 token 执行补偿，恢复数组值和 metadata，同时保留标量外部更新。
+- 这组测试覆盖混合类型、多 location 的成功提交与部分提交回滚；不代表跨 location 原子事务，也不替代并发/race 验收。
+- 最新测试提交：`b08100a97f81a8a186257e55d7cb5361b4399725`（测试体与 fixture 参数名修正：`607f3032530fd886a0f471539f8d97d51852d285`；初始测试：`e3afe98fd60ae8dd0408af54fa08f7398605e535`）。
+- CI Run #6123（commit `e3afe98`）以及随后 #6124（commit `b08100a`）报告 failure；Jobs API 返回 `steps=null`，日志下载返回 BlobNotFound。当前无法确认失败发生于 gofmt、go test、go vet 或 runner/日志服务阶段；本地也未能执行测试，因此不得标记验收通过。
+- 下一步：为混合提交增加 Lease + 共同 transaction identity 组合测试；补充缺失 transaction identity interface 的负向覆盖；继续处理多 location 回滚失败与 lease release 错误聚合。
+
+---
+
 ## 2026-12-05 — Host Lease acquisition panic 的清理错误保留
 
 - [x] 新增 `HostArgumentLeaseAcquirePanicError`，保留 Adapter 原始 panic 值、触发 panic 的 location key，以及此前已获取 Lease 的清理错误。
