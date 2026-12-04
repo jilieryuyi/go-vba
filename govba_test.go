@@ -169,8 +169,11 @@ func (o *testPublicHostObject) AssignDefaultPropertyWithNamedArguments(arguments
 
 func TestPublicObjectFactoryBridgesHostObjectIntoVBA(t *testing.T) {
 	session := NewSession()
+	var created []*testPublicHostObject
 	if err := session.RegisterObjectFactory("ExternalWidget", func() (HostObject, error) {
-		return &testPublicHostObject{value: 40}, nil
+		object := &testPublicHostObject{value: 40}
+		created = append(created, object)
+		return object, nil
 	}); err != nil {
 		t.Fatalf("register host factory: %v", err)
 	}
@@ -223,6 +226,9 @@ End Sub`
 	if _, err := consumer.InvokeMember("WriteHostValue", nil); err != nil {
 		t.Fatalf("write host property from VBA: %v", err)
 	}
+	if got := created[len(created)-1].value; got != 42 {
+		t.Fatalf("host property after VBA assignment = %d; want 42", got)
+	}
 	defaultResult, err := consumer.InvokeMember("ReadDefaultMember", nil)
 	if err != nil {
 		t.Fatalf("invoke host default member from VBA: %v", err)
@@ -232,6 +238,9 @@ End Sub`
 	}
 	if _, err := consumer.InvokeMember("WriteDefaultMember", nil); err != nil {
 		t.Fatalf("assign host default member from VBA: %v", err)
+	}
+	if got := created[len(created)-1].value; got != 55 {
+		t.Fatalf("host value after default-member assignment = %d; want 55", got)
 	}
 }
 
