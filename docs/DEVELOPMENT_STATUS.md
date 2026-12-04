@@ -1,3 +1,15 @@
+## 2026-12-04 — 修复 ByRef Variant 接收数组实参
+
+- 修复 `invokeProcedureDeclaration` 的 ByRef 标量参数检查：仅当参数不是 Variant 时，才拒绝 `ArrayKind` 实参。
+- 原逻辑把“标量参数”与“Variant 内容不能是数组”混为一谈，导致合法的 `ByRef payload As Variant` 无法接收 UDT 字段中保存的数组。
+- 现在 ByRef Variant 可以通过引用绑定数组值；普通 Long/String 等标量 ByRef 参数仍拒绝数组实参，避免放宽非 Variant 类型约束。
+- 配套回归测试：`TestByRefVariantUDTFieldAliasesNestedArrayStorage`，验证 `MutatePayload source.Payload` 后调用方嵌套数组元素变更为 777。
+- 修复提交：`ec67657`；测试提交：`bd7005b`。
+- CI 尚需真实 Runner 执行确认；未在本地运行 Go 测试，不宣称测试通过。
+- 下一步：继续检查 ByRef Variant 的数组整体替换/重新赋值路径，并补充普通标量 ByRef 拒绝数组的负向回归测试，确保本次修复不扩大类型接受范围。
+
+---
+
 ## 2026-12-04 — ByRef Variant UDT 字段别名写回
 
 - 新增 `TestByRefVariantUDTFieldAliasesNestedArrayStorage`。
