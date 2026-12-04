@@ -1926,3 +1926,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] 通过源代码执行路径覆盖 Class 数组字段的 ReDim/Erase，并与模块级数组行为对照；固定数组 Erase 重置为声明默认值。
 - **当前进展：** 新增 Class 字段 Enum/UDT 数组生命周期回归，覆盖 runtime Variant 的 ReDim/Preserve/Erase/重分配；源级语句路径和固定数组对照仍待补齐。CI 未提供 steps/logs，尚未验收。
 - **验收：** Go 1.23 下相关单测与全量 `go test ./...`、`go vet ./...` 通过；声明身份在整个数组生命周期中保持。
+
+
+### P3-08A-CLASS-TYPED-ARRAY-SOURCE-LIFECYCLE — Class 数组字段的 VBA 语句级生命周期
+- [ ] 通过 Class Module 的公开过程，从 VBA 源语句执行 Enum/UDT 数组 ReDim、ReDim Preserve、Erase、再次 ReDim。
+- [ ] 验证动态 Enum/UDT 数组在语句执行路径上的新元素默认值和声明身份。
+- [ ] 验证固定 Enum 数组 Erase 保留原边界并恢复带 Enum Identity 的默认元素。
+- [ ] 与模块级数组生命周期回归保持一致，并补充失败路径的原子性检查。
+- **当前进展：** 新增 `TestClassTypedArrayLifecycleThroughVBAStatements`，执行 Class 实例方法内的真实 ReDim/Preserve/Erase 语句，检查 Enum/UDT 元素身份及固定 Enum 数组 Erase 后的边界/默认值。CI 仍未提供执行步骤和日志，尚待 Go 1.23 验收。
+- **验收：** 相关测试、全量 `go test ./...` 与 `go vet ./...` 在 Go 1.23 下通过。
