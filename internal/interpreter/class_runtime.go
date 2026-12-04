@@ -1290,7 +1290,7 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 	return o.invokeBound(procedure, arguments)
 }
 
-// hostMemberArgument builds a class-member argument// hostMemberArgument builds a class-member argument when a host-facing
+// hostMemberArgument builds a class-member argument when a host-facing
 // API supplies values rather than caller storage. A ByRef argument therefore
 // receives a private cell carrying the parameter's declared type metadata,
 // including fixed-width String, object, and UDT data.
@@ -1389,11 +1389,11 @@ func (o *classInstance) bindHostMemberArguments(procedure *ast.ProcedureDeclarat
 			return nil, nil, fmt.Errorf("%w: %w: missing class member argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
 		if parameter.Default != nil {
-			value, err := o.context.Evaluate(parameter.Default)
-			if err != nil {
-				return nil, nil, fmt.Errorf("optional class member argument %s: %w", parameter.Name, err)
+			bound, bindErr := bindOptionalClassProcedureArgument(o.context, o, parameter)
+			if bindErr != nil {
+				return nil, nil, fmt.Errorf("optional class member argument %s: %w", parameter.Name, bindErr)
 			}
-			arguments[i] = procedureArgument{value: value}
+			arguments[i] = bound
 		} else {
 			arguments[i] = procedureArgument{value: runtime.Missing(), missing: true}
 		}
@@ -1835,7 +1835,7 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: nil class member parameter at position %d", ErrUnsupportedArgument, i+1)
 		}
-		bound, bindErr := bindOptionalProcedureArgument(caller, parameter)
+		bound, bindErr := bindOptionalClassProcedureArgument(caller, o, parameter)
 		if bindErr != nil {
 			return runtime.Variant{}, bindErr
 		}
