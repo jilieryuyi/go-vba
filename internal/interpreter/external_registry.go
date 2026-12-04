@@ -79,7 +79,7 @@ func (c *EvaluationContext) invokeRegisteredExternalMember(
 	return c.invokeBoundExternalMember(object, bound, supplied)
 }
 
-func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.CallArgument) ([]semantic.ExternalArgument, error) {
+func (c *EvaluationContext) evaluateExternalArguments(arguments []*ast.Argument) ([]semantic.ExternalArgument, error) {
 	supplied := make([]semantic.ExternalArgument, len(arguments))
 	for i, argument := range arguments {
 		if argument == nil || argument.Value == nil {
@@ -145,7 +145,7 @@ func (c *EvaluationContext) assignRegisteredExternalMember(
 }
 
 func (c *EvaluationContext) assignRegisteredExternalIndexedMember(
-	object runtime.Object, memberName string, arguments []*ast.CallArgument,
+	object runtime.Object, memberName string, arguments []*ast.Argument,
 	value runtime.Variant, kind ast.AssignmentKind,
 ) (error, bool) {
 	bound := c.registeredExternalMember(object, memberName)
