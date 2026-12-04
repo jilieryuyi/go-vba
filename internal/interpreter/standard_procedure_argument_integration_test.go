@@ -2900,3 +2900,89 @@ func TestStandardModuleHostByRefUDTArrayReDimPreservePartialWriteFailureRestores
 	}
 }
 
+func TestStandardModuleHostByRefEnumArrayReDimPreservePartialWriteFailureRestoresDeclarationMetadata(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	originalBounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	module := &ast.Module{
+		Name: "HostEnumArrayMetadataRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			procedure("Resize", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Mode"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve values(-1 To 3)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	ctx.currentModule = ctx.modules["hostenumarraymetadatarollback"]
+	_, identity := ctx.declaredEnumType(&ast.TypeReference{Name: "Mode"})
+	if identity == "" {
+		t.Fatal("failed to resolve Enum declaration identity")
+	}
+	defaultValue, err := runtime.Long(0).WithEnumType("Mode", identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	array, err := runtime.ArrayWithBounds(originalBounds, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, raw := range map[int64]int64{-1: 0, 0: 1, 1: 0} {
+		value, valueErr := runtime.Long(raw).WithEnumType("Mode", identity)
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		if err := array.SetArrayAt([]int64{index}, value); err != nil {
+			t.Fatalf("initialize Enum array(%d): %v", index, err)
+		}
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-enum-array-metadata-rollback",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: defaultValue.Clone(),
+			ElementTypeIdentity: identity,
+			Bounds: append([]runtime.ArrayBound(nil), originalBounds...),
+		},
+		failAfterWrites: map[int]bool{1: true},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostEnumArrayMetadataRollback", "Resize", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "after mutation") {
+		t.Fatalf("Host Enum ReDim Preserve write error = %v, want failure after mutation", err)
+	}
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) || writeFailure.StorageMayBeInconsistent() {
+		t.Fatalf("Host Enum write failure = %#v; want structured error with successful rollback", writeFailure)
+	}
+	if reference.reads != 1 || reference.writes != 2 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/2 including rollback", reference.reads, reference.writes)
+	}
+	gotBounds, boundsErr := reference.value.ArrayBounds()
+	if boundsErr != nil || !equalHostArrayBounds(gotBounds, originalBounds) ||
+		!equalHostArrayBounds(reference.metadata.Bounds, originalBounds) {
+		t.Fatalf("Enum bounds after rollback = %#v / %#v (%v), want %#v", gotBounds, reference.metadata.Bounds, boundsErr, originalBounds)
+	}
+	metadataName, metadataIdentity, metadataAnnotated := reference.metadata.ElementDefault.EnumType()
+	if !metadataAnnotated || metadataName != "Mode" || metadataIdentity != identity ||
+		reference.metadata.ElementTypeIdentity != identity {
+		t.Fatalf("Host Enum metadata after rollback = %q/%q/%v, element identity %q; want Mode/%q/true",
+			metadataName, metadataIdentity, metadataAnnotated, reference.metadata.ElementTypeIdentity, identity)
+	}
+	for index, want := range map[int64]int64{-1: 0, 0: 1, 1: 0} {
+		value, valueErr := reference.value.ArrayAt([]int64{index})
+		if valueErr != nil {
+			t.Fatal(valueErr)
+		}
+		name, gotIdentity, annotated := value.EnumType()
+		number, numberErr := value.Int64()
+		if !annotated || name != "Mode" || gotIdentity != identity || numberErr != nil || number != want {
+			t.Fatalf("restored Enum array(%d) = %v (%q/%q/%v), %v; want %d annotated Mode/%q",
+				index, value, name, gotIdentity, annotated, numberErr, want, identity)
+		}
+	}
+}
+
