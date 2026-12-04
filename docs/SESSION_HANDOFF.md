@@ -1,3 +1,14 @@
+## 2026-12-04 — Class Module 对象数组字段的 ByRef 类型身份
+
+- 发现局部对象数组声明已设置 `arrayElementObjectType/Identity`，但 Class Module 字段数组只设置 `arrayFixed`；并且把 Class 类型元数据写入标量 `declaredObjectType/Identity`，导致数组 ByRef 校验无法获得完整声明信息。
+- 修复 `class_runtime.go`：Class 数组字段现在设置 `arrayDeclared`、`arrayElementDefault`、元素对象类型名/身份；Enum 数组字段也保留 Enum 元数据。标量对象字段仍走标量元数据。
+- 新增 `TestClassObjectArrayFieldsPreserveByRefDeclarationIdentity`：真实构造两个项目的 Class 数组持有者，验证 CRM 自身数组可传入 ByRef，而 Billing 项目同名 Customer 数组因 Project Identity 不同被拒绝。
+- 实现提交 `f7533fd14e29422f5aebdb09889d7e99b52350f6`；测试提交 `10930aabcd07fdbdf05d5943fa1cc4ec376de99c`。当前 main 指向测试提交。
+- Run `47308608274` Job `144957888128` failure，但无 steps/logs；已请求重跑，必须等待真实执行结果，不能标记测试通过。
+- 下一步：为 Class Module 数组字段补充 Enum/UDT 与固定数组/ReDim/Erase 组合验证；再检查模块级数组声明是否也完整保存相同元数据。持续推进跨项目 Class Identity 语义绑定，不重复实现 Office 内核。
+ 
+---
+
 # 2026-12-04 New 表达式兼容性边界回归
 
 - 补充 `TestNewExpressionKeepsHostFactoryPrecedenceOverClassIdentity`：当 Host Object Factory 与当前项目 Class 同名时，仍由已注册的 Host Factory 优先构造，避免身份化 Class 解析破坏既有 Host Adapter 契约。
