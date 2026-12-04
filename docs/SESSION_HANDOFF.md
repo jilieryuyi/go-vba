@@ -5854,3 +5854,10 @@
 - 验收：当前未观察到对应 push workflow run；本地未执行 Go 工具链。不得声称 gofmt、定向测试、`go test ./...` 或 `go vet ./...` 通过。
 - 下一步：继续检查 ByRef 数组与 Variant 参数的同存储别名冲突，以及 UDT/Enum 数组跨参数别名的 `Erase` / `ReDim Preserve` 生命周期。
 
+## 2026-12-05 — 数组与 Variant ByRef 别名冲突预检
+
+- 新增 `TestStandardModuleHostByRefArrayAndVariantAliasRejectsIncompatibleDeclarationsBeforeRead`，同一 Host 引用分别绑定动态 Long 数组 ByRef 参数与 Variant ByRef 参数；验证不兼容声明在 Host Read/Write 前拒绝。
+- 代码提交：`f3c1db3d9555916ab6f0ce69d0cb45d995af72a6`；开发日志提交：`561ecdbcdda6a0366d6244bb75b812aebc19879f`。
+- 对 UDT 动态数组测试对应的失败 Job 重跑后仍失败，且 Job 的 `steps` 与日志地址均为空；当前无法判断是否由源码导致。当前新增测试尚无 push workflow run，也未执行本地 Go 工具链。
+- 下一步：先恢复 CI 可观测性或取得本地测试结果，再扩展 Variant 与 UDT/Enum 数组别名和事务回滚覆盖。
+
