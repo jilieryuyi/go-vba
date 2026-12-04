@@ -1,3 +1,15 @@
+## 2026-12-04 — Host ByRef 同一引用身份的声明类型预检
+
+- invokeNamedProcedure 在读取 Host ArgumentReference 之前，对具有相同非空 ArgumentReferenceIdentity 的 ByRef 参数执行声明类型预检。
+- 在 Host Adapter 没有提供静态存储类型元数据的现状下，同一物理引用仅允许由声明类型签名一致的 ByRef 形参共享；Long/Double、Long/Variant、Object/Variant、标量/数组等冲突在 Read/Write 之前 fail closed。不会根据当前 Variant 值推断存储类型。
+- 类型签名包含类型名、Object/Variant 标记、数组形状和固定长度字符串标记。固定长度字符串表达式当前未做常量归一化，后续需要补充长度一致性处理；UDT/Enum 跨 Project 声明身份也仍需加强，不能把本轮视为完整的 VBA 类型兼容矩阵。
+- 新增 TestHostByRefAliasRejectsIncompatibleDeclaredTypesBeforeReading，覆盖 Long/Double、Long/Variant、Long/数组、Object/Variant；断言错误发生前 Host 引用 Read/Write 均为 0，原值不变。已有同类型 Long 别名测试继续覆盖兼容路径。
+- Runtime API 文档明确 ArgumentReferenceIdentity 只声明身份，不声明 Host 静态类型；同身份别名必须满足解释器声明类型预检。代码提交：5b18ac8、d123d60、6f78843、e481202、947e072。
+- 本轮尚未取得 CI workflow run；没有本地 Go 工具链执行结果，不宣称 gofmt、定向测试、go test ./... 或 go vet ./... 通过。
+- 当前任务清单统计：533/903（59.0%），仅代表登记任务完成率。
+
+---
+
 # 2026-12-04 A → B → C Project Reference UDT identity
 
 - 新增 `TestReferencedUDTGraphImportPreservesIdentityAcrossProjectReferenceChain`。
