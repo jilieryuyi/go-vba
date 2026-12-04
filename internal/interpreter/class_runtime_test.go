@@ -1853,3 +1853,87 @@ func mustCurrentValue(t *testing.T, cell *variable) runtime.Variant {
 	}
 	return value
 }
+
+
+func TestClassUDTPropertyAccessValidatesNestedDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	types := &ast.Module{
+		Name: "NestedPropertyTypes",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "InnerRecord", Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Inner", Type: udtType("InnerRecord")},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(types); err != nil {
+		t.Fatalf("register UDT declarations: %v", err)
+	}
+	holderClass := &ast.Module{
+		Name: "NestedUDTPropertyHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "recordValue", Type: udtType("OuterRecord")},
+			}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure,
+				Name: "Snapshot", ReturnType: udtType("OuterRecord"),
+				Body: parseStatementsForContext("Snapshot = recordValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure,
+				Name: "Snapshot",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: udtType("OuterRecord"), Passing: ast.ByVal}},
+				Body: parseStatementsForContext("recordValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderClass); err != nil {
+		t.Fatalf("register UDT property holder: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New NestedUDTPropertyHolder"))
+	if err != nil {
+		t.Fatalf("construct property holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+
+	foreignInner := runtime.UserDefinedValueWithIdentity(
+		"InnerRecord", "{FOREIGN-PROJECT}.innerrecord",
+		map[string]runtime.Variant{"Value": runtime.Long(17)},
+	)
+	foreignOuter := runtime.UserDefinedValueWithIdentity(
+		"OuterRecord", ctx.userTypeIdentity("OuterRecord"),
+		map[string]runtime.Variant{"Inner": foreignInner},
+	)
+	if err := ctx.DeclareVariable("foreignRecord", foreignOuter); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.Snapshot = foreignRecord")); !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("Property Let with foreign nested UDT = %v, want ErrUDTTypeMismatch", err)
+	}
+
+	object, err := holder.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+	field, err := instance.fields.findVariable("recordValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate an unsafe host mutation after declaration checks. The Property
+	// Get return boundary must independently validate the complete UDT graph.
+	field.value = foreignOuter
+	_, err = ctx.Evaluate(parseExpressionForContext("holder.Snapshot"))
+	if !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("Property Get with foreign nested UDT = %v, want ErrUDTTypeMismatch", err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "Property Get Snapshot return value") {
+		t.Fatalf("Property Get error context = %v, want Property Get-specific return context", err)
+	}
+}
