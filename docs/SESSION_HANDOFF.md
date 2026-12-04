@@ -1,3 +1,14 @@
+## 2026-12-04 — 多层转发的 ByRef Variant UDT 错误写回
+
+- 新增 `TestByRefVariantUDTFieldMutationSurvivesForwardedErrRaise`（`internal/interpreter/procedure_error_state_test.go`），覆盖 `source.Payload` → `ForwardPayload(ByRef Variant)` → `InnerMutatePayloadThenRaise(ByRef Variant)` 的两层过程转发。
+- 内层过程修改 `payload(0).Value = 901` 后抛出错误 705；调用方 `On Error Resume Next` 接管错误，并继续执行 `source.Payload(0).Value = source.Payload(0).Value + 1`。最终断言为 902，证明内层写入已落到原始调用方字段、错误处理后调用方仍能继续使用该字段。
+- 同时检查错误 Number/Description/Source 与过程栈、执行深度、变量环境、Resume Next 状态恢复。
+- 本轮测试提交：`0355870`。没有修改实现，因为当前已有直接 ByRef Variant UDT 错误写回测试，本轮新增多层转发与错误后继续执行的组合场景，尚待执行结果判断是否存在实现缺口。
+- 未运行本地 gofmt/go test/go vet。GitHub Actions 最近的失败 Run 曾显示 `runner_id=0`、`steps=0`，并非实际测试执行；新提交后的 workflow 状态需继续观察。
+- 下一步：查看最新 workflow 是否分配 Runner；若仍无法执行，考虑在仓库中补充/调整可用 CI Runner 触发条件，并继续审查 ByRef Variant 字段作为数组元素/嵌套 UDT 字段时的 lvalue 代理组合。
+
+---
+
 ## 2026-12-04 — ByRef Variant UDT 写入与运行时错误
 
 - 新增 `TestByRefVariantUDTFieldMutationSurvivesErrRaiseAndCallerResumeNext`（`internal/interpreter/procedure_error_state_test.go`）。测试将含有 `LeafRecord()` 数组的 Variant 字段作为 `ByRef Variant` 传入，被调过程修改 `payload(0).Value = 888` 后主动 `Err.Raise`；调用方使用 `On Error Resume Next` 接管错误。
