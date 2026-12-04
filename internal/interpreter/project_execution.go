@@ -106,7 +106,7 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	// evaluating Optional defaults. The same planner is used by Host entry points.
 	bindingInputs := make([]hostArgumentBindingInput, len(supplied))
 	for i, input := range supplied {
-		bindingInputs[i] = hostArgumentBindingInput{Name: input.Name, Missing: input.Missing}
+		bindingInputs[i] = hostArgumentBindingInput{Name: input.Name, Missing: input.Missing, HasReference: input.Reference != nil}
 	}
 	positions, planErr := planHostProcedureArgumentPositions(parameters, bindingInputs, paramArrayIndex, procedure.Name)
 	if planErr != nil {
