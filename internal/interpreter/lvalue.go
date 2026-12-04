@@ -426,6 +426,46 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 }
 
 
+// validateUDTValueIdentityGraph checks the declaration identity of a UDT and
+// every statically typed nested UDT field. Variant and Object fields are
+// intentionally opaque: their runtime contents are not constrained by a UDT
+// field declaration.
+func validateUDTValueIdentityGraph(c *EvaluationContext, value runtime.Variant, typeName, expectedIdentity string) error {
+	if value.Kind() != runtime.UserDefinedKind || !c.matchesUDTValueIdentity(value, typeName, expectedIdentity) {
+		actualName, _ := value.UserDefinedTypeName()
+		actualIdentity, _ := value.UserDefinedTypeIdentity()
+		return fmt.Errorf("%w: requires UDT %s declaration %s, got %s declaration %s", ErrUDTTypeMismatch, typeName, expectedIdentity, actualName, actualIdentity)
+	}
+	declaration := c.lookupUserType(typeName)
+	if declaration == nil {
+		return nil
+	}
+	for _, field := range declaration.Fields {
+		if field == nil || field.Type == nil || field.Type.IsVariant || field.Type.IsObject || strings.EqualFold(field.Type.Name, "Variant") {
+			continue
+		}
+		nested := c.lookupUserType(field.Type.Name)
+		if nested == nil {
+			continue
+		}
+		fieldValue, err := value.Field(field.Name)
+		if err != nil {
+			return fmt.Errorf("UDT %s.%s: %w", typeName, field.Name, err)
+		}
+		nestedIdentity := c.userTypeIdentity(nested.Name)
+		if field.IsArray {
+			if err := validateUDTArrayElementIdentities(c, fieldValue, nested.Name, nestedIdentity); err != nil {
+				return fmt.Errorf("UDT %s.%s: %w", typeName, field.Name, err)
+			}
+			continue
+		}
+		if err := validateUDTValueIdentityGraph(c, fieldValue, nested.Name, nestedIdentity); err != nil {
+			return fmt.Errorf("UDT %s.%s: %w", typeName, field.Name, err)
+		}
+	}
+	return nil
+}
+
 func validateUDTArrayElementIdentities(c *EvaluationContext, array runtime.Variant, typeName, expectedIdentity string) error {
 	if array.Kind() != runtime.ArrayKind {
 		return fmt.Errorf("%w: expected array of UDT %s, got %s", ErrUDTTypeMismatch, typeName, array.Kind())
@@ -436,10 +476,10 @@ func validateUDTArrayElementIdentities(c *EvaluationContext, array runtime.Varia
 	if err != nil {
 		return err
 	}
-	if defaultValue.Kind() == runtime.UserDefinedKind && !c.matchesUDTValueIdentity(defaultValue, typeName, expectedIdentity) {
-		actualName, _ := defaultValue.UserDefinedTypeName()
-		actualIdentity, _ := defaultValue.UserDefinedTypeIdentity()
-		return fmt.Errorf("%w: array element declaration requires UDT %s declaration %s, got %s declaration %s", ErrUDTTypeMismatch, typeName, expectedIdentity, actualName, actualIdentity)
+	if defaultValue.Kind() == runtime.UserDefinedKind {
+		if err := validateUDTValueIdentityGraph(c, defaultValue, typeName, expectedIdentity); err != nil {
+			return fmt.Errorf("array element declaration: %w", err)
+		}
 	}
 	if !array.IsArrayAllocated() {
 		return nil
@@ -449,10 +489,8 @@ func validateUDTArrayElementIdentities(c *EvaluationContext, array runtime.Varia
 		return err
 	}
 	for index, element := range elements {
-		if element.Kind() != runtime.UserDefinedKind || !c.matchesUDTValueIdentity(element, typeName, expectedIdentity) {
-			actualName, _ := element.UserDefinedTypeName()
-			actualIdentity, _ := element.UserDefinedTypeIdentity()
-			return fmt.Errorf("%w: element %d requires UDT %s declaration %s, got %s declaration %s", ErrUDTTypeMismatch, index, typeName, expectedIdentity, actualName, actualIdentity)
+		if err := validateUDTValueIdentityGraph(c, element, typeName, expectedIdentity); err != nil {
+			return fmt.Errorf("array element %d: %w", index, err)
 		}
 	}
 	return nil
@@ -477,9 +515,8 @@ func (c *EvaluationContext) convertUDTFieldValue(reference *ast.TypeReference, v
 			return runtime.Variant{}, fmt.Errorf("got UDT %s, want %s", actual, nested.Name)
 		}
 		expectedIdentity := c.userTypeIdentity(nested.Name)
-		if !c.matchesUDTValueIdentity(value, nested.Name, expectedIdentity) {
-			actualIdentity, _ := value.UserDefinedTypeIdentity()
-			return runtime.Variant{}, fmt.Errorf("%w: field requires UDT declaration %s, got %s", ErrUDTTypeMismatch, expectedIdentity, actualIdentity)
+		if err := validateUDTValueIdentityGraph(c, value, nested.Name, expectedIdentity); err != nil {
+			return runtime.Variant{}, err
 		}
 		return value.Clone(), nil
 	}
