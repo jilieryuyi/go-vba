@@ -41,6 +41,70 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 	seen := make(map[string]bool)
 	classModulesByIdentity := make(map[string][]*ast.Module)
 	classModuleNamesByIdentity := make(map[string]map[string]bool)
+	analysesByIdentity := map[string]*semantic.ProjectAnalysis{model.Identity(): analysis}
+	var collectClassGraph func(*project.Project, *ast.Module) error
+	collectClassGraph = func(owner *project.Project, candidate *ast.Module) error {
+		if owner == nil || candidate == nil || candidate.Kind != ast.ClassModule {
+			return fmt.Errorf("Class dependency must belong to a loaded project and be a Class Module")
+		}
+		identity := owner.Identity()
+		if classModuleNamesByIdentity[identity] == nil {
+			classModuleNamesByIdentity[identity] = make(map[string]bool)
+		}
+		key := normalizeIdentifier(candidate.Name)
+		if classModuleNamesByIdentity[identity][key] {
+			return nil
+		}
+		classModuleNamesByIdentity[identity][key] = true
+		projectsByIdentity[identity] = owner
+		classModulesByIdentity[identity] = append(classModulesByIdentity[identity], candidate)
+		for _, interfaceName := range candidate.Implements {
+			if local, found := owner.FindModule(interfaceName); found && local.Syntax != nil && local.Kind == ast.ClassModule {
+				if err := collectClassGraph(owner, local.Syntax); err != nil {
+					return err
+				}
+				continue
+			}
+			ownerAnalysis := analysesByIdentity[identity]
+			if ownerAnalysis == nil {
+				var analyzeErr error
+				ownerAnalysis, analyzeErr = semantic.AnalyzeProjectSemantics(owner)
+				if analyzeErr != nil {
+					return fmt.Errorf("analyze project %s for Implements dependency %s: %w", owner.Name, interfaceName, analyzeErr)
+				}
+				analysesByIdentity[identity] = ownerAnalysis
+			}
+			symbol, resolveErr := ownerAnalysis.References.ResolveUnqualified(interfaceName)
+			if resolveErr != nil {
+				return fmt.Errorf("resolve Implements dependency %s from project %s: %w", interfaceName, owner.Name, resolveErr)
+			}
+			if symbol == nil || symbol.Kind != semantic.ClassSymbol {
+				return fmt.Errorf("Class %s implements unavailable or non-Class type %s in project %s", candidate.Name, interfaceName, owner.Name)
+			}
+			var target *project.Project
+			for _, reference := range owner.References {
+				if reference.Target != nil && reference.Target.Identity() == symbol.ProjectIdentity {
+					target = reference.Target
+					if aliasesByIdentity[symbol.ProjectIdentity] == "" {
+						aliasesByIdentity[symbol.ProjectIdentity] = reference.Name
+					}
+					break
+				}
+			}
+			if target == nil {
+				return fmt.Errorf("Implements dependency %s resolves to unknown project identity %s", interfaceName, symbol.ProjectIdentity)
+			}
+			projectsByIdentity[symbol.ProjectIdentity] = target
+			dependency, found := target.FindModule(symbol.Name)
+			if !found || dependency.Syntax == nil || dependency.Kind != ast.ClassModule {
+				return fmt.Errorf("Implements dependency %s has no Class Module in project %s", interfaceName, target.Name)
+			}
+			if err := collectClassGraph(target, dependency.Syntax); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	for _, module := range model.Modules {
 		if module == nil || module.Syntax == nil {
 			continue
@@ -113,7 +177,7 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 				if err := context.ImportReferencedUserTypeGraphFromResolver(analysis.References, alias, symbol.ModuleName, symbol.Name); err != nil {
 					return fmt.Errorf("auto-import referenced UDT %s from %s.%s: %w", name, alias, symbol.ModuleName, err)
 				}
-				seen[key] = true
+				seen[dependencyKey] = true
 			case semantic.ClassSymbol:
 				target := projectsByIdentity[symbol.ProjectIdentity]
 				if target == nil {
@@ -123,33 +187,8 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 				if !ok || classModule.Syntax == nil || classModule.Kind != ast.ClassModule {
 					return fmt.Errorf("referenced Class %s has no Class Module in project %s", name, target.Name)
 				}
-				if classModuleNamesByIdentity[symbol.ProjectIdentity] == nil {
-					classModuleNamesByIdentity[symbol.ProjectIdentity] = make(map[string]bool)
-				}
-				var collectClassDependencies func(*ast.Module) error
-				collectClassDependencies = func(candidate *ast.Module) error {
-					if candidate == nil || candidate.Kind != ast.ClassModule {
-						return fmt.Errorf("referenced Class dependency is not a Class Module")
-					}
-					candidateKey := normalizeIdentifier(candidate.Name)
-					if classModuleNamesByIdentity[symbol.ProjectIdentity][candidateKey] {
-						return nil
-					}
-					classModuleNamesByIdentity[symbol.ProjectIdentity][candidateKey] = true
-					classModulesByIdentity[symbol.ProjectIdentity] = append(classModulesByIdentity[symbol.ProjectIdentity], candidate)
-					for _, interfaceName := range candidate.Implements {
-						dependency, found := target.FindModule(interfaceName)
-						if !found || dependency.Syntax == nil || dependency.Kind != ast.ClassModule {
-							return fmt.Errorf("Class %s implements missing referenced Class %s in project %s", candidate.Name, interfaceName, target.Name)
-						}
-						if err := collectClassDependencies(dependency.Syntax); err != nil {
-							return err
-						}
-					}
-					return nil
-				}
-				if err := collectClassDependencies(classModule.Syntax); err != nil {
-					return err
+				if err := collectClassGraph(target, classModule.Syntax); err != nil {
+					return fmt.Errorf("collect Implements graph for referenced Class %s: %w", name, err)
 				}
 				seen[key] = true
 			}
@@ -160,7 +199,6 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 	// or local declarations typed by another referenced project. Walk the
 	// discovered Class graph before registering any Class so all dependent
 	// Enum/UDT/Class runtime declarations are available during validation.
-	analysesByIdentity := map[string]*semantic.ProjectAnalysis{model.Identity(): analysis}
 	processedClasses := make(map[string]bool)
 	for {
 		progress := false
@@ -355,33 +393,8 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 						if !found || dependency.Syntax == nil || dependency.Kind != ast.ClassModule {
 							return fmt.Errorf("referenced Class %s has no Class Module in project %s", typeName, target.Name)
 						}
-						if classModuleNamesByIdentity[symbol.ProjectIdentity] == nil {
-							classModuleNamesByIdentity[symbol.ProjectIdentity] = make(map[string]bool)
-						}
-						var collect func(*ast.Module) error
-						collect = func(candidate *ast.Module) error {
-							if candidate == nil || candidate.Kind != ast.ClassModule {
-								return fmt.Errorf("referenced Class dependency is not a Class Module")
-							}
-							candidateKey := normalizeIdentifier(candidate.Name)
-							if classModuleNamesByIdentity[symbol.ProjectIdentity][candidateKey] {
-								return nil
-							}
-							classModuleNamesByIdentity[symbol.ProjectIdentity][candidateKey] = true
-							classModulesByIdentity[symbol.ProjectIdentity] = append(classModulesByIdentity[symbol.ProjectIdentity], candidate)
-							for _, interfaceName := range candidate.Implements {
-								interfaceModule, ok := target.FindModule(interfaceName)
-								if !ok || interfaceModule.Syntax == nil || interfaceModule.Kind != ast.ClassModule {
-									return fmt.Errorf("Class %s implements missing Class %s in project %s", candidate.Name, interfaceName, target.Name)
-								}
-								if err := collect(interfaceModule.Syntax); err != nil {
-									return err
-								}
-							}
-							return nil
-						}
-						if err := collect(dependency.Syntax); err != nil {
-							return err
+						if err := collectClassGraph(target, dependency.Syntax); err != nil {
+							return fmt.Errorf("collect Implements graph for Class dependency %s: %w", typeName, err)
 						}
 						seen[dependencyIdentity] = true
 					}
