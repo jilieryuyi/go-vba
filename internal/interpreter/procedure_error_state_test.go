@@ -631,3 +631,28 @@ func TestErrRaiseInActiveCalleeHandlerPreservesOmittedMetadataToCaller(t *testin
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+func TestErrorStatementRaisesIntrinsicVBAErrorAndPopulatesErr(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	program := parseStatementsForContext("On Error Resume Next\nError 91\nafterError = 1")
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should handle Error statement: %v", err)
+	}
+	assertErrMetadata(t, ctx, 91, "Object variable or With block variable not set", "GoVBA")
+	value, err := ctx.Evaluate(parseExpressionForContext("afterError"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 1 {
+		t.Fatalf("afterError = %v, want 1 (execution should continue)", value)
+	}
+}
+
+func TestErrorStatementRejectsZeroNumber(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	err := ctx.Execute(parseStatementsForContext("Error 0"))
+	if err == nil {
+		t.Fatal("Error 0 should fail because zero does not identify a runtime error")
+	}
+}
