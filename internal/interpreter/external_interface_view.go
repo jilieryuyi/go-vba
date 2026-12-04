@@ -1,0 +1,72 @@
+package interpreter
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+// externalInterfaceView is a typed reference to an interface implemented by
+// an opaque host object. It changes the VBA-visible static type while keeping
+// dispatch and object identity attached to the original host instance.
+type externalInterfaceView struct {
+	instance      runtime.Object
+	interfaceName string
+}
+
+func (v *externalInterfaceView) VBATypeName() string {
+	if v == nil { return "" }
+	return v.interfaceName
+}
+
+func (v *externalInterfaceView) ImplementsVBAType(name string) bool {
+	if v == nil || v.instance == nil { return false }
+	if strings.EqualFold(name, v.interfaceName) { return true }
+	provider, ok := v.instance.(runtime.ObjectInterfaceProvider)
+	return ok && provider.ImplementsVBAType(name)
+}
+
+func (v *externalInterfaceView) VBAObjectIdentity() runtime.Object {
+	if v == nil || v.instance == nil { return nil }
+	if provider, ok := v.instance.(runtime.ObjectIdentityProvider); ok {
+		return provider.VBAObjectIdentity()
+	}
+	return v.instance
+}
+
+func (v *externalInterfaceView) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if v == nil || v.instance == nil { return runtime.Variant{}, ErrObjectDisposed }
+	invoker, ok := v.instance.(runtime.DispatchMemberInvoker)
+	if !ok {
+		return runtime.Variant{}, fmt.Errorf("%w: host object %T does not expose DispatchMemberInvoker", ErrUnsupportedMember, v.instance)
+	}
+	return invoker.InvokeDispatch(request)
+}
+
+// QueryExternalInterface returns a typed interface reference over an opaque
+// host object. The host must explicitly report support for the requested
+// interface; no COM-specific QueryInterface call is imposed on the runtime.
+func (c *EvaluationContext) QueryExternalInterface(value runtime.Variant, interfaceName string) (runtime.Variant, error) {
+	if c == nil || strings.TrimSpace(interfaceName) == "" {
+		return runtime.Variant{}, ErrInvalidInterfaceImplementation
+	}
+	if value.Kind() == runtime.NothingKind {
+		return runtime.Nothing(), nil
+	}
+	if value.Kind() != runtime.ObjectKind {
+		return runtime.Variant{}, fmt.Errorf("%w: interface query requires an object reference", ErrUnsupportedArgument)
+	}
+	object, err := value.Object()
+	if err != nil { return runtime.Variant{}, err }
+	if view, ok := object.(*externalInterfaceView); ok {
+		if view == nil || view.instance == nil { return runtime.Variant{}, ErrObjectDisposed }
+		if strings.EqualFold(view.interfaceName, interfaceName) { return value.Clone(), nil }
+		object = view.instance
+	}
+	provider, ok := object.(runtime.ObjectInterfaceProvider)
+	if !ok || !provider.ImplementsVBAType(interfaceName) {
+		return runtime.Variant{}, fmt.Errorf("%w: host object %T does not implement %s", ErrInvalidInterfaceImplementation, object, interfaceName)
+	}
+	return runtime.ObjectValue(&externalInterfaceView{instance: object, interfaceName: strings.TrimSpace(interfaceName)}), nil
+}
