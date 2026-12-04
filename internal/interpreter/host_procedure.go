@@ -320,9 +320,12 @@ func equalHostArrayMetadata(left, right runtime.ArrayArgumentMetadata) bool {
 		return false
 	}
 	if left.ElementDefault.Kind() == runtime.UserDefinedKind {
-		leftIdentity, leftErr := left.ElementDefault.UserDefinedTypeIdentity()
-		rightIdentity, rightErr := right.ElementDefault.UserDefinedTypeIdentity()
-		return leftErr == nil && rightErr == nil && leftIdentity == rightIdentity
+		leftName, leftNameErr := left.ElementDefault.UserDefinedTypeName()
+		rightName, rightNameErr := right.ElementDefault.UserDefinedTypeName()
+		leftIdentity, leftIdentityErr := left.ElementDefault.UserDefinedTypeIdentity()
+		rightIdentity, rightIdentityErr := right.ElementDefault.UserDefinedTypeIdentity()
+		return leftNameErr == nil && rightNameErr == nil && normalizeIdentifier(leftName) == normalizeIdentifier(rightName) &&
+			leftIdentityErr == nil && rightIdentityErr == nil && leftIdentity == rightIdentity
 	}
 	leftEnumName, leftEnumIdentity, leftIsEnum := left.ElementDefault.EnumType()
 	rightEnumName, rightEnumIdentity, rightIsEnum := right.ElementDefault.EnumType()
