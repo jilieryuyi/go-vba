@@ -186,3 +186,30 @@ func TestRaiseEventPropagatesHandlerErrorAndStopsCurrentDispatch(t *testing.T) {
 		t.Fatalf("handler calls after recovery dispatch = (%d,%d), want (1,1)", firstCalls, secondCalls)
 	}
 }
+
+
+func TestRaiseEventGivesEachSubscriberIndependentArgumentValues(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceClass := &ast.Module{Name: "IsolatedEventArguments", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("RaiseEvent Changed(value)")},
+	}}
+	if err := ctx.RegisterClassModule(sourceClass); err != nil { t.Fatal(err) }
+	source, err := ctx.Evaluate(parseExpressionForContext("New IsolatedEventArguments"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("source", source); err != nil { t.Fatal(err) }
+	var secondObserved int64
+	if _, err := ctx.SubscribeEvent(source, "Changed", func(arguments []runtime.Variant) error {
+		arguments[0] = runtime.Long(999)
+		return nil
+	}); err != nil { t.Fatal(err) }
+	if _, err := ctx.SubscribeEvent(source, "Changed", func(arguments []runtime.Variant) error {
+		value, err := arguments[0].Int64()
+		if err != nil { return err }
+		secondObserved = value
+		return nil
+	}); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("source.Fire(41)")); err != nil { t.Fatal(err) }
+	if secondObserved != 41 { t.Fatalf("second subscriber observed %d, want original value 41", secondObserved) }
+}
