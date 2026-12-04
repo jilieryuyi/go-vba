@@ -1681,6 +1681,36 @@ func (o *classInstance) InvokeMemberWithNamedArguments(name string, supplied []H
 	return o.invokeNamedProcedure(procedure, supplied)
 }
 
+// hostByRefParameterTypeKey describes the declaration-level storage contract
+// used when several ByRef parameters alias one Host location. It deliberately
+// does not inspect the current Variant value: runtime values cannot establish
+// the caller's declared VBA storage type.
+func hostByRefParameterTypeKey(parameter *ast.Parameter) string {
+	if parameter == nil {
+		return "<nil>"
+	}
+	name := "Variant"
+	isObject, isVariant := false, true
+	if parameter.Type != nil {
+		name = parameter.Type.Name
+		isObject = parameter.Type.IsObject
+		isVariant = parameter.Type.IsVariant
+	}
+	arrayShape := "scalar"
+	if parameter.IsArray || len(parameter.Dimensions) > 0 {
+		arrayShape = fmt.Sprintf("array:%d", len(parameter.Dimensions))
+	}
+	fixedLength := "variable-length"
+	if parameter.Type != nil && parameter.Type.FixedLength != nil {
+		// Fixed-length String expressions are not normalized here. To avoid
+		// treating potentially different declared lengths as compatible, use
+		// a conservative marker that prevents assuming scalar String identity.
+		fixedLength = "fixed-length-unresolved"
+	}
+	return fmt.Sprintf("%s|object=%t|variant=%t|%s|%s",
+		strings.ToLower(strings.TrimSpace(name)), isObject, isVariant, arrayShape, fixedLength)
+}
+
 func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
 	updated := cloneHostCallArguments(supplied)
 	if err := o.ensureAlive(); err != nil {
@@ -1755,6 +1785,36 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		values[target] = argument.Value.Clone()
 		positions[target] = inputIndex
 		assigned[target] = true
+	}
+	// Validate alias declaration contracts before reading any Host reference.
+	// Without static storage-type metadata from the adapter, one physical Host
+	// location may only be aliased by parameters with identical declarations.
+	aliasTypeByIdentity := make(map[string]string)
+	aliasNameByIdentity := make(map[string]string)
+	for parameterIndex, inputIndex := range positions {
+		if inputIndex < 0 || parameterIndex >= len(parameters) {
+			continue
+		}
+		parameter := parameters[parameterIndex]
+		reference := supplied[inputIndex].Reference
+		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+			continue
+		}
+		identified, ok := reference.(runtime.ArgumentReferenceIdentity)
+		if !ok || identified.ArgumentReferenceIdentity() == "" {
+			continue
+		}
+		identity := identified.ArgumentReferenceIdentity()
+		typeKey := hostByRefParameterTypeKey(parameter)
+		if previous, exists := aliasTypeByIdentity[identity]; exists && previous != typeKey {
+			return runtime.Variant{}, updated, fmt.Errorf(
+				"%w: aliased ByRef arguments %s and %s have incompatible declarations (%s versus %s); Host storage type is not declared",
+				ErrUnsupportedArgument, aliasNameByIdentity[identity], parameter.Name, previous, typeKey)
+		}
+		aliasTypeByIdentity[identity] = typeKey
+		if _, exists := aliasNameByIdentity[identity]; !exists {
+			aliasNameByIdentity[identity] = parameter.Name
+		}
 	}
 	// Snapshot each distinct caller-owned ByRef location once before normal
 	// parameter binding. A host may opt into alias preservation by exposing a
