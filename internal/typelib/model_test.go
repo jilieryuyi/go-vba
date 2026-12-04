@@ -72,4 +72,7 @@ func TestRegistryHonorsCanceledContextAndMissingIdentity(t *testing.T) {
 	if _, err := registry.LoadTypeLibrary(context.Background(), Identity{GUID: "{missing}"}); err == nil {
 		t.Fatal("expected missing-library error")
 	}
+	if _, err := registry.LoadTypeLibrary(nil, Identity{}); err == nil {
+		t.Fatal("expected nil-context error")
+	}
 }
