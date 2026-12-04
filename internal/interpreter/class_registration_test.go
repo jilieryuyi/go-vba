@@ -822,8 +822,8 @@ func TestClassRegistrySupportsExactProjectIdentityLookup(t *testing.T) {
 	if err := ctx.RegisterClassModuleWithIdentity("project.crm", first); err != nil {
 		t.Fatalf("register first Customer: %v", err)
 	}
-	if got, ok := ctx.ClassDefinitionByIdentity("project.crm", "CUSTOMER"); !ok || !strings.EqualFold(got, "Customer") {
-		t.Fatalf("identity lookup = (%q, %v), want (Customer, true)", got, ok)
+	if got, ok := ctx.ClassDefinitionByIdentity("project.crm", "CUSTOMER"); !ok || got != first {
+		t.Fatalf("identity lookup = (%p, %v), want (%p, true)", got, ok, first)
 	}
 	if _, ok := ctx.ClassDefinitionByIdentity("project.billing", "Customer"); ok {
 		t.Fatal("identity lookup unexpectedly resolved Customer from another project")
