@@ -624,6 +624,9 @@ func (c *EvaluationContext) evaluateModuleMember(member *ast.MemberExpression) (
 	if value, found, err := c.evaluateQualifiedEnumMember(identifier.Name, member.Name); found {
 		return value, true, err
 	}
+	if value, found, err := c.evaluateExternalEnumMember(identifier.Name, member.Name); found {
+		return value, true, err
+	}
 	module := c.modules[normalizeIdentifier(identifier.Name)]
 	if module == nil {
 		receiver, receiverErr := c.Evaluate(member.Receiver)
