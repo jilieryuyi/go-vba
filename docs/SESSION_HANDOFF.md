@@ -1,3 +1,11 @@
+## CI 追加核验 — 2026-12-05
+
+- 修正后的代码提交 `6138625f804ba0a40d77a07426da7698e319a7d0` 对应 Run `47374721449`（#5336）failure；文档更新提交 `b5f391eca4e5cf4640a38383d223022cf292fcbe` 对应 Run `47374807822`（#5337）failure。
+- 两个 Job 均为 `Test (Go 1.23)`，但 GitHub 返回 `logs_url=null`、`steps=null`；与此前 runner/job 不可诊断现象一致。无法判定源码是否进入 checkout/build/test 阶段。
+- 本地未运行 Go 测试。不得将该轮测试标为通过；下一步应先修复/恢复可诊断的 Actions runner/job 配置，或在有 Go 1.23 环境的可信执行器上运行 gofmt、定向测试、`go test ./...`、`go vet ./...`。
+
+---
+
 ## 2026-12-05 — Host ByVal/ByRef alias 测试校正与 CI 状态
 
 - `20afbaa` 新增 ByVal/ByRef 相同 identity 隔离测试；检查调用后参数快照时发现 Host API 只回填 ByRef 输出，ByVal 的输入快照保留在被调过程内部，不应断言 `updated[0].Value` 是读取后的值。
