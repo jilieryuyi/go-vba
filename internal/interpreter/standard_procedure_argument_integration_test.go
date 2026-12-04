@@ -2552,3 +2552,42 @@ func TestStandardModuleHostByRefDynamicUDTArrayEraseThenReDimPreservesDeclaratio
 	}
 }
 
+func TestStandardModuleHostByRefArrayAndVariantAliasRejectsIncompatibleDeclarationsBeforeRead(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostArrayVariantAliasConflict",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "alias", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByRef},
+			}, nil, "values(0) = 99: alias = Empty"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &hostArrayLifecycleTestReference{
+		identity: "host-array-variant-alias-conflict",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}},
+		},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayVariantAliasConflict", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "incompatible declarations") {
+		t.Fatalf("array/Variant alias error = %v, want incompatible declaration rejection", err)
+	}
+	if reference.reads != 0 || reference.writes != 0 {
+		t.Fatalf("Host reads/writes = %d/%d, want 0/0 for alias preflight rejection", reference.reads, reference.writes)
+	}
+}
+
