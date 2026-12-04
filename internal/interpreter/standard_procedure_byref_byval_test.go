@@ -333,3 +333,85 @@ func TestStandardProcedureByValArrayReDimDoesNotWriteBack(t *testing.T) {
 		t.Fatalf("caller UBound(values) = %v, %v; want 0 after callee ReDim", upper, boundErr)
 	}
 }
+
+
+// ByRef dynamic-array parameters alias the caller's variable cell, so ReDim
+// Preserve and Erase must update the caller's allocation and bounds.
+func TestStandardProcedureByRefArrayReDimPreserveAndEraseWriteBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardByRefArrayLifecycle",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Grow",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef,
+					Dimensions: []*ast.ArrayBound{{}},
+				}},
+				Body: parseStatementsForContext(
+					"ReDim Preserve values(0 To 2)\nvalues(2) = 30",
+				),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Clear",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef,
+					Dimensions: []*ast.ArrayBound{{}},
+				}},
+				Body: parseStatementsForContext("Erase values"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"Dim values() As Long\nReDim values(0 To 0)\nvalues(0) = 10",
+	)); err != nil {
+		t.Fatalf("initialize caller array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Grow values")); err != nil {
+		t.Fatalf("invoke ByRef ReDim Preserve procedure: %v", err)
+	}
+	for expression, want := range map[string]int64{
+		"values(0)": 10,
+		"values(2)": 30,
+		"UBound(values)": 2,
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s after ByRef ReDim: %v", expression, err)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("%s = %v, %v; want %d after ByRef ReDim", expression, got, numberErr, want)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("Clear values")); err != nil {
+		t.Fatalf("invoke ByRef Erase procedure: %v", err)
+	}
+	cleared, err := ctx.Resolve("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cleared.IsArrayAllocated() {
+		t.Fatal("caller dynamic array must be unallocated after Erase through ByRef")
+	}
+	if err := ctx.Execute(parseStatementsForContext("ReDim values(5 To 5)")); err != nil {
+		t.Fatalf("caller ReDim after ByRef Erase: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("values(5)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := value.Int64(); numberErr != nil || number != 0 {
+		t.Fatalf("new caller element = %v, %v; want 0 after ByRef Erase", value, numberErr)
+	}
+}
