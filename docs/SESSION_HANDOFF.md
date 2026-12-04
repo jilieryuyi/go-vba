@@ -4352,3 +4352,13 @@
 
 - 最近 Run `47305241317` 与 `47305390905` 的 Job API 返回 `runner_id=0`、`runner_name=""`、`steps=[]`，从 started 到 completed 约 1 秒。说明 Job 未实际进入 Runner 执行阶段；日志 URL 和 Steps 均为空。
 - 不应再把这类 Run 直接归因为 Go 编译/测试失败。先检查 GitHub Actions Runner/仓库执行配置或等待可分配 Runner，再重新执行 `gofmt -l .`、`go test ./...`、`go vet ./...`。
+
+
+## 2026-12-04 ByRef 对象数组身份校验
+
+- `internal/interpreter/environment.go` 的 variable cell 增加 `arrayElementObjectType` / `arrayElementObjectIdentity`。
+- `declareLocal` 创建数组变量时写入元素对象类型和项目身份。
+- `invokeProcedureDeclaration` 的 ByRef 数组分支在数组形态/rank 检查之外，先检查元素 Class 类型名称与 Project Identity；不同项目的同名 Class 数组必须拒绝。
+- 新增 `TestByRefObjectArrayParameterEnforcesProjectIdentity`，构造 CRM/ Billing 两个项目同名 Customer 数组，断言外部项目拒绝、本项目接受。
+- 提交：`aa75a2cd`、`317df659`、`93d1a012`、`bdfe8af1`。
+- 下一步：扩展数组元素身份到 ByVal 数组复制/赋值语义；检查 ReDim Preserve、数组返回值与 Property Get 是否保留数组声明元数据；然后补齐 Property Set/Let 参数的类型身份测试。
