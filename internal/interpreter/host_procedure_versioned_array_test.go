@@ -1260,3 +1260,139 @@ func TestHostProcedureVersionedArrayRejectsMalformedSnapshotValueBeforeExecution
 		})
 	}
 }
+
+
+// sharedTransactionLeaseAlias and sharedTransactionVersionedArrayAlias model
+// separate Adapter wrappers backed by one concrete transaction handle. The
+// versioned wrapper checks that the lease acquired through the other wrapper
+// is still held while snapshot and CAS execute.
+type sharedTransactionLeaseAlias struct {
+	storage     *versionedHostArrayTestReference
+	mu          *sync.Mutex
+	transaction string
+	held        int
+}
+
+func (r *sharedTransactionLeaseAlias) ArgumentReferenceIdentity() string { return r.storage.identity }
+func (r *sharedTransactionLeaseAlias) HostArgumentTransactionIdentity() string { return r.transaction }
+func (r *sharedTransactionLeaseAlias) Read() (runtime.Variant, error) { return r.storage.Read() }
+func (r *sharedTransactionLeaseAlias) Write(value runtime.Variant) error { return r.storage.Write(value) }
+func (r *sharedTransactionLeaseAlias) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	return r.storage.ArrayMetadata()
+}
+func (r *sharedTransactionLeaseAlias) AcquireArgumentLease() (func() error, error) {
+	r.mu.Lock()
+	r.held++
+	return func() error {
+		r.held--
+		r.mu.Unlock()
+		return nil
+	}, nil
+}
+
+type sharedTransactionVersionedArrayAlias struct {
+	storage          *versionedHostArrayTestReference
+	mu               *sync.Mutex
+	transaction      string
+	snapshotHeldLock bool
+	compareHeldLock  bool
+}
+
+func (r *sharedTransactionVersionedArrayAlias) ArgumentReferenceIdentity() string {
+	return r.storage.identity
+}
+func (r *sharedTransactionVersionedArrayAlias) HostArgumentTransactionIdentity() string {
+	return r.transaction
+}
+func (r *sharedTransactionVersionedArrayAlias) Read() (runtime.Variant, error) {
+	return r.storage.Read()
+}
+func (r *sharedTransactionVersionedArrayAlias) Write(value runtime.Variant) error {
+	return r.storage.Write(value)
+}
+func (r *sharedTransactionVersionedArrayAlias) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	return r.storage.ArrayMetadata()
+}
+func (r *sharedTransactionVersionedArrayAlias) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
+	r.snapshotHeldLock = !r.mu.TryLock()
+	if !r.snapshotHeldLock {
+		r.mu.Unlock()
+	}
+	return r.storage.ReadArrayWithMetadataAndVersion()
+}
+func (r *sharedTransactionVersionedArrayAlias) CompareAndWriteArray(version string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
+	r.compareHeldLock = !r.mu.TryLock()
+	if !r.compareHeldLock {
+		r.mu.Unlock()
+	}
+	return r.storage.CompareAndWriteArray(version, value, metadata)
+}
+
+func TestHostProcedureLeaseAndVersionedArrayAliasesShareConcreteTransactionHandle(t *testing.T) {
+	const moduleName = "HostArrayAliasesSharedTransactionHandle"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "first(0) = first(0) + 1: second(1) = second(1) + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = value.SetArrayAt([]int64{0}, runtime.Long(10))
+	_ = value.SetArrayAt([]int64{1}, runtime.Long(20))
+	storage := &versionedHostArrayTestReference{
+		identity: "shared-concrete-transaction-array",
+		value: value,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+		version: "v1",
+	}
+	mu := &sync.Mutex{}
+	const transaction = "concrete-host-transaction-1"
+	lease := &sharedTransactionLeaseAlias{storage: storage, mu: mu, transaction: transaction}
+	versioned := &sharedTransactionVersionedArrayAlias{storage: storage, mu: mu, transaction: transaction}
+
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: lease},
+		{Value: runtime.Empty(), Reference: versioned},
+	})
+	if invokeErr != nil {
+		t.Fatalf("invoke with shared transaction handle: %v", invokeErr)
+	}
+	if !versioned.snapshotHeldLock || !versioned.compareHeldLock {
+		t.Fatalf("lease held during snapshot/CAS = %v/%v, want true/true",
+			versioned.snapshotHeldLock, versioned.compareHeldLock)
+	}
+	if lease.held != 0 {
+		t.Fatalf("lease count after invocation = %d, want 0", lease.held)
+	}
+	if storage.snapshotCalls != 1 || storage.compareCalls != 1 {
+		t.Fatalf("snapshot/CAS calls = %d/%d, want 1/1", storage.snapshotCalls, storage.compareCalls)
+	}
+	for index, want := range map[int64]int64{0: 11, 1: 21} {
+		got, readErr := storage.value.ArrayAt([]int64{index})
+		if readErr != nil {
+			t.Errorf("read array[%d]: %v", index, readErr)
+			continue
+		}
+		if actual, _ := got.Int64(); actual != want {
+			t.Errorf("array[%d] = %d, want %d", index, actual, want)
+		}
+	}
+}
+
+var _ runtime.ArgumentReferenceLease = (*sharedTransactionLeaseAlias)(nil)
+var _ runtime.ArrayArgumentReference = (*sharedTransactionLeaseAlias)(nil)
+var _ runtime.VersionedArrayArgumentReference = (*sharedTransactionVersionedArrayAlias)(nil)
+var _ runtime.HostArgumentTransactionIdentity = (*sharedTransactionLeaseAlias)(nil)
+var _ runtime.HostArgumentTransactionIdentity = (*sharedTransactionVersionedArrayAlias)(nil)
