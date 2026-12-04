@@ -7300,3 +7300,11 @@
 - 验收：未运行本地 Go 工具链；CI 未确认成功，不标记测试通过。
 - 下一步：测试共享 ByRef storage identity 的 UDT/Enum 多别名 Preserve 失败恢复，验证共享 Host 位置只提交/补偿一次。
 
+## 2026-12-05 — 共享 ByRef identity 的 UDT / Enum Preserve 回滚
+
+- 新增 UDT 与 Enum 两项跨参数别名回归测试：两个独立 Host wrapper 共用同一 ByRef storage identity，分别通过 first / second 参数执行连续 `ReDim Preserve`，并在 Host 已修改存储后注入提交失败。
+- 验证共享位置只 Read 一次、只发生一次提交和一次补偿写回；恢复原始 Bounds、数组元素值、UDT/Enum 声明 identity，以及 Host ArrayArgumentMetadata 的 ElementDefault、ElementTypeIdentity 和 Bounds。
+- 代码提交：`6fed3158b618b0de71419ca2dc785ee8586c1417`；开发日志：`8b6d50d94fdb55ba082250a894eb386c3b6be9d0`。
+- 验收：本地 Go 工具链未运行；CI 尚待确认，不标记测试通过。
+- 下一步：审查 wrapper identity / metadata contract，并持续诊断 CI Job 缺少 steps 与日志的问题。
+
