@@ -1,3 +1,15 @@
+## 2026-12-04 — Host ByRef alias 声明类型预检
+
+- internal/interpreter/class_runtime.go 新增 Host ByRef 参数声明签名生成与 alias preflight：相同非空 identity 的多个 ByRef 参数，必须在读取 Host 引用之前具有相同声明类型签名，否则拒绝调用。
+- 本轮拒绝矩阵：Long/Double、Long/Variant、Object/Variant、Long scalar/Long array。冲突路径断言 Host Read/Write 为 0，值保持不变；同类型 Long alias 由既有共享暂存测试覆盖。
+- 签名目前基于参数类型名、Object/Variant 标记、数组形状和固定长度字符串标记；固定长度具体表达式、UDT/Enum 的 Project 声明身份、数组 bounds 仍需继续补齐。当前是 fail-closed 的初步边界，不是完整 VBA ByRef 兼容实现。
+- Runtime ArgumentReferenceIdentity 注释已说明 identity 不代表静态存储类型，且 alias group 必须通过解释器声明类型检查。
+- 提交：5b18ac8（实现）、d123d60（Long/Double 与 Long/Variant）、6f78843（标量/数组）、e481202（契约文档）、947e072（Object/Variant）。
+- 最新提交尚无 workflow run；本地未运行 Go 工具链，不宣称格式、定向测试、全量测试或 vet 通过。
+- 当前任务清单统计：533/903（59.0%），仅代表登记任务完成率。
+
+---
+
 ## 2026-12-04 — Optional 默认值与 ParamArray 边界
 
 - 新增 `MutateWithDefaultOptional`：Optional ByRef Long 参数带常量默认表达式 5，后续参数为 Host ByRef Long；省略前者时默认值只在被调过程本地使用，后续 Host 引用仍按一次 Read/Write 更新。测试：`TestHostOptionalDefaultForByRefParameterIsLocalAndDoesNotRequireHostReference`。提交：`32309f9`。
