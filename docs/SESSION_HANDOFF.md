@@ -1,3 +1,11 @@
+## CI 补记 — 2026-12-05 Host ByRef 数组别名 metadata 预检
+
+- 代码提交 `26c2b6210a9f0720d564f724d2e09f3061cab461` 对应 Actions Run `47374028551` 首次结论 failure；Job `145184231648` 的 steps 为空、logs_url 为空，日志下载返回 BlobNotFound，无法判断测试是否实际执行。
+- 已请求重跑该 Job，GitHub API 返回成功；重跑后的 Run 当前重新进入 queued，尚无结果。
+- 不得将该测试或本轮代码标记为通过。下一步先检查 Run `47374028551` 的重跑状态和日志。
+
+---
+
 # 2026-12-05 — Host ByRef 数组别名 metadata 冲突预检
 
 - 新增 `TestStandardModuleHostByRefArrayAliasMetadataMismatchRejectsBeforeRead`：两个不同 Go wrapper 声明同一 `ArgumentReferenceIdentity`，但提供不同数组 bounds metadata；调用必须在任何 Host storage Read/Write 前拒绝。
