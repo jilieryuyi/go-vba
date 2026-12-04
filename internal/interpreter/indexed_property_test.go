@@ -1058,8 +1058,16 @@ func TestHostIndexedPropertySetSupportsNamedIndexArguments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !stored.SameObject(child) {
-		t.Fatalf("stored object identity was not preserved: %v", stored)
+	storedObject, err := stored.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	childObject, err := child.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if storedObject != childObject {
+		t.Fatalf("stored object identity = %p, want %p", storedObject, childObject)
 	}
 }
 
