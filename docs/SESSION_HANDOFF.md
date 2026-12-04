@@ -2409,7 +2409,8 @@
 ## 2026-12-03 — 固定长度 String 往返一致性补强
 
 - `VBAUDTLayout.Decode` 保留完整固定宽度；新增 encode → decode → encode 字节相等断言，覆盖 padding 空格不被丢失且二次写回不改变记录。
-- 修正上一轮注释中的字面 `\n` / `\t` 转义文本，改为真实 Go 注释行；不改变执行逻辑。
+- 修正上一轮注释中的字面 `
+` / `\t` 转义文本，改为真实 Go 注释行；不改变执行逻辑。
 - 提交：`366fdd2c`、`7b172949`。
 - `go.mod` 指定 Go 1.23；本轮 GitHub combined status 与 workflow_runs 均为空，没有真实 Runner 验收证据。先不要把相关测试计入已验收项。
 
@@ -3975,7 +3976,8 @@
 
 ### 本轮源码检查补正（2026-12-02）
 
-- 复查发现 internal/interpreter/builtin_functions.go 的导入区及 Rnd/Randomize 注册附近存在字面量 \\n / \\t，可能破坏 Go 源码语法；已统一还原为真实换行和制表符。
+- 复查发现 internal/interpreter/builtin_functions.go 的导入区及 Rnd/Randomize 注册附近存在字面量 \
+ / \\t，可能破坏 Go 源码语法；已统一还原为真实换行和制表符。
 - 修复提交：13638ccb54334d286ef693b5d7f4ebc07079a000。
 - 修复后触发的 Actions run 46851256110 仍以 runner_id=0、steps=[] 结束，Runner 没有执行测试命令。不能据此判断代码测试通过或失败。
 
@@ -4479,7 +4481,8 @@
 2. Open 语法增加 Lock/Shared 参数模型之前，先定义 Provider 可选共享锁能力，保持旧 FileSystemIO 实现兼容。
 3. 复核 Random Get/Put 越界、短记录与部分写入行为，尤其避免将随机文件记录 EOF 与文本 Input EOF 混为同一错误语义。
 
-- 后续完整修复了 `context.go` 中最后一处字面量 `\\n`，最新提交 `3ae3a41`；重新检查该文件后未发现残留的字面量换行转义。该检查仅验证文本修复，不替代 Go 编译。
+- 后续完整修复了 `context.go` 中最后一处字面量 `\
+`，最新提交 `3ae3a41`；重新检查该文件后未发现残留的字面量换行转义。该检查仅验证文本修复，不替代 Go 编译。
 
 
 ## 2026-12-03 — P11：Line Input 前瞻回退与文件查询错误传播
@@ -6330,3 +6333,12 @@
 - 修正 runtime/interpreter 的版本冲突 sentinel 声明及测试 import。
 - 最后源码修正提交：`010a82a27df8f4b2876c30fc10017d777d5a98f1`。
 - Go 1.23 workflow #5828 仍显示 failure，但 Jobs API 没有 steps，日志接口返回 BlobNotFound；不能据此判断源码编译或测试失败原因。
+
+
+## 最新交接 — 多 location versioned rollback conflict
+
+- 新增多 Host 标量 ByRef location 部分提交测试：第二个 location CAS 冲突，触发对第一个 location 的补偿 CAS。
+- 补偿时模拟第一个 location 再次被外部修改，验证外部值保留，不被回滚覆盖；HostArgumentWriteError 记录 rollback error。
+- 新增测试提交：e3c4e5902b825c72f752a126ebf10267c05221d9。
+- 注意：尚未获得本地测试或 CI 成功结果。
+- 下一步：验证 alias wrapper 对版本令牌能力的协商，之后设计数组 metadata + value 的统一版本快照接口。
