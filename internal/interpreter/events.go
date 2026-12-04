@@ -7,6 +7,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 // EventHandler receives a defensive copy of an event's argument list.
@@ -69,6 +70,75 @@ func (o *classInstance) SubscribeEvent(eventName string, handler func([]runtime.
 	}, nil
 }
 
+// validateExternalWithEventsHandler checks a VBA event procedure against
+// the event signature exported by the declared CoClass source interfaces.
+// Local GoVBA classes keep their existing runtime subscription behavior.
+func (o *classInstance) validateExternalWithEventsHandler(fieldName, eventName string, handler *ast.ProcedureDeclaration) error {
+	if o == nil || o.class == nil || o.context == nil || handler == nil {
+		return nil
+	}
+	declaredType := o.class.withEventsTypes[normalizeIdentifier(fieldName)]
+	if declaredType == "" {
+		return nil
+	}
+	sourceInterfaces := o.context.ExternalSourceInterfaces(declaredType)
+	if len(sourceInterfaces) == 0 {
+		return nil
+	}
+	var eventMember *typelib.Member
+	var sourceName string
+	for _, interfaceName := range sourceInterfaces {
+		definition, ok := o.context.ExternalTypeDefinition(interfaceName)
+		if !ok {
+			return fmt.Errorf("WithEvents %s: source interface %s has no registered definition", fieldName, interfaceName)
+		}
+		for i := range definition.Members {
+			member := &definition.Members[i]
+			if normalizeIdentifier(member.Name) == normalizeIdentifier(eventName) &&
+				(member.Kind == typelib.MemberMethod || member.Kind == typelib.MemberProperty) {
+				if eventMember != nil {
+					return fmt.Errorf("WithEvents %s.%s is ambiguous across source interfaces %s and %s", fieldName, eventName, sourceName, interfaceName)
+				}
+				eventMember = member
+				sourceName = interfaceName
+			}
+		}
+	}
+	if eventMember == nil {
+		return fmt.Errorf("WithEvents %s.%s is not declared by its source interfaces", fieldName, eventName)
+	}
+	parameters := make([]typelib.Parameter, 0, len(eventMember.Parameters))
+	for _, parameter := range eventMember.Parameters {
+		if !parameter.IsRetval && !parameter.IsLCID {
+			parameters = append(parameters, parameter)
+		}
+	}
+	required := 0
+	for _, parameter := range parameters {
+		if !parameter.Optional {
+			required++
+		}
+	}
+	if len(handler.Parameters) < required || len(handler.Parameters) > len(parameters) {
+		return fmt.Errorf("WithEvents handler %s.%s has %d parameters; %s.%s requires %d to %d",
+			fieldName, eventName, len(handler.Parameters), sourceName, eventMember.Name, required, len(parameters))
+	}
+	for i, actual := range handler.Parameters {
+		if actual == nil {
+			return fmt.Errorf("WithEvents handler %s.%s has nil parameter at position %d", fieldName, eventName, i+1)
+		}
+		expected := parameters[i]
+		if actual.Type == nil || normalizeIdentifier(actual.Type.Name) == "variant" {
+			continue
+		}
+		if expected.Type != "" && normalizeIdentifier(actual.Type.Name) != normalizeIdentifier(expected.Type) {
+			return fmt.Errorf("WithEvents handler %s.%s parameter %d (%s) has type %s; source interface %s declares %s",
+				fieldName, eventName, i+1, actual.Name, actual.Type.Name, sourceName, expected.Type)
+		}
+	}
+	return nil
+}
+
 func (o *classInstance) bindWithEvents(fieldName string, storage *variable, value runtime.Variant, kind ast.AssignmentKind) error {
 	if kind != ast.SetAssignment {
 		return fmt.Errorf("%w: WithEvents field %s requires Set assignment", ErrInvalidAssignment, fieldName)
@@ -101,6 +171,12 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 			// can select the wrong event suffix or even split a rune.
 			eventName := procedureName[len(prefix):]
 			handler := procedure
+			if err := o.validateExternalWithEventsHandler(fieldName, eventName, handler); err != nil {
+				for _, remove := range nextUnsubs {
+					remove()
+				}
+				return err
+			}
 			generation := nextGeneration
 			unsubscribe, err := source.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
 				if o.disposed || o.withEventsGeneration[key] != generation {
