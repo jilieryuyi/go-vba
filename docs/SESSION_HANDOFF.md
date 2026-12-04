@@ -1,3 +1,12 @@
+## 2026-12-05 — Host Array 元素声明身份一致性（CI 跟进）
+
+- 实现提交 `0a3ea04`，测试提交 `eb76948`。Runtime Validate 现在会拒绝 Enum/UDT 元素默认值携带的非空身份与 `ElementTypeIdentity` 不一致或缺失的元数据。
+- Actions Run #5609（47401371332）failure；Job 145280367248 的 steps 为空，`logs_url=null`；单独查询 Job Steps 仍返回空数组。已请求重跑失败 Job，尚未观察到重跑结果。
+- 未本地执行 Go 工具链。当前没有可诊断日志，不能把该 failure 归因为代码测试失败，也不能宣称通过。
+- 任务登记完成率：541/918（58.9%），不代表 VBA 兼容率。
+
+---
+
 ## 2026-12-05 — Runtime Host Array 元素声明身份一致性
 
 - `runtime.ArrayArgumentMetadata.Validate()` 新增 Enum/UDT 元素声明身份交叉校验：当 `ElementDefault` 自身携带非空 Enum/UDT declaration identity 时，必须与 `ElementTypeIdentity` 一致；不一致或元数据遗漏身份均拒绝。
