@@ -458,8 +458,12 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 					return fmt.Errorf("external type library registration: duplicate object type %s across registered libraries", externalType.Name)
 				}
 				seenObjectTypes[key] = true
+				baseType := externalType.BaseType
+				if externalType.Kind == typelib.KindCoClass && strings.TrimSpace(externalType.DefaultInterface) != "" {
+					baseType = externalType.DefaultInterface
+				}
 				pendingObjectTypes = append(pendingObjectTypes, pendingExternalObjectType{
-					key: key, name: externalType.Name, baseType: normalizeIdentifier(externalType.BaseType),
+					key: key, name: externalType.Name, baseType: normalizeIdentifier(baseType),
 				})
 			}
 			for memberIndex := range externalType.Members {
