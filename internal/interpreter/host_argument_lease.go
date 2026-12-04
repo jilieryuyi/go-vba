@@ -8,6 +8,40 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
+// HostArgumentLeaseAcquireError reports a failed acquisition and any
+// failures while releasing leases acquired earlier in the same attempt.
+// Both causes remain discoverable through errors.Is / errors.As.
+type HostArgumentLeaseAcquireError struct {
+	Key          string
+	Cause        error
+	CleanupError error
+}
+
+func (e *HostArgumentLeaseAcquireError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	message := fmt.Sprintf("acquire Host ByRef lease %q: %v", e.Key, e.Cause)
+	if e.CleanupError != nil {
+		message += fmt.Sprintf("; cleanup previously acquired leases: %v", e.CleanupError)
+	}
+	return message
+}
+
+func (e *HostArgumentLeaseAcquireError) Unwrap() []error {
+	if e == nil {
+		return nil
+	}
+	causes := make([]error, 0, 2)
+	if e.Cause != nil {
+		causes = append(causes, e.Cause)
+	}
+	if e.CleanupError != nil {
+		causes = append(causes, e.CleanupError)
+	}
+	return causes
+}
+
 type hostArgumentLeaseRequest struct {
 	key       string
 	reference runtime.ArgumentReference
@@ -72,10 +106,12 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 		leased := byKey[key]
 		release, err := leased.AcquireArgumentLease()
 		if err != nil {
-			return nil, errors.Join(fmt.Errorf("acquire Host ByRef lease %q: %w", key, err), releaseAll())
+			return nil, &HostArgumentLeaseAcquireError{Key: key, Cause: err, CleanupError: releaseAll()}
 		}
 		if release == nil {
-			return nil, errors.Join(fmt.Errorf("acquire Host ByRef lease %q: nil release function", key), releaseAll())
+			return nil, &HostArgumentLeaseAcquireError{
+				Key: key, Cause: errors.New("nil release function"), CleanupError: releaseAll(),
+			}
 		}
 		acquired = append(acquired, acquiredLease{key: key, release: release})
 	}
