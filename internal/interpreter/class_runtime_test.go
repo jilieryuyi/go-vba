@@ -1223,3 +1223,37 @@ func TestNewClassInstanceByIdentityDoesNotRequireLegacyNameIndex(t *testing.T) {
 		t.Fatalf("constructed instance identity = %q, want %q", got, want)
 	}
 }
+
+func TestNewExpressionPrefersCurrentProjectClassIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{Name: "Customer", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModuleWithIdentity("project-A", classModule); err != nil {
+		t.Fatal(err)
+	}
+
+	other := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := other.RegisterClassModuleWithIdentity("project-B", &ast.Module{Name: "Customer", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate a legacy name index populated by a later/imported project.
+	// The identity registry remains authoritative for the current project.
+	ctx.classes[normalizeIdentifier("Customer")] = other.classes[normalizeIdentifier("Customer")]
+	ctx.projectIdentity = "project-A"
+
+	value, err := ctx.Evaluate(parseExpressionForContext("New Customer"))
+	if err != nil {
+		t.Fatalf("evaluate New Customer: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("New Customer returned %T, want *classInstance", object)
+	}
+	if got := instance.VBAProjectIdentity(); got != "project-A" {
+		t.Fatalf("New Customer project identity = %q, want project-A", got)
+	}
+}
