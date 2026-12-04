@@ -25,6 +25,7 @@ type Project struct {
 	GUID       string
 	Modules    []*Module
 	References []Reference
+	VBP        *VBPManifest
 }
 
 // Module is a project-owned view over a parsed AST module.
