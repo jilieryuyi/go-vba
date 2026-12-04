@@ -1,3 +1,14 @@
+## 2026-12-05 — HRESULT 到 VBA Err 的 Host 错误传播
+
+- 新增 `runtime.HRESULTError` 与 `runtime.NewHRESULTError`，保留原生 32-bit HRESULT 和 cause；错误分类阶段使用既有 `VBAErrorNumberFromHRESULT` 将已知 HRESULT 映射为 VBA 错误号。
+- HostError 显式非零 Number 优先；只有 Number 为 0 才从 cause 推导。未知 HRESULT 不猜测，映射为 application-defined 并保留底层 cause。
+- 测试：`TestMapErrorUsesPreservedHRESULTAtRuntimeBoundary`；真实 VBA 源码 E2E：`TestHostHRESULTErrorReachesVBAErrHandlerFromParsedSource`，验证 Property Get 错误经过 On Error Handler 读取 Err.Number=13、Description=Type mismatch，并保留 Host Source。
+- 提交：`f057a50`、`3066794`、`825a19e`、`89c6d2f`、`7a79c5d`。
+- 验收状态：尚无本地 Go 执行结果；`7a79c5d` 无 push workflow run，combined status 为空。不要标记测试通过。下一步必须先获得可诊断 Go 1.23 执行环境，运行 gofmt、定向测试、`go test ./...`、`go vet ./...`。
+- 架构边界不变：GoVBA 仅提供语言运行时和 HRESULT 错误归一化；Office/COM 对象模型与具体 HRESULT 提取仍由未来 Host Adapter 负责。
+
+---
+
 ## 2026-12-05 — Err.Raise 省略参数的跨过程再抛出
 
 - 新增 `TestErrRaiseInActiveCalleeHandlerPreservesOmittedMetadataToCaller`：被调过程先抛出错误 717，设置 Source、Description、HelpFile、HelpContext；其活动 Handler 再执行 `Err.Raise 718`，省略全部可选参数。最外层调用方 Handler 捕获 718，并验证四项元数据按 VBA 规范从未清除的 Err 属性继承，且 Resume Next 后继续执行。
