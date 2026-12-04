@@ -1,3 +1,9 @@
+# 2026-12-04 Variant Function 返回 UDT 数组的端到端覆盖
+
+- 新增 `TestVariantFunctionReturnsUDTArrayAndPreservesNestedIdentity`：标准模块声明嵌套 UDT 动态数组，Function 以 `Variant` 为返回类型返回该数组；调用方接收结果后通过索引修改嵌套 UDT 字段，并验证修改后的值可从返回数组读取。
+- 该用例验证当前 AST/Parser 的过程返回类型没有独立数组标记时，Variant 返回值仍可承载运行时数组；这不等同于支持 `As SomeUDT()` 形式的强类型数组返回。
+- 本轮新增测试，未修改运行时代码；未执行本地 Go 测试。CI 结果需结合对应 commit 的 Actions 记录判断。
+
 # 2026-12-04 Property Let ByRef UDT 数组校验原子性与 Preserve 交互
 
 - 新增 `TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation`：向已声明数组注入外层身份正确、内层来自 foreign Project 的 UDT，验证 Class Property Let 的 ByRef 数组绑定拒绝该参数，且 setter body 不执行、源数组值不变。
