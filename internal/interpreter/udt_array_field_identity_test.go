@@ -160,3 +160,67 @@ func TestUDTArrayFieldAssignmentAcceptsMatchingNestedIdentity(t *testing.T) {
 		t.Fatalf("stored nested value = %d, %v; want 23", got, err)
 	}
 }
+
+
+func TestByRefUDTArrayFieldPreservesNestedIdentityAndWritesBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTArrayFieldByRefIdentity",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "LeafRecord", Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "ItemRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Leaf", Type: udtType("LeafRecord")},
+			}},
+			&ast.UserTypeDeclaration{Name: "ContainerRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Items", Type: udtType("ItemRecord"), IsArray: true},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "target", Type: udtType("ContainerRecord")},
+			}},
+			procedure("UpdateItems", ast.SubProcedure, []*ast.Parameter{{
+				Name: "items", Passing: ast.ByRef, Type: udtType("ItemRecord"),
+				IsArray: true, Dimensions: []*ast.ArrayBound{{}},
+			}}, nil, "items(0).Leaf.Value = 99"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(`
+ReDim target.Items(0 To 0)
+target.Items(0).Leaf.Value = 11
+UpdateItems target.Items
+`)); err != nil {
+		t.Fatalf("pass nested UDT array field ByRef: %v", err)
+	}
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	target, err := state.variables.Get("target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := target.Field("Items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, err := items.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := item.Field("Leaf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := leaf.UserDefinedTypeIdentity()
+	if err != nil || identity != ctx.userTypeIdentity("LeafRecord") {
+		t.Fatalf("ByRef writeback nested identity = %q, %v; want %q", identity, err, ctx.userTypeIdentity("LeafRecord"))
+	}
+	value, err := leaf.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := value.Int64(); err != nil || got != 99 {
+		t.Fatalf("ByRef writeback nested value = %d, %v; want 99", got, err)
+	}
+}
