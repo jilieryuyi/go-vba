@@ -25,3 +25,23 @@ func bindOptionalProcedureArgument(caller *EvaluationContext, parameter *ast.Par
 	// ByRef. Their evaluated default is local to the callee.
 	return procedureArgument{value: value, forcedByVal: parameter.Passing == ast.ByRef}, nil
 }
+
+
+// bindOptionalProcedureArgumentInModule evaluates a declaration default in
+// the environment that owns the procedure, never in the caller's module or
+// local scope. The caller's execution state is restored before returning.
+func bindOptionalProcedureArgumentInModule(caller *EvaluationContext, owner *moduleRuntime, parameter *ast.Parameter) (procedureArgument, error) {
+	if caller == nil || owner == nil {
+		return bindOptionalProcedureArgument(caller, parameter)
+	}
+	previousVariables, previousOptions, previousModule := caller.Variables, caller.Options, caller.currentModule
+	caller.Variables = owner.variables
+	caller.Options = owner.options
+	caller.currentModule = owner
+	defer func() {
+		caller.Variables = previousVariables
+		caller.Options = previousOptions
+		caller.currentModule = previousModule
+	}()
+	return bindOptionalProcedureArgument(caller, parameter)
+}
