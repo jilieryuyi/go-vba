@@ -1,3 +1,13 @@
+## 2026-12-05 — Host ByRef 写回逆序回滚与错误聚合
+
+- 新增 `internal/interpreter/host_procedure_transaction_test.go`：通过真实 `InvokePublicProcedureWithHostArguments` 调用两个独立 Host ByRef 参数，注入第二个参数提交失败以及两个参数的回滚失败。
+- 验证提交顺序为 first→second，补偿顺序为 second→first；主错误参数索引、`errors.Is` 主/回滚错误遍历、两个回滚错误聚合、`StorageMayBeInconsistent()` 和最终 Host 值均有断言。
+- 提交：`37b011b`（测试）、`10319f6`（事件断言格式修正）；开发记录：`docs/DEVLOG_2026-12-05_HOST_PROCEDURE_ROLLBACK_ORDER.md`。
+- 尚无可诊断 Go 测试结果；Actions Job 仍无 steps/logs_url，不宣称 gofmt、定向测试、全量测试或 vet 通过。
+- 下一步：Host 数组 ReDim 写回失败/部分修改后的补偿回滚与元数据 Bounds 同步测试；随后覆盖跨别名的单次物理写回。
+
+---
+
 ## 2026-12-05 — Host ByRef 写回错误链测试
 
 - 新增 `internal/interpreter/host_procedure_error_test.go`，覆盖 `HostArgumentWriteError` 的主错误与回滚错误 `errors.Is` 遍历、回滚错误 `errors.As` 提取、`StorageMayBeInconsistent` 状态，以及 nil receiver 安全性。
