@@ -8036,3 +8036,11 @@
 - 后续 rank mismatch 测试提交：52fc46b9814dcfa38bb9359a27945a261a08da66；查询时尚无对应 push workflow run。
 - 本地环境无法解析 github.com，未能 clone 仓库执行 Go 命令。因此 gofmt、定向测试、全量测试、race、vet 均未验证。
 - 结论：本轮交付的是已提交的回归测试代码，不是已验收的运行时修复；CI 验收仍阻塞。
+
+
+## 2026-12-05 — Cross-wrapper shared transaction handle contract
+
+- 新增 shared lease wrapper 与 versioned-array wrapper 分属不同对象、但共享同一 sync.Mutex transaction handle 的集成测试。
+- 测试在 VersionedArray snapshot 和 CompareAndWriteArray 中通过 Mutex.TryLock 反向确认 lease 仍持有同一个具体 handle；同时验证一次 snapshot、一次 CAS、别名参数合并写回、最终数组值正确以及调用结束后 lease 释放。
+- 测试提交：7a21930ea17fcae2b423832bd66473223669ea0b。
+- 当前查询尚无该提交对应的 push workflow run；本地环境无法解析 github.com，未执行 Go 编译、定向测试、全量测试、race 或 vet。仅确认测试代码已提交。
