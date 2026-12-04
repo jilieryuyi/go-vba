@@ -543,3 +543,68 @@ func TestStandardProcedureMultipleByRefParametersAliasSameArray(t *testing.T) {
 		}
 	}
 }
+
+// A Variant parameter can carry an array ByVal even though a typed array
+// parameter cannot. The array's nested UDT payload must be copied recursively
+// so field writes in the callee remain local to the parameter value.
+func TestStandardProcedureByValVariantArrayDeepCopiesNestedUDT(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardByValVariantUDTArray",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ChangeRecord",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Variant"},
+					Passing: ast.ByVal,
+				}},
+				Body: parseStatementsForContext("values(0).Count = 99"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	record := runtime.UserDefinedValueWithIdentity("Record", "project.module.record", map[string]runtime.Variant{
+		"Count": runtime.Long(7),
+		"Nested": runtime.UserDefinedValue("Details", map[string]runtime.Variant{
+			"Label": runtime.String("caller"),
+		}),
+	})
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("values", array); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("ChangeRecord values")); err != nil {
+		t.Fatalf("invoke ByVal Variant array procedure: %v", err)
+	}
+
+	callerElement, err := ctx.Evaluate(parseExpressionForContext("values(0)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := callerElement.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := count.Int64(); err != nil || got != 7 {
+		t.Fatalf("caller UDT Count = %v, %v; want 7 after ByVal callee mutation", count, err)
+	}
+	nested, err := callerElement.Field("Nested")
+	if err != nil {
+		t.Fatal(err)
+	}
+	label, err := nested.Field("Label")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := label.Text(); err != nil || got != "caller" {
+		t.Fatalf("caller nested UDT Label = %q, %v; want caller", got, err)
+	}
+}
