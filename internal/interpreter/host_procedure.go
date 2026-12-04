@@ -180,20 +180,8 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 				if boundsErr != nil { return runtime.Variant{}, updated, fmt.Errorf("inspect Host array %s bounds: %w", parameter.Name, boundsErr) }
 				if !equalHostArrayBounds(bounds, metadata.Bounds) { return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage bounds differ from declared metadata", ErrUnsupportedArgument, parameter.Name) }
 				defaultValue, defaultErr := value.ArrayElementDefault()
-				if defaultErr != nil || defaultValue.Kind() != metadata.ElementDefault.Kind() { return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage element type differs from declared metadata", ErrUnsupportedArgument, parameter.Name) }
-				if enumName, enumIdentity, ok := metadata.ElementDefault.EnumType(); ok {
-					actualName, actualIdentity, actualOK := defaultValue.EnumType()
-					if !actualOK || !strings.EqualFold(actualName, enumName) || actualIdentity != enumIdentity { return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage Enum identity differs from declared metadata", ErrUnsupportedArgument, parameter.Name) }
-				}
-				if metadata.ElementDefault.Kind() == runtime.UserDefinedKind {
-					wantName, wantNameErr := metadata.ElementDefault.UserDefinedTypeName()
-					gotName, gotNameErr := defaultValue.UserDefinedTypeName()
-					wantIdentity, wantIdentityErr := metadata.ElementDefault.UserDefinedTypeIdentity()
-					gotIdentity, gotIdentityErr := defaultValue.UserDefinedTypeIdentity()
-					if wantNameErr != nil || gotNameErr != nil || !strings.EqualFold(wantName, gotName) ||
-						wantIdentityErr != nil || gotIdentityErr != nil || wantIdentity != gotIdentity {
-						return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage UDT declaration differs from declared metadata", ErrUnsupportedArgument, parameter.Name)
-					}
+				if defaultErr != nil || !equalHostArrayElementDeclaration(metadata.ElementDefault, defaultValue) {
+					return runtime.Variant{}, updated, fmt.Errorf("%w: Host array %s storage element declaration differs from declared metadata", ErrUnsupportedArgument, parameter.Name)
 				}
 			}
 			stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex}
@@ -285,6 +273,24 @@ func (c *EvaluationContext) newHostProcedureReferenceCell(parameter *ast.Paramet
 	return cell, nil
 }
 
+// equalHostArrayElementDeclaration compares the declaration carried by an
+// array's element default, not merely its Variant subtype. Enum and UDT names
+// remain part of the contract alongside their project-scoped identities.
+func equalHostArrayElementDeclaration(expected, actual runtime.Variant) bool {
+	if expected.Kind() != actual.Kind() { return false }
+	if enumName, enumIdentity, ok := expected.EnumType(); ok {
+		actualName, actualIdentity, actualOK := actual.EnumType()
+		return actualOK && strings.EqualFold(actualName, enumName) && actualIdentity == enumIdentity
+	}
+	if expected.Kind() == runtime.UserDefinedKind {
+		expectedName, expectedNameErr := expected.UserDefinedTypeName()
+		actualName, actualNameErr := actual.UserDefinedTypeName()
+		expectedIdentity, expectedIdentityErr := expected.UserDefinedTypeIdentity()
+		actualIdentity, actualIdentityErr := actual.UserDefinedTypeIdentity()
+		return expectedNameErr == nil && actualNameErr == nil && strings.EqualFold(expectedName, actualName) && expectedIdentityErr == nil && actualIdentityErr == nil && expectedIdentity == actualIdentity
+	}
+	return true
+}
 func equalHostArrayBounds(left, right []runtime.ArrayBound) bool {
 	if len(left) != len(right) { return false }
 	for i := range left { if left[i] != right[i] { return false } }
