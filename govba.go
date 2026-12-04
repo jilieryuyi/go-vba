@@ -734,9 +734,9 @@ func frontEndError(stage string, diagnostics []source.Diagnostic) error {
 }
 
 var (
-	_ HostObject                     = (*hostObject)(nil)
-	_ interpreter.HostObject         = (*publicHostAdapter)(nil)
-	_ runtime.ObjectIdentityProvider = (*publicHostAdapter)(nil)
+	_ HostObject                      = (*hostObject)(nil)
+	_ interpreter.HostObject          = (*publicHostAdapter)(nil)
+	_ runtime.ObjectIdentityProvider  = (*publicHostAdapter)(nil)
 	_ runtime.MemberReader            = (*publicHostAdapter)(nil)
 	_ runtime.MemberInvoker           = (*publicHostAdapter)(nil)
 	_ runtime.MemberLetWriter         = (*publicHostAdapter)(nil)
