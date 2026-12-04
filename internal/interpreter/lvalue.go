@@ -195,6 +195,7 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 	}
 	return &variable{
 		name: name, declaredKind: declaredKind, hasDeclaredKind: hasDeclaredKind,
+		declaredObjectType: base.arrayElementObjectType, declaredObjectIdentity: base.arrayElementObjectIdentity,
 		declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity, allowIdentitylessUDT: allowIdentitylessUDT,
 		declaredEnumType: declaredEnumType, declaredEnumIdentity: declaredEnumIdentity,
 		fixedStringLength: fixedElementLength,
