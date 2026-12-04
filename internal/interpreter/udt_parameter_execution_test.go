@@ -511,3 +511,68 @@ ReDim Preserve records(0 To 1, 0 To 2)
 		t.Fatalf("rejected write changed new element nested identity = %q, %v", unchangedIdentity, err)
 	}
 }
+
+func TestByRefUDTArrayParameterRejectsForeignNestedDeclaration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ByRefUDTArrayNestedIdentity",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "InnerRecord", Fields: []*ast.VariableDeclarator{
+				udtField("Value", "Long"),
+			}},
+			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Inner", Type: udtType("InnerRecord")},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records", Type: udtType("OuterRecord"), IsArray: true,
+				Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("0")}},
+			}}},
+			procedure("ConsumeRecords", ast.SubProcedure, []*ast.Parameter{{
+				Name: "items", Passing: ast.ByRef, Type: udtType("OuterRecord"),
+				IsArray: true, Dimensions: []*ast.ArrayBound{{}},
+			}}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("records(0).Inner.Value = 1")); err != nil {
+		t.Fatalf("initialize valid UDT array: %v", err)
+	}
+
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	arrayCell, err := state.variables.findVariable("records")
+	if err != nil {
+		t.Fatalf("find declared array: %v", err)
+	}
+	foreignInner := runtime.UserDefinedValueWithIdentity(
+		"InnerRecord", "{FOREIGN-PROJECT}.innerrecord",
+		map[string]runtime.Variant{"Value": runtime.Long(99)},
+	)
+	foreignOuter := runtime.UserDefinedValueWithIdentity(
+		"OuterRecord", ctx.userTypeIdentity("OuterRecord"),
+		map[string]runtime.Variant{"Inner": foreignInner},
+	)
+	corrupted := arrayCell.value.Clone()
+	if err := corrupted.SetArrayAt([]int64{0}, foreignOuter); err != nil {
+		t.Fatalf("inject foreign nested UDT element: %v", err)
+	}
+	arrayCell.value = corrupted
+
+	var consume *ast.ProcedureDeclaration
+	for _, declaration := range module.Declarations {
+		if candidate, ok := declaration.(*ast.ProcedureDeclaration); ok && candidate.Name == "ConsumeRecords" {
+			consume = candidate
+			break
+		}
+	}
+	if consume == nil {
+		t.Fatal("ConsumeRecords procedure not registered")
+	}
+	_, err = ctx.invokeProcedureDeclaration(consume, state, []procedureArgument{{
+		cell: arrayCell, value: arrayCell.value,
+	}})
+	if !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("ByRef UDT array with foreign nested declaration = %v, want ErrUDTTypeMismatch", err)
+	}
+}
