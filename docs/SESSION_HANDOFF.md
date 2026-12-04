@@ -3486,3 +3486,13 @@
 - 增加 typed-nil HostObject 工厂返回值防护：使用 Variant 对象构造路径判断接口中封装的 nil 指针，避免仅用 `object == nil` 漏检 typed-nil 并在后续成员调用时 panic；新增工厂拒绝测试。
 - 修正 `docs/HOST_ADAPTER.md` 的当前能力边界说明，并将 P5-07/P5-08 计划条目重新分层，避免把公开 HostObject 适配、多项目调用误记到初版 façade。
 - 新增提交：`0f3a8a32`、`1e6b9f7d`、`a03343fa`、`88687088`、`a8d36f2b`。
+
+## 2026-12-04 — 默认成员 Property Let/Set 命名参数与 ByRef 回写
+
+- 新增 `TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments`，分别覆盖默认 Property Let 与 Property Set 的命名索引参数调用。
+- Let 用例执行 `item(index:=indexValue) = 41`；Set 用例执行 `Set item(index:=indexValue) = child`。两个 setter 都修改 ByRef 索引，并验证修改写回调用方变量。
+- Let 用例验证标量值最终写入；Set 用例验证读取结果与原对象保持相同引用身份。
+- 测试提交：`2e2e4e9a`；声明切片类型修正：`ea7ec76f`。
+- 本轮没有修改生产代码；GitHub workflow 对该提交尚未返回可观测 Go Runner 结果，因此测试状态为待验收。
+- 下一步：检查该提交对应的 Actions run/job；若仍无 Runner steps/logs，先定位执行平台问题。取得可用 Runner 后执行 gofmt、该测试、`go test ./...`、`go vet ./...`，再根据真实失败继续扩展默认成员/对象属性委派链路。
+
