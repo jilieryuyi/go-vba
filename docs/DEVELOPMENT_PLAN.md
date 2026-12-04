@@ -2134,3 +2134,15 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 
 <!-- 2026-12-05 Host ByRef alias coverage: checklist 533/906 (58.8%); pending CI runner recovery. -->
+
+
+### P6-AUTOMATION-EVENT-BYREF-WRAPPER-IDENTITY — Automation Event ByRef 跨包装器别名事务
+
+- [x] 定义可选的 Runtime AutomationEventReferenceIdentity 契约，约束 identity 在单次分发内稳定、非 nil、可比较且在事件源范围内唯一；旧 DispatchReference 保持兼容。
+- [x] 事件 ByRef 写回按稳定 identity 合并不同 wrapper 的快照，确保同一物理存储只读取一次。
+- [x] 成功写回保持参数顺序；失败回滚按 identity 去重，避免重复恢复同一底层存储。
+- [x] 增加不同 wrapper 共享 identity 的成功写回、单次快照和失败回滚集成单测。
+- [ ] Go 1.23 下执行 gofmt、定向测试、`go test ./...` 与 `go vet ./...` 并取得可诊断且通过的 CI 结果。
+- **提交：** `d8ef27c`、`da64f0e`、`89bd575`。
+- **限制：** identity 是 Host Adapter 的显式契约；不可比较或不稳定的 identity 不用于跨 wrapper 合并。不得通过反射或当前值推断两个 wrapper 是否指向同一存储。
+
