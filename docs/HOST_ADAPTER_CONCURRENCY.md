@@ -149,3 +149,8 @@ type VersionedArgumentReference interface {
 ## 12. 同 identity alias 的版本能力协商
 
 一个调用可能通过多个 wrapper 暴露同一个 Host location。解释器按 ArgumentReferenceIdentity 将它们归并为一个 staging location。若首个 wrapper 未实现 VersionedArgumentReference，解释器会在同 identity 的 alias wrapper 中寻找该可选能力；一旦找到，则通过该版本化视图读取快照并执行 CAS。不得从不同 identity 的 Host location 借用版本化能力。所有 alias 必须满足 ArgumentReferenceIdentity 契约：它们确实是同一可互换存储位置的视图。
+
+
+## 13. 版本令牌契约违例
+
+初始 ReadWithVersion 返回空 token 时，解释器必须在执行 VBA 过程之前拒绝该引用。CompareAndWrite 成功但返回空的新 token 属于 Adapter 契约违例：Host 值可能已经发生改变，解释器不得把它当作“CAS 未提交”而跳过当前 location 的状态报告，也不得通过重新读取一个 token 后盲目覆盖，因为读取后可能已经发生新的外部写入。此时应将当前 location 作为潜在不一致项报告。CompareAndWrite 返回普通错误或版本冲突时，Adapter 契约要求不修改 Host 值。
