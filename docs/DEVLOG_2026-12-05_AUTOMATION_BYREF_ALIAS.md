@@ -32,3 +32,13 @@
 - 提交：`6bcb94a`。
 - 验收：Actions Run #5503 failure；Go 1.23 Job 返回 `steps=[]`、`logs_url=null`，无可诊断日志。本轮未本地运行 Go 工具链，不能宣称测试通过。
 - 后续：补充跨 wrapper 相同 identity 的 ArrayMetadata 单次调用集成测试；并覆盖同一 identity 绑定到不兼容 Bounds/Fixed/ElementTypeIdentity 声明时，在任何 Host Read 前拒绝。
+
+
+## 2026-12-05 — Host 数组元数据缓存的身份协议收紧
+
+- 代码审阅发现：元数据缓存原先仅检查通用 `ArgumentReferenceIdentity`。但 Runtime 已单独定义 `ArrayArgumentReferenceIdentity`，明确表达数组引用参与别名身份分组的可选契约。
+- 修正 `InvokePublicProcedureWithHostArguments`：只有实现 `runtime.ArrayArgumentReferenceIdentity` 且返回非空身份的引用，才允许跨 wrapper 复用 `ArrayArgumentMetadata` 快照。仅提供通用标量引用身份的数组 wrapper 不再触发元数据缓存。
+- 这避免将“标量存储身份稳定”过度解释为“数组声明元数据也稳定”，同时保留后续通用 ByRef alias 分组规则。
+- 提交：`03c8e94`（协议收紧）、`d8824cb`（注释格式）。
+- 验收：本轮未获得本地 Go 工具链执行结果；CI 必须检查实际 Runner 和测试步骤。不可据此宣称 gofmt / go test / go vet 通过。
+- 后续：增加一个只实现通用身份的 ArrayArgumentReference wrapper，断言每个参数分别读取 metadata；再增加实现 ArrayArgumentReferenceIdentity 的 wrapper，断言相同身份只读取一次。随后覆盖 rank / fixed-dynamic / Enum-UDT ElementTypeIdentity 冲突在 Host Read 前拒绝。
