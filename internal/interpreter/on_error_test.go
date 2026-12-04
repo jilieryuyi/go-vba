@@ -776,3 +776,54 @@ func TestErrClearResetsPublicPropertiesButPreservesLastRaisedError(t *testing.T)
 		t.Fatalf("last raised record changed after Err.Clear: %+v", ctx.errState)
 	}
 }
+
+
+func TestOnErrorResumeLabelClearsErrAndResolvesCaseInsensitively(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"capturedNumber": runtime.Long(0),
+		"numberAfterResume": runtime.Long(-1),
+		"descriptionAfterResume": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"Err.Raise 781, \"Resume.Label.Test\", \"resume label lifecycle\"\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"capturedNumber = Err.Number\n" +
+			"Resume retryPoint\n" +
+			"RETRYPOINT:\n" +
+			"numberAfterResume = Err.Number\n" +
+			"descriptionAfterResume = Error()\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute Resume label flow: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"capturedNumber": 781,
+		"numberAfterResume": 0,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	description, err := ctx.Variables.Get("descriptionAfterResume")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := description.Text(); valueErr != nil || got != "resume label lifecycle" {
+		t.Fatalf("Error() after Resume label = %q, %v; want preserved last raised description", got, valueErr)
+	}
+	if ctx.handlerActive {
+		t.Fatal("handler must be inactive after Resume label")
+	}
+}
