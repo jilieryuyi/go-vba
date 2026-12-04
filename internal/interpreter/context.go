@@ -1953,12 +1953,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 		position := -1
 		if argument.Name != "" {
 			seenNamed = true
-			for j, parameter := range parameters {
-				if parameter != nil && strings.EqualFold(parameter.Name, argument.Name) {
-					position = j
-					break
-				}
-			}
+			position = findNamedParameterIndex(parameters, argument.Name, len(parameters))
 			if position < 0 {
 				return runtime.Variant{}, fmt.Errorf("%w: %w: %s has no parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, procedure.Name, argument.Name)
 			}
@@ -1966,9 +1961,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			if seenNamed {
 				return runtime.Variant{}, fmt.Errorf("%w: %w: positional argument follows named argument", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
 			}
-			for nextPosition < len(parameters) && assigned[nextPosition] {
-				nextPosition++
-			}
+			nextPosition = nextUnassignedParameterIndex(assigned, nextPosition, len(parameters))
 			if paramArrayIndex >= 0 && nextPosition >= paramArrayIndex {
 				if _, omitted := argument.Value.(*ast.MissingExpression); omitted {
 					return runtime.Variant{}, fmt.Errorf("%w: omitted placeholders are not valid ParamArray elements", ErrUnsupportedArgument)
