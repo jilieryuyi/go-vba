@@ -6303,3 +6303,11 @@
 - 新增不同 Host location 并行测试：两个独立引用必须能同时进入 Acquire 阶段，防止解释器引入全局串行锁。
 - 代码提交：`54e351f29cca9343fbda56f138491a589ae3920b`；计划与状态文档已更新。
 - 下一步优先检查新增并发测试稳定性和 Go 1.23 编译，继续覆盖多 release failure 聚合与 procedure panic 时 lease defer 清理；然后进入数组 metadata/version token 协议设计。
+
+
+## 最新交接 — 2026-12-05 lease release 聚合与 panic 清理
+
+- 新增多租约 release 同时失败的测试，确认逆序释放继续执行并通过 errors.Is 保留多个错误。
+- 新增 Host Read panic 测试，确认调用入口 defer 释放已取得租约，panic 仍传播。
+- 代码提交：`7b69d58dacd105d2d2da405459d24992e0c19fef`；计划与状态文档已更新。
+- 下一步应优先引入可选的 Host version token/CAS 协议：读取时捕获版本，提交时 compare-and-write，冲突时避免覆盖外部修改；需要兼容 lease adapter、数组 metadata 版本和 rollback 语义。然后补 VBA 执行阶段 panic、重入测试。
