@@ -72,3 +72,56 @@ func (c *EvaluationContext) validateHostArrayArgumentMetadata(parameter *ast.Par
 	}
 	return nil
 }
+
+
+// hostArrayMetadataRequest is one Host ByRef array argument selected for the
+// declaration preflight. The index remains the caller's supplied-argument
+// index so the returned snapshots can be consumed by the staging pass.
+type hostArrayMetadataRequest struct {
+	inputIndex int
+	parameter  *ast.Parameter
+	reference  runtime.ArrayArgumentReference
+}
+
+// snapshotHostArrayArgumentMetadata samples each explicitly identified Host
+// array storage location once, then validates the shared immutable snapshot
+// against every aliased parameter declaration. It never calls Read or Write.
+func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArrayMetadataRequest) (map[int]runtime.ArrayArgumentMetadata, map[int]string, error) {
+	metadataByInput := make(map[int]runtime.ArrayArgumentMetadata, len(requests))
+	identityByInput := make(map[int]string, len(requests))
+	metadataByStorage := make(map[string]runtime.ArrayArgumentMetadata)
+	for _, request := range requests {
+		if request.parameter == nil || request.reference == nil {
+			return nil, nil, fmt.Errorf("%w: invalid Host array metadata request", ErrUnsupportedArgument)
+		}
+		identity := ""
+		if identified, ok := request.reference.(runtime.ArrayArgumentReferenceIdentity); ok {
+			byRefIdentity := identified.ArgumentReferenceIdentity()
+			identity = identified.ArrayStorageIdentity()
+			identityByInput[request.inputIndex] = byRefIdentity
+			if identity != "" && identity != byRefIdentity {
+				return nil, nil, fmt.Errorf("%w: Host array storage identity for %s does not match its ByRef storage identity", ErrUnsupportedArgument, request.parameter.Name)
+			}
+		}
+		metadata, cached := metadataByStorage[identity]
+		if identity == "" {
+			cached = false
+		}
+		if !cached {
+			var err error
+			metadata, err = request.reference.ArrayMetadata()
+			if err != nil {
+				return nil, nil, fmt.Errorf("read Host array metadata for %s: %w", request.parameter.Name, err)
+			}
+			metadata = metadata.Clone()
+			if identity != "" {
+				metadataByStorage[identity] = metadata.Clone()
+			}
+		}
+		if err := c.validateHostArrayArgumentMetadata(request.parameter, metadata); err != nil {
+			return nil, nil, err
+		}
+		metadataByInput[request.inputIndex] = metadata.Clone()
+	}
+	return metadataByInput, identityByInput, nil
+}
