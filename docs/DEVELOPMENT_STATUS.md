@@ -5017,3 +5017,15 @@
 - 增加 `TestBuildExternalDispatchRequestAcceptsEmptyParamArray`。
 - 当前计划清单复选框统计：471/780（60.4%）；仅表示任务登记完成率，不代表 VBA/Office 兼容率。
 - 最新提交 `dea04a0b087fa44bc90b6e88a07607b982b867ad` 对应 Go Actions run #4051，状态 queued；前一轮提交 `8489c42` 的 run #4049 为 failure，但尚未取得可读 job log，因此不能判断失败原因。本轮新增代码尚未获得实际测试结果。
+
+
+## 2026-12-04 — Type Library 外部方法真实调用接入
+- 新增 `EvaluationContext.RegisterExternalMemberBinding(*semantic.Symbol)`，注册前调用 `semantic.BindExternalMember`，拒绝无效签名和重复的 Type.Member 绑定。
+- 新增 `internal/interpreter/external_registry.go`：运行时只在宿主对象实现 `runtime.ObjectTypeProvider` 且 `VBATypeName()` 与 Type Library 类型名匹配时选取绑定；不按成员名全局匹配。
+- `evaluateCallAt` 的普通外部 Host Object 分支现在优先检查已注册绑定，按 Type Library 签名执行参数绑定，构造完整 DispatchRequest 并调用 `DispatchMemberInvoker`。
+- 注册成员调用覆盖 DISPID、Library/Type/Member identity、命名/位置参数映射、Optional Missing、LCID/retval 隐藏槽和 Adapter 返回值。
+- `BuildExternalDispatchRequest` 新增常见 Type Library 默认值的显式 Variant 转换（nil、Variant、bool、string、整数、浮点、time.Time）；未知 payload 类型仍拒绝。
+- 新增解释器集成测试验证 `obj.Open("report.xlsx")` 真正进入 metadata-aware Dispatch 路径，以及重复绑定被拒绝。
+- **明确限制：** 目前需宿主/Project loader 从 `ProjectScopes.ResolveExternalMember` 获取 Symbol 并显式调用注册 API；尚未自动注入 ProjectScopes 或做 receiver 静态类型解析。当前只接入 Method 调用；Property Get/Put/PutRef 和外部 ByRef 回写未实现。
+- 本轮尚未取得 Go Runner 实际测试结果；不宣称 gofmt、定向测试或全量测试通过。
+- 本轮计划清单统计按新增 4 项完成、3 项待办计算：475/783（60.7%）；仅为任务登记完成率，不代表 VBA/Office 兼容率。
