@@ -3180,3 +3180,28 @@ func TestHostProcedureSamplesByRefIdentityOnceBeforeLeaseAcquisition(t *testing.
 		t.Fatalf("Host events = %#v, want %#v", events, want)
 	}
 }
+func TestHostProcedureRejectsTypedNilByRefReferenceBeforeCallbacks(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostTypedNilReference",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	var reference *typedNilLeaseProvider
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostTypedNilReference", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("invoke error = %T (%v), want ErrUnsupportedArgument", err, err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "nil Host reference") {
+		t.Fatalf("invoke error = %v, want nil Host reference diagnostic", err)
+	}
+}
