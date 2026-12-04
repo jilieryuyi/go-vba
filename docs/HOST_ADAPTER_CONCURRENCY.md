@@ -205,4 +205,4 @@ Runtime 提供可选 `HostArgumentTransactionIdentity` 契约。若同一 ByRef 
 ## 15. Lease acquisition 返回错误时的部分资源清理
 
 `AcquireArgumentLease` 若在部分获取资源后返回错误，可以同时返回非 nil release closure；解释器会立即调用该 closure，再按逆序释放此前已成功获取的 location leases。Adapter 应确保这种错误路径返回的 cleanup closure 可安全调用，并且只清理本次尝试已获取的资源。若没有发生任何部分获取，应返回 nil release。清理函数的错误或 panic 会与原始 acquisition error 及此前 leases 的清理错误一起保留；不能因一个 cleanup 失败而跳过其他 location 的释放。
-
+部分获取路径的 cleanup closure 即使 panic，解释器也会将 panic 转换为清理错误，并继续释放此前成功获取的 leases。Adapter 的 cleanup closure 应避免 panic；若确实发生，解释器只能报告异常，无法保证 Adapter 内部已释放全部资源。
