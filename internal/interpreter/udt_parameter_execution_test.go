@@ -871,3 +871,42 @@ func TestByRefVariantUDTFieldReplacesArrayAndKeepsAlias(t *testing.T) {
 		t.Fatalf("caller replacement array element = %d, %v; want 999", got, err)
 	}
 }
+
+
+func TestByRefVariantUDTFieldCanBeReassignedToScalar(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ByRefVariantUDTFieldScalarReplacement",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "ContainerRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: &ast.TypeReference{Name: "Variant"}},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "source", Type: udtType("ContainerRecord")}}},
+			procedure("ReplacePayloadWithScalar", ast.SubProcedure, []*ast.Parameter{{
+				Name: "payload", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Variant"},
+			}}, nil, "payload = 123"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	sourceCell, err := state.variables.findVariable("source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ReplacePayloadWithScalar source.Payload")); err != nil {
+		t.Fatalf("replace ByRef Variant field with scalar: %v", err)
+	}
+	stored, err := sourceCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := stored.Field("Payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := payload.Int64(); err != nil || got != 123 {
+		t.Fatalf("caller Variant field = %d, %v; want 123", got, err)
+	}
+}
