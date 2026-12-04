@@ -1,3 +1,24 @@
+## 2026-12-05 — Host Array CAS Regression Matrix 扩展
+
+- 版本化 Host 数组 CAS 已接入 Interpreter Host procedure。核心路径：lease → metadata preflight → 原子 value+metadata+version snapshot → VBA staging → 单次 value+metadata CAS → 失败时逆序 CAS 补偿。
+- 新增 `host_procedure_versioned_array_test.go` 覆盖：
+  - 一维 `ReDim Preserve` 的原子快照与 CAS；
+  - 提交时版本冲突保留 Host 外部修改；
+  - 后续标量写回失败时，用数组 commit 返回的新 token 补偿；
+  - 空初始 token、空 commit token、空 rollback token；
+  - rollback CAS 冲突时保留外部并发更新并报告 storage uncertainty；
+  - 相同 identity 的 legacy/versioned alias wrappers 能力协商；
+  - 多维 `ReDim Preserve` 的完整 Bounds 提交；
+  - Enum / UDT 数组声明身份在版本化路径的保留。
+- 既有 `host_procedure_repeated_redim_test.go`、`host_procedure_transaction_test.go` 等 legacy lifecycle 测试覆盖非版本化 Adapter 的 Read/Write 与补偿回退。
+- 最新测试提交：`1b37d91`、`d040c74`、`1fe668b`。计划同步：`3beea8a`。
+- CI Run #5885 对最新测试提交排队；Run #5883/#5884 失败。GitHub Actions jobs endpoint 返回 `steps=null`、`logs_url=null`，日志下载返回 BlobNotFound；无法从中得出测试失败的源码原因，也不能判定通过。
+- 本地 Go 1.23.2 可用，但网络 DNS 无法解析 github.com，浅克隆失败；本轮未执行任何本地 Go 测试、gofmt、race 或 vet。
+- 下一轮：先确认 #5885 及后续 CI 是否恢复可诊断步骤；一旦可运行，先 gofmt，再跑定向测试、`go test ./...`、`go test -race ./...`、`go vet ./...`。如 CI 仍无 logs，优先修复 workflow/runner 可观测性，不要把红灯猜成源码问题。
+- 当前开发计划登记进度 634/1055（60.1%），不是 VBA 兼容率。
+
+---
+
 ## 2026-12-05 — Host Array CAS Interpreter 集成已提交
 
 - 已将 Runtime `VersionedArrayArgumentReference` 接入 `InvokePublicProcedureWithHostArguments`。
