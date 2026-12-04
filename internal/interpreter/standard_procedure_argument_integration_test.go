@@ -3787,3 +3787,66 @@ func TestStandardModuleHostByRefArrayAliasesWithoutStorageOptInSampleMetadataInd
 		t.Fatalf("updated aliased arguments = %#v; want two array values", updated)
 	}
 }
+
+
+type hostScalarAliasTestReference struct {
+	identity string
+	value runtime.Variant
+	reads int
+	writes int
+}
+
+func (r *hostScalarAliasTestReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+func (r *hostScalarAliasTestReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+func (r *hostScalarAliasTestReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+// A scalar and an array cannot be aliases of one Host storage slot even when
+// an adapter accidentally assigns them the same generic ByRef identity.
+func TestStandardModuleHostByRefScalarArrayIdentityCollisionRejectsBeforeRead(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostScalarArrayIdentityCollision",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "scalar", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "scalar = scalar + 1: values(0) = values(0) + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(10))
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity := "accidental-scalar-array-identity-collision"
+	scalar := &hostScalarAliasTestReference{identity: identity, value: runtime.Long(5)}
+	arrayRef := &hostArrayLifecycleTestReference{
+		identity: identity,
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostScalarArrayIdentityCollision", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: scalar},
+		{Value: runtime.Empty(), Reference: arrayRef},
+	})
+	if err == nil || !strings.Contains(err.Error(), "incompatible declarations") {
+		t.Fatalf("invoke error = %v, want incompatible scalar/array alias declaration", err)
+	}
+	if scalar.reads != 0 || scalar.writes != 0 || arrayRef.reads != 0 || arrayRef.writes != 0 {
+		t.Fatalf("Host scalar reads/writes=%d/%d, array reads/writes=%d/%d; want no Host access before alias rejection",
+			scalar.reads, scalar.writes, arrayRef.reads, arrayRef.writes)
+	}
+}
