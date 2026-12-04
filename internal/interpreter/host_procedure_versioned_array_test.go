@@ -987,8 +987,12 @@ func TestHostProcedureVersionedArrayLeasePreventsLostUpdatesAcrossContexts(t *te
 		t.Fatalf("snapshot/CAS = %d/%d, want %d/%d",
 			storage.snapshotCalls, storage.compareCalls, workers*iterations, workers*iterations)
 	}
-	if storage.version == "v1" {
-		t.Fatal("version token did not advance")
+	wantVersion := "v1" + strings.Repeat("-next", workers*iterations)
+	if storage.version != wantVersion {
+		t.Fatalf("version token = %q, want %q", storage.version, wantVersion)
+	}
+	if !reflect.DeepEqual(storage.metadata.Bounds, bounds) {
+		t.Fatalf("array metadata bounds = %#v, want %#v", storage.metadata.Bounds, bounds)
 	}
 }
 
