@@ -2416,5 +2416,12 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 初始 ReadWithVersion 返回空 token 时拒绝执行 VBA 和 CAS 写回。
 - [x] CompareAndWrite 写入成功却返回空新 token 时，将当前 location 标记为潜在不一致，不进行不安全的盲目补偿。
 - [x] 普通 CompareAndWrite 错误按 Adapter 不修改存储的契约处理，并验证不误报部分提交。
-- [ ] 增加多个位置场景：先前 location 回滚返回空 token 的不一致状态验证。
+- [x] 增加多个位置场景：先前 location 回滚 CAS 实际恢复值但返回空 token，解释器报告 rollback uncertainty。
 - **提交：** 876284f、a93d803、40c6476。
+
+
+### P10-HOST-ROLLBACK-TOKEN-UNCERTAINTY — 补偿 CAS 空令牌
+
+- [x] 覆盖前一位置已提交、后一位置 CAS 冲突、补偿 CAS 实际恢复值但返回空令牌的场景。
+- [x] 验证原始版本冲突与补偿令牌违例同时可通过 errors.Is 检索，并报告对应 RollbackErrors。
+- **提交：** 2f34421。
