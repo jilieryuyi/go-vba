@@ -4346,3 +4346,9 @@
 - 最新 CI Run `47304812614` 仍失败，GitHub Jobs API 未返回 steps/logs。由于核心文件恢复后仍失败，需要继续排查其他格式/编译/测试问题；不能将本次变更描述为已通过 CI。
 - 最新提交：`e7259c14258f5fc1e3fff8afd56af5d3e285b2de`、`a3bcc27785e3f82128e531b826c0e3822c3baefa`、`51ee61239df739f5365ebc0dae7b6b500e916138`。
 - 后续优先：检查 `gofmt -l .` 失败来源；在能获得日志或本地执行环境后复现 `go test ./...`。再扩展跨项目 ByRef/ByVal 参数和函数返回值的端到端回归。
+
+
+## CI 无 Runner 分配的诊断
+
+- 最近 Run `47305241317` 与 `47305390905` 的 Job API 返回 `runner_id=0`、`runner_name=""`、`steps=[]`，从 started 到 completed 约 1 秒。说明 Job 未实际进入 Runner 执行阶段；日志 URL 和 Steps 均为空。
+- 不应再把这类 Run 直接归因为 Go 编译/测试失败。先检查 GitHub Actions Runner/仓库执行配置或等待可分配 Runner，再重新执行 `gofmt -l .`、`go test ./...`、`go vet ./...`。
