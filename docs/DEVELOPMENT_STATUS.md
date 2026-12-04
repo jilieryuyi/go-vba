@@ -1,3 +1,12 @@
+### P5-08 — 公开宿主互操作与多项目 Session API（2026-12-04，待 CI 验收）
+- 根包新增 `publicHostAdapter`，将外部实现的公开 `HostObject` 桥接为解释器的 `interpreter.HostObject` 与 runtime 成员协议；支持属性读取、方法调用、Let/Set、索引属性以及默认成员调用/赋值。增加编译期接口断言。
+- 修复 `Session.RegisterObjectFactory` 的互操作边界：工厂对象经适配器注入解释器，不再仅作为 opaque runtime.Object 存放；VBA Class Module 可通过 `New FactoryName` 使用宿主对象。
+- 根包新增标准模块注册、项目身份、公开过程调用、ByRef 变量引用、跨 Session 项目引用及引用过程调用 API；同时验证源代码中的 `Lib.Math.Twice(...)` 项目限定调用路径。
+- 新增测试覆盖 VBA 对宿主对象的属性读写、方法调用、默认成员读取和赋值；标准模块 ByRef 写回；跨项目直接调用与源代码级限定调用。
+- 更新 `docs/HOST_ADAPTER.md`，说明公开模块/项目 API。
+- 主要提交：`4a409e50`、`5a8c9810`、`52cf9d9a`、`ce8eb7bd`、`b7cbb389`、`964403e1`、`7beb303c`、`6be503ed`、`76d3eb62`、`e9cc20f3`、`32100105`、`9efbc523`。
+- 尚未获得 Go Runner 实际执行日志；不能声称 gofmt、go test、go vet 通过。
+
 ### P5-07 — 根包公开嵌入 API（2026-12-04，待 CI 验收）
 - 根包 `govba` 新增公开 `Session`、`Value`、`ValueKind`、`CallArgument`、`AssignmentKind` 和 `HostObject`，外部调用签名不再要求导入 `internal/ast`、`internal/runtime` 或 `internal/interpreter`。
 - `Session.RegisterClassModule` 提供源码词法/语法分析与 Class Module 注册；`Session.NewObject` 创建已注册类的实例并返回公开 HostObject 包装。
@@ -6,7 +15,7 @@
 - 新增 Session.RegisterObjectFactory，允许宿主注册返回公开 HostObject 的对象工厂，供解释器运行时使用。
 - 增加根包端到端测试，覆盖源码注册、对象创建、Property Let/Get、方法调用、语法错误、公开对象 Variant 往返、数组边界/元素、Date 与 UDT 字段读取；增加公开 API 使用指南 `docs/HOST_ADAPTER.md`。
 - 补充公开 Value 的数组 ReDim/Erase、数组元素默认值、UDT 类型元数据、枚举元数据及 AsHostObject 读取接口；公开对象参数和 ByRef 返回值在边界处执行防御性复制。
-- 当前公开 Session 仍是首版边界：完整工程文件装载、公开事件桥接、完整工程装载、公开事件桥接、完整 UDT 声明身份与类型元数据、线程安全保证尚未提供。
+- 当前公开 Session 仍是首版边界：完整工程文件装载、公开事件桥接、完整 UDT 声明身份与类型元数据、线程安全保证尚未提供。
 - 主要提交：`e8ee9791`、`3f8ffa50`、`98282928`、`d299139b`、`e43e7745`、`ab53de2a`、`5685bc36`、`bb8d09f5`、`a8da7070`、`980f6d88`、`cdbd9879`、`13af997d`、`9f9f53ea`、`aab65f59`、`0895e65f`。
 - 尚未取得有效 Go Runner 测试日志；不能宣称 gofmt、定向测试、全量测试或 vet 通过。
 
