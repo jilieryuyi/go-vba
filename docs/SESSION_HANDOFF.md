@@ -5,6 +5,7 @@
 - 验证成功配对时两侧 identity callback 各执行一次；缺少能力接口或 typed-nil 引用时，在调用任何 identity callback 前拒绝。
 - 测试提交：`05f447546467a575745c442cb544413b90d51240`。
 - 本轮未执行本地 Go 测试；等待该提交对应的 GitHub Actions 结果，不将测试代码提交视为验收通过。
+- 新增测试提交 `05f447546467a575745c442cb544413b90d51240` 对应 Go 1.23 Run #6247（ID `47451047708`）仍为 failure；Job `145452618989` 的 steps/logs URL 均缺失，日志下载再次返回 `404 BlobNotFound`。当前仍无法诊断是 runner、checkout、编译还是测试失败；不宣称测试通过。
 
 ---
 
