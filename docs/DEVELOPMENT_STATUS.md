@@ -1,3 +1,13 @@
+## 2026-12-05 — Isolate Host transaction identity pairing contract tests
+
+- 新增 `internal/interpreter/host_transaction_identity_test.go`，将 Lease/versioned provider 事务身份配对规则独立成单元测试。
+- 覆盖相同身份、不同身份、任一侧为空、双方为空、缺少身份能力接口，以及 typed-nil versioned reference。
+- 验证成功配对时两侧 identity callback 各执行一次；缺少能力接口或 typed-nil 引用时，在调用任何 identity callback 前拒绝。
+- 测试提交：`05f447546467a575745c442cb544413b90d51240`。
+- 本轮未执行本地 Go 测试；等待该提交对应的 GitHub Actions 结果，不将测试代码提交视为验收通过。
+
+---
+
 ## 2026-12-05 — Sample Host transaction identities once during capability validation
 
 - Lease 与 versioned scalar/array provider 的事务身份配对检查，改为每侧 callback 单次采样后比较，避免同一布尔表达式重复进入 Adapter。
