@@ -1,3 +1,16 @@
+## 2026-12-05 — Automation named-argument binding hardening
+
+- `BuildAutomationDispatchParameters` now rejects duplicate parameter bindings case-insensitively across positional and named slots, duplicate resolved named DISPIDs, and ordinary named parameters attempting to use reserved `DISPID_PROPERTYPUT` (-3).
+- Property setter value remains a dedicated first named slot with the reserved DISPID and is not conflated with index parameters.
+- Named DISPID lookup now scans all case-insensitive key matches and rejects conflicting IDs rather than returning whichever map entry happens to be visited first. This removes Go map iteration nondeterminism for malformed lookup tables.
+- Regression coverage includes duplicate names, positional/named collisions, duplicate IDs, reserved ID misuse, valid setter layout, and conflicting case-folded lookup keys.
+- Commits: `f5bb8e995ad460678f009abe51adb6bd4cfd7eac`, `b659d4cd5a00cc73431113b6b288a489f126f94b`, `11d68cae810940e2289f83c8a62cf51880b7fe37`, `88a5f4788483ce3a4e156ec9e0c1d25f37cbb192`.
+- CI jobs still terminate before runner allocation (`runner_id=0`, `steps=0`); compilation and tests are unverified.
+
+Next: validate the entire path from imported parameter descriptors to interpreter DispatchRequest, including optional positional holes, ParamArray, LCID/retval filtering, and named argument DISPIDs. Add public-path integration tests before changing native Windows marshaling.
+ 
+---
+
 ## 2026-12-05 — Reject ambiguous Automation DISPPARAMS bindings
 
 - Hardened `BuildAutomationDispatchParameters` before it emits the platform-neutral DISPPARAMS layout.
