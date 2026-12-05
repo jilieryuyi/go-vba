@@ -739,7 +739,6 @@ func TestImportLibraryNormalizesAndValidatesParameterFlags(t *testing.T) {
 
 	parameters[0].Direction = DirectionIn
 	member.Parameters = parameters
-	library.Types[0].Members[0] = member
 	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "conflicts with PARAMFLAGS direction") {
 		t.Fatalf("Validate error = %v, want PARAMFLAGS direction conflict", err)
 	}
