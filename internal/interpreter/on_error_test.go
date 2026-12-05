@@ -1511,3 +1511,99 @@ func TestOnErrorResumeReentersHandlerForFaultDuringLoopContinuation(t *testing.T
 		t.Fatal("error handler remained active after repeated Resume")
 	}
 }
+
+
+func TestOnErrorResumeNextReentersHandlerForFaultDuringLoopContinuation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"divisorA": runtime.Long(0),
+		"divisorB": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"handlerCalls": runtime.Long(0),
+		"total": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For i = 1 To 2\n" +
+			"counter = counter + 1\n" +
+			"total = total + 10 / divisorA\n" +
+			"total = total + 10 / divisorB\n" +
+			"total = total + i\n" +
+			"Next i\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"handlerCalls = handlerCalls + 1\n" +
+			"If handlerCalls = 1 Then\n" +
+			"divisorA = 2\n" +
+			"Else\n" +
+			"divisorB = 2\n" +
+			"End If\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("second Resume Next should continue the loop: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"counter": 2, "handlerCalls": 2, "total": 3, "i": 3,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.handlerActive {
+		t.Fatal("error handler remained active after repeated Resume Next")
+	}
+}
+
+func TestOnErrorResumeComposesForAndWhileContinuations(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"total": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For i = 1 To 2\n" +
+			"While j < 2\n" +
+			"j = j + 1\n" +
+			"counter = counter + 1\n" +
+			"total = total + 10 / divisor\n" +
+			"total = total + i + j\n" +
+			"Wend\n" +
+			"j = 0\n" +
+			"Next i\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should compose For and While continuations: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"counter": 4, "total": 30, "i": 3, "j": 0,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
