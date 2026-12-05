@@ -1,3 +1,16 @@
+## 2026-12-06 — Latest interface-forwarding test hardening and CI status
+
+- Hardened the interface-view regression assertion to check `runtime.ObjectTypeProvider` safely rather than using an unchecked type assertion. Commit: `a472752e`.
+- CI run `47578000532` for that commit again failed before execution. Both Linux and Windows jobs report `steps: []`, `runner_id: 0`, and empty runner names. No Go diagnostics are present.
+- Current unverified regression coverage:
+  - Object-typed ByVal local slot forwarded ByRef: nested call mutates shared object state (41→42), then clears only the outer local reference slot; caller still sees the object and value 42.
+  - Interface-typed ByVal local slot forwarded ByRef: nested call clears only the outer local interface slot; caller retains the original implementation view.
+- Latest code commits: object test `13594bd8`; interface test `268373bf`; safe assertion `a472752e`. Interface devlog: `a96f0d52`; handoff contains both cases.
+- No local Go test, gofmt, or vet execution was performed. Do not report these tests as passing.
+- Next: restore/obtain a functioning CI runner or local Go execution, then run targeted tests followed by `go test ./...`, `gofmt`, and `go vet ./...`. After validation, continue with Variant-held interface references and mixed interface-view aliasing.
+
+---
+
 ## 2026-12-06 — Nested ByRef forwarding across ByVal object and interface boundaries
 
 - Extended the Object-typed regression: nested ByRef increments the shared instance field from 41 to 42, then clears only the outer ByVal reference slot. The caller retains the original object and observes Value=42. Test commit: `13594bd8`.
