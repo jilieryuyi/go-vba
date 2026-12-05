@@ -201,3 +201,10 @@ Regression coverage: `TestHostProcedureCommitPanicDoesNotRollbackAndClosesTransa
 An adapter may allocate locks, snapshots, or other resources before initialization fails. If `Begin` returns both a non-nil transaction handle and an error, GoVBA treats the transaction as not successfully opened: it does not call Rollback, but it calls `Close` exactly once to release partial resources. The original Begin error remains discoverable through `errors.Is`; a Close failure is joined without replacing it. If Begin returns no transaction handle, there is no transaction lifecycle to close.
 
 Regression coverage: `TestHostProcedureClosesPartiallyInitializedTransactionWhenBeginReturnsError` verifies Begin(error + handle) -> Close, no Rollback, unchanged Host value, and preservation of the original Begin error.
+
+
+## 23. Explicit interpreter transaction states
+
+The interpreter tracks a Host transaction through explicit states: Active, CommitAttempted, Committed, RolledBack, and BeginFailed. Commit is accepted only from Active; the state changes to CommitAttempted before entering adapter code, then to Committed only after a successful return. Rollback is accepted only from Active and transitions to RolledBack before entering adapter code, making cleanup idempotent even if the callback panics or re-enters. A partial handle returned with a Begin error enters BeginFailed and is closed without Rollback. Close has its own once-only guard and does not overwrite the terminal outcome.
+
+Regression coverage: `TestHostArgumentTransactionScopeEnforcesTerminalStateTransitions` verifies duplicate Rollback/Close calls do not reach the adapter more than once and Commit after Rollback is rejected.
