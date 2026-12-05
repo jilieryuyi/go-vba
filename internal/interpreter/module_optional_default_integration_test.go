@@ -19,6 +19,7 @@ func TestQualifiedModuleOptionalDefaultUsesDeclaringModuleDuringRealCall(t *test
 				Variables: []*ast.VariableDeclarator{{Name: "seed", Type: longType}},
 			},
 			procedure("Initialize", ast.SubProcedure, nil, nil, "seed = 40"),
+			procedure("ReadSeed", ast.FunctionProcedure, nil, longType, "ReadSeed = seed"),
 			procedure("DefaultValue", ast.FunctionProcedure, []*ast.Parameter{
 				{Name: "value", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("seed + 2"), Type: longType},
 			}, longType, "DefaultValue = value"),
@@ -32,6 +33,7 @@ func TestQualifiedModuleOptionalDefaultUsesDeclaringModuleDuringRealCall(t *test
 				Variables: []*ast.VariableDeclarator{{Name: "seed", Type: longType}},
 			},
 			procedure("Initialize", ast.SubProcedure, nil, nil, "seed = 7"),
+			procedure("ReadSeed", ast.FunctionProcedure, nil, longType, "ReadSeed = seed"),
 			procedure("ReadOwnerDefault", ast.FunctionProcedure, nil, longType,
 				"ReadOwnerDefault = OptionalOwner.DefaultValue()"),
 		},
