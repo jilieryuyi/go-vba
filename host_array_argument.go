@@ -2,6 +2,9 @@ package govba
 
 import (
 	"fmt"
+	"reflect"
+	"strings"
+
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
@@ -29,6 +32,67 @@ func (m HostArrayArgumentMetadata) Clone() HostArrayArgumentMetadata {
 // Bounds slice is valid only for an unallocated dynamic array.
 func (m HostArrayArgumentMetadata) Validate() error {
 	return m.toRuntime().Validate()
+}
+
+// ValidateValue verifies that a Host array value matches this declaration
+// snapshot. It checks allocation bounds and element declaration identity;
+// it does not mutate either argument.
+func (m HostArrayArgumentMetadata) ValidateValue(value Value) error {
+	if err := m.Validate(); err != nil {
+		return fmt.Errorf("govba: invalid Host array metadata: %w", err)
+	}
+	if value.inner.Kind() != runtime.ArrayKind {
+		return fmt.Errorf("govba: Host array value has kind %s, want Array", value.inner.Kind())
+	}
+	actualBounds, err := value.inner.ArrayBounds()
+	if err != nil {
+		return fmt.Errorf("govba: read Host array bounds: %w", err)
+	}
+	expectedBounds := make([]runtime.ArrayBound, len(m.Bounds))
+	for i, bound := range m.Bounds {
+		expectedBounds[i] = runtime.ArrayBound{Lower: bound.Lower, Upper: bound.Upper}
+	}
+	if !reflect.DeepEqual(actualBounds, expectedBounds) {
+		return fmt.Errorf("govba: Host array value bounds do not match declaration metadata")
+	}
+	actualDefault, err := value.inner.ArrayElementDefault()
+	if err != nil {
+		return fmt.Errorf("govba: read Host array element declaration: %w", err)
+	}
+	if actualDefault.Kind() != m.ElementDefault.inner.Kind() {
+		return fmt.Errorf("govba: Host array element default kind is %s, metadata requires %s", actualDefault.Kind(), m.ElementDefault.inner.Kind())
+	}
+	if m.ElementDefault.inner.Kind() == runtime.UserDefinedKind {
+		wantName, wantNameErr := m.ElementDefault.inner.UserDefinedTypeName()
+		gotName, gotNameErr := actualDefault.UserDefinedTypeName()
+		wantIdentity, wantIdentityErr := m.ElementDefault.inner.UserDefinedTypeIdentity()
+		gotIdentity, gotIdentityErr := actualDefault.UserDefinedTypeIdentity()
+		if wantNameErr != nil || gotNameErr != nil || wantIdentityErr != nil || gotIdentityErr != nil ||
+			!strings.EqualFold(wantName, gotName) || wantIdentity != gotIdentity {
+			return fmt.Errorf("govba: Host array value UDT element declaration does not match metadata")
+		}
+	}
+	if wantName, wantIdentity, isEnum := m.ElementDefault.inner.EnumType(); isEnum {
+		gotName, gotIdentity, gotEnum := actualDefault.EnumType()
+		if !gotEnum || !strings.EqualFold(wantName, gotName) || wantIdentity != gotIdentity {
+			return fmt.Errorf("govba: Host array value Enum element declaration does not match metadata")
+		}
+	}
+	if m.ElementTypeIdentity != "" {
+		identity := ""
+		switch actualDefault.Kind() {
+		case runtime.UserDefinedKind:
+			identity, err = actualDefault.UserDefinedTypeIdentity()
+		default:
+			if _, enumIdentity, isEnum := actualDefault.EnumType(); isEnum {
+				identity = enumIdentity
+			}
+		}
+		if err != nil || identity != m.ElementTypeIdentity {
+			return fmt.Errorf("govba: Host array value element identity does not match metadata")
+		}
+	}
+	return nil
 }
 
 func (m HostArrayArgumentMetadata) toRuntime() runtime.ArrayArgumentMetadata {
