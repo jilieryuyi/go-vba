@@ -3597,3 +3597,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Add forwarded ByRef coverage from a local fixed-width String through multiple procedure frames.
 - [ ] Verify nested/local reference cases on a functioning Go 1.23 runner.
 - [ ] Differentially verify fixed-width String argument compatibility and UTF-16 edge behavior against Microsoft VBA.
+
+
+## 2026-12-05 — Forwarded local fixed-string ByRef
+
+- [x] Cover a procedure-local fixed-width String passed ByRef through two procedure frames.
+- [ ] Confirm focused test and full Go 1.23 suite on a functioning runner.
+- [ ] Add mixed ByRef/ByVal parameter behavior tests and validate caller-storage isolation.
