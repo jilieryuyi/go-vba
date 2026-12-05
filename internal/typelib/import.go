@@ -83,7 +83,7 @@ type FunctionDescriptor struct {
 	CallingConvention CallingConvention
 	FunctionFlags uint16
 	OptionalParameterCount int16
-	VTableOffset uint32
+	VTableOffset int16
 	HasVTableOffset bool
 	DISPID            int32
 	HasDISPID         bool
