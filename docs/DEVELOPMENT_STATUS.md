@@ -1,3 +1,15 @@
+## 2026-12-05 — Re-enable procedure error handler after GoTo 0
+
+- Added `TestOnErrorHandlerCanBeReenabledAfterGoToZero` in `internal/interpreter/on_error_test.go`.
+- The procedure handles its first error, disables its handler with `On Error GoTo 0`, installs a second label handler, and raises a second error. Assertions verify each handler runs exactly once, the second handler sees Err.Number 714, `Resume Next` continues at the statement immediately following the failing `Err.Raise`, and procedure/call-stack state is restored.
+- Extended `TestMapErrorPreservesWrappersOutsideHostError` to assert `errors.As` can discover the original typed `*HostError` through nested `fmt.Errorf` and `errors.Join` wrappers while `errors.Is` still finds both adapter and provider sentinels.
+- Commits: `7cafa398a4f9d64468798759587f9f62240da095`, `09366b5cf3eea2b74f0b903fcc535fab45b0a15b`, `1f5cb4d3f27d1e260e1b9aca5603d5d1b44b26f0`, `8270a7acdd36109114be2029cc075517b02bb7cd`.
+- Workflow Run #6735 was queued when checked. Earlier Run #6729 ended in failure before runner allocation (`runner_id=0`, no steps, empty runner name); this is not evidence of a Go test assertion failure.
+- Local Go tests/gofmt/vet were not run. Treat the changes as committed but not yet validated.
+- Next: check Run #6735, then add nested handler re-enable/disable propagation coverage and test MapError behavior when multiple HostError wrappers are joined, without changing Office-kernel responsibilities.
+
+---
+
 ## 2026-12-05 — Preserve typed HostError through VBA error mapping
 
 - Updated `runtime.MapError` so mapping a direct `HostError` to a VBA `RuntimeError` retains the original typed HostError in the Go error chain instead of exposing only its underlying provider cause.
