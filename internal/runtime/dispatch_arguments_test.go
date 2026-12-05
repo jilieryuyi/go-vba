@@ -282,3 +282,17 @@ func TestBuildAutomationDispatchParametersPreservesNamedOptionalMissing(t *testi
         t.Fatalf("named optional Missing was not retained in the named prefix: %#v", got.Arguments)
     }
 }
+
+
+func TestBuildAutomationDispatchParametersRejectsDuplicateNameAcrossParamArraySlot(t *testing.T) {
+    request := DispatchRequest{
+        InvokeKind:DispatchInvokeMethod,
+        Arguments:[]DispatchArgument{
+            {Name:"rest", Value:Empty(), IsParamArray:true, Variadic:[]Variant{Long(2)}},
+            {Name:"REST", Value:Long(1)},
+        },
+    }
+    if _, err := BuildAutomationDispatchParameters(request, nil); err == nil {
+        t.Fatal("duplicate parameter identity involving ParamArray must be rejected")
+    }
+}
