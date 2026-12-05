@@ -1,3 +1,13 @@
+## 2026-12-05 — Verify For Each outer iteration after nested recovery
+
+- Strengthened repeated Do precondition recovery tests inside For Each by accumulating each item into `visited` before the nested Do and asserting `visited == 3` for items [1, 2].
+- This catches an outer-loop continuation loss that the prior enumerator-factory-count assertion could not detect.
+- Test commit: `767229b`; devlog: `60d365b`.
+- Not executed locally; Actions runner allocation is still failing before steps start.
+- Next: inspect Actions again; run full interpreter tests when a runner starts. If the new outer-iteration assertions fail, fix the actual Resume/Resume Next chain before migrating to explicit frames.
+
+---
+
 ## 2026-12-05 — Three-level continuation recovery
 
 - Corrected the single-level regression test to simulate production Resume dispatch: move the saved continuation out of `resumeLoopContinuation` and clear the slot before invocation.
