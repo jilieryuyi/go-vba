@@ -113,18 +113,19 @@ func (r *publicVersionedHostArgumentAdapter) CompareAndWrite(expected string, va
 	return r.versioned.CompareAndWrite(expected, Value{inner: value.Clone()})
 }
 
-func adaptPublicHostArgumentReference(reference HostArgumentReference) runtime.ArgumentReference {
+func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.ArgumentReference, error) {
 	if array, ok := reference.(HostArrayArgumentReference); ok {
+		_, hasIdentity := reference.(HostArgumentReferenceIdentity)
+		_, hasArrayIdentity := reference.(HostArrayArgumentReferenceIdentity)
 		_, hasTransaction := reference.(HostArgumentTransactionIdentity)
 		_, hasLease := reference.(HostArgumentLease)
 		_, hasVersionedScalar := reference.(VersionedHostArgumentReference)
-		// Array identity and array CAS are composed by the array-specific
-		// adapter so their method sets remain visible to runtime capability
-		// negotiation. Cross-composition with scalar lease/transaction/CAS
-		// capabilities is intentionally rejected from this fast path.
-		if !hasTransaction && !hasLease && !hasVersionedScalar {
-			return adaptPublicHostArrayArgumentReference(array)
+		// Do not silently erase array or scalar capabilities. Until the
+		// complete cross-product adapter is available, reject mixed contracts.
+		if hasTransaction || hasLease || hasVersionedScalar || (hasIdentity && !hasArrayIdentity) {
+			return nil, fmt.Errorf("govba: Host array reference combines capabilities that are not yet composable; use ArrayStorageIdentity for array identity and do not combine scalar Lease, TransactionIdentity, or Versioned Scalar")
 		}
+		return adaptPublicHostArrayArgumentReference(array), nil
 	}
 	var adapted runtime.ArgumentReference = &publicHostArgumentReference{reference: reference}
 	if identity, ok := reference.(HostArgumentReferenceIdentity); ok {
@@ -140,7 +141,7 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) runtime.A
 		adapted = &publicHostArgumentLeaseAdapter{ArgumentReference: adapted, lease: lease}
 	}
 
-	return adapted
+	return adapted, nil
 }
 
 func isNilPublicHostArgumentReference(reference HostArgumentReference) bool {
@@ -176,7 +177,11 @@ func (s *Session) InvokePublicProcedureWithHostArguments(moduleName, procedureNa
 			Value: argument.Value.inner.Clone(),
 		}
 		if argument.Reference != nil {
-			internal[i].Reference = adaptPublicHostArgumentReference(argument.Reference)
+			adapted, err := adaptPublicHostArgumentReference(argument.Reference)
+			if err != nil {
+				return Value{}, updated, fmt.Errorf("govba: argument %d: %w", i+1, err)
+			}
+			internal[i].Reference = adapted
 		}
 	}
 
