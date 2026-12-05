@@ -1,0 +1,65 @@
+package runtime
+
+import (
+	"fmt"
+	"unicode/utf16"
+)
+
+// AutomationBSTR is the platform-neutral, length-aware representation of a
+// COM BSTR payload. BSTR is a counted UTF-16 string: embedded NUL code units
+// are valid and must not truncate the value. Units excludes any optional
+// native trailing terminator; a Windows adapter allocates native storage
+// with SysAllocStringLen and owns that allocation separately.
+type AutomationBSTR struct {
+	Units []uint16
+}
+
+// NewAutomationBSTR encodes a Go string as UTF-16 code units.
+func NewAutomationBSTR(value string) AutomationBSTR {
+	return AutomationBSTR{Units: utf16.Encode([]rune(value))}
+}
+
+// Clone returns an independent copy of the UTF-16 payload.
+func (value AutomationBSTR) Clone() AutomationBSTR {
+	return AutomationBSTR{Units: append([]uint16(nil), value.Units...)}
+}
+
+// String decodes the full counted payload. Embedded NULs are preserved.
+func (value AutomationBSTR) String() string {
+	return string(utf16.Decode(value.Units))
+}
+
+// Len returns the number of UTF-16 code units, not Unicode code points or bytes.
+func (value AutomationBSTR) Len() int { return len(value.Units) }
+
+// ValidateLength checks that the payload can be represented by the ULONG
+// character count accepted by SysAllocStringLen on Windows.
+func (value AutomationBSTR) ValidateLength() error {
+	if uint64(len(value.Units)) > uint64(^uint32(0)) {
+		return fmt.Errorf("BSTR length %d exceeds the native ULONG limit", len(value.Units))
+	}
+	return nil
+}
+
+// AutomationValueToBSTR extracts a VT_BSTR payload into a counted UTF-16
+// representation. It rejects non-string values rather than coercing them.
+func AutomationValueToBSTR(value AutomationValue) (AutomationBSTR, error) {
+	if value.VARTYPE != AutomationVTBSTR {
+		return AutomationBSTR{}, fmt.Errorf("expected VT_BSTR, got VARTYPE %#x", value.VARTYPE)
+	}
+	text, ok := value.Value.(string)
+	if !ok {
+		return AutomationBSTR{}, fmt.Errorf("VT_BSTR payload has type %T", value.Value)
+	}
+	result := NewAutomationBSTR(text)
+	if err := result.ValidateLength(); err != nil {
+		return AutomationBSTR{}, err
+	}
+	return result, nil
+}
+
+// BSTRToAutomationValue converts the complete counted UTF-16 payload to the
+// portable string representation without scanning for a NUL terminator.
+func BSTRToAutomationValue(value AutomationBSTR) AutomationValue {
+	return AutomationValue{VARTYPE: AutomationVTBSTR, Value: value.String()}
+}
