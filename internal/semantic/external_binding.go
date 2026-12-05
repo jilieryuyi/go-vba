@@ -25,6 +25,7 @@ type BoundExternalArgument struct {
 	Missing   bool
 	Variadic  []any
 	Reference any
+	Named bool
 	// SourceIndices identifies the source-order arguments assigned to this
 	// parameter. It is populated by BindArguments and is the reusable mapping
 	// consumed by the interpreter during expression evaluation.
@@ -174,7 +175,8 @@ func (bound *BoundExternalMember) BindArguments(arguments []ExternalArgument) ([
 	seenNamed := false
 	for argumentIndex, argument := range arguments {
 		var parameterIndex int
-		if strings.TrimSpace(argument.Name) != "" {
+		isNamedArgument := strings.TrimSpace(argument.Name) != ""
+		if isNamedArgument {
 			seenNamed = true
 			var ok bool
 			parameterIndex, ok = byName[normalizeName(argument.Name)]
@@ -210,6 +212,7 @@ func (bound *BoundExternalMember) BindArguments(arguments []ExternalArgument) ([
 			nextPositional++
 		}
 		parameter := parameters[parameterIndex]
+		slots[parameterIndex].Named = isNamedArgument
 		if argument.Missing && !parameter.Optional {
 			return nil, fmt.Errorf("external argument binding: required parameter %q cannot be Missing", parameter.Name)
 		}
