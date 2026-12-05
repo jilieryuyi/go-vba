@@ -987,3 +987,68 @@ func TestStandardProcedureMixedByRefAliasesAndByValArraySnapshot(t *testing.T) {
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+// Mixed ByRef/ByVal identity must survive an intermediate forwarding frame:
+// the two ByRef parameters still alias the root array, and the ByVal snapshot
+// remains detached when passed to the innermost procedure.
+func TestStandardProcedureForwardedMixedByRefAliasesAndByValArraySnapshot(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ForwardedMixedByRefAliasesAndByValArraySnapshot",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "MutateInner",
+				Parameters: []*ast.Parameter{
+					{Name: "left", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "right", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "copy", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Dimensions: []*ast.ArrayBound{{}}},
+				},
+				Body: parseStatementsForContext(
+					"left(0) = left(0) + 3\n" +
+						"right(1) = right(1) + 4\n" +
+						"copy(0) = copy(0) + 300",
+				),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Forward",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "snapshot", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Dimensions: []*ast.ArrayBound{{}}},
+				},
+				Body: parseStatementsForContext("MutateInner first, second, snapshot"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"Dim values() As Long\n" +
+			"ReDim values(0 To 1)\n" +
+			"values(0) = 10\n" +
+			"values(1) = 20",
+	)); err != nil {
+		t.Fatalf("initialize caller array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Forward values, values, values")); err != nil {
+		t.Fatalf("forward mixed parameter identities: %v", err)
+	}
+	for expression, want := range map[string]int64{
+		"values(0)": 13,
+		"values(1)": 24,
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s after forwarded mixed call: %v", expression, err)
+		}
+		if number, numberErr := got.Int64(); numberErr != nil || number != want {
+			t.Fatalf("%s = %v, %v; want %d after forwarded mixed parameter call", expression, got, numberErr, want)
+		}
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
