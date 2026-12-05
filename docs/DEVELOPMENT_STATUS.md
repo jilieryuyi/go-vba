@@ -10803,3 +10803,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `TestStandardProcedureByRefBindingFailureDoesNotPoisonNextCall`: a call rejected during second-argument ByRef binding is followed by a valid call; the test checks procedure-frame restoration and subsequent aliased mutation.
 - Code commits: `0e912419`, `d858d155`.
 - Actions run `47539351163` was returned for the mixed fixed-string test and concluded failure. The run's jobs/logs must be inspected before attributing the failure; this is not a passing test result. No run was returned for the recovery test at inspection.
+
+
+## 2026-12-06 — Mixed array aliases and ByVal snapshot forwarding
+
+- Added `TestStandardProcedureMixedByRefAliasesAndByValArraySnapshot`: the same dynamic array is supplied to two ByRef parameters and one ByVal parameter. Writes through both ByRef aliases reach caller storage; mutations through the ByVal snapshot remain isolated.
+- Added `TestStandardProcedureForwardedMixedByRefAliasesAndByValArraySnapshot`: the same identity pattern is forwarded through an intermediate procedure frame and checked at the root caller.
+- Code commits: `f7f23c99`, `17666a0f`.
+- Actions run `47539560770` for the first test concluded failure; both Go 1.23 and Windows Native Automation jobs failed without step details or logs. No workflow run was returned for the forwarded test commit at inspection. Neither test is verified as passing.
