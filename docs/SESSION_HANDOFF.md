@@ -1,3 +1,14 @@
+## 2026-12-05 — Procedure-frame Resume continuation isolation
+
+- Audited `invokeProcedure` in `internal/interpreter/context.go`: the callee snapshots caller statement/retry/loop continuations, initializes its own recovery state, and restores the caller's state in the deferred unwind alongside handler mode, environments, module/options, execution depth, and call-stack metadata.
+- Added `TestCalleeRestoresCallersPendingResumeContinuations` in `procedure_error_state_test.go`. The caller seeds all three pending continuation channels; a callee configures `On Error Resume Next`, handles its own raised error, and returns. The test verifies the caller's statement/retry continuation identities and loop callback survive unchanged, the callback is not invoked by the callee, and callee error mode does not leak.
+- Test commit: `2fa2478`.
+- No production change was justified: procedure-frame isolation already exists in the implementation; this commit pins its observable contract.
+- Validation: not run locally. Prior Actions runs returned completed/failure with job `steps=null` and `logs_url=null`, so the status remains inconclusive.
+- Next: add tests for recursive procedure frames and error propagation through a callee that exits via a control-flow signal; inspect the actual workflow configuration and runner diagnostics before making further production changes.
+
+---
+
 ## 2026-12-05 — Resume label abandons pending loop recovery
 
 - Audited the procedure execution boundary in `context.go`: procedure calls snapshot and restore `resumeContinuation`, `resumeRetryContinuation`, `resumeLoopContinuation`, handler state, execution depth, and caller environments in a deferred unwind. No production change was made to this already-scoped boundary.
