@@ -1,3 +1,13 @@
+## 2026-12-05 — Define failure-atomic contract for versioned array CAS
+
+- 审查 `InvokePublicProcedureWithHostArguments` 的失败补偿分支后，确认解释器在 `CompareAndWriteArray` 返回任何 error 时都不会对当前 location 使用旧 token 再做回滚；只有先前已成功提交的 location 才按逆序补偿。
+- 因此强化 `runtime.VersionedArrayArgumentReference` 契约：`CompareAndWriteArray` 返回任意非 nil error（不只版本冲突）都必须保证数组值和元数据均未修改；成功必须返回非空新 token。无法满足此保证的 Adapter 不得实现该可选接口。
+- 在 `docs/HOST_ADAPTER.md` 增加同一失败原子性约束及其原因，明确避免旧 token 覆盖并发更新。
+- 契约实现提交：`9ebe208679aa1c02999e84934b4f33c7a3b437cd`；Adapter 文档提交：`140eadee5dac8f705a9c2a94a4507b7a2c530591`。
+- 最新文档提交对应 Go 1.23 Run #6253（ID `47451419313`）failure；Job `145453872019` 仍无 steps/logs URL，日志诊断能力继续不可用。未取得本地 Go 测试结果，不标记测试通过。
+
+---
+
 ## 2026-12-05 — Isolate Host transaction identity pairing contract tests
 
 - 新增 `internal/interpreter/host_transaction_identity_test.go`，将 Lease/versioned provider 事务身份配对规则独立成单元测试。
