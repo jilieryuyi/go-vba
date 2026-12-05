@@ -2308,7 +2308,9 @@ func TestPushLoopContinuationPreservesOuterAfterInnerRearmsOnFault(t *testing.T)
 		order = append(order, "outer")
 		return nil
 	})
-	if err := ctx.resumeLoopContinuation(false); err == nil || err.Error() != "inner continuation retry fault" {
+	first := ctx.resumeLoopContinuation
+	ctx.resumeLoopContinuation = nil
+	if err := first(false); err == nil || err.Error() != "inner continuation retry fault" {
 		t.Fatalf("first continuation execution error = %v; want inner retry fault", err)
 	}
 	if outerCalls != 0 {
@@ -2317,7 +2319,9 @@ func TestPushLoopContinuationPreservesOuterAfterInnerRearmsOnFault(t *testing.T)
 	if ctx.resumeLoopContinuation == nil {
 		t.Fatal("inner retry fault lost the re-armed continuation chain")
 	}
-	if err := ctx.resumeLoopContinuation(false); err != nil {
+	second := ctx.resumeLoopContinuation
+	ctx.resumeLoopContinuation = nil
+	if err := second(false); err != nil {
 		t.Fatalf("second continuation execution: %v", err)
 	}
 	if innerCalls != 2 || outerCalls != 1 {
@@ -2327,3 +2331,60 @@ func TestPushLoopContinuationPreservesOuterAfterInnerRearmsOnFault(t *testing.T)
 		t.Fatalf("continuation order = %v; want [inner inner outer]", order)
 	}
 }
+
+func TestPushLoopContinuationPreservesMiddleAndOuterAfterInnerRearms(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var order []string
+	innerCalls, middleCalls, outerCalls := 0, 0, 0
+	var inner func(bool) error
+	inner = func(skipFault bool) error {
+		innerCalls++
+		order = append(order, "inner")
+		if innerCalls == 1 {
+			ctx.pushLoopContinuation(inner)
+			return errors.New("inner retry fault")
+		}
+		return nil
+	}
+	ctx.pushLoopContinuation(inner)
+	ctx.pushLoopContinuation(func(bool) error {
+		middleCalls++
+		order = append(order, "middle")
+		return nil
+	})
+	ctx.pushLoopContinuation(func(bool) error {
+		outerCalls++
+		order = append(order, "outer")
+		return nil
+	})
+
+	first := ctx.resumeLoopContinuation
+	ctx.resumeLoopContinuation = nil
+	if err := first(false); err == nil || err.Error() != "inner retry fault" {
+		t.Fatalf("first execution error = %v; want inner retry fault", err)
+	}
+	if middleCalls != 0 || outerCalls != 0 {
+		t.Fatalf("middle/outer ran before inner retry: middle=%d outer=%d", middleCalls, outerCalls)
+	}
+	second := ctx.resumeLoopContinuation
+	if second == nil {
+		t.Fatal("re-armed continuation chain is nil")
+	}
+	ctx.resumeLoopContinuation = nil
+	if err := second(false); err != nil {
+		t.Fatalf("second execution: %v", err)
+	}
+	if innerCalls != 2 || middleCalls != 1 || outerCalls != 1 {
+		t.Fatalf("calls inner=%d middle=%d outer=%d; want 2, 1, 1", innerCalls, middleCalls, outerCalls)
+	}
+	want := []string{"inner", "inner", "middle", "outer"}
+	if len(order) != len(want) {
+		t.Fatalf("order = %v; want %v", order, want)
+	}
+	for i := range want {
+		if order[i] != want[i] {
+			t.Fatalf("order = %v; want %v", order, want)
+		}
+	}
+}
+
