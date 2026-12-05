@@ -118,7 +118,7 @@ func TestClassMethodByRefForwardsAliasedIndexedPropertyArguments(t *testing.T) {
 	serviceClass := &ast.Module{
 		Name: "AliasedIndexedValueService",
 		Kind: ast.ClassModule,
-		Declarations: []*ast.ProcedureDeclaration{
+		Declarations: []ast.Declaration{
 			{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "MutateAliases",
 				Parameters: []*ast.Parameter{
