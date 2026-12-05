@@ -1,3 +1,16 @@
+## 2026-12-05 — Semantic VARDESC / VARFLAGS accessors
+
+- Added `Variable.HasFlag` for querying raw VARFLAGS bits, including unknown/future bits that the portable model intentionally preserves.
+- Added semantic helpers for the commonly consumed flags: `IsReadOnly`, `IsSource`, `IsBindable`, `IsHidden`, `IsRestricted`, `IsDefaultBind`, and `IsNonBrowsable`.
+- Helpers are available for both module-level and type-level VARDESC variables; no flag normalization discards the original raw bitset.
+- Added regression coverage for the imported global and record-field variables, every helper, an unknown future flag, absent flags, and Clone preservation.
+- Commits: `970f549f7f1d196cbcf7a5381a2a7323be400260` (API), `465b7d765767997e3252f31f7f6658b8399bed83` (tests).
+- CI/test execution has not been verified in this batch. Do not infer a passing suite from successful GitHub contents commits.
+
+Next: inspect Type Library codec round trips for all VARDESC/FUNCDESC metadata (especially raw VARFLAGS, raw PARAMFLAGS, unknown bits, and optional/default values), then add property-accessor family round-trip coverage and multi-project shared/cyclic dependency tests.
+ 
+---
+
 ## 2026-12-05 — FUNCDESC calling-convention normalization
 
 - The host-neutral importer now derives the normalized `CallingConvention` from the raw FUNCDESC `CALLCONV` code when the descriptor does not already provide a normalized value.
