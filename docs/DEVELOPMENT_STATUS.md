@@ -1,3 +1,14 @@
+## 2026-12-05 — Property setter assigned-value passing mode
+
+- Tightened semantic validation for the final source-visible value parameter of Property Put/PutRef. It must be an input value: not Optional, not defaulted, not ByRef, and not [out]/[in,out]. Empty direction remains accepted for legacy/incomplete metadata; explicit [in] is accepted.
+- This complements the existing checks for supported InvokeKind, presence of a value slot, and rejection of ParamArray as the assigned value.
+- Added regression cases for Optional, defaulted, ByRef, [out], and [in,out] value parameters, plus accepted unspecified/[in] directions.
+- Commits: `5006d74344f7d37b42f6a3ee6e02d10f1d32b2f4` (implementation), `5d9ec04976be547307a511683f304833a1aef719` (tests).
+- Verification: no local Go execution; GitHub Actions status must not be interpreted as a test result until a runner actually starts.
+- Next: add semantic/interpreter integration coverage for partial accessor families and Let/Set dispatch.
+
+---
+
 ## 2026-12-05 — Semantic validation for Automation property accessors
 
 - Hardened `semantic.BindExternalMember` so property members accept only the three Automation accessor kinds: Property Get, Property Put, and Property PutRef. Previously, an arbitrary non-method invocation kind could pass direct semantic binding when Type Library validation was bypassed.
