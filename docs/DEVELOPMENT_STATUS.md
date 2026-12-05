@@ -9965,3 +9965,12 @@
 - Together with the preceding metadata/shape matrix, this closes the unit-level identity-key dimensions before relying on alias coalescing in ByRef dispatch.
 - Test commit: `a3a87b45f9d28e6cb880d50fbfdc8fa26753af99`.
 - Verification: the latest Go 1.23 workflow still fails before exposing job steps (`steps=null`, no log URL); this is an infrastructure/runner observation, not a test assertion result. No pass is claimed.
+
+
+## 2026-12-05 — Stable semantic type identity
+
+- Added `ResolvedType.IdentityKey()` as a pointer-independent, case-insensitive identity for resolved VBA type metadata.
+- Intrinsic/Variant/Object identities are canonicalized by type category and name. Declared Enum/UDT/class identities include declaration kind, project identity, module provenance, and normalized name. External type identities include TypeLib identity, library/module provenance, and normalized external type name.
+- Added regressions for case-insensitive equivalence and separation across modules, projects, declaration kinds, and external libraries.
+- Commits: implementation `a54eec65847df854b10cc7f31f78493e4a7a2eec`; tests `b3aaeeadadc3136c883242817ff987972d425b38`.
+- Verification: CI runner allocation remains unavailable in the latest observed jobs; code is committed but not claimed as test-passing.
