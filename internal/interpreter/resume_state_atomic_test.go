@@ -5,10 +5,11 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestInvalidResumeLabelPreservesPendingRecoveryState(t *testing.T) {
-	ctx := NewEvaluationContext(testModuleOptions())
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	ctx.handlerActive = true
 	ctx.resumeIndex = 0
 
