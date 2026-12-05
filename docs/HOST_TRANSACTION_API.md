@@ -155,3 +155,12 @@ The current public-to-runtime bridge supports scalar Host references. A Host arr
 The public-to-runtime adapter trims coordinator and domain-local location identities before publishing the invocation descriptor. It rejects an empty coordinator identity, empty/whitespace domain, empty location identity, or nil opaque handle. The descriptor callback and coordinator identity callback execute inside the adapter's one-time snapshot boundary; a panic is cached as `ErrInvalidHostArgumentTransaction`.
 
 The runtime descriptor is therefore a normalized snapshot rather than a live view of mutable adapter metadata. This still does not activate Session transaction execution; it strengthens the boundary that a future execution plan will consume.
+
+
+## 17. Public adapter capability-combination guard
+
+The scalar transaction adapter currently wraps the public reference in a narrow runtime interface. Because Go interface embedding does not dynamically promote optional methods from the wrapped concrete value, placing this wrapper outside a Lease or Versioned wrapper would hide those capabilities from the interpreter.
+
+Until a capability-preserving composite adapter is implemented, the public adapter now rejects transaction-descriptor references that also implement `HostArgumentLease`, `VersionedHostArgumentReference`, or `HostArgumentTransactionIdentity`. It does not silently drop those capabilities. The transaction location identity remains the canonical identity exposed by the transaction wrapper.
+
+This guard is deliberately conservative: it prevents a transaction-enabled reference from accidentally bypassing lease acquisition or optimistic concurrency checks. Supporting these combinations requires an adapter representation that preserves each optional capability without falsely advertising capabilities that the underlying reference does not implement.
