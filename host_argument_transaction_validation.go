@@ -76,3 +76,43 @@ func isNilInterface(value any) bool {
 		return false
 	}
 }
+
+
+// DescribeHostArgumentTransactionSet validates a complete set of Host
+// references before a caller begins a multi-location transaction. Every
+// reference must advertise the transaction capability and resolve to the same
+// coordinator identity and transaction domain. Repeated domain-local location
+// identities are deduplicated, preserving the first descriptor in argument
+// order. The returned slice is therefore suitable for one Coordinator.Begin.
+func DescribeHostArgumentTransactionSet(references []HostArgumentReference) ([]HostArgumentTransactionDescriptor, error) {
+	descriptors := make([]HostArgumentTransactionDescriptor, 0, len(references))
+	seenLocations := make(map[string]struct{}, len(references))
+	coordinatorID := ""
+	domainIdentity := ""
+
+	for index, reference := range references {
+		descriptor, err := DescribeHostArgumentTransactionReference(reference)
+		if err != nil {
+			return nil, fmt.Errorf("%w: argument %d: %w", ErrInvalidHostArgumentTransaction, index+1, err)
+		}
+		if index == 0 {
+			coordinatorID = descriptor.CoordinatorID
+			domainIdentity = descriptor.DomainIdentity
+		} else {
+			if descriptor.CoordinatorID != coordinatorID {
+				return nil, fmt.Errorf("%w: argument %d uses coordinator %q; expected %q", ErrInvalidHostArgumentTransaction, index+1, descriptor.CoordinatorID, coordinatorID)
+			}
+			if descriptor.DomainIdentity != domainIdentity {
+				return nil, fmt.Errorf("%w: argument %d uses transaction domain %q; expected %q", ErrInvalidHostArgumentTransaction, index+1, descriptor.DomainIdentity, domainIdentity)
+			}
+		}
+
+		locationIdentity := descriptor.Location.Identity()
+		if _, exists := seenLocations[locationIdentity]; exists {
+			continue
+		}
+		seenLocations[locationIdentity] = struct{}{}
+		descriptors = append(descriptors, descriptor)
+	}
+	return descriptors, nil
+}
