@@ -1,5 +1,7 @@
 ## 2026-12-06 — Interface ByRef invalid replacement
 
+- CI run `47555801954` initially returned two failed jobs with `steps: null` and `logs_url: null`; failed jobs were re-run (attempt 2 is queued at handoff time). Verification remains pending.
+
 - Added `TestInterfaceTypedByRefRejectsNonImplementingReplacementWithoutWriteback`.
 - A procedure receives an interface-typed variable ByRef and attempts to assign an unrelated concrete class. The test requires failure and verifies the caller retains its original implementing object.
 - Test commit: `1b0e46b1`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_BYREF_INVALID_REPLACEMENT.md`.
