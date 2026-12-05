@@ -1549,6 +1549,10 @@ type atomicHostTransactionCoordinator struct {
 	closeErr error
 	readArrayErr error
 	stageArrayErr error
+	panicReadArray bool
+	panicStageArray bool
+	panicRollback bool
+	panicClose bool
 	contextValues []any
 	cancelAfterStage context.CancelFunc
 	rollbackContextErr error
@@ -1603,11 +1607,13 @@ func (tx *atomicHostTransaction) Stage(ctx context.Context, location runtime.Hos
 	return nil
 }
 func (tx *atomicHostTransaction) ReadArray(_ context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, runtime.ArrayArgumentMetadata, error) {
+	if tx.owner.panicReadArray { panic("read array exploded") }
 	if !tx.allowed[location.Identity] { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("undeclared location %q", location.Identity) }
 	if tx.owner.readArrayErr != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, tx.owner.readArrayErr }
 	return tx.owner.arrayValues[location.Identity].Clone(), tx.owner.arrayMetadata[location.Identity].Clone(), nil
 }
 func (tx *atomicHostTransaction) StageArray(_ context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
+	if tx.owner.panicStageArray { panic("stage array exploded") }
 	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
 	if tx.owner.stageArrayErr != nil { return tx.owner.stageArrayErr }
 	tx.stagedArrays[location.Identity] = value.Clone()
@@ -1624,6 +1630,7 @@ func (tx *atomicHostTransaction) Commit(ctx context.Context) error {
 	return nil
 }
 func (tx *atomicHostTransaction) Rollback(ctx context.Context) error {
+	if tx.owner.panicRollback { panic("rollback exploded") }
 	tx.owner.rollbackContextErr = ctx.Err()
 	tx.owner.rollbackCalls++
 	tx.staged = make(map[string]runtime.Variant)
@@ -1631,7 +1638,11 @@ func (tx *atomicHostTransaction) Rollback(ctx context.Context) error {
 	tx.stagedArrayMetadata = make(map[string]runtime.ArrayArgumentMetadata)
 	return tx.owner.rollbackErr
 }
-func (tx *atomicHostTransaction) Close() error { tx.owner.closeCalls++; return tx.owner.closeErr }
+func (tx *atomicHostTransaction) Close() error {
+	tx.owner.closeCalls++
+	if tx.owner.panicClose { panic("close exploded") }
+	return tx.owner.closeErr
+}
 
 func TestHostProcedureUsesOneAtomicTransactionForAllScalarByRefArguments(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
@@ -2172,5 +2183,51 @@ func TestBeginHostArgumentTransactionUsesFirstArgumentAliasHandle(t *testing.T) 
 	}
 	if got := scope.locations[3].Handle; got != "opaque-from-argument-4" {
 		t.Fatalf("per-argument read location changed to canonical handle: %v", got)
+	}
+}
+
+
+func TestHostProcedureConvertsArrayTransactionPanicsAndStillCleansUp(t *testing.T) {
+	const moduleName = "HostAtomicArrayTransactionPanics"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:moduleName, Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("Resize", ast.SubProcedure, []*ast.Parameter{
+				{Name:"values", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef, Dimensions:[]*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve values(-1 To 3): values(3) = 44"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
+	bounds := []runtime.ArrayBound{{Lower:0, Upper:1}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	coordinator := &atomicHostTransactionCoordinator{
+		arrayValues:map[string]runtime.Variant{"array-A1":value},
+		arrayMetadata:map[string]runtime.ArrayArgumentMetadata{
+			"array-A1":{ElementDefault:runtime.Long(0), Bounds:bounds},
+		},
+		panicStageArray:true, panicRollback:true, panicClose:true,
+	}
+	reference := &atomicHostArrayTransactionReference{
+		atomicHostTransactionReference:&atomicHostTransactionReference{
+			coordinator:coordinator, domain:"workbook-1",
+			location:runtime.HostArgumentTransactionLocation{Identity:"array-A1", Handle:"opaque:array-A1"},
+		},
+		metadata:runtime.ArrayArgumentMetadata{ElementDefault:runtime.Long(0), Bounds:bounds},
+	}
+	_, _, err = evaluation.InvokePublicProcedureWithHostArguments(moduleName, "Resize", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "StageArray panicked") ||
+		!strings.Contains(err.Error(), "Rollback panicked") || !strings.Contains(err.Error(), "Close panicked") {
+		t.Fatalf("panic errors were not all preserved: %v", err)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	gotBounds, boundsErr := coordinator.arrayValues["array-A1"].ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(gotBounds, bounds) {
+		t.Fatalf("Host array changed despite StageArray panic: %#v, %v", gotBounds, boundsErr)
 	}
 }
