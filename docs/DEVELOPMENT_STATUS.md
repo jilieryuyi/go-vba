@@ -11345,3 +11345,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The loaded library is structurally validated before its target type is accepted.
 - Added regressions for undeclared external references and invalid provider snapshots.
 - Commits: `89a2419d` (hardening), `c7f44f7b` (tests).
+
+
+## 2026-12-06 — Provider-aware interface inheritance resolution
+
+- Added `Library.ResolveInterfaceInheritanceWithProvider` to traverse interface/dispatch base declarations stored in `ImplementedInterfaces`.
+- Traversal returns a root-first depth-first list of `TypeIdentity`, preserving library GUID/version/LCID so identically named interfaces in separate libraries remain distinct.
+- External base libraries must be declared by the current library, must load with the exact requested identity, and must pass structural validation.
+- Non-interface base types and inheritance cycles are rejected.
+- Added tests for cross-library inheritance, same-name disambiguation, cycle detection, and invalid base kinds.
+- Commits: `bf4eaa2f` (implementation), `5b2f6b68` (tests).
+- Verification pending; no local Go test execution is claimed.
