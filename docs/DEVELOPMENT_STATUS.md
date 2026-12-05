@@ -11734,3 +11734,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added real procedure-call integration coverage for omitted Optional Variant, Empty, Nothing, scalar input, and invalid arity.
 - Implementation commit: `95b8020f`; regression tests: `5481302c`; devlog: `docs/devlog/DEVLOG_2026-12-06_ISMISSING_INTRINSIC.md`.
 - Verification remains pending: no local Go test run or successful CI run is confirmed for this batch.
+
+
+## 2026-12-06 — Class IsMissing and ByRef preflight regressions
+
+- Added class-instance method coverage for omitted Optional Variant and explicitly named Empty/Nothing through `IsMissing`.
+- Added invalid named-mapping regressions that first supply a ByRef caller variable, then use duplicate/unknown names; caller storage must remain unchanged.
+- These tests protect the existing shared planner-before-binder architecture; no speculative production behavior change was made in this batch.
+- Test commits: `78bed811`, `4e6d4044`, `f4ab1d1d`; devlog: `docs/devlog/DEVLOG_2026-12-06_ISMISSING_CLASS_AND_BYREF_PREFLIGHT.md`.
+- Verification remains pending: no local Go test execution or successful CI run is confirmed.
