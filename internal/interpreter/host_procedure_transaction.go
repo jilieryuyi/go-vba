@@ -11,13 +11,22 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
+type hostArgumentTransactionState uint8
+
+const (
+	hostArgumentTransactionActive hostArgumentTransactionState = iota
+	hostArgumentTransactionCommitAttempted
+	hostArgumentTransactionCommitted
+	hostArgumentTransactionRolledBack
+	hostArgumentTransactionBeginFailed
+)
+
 type hostArgumentTransactionScope struct {
 	ctx context.Context
 	transaction runtime.HostArgumentTransaction
 	locations map[int]runtime.HostArgumentTransactionLocation
-	closed bool
-	committed bool
-	commitAttempted bool
+	state hostArgumentTransactionState
+	closeAttempted bool
 }
 
 func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int, argumentIdentity map[int]string) (map[int]runtime.HostArgumentTransactionDescriptor, error) {
@@ -134,7 +143,7 @@ func beginHostArgumentTransaction(ctx context.Context, descriptors map[int]runti
 		// Close the partial handle exactly once to release acquired resources.
 		if !isNilHostArgumentTransaction(tx) {
 			partialScope := &hostArgumentTransactionScope{
-				ctx: ctx, transaction: tx, commitAttempted: true,
+				ctx: ctx, transaction: tx, state: hostArgumentTransactionBeginFailed,
 			}
 			err = partialScope.finish(err)
 		}
@@ -213,7 +222,10 @@ func (s *hostArgumentTransactionScope) commit() (err error) {
 	// Commit is terminal even when it returns an error. A returned error is
 	// guaranteed not to publish any location, and Rollback must not be called
 	// after the transaction has consumed its terminal operation.
-	s.commitAttempted = true
+	if s.state != hostArgumentTransactionActive {
+		return fmt.Errorf("Host transaction Commit is invalid in state %d", s.state)
+	}
+	s.state = hostArgumentTransactionCommitAttempted
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			// A panic may happen after the adapter's publication point. The
@@ -221,12 +233,13 @@ func (s *hostArgumentTransactionScope) commit() (err error) {
 			err = fmt.Errorf("Host transaction Commit panicked; outcome is unknown: %v", recovered)
 		}
 	}()
-	if err = s.transaction.Commit(s.ctx); err == nil { s.committed = true }
+	if err = s.transaction.Commit(s.ctx); err == nil { s.state = hostArgumentTransactionCommitted }
 	return err
 }
 
 func (s *hostArgumentTransactionScope) rollback() (err error) {
-	if s == nil || s.committed || s.commitAttempted || s.closed { return nil }
+		if s == nil || s.state != hostArgumentTransactionActive || s.closeAttempted { return nil }
+	s.state = hostArgumentTransactionRolledBack
 	defer func() {
 		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Rollback panicked: %v", recovered) }
 	}()
@@ -235,8 +248,8 @@ func (s *hostArgumentTransactionScope) rollback() (err error) {
 }
 
 func (s *hostArgumentTransactionScope) close() (err error) {
-	if s == nil || s.closed { return nil }
-	s.closed = true
+	if s == nil || s.closeAttempted { return nil }
+	s.closeAttempted = true
 	defer func() {
 		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Close panicked: %v", recovered) }
 	}()
