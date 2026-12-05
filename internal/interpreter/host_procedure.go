@@ -310,8 +310,20 @@ func (r *hostArgumentLocationRegistry) forInput(inputIndex int) *hostArgumentLoc
 // procedure from a host adapter. Unlike InvokePublicProcedure, this entry point
 // accepts host-owned ByRef locations and applies their updates transactionally.
 // Stable ArgumentReferenceIdentity values preserve aliasing between parameters.
-func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, procedureName string, supplied []HostCallArgument) (result runtime.Variant, updated []HostCallArgument, err error) {
+func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, procedureName string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	return c.InvokePublicProcedureWithHostArgumentsContext(context.Background(), moduleName, procedureName, supplied)
+}
+
+// InvokePublicProcedureWithHostArgumentsContext is the context-aware Host
+// ByRef entry point. The caller's context is propagated through Begin, Read,
+// Stage and Commit. Rollback uses a cancellation-detached context so a
+// canceled invocation can still discard staged writes before Close.
+func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx context.Context, moduleName, procedureName string, supplied []HostCallArgument) (result runtime.Variant, updated []HostCallArgument, err error) {
+	if ctx == nil { ctx = context.Background() }
 	updated = cloneHostCallArguments(supplied)
+	if contextErr := ctx.Err(); contextErr != nil {
+		return runtime.Variant{}, updated, contextErr
+	}
 	if c == nil {
 		return runtime.Variant{}, updated, ErrUnknownProcedure
 	}
@@ -500,7 +512,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		}
 	}
 
-	transactionScope, transactionBeginErr := beginHostArgumentTransaction(transactionDescriptors)
+	transactionScope, transactionBeginErr := beginHostArgumentTransaction(ctx, transactionDescriptors)
 	if transactionBeginErr != nil {
 		return runtime.Variant{}, updated, transactionBeginErr
 	}
