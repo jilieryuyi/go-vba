@@ -1,3 +1,14 @@
+## 2026-12-05 — Public transaction-identity panic and nil-release validation
+
+- Added `TestPublicSessionExposesTransactionIdentityCallbackPanicBeforeLeaseOrSnapshot` in `govba_test.go`. It composes split Lease and Versioned Array alias wrappers for the same Host location, makes the transaction-identity callback panic, and verifies the public structured capability error preserves the original cause. No Lease acquisition, versioned snapshot, or CAS may occur after the preflight callback fails.
+- Added `TestPublicSessionRejectsNilHostLeaseReleaseCallback`. A public Host Lease provider returns `nil, nil`; the invocation must return the public `HostArgumentLeaseAcquireError` with the nil-release diagnostic before any array snapshot or write-back.
+- Test commit: `fb21694e73919b199b62d1136bf8748a84e23eb3`.
+- These close two remaining public adapter boundaries from the previous handoff: transaction-identity callback panic and successful-acquisition-without-release-function. Existing production code already rejects both; this batch locks the behavior at the exported Session API.
+- Validation: no local checkout/test run. Prior Actions runs #6585 and #6588 failed with job `steps=null` and `logs_url=null`; the failure cannot be attributed to source compilation or tests. Check the new run for runner allocation and diagnostics.
+- Next: audit the exported Host capability contracts for consistency (scalar vs array, identity vs transaction identity, typed-nil handling), add any missing public API negative tests, then make a design proposal for an optional true multi-location Host transaction capability with explicit Begin/Commit/Rollback semantics. Do not implement it by wrapping sequential CAS operations and do not call compensation atomic.
+
+---
+
 ## 2026-12-05 — Public Host capability callback panic surface
 
 - Added `TestPublicSessionExposesHostIdentityCapabilityPanic` in `govba_test.go`. A Host identity callback panics during ByRef preflight; the public API returns the exported `HostArgumentCapabilityPanicError`, preserves the original panic cause for `errors.Is`, and performs no Host Read/Write.
