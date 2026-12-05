@@ -3067,3 +3067,80 @@ func TestReferencedProjectOptionalDefaultUsesTargetModuleAfterNestedCall(t *test
 		t.Fatalf("target module seed after invocation = %v, %v; want 40", targetSeed, convErr)
 	}
 }
+
+
+func TestCrossProjectPanicUnwindsEveryFrameAndPreservesStaticStorage(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	panicOnce := true
+	if err := target.RegisterBuiltinFunction("PanicOnce", func([]runtime.Variant) (runtime.Variant, error) {
+		if panicOnce {
+			panicOnce = false
+			panic("cross-project panic")
+		}
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register panic builtin: %v", err)
+	}
+	if err := target.RegisterModule(&ast.Module{
+		Name: "Api",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Boom", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Static count As Long\ncount = count + 1\nPanicOnce()\nBoom = count"),
+		},
+	}); err != nil {
+		t.Fatalf("register target module: %v", err)
+	}
+
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatalf("register project reference: %v", err)
+	}
+	run := procedure("Run", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+		"Static calls As Long\ncalls = calls + 1\nRun = Lib.Api.Boom()")
+	run.IsStatic = true
+	if err := caller.RegisterModule(&ast.Module{
+		Name: "Client",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{run},
+	}); err != nil {
+		t.Fatalf("register caller module: %v", err)
+	}
+
+	func() {
+		defer func() {
+			if recovered := recover(); recovered != "cross-project panic" {
+				t.Fatalf("panic = %v, want cross-project panic", recovered)
+			}
+		}()
+		_, _ = caller.invokeProcedureDeclaration(run, caller.modules["client"], nil)
+	}()
+
+	assertProcedureFrameRestored(t, caller)
+	assertProcedureFrameRestored(t, target)
+	if got := caller.projectExecution.depth(); got != 0 {
+		t.Fatalf("shared coordinator depth after panic = %d, want 0", got)
+	}
+	if frames := caller.projectExecution.snapshot(); len(frames) != 0 {
+		t.Fatalf("shared coordinator retained error frames after panic: %#v", frames)
+	}
+	if len(caller.modules["client"].staticLocals) == 0 {
+		t.Fatal("caller Static storage was lost after nested panic")
+	}
+	if len(target.modules["api"].staticLocals) == 0 {
+		t.Fatal("target Static storage was lost after nested panic")
+	}
+
+	result, err := caller.Evaluate(parseExpressionForContext("Run()"))
+	if err != nil {
+		t.Fatalf("retry after cross-project panic: %v", err)
+	}
+	if got, convErr := result.Int64(); convErr != nil || got != 2 {
+		t.Fatalf("retry result = %v, %v; want 2", result, convErr)
+	}
+	assertProcedureFrameRestored(t, caller)
+	assertProcedureFrameRestored(t, target)
+	if got := caller.projectExecution.depth(); got != 0 {
+		t.Fatalf("shared coordinator depth after retry = %d, want 0", got)
+	}
+}
