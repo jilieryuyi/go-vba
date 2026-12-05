@@ -32,6 +32,7 @@ type memoryHostTransaction struct {
 	resourceClosed bool
 	baseVersion uint64
 	savepoints map[int]map[string]int
+	savepointStack []int
 	nextSavepoint int
 }
 
@@ -50,7 +51,7 @@ func (s *memoryHostTransactionStore) begin() *memoryHostTransaction {
 	for key, value := range s.values {
 		snapshot[key] = value
 	}
-	return &memoryHostTransaction{store: s, snapshot: snapshot, staged: make(map[string]int), baseVersion: s.version, savepoints: make(map[int]map[string]int)}
+	return &memoryHostTransaction{store: s, snapshot: snapshot, staged: make(map[string]int), baseVersion: s.version, savepoints: make(map[int]map[string]int), savepointStack: make([]int, 0)}
 }
 
 func (s *memoryHostTransactionStore) beginChecked() (*memoryHostTransaction, error) {
@@ -112,6 +113,9 @@ func (tx *memoryHostTransaction) commit() error {
 	if tx.closed {
 		return errors.New("transaction is closed")
 	}
+	if len(tx.savepointStack) != 0 {
+		return errors.New("cannot commit with active nested savepoints")
+	}
 	tx.store.mu.Lock()
 	defer tx.store.mu.Unlock()
 	if tx.store.failCommit != nil {
@@ -159,6 +163,7 @@ func (tx *memoryHostTransaction) savepoint() (int, error) {
 		copy[key] = value
 	}
 	tx.savepoints[id] = copy
+	tx.savepointStack = append(tx.savepointStack, id)
 	return id, nil
 }
 
@@ -170,11 +175,15 @@ func (tx *memoryHostTransaction) rollbackTo(id int) error {
 	if !exists {
 		return errors.New("unknown transaction savepoint")
 	}
+	if len(tx.savepointStack) == 0 || tx.savepointStack[len(tx.savepointStack)-1] != id {
+		return errors.New("transaction savepoints must be rolled back in LIFO order")
+	}
 	tx.staged = make(map[string]int, len(snapshot))
 	for key, value := range snapshot {
 		tx.staged[key] = value
 	}
 	delete(tx.savepoints, id)
+	tx.savepointStack = tx.savepointStack[:len(tx.savepointStack)-1]
 	return nil
 }
 
@@ -185,7 +194,11 @@ func (tx *memoryHostTransaction) releaseSavepoint(id int) error {
 	if _, exists := tx.savepoints[id]; !exists {
 		return errors.New("unknown transaction savepoint")
 	}
+	if len(tx.savepointStack) == 0 || tx.savepointStack[len(tx.savepointStack)-1] != id {
+		return errors.New("transaction savepoints must be released in LIFO order")
+	}
 	delete(tx.savepoints, id)
+	tx.savepointStack = tx.savepointStack[:len(tx.savepointStack)-1]
 	return nil
 }
 
@@ -547,6 +560,68 @@ func TestMemoryHostNestedInvocationSuccessReleasesSavepointAndKeepsWrites(t *tes
 	want := map[string]int{"outer": 10, "inner": 20}
 	if got := store.readAll(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("successful nested invocation writes = %#v, want %#v", got, want)
+	}
+}
+
+func TestMemoryHostNestedSavepointsEnforceLIFOAndIsolateEachInvocation(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"outer": 1, "middle": 1, "inner": 1})
+	tx := store.begin()
+	if err := tx.stage("outer", 10); err != nil { t.Fatal(err) }
+	outerSavepoint, err := tx.savepoint()
+	if err != nil { t.Fatal(err) }
+	if err := tx.stage("middle", 20); err != nil { t.Fatal(err) }
+	innerSavepoint, err := tx.savepoint()
+	if err != nil { t.Fatal(err) }
+	if err := tx.stage("inner", 30); err != nil { t.Fatal(err) }
+
+	if err := tx.releaseSavepoint(outerSavepoint); err == nil {
+		t.Fatal("out-of-order outer savepoint release unexpectedly succeeded")
+	}
+	if err := tx.rollbackTo(outerSavepoint); err == nil {
+		t.Fatal("out-of-order outer savepoint rollback unexpectedly succeeded")
+	}
+	if got, err := tx.read("inner"); err != nil || got != 30 {
+		t.Fatalf("rejected out-of-order operation changed inner staging: %d, %v", got, err)
+	}
+
+	if err := tx.rollbackTo(innerSavepoint); err != nil { t.Fatal(err) }
+	if got, err := tx.read("middle"); err != nil || got != 20 {
+		t.Fatalf("middle staging lost after inner rollback: %d, %v", got, err)
+	}
+	if got, err := tx.read("inner"); err != nil || got != 1 {
+		t.Fatalf("inner staging survived its rollback: %d, %v", got, err)
+	}
+
+	// A subsequent nested call succeeds; releasing its savepoint retains writes.
+	nextSavepoint, err := tx.savepoint()
+	if err != nil { t.Fatal(err) }
+	if err := tx.stage("inner", 40); err != nil { t.Fatal(err) }
+	if err := tx.releaseSavepoint(nextSavepoint); err != nil { t.Fatal(err) }
+	if err := tx.releaseSavepoint(outerSavepoint); err != nil { t.Fatal(err) }
+	if err := tx.commit(); err != nil { t.Fatal(err) }
+
+	want := map[string]int{"outer": 10, "middle": 20, "inner": 40}
+	if got := store.readAll(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("nested savepoint final state = %#v, want %#v", got, want)
+	}
+}
+
+func TestMemoryHostTransactionRejectsCommitWithActiveSavepoint(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	tx := store.begin()
+	if err := tx.stage("value", 2); err != nil { t.Fatal(err) }
+	savepoint, err := tx.savepoint()
+	if err != nil { t.Fatal(err) }
+	if err := tx.commit(); err == nil {
+		t.Fatal("Commit with an active nested savepoint unexpectedly succeeded")
+	}
+	if got, _ := tx.read("value"); got != 2 {
+		t.Fatalf("rejected Commit changed staged value: got %d, want 2", got)
+	}
+	if err := tx.releaseSavepoint(savepoint); err != nil { t.Fatal(err) }
+	if err := tx.commit(); err != nil { t.Fatal(err) }
+	if got := store.readAll()["value"]; got != 2 {
+		t.Fatalf("final committed value = %d, want 2", got)
 	}
 }
 
