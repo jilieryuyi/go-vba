@@ -1,0 +1,40 @@
+package runtime
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+)
+
+func TestMapErrorPreservesWrappersOutsideHostError(t *testing.T) {
+	outerCause := errors.New("outer adapter sentinel")
+	hostCause := errors.New("host transport failure")
+	host := NewHostError(91, "host object failure", "Office.Range", "", 0, hostCause)
+	wrapped := fmt.Errorf("dispatch boundary: %w", host)
+	wrapped = fmt.Errorf("request boundary: %w", errors.Join(outerCause, wrapped))
+
+	mapped := MapError(wrapped)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != 91 || mapped.Description != "host object failure" {
+		t.Fatalf("mapped host metadata = %#v", mapped)
+	}
+	for _, cause := range []error{outerCause, hostCause} {
+		if !errors.Is(mapped, cause) {
+			t.Errorf("mapped error chain does not preserve %v", cause)
+		}
+	}
+}
+
+func TestMapErrorPreservesOuterWrapperAroundHostWithoutCause(t *testing.T) {
+	sentinel := errors.New("adapter sentinel")
+	host := NewHostError(0, "adapter supplied description", "Office.Workbook", "", 0, nil)
+	mapped := MapError(fmt.Errorf("adapter context: %w", errors.Join(sentinel, host)))
+	if mapped == nil || mapped.Description != "adapter supplied description" {
+		t.Fatalf("mapped error = %#v", mapped)
+	}
+	if !errors.Is(mapped, sentinel) {
+		t.Fatal("outer adapter sentinel was lost from the mapped cause chain")
+	}
+}
