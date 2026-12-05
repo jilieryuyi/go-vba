@@ -153,3 +153,31 @@ func TestBuildNativeDISPPARAMSBSTRByRefAndWriteback(t *testing.T) {
 	}
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestBuildNativeDISPPARAMSNullDispatchByRefAndWriteback(t *testing.T) {
+	reference := &nativeDispatchByRefTestReference{value: Nothing()}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "object", Value: Nothing(), ByReference: true,
+			Reference: reference, AutomationType: AutomationVTDispatch,
+		}},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil { t.Fatal(err) }
+	layout := &native.arguments.layouts[0]
+	if layout.vt != uint16(AutomationVTDispatch|AutomationVTByRef) {
+		t.Fatalf("argument VARTYPE = %#x, want VT_DISPATCH|VT_BYREF", layout.vt)
+	}
+	cellPointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+	if cellPointer == 0 { t.Fatal("IDispatch* cell pointer is NULL") }
+	if got := binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(cellPointer)), 8)); got != 0 {
+		t.Fatalf("initial IDispatch pointer = %#x, want NULL", got)
+	}
+	if err := native.SyncByReferences(); err != nil { t.Fatal(err) }
+	if reference.value.Kind() != NothingKind {
+		t.Fatalf("caller object reference kind = %v, want Nothing", reference.value.Kind())
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
