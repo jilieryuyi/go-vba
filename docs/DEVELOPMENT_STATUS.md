@@ -10440,3 +10440,17 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 代码提交：`48809ca4`、`36a7a787`、`3abf29e7`、`39c0abf9`、`eff8e239`、`b07d5c3f`、`1fa58fb0`、`b59cee18`、`55e258e1`。
 - 本地 Go 1.23.2 可用，但容器无法解析 github.com，无法 clone 仓库进行本地格式化/编译/测试。Actions 需继续检查是否实际分配 Runner；当前不宣称测试通过。
 - 下一步：将引用单元接入 public HostArgumentReference / VersionedHostArgumentReference 与 Automation Invoke 描述符，明确借用原生 COM 指针的生命周期、写回与资源清理边界。
+
+
+## 2026-12-05 — DispatchArgument ByRef binding
+
+- 新增 `internal/runtime/automation_dispatch_reference.go`，把现有 `DispatchArgument.Reference` 转换为 Automation reference-cell binding，复用 `DispatchReferenceIdentity` 作为别名键；没有该能力时使用可比较的引用对象自身作为调用期身份。
+- `BindAutomationDispatchReferences` 对每个不同的调用方存储位置只读取一次，并让多个 ByRef 参数槽共享同一个 `AutomationReferenceCell` 与 VT_BYREF descriptor。
+- 新增 `AutomationDispatchReferenceSet.WriteBack`：COM 调用成功后将 cell 的最终值写回原始 DispatchReference；`Discard` 用于调用失败时丢弃暂存修改。
+- 对 legacy immediate-write DispatchReference，写回采用逐位置写入；后续写入失败时按逆序尽力补偿此前已写入位置。该路径明确不是跨位置原子事务；具备 HostArgumentTransaction 的上层适配器仍应使用原有事务协议。
+- 身份回调 panic 被转换为错误；拒绝缺失引用、非法/不可比较身份、ByRef VARTYPE 修饰符错误和同一别名组内不兼容的 base VARTYPE。
+- 新增测试覆盖别名共享、单次读取/写回、VARTYPE 不匹配、缺失引用、Discard、写回补偿、别名类型冲突及身份回调 panic。
+- 实现提交：`1282ab7f`、`bc138e0c`；测试提交：`363811a6`、`44df75c8`。
+- 这一步建立了 portable DispatchReference 到 Automation cell 的桥接，但尚未分配原生 COM VARIANTARG 内存，也未直接调用 IDispatch::Invoke；Windows 指针借用和资源释放仍是下一阶段。
+- 当前无法从 GitHub Actions 获得可诊断步骤日志，本地环境也无法解析 github.com 以 checkout 运行测试；不宣称本轮代码已通过编译或测试。
+- 下一步：实现 Windows 原生 VARIANTARG marshalling，将 `AutomationDispatchReferenceSet` 与 `AutomationInvokeCall` 接入实际 IDispatch::Invoke，明确调用成功写回、失败丢弃及 BSTR/SAFEARRAY/COM 引用释放。
