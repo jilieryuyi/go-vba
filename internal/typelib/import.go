@@ -25,6 +25,7 @@ type LibraryDescriptor struct {
 	LCID      string
 	References []Identity
 	Types     []TypeDescriptor
+	Variables []VariableDescriptor
 	Constants []FunctionDescriptor
 }
 
@@ -42,10 +43,22 @@ type TypeDescriptor struct {
 	Restricted       bool
 	Members          []FunctionDescriptor
 	ImplementedTypes []ImplementedTypeDescriptor
+	Variables        []VariableDescriptor
 }
 
-// FunctionDescriptor represents a FUNCDESC or a constant VARDESC.
-type FunctionDescriptor struct {
+// VariableDescriptor represents a VARDESC entry from a type or module.
+type VariableDescriptor struct {
+	Name        string
+	Type        string
+	TypeLibrary *Identity
+	Kind        VariableKind
+	Flags       uint16
+	Value       any
+	HasValue    bool
+	HelpString  string
+}
+
+// FunctionDescriptor represents a FUNCDESC entry.
 	Name              string
 	Kind              MemberKind
 	InvokeKind        InvokeKind
@@ -96,6 +109,7 @@ func ImportLibrary(descriptor LibraryDescriptor) (*Library, error) {
 		References: append([]Identity(nil), descriptor.References...),
 		Types: make([]Type, 0, len(descriptor.Types)),
 		Constants: importMembers(descriptor.Constants),
+		Variables: importVariables(descriptor.Variables),
 	}
 	for _, source := range descriptor.Types {
 		if strings.TrimSpace(source.Name) == "" {
@@ -110,6 +124,7 @@ func ImportLibrary(descriptor LibraryDescriptor) (*Library, error) {
 			Restricted: source.Restricted,
 			SourceInterface: source.SourceInterface,
 			Members: importMembers(source.Members),
+			Variables: importVariables(source.Variables),
 		}
 		if source.BaseTypeLibrary != nil {
 			identity := *source.BaseTypeLibrary
@@ -155,6 +170,30 @@ func ImportLibrary(descriptor LibraryDescriptor) (*Library, error) {
 		return nil, fmt.Errorf("type library importer: %w", err)
 	}
 	return library.Clone(), nil
+}
+
+func importVariables(descriptors []VariableDescriptor) []Variable {
+	if descriptors == nil {
+		return nil
+	}
+	variables := make([]Variable, len(descriptors))
+	for i, source := range descriptors {
+		variable := Variable{
+			Name: source.Name,
+			Type: source.Type,
+			Kind: source.Kind,
+			Flags: source.Flags,
+			Value: source.Value,
+			HasValue: source.HasValue,
+			HelpString: source.HelpString,
+		}
+		if source.TypeLibrary != nil {
+			identity := *source.TypeLibrary
+			variable.TypeLibrary = &identity
+		}
+		variables[i] = variable
+	}
+	return variables
 }
 
 func importMembers(descriptors []FunctionDescriptor) []Member {
