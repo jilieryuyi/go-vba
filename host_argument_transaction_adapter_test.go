@@ -206,12 +206,23 @@ func (*bridgeCoordinatorIdentityPanic) Begin(context.Context, string, []HostArgu
 	return externalTransaction{}, nil
 }
 
+type bridgeCoordinatorPanicReference struct {
+	*bridgeTestReference
+	coordinator *bridgeCoordinatorIdentityPanic
+}
+func (r *bridgeCoordinatorPanicReference) HostArgumentTransactionDescriptor() (HostArgumentTransactionCoordinator, string, HostArgumentLocation, error) {
+	return r.coordinator, "workbook", r.location, nil
+}
+
 func TestPublicHostTransactionAdapterCachesCoordinatorIdentityPanic(t *testing.T) {
 	location, err := NewHostArgumentLocation("sheet!A1", "opaque")
 	if err != nil { t.Fatal(err) }
 	coordinator := &bridgeCoordinatorIdentityPanic{}
-	reference := &externalTransactionReference{coordinator: coordinator, domain: "workbook", location: location}
-	adapted, err := adaptPublicHostArgumentReference(reference)
+	reference := &bridgeTestReference{coordinator: &bridgeTestCoordinator{transaction: &bridgeTestTransaction{}}, location: location}
+	_ = coordinator
+	referenceWithPanic := &bridgeCoordinatorPanicReference{bridgeTestReference: reference, coordinator: coordinator}
+	_ = reference
+	adapted, err := adaptPublicHostArgumentReference(referenceWithPanic)
 	if err != nil { t.Fatalf("adapt reference: %v", err) }
 	provider := adapted.(runtime.HostArgumentTransactionReference)
 	for i := 0; i < 2; i++ {
@@ -229,9 +240,8 @@ func TestPublicHostTransactionAdapterRejectsTypedNilOpaqueHandle(t *testing.T) {
 	location, err := NewHostArgumentLocation("sheet!A1", "valid")
 	if err != nil { t.Fatal(err) }
 	var typedNil *struct{ id string }
-	reference := &externalTransactionReference{
-		coordinator: bridgeInvalidCoordinator{identity: "coordinator"},
-		domain: "workbook",
+	reference := &bridgeTestReference{
+		coordinator: &bridgeTestCoordinator{transaction: &bridgeTestTransaction{}},
 		location: HostArgumentLocation{identity: location.Identity(), handle: typedNil},
 	}
 	adapted, err := adaptPublicHostArgumentReference(reference)
