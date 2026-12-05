@@ -920,3 +920,16 @@ Next:
 2. Add the paired Commit-panic regression and assert runtime.ErrHostArgumentCommitOutcomeUnknown, no Rollback, exactly-once Close, and context restoration.
 3. Review transaction coordinator documentation to make the Commit error/panic outcome contract explicit: once Commit is invoked, the caller must not retry or Rollback unless the coordinator can prove no publication occurred.
 4. Run focused and full Go 1.23 tests when an actual runner is available.
+
+
+## 2026-12-06 continuation — Commit panic outcome classification
+
+- Added TestHostProcedureCommitPanicMarksOutcomeUnknownAndClosesWithoutRollback.
+- The paired regression asserts a Commit panic is classified with runtime.ErrHostArgumentCommitOutcomeUnknown, a Close failure is retained in the error chain, Rollback is not attempted after Commit starts, Close runs exactly once, and interpreter context/reentrancy state is restored.
+- Commit: f2f94eb3 (regression).
+- Neither the returned-error regression nor the panic regression has a successful Go execution result yet; Actions must provide non-empty job steps before verification can be claimed.
+
+Next:
+1. Inspect the workflow run for f2f94eb3 and its job metadata.
+2. Clarify the public HostArgumentTransaction contract for ambiguous Commit outcomes and prohibit automatic rollback/retry after Commit is entered.
+3. Once a functioning Go 1.23 runner is available, run both focused tests, the complete suite, race detector, and vet.
