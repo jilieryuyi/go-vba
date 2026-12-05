@@ -3,9 +3,9 @@
 - Updated `ProjectScopes.ResolveArrayTypeDescriptor` and added `ResolveArrayTypeDescriptorInScope` in `internal/semantic/types.go`; fixed-array bounds now use the shared `EvaluateConstantExpression` path in the declaration's lexical scope.
 - Supports named module constants and supported integer arithmetic in bounds; omitted lower bounds still honor module `Option Base`. Non-integer values and unresolved/non-constant expressions fail closed.
 - Added `internal/semantic/fixed_array_constant_bounds_test.go` for named constants, arithmetic, multidimensional bounds, Option Base, Enum members, procedure-local constants, and floating-point rejection.
-- Commits: implementation `f9993b17`; tests `b24745aa`.
+- Commits: implementation `f9993b17`, lexical-scope API `afead6a0`; tests `b24745aa`, Enum coverage `b6a6efc6`, local-scope coverage `ab5e7859`.
 - No local Go test, gofmt, or vet execution is claimed. Check the Actions run for the test commit; the recent run pattern has been failure before runner allocation with no steps/logs.
-- Next: extend fixed-array bound tests to Enum members and imported constants only after confirming the current scope/import contract; then reconcile fixed-array and UDT-field bound resolution with the same constant evaluator.
+- Next: validate imported project constants in lexical bounds and unify UDT fixed-array field descriptors with the same evaluator; then add runtime-dependent ReDim bound evaluation at the interpreter boundary.
 
 ---
 
