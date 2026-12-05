@@ -2,7 +2,8 @@ package semantic
 
 import (
 	"errors"
-	"fmt"\n\t"strconv"\n\t"strings"
+	"fmt"
+	"strconv"\n\t"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/typelib"\n\t"github.com/jilieryuyi/go-vba/internal/token"
