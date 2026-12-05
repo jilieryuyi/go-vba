@@ -1,3 +1,14 @@
+## 2026-12-05 — External Automation parameter direction validation
+
+- [x] Reject unknown non-empty parameter directions at the final dispatch boundary.
+- [x] Preserve compatibility for empty/unspecified direction metadata.
+- [x] Add a regression for invalid direction `output`.
+- [ ] Mirror the allowed-direction check in semantic external-member binding.
+- [ ] Consolidate Type Library, semantic-binding, and dispatch-boundary direction cases into a table-driven validation matrix.
+- [ ] Run gofmt, focused tests, `go test ./...`, race detector, and `go vet ./...` on a functioning Go 1.23 runner.
+
+---
+
 ## 2026-12-05 — Mixed scalar/array cleanup failure coverage
 
 - [x] Add ReadArray cancellation rollback coverage.
