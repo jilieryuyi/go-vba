@@ -84,6 +84,9 @@ var ErrInvalidUDTFieldPath = errors.New("invalid user-defined Type field path")
 type UDTFieldResolution struct {
 	Field *Symbol
 	Type  ResolvedType
+	// Array is non-nil when the field is declared with fixed or dynamic
+	// array dimensions. Type always describes the array element type.
+	Array *ArrayTypeDescriptor
 }
 
 // ResolveUDTFieldPath resolves a finite dotted field path such as
@@ -119,7 +122,17 @@ func (p *ProjectScopes) ResolveUDTFieldPath(moduleName, typeName string, fields 
 			}
 		}
 		result = UDTFieldResolution{Field: field, Type: resolved}
+		if declaration.IsArray {
+			array, arrayErr := p.ResolveArrayTypeDescriptor(field.ModuleName, declaration)
+			if arrayErr != nil {
+				return UDTFieldResolution{}, fmt.Errorf("%w: array field %s: %v", ErrInvalidUDTFieldPath, fieldName, arrayErr)
+			}
+			result.Array = &array
+		}
 		if index < len(fields)-1 {
+			if result.Array != nil {
+				return UDTFieldResolution{}, fmt.Errorf("%w: array field %s requires an index before traversing nested fields", ErrInvalidUDTFieldPath, fieldName)
+			}
 			if resolved.Kind != UserDefinedType {
 				return UDTFieldResolution{}, fmt.Errorf("%w: intermediate field %s is not a user-defined Type", ErrInvalidUDTFieldPath, fieldName)
 			}
