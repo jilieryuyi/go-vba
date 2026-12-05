@@ -1,0 +1,42 @@
+# 2026-12-05 — Host array transaction execution
+
+## Delivered
+
+Extended the Host transaction protocol with an optional array capability:
+
+- `runtime.HostArgumentArrayTransaction`
+- `ReadArray(ctx, location)` returns the array value and complete declaration/storage metadata from one transaction snapshot.
+- `StageArray(ctx, location, value, metadata)` stages the array value and metadata as one logical replacement.
+- Existing scalar-only Host transaction implementations remain source-compatible because the array contract is optional.
+
+The interpreter now routes Host array ByRef arguments through the transaction when a transaction descriptor is present:
+
+1. Existing array declaration preflight validates the Host metadata contract.
+2. The transaction reads the value and metadata together.
+3. The interpreter verifies the transactional metadata agrees with the declaration preflight and validates the array snapshot.
+4. VBA executes against the normal array reference cell, preserving existing ReDim / ReDim Preserve / Erase semantics.
+5. Before commit, the interpreter derives the new bounds from the staged array, validates the resulting metadata, and calls StageArray.
+6. Scalar and array stages share the same Commit / Rollback / Close boundary.
+
+A transaction that does not implement the optional array capability is rejected when an array ByRef argument attempts to use it; the opened transaction is rolled back and closed. No scalar Stage or legacy array Write fallback is used for that array.
+
+## Regression coverage
+
+- A ReDim Preserve operation updates the Host array value and metadata together in one transaction.
+- A failed transaction Commit rolls back both the array value and its metadata.
+- Existing scalar transaction tests continue to exercise the scalar-only path.
+
+## Contract requirements
+
+- The coordinator's Begin snapshot must cover the complete declared location set.
+- ReadArray must return the array value and metadata from the same logical snapshot.
+- StageArray must stage both as one record.
+- Commit must publish all scalar and array records or none; Rollback must discard all staged records.
+- Array metadata is validated after ReDim / ReDim Preserve / Erase by deriving its Bounds from the resulting array value. Element declaration identity and other declaration metadata are preserved from the transaction snapshot.
+
+## Remaining work
+
+- Add multi-argument mixed scalar/array transaction coverage and alias-wrapper cases.
+- Add failure injection for ReadArray and StageArray, including panic conversion and cleanup.
+- Add Context-aware Session invocation so Begin/Read/Stage/Commit/Rollback receive the caller's cancellation and deadline.
+- Verify with Go 1.23 formatting, targeted tests, the complete test suite, and vet. The current Actions failures have been occurring before runner allocation (runner_id=0, no steps), so they do not constitute source-level test results.
