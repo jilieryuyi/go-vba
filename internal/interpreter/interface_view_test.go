@@ -1124,13 +1124,13 @@ func TestInterfaceViewDefaultIndexedPropertySetPreservesObjectIdentity(t *testin
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
-				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByRef}},
 				ReturnType: objectType,
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Item",
 				Parameters: []*ast.Parameter{
-					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "index", Type: longType, Passing: ast.ByRef},
 					{Name: "stored", Type: objectType, Passing: ast.ByVal},
 				},
 			},
@@ -1148,16 +1148,16 @@ func TestInterfaceViewDefaultIndexedPropertySetPreservesObjectIdentity(t *testin
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IDefaultObjectCollection_Item",
-				Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
+				Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByRef}},
 				ReturnType: objectType, Body: parseStatementsForContext("Set _IDefaultObjectCollection_Item = mValue"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertySetProcedure, Name: "_IDefaultObjectCollection_Item",
 				Parameters: []*ast.Parameter{
-					{Name: "position", Type: longType, Passing: ast.ByVal},
+					{Name: "position", Type: longType, Passing: ast.ByRef},
 					{Name: "replacement", Type: objectType, Passing: ast.ByVal},
 				},
-				Body: parseStatementsForContext("Set mValue = replacement"),
+				Body: parseStatementsForContext("position = position + 1\\nSet mValue = replacement"),
 			},
 		},
 	}
@@ -1168,6 +1168,10 @@ func TestInterfaceViewDefaultIndexedPropertySetPreservesObjectIdentity(t *testin
 	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
 		t.Fatalf("execute default indexed interface Property Set: %v", err)
 	}
+	row, err := ctx.Variables.Get("row")
+	if err != nil { t.Fatal(err) }
+	rowValue, err := row.Int64()
+	if err != nil || rowValue != 2 { t.Fatalf("ByRef index after Property Set = %v, %v; want 2", row, err) }
 	result, err := ctx.Variables.Get("result")
 	if err != nil {
 		t.Fatal(err)
