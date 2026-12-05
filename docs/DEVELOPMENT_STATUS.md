@@ -1,3 +1,12 @@
+## 2026-12-05 — External Dispatch ByRef alias identity
+
+- Added optional runtime capability `runtime.DispatchReferenceIdentity`. A DispatchReference can now expose a comparable, stable identity so host Automation adapters can recognize aliases even when argument slots use distinct wrapper objects.
+- `externalVariableReference` exposes its underlying interpreter variable cell as that identity. Two parameters bound to the same VBA variable therefore share an identity; distinct variables remain distinct.
+- Added a focused regression test proving identity equality for aliases, inequality for separate variables, and immediate cross-alias read-after-write visibility.
+- Commits: `3162e791b2431336a3b502b8cccd186026ffb9bb` (runtime contract), `0492975a1bad0075350ae8a64cf07ac8e17cbbba` (interpreter identity), `64eaa87bf8f9722c1273eb7127ee8fdfe017bdd8` (test), `0cd5248c2dbab8299dff86856bcc71f1cc1cd498` (formatting).
+- Validation: source and test changes are committed; no local Go test execution is available in this session. Recent GitHub Actions runs have been failing without exposed job steps/log URLs, so test status remains unverified.
+- Next: exercise aliased references through a real external Dispatch invocation, then specify adapter write-back/rollback behavior when an invocation returns an error after mutating ByRef arguments.
+
 ## 2026-12-05 — COM activation HRESULT coverage
 
 - Extended native COM error translation: `E_NOINTERFACE` (`0x80004002`) maps to VBA 430; `REGDB_E_CLASSNOTREG` (`0x80040154`) maps to VBA 429.
