@@ -1195,3 +1195,73 @@ End Sub`
 			first.reads, first.writes, second.reads, second.writes)
 	}
 }
+
+type publicLeaseAcquirePanicCell struct {
+	value Value
+	identity string
+	acquires int
+	releases int
+	panicValue any
+	releaseErr error
+}
+
+func (r *publicLeaseAcquirePanicCell) Read() (Value, error) { return r.value.Clone(), nil }
+func (r *publicLeaseAcquirePanicCell) Write(value Value) error {
+	r.value = value.Clone()
+	return nil
+}
+func (r *publicLeaseAcquirePanicCell) ArgumentReferenceIdentity() string { return r.identity }
+func (r *publicLeaseAcquirePanicCell) AcquireArgumentLease() (func() error, error) {
+	r.acquires++
+	if r.panicValue != nil {
+		panic(r.panicValue)
+	}
+	return func() error {
+		r.releases++
+		return r.releaseErr
+	}, nil
+}
+
+func TestPublicSessionExposesLeaseAcquisitionPanicAndEarlierCleanupFailure(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Update(ByRef first As Long, ByRef second As Long)
+    first = first + 1
+    second = second + 1
+End Sub`
+	if err := session.RegisterModule("PublicLeaseAcquirePanic", source); err != nil {
+		t.Fatal(err)
+	}
+	cleanupFailure := errors.New("public first lease cleanup failed")
+	acquirePanic := errors.New("public second lease acquisition panicked")
+	first := &publicLeaseAcquirePanicCell{
+		value: Long(1), identity: "a:first", releaseErr: cleanupFailure,
+	}
+	second := &publicLeaseAcquirePanicCell{
+		value: Long(2), identity: "z:second", panicValue: acquirePanic,
+	}
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _, _ = session.InvokePublicProcedureWithHostArguments(
+			"PublicLeaseAcquirePanic", "Update",
+			[]HostProcedureArgument{
+				{Name: "first", Value: Long(1), Reference: first},
+				{Name: "second", Value: Long(2), Reference: second},
+			},
+		)
+	}()
+	panicErr, ok := recovered.(*HostArgumentLeaseAcquirePanicError)
+	if !ok {
+		t.Fatalf("recovered panic = %T (%v); want public HostArgumentLeaseAcquirePanicError", recovered, recovered)
+	}
+	if panicErr.Key != "z:second" || !errors.Is(panicErr, acquirePanic) {
+		t.Fatalf("panic key/cause = %q / %v; want z:second and acquisition panic", panicErr.Key, panicErr)
+	}
+	if !errors.Is(panicErr.CleanupError, cleanupFailure) {
+		t.Fatalf("cleanup error = %v; want earlier lease release failure", panicErr.CleanupError)
+	}
+	if first.acquires != 1 || first.releases != 1 || second.acquires != 1 {
+		t.Fatalf("lease acquire/release counts = first %d/%d, second %d; want 1/1 and 1",
+			first.acquires, first.releases, second.acquires)
+	}
+}
