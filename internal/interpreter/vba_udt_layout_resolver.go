@@ -35,7 +35,10 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 		return VBAUDTLayout{}, fmt.Errorf("VBA UDT layout profile: StructAlignment must be between 1 and 16")
 	}
 	for kind, alignment := range profile.FieldAlignment {
-		if kind == runtime.EmptyKind || alignment < 1 || alignment > 16 || alignment&(alignment-1) != 0 {
+		if !isVBAUDTProfileFieldKind(kind) {
+			return VBAUDTLayout{}, fmt.Errorf("VBA UDT layout profile: %s is not a supported scalar or fixed String field kind", kind)
+		}
+		if alignment < 1 || alignment > 16 || alignment&(alignment-1) != 0 {
 			return VBAUDTLayout{}, fmt.Errorf("VBA UDT layout profile: alignment for %s must be a power of two from 1 through 16 (got %d)", kind, alignment)
 		}
 	}
@@ -269,3 +272,14 @@ func VBAUDTScalarAlignmentProfile(structAlignment int, alignments map[runtime.Ki
 	return VBAUDTLayoutProfile{FieldAlignment: copied, StructAlignment: structAlignment}
 }
 
+
+
+// isVBAUDTProfileFieldKind restricts profile keys to field kinds for which
+// this interpreter has an explicit fixed-width record representation.
+func isVBAUDTProfileFieldKind(kind runtime.Kind) bool {
+	if kind == runtime.StringKind {
+		return true
+	}
+	_, err := vbaFileValueSize(kind)
+	return err == nil
+}
