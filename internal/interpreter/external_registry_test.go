@@ -3104,3 +3104,57 @@ func TestExternalMultiIndexSetterEvaluatesNamedIndicesOnceInSourceOrderBeforeRHS
 		t.Fatalf("source expressions evaluated %v times, want exactly 3", sequence)
 	}
 }
+
+
+func TestExternalMultiIndexSetterPreflightRejectsBeforeAllSideEffects(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-MULTI-INDEX-PREFLIGHT}", Version: "1.0", LCID: "0"},
+		Name: "ExternalMultiIndexPreflight",
+		Types: []typelib.Type{
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "row", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	for _, source := range []string{
+		"items(row:=NextRow(), unknown:=NextColumn()) = NextValue()",
+		"items(row:=NextRow(), NextColumn()) = NextValue()",
+		"items(row:=NextRow(), ROW:=NextColumn()) = NextValue()",
+		"items(column:=NextColumn(), row:=NextRow(), row:=NextValue()) = 0",
+	} {
+		t.Run(source, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+			host := &defaultAutomationCollection{}
+			if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+			if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil { t.Fatal(err) }
+			module := &ast.Module{Declarations: []ast.Declaration{
+				procedure("NextRow", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+					"sequence = sequence + 1\nNextRow = sequence"),
+				procedure("NextColumn", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+					"sequence = sequence + 1\nNextColumn = sequence"),
+				procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+					"sequence = sequence + 1\nNextValue = sequence"),
+			}}
+			if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+			if err := ctx.Execute(parseStatementsForContext(source)); err == nil {
+				t.Fatal("expected malformed multi-index setter call to be rejected")
+			}
+			sequence, err := ctx.Resolve("sequence")
+			if err != nil { t.Fatal(err) }
+			if got, _ := sequence.Int64(); got != 0 {
+				t.Fatalf("malformed call evaluated an index or RHS expression: sequence=%v, want 0", sequence)
+			}
+			if len(host.requests) != 0 {
+				t.Fatalf("malformed call reached Host dispatch: %#v", host.requests)
+			}
+		})
+	}
+}
