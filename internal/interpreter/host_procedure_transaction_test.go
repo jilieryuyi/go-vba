@@ -1545,6 +1545,7 @@ type atomicHostTransactionCoordinator struct {
 	commitErr error
 	readArrayErr error
 	stageArrayErr error
+	contextValues []any
 	beginCalls int
 	commitCalls int
 	rollbackCalls int
@@ -1552,9 +1553,12 @@ type atomicHostTransactionCoordinator struct {
 	lastLocations []string
 }
 
+type hostTransactionContextKey struct{}
+
 func (c *atomicHostTransactionCoordinator) Identity() string { return "atomic-host-coordinator" }
-func (c *atomicHostTransactionCoordinator) Begin(_ context.Context, domain string, locations []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
+func (c *atomicHostTransactionCoordinator) Begin(ctx context.Context, domain string, locations []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
 	if domain != "workbook-1" { return nil, fmt.Errorf("unexpected domain %q", domain) }
+	c.contextValues = append(c.contextValues, ctx.Value(hostTransactionContextKey{}))
 	c.beginCalls++
 	staged := make(map[string]runtime.Variant)
 	allowed := make(map[string]bool)
@@ -1574,12 +1578,14 @@ type atomicHostTransaction struct {
 	stagedArrayMetadata map[string]runtime.ArrayArgumentMetadata
 }
 
-func (tx *atomicHostTransaction) Read(_ context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
+func (tx *atomicHostTransaction) Read(ctx context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
+	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
 	if !tx.allowed[location.Identity] { return runtime.Variant{}, fmt.Errorf("undeclared location %q", location.Identity) }
 	if value, ok := tx.staged[location.Identity]; ok { return value.Clone(), nil }
 	return tx.owner.values[location.Identity].Clone(), nil
 }
-func (tx *atomicHostTransaction) Stage(_ context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
+func (tx *atomicHostTransaction) Stage(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
+	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
 	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
 	tx.staged[location.Identity] = value.Clone()
 	return nil
@@ -1596,7 +1602,8 @@ func (tx *atomicHostTransaction) StageArray(_ context.Context, location runtime.
 	tx.stagedArrayMetadata[location.Identity] = metadata.Clone()
 	return nil
 }
-func (tx *atomicHostTransaction) Commit(context.Context) error {
+func (tx *atomicHostTransaction) Commit(ctx context.Context) error {
+	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
 	tx.owner.commitCalls++
 	if tx.owner.commitErr != nil { return tx.owner.commitErr }
 	for identity, value := range tx.staged { tx.owner.values[identity] = value.Clone() }
@@ -1914,4 +1921,62 @@ func TestHostProcedureRollsBackWhenTransactionalArrayStageFails(t *testing.T) {
 	gotBounds, boundsErr := coordinator.arrayValues["array-A1"].ArrayBounds()
 	if boundsErr != nil || !reflect.DeepEqual(gotBounds, bounds) { t.Fatalf("array value changed after StageArray failure: %#v, %v", gotBounds, boundsErr) }
 	if !reflect.DeepEqual(coordinator.arrayMetadata["array-A1"].Bounds, bounds) { t.Fatalf("array metadata changed after StageArray failure: %#v", coordinator.arrayMetadata["array-A1"].Bounds) }
+}
+
+
+func TestHostProcedureTransactionReceivesCallerContext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:"HostTransactionContext", Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name:"value", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	coordinator := &atomicHostTransactionCoordinator{values:map[string]runtime.Variant{"cell-A1":runtime.Long(10)}}
+	reference := &atomicHostTransactionReference{
+		coordinator:coordinator, domain:"workbook-1",
+		location:runtime.HostArgumentTransactionLocation{Identity:"cell-A1", Handle:"opaque:cell-A1"},
+	}
+	marker := &struct{ value string }{value:"request-42"}
+	callContext := context.WithValue(context.Background(), hostTransactionContextKey{}, marker)
+	_, _, err := ctx.InvokePublicProcedureWithHostArgumentsContext(callContext, "HostTransactionContext", "Increment", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	if err != nil { t.Fatalf("context-aware invocation: %v", err) }
+	if len(coordinator.contextValues) != 4 {
+		t.Fatalf("context observed by Begin/Read/Stage/Commit = %d, want 4", len(coordinator.contextValues))
+	}
+	for i, got := range coordinator.contextValues {
+		if got != marker { t.Fatalf("transaction operation %d received context value %#v, want marker", i, got) }
+	}
+}
+
+func TestHostProcedureContextCanceledBeforeBeginDoesNotOpenTransaction(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:"HostTransactionCanceledContext", Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name:"value", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	coordinator := &atomicHostTransactionCoordinator{values:map[string]runtime.Variant{"cell-A1":runtime.Long(10)}}
+	reference := &atomicHostTransactionReference{
+		coordinator:coordinator, domain:"workbook-1",
+		location:runtime.HostArgumentTransactionLocation{Identity:"cell-A1", Handle:"opaque:cell-A1"},
+	}
+	callContext, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, _, err := ctx.InvokePublicProcedureWithHostArgumentsContext(callContext, "HostTransactionCanceledContext", "Increment", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	if !errors.Is(err, context.Canceled) { t.Fatalf("error = %v, want context.Canceled", err) }
+	if coordinator.beginCalls != 0 || coordinator.commitCalls != 0 {
+		t.Fatalf("canceled invocation opened transaction: Begin=%d Commit=%d", coordinator.beginCalls, coordinator.commitCalls)
+	}
 }
