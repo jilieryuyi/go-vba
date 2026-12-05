@@ -8867,3 +8867,5 @@
 - Implementation reuses the chained receiver evaluation added in the preceding batch; no separate setter path or duplicate Office object model was introduced.
 - Test commit: `25da4332bbee60c72d8f1b90de3401d48c84f9d5`.
 - Verification: awaiting usable CI execution evidence; prior jobs have reported failure without steps/logs, so no test-pass claim is made.
+
+- Extended the chained PutRef regression to verify `Set ... = Nothing` also dispatches through Property PutRef and preserves the `Nothing` Variant rather than attempting scalar conversion. Follow-up test commit: `c73f3acb6f13b531c5240c1b2fda57b7b925bbb1`.
