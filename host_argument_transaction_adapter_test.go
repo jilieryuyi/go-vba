@@ -25,6 +25,7 @@ type bridgeTestCoordinator struct {
 	identityCalls int
 	identity string
 	transaction *bridgeTestTransaction
+	beginErr error
 	domain string
 	locations []HostArgumentLocation
 }
@@ -37,7 +38,7 @@ func (c *bridgeTestCoordinator) Identity() string {
 func (c *bridgeTestCoordinator) Begin(_ context.Context, domain string, locations []HostArgumentLocation) (HostArgumentTransaction, error) {
 	c.domain = domain
 	c.locations = append([]HostArgumentLocation(nil), locations...)
-	return c.transaction, nil
+	return c.transaction, c.beginErr
 }
 
 type bridgeTestTransaction struct {
@@ -404,4 +405,21 @@ func TestPublicHostArrayTransactionAdapterBridgesValueAndMetadata(t *testing.T) 
 	if transaction.stageLocation.Handle() != handle || len(transaction.stagedArrayMetadata.Bounds) != 1 {
 		t.Fatal("array stage did not preserve opaque location or metadata")
 	}
+}
+
+func TestPublicHostTransactionAdapterPreservesPartialTransactionOnBeginError(t *testing.T) {
+	beginFailure := errors.New("partial initialization failed")
+	location, err := NewHostArgumentLocation("sheet1!A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	transaction := &bridgeTestTransaction{readValue: Long(12)}
+	coordinator := &bridgeTestCoordinator{transaction: transaction, beginErr: beginFailure}
+	reference := &bridgeTestReference{coordinator: coordinator, location: location}
+	adapted, err := adaptPublicHostArgumentReference(reference)
+	if err != nil { t.Fatalf("adapt reference: %v", err) }
+	descriptor, err := adapted.(runtime.HostArgumentTransactionReference).HostArgumentTransactionDescriptor()
+	if err != nil { t.Fatalf("descriptor: %v", err) }
+	tx, beginErr := descriptor.Coordinator.Begin(context.Background(), descriptor.DomainIdentity, []runtime.HostArgumentTransactionLocation{descriptor.Location})
+	if !errors.Is(beginErr, beginFailure) { t.Fatalf("Begin error = %v, want original error", beginErr) }
+	if tx == nil { t.Fatal("Begin discarded the non-nil partial transaction handle") }
+	if err := tx.Close(); err != nil { t.Fatalf("close partial transaction: %v", err) }
 }
