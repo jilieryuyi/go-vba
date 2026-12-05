@@ -8970,3 +8970,10 @@ Next: integrate array descriptors into semantic declaration indexing. Fixed arra
 - CI status: not yet verified; no test pass is claimed.
 
 Next: consume `ResolveArrayTypeDescriptor` in semantic declaration diagnostics and runtime registration preflight. Extend constant evaluation to named Const references and arithmetic expressions only through the existing safe constant-expression evaluator; do not execute arbitrary expressions during declaration analysis. Then validate `ReDim` rank and element identity before runtime mutation.
+
+
+## 2026-12-05 — Module option index field correction
+
+- Follow-up source inspection caught that the module-options map initializer and population had been added without the corresponding `ProjectScopes` struct field. Added the missing field before considering the change complete.
+- Commit: `dd92049a302cb9cf30facb24c1fce995c93e1aa2`.
+- CI for the prior commit returned no test steps; rerun requested. The corrected commit still requires CI execution evidence.
