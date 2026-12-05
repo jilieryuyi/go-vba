@@ -14,6 +14,23 @@ const (
 	ImplTypeFlagDefaultVTable uint16 = 0x8
 )
 
+// FUNCFLAGS values from OLE Automation. FunctionFlags retains the raw bitset.
+const (
+	FuncFlagRestricted    uint16 = 0x0001
+	FuncFlagSource        uint16 = 0x0002
+	FuncFlagBindable      uint16 = 0x0004
+	FuncFlagRequestEdit   uint16 = 0x0008
+	FuncFlagDisplayBind   uint16 = 0x0010
+	FuncFlagDefaultBind   uint16 = 0x0020
+	FuncFlagHidden        uint16 = 0x0040
+	FuncFlagUsesGetLastError uint16 = 0x0080
+	FuncFlagDefaultCollelem uint16 = 0x0100
+	FuncFlagUIDefault     uint16 = 0x0200
+	FuncFlagNonBrowsable  uint16 = 0x0400
+	FuncFlagReplaceable   uint16 = 0x0800
+	FuncFlagImmediateBind uint16 = 0x1000
+)
+
 // VARFLAGS values from OLE Automation. Raw bits are also retained on Variable.
 const (
 	VarFlagReadOnly        uint16 = 0x0001
@@ -143,8 +160,8 @@ func ImportLibrary(descriptor LibraryDescriptor) (*Library, error) {
 			Kind: source.Kind,
 			GUID: source.GUID,
 			BaseType: source.BaseType,
-			Hidden: source.Hidden,
-			Restricted: source.Restricted,
+			Hidden: source.Hidden || source.FunctionFlags&FuncFlagHidden != 0,
+			Restricted: source.Restricted || source.FunctionFlags&FuncFlagRestricted != 0,
 			SourceInterface: source.SourceInterface,
 			Members: importMembers(source.Members),
 			Variables: importVariables(source.Variables),
