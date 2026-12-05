@@ -1,3 +1,14 @@
+## 2026-12-06 — Property accessor signature validation
+
+- [x] Validate Property Get parameter signatures with shared declaration rules at class registration.
+- [x] Validate Property Let/Set signatures including the final assigned-value parameter.
+- [x] Reject duplicate parameter names across setter index/value slots case-insensitively.
+- [x] Add class registration and focused signature regression tests.
+- [ ] Execute focused tests, full Go 1.23 suite, race detector, and vet on a functioning runner.
+- [ ] Diagnose GitHub Actions jobs that report failure without step/log metadata.
+
+---
+
 ## 2026-12-06 — Procedure parameter signature validation
 
 - [x] Reject case-insensitive duplicate parameter names at runtime declaration validation.
