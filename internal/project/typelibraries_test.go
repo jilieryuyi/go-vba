@@ -290,3 +290,58 @@ func TestProjectGraphMemoizesTransitiveTypeLibraryLookups(t *testing.T) {
 		t.Fatal("projects must not retain provider-owned library pointers")
 	}
 }
+
+
+func TestProjectGraphMemoizesTransitiveTypeLibraryFailuresAtomically(t *testing.T) {
+	root, _ := New("Root")
+	child, _ := New("Child")
+	if err := root.AddProjectReference("Child", child); err != nil {
+		t.Fatal(err)
+	}
+
+	rootID := typelib.Identity{GUID: "{GRAPH-FAIL-ROOT}", Version: "1", LCID: "0"}
+	childID := typelib.Identity{GUID: "{GRAPH-FAIL-CHILD}", Version: "1", LCID: "0"}
+	missingID := typelib.Identity{GUID: "{GRAPH-FAIL-SHARED}", Version: "1", LCID: "0"}
+	rootLibrary := &typelib.Library{Identity: rootID, Name: "RootLibrary", References: []typelib.Identity{missingID}}
+	childLibrary := &typelib.Library{Identity: childID, Name: "ChildLibrary", References: []typelib.Identity{missingID}}
+	rootOriginal := &typelib.Library{Identity: typelib.Identity{GUID: "{ROOT-ORIGINAL}"}, Name: "RootOriginal"}
+	childOriginal := &typelib.Library{Identity: typelib.Identity{GUID: "{CHILD-ORIGINAL}"}, Name: "ChildOriginal"}
+	root.TypeLibraries = []*typelib.Library{rootOriginal}
+	child.TypeLibraries = []*typelib.Library{childOriginal}
+
+	for _, item := range []struct {
+		project *Project
+		name    string
+		id      typelib.Identity
+	}{
+		{root, "RootLibrary", rootID},
+		{child, "ChildLibrary", childID},
+	} {
+		if err := item.project.AddReference(Reference{
+			Name: item.name, GUID: item.id.GUID, Version: item.id.Version, LCID: item.id.LCID,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	expected := errors.New("shared dependency unavailable")
+	provider := &countingTypeLibraryProvider{
+		libraries: map[string]*typelib.Library{
+			rootID.Key(): rootLibrary, childID.Key(): childLibrary,
+		},
+		calls: make(map[string]int),
+		errs:  map[string]error{missingID.Key(): expected},
+	}
+	if err := root.ResolveTypeLibrariesGraph(context.Background(), provider); !errors.Is(err, expected) {
+		t.Fatalf("resolution error = %v, want %v", err, expected)
+	}
+	if got := provider.calls[missingID.Key()]; got != 1 {
+		t.Fatalf("shared missing dependency provider calls = %d, want 1", got)
+	}
+	if len(root.TypeLibraries) != 1 || root.TypeLibraries[0] != rootOriginal {
+		t.Fatal("failed graph resolution changed the root project's libraries")
+	}
+	if len(child.TypeLibraries) != 1 || child.TypeLibraries[0] != childOriginal {
+		t.Fatal("failed graph resolution changed the child project's libraries")
+	}
+}
