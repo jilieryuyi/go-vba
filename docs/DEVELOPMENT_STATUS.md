@@ -10256,3 +10256,13 @@ Next: finish cross-library property type comparison and parameter parity, then a
 - CI remains inconclusive: Actions job results have no step/log data; local gofmt/tests/vet were not run.
 
 Next: fixture-based import round trips and additional property index parameter edge cases.
+
+
+## 2026-12-05 — Provider-aware property index alias identity
+
+- `ValidateWithProvider` now resolves each source-visible index parameter in Property Get/Let/Set families through the Type Library provider and compares canonical library-qualified identities.
+- This closes a validation gap where structural validation intentionally deferred cross-library alias comparisons but provider-aware validation previously checked only the Property Get/Let value type.
+- Added `TestValidateWithProviderResolvesPropertyIndexAliases` for two aliases resolving to the same external interface and for aliases resolving to different external interfaces.
+- Implementation commit: `06ab1319f4ce5d794f4a0d189b8c7fa6ec585e86`; regression commit: `2e2db58bd58c60d30f20834a7560e847dfe631bf`.
+- Verification: Actions run #7584 is queued for the regression commit. No test-pass claim is made until a runner executes the Go steps.
+- Next: add fixture-based import round trips for FUNCDESC/PARAMDESC/VARDESC metadata, then run formatting, focused tests, full tests, race, and vet on a functioning runner.
