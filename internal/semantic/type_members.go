@@ -142,6 +142,55 @@ func (p *ProjectScopes) ResolveUDTFieldPath(moduleName, typeName string, fields 
 	return result, nil
 }
 
+// ErrInvalidUDTArrayIndex indicates that an indexed UDT array field access
+// does not satisfy the array declaration's rank or statically known bounds.
+var ErrInvalidUDTArrayIndex = errors.New("invalid user-defined Type array index")
+
+// ResolveUDTArrayFieldPath resolves an indexed array field followed by optional
+// nested UDT fields, for example Order.Lines(0).Product.Code. The index
+// expressions are not evaluated; literal integer indices are checked against
+// fixed bounds while non-constant expressions are left for runtime evaluation.
+func (p *ProjectScopes) ResolveUDTArrayFieldPath(moduleName, typeName, arrayFieldName string, indices []ast.Expression, nestedFields ...string) (UDTFieldResolution, error) {
+	if p == nil || len(indices) == 0 {
+		return UDTFieldResolution{}, fmt.Errorf("%w: at least one index is required", ErrInvalidUDTArrayIndex)
+	}
+	arrayField, err := p.ResolveUDTFieldPath(moduleName, typeName, arrayFieldName)
+	if err != nil {
+		return UDTFieldResolution{}, err
+	}
+	if arrayField.Array == nil {
+		return UDTFieldResolution{}, fmt.Errorf("%w: %s is not an array field", ErrInvalidUDTArrayIndex, arrayFieldName)
+	}
+	shape := arrayField.Array
+	if !shape.Dynamic && len(indices) != shape.Rank {
+		return UDTFieldResolution{}, fmt.Errorf("%w: %s expects %d indices, got %d", ErrInvalidUDTArrayIndex, arrayFieldName, shape.Rank, len(indices))
+	}
+	if shape.Dynamic && shape.Rank > 0 && len(indices) != shape.Rank {
+		return UDTFieldResolution{}, fmt.Errorf("%w: %s expects %d indices, got %d", ErrInvalidUDTArrayIndex, arrayFieldName, shape.Rank, len(indices))
+	}
+	for dimension, expression := range indices {
+		if expression == nil {
+			return UDTFieldResolution{}, fmt.Errorf("%w: index %d is nil", ErrInvalidUDTArrayIndex, dimension+1)
+		}
+		if dimension >= len(shape.Bounds) {
+			continue
+		}
+		if value, constant := constantIntegerExpression(expression); constant {
+			bounds := shape.Bounds[dimension]
+			if value < bounds.Lower || value > bounds.Upper {
+				return UDTFieldResolution{}, fmt.Errorf("%w: index %d value %d is outside %d To %d", ErrInvalidUDTArrayIndex, dimension+1, value, bounds.Lower, bounds.Upper)
+			}
+		}
+	}
+	if len(nestedFields) == 0 {
+		return arrayField, nil
+	}
+	if arrayField.Type.Kind != UserDefinedType {
+		return UDTFieldResolution{}, fmt.Errorf("%w: array element type %s is not a user-defined Type", ErrInvalidUDTArrayIndex, arrayField.Type.Name)
+	}
+	return p.ResolveUDTFieldPath(arrayField.Field.ModuleName, arrayField.Type.Name, nestedFields...)
+}
+
 // ResolveUDTField resolves a field declared by a visible user-defined Type.
 // Fields are read from the declaration AST so this also works for UDTs imported
 // from another loaded project without copying their type scopes.
