@@ -3914,3 +3914,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Assert the call is rejected with `ErrUnsupportedArgument` before scalar Read/Write, array metadata sampling, versioned array snapshot, or CAS write-back.
 - [ ] Add explicit typed-scalar alias tests (Integer/Long, Enum/Long, object/interface) and confirm the declaration-key policy matches VBA compatibility requirements.
 - [ ] Run focused and full Go tests on a functioning runner.
+
+
+## 2026-12-06 — Scalar alias declaration compatibility
+
+- [x] Add invocation-level coverage for two Host ByRef scalar parameters sharing one storage identity with matching Long declarations; assert one canonical Host read.
+- [x] Add invocation-level rejection coverage for Integer/Long and Variant/Long aliases; assert rejection occurs before Host reads or writes.
+- [ ] Extend declaration matrix to Enum, UDT, fixed-length String, and object/interface declarations before revisiting the compatibility policy.
+- [x] Add an external adapter conformance test: when one member of a two-location transaction has a stale version, Commit publishes neither staged location.
+- [ ] Execute focused interpreter and external conformance tests plus the full Go suite on a functioning runner.
