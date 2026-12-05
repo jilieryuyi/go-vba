@@ -180,6 +180,12 @@ func Array(values []Value) Value {
 	return Value{inner: runtime.Array(publicValues(values))}
 }
 
+// UnallocatedArrayWithDefault constructs an unallocated dynamic array while
+// preserving its declared element default for later ReDim operations.
+func UnallocatedArrayWithDefault(initial Value) Value {
+	return Value{inner: runtime.UnallocatedArrayWithDefault(initial.inner)}
+}
+
 // ArrayWithBounds constructs a Variant array with explicit inclusive bounds.
 func ArrayWithBounds(bounds []ArrayBound, initial Value) (Value, error) {
 	internalBounds := make([]runtime.ArrayBound, len(bounds))
