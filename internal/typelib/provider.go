@@ -277,6 +277,105 @@ func FindInterfaceMembers(members []InterfaceMember, name string, invokeKind Inv
 	return matches
 }
 
+
+// InterfaceMemberQuery describes the metadata constraints used to bind an
+// interface member. Name and DISPID may be combined; InvokeKind narrows a
+// method/property accessor when the caller knows the invocation form.
+type InterfaceMemberQuery struct {
+	Name       string
+	DISPID     *int32
+	InvokeKind InvokeKind
+}
+
+// ResolveInterfaceMemberCandidates returns every declaration matching query.
+// It never applies an implicit derived-over-base preference: COM interfaces
+// can expose distinct declarations with the same name or DISPID.
+func ResolveInterfaceMemberCandidates(members []InterfaceMember, query InterfaceMemberQuery) ([]InterfaceMember, error) {
+	name := strings.TrimSpace(query.Name)
+	if name == "" && query.DISPID == nil {
+		return nil, fmt.Errorf("interface member query requires a name or DISPID")
+	}
+	matches := make([]InterfaceMember, 0)
+	for _, candidate := range members {
+		if name != "" && !strings.EqualFold(candidate.Member.Name, name) {
+			continue
+		}
+		if query.DISPID != nil && (!candidate.Member.HasDISPID || candidate.Member.DISPID != *query.DISPID) {
+			continue
+		}
+		if query.InvokeKind != "" && candidate.Member.InvokeKind != query.InvokeKind {
+			continue
+		}
+		matches = append(matches, candidate)
+	}
+	return matches, nil
+}
+
+// ResolveInterfaceMember requires a unique candidate. A missing or ambiguous
+// result is an error so the compiler/runtime cannot silently bind the wrong
+// declaration.
+func ResolveInterfaceMember(members []InterfaceMember, query InterfaceMemberQuery) (InterfaceMember, error) {
+	matches, err := ResolveInterfaceMemberCandidates(members, query)
+	if err != nil {
+		return InterfaceMember{}, err
+	}
+	if len(matches) == 0 {
+		return InterfaceMember{}, fmt.Errorf("interface member was not found")
+	}
+	if len(matches) > 1 {
+		return InterfaceMember{}, fmt.Errorf("interface member query is ambiguous: %d declarations match", len(matches))
+	}
+	return matches[0], nil
+}
+
+// ValidateInterfaceMemberFamilies checks the accessor metadata grouped by
+// declaring interface and case-insensitive member name. It intentionally
+// validates each declaration family independently, not across inheritance
+// boundaries where a derived interface may introduce a separate member.
+func ValidateInterfaceMemberFamilies(members []InterfaceMember) error {
+	type family struct {
+		identity string
+		name string
+		entries []Member
+	}
+	families := make(map[string]*family)
+	for _, item := range members {
+		key := item.DeclaringType.Key() + "|" + strings.ToLower(strings.TrimSpace(item.Member.Name))
+		current := families[key]
+		if current == nil {
+			current = &family{identity: item.DeclaringType.Key(), name: item.Member.Name}
+			families[key] = current
+		}
+		current.entries = append(current.entries, item.Member)
+	}
+	for _, current := range families {
+		var hasDISPID bool
+		var dispid int32
+		seenInvoke := make(map[InvokeKind]bool)
+		for _, member := range current.entries {
+			if member.Kind == MemberProperty {
+				if member.InvokeKind != InvokePropertyGet && member.InvokeKind != InvokePropertyPut && member.InvokeKind != InvokePropertyPutRef {
+					return fmt.Errorf("property %q on %q has invalid invocation kind %q", current.name, current.identity, member.InvokeKind)
+				}
+			} else if member.Kind == MemberMethod && member.InvokeKind != InvokeMethod {
+				return fmt.Errorf("method %q on %q has invalid invocation kind %q", current.name, current.identity, member.InvokeKind)
+			}
+			if member.HasDISPID {
+				if hasDISPID && dispid != member.DISPID {
+					return fmt.Errorf("accessors for %q on %q have conflicting DISPIDs %d and %d", current.name, current.identity, dispid, member.DISPID)
+				}
+				hasDISPID = true
+				dispid = member.DISPID
+			}
+			if seenInvoke[member.InvokeKind] {
+				return fmt.Errorf("member %q on %q has duplicate %q declarations", current.name, current.identity, member.InvokeKind)
+			}
+			seenInvoke[member.InvokeKind] = true
+		}
+	}
+	return nil
+}
+
 func loadReferencedLibrary(ctx context.Context, provider Provider, owner *Library, identity Identity) (*Library, error) {
 	if owner == nil {
 		return nil, fmt.Errorf("declaring type library is nil")
