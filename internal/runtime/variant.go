@@ -247,41 +247,9 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 		return fmt.Errorf("VBA array storage is inconsistent with its bounds")
 	}
 	if v.arrayDefault != nil {
-		// Declaration-bearing element types (UDTs, Enum values, and arrays
-		// containing either) require graph validation before any write. Keep
-		// this ahead of scalar conversion so nested array declarations are
-		// never accidentally treated as ordinary Variant coercions.
-		if enumName, enumIdentity, isEnum := v.arrayDefault.EnumType(); isEnum && value.Kind() == LongKind {
-			if _, gotIdentity, tagged := value.EnumType(); tagged {
-				if gotIdentity != enumIdentity {
-					return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
-				}
-			} else {
-				value, err = value.WithEnumType(enumName, enumIdentity)
-				if err != nil {
-					return err
-				}
-			}
-		}
-		if hasDeclaredIdentity(*v.arrayDefault) {
-			if err := validateUDTIdentityGraph(*v.arrayDefault, value); err != nil {
-				return err
-			}
-		} else {
-			switch v.arrayDefault.Kind() {
-			case NothingKind:
-				if value.Kind() != ObjectKind && value.Kind() != NothingKind {
-					return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
-				}
-			case EmptyKind, MissingKind:
-				// Variant arrays preserve the incoming subtype.
-			default:
-				converted, err := Convert(value, v.arrayDefault.Kind())
-				if err != nil {
-					return err
-				}
-				value = converted
-			}
+		value, err = coerceDeclaredValue(*v.arrayDefault, value)
+		if err != nil {
+			return err
 		}
 	}
 	v.array[offset] = value.Clone()
@@ -300,6 +268,82 @@ func hasDeclaredIdentity(value Variant) bool {
 		return isEnum
 	}
 	return false
+}
+
+// coerceDeclaredValue applies a declaration's assignment rules recursively.
+// It is used at mutation boundaries so nested arrays and UDT fields cannot
+// bypass scalar conversion or declaration-identity checks.
+func coerceDeclaredValue(expected, actual Variant) (Variant, error) {
+	mismatch := func() (Variant, error) {
+		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+	}
+	switch expected.Kind() {
+	case UserDefinedKind:
+		if err := validateUDTIdentityGraph(expected, actual); err != nil {
+			return Variant{}, err
+		}
+		out := actual.Clone()
+		for expectedName, expectedField := range expected.fields {
+			actualName := ""
+			for candidate := range out.fields {
+				if strings.EqualFold(candidate, expectedName) {
+					actualName = candidate
+					break
+				}
+			}
+			if actualName == "" {
+				return mismatch()
+			}
+			coerced, err := coerceDeclaredValue(expectedField, out.fields[actualName])
+			if err != nil {
+				return Variant{}, err
+			}
+			out.fields[actualName] = coerced
+		}
+		return out, nil
+	case ArrayKind:
+		if actual.Kind() != ArrayKind {
+			return mismatch()
+		}
+		out := actual.Clone()
+		if expected.arrayDefault != nil {
+			for i := range out.array {
+				coerced, err := coerceDeclaredValue(*expected.arrayDefault, out.array[i])
+				if err != nil {
+					return Variant{}, fmt.Errorf("array element %d: %w", i, err)
+				}
+				out.array[i] = coerced
+			}
+			out.arrayDefault = variantPointer(*expected.arrayDefault)
+		}
+		return out, nil
+	case LongKind:
+		if enumName, enumIdentity, isEnum := expected.EnumType(); isEnum {
+			converted, err := Convert(actual, LongKind)
+			if err != nil {
+				return Variant{}, err
+			}
+			if gotName, gotIdentity, tagged := converted.EnumType(); tagged {
+				if gotIdentity != enumIdentity || !strings.EqualFold(gotName, enumName) {
+					return mismatch()
+				}
+			} else {
+				converted, err = converted.WithEnumType(enumName, enumIdentity)
+				if err != nil {
+					return Variant{}, err
+				}
+			}
+			return converted, nil
+		}
+	case NothingKind:
+		if actual.Kind() != ObjectKind && actual.Kind() != NothingKind {
+			return mismatch()
+		}
+		return actual.Clone(), nil
+	case EmptyKind, MissingKind:
+		return actual.Clone(), nil
+	}
+	return Convert(actual, expected.Kind())
 }
 
 func validateUDTIdentityGraph(expected, actual Variant) error {
@@ -555,9 +599,11 @@ func (v *Variant) SetField(name string, value Variant) error {
 			// of UDT values. Preserve the declaration identity at this mutation
 			// boundary just as SetArrayAt does for array elements.
 			if expected.Kind() == UserDefinedKind || expected.Kind() == ArrayKind {
-				if err := validateUDTIdentityGraph(expected, value); err != nil {
+				coerced, err := coerceDeclaredValue(expected, value)
+				if err != nil {
 					return err
 				}
+				value = coerced
 			} else if enumName, enumIdentity, isEnum := expected.EnumType(); isEnum {
 				if value.Kind() != LongKind {
 					return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
