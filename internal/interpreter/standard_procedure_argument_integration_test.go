@@ -3912,3 +3912,46 @@ func TestStandardProcedureOptionalDefaultUsesDeclaringModuleVariableScope(t *tes
 		t.Fatalf("declaring module seed = %v, %v; want 40", moduleSeed, convErr)
 	}
 }
+
+
+// A failing default expression must not leave the evaluator switched into
+// the declaring module's environment.
+func TestStandardProcedureOptionalDefaultErrorRestoresCallerScope(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("seed", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "OptionalDefaultErrorOwner",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("DefaultValue", ast.FunctionProcedure, []*ast.Parameter{{
+				Name: "fallback", Passing: ast.ByVal, Optional: true,
+				Default: parseExpressionForContext("missingName + 2"),
+				Type: &ast.TypeReference{Name: "Long"},
+			}}, &ast.TypeReference{Name: "Long"}, "DefaultValue = fallback"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	callerVariables := ctx.Variables
+	callerModule := ctx.currentModule
+
+	if _, err := ctx.Evaluate(parseExpressionForContext("DefaultValue()")); err == nil {
+		t.Fatal("expected the unresolved identifier in the Optional default to fail")
+	}
+	if ctx.Variables != callerVariables {
+		t.Fatal("failed Optional default evaluation did not restore caller Variables")
+	}
+	if ctx.currentModule != callerModule {
+		t.Fatal("failed Optional default evaluation did not restore caller currentModule")
+	}
+	seed, err := ctx.Evaluate(parseExpressionForContext("seed"))
+	if err != nil {
+		t.Fatalf("resolve caller variable after failed call: %v", err)
+	}
+	if got, convErr := seed.Int64(); convErr != nil || got != 7 {
+		t.Fatalf("caller seed after failed call = %v, %v; want 7", seed, convErr)
+	}
+}
