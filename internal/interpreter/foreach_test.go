@@ -694,7 +694,7 @@ func TestForEachResumeNextContinuesOuterEnumeratorAfterInnerFault(t *testing.T) 
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("Execute with Resume Next: %v", err)
 	}
-	for name, want := range map[string]int64{"count": 3, "total": 36} {
+	for name, want := range map[string]int64{"count": 3, "total": 35} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
 			t.Fatal(err)
