@@ -23,7 +23,7 @@ func TestDescribeHostArgumentTransactionReferenceReturnsValidatedDescriptor(t *t
 	if descriptor.Location.Handle() != "opaque-cell" { t.Fatal("opaque handle changed") }
 }
 
-type invalidDescriptorReference struct {
+type plainHostReference struct{}\nfunc (plainHostReference) Read() (govba.Value, error) { return govba.Long(1), nil }\nfunc (plainHostReference) Write(govba.Value) error { return nil }\n\ntype invalidDescriptorReference struct {
 	externalTransactionReference
 	panicOnDescribe bool
 }
@@ -45,7 +45,7 @@ func TestDescribeHostArgumentTransactionReferenceRejectsInvalidDescriptors(t *te
 		name string
 		ref govba.HostArgumentReference
 	}{
-		{name:"missing capability", ref: &externalTransactionReference{}},
+		{name:"missing capability", ref: plainHostReference{}},
 		{name:"empty domain", ref: &invalidDescriptorReference{externalTransactionReference: externalTransactionReference{coordinator: externalTransactionCoordinator{}, location: location}}},
 		{name:"empty coordinator identity", ref: &invalidDescriptorReference{externalTransactionReference: externalTransactionReference{coordinator: emptyIdentityCoordinator{}, domain:"doc", location:location}}},
 		{name:"descriptor panic", ref: &invalidDescriptorReference{externalTransactionReference: externalTransactionReference{coordinator: externalTransactionCoordinator{}, domain:"doc", location:location}, panicOnDescribe:true}},
