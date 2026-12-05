@@ -34,8 +34,10 @@ func (host *returningWidgetHost) InvokeDispatch(request runtime.DispatchRequest)
 	switch {
 	case strings.EqualFold(request.MemberName, "GetChild"):
 		return runtime.ObjectValue(host.child), nil
-	case strings.EqualFold(request.MemberName, "GetOptionalChild"):
+	case strings.EqualFold(request.MemberName, "GetOptionalChild"), strings.EqualFold(request.MemberName, "OptionalChild"):
 		return runtime.Nothing(), nil
+	case strings.EqualFold(request.MemberName, "Child"):
+		return runtime.ObjectValue(host.child), nil
 	default:
 		return runtime.Variant{}, ErrUnsupportedMember
 	}
@@ -52,6 +54,8 @@ func TestExternalDispatchProjectsObjectReturnToDeclaredInterface(t *testing.T) {
 				Members: []typelib.Member{
 					{Name: "GetChild", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, ReturnType: "IChild"},
 					{Name: "GetOptionalChild", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, ReturnType: "IChild"},
+					{Name: "Child", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "IChild"},
+					{Name: "OptionalChild", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "IChild"},
 				},
 			},
 			{
@@ -91,6 +95,19 @@ func TestExternalDispatchProjectsObjectReturnToDeclaredInterface(t *testing.T) {
 
 	if err := ctx.Execute(parseStatementsForContext("Set child = widget.GetOptionalChild()")); err != nil {
 		t.Fatalf("assign Nothing returned for interface type: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set child = widget.Child")); err != nil {
+		t.Fatalf("assign Property Get interface object: %v", err)
+	}
+	propertyResult, err := ctx.Evaluate(parseExpressionForContext("child.Ping()"))
+	if err != nil {
+		t.Fatalf("dispatch through Property Get projected IChild: %v", err)
+	}
+	if got, _ := propertyResult.Int64(); got != 73 {
+		t.Fatalf("Property Get IChild.Ping() = %v, want 73", propertyResult)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set child = widget.OptionalChild")); err != nil {
+		t.Fatalf("assign Nothing returned by Property Get: %v", err)
 	}
 	isNothing, err := ctx.Evaluate(parseExpressionForContext("child Is Nothing"))
 	if err != nil {
