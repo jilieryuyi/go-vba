@@ -1,3 +1,10 @@
+## 2026-12-06 — Optional property defaults across nested instance calls
+
+- Added `TestClassPropertyOptionalDefaultRestoresInstanceAfterNestedMethodCall` in `internal/interpreter/property_optional_default_test.go`.
+- Both Property Let and Property Get evaluate `ReadSeed() + seed` as an omitted Optional index default. The instance seed is 40, the caller shadow is 7; expected combined result is 165 and caller state remains 7.
+- Test commit: `2fa35a17`; detailed record: `DEVLOG_2026-12-06_OPTIONAL_PROPERTY_NESTED_CALL.md`.
+- CI execution is pending; no local Go test execution is claimed.
+
 ## 2026-12-06 — Project Reference Optional-default scope
 
 - Added `TestReferencedProjectOptionalDefaultUsesTargetModuleAfterNestedCall` to `internal/interpreter/project_execution_test.go`.
