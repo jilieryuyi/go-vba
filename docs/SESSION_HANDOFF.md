@@ -1,10 +1,11 @@
 ## 2026-12-06 — Imported UDT fixed-array field scope
 
-- Fixed `ResolveUDTFieldPath` in `internal/semantic/type_members.go`: array field descriptors now use `field.DeclarationScope` through `ResolveArrayTypeDescriptorInScope` when declaration provenance is available. This is required for imported UDTs because the source module is not necessarily present in the consuming project's `ProjectScopes.Modules`.
-- Added `TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope` in `internal/semantic/project_references_test.go`, covering an imported public UDT with a fixed array bound based on a source-module Const plus arithmetic, and asserting field provenance and computed shape.
-- Commits: implementation `a08edb00`; test `82b2eb4c`.
-- Actions run `47579545112` completed as failure, but both jobs expose `steps=null` and no logs; this is not evidence of a source/test failure. No local Go test, gofmt, or vet execution is claimed.
-- Next: audit imported UDT fields whose element type is another imported UDT, since array descriptor element-type resolution still accepts a module name rather than a declaration scope. Then cover imported Enum constants and UDT array index checks using resolved constant expressions.
+- Fixed `ResolveUDTFieldPath` in `internal/semantic/type_members.go`: array field descriptors now use `field.DeclarationScope` through `ResolveArrayTypeDescriptorInScope` when declaration provenance is available. This is required because the imported source module is not necessarily present in the consuming project's module map.
+- Added scope-aware element type resolution in `internal/semantic/types.go`. A fixed array field in an imported UDT can now use an element UDT declared in the same source module; resolution preserves the source project's type identity.
+- Regression test `TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope` covers source-module Const plus arithmetic, a nested imported-project element UDT, fixed bounds, and declaration provenance.
+- Commits: field-scope fix `a08edb00`; scope-aware element type resolution `01124d9c`; tests `82b2eb4c`, expanded coverage `8b4ee4a5`.
+- No local Go test, gofmt, or vet execution is claimed. Actions status must be checked for the latest test commit; earlier run `47579545112` failed with no steps/logs exposed.
+- Next: cover UDT fields whose bounds reference imported Enum members and constants from transitive project references; then align UDT array index validation with the shared constant evaluator rather than literal-only checks.
 
 ---
 
