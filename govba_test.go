@@ -517,8 +517,16 @@ type publicVersionedHostArrayCell struct {
 	version string
 	snapshots int
 	compares int
+	leases int
 }
 
+func (r *publicVersionedHostArrayCell) HostArgumentTransactionIdentity() string {
+	return "tx:public-array:items"
+}
+func (r *publicVersionedHostArrayCell) AcquireArgumentLease() (func() error, error) {
+	r.leases++
+	return func() error { r.leases--; return nil }, nil
+}
 func (r *publicVersionedHostArrayCell) Read() (Value, error) {
 	return r.value.Clone(), nil
 }
@@ -574,6 +582,7 @@ End Sub`
 		t.Fatalf("versioned array snapshot/CAS = %d/%d; want 1/1", cell.snapshots, cell.compares)
 	}
 	if cell.version != "v1-next" { t.Fatalf("version = %q; want v1-next", cell.version) }
+	if cell.leases != 0 { t.Fatalf("Host array lease count after invocation = %d; want released", cell.leases) }
 	bounds, err := cell.value.ArrayBounds()
 	if err != nil { t.Fatal(err) }
 	if len(bounds) != 1 || bounds[0] != (ArrayBound{Lower: -1, Upper: 3}) {
