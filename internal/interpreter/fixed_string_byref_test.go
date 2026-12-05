@@ -217,3 +217,28 @@ func TestStandardProcedureByRefFixedStringRejectsMismatchedWidth(t *testing.T) {
 		})
 	}
 }
+
+
+func TestStandardProcedureForwardedByRefFixedStringUDTArrayFieldPreservesWidth(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "ForwardedFixedStringByRefUDTArrayField",
+		"Private Type Record\\nName As String * 5\\nEnd Type\\nPrivate records(0 To 1) As Record\\nPrivate source As String\\n"+
+			"Private Sub Assign(ByRef target As String * 5)\\nRSet target = source\\nEnd Sub\\n"+
+			"Private Sub Forward(ByRef target As String * 5)\\nAssign target\\nEnd Sub",
+		"Forward records(1).Name")
+	records, err := module.variables.Get("records")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := records.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := record.Field("Name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "  abc" {
+		t.Fatalf("records(1).Name = %q, %v; want %q after forwarded ByRef RSet", actual, err, "  abc")
+	}
+}
