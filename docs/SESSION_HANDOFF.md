@@ -1,3 +1,17 @@
+## 2026-12-05 — Reject ambiguous Automation DISPPARAMS bindings
+
+- Hardened `BuildAutomationDispatchParameters` before it emits the platform-neutral DISPPARAMS layout.
+- Duplicate parameter bindings are rejected case-insensitively across positional and named slots, preventing the same signature parameter from being supplied twice.
+- Named parameters resolving to the same DISPID are rejected; ordinary named parameters may not claim the reserved `DISPID_PROPERTYPUT` value (-3).
+- Property setter's dedicated value slot remains separate and is still emitted first with the reserved property-put DISPID.
+- Added regressions for duplicate named arguments, positional/named collisions, duplicate resolved DISPIDs, reserved DISPID misuse, and a valid setter layout.
+- Commits: `f5bb8e995ad460678f009abe51adb6bd4cfd7eac` (implementation), `b659d4cd5a00cc73431113b6b288a489f126f94b` (tests).
+- CI/test execution has not been verified; no pass is claimed.
+
+Next: audit named argument resolution from imported FUNCDESC parameter metadata through interpreter binding into the Automation adapter, especially optional holes and ParamArray expansion; then exercise the same invalid/valid matrix through the public dispatch path.
+ 
+---
+
 ## 2026-12-05 — Deterministic Type Library dependency graph order
 
 - Added a DAG regression with five shared/transitive dependencies and a root whose reference list is deliberately permuted between two builds.
