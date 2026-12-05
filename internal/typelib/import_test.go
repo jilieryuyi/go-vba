@@ -429,7 +429,7 @@ func TestImportLibraryPreservesParamDescFlags(t *testing.T) {
 					},
 					{
 						Name: "locale", Type: "Long",
-						ParamFlags: ParamFlagLCID | ParamFlagRetval | ParamFlagHasCustData,
+						ParamFlags: ParamFlagLCID | ParamFlagRetval | ParamFlagHasCustData | 0x8000,
 						HasParamFlags: true,
 					},
 				},
@@ -451,7 +451,7 @@ func TestImportLibraryPreservesParamDescFlags(t *testing.T) {
 		t.Fatalf("input/output/default PARAMDESC flags not mapped: %#v", value)
 	}
 	locale := member.Parameters[1]
-	if locale.ParamFlags != ParamFlagLCID|ParamFlagRetval|ParamFlagHasCustData ||
+	if locale.ParamFlags != ParamFlagLCID|ParamFlagRetval|ParamFlagHasCustData|0x8000 ||
 		!locale.HasParamFlags || !locale.IsLCID || !locale.IsRetval {
 		t.Fatalf("LCID/retval/custom-data PARAMDESC flags not preserved: %#v", locale)
 	}
