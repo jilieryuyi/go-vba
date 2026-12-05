@@ -1,3 +1,13 @@
+## 2026-12-05 — Multi-index setter evaluation ordering
+
+- [x] Verify named index expressions execute once each in source order.
+- [x] Verify RHS evaluates after every index expression.
+- [x] Verify dispatch slots are independently reordered to TypeLib declaration order.
+- [ ] Execute focused and full Go test suites on an allocated runner.
+- [ ] Verify preflight rejection still prevents every index and RHS side effect for multi-index signatures.
+
+---
+
 ## 2026-12-05 — Multi-index ByRef property write-back
 
 - [x] Verify two named index parameters retain independent ByRef references.
