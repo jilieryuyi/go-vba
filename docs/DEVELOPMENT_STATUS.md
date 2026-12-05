@@ -1,3 +1,13 @@
+## 2026-12-05 — Partially overlapping multi-location commit race
+
+- Added `TestAtomicHostTransactionsConcurrentPartiallyOverlappingSetsCommitAtomically` to the existing coordinator test fixture.
+- Two transactions snapshot overlapping sets `{A1, B1}` and `{B1, C1}`, stage changes to both locations, and race their Commit calls.
+- The test requires exactly one winner and verifies the final three-location state matches the complete winning transaction. It rejects a hybrid publication where the losing transaction updates its non-overlapping location despite conflict on the shared location.
+- Per-location version assertions verify only the winning transaction's complete write set is published.
+- This remains a test-fixture contract test, not proof of a production Host adapter's atomicity. Run gofmt, targeted repeated tests, race detector, and full suite on a functioning Go runner.
+
+---
+
 ## 2026-12-05 — CI observation for concurrent transaction test commits
 
 - Push workflow Run #6956 for `ad28de8da5fe57e55b78e5c5adb44adf18b4c581` completed with conclusion `failure`: https://github.com/jilieryuyi/go-vba/actions/runs/47485423503
