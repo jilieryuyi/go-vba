@@ -5,10 +5,15 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 func propertyParameter(name, typeName string) *ast.Parameter {
 	return &ast.Parameter{Name: name, Type: &ast.TypeReference{Name: typeName}, Passing: ast.ByRef}
+}
+
+func propertyLiteral(value string) ast.Expression {
+	return &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: value}}
 }
 
 func TestDiagnosePropertySignaturesAcceptsMatchingAccessors(t *testing.T) {
@@ -28,6 +33,31 @@ func TestDiagnosePropertySignaturesAcceptsMatchingAccessors(t *testing.T) {
 	}}
 	if diagnostics := DiagnosePropertySignatures(module); len(diagnostics) != 0 {
 		t.Fatalf("matching property accessors produced diagnostics: %#v", diagnostics)
+	}
+}
+
+func TestDiagnosePropertySignaturesRejectsIndexMetadataDrift(t *testing.T) {
+	tests := []struct {
+		name string
+		get  *ast.Parameter
+		put  *ast.Parameter
+	}{
+		{name: "parameter name", get: propertyParameter("row", "Long"), put: propertyParameter("column", "Long")},
+		{name: "array flag", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true}},
+		{name: "array rank", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}}}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}, {}}}},
+		{name: "optional default presence", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: propertyLiteral("1")}},
+		{name: "different default value", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: propertyLiteral("1")}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: propertyLiteral("2")}},
+		{name: "fixed length type metadata", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "String", FixedLength: propertyLiteral("4")}, Passing: ast.ByRef}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "String", FixedLength: propertyLiteral("8")}, Passing: ast.ByRef}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			getter := &ast.ProcedureDeclaration{Name: "Item", Kind: ast.PropertyGetProcedure, Parameters: []*ast.Parameter{test.get}, ReturnType: &ast.TypeReference{Name: "String"}}
+			setter := &ast.ProcedureDeclaration{Name: "Item", Kind: ast.PropertyLetProcedure, Parameters: []*ast.Parameter{test.put, propertyParameter("value", "String")}}
+			diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{getter, setter}})
+			if len(diagnostics) != 1 || diagnostics[0].Code != "SEM018" {
+				t.Fatalf("diagnostics = %#v, want one SEM018", diagnostics)
+			}
+		})
 	}
 }
 
