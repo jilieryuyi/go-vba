@@ -8353,3 +8353,13 @@
 - Commit: `d153d407d511904093f352b45ad56d302a89ad12`.
 - This is committed conformance coverage only. No Go 1.23 test result is claimed because the available Actions runs have repeatedly failed without usable job steps/logs.
 - Next: add the reverse argument-order case (array then scalar), successful mixed commit callback ordering, and then diagnose the runner startup issue or obtain an independent Go 1.23 runner.
+
+
+## 2026-12-05 — Reverse-order and successful mixed transaction callbacks
+
+- Extended `host_argument_transaction_callback_order_test.go` with array-first/scalar-second coverage.
+- Failure case asserts callback order follows declaration/input order: Begin, ReadArray, Read, StageArray, Stage, Rollback, Close. Scalar Stage failure must not publish the previously staged array or change either version.
+- Success case asserts Begin, ReadArray, Read, StageArray, Stage, Commit, Close, with scalar and array values published together and each location version incremented once.
+- Commit: `19f764e476ec8defa4e9b4dae042d90792af70b5`.
+- Both tests are committed but not yet verified by an executing Go 1.23 job; check Actions for actual steps/logs before claiming a pass.
+- Next: cover aliasing across mixed scalar/array locations and ensure duplicate aliases do not cause duplicate Stage callbacks or version increments; then inspect CI runner diagnostics.
