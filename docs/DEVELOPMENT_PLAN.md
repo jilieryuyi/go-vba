@@ -3494,8 +3494,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Reject missing references, non-comparable/invalid identities, incompatible aliased VARTYPE contracts, and identity callback panics.
 - [x] Add Windows/amd64 native VARIANTARG scalar and BSTR marshalling with ABI-aligned 24-byte layout and VariantClear ownership.
 - [x] Add a contiguous native VARIANTARG buffer with exact rgvarg stride, reverse cleanup, and partial-build failure cleanup.
-- [x] Add Windows-only ABI, scalar payload, counted BSTR, contiguous-buffer, unsupported-type, and cleanup tests.
+- [x] Assemble Windows/amd64 DISPPARAMS with contiguous rgvarg, named DISPID storage, UINT count validation, and explicit KeepAlive support.
+- [x] Reject native ByRef arguments until native pointer-cell backing storage is available.
+- [x] Add Windows-only ABI, scalar payload, counted BSTR, contiguous-buffer, DISPPARAMS layout/order, unsupported-type, and cleanup tests.
 - [ ] Add native VT_BYREF storage cells, SAFEARRAY allocation, COM interface AddRef/Release, and native EXCEPINFO translation.
-- [ ] Connect native DISPPARAMS and IDispatch::Invoke; guarantee successful writeback, failed-call policy, and cleanup on HRESULT/panic paths.
+- [ ] Invoke the IDispatch vtable and guarantee successful writeback, failed-call policy, and cleanup on HRESULT/panic paths.
 - [ ] Run gofmt, Windows/amd64 tests, focused tests, full suite, race, and vet using a functioning Go 1.23 runner.
-- Next: implement native DISPPARAMS assembly and vtable invocation, then layer VT_BYREF pointer cells and SAFEARRAY ownership on the same resource-scope discipline.
+- Next: implement the IDispatch::Invoke call wrapper over native DISPPARAMS, then layer VT_BYREF pointer cells and SAFEARRAY ownership on the same resource-scope discipline.
