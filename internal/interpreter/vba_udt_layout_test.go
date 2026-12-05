@@ -711,14 +711,17 @@ func TestVBAUDTLayoutRejectsForeignNestedDeclarationIdentity(t *testing.T) {
 	})
 	if err != nil { t.Fatal(err) }
 	foreign := runtime.UserDefinedValueWithIdentity("Address", "other.module.address", map[string]runtime.Variant{"Zip": runtime.Long(10001)})
-	homes, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, foreign)
+	foreignHomes, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, foreign)
 	if err != nil { t.Fatal(err) }
-	if _, err := parent.Encode(map[string]runtime.Variant{"Home": foreign, "Homes": homes}); err == nil {
-		t.Fatal("encoder accepted a same-named nested UDT from another declaration")
-	}
 	local := runtime.UserDefinedValueWithIdentity("Address", child.TypeIdentity, map[string]runtime.Variant{"Zip": runtime.Long(10001)})
 	localHomes, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, local)
 	if err != nil { t.Fatal(err) }
+	if _, err := parent.Encode(map[string]runtime.Variant{"Home": foreign, "Homes": localHomes}); err == nil {
+		t.Fatal("encoder accepted a same-named scalar nested UDT from another declaration")
+	}
+	if _, err := parent.Encode(map[string]runtime.Variant{"Home": local, "Homes": foreignHomes}); err == nil {
+		t.Fatal("encoder accepted a same-named array element UDT from another declaration")
+	}
 	encoded, err := parent.Encode(map[string]runtime.Variant{"Home": local, "Homes": localHomes})
 	if err != nil { t.Fatalf("encoder rejected matching nested UDT identities: %v", err) }
 	decoded, err := parent.Decode(encoded)
