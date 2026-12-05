@@ -44,6 +44,8 @@ type AutomationValue struct {
 	VARTYPE AutomationVARTYPE
 	Value any
 	Bounds []ArrayBound
+	// Reference is non-nil only for an explicit VT_BYREF descriptor.
+	Reference *AutomationReferenceCell
 }
 
 // Validate checks payload types, modifier combinations, array bounds and
@@ -57,7 +59,21 @@ func (value AutomationValue) validateDepth(depth int) error {
 		return fmt.Errorf("Automation VARIANT nesting exceeds %d levels", maxAutomationVariantDepth)
 	}
 	if value.VARTYPE&AutomationVTByRef != 0 {
-		return fmt.Errorf("VT_BYREF requires an explicit reference adapter")
+		if value.Reference == nil {
+			return fmt.Errorf("VT_BYREF requires an explicit reference cell")
+		}
+		if value.Value != nil || len(value.Bounds) != 0 {
+			return fmt.Errorf("VT_BYREF descriptor must store its payload only in the reference cell")
+		}
+		baseType := value.VARTYPE &^ AutomationVTByRef
+		current, _, err := value.Reference.Read()
+		if err != nil {
+			return fmt.Errorf("VT_BYREF reference read: %w", err)
+		}
+		if current.VARTYPE != baseType {
+			return fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
+		}
+		return current.Validate()
 	}
 	if value.VARTYPE&AutomationVTArray != 0 {
 		if value.VARTYPE != AutomationVTArray|AutomationVTVariant {
@@ -214,7 +230,14 @@ func variantToAutomationValue(value Variant, depth int) (AutomationValue, error)
 // back into a VBA Variant. ByRef requires a separate reference-cell adapter.
 func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 	if value.VARTYPE&AutomationVTByRef != 0 {
-		return Variant{}, fmt.Errorf("ByRef Automation values require an explicit reference adapter")
+		if err := value.Validate(); err != nil {
+			return Variant{}, err
+		}
+		current, _, err := value.Reference.Read()
+		if err != nil {
+			return Variant{}, err
+		}
+		return AutomationValueToVariant(current)
 	}
 	if err := value.Validate(); err != nil {
 		return Variant{}, err
