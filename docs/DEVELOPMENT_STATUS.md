@@ -10768,3 +10768,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Verified by assertion that `RSet` writes the expected padded value back to the original caller field.
 - Work batch: `docs/WORK_BATCH_2026-12-05_FORWARDED_UDT_ARRAY_BYREF.md`.
 - Verification is pending: no local Go execution; latest Actions jobs had no runner steps or logs.
+
+
+## 2026-12-05 — Nested UDT and procedure-local fixed-string ByRef coverage
+
+- Added `TestStandardProcedureByRefFixedStringNestedUDTFieldPreservesWidth`: passes `record.Details.Name` (a fixed-width String nested in two UDT levels) to a ByRef procedure and verifies LSet writes back `abc  `.
+- Added `TestStandardProcedureByRefFixedStringLocalVariablePreservesWidth`: declares a local `String * 5`, passes it ByRef, performs RSet in the callee, and copies it to a module-level result for assertion.
+- These are interpreter integration regressions; they do not establish Microsoft Office differential compatibility.
+- Commit: `c138ba34`.
+- Verification pending: no local Go execution; no workflow run was returned for this commit at the time of inspection.
