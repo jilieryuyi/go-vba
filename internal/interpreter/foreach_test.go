@@ -713,3 +713,46 @@ func TestForEachResumeNextContinuesOuterEnumeratorAfterInnerFault(t *testing.T) 
 		}
 	}
 }
+
+
+func TestDoContainingForEachResumeNextPreservesBothLoopLevels(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2), runtime.Long(3)}),
+		"round": runtime.Long(0),
+		"divisor": runtime.Long(0),
+		"count": runtime.Long(0),
+		"hits": runtime.Long(0),
+		"total": runtime.Long(0),
+		"lastErrNumber": runtime.Long(0),
+		"afterErrNumber": runtime.Long(-1),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil { t.Fatal(err) }
+	}
+	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil { t.Fatal(err) }
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"Do While round < 2\n" +
+			"  round = round + 1\n" +
+			"  For Each item In items\n" +
+			"    count = count + 1\n" +
+			"    divisor = 0\n" +
+			"    total = total + item / divisor\n" +
+			"    total = total + 10\n" +
+			"  Next item\n" +
+			"Loop\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"hits = hits + 1\n" +
+			"lastErrNumber = Err.Number\n" +
+			"Resume Next\n" +
+			"Done:\n" +
+			"afterErrNumber = Err.Number",
+	)
+	if err := ctx.Execute(program); err != nil { t.Fatalf("Do/For Each Resume Next: %v", err) }
+	for name, want := range map[string]int64{"round": 2, "count": 6, "hits": 6, "total": 60, "lastErrNumber": runtime.ErrNumberDivisionByZero, "afterErrNumber": 0} {
+		value, err := ctx.Resolve(name)
+		if err != nil { t.Fatal(err) }
+		if got, valueErr := value.Int64(); valueErr != nil || got != want { t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want) }
+	}
+}
