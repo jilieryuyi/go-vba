@@ -10827,3 +10827,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `TestStandardProcedureForwardedMixedFixedStringArrayElementAliasesAndByValSnapshot`: repeats the same parameter identity topology through an intermediate `Forward` procedure.
 - Code commit: `e31b6767`.
 - No Actions run was returned for this commit at inspection time; no local Go test was run. Both tests remain unverified.
+
+
+## 2026-12-06 — Named arguments with mixed fixed-string ByRef and Optional
+
+- Added `TestStandardProcedureNamedMixedFixedStringByRefWithOmittedOptional`.
+- The test invokes a procedure with named arguments in reverse parameter order; both ByRef parameters receive the same `String * 5` caller variable, while a trailing Optional ByVal String parameter is omitted and initialized from its default.
+- The callee mutates both ByRef aliases and the omitted optional local. The caller value is expected to retain the final ByRef value only.
+- Code commit: `5fa675db`.
+- No Actions run was returned for this commit at inspection time and no local Go test was run. Treat the test as unverified.
