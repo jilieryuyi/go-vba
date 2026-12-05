@@ -45,12 +45,15 @@ func (s *ProjectExecutionCoordinator) enter(frame runtime.ErrorFrame) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// The first procedure frame seals the project-reference graph. The graph
-	// must remain stable for the lifetime of every execution and error frame.
-	s.frozen = true
+	// Reject admission before sealing the project-reference graph. A call
+	// that never obtains a frame must not prevent the host from finishing
+	// project-reference configuration.
 	if s.depthValue >= maxProcedureCallDepth {
 		return ErrProcedureDepth
 	}
+	// The first admitted procedure frame seals the graph for the lifetime
+	// of every execution and error frame.
+	s.frozen = true
 	s.depthValue++
 	s.frames = append(s.frames, frame)
 	return nil
