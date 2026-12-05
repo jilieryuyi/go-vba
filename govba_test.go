@@ -2,6 +2,7 @@ package govba
 
 import (
 	"errors"
+	"reflect"
 	"fmt"
 	"strings"
 	"testing"
