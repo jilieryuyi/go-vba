@@ -1,3 +1,14 @@
+## 2026-12-06 — Interface property isolation and indexed Property Set
+
+- Added a multi-interface runtime regression: one concrete class implements `ILeftValue` and `IRightValue`; both expose `Value`, but their private accessor dispatch remains isolated and stores independent values.
+- Added indexed object Property Set runtime coverage. Interface parameters `index/value` map to implementation parameters `slot/position/newChild`, and Property Get preserves the assigned host-object reference identity.
+- Corrected the Property Set mismatch registration test to validate a complete Get/Set pair: the interface uses FirstObject on both accessors, while the implementation setter incorrectly accepts SecondObject. Failed registration must not publish the class.
+- Commits: `7c84b255`, `12054a79`, `866aed25`, `422bad7a`; devlog: `DEVLOG_2026-12-06_INTERFACE_PROPERTY_ISOLATION.md`.
+- Workflow lookup for the latest test commit returned no run yet. No local Go execution; verification remains pending.
+- Next: audit interface-view conversion through ByRef/ByVal boundaries, concrete object identity, and Optional indexed setter parameters.
+
+---
+
 ## 2026-12-06 — Implements property signature validation
 
 - Added table-driven negative registration coverage for interface Property Get return types, indexed getter parameter types, Property Let value types (indexed and non-indexed), and Property Set object value types.
