@@ -717,3 +717,64 @@ func TestStandardProcedureByValVariantArrayWholeAssignmentIsLocal(t *testing.T) 
 		t.Fatalf("caller UBound(values) = %v, %v; want original upper bound 0", upper, err)
 	}
 }
+
+
+// An unallocated dynamic array has no runtime rank to compare yet. Passing it
+// ByRef must allow the callee to establish its rank with ReDim and update the
+// caller's original variable cell.
+func TestStandardProcedureByRefCanAllocateUnallocatedDynamicArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardByRefAllocateUnallocatedArray",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Allocate",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef,
+					Dimensions: []*ast.ArrayBound{{}},
+				}},
+				Body: parseStatementsForContext(
+					"ReDim values(5 To 6)\nvalues(5) = 31\nvalues(6) = 47",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim values() As Long")); err != nil {
+		t.Fatalf("declare unallocated caller array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Allocate values")); err != nil {
+		t.Fatalf("pass unallocated dynamic array ByRef and allocate in callee: %v", err)
+	}
+	for expression, want := range map[string]int64{
+		"LBound(values)": 5,
+		"UBound(values)": 6,
+		"values(5)": 31,
+		"values(6)": 47,
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s after ByRef allocation: %v", expression, err)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("%s = %v, %v; want %d after ByRef allocation", expression, got, numberErr, want)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("ReDim values(0 To 1, 0 To 1)")); err == nil {
+		t.Fatal("successful ByRef allocation must establish the caller's one-dimensional rank")
+	}
+	upper, err := ctx.Evaluate(parseExpressionForContext("UBound(values)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, numberErr := upper.Int64(); numberErr != nil || got != 6 {
+		t.Fatalf("caller array changed after rejected rank change: UBound=%v, %v; want 6", upper, numberErr)
+	}
+}
