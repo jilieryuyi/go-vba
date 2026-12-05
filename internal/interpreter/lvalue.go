@@ -421,12 +421,15 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 						return fmt.Errorf("assign UDT array field %s: %w", name, err)
 					}
 				}
-				if objectType := c.declaredObjectType(declaredType); objectType != "" {
-					if err := validateObjectArrayElementTypes(value, objectType, c.declaredObjectIdentity(declaredType)); err != nil {
-						return fmt.Errorf("assign object array field %s: %w", name, err)
-					}
-				}
-				converted = value.Clone()
+                if objectType := c.declaredObjectType(declaredType); objectType != "" {
+                    projected, projectErr := projectObjectArrayElementTypes(value, objectType, c.declaredObjectIdentity(declaredType))
+                    if projectErr != nil {
+                        return fmt.Errorf("assign object array field %s: %w", name, projectErr)
+                    }
+                    converted = projected
+                } else {
+                    converted = value.Clone()
+                }
 			} else {
 				converted, err = c.convertUDTFieldValue(declaredType, value)
 				if err != nil {
@@ -570,28 +573,58 @@ func (c *EvaluationContext) convertUDTFieldValue(reference *ast.TypeReference, v
 }
 
 
-// validateObjectArrayElementTypes enforces a UDT field's declared object
-// element contract when the entire array value is replaced. Element-cell
-// assignment already applies these checks through variable.assignValue; the
-// aggregate field write path must not become a type-safety bypass.
-func validateObjectArrayElementTypes(array runtime.Variant, typeName, expectedIdentity string) error {
+// projectObjectArrayElementTypes validates and applies the declared
+// class/interface view to every element when a complete UDT object-array field
+// is replaced. Interface projection is not optional: indexed Set assignment
+// performs it through variable.assignValue, so aggregate assignment must
+// preserve the same static interface contract.
+func projectObjectArrayElementTypes(array runtime.Variant, typeName, expectedIdentity string) (runtime.Variant, error) {
 	if array.Kind() != runtime.ArrayKind {
-		return fmt.Errorf("%w: expected array of %s, got %s", ErrObjectTypeMismatch, typeName, array.Kind())
+		return runtime.Variant{}, fmt.Errorf("%w: expected array of %s, got %s", ErrObjectTypeMismatch, typeName, array.Kind())
 	}
 	if !array.IsArrayAllocated() {
-		return nil
+		return array.Clone(), nil
+	}
+	bounds, err := array.ArrayBounds()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	defaultValue, err := array.ArrayElementDefault()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	projected, err := runtime.ArrayWithBounds(bounds, defaultValue)
+	if err != nil {
+		return runtime.Variant{}, err
 	}
 	elements, err := array.Elements()
 	if err != nil {
-		return err
+		return runtime.Variant{}, err
 	}
-	for index, element := range elements {
+	for offset, element := range elements {
 		if err := validateObjectType(element, typeName); err != nil {
-			return fmt.Errorf("array element %d: %w", index, err)
+			return runtime.Variant{}, fmt.Errorf("array element %d: %w", offset, err)
 		}
 		if err := validateObjectTypeIdentity(element, expectedIdentity); err != nil {
-			return fmt.Errorf("array element %d: %w: %v", index, ErrObjectTypeMismatch, err)
+			return runtime.Variant{}, fmt.Errorf("array element %d: %w: %v", offset, ErrObjectTypeMismatch, err)
+		}
+		viewed, err := interfaceViewValue(element, typeName)
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("array element %d: %w: %v", offset, ErrObjectTypeMismatch, err)
+		}
+		indices := make([]int64, len(bounds))
+		remaining := offset
+		for dimension := len(bounds) - 1; dimension >= 0; dimension-- {
+			length := bounds[dimension].Upper - bounds[dimension].Lower + 1
+			if length <= 0 {
+				return runtime.Variant{}, fmt.Errorf("%w: invalid array bounds", ErrInvalidAssignment)
+			}
+			indices[dimension] = bounds[dimension].Lower + int64(remaining%int(length))
+			remaining /= int(length)
+		}
+		if err := projected.SetArrayAt(indices, viewed); err != nil {
+			return runtime.Variant{}, err
 		}
 	}
-	return nil
+	return projected, nil
 }
