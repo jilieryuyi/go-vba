@@ -26,5 +26,6 @@ Type Library resolver 通过可插拔的 `Provider` 加载外部库。原实现�
 - `0003e45` — Provider snapshot 边界校验
 - `f15bad1` — 无效 Provider snapshot 回归测试
 - `312fbf8` — resolver helper 注释格式整理
+- `81d758f` — Provider 回归测试 gofmt 格式整理
 
-GitHub Actions Run `47532013670` 对应测试提交，但两个 Job 均以 `runner_id=0`、`steps=0` 结束；Runner 未执行 checkout、编译或测试。当前没有测试通过证据，也没有源码失败日志。必须在 Go 1.23 环境执行 `gofmt`、定向测试、`go test ./...`、`go test -race ./...` 和 `go vet ./...` 后才能验收。
+GitHub Actions Run `47532125274` 对应最新格式整理提交，但两个 Job 均以 `runner_id=0`、`steps=0` 结束；Runner 未执行 checkout、编译或测试。当前没有测试通过证据，也没有源码失败日志。必须在 Go 1.23 环境执行 `gofmt`、定向测试、`go test ./...`、`go test -race ./...` 和 `go vet ./...` 后才能验收。
