@@ -1,3 +1,13 @@
+## 2026-12-06 — Interface ByRef invalid replacement
+
+- Added `TestInterfaceTypedByRefRejectsNonImplementingReplacementWithoutWriteback`.
+- A procedure receives an interface-typed variable ByRef and attempts to assign an unrelated concrete class. The test requires failure and verifies the caller retains its original implementing object.
+- Test commit: `1b0e46b1`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_BYREF_INVALID_REPLACEMENT.md`.
+- No local Go test was run. Verification is pending; do not describe the test as passing until a runner produces test logs.
+- Next: cover interface-valued Property Get results passed ByRef, including whether the host property reference is written back or treated as a temporary according to VBA-compatible semantics.
+
+---
+
 ## 2026-12-06 — Interface ByRef / ByVal reference semantics
 
 - Added `TestInterfaceTypedByRefAndByValArgumentsPreserveReferenceSemantics`: a service receives interface-typed parameters and reassigns them with `Set`.
