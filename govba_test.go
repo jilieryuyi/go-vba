@@ -824,3 +824,77 @@ End Sub`
 		t.Fatalf("Host value after metadata drift = %d, err=%v; want unchanged 0", got, err)
 	}
 }
+
+
+type publicFailingHostScalarCell struct {
+	value Value
+	writes int
+}
+func (r *publicFailingHostScalarCell) Read() (Value, error) { return r.value.Clone(), nil }
+func (r *publicFailingHostScalarCell) Write(value Value) error {
+	r.writes++
+	return fmt.Errorf("simulated scalar Host write failure")
+}
+
+func TestPublicSessionCompensatesVersionedHostArrayWhenLaterScalarWriteFails(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Update(ByRef values() As Long, ByRef amount As Long)
+    values(1) = 42
+    amount = 99
+End Sub`
+	if err := session.RegisterModule("ArrayScalarCompensationCalls", source); err != nil { t.Fatal(err) }
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil { t.Fatal(err) }
+	originalMetadata := HostArrayArgumentMetadata{
+		ElementDefault: Long(0),
+		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+	}
+	arrayCell := &publicVersionedHostArrayCell{
+		value: initial,
+		metadata: originalMetadata.Clone(),
+		version: "compensate-v1",
+	}
+	scalarCell := &publicFailingHostScalarCell{value: Long(7)}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"ArrayScalarCompensationCalls", "Update",
+		[]HostProcedureArgument{
+			{Name: "values", Value: initial, Reference: arrayCell},
+			{Name: "amount", Value: Long(7), Reference: scalarCell},
+		},
+	)
+	if err == nil || !strings.Contains(err.Error(), "simulated scalar Host write failure") {
+		t.Fatalf("invocation error = %v; want scalar write failure", err)
+	}
+	if arrayCell.compares != 2 {
+		t.Fatalf("array CAS count = %d; want forward write + compensation", arrayCell.compares)
+	}
+	if arrayCell.version != "compensate-v1-next-next" {
+		t.Fatalf("array version after compensation = %q; want compensate-v1-next-next", arrayCell.version)
+	}
+	if !equalArrayArgumentMetadata(arrayCell.metadata, originalMetadata) {
+		t.Fatalf("array metadata after compensation = %#v; want original %#v", arrayCell.metadata, originalMetadata)
+	}
+	got, err := arrayCell.value.ArrayAt([]int64{1})
+	if err != nil { t.Fatal(err) }
+	if n, err := got.Int64(); err != nil || n != 0 {
+		t.Fatalf("array element after compensation = %d, err=%v; want original 0", n, err)
+	}
+	if scalarCell.writes != 1 {
+		t.Fatalf("scalar failed write calls = %d; want 1", scalarCell.writes)
+	}
+	if arrayCell.leases != 0 {
+		t.Fatalf("array lease count after compensation = %d; want released", arrayCell.leases)
+	}
+}
+
+func equalArrayArgumentMetadata(left, right HostArrayArgumentMetadata) bool {
+	if left.Fixed != right.Fixed || left.ElementTypeIdentity != right.ElementTypeIdentity ||
+		left.ObjectTypeName != right.ObjectTypeName || left.ObjectTypeIdentity != right.ObjectTypeIdentity ||
+		len(left.Bounds) != len(right.Bounds) {
+		return false
+	}
+	for i := range left.Bounds { if left.Bounds[i] != right.Bounds[i] { return false } }
+	leftDefault, leftErr := left.ElementDefault.Int64()
+	rightDefault, rightErr := right.ElementDefault.Int64()
+	return leftErr == nil && rightErr == nil && leftDefault == rightDefault
+}
