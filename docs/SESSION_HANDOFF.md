@@ -1,3 +1,11 @@
+## 2026-12-05 — Deterministic Begin location set
+
+- Added a regression test for sorted unique transaction locations and deterministic alias-handle selection by lowest input index.
+- `beginHostArgumentTransaction` passes one canonical descriptor per location and maps every alias input index to it.
+- The new test is committed but awaits a functioning Go CI runner.
+
+---
+
 ## 2026-12-05 — Commit success / Close failure semantics
 
 - Added regression coverage proving a successful Commit remains published when Close later fails. Expected lifecycle: Begin=1, Commit=1, Rollback=0, Close=1; the Close error is preserved.
