@@ -1001,3 +1001,19 @@ func TestSetFieldCoercesNestedArrayAndUDTScalarFields(t *testing.T) {
 		t.Fatalf("UDT Count = %v, %v; want 23", count, err)
 	}
 }
+
+func TestSetFieldRejectsInvalidScalarWithoutMutation(t *testing.T) {
+	parent := UserDefinedValueWithIdentity("Settings", "project.settings", map[string]Variant{
+		"Count": Long(5),
+	})
+	if err := parent.SetField("Count", String("not numeric")); err == nil {
+		t.Fatal("UDT Long field accepted a non-convertible String")
+	}
+	got, err := parent.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, err := got.Int64(); err != nil || value != 5 {
+		t.Fatalf("failed scalar assignment changed Count to %v, %v; want 5", got, err)
+	}
+}
