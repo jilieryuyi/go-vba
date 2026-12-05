@@ -72,6 +72,10 @@ func (m HostArrayArgumentMetadata) ValidateValue(value Value) error {
 			return fmt.Errorf("govba: Host array value UDT element declaration does not match metadata")
 		}
 	}
+	if m.ElementDefault.inner.Kind() == runtime.UserDefinedKind &&
+		!runtime.EqualUDTDeclarationShape(m.ElementDefault.inner, actualDefault) {
+		return fmt.Errorf("govba: Host array value UDT element field structure does not match metadata")
+	}
 	if wantName, wantIdentity, isEnum := m.ElementDefault.inner.EnumType(); isEnum {
 		gotName, gotIdentity, gotEnum := actualDefault.EnumType()
 		if !gotEnum || !strings.EqualFold(wantName, gotName) || wantIdentity != gotIdentity {
