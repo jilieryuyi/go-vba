@@ -9934,3 +9934,12 @@
 - Verification remains pending an Actions runner with usable Go test logs; do not claim tests passed based only on workflow status.
 
 - Follow-up hardening: alias keys now use normalized argument names, cloned argument values, and Missing state only; transient ByRef wrapper pointers are excluded so independently-created proxies do not accidentally lose alias identity. Fix commit: `9865abfde85c11c462e3358849d42674aa3e76db`.
+
+
+## 2026-12-05 — Chained Automation mixed ByRef/ByVal arguments
+
+- Added an end-to-end regression passing the same chained indexed property expression to a ByRef parameter and a ByVal parameter in one external Automation call.
+- The fake host verifies the first slot carries a writable DispatchReference while the second carries only a value snapshot. It writes through ByRef and confirms the ByVal value remains unchanged during the same dispatch. The final Property Put updates the original indexed host property.
+- The current argument binder already evaluates ByRef l-values and ByVal values through separate paths; this batch locks the behavior with an integration test rather than introducing a second argument-binding mechanism.
+- Test commit: `58eb1cf939fc487120112042d9ecc8abc4cee82d`.
+- Verification remains pending a GitHub Actions runner that exposes usable Go test steps/logs; no test-pass claim is made.
