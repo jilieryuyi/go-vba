@@ -258,3 +258,28 @@ func TestBuildNativeDISPPARAMSOutByRefDoesNotReadCallerValue(t *testing.T) {
     }
     if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestBuildNativeDISPPARAMSSharedByRefUsesInputValueWhenOutComesFirst(t *testing.T) {
+    reference := &nativeDispatchByRefTestReference{value:Long(1234)}
+    call := AutomationInvokeCall{Parameters:AutomationDispatchParameters{
+        Arguments:[]DispatchArgument{
+            {Name:"output", Value:Empty(), ByReference:true, Reference:reference, Direction:"out", AutomationType:AutomationVTI4},
+            {Name:"inputOutput", Value:Long(1234), ByReference:true, Reference:reference, Direction:"inout", AutomationType:AutomationVTI4},
+        },
+    }}
+    var scope AutomationResourceScope
+    native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+    if err != nil { t.Fatal(err) }
+    first := &native.arguments.layouts[0]
+    second := &native.arguments.layouts[1]
+    firstCell := uintptr(binary.LittleEndian.Uint64(first.unionBytes()))
+    secondCell := uintptr(binary.LittleEndian.Uint64(second.unionBytes()))
+    if firstCell == 0 || firstCell != secondCell {
+        t.Fatalf("aliased ByRef cells = %#x and %#x, want same non-NULL cell", firstCell, secondCell)
+    }
+    if got := int32(binary.LittleEndian.Uint32(unsafe.Slice((*byte)(unsafe.Pointer(firstCell)), 8))); got != 1234 {
+        t.Fatalf("shared cell initial value = %d, want input value 1234", got)
+    }
+    if err := scope.Close(); err != nil { t.Fatal(err) }
+}
