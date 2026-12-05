@@ -134,6 +134,9 @@ func (v AutomationValue) validateDepth(depth int) error {
 		if math.IsNaN(v.Float64) || math.IsInf(v.Float64, 0) {
 			return fmt.Errorf("variant %q requires a finite floating-point value", v.Kind)
 		}
+		if v.Kind == VariantDate && (v.Float64 < -657434 || v.Float64 > 2958466) {
+			return fmt.Errorf("OLE DATE value is outside the supported calendar range")
+		}
 		if v.Kind == VariantR4 && (v.Float64 > math.MaxFloat32 || v.Float64 < -math.MaxFloat32 ||
 			float64(float32(v.Float64)) != v.Float64) {
 			return fmt.Errorf("variant r4 value is not exactly representable as float32")
