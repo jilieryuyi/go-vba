@@ -19,3 +19,9 @@ This covers the explicit project-reference bridge and confirms that default expr
 ## Scope
 
 This test exercises the interpreter's project-reference runtime API. It does not claim coverage of COM type-library binding, Office activation, or the full source-level external project resolver.
+
+## CI follow-up
+
+- Actions run `47541338310` was checked after the test commit.
+- Both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` failed with `runner_id=0`, empty runner names, and zero steps.
+- The workflow did not allocate a runner, so the new test was not executed. This is not evidence of a Go compile failure or test assertion failure.
