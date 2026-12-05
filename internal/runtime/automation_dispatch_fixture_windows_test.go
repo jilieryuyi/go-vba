@@ -97,44 +97,76 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 		return nativeFixtureEFail
 	}
 	argument := (*nativeVARIANTARGLayout)(unsafe.Pointer(params.rgvarg))
-	want := uint16(AutomationVTArray|AutomationVTVariant|AutomationVTByRef)
-	if argument.vt != want {
-		state.err = fmt.Errorf("fixture argument VARTYPE = %#x, want %#x", argument.vt, want)
-		return nativeFixtureEFail
-	}
 	cell := uintptr(binary.LittleEndian.Uint64(argument.unionBytes()))
 	if cell == 0 {
-		state.err = fmt.Errorf("fixture received NULL SAFEARRAY** cell")
+		state.err = fmt.Errorf("fixture received NULL ByRef pointer cell")
 		return nativeFixtureEFail
 	}
 	cellBytes := unsafe.Slice((*byte)(unsafe.Pointer(cell)), 8)
-	oldArray := uintptr(binary.LittleEndian.Uint64(cellBytes))
-	if oldArray != 0 {
-		if err := procSafeArrayDestroy.Find(); err != nil {
+	switch argument.vt {
+	case uint16(AutomationVTArray|AutomationVTVariant|AutomationVTByRef):
+		if state.replacement.VARTYPE != AutomationVTArray|AutomationVTVariant {
+			state.err = fmt.Errorf("fixture SAFEARRAY** replacement has VARTYPE %#x", state.replacement.VARTYPE)
+			return nativeFixtureEFail
+		}
+		oldArray := uintptr(binary.LittleEndian.Uint64(cellBytes))
+		if oldArray != 0 {
+			if err := procSafeArrayDestroy.Find(); err != nil {
+				state.err = err
+				return nativeFixtureEFail
+			}
+			hr, _, _ := procSafeArrayDestroy.Call(oldArray)
+			if int32(uint32(hr)) < 0 {
+				state.err = fmt.Errorf("fixture SafeArrayDestroy old array failed: %#x", uint32(hr))
+				return nativeFixtureEFail
+			}
+		}
+		var scope AutomationResourceScope
+		array, err := BuildNativeAutomationSafeArray(state.replacement, &scope)
+		if err != nil {
 			state.err = err
 			return nativeFixtureEFail
 		}
-		hr, _, _ := procSafeArrayDestroy.Call(oldArray)
-		if int32(uint32(hr)) < 0 {
-			state.err = fmt.Errorf("fixture SafeArrayDestroy old array failed: %#x", uint32(hr))
+		newArray, err := array.TransferToVariant()
+		if err != nil {
+			state.err = err
+			_ = scope.Close()
 			return nativeFixtureEFail
 		}
-	}
-	var scope AutomationResourceScope
-	array, err := BuildNativeAutomationSafeArray(state.replacement, &scope)
-	if err != nil {
-		state.err = err
-		return nativeFixtureEFail
-	}
-	newArray, err := array.TransferToVariant()
-	if err != nil {
-		state.err = err
-		_ = scope.Close()
-		return nativeFixtureEFail
-	}
-	binary.LittleEndian.PutUint64(cellBytes, uint64(newArray))
-	if err := scope.Close(); err != nil {
-		state.err = err
+		binary.LittleEndian.PutUint64(cellBytes, uint64(newArray))
+		if err := scope.Close(); err != nil {
+			state.err = err
+			return nativeFixtureEFail
+		}
+	case uint16(AutomationVTDispatch|AutomationVTByRef):
+		if state.replacement.VARTYPE != AutomationVTDispatch {
+			state.err = fmt.Errorf("fixture IDispatch** replacement has VARTYPE %#x", state.replacement.VARTYPE)
+			return nativeFixtureEFail
+		}
+		oldDispatch := uintptr(binary.LittleEndian.Uint64(cellBytes))
+		if oldDispatch != 0 {
+			if err := releaseNativeAutomationDispatch(oldDispatch); err != nil {
+				state.err = fmt.Errorf("fixture release old IDispatch: %w", err)
+				return nativeFixtureEFail
+			}
+		}
+		var newDispatch uintptr
+		if state.replacement.Value != nil {
+			reference, ok := state.replacement.Value.(*NativeAutomationDispatchReference)
+			if !ok {
+				state.err = fmt.Errorf("fixture replacement is %T, want *NativeAutomationDispatchReference", state.replacement.Value)
+				return nativeFixtureEFail
+			}
+			var err error
+			newDispatch, err = reference.AddRefPointer()
+			if err != nil {
+				state.err = fmt.Errorf("fixture AddRef replacement IDispatch: %w", err)
+				return nativeFixtureEFail
+			}
+		}
+		binary.LittleEndian.PutUint64(cellBytes, uint64(newDispatch))
+	default:
+		state.err = fmt.Errorf("fixture does not support ByRef VARTYPE %#x", argument.vt)
 		return nativeFixtureEFail
 	}
 	return nativeFixtureSOK
@@ -225,4 +257,82 @@ func TestNativeIDispatchInvokeFixtureReplacesSafeArrayByRef(t *testing.T) {
 	if object.references != 1 { t.Fatalf("references after wrapper close = %d, want 1", object.references) }
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(object)
+}
+
+
+// TestNativeIDispatchInvokeFixtureReplacesDispatchByRef exercises a real
+// IDispatch** pointer replacement through the production Invoke path.
+func TestNativeIDispatchInvokeFixtureReplacesDispatchByRef(t *testing.T) {
+	initialObject := newNativeAutomationDispatchFixture(nil)
+	initialPointer := uintptr(unsafe.Pointer(initialObject))
+	defer nativeAutomationDispatchFixtureStates.Delete(initialPointer)
+	initialReference, err := NewNativeAutomationDispatchReference(initialPointer)
+	if err != nil { t.Fatal(err) }
+
+	replacementObject := newNativeAutomationDispatchFixture(nil)
+	replacementPointer := uintptr(unsafe.Pointer(replacementObject))
+	defer nativeAutomationDispatchFixtureStates.Delete(replacementPointer)
+	replacementReference, err := NewNativeAutomationDispatchReference(replacementPointer)
+	if err != nil { t.Fatal(err) }
+
+	serverState := &nativeAutomationDispatchFixtureState{
+		replacement: AutomationValue{VARTYPE: AutomationVTDispatch, Value: replacementReference},
+	}
+	serverObject := newNativeAutomationDispatchFixture(serverState)
+	serverPointer := uintptr(unsafe.Pointer(serverObject))
+	defer nativeAutomationDispatchFixtureStates.Delete(serverPointer)
+	serverReference, err := NewNativeAutomationDispatchReference(serverPointer)
+	if err != nil { t.Fatal(err) }
+
+	if initialObject.references != 2 || replacementObject.references != 2 || serverObject.references != 2 {
+		t.Fatalf("initial reference counts = old:%d new:%d server:%d; want 2 each", initialObject.references, replacementObject.references, serverObject.references)
+	}
+	callerReference := &nativeDispatchByRefTestReference{
+		value: Variant{kind: VariantDispatch, value: initialReference},
+	}
+	call := AutomationInvokeCall{
+		DISPID: 77,
+		Flags: 1,
+		Parameters: AutomationDispatchParameters{Arguments: []DispatchArgument{{
+			Name: "target",
+			Value: callerReference.value,
+			ByReference: true,
+			Reference: callerReference,
+			AutomationType: AutomationVTDispatch,
+		}}},
+	}
+	var scope AutomationResourceScope
+	if _, err := serverReference.Invoke(call, &scope); err != nil {
+		t.Fatalf("Invoke through native IDispatch fixture: %v (fixture: %v)", err, serverState.err)
+	}
+	if !serverState.invoked || serverState.err != nil {
+		t.Fatalf("fixture invocation state: invoked=%v err=%v", serverState.invoked, serverState.err)
+	}
+	if initialObject.references != 2 {
+		t.Fatalf("old object's references after replacement = %d, want 2", initialObject.references)
+	}
+	if replacementObject.references != 3 {
+		t.Fatalf("new object's references after writeback = %d, want 3", replacementObject.references)
+	}
+	returnedValue, err := VariantToAutomationValue(callerReference.value)
+	if err != nil { t.Fatal(err) }
+	returned, ok := returnedValue.Value.(*NativeAutomationDispatchReference)
+	if !ok || returned == replacementReference {
+		t.Fatalf("caller received %T (%v), want a distinct adopted wrapper", returnedValue.Value, returned)
+	}
+	if returned.Pointer() != replacementPointer {
+		t.Fatalf("returned IDispatch pointer = %#x, want %#x", returned.Pointer(), replacementPointer)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if err := returned.Close(); err != nil { t.Fatal(err) }
+	if err := replacementReference.Close(); err != nil { t.Fatal(err) }
+	if err := initialReference.Close(); err != nil { t.Fatal(err) }
+	if err := serverReference.Close(); err != nil { t.Fatal(err) }
+	if initialObject.references != 1 || replacementObject.references != 1 || serverObject.references != 1 {
+		t.Fatalf("final reference counts = old:%d new:%d server:%d; want 1 each", initialObject.references, replacementObject.references, serverObject.references)
+	}
+	runtime.KeepAlive(returned)
+	runtime.KeepAlive(serverReference)
+	runtime.KeepAlive(replacementReference)
+	runtime.KeepAlive(initialReference)
 }
