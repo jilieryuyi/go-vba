@@ -1,3 +1,13 @@
+## 2026-12-06 — Explicit indexed-member lvalue resolution
+
+- `resolveLValue` now normalizes `ast.IndexExpression` to the existing `ast.CallExpression` indexed-target path. This avoids a separate implementation and allows member targets to reuse module-member and UDT-field storage resolution.
+- A regression test constructs a UDT with a fixed Long array field, resolves `record.Values(2)` as an explicit index lvalue, writes through the resulting proxy cell, and reads the same element through the expression evaluator.
+- Commits: implementation `a07d452b`; regression test `f415c516`.
+- Actions run `47580422742` was queued at the last check; no local Go test, gofmt, or vet execution is claimed.
+- Next: validate parser-produced explicit index nodes and ByRef forwarding for indexed UDT fields; then check runtime error mapping and multidimensional index parity across read/write paths.
+
+---
+
 ## 2026-12-06 — Explicit array-index expression execution
 
 - Added an `ast.IndexExpression` branch to `evaluateExpression` in `internal/interpreter/expression.go`. It evaluates the array target and each index expression once, converts each index to VBA Long, then delegates rank/bounds validation and element retrieval to `Variant.ArrayAt`.
