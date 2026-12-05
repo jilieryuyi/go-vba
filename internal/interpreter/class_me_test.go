@@ -125,3 +125,65 @@ func TestClassMethodPropagatesUnhandledPropertyGetErrorToCaller(t *testing.T) {
 			ctx.resumeNext, ctx.errorLabel, ctx.handlerActive)
 	}
 }
+
+func TestClassMethodHandlesNestedPropertyGetErrorWithoutLeakingHandler(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "HandledNestedAccessorFailure",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType,
+				Body: parseStatementsForContext("Err.Raise 736, \"nested.getter\", \"method handles getter fault\""),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "ReadThroughMethod", ReturnType: longType,
+				Body: parseStatementsForContext(
+					"On Error GoTo Failed\n" +
+						"ReadThroughMethod = Me.Value\n" +
+						"Exit Function\n" +
+						"Failed:\n" +
+						"ReadThroughMethod = Err.Number\n" +
+						"Resume Next"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New HandledNestedAccessorFailure"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("probe", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("observed", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo CallerFailed\n" +
+			"observed = probe.ReadThroughMethod()\n" +
+			"GoTo Done\n" +
+			"CallerFailed:\n" +
+			"observed = -1\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("method should handle nested Property Get error: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("observed"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 736 {
+		t.Fatalf("method result = %v, want handled Err.Number 736", value)
+	}
+	assertErrMetadata(t, ctx, 736, "method handles getter fault", "nested.getter")
+	if ctx.errorLabel != "CallerFailed" || ctx.resumeNext || ctx.handlerActive {
+		t.Fatalf("caller handler frame changed: ErrorLabel=%q ResumeNext=%t HandlerActive=%t",
+			ctx.errorLabel, ctx.resumeNext, ctx.handlerActive)
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
