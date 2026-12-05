@@ -52,6 +52,11 @@ func BuildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 		return nil, fmt.Errorf("CoTaskMemAlloc returned NULL")
 	}
 	result := &NativeAutomationByRefArgument{cell:value.Reference, base:base, pointer:pointer, variantCell:base == AutomationVTVariant}
+	if result.variantCell {
+		// CoTaskMemAlloc does not promise zeroed memory. Initialize the VARIANT
+		// header to VT_EMPTY before VariantClear or payload marshalling.
+		clear(unsafe.Slice((*byte)(unsafe.Pointer(pointer)), int(size)))
+	}
 	if err := result.writeNative(initial); err != nil {
 		if result.variantCell { _ = result.clearVariantCell() }
 		procCoTaskMemFree.Call(pointer)
