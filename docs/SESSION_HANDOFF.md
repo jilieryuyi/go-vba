@@ -1027,3 +1027,18 @@ Next:
 2. Inspect typed scalar aliases (e.g. Integer and Long) and define whether Host adapters can legally expose one storage identity through distinct VBA declarations; do not reject them solely by name without tracing coercion and staging semantics.
 3. Add transaction tests where one stale location in a multi-location set prevents publication to every other location.
 4. Recheck Actions runner allocation diagnostics.
+
+
+## 2026-12-06 continuation — Invocation-level alias preflight test
+
+- Added `aliasPreflightScalarReference` and `TestHostProcedureRejectsScalarArrayAliasBeforeHostReadsOrMetadata` to `host_procedure_versioned_array_test.go`.
+- The test invokes a real public Host procedure with a scalar wrapper and a versioned array wrapper that report the same storage identity. It verifies rejection with `ErrUnsupportedArgument` and zero scalar reads/writes, array metadata calls, versioned snapshots, legacy reads, or CAS calls. This proves the collision guard runs before Host data access, not merely that the standalone predicate returns an error.
+- Commit: `21db3104`.
+- Existing interpreter flow also contains a later alias declaration compatibility check using `hostByRefParameterTypeKey`; typed scalar aliases are rejected when their declaration keys differ. The exact intended VBA compatibility policy still needs dedicated tests before changing that behavior.
+- No successful Go test execution is confirmed.
+
+Next:
+1. Add a table-driven invocation test for same-identity scalar aliases with matching and differing declarations, covering Integer/Long and Variant/Long; verify no Host reads occur for rejected aliases.
+2. Review `hostByRefParameterTypeKey` implementation and decide whether coercible numeric declarations may share storage or must remain rejected because Host storage type is not declared.
+3. Add a coordinator transaction regression with two locations where a conflict on one location guarantees neither staged location is published (adapter contract-level test), and ensure ambiguous Commit outcomes remain distinct from known conflicts.
+4. Recheck Actions runner allocation diagnostics.
