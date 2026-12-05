@@ -84,6 +84,12 @@ result, err := client.InvokeReferencedPublicProcedure(
 
 一个 Session 及其对象必须由宿主串行访问；当前不承诺并发安全。GoVBA 不实现 Excel、Word 或 PowerPoint 对象模型，宿主应通过该调用边界连接自己的 Office 内核。
 
+## Err.Raise 的项目来源默认值
+
+- `Session.SetProjectIdentity` 设置项目身份后，`Err.Raise` 在 Source 未提供且当前 `Err.Source` 为空时，使用该项目身份作为默认 Source。
+- 如果当前 `Err.Source` 尚有未清除的值，省略 Source 会沿用该值；显式传入 `Empty` 则会将 Source 设为空字符串。此规则与 VBA Err 对象的可选参数复用语义一致。
+- 未显式设置项目身份的 Session 使用 `GoVBA` 作为默认来源标识。该默认值只用于 Err.Raise 的 Source；宿主错误仍可通过 `HostError` 提供自己的 Number、Description、Source 和 Help 元数据。
+
 ## ByRef Lease 的异常与清理契约
 
 实现 `runtime.ArgumentReferenceLease` 的 Host Adapter 必须遵守以下约定：
