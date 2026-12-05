@@ -120,6 +120,22 @@ func (l *Library) ResolveTypeReferenceInLibrary(ctx context.Context, provider Pr
 	return resolveTypeReference(ctx, provider, targetLibrary, name, make(map[string]bool))
 }
 
+// ResolveTypeReferenceDescriptor resolves a reusable, optionally qualified
+// type reference and returns its canonical library-qualified identity.
+func (l *Library) ResolveTypeReferenceDescriptor(ctx context.Context, provider Provider, reference TypeReference) (TypeIdentity, error) {
+	if strings.TrimSpace(reference.Name) == "" {
+		return TypeIdentity{}, fmt.Errorf("type reference name is empty")
+	}
+	return l.ResolveTypeReferenceInLibrary(ctx, provider, reference.Library, reference.Name)
+}
+
+func validateInterfaceReference(identity TypeIdentity, reference TypeReference, owner, role string) error {
+	if identity.Kind != KindInterface && identity.Kind != KindDispatch {
+		return fmt.Errorf("%s %q on CoClass %q resolves to %s, want interface or dispatch", role, reference.Name, owner, identity.Kind)
+	}
+	return nil
+}
+
 // ValidateWithProvider performs structural validation and then resolves every
 // explicitly external alias. It also rechecks Property Get/Let value types
 // using canonical identities across Type Libraries. Property Set is validated
@@ -139,6 +155,24 @@ func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) e
 	}
 	for typeIndex := range l.Types {
 		typ := &l.Types[typeIndex]
+		if typ.DefaultInterfaceRef != nil {
+			identity, err := l.ResolveTypeReferenceDescriptor(ctx, provider, *typ.DefaultInterfaceRef)
+			if err != nil {
+				return fmt.Errorf("CoClass %q default interface: %w", typ.Name, err)
+			}
+			if err := validateInterfaceReference(identity, *typ.DefaultInterfaceRef, typ.Name, "default interface"); err != nil {
+				return err
+			}
+		}
+		for _, source := range typ.SourceInterfaceRefs {
+			identity, err := l.ResolveTypeReferenceDescriptor(ctx, provider, source)
+			if err != nil {
+				return fmt.Errorf("CoClass %q source interface: %w", typ.Name, err)
+			}
+			if err := validateInterfaceReference(identity, source, typ.Name, "source interface"); err != nil {
+				return err
+			}
+		}
 		if typ.Kind == KindAlias && typ.BaseTypeLibrary != nil {
 			if _, err := l.ResolveTypeReferenceWithProvider(ctx, provider, typ.Name); err != nil {
 				return fmt.Errorf("type alias %q: %w", typ.Name, err)
