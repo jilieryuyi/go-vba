@@ -30,7 +30,7 @@ Location identity is not globally meaningful. It must not be compared across coo
 
 The coordinator begins one transaction over the complete deduplicated location set. The returned transaction owns the snapshot and staged overlay for that set. The minimal lifecycle is:
 
-1. Begin: atomically establish the declared read snapshot; no Host-visible writes.
+1. Begin: atomically establish the declared read snapshot; no Host-visible writes. If initialization fails after allocating resources, the adapter may return a non-nil transaction handle together with the error. GoVBA preserves that handle, calls Close exactly once, and does not call Rollback because Begin did not successfully open a transaction.
 2. Read: return values from that snapshot, then overlay staged writes (read-your-writes).
 3. Stage: replace the pending value for a declared location; do not publish it.
 4. Commit: publish every staged location at one atomic boundary, or publish none.
