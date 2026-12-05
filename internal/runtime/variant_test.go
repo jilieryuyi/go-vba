@@ -1017,3 +1017,67 @@ func TestSetFieldRejectsInvalidScalarWithoutMutation(t *testing.T) {
 		t.Fatalf("failed scalar assignment changed Count to %v, %v; want 5", got, err)
 	}
 }
+
+func TestSetFieldCoercesScalarFieldsInsideUDTArray(t *testing.T) {
+	childDefault := UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{
+		"Count": Long(0),
+	})
+	childrenDefault, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, childDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := UserDefinedValueWithIdentity("Parent", "project.parent", map[string]Variant{
+		"Children": childrenDefault,
+	})
+	incomingChild := UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{
+		"Count": String("31"),
+	})
+	incomingChildren, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, incomingChild)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parent.SetField("Children", incomingChildren); err != nil {
+		t.Fatalf("assign UDT array with convertible scalar field: %v", err)
+	}
+	children, err := parent.Field("Children")
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := children.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := child.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := count.Int64(); err != nil || got != 31 {
+		t.Fatalf("nested Child.Count = %v, %v; want Long 31", count, err)
+	}
+
+	invalidChild := UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{
+		"Count": String("not numeric"),
+	})
+	invalidChildren, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, invalidChild)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parent.SetField("Children", invalidChildren); err == nil {
+		t.Fatal("UDT array accepted a non-convertible nested scalar field")
+	}
+	children, err = parent.Field("Children")
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err = children.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err = child.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := count.Int64(); err != nil || got != 31 {
+		t.Fatalf("failed nested UDT assignment changed Child.Count to %v, %v; want 31", count, err)
+	}
+}
