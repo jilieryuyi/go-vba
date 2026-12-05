@@ -73,7 +73,9 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 				cell, err = NewAutomationReferenceCell(fmt.Sprintf("dispatch-arg:%d", i), encoded)
 				if err != nil { return nil, err }
 			}
-			descriptor, err := AutomationByRefValue(cell, encoded.VARTYPE)
+			baseType := argument.AutomationType
+			if baseType == AutomationVTEmpty { baseType = encoded.VARTYPE }
+			descriptor, err := AutomationByRefValue(cell, baseType)
 			if err != nil { return nil, fmt.Errorf("prepare ByRef argument %d: %w", i, err) }
 			values[i] = AutomationValue{VARTYPE:AutomationVTEmpty}
 			native := nativeByCell[cell]
