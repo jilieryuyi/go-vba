@@ -136,3 +136,68 @@ Set holder.Child = child
 		t.Fatalf("interface Property Set object identity = %T(%p), want %T(%p)", got, got, want, want)
 	}
 }
+
+
+func TestImplementsSameNamedPropertiesRemainIsolatedAcrossInterfaces(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	leftContract := &ast.Module{
+		Name: "ILeftValue",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Value", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+		},
+	}
+	rightContract := &ast.Module{
+		Name: "IRightValue",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Value", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+		},
+	}
+	implementation := &ast.Module{
+		Name: "DualValueService",
+		Kind: ast.ClassModule,
+		Implements: []string{"ILeftValue", "IRightValue"},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "leftValue", Type: longType},
+				{Name: "rightValue", Type: longType},
+			}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_ILeftValue_Value", ReturnType: longType, Body: parseStatementsForContext("_ILeftValue_Value = leftValue")},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_ILeftValue_Value", Parameters: []*ast.Parameter{{Name: "newLeft", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("leftValue = newLeft")},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IRightValue_Value", ReturnType: longType, Body: parseStatementsForContext("_IRightValue_Value = rightValue")},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IRightValue_Value", Parameters: []*ast.Parameter{{Name: "newRight", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("rightValue = newRight")},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{implementation, leftContract, rightContract}); err != nil {
+		t.Fatalf("register dual-interface implementation: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim left As ILeftValue
+Dim right As IRightValue
+Set left = New DualValueService
+Set right = left
+left.Value = 11
+right.Value = 29
+`)); err != nil {
+		t.Fatalf("assign properties through separate interface views: %v", err)
+	}
+	for _, check := range []struct {
+		expression string
+		want       int64
+	}{
+		{expression: "left.Value", want: 11},
+		{expression: "right.Value", want: 29},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(check.expression))
+		if err != nil {
+			t.Fatalf("read %s: %v", check.expression, err)
+		}
+		if got, _ := value.Int64(); got != check.want {
+			t.Errorf("%s = %v, want %d", check.expression, value, check.want)
+		}
+	}
+}
