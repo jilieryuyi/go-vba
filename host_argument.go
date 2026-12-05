@@ -55,6 +55,26 @@ type HostArgumentRollbackError = interpreter.HostArgumentRollbackError
 // could not restore every affected location.
 type HostArgumentWriteError = interpreter.HostArgumentWriteError
 
+// HostArgumentLeaseReleaseError reports a lease cleanup failure and whether
+// Host writes had completed before release was attempted.
+type HostArgumentLeaseReleaseError = interpreter.HostArgumentLeaseReleaseError
+
+// HostArgumentInvocationPanicError preserves a Host invocation panic when
+// releasing acquired leases also fails.
+type HostArgumentInvocationPanicError = interpreter.HostArgumentInvocationPanicError
+
+// HostArgumentAdapterPanicError identifies a panic raised by a Host adapter
+// during transactional write-back.
+type HostArgumentAdapterPanicError = interpreter.HostArgumentAdapterPanicError
+
+// HostArgumentLeaseAcquireError reports a lease acquisition failure and
+// cleanup failures for leases acquired earlier in the same attempt.
+type HostArgumentLeaseAcquireError = interpreter.HostArgumentLeaseAcquireError
+
+// HostArgumentLeaseAcquirePanicError preserves a panic raised during lease
+// acquisition together with cleanup failures.
+type HostArgumentLeaseAcquirePanicError = interpreter.HostArgumentLeaseAcquirePanicError
+
 type HostProcedureArgument struct {
 	Name      string
 	Value     Value
