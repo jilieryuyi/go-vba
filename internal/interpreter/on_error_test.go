@@ -52,11 +52,34 @@ func TestOnErrorResumeNextDoesNotSwallowControlFlowSignals(t *testing.T) {
 	}
 }
 
-func TestResumeStatementIsParsedButNotExecutedWithoutLabelHandler(t *testing.T) {
+func TestResumeStatementWithoutActiveErrorRaisesVBAError20(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	statements := parseStatementsForContext("Resume Next")
-	if err := ctx.Execute(statements); !errors.Is(err, ErrUnsupportedStatement) {
-		t.Fatalf("Resume Next error = %v, want unsupported statement", err)
+	err := ctx.Execute(statements)
+	var mapped *runtime.RuntimeError
+	if !errors.As(err, &mapped) {
+		t.Fatalf("Resume Next error = %T (%v), want VBA RuntimeError", err, err)
+	}
+	if mapped.Number != 20 || mapped.Description != "Resume without error" {
+		t.Fatalf("Resume Next error = %+v, want VBA error 20", mapped)
+	}
+}
+
+func TestOnErrorResumeNextCanHandleResumeWithoutActiveError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("capturedNumber", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	statements := parseStatementsForContext("On Error Resume Next\nResume Next\ncapturedNumber = Err.Number")
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("On Error Resume Next should handle runtime error 20: %v", err)
+	}
+	value, err := ctx.Variables.Get("capturedNumber")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 20 {
+		t.Fatalf("Err.Number = %v, want 20", value)
 	}
 }
 
