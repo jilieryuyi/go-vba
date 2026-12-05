@@ -3955,3 +3955,80 @@ func TestStandardProcedureOptionalDefaultErrorRestoresCallerScope(t *testing.T) 
 		t.Fatalf("caller seed after failed call = %v, %v; want 7", seed, convErr)
 	}
 }
+
+
+// A nested call made by an Optional default must not replace the declaration
+// module used by the remaining part of that default expression.
+func TestStandardProcedureOptionalDefaultRestoresOwnerAfterNestedModuleCall(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	owner := &ast.Module{
+		Name: "OptionalDefaultOwnerAfterNestedCall",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "seed", Type: &ast.TypeReference{Name: "Long"},
+			}}},
+			procedure("SetSeed", ast.SubProcedure, []*ast.Parameter{{
+				Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"},
+			}}, nil, "seed = value"),
+			procedure("DefaultValue", ast.FunctionProcedure, []*ast.Parameter{{
+				Name: "fallback", Passing: ast.ByVal, Optional: true,
+				Default: parseExpressionForContext("NestedDefaults.ReadSeed() + seed"),
+				Type: &ast.TypeReference{Name: "Long"},
+			}}, &ast.TypeReference{Name: "Long"}, "DefaultValue = fallback"),
+		},
+	}
+	nested := &ast.Module{
+		Name: "NestedDefaults",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "seed", Type: &ast.TypeReference{Name: "Long"},
+			}}},
+			procedure("SetSeed", ast.SubProcedure, []*ast.Parameter{{
+				Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"},
+			}}, nil, "seed = value"),
+			procedure("ReadSeed", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Long"}, "ReadSeed = seed"),
+		},
+	}
+	if err := ctx.RegisterModule(owner); err != nil {
+		t.Fatalf("register owner module: %v", err)
+	}
+	if err := ctx.RegisterModule(nested); err != nil {
+		t.Fatalf("register nested module: %v", err)
+	}
+	if err := ctx.DeclareVariable("seed", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("OptionalDefaultOwnerAfterNestedCall.SetSeed 40")); err != nil {
+		t.Fatalf("initialize owner module seed: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("NestedDefaults.SetSeed 2")); err != nil {
+		t.Fatalf("initialize nested module seed: %v", err)
+	}
+
+	result, err := ctx.Evaluate(parseExpressionForContext("OptionalDefaultOwnerAfterNestedCall.DefaultValue()"))
+	if err != nil {
+		t.Fatalf("evaluate Optional default with nested module call: %v", err)
+	}
+	if got, convErr := runtime.Convert(result, runtime.LongKind); convErr != nil {
+		t.Fatal(convErr)
+	} else if number, _ := got.Int64(); number != 42 {
+		t.Fatalf("Optional default result = %v, want 42 (nested module value 2 + owner module value 40)", result)
+	}
+	callerSeed, err := ctx.Resolve("seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, convErr := callerSeed.Int64(); convErr != nil || got != 7 {
+		t.Fatalf("caller seed after nested default = %v, %v; want 7", callerSeed, convErr)
+	}
+	ownerSeed, err := ctx.Evaluate(parseExpressionForContext("OptionalDefaultOwnerAfterNestedCall.DefaultValue(0)"))
+	if err != nil {
+		t.Fatalf("explicit Optional call after nested default: %v", err)
+	}
+	if got, convErr := ownerSeed.Int64(); convErr != nil || got != 0 {
+		t.Fatalf("explicit Optional argument = %v, %v; want 0", ownerSeed, convErr)
+	}
+}
