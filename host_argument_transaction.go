@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // ErrInvalidHostArgumentLocation is returned when an adapter constructs a
@@ -23,7 +24,8 @@ type HostArgumentLocation struct {
 // stable and unique within the transaction domain for the lifetime of one
 // invocation. handle is an adapter-defined opaque token.
 func NewHostArgumentLocation(identity string, handle any) (HostArgumentLocation, error) {
-	if identity == "" || handle == nil {
+	identity = strings.TrimSpace(identity)
+	if identity == "" || isNilInterface(handle) {
 		return HostArgumentLocation{}, fmt.Errorf("%w: identity and opaque handle are required", ErrInvalidHostArgumentLocation)
 	}
 	return HostArgumentLocation{identity: identity, handle: handle}, nil
