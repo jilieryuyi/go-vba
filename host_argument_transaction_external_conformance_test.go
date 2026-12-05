@@ -121,7 +121,7 @@ func (r *conformanceReference) Read() (govba.Value, error) {
 
 func (r *conformanceReference) Write(value govba.Value) error {
 	r.coordinator.store.mu.Lock()
-	defer r.coordinator.store.Unlock()
+	defer r.coordinator.store.mu.Unlock()
 	r.coordinator.store.values[r.location.Identity()] = value
 	r.coordinator.store.versions[r.location.Identity()]++
 	return nil
