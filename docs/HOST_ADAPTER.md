@@ -95,7 +95,7 @@ if err := session.RecordLastDllError(int32(getLastError())); err != nil {
 }
 ```
 
-VBA 可通过只读属性 `Err.LastDllError` 读取该值；VBA 代码不能直接赋值。每个 Session 独立保存该值，`Err.Clear` 会将其重置为 0。GoVBA 不执行或加载原生 DLL；调用 DLL、获取系统错误码及其平台差异均由宿主负责。
+VBA 可通过只读属性 `Err.LastDllError` 读取该值；VBA 代码不能直接赋值。每个 Session 独立保存该值，`Err.Clear` 会将其重置为 0。 `Err.Raise` 和对 `Err.Number` 等普通属性的赋值不会代替宿主更新该值，也不会隐式清零；只有宿主再次调用 `RecordLastDllError` 或 VBA 执行 `Err.Clear` 才会改变/清除它。GoVBA 不执行或加载原生 DLL；调用 DLL、获取系统错误码及其平台差异均由宿主负责。
 
 ## Err.Raise 的项目来源默认值
 
