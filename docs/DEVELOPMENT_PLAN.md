@@ -1,3 +1,11 @@
+## 2026-12-06 — Static panic-unwind regression
+
+- [x] Cover unexpected host panic while executing a Static Function.
+- [x] Verify caller frame restoration and Static-local persistence after panic.
+- [ ] Extend the same invariant to nested cross-project calls and panic propagation.
+
+---
+
 ## 2026-12-06 — Coordinator graph-freeze ordering
 
 - [x] Freeze project-reference graph only after a procedure frame is successfully admitted.
