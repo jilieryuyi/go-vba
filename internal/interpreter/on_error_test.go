@@ -1706,3 +1706,44 @@ func TestOnErrorResumeComposesDoAndWhileContinuations(t *testing.T) {
 		}
 	}
 }
+
+
+func TestOnErrorResumeLabelDiscardsActiveLoopContinuation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"finished": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For i = 1 To 3\n" +
+			"counter = counter + 1\n" +
+			"total = 10 / divisor\n" +
+			"Next i\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"Resume Done\n" +
+			"Done:\n" +
+			"finished = finished + 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume label should jump out of the active loop: %v", err)
+	}
+	for name, want := range map[string]int64{"counter": 1, "finished": 1, "i": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeLoopContinuation != nil {
+		t.Fatal("Resume label left a stale loop continuation")
+	}
+}
