@@ -1042,3 +1042,20 @@ Next:
 2. Review `hostByRefParameterTypeKey` implementation and decide whether coercible numeric declarations may share storage or must remain rejected because Host storage type is not declared.
 3. Add a coordinator transaction regression with two locations where a conflict on one location guarantees neither staged location is published (adapter contract-level test), and ensure ambiguous Commit outcomes remain distinct from known conflicts.
 4. Recheck Actions runner allocation diagnostics.
+
+
+## 2026-12-06 continuation — Typed scalar aliases and multi-location conflict atomicity
+
+- Added TestHostProcedureScalarAliasesRequireMatchingDeclarations in internal/interpreter/host_procedure_versioned_array_test.go.
+  - Same-identity Long/Long aliases remain supported and are read once through the canonical Host location.
+  - Integer/Long and Variant/Long aliases are rejected with ErrUnsupportedArgument before Host reads or writes. This preserves the existing conservative declaration-key policy; no coercion-based relaxation was introduced.
+- Added TestExternalHostTransactionConflictOnOneLocationPublishesNone in host_argument_transaction_external_conformance_test.go.
+  - The test begins a transaction over A1 and B1, stages both, advances only B1's version externally, and attempts Commit.
+  - It asserts the stale-set conflict publishes neither staged value and does not advance A1's version.
+- Commits: bdd89c9a (typed alias tests), cddd7de3 (multi-location atomicity test).
+- Tests are committed but not yet confirmed as executed successfully.
+
+Next:
+1. Expand alias declaration matrix to Enum/UDT/fixed String/object/interface, especially verifying identity-sensitive declarations do not collapse to display-name equality.
+2. Review conformance test transaction cleanup expectations after conflict: ensure Close is exercised when testing the adapter contract through the public lifecycle, while direct transaction contract tests remain explicit.
+3. Inspect latest Actions jobs and diagnose runner allocation failures; do not classify runner startup failures as test failures.
