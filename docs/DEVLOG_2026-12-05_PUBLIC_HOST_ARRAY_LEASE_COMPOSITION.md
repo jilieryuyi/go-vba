@@ -35,3 +35,11 @@
 
 - Added `TestPublicSessionRejectsEmptyVersionedHostArrayToken` and `TestPublicSessionPreservesHostArrayVersionConflictSentinel`; these exercise the public error aliases through the Session invocation boundary and assert that a rejected empty token does not reach CAS and a CAS conflict preserves the original Host array value.
 - Run #6329 (ID `47455993022`) for the new negative tests also failed before runner allocation: Job `145469478336` has `runner_id=0` and `steps=[]`. No Go test executed.
+
+
+## Metadata consistency and mixed scalar/array compensation
+
+- Added `TestPublicSessionRejectsHostArrayMetadataDriftBeforeExecution`. The Host fixture returns preflight metadata with bounds `[0,1]` and an atomic versioned snapshot with bounds `[0,2]`; the public invocation must reject the mismatch before entering VBA or issuing CAS. The test verifies the original Host value remains unchanged.
+- Added `TestPublicSessionCompensatesVersionedHostArrayWhenLaterScalarWriteFails`. A versioned array is written first, then a later scalar Host `Write` fails. The interpreter attempts best-effort restoration of the failing legacy scalar reference and performs a versioned CAS compensation for the already committed array. The test verifies the array value and metadata return to their original state, the array version advances through forward and compensation CAS, and the invocation Lease is released.
+- The legacy scalar adapter's failed write is retried once during best-effort rollback; the fixture deliberately counts both calls. Since legacy `Write` has no atomic-failure contract, rollback of that location remains best-effort and is not represented as guaranteed atomicity.
+- These are committed regression tests, not verified passing tests: the environment still lacks a Go toolchain and GitHub Actions has so far failed before allocating a runner.
