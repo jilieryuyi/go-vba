@@ -11061,3 +11061,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Strengthened `TestHostObjectNamedPropertyGetThroughInterfaceView`: interface parameter `index` maps to implementation parameter `position`, the getter mutates it ByRef, and the Host result preserves the public name while returning the updated value.
 - Commits: `7088bd86` (fix), `7f9ae1dd` (unknown-name regression), `453855ef` (Property Get ByRef coverage).
 - GitHub Actions run `47547583817` failed; job metadata has no steps or logs. Failed jobs were re-run successfully requested, but rerun outcome is not yet established. No local Go execution was available.
+
+
+## 2026-12-06 — Shared interface Host argument remapping
+
+- Consolidated Host named-argument validation and interface-to-implementation parameter-name translation in `remapHostInterfaceArguments`.
+- Reused the helper for interface Property Get, method/function invocation, and Property Let/Set, ensuring all three entry points reject unknown names and incompatible parameter positions consistently.
+- Added `TestRemapHostInterfaceArgumentsValidatesAndPreservesArguments` covering reordered named arguments, positional arguments, input immutability, unknown names, and incompatible implementation signatures.
+- Commits: `b3547744` (refactor), `51b52bec` (test).
+- Verification remains pending: GitHub Actions in this repository has repeatedly failed with no job steps or logs exposed by the integration. No local Go test run was available.
