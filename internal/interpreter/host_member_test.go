@@ -1502,7 +1502,7 @@ func TestExternalOutDispatchUsesCallerDeclaredTypeOnWriteback(t *testing.T) {
 			if resolveErr != nil { t.Fatal(resolveErr) }
 			got, valueErr := value.Int64()
 			if valueErr != nil || got != tc.want { t.Fatalf("caller Long after output write = %v, %v; want %d", value, valueErr, tc.want) }
-			if tc.wantError && host.writeErr == nil { t.Fatal("expected caller-declared Long conversion error at DispatchReference.Write") }
+			if tc.wantError && !errors.Is(host.writeErr, runtime.ErrDispatchReferenceWrite) { t.Fatalf("write error = %v, want ErrDispatchReferenceWrite", host.writeErr) }
 		})
 	}
 }
