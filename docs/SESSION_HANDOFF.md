@@ -1,3 +1,12 @@
+## 2026-12-05 — For-loop Resume continuation implemented
+
+- `For` loop body errors now capture a continuation callback that closes over the evaluated final bound, step, direction, and current loop variable. At procedure-level Resume, the callback retries the failing continuation for plain Resume or runs only the remaining body for Resume Next, then advances the current loop and continues later iterations.
+- Regression tests cover both Resume modes with a three-iteration loop and verify no repeated earlier side effects. Implementation commit `e4b1a8819e220113171ebf4c49f3ee1930b9603c`; tests `2f78cba2d990e4ef78261048715c3572f6e1ab88`.
+- Not yet implemented: For Each enumerator state, Do/While condition phase, Resume label within loop, and robust re-handling if the resumed continuation fails again. The callback currently propagates a second error rather than re-entering the handler; address this before claiming full VBA Resume compatibility.
+- CI Run #6438 has no runner, no steps, and no logs; no Go formatting/test/vet result is available.
+
+---
+
 ## 2026-12-05 — Loop-aware Resume and CI runner diagnosis
 
 - Confirmed loop Resume gap in `executeFor`, `executeForEach`, `executeDo`, and `executeWhile`: nested continuation errors bubble out of the loop, so procedure-level Resume/Resume Next does not restore the active iteration. Do not fake this with a cloned loop header; that can re-evaluate bounds/collection and replay side effects.
