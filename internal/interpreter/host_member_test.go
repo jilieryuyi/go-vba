@@ -1711,3 +1711,75 @@ End Sub
 	got, err := value.Int64()
 	if err != nil || got != 12 { t.Fatalf("aliased caller value = %v, %v; want 12", value, err) }
 }
+
+type mixedDirectionAliasDispatchHost struct {
+	observedInputValue bool
+	observedOutEmpty bool
+	observedSharedIdentity bool
+	observedWriteThrough bool
+}
+
+func (*mixedDirectionAliasDispatchHost) VBATypeName() string { return "IMixedDirectionAliasDispatchHost" }
+
+func (host *mixedDirectionAliasDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if request.MemberName != "UpdateBoth" || len(request.Arguments) != 2 { return runtime.Variant{}, fmt.Errorf("unexpected dispatch request: %#v", request) }
+	inout, out := request.Arguments[0], request.Arguments[1]
+	initial, initialErr := inout.Value.Int64()
+	host.observedInputValue = inout.Direction == "inout" && initialErr == nil && initial == 3
+	host.observedOutEmpty = out.Direction == "out" && out.Value.Kind() == runtime.EmptyKind
+	firstIdentity, firstOK := inout.Reference.(runtime.DispatchReferenceIdentity)
+	secondIdentity, secondOK := out.Reference.(runtime.DispatchReferenceIdentity)
+	host.observedSharedIdentity = firstOK && secondOK && firstIdentity.DispatchReferenceIdentity() == secondIdentity.DispatchReferenceIdentity()
+	if !host.observedInputValue || !host.observedOutEmpty || !host.observedSharedIdentity {
+		return runtime.Variant{}, fmt.Errorf("mixed direction contract: inout=%+v out=%+v", inout, out)
+	}
+	if err := inout.Reference.Write(runtime.Long(21)); err != nil { return runtime.Variant{}, err }
+	value, err := out.Reference.Read()
+	if err != nil { return runtime.Variant{}, err }
+	got, err := value.Int64()
+	if err != nil { return runtime.Variant{}, err }
+	host.observedWriteThrough = got == 21
+	if !host.observedWriteThrough { return runtime.Variant{}, fmt.Errorf("[out] alias read %d after [in,out] wrote 21", got) }
+	if err := out.Reference.Write(runtime.Long(22)); err != nil { return runtime.Variant{}, err }
+	return runtime.Empty(), nil
+}
+
+func TestExternalMixedInOutAndOutArgumentsPreserveAliasSemantics(t *testing.T) {
+	host := &mixedDirectionAliasDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{MIXED-DIRECTION-ALIASES}", Version: "1.0", LCID: "0"},
+		Name: "MixedDirectionAliases",
+		Types: []typelib.Type{{Name: "IMixedDirectionAliasDispatchHost", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "UpdateBoth", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{
+				{Name: "current", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+				{Name: "result", Type: "Long", Direction: typelib.DirectionOut, ByReference: true},
+			},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register external member: %v", err) }
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.Variables.DeclareTyped("value", runtime.Long(3), runtime.LongKind, false); err != nil { t.Fatal(err) }
+	source := `Option Explicit
+Public Sub UpdateAliased(ByVal target As Object, ByRef value As Long)
+    target.UpdateBoth value, value
+End Sub
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics) }
+	module, parseDiagnostics := parser.New(tokens).ParseModule("MixedDirectionAliasesModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 { t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics) }
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register parsed VBA module: %v", err) }
+	if err := ctx.Execute(parseStatementsForContext("UpdateAliased(host, value)")); err != nil { t.Fatalf("execute mixed direction alias call: %v", err) }
+	if !host.observedInputValue { t.Fatal("[in,out] argument did not receive caller's initial value") }
+	if !host.observedOutEmpty { t.Fatal("[out] argument did not receive Empty on entry") }
+	if !host.observedSharedIdentity { t.Fatal("mixed direction arguments lost shared caller storage identity") }
+	if !host.observedWriteThrough { t.Fatal("[out] alias did not observe [in,out] write") }
+	value, err := ctx.Resolve("value")
+	if err != nil { t.Fatal(err) }
+	got, err := value.Int64()
+	if err != nil || got != 22 { t.Fatalf("caller value = %v, %v; want 22", value, err) }
+}
