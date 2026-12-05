@@ -11,7 +11,7 @@ import (
 
 func TestNativeAutomationVariantArgABIShape(t *testing.T) {
     if got := NativeAutomationVariantArgSize(); got != 24 { t.Fatalf("VARIANTARG size = %d, want 24", got) }
-    if got := unsafe.Offsetof(nativeVARIANTARGLayout{}.alignment); got != 16 { t.Fatalf("union payload offset = %d, want 8-byte union start", got) }
+    if got := unsafe.Offsetof(nativeVARIANTARGLayout{}.alignment); got != 8 { t.Fatalf("union payload offset = %d, want 8-byte union start", got) }
 }
 
 func TestBuildNativeAutomationVariantArgScalarPayloads(t *testing.T) {
@@ -34,7 +34,7 @@ func TestBuildNativeAutomationVariantArgTransfersBSTRToVariantClear(t *testing.T
     var scope AutomationResourceScope
     value, err := BuildNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "A\x00中🙂Z"}, &scope)
     if err != nil { t.Fatal(err) }
-    pointer := uintptr(binary.LittleEndian.Uint64(value.layout.payload[:]))
+    pointer := uintptr(binary.LittleEndian.Uint64(value.layout.unionBytes()[:]))
     if pointer == 0 { t.Fatal("BSTR pointer is NULL") }
     length, _, _ := procSysStringLen.Call(pointer)
     if length != uintptr(NewAutomationBSTR("A\x00中🙂Z").Len()) { t.Fatalf("BSTR length = %d", length) }
