@@ -78,6 +78,16 @@ func (v *classInterfaceView) ImplementsVBAType(name string) bool {
 	return v != nil && v.instance != nil && v.instance.ImplementsVBAType(name)
 }
 
+// VBATypeIdentity preserves the concrete class identity through an interface
+// view. Interface projection changes the static contract, not the underlying
+// object's declared class identity.
+func (v *classInterfaceView) VBATypeIdentity() string {
+	if v == nil || v.instance == nil {
+		return ""
+	}
+	return v.instance.VBATypeIdentity()
+}
+
 // VBAObjectIdentity makes interface references aliases of the concrete object
 // for VBA's Is operator; creating a new interface view does not create an object.
 func (v *classInterfaceView) VBAObjectIdentity() runtime.Object {
