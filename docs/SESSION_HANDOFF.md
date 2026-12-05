@@ -8878,3 +8878,12 @@
 - The test also checks the dispatch sequence: one intermediate Document Property Get, one target Item Property Get, one UpdateValue method call, and one Item Property Put; both index slots retain the original index.
 - Test commit: e8adadb499722f232baaed5f026c1270a5cb95f1.
 - Verification remains pending a CI runner that actually executes Go test steps; no test-pass claim is made.
+
+
+## 2026-12-05 — Chained Automation property ByRef alias identity
+
+- Added a stable reference-identity token to interpreter l-value cells and made external property proxies expose a shared identity when they refer to the same comparable host receiver, case-insensitive member name, and evaluated index-argument shape.
+- Non-comparable host receiver values intentionally retain per-cell identity; the implementation does not risk merging unrelated host objects.
+- Added an end-to-end test that passes the same chained indexed property twice to two ByRef parameters. The fake host verifies the two references expose the same identity, writes through the first, reads the updated value through the second, then writes again. The final indexed host property must reflect the second write.
+- Commits: l-value identity field `77985723c608184db5485ed6a80691a6dcecfc1c`; property identity implementation `8118dc799304d20bf7fb5db3630ebf6d2686e020`; regression `91fc09b80e83bdaa55b4f5ce26e6b9f80777f7bc`.
+- Verification remains pending an Actions runner with usable Go test logs; do not claim tests passed based only on workflow status.
