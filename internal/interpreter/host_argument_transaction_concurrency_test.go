@@ -138,3 +138,79 @@ func TestAtomicHostTransactionsConcurrentOverlappingCommitsHaveSingleWinner(t *t
 	}
 }
 
+func TestAtomicHostTransactionsConcurrentPartiallyOverlappingSetsCommitAtomically(t *testing.T) {
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{
+			"sheet1!A1": runtime.Long(1),
+			"sheet1!B1": runtime.Long(2),
+			"sheet1!C1": runtime.Long(3),
+		},
+		versions: map[string]uint64{
+			"sheet1!A1": 1,
+			"sheet1!B1": 1,
+			"sheet1!C1": 1,
+		},
+	}
+	first, firstLocations := beginAtomicTestTransaction(t, coordinator, "sheet1!A1", "sheet1!B1")
+	second, secondLocations := beginAtomicTestTransaction(t, coordinator, "sheet1!B1", "sheet1!C1")
+
+	for _, stage := range []struct {
+		tx       *atomicHostTransaction
+		location runtime.HostArgumentTransactionLocation
+		value    int64
+	}{
+		{first, firstLocations["sheet1!A1"], 10},
+		{first, firstLocations["sheet1!B1"], 20},
+		{second, secondLocations["sheet1!B1"], 200},
+		{second, secondLocations["sheet1!C1"], 300},
+	} {
+		if err := stage.tx.Stage(context.Background(), stage.location, runtime.Long(stage.value)); err != nil {
+			t.Fatalf("stage %s: %v", stage.location.Identity, err)
+		}
+	}
+
+	errs := commitConcurrently(first, second)
+	successes := 0
+	winner := -1
+	for i, err := range errs {
+		if err == nil {
+			successes++
+			winner = i
+			continue
+		}
+		if !strings.Contains(err.Error(), "transaction conflict") {
+			t.Fatalf("transaction %d returned unexpected error: %v", i+1, err)
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("successful commits = %d, want exactly one; errors: %v", successes, errs)
+	}
+
+	got := map[string]int64{}
+	for identity, value := range coordinator.values {
+		number, err := value.Int64()
+		if err != nil {
+			t.Fatalf("read committed %s: %v", identity, err)
+		}
+		got[identity] = number
+	}
+	want := map[int]map[string]int64{
+		0: {"sheet1!A1": 10, "sheet1!B1": 20, "sheet1!C1": 3},
+		1: {"sheet1!A1": 1, "sheet1!B1": 200, "sheet1!C1": 300},
+	}
+	if !reflect.DeepEqual(got, want[winner]) {
+		t.Fatalf("published values = %#v, want complete transaction %d: %#v", got, winner+1, want[winner])
+	}
+	if coordinator.versions["sheet1!A1"] != wantVersion(winner, 0) ||
+		coordinator.versions["sheet1!B1"] != 2 ||
+		coordinator.versions["sheet1!C1"] != wantVersion(winner, 2) {
+		t.Fatalf("published versions = %#v, want only winning transaction's locations incremented", coordinator.versions)
+	}
+}
+
+func wantVersion(winner, location int) uint64 {
+	if (winner == 0 && location == 0) || (winner == 1 && location == 2) {
+		return 2
+	}
+	return 1
+}
