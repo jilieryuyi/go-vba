@@ -1,3 +1,12 @@
+## 2026-12-05 — Array transaction cancellation boundaries
+
+- Added public Session tests that cancel the invocation context from inside ReadArray and StageArray. Both assert context.Canceled is preserved, no scalar/array state or version is published, and cleanup is Rollback once + Close once.
+- The conformance adapter now rejects already-canceled contexts at the array callback boundary and supports deterministic cancellation injection.
+- Inspected `.github/workflows/ci.yml`: it is a simple checkout → Go 1.23 setup → gofmt → `go test ./...` → `go vet ./...` workflow. Run #7039 (ID `47488935308`) still reports failure with job `steps: null` and `logs_url: null`; the available evidence does not identify a workflow step or code failure.
+- Commit: `4370766749a05d68a4caa25d6664c186bfccb457`. No tests are claimed passing until a runner returns actual diagnostics/results.
+
+---
+
 ## 2026-12-05 — Partial-Begin error and array clone isolation
 
 - Added partial Begin handle + returned Close error conformance test; verifies both error identities remain discoverable with `errors.Is`, no Rollback/Commit, exactly one Close, and no Host publication.
