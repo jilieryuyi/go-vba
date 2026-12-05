@@ -1,3 +1,15 @@
+## 2026-12-05 — Property accessor resolution
+
+- [x] Add case-insensitive lookup by member name and Automation InvokeKind.
+- [x] Add a grouped Property Get/Let/Set accessor lookup API.
+- [x] Preserve the existing FindMember compatibility behavior.
+- [x] Cover complete and partial accessor families and nil receivers.
+- [ ] Route semantic and interpreter property resolution through accessor-aware lookup.
+- [ ] Implement and test assignment selection between Property Let and Property Set.
+- [ ] Run gofmt, focused tests, `go test ./...`, race detector, and `go vet ./...` when CI runner allocation is healthy.
+
+---
+
 ## 2026-12-05 — External Automation direction validation matrix
 
 - [x] Reject malformed non-empty parameter directions during semantic external-member binding.
