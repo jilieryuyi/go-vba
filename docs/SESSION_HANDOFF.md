@@ -9297,3 +9297,6 @@ Next:
 2. Add explicit VT_BYREF/VT_VARIANT and nested array/variant interoperability semantics where they belong in the runtime boundary.
 3. Build real-world Office-style TypeLib fixtures and test the full import/snapshot/provider-validation pipeline.
 4. Run formatting, focused/full tests, race, and vet when a runner is available.
+
+
+- Final hardening commit: `cae7a05` removes reliance on an integer-limit symbol for SAFEARRAY upper-bound validation. Latest GitHub Actions job still has `runner_id=0` and no steps, so compilation/tests remain unverified.
