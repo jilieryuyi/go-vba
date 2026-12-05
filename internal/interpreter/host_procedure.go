@@ -95,6 +95,11 @@ func hostArgumentTransactionIdentitiesMatch(leaseReference, versionedReference r
 	return leaseTransaction != "" && leaseTransaction == versionedTransaction, nil
 }
 
+// ErrHostArgumentInvocationReentrant is returned when a Host callback attempts to
+// re-enter the same EvaluationContext through the Host ByRef entry point. Session
+// execution is serialized; re-entry would otherwise overwrite shared call state.
+var ErrHostArgumentInvocationReentrant = errors.New("reentrant Host ByRef invocation on the same EvaluationContext is not supported")
+
 // ErrHostArgumentVersionConflict is the runtime sentinel re-exported for
 // callers using the interpreter Host procedure API.
 var ErrHostArgumentVersionConflict = runtime.ErrHostArgumentVersionConflict
@@ -252,6 +257,11 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	if c == nil {
 		return runtime.Variant{}, updated, ErrUnknownProcedure
 	}
+	if c.hostArgumentInvocationActive {
+		return runtime.Variant{}, updated, ErrHostArgumentInvocationReentrant
+	}
+	c.hostArgumentInvocationActive = true
+	defer func() { c.hostArgumentInvocationActive = false }()
 	moduleState := c.modules[normalizeIdentifier(moduleName)]
 	if moduleState == nil {
 		return runtime.Variant{}, updated, fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
