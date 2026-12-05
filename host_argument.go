@@ -67,6 +67,10 @@ type HostArgumentInvocationPanicError = interpreter.HostArgumentInvocationPanicE
 // during transactional write-back.
 type HostArgumentAdapterPanicError = interpreter.HostArgumentAdapterPanicError
 
+// HostArgumentCapabilityPanicError preserves a panic raised by an optional
+// Host identity or transaction-identity callback.
+type HostArgumentCapabilityPanicError = interpreter.HostArgumentCapabilityPanicError
+
 // HostArgumentLeaseAcquireError reports a lease acquisition failure and
 // cleanup failures for leases acquired earlier in the same attempt.
 type HostArgumentLeaseAcquireError = interpreter.HostArgumentLeaseAcquireError
