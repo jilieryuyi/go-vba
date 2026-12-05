@@ -8924,3 +8924,14 @@ Next implementation batch: exercise the same identity contract through the end-t
 - Verification: the latest Go 1.23 workflow still fails before exposing job steps (`steps=null`, no log URL); this is an infrastructure/runner observation, not a test assertion result. No pass is claimed.
 
 Next: inspect and implement Host array declaration compatibility/identity at the registration boundary. Cover rank, per-dimension bounds, element type identity (including nested UDT/Enum references), and atomic rejection of conflicting redeclarations. Keep the Office kernel out of scope; these are VBA runtime declaration semantics.
+
+
+## 2026-12-05 — Stable semantic type identity
+
+- Added `ResolvedType.IdentityKey()` as a pointer-independent, case-insensitive identity for resolved VBA type metadata.
+- Intrinsic/Variant/Object identities are canonicalized by type category and name. Declared Enum/UDT/class identities include declaration kind, project identity, module provenance, and normalized name. External type identities include TypeLib identity, library/module provenance, and normalized external type name.
+- Added regressions for case-insensitive equivalence and separation across modules, projects, declaration kinds, and external libraries.
+- Commits: implementation `a54eec65847df854b10cc7f31f78493e4a7a2eec`; tests `b3aaeeadadc3136c883242817ff987972d425b38`.
+- Verification: CI runner allocation remains unavailable in the latest observed jobs; code is committed but not claimed as test-passing.
+
+Next implementation batch: thread `ResolvedType.IdentityKey()` into array element declaration metadata and compare rank/bounds independently from element type identity. Validate nested UDT field type references recursively and reject incompatible redeclarations before mutating declaration state. Add atomicity tests for failed declaration registration.
