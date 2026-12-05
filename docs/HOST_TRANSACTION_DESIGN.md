@@ -146,6 +146,28 @@ type HostArgumentSnapshot struct {
 
 该实现仍是 test-only 内存模型，不代表生产 Host adapter 的并发保证。当前采用保守的 snapshot-set validation：对 Begin 纳入的所有位置进行验证；未来可基于显式 ReadSet/WriteSet 优化，但不能削弱所需隔离级别。
 
+## 8.3 Phase B 参考模型补充：显式事务生命周期状态
+
+测试模型不再仅以一个 `closed` 布尔值表达所有终态。现有状态包括：
+
+- `Active`：允许 Read / Stage / Savepoint；不允许 Close。
+- `Committed`：Commit 已成功发布；不允许再次 Commit / Rollback / Stage。
+- `CommitFailed`：Commit 失败（包括快照冲突）；不允许盲目重试同一个事务。
+- `RolledBack`：Rollback 成功，暂存数据已丢弃。
+- `RollbackFailed`：Rollback 返回错误；调用方必须将 Host 侧最终状态视为不确定，不能把它等同于成功回滚。
+- `Closed`：资源释放尝试已经完成；通过 `terminalState` 保留 Close 前的业务终态。
+
+生命周期规则：
+
+1. Commit / Rollback 只允许从 Active 执行一次。
+2. 活跃 Savepoint 存在时 Commit 被拒绝，但事务保持 Active，允许调用方先解决 Savepoint 再决定提交。
+3. Commit 失败和冲突均进入 CommitFailed，禁止复用事务对象进行重试。
+4. Rollback 失败进入独立的 RollbackFailed，保留原始错误；不得假装数据已成功回滚。
+5. Close 只允许在业务终态后调用；Close 即使返回错误，也记录资源关闭尝试已完成，并保留原业务终态，避免重复 Close 或误以为 Commit 可撤销。
+6. Close 在 Active 状态被拒绝时，不改变事务状态，事务仍可继续操作。
+
+新增测试覆盖 Active Close 拒绝、Commit/Rollback 失败状态区分、关闭后业务终态保留、Close 失败不改变已提交结果，以及终态调用禁止复用。此状态机仍仅属于内存参考模型，尚未成为生产 Adapter 契约。
+
 ## 9. 实施前必须回答的问题
 
 1. 公共 API 是由 Session 注册一个 coordinator，还是由每个 Host reference 暴露 coordinator capability？
