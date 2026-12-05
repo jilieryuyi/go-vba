@@ -1,3 +1,11 @@
+## 2026-12-05 — Guard transaction data operations by lifecycle state
+
+- Added a shared `ensureActive` guard and applied it to Read, ReadArray, Stage, and StageArray. No adapter data operation is forwarded after a terminal state or after Close is attempted.
+- Added `TestHostArgumentTransactionScopeRejectsAccessAfterClose` covering scalar/array reads and staging after Close, including no mutation of staged buffers.
+- Tests not executed in a functioning Go runner in this workflow; CI status remains unverified.
+
+---
+
 ## 2026-12-05 — Explicit Host transaction state machine
 
 - Replaced overlapping `closed`, `committed`, and `commitAttempted` booleans with explicit states: Active, CommitAttempted, Committed, RolledBack, and BeginFailed. Close remains independently guarded exactly once.
