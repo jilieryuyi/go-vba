@@ -26,6 +26,18 @@ func bindPlannedProcedureArguments(
 	if caller == nil || len(supplied) != len(positions) {
 		return nil, fmt.Errorf("%w: invalid argument binding plan for %s", ErrUnsupportedArgument, procedureName)
 	}
+	// The position slice is an internal execution contract, not trusted input.
+	// Recompute it from the declarations and syntax before evaluating anything
+	// so stale, forged, or mismatched plans cannot redirect argument values.
+	expectedPositions, err := planProcedureArgumentPositions(parameters, supplied, paramArrayIndex, procedureName)
+	if err != nil {
+		return nil, err
+	}
+	for i, expected := range expectedPositions {
+		if positions[i] != expected {
+			return nil, fmt.Errorf("%w: stale argument binding plan for %s at argument %d: got parameter %d, want %d", ErrUnsupportedArgument, procedureName, i+1, positions[i], expected)
+		}
+	}
 	arguments := make([]procedureArgument, len(parameters))
 	assigned := make([]bool, len(parameters))
 	paramArrayValues := make([]runtime.Variant, 0)
