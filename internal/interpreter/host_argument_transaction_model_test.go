@@ -768,3 +768,122 @@ func TestMemoryHostTransactionNegotiationDeduplicatesAliasesWithinOneDomain(t *t
 		t.Fatalf("negotiated canonical locations = %#v, want %#v", got, want)
 	}
 }
+
+
+// memoryHostTransactionCoordinator is the next-step reference model for
+// capability negotiation. It is intentionally test-only until the public
+// adapter contract and Session integration are reviewed.
+type memoryHostTransactionCoordinator struct {
+	id        string
+	domainID  string
+	store     *memoryHostTransactionStore
+	beginCalls int
+}
+
+func (c *memoryHostTransactionCoordinator) beginForLocations(locations []memoryTransactionLocation) (*memoryHostTransaction, []string, error) {
+	if c == nil || c.store == nil {
+		return nil, nil, errors.New("transaction coordinator is unavailable")
+	}
+	keys, err := validateMemoryTransactionLocations(locations)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, location := range locations {
+		if location.coordinatorID != c.id || location.domainID != c.domainID {
+			return nil, nil, errors.New("location does not belong to this transaction coordinator domain")
+		}
+	}
+	if c.store.failBegin != nil {
+		return nil, nil, c.store.failBegin
+	}
+	c.store.mu.RLock()
+	snapshot := make(map[string]int, len(keys))
+	for _, key := range keys {
+		value, exists := c.store.values[key]
+		if !exists {
+			c.store.mu.RUnlock()
+			return nil, nil, errors.New("unknown transaction location: " + key)
+		}
+		snapshot[key] = value
+	}
+	baseVersion := c.store.version
+	c.store.mu.RUnlock()
+	c.beginCalls++
+	return &memoryHostTransaction{
+		store: c.store, snapshot: snapshot, staged: make(map[string]int),
+		baseVersion: baseVersion, savepoints: make(map[int]map[string]int),
+		savepointStack: make([]int, 0),
+	}, keys, nil
+}
+
+func TestMemoryHostCoordinatorBeginsOneScopedTransactionForCanonicalLocations(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{
+		"first": 1, "second": 2, "unrelated": 99,
+	})
+	coordinator := &memoryHostTransactionCoordinator{
+		id: "coordinator-a", domainID: "domain-a", store: store,
+	}
+	locations := []memoryTransactionLocation{
+		{coordinatorID: "coordinator-a", domainID: "domain-a", canonicalKey: "first"},
+		{coordinatorID: "coordinator-a", domainID: "domain-a", canonicalKey: "first"},
+		{coordinatorID: "coordinator-a", domainID: "domain-a", canonicalKey: "second"},
+	}
+	tx, keys, err := coordinator.beginForLocations(locations)
+	if err != nil {
+		t.Fatalf("begin scoped transaction: %v", err)
+	}
+	if coordinator.beginCalls != 1 {
+		t.Fatalf("Begin calls = %d, want exactly one", coordinator.beginCalls)
+	}
+	if !reflect.DeepEqual(keys, []string{"first", "second"}) {
+		t.Fatalf("canonical transaction locations = %#v, want [first second]", keys)
+	}
+	if len(tx.snapshot) != 2 {
+		t.Fatalf("transaction snapshot contains %d locations, want only 2 requested locations", len(tx.snapshot))
+	}
+	if _, exists := tx.snapshot["unrelated"]; exists {
+		t.Fatal("transaction snapshot captured an unrelated Host location")
+	}
+	if got, err := tx.read("first"); err != nil || got != 1 {
+		t.Fatalf("first snapshot = %d, %v; want 1, nil", got, err)
+	}
+	if _, err := tx.read("unrelated"); err == nil {
+		t.Fatal("transaction unexpectedly read a location outside its declared scope")
+	}
+}
+
+func TestMemoryHostCoordinatorRejectsMixedDomainBeforeBegin(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"first": 1, "second": 2})
+	coordinator := &memoryHostTransactionCoordinator{
+		id: "coordinator-a", domainID: "domain-a", store: store,
+	}
+	locations := []memoryTransactionLocation{
+		{coordinatorID: "coordinator-a", domainID: "domain-a", canonicalKey: "first"},
+		{coordinatorID: "coordinator-a", domainID: "domain-b", canonicalKey: "second"},
+	}
+	if tx, _, err := coordinator.beginForLocations(locations); err == nil || tx != nil {
+		t.Fatalf("mixed-domain Begin = (%v, %v), want rejection before transaction creation", tx, err)
+	}
+	if coordinator.beginCalls != 0 {
+		t.Fatalf("Begin was called %d times for a rejected mixed-domain set, want 0", coordinator.beginCalls)
+	}
+	if got, want := store.readAll(), map[string]int{"first": 1, "second": 2}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("rejected negotiation changed Host state: got %#v, want %#v", got, want)
+	}
+}
+
+func TestMemoryHostCoordinatorRejectsUnknownLocationBeforeBegin(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"first": 1})
+	coordinator := &memoryHostTransactionCoordinator{
+		id: "coordinator-a", domainID: "domain-a", store: store,
+	}
+	locations := []memoryTransactionLocation{
+		{coordinatorID: "coordinator-a", domainID: "domain-a", canonicalKey: "missing"},
+	}
+	if tx, _, err := coordinator.beginForLocations(locations); err == nil || tx != nil {
+		t.Fatalf("unknown-location Begin = (%v, %v), want rejection", tx, err)
+	}
+	if coordinator.beginCalls != 0 {
+		t.Fatalf("Begin was called %d times for an unknown location, want 0", coordinator.beginCalls)
+	}
+}
