@@ -294,3 +294,15 @@ The external conformance test for cancellation during Commit uses a deterministi
 
 ---
 
+
+
+## 33. Adapter callback panics and error identity
+
+Panics from transaction callbacks are converted into invocation errors so that the transaction scope can still attempt the remaining cleanup operations. If the panic payload is an `error`, its identity is preserved and can be recovered with `errors.Is` / `errors.As`. Non-error panic payloads remain available in the diagnostic text.
+
+Commit is special: a Commit panic is reported as an unknown outcome. The runtime must not call Rollback or retry Commit after that terminal callback begins. Rollback and Close panics are reported independently and joined with the primary invocation error; a Rollback panic must not prevent the one permitted Close attempt.
+
+The conformance suite covers Read + Rollback + Close panics and Stage panic. Array StageArray panic and partial-Begin cleanup panic coverage remain planned.
+
+---
+
