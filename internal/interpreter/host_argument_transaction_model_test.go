@@ -18,9 +18,10 @@ type memoryHostTransactionStore struct {
 }
 
 type memoryHostTransaction struct {
-	store   *memoryHostTransactionStore
-	staged  map[string]int
-	closed  bool
+	store    *memoryHostTransactionStore
+	snapshot map[string]int
+	staged   map[string]int
+	closed   bool
 }
 
 func newMemoryHostTransactionStore(initial map[string]int) *memoryHostTransactionStore {
@@ -32,7 +33,33 @@ func newMemoryHostTransactionStore(initial map[string]int) *memoryHostTransactio
 }
 
 func (s *memoryHostTransactionStore) begin() *memoryHostTransaction {
-	return &memoryHostTransaction{store: s, staged: make(map[string]int)}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	snapshot := make(map[string]int, len(s.values))
+	for key, value := range s.values {
+		snapshot[key] = value
+	}
+	return &memoryHostTransaction{store: s, snapshot: snapshot, staged: make(map[string]int)}
+}
+
+func (s *memoryHostTransactionStore) externalWrite(key string, value int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.values[key] = value
+}
+
+func (tx *memoryHostTransaction) read(key string) (int, error) {
+	if tx.closed {
+		return 0, errors.New("transaction is closed")
+	}
+	if value, exists := tx.staged[key]; exists {
+		return value, nil
+	}
+	value, exists := tx.snapshot[key]
+	if !exists {
+		return 0, errors.New("unknown transaction location")
+	}
+	return value, nil
 }
 
 func (s *memoryHostTransactionStore) readAll() map[string]int {
@@ -49,7 +76,7 @@ func (tx *memoryHostTransaction) stage(key string, value int) error {
 	if tx.closed {
 		return errors.New("transaction is closed")
 	}
-	if _, exists := tx.store.values[key]; !exists {
+	if _, exists := tx.snapshot[key]; !exists {
 		return errors.New("unknown transaction location")
 	}
 	tx.staged[key] = value
@@ -191,5 +218,30 @@ func TestMemoryHostTransactionConcurrentObserversSeeOnlyCompleteSnapshots(t *tes
 	}
 	if got := store.readAll(); !reflect.DeepEqual(got, map[string]int{"first": 2, "second": 2}) {
 		t.Fatalf("final snapshot = %#v, want both locations committed", got)
+	}
+}
+
+func TestMemoryHostTransactionReadsFromOneBeginSnapshot(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"first": 1, "second": 1})
+	tx := store.begin()
+	store.externalWrite("first", 9)
+	store.externalWrite("second", 9)
+
+	first, err := tx.read("first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := tx.read("second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first != 1 || second != 1 {
+		t.Fatalf("transaction mixed or refreshed its read view: first=%d second=%d, want 1/1", first, second)
+	}
+	if err := tx.stage("first", 2); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := tx.read("first"); err != nil || got != 2 {
+		t.Fatalf("read-your-writes = %d, %v; want 2, nil", got, err)
 	}
 }
