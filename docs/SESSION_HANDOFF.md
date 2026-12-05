@@ -765,3 +765,10 @@ undefined
 - Extended the typed object-array-field regression through an additional containing UDT: `source.Inner.Items(0)`. This exercises recursive UDT field-cell resolution before array-element proxy creation.
 - Corrected the fixture's class type reference to use the class-name type form (without `IsObject: true`). In this AST, `IsObject` denotes the generic Object type; named class types are resolved through the registered class table. This ensures the regression actually exercises the declared class constraint rather than a late-bound generic Object slot.
 - Test refinement commit: `2f0ad389`.
+
+
+### CI follow-up — nested UDT object-array field regression
+
+- Actions run `47573208151` for test commit `2f0ad389` failed before runner startup.
+- Both jobs have `runner_id: 0` and empty `steps`; no checkout, build, or test was executed.
+- The nested UDT regression remains unverified pending an available Actions runner.
