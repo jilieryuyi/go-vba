@@ -11,6 +11,18 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
+
+func hostTransactionPanicError(operation string, recovered any, outcomeUnknown bool) error {
+	message := fmt.Sprintf("Host transaction %s panicked", operation)
+	if outcomeUnknown {
+		message += "; outcome is unknown"
+	}
+	if cause, ok := recovered.(error); ok {
+		return fmt.Errorf("%s: %w", message, cause)
+	}
+	return fmt.Errorf("%s: %v", message, recovered)
+}
+
 type hostArgumentTransactionState uint8
 
 const (
@@ -185,7 +197,7 @@ func (s *hostArgumentTransactionScope) read(inputIndex int) (value runtime.Varia
 	location, ok := s.locations[inputIndex]
 	if !ok { return runtime.Variant{}, fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
 	defer func() {
-		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Read panicked: %v", recovered) }
+		if recovered := recover(); recovered != nil { err = hostTransactionPanicError("Read", recovered, false) }
 	}()
 	value, err = s.transaction.Read(s.ctx, location)
 	if err == nil { value = value.Clone() }
@@ -201,7 +213,7 @@ func (s *hostArgumentTransactionScope) readArray(inputIndex int) (value runtime.
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("%w: Host transaction does not support atomic array reads", ErrUnsupportedArgument)
 	}
 	defer func() {
-		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction ReadArray panicked: %v", recovered) }
+		if recovered := recover(); recovered != nil { err = hostTransactionPanicError("ReadArray", recovered, false) }
 	}()
 	value, metadata, err = arrayTransaction.ReadArray(s.ctx, location)
 	if err == nil { value, metadata = value.Clone(), metadata.Clone() }
@@ -217,7 +229,7 @@ func (s *hostArgumentTransactionScope) stageArray(inputIndex int, value runtime.
 		return fmt.Errorf("%w: Host transaction does not support atomic array staging", ErrUnsupportedArgument)
 	}
 	defer func() {
-		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction StageArray panicked: %v", recovered) }
+		if recovered := recover(); recovered != nil { err = hostTransactionPanicError("StageArray", recovered, false) }
 	}()
 	return arrayTransaction.StageArray(s.ctx, location, value.Clone(), metadata.Clone())
 }
@@ -227,7 +239,7 @@ func (s *hostArgumentTransactionScope) stage(inputIndex int, value runtime.Varia
 	location, ok := s.locations[inputIndex]
 	if !ok { return fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
 	defer func() {
-		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Stage panicked: %v", recovered) }
+		if recovered := recover(); recovered != nil { err = hostTransactionPanicError("Stage", recovered, false) }
 	}()
 	return s.transaction.Stage(s.ctx, location, value.Clone())
 }
@@ -244,7 +256,7 @@ func (s *hostArgumentTransactionScope) commit() (err error) {
 		if recovered := recover(); recovered != nil {
 			// A panic may happen after the adapter's publication point. The
 			// outcome is unknown, so do not issue another terminal operation.
-			err = fmt.Errorf("Host transaction Commit panicked; outcome is unknown: %v", recovered)
+			err = hostTransactionPanicError("Commit", recovered, true)
 		}
 	}()
 	if err = s.transaction.Commit(s.ctx); err == nil { s.state = hostArgumentTransactionCommitted }
@@ -255,7 +267,7 @@ func (s *hostArgumentTransactionScope) rollback() (err error) {
 		if s == nil || s.state != hostArgumentTransactionActive || s.closeAttempted { return nil }
 	s.state = hostArgumentTransactionRolledBack
 	defer func() {
-		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Rollback panicked: %v", recovered) }
+		if recovered := recover(); recovered != nil { err = hostTransactionPanicError("Rollback", recovered, false) }
 	}()
 	cleanupContext := context.WithoutCancel(s.ctx)
 	return s.transaction.Rollback(cleanupContext)
@@ -265,7 +277,7 @@ func (s *hostArgumentTransactionScope) close() (err error) {
 	if s == nil || s.closeAttempted { return nil }
 	s.closeAttempted = true
 	defer func() {
-		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Close panicked: %v", recovered) }
+		if recovered := recover(); recovered != nil { err = hostTransactionPanicError("Close", recovered, false) }
 	}()
 	return s.transaction.Close()
 }
