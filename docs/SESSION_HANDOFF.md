@@ -893,3 +893,16 @@ Next:
 2. Add complementary panic coverage for Rollback and verify Close still runs exactly once.
 3. Inspect the panic path where both Rollback and Close panic/fail; verify error aggregation preserves the original operation error and both cleanup errors.
 4. Run focused and full Go tests on a working Go runner; no successful run is confirmed yet.
+
+
+## 2026-12-06 continuation — Rollback + Close panic
+
+- Added scalar-path regression `TestHostProcedureRollbackPanicStillClosesAndPreservesExecutionError`: VBA execution fails after staging; adapter Rollback and Close both panic; original execution error and both cleanup diagnostics must survive; Close still runs once; Host snapshot and interpreter context remain unchanged.
+- Updated atomic test-double Rollback counter to count attempted calls before injected panic.
+- Commits: `96de6bfa` (test), `5b0bc6a5` (devlog), `db6a6e43` (status).
+- No successful Go test/CI result confirmed yet.
+
+Next:
+1. Check Actions runs for latest source commit and inspect job logs as soon as available.
+2. Run focused tests for `TestHostProcedureRollbackPanicStillClosesAndPreservesExecutionError`, `TestHostProcedureConvertsArrayTransactionPanicsAndStillCleansUp`, and the transaction test package.
+3. Review whether a panic from Rollback after a successful Commit is unreachable by design; never invoke Rollback once Commit has been attempted.
