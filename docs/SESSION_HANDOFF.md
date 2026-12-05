@@ -1,3 +1,14 @@
+## 2026-12-06 — Variant-held interface view through nested ByVal/ByRef frames
+
+- Added `TestNestedByRefRebindingOfForwardedByValVariantInterfaceKeepsCallerView` in `internal/interpreter/byval_variant_interface_nested_byref_forwarding_test.go`.
+- Scenario: caller stores an implemented interface view in a Variant via `Set payload = view`; outer procedure receives Variant ByVal; inner procedure receives the local Variant ByRef and assigns Nothing. The outer local slot becomes Nothing while caller `payload Is view` remains True and the original implementation class identity is retained.
+- Added devlog `docs/devlog/DEVLOG_2026-12-06_BYVAL_VARIANT_INTERFACE_NESTED_BYREF_FORWARDING.md`. Test commit: `0e904eea`; devlog commit: `c25a0cbc`.
+- This completes the current parameter-storage coverage set across Object, typed interface, Variant-held object, and Variant-held interface references. All are regression tests only; none should be counted as verified until executed.
+- CI run `47578130059` again failed before execution: Linux and Windows jobs have empty step lists and `runner_id: 0`. No local Go test, gofmt, or vet execution was performed.
+- Next: inspect and test object-valued Property Get return expressions passed ByRef, then add multi-hop mixed ByVal/ByRef interface/Variant forwarding. Prioritize restoring executable CI/local validation before claiming correctness.
+
+---
+
 ## 2026-12-06 — Variant-held object reference through nested ByVal/ByRef frames
 
 - Added `TestNestedByRefRebindingOfForwardedByValVariantObjectKeepsCallerReference` in `internal/interpreter/byval_variant_object_nested_byref_forwarding_test.go`.
