@@ -1004,3 +1004,37 @@ func TestValidateHostArrayArgumentMetadataChecksUDTElementFieldStructure(t *test
 		})
 	}
 }
+
+
+func TestEqualHostUDTDeclarationShapeRecursesThroughArrayFields(t *testing.T) {
+	inner := runtime.UserDefinedValueWithIdentity("Child", "child-project-a", map[string]runtime.Variant{
+		"Value": runtime.Long(0),
+	})
+	expected := runtime.UserDefinedValueWithIdentity("Parent", "parent-project", map[string]runtime.Variant{
+		"Children": runtime.UnallocatedArrayWithDefault(inner),
+	})
+	validInner := runtime.UserDefinedValueWithIdentity("Child", "child-project-a", map[string]runtime.Variant{
+		"Value": runtime.Long(1),
+	})
+	valid := runtime.UserDefinedValueWithIdentity("Parent", "parent-project", map[string]runtime.Variant{
+		"Children": runtime.UnallocatedArrayWithDefault(validInner),
+	})
+	if !equalHostUDTDeclarationShape(expected, valid) {
+		t.Fatal("matching nested UDT array declaration shape was rejected")
+	}
+	foreignInner := runtime.UserDefinedValueWithIdentity("Child", "child-project-b", map[string]runtime.Variant{
+		"Value": runtime.Long(1),
+	})
+	foreign := runtime.UserDefinedValueWithIdentity("Parent", "parent-project", map[string]runtime.Variant{
+		"Children": runtime.UnallocatedArrayWithDefault(foreignInner),
+	})
+	if equalHostUDTDeclarationShape(expected, foreign) {
+		t.Fatal("nested UDT array with foreign declaration identity was accepted")
+	}
+	wrongElementKind := runtime.UserDefinedValueWithIdentity("Parent", "parent-project", map[string]runtime.Variant{
+		"Children": runtime.UnallocatedArrayWithDefault(runtime.String("not a Child")),
+	})
+	if equalHostUDTDeclarationShape(expected, wrongElementKind) {
+		t.Fatal("nested UDT array with incompatible element default was accepted")
+	}
+}
