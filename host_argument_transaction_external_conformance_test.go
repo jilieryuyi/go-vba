@@ -21,6 +21,7 @@ type conformanceStore struct {
 	arrayValues   map[string]govba.Value
 	arrayMetadata map[string]govba.HostArrayArgumentMetadata
 	beginCalls    int
+	commitAttempts int
 	commitCalls   int
 	rollbackCalls int
 	closeCalls    int
@@ -125,6 +126,7 @@ func (tx *conformanceTransaction) Commit(_ context.Context) error {
 	}
 	tx.store.mu.Lock()
 	defer tx.store.mu.Unlock()
+	tx.store.commitAttempts++
 
 	for id := range tx.allowed {
 		if tx.store.versions[id] != tx.versions[id] {
@@ -305,10 +307,11 @@ func TestExternalHostAdapterConformanceRejectsStaleMultiLocationCommitWithoutPar
 	if err := tx.Stage(context.Background(), locationA, govba.Long(110)); err != nil { t.Fatalf("stage A1: %v", err) }
 	if err := tx.Stage(context.Background(), locationB, govba.Long(220)); err != nil { t.Fatalf("stage B1: %v", err) }
 
-	// Simulate an independent Host writer changing one member of the snapshot.
+	// Simulate an independent Host writer changing the second location in
+	// deterministic identity order. The earlier A1 stage must not leak.
 	store.mu.Lock()
-	store.values["doc:cell:A1"] = govba.Long(999)
-	store.versions["doc:cell:A1"]++
+	store.values["doc:cell:B1"] = govba.Long(999)
+	store.versions["doc:cell:B1"]++
 	store.mu.Unlock()
 
 	if err := tx.Commit(context.Background()); err == nil {
@@ -320,11 +323,14 @@ func TestExternalHostAdapterConformanceRejectsStaleMultiLocationCommitWithoutPar
 	defer store.mu.Unlock()
 	left, _ := store.values["doc:cell:A1"].Int64()
 	right, _ := store.values["doc:cell:B1"].Int64()
-	if left != 999 || right != 20 {
-		t.Fatalf("values after rejected commit = %d/%d, want competing A1=999 and untouched B1=20", left, right)
+	if left != 10 || right != 999 {
+		t.Fatalf("values after rejected commit = %d/%d, want untouched A1=10 and competing B1=999", left, right)
 	}
-	if store.versions["doc:cell:A1"] != 2 || store.versions["doc:cell:B1"] != 1 {
-		t.Fatalf("versions after rejected commit = %#v, want A1=2 and B1=1", store.versions)
+	if store.versions["doc:cell:A1"] != 1 || store.versions["doc:cell:B1"] != 2 {
+		t.Fatalf("versions after rejected commit = %#v, want A1=1 and B1=2", store.versions)
+	}
+	if store.commitAttempts != 1 || store.commitCalls != 0 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = CommitAttempts:%d PublishedCommits:%d Rollback:%d Close:%d, want 1/0/0/1", store.commitAttempts, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
 
