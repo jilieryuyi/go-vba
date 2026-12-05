@@ -149,3 +149,29 @@ func TestExternalVariableDispatchReferencesExposeSharedCellIdentity(t *testing.T
 		t.Fatalf("second alias read %v after first alias write, want 27", value)
 	}
 }
+
+
+func TestBuildExternalDispatchRequestDoesNotExposeOutParameterInputValue(t *testing.T) {
+	out := typelib.Parameter{Name: "result", Type: "Long", Direction: typelib.DirectionOut, ByReference: true}
+	inout := typelib.Parameter{Name: "counter", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true}
+	member := typelib.Member{Name: "Calculate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{out, inout}}
+	outReference := &testDispatchReference{value: runtime.Long(123)}
+	inoutReference := &testDispatchReference{value: runtime.Long(7)}
+	request, err := BuildExternalDispatchRequest(&semantic.BoundExternalMember{Member: member}, []semantic.BoundExternalArgument{
+		{Parameter: out, Value: runtime.Long(123), Reference: outReference},
+		{Parameter: inout, Value: runtime.Long(7), Reference: inoutReference},
+	})
+	if err != nil { t.Fatal(err) }
+	if request.Arguments[0].Value.Kind() != runtime.EmptyKind {
+		t.Fatalf("[out] input value = %v, want Empty", request.Arguments[0].Value)
+	}
+	if request.Arguments[0].Reference != outReference {
+		t.Fatal("[out] caller storage reference was not preserved")
+	}
+	if got, _ := request.Arguments[1].Value.Int64(); got != 7 {
+		t.Fatalf("[in,out] input value = %v, want 7", request.Arguments[1].Value)
+	}
+	if request.Arguments[1].Reference != inoutReference {
+		t.Fatal("[in,out] caller storage reference was not preserved")
+	}
+}
