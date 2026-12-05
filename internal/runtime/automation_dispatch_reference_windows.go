@@ -20,6 +20,32 @@ type NativeAutomationDispatchReference struct {
 	closed  bool
 }
 
+
+// addRefNativeAutomationDispatch duplicates one borrowed IDispatch reference.
+func addRefNativeAutomationDispatch(pointer uintptr) error {
+	if pointer == 0 { return fmt.Errorf("IDispatch pointer is NULL") }
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	if vtable == 0 { return fmt.Errorf("IDispatch vtable pointer is NULL") }
+	addRef := *(*uintptr)(unsafe.Pointer(vtable + unsafe.Sizeof(uintptr(0))))
+	if addRef == 0 { return fmt.Errorf("IUnknown::AddRef vtable entry is NULL") }
+	count, _, _ := syscall.SyscallN(addRef, pointer)
+	runtime.KeepAlive(pointer)
+	if count == 0 { return fmt.Errorf("IUnknown::AddRef returned zero") }
+	return nil
+}
+
+// releaseNativeAutomationDispatch releases one owned IDispatch reference.
+func releaseNativeAutomationDispatch(pointer uintptr) error {
+	if pointer == 0 { return nil }
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	if vtable == 0 { return fmt.Errorf("IDispatch vtable pointer is NULL during Release") }
+	release := *(*uintptr)(unsafe.Pointer(vtable + 2*unsafe.Sizeof(uintptr(0))))
+	if release == 0 { return fmt.Errorf("IUnknown::Release vtable entry is NULL") }
+	syscall.SyscallN(release, pointer)
+	runtime.KeepAlive(pointer)
+	return nil
+}
+
 // NewNativeAutomationDispatchReference acquires an owned reference by calling
 // IUnknown::AddRef on a borrowed IDispatch pointer.
 func NewNativeAutomationDispatchReference(borrowed uintptr) (*NativeAutomationDispatchReference, error) {
