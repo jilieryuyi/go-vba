@@ -38,6 +38,9 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 	}
 	for i, slot := range slots {
 		parameter := member.Parameters[i]
+		if (parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut) && !parameter.ByReference && !parameter.IsRetval && !parameter.IsLCID {
+			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: parameter %q has direction %q but is not ByRef", parameter.Name, parameter.Direction)
+		}
 		if slot.Parameter.Name != parameter.Name {
 			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: slot %d parameter mismatch: expected %q, got %q", i+1, parameter.Name, slot.Parameter.Name)
 		}
