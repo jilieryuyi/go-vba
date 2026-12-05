@@ -2436,3 +2436,52 @@ func TestPushLoopContinuationPropagatesResumeNextAfterRearm(t *testing.T) {
 		}
 	}
 }
+
+
+func TestOnErrorHandlerCanBeReenabledAfterGoToZero(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"firstHandlerCount": runtime.Long(0),
+		"secondHandlerCount": runtime.Long(0),
+		"secondErrorNumber": runtime.Long(0),
+		"continuedAfterSecond": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Name: "ReenabledErrorHandler", Declarations: []ast.Declaration{
+		procedure("ReenableHandler", ast.SubProcedure, nil, nil,
+			"On Error GoTo FirstFailed\nErr.Raise 713, \"first.source\", \"first failure\"\nExit Sub\n"+
+				"FirstFailed:\nfirstHandlerCount = firstHandlerCount + 1\n"+
+				"On Error GoTo 0\nOn Error GoTo SecondFailed\n"+
+				"Err.Raise 714, \"second.source\", \"second failure\"\n"+
+				"Exit Sub\nSecondFailed:\nsecondHandlerCount = secondHandlerCount + 1\n"+
+				"secondErrorNumber = Err.Number\nResume Next\ncontinuedAfterSecond = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("ReenableHandler")); err != nil {
+		t.Fatalf("re-enabled handler should receive the second error: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"firstHandlerCount": 1,
+		"secondHandlerCount": 1,
+		"secondErrorNumber": 714,
+		"continuedAfterSecond": 1,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.handlerActive || ctx.errorLabel != "" || ctx.resumeNext {
+		t.Errorf("procedure error state leaked after return: handlerActive=%t errorLabel=%q resumeNext=%t",
+			ctx.handlerActive, ctx.errorLabel, ctx.resumeNext)
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
