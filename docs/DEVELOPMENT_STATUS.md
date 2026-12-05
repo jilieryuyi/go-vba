@@ -10480,3 +10480,17 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 关键提交：`8832e1a1`、`5b7a1347`、`fd8db68b`。
 - 尚未实现 IDispatch vtable 调用；当前仅完成原生 DISPPARAMS 组装。Windows CI 运行仍失败且缺少 step/log 元数据，未获得有效编译或测试验收。
 - 下一步：实现 IDispatch::Invoke vtable 调用和 EXCEPINFO 翻译，再实现 VT_BYREF 原生存储指针及 SAFEARRAY/COM 接口所有权。
+
+
+## 2026-12-05 — Native IDispatch::Invoke wrapper
+
+- 新增 internal/runtime/automation_invoke_windows.go（windows && amd64），通过 IDispatch vtable slot 6 调用真实 Invoke 入口。
+- 参数包含 this、DISPID、IID_NULL、LCID、DISPATCH_* flags、原生 DISPPARAMS、结果 VARIANT、EXCEPINFO 和 puArgErr。
+- 未显式提供 LCID 时使用 LOCALE_USER_DEFAULT（0x0400）；调用方显式提供 [lcid] 时使用已解析 LCID。
+- 结果 VARIANT 支持当前原生标量/BSTR 子集解码，先复制到平台无关 AutomationValue，再转换为 VBA Variant；结果资源由 AutomationResourceScope 管理。
+- EXCEPINFO 增加 Windows/amd64 原生布局、BSTR 字段复制/释放和 pfnDeferredFillIn 延迟填充回调；puArgErr 对 DISP_E_TYPEMISMATCH / DISP_E_PARAMNOTFOUND 保留零基参数索引。
+- COM apartment 初始化、IDispatch AddRef/Release 仍由调用方负责；当前 API 接受调用方持有的原生接口指针，不擅自跨线程或改变 COM 引用计数。
+- 新增 Windows-only 测试：EXCEPINFO ABI offsets、标量和 BSTR 返回值解码、含内嵌 NUL 的 EXCEPINFO 文本复制/清理、OLE DATE 往返。
+- 关键提交：bc36a74b、f61e9741、a63cb564、2d29925f。
+- 尚未执行 Windows 编译或测试；GitHub Actions jobs 仍返回 failure 且 steps/logs_url 为空。本节记录的是已提交实现与测试代码，不代表验收通过。
+- 下一步：实现原生 VT_BYREF 存储、SAFEARRAY 和 COM 接口包装，再把 Invoke 接入 interpreter 的 external dispatch adapter，并补齐 panic-safe cleanup/ByRef 写回。
