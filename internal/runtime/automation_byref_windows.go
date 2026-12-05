@@ -92,8 +92,9 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 		if value.Value != nil {
 			reference, ok := value.Value.(*NativeAutomationDispatchReference)
 			if !ok { return fmt.Errorf("VT_DISPATCH ByRef requires *NativeAutomationDispatchReference, got %T", value.Value) }
-			dispatchPointer, err = reference.AddRefPointer()
+			acquiredPointer, err := reference.AddRefPointer()
 			if err != nil { return fmt.Errorf("acquire VT_DISPATCH ByRef source reference: %w", err) }
+			dispatchPointer = acquiredPointer
 			argument.initialDispatch = reference
 			argument.initialDispatchPointer = dispatchPointer
 		}
