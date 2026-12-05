@@ -138,7 +138,7 @@ func TestInvalidNamedMappingDoesNotCommitByRefCallerStorage(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := ctx.Execute(&ast.CallStatement{Call: &ast.CallExpression{
+			err := ctx.Execute(&ast.ExpressionStatement{Expression: &ast.CallExpression{
 				Callee: &ast.IdentifierExpression{Name: "MutatePair"},
 				Arguments: tc.args,
 			}})
