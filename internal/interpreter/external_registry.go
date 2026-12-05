@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -294,8 +295,27 @@ func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, boun
 	if err != nil {
 		return runtime.Variant{}, true, err
 	}
-	value, err := invoker.InvokeDispatch(request)
+	value, err := invokeExternalDispatchSafely(invoker, request)
 	return value, true, err
+}
+
+// ErrExternalDispatchPanic identifies a panic raised by a host-provided
+// external member invoker. Error-valued panic payloads remain discoverable
+// through errors.Is/errors.As.
+var ErrExternalDispatchPanic = errors.New("external dispatch: host invoker panicked")
+
+func invokeExternalDispatchSafely(invoker runtime.DispatchMemberInvoker, request runtime.DispatchRequest) (value runtime.Variant, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			value = runtime.Variant{}
+			if panicErr, ok := recovered.(error); ok {
+				err = fmt.Errorf("%w: %w", ErrExternalDispatchPanic, panicErr)
+				return
+			}
+			err = fmt.Errorf("%w: %v", ErrExternalDispatchPanic, recovered)
+		}
+	}()
+	return invoker.InvokeDispatch(request)
 }
 
 func (c *EvaluationContext) invokeBoundExternalMember(object runtime.Object, bound *semantic.BoundExternalMember, supplied []semantic.ExternalArgument) (runtime.Variant, bool, error) {
