@@ -11998,3 +11998,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added regressions for same-name declarations across two libraries, exact identity-aware selection, and rejection of ambiguous name-only lookup.
 - Commits: `eb4ea188`, `7f25eed5`, `56f3a439`, `69331a38`, `37c2e0f7`; devlog: `docs/devlog/DEVLOG_2026-12-06_EXTERNAL_REGISTRY_TYPE_IDENTITY.md`.
 - Verification pending: no local Go test/gofmt/vet run or completed CI execution is confirmed.
+
+
+## 2026-12-06 — Projected interface TypeIdentity
+
+- Added optional `ExternalInterfaceTypeIdentityProvider` so a multi-interface host can report the canonical identity of the interface currently projected by `externalInterfaceView`, rather than conflating it with the concrete/coclass identity.
+- Preserved the previous concrete `VBATypeIdentity()` forwarding fallback for existing hosts; object identity semantics remain unchanged.
+- Added a regression registering same-named members on IAlpha and IBeta and confirming an IAlpha view resolves IAlpha's binding.
+- Commits: `b3f161b8`, `ddc8a547`; devlog: `docs/devlog/DEVLOG_2026-12-06_PROJECTED_INTERFACE_TYPE_IDENTITY.md`.
+- Verification pending: no local Go test/gofmt/vet result is confirmed.
