@@ -10297,3 +10297,6 @@ Next: fixture-based import round trips and additional property index parameter e
 - Tests cover round trips across every represented kind, a multidimensional SAFEARRAY with non-zero/negative lower bounds, invalid payloads, and numeric/bounds overflow.
 - Commits: `a408fb5` (model), `b7203d5` (codec), `8c14d4f` (validation), `a7cf875` and `749e3ce` (tests).
 - CI runner allocation is still failing before steps start; no test pass is claimed.
+
+
+- Follow-up hardening: `cae7a05` uses a portable int32 upper-bound limit for SAFEARRAY dimension validation. CI run for that commit still ended before runner allocation (`runner_id=0`, `steps=[]`).
