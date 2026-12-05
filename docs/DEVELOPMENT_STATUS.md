@@ -1,3 +1,7 @@
+## CI retry note — Property required-index preflight
+
+- Failed-job retry (workflow `47542037822`, attempt 2) also failed before runner allocation. Both jobs again report runner ID 0 and zero steps; the new test remains unexecuted.
+
 ## CI note — Property required-index preflight
 
 - Workflow `47542037822` could not allocate either runner: both jobs report `runner_id=0` and zero steps. The new test has not executed in CI; no pass/fail claim is made.
