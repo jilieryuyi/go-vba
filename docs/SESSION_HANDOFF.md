@@ -1,3 +1,13 @@
+## 2026-12-06 — Nested UDT aliases and versioned Host array alias commit
+
+- Nested UDT array alias regression now traverses three procedure frames while passing the same multidimensional array element field to two ByRef parameters. Final caller state verifies that aliases remain unified.
+- New versioned Host array regression passes one Host array reference to two ByRef array parameters, resizes via the first alias, then mutates via the second. It asserts a single atomic snapshot/CAS and synchronized array bounds, metadata, and returned argument values.
+- Commits: `2c15aa00`, `e900a07c`.
+- No local Go tests, gofmt, or vet execution is claimed. Check Actions after the latest commit and inspect job logs before classifying failures.
+- Next: exercise duplicate Host aliases across mixed array/scalar transactions and validate alias metadata conflicts before any Host callbacks; then add a three-frame explicit AST indexed UDT-array alias case if it exposes a distinct path not already covered by parsed-call tests.
+
+---
+
 ## 2026-12-06 — Three-frame explicit indexed UDT array ByRef forwarding
 
 - Extended the explicit indexed UDT array-field regression through three procedure frames: `ForwardThird` forwards its ByRef UDT parameter to `ForwardSecond`, which forwards to `SetSecond`; the final procedure writes `target.Values(2)` using an explicit `IndexExpression`.
