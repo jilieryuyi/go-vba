@@ -1,3 +1,11 @@
+## 2026-12-06 — End-to-end Implements argument dispatch
+
+- Added an interface-typed runtime call regression combining ByRef writeback, omitted Optional default, and two ParamArray values.
+- The implementation is registered before the interface in a batch and deliberately renames every implementation parameter.
+- Expected caller value is 22 after the implementation applies default 5 and ParamArray values 3 and 4 to initial value 10.
+- Test commit: `d06a2e69`; details: `DEVLOG_2026-12-06_INTERFACE_DISPATCH_ARGUMENTS.md`.
+- No local Go test run; CI result for this commit must be checked. Verification remains pending.
+
 ## 2026-12-06 — Positive Implements ParamArray compatibility
 
 - Added a positive registration test combining required ByRef, Optional ByVal with default, and final Variant ParamArray; implementation parameter names differ from the interface names.
