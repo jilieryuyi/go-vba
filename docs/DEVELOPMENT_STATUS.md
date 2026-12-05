@@ -1,3 +1,13 @@
+## 2026-12-05 — Nested plain Resume retry continuation
+
+- Added a separate nested retry continuation alongside the existing Resume Next continuation. Nested execution now preserves the faulting statement plus the remaining statements in its active nested statement-list path, allowing plain \`Resume\` to retry from the fault rather than re-entering the enclosing If condition and replaying earlier side effects.
+- Added regression coverage in \`internal/interpreter/on_error_test.go\`: a counter increment before a division-by-zero inside an If must occur exactly once after the handler fixes the divisor and executes plain \`Resume\`.
+- Implementation commit: \`80af052b98f612cbe38887788a215b636c38f653\`; regression test commit: \`813e65857f6b1ac7d7a429ebcd8c00d8e9ce6895\`.
+- Verification remains blocked: Go 1.23 Actions Run #6431 (ID \`47461341836\`) failed in a job with no exposed steps or logs. This is not evidence that the code or test passed, nor enough information to diagnose a compile/test failure. Do not claim tests passed.
+- Scope limitation: this change covers nested statement-list continuation paths. Loop-body resumption and exact restoration of loop iterator/control state still require dedicated design and tests; do not mark all nested Resume cases complete.
+
+---
+
 ## 2026-12-05 — Development continuation: nested Resume retry and CI evidence
 
 - Reconciled README phase/status with the active P10 Host Adapter hardening and current error-handling work.
