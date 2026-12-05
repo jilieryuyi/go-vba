@@ -10750,3 +10750,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 ### CI evidence for declaration-driven fixed-string regression
 
 - Push workflow run `47537054094` (run 8133) concluded failure. Both Go 1.23 jobs returned `steps: null` and `logs_url: null`; there is no compiler or test output to determine whether the new regression was executed. The change remains unverified by CI.
+
+## 2026-12-05 — Local and UDT fixed-length String coverage
+
+- Added `TestExecuteFixedLengthStringAssignmentFromLocalDeclaration`, which parses and executes real `Dim destination As String * 5` and `Dim source As String` declarations, verifies the declared width, and exercises both LSet and RSet.
+- Added `TestExecuteRSetUDTFixedLengthStringField`, which parses and registers a module containing a UDT field declared `Name As String * 5`, then executes `RSet record.Name = source` and checks right-aligned storage.
+- These tests exercise existing declaration and UDT field lvalue metadata paths; no production implementation change was needed in this increment.
+- UDT LSet, nested UDT fixed strings, and fixed-length String array fields remain untested.
