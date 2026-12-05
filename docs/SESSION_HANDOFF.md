@@ -1,3 +1,15 @@
+## 2026-12-06 — Implements property signature validation
+
+- Added table-driven negative registration coverage for interface Property Get return types, indexed getter parameter types, Property Let value types (indexed and non-indexed), and Property Set object value types.
+- Every rejected implementation is checked for registry atomicity.
+- Added positive registration coverage showing interface Property Get/Let parameters can be renamed in the Private implementation when the remaining signature metadata matches.
+- Test commits: `3d781ae9`, `b94d7fd5`; devlog: `DEVLOG_2026-12-06_IMPLEMENTS_PROPERTY_SIGNATURES.md`.
+- Runtime assessment: `validateInterfaceImplementation` already delegates to `sameProcedureSignature`, which compares accessor kind, return type, parameter count/types, passing mode, Optional/ParamArray metadata, array shape/bounds and defaults while ignoring parameter names. This batch adds focused property regression coverage; no runtime code changed.
+- CI run `47550516404` failed without job steps/logs; failed jobs were re-run. No local Go execution; verification pending.
+- Next: cover indexed Property Set mapping and same-named properties across multiple implemented interfaces, then test interface-view conversion through ByRef/ByVal boundaries.
+
+---
+
 ## 2026-12-06 — Property Get/Set value-type compatibility
 
 - Fixed `validatePropertyAccessorContracts`: a Property Set now requires a matching Property Get whose return type is Object, a class type, or Variant.
