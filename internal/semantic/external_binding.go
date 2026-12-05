@@ -69,7 +69,14 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 	seen := make(map[string]struct{}, len(member.Parameters))
 	optionalSeen := false
 	paramArraySeen := false
+	retvalCount := 0
 	for i, parameter := range member.Parameters {
+		if parameter.IsRetval {
+			retvalCount++
+			if parameter.Direction != typelib.DirectionOut || parameter.Optional || parameter.HasDefault || parameter.IsParamArray || parameter.IsLCID {
+				return nil, fmt.Errorf("external member binding: %q retval parameter %q must be a required [out] parameter and cannot be LCID or ParamArray", member.Name, parameter.Name)
+			}
+		}
 		if (parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut) && !parameter.ByReference && !parameter.IsRetval && !parameter.IsLCID {
 			return nil, fmt.Errorf("external member binding: %q parameter %q has direction %q but is not ByRef", member.Name, parameter.Name, parameter.Direction)
 		}
@@ -99,6 +106,9 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 		} else if optionalSeen && !parameter.IsLCID && !parameter.IsRetval && !parameter.IsParamArray {
 			return nil, fmt.Errorf("external member binding: %q required parameter %q follows Optional parameter", member.Name, parameter.Name)
 		}
+	}
+	if retvalCount > 1 {
+		return nil, fmt.Errorf("external member binding: %q declares more than one retval parameter", member.Name)
 	}
 	return &BoundExternalMember{
 		LibraryIdentity: symbol.ExternalLibrary.Identity.Key(),
