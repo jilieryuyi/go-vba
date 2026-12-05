@@ -1,3 +1,11 @@
+## 2026-12-06 — Nested UDT field-path resolution
+
+- Added `UDTFieldResolution` and `ProjectScopes.ResolveUDTFieldPath` for finite dotted field paths, resolving each nested field in its owning declaration module.
+- Added tests for three-level nested UDT access ending in `Long` and rejection of a scalar intermediate field.
+- Repeated UDT types are allowed in finite access paths; cycle validation is not conflated with path traversal.
+- Commits: implementation `7680b2e3`, tests `4f0df89d`, finite-path correction `1929e776`, devlog `c9288961`.
+- Go tests not run locally; CI verification pending.
+
 ## 2026-12-06 — Semantic Enum member value resolution
 
 - Added `ProjectScopes.ResolveEnumMemberValue(moduleName, enumName, memberName)` to connect Enum symbol lookup with compile-time constant evaluation.
