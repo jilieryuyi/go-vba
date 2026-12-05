@@ -109,7 +109,7 @@ func TestImportLibraryRejectsConflictingDefaultInterfaces(t *testing.T) {
 			},
 		}},
 	})
-	if err == nil || !strings.Contains(err.Error(), "multiple default") {
+	if err == nil || !strings.Contains(err.Error(), "conflicting default interface descriptors") {
 		t.Fatalf("error = %v, want multiple default interface error", err)
 	}
 }
