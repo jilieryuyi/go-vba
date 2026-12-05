@@ -9491,3 +9491,11 @@
 - Removed an unguarded fallback invocation of `ArgumentReferenceIdentity` in array metadata preflight; it now uses the shared panic-safe identity sampler.
 - Commits: `be6475a`, `d7c4567`.
 - Verification pending: Actions runner failures still occur before test steps; no passing result is claimed.
+
+
+## 2026-12-05 — Transaction descriptor callback safety
+
+- Added an end-to-end public Session regression verifying the Host transaction descriptor callback is invoked exactly once.
+- The same regression verifies descriptor callback panic is converted into invocation failure before any transaction callback, without changing Host value or version; successful path commits once.
+- Test commit: `78f745f`.
+- Test execution is not yet verified; Actions failures remain before runner steps and local Go execution is unavailable.
