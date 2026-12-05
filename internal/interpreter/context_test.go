@@ -1219,3 +1219,46 @@ func TestExecuteFixedLengthStringLSetAndRSetFromModuleDeclarations(t *testing.T)
 		})
 	}
 }
+
+
+func TestExecuteFixedLengthStringAssignmentFromLocalDeclaration(t *testing.T) {
+	for _, tc := range []struct{name, statement, want string}{
+		{name:"LSet", statement:"LSet destination = source", want:"abc  "},
+		{name:"RSet", statement:"RSet destination = source", want:"  abc"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+			declarations := parseStatementsForContext("Dim destination As String * 5\nDim source As String")
+			for _, declaration := range declarations {
+				if err:=ctx.ExecuteStatement(declaration); err!=nil { t.Fatalf("execute declaration: %v",err) }
+			}
+			cell,err:=ctx.Variables.findVariable("destination")
+			if err!=nil { t.Fatal(err) }
+			if cell.fixedStringLength!=5 { t.Fatalf("fixed length=%d, want 5",cell.fixedStringLength) }
+			if err:=ctx.Variables.Assign("source",runtime.String("abc"),ast.LetAssignment);err!=nil { t.Fatal(err) }
+			if err:=ctx.Execute(parseStatementsForContext(tc.statement));err!=nil { t.Fatalf("execute %s: %v",tc.name,err) }
+			got,err:=ctx.Variables.Get("destination");if err!=nil {t.Fatal(err)}
+			actual,err:=got.Text();if err!=nil||actual!=tc.want {t.Fatalf("destination=%q, %v; want %q",actual,err,tc.want)}
+		})
+	}
+}
+
+func TestExecuteRSetUDTFixedLengthStringField(t *testing.T) {
+	moduleSource := "Private Type Record\nName As String * 5\nEnd Type\nPrivate record As Record\nPrivate source As String"
+	tokens,lexDiagnostics:=lexer.New(moduleSource).Scan()
+	if len(lexDiagnostics)!=0 { t.Fatalf("module lexer diagnostics: %+v",lexDiagnostics) }
+	module,parseDiagnostics:=parser.New(tokens).ParseModule("FixedStringUDT",ast.StandardModule)
+	if len(parseDiagnostics)!=0 { t.Fatalf("module parser diagnostics: %+v",parseDiagnostics) }
+	ctx:=NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	if err:=ctx.RegisterModule(module);err!=nil { t.Fatalf("RegisterModule: %v",err) }
+	moduleRuntime:=ctx.modules[normalizeIdentifier(module.Name)]
+	if moduleRuntime==nil {t.Fatal("module runtime missing")}
+	if err:=moduleRuntime.variables.Assign("source",runtime.String("abc"),ast.LetAssignment);err!=nil {t.Fatal(err)}
+	previousVariables,previousModule:=ctx.Variables,ctx.currentModule
+	ctx.Variables,ctx.currentModule=moduleRuntime.variables,moduleRuntime
+	defer func(){ctx.Variables,ctx.currentModule=previousVariables,previousModule}()
+	if err:=ctx.Execute(parseStatementsForContext("RSet record.Name = source"));err!=nil {t.Fatalf("execute RSet on UDT field: %v",err)}
+	record,err:=moduleRuntime.variables.Get("record");if err!=nil {t.Fatal(err)}
+	value,err:=record.Field("Name");if err!=nil {t.Fatal(err)}
+	actual,err:=value.Text();if err!=nil||actual!="  abc" {t.Fatalf("record.Name=%q, %v; want %q",actual,err,"  abc")}
+}
