@@ -1,3 +1,13 @@
+## 2026-12-05 — Setter value parameter direction rules
+
+- [x] Require Property Put/PutRef assigned-value parameter to be a source-level input value.
+- [x] Reject Optional/defaulted, ByRef, [out], and [in,out] setter value parameters.
+- [x] Preserve compatibility for unspecified direction and explicit [in].
+- [ ] Add integration tests for partial accessor families and Let/Set dispatch.
+- [ ] Verify with gofmt, focused tests, `go test ./...`, race detector, and `go vet ./...` on an allocated runner.
+
+---
+
 ## 2026-12-05 — Property accessor signature validation
 
 - [x] Reject unsupported property InvokeKind values during semantic binding.
