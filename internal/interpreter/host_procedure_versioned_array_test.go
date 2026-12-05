@@ -2697,3 +2697,33 @@ func TestHostProcedureInterfaceAliasesRequireMatchingDeclarationIdentity(t *test
 		})
 	}
 }
+
+
+func TestHostByRefInterfaceTypeKeyIsProjectQualified(t *testing.T) {
+	makeKey := func(projectIdentity string) string {
+		t.Helper()
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.SetProjectIdentity(projectIdentity); err != nil {
+			t.Fatalf("set project identity %q: %v", projectIdentity, err)
+		}
+		contract := &ast.Module{Name: "ISharedProjectContract", Kind: ast.ClassModule}
+		if err := ctx.RegisterClassModules([]*ast.Module{contract}); err != nil {
+			t.Fatalf("register interface in project %q: %v", projectIdentity, err)
+		}
+		parameter := &ast.Parameter{
+			Name: "value",
+			Type: &ast.TypeReference{Name: "ISharedProjectContract", IsObject: true},
+			Passing: ast.ByRef,
+		}
+		return hostByRefParameterTypeKey(ctx, parameter)
+	}
+	first := makeKey("ProjectAlpha")
+	sameProject := makeKey("ProjectAlpha")
+	otherProject := makeKey("ProjectBeta")
+	if first != sameProject {
+		t.Fatalf("same project interface keys differ: %q != %q", first, sameProject)
+	}
+	if first == otherProject {
+		t.Fatalf("same-named interface declarations in different projects share Host ByRef key %q", first)
+	}
+}
