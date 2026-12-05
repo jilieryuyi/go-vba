@@ -3867,3 +3867,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] State that every Commit invocation is terminal: no automatic Rollback or retry after Commit returns an error or panics.
 - [x] State that Close releases resources and must not alter the established transaction outcome.
 - [ ] Run focused Host transaction tests and the full Go 1.23 suite on a functioning runner.
+
+- [x] Add end-to-end coverage for adapter Commit errors wrapping ErrHostArgumentCommitOutcomeUnknown; preserve the sentinel and adapter cause without Rollback.
