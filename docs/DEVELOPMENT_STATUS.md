@@ -10468,3 +10468,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 关键提交：`ba2afbab`、`8a5aae7d`、`27ed9e5f`、`605e795f`、`ffddaff1`、`ed3f4400`、`2edf319e`、`ea989950`、`0f677b5e`、`6b213946`。
 - 尚未执行 Windows 编译或测试；当前容器无法访问 GitHub checkout，Actions 的早期 run 缺少 step/log 元数据。本节仅记录实现和测试代码，不代表已验收。
 - 下一步：构造原生 DISPPARAMS、实现 IDispatch vtable Invoke 调用，再扩展 VT_BYREF 指针单元、SAFEARRAY 和接口指针的生命周期管理。
+
+
+## 2026-12-05 — Native DISPPARAMS assembly
+
+- 新增 `internal/runtime/automation_dispatch_windows.go`（`windows && amd64`），按 Windows/amd64 ABI 构造 24 字节 DISPPARAMS，包含 rgvarg 指针、rgdispidNamedArgs 指针及两个 UINT 计数。
+- `BuildNativeAutomationDispatchParameters` 将 AutomationInvokeCall 中已经按 COM 顺序排列的参数转换为连续 VARIANTARG buffer，并复制 named DISPIDs 到稳定的 Go backing slice。
+- Missing 参数编码为 VT_ERROR / DISP_E_PARAMNOTFOUND；ByRef 参数在原生引用单元完成前明确拒绝，不会退化为值传递。
+- `KeepAlive` 明确延长 DISPPARAMS wrapper、参数 buffer 和 named-DISPID backing slice 的生命周期到同步 COM 调用返回。
+- 新增 Windows-only ABI offset、命名 DISPID、参数计数、Missing 编码和 ByRef 拒绝测试。
+- 关键提交：`8832e1a1`、`5b7a1347`、`fd8db68b`。
+- 尚未实现 IDispatch vtable 调用；当前仅完成原生 DISPPARAMS 组装。Windows CI 运行仍失败且缺少 step/log 元数据，未获得有效编译或测试验收。
+- 下一步：实现 IDispatch::Invoke vtable 调用和 EXCEPINFO 翻译，再实现 VT_BYREF 原生存储指针及 SAFEARRAY/COM 接口所有权。
