@@ -413,6 +413,9 @@ func (l *Library) Validate() error {
 			}
 			seenSources[sourceKey] = true
 		}
+		if variable.Kind == VariableConstant && !variable.HasValue {
+			return fmt.Errorf("%s constant variable %q has no value", owner, name)
+		}
 		key := strings.ToLower(name)
 		if _, exists := seenTypes[key]; exists {
 			return fmt.Errorf("type library %q contains duplicate type %q", l.Name, name)
@@ -830,6 +833,32 @@ func visibleAutomationPropertyParameters(member *Member) []Parameter {
 	return parameters
 }
 
+
+// FindVariable returns a module-level variable by case-insensitive name.
+func (l *Library) FindVariable(name string) (*Variable, bool) {
+	if l == nil {
+		return nil, false
+	}
+	for i := range l.Variables {
+		if strings.EqualFold(l.Variables[i].Name, name) {
+			return &l.Variables[i], true
+		}
+	}
+	return nil, false
+}
+
+// FindVariable returns a type-level variable by case-insensitive name.
+func (t *Type) FindVariable(name string) (*Variable, bool) {
+	if t == nil {
+		return nil, false
+	}
+	for i := range t.Variables {
+		if strings.EqualFold(t.Variables[i].Name, name) {
+			return &t.Variables[i], true
+		}
+	}
+	return nil, false
+}
 
 // validateVariables checks VARDESC identity and explicit external type qualifiers.
 func validateVariables(owner string, variables []Variable, references map[string]struct{}) error {
