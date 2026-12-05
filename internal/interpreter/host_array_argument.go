@@ -113,9 +113,11 @@ func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArr
 			}
 		}
 		if _, exists := identityByInput[request.inputIndex]; !exists {
-			if identified, ok := request.reference.(runtime.ArgumentReferenceIdentity); ok {
-				identityByInput[request.inputIndex] = identified.ArgumentReferenceIdentity()
+			byRefIdentity, identityErr := sampleHostArgumentIdentity(request.reference)
+			if identityErr != nil {
+				return nil, nil, fmt.Errorf("sample Host ByRef identity for %s: %w", request.parameter.Name, identityErr)
 			}
+			identityByInput[request.inputIndex] = byRefIdentity
 		}
 		if identified, ok := request.reference.(runtime.ArrayArgumentReferenceIdentity); ok {
 			var identityErr error
