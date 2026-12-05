@@ -1,0 +1,198 @@
+package runtime
+
+import (
+	"errors"
+	"fmt"
+	"reflect"
+)
+
+// AutomationDispatchReferenceBinding connects one dispatch ByRef argument to
+// an owned Automation reference cell. The native adapter may marshal the
+// descriptor to a native VARIANTARG; after a successful Invoke it calls
+// WriteBack to apply the final cell value to the caller's VBA storage.
+type AutomationDispatchReferenceBinding struct {
+	ArgumentIndex int
+	Identity      any
+	Reference     DispatchReference
+	Cell          *AutomationReferenceCell
+	Descriptor    AutomationValue
+	initial       Variant
+}
+
+// AutomationDispatchReferenceSet retains one binding per distinct caller
+// storage location and maps every ByRef argument slot to its shared binding.
+// Aliases are identified with DispatchReferenceIdentity when available;
+// otherwise the comparable DispatchReference object itself is the key.
+type AutomationDispatchReferenceSet struct {
+	ByArgument []*AutomationDispatchReferenceBinding
+	bindings   []*AutomationDispatchReferenceBinding
+	closed     bool
+}
+
+// BindAutomationDispatchReferences snapshots caller-owned ByRef arguments
+// before a native Invoke. baseTypes must have one entry per dispatch argument;
+// each ByRef entry supplies its declared COM base VARTYPE (without VT_BYREF).
+// Repeated aliases share one AutomationReferenceCell and are read only once.
+func BindAutomationDispatchReferences(arguments []DispatchArgument, baseTypes []AutomationVARTYPE) (*AutomationDispatchReferenceSet, error) {
+	if len(arguments) != len(baseTypes) {
+		return nil, fmt.Errorf("Automation dispatch references: got %d arguments and %d base VARTYPEs", len(arguments), len(baseTypes))
+	}
+	result := &AutomationDispatchReferenceSet{
+		ByArgument: make([]*AutomationDispatchReferenceBinding, len(arguments)),
+	}
+	byIdentity := make(map[any]*AutomationDispatchReferenceBinding)
+	for index, argument := range arguments {
+		if !argument.ByReference {
+			continue
+		}
+		if isNilDispatchReference(argument.Reference) {
+			return nil, fmt.Errorf("Automation dispatch argument %d (%q) is ByRef but has no reference", index, argument.Name)
+		}
+		identity, err := dispatchReferenceIdentity(argument.Reference)
+		if err != nil {
+			return nil, fmt.Errorf("Automation dispatch argument %d (%q): %w", index, argument.Name, err)
+		}
+		baseType := baseTypes[index]
+		if baseType&AutomationVTByRef != 0 {
+			return nil, fmt.Errorf("Automation dispatch argument %d: base VARTYPE %#x already contains VT_BYREF", index, baseType)
+		}
+		if existing, ok := byIdentity[identity]; ok {
+			if existing.Descriptor.VARTYPE != baseType|AutomationVTByRef {
+				return nil, fmt.Errorf("Automation dispatch aliases at arguments %d and %d have incompatible base VARTYPEs %#x and %#x", existing.ArgumentIndex, index, existing.Descriptor.VARTYPE&^AutomationVTByRef, baseType)
+			}
+			result.ByArgument[index] = existing
+			continue
+		}
+		initial, err := argument.Reference.Read()
+		if err != nil {
+			return nil, fmt.Errorf("read Automation dispatch ByRef argument %d (%q): %w", index, argument.Name, err)
+		}
+		encoded, err := VariantToAutomationValue(initial)
+		if err != nil {
+			return nil, fmt.Errorf("encode Automation dispatch ByRef argument %d (%q): %w", index, argument.Name, err)
+		}
+		cell, err := NewAutomationReferenceCell(fmt.Sprintf("dispatch-argument-%d", index), encoded)
+		if err != nil {
+			return nil, err
+		}
+		descriptor, err := AutomationByRefValue(cell, baseType)
+		if err != nil {
+			return nil, fmt.Errorf("bind Automation dispatch ByRef argument %d (%q): %w", index, argument.Name, err)
+		}
+		binding := &AutomationDispatchReferenceBinding{
+			ArgumentIndex: index,
+			Identity: identity,
+			Reference: argument.Reference,
+			Cell: cell,
+			Descriptor: descriptor,
+			initial: initial.Clone(),
+		}
+		byIdentity[identity] = binding
+		result.bindings = append(result.bindings, binding)
+		result.ByArgument[index] = binding
+	}
+	return result, nil
+}
+
+// Bindings returns the unique storage bindings in first-argument order.
+func (s *AutomationDispatchReferenceSet) Bindings() []*AutomationDispatchReferenceBinding {
+	if s == nil {
+		return nil
+	}
+	return append([]*AutomationDispatchReferenceBinding(nil), s.bindings...)
+}
+
+// WriteBack applies each unique reference's final cell value exactly once.
+// DispatchReference.Write is immediate, so a later failure triggers best-
+// effort compensation of earlier writes in reverse order. Adapters requiring
+// strict atomicity should expose their transaction capability at the outer
+// invocation layer instead of relying on this compatibility fallback.
+func (s *AutomationDispatchReferenceSet) WriteBack() error {
+	if s == nil {
+		return fmt.Errorf("Automation dispatch reference set is nil")
+	}
+	if s.closed {
+		return fmt.Errorf("Automation dispatch reference set is closed")
+	}
+	s.closed = true
+	written := make([]*AutomationDispatchReferenceBinding, 0, len(s.bindings))
+	for _, binding := range s.bindings {
+		value, _, err := binding.Cell.Read()
+		if err != nil {
+			return s.compensate(written, fmt.Errorf("read final Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
+		}
+		converted, err := AutomationValueToVariant(value)
+		if err != nil {
+			return s.compensate(written, fmt.Errorf("decode final Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
+		}
+		if err := binding.Reference.Write(converted); err != nil {
+			return s.compensate(written, fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
+		}
+		written = append(written, binding)
+	}
+	return nil
+}
+
+// Discard closes the set without writing any values back. Use it when native
+// Invoke fails and the adapter's policy is to ignore partial [in,out] changes.
+func (s *AutomationDispatchReferenceSet) Discard() error {
+	if s == nil {
+		return fmt.Errorf("Automation dispatch reference set is nil")
+	}
+	if s.closed {
+		return fmt.Errorf("Automation dispatch reference set is closed")
+	}
+	s.closed = true
+	return nil
+}
+
+func (s *AutomationDispatchReferenceSet) compensate(written []*AutomationDispatchReferenceBinding, cause error) error {
+	var rollbackErrors []error
+	for i := len(written) - 1; i >= 0; i-- {
+		binding := written[i]
+		if err := binding.Reference.Write(binding.initial.Clone()); err != nil {
+			rollbackErrors = append(rollbackErrors, fmt.Errorf("restore Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
+		}
+	}
+	if len(rollbackErrors) == 0 {
+		return cause
+	}
+	return fmt.Errorf("%w; compensation failures: %w", cause, errors.Join(rollbackErrors...))
+}
+
+func dispatchReferenceIdentity(reference DispatchReference) (any, error) {
+	if identified, ok := reference.(DispatchReferenceIdentity); ok {
+		identity := identified.DispatchReferenceIdentity()
+		if identity == nil {
+			return nil, fmt.Errorf("DispatchReferenceIdentity returned nil")
+		}
+		typeOfIdentity := reflect.TypeOf(identity)
+		if !typeOfIdentity.Comparable() {
+			return nil, fmt.Errorf("DispatchReferenceIdentity returned non-comparable %T", identity)
+		}
+		return dispatchReferenceKey{kind: "identity", value: identity}, nil
+	}
+	typeOfReference := reflect.TypeOf(reference)
+	if typeOfReference == nil || !typeOfReference.Comparable() {
+		return nil, fmt.Errorf("reference %T must implement DispatchReferenceIdentity or be comparable", reference)
+	}
+	return dispatchReferenceKey{kind: "reference", value: reference}, nil
+}
+
+type dispatchReferenceKey struct {
+	kind  string
+	value any
+}
+
+func isNilDispatchReference(reference DispatchReference) bool {
+	if reference == nil {
+		return true
+	}
+	value := reflect.ValueOf(reference)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
+}
