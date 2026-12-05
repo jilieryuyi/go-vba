@@ -1,0 +1,90 @@
+package govba
+
+import (
+	"context"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+type bridgeTestReference struct {
+	coordinator *bridgeTestCoordinator
+	location HostArgumentLocation
+}
+
+func (r *bridgeTestReference) Read() (Value, error) { return Long(7), nil }
+func (r *bridgeTestReference) Write(Value) error { return nil }
+func (r *bridgeTestReference) HostArgumentTransactionDescriptor() (HostArgumentTransactionCoordinator, string, HostArgumentLocation, error) {
+	return r.coordinator, "workbook", r.location, nil
+}
+
+type bridgeTestCoordinator struct {
+	transaction *bridgeTestTransaction
+	domain string
+	locations []HostArgumentLocation
+}
+
+func (*bridgeTestCoordinator) Identity() string { return "bridge-test" }
+func (c *bridgeTestCoordinator) Begin(_ context.Context, domain string, locations []HostArgumentLocation) (HostArgumentTransaction, error) {
+	c.domain = domain
+	c.locations = append([]HostArgumentLocation(nil), locations...)
+	return c.transaction, nil
+}
+
+type bridgeTestTransaction struct {
+	readValue Value
+	staged Value
+	readLocation HostArgumentLocation
+	stageLocation HostArgumentLocation
+}
+
+func (t *bridgeTestTransaction) Read(_ context.Context, location HostArgumentLocation) (Value, error) {
+	t.readLocation = location
+	return t.readValue, nil
+}
+func (t *bridgeTestTransaction) Stage(_ context.Context, location HostArgumentLocation, value Value) error {
+	t.stageLocation = location
+	t.staged = value
+	return nil
+}
+func (*bridgeTestTransaction) Commit(context.Context) error { return nil }
+func (*bridgeTestTransaction) Rollback(context.Context) error { return nil }
+func (*bridgeTestTransaction) Close() error { return nil }
+
+func TestPublicHostTransactionAdapterBridgesDescriptorAndValues(t *testing.T) {
+	handle := &struct{ id string }{id: "cell-A1"}
+	location, err := NewHostArgumentLocation("sheet1!A1", handle)
+	if err != nil { t.Fatal(err) }
+	transaction := &bridgeTestTransaction{readValue: Long(41)}
+	coordinator := &bridgeTestCoordinator{transaction: transaction}
+	reference := &bridgeTestReference{coordinator: coordinator, location: location}
+
+	adapted, err := adaptPublicHostArgumentReference(reference)
+	if err != nil { t.Fatalf("adapt reference: %v", err) }
+	descriptorProvider, ok := adapted.(runtime.HostArgumentTransactionReference)
+	if !ok { t.Fatal("adapted reference does not expose runtime transaction descriptor") }
+	descriptor, err := descriptorProvider.HostArgumentTransactionDescriptor()
+	if err != nil { t.Fatalf("descriptor: %v", err) }
+	if descriptor.CoordinatorID != "bridge-test" || descriptor.DomainIdentity != "workbook" {
+		t.Fatalf("descriptor identities = %q/%q", descriptor.CoordinatorID, descriptor.DomainIdentity)
+	}
+	if descriptor.Location.Identity != "sheet1!A1" || descriptor.Location.Handle != handle {
+		t.Fatal("opaque location was not preserved across bridge")
+	}
+
+	tx, err := descriptor.Coordinator.Begin(context.Background(), descriptor.DomainIdentity, []runtime.HostArgumentTransactionLocation{descriptor.Location})
+	if err != nil { t.Fatalf("begin: %v", err) }
+	if coordinator.domain != "workbook" || len(coordinator.locations) != 1 || coordinator.locations[0].Handle() != handle {
+		t.Fatal("Begin did not receive the original public location set")
+	}
+	read, err := tx.Read(context.Background(), descriptor.Location)
+	if err != nil { t.Fatalf("transaction read: %v", err) }
+	if got, _ := read.Int64(); got != 41 { t.Fatalf("read value = %v, want 41", read) }
+	if err := tx.Stage(context.Background(), descriptor.Location, runtime.Long(99)); err != nil {
+		t.Fatalf("transaction stage: %v", err)
+	}
+	if got, _ := transaction.staged.Int64(); got != 99 { t.Fatalf("staged public value = %v, want 99", transaction.staged) }
+	if transaction.readLocation.Handle() != handle || transaction.stageLocation.Handle() != handle {
+		t.Fatal("transaction location handle changed during value conversion")
+	}
+}
