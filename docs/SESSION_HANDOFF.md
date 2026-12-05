@@ -9036,3 +9036,13 @@ Next: investigate the failing CI runner/job without assuming a code failure; the
 - Verification remains pending a runner that exposes executable steps and logs.
 
 Next: continue the array parameter contract matrix with unallocated arrays across nested ByRef forwarding and host argument leases; then cover typed element identity and array rank transitions through `Erase` and `ReDim` without duplicating existing checks.
+
+
+## 2026-12-05 — Nested and aliased ByRef allocation coverage
+
+- Extended the unallocated dynamic-array ByRef regression matrix with nested forwarding (Forward → AllocateInner) and two ByRef parameters that alias the same initially unallocated caller array.
+- The tests assert that allocation bounds and element writes survive nested frames, that both parameter names observe the same allocated storage, and that procedure frames are restored after successful calls.
+- These are regression additions only; no further runtime behavior was changed in this batch.
+- CI remains unresolved: the latest Go 1.23 workflow (#7435) reports a failed job but returns neither step details nor logs. Do not interpret this as a passing or source-failing test run.
+
+Next: inspect Host array argument leases for the same unallocated-array semantics and verify that Host preflight, binding, and commit preserve a single caller location across nested and aliased references.
