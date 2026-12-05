@@ -11440,3 +11440,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Reviewed the runtime binding path: `bindProcedureArgumentValue` retains the resolved caller `*variable`, and `invokeProcedureDeclaration` binds each ByRef parameter to that reference using `frame.BindReference`. No production runtime change was needed for this path in this pass.
 - Test commit: `5cbd40f0`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_DUPLICATE_BYREF_ALIAS.md`.
 - No local Go test execution was performed; CI verification is pending.
+
+## 2026-12-06 — Interface object identity versus ByRef storage identity
+
+- Added `TestDistinctInterfaceByRefSlotsShareObjectIdentityNotStorage`.
+- Two different interface variables initially refer to the same concrete object. A ByRef procedure confirms identity with `Is`, replaces one parameter, and verifies the other caller variable still refers to the original object.
+- This separates VBA object identity from variable-storage identity: interface views can identify one object without making independently declared variables aliases.
+- Reviewed `interface_view.go`, `external_interface_view.go`, and the ByRef argument binding path. Existing wrappers preserve concrete object identity, while ByRef binds caller variable cells; no production change is claimed.
+- Test commit: `b62c5c52`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_BYREF_STORAGE_IDENTITY.md`.
+- No local Go test execution was performed; CI verification is pending.
