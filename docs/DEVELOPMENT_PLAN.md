@@ -3946,3 +3946,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add a Host invocation regression where two distinct Enum declarations are bound to the same stable Host ByRef identity.
 - [x] Assert the invocation rejects the incompatible alias declarations before either Host reference is read or written.
 - [ ] Execute the focused and complete Go 1.23 test suites on a functioning runner; this test is committed but not yet verified.
+
+
+## 2026-12-06 — Host fixed-length String alias declaration compatibility
+
+- [x] Add invocation-level coverage for two distinct Host wrappers that share one stable ByRef identity but declare different fixed-length String widths.
+- [x] Assert rejection happens before either Host Read or Write callback.
+- [ ] Confirm `hostByRefParameterTypeKey` includes the fixed-length width expression; implement the missing width component if needed.
+- [ ] Extend Host alias declaration coverage to UDT and object/interface declaration identities.
+- [ ] Execute focused and full Go 1.23 tests on a functioning runner.
