@@ -1,3 +1,11 @@
+## 2026-12-05 — End-to-end lease cleanup after transaction identity panic
+
+- 在上一轮 identity callback panic 防御基础上，新增 TestHostProcedureReleasesLeaseWhenTransactionIdentityCallbackPanics：两个别名分别提供 Versioned Scalar 与 Lease，Lease provider 的 transaction identity callback panic 时，调用返回 HostArgumentCapabilityPanicError，errors.Is 保留原始 cause，已获取 Lease 仍被释放，且 Versioned Read/CAS 与 Host 写回均未发生。
+- 新测试提交：b8d59732c64360eba3ca2446de2d8996a5c89d0f。Go 1.23 Run #6368（ID 47458261536）failure；Jobs API 仍返回 steps=null、logs_url=null，job logs 下载不可用。已请求重跑，但尚未取得可诊断日志。
+- 本轮实现/测试/公开别名/契约文档分别见 0cc4fdfffcc7110699d9b6709fc8d1cf20b05d4f、ecfa651ce8fc75cc7e1957ed7222c806e3529dba、3a67e857e2a800b3d3832fe109940b3692e5e803、a38bc555a99313b45bbad9b1ded327642c9a938f；测试格式调整提交 63a7a03729e46fd2cc8a31e81a394843bd16b050。
+- 尚未获得本地 Go 1.23 执行结果；不得标记 gofmt、go test、race 或 vet 通过。下一步优先拿到可诊断 Runner 日志，再验收本轮新测试及全量 Host ByRef 测试矩阵。
+
+---
 ## 2026-12-05 — Contain Host identity capability callback panics
 
 - 修复 ArgumentReferenceIdentity() 与 HostArgumentTransactionIdentity() 回调直接 panic 时逃逸解释器的问题。
