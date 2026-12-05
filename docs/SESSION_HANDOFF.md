@@ -1,3 +1,14 @@
+## 2026-12-06 — Qualified module Optional default integration
+
+- Added `TestQualifiedModuleOptionalDefaultUsesDeclaringModuleDuringRealCall`.
+- A real qualified call from `OptionalCaller` into `OptionalOwner` omits an Optional argument whose default is `seed + 2`; the two modules deliberately hold different private `seed` values (7 and 40).
+- Expected result is 42; follow-up reads assert both module values remain unchanged, checking caller-state restoration.
+- Commits: `d9c29cc0` (initial test), `d64f0816` (state-preservation assertions).
+- No local Go test was run. Actions run `47543362007` failed without accessible steps/logs; direct log retrieval returned a missing-blob error. Do not infer a source failure or a pass.
+- Next: inspect the latest Actions run after the assertion commit; if runner steps remain absent, treat CI as infrastructure-blocked and continue with targeted code review without claiming test success.
+
+---
+
 ## 2026-12-06 — Class Optional default shadowing integration
 
 - Added `TestClassOptionalDefaultResolvesInstanceFieldInsteadOfCallerShadow` in `internal/interpreter/class_arguments_test.go`.
