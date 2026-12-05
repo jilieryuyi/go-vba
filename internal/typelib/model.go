@@ -61,6 +61,8 @@ type Parameter struct {
 	// parameter type. Nil preserves local/intrinsic name-based metadata.
 	TypeLibrary *Identity
 	Direction    ParameterDirection
+	ParamFlags   uint16
+	HasParamFlags bool
 	Optional     bool
 	ByReference  bool
 	HasDefault   bool
