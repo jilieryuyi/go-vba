@@ -1,3 +1,13 @@
+## 2026-12-05 — Cleanup error aggregation handoff
+
+- New external Session conformance test injects Stage, Rollback, and Close failures simultaneously and asserts all three sentinel errors remain discoverable via `errors.Is`.
+- It also verifies no Host publication, no Commit attempt, exactly one Rollback, and exactly one Close.
+- Commits: `35854a293ebb090234c4590ee217ec46573b1d40`, `1b85efd36e4f61acfa27be02489b20ddc63c9a50`.
+- CI Run #7015 has failed with the same missing Go 1.23 job steps/logs; no test pass is claimed.
+- Next: verify this failure-injection test on a functioning runner, then add analogous tests for Read/StageArray panic and Rollback/Close panic, and review cancellation and unknown-outcome behavior for all terminal paths.
+
+---
+
 ## 2026-12-05 — Commit-boundary cancellation semantics
 
 - Added `TestExternalHostAdapterSessionCancellationDuringCommitDoesNotRollbackOrRetry`.
