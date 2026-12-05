@@ -1,3 +1,16 @@
+## 2026-12-05 — Nested savepoint LIFO constraints
+
+- Extended the test-only in-memory Host transaction model with an explicit savepoint stack.
+- rollbackTo and releaseSavepoint now require strict LIFO order. An out-of-order operation is rejected without altering the active nested overlay or savepoint stack.
+- The model rejects outer Commit while any nested savepoint remains active; after the inner savepoint is resolved and the outer savepoint is released, Commit proceeds normally.
+- Added TestMemoryHostNestedSavepointsEnforceLIFOAndIsolateEachInvocation and TestMemoryHostTransactionRejectsCommitWithActiveSavepoint. These cover an inner failure followed by a successful nested invocation, preservation of outer/middle staged values, and recovery after rejected out-of-order operations.
+- Code commit: af807de83b8d28f41d288f73df2072ba1cb898ea.
+- Scope: test model only. No production coordinator API or Session transaction-context integration was added. No claim is made that current Host ByRef calls are atomic across multiple locations.
+- Validation: GitHub Actions Run #6613 (ID 47470581073) was queued at handoff time; no test result is available. No local Go execution was performed.
+- Next: inspect actual Session and Host invocation re-entrancy, including nested class/host calls and error-frame restoration, then map the proven call boundaries to a transaction-context stack proposal. Keep production integration blocked until that design is backed by public adapter tests.
+
+---
+
 ## 2026-12-05 — Transaction domains and nested invocation savepoints
 
 - Added test-only savepoint support to the in-memory transaction model. Savepoints snapshot the staged overlay while retaining the outer Begin snapshot.
