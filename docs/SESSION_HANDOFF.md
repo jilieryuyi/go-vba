@@ -746,3 +746,15 @@ undefined
 - Actions run `47572920579` (head commit `1d9a91f6`) failed before execution.
 - Both Go 1.23 jobs report `runner_id: 0` and `steps: []`; neither compiled nor executed the test.
 - The nested forwarding regression remains unverified; no source-level failure can be inferred from this runner allocation failure.
+
+
+---
+
+## 2026-12-06 — Preserve typed object-array metadata on UDT field l-values
+
+- Found a production gap in `udtFieldCell`: it exposed an array field's element default and UDT metadata, but omitted `arrayElementObjectType` and `arrayElementObjectIdentity`.
+- For object arrays, the element default is only `Nothing`; therefore a proxy created for `container.Items(0)` lost the declared class/interface contract. Passing that proxy ByRef could bypass the early declaration check, even though later assignment paths might still validate other constraints.
+- Fixed `udtFieldCell` to populate both object-array declaration fields from the UDT field's declared `TypeReference`. This makes `arrayElementCellFromBase` inherit the same type name and project/declaration identity used for ordinary arrays.
+- Added `TestTypedObjectUDTArrayFieldElementByRefPreservesDeclaration`: a UDT contains a typed object array; an element is passed through two ByRef procedure frames; an incompatible replacement must fail with `ErrObjectTypeMismatch` and leave the original element intact.
+- Implementation commit: `6a5a0191`; regression test commit: `04c8d21c`.
+- Verification: pending GitHub Actions; no local Go test execution was available in this workflow.
