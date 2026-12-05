@@ -381,7 +381,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	if identityErr != nil {
 		return runtime.Variant{}, updated, identityErr
 	}
-	transactionDescriptors, transactionDescriptorErr := snapshotHostArgumentTransactions(parameters, supplied, positions)
+	transactionDescriptors, transactionDescriptorErr := snapshotHostArgumentTransactions(parameters, supplied, positions, argumentIdentity)
 	if transactionDescriptorErr != nil {
 		return runtime.Variant{}, updated, transactionDescriptorErr
 	}
