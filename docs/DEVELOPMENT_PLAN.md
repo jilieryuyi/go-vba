@@ -3847,3 +3847,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Named-argument normalization is case-insensitive, but duplicate detection must happen after normalization.
 - Any failure during argument mapping/default evaluation must restore execution context and leave caller-owned values unchanged.
 - ByRef parameters must alias the original l-value only after all argument mapping and type checks have succeeded.
+
+
+## 2026-12-06 — Host transaction Commit failure cleanup
+
+- [x] Add an end-to-end Host procedure regression for a returned Commit error combined with a Close error.
+- [x] Assert Commit is attempted exactly once, Rollback is never called after Commit has been attempted, and Close is called exactly once.
+- [x] Assert the primary Commit error and cleanup Close error both remain discoverable through errors.Is.
+- [x] Assert failed Commit does not publish the staged Host value and interpreter module/reentrancy state is restored.
+- [ ] Execute the focused regression and full Go 1.23 suite on an allocated runner; current Actions jobs have not provided executable step logs.
