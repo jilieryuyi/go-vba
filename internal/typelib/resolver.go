@@ -73,5 +73,8 @@ func resolveTypeReference(ctx context.Context, provider Provider, library *Libra
 	if err != nil {
 		return TypeIdentity{}, fmt.Errorf("load referenced type library for alias %q: %w", typ.Name, err)
 	}
+	if _, exists := targetLibrary.FindType(target); !exists {
+		return TypeIdentity{}, fmt.Errorf("type alias %q target %q is missing from referenced library %q", typ.Name, target, typ.BaseTypeLibrary.Key())
+	}
 	return resolveTypeReference(ctx, provider, targetLibrary, target, visited)
 }
