@@ -403,7 +403,19 @@ func isNilPublicHostArgumentReference(reference HostArgumentReference) bool {
 // contains final argument values and retains the original reference objects.
 // Session operations must be serialized by the embedding application.
 func (s *Session) InvokePublicProcedureWithHostArguments(moduleName, procedureName string, supplied []HostProcedureArgument) (Value, []HostProcedureArgument, error) {
+	return s.InvokePublicProcedureWithHostArgumentsContext(context.Background(), moduleName, procedureName, supplied)
+}
+
+// InvokePublicProcedureWithHostArgumentsContext invokes a public VBA
+// procedure using Host-owned ByRef references and propagates ctx through the
+// complete transaction lifecycle. Rollback remains cancellation-detached so
+// staged writes can be discarded after the caller cancels the invocation.
+func (s *Session) InvokePublicProcedureWithHostArgumentsContext(ctx context.Context, moduleName, procedureName string, supplied []HostProcedureArgument) (Value, []HostProcedureArgument, error) {
 	updated := append([]HostProcedureArgument(nil), supplied...)
+	if ctx == nil { ctx = context.Background() }
+	if contextErr := ctx.Err(); contextErr != nil {
+		return Value{}, updated, contextErr
+	}
 	if s == nil || s.context == nil {
 		return Value{}, updated, fmt.Errorf("govba: nil session")
 	}
@@ -426,7 +438,7 @@ func (s *Session) InvokePublicProcedureWithHostArguments(moduleName, procedureNa
 		}
 	}
 
-	value, committed, err := s.context.InvokePublicProcedureWithHostArguments(moduleName, procedureName, internal)
+	value, committed, err := s.context.InvokePublicProcedureWithHostArgumentsContext(ctx, moduleName, procedureName, internal)
 	for i := range updated {
 		if i < len(committed) {
 			updated[i].Value = Value{inner: committed[i].Value.Clone()}
