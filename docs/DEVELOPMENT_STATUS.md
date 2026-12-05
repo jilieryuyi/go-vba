@@ -11254,3 +11254,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Reviewed `QueryExternalInterface` and the external view identity forwarding methods. No runtime change was required for the covered projection path.
 - Commits: `06d902e5` (initial host identity tests), `2b04613e` (remove self-referential identity fixture), `96238674` (development log), `06259ab1` (nil-safe test assertions).
 - Verification pending: CI jobs continue to fail before runner allocation; the new tests have not been compiled or executed.
+
+
+## 2026-12-06 — Nested external interface projection
+
+- Fixed `QueryExternalInterface` to unwrap complete chains of external interface views before projecting a different interface. This prevents intermediate wrapper layers from accumulating and makes disposed/cyclic chains fail deterministically.
+- Normalized the requested interface name before host capability checks, so whitespace does not cause false negatives.
+- Added regression tests for nested projection, normalized names, cyclic chains, and disposed inner views.
+- Commits: `7be4a5a7` (runtime fix), `0d0dd439` (tests), with a detailed entry in `docs/DEVLOG_2026-12-06_NESTED_EXTERNAL_INTERFACE_PROJECTION.md`.
+- Verification pending: GitHub Actions runner allocation has failed before steps begin; tests have not been compiled or executed.
