@@ -264,3 +264,14 @@ undefined
 - Commits: `af595ce5`, `0c92d817`.
 - No test pass claimed; CI job metadata still lacks logs/steps and local Go tests were not run.
 - Next: extend the AST syntax coverage to indexed/default-member object assignment (`Set slot(index) = payload`), then map COM invocation kinds and DISPIDs against the host adapter contract.
+
+
+---
+
+## 2026-12-06 — Default indexed interface object assignment
+
+- Added end-to-end coverage for default indexed object Property Set through VBA syntax: `Set slot(1) = payload` followed by `Set result = slot(1)`.
+- The fixture uses an interface default member marked with `VB_UserMemId = 0` and verifies object identity across Property Set/Get dispatch.
+- Commit: `390d7a2b`.
+- No passing test result claimed; Actions currently provides no usable step/log details and local Go tests were not run.
+- Next: add named index and named assigned-value arguments to the same default-member path, then validate default Property Get/Set error and ByRef propagation before extending Automation metadata coverage.
