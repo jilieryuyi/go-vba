@@ -141,6 +141,8 @@ func (tx *memoryHostTransaction) rollback() error {
 		return errors.New("transaction is closed")
 	}
 	tx.staged = nil
+	tx.savepoints = nil
+	tx.savepointStack = nil
 	tx.closed = true
 	return tx.store.failRollback
 }
