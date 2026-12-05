@@ -1,0 +1,104 @@
+# Host Argument Transaction API — Phase C Contract Draft
+
+> Status: design contract only. This document does not claim that a production multi-location transaction API is implemented.
+
+## 1. Scope and compatibility
+
+The API belongs to the public GoVBA Host ByRef boundary. It coordinates atomic access to Host-owned argument locations; it does not implement an Office object model, workbook/document storage, or a second Office kernel. The embedding application's existing Go Office kernel remains the authority for those objects and their storage.
+
+Existing HostArgumentReference, HostArgumentReferenceIdentity, HostArgumentLease, and VersionedHostArgumentReference remain source-compatible. Transaction support is an optional capability. Adapters that do not opt in continue through the existing read/stage/write-back and compensation path.
+
+## 2. Negotiation unit
+
+Negotiation happens once per outermost InvokePublicProcedureWithHostArguments call, after argument binding and alias identity capture, but before any Host value read and before VBA execution.
+
+Every unique canonical ByRef location must provide a transaction descriptor. The descriptor contains:
+
+- Coordinator identity: stable, non-empty identity for the transaction coordinator implementation/domain.
+- Transaction domain identity: stable, non-empty identity for the atomicity boundary (for example, one document transaction domain).
+- Location identity: stable, non-empty, domain-local identity for the concrete Host storage location.
+
+All unique locations must agree on coordinator identity and transaction domain. Aliases with the same existing ArgumentReferenceIdentity are represented once and must resolve to the same transaction location. A location identity must not be inferred from a Go wrapper pointer or from a VBA variable name.
+
+## 3. Opaque location handles
+
+The interpreter passes location descriptors/handles to the coordinator, never raw ArgumentReference objects, Session internals, VBA variables, or Office object pointers. The handle is an opaque adapter-owned token scoped to one coordinator and transaction domain. The coordinator alone resolves it to storage.
+
+Location identity is not globally meaningful. It must not be compared across coordinators or domains. Diagnostic output should redact or hash identifiers when adapters consider them sensitive.
+
+## 4. Coordinator and transaction lifecycle
+
+The coordinator begins one transaction over the complete deduplicated location set. The returned transaction owns the snapshot and staged overlay for that set. The minimal lifecycle is:
+
+1. Begin: atomically establish the declared read snapshot; no Host-visible writes.
+2. Read: return values from that snapshot, then overlay staged writes (read-your-writes).
+3. Stage: replace the pending value for a declared location; do not publish it.
+4. Commit: publish every staged location at one atomic boundary, or publish none.
+5. Rollback: discard all staged changes; a rollback error means external state may be unknown unless the adapter contract proves otherwise.
+6. Close: release transaction resources after a terminal Commit/Rollback outcome. Close failure must not rewrite the recorded commit outcome.
+
+Commit and Rollback are mutually exclusive terminal operations. Reusing a terminal transaction is an error. Commit with active Savepoints is rejected without silently releasing them.
+
+## 5. Savepoint and nested invocation rules
+
+Ordinary nested VBA Sub/Function/Property calls do not create transaction Savepoints. They share the outer Host invocation's working values and final commit boundary.
+
+The current EvaluationContext explicitly rejects synchronous re-entry through the Host ByRef public entry point. The first production transaction API must preserve that fail-fast behavior. Savepoint support is therefore not exposed as a general-purpose way to nest calls on the same Session.
+
+If future adapters support a genuinely nested Host transaction participant through a separate invocation context, Savepoint semantics are:
+
+- Savepoint creation captures the parent's staged overlay.
+- Release removes the nested rollback boundary and merges nested writes into the parent overlay; it is not a Commit.
+- RollbackTo restores the overlay captured by that Savepoint.
+- Savepoints are strictly LIFO; released or rolled-back handles are invalid and cannot be reused.
+- The outermost transaction alone may publish Host state.
+
+## 6. Strict and compatibility modes
+
+Default mode is compatibility-first: if any location lacks the capability, or if coordinator/domain identities disagree, use the existing non-transactional path only if the caller has not requested strict atomicity. The result must not be described as atomic.
+
+Strict atomicity mode rejects negotiation before the first Host value read and before VBA execution. It must never partially use a coordinator transaction for some locations and legacy CAS/compensation for the rest.
+
+An adapter that advertises the transaction capability promises all-or-nothing Commit for the declared location set. If its backend cannot provide that guarantee, it must not advertise this capability.
+
+## 7. Interaction with existing capabilities
+
+- ArgumentReferenceIdentity continues to define aliasing of ByRef wrappers.
+- Lease may protect a location for the transaction lifetime, but must not be acquired twice for aliases. The coordinator may own locking internally; duplicate lock acquisition must be avoided.
+- Versioned CAS remains available to the legacy path. A transaction path must not mix per-location CAS writes with a multi-location Commit.
+- Array value and ArrayArgumentMetadata must be read/staged/committed as one logical location state.
+- Existing compensation remains a fallback mechanism only; it is not a substitute for transaction Rollback.
+
+## 8. Error model
+
+Transaction errors must identify the phase (negotiate, begin, read, stage, commit, rollback, close), preserve the primary VBA/Host error and all cleanup errors through errors.Is/errors.As, and report whether commit outcome is known.
+
+Required outcome distinctions:
+
+- Begin/Read/Stage failure before Commit: no staged values may be visible; attempt Rollback and Close.
+- Commit success + Close failure: WritesCommitted=true; callers must not retry the operation.
+- Commit failure: adapter guarantees no location was published; transaction becomes terminal.
+- Rollback failure: state may be unknown; preserve both primary and rollback errors.
+- Panic in adapter callback: attempt cleanup, preserve panic payload, and report cleanup errors without claiming rollback success.
+
+## 9. Public API shape to implement
+
+The public package should expose optional capability interfaces and opaque descriptor values, while the actual coordinator transaction interfaces may be defined in the root package to keep external adapters implementable. The interpreter package should consume a narrow internal bridge and must not depend on concrete Office-kernel types.
+
+Before code is added, the exact Go method signatures still require one focused API review for context cancellation, descriptor construction, and typed error reporting. The semantic decisions above are fixed; method naming and parameter ordering are not.
+
+## 10. Conformance suite required before production integration
+
+- Full capability negotiation succeeds for one coordinator/domain and deduplicated aliases.
+- Missing capability and mixed coordinator/domain are rejected before any Host Read in strict mode.
+- Compatibility mode falls back as one whole invocation, never per location.
+- Scoped snapshot does not include undeclared locations.
+- Read-your-writes and one-boundary multi-location visibility.
+- Concurrent mutation of any declared snapshot location causes a safe all-or-nothing conflict.
+- Array value and metadata remain coherent through Read/Stage/Commit/Rollback.
+- Commit failure publishes none; Rollback and Close failures remain independently discoverable.
+- Commit success followed by Close failure reports committed outcome and is never retried.
+- Same-Session Host callback re-entry remains fail-fast.
+- Savepoint release does not publish writes; outer Rollback discards released nested writes; stale handles and out-of-order operations are rejected.
+
+Until this suite passes on a functioning Go runner, the in-memory model remains a specification fixture and must not be presented as production transaction support.
