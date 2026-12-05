@@ -1,3 +1,11 @@
+## 2026-12-05 — Additional Automation HRESULT classifications
+
+- Extended `VBAErrorNumberFromHRESULT` with three standard Automation mappings: `DISP_E_UNKNOWNINTERFACE` → VBA 430, `DISP_E_BADVARTYPE` → VBA 458, and `DISP_E_EXCEPTION` → VBA 440.
+- Added canonical error catalog entries for 430, 440, and 458, plus table-driven helper and `MapError` tests that assert the native cause remains discoverable through `errors.Is`.
+- Commits: `863036fbea4f588fbb58780b6f3ce108a1bdac54` (mapping), `891aa9c9124f9658773f19392e3067537f00b917` (mapping tests), `3273bd2088e62fcfba3af36db98b1e913a6059d6` (runtime classification tests), `dbf40dcea6070512891c620d14bbacacaecd84a2` and `c87cf8fd13cc87e0465e4beb0149592ab905d695` (formatting).
+- Latest run #7060 is queued at this update; recent runs continue to report job failure without step details or logs. No test pass is claimed.
+- Next: add end-to-end VBA `Err` coverage for the new HRESULT classes and investigate why the Go 1.23 Actions job terminates without exposed steps.
+
 ## 2026-12-05 — HostError and HRESULT propagation through external dispatch
 
 - Added a registered Type Library dispatch fixture that returns `runtime.HostError`; the VBA handler verifies the exact host error number, description, source, help file, and help context survive into `Err`.
