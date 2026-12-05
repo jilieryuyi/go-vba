@@ -1265,3 +1265,52 @@ End Sub`
 			first.acquires, first.releases, second.acquires)
 	}
 }
+
+type publicPanickingHostIdentityCell struct {
+	value Value
+	panicValue error
+	identityCalls int
+	reads int
+	writes int
+}
+
+func (r *publicPanickingHostIdentityCell) Read() (Value, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+func (r *publicPanickingHostIdentityCell) Write(value Value) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+func (r *publicPanickingHostIdentityCell) ArgumentReferenceIdentity() string {
+	r.identityCalls++
+	panic(r.panicValue)
+}
+
+func TestPublicSessionExposesHostIdentityCapabilityPanic(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Update(ByRef amount As Long)
+    amount = amount + 1
+End Sub`
+	if err := session.RegisterModule("PublicIdentityCapabilityPanic", source); err != nil {
+		t.Fatal(err)
+	}
+	panicCause := errors.New("public identity callback panic")
+	cell := &publicPanickingHostIdentityCell{value: Long(5), panicValue: panicCause}
+	_, _, err := session.InvokePublicProcedureWithHostArguments(
+		"PublicIdentityCapabilityPanic", "Update",
+		[]HostProcedureArgument{{Name: "amount", Value: Long(5), Reference: cell}},
+	)
+	var capabilityErr *HostArgumentCapabilityPanicError
+	if !errors.As(err, &capabilityErr) {
+		t.Fatalf("invocation error = %T (%v); want public HostArgumentCapabilityPanicError", err, err)
+	}
+	if capabilityErr.Capability != "identity" || !errors.Is(err, panicCause) {
+		t.Fatalf("capability panic = %#v; want identity capability and original panic cause", capabilityErr)
+	}
+	if cell.identityCalls != 1 || cell.reads != 0 || cell.writes != 0 {
+		t.Fatalf("Host callback counts identity/read/write = %d/%d/%d; want 1/0/0",
+			cell.identityCalls, cell.reads, cell.writes)
+	}
+}
