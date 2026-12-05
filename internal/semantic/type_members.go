@@ -86,7 +86,7 @@ type UDTFieldResolution struct {
 	Type  ResolvedType
 }
 
-// ResolveUDTFieldPath resolves a dotted field path such as
+// ResolveUDTFieldPath resolves a finite dotted field path such as
 // Order.Customer.Address.PostalCode. Each step is resolved in the module that
 // declared the containing UDT, which is essential for imported project types.
 func (p *ProjectScopes) ResolveUDTFieldPath(moduleName, typeName string, fields ...string) (UDTFieldResolution, error) {
@@ -94,7 +94,6 @@ func (p *ProjectScopes) ResolveUDTFieldPath(moduleName, typeName string, fields 
 		return UDTFieldResolution{}, ErrInvalidUDTFieldPath
 	}
 	currentModule, currentType := moduleName, typeName
-	visited := make(map[string]bool)
 	var result UDTFieldResolution
 	for index, fieldName := range fields {
 		owner, err := p.ResolveTypeReference(currentModule, &ast.TypeReference{Name: currentType})
@@ -104,11 +103,6 @@ func (p *ProjectScopes) ResolveUDTFieldPath(moduleName, typeName string, fields 
 		if owner.Kind != UserDefinedType || owner.Symbol == nil {
 			return UDTFieldResolution{}, fmt.Errorf("%w: %s is not a user-defined Type", ErrInvalidUDTFieldPath, currentType)
 		}
-		identity := owner.ProjectIdentity + "|" + normalizeName(owner.ModuleName) + "|" + normalizeName(owner.Name)
-		if visited[identity] {
-			return UDTFieldResolution{}, fmt.Errorf("%w: recursive type traversal at %s", ErrInvalidUDTFieldPath, currentType)
-		}
-		visited[identity] = true
 		field, err := p.ResolveUDTField(currentModule, currentType, fieldName)
 		if err != nil {
 			return UDTFieldResolution{}, fmt.Errorf("%w: %s.%s: %v", ErrInvalidUDTFieldPath, currentType, fieldName, err)
