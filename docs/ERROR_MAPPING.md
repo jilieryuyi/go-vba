@@ -29,6 +29,10 @@ runtime package depend on interpreter internals. Existing RuntimeError source
 metadata is retained; GoVBA is used as a fallback source only when none exists.
 The standard description comes from the Runtime VBA error catalog.
 
+## Resume without an active error
+
+Executing `Resume`, `Resume Next`, or `Resume label` without an active error now raises VBA runtime error 20 (`Resume without error`) rather than returning the interpreter's generic unsupported-statement error. The error is mapped through the shared runtime error catalog, so the normal procedure-level `On Error` policy can handle it and `Err.Number` reports 20. This is distinct from a valid Resume, which clears the active Err state and resumes at the saved fault statement, its successor, or the selected label.
+
 ## Procedure-level On Error policy
 
 The parser recognizes the reserved `On Error GoTo -1` form separately from a label target. The interpreter currently routes it through the procedure-level disable/reset path: clear the current Err properties, disable the current handler policy, and leave the active-handler state. `On Error GoTo 0` continues to disable the handler as before. Both forms are distinct from `Resume`, which clears the handled error and resumes at the saved failing statement, its successor, or a named label.
