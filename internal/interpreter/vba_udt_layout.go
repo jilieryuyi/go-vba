@@ -470,6 +470,7 @@ func encodeVBAUDTFixedArray(value runtime.Variant, field VBAUDTFieldLayout) ([]b
 		if element.Kind() != field.ElementKind {
 			return nil, fmt.Errorf("array element %d has kind %s, want %s", flat, element.Kind(), field.ElementKind)
 		}
+		if field.ElementEnumTypeIdentity != "" { if err := validateVBAUDTEnumValue(element, field.ElementEnumTypeName, field.ElementEnumTypeIdentity); err != nil { return nil, fmt.Errorf("array element %d: %w", flat, err) } }
 		var part []byte
 		if field.ArrayElementNested != nil {
 			typeName, typeErr := element.UserDefinedTypeName()
@@ -529,6 +530,7 @@ func decodeVBAUDTFixedArray(data []byte, field VBAUDTFieldLayout) (runtime.Varia
 			if consumed != width {
 				return runtime.Variant{}, fmt.Errorf("array element codec consumed %d bytes, want %d", consumed, width)
 			}
+			if decodeErr == nil && field.ElementEnumTypeIdentity != "" { value, decodeErr = value.WithEnumType(field.ElementEnumTypeName, field.ElementEnumTypeIdentity) }
 		}
 		values = append(values, value)
 	}
