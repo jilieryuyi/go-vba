@@ -324,13 +324,17 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 			return nil, true, err
 		}
 	}
+
+	// Resolve indexed arguments once when the l-value is created. A ByRef
+	// property proxy must keep referring to the same indexed location for its
+	// entire lifetime; re-evaluating expressions during each read/write can
+	// redirect the proxy when an index expression has side effects.
+	supplied, err := c.evaluateExternalArguments(arguments, getBound)
+	if err != nil {
+		return nil, true, err
+	}
 	read := func() (runtime.Variant, error) {
-		if getBound == nil {
-			return runtime.Variant{}, fmt.Errorf("%w: default external property %s has no Property Get accessor", ErrUnsupportedMember, memberName)
-		}
-		slots, err := c.evaluateExternalArgumentSlots(arguments, getBound)
-		if err != nil { return runtime.Variant{}, err }
-		value, _, err := c.invokeBoundExternalSlots(object, getBound, slots)
+		value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
 		return value, err
 	}
 	write := func(value runtime.Variant, kind ast.AssignmentKind) error {
@@ -341,7 +345,22 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 			}
 			return err
 		}
-		err, handled := c.assignRegisteredExternalIndexedMember(object, memberName, arguments, value, kind)
+		expected := typelib.InvokePropertyPut
+		bound := putBound
+		if kind == ast.SetAssignment {
+			expected = typelib.InvokePropertyPutRef
+			bound = putRefBound
+		}
+		if bound == nil {
+			return fmt.Errorf("%w: external indexed property %s has no %s accessor", ErrUnsupportedMember, memberName, expected)
+		}
+		valueParameter, err := externalPropertyValueParameter(bound)
+		if err != nil {
+			return err
+		}
+		setterArguments := append([]semantic.ExternalArgument(nil), supplied...)
+		setterArguments = append(setterArguments, semantic.ExternalArgument{Name: valueParameter, Value: value.Clone()})
+		_, handled, err := c.invokeBoundExternalMember(object, bound, setterArguments)
 		if !handled && err == nil {
 			return fmt.Errorf("%w: external indexed property %s has no matching setter", ErrUnsupportedMember, memberName)
 		}
@@ -1016,30 +1035,38 @@ func (c *EvaluationContext) registeredExternalDefaultPropertyCell(
 	if err := validateHostCallArgumentShape(arguments); err != nil {
 		return nil, true, err
 	}
+	var supplied []semantic.ExternalArgument
+	if getBound != nil {
+		var err error
+		supplied, err = c.evaluateExternalArguments(arguments, getBound)
+		if err != nil {
+			return nil, true, err
+		}
+	}
 	read := func() (runtime.Variant, error) {
 		if getBound == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: default external property %s has no Property Get accessor", ErrUnsupportedMember, memberName)
-		}
-		supplied, err := c.evaluateExternalArguments(arguments, getBound)
-		if err != nil {
-			return runtime.Variant{}, err
 		}
 		value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
 		return value, err
 	}
 	write := func(value runtime.Variant, kind ast.AssignmentKind) error {
 		expected := typelib.InvokePropertyPut
+		bound := putBound
 		if kind == ast.SetAssignment {
 			expected = typelib.InvokePropertyPutRef
-		}
-		bound := putBound
-		if expected == typelib.InvokePropertyPutRef {
 			bound = putRefBound
 		}
 		if bound == nil {
 			return fmt.Errorf("%w: default external property %s has no %s accessor", ErrUnsupportedMember, memberName, expected)
 		}
-		handled, err := c.assignRegisteredExternalSlots(object, bound, arguments, value)
+		valueParameter, err := externalPropertyValueParameter(bound)
+		if err != nil {
+			return err
+		}
+		setterArguments := append([]semantic.ExternalArgument(nil), supplied...)
+		setterArguments = append(setterArguments, semantic.ExternalArgument{Name: valueParameter, Value: value.Clone()})
+		_, handled, err := c.invokeBoundExternalMember(object, bound, setterArguments)
 		if !handled && err == nil {
 			return fmt.Errorf("%w: default external property %s has no matching setter", ErrUnsupportedMember, memberName)
 		}
