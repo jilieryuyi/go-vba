@@ -289,3 +289,76 @@ func TestIsVBAUDTProfileFieldKindMatchesFixedRecordCodec(t *testing.T) {
 		}
 	}
 }
+
+
+func TestBuildVBAUDTLayoutCarriesOwningDeclarationIdentityRecursively(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	module := &ast.Module{Name: "IdentityLayouts", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Point", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("X", "Long")}},
+		&ast.UserTypeDeclaration{Name: "Drawing", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("Origin", "Point")}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := ctx.BuildVBAUDTLayout("IdentityLayouts", "Drawing", VBAUDTLayoutProfile{
+		StructAlignment: 4,
+		FieldAlignment: map[runtime.Kind]int{runtime.LongKind: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if layout.TypeIdentity != "identitylayouts.drawing" {
+		t.Fatalf("parent identity = %q", layout.TypeIdentity)
+	}
+	if len(layout.Fields) != 1 || layout.Fields[0].Nested == nil || layout.Fields[0].Nested.TypeIdentity != "identitylayouts.point" {
+		t.Fatalf("nested layout identity = %#v", layout.Fields)
+	}
+}
+
+func TestRegisterAndResolveSameNamedPrivateUDTLayoutsByIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	for _, module := range []*ast.Module{
+		{Name: "FirstOwner", Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("First", "Long")}},
+		}},
+		{Name: "SecondOwner", Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("Second", "Long")}},
+		}},
+	} {
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatal(err)
+		}
+	}
+	profile := VBAUDTLayoutProfile{StructAlignment: 4, FieldAlignment: map[runtime.Kind]int{runtime.LongKind: 4}}
+	first, err := ctx.BuildVBAUDTLayout("FirstOwner", "Record", profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := ctx.BuildVBAUDTLayout("SecondOwner", "Record", profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.TypeIdentity == second.TypeIdentity {
+		t.Fatalf("same-named private layouts share identity %q", first.TypeIdentity)
+	}
+	if err := ctx.RegisterVBAUDTLayout(first); err != nil {
+		t.Fatalf("register first layout: %v", err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(second); err != nil {
+		t.Fatalf("register second layout: %v", err)
+	}
+	firstValue := runtime.UserDefinedValueWithIdentity("Record", first.TypeIdentity, map[string]runtime.Variant{"First": runtime.Long(1)})
+	secondValue := runtime.UserDefinedValueWithIdentity("Record", second.TypeIdentity, map[string]runtime.Variant{"Second": runtime.Long(2)})
+	gotFirst, ok := ctx.registeredVBAUDTLayout(firstValue)
+	if !ok || gotFirst.TypeIdentity != first.TypeIdentity || gotFirst.Fields[0].Name != "First" {
+		t.Fatalf("first identity lookup = %#v, %v", gotFirst, ok)
+	}
+	gotSecond, ok := ctx.registeredVBAUDTLayout(secondValue)
+	if !ok || gotSecond.TypeIdentity != second.TypeIdentity || gotSecond.Fields[0].Name != "Second" {
+		t.Fatalf("second identity lookup = %#v, %v", gotSecond, ok)
+	}
+	foreign := runtime.UserDefinedValueWithIdentity("Record", "othermodule.record", map[string]runtime.Variant{"First": runtime.Long(1)})
+	if _, ok := ctx.registeredVBAUDTLayout(foreign); ok {
+		t.Fatal("layout lookup accepted an unregistered declaration identity")
+	}
+}
