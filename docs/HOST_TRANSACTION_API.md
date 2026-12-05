@@ -363,3 +363,8 @@ Alias identity is a storage contract, not a Go object identity. Two independentl
 ## 23. Reject invalid array alias identities before transaction negotiation
 
 An array adapter that opts into `HostArrayArgumentReferenceIdentity` must return a non-empty `ArrayStorageIdentity` equal to its `ArgumentReferenceIdentity`. An empty or mismatched value is a preflight contract violation. GoVBA rejects it before coordinator Begin or any transaction Read/Stage callback; the adapter must not rely on a later storage callback to repair an inconsistent identity. Regression: `TestExternalSessionRejectsInvalidArrayStorageIdentityBeforeTransaction`.
+
+
+## 24. Array identity callback failures and alias declaration validation
+
+The optional `ArrayStorageIdentity` callback is adapter code and may panic. GoVBA samples it through a panic boundary and returns a structured Host capability error before transaction negotiation. An identity callback is sampled once per array argument during the invocation preflight. The shared metadata snapshot is then validated independently against every aliased VBA parameter declaration; a location that cannot satisfy all declarations (for example, one Long array passed as both `Long()` and `String()`) is rejected before Begin or any Host transaction callback. Regressions: `TestExternalSessionContainsArrayStorageIdentityPanicBeforeTransaction` and `TestExternalSessionRejectsAliasedArrayMetadataIncompatibleWithSecondDeclaration`.
