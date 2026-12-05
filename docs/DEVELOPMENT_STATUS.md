@@ -10309,3 +10309,14 @@ Next: fixture-based import round trips and additional property index parameter e
 - Exponent notation, leading plus signs, leading zeroes, malformed decimal points, excess scale, and out-of-range values are rejected.
 - Added boundary tests for Currency min/max and Decimal coefficient/scale limits.
 - Commits: `62d75c8` (implementation), `ce4ba19` (tests). The Actions job still fails before runner allocation; test execution remains unverified.
+
+
+## 2026-12-05 — VT_BYREF, nested VARIANT, and SAFEARRAY element types
+
+- Extended AutomationValue to model VT_BYREF as a modifier over the underlying VARTYPE, with a required invocation-scoped ReferenceID and a separately validated referent. This avoids treating ByRef as an ordinary scalar type and preserves reference-cell identity for later argument binding.
+- Added VT_VARIANT nesting with an explicit inner value and a 128-level validation ceiling.
+- SAFEARRAY now requires an explicit ElementKind. Typed arrays enforce homogeneous element kinds; SAFEARRAY(VARIANT) permits mixed values. Element VARTYPE is retained in snapshot serialization.
+- Added OLE DATE calendar range validation and finite floating-point checks.
+- Tests cover ByRef and nested Variant round trips, ByRef arrays, typed/mixed SAFEARRAYs, mismatched element types, and OLE DATE boundaries.
+- Commits: fada66b (ByRef/nested Variant), 8b29d94 (tests), 7ad455a (SAFEARRAY element type), fcdc2ca (tests), 62d31fa (validation hardening), 7d07710 (overflow test), f9fad76 (OLE DATE range), 7c16e02 (tests).
+- Latest Actions job still reports runner_id=0 and steps=[]; Go formatting, compilation, and tests have not been executed by CI.
