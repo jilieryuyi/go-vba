@@ -22,17 +22,34 @@ jobs:
           go-version: "1.23.x"
           cache: true
       - name: Check formatting
+        shell: bash
         run: |
-          unformatted="$(gofmt -l .)"
-          if [ -n "$unformatted" ]; then
-            echo "$unformatted"
-            gofmt -d $unformatted
+          gofmt -l . | tee gofmt.log
+          if [ -s gofmt.log ]; then
+            gofmt -d $(cat gofmt.log)
             exit 1
           fi
       - name: Run tests
-        run: go test ./...
+        shell: bash
+        run: |
+          set -o pipefail
+          go test ./... 2>&1 | tee go-test.log
       - name: Run vet
-        run: go vet ./...
+        shell: bash
+        run: |
+          set -o pipefail
+          go vet ./... 2>&1 | tee go-vet.log
+      - name: Upload CI diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-diagnostics-linux
+          path: |
+            gofmt.log
+            go-test.log
+            go-vet.log
+          if-no-files-found: warn
+          retention-days: 14
 
   windows:
     name: Windows native Automation (Go 1.23)
@@ -46,15 +63,31 @@ jobs:
           go-version: "1.23.x"
           cache: true
       - name: Check formatting
-        shell: bash
+        shell: pwsh
         run: |
-          unformatted="$(gofmt -l .)"
-          if [ -n "$unformatted" ]; then
-            echo "$unformatted"
-            gofmt -d $unformatted
+          gofmt -l . | Tee-Object -FilePath gofmt.log
+          if (Select-String -Path gofmt.log -Pattern '\\S') {
+            gofmt -d (Get-Content gofmt.log)
             exit 1
-          fi
+          }
       - name: Run tests
-        run: go test ./...
+        shell: pwsh
+        run: |
+          go test ./... 2>&1 | Tee-Object -FilePath go-test.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run vet
-        run: go vet ./...
+        shell: pwsh
+        run: |
+          go vet ./... 2>&1 | Tee-Object -FilePath go-vet.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload CI diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-diagnostics-windows
+          path: |
+            gofmt.log
+            go-test.log
+            go-vet.log
+          if-no-files-found: warn
+          retention-days: 14
