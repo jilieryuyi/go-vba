@@ -8370,3 +8370,13 @@
 - The push workflow for test commit `19f764e476ec8defa4e9b4dae042d90792af70b5` failed before creating a runner: job payload had no steps, runner_id=0, and the job-log endpoint returned BlobNotFound.
 - Requested a rerun of the failed Go 1.23 job. This is an infrastructure retry, not a test result.
 - Latest documentation commits are `f45c3ea57376ddf238e2801184470b3465a6a751` and `e0ce9f129f75d80b9bf2ebe2af7ef3bd510d2aff`.
+
+
+## 2026-12-05 — Array ByRef alias transaction deduplication
+
+- Added `TestExternalSessionDeduplicatesAliasedArrayByRefLocation` to the external public-package conformance suite.
+- The same identity-bearing Host array reference is passed to two VBA ByRef array parameters. Sequential element increments must observe shared alias state and publish once.
+- A recording adapter asserts exactly one Begin, ReadArray, StageArray, Commit, and Close callback; the element changes from 10 to 12 and its location version increments once.
+- Commit: `a3800806b37d85f4eac2534dd289ff4f662f1ccc`.
+- Test is committed but not yet verified by a functioning Go 1.23 runner. Continue to distinguish committed coverage from executed test results.
+- Next: exercise distinct Go wrapper objects that advertise the same stable array identity, then add alias-mismatch rejection cases for inconsistent identity/descriptor capabilities.
