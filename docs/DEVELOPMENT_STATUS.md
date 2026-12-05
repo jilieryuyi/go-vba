@@ -11653,3 +11653,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added a multidimensional UDT regression verifying preserved values and newly allocated defaults remain independent of later source mutations.
 - Commits: runtime implementation `a95bacae`; regression `b74d2d37`.
 - CI has not been demonstrated successful; recent Actions jobs fail before runner allocation (`runner_id=0`).
+
+
+## 2026-12-06 — Preserve copy retains typed assignment semantics
+
+- Follow-up review found that direct row copying must not bypass the element assignment rules previously enforced through `SetArrayAt`.
+- Each preserved element is now passed through `coerceDeclaredValue`, retaining scalar conversion, recursive nested-array coercion, and UDT/Enum declaration identity validation.
+- The declared default is cloned once per Preserve operation and reused as the coercion contract, avoiding repeated deep copies of potentially large UDT defaults.
+- The existing nested typed-array regression exercises conversion and rejection behavior on the Preserve path.
+- Commits: `0a0ffa04` correctness fix; `856d67c3` default reuse optimization.
+- GitHub Actions continues to fail before runner allocation (`runner_id=0`); no CI test result is claimed.
