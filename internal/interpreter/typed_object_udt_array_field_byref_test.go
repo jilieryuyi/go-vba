@@ -20,7 +20,7 @@ func TestTypedObjectUDTArrayFieldElementByRefPreservesDeclaration(t *testing.T) 
 		t.Fatalf("register wrong class: %v", err)
 	}
 
-	objectType := &ast.TypeReference{Name: expectedClass.Name, IsObject: true}
+	objectType := &ast.TypeReference{Name: expectedClass.Name}
 	module := &ast.Module{
 		Name: "TypedObjectUDTArrayFieldByRef",
 		Kind: ast.StandardModule,
@@ -31,8 +31,14 @@ func TestTypedObjectUDTArrayFieldElementByRefPreservesDeclaration(t *testing.T) 
 					Name: "Items", Type: objectType, IsArray: true,
 				}},
 			},
+			&ast.UserTypeDeclaration{
+				Name: "OuterContainer",
+				Fields: []*ast.VariableDeclarator{{
+					Name: "Inner", Type: &ast.TypeReference{Name: "ObjectArrayContainer"},
+				}},
+			},
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
-				Name: "source", Type: &ast.TypeReference{Name: "ObjectArrayContainer"},
+				Name: "source", Type: &ast.TypeReference{Name: "OuterContainer"},
 			}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
@@ -60,25 +66,25 @@ func TestTypedObjectUDTArrayFieldElementByRefPreservesDeclaration(t *testing.T) 
 		t.Fatalf("register module: %v", err)
 	}
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
-		"ReDim source.Items(0 To 0)\n" +
-			"Set source.Items(0) = New ExpectedUDTArrayFieldObject",
+		"ReDim source.Inner.Items(0 To 0)\n" +
+			"Set source.Inner.Items(0) = New ExpectedUDTArrayFieldObject",
 	)); err != nil {
 		t.Fatalf("initialize typed UDT object array field: %v", err)
 	}
 
 	err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
-		"ForwardUDTArrayFieldElement source.Items(0)",
+		"ForwardUDTArrayFieldElement source.Inner.Items(0)",
 	))
 	if !errors.Is(err, ErrObjectTypeMismatch) {
 		t.Fatalf("incompatible forwarded ByRef replacement error = %v, want ErrObjectTypeMismatch", err)
 	}
 
-	got, err := ctx.Evaluate(parseExpressionForContext("source.Items(0)"))
+	got, err := ctx.Evaluate(parseExpressionForContext("source.Inner.Items(0)"))
 	if err != nil {
 		t.Fatalf("read UDT object array field element: %v", err)
 	}
 	if got.Kind() != runtime.ObjectKind {
-		t.Fatalf("source.Items(0) kind = %s, want Object", got.Kind())
+		t.Fatalf("source.Inner.Items(0) kind = %s, want Object", got.Kind())
 	}
 	object, err := got.Object()
 	if err != nil {
@@ -86,6 +92,6 @@ func TestTypedObjectUDTArrayFieldElementByRefPreservesDeclaration(t *testing.T) 
 	}
 	typed, ok := object.(runtime.ObjectTypeProvider)
 	if !ok || typed.VBATypeName() != expectedClass.Name {
-		t.Fatalf("source.Items(0) object type = %T (%v), want %s", object, ok, expectedClass.Name)
+		t.Fatalf("source.Inner.Items(0) object type = %T (%v), want %s", object, ok, expectedClass.Name)
 	}
 }
