@@ -10207,3 +10207,15 @@ Next: test conflicting duplicate Type Library identities and cancellation paths 
 - Verification pending: Actions run `47509448488` failed but returned no steps or logs. The workflow's gofmt/test/vet execution is unverified; no pass is claimed.
 
 Next: introduce explicit VARDESC import descriptors and fixtures, then add broader FUNCDESC and parameter/retval mapping tests. Platform-specific COM acquisition remains outside the portable runtime.
+
+
+## 2026-12-05 — VARDESC variable import
+
+- Added first-class VARDESC `Variable` / `VariableDescriptor` metadata for library-level and type-level variables, with VARKIND, raw VARFLAGS, values, help strings, and optional external Type Library identity.
+- Added standard VARFLAGS constants, case-insensitive lookup, structural validation, provider-aware resolution of qualified variable types, and clone isolation.
+- Legacy constants-as-members remain supported; new VARDESC constants are represented as `VariableConstant` with an explicit value-presence bit.
+- Added regression tests for module/type variables, constants, flags, lookups, external reference resolution, invalid kinds, and clone isolation. Qualified alias import/clone coverage also added.
+- Commits: `933a9cdb`, `20f8ccb2`, `8bda08e8`, `7aa58a98`, `0818f73a`, `82588b61`, `d099a14b`, `5dcbbf96`, `7244a897`, `30627908`, `2ab259df`, `870ede09`, `e82cbf5c`, `d6046e60`, `7c5b160f`.
+- Latest Actions run `47510065416` was queued at inspection; prior failures provide no job steps/logs. No test pass is claimed.
+
+Next: add VARDESC typed constant/enum semantics and fixture-based metadata round trips; expand FUNCDESC invocation/retval coverage.
