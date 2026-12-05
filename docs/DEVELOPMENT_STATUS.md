@@ -1,3 +1,13 @@
+## 2026-12-05 — External mixed conflict and ByRef alias conformance
+
+- Added `TestExternalHostAdapterRejectsMixedScalarArrayConflictWithoutPartialCommit`: after staging a scalar update and an array value/metadata replacement, a competing Host writer changes the array version. Commit must reject the complete transaction; the scalar remains unchanged and the competing array value/metadata remain intact.
+- Added `TestExternalHostAdapterSessionDeduplicatesAliasedByRefLocation`: the same public reference with a stable identity is passed to two ByRef parameters. Sequential increments observe shared alias semantics, one location is committed once, and its version advances once.
+- Updated `docs/HOST_TRANSACTION_API.md` to record both external conformance guarantees.
+- Commits: mixed conflict test `9402a839`; alias test `373414fe`; API documentation follows in this batch.
+- Tests have not been run locally. GitHub Actions has repeatedly failed before exposing runner steps/logs; this batch must not be treated as test-passing until a diagnosable run is available.
+
+---
+
 ## 2026-12-05 — External mixed scalar/array transaction conformance
 
 - Extended the external public-package conformance adapter to implement `HostArgumentArrayTransaction` with snapshot reads and atomic staging of array values plus declaration metadata.
