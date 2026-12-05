@@ -399,6 +399,23 @@ func validatePropertyAccessorFamilies(typ *Type) error {
 		}
 	}
 	for _, family := range families {
+		// Property Let assigns a value of the property's declared value
+		// type. When both descriptors carry type information, its final
+		// value parameter must agree with Property Get's return type.
+		// Property Set is deliberately excluded: COM reference assignment
+		// metadata may use an interface type while the getter exposes a
+		// dispatch/variant-compatible return descriptor.
+		if family.get != nil && family.put != nil {
+			getterType := strings.TrimSpace(family.get.ReturnType)
+			putParameters := visibleAutomationPropertyParameters(family.put)
+			if getterType != "" && len(putParameters) > 0 {
+				putType := strings.TrimSpace(putParameters[len(putParameters)-1].Type)
+				if putType != "" && !strings.EqualFold(getterType, putType) {
+					return fmt.Errorf("property %q Property Get return type %q differs from Property Let value type %q",
+						family.name, getterType, putType)
+				}
+			}
+		}
 		for _, setter := range []*Member{family.put, family.putRef} {
 			if setter != nil && len(visibleAutomationPropertyParameters(setter)) == 0 {
 				return fmt.Errorf("property %q accessor %s must declare a final value parameter", family.name, setter.InvokeKind)
