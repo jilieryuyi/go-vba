@@ -10601,3 +10601,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 后续复核补充：EXCEPINFO 清理回调已注册到 AutomationResourceScope，正常返回路径会显式清理，调用中断时可由调用方 defer scope.Close 兜底；SysFreeString 查找失败时保留未释放指针，不提前清零。
 - OLE DATE 解码改用 AddDate 处理整日、Duration 只处理当天小数部分，覆盖大于 time.Duration 约 292 年上限的有效正日期。
 - 最近一次格式检查副本执行 gofmt -d 无差异；GitHub Actions 仍在几秒内失败且无 job step/log 信息，不能据此判断代码是否通过编译或测试。
+
+
+## 2026-12-05 — Public Host ByRef scalar alias integration
+
+- Added an external-package (govba_test) end-to-end test for the public Host ByRef transaction adapter. Two wrappers with the same storage identity are passed to two ByRef parameters; the test checks shared staged mutation, one deduplicated transaction location, canonical first opaque handle, and one commit.
+- Commits: 48ff2f847ef8df2d389844a518151feeefc56e46 (test), 683ca4edb6638bd4c16495dae737d6b28b5cef04 (devlog).
+- This closes one public API integration-coverage gap only; no production semantics changed. Local Go 1.23 is unavailable. Latest Actions run before this test batch failed before runner allocation (both jobs had runner_id=0 and no steps/logs); the new test is not yet validated by CI.
