@@ -1676,9 +1676,9 @@ func (tx *atomicHostTransaction) Commit(ctx context.Context) error {
 	return nil
 }
 func (tx *atomicHostTransaction) Rollback(ctx context.Context) error {
+	tx.owner.rollbackCalls++
 	if tx.owner.panicRollback { panic("rollback exploded") }
 	tx.owner.rollbackContextErr = ctx.Err()
-	tx.owner.rollbackCalls++
 	tx.staged = make(map[string]runtime.Variant)
 	tx.stagedArrays = make(map[string]runtime.Variant)
 	tx.stagedArrayMetadata = make(map[string]runtime.ArrayArgumentMetadata)
@@ -3236,5 +3236,58 @@ func TestHostProcedureClosePanicPreservesCommittedValuesAndRestoresContext(t *te
 	}
 	if evaluation.hostArgumentInvocationActive {
 		t.Fatal("Host invocation reentrancy guard remained active after transaction Close panic")
+	}
+}
+
+
+func TestHostProcedureRollbackPanicStillClosesAndPreservesExecutionError(t *testing.T) {
+	const moduleName = "HostTransactionRollbackPanicCleanup"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateThenFail", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1: value = value / 0"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	previousModule := evaluation.currentModule
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(7)},
+		panicRollback: true,
+		panicClose: true,
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+	}
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(moduleName, "MutateThenFail", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil {
+		t.Fatal("expected VBA execution and cleanup failures")
+	}
+	for _, want := range []string{"division by zero", "Rollback panicked", "Close panicked"} {
+		if !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(want)) {
+			t.Errorf("invoke error %q does not preserve %q", err, want)
+		}
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/0/1/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 7 {
+		t.Fatalf("Host value = %d, want unchanged snapshot 7", got)
+	}
+	if evaluation.currentModule != previousModule {
+		t.Fatal("current module was not restored after Rollback and Close panics")
+	}
+	if evaluation.hostArgumentInvocationActive {
+		t.Fatal("Host invocation reentrancy guard remained active after Rollback and Close panics")
 	}
 }
