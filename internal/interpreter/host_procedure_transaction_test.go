@@ -1543,6 +1543,7 @@ type atomicHostTransactionCoordinator struct {
 	arrayValues map[string]runtime.Variant
 	arrayMetadata map[string]runtime.ArrayArgumentMetadata
 	commitErr error
+	panicCommit bool
 	readErr error
 	stageErr error
 	rollbackErr error
@@ -1623,6 +1624,7 @@ func (tx *atomicHostTransaction) StageArray(_ context.Context, location runtime.
 func (tx *atomicHostTransaction) Commit(ctx context.Context) error {
 	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
 	tx.owner.commitCalls++
+	if tx.owner.panicCommit { panic("commit exploded") }
 	if err := ctx.Err(); err != nil { return err }
 	if tx.owner.commitErr != nil { return tx.owner.commitErr }
 	for identity, value := range tx.staged { tx.owner.values[identity] = value.Clone() }
@@ -1811,6 +1813,42 @@ func (r *atomicHostArrayTransactionReference) ArrayStorageIdentity() string {
 	return r.location.Identity
 }
 var _ runtime.ArrayArgumentReferenceIdentity = (*atomicHostArrayTransactionReference)(nil)
+
+func TestHostProcedureCommitPanicDoesNotRollbackAndClosesTransaction(t *testing.T) {
+	const moduleName = "HostAtomicCommitPanic"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 10"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(9)},
+		panicCommit: true,
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+	}
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "Commit panicked; outcome is unknown") {
+		t.Fatalf("commit panic error = %v, want unknown-outcome diagnostic", err)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle begin/commit/rollback/close = %d/%d/%d/%d; panic during Commit must not trigger Rollback and must still Close", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 9 {
+		t.Fatalf("fake adapter published value despite panic-before-publication = %d, want 9", got)
+	}
+}
 
 func TestHostProcedureUsesAtomicTransactionForArrayValueAndMetadata(t *testing.T) {
 	const moduleName = "HostAtomicArrayTransaction"
