@@ -273,7 +273,7 @@ func (l *Library) Validate() error {
 		}
 		seenReferences[key] = struct{}{}
 	}
-	if err := validateVariables(l.Name, "library", l.Variables, seenReferences); err != nil {
+	if err := validateVariables("type library "+l.Name, l.Variables, seenReferences); err != nil {
 		return err
 	}
 	seenTypes := make(map[string]struct{}, len(l.Types))
@@ -285,7 +285,7 @@ func (l *Library) Validate() error {
 		if !validTypeKind(typ.Kind) {
 			return fmt.Errorf("type library %q type %q has invalid kind %q", l.Name, name, typ.Kind)
 		}
-		if err := validateVariables(l.Name, name, typ.Variables, seenReferences); err != nil {
+		if err := validateVariables("type "+name, typ.Variables, seenReferences); err != nil {
 			return err
 		}
 		for _, member := range typ.Members {
