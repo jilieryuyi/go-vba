@@ -396,3 +396,61 @@ func TestAutomationDateRejectsValuesOutsideOLECalendarRange(t *testing.T) {
 		}
 	}
 }
+
+
+func TestLibrarySnapshotRoundTripPreservesRawAutomationDescriptorFlags(t *testing.T) {
+    external := Identity{GUID:"{RAW-FLAG-REF}", Version:"2", LCID:"1033"}
+    library, err := ImportLibrary(LibraryDescriptor{
+        Identity: Identity{GUID:"{RAW-FLAGS}", Version:"1", LCID:"0"},
+        Name:"RawDescriptorFlags",
+        References: []Identity{external},
+        Variables: []VariableDescriptor{{
+            Name:"Global", Type:"Long", Kind:VariableStatic,
+            Flags:VarFlagReadOnly | VarFlagHidden | 0x8000,
+        }},
+        Types: []TypeDescriptor{{
+            Name:"IFlags", Kind:KindInterface,
+            Variables: []VariableDescriptor{{
+                Name:"External", Type:"IExternal", TypeLibrary:&external,
+                Kind:VariableDispatch, Flags:VarFlagSource | VarFlagRestricted | 0x4000,
+            }},
+            Members: []FunctionDescriptor{{
+                Name:"Invoke", Kind:MemberMethod, InvokeKind:InvokeMethod,
+                FunctionFlags:FuncFlagHidden | FuncFlagBindable | 0x8000,
+                Parameters: []ParameterDescriptor{{
+                    Name:"value", Type:"Long", Direction:DirectionInOut,
+                    ByReference:true, ParamFlags:ParamFlagIn | ParamFlagOut |
+                        ParamFlagOptional | ParamFlagHasDefault | 0x8000,
+                    HasParamFlags:true, Optional:true, HasDefault:true, Default:int32(17),
+                }},
+            }},
+        }},
+    })
+    if err != nil { t.Fatalf("ImportLibrary: %v", err) }
+
+    encoded, err := MarshalLibrary(library)
+    if err != nil { t.Fatalf("MarshalLibrary: %v", err) }
+    restored, err := UnmarshalLibrary(encoded)
+    if err != nil { t.Fatalf("UnmarshalLibrary: %v", err) }
+    if !reflect.DeepEqual(library, restored) {
+        t.Fatalf("raw descriptor flags changed during snapshot round trip:\nbefore: %#v\nafter: %#v", library, restored)
+    }
+
+    global, _ := restored.FindVariable("Global")
+    if !global.IsReadOnly() || !global.IsHidden() || !global.HasFlag(0x8000) {
+        t.Fatalf("global VARFLAGS semantics/raw bits lost: %#v", global)
+    }
+    typ, _ := restored.FindType("IFlags")
+    field, _ := typ.FindVariable("External")
+    if !field.IsSource() || !field.IsRestricted() || !field.HasFlag(0x4000) {
+        t.Fatalf("type-level VARFLAGS semantics/raw bits lost: %#v", field)
+    }
+    member, _ := typ.FindMember("Invoke")
+    parameter := member.Parameters[0]
+    if member.FunctionFlags != FuncFlagHidden|FuncFlagBindable|0x8000 ||
+        parameter.ParamFlags != ParamFlagIn|ParamFlagOut|ParamFlagOptional|ParamFlagHasDefault|0x8000 ||
+        !parameter.HasParamFlags || !parameter.ByReference || !parameter.HasDefault ||
+        parameter.Default != int32(17) {
+        t.Fatalf("FUNCDESC/PARAMDESC raw metadata lost: member=%#v parameter=%#v", member, parameter)
+    }
+}
