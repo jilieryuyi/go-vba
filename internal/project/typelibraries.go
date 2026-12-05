@@ -113,7 +113,7 @@ func (p *Project) ResolveTypeLibraries(ctx context.Context, provider typelib.Pro
 	}
 
 	staged := make([]*typelib.Library, 0, len(p.TypeLibraries)+len(p.References))
-	seen := make(map[string]struct{}, len(p.TypeLibraries)+len(p.References))
+seen := make(map[string]*typelib.Library, len(p.TypeLibraries)+len(p.References))
 	for _, library := range p.TypeLibraries {
 		if library == nil {
 			return fmt.Errorf("project type libraries: existing library is nil")
@@ -122,10 +122,14 @@ func (p *Project) ResolveTypeLibraries(ctx context.Context, provider typelib.Pro
 			return fmt.Errorf("project type libraries: existing library: %w", err)
 		}
 		key := library.Identity.Key()
-		if _, exists := seen[key]; !exists {
-			seen[key] = struct{}{}
-			staged = append(staged, library.Clone())
+		if existing, exists := seen[key]; exists {
+			if !reflect.DeepEqual(existing, library) {
+				return fmt.Errorf("project type libraries: conflicting metadata for identity %q", key)
+			}
+			continue
 		}
+		seen[key] = library
+		staged = append(staged, library.Clone())
 	}
 
 	for _, reference := range p.References {
