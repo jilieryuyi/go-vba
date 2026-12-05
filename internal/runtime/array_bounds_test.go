@@ -357,3 +357,59 @@ func TestReDimPreserveCopiesMultidimensionalRowsWithoutAliasing(t *testing.T) {
 		t.Fatalf("new element default field = %v, want 7", defaultField)
 	}
 }
+
+
+func TestReDimPreserveCopiesMultidimensionalRowsWithoutAliasing(t *testing.T) {
+	record := UserDefinedValueWithIdentity("Record", "ModuleA.Record", map[string]Variant{
+		"Value": Long(7),
+	})
+	source, err := ArrayWithBounds([]ArrayBound{
+		{Lower: 1, Upper: 2},
+		{Lower: -1, Upper: 0},
+	}, record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := source.SetArrayAt([]int64{2, 0}, record); err != nil {
+		t.Fatal(err)
+	}
+	preserved, err := source.ReDim([]ArrayBound{
+		{Lower: 1, Upper: 2},
+		{Lower: -1, Upper: 2},
+	}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed, err := source.ArrayAt([]int64{2, 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := changed.SetField("Value", Long(99)); err != nil {
+		t.Fatal(err)
+	}
+	if err := source.SetArrayAt([]int64{2, 0}, changed); err != nil {
+		t.Fatal(err)
+	}
+	got, err := preserved.ArrayAt([]int64{2, 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	field, err := got.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := field.Int64(); number != 7 {
+		t.Fatalf("preserved row value = %v, want independent value 7", field)
+	}
+	newDefault, err := preserved.ArrayAt([]int64{2, 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultField, err := newDefault.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := defaultField.Int64(); number != 7 {
+		t.Fatalf("new element default field = %v, want 7", defaultField)
+	}
+}
