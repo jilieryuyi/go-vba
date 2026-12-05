@@ -33,6 +33,11 @@ type DispatchArgument struct {
 	Default     Variant
 	Variadic    []Variant
 	ParameterType string
+	// ParameterTypeLibraryIdentity is the declaring Type Library identity
+	// for a qualified parameter type; empty means local/intrinsic/unspecified.
+	ParameterTypeLibraryIdentity string
+	ParamFlags uint16
+	HasParamFlags bool
 	IsLCID       bool
 	IsRetval     bool
 	IsParamArray bool
@@ -49,6 +54,14 @@ type DispatchRequest struct {
 	TypeName        string
 	MemberName      string
 	ReturnType      string
+	// ReturnTypeLibraryIdentity qualifies ReturnType when it is declared by
+	// another Type Library. Empty means local/intrinsic/unspecified.
+	ReturnTypeLibraryIdentity string
+	FunctionFlags uint16
+	CallingConvention string
+	CallingConventionCode int32
+	HasCallingConventionCode bool
+	OptionalParameterCount int16
 	DISPID          int32
 	HasDISPID       bool
 	InvokeKind      DispatchInvokeKind
