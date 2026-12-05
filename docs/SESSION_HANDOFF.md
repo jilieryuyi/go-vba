@@ -1433,3 +1433,5 @@ Next:
 2. Add Host UDT aliases with same declaration identity versus distinct private declaration identities.
 3. Continue object/interface declaration identity coverage and verify class-scope resolution.
 4. Run focused and full Go 1.23 tests on a functioning runner.
+
+- Follow-up commit `5ffee33e`: added `TestHostProcedureUDTAliasesRequireMatchingDeclarationIdentity`; distinct UDT declarations mapped to one Host storage identity must reject before Read/Write.
