@@ -220,3 +220,27 @@ func TestAutomationReferenceTransactionRollbackAndReadYourWrites(t *testing.T) {
 		t.Fatal("Commit after Rollback unexpectedly succeeded")
 	}
 }
+
+
+func TestTypedAutomationByRefCellRejectsVARTYPEChanges(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("typed/byref", automationTestValue(t, Long(5)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AutomationByRefValue(cell, AutomationVTI4); err != nil {
+		t.Fatal(err)
+	}
+	if err := cell.Write(automationTestValue(t, String("wrong type"))); err == nil {
+		t.Fatal("typed VT_I4 reference accepted a VT_BSTR replacement")
+	}
+	tx, err := BeginAutomationReferenceTransaction(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Stage(cell, automationTestValue(t, String("wrong type"))); err == nil {
+		t.Fatal("transaction accepted a VARTYPE change for typed ByRef cell")
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+}
