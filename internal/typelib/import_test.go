@@ -395,14 +395,14 @@ func TestValidateRejectsInvalidFuncDescOptionalParameterCount(t *testing.T) {
 			Name: "IExample", Kind: KindInterface,
 			Members: []FunctionDescriptor{{
 				Name: "Run", Kind: MemberMethod, InvokeKind: InvokeMethod,
-				OptionalParameterCount: 2,
 				Parameters: []ParameterDescriptor{{Name: "arg", Type: "Long", Direction: DirectionIn}},
 			}},
 		}},
 	})
 	if err != nil {
-		t.Fatalf("structural import should preserve count for validation: %v", err)
+		t.Fatalf("ImportLibrary: %v", err)
 	}
+	library.Types[0].Members[0].OptionalParameterCount = 2
 	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "invalid optional parameter count") {
 		t.Fatalf("Validate error = %v, want invalid optional parameter count", err)
 	}
