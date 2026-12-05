@@ -197,14 +197,19 @@ func (v *classInterfaceView) InvokeMemberWithNamedArguments(name string, supplie
 		if forwarded[i].Name == "" {
 			continue
 		}
+		found := false
 		for parameterIndex, parameter := range required.Parameters {
 			if parameter != nil && strings.EqualFold(parameter.Name, forwarded[i].Name) {
 				if parameterIndex >= len(actual.Parameters) || actual.Parameters[parameterIndex] == nil {
 					return runtime.Variant{}, updated, fmt.Errorf("%w: incompatible interface parameter %s", ErrInvalidInterfaceImplementation, parameter.Name)
 				}
 				forwarded[i].Name = actual.Parameters[parameterIndex].Name
+				found = true
 				break
 			}
+		}
+		if !found {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: unknown named argument %s", ErrUnsupportedArgument, forwarded[i].Name)
 		}
 	}
 	result, values, err := v.instance.invokeNamedProcedure(actual, forwarded)
