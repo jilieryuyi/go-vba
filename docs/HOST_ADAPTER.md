@@ -84,6 +84,12 @@ result, err := client.InvokeReferencedPublicProcedure(
 
 一个 Session 及其对象必须由宿主串行访问；当前不承诺并发安全。GoVBA 不实现 Excel、Word 或 PowerPoint 对象模型，宿主应通过该调用边界连接自己的 Office 内核。
 
+## 外部 Dispatch 调用与 VBA 错误处理
+
+通过 Type Library 注册的外部方法或属性，其 `DispatchMemberInvoker.InvokeDispatch` 返回错误时，会沿当前 VBA 语句的执行错误路径进入 `MapExecutionError` 和 `Err` 状态更新。适配器应返回带有明确 Number/Description/Source 的 `runtime.HostError`；若 Number 为零，运行时会尝试按底层 Cause 分类标准 VBA 错误号。
+
+当调用方启用了 `On Error Resume Next` 时，外部 Dispatch 错误应作为当前调用语句的错误处理，后续语句继续执行；`On Error GoTo` 则由当前有效过程处理器接管。适配器不应自行修改解释器的 `Err` 对象，也不应吞掉需要由 VBA 错误处理器处理的失败。VBA 代码可通过 `Err.Number`、`Err.Description`、`Err.Source`、`Err.HelpFile` 和 `Err.HelpContext` 读取映射结果，并通过 `Err.Clear` 清理公开 Err 属性。
+
 ## HostError 的多重 Cause 与 VBA 错误映射
 
 宿主可以用 `errors.Join` 将平台错误与额外诊断原因组合后传入 `runtime.NewHostError`。GoVBA 的错误映射按以下规则处理：
