@@ -27,6 +27,6 @@ Microsoft VBA Resume 文档说明：同一过程发生错误时，Resume Next �
 - Fault-position insertion correction: `a74701323905381ba1edb1d5c133a8f1d675a803`
 - Continuation unwind correction: `f4df07ca330aa52b7b6716536541e624a5b44aea`
 - Error mapping docs: `2201c02c1a8139b116666f8d859b455bb2b38b13`
-- Go 1.23 workflow/local test result is not yet verified.
+- Go 1.23 workflow Runs #6400–#6403 reported failure. Jobs API returned no steps and no logs URL; the log endpoint returned no retrievable artifact. This does not establish whether the failure is checkout/setup, compilation, or a regression test. No local Go test result is available, so this change is not marked verified.
 
 ---
