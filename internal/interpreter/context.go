@@ -4329,18 +4329,10 @@ func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault boo
 }
 
 func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitTarget ast.ExitTarget, allowExit bool, continueLoop func() error) error {
-	bodyErr := c.Execute(body)
-	if bodyErr == nil {
-		return nil
-	}
-	var signal *controlFlowSignal
-	if allowExit && errors.As(bodyErr, &signal) && signal.target == exitTarget {
-		return nil
-	}
-	var nested *resumeContinuationError
-	if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
-		retry := append([]ast.Statement(nil), nested.retry...)
-		remaining := append([]ast.Statement(nil), nested.remaining...)
+	var schedule func(retry, remaining []ast.Statement)
+	schedule = func(retry, remaining []ast.Statement) {
+		retry = append([]ast.Statement(nil), retry...)
+		remaining = append([]ast.Statement(nil), remaining...)
 		c.pushLoopContinuation(func(skipFault bool) error {
 			continuation := retry
 			if skipFault {
@@ -4352,11 +4344,28 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 					if allowExit && errors.As(err, &exit) && exit.target == exitTarget {
 						return nil
 					}
+					var nested *resumeContinuationError
+					if errors.As(err, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+						schedule(nested.retry, nested.remaining)
+					}
 					return err
 				}
 			}
 			return continueLoop()
 		})
+	}
+
+	bodyErr := c.Execute(body)
+	if bodyErr == nil {
+		return nil
+	}
+	var signal *controlFlowSignal
+	if allowExit && errors.As(bodyErr, &signal) && signal.target == exitTarget {
+		return nil
+	}
+	var nested *resumeContinuationError
+	if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+		schedule(nested.retry, nested.remaining)
 	}
 	return bodyErr
 }
