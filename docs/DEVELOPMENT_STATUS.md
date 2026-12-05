@@ -9687,3 +9687,8 @@
 - Added parsed-source regression for two external `[out] Long ByRef` arguments: the first successful write remains visible when the second output conversion fails.
 - Caller storage after handled failure is first=10, second=2; VBA Err.Number is 13 and the procedure continues.
 - Confirms immediate ByRef write semantics, not multi-output rollback. Test execution remains unverified due to Actions runner startup failures.
+## 2026-12-05 — External [out] ByRef alias identity
+
+- Added parsed VBA regression for passing the same caller variable to two external [out] ByRef parameters.
+- The adapter sees a shared DispatchReferenceIdentity; a write through one parameter is immediately visible through the other, and the final caller value reflects the last write.
+- CI execution remains unverified because the runner job currently fails before executing steps.
