@@ -352,3 +352,87 @@ func TestPublicObjectFactoryRejectsTypedNil(t *testing.T) {
 		t.Fatal("expected typed-nil factory result to be rejected")
 	}
 }
+
+
+type publicHostByRefCell struct {
+	value   int64
+	identity string
+	held    bool
+	reads   int
+	writes  int
+}
+
+func (r *publicHostByRefCell) Read() (Value, error) {
+	if !r.held {
+		return Value{}, fmt.Errorf("ByRef read occurred without invocation lease")
+	}
+	r.reads++
+	return Long(int32(r.value)), nil
+}
+
+func (r *publicHostByRefCell) Write(value Value) error {
+	if !r.held {
+		return fmt.Errorf("ByRef write occurred without invocation lease")
+	}
+	number, err := value.Int64()
+	if err != nil {
+		return err
+	}
+	r.value = number
+	r.writes++
+	return nil
+}
+
+func (r *publicHostByRefCell) ArgumentReferenceIdentity() string { return r.identity }
+
+func (r *publicHostByRefCell) AcquireArgumentLease() (func() error, error) {
+	if r.held {
+		return nil, fmt.Errorf("cell lease already held")
+	}
+	r.held = true
+	return func() error {
+		r.held = false
+		return nil
+	}, nil
+}
+
+func TestPublicSessionInvokesProcedureWithHostOwnedByRefAndLease(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Add(ByRef target As Long, ByVal amount As Long)
+    target = target + amount
+End Sub`
+	if err := session.RegisterModule("HostCalls", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	cell := &publicHostByRefCell{value: 40, identity: "counter/value"}
+	result, updated, err := session.InvokePublicProcedureWithHostArguments(
+		"HostCalls",
+		"Add",
+		[]HostProcedureArgument{
+			{Value: Long(40), Reference: cell},
+			{Value: Long(2)},
+		},
+	)
+	if err != nil {
+		t.Fatalf("invoke with Host ByRef: %v", err)
+	}
+	if number, err := result.Int64(); err != nil || number != 0 {
+		t.Fatalf("Sub result = %d, err = %v; want Empty/zero-compatible result", number, err)
+	}
+	if cell.value != 42 {
+		t.Fatalf("Host cell = %d; want 42", cell.value)
+	}
+	if cell.held {
+		t.Fatal("Host lease remains held after invocation")
+	}
+	if cell.reads != 1 || cell.writes != 1 {
+		t.Fatalf("Host reads/writes = %d/%d; want 1/1", cell.reads, cell.writes)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated argument count = %d; want 2", len(updated))
+	}
+	if got, err := updated[0].Value.Int64(); err != nil || got != 42 {
+		t.Fatalf("updated ByRef value = %d, err = %v; want 42", got, err)
+	}
+}
