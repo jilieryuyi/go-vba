@@ -1560,3 +1560,88 @@ End Sub`
 		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1", store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+
+type descriptorHandleReference struct {
+	*conformanceReference
+	handle any
+}
+
+func (r *descriptorHandleReference) HostArgumentTransactionDescriptor() (govba.HostArgumentTransactionCoordinator, string, govba.HostArgumentLocation, error) {
+	location, err := govba.NewHostArgumentLocation(r.location.Identity(), r.handle)
+	return r.coordinator, r.domain, location, err
+}
+
+type capturingDescriptorCoordinator struct {
+	*conformanceCoordinator
+	begun []govba.HostArgumentLocation
+}
+
+func (c *capturingDescriptorCoordinator) Begin(ctx context.Context, domain string, locations []govba.HostArgumentLocation) (govba.HostArgumentTransaction, error) {
+	c.begun = append([]govba.HostArgumentLocation(nil), locations...)
+	return c.conformanceCoordinator.Begin(ctx, domain, locations)
+}
+
+func TestExternalHostAdapterAliasedDescriptorsUseFirstArgumentOpaqueHandle(t *testing.T) {
+	for _, reverse := range []bool{false, true} {
+		name := "first-argument-handle"
+		if reverse {
+			name = "reversed-first-argument-handle"
+		}
+		t.Run(name, func(t *testing.T) {
+			store := &conformanceStore{
+				values: map[string]govba.Value{"doc:cell:ALIAS": govba.Long(30)},
+				versions: map[string]uint64{"doc:cell:ALIAS": 4},
+			}
+			coordinator := &capturingDescriptorCoordinator{conformanceCoordinator: &conformanceCoordinator{store: store}}
+			baseLocation, err := govba.NewHostArgumentLocation("doc:cell:ALIAS", "base")
+			if err != nil {
+				t.Fatal(err)
+			}
+			firstHandle, secondHandle := any("opaque-first"), any("opaque-second")
+			if reverse {
+				firstHandle, secondHandle = secondHandle, firstHandle
+			}
+			first := &descriptorHandleReference{
+				conformanceReference: &conformanceReference{coordinator: coordinator.conformanceCoordinator, domain: "document-1", location: baseLocation},
+				handle: firstHandle,
+			}
+			second := &descriptorHandleReference{
+				conformanceReference: &conformanceReference{coordinator: coordinator.conformanceCoordinator, domain: "document-1", location: baseLocation},
+				handle: secondHandle,
+			}
+			session := govba.NewSession()
+			source := `Public Sub UpdateAlias(ByRef leftValue As Long, ByRef rightValue As Long)
+    leftValue = leftValue + 2
+    rightValue = rightValue + 3
+End Sub`
+			if err := session.RegisterModule("DescriptorAlias", source); err != nil {
+				t.Fatal(err)
+			}
+			_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "DescriptorAlias", "UpdateAlias", []govba.HostProcedureArgument{
+				{Value: govba.Empty(), Reference: first},
+				{Value: govba.Empty(), Reference: second},
+			})
+			if err != nil {
+				t.Fatalf("invoke aliased arguments: %v", err)
+			}
+			if len(coordinator.begun) != 1 {
+				t.Fatalf("Begin locations = %d, want one deduplicated location", len(coordinator.begun))
+			}
+			if coordinator.begun[0].Identity() != "doc:cell:ALIAS" || coordinator.begun[0].Handle() != firstHandle {
+				t.Fatalf("canonical Begin location = (%q, %#v), want first argument handle %#v",
+					coordinator.begun[0].Identity(), coordinator.begun[0].Handle(), firstHandle)
+			}
+			store.mu.Lock()
+			defer store.mu.Unlock()
+			value, _ := store.values["doc:cell:ALIAS"].Int64()
+			if value != 35 || store.versions["doc:cell:ALIAS"] != 5 {
+				t.Fatalf("Host value/version = %d/%d, want 35/5", value, store.versions["doc:cell:ALIAS"])
+			}
+			if store.beginCalls != 1 || store.commitCalls != 1 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+				t.Fatalf("transaction lifecycle = %d/%d/%d/%d, want 1/1/0/1",
+					store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+			}
+		})
+	}
+}
