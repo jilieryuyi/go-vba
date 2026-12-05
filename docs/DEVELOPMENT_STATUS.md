@@ -10427,3 +10427,16 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 实现提交：`8b1931d0c3d9991f43a96199471316d2f23e6558`；测试提交：`1ed5fcf94a93126ed8b6d65524f834e725c86908`。
 - Actions Run #7747（ID `47517829931`）的两个 Go 1.23 job 均失败，但返回 `steps=null`、`logs_url=null`，仍无可诊断的编译或测试输出。本轮不宣称测试通过。
 - 下一步：设计一等 Automation reference-cell adapter，为 VT_BYREF 保留稳定别名身份和事务性写回；禁止将 ByRef 简单解包为值拷贝。
+
+
+## 2026-12-05 — Automation VT_BYREF reference cells and atomic writeback
+
+- 新增 `internal/runtime/automation_reference.go`：实现带稳定 Identity、版本号和防御性快照的 `AutomationReferenceCell`。
+- `AutomationValue` 新增 `Reference` 字段；VT_BYREF 不再把当前值复制进 payload，而是显式持有引用单元。读取时从 cell 获取当前快照。
+- 支持强类型标量 ByRef、可改变底层类型的 VT_BYREF|VT_VARIANT，以及保留 Bounds 的 Variant SAFEARRAY ByRef。
+- 新增 `AutomationReferenceTransaction`：同一 cell 多参数别名去重、统一初始快照、read-your-writes、暂存隔离、版本冲突检测、回滚及多 cell 原子提交。
+- 强类型 ByRef cell 拒绝 VARTYPE 变化；相同 Identity 不允许被不同 cell 实例冒用，防止别名分组错误。
+- 新增测试覆盖稳定引用身份、动态读取、Variant 类型变化、SAFEARRAY bounds、别名事务、提交/回滚、并发修改冲突和强类型约束。
+- 代码提交：`48809ca4`、`36a7a787`、`3abf29e7`、`39c0abf9`、`eff8e239`、`b07d5c3f`、`1fa58fb0`、`b59cee18`、`55e258e1`。
+- 本地 Go 1.23.2 可用，但容器无法解析 github.com，无法 clone 仓库进行本地格式化/编译/测试。Actions 需继续检查是否实际分配 Runner；当前不宣称测试通过。
+- 下一步：将引用单元接入 public HostArgumentReference / VersionedHostArgumentReference 与 Automation Invoke 描述符，明确借用原生 COM 指针的生命周期、写回与资源清理边界。
