@@ -186,3 +186,57 @@ func TestHostClassMethodByRefPreservesFixedStringMetadata(t *testing.T) {
 		t.Fatalf("ByRef class method argument = %q, want %q", text, "AB")
 	}
 }
+
+func TestClassMethodByRefForwardsAliasedArrayElementArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	serviceClass := &ast.Module{
+		Name: "AliasedArrayElementService",
+		Kind: ast.ClassModule,
+		Declarations: []*ast.ProcedureDeclaration{
+			{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "MutateAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1\nsecond = first + second"),
+			},
+			{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "ForwardAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "left", Type: longType, Passing: ast.ByRef},
+					{Name: "right", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("MutateAliases left, right"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(serviceClass); err != nil {
+		t.Fatalf("register service class: %v", err)
+	}
+	service, err := ctx.Evaluate(parseExpressionForContext("New AliasedArrayElementService"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("service", service); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("items", runtime.Array([]runtime.Variant{runtime.Long(2)})); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("service.ForwardAliases(items(0), items(0))")); err != nil {
+		t.Fatalf("forward aliased array-element arguments: %v", err)
+	}
+	items, err := ctx.Resolve("items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err := items.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := element.Int64(); numberErr != nil || number != 6 {
+		t.Fatalf("array element = %v, %v; want 6 after both ByRef aliases observe each other's writes", element, numberErr)
+	}
+}
