@@ -1,3 +1,16 @@
+## 2026-12-05 — Host callback re-entrancy guard
+
+- Production Host ByRef entry now rejects synchronous recursive entry through the same EvaluationContext before invoking any Host callback.
+- Public sentinel: `govba.ErrHostArgumentInvocationReentrant`.
+- Guard cleanup uses defer, covering normal returns, returned errors, and panic unwinding.
+- Added regression coverage for re-entry from a Host reference Read callback; the outer call must still write exactly once.
+- This is a re-entrancy safety guard only, not goroutine synchronization. The documented Session serialization requirement remains in force.
+- Code commits: 4dd2084a2aaef95f78d79af79eea88fd5cf273f3, 8e0b52685c1d5c54e8e48ceb939e9deac0c605b2, 8002f38d46556468aeb7203d2ccfffbae46a3b3a, 338e006de0d7bb62e40df47d45120451cc0b4da5.
+- Validation pending: CI failures have no diagnostic steps/logs; no local Go test result is available.
+- Next: public API test and guard cleanup edge-case tests, then diagnose CI execution.
+
+---
+
 ## 2026-12-05 — Host transaction boundary follows VBA error handling
 
 - Added production-path regression coverage for handled and unhandled errors in nested VBA calls made through Host ByRef entry.
