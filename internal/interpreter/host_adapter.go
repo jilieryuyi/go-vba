@@ -14,6 +14,7 @@ type HostObject interface {
 	runtime.ObjectTypeProvider
 	runtime.ObjectInterfaceProvider
 	ReadMember(name string) (runtime.Variant, error)
+	ReadMemberWithNamedArguments(name string, arguments []runtime.NamedArgument) (runtime.Variant, []runtime.NamedArgument, error)
 	LetMember(name string, value runtime.Variant) error
 	SetMember(name string, value runtime.Variant) error
 	LetMemberWithArguments(name string, indices []runtime.Variant, value runtime.Variant) error
