@@ -3443,3 +3443,68 @@ func TestHostProcedureAmbiguousCommitErrorIsPreservedWithoutRollback(t *testing.
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+type mismatchedIdentityHostTransactionCoordinator struct {
+	*atomicHostTransactionCoordinator
+	identity string
+}
+
+func (c *mismatchedIdentityHostTransactionCoordinator) Identity() string {
+	return c.identity
+}
+
+type fixedHostTransactionDescriptorReference struct {
+	*atomicHostTransactionReference
+	descriptor runtime.HostArgumentTransactionDescriptor
+}
+
+func (r *fixedHostTransactionDescriptorReference) HostArgumentTransactionDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
+	return r.descriptor, nil
+}
+
+func TestSnapshotHostArgumentTransactionsValidatesEveryCoordinatorIdentity(t *testing.T) {
+	firstCoordinator := &atomicHostTransactionCoordinator{}
+	secondCoordinator := &mismatchedIdentityHostTransactionCoordinator{
+		atomicHostTransactionCoordinator: &atomicHostTransactionCoordinator{},
+		identity: "coordinator-that-does-not-match-declared-id",
+	}
+	first := &atomicHostTransactionReference{
+		coordinator: firstCoordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "handle-A1"},
+	}
+	secondBase := &atomicHostTransactionReference{
+		coordinator: secondCoordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-B2", Handle: "handle-B2"},
+	}
+	second := &fixedHostTransactionDescriptorReference{
+		atomicHostTransactionReference: secondBase,
+		descriptor: runtime.HostArgumentTransactionDescriptor{
+			Coordinator: secondCoordinator,
+			CoordinatorID: "atomic-host-coordinator",
+			DomainIdentity: "workbook-1",
+			Location: secondBase.location,
+		},
+	}
+	parameters := []*ast.Parameter{
+		{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+	}
+	supplied := []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	}
+
+	_, err := snapshotHostArgumentTransactions(parameters, supplied, []int{0, 1}, map[int]string{
+		0: "cell-A1",
+		1: "cell-B2",
+	})
+	if err == nil || !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("snapshot error = %v, want ErrUnsupportedArgument for second coordinator identity mismatch", err)
+	}
+	if !strings.Contains(err.Error(), "argument 2") {
+		t.Fatalf("snapshot error = %v, want mismatch attributed to argument 2", err)
+	}
+}
