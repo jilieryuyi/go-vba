@@ -19,7 +19,7 @@
 
 - GitHub Actions combined status currently has no reported status entries for the formatting head.
 - The repository workflow is configured to run `gofmt -l .`, `go test ./...`, and `go vet ./...` on Go 1.23.
-- No executable job log has been obtained for this batch. Do not report the new test or full suite as passing until a runner exposes the actual steps and results.
+- Workflow run #47508724760 completed as failure, but the job returned `steps=[]` and the log endpoint returned empty content. There is no evidence the test commands executed. Do not report the new tests or full suite as passing, and do not classify the runner failure as a source failure.
 
 ## Next
 
