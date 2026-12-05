@@ -35,6 +35,10 @@ func TestHostArrayArgumentMetadataValidateValue(t *testing.T) {
 			name: "different element subtype",
 			value: mustPublicHostArray(t, metadata.Bounds, govba.String("")),
 		},
+		{
+			name: "different scalar element default",
+			value: mustPublicHostArray(t, metadata.Bounds, govba.Long(1)),
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
