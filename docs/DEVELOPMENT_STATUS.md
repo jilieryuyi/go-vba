@@ -1,3 +1,10 @@
+## 2026-12-06 — Static frame setup validation follow-up
+
+- Corrected the Static environment attachment point: it now occurs in `invokeProcedureDeclaration` only after Function/Property Get return-slot validation; `ExecuteModule` remains unchanged.
+- Added invalid fixed-length String return metadata coverage alongside the unknown-return-type regression.
+- Commits: `cb7be07b` (placement correction), `f67bde9d` (fixed-length String regression).
+- Local tests not executed. CI diagnostics remain unavailable; current head verification pending.
+
 ## 2026-12-06 — Transactional Static frame setup
 
 - Changed procedure-frame initialization so Function/Property Get return-slot validation completes before persistent Static-local environment allocation.
