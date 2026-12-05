@@ -89,12 +89,34 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 				}
 			} else {
 				// [out] storage is write-only on entry. Do not read stale caller
-				// state; seed a correctly typed zero value for the native cell.
-				base := argument.AutomationType
-				if base == AutomationVTEmpty { base = AutomationVTVariant }
-				zero, err := zeroAutomationByRefVariant(base)
-				if err != nil { return nil, fmt.Errorf("initialize [out] ByRef argument %d: %w", i, err) }
-				variant = zero
+				// state. If this storage aliases an [in,out] argument, however,
+				// seed the shared native cell from that input before the call.
+				if identified, ok := argument.Reference.(DispatchReferenceIdentity); ok {
+					identity := identified.DispatchReferenceIdentity()
+					if identity != nil && reflect.TypeOf(identity).Comparable() {
+						if initial, exists := initialByRefValues[identity]; exists {
+							variant = initial.Clone()
+						} else {
+							base := argument.AutomationType
+							if base == AutomationVTEmpty { base = AutomationVTVariant }
+							zero, err := zeroAutomationByRefVariant(base)
+							if err != nil { return nil, fmt.Errorf("initialize [out] ByRef argument %d: %w", i, err) }
+							variant = zero
+						}
+					} else {
+						base := argument.AutomationType
+						if base == AutomationVTEmpty { base = AutomationVTVariant }
+						zero, err := zeroAutomationByRefVariant(base)
+						if err != nil { return nil, fmt.Errorf("initialize [out] ByRef argument %d: %w", i, err) }
+						variant = zero
+					}
+				} else {
+					base := argument.AutomationType
+					if base == AutomationVTEmpty { base = AutomationVTVariant }
+					zero, err := zeroAutomationByRefVariant(base)
+					if err != nil { return nil, fmt.Errorf("initialize [out] ByRef argument %d: %w", i, err) }
+					variant = zero
+				}
 			}
 		}
 		if argument.Missing {
