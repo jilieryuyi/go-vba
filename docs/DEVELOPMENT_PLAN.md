@@ -173,7 +173,7 @@
 - [x] Add ReadArray panic conformance test.
 - [x] Add StageArray panic conformance test covering mixed scalar + array atomicity and metadata preservation.
 - [x] Add partial Begin handle + Close panic test, preserving both errors.
-- [ ] Add partial Begin handle + returned Close error test.
+- [x] Add external-package public Session coverage for partial Begin handle + returned Close error; preserve both errors.Is causes and assert exactly-once Close with no Rollback/Commit (d5af877, c9c0ea5; CI pending).
 - [ ] Audit cancellation at StageArray and array metadata cloning.
 - [ ] Verify Run #7027 and obtain usable Go 1.23 test/race/vet results.
 
