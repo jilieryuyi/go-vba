@@ -1,3 +1,16 @@
+## 2026-12-05 — Pure [out] ByRef allocation is now genuinely input-free
+
+- Follow-up audit found that the dispatch layer skipped reading the caller for pure [out], but `BuildNativeAutomationByRefArgument` still read its internal reference cell and marshaled an initial value. This was especially problematic for SAFEARRAY** because a typed zero/empty array is not the same as a NULL output pointer, and the previous path could allocate then destroy a temporary SAFEARRAY.
+- Split native ByRef allocation from input initialization. Existing `BuildNativeAutomationByRefArgument` retains its input-bearing behavior; new `BuildNativeAutomationByRefArgumentUninitialized` allocates zeroed native storage without reading or marshaling any initial value.
+- Dispatch now uses the uninitialized path for pure [out] parameters. For a reference aliased by an input-bearing formal, it seeds the shared cell from the pre-snapshotted input value regardless of argument order. Pure [out] SAFEARRAY descriptors use an unallocated empty VBA array only for the portable reference-cell type declaration; the actual native SAFEARRAY** cell starts NULL.
+- Added a Windows regression proving a pure [out] SAFEARRAY** has a valid ByRef cell address and a NULL initial SAFEARRAY pointer.
+- Commits: 10631428 (separate allocation from initialization), 72e6d99c (dispatch integration and alias seeding), b436cb19 (SAFEARRAY** regression), bbd49bd0 (unallocated array descriptor seed).
+- CI remains unverified: latest observed Actions jobs were runner_id=0 / steps=0; no test execution is claimed.
+
+Next: add pure [out] VARIANT** and interface pointer writeback cases through the in-process IDispatch fixture; then audit Invoke HRESULT failure behavior and resource ownership on partial output replacement.
+ 
+---
+
 ## 2026-12-05 — Native pure [out] ownership semantics
 
 - Extended pure [out] ByRef initialization beyond typed zero values: native BSTR* cells are now reset to NULL after allocation, so a COM callee can assign a new BSTR without leaking an allocated empty string. IDispatch** remains NULL; scalar cells are zeroed; VARIANT cells are cleared to VT_EMPTY.
