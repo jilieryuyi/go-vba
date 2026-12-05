@@ -812,6 +812,7 @@ func (c *memoryHostTransactionCoordinator) beginForLocations(locations []memoryT
 	}
 	c.store.mu.RLock()
 	snapshot := make(map[string]int, len(keys))
+	snapshotVersions := make(map[string]uint64, len(keys))
 	for _, key := range keys {
 		value, exists := c.store.values[key]
 		if !exists {
@@ -819,18 +820,13 @@ func (c *memoryHostTransactionCoordinator) beginForLocations(locations []memoryT
 			return nil, nil, errors.New("unknown transaction location: " + key)
 		}
 		snapshot[key] = value
+		snapshotVersions[key] = c.store.locationVersions[key]
 	}
 	baseVersion := c.store.version
 	c.store.mu.RUnlock()
 	c.beginCalls++
 	return &memoryHostTransaction{
-		store: c.store, snapshot: snapshot, snapshotVersions: func() map[string]uint64 {
-			versions := make(map[string]uint64, len(keys))
-			for _, key := range keys {
-				versions[key] = c.store.locationVersions[key]
-			}
-			return versions
-		}(), staged: make(map[string]int),
+		store: c.store, snapshot: snapshot, snapshotVersions: snapshotVersions, staged: make(map[string]int),
 		baseVersion: baseVersion, savepoints: make(map[int]map[string]int),
 		savepointStack: make([]int, 0),
 	}, keys, nil
