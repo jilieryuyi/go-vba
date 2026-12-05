@@ -4,6 +4,7 @@
 - [x] Route Property Let/Set caller-visible index planning through the shared slot planner.
 - [x] Preserve the final property value parameter as a separately bound slot.
 - [x] Preserve property setter Missing semantics and Automation ByRef reference binding.
+- [x] Route Host class method slot allocation through the shared Host planner while retaining transactional ByRef alias semantics.
 - [x] Add preflight regression coverage for invalid positional-after-named property indexes.
 - [ ] Run focused/full Go tests, race detector, and vet after obtaining a local checkout or a functioning CI runner.
 - [ ] Restore CI runner availability: latest run `47545865954` ended before runner assignment (`runner_id: 0`, `steps: []`).
