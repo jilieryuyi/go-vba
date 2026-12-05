@@ -162,6 +162,14 @@ func Array(v []Variant) Variant {
 	return ArrayWithLowerBound(v, 0)
 }
 
+// ParamArray constructs the array value passed to a VBA ParamArray parameter.
+// Unlike the VBA Array function, ParamArray packing is independent of Option
+// Base: its first argument is always at subscript zero. The elements are
+// defensively cloned and the Variant element default is Empty.
+func ParamArray(v []Variant) Variant {
+	return ArrayWithLowerBound(v, 0)
+}
+
 // ArrayWithLowerBound constructs a one-dimensional Variant array with the
 // requested lower bound. It is used by the VBA Array function under Option Base.
 func ArrayWithLowerBound(v []Variant, lower int64) Variant {
