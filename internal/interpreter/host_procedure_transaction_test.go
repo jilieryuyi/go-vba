@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -1510,4 +1511,146 @@ func TestSnapshotHostArgumentLocationsRejectsNilByRefReference(t *testing.T) {
 	if !errors.Is(err, ErrUnsupportedArgument) {
 		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
 	}
+}
+
+
+type atomicHostTransactionReference struct {
+	coordinator runtime.HostArgumentTransactionCoordinator
+	domain string
+	location runtime.HostArgumentTransactionLocation
+}
+
+func (r *atomicHostTransactionReference) Read() (runtime.Variant, error) {
+	return runtime.Empty(), errors.New("legacy Read must not be used by transactional invocation")
+}
+func (r *atomicHostTransactionReference) Write(runtime.Variant) error {
+	return errors.New("legacy Write must not be used by transactional invocation")
+}
+func (r *atomicHostTransactionReference) ArgumentReferenceIdentity() string {
+	return r.location.Identity
+}
+func (r *atomicHostTransactionReference) HostArgumentTransactionDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
+	return runtime.HostArgumentTransactionDescriptor{
+		Coordinator: r.coordinator,
+		CoordinatorID: r.coordinator.Identity(),
+		DomainIdentity: r.domain,
+		Location: r.location,
+	}, nil
+}
+
+type atomicHostTransactionCoordinator struct {
+	values map[string]runtime.Variant
+	beginCalls int
+	commitCalls int
+	rollbackCalls int
+	closeCalls int
+	lastLocations []string
+}
+
+func (c *atomicHostTransactionCoordinator) Identity() string { return "atomic-host-coordinator" }
+func (c *atomicHostTransactionCoordinator) Begin(_ context.Context, domain string, locations []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
+	if domain != "workbook-1" { return nil, fmt.Errorf("unexpected domain %q", domain) }
+	c.beginCalls++
+	staged := make(map[string]runtime.Variant)
+	allowed := make(map[string]bool)
+	c.lastLocations = c.lastLocations[:0]
+	for _, location := range locations {
+		allowed[location.Identity] = true
+		c.lastLocations = append(c.lastLocations, location.Identity)
+	}
+	return &atomicHostTransaction{owner:c, allowed:allowed, staged:staged}, nil
+}
+
+type atomicHostTransaction struct {
+	owner *atomicHostTransactionCoordinator
+	allowed map[string]bool
+	staged map[string]runtime.Variant
+}
+
+func (tx *atomicHostTransaction) Read(_ context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
+	if !tx.allowed[location.Identity] { return runtime.Variant{}, fmt.Errorf("undeclared location %q", location.Identity) }
+	if value, ok := tx.staged[location.Identity]; ok { return value.Clone(), nil }
+	return tx.owner.values[location.Identity].Clone(), nil
+}
+func (tx *atomicHostTransaction) Stage(_ context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
+	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
+	tx.staged[location.Identity] = value.Clone()
+	return nil
+}
+func (tx *atomicHostTransaction) Commit(context.Context) error {
+	tx.owner.commitCalls++
+	for identity, value := range tx.staged { tx.owner.values[identity] = value.Clone() }
+	return nil
+}
+func (tx *atomicHostTransaction) Rollback(context.Context) error {
+	tx.owner.rollbackCalls++
+	tx.staged = make(map[string]runtime.Variant)
+	return nil
+}
+func (tx *atomicHostTransaction) Close() error { tx.owner.closeCalls++; return nil }
+
+func TestHostProcedureUsesOneAtomicTransactionForAllScalarByRefArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:"HostAtomicScalarTransaction",
+		Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name:"first", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+				{Name:"second", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+			}, nil, "first = first + 10: second = second + 20"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	coordinator := &atomicHostTransactionCoordinator{values:map[string]runtime.Variant{
+		"cell-A1":runtime.Long(1), "cell-B1":runtime.Long(2),
+	}}
+	makeReference := func(identity string) *atomicHostTransactionReference {
+		return &atomicHostTransactionReference{
+			coordinator:coordinator, domain:"workbook-1",
+			location:runtime.HostArgumentTransactionLocation{Identity:identity, Handle:"opaque:"+identity},
+		}
+	}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostAtomicScalarTransaction", "Mutate", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:makeReference("cell-A1")},
+		{Value:runtime.Empty(), Reference:makeReference("cell-B1")},
+	})
+	if err != nil { t.Fatalf("invoke transaction: %v", err) }
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle begin/commit/rollback/close = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if !reflect.DeepEqual(coordinator.lastLocations, []string{"cell-A1","cell-B1"}) {
+		t.Fatalf("transaction locations = %#v", coordinator.lastLocations)
+	}
+	if got,_ := coordinator.values["cell-A1"].Int64(); got != 11 { t.Fatalf("A1 = %d, want 11", got) }
+	if got,_ := coordinator.values["cell-B1"].Int64(); got != 22 { t.Fatalf("B1 = %d, want 22", got) }
+	if got,_ := updated[0].Value.Int64(); got != 11 { t.Fatalf("updated first = %d, want 11", got) }
+	if got,_ := updated[1].Value.Int64(); got != 22 { t.Fatalf("updated second = %d, want 22", got) }
+}
+
+func TestHostProcedureRollsBackAtomicTransactionWhenVBAExecutionFails(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:"HostAtomicTransactionRollback",
+		Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("MutateThenFail", ast.SubProcedure, []*ast.Parameter{
+				{Name:"value", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+			}, nil, "value = value + 1: Err.Raise 5"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	coordinator := &atomicHostTransactionCoordinator{values:map[string]runtime.Variant{"cell-A1":runtime.Long(7)}}
+	reference := &atomicHostTransactionReference{
+		coordinator:coordinator, domain:"workbook-1",
+		location:runtime.HostArgumentTransactionLocation{Identity:"cell-A1", Handle:"opaque:cell-A1"},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostAtomicTransactionRollback", "MutateThenFail", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	if err == nil { t.Fatal("expected VBA execution failure") }
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle begin/commit/rollback/close = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if got,_ := coordinator.values["cell-A1"].Int64(); got != 7 { t.Fatalf("Host value after rollback = %d, want 7", got) }
 }
