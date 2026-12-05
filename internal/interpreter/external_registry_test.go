@@ -2523,11 +2523,11 @@ func TestExternalDispatchMapsAdditionalAutomationHRESULTsIntoVBAErrState(t *test
 		value  int32
 		number int64
 	}{
-		{name: "COM interface unavailable", value: int32(0x80004002), number: 430},
-		{name: "COM class not registered", value: int32(0x80040154), number: 429},
-		{name: "unknown interface", value: int32(0x80020001), number: 430},
-		{name: "bad variant type", value: int32(0x80020008), number: 458},
-		{name: "Automation exception", value: int32(0x80020009), number: 440},
+		{name: "COM interface unavailable", value: int32(-2147467262), number: 430},
+		{name: "COM class not registered", value: int32(-2147221164), number: 429},
+		{name: "unknown interface", value: int32(-2147352575), number: 430},
+		{name: "bad variant type", value: int32(-2147352568), number: 458},
+		{name: "Automation exception", value: int32(-2147352567), number: 440},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
