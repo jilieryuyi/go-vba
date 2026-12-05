@@ -1777,21 +1777,28 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		return runtime.Variant{}, updated, ErrUnknownProcedure
 	}
 	parameters := procedure.Parameters
-	paramArrayIndex := -1
-	for i, parameter := range parameters {
-		if parameter == nil {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: nil class member parameter", ErrUnsupportedArgument)
-		}
-		if parameter.ParamArray {
-			if i != len(parameters)-1 || parameter.Optional || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
-				return runtime.Variant{}, updated, fmt.Errorf("%w: ParamArray must be the final ByVal Variant parameter", ErrUnsupportedArgument)
-			}
-			paramArrayIndex = i
-		}
+	_, paramArrayIndex, signatureErr := validateProcedureParameters(parameters, true)
+	if signatureErr != nil {
+		return runtime.Variant{}, updated, signatureErr
 	}
 	fixedCount := len(parameters)
 	if paramArrayIndex >= 0 {
 		fixedCount = paramArrayIndex
+	}
+	inputs := make([]hostArgumentBindingInput, len(supplied))
+	for i, argument := range supplied {
+		inputs[i] = hostArgumentBindingInput{
+			Name: argument.Name,
+			// Host Missing placeholders may request a declared Optional
+			// default even when the parameter has a concrete VBA type.
+			// The binder below retains that Host-specific behavior.
+			Missing: false,
+			HasReference: argument.Reference != nil,
+		}
+	}
+	inputPositions, planErr := planHostProcedureArgumentPositions(parameters, inputs, paramArrayIndex, procedure.Name)
+	if planErr != nil {
+		return runtime.Variant{}, updated, planErr
 	}
 	values := make([]runtime.Variant, fixedCount)
 	for i := range values {
@@ -1801,47 +1808,14 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	for i := range positions {
 		positions[i] = -1
 	}
-	assigned := make([]bool, len(parameters))
-	nextPosition, extras := 0, make([]runtime.Variant, 0)
-	seenNamed := false
-	for inputIndex, argument := range supplied {
-		if argument.Name == "" {
-			if seenNamed {
-				return runtime.Variant{}, updated, fmt.Errorf("%w: positional argument follows named argument", ErrUnsupportedArgument)
-			}
-			if nextPosition < fixedCount {
-				if assigned[nextPosition] {
-					return runtime.Variant{}, updated, fmt.Errorf("%w: duplicate argument for %s", ErrUnsupportedArgument, parameters[nextPosition].Name)
-				}
-				values[nextPosition] = argument.Value.Clone()
-				positions[nextPosition] = inputIndex
-				assigned[nextPosition] = true
-				nextPosition++
-				continue
-			}
-			if paramArrayIndex < 0 {
-				return runtime.Variant{}, updated, fmt.Errorf("%w: %w: too many arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-			}
-			extras = append(extras, argument.Value.Clone())
+	extras := make([]runtime.Variant, 0)
+	for inputIndex, parameterIndex := range inputPositions {
+		if parameterIndex < 0 {
+			extras = append(extras, supplied[inputIndex].Value.Clone())
 			continue
 		}
-		seenNamed = true
-		target := -1
-		for i := 0; i < fixedCount; i++ {
-			if normalizeIdentifier(parameters[i].Name) == normalizeIdentifier(argument.Name) {
-				target = i
-				break
-			}
-		}
-		if target < 0 {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: unknown named argument %s", ErrUnsupportedArgument, argument.Name)
-		}
-		if assigned[target] {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: duplicate argument for %s", ErrUnsupportedArgument, parameters[target].Name)
-		}
-		values[target] = argument.Value.Clone()
-		positions[target] = inputIndex
-		assigned[target] = true
+		positions[parameterIndex] = inputIndex
+		values[parameterIndex] = supplied[inputIndex].Value.Clone()
 	}
 	// Validate alias declaration contracts before reading any Host reference.
 	// Without static storage-type metadata from the adapter, one physical Host
