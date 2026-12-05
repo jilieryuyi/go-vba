@@ -194,3 +194,10 @@ Regression coverage: `TestHostProcedureClosesAtomicTransactionAfterFailedCommitW
 A panic from the adapter's Commit callback is not equivalent to a returned Commit error. The adapter may have panicked before or after its publication point, so the outcome is unknown. GoVBA marks the terminal attempt before calling the adapter, reports an explicit unknown-outcome diagnostic, skips Rollback, and attempts Close. The embedding application must not automatically retry the VBA operation until it has reconciled the Host storage state.
 
 Regression coverage: `TestHostProcedureCommitPanicDoesNotRollbackAndClosesTransaction` verifies Commit panic -> no Rollback -> Close, and checks the unknown-outcome diagnostic. The fake adapter panics before publishing; this test validates interpreter cleanup, not the real adapter's post-publication crash behavior.
+
+
+## 22. Begin returning a partial transaction and an error
+
+An adapter may allocate locks, snapshots, or other resources before initialization fails. If `Begin` returns both a non-nil transaction handle and an error, GoVBA treats the transaction as not successfully opened: it does not call Rollback, but it calls `Close` exactly once to release partial resources. The original Begin error remains discoverable through `errors.Is`; a Close failure is joined without replacing it. If Begin returns no transaction handle, there is no transaction lifecycle to close.
+
+Regression coverage: `TestHostProcedureClosesPartiallyInitializedTransactionWhenBeginReturnsError` verifies Begin(error + handle) -> Close, no Rollback, unchanged Host value, and preservation of the original Begin error.
