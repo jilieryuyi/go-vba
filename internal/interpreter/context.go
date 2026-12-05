@@ -4482,10 +4482,11 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				pc = target
 			} else if resume.next {
 				if len(continuation) > 0 {
+					insertAt := c.resumeIndex + 1
 					block := &ast.BlockStatement{Statements: continuation}
-					statements = append(statements[:pc+1], append([]ast.Statement{block}, statements[pc+1:]...)...)
+					statements = append(statements[:insertAt], append([]ast.Statement{block}, statements[insertAt:]...)...)
 					for label, index := range labels {
-						if index > pc {
+						if index >= insertAt {
 							labels[label] = index + 1
 						}
 					}
