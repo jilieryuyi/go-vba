@@ -209,3 +209,61 @@ func TestImportLibraryRejectsUnknownImplTypeFlags(t *testing.T) {
 		t.Fatalf("error = %v, want unknown implementation flags error", err)
 	}
 }
+
+
+func TestImportLibraryMapsModuleAndTypeVariables(t *testing.T) {
+	external := Identity{GUID: "{VARIABLE-REF}", Version: "1", LCID: "0"}
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{VARIABLES}", Version: "1", LCID: "0"},
+		Name: "Variables",
+		References: []Identity{external},
+		Variables: []VariableDescriptor{
+			{Name: "GlobalCount", Type: "Long", Kind: VariableStatic, Flags: 0x1},
+			{Name: "GlobalName", Type: "String", Kind: VariableConstant, Value: "go", HasValue: true},
+		},
+		Types: []TypeDescriptor{{
+			Name: "Widget", Kind: KindRecord,
+			Variables: []VariableDescriptor{{
+				Name: "Owner", Type: "IUser", TypeLibrary: &external,
+				Kind: VariablePerInstance, Flags: 0x2,
+			}},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("ImportLibrary: %v", err)
+	}
+	if len(library.Variables) != 2 || library.Variables[0].Name != "GlobalCount" ||
+		library.Variables[0].Flags != 0x1 || !library.Variables[1].HasValue ||
+		library.Variables[1].Value != "go" {
+		t.Fatalf("module variables = %#v", library.Variables)
+	}
+	widget, _ := library.FindType("Widget")
+	if len(widget.Variables) != 1 || widget.Variables[0].TypeLibrary == nil ||
+		widget.Variables[0].TypeLibrary.Key() != external.Key() {
+		t.Fatalf("type variables = %#v", widget.Variables)
+	}
+	external.GUID = "{MUTATED}"
+	if got := widget.Variables[0].TypeLibrary.GUID; got != "{VARIABLE-REF}" {
+		t.Fatalf("import retained caller-owned type identity: %q", got)
+	}
+	clone := library.Clone()
+	clone.Variables[0].Name = "Changed"
+	clone.Types[0].Variables[0].TypeLibrary.GUID = "{CLONE-ONLY}"
+	if library.Variables[0].Name != "GlobalCount" ||
+		library.Types[0].Variables[0].TypeLibrary.GUID != "{VARIABLE-REF}" {
+		t.Fatal("Library.Clone shares VARDESC variable data")
+	}
+}
+
+func TestImportLibraryRejectsInvalidVariableDescriptors(t *testing.T) {
+	_, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{BAD-VARIABLE}", Version: "1", LCID: "0"},
+		Name: "BadVariable",
+		Variables: []VariableDescriptor{{
+			Name: "Broken", Type: "Long", Kind: "unknown",
+		}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "invalid VARKIND") {
+		t.Fatalf("error = %v, want invalid VARKIND", err)
+	}
+}
