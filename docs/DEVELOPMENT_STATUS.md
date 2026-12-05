@@ -11761,3 +11761,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Reviewed Host invocation lifecycle and confirmed the temporary module context is guarded by a defer before subsequent fallible operations.
 - Test commit: `3b5e65c6`; devlog: `docs/devlog/DEVLOG_2026-12-06_HOST_CONTEXT_RESTORE.md`.
 - Verification remains pending: no local Go test output or successful CI run is confirmed.
+
+
+## 2026-12-06 — Host adapter panic cleanup
+
+- Added `TestHostProcedurePanicRestoresContextAndReleasesLease`: a Host ByRef Read panic must propagate its original payload when cleanup succeeds, restore the previous module context, clear the invocation reentrancy guard, and release the acquired lease exactly once.
+- This complements the preceding returned-Read-error regression.
+- Test commit: `b3127e7c`; devlog: `docs/devlog/DEVLOG_2026-12-06_HOST_PANIC_CLEANUP.md`.
+- Verification remains pending: no local Go test output or successful CI run is confirmed.
