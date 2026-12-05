@@ -1,3 +1,14 @@
+## 2026-12-05 — Partial-Begin and array isolation
+
+- [x] Verify partial Begin handle + Close returned error aggregation.
+- [x] Verify ReadArray results are detached from the transaction snapshot.
+- [x] Verify StageArray inputs and metadata are cloned before later caller mutation.
+- [ ] Add context cancellation coverage during ReadArray and StageArray.
+- [ ] Add mixed multi-argument cleanup tests.
+- [ ] Diagnose Go 1.23 CI jobs returning failure without steps/logs.
+
+---
+
 ## 2026-12-05 — Array and partial-Begin panic coverage
 
 - [x] Add ReadArray panic conformance test.
