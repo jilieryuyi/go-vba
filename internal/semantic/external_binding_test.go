@@ -402,3 +402,22 @@ func TestBindExternalMemberAllowsInputAssignedValue(t *testing.T) {
 		}
 	}
 }
+
+
+func TestBindExternalArgumentsPreservesNamedArgumentOrigin(t *testing.T) {
+	bound, err := BindExternalMember(externalBindingFixture())
+	if err != nil { t.Fatal(err) }
+	slots, err := bound.BindArguments([]ExternalArgument{
+		{Name: "mode", Value: int64(2)},
+		{Name: "fileName", Value: "report.docx"},
+	})
+	if err != nil { t.Fatal(err) }
+	if !slots[0].Named || !slots[1].Named {
+		t.Fatalf("named source arguments lost during signature binding: %#v", slots)
+	}
+	slots, err = bound.BindArguments([]ExternalArgument{{Value: "report.docx"}})
+	if err != nil { t.Fatal(err) }
+	if slots[0].Named {
+		t.Fatalf("positional source argument marked named: %#v", slots[0])
+	}
+}
