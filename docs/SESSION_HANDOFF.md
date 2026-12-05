@@ -1,3 +1,15 @@
+## 2026-12-05 — Transaction model lifecycle and snapshot conflict semantics
+
+- Extended the test-only memory transaction model with explicit transaction-local Begin snapshots, read-your-writes, a store version, and stale-snapshot conflict rejection.
+- Added `TestMemoryHostTransactionReadsFromOneBeginSnapshot` and `TestMemoryHostTransactionRejectsStaleSnapshotWithoutPartialCommit`. A transaction cannot silently overwrite an external update made after its snapshot; Commit rejects the stale version and preserves the external value without publishing any staged sibling location.
+- Added `TestMemoryHostTransactionCommitAndRollbackAreTerminal`: Commit and Rollback are terminal, and repeated Commit/Rollback or Stage after closure are rejected.
+- Added scheduler yields to the concurrent observer test so its progress loops do not monopolize a processor.
+- Test commits: `8cfea23` plus prior model commits `eaa8bd9`, `5d7c56a`, `84716b1`, `d07f0c0`.
+- Validation: Actions Run #6599 (ID `47469885349`) concluded failure; its Go 1.23 job exposed `steps=null` and `logs_url=null`. This does not establish a source test failure. No local checkout or test execution.
+- Design implication: the first model uses a coarse store-wide version, which is safe but may reject unrelated concurrent changes. Before production design, compare it with per-location versions plus a coordinator-level commit lock or backend-native snapshot isolation. Atomic visibility still requires one Host-owned commit boundary.
+
+---
+
 ## 2026-12-05 — Executable model for Host multi-location transactions
 
 - Added `internal/interpreter/host_argument_transaction_model_test.go`, a test-only in-memory model of the proposed transaction contract; it does not add or imply a production API.
