@@ -185,5 +185,11 @@ func TestClassMethodHandlesNestedPropertyGetErrorWithoutLeakingHandler(t *testin
 		t.Fatalf("caller handler frame changed: ErrorLabel=%q ResumeNext=%t HandlerActive=%t",
 			ctx.errorLabel, ctx.resumeNext, ctx.handlerActive)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("method-local recovery leaked frames: callDepth=%d executeDepth=%d callStack=%#v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+	if ctx.Variables != ctx.rootVariables {
+		t.Fatal("method-local recovery did not restore caller variable environment")
+	}
 }
