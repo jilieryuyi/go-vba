@@ -11327,3 +11327,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added regressions for GUID equivalence, distinct type GUIDs, and same-named fallback types across different libraries.
 - Commits: `14fdb08d` (implementation), `3bb84959` (tests).
 - Verification pending; no local Go test execution is claimed.
+
+
+## 2026-12-06 — Resolve aliases across referenced Type Libraries
+
+- Added `Library.ResolveTypeReferenceWithProvider`, which follows an alias into its explicitly qualified external Type Library and can continue through further aliases.
+- Resolution validates that the provider returns the requested library identity and that an explicitly referenced target type exists; provider errors are wrapped with alias/library context.
+- Cycle detection uses library-qualified `TypeIdentity` keys, so same-named aliases in different libraries are not conflated.
+- Added regressions for a two-hop cross-library alias chain, a cycle spanning two libraries, and a provider returning the wrong library identity.
+- Commits: `1fe3371a` (implementation), `0c42f9d9` (tests).
+- Verification pending; no local Go test execution is claimed.
