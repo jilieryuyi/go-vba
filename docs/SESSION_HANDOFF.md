@@ -1417,3 +1417,19 @@ Next:
 1. Verify whether fixed-length String width is included in `hostByRefParameterTypeKey`; if not, implement it and retain this regression.
 2. Extend the alias matrix to UDT declaration identity and object/interface declaration identity.
 3. Obtain a functioning Go 1.23 runner and execute the focused test, full suite, race tests, and vet.
+
+
+## 2026-12-06 continuation — Host alias semantic type-key normalization
+
+- Located `hostByRefParameterTypeKey` in `internal/interpreter/class_runtime.go`.
+- Corrected two syntax-identity mistakes: fixed String width was keyed by `FixedLength` AST pointer, and array shape included the first bound AST pointer. These addresses are not VBA semantic identity.
+- Fixed String keys now include the evaluated width. Array keys include rank only; actual array bounds and metadata are validated by the existing Host array metadata preflight.
+- Added positive matching-width coverage alongside the prior different-width rejection test.
+- Commits: `867aa1aa`, `bf9d67e6`.
+- Go test execution remains unconfirmed until a functioning CI runner returns logs.
+
+Next:
+1. Extend the alias matrix to two independently parsed array parameters with matching rank but equivalent metadata, and verify differing actual bounds are rejected by metadata validation.
+2. Add Host UDT aliases with same declaration identity versus distinct private declaration identities.
+3. Continue object/interface declaration identity coverage and verify class-scope resolution.
+4. Run focused and full Go 1.23 tests on a functioning runner.
