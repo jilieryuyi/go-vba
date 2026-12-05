@@ -83,3 +83,48 @@ func TestExecuteLSetFixedLengthStringFieldOnUDTArrayElement(t *testing.T) {
 		t.Fatalf("records(1).Name = %q, %v; want %q", actual, err, "abc  ")
 	}
 }
+
+
+func TestExecuteRSetFixedLengthStringArrayInsideUDT(t *testing.T) {
+	variables := executeFixedStringUDTArrayStatement(t, "RSetFixedStringArrayInsideUDT",
+		"Private Type Record\nValues(0 To 1) As String * 5\nEnd Type\nPrivate record As Record\nPrivate source As String",
+		"RSet record.Values(1) = source")
+	record, err := variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	values, err := record.Field("Values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := values.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "  abc" {
+		t.Fatalf("record.Values(1) = %q, %v; want %q", actual, err, "  abc")
+	}
+}
+
+func TestExecuteRSetFixedLengthStringFieldOnUDTArrayElement(t *testing.T) {
+	variables := executeFixedStringUDTArrayStatement(t, "RSetFixedStringFieldOnUDTArray",
+		"Private Type Record\nName As String * 5\nEnd Type\nPrivate records(0 To 1) As Record\nPrivate source As String",
+		"RSet records(1).Name = source")
+	records, err := variables.Get("records")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := records.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := record.Field("Name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "  abc" {
+		t.Fatalf("records(1).Name = %q, %v; want %q", actual, err, "  abc")
+	}
+}
