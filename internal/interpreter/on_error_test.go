@@ -1251,3 +1251,96 @@ func TestOnErrorResumeRetriesNestedFaultWithoutRepeatingEarlierSideEffects(t *te
 		}
 	}
 }
+
+
+func TestOnErrorResumeRetriesForBodyAndContinuesRemainingIterations(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"quotient": runtime.Long(0),
+		"total": runtime.Long(0),
+		"result": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For i = 1 To 3\n" +
+			"counter = counter + 1\n" +
+			"quotient = 10 / divisor\n" +
+			"total = total + i\n" +
+			"Next i\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
+			"Done:\n" +
+			"result = counter",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should continue the active For loop: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"counter": 3,
+		"quotient": 5,
+		"total": 6,
+		"result": 3,
+		"i": 4,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
+
+func TestOnErrorResumeNextSkipsFaultAndContinuesActiveForIteration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"total": runtime.Long(0),
+		"result": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For i = 1 To 3\n" +
+			"counter = counter + 1\n" +
+			"total = total + 10 / divisor\n" +
+			"total = total + i\n" +
+			"Next i\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 2\n" +
+			"Resume Next\n" +
+			"Done:\n" +
+			"result = counter",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should continue the active For loop: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"counter": 3,
+		"total": 6,
+		"result": 3,
+		"i": 4,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
