@@ -9162,3 +9162,14 @@ Next: extend the accessor-family matrix to validate Get return type against Prop
 - CI run #47508724760 for the current implementation/docs head completed as failure, but the Go 1.23 job exposes `steps=[]` and the log endpoint returned empty content. The workflow's formatting, `go test ./...`, and `go vet ./...` commands therefore have no execution evidence. No test-pass or source-failure claim is made.
 
 Next: audit conflicting duplicate Type Library identities and cancellation behavior in graph resolution, then continue the host-neutral Type Library import pipeline. Preserve the boundary between the portable VBA runtime and any platform-specific COM/Office adapter.
+
+
+## 2026-12-05 — Conflicting Type Library identity rejection
+
+- Single-project resolution now rejects structurally different snapshots with the same normalized identity instead of silently keeping the first.
+- Project-graph staging applies the same check across projects, and transitive dependency closure rejects conflicting duplicate roots/dependency snapshots. Identical snapshots remain deduplicated.
+- Added tests for duplicate identities within one project and across two projects; both verify the original project state is preserved on failure.
+- Commits: closure/graph `375e5e80e5887ce221703bd9744a7d3b3d16513b`; single-project handling `36e393bc336342b736d2afa5bf46c7b668aab2bc`; seen-index correction `2493a744103de38b63a6ea16fb7f074829c1a4eb`; tests `0684a7152d2a2f480ac1ae5db8bd4e21592f0f96`, `9156e0164bb87ee5b129608e0522b43a7da6ed67`; formatting `7436dab130f270e40aa36fa91bb5cf6983a35d41`.
+- CI run `47508987383` failed without job steps or logs (`steps=null`, `logs_url=null`). No test pass or source failure is claimed.
+
+Next: test cancellation and duplicate identities returned by transitive providers, then implement the host-neutral TYPEATTR/FUNCDESC/IMPLTYPEFLAGS import builder.
