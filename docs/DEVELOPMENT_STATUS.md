@@ -1,3 +1,13 @@
+## 2026-12-05 — Repeated Resume Next and mixed-loop regression coverage
+
+- Added `TestOnErrorResumeNextReentersHandlerForFaultDuringLoopContinuation`: a first Resume Next skips one failing statement, the resumed tail encounters a second fault, and a second handler/Resume Next continues the active For loop.
+- Added `TestOnErrorResumeComposesForAndWhileContinuations` to exercise nested For + While continuation composition and verify iteration side effects and loop variables.
+- Corrected expected totals by manually tracing which statements Resume Next skips: repeated Resume Next expects total=13; mixed For/While expects total=32.
+- Commits: tests `98ab2b2c0bb1fb9712e461b2c81b07d26958e346`, expectation correction `50a0568ebb90f4c5fbd1456fce8791741da35eae`.
+- Validation remains pending; these tests have not been executed in a Go runner. Do not treat the expected values as verified runtime output.
+- Next: mixed For Each nesting, Do/While combinations, Resume Label state cleanup, and errors raised from loop pre/post conditions.
+---
+
 ## 2026-12-05 — Re-dispatch repeated faults during loop Resume
 
 - A runtime fault raised while replaying a saved loop continuation is now fed back into the procedure-level `Execute` error-dispatch path instead of being returned immediately.
