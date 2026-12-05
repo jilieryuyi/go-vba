@@ -1143,7 +1143,7 @@ func TestClassPropertySetterSharedPlannerRejectsPositionalAfterNamedBeforeMutati
 		t.Fatalf("initial property value = %v, want 101", before)
 	}
 
-	_, err = ctx.Evaluate(parseExpressionForContext("item.Item(column:=5, 7)"))
+	err = ctx.Execute(parseStatementsForContext("item.Item(column:=5, 7) = 8"))
 	if err == nil {
 		t.Fatal("expected positional-after-named property index to fail")
 	}
