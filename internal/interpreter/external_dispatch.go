@@ -27,21 +27,21 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		return runtime.DispatchRequest{}, err
 	}
 	request := runtime.DispatchRequest{
-		LibraryIdentity: bound.LibraryIdentity,
-		LibraryName: bound.LibraryName,
-		TypeName: bound.TypeName,
-		MemberName: member.Name,
-		ReturnType: member.ReturnType,
+		LibraryIdentity:            bound.LibraryIdentity,
+		LibraryName:                bound.LibraryName,
+		TypeName:                   bound.TypeName,
+		MemberName:                 member.Name,
+		ReturnType:                 member.ReturnType,
 		ReturnTypeLibraryIdentity: externalTypeLibraryIdentity(member.ReturnTypeLibrary),
-		FunctionFlags: member.FunctionFlags,
-		CallingConvention: string(member.CallingConvention),
-		CallingConventionCode: member.CallingConventionCode,
-		HasCallingConventionCode: member.HasCallingConventionCode,
-		OptionalParameterCount: member.OptionalParameterCount,
-		DISPID: member.DISPID,
-		HasDISPID: member.HasDISPID,
-		InvokeKind: invokeKind,
-		Arguments: make([]runtime.DispatchArgument, len(slots)),
+		FunctionFlags:              member.FunctionFlags,
+		CallingConvention:          string(member.CallingConvention),
+		CallingConventionCode:      member.CallingConventionCode,
+		HasCallingConventionCode:   member.HasCallingConventionCode,
+		OptionalParameterCount:     member.OptionalParameterCount,
+		DISPID:                     member.DISPID,
+		HasDISPID:                  member.HasDISPID,
+		InvokeKind:                 invokeKind,
+		Arguments:                  make([]runtime.DispatchArgument, len(slots)),
 	}
 	for i, slot := range slots {
 		parameter := member.Parameters[i]
@@ -58,19 +58,19 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: slot %d parameter mismatch: expected %q, got %q", i+1, parameter.Name, slot.Parameter.Name)
 		}
 		argument := runtime.DispatchArgument{
-			Name: parameter.Name,
-			Missing: slot.Missing || parameter.IsLCID || parameter.IsRetval,
-			ByReference: parameter.ByReference,
-			Direction: string(parameter.Direction),
-			Optional: parameter.Optional,
-			HasDefault: parameter.HasDefault,
-			ParameterType: parameter.Type,
+			Name:                          parameter.Name,
+			Missing:                       slot.Missing || parameter.IsLCID || parameter.IsRetval,
+			ByReference:                   parameter.ByReference,
+			Direction:                     string(parameter.Direction),
+			Optional:                      parameter.Optional,
+			HasDefault:                    parameter.HasDefault,
+			ParameterType:                 parameter.Type,
 			ParameterTypeLibraryIdentity: externalTypeLibraryIdentity(parameter.TypeLibrary),
-			ParamFlags: parameter.ParamFlags,
-			HasParamFlags: parameter.HasParamFlags,
-			IsLCID: parameter.IsLCID,
-			IsRetval: parameter.IsRetval,
-			IsParamArray: parameter.IsParamArray,
+			ParamFlags:                    parameter.ParamFlags,
+			HasParamFlags:                 parameter.HasParamFlags,
+			IsLCID:                        parameter.IsLCID,
+			IsRetval:                      parameter.IsRetval,
+			IsParamArray:                  parameter.IsParamArray,
 		}
 		if slot.Missing || parameter.IsLCID || parameter.IsRetval {
 			argument.Value = runtime.Missing()
