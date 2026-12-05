@@ -230,11 +230,18 @@ func variantToAutomationValue(value Variant, depth int) (AutomationValue, error)
 // back into a VBA Variant. ByRef requires a separate reference-cell adapter.
 func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 	if value.VARTYPE&AutomationVTByRef != 0 {
-		if err := value.Validate(); err != nil {
-			return Variant{}, err
+		if value.Reference == nil || value.Value != nil || len(value.Bounds) != 0 {
+			return Variant{}, fmt.Errorf("invalid VT_BYREF descriptor")
 		}
 		current, _, err := value.Reference.Read()
 		if err != nil {
+			return Variant{}, err
+		}
+		baseType := value.VARTYPE &^ AutomationVTByRef
+		if baseType != AutomationVTVariant && current.VARTYPE != baseType {
+			return Variant{}, fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
+		}
+		if err := current.Validate(); err != nil {
 			return Variant{}, err
 		}
 		return AutomationValueToVariant(current)
