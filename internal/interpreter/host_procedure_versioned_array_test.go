@@ -2136,3 +2136,73 @@ func TestHostProcedureVersionedArrayPanicWithUnknownCommitOutcomeIsNotCompensate
 		t.Fatalf("array value after unknown commit outcome = %v, want 44", value)
 	}
 }
+
+
+type aliasPreflightScalarReference struct {
+	identity string
+	value runtime.Variant
+	reads int
+	writes int
+}
+
+func (r *aliasPreflightScalarReference) ArgumentReferenceIdentity() string { return r.identity }
+func (r *aliasPreflightScalarReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+func (r *aliasPreflightScalarReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func TestHostProcedureRejectsScalarArrayAliasBeforeHostReadsOrMetadata(t *testing.T) {
+	const moduleName = "HostScalarArrayAliasPreflight"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "scalar", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "scalar = scalar + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	array := &versionedHostArrayTestReference{
+		identity: "shared-scalar-array-location",
+		value: value,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+		version: "v1",
+	}
+	scalar := &aliasPreflightScalarReference{
+		identity: "shared-scalar-array-location",
+		value: runtime.Long(7),
+	}
+
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: scalar},
+		{Value: runtime.Empty(), Reference: array},
+	})
+	if err == nil {
+		t.Fatal("expected scalar/array alias collision to be rejected")
+	}
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+	}
+	if scalar.reads != 0 || scalar.writes != 0 {
+		t.Fatalf("scalar Host reads/writes = %d/%d, want 0/0 before preflight rejection", scalar.reads, scalar.writes)
+	}
+	if array.metadataCalls != 0 || array.snapshotCalls != 0 || array.legacyReads != 0 || array.compareCalls != 0 {
+		t.Fatalf("array metadata/snapshot/read/CAS = %d/%d/%d/%d, want all zero before rejection",
+			array.metadataCalls, array.snapshotCalls, array.legacyReads, array.compareCalls)
+	}
+}
