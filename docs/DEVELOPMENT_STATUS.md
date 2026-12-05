@@ -11245,3 +11245,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Assertions verify `Is Nothing` after clearing and confirm an independent alias remains bound to the original object.
 - Reviewed `runtime.ObjectIs` and array-element l-value write-back. No runtime change was required in this pass; the new tests establish coverage for the existing behavior.
 - Verification pending: current Actions jobs fail before runner allocation (runner ID 0, zero steps); the new tests have not been executed.
+
+
+## 2026-12-06 — Host interface view identity
+
+- Added `internal/interpreter/external_interface_identity_test.go` to verify that querying an external host object through two supported interfaces preserves VBA `Is` identity across the concrete object, interface views, and nested view wrappers.
+- Verified the interface view exposes its requested static interface name while forwarding the host's concrete `VBATypeIdentity`.
+- Reviewed `QueryExternalInterface` and the external view identity forwarding methods. No runtime change was required for the covered projection path.
+- Commits: `06d902e5` (initial host identity tests), `2b04613e` (remove self-referential identity fixture), `96238674` (development log).
+- Verification pending: CI jobs continue to fail before runner allocation; the new tests have not been compiled or executed.
