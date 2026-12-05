@@ -1115,20 +1115,14 @@ func TestEqualUDTDeclarationShapeChecksFieldsRecursively(t *testing.T) {
 				"Count": String("0"), "Name": String(""),
 			}),
 		},
-		{
-			name: "foreign nested identity",
-			value: UserDefinedValueWithIdentity("Record", "project.record", map[string]Variant{
-				"Child": UserDefinedValueWithIdentity("Child", "project.other-child", map[string]Variant{"Value": Long(0)}),
-			}),
-		},
 	}
 	nestedExpected := UserDefinedValueWithIdentity("Nested", "project.nested", map[string]Variant{
 		"Child": UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{"Value": Long(0)}),
 	})
-	cases[3].value = UserDefinedValueWithIdentity("Nested", "project.nested", map[string]Variant{
+	nestedForeign := UserDefinedValueWithIdentity("Nested", "project.nested", map[string]Variant{
 		"Child": UserDefinedValueWithIdentity("Child", "project.other-child", map[string]Variant{"Value": Long(0)}),
 	})
-	if EqualUDTDeclarationShape(nestedExpected, cases[3].value) {
+	if EqualUDTDeclarationShape(nestedExpected, nestedForeign) {
 		t.Fatal("nested UDT with foreign declaration identity was accepted")
 	}
 	for _, tc := range cases[:3] {
