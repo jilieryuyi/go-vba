@@ -21,6 +21,7 @@ Implementation: `internal/interpreter/office_dispatch_fixture_test.go`.
 - [x] Add a portable EXCEPINFO representation and map SCODE / wCode plus source, description, help file, and help context into the existing HostError/HRESULTError chain.
 - [x] Add portable Automation VARTYPE conversion for scalar VBA Variants and VT_ARRAY|VT_VARIANT values, preserving array bounds and rejecting unsupported / malformed payloads.
 - [x] Add scoped Automation resource ownership with reverse-order cleanup, idempotent release, ownership transfer, and aggregated cleanup errors.
+- [x] Add a counted UTF-16 BSTR boundary codec that preserves embedded NULs and validates native length limits.
 - [ ] Implement the Windows adapter that allocates native VARIANT/BSTR/SAFEARRAY values, forwards Invoke, normalizes retval, and preserves returned object identity.
 - [x] Preserve named-vs-positional source argument origin through semantic binding and runtime dispatch projection.
 - [x] Mark the PropertyPut/PropertyPutRef assigned-value slot explicitly and expose the reserved DISPID_PROPERTYPUT value (-3) for adapters.
