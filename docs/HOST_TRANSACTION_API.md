@@ -358,3 +358,8 @@ Array references may opt into alias deduplication by implementing `HostArrayArgu
 ## 22. Distinct wrappers and stable array identity
 
 Alias identity is a storage contract, not a Go object identity. Two independently allocated Go wrapper values may represent the same Host array. If both implement `HostArrayArgumentReferenceIdentity`, their non-empty `ArgumentReferenceIdentity` and `ArrayStorageIdentity` values must match the canonical Host location identity and both wrappers must be interchangeable views of the same storage. The Session transaction path deduplicates the location and shares one array snapshot/overlay. Regression: `TestExternalSessionDeduplicatesDistinctArrayWrappersWithSameIdentity`.
+
+
+## 23. Reject invalid array alias identities before transaction negotiation
+
+An array adapter that opts into `HostArrayArgumentReferenceIdentity` must return a non-empty `ArrayStorageIdentity` equal to its `ArgumentReferenceIdentity`. An empty or mismatched value is a preflight contract violation. GoVBA rejects it before coordinator Begin or any transaction Read/Stage callback; the adapter must not rely on a later storage callback to repair an inconsistent identity. Regression: `TestExternalSessionRejectsInvalidArrayStorageIdentityBeforeTransaction`.
