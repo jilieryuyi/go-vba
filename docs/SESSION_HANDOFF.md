@@ -758,3 +758,10 @@ undefined
 - Added `TestTypedObjectUDTArrayFieldElementByRefPreservesDeclaration`: a UDT contains a typed object array; an element is passed through two ByRef procedure frames; an incompatible replacement must fail with `ErrObjectTypeMismatch` and leave the original element intact.
 - Implementation commit: `6a5a0191`; regression test commit: `04c8d21c`.
 - Verification: pending GitHub Actions; no local Go test execution was available in this workflow.
+
+
+### Nested UDT object-array coverage refinement
+
+- Extended the typed object-array-field regression through an additional containing UDT: `source.Inner.Items(0)`. This exercises recursive UDT field-cell resolution before array-element proxy creation.
+- Corrected the fixture's class type reference to use the class-name type form (without `IsObject: true`). In this AST, `IsObject` denotes the generic Object type; named class types are resolved through the registered class table. This ensures the regression actually exercises the declared class constraint rather than a late-bound generic Object slot.
+- Test refinement commit: `2f0ad389`.
