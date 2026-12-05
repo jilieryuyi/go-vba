@@ -3478,3 +3478,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add regressions for malformed scalar payloads, stray bounds, array count mismatch, unsupported typed SAFEARRAY, and excessive nesting.
 - [ ] Obtain a successful Go 1.23 CI run or execute equivalent checks in a local Go toolchain; current Actions jobs terminate without step/log metadata.
 - Next: design a first-class Automation reference-cell adapter for VT_BYREF that preserves alias identity and transactional writeback; do not unwrap ByRef into copied Variant values.
+
+
+## 2026-12-05 — Automation VT_BYREF reference cells and atomic writeback
+
+- [x] Add stable-identity AutomationReferenceCell with owned snapshots, versioning, and defensive array cloning.
+- [x] Represent VT_BYREF as an explicit AutomationValue descriptor holding a reference cell rather than an inline copied payload.
+- [x] Support typed scalar ByRef descriptors, VT_BYREF|VT_VARIANT type changes, and Variant SAFEARRAY ByRef descriptors while preserving array bounds.
+- [x] Add a multi-cell AutomationReferenceTransaction with alias deduplication, read-your-writes, staged isolation, stale-snapshot conflict detection, rollback, and atomic commit.
+- [x] Enforce typed ByRef storage contracts and reject duplicate identities assigned to distinct cells.
+- [x] Add regressions for alias identity, current-value reads, typed/Variant ByRef behavior, array bounds, transaction commit/rollback, and all-or-none conflict handling.
+- [ ] Run gofmt, focused tests, full suite, race, and vet using a functioning Go 1.23 runner; current execution environment cannot resolve github.com for local checkout.
+- Next: connect reference cells to public HostArgumentReference/VersionedHostArgumentReference adapters and the Automation Invoke descriptor; define borrowed-pointer lifetime and native COM writeback/cleanup rules.
