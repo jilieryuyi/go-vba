@@ -307,13 +307,27 @@ func (a ArrayTypeDescriptor) Erase() (ArrayTypeDescriptor, error) {
 	return next, nil
 }
 
-// ResolveReDimBounds resolves the dimension clauses of a ReDim target.
-// Omitted lower bounds use the declaring module's Option Base. This helper
-// accepts compile-time integer expressions only; runtime-bound expressions
-// must be evaluated by the execution engine before calling ArrayTypeDescriptor.ReDim.
+// ResolveReDimBounds resolves dimension clauses using the declaring
+// module's scope. Constant names (including Enum members) are evaluated using
+// the same semantic constant evaluator used by declarations and defaults.
 func (p *ProjectScopes) ResolveReDimBounds(moduleName string, dimensions []*ast.ArrayBound) ([]ArrayDimension, error) {
-	if p == nil || len(dimensions) == 0 {
-		return nil, fmt.Errorf("%w: at least one dimension is required", ErrInvalidReDim)
+	if p == nil {
+		return nil, fmt.Errorf("%w: missing project scopes", ErrInvalidReDim)
+	}
+	scope, ok := p.ModuleScope(moduleName)
+	if !ok {
+		return nil, fmt.Errorf("%w: unknown module %q", ErrInvalidReDim, moduleName)
+	}
+	return p.ResolveReDimBoundsInScope(scope, moduleName, dimensions)
+}
+
+// ResolveReDimBoundsInScope resolves bounds in the lexical scope where the
+// ReDim statement appears. This allows procedure-local constants and
+// parameters to participate in compile-time evaluation without changing the
+// module-specific Option Base default.
+func (p *ProjectScopes) ResolveReDimBoundsInScope(scope *Scope, moduleName string, dimensions []*ast.ArrayBound) ([]ArrayDimension, error) {
+	if p == nil || scope == nil || len(dimensions) == 0 {
+		return nil, fmt.Errorf("%w: scope and at least one dimension are required", ErrInvalidReDim)
 	}
 	options := p.ModuleOptions[normalizeName(moduleName)]
 	bounds := make([]ArrayDimension, 0, len(dimensions))
@@ -323,15 +337,15 @@ func (p *ProjectScopes) ResolveReDimBounds(moduleName string, dimensions []*ast.
 		}
 		lower := int64(options.Base)
 		if dimension.Lower != nil {
-			value, ok := constantIntegerExpression(dimension.Lower)
-			if !ok {
-				return nil, fmt.Errorf("%w: dimension %d lower bound is not a constant integer", ErrInvalidReDim, index+1)
+			value, err := evaluateReDimInteger(dimension.Lower, scope)
+			if err != nil {
+				return nil, fmt.Errorf("%w: dimension %d lower bound: %v", ErrInvalidReDim, index+1, err)
 			}
 			lower = value
 		}
-		upper, ok := constantIntegerExpression(dimension.Upper)
-		if !ok {
-			return nil, fmt.Errorf("%w: dimension %d upper bound is not a constant integer", ErrInvalidReDim, index+1)
+		upper, err := evaluateReDimInteger(dimension.Upper, scope)
+		if err != nil {
+			return nil, fmt.Errorf("%w: dimension %d upper bound: %v", ErrInvalidReDim, index+1, err)
 		}
 		bounds = append(bounds, ArrayDimension{Lower: lower, Upper: upper})
 	}
@@ -343,6 +357,17 @@ func (p *ProjectScopes) ResolveReDimBounds(moduleName string, dimensions []*ast.
 		return nil, fmt.Errorf("%w: %v", ErrInvalidReDim, err)
 	}
 	return bounds, nil
+}
+
+func evaluateReDimInteger(expression ast.Expression, scope *Scope) (int64, error) {
+	value, err := EvaluateConstantExpression(expression, scope)
+	if err != nil {
+		return 0, err
+	}
+	if value.Kind != ConstantInteger {
+		return 0, ErrNotConstantExpression
+	}
+	return value.Int, nil
 }
 
 // ResolveArrayTypeDescriptor resolves an AST array declaration into a
