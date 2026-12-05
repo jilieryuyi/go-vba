@@ -9159,6 +9159,6 @@ Next: extend the accessor-family matrix to validate Get return type against Prop
 - Added an integration regression with two projects, distinct direct libraries, and one shared transitive dependency. It asserts one provider call per identity, complete per-project closures, and independent snapshots.
 - Added a failure-atomicity regression proving that a missing transitive dependency leaves every project's prior Type Library slice unchanged.
 - Commits: implementation `d6673fc7756b0422f311efd4b8c90af53ed39aec`; test `35e650b147ed0d054dabdc6cf2255b50ba890622`; formatting `831161827a2ca4ac756f51dcdb16aa5748359730`; devlog `a3da67b19855874e1af959168282b4cf3c4fe935`.
-- CI status has no reported checks for the current head. The workflow requires `gofmt -l .`, `go test ./...`, and `go vet ./...` on Go 1.23. No test-pass claim is made.
+- CI run #47508724760 for the current implementation/docs head completed as failure, but the Go 1.23 job exposes `steps=[]` and the log endpoint returned empty content. The workflow's formatting, `go test ./...`, and `go vet ./...` commands therefore have no execution evidence. No test-pass or source-failure claim is made.
 
 Next: audit conflicting duplicate Type Library identities and cancellation behavior in graph resolution, then continue the host-neutral Type Library import pipeline. Preserve the boundary between the portable VBA runtime and any platform-specific COM/Office adapter.
