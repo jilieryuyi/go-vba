@@ -1,3 +1,13 @@
+## 2026-12-05 — Cover versioned array adapter panic after an unknown commit outcome
+
+- 扩展 `versionedHostArrayTestReference`，允许指定 CAS 调用在模拟底层存储已接受写入后 panic；新增 `TestHostProcedureVersionedArrayPanicWithUnknownCommitOutcomeIsNotCompensated`。
+- 测试验证：panic 被转换为 `HostArgumentAdapterPanicError` 并保留原始 cause；外层返回 `HostArgumentWriteError`；未知提交结果通过 rollback diagnostic 标记 `StorageMayBeInconsistent()`；解释器不使用旧版本 token 对当前 location 再执行 CAS 补偿；模拟存储中的新数组值与版本被保留。
+- 测试提交：`f79edf777ede025ab6803323761efce4b2a727dc`。
+- Go 1.23 Run #6263（ID `47452179717`）failure；Job `145456489369` 未返回 steps 或 logs URL。仍无可用的 CI 执行日志，且本地环境无法解析 `github.com`，因此未能运行 `gofmt`、`go test ./...`、`go vet ./...`。不能将 CI 失败归因于该测试或代码，也不能标记验收通过。
+- 下一步：补充 legacy `Write` panic（部分修改后 panic）的 best-effort 当前 location 补偿测试，并对比 versioned scalar/array 的 unknown-outcome 语义；获取可诊断 CI 日志后再处理实际失败原因。
+
+---
+
 ## 2026-12-05 — Exercise CAS failure atomicity and compensation conflict matrix
 
 - 扩展 `internal/interpreter/host_procedure_versioned_array_test.go` 的测试 Adapter，支持注入指定 CAS 调用的普通错误；新增 `TestHostProcedureVersionedArrayCASReturnedErrorDoesNotMutateLocation`，验证普通非冲突 error 返回时本次 CAS 不改变 Host 数组值、元数据和版本 token。
