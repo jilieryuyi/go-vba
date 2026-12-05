@@ -1431,11 +1431,18 @@ func TestPublicSessionRecordsLastDllErrorForVBAAndClearResetsIt(t *testing.T) {
 	if err := first.RecordLastDllError(-2147024891); err != nil {
 		t.Fatalf("record signed LastDllError: %v", err)
 	}
-	for session, want := range map[*Session]int64{
-		first:  -2147024891,
-		second: 0,
-	} {
-		value, err := session.context.Evaluate(mustParsePublicExpression(t, "Err.LastDllError"))
+	for _, session := range []*Session{first, second} {
+		if err := session.RegisterModule("ErrProbe", `Public Function ReadLastDllError() As Long
+    ReadLastDllError = Err.LastDllError
+End Function
+Public Sub ClearErr()
+    Err.Clear
+End Sub`); err != nil {
+			t.Fatalf("register Err probe: %v", err)
+		}
+	}
+	for session, want := range map[*Session]int64{first: -2147024891, second: 0} {
+		value, err := session.InvokePublicProcedure("ErrProbe", "ReadLastDllError", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1444,11 +1451,10 @@ func TestPublicSessionRecordsLastDllErrorForVBAAndClearResetsIt(t *testing.T) {
 			t.Errorf("Err.LastDllError = %d, %v; want %d", got, err, want)
 		}
 	}
-
-	if err := first.context.Execute(mustParsePublicStatements(t, "Err.Clear")); err != nil {
+	if _, err := first.InvokePublicProcedure("ErrProbe", "ClearErr", nil); err != nil {
 		t.Fatalf("Err.Clear: %v", err)
 	}
-	value, err := first.context.Evaluate(mustParsePublicExpression(t, "Err.LastDllError"))
+	value, err := first.InvokePublicProcedure("ErrProbe", "ReadLastDllError", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
