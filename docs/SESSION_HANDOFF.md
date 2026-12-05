@@ -1,3 +1,14 @@
+## 2026-12-05 — External Dispatch ByRef alias handoff
+
+- Introduced optional `runtime.DispatchReferenceIdentity` for stable, comparable alias identity across DispatchReference wrappers.
+- Interpreter-backed references return their underlying variable cell, preserving same-variable aliasing across multiple external ByRef parameters.
+- Regression test checks same-cell identity, distinct-cell separation, and cross-alias read/write visibility.
+- Commits: `3162e791b2431336a3b502b8cccd186026ffb9bb`, `0492975a1bad0075350ae8a64cf07ac8e17cbbba`, `64eaa87bf8f9722c1273eb7127ee8fdfe017bdd8`, `0cd5248c2dbab8299dff86856bcc71f1cc1cd498`.
+- Tests have not been confirmed passing: Actions runs continue to fail without job step/log data, and no local Go test run was performed.
+- Next: add end-to-end aliased ByRef external Dispatch tests and define error-time write-back semantics.
+
+---
+
 ## 2026-12-05 — COM activation HRESULT handoff
 
 - Added `E_NOINTERFACE` → VBA 430 and `REGDB_E_CLASSNOTREG` → VBA 429, including error catalog metadata.
