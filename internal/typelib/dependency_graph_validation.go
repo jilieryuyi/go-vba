@@ -13,7 +13,22 @@ import (
 // The graph must have been built for this library's exact identity. The
 // receiver remains the authoritative root snapshot; only referenced
 // libraries are served from the graph.
-func (l *Library) ValidateWithDependencyGraph(ctx context.Context, graph *DependencyGraph) error {
+// ValidateWithProvider captures the complete declared dependency closure once,
+// then performs all cross-library validation against those stable snapshots.
+// This prevents a mutable Provider from returning different metadata for
+// repeated references during one validation pass.
+func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) error {
+	if l == nil {
+		return fmt.Errorf("type library validator: library is nil")
+	}
+	graph, err := BuildDependencyGraph(ctx, provider, l)
+	if err != nil {
+		return err
+	}
+	return l.ValidateWithDependencyGraph(ctx, graph)
+}
+
+// ValidateWithDependencyGraph validates this library against a previously
 	if l == nil {
 		return fmt.Errorf("type library graph validator: library is nil")
 	}
@@ -32,7 +47,7 @@ func (l *Library) ValidateWithDependencyGraph(ctx context.Context, graph *Depend
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return l.ValidateWithProvider(ctx, dependencyGraphProvider{graph: graph})
+	return l.validateWithProvider(ctx, dependencyGraphProvider{graph: graph})
 }
 
 type dependencyGraphProvider struct {
