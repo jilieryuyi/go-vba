@@ -330,3 +330,13 @@ The external conformance suite now tests both returned Close errors and Close pa
 
 ---
 
+
+
+## 36. Cancellation semantics for array transaction callbacks
+
+The invocation context is passed to ReadArray and StageArray. An adapter should check `ctx.Err()` before beginning expensive work and before accepting staged data. If cancellation occurs during either operation, it should return the context error and leave the transaction overlay unchanged for that operation. The interpreter then rolls back the still-active transaction and closes it using its cleanup path.
+
+The external conformance suite cancels the invocation context from inside each array callback. It verifies that `context.Canceled` remains discoverable, no mixed scalar/array values or versions are published, and Rollback and Close each occur exactly once. Cleanup must remain possible after cancellation; the interpreter uses a cancellation-independent context for Rollback.
+
+---
+
