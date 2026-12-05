@@ -28,3 +28,11 @@ GitHub Actions runner allocation has not been reliable in this environment. The 
 - A returned child object is assigned from `widget.Child` and successfully dispatched through `IChild.Ping`; `widget.OptionalChild` returns `Nothing` and remains comparable with `Is Nothing`.
 - Test commit: `e81848a9`.
 - Verification remains pending until a GitHub Actions runner starts or a local Go test run is available.
+
+
+## Invalid host return rejection
+
+- Extended the return-projection integration test with a host child object that does not advertise the declared `IChild` interface.
+- The VBA assignment from `widget.GetInvalidChild()` must fail with `ErrInvalidInterfaceImplementation`; the runtime must not silently expose the concrete object under an interface type it does not implement.
+- Test commit: `f6f57de5`.
+- Verification remains pending; this change has not been compiled or executed in a Go test run.
