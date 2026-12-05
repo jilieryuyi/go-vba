@@ -3270,9 +3270,9 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		if typeErr != nil {
 			return typeErr
 		}
-		layout, exists := c.udtLayouts[normalizeIdentifier(typeName)]
+		layout, exists := c.registeredVBAUDTLayout(current)
 		if !exists {
-			return fmt.Errorf("Get: UDT %s has no explicitly registered byte layout", typeName)
+			return fmt.Errorf("Get: UDT %s has no explicitly registered byte layout for its declaration identity", typeName)
 		}
 		udtLayout = &layout
 	} else if current.Kind() == runtime.ArrayKind && cell.arrayElementDefault.Kind() == runtime.UserDefinedKind {
@@ -3283,9 +3283,9 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		if typeErr != nil {
 			return typeErr
 		}
-		layout, exists := c.udtLayouts[normalizeIdentifier(typeName)]
+		layout, exists := c.registeredVBAUDTLayout(cell.arrayElementDefault)
 		if !exists {
-			return fmt.Errorf("Get: UDT array element %s has no explicitly registered byte layout", typeName)
+			return fmt.Errorf("Get: UDT array element %s has no explicitly registered byte layout for its declaration identity", typeName)
 		}
 		udtArrayLayout = &layout
 	}
