@@ -1,3 +1,13 @@
+## 2026-12-06 — Imported UDT fixed-array field scope
+
+- Fixed `ResolveUDTFieldPath` in `internal/semantic/type_members.go`: array field descriptors now use `field.DeclarationScope` through `ResolveArrayTypeDescriptorInScope` when declaration provenance is available. This is required for imported UDTs because the source module is not necessarily present in the consuming project's `ProjectScopes.Modules`.
+- Added `TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope` in `internal/semantic/project_references_test.go`, covering an imported public UDT with a fixed array bound based on a source-module Const plus arithmetic, and asserting field provenance and computed shape.
+- Commits: implementation `a08edb00`; test `82b2eb4c`.
+- Actions run `47579545112` completed as failure, but both jobs expose `steps=null` and no logs; this is not evidence of a source/test failure. No local Go test, gofmt, or vet execution is claimed.
+- Next: audit imported UDT fields whose element type is another imported UDT, since array descriptor element-type resolution still accepts a module name rather than a declaration scope. Then cover imported Enum constants and UDT array index checks using resolved constant expressions.
+
+---
+
 ## 2026-12-06 — Fixed array declaration constant expressions
 
 - Updated `ProjectScopes.ResolveArrayTypeDescriptor` and added `ResolveArrayTypeDescriptorInScope` in `internal/semantic/types.go`; fixed-array bounds now use the shared `EvaluateConstantExpression` path in the declaration's lexical scope.
