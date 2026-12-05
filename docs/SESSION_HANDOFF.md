@@ -1,6 +1,6 @@
 ## 2026-12-05 — Structured external ByRef write-back errors
 
-- Added public `runtime.ErrDispatchReferenceWrite` so Host adapters can distinguish caller-reference write-back failures from their own invocation failures using `errors.Is`.
+- Added `runtime.ErrDispatchReferenceWrite` so The interpreter can distinguish caller-reference write-back failures from their own invocation failures using `errors.Is`.
 - `externalVariableReference.Write` now wraps declared-type conversion, object-assignment, and storage-proxy write errors with the sentinel while preserving the underlying cause and variable name.
 - The typed `[out] Long` regression now asserts the structured error identity and confirms the caller's previous value remains unchanged after failed conversion.
 - This does not add rollback: successful writes remain immediate, and a failed later host operation does not undo earlier successful ByRef writes.
@@ -21,7 +21,7 @@
 - Added `TestExternalOutDispatchUsesCallerDeclaredTypeOnWriteback` with convertible and invalid output values.
 - The fake Automation adapter verifies that a Type Library `[out] Long ByRef` parameter receives `Empty` on entry while retaining a live caller reference.
 - A returned String `42` is converted by the caller's declared VBA Long variable and stored as 42. A non-numeric String fails at `DispatchReference.Write`; the caller value remains 7.
-- Clarified the public runtime `DispatchReference` contract: caller-declared type/object/declaration rules apply; failed conversion does not publish a partial value; successful writes remain immediate if the host call later fails.
+- Clarified the runtime-level `DispatchReference` contract: caller-declared type/object/declaration rules apply; failed conversion does not publish a partial value; successful writes remain immediate if the host call later fails.
 - This is committed regression coverage and contract documentation. No test execution is claimed until a Go 1.23 runner completes the suite with usable logs.
 - Next: cover Optional `[out]` omission versus an explicitly supplied `Missing`, then exercise `[out]` conversion and ByRef failure behavior through parsed VBA procedures and `On Error Resume Next`.
 
