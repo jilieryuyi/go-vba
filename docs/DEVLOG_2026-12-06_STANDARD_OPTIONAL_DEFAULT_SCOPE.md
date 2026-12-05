@@ -1,0 +1,29 @@
+# Standard-module Optional default scope integration — 2026-12-06
+
+## Change
+
+Added `TestStandardProcedureOptionalDefaultUsesDeclaringModuleVariableScope` to `internal/interpreter/standard_procedure_argument_integration_test.go`.
+
+The test exercises a real standard-module procedure call rather than invoking the binding helper directly:
+
+- The declaring standard module owns a module-level `seed` variable.
+- A module procedure initializes that variable to 40.
+- The caller's root scope declares a same-named `seed` with value 7.
+- The omitted Optional default is `seed + 2`.
+- The call must return 42, preserve the caller's value 7, and leave the declaring module's value at 40.
+
+This complements the existing constant-scope test and the class-instance Optional-default scope tests. It checks the actual invocation route, name shadowing, and restoration of caller-visible state.
+
+## Verification
+
+- Commit: `5395a17141489202aba1d4e4df75332e160042dd`.
+- GitHub Actions must be checked for this commit.
+- No local `go test` execution was available in this workflow; do not report the new test as passing until CI actually runs it.
+- Recent Actions runs have failed before job execution: jobs report no runner allocation and no steps. This is an infrastructure blocker, not evidence of a Go compile or assertion failure.
+
+## Next
+
+1. Check whether the new integration test is actually executed by Actions; distinguish runner-allocation failures from test failures.
+2. Add equivalent scope coverage for referenced/project modules and nested procedure calls where declaration ownership differs from the active caller.
+3. Review restoration of `Variables`, `Options`, and `currentModule` on evaluation errors and panics; keep restoration guaranteed by defer.
+4. Continue the VBA runtime roadmap. Office object-model integration remains deferred to the host-adapter layer and must not duplicate the existing Go Office kernel.
