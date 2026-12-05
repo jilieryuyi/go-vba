@@ -2589,3 +2589,34 @@ func TestProcedureLabelsRejectCaseInsensitiveDuplicatesBeforeExecution(t *testin
 		t.Fatalf("result = %v; duplicate labels must be rejected before execution", value)
 	}
 }
+
+
+func TestGoToFromNestedForBodyExitsLoopAndTargetsProcedureLabel(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"i", "visited"} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"For i = 1 To 3\n" +
+			"If i = 2 Then\nGoTo Finished\nEnd If\n" +
+			"visited = visited + 1\nNext i\n" +
+			"Finished:\nvisited = visited + 10",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoTo from loop body: %v", err)
+	}
+	for name, want := range map[string]int64{"visited": 11, "i": 2} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Errorf("%s = %v, want %d", name, value, want)
+		}
+	}
+	if ctx.executeDepth != 0 {
+		t.Errorf("executeDepth = %d after GoTo, want 0", ctx.executeDepth)
+	}
+}
