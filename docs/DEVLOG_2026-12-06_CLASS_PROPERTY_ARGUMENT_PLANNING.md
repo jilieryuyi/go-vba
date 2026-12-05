@@ -20,4 +20,4 @@ Added a property setter preflight test verifying that positional-after-named ind
 
 ## Verification
 
-No local Go execution was available. Actions have historically reported failures without step/log metadata; inspect the latest workflow run after these commits. Do not claim tests passed unless a runner provides successful results.
+Go 1.23.2 is installed in the execution environment, but the repository could not be cloned because outbound DNS/network access to github.com is unavailable; therefore tests were not run locally. Actions run `47545865954` failed within two seconds with both jobs showing `runner_id: 0` and `steps: []`, so the jobs did not reach a test step. This is not evidence of a source test failure, but verification remains pending.
