@@ -1,3 +1,13 @@
+## 2026-12-06 — Nested UDT mixed ByRef aliases and ByVal snapshot
+
+- Added `TestNestedUDTFieldByRefAliasesRemainLiveBesideByValSnapshot` in `internal/interpreter/udt_nested_field_mixed_byref_byval_test.go`.
+- One nested UDT field is supplied twice ByRef and once ByVal. The test checks that the two ByRef parameters continue to address the same caller field (final value 6 from initial value 2), while the ByVal copy can be changed and observed locally (102) without writing back to the caller field.
+- Test commit: `b837ccf2`; devlog: `docs/devlog/DEVLOG_2026-12-06_NESTED_UDT_MIXED_BYREF_BYVAL.md`.
+- No production runtime change and no local Go test execution in this pass. CI verification is pending; do not mark the test passed without actionable runner logs.
+- Next: verify the focused test, then extend mixed alias coverage to nested UDT fields inside UDT arrays and ByVal UDT snapshots.
+
+---
+
 
 ## 2026-12-06 — Nested UDT field ByRef alias forwarding
 
