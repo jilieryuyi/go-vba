@@ -7141,3 +7141,14 @@
 - 代码提交：`95ad40470e2d948f6ecceb0bc76073c6803ae7f9`、`603671c9c619c85aaa55199ac6996ab45a99aa0f`、`3f77d9e8a23de945e64d5ec424f03654c2203549`；文档提交：`9619f89e6172b98c01eb6071140f98a1cddcf751`、`de81be9dc0706593e62044b943c09e298def10ef`。
 - 新测试提交对应 Go 1.23 Run #6302（ID `47455000591`）仍在 Runner 分配前失败：Job `145466091085` 的 `runner_id=0`、`steps=[]`，约 2 秒结束。未运行 gofmt/编译/测试；本地无 Go 工具链，不能宣称通过。
 - 下一步：重构 public capability adapter composition，随后公开 `ArrayStorageIdentity` 和 `VersionedArrayArgumentReference`，并补 ReDim/Preserve、rollback、CAS conflict 与多 wrapper alias 集成测试。
+
+
+## 2026-12-05 — Public Versioned Host Array capability
+
+- 新增 `HostArrayArgumentReferenceIdentity`：公开数组 `ArrayStorageIdentity()`；要求与 `ArgumentReferenceIdentity()` 返回相同非空稳定身份。
+- 新增 `VersionedHostArrayArgumentReference`：公开原子 `ReadArrayWithMetadataAndVersion` 与失败原子 `CompareAndWriteArray`。跨 public/internal 边界对 Value 和元数据做 Clone/转换，读取元数据先执行 runtime Validate。
+- 新增数组专用组合适配器，支持 Array metadata + ArrayStorageIdentity + Versioned Array CAS 同时存在，并保持内部接口 method set；不再通过只嵌入基础 `runtime.ArgumentReference` 的外层 decorator 抹掉已添加的能力。
+- 新增 `TestPublicSessionInvokesProcedureWithVersionedHostArrayByRef`：覆盖 `ReDim Preserve`、bounds 更新、元素写入、原子快照一次及 CAS 一次。
+- 当前仍未实现 Array 与 scalar Lease、TransactionIdentity、Versioned Scalar 的跨类型组合；下一轮应继续做组合层，并增加版本冲突/空 token/别名 wrapper/回滚测试。
+- 代码提交：`e9d38a8a2c47678746163c06033a071d8e2f6273`、`096c81c38166dfea4178958128f8712d7b030dc5`、`ff548c83d41eb0d1f170c7ef3ac74ac6de9e84fd`、`be53eef9aa572f30fe14580f6e996691884eafbc`；文档提交：`3160d409d9c07aef82db49a07a6739cc74feef5a`。
+- 新增 `docs/DEVLOG_2026-12-05_PUBLIC_VERSIONED_HOST_ARRAY.md`；继续保持测试验证状态准确，未实际执行 Go 测试时不得宣称通过。
