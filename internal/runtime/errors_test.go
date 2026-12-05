@@ -8,6 +8,7 @@ import (
 func TestErrorCatalogIncludesArgumentAndObjectErrors(t *testing.T) {
 	cases := map[int]string{
 		424: "ObjectRequired",
+		429: "ActiveXComponentCantCreateObject",
 		430: "ClassDoesNotSupportAutomation",
 		438: "ObjectDoesNotSupportMember",
 		440: "AutomationError",
@@ -101,6 +102,8 @@ func TestVBAErrorNumberFromHRESULT(t *testing.T) {
 		{name: "VBA facility type mismatch", value: -2146828267, want: 21, ok: true}, // 0x800A0015
 		{name: "Automation type mismatch", value: -2147352571, want: 13, ok: true}, // 0x80020005
 		{name: "Automation overflow", value: -2147352566, want: 6, ok: true}, // 0x8002000A
+		{name: "COM interface unavailable", value: -2147467262, want: 430, ok: true}, // 0x80004002 E_NOINTERFACE
+		{name: "COM class not registered", value: -2147221164, want: 429, ok: true}, // 0x80040154 REGDB_E_CLASSNOTREG
 		{name: "Automation unknown interface", value: -2147352575, want: 430, ok: true}, // 0x80020001
 		{name: "Automation bad variant type", value: -2147352568, want: 458, ok: true}, // 0x80020008
 		{name: "Automation exception", value: -2147352567, want: 440, ok: true}, // 0x80020009
