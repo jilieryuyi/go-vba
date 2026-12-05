@@ -44,8 +44,15 @@ func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []Ho
 			return nil, fmt.Errorf("sample Host transaction descriptor for argument %d: %w", inputIndex+1, err)
 		}
 		if isNilHostTransactionCoordinator(descriptor.Coordinator) || descriptor.CoordinatorID == "" || descriptor.DomainIdentity == "" ||
-			descriptor.Location.Identity == "" || descriptor.Location.Handle == nil {
+			descriptor.Location.Identity == "" || isNilHostTransactionHandle(descriptor.Location.Handle) {
 			return nil, fmt.Errorf("%w: incomplete Host transaction descriptor for argument %d", ErrUnsupportedArgument, inputIndex+1)
+		}
+		coordinatorIdentity, identityErr := sampleHostTransactionCoordinatorIdentity(descriptor.Coordinator)
+		if identityErr != nil {
+			return nil, fmt.Errorf("sample Host transaction coordinator identity for argument %d: %w", inputIndex+1, identityErr)
+		}
+		if coordinatorIdentity != descriptor.CoordinatorID {
+			return nil, fmt.Errorf("%w: Host transaction coordinator identity mismatch for argument %d", ErrUnsupportedArgument, inputIndex+1)
 		}
 		if len(parameters[parameterIndex].Dimensions) != 0 || parameters[parameterIndex].IsArray {
 			return nil, fmt.Errorf("%w: Host array transaction descriptors require the combined array transaction contract", ErrUnsupportedArgument)
@@ -112,7 +119,7 @@ func beginHostArgumentTransaction(descriptors map[int]runtime.HostArgumentTransa
 	if err != nil {
 		return nil, fmt.Errorf("begin Host ByRef transaction: %w", err)
 	}
-	if tx == nil {
+	if isNilHostArgumentTransaction(tx) {
 		return nil, fmt.Errorf("%w: Host transaction coordinator returned nil transaction", ErrUnsupportedArgument)
 	}
 	scope := &hostArgumentTransactionScope{transaction: tx, locations: make(map[int]runtime.HostArgumentTransactionLocation, len(descriptors))}
@@ -186,6 +193,35 @@ func (s *hostArgumentTransactionScope) finish(primary error) error {
 func isNilHostTransactionCoordinator(coordinator runtime.HostArgumentTransactionCoordinator) bool {
 	if coordinator == nil { return true }
 	value := reflect.ValueOf(coordinator)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
+}
+
+func sampleHostTransactionCoordinatorIdentity(coordinator runtime.HostArgumentTransactionCoordinator) (identity string, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction coordinator Identity panicked: %v", recovered) }
+	}()
+	return coordinator.Identity(), nil
+}
+
+func isNilHostTransactionHandle(handle any) bool {
+	if handle == nil { return true }
+	value := reflect.ValueOf(handle)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
+}
+
+func isNilHostArgumentTransaction(transaction runtime.HostArgumentTransaction) bool {
+	if transaction == nil { return true }
+	value := reflect.ValueOf(transaction)
 	switch value.Kind() {
 	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
 		return value.IsNil()
