@@ -1,3 +1,12 @@
+## 2026-12-05 — Partial Begin failure cleanup
+
+- `beginHostArgumentTransaction` now handles the unusual but legal Go return shape `(nonNilTransaction, err)`: it calls Close exactly once to release partially initialized resources, skips Rollback because Begin did not complete, and preserves the original error while joining Close failure.
+- Added fake-coordinator controls and `TestHostProcedureClosesPartiallyInitializedTransactionWhenBeginReturnsError`.
+- Expected lifecycle: Begin=1, Rollback=0, Close=1; Host storage remains unchanged and `errors.Is(err, beginErr)` remains true.
+- Tests were committed but not executed locally; verify with Go 1.23 and CI when a runner is available.
+
+---
+
 ## 2026-12-05 — Commit panic cleanup regression
 
 - Added a Commit-panic path to the transaction fake and `TestHostProcedureCommitPanicDoesNotRollbackAndClosesTransaction`.
