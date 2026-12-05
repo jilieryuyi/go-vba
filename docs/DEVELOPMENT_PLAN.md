@@ -3306,3 +3306,17 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Add deterministic fixture corpus and import/clone/normalized-serialization round-trip assertions.
 - [ ] Restore a functioning CI runner and execute gofmt, `go test ./...`, and `go vet ./...`.
 - Test commit: `3c21cda47c85df717aaf66e7edec1cdad62758ae`.
+
+
+## 2026-12-05 — Versioned TypeLib snapshot serialization
+
+- [x] Add schema-versioned portable JSON snapshot encoding/decoding.
+- [x] Validate models before serialization and after deserialization.
+- [x] Preserve concrete scalar value types instead of degrading JSON numbers to float64.
+- [x] Preserve nil default presence and representative TypeLib metadata across round trips.
+- [x] Reject unsupported opaque payloads, malformed/unknown tags, unknown schema versions, and trailing JSON.
+- [ ] Add a checked-in fixture corpus for Office-style TypeLib structures and cross-library references.
+- [ ] Add fixture import → serialize → deserialize → provider-aware validation round-trip tests.
+- [ ] Define explicit portable Automation VARIANT value tags (Empty/Null/Error/Currency/Decimal/SAFEARRAY).
+- [ ] Execute gofmt, focused/full tests, race, and vet on a functioning runner.
+- Commits: `6dad2d8`, `1830e43`, `fed4853`, `32c55aa`.
