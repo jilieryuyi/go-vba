@@ -1,3 +1,15 @@
+## 2026-12-05 — [out] / [in,out] Dispatch boundary handoff
+
+- `[out]` non-retval parameters are now passed to host adapters with `Value = Empty`; their `DispatchReference` is retained for output. This prevents the previous VBA variable value from being misrepresented as an input.
+- `[in,out]` keeps its current Variant value plus the caller reference.
+- Type-library validation, semantic binding, and dispatch request building reject ordinary `[out]` / `[in,out]` parameters without `ByReference`. Hidden retval and LCID slots are exempt.
+- Tests cover out value isolation, reference preservation, inout input preservation, and invalid direction flags.
+- Commits: `eb56ba1e239fae61c624b834275981aad02c1e30`, `8170166e5a5e1b1c23a904cac773063d1639b472`, `4cfcb52193f60e10e546c2a6ff9b84fd4a593088`, `cd03685ea2065669275d57838f3ed65b2010aa1e`, `fdb134df04fe13d0cfe51ba4fc41e669f3710fb6`, `275058fe6530882221ba78b7223333c09555ad0d`, `438600ffd6b474070f668ba90f4a8a4dec377103`.
+- Validation not confirmed: no local test execution and recent Actions jobs have no accessible step/log output.
+- Next: optional `[out]`/Missing semantics, typed caller-variable write-back, and conversion failures.
+
+---
+
 ## 2026-12-05 — External Dispatch ByRef failure semantics handoff
 
 - Contract clarified: DispatchReference writes are immediate, not staged. A host write performed before returning an error or panicking remains visible to VBA. There is no interpreter rollback. Adapters needing atomicity must stage changes themselves.
