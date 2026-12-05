@@ -1,3 +1,14 @@
+## 2026-12-05 — Array and partial-Begin panic handoff
+
+- Added ReadArray and StageArray panic injection to the external fake adapter and public Session tests for both.
+- StageArray test mutates both a scalar and an array in VBA, then panics during array staging; it asserts scalar value/version, array value/bounds/default metadata, and lifecycle remain unchanged/cleaned.
+- Added Begin returning partial transaction + error with Close panic; verifies Begin and Close panic error identities, no Rollback, exactly one Close.
+- Commit: `e4520d0ec31bae13eb46ef40aada73b5e5eb6490`.
+- Run #7027 was queued; inspect its Go 1.23 job and logs before claiming validation.
+- Next: test partial Begin with returned Close error as well as panic; audit array metadata cloning and context cancellation at array staging; run targeted and full Go test/race/vet gates on a functioning runner.
+
+---
+
 ## 2026-12-05 — Adapter panic containment handoff
 
 - Added tests: Read panic + Rollback panic + Close panic in one invocation; Stage panic with rollback and close.
