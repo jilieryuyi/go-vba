@@ -1,3 +1,14 @@
+## 2026-12-05 — Cover rollback failure combined with lease release failure
+
+- 新增 `TestHostProcedureReportsInconsistentStorageWhenRollbackAndLeaseReleaseFail`，模拟第一个 Host location 提交成功、第二个 location 写入失败、第一个 location 补偿也失败、随后 lease release 失败。
+- 验证最终聚合错误保留 primary write error、rollback error、lease release error 三类原因；`HostArgumentWriteError.StorageMayBeInconsistent()` 为 true；`HostArgumentLeaseReleaseError.WritesCommitted` 为 false（事务没有全部提交）；所有 lease 仍被释放；未成功补偿的 Host 值保持为已提交值，不伪报恢复成功。
+- 测试提交：`52bb81a21a74c0eaf2a1851a6d9d8f5d145315f1`。
+- 前一测试提交 `359a2d7fab6f9d00f08944d31343243898a0e8a0` 的 Go 1.23 Run #6271（ID `47452594677`）failure；Job `145457912437` 没有 steps/logs URL，日志下载返回 `404 BlobNotFound`。这不能确定失败阶段或原因。新提交 `52bb81a` 的 workflow run 尚未出现在查询结果中。
+- 本地环境仍无法拉取仓库/运行 Go 工具链；尚未执行 `gofmt`、`go test ./...`、`go vet ./...`。不宣称测试通过。
+- 下一步：获取可诊断 CI 日志或可用 Go 1.23 环境；审查 `HostArgumentLeaseReleaseError.WritesCommitted` 的命名与语义是否应明确为“全部 Host stages 已提交”，并为 rollback panic、lease release panic 的组合补充一致性断言。
+
+---
+
 ## 2026-12-05 — Aggregate Host write failure, rollback, and lease release failure
 
 - 扩展 `leaseAwareHostReference` 测试替身，支持按写入序号注入 Host Write 错误；新增 `TestHostProcedureAggregatesWriteRollbackAndLeaseReleaseFailures`。
