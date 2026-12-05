@@ -17,16 +17,14 @@ var (
 	procSysFreeString     = oleaut32.NewProc("SysFreeString")
 )
 
-// NativeAutomationBSTR owns one native BSTR allocation. It is available only
-// on Windows; use AutomationBSTR for portable UTF-16 data.
+// NativeAutomationBSTR owns one native BSTR allocation.
 type NativeAutomationBSTR struct {
-	mu  sync.Mutex
-	ptr uintptr
+	mu   sync.Mutex
+	ptr  uintptr
 	done bool
 }
 
-// AllocNativeAutomationBSTR allocates a BSTR with an explicit UTF-16 length.
-// Embedded NUL code units are preserved by SysAllocStringLen.
+// AllocNativeAutomationBSTR allocates a counted UTF-16 BSTR.
 func AllocNativeAutomationBSTR(value AutomationBSTR) (*NativeAutomationBSTR, error) {
 	if err := value.ValidateLength(); err != nil {
 		return nil, err
@@ -49,8 +47,7 @@ func AllocNativeAutomationBSTR(value AutomationBSTR) (*NativeAutomationBSTR, err
 	return &NativeAutomationBSTR{ptr: ptr}, nil
 }
 
-// Pointer returns the native BSTR pointer for a synchronous native call.
-// The caller must not free it or retain it beyond this value's lifetime.
+// Pointer returns the native BSTR pointer for a synchronous call.
 func (value *NativeAutomationBSTR) Pointer() uintptr {
 	if value == nil {
 		return 0
@@ -60,7 +57,7 @@ func (value *NativeAutomationBSTR) Pointer() uintptr {
 	return value.ptr
 }
 
-// AutomationBSTR copies the full native BSTR payload using SysStringLen.
+// AutomationBSTR copies the full counted native BSTR payload.
 func (value *NativeAutomationBSTR) AutomationBSTR() (AutomationBSTR, error) {
 	if value == nil {
 		return AutomationBSTR{}, nil
@@ -82,8 +79,7 @@ func (value *NativeAutomationBSTR) AutomationBSTR() (AutomationBSTR, error) {
 	return AutomationBSTR{Units: units}, nil
 }
 
-// Register adds this allocation to a resource scope. Close remains safe to
-// call directly; the scope's later cleanup becomes an idempotent no-op.
+// Register adds this allocation to a resource scope.
 func (value *NativeAutomationBSTR) Register(scope *AutomationResourceScope) error {
 	if value == nil {
 		return fmt.Errorf("nil native BSTR")
@@ -120,10 +116,8 @@ func (value *NativeAutomationBSTR) Close() error {
 	return nil
 }
 
- 
-// TransferToVariant transfers this BSTR allocation to a native VARIANT. The
-// caller must immediately store the returned pointer in a VT_BSTR VARIANTARG;
-// VariantClear then becomes responsible for freeing it.
+// TransferToVariant transfers BSTR ownership to a native VARIANTARG.
+// VariantClear becomes responsible for releasing the transferred allocation.
 func (value *NativeAutomationBSTR) TransferToVariant() (uintptr, error) {
 	if value == nil {
 		return 0, fmt.Errorf("nil native BSTR")
