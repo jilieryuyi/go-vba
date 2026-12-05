@@ -3004,3 +3004,66 @@ func TestInvokePublicProcedureEvaluatesOptionalDefaultInDeclaringModuleScope(t *
 		t.Fatalf("Optional default = %d, want declaring-module constant 7", got)
 	}
 }
+
+
+func TestReferencedProjectOptionalDefaultUsesTargetModuleAfterNestedCall(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "OptionalDefaults",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{
+				Name: "seed", Type: longType,
+			}}},
+			procedure("SetSeed", ast.SubProcedure, []*ast.Parameter{{
+				Name: "value", Passing: ast.ByVal, Type: longType,
+			}}, nil, "seed = value"),
+			procedure("ReadSeed", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Long"}, "ReadSeed = seed"),
+			procedure("DefaultValue", ast.FunctionProcedure, []*ast.Parameter{{
+				Name: "fallback", Passing: ast.ByVal, Optional: true,
+				Default: parseExpressionForContext("ReadSeed() + seed"),
+				Type: longType,
+			}}, longType, "DefaultValue = fallback"),
+		},
+	}
+	if err := target.RegisterModule(module); err != nil {
+		t.Fatalf("register referenced project module: %v", err)
+	}
+	if err := target.Execute(parseStatementsForContext("OptionalDefaults.SetSeed 40")); err != nil {
+		t.Fatalf("initialize referenced project module: %v", err)
+	}
+
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatalf("register project reference: %v", err)
+	}
+	if err := caller.DeclareVariable("seed", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	result, err := caller.InvokeReferencedPublicProcedure("Lib", "OptionalDefaults", "DefaultValue", nil)
+	if err != nil {
+		t.Fatalf("invoke referenced Optional default: %v", err)
+	}
+	if got, convErr := runtime.Convert(result, runtime.LongKind); convErr != nil {
+		t.Fatal(convErr)
+	} else if number, _ := got.Int64(); number != 80 {
+		t.Fatalf("referenced Optional default = %v, want 80 from target module seed 40", result)
+	}
+
+	callerSeed, err := caller.Resolve("seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, convErr := callerSeed.Int64(); convErr != nil || got != 7 {
+		t.Fatalf("caller seed after referenced call = %v, %v; want 7", callerSeed, convErr)
+	}
+	targetSeed, err := target.Evaluate(parseExpressionForContext("OptionalDefaults.ReadSeed()"))
+	if err != nil {
+		t.Fatalf("read target module after invocation: %v", err)
+	}
+	if got, convErr := targetSeed.Int64(); convErr != nil || got != 40 {
+		t.Fatalf("target module seed after invocation = %v, %v; want 40", targetSeed, convErr)
+	}
+}
