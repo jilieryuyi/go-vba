@@ -685,3 +685,62 @@ func TestImportLibraryPreservesLibraryAndTypeVisibilityMetadata(t *testing.T) {
 		t.Fatalf("clone lost visibility/default metadata: type=%#v member=%#v", clonedType, clonedMember)
 	}
 }
+
+
+func TestImportLibraryNormalizesAndValidatesParameterFlags(t *testing.T) {
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{PARAM-FLAGS}", Version: "1", LCID: "0"},
+		Name: "ParameterFlags",
+		Types: []TypeDescriptor{{
+			Name: "IAutomation", Kind: KindInterface,
+			Members: []FunctionDescriptor{{
+				Name: "Transform", Kind: MemberMethod, InvokeKind: InvokeMethod,
+				Parameters: []ParameterDescriptor{
+					{
+						Name: "value", Type: "Variant", ByReference: true,
+						ParamFlags: ParamFlagIn | ParamFlagOut, HasParamFlags: true,
+					},
+					{
+						Name: "caption", Type: "String", ByReference: true,
+						ParamFlags: ParamFlagIn | ParamFlagOptional | ParamFlagHasDefault,
+						HasParamFlags: true, Default: "untitled",
+					},
+					{
+						Name: "result", Type: "Long", ByReference: true,
+						ParamFlags: ParamFlagOut | ParamFlagRetval, HasParamFlags: true,
+					},
+					{
+						Name: "locale", Type: "Long",
+						ParamFlags: ParamFlagIn | ParamFlagLCID, HasParamFlags: true,
+					},
+				},
+			}},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("ImportLibrary: %v", err)
+	}
+	member, ok := library.Types[0].FindMember("Transform")
+	if !ok { t.Fatal("Transform member missing") }
+	parameters := member.Parameters
+	if parameters[0].Direction != DirectionInOut || !parameters[0].ByReference {
+		t.Fatalf("in/out parameter normalization = %#v", parameters[0])
+	}
+	if parameters[1].Direction != DirectionIn || !parameters[1].Optional ||
+		!parameters[1].HasDefault || parameters[1].Default != "untitled" {
+		t.Fatalf("optional/default parameter normalization = %#v", parameters[1])
+	}
+	if parameters[2].Direction != DirectionOut || !parameters[2].IsRetval {
+		t.Fatalf("retval parameter normalization = %#v", parameters[2])
+	}
+	if parameters[3].Direction != DirectionIn || !parameters[3].IsLCID {
+		t.Fatalf("LCID parameter normalization = %#v", parameters[3])
+	}
+
+	parameters[0].Direction = DirectionIn
+	member.Parameters = parameters
+	library.Types[0].Members[0] = member
+	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "conflicts with PARAMFLAGS direction") {
+		t.Fatalf("Validate error = %v, want PARAMFLAGS direction conflict", err)
+	}
+}
