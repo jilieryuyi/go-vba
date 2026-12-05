@@ -410,6 +410,9 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx co
 	if identityErr != nil {
 		return runtime.Variant{}, updated, identityErr
 	}
+	if aliasShapeErr := validateHostArgumentAliasShapes(parameters, positions, argumentIdentity); aliasShapeErr != nil {
+		return runtime.Variant{}, updated, aliasShapeErr
+	}
 	transactionDescriptors, transactionDescriptorErr := snapshotHostArgumentTransactions(parameters, supplied, positions, argumentIdentity)
 	if transactionDescriptorErr != nil {
 		return runtime.Variant{}, updated, transactionDescriptorErr
