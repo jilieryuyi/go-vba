@@ -318,3 +318,15 @@ External Session conformance coverage now includes ReadArray panic, StageArray p
 
 ---
 
+
+
+## 35. Array transaction copy isolation and partial Begin errors
+
+Array transaction implementations must detach mutable data at both boundaries. A ReadArray result must not expose the transaction's internal snapshot. StageArray must take ownership of a cloned value and cloned metadata before returning; later mutation by the caller must not alter the staged overlay. This includes array bounds and element-default metadata.
+
+When Begin returns a partial transaction handle and an error, Close is the only cleanup callback. A returned Close error is joined with the Begin error and must preserve both error identities. Rollback is not called because Begin did not establish an active transaction.
+
+The external conformance suite now tests both returned Close errors and Close panics for partial Begin, as well as ReadArray/StageArray clone isolation. These tests still require execution on a functioning Go toolchain.
+
+---
+
