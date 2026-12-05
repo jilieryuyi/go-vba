@@ -1121,3 +1121,45 @@ End Sub`
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+
+func TestExternalHostAdapterSessionConvertsStagePanicAndRollsBack(t *testing.T) {
+	stagePanic := errors.New("injected Stage panic")
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(10)},
+		versions: map[string]uint64{"doc:cell:A1": 1},
+		stagePanic: stagePanic,
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	reference := &conformanceReference{coordinator: coordinator, domain: "document-1", location: location}
+
+	session := govba.NewSession()
+	source := `Public Sub ChangeValue(ByRef value As Long)
+    value = 99
+End Sub`
+	if err := session.RegisterModule("StagePanic", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "StagePanic", "ChangeValue", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "Stage panicked") {
+		t.Fatalf("invocation error = %v, want Stage panic diagnostic", err)
+	}
+	if !errors.Is(err, stagePanic) {
+		t.Errorf("invocation error %v does not preserve Stage panic identity %v", err, stagePanic)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 10 || store.versions["doc:cell:A1"] != 1 {
+		t.Fatalf("Host state after Stage panic = value %d, versions %#v; want unchanged", value, store.versions)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
