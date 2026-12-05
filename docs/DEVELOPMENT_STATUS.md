@@ -9465,3 +9465,12 @@
 - Confirms the runtime deduplicates by the explicit storage identity contract rather than Go pointer identity: one array snapshot, one stage, one commit, one version increment, and shared sequential ByRef updates.
 - Test commit: `6e0ead2c3a92c821b5341919b09d27c68b73683f`.
 - No local Go toolchain execution or passing CI result is available yet.
+
+
+## 2026-12-05 — Array identity preflight rejection
+
+- Added empty and mismatched Host array storage identity cases to the external Session conformance suite.
+- Confirms invalid alias identity is rejected before coordinator Begin and before any transaction callbacks; Host array value and version remain unchanged.
+- Test commit: `452fceca1321c842d986f9f7ed6ae7418b04dea8`.
+- Separate wrapper-object alias regression: `6e0ead2c3a92c821b5341919b09d27c68b73683f`.
+- No passing test result is claimed; current Actions runner failures still expose no executed steps or diagnostics.
