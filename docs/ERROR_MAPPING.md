@@ -39,6 +39,12 @@ The parser recognizes the reserved `On Error GoTo -1` form separately from a lab
 
 The policy is activation-scoped: a called procedure starts with its own disabled handler state, and an unhandled nested error can propagate to the caller's enabled, inactive handler. Microsoft VBA reference-environment differential tests remain outstanding.
 
+## Resume Next across nested blocks
+
+When an error occurs inside a nested executable block (for example, an `If` body) while the procedure-level `On Error GoTo label` handler is enabled, the interpreter preserves the unexecuted tail of each enclosing block as the error unwinds. A handler's `Resume Next` replays those tails in inner-to-outer order before continuing after the enclosing statement. `Resume` still retries the enclosing statement, while `Resume label` transfers to the named procedure label and discards the saved nested continuation.
+
+This preserves the distinction between a same-procedure nested block failure and an unhandled error returned from a called procedure: the latter resumes at the caller's call statement boundary, as required by the VBA Resume rules. Regression coverage exercises two nested `If` blocks and verifies that inner, middle, and outer successor statements execute in order.
+
 ## Coverage boundary
 
 This integration covers errors that pass through EvaluationContext.Execute's
