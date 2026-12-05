@@ -113,7 +113,7 @@ func (v AutomationValue) Validate() error {
 		}
 		count := uint64(1)
 		for _, bound := range v.Bounds {
-			if bound.Length > 0 && int64(bound.LowerBound)+int64(bound.Length)-1 > math.MaxInt32 {
+			if bound.Length > 0 && int64(bound.LowerBound)+int64(bound.Length)-1 > int64(1<<31 - 1) {
 				return fmt.Errorf("variant array upper bound overflows int32")
 			}
 			if bound.Length > 0 && count > ^uint64(0)/uint64(bound.Length) {
