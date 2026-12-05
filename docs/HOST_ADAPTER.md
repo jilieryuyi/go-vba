@@ -183,7 +183,9 @@ _, updated, err := session.InvokePublicProcedureWithHostArguments(
 
 根包新增 `HostArrayArgumentReference` 与 `HostArrayArgumentMetadata`。`ArrayMetadata` 返回当前声明和分配状态：`ElementDefault` 表示元素 Variant 子类型/声明载体，`Bounds` 使用闭区间，空 bounds 表示尚未分配的动态数组；`Fixed`、Enum/UDT `ElementTypeIdentity` 及对象元素类型身份用于声明校验。`Clone` 会复制 bounds 与 Value payload，桥接器还会验证元数据结构。
 
-当前此公开桥接先支持不额外声明 scalar Identity、Lease、TransactionIdentity 或 Versioned Scalar 能力的数组引用。数组与这些可选能力的组合桥接，以及公开 `ArrayStorageIdentity` / `VersionedArrayArgumentReference`，仍需后续实现；请勿在组合场景中通过多个 wrapper 假设能力会自动透传。并发修改数组时，Adapter 仍须自行保证 `ArrayMetadata` 与 `Read` 返回同一逻辑版本，`Write` 后同步更新 bounds。
+当前已公开 `HostArrayArgumentReferenceIdentity`（要求 `ArrayStorageIdentity()` 与 ByRef identity 为同一个非空值）和 `VersionedHostArrayArgumentReference`。后者通过 `ReadArrayWithMetadataAndVersion` 原子读取值、元数据与版本 token，并通过 `CompareAndWriteArray` 原子替换；token 必须非空，任何非 nil 错误都必须保证本次调用未修改值与元数据。数组基础能力、数组身份、数组版本快照/CAS 已在数组专用适配器中组合，且保留内部解释器所需的接口方法集。
+
+本轮尚未完成 Array 能力与 scalar Lease、TransactionIdentity、Versioned Scalar 的跨类型组合；此类组合不能假设自动透传。若 Adapter 需要这些能力同时生效，应暂时拆分适配层，避免把未实现的可选接口暴露给 GoVBA。并发修改数组时，Adapter 仍须保证 `ArrayMetadata` 与 `Read` 返回同一逻辑版本；实现版本化接口时则必须保证值与元数据原子快照及 CAS。
 
 最小实现形态：
 
