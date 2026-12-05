@@ -9025,3 +9025,14 @@ Next: trace array parameter binding for local ByRef aliases and Host argument le
 - CI Run #7429 completed with failure, but the job returned `steps=null` and `logs_url=null`; this does not identify a test failure and does not establish test success. Verification remains unresolved.
 
 Next: investigate the failing CI runner/job without assuming a code failure; then strengthen local ByRef array parameter tests for unallocated dynamic arrays and declared Rank behavior. Continue auditing whether parameter contracts need a scoped Rank constraint distinct from the caller variable's own allocation Rank.
+
+
+## 2026-12-05 — ByRef allocation of unallocated dynamic arrays
+
+- Fixed the local ByRef array binding preflight: an unallocated dynamic array has no runtime bounds and therefore no rank to compare yet. It can now bind to a declared ByRef array parameter, allowing the callee to establish its allocation through `ReDim`.
+- Once the caller array is allocated, the existing declared-parameter rank check remains active. The new interpreter integration test verifies lower/upper bounds and element write-back, then confirms a later rank-changing `ReDim` is rejected without mutating the allocated caller array.
+- Source change: `internal/interpreter/context.go`; regression: `internal/interpreter/standard_procedure_byref_byval_test.go`.
+- CI runner diagnosis: push workflow run #7431 failed, but GitHub returned a job with `steps=null` and no job log URL; direct log retrieval returned 404 (`BlobNotFound`). This is insufficient to classify the failure as a source/test failure and does not establish a passing test run.
+- Verification remains pending a runner that exposes executable steps and logs.
+
+Next: continue the array parameter contract matrix with unallocated arrays across nested ByRef forwarding and host argument leases; then cover typed element identity and array rank transitions through `Erase` and `ReDim` without duplicating existing checks.
