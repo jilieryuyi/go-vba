@@ -3906,3 +3906,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Preserve scalar/scalar and array/array alias cases for their existing per-parameter type and array-metadata validation.
 - [x] Add table-driven regression coverage for both collision orders and compatible same-shape aliases.
 - [ ] Add invocation-level tests proving rejection happens before Host reads and lease acquisition; run focused/full Go tests on a functioning runner.
+
+
+## 2026-12-06 — Scalar/array alias preflight integration regression
+
+- [x] Add an invocation-level regression with two distinct Host wrappers exposing the same ByRef identity as a scalar and an array.
+- [x] Assert the call is rejected with `ErrUnsupportedArgument` before scalar Read/Write, array metadata sampling, versioned array snapshot, or CAS write-back.
+- [ ] Add explicit typed-scalar alias tests (Integer/Long, Enum/Long, object/interface) and confirm the declaration-key policy matches VBA compatibility requirements.
+- [ ] Run focused and full Go tests on a functioning runner.
