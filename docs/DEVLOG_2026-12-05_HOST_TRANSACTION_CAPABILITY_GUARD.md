@@ -41,3 +41,5 @@ These are test additions only; they do not change the interpreter transaction-ex
 A further inspection found that descriptor validation sampled `Coordinator.Identity()`, but the runtime coordinator adapter previously delegated its own `Identity()` call to the public coordinator again. That contradicted the snapshot contract.
 
 The adapter now retains the normalized coordinator identity from descriptor preflight and returns the cached value. A regression test calls the runtime adapter identity repeatedly and asserts the public callback count remains exactly one.
+
+The regression test also mutates the public coordinator's reported identity after descriptor preflight and verifies that repeated runtime identity reads continue to return the originally validated value. This covers identity drift, not only callback invocation count.
