@@ -3517,9 +3517,9 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		if typeErr != nil {
 			return typeErr
 		}
-		layout, exists := c.udtLayouts[normalizeIdentifier(typeName)]
+		layout, exists := c.registeredVBAUDTLayout(arrayElementDefault)
 		if !exists {
-			return fmt.Errorf("Put: UDT array element %s has no explicitly registered byte layout", typeName)
+			return fmt.Errorf("Put: UDT array element %s has no explicitly registered byte layout for its declaration identity", typeName)
 		}
 		data, err = encodeVBAFileUDTArray(layout, value)
 	} else if value.Kind() == runtime.UserDefinedKind {
@@ -3527,9 +3527,9 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		if typeErr != nil {
 			return typeErr
 		}
-		layout, exists := c.udtLayouts[normalizeIdentifier(typeName)]
+		layout, exists := c.registeredVBAUDTLayout(value)
 		if !exists {
-			return fmt.Errorf("Put: UDT %s has no explicitly registered byte layout", typeName)
+			return fmt.Errorf("Put: UDT %s has no explicitly registered byte layout for its declaration identity", typeName)
 		}
 		data, err = EncodeVBAUDTValue(layout, value)
 	} else if variantValue {
@@ -3548,9 +3548,9 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 						err = typeErr
 						break
 					}
-					layout, exists := c.udtLayouts[normalizeIdentifier(typeName)]
+					layout, exists := c.registeredVBAUDTLayout(arrayElementDefault)
 					if !exists {
-						err = fmt.Errorf("Put: dynamic UDT array element %s has no explicitly registered byte layout", typeName)
+						err = fmt.Errorf("Put: dynamic UDT array element %s has no explicitly registered byte layout for its declaration identity", typeName)
 					} else {
 						data, err = encodeVBAFileDynamicUDTArray(layout, value)
 					}
