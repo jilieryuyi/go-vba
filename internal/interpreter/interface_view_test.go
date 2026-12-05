@@ -841,3 +841,63 @@ func TestImplementsInterfaceViewHostByRefAliasesShareOneCallerLocation(t *testin
 		}
 	}
 }
+
+
+func TestHostObjectNamedPropertyGetThroughInterfaceView(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "INamedReader", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+			ReturnType: longType,
+			Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+		}},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "NamedReader", Kind: ast.ClassModule, Implements: []string{"INamedReader"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_INamedReader_Item",
+			ReturnType: longType,
+			Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
+			Body: parseStatementsForContext("_INamedReader_Item = position * 2"),
+		}},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim item As INamedReader\nSet item = New NamedReader")); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Variables.Get("item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostObject, err := HostObjectFromVariant(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, updated, err := hostObject.ReadMemberWithNamedArguments("Item", []runtime.NamedArgument{
+		{Name: "index", Value: runtime.Long(7)},
+	})
+	if err != nil {
+		t.Fatalf("named interface Property Get: %v", err)
+	}
+	if number, _ := got.Int64(); number != 14 {
+		t.Fatalf("Item(index:=7) = %d, want 14", number)
+	}
+	if len(updated) != 1 || updated[0].Name != "index" {
+		t.Fatalf("updated named arguments = %#v; want original contract name index", updated)
+	}
+	if number, _ := updated[0].Value.Int64(); number != 7 {
+		t.Fatalf("updated index = %d, want 7", number)
+	}
+	if _, _, err := hostObject.ReadMemberWithNamedArguments("Item", []runtime.NamedArgument{
+		{Name: "unknown", Value: runtime.Long(7)},
+	}); err == nil {
+		t.Fatal("unknown interface parameter name should be rejected")
+	}
+}
