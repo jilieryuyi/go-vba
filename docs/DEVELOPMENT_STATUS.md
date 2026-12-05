@@ -1,3 +1,14 @@
+## 2026-12-05 — Dispatch-boundary validation for malformed parameter directions
+
+- Hardened `BuildExternalDispatchRequest` so a directly constructed semantic binding cannot bypass Type Library direction validation: non-empty directions must be exactly `in`, `out`, or `inout`.
+- Kept the empty direction value accepted for legacy/incomplete metadata compatibility; existing `[out]` / `[in,out]` ByRef validation remains in force.
+- Added a regression test proving an unknown direction such as `output` is rejected before the host adapter is invoked.
+- Commits: `7edb188adc0d16a43197fb7f55f4e38ed937ae69` (implementation), `2ba8ed5988e4709e5b72f7f3249e25303381eff8` (test).
+- Verification: not run locally. The latest Actions run before this change failed before runner allocation (runner_id=0, steps=[]); the new commits must not be described as test-verified.
+- Next: mirror direction validation in semantic external-member binding so malformed metadata is rejected during analysis as well as at the final dispatch boundary; then cover all three layers with shared table-driven cases.
+
+---
+
 ## 2026-12-05 — Type Library [out] and [in,out] argument semantics
 
 - Fixed `BuildExternalDispatchRequest`: ordinary `[out]` parameters now enter the host boundary with `Value = Empty`, never the caller variable's previous value. The caller `DispatchReference` remains attached so the adapter can write the result back. `[in,out]` continues to receive its current value and reference.
