@@ -2003,3 +2003,78 @@ func TestNestedExternalDispatchErrorWithoutAvailableCallerHandlerReturnsError(t 
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+// On Error GoTo 0 in a callee handler disables only that procedure's handler.
+// A later external HostError must therefore continue to the caller's handler.
+func TestNestedExternalDispatchAfterCalleeGoToZeroReachesCallerHandler(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{NESTED-GOTO-ZERO-HOST-ERROR}", Version: "1.0", LCID: "0"},
+		Name: "NestedGoToZeroHostError",
+		Types: []typelib.Type{{Name: "IFailingDispatchWidget", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Refresh", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, DISPID: 54, HasDISPID: true},
+		}}},
+	}
+	host := &failingDispatchHost{cause: runtime.NewHostError(
+		438, "Host failure after GoTo 0", "Office.Widget.Refresh", "goto-zero-help.chm", 540,
+		errors.New("provider failure after GoTo 0"),
+	)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register type library: %v", err)
+	}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"middleHandled": runtime.Long(0),
+		"outerNumber": runtime.Long(0),
+		"outerDescription": runtime.String(""),
+		"outerHelpFile": runtime.String(""),
+		"outerHelpContext": runtime.Long(0),
+		"continued": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Name: "NestedGoToZeroExternalError", Declarations: []ast.Declaration{
+		procedure("GoToZeroDispatchMiddle", ast.SubProcedure, nil, nil,
+			"On Error GoTo MiddleFailed\nErr.Raise 715, \"middle.initial\", \"middle initial failure\"\nExit Sub\nMiddleFailed:\nmiddleHandled = 1\nOn Error GoTo 0\nwidget.Refresh\nResume Next"),
+		procedure("GoToZeroDispatchOuter", ast.SubProcedure, nil, nil,
+			"On Error GoTo OuterFailed\nGoToZeroDispatchMiddle\ncontinued = 1\nExit Sub\nOuterFailed:\nouterNumber = Err.Number\nouterDescription = Err.Description\nouterHelpFile = Err.HelpFile\nouterHelpContext = Err.HelpContext\nResume Next"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register procedures: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("GoToZeroDispatchOuter")); err != nil {
+		t.Fatalf("caller handler should receive HostError after callee GoTo 0: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"middleHandled": 1,
+		"outerNumber": 438,
+		"outerHelpContext": 540,
+		"continued": 1,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Errorf("%s = %v, want %d", name, got, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"outerDescription": "Host failure after GoTo 0",
+		"outerHelpFile": "goto-zero-help.chm",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Text(); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
