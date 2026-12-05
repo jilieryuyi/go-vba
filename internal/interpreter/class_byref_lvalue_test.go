@@ -194,7 +194,7 @@ func TestClassMethodByRefForwardsAliasedArrayElementArguments(t *testing.T) {
 		Name: "AliasedArrayElementService",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			{
+			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "MutateAliases",
 				Parameters: []*ast.Parameter{
 					{Name: "first", Type: longType, Passing: ast.ByRef},
@@ -202,7 +202,7 @@ func TestClassMethodByRefForwardsAliasedArrayElementArguments(t *testing.T) {
 				},
 				Body: parseStatementsForContext("first = first + 1\nsecond = first + second"),
 			},
-			{
+			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "ForwardAliases",
 				Parameters: []*ast.Parameter{
 					{Name: "left", Type: longType, Passing: ast.ByRef},
