@@ -11972,3 +11972,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Fixed Host ByRef type-key normalization for interface declarations: `declaredObjectIdentity` now resolves class-module identities even when the `TypeReference` is marked `IsObject`, and the Host type-key path performs that resolution for object declarations. Added `TestHostProcedureInterfaceAliasesRequireMatchingDeclarationIdentity` (`1c650b2b`): aliases of one interface declaration are accepted; two distinct interfaces implemented by the same object are rejected before Host reads/writes.
 
 - Added `TestHostByRefInterfaceTypeKeyIsProjectQualified` (`bbe0f005`): identical interface names in separate VBA projects produce distinct Host ByRef declaration keys, while repeated declarations within the same project produce equal keys. This locks down project-boundary isolation for interface aliases.
+
+
+## 2026-12-06 — External binding declaring type identity
+
+- Extended `semantic.BoundExternalMember` to retain the canonical `typelib.TypeIdentity` of the declaring interface/dispatch type, not only its library identity and display name. This preserves the full library-qualified declaration identity needed for deterministic downstream dispatch and prevents name-only binding keys.
+- Added regression assertions for exact declaring type identity and library qualification.
+- Commits: `b01f5668` (implementation), `1463fd13` (test), development log: `docs/devlog/DEVLOG_2026-12-06_EXTERNAL_BINDING_DECLARING_TYPE_IDENTITY.md`.
+- Verification is pending; no local Go test/gofmt/vet/race run or successful CI execution is claimed.
