@@ -2588,3 +2588,45 @@ func TestHostProcedureClassAliasesRequireMatchingDeclarationIdentity(t *testing.
 		})
 	}
 }
+
+
+func TestHostProcedureObjectAndConcreteClassAliasesAreRejectedBeforeRead(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{Name: "ConcreteHostAliasClass", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModules([]*ast.Module{classModule}); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	module := &ast.Module{
+		Name: "HostObjectClassAliasDeclarations",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Touch", ast.SubProcedure, []*ast.Parameter{
+				{Name: "generic", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByRef},
+				{Name: "concrete", Type: &ast.TypeReference{Name: "ConcreteHostAliasClass"}, Passing: ast.ByRef},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim seed As ConcreteHostAliasClass\nSet seed = New ConcreteHostAliasClass")); err != nil {
+		t.Fatalf("create Host argument object: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("seed"))
+	if err != nil {
+		t.Fatalf("read Host argument object: %v", err)
+	}
+	first := &typedAliasHostScalarReference{identity: "one-object-class-slot", value: value}
+	second := &typedAliasHostScalarReference{identity: "one-object-class-slot", value: value}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(module.Name, "Touch", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil || !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("invocation error = %v, want ErrUnsupportedArgument for Object/concrete-Class aliases", err)
+	}
+	if first.reads != 0 || first.writes != 0 || second.reads != 0 || second.writes != 0 {
+		t.Fatalf("Host reads/writes = first %d/%d, second %d/%d; want zero before rejecting declaration mismatch",
+			first.reads, first.writes, second.reads, second.writes)
+	}
+}
