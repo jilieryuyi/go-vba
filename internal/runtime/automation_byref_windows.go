@@ -26,6 +26,9 @@ type NativeAutomationByRefArgument struct {
 	base AutomationVARTYPE
 	pointer uintptr
 	variantCell bool
+	initialDispatch *NativeAutomationDispatchReference
+	initialDispatchPointer uintptr
+	dispatchSynced bool
 	writeback func(Variant) error
 }
 
@@ -91,6 +94,8 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 			if !ok { return fmt.Errorf("VT_DISPATCH ByRef requires *NativeAutomationDispatchReference, got %T", value.Value) }
 			dispatchPointer, err = reference.AddRefPointer()
 			if err != nil { return fmt.Errorf("acquire VT_DISPATCH ByRef source reference: %w", err) }
+			argument.initialDispatch = reference
+			argument.initialDispatchPointer = dispatchPointer
 		}
 		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(dispatchPointer))
 		return nil
@@ -136,6 +141,10 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)))
 		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), 0)
 		if pointer == 0 { return AutomationValue{VARTYPE:AutomationVTDispatch}, nil }
+		if argument.initialDispatch != nil && pointer == argument.initialDispatchPointer {
+			if err := releaseNativeAutomationDispatch(pointer); err != nil { return AutomationValue{}, err }
+			return AutomationValue{VARTYPE:AutomationVTDispatch, Value:argument.initialDispatch}, nil
+		}
 		reference, err := AdoptNativeAutomationDispatchReference(pointer)
 		if err != nil { _ = releaseNativeAutomationDispatch(pointer); return AutomationValue{}, err }
 		return AutomationValue{VARTYPE:AutomationVTDispatch, Value:reference}, nil
@@ -173,8 +182,10 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 // Sync copies the native value back into the shared reference cell.
 func (argument *NativeAutomationByRefArgument) Sync() error {
 	if argument == nil || argument.cell == nil { return fmt.Errorf("native ByRef argument has no reference cell") }
+	if argument.base == AutomationVTDispatch && argument.dispatchSynced { return nil }
 	value, err := argument.readNative()
 	if err != nil { return err }
+	if argument.base == AutomationVTDispatch { argument.dispatchSynced = true }
 	if err := argument.cell.Write(value); err != nil {
 		closeErr := closeNativeAutomationDispatchValue(value)
 		return errors.Join(err, closeErr)
