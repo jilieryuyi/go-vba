@@ -11337,3 +11337,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added regressions for a two-hop cross-library alias chain, a cycle spanning two libraries, and a provider returning the wrong library identity.
 - Commits: `1fe3371a` (implementation), `0c42f9d9` (tests).
 - Verification pending; no local Go test execution is claimed.
+
+
+### Follow-up hardening — declared and structurally valid external libraries
+
+- Cross-library alias resolution now independently verifies that each external library is declared in the current library's References list; it does not rely solely on callers having invoked Validate first.
+- The loaded library is structurally validated before its target type is accepted.
+- Added regressions for undeclared external references and invalid provider snapshots.
+- Commits: `89a2419d` (hardening), `c7f44f7b` (tests).
