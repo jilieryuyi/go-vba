@@ -274,3 +274,10 @@ func (a *HostArray) ArrayMetadata() (govba.HostArrayArgumentMetadata, error) {
 当前公开协议仍采用逐 location 写回、单位置 Lease/Versioned CAS 与逆序 best-effort compensation；这些能力不提供多个 location 的原子可见性。真正的多位置事务需要 Host 在单一事务边界内提供一致读取视图和全体 staged writes 的原子 Commit。
 
 设计讨论稿见 [HOST_TRANSACTION_DESIGN.md](HOST_TRANSACTION_DESIGN.md)。该文档中的接口仅为候选方案，尚未实现，也不是当前公开 API。解释器不会把多次 CAS 或 compensation 包装成原子事务。
+
+
+### 嵌套过程中的外部调用失败
+
+外部 Dispatch 返回的 HostError 不应在 Adapter 或成员访问层被转换成“已处理”状态。它必须作为当前 VBA 语句的执行错误进入过程级错误状态机：当前过程存在可用 handler 时由当前过程处理；当前 handler 已处于活动状态时，不得重入该 handler，应继续向外层过程查找可用 handler。外层 handler 捕获时，原始 HostError 的 Number、Description、Source 及帮助信息应保持不变。
+
+回归测试 `TestNestedExternalDispatchErrorSkipsActiveMiddleHandler` 覆盖了这一边界：中间过程先进入自己的错误处理程序，再从该处理程序调用另一个过程；叶过程执行外部 Dispatch 并收到 HostError。错误越过活动中的中间 handler，由外层过程的非活动 handler 捕获。该行为与宿主调用来源无关，Adapter 不应自行实现或覆盖 VBA 的过程级 handler 搜索逻辑。
