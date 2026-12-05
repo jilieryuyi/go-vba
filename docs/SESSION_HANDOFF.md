@@ -9151,4 +9151,13 @@ Next: extend the accessor-family matrix to validate Get return type against Prop
 - Tests: `d91e5e89987e8718812281ca2c43bd584c7f45a0`.
 - CI status must be checked separately; no local test execution is available in this workflow.
 
-Next: define a normalized Automation type-identity comparison that can resolve aliases and GUID-qualified interface types without conflating same-named types from different libraries. Then use it selectively for Property Set compatibility and cross-library descriptors.
+
+## 2026-12-05 — Project-graph Type Library lookup memoization
+
+- Added a graph-scoped memoizing provider to `ResolveTypeLibrariesGraph`. Multiple projects that depend on the same transitive Type Library now share one provider lookup during a graph-resolution pass.
+- Successful results are cached as structural snapshots and cloned for each project, preserving independent mutable project state. Provider errors and nil results are also memoized for the duration of the call; the cache is not persisted across calls.
+- Added an integration regression with two projects, distinct direct libraries, and one shared transitive dependency. It asserts one provider call per identity, complete per-project closures, and independent snapshots.
+- Commits: implementation `d6673fc7756b0422f311efd4b8c90af53ed39aec`; test `35e650b147ed0d054dabdc6cf2255b50ba890622`; formatting `831161827a2ca4ac756f51dcdb16aa5748359730`; devlog `a3da67b19855874e1af959168282b4cf3c4fe935`.
+- CI status has no reported checks for the current head. The workflow requires `gofmt -l .`, `go test ./...`, and `go vet ./...` on Go 1.23. No test-pass claim is made.
+
+Next: audit conflicting duplicate Type Library identities and cancellation behavior in graph resolution, then continue the host-neutral Type Library import pipeline. Preserve the boundary between the portable VBA runtime and any platform-specific COM/Office adapter.
