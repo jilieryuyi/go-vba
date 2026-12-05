@@ -3365,3 +3365,16 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 
 Clarification on ByRef layering: the interpreter/runtime already contains substantial ByRef argument binding, alias grouping, Host argument leases/transactions, and array-reference handling (for example internal/interpreter/argument_binding_plan.go, internal/runtime/host_argument_lease.go, and internal/runtime/array_reference.go). The new TypeLib AutomationValue.ReferenceID is a portable metadata/snapshot identity field; it does not replace or reimplement those runtime reference and transaction mechanisms. The next integration step should connect imported COM parameter metadata to the existing runtime argument-binding contracts rather than build a second reference-cell subsystem.
+
+
+## 2026-12-05 — TypeLib parameter metadata and snapshot isolation
+
+- [x] Validate raw PARAMFLAGS against normalized direction, Optional, HasDefault, Retval, and LCID fields.
+- [x] Reject defaults without Optional and Optional ParamArray combinations.
+- [x] Add import tests for [in,out], Optional+default, [out,retval], and LCID parameters.
+- [x] Deep-clone AutomationValue payloads in TypeLib members, variables, and parameter defaults.
+- [x] Add regression coverage for nested Variant and SAFEARRAY clone isolation.
+- [ ] Connect TypeLib parameter metadata to existing Host procedure argument binding and marshaling.
+- [ ] Add Office dispatch signature fixtures and retval/LCID projection tests.
+- [ ] Run gofmt, focused/full tests, race, and vet on a functioning runner.
+- Commits: cd5b856, d7e7300, 7528299, 8a23fc0, f930e10.
