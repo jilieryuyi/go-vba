@@ -10665,3 +10665,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Strengthened the external multi-location conflict regression by changing the second location after the first was staged. The test now asserts the earlier staged value/version never leaks, the competing write remains intact, exactly one Commit attempt occurs, and there is no publication or Rollback before one Close.
 - Commits: `b00f89e2aa7a5fa51db4eb403eb7723918410230` (test), `593a937b1f7ae758a735816436705f69c2342709` (plan), `72116d94b3457cda575c20b5ba4ed20da5a07e3f` (devlog).
 - CI pending; no test pass is claimed.
+
+
+## 2026-12-05 — Mixed scalar/array conflict lifecycle assertion
+
+- Strengthened the mixed Scalar + Array stale-snapshot regression to assert one Commit attempt versus zero published commits, zero Rollback callbacks, and exactly one Close. Existing checks preserve scalar state and competing array value/bounds/metadata/version.
+- Commits: `5b0ebf7f0f977a97f39fe82791730e4cd9f1b7a8` (test), `2f7fd46db284f26b380f792e4f6405545506ab10` (plan), `5eb3265444dacb32ddc4c1f237d8f680d17bf99d` (devlog).
+- CI pending; no test pass is claimed.
