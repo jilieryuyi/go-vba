@@ -828,29 +828,29 @@ func visibleAutomationPropertyParameters(member *Member) []Parameter {
 
 
 // validateVariables checks VARDESC identity and explicit external type qualifiers.
-func validateVariables(libraryName, owner string, variables []Variable, references map[string]struct{}) error {
+func validateVariables(owner string, variables []Variable, references map[string]struct{}) error {
 	seen := make(map[string]struct{}, len(variables))
 	for _, variable := range variables {
 		name := strings.TrimSpace(variable.Name)
 		if name == "" {
-			return fmt.Errorf("%s %q contains a variable with an empty name", owner, owner)
+			return fmt.Errorf("%s contains a variable with an empty name", owner)
 		}
 		if strings.TrimSpace(variable.Type) == "" {
-			return fmt.Errorf("%s %q variable %q has an empty type", owner, owner, name)
+			return fmt.Errorf("%s variable %q has an empty type", owner, name)
 		}
 		switch variable.Kind {
 		case VariablePerInstance, VariableStatic, VariableConstant, VariableDispatch:
 		default:
-			return fmt.Errorf("%s %q variable %q has invalid VARKIND %q", owner, owner, name, variable.Kind)
+			return fmt.Errorf("%s variable %q has invalid VARKIND %q", owner, name, variable.Kind)
 		}
 		key := strings.ToLower(name)
 		if _, exists := seen[key]; exists {
-			return fmt.Errorf("%s %q contains duplicate variable %q", owner, owner, name)
+			return fmt.Errorf("%s contains duplicate variable %q", owner, name)
 		}
 		seen[key] = struct{}{}
 		if variable.TypeLibrary != nil {
 			if _, declared := references[variable.TypeLibrary.Key()]; !declared {
-				return fmt.Errorf("%s %q variable %q references undeclared type library %q", owner, owner, name, variable.TypeLibrary.Key())
+				return fmt.Errorf("%s variable %q references undeclared type library %q", owner, name, variable.TypeLibrary.Key())
 			}
 		}
 	}
