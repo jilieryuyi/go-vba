@@ -573,3 +573,48 @@ func TestDoContainingForEachResumeHonorsExitDo(t *testing.T) {
 		}
 	}
 }
+
+
+func TestForEachContainingForResumeRestoresBothLoopLevels(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items":      runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2)}),
+		"divisor":    runtime.Long(0),
+		"innerIndex": runtime.Long(0),
+		"count":      runtime.Long(0),
+		"total":      runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.DeclareVariable("outerItem", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each outerItem In items\n" +
+			"  For innerIndex = 1 To 2\n" +
+			"    count = count + 1\n" +
+			"    total = total + outerItem * innerIndex / divisor\n" +
+			"  Next innerIndex\n" +
+			"Next outerItem\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 1\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("For Each containing For Resume: %v", err)
+	}
+	for name, want := range map[string]int64{"count": 4, "total": 9} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
