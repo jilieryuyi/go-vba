@@ -5,8 +5,8 @@
 - [x] Preserve the final property value parameter as a separately bound slot.
 - [x] Preserve property setter Missing semantics and Automation ByRef reference binding.
 - [x] Add preflight regression coverage for invalid positional-after-named property indexes.
-- [ ] Run focused/full Go tests, race detector, and vet on a functioning Go runner.
-- [ ] Investigate CI failures if jobs expose actionable logs.
+- [ ] Run focused/full Go tests, race detector, and vet after obtaining a local checkout or a functioning CI runner.
+- [ ] Restore CI runner availability: latest run `47545865954` ended before runner assignment (`runner_id: 0`, `steps: []`).
 - [ ] Review remaining Host Automation procedure binding for opportunities to reuse the shared executor without losing runtime references.
 
 ---
