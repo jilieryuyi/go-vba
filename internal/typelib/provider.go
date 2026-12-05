@@ -172,6 +172,80 @@ func (l *Library) ResolveInterfaceInheritanceWithProvider(ctx context.Context, p
 	return chain, nil
 }
 
+
+// InterfaceMember is a member declaration together with the interface that
+// owns it. Inherited declarations are not collapsed by name or DISPID.
+type InterfaceMember struct {
+	DeclaringType TypeIdentity
+	Member        Member
+}
+
+// ResolveInterfaceMembersWithProvider returns all members declared by an
+// interface and its ancestors in root-first depth-first order. Each member
+// retains its original declaring interface identity; same-named declarations
+// from different interfaces remain distinct.
+func (l *Library) ResolveInterfaceMembersWithProvider(ctx context.Context, provider Provider, reference TypeReference) ([]InterfaceMember, error) {
+	if l == nil {
+		return nil, fmt.Errorf("type library is nil")
+	}
+	chain, err := l.ResolveInterfaceInheritanceWithProvider(ctx, provider, reference)
+	if err != nil {
+		return nil, err
+	}
+	members := make([]InterfaceMember, 0)
+	for _, identity := range chain {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		owner := l
+		if identity.Library.Key() != l.Identity.Key() {
+			owner, err = provider.LoadTypeLibrary(ctx, identity.Library)
+			if err != nil {
+				return nil, fmt.Errorf("load declaring library %q for interface %q: %w", identity.Library.Key(), identity.Name, err)
+			}
+			if owner == nil {
+				return nil, fmt.Errorf("provider returned nil for declaring library %q", identity.Library.Key())
+			}
+			if owner.Identity.Key() != identity.Library.Key() {
+				return nil, fmt.Errorf("provider returned library %q, want %q", owner.Identity.Key(), identity.Library.Key())
+			}
+			if err := owner.Validate(); err != nil {
+				return nil, fmt.Errorf("declaring library %q is invalid: %w", identity.Library.Key(), err)
+			}
+		}
+		typ, ok := owner.FindType(identity.Name)
+		if !ok {
+			return nil, fmt.Errorf("interface %q disappeared from declaring library %q", identity.Name, identity.Library.Key())
+		}
+		if typ.Identity(owner.Identity).Key() != identity.Key() {
+			return nil, fmt.Errorf("interface identity changed while resolving members for %q", identity.Name)
+		}
+		for _, member := range typ.Members {
+			copied := cloneMembers([]Member{member})[0]
+			members = append(members, InterfaceMember{DeclaringType: identity, Member: copied})
+		}
+	}
+	return members, nil
+}
+
+// FindInterfaceMembers returns declarations matching a VBA-style
+// case-insensitive name and, when supplied, an exact Automation invocation
+// kind. It deliberately returns every matching declaration so callers can
+// detect ambiguity rather than silently selecting a base or derived member.
+func FindInterfaceMembers(members []InterfaceMember, name string, invokeKind InvokeKind) []InterfaceMember {
+	matches := make([]InterfaceMember, 0)
+	for _, candidate := range members {
+		if !strings.EqualFold(candidate.Member.Name, name) {
+			continue
+		}
+		if invokeKind != "" && candidate.Member.InvokeKind != invokeKind {
+			continue
+		}
+		matches = append(matches, candidate)
+	}
+	return matches
+}
+
 func loadReferencedLibrary(ctx context.Context, provider Provider, owner *Library, identity Identity) (*Library, error) {
 	if owner == nil {
 		return nil, fmt.Errorf("declaring type library is nil")
