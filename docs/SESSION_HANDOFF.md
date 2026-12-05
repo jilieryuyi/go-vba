@@ -1,3 +1,15 @@
+## 2026-12-05 — Optional Missing holes and omitted ByRef marshaling
+
+- Added DISPPARAMS regressions proving an omitted Optional positional argument remains a Missing sentinel in its signature slot after COM argument reversal, and an explicitly named Optional Missing argument remains in the named prefix with its resolved DISPID.
+- Fixed a native-boundary defect for omitted Optional ByRef parameters: BuildExternalDispatchRequest previously retained ByReference=true even though an omitted parameter has no caller reference. The Windows adapter correctly requires a reference for every ByRef slot, so such a call would fail before Invoke. The projected DispatchArgument now sets ByReference only when the slot was actually supplied; omission remains a by-value Missing sentinel.
+- Extended optional [out] regression to pass the resulting request through BuildAutomationDispatchParameters and assert the final DISPPARAMS slot is Missing and not ByRef.
+- Commits: 641a2e82 (optional-hole tests), 695e5bfc (implementation), 50d4a584 (end-to-end regression).
+- CI remains unverified: recent jobs fail with runner_id=0 and steps=0.
+
+Next: add a Windows native IDispatch fixture for ParamArray expansion and optional Missing holes, then audit named DISPIDs sourcing from imported FUNCDESC metadata rather than relying on adapter callers to assemble a map.
+ 
+---
+
 ## 2026-12-05 — Expand external ParamArray into Automation arguments
 
 - Closed a runtime boundary gap: external ParamArray values were preserved in DispatchArgument.Variadic, but BuildAutomationDispatchParameters previously emitted only the slot's placeholder Value. Native IDispatch::Invoke therefore did not receive the actual variadic elements.
