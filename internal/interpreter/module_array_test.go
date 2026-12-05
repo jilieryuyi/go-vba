@@ -257,3 +257,73 @@ func TestReDimPreserveRejectsNonFinalDimensionChangeWithoutMutatingDeclaredArray
 	if number, _ := value.Int64(); number != 73 { t.Fatalf("element after rejected Preserve = %v, want 73", value) }
 	if cell.arrayRank != 2 { t.Fatalf("rank metadata after rejected Preserve = %d, want 2", cell.arrayRank) }
 }
+
+
+func TestOptionBaseIsIsolatedAcrossRegisteredModules(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 0})
+	makeModule := func(name string, base int) *ast.Module {
+		return &ast.Module{
+			Name: name,
+			Kind: ast.StandardModule,
+			Options: []*ast.OptionStatement{{
+				Name:  "Base",
+				Value: parseExpressionForContext(strconv.Itoa(base)),
+			}},
+			Declarations: []ast.Declaration{
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+					Name: "values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true,
+				}}},
+			},
+		}
+	}
+	for _, item := range []struct {
+		name string
+		base int
+	}{
+		{name: "ZeroBasedModule", base: 0},
+		{name: "OneBasedModule", base: 1},
+	} {
+		if err := ctx.RegisterModule(makeModule(item.name, item.base)); err != nil {
+			t.Fatalf("register %s: %v", item.name, err)
+		}
+	}
+	// Alternate module execution to catch accidental leakage of the active
+	// module's Option Base into the next module's ReDim statement.
+	for _, item := range []struct {
+		name  string
+		lower int64
+	}{
+		{name: "OneBasedModule", lower: 1},
+		{name: "ZeroBasedModule", lower: 0},
+		{name: "OneBasedModule", lower: 1},
+		{name: "ZeroBasedModule", lower: 0},
+	} {
+		if err := ctx.ExecuteModule(item.name, parseStatementsForContext("ReDim values(3)")); err != nil {
+			t.Fatalf("execute %s: %v", item.name, err)
+		}
+		module := ctx.modules[normalizeIdentifier(item.name)]
+		array, err := module.variables.Get("values")
+		if err != nil {
+			t.Fatalf("resolve %s.values: %v", item.name, err)
+		}
+		bounds, err := array.ArrayBounds()
+		if err != nil {
+			t.Fatalf("bounds for %s.values: %v", item.name, err)
+		}
+		if len(bounds) != 1 || bounds[0].Lower != item.lower || bounds[0].Upper != 3 {
+			t.Fatalf("%s bounds = %#v, want %d To 3", item.name, bounds, item.lower)
+		}
+	}
+	// Returning to the project root must restore its own default option set.
+	array, err := ctx.Evaluate(parseExpressionForContext("Array(10, 20)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := array.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0].Lower != 0 || bounds[0].Upper != 1 {
+		t.Fatalf("project-root Array bounds = %#v, want 0 To 1", bounds)
+	}
+}
