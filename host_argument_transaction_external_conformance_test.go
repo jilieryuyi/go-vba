@@ -178,8 +178,8 @@ End Sub`
 	if store.versions["doc:cell:A1"] != 2 || store.versions["doc:cell:B1"] != 2 {
 		t.Fatalf("written versions = %#v, want both locations incremented once", store.versions)
 	}
-	if store.beginCalls != 0 {
-		t.Fatalf("Session unexpectedly began %d transactions; current invocation path is not transaction-integrated", store.beginCalls)
+	if store.beginCalls != 1 {
+		t.Fatalf("Session transaction Begin calls = %d, want exactly 1 for the complete two-location invocation", store.beginCalls)
 	}
 }
 
