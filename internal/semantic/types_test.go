@@ -349,3 +349,16 @@ func TestDynamicArrayShapeCanBeCompletedWithoutChangingElementType(t *testing.T)
 		t.Fatal("two different known dynamic ranks must not be compatible")
 	}
 }
+
+
+func TestFixedAndDynamicArrayDeclarationsAreNotInterchangeable(t *testing.T) {
+	element := ResolvedType{Name: "Long", Kind: IntrinsicType}
+	fixed := ArrayTypeDescriptor{Element: element, Rank: 1, Bounds: []ArrayDimension{{Lower: 0, Upper: 4}}}
+	dynamic := ArrayTypeDescriptor{Element: element, Rank: 1, Dynamic: true}
+	if fixed.CompatibleWith(dynamic) || dynamic.CompatibleWith(fixed) {
+		t.Fatal("fixed and dynamic array declarations must remain distinct")
+	}
+	if err := (ArrayTypeDescriptor{Element: element, Rank: 1}).Validate(); !errors.Is(err, ErrInvalidArrayType) {
+		t.Fatalf("fixed array without bounds = %v, want ErrInvalidArrayType", err)
+	}
+}
