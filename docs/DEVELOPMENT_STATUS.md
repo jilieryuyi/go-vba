@@ -9659,3 +9659,11 @@
 - These tests extend ByRef alias coverage beyond shared variable cells to accessor-backed and indexed storage proxies. The current contract remains immediate write-through: completed ByRef writes remain visible if a later procedure statement fails; no implicit rollback is introduced for ordinary VBA references.
 - Fixed registered external indexed-property ByRef proxies to evaluate index expressions once when the l-value is resolved. Getter reads and Property Put/PutRef writes now reuse the captured argument values/references instead of re-running source expressions; the same stabilization is applied to registered default indexed properties.
 - Added regressions for named and default external indexed properties: changing the source index variable after l-value resolution must not redirect either the getter or setter to a different element.
+
+## 2026-12-05 — External [out] caller-type write-back
+
+- Added end-to-end interpreter coverage for Type Library `[out] Long ByRef` arguments.
+- The adapter receives `Empty` plus a live `DispatchReference`; caller-declared Long assignment converts `42` to 42.
+- Invalid output conversion returns an error and leaves the caller's previous value unchanged.
+- Clarified `runtime.DispatchReference` immediate-write and caller-declared assignment contract.
+- Execution remains unverified pending a usable Go 1.23 runner.
