@@ -40,9 +40,8 @@ A transaction that does not implement the optional array capability is rejected 
 
 ## Remaining work
 
-- Add multi-argument mixed scalar/array transaction coverage and alias-wrapper cases.
-- Add failure injection for ReadArray and StageArray, including panic conversion and cleanup.
-- Add Context-aware Session invocation so Begin/Read/Stage/Commit/Rollback receive the caller's cancellation and deadline.
+- Extend transactional alias-wrapper coverage to duplicate descriptors with independently supplied opaque handles, and verify one canonical location per storage identity.
+- Add panic injection for ReadArray / StageArray and cleanup methods, in addition to the error-return paths now covered.
 - Verify with Go 1.23 formatting, targeted tests, the complete test suite, and vet. The current Actions failures have been occurring before runner allocation (runner_id=0, no steps), so they do not constitute source-level test results.
 
 
@@ -57,3 +56,12 @@ Added `EvaluationContext.InvokePublicProcedureWithHostArgumentsContext` while re
 - Regression tests cover context-value propagation, pre-canceled invocation, and cancellation between Stage and Commit with successful detached rollback.
 
 The context-aware entry point is also exposed publicly as `Session.InvokePublicProcedureWithHostArgumentsContext`. It forwards the same context into the interpreter without duplicating transaction handling; an external-package regression test verifies that public callers' context values reach Begin / Read / Stage / Commit.
+
+## Transaction failure-path coverage follow-up
+
+Added regression coverage for scalar transaction Read failures, array transaction ReadArray failures, and combined Stage / Rollback / Close errors.
+
+- Read failure must prevent VBA execution and Commit, then invoke Rollback and Close.
+- ReadArray failure must leave the Host array value and bounds metadata unchanged, then invoke Rollback and Close.
+- When Stage fails and both Rollback and Close also fail, the returned error preserves all three causes through `errors.Is`; cleanup still attempts Close after Rollback fails.
+- Existing alias-wrapper tests already exercise repeated references and one-time write-back for typed and array aliases; remaining alias work is focused on transactional descriptor canonicalization and duplicate location handles.
