@@ -1,3 +1,10 @@
+## 2026-12-06 — Class Optional-default error-path restoration
+
+- Extended `TestClassOptionalDefaultRestoresInstanceAfterNestedMethodCall` with a default expression that fails after a nested class method call (`ReadSeed() / 0`).
+- The test checks that an error restores the root variable environment, clears the transient current module/object frame, and leaves the caller's shadowing variable unchanged.
+- Test commit: `b1cc9a8e`; details: `DEVLOG_2026-12-06_CLASS_OPTIONAL_DEFAULT_ERROR_RESTORE.md`.
+- CI execution pending; no local Go test execution is claimed.
+
 ## 2026-12-06 — Optional property defaults across nested instance calls
 
 - Added `TestClassPropertyOptionalDefaultRestoresInstanceAfterNestedMethodCall` in `internal/interpreter/property_optional_default_test.go`.
