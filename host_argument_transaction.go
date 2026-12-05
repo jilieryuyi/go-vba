@@ -1,0 +1,74 @@
+package govba
+
+import (
+	"context"
+	"errors"
+	"fmt"
+)
+
+// ErrInvalidHostArgumentLocation is returned when an adapter constructs a
+// transaction location without a stable, non-empty identity.
+var ErrInvalidHostArgumentLocation = errors.New("govba: invalid Host argument transaction location")
+
+// HostArgumentLocation is an opaque reference to one Host-owned storage
+// location. Its identity is scoped to one coordinator and transaction domain.
+// The handle is interpreted only by the adapter-owned coordinator; GoVBA does
+// not inspect it or treat it as an Office object pointer.
+type HostArgumentLocation struct {
+	identity string
+	handle   any
+}
+
+// NewHostArgumentLocation creates a transaction location. identity must be
+// stable and unique within the transaction domain for the lifetime of one
+// invocation. handle is an adapter-defined opaque token.
+func NewHostArgumentLocation(identity string, handle any) (HostArgumentLocation, error) {
+	if identity == "" || handle == nil {
+		return HostArgumentLocation{}, fmt.Errorf("%w: identity and opaque handle are required", ErrInvalidHostArgumentLocation)
+	}
+	return HostArgumentLocation{identity: identity, handle: handle}, nil
+}
+
+// Identity returns the domain-local stable location identity.
+func (l HostArgumentLocation) Identity() string { return l.identity }
+
+// Handle returns the adapter-defined opaque token. Callers should pass it only
+// to the coordinator that created the location.
+func (l HostArgumentLocation) Handle() any { return l.handle }
+
+// HostArgumentTransactionReference is an optional capability implemented by
+// a HostArgumentReference. All aliases of one ByRef location must return the
+// same coordinator, domain identity, and location identity. The returned
+// location must remain valid for the duration of the outermost invocation.
+type HostArgumentTransactionReference interface {
+	HostArgumentReference
+	HostArgumentTransactionDescriptor() (
+		coordinator HostArgumentTransactionCoordinator,
+		domainIdentity string,
+		location HostArgumentLocation,
+		err error,
+	)
+}
+
+// HostArgumentTransactionCoordinator owns one atomicity domain in the Host
+// application's storage layer. Identity must be stable for the lifetime of
+// the coordinator. Begin must establish a consistent snapshot over exactly
+// the supplied locations or return an error without starting a transaction.
+type HostArgumentTransactionCoordinator interface {
+	Identity() string
+	Begin(ctx context.Context, domainIdentity string, locations []HostArgumentLocation) (HostArgumentTransaction, error)
+}
+
+// HostArgumentTransaction stages updates to a declared set of Host locations.
+// Read must provide snapshot isolation plus read-your-writes. Stage must reject
+// locations not included in Begin. Commit must publish all staged locations
+// atomically or publish none. A failed Commit must leave storage unchanged.
+// Rollback discards staged changes. Close releases resources after Commit or
+// Rollback and must not change the already-established transaction outcome.
+type HostArgumentTransaction interface {
+	Read(ctx context.Context, location HostArgumentLocation) (Value, error)
+	Stage(ctx context.Context, location HostArgumentLocation, value Value) error
+	Commit(ctx context.Context) error
+	Rollback(ctx context.Context) error
+	Close() error
+}
