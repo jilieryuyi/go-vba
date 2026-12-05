@@ -1,3 +1,9 @@
+## CI observation — commit `5fbc11d5`
+
+- GitHub Actions run `47581330004` completed with both jobs marked failed: `Windows native Automation (Go 1.23)` and `Test (Go 1.23)`.
+- The job records expose neither steps nor logs (`steps=null`, `logs_url=null`). The failure cause cannot be attributed to compilation, tests, runner setup, or infrastructure from the available evidence.
+- Do not treat this run as a source-level test failure diagnosis or as a passing verification. Investigate through repository Actions UI/log access when available.
+
 ## 2026-12-06 — Nested UDT aliases and versioned Host array alias commit
 
 - Extended `TestDuplicateNestedUDTMultidimensionalArrayFieldByRefAliasesSurviveForwarding` with an additional outer forwarding procedure. The same nested UDT array field element is supplied to two ByRef parameters and forwarded across three procedure frames; both aliases must observe each other's writes and the caller must read the final value.
