@@ -3345,3 +3345,59 @@ func TestHostProcedureCommitFailureClosesWithoutRollbackAndRestoresContext(t *te
 		t.Fatal("Host invocation reentrancy guard remained active after Commit and Close failures")
 	}
 }
+
+
+func TestHostProcedureCommitPanicMarksOutcomeUnknownAndClosesWithoutRollback(t *testing.T) {
+	const moduleName = "HostTransactionCommitPanicCleanup"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	previousModule := evaluation.currentModule
+	closeFailure := errors.New("Host transaction close failed after Commit panic")
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(40)},
+		panicCommit: true,
+		closeErr: closeFailure,
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+	}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(moduleName, "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, runtime.ErrHostArgumentCommitOutcomeUnknown) {
+		t.Fatalf("invoke error = %v, want ErrHostArgumentCommitOutcomeUnknown", err)
+	}
+	if !errors.Is(err, closeFailure) {
+		t.Fatalf("invoke error = %v, want aggregated Close failure", err)
+	}
+	if !strings.Contains(err.Error(), "Commit panicked") {
+		t.Fatalf("invoke error = %v, want Commit panic diagnostic", err)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 40 {
+		t.Fatalf("Host value = %d, want unchanged test-coordinator value 40", got)
+	}
+	if evaluation.currentModule != previousModule {
+		t.Fatal("current module was not restored after Commit panic and Close failure")
+	}
+	if evaluation.hostArgumentInvocationActive {
+		t.Fatal("Host invocation reentrancy guard remained active after Commit panic and Close failure")
+	}
+}
