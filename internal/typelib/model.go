@@ -150,6 +150,31 @@ type Variable struct {
 	HelpString  string
 }
 
+// HasFlag reports whether a raw Automation VARFLAGS bit is present. Unknown
+// bits are intentionally queryable so adapters can preserve newer metadata.
+func (v Variable) HasFlag(flag uint16) bool { return v.Flags&flag == flag }
+
+// IsReadOnly reports FREADONLY on a VARDESC variable.
+func (v Variable) IsReadOnly() bool { return v.HasFlag(VarFlagReadOnly) }
+
+// IsSource reports FSOURCE on a VARDESC variable.
+func (v Variable) IsSource() bool { return v.HasFlag(VarFlagSource) }
+
+// IsBindable reports FBINDABLE on a VARDESC variable.
+func (v Variable) IsBindable() bool { return v.HasFlag(VarFlagBindable) }
+
+// IsHidden reports FHIDDEN on a VARDESC variable.
+func (v Variable) IsHidden() bool { return v.HasFlag(VarFlagHidden) }
+
+// IsRestricted reports FRESTRICTED on a VARDESC variable.
+func (v Variable) IsRestricted() bool { return v.HasFlag(VarFlagRestricted) }
+
+// IsDefaultBind reports FDEFAULTBIND on a VARDESC variable.
+func (v Variable) IsDefaultBind() bool { return v.HasFlag(VarFlagDefaultBind) }
+
+// IsNonBrowsable reports FNONBROWSABLE on a VARDESC variable.
+func (v Variable) IsNonBrowsable() bool { return v.HasFlag(VarFlagNonBrowsable) }
+
 // TypeIdentity identifies a type within the library that declares it.
 // GUID is preferred when present; Name and Kind provide a stable fallback
 // for providers that omit a per-type GUID.
