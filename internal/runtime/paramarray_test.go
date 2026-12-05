@@ -64,3 +64,55 @@ func TestParamArrayUsesZeroLowerBoundForEmptyAndNonEmptyValues(t *testing.T) {
 		}
 	}
 }
+
+func TestParamArrayDeepCopiesNestedUDTAndRetainsEnumMetadata(t *testing.T) {
+	record := UserDefinedValueWithIdentity("Record", "ModuleA.Record", map[string]Variant{
+		"Count": Long(4),
+	})
+	records, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enumValue, err := Long(2).WithEnumType("Color", "ModuleA.Color")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	packed := ParamArray([]Variant{records, enumValue})
+
+	packedRecords, err := packed.Element(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	packedRecord, err := packedRecords.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := packedRecord.SetField("Count", Long(99)); err != nil {
+		t.Fatal(err)
+	}
+
+	sourceRecord, err := records.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceCount, err := sourceRecord.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := sourceCount.Int64(); got != 4 {
+		t.Fatalf("source nested UDT field = %d, want 4; ParamArray must deep-copy UDT payloads", got)
+	}
+	if name, identity, ok := sourceRecord.UserDefinedTypeIdentity(); !ok || name != "Record" || identity != "ModuleA.Record" {
+		t.Fatalf("source UDT identity = %q / %q / %t", name, identity, ok)
+	}
+
+	packedEnum, err := packed.Element(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, identity, ok := packedEnum.EnumType()
+	if !ok || name != "Color" || identity != "ModuleA.Color" {
+		t.Fatalf("ParamArray Enum metadata = %q / %q / %t", name, identity, ok)
+	}
+}
