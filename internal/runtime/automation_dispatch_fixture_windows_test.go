@@ -516,3 +516,73 @@ func TestNativeIDispatchInvokeFixtureWritesPureOutBSTR(t *testing.T) {
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(object)
 }
+
+
+// Failed Invoke currently still synchronizes native ByRef outputs. Keep this
+// behavior explicit: COM servers may populate output storage before returning
+// a failing HRESULT, and the runtime reports the Invoke error separately.
+func TestNativeIDispatchInvokeFixturePublishesOutBSTROnFailure(t *testing.T) {
+	state := &nativeAutomationDispatchFixtureState{
+		replacement: AutomationValue{VARTYPE: AutomationVTBSTR, Value: "BSTR output before failure"},
+		invokeResult: nativeFixtureEFail,
+	}
+	object := newNativeAutomationDispatchFixture(state)
+	objectPointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
+	dispatch, err := NewNativeAutomationDispatchReference(objectPointer)
+	if err != nil { t.Fatal(err) }
+	callerReference := &nativeDispatchByRefTestReference{value: Long(1)}
+	call := AutomationInvokeCall{
+		DISPID: 77, Flags: 1,
+		Parameters: AutomationDispatchParameters{Arguments: []DispatchArgument{{
+			Name: "text", Value: Empty(), ByReference: true, Reference: callerReference,
+			Direction: "out", AutomationType: AutomationVTBSTR,
+		}}},
+	}
+	var scope AutomationResourceScope
+	if _, err := dispatch.Invoke(call, &scope); err == nil {
+		t.Fatal("Invoke unexpectedly succeeded; fixture returns E_FAIL")
+	}
+	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
+	if got, err := callerReference.value.Text(); err != nil || got != "BSTR output before failure" {
+		t.Fatalf("caller BSTR after failed Invoke = %q, err=%v", got, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if err := dispatch.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("fixture references = %d, want 1", object.references) }
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
+
+func TestNativeIDispatchInvokeFixturePublishesOutVariantOnFailure(t *testing.T) {
+	state := &nativeAutomationDispatchFixtureState{
+		replacement: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1357)},
+		invokeResult: nativeFixtureEFail,
+	}
+	object := newNativeAutomationDispatchFixture(state)
+	objectPointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
+	dispatch, err := NewNativeAutomationDispatchReference(objectPointer)
+	if err != nil { t.Fatal(err) }
+	callerReference := &nativeDispatchByRefTestReference{value: String("stale")}
+	call := AutomationInvokeCall{
+		DISPID: 77, Flags: 1,
+		Parameters: AutomationDispatchParameters{Arguments: []DispatchArgument{{
+			Name: "result", Value: Empty(), ByReference: true, Reference: callerReference,
+			Direction: "out", AutomationType: AutomationVTVariant,
+		}}},
+	}
+	var scope AutomationResourceScope
+	if _, err := dispatch.Invoke(call, &scope); err == nil {
+		t.Fatal("Invoke unexpectedly succeeded; fixture returns E_FAIL")
+	}
+	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
+	if got, err := callerReference.value.Int64(); err != nil || got != 1357 {
+		t.Fatalf("caller VARIANT after failed Invoke = %v, err=%v", callerReference.value, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if err := dispatch.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("fixture references = %d, want 1", object.references) }
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
