@@ -140,6 +140,7 @@ type HostArgumentSnapshot struct {
 - Coordinator scoped Begin 只捕获声明位置的值和版本，二者来自同一个锁定快照，避免版本在解锁后读取导致快照不一致或数据竞争。
 
 新增测试：
+- Additional coverage: `TestRunMemoryHostTransactionAggregatesCommitAndCloseFailures` verifies that failed Commit and subsequent Close failure remain independently discoverable and that no staged value is published.
 - `TestMemoryHostTransactionUnrelatedLocationWriteDoesNotCauseConflict`
 - `TestMemoryHostTransactionDetectsConcurrentWriteToReadSnapshotLocation`
 - `TestMemoryHostCoordinatorScopedSnapshotIgnoresUnrelatedConcurrentWrite`
