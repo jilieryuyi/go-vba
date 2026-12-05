@@ -60,6 +60,14 @@ func planArgumentPositions(parameters []*ast.Parameter, supplied []argumentPosit
 	if paramArrayIndex < -1 || paramArrayIndex >= len(parameters) {
 		return nil, fmt.Errorf("%w: invalid ParamArray position for %s", ErrUnsupportedArgument, procedureName)
 	}
+	// Validate the declaration slice before name lookup or slot allocation.
+	// A malformed AST must produce a binding error, never a nil dereference
+	// inside findNamedParameterIndex or later parameter validation.
+	for i, parameter := range parameters {
+		if parameter == nil {
+			return nil, fmt.Errorf("%w: nil parameter at position %d in %s", ErrUnsupportedArgument, i+1, procedureName)
+		}
+	}
 	positions := make([]int, len(supplied))
 	assigned := make([]bool, len(parameters))
 	nextPosition := 0
