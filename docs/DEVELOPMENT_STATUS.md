@@ -1,3 +1,13 @@
+## 2026-12-05 — Resume Next restores nested block continuation
+
+- Fixed a same-procedure nested-block recovery gap: when a procedure-level `On Error GoTo label` handles an error raised inside nested executable blocks, each unwinding block now preserves its remaining statements. `Resume Next` reinserts the continuation at the original fault boundary in inner-to-outer order, then proceeds with the enclosing procedure.
+- `Resume` continues to retry the procedure-level faulting statement; `Resume label` discards the saved continuation and transfers to the procedure label. Procedure invocation saves/restores the continuation field with the other procedure-scoped error state.
+- Added `TestOnErrorResumeNextContinuesInsideNestedBlocks`, covering two nested If blocks and inner/middle/outer successor statements.
+- Commits: `10f7435984078910e84f86c881072cb0f975a5c7`, `2d02a83efb40ad59de614393247ef87b626fb68e`, `a74701323905381ba1edb1d5c133a8f1d675a803`, `f4df07ca330aa52b7b6716536541e624a5b44aea`; docs `2201c02c1a8139b116666f8d859b455bb2b38b13`, `d827b699a06f978b777707b41543846c3473b685`.
+- Reference: Microsoft VBA Resume statement, including the distinction between same-procedure faults and errors returned from a called procedure. CI/local execution remains unverified.
+
+---
+
 ## 2026-12-05 — Resume without active error maps to VBA Error 20
 
 - Added `runtime.ErrResumeWithoutError`, VBA error catalog entry 20, and MapError classification. Executing Resume outside an active handler now raises VBA runtime error 20 instead of the generic unsupported-statement sentinel.
