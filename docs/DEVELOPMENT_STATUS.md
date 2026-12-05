@@ -11932,3 +11932,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Corrected the transaction test double's Rollback counter to count an attempted callback even when it panics.
 - Test commit: `96de6bfa`; devlog: `docs/devlog/DEVLOG_2026-12-06_HOST_ROLLBACK_CLOSE_PANICS.md`.
 - Verification pending; no successful test result is confirmed.
+
+
+## 2026-12-06 — Host Enum alias declaration identity
+
+- Added `TestHostProcedureEnumAliasesRequireMatchingDeclarationIdentity` in `internal/interpreter/host_procedure_versioned_array_test.go`.
+- Distinct Enum declarations passed to aliases of one Host ByRef identity must be rejected before Host Read/Write callbacks.
+- Commit: `d3187c45`.
+- Verification pending: no successful local Go test or CI execution has been confirmed.
