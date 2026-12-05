@@ -20,6 +20,10 @@ type VBAUDTFieldLayout struct {
 	ArrayElementNested *VBAUDTLayout
 	ArrayBounds []runtime.ArrayBound
 	ElementKind runtime.Kind
+	EnumTypeName string
+	EnumTypeIdentity string
+	ElementEnumTypeName string
+	ElementEnumTypeIdentity string
 }
 
 // VBAUDTLayout is a validated byte layout for the supported UDT field subset.
@@ -80,6 +84,10 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			width = field.Nested.Size
 			field.Size = width
 		} else if field.Kind == runtime.ArrayKind {
+			if (field.ElementEnumTypeName == "") != (field.ElementEnumTypeIdentity == "") || (field.ElementEnumTypeName != "" && field.ElementKind != runtime.LongKind) {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: Enum array metadata requires Long elements and both name and identity", name, field.Name)
+			}
+			if field.EnumTypeName != "" || field.EnumTypeIdentity != "" { return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: scalar Enum metadata cannot be used on an array", name, field.Name) }
 			if len(field.ArrayBounds) == 0 || field.ElementKind == runtime.EmptyKind || field.ElementKind == runtime.StringKind || field.ElementKind == runtime.ArrayKind {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed array requires bounds and a supported scalar or nested UDT ElementKind", name, field.Name)
 			}
@@ -143,6 +151,10 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			}
 			width = field.Size
 		} else {
+			if (field.EnumTypeName == "") != (field.EnumTypeIdentity == "") || (field.EnumTypeName != "" && field.Kind != runtime.LongKind) {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: Enum metadata requires Long storage and both name and identity", name, field.Name)
+			}
+			if field.ElementEnumTypeName != "" || field.ElementEnumTypeIdentity != "" { return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: array Enum metadata cannot be used on a scalar", name, field.Name) }
 			if field.Nested != nil || field.ArrayElementNested != nil || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: scalar field has incompatible composite metadata", name, field.Name)
 			}
@@ -307,6 +319,7 @@ func (layout VBAUDTLayout) Encode(values map[string]runtime.Variant) ([]byte, er
 		if value.Kind() != field.Kind {
 			return nil, fmt.Errorf("VBA UDT %s.%s: got %s, want %s", layout.Name, field.Name, value.Kind(), field.Kind)
 		}
+		if field.EnumTypeIdentity != "" { if err := validateVBAUDTEnumValue(value, field.EnumTypeName, field.EnumTypeIdentity); err != nil { return nil, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, err) } }
 		var encoded []byte
 		var err error
 		if field.Nested != nil {
@@ -382,6 +395,7 @@ func (layout VBAUDTLayout) Decode(data []byte) (map[string]runtime.Variant, erro
 			consumed = field.Size
 		} else {
 			value, consumed, err = decodeVBAFileValue(field.Kind, data[field.Offset:end])
+			if err == nil && field.EnumTypeIdentity != "" { value, err = value.WithEnumType(field.EnumTypeName, field.EnumTypeIdentity) }
 		}
 		if err != nil {
 			return nil, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, err)
@@ -549,4 +563,12 @@ func newVBAUDTLayoutValue(layout VBAUDTLayout, fields map[string]runtime.Variant
 		return runtime.UserDefinedValueWithIdentity(layout.Name, layout.TypeIdentity, fields)
 	}
 	return runtime.UserDefinedValue(layout.Name, fields)
+}
+
+func validateVBAUDTEnumValue(value runtime.Variant, name, identity string) error {
+	gotName, gotIdentity, tagged := value.EnumType()
+	if !tagged || gotIdentity != identity || !strings.EqualFold(gotName, name) {
+		return fmt.Errorf("Enum value identity mismatch: got %q (%q), want %q (%q)", gotName, gotIdentity, name, identity)
+	}
+	return nil
 }
