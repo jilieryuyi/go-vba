@@ -11416,3 +11416,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This explicitly distinguishes invalid-assignment atomicity from blanket rollback: VBA ByRef aliases are live references, and completed assignments are not generally undone by a later procedure error.
 - Test commit: `06d05d73`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_BYREF_ERROR_VISIBILITY.md`.
 - No local Go test execution was performed; CI verification is pending.
+
+## 2026-12-06 — Duplicate ByRef argument aliasing
+
+- Added `TestSameCallerVariablePassedToTwoByRefParametersRemainsAliased`.
+- The same caller variable is passed to two ByRef parameters; the second parameter must observe the first parameter's completed write.
+- This guards against treating repeated ByRef arguments as independent snapshots when both designate the same caller storage.
+- Test commit: `e237b2ce`; devlog: `docs/devlog/DEVLOG_2026-12-06_DUPLICATE_BYREF_ARGUMENT_ALIAS.md`.
+- No local Go test execution was performed; CI verification is pending.
