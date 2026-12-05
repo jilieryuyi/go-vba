@@ -7,6 +7,10 @@ import "errors"
 // metadata yet; adapters may reject it when they require an explicit kind.
 type DispatchInvokeKind string
 
+// DispatchPropertyPutDISPID is the reserved Automation DISPID for the value
+// argument of a property assignment.
+const DispatchPropertyPutDISPID int32 = -3
+
 const (
 	DispatchInvokeUnknown    DispatchInvokeKind = ""
 	DispatchInvokeMethod     DispatchInvokeKind = "method"
@@ -24,6 +28,12 @@ const (
 // Value remains a Variant so runtime stays typelib-neutral.
 type DispatchArgument struct {
 	Name                          string
+	// Named indicates that VBA source supplied this argument by parameter name.
+	// Adapters resolve Name to an Automation named-argument DISPID.
+	Named                         bool
+	// IsPropertyValue marks the assigned-value slot of PropertyPut/PropertyPutRef.
+	// COM adapters encode this slot with DISPID_PROPERTYPUT (-3).
+	IsPropertyValue               bool
 	Value                         Variant
 	Missing                       bool
 	ByReference                   bool
