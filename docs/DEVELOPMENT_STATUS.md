@@ -1,3 +1,12 @@
+## 2026-12-06 — Implements parameter metadata compatibility
+
+- Added registration-level tests for ByRef/ByVal mismatches, ParamArray presence mismatches, Optional-vs-required mismatches, and different Optional defaults.
+- Added a positive test confirming implementation parameter names may differ when the remaining signature metadata matches.
+- Failed registrations are checked for registry atomicity.
+- Production comparison already enforces these metadata fields; this batch adds explicit regression coverage without changing runtime behavior.
+- Test commit: `15648c01`; details: `DEVLOG_2026-12-06_IMPLEMENTS_PARAMETER_METADATA.md`.
+- Actions run `47549014706` exposes no steps/logs for either job. No local Go tests were run; new coverage remains unverified.
+
 ## CI note — module-aware string built-ins
 
 - Workflow `47543133800` and retry attempt 2 failed before runner allocation (both jobs: runner ID 0, zero steps). The added tests have not executed in CI.
