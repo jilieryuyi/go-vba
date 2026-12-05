@@ -1,3 +1,13 @@
+## 2026-12-06 — Procedure argument evaluation failure before callee frame entry
+
+- Added `TestLaterArgumentEvaluationErrorDoesNotEnterCalleeOrLeakFrame` in `internal/interpreter/procedure_argument_binding_error_frame_test.go`.
+- Scenario: first argument resolves a caller ByRef cell; evaluation of the later ByVal argument calls a Function that raises error 716. The callee would mutate the ByRef target, so the test verifies the target remains unchanged, caller code continues under `On Error Resume Next`, Err metadata is retained, and procedure/caller execution state is restored.
+- Test commit: `397ee687`; devlog: `docs/devlog/DEVLOG_2026-12-06_ARGUMENT_BINDING_FAILURE_FRAME_RESTORE.md` (commit `683af43a`).
+- This tests a binding-time expression failure before callee entry, not a failure after partial callee-frame initialization. It remains unexecuted; no local Go test, gofmt, or vet result is available.
+- Next: inspect conversion/type-validation and frame-construction paths for a failure after some parameter slots have been prepared; add regression coverage only where actual code exposes a distinct cleanup boundary. Keep CI runner startup status explicit.
+
+---
+
 ## 2026-12-06 — Three-level Variant-held interface forwarding
 
 - Added `TestThreeLevelMixedByValByRefVariantInterfaceForwardingKeepsSlotBoundaries` in `internal/interpreter/byval_byref_three_level_variant_interface_forwarding_test.go`.
