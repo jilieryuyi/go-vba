@@ -1,3 +1,12 @@
+## 2026-12-05 — CI observation for concurrent transaction test commits
+
+- Push workflow Run #6956 for `ad28de8da5fe57e55b78e5c5adb44adf18b4c581` completed with conclusion `failure`: https://github.com/jilieryuyi/go-vba/actions/runs/47485423503
+- GitHub returned the job as failed but with `steps: null` / no step records; the job-log download returned BlobNotFound. There is no compiler or test output, so this result cannot be attributed to a Go source/test failure or treated as a passing test.
+- Go 1.23.2 is present in the working container, but cloning the private repository failed because the environment could not resolve github.com. No local test execution was possible.
+- Required next verification remains: run gofmt and the targeted tests plus race detector in a functioning checkout/runner, then the full suite.
+
+---
+
 ## 2026-12-05 — Concurrent commit tests use the atomic coordinator test double
 
 - Reworked `internal/interpreter/host_argument_transaction_concurrency_test.go` to exercise the repository's existing `atomicHostTransactionCoordinator` and `atomicHostTransaction` test double; removed references to a nonexistent memory store.
