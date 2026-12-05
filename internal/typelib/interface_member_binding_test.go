@@ -50,6 +50,11 @@ func TestValidateInterfaceMemberFamiliesChecksPropertyAccessors(t *testing.T) {
 	if err := ValidateInterfaceMemberFamilies(duplicate); err == nil {
 		t.Fatal("expected duplicate accessor kind to be rejected")
 	}
+	mixed := append([]InterfaceMember(nil), valid[:1]...)
+	mixed = append(mixed, InterfaceMember{DeclaringType: identity, Member: Member{Name: "caption", Kind: MemberMethod, InvokeKind: InvokeMethod}})
+	if err := ValidateInterfaceMemberFamilies(mixed); err == nil {
+		t.Fatal("expected mixed property/method family to be rejected")
+	}
 }
 
 func TestResolveInterfaceMemberRejectsEmptyAndMissingQueries(t *testing.T) {
