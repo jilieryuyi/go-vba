@@ -1,3 +1,13 @@
+## 2026-12-05 — Multi-index default Property Put / PutRef slot ordering
+
+- Added `TestExternalDefaultMultiIndexPutAndPutRefPreserveDeclaredSlotOrder`.
+- Exercises a write-only default property with two named indices supplied in reverse source order, for both scalar Property Put and object Property PutRef.
+- Verifies the host dispatch follows the TypeLib declaration order (row, column, assigned value), not the order of named arguments, and preserves the object reference for PutRef.
+- Commit: `95d8ce5862cf8444fe9b57d32a3c0a3df587a823`.
+- Test execution is not yet verified: the observed GitHub Actions job failed before runner allocation (`runner_id=0`, no steps).
+
+---
+
 ## 2026-12-05 — Named indexed Property PutRef coverage
 
 - Added `TestExternalNamedIndexedPutRefBindsNamedAndOptionalArguments`.
