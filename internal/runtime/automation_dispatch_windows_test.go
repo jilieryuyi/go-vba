@@ -318,3 +318,34 @@ func TestBuildNativeDISPPARAMSOutBSTRStartsWithNullPointer(t *testing.T) {
     }
     if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestBuildNativeDISPPARAMSPureOutSafeArrayStartsNull(t *testing.T) {
+    stale, err := ArrayWithBounds([]ArrayBound{{Lower:1, Upper:1}}, Empty())
+    if err != nil { t.Fatal(err) }
+    if err := stale.SetArrayAt([]int64{1}, Long(99)); err != nil { t.Fatal(err) }
+    reference := &nativeDispatchByRefTestReference{value:stale}
+    call := AutomationInvokeCall{Parameters:AutomationDispatchParameters{
+        Arguments:[]DispatchArgument{{
+            Name:"items",
+            Value:Empty(),
+            ByReference:true,
+            Reference:reference,
+            Direction:"out",
+            AutomationType:AutomationVTArray|AutomationVTVariant,
+        }},
+    }}
+    var scope AutomationResourceScope
+    native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+    if err != nil { t.Fatal(err) }
+    layout := &native.arguments.layouts[0]
+    if layout.vt != uint16(AutomationVTArray|AutomationVTVariant|AutomationVTByRef) {
+        t.Fatalf("argument VARTYPE = %#x", layout.vt)
+    }
+    cellPointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+    if cellPointer == 0 { t.Fatal("SAFEARRAY** cell pointer is NULL") }
+    if got := binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(cellPointer)),8)); got != 0 {
+        t.Fatalf("pure [out] SAFEARRAY pointer = %#x, want NULL", got)
+    }
+    if err := scope.Close(); err != nil { t.Fatal(err) }
+}
