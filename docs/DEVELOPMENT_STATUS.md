@@ -1,3 +1,12 @@
+## 2026-12-05 — COM activation HRESULT coverage
+
+- Extended native COM error translation: `E_NOINTERFACE` (`0x80004002`) maps to VBA 430; `REGDB_E_CLASSNOTREG` (`0x80040154`) maps to VBA 429.
+- Added the canonical VBA 429 catalog entry and conversion-table tests. Extended the external dispatch integration table so both HRESULTs are delivered through `On Error GoTo` and asserted via `Err.Number` / `Err.Description`.
+- Corrected HRESULT test literals to signed 32-bit decimal constants; Go rejects direct constant conversion of high-bit-set hexadecimal HRESULTs to `int32`.
+- Commits: `43cfe168427f494652658a1e2e2fe521897c80a7` (mappings), `02202914f23584299ea245ac921b92efc0ec8dab` (runtime tests), `1f80db43158ec42216d4a87ea150953dc49e947e` (VBA integration tests), `2fea1bfe817ecf5b787a460dbacd2dc296141dfd` and `4cb39cdd8e998dd61ea1919e3022424b83654f9d` (signed HRESULT test literals).
+- Recent Actions jobs continue to fail with `steps: null` and no log URL. No successful test run is available; compile/test status remains unverified.
+- Next: broaden the Automation activation/error matrix only for well-defined HRESULTs, then return to external dispatch ByRef and property invocation semantics.
+
 ## 2026-12-05 — Additional Automation HRESULT end-to-end coverage
 
 - Added an external Type Library dispatch integration test that raises `DISP_E_UNKNOWNINTERFACE`, `DISP_E_BADVARTYPE`, and `DISP_E_EXCEPTION`; each is handled by VBA `On Error GoTo`, and the test reads `Err.Number` and `Err.Description` before `Resume Next`.
