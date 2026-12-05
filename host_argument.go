@@ -339,7 +339,9 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.
 				ArrayArgumentReference: adapted,
 				descriptor: descriptor,
 			}
-			if lease, ok := reference.(HostArgumentLease); ok { wrapper.lease = lease }
+			if lease, ok := reference.(HostArgumentLease); ok {
+				return &publicHostArrayTransactionLeaseReferenceAdapter{publicHostArrayTransactionReferenceAdapter: wrapper, lease: lease}, nil
+			}
 			return wrapper, nil
 		}
 		return adapted, nil
