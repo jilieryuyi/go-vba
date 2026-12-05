@@ -506,6 +506,34 @@ func (l *Library) Validate() error {
 				if parameter.IsRetval && parameter.IsLCID {
 					return fmt.Errorf("member %q.%q parameter %q cannot be both retval and LCID", name, memberName, parameter.Name)
 				}
+				if parameter.HasParamFlags {
+					flags := parameter.ParamFlags
+					directionFlags := flags & (ParamFlagIn | ParamFlagOut)
+					if directionFlags != 0 {
+						expected := DirectionIn
+						switch directionFlags {
+						case ParamFlagOut:
+							expected = DirectionOut
+						case ParamFlagIn | ParamFlagOut:
+							expected = DirectionInOut
+						}
+						if parameter.Direction != expected {
+							return fmt.Errorf("member %q.%q parameter %q direction %q conflicts with PARAMFLAGS direction %q", name, memberName, parameter.Name, parameter.Direction, expected)
+						}
+					}
+					if parameter.Optional != (flags&ParamFlagOptional != 0) ||
+						parameter.HasDefault != (flags&ParamFlagHasDefault != 0) ||
+						parameter.IsRetval != (flags&ParamFlagRetval != 0) ||
+						parameter.IsLCID != (flags&ParamFlagLCID != 0) {
+						return fmt.Errorf("member %q.%q parameter %q normalized metadata conflicts with PARAMFLAGS 0x%x", name, memberName, parameter.Name, flags)
+					}
+				}
+				if parameter.HasDefault && !parameter.Optional {
+					return fmt.Errorf("member %q.%q parameter %q has a default but is not Optional", name, memberName, parameter.Name)
+				}
+				if parameter.IsParamArray && parameter.Optional {
+					return fmt.Errorf("member %q.%q ParamArray parameter %q cannot be Optional", name, memberName, parameter.Name)
+				}
 			}
 		}
 		if err := validatePropertyAccessorFamilies(l, &typ); err != nil {
