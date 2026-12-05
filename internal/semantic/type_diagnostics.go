@@ -36,6 +36,10 @@ func diagnoseDeclarationTypes(moduleName string, declaration ast.Declaration, sc
 		for _, parameter := range parameters {
 			if parameter != nil {
 				add(parameter.Type)
+				if parameter.IsArray {
+					declaration := &ast.VariableDeclarator{Name: parameter.Name, Type: parameter.Type, IsArray: true, Dimensions: parameter.Dimensions}
+					structuralDiagnostics = append(structuralDiagnostics, diagnoseArrayDeclarator(moduleName, declaration, scopes, references)...)
+				}
 			}
 		}
 	}
@@ -44,6 +48,7 @@ func diagnoseDeclarationTypes(moduleName string, declaration ast.Declaration, sc
 		for _, variable := range node.Variables {
 			if variable != nil {
 				add(variable.Type)
+				structuralDiagnostics = append(structuralDiagnostics, diagnoseArrayDeclarator(moduleName, variable, scopes, references)...)
 			}
 		}
 	case *ast.ConstantDeclaration:
@@ -69,6 +74,7 @@ func diagnoseDeclarationTypes(moduleName string, declaration ast.Declaration, sc
 				seenFields[key] = true
 			}
 			add(field.Type)
+			structuralDiagnostics = append(structuralDiagnostics, diagnoseArrayDeclarator(moduleName, field, scopes, references)...)
 		}
 	case *ast.EventDeclaration:
 		addParameters(node.Parameters)
@@ -181,4 +187,30 @@ func diagnoseLocalDeclarationTypes(moduleName string, statements []ast.Statement
 	}
 	visit(statements)
 	return diagnostics
+}
+
+
+// diagnoseArrayDeclarator validates the shape of an array declaration before
+// runtime registration. Referenced-project element types are left to the
+// reference-aware type resolver until their identity can be projected into
+// the local ProjectScopes index.
+func diagnoseArrayDeclarator(moduleName string, declaration *ast.VariableDeclarator, scopes *ProjectScopes, references *ProjectReferenceResolver) []source.Diagnostic {
+	if declaration == nil || !declaration.IsArray || scopes == nil {
+		return nil
+	}
+	if declaration.Type != nil {
+		if _, err := scopes.ResolveTypeReference(moduleName, declaration.Type); err != nil && errors.Is(err, ErrUnknownType) && references != nil {
+			if _, _, referenceErr := references.ResolveUnqualifiedType(declaration.Type.Name); referenceErr == nil {
+				return nil
+			}
+		}
+	}
+	if _, err := scopes.ResolveArrayTypeDescriptor(moduleName, declaration); err != nil {
+		return []source.Diagnostic{{
+			Code: "SEM018", Severity: source.SeverityError,
+			Message: fmt.Sprintf("invalid array declaration %q: %v", declaration.Name, err),
+			Span: declaration.GetSpan(),
+		}}
+	}
+	return nil
 }
