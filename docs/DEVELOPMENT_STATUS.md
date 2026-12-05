@@ -1,3 +1,13 @@
+## 2026-12-06 — Nested UDT field chain with multidimensional explicit AST aliases
+
+- Extended `TestExplicitIndexExpressionResolvesUDTArrayFieldLValue` from a direct array field to a nested UDT path: `Record.Payload.Values(1, 0)`, where `Payload` is a `LeafRecord` and `Values` is a two-dimensional fixed Long array.
+- The explicit AST LValue now resolves an `IndexExpression` whose target is a nested `MemberExpression` chain. Both ByRef parameters reference the same outer `Record`, survive two forwarding procedures, and write the same element through their respective explicit AST paths.
+- Bounds remain non-zero/negative (`1 To 1`, `-1 To 0`); caller-visible final value is checked through the nested field chain.
+- Test commits: `b71e61d2`, `1727a991`, `d8e77d4f`.
+- No local Go tests, gofmt, or vet execution is claimed.
+
+---
+
 ## CI observation — multidimensional explicit alias regression
 
 - Actions run `47581782230` completed with both Go 1.23 jobs marked failed.
