@@ -1770,3 +1770,98 @@ func TestExternalDispatchHostErrorFlowsThroughResumeNextAndErrObject(t *testing.
 	}
 	assertErrMetadata(t, ctx, 0, "", "")
 }
+
+
+type failingPropertyDispatchHost struct {
+	requests []runtime.DispatchRequest
+	cause error
+}
+
+func (*failingPropertyDispatchHost) VBATypeName() string { return "IFailingPropertyWidget" }
+func (host *failingPropertyDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.requests = append(host.requests, request)
+	return runtime.Variant{}, host.cause
+}
+
+func TestExternalPropertyGetAndPutErrorsFlowThroughResumeNext(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{HOST-PROPERTY-ERRORS}", Version: "1.0", LCID: "0"},
+		Name: "HostPropertyErrors",
+		Types: []typelib.Type{{
+			Name: "IFailingPropertyWidget",
+			Kind: typelib.KindDispatch,
+			Members: []typelib.Member{
+				{Name: "Caption", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, DISPID: 41, HasDISPID: true},
+				{Name: "Caption", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, DISPID: 41, HasDISPID: true,
+					Parameters: []typelib.Parameter{{Name: "rhs", Type: "String", Direction: typelib.DirectionIn}}},
+				{Name: "Caption", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef, DISPID: 41, HasDISPID: true,
+					Parameters: []typelib.Parameter{{Name: "rhs", Type: "Variant", Direction: typelib.DirectionIn}}},
+			},
+		}},
+	}
+	for _, tc := range []struct {
+		name string
+		source string
+		kind runtime.DispatchInvokeKind
+	}{
+		{name: "property get", source: "On Error Resume Next\nobserved = widget.Caption\ncontinued = 1", kind: runtime.DispatchInvokePropertyGet},
+		{name: "property let", source: "On Error Resume Next\nwidget.Caption = \"new caption\"\ncontinued = 1", kind: runtime.DispatchInvokePropertyPut},
+		{name: "property set", source: "On Error Resume Next\nSet widget.Caption = target\ncontinued = 1", kind: runtime.DispatchInvokePropertyPutRef},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			hostCause := runtime.NewHostError(
+				438, "Property provider rejected operation", "Office.Widget.Caption", "widget-help.chm", 410,
+				errors.New("property provider diagnostic"),
+			)
+			host := &failingPropertyDispatchHost{cause: hostCause}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+				t.Fatalf("register type library: %v", err)
+			}
+			if err := ctx.DeclareVariable("widget", runtime.ObjectValue(host)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("target", runtime.ObjectValue(&batchRegistrationHost{})); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("observed", runtime.String("")); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Execute(parseStatementsForContext(tc.source)); err != nil {
+				t.Fatalf("Resume Next should handle %s failure: %v", tc.name, err)
+			}
+			value, err := ctx.Evaluate(parseExpressionForContext("continued"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := value.Int64(); got != 1 {
+				t.Fatalf("continued = %v, want 1", value)
+			}
+			assertErrMetadata(t, ctx, 438, "Property provider rejected operation", "Office.Widget.Caption")
+			if len(host.requests) != 1 {
+				t.Fatalf("host received %d dispatch requests, want 1", len(host.requests))
+			}
+			if host.requests[0].InvokeKind != tc.kind || host.requests[0].MemberName != "Caption" ||
+				host.requests[0].DISPID != 41 || !host.requests[0].HasDISPID {
+				t.Fatalf("unexpected property dispatch request: %#v", host.requests[0])
+			}
+			helpFile, err := ctx.Evaluate(parseExpressionForContext("Err.HelpFile"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := helpFile.Text(); got != "widget-help.chm" {
+				t.Errorf("Err.HelpFile = %q, want widget-help.chm", got)
+			}
+			helpContext, err := ctx.Evaluate(parseExpressionForContext("Err.HelpContext"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := helpContext.Int64(); got != 410 {
+				t.Errorf("Err.HelpContext = %v, want 410", helpContext)
+			}
+		})
+	}
+}
