@@ -3566,11 +3566,11 @@ func TestHostLeaseAcquisitionPanicCleansEarlierLeasesAndPreservesCleanupFailure(
 			{key: "z-second", reference: second},
 		})
 	}()
-	var panicErr *HostArgumentLeaseAcquirePanicError
-	if !errors.As(asError(recovered), &panicErr) {
+	panicErr, ok := recovered.(*HostArgumentLeaseAcquirePanicError)
+	if !ok {
 		t.Fatalf("recovered panic = %T (%v), want *HostArgumentLeaseAcquirePanicError", recovered, recovered)
 	}
-	if panicErr.Key != "z-second" || !errors.Is(asError(recovered), acquirePanic) {
+	if panicErr.Key != "z-second" || !errors.Is(panicErr, acquirePanic) {
 		t.Fatalf("panic error key/cause = %q / %v; want z-second and acquisition panic", panicErr.Key, recovered)
 	}
 	if !errors.Is(panicErr.CleanupError, cleanupPanic) {
@@ -3585,9 +3585,3 @@ func TestHostLeaseAcquisitionPanicCleansEarlierLeasesAndPreservesCleanupFailure(
 	}
 }
 
-func asError(value any) error {
-	if err, ok := value.(error); ok {
-		return err
-	}
-	return fmt.Errorf("recovered panic: %v", value)
-}
