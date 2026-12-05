@@ -8,6 +8,14 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
+// ExternalInterfaceTypeIdentityProvider optionally reports the canonical
+// TypeIdentity of a particular interface implemented by a host object. This
+// differs from the object's coclass/concrete identity and is used when a
+// projected interface view is dispatched through its declaring Type Library.
+type ExternalInterfaceTypeIdentityProvider interface {
+	VBAInterfaceTypeIdentity(interfaceName string) string
+}
+
 // externalInterfaceView is a typed reference to an interface implemented by
 // an opaque host object. It changes the VBA-visible static type while keeping
 // dispatch and object identity attached to the original host instance.
@@ -41,7 +49,12 @@ func (v *externalInterfaceView) VBATypeIdentity() string {
 	if v == nil || v.instance == nil {
 		return ""
 	}
-	provider, ok := v.instance.(interface{ VBATypeIdentity() string })
+	if provider, ok := v.instance.(ExternalInterfaceTypeIdentityProvider); ok {
+		if identity := strings.TrimSpace(provider.VBAInterfaceTypeIdentity(v.interfaceName)); identity != "" {
+			return identity
+		}
+	}
+	provider, ok := v.instance.(ExternalTypeIdentityProvider)
 	if !ok {
 		return ""
 	}
