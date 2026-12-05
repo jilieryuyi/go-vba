@@ -70,7 +70,7 @@ type HostArgumentSnapshot struct {
 3. 通过事务对象读取每个唯一 location 的值与必要元数据，建立本次调用的 VBA 工作副本。
 4. VBA 解释执行期间只修改工作副本，不直接写 Host。
 5. VBA 正常结束后，将所有 location 的最终值提交到事务对象。
-6. Commit 成功即完成本次 Host 写回；之后释放事务对象/资源。
+6. Commit 成功即完成本次 Host 写回；之后调用独立 Close 释放事务对象/资源。Close 失败不改变已提交状态，错误必须明确标记 WritesCommitted=true，避免调用方盲目重试。
 7. 若 VBA 执行失败或 staging 失败，调用 Rollback，不调用 Commit。
 8. 若 Commit 返回错误，协议要求 Host 保证没有任何 staged write 对外可见；否则该事务能力不合格，不能被解释器启用。
 9. Rollback/Close 失败作为独立错误附加到主错误链，不能覆盖原始执行错误。
@@ -96,7 +96,8 @@ type HostArgumentSnapshot struct {
 - Stage 失败：回滚事务，Host 不得暴露部分 staged 值。
 - Commit 失败：Host 必须保证全体 staged 值均未提交；如果后端无法保证，则不得实现该能力。
 - Rollback 失败：主错误与 rollback 错误均可通过 errors.Is / errors.As 检查，并报告事务状态未知。
-- Close/release 失败：与 Commit 结果分开报告；Commit 已成功时，不能将其误报成“写回未提交”，避免调用方盲目重试。
+- Close/release 失败：与 Commit 结果分开报告；Commit 已成功时，不能将其误报成“写回未提交”，应明确表达 WritesCommitted=true，避免调用方盲目重试。
+- Rollback 失败：事务状态可能未知；保留原始 VBA/Stage/Read 错误和 Rollback 错误两个 cause。即使模型 Host 能保证 staged 数据仍不可见，也不能将该保证推广到任意外部后端。
 - 任一 Host 回调 panic：转换成结构化 Adapter Panic 错误，并确保尽力 Rollback/Close。
 
 建议错误至少携带阶段（begin/read/stage/commit/rollback/close）、事务标识、location identity（必要时脱敏）和是否能确定提交状态。
@@ -120,7 +121,7 @@ type HostArgumentSnapshot struct {
 2. HostArgumentLocation 是否公开原始引用，或使用不透明句柄？
 3. Begin 时如何保证所有位置属于同一事务域？由 coordinator 返回域 ID，还是由引用提供稳定 domain identity？
 4. 事务对象是否天然支持嵌套调用？若 VBA 调用另一个 Host procedure，应该复用父事务还是建立 savepoint？
-5. Rollback 与 Close 是否合并？如何表达“Commit 已成功但 Close 失败”？
+5. Rollback 与 Close 是否分离？建议分离：Rollback 结束事务语义，Close 释放资源；如何表达“Commit 已成功但 Close 失败”？
 6. 默认协商失败时回退旧协议，还是返回错误？是否提供 strict atomicity 选项？
 7. 数组、UDT、对象引用和动态数组元数据如何在 Snapshot/Stage 中保持类型身份与引用身份？
 
