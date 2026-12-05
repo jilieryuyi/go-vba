@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// AutomationVARTYPE values mirror the stable COM VARTYPE constants. The
-// portable runtime intentionally does not import Windows headers.
+// AutomationVARTYPE mirrors stable COM VARTYPE constants without importing
+// platform-specific Windows headers.
 type AutomationVARTYPE uint16
 
 const (
@@ -35,19 +35,110 @@ const (
 	AutomationVTByRef AutomationVARTYPE = 0x4000
 )
 
-// AutomationValue is an owned, platform-neutral representation of the
-// Automation VARIANT payload. Object values remain opaque host references;
-// native adapters are responsible for AddRef/Release and BSTR allocation.
+const maxAutomationVariantDepth = 128
+
+// AutomationValue is an owned, platform-neutral Automation VARIANT payload.
+// Native adapters remain responsible for BSTR/SAFEARRAY allocation and COM
+// object reference counting.
 type AutomationValue struct {
 	VARTYPE AutomationVARTYPE
 	Value any
 	Bounds []ArrayBound
 }
 
-// VariantToAutomationValue converts scalar and Variant-array values. It does
-// not create native VARIANT memory and rejects VBA-only values that have no
-// unambiguous Automation representation.
+// Validate checks payload types, modifier combinations, array bounds and
+// recursive nesting before a value crosses the runtime/adapter boundary.
+func (value AutomationValue) Validate() error {
+	return value.validateDepth(0)
+}
+
+func (value AutomationValue) validateDepth(depth int) error {
+	if depth > maxAutomationVariantDepth {
+		return fmt.Errorf("Automation VARIANT nesting exceeds %d levels", maxAutomationVariantDepth)
+	}
+	if value.VARTYPE&AutomationVTByRef != 0 {
+		return fmt.Errorf("VT_BYREF requires an explicit reference adapter")
+	}
+	if value.VARTYPE&AutomationVTArray != 0 {
+		if value.VARTYPE != AutomationVTArray|AutomationVTVariant {
+			return fmt.Errorf("unsupported Automation SAFEARRAY VARTYPE %#x", value.VARTYPE)
+		}
+		items, ok := value.Value.([]AutomationValue)
+		if !ok {
+			return fmt.Errorf("Automation SAFEARRAY payload has type %T", value.Value)
+		}
+		if len(value.Bounds) == 0 {
+			if len(items) != 0 {
+				return fmt.Errorf("Automation array has elements but no bounds")
+			}
+			return nil
+		}
+		count, err := arrayElementCount(value.Bounds)
+		if err != nil {
+			return fmt.Errorf("invalid Automation SAFEARRAY bounds: %w", err)
+		}
+		if count != len(items) {
+			return fmt.Errorf("Automation array bounds describe %d elements, payload has %d", count, len(items))
+		}
+		for i := range items {
+			if err := items[i].validateDepth(depth + 1); err != nil {
+				return fmt.Errorf("Automation array element %d: %w", i, err)
+			}
+		}
+		return nil
+	}
+	if len(value.Bounds) != 0 {
+		return fmt.Errorf("scalar Automation VARTYPE %#x must not carry array bounds", value.VARTYPE)
+	}
+	switch value.VARTYPE {
+	case AutomationVTEmpty, AutomationVTNull:
+		if value.Value != nil {
+			return fmt.Errorf("Automation VARTYPE %#x must not carry a payload", value.VARTYPE)
+		}
+	case AutomationVTError:
+		if _, ok := value.Value.(int32); !ok { return fmt.Errorf("VT_ERROR payload has type %T", value.Value) }
+	case AutomationVTBool:
+		if _, ok := value.Value.(bool); !ok { return fmt.Errorf("VT_BOOL payload has type %T", value.Value) }
+	case AutomationVTUI1:
+		if _, ok := value.Value.(uint8); !ok { return fmt.Errorf("VT_UI1 payload has type %T", value.Value) }
+	case AutomationVTI2:
+		if _, ok := value.Value.(int16); !ok { return fmt.Errorf("VT_I2 payload has type %T", value.Value) }
+	case AutomationVTI4:
+		if _, ok := value.Value.(int32); !ok { return fmt.Errorf("VT_I4 payload has type %T", value.Value) }
+	case AutomationVTI8, AutomationVTCurrency:
+		if _, ok := value.Value.(int64); !ok { return fmt.Errorf("VARTYPE %#x payload has type %T", value.VARTYPE, value.Value) }
+	case AutomationVTR4:
+		if _, ok := value.Value.(float32); !ok { return fmt.Errorf("VT_R4 payload has type %T", value.Value) }
+	case AutomationVTR8:
+		if _, ok := value.Value.(float64); !ok { return fmt.Errorf("VT_R8 payload has type %T", value.Value) }
+	case AutomationVTDecimal:
+		s, ok := value.Value.(string)
+		if !ok { return fmt.Errorf("VT_DECIMAL payload has type %T", value.Value) }
+		if _, ok := new(big.Rat).SetString(s); !ok { return fmt.Errorf("invalid VT_DECIMAL payload %q", s) }
+	case AutomationVTDate:
+		if _, ok := value.Value.(time.Time); !ok { return fmt.Errorf("VT_DATE payload has type %T", value.Value) }
+	case AutomationVTBSTR:
+		if _, ok := value.Value.(string); !ok { return fmt.Errorf("VT_BSTR payload has type %T", value.Value) }
+	case AutomationVTDispatch:
+		if value.Value != nil {
+			if _, ok := value.Value.(Object); !ok { return fmt.Errorf("VT_DISPATCH payload has type %T", value.Value) }
+		}
+	default:
+		return fmt.Errorf("unsupported Automation VARTYPE %#x", value.VARTYPE)
+	}
+	return nil
+}
+
+// VariantToAutomationValue converts supported scalar and Variant-array values.
+// It does not allocate native COM resources.
 func VariantToAutomationValue(value Variant) (AutomationValue, error) {
+	return variantToAutomationValue(value, 0)
+}
+
+func variantToAutomationValue(value Variant, depth int) (AutomationValue, error) {
+	if depth > maxAutomationVariantDepth {
+		return AutomationValue{}, fmt.Errorf("VBA Variant nesting exceeds %d levels", maxAutomationVariantDepth)
+	}
 	out := AutomationValue{}
 	switch value.Kind() {
 	case EmptyKind:
@@ -55,7 +146,7 @@ func VariantToAutomationValue(value Variant) (AutomationValue, error) {
 	case NullKind:
 		out.VARTYPE = AutomationVTNull
 	case MissingKind:
-		out.VARTYPE, out.Value = AutomationVTError, int32(-2147352572) // DISP_E_PARAMNOTFOUND
+		out.VARTYPE, out.Value = AutomationVTError, int32(-2147352572)
 	case ErrorKind:
 		code, _ := value.ErrorCode()
 		out.VARTYPE, out.Value = AutomationVTError, code
@@ -119,9 +210,8 @@ func VariantToAutomationValue(value Variant) (AutomationValue, error) {
 	return out, nil
 }
 
-// AutomationValueToVariant converts the portable representation back into a
-// VBA Variant. Arrays must be VT_ARRAY|VT_VARIANT; typed SAFEARRAY conversion
-// is intentionally left to a future native adapter extension.
+// AutomationValueToVariant converts a validated portable Automation payload
+// back into a VBA Variant. ByRef requires a separate reference-cell adapter.
 func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 	if value.VARTYPE&AutomationVTByRef != 0 {
 		return Variant{}, fmt.Errorf("ByRef Automation values require an explicit reference adapter")
@@ -130,11 +220,7 @@ func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 		return Variant{}, err
 	}
 	if value.VARTYPE&AutomationVTArray != 0 {
-		if value.VARTYPE != AutomationVTArray|AutomationVTVariant {
-			return Variant{}, fmt.Errorf("unsupported Automation SAFEARRAY VARTYPE %#x", value.VARTYPE)
-		}
-		items, ok := value.Value.([]AutomationValue)
-		if !ok { return Variant{}, fmt.Errorf("Automation SAFEARRAY payload has type %T", value.Value) }
+		items := value.Value.([]AutomationValue)
 		converted := make([]Variant, len(items))
 		for i := range items {
 			var err error
@@ -142,47 +228,45 @@ func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 			if err != nil { return Variant{}, fmt.Errorf("Automation array element %d: %w", i, err) }
 		}
 		if len(value.Bounds) == 0 {
-			if len(converted) != 0 { return Variant{}, fmt.Errorf("Automation array has elements but no bounds") }
 			return UnallocatedArray(), nil
 		}
-		count, err := arrayElementCount(value.Bounds)
-		if err != nil { return Variant{}, err }
-		if count != len(converted) { return Variant{}, fmt.Errorf("Automation array bounds describe %d elements, payload has %d", count, len(converted)) }
 		return Variant{kind: ArrayKind, array: converted, arrayBounds: append([]ArrayBound(nil), value.Bounds...), arrayDefault: variantPointer(Empty())}, nil
 	}
 	switch value.VARTYPE {
-	case AutomationVTEmpty: return Empty(), nil
-	case AutomationVTNull: return Null(), nil
+	case AutomationVTEmpty:
+		return Empty(), nil
+	case AutomationVTNull:
+		return Null(), nil
 	case AutomationVTError:
-		v, ok := value.Value.(int32); if !ok { return Variant{}, fmt.Errorf("VT_ERROR payload has type %T", value.Value) }
+		v := value.Value.(int32)
 		if v == -2147352572 { return Missing(), nil }
 		return ErrorValue(v), nil
 	case AutomationVTBool:
-		v, ok := value.Value.(bool); if !ok { return Variant{}, fmt.Errorf("VT_BOOL payload has type %T", value.Value) }; return Boolean(v), nil
+		return Boolean(value.Value.(bool)), nil
 	case AutomationVTUI1:
-		v, ok := value.Value.(uint8); if !ok { return Variant{}, fmt.Errorf("VT_UI1 payload has type %T", value.Value) }; return Byte(v), nil
+		return Byte(value.Value.(uint8)), nil
 	case AutomationVTI2:
-		v, ok := value.Value.(int16); if !ok { return Variant{}, fmt.Errorf("VT_I2 payload has type %T", value.Value) }; return Integer(v), nil
+		return Integer(value.Value.(int16)), nil
 	case AutomationVTI4:
-		v, ok := value.Value.(int32); if !ok { return Variant{}, fmt.Errorf("VT_I4 payload has type %T", value.Value) }; return Long(v), nil
+		return Long(value.Value.(int32)), nil
 	case AutomationVTI8:
-		v, ok := value.Value.(int64); if !ok { return Variant{}, fmt.Errorf("VT_I8 payload has type %T", value.Value) }; return LongLong(v), nil
+		return LongLong(value.Value.(int64)), nil
 	case AutomationVTR4:
-		v, ok := value.Value.(float32); if !ok { return Variant{}, fmt.Errorf("VT_R4 payload has type %T", value.Value) }; return Single(v), nil
+		return Single(value.Value.(float32)), nil
 	case AutomationVTR8:
-		v, ok := value.Value.(float64); if !ok { return Variant{}, fmt.Errorf("VT_R8 payload has type %T", value.Value) }; return Double(v), nil
+		return Double(value.Value.(float64)), nil
 	case AutomationVTCurrency:
-		v, ok := value.Value.(int64); if !ok { return Variant{}, fmt.Errorf("VT_CY payload has type %T", value.Value) }; return Currency(v), nil
+		return Currency(value.Value.(int64)), nil
 	case AutomationVTDecimal:
-		s, ok := value.Value.(string); if !ok { return Variant{}, fmt.Errorf("VT_DECIMAL payload has type %T", value.Value) }
-		r, ok := new(big.Rat).SetString(s); if !ok { return Variant{}, fmt.Errorf("invalid VT_DECIMAL payload %q", s) }; return Decimal(r)
+		r, _ := new(big.Rat).SetString(value.Value.(string))
+		return Decimal(r)
 	case AutomationVTDate:
-		v, ok := value.Value.(time.Time); if !ok { return Variant{}, fmt.Errorf("VT_DATE payload has type %T", value.Value) }; return Date(v), nil
+		return Date(value.Value.(time.Time)), nil
 	case AutomationVTBSTR:
-		v, ok := value.Value.(string); if !ok { return Variant{}, fmt.Errorf("VT_BSTR payload has type %T", value.Value) }; return String(v), nil
+		return String(value.Value.(string)), nil
 	case AutomationVTDispatch:
 		if value.Value == nil { return Nothing(), nil }
-		v, ok := value.Value.(Object); if !ok { return Variant{}, fmt.Errorf("VT_DISPATCH payload has type %T", value.Value) }; return ObjectValue(v), nil
+		return ObjectValue(value.Value.(Object)), nil
 	default:
 		return Variant{}, fmt.Errorf("unsupported Automation VARTYPE %#x", value.VARTYPE)
 	}
