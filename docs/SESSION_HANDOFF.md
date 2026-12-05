@@ -1,3 +1,13 @@
+## 2026-12-05 — Adapter panic containment handoff
+
+- Added tests: Read panic + Rollback panic + Close panic in one invocation; Stage panic with rollback and close.
+- Runtime now wraps error-valued panic payloads with `%w`, preserving `errors.Is`; Commit panic still states outcome unknown and does not trigger Rollback.
+- Commits: `7ed1bcc2a9adfc733d23e0acfdf0722a51bf387f`, `cdf877acd3ec83f5f81a9291367940d7e1b50cf1`, `fd7b259ec05ceb38b121e4300ed0aa3341da16da`.
+- Run #7021 was queued; inspect completion and job diagnostics before claiming verification.
+- Next: add StageArray panic coverage, verify panic behavior for partial Begin handles, and exercise Commit/Close error composition plus the full CI gate.
+
+---
+
 ## 2026-12-05 — Cleanup error aggregation handoff
 
 - New external Session conformance test injects Stage, Rollback, and Close failures simultaneously and asserts all three sentinel errors remain discoverable via `errors.Is`.
