@@ -1,3 +1,13 @@
+## 2026-12-06 — ByVal object CI retry diagnostics
+
+- Reviewed existing `TestInterfaceTypedByRefAndByValArgumentsPreserveReferenceSemantics` (`49acf8cb`): its ByVal Echo path already checks preservation of the underlying object identity, so no duplicate identity-only test was added.
+- Re-ran failed jobs for workflow run `47571501034`; both Go 1.23 jobs failed again. Job metadata still has `steps: null` and `logs_url: null`; direct log retrieval returns `BlobNotFound`. Cause remains unknown.
+- Diagnostic note added to `docs/devlog/DEVLOG_2026-12-06_BYVAL_OBJECT_PARAMETER_SLOT_ISOLATION.md`.
+- No local Go tests were executed; do not mark the test passed.
+- Next: recover actionable CI diagnostics (inspect workflow configuration / runner setup) before making runtime changes; continue ByVal object semantics only where coverage is distinct from the existing Echo and rebinding tests.
+
+---
+
 ## 2026-12-06 — ByVal object parameter reference-slot isolation
 
 - Added `TestByValObjectParameterRebindingDoesNotReplaceCallerReference` in `internal/interpreter/byval_object_parameter_rebinding_test.go`.
