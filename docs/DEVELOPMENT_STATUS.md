@@ -10185,3 +10185,12 @@ Next: test conflicting duplicate Type Library identities and cancellation paths 
 
 
 - Follow-up regression coverage: `TestProjectGraphTransitiveDependencyFailureIsAtomic` verifies that a missing transitive dependency does not replace either project's pre-existing Type Library snapshots. Test commit: `6b4bcea40da5e78194bd1883ad7a5e3059e98bdc`.
+
+
+## 2026-12-05 — Conflicting Type Library identity rejection
+
+- Resolution now rejects structurally different Type Library snapshots that share the same normalized identity. Identical snapshots continue to deduplicate.
+- Checks cover duplicate entries in one project, conflicting metadata across projects in a project graph, and transitive closure staging. Failed graph resolution remains atomic.
+- Added regressions: `TestProjectRejectsConflictingExistingTypeLibraryIdentity` and `TestProjectGraphRejectsConflictingTypeLibraryIdentityAcrossProjects`.
+- Commits: `375e5e80`, `36e393bc`, `2493a744`, `0684a715`, `9156e016`, `7436dab1`.
+- CI run `47508987383` ended with failure but returned no steps or logs. Execution of `gofmt`, `go test ./...`, and `go vet ./...` is unverified; do not classify it as a source failure or a passing run.
