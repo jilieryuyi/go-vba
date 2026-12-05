@@ -1,3 +1,9 @@
+## 2026-12-06 — Interface ByRef / ByVal reference semantics
+
+- Added interface-typed parameter runtime test for ByRef reassignment, ByVal local reassignment isolation, and ByVal echo identity preservation.
+- Commit: `49acf8cb`; devlog: `DEVLOG_2026-12-06_INTERFACE_BYREF_BYVAL.md`.
+- CI `47551296910`: both jobs failed without steps/logs; failed jobs re-run. No local test execution; verification pending.
+
 ## 2026-12-06 — Optional indexed interface properties
 
 - Added runtime regression coverage for Optional index defaults on interface Property Get/Let, testing omitted and named explicit index arguments with renamed implementation parameter names.
