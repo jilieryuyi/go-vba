@@ -1,3 +1,13 @@
+## 2026-12-06 — Optional default evaluation scope
+
+- Added `TestBindOptionalProcedureArgumentUsesOwnerModuleAndRestoresCaller`: owner module `seed=40` shadows caller `seed=7`; Optional default `seed + 2` must produce 42 and restore caller Variables/currentModule/Options.
+- Added `TestBindOptionalProcedureArgumentRestoresCallerAfterDefaultError`: a name present only in caller scope must not resolve while evaluating the owner's default; caller environment must be restored after error.
+- Code commit: `0084591f`.
+- No Actions run was returned for this commit and no local Go test was run. Tests remain unverified.
+- Next: run focused tests under Go 1.23; inspect actual argument binding callers for module/class owner selection and test the same behavior through a real procedure invocation, not only the binding helper.
+
+---
+
 ## 2026-12-06 — Named arguments and omitted Optional mixed binding
 
 - Added `TestStandardProcedureNamedMixedFixedStringByRefWithOmittedOptional` in `internal/interpreter/fixed_string_byref_test.go`.
