@@ -313,7 +313,10 @@ func validateUDTIdentityGraph(expected, actual Variant) error {
 			if !found {
 				return mismatch()
 			}
-			if expectedField.Kind() == UserDefinedKind || (expectedField.Kind() == ArrayKind && expectedField.arrayDefault != nil && expectedField.arrayDefault.Kind() == UserDefinedKind) {
+			// Recurse through every array layer. A UDT array nested inside
+			// another array field must retain its declaration identity just as
+			// a directly declared UDT field does.
+			if expectedField.Kind() == UserDefinedKind || expectedField.Kind() == ArrayKind {
 				if err := validateUDTIdentityGraph(expectedField, actualField); err != nil {
 					return err
 				}
@@ -323,7 +326,7 @@ func validateUDTIdentityGraph(expected, actual Variant) error {
 		if actual.Kind() != ArrayKind {
 			return mismatch()
 		}
-		if expected.arrayDefault != nil && expected.arrayDefault.Kind() == UserDefinedKind {
+		if expected.arrayDefault != nil && (expected.arrayDefault.Kind() == UserDefinedKind || expected.arrayDefault.Kind() == ArrayKind) {
 			if actual.arrayDefault == nil {
 				return mismatch()
 			}
