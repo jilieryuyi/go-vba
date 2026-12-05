@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -293,10 +294,33 @@ func (reference *externalVariableReference) Write(value runtime.Variant) error {
 // the wrapper pointer, so repeated arguments that target one VBA variable are
 // recognizable as aliases by a host Automation adapter.
 func (reference *externalVariableReference) DispatchReferenceIdentity() any {
-	if reference == nil {
+	if reference == nil || reference.cell == nil {
 		return nil
 	}
+	if reference.cell.referenceIdentity != nil {
+		return reference.cell.referenceIdentity
+	}
 	return reference.cell
+}
+
+type externalPropertyReferenceKey struct {
+	receiver  runtime.Object
+	member    string
+	arguments string
+}
+
+// externalPropertyReferenceIdentity gives independently-created l-value
+// proxies a shared identity when they describe the same comparable host
+// receiver, member, and already-evaluated index arguments. Non-comparable
+// receiver values deliberately fall back to per-cell identity.
+func externalPropertyReferenceIdentity(object runtime.Object, memberName string, arguments []semantic.ExternalArgument) any {
+	if object == nil || !reflect.TypeOf(object).Comparable() {
+		return nil
+	}
+	return externalPropertyReferenceKey{
+		receiver: object, member: strings.ToLower(memberName),
+		arguments: fmt.Sprintf("%#v", arguments),
+	}
 }
 
 func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, bound *semantic.BoundExternalMember, slots []semantic.BoundExternalArgument) (runtime.Variant, bool, error) {
@@ -406,7 +430,7 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		}
 		return err
 	}
-	return &variable{name: memberName, readValue: read, writeValue: write}, true, nil
+	return &variable{name: memberName, readValue: read, writeValue: write, referenceIdentity: externalPropertyReferenceIdentity(object, memberName, supplied)}, true, nil
 }
 
 func (c *EvaluationContext) readRegisteredExternalMember(object runtime.Object, memberName string) (runtime.Variant, bool, error) {
