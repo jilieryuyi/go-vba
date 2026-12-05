@@ -236,3 +236,69 @@ func TestBindPlannedProcedureArgumentsEvaluatesOptionalDefaultAfterExplicitArgum
 		t.Fatalf("evaluated expressions = %v, want source argument first and default second (2)", sequence)
 	}
 }
+
+
+func TestBindPlannedProcedureArgumentsCreatesEmptyParamArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 1})
+	parameters := []*ast.Parameter{
+		{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, IsArray: true},
+	}
+	positions, err := planProcedureArgumentPositions(parameters, nil, 0, "Collect")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound, err := bindPlannedProcedureArguments(ctx, parameters, nil, positions, 0, "Collect", nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bound) != 1 || bound[0].value.Kind() != runtime.ArrayKind {
+		t.Fatalf("empty ParamArray binding = %#v, want one Array slot", bound)
+	}
+	if !bound[0].value.IsArrayAllocated() {
+		t.Fatal("empty ParamArray must be an allocated zero-element array")
+	}
+	bounds, err := bound[0].value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: -1}) {
+		t.Fatalf("empty ParamArray bounds = %#v, want 0 To -1", bounds)
+	}
+	elements, err := bound[0].value.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(elements) != 0 {
+		t.Fatalf("empty ParamArray has %d elements, want 0", len(elements))
+	}
+}
+
+func TestBindPlannedProcedureArgumentsCreatesSingleElementParamArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 1})
+	parameters := []*ast.Parameter{
+		{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, IsArray: true},
+	}
+	supplied := []*ast.Argument{{Value: parseExpressionForContext("42")}}
+	positions, err := planProcedureArgumentPositions(parameters, supplied, 0, "Collect")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound, err := bindPlannedProcedureArguments(ctx, parameters, supplied, positions, 0, "Collect", nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := bound[0].value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 0}) {
+		t.Fatalf("single-element ParamArray bounds = %#v, want 0 To 0", bounds)
+	}
+	value, err := bound[0].value.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("single ParamArray value = %v, want 42", value)
+	}
+}
