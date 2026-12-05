@@ -3191,3 +3191,50 @@ func TestHostProcedurePanicRestoresContextAndReleasesLease(t *testing.T) {
 		t.Fatalf("lease held/release calls = %d/%d, want 0/1", reference.held, reference.releaseCalls)
 	}
 }
+
+
+func TestHostProcedureClosePanicPreservesCommittedValuesAndRestoresContext(t *testing.T) {
+	const moduleName = "HostTransactionClosePanicContext"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	previousModule := evaluation.currentModule
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(40)},
+		panicClose: true,
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+	}
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(moduleName, "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "Close panicked") {
+		t.Fatalf("invoke error = %v, want structured transaction Close panic", err)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 41 {
+		t.Fatalf("Host value = %d, want committed value 41 despite Close panic", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if evaluation.currentModule != previousModule {
+		t.Fatal("current module was not restored after transaction Close panic")
+	}
+	if evaluation.hostArgumentInvocationActive {
+		t.Fatal("Host invocation reentrancy guard remained active after transaction Close panic")
+	}
+}
