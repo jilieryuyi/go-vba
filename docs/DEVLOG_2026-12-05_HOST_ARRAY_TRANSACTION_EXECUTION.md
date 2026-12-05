@@ -56,4 +56,4 @@ Added `EvaluationContext.InvokePublicProcedureWithHostArgumentsContext` while re
 - Rollback uses `context.WithoutCancel` while retaining context values, so cancellation does not prevent cleanup. Close remains unconditional and context-free under the transaction interface.
 - Regression tests cover context-value propagation, pre-canceled invocation, and cancellation between Stage and Commit with successful detached rollback.
 
-This context-aware method is currently on the internal interpreter EvaluationContext API. A future public Session-level context API should forward to it rather than duplicate transaction handling.
+The context-aware entry point is also exposed publicly as `Session.InvokePublicProcedureWithHostArgumentsContext`. It forwards the same context into the interpreter without duplicating transaction handling; an external-package regression test verifies that public callers' context values reach Begin / Read / Stage / Commit.
