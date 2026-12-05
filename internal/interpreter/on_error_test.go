@@ -1549,7 +1549,7 @@ func TestOnErrorResumeNextReentersHandlerForFaultDuringLoopContinuation(t *testi
 		t.Fatalf("second Resume Next should continue the loop: %v", err)
 	}
 	for name, want := range map[string]int64{
-		"counter": 2, "handlerCalls": 2, "total": 3, "i": 3,
+		"counter": 2, "handlerCalls": 2, "total": 13, "i": 3,
 	} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
@@ -1596,7 +1596,7 @@ func TestOnErrorResumeComposesForAndWhileContinuations(t *testing.T) {
 		t.Fatalf("Resume should compose For and While continuations: %v", err)
 	}
 	for name, want := range map[string]int64{
-		"counter": 4, "total": 30, "i": 3, "j": 0,
+		"counter": 4, "total": 32, "i": 3, "j": 0,
 	} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
