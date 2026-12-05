@@ -328,9 +328,13 @@ func (r *publicVersionedHostArgumentAdapter) CompareAndWrite(expected string, va
 
 func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.ArgumentReference, error) {
 	if array, ok := reference.(HostArrayArgumentReference); ok {
-		adapted, err := adaptPublicHostArrayArgumentReference(array)
-		if err != nil { return nil, err }
 		if transactionReference, hasTransactionDescriptor := reference.(HostArgumentTransactionReference); hasTransactionDescriptor {
+			// The transaction descriptor supplies the canonical storage identity
+			// for this array view, including wrappers with only scalar identity.
+			adapted := &publicHostArrayArgumentAdapter{
+				ArgumentReference: &publicHostArgumentReference{reference: reference},
+				array: array,
+			}
 			descriptor := &publicHostArgumentTransactionReferenceAdapter{
 				ArgumentReference: adapted,
 				reference: transactionReference,
@@ -344,7 +348,7 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.
 			}
 			return wrapper, nil
 		}
-		return adapted, nil
+		return adaptPublicHostArrayArgumentReference(array)
 	}
 	var adapted runtime.ArgumentReference = &publicHostArgumentReference{reference: reference}
 	if identity, ok := reference.(HostArgumentReferenceIdentity); ok {
