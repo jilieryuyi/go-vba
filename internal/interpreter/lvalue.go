@@ -118,18 +118,19 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 		}
 		return nil, fmt.Errorf("%w: unsupported ByRef call target %T", ErrInvalidAssignment, node.Callee)
 	case *ast.IndexExpression:
-		if node == nil {
+		if node == nil || node.Target == nil || len(node.Indices) == 0 {
 			return nil, ErrInvalidAssignment
 		}
-		identifier, ok := node.Target.(*ast.IdentifierExpression)
-		if !ok || identifier == nil {
-			return nil, fmt.Errorf("%w: array ByRef target must be a named array", ErrInvalidAssignment)
-		}
+		// Reuse the CallExpression indexed-member path so explicit IndexExpression
+		// nodes support UDT array fields and module members as well as named arrays.
 		arguments := make([]*ast.Argument, len(node.Indices))
 		for i, index := range node.Indices {
+			if index == nil {
+				return nil, fmt.Errorf("%w: array subscript %d is nil", ErrInvalidAssignment, i+1)
+			}
 			arguments[i] = &ast.Argument{Value: index}
 		}
-		return c.arrayElementCell(identifier.Name, arguments)
+		return c.resolveLValue(&ast.CallExpression{Callee: node.Target, Arguments: arguments})
 	default:
 		return nil, fmt.Errorf("%w: expression %T is not assignable", ErrInvalidAssignment, expression)
 	}
