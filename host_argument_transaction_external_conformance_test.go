@@ -1,0 +1,179 @@
+package govba_test
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"testing"
+
+	govba "github.com/jilieryuyi/go-vba"
+)
+
+// conformanceStore models the minimum storage contract an external Host
+// adapter must provide: one snapshot for the declared location set and an
+// all-or-nothing publication of staged values.
+type conformanceStore struct {
+	mu       sync.Mutex
+	values   map[string]govba.Value
+	versions map[string]uint64
+}
+
+type conformanceCoordinator struct {
+	store *conformanceStore
+}
+
+func (c *conformanceCoordinator) Identity() string { return "external-conformance-store" }
+
+func (c *conformanceCoordinator) Begin(_ context.Context, domain string, locations []govba.HostArgumentLocation) (govba.HostArgumentTransaction, error) {
+	if domain != "document-1" {
+		return nil, fmt.Errorf("unexpected transaction domain %q", domain)
+	}
+	c.store.mu.Lock()
+	defer c.store.mu.Unlock()
+
+	allowed := make(map[string]bool, len(locations))
+	values := make(map[string]govba.Value, len(locations))
+	versions := make(map[string]uint64, len(locations))
+	for _, location := range locations {
+		id := location.Identity()
+		if id == "" || location.Handle() == nil {
+			return nil, fmt.Errorf("invalid declared location %q", id)
+		}
+		allowed[id] = true
+		values[id] = c.store.values[id]
+		versions[id] = c.store.versions[id]
+	}
+	return &conformanceTransaction{
+		store: c.store, allowed: allowed, snapshot: values,
+		versions: versions, staged: make(map[string]govba.Value),
+	}, nil
+}
+
+type conformanceTransaction struct {
+	store    *conformanceStore
+	allowed  map[string]bool
+	snapshot map[string]govba.Value
+	versions map[string]uint64
+	staged   map[string]govba.Value
+	closed   bool
+}
+
+func (tx *conformanceTransaction) Read(_ context.Context, location govba.HostArgumentLocation) (govba.Value, error) {
+	if tx.closed || !tx.allowed[location.Identity()] {
+		return govba.Value{}, fmt.Errorf("read outside active transaction scope")
+	}
+	if value, ok := tx.staged[location.Identity()]; ok {
+		return value, nil
+	}
+	return tx.snapshot[location.Identity()], nil
+}
+
+func (tx *conformanceTransaction) Stage(_ context.Context, location govba.HostArgumentLocation, value govba.Value) error {
+	if tx.closed || !tx.allowed[location.Identity()] {
+		return fmt.Errorf("stage outside active transaction scope")
+	}
+	tx.staged[location.Identity()] = value
+	return nil
+}
+
+func (tx *conformanceTransaction) Commit(_ context.Context) error {
+	if tx.closed {
+		return fmt.Errorf("transaction is closed")
+	}
+	tx.store.mu.Lock()
+	defer tx.store.mu.Unlock()
+
+	for id := range tx.allowed {
+		if tx.store.versions[id] != tx.versions[id] {
+			return fmt.Errorf("transaction conflict at %q", id)
+		}
+	}
+	for id, value := range tx.staged {
+		tx.store.values[id] = value
+		tx.store.versions[id]++
+	}
+	tx.closed = true
+	return nil
+}
+
+func (tx *conformanceTransaction) Rollback(context.Context) error {
+	tx.staged = make(map[string]govba.Value)
+	tx.closed = true
+	return nil
+}
+
+func (tx *conformanceTransaction) Close() error {
+	tx.closed = true
+	return nil
+}
+
+type conformanceReference struct {
+	coordinator *conformanceCoordinator
+	domain      string
+	location    govba.HostArgumentLocation
+}
+
+func (r *conformanceReference) Read() (govba.Value, error) {
+	r.coordinator.store.mu.Lock()
+	defer r.coordinator.store.mu.Unlock()
+	return r.coordinator.store.values[r.location.Identity()], nil
+}
+
+func (r *conformanceReference) Write(value govba.Value) error {
+	r.coordinator.store.mu.Lock()
+	defer r.coordinator.store.Unlock()
+	r.coordinator.store.values[r.location.Identity()] = value
+	r.coordinator.store.versions[r.location.Identity()]++
+	return nil
+}
+
+func (r *conformanceReference) HostArgumentTransactionDescriptor() (govba.HostArgumentTransactionCoordinator, string, govba.HostArgumentLocation, error) {
+	return r.coordinator, r.domain, r.location, nil
+}
+
+func TestExternalHostAdapterConformanceCommitsMultipleByRefLocationsTogether(t *testing.T) {
+	store := &conformanceStore{
+		values: map[string]govba.Value{
+			"doc:cell:A1": govba.Long(10),
+			"doc:cell:B1": govba.Long(20),
+		},
+		versions: map[string]uint64{
+			"doc:cell:A1": 1,
+			"doc:cell:B1": 1,
+		},
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	locationA, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	locationB, err := govba.NewHostArgumentLocation("doc:cell:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	refA := &conformanceReference{coordinator: coordinator, domain: "document-1", location: locationA}
+	refB := &conformanceReference{coordinator: coordinator, domain: "document-1", location: locationB}
+
+	session := govba.NewSession()
+	source := `Public Sub UpdatePair(ByRef leftValue As Long, ByRef rightValue As Long)
+    leftValue = leftValue + 100
+    rightValue = rightValue + 200
+End Sub`
+	if err := session.RegisterModule("ExternalAtomicity", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "ExternalAtomicity", "UpdatePair", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: refA},
+		{Value: govba.Empty(), Reference: refB},
+	})
+	if err != nil {
+		t.Fatalf("invoke procedure: %v", err)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	left, _ := store.values["doc:cell:A1"].Int64()
+	right, _ := store.values["doc:cell:B1"].Int64()
+	if left != 110 || right != 220 {
+		t.Fatalf("committed values = %d/%d, want 110/220", left, right)
+	}
+	if store.versions["doc:cell:A1"] != 2 || store.versions["doc:cell:B1"] != 2 {
+		t.Fatalf("committed versions = %#v, want both locations incremented once", store.versions)
+	}
+}
