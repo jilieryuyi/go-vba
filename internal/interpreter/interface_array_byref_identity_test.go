@@ -39,7 +39,7 @@ func TestInterfaceArrayElementPreservesIdentityThroughByRef(t *testing.T) {
 					Name: "_IArrayReader_Read",
 					ReturnType: longType,
 					Parameters: []*ast.Parameter{{Name: "offset", Type: longType, Passing: ast.ByVal}},
-					Body: parseStatementsForContext("_IArrayReader_Read = offset + " + intLiteral(result)),
+					Body: parseStatementsForContext("_IArrayReader_Read = offset + " + interfaceArrayIntLiteral(result)),
 				},
 			},
 		}
@@ -113,6 +113,6 @@ Set readers(0) = first
 	}
 }
 
-func intLiteral(value int64) string {
+func interfaceArrayIntLiteral(value int64) string {
 	return strconv.FormatInt(value, 10)
 }
