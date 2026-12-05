@@ -473,7 +473,17 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 		oldStart := prefix * oldFinalLength
 		newStart := prefix * newFinalLength
 		for column := uint64(0); column < copyLength; column++ {
-			next.array[int(newStart+column)] = v.array[int(oldStart+column)].Clone()
+			source := v.array[int(oldStart+column)]
+			// Preserve must retain the declared-element assignment semantics
+			// of SetArrayAt, including recursive coercion and UDT/Enum identity
+			// checks. The contiguous copy avoids index translation, not typing.
+			value, err := coerceDeclaredValue(next.arrayDefaultValue(), source)
+			if err != nil {
+				flat := int(oldStart + column)
+				indices := arrayIndices(flat, v.arrayBounds)
+				return Variant{}, fmt.Errorf("%w: preserve element at %v: %v", ErrInvalidArrayPreserve, indices, err)
+			}
+			next.array[int(newStart+column)] = value
 		}
 	}
 	return next, nil
