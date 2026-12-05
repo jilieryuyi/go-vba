@@ -91,6 +91,20 @@ func TestParamArrayDeepCopiesNestedUDTAndRetainsEnumMetadata(t *testing.T) {
 	if err := packedRecord.SetField("Count", Long(99)); err != nil {
 		t.Fatal(err)
 	}
+	if err := packedRecords.SetArrayAt([]int64{0}, packedRecord); err != nil {
+		t.Fatal(err)
+	}
+	packedRecordAfterWrite, err := packedRecords.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	packedCount, err := packedRecordAfterWrite.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := packedCount.Int64(); got != 99 {
+		t.Fatalf("packed nested UDT field = %d, want 99", got)
+	}
 
 	sourceRecord, err := records.ArrayAt([]int64{0})
 	if err != nil {
