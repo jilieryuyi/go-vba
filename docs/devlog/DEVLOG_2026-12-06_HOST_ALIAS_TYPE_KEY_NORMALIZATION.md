@@ -32,3 +32,5 @@ No successful Go test execution is confirmed. CI results must be checked separat
 ## UDT identity follow-up
 
 Added `TestHostProcedureUDTAliasesRequireMatchingDeclarationIdentity` (`5ffee33e`). Two distinct UDT declarations with the same field layout are bound to wrappers exposing one Host storage identity; the call must reject before either wrapper is read or written.
+
+- Added `TestHostProcedureEquivalentArrayAliasesUseSemanticRank` (`73ef0135`): two independently parsed one-dimensional array parameter declarations with separate bound AST nodes but matching Host metadata must be accepted, with only the canonical first Host snapshot read.
