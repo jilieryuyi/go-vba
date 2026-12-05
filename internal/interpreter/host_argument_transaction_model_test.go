@@ -1,0 +1,195 @@
+package interpreter
+
+import (
+	"errors"
+	"reflect"
+	"sync"
+	"sync/atomic"
+	"testing"
+)
+
+// memoryHostTransactionStore is a test-only executable model of the proposed
+// Host multi-location transaction contract. It deliberately does not implement
+// or imply a production adapter API.
+type memoryHostTransactionStore struct {
+	mu         sync.RWMutex
+	values     map[string]int
+	failCommit error
+}
+
+type memoryHostTransaction struct {
+	store   *memoryHostTransactionStore
+	staged  map[string]int
+	closed  bool
+}
+
+func newMemoryHostTransactionStore(initial map[string]int) *memoryHostTransactionStore {
+	values := make(map[string]int, len(initial))
+	for key, value := range initial {
+		values[key] = value
+	}
+	return &memoryHostTransactionStore{values: values}
+}
+
+func (s *memoryHostTransactionStore) begin() *memoryHostTransaction {
+	return &memoryHostTransaction{store: s, staged: make(map[string]int)}
+}
+
+func (s *memoryHostTransactionStore) readAll() map[string]int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	result := make(map[string]int, len(s.values))
+	for key, value := range s.values {
+		result[key] = value
+	}
+	return result
+}
+
+func (tx *memoryHostTransaction) stage(key string, value int) error {
+	if tx.closed {
+		return errors.New("transaction is closed")
+	}
+	if _, exists := tx.store.values[key]; !exists {
+		return errors.New("unknown transaction location")
+	}
+	tx.staged[key] = value
+	return nil
+}
+
+func (tx *memoryHostTransaction) commit() error {
+	if tx.closed {
+		return errors.New("transaction is closed")
+	}
+	tx.store.mu.Lock()
+	defer tx.store.mu.Unlock()
+	if tx.store.failCommit != nil {
+		tx.closed = true
+		return tx.store.failCommit
+	}
+	for key, value := range tx.staged {
+		tx.store.values[key] = value
+	}
+	tx.closed = true
+	return nil
+}
+
+func (tx *memoryHostTransaction) rollback() error {
+	if tx.closed {
+		return errors.New("transaction is closed")
+	}
+	tx.staged = nil
+	tx.closed = true
+	return nil
+}
+
+func TestMemoryHostTransactionPublishesAllLocationsAtOneCommitBoundary(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"first": 1, "second": 2})
+	tx := store.begin()
+	if err := tx.stage("first", 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("second", 20); err != nil {
+		t.Fatal(err)
+	}
+
+	before := store.readAll()
+	if !reflect.DeepEqual(before, map[string]int{"first": 1, "second": 2}) {
+		t.Fatalf("staged values became visible before Commit: %#v", before)
+	}
+	if err := tx.commit(); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	after := store.readAll()
+	if !reflect.DeepEqual(after, map[string]int{"first": 10, "second": 20}) {
+		t.Fatalf("commit did not publish all staged values: %#v", after)
+	}
+}
+
+func TestMemoryHostTransactionRollbackDiscardsEveryStagedLocation(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"first": 1, "second": 2})
+	tx := store.begin()
+	if err := tx.stage("first", 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("second", 20); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.rollback(); err != nil {
+		t.Fatalf("rollback: %v", err)
+	}
+	if got, want := store.readAll(), map[string]int{"first": 1, "second": 2}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("rollback changed Host state: got %#v, want %#v", got, want)
+	}
+	if err := tx.stage("first", 99); err == nil {
+		t.Fatal("Stage after Rollback unexpectedly succeeded")
+	}
+}
+
+func TestMemoryHostTransactionCommitFailurePublishesNoLocation(t *testing.T) {
+	commitFailure := errors.New("atomic commit rejected")
+	store := newMemoryHostTransactionStore(map[string]int{"first": 1, "second": 2})
+	store.failCommit = commitFailure
+	tx := store.begin()
+	if err := tx.stage("first", 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("second", 20); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.commit(); !errors.Is(err, commitFailure) {
+		t.Fatalf("Commit error = %v, want original failure", err)
+	}
+	if got, want := store.readAll(), map[string]int{"first": 1, "second": 2}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("failed Commit partially published values: got %#v, want %#v", got, want)
+	}
+}
+
+func TestMemoryHostTransactionConcurrentObserversSeeOnlyCompleteSnapshots(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"first": 1, "second": 1})
+	tx := store.begin()
+	if err := tx.stage("first", 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("second", 2); err != nil {
+		t.Fatal(err)
+	}
+
+	var invalid atomic.Bool
+	var observations atomic.Int64
+	stop := make(chan struct{})
+	var observers sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		observers.Add(1)
+		go func() {
+			defer observers.Done()
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				snapshot := store.readAll()
+				first, second := snapshot["first"], snapshot["second"]
+				if !((first == 1 && second == 1) || (first == 2 && second == 2)) {
+					invalid.Store(true)
+				}
+				observations.Add(1)
+			}
+		}()
+	}
+	for observations.Load() < 100 {
+	}
+	if err := tx.commit(); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	for observations.Load() < 200 {
+	}
+	close(stop)
+	observers.Wait()
+	if invalid.Load() {
+		t.Fatal("observer saw a partially committed multi-location snapshot")
+	}
+	if got := store.readAll(); !reflect.DeepEqual(got, map[string]int{"first": 2, "second": 2}) {
+		t.Fatalf("final snapshot = %#v, want both locations committed", got)
+	}
+}
