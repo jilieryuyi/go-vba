@@ -9263,3 +9263,20 @@ Test commit: `3c21cda47c85df717aaf66e7edec1cdad62758ae`.
 CI is still unverified: workflow jobs fail before starting a runner (`runner_id=0`, no steps). Do not report tests as passing.
 
 Next: introduce a stable fixture corpus and round-trip assertions across import, clone, and normalized model serialization. Then execute gofmt, `go test ./...`, and `go vet ./...` on a working runner.
+
+
+## 2026-12-05 — Snapshot codec handoff
+
+Implemented a versioned, portable JSON snapshot codec for normalized TypeLib models:
+- `MarshalLibrary` validates, clones, and serializes without mutating caller-owned state.
+- `UnmarshalLibrary` checks schema version, rejects trailing JSON and malformed/unknown tagged values, restores typed scalar payloads, validates the model, and returns an isolated clone.
+- Typed scalar payloads currently supported: string, bool, all built-in signed/unsigned integer widths, float32/float64, and `time.Time`. Unsupported opaque payload types return an explicit error. This is deliberate; do not silently serialize arbitrary COM/VARIANT objects as lossy JSON.
+- Tests cover complete representative metadata round-trip, exact Go scalar types, nil default presence, unsupported values, malformed payloads, unknown schema/tags, and trailing data.
+- Commits: `6dad2d8` (codec), `1830e43` (decoder hardening), `fed4853` and `32c55aa` (tests).
+- CI still fails before runner allocation (`runner_id=0`, no steps); tests are unverified.
+
+Next:
+1. Add a checked-in fixture corpus representing real Office TypeLib patterns (interfaces, dispinterfaces, coclasses, aliases, enums, records, modules, default/source interfaces, property accessor families).
+2. Run every fixture through descriptor import → snapshot encode → snapshot decode → provider-aware validation and compare canonical model content.
+3. Add explicit Automation VARIANT tags for values not covered by scalar JSON types (e.g. Empty/Null/Error/Currency/Decimal/SAFEARRAY) without adding platform dependencies.
+4. Execute gofmt, focused tests, full tests, race, and vet on a functioning CI runner.
