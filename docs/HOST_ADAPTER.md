@@ -290,3 +290,10 @@ The public `HostObject` contract exposes `ReadMemberWithNamedArguments` for Prop
 For a typed interface view, member lookup and parameter-name validation use the static interface contract. Named parameters are translated to the corresponding private implementation parameter names only for dispatch. The returned argument slice retains the caller-visible interface parameter names and original reference objects; updated values are copied back in their original argument order. Unknown names and contract/implementation parameter mismatches are rejected before the implementation is invoked.
 
 This keeps host invocation behavior consistent with VBA's static interface dispatch: two interfaces implemented by the same concrete class may expose the same member name with different parameter names without leaking the concrete implementation's private naming into the adapter contract.
+
+
+## Host interface named-argument dispatch
+
+The interpreter uses one shared remapping path for Host adapter calls through typed interface views. Property Get, method/function invocation, and Property Let/Set all validate named arguments against the public interface declaration before translating names to the private implementation declaration. Positional arguments remain positional, argument values and reference handles are cloned/preserved, and caller-owned slices are not rewritten.
+
+Unknown interface parameter names and incompatible implementation parameter positions are rejected before dispatch.
