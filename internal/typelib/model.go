@@ -3,6 +3,7 @@ package typelib
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 )
 
@@ -234,6 +235,9 @@ func (l *Library) Validate() error {
 				}
 			}
 		}
+		if err := validatePropertyAccessorFamilies(&typ); err != nil {
+			return fmt.Errorf("type %q: %w", name, err)
+		}
 	}
 	seenConstants := make(map[string]struct{}, len(l.Constants))
 	for _, constant := range l.Constants {
@@ -353,4 +357,105 @@ func (t *Type) FindPropertyAccessors(name string) (get, let, set *Member) {
 		}
 	}
 	return get, let, set
+}
+
+
+// validatePropertyAccessorFamilies checks the shared dispatch identity and
+// index-argument contract of Property Get/Put/PutRef descriptors.
+func validatePropertyAccessorFamilies(typ *Type) error {
+	if typ == nil {
+		return nil
+	}
+	type accessorFamily struct {
+		name string
+		get  *Member
+		put  *Member
+		putRef *Member
+	}
+	families := make(map[string]*accessorFamily)
+	for index := range typ.Members {
+		member := &typ.Members[index]
+		if member.InvokeKind != InvokePropertyGet &&
+			member.InvokeKind != InvokePropertyPut &&
+			member.InvokeKind != InvokePropertyPutRef {
+			continue
+		}
+		key := strings.ToLower(strings.TrimSpace(member.Name))
+		family := families[key]
+		if family == nil {
+			family = &accessorFamily{name: member.Name}
+			families[key] = family
+		}
+		switch member.InvokeKind {
+		case InvokePropertyGet:
+			family.get = member
+		case InvokePropertyPut:
+			family.put = member
+		case InvokePropertyPutRef:
+			family.putRef = member
+		}
+	}
+	for _, family := range families {
+		var accessors []*Member
+		for _, member := range []*Member{family.get, family.put, family.putRef} {
+			if member != nil {
+				accessors = append(accessors, member)
+			}
+		}
+		if len(accessors) < 2 {
+			continue
+		}
+		for _, member := range accessors[1:] {
+			if family.get != nil && family.get.HasDISPID && member.HasDISPID &&
+				family.get.DISPID != member.DISPID {
+				return fmt.Errorf("property %q accessors have different DISPIDs (%d and %d)",
+					family.name, family.get.DISPID, member.DISPID)
+			}
+			if !sameAutomationPropertyIndexParameters(accessors[0], member) {
+				return fmt.Errorf("property %q accessor %s has an incompatible index parameter contract",
+					family.name, member.InvokeKind)
+			}
+		}
+	}
+	return nil
+}
+
+// sameAutomationPropertyIndexParameters ignores the final value parameter
+// of Put/PutRef and metadata-only LCID/retval slots. The value types of Put
+// and PutRef are intentionally not compared: COM providers may expose
+// distinct scalar/reference assignment descriptors for one logical property.
+func sameAutomationPropertyIndexParameters(left, right *Member) bool {
+	visible := func(member *Member) []Parameter {
+		parameters := make([]Parameter, 0, len(member.Parameters))
+		for _, parameter := range member.Parameters {
+			if parameter.IsLCID || parameter.IsRetval {
+				continue
+			}
+			parameters = append(parameters, parameter)
+		}
+		if member.InvokeKind == InvokePropertyPut || member.InvokeKind == InvokePropertyPutRef {
+			if len(parameters) == 0 {
+				return nil
+			}
+			parameters = parameters[:len(parameters)-1]
+		}
+		return parameters
+	}
+	leftParameters, rightParameters := visible(left), visible(right)
+	if len(leftParameters) != len(rightParameters) {
+		return false
+	}
+	for index := range leftParameters {
+		l, r := leftParameters[index], rightParameters[index]
+		if !strings.EqualFold(strings.TrimSpace(l.Type), strings.TrimSpace(r.Type)) ||
+			l.Direction != r.Direction ||
+			l.ByReference != r.ByReference ||
+			l.Optional != r.Optional ||
+			l.HasDefault != r.HasDefault ||
+			!reflect.DeepEqual(l.Default, r.Default) ||
+			l.IsParamArray != r.IsParamArray {
+			return false
+		}
+	}
+	return true
 }
