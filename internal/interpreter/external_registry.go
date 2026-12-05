@@ -87,11 +87,18 @@ func externalMemberRegistrationKey(bound *semantic.BoundExternalMember) string {
 	if bound == nil {
 		return ""
 	}
-	identity := strings.TrimSpace(bound.TypeIdentity.Key())
-	if identity == "" {
-		identity = strings.TrimSpace(bound.LibraryIdentity) + "|" + normalizeIdentifier(bound.TypeName)
-	}
+	identity := externalBoundTypeIdentity(bound)
 	return identity + "|" + string(bound.Member.InvokeKind)
+}
+
+func externalBoundTypeIdentity(bound *semantic.BoundExternalMember) string {
+	if bound == nil {
+		return ""
+	}
+	if strings.TrimSpace(bound.TypeIdentity.Library.GUID) != "" {
+		return bound.TypeIdentity.Key()
+	}
+	return strings.TrimSpace(bound.LibraryIdentity) + "|" + normalizeIdentifier(bound.TypeName)
 }
 
 func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memberName string, invokeKind typelib.InvokeKind) *semantic.BoundExternalMember {
@@ -123,14 +130,14 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 				if string(candidate.Member.InvokeKind) != invokeKey {
 					continue
 				}
-				candidateIdentity := candidate.TypeIdentity.Key()
+				candidateIdentity := externalBoundTypeIdentity(candidate)
 				if requestedIdentity != "" {
 					if candidateIdentity == requestedIdentity {
 						return candidate
 					}
 					continue
 				}
-				if selected != nil && selected.TypeIdentity.Key() != candidateIdentity {
+				if selected != nil && externalBoundTypeIdentity(selected) != candidateIdentity {
 					// A name-only host cannot safely choose between declarations
 					// from different libraries. Refuse ambiguous dispatch.
 					selected = nil
