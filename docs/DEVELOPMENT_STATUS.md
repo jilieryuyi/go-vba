@@ -9974,3 +9974,13 @@
 - Added regressions for case-insensitive equivalence and separation across modules, projects, declaration kinds, and external libraries.
 - Commits: implementation `a54eec65847df854b10cc7f31f78493e4a7a2eec`; tests `b3aaeeadadc3136c883242817ff987972d425b38`.
 - Verification: CI runner allocation remains unavailable in the latest observed jobs; code is committed but not claimed as test-passing.
+
+
+## 2026-12-05 — Semantic array declaration contracts
+
+- Added `ArrayTypeDescriptor` and inclusive `ArrayDimension` metadata in the semantic layer. This models declaration contracts without allocating runtime storage or evaluating AST expressions.
+- Validation rejects missing element types, negative ranks, fixed arrays without a rank, mismatched bound counts, and inverted bounds.
+- Compatibility compares stable element-type identity, known rank, and every fixed lower/upper bound. An unranked dynamic array may acquire a rank later; two conflicting known ranks remain incompatible.
+- Added regression coverage for malformed descriptors, UDT project identity separation, intrinsic-name normalization, rank/bounds mismatches, and dynamic-rank completion.
+- Commits: implementation `a14dc291fd77498f9d95f06d94a5f695379cc168`; tests `150adac85ca6e88b38b2cb87a08e027c4336313d`.
+- Verification: CI has not yet provided test execution evidence for this batch; no pass is claimed.
