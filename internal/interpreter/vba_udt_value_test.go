@@ -598,3 +598,28 @@ func TestLSetVBAStringValueRejectsInvalidOperands(t *testing.T) {
 		t.Fatal("expected invalid fixed length rejection")
 	}
 }
+
+
+func TestRSetVBAStringValueRightAlignsPadsAndTruncates(t *testing.T) {
+	for _, tc := range []struct{name, source, want string; length int}{
+		{name:"pads on left", source:"ab", want:"   ab", length:5},
+		{name:"keeps rightmost characters", source:"abcdef", want:"def", length:3},
+		{name:"utf16 width", source:"A😀B", want:"😀B", length:3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := RSetVBAStringValue(runtime.String("old"), runtime.String(tc.source), tc.length)
+			if err != nil { t.Fatal(err) }
+			actual, err := got.Text()
+			if err != nil || actual != tc.want { t.Fatalf("got %q, %v; want %q", actual, err, tc.want) }
+		})
+	}
+}
+
+func TestRSetVBAStringValueRejectsInvalidOperands(t *testing.T) {
+	if _, err := RSetVBAStringValue(runtime.String(""), runtime.Long(1), 4); err == nil {
+		t.Fatal("expected non-string source rejection")
+	}
+	if _, err := RSetVBAStringValue(runtime.String(""), runtime.String("x"), 0); err == nil {
+		t.Fatal("expected invalid fixed length rejection")
+	}
+}
