@@ -111,6 +111,7 @@ type EvaluationContext struct {
 	resumeIndex              int
 	resumeContinuation       []ast.Statement
 	resumeRetryContinuation  []ast.Statement
+	resumeLoopContinuation   func(skipFault bool) error
 	executeDepth             int
 	procedures               map[string]*ast.ProcedureDeclaration
 	procedureModules         map[string]*moduleRuntime
@@ -2705,6 +2706,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	previousHandlerActive, previousResumeIndex := c.handlerActive, c.resumeIndex
 	previousResumeContinuation := c.resumeContinuation
 	previousResumeRetryContinuation := c.resumeRetryContinuation
+	previousResumeLoopContinuation := c.resumeLoopContinuation
 	previousDepth := c.executeDepth
 	frameModule := ""
 	if moduleState != nil && moduleState.module != nil {
@@ -2729,6 +2731,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	c.resumeNext, c.errorLabel, c.handlerActive, c.resumeIndex = false, "", false, 0
 	c.resumeContinuation = nil
 	c.resumeRetryContinuation = nil
+	c.resumeLoopContinuation = nil
 	c.executeDepth = 0
 	c.callDepth++
 	// Keep the execution frame transactional. VBA runtime errors are returned
@@ -2754,6 +2757,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			c.handlerActive, c.resumeIndex = previousHandlerActive, previousResumeIndex
 			c.resumeContinuation = previousResumeContinuation
 			c.resumeRetryContinuation = previousResumeRetryContinuation
+			c.resumeLoopContinuation = previousResumeLoopContinuation
 			c.executeDepth = previousDepth
 		}()
 		return c.Execute(procedure.Body)
@@ -4119,49 +4123,84 @@ func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
 	if err := c.assign(statement.Variable, initial, ast.LetAssignment); err != nil {
 		return err
 	}
-	for {
-		current, err := c.Resolve(statement.Variable)
-		if err != nil {
-			return err
+
+	advance := func() error {
+		current, resolveErr := c.Resolve(statement.Variable)
+		if resolveErr != nil {
+			return resolveErr
 		}
-		operator := runtime.CompareLessEqual
-		if !positive {
-			operator = runtime.CompareGreaterEqual
+		next, addErr := runtime.Add(current, step)
+		if addErr != nil {
+			return addErr
 		}
-		comparison, err := runtime.CompareValues(current, final, operator, runtime.CompareBinary)
-		if err != nil {
-			return err
-		}
-		condition, err := runtime.CBool(comparison)
-		if err != nil {
-			return err
-		}
-		shouldRun, err := condition.Bool()
-		if err != nil {
-			return err
-		}
-		if !shouldRun {
-			return nil
-		}
-		if err := c.Execute(statement.Body); err != nil {
-			var signal *controlFlowSignal
-			if errors.As(err, &signal) && signal.target == ast.ExitFor {
+		return c.assign(statement.Variable, next, ast.LetAssignment)
+	}
+
+	var runFromCurrent func() error
+	runFromCurrent = func() error {
+		for {
+			current, resolveErr := c.Resolve(statement.Variable)
+			if resolveErr != nil {
+				return resolveErr
+			}
+			operator := runtime.CompareLessEqual
+			if !positive {
+				operator = runtime.CompareGreaterEqual
+			}
+			comparison, compareErr := runtime.CompareValues(current, final, operator, runtime.CompareBinary)
+			if compareErr != nil {
+				return compareErr
+			}
+			condition, conditionErr := runtime.CBool(comparison)
+			if conditionErr != nil {
+				return conditionErr
+			}
+			shouldRun, boolErr := condition.Bool()
+			if boolErr != nil {
+				return boolErr
+			}
+			if !shouldRun {
 				return nil
 			}
-			return err
-		}
-		current, err = c.Resolve(statement.Variable)
-		if err != nil {
-			return err
-		}
-		next, err := runtime.Add(current, step)
-		if err != nil {
-			return err
-		}
-		if err := c.assign(statement.Variable, next, ast.LetAssignment); err != nil {
-			return err
+
+			bodyErr := c.Execute(statement.Body)
+			if bodyErr != nil {
+				var signal *controlFlowSignal
+				if errors.As(bodyErr, &signal) && signal.target == ast.ExitFor {
+					return nil
+				}
+				var nested *resumeContinuationError
+				if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+					retry := append([]ast.Statement(nil), nested.retry...)
+					remaining := append([]ast.Statement(nil), nested.remaining...)
+					c.resumeLoopContinuation = func(skipFault bool) error {
+						continuation := retry
+						if skipFault {
+							continuation = remaining
+						}
+						if len(continuation) > 0 {
+							if continuationErr := c.Execute(continuation); continuationErr != nil {
+								var exit *controlFlowSignal
+								if errors.As(continuationErr, &exit) && exit.target == ast.ExitFor {
+									return nil
+								}
+								return continuationErr
+							}
+						}
+						if advanceErr := advance(); advanceErr != nil {
+							return advanceErr
+						}
+						return runFromCurrent()
+					}
+				}
+				return bodyErr
+			}
+			if err := advance(); err != nil {
+				return err
+			}
 		}
 	}
+	return runFromCurrent()
 }
 
 func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) error {
@@ -4484,12 +4523,20 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			retryContinuation := c.resumeRetryContinuation
 			c.resumeContinuation = nil
 			c.resumeRetryContinuation = nil
+			loopContinuation := c.resumeLoopContinuation
+			c.resumeLoopContinuation = nil
 			if resume.label != "" {
 				target, ok := labels[strings.ToLower(resume.label)]
 				if !ok {
 					return fmt.Errorf("resume label not found: %s", resume.label)
 				}
 				pc = target
+			} else if loopContinuation != nil {
+				c.handlerActive = false
+				if err := loopContinuation(resume.next); err != nil {
+					return err
+				}
+				pc = c.resumeIndex + 1
 			} else if resume.next {
 				if len(continuation) > 0 {
 					insertAt := c.resumeIndex + 1
