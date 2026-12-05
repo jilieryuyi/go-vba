@@ -7203,3 +7203,13 @@
 
 - 当前容器实际上有 Go `1.23.2`（`go version` 已确认），但 `git clone https://github.com/jilieryuyi/go-vba.git` 因 DNS 无法解析 `github.com` 失败，因此没有本地 checkout，仍无法针对当前提交执行 gofmt/compile/test/race/vet。后续不能再笼统表述为“没有 Go 工具链”，准确说法是“有工具链，但无法取得仓库源码”。
 - 最新代码测试提交 `4151fdd671b13cfe94259eb4f5ab5f6998587d05` 对应 Actions Run #6334（ID `47456261499`），Job `runner_id=0`、`steps=[]`，依旧是 runner 分配前失败。
+
+
+## 2026-12-05 — Public Host write/rollback error surface
+
+- 根包 `host_argument.go` 新增公开类型别名 `HostArgumentWriteError`、`HostArgumentRollbackError`，分别映射 `internal/interpreter` 的结构化错误类型；外部 Host Adapter 可以使用 `errors.As` 读取主失败参数、主错误、补偿失败列表，且不需要依赖 internal package。
+- 新增 `TestPublicSessionReportsVersionedArrayCompensationConflict`：先成功提交数组 CAS，再让后续 scalar 写回失败，并让数组补偿 CAS 冲突。验证 `errors.As`、`errors.Is`、主失败 InputIndex=2、补偿失败 InputIndex=1，以及 `StorageMayBeInconsistent()==true`。
+- 更新 `docs/HOST_ADAPTER.md`：修正仍声称 Array ByRef 未公开的过期段落，解释多位置 best-effort compensation 不等于跨位置原子事务；说明 `StorageMayBeInconsistent` 的调用方处理语义。
+- 新增 `docs/DEVLOG_2026-12-05_HOST_WRITE_ERROR_SURFACE.md`。
+- 代码提交：`4e45571b7dc17e16c4e16bfb54dbe6f049d4a32d`（公开错误别名）、`edcc7811b6164f9e189022af450f450b5cae1c38`（补偿冲突测试）；文档提交见 devlog。
+- 本轮仍未能运行源码测试：容器有 Go 1.23.2 但无法解析 GitHub DNS 获取 checkout；必须检查最新 Actions 是否实际分配 runner。下一轮增加多数组部分提交后的逆序补偿、多重补偿错误顺序测试，并评估可选的真正 Host transaction 接口。
