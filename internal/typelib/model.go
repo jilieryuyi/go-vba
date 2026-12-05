@@ -215,6 +215,9 @@ func (l *Library) Validate() error {
 				if parameter.Direction != "" && !validParameterDirection(parameter.Direction) {
 					return fmt.Errorf("member %q.%q parameter %q has invalid direction %q", name, memberName, parameter.Name, parameter.Direction)
 				}
+				if (parameter.Direction == DirectionOut || parameter.Direction == DirectionInOut) && !parameter.ByReference && !parameter.IsRetval && !parameter.IsLCID {
+					return fmt.Errorf("member %q.%q parameter %q has direction %q but is not ByRef", name, memberName, parameter.Name, parameter.Direction)
+				}
 				if parameter.IsRetval && parameter.IsLCID {
 					return fmt.Errorf("member %q.%q parameter %q cannot be both retval and LCID", name, memberName, parameter.Name)
 				}
