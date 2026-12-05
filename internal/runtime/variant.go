@@ -522,8 +522,16 @@ func (v *Variant) SetField(name string, value Variant) error {
 	if v == nil || v.kind != UserDefinedKind {
 		return ErrKindMismatch
 	}
-	for fieldName := range v.fields {
+	for fieldName, expected := range v.fields {
 		if strings.EqualFold(fieldName, name) {
+			// A UDT field may itself contain a UDT or arbitrarily nested arrays
+			// of UDT values. Preserve the declaration identity at this mutation
+			// boundary just as SetArrayAt does for array elements.
+			if expected.Kind() == UserDefinedKind || expected.Kind() == ArrayKind {
+				if err := validateUDTIdentityGraph(expected, value); err != nil {
+					return err
+				}
+			}
 			v.fields[fieldName] = value.Clone()
 			return nil
 		}
