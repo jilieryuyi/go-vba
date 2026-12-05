@@ -10690,3 +10690,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added a two-dimensional fixed Enum array round-trip regression using lower bounds -1 and 2. It checks bound preservation and confirms that decoded arrays still reject foreign Enum declaration identities on later writes.
 - Test commit: `0e70488`; plan update: `8ecfff5`.
 - Push workflow run `47535032529` concluded failure, but both jobs expose no step summaries or logs. This does not establish whether compilation or tests ran; focused and full test execution remain unverified.
+
+## 2026-12-05 — Layout-aware UDT LSet primitive
+
+- Added `LSetVBAUDTValue` in `internal/interpreter/vba_udt_value.go`. It encodes the source UDT through its declared layout, then decodes those bytes through the destination layout. The destination's UDT identity is retained.
+- This is intentionally a conservative runtime primitive, not yet the complete VBA `LSet` statement: source and destination layouts must have equal byte sizes. Different-size padding/truncation and fixed-length String alignment are not inferred.
+- Added tests for reinterpreting one Long as two Integer fields, preserving destination declaration identity, rejecting unequal layout sizes, and rejecting a source value with the wrong UDT declaration.
+- Implementation commit: `be0a623`; tests: `987108e`. Test execution is pending CI evidence.
