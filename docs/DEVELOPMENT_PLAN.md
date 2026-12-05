@@ -3399,3 +3399,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Run focused TypeLib tests, `go test ./...`, race, and vet on an allocated runner; resolve any failures before marking the batch accepted.
 - [ ] Add checked-in fixture-driven import → snapshot encode/decode → provider-aware validation round trips for Office-derived metadata.
 - Next: graph-level transitive dependency tests (cycle, shared dependency across projects), then reconcile remaining importer/exporter paths against TYPEATTR/FUNCDESC/IMPLTYPEFLAGS source fields.
+
+
+## 2026-12-05 — Type Library dependency graph
+
+- [x] Add a dependency-closure builder with deterministic dependency-first ordering.
+- [x] Deduplicate shared dependencies and load each library at most once.
+- [x] Detect dependency cycles and report the complete cycle path.
+- [x] Reject provider identity substitution, invalid dependency snapshots, nil inputs, and canceled contexts.
+- [x] Keep graph snapshots isolated; expose lookup through a cloning accessor.
+- [ ] Run focused tests, full Go test suite, race, and vet on CI; investigate failures before acceptance.
+- [ ] Extend graph coverage to cancellation during nested loads and very deep dependency chains; consider iterative traversal to avoid recursion depth limits.
+- Next: connect dependency graph resolution to provider-aware validation so one validation pass can reuse a consistent dependency snapshot instead of reloading shared libraries repeatedly.
