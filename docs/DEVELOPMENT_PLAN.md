@@ -3604,3 +3604,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Cover a procedure-local fixed-width String passed ByRef through two procedure frames.
 - [ ] Confirm focused test and full Go 1.23 suite on a functioning runner.
 - [ ] Add mixed ByRef/ByVal parameter behavior tests and validate caller-storage isolation.
+
+
+## 2026-12-05 — Fixed-string ByVal isolation
+
+- [x] Add a fixed-width String ByVal test proving callee mutation does not write back to caller storage.
+- [ ] Verify ByVal fixed-string local width and caller isolation on Go 1.23 CI.
+- [ ] Expand mixed ByRef/ByVal calls with repeated references to the same caller variable.
