@@ -60,8 +60,7 @@ func TestDistinctNestedUDTMultidimensionalArrayFieldsRemainSeparateByRef(t *test
 	if err != nil {
 		t.Fatalf("create multidimensional UDT array: %v", err)
 	}
-	array, err = array.SetArrayAt([]int64{1, 0}, makeContainer(5))
-	if err != nil {
+	if err := array.SetArrayAt([]int64{1, 0}, makeContainer(5)); err != nil {
 		t.Fatalf("initialize second UDT array element: %v", err)
 	}
 	state := ctx.modules[normalizeIdentifier(module.Name)]
