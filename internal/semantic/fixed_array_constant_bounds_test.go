@@ -178,3 +178,50 @@ func TestResolveArrayTypeDescriptorEvaluatesEnumMemberBounds(t *testing.T) {
 		t.Fatalf("array bounds = %#v, want 0 To 6", got)
 	}
 }
+
+
+func TestResolveArrayTypeDescriptorUsesProcedureLocalConstantScope(t *testing.T) {
+	model, err := project.New("FixedArrayLocalConstantBounds")
+	if err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "Main",
+		Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "base", Value: fixedArrayBoundInteger("1")}},
+	}
+	if _, err := model.AddModule(module, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moduleScope, ok := scopes.ModuleScope("Main")
+	if !ok {
+		t.Fatal("module scope not found")
+	}
+	procedureScope := moduleScope.Child("LocalProcedure", ProcedureScope)
+	localConstant := &ast.ConstantDeclaration{Name: "LocalLimit", Value: fixedArrayBoundInteger("8")}
+	if err := procedureScope.Declare(&Symbol{
+		Name: "LocalLimit", Kind: ConstantSymbol, Node: localConstant,
+		ModuleName: "Main", DeclarationScope: procedureScope,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	declaration := &ast.VariableDeclarator{
+		Name: "items",
+		Type: &ast.TypeReference{Name: "Long"},
+		IsArray: true,
+		Dimensions: []*ast.ArrayBound{{
+			Upper: fixedArrayBoundBinary(fixedArrayBoundIdentifier("LocalLimit"), "+", fixedArrayBoundInteger("2")),
+		}},
+	}
+	descriptor, err := scopes.ResolveArrayTypeDescriptorInScope(procedureScope, "Main", declaration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := descriptor.Bounds[0]; got != (ArrayDimension{Lower: 1, Upper: 10}) {
+		t.Fatalf("array bounds = %#v, want 1 To 10", got)
+	}
+}
