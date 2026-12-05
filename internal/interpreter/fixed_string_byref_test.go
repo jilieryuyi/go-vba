@@ -378,3 +378,20 @@ func TestStandardProcedureForwardedMixedFixedStringArrayElementAliasesAndByValSn
 		t.Fatalf("values(1) = %q, %v; want %q after forwarded aliased ByRef writes and isolated ByVal write", actual, err, "   xy")
 	}
 }
+
+
+func TestStandardProcedureNamedMixedFixedStringByRefWithOmittedOptional(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "NamedMixedFixedStringByRefOptional",
+		"Private value As String * 5\nPrivate source As String\n"+
+			"Private Sub Mutate(ByRef first As String * 5, ByRef second As String * 5, Optional ByVal snapshot As String = \"seed\")\n"+
+			"LSet first = source\nRSet second = \"xy\"\nsnapshot = \"local\"\nEnd Sub",
+		"Mutate(second:=value, first:=value)")
+	got, err := module.variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "   xy" {
+		t.Fatalf("value = %q, %v; want %q after named aliased ByRef arguments and omitted Optional", actual, err, "   xy")
+	}
+}
