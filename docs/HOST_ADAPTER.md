@@ -84,6 +84,8 @@ result, err := client.InvokeReferencedPublicProcedure(
 
 一个 Session 及其对象必须由宿主串行访问；当前不承诺并发安全。GoVBA 不实现 Excel、Word 或 PowerPoint 对象模型，宿主应通过该调用边界连接自己的 Office 内核。
 
+外部属性访问遵循相同规则，且必须保留 Type Library 中的调用种类：`PropertyGet`、`PropertyPut` 与 `PropertyPutRef` 分别对应读取、值赋值和对象引用赋值。适配器应按请求中的 `InvokeKind` 执行对应操作；任一访问器失败，都应返回结构化 HostError，由当前 VBA 过程的 `On Error` 处理。不要把 PropertyPutRef 静默降级为 PropertyPut，也不要在宿主层提前吞掉访问器错误。
+
 ## 外部 Dispatch 调用与 VBA 错误处理
 
 通过 Type Library 注册的外部方法或属性，其 `DispatchMemberInvoker.InvokeDispatch` 返回错误时，会沿当前 VBA 语句的执行错误路径进入 `MapExecutionError` 和 `Err` 状态更新。适配器应返回带有明确 Number/Description/Source 的 `runtime.HostError`；若 Number 为零，运行时会尝试按底层 Cause 分类标准 VBA 错误号。
