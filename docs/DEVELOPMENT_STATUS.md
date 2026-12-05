@@ -10219,3 +10219,16 @@ Next: introduce explicit VARDESC import descriptors and fixtures, then add broad
 - Latest Actions run `47510065416` was queued at inspection; prior failures provide no job steps/logs. No test pass is claimed.
 
 Next: add VARDESC typed constant/enum semantics and fixture-based metadata round trips; expand FUNCDESC invocation/retval coverage.
+
+
+## 2026-12-05 — FUNCDESC calling metadata
+
+- Added semantic and raw CALLCONV metadata, raw FUNCFLAGS, cParamsOpt, and signed oVft to the host-neutral FunctionDescriptor/Member models.
+- Preserves raw CALLCONV code as int32 (including unknown enum values); cParamsOpt=-1 varargs sentinel; oVft int16 with presence bit. FUNCFLAGS FHidden/FRestricted map to convenience member visibility while raw bits remain preserved.
+- Structural validation rejects invalid cParamsOpt values.
+- Added tests for import mapping, clone preservation, flags, calling convention, vtable offset, varargs sentinel, and invalid optional parameter count.
+- Corrected the TYPEATTR/FUNCFLAGS field mix-up and restored the Member struct declaration during source inspection.
+- Commits: `1fbe820d`, `c1563cbc`, `87bcb061`, `856246d4`, `d11e0755`, `a69de5f0`, `49af2ad0`, `be8e889f`, `b9f84cfe`, `d8c2e260`, `63667ec2`, `4f955e93`, `7a738777`, `a99c5dfa`, `c5f8f3b8`, `4a978592`, `23599873`.
+- Verification: Actions run `47510665229` returned failure with no steps/logs; test execution is unverified and no pass is claimed.
+
+Next: complete PARAMDESC/ELEMDESC metadata and property accessor grouping/validation.
