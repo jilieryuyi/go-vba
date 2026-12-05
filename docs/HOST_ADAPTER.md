@@ -176,7 +176,7 @@ _, updated, err := session.InvokePublicProcedureWithHostArguments(
 
 `InvokePublicProcedureWithHostArguments` 返回更新后的参数副本；`Reference` 仍指向调用方原始 Host 引用。普通 ByVal 参数无需设置 `Reference`；传入的 `Value` 为 `Missing()` 时按缺省参数语义处理。
 
-当前公开接口本轮先覆盖 Scalar ByRef。公开 Array metadata / Versioned Array 的类型映射与集成测试仍待后续提交；不能把当前 scalar API 描述为已完整公开全部内部 Host ByRef 能力。`Session` 仍须由调用方串行使用；多个 Session 共享 Host 存储时，Lease/version 协议必须由 Adapter 自己实现并保持跨 wrapper 一致。
+公开入口同时支持 Scalar 与 Array ByRef。数组使用独立的 metadata 与可选版本化 CAS 契约；scalar 使用 `VersionedHostArgumentReference`。两者都可参与同一调用的分阶段写回与尽力补偿，但这不等于宿主提供了跨所有位置的原子事务。`Session` 仍须由调用方串行使用；多个 Session 共享 Host 存储时，Lease/version 协议必须由 Adapter 自己实现并保持跨 wrapper 一致。
 
 
 ## 公开 Host Array ByRef 元数据接口
@@ -201,3 +201,10 @@ func (a *HostArray) ArrayMetadata() (govba.HostArrayArgumentMetadata, error) {
     }, nil
 }
 ```
+
+
+## 写回失败与补偿错误
+
+公开包提供 `HostArgumentWriteError` 和 `HostArgumentRollbackError`（均为解释器错误类型的公开别名）。`HostArgumentWriteError.InputIndex` 是首先写回失败的参数位置，`Cause` 是主写回错误，`RollbackErrors` 列出每个恢复失败的位置及其原因。可通过 `errors.As` 获取结构化错误，并通过 `errors.Is` 检查主错误或补偿错误。
+
+`StorageMayBeInconsistent()` 在至少一个补偿操作失败时返回 `true`。这意味着宿主存储可能保留部分已提交状态；调用方应将其视为需要人工/业务层恢复的状态，而不能简单重试整次 VBA 调用。即使该方法返回 `false`，也只表示所有已尝试的恢复操作均返回成功，不保证中间写入对外不可见，也不构成跨位置强原子事务。
