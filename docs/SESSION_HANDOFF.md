@@ -1,4 +1,15 @@
 
+## 2026-12-06 — Nested forwarding of distinct interface views
+
+- Added `TestDifferentInterfaceViewsRetainIdentityThroughNestedByRefForwarding`.
+- Two independently stored variables expose one concrete object through different interface contracts. The outer procedure forwards both ByRef parameters to an inner procedure, which checks identity with VBA `Is` and conditionally writes the reference back.
+- The caller verifies that the interface views still identify the same concrete object after nested forwarding and typed write-back.
+- Test commit: `a5cb04d5`; devlog: `docs/devlog/DEVLOG_2026-12-06_NESTED_INTERFACE_VIEW_BYREF_IDENTITY.md`.
+- No local Go test execution was performed; CI verification is pending.
+
+---
+
+
 ## 2026-12-06 — Interface object identity versus ByRef storage identity
 
 - Added `TestDistinctInterfaceByRefSlotsShareObjectIdentityNotStorage`.
