@@ -1710,6 +1710,42 @@ func TestHostProcedureCoordinatorTransactionDoesNotAcquireDuplicateHostLease(t *
 	}
 }
 
+func TestHostArgumentTransactionScopeRejectsAccessAfterClose(t *testing.T) {
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(1)},
+		arrayValues: make(map[string]runtime.Variant),
+		arrayMetadata: make(map[string]runtime.ArrayArgumentMetadata),
+	}
+	tx := &atomicHostTransaction{
+		owner: coordinator,
+		allowed: map[string]bool{"cell-A1": true},
+		staged: make(map[string]runtime.Variant),
+		stagedArrays: make(map[string]runtime.Variant),
+		stagedArrayMetadata: make(map[string]runtime.ArrayArgumentMetadata),
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: tx,
+		locations: map[int]runtime.HostArgumentTransactionLocation{0: {Identity: "cell-A1", Handle: "opaque:cell-A1"}},
+	}
+	if err := scope.close(); err != nil { t.Fatalf("close: %v", err) }
+	if _, err := scope.read(0); err == nil || !strings.Contains(err.Error(), "invalid in state") {
+		t.Fatalf("Read after Close error = %v, want invalid-state error", err)
+	}
+	if _, _, err := scope.readArray(0); err == nil || !strings.Contains(err.Error(), "invalid in state") {
+		t.Fatalf("ReadArray after Close error = %v, want invalid-state error", err)
+	}
+	if err := scope.stage(0, runtime.Long(2)); err == nil || !strings.Contains(err.Error(), "invalid in state") {
+		t.Fatalf("Stage after Close error = %v, want invalid-state error", err)
+	}
+	if err := scope.stageArray(0, runtime.Long(2), runtime.ArrayArgumentMetadata{}); err == nil || !strings.Contains(err.Error(), "invalid in state") {
+		t.Fatalf("StageArray after Close error = %v, want invalid-state error", err)
+	}
+	if len(tx.staged) != 0 || len(tx.stagedArrays) != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("post-close adapter mutation: staged=%v stagedArrays=%v closeCalls=%d", tx.staged, tx.stagedArrays, coordinator.closeCalls)
+	}
+}
+
 func TestHostArgumentTransactionScopeEnforcesTerminalStateTransitions(t *testing.T) {
 	coordinator := &atomicHostTransactionCoordinator{values: map[string]runtime.Variant{"cell-A1": runtime.Long(1)}}
 	tx := &atomicHostTransaction{owner: coordinator, allowed: map[string]bool{"cell-A1": true}, staged: make(map[string]runtime.Variant), stagedArrays: make(map[string]runtime.Variant), stagedArrayMetadata: make(map[string]runtime.ArrayArgumentMetadata)}
