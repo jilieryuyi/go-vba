@@ -1,3 +1,14 @@
+## 2026-12-05 — Nested loop continuation composition and Do/While recovery
+
+- Added `pushLoopContinuation` so an outer loop composes its recovery callback around the pending inner-loop callback instead of overwriting it. Recovery executes inner-to-outer, preserving nested loop progress.
+- Added a shared resumable loop-body path and connected `Do...Loop` and `While...Wend`. Do recovery resumes after the current body phase and evaluates the postcondition without re-running the already-evaluated precondition. While resumes into the next condition check.
+- Added regression tests for `Resume` in `Do While...Loop` and `Resume Next` in `While...Wend`; prior For and For Each coverage remains.
+- Commits: nested composition `2e67f9b967e83c7ed525bb72e46e93ceaba9013f`; While exit-target correction `2b35e263c39fa994b7eee462c1633ebc7e2f3511`; Do phase correction `314effd4a7f39d348bd878325d89a150512d39b7`; tests `d74e0eeb201c868415d3f6e6cd5139f47d66549b`.
+- CI run #6448 has a job record but `logs_url=null` and `steps=null`; no runner execution evidence is available. Go formatting/tests remain unverified.
+- Remaining risks: errors raised again from inside a resumed continuation currently propagate rather than re-entering the active handler; Resume Label within active loops; condition-expression errors; nested mixed loop combinations need broader tests.
+
+---
+
 ## 2026-12-05 — For Each enumerator-aware Resume
 
 - Implemented `For Each` loop continuation for both Variant arrays and host `runtime.ForEachProvider` objects. The collection expression is evaluated once; for host objects the exact `runtime.Enumerator` instance is retained in the continuation and is not recreated on Resume.
