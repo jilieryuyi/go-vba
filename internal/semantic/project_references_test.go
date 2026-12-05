@@ -6,6 +6,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 func referenceProject(t *testing.T, name, moduleName, memberName string, access ast.AccessModifier) *project.Project {
@@ -983,5 +984,74 @@ func TestResolveClassInstanceMemberForTypeRejectsSameNamedForeignReceiver(t *tes
 	}
 	if _, err := resolver.ResolveClassInstanceMemberForType("First", ResolvedType{Name: "Customer", Kind: ClassInstanceType}, "FirstOnly"); !errors.Is(err, ErrInvalidTypeTarget) {
 		t.Fatalf("incomplete receiver error = %v, want ErrInvalidTypeTarget", err)
+	}
+}
+
+
+func TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope(t *testing.T) {
+	library, err := project.New("ArrayLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{ARRAY-LIBRARY-GUID}"
+	integer := func(value string) ast.Expression {
+		return &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: value}}
+	}
+	_, err = library.AddModule(&ast.Module{
+		Name: "API",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{Name: "MaxRows", Value: integer("12")},
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess,
+				Name:   "Record",
+				Fields: []*ast.VariableDeclarator{{
+					Name: "Items",
+					Type: &ast.TypeReference{Name: "Long"},
+					IsArray: true,
+					Dimensions: []*ast.ArrayBound{{
+						Upper: &ast.BinaryExpression{
+							Left: &ast.IdentifierExpression{Name: "MaxRows"},
+							Operator: token.Token{Lexeme: "+"},
+							Right: integer("3"),
+						},
+					}},
+				}},
+			},
+		},
+	}, "API.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("ArrayConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("ArrayLib", library); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := consumer.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := analysis.Scopes.ResolveUDTFieldPath("Main", "Record", "Items")
+	if err != nil {
+		t.Fatalf("resolve imported UDT array field: %v", err)
+	}
+	if resolved.Array == nil {
+		t.Fatal("expected array descriptor for Items field")
+	}
+	if resolved.Array.Rank != 1 || resolved.Array.Dynamic {
+		t.Fatalf("array descriptor = %#v, want one-dimensional fixed array", resolved.Array)
+	}
+	if got := resolved.Array.Bounds[0]; got != (ArrayDimension{Lower: 0, Upper: 15}) {
+		t.Fatalf("imported array bounds = %#v, want 0 To 15", got)
+	}
+	if resolved.Field == nil || resolved.Field.ModuleName != "API" ||
+		resolved.Field.DeclarationScope == nil || resolved.Field.DeclarationScope.Name != "API" {
+		t.Fatalf("field declaration provenance = %#v, want API scope", resolved.Field)
 	}
 }
