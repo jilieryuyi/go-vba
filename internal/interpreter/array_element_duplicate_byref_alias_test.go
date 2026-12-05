@@ -27,6 +27,7 @@ func TestDuplicateArrayElementByRefAliasesSurviveNestedForwarding(t *testing.T) 
 			{Name: "left", Type: longType, Passing: ast.ByRef},
 			{Name: "right", Type: longType, Passing: ast.ByRef},
 		}, nil, "MutateBoth left, right"),
+		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
