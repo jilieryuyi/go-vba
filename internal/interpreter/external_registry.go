@@ -296,6 +296,13 @@ func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, boun
 		return runtime.Variant{}, true, err
 	}
 	value, err := invokeExternalDispatchSafely(invoker, request)
+	if errors.Is(err, ErrExternalDispatchPanic) {
+		if request.HasDISPID {
+			err = fmt.Errorf("external dispatch %s.%s (DISPID %d, %s): %w", request.TypeName, request.MemberName, request.DISPID, request.InvokeKind, err)
+		} else {
+			err = fmt.Errorf("external dispatch %s.%s (%s): %w", request.TypeName, request.MemberName, request.InvokeKind, err)
+		}
+	}
 	return value, true, err
 }
 
