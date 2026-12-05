@@ -10502,3 +10502,8 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 修正 puArgErr 处理：对 DISP_E_TYPEMISMATCH / DISP_E_PARAMNOTFOUND 保留索引 0，不再把 0 错误地当作“无参数索引”。
 - 对本轮 Windows 原生文件执行 gofmt 格式化，并在本地格式化副本上运行 gofmt -d，输出为空。该操作只验证格式，不代表 Windows 编译或测试通过。
 - 最新 Actions Run #7810 仍显示两个 job failure，但 GitHub jobs API 未提供 steps 或 logs_url，无法确认失败发生在 checkout、格式检查、编译还是测试阶段。
+
+
+- 后续复核补充：EXCEPINFO 清理回调已注册到 AutomationResourceScope，正常返回路径会显式清理，调用中断时可由调用方 defer scope.Close 兜底；SysFreeString 查找失败时保留未释放指针，不提前清零。
+- OLE DATE 解码改用 AddDate 处理整日、Duration 只处理当天小数部分，覆盖大于 time.Duration 约 292 年上限的有效正日期。
+- 最近一次格式检查副本执行 gofmt -d 无差异；GitHub Actions 仍在几秒内失败且无 job step/log 信息，不能据此判断代码是否通过编译或测试。
