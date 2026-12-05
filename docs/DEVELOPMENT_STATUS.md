@@ -1,3 +1,14 @@
+## 2026-12-05 — Outer rollback closes nested savepoint stack
+
+- Completed the nested savepoint model edge cases: strict LIFO resolution, outer Commit rejection while savepoints remain active, and outer Rollback aborting every outstanding nested savepoint.
+- Added TestMemoryHostOuterRollbackAbortsAllActiveNestedSavepoints. It verifies staged values remain invisible after outer rollback, the transaction can be closed, and Commit remains terminally rejected.
+- Code commits: af807de83b8d28f41d288f73df2072ba1cb898ea (LIFO semantics and tests), a40b5f0a5f91a8a250b726950484b4904ac73cf5 (formatting), 1a60c593a25194a26f670927b37fe7a25e0f7b9a (clear nested stack on outer rollback), eaa665d85d41d2f517b1fe539530d1fd12f7bf68 (outer rollback regression).
+- Scope remains test-only. The production Host ByRef path is unchanged; no production transaction coordinator is exposed.
+- Validation: CI run for the latest code commit is not yet available in the commit-specific lookup. Previous run #6613 failed before exposing job steps (steps=null, logs_url=null), so it does not establish a Go source failure or pass. No local full-repository test was run.
+- Next: inspect Session/Host nested invocation and error-frame restoration; only then design a transaction-context stack and public adapter conformance tests.
+
+---
+
 ## 2026-12-05 — Nested Host transaction savepoint ordering
 
 - Extended the test-only memory transaction fixture with strict LIFO savepoint ordering and an active-savepoint Commit guard.
