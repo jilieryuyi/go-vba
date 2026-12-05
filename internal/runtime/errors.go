@@ -23,6 +23,7 @@ var (
 	ErrSubFunctionNotDefined = errors.New("VBA Sub or Function not defined")
 	ErrForLoopNotInitialized = errors.New("VBA For loop not initialized")
 	ErrPropertyLetNotDefined = errors.New("VBA Property Let procedure not defined")
+	ErrResumeWithoutError    = errors.New("VBA Resume without error")
 )
 
 // VBAErrorCatalog is the canonical set of common VBA runtime errors.
@@ -34,6 +35,7 @@ var VBAErrorCatalog = map[int]ErrorDefinition{
 	9:   {Number: 9, Name: "SubscriptOutOfRange", Description: "Subscript out of range"},
 	11:  {Number: 11, Name: "DivisionByZero", Description: "Division by zero"},
 	13:  {Number: 13, Name: "TypeMismatch", Description: "Type mismatch"},
+	20:  {Number: 20, Name: "ResumeWithoutError", Description: "Resume without error"},
 	28:  {Number: 28, Name: "OutOfStackSpace", Description: "Out of stack space"},
 	35:  {Number: 35, Name: "SubOrFunctionNotDefined", Description: "Sub or Function not defined"},
 	52:  {Number: 52, Name: "BadFileNameOrNumber", Description: "Bad file name or number"},
@@ -272,6 +274,8 @@ func classifyError(err error) int {
 		return ErrNumberApplicationDefined
 	case errors.Is(err, ErrReturnWithoutGoSub):
 		return 3
+	case errors.Is(err, ErrResumeWithoutError):
+		return 20
 	case errors.Is(err, ErrOutOfStackSpace):
 		return 28
 	case errors.Is(err, ErrSubFunctionNotDefined):
