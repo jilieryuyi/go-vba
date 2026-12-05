@@ -9538,3 +9538,4 @@
 - Hardened Variant.SetField so assigning a UDT-typed field or array-valued field validates nested UDT declaration identities before mutating the receiver.
 - Added regression coverage for a nested array field: matching child declarations are accepted, foreign same-named declarations are rejected, and rejected assignment leaves the original field unchanged.
 - Go 1.23 CI result is pending; do not treat the commit as test-verified until the workflow passes.
+- Follow-up: the field-assignment regression fixture now constructs the candidate nested array directly, ensuring the foreign declaration reaches the SetField boundary rather than being rejected earlier by SetArrayAt. This isolates the behavior under test (commit: 9b1de77).
