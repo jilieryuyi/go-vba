@@ -85,6 +85,9 @@ type Member struct {
 	DISPID     int32
 	HasDISPID  bool
 	ReturnType string
+	// ReturnTypeLibrary identifies the declaring library for an explicitly
+	// external return type. Nil preserves local/intrinsic name-based metadata.
+	ReturnTypeLibrary *Identity
 	Parameters []Parameter
 	Value      any
 	HelpString string
@@ -193,6 +196,27 @@ func (l *Library) Validate() error {
 		}
 		if !validTypeKind(typ.Kind) {
 			return fmt.Errorf("type library %q type %q has invalid kind %q", l.Name, name, typ.Kind)
+		}
+		for _, member := range typ.Members {
+			if member.ReturnTypeLibrary != nil {
+				if strings.TrimSpace(member.ReturnType) == "" {
+					return fmt.Errorf("member %q.%q declares a return type library without a return type", name, member.Name)
+				}
+				if _, declared := seenReferences[member.ReturnTypeLibrary.Key()]; !declared {
+					return fmt.Errorf("member %q.%q references undeclared return type library %q", name, member.Name, member.ReturnTypeLibrary.Key())
+				}
+			}
+			for _, parameter := range member.Parameters {
+				if parameter.TypeLibrary == nil {
+					continue
+				}
+				if strings.TrimSpace(parameter.Type) == "" {
+					return fmt.Errorf("member %q.%q parameter %q declares a type library without a type", name, member.Name, parameter.Name)
+				}
+				if _, declared := seenReferences[parameter.TypeLibrary.Key()]; !declared {
+					return fmt.Errorf("member %q.%q parameter %q references undeclared type library %q", name, member.Name, parameter.Name, parameter.TypeLibrary.Key())
+				}
+			}
 		}
 		if typ.BaseTypeLibrary != nil {
 			if typ.Kind != KindAlias {
