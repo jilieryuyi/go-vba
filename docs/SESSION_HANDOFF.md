@@ -1,3 +1,16 @@
+## 2026-12-05 — Property Get/Let/Set snapshot round trip
+
+- Added a full Property Get/Let/Set family fixture and exercised ImportLibrary → MarshalLibrary → UnmarshalLibrary.
+- The test verifies accessor identity by InvokeKind, shared DISPID, default-member metadata, optional index parameter flags/default value, and the setter value-parameter distinction (Let Variant vs Set Object).
+- Re-resolves the three accessors with FindPropertyAccessors and verifies FindDefaultMember for Property Get after restoration.
+- Verifies Library.Clone keeps accessor pointers tied to its own member slice and parameter defaults isolated from the original snapshot.
+- Commit: `172044e17c8c90cb08831fa2c86301635069b1f5`.
+- CI/test execution has not been verified; no passing result is claimed.
+
+Next: extend project-level dependency graph coverage for shared transitive nodes, deterministic traversal, and cycle diagnostics; then define a provider-neutral invocation contract that consumes the normalized accessor and parameter metadata without coupling the language runtime to COM.
+ 
+---
+
 ## 2026-12-05 — Type Library snapshot round-trip for raw Automation flags
 
 - Added codec regression coverage proving `MarshalLibrary` / `UnmarshalLibrary` preserve raw VARDESC `VARFLAGS`, FUNCDESC `FUNCFLAGS`, and PARAMDESC `PARAMFLAGS`, including unknown high bits.
