@@ -659,3 +659,105 @@ func TestLibraryValidateChecksPutAndPutRefDISPIDWithoutGetter(t *testing.T) {
 		t.Fatalf("validation error = %v, want different DISPIDs", err)
 	}
 }
+
+
+func TestResolveTypeReferenceAcrossDeclaredLibrary(t *testing.T) {
+	libraryAID := Identity{GUID: "{LIB-A}", Version: "1.0", LCID: "0"}
+	libraryBID := Identity{GUID: "{LIB-B}", Version: "2.0", LCID: "0"}
+	libraryA := &Library{
+		Identity: libraryAID, Name: "LibraryA",
+		References: []Identity{libraryBID},
+		Types: []Type{{
+			Name: "ExternalValue", Kind: KindAlias, BaseType: "IExternal",
+			BaseTypeLibrary: &libraryBID,
+		}},
+	}
+	libraryB := &Library{
+		Identity: libraryBID, Name: "LibraryB",
+		Types: []Type{{Name: "IExternal", Kind: KindInterface, GUID: "{I-EXTERNAL}"}},
+	}
+	registry := NewRegistry()
+	if err := registry.Register(libraryB); err != nil {
+		t.Fatal(err)
+	}
+	if err := libraryA.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Register(libraryA); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := libraryA.ResolveTypeReferenceWithProvider(context.Background(), registry, "ExternalValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := libraryB.FindType("IExternal")
+	if resolved.Key() != want.Identity(libraryBID).Key() {
+		t.Fatalf("resolved identity = %q, want %q", resolved.Key(), want.Identity(libraryBID).Key())
+	}
+}
+
+func TestResolveTypeReferenceRejectsUndeclaredAndMissingExternalTargets(t *testing.T) {
+	libraryBID := Identity{GUID: "{LIB-B}", Version: "1.0", LCID: "0"}
+	library := &Library{
+		Identity: Identity{GUID: "{LIB-A}", Version: "1.0", LCID: "0"}, Name: "LibraryA",
+		Types: []Type{{Name: "ExternalValue", Kind: KindAlias, BaseType: "Missing", BaseTypeLibrary: &libraryBID}},
+	}
+	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "undeclared type library") {
+		t.Fatalf("validation error = %v, want undeclared reference", err)
+	}
+	library.References = []Identity{libraryBID}
+	if err := library.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	registry := NewRegistry()
+	if err := registry.Register(&Library{Identity: libraryBID, Name: "LibraryB"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.ResolveTypeReferenceWithProvider(context.Background(), registry, "ExternalValue"); err == nil || !strings.Contains(err.Error(), "target") {
+		t.Fatalf("resolution error = %v, want missing external target", err)
+	}
+}
+
+func TestResolveTypeReferenceDetectsCrossLibraryAliasCycles(t *testing.T) {
+	libraryAID := Identity{GUID: "{CYCLE-A}", Version: "1.0", LCID: "0"}
+	libraryBID := Identity{GUID: "{CYCLE-B}", Version: "1.0", LCID: "0"}
+	libraryA := &Library{
+		Identity: libraryAID, Name: "CycleA", References: []Identity{libraryBID},
+		Types: []Type{{Name: "AliasA", Kind: KindAlias, BaseType: "AliasB", BaseTypeLibrary: &libraryBID}},
+	}
+	libraryB := &Library{
+		Identity: libraryBID, Name: "CycleB", References: []Identity{libraryAID},
+		Types: []Type{{Name: "AliasB", Kind: KindAlias, BaseType: "AliasA", BaseTypeLibrary: &libraryAID}},
+	}
+	registry := NewRegistry()
+	if err := registry.Register(libraryB); err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Register(libraryA); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := libraryA.ResolveTypeReferenceWithProvider(context.Background(), registry, "AliasA"); err == nil || !strings.Contains(err.Error(), "cycle") {
+		t.Fatalf("resolution error = %v, want cross-library cycle", err)
+	}
+}
+
+func TestLibraryCloneCopiesAliasLibraryIdentity(t *testing.T) {
+	reference := Identity{GUID: "{LIB-B}", Version: "1.0", LCID: "0"}
+	library := &Library{
+		Identity: Identity{GUID: "{LIB-A}", Version: "1.0", LCID: "0"}, Name: "LibraryA",
+		References: []Identity{reference},
+		Types: []Type{{Name: "Alias", Kind: KindAlias, BaseType: "IExternal", BaseTypeLibrary: &reference}},
+	}
+	clone := library.Clone()
+	if clone.Types[0].BaseTypeLibrary == library.Types[0].BaseTypeLibrary {
+		t.Fatal("clone shares BaseTypeLibrary pointer")
+	}
+	clone.Types[0].BaseTypeLibrary.GUID = "{MUTATED}"
+	if library.Types[0].BaseTypeLibrary.GUID != "{LIB-B}" {
+		t.Fatal("mutating clone changed original alias reference")
+	}
+	clone.References[0].GUID = "{MUTATED}"
+	if library.References[0].GUID != "{LIB-B}" {
+		t.Fatal("mutating clone changed original library references")
+	}
+}
