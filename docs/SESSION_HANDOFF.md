@@ -1,3 +1,13 @@
+## 2026-12-05 — Multi-index setter preflight coverage
+
+- Added malformed multi-index assignment cases for unknown names, positional-after-named ordering, and case-insensitive duplicate names.
+- All candidate calls contain side-effecting index and RHS functions; the test asserts no expression executes and no Host dispatch occurs after structural validation rejects the call.
+- Commit: `bcfe8880b74fa425267d027179d3ec4342505fe8`.
+- CI execution remains unverified until a runner allocates and executes Go test steps.
+- Next: mixed ByRef and ordinary index argument aliasing.
+
+---
+
 ## 2026-12-05 — Multi-index setter evaluation-order coverage
 
 - Added a side-effecting two-index named Property Put test.
