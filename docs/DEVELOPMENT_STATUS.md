@@ -1,3 +1,9 @@
+## 2026-12-05 — Final IDispatch ByRef review
+
+- Corrected AddRef result declaration, preserved the original dispatch wrapper in both cleanup paths, and retained the native pointer cell if releasing an unchanged temporary AddRef fails.
+- Commits: `d2b978bc`, `dd29a927`, `44660102`, `1ccf12cc`.
+- Real non-null COM pointer replacement is still unverified; current Windows tests cover null round-trip and rejection of unsupported host object wrappers.
+
 ## 2026-12-05 — IDispatch ByRef identity and synchronization safeguards
 
 - Hardened ByRef dispatch reference acquisition against concurrent Close, preserved the original object wrapper when COM returns the unchanged pointer, and made pointer ownership transfer one-shot to prevent repeated Sync from turning a valid object into Nothing.
