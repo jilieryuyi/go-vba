@@ -102,6 +102,29 @@ type Member struct {
 	DefaultMember bool
 }
 
+// VariableKind mirrors the Automation VARKIND categories without exposing COM enums.
+type VariableKind string
+
+const (
+	VariablePerInstance VariableKind = "per-instance"
+	VariableStatic      VariableKind = "static"
+	VariableConstant    VariableKind = "constant"
+	VariableDispatch    VariableKind = "dispatch"
+)
+
+// Variable describes a VARDESC entry. Flags preserves the raw VARFLAGS bits so
+// newer or adapter-specific metadata is not lost by the portable model.
+type Variable struct {
+	Name        string
+	Type        string
+	TypeLibrary *Identity
+	Kind        VariableKind
+	Flags       uint16
+	Value       any
+	HasValue    bool
+	HelpString  string
+}
+
 // TypeIdentity identifies a type within the library that declares it.
 // GUID is preferred when present; Name and Kind provide a stable fallback
 // for providers that omit a per-type GUID.
@@ -164,6 +187,7 @@ type Type struct {
 	Hidden            bool
 	Restricted        bool
 	Members           []Member
+	Variables         []Variable
 }
 
 // Clone returns an independent copy of a type definition, including
@@ -219,6 +243,9 @@ type Library struct {
 	Minor       uint16
 	LCID        string
 	Types       []Type
+	// Variables contains module-level VARDESC entries. Constants remains for
+	// compatibility with older importers that projected constants as members.
+	Variables   []Variable
 	Constants   []Member
 }
 
@@ -245,6 +272,9 @@ func (l *Library) Validate() error {
 		}
 		seenReferences[key] = struct{}{}
 	}
+	if err := validateVariables(l.Name, "library", l.Variables, seenReferences); err != nil {
+		return err
+	}
 	seenTypes := make(map[string]struct{}, len(l.Types))
 	for _, typ := range l.Types {
 		name := strings.TrimSpace(typ.Name)
@@ -253,6 +283,9 @@ func (l *Library) Validate() error {
 		}
 		if !validTypeKind(typ.Kind) {
 			return fmt.Errorf("type library %q type %q has invalid kind %q", l.Name, name, typ.Kind)
+		}
+		if err := validateVariables(l.Name, name, typ.Variables, seenReferences); err != nil {
+			return err
 		}
 		for _, member := range typ.Members {
 			if member.ReturnTypeLibrary != nil {
@@ -790,4 +823,35 @@ func visibleAutomationPropertyParameters(member *Member) []Parameter {
 		parameters = append(parameters, parameter)
 	}
 	return parameters
+}
+
+
+// validateVariables checks VARDESC identity and explicit external type qualifiers.
+func validateVariables(libraryName, owner string, variables []Variable, references map[string]struct{}) error {
+	seen := make(map[string]struct{}, len(variables))
+	for _, variable := range variables {
+		name := strings.TrimSpace(variable.Name)
+		if name == "" {
+			return fmt.Errorf("%s %q contains a variable with an empty name", owner, owner)
+		}
+		if strings.TrimSpace(variable.Type) == "" {
+			return fmt.Errorf("%s %q variable %q has an empty type", owner, owner, name)
+		}
+		switch variable.Kind {
+		case VariablePerInstance, VariableStatic, VariableConstant, VariableDispatch:
+		default:
+			return fmt.Errorf("%s %q variable %q has invalid VARKIND %q", owner, owner, name, variable.Kind)
+		}
+		key := strings.ToLower(name)
+		if _, exists := seen[key]; exists {
+			return fmt.Errorf("%s %q contains duplicate variable %q", owner, owner, name)
+		}
+		seen[key] = struct{}{}
+		if variable.TypeLibrary != nil {
+			if _, declared := references[variable.TypeLibrary.Key()]; !declared {
+				return fmt.Errorf("%s %q variable %q references undeclared type library %q", owner, owner, name, variable.TypeLibrary.Key())
+			}
+		}
+	}
+	return nil
 }
