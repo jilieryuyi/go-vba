@@ -10323,3 +10323,13 @@ Next: fixture-based import round trips and additional property index parameter e
 
 
 Clarification on ByRef layering: the interpreter/runtime already contains substantial ByRef argument binding, alias grouping, Host argument leases/transactions, and array-reference handling (for example internal/interpreter/argument_binding_plan.go, internal/runtime/host_argument_lease.go, and internal/runtime/array_reference.go). The new TypeLib AutomationValue.ReferenceID is a portable metadata/snapshot identity field; it does not replace or reimplement those runtime reference and transaction mechanisms. The next integration step should connect imported COM parameter metadata to the existing runtime argument-binding contracts rather than build a second reference-cell subsystem.
+
+
+## 2026-12-05 — TypeLib parameter flag consistency and snapshot clone isolation
+
+- Tightened Library.Validate for imported Automation parameters: when raw PARAMFLAGS are present, normalized Direction must agree with F_IN/F_OUT, and Optional/HasDefault/IsRetval/IsLCID must agree with their corresponding bits. A parameter with a default must be Optional; ParamArray cannot also be Optional.
+- Added import coverage for [in,out], Optional+HasDefault, [out,retval], and LCID parameters, including a deliberate normalized/raw direction conflict that must be rejected.
+- Fixed Library.Clone to recursively copy AutomationValue payloads in member values, variable values, and parameter defaults. Nested Inner/Referent pointers, SAFEARRAY bounds, and elements no longer alias the original snapshot. Non-Automation opaque payloads remain provider-owned.
+- Added a regression test that mutates cloned nested variants and arrays and verifies the source snapshot remains unchanged.
+- Commits: cd5b856 (PARAMFLAGS validation), d7e7300 (parameter import tests), 7528299 (test pointer correction), 8a23fc0 (deep clone), f930e10 (clone regression test).
+- Actions runs for these commits completed as failure before allocating a runner (runner_id=0, steps=0); this is infrastructure failure, not a Go test result. Formatting/build/test status remains unverified.
