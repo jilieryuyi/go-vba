@@ -5,7 +5,7 @@
 - Expected result is 42; follow-up reads assert both module values remain unchanged, checking caller-state restoration.
 - Commits: `d9c29cc0` (initial test), `d64f0816` (state-preservation assertions).
 - No local Go test was run. Actions run `47543362007` failed without accessible steps/logs; direct log retrieval returned a missing-blob error. Do not infer a source failure or a pass.
-- Next: inspect the latest Actions run after the assertion commit; if runner steps remain absent, treat CI as infrastructure-blocked and continue with targeted code review without claiming test success.
+- Latest Actions run `47543384704` (after the handoff update) also failed with both jobs exposing `steps: null` and `logs_url: null`; no actionable test output is available. Treat CI as infrastructure-blocked, not as a source-level test failure. Continue targeted code review without claiming test success.
 
 ---
 
