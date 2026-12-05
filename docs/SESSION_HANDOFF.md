@@ -1,3 +1,5 @@
+CI run `47581782230` for the multidimensional explicit AST alias test commit completed with both Go 1.23 jobs marked failed, but both jobs have `steps=null` and `logs_url=null`. The test execution outcome is unverified; do not infer a source failure.
+
 ## 2026-12-06 — Multidimensional explicit UDT array-field alias forwarding
 
 - The explicit AST UDT array-field regression now uses a 2-D fixed array with bounds `1 To 1` and `-1 To 0`.
