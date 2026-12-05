@@ -3450,3 +3450,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Verify graph-backed Property Set accepts interface targets and rejects record targets.
 - [ ] Confirm gofmt, compilation, focused/full test suite, race, and vet using CI with readable job logs.
 - Next: make provider-based validation build/reuse a single dependency graph per pass, then route all external alias/member/variable/property resolution through that snapshot; add benchmarks for broad and deep graphs.
+
+
+## 2026-12-05 — Provider validation now uses one dependency snapshot
+
+- [x] Make the public ValidateWithProvider build the complete declared dependency graph once per validation pass.
+- [x] Route all existing alias, variable, method signature, CoClass interface, and Property Get/Let/Set checks through the graph-backed provider.
+- [x] Keep ValidateWithDependencyGraph as the explicit API for callers that already own a validated graph snapshot.
+- [x] Add a shared-transitive-dependency regression proving each external library is loaded once during validation.
+- [ ] Verify gofmt, compilation, focused/full tests, race, and vet on a runner with accessible job logs.
+- Next: add dependency graph benchmarks and expand SAFEARRAY/VARIANT/VT_BYREF conversion coverage in the Automation value layer.
