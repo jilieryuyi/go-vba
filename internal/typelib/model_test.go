@@ -388,3 +388,39 @@ func TestLibraryValidateRequiresByRefForOutputDirections(t *testing.T) {
 		}
 	}
 }
+
+
+func TestFindMemberByInvokeKindSeparatesPropertyAccessors(t *testing.T) {
+	typ := &Type{Name: "IWidget", Kind: KindDispatch, Members: []Member{
+		{Name: "Caption", Kind: MemberProperty, InvokeKind: InvokePropertyPut, DISPID: 7, HasDISPID: true},
+		{Name: "Caption", Kind: MemberProperty, InvokeKind: InvokePropertyGet, DISPID: 7, HasDISPID: true},
+		{Name: "Caption", Kind: MemberProperty, InvokeKind: InvokePropertyPutRef, DISPID: 7, HasDISPID: true},
+	}}
+	for _, kind := range []InvokeKind{InvokePropertyGet, InvokePropertyPut, InvokePropertyPutRef} {
+		member, ok := typ.FindMemberByInvokeKind("caption", kind)
+		if !ok || member.InvokeKind != kind || member.DISPID != 7 {
+			t.Fatalf("lookup for %q = %#v, %v", kind, member, ok)
+		}
+	}
+	if _, ok := typ.FindMemberByInvokeKind("Caption", InvokeKind("unknown")); ok {
+		t.Fatal("invalid invoke kind must not match")
+	}
+	get, let, set := typ.FindPropertyAccessors("CAPTION")
+	if get == nil || let == nil || set == nil ||
+		get.InvokeKind != InvokePropertyGet || let.InvokeKind != InvokePropertyPut || set.InvokeKind != InvokePropertyPutRef {
+		t.Fatalf("property accessors = get:%#v let:%#v set:%#v", get, let, set)
+	}
+}
+
+func TestFindPropertyAccessorsReportsMissingAccessors(t *testing.T) {
+	typ := &Type{Name: "IWidget", Kind: KindDispatch, Members: []Member{
+		{Name: "Name", Kind: MemberProperty, InvokeKind: InvokePropertyGet},
+	}}
+	get, let, set := typ.FindPropertyAccessors("Name")
+	if get == nil || let != nil || set != nil {
+		t.Fatalf("unexpected partial accessors: get:%#v let:%#v set:%#v", get, let, set)
+	}
+	if get, let, set = (*Type)(nil).FindPropertyAccessors("Name"); get != nil || let != nil || set != nil {
+		t.Fatalf("nil receiver should return nil accessors: %v %v %v", get, let, set)
+	}
+}
