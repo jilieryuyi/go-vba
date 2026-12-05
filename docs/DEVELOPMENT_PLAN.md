@@ -1,3 +1,13 @@
+## 2026-12-05 — Named write-only property runtime coverage
+
+- [x] Add interpreter test for named write-only Property Put without getter.
+- [x] Add interpreter test for named write-only Property PutRef without getter.
+- [x] Assert dispatch kind, member identity, scalar value, and object identity.
+- [ ] Expand named/indexed setter tests for optional and named index arguments.
+- [ ] Verify with gofmt, focused tests, `go test ./...`, race detector, and `go vet ./...` on an allocated runner.
+
+---
+
 ## 2026-12-05 — Setter value parameter direction rules
 
 - [x] Require Property Put/PutRef assigned-value parameter to be a source-level input value.
