@@ -292,7 +292,7 @@ func TestProjectGraphMemoizesTransitiveTypeLibraryLookups(t *testing.T) {
 }
 
 
-func TestProjectGraphMemoizesTransitiveTypeLibraryFailuresAtomically(t *testing.T) {
+func TestProjectGraphTransitiveDependencyFailureIsAtomic(t *testing.T) {
 	root, _ := New("Root")
 	child, _ := New("Child")
 	if err := root.AddProjectReference("Child", child); err != nil {
