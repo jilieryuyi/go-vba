@@ -463,3 +463,69 @@ func TestImportLibraryPreservesParamDescFlags(t *testing.T) {
 		t.Fatalf("clone lost PARAMDESC flags: %#v", cloned.Parameters)
 	}
 }
+
+
+func TestImportLibraryGroupsPropertyGetAndLetAccessors(t *testing.T) {
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{PROPERTY-ACCESSORS}", Version: "1", LCID: "0"},
+		Name: "PropertyAccessors",
+		Types: []TypeDescriptor{{
+			Name: "IProperties", Kind: KindInterface,
+			Members: []FunctionDescriptor{
+				{
+					Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyGet,
+					DISPID: 7, HasDISPID: true, ReturnType: "Long",
+					Parameters: []ParameterDescriptor{{Name: "index", Type: "Long", Direction: DirectionIn}},
+				},
+				{
+					Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyPut,
+					DISPID: 7, HasDISPID: true,
+					Parameters: []ParameterDescriptor{
+						{Name: "index", Type: "Long", Direction: DirectionIn},
+						{Name: "value", Type: "Long", Direction: DirectionIn},
+					},
+				},
+			},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("ImportLibrary: %v", err)
+	}
+	typ, _ := library.FindType("IProperties")
+	get, let, set := typ.FindPropertyAccessors("item")
+	if get == nil || let == nil || set != nil {
+		t.Fatalf("property accessor family = get:%v let:%v set:%v", get != nil, let != nil, set != nil)
+	}
+}
+
+func TestImportLibraryRejectsInvalidPropertyAccessorFamilies(t *testing.T) {
+	base := TypeDescriptor{
+		Name: "IProperties", Kind: KindInterface,
+		Members: []FunctionDescriptor{
+			{
+				Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyGet,
+				DISPID: 7, HasDISPID: true, ReturnType: "Long",
+			},
+			{
+				Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyPut,
+				DISPID: 8, HasDISPID: true,
+				Parameters: []ParameterDescriptor{{Name: "value", Type: "Long", Direction: DirectionIn}},
+			},
+		},
+	}
+	if _, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{PROPERTY-DISPID-MISMATCH}", Version: "1", LCID: "0"},
+		Name: "PropertyDISPIDMismatch", Types: []TypeDescriptor{base},
+	}); err == nil || !strings.Contains(err.Error(), "different DISPIDs") {
+		t.Fatalf("DISPID mismatch error = %v", err)
+	}
+
+	duplicate := base
+	duplicate.Members = append(append([]FunctionDescriptor(nil), base.Members...), base.Members[0])
+	if _, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{PROPERTY-DUPLICATE-GET}", Version: "1", LCID: "0"},
+		Name: "DuplicatePropertyGet", Types: []TypeDescriptor{duplicate},
+	}); err == nil || !strings.Contains(err.Error(), "more than one Property Get") {
+		t.Fatalf("duplicate Property Get error = %v", err)
+	}
+}
