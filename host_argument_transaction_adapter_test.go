@@ -189,6 +189,22 @@ func (*bridgeVersionedTransactionReference) CompareAndWrite(string, Value) (stri
 type bridgeTransactionIdentityReference struct { *bridgeTestReference }
 func (*bridgeTransactionIdentityReference) HostArgumentTransactionIdentity() string { return "lock-domain" }
 
+type bridgeAllCapabilitiesReference struct { *bridgeTestReference }
+
+func (*bridgeAllCapabilitiesReference) AcquireArgumentLease() (func() error, error) {
+	return func() error { return nil }, nil
+}
+func (*bridgeAllCapabilitiesReference) ReadWithVersion() (Value, string, error) {
+	return Long(13), "v13", nil
+}
+func (*bridgeAllCapabilitiesReference) CompareAndWrite(expected string, value Value) (string, error) {
+	if expected != "v13" { return "", errors.New("unexpected version") }
+	return "v14", nil
+}
+func (*bridgeAllCapabilitiesReference) HostArgumentTransactionIdentity() string {
+	return "lock-domain"
+}
+
 func TestPublicHostTransactionAdapterPreservesSingleOptionalCapabilities(t *testing.T) {
 	handle := &struct{ id string }{id: "cell-A1"}
 	location, err := NewHostArgumentLocation("sheet1!A1", handle)
@@ -229,6 +245,41 @@ func TestPublicHostTransactionAdapterPreservesSingleOptionalCapabilities(t *test
 			if _, ok := adapted.(runtime.ArgumentReferenceIdentity); !ok { t.Fatal("canonical reference identity was lost") }
 			test.check(t, adapted)
 		})
+	}
+}
+
+
+func TestPublicHostTransactionAdapterComposesAllOptionalCapabilities(t *testing.T) {
+	location, err := NewHostArgumentLocation("sheet1!A1", "opaque-cell")
+	if err != nil { t.Fatal(err) }
+	reference := &bridgeAllCapabilitiesReference{bridgeTestReference{
+		coordinator: &bridgeTestCoordinator{transaction: &bridgeTestTransaction{readValue: Long(1)}},
+		location: location,
+	}}
+	adapted, err := adaptPublicHostArgumentReference(reference)
+	if err != nil { t.Fatalf("adapt reference: %v", err) }
+	if _, ok := adapted.(runtime.HostArgumentTransactionReference); !ok {
+		t.Fatal("transaction descriptor capability was lost")
+	}
+	if _, ok := adapted.(runtime.ArgumentReferenceIdentity); !ok {
+		t.Fatal("canonical argument identity was lost")
+	}
+	lease, ok := adapted.(runtime.HostArgumentLease)
+	if !ok { t.Fatal("lease capability was lost") }
+	if _, err := lease.AcquireArgumentLease(); err != nil { t.Fatalf("acquire lease: %v", err) }
+	versioned, ok := adapted.(runtime.VersionedArgumentReference)
+	if !ok { t.Fatal("versioned capability was lost") }
+	value, version, err := versioned.ReadWithVersion()
+	if err != nil { t.Fatalf("read with version: %v", err) }
+	if got, _ := value.Int64(); got != 13 || version != "v13" {
+		t.Fatalf("versioned read = %v/%q", value, version)
+	}
+	if next, err := versioned.CompareAndWrite(version, runtime.Long(14)); err != nil || next != "v14" {
+		t.Fatalf("compare and write = %q, %v", next, err)
+	}
+	identity, ok := adapted.(runtime.HostArgumentTransactionIdentity)
+	if !ok || identity.HostArgumentTransactionIdentity() != "lock-domain" {
+		t.Fatal("transaction identity capability was lost")
 	}
 }
 
