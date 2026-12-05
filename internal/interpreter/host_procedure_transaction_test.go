@@ -3562,3 +3562,49 @@ func TestSnapshotHostArgumentTransactionsRejectsPanickingSecondaryCoordinatorIde
 		t.Fatalf("snapshot error = %v, want failure attributed to argument 2", err)
 	}
 }
+
+
+func TestBeginHostArgumentTransactionUsesFirstDescriptorHandleForAllAliases(t *testing.T) {
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(7)},
+	}
+	firstHandle := &struct{ name string }{name: "first-wrapper"}
+	secondHandle := &struct{ name string }{name: "second-wrapper"}
+	firstLocation := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: firstHandle}
+	secondLocation := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: secondHandle}
+	scope, err := beginHostArgumentTransaction(context.Background(), map[int]runtime.HostArgumentTransactionDescriptor{
+		0: {
+			Coordinator: coordinator,
+			CoordinatorID: coordinator.Identity(),
+			DomainIdentity: "workbook-1",
+			Location: firstLocation,
+		},
+		1: {
+			Coordinator: coordinator,
+			CoordinatorID: coordinator.Identity(),
+			DomainIdentity: "workbook-1",
+			Location: secondLocation,
+		},
+	})
+	if err != nil {
+		t.Fatalf("begin transaction: %v", err)
+	}
+	if coordinator.beginCalls != 1 {
+		t.Fatalf("Begin calls = %d, want 1", coordinator.beginCalls)
+	}
+	if len(coordinator.lastLocations) != 1 || coordinator.lastLocations[0] != "cell-A1" {
+		t.Fatalf("Begin locations = %v, want one deduplicated cell-A1", coordinator.lastLocations)
+	}
+	if len(coordinator.lastHandles) != 1 || coordinator.lastHandles[0] != firstHandle {
+		t.Fatalf("Begin handles = %#v, want first descriptor handle %#v", coordinator.lastHandles, firstHandle)
+	}
+	if scope.locations[0].Handle != firstHandle || scope.locations[1].Handle != firstHandle {
+		t.Fatalf("alias handles = %#v / %#v, want canonical first handle %#v", scope.locations[0].Handle, scope.locations[1].Handle, firstHandle)
+	}
+	if err := scope.finish(nil); err != nil {
+		t.Fatalf("finish transaction: %v", err)
+	}
+	if coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("cleanup Rollback/Close = %d/%d, want 1/1", coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
