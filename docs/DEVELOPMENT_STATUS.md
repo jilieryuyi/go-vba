@@ -1,3 +1,13 @@
+## 2026-12-05 — Named indexed Property PutRef coverage
+
+- Added `TestExternalNamedIndexedPutRefBindsNamedAndOptionalArguments`.
+- Exercises `Set widget.ChildAt(index:=9) = child` and the positional-index form.
+- Verifies Property PutRef, declaration-order parameter mapping, omitted Optional value as Missing, and preservation of the assigned object identity.
+- Commit: `b75da99c8d99228874649111f6ad3b7741aae739`.
+- CI workflows currently report runner allocation failure (runner_id 0 and no executed steps); this is not evidence of a Go test assertion failure and does not establish a passing test run.
+
+---
+
 ## 2026-12-05 — Named indexed setter argument binding coverage
 
 - Added `TestExternalNamedIndexedSetterBindsNamedAndOptionalArguments` for an ordinary named external property (not a default member).
