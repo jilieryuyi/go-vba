@@ -1,3 +1,15 @@
+## 2026-12-05 — Deterministic Type Library dependency graph order
+
+- Added a DAG regression with five shared/transitive dependencies and a root whose reference list is deliberately permuted between two builds.
+- Asserts identical dependency-first order across builds, graph validation for both snapshots, and exactly one provider load per dependency.
+- Existing coverage already exercises shared dependency deduplication, cycle path diagnostics, deep iterative traversal, cancellation, and provider identity substitution; this test closes the determinism gap explicitly.
+- Commit: `d8383bdc3372665e1ec0a9a3176c4175a49dd06d`.
+- CI/test execution has not been verified; no passing result is claimed.
+
+Next: define and test a host-neutral Automation invocation request/result contract that uses the validated accessor, DISPID, InvokeKind, argument order, named argument DISPIDs, and ByRef write-back semantics. Keep the runtime independent from COM and let the future adapter own native marshaling.
+ 
+---
+
 ## 2026-12-05 — Property Get/Let/Set snapshot round trip
 
 - Added a full Property Get/Let/Set family fixture and exercised ImportLibrary → MarshalLibrary → UnmarshalLibrary.
