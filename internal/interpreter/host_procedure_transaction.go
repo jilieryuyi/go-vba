@@ -170,7 +170,18 @@ func callHostTransactionBegin(ctx context.Context, coordinator runtime.HostArgum
 	return coordinator.Begin(ctx, domain, locations)
 }
 
+func (s *hostArgumentTransactionScope) ensureActive(operation string) error {
+	if s == nil {
+		return fmt.Errorf("Host transaction %s is invalid without an active transaction", operation)
+	}
+	if s.state != hostArgumentTransactionActive || s.closeAttempted {
+		return fmt.Errorf("Host transaction %s is invalid in state %d (close attempted: %t)", operation, s.state, s.closeAttempted)
+	}
+	return nil
+}
+
 func (s *hostArgumentTransactionScope) read(inputIndex int) (value runtime.Variant, err error) {
+	if err := s.ensureActive("read"); err != nil { return runtime.Variant{}, err }
 	location, ok := s.locations[inputIndex]
 	if !ok { return runtime.Variant{}, fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
 	defer func() {
@@ -182,6 +193,7 @@ func (s *hostArgumentTransactionScope) read(inputIndex int) (value runtime.Varia
 }
 
 func (s *hostArgumentTransactionScope) readArray(inputIndex int) (value runtime.Variant, metadata runtime.ArrayArgumentMetadata, err error) {
+	if err := s.ensureActive("read array"); err != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, err }
 	location, ok := s.locations[inputIndex]
 	if !ok { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
 	arrayTransaction, ok := s.transaction.(runtime.HostArgumentArrayTransaction)
@@ -197,6 +209,7 @@ func (s *hostArgumentTransactionScope) readArray(inputIndex int) (value runtime.
 }
 
 func (s *hostArgumentTransactionScope) stageArray(inputIndex int, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (err error) {
+	if err := s.ensureActive("stage array"); err != nil { return err }
 	location, ok := s.locations[inputIndex]
 	if !ok { return fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
 	arrayTransaction, ok := s.transaction.(runtime.HostArgumentArrayTransaction)
@@ -210,6 +223,7 @@ func (s *hostArgumentTransactionScope) stageArray(inputIndex int, value runtime.
 }
 
 func (s *hostArgumentTransactionScope) stage(inputIndex int, value runtime.Variant) (err error) {
+	if err := s.ensureActive("stage"); err != nil { return err }
 	location, ok := s.locations[inputIndex]
 	if !ok { return fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
 	defer func() {
