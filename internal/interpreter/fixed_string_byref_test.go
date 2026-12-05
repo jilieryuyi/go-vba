@@ -242,3 +242,45 @@ func TestStandardProcedureForwardedByRefFixedStringUDTArrayFieldPreservesWidth(t
 		t.Fatalf("records(1).Name = %q, %v; want %q after forwarded ByRef RSet", actual, err, "  abc")
 	}
 }
+
+
+func TestStandardProcedureByRefFixedStringNestedUDTFieldPreservesWidth(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "FixedStringByRefNestedUDTField",
+		"Private Type InnerRecord\nName As String * 5\nEnd Type\n"+
+			"Private Type Record\nDetails As InnerRecord\nEnd Type\n"+
+			"Private record As Record\nPrivate source As String\n"+
+			"Private Sub Assign(ByRef target As String * 5)\nLSet target = source\nEnd Sub",
+		"Assign record.Details.Name")
+	record, err := module.variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	details, err := record.Field("Details")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := details.Field("Name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "abc  " {
+		t.Fatalf("record.Details.Name = %q, %v; want %q", actual, err, "abc  ")
+	}
+}
+
+func TestStandardProcedureByRefFixedStringLocalVariablePreservesWidth(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "FixedStringByRefLocal",
+		"Private source As String\nPrivate result As String * 5\n"+
+			"Private Sub Assign(ByRef target As String * 5)\nRSet target = source\nEnd Sub\n"+
+			"Private Sub Run()\nDim localValue As String * 5\nAssign localValue\nresult = localValue\nEnd Sub",
+		"Run")
+	got, err := module.variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "  abc" {
+		t.Fatalf("result = %q, %v; want %q after local ByRef RSet", actual, err, "  abc")
+	}
+}
