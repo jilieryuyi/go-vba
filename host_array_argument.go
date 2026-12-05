@@ -216,3 +216,13 @@ func adaptPublicHostArrayArgumentReference(reference HostArrayArgumentReference)
 		return identified, nil
 	}
 }
+
+
+var (
+	// ErrHostArrayVersionConflict is returned when an optimistic Host array
+	// write observes a stale version token.
+	ErrHostArrayVersionConflict = runtime.ErrHostArrayVersionConflict
+	// ErrHostArrayVersionTokenInvalid reports an empty or otherwise invalid
+	// version token from a public Host array adapter.
+	ErrHostArrayVersionTokenInvalid = runtime.ErrHostArrayVersionTokenInvalid
+)
