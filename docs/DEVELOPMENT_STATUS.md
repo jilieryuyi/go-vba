@@ -1,3 +1,9 @@
+## 2026-12-06 — Optional indexed interface properties
+
+- Added runtime regression coverage for Optional index defaults on interface Property Get/Let, testing omitted and named explicit index arguments with renamed implementation parameter names.
+- Commit: `a6cb9a4d`; devlog: `DEVLOG_2026-12-06_OPTIONAL_INTERFACE_PROPERTIES.md`.
+- CI `47550967771`: both jobs failed without steps/logs; rerun requested. No local test result, verification pending.
+
 ## 2026-12-06 — Interface property isolation and indexed Property Set
 
 - Added runtime coverage for same-named properties on two implemented interfaces, ensuring dispatch remains interface-qualified and values do not cross.
