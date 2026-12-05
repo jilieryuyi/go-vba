@@ -10,11 +10,13 @@ import (
 type bridgeTestReference struct {
 	coordinator *bridgeTestCoordinator
 	location HostArgumentLocation
+	descriptorCalls int
 }
 
 func (r *bridgeTestReference) Read() (Value, error) { return Long(7), nil }
 func (r *bridgeTestReference) Write(Value) error { return nil }
 func (r *bridgeTestReference) HostArgumentTransactionDescriptor() (HostArgumentTransactionCoordinator, string, HostArgumentLocation, error) {
+	r.descriptorCalls++
 	return r.coordinator, "workbook", r.location, nil
 }
 
@@ -63,6 +65,11 @@ func TestPublicHostTransactionAdapterBridgesDescriptorAndValues(t *testing.T) {
 	if err != nil { t.Fatalf("adapt reference: %v", err) }
 	descriptorProvider, ok := adapted.(runtime.HostArgumentTransactionReference)
 	if !ok { t.Fatal("adapted reference does not expose runtime transaction descriptor") }
+	identityProvider, ok := adapted.(runtime.ArgumentReferenceIdentity)
+	if !ok { t.Fatal("transaction adapter does not expose canonical argument identity") }
+	if identity := identityProvider.ArgumentReferenceIdentity(); identity != "sheet1!A1" {
+		t.Fatalf("argument identity = %q, want canonical location identity", identity)
+	}
 	descriptor, err := descriptorProvider.HostArgumentTransactionDescriptor()
 	if err != nil { t.Fatalf("descriptor: %v", err) }
 	if descriptor.CoordinatorID != "bridge-test" || descriptor.DomainIdentity != "workbook" {
@@ -70,6 +77,9 @@ func TestPublicHostTransactionAdapterBridgesDescriptorAndValues(t *testing.T) {
 	}
 	if descriptor.Location.Identity != "sheet1!A1" || descriptor.Location.Handle != handle {
 		t.Fatal("opaque location was not preserved across bridge")
+	}
+	if reference.descriptorCalls != 1 {
+		t.Fatalf("transaction descriptor callback count = %d, want 1 across identity and descriptor access", reference.descriptorCalls)
 	}
 
 	tx, err := descriptor.Coordinator.Begin(context.Background(), descriptor.DomainIdentity, []runtime.HostArgumentTransactionLocation{descriptor.Location})
