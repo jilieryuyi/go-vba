@@ -906,3 +906,17 @@ Next:
 1. Check Actions runs for latest source commit and inspect job logs as soon as available.
 2. Run focused tests for `TestHostProcedureRollbackPanicStillClosesAndPreservesExecutionError`, `TestHostProcedureConvertsArrayTransactionPanicsAndStillCleansUp`, and the transaction test package.
 3. Review whether a panic from Rollback after a successful Commit is unreachable by design; never invoke Rollback once Commit has been attempted.
+
+
+## 2026-12-06 continuation — Commit error cleanup boundary
+
+- Added TestHostProcedureCommitFailureClosesWithoutRollbackAndRestoresContext.
+- The regression stages a Host ByRef update, makes Commit return an error, and makes Close return a second error. It asserts Commit once, Rollback zero times (Commit has already been attempted and its publication outcome must not be guessed), Close once, both causes remain discoverable with errors.Is, staged value is not published by the test coordinator, and interpreter module/reentrancy state is restored.
+- Commits: 4a500206 (regression), 09de04df (development plan).
+- The test has not yet been executed by a functioning Go runner; do not report it as passing.
+
+Next:
+1. Inspect the Actions run for 4a500206; distinguish runner-allocation failure from an actual test failure using job steps/logs.
+2. Add the paired Commit-panic regression and assert runtime.ErrHostArgumentCommitOutcomeUnknown, no Rollback, exactly-once Close, and context restoration.
+3. Review transaction coordinator documentation to make the Commit error/panic outcome contract explicit: once Commit is invoked, the caller must not retry or Rollback unless the coordinator can prove no publication occurred.
+4. Run focused and full Go 1.23 tests when an actual runner is available.
