@@ -531,6 +531,7 @@ func decodeVBAUDTFixedArray(data []byte, field VBAUDTFieldLayout) (runtime.Varia
 				return runtime.Variant{}, fmt.Errorf("array element codec consumed %d bytes, want %d", consumed, width)
 			}
 			if decodeErr == nil && field.ElementEnumTypeIdentity != "" { value, decodeErr = value.WithEnumType(field.ElementEnumTypeName, field.ElementEnumTypeIdentity) }
+			if decodeErr != nil { return runtime.Variant{}, decodeErr }
 		}
 		values = append(values, value)
 	}
