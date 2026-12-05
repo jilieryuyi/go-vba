@@ -3544,3 +3544,50 @@ func TestHostProcedureReportsInconsistentStorageWhenRollbackAndLeaseReleaseFail(
 		t.Fatalf("events = %#v, want %#v", events, wantEvents)
 	}
 }
+
+func TestHostLeaseAcquisitionPanicCleansEarlierLeasesAndPreservesCleanupFailure(t *testing.T) {
+	events := []string{}
+	cleanupPanic := errors.New("earlier lease cleanup panic")
+	acquirePanic := errors.New("later lease acquisition panic")
+	first := &panicOnReleaseLeaseReference{
+		identity: "a-first", value: runtime.Long(1), events: &events,
+		releasePanic: cleanupPanic,
+	}
+	second := &leaseAwareHostReference{
+		identity: "z-second", value: runtime.Long(2), events: &events,
+		acquirePanic: acquirePanic,
+	}
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _ = acquireHostArgumentLeases([]hostArgumentLeaseRequest{
+			{key: "a-first", reference: first},
+			{key: "z-second", reference: second},
+		})
+	}()
+	var panicErr *HostArgumentLeaseAcquirePanicError
+	if !errors.As(asError(recovered), &panicErr) {
+		t.Fatalf("recovered panic = %T (%v), want *HostArgumentLeaseAcquirePanicError", recovered, recovered)
+	}
+	if panicErr.Key != "z-second" || !errors.Is(asError(recovered), acquirePanic) {
+		t.Fatalf("panic error key/cause = %q / %v; want z-second and acquisition panic", panicErr.Key, recovered)
+	}
+	if !errors.Is(panicErr.CleanupError, cleanupPanic) {
+		t.Fatalf("cleanup error = %v; want earlier lease cleanup panic", panicErr.CleanupError)
+	}
+	want := []string{"acquire:a-first", "acquire:z-second", "release:a-first"}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("lease events = %#v; want %#v", events, want)
+	}
+	if first.held != 0 {
+		t.Fatalf("earlier lease remains held after acquisition panic: %d", first.held)
+	}
+}
+
+func asError(value any) error {
+	if err, ok := value.(error); ok {
+		return err
+	}
+	return fmt.Errorf("recovered panic: %v", value)
+}
