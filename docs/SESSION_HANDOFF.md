@@ -1,3 +1,13 @@
+## 2026-12-06 — Named arguments and omitted Optional mixed binding
+
+- Added `TestStandardProcedureNamedMixedFixedStringByRefWithOmittedOptional` in `internal/interpreter/fixed_string_byref_test.go`.
+- The procedure receives the same fixed-width caller variable through two ByRef parameters supplied in reverse named order; a trailing Optional ByVal String is omitted and its local default is mutated. Caller storage is asserted to reflect ByRef writes only.
+- Code commit: `5fa675db`.
+- No Actions run was returned for this commit at inspection time and no local Go test was run. The VBA fixture's parser/runtime acceptance is therefore unverified.
+- Next: obtain executable test output; then add Optional Variant/Missing and invalid named-binding recovery cases. Do not assume this new fixture passes merely because the commit succeeded.
+
+---
+
 ## 2026-12-06 — Fixed-width String array-element mixed binding
 
 - Added `TestStandardProcedureMixedFixedStringArrayElementAliasesAndByValSnapshot`: one `String * 5` array element is supplied as two ByRef aliases and one ByVal snapshot; the two ByRef writes are retained and the ByVal write is isolated.
