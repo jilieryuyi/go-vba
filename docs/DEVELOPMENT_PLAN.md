@@ -3923,3 +3923,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Extend declaration matrix to Enum, UDT, fixed-length String, and object/interface declarations before revisiting the compatibility policy.
 - [x] Add an external adapter conformance test: when one member of a two-location transaction has a stale version, Commit publishes neither staged location.
 - [ ] Execute focused interpreter and external conformance tests plus the full Go suite on a functioning runner.
+
+
+## 2026-12-06 — Canonical scalar alias wrapper regression
+
+- [x] Strengthen same-identity scalar alias coverage to use two distinct Host reference wrappers with the same identity.
+- [x] Assert the first wrapper is the sole read/write representative and the second wrapper receives no callbacks.
+- [x] Verify declaration-name casing does not make otherwise identical scalar alias declarations incompatible.
+- [ ] Run focused interpreter tests and full Go suite on a functioning runner.
