@@ -795,3 +795,9 @@ undefined
 - Added `TestTypedObjectUDTArrayFieldWholeAssignmentProjectsInterfaceElements`, using a 1-based array with two concrete class instances assigned into an interface-typed UDT array field. It checks that both elements expose the declared interface view and retain concrete object identity.
 - Production change: `1c671945`; regression: `d8041a89`.
 - CI has not yet been inspected for this pair; do not claim the new regression passes until a runner executes it.
+
+
+### CI follow-up — UDT object-array interface projection
+
+- Latest workflow run `47573614141` targets regression commit `d8041a89` and failed before runner startup.
+- Both Go 1.23 jobs report `runner_id: 0`, empty `runner_name`, and no steps. Neither compilation nor tests ran; the new interface-projection regression remains unverified by CI.
