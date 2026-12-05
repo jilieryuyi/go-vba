@@ -27,6 +27,7 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 	namedIDs := make([]int32, 0, len(request.Arguments))
 	positional := make([]DispatchArgument, 0, len(request.Arguments))
 	propertyValueCount := 0
+	var propertyValue *DispatchArgument
 
 	for _, argument := range request.Arguments {
 		if argument.IsLCID || argument.IsRetval {
@@ -40,8 +41,8 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 			if argument.Missing {
 				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: property value parameter %q is Missing", argument.Name)
 			}
-			named = append(named, argument)
-			namedIDs = append(namedIDs, DispatchPropertyPutDISPID)
+			copy := argument
+			propertyValue = &copy
 			continue
 		}
 		if argument.Named {
@@ -64,6 +65,10 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 		return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: unexpected property value slot")
 	}
 
+	if propertyValue != nil {
+		result.Arguments = append(result.Arguments, *propertyValue)
+		result.NamedDISPIDs = append(result.NamedDISPIDs, DispatchPropertyPutDISPID)
+	}
 	result.Arguments = append(result.Arguments, named...)
 	result.NamedDISPIDs = append(result.NamedDISPIDs, namedIDs...)
 	for i := len(positional) - 1; i >= 0; i-- {
