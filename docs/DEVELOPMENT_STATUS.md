@@ -1,3 +1,14 @@
+## 2026-12-05 — Coordinator transaction owns isolation; avoid duplicate Lease acquisition
+
+- Updated `internal/interpreter/host_procedure.go`: when the complete ByRef invocation negotiates a coordinator transaction, GoVBA no longer acquires independent per-location `HostArgumentLease` callbacks. The coordinator's Begin/Read/Stage/Commit/Rollback/Close lifecycle is the isolation boundary for that invocation.
+- This prevents a deadlock class where a coordinator's Begin obtains a storage lock that GoVBA has already acquired through the same adapter's Lease callback. Legacy Lease acquisition remains unchanged when no coordinator transaction is negotiated.
+- Added `TestHostProcedureCoordinatorTransactionDoesNotAcquireDuplicateHostLease`, covering a reference that advertises both transaction and Lease capabilities and asserting Begin/Commit/Close succeed without invoking Acquire/Release.
+- Updated `docs/HOST_TRANSACTION_API.md` with the capability precedence rule.
+- This is a committed implementation and regression test; no local Go toolchain was run in this workflow. Do not claim the test passed until a functioning Go 1.23 runner executes it.
+- Next: continue auditing transaction lifecycle edge cases, especially panic during Begin and close/rollback outcome reporting, then run the full suite, race detector, and vet when a functioning runner is available.
+
+---
+
 ## 2026-12-05 — CI recheck for public transaction API
 
 - Latest Run #6762 for `b8489bb2f65a06c42a9c5c6c666e6c8bcf70ba16`: https://github.com/jilieryuyi/go-vba/actions/runs/47476980938
