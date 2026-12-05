@@ -827,3 +827,16 @@ undefined
 - Added explicit acceptance criteria to `docs/DEVELOPMENT_PLAN.md`: normalize names before duplicate detection; validate the complete argument map before committing ByRef aliases; restore execution context after mapping/default-evaluation failures; preserve caller storage on failure.
 - Do not implement speculative behavior before tracing the shared argument planner and existing `IsMissing`/Missing representation. First identify all call paths (standard procedures, class methods, Property Get/Let/Set), then add a minimal failing regression at the shared boundary.
 - CI remains a separate blocker. Retry acceptance alone is not evidence of runner execution; require non-empty job steps and actual Go test output before recording a pass.
+
+
+## 2026-12-06 — IsMissing intrinsic landed
+
+The interpreter now registers `IsMissing`. It tests only `runtime.MissingKind`; explicit Empty and Nothing are not considered missing. Added real Optional Variant procedure-call tests for omitted, Empty, Nothing, scalar, and invalid arity.
+
+Next implementation slice:
+1. Carry the IsMissing test matrix through class instance methods and named argument calls.
+2. Inspect shared argument planning/evaluation paths for observable mutation before a later argument mapping failure.
+3. Add ByRef caller-variable preservation tests for unknown/duplicate names and positional-after-named failures.
+4. Execute focused tests and the full suite on a functioning Go 1.23 runner; no passing CI evidence is currently confirmed.
+
+Relevant commits: implementation `95b8020f`, tests `5481302c`, status `4bc812f7`.
