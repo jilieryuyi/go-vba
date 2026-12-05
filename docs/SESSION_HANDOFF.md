@@ -1,3 +1,13 @@
+## 2026-12-05 — Named indexed external setter coverage
+
+- Added a test for non-default named indexed property assignment, covering named and positional index arguments with an omitted Optional parameter.
+- Confirms final dispatch parameter order and values (index / Missing locale / assigned RHS), as well as Property Put and member name.
+- Commit: `17eb54f7c469c4cea150b7f9439ee9ff339af18b`.
+- Next: mirror the coverage for Property PutRef and multiple index parameters; then validate with focused and full test runs when CI runners are available.
+- No test-pass claim is made for this commit.
+
+---
+
 ## 2026-12-05 — Named write-only Automation properties
 
 - Added a runtime-level test exercising ordinary named write-only properties, distinct from the existing write-only default-property tests.
