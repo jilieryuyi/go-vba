@@ -3630,3 +3630,75 @@ func TestAcquireHostArgumentLeasesReleaseIsIdempotentAfterFailure(t *testing.T) 
 		t.Fatalf("lease held after repeated release = %d, want 0", reference.held)
 	}
 }
+
+
+type countingHostArgumentReference struct {
+	identityCalls int
+	readCalls int
+	writeCalls int
+}
+
+func (r *countingHostArgumentReference) Read() (runtime.Variant, error) {
+	r.readCalls++
+	return runtime.Long(1), nil
+}
+
+func (r *countingHostArgumentReference) Write(runtime.Variant) error {
+	r.writeCalls++
+	return nil
+}
+
+func (r *countingHostArgumentReference) ArgumentReferenceIdentity() string {
+	r.identityCalls++
+	return "counting-location"
+}
+
+func TestHostInvalidNamedMappingDoesNotInspectOrReadByRefReferences(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostNamedMappingPreflight",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutatePair", ast.SubProcedure, []*ast.Parameter{
+				{Name: "target", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "amount", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+			}, nil, "target = target + amount"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name string
+		supplied []HostCallArgument
+	}{
+		{
+			name: "duplicate named argument",
+			supplied: []HostCallArgument{
+				{Name: "target", Value: runtime.Long(1), Reference: &countingHostArgumentReference{}},
+				{Name: "target", Value: runtime.Long(2)},
+			},
+		},
+		{
+			name: "unknown named argument",
+			supplied: []HostCallArgument{
+				{Name: "target", Value: runtime.Long(1), Reference: &countingHostArgumentReference{}},
+				{Name: "unknown", Value: runtime.Long(2)},
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reference := &countingHostArgumentReference{}
+			tc.supplied[0].Reference = reference
+			_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostNamedMappingPreflight", "MutatePair", tc.supplied)
+			if !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("invoke error = %v, want ErrUnsupportedArgument", err)
+			}
+			if reference.identityCalls != 0 || reference.readCalls != 0 || reference.writeCalls != 0 {
+				t.Fatalf("invalid call touched Host reference: identity/read/write = %d/%d/%d, want 0/0/0",
+					reference.identityCalls, reference.readCalls, reference.writeCalls)
+			}
+		})
+	}
+}
