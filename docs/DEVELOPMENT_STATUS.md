@@ -1,3 +1,13 @@
+## 2026-12-05 — External adapter conformance test scope correction
+
+- Follow-up review found that the initial Session test name and status wording overstated what it proved: the current public Session invocation path does not negotiate `HostArgumentTransactionDescriptor` or call coordinator `Begin`. The test has been renamed to state this explicitly and now asserts that no transaction was begun during the legacy Session write-back path.
+- Added a separate direct coordinator conformance test for snapshot staging, read-your-writes, one multi-location Commit, and resulting version increments.
+- The stale-snapshot rejection test remains a direct transaction-contract test; it does not claim Session-level transaction integration.
+- This distinction matches `docs/HOST_TRANSACTION_API.md`: external transaction interfaces and adapter contract tests exist, but Session execution integration is still outstanding.
+- No Go test execution or formatting verification has been obtained in this environment.
+
+---
+
 ## 2026-12-05 — External adapter conformance CI observation
 
 - Push workflow Run #6958 for `baeb5d554e87f077483fcfb31e9dbcbdda5d439f` completed with conclusion `failure`: https://github.com/jilieryuyi/go-vba/actions/runs/47485877574
