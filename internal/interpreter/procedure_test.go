@@ -1910,3 +1910,30 @@ func TestRecursiveProcedureFramesKeepIndependentErrorHandlers(t *testing.T) {
 			ctx.resumeNext, ctx.errorLabel, ctx.handlerActive)
 	}
 }
+
+
+func TestParamArrayCanBePassedAsSingleVariantArrayArgument(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("ReadFirst", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "ReadFirst = values(0)"),
+		procedure("ForwardItems", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "ForwardItems = ReadFirst(items)"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("ForwardItems(17, 23)"))
+	if err != nil {
+		t.Fatalf("pass ParamArray value as one Variant array argument: %v", err)
+	}
+	converted, err := runtime.Convert(got, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, _ := converted.Int64(); value != 17 {
+		t.Fatalf("forwarded ParamArray first element = %d, want 17", value)
+	}
+}
