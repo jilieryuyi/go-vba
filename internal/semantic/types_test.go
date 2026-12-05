@@ -418,3 +418,50 @@ func TestResolveArrayTypeDescriptorRejectsNonConstantAndInvalidBounds(t *testing
 		}
 	}
 }
+
+
+func TestResolveNestedUDTFieldPath(t *testing.T) {
+	model, _ := project.New("NestedTypes")
+	_, err := model.AddModule(&ast.Module{
+		Name: "Records", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Address", Fields: []*ast.VariableDeclarator{
+				{Name: "PostalCode", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Customer", Fields: []*ast.VariableDeclarator{
+				{Name: "Home", Type: &ast.TypeReference{Name: "Address"}},
+			}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Order", Fields: []*ast.VariableDeclarator{
+				{Name: "Buyer", Type: &ast.TypeReference{Name: "Customer"}},
+			}},
+		},
+	}, "Records.bas")
+	if err != nil { t.Fatal(err) }
+	_, err = model.AddModule(&ast.Module{Name: "Consumer", Kind: ast.StandardModule}, "Consumer.bas")
+	if err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	got, err := scopes.ResolveUDTFieldPath("Consumer", "Order", "Buyer", "Home", "PostalCode")
+	if err != nil { t.Fatal(err) }
+	if got.Field == nil || got.Field.Name != "PostalCode" || got.Type.Kind != IntrinsicType || normalizeName(got.Type.Name) != "long" {
+		t.Fatalf("nested field resolution = %#v, want PostalCode As Long", got)
+	}
+}
+
+func TestResolveNestedUDTFieldPathRejectsNonUDTIntermediate(t *testing.T) {
+	model, _ := project.New("InvalidNestedTypes")
+	_, err := model.AddModule(&ast.Module{
+		Name: "Records", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Record", Fields: []*ast.VariableDeclarator{
+				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+		},
+	}, "Records.bas")
+	if err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	if _, err := scopes.ResolveUDTFieldPath("Records", "Record", "Count", "Value"); !errors.Is(err, ErrInvalidUDTFieldPath) {
+		t.Fatalf("error = %v, want ErrInvalidUDTFieldPath", err)
+	}
+}
