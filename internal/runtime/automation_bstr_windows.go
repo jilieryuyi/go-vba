@@ -22,6 +22,7 @@ var (
 type NativeAutomationBSTR struct {
 	mu  sync.Mutex
 	ptr uintptr
+	done bool
 }
 
 // AllocNativeAutomationBSTR allocates a BSTR with an explicit UTF-16 length.
@@ -66,7 +67,7 @@ func (value *NativeAutomationBSTR) AutomationBSTR() (AutomationBSTR, error) {
 	}
 	value.mu.Lock()
 	defer value.mu.Unlock()
-	if value.ptr == 0 {
+	if value.done || value.ptr == 0 {
 		return AutomationBSTR{}, nil
 	}
 	length, _, _ := procSysStringLen.Call(value.ptr)
@@ -103,8 +104,13 @@ func (value *NativeAutomationBSTR) Close() error {
 		return err
 	}
 	value.mu.Lock()
+	if value.done {
+		value.mu.Unlock()
+		return nil
+	}
 	ptr := value.ptr
 	value.ptr = 0
+	value.done = true
 	value.mu.Unlock()
 	if ptr == 0 {
 		return nil
@@ -123,10 +129,11 @@ func (value *NativeAutomationBSTR) TransferToVariant() (uintptr, error) {
 	}
 	value.mu.Lock()
 	defer value.mu.Unlock()
-	if value.ptr == 0 {
+	if value.done {
 		return 0, fmt.Errorf("native BSTR is already closed or transferred")
 	}
 	ptr := value.ptr
 	value.ptr = 0
+	value.done = true
 	return ptr, nil
 }
