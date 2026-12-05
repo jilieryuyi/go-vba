@@ -4211,70 +4211,92 @@ func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) erro
 	if err != nil {
 		return err
 	}
+
+	var next func() (runtime.Variant, bool, error)
 	if collection.Kind() == runtime.ArrayKind {
 		elements, elementsErr := collection.Elements()
 		if elementsErr != nil {
 			return elementsErr
 		}
-		for _, element := range elements {
-			if err := c.assignForEachValue(statement.Variable, element); err != nil {
-				return err
+		index := 0
+		next = func() (runtime.Variant, bool, error) {
+			if index >= len(elements) {
+				return runtime.Empty(), false, nil
 			}
-			exited, bodyErr := c.executeForEachBody(statement.Body)
-			if bodyErr != nil {
-				return bodyErr
+			element := elements[index]
+			index++
+			return element, true, nil
+		}
+	} else {
+		if collection.Kind() != runtime.ObjectKind {
+			return fmt.Errorf("%w: For Each requires an Array or enumerable Object, got %s", ErrUnsupportedStatement, collection.Kind())
+		}
+		object, objectErr := collection.Object()
+		if objectErr != nil {
+			return objectErr
+		}
+		provider, ok := object.(runtime.ForEachProvider)
+		if !ok {
+			return fmt.Errorf("%w: object does not expose the For Each enumeration protocol", ErrUnsupportedMember)
+		}
+		enumerator, enumErr := provider.VBAForEach()
+		if enumErr != nil {
+			return enumErr
+		}
+		if enumerator == nil {
+			return fmt.Errorf("%w: object returned a nil For Each enumerator", ErrUnsupportedMember)
+		}
+		// Keep this exact enumerator alive across Resume. Calling VBAForEach
+		// again would restart enumeration and repeat already completed items.
+		next = enumerator.Next
+	}
+
+	var runRemaining func() error
+	runRemaining = func() error {
+		for {
+			element, more, nextErr := next()
+			if nextErr != nil {
+				return nextErr
 			}
-			if exited {
+			if !more {
 				return nil
 			}
-		}
-		return nil
-	}
-	if collection.Kind() != runtime.ObjectKind {
-		return fmt.Errorf("%w: For Each requires an Array or enumerable Object, got %s", ErrUnsupportedStatement, collection.Kind())
-	}
-	object, err := collection.Object()
-	if err != nil {
-		return err
-	}
-	provider, ok := object.(runtime.ForEachProvider)
-	if !ok {
-		return fmt.Errorf("%w: object does not expose the For Each enumeration protocol", ErrUnsupportedMember)
-	}
-	enumerator, err := provider.VBAForEach()
-	if err != nil {
-		return err
-	}
-	if enumerator == nil {
-		return fmt.Errorf("%w: object returned a nil For Each enumerator", ErrUnsupportedMember)
-	}
-	for {
-		element, more, nextErr := enumerator.Next()
-		if nextErr != nil {
-			return nextErr
-		}
-		if !more {
-			return nil
-		}
-		if err := c.assignForEachValue(statement.Variable, element); err != nil {
-			return err
-		}
-		exited, bodyErr := c.executeForEachBody(statement.Body)
-		if bodyErr != nil {
+			if assignErr := c.assignForEachValue(statement.Variable, element); assignErr != nil {
+				return assignErr
+			}
+			bodyErr := c.Execute(statement.Body)
+			if bodyErr == nil {
+				continue
+			}
+			var signal *controlFlowSignal
+			if errors.As(bodyErr, &signal) && signal.target == ast.ExitFor {
+				return nil
+			}
+			var nested *resumeContinuationError
+			if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+				retry := append([]ast.Statement(nil), nested.retry...)
+				remaining := append([]ast.Statement(nil), nested.remaining...)
+				c.resumeLoopContinuation = func(skipFault bool) error {
+					continuation := retry
+					if skipFault {
+						continuation = remaining
+					}
+					if len(continuation) > 0 {
+						if continuationErr := c.Execute(continuation); continuationErr != nil {
+							var exit *controlFlowSignal
+							if errors.As(continuationErr, &exit) && exit.target == ast.ExitFor {
+								return nil
+							}
+							return continuationErr
+						}
+					}
+					return runRemaining()
+				}
+			}
 			return bodyErr
 		}
-		if exited {
-			return nil
-		}
 	}
-}
-
-func (c *EvaluationContext) assignForEachValue(variable string, element runtime.Variant) error {
-	kind := ast.LetAssignment
-	if element.Kind() == runtime.ObjectKind || element.Kind() == runtime.NothingKind {
-		kind = ast.SetAssignment
-	}
-	return c.assign(variable, element, kind)
+	return runRemaining()
 }
 
 func (c *EvaluationContext) executeForEachBody(body []ast.Statement) (bool, error) {
