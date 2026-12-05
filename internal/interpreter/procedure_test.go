@@ -1937,3 +1937,30 @@ func TestParamArrayCanBePassedAsSingleVariantArrayArgument(t *testing.T) {
 		t.Fatalf("forwarded ParamArray first element = %d, want 17", value)
 	}
 }
+
+
+func TestParamArrayPassedToByValVariantIsolatedFromCallerMutation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("OverwriteFirst", ast.SubProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, nil, "values(0) = 99"),
+		procedure("MutateParamArray", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "OverwriteFirst items\nMutateParamArray = items(0)"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("MutateParamArray(17, 23)"))
+	if err != nil {
+		t.Fatalf("mutate forwarded ByVal Variant array: %v", err)
+	}
+	converted, err := runtime.Convert(got, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, _ := converted.Int64(); value != 17 {
+		t.Fatalf("caller ParamArray element after callee mutation = %d, want isolated original 17", value)
+	}
+}
