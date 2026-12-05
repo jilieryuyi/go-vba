@@ -11956,3 +11956,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Array alias shape now compares rank rather than AST bound-node addresses. Concrete bounds remain validated through Host array metadata, avoiding false conflicts between semantically equivalent declarations parsed into distinct AST nodes.
 - Added a positive regression proving same-identity Host references with matching fixed String widths are accepted and use the canonical first wrapper; retained the width-mismatch rejection regression.
 - Commits: `867aa1aa` (runtime fix), `bf9d67e6` (positive regression). Verification pending; CI logs are not yet available.
+
+- Follow-up regression commit `5ffee33e`: distinct UDT declarations sharing one Host ByRef identity are rejected before Host callbacks.
