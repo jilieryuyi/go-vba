@@ -9231,7 +9231,7 @@ Next: tighten property accessor parameter/type identity parity and add fixture-b
 - Added tests for IN|OUT, optional/default, LCID/retval/custom-data, unknown raw bits, and clone preservation.
 - Strengthened property-family validation to reject duplicate Get/Let/Set descriptors. Type parity now checks explicit external Type Library identities as well as local alias-resolved types; same short type names from different external libraries no longer compare equal.
 - Added tests for valid Get/Let grouping, mismatched DISPIDs, duplicate Get, and mismatched external Property Get/Let value type identities.
-- Commits: `3c11c4ea`, `3094fa5e`, `6f3c5eb1`, `e48c6560`, `e46ecff6`, `d3d9cad2`, `b931c3f6`, `fa7e7365`.
+- Commits: `3c11c4ea`, `3094fa5e`, `6f3c5eb1`, `e48c6560`, `e46ecff6`, `d3d9cad2`, `b931c3f6`, `fa7e7365`, `3a44c29b`.
 - Verification remains unconfirmed: recent Actions jobs have no step/log data; local gofmt/tests/vet were not run. Do not claim tests pass.
 
 Next: compare index-parameter external identities across accessor families and add fixture-based importer round trips.
