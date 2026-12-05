@@ -129,6 +129,23 @@ type HostArgumentSnapshot struct {
 
 对应 test-only 模型：`memoryHostTransactionCoordinator.beginForLocations`；测试覆盖单次 Begin、alias 去重、快照范围限制、混合 domain 预检拒绝和未知 location 预检拒绝。该模型仍不是公共 Adapter API，也没有接入 Session。
 
+## 8.2 Phase B 参考模型补充：按 location 版本验证冲突
+
+事务模型此前使用 store-wide 全局版本号验证快照。这会把事务范围之外的无关写入也当作冲突，过度扩大冲突范围。现已改为 per-location version：
+
+- Begin 在同一读锁下捕获每个纳入快照的 location 值及其版本。
+- Commit 在写锁下逐一验证事务快照中的 location 版本；任一参与位置（包括只读位置）发生变化，整个事务拒绝提交。
+- 成功 Commit 后，只递增实际 staged location 的版本。
+- 事务范围之外的 location 更新不会造成误冲突。
+- Coordinator scoped Begin 只捕获声明位置的值和版本，二者来自同一个锁定快照，避免版本在解锁后读取导致快照不一致或数据竞争。
+
+新增测试：
+- `TestMemoryHostTransactionUnrelatedLocationWriteDoesNotCauseConflict`
+- `TestMemoryHostTransactionDetectsConcurrentWriteToReadSnapshotLocation`
+- `TestMemoryHostCoordinatorScopedSnapshotIgnoresUnrelatedConcurrentWrite`
+
+该实现仍是 test-only 内存模型，不代表生产 Host adapter 的并发保证。当前采用保守的 snapshot-set validation：对 Begin 纳入的所有位置进行验证；未来可基于显式 ReadSet/WriteSet 优化，但不能削弱所需隔离级别。
+
 ## 9. 实施前必须回答的问题
 
 1. 公共 API 是由 Session 注册一个 coordinator，还是由每个 Host reference 暴露 coordinator capability？
