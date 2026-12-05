@@ -10746,3 +10746,7 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The test parses real module source containing `Private destination As String * 5` and `Private source As String`, registers the module, verifies the fixed-width declaration metadata, then executes both LSet and RSet against the module's actual variable environment.
 - Unlike the earlier integration tests, this regression does not manually set `variable.fixedStringLength`; the parser and module declaration pipeline provide it.
 - Procedure-local declarations, UDT fixed-string fields, and fixed-string arrays remain follow-up coverage.
+
+### CI evidence for declaration-driven fixed-string regression
+
+- Push workflow run `47537054094` (run 8133) concluded failure. Both Go 1.23 jobs returned `steps: null` and `logs_url: null`; there is no compiler or test output to determine whether the new regression was executed. The change remains unverified by CI.
