@@ -76,3 +76,91 @@ func (r *publicHostArrayArgumentAdapter) ArrayMetadata() (runtime.ArrayArgumentM
 	}
 	return converted.Clone(), nil
 }
+
+ 
+// HostArrayArgumentReferenceIdentity opts an array reference into alias-aware
+// metadata snapshot sharing. ArrayStorageIdentity must be non-empty and equal
+// to ArgumentReferenceIdentity for the same host location.
+type HostArrayArgumentReferenceIdentity interface {
+	HostArrayArgumentReference
+	HostArgumentReferenceIdentity
+	ArrayStorageIdentity() string
+}
+
+// VersionedHostArrayArgumentReference provides an atomic value + metadata
+// snapshot and failure-atomic compare-and-replace. A non-nil error from
+// CompareAndWriteArray guarantees that neither value nor metadata was changed
+// by that call.
+type VersionedHostArrayArgumentReference interface {
+	HostArrayArgumentReference
+	ReadArrayWithMetadataAndVersion() (value Value, metadata HostArrayArgumentMetadata, version string, err error)
+	CompareAndWriteArray(expectedVersion string, value Value, metadata HostArrayArgumentMetadata) (newVersion string, err error)
+}
+
+type publicHostArrayIdentityAdapter struct {
+	*publicHostArrayArgumentAdapter
+	identity HostArrayArgumentReferenceIdentity
+}
+
+func (r *publicHostArrayIdentityAdapter) ArgumentReferenceIdentity() string {
+	return r.identity.ArgumentReferenceIdentity()
+}
+func (r *publicHostArrayIdentityAdapter) ArrayStorageIdentity() string {
+	return r.identity.ArrayStorageIdentity()
+}
+
+type publicHostVersionedArrayAdapter struct {
+	*publicHostArrayArgumentAdapter
+	versioned VersionedHostArrayArgumentReference
+}
+func (r *publicHostVersionedArrayAdapter) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
+	value, metadata, version, err := r.versioned.ReadArrayWithMetadataAndVersion()
+	if err != nil {
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
+	}
+	converted := metadata.toRuntime()
+	if err := converted.Validate(); err != nil {
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
+	}
+	return value.inner.Clone(), converted.Clone(), version, nil
+}
+func (r *publicHostVersionedArrayAdapter) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
+	return r.versioned.CompareAndWriteArray(expected, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(metadata.Clone()))
+}
+
+type publicHostVersionedArrayIdentityAdapter struct {
+	*publicHostArrayIdentityAdapter
+	versioned VersionedHostArrayArgumentReference
+}
+func (r *publicHostVersionedArrayIdentityAdapter) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
+	value, metadata, version, err := r.versioned.ReadArrayWithMetadataAndVersion()
+	if err != nil {
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
+	}
+	converted := metadata.toRuntime()
+	if err := converted.Validate(); err != nil {
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
+	}
+	return value.inner.Clone(), converted.Clone(), version, nil
+}
+func (r *publicHostVersionedArrayIdentityAdapter) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
+	return r.versioned.CompareAndWriteArray(expected, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(metadata.Clone()))
+}
+
+func adaptPublicHostArrayArgumentReference(reference HostArrayArgumentReference) runtime.ArgumentReference {
+	base := &publicHostArrayArgumentAdapter{
+		ArgumentReference: &publicHostArgumentReference{reference: reference},
+		array: reference,
+	}
+	if identity, ok := reference.(HostArrayArgumentReferenceIdentity); ok {
+		identified := &publicHostArrayIdentityAdapter{publicHostArrayArgumentAdapter: base, identity: identity}
+		if versioned, ok := reference.(VersionedHostArrayArgumentReference); ok {
+			return &publicHostVersionedArrayIdentityAdapter{publicHostArrayIdentityAdapter: identified, versioned: versioned}
+		}
+		return identified
+	}
+	if versioned, ok := reference.(VersionedHostArrayArgumentReference); ok {
+		return &publicHostVersionedArrayAdapter{publicHostArrayArgumentAdapter: base, versioned: versioned}
+	}
+	return base
+}
