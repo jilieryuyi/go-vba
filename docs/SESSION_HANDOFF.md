@@ -1,3 +1,14 @@
+## 2026-12-05 — Cancellation-before-Commit rollback conformance
+
+- Added `TestExternalHostAdapterSessionCancellationBeforeCommitRollsBackAndCloses`.
+- Cancellation is triggered by the external transaction wrapper during Stage, after VBA execution and after staging the ByRef value, but before Commit. The test requires `context.Canceled`, no Host value/version change, and Begin/Commit/Rollback/Close = 1/0/1/1.
+- Rollback explicitly rejects a canceled context, proving the Session cleanup path detaches cancellation for rollback.
+- Commit: `a7527dec721143314800dc2b33b12e6b6330ad2e`.
+- CI has not returned a workflow run for this commit. Prior Go 1.23 run #6997 and rerun failed without steps/logs; no test pass is claimed.
+- Next: validate on Go 1.23, then test cancellation at the Commit boundary. A cancellation observed by Commit must obey the adapter's all-or-none Commit contract; once Commit has been attempted, do not issue Rollback or retry when outcome is uncertain.
+
+---
+
 ## 2026-12-05 — Invocation context propagation through external Host transactions
 
 - Added `TestExternalHostAdapterSessionPropagatesInvocationContextAcrossTransaction` in the external public-package conformance suite.
