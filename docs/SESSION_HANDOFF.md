@@ -1,3 +1,14 @@
+## 2026-12-05 — ParamArray identity validation across argument slots
+
+- Moved case-insensitive duplicate-parameter validation ahead of ParamArray expansion so a ParamArray slot cannot bypass the same parameter-identity guard used by ordinary positional/named arguments.
+- Added a regression for a ParamArray slot colliding by name with another argument slot.
+- Commits: 00c573fd (implementation), b1266d8c (regression).
+- CI still has no assigned runners and no executed steps; all Go verification remains unconfirmed.
+
+Next: native Windows fixture coverage for actual expanded DISPPARAMS and audit [out] ByRef initial-value handling in the native marshaler.
+ 
+---
+
 ## 2026-12-05 — Optional Missing holes and omitted ByRef marshaling
 
 - Added DISPPARAMS regressions proving an omitted Optional positional argument remains a Missing sentinel in its signature slot after COM argument reversal, and an explicitly named Optional Missing argument remains in the named prefix with its resolved DISPID.
