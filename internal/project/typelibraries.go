@@ -162,18 +162,18 @@ func (p *Project) ResolveTypeLibraries(ctx context.Context, provider typelib.Pro
 // memoizedTypeLibraryProvider shares successful and failed lookups across a
 // project graph resolution. Each caller receives its own structural snapshot.
 type memoizedTypeLibraryProvider struct {
-	provider typelib.Provider
-	loaded   map[string]bool
+	provider  typelib.Provider
+	loaded    map[string]bool
 	libraries map[string]*typelib.Library
-	errors   map[string]error
+	errors    map[string]error
 }
 
 func newMemoizedTypeLibraryProvider(provider typelib.Provider) *memoizedTypeLibraryProvider {
 	return &memoizedTypeLibraryProvider{
 		provider: provider,
-		loaded: make(map[string]bool),
+		loaded:    make(map[string]bool),
 		libraries: make(map[string]*typelib.Library),
-		errors: make(map[string]error),
+		errors:    make(map[string]error),
 	}
 }
 
@@ -219,7 +219,7 @@ func (p *Project) ResolveTypeLibrariesGraph(ctx context.Context, provider typeli
 	cachedProvider := newMemoizedTypeLibraryProvider(provider)
 
 	type stagedProject struct {
-		project  *Project
+		project   *Project
 		libraries []*typelib.Library
 	}
 	staged := make([]stagedProject, 0)
