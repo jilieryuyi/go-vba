@@ -85,6 +85,9 @@ func isNilInterface(value any) bool {
 // identities are deduplicated, preserving the first descriptor in argument
 // order. The returned slice is therefore suitable for one Coordinator.Begin.
 func DescribeHostArgumentTransactionSet(references []HostArgumentReference) ([]HostArgumentTransactionDescriptor, error) {
+	if len(references) == 0 {
+		return nil, fmt.Errorf("%w: transaction set must contain at least one Host reference", ErrInvalidHostArgumentTransaction)
+	}
 	descriptors := make([]HostArgumentTransactionDescriptor, 0, len(references))
 	seenLocations := make(map[string]struct{}, len(references))
 	coordinatorID := ""
