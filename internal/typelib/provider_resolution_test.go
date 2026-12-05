@@ -91,3 +91,37 @@ type fixedLibraryProvider struct { library *Library }
 func (p fixedLibraryProvider) LoadTypeLibrary(context.Context, Identity) (*Library, error) {
 	return p.library, nil
 }
+
+
+func TestResolveTypeReferenceWithProviderRejectsUndeclaredLibrary(t *testing.T) {
+	requested := Identity{GUID: "{UNDECLARED}", Version: "1.0", LCID: "0"}
+	root := &Library{
+		Identity: Identity{GUID: "{ROOT-UNDECLARED}", Version: "1.0", LCID: "0"},
+		Name: "Root",
+		Types: []Type{{Name: "ExternalAlias", Kind: KindAlias, BaseType: "IThing", BaseTypeLibrary: &requested}},
+	}
+	external := &Library{
+		Identity: requested, Name: "External",
+		Types: []Type{{Name: "IThing", Kind: KindInterface}},
+	}
+	_, _, err := root.ResolveTypeReferenceWithProvider(context.Background(),
+		fixedLibraryProvider{library: external}, "ExternalAlias")
+	if err == nil || !strings.Contains(err.Error(), "is not declared") {
+		t.Fatalf("undeclared reference error = %v, want undeclared-library error", err)
+	}
+}
+
+func TestResolveTypeReferenceWithProviderRejectsInvalidLoadedLibrary(t *testing.T) {
+	requested := Identity{GUID: "{INVALID-EXTERNAL}", Version: "1.0", LCID: "0"}
+	root := &Library{
+		Identity: Identity{GUID: "{ROOT-INVALID}", Version: "1.0", LCID: "0"},
+		Name: "Root", References: []Identity{requested},
+		Types: []Type{{Name: "ExternalAlias", Kind: KindAlias, BaseType: "IThing", BaseTypeLibrary: &requested}},
+	}
+	invalid := &Library{Identity: requested, Name: ""}
+	_, _, err := root.ResolveTypeReferenceWithProvider(context.Background(),
+		fixedLibraryProvider{library: invalid}, "ExternalAlias")
+	if err == nil || !strings.Contains(err.Error(), "is invalid") {
+		t.Fatalf("invalid library error = %v, want invalid-library error", err)
+	}
+}
