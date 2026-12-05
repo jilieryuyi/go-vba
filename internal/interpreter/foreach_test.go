@@ -626,6 +626,9 @@ func TestForResumeContinuationFaultReentersErrorHandler(t *testing.T) {
 		"divisor": runtime.Long(0),
 		"count":   runtime.Long(0),
 		"hits":    runtime.Long(0),
+		"firstErrNumber": runtime.Long(0),
+		"secondErrNumber": runtime.Long(0),
+		"afterErrNumber": runtime.Long(-1),
 		"total":   runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
@@ -644,15 +647,21 @@ func TestForResumeContinuationFaultReentersErrorHandler(t *testing.T) {
 			"Next i\n" +
 			"GoTo Done\n" +
 			"Handler:\n" +
+			"If hits = 0 Then\n" +
+			"  firstErrNumber = Err.Number\n" +
+			"Else\n" +
+			"  secondErrNumber = Err.Number\n" +
+			"End If\n" +
 			"hits = hits + 1\n" +
 			"divisor = 1\n" +
 			"Resume\n" +
-			"Done:",
+			"Done:\n" +
+			"afterErrNumber = Err.Number",
 	)
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("Execute after continuation fault: %v", err)
 	}
-	for name, want := range map[string]int64{"count": 2, "hits": 2, "total": 3} {
+	for name, want := range map[string]int64{"count": 2, "hits": 2, "total": 3, "firstErrNumber": runtime.ErrNumberDivisionByZero, "secondErrNumber": runtime.ErrNumberDivisionByZero, "afterErrNumber": 0} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
 			t.Fatal(err)
