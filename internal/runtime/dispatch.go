@@ -23,25 +23,25 @@ const (
 // DispatchMemberInvoker.InvokeDispatch rather than written through Reference.
 // Value remains a Variant so runtime stays typelib-neutral.
 type DispatchArgument struct {
-	Name        string
-	Value       Variant
-	Missing     bool
-	ByReference bool
-	Direction   string
-	Optional    bool
-	HasDefault  bool
-	Default     Variant
-	Variadic    []Variant
-	ParameterType string
+	Name                          string
+	Value                         Variant
+	Missing                       bool
+	ByReference                   bool
+	Direction                     string
+	Optional                      bool
+	HasDefault                    bool
+	Default                       Variant
+	Variadic                      []Variant
+	ParameterType                 string
 	// ParameterTypeLibraryIdentity is the declaring Type Library identity
 	// for a qualified parameter type; empty means local/intrinsic/unspecified.
 	ParameterTypeLibraryIdentity string
-	ParamFlags uint16
-	HasParamFlags bool
-	IsLCID       bool
-	IsRetval     bool
-	IsParamArray bool
-	Reference DispatchReference
+	ParamFlags                    uint16
+	HasParamFlags                 bool
+	IsLCID                        bool
+	IsRetval                      bool
+	IsParamArray                  bool
+	Reference                     DispatchReference
 }
 
 // DispatchRequest is the host-neutral invocation descriptor passed to an
@@ -49,23 +49,23 @@ type DispatchArgument struct {
 // a resolved external symbol can enrich library/type/DISPID/signature metadata
 // without changing the adapter interface.
 type DispatchRequest struct {
-	LibraryIdentity string
-	LibraryName     string
-	TypeName        string
-	MemberName      string
-	ReturnType      string
+	LibraryIdentity            string
+	LibraryName                string
+	TypeName                   string
+	MemberName                 string
+	ReturnType                 string
 	// ReturnTypeLibraryIdentity qualifies ReturnType when it is declared by
 	// another Type Library. Empty means local/intrinsic/unspecified.
 	ReturnTypeLibraryIdentity string
-	FunctionFlags uint16
-	CallingConvention string
-	CallingConventionCode int32
-	HasCallingConventionCode bool
-	OptionalParameterCount int16
-	DISPID          int32
-	HasDISPID       bool
-	InvokeKind      DispatchInvokeKind
-	Arguments       []DispatchArgument
+	FunctionFlags              uint16
+	CallingConvention          string
+	CallingConventionCode      int32
+	HasCallingConventionCode   bool
+	OptionalParameterCount     int16
+	DISPID                     int32
+	HasDISPID                  bool
+	InvokeKind                 DispatchInvokeKind
+	Arguments                  []DispatchArgument
 }
 
 // DispatchMemberInvoker is the metadata-aware Automation adapter contract.
