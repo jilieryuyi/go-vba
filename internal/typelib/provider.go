@@ -230,19 +230,29 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 			owner, err = loadReferencedLibrary(ctx, provider, l, *reference.Library)
 			if err != nil { return TypeIdentity{}, err }
 		}
-		_, typ, err := owner.ResolveTypeReferenceWithProvider(ctx, provider, reference.Name)
-		if err != nil { return TypeIdentity{}, err }
-		if typ == nil { return TypeIdentity{}, fmt.Errorf("interface %q was not found in library %q", reference.Name, owner.Identity.Key()) }
-		if typ.Kind != KindInterface && typ.Kind != KindDispatch {
-			return TypeIdentity{}, fmt.Errorf("CoClass interface %q resolves to %s, not an interface or dispatch type", reference.Name, typ.Kind)
+		currentLibrary := owner
+		currentName := strings.TrimSpace(reference.Name)
+		seen := make(map[string]bool)
+		for {
+			if err := ctx.Err(); err != nil { return TypeIdentity{}, err }
+			typ, found := currentLibrary.FindType(currentName)
+			if !found { return TypeIdentity{}, fmt.Errorf("interface %q was not found in library %q", currentName, currentLibrary.Identity.Key()) }
+			identity := typ.Identity(currentLibrary.Identity)
+			if seen[identity.Key()] { return TypeIdentity{}, fmt.Errorf("type alias cycle at %s.%s", currentLibrary.Identity.Key(), typ.Name) }
+			seen[identity.Key()] = true
+			if typ.Kind != KindAlias {
+				if typ.Kind != KindInterface && typ.Kind != KindDispatch {
+					return TypeIdentity{}, fmt.Errorf("CoClass interface %q resolves to %s, not an interface or dispatch type", reference.Name, typ.Kind)
+				}
+				return identity, nil
+			}
+			target := strings.TrimSpace(typ.BaseType)
+			if target == "" { return TypeIdentity{}, fmt.Errorf("type alias %q has no base type", typ.Name) }
+			if typ.BaseTypeLibrary == nil { currentName = target; continue }
+			currentLibrary, err = loadReferencedLibrary(ctx, provider, currentLibrary, *typ.BaseTypeLibrary)
+			if err != nil { return TypeIdentity{}, err }
+			currentName = target
 		}
-		// ResolveTypeReferenceWithProvider returns the terminal declaration.
-		// For an alias, determine its declaring library from the canonical key.
-		identity := typ.Identity(owner.Identity)
-		if identity.Key() != "" {
-			return identity, nil
-		}
-		return TypeIdentity{}, fmt.Errorf("could not determine identity for interface %q", reference.Name)
 	}
 
 	for _, implemented := range coclass.ImplementedInterfaces {
