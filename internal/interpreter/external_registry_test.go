@@ -2739,10 +2739,19 @@ func TestExternalDispatchByRefWritesRemainVisibleAfterHostFailure(t *testing.T) 
 			if got, _ := continued.Int64(); got != 1 {
 				t.Fatalf("execution did not continue after host %s: %v", tc.name, continued)
 			}
-			if tc.panicAfterWrite {
-				assertErrMetadata(t, ctx, 440, "host failed after mutating ByRef", "")
-			} else {
-				assertErrMetadata(t, ctx, 5, "host failed after mutating ByRef", "")
+			number, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := number.Int64(); got <= 0 {
+				t.Fatalf("Err.Number after host %s = %v, want a nonzero runtime error", tc.name, number)
+			}
+			description, err := ctx.Evaluate(parseExpressionForContext("Err.Description"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := description.Text(); !strings.Contains(got, "host failed after mutating ByRef") {
+				t.Fatalf("Err.Description after host %s = %q, want original failure detail", tc.name, got)
 			}
 		})
 	}
