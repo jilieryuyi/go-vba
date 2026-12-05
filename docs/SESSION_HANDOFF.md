@@ -1,3 +1,12 @@
+## 2026-12-05 — Repeated While condition fault regression
+
+- Added `TestOnErrorResumeRearmsWhileConditionAfterRepeatedFault`: first retry faults again, the handler is re-entered, and the second retry succeeds without losing the loop condition continuation; body executes once.
+- Test commit: `6a2214e`; devlog update: `d824116`.
+- The existing Actions failure for the implementation commit is pre-runner (`runner_id=0`, empty steps); this added test's CI result is pending. No test result is claimed.
+- Next: apply the same re-arming audit to Do pre/post-condition continuations and test mixed nested Do/While condition faults.
+
+---
+
 ## 2026-12-05 — While precondition Resume recovery
 
 - Updated `executeWhile` to retain the failed condition phase as a loop continuation.
