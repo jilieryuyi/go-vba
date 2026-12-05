@@ -2698,10 +2698,15 @@ func TestProcedureExitSignalKindMatrix(t *testing.T) {
 		{name: "Property Let accepts Exit Property", procedureKind: ast.PropertyLetProcedure, statement: "Exit Property"},
 		{name: "Property Set accepts Exit Property", procedureKind: ast.PropertySetProcedure, statement: "Exit Property"},
 		{name: "Function rejects Exit Sub", procedureKind: ast.FunctionProcedure, statement: "Exit Sub", wantError: true},
+		{name: "Function rejects Exit Property", procedureKind: ast.FunctionProcedure, statement: "Exit Property", wantError: true},
 		{name: "Sub rejects Exit Function", procedureKind: ast.SubProcedure, statement: "Exit Function", wantError: true},
+		{name: "Sub rejects Exit Property", procedureKind: ast.SubProcedure, statement: "Exit Property", wantError: true},
+		{name: "Property Get rejects Exit Sub", procedureKind: ast.PropertyGetProcedure, statement: "Exit Sub", wantError: true},
 		{name: "Property Get rejects Exit Function", procedureKind: ast.PropertyGetProcedure, statement: "Exit Function", wantError: true},
 		{name: "Property Let rejects Exit Sub", procedureKind: ast.PropertyLetProcedure, statement: "Exit Sub", wantError: true},
+		{name: "Property Let rejects Exit Function", procedureKind: ast.PropertyLetProcedure, statement: "Exit Function", wantError: true},
 		{name: "Property Set rejects Exit Sub", procedureKind: ast.PropertySetProcedure, statement: "Exit Sub", wantError: true},
+		{name: "Property Set rejects Exit Function", procedureKind: ast.PropertySetProcedure, statement: "Exit Function", wantError: true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
