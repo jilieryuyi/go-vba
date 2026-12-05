@@ -153,7 +153,7 @@
 - [x] Verify context.Canceled identity and exactly-once cleanup.
 - [x] Inspect CI workflow definition; no abnormal job steps found in YAML.
 - [x] Add external-package public Session multi-argument Lease acquisition-failure test: earlier Lease is released exactly once in reverse acquisition order, acquire and release errors remain discoverable, and no Host write occurs (7b03736; CI pending).
-- [ ] Cover cancellation after final Stage and immediately before Commit.
+- [x] Cover cancellation after the final successful Stage and before Commit: cancellation is checked before the terminal state transition, so Commit is not invoked and rollback/close run exactly once (`dddaf88`, `3023148`; CI pending).
 - [ ] Obtain actual Go 1.23 job logs; current Actions API payload has no steps/log URL.
 
 ---
