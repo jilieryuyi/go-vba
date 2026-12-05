@@ -1419,3 +1419,47 @@ End Sub`
 			leaseAlias.calls, cell.leases, cell.snapshots, cell.compares)
 	}
 }
+
+
+func TestPublicSessionRecordsLastDllErrorForVBAAndClearResetsIt(t *testing.T) {
+	first := NewSession()
+	second := NewSession()
+
+	if err := first.RecordLastDllError(5); err != nil {
+		t.Fatalf("record LastDllError: %v", err)
+	}
+	if err := first.RecordLastDllError(-2147024891); err != nil {
+		t.Fatalf("record signed LastDllError: %v", err)
+	}
+	for session, want := range map[*Session]int64{
+		first:  -2147024891,
+		second: 0,
+	} {
+		value, err := session.context.Evaluate(mustParsePublicExpression(t, "Err.LastDllError"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := value.Int64()
+		if err != nil || got != want {
+			t.Errorf("Err.LastDllError = %d, %v; want %d", got, err, want)
+		}
+	}
+
+	if err := first.context.Execute(mustParsePublicStatements(t, "Err.Clear")); err != nil {
+		t.Fatalf("Err.Clear: %v", err)
+	}
+	value, err := first.context.Evaluate(mustParsePublicExpression(t, "Err.LastDllError"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 0 {
+		t.Fatalf("Err.LastDllError after Clear = %d, want 0", got)
+	}
+}
+
+func TestPublicSessionRecordLastDllErrorRejectsNilSession(t *testing.T) {
+	var session *Session
+	if err := session.RecordLastDllError(5); err == nil {
+		t.Fatal("expected nil Session error")
+	}
+}
