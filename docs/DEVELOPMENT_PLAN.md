@@ -3629,3 +3629,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Repeat the mixed alias topology through an intermediate ByRef/ByVal forwarding procedure.
 - [ ] Obtain actionable CI logs and successful focused/full Go 1.23 test runs.
 - [ ] Extend mixed alias tests to UDT arrays and fixed-width String array elements.
+
+
+## 2026-12-06 — Mixed typed UDT-array parameter identity
+
+- [x] Add a typed UDT-array test with two ByRef aliases and one ByVal snapshot.
+- [x] Exercise the parameter topology through an intermediate procedure frame.
+- [ ] Obtain actionable CI output and a successful focused/full Go 1.23 run.
+- [ ] Add equivalent coverage for fixed-width String array elements and nested UDT fields.
