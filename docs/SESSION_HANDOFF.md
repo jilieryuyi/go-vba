@@ -1,3 +1,13 @@
+## 2026-12-05 — Nested Do postcondition inside For
+
+- Added `TestOnErrorResumeComposesDoPostConditionInsideFor`: a Do postcondition fails inside an outer For; Resume retries the postcondition, continues the Do loop without replaying its completed body, then returns to and advances the outer For.
+- Assertions cover one handler entry, expected body execution count, final For control variable, and no stale loop continuation.
+- Test commit: `85d5753`; devlog: `8559b2b`.
+- Not run locally; recent Actions runs failed before runner allocation (`runner_id=0`, `steps=[]`). Do not claim passing.
+- Next: add Do precondition inside For Each and Resume Next mixed-loop boundary tests, then evaluate typed continuation frames without destabilizing the established behavior.
+
+---
+
 ## 2026-12-05 — Repeated Do condition fault recovery
 
 - Hardened Do precondition and postcondition continuations: when a condition retry itself faults, the same continuation is re-armed before the error is redispatched.
