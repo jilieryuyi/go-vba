@@ -3,8 +3,10 @@ package runtime
 import "context"
 
 // HostArgumentTransactionLocation is an opaque Host storage location. Identity
-// is stable within one coordinator/domain for the duration of an invocation;
+// is stable within one coordinator/domain for the duration of an invocation.
 // Handle is interpreted only by the coordinator that produced the descriptor.
+// The adapter must keep Handle valid and semantically stable through Close;
+// callers treat it as opaque and retain the selected handle without deep-copying.
 type HostArgumentTransactionLocation struct {
 	Identity string
 	Handle   any
@@ -20,7 +22,12 @@ type HostArgumentTransactionDescriptor struct {
 }
 
 // HostArgumentTransactionReference is an optional capability on an argument
-// reference. It is sampled during invocation preflight, before Host reads.
+// reference. It is sampled once per supplied ByRef argument during invocation
+// preflight, before Host reads. The returned descriptor is a value snapshot;
+// its opaque Handle remains adapter-owned and must stay valid through transaction
+// Close. If multiple arguments report the same Location.Identity, the first
+// argument's descriptor is canonical and its Handle is passed to Begin and used
+// for every alias; later alias Handles are ignored.
 type HostArgumentTransactionReference interface {
 	HostArgumentTransactionDescriptor() (HostArgumentTransactionDescriptor, error)
 }
