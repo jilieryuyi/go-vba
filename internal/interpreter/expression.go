@@ -109,6 +109,37 @@ func evaluateExpression(
 			return runtime.Variant{}, fmt.Errorf("%w: procedure call requires an evaluation context", ErrUnsupportedExpression)
 		}
 		return call(node)
+	case *ast.IndexExpression:
+		if node.Target == nil || len(node.Indices) == 0 {
+			return runtime.Variant{}, fmt.Errorf("%w: array index requires a target and at least one subscript", ErrUnsupportedExpression)
+		}
+		array, err := evaluateExpression(node.Target, resolve, options, call, member)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		indices := make([]int64, len(node.Indices))
+		for i, expression := range node.Indices {
+			if expression == nil {
+				return runtime.Variant{}, fmt.Errorf("%w: array subscript %d is nil", ErrUnsupportedExpression, i+1)
+			}
+			value, evalErr := evaluateExpression(expression, resolve, options, call, member)
+			if evalErr != nil {
+				return runtime.Variant{}, evalErr
+			}
+			converted, convertErr := runtime.Convert(value, runtime.LongKind)
+			if convertErr != nil {
+				return runtime.Variant{}, fmt.Errorf("array subscript %d: %w", i+1, convertErr)
+			}
+			indices[i], convertErr = converted.Int64()
+			if convertErr != nil {
+				return runtime.Variant{}, fmt.Errorf("array subscript %d: %w", i+1, convertErr)
+			}
+		}
+		value, err := array.ArrayAt(indices)
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("array index: %w", err)
+		}
+		return value, nil
 	case *ast.MemberExpression:
 		if member != nil {
 			value, handled, err := member(node)
