@@ -25,9 +25,10 @@ type VBAUDTFieldLayout struct {
 // VBAUDTLayout is a validated byte layout for the supported UDT field subset.
 // Fields remain in source declaration order while offsets define byte positions.
 type VBAUDTLayout struct {
-	Name   string
-	Fields []VBAUDTFieldLayout
-	Size   int
+	Name         string
+	TypeIdentity string // optional declaration identity; byte streams do not encode it
+	Fields       []VBAUDTFieldLayout
+	Size         int
 }
 
 // NewVBAUDTLayout validates an explicit UDT layout. Gaps are zero-filled;
@@ -195,7 +196,7 @@ func cloneVBAUDTLayout(layout *VBAUDTLayout, active map[*VBAUDTLayout]bool) (VBA
 	active[layout] = true
 	defer delete(active, layout)
 
-	cloned := VBAUDTLayout{Name: layout.Name, Size: layout.Size, Fields: make([]VBAUDTFieldLayout, len(layout.Fields))}
+	cloned := VBAUDTLayout{Name: layout.Name, TypeIdentity: layout.TypeIdentity, Size: layout.Size, Fields: make([]VBAUDTFieldLayout, len(layout.Fields))}
 	for i, field := range layout.Fields {
 		field.ArrayBounds = append([]runtime.ArrayBound(nil), field.ArrayBounds...)
 		if field.Nested != nil {
@@ -261,6 +262,7 @@ func validateVBAUDTLayoutSnapshot(layout VBAUDTLayout, active map[*VBAUDTLayout]
 		return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s: declared record size %d is smaller than occupied field extent %d", layout.Name, layout.Size, validated.Size)
 	}
 	validated.Size = layout.Size
+	validated.TypeIdentity = layout.TypeIdentity
 	return validated, nil
 }
 
@@ -367,7 +369,7 @@ func (layout VBAUDTLayout) Decode(data []byte) (map[string]runtime.Variant, erro
 			var child map[string]runtime.Variant
 			child, err = field.Nested.Decode(data[field.Offset:end])
 			if err == nil {
-				value = runtime.UserDefinedValue(field.Nested.Name, child)
+				value = newVBAUDTLayoutValue(*field.Nested, child)
 				consumed = field.Size
 			}
 		} else if field.Kind == runtime.ArrayKind {
@@ -502,7 +504,7 @@ func decodeVBAUDTFixedArray(data []byte, field VBAUDTFieldLayout) (runtime.Varia
 			if decodeErr != nil {
 				return runtime.Variant{}, decodeErr
 			}
-			value = runtime.UserDefinedValue(field.ArrayElementNested.Name, child)
+			value = newVBAUDTLayoutValue(*field.ArrayElementNested, child)
 		} else {
 			var consumed int
 			var decodeErr error
@@ -537,4 +539,14 @@ func fixedArrayIndices(flat int, bounds []runtime.ArrayBound) []int64 {
 		remaining /= length
 	}
 	return indices
+}
+
+
+// newVBAUDTLayoutValue restores declaration identity when the layout carries
+// one. The binary record itself contains field bytes, not VBA type metadata.
+func newVBAUDTLayoutValue(layout VBAUDTLayout, fields map[string]runtime.Variant) runtime.Variant {
+	if layout.TypeIdentity != "" {
+		return runtime.UserDefinedValueWithIdentity(layout.Name, layout.TypeIdentity, fields)
+	}
+	return runtime.UserDefinedValue(layout.Name, fields)
 }
