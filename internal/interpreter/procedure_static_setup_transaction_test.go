@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -75,5 +76,54 @@ func TestInvalidFixedLengthFunctionReturnDoesNotAllocateStaticEnvironment(t *tes
 	}
 	if ctx.currentModule != nil || ctx.Variables != ctx.rootVariables {
 		t.Fatal("failed fixed String setup did not restore caller module/environment")
+	}
+}
+
+
+// A shared project coordinator can reject a call before the procedure body is
+// entered. That rejection must happen before persistent Static storage exists.
+func TestCoordinatorAdmissionFailureDoesNotAllocateStaticEnvironment(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	coordinator := NewProjectExecutionCoordinator()
+	if err := ctx.UseProjectExecutionCoordinator(coordinator); err != nil {
+		t.Fatalf("install project coordinator: %v", err)
+	}
+
+	// Simulate an already-saturated project call graph without constructing
+	// thousands of nested interpreter frames.
+	coordinator.mu.Lock()
+	coordinator.depthValue = maxProcedureCallDepth
+	coordinator.mu.Unlock()
+
+	fn := procedure("CoordinatorRejectedStaticFunction", ast.FunctionProcedure, nil,
+		&ast.TypeReference{Name: "Long"}, "CoordinatorRejectedStaticFunction = 1")
+	fn.IsStatic = true
+	module := &ast.Module{
+		Name: "CoordinatorAdmissionTransaction",
+		Declarations: []ast.Declaration{fn},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	if state == nil {
+		t.Fatal("module runtime was not registered")
+	}
+
+	_, err := ctx.invokeProcedureDeclaration(fn, state, nil)
+	if !errors.Is(err, ErrProcedureDepth) {
+		t.Fatalf("coordinator admission error = %v, want ErrProcedureDepth", err)
+	}
+	if len(state.staticLocals) != 0 {
+		t.Fatalf("rejected invocation allocated persistent Static locals: %d", len(state.staticLocals))
+	}
+	if ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("rejected invocation changed local call state: depth=%d stack=%#v", ctx.callDepth, ctx.callStack)
+	}
+	if coordinator.depth() != maxProcedureCallDepth {
+		t.Fatalf("coordinator depth after rejected admission = %d, want %d", coordinator.depth(), maxProcedureCallDepth)
+	}
+	if ctx.currentModule != nil || ctx.Variables != ctx.rootVariables {
+		t.Fatal("rejected invocation did not restore caller module/environment")
 	}
 }
