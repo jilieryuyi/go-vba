@@ -16,6 +16,8 @@ type AutomationReferenceCell struct {
 	identity string
 	value    AutomationValue
 	version  uint64
+	declaredType AutomationVARTYPE
+	hasDeclaredType bool
 }
 
 // NewAutomationReferenceCell creates a reference cell with an owned snapshot.
@@ -68,6 +70,9 @@ func (c *AutomationReferenceCell) Write(value AutomationValue) error {
 	defer automationReferenceCommitMu.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.hasDeclaredType && c.declaredType != AutomationVTVariant && value.VARTYPE != c.declaredType {
+		return fmt.Errorf("Automation reference cell %q requires VARTYPE %#x, got %#x", c.identity, c.declaredType, value.VARTYPE)
+	}
 	c.value = cloneAutomationValue(value)
 	c.version++
 	return nil
@@ -82,13 +87,17 @@ func AutomationByRefValue(cell *AutomationReferenceCell, baseType AutomationVART
 	if baseType&AutomationVTByRef != 0 || (baseType&AutomationVTArray != 0 && baseType != AutomationVTArray|AutomationVTVariant) {
 		return AutomationValue{}, fmt.Errorf("Automation ByRef value: unsupported base VARTYPE %#x", baseType)
 	}
-	current, _, err := cell.Read()
-	if err != nil {
-		return AutomationValue{}, err
-	}
+	cell.mu.Lock()
+	defer cell.mu.Unlock()
+	current := cell.value
 	if baseType != AutomationVTVariant && current.VARTYPE != baseType {
 		return AutomationValue{}, fmt.Errorf("Automation ByRef value: cell contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
 	}
+	if cell.hasDeclaredType && cell.declaredType != baseType {
+		return AutomationValue{}, fmt.Errorf("Automation ByRef value: cell %q already declared as VARTYPE %#x", cell.identity, cell.declaredType)
+	}
+	cell.declaredType = baseType
+	cell.hasDeclaredType = true
 	return AutomationValue{VARTYPE: baseType | AutomationVTByRef, Reference: cell}, nil
 }
 
@@ -172,6 +181,12 @@ func (tx *AutomationReferenceTransaction) Stage(cell *AutomationReferenceCell, v
 	if err := value.Validate(); err != nil {
 		return fmt.Errorf("Automation reference transaction: invalid staged value: %w", err)
 	}
+	cell.mu.RLock()
+	declaredType, hasDeclaredType := cell.declaredType, cell.hasDeclaredType
+	cell.mu.RUnlock()
+	if hasDeclaredType && declaredType != AutomationVTVariant && value.VARTYPE != declaredType {
+		return fmt.Errorf("Automation reference transaction: cell %q requires VARTYPE %#x, got %#x", cell.identity, declaredType, value.VARTYPE)
+	}
 	tx.staged[cell] = cloneAutomationValue(value)
 	return nil
 }
@@ -205,6 +220,12 @@ func (tx *AutomationReferenceTransaction) Commit() error {
 		if cell.version != snapshot.version {
 			tx.closed = true
 			return fmt.Errorf("Automation reference transaction conflict at %q", cell.identity)
+		}
+	}
+	for cell, value := range tx.staged {
+		if cell.hasDeclaredType && cell.declaredType != AutomationVTVariant && value.VARTYPE != cell.declaredType {
+			tx.closed = true
+			return fmt.Errorf("Automation reference transaction: cell %q requires VARTYPE %#x, got %#x", cell.identity, cell.declaredType, value.VARTYPE)
 		}
 	}
 	for cell, value := range tx.staged {
