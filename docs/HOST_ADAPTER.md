@@ -236,3 +236,9 @@ func (a *HostArray) ArrayMetadata() (govba.HostArrayArgumentMetadata, error) {
 公开包提供 `HostArgumentWriteError` 和 `HostArgumentRollbackError`（均为解释器错误类型的公开别名）。`HostArgumentWriteError.InputIndex` 是首先写回失败的参数位置，`Cause` 是主写回错误，`RollbackErrors` 列出每个恢复失败的位置及其原因。可通过 `errors.As` 获取结构化错误，并通过 `errors.Is` 检查主错误或补偿错误。
 
 `StorageMayBeInconsistent()` 在至少一个补偿操作失败时返回 `true`。这意味着宿主存储可能保留部分已提交状态；调用方应将其视为需要人工/业务层恢复的状态，而不能简单重试整次 VBA 调用。即使该方法返回 `false`，也只表示所有已尝试的恢复操作均返回成功，不保证中间写入对外不可见，也不构成跨位置强原子事务。
+
+## 多位置原子事务的后续设计
+
+当前公开协议仍采用逐 location 写回、单位置 Lease/Versioned CAS 与逆序 best-effort compensation；这些能力不提供多个 location 的原子可见性。真正的多位置事务需要 Host 在单一事务边界内提供一致读取视图和全体 staged writes 的原子 Commit。
+
+设计讨论稿见 [HOST_TRANSACTION_DESIGN.md](HOST_TRANSACTION_DESIGN.md)。该文档中的接口仅为候选方案，尚未实现，也不是当前公开 API。解释器不会把多次 CAS 或 compensation 包装成原子事务。
