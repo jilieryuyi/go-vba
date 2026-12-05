@@ -9235,3 +9235,20 @@ Next: tighten property accessor parameter/type identity parity and add fixture-b
 - Verification remains unconfirmed: recent Actions jobs have no step/log data; local gofmt/tests/vet were not run. Do not claim tests pass.
 
 Next: compare index-parameter external identities across accessor families and add fixture-based importer round trips.
+
+
+## 2026-12-05 — Property index alias resolution handoff
+
+Implemented provider-aware validation for index parameter types shared by Property Get/Let/Set accessors. Structural validation already rejects direct explicit-library mismatches; the new pass handles cross-library aliases by resolving each index type to its canonical TypeIdentity and comparing those identities.
+
+Regression coverage:
+- Same external interface reached through different local aliases is accepted.
+- Different external interface identities are rejected.
+
+Commits:
+- `06ab1319f4ce5d794f4a0d189b8c7fa6ec585e86` — implementation.
+- `2e2db58bd58c60d30f20834a7560e847dfe631bf` — tests.
+
+Verification remains pending. Actions run #7584 is queued; previous runner-allocation failures mean source changes must not be described as test-passing until actual Go steps complete.
+
+Next complete feature chain: build fixture-based Type Library import round trips covering TYPEATTR, FUNCDESC, ELEMDESC/PARAMDESC, VARDESC, constants, and clone isolation. Keep platform-specific COM acquisition outside the portable package.
