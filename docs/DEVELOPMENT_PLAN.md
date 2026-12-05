@@ -3295,3 +3295,14 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Run gofmt, focused Type Library tests, `go test ./...`, `go test -race ./...`, and `go vet ./...` on an allocated runner.
 - Implementation: `06ab1319f4ce5d794f4a0d189b8c7fa6ec585e86`; tests: `2e2db58bd58c60d30f20834a7560e847dfe631bf`.
 - Actions run #7584 is queued; no verification pass is claimed.
+
+
+## 2026-12-05 — TypeLib import metadata edge cases
+
+- [x] Preserve explicit ByRef/ParamArray/Optional/default semantics when raw PARAMFLAGS are absent.
+- [x] Preserve presence of a zero-valued PARAMFLAGS bitset.
+- [x] Verify library major/minor/LCID, type GUID and visibility metadata.
+- [x] Verify member default/hidden/restricted metadata and clone preservation.
+- [ ] Add deterministic fixture corpus and import/clone/normalized-serialization round-trip assertions.
+- [ ] Restore a functioning CI runner and execute gofmt, `go test ./...`, and `go vet ./...`.
+- Test commit: `3c21cda47c85df717aaf66e7edec1cdad62758ae`.
