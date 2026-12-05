@@ -1,3 +1,13 @@
+## 2026-12-05 — External Host adapter transaction conformance
+
+- Added a public-package external adapter conformance fixture in `host_argument_transaction_external_conformance_test.go`; it implements the exported coordinator, transaction, opaque location, and ByRef reference contracts without relying on interpreter-internal test doubles.
+- Added an end-to-end Session invocation that mutates two Host-owned ByRef locations and verifies both values and versions are committed through one transaction.
+- Added a stale-snapshot test that changes one location after Begin, then verifies Commit rejects the complete batch and does not publish the other staged location.
+- The fixture serializes snapshot capture and commit validation/publication under a store mutex. It is an executable adapter contract example, not a production Office adapter.
+- Verification remains pending: this environment has not run gofmt, targeted Go tests, the race detector, or the full suite. These tests must be executed on a functioning Go 1.23 runner.
+
+---
+
 ## 2026-12-05 — Follow-up review of overlapping-set race test
 
 - Reviewed the new partially overlapping transaction test against the coordinator fixture's actual Commit implementation: its mutex encloses conflict validation and all publication, and the fixture increments versions only for staged locations.
