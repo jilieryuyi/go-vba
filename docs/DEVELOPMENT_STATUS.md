@@ -11636,3 +11636,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Regression: `TestResolveReDimBoundsEvaluatesDeclaredConstants`.
 - Commits: implementation `31fa230b`, test `26b53d8d`, devlog recorded separately.
 - Go tests not run locally; CI verification remains pending.
+
+## 2026-12-06 — ReDim arithmetic constant expressions
+
+- Extended the ReDim bound regression to resolve `UpperLimit + 2` and a named negative lower-bound constant through the shared constant evaluator.
+- Expected inclusive bounds: `-3 To 14`.
+- Commits: `02c316af` (expression regression), `119e3b1f` (token-kind correction); detailed devlog recorded separately.
+- Latest GitHub Actions run is queued; earlier runs failed before runner allocation (`runner_id=0`). No passing test result is claimed.
