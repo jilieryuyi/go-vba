@@ -137,3 +137,52 @@ func TestImportLibraryPreservesExplicitAndUnknownCallingConventionMetadata(t *te
         t.Fatalf("unknown raw convention not preserved: %#v", future)
     }
 }
+
+
+func TestVariableExposesSemanticVARFLAGSWithoutLosingRawBits(t *testing.T) {
+    flags := VarFlagReadOnly | VarFlagSource | VarFlagBindable |
+        VarFlagHidden | VarFlagRestricted | VarFlagDefaultBind |
+        VarFlagNonBrowsable | 0x8000
+    library, err := ImportLibrary(LibraryDescriptor{
+        Identity: Identity{GUID:"{VARFLAGS-HELPERS}", Version:"1", LCID:"0"},
+        Name:"VariableFlags",
+        Variables: []VariableDescriptor{{
+            Name:"GlobalObject", Type:"IDispatch", Kind:VariableDispatch,
+            Flags:flags,
+        }},
+        Types: []TypeDescriptor{{
+            Name:"TRecord", Kind:KindRecord,
+            Variables: []VariableDescriptor{{
+                Name:"ReadOnlyField", Type:"Long", Kind:VariablePerInstance,
+                Flags:VarFlagReadOnly | VarFlagHidden,
+            }},
+        }},
+    })
+    if err != nil { t.Fatalf("ImportLibrary: %v", err) }
+
+    variable, ok := library.FindVariable("globalobject")
+    if !ok { t.Fatal("module VARDESC not imported") }
+    if variable.Flags != flags || !variable.HasFlag(0x8000) ||
+        !variable.IsReadOnly() || !variable.IsSource() ||
+        !variable.IsBindable() || !variable.IsHidden() ||
+        !variable.IsRestricted() || !variable.IsDefaultBind() ||
+        !variable.IsNonBrowsable() {
+        t.Fatalf("VARFLAGS projection/raw-bit preservation = %#v", variable)
+    }
+    if variable.HasFlag(VarFlagImmediateBind) {
+        t.Fatal("absent VARFLAGS bit reported as present")
+    }
+
+    record, _ := library.FindType("TRecord")
+    field, ok := record.FindVariable("readonlyfield")
+    if !ok || !field.IsReadOnly() || !field.IsHidden() ||
+        field.IsSource() || field.IsBindable() {
+        t.Fatalf("type-level VARDESC flags = %#v", field)
+    }
+
+    clone := library.Clone()
+    cloned, _ := clone.FindVariable("GlobalObject")
+    if cloned.Flags != flags || !cloned.IsReadOnly() || !cloned.IsNonBrowsable() {
+        t.Fatalf("clone lost raw/semantic VARFLAGS: %#v", cloned)
+    }
+}
