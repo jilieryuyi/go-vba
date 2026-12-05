@@ -119,3 +119,37 @@ func TestBuildNativeDISPPARAMSVariantByRefAndWriteback(t *testing.T) {
 	}
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestBuildNativeDISPPARAMSBSTRByRefAndWriteback(t *testing.T) {
+	reference := &nativeDispatchByRefTestReference{value: String("before")}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "text", Value: String("before"), ByReference: true,
+			Reference: reference, AutomationType: AutomationVTBSTR,
+		}},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil { t.Fatal(err) }
+	layout := &native.arguments.layouts[0]
+	if layout.vt != uint16(AutomationVTBSTR|AutomationVTByRef) {
+		t.Fatalf("argument VARTYPE = %#x, want VT_BSTR|VT_BYREF", layout.vt)
+	}
+	cellPointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+	if cellPointer == 0 { t.Fatal("BSTR* cell pointer is NULL") }
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(cellPointer)), 8)
+	oldPointer := uintptr(binary.LittleEndian.Uint64(storage))
+	procSysFreeString.Call(oldPointer)
+	replacement, err := AllocNativeAutomationBSTR(NewAutomationBSTR("after\x00"))
+	if err != nil { t.Fatal(err) }
+	newPointer, err := replacement.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	binary.LittleEndian.PutUint64(storage, uint64(newPointer))
+	if err := native.SyncByReferences(); err != nil { t.Fatal(err) }
+	got, err := reference.value.Text()
+	if err != nil || got != "after\x00" {
+		t.Fatalf("caller reference = %q, err=%v", got, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
