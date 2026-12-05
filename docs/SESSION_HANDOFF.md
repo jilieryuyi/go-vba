@@ -8913,3 +8913,14 @@
 - Verification: latest push workflow for the preceding head (`71fbb597`) completed as failure before usable test evidence was available; this new test is committed but not claimed as executed or passing. Re-run on a functioning Go 1.23 runner.
 
 Next implementation batch: exercise the same identity contract through the end-to-end chained indexed-property ByRef path, including absent-vs-present DISPID metadata and two independently-created proxies over one logical location. Then return to the outstanding Host array declaration identity matrix (UDT/Enum nested element identity and bounds/rank conflicts), while keeping Go test/race/vet status explicitly unverified until Actions executes real steps.
+
+
+## 2026-12-05 — Automation property alias receiver and ordering matrix
+
+- Added `TestExternalPropertyReferenceIdentitySeparatesReceiversAndArgumentOrder`.
+- Confirms that two distinct comparable Host receiver objects never alias, that indexed argument order is identity-bearing, and that case-insensitive member/parameter spelling still resolves to the same logical property location.
+- Together with the preceding metadata/shape matrix, this closes the unit-level identity-key dimensions before relying on alias coalescing in ByRef dispatch.
+- Test commit: `a3a87b45f9d28e6cb880d50fbfdc8fa26753af99`.
+- Verification: the latest Go 1.23 workflow still fails before exposing job steps (`steps=null`, no log URL); this is an infrastructure/runner observation, not a test assertion result. No pass is claimed.
+
+Next: inspect and implement Host array declaration compatibility/identity at the registration boundary. Cover rank, per-dimension bounds, element type identity (including nested UDT/Enum references), and atomic rejection of conflicting redeclarations. Keep the Office kernel out of scope; these are VBA runtime declaration semantics.
