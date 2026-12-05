@@ -1766,7 +1766,7 @@ func TestHostProcedureRollsBackAtomicTransactionWhenVBAExecutionFails(t *testing
 }
 
 
-func TestHostProcedureRollsBackStagedValuesWhenAtomicCommitFails(t *testing.T) {
+func TestHostProcedureClosesAtomicTransactionAfterFailedCommitWithoutRollback(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
 	module := &ast.Module{
 		Name:"HostAtomicCommitFailure",
@@ -1791,8 +1791,8 @@ func TestHostProcedureRollsBackStagedValuesWhenAtomicCommitFails(t *testing.T) {
 		{Value:runtime.Empty(), Reference:reference},
 	})
 	if !errors.Is(err, commitFailure) { t.Fatalf("commit error = %v, want %v", err, commitFailure) }
-	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
-		t.Fatalf("transaction lifecycle begin/commit/rollback/close = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle begin/commit/rollback/close = %d/%d/%d/%d; failed Commit is terminal and must not be followed by Rollback", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 	if got,_ := coordinator.values["cell-A1"].Int64(); got != 9 { t.Fatalf("Host value after failed commit = %d, want 9", got) }
 }
