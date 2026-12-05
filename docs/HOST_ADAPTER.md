@@ -281,3 +281,12 @@ func (a *HostArray) ArrayMetadata() (govba.HostArrayArgumentMetadata, error) {
 外部 Dispatch 返回的 HostError 不应在 Adapter 或成员访问层被转换成“已处理”状态。它必须作为当前 VBA 语句的执行错误进入过程级错误状态机：当前过程存在可用 handler 时由当前过程处理；当前 handler 已处于活动状态时，不得重入该 handler，应继续向外层过程查找可用 handler。外层 handler 捕获时，原始 HostError 的 Number、Description、Source 及帮助信息应保持不变。
 
 回归测试 `TestNestedExternalDispatchErrorSkipsActiveMiddleHandler` 覆盖了这一边界：中间过程先进入自己的错误处理程序，再从该处理程序调用另一个过程；叶过程执行外部 Dispatch 并收到 HostError。错误越过活动中的中间 handler，由外层过程的非活动 handler 捕获。该行为与宿主调用来源无关，Adapter 不应自行实现或覆盖 VBA 的过程级 handler 搜索逻辑。
+
+
+## Typed interface Property Get from Host adapters
+
+The public `HostObject` contract exposes `ReadMemberWithNamedArguments` for Property Get calls that need named arguments or ByRef references. Concrete class objects and typed `Implements` views share this API.
+
+For a typed interface view, member lookup and parameter-name validation use the static interface contract. Named parameters are translated to the corresponding private implementation parameter names only for dispatch. The returned argument slice retains the caller-visible interface parameter names and original reference objects; updated values are copied back in their original argument order. Unknown names and contract/implementation parameter mismatches are rejected before the implementation is invoked.
+
+This keeps host invocation behavior consistent with VBA's static interface dispatch: two interfaces implemented by the same concrete class may expose the same member name with different parameter names without leaking the concrete implementation's private naming into the adapter contract.
