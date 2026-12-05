@@ -1,3 +1,14 @@
+## 2026-12-06 — Positive Implements ParamArray compatibility
+
+- Added `TestRegisterClassModuleAcceptsMatchingParamArrayAndOptionalImplementsSignature`.
+- The positive registration case combines a ByRef required argument, an Optional ByVal argument with the same default expression, and a final Variant ParamArray.
+- Interface and implementation use different parameter names throughout, verifying that binding metadata—not implementation parameter spelling—defines compatibility.
+- Test commit: `78fa2064`.
+- The test has not been executed locally or confirmed by CI. Existing Actions runs have been failing without runner-step metadata; keep verification pending.
+- Devlog: `DEVLOG_2026-12-06_IMPLEMENTS_PARAMARRAY_COMPATIBILITY.md`.
+
+---
+
 ## 2026-12-06 — Implements parameter metadata compatibility
 
 - Added `TestRegisterClassModuleRejectsIncompatibleImplementsParameterMetadata` covering ByRef/ByVal mismatches in both directions, ParamArray presence mismatches, Optional-vs-required mismatches, and differing Optional defaults.
