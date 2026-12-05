@@ -11014,3 +11014,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added unit and registration tests for duplicate names in getters and setters; failed registration must not mutate the class registry.
 - Commits: `a7624444`, `84f5e7df`, `2fd97328`. See `DEVLOG_2026-12-06_PROPERTY_ACCESSOR_SIGNATURE_VALIDATION.md`.
 - CI run `47544494940` reports both Go 1.23 jobs failed but exposes no steps or logs (`steps: null`, `logs_url: null`). No local Go execution was available; verification remains pending.
+
+
+## 2026-12-06 — Unified argument planner
+
+- Source-level and Host Automation argument binding now normalize inputs and share one slot-planning implementation.
+- The common planner owns named/positional ordering, case-insensitive lookup, duplicate slot detection, ParamArray spill slots, Missing/Optional checks, ByVal array restrictions, and required-argument preflight.
+- Host calls preserve the additional restriction that a Missing placeholder cannot carry a reference.
+- Added source/Host parity regression coverage. Commits: `e7c6c4ce`, `247a58c3`.
+- Verification remains pending: no local Go execution was available; existing Actions failures expose no usable step logs. See `DEVLOG_2026-12-06_UNIFIED_ARGUMENT_PLANNER.md`.
