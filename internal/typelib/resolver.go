@@ -153,8 +153,25 @@ func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) e
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	validateVariables := func(owner string, variables []Variable) error {
+		for _, variable := range variables {
+			if variable.TypeLibrary == nil {
+				continue
+			}
+			if _, err := l.ResolveTypeReferenceInLibrary(ctx, provider, variable.TypeLibrary, variable.Type); err != nil {
+				return fmt.Errorf("%s variable %q type: %w", owner, variable.Name, err)
+			}
+		}
+		return nil
+	}
+	if err := validateVariables("type library", l.Variables); err != nil {
+		return err
+	}
 	for typeIndex := range l.Types {
 		typ := &l.Types[typeIndex]
+		if err := validateVariables("type "+typ.Name, typ.Variables); err != nil {
+			return err
+		}
 		if typ.DefaultInterfaceRef != nil {
 			identity, err := l.ResolveTypeReferenceDescriptor(ctx, provider, *typ.DefaultInterfaceRef)
 			if err != nil {
