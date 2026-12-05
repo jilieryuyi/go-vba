@@ -1,3 +1,16 @@
+## 2026-12-06 — Shared procedure argument execution binder
+
+- [x] Extract source-call execution binding into a dedicated planned binder.
+- [x] Preserve source-order expression evaluation and parameter-slot assignment.
+- [x] Preserve ByRef cell identity and ParamArray value packing.
+- [x] Evaluate omitted Optional defaults in the declaring module scope.
+- [x] Add focused binder regression tests.
+- [ ] Run focused and full Go 1.23 tests, race detector, and vet on a functioning runner.
+- [ ] Diagnose Actions jobs that report failure without step/log metadata.
+- [ ] Evaluate reuse of the execution binder for class methods and Property accessors without changing their assignment semantics.
+
+---
+
 ## 2026-12-06 — Unified argument planner
 
 - [x] Normalize source and Host Automation binding inputs.
