@@ -1,6 +1,9 @@
 package govba
 
-import "github.com/jilieryuyi/go-vba/internal/runtime"
+import (
+	"fmt"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
 
 // HostArrayArgumentMetadata describes the declared element type and current
 // allocation of a host-owned VBA array. Bounds are inclusive; an empty Bounds
@@ -63,6 +66,29 @@ type HostArrayArgumentReference interface {
 type publicHostArrayArgumentAdapter struct {
 	runtime.ArgumentReference
 	array HostArrayArgumentReference
+}
+
+type publicHostArrayTransactionReferenceAdapter struct {
+	runtime.ArrayArgumentReference
+	descriptor *publicHostArgumentTransactionReferenceAdapter
+	lease HostArgumentLease
+}
+
+func (r *publicHostArrayTransactionReferenceAdapter) ArgumentReferenceIdentity() string {
+	return r.descriptor.ArgumentReferenceIdentity()
+}
+
+func (r *publicHostArrayTransactionReferenceAdapter) ArrayStorageIdentity() string {
+	return r.descriptor.ArgumentReferenceIdentity()
+}
+
+func (r *publicHostArrayTransactionReferenceAdapter) HostArgumentTransactionDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
+	return r.descriptor.HostArgumentTransactionDescriptor()
+}
+
+func (r *publicHostArrayTransactionReferenceAdapter) AcquireArgumentLease() (func() error, error) {
+	if r.lease == nil { return nil, fmt.Errorf("govba: Host array transaction lease is unavailable") }
+	return r.lease.AcquireArgumentLease()
 }
 
 func (r *publicHostArrayArgumentAdapter) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
