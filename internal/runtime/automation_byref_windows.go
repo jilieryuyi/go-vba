@@ -96,10 +96,6 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(pointer))
 		return nil
 	}
-	if argument.base == (AutomationVTArray|AutomationVTVariant) {
-		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)))
-		return automationValueFromNativeSafeArray(pointer)
-	}
 	if argument.base == AutomationVTDispatch {
 		var dispatchPointer uintptr
 		if value.VARTYPE != AutomationVTDispatch { return fmt.Errorf("native ByRef storage expects VT_DISPATCH, got %#x", value.VARTYPE) }
@@ -161,6 +157,10 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 			if int32(uint32(hr)) < 0 { return fmt.Errorf("SafeArrayDestroy ByRef failed with HRESULT %#x", uint32(hr)) }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
+	}
+	if argument.base == (AutomationVTArray|AutomationVTVariant) {
+		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)))
+		return automationValueFromNativeSafeArray(pointer)
 	}
 	if argument.base == AutomationVTDispatch {
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
@@ -267,6 +267,16 @@ func (argument *NativeAutomationByRefArgument) clearVariantCell() error {
 func (argument *NativeAutomationByRefArgument) Close() error {
 	if argument == nil || argument.pointer == 0 { return nil }
 	if err := procCoTaskMemFree.Find(); err != nil { return err }
+	if argument.base == (AutomationVTArray|AutomationVTVariant) {
+		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		arrayPointer := uintptr(binary.LittleEndian.Uint64(bytes))
+		if arrayPointer != 0 {
+			if err := procSafeArrayDestroy.Find(); err != nil { return err }
+			hr, _, _ := procSafeArrayDestroy.Call(arrayPointer)
+			if int32(uint32(hr)) < 0 { return fmt.Errorf("SafeArrayDestroy ByRef failed with HRESULT %#x", uint32(hr)) }
+			binary.LittleEndian.PutUint64(bytes, 0)
+		}
+	}
 	if argument.base == AutomationVTDispatch {
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		dispatch := uintptr(binary.LittleEndian.Uint64(bytes))
