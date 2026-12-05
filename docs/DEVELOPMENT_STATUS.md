@@ -1,3 +1,12 @@
+## 2026-12-05 — Native IDispatch pointer ByRef
+
+- Added Windows/amd64 `VT_DISPATCH | VT_BYREF` pointer-cell support. Non-null inputs must currently be backed by `*NativeAutomationDispatchReference`; the adapter AddRefs a separate argument reference and does not borrow the caller wrapper's owned reference.
+- Null IDispatch references round-trip as VBA `Nothing`. Non-null results are adopted into a new owned native dispatch reference; failed caller writeback closes the uncommitted result to avoid leaking it.
+- Added AddRef/Release helpers, cleanup on failed writeback, retry-safe pointer retention on Release errors, and tests for null/type guards and DISPPARAMS null writeback.
+- Commits: `ec68de97` (pointer cell), `92d7f450` (reference helpers), `a63ad1b4` (tests), `2fa535c3` (unsupported-type guard), `ecc9e4df` (failed-writeback cleanup), `2199cc78` (Release retry safety), `cba8ee5a` (DISPPARAMS test), `59244c3c` (devlog).
+- Limitation: non-null pointer replacement has not yet been exercised against a real COM server. Arbitrary host objects are rejected; caller must supply a native owned IDispatch wrapper. SAFEARRAY ByRef remains outstanding.
+- Tests were added but not executed locally. Latest Actions evidence must be checked; no pass claim is made.
+
 
 
 ## 2026-12-05 — CI runner allocation evidence for native ByRef batch
