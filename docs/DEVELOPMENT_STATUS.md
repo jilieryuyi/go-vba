@@ -10735,3 +10735,7 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `RSetVBAStringValue`: right-aligns, pads on the left, and when too long retains the rightmost UTF-16 code units. Non-String operands and non-fixed destinations are rejected.
 - Added Runtime padding/truncation/UTF-16 tests, Parser tests for identifier/member expressions, and a source-to-interpreter integration test.
 - This is an initial compatibility implementation. Exact Microsoft VBA truncation behavior, particularly surrogate-pair boundaries, still requires differential verification.
+
+### CI evidence for fixed-length String RSet
+
+- Push workflow run `47536545773` (run 8129) concluded failure. Both Go 1.23 jobs report empty step lists (`steps: []`) and no job log URL. The available run metadata does not establish whether compilation or tests were started; no pass/fail conclusion about the code can be drawn.
