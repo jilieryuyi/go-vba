@@ -1021,6 +1021,7 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 				}
 				cell.arrayFixed = fixed
 				cell.arrayDeclared = true
+				cell.arrayRank = len(item.Dimensions)
 				cell.arrayElementDefault = arrayElementInitial.Clone()
 				cell.arrayElementObjectType = c.declaredObjectType(item.Type)
 				cell.arrayElementObjectIdentity = c.declaredObjectIdentity(item.Type)
