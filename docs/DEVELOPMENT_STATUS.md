@@ -11052,3 +11052,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `TestHostObjectNamedPropertyGetThroughInterfaceView` for parameter-name translation, result correctness, returned argument-name stability, and rejection of unknown names.
 - Commits: `49efad78` (HostObject API), `4e779816` (interface-view implementation), `8a93e2c8` (regression test).
 - Verification is pending. GitHub Actions run `47547395046` failed before job steps were created (`steps: null`, `logs_url: null`); this is not source-level test evidence. No local Go test execution was available.
+
+
+## 2026-12-06 — Interface Host argument validation hardening
+
+- Fixed `classInterfaceView.InvokeMemberWithNamedArguments`: previously an unknown named argument could pass through name remapping unchanged and reach the concrete implementation binder. It is now rejected against the static interface contract before invocation, matching Property Get and Property Let/Set validation.
+- Extended `TestInterfaceViewSupportsNamedHostArgumentsAndByRefWriteBack` to assert unknown named method arguments are rejected.
+- Strengthened `TestHostObjectNamedPropertyGetThroughInterfaceView`: interface parameter `index` maps to implementation parameter `position`, the getter mutates it ByRef, and the Host result preserves the public name while returning the updated value.
+- Commits: `7088bd86` (fix), `7f9ae1dd` (unknown-name regression), `453855ef` (Property Get ByRef coverage).
+- GitHub Actions run `47547583817` failed; job metadata has no steps or logs. Failed jobs were re-run successfully requested, but rerun outcome is not yet established. No local Go execution was available.
