@@ -3,7 +3,7 @@
 - Added an external-package Session conformance test proving the exact caller-supplied `context.Context` reaches the transaction coordinator's `Begin` and transaction `Read`, `Stage`, and `Commit` callbacks. The test carries a private request-scoped value and fails if any callback receives a replacement/background context.
 - The test executes a real VBA procedure through `Session.InvokePublicProcedureWithHostArgumentsContext`, commits the ByRef value, and checks the single Begin/Commit/Close lifecycle.
 - Code/test commit: `518086c194ddffe19d87c1e1c1e91c3b5b480d4a`.
-- GitHub Actions lookup for this exact push commit currently returns no workflow runs. No local Go test, gofmt, race, or vet result is available. The new test is committed but **unverified**; do not infer success from commit creation.
+- GitHub Actions Run #6997 (ID `47487352967`) for the code commit concluded `failure`; its Go 1.23 job returned `steps: null` and `logs_url: null`, and downloading the job log returned `BlobNotFound`. This provides no compiler/test diagnostics and is not evidence of a source-level failure or a passing test. A failed-job rerun has been requested and is currently queued. No local Go test, gofmt, race, or vet result is available. The new test is committed but **unverified**.
 - Next: obtain a usable Go 1.23 runner; then extend cancellation coverage to prove a canceled invocation does not publish staged Host writes and still closes/rolls back according to the transaction lifecycle.
 
 ---
