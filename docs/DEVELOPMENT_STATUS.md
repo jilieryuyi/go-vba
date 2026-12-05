@@ -10697,3 +10697,7 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This is intentionally a conservative runtime primitive, not yet the complete VBA `LSet` statement: source and destination layouts must have equal byte sizes. Different-size padding/truncation and fixed-length String alignment are not inferred.
 - Added tests for reinterpreting one Long as two Integer fields, preserving destination declaration identity, rejecting unequal layout sizes, and rejecting a source value with the wrong UDT declaration.
 - Implementation commit: `be0a623`; tests: `987108e`. Test execution is pending CI evidence.
+
+### CI evidence for LSet primitive
+
+- Push workflow run `47535272541` (run 8101) concluded failure. Both Go 1.23 jobs returned `steps: null` and no log URL. The available evidence does not identify a failing test or establish whether the test commands executed; implementation tests remain unverified.
