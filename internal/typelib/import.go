@@ -121,6 +121,10 @@ func ImportLibrary(descriptor LibraryDescriptor) (*Library, error) {
 			typ.DefaultInterface = reference.Name
 		}
 		for _, implemented := range source.ImplementedTypes {
+			const knownFlags = ImplTypeFlagDefault | ImplTypeFlagSource | ImplTypeFlagRestricted | ImplTypeFlagDefaultVTable
+			if unknown := implemented.Flags &^ knownFlags; unknown != 0 {
+				return nil, fmt.Errorf("type library importer: CoClass/type %q has unknown IMPLTYPEFLAGS bits 0x%x", typ.Name, unknown)
+			}
 			reference := cloneTypeReference(implemented.Reference)
 			flags := implemented.Flags
 			relationship := ImplementedInterface{
