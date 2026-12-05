@@ -108,6 +108,43 @@ func resolveTypeReference(ctx context.Context, provider Provider, library *Libra
 }
 
 
+
+// ResolveEnumValueWithProvider resolves an enum constant when the enum name
+// may pass through aliases into an explicitly referenced Type Library.
+func (l *Library) ResolveEnumValueWithProvider(ctx context.Context, provider Provider, enumName, memberName string) (any, error) {
+	if l == nil {
+		return nil, fmt.Errorf("enum resolver: type library is nil")
+	}
+	if ctx == nil {
+		return nil, fmt.Errorf("enum resolver: context is nil")
+	}
+	if strings.TrimSpace(memberName) == "" {
+		return nil, fmt.Errorf("enum resolver: member name is empty")
+	}
+	identity, err := l.ResolveTypeReferenceWithProvider(ctx, provider, enumName)
+	if err != nil {
+		return nil, fmt.Errorf("resolve enum %q: %w", enumName, err)
+	}
+	if identity.Kind != KindEnum {
+		return nil, fmt.Errorf("type %q resolves to %s, not an enum", enumName, identity.Kind)
+	}
+	owner := l
+	if identity.Library.Key() != l.Identity.Key() {
+		if provider == nil {
+			return nil, fmt.Errorf("enum %q requires referenced type library %q", enumName, identity.Library.Key())
+		}
+		owner, err = loadResolvedTypeLibrary(ctx, provider, identity.Library)
+		if err != nil {
+			return nil, fmt.Errorf("load enum type library %q: %w", identity.Library.Key(), err)
+		}
+	}
+	enumType, ok := owner.FindType(identity.Name)
+	if !ok || enumType.Identity(owner.Identity).Key() != identity.Key() {
+		return nil, fmt.Errorf("enum type identity %q is not present in its declaring library", identity.Key())
+	}
+	return resolveEnumMemberValue(enumType, memberName)
+}
+
 // ResolveTypeReferenceInLibrary resolves a named type whose declaring library
 // is explicitly supplied by member metadata. A nil reference means the
 // current library; a non-nil reference must appear in Library.References.
