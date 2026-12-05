@@ -34,3 +34,8 @@ Windows-only tests were added for the new paths. The latest GitHub Actions runs 
 2. Add IDispatch** ByRef support with AddRef/Release and the existing owned dispatch-reference wrapper.
 3. Add a small in-process IDispatch test server or native test fixture to validate actual COM writes, aliasing, and failure HRESULT behavior.
 4. Revisit ByRef writeback policy against VBA's variable coercion and [in,out] semantics.
+
+
+## Follow-up safety correction
+
+- Explicitly zero-initialize the 24-byte native VARIANT cell immediately after CoTaskMemAlloc. CoTaskMemAlloc does not guarantee zeroed storage; calling VariantClear on an uninitialized header could interpret arbitrary bytes as owned pointers. The cell now starts as VT_EMPTY before its initial value is marshalled.
