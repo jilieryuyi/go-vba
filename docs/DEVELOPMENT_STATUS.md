@@ -10232,3 +10232,15 @@ Next: add VARDESC typed constant/enum semantics and fixture-based metadata round
 - Verification: Actions run `47510665229` returned failure with no steps/logs; test execution is unverified and no pass is claimed.
 
 Next: complete PARAMDESC/ELEMDESC metadata and property accessor grouping/validation.
+
+
+## 2026-12-05 — PARAMDESC and property accessor semantics
+
+- Added raw PARAMDESC/PARAMFLAG preservation, presence tracking, standard flag constants, and mapping into parameter direction/optional/default/LCID/retval semantics.
+- Preserves unknown parameter flag bits and keeps ByReference, default payload, and ParamArray independent.
+- Added tests for flag mapping, unknown bits, and clone preservation.
+- Property accessor validation now rejects duplicate Get/Let/Set descriptors; added tests for valid Get/Let grouping and invalid DISPID/duplicate accessor families.
+- Commits: `3c11c4ea`, `3094fa5e`, `6f3c5eb1`, `e48c6560`, `e46ecff6`, `d3d9cad2`.
+- CI verification is still inconclusive because workflow jobs expose no step/log details. Local gofmt/tests/vet were not run.
+
+Next: finish cross-library property type comparison and parameter parity, then add fixture-based import round trips.
