@@ -3588,3 +3588,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Cover forwarded fixed-string ByRef mutation of a UDT array element field across two procedure frames.
 - [ ] Add nested UDT-field and procedure-local fixed-string ByRef coverage.
 - [ ] Run focused tests, `go test ./...`, race, and vet on a functioning Go 1.23 runner.
+
+
+## 2026-12-05 — Nested UDT and local fixed-string ByRef
+
+- [x] Add ByRef integration coverage for a fixed String field nested two UDT levels deep.
+- [x] Add ByRef integration coverage for a procedure-local fixed-width String variable.
+- [ ] Add forwarded ByRef coverage from a local fixed-width String through multiple procedure frames.
+- [ ] Verify nested/local reference cases on a functioning Go 1.23 runner.
+- [ ] Differentially verify fixed-width String argument compatibility and UTF-16 edge behavior against Microsoft VBA.
