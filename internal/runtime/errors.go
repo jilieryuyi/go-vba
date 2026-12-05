@@ -260,6 +260,15 @@ func MapError(err error) *RuntimeError {
 	if errors.As(err, &existing) {
 		copy := *existing
 		copy.CallStack = append([]ErrorFrame(nil), existing.CallStack...)
+		directRuntimeError, isDirectRuntimeError := err.(*RuntimeError)
+		isDirectRuntimeError = isDirectRuntimeError && directRuntimeError == existing
+		if !isDirectRuntimeError {
+			// Preserve wrappers outside a RuntimeError just as we do for
+			// HostError. Adapters often add operation context with fmt.Errorf
+			// or errors.Join; unwrapping to the inner RuntimeError must not
+			// discard those causes from the returned error chain.
+			copy.Cause = err
+		}
 		return &copy
 	}
 	number := classifyError(err)
