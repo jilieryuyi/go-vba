@@ -2487,3 +2487,59 @@ func TestOnErrorHandlerCanBeReenabledAfterGoToZero(t *testing.T) {
 		t.Errorf("procedure frame leaked: callDepth=%d executeDepth=%d callStack=%#v", ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+
+func TestNestedReenabledCalleeHandlerRestoresCallerHandler(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"calleeFirstCount": runtime.Long(0),
+		"calleeSecondCount": runtime.Long(0),
+		"callerErrorNumber": runtime.Long(0),
+		"calleeContinued": runtime.Long(0),
+		"callerContinued": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Name: "NestedReenabledHandlers", Declarations: []ast.Declaration{
+		procedure("CalleeReenablesHandler", ast.SubProcedure, nil, nil,
+			"On Error GoTo FirstFailed\nErr.Raise 721, \"callee.first\", \"first callee failure\"\nExit Sub\n"+
+				"FirstFailed:\ncalleeFirstCount = calleeFirstCount + 1\n"+
+				"On Error GoTo 0\nOn Error GoTo SecondFailed\n"+
+				"Err.Raise 722, \"callee.second\", \"second callee failure\"\n"+
+				"calleeContinued = 1\nExit Sub\nSecondFailed:\ncalleeSecondCount = calleeSecondCount + 1\nResume Next"),
+		procedure("CallerKeepsOwnHandler", ast.SubProcedure, nil, nil,
+			"On Error GoTo CallerFailed\nCalleeReenablesHandler\n"+
+				"Err.Raise 723, \"caller.source\", \"caller failure\"\n"+
+				"callerContinued = 1\nExit Sub\nCallerFailed:\n"+
+				"callerErrorNumber = Err.Number\nResume Next"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("CallerKeepsOwnHandler")); err != nil {
+		t.Fatalf("callee re-enable must not replace caller handler: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"calleeFirstCount": 1,
+		"calleeSecondCount": 1,
+		"callerErrorNumber": 723,
+		"calleeContinued": 1,
+		"callerContinued": 1,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Errorf("procedure frame leaked: callDepth=%d executeDepth=%d callStack=%#v", ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+	if ctx.handlerActive || ctx.errorLabel != "" || ctx.resumeNext {
+		t.Errorf("root error state leaked: handlerActive=%t errorLabel=%q resumeNext=%t", ctx.handlerActive, ctx.errorLabel, ctx.resumeNext)
+	}
+}
