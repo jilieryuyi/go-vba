@@ -22,6 +22,8 @@ Implementation: `internal/interpreter/office_dispatch_fixture_test.go`.
 - [x] Add portable Automation VARTYPE conversion for scalar VBA Variants and VT_ARRAY|VT_VARIANT values, preserving array bounds and rejecting unsupported / malformed payloads.
 - [x] Add scoped Automation resource ownership with reverse-order cleanup, idempotent release, ownership transfer, and aggregated cleanup errors.
 - [x] Add a counted UTF-16 BSTR boundary codec that preserves embedded NULs and validates native length limits.
+- [x] Add a Windows-only native BSTR allocator/reader/free wrapper using SysAllocStringLen, SysStringLen, and SysFreeString, with resource-scope registration.
+- [x] Add a Windows Go CI job for native Automation tests and vet.
 - [ ] Implement the Windows adapter that allocates native VARIANT/BSTR/SAFEARRAY values, forwards Invoke, normalizes retval, and preserves returned object identity.
 - [x] Preserve named-vs-positional source argument origin through semantic binding and runtime dispatch projection.
 - [x] Mark the PropertyPut/PropertyPutRef assigned-value slot explicitly and expose the reserved DISPID_PROPERTYPUT value (-3) for adapters.
