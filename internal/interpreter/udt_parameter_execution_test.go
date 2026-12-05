@@ -917,12 +917,6 @@ func TestByRefVariantUDTFieldCanBeReassignedToScalar(t *testing.T) {
 // keeping the ByVal array's field updates local to the callee.
 func TestMixedByRefUDTArrayAliasesAndByValSnapshotAcrossFrames(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	arrayParameter := func(name string, passing ast.ParameterPassing) *ast.Parameter {
-		return &ast.Parameter{
-			Name: name, Passing: passing, Type: &ast.TypeReference{Name: "Record"},
-			IsArray: true, Dimensions: []*ast.ArrayBound{{}},
-		}
-	}
 	module := &ast.Module{
 		Name: "MixedUDTArrayParameterForwarding",
 		Declarations: []ast.Declaration{
@@ -941,9 +935,9 @@ func TestMixedByRefUDTArrayAliasesAndByValSnapshotAcrossFrames(t *testing.T) {
 			}}},
 			procedure("MutateInner", ast.SubProcedure,
 				[]*ast.Parameter{
-					arrayParameter("left", ast.ByRef),
-					arrayParameter("right", ast.ByRef),
-					arrayParameter("snapshot", ast.ByVal),
+					{Name: "left", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"}, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "right", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"}, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "snapshot", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Record"}, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
 				}, nil,
 				"left(1).Count = left(1).Count + 1: " +
 					"right(2).Count = right(2).Count + 2: " +
@@ -951,9 +945,9 @@ func TestMixedByRefUDTArrayAliasesAndByValSnapshotAcrossFrames(t *testing.T) {
 					"snapshot(2).Count = snapshot(2).Count + 200"),
 			procedure("Forward", ast.SubProcedure,
 				[]*ast.Parameter{
-					arrayParameter("first", ast.ByRef),
-					arrayParameter("second", ast.ByRef),
-					arrayParameter("copy", ast.ByVal),
+					{Name: "first", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"}, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "second", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Record"}, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "copy", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Record"}, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
 				}, nil, "MutateInner first, second, copy"),
 		},
 	}
