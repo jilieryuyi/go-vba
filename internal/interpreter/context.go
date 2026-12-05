@@ -1860,6 +1860,9 @@ func (c *EvaluationContext) ExecuteModule(moduleName string, statements []ast.St
 	if moduleState == nil {
 		return fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
 	}
+	staticEnvironment := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
+	frame.parent = staticEnvironment
+
 	previousVariables, previousOptions := c.Variables, c.Options
 	previousModule := c.currentModule
 	c.Variables, c.Options = moduleState.variables, moduleState.options
@@ -2644,8 +2647,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			}
 		}
 	}
-	staticEnvironment := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
-	frame.parent = staticEnvironment
+	// Validate and initialize the return slot before allocating persistent
+	// Static storage. A malformed return declaration must not leave behind a
+	// Static-local environment for a procedure that never entered its body.
 	if procedure.Kind == ast.FunctionProcedure || procedure.Kind == ast.PropertyGetProcedure {
 		initial, kind, typed, err := c.variableDefault(procedure.ReturnType)
 		if err != nil {
