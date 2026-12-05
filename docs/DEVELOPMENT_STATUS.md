@@ -10777,3 +10777,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - These are interpreter integration regressions; they do not establish Microsoft Office differential compatibility.
 - Commit: `c138ba34`.
 - Verification pending: no local Go execution; no workflow run was returned for this commit at the time of inspection.
+
+
+## 2026-12-05 — Forwarded local fixed-string ByRef
+
+- Added `TestStandardProcedureForwardedByRefFixedStringLocalVariablePreservesWidth`.
+- The test declares a procedure-local `String * 5`, passes it through `Forward(ByRef ...)` into `Assign(ByRef ...)`, applies `RSet`, and verifies the module-level result is `  abc`.
+- This extends the reference-shape matrix to local storage across multiple procedure frames.
+- Commit: `1517264c`.
+- GitHub Actions run `47539144681` was queued at inspection time; results are pending. Do not mark this test passed until a runner completes it.
