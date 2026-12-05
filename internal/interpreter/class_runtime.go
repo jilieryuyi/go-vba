@@ -1137,7 +1137,10 @@ func (o *classInstance) ReadMember(name string) (runtime.Variant, error) {
 		if err := o.checkProcedureAccess(getter); err != nil {
 			return runtime.Variant{}, err
 		}
-		return o.invoke(getter, nil)
+		// A bare Property Get is a zero-argument source-language call.
+		// Route it through the same planner/executor as an explicit call so
+		// omitted Optional indexes use class-scope defaults consistently.
+		return o.invokeCall(name, &ast.CallExpression{}, o.context)
 	}
 	if err := o.checkFieldAccess(name); err != nil {
 		return runtime.Variant{}, err
