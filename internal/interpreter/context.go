@@ -470,21 +470,29 @@ func (c *EvaluationContext) RegisterVBAUDTLayout(layout VBAUDTLayout) error {
 	if err != nil {
 		return err
 	}
-	// Preserve aggregate tail padding computed by an explicit ABI profile.
-	// NewVBAUDTLayout validates field spans, while the caller-supplied Size
-	// may additionally include the profile's final structure alignment.
+	validated.TypeIdentity = strings.TrimSpace(layout.TypeIdentity)
 	if layout.Size < validated.Size || layout.Size > 1<<24 {
 		return fmt.Errorf("VBA UDT layout %s: declared aggregate size %d is outside the valid range [%d, %d]", layout.Name, layout.Size, validated.Size, 1<<24)
 	}
 	validated.Size = layout.Size
+
 	key := normalizeIdentifier(validated.Name)
-	if c.udtLayouts == nil {
-		c.udtLayouts = make(map[string]VBAUDTLayout)
+	var declaration *ast.UserTypeDeclaration
+	if validated.TypeIdentity != "" {
+		for _, module := range c.modules {
+			if module == nil || module.udtIdentities[key] != validated.TypeIdentity {
+				continue
+			}
+			declaration = module.userTypes[key]
+			break
+		}
+		if declaration == nil {
+			return fmt.Errorf("VBA UDT layout %s: declaration identity %q is not registered in this project", validated.Name, validated.TypeIdentity)
+		}
+	} else {
+		declaration = c.userTypes[key]
 	}
-	if _, exists := c.udtLayouts[key]; exists {
-		return fmt.Errorf("VBA UDT layout %q is already registered", validated.Name)
-	}
-	if declaration := c.userTypes[key]; declaration != nil {
+	if declaration != nil {
 		if !strings.EqualFold(declaration.Name, validated.Name) {
 			return fmt.Errorf("VBA UDT layout name %q does not match declaration %q", validated.Name, declaration.Name)
 		}
@@ -507,8 +515,47 @@ func (c *EvaluationContext) RegisterVBAUDTLayout(layout VBAUDTLayout) error {
 			}
 		}
 	}
-	c.udtLayouts[key] = validated
+
+	if c.udtLayouts == nil {
+		c.udtLayouts = make(map[string]VBAUDTLayout)
+	}
+	storageKey := key
+	if validated.TypeIdentity != "" {
+		storageKey = "identity:" + validated.TypeIdentity
+	}
+	if _, exists := c.udtLayouts[storageKey]; exists {
+		return fmt.Errorf("VBA UDT layout %q is already registered", validated.Name)
+	}
+	c.udtLayouts[storageKey] = validated
 	return nil
+}
+
+// registeredVBAUDTLayout resolves a layout by both UDT name and declaration
+// identity. Identity-aware registrations can coexist for same-named private
+// UDTs; name-only registrations remain available for legacy host layouts.
+func (c *EvaluationContext) registeredVBAUDTLayout(value runtime.Variant) (VBAUDTLayout, bool) {
+	if c == nil || value.Kind() != runtime.UserDefinedKind {
+		return VBAUDTLayout{}, false
+	}
+	name, err := value.UserDefinedTypeName()
+	if err != nil {
+		return VBAUDTLayout{}, false
+	}
+	identity, err := value.UserDefinedTypeIdentity()
+	if err != nil {
+		return VBAUDTLayout{}, false
+	}
+	if identity != "" {
+		if layout, ok := c.udtLayouts["identity:"+identity]; ok && strings.EqualFold(layout.Name, name) {
+			return layout, true
+		}
+		return VBAUDTLayout{}, false
+	}
+	layout, ok := c.udtLayouts[normalizeIdentifier(name)]
+	if ok && layout.TypeIdentity != "" {
+		return VBAUDTLayout{}, false
+	}
+	return layout, ok
 }
 
 // RegisterObjectFactory makes a host-independent or adapter-provided VBA
