@@ -1,3 +1,13 @@
+## 2026-12-05 — Remove duplicate Host lease aggregation test declaration
+
+- 检查测试文件时发现 `internal/interpreter/host_argument_lease_test.go` 中 `TestHostProcedureAggregatesWriteRollbackAndLeaseReleaseFailures` 已存在一个更完整的版本（覆盖两个 rollback 错误及两个 lease release 错误），后续追加时又出现同名函数声明，会导致 Go 编译阶段报重复声明。
+- 删除后追加的重复版本，保留原有覆盖面更完整的测试；同时扫描该文件的 55 个测试函数名，确认无重复名称。
+- 修复提交：`b76493d97b62468c02dff7daabbb62800158ee5c`。
+- `HostArgumentLeaseReleaseError.WritesCommitted` 的现有实现仅在全部 Host staged writes 成功后设为 true；写回失败（即使部分位置曾提交）且随后补偿/释放失败时仍为 false。该字段表达“Host 写回阶段整体完成”，不表示“任何位置都未曾写入”；部分提交风险由 `HostArgumentWriteError.StorageMayBeInconsistent()` 和 `RollbackErrors` 表达。后续文档应明确这两个字段不可互相替代。
+- 尚未获得本地 Go 工具链结果；修复提交后的 CI 需要继续检查，不能仅凭静态扫描宣称编译通过。
+
+---
+
 ## 2026-12-05 — Cover rollback failure combined with lease release failure
 
 - 新增 `TestHostProcedureReportsInconsistentStorageWhenRollbackAndLeaseReleaseFail`，模拟第一个 Host location 提交成功、第二个 location 写入失败、第一个 location 补偿也失败、随后 lease release 失败。
