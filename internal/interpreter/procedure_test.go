@@ -1872,3 +1872,41 @@ func TestOptionalByRefDefaultUsesDeclaredTypeConversion(t *testing.T) {
 		t.Fatalf("typed default result = %v, want converted Long 8", got)
 	}
 }
+
+func TestRecursiveProcedureFramesKeepIndependentErrorHandlers(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "RecursiveErrorFrames", Declarations: []ast.Declaration{
+		procedure("RecursiveHandler", ast.FunctionProcedure,
+			[]*ast.Parameter{{Name: "n", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}}},
+			&ast.TypeReference{Name: "Long"},
+			"If n = 0 Then\n" +
+				"  On Error Resume Next\n" +
+				"  Err.Raise 720, \"recursive.leaf\", \"leaf handled locally\"\n" +
+				"  RecursiveHandler = Err.Number\n" +
+				"Else\n" +
+				"  On Error GoTo Failed\n" +
+				"  RecursiveHandler = RecursiveHandler(n - 1)\n" +
+				"  Exit Function\n" +
+				"Failed:\n" +
+				"  RecursiveHandler = Err.Number\n" +
+				"  Resume Next"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("RecursiveHandler(5)"))
+	if err != nil {
+		t.Fatalf("recursive procedure with frame-local handlers: %v", err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 720 {
+		t.Fatalf("RecursiveHandler(5) = %v, %v; want 720", value, valueErr)
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("recursive procedure frames leaked: callDepth=%d executeDepth=%d callStack=%#v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+	if ctx.resumeNext || ctx.errorLabel != "" || ctx.handlerActive {
+		t.Fatalf("recursive handler mode leaked to project scope: ResumeNext=%t ErrorLabel=%q HandlerActive=%t",
+			ctx.resumeNext, ctx.errorLabel, ctx.handlerActive)
+	}
+}
