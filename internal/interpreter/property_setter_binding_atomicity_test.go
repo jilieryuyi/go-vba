@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -52,5 +53,65 @@ func TestPropertyLetByRefBindingFailureDoesNotPartiallyWriteBack(t *testing.T) {
 	number, err := index.Int64()
 	if err != nil || number != 4 {
 		t.Fatalf("indexValue = %v, %v; want 4 because argument binding must fail before setter execution", index, err)
+	}
+}
+
+
+// Structural validation for a Property Let signature must run before any
+// supplied index expression is evaluated. A missing required index must not
+// trigger side effects in an earlier index expression.
+func TestPropertyLetMissingRequiredIndexDoesNotEvaluateSuppliedIndices(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+		procedure("NextIndex", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextIndex = sequence"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "RequiredIndexPreflightHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "rowIndex", Type: longType, Passing: ast.ByVal},
+					{Name: "columnIndex", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New RequiredIndexPreflightHolder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+
+	err = ctx.Execute(parseStatementsForContext("holder.Item(NextIndex()) = 9"))
+	if err == nil {
+		t.Fatal("expected missing required property index error")
+	}
+	if !errors.Is(err, runtime.ErrArgumentNotOptional) {
+		t.Fatalf("error = %v, want ErrArgumentNotOptional", err)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := sequence.Int64(); got != 0 {
+		t.Fatalf("property index expression ran before required-index preflight: sequence = %d, want 0", got)
 	}
 }
