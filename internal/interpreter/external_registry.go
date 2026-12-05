@@ -286,6 +286,16 @@ func (reference *externalVariableReference) Write(value runtime.Variant) error {
 	return reference.cell.assignValue(value, kind)
 }
 
+// DispatchReferenceIdentity exposes the underlying variable cell rather than
+// the wrapper pointer, so repeated arguments that target one VBA variable are
+// recognizable as aliases by a host Automation adapter.
+func (reference *externalVariableReference) DispatchReferenceIdentity() any {
+	if reference == nil {
+		return nil
+	}
+	return reference.cell
+}
+
 func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, bound *semantic.BoundExternalMember, slots []semantic.BoundExternalArgument) (runtime.Variant, bool, error) {
 	invoker, ok := object.(runtime.DispatchMemberInvoker)
 	if !ok {
