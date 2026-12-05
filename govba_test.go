@@ -509,3 +509,79 @@ End Sub`
 		t.Fatalf("updated Host array argument = %#v; want one Array value", updated)
 	}
 }
+
+
+type publicVersionedHostArrayCell struct {
+	value Value
+	metadata HostArrayArgumentMetadata
+	version string
+	snapshots int
+	compares int
+}
+
+func (r *publicVersionedHostArrayCell) Read() (Value, error) {
+	return r.value.Clone(), nil
+}
+func (r *publicVersionedHostArrayCell) Write(value Value) error {
+	r.value = value.Clone()
+	bounds, err := value.ArrayBounds()
+	if err != nil { return err }
+	r.metadata.Bounds = bounds
+	return nil
+}
+func (r *publicVersionedHostArrayCell) ArrayMetadata() (HostArrayArgumentMetadata, error) {
+	return r.metadata.Clone(), nil
+}
+func (r *publicVersionedHostArrayCell) ArgumentReferenceIdentity() string { return "public-array:items" }
+func (r *publicVersionedHostArrayCell) ArrayStorageIdentity() string { return "public-array:items" }
+func (r *publicVersionedHostArrayCell) ReadArrayWithMetadataAndVersion() (Value, HostArrayArgumentMetadata, string, error) {
+	r.snapshots++
+	return r.value.Clone(), r.metadata.Clone(), r.version, nil
+}
+func (r *publicVersionedHostArrayCell) CompareAndWriteArray(expected string, value Value, metadata HostArrayArgumentMetadata) (string, error) {
+	r.compares++
+	if expected != r.version {
+		return r.version, fmt.Errorf("stale public array version")
+	}
+	r.value = value.Clone()
+	r.metadata = metadata.Clone()
+	r.version += "-next"
+	return r.version, nil
+}
+
+func TestPublicSessionInvokesProcedureWithVersionedHostArrayByRef(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub ResizeAndSet(ByRef values() As Long)
+    ReDim Preserve values(-1 To 3)
+    values(3) = 44
+End Sub`
+	if err := session.RegisterModule("VersionedHostArrayCalls", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil { t.Fatal(err) }
+	cell := &publicVersionedHostArrayCell{
+		value: initial,
+		metadata: HostArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}},
+		version: "v1",
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"VersionedHostArrayCalls", "ResizeAndSet",
+		[]HostProcedureArgument{{Value: initial, Reference: cell}},
+	)
+	if err != nil { t.Fatalf("invoke versioned Host array: %v", err) }
+	if cell.snapshots != 1 || cell.compares != 1 {
+		t.Fatalf("versioned array snapshot/CAS = %d/%d; want 1/1", cell.snapshots, cell.compares)
+	}
+	if cell.version != "v1-next" { t.Fatalf("version = %q; want v1-next", cell.version) }
+	bounds, err := cell.value.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(bounds) != 1 || bounds[0] != (ArrayBound{Lower: -1, Upper: 3}) {
+		t.Fatalf("Host bounds = %#v; want [-1,3]", bounds)
+	}
+	got, err := cell.value.ArrayAt([]int64{3})
+	if err != nil { t.Fatal(err) }
+	if n, err := got.Int64(); err != nil || n != 44 {
+		t.Fatalf("Host values(3) = %d, err=%v; want 44", n, err)
+	}
+}
