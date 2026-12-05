@@ -137,3 +137,40 @@ func TestNativeAutomationBSTRByRefReplacesPointerAndWritesBack(t *testing.T) {
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 	if argument.Pointer() != 0 { t.Fatal("BSTR* cell remains allocated after scope close") }
 }
+
+
+func TestNativeAutomationDispatchByRefNullRoundTrip(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("dispatch-byref-null", AutomationValue{VARTYPE:AutomationVTDispatch})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTDispatch)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	if argument.VARTYPE() != AutomationVTDispatch|AutomationVTByRef {
+		t.Fatalf("VARTYPE = %#x, want VT_DISPATCH|VT_BYREF", argument.VARTYPE())
+	}
+	if got := binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)); got != 0 {
+		t.Fatalf("initial IDispatch pointer = %#x, want NULL", got)
+	}
+	if err := argument.Sync(); err != nil { t.Fatal(err) }
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	if value.VARTYPE != AutomationVTDispatch || value.Value != nil {
+		t.Fatalf("null dispatch result = %#v", value)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestNativeAutomationDispatchByRefRejectsNonNativeObject(t *testing.T) {
+	type foreignObject struct{}
+	cell, err := NewAutomationReferenceCell("dispatch-byref-foreign", AutomationValue{VARTYPE:AutomationVTDispatch, Value:&foreignObject{}})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTDispatch)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	if _, err := BuildNativeAutomationByRefArgument(descriptor, &scope); err == nil {
+		t.Fatal("native DISPATCH ByRef accepted an object without an owned IDispatch reference")
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
