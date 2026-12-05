@@ -1,3 +1,15 @@
+## 2026-12-06 — Property Get/Set value-type compatibility
+
+- Fixed `validatePropertyAccessorContracts`: a Property Set now requires a matching Property Get whose return type is Object, a class type, or Variant.
+- When neither side is Variant, the getter return type and setter's final value parameter must match. Variant remains supported as the flexible object-value type.
+- Added negative registration tests for scalar getter + object setter and mismatched concrete object types. Both verify failed registration leaves the class registry unchanged.
+- Existing Variant Get + Object Set coverage remains the positive compatibility guard.
+- Runtime commits: `443e91f5`, `0c6a115e`; test commits: `a07020ae`, `1b1cc7e5`; devlog: `DEVLOG_2026-12-06_PROPERTY_SET_CONTRACT_VALIDATION.md`.
+- CI run `47550235724` failed but returned no job steps/logs; failed jobs were re-run. No local Go execution. Verification remains pending.
+- Next: expand interface accessor registration checks for indexed Property Get/Set and type compatibility.
+
+---
+
 ## 2026-12-06 — Implements property accessor dispatch
 
 - Added `internal/interpreter/class_interface_property_test.go`.
