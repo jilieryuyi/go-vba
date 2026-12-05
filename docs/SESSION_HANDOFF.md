@@ -9252,3 +9252,14 @@ Commits:
 Verification remains pending. Actions run #7584 is queued; previous runner-allocation failures mean source changes must not be described as test-passing until actual Go steps complete.
 
 Next complete feature chain: build fixture-based Type Library import round trips covering TYPEATTR, FUNCDESC, ELEMDESC/PARAMDESC, VARDESC, constants, and clone isolation. Keep platform-specific COM acquisition outside the portable package.
+
+
+## 2026-12-05 — Importer parameter and visibility edge cases
+
+Added tests covering explicit ByRef/ParamArray/Optional/default semantics when raw PARAMFLAGS are absent, including a nil default whose presence is significant. Added a zero-valued but present PARAMFLAGS case to ensure presence is not inferred from nonzero bits. Added library version/LCID, type GUID and visibility, and member default/visibility import plus clone checks.
+
+Test commit: `3c21cda47c85df717aaf66e7edec1cdad62758ae`.
+
+CI is still unverified: workflow jobs fail before starting a runner (`runner_id=0`, no steps). Do not report tests as passing.
+
+Next: introduce a stable fixture corpus and round-trip assertions across import, clone, and normalized model serialization. Then execute gofmt, `go test ./...`, and `go vet ./...` on a working runner.
