@@ -10179,7 +10179,7 @@ Next: investigate the failing CI runner/job without assuming a code failure; the
 - Cache entries preserve provider errors and nil results for the duration of one graph operation. Successful library snapshots are cloned for each consumer, so projects do not share mutable Type Library pointers.
 - Added an integration test covering two projects with different direct libraries and one common transitive dependency. The test checks one provider lookup per identity, correct per-project closure sizes, and independent snapshots.
 - Commits: implementation `d6673fc7756b0422f311efd4b8c90af53ed39aec`; regression `35e650b147ed0d054dabdc6cf2255b50ba890622`; formatting `831161827a2ca4ac756f51dcdb16aa5748359730`.
-- Verification is pending. The configured Go 1.23 workflow runs formatting, `go test ./...`, and `go vet ./...`; the current head has no reported check entries. No test-pass claim is made.
+- Verification is pending. Go 1.23 workflow run #47508724760 completed as failure with `steps=[]`; its log endpoint returned empty content. There is no evidence that `gofmt`, `go test ./...`, or `go vet ./...` ran. Do not classify this as either a source failure or a passing test run.
 
 Next: test conflicting duplicate Type Library identities and cancellation paths in graph resolution; then continue the host-neutral Type Library import pipeline. Platform-specific COM acquisition remains outside the VBA runtime and Office kernel.
 
