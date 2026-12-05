@@ -3497,7 +3497,9 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Assemble Windows/amd64 DISPPARAMS with contiguous rgvarg, named DISPID storage, UINT count validation, and explicit KeepAlive support.
 - [x] Reject native ByRef arguments until native pointer-cell backing storage is available.
 - [x] Add Windows-only ABI, scalar payload, counted BSTR, contiguous-buffer, DISPPARAMS layout/order, unsupported-type, and cleanup tests.
-- [ ] Add native VT_BYREF storage cells, SAFEARRAY allocation, COM interface AddRef/Release, and native EXCEPINFO translation.
-- [ ] Invoke the IDispatch vtable and guarantee successful writeback, failed-call policy, and cleanup on HRESULT/panic paths.
+- [x] Implement the Windows/amd64 IDispatch::Invoke vtable wrapper with DISPID, IID_NULL, LCID, flags, DISPPARAMS, result, EXCEPINFO, and puArgErr arguments.
+- [x] Decode supported scalar/BSTR result VARIANTs and copy/clear EXCEPINFO, including deferred-fill callbacks and zero-based puArgErr reporting.
+- [ ] Add native VT_BYREF storage cells, SAFEARRAY allocation, and COM interface AddRef/Release ownership.
+- [ ] Integrate the native Invoke wrapper with the interpreter adapter, panic-safe scope cleanup, transactional ByRef writeback, and object-result wrappers.
 - [ ] Run gofmt, Windows/amd64 tests, focused tests, full suite, race, and vet using a functioning Go 1.23 runner.
-- Next: implement the IDispatch::Invoke call wrapper over native DISPPARAMS, then layer VT_BYREF pointer cells and SAFEARRAY ownership on the same resource-scope discipline.
+- Next: add native VT_BYREF pointer-cell storage and SAFEARRAY ownership, then connect the Windows adapter to the existing external dispatch contract.
