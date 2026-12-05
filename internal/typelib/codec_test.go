@@ -166,3 +166,112 @@ func TestLibrarySnapshotRejectsMalformedTaggedPayloadAndTrailingJSON(t *testing.
 		t.Fatalf("trailing JSON error = %v", err)
 	}
 }
+
+
+func TestLibrarySnapshotRoundTripPreservesAutomationVariantValues(t *testing.T) {
+	values := []AutomationValue{
+		{Kind: VariantEmpty},
+		{Kind: VariantNull},
+		{Kind: VariantMissing},
+		{Kind: VariantBool, Bool: true},
+		{Kind: VariantI1, Int64: -12},
+		{Kind: VariantI2, Int64: -1234},
+		{Kind: VariantI4, Int64: -123456},
+		{Kind: VariantI8, Int64: -1234567890123},
+		{Kind: VariantUI1, Uint64: 250},
+		{Kind: VariantUI2, Uint64: 65000},
+		{Kind: VariantUI4, Uint64: 4000000000},
+		{Kind: VariantUI8, Uint64: 9000000000000000000},
+		{Kind: VariantR4, Float64: 1.25},
+		{Kind: VariantR8, Float64: 1.23456789012345},
+		{Kind: VariantDate, Float64: 46000.5},
+		{Kind: VariantCurrency, Text: "-123456.7890"},
+		{Kind: VariantDecimal, Text: "79228162514264337593543950335"},
+		{Kind: VariantBSTR, Text: "Automation"},
+		{Kind: VariantError, ErrorCode: -2147352571},
+		{
+			Kind: VariantArray,
+			Bounds: []ArrayBound{{LowerBound: -2, Length: 2}, {LowerBound: 5, Length: 2}},
+			Elements: []AutomationValue{
+				{Kind: VariantI2, Int64: 1},
+				{Kind: VariantBSTR, Text: "two"},
+				{Kind: VariantNull},
+				{Kind: VariantDecimal, Text: "3.1400"},
+			},
+		},
+	}
+	members := make([]FunctionDescriptor, len(values))
+	for i, value := range values {
+		members[i] = FunctionDescriptor{
+			Name: "Value" + string(rune('A'+i)), Kind: MemberConstant,
+			Value: value,
+		}
+	}
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{VARIANT-VALUES}", Version: "1", LCID: "0"},
+		Name: "VariantValues",
+		Constants: members,
+		Variables: []VariableDescriptor{{
+			Name: "VariantArray", Type: "Variant", Kind: VariableConstant,
+			Value: values[len(values)-1], HasValue: true,
+		}},
+		Types: []TypeDescriptor{{
+			Name: "IVariant", Kind: KindInterface,
+			Members: []FunctionDescriptor{{
+				Name: "SetValue", Kind: MemberMethod, InvokeKind: InvokeMethod,
+				Parameters: []ParameterDescriptor{{
+					Name: "value", Type: "Variant", Direction: DirectionIn,
+					Default: values[17], HasDefault: true,
+				}},
+			}},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := MarshalLibrary(library)
+	if err != nil {
+		t.Fatalf("MarshalLibrary: %v", err)
+	}
+	restored, err := UnmarshalLibrary(data)
+	if err != nil {
+		t.Fatalf("UnmarshalLibrary: %v", err)
+	}
+	if !reflect.DeepEqual(library, restored) {
+		t.Fatalf("Automation VARIANT values changed during round trip")
+	}
+	array := restored.Constants[len(values)-1].Value.(AutomationValue)
+	if array.Kind != VariantArray || array.Bounds[0].LowerBound != -2 || array.Bounds[1].LowerBound != 5 {
+		t.Fatalf("SAFEARRAY bounds were not preserved: %#v", array)
+	}
+}
+
+func TestAutomationValueRejectsInvalidPayloads(t *testing.T) {
+	cases := []AutomationValue{
+		{Kind: VariantEmpty, Text: "not empty"},
+		{Kind: VariantI1, Int64: 128},
+		{Kind: VariantUI1, Uint64: 256},
+		{Kind: VariantCurrency, Text: ""},
+		{Kind: VariantArray, Bounds: []ArrayBound{{LowerBound: 0, Length: 2}}, Elements: []AutomationValue{{Kind: VariantNull}}},
+		{Kind: "unknown"},
+	}
+	for i, value := range cases {
+		if err := value.Validate(); err == nil {
+			t.Errorf("case %d (%#v) unexpectedly validated", i, value)
+		}
+	}
+}
+
+func TestLibrarySnapshotRejectsInvalidAutomationVariant(t *testing.T) {
+	library := &Library{
+		Identity: Identity{GUID: "{INVALID-VARIANT}", Version: "1", LCID: "0"},
+		Name: "InvalidVariant",
+		Constants: []Member{{
+			Name: "Bad", Kind: MemberConstant,
+			Value: AutomationValue{Kind: VariantI1, Int64: 999},
+		}},
+	}
+	if _, err := MarshalLibrary(library); err == nil || !strings.Contains(err.Error(), "out of range") {
+		t.Fatalf("MarshalLibrary error = %v, want invalid VARIANT payload error", err)
+	}
+}
