@@ -1096,3 +1096,56 @@ service.Apply counter, , 3, 4
 		t.Fatalf("counter after interface call = %d, want 22 (10 + default 5 + ParamArray 3 + 4)", got)
 	}
 }
+
+
+func TestInterfaceDispatchMapsNamedArgumentsUsingContractParameterNames(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "INamedArgumentContract",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess,
+			Kind: ast.SubProcedure,
+			Name: "Apply",
+			Parameters: []*ast.Parameter{
+				{Name: "target", Type: longType, Passing: ast.ByRef},
+				{Name: "amount", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("5")},
+			},
+		}},
+	}
+	implementation := &ast.Module{
+		Name: "NamedArgumentService",
+		Kind: ast.ClassModule,
+		Implements: []string{"INamedArgumentContract"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess,
+			Kind: ast.SubProcedure,
+			Name: "_INamedArgumentContract_Apply",
+			Parameters: []*ast.Parameter{
+				{Name: "destination", Type: longType, Passing: ast.ByRef},
+				{Name: "increment", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("5")},
+			},
+			Body: parseStatementsForContext("destination = destination + increment"),
+		}},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil {
+		t.Fatalf("register interface and implementation: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim service As INamedArgumentContract
+Dim counter As Long
+Set service = New NamedArgumentService
+counter = 10
+service.Apply(amount:=7, target:=counter)
+`)); err != nil {
+		t.Fatalf("execute named interface call: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("counter"))
+	if err != nil {
+		t.Fatalf("read caller ByRef value: %v", err)
+	}
+	if got, _ := value.Int64(); got != 17 {
+		t.Fatalf("counter after named interface call = %d, want 17", got)
+	}
+}
