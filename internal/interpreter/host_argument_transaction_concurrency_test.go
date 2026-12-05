@@ -3,8 +3,8 @@ package interpreter
 import (
 	"context"
 	"sync"
-	"testing"
 	"strings"
+	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
