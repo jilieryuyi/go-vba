@@ -141,7 +141,12 @@ func encodeSnapshotValue(value any) (any, error) {
 		return nil, nil
 	}
 	var typeName string
-	switch value.(type) {
+	switch typed := value.(type) {
+	case AutomationValue:
+		if err := typed.Validate(); err != nil {
+			return nil, fmt.Errorf("invalid Automation VARIANT: %w", err)
+		}
+		typeName = "automation-variant"
 	case string:
 		typeName = "string"
 	case bool:
@@ -208,6 +213,8 @@ func decodeSnapshotValue(value any) (any, error) {
 	}
 	var target any
 	switch typeName {
+	case "automation-variant":
+		target = new(AutomationValue)
 	case "string":
 		target = new(string)
 	case "bool":
@@ -245,6 +252,11 @@ func decodeSnapshotValue(value any) (any, error) {
 		return nil, fmt.Errorf("decode %s value: %w", typeName, err)
 	}
 	switch typed := target.(type) {
+	case *AutomationValue:
+		if err := typed.Validate(); err != nil {
+			return nil, fmt.Errorf("invalid Automation VARIANT: %w", err)
+		}
+		return *typed, nil
 	case *string:
 		return *typed, nil
 	case *bool:
