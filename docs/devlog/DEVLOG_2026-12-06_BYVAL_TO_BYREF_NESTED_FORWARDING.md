@@ -11,7 +11,7 @@ Add a distinct regression case for a ByVal object parameter whose local referenc
 - The outer procedure forwards that local parameter to an inner ByRef parameter.
 - The inner procedure assigns Nothing to its ByRef parameter. This rebinds the outer procedure's local slot, because that is the storage location supplied to the nested call.
 - The caller's original variable remains bound to the object.
-- The outer procedure can still access the object through its own local slot only if the nested ByRef assignment did not take effect; in this test it should observe Nothing after the nested call. The test therefore verifies caller isolation, not post-clear object mutation.
+- The outer procedure's local slot is rebound to Nothing by the nested ByRef assignment. The caller's separate variable must remain bound to the original object.
 
 ## Regression test
 
