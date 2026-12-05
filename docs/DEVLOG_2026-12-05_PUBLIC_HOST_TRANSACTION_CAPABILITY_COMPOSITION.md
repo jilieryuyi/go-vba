@@ -23,3 +23,11 @@
 
 - Extend composition to simultaneous lease + versioned scalar capabilities while preserving the shared transaction-identity check.
 - Then design a distinct combined array-transaction contract rather than silently routing array references through the scalar transaction bridge.
+
+## Follow-up implementation — simultaneous capability composition
+
+- Removed the one-capability-at-a-time restriction for scalar Host transaction references.
+- The public bridge now composes lease, versioned scalar read/write, and transaction identity as independent interface wrappers around the cached transaction descriptor adapter.
+- Each wrapper embeds the runtime argument-reference interface, preserving all previously composed optional methods in its method set. This avoids the Go interface-promotion trap where embedding the concrete transaction adapter would hide optional methods stored beneath it.
+- Added a regression test in which one external Host reference exposes the transaction descriptor and all three optional capabilities simultaneously. The test checks the descriptor, canonical argument identity, lease acquisition, versioned read/compare-and-write, and transaction identity.
+- Host array references with transaction descriptors remain explicitly rejected; their combined storage contract needs a dedicated atomic value + metadata transaction design.
