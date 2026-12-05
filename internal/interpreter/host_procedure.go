@@ -248,6 +248,64 @@ func (e *HostArgumentWriteError) StorageMayBeInconsistent() bool {
 	return e != nil && len(e.RollbackErrors) != 0
 }
 
+// hostArgumentLocation is the per-invocation canonical view of one Host
+// storage location. Distinct wrapper objects with the same stable identity are
+// aliases and share one staging key; references without an identity remain
+// deliberately distinct because the runtime cannot prove they alias.
+type hostArgumentLocation struct {
+	key string
+	identity string
+	reference runtime.ArgumentReference
+	inputIndexes []int
+}
+
+// hostArgumentLocationRegistry owns the identity-to-location mapping for one
+// Host invocation. It is intentionally short-lived: identities are only
+// required to remain stable for the duration of that invocation.
+type hostArgumentLocationRegistry struct {
+	byIdentity map[string]*hostArgumentLocation
+	byInput map[int]*hostArgumentLocation
+	locations []*hostArgumentLocation
+}
+
+func newHostArgumentLocationRegistry(capacity int) *hostArgumentLocationRegistry {
+	return &hostArgumentLocationRegistry{
+		byIdentity: make(map[string]*hostArgumentLocation, capacity),
+		byInput: make(map[int]*hostArgumentLocation, capacity),
+		locations: make([]*hostArgumentLocation, 0, capacity),
+	}
+}
+
+func (r *hostArgumentLocationRegistry) register(inputIndex int, identity string, reference runtime.ArgumentReference) *hostArgumentLocation {
+	if r == nil {
+		return nil
+	}
+	location := r.byIdentity[identity]
+	if identity == "" || location == nil {
+		key := fmt.Sprintf("argument:%020d", inputIndex)
+		if identity != "" {
+			key = "identity:" + identity
+		}
+		location = &hostArgumentLocation{
+			key: key, identity: identity, reference: reference,
+		}
+		r.locations = append(r.locations, location)
+		if identity != "" {
+			r.byIdentity[identity] = location
+		}
+	}
+	location.inputIndexes = append(location.inputIndexes, inputIndex)
+	r.byInput[inputIndex] = location
+	return location
+}
+
+func (r *hostArgumentLocationRegistry) forInput(inputIndex int) *hostArgumentLocation {
+	if r == nil {
+		return nil
+	}
+	return r.byInput[inputIndex]
+}
+
 // InvokePublicProcedureWithHostArguments invokes a public standard-module
 // procedure from a host adapter. Unlike InvokePublicProcedure, this entry point
 // accepts host-owned ByRef locations and applies their updates transactionally.
@@ -321,6 +379,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	// Lease grouping, array metadata preflight, alias staging, and versioned
 	// wrapper selection must all consume this immutable per-invocation snapshot.
 	argumentIdentity := make(map[int]string, len(supplied))
+	locationRegistry := newHostArgumentLocationRegistry(len(supplied))
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 || parameters[parameterIndex].Passing != ast.ByRef ||
 			supplied[inputIndex].Reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
@@ -331,6 +390,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			return runtime.Variant{}, updated, fmt.Errorf("sample Host ByRef identity for argument %d: %w", inputIndex+1, identityErr)
 		}
 		argumentIdentity[inputIndex] = identity
+		locationRegistry.register(inputIndex, identity, supplied[inputIndex].Reference)
 	}
 
 	// Optional Host leases are acquired before metadata sampling and remain
@@ -345,11 +405,8 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			continue
 		}
 		reference := supplied[inputIndex].Reference
-		key := fmt.Sprintf("argument:%020d", inputIndex)
-		if identity := argumentIdentity[inputIndex]; identity != "" {
-			key = "identity:" + identity
-		}
-		leaseRequests = append(leaseRequests, hostArgumentLeaseRequest{key: key, reference: reference})
+		location := locationRegistry.forInput(inputIndex)
+		leaseRequests = append(leaseRequests, hostArgumentLeaseRequest{key: location.key, reference: reference})
 	}
 	releaseLeases, leaseErr := acquireHostArgumentLeases(leaseRequests)
 	if leaseErr != nil {
@@ -502,10 +559,8 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		if input.Reference == nil {
 			return runtime.Variant{}, updated, fmt.Errorf("%w: ByRef parameter %s requires a Host reference", ErrUnsupportedArgument, parameter.Name)
 		}
-		key := fmt.Sprintf("argument:%d", inputIndex)
-		if identity := argumentIdentity[inputIndex]; identity != "" {
-			key = "identity:" + identity
-		}
+		location := locationRegistry.forInput(inputIndex)
+		key := location.key
 		stage := stageByKey[key]
 		if stage == nil {
 			var value runtime.Variant
