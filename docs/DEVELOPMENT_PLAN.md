@@ -3492,6 +3492,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Bind DispatchArgument ByRef slots to shared AutomationReferenceCell instances using DispatchReferenceIdentity, with one snapshot per alias group.
 - [x] Add successful Invoke writeback and explicit discard-on-failure lifecycle operations, including best-effort compensation for earlier immediate writes.
 - [x] Reject missing references, non-comparable/invalid identities, incompatible aliased VARTYPE contracts, and identity callback panics.
-- [ ] Add native Windows VARIANTARG/SAFEARRAY/BSTR allocation and borrowed-pointer lifetime management; connect to IDispatch::Invoke and verify cleanup on every HRESULT/panic path.
-- [ ] Run gofmt, focused tests, full suite, race, and vet using a functioning Go 1.23 runner.
-- Next: implement Windows-native VARIANTARG marshalling from AutomationDispatchReferenceSet and AutomationInvokeCall; keep COM pointer ownership, writeback policy, and cleanup explicit.
+- [x] Add Windows/amd64 native VARIANTARG scalar and BSTR marshalling with ABI-aligned 24-byte layout and VariantClear ownership.
+- [x] Add a contiguous native VARIANTARG buffer with exact rgvarg stride, reverse cleanup, and partial-build failure cleanup.
+- [x] Add Windows-only ABI, scalar payload, counted BSTR, contiguous-buffer, unsupported-type, and cleanup tests.
+- [ ] Add native VT_BYREF storage cells, SAFEARRAY allocation, COM interface AddRef/Release, and native EXCEPINFO translation.
+- [ ] Connect native DISPPARAMS and IDispatch::Invoke; guarantee successful writeback, failed-call policy, and cleanup on HRESULT/panic paths.
+- [ ] Run gofmt, Windows/amd64 tests, focused tests, full suite, race, and vet using a functioning Go 1.23 runner.
+- Next: implement native DISPPARAMS assembly and vtable invocation, then layer VT_BYREF pointer cells and SAFEARRAY ownership on the same resource-scope discipline.
