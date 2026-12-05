@@ -1002,21 +1002,31 @@ func TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope(t *testing.T)
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			&ast.ConstantDeclaration{Name: "MaxRows", Value: integer("12")},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Child"},
 			&ast.UserTypeDeclaration{
 				Access: ast.PublicAccess,
 				Name:   "Record",
-				Fields: []*ast.VariableDeclarator{{
-					Name: "Items",
-					Type: &ast.TypeReference{Name: "Long"},
-					IsArray: true,
-					Dimensions: []*ast.ArrayBound{{
-						Upper: &ast.BinaryExpression{
-							Left: &ast.IdentifierExpression{Name: "MaxRows"},
-							Operator: token.Token{Lexeme: "+"},
-							Right: integer("3"),
-						},
-					}},
-				}},
+				Fields: []*ast.VariableDeclarator{
+					{
+						Name: "Items",
+						Type: &ast.TypeReference{Name: "Long"},
+						IsArray: true,
+						Dimensions: []*ast.ArrayBound{{
+							Upper: &ast.BinaryExpression{
+								Left: &ast.IdentifierExpression{Name: "MaxRows"},
+								Operator: token.Token{Lexeme: "+"},
+								Right: integer("3"),
+							},
+						}},
+					},
+					{
+						Name: "Children",
+						Type: &ast.TypeReference{Name: "Child"},
+						IsArray: true,
+						Dimensions: []*ast.ArrayBound{{Upper: integer("4")}},
+					},
+				},
+				},
 			},
 		},
 	}, "API.bas")
@@ -1053,5 +1063,17 @@ func TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope(t *testing.T)
 	if resolved.Field == nil || resolved.Field.ModuleName != "API" ||
 		resolved.Field.DeclarationScope == nil || resolved.Field.DeclarationScope.Name != "API" {
 		t.Fatalf("field declaration provenance = %#v, want API scope", resolved.Field)
+	}
+
+	children, err := analysis.Scopes.ResolveUDTFieldPath("Main", "Record", "Children")
+	if err != nil {
+		t.Fatalf("resolve imported UDT array with imported-project element type: %v", err)
+	}
+	if children.Array == nil || children.Array.Element.Kind != UserDefinedType ||
+		children.Array.Element.Name != "Child" || children.Array.Element.ProjectIdentity != library.Identity() {
+		t.Fatalf("imported UDT array element = %#v, want library Child type", children.Array)
+	}
+	if got := children.Array.Bounds[0]; got != (ArrayDimension{Lower: 0, Upper: 4}) {
+		t.Fatalf("Children bounds = %#v, want 0 To 4", got)
 	}
 }
