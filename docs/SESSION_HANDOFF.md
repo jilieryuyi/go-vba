@@ -8419,3 +8419,12 @@
 - Commits: rank regression `be6475a6db1fb3ad6cf5f53935d2a0602bdc9473`; fallback safety `d7c456740b80049ea19a6d93b2077e926a9b79f8`.
 - Tests are committed but not verified by a functioning runner. Latest Actions jobs continue to fail before executable steps; no local Go execution is claimed.
 - Next: add focused coverage for UDT/Enum element declaration identity aliasing and inspect descriptor equivalence for distinct wrappers sharing a location.
+
+
+## 2026-12-05 — Host transaction descriptor sampling regression
+
+- Added `TestExternalSessionSamplesTransactionDescriptorOnceAndContainsPanic`, covering both successful invocation and a panicking adapter descriptor callback.
+- Confirms descriptor callback is sampled exactly once. On panic, invocation returns an error before Begin/Read/Stage/Commit/Rollback/Close and Host value/version remain unchanged. On success, the transaction commits exactly once and the Host version advances once.
+- Test commit: `78f745f15836f3d4fa3ab3b9bc0a835c51b0c31b`.
+- Verification remains pending: GitHub Actions runner failures have no executable steps/logs; no local Go test run is claimed.
+- Next: cover distinct wrapper descriptors for one logical location, including deterministic canonical opaque-handle selection, then continue Enum/UDT metadata identity tests.
