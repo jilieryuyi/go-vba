@@ -139,3 +139,30 @@ func TestLibrarySnapshotRejectsUnknownSchemaAndTaggedValueTypes(t *testing.T) {
 		t.Fatalf("unknown tagged value error = %v", err)
 	}
 }
+
+
+func TestLibrarySnapshotRejectsMalformedTaggedPayloadAndTrailingJSON(t *testing.T) {
+	for name, libraryJSON := range map[string]string{
+		"missing payload": `{"Identity":{"GUID":"{BAD-TAG}","Version":"1","LCID":"0"},"Name":"BadTag","Constants":[{"Name":"X","Value":{"$go_vba_typelib_value":"int64"}}]}`,
+		"null payload": `{"Identity":{"GUID":"{BAD-TAG}","Version":"1","LCID":"0"},"Name":"BadTag","Constants":[{"Name":"X","Value":{"$go_vba_typelib_value":"int64","data":null}}]}`,
+	} {
+		payload, err := json.Marshal(snapshotEnvelope{SchemaVersion: snapshotSchemaVersion, Library: json.RawMessage(libraryJSON)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := UnmarshalLibrary(payload); err == nil || !strings.Contains(err.Error(), "payload is missing or null") {
+			t.Errorf("%s error = %v", name, err)
+		}
+	}
+	valid, err := MarshalLibrary(&Library{
+		Identity: Identity{GUID: "{TRAILING}", Version: "1", LCID: "0"},
+		Name: "Trailing",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UnmarshalLibrary(append(valid, []byte(` {}`)...)); err == nil ||
+		!strings.Contains(err.Error(), "trailing") {
+		t.Fatalf("trailing JSON error = %v", err)
+	}
+}
