@@ -21,7 +21,6 @@ func (*externalInterfaceIdentityHost) ImplementsVBAType(name string) bool {
 		return false
 	}
 }
-func (h *externalInterfaceIdentityHost) VBAObjectIdentity() runtime.Object { return h }
 func (*externalInterfaceIdentityHost) InvokeDispatch(runtime.DispatchRequest) (runtime.Variant, error) {
 	return runtime.Empty(), nil
 }
