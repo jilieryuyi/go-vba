@@ -1435,3 +1435,5 @@ Next:
 4. Run focused and full Go 1.23 tests on a functioning runner.
 
 - Follow-up commit `5ffee33e`: added `TestHostProcedureUDTAliasesRequireMatchingDeclarationIdentity`; distinct UDT declarations mapped to one Host storage identity must reject before Read/Write.
+
+- Added `TestHostProcedureEquivalentArrayAliasesUseSemanticRank` (`73ef0135`): two independently parsed one-dimensional array parameter declarations with separate bound AST nodes but matching Host metadata must be accepted, with only the canonical first Host snapshot read.
