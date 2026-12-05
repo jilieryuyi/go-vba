@@ -26,6 +26,18 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 	if err != nil {
 		return runtime.DispatchRequest{}, err
 	}
+	propertyValueIndex := -1
+	if invokeKind == runtime.DispatchInvokePropertyPut || invokeKind == runtime.DispatchInvokePropertyPutRef {
+		for i := len(member.Parameters) - 1; i >= 0; i-- {
+			if !member.Parameters[i].IsLCID && !member.Parameters[i].IsRetval {
+				propertyValueIndex = i
+				break
+			}
+		}
+		if propertyValueIndex < 0 {
+			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: property setter %q has no assigned value parameter", member.Name)
+		}
+	}
 	request := runtime.DispatchRequest{
 		LibraryIdentity:            bound.LibraryIdentity,
 		LibraryName:                bound.LibraryName,
@@ -68,6 +80,8 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		}
 		argument := runtime.DispatchArgument{
 			Name:                          parameter.Name,
+			Named:                         slot.Named,
+			IsPropertyValue:               i == propertyValueIndex,
 			Missing:                       slot.Missing || parameter.IsLCID || parameter.IsRetval,
 			ByReference:                   parameter.ByReference,
 			Direction:                     string(parameter.Direction),
