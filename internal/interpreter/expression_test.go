@@ -243,3 +243,51 @@ func TestEvaluateExpressionExplicitArrayIndexRejectsInvalidShapeAndBounds(t *tes
 		})
 	}
 }
+
+
+func TestEvaluateArrayIndexExpressionsConvertsEachSubscriptOnce(t *testing.T) {
+	calls := map[string]int{}
+	expressions := []ast.Expression{
+		&ast.IdentifierExpression{Name: "first"},
+		&ast.IdentifierExpression{Name: "second"},
+	}
+	indices, err := evaluateArrayIndexExpressions(expressions, func(expression ast.Expression) (runtime.Variant, error) {
+		identifier, ok := expression.(*ast.IdentifierExpression)
+		if !ok {
+			t.Fatalf("unexpected expression type %T", expression)
+		}
+		calls[identifier.Name]++
+		switch identifier.Name {
+		case "first":
+			return runtime.Long(4), nil
+		case "second":
+			return runtime.Long(-2), nil
+		default:
+			return runtime.Variant{}, ErrUnknownIdentifier
+		}
+	})
+	if err != nil {
+		t.Fatalf("evaluate array indices: %v", err)
+	}
+	if len(indices) != 2 || indices[0] != 4 || indices[1] != -2 {
+		t.Fatalf("indices = %v, want [4 -2]", indices)
+	}
+	if calls["first"] != 1 || calls["second"] != 1 {
+		t.Fatalf("subscript evaluation counts = %#v, want exactly once each", calls)
+	}
+}
+
+func TestEvaluateArrayIndexExpressionsRejectsNilAndConversionErrors(t *testing.T) {
+	if _, err := evaluateArrayIndexExpressions([]ast.Expression{nil}, func(ast.Expression) (runtime.Variant, error) {
+		return runtime.Long(1), nil
+	}); err == nil {
+		t.Fatal("nil subscript must fail")
+	}
+	if _, err := evaluateArrayIndexExpressions([]ast.Expression{
+		&ast.IdentifierExpression{Name: "notNumeric"},
+	}, func(ast.Expression) (runtime.Variant, error) {
+		return runtime.String("not numeric"), nil
+	}); err == nil {
+		t.Fatal("non-numeric subscript must fail Long conversion")
+	}
+}
