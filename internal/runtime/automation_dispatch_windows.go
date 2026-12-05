@@ -104,7 +104,7 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 					base := argument.AutomationType
 					if base == AutomationVTEmpty { base = AutomationVTVariant }
 					if base == AutomationVTArray|AutomationVTVariant {
-						variant, _ = ArrayWithBounds(nil, Empty())
+						variant = UnallocatedArrayWithDefault(Empty())
 					} else {
 						zero, err := zeroAutomationByRefVariant(base)
 						if err != nil { return nil, fmt.Errorf("initialize [out] ByRef argument %d: %w", i, err) }
