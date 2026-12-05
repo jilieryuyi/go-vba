@@ -1,3 +1,14 @@
+## 2026-12-05 — External transaction terminal-failure conformance
+
+- Added Session-level failure injection for a returned Commit error. The test asserts the error remains discoverable with `errors.Is`, the Host snapshot is unchanged, and lifecycle is Begin=1, Commit=1, Rollback=0, Close=1.
+- Added a post-Commit Close failure test. It asserts the close error is preserved while the already committed Host value/version remains published; no rollback or retry occurs.
+- Added a Commit-panic test whose fixture panics after publication to model an unknowable adapter outcome. The Session reports the unknown outcome, closes once, and does not issue Rollback or a second Commit.
+- Updated `docs/HOST_TRANSACTION_API.md` to distinguish implemented source behavior from pending production-adapter certification and Go 1.23 runtime verification.
+- The external conformance suite now has seven cases spanning Session success, VBA execution rollback, returned Commit failure, post-Commit Close failure, Commit panic, direct read-your-writes/atomic Commit, and stale-snapshot rejection.
+- These tests are committed but have not been executed locally. Prior GitHub Actions runs have failed without step/log metadata; do not infer a source-level failure or a passing test result.
+
+---
+
 ## 2026-12-05 — External Host transaction rollback conformance
 
 - Added `TestExternalHostAdapterSessionRollsBackWhenVBAExecutionFails`: the VBA procedure mutates its invocation-local ByRef cells and then raises a runtime error. The external adapter fixture verifies Host values remain unchanged and lifecycle counts are exactly Begin=1, Commit=0, Rollback=1, Close=1.
