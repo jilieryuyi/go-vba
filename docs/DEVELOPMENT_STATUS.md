@@ -10658,3 +10658,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Exposed `ErrHostArgumentCommitOutcomeUnknown` for ambiguous Commit outcomes. Definitive Commit errors are contractually atomic no-publication failures; Commit panics are classified as unknown and preserve error identity. All Commit attempts remain terminal, with no automatic retry or Rollback.
 - Commits: `4471969`, `1f4e98c`, `32b25b8`, `77fc36d`, `e4ef76c` (public API contract), `a3ec2bada60d1696f29a5696139b8c4111d01e04` (plan), `02158f845a20951afe788d048e94333ec2afe3d5` (devlog).
 - CI pending; no test pass is claimed.
+
+
+## 2026-12-05 — Final-location stale transaction conformance
+
+- Strengthened the external multi-location conflict regression by changing the second location after the first was staged. The test now asserts the earlier staged value/version never leaks, the competing write remains intact, exactly one Commit attempt occurs, and there is no publication or Rollback before one Close.
+- Commits: `b00f89e2aa7a5fa51db4eb403eb7723918410230` (test), `593a937b1f7ae758a735816436705f69c2342709` (plan), `72116d94b3457cda575c20b5ba4ed20da5a07e3f` (devlog).
+- CI pending; no test pass is claimed.
