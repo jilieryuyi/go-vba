@@ -150,6 +150,7 @@ type EvaluationContext struct {
 	externalObjectTypes      map[string]string
 	externalTypeDefinitions  map[string]typelib.Type
 	externalObjectBases      map[string]string
+	externalObjectInterfaces map[string][]string
 	externalSourceInterfaces map[string][]string
 	externalEnums            map[string]externalEnumRuntime
 	pendingCallSite          source.Span
