@@ -1,3 +1,12 @@
+## 2026-12-05 — Overlapping and disjoint transaction concurrency
+
+- Added `TestAtomicHostTransactionsWithOverlappingLocationsRejectStaleCommit`: two transactions begin from the same location version; the first commit publishes, and the second stale commit is rejected without overwriting the first result.
+- Added `TestAtomicHostTransactionsWithDisjointLocationsCanBothCommit`: transactions begun against separate locations both commit successfully, proving the fake coordinator does not impose a false whole-domain conflict.
+- Documented location-set conflict granularity in section 29 of `HOST_TRANSACTION_API.md`.
+- These deterministic tests validate the version-aware fake coordinator contract only. Real adapter lock scheduling, goroutine races, and stress behavior remain unverified; Actions has not provided usable Go test-step output.
+
+---
+
 ## 2026-12-05 — Snapshot isolation and mixed scalar/array atomicity
 
 - Upgraded the fake atomic coordinator to capture scalar values, array values, array metadata, and per-location versions at Begin. Transaction reads now use that immutable snapshot and preserve read-your-writes for staged scalar and array data.
