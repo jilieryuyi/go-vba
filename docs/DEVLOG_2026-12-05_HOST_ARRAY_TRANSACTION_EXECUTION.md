@@ -2,12 +2,13 @@
 
 ## Delivered
 
-Extended the Host transaction protocol with an optional array capability:
+Extended both the internal runtime and public Go API transaction protocols with an optional array capability:
 
 - `runtime.HostArgumentArrayTransaction`
 - `ReadArray(ctx, location)` returns the array value and complete declaration/storage metadata from one transaction snapshot.
 - `StageArray(ctx, location, value, metadata)` stages the array value and metadata as one logical replacement.
 - Existing scalar-only Host transaction implementations remain source-compatible because the array contract is optional.
+- Public adapters bridge `HostArgumentArrayTransaction` values and metadata without exposing internal runtime types. Array references with transaction descriptors now derive their canonical alias/storage identity from the cached transaction descriptor; optional leases are preserved only when actually implemented.
 
 The interpreter now routes Host array ByRef arguments through the transaction when a transaction descriptor is present:
 
@@ -24,6 +25,8 @@ A transaction that does not implement the optional array capability is rejected 
 
 - A ReDim Preserve operation updates the Host array value and metadata together in one transaction.
 - A failed transaction Commit rolls back both the array value and its metadata.
+- Mixed scalar and array ByRef arguments share one Begin / Commit / Rollback / Close lifecycle.
+- The public adapter bridge preserves array value, metadata, canonical identity, and opaque location handles.
 - Existing scalar transaction tests continue to exercise the scalar-only path.
 
 ## Contract requirements
