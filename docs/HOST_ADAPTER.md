@@ -107,3 +107,32 @@ Lease 只保证遵守同一逻辑 Host location 的协作式互斥；它不自�
 - **只要返回非 nil error（包括版本冲突），适配器就必须保证本次调用没有修改数组值与元数据。** 这不排除其他并发写入者在调用期间独立修改存储；适配器不能把并发写入伪装成自身修改，也不能在补偿时覆盖该并发结果。 解释器在当前版本化位置的 CAS 返回错误后不会使用旧 token 再做补偿；因为如果适配器先修改存储再返回错误，旧 token 可能已失效，盲目回滚既不可靠也可能覆盖并发更新。
 - 成功返回必须提供非空的新版本 token。若适配器在修改后无法提供 token，解释器会报告写回结果不确定，并将 Host 存储标记为可能不一致。
 - 无法满足“错误即未修改”保证的宿主引用，不应实现该可选版本化接口；应使用普通引用协议，并自行明确其 `Write` 的部分写入与补偿语义。
+
+
+## Host Adapter 一致性验收矩阵
+
+当前仓库的 Host ByRef 协议由解释器内部接口承载，以下矩阵作为实现和回归验收标准。新增 Host Adapter 时，应为每种底层存储实现对应的测试替身，并复用这些行为断言；不能只验证“调用成功”。
+
+| 能力域 | 必须验证的行为 | 关键回归测试 |
+|---|---|---|
+| Scalar ByRef | 单次读写、别名合并、写回失败、逆序补偿 | `host_procedure_transaction_test.go` |
+| Versioned Scalar | 初始 token 非空、CAS 冲突不覆盖外部更新、提交后 token 非空 | `host_argument_lease_test.go` |
+| Array ByRef | 声明元数据与值一致、ReDim/Erase 后元数据同步、补偿恢复 bounds | `host_procedure_repeated_redim_test.go` |
+| Versioned Array | 原子快照、CAS 失败不修改值/元数据、冲突时不使用旧 token 补偿 | `host_procedure_versioned_array_test.go` |
+| Lease | 稳定排序获取、逆序释放、别名只获取一次、panic/error 后继续清理 | `host_argument_lease_test.go` |
+| Capability composition | 同一逻辑 location 的不同 wrapper 可分别提供 Lease 与 Versioned 能力，但必须共享非空 transaction identity | `TestHostProcedureNegotiatesLeaseAndVersionedProviderAcrossDifferentAliases` |
+| Concurrent access | 多个独立 EvaluationContext 访问同一 Host location 时，Lease 必须保护整个 read/execute/write-back 区间 | `TestHostProcedureLeasePreventsLostUpdatesAcrossIndependentContexts`、`TestHostProcedureLeaseProtectsLocationWhenOnlyAliasProvidesLease` |
+| Failure aggregation | primary write、rollback、lease release 的 error/panic 全部可通过 errors.Is/As 追踪；释放不得短路 | `TestHostProcedureReportsInconsistentStorageWhenRollbackAndLeaseReleaseFail`、`TestAcquireHostArgumentLeasesAggregatesMultipleReleaseFailures` |
+
+### Adapter 实现验收原则
+
+1. **Location identity**：同一底层位置的 wrapper 必须返回相同且稳定的非空 identity；不同位置不得碰撞。
+2. **Alias interchangeability**：同 identity wrapper 的 Read/Write 必须指向同一逻辑位置；解释器只选择一个 staging/write-back wrapper。
+3. **Lease coverage**：Lease 可以由别名集合中的任意一个 wrapper 提供，但必须保护该 identity 对应的同一底层存储；Lease 必须覆盖读取、VBA 执行和写回/补偿。
+4. **Version domain**：Lease 与 Versioned provider 分属不同 wrapper 时，双方必须返回相同非空 transaction identity；CAS token 不得跨 location 使用。
+5. **Failure atomicity**：Versioned CAS 返回错误时，本次 CAS 不得修改值或元数据；普通 Write 则必须明确其补偿语义。
+6. **Cleanup completeness**：释放按 LIFO 执行；某个 release 返回错误或 panic，不得阻止剩余 release；错误链必须保留所有 cleanup failures。
+7. **Concurrency**：不同 Session/EvaluationContext 的串行化不能替代 Host 自身的同步。Host location 共享时必须由 Adapter 提供跨调用的互斥/版本控制。
+
+当前测试覆盖的是解释器内部协议与模拟 Adapter 的行为。要让第三方包直接复用同一套 Go 测试函数，还需要将 ByRef reference/lease/versioned 接口提升为稳定的公开 API；不能要求外部适配器导入 Go 的 `internal/runtime` 包。
+
