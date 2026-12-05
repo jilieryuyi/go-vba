@@ -9014,3 +9014,14 @@ Next: carry semantic element identity and rank metadata through procedure parame
 - CI lookup for the test commit currently returned no push workflow run; do not treat this as a passing test result.
 
 Next: trace array parameter binding for local ByRef aliases and Host argument leases; make parameter-declared Rank and element declaration identity survive binding and ReDim without changing the semantics of unconstrained arr() parameters. Then verify ReDim Preserve non-final-dimension bounds and failure atomicity.
+
+
+## 2026-12-05 — ReDim Preserve interpreter-level atomicity
+
+- Reviewed local procedure ByRef binding: array parameters already require declared array arguments, validate allocated Rank when the parameter declares dimensions, and check object/Enum/UDT element declaration identity before binding the caller's variable cell by reference. Host array metadata preflight separately validates rank and Enum/UDT identity. No duplicate parameter contract was added in this pass.
+- Reviewed runtime `Variant.ReDim`: Preserve already preflights allocation state, dimension count, every lower bound, and all non-final upper bounds before allocating; it then copies overlapping coordinates into a new value, leaving the source unchanged on failure.
+- Added an interpreter integration regression proving `ReDim Preserve` rejects a non-final-dimension upper-bound change while preserving the original array bounds, element value, and locked Rank metadata.
+- Commit: interpreter test `13112efabb4d902edc570695856d112648a07568`.
+- CI Run #7429 completed with failure, but the job returned `steps=null` and `logs_url=null`; this does not identify a test failure and does not establish test success. Verification remains unresolved.
+
+Next: investigate the failing CI runner/job without assuming a code failure; then strengthen local ByRef array parameter tests for unallocated dynamic arrays and declared Rank behavior. Continue auditing whether parameter contracts need a scoped Rank constraint distinct from the caller variable's own allocation Rank.
