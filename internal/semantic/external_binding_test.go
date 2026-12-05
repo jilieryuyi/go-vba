@@ -43,6 +43,13 @@ func TestBindExternalMemberCapturesDispatchSignature(t *testing.T) {
 		bound.LibraryName != "Automation" || bound.TypeName != "IWidget" {
 		t.Fatalf("unexpected bound descriptor: %#v", bound)
 	}
+	wantTypeIdentity := symbol.ExternalType.Identity(symbol.ExternalLibrary.Identity)
+	if bound.TypeIdentity.Key() != wantTypeIdentity.Key() {
+		t.Fatalf("declaring type identity = %#v, want %#v", bound.TypeIdentity, wantTypeIdentity)
+	}
+	if bound.TypeIdentity.Library.Key() != bound.LibraryIdentity {
+		t.Fatalf("declaring type library identity = %q, want %q", bound.TypeIdentity.Library.Key(), bound.LibraryIdentity)
+	}
 	// The descriptor owns its parameter slice and remains stable after the
 	// source metadata is changed.
 	symbol.ExternalMember.Parameters[0].Name = "changed"
