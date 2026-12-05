@@ -1,3 +1,11 @@
+## 2026-12-06 — Cross-project panic unwinding
+
+- [x] Cover panic propagation through caller and referenced-project procedure frames.
+- [x] Verify shared coordinator cleanup and Static storage persistence in both projects.
+- [ ] Continue auditing setup-time panic windows and coordinator misuse/concurrency invariants.
+
+---
+
 ## 2026-12-06 — Static panic-unwind regression
 
 - [x] Cover unexpected host panic while executing a Static Function.
