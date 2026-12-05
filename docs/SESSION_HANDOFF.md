@@ -1,3 +1,14 @@
+## 2026-12-05 — Dispatch-boundary malformed direction guard
+
+- `BuildExternalDispatchRequest` now rejects any non-empty parameter direction other than `in`, `out`, or `inout`. This closes the direct-binding bypass where callers can construct a semantic binding without first registering a validated Type Library snapshot.
+- Empty direction remains accepted for compatibility with existing incomplete metadata fixtures. The existing ByRef requirement for ordinary `[out]` and `[in,out]` parameters is unchanged.
+- Regression: `TestBuildExternalDispatchRequestRejectsInvalidParameterDirection`.
+- Commits: `7edb188adc0d16a43197fb7f55f4e38ed937ae69`, `2ba8ed5988e4709e5b72f7f3249e25303381eff8`.
+- No test pass is claimed. Latest observed Actions jobs failed before runner allocation (runner_id=0, no steps).
+- Next: mirror the guard in semantic binding and unify the three validation layers' test matrix.
+
+---
+
 ## 2026-12-05 — HRESULT-only external dispatch error mapping
 
 - Added TestExternalHRESULTErrorMapsIntoVBAHandler with an external dispatch adapter returning runtime.NewHRESULTError(-2147352571, cause), the signed DISP_E_TYPEMISMATCH HRESULT.
