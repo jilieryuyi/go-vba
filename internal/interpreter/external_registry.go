@@ -34,6 +34,7 @@ type pendingExternalObjectType struct {
 	name             string
 	baseType         string
 	sourceInterfaces []string
+	interfaceBases  []string
 	definition       typelib.Type
 }
 
@@ -116,16 +117,27 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 	typeKey := normalizeIdentifier(typeName)
 	memberKey := normalizeIdentifier(memberName)
 	invokeKey := string(invokeKind)
+	requestedIdentity := ""
+	if identityProvider, ok := object.(ExternalTypeIdentityProvider); ok {
+		requestedIdentity = strings.TrimSpace(identityProvider.VBATypeIdentity())
+	}
+	// Breadth-first traversal gives the directly declared interface priority,
+	// then follows implemented interfaces in Type Library declaration order.
+	// This supports multiple inherited interfaces without making map iteration
+	// order observable in member resolution.
+	queue := []string{typeKey}
 	visited := make(map[string]bool)
-	for typeKey != "" && !visited[typeKey] {
-		visited[typeKey] = true
-		invocations := c.externalMembers[typeKey][memberKey]
+	for len(queue) > 0 {
+		currentKey := queue[0]
+		queue = queue[1:]
+		if currentKey == "" || visited[currentKey] {
+			continue
+		}
+		visited[currentKey] = true
+		invocations := c.externalMembers[currentKey][memberKey]
 		if len(invocations) > 0 {
 			var selected *semantic.BoundExternalMember
-			requestedIdentity := ""
-			if identityProvider, ok := object.(ExternalTypeIdentityProvider); ok {
-				requestedIdentity = strings.TrimSpace(identityProvider.VBATypeIdentity())
-			}
+			ambiguous := false
 			for _, candidate := range invocations {
 				if string(candidate.Member.InvokeKind) != invokeKey {
 					continue
@@ -138,18 +150,24 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 					continue
 				}
 				if selected != nil && externalBoundTypeIdentity(selected) != candidateIdentity {
-					// A name-only host cannot safely choose between declarations
-					// from different libraries. Refuse ambiguous dispatch.
-					selected = nil
+					ambiguous = true
 					break
 				}
 				selected = candidate
 			}
-			if selected != nil {
+			if selected != nil && !ambiguous {
 				return selected
 			}
+			if ambiguous {
+				// Do not fall through to a base interface when the current
+				// declaration itself is ambiguous for this host.
+				return nil
+			}
 		}
-		typeKey = normalizeIdentifier(c.externalObjectBases[typeKey])
+		if base := normalizeIdentifier(c.externalObjectBases[currentKey]); base != "" {
+			queue = append(queue, base)
+		}
+		queue = append(queue, c.externalObjectInterfaces[currentKey]...)
 	}
 	return nil
 }
@@ -790,6 +808,25 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				if externalType.Kind == typelib.KindCoClass && strings.TrimSpace(externalType.DefaultInterface) != "" {
 					baseType = externalType.DefaultInterface
 				}
+				interfaceBases := make([]string, 0, len(externalType.ImplementedInterfaces))
+				seenBases := make(map[string]bool)
+				for _, implemented := range externalType.ImplementedInterfaces {
+					reference := implemented.Reference
+					baseKey := normalizeIdentifier(reference.Name)
+					baseType := typeLibraryTypes[baseKey]
+					if baseKey == "" || baseType == nil ||
+						(baseType.Kind != typelib.KindInterface && baseType.Kind != typelib.KindDispatch) {
+						return fmt.Errorf("external type library registration: %s implements invalid interface %q", externalType.Name, reference.Name)
+					}
+					if reference.Library != nil && reference.Library.Key() != library.Identity.Key() {
+						return fmt.Errorf("external type library registration: %s implements external interface %q from %q; register the referenced library separately before this library", externalType.Name, reference.Name, reference.Library.Key())
+					}
+					if seenBases[baseKey] {
+						return fmt.Errorf("external type library registration: %s repeats implemented interface %s", externalType.Name, reference.Name)
+					}
+					seenBases[baseKey] = true
+					interfaceBases = append(interfaceBases, baseKey)
+				}
 				sourceInterfaces := make([]string, 0, len(externalType.SourceInterfaces))
 				seenSources := make(map[string]bool)
 				for _, sourceName := range externalType.SourceInterfaces {
@@ -812,7 +849,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				}
 				pendingObjectTypes = append(pendingObjectTypes, pendingExternalObjectType{
 					key: key, name: externalType.Name, baseType: normalizeIdentifier(baseType),
-					sourceInterfaces: sourceInterfaces, definition: *definition,
+					sourceInterfaces: sourceInterfaces, interfaceBases: interfaceBases, definition: *definition,
 				})
 			}
 			for memberIndex := range externalType.Members {
@@ -944,6 +981,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		if current.externalObjectBases == nil {
 			current.externalObjectBases = make(map[string]string)
 		}
+		if current.externalObjectInterfaces == nil {
+			current.externalObjectInterfaces = make(map[string][]string)
+		}
 		if current.externalSourceInterfaces == nil {
 			current.externalSourceInterfaces = make(map[string][]string)
 		}
@@ -952,6 +992,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			current.externalTypeDefinitions[item.key] = *item.definition.Clone()
 			if item.baseType != "" {
 				current.externalObjectBases[item.key] = item.baseType
+			}
+			if len(item.interfaceBases) > 0 {
+				current.externalObjectInterfaces[item.key] = append([]string(nil), item.interfaceBases...)
 			}
 			if len(item.sourceInterfaces) > 0 {
 				current.externalSourceInterfaces[item.key] = append([]string(nil), item.sourceInterfaces...)
