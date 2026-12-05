@@ -11377,3 +11377,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added regressions for member ordering, declaring identities, duplicate names, property accessor preservation, lookup filtering, local/external alias chains, and alias cycles.
 - Commits: `1593a77d` (member projection), `24c397b0` (Alias-aware inheritance), `acb9bedb` (member tests), `85f3f049` (Alias tests).
 - Verification pending; no local Go test execution is claimed.
+
+
+## 2026-12-06 — Deterministic interface member binding
+
+- Added `InterfaceMemberQuery`, `ResolveInterfaceMemberCandidates`, and `ResolveInterfaceMember` for binding by case-insensitive name, optional DISPID, and optional exact InvokeKind.
+- Unique resolution is required; missing and ambiguous lookups return errors rather than silently preferring derived declarations.
+- Added `ValidateInterfaceMemberFamilies` to validate accessor groups within each declaring interface: legal property/method InvokeKinds, consistent accessor DISPIDs, and no duplicate accessor invocation kinds.
+- Inherited declarations remain independently addressable by their declaring TypeIdentity; the validator does not merge same-named members across inheritance boundaries.
+- Added tests for ambiguity, combined name/DISPID/InvokeKind resolution, property Put selection, valid Get/Put/PutRef families, conflicting DISPIDs, duplicate accessors, and invalid queries.
+- Commits: `aa10d606` (binding API), `e601fcaa` (tests).
+- Verification pending; no local Go test execution is claimed.
