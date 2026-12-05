@@ -3066,3 +3066,63 @@ func TestHostMissingOptionalArgumentRejectsReferenceBeforeHostCallbacks(t *testi
 		t.Fatalf("omitted Optional argument touched Host storage: writes=%d events=%#v", reference.writes, events)
 	}
 }
+
+
+type failingReadHostArgumentReference struct {
+	identity string
+	readErr error
+	identityCalls int
+	readCalls int
+	writeCalls int
+}
+
+func (r *failingReadHostArgumentReference) Read() (runtime.Variant, error) {
+	r.readCalls++
+	return runtime.Variant{}, r.readErr
+}
+
+func (r *failingReadHostArgumentReference) Write(runtime.Variant) error {
+	r.writeCalls++
+	return nil
+}
+
+func (r *failingReadHostArgumentReference) ArgumentReferenceIdentity() string {
+	r.identityCalls++
+	return r.identity
+}
+
+func TestHostProcedureRestoresModuleAndInvocationStateAfterReadFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostContextRestore",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Touch", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	previousModule := ctx.currentModule
+	readFailure := errors.New("Host read failed")
+	reference := &failingReadHostArgumentReference{identity: "read-failure-location", readErr: readFailure}
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostContextRestore", "Touch", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, readFailure) {
+		t.Fatalf("invoke error = %v, want Host read failure", err)
+	}
+	if ctx.currentModule != previousModule {
+		t.Fatal("current module was not restored after Host read failure")
+	}
+	if ctx.hostArgumentInvocationActive {
+		t.Fatal("Host invocation reentrancy guard remained active after Host read failure")
+	}
+	if reference.identityCalls != 1 || reference.readCalls != 1 || reference.writeCalls != 0 {
+		t.Fatalf("Host callback counts identity/read/write = %d/%d/%d, want 1/1/0",
+			reference.identityCalls, reference.readCalls, reference.writeCalls)
+	}
+}
