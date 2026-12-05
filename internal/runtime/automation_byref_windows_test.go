@@ -174,3 +174,79 @@ func TestNativeAutomationDispatchByRefRejectsNonNativeObject(t *testing.T) {
 	}
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeAutomationSafeArrayByRefReplacesPointerAndWritesBack(t *testing.T) {
+	initial := AutomationValue{
+		VARTYPE: AutomationVTArray|AutomationVTVariant,
+		Value: []AutomationValue{{VARTYPE:AutomationVTI4, Value:int32(1)}, {VARTYPE:AutomationVTBSTR, Value:"old"}},
+		Bounds: []ArrayBound{{Lower:-2, Upper:-1}},
+	}
+	cell, err := NewAutomationReferenceCell("safearray-byref-test", initial)
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTArray|AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	var written Variant
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	argument.SetWriteback(func(value Variant) error { written = value.Clone(); return nil })
+	if argument.VARTYPE() != (AutomationVTArray|AutomationVTVariant)|AutomationVTByRef {
+		t.Fatalf("VARTYPE = %#x, want VT_ARRAY|VT_VARIANT|VT_BYREF", argument.VARTYPE())
+	}
+	cellPointer := argument.Pointer()
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(cellPointer)), 8)
+	oldPointer := uintptr(binary.LittleEndian.Uint64(storage))
+	if oldPointer == 0 { t.Fatal("initial SAFEARRAY pointer is NULL") }
+
+	// A conforming [in,out] SAFEARRAY** callee destroys the previous array
+	// when replacing it, then stores a newly owned SAFEARRAY pointer.
+	hr, _, _ := procSafeArrayDestroy.Call(oldPointer)
+	if int32(uint32(hr)) < 0 { t.Fatalf("destroy initial SAFEARRAY: HRESULT %#x", uint32(hr)) }
+	var replacementScope AutomationResourceScope
+	replacementValue := AutomationValue{
+		VARTYPE: AutomationVTArray|AutomationVTVariant,
+		Value: []AutomationValue{{VARTYPE:AutomationVTI4, Value:int32(42)}, {VARTYPE:AutomationVTBSTR, Value:"replacement"}},
+		Bounds: []ArrayBound{{Lower:5, Upper:6}},
+	}
+	replacement, err := BuildNativeAutomationSafeArray(replacementValue, &replacementScope)
+	if err != nil { t.Fatal(err) }
+	newPointer, err := replacement.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	binary.LittleEndian.PutUint64(storage, uint64(newPointer))
+
+	if err := argument.Sync(); err != nil { t.Fatal(err) }
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	if value.VARTYPE != AutomationVTArray|AutomationVTVariant || len(value.Value.([]AutomationValue)) != 2 {
+		t.Fatalf("reference cell after replacement = %#v", value)
+	}
+	if got := value.Bounds[0]; got != (ArrayBound{Lower:5, Upper:6}) {
+		t.Fatalf("replacement bounds = %#v, want {5,6}", got)
+	}
+	if got := value.Value.([]AutomationValue)[0].Value.(int32); got != 42 {
+		t.Fatalf("replacement first element = %d, want 42", got)
+	}
+	got, err := written.Array()
+	if err != nil { t.Fatalf("caller writeback array: %v", err) }
+	if len(got) != 2 { t.Fatalf("caller writeback length = %d, want 2", len(got)) }
+	if err := argument.Sync(); err != nil { t.Fatalf("second Sync should be safe: %v", err) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if argument.Pointer() != 0 { t.Fatal("SAFEARRAY** cell remains allocated after scope close") }
+}
+
+func TestNativeAutomationSafeArrayByRefNullRoundTrip(t *testing.T) {
+	initial := AutomationValue{VARTYPE:AutomationVTArray|AutomationVTVariant, Value:[]AutomationValue{}}
+	cell, err := NewAutomationReferenceCell("safearray-byref-null", initial)
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTArray|AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	if got := binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)); got != 0 {
+		t.Fatalf("empty SAFEARRAY pointer = %#x, want NULL", got)
+	}
+	if err := argument.Sync(); err != nil { t.Fatal(err) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
