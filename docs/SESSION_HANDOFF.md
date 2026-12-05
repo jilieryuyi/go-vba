@@ -1,3 +1,13 @@
+## 2026-12-05 — Do precondition Resume recovery
+
+- Refactored Do execution into `executeDo` and `executeDoIteration`, so a failed precondition can be retried without entering the body twice or re-evaluating the precondition through a recursive restart.
+- A precondition runtime error now installs a loop continuation: plain `Resume` retries the precondition and enters one iteration only if it succeeds; `Resume Next` skips the Do statement.
+- Added `TestOnErrorResumeRetriesDoPreConditionBeforeExecutingBody` and `TestOnErrorResumeNextSkipsDoAfterPreConditionFailure`.
+- Commits: runtime `ffbeb483c8f98997d651495adb371d120e988a27`; tests `9740cf6d9e4a3a6e32674baac67c32ff09e0cc47`.
+- Validation: source and regression tests are committed; no Go test execution has been confirmed. Run `go test ./internal/interpreter` and the full suite before marking this change verified.
+- Next: audit continuation composition for nested Do/For Each loops, especially Exit Do/Exit For during resumed execution.
+---
+
 ## 2026-12-05 — Do postcondition Resume retries condition, not body
 
 - Fixed `executeDo` when a Do Loop postcondition raises a runtime error after the body has completed. It now installs a loop continuation: `Resume` re-evaluates the failed postcondition and starts another iteration only when the condition requires it; `Resume Next` treats the failed postcondition as skipped and exits the Do statement.
