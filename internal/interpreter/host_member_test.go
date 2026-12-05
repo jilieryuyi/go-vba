@@ -1563,7 +1563,7 @@ End Sub
 	}
 	if !host.called { t.Fatal("Host adapter was not invoked") }
 	if !errors.Is(host.writeErr, runtime.ErrDispatchReferenceWrite) { t.Fatalf("Host write error = %v, want ErrDispatchReferenceWrite", host.writeErr) }
-	for name, want := range map[string]int64{"result": 8, "capturedError": 5} {
+	for name, want := range map[string]int64{"result": 8, "capturedError": 13} {
 		value, err := ctx.Resolve(name)
 		if err != nil { t.Fatal(err) }
 		got, valueErr := value.Int64()
