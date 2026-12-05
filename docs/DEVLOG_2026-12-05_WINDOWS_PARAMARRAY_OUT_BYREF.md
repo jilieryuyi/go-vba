@@ -44,3 +44,7 @@ Pure `[out]` dispatch now uses the uninitialized path. This makes `SAFEARRAY**` 
 Added a Windows regression asserting the `[out] SAFEARRAY**` cell is non-NULL as an address but contains a NULL SAFEARRAY pointer.
 
 Commits: 10631428 (allocator split), 72e6d99c (dispatch integration and alias seeding), b436cb19 (SAFEARRAY** regression), bbd49bd0 (unallocated array descriptor).
+
+The SAFEARRAY** regression was strengthened: the caller reference deliberately contains a BSTR even though the formal is `SAFEARRAY**`. The pure `[out]` path must still succeed and present a NULL native SAFEARRAY pointer, proving it does not inspect or marshal stale caller storage.
+
+Commit: cb8d7e30.
