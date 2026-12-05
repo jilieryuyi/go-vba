@@ -13,10 +13,12 @@ import (
 // the invocation layer can close it exactly once without rollback or use.
 func TestExternalSessionClosesPartialHostTransactionWhenBeginFails(t *testing.T) {
 	beginErr := errors.New("host snapshot initialization failed")
+	closeErr := errors.New("partial transaction close failed")
 	store := &conformanceStore{
 		values: map[string]govba.Value{"doc:cell:A1": govba.Long(7)},
 		versions: map[string]uint64{"doc:cell:A1": 1},
 		beginErr: beginErr,
+		closeErr: closeErr,
 	}
 	coordinator := &conformanceCoordinator{store: store}
 	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
@@ -45,6 +47,9 @@ End Sub`
 	)
 	if !errors.Is(err, beginErr) {
 		t.Fatalf("invocation error = %v, want Begin error %v", err, beginErr)
+	}
+	if !errors.Is(err, closeErr) {
+		t.Fatalf("invocation error = %v, want partial Close error %v to remain discoverable", err, closeErr)
 	}
 
 	store.mu.Lock()
