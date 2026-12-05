@@ -23,7 +23,6 @@ func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []Ho
 	descriptors := make(map[int]runtime.HostArgumentTransactionDescriptor)
 	var coordinatorID, domain string
 	coordinatorIdentityChecked := false
-	var locationByIdentity = make(map[string]runtime.HostArgumentTransactionLocation)
 	hasTransaction := false
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 || parameterIndex >= len(parameters) || parameters[parameterIndex] == nil ||
@@ -68,13 +67,6 @@ func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []Ho
 			coordinatorID, domain = descriptor.CoordinatorID, descriptor.DomainIdentity
 		} else if descriptor.CoordinatorID != coordinatorID || descriptor.DomainIdentity != domain {
 			return nil, fmt.Errorf("%w: one VBA invocation cannot span multiple Host transaction coordinators or domains", ErrUnsupportedArgument)
-		}
-		if previous, exists := locationByIdentity[descriptor.Location.Identity]; exists {
-			if !reflect.DeepEqual(previous.Handle, descriptor.Location.Handle) {
-				return nil, fmt.Errorf("%w: aliased Host transaction location %q has inconsistent opaque handles", ErrUnsupportedArgument, descriptor.Location.Identity)
-			}
-		} else {
-			locationByIdentity[descriptor.Location.Identity] = descriptor.Location
 		}
 		descriptors[inputIndex] = descriptor
 	}
