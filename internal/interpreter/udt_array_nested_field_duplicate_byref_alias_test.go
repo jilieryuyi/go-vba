@@ -49,18 +49,7 @@ func TestDuplicateNestedUDTArrayFieldByRefAliasesSurviveForwarding(t *testing.T)
 		"ContainerRecord", ctx.userTypeIdentity("ContainerRecord"),
 		map[string]runtime.Variant{"Payload": leaf},
 	)
-	array, err := runtime.NewArrayWithBoundsAndDefault(
-		[]runtime.ArrayBound{{Lower: 0, Upper: 0}},
-		runtime.UserDefinedValueWithIdentity("ContainerRecord", ctx.userTypeIdentity("ContainerRecord"), map[string]runtime.Variant{
-			"Payload": runtime.UserDefinedValueWithIdentity("LeafRecord", ctx.userTypeIdentity("LeafRecord"), map[string]runtime.Variant{"Value": runtime.Long(0)}),
-		}),
-	)
-	if err != nil {
-		t.Fatalf("create UDT array: %v", err)
-	}
-	if err := array.SetArrayAt([]int64{0}, container); err != nil {
-		t.Fatalf("initialize UDT array element: %v", err)
-	}
+	array := runtime.Array([]runtime.Variant{container})
 	state := ctx.modules[normalizeIdentifier(module.Name)]
 	arrayCell, err := state.variables.findVariable("records")
 	if err != nil {
