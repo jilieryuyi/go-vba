@@ -1,3 +1,14 @@
+## 2026-12-06 — Distinguish object mutation from ByVal slot rebinding
+
+- Extended `TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference`: the nested ByRef procedure now increments `value.Value` from 41 to 42 before assigning `Nothing` to its parameter.
+- The outer procedure asserts its own ByVal slot is Nothing after the nested call. The caller asserts its reference still points to the object and sees Value=42.
+- This explicitly verifies the two separate VBA semantics in one scenario: object-instance mutation is shared across copied object references; rebinding the outer ByVal reference slot through nested ByRef does not replace the caller's variable.
+- Devlog updated in `docs/devlog/DEVLOG_2026-12-06_BYVAL_TO_BYREF_NESTED_FORWARDING.md`.
+- Commits: test `13594bd8`, devlog `27a948fc`. The test is still unverified: previous Actions jobs never initialized a runner, and no local Go test/gofmt/vet execution was available.
+- Next: once a runner is assigned, run the targeted test and full CI gates. Continue with interface-typed ByVal parameters and object/Variant boundary coverage after this regression is validated.
+
+---
+
 ## 2026-12-06 — Strengthened nested ByVal-to-ByRef regression
 
 - Strengthened `TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference`: the outer procedure now records whether its ByVal local parameter became `Nothing` after forwarding it to the nested ByRef procedure. The caller independently asserts its original object reference remains intact and its field remains 41.
