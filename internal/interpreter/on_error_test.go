@@ -2285,3 +2285,45 @@ func TestPushLoopContinuationComposesInnerBeforeOuter(t *testing.T) {
 		t.Fatalf("continuation order = %v; want [inner outer]", order)
 	}
 }
+
+
+func TestPushLoopContinuationPreservesOuterAfterInnerRearmsOnFault(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var order []string
+	innerCalls := 0
+	outerCalls := 0
+	var inner func(bool) error
+	inner = func(skipFault bool) error {
+		innerCalls++
+		order = append(order, "inner")
+		if innerCalls == 1 {
+			ctx.pushLoopContinuation(inner)
+			return errors.New("inner continuation retry fault")
+		}
+		return nil
+	}
+	ctx.pushLoopContinuation(inner)
+	ctx.pushLoopContinuation(func(skipFault bool) error {
+		outerCalls++
+		order = append(order, "outer")
+		return nil
+	})
+	if err := ctx.resumeLoopContinuation(false); err == nil || err.Error() != "inner continuation retry fault" {
+		t.Fatalf("first continuation execution error = %v; want inner retry fault", err)
+	}
+	if outerCalls != 0 {
+		t.Fatalf("outer continuation ran %d times before inner retry completed", outerCalls)
+	}
+	if ctx.resumeLoopContinuation == nil {
+		t.Fatal("inner retry fault lost the re-armed continuation chain")
+	}
+	if err := ctx.resumeLoopContinuation(false); err != nil {
+		t.Fatalf("second continuation execution: %v", err)
+	}
+	if innerCalls != 2 || outerCalls != 1 {
+		t.Fatalf("inner calls = %d, outer calls = %d; want 2 and 1", innerCalls, outerCalls)
+	}
+	if len(order) != 3 || order[0] != "inner" || order[1] != "inner" || order[2] != "outer" {
+		t.Fatalf("continuation order = %v; want [inner inner outer]", order)
+	}
+}
