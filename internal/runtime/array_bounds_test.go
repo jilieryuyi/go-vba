@@ -357,3 +357,31 @@ func TestReDimPreserveCopiesMultidimensionalRowsWithoutAliasing(t *testing.T) {
 		t.Fatalf("new element default field = %v, want 7", defaultField)
 	}
 }
+
+
+func TestParamArrayIsAlwaysZeroBasedAndUsesEmptyElementDefault(t *testing.T) {
+	values := []Variant{Long(10), String("twenty")}
+	packed := ParamArray(values)
+	bounds, err := packed.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (ArrayBound{Lower: 0, Upper: 1}) {
+		t.Fatalf("ParamArray bounds = %#v, want 0 To 1", bounds)
+	}
+	defaultValue, err := packed.ArrayElementDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if defaultValue.Kind() != EmptyKind {
+		t.Fatalf("ParamArray element default = %v, want Empty", defaultValue.Kind())
+	}
+	values[0] = Long(99)
+	first, err := packed.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := first.Int64(); got != 10 {
+		t.Fatalf("ParamArray first element = %v, want defensive copy 10", first)
+	}
+}
