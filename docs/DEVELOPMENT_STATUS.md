@@ -9702,3 +9702,9 @@
 - Added parsed-source integration coverage for a Type Library method with ReturnType Long and a reserved [out, retval] slot.
 - The adapter receives retval as metadata-only Missing with no caller reference and returns the function result through InvokeDispatch; VBA receives the returned Variant value.
 - Test execution remains unverified because Actions jobs fail before runner allocation.
+## 2026-12-05 — Automation retval contract and return type metadata
+
+- DispatchRequest now carries the Type Library member ReturnType for host-side result marshaling.
+- [out, retval] is reserved metadata; the DispatchMemberInvoker return Variant is the VBA function result.
+- Type Library validation rejects duplicate retval slots and retval parameters that are not required [out] parameters.
+- Added unit and parsed-source integration regressions; execution remains unverified due to Actions runner startup failures.
