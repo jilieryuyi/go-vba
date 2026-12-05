@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -91,6 +92,7 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 			HasDefault:                    parameter.HasDefault,
 			ParameterType:                 parameter.Type,
 			ParameterTypeLibraryIdentity: externalTypeLibraryIdentity(parameter.TypeLibrary),
+			AutomationType:                externalAutomationVARTYPE(parameter),
 			ParamFlags:                    parameter.ParamFlags,
 			HasParamFlags:                 parameter.HasParamFlags,
 			IsLCID:                        parameter.IsLCID,
@@ -249,4 +251,42 @@ func TestBuildExternalDispatchRequestPreservesFunctionReturnType(t *testing.T) {
 	request, err := BuildExternalDispatchRequest(&semantic.BoundExternalMember{Member: member}, nil)
 	if err != nil { t.Fatal(err) }
 	if request.ReturnType != "Long" { t.Fatalf("dispatch return type = %q, want Long", request.ReturnType) }
+}
+
+
+// externalAutomationVARTYPE maps only intrinsic Automation type names whose
+// VARTYPE is unambiguous without resolving another type-library definition.
+// Qualified and user-defined types deliberately remain unspecified.
+func externalAutomationVARTYPE(parameter typelib.Parameter) runtime.AutomationVARTYPE {
+	if parameter.TypeLibrary != nil {
+		return runtime.AutomationVTEmpty
+	}
+	switch strings.ToLower(strings.TrimSpace(parameter.Type)) {
+	case "variant":
+		return runtime.AutomationVTVariant
+	case "integer":
+		return runtime.AutomationVTI2
+	case "long":
+		return runtime.AutomationVTI4
+	case "longlong":
+		return runtime.AutomationVTI8
+	case "byte":
+		return runtime.AutomationVTUI1
+	case "boolean":
+		return runtime.AutomationVTBool
+	case "single":
+		return runtime.AutomationVTR4
+	case "double":
+		return runtime.AutomationVTR8
+	case "currency":
+		return runtime.AutomationVTCurrency
+	case "date":
+		return runtime.AutomationVTDate
+	case "string":
+		return runtime.AutomationVTBSTR
+	case "object", "idispatch":
+		return runtime.AutomationVTDispatch
+	default:
+		return runtime.AutomationVTEmpty
+	}
 }
