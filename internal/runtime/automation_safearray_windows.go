@@ -27,8 +27,9 @@ type nativeSAFEARRAYBOUND struct {
 // NativeAutomationSafeArray owns a SAFEARRAY(VARIANT). The portable value
 // model uses row-major element order; COM bounds are translated at the edge.
 type NativeAutomationSafeArray struct {
-	pointer uintptr
-	closed  bool
+	pointer  uintptr
+	closed   bool
+	resource *AutomationResource
 }
 
 // BuildNativeAutomationSafeArray creates and populates a native SAFEARRAY.
@@ -71,10 +72,12 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 		return nil, fmt.Errorf("SafeArrayCreate returned NULL")
 	}
 	result := &NativeAutomationSafeArray{pointer: pointer}
-	if _, err := scope.Own(result.Close); err != nil {
+	resource, err := scope.Own(result.Close)
+	if err != nil {
 		_ = result.Close()
 		return nil, err
 	}
+	result.resource = resource
 	for flatIndex, item := range items {
 		indices := safeArrayIndices(flatIndex, value.Bounds)
 		var native nativeVARIANTARGLayout
@@ -108,6 +111,23 @@ func safeArrayIndices(flat int, bounds []ArrayBound) []int32 {
 		indices[dimension] = int32(bounds[dimension].Lower + int64(offset))
 	}
 	return indices
+}
+
+// TransferToVariant transfers destruction responsibility to VariantClear.
+func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
+	if array == nil || array.closed || array.pointer == 0 {
+		return 0, fmt.Errorf("SAFEARRAY is nil or closed")
+	}
+	if array.resource == nil {
+		return 0, fmt.Errorf("SAFEARRAY is not registered with an Automation resource scope")
+	}
+	if err := array.resource.Disown(); err != nil {
+		return 0, err
+	}
+	pointer := array.pointer
+	array.pointer = 0
+	array.closed = true
+	return pointer, nil
 }
 
 // Pointer returns the SAFEARRAY pointer for a synchronous Automation call.
