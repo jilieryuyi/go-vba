@@ -217,11 +217,63 @@ func cloneVBAUDTLayout(layout *VBAUDTLayout, active map[*VBAUDTLayout]bool) (VBA
 	return cloned, nil
 }
 
+// validateVBAUDTLayoutSnapshot revalidates public layout metadata at each codec
+// boundary. VBAUDTLayout is intentionally a value type with exported fields;
+// callers can mutate it after construction, so constructor validation alone
+// cannot protect later byte slicing and copying. Aggregate tail padding is
+// preserved when it is larger than the final occupied field.
+func validateVBAUDTLayoutSnapshot(layout VBAUDTLayout, active map[*VBAUDTLayout]bool) (VBAUDTLayout, error) {
+	if layout.Size < 1 || layout.Size > 1<<24 {
+		return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s: invalid record size %d", layout.Name, layout.Size)
+	}
+	for i := range layout.Fields {
+		field := &layout.Fields[i]
+		if field.Nested != nil {
+			if active[field.Nested] {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: recursive nested layout", layout.Name, field.Name)
+			}
+			active[field.Nested] = true
+			child, err := validateVBAUDTLayoutSnapshot(*field.Nested, active)
+			delete(active, field.Nested)
+			if err != nil {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, err)
+			}
+			field.Nested = &child
+		}
+		if field.ArrayElementNested != nil {
+			if active[field.ArrayElementNested] {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: recursive nested array element layout", layout.Name, field.Name)
+			}
+			active[field.ArrayElementNested] = true
+			child, err := validateVBAUDTLayoutSnapshot(*field.ArrayElementNested, active)
+			delete(active, field.ArrayElementNested)
+			if err != nil {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s array element: %w", layout.Name, field.Name, err)
+			}
+			field.ArrayElementNested = &child
+		}
+	}
+	validated, err := NewVBAUDTLayout(layout.Name, layout.Fields)
+	if err != nil {
+		return VBAUDTLayout{}, err
+	}
+	if layout.Size < validated.Size {
+		return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s: declared record size %d is smaller than occupied field extent %d", layout.Name, layout.Size, validated.Size)
+	}
+	validated.Size = layout.Size
+	return validated, nil
+}
+
 // Encode serializes field values into the validated UDT byte layout. Field
 // lookup is case-insensitive; omitted fields are rejected rather than silently
 // emitting a zero value. Explicit gaps remain zero-filled.
 func (layout VBAUDTLayout) Encode(values map[string]runtime.Variant) ([]byte, error) {
-	if layout.Size < 1 || len(layout.Fields) == 0 {
+	var err error
+	layout, err = validateVBAUDTLayoutSnapshot(layout, make(map[*VBAUDTLayout]bool))
+	if err != nil {
+		return nil, err
+	}
+	if len(layout.Fields) == 0 {
 		return nil, fmt.Errorf("VBA UDT: invalid or empty layout")
 	}
 	byName := make(map[string]runtime.Variant, len(values))
@@ -294,7 +346,12 @@ func (layout VBAUDTLayout) Encode(values map[string]runtime.Variant) ([]byte, er
 // Decode reads the supported scalar fields from one UDT byte record. Extra
 // trailing bytes are ignored so callers can pass a larger Random record.
 func (layout VBAUDTLayout) Decode(data []byte) (map[string]runtime.Variant, error) {
-	if layout.Size < 1 || len(layout.Fields) == 0 {
+	var err error
+	layout, err = validateVBAUDTLayoutSnapshot(layout, make(map[*VBAUDTLayout]bool))
+	if err != nil {
+		return nil, err
+	}
+	if len(layout.Fields) == 0 {
 		return nil, fmt.Errorf("VBA UDT: invalid or empty layout")
 	}
 	if len(data) < layout.Size {
