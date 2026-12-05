@@ -59,6 +59,7 @@ type VariableDescriptor struct {
 }
 
 // FunctionDescriptor represents a FUNCDESC entry.
+type FunctionDescriptor struct {
 	Name              string
 	Kind              MemberKind
 	InvokeKind        InvokeKind
