@@ -9442,3 +9442,9 @@
 - Added successful array-first/scalar-second mixed transaction coverage. Expected order: Begin → ReadArray → Read → StageArray → Stage → Commit → Close. Both values publish atomically and both location versions advance exactly once.
 - Commit: `19f764e476ec8defa4e9b4dae042d90792af70b5`.
 - Tests are committed; Go 1.23 execution remains pending until Actions exposes real job steps/logs.
+
+
+## 2026-12-05 — CI runner startup remains unresolved
+
+- Workflow for `19f764e476ec8defa4e9b4dae042d90792af70b5` concluded failure in approximately two seconds; its job had no steps, runner_id=0, and no downloadable logs (BlobNotFound).
+- Requested a rerun of that failed Go 1.23 job. This does not validate or invalidate the new tests; execution evidence is still absent.
