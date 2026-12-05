@@ -11752,3 +11752,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Reviewed existing Property Let/Set atomicity suites; they already cover ByRef value-binding failure, required-index preflight, and multi-index non-writeback. Avoided duplicating those tests.
 - Test commit: `fb4cee70`; devlog: `docs/devlog/DEVLOG_2026-12-06_HOST_NAMED_PREFLIGHT_CALLBACKS.md`.
 - Verification remains pending: no local Go test output or successful CI run is confirmed.
+
+
+## 2026-12-06 — Host invocation context restoration
+
+- Added a Host ByRef Read-failure regression asserting that the prior `currentModule` is restored and the Host invocation reentrancy guard is cleared.
+- Asserted callback cardinality: identity and Read exactly once, Write never after a failed Read.
+- Reviewed Host invocation lifecycle and confirmed the temporary module context is guarded by a defer before subsequent fallible operations.
+- Test commit: `3b5e65c6`; devlog: `docs/devlog/DEVLOG_2026-12-06_HOST_CONTEXT_RESTORE.md`.
+- Verification remains pending: no local Go test output or successful CI run is confirmed.
