@@ -1,3 +1,11 @@
+## 2026-12-06 — Semantic Enum member value resolution
+
+- Added `ProjectScopes.ResolveEnumMemberValue(moduleName, enumName, memberName)` to connect Enum symbol lookup with compile-time constant evaluation.
+- Supports explicit expressions, implicit ordinal progression, case-insensitive names, and imported declarations evaluated in their original module scope.
+- Regression tests cover local values and imported Enum members depending on a Private constant in the declaring module.
+- Commits: implementation `19af7f9a`; tests `4d3bcbc3`; devlog `f81b710f`.
+- Go tests not run locally; CI verification pending.
+
 ## 2026-12-06 — Provider-backed Enum constant resolution
 
 - Added `Library.ResolveEnumValueWithProvider(ctx, provider, enumName, memberName)` for Enum names that resolve through explicitly declared external Type Library aliases.
