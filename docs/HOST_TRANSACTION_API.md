@@ -268,3 +268,13 @@ The interpreter does not combine a transaction-enabled invocation with independe
 External adapter coverage is in `host_argument_transaction_external_conformance_test.go`: a public-package adapter is exercised through Session success and VBA runtime-error paths; direct coordinator tests cover read-your-writes, successful multi-location Commit, and stale-snapshot rejection. Failure injection additionally verifies that a returned Commit error is terminal and preserved without Rollback, Close errors do not undo committed writes, and a Commit panic reports an unknown outcome without retrying or rolling back. The public Session suite also exercises a mixed scalar-plus-array invocation: scalar values and array value/declaration metadata are staged in one coordinator transaction and become visible under one Commit. It also rejects a mixed transaction when the array snapshot changes after Begin, proving that the already-staged scalar is not partially published. A repeated public ByRef reference with a stable identity is passed twice to one procedure to verify alias deduplication and one version increment. Internal interpreter tests additionally cover mixed scalar/array atomicity, alias deduplication, overlapping/disjoint transactions, and lifecycle/error behavior.
 
 This integration is implemented in source, but local Go compilation, targeted test execution, race detection, and full-suite verification remain pending until a functioning Go 1.23 runner provides usable logs. Do not treat committed test source as evidence that the suite passed.
+
+
+## 31. Context cancellation before Commit
+
+The external adapter conformance suite includes a deterministic cancellation case at the final pre-Commit phase. The test adapter stages a value, cancels the invocation context, and returns the context error from Stage. The Session must treat this as a pre-Commit failure: discard all staged writes with Rollback, then Close exactly once. Rollback must use a cancellation-detached context so cleanup can still execute after the caller cancels. The test asserts that Host values and version tokens remain unchanged and that Commit is never called.
+
+This test is committed but remains unverified until a functioning Go 1.23 CI/local run is available. Cancellation observed by Commit is a separate boundary: after Commit has been attempted, the runtime must follow the adapter's terminal Commit contract and must not issue Rollback or retry an unknown outcome.
+
+---
+
