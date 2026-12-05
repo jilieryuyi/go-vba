@@ -1800,7 +1800,7 @@ func (host *retvalDispatchHost) InvokeDispatch(request runtime.DispatchRequest) 
 	}
 	input, retval := request.Arguments[0], request.Arguments[1]
 	inputValue, inputErr := input.Value.Int64()
-	host.observedRetvalSlot = inputErr == nil && inputValue == 7 && retval.IsRetval && retval.Missing && retval.Value.Kind() == runtime.MissingKind && retval.Reference == nil
+	host.observedRetvalSlot = request.ReturnType == "Long" && inputErr == nil && inputValue == 7 && retval.IsRetval && retval.Missing && retval.Value.Kind() == runtime.MissingKind && retval.Reference == nil
 	if !host.observedRetvalSlot {
 		return runtime.Variant{}, fmt.Errorf("unexpected retval dispatch metadata: input=%+v retval=%+v", input, retval)
 	}
