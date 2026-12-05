@@ -11040,3 +11040,6 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Host-facing class procedure calls now use the shared Host slot planner while retaining specialized ByRef alias staging and transactional write-back.
 - Added regression coverage for property setter positional-after-named preflight before mutation. See `DEVLOG_2026-12-06_CLASS_PROPERTY_ARGUMENT_PLANNING.md`.
 - Verification remains pending: Go 1.23.2 is installed, but the repository could not be cloned due unavailable outbound DNS/network access. Latest Actions run `47546460859` still reports failure with no step/log metadata. The previous detailed run `47545865954` showed `runner_id: 0` and empty steps, so no test results were produced.
+
+
+- Follow-up: bare Property Get reads now use `invokeCall` and the shared source planner/executor, including typed Optional defaults; regression test added for implicit getter access.
