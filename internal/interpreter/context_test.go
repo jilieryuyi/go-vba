@@ -1101,3 +1101,41 @@ func TestPrivateEnumTypedVariablesKeepDistinctDeclarationIdentity(t *testing.T) 
 		t.Fatalf("same-named Private Enums share identity %q", first.declaredEnumIdentity)
 	}
 }
+
+
+func TestExecuteLSetUDTStatementReinterpretsBytes(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	sourceLayout, err := NewVBAUDTLayout("Packed", []VBAUDTFieldLayout{{Name: "Bits", Kind: runtime.LongKind, Offset: 0}})
+	if err != nil { t.Fatal(err) }
+	sourceLayout.TypeIdentity = "Project:Module:Packed"
+	destinationLayout, err := NewVBAUDTLayout("Pair", []VBAUDTFieldLayout{
+		{Name: "Low", Kind: runtime.IntegerKind, Offset: 0},
+		{Name: "High", Kind: runtime.IntegerKind, Offset: 2},
+	})
+	if err != nil { t.Fatal(err) }
+	destinationLayout.TypeIdentity = "Project:Module:Pair"
+	if err := ctx.RegisterVBAUDTLayout(sourceLayout); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterVBAUDTLayout(destinationLayout); err != nil { t.Fatal(err) }
+	source := runtime.UserDefinedValueWithIdentity("Packed", sourceLayout.TypeIdentity, map[string]runtime.Variant{"Bits": runtime.Long(0x00020001)})
+	destination := runtime.UserDefinedValueWithIdentity("Pair", destinationLayout.TypeIdentity, map[string]runtime.Variant{
+		"Low": runtime.Integer(0), "High": runtime.Integer(0),
+	})
+	if err := ctx.Variables.DeclareUserDefinedType("source", source, "Packed", sourceLayout.TypeIdentity, false); err != nil { t.Fatal(err) }
+	if err := ctx.Variables.DeclareUserDefinedType("destination", destination, "Pair", destinationLayout.TypeIdentity, false); err != nil { t.Fatal(err) }
+	tokens, lexDiagnostics := lexer.New("LSet destination = source").Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+	if len(statements) != 1 { t.Fatalf("got %d statements, want 1", len(statements)) }
+	if err := ctx.ExecuteStatement(statements[0]); err != nil { t.Fatalf("execute LSet: %v", err) }
+	got, err := ctx.Variables.Get("destination")
+	if err != nil { t.Fatal(err) }
+	for field, want := range map[string]int64{"Low": 1, "High": 2} {
+		value, fieldErr := got.Field(field)
+		if fieldErr != nil { t.Fatal(fieldErr) }
+		actual, intErr := value.Int64()
+		if intErr != nil || actual != want { t.Fatalf("%s = %d, %v; want %d", field, actual, intErr, want) }
+	}
+	identity, err := got.UserDefinedTypeIdentity()
+	if err != nil || identity != destinationLayout.TypeIdentity { t.Fatalf("destination identity = %q, %v", identity, err) }
+}
