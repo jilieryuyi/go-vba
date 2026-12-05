@@ -1,3 +1,13 @@
+## 2026-12-05 — Forwarded local fixed-string ByRef
+
+- Added `TestStandardProcedureForwardedByRefFixedStringLocalVariablePreservesWidth`.
+- A local `String * 5` is passed through `Forward` to `Assign`; `RSet` updates the original local storage and the test checks the copied result is `  abc`.
+- Code commit: `1517264c`.
+- GitHub Actions run `47539144681` was queued at inspection; verification is pending.
+- Next: inspect that run, then add mixed ByRef/ByVal alias-isolation coverage.
+
+---
+
 ## 2026-12-05 — Nested UDT and local fixed-string ByRef coverage
 
 - Added `TestStandardProcedureByRefFixedStringNestedUDTFieldPreservesWidth`: `record.Details.Name` is passed ByRef and updated by LSet.
