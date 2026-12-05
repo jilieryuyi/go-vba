@@ -1,3 +1,16 @@
+## 2026-12-05 — Host transaction boundary follows VBA error handling
+
+- Added production-path regression coverage for handled and unhandled errors in nested VBA calls made through Host ByRef entry.
+- Handled inner error: the outer Resume Next handler continues; ByRef mutations are retained in the outer working copy; exactly one Host write-back occurs after the outer procedure succeeds.
+- Unhandled inner error: the outer Host invocation fails and does not write the staged ByRef value to Host storage.
+- Architectural rule: ordinary VBA call frames are not transaction savepoints. Host savepoints apply only to true nested/re-entrant Host transactions once the shared transaction domain is explicit.
+- Updated HOST_TRANSACTION_DESIGN.md with this rule.
+- Code commits: 181d181a2f4774387199cca2781cb2abcc491fc2 and 70889b070c6cc379465feda715201c4c85b85a5f.
+- Validation remains pending: no local Go test run; GitHub Actions job metadata lacks steps/log URLs, so its immediate failure is inconclusive.
+- Next: diagnose workflow/runner failure, run targeted interpreter tests, then define Host re-entrancy policy before adding production transaction context state.
+
+---
+
 ## 2026-12-05 — Outer rollback closes nested savepoint stack
 
 - Completed the nested savepoint model edge cases: strict LIFO resolution, outer Commit rejection while savepoints remain active, and outer Rollback aborting every outstanding nested savepoint.
