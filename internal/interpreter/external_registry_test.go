@@ -3475,6 +3475,23 @@ func (host *chainedByRefAutomationRoot) InvokeDispatch(request runtime.DispatchR
 		}
 		return runtime.Empty(), nil
 	}
+	if request.MemberName == "UpdateMixed" && request.InvokeKind == runtime.DispatchInvokeMethod {
+		if len(request.Arguments) != 2 || request.Arguments[0].Reference == nil || request.Arguments[1].Reference != nil {
+			return runtime.Variant{}, fmt.Errorf("UpdateMixed requires one ByRef and one ByVal argument")
+		}
+		before, err := request.Arguments[1].Value.Int64()
+		if err != nil || before != host.document.value {
+			return runtime.Variant{}, fmt.Errorf("ByVal snapshot = %v, want initial property value %d", request.Arguments[1].Value, host.document.value)
+		}
+		if err := request.Arguments[0].Reference.Write(runtime.Long(77)); err != nil {
+			return runtime.Variant{}, err
+		}
+		after, err := request.Arguments[1].Value.Int64()
+		if err != nil || after != before {
+			return runtime.Variant{}, fmt.Errorf("ByVal snapshot changed after ByRef write: %v, want %d", request.Arguments[1].Value, before)
+		}
+		return runtime.Empty(), nil
+	}
 	if request.MemberName == "UpdatePair" && request.InvokeKind == runtime.DispatchInvokeMethod {
 		if len(request.Arguments) != 2 || request.Arguments[0].Reference == nil || request.Arguments[1].Reference == nil {
 			return runtime.Variant{}, fmt.Errorf("UpdatePair requires two ByRef arguments")
@@ -3618,5 +3635,54 @@ func TestChainedExternalPropertyByRefAliasesShareIdentity(t *testing.T) {
 	}
 	if document.value != 66 {
 		t.Fatalf("indexed property after aliased writes = %d, want 66", document.value)
+	}
+}
+
+
+func TestChainedExternalPropertyByRefAndByValRemainDistinct(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{CHAINED-EXTERNAL-MIXED-PASSING}", Version: "1.0", LCID: "0"},
+		Name: "ChainedExternalMixedPassing",
+		Types: []typelib.Type{
+			{Name: "IChainedByRefRoot", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Document", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "Object"},
+				{Name: "UpdateMixed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+					{Name: "target", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+					{Name: "snapshot", Type: "Long", Direction: typelib.DirectionIn, ByReference: false},
+				}},
+			}},
+			{Name: "IChainedByRefDocument", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "Long",
+					Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}}},
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			}},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register mixed passing library: %v", err)
+	}
+	document := &chainedByRefAutomationDocument{value: 12}
+	root := &chainedByRefAutomationRoot{document: document}
+	if err := ctx.DeclareVariable("application", runtime.ObjectValue(root)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("indexValue", runtime.Long(3)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext("application.UpdateMixed(application.Document.Item(indexValue), application.Document.Item(indexValue))")
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("invoke mixed ByRef/ByVal Automation call: %v", err)
+	}
+	if document.value != 77 {
+		t.Fatalf("indexed property after ByRef write = %d, want 77", document.value)
+	}
+	if len(document.requests) != 2 || document.requests[0].InvokeKind != runtime.DispatchInvokePropertyGet ||
+		document.requests[1].InvokeKind != runtime.DispatchInvokePropertyPut {
+		t.Fatalf("document dispatch sequence = %#v, want Item Get then Item Put", document.requests)
 	}
 }
