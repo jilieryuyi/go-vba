@@ -215,3 +215,10 @@ Regression coverage: `TestHostArgumentTransactionScopeEnforcesTerminalStateTrans
 Read, ReadArray, Stage, and StageArray are valid only while the interpreter scope is Active and before Close has been attempted. The interpreter rejects these calls locally after CommitAttempted, Committed, RolledBack, BeginFailed, or Close; it does not forward invalid operations to the adapter. This prevents accidental reuse of a transaction handle after its terminal lifecycle boundary.
 
 Regression coverage: `TestHostArgumentTransactionScopeRejectsAccessAfterClose` verifies all four data operations are rejected after Close and no staged state is changed.
+
+
+## 25. Close failure after a successful Commit
+
+A successful Commit is the publication boundary. If the subsequent Close call returns an error or panics, GoVBA reports the cleanup failure but does not Rollback and does not represent the Host write as undone. The Host values remain committed; callers must treat the invocation as "committed, cleanup failed" and must not blindly retry the VBA operation. This is distinct from a Commit error (which, under this contract, guarantees no publication) and a Commit panic (whose publication outcome is unknown).
+
+Regression coverage: `TestHostProcedurePreservesCommittedHostValuesWhenCloseFails` verifies Commit=1, Rollback=0, Close=1, preservation of the committed Host value, and propagation of the Close error.
