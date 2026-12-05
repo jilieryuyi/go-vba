@@ -1,6 +1,7 @@
 package govba
 
 import (
+	"context"
 	"fmt"
 	"reflect"
 
@@ -125,6 +126,87 @@ func (r *publicHostArgumentTransactionAdapter) HostArgumentTransactionIdentity()
 	return r.identity.HostArgumentTransactionIdentity()
 }
 
+type publicHostArgumentTransactionReferenceAdapter struct {
+	runtime.ArgumentReference
+	reference HostArgumentTransactionReference
+}
+
+func (r *publicHostArgumentTransactionReferenceAdapter) HostArgumentTransactionDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
+	coordinator, domain, location, err := r.reference.HostArgumentTransactionDescriptor()
+	if err != nil {
+		return runtime.HostArgumentTransactionDescriptor{}, err
+	}
+	if isNilInterface(coordinator) {
+		return runtime.HostArgumentTransactionDescriptor{}, fmt.Errorf("%w: nil coordinator", ErrInvalidHostArgumentTransaction)
+	}
+	identity := location.Identity()
+	if identity == "" || isNilInterface(location.Handle()) {
+		return runtime.HostArgumentTransactionDescriptor{}, fmt.Errorf("%w: invalid location", ErrInvalidHostArgumentTransaction)
+	}
+	coordinatorAdapter := &publicHostArgumentTransactionCoordinatorAdapter{coordinator: coordinator}
+	return runtime.HostArgumentTransactionDescriptor{
+		Coordinator: coordinatorAdapter,
+		CoordinatorID: coordinator.Identity(),
+		DomainIdentity: domain,
+		Location: runtime.HostArgumentTransactionLocation{Identity: identity, Handle: location.Handle()},
+	}, nil
+}
+
+type publicHostArgumentTransactionCoordinatorAdapter struct {
+	coordinator HostArgumentTransactionCoordinator
+}
+
+func (c *publicHostArgumentTransactionCoordinatorAdapter) Identity() string {
+	return c.coordinator.Identity()
+}
+
+func (c *publicHostArgumentTransactionCoordinatorAdapter) Begin(ctx context.Context, domain string, locations []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
+	publicLocations := make([]HostArgumentLocation, len(locations))
+	for i, location := range locations {
+		converted, err := NewHostArgumentLocation(location.Identity, location.Handle)
+		if err != nil {
+			return nil, err
+		}
+		publicLocations[i] = converted
+	}
+	transaction, err := c.coordinator.Begin(ctx, domain, publicLocations)
+	if err != nil {
+		return nil, err
+	}
+	if isNilInterface(transaction) {
+		return nil, fmt.Errorf("%w: coordinator returned a nil transaction", ErrInvalidHostArgumentTransaction)
+	}
+	return &publicHostArgumentTransactionAdapter{transaction: transaction}, nil
+}
+
+type publicHostArgumentTransactionAdapter struct {
+	transaction HostArgumentTransaction
+}
+
+func (t *publicHostArgumentTransactionAdapter) Read(ctx context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
+	value, err := t.transaction.Read(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle})
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	return value.inner.Clone(), nil
+}
+
+func (t *publicHostArgumentTransactionAdapter) Stage(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
+	return t.transaction.Stage(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: value.Clone()})
+}
+
+func (t *publicHostArgumentTransactionAdapter) Commit(ctx context.Context) error {
+	return t.transaction.Commit(ctx)
+}
+
+func (t *publicHostArgumentTransactionAdapter) Rollback(ctx context.Context) error {
+	return t.transaction.Rollback(ctx)
+}
+
+func (t *publicHostArgumentTransactionAdapter) Close() error {
+	return t.transaction.Close()
+}
+
 type publicHostArgumentLeaseAdapter struct {
 	runtime.ArgumentReference
 	lease HostArgumentLease
@@ -160,7 +242,10 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.
 		adapted = &publicHostArgumentIdentityAdapter{ArgumentReference: adapted, identity: identity}
 	}
 	if transaction, ok := reference.(HostArgumentTransactionIdentity); ok {
-		adapted = &publicHostArgumentTransactionAdapter{ArgumentReference: adapted, identity: transaction}
+		adapted = &publicHostArgumentTransactionIdentityAdapter{ArgumentReference: adapted, identity: transaction}
+	}
+	if transactionReference, ok := reference.(HostArgumentTransactionReference); ok {
+		adapted = &publicHostArgumentTransactionReferenceAdapter{ArgumentReference: adapted, reference: transactionReference}
 	}
 	if versioned, ok := reference.(VersionedHostArgumentReference); ok {
 		adapted = &publicVersionedHostArgumentAdapter{ArgumentReference: adapted, versioned: versioned}
