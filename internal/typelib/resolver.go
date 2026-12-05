@@ -78,3 +78,75 @@ func resolveTypeReference(ctx context.Context, provider Provider, library *Libra
 	}
 	return resolveTypeReference(ctx, provider, targetLibrary, target, visited)
 }
+
+
+// ValidateWithProvider performs structural validation and then resolves every
+// explicitly external alias. It also rechecks Property Get/Let value types
+// using canonical identities across Type Libraries. Property Set is validated
+// as an object-reference assignment: when its value type is known, it must
+// resolve to an interface, dispatch, or CoClass. Unknown intrinsic/object
+// descriptors remain permissible because providers may omit referenced
+// metadata or expose Automation's generic Object/Variant types.
+func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) error {
+	if err := l.Validate(); err != nil {
+		return err
+	}
+	if ctx == nil {
+		return fmt.Errorf("type library validator: context is nil")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	for typeIndex := range l.Types {
+		typ := &l.Types[typeIndex]
+		for _, member := range typ.Members {
+			if member.InvokeKind != InvokePropertyGet && member.InvokeKind != InvokePropertyPut &&
+				member.InvokeKind != InvokePropertyPutRef {
+				continue
+			}
+			_, put, putRef := typ.FindPropertyAccessors(member.Name)
+			get, _, _ := typ.FindPropertyAccessors(member.Name)
+			if get != nil && put != nil {
+				getterType := strings.TrimSpace(get.ReturnType)
+				parameters := visibleAutomationPropertyParameters(put)
+				if getterType != "" && len(parameters) > 0 {
+					valueType := strings.TrimSpace(parameters[len(parameters)-1].Type)
+					if valueType != "" {
+						left, leftErr := l.ResolveTypeReferenceWithProvider(ctx, provider, getterType)
+						right, rightErr := l.ResolveTypeReferenceWithProvider(ctx, provider, valueType)
+						if leftErr != nil || rightErr != nil {
+							return fmt.Errorf("type %q property %q cannot resolve Property Get/Let types %q and %q: %v %v",
+								typ.Name, member.Name, getterType, valueType, leftErr, rightErr)
+						}
+						if left.Key() != right.Key() {
+							return fmt.Errorf("type %q property %q Property Get type %q differs from Property Let value type %q",
+								typ.Name, member.Name, getterType, valueType)
+						}
+					}
+				}
+			}
+			if putRef != nil {
+				parameters := visibleAutomationPropertyParameters(putRef)
+				if len(parameters) == 0 {
+					continue // Structural validation already reports this.
+				}
+				valueType := strings.TrimSpace(parameters[len(parameters)-1].Type)
+				if valueType == "" {
+					continue
+				}
+				resolved, err := l.ResolveTypeReferenceWithProvider(ctx, provider, valueType)
+				if err != nil {
+					return fmt.Errorf("type %q property %q Property Set value type %q: %w", typ.Name, member.Name, valueType, err)
+				}
+				if resolved.Name == "" {
+					continue // Unresolved intrinsic/generic Automation type.
+				}
+				if resolved.Kind != KindInterface && resolved.Kind != KindDispatch && resolved.Kind != KindCoClass {
+					return fmt.Errorf("type %q property %q Property Set value type %q resolves to non-object type %s",
+						typ.Name, member.Name, valueType, resolved.Kind)
+				}
+			}
+		}
+	}
+	return nil
+}
