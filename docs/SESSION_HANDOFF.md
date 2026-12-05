@@ -688,3 +688,16 @@ undefined
 - Actions run `47572484124` (head commit `6296c032`) completed with failure on both jobs.
 - Both jobs again have `runner_id: 0` and empty `steps`; neither Go 1.23 job started a runner or executed checkout/tests.
 - This is not evidence of a test assertion or compilation failure. The new Property Set regression remains unverified.
+
+
+---
+
+## 2026-12-06 — Object array element argument passing
+
+- Added `TestObjectArrayElementByRefForwardingAndByValIsolation` in `internal/interpreter/object_array_element_argument_passing_test.go`.
+- Exercises ordinary VBA call syntax with a dynamic `Object()` array:
+  - `ForwardClearByRef items(0)` forwards an array-element l-value through a second procedure and must replace the caller's element with `Nothing`.
+  - `ClearByVal items(1)` must only clear the callee's local parameter slot, leaving the caller's second element as an object.
+- This adds executable regression coverage for the object-array element l-value path, not a claim of a runtime implementation change.
+- Commit: `19b9efbf`.
+- Execution status: pending CI; no local Go test execution was available through the repository connection.
