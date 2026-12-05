@@ -786,3 +786,12 @@ undefined
 
 - Actions run `47573417494` for regression fixture commit `369ae091` failed before runner startup.
 - Both jobs report `runner_id: 0` and empty `steps`; no Go compilation or tests ran. The new regression is therefore not yet verified by CI.
+
+
+### UDT object-array aggregate assignment now preserves interface views
+
+- Follow-up inspection found that validating every element was not sufficient for interface-typed UDT array fields. Indexed object assignment calls `interfaceViewValue`, but the whole-array path previously copied concrete class references directly into the field.
+- Replaced the validator with `projectObjectArrayElementTypes`: it validates each element's declared type and project identity, then creates the declared interface view while preserving bounds, rank, lower bounds, and element default. Unallocated arrays remain unallocated.
+- Added `TestTypedObjectUDTArrayFieldWholeAssignmentProjectsInterfaceElements`, using a 1-based array with two concrete class instances assigned into an interface-typed UDT array field. It checks that both elements expose the declared interface view and retain concrete object identity.
+- Production change: `1c671945`; regression: `d8041a89`.
+- CI has not yet been inspected for this pair; do not claim the new regression passes until a runner executes it.
