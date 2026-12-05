@@ -1112,3 +1112,79 @@ func TestInterfaceViewPropertySetThroughVBAAssignmentSyntax(t *testing.T) {
 		t.Fatalf("VBA Property Set returned object %T, want original %T", resultObject, payloadObject)
 	}
 }
+
+
+func TestInterfaceViewDefaultIndexedPropertySetPreservesObjectIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object"}
+	contract := &ast.Module{
+		Name: "IDefaultObjectCollection", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: objectType,
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "stored", Type: objectType, Passing: ast.ByVal},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "DefaultPayload", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "DefaultObjectCollection", Kind: ast.ClassModule, Implements: []string{"IDefaultObjectCollection"},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IDefaultObjectCollection_Item",
+				Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
+				ReturnType: objectType, Body: parseStatementsForContext("Set _IDefaultObjectCollection_Item = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertySetProcedure, Name: "_IDefaultObjectCollection_Item",
+				Parameters: []*ast.Parameter{
+					{Name: "position", Type: longType, Passing: ast.ByVal},
+					{Name: "replacement", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("Set mValue = replacement"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	source := "Dim slot As IDefaultObjectCollection\nSet slot = New DefaultObjectCollection\nDim payload As Object\nSet payload = New DefaultPayload\nSet slot(1) = payload\nDim result As Object\nSet result = slot(1)"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("execute default indexed interface Property Set: %v", err)
+	}
+	result, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := ctx.Variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resultObject, err := result.Object()
+	if err != nil {
+		t.Fatalf("result object: %v", err)
+	}
+	payloadObject, err := payload.Object()
+	if err != nil {
+		t.Fatalf("payload object: %v", err)
+	}
+	if resultObject != payloadObject {
+		t.Fatalf("default indexed Property Get returned %T, want original %T", resultObject, payloadObject)
+	}
+}
