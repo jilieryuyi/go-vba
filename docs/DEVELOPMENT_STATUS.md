@@ -9672,3 +9672,8 @@
 - Omitted and explicit `Missing` Optional `[out]` parameters both remain Missing and expose no caller reference.
 - Supplied Optional `[out] ByRef` parameters receive Empty on entry and retain their output reference.
 - Regression tests committed; Go 1.23 execution remains unverified because Actions did not allocate a runner.
+## 2026-12-05 — Structured external ByRef write-back errors
+
+- Added `runtime.ErrDispatchReferenceWrite` and wrapped caller-reference assignment/conversion failures with variable context while preserving the original cause.
+- Typed `[out] Long` regression verifies `errors.Is` and unchanged caller storage after invalid output conversion.
+- CI execution remains unverified; latest jobs fail before runner steps.
