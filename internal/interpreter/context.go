@@ -2765,15 +2765,30 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	if err != nil {
 		var signal *controlFlowSignal
 		if errors.As(err, &signal) {
-			if signal.target == ast.ExitSub && procedure.Kind == ast.SubProcedure {
-				return runtime.Empty(), nil
-			}
-			if signal.target == ast.ExitFunction && procedure.Kind == ast.FunctionProcedure || signal.target == ast.ExitProperty && procedure.Kind == ast.PropertyGetProcedure {
-				err = nil
-			} else if signal.target == ast.ExitFor || signal.target == ast.ExitDo {
+			propertyProcedure := procedure.Kind == ast.PropertyGetProcedure ||
+				procedure.Kind == ast.PropertyLetProcedure || procedure.Kind == ast.PropertySetProcedure
+			switch signal.target {
+			case ast.ExitSub:
+				if procedure.Kind == ast.SubProcedure {
+					return runtime.Empty(), nil
+				}
+			case ast.ExitFunction:
+				if procedure.Kind == ast.FunctionProcedure {
+					err = nil
+				}
+			case ast.ExitProperty:
+				if propertyProcedure {
+					err = nil
+				}
+			case ast.ExitFor, ast.ExitDo:
 				// Loop exits are consumed by the loop that owns them. If one
 				// reaches this boundary, it escaped its procedure and must not
 				// accidentally terminate a caller's loop.
+				return runtime.Variant{}, ErrInvalidExitTarget
+			}
+			if err != nil {
+				// Procedure exits are local to their matching procedure kind;
+				// never let a mismatched signal unwind into the caller.
 				return runtime.Variant{}, ErrInvalidExitTarget
 			}
 		}
