@@ -21,3 +21,10 @@ Added a property setter preflight test verifying that positional-after-named ind
 ## Verification
 
 Go 1.23.2 is installed in the execution environment, but the repository could not be cloned because outbound DNS/network access to github.com is unavailable; therefore tests were not run locally. Latest Actions run `47546460859` reports both jobs failed with `steps: null` and `logs_url: null`; the previous detailed run `47545865954` showed `runner_id: 0` and empty steps, indicating it failed before a runner reached test execution. This is not evidence of a source test failure, but verification remains pending.
+
+
+## Follow-up: implicit Property Get calls
+
+A bare member read such as `object.Value` previously called the Host-value binder directly with an empty value slice. It now routes through `invokeCall` with an empty source call, so the same source planner/executor handles omitted Optional Property Get parameters. This aligns implicit and explicit getter invocation while preserving class-scope Optional defaults.
+
+Added `TestImplicitPropertyGetUsesSharedOptionalArgumentBinder`, covering an implicit Property Get with a typed Optional parameter and a declared default.
