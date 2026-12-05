@@ -1,3 +1,14 @@
+## 2026-12-05 — Array and partial-Begin panic coverage
+
+- [x] Add ReadArray panic conformance test.
+- [x] Add StageArray panic conformance test covering mixed scalar + array atomicity and metadata preservation.
+- [x] Add partial Begin handle + Close panic test, preserving both errors.
+- [ ] Add partial Begin handle + returned Close error test.
+- [ ] Audit cancellation at StageArray and array metadata cloning.
+- [ ] Verify Run #7027 and obtain usable Go 1.23 test/race/vet results.
+
+---
+
 ## 2026-12-05 — Adapter panic containment
 
 - [x] Add external Session test for Read panic with Rollback and Close panics.
