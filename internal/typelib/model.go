@@ -706,6 +706,29 @@ func (l *Library) ResolveEnumValue(enumName, memberName string) (any, error) {
 	return nil, fmt.Errorf("enum %q has no member %q", enumType.Name, memberName)
 }
 
+
+// resolveEnumMemberValue performs case-insensitive member lookup after the
+// declaring enum has already been resolved to its canonical type identity.
+func resolveEnumMemberValue(enumType *Type, memberName string) (any, error) {
+	if enumType == nil || enumType.Kind != KindEnum {
+		return nil, fmt.Errorf("resolved type is not an enum")
+	}
+	for i := range enumType.Members {
+		member := &enumType.Members[i]
+		if !strings.EqualFold(strings.TrimSpace(member.Name), strings.TrimSpace(memberName)) {
+			continue
+		}
+		if member.Kind != MemberConstant {
+			return nil, fmt.Errorf("enum %q member %q is %s, not a constant", enumType.Name, member.Name, member.Kind)
+		}
+		if member.Value == nil {
+			return nil, fmt.Errorf("enum %q member %q has no constant value", enumType.Name, member.Name)
+		}
+		return member.Value, nil
+	}
+	return nil, fmt.Errorf("enum %q has no member %q", enumType.Name, memberName)
+}
+
 // FindDefaultMember returns the default member accessor for the requested
 // invocation kind. A type may represent one default property with multiple
 // accessors (Get/Put/PutRef); callers must still request the correct kind.
