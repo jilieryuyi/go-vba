@@ -1,3 +1,14 @@
+## 2026-12-05 — Nested plain Resume retry continuation
+
+- Implemented a distinct retry continuation for nested statement lists. Plain \`Resume\` now replays the nested faulting statement and its remaining nested-list tail instead of restarting the enclosing If and repeating preceding side effects.
+- Regression test: \`TestOnErrorResumeRetriesNestedFaultWithoutRepeatingEarlierSideEffects\` in \`internal/interpreter/on_error_test.go\`.
+- Commits: implementation \`80af052b98f612cbe38887788a215b636c38f653\`; test \`813e65857f6b1ac7d7a429ebcd8c00d8e9ce6895\`; status \`7b0cbf9007132595db39b3f35191770d29b285ff\`.
+- Actions Run #6431 is failed with no step summaries or logs URL; verification is unresolved. Do not report test success.
+- Next: add a loop execution-frame continuation that retains iterator/current-item state, then test plain Resume and Resume Next inside nested For/For Each/Do loops. Also test Resume label interaction and repeated faults during retry. Do not solve loop recovery by re-evaluating the entire loop header or replaying prior body side effects.
+- Keep the exact-retry scope limited to nested statement-list paths until loop cases are implemented and verified.
+
+---
+
 ## 2026-12-05 — Development continuation: nested Resume retry and CI evidence
 
 - Reconciled README phase/status with the active P10 Host Adapter hardening and current error-handling work.
