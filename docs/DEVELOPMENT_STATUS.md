@@ -1,3 +1,12 @@
+## 2026-12-06 — ReDim target and bounds resolution
+
+- Added lexical-scope lookup for ReDim targets, validating that the declaration is a dynamic array and resolving its type/shape in the owning module.
+- Added ReDim bound resolution with per-module Option Base defaults and explicit constant integer lower/upper expressions.
+- Added tests for dynamic target resolution, fixed/non-array/unknown target rejection, Option Base, negative lower bounds, invalid expressions, and composing resolved bounds with `ArrayTypeDescriptor.ReDim`.
+- Runtime-dependent bounds and qualified/property-backed targets remain future work.
+- Commits: bounds `30bf5222`, target resolver `0b357fd9`, tests `0fa6497b`, devlog `7c56abf7`.
+- Go tests not run locally; CI verification pending.
+
 ## 2026-12-06 — Dynamic array shape transitions
 
 - Added immutable `ArrayTypeDescriptor.ReDim` and `Erase` semantic transitions.
