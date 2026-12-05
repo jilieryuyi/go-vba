@@ -9353,3 +9353,17 @@ Next:
 1. Map imported Automation parameter metadata into the existing host procedure binding path without duplicating the runtime ByRef alias/lease/transaction model.
 2. Add compatibility fixtures for common Office dispatch signatures, including LCID and retval projection.
 3. Obtain a functioning runner and run gofmt, focused tests, full tests, race, and vet.
+
+
+## 2026-12-05 — Dispatch metadata handoff
+
+The existing external dispatch bridge already maps VBA argument slots to the host-neutral runtime.DispatchRequest. This increment extends that bridge rather than introducing a parallel path:
+- DispatchRequest now carries ReturnTypeLibraryIdentity, raw FunctionFlags, calling convention name/code, and OptionalParameterCount.
+- DispatchArgument now carries ParameterTypeLibraryIdentity, raw ParamFlags, and HasParamFlags.
+- The interpreter maps qualified TypeLib identities through Identity.Key() and preserves raw metadata without importing typelib into the runtime package.
+- Dispatch request construction independently validates raw PARAMFLAGS against normalized direction, Optional, HasDefault, Retval, and LCID fields. This protects adapters when bindings are assembled without first passing through Library.Validate.
+- Tests cover cross-library return/parameter types, function metadata, raw flag preservation, and mismatch rejection.
+- Commits: c3665e9, 1c98d03, 883a12c, 3bcb02f, 5577e81.
+- Actions has not run any steps because the runner was not allocated (runner_id=0); do not treat this as a test result.
+
+Next: build a reusable Office dispatch signature fixture set and verify actual adapter-side argument ordering, LCID insertion, retval projection, and property put/putref behavior.
