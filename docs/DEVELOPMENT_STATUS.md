@@ -1,3 +1,10 @@
+## 2026-12-06 — Option Base module isolation
+
+- Added `TestOptionBaseIsIsolatedAcrossRegisteredModules` in `internal/interpreter/module_array_test.go`.
+- Alternates ReDim execution between modules configured with Option Base 0 and 1, then checks that project-root Array() behavior is restored independently.
+- Test commit: `2e4c3e29`; detailed record: `DEVLOG_2026-12-06_OPTION_BASE_MODULE_ISOLATION.md`.
+- CI execution status is pending workflow inspection; no local test result is claimed.
+
 ## CI retry note — Property required-index preflight
 
 - Failed-job retry (workflow `47542037822`, attempt 2) also failed before runner allocation. Both jobs again report runner ID 0 and zero steps; the new test remains unexecuted.
