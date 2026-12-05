@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"io/fs"
 	"strings"
 	"testing"
 
@@ -1683,5 +1684,99 @@ func TestExternalIndexedSetterPreflightRejectsBeforeIndexAndRHS(t *testing.T) {
 				t.Fatalf("invalid setter dispatched: %#v", host.requests)
 			}
 		})
+	}
+}
+
+
+type failingDispatchHost struct {
+	cause error
+}
+
+func (*failingDispatchHost) VBATypeName() string { return "IFailingDispatchWidget" }
+func (host *failingDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if request.MemberName != "Refresh" || request.InvokeKind != runtime.DispatchInvokeMethod {
+		return runtime.Variant{}, errors.New("unexpected dispatch request")
+	}
+	return runtime.Variant{}, host.cause
+}
+
+func TestExternalDispatchHostErrorFlowsThroughResumeNextAndErrObject(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{HOST-ERROR-RESUME-NEXT}", Version: "1.0", LCID: "0"},
+		Name: "HostErrorResumeNext",
+		Types: []typelib.Type{{
+			Name: "IFailingDispatchWidget",
+			Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Refresh", Kind: typelib.MemberMethod,
+				InvokeKind: typelib.InvokeMethod, DISPID: 27, HasDISPID: true,
+			}},
+		}},
+	}
+	diagnostic := errors.New("provider diagnostic detail")
+	hostCause := runtime.NewHostError(
+		0,
+		"Office provider denied refresh",
+		"Office.Widget.Refresh",
+		"office-help.chm",
+		270,
+		errors.Join(fs.ErrPermission, diagnostic),
+	)
+	host := &failingDispatchHost{cause: hostCause}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register external type library: %v", err)
+	}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(host)); err != nil {
+		t.Fatalf("declare host object: %v", err)
+	}
+	if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+
+	program := parseStatementsForContext(
+		"On Error Resume Next\nwidget.Refresh\ncontinued = 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should handle external dispatch HostError: %v", err)
+	}
+	if value, err := ctx.Evaluate(parseExpressionForContext("continued")); err != nil {
+		t.Fatal(err)
+	} else if got, _ := value.Int64(); got != 1 {
+		t.Fatalf("continued = %v, want 1", value)
+	}
+
+	assertErrMetadata(t, ctx, 70, "Office provider denied refresh", "Office.Widget.Refresh")
+	for member, want := range map[string]string{
+		"HelpFile": "office-help.chm",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext("Err." + member))
+		if err != nil {
+			t.Fatalf("read Err.%s: %v", member, err)
+		}
+		if got, _ := value.Text(); got != want {
+			t.Errorf("Err.%s = %q, want %q", member, got, want)
+		}
+	}
+	helpContext, err := ctx.Evaluate(parseExpressionForContext("Err.HelpContext"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := helpContext.Int64(); got != 270 {
+		t.Errorf("Err.HelpContext = %v, want 270", helpContext)
+	}
+	if ctx.errState == nil || ctx.errState.cause == nil {
+		t.Fatal("Err state did not retain the original HostError cause")
+	}
+	if !errors.Is(ctx.errState.cause, fs.ErrPermission) || !errors.Is(ctx.errState.cause, diagnostic) {
+		t.Fatalf("Err cause lost joined provider diagnostics: %v", ctx.errState.cause)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Err.Clear")); err != nil {
+		t.Fatalf("Err.Clear: %v", err)
+	}
+	assertErrMetadata(t, ctx, 0, "", "")
+	if ctx.errState.cause != nil {
+		t.Fatalf("Err.Clear retained cause: %v", ctx.errState.cause)
 	}
 }
