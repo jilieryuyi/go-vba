@@ -116,7 +116,11 @@ func (p *ProjectScopes) ResolveUDTFieldPath(moduleName, typeName string, fields 
 		}
 		resolved := ResolvedType{Name: "Variant", Kind: VariantType}
 		if declaration.Type != nil {
-			resolved, err = p.ResolveTypeReference(field.ModuleName, declaration.Type)
+			if field.DeclarationScope != nil {
+				resolved, err = p.resolveTypeReferenceInScope(field.DeclarationScope, field.ModuleName, declaration.Type)
+			} else {
+				resolved, err = p.ResolveTypeReference(field.ModuleName, declaration.Type)
+			}
 			if err != nil {
 				return UDTFieldResolution{}, fmt.Errorf("%w: field %s: %v", ErrInvalidUDTFieldPath, fieldName, err)
 			}
@@ -183,11 +187,21 @@ func (p *ProjectScopes) ResolveUDTArrayFieldPath(moduleName, typeName, arrayFiel
 		if dimension >= len(shape.Bounds) {
 			continue
 		}
-		if value, constant := constantIntegerExpression(expression); constant {
-			bounds := shape.Bounds[dimension]
-			if value < bounds.Lower || value > bounds.Upper {
-				return UDTFieldResolution{}, fmt.Errorf("%w: index %d value %d is outside %d To %d", ErrInvalidUDTArrayIndex, dimension+1, value, bounds.Lower, bounds.Upper)
+		var scope *Scope
+		if arrayField.Field != nil {
+			scope = arrayField.Field.DeclarationScope
+		}
+		value, evalErr := evaluateReDimInteger(expression, scope)
+		if evalErr != nil {
+			if errors.Is(evalErr, ErrNotConstantExpression) {
+				// Runtime-dependent indices are validated by the interpreter.
+				continue
 			}
+			return UDTFieldResolution{}, fmt.Errorf("%w: index %d: %v", ErrInvalidUDTArrayIndex, dimension+1, evalErr)
+		}
+		bounds := shape.Bounds[dimension]
+		if value < bounds.Lower || value > bounds.Upper {
+			return UDTFieldResolution{}, fmt.Errorf("%w: index %d value %d is outside %d To %d", ErrInvalidUDTArrayIndex, dimension+1, value, bounds.Lower, bounds.Upper)
 		}
 	}
 	if len(nestedFields) == 0 {
