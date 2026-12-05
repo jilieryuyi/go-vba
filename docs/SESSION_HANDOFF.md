@@ -1,3 +1,13 @@
+## 2026-12-05 — Resume Next after repeated Do fault inside For Each
+
+- Added `TestOnErrorResumeNextAfterRepeatedDoPreConditionFaultInsideForEach`: first handler uses Resume and deliberately faults again on the same inner Do precondition; second handler uses Resume Next.
+- Assertions cover zero Do body executions, two handler entries, one For Each enumerator creation, and no stale loop continuation.
+- Test commit: `3ebeb80`; devlog update: `2018400`.
+- Committed but not locally executed.
+- Next: audit continuation lifecycle and nested loop boundary behavior; only then design a typed frame migration.
+
+---
+
 ## 2026-12-05 — Repeated Do precondition faults inside For Each
 
 - Added `TestOnErrorResumeRearmsDoPreConditionInsideForEachAfterRepeatedFault`: first Resume retries the inner Do precondition and faults again; the second handler repairs the divisor and Resume completes.
