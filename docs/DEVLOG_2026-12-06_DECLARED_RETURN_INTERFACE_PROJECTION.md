@@ -10,12 +10,21 @@ The explicit cross-library case is intentionally conservative: the current exter
 
 ## Regression coverage
 
-Added `internal/interpreter/external_return_interface_projection_test.go`.
+Added `internal/interpreter/external_return_interface_projection_test.go`; expanded it to cover both Method and Property Get return paths.
 
 - `IWidget.GetChild` declares an `IChild` return type while the host returns an opaque concrete child object.
 - VBA assigns the result to an object variable and invokes `child.Ping()`; dispatch must use the registered `IChild` metadata.
 - `IWidget.GetOptionalChild` declares the same interface return type but returns `Nothing`; the value remains `Nothing` and can be tested with `Is Nothing`.
+- `IWidget.Child` and `IWidget.OptionalChild` exercise the same contract through actual Property Get accessors: the returned child dispatches through `IChild`, while a `Nothing` result remains `Nothing`.
 
 ## Verification
 
 GitHub Actions runner allocation has not been reliable in this environment. The new test has not been compiled or executed here; no passing test claim is made.
+
+
+## Follow-up regression coverage
+
+- Extended the end-to-end test to verify declared interface projection for Property Get results, not only method results.
+- A returned child object is assigned from `widget.Child` and successfully dispatched through `IChild.Ping`; `widget.OptionalChild` returns `Nothing` and remains comparable with `Is Nothing`.
+- Test commit: `e81848a9`.
+- Verification remains pending until a GitHub Actions runner starts or a local Go test run is available.
