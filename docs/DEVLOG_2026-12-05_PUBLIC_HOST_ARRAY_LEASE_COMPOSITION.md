@@ -1,0 +1,27 @@
+# 2026-12-05 — Public Host Array Lease and transaction composition
+
+## Implemented
+
+- Reworked the public array adapter factory to preserve the optional method set for each supported combination instead of rejecting every mixed array/scalar capability.
+- Added array adapter variants for Lease, transaction identity, ArrayStorageIdentity, and versioned array CAS. The supported combined forms retain all runtime interfaces required by the interpreter.
+- A versioned array reference must also provide `HostArrayArgumentReferenceIdentity`. If a Lease and a versioned array provider are exposed by different alias wrappers for one ByRef location, both must expose the same non-empty `HostArgumentTransactionIdentity`; the interpreter checks this before taking the versioned snapshot.
+- Exported `ErrHostArrayVersionConflict` and `ErrHostArrayVersionTokenInvalid` from the root package so external adapters and callers can use `errors.Is` without importing internal packages.
+- Extended `TestPublicSessionInvokesProcedureWithVersionedHostArrayByRef` so the same Host array adapter exposes versioned CAS, Lease, and transaction identity. The test asserts the lease is released after the invocation.
+- Updated `docs/HOST_ADAPTER.md` and the session handoff.
+
+## Scope boundary
+
+- This change composes Array + Array identity + Array CAS + Lease + transaction identity. It does not claim to compose Array with scalar `VersionedHostArgumentReference`; scalar and array CAS remain separate contracts.
+- Alias wrappers still must provide interchangeable storage semantics and a coherent transaction domain. `ArrayStorageIdentity` is the opt-in for shared metadata snapshots; transaction identity proves the Lease/CAS coordination domain.
+
+## Verification
+
+- Changes and test are committed to `main`.
+- No local Go toolchain is available. No local gofmt, compile, unit, race, or vet run has been performed.
+- Previous Actions jobs failed before runner allocation (`runner_id=0`, `steps=[]`); inspect the run for this batch before drawing a source-level conclusion.
+
+## Next
+
+1. Add separate alias-wrapper integration coverage: one wrapper supplies Lease, another supplies versioned Array CAS, both sharing ByRef and ArrayStorage identities and matching transaction identity.
+2. Add negative tests for missing/mismatched transaction identity, version conflict, empty version token, and metadata drift between preflight and atomic snapshot.
+3. Add rollback coverage where a later staged Host write fails after an earlier scalar/array location has committed.
