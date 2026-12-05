@@ -11210,3 +11210,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The test checks that the setter and getter each receive the default value, producing the expected result of 20.
 - Commit: `d3b7baa9`.
 - Verification pending; no local Go test run was performed.
+
+
+## 2026-12-06 — Preserve concrete class identity through interface projection
+
+- Fixed a runtime identity leak in typed interface references. `classInterfaceView` now forwards the wrapped class instance's `VBATypeIdentity()`; `externalInterfaceView` forwards the host object's identity when the host explicitly provides it.
+- This allows an object assigned through an interface-typed variable to be assigned back to a concrete-class-typed variable without the interface wrapper erasing the concrete declaration identity. Opaque host objects without an identity provider remain unverifiable for identity-bound declarations.
+- Added `TestInterfaceViewPreservesConcreteClassIdentityForAssignment` in `internal/interpreter/class_interface_identity_projection_test.go`.
+- Commits: `bcef4d71` (class view), `caeaeb52` (external host view), `2aa71747` (regression test), `ab74096c` (development log).
+- Verification pending: Actions run `47551858368` failed before job startup (`runner_id: 0`, no runner name, zero steps). No Go compiler or test process ran; no local Go test execution is claimed.
