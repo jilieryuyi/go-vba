@@ -77,6 +77,64 @@ func (p *ProjectScopes) ResolveEnumMemberValue(moduleName, enumName, memberName 
 	return evaluateConstantSymbol(member, nil, make(map[*Symbol]bool))
 }
 
+
+var ErrInvalidUDTFieldPath = errors.New("invalid user-defined Type field path")
+
+// UDTFieldResolution describes a field and its declared semantic type.
+type UDTFieldResolution struct {
+	Field *Symbol
+	Type  ResolvedType
+}
+
+// ResolveUDTFieldPath resolves a dotted field path such as
+// Order.Customer.Address.PostalCode. Each step is resolved in the module that
+// declared the containing UDT, which is essential for imported project types.
+func (p *ProjectScopes) ResolveUDTFieldPath(moduleName, typeName string, fields ...string) (UDTFieldResolution, error) {
+	if p == nil || len(fields) == 0 {
+		return UDTFieldResolution{}, ErrInvalidUDTFieldPath
+	}
+	currentModule, currentType := moduleName, typeName
+	visited := make(map[string]bool)
+	var result UDTFieldResolution
+	for index, fieldName := range fields {
+		owner, err := p.ResolveTypeReference(currentModule, &ast.TypeReference{Name: currentType})
+		if err != nil {
+			return UDTFieldResolution{}, fmt.Errorf("%w: %s: %v", ErrInvalidUDTFieldPath, currentType, err)
+		}
+		if owner.Kind != UserDefinedType || owner.Symbol == nil {
+			return UDTFieldResolution{}, fmt.Errorf("%w: %s is not a user-defined Type", ErrInvalidUDTFieldPath, currentType)
+		}
+		identity := owner.ProjectIdentity + "|" + normalizeName(owner.ModuleName) + "|" + normalizeName(owner.Name)
+		if visited[identity] {
+			return UDTFieldResolution{}, fmt.Errorf("%w: recursive type traversal at %s", ErrInvalidUDTFieldPath, currentType)
+		}
+		visited[identity] = true
+		field, err := p.ResolveUDTField(currentModule, currentType, fieldName)
+		if err != nil {
+			return UDTFieldResolution{}, fmt.Errorf("%w: %s.%s: %v", ErrInvalidUDTFieldPath, currentType, fieldName, err)
+		}
+		declaration, ok := field.Node.(*ast.VariableDeclarator)
+		if !ok || declaration == nil {
+			return UDTFieldResolution{}, fmt.Errorf("%w: field %s has no variable declaration", ErrInvalidUDTFieldPath, fieldName)
+		}
+		resolved := ResolvedType{Name: "Variant", Kind: VariantType}
+		if declaration.Type != nil {
+			resolved, err = p.ResolveTypeReference(field.ModuleName, declaration.Type)
+			if err != nil {
+				return UDTFieldResolution{}, fmt.Errorf("%w: field %s: %v", ErrInvalidUDTFieldPath, fieldName, err)
+			}
+		}
+		result = UDTFieldResolution{Field: field, Type: resolved}
+		if index < len(fields)-1 {
+			if resolved.Kind != UserDefinedType {
+				return UDTFieldResolution{}, fmt.Errorf("%w: intermediate field %s is not a user-defined Type", ErrInvalidUDTFieldPath, fieldName)
+			}
+			currentModule, currentType = field.ModuleName, resolved.Name
+		}
+	}
+	return result, nil
+}
+
 // ResolveUDTField resolves a field declared by a visible user-defined Type.
 // Fields are read from the declaration AST so this also works for UDTs imported
 // from another loaded project without copying their type scopes.
