@@ -367,6 +367,100 @@ func (r *mutexBackedHostReference) AcquireArgumentLease() (func() error, error) 
 	}, nil
 }
 
+type mutexBackedHostLocationAlias struct {
+	target *mutexBackedHostReference
+	leased bool
+}
+
+func (r *mutexBackedHostLocationAlias) Read() (runtime.Variant, error) {
+	return runtime.Long(r.target.value), nil
+}
+
+func (r *mutexBackedHostLocationAlias) Write(value runtime.Variant) error {
+	n, err := value.Int64()
+	if err != nil {
+		return err
+	}
+	r.target.value = n
+	return nil
+}
+
+func (r *mutexBackedHostLocationAlias) ArgumentReferenceIdentity() string {
+	return "shared-counter"
+}
+
+func (r *mutexBackedHostLocationAlias) AcquireArgumentLease() (func() error, error) {
+	if !r.leased {
+		return nil, errors.New("legacy alias must not provide a lease")
+	}
+	r.target.mu.Lock()
+	return func() error {
+		r.target.mu.Unlock()
+		return nil
+	}, nil
+}
+
+func TestHostProcedureLeaseProtectsLocationWhenOnlyAliasProvidesLease(t *testing.T) {
+	const workers = 4
+	const iterations = 50
+
+	shared := &mutexBackedHostReference{}
+	legacyAlias := &mutexBackedHostLocationAlias{target: shared}
+	leaseAlias := &mutexBackedHostLocationAlias{target: shared, leased: true}
+	contexts := make([]*EvaluationContext, workers)
+	for i := range contexts {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		module := &ast.Module{
+			Name: "ConcurrentHostAliasCounter",
+			Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				}, nil, "first = first + 1: second = second + 1"),
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatalf("register module for worker %d: %v", i, err)
+		}
+		contexts[i] = ctx
+	}
+
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for _, ctx := range contexts {
+		wg.Add(1)
+		go func(ctx *EvaluationContext) {
+			defer wg.Done()
+			<-start
+			for i := 0; i < iterations; i++ {
+				_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+					"ConcurrentHostAliasCounter", "Increment",
+					[]HostCallArgument{
+						{Value: runtime.Empty(), Reference: legacyAlias},
+						{Value: runtime.Empty(), Reference: leaseAlias},
+					},
+				)
+				if err != nil {
+					errs <- err
+					return
+				}
+			}
+		}(ctx)
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Errorf("concurrent aliased invocation: %v", err)
+	}
+	want := int64(workers * iterations * 2)
+	if shared.value != want {
+		t.Fatalf("shared counter = %d, want %d; lease supplied only by second alias", shared.value, want)
+	}
+}
+
 func TestHostProcedureLeasePreventsLostUpdatesAcrossIndependentContexts(t *testing.T) {
 	const workers = 4
 	const iterations = 50
