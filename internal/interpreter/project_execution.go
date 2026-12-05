@@ -112,6 +112,28 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	if planErr != nil {
 		return runtime.Variant{}, planErr
 	}
+	// A ProjectProcedureArgument reference is a storage alias, not an
+	// alternate way to supply a value. Keep it exclusive to non-omitted ByRef
+	// parameters; ByVal and ParamArray inputs must carry detached values.
+	for inputIndex, parameterIndex := range positions {
+		input := supplied[inputIndex]
+		if parameterIndex < 0 {
+			if input.Reference != nil {
+				return runtime.Variant{}, fmt.Errorf("%w: ParamArray element cannot carry a VariableReference", ErrUnsupportedArgument)
+			}
+			continue
+		}
+		parameter := parameters[parameterIndex]
+		if input.Missing {
+			if input.Reference != nil {
+				return runtime.Variant{}, fmt.Errorf("%w: omitted Optional parameter %s cannot carry a VariableReference", ErrUnsupportedArgument, parameter.Name)
+			}
+			continue
+		}
+		if input.Reference != nil && parameter.Passing != ast.ByRef {
+			return runtime.Variant{}, fmt.Errorf("%w: ByVal parameter %s cannot carry a VariableReference", ErrUnsupportedArgument, parameter.Name)
+		}
+	}
 	assigned := make([]bool, len(parameters))
 	inputs := make([]ProjectProcedureArgument, len(parameters))
 	paramArrayInputs := make([]ProjectProcedureArgument, 0)
