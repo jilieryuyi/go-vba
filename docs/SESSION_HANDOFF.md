@@ -8437,3 +8437,12 @@
 - Test commits: initial regression `b954ea94d7c01a0e6d2c27470af9d4e085a4107e`; coordinator capture correction `00f683cb3aa5a3aebc7c6ce072c7221467aa90a9`.
 - Verification remains pending: no local Go test execution; recent Actions failures occur before executable runner steps.
 - Next: extend declaration-identity tests for Enum/UDT array elements, then resume broader VBA runtime error-handling work.
+
+
+## 2026-12-05 — UDT array element-default structural validation
+
+- Tightened `validateHostArrayArgumentMetadata`: after UDT name and declaration identity checks, the Host-provided `ElementDefault` must also match the declared UDT field set and field Variant kinds. Field names remain case-insensitive. Nested UDT fields are checked recursively.
+- Added `TestValidateHostArrayArgumentMetadataChecksUDTElementFieldStructure` covering valid defaults, missing fields, wrong field subtype, unexpected fields, and case-insensitive field names.
+- Commits: implementation `2c11e1955ebbf17d8a262e16e7d4ee6bbe68a44f`; regression `43804de49779a272cfa40e0b4c1115134fc7821c`.
+- Verification is pending; no local Go test run is claimed and recent GitHub Actions runs have failed before runner steps.
+- Next: extend the same structural checks through nested UDT/array field defaults and then return to broader VBA error-handling and procedure semantics.
