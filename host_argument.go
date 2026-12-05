@@ -152,7 +152,9 @@ type publicHostArgumentTransactionVersionedAdapter struct {
 
 func (r *publicHostArgumentTransactionVersionedAdapter) ReadWithVersion() (runtime.Variant, string, error) {
 	value, version, err := r.versioned.ReadWithVersion()
-	if err != nil { return runtime.Variant{}, version, err }
+	if err != nil {
+		return runtime.Variant{}, version, err
+	}
 	return value.inner.Clone(), version, nil
 }
 
@@ -160,12 +162,12 @@ func (r *publicHostArgumentTransactionVersionedAdapter) CompareAndWrite(expected
 	return r.versioned.CompareAndWrite(expected, Value{inner: value.Clone()})
 }
 
-type publicHostArgumentTransactionIdentityAdapter struct {
+type publicHostArgumentDescriptorIdentityAdapter struct {
 	*publicHostArgumentTransactionReferenceAdapter
 	identity HostArgumentTransactionIdentity
 }
 
-func (r *publicHostArgumentTransactionIdentityAdapter) HostArgumentTransactionIdentity() string {
+func (r *publicHostArgumentDescriptorIdentityAdapter) HostArgumentTransactionIdentity() string {
 	return r.identity.HostArgumentTransactionIdentity()
 }
 
@@ -346,7 +348,7 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.
 		case hasVersioned:
 			adapted = &publicHostArgumentTransactionVersionedAdapter{publicHostArgumentTransactionReferenceAdapter: base, versioned: versioned}
 		case hasTransactionIdentity:
-			adapted = &publicHostArgumentTransactionIdentityAdapter{publicHostArgumentTransactionReferenceAdapter: base, identity: transactionIdentity}
+			adapted = &publicHostArgumentDescriptorIdentityAdapter{publicHostArgumentTransactionReferenceAdapter: base, identity: transactionIdentity}
 		default:
 			adapted = base
 		}
