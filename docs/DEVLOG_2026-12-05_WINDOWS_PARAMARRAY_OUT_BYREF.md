@@ -34,3 +34,13 @@ Pure [out] BSTR* cells must begin as NULL, not an allocated empty BSTR, because 
 A Windows regression verifies null BSTR* initialization, simulated COM assignment, and caller writeback.
 
 Commits: 98426a6c (cell reset), a4b21f24 (dispatch integration), af502bfb (BSTR regression).
+
+## Follow-up: separate pure output allocation from input initialization
+
+A second audit found that the lower-level native ByRef allocator still read its reference cell even after the dispatch layer stopped reading the caller. Added `BuildNativeAutomationByRefArgumentUninitialized`, which allocates zeroed native storage without marshaling an initial value. The regular builder keeps its input-bearing behavior.
+
+Pure `[out]` dispatch now uses the uninitialized path. This makes `SAFEARRAY**` start as a NULL pointer, while the portable reference cell carries an unallocated empty array solely to satisfy the declared Automation type. If the same reference aliases an input-bearing formal, the pre-snapshotted input seeds the shared native cell, independent of argument order.
+
+Added a Windows regression asserting the `[out] SAFEARRAY**` cell is non-NULL as an address but contains a NULL SAFEARRAY pointer.
+
+Commits: 10631428 (allocator split), 72e6d99c (dispatch integration and alias seeding), b436cb19 (SAFEARRAY** regression), bbd49bd0 (unallocated array descriptor).
