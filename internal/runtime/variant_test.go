@@ -781,3 +781,53 @@ func TestSetFieldPreservesAndValidatesEnumDeclarationIdentity(t *testing.T) {
 		t.Fatalf("failed Enum assignment changed field to %d, %v; want 3", value, err)
 	}
 }
+
+func TestSetArrayAtValidatesEnumIdentityThroughNestedUDTArrayFields(t *testing.T) {
+	enumDefault, err := Long(0).WithEnumType("Mode", "project.module.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parentDefault := UserDefinedValueWithIdentity("Settings", "project.settings", map[string]Variant{
+		"Modes": UnallocatedArrayWithDefault(UnallocatedArrayWithDefault(enumDefault)),
+	})
+	parentArray, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, parentDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	makeModes := func(value Variant) Variant {
+		inner, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		outer, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, inner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return outer
+	}
+	makeSettings := func(value Variant) Variant {
+		return UserDefinedValueWithIdentity("Settings", "project.settings", map[string]Variant{
+			"Modes": makeModes(value),
+		})
+	}
+
+	valid, err := enumDefault.WithEnumType("Mode", "project.module.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parentArray.SetArrayAt([]int64{0}, makeSettings(valid)); err != nil {
+		t.Fatalf("matching nested Enum identity rejected: %v", err)
+	}
+
+	foreign, err := Long(2).WithEnumType("Mode", "other-project.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parentArray.SetArrayAt([]int64{0}, makeSettings(foreign)); !errors.Is(err, ErrTypeMismatch) {
+		t.Fatalf("foreign nested Enum identity error = %v, want ErrTypeMismatch", err)
+	}
+	if err := parentArray.SetArrayAt([]int64{0}, makeSettings(Long(3))); !errors.Is(err, ErrTypeMismatch) {
+		t.Fatalf("missing nested Enum metadata error = %v, want ErrTypeMismatch", err)
+	}
+}
