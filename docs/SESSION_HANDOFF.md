@@ -1,3 +1,13 @@
+## 2026-12-06 — CI retry after runner-startup failure
+
+- Re-inspected run `47572172203`: both initial jobs had `steps: null` and `logs_url: null`; this provides no evidence of a Go formatting, test, or vet failure.
+- Re-ran failed jobs through GitHub Actions. The retry is now queued; at handoff time the Windows job is queued and has not produced steps or logs.
+- Re-read `TestNestedByValObjectForwardingKeepsEachReferenceSlotIndependent`: it exercises three distinct reference slots while preserving shared object-instance mutation. The assertions are coherent with the intended ByVal object-reference contract; no runtime change is justified without an executable failing result.
+- No local Go tests were run. Do not mark this test or the current branch as verified.
+- Next: inspect the retry after jobs start; if diagnostics become available, run the full Go 1.23 gates and fix concrete failures. If jobs again fail before step initialization, treat it as an Actions runner/service issue rather than changing interpreter semantics.
+
+---
+
 ## 2026-12-06 — Nested ByVal object reference forwarding
 
 - Added `TestNestedByValObjectForwardingKeepsEachReferenceSlotIndependent` in `internal/interpreter/byval_object_nested_forwarding_test.go`.
