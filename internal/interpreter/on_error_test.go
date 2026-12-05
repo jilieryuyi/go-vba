@@ -2262,3 +2262,26 @@ func TestOnErrorResumeNextAfterRepeatedDoPreConditionFaultInsideForEach(t *testi
 		t.Fatal("Resume Next after repeated Do fault left a stale loop continuation")
 	}
 }
+
+
+func TestPushLoopContinuationComposesInnerBeforeOuter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var order []string
+	ctx.pushLoopContinuation(func(skipFault bool) error {
+		order = append(order, "inner")
+		return nil
+	})
+	ctx.pushLoopContinuation(func(skipFault bool) error {
+		order = append(order, "outer")
+		return nil
+	})
+	if ctx.resumeLoopContinuation == nil {
+		t.Fatal("pushLoopContinuation did not register a continuation")
+	}
+	if err := ctx.resumeLoopContinuation(false); err != nil {
+		t.Fatalf("running composed continuation: %v", err)
+	}
+	if len(order) != 2 || order[0] != "inner" || order[1] != "outer" {
+		t.Fatalf("continuation order = %v; want [inner outer]", order)
+	}
+}
