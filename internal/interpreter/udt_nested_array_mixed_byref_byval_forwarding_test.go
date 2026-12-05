@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -133,4 +132,3 @@ func TestByValNestedUDTArrayParameterDoesNotShareNestedArrayStorage(t *testing.T
 	assertProcedureFrameRestored(t, ctx)
 }
 
-var _ = runtime.Empty
