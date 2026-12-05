@@ -123,7 +123,15 @@ func (p *ProjectScopes) ResolveUDTFieldPath(moduleName, typeName string, fields 
 		}
 		result = UDTFieldResolution{Field: field, Type: resolved}
 		if declaration.IsArray {
-			array, arrayErr := p.ResolveArrayTypeDescriptor(field.ModuleName, declaration)
+			var array ArrayTypeDescriptor
+			var arrayErr error
+			if field.DeclarationScope != nil {
+				// Imported UDT fields must resolve bounds in the scope that owns
+				// the type declaration, not in the consuming project's modules.
+				array, arrayErr = p.ResolveArrayTypeDescriptorInScope(field.DeclarationScope, field.ModuleName, declaration)
+			} else {
+				array, arrayErr = p.ResolveArrayTypeDescriptor(field.ModuleName, declaration)
+			}
 			if arrayErr != nil {
 				return UDTFieldResolution{}, fmt.Errorf("%w: array field %s: %v", ErrInvalidUDTFieldPath, fieldName, arrayErr)
 			}
