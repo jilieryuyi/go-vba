@@ -2413,7 +2413,7 @@ func TestExternalDispatchPanicFlowsIntoVBAErrState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := source.Text(); got == "" {
-		t.Fatal("Err.Source is empty after external dispatch panic")
+	if got, _ := source.Text(); got != "GoVBA" {
+		t.Fatalf("Err.Source = %q, want default source GoVBA", got)
 	}
 }
