@@ -143,7 +143,7 @@ func validateInterfaceReference(identity TypeIdentity, reference TypeReference, 
 // resolve to an interface, dispatch, or CoClass. Unknown intrinsic/object
 // descriptors remain permissible because providers may omit referenced
 // metadata or expose Automation's generic Object/Variant types.
-func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) error {
+func (l *Library) validateWithProvider(ctx context.Context, provider Provider) error {
 	if err := l.Validate(); err != nil {
 		return err
 	}
