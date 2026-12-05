@@ -19,18 +19,20 @@ func TestClassOptionalDefaultCanCallPrivateHelperInDeclaringClass(t *testing.T) 
 		Declarations: []ast.Declaration{
 			helper,
 			&ast.ProcedureDeclaration{
-		Access: ast.PublicAccess,
-		Kind: ast.FunctionProcedure,
-		Name: "DefaultValue",
-		ReturnType: longType,
-		Parameters: []*ast.Parameter{{
-			Name: "value",
-			Type: longType,
-			Passing: ast.ByVal,
-			Optional: true,
-			Default: parseExpressionForContext("GetSeed() + 2"),
-		}},
-		Body: parseStatementsForContext("DefaultValue = value"),
+				Access: ast.PublicAccess,
+				Kind: ast.FunctionProcedure,
+				Name: "DefaultValue",
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{{
+					Name: "value",
+					Type: longType,
+					Passing: ast.ByVal,
+					Optional: true,
+					Default: parseExpressionForContext("GetSeed() + 2"),
+				}},
+				Body: parseStatementsForContext("DefaultValue = value"),
+			},
+		},
 	}
 	if err := ctx.RegisterClassModule(classModule); err != nil {
 		t.Fatal(err)
