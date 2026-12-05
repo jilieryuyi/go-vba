@@ -46,6 +46,9 @@ func (p *Parser) parseStatement() ast.Statement {
 	if strings.EqualFold(t.Lexeme, "lset") {
 		return p.parseLSetStatement()
 	}
+	if strings.EqualFold(t.Lexeme, "rset") {
+		return p.parseRSetStatement()
+	}
 	if strings.EqualFold(t.Lexeme, "randomize") {
 		return p.parseRandomizeStatement()
 	}
@@ -795,6 +798,32 @@ func lastStatementEnd(fallback source.Position, body []ast.Statement) source.Pos
 	return body[len(body)-1].GetSpan().End
 }
 
+
+
+func (p *Parser) parseRSetStatement() ast.Statement {
+	start := p.advance()
+	target := p.parsePrefix()
+	if target == nil {
+		p.errorAt(p.peek(), diagPAR106, "expected assignment target after RSet")
+		return nil
+	}
+	target = p.parsePostfix(target)
+	if p.peek().Kind != token.Equal {
+		p.errorAt(p.peek(), diagPAR106, "expected '=' in RSet statement")
+		return nil
+	}
+	p.advance()
+	value := p.parse(0)
+	if value == nil {
+		p.errorAt(p.peek(), diagPAR107, "expected source expression after RSet '='")
+		return nil
+	}
+	return &ast.RSetStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: value.GetSpan().End}},
+		Target: target,
+		Value: value,
+	}
+}
 
 func (p *Parser) parseLSetStatement() ast.Statement {
 	start := p.advance()
