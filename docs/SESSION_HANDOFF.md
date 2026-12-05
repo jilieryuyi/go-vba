@@ -1,3 +1,14 @@
+## 2026-12-06 — Strengthened nested ByVal-to-ByRef regression
+
+- Strengthened `TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference`: the outer procedure now records whether its ByVal local parameter became `Nothing` after forwarding it to the nested ByRef procedure. The caller independently asserts its original object reference remains intact and its field remains 41.
+- This checks both sides of the storage contract: nested ByRef aliases the outer frame's local parameter cell; it does not alias the original caller variable behind the ByVal boundary.
+- Corrected the test body to avoid dereferencing the local parameter after it is intentionally cleared.
+- Latest CI run `47577768628` again failed before step initialization: both jobs have empty steps, `runner_id: 0`, and no runner name. No test result is available.
+- Latest devlog update: `3fbb54e0`. Test commits include `a263920a` and `ea2eb982`. No local Go execution, gofmt, or vet was performed; test remains unverified.
+- Next: when Actions runners are assigned, run the full suite and address any actual compile/runtime failure. Until then, keep the CI infrastructure blocker explicit.
+
+---
+
 ## 2026-12-06 — CI confirmation for nested ByVal-to-ByRef coverage
 
 - CI runs `47577580173`, `47577595376`, `47577611001`, and `47577626526` all failed before any step started. Jobs API consistently reports `steps: []`, `runner_id: 0`, and empty `runner_name` for both Ubuntu and Windows; the latest run has no test output or diagnostics artifacts.
