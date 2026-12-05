@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/project"\n\t"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 func TestResolveTypeReferenceIntrinsicAndVariantTypes(t *testing.T) {
@@ -360,5 +360,60 @@ func TestFixedAndDynamicArrayDeclarationsAreNotInterchangeable(t *testing.T) {
 	}
 	if err := (ArrayTypeDescriptor{Element: element, Rank: 1}).Validate(); !errors.Is(err, ErrInvalidArrayType) {
 		t.Fatalf("fixed array without bounds = %v, want ErrInvalidArrayType", err)
+	}
+}
+
+
+func TestResolveArrayTypeDescriptorUsesModuleOptionBaseAndResolvedElementType(t *testing.T) {
+	model, _ := project.New("ArraySemantics")
+	_, err := model.AddModule(&ast.Module{
+		Name: "OneBased", Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "base", Value: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1"}}}},
+		Declarations: []ast.Declaration{&ast.EnumDeclaration{Name: "Mode"}},
+	}, "OneBased.bas")
+	if err != nil { t.Fatal(err) }
+	_, err = model.AddModule(&ast.Module{Name: "ZeroBased", Kind: ast.StandardModule}, "ZeroBased.bas")
+	if err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	literal := func(value string) ast.Expression { return &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: value}} }
+	declaration := &ast.VariableDeclarator{Name: "items", IsArray: true, Type: &ast.TypeReference{Name: "Long"}, Dimensions: []*ast.ArrayBound{{Upper: literal("9")}, {Lower: literal("-2"), Upper: literal("2")}}}
+	one, err := scopes.ResolveArrayTypeDescriptor("OneBased", declaration)
+	if err != nil { t.Fatal(err) }
+	if one.Element.Kind != IntrinsicType || one.Rank != 2 || one.Bounds[0] != (ArrayDimension{Lower: 1, Upper: 9}) || one.Bounds[1] != (ArrayDimension{Lower: -2, Upper: 2}) {
+		t.Fatalf("one-based descriptor = %#v", one)
+	}
+	zero, err := scopes.ResolveArrayTypeDescriptor("ZeroBased", declaration)
+	if err != nil { t.Fatal(err) }
+	if zero.Bounds[0].Lower != 0 { t.Fatalf("default lower bound = %d, want 0", zero.Bounds[0].Lower) }
+}
+
+func TestResolveArrayTypeDescriptorDistinguishesDynamicAndEnumArrays(t *testing.T) {
+	model, _ := project.New("ArraySemantics")
+	_, _ = model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule, Declarations: []ast.Declaration{&ast.EnumDeclaration{Name: "Mode"}}}, "Main.bas")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	dynamic, err := scopes.ResolveArrayTypeDescriptor("Main", &ast.VariableDeclarator{Name: "items", IsArray: true, Type: &ast.TypeReference{Name: "Mode"}})
+	if err != nil { t.Fatal(err) }
+	if !dynamic.Dynamic || dynamic.Rank != 0 || dynamic.Element.Kind != EnumType {
+		t.Fatalf("dynamic enum array descriptor = %#v", dynamic)
+	}
+}
+
+func TestResolveArrayTypeDescriptorRejectsNonConstantAndInvalidBounds(t *testing.T) {
+	model, _ := project.New("ArraySemantics")
+	_, _ = model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	literal := func(value string) ast.Expression { return &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: value}} }
+	cases := []*ast.VariableDeclarator{
+		{Name: "unknown", IsArray: true, Dimensions: []*ast.ArrayBound{{Upper: &ast.IdentifierExpression{Name: "Limit"}}}},
+		{Name: "inverted", IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: literal("5"), Upper: literal("2")}}},
+		{Name: "unknown type", IsArray: true, Type: &ast.TypeReference{Name: "Missing"}, Dimensions: []*ast.ArrayBound{{Upper: literal("3")}}},
+	}
+	for _, declaration := range cases {
+		if _, err := scopes.ResolveArrayTypeDescriptor("Main", declaration); !errors.Is(err, ErrInvalidArrayType) {
+			t.Errorf("%s: got %v, want ErrInvalidArrayType", declaration.Name, err)
+		}
 	}
 }
