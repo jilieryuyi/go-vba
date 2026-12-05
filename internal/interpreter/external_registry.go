@@ -13,9 +13,17 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
+// ExternalTypeIdentityProvider is an optional host capability that
+// disambiguates identically named Automation interfaces from different
+// Type Libraries. The value must be the canonical typelib.TypeIdentity.Key().
+type ExternalTypeIdentityProvider interface {
+	VBATypeIdentity() string
+}
+
 // RegisterExternalMemberBinding installs one validated Type Library member
-// binding for the VBA-visible receiver type. The binding is selected only
-// when the host object's VBATypeName matches the Type Library type name.
+// binding for the VBA-visible receiver type. Type name remains the lookup
+// entry point for compatibility; when multiple libraries declare that name,
+// the host can select its exact declaration through ExternalTypeIdentityProvider.
 type externalEnumRuntime struct {
 	Identity string
 	Members  map[string]runtime.Variant
@@ -67,12 +75,23 @@ func (c *EvaluationContext) RegisterExternalMemberBinding(symbol *semantic.Symbo
 		invocations = make(map[string]*semantic.BoundExternalMember)
 		members[memberKey] = invocations
 	}
-	invokeKey := string(bound.Member.InvokeKind)
+	invokeKey := externalMemberRegistrationKey(bound)
 	if _, exists := invocations[invokeKey]; exists {
-		return fmt.Errorf("external member registration: %s.%s (%s) already registered", bound.TypeName, bound.Member.Name, bound.Member.InvokeKind)
+		return fmt.Errorf("external member registration: %s.%s (%s) for type identity %q already registered", bound.TypeName, bound.Member.Name, bound.Member.InvokeKind, bound.TypeIdentity.Key())
 	}
 	invocations[invokeKey] = bound
 	return nil
+}
+
+func externalMemberRegistrationKey(bound *semantic.BoundExternalMember) string {
+	if bound == nil {
+		return ""
+	}
+	identity := strings.TrimSpace(bound.TypeIdentity.Key())
+	if identity == "" {
+		identity = strings.TrimSpace(bound.LibraryIdentity) + "|" + normalizeIdentifier(bound.TypeName)
+	}
+	return identity + "|" + string(bound.Member.InvokeKind)
 }
 
 func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memberName string, invokeKind typelib.InvokeKind) *semantic.BoundExternalMember {
@@ -93,8 +112,35 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 	visited := make(map[string]bool)
 	for typeKey != "" && !visited[typeKey] {
 		visited[typeKey] = true
-		if bound := c.externalMembers[typeKey][memberKey][invokeKey]; bound != nil {
-			return bound
+		invocations := c.externalMembers[typeKey][memberKey]
+		if len(invocations) > 0 {
+			var selected *semantic.BoundExternalMember
+			requestedIdentity := ""
+			if identityProvider, ok := object.(ExternalTypeIdentityProvider); ok {
+				requestedIdentity = strings.TrimSpace(identityProvider.VBATypeIdentity())
+			}
+			for _, candidate := range invocations {
+				if string(candidate.Member.InvokeKind) != invokeKey {
+					continue
+				}
+				candidateIdentity := candidate.TypeIdentity.Key()
+				if requestedIdentity != "" {
+					if candidateIdentity == requestedIdentity {
+						return candidate
+					}
+					continue
+				}
+				if selected != nil && selected.TypeIdentity.Key() != candidateIdentity {
+					// A name-only host cannot safely choose between declarations
+					// from different libraries. Refuse ambiguous dispatch.
+					selected = nil
+					break
+				}
+				selected = candidate
+			}
+			if selected != nil {
+				return selected
+			}
 		}
 		typeKey = normalizeIdentifier(c.externalObjectBases[typeKey])
 	}
