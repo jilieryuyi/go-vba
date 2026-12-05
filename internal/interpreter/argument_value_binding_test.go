@@ -150,3 +150,81 @@ func TestBindOptionalProcedureArgumentRestoresCallerAfterDefaultError(t *testing
 		t.Fatal("caller execution environment was not restored after default evaluation error")
 	}
 }
+
+
+func TestBindPlannedProcedureArgumentsPreservesByRefAndPacksParamArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("counter", runtime.Long(12)); err != nil {
+		t.Fatal(err)
+	}
+	parameters := []*ast.Parameter{
+		{Name: "target", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
+		{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+	}
+	supplied := []*ast.Argument{
+		{Name: "target", Value: parseExpressionForContext("counter")},
+		{Value: parseExpressionForContext("3")},
+		{Value: parseExpressionForContext("4")},
+	}
+	positions, err := planProcedureArgumentPositions(parameters, supplied, 1, "Collect")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound, err := bindPlannedProcedureArguments(ctx, parameters, supplied, positions, 1, "Collect", nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bound) != 2 {
+		t.Fatalf("bound argument count = %d, want 2", len(bound))
+	}
+	if bound[0].cell == nil {
+		t.Fatal("planned ByRef argument lost its caller storage reference")
+	}
+	if got, _ := bound[0].value.Int64(); got != 12 {
+		t.Fatalf("ByRef snapshot = %d, want 12", got)
+	}
+	if bound[1].value.Kind() != runtime.ArrayKind {
+		t.Fatalf("ParamArray slot kind = %s, want Array", bound[1].value.Kind())
+	}
+	if bound[1].cell != nil {
+		t.Fatal("ParamArray value unexpectedly aliases caller storage")
+	}
+}
+
+func TestBindPlannedProcedureArgumentsEvaluatesOptionalDefaultAfterExplicitArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+		{Name: "fallback", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("NextValue()"), Type: &ast.TypeReference{Name: "Long"}},
+	}
+	supplied := []*ast.Argument{{Value: parseExpressionForContext("NextValue()")}}
+	positions, err := planProcedureArgumentPositions(parameters, supplied, -1, "WithDefault")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound, err := bindPlannedProcedureArguments(ctx, parameters, supplied, positions, -1, "WithDefault", nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []int64{1, 2} {
+		if got, convErr := bound[i].value.Int64(); convErr != nil || got != want {
+			t.Fatalf("bound slot %d = %v (%v), want %d", i, bound[i].value, convErr, want)
+		}
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := sequence.Int64(); got != 2 {
+		t.Fatalf("evaluated expressions = %v, want source argument first and default second (2)", sequence)
+	}
+}
