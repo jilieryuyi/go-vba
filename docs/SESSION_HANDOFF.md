@@ -1,3 +1,13 @@
+## 2026-12-05 — Failed Host transaction Commit is terminal
+
+- Updated `internal/interpreter/host_procedure_transaction.go` to record every Commit attempt before invoking the adapter. A returned Commit error is terminal under the public contract; GoVBA must Close but must not issue Rollback afterward.
+- Commit panic is treated as an unknown publication outcome. GoVBA avoids a second terminal operation and still attempts Close; callers must not blindly retry.
+- Updated `TestHostProcedureClosesAtomicTransactionAfterFailedCommitWithoutRollback` to assert Rollback is not called after Commit failure.
+- Updated `docs/HOST_TRANSACTION_API.md`. No local Go toolchain was run; CI remains blocked by runner/job startup failures.
+- Next: audit transaction cleanup under panic in Begin/Read/Stage and verify error aggregation with Close failures; then run Go 1.23 tests, race, and vet on a functioning runner.
+
+---
+
 ## 2026-12-05 — Coordinator transaction takes precedence over per-location Lease
 
 - Changed the interpreter's Host ByRef invocation preflight so a successfully negotiated coordinator transaction skips independent per-location `HostArgumentLease` acquisition. The coordinator transaction owns isolation for the complete declared location set; acquiring the same underlying lock through both Begin and Lease could deadlock.
