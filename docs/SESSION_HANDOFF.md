@@ -1376,3 +1376,17 @@ Next:
 - Integer/Long and Variant/Long remain rejected before either wrapper is read or written.
 - Commit: 09cfd4f8.
 - This is a regression-only change; the alias declaration policy is unchanged. Go test execution remains unconfirmed because the latest Actions failures have runner_id=0 and no steps.
+
+
+## 2026-12-06 continuation — Multidimensional UDT mixed ByRef/ByVal
+
+- Added `TestMultidimensionalUDTArrayNestedFieldMixedByRefAndByVal` in `internal/interpreter/udt_array_multidimensional_nested_field_mixed_passing_test.go`.
+- The test builds a two-dimensional fixed UDT array with bounds `1 To 1` and `-1 To 0`, passes the same nested field `records(1, -1).Payload.Value` to two ByRef parameters and one ByVal parameter, and forwards them through an intermediate procedure.
+- Expected behavior: the two ByRef aliases share the caller's storage and produce 8 from an initial value of 3; the ByVal snapshot is isolated and records 103.
+- Commit: `678f9b8f`.
+- No local Go execution has been performed. CI verification remains pending; do not report this test as passing until a runner executes it.
+
+Next:
+1. Inspect the workflow run triggered by `678f9b8f`; determine whether a runner was allocated and retrieve actual job steps/logs.
+2. If CI is unavailable, continue static review of the explicit AST nested UDT array LValue path and add distinct-element coverage without duplicating the existing source-expression tests.
+3. Run focused test, full suite, race, and vet on a functioning Go 1.23 runner before updating verification status.
