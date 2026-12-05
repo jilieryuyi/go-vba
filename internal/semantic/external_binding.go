@@ -63,8 +63,30 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 	if member.Kind == typelib.MemberMethod && member.InvokeKind != typelib.InvokeMethod {
 		return nil, fmt.Errorf("external member binding: method %q has incompatible invoke kind %q", member.Name, member.InvokeKind)
 	}
-	if member.Kind == typelib.MemberProperty && member.InvokeKind == typelib.InvokeMethod {
-		return nil, fmt.Errorf("external member binding: property %q has method invoke kind", member.Name)
+	if member.Kind == typelib.MemberProperty {
+		switch member.InvokeKind {
+		case typelib.InvokePropertyGet:
+		case typelib.InvokePropertyPut, typelib.InvokePropertyPutRef:
+			// The final visible parameter is the assigned value. Hidden LCID
+			// and retval slots do not participate in source-level assignment.
+			valueParameterFound := false
+			for i := len(member.Parameters) - 1; i >= 0; i-- {
+				parameter := member.Parameters[i]
+				if parameter.IsLCID || parameter.IsRetval {
+					continue
+				}
+				if parameter.IsParamArray {
+					return nil, fmt.Errorf("external member binding: property setter %q cannot use ParamArray %q as its assigned value parameter", member.Name, parameter.Name)
+				}
+				valueParameterFound = true
+				break
+			}
+			if !valueParameterFound {
+				return nil, fmt.Errorf("external member binding: property setter %q has no assigned value parameter", member.Name)
+			}
+		default:
+			return nil, fmt.Errorf("external member binding: property %q has unsupported invoke kind %q", member.Name, member.InvokeKind)
+		}
 	}
 	seen := make(map[string]struct{}, len(member.Parameters))
 	optionalSeen := false
