@@ -7222,3 +7222,11 @@
 - 测试 fixture 增加可配置的独立 storage identity / transaction identity，避免将不同数组误判为别名。
 - 新增 `docs/DEVLOG_2026-12-05_MULTI_ARRAY_COMPENSATION.md`。当前语义仍是逐位置条件提交 + 逆序 best-effort compensation，不提供多个独立 Host 位置的原子可见性；真正的 Host transaction capability 需要单独设计，不可把顺序 CAS 包装成原子事务。
 - 本轮代码提交：`3e9e975edc4eb61940ca02a0485c6138554c4b5a`、`8f3869208e76510884c4928ae1b19dcc4fa46edc`。后续需检查 Actions 是否分配 runner；当前环境有 Go 1.23.2 但无法解析 GitHub DNS 取得 checkout，未运行本地 gofmt/compile/test/race/vet。
+
+
+## 2026-12-05 — Public Host lease lifecycle error API
+
+- 根包 `host_argument.go` 新增公开错误别名：`HostArgumentLeaseReleaseError`、`HostArgumentInvocationPanicError`、`HostArgumentAdapterPanicError`、`HostArgumentLeaseAcquireError`、`HostArgumentLeaseAcquirePanicError`。外部调用方可以通过 `errors.As` 识别 lease 生命周期、panic 和 cleanup 错误，不需要导入 internal package。
+- 新增 `TestPublicSessionExposesHostLeaseReleaseError`：VBA 写回成功后 Lease release 失败，验证错误类型、`WritesCommitted=true`、恰好一次 release，以及 Host 值仍为已提交结果。这明确区分“写回失败”与“写回成功但释放失败”，防止调用方盲目重试。
+- 更新 `docs/HOST_ADAPTER.md`，新增 Lease 生命周期错误说明；新增 `docs/DEVLOG_2026-12-05_HOST_LEASE_ERROR_API.md`。
+- 本轮提交：`d277738d9ededcff22387d2dcbf0972aa7542a76`（公开错误类型）、`eb277ee2631b309251f8c93505e28fe443f19f5e`（公开 API 测试）、`afc37c1828c3ef82e9ab99efbded721308e52d71`（文档）。本地未运行 gofmt/compile/test/race/vet；需检查 CI runner 是否真正分配。
