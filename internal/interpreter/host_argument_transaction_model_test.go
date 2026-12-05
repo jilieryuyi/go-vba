@@ -4,9 +4,9 @@ import (
 	"errors"
 	"reflect"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
-	"strings"
 	"testing"
 )
 
@@ -14,16 +14,16 @@ import (
 // Host multi-location transaction contract. It deliberately does not implement
 // or imply a production adapter API.
 type memoryHostTransactionStore struct {
-	mu         sync.RWMutex
-	values     map[string]int
-	version    uint64
+	mu               sync.RWMutex
+	values           map[string]int
+	version          uint64
 	locationVersions map[string]uint64
-	failBegin    error
-	failRead     map[string]error
-	failStage    map[string]error
-	failCommit   error
-	failRollback error
-	failClose    error
+	failBegin        error
+	failRead         map[string]error
+	failStage        map[string]error
+	failCommit       error
+	failRollback     error
+	failClose        error
 }
 
 type memoryHostTransactionState uint8
@@ -57,15 +57,15 @@ func (s memoryHostTransactionState) String() string {
 }
 
 type memoryHostTransaction struct {
-	store       *memoryHostTransactionStore
-	snapshot    map[string]int
+	store           *memoryHostTransactionStore
+	snapshot        map[string]int
 	snapshotVersions map[string]uint64
-	staged      map[string]int
-	closed      bool
-	state       memoryHostTransactionState
-	terminalState memoryHostTransactionState
-	resourceClosed bool
-	baseVersion uint64
+	staged          map[string]int
+	closed          bool
+	state           memoryHostTransactionState
+	terminalState   memoryHostTransactionState
+	resourceClosed  bool
+	baseVersion     uint64
 	savepoints      map[int]map[string]int
 	savepointStack  []int
 	nextSavepoint   int
