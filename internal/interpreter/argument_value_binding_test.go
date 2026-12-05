@@ -170,7 +170,7 @@ func TestBindPlannedProcedureArgumentsPreservesByRefAndPacksParamArray(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	bound, err := bindPlannedProcedureArguments(ctx, parameters, supplied, positions, 1, "Collect", nil, nil, nil)
+	bound, err := bindPlannedProcedureArguments(ctx, parameters, supplied, positions, 1, "Collect", nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func TestBindPlannedProcedureArgumentsEvaluatesOptionalDefaultAfterExplicitArgum
 	if err != nil {
 		t.Fatal(err)
 	}
-	bound, err := bindPlannedProcedureArguments(ctx, parameters, supplied, positions, -1, "WithDefault", nil, nil, nil)
+	bound, err := bindPlannedProcedureArguments(ctx, parameters, supplied, positions, -1, "WithDefault", nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
