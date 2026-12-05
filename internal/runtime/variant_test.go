@@ -634,3 +634,50 @@ func TestEraseArrayRetainsEnumAndObjectElementContracts(t *testing.T) {
 		t.Fatalf("object array rejected object after Erase: %v", err)
 	}
 }
+
+func TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields(t *testing.T) {
+	child := UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{
+		"Value": Long(0),
+	})
+	parentDefault := UserDefinedValueWithIdentity("Parent", "project.parent", map[string]Variant{
+		"Children": UnallocatedArrayWithDefault(UnallocatedArrayWithDefault(child)),
+	})
+	parentArray, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, parentDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	makeNestedChildren := func(childValue Variant) Variant {
+		innerDefault := UnallocatedArrayWithDefault(child)
+		inner, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, childValue)
+		if err != nil {
+			t.Fatal(err)
+		}
+		outer, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, innerDefault)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := outer.SetArrayAt([]int64{0}, inner); err != nil {
+			t.Fatal(err)
+		}
+		return outer
+	}
+
+	validParent := UserDefinedValueWithIdentity("Parent", "project.parent", map[string]Variant{
+		"Children": makeNestedChildren(UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{
+			"Value": Long(7),
+		})),
+	})
+	if err := parentArray.SetArrayAt([]int64{0}, validParent); err != nil {
+		t.Fatalf("matching nested UDT identity rejected: %v", err)
+	}
+
+	foreignParent := UserDefinedValueWithIdentity("Parent", "project.parent", map[string]Variant{
+		"Children": makeNestedChildren(UserDefinedValueWithIdentity("Child", "other-project.child", map[string]Variant{
+			"Value": Long(9),
+		})),
+	})
+	if err := parentArray.SetArrayAt([]int64{0}, foreignParent); !errors.Is(err, ErrTypeMismatch) {
+		t.Fatalf("foreign nested UDT identity error = %v, want ErrTypeMismatch", err)
+	}
+}
