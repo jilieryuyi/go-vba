@@ -1,3 +1,11 @@
+## 2026-12-06 — Coordinator graph-freeze ordering
+
+- [x] Freeze project-reference graph only after a procedure frame is successfully admitted.
+- [x] Cover rejected and subsequently accepted admissions.
+- [ ] Verify panic unwinding across nested project calls with an executable regression test.
+
+---
+
 ## 2026-12-06 — Coordinator admission regression
 
 - [x] Cover shared coordinator depth-limit rejection before Static allocation.
