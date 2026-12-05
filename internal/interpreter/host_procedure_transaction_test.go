@@ -1543,6 +1543,8 @@ type atomicHostTransactionCoordinator struct {
 	arrayValues map[string]runtime.Variant
 	arrayMetadata map[string]runtime.ArrayArgumentMetadata
 	commitErr error
+	beginErr error
+	returnTransactionOnBeginError bool
 	panicCommit bool
 	readErr error
 	stageErr error
@@ -1581,7 +1583,14 @@ func (c *atomicHostTransactionCoordinator) Begin(ctx context.Context, domain str
 		c.lastLocations = append(c.lastLocations, location.Identity)
 		c.lastHandles = append(c.lastHandles, location.Handle)
 	}
-	return &atomicHostTransaction{owner:c, allowed:allowed, staged:staged, stagedArrays:make(map[string]runtime.Variant), stagedArrayMetadata:make(map[string]runtime.ArrayArgumentMetadata)}, nil
+	tx := &atomicHostTransaction{owner:c, allowed:allowed, staged:staged, stagedArrays:make(map[string]runtime.Variant), stagedArrayMetadata:make(map[string]runtime.ArrayArgumentMetadata)}
+	if c.beginErr != nil {
+		if c.returnTransactionOnBeginError {
+			return tx, c.beginErr
+		}
+		return nil, c.beginErr
+	}
+	return tx, nil
 }
 
 type atomicHostTransaction struct {
@@ -1698,6 +1707,44 @@ func TestHostProcedureCoordinatorTransactionDoesNotAcquireDuplicateHostLease(t *
 	}
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
 		t.Fatalf("committed Host value = %d, want 11", got)
+	}
+}
+
+func TestHostProcedureClosesPartiallyInitializedTransactionWhenBeginReturnsError(t *testing.T) {
+	const moduleName = "HostAtomicBeginPartialFailure"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
+	beginErr := errors.New("begin initialization failed")
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(12)},
+		beginErr: beginErr,
+		returnTransactionOnBeginError: true,
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+	}
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, beginErr) {
+		t.Fatalf("Begin error = %v, want wrapped original error", err)
+	}
+	if coordinator.beginCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("partial Begin lifecycle begin/rollback/close = %d/%d/%d, want 1/0/1", coordinator.beginCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 12 {
+		t.Fatalf("Host value = %d, want unchanged 12", got)
 	}
 }
 
