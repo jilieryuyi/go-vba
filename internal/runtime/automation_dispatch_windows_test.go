@@ -348,3 +348,27 @@ func TestBuildNativeDISPPARAMSPureOutSafeArrayStartsNullWithoutReadingCaller(t *
     }
     if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestBuildNativeDISPPARAMSPureOutSafeArrayNullWritesUnallocatedArray(t *testing.T) {
+	reference := &nativeDispatchByRefTestReference{value: String("stale caller value")}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "items", Value: Empty(), ByReference: true, Reference: reference,
+			Direction: "out", AutomationType: AutomationVTArray | AutomationVTVariant,
+		}},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil { t.Fatal(err) }
+	if err := native.SyncByReferences(); err != nil { t.Fatal(err) }
+	if reference.value.Kind() != ArrayKind {
+		t.Fatalf("caller value kind = %v, want Array", reference.value.Kind())
+	}
+	bounds, err := reference.value.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(bounds) != 0 {
+		t.Fatalf("null SAFEARRAY output bounds = %#v, want unallocated array with no bounds", bounds)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
