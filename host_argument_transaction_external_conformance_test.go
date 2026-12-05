@@ -445,6 +445,9 @@ End Sub`
 	if !errors.Is(err, commitFailure) {
 		t.Fatalf("invocation error = %v, want wrapped commit failure", err)
 	}
+	if errors.Is(err, govba.ErrHostArgumentCommitOutcomeUnknown) {
+		t.Fatalf("definitive Commit failure was incorrectly classified as unknown: %v", err)
+	}
 
 	store.mu.Lock()
 	defer store.mu.Unlock()
@@ -515,6 +518,9 @@ End Sub`
 	})
 	if err == nil || !strings.Contains(err.Error(), "outcome is unknown") {
 		t.Fatalf("invocation error = %v, want unknown commit outcome diagnostic", err)
+	}
+	if !errors.Is(err, govba.ErrHostArgumentCommitOutcomeUnknown) {
+		t.Fatalf("invocation error %v does not expose ErrHostArgumentCommitOutcomeUnknown", err)
 	}
 
 	store.mu.Lock()
