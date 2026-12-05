@@ -2277,7 +2277,6 @@ func TestExternalDispatchContainsNonErrorHostPanic(t *testing.T) {
 	}
 }
 
-
 func TestExternalPropertyGetContainsHostPanic(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{EXTERNAL-PROPERTY-GET-PANIC}", Version: "1.0", LCID: "0"},
