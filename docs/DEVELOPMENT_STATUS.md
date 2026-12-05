@@ -11948,3 +11948,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Two distinct Host wrappers reporting one storage identity but bound to fixed-length String ByRef parameters of different widths must be rejected before either Read or Write callback.
 - Commits: `c981d5e1` (test), `7495f68e` (import fix); devlog: `docs/devlog/DEVLOG_2026-12-06_HOST_FIXED_STRING_ALIAS_WIDTH.md`.
 - Verification pending: Actions failed without step summaries or retrievable logs; no successful Go test run is confirmed.
+
+
+## 2026-12-06 — Host alias semantic type-key normalization
+
+- Fixed `hostByRefParameterTypeKey` in `internal/interpreter/class_runtime.go`: fixed-length String compatibility now uses the evaluated width rather than the AST expression pointer, so separately parsed `String * 5` declarations compare equal while different widths remain incompatible.
+- Array alias shape now compares rank rather than AST bound-node addresses. Concrete bounds remain validated through Host array metadata, avoiding false conflicts between semantically equivalent declarations parsed into distinct AST nodes.
+- Added a positive regression proving same-identity Host references with matching fixed String widths are accepted and use the canonical first wrapper; retained the width-mismatch rejection regression.
+- Commits: `867aa1aa` (runtime fix), `bf9d67e6` (positive regression). Verification pending; CI logs are not yet available.
