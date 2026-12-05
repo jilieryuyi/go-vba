@@ -1,3 +1,14 @@
+## 2026-12-06 — Implements named-argument validation before mutation
+
+- Added `TestInterfaceDispatchRejectsInvalidNamedArgumentsBeforeByRefMutation`.
+- Covers unknown interface parameter name, duplicate binding, and positional-after-named ordering through an interface-typed receiver.
+- Every case asserts the call fails and the caller's ByRef target remains unchanged at 10.
+- Test commit: `9ab06ffc`; details appended to `DEVLOG_2026-12-06_INTERFACE_NAMED_ARGUMENTS.md`.
+- No local Go execution; CI must be inspected. Do not mark tests passed without actual runner logs.
+- Next: investigate Property Get/Let/Set dispatch through Implements, especially indexed properties and setter final-value parameter handling.
+
+---
+
 ## 2026-12-06 — Named argument mapping through Implements interface
 
 - Added `TestInterfaceDispatchMapsNamedArgumentsUsingContractParameterNames`.
