@@ -1704,7 +1704,7 @@ func hostByRefParameterTypeKey(context *EvaluationContext, parameter *ast.Parame
 		name = parameter.Type.Name
 		isObject = parameter.Type.IsObject
 		isVariant = parameter.Type.IsVariant
-		if context != nil && !isObject && !isVariant {
+		if context != nil && !isVariant {
 			if enumName, enumIdentity := context.declaredEnumType(parameter.Type); enumName != "" {
 				declarationIdentity = "enum:" + enumIdentity
 			} else if udtName := context.declaredUDTType(parameter.Type); udtName != "" {
