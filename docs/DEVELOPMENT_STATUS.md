@@ -1,3 +1,15 @@
+## 2026-12-05 — Explicit Automation property accessor lookup
+
+- Added `Type.FindMemberByInvokeKind(name, invokeKind)` to resolve Property Get, Property Let, and Property Set independently while preserving case-insensitive VBA name matching.
+- Added `Type.FindPropertyAccessors(name)` to return the available Get/Let/Set family as three independently nullable descriptors.
+- Kept the existing `FindMember` first-match behavior for compatibility and documented when callers must use the new accessor-aware API.
+- Added tests for all three accessors sharing a DISPID, invalid invocation kinds, partial accessor families, and nil receivers.
+- Commits: `bdda249cfdb3b51bcb01d21d38ad7a5477b3ca24` (API), `9d595893fe30cfe716c316889cb296f28b15879e` (tests).
+- Verification: not run locally; do not claim tests passed until CI reaches a runner and executes Go tests.
+- Next: use accessor-aware lookup in semantic member resolution and interpreter call sites; define explicit behavior for Let versus Set assignment based on the RHS value category and declared property signature.
+
+---
+
 ## 2026-12-05 — External parameter direction validation across semantic and dispatch layers
 
 - Extended the malformed-direction guard into `semantic.BindExternalMember`: direct semantic bindings now reject non-empty values outside `in`, `out`, and `inout`, even when the caller bypasses Type Library registration/validation.
