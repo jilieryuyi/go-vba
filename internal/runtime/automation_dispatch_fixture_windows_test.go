@@ -288,7 +288,7 @@ func TestNativeIDispatchInvokeFixtureReplacesDispatchByRef(t *testing.T) {
 		t.Fatalf("initial reference counts = old:%d new:%d server:%d; want 2 each", initialObject.references, replacementObject.references, serverObject.references)
 	}
 	callerReference := &nativeDispatchByRefTestReference{
-		value: Variant{kind: VariantDispatch, value: initialReference},
+		value: ObjectValue(initialReference),
 	}
 	call := AutomationInvokeCall{
 		DISPID: 77,
