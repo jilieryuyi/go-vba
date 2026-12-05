@@ -11023,3 +11023,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Host calls preserve the additional restriction that a Missing placeholder cannot carry a reference.
 - Added source/Host parity regression coverage. Commits: `e7c6c4ce`, `247a58c3`.
 - Verification remains pending: no local Go execution was available; existing Actions failures expose no usable step logs. See `DEVLOG_2026-12-06_UNIFIED_ARGUMENT_PLANNER.md`.
+
+
+## 2026-12-06 — Shared procedure argument execution binder
+
+- Extracted explicit/Optional/ParamArray slot filling into `bindPlannedProcedureArguments`; source calls now follow plan-then-execute phases.
+- Explicit expressions remain evaluated in source order; ByRef lvalue cells are retained; ParamArray is packed into a value array; omitted Optional defaults use the declaring module scope.
+- Added tests for ByRef retention, ParamArray packing, and explicit-before-default evaluation. Commits: `e0a07570`, `0488ebbb`, `1688eb89`, `4b771870`.
+- CI run `47545171295` failed without step/log metadata. No local Go execution was available; verification remains pending. See `DEVLOG_2026-12-06_ARGUMENT_EXECUTION_BINDER.md`.
