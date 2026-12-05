@@ -139,7 +139,8 @@
 - [x] Add ReadArray cancellation rollback coverage.
 - [x] Add StageArray cancellation rollback coverage.
 - [x] Add mixed scalar-success / array-stage-error / Rollback-error / Close-error aggregation test.
-- [x] Add external-package public Session callback-order test: distinct Host ByRef leases are acquired in stable identity order, held throughout reads and write-back, and released in reverse order (`c386435`; CI pending).\n- [x] Add internal lease cleanup idempotency regression: after a release callback returns an error, repeated cleanup calls return nil and never invoke the adapter callback again (`d90f6b7`; CI pending).
+- [x] Add external-package public Session callback-order test: distinct Host ByRef leases are acquired in stable identity order, held throughout reads and write-back, and released in reverse order (`c386435`; CI pending).
+- [x] Add internal lease cleanup idempotency regression: after a release callback returns an error, repeated cleanup calls return nil and never invoke the adapter callback again (`d90f6b7`; CI pending).
 - [ ] Execute gofmt, `go test ./...`, `go test -race ./...`, and `go vet ./...` on a functioning Go 1.23 runner.
 - [ ] Diagnose Actions jobs failing without step/log payloads.
 
