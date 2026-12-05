@@ -656,3 +656,58 @@ func TestErrorStatementRejectsZeroNumber(t *testing.T) {
 		t.Fatal("Error 0 should fail because zero does not identify a runtime error")
 	}
 }
+
+// A procedure owns temporary Resume state. Entering and leaving a callee must
+// not consume or replace a caller's suspended statement, retry, or loop
+// continuation, even when the callee configures and handles its own error.
+func TestCalleeRestoresCallersPendingResumeContinuations(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ResumeContinuationIsolation", Declarations: []ast.Declaration{
+		procedure("CalleeHandlesItsOwnError", ast.SubProcedure, nil, nil,
+			"On Error Resume Next\nErr.Raise 719, \"callee\", \"handled locally\"\ncalleeContinued = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.DeclareVariable("calleeContinued", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+
+	pending := ast.Statement(&ast.OnErrorStatement{Mode: ast.OnErrorResumeNext})
+	ctx.resumeContinuation = []ast.Statement{pending}
+	ctx.resumeRetryContinuation = []ast.Statement{pending}
+	loopContinuationCalls := 0
+	ctx.resumeLoopContinuation = func(skipFault bool) error {
+		loopContinuationCalls++
+		if !skipFault {
+			t.Error("restored caller loop continuation received skipFault=false")
+		}
+		return nil
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("CalleeHandlesItsOwnError")); err != nil {
+		t.Fatalf("callee should handle its own error and return: %v", err)
+	}
+	if len(ctx.resumeContinuation) != 1 || ctx.resumeContinuation[0] != pending {
+		t.Fatal("callee consumed or replaced caller's pending statement continuation")
+	}
+	if len(ctx.resumeRetryContinuation) != 1 || ctx.resumeRetryContinuation[0] != pending {
+		t.Fatal("callee consumed or replaced caller's pending retry continuation")
+	}
+	if ctx.resumeLoopContinuation == nil {
+		t.Fatal("callee consumed caller's pending loop continuation")
+	}
+	if loopContinuationCalls != 0 {
+		t.Fatalf("callee invoked caller's suspended loop continuation %d times", loopContinuationCalls)
+	}
+	if ctx.resumeNext || ctx.errorLabel != "" || ctx.handlerActive {
+		t.Fatalf("callee error mode leaked into caller: ResumeNext=%t ErrorLabel=%q HandlerActive=%t",
+			ctx.resumeNext, ctx.errorLabel, ctx.handlerActive)
+	}
+	if err := ctx.resumeLoopContinuation(true); err != nil {
+		t.Fatalf("invoke restored caller loop continuation: %v", err)
+	}
+	if loopContinuationCalls != 1 {
+		t.Fatalf("restored caller loop continuation calls = %d, want 1", loopContinuationCalls)
+	}
+}
