@@ -227,3 +227,48 @@ func TestExternalHostAdapterConformanceRejectsStaleMultiLocationCommitWithoutPar
 		t.Fatalf("versions after rejected commit = %#v, want A1=2 and B1=1", store.versions)
 	}
 }
+
+func TestExternalHostAdapterConformanceReadYourWritesAndAtomicCommit(t *testing.T) {
+	store := &conformanceStore{
+		values: map[string]govba.Value{
+			"doc:cell:A1": govba.Long(10),
+			"doc:cell:B1": govba.Long(20),
+		},
+		versions: map[string]uint64{
+			"doc:cell:A1": 1,
+			"doc:cell:B1": 1,
+		},
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	locationA, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	locationB, err := govba.NewHostArgumentLocation("doc:cell:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+
+	tx, err := coordinator.Begin(context.Background(), "document-1", []govba.HostArgumentLocation{locationA, locationB})
+	if err != nil { t.Fatalf("begin: %v", err) }
+	if err := tx.Stage(context.Background(), locationA, govba.Long(110)); err != nil { t.Fatalf("stage A1: %v", err) }
+	readBack, err := tx.Read(context.Background(), locationA)
+	if err != nil { t.Fatalf("read staged A1: %v", err) }
+	readBackValue, _ := readBack.Int64()
+	if readBackValue != 110 {
+		t.Fatalf("read-your-writes returned %d, want 110", readBackValue)
+	}
+	if err := tx.Stage(context.Background(), locationB, govba.Long(220)); err != nil { t.Fatalf("stage B1: %v", err) }
+	if err := tx.Commit(context.Background()); err != nil { t.Fatalf("commit: %v", err) }
+	if err := tx.Close(); err != nil { t.Fatalf("close: %v", err) }
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	left, _ := store.values["doc:cell:A1"].Int64()
+	right, _ := store.values["doc:cell:B1"].Int64()
+	if left != 110 || right != 220 {
+		t.Fatalf("committed values = %d/%d, want 110/220", left, right)
+	}
+	if store.versions["doc:cell:A1"] != 2 || store.versions["doc:cell:B1"] != 2 {
+		t.Fatalf("committed versions = %#v, want both locations incremented once", store.versions)
+	}
+	if store.beginCalls != 1 {
+		t.Fatalf("Begin calls = %d, want 1", store.beginCalls)
+	}
+}
