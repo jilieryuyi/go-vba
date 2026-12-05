@@ -1410,3 +1410,55 @@ func TestHostInvocationReentrancyGuardResetsAfterHostCallbackPanic(t *testing.T)
 		t.Fatalf("subsequent Host invocation after panic failed: %v", err)
 	}
 }
+
+
+func TestHostArgumentLocationRegistryCanonicalizesAliasesPerInvocation(t *testing.T) {
+	registry := newHostArgumentLocationRegistry(4)
+	first := &transactionalHostScalarReference{identity: "shared-location"}
+	second := &transactionalHostScalarReference{identity: "shared-location"}
+	unidentifiedA := &transactionalHostScalarReference{}
+	unidentifiedB := &transactionalHostScalarReference{}
+
+	firstLocation := registry.register(0, "shared-location", first)
+	aliasLocation := registry.register(1, "shared-location", second)
+	unidentifiedLocationA := registry.register(2, "", unidentifiedA)
+	unidentifiedLocationB := registry.register(3, "", unidentifiedB)
+
+	if firstLocation != aliasLocation {
+		t.Fatal("wrappers with the same non-empty identity did not resolve to one canonical location")
+	}
+	if firstLocation.key != "identity:shared-location" || firstLocation.reference != first {
+		t.Fatalf("canonical location = %#v; want first wrapper and stable identity key", firstLocation)
+	}
+	if !reflect.DeepEqual(firstLocation.inputIndexes, []int{0, 1}) {
+		t.Fatalf("canonical location input indexes = %#v, want [0 1]", firstLocation.inputIndexes)
+	}
+	if unidentifiedLocationA == unidentifiedLocationB {
+		t.Fatal("references without an identity must not be assumed to alias")
+	}
+	if unidentifiedLocationA.key == unidentifiedLocationB.key {
+		t.Fatalf("unidentified location keys collided: %q", unidentifiedLocationA.key)
+	}
+	if registry.forInput(1) != firstLocation || registry.forInput(3) != unidentifiedLocationB {
+		t.Fatal("input-to-location lookup did not preserve canonical grouping")
+	}
+	if len(registry.locations) != 3 {
+		t.Fatalf("unique location count = %d, want 3", len(registry.locations))
+	}
+}
+
+func TestHostArgumentLocationRegistryDoesNotLeakIdentityAcrossInvocations(t *testing.T) {
+	firstInvocation := newHostArgumentLocationRegistry(1)
+	secondInvocation := newHostArgumentLocationRegistry(1)
+	first := &transactionalHostScalarReference{identity: "reused-token"}
+	second := &transactionalHostScalarReference{identity: "reused-token"}
+
+	firstLocation := firstInvocation.register(0, "reused-token", first)
+	secondLocation := secondInvocation.register(0, "reused-token", second)
+	if firstLocation == secondLocation {
+		t.Fatal("separate invocations unexpectedly share a location registry entry")
+	}
+	if firstLocation.reference != first || secondLocation.reference != second {
+		t.Fatal("invocation-local canonical references were mixed")
+	}
+}
