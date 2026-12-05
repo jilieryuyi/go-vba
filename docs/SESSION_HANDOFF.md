@@ -1,3 +1,12 @@
+## 2026-12-05 — Automation HRESULT end-to-end handoff
+
+- Added VBA `On Error GoTo` integration coverage for HRESULT mappings 430 (`DISP_E_UNKNOWNINTERFACE`), 458 (`DISP_E_BADVARTYPE`), and 440 (`DISP_E_EXCEPTION`), including `Err.Number` and `Err.Description` reads.
+- Commits: `2a6ad9ef594b3911e5cb3b2597baf5868a7dfc09`, `dcc86e20d343c4fd0ed342e727b461e4d0743bcb`.
+- CI workflow definition is conventional: checkout, Go 1.23 setup, gofmt check, `go test ./...`, `go vet ./...`. Actions jobs currently fail before exposing steps/logs, so there is no trustworthy test result.
+- Next: validate on a functioning runner, then continue expanding Automation error translation only where the HRESULT-to-VBA mapping is well-defined.
+
+---
+
 ## 2026-12-05 — Additional Automation HRESULT mappings handoff
 
 - Added `DISP_E_UNKNOWNINTERFACE` → 430, `DISP_E_BADVARTYPE` → 458, and `DISP_E_EXCEPTION` → 440 mappings and corresponding canonical catalog entries.
