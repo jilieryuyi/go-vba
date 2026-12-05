@@ -3328,3 +3328,80 @@ func TestHostProcedureAggregatesWriteRollbackAndLeaseReleaseFailures(t *testing.
 		t.Fatalf("events = %#v, want %#v", events, wantEvents)
 	}
 }
+
+
+func TestHostProcedureReportsInconsistentStorageWhenRollbackAndLeaseReleaseFail(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseRollbackAndReleaseFailure",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 10: second = second + 20"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	writeFailure := errors.New("second Host write failed")
+	rollbackFailure := errors.New("first Host rollback failed")
+	releaseFailure := errors.New("first Host lease release failed")
+	events := []string{}
+	first := &leaseAwareHostReference{
+		identity: "a-first", value: runtime.Long(1), events: &events,
+		writeErrAt: map[int]error{2: rollbackFailure},
+		releaseErr: releaseFailure,
+	}
+	second := &leaseAwareHostReference{
+		identity: "z-second", value: runtime.Long(2), events: &events,
+		writeErrAt: map[int]error{1: writeFailure},
+	}
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostLeaseRollbackAndReleaseFailure", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	for _, cause := range []error{writeFailure, rollbackFailure, releaseFailure} {
+		if !errors.Is(err, cause) {
+			t.Errorf("aggregate error %v does not preserve cause %q", err, cause)
+		}
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) || writeErr.InputIndex != 2 {
+		t.Fatalf("aggregate error does not preserve primary write failure: %#v", err)
+	}
+	if !writeErr.StorageMayBeInconsistent() || len(writeErr.RollbackErrors) != 1 {
+		t.Fatalf("failed rollback must report inconsistent storage: %#v", writeErr.RollbackErrors)
+	}
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &releaseErr) {
+		t.Fatalf("aggregate error does not expose lease release failure: %v", err)
+	}
+	if releaseErr.WritesCommitted {
+		t.Fatal("partially committed transaction must not report all writes committed")
+	}
+	if first.held != 0 || second.held != 0 {
+		t.Fatalf("held lease counts = %d/%d, want 0/0", first.held, second.held)
+	}
+	if got, _ := first.value.Int64(); got != 11 {
+		t.Fatalf("first value = %d, want 11 after failed rollback", got)
+	}
+	if got, _ := second.value.Int64(); got != 2 {
+		t.Fatalf("second value = %d, want original 2", got)
+	}
+	if first.writes != 2 || second.writes != 1 {
+		t.Fatalf("Host writes first/second = %d/%d, want 2/1", first.writes, second.writes)
+	}
+	wantEvents := []string{
+		"acquire:a-first", "acquire:z-second",
+		"read:a-first", "read:z-second",
+		"write:a-first", "write:z-second", "write:a-first",
+		"release:z-second", "release:a-first",
+	}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("events = %#v, want %#v", events, wantEvents)
+	}
+}
