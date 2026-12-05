@@ -211,6 +211,9 @@ func (l *Library) Validate() error {
 			if member.InvokeKind != "" && !validInvokeKind(member.InvokeKind) {
 				return fmt.Errorf("type %q member %q has invalid invoke kind %q", name, memberName, member.InvokeKind)
 			}
+			if (member.InvokeKind == InvokePropertyGet || member.InvokeKind == InvokePropertyPut || member.InvokeKind == InvokePropertyPutRef) && member.Kind != MemberProperty {
+				return fmt.Errorf("type %q member %q uses property invocation kind %q but is not a property", name, memberName, member.InvokeKind)
+			}
 			// Automation properties are represented by separate FUNCDESC
 			// entries for the same source-level name (propget, propput and
 			// propputref). Reject duplicate dispatch identities, not the
@@ -396,6 +399,11 @@ func validatePropertyAccessorFamilies(typ *Type) error {
 		}
 	}
 	for _, family := range families {
+		for _, setter := range []*Member{family.put, family.putRef} {
+			if setter != nil && len(visibleAutomationPropertyParameters(setter)) == 0 {
+				return fmt.Errorf("property %q accessor %s must declare a final value parameter", family.name, setter.InvokeKind)
+			}
+		}
 		var accessors []*Member
 		for _, member := range []*Member{family.get, family.put, family.putRef} {
 			if member != nil {
@@ -425,23 +433,15 @@ func validatePropertyAccessorFamilies(typ *Type) error {
 // and PutRef are intentionally not compared: COM providers may expose
 // distinct scalar/reference assignment descriptors for one logical property.
 func sameAutomationPropertyIndexParameters(left, right *Member) bool {
-	visible := func(member *Member) []Parameter {
-		parameters := make([]Parameter, 0, len(member.Parameters))
-		for _, parameter := range member.Parameters {
-			if parameter.IsLCID || parameter.IsRetval {
-				continue
-			}
-			parameters = append(parameters, parameter)
-		}
-		if member.InvokeKind == InvokePropertyPut || member.InvokeKind == InvokePropertyPutRef {
-			if len(parameters) == 0 {
-				return nil
-			}
-			parameters = parameters[:len(parameters)-1]
-		}
-		return parameters
+	leftParameters, rightParameters := visibleAutomationPropertyParameters(left), visibleAutomationPropertyParameters(right)
+	if left.InvokeKind == InvokePropertyPut || left.InvokeKind == InvokePropertyPutRef {
+		if len(leftParameters) == 0 { return false }
+		leftParameters = leftParameters[:len(leftParameters)-1]
 	}
-	leftParameters, rightParameters := visible(left), visible(right)
+	if right.InvokeKind == InvokePropertyPut || right.InvokeKind == InvokePropertyPutRef {
+		if len(rightParameters) == 0 { return false }
+		rightParameters = rightParameters[:len(rightParameters)-1]
+	}
 	if len(leftParameters) != len(rightParameters) {
 		return false
 	}
@@ -458,4 +458,21 @@ func sameAutomationPropertyIndexParameters(left, right *Member) bool {
 		}
 	}
 	return true
+}
+
+
+// visibleAutomationPropertyParameters removes metadata-only COM slots while
+// preserving the order of source-visible arguments.
+func visibleAutomationPropertyParameters(member *Member) []Parameter {
+	if member == nil {
+		return nil
+	}
+	parameters := make([]Parameter, 0, len(member.Parameters))
+	for _, parameter := range member.Parameters {
+		if parameter.IsLCID || parameter.IsRetval {
+			continue
+		}
+		parameters = append(parameters, parameter)
+	}
+	return parameters
 }
