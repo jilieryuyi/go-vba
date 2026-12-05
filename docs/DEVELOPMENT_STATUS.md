@@ -1,3 +1,11 @@
+## 2026-12-05 — External Dispatch ByRef failure semantics
+
+- Documented the existing runtime contract: `DispatchReference.Write` mutates caller-owned storage immediately; writes performed before a host Dispatch error or panic remain visible. There is no implicit rollback transaction. An adapter that requires all-or-nothing behavior must stage its own changes and write only after success.
+- Added `TestExternalDispatchByRefWritesRemainVisibleAfterHostFailure`, covering both a host returning an error and a host panicking after writing a ByRef argument. Both run under VBA `On Error Resume Next`; the test verifies the changed caller variable remains changed and execution continues with error details retained in Err.
+- Commits: `c08fd4b2d5f1d54bac85608c5c7d81a6c9bbd5e9` (contract docs), `2d9073a10dd8b074c58d395ec7ef2f9612c18750` (failure-path tests), `7dfd5ff389778fde9dc66932493e4b18e99f05db` (robust Err assertions).
+- Validation: no local Go test execution; GitHub Actions has not exposed actionable job logs in recent runs. Do not treat the tests as verified until CI or a local run provides actual results.
+- Next: examine whether type-library DirectionOut arguments should expose an uninitialized/default storage view versus the current caller value, and verify argument direction semantics against adapter expectations; keep the immediate-write contract explicit.
+
 ## 2026-12-05 — End-to-end aliased external ByRef invocation
 
 - Added a real external Dispatch integration test that invokes `widget.Mutate counter, counter` with two ByRef parameters bound to the same VBA variable.
