@@ -1100,3 +1100,58 @@ func TestClassOptionalDefaultRestoresInstanceAfterNestedMethodCall(t *testing.T)
 		t.Fatalf("caller seed after failed Optional default = %v, %v; want 7", callerSeed, convErr)
 	}
 }
+
+
+func TestClassPropertySetterSharedPlannerRejectsPositionalAfterNamedBeforeMutation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "SetterPlannerPreflight",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType, Body: parseStatementsForContext("Value = stored")},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByVal},
+					{Name: "column", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("stored = row + column + newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	object, err := ctx.Evaluate(parseExpressionForContext("New SetterPlannerPreflight"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", object); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("item.Item = 99")); err != nil {
+		t.Fatal(err)
+	}
+	before, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := before.Int64(); got != 101 {
+		t.Fatalf("initial property value = %v, want 101", before)
+	}
+
+	_, err = ctx.Evaluate(parseExpressionForContext("item.Item(column:=5, 7)"))
+	if err == nil {
+		t.Fatal("expected positional-after-named property index to fail")
+	}
+	after, readErr := ctx.Evaluate(parseExpressionForContext("item.Value"))
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if got, _ := after.Int64(); got != 101 {
+		t.Fatalf("property value changed before invalid binding was rejected: %v", after)
+	}
+}
