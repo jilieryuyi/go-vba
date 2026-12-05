@@ -1,3 +1,13 @@
+## 2026-12-06 — Three-level Variant-held interface forwarding
+
+- Added `TestThreeLevelMixedByValByRefVariantInterfaceForwardingKeepsSlotBoundaries` in `internal/interpreter/byval_byref_three_level_variant_interface_forwarding_test.go`.
+- Scenario: caller stores a typed interface view in a Variant; call chain is caller Variant → outer ByVal Variant → middle ByRef Variant → inner ByVal Variant. Inner clear is local; middle clear aliases the outer slot; caller Variant remains identical to the typed interface variable and retains concrete implementation identity.
+- Test commit: `61e1a790`; devlog update: `a41c6a21`.
+- Current three-level matrix now covers Object, typed interface, Variant-held object, and Variant-held interface. All remain unexecuted regression tests until a Go runner actually runs them.
+- Next: investigate argument-binding failure and error-unwind behavior. Avoid speculative assertions about direct ByRef Property Get arguments without confirming VBA's assignability/write-back rules.
+
+---
+
 ## 2026-12-06 — Three-level interface and Variant-object forwarding
 
 - Added `TestThreeLevelMixedByValByRefInterfaceForwardingKeepsSlotBoundaries` in `internal/interpreter/byval_byref_three_level_interface_forwarding_test.go`.
