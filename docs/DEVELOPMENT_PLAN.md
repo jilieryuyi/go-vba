@@ -1,3 +1,12 @@
+## 2026-12-05 — Re-entrancy guard cleanup
+
+- [x] Verify same-context Host re-entry is rejected before nested Host callbacks.
+- [x] Verify the guard resets after a Host callback panic and the same context can be used again.
+- [ ] Obtain a trustworthy CI or local Go test result; current GitHub Actions job metadata has no step/log diagnostics.
+- [ ] Continue toward cross-context transaction coordination only after defining ownership and shared-domain rules.
+
+---
+
 ## 2026-12-05 — Host callback re-entrancy safety
 
 - [x] Reject synchronous Host ByRef re-entry through the same EvaluationContext before any Host callback executes.
