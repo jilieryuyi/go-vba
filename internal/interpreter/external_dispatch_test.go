@@ -238,3 +238,71 @@ func TestBuildExternalDispatchRequestRejectsInvalidParameterDirection(t *testing
 		t.Fatal("expected invalid parameter direction to be rejected at dispatch boundary")
 	}
 }
+
+
+func TestBuildExternalDispatchRequestPreservesRawTypeLibraryMetadata(t *testing.T) {
+	returnLibrary := &typelib.Identity{GUID: "{RETURN-LIB}", Version: "2.1", LCID: "0"}
+	parameterLibrary := &typelib.Identity{GUID: "{PARAM-LIB}", Version: "1.0", LCID: "1033"}
+	parameter := typelib.Parameter{
+		Name: "value", Type: "ExternalRecord", TypeLibrary: parameterLibrary,
+		Direction: typelib.DirectionInOut, ByReference: true,
+		ParamFlags: typelib.ParamFlagIn | typelib.ParamFlagOut, HasParamFlags: true,
+	}
+	member := typelib.Member{
+		Name: "Transform", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+		ReturnType: "ExternalResult", ReturnTypeLibrary: returnLibrary,
+		FunctionFlags: typelib.FuncFlagHidden | typelib.FuncFlagRestricted,
+		CallingConvention: typelib.CallConventionStdCall,
+		CallingConventionCode: 4, HasCallingConventionCode: true,
+		OptionalParameterCount: 2,
+		Parameters: []typelib.Parameter{parameter},
+	}
+	request, err := BuildExternalDispatchRequest(
+		&semantic.BoundExternalMember{Member: member},
+		[]semantic.BoundExternalArgument{{
+			Parameter: parameter,
+			Value: runtime.Long(12),
+			Reference: &testDispatchReference{value: runtime.Long(12)},
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if request.ReturnTypeLibraryIdentity != returnLibrary.Key() {
+		t.Fatalf("return type library identity = %q, want %q", request.ReturnTypeLibraryIdentity, returnLibrary.Key())
+	}
+	if request.FunctionFlags != member.FunctionFlags ||
+		request.CallingConvention != string(typelib.CallConventionStdCall) ||
+		request.CallingConventionCode != 4 || !request.HasCallingConventionCode ||
+		request.OptionalParameterCount != 2 {
+		t.Fatalf("function metadata not preserved: %#v", request)
+	}
+	got := request.Arguments[0]
+	if got.ParameterTypeLibraryIdentity != parameterLibrary.Key() ||
+		!got.HasParamFlags || got.ParamFlags != parameter.ParamFlags {
+		t.Fatalf("parameter type qualification/raw flags not preserved: %#v", got)
+	}
+}
+
+func TestBuildExternalDispatchRequestRejectsConflictingRawParameterFlags(t *testing.T) {
+	parameter := typelib.Parameter{
+		Name: "value", Type: "Long",
+		Direction: typelib.DirectionIn, ByReference: true,
+		ParamFlags: typelib.ParamFlagIn | typelib.ParamFlagOut, HasParamFlags: true,
+	}
+	member := typelib.Member{
+		Name: "Transform", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+		Parameters: []typelib.Parameter{parameter},
+	}
+	_, err := BuildExternalDispatchRequest(
+		&semantic.BoundExternalMember{Member: member},
+		[]semantic.BoundExternalArgument{{
+			Parameter: parameter,
+			Value: runtime.Long(1),
+			Reference: &testDispatchReference{value: runtime.Long(1)},
+		}},
+	)
+	if err == nil {
+		t.Fatal("expected conflicting raw PARAMFLAGS to be rejected")
+	}
+}
