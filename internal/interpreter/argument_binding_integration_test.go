@@ -174,3 +174,48 @@ func TestPlannedArgumentExecutionRejectsInvalidParamArrayContractBeforeEvaluatio
 		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
 	}
 }
+
+func TestPlannedArgumentExecutionRevalidatesSharedDeclarationContractBeforeEvaluation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	parameters := []*ast.Parameter{
+		{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+		{Name: "VALUE", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+	}
+	supplied := []*ast.Argument{{Value: parseExpressionForContext("NextValue()")}}
+	_, err := bindPlannedProcedureArguments(ctx, parameters, supplied, []int{0}, -1, "Malformed",
+		nil, nil, nil, nil)
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument for duplicate declaration names", err)
+	}
+	value, err := ctx.Resolve("sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 0 {
+		t.Fatalf("malformed declaration evaluated argument expression: sequence = %d, want 0", got)
+	}
+}
+
+func TestPlannedArgumentExecutionRejectsParamArrayIndexDrift(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	parameters := []*ast.Parameter{
+		{Name: "head", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+	}
+	supplied := []*ast.Argument{{Value: parseExpressionForContext("1")}}
+	_, err := bindPlannedProcedureArguments(ctx, parameters, supplied, []int{0}, -1, "Collect",
+		nil, nil, nil, nil)
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument for ParamArray index drift", err)
+	}
+}
