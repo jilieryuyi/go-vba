@@ -10494,3 +10494,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 关键提交：bc36a74b、f61e9741、a63cb564、2d29925f。
 - 尚未执行 Windows 编译或测试；GitHub Actions jobs 仍返回 failure 且 steps/logs_url 为空。本节记录的是已提交实现与测试代码，不代表验收通过。
 - 下一步：实现原生 VT_BYREF 存储、SAFEARRAY 和 COM 接口包装，再把 Invoke 接入 interpreter 的 external dispatch adapter，并补齐 panic-safe cleanup/ByRef 写回。
+
+
+## 2026-12-05 — Invoke wrapper review and formatting pass
+
+- 修正 OLE DATE 解码：不再把完整日期跨度转换为 time.Duration，改为日历日 + 当日时间部分，避免超过约 292 年时发生 duration 溢出。
+- 修正 puArgErr 处理：对 DISP_E_TYPEMISMATCH / DISP_E_PARAMNOTFOUND 保留索引 0，不再把 0 错误地当作“无参数索引”。
+- 对本轮 Windows 原生文件执行 gofmt 格式化，并在本地格式化副本上运行 gofmt -d，输出为空。该操作只验证格式，不代表 Windows 编译或测试通过。
+- 最新 Actions Run #7810 仍显示两个 job failure，但 GitHub jobs API 未提供 steps 或 logs_url，无法确认失败发生在 checkout、格式检查、编译还是测试阶段。
