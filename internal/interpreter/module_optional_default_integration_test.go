@@ -75,3 +75,73 @@ func TestQualifiedModuleOptionalDefaultUsesDeclaringModuleDuringRealCall(t *test
 		}
 	}
 }
+
+
+func TestQualifiedModuleOptionalByRefDefaultIsLocalAndSuppliedArgumentAliases(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+
+	owner := &ast.Module{
+		Name: "OptionalByRefOwner",
+		Declarations: []ast.Declaration{
+			procedure("IncrementOptional", ast.FunctionProcedure, []*ast.Parameter{{
+				Name: "value", Type: longType, Passing: ast.ByRef,
+				Optional: true, Default: parseExpressionForContext("5"),
+			}}, longType, "value = value + 1\nIncrementOptional = value"),
+		},
+	}
+	caller := &ast.Module{
+		Name: "OptionalByRefCaller",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "counter", Type: longType}},
+			},
+			procedure("Initialize", ast.SubProcedure, nil, nil, "counter = 20"),
+			procedure("ReadCounter", ast.FunctionProcedure, nil, longType, "ReadCounter = counter"),
+			procedure("CallOmitted", ast.FunctionProcedure, nil, longType,
+				"CallOmitted = OptionalByRefOwner.IncrementOptional()"),
+			procedure("CallSupplied", ast.FunctionProcedure, nil, longType,
+				"CallSupplied = OptionalByRefOwner.IncrementOptional(counter)"),
+		},
+	}
+	if err := ctx.RegisterModule(owner); err != nil {
+		t.Fatalf("register owner module: %v", err)
+	}
+	if err := ctx.RegisterModule(caller); err != nil {
+		t.Fatalf("register caller module: %v", err)
+	}
+	if err := ctx.ExecuteModule("OptionalByRefCaller", parseStatementsForContext("Initialize")); err != nil {
+		t.Fatalf("initialize caller module: %v", err)
+	}
+
+	omitted, err := ctx.Evaluate(parseExpressionForContext("OptionalByRefCaller.CallOmitted()"))
+	if err != nil {
+		t.Fatalf("call qualified procedure with omitted Optional ByRef: %v", err)
+	}
+	if got, convErr := omitted.Int64(); convErr != nil || got != 6 {
+		t.Fatalf("omitted Optional ByRef result = %v (%v), want local default 6", omitted, convErr)
+	}
+	counter, err := ctx.Evaluate(parseExpressionForContext("OptionalByRefCaller.ReadCounter()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, convErr := counter.Int64(); convErr != nil || got != 20 {
+		t.Fatalf("caller counter after omitted Optional ByRef = %v (%v), want unchanged 20", counter, convErr)
+	}
+
+	supplied, err := ctx.Evaluate(parseExpressionForContext("OptionalByRefCaller.CallSupplied()"))
+	if err != nil {
+		t.Fatalf("call qualified procedure with supplied ByRef: %v", err)
+	}
+	if got, convErr := supplied.Int64(); convErr != nil || got != 21 {
+		t.Fatalf("supplied ByRef result = %v (%v), want 21", supplied, convErr)
+	}
+	counter, err = ctx.Evaluate(parseExpressionForContext("OptionalByRefCaller.ReadCounter()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, convErr := counter.Int64(); convErr != nil || got != 21 {
+		t.Fatalf("caller counter after supplied ByRef = %v (%v), want 21", counter, convErr)
+	}
+}
