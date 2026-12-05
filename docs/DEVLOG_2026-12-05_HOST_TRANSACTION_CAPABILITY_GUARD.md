@@ -26,3 +26,12 @@ Changes are committed on `main`. CI status must be interpreted from available ru
 ## Next
 
 Implement a capability-preserving public adapter representation (without advertising absent capabilities), then add interpreter-side complete descriptor preflight and transaction execution. Preserve array metadata and ensure Lease/Versioned semantics are not bypassed.
+
+## Follow-up regression coverage
+
+Added tests for two descriptor boundary cases that were not previously isolated:
+
+- A panic from the coordinator's `Identity()` callback is converted to `ErrInvalidHostArgumentTransaction` and cached; repeated descriptor access does not invoke the callback again.
+- A typed-nil opaque location handle is rejected even though the interface value itself is non-nil.
+
+These are test additions only; they do not change the interpreter transaction-execution status.
