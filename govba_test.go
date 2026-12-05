@@ -417,8 +417,8 @@ End Sub`
 	if err != nil {
 		t.Fatalf("invoke with Host ByRef: %v", err)
 	}
-	if number, err := result.Int64(); err != nil || number != 0 {
-		t.Fatalf("Sub result = %d, err = %v; want Empty/zero-compatible result", number, err)
+	if result.Kind() != EmptyValueKind {
+		t.Fatalf("Sub result kind = %s; want Empty", result.Kind())
 	}
 	if cell.value != 42 {
 		t.Fatalf("Host cell = %d; want 42", cell.value)
