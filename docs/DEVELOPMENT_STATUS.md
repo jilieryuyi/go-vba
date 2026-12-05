@@ -1,3 +1,13 @@
+## 2026-12-05 — External Host transaction rollback conformance
+
+- Added `TestExternalHostAdapterSessionRollsBackWhenVBAExecutionFails`: the VBA procedure mutates its invocation-local ByRef cells and then raises a runtime error. The external adapter fixture verifies Host values remain unchanged and lifecycle counts are exactly Begin=1, Commit=0, Rollback=1, Close=1.
+- Extended the external conformance fixture with synchronized lifecycle counters. The successful Session case asserts one Begin for the complete two-location invocation; successful Commit is followed by Close, while a failed VBA execution takes Rollback then Close.
+- The four external conformance cases now cover Session success, Session rollback, direct read-your-writes + multi-location Commit, and stale-snapshot conflict without partial publication.
+- Push workflow Run #6961 for code commit `93e59487d77c0cb161d05e3093f6f3c08b1ec2e8` concluded failure: https://github.com/jilieryuyi/go-vba/actions/runs/47486185327. The Go 1.23 job again returned `steps: null` and `logs_url: null`; this is not enough to identify a compile/test failure. No local Go tests or gofmt were run.
+- Source and docs now agree that Session transaction integration is implemented; runtime verification remains outstanding.
+
+---
+
 ## 2026-12-05 — Corrected review: Session transaction integration is present
 
 - A source-level follow-up inspected `internal/interpreter/host_procedure.go` and confirmed that Session integration is already implemented: descriptor preflight occurs before Host reads; `beginHostArgumentTransaction` begins one deduplicated location set; scalar/array reads and writes use the transaction; successful execution stages all changes and commits once.
