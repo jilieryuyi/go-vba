@@ -3440,3 +3440,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add graph mutation tests for dependency-first order corruption and missing ordered nodes.
 - [ ] Verify Go formatting, compilation, focused/full tests, race, and vet on a functioning runner.
 - Next: add Property Get/Let/Set cross-library identity fixtures and convert dependency traversal to an explicit stack to avoid recursion-depth sensitivity.
+
+
+## 2026-12-05 — Iterative dependency traversal and graph-backed property validation
+
+- [x] Replace recursive dependency-closure DFS with an explicit frame stack; preserve deterministic dependency-first order, cycle path reporting, shared-node deduplication, cancellation checks, and provider identity validation.
+- [x] Add a 4,096-library chain regression to exercise deep traversal without recursive call-stack growth.
+- [x] Verify graph-backed Property Get/Let canonical type identity across an external alias boundary, including mismatch rejection.
+- [x] Verify graph-backed Property Set accepts interface targets and rejects record targets.
+- [ ] Confirm gofmt, compilation, focused/full test suite, race, and vet using CI with readable job logs.
+- Next: make provider-based validation build/reuse a single dependency graph per pass, then route all external alias/member/variable/property resolution through that snapshot; add benchmarks for broad and deep graphs.
