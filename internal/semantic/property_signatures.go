@@ -152,18 +152,21 @@ func sameParameterContract(left, right *ast.Parameter) bool {
 }
 
 func sameTypeReference(left, right *ast.TypeReference) bool {
-	if left == nil || right == nil {
-		return left == right
-	}
-	typeName := func(reference *ast.TypeReference) string {
-		if reference.IsVariant || normalizeName(reference.Name) == "" {
-			return "variant"
+	typeShape := func(reference *ast.TypeReference) (name string, object bool, fixedLength ast.Expression) {
+		if reference == nil {
+			return "variant", false, nil
 		}
-		return normalizeName(reference.Name)
+		name = normalizeName(reference.Name)
+		if reference.IsVariant || name == "" {
+			name = "variant"
+		}
+		return name, reference.IsObject, reference.FixedLength
 	}
-	return typeName(left) == typeName(right) &&
-		left.IsObject == right.IsObject &&
-		sameExpressionContract(left.FixedLength, right.FixedLength)
+	leftName, leftObject, leftFixed := typeShape(left)
+	rightName, rightObject, rightFixed := typeShape(right)
+	return leftName == rightName &&
+		leftObject == rightObject &&
+		sameExpressionContract(leftFixed, rightFixed)
 }
 
 // sameExpressionContract compares the constant-expression forms used by
