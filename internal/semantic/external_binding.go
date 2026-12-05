@@ -39,7 +39,10 @@ type BoundExternalMember struct {
 	LibraryIdentity string
 	LibraryName     string
 	TypeName        string
-	Member          typelib.Member
+	// TypeIdentity is the canonical identity of the interface or dispatch
+	// type that declares Member. TypeName alone is not globally unique.
+	TypeIdentity typelib.TypeIdentity
+	Member       typelib.Member
 }
 
 // BindExternalMember creates a stable call descriptor from a semantic symbol.
@@ -146,6 +149,7 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 		LibraryIdentity: symbol.ExternalLibrary.Identity.Key(),
 		LibraryName: symbol.ExternalLibrary.Name,
 		TypeName: symbol.ExternalType.Name,
+		TypeIdentity: symbol.ExternalType.Identity(symbol.ExternalLibrary.Identity),
 		Member: member,
 	}, nil
 }
