@@ -292,6 +292,9 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 			switch procedure.Kind {
 			case ast.PropertyGetProcedure:
 				getters = append(getters, procedure)
+				if _, _, err := validateProcedureParameters(procedure.Parameters, true); err != nil {
+					return fmt.Errorf("property %s getter signature: %w", propertyName, err)
+				}
 				for index, parameter := range procedure.Parameters {
 					if parameter == nil {
 						return fmt.Errorf("property %s getter parameter %d is nil", propertyName, index+1)
@@ -313,6 +316,9 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 		for _, setter := range setters {
 			if len(setter.Parameters) == 0 {
 				return fmt.Errorf("property %s setter must declare a value parameter", propertyName)
+			}
+			if _, _, err := validatePropertySetterSignature(setter); err != nil {
+				return fmt.Errorf("property %s setter signature: %w", propertyName, err)
 			}
 			for index, parameter := range setter.Parameters {
 				if parameter == nil {
@@ -1417,6 +1423,9 @@ func validatePropertySetterSignature(procedure *ast.ProcedureDeclaration) (index
 	}
 	if valueParameter.Passing != ast.ByRef && valueParameter.Passing != ast.ByVal {
 		return nil, nil, fmt.Errorf("%w: invalid property setter value parameter mode", ErrUnsupportedArgument)
+	}
+	if findNamedParameterIndex(indexParameters, valueParameter.Name, len(indexParameters)) >= 0 {
+		return nil, nil, fmt.Errorf("%w: duplicate property setter parameter name %q", ErrUnsupportedArgument, valueParameter.Name)
 	}
 	return indexParameters, valueParameter, nil
 }
