@@ -1729,34 +1729,42 @@ func TestHostProcedureRejectsCommitWhenHostLocationChangesAfterSnapshot(t *testi
 		Name: moduleName,
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
-				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-			}, nil, "value = value + 1"),
+			procedure("IncrementBoth", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 1: second = second + 1"),
 		},
 	}
 	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
 	coordinator := &atomicHostTransactionCoordinator{
-		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
-		versions: map[string]uint64{"cell-A1": 1},
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10), "cell-B2": runtime.Long(20)},
+		versions: map[string]uint64{"cell-A1": 1, "cell-B2": 1},
 	}
 	coordinator.beforeCommit = func() {
 		// Simulate a competing Host writer after Begin captured its snapshot.
-		coordinator.values["cell-A1"] = runtime.Long(99)
-		coordinator.versions["cell-A1"]++
+		coordinator.values["cell-B2"] = runtime.Long(99)
+		coordinator.versions["cell-B2"]++
 	}
-	reference := &atomicHostTransactionReference{
-		coordinator: coordinator,
-		domain: "workbook-1",
+	first := &atomicHostTransactionReference{
+		coordinator: coordinator, domain: "workbook-1",
 		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
 	}
-	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(moduleName, "Increment", []HostCallArgument{
-		{Value: runtime.Empty(), Reference: reference},
+	second := &atomicHostTransactionReference{
+		coordinator: coordinator, domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-B2", Handle: "opaque:cell-B2"},
+	}
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(moduleName, "IncrementBoth", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
 	})
 	if err == nil || !strings.Contains(err.Error(), "transaction conflict") {
 		t.Fatalf("invoke error = %v, want transaction conflict", err)
 	}
-	if got, _ := coordinator.values["cell-A1"].Int64(); got != 99 {
-		t.Fatalf("Host value after conflict = %d, want competing writer value 99", got)
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
+		t.Fatalf("unconflicted Host value = %d, want unchanged 10 (no partial commit)", got)
+	}
+	if got, _ := coordinator.values["cell-B2"].Int64(); got != 99 {
+		t.Fatalf("conflicting Host value = %d, want competing writer value 99", got)
 	}
 	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
 		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/1/1",
