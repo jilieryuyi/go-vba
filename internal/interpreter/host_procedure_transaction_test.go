@@ -1293,3 +1293,67 @@ func TestHostProcedureUnhandledNestedVBARuntimeErrorDoesNotWriteBackByRef(t *tes
 		t.Fatalf("Host write count = %d, want 0 when outer VBA invocation fails", reference.writes)
 	}
 }
+
+
+type reentrantHostArgumentReference struct {
+	value runtime.Variant
+	onRead func() error
+	writes int
+}
+
+func (r *reentrantHostArgumentReference) Read() (runtime.Variant, error) {
+	if r.onRead != nil {
+		if err := r.onRead(); err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	return r.value.Clone(), nil
+}
+
+func (r *reentrantHostArgumentReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func TestHostArgumentCallbackCannotReenterSameEvaluationContext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostReentrancyGuard",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("NoOp", ast.SubProcedure, nil, nil, ""),
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	var nestedErr error
+	reference := &reentrantHostArgumentReference{value: runtime.Long(4)}
+	reference.onRead = func() error {
+		_, _, nestedErr = ctx.InvokePublicProcedureWithHostArguments(module.Name, "NoOp", nil)
+		return nil
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("outer Host invocation failed: %v", err)
+	}
+	if !errors.Is(nestedErr, ErrHostArgumentInvocationReentrant) {
+		t.Fatalf("nested Host invocation error = %v, want ErrHostArgumentInvocationReentrant", nestedErr)
+	}
+	if got, _ := reference.value.Int64(); got != 5 {
+		t.Fatalf("outer Host value = %d, want 5", got)
+	}
+	if reference.writes != 1 {
+		t.Fatalf("outer Host writes = %d, want 1", reference.writes)
+	}
+	if ctx.hostArgumentInvocationActive {
+		t.Fatal("Host invocation guard remained active after outer call returned")
+	}
+}
