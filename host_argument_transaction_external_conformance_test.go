@@ -725,3 +725,109 @@ End Sub`
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+
+// contextProbeKey is deliberately private to this test: adapters may attach
+// request-scoped tracing, authorization, and cancellation metadata to Context.
+type contextProbeKey struct{}
+
+type contextProbeCoordinator struct {
+	base *conformanceCoordinator
+	want any
+}
+
+func (c *contextProbeCoordinator) Identity() string { return c.base.Identity() }
+
+func (c *contextProbeCoordinator) Begin(ctx context.Context, domain string, locations []govba.HostArgumentLocation) (govba.HostArgumentTransaction, error) {
+	if ctx.Value(contextProbeKey{}) != c.want {
+		return nil, fmt.Errorf("Begin did not receive invocation context")
+	}
+	tx, err := c.base.Begin(ctx, domain, locations)
+	if err != nil {
+		return tx, err
+	}
+	return &contextProbeTransaction{HostArgumentTransaction: tx, want: c.want}, nil
+}
+
+type contextProbeTransaction struct {
+	govba.HostArgumentTransaction
+	want any
+}
+
+func (tx *contextProbeTransaction) check(ctx context.Context, operation string) error {
+	if ctx.Value(contextProbeKey{}) != tx.want {
+		return fmt.Errorf("%s did not receive invocation context", operation)
+	}
+	return nil
+}
+
+func (tx *contextProbeTransaction) Read(ctx context.Context, location govba.HostArgumentLocation) (govba.Value, error) {
+	if err := tx.check(ctx, "Read"); err != nil { return govba.Value{}, err }
+	return tx.HostArgumentTransaction.Read(ctx, location)
+}
+
+func (tx *contextProbeTransaction) Stage(ctx context.Context, location govba.HostArgumentLocation, value govba.Value) error {
+	if err := tx.check(ctx, "Stage"); err != nil { return err }
+	return tx.HostArgumentTransaction.Stage(ctx, location, value)
+}
+
+func (tx *contextProbeTransaction) Commit(ctx context.Context) error {
+	if err := tx.check(ctx, "Commit"); err != nil { return err }
+	return tx.HostArgumentTransaction.Commit(ctx)
+}
+
+func (tx *contextProbeTransaction) Rollback(ctx context.Context) error {
+	if err := tx.check(ctx, "Rollback"); err != nil { return err }
+	return tx.HostArgumentTransaction.Rollback(ctx)
+}
+
+type contextProbeReference struct {
+	*conformanceReference
+	coordinator govba.HostArgumentTransactionCoordinator
+}
+
+func (r *contextProbeReference) HostArgumentTransactionDescriptor() (govba.HostArgumentTransactionCoordinator, string, govba.HostArgumentLocation, error) {
+	return r.coordinator, r.domain, r.location, nil
+}
+
+func TestExternalHostAdapterSessionPropagatesInvocationContextAcrossTransaction(t *testing.T) {
+	const requestID = "request-2026-12-05-transaction"
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(10)},
+		versions: map[string]uint64{"doc:cell:A1": 1},
+	}
+	base := &conformanceCoordinator{store: store}
+	coordinator := &contextProbeCoordinator{base: base, want: requestID}
+	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	reference := &contextProbeReference{
+		conformanceReference: &conformanceReference{coordinator: base, domain: "document-1", location: location},
+		coordinator: coordinator,
+	}
+
+	session := govba.NewSession()
+	source := `Public Sub Increment(ByRef value As Long)
+    value = value + 7
+End Sub`
+	if err := session.RegisterModule("ContextPropagation", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	ctx := context.WithValue(context.Background(), contextProbeKey{}, requestID)
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(ctx, "ContextPropagation", "Increment", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke with request context: %v", err)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 17 {
+		t.Fatalf("committed value = %d, want 17", value)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 1 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/1/0/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
