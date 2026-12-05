@@ -1950,3 +1950,44 @@ func TestNestedExternalDispatchErrorSkipsActiveMiddleHandler(t *testing.T) {
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+// When every caller handler is already active, a nested HostError must escape
+// Execute instead of being consumed by a handler that cannot be re-entered.
+func TestNestedExternalDispatchErrorWithoutAvailableCallerHandlerReturnsError(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{NESTED-UNHANDLED-HOST-ERROR}", Version: "1.0", LCID: "0"},
+		Name: "NestedUnhandledHostError",
+		Types: []typelib.Type{{Name: "IFailingDispatchWidget", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Refresh", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, DISPID: 53, HasDISPID: true},
+		}}},
+	}
+	hostCause := runtime.NewHostError(
+		438, "Unhandled nested provider failure", "Office.Widget.Refresh", "unhandled-help.chm", 530,
+		errors.New("unhandled nested provider diagnostic"),
+	)
+	host := &failingDispatchHost{cause: hostCause}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register type library: %v", err)
+	}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Name: "NestedUnhandledExternalDispatchError", Declarations: []ast.Declaration{
+		procedure("UnhandledDispatchLeaf", ast.SubProcedure, nil, nil, "widget.Refresh"),
+		procedure("UnhandledDispatchMiddle", ast.SubProcedure, nil, nil,
+			"On Error GoTo MiddleFailed\nErr.Raise 715, \"middle.initial\", \"middle initial failure\"\nExit Sub\nMiddleFailed:\nUnhandledDispatchLeaf\nResume Next"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register procedures: %v", err)
+	}
+	err := ctx.Execute(parseStatementsForContext("UnhandledDispatchMiddle"))
+	if err == nil {
+		t.Fatal("expected nested HostError to escape when the only caller handler is active")
+	}
+	if !strings.Contains(err.Error(), "Unhandled nested provider failure") {
+		t.Errorf("returned error = %v, want original HostError description", err)
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
