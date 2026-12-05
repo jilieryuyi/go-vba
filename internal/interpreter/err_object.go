@@ -230,6 +230,18 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 	}
 }
 
+// RecordLastDllError records the native last-error value returned by a host
+// DLL invocation. Host adapters should call this immediately after the native
+// call, before another operating-system call can overwrite the thread-local
+// last-error value. The value is exposed through the read-only Err.LastDllError
+// property and is reset by Err.Clear.
+func (c *EvaluationContext) RecordLastDllError(value int32) {
+	if c == nil || c.errState == nil {
+		return
+	}
+	c.errState.lastDllError = value
+}
+
 func (c *EvaluationContext) recordRuntimeError(err error) {
 	if c == nil || c.errState == nil || err == nil {
 		return
