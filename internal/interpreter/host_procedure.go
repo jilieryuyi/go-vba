@@ -381,6 +381,10 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	if identityErr != nil {
 		return runtime.Variant{}, updated, identityErr
 	}
+	transactionDescriptors, transactionDescriptorErr := snapshotHostArgumentTransactions(parameters, supplied, positions)
+	if transactionDescriptorErr != nil {
+		return runtime.Variant{}, updated, transactionDescriptorErr
+	}
 
 	// Optional Host leases are acquired before metadata sampling and remain
 	// held through staging, VBA execution, commit, and compensating rollback.
@@ -494,6 +498,14 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		if aliasName[identity] == "" {
 			aliasName[identity] = parameter.Name
 		}
+	}
+
+	transactionScope, transactionBeginErr := beginHostArgumentTransaction(transactionDescriptors)
+	if transactionBeginErr != nil {
+		return runtime.Variant{}, updated, transactionBeginErr
+	}
+	if transactionScope != nil {
+		defer func() { err = transactionScope.finish(err) }()
 	}
 
 	type hostStage struct {
@@ -641,6 +653,14 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 					arrayMetadata: arrayMetadata.Clone(), originalArrayMetadata: arrayMetadata.Clone(),
 				}
 			} else {
+				if transactionScope != nil {
+					var readErr error
+					value, readErr = transactionScope.read(inputIndex)
+					if readErr != nil {
+						return runtime.Variant{}, updated, fmt.Errorf("snapshot transactional ByRef argument %s: %w", parameter.Name, readErr)
+					}
+					stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex}
+				} else {
 				candidate, hasVersionedReference := input.Reference.(runtime.VersionedArgumentReference)
 				identity := argumentIdentity[inputIndex]
 				if !hasVersionedReference && identity != "" {
@@ -699,8 +719,8 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 					}
 				}
 				stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex, versioned: versioned, version: version}
-			}
-			stageByKey[key] = stage
+							}
+			}			stageByKey[key] = stage
 			stages = append(stages, stage)
 		}
 		var cell *variable
@@ -731,6 +751,16 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	if err != nil {
 		return result, updated, err
 	}
+	if transactionScope != nil {
+		for _, stage := range stages {
+			if stageErr := transactionScope.stage(stage.inputIndex, stage.value); stageErr != nil {
+				return result, updated, fmt.Errorf("stage transactional Host ByRef argument %d: %w", stage.inputIndex+1, stageErr)
+			}
+		}
+		if commitErr := transactionScope.commit(); commitErr != nil {
+			return result, updated, fmt.Errorf("commit Host ByRef transaction: %w", commitErr)
+		}
+	} else {
 	for i, stage := range stages {
 		var writeErr error
 		if stage.arrayVersioned != nil {
@@ -836,6 +866,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			}
 			return result, updated, writeFailure
 		}
+	}
 	}
 	hostWritesCommitted = true
 	for inputIndex, stage := range inputStage {
