@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -1539,6 +1540,7 @@ func (r *atomicHostTransactionReference) HostArgumentTransactionDescriptor() (ru
 }
 
 type atomicHostTransactionCoordinator struct {
+	commitMu sync.Mutex
 	values map[string]runtime.Variant
 	versions map[string]uint64
 	beforeCommit func()
@@ -1656,6 +1658,8 @@ func (tx *atomicHostTransaction) StageArray(_ context.Context, location runtime.
 	return nil
 }
 func (tx *atomicHostTransaction) Commit(ctx context.Context) error {
+	tx.owner.commitMu.Lock()
+	defer tx.owner.commitMu.Unlock()
 	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
 	tx.owner.commitCalls++
 	if tx.owner.panicCommit { panic("commit exploded") }
