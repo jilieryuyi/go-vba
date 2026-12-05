@@ -3955,3 +3955,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Confirm `hostByRefParameterTypeKey` includes the fixed-length width expression; implement the missing width component if needed.
 - [ ] Extend Host alias declaration coverage to UDT and object/interface declaration identities.
 - [ ] Execute focused and full Go 1.23 tests on a functioning runner.
+
+
+## 2026-12-06 — Host alias type-key semantic normalization
+
+- [x] Replace fixed-length String AST-pointer comparison with evaluated fixed width in Host ByRef alias declaration keys.
+- [x] Remove array-bound AST pointer identity from alias shape keys; retain rank in the key and rely on existing Host array metadata validation for concrete bounds.
+- [x] Add positive matching-width fixed String alias coverage while retaining mismatch rejection coverage.
+- [ ] Execute focused and full Go 1.23 suites on a functioning runner.
