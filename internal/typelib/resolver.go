@@ -6,6 +6,31 @@ import (
 	"strings"
 )
 
+
+ // loadResolvedTypeLibrary treats Provider as an untrusted extension boundary:
+ // a successful call must return a non-nil snapshot for the exact requested
+ // identity. Without these checks, malformed providers can cause nil dereferences
+ // or silently bind a type against a different library.
+func loadResolvedTypeLibrary(ctx context.Context, provider Provider, identity Identity) (*Library, error) {
+	if provider == nil {
+		return nil, fmt.Errorf("type library provider is nil")
+	}
+	library, err := provider.LoadTypeLibrary(ctx, identity)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if library == nil {
+		return nil, fmt.Errorf("provider returned a nil type library for %q", identity.Key())
+	}
+	if library.Identity.Key() != identity.Key() {
+		return nil, fmt.Errorf("provider returned mismatched identity %q for requested library %q", library.Identity.Key(), identity.Key())
+	}
+	return library, nil
+}
+
 // ResolveTypeReferenceWithProvider resolves a type reference across the
 // declaring library and its explicitly declared references. Alias targets
 // marked with BaseTypeLibrary are loaded through provider. Every hop is
@@ -69,7 +94,7 @@ func resolveTypeReference(ctx context.Context, provider Provider, library *Libra
 	if !declared {
 		return TypeIdentity{}, fmt.Errorf("type alias %q references undeclared type library %q", typ.Name, typ.BaseTypeLibrary.Key())
 	}
-	targetLibrary, err := provider.LoadTypeLibrary(ctx, *typ.BaseTypeLibrary)
+	targetLibrary, err := loadResolvedTypeLibrary(ctx, provider, *typ.BaseTypeLibrary)
 	if err != nil {
 		return TypeIdentity{}, fmt.Errorf("load referenced type library for alias %q: %w", typ.Name, err)
 	}
@@ -110,7 +135,7 @@ func (l *Library) ResolveTypeReferenceInLibrary(ctx context.Context, provider Pr
 	if provider == nil {
 		return TypeIdentity{}, fmt.Errorf("type reference %q requires type library provider for %q", name, reference.Key())
 	}
-	targetLibrary, err := provider.LoadTypeLibrary(ctx, *reference)
+	targetLibrary, err := loadResolvedTypeLibrary(ctx, provider, *reference)
 	if err != nil {
 		return TypeIdentity{}, fmt.Errorf("load type library %q for type %q: %w", reference.Key(), name, err)
 	}
