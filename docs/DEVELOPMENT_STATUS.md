@@ -1,3 +1,12 @@
+## 2026-12-05 — Close partial transaction handles returned with Begin errors
+
+- Updated `beginHostArgumentTransaction`: if coordinator Begin returns both a non-nil transaction handle and an error, GoVBA closes the partial handle exactly once. It deliberately does not call Rollback because Begin did not successfully establish the transaction lifecycle.
+- The cleanup path preserves the original Begin error and joins a Close error through the existing `errors.Join` lifecycle helper.
+- Extended the in-memory coordinator with `beginErr` and `returnTransactionOnBeginError`; added `TestHostProcedureClosesPartiallyInitializedTransactionWhenBeginReturnsError` to verify Begin/Close = 1/1, Rollback = 0, original error identity, and no Host publication.
+- No Go toolchain was run in this workflow. CI runner availability remains a separate verification blocker.
+
+---
+
 ## 2026-12-05 — Commit panic cleanup regression
 
 - Extended the in-memory transaction coordinator test double with a Commit-panic mode.
