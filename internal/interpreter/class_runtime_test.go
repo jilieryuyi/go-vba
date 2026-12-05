@@ -3137,3 +3137,74 @@ func TestHostByRefAliasedLocationWriteFailureRestoresSingleOriginalSnapshot(t *t
 		t.Fatalf("aliased Host writes = %d, want failed commit plus one rollback", reference.writes)
 	}
 }
+
+func TestClassPropertyGetAndLetRestoreCallerErrorHandlerFrame(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "AccessorErrorFrames",
+			Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType,
+				Body: parseStatementsForContext(
+					"On Error Resume Next\n" +
+						"Err.Raise 731, \"getter\", \"handled getter fault\"\n" +
+						"Value = mValue + 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext(
+					"On Error GoTo SetterFailed\n" +
+						"Err.Raise 732, \"setter\", \"handled setter fault\"\n" +
+						"mValue = newValue\n" +
+						"Exit Property\n" +
+						"SetterFailed:\n" +
+						"Resume Next"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New AccessorErrorFrames"))
+	if err != nil {
+		t.Fatalf("create class instance: %v", err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("observed", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo CallerFailed\n" +
+			"item.Value = 40\n" +
+			"observed = item.Value\n" +
+			"GoTo Done\n" +
+			"CallerFailed:\n" +
+			"observed = -1\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("property accessors should handle their own errors: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("observed"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 41 {
+		t.Fatalf("observed property value = %v, want 41", value)
+	}
+	if ctx.errorLabel != "CallerFailed" || ctx.resumeNext || ctx.handlerActive {
+		t.Fatalf("caller handler frame was not restored: ErrorLabel=%q ResumeNext=%t HandlerActive=%t",
+			ctx.errorLabel, ctx.resumeNext, ctx.handlerActive)
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("accessor execution leaked frames: callDepth=%d executeDepth=%d callStack=%#v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
