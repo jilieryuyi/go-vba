@@ -1,3 +1,12 @@
+## 2026-12-06 — Qualified module Optional ByRef binding
+
+- Added `TestQualifiedModuleOptionalByRefDefaultIsLocalAndSuppliedArgumentAliases` in `internal/interpreter/module_optional_default_integration_test.go`.
+- A real qualified call from a caller standard module to an owner module checks that omitted Optional ByRef uses a local default (5 -> 6, caller counter stays 20), while an explicit supplied ByRef argument writes back (20 -> 21).
+- Code commit: `163f132a`; development status and focused devlog updated.
+- Actions run `47543912906` was queued/running at inspection; no local Go test was run. Check the run's final result before marking verification complete.
+
+---
+
 ## 2026-12-06 — Class Optional default Private-helper resolution
 
 - Added `TestClassOptionalDefaultCanCallPrivateHelperInDeclaringClass` in `internal/interpreter/class_optional_default_helper_integration_test.go`.
