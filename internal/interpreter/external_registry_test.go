@@ -2859,3 +2859,54 @@ func TestExternalNamedIndexedSetterBindsNamedAndOptionalArguments(t *testing.T) 
 		}
 	}
 }
+
+
+func TestExternalNamedIndexedPutRefBindsNamedAndOptionalArguments(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{NAMED-INDEXED-PUTREF-OPTIONAL}", Version: "1.0", LCID: "0"},
+		Name: "NamedIndexedPutRefOptional",
+		Types: []typelib.Type{
+			{Name: "IChild", Kind: typelib.KindDispatch},
+			{Name: "IWriteOnlyProperty", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "ChildAt", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "locale", Type: "Variant", Direction: typelib.DirectionIn, Optional: true},
+						{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn},
+					}},
+			}},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+	host := &writeOnlyPropertyHost{}
+	child := &defaultAutomationItem{id: "indexed-putref"}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("child", runtime.ObjectValue(child)); err != nil { t.Fatal(err) }
+
+	for _, source := range []string{
+		"Set widget.ChildAt(index:=9) = child",
+		"Set widget.ChildAt(10) = child",
+	} {
+		if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+			t.Fatalf("execute %q: %v", source, err)
+		}
+	}
+	if len(host.requests) != 2 { t.Fatalf("dispatch count = %d, want 2", len(host.requests)) }
+	for i, wantIndex := range []int64{9, 10} {
+		request := host.requests[i]
+		if request.MemberName != "ChildAt" || request.InvokeKind != runtime.DispatchInvokePropertyPutRef || len(request.Arguments) != 3 {
+			t.Fatalf("dispatch %d = %#v", i, request)
+		}
+		if got, _ := request.Arguments[0].Value.Int64(); got != wantIndex {
+			t.Fatalf("dispatch %d index = %d, want %d", i, got, wantIndex)
+		}
+		if request.Arguments[1].Value.Kind() != runtime.MissingKind {
+			t.Fatalf("dispatch %d omitted Optional locale kind = %s, want Missing", i, request.Arguments[1].Value.Kind())
+		}
+		got, err := request.Arguments[2].Value.Object()
+		if err != nil || got != child {
+			t.Fatalf("dispatch %d assigned object = %p, err=%v; want %p", i, got, err, child)
+		}
+	}
+}
