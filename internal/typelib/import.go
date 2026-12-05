@@ -257,11 +257,15 @@ func importMembers(descriptors []FunctionDescriptor) []Member {
 	}
 	members := make([]Member, len(descriptors))
 	for i, source := range descriptors {
+		callingConvention := source.CallingConvention
+		if callingConvention == "" && source.HasCallingConventionCode {
+			callingConvention = callingConventionFromCode(source.CallingConventionCode)
+		}
 		member := Member{
 			Name: source.Name,
 			Kind: source.Kind,
 			InvokeKind: source.InvokeKind,
-			CallingConvention: source.CallingConvention,
+			CallingConvention: callingConvention,
 			CallingConventionCode: source.CallingConventionCode,
 			HasCallingConventionCode: source.HasCallingConventionCode,
 			FunctionFlags: source.FunctionFlags,
@@ -322,6 +326,36 @@ func importMembers(descriptors []FunctionDescriptor) []Member {
 		members[i] = member
 	}
 	return members
+}
+
+// callingConventionFromCode maps the portable CALLCONV numeric values used
+// by FUNCDESC to their normalized names. Unknown values remain represented by
+// CallingConventionCode; callers can still inspect the raw metadata.
+func callingConventionFromCode(code int32) CallingConvention {
+	switch code {
+	case 0:
+		return CallConventionFastCall
+	case 1:
+		return CallConventionCDecl
+	case 2:
+		return CallConventionPascal
+	case 3:
+		return CallConventionMacro
+	case 4:
+		return CallConventionStdCall
+	case 5:
+		return CallConventionFPFastCall
+	case 6:
+		return CallConventionSysCall
+	case 7:
+		return CallConventionMPW
+	case 8:
+		return CallConventionMPWCDecl
+	case 9:
+		return CallConventionPPC
+	default:
+		return ""
+	}
 }
 
 func cloneTypeReference(reference TypeReference) TypeReference {
