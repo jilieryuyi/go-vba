@@ -16,6 +16,9 @@ Date: 2026-12-05
 - `TestOnErrorResumeRetriesWhilePreConditionBeforeExecutingBody` repairs a division-by-zero condition in the handler and verifies the body runs once.
 - `TestOnErrorResumeNextSkipsWhileAfterPreConditionFailure` verifies that Resume Next skips the loop body and proceeds after Wend.
 
+
+- Added `TestOnErrorResumeRearmsWhileConditionAfterRepeatedFault`: the first retry faults again, re-enters the handler, and the second retry succeeds; the body executes exactly once.
+
 ## Validation
 
 The changes are committed to `main`. GitHub Actions has repeatedly failed before allocating a runner (`runner_id=0`, no steps/logs) in recent runs. No local checkout is available in this session, so gofmt, compilation, interpreter tests, full tests, race, and vet have not been executed. These tests are added but are not claimed as passing.
