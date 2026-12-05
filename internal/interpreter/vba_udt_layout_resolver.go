@@ -90,7 +90,13 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT layout profile: missing alignment for String field %s.%s", declaration.Name, field.Name)
 				}
 				fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: runtime.StringKind, Size: int(length), Encoding: "ASCII"}
-			} else if kind, intrinsic := vbaUDTIntrinsicKind(fieldType); intrinsic {
+			} else if kind, intrinsic := vbaUDTIntrinsicKind(fieldType); intrinsic || moduleDeclaresEnum(module.module, fieldType) {
+				// VBA Enum values occupy a 32-bit Long in UDT records.
+				// The enum declaration identity remains part of the runtime value;
+				// the ABI field itself stores only its underlying numeric value.
+				if !intrinsic {
+					kind = runtime.LongKind
+				}
 				alignment = profile.FieldAlignment[kind]
 				if alignment == 0 {
 					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT layout profile: missing alignment for %s field %s.%s", kind, declaration.Name, field.Name)
@@ -286,4 +292,19 @@ func isVBAUDTProfileFieldKind(kind runtime.Kind) bool {
 	}
 	_, err := vbaFileValueSize(kind)
 	return err == nil
+}
+
+// moduleDeclaresEnum reports whether a name resolves to an Enum declared in
+// the module whose UDT layout is being built.
+func moduleDeclaresEnum(module *ast.Module, name string) bool {
+	if module == nil {
+		return false
+	}
+	for _, declaration := range module.Declarations {
+		enum, ok := declaration.(*ast.EnumDeclaration)
+		if ok && enum != nil && strings.EqualFold(enum.Name, name) {
+			return true
+		}
+	}
+	return false
 }
