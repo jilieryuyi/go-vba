@@ -23,7 +23,11 @@ func TestDescribeHostArgumentTransactionReferenceReturnsValidatedDescriptor(t *t
 	if descriptor.Location.Handle() != "opaque-cell" { t.Fatal("opaque handle changed") }
 }
 
-type plainHostReference struct{}\nfunc (plainHostReference) Read() (govba.Value, error) { return govba.Long(1), nil }\nfunc (plainHostReference) Write(govba.Value) error { return nil }\n\ntype invalidDescriptorReference struct {
+type plainHostReference struct{}
+func (plainHostReference) Read() (govba.Value, error) { return govba.Long(1), nil }
+func (plainHostReference) Write(govba.Value) error { return nil }
+
+type invalidDescriptorReference struct {
 	externalTransactionReference
 	panicOnDescribe bool
 }
@@ -55,4 +59,28 @@ func TestDescribeHostArgumentTransactionReferenceRejectsInvalidDescriptors(t *te
 			t.Fatalf("error = %v", err)
 		}
 	}) }
+}
+
+type panickingIdentityCoordinator struct{}
+func (panickingIdentityCoordinator) Identity() string { panic("identity panic") }
+func (panickingIdentityCoordinator) Begin(context.Context, string, []govba.HostArgumentLocation) (govba.HostArgumentTransaction, error) {
+	return externalTransaction{}, nil
+}
+
+func TestDescribeHostArgumentTransactionReferenceRecoversCoordinatorIdentityPanic(t *testing.T) {
+	location, err := govba.NewHostArgumentLocation("cell", "opaque")
+	if err != nil { t.Fatal(err) }
+	reference := &externalTransactionReference{
+		coordinator: panickingIdentityCoordinator{}, domain: "doc", location: location,
+	}
+	if _, err := govba.DescribeHostArgumentTransactionReference(reference); !errors.Is(err, govba.ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("error = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
+}
+
+func TestNewHostArgumentLocationRejectsTypedNilHandle(t *testing.T) {
+	var handle *struct{ key string }
+	if _, err := govba.NewHostArgumentLocation("cell", handle); !errors.Is(err, govba.ErrInvalidHostArgumentLocation) {
+		t.Fatalf("typed-nil handle error = %v", err)
+	}
 }
