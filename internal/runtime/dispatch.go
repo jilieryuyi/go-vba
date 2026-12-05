@@ -1,5 +1,7 @@
 package runtime
 
+import "errors"
+
 // DispatchInvokeKind identifies the Automation operation requested from a
 // host. Unknown is reserved for callers that have not resolved type-library
 // metadata yet; adapters may reject it when they require an explicit kind.
@@ -55,6 +57,11 @@ type DispatchRequest struct {
 type DispatchMemberInvoker interface {
 	InvokeDispatch(request DispatchRequest) (Variant, error)
 }
+
+// ErrDispatchReferenceWrite identifies a failed write through a caller-owned
+// VBA storage reference, including declared-type conversion and assignment
+// validation failures.
+var ErrDispatchReferenceWrite = errors.New("external dispatch: caller reference write failed")
 
 // DispatchReference exposes a caller-owned VBA storage location to an
 // Automation adapter. Write applies the caller variable's declared VBA type,
