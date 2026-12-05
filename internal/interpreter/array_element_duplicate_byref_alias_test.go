@@ -14,10 +14,7 @@ func TestDuplicateArrayElementByRefAliasesSurviveNestedForwarding(t *testing.T) 
 	longType := &ast.TypeReference{Name: "Long"}
 	module := &ast.Module{
 		Name: "DuplicateArrayElementByRefAliases",
-		Declarations: []*ast.Declaration{
-		},
-	}
-	module.Declarations = []ast.Declaration{
+		Declarations: []ast.Declaration{
 		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
 			Name: "values", Type: longType, IsArray: true,
 			Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("0")}},
@@ -40,7 +37,11 @@ func TestDuplicateArrayElementByRefAliasesSurviveNestedForwarding(t *testing.T) 
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ForwardBoth values(0), values(0)")); err != nil {
 		t.Fatalf("forward duplicate array-element aliases: %v", err)
 	}
-	got, err := ctx.EvaluateModule(module.Name, parseExpressionForContext("values(0)"))
+	array, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("values")
+	if err != nil {
+		t.Fatalf("read array variable: %v", err)
+	}
+	got, err := array.ArrayAt([]int64{0})
 	if err != nil {
 		t.Fatalf("read array element: %v", err)
 	}
