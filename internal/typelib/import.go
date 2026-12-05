@@ -256,8 +256,8 @@ func importMembers(descriptors []FunctionDescriptor) []Member {
 			ReturnType: source.ReturnType,
 			Value: source.Value,
 			HelpString: source.HelpString,
-			Hidden: source.Hidden,
-			Restricted: source.Restricted,
+			Hidden: source.Hidden || source.FunctionFlags&FuncFlagHidden != 0,
+			Restricted: source.Restricted || source.FunctionFlags&FuncFlagRestricted != 0,
 			DefaultMember: source.DefaultMember,
 		}
 		if source.ReturnTypeLibrary != nil {
