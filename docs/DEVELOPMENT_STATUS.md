@@ -1,3 +1,13 @@
+## 2026-12-05 — Multi-index ByRef property setter write-back
+
+- Added `TestExternalDefaultMultiIndexByRefArgumentsWriteBack` with two named index variables supplied in reverse declaration order.
+- Both index parameters are declared `[in,out]` / ByRef; the Host writes back distinct values through both references.
+- Verifies dispatch slot order, initial values, ByRef metadata, assigned RHS, and independent caller-variable write-back.
+- Commit: `c1bf1b4cea1a018160fb0007a037e8f49787ab39`.
+- CI test execution remains unverified until a runner executes the Go test steps.
+
+---
+
 ## 2026-12-05 — Multi-index default Property Put / PutRef slot ordering
 
 - Added `TestExternalDefaultMultiIndexPutAndPutRefPreserveDeclaredSlotOrder`.
