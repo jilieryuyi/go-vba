@@ -10684,3 +10684,9 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 - Push workflow run `47534826684` was created for the fixed-array regression commit, but both jobs completed as failure with empty step lists. The Jobs API returned no step payload, and the job-log endpoint returned BlobNotFound; this provides no evidence that Go compilation or tests actually ran.
 - Focused tests and the full suite therefore remain unverified. Do not interpret the workflow conclusion alone as a source-code test failure.
+
+## 2026-12-05 — Multidimensional fixed Enum array regression and CI
+
+- Added a two-dimensional fixed Enum array round-trip regression using lower bounds -1 and 2. It checks bound preservation and confirms that decoded arrays still reject foreign Enum declaration identities on later writes.
+- Test commit: `0e70488`; plan update: `8ecfff5`.
+- Push workflow run `47535032529` concluded failure, but both jobs expose no step summaries or logs. This does not establish whether compilation or tests ran; focused and full test execution remain unverified.
