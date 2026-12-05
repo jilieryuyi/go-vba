@@ -678,7 +678,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 					}
 		
 				}
-			}lse {
+			} else {
 				if transactionScope != nil {
 					var readErr error
 					value, readErr = transactionScope.read(inputIndex)
