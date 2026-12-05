@@ -372,8 +372,21 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 						return fmt.Errorf("property %s getter/setter index parameter %d differs", propertyName, i+1)
 					}
 				}
-				if setter.Kind == ast.PropertyLetProcedure && !sameTypeReference(getter.ReturnType, valueParameter.Type) {
-					return fmt.Errorf("property %s getter return type differs from Property Let value type", propertyName)
+				switch setter.Kind {
+				case ast.PropertyLetProcedure:
+					if !sameTypeReference(getter.ReturnType, valueParameter.Type) {
+						return fmt.Errorf("property %s getter return type differs from Property Let value type", propertyName)
+					}
+				case ast.PropertySetProcedure:
+					getterIsVariant := resolveVBATypeKind(getter.ReturnType, context, contract.module) == vbaTypeVariant
+					setterIsVariant := resolveVBATypeKind(valueParameter.Type, context, contract.module) == vbaTypeVariant
+					getterIsObjectValue := getterIsVariant || isPropertySetReferenceType(getter.ReturnType, context, contract.module)
+					if !getterIsObjectValue {
+						return fmt.Errorf("property %s getter return type is not compatible with Property Set", propertyName)
+					}
+					if !getterIsVariant && !setterIsVariant && !sameTypeReference(getter.ReturnType, valueParameter.Type) {
+						return fmt.Errorf("property %s getter return type differs from Property Set value type", propertyName)
+					}
 				}
 			}
 		}
