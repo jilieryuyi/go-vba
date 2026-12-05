@@ -10380,3 +10380,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 提交：`c66deb709`（图完整性校验）、`4961c1a3`（验证入口保护）、`92ce41cf`（回归测试）。
 - Actions 仍未取得有效执行日志；Go 格式化、编译与测试保持未验证。
 - 下一步：补充跨库别名链、Property Get/Let/Set 在同一依赖快照中的验证，并评估深层依赖递归栈风险。
+
+
+## 2026-12-05 — Transitive alias validation and graph mutation regressions
+
+- 新增三库回归场景：Root 的成员类型引用 Middle 中的外部 Alias，Alias 再指向 Target 中的 Interface；使用同一依赖图完成跨库解析。
+- 验证依赖闭包构建时每个传递依赖只加载一次，后续 graph-backed validation 不重新访问底层 Provider。
+- 增加依赖顺序被篡改、Order 指向的节点被删除时的完整性测试。
+- 测试提交：`d7353ff94c9827f36bc72747d349a4f9210a56f7`。CI 尚未取得可用执行日志，未宣称通过。
+- 下一步：补齐跨库 Property Get/Let/Set 类型身份 Fixture，并将依赖图 DFS 改为显式栈，降低极深依赖链的递归风险。
