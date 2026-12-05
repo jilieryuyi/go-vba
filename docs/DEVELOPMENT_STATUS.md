@@ -1,3 +1,10 @@
+## 2026-12-06 — Coordinator graph-freeze ordering
+
+- [x] Reject depth-limit admission before freezing project-reference configuration.
+- [x] Verify rejected admission leaves graph mutable and successful admission seals it.
+- Production fix: `d7ddd118`; regression: `8a80e099`.
+- Local Go tests not executed; CI verification pending.
+
 ## 2026-12-06 — Coordinator admission regression
 
 - [x] Add deterministic coverage for a saturated shared coordinator rejecting a Static Function before persistent Static storage is allocated.
