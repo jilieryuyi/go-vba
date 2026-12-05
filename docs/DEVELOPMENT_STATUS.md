@@ -1,3 +1,10 @@
+## 2026-12-05 — CI result for alias-provided Lease regression
+
+- 测试提交 `00c36be14d4a1f770f3c269256cf7cd4b77c07d9` 对应 Go 1.23 Run #6285（ID `47453491677`）失败；Job `145460967098` 未提供 steps 或 logs URL，暂时无法诊断失败阶段及原因。
+- 当前 main HEAD：`e4c78c58b456ac2e61aa11b738a079c82fd0a97f`。没有本地 Go 工具链结果；新并发回归测试仍处于待 CI 诊断状态。
+
+---
+
 ## 2026-12-05 — Add alias-provided Lease concurrency regression
 
 - 新增 `TestHostProcedureLeaseProtectsLocationWhenOnlyAliasProvidesLease`：同一 Host location 由两个不同 wrapper 表示，第一个 wrapper 只提供 legacy Read/Write，第二个 wrapper 提供 Lease；多个独立 EvaluationContext 并发调用同一 ByRef 位置，验证解释器能从别名集合中选出 Lease provider，并让该 Lease 覆盖首个 staging wrapper 的读取、执行与写回，最终计数无 lost update。
