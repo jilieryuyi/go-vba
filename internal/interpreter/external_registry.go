@@ -834,7 +834,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				}
 				typeKey := normalizeIdentifier(bound.TypeName)
 				memberKey := normalizeIdentifier(bound.Member.Name)
-				invokeKey := string(bound.Member.InvokeKind)
+				invokeKey := externalMemberRegistrationKey(bound)
 				registryKey := typeKey + "|" + memberKey + "|" + invokeKey
 				if _, exists := seen[registryKey]; exists {
 					return fmt.Errorf("external type library registration: duplicate binding %s.%s (%s)", bound.TypeName, bound.Member.Name, bound.Member.InvokeKind)
