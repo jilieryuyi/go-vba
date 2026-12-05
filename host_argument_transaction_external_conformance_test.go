@@ -2,6 +2,7 @@ package govba_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -20,6 +21,8 @@ type conformanceStore struct {
 	commitCalls  int
 	rollbackCalls int
 	closeCalls   int
+	commitErr    error
+	closeErr     error
 }
 
 type conformanceCoordinator struct {
@@ -90,8 +93,14 @@ func (tx *conformanceTransaction) Commit(_ context.Context) error {
 
 	for id := range tx.allowed {
 		if tx.store.versions[id] != tx.versions[id] {
+			tx.closed = true
 			return fmt.Errorf("transaction conflict at %q", id)
 		}
+	}
+	if tx.store.commitErr != nil {
+		tx.store.commitCalls++
+		tx.closed = true
+		return tx.store.commitErr
 	}
 	for id, value := range tx.staged {
 		tx.store.values[id] = value
@@ -116,7 +125,7 @@ func (tx *conformanceTransaction) Close() error {
 	defer tx.store.mu.Unlock()
 	tx.store.closeCalls++
 	tx.closed = true
-	return nil
+	return tx.store.closeErr
 }
 
 type conformanceReference struct {
@@ -328,6 +337,78 @@ End Sub`
 	}
 	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
 		t.Fatalf("transaction lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
+func TestExternalHostAdapterSessionCommitErrorIsTerminalAndPreserved(t *testing.T) {
+	commitFailure := errors.New("injected commit failure")
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(10)},
+		versions: map[string]uint64{"doc:cell:A1": 1},
+		commitErr: commitFailure,
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	reference := &conformanceReference{coordinator: coordinator, domain: "document-1", location: location}
+
+	session := govba.NewSession()
+	source := `Public Sub ChangeValue(ByRef value As Long)
+    value = 99
+End Sub`
+	if err := session.RegisterModule("CommitFailure", source); err != nil { t.Fatalf("register module: %v", err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "CommitFailure", "ChangeValue", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, commitFailure) {
+		t.Fatalf("invocation error = %v, want wrapped commit failure", err)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 10 || store.versions["doc:cell:A1"] != 1 {
+		t.Fatalf("Host state after failed Commit = value %d, versions %#v; want unchanged 10/version 1", value, store.versions)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 1 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/1/0/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
+func TestExternalHostAdapterSessionCloseErrorDoesNotUndoCommittedWrites(t *testing.T) {
+	closeFailure := errors.New("injected close failure")
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(10)},
+		versions: map[string]uint64{"doc:cell:A1": 1},
+		closeErr: closeFailure,
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	reference := &conformanceReference{coordinator: coordinator, domain: "document-1", location: location}
+
+	session := govba.NewSession()
+	source := `Public Sub ChangeValue(ByRef value As Long)
+    value = 99
+End Sub`
+	if err := session.RegisterModule("CloseFailure", source); err != nil { t.Fatalf("register module: %v", err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "CloseFailure", "ChangeValue", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, closeFailure) {
+		t.Fatalf("invocation error = %v, want wrapped close failure", err)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 99 || store.versions["doc:cell:A1"] != 2 {
+		t.Fatalf("Host state after Close error = value %d, versions %#v; want committed 99/version 2", value, store.versions)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 1 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/1/0/1",
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
