@@ -913,3 +913,77 @@ func TestLibraryCloneCopiesMemberTypeLibraryIdentities(t *testing.T) {
 		t.Fatal("mutating cloned member references changed original library")
 	}
 }
+
+
+func TestValidateWithProviderResolvesCoClassInterfaceReferences(t *testing.T) {
+	externalID := Identity{GUID: "{COCLASS-INTERFACES}", Version: "1.0", LCID: "0"}
+	external := &Library{
+		Identity: externalID, Name: "Interfaces",
+		Types: []Type{
+			{Name: "IWidget", Kind: KindInterface, GUID: "{I-WIDGET}"},
+			{Name: "IWidgetEvents", Kind: KindDispatch, GUID: "{I-WIDGET-EVENTS}"},
+			{Name: "WidgetRecord", Kind: KindRecord, GUID: "{WIDGET-RECORD}"},
+		},
+	}
+	registry := NewRegistry()
+	if err := registry.Register(external); err != nil {
+		t.Fatal(err)
+	}
+	library := &Library{
+		Identity: Identity{GUID: "{COCLASS-HOST}", Version: "1.0", LCID: "0"},
+		Name: "WidgetHost", References: []Identity{externalID},
+		Types: []Type{{
+			Name: "Widget", Kind: KindCoClass,
+			DefaultInterface: "IWidget",
+			DefaultInterfaceRef: &TypeReference{Name: "IWidget", Library: &externalID},
+			SourceInterfaceRefs: []TypeReference{{Name: "IWidgetEvents", Library: &externalID}},
+		}},
+	}
+	if err := library.ValidateWithProvider(context.Background(), registry); err != nil {
+		t.Fatalf("valid CoClass interface references rejected: %v", err)
+	}
+	library.Types[0].DefaultInterfaceRef.Name = "WidgetRecord"
+	library.Types[0].DefaultInterface = "WidgetRecord"
+	if err := library.ValidateWithProvider(context.Background(), registry); err == nil || !strings.Contains(err.Error(), "want interface or dispatch") {
+		t.Fatalf("record default interface error = %v", err)
+	}
+}
+
+func TestValidateWithProviderRejectsMissingCoClassSourceInterface(t *testing.T) {
+	externalID := Identity{GUID: "{COCLASS-SOURCE-MISSING}", Version: "1.0", LCID: "0"}
+	external := &Library{
+		Identity: externalID, Name: "Interfaces",
+		Types: []Type{{Name: "IWidget", Kind: KindInterface}},
+	}
+	registry := NewRegistry()
+	if err := registry.Register(external); err != nil {
+		t.Fatal(err)
+	}
+	library := &Library{
+		Identity: Identity{GUID: "{COCLASS-SOURCE-HOST}", Version: "1.0", LCID: "0"},
+		Name: "Host", References: []Identity{externalID},
+		Types: []Type{{Name: "Widget", Kind: KindCoClass, SourceInterfaceRefs: []TypeReference{{Name: "INotThere", Library: &externalID}}}},
+	}
+	if err := library.ValidateWithProvider(context.Background(), registry); err == nil || !strings.Contains(err.Error(), "missing") {
+		t.Fatalf("missing source interface error = %v", err)
+	}
+}
+
+func TestLibraryCloneCopiesCoClassInterfaceReferences(t *testing.T) {
+	externalID := Identity{GUID: "{COCLASS-CLONE}", Version: "1.0", LCID: "0"}
+	library := &Library{
+		Identity: Identity{GUID: "{COCLASS-CLONE-HOST}", Version: "1.0", LCID: "0"},
+		Name: "Host", References: []Identity{externalID},
+		Types: []Type{{Name: "Widget", Kind: KindCoClass,
+			DefaultInterfaceRef: &TypeReference{Name: "IWidget", Library: &externalID},
+			SourceInterfaceRefs: []TypeReference{{Name: "IWidgetEvents", Library: &externalID}},
+		}},
+	}
+	clone := library.Clone()
+	clone.Types[0].DefaultInterfaceRef.Library.GUID = "{CHANGED-DEFAULT}"
+	clone.Types[0].SourceInterfaceRefs[0].Library.GUID = "{CHANGED-SOURCE}"
+	if library.Types[0].DefaultInterfaceRef.Library.GUID != "{COCLASS-CLONE}" ||
+		library.Types[0].SourceInterfaceRefs[0].Library.GUID != "{COCLASS-CLONE}" {
+		t.Fatal("mutating cloned CoClass references changed original library")
+	}
+}
