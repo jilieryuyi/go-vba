@@ -25,6 +25,13 @@ func TestMapErrorPreservesWrappersOutsideHostError(t *testing.T) {
 			t.Errorf("mapped error chain does not preserve %v", cause)
 		}
 	}
+	var gotHost *HostError
+	if !errors.As(mapped, &gotHost) {
+		t.Fatal("mapped wrapped error chain does not expose the original HostError")
+	}
+	if gotHost.Description != "host object failure" || gotHost.Source != "Office.Range" {
+		t.Errorf("errors.As HostError = %#v, want original host metadata", gotHost)
+	}
 }
 
 func TestMapErrorPreservesOuterWrapperAroundHostWithoutCause(t *testing.T) {
