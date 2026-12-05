@@ -28,6 +28,8 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 	positional := make([]DispatchArgument, 0, len(request.Arguments))
 	propertyValueCount := 0
 	var propertyValue *DispatchArgument
+	seenParameters := make(map[string]string, len(request.Arguments))
+	seenNamedDISPIDs := make(map[int32]string, len(request.Arguments))
 
 	for _, argument := range request.Arguments {
 		if argument.IsLCID || argument.IsRetval {
@@ -45,11 +47,25 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 			propertyValue = &copy
 			continue
 		}
+		parameterKey := strings.ToLower(strings.TrimSpace(argument.Name))
+		if parameterKey != "" {
+			if previous, exists := seenParameters[parameterKey]; exists {
+				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: parameter %q is supplied more than once (also %q)", argument.Name, previous)
+			}
+			seenParameters[parameterKey] = argument.Name
+		}
 		if argument.Named {
 			id, ok := lookupAutomationDISPID(namedDISPIDs, argument.Name)
 			if !ok {
 				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: no named DISPID resolved for parameter %q", argument.Name)
 			}
+			if id == DispatchPropertyPutDISPID {
+				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: named parameter %q uses reserved DISPID_PROPERTYPUT", argument.Name)
+			}
+			if previous, exists := seenNamedDISPIDs[id]; exists {
+				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: named parameters %q and %q resolve to duplicate DISPID %d", previous, argument.Name, id)
+			}
+			seenNamedDISPIDs[id] = argument.Name
 			named = append(named, argument)
 			namedIDs = append(namedIDs, id)
 			continue
