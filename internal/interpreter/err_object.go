@@ -264,7 +264,11 @@ func (c *EvaluationContext) recordRuntimeError(err error) {
 	c.errState.description = mapped.Description
 	c.errState.lastRaisedNumber = number
 	c.errState.lastRaisedDescription = mapped.Description
-	c.errState.source = mapped.Source
+	source := mapped.Source
+	if source == "" {
+		source = c.errState.defaultSource
+	}
+	c.errState.source = source
 	c.errState.helpFile = mapped.HelpFile
 	c.errState.helpContext = helpContext
 }
