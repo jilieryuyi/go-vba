@@ -456,12 +456,24 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 		return next, nil
 	}
 
-	for flat, value := range v.array {
-		indices := arrayIndices(flat, v.arrayBounds)
-		if _, err := arrayOffset(bounds, indices); err == nil {
-			if err := next.SetArrayAt(indices, value); err != nil {
-				return Variant{}, fmt.Errorf("%w: preserve element at %v: %v", ErrInvalidArrayPreserve, indices, err)
-			}
+	// Preserve can change only the final upper bound. VBA arrays use
+	// row-major storage, so each prefix of dimensions is one contiguous row.
+	// Copy the overlapping portion of each row directly instead of converting
+	// every flat offset to subscripts and back through arrayOffset.
+	oldFinalLength := uint64(v.arrayBounds[len(v.arrayBounds)-1].Upper) -
+		uint64(v.arrayBounds[len(v.arrayBounds)-1].Lower) + 1
+	newFinalLength := uint64(bounds[len(bounds)-1].Upper) -
+		uint64(bounds[len(bounds)-1].Lower) + 1
+	copyLength := oldFinalLength
+	if newFinalLength < copyLength {
+		copyLength = newFinalLength
+	}
+	prefixCount := uint64(len(v.array)) / oldFinalLength
+	for prefix := uint64(0); prefix < prefixCount; prefix++ {
+		oldStart := prefix * oldFinalLength
+		newStart := prefix * newFinalLength
+		for column := uint64(0); column < copyLength; column++ {
+			next.array[int(newStart+column)] = v.array[int(oldStart+column)].Clone()
 		}
 	}
 	return next, nil
