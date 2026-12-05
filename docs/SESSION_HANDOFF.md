@@ -1,3 +1,15 @@
+## 2026-12-05 — Phase C transaction contract and Savepoint handle lifetime
+
+- Added `TestMemoryHostReleasedSavepointHandleCannotBeReused`: after Release, RollbackTo with the stale handle must fail and must not alter the parent staged overlay; the outer Rollback still discards the staged value.
+- Commit: `f7c42ae1fceb5255418a207e61534ea307537349`.
+- Added `docs/HOST_TRANSACTION_API.md` as the Phase C public API semantic contract. It fixes negotiation scope, opaque location handles, coordinator/domain agreement, strict-vs-compatibility behavior, transaction lifecycle, error outcomes, and the rule that ordinary nested VBA calls do not create Savepoints.
+- The contract preserves the existing same-Session Host ByRef re-entry fail-fast guard. Savepoints are reserved for a future separately modeled nested Host transaction context, not the current EvaluationContext call stack.
+- Added a link/decision summary to `docs/HOST_TRANSACTION_DESIGN.md`; this is a design-only contract and intentionally does not invent final Go method signatures before context/cancellation and descriptor construction receive a focused API review.
+- Latest previously observed CI run #6750 failed before runner allocation (`runner_id=0`, empty runner name, no steps). The new Savepoint test has not been executed locally or by a functioning runner.
+- Next: review the exact root-package capability interfaces and method signatures, then implement public opt-in transaction descriptors/coordinator bridge plus external-package conformance tests. Preserve legacy adapters and the user's existing Go Office kernel boundary.
+
+---
+
 ## 2026-12-05 — Nested Savepoint release remains inside outer transaction
 
 - Added `TestMemoryHostOuterRollbackDiscardsReleasedNestedWrites` to the test-only Host transaction model.
