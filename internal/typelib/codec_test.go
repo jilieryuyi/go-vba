@@ -1,0 +1,141 @@
+package typelib
+
+import (
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestLibrarySnapshotRoundTripPreservesMetadataAndValueTypes(t *testing.T) {
+	external := Identity{GUID: "{SNAPSHOT-REF}", Version: "2.1", LCID: "1033"}
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{SNAPSHOT}", Version: "1.2", LCID: "0"},
+		Name: "SnapshotFixture", Major: 1, Minor: 2, LCID: "0",
+		References: []Identity{external},
+		Constants: []FunctionDescriptor{{
+			Name: "Answer", Kind: MemberConstant, Value: int64(42),
+		}},
+		Variables: []VariableDescriptor{{
+			Name: "Enabled", Type: "Boolean", Kind: VariableConstant,
+			Value: true, HasValue: true,
+		}},
+		Types: []TypeDescriptor{{
+			Name: "IExample", Kind: KindDispatch, GUID: "{I-EXAMPLE}",
+			Hidden: true, Restricted: true,
+			Members: []FunctionDescriptor{{
+				Name: "Configure", Kind: MemberMethod, InvokeKind: InvokeMethod,
+				DISPID: 17, HasDISPID: true, CallingConvention: CallConventionStdCall,
+				CallingConventionCode: 4, HasCallingConventionCode: true,
+				FunctionFlags: FuncFlagHidden | FuncFlagRestricted,
+				Parameters: []ParameterDescriptor{
+					{Name: "precision", Type: "Long", Direction: DirectionIn, Default: int16(7), HasDefault: true, Optional: true},
+					{Name: "owner", Type: "IUser", TypeLibrary: &external, Direction: DirectionInOut, ByReference: true},
+					{Name: "when", Type: "Date", Direction: DirectionIn, Default: time.Date(2026, 12, 5, 8, 0, 0, 0, time.UTC), HasDefault: true},
+				},
+				Value: float32(1.25),
+			}},
+			Variables: []VariableDescriptor{{
+				Name: "Count", Type: "Long", Kind: VariableStatic,
+				Value: uint32(9), HasValue: true,
+			}},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("ImportLibrary: %v", err)
+	}
+	before := library.Clone()
+	data, err := MarshalLibrary(library)
+	if err != nil {
+		t.Fatalf("MarshalLibrary: %v", err)
+	}
+	restored, err := UnmarshalLibrary(data)
+	if err != nil {
+		t.Fatalf("UnmarshalLibrary: %v", err)
+	}
+	if !reflect.DeepEqual(before, restored) {
+		t.Fatalf("snapshot round trip changed library metadata:\nbefore: %#v\nafter:  %#v", before, restored)
+	}
+	if _, ok := restored.Constants[0].Value.(int64); !ok {
+		t.Fatalf("constant value type = %T, want int64", restored.Constants[0].Value)
+	}
+	typ, _ := restored.FindType("IExample")
+	member, _ := typ.FindMember("Configure")
+	if _, ok := member.Value.(float32); !ok {
+		t.Fatalf("member value type = %T, want float32", member.Value)
+	}
+	if _, ok := member.Parameters[0].Default.(int16); !ok {
+		t.Fatalf("parameter default type = %T, want int16", member.Parameters[0].Default)
+	}
+	if _, ok := member.Parameters[2].Default.(time.Time); !ok {
+		t.Fatalf("date default type = %T, want time.Time", member.Parameters[2].Default)
+	}
+}
+
+func TestLibrarySnapshotRoundTripPreservesNilDefaultPresence(t *testing.T) {
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{NIL-DEFAULT}", Version: "1", LCID: "0"},
+		Name: "NilDefault",
+		Types: []TypeDescriptor{{
+			Name: "IOptional", Kind: KindInterface,
+			Members: []FunctionDescriptor{{
+				Name: "Run", Kind: MemberMethod, InvokeKind: InvokeMethod,
+				Parameters: []ParameterDescriptor{{
+					Name: "value", Type: "Variant", Direction: DirectionIn,
+					Optional: true, HasDefault: true, Default: nil,
+				}},
+			}},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := MarshalLibrary(library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := UnmarshalLibrary(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	member, _ := restored.Types[0].FindMember("Run")
+	parameter := member.Parameters[0]
+	if !parameter.Optional || !parameter.HasDefault || parameter.Default != nil {
+		t.Fatalf("nil default semantics changed: %#v", parameter)
+	}
+}
+
+func TestLibrarySnapshotRejectsUnsupportedOpaqueValues(t *testing.T) {
+	library := &Library{
+		Identity: Identity{GUID: "{OPAQUE}", Version: "1", LCID: "0"},
+		Name: "Opaque",
+		Constants: []Member{{Name: "Unsupported", Value: map[string]any{"answer": 42}}},
+	}
+	_, err := MarshalLibrary(library)
+	if err == nil || !strings.Contains(err.Error(), "unsupported opaque value type") {
+		t.Fatalf("MarshalLibrary error = %v, want unsupported value error", err)
+	}
+}
+
+func TestLibrarySnapshotRejectsUnknownSchemaAndTaggedValueTypes(t *testing.T) {
+	payload, err := json.Marshal(snapshotEnvelope{
+		SchemaVersion: snapshotSchemaVersion + 1,
+		Library: json.RawMessage(`{}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UnmarshalLibrary(payload); err == nil || !strings.Contains(err.Error(), "unsupported schema version") {
+		t.Fatalf("unknown schema error = %v", err)
+	}
+
+	libraryJSON := []byte(`{"Identity":{"GUID":"{BAD-TAG}","Version":"1","LCID":"0"},"Name":"BadTag","Constants":[{"Name":"X","Value":{"$go_vba_typelib_value":"complex128","data":[1,2]}}]}`)
+	payload, err = json.Marshal(snapshotEnvelope{SchemaVersion: snapshotSchemaVersion, Library: libraryJSON})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UnmarshalLibrary(payload); err == nil || !strings.Contains(err.Error(), "unknown tagged value type") {
+		t.Fatalf("unknown tagged value error = %v", err)
+	}
+}
