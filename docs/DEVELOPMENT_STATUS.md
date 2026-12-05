@@ -1,3 +1,13 @@
+## 2026-12-05 — For-loop Resume continuation (first loop kind)
+
+- Added a saved loop continuation callback to the procedure execution state. `For` now retains its already-evaluated final bound, step, direction, and current control variable when its body raises an error handled by a procedure-level label.
+- Plain `Resume` retries the captured failing body continuation, then advances the existing loop variable and continues subsequent iterations. `Resume Next` executes the captured remainder of the current body (skipping the faulting statement), then advances and continues. The original For header and earlier body side effects are not replayed.
+- Added regression coverage for both modes over a three-iteration For loop, including assertions on body side effects, accumulated values, and the final loop variable. Commits: implementation `e4b1a8819e220113171ebf4c49f3ee1930b9603c`; tests `2f78cba2d990e4ef78261048715c3572f6e1ab88`.
+- Scope is deliberately limited to `For`. `For Each`, `Do`, `While`, label-based Resume interactions, and re-entry when the resumed continuation itself faults still need implementation and tests.
+- Actions Run #6438 (`47462033606`) again ended before runner allocation: the job has no steps and no logs URL. The source has not been validated by `gofmt`, `go test ./...`, or `go vet ./...` in this environment. Do not infer a code result from this infrastructure failure.
+
+---
+
 ## 2026-12-05 — Loop-aware Resume investigation and CI runner diagnosis
 
 - Inspected `executeFor`, `executeForEach`, `executeDo`, and `executeWhile`. Their bodies currently propagate nested `resumeContinuationError` directly, so a procedure-level `Resume Next` can continue after the loop statement rather than restore the active iteration. Plain `Resume` likewise lacks a loop-frame restoration path. This is a confirmed compatibility gap, not completed behavior.
