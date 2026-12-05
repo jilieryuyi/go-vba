@@ -46,66 +46,67 @@ func BuildDependencyGraph(ctx context.Context, provider Provider, root *Library)
 		Libraries: make(map[string]*Library),
 	}
 	state := make(map[string]uint8) // 1 = visiting, 2 = complete
-	stack := make([]Identity, 0, 8)
-
-	var visit func(*Library) error
-	visit = func(library *Library) error {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		key := library.Identity.Key()
-		switch state[key] {
-		case 2:
-			return nil
-		case 1:
-			return dependencyCycleError(stack, library.Identity)
-		}
-		state[key] = 1
-		stack = append(stack, library.Identity)
-
+	type frame struct {
+		library    *Library
+		references []Identity
+		next       int
+	}
+	makeFrame := func(library *Library) frame {
 		references := append([]Identity(nil), library.References...)
 		sort.Slice(references, func(i, j int) bool {
 			return references[i].Key() < references[j].Key()
 		})
-		for _, reference := range references {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
+		return frame{library: library, references: references}
+	}
+
+	rootKey := root.Identity.Key()
+	state[rootKey] = 1
+	stack := []frame{makeFrame(root)}
+	for len(stack) > 0 {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		current := &stack[len(stack)-1]
+		if current.next < len(current.references) {
+			reference := current.references[current.next]
+			current.next++
 			dependencyKey := reference.Key()
 			switch state[dependencyKey] {
 			case 1:
-				return dependencyCycleError(stack, reference)
+				cycle := make([]Identity, 0, len(stack))
+				for _, item := range stack {
+					cycle = append(cycle, item.library.Identity)
+				}
+				return nil, dependencyCycleError(cycle, reference)
 			case 2:
 				continue
 			}
+
 			dependency, err := provider.LoadTypeLibrary(ctx, reference)
 			if err != nil {
-				return fmt.Errorf("load dependency %q of %q: %w", reference.Key(), library.Identity.Key(), err)
+				return nil, fmt.Errorf("load dependency %q of %q: %w", dependencyKey, current.library.Identity.Key(), err)
 			}
 			if dependency == nil {
-				return fmt.Errorf("load dependency %q of %q: provider returned nil library", reference.Key(), library.Identity.Key())
+				return nil, fmt.Errorf("load dependency %q of %q: provider returned nil library", dependencyKey, current.library.Identity.Key())
 			}
 			if dependency.Identity.Key() != dependencyKey {
-				return fmt.Errorf("load dependency %q: provider returned mismatched identity %q", dependencyKey, dependency.Identity.Key())
+				return nil, fmt.Errorf("load dependency %q: provider returned mismatched identity %q", dependencyKey, dependency.Identity.Key())
 			}
 			if err := dependency.Validate(); err != nil {
-				return fmt.Errorf("load dependency %q: invalid library: %w", dependencyKey, err)
+				return nil, fmt.Errorf("load dependency %q: invalid library: %w", dependencyKey, err)
 			}
-			if err := visit(dependency); err != nil {
-				return err
-			}
+			state[dependencyKey] = 1
+			stack = append(stack, makeFrame(dependency))
+			continue
 		}
 
-		stack = stack[:len(stack)-1]
+		key := current.library.Identity.Key()
+		graph.Libraries[key] = current.library.Clone()
+		graph.Order = append(graph.Order, current.library.Identity)
 		state[key] = 2
-		graph.Libraries[key] = library.Clone()
-		graph.Order = append(graph.Order, library.Identity)
-		return nil
+		stack = stack[:len(stack)-1]
 	}
 
-	if err := visit(root); err != nil {
-		return nil, err
-	}
 	return graph, nil
 }
 
