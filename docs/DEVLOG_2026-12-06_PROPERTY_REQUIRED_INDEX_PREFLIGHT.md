@@ -11,4 +11,5 @@ This covers the class-instance property assignment path directly, rather than re
 ## Verification
 
 - Test commit: `83b215f370d61d2e8f39b35e0b93b99a2cf8586c`.
-- CI status is recorded after workflow inspection. No local test run is claimed.
+- Workflow `47542037822`: both Go 1.23 test and Windows Automation jobs failed before runner allocation (`runner_id=0`, zero steps). The test did not execute in CI.
+- No local test run is claimed.
