@@ -20,6 +20,9 @@ func (l *Library) ValidateWithDependencyGraph(ctx context.Context, graph *Depend
 	if graph == nil {
 		return fmt.Errorf("type library graph validator: dependency graph is nil")
 	}
+	if err := graph.Validate(); err != nil {
+		return fmt.Errorf("type library graph validator: invalid dependency graph: %w", err)
+	}
 	if graph.Root.Key() != l.Identity.Key() {
 		return fmt.Errorf("type library graph validator: graph root %q does not match library %q", graph.Root.Key(), l.Identity.Key())
 	}
