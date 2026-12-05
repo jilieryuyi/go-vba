@@ -867,3 +867,16 @@ Next:
 2. Verify context and guard restoration after write-back failure and transaction Commit/Rollback/Close errors.
 3. Continue inspecting Host transaction identity and location alias callback sampling for a concrete gap before changing production code.
 4. Run focused tests and the full Go suite on a working Go runner; no successful run is confirmed yet.
+
+
+## 2026-12-06 continuation — Host adapter panic cleanup
+
+- Added `TestHostProcedurePanicRestoresContextAndReleasesLease` to exercise panic unwinding after Host lease acquisition and temporary module-context installation.
+- Assertions cover original panic propagation, previous module restoration, reentrancy-guard reset, and exactly-once lease release.
+- Commits: `b3127e7c` (test), `e158596b` (devlog), `4a67b7cb` (development status).
+
+Next:
+1. Add context/lease cleanup coverage for panic during Host write-back and lease-release panic aggregation.
+2. Exercise transactional Begin/Read/Stage/Commit/Rollback/Close failures and verify context restoration plus transaction resource closure.
+3. Inspect production transaction cleanup paths for any real defect; do not infer behavior from the test-only transaction model.
+4. Run focused and full Go tests on a working runner; no successful run is confirmed yet.
