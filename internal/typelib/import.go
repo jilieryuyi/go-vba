@@ -14,6 +14,17 @@ const (
 	ImplTypeFlagDefaultVTable uint16 = 0x8
 )
 
+// PARAMFLAG values from OLE Automation. ParamFlags retains the complete raw bitset.
+const (
+	ParamFlagIn         uint16 = 0x0001
+	ParamFlagOut        uint16 = 0x0002
+	ParamFlagLCID       uint16 = 0x0004
+	ParamFlagRetval     uint16 = 0x0008
+	ParamFlagOptional   uint16 = 0x0010
+	ParamFlagHasDefault uint16 = 0x0020
+	ParamFlagHasCustData uint16 = 0x0040
+)
+
 // FUNCFLAGS values from OLE Automation. FunctionFlags retains the raw bitset.
 const (
 	FuncFlagRestricted    uint16 = 0x0001
@@ -122,6 +133,8 @@ type ParameterDescriptor struct {
 	Type         string
 	TypeLibrary  *Identity
 	Direction    ParameterDirection
+	ParamFlags   uint16
+	HasParamFlags bool
 	Optional     bool
 	ByReference  bool
 	HasDefault   bool
@@ -275,6 +288,8 @@ func importMembers(descriptors []FunctionDescriptor) []Member {
 					Name: parameter.Name,
 					Type: parameter.Type,
 					Direction: parameter.Direction,
+					ParamFlags: parameter.ParamFlags,
+					HasParamFlags: parameter.HasParamFlags,
 					Optional: parameter.Optional,
 					ByReference: parameter.ByReference,
 					HasDefault: parameter.HasDefault,
@@ -282,6 +297,21 @@ func importMembers(descriptors []FunctionDescriptor) []Member {
 					IsRetval: parameter.IsRetval,
 					IsLCID: parameter.IsLCID,
 					IsParamArray: parameter.IsParamArray,
+				}
+				if parameter.HasParamFlags {
+					flags := parameter.ParamFlags
+					switch flags & (ParamFlagIn | ParamFlagOut) {
+					case ParamFlagIn:
+						member.Parameters[j].Direction = DirectionIn
+					case ParamFlagOut:
+						member.Parameters[j].Direction = DirectionOut
+					case ParamFlagIn | ParamFlagOut:
+						member.Parameters[j].Direction = DirectionInOut
+					}
+					member.Parameters[j].Optional = flags&ParamFlagOptional != 0
+					member.Parameters[j].HasDefault = flags&ParamFlagHasDefault != 0
+					member.Parameters[j].IsLCID = flags&ParamFlagLCID != 0
+					member.Parameters[j].IsRetval = flags&ParamFlagRetval != 0
 				}
 				if parameter.TypeLibrary != nil {
 					identity := *parameter.TypeLibrary
