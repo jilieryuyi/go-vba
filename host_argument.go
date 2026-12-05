@@ -137,7 +137,7 @@ type publicHostArgumentTransactionReferenceAdapter struct {
 }
 
 type publicHostArgumentTransactionLeaseAdapter struct {
-	*publicHostArgumentTransactionReferenceAdapter
+	runtime.ArgumentReference
 	lease HostArgumentLease
 }
 
@@ -146,7 +146,7 @@ func (r *publicHostArgumentTransactionLeaseAdapter) AcquireArgumentLease() (func
 }
 
 type publicHostArgumentTransactionVersionedAdapter struct {
-	*publicHostArgumentTransactionReferenceAdapter
+	runtime.ArgumentReference
 	versioned VersionedHostArgumentReference
 }
 
@@ -163,7 +163,7 @@ func (r *publicHostArgumentTransactionVersionedAdapter) CompareAndWrite(expected
 }
 
 type publicHostArgumentDescriptorIdentityAdapter struct {
-	*publicHostArgumentTransactionReferenceAdapter
+	runtime.ArgumentReference
 	identity HostArgumentTransactionIdentity
 }
 
@@ -332,25 +332,18 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.
 	// capability remains visible after other public adapter wrappers.
 	if transactionReference, ok := reference.(HostArgumentTransactionReference); ok {
 		base := &publicHostArgumentTransactionReferenceAdapter{ArgumentReference: adapted, reference: transactionReference}
-		lease, hasLease := reference.(HostArgumentLease)
-		versioned, hasVersioned := reference.(VersionedHostArgumentReference)
-		transactionIdentity, hasTransactionIdentity := reference.(HostArgumentTransactionIdentity)
-		capabilityCount := 0
-		for _, present := range []bool{hasLease, hasVersioned, hasTransactionIdentity} {
-			if present { capabilityCount++ }
+		// Compose each optional capability independently. Each wrapper embeds
+		// the interface rather than the concrete transaction adapter so every
+		// previously composed capability remains in the promoted method set.
+		adapted = base
+		if lease, ok := reference.(HostArgumentLease); ok {
+			adapted = &publicHostArgumentTransactionLeaseAdapter{ArgumentReference: adapted, lease: lease}
 		}
-		if capabilityCount > 1 {
-			return nil, fmt.Errorf("%w: combining a transaction descriptor with multiple optional lease/versioned identity capabilities is not yet supported", ErrInvalidHostArgumentTransaction)
+		if versioned, ok := reference.(VersionedHostArgumentReference); ok {
+			adapted = &publicHostArgumentTransactionVersionedAdapter{ArgumentReference: adapted, versioned: versioned}
 		}
-		switch {
-		case hasLease:
-			adapted = &publicHostArgumentTransactionLeaseAdapter{publicHostArgumentTransactionReferenceAdapter: base, lease: lease}
-		case hasVersioned:
-			adapted = &publicHostArgumentTransactionVersionedAdapter{publicHostArgumentTransactionReferenceAdapter: base, versioned: versioned}
-		case hasTransactionIdentity:
-			adapted = &publicHostArgumentDescriptorIdentityAdapter{publicHostArgumentTransactionReferenceAdapter: base, identity: transactionIdentity}
-		default:
-			adapted = base
+		if transactionIdentity, ok := reference.(HostArgumentTransactionIdentity); ok {
+			adapted = &publicHostArgumentDescriptorIdentityAdapter{ArgumentReference: adapted, identity: transactionIdentity}
 		}
 	}
 
