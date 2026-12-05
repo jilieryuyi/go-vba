@@ -1,3 +1,7 @@
+## CI note — StrComp Option Compare
+
+- Workflow `47542809662` and its retry both failed before runner allocation (runner ID 0, zero steps for both jobs). The StrComp tests have not executed in CI.
+
 ## 2026-12-06 — StrComp inherits active Option Compare
 
 - Implemented the `StrComp` intrinsic with module-option inheritance, explicit Binary/Text/Database selection, Null propagation, and a Database collation extension boundary.
