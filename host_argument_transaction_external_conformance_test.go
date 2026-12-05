@@ -601,3 +601,85 @@ End Sub`
 		t.Fatalf("versions = %#v, want both scalar and array versions incremented once", store.versions)
 	}
 }
+
+func TestExternalHostAdapterRejectsMixedScalarArrayConflictWithoutPartialCommit(t *testing.T) {
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 1}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := arrayValue.SetArrayAt([]int64{0}, govba.Long(10)); err != nil { t.Fatal(err) }
+	if err := arrayValue.SetArrayAt([]int64{1}, govba.Long(20)); err != nil { t.Fatal(err) }
+
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(5)},
+		versions: map[string]uint64{"doc:cell:A1": 1, "doc:array:B1": 1},
+		arrayValues: map[string]govba.Value{"doc:array:B1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{
+			"doc:array:B1": {ElementDefault: govba.Long(0), Bounds: bounds},
+		},
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	scalarLocation, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	arrayLocation, err := govba.NewHostArgumentLocation("doc:array:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+
+	tx, err := coordinator.Begin(context.Background(), "document-1", []govba.HostArgumentLocation{scalarLocation, arrayLocation})
+	if err != nil { t.Fatalf("begin: %v", err) }
+	if err := tx.Stage(context.Background(), scalarLocation, govba.Long(50)); err != nil { t.Fatalf("stage scalar: %v", err) }
+	changedBounds := []govba.ArrayBound{{Lower: -1, Upper: 2}}
+	changedArray, err := govba.ArrayWithBounds(changedBounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := changedArray.SetArrayAt([]int64{2}, govba.Long(77)); err != nil { t.Fatal(err) }
+	changedMetadata := govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: changedBounds}
+	if arrayTx, ok := tx.(interface {
+		StageArray(context.Context, govba.HostArgumentLocation, govba.Value, govba.HostArrayArgumentMetadata) error
+	}); ok {
+		if err := arrayTx.StageArray(context.Background(), arrayLocation, changedArray, changedMetadata); err != nil {
+			t.Fatalf("stage array: %v", err)
+		}
+	} else {
+		t.Fatal("external transaction lost HostArgumentArrayTransaction capability")
+	}
+
+	// A competing Host writer changes only the array after the transaction snapshot.
+	// The scalar stage must not leak when the combined commit detects this conflict.
+	store.mu.Lock()
+	store.arrayValues["doc:array:B1"] = arrayValue.Clone()
+	if err := store.arrayValues["doc:array:B1"].SetArrayAt([]int64{1}, govba.Long(999)); err != nil {
+		store.mu.Unlock()
+		t.Fatal(err)
+	}
+	store.arrayMetadata["doc:array:B1"] = govba.HostArrayArgumentMetadata{
+		ElementDefault: govba.Long(0), Bounds: bounds,
+	}
+	store.versions["doc:array:B1"]++
+	store.mu.Unlock()
+
+	if err := tx.Commit(context.Background()); err == nil {
+		t.Fatal("mixed scalar/array Commit succeeded after array snapshot changed")
+	}
+	if err := tx.Close(); err != nil { t.Fatalf("close: %v", err) }
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	scalar, _ := store.values["doc:cell:A1"].Int64()
+	arrayNow := store.arrayValues["doc:array:B1"]
+	element, err := arrayNow.ArrayAt([]int64{1})
+	if err != nil { t.Fatal(err) }
+	elementValue, _ := element.Int64()
+	gotBounds, boundsErr := arrayNow.ArrayBounds()
+	if scalar != 5 { t.Fatalf("scalar after rejected mixed commit = %d, want original 5", scalar) }
+	if elementValue != 999 { t.Fatalf("competing array element = %d, want 999", elementValue) }
+	if boundsErr != nil || len(gotBounds) != 1 || gotBounds[0] != (govba.ArrayBound{Lower: 0, Upper: 1}) {
+		t.Fatalf("array bounds after rejected mixed commit = %#v, %v", gotBounds, boundsErr)
+	}
+	if metadata := store.arrayMetadata["doc:array:B1"]; len(metadata.Bounds) != 1 || metadata.Bounds[0] != (govba.ArrayBound{Lower: 0, Upper: 1}) {
+		t.Fatalf("array metadata after rejected mixed commit = %#v", metadata.Bounds)
+	}
+	if store.versions["doc:cell:A1"] != 1 || store.versions["doc:array:B1"] != 2 {
+		t.Fatalf("versions after rejected mixed commit = %#v, want scalar 1 and array 2", store.versions)
+	}
+	if store.commitCalls != 0 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Commit:%d Rollback:%d Close:%d, want 0/0/1 after conflict", store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
