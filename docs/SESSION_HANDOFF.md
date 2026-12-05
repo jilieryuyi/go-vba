@@ -1,3 +1,14 @@
+## 2026-12-06 — Shared procedure argument execution binder
+
+- `context.go` now delegates planned source-call argument execution to `bindPlannedProcedureArguments` in `argument_binding_execute.go`.
+- Planner validates all argument structure before evaluation; execution binder evaluates explicit arguments in source order, retains ByRef cells, packs ParamArray values, and evaluates omitted Optional defaults in the correct declaring-module context.
+- Regression tests cover ByRef retention, ParamArray packing, and evaluation order.
+- Commits: `e0a07570`, `0488ebbb`, `1688eb89`, `4b771870`.
+- CI run `47545171295` exposes no job steps/logs despite failure. No local Go execution was available; do not claim pass.
+- Devlog: `DEVLOG_2026-12-06_ARGUMENT_EXECUTION_BINDER.md`.
+
+---
+
 ## 2026-12-06 — Unified argument planner
 
 - `argument_binding_plan.go` now has a normalized input type and one `planArgumentPositions` algorithm shared by source procedure and Host Automation calls.
