@@ -87,6 +87,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		name     string
 		previous runtime.Variant
 		resized  runtime.Variant
+		rank     int
 	}
 	pending := make([]pendingResize, 0, len(statement.Targets))
 	seenCells := make(map[*variable]struct{}, len(statement.Targets))
@@ -126,6 +127,10 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		if err != nil {
 			return err
 		}
+
+		if cell.arrayDeclared && cell.arrayRank > 0 && len(bounds) != cell.arrayRank {
+			return fmt.Errorf("%w: ReDim %s has %d dimensions; declaration requires %d", ErrInvalidAssignment, targetName, len(bounds), cell.arrayRank)
+		}
 		resized, err := current.ReDim(bounds, statement.Preserve)
 		if err != nil {
 			return fmt.Errorf("ReDim %s: %w", targetName, err)
@@ -141,7 +146,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 			return fmt.Errorf("ReDim %s: %w", targetName, err)
 		}
 		pending = append(pending, pendingResize{
-			cell: cell, name: targetName, previous: current, resized: staged.value.Clone(),
+			cell: cell, name: targetName, previous: current, resized: staged.value.Clone(), rank: len(bounds),
 		})
 	}
 
@@ -155,6 +160,9 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 				_ = committed[i].cell.assignValue(committed[i].previous, ast.LetAssignment)
 			}
 			return fmt.Errorf("ReDim %s: %w", item.name, err)
+		}
+		if item.cell.arrayDeclared && item.cell.arrayRank == 0 {
+			item.cell.arrayRank = item.rank
 		}
 		committed = append(committed, item)
 	}
