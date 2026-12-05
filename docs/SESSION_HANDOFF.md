@@ -7197,3 +7197,9 @@
 - Legacy scalar `Write` 不具备 failure-atomic 契约，失败位置会被 best-effort 再写一次原值；测试按两次调用计数，不把它误称为强原子回滚。
 - 代码提交：`8f1b0d7ce4d685d7ae8e5a13ec08c537eb4e93ed`（metadata drift）和 `4c7d86637797ea5efa910cb81bc385017d6e75d4`（mixed scalar/array compensation），修正测试断言提交 `4151fdd671b13cfe94259eb4f5ab5f6998587d05`。
 - 尚未在本地执行 gofmt/compile/test/race/vet；需在 CI 能分配 Runner 后验证。下一步关注 rollback errors 暴露、CAS compensation 冲突和多数组 stage 的部分提交行为。
+
+
+### Verification environment clarification (2026-12-05)
+
+- 当前容器实际上有 Go `1.23.2`（`go version` 已确认），但 `git clone https://github.com/jilieryuyi/go-vba.git` 因 DNS 无法解析 `github.com` 失败，因此没有本地 checkout，仍无法针对当前提交执行 gofmt/compile/test/race/vet。后续不能再笼统表述为“没有 Go 工具链”，准确说法是“有工具链，但无法取得仓库源码”。
+- 最新代码测试提交 `4151fdd671b13cfe94259eb4f5ab5f6998587d05` 对应 Actions Run #6334（ID `47456261499`），Job `runner_id=0`、`steps=[]`，依旧是 runner 分配前失败。
