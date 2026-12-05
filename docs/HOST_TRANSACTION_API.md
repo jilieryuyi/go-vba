@@ -371,3 +371,6 @@ The optional `ArrayStorageIdentity` callback is adapter code and may panic. GoVB
 
 
 Array alias validation also enforces declared rank: the same Host array storage location cannot satisfy conflicting rank-1 and rank-2 VBA parameter declarations. This is checked against the shared metadata snapshot before transaction Begin. The fallback path that samples ByRef identity when an invocation-wide snapshot is absent is panic-safe and uses the same capability error handling as the public invocation path. Regression: `TestExternalSessionRejectsAliasedArrayRankMismatchBeforeTransaction`.
+
+
+Host transaction descriptors are sampled once per ByRef argument during invocation preflight. Adapter implementations should treat descriptor callbacks as read-only capability queries. A panic is converted to an invocation error before transaction Begin; no Host transaction callback or Host write is performed. The public Session regression `TestExternalSessionSamplesTransactionDescriptorOnceAndContainsPanic` covers both the successful one-commit path and the pre-Begin panic path.
