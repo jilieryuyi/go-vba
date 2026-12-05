@@ -669,3 +669,15 @@ undefined
 - Test commit: `06f31150`.
 - Actions run `47572378515` again failed before any job steps: both Linux and Windows report `runner_id: 0` and `steps: []`. The new test was not executed; no pass is claimed.
 - Next: continue the object-reference matrix with mixed argument ordering and nested forwarding, while tracking runner provisioning as a separate infrastructure issue. Do not alter workflow test commands without evidence from an allocated runner.
+
+
+---
+
+## 2026-12-06 — Mixed object passing in Property Set
+
+- Added `TestPropertySetMixedByValByRefObjectParametersKeepSlotsIndependent` in `internal/interpreter/property_set_mixed_byval_byref_object_test.go`.
+- The indexed Property Set accessor receives an object index as ByVal and the implicit assigned value as ByRef. The body clears both local parameters.
+- Expected contract: clearing the ByVal index parameter does not replace the caller's index object; clearing the ByRef assigned-value parameter does replace the caller's assigned-value variable with Nothing.
+- Test commit: `6296c032`.
+- Execution status: pending CI evidence. The previous Actions runs failed before allocating runners (runner_id 0, empty steps); this test is not considered verified until a runner executes it.
+- Next: extend the matrix to nested forwarding through Property Set and object-valued array elements, then resume runtime implementation work based on executable test evidence.
