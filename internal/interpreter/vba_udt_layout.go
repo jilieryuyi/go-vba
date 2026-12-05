@@ -323,9 +323,8 @@ func (layout VBAUDTLayout) Encode(values map[string]runtime.Variant) ([]byte, er
 		var encoded []byte
 		var err error
 		if field.Nested != nil {
-			typeName, typeErr := value.UserDefinedTypeName()
-			if typeErr != nil || !strings.EqualFold(typeName, field.Nested.Name) {
-				return nil, fmt.Errorf("VBA UDT %s.%s: nested value type %q does not match %q", layout.Name, field.Name, typeName, field.Nested.Name)
+			if err := validateVBAUDTValueIdentity(value, *field.Nested); err != nil {
+				return nil, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, err)
 			}
 			childValues := make(map[string]runtime.Variant, len(field.Nested.Fields))
 			for _, childField := range field.Nested.Fields {
@@ -473,9 +472,8 @@ func encodeVBAUDTFixedArray(value runtime.Variant, field VBAUDTFieldLayout) ([]b
 		if field.ElementEnumTypeIdentity != "" { if err := validateVBAUDTEnumValue(element, field.ElementEnumTypeName, field.ElementEnumTypeIdentity); err != nil { return nil, fmt.Errorf("array element %d: %w", flat, err) } }
 		var part []byte
 		if field.ArrayElementNested != nil {
-			typeName, typeErr := element.UserDefinedTypeName()
-			if typeErr != nil || !strings.EqualFold(typeName, field.ArrayElementNested.Name) {
-				return nil, fmt.Errorf("array element %d has UDT type %q, want %q", flat, typeName, field.ArrayElementNested.Name)
+			if err := validateVBAUDTValueIdentity(element, *field.ArrayElementNested); err != nil {
+				return nil, fmt.Errorf("array element %d: %w", flat, err)
 			}
 			childValues := make(map[string]runtime.Variant, len(field.ArrayElementNested.Fields))
 			for _, childField := range field.ArrayElementNested.Fields {
@@ -566,6 +564,21 @@ func newVBAUDTLayoutValue(layout VBAUDTLayout, fields map[string]runtime.Variant
 		return runtime.UserDefinedValueWithIdentity(layout.Name, layout.TypeIdentity, fields)
 	}
 	return runtime.UserDefinedValue(layout.Name, fields)
+}
+
+func validateVBAUDTValueIdentity(value runtime.Variant, layout VBAUDTLayout) error {
+	name, err := value.UserDefinedTypeName()
+	if err != nil || !strings.EqualFold(name, layout.Name) {
+		return fmt.Errorf("nested value type %q does not match %q", name, layout.Name)
+	}
+	identity, err := value.UserDefinedTypeIdentity()
+	if err != nil {
+		return err
+	}
+	if layout.TypeIdentity != "" && identity != layout.TypeIdentity {
+		return fmt.Errorf("nested value declaration identity %q does not match %q", identity, layout.TypeIdentity)
+	}
+	return nil
 }
 
 func validateVBAUDTEnumValue(value runtime.Variant, name, identity string) error {
