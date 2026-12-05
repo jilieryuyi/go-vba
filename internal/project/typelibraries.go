@@ -155,7 +155,7 @@ seen := make(map[string]*typelib.Library, len(p.TypeLibraries)+len(p.References)
 			strings.TrimSpace(library.Identity.LCID) != strings.TrimSpace(identity.LCID) {
 			return fmt.Errorf("project type libraries: provider identity mismatch for reference %q", reference.Name)
 		}
-		seen[key] = struct{}{}
+		seen[key] = library
 		staged = append(staged, library.Clone())
 	}
 	resolved, err := resolveTypeLibraryClosure(ctx, provider, staged)
