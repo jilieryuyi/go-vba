@@ -226,3 +226,34 @@ func TestEraseDynamicArrayAllowsReDimWithNewRank(t *testing.T) {
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ReDim values(0 To 1, 0 To 1)")); err != nil { t.Fatalf("ReDim with new rank after Erase: %v", err) }
 	if cell.arrayRank != 2 { t.Fatalf("rank after reallocation = %d, want 2", cell.arrayRank) }
 }
+
+
+func TestReDimPreserveRejectsNonFinalDimensionChangeWithoutMutatingDeclaredArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "PreserveAtomicity",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ReDim values(1 To 2, 1 To 2): values(2, 2) = 73")); err != nil { t.Fatalf("initial allocation: %v", err) }
+	cell, err := ctx.modules[normalizeIdentifier(module.Name)].variables.findVariable("values")
+	if err != nil { t.Fatal(err) }
+	before, err := cell.currentValue()
+	if err != nil { t.Fatal(err) }
+	beforeBounds, err := before.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ReDim Preserve values(1 To 3, 1 To 2)")); err == nil { t.Fatal("expected Preserve to reject a non-final dimension change") }
+	after, err := cell.currentValue()
+	if err != nil { t.Fatal(err) }
+	afterBounds, err := after.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(afterBounds) != len(beforeBounds) { t.Fatalf("rank changed after rejected Preserve: before=%v after=%v", beforeBounds, afterBounds) }
+	for i := range beforeBounds { if beforeBounds[i] != afterBounds[i] { t.Fatalf("bounds changed after rejected Preserve: before=%v after=%v", beforeBounds, afterBounds) } }
+	value, err := after.ArrayAt([]int64{2, 2})
+	if err != nil { t.Fatal(err) }
+	if number, _ := value.Int64(); number != 73 { t.Fatalf("element after rejected Preserve = %v, want 73", value) }
+	if cell.arrayRank != 2 { t.Fatalf("rank metadata after rejected Preserve = %d, want 2", cell.arrayRank) }
+}
