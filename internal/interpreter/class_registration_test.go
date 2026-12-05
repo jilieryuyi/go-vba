@@ -889,3 +889,111 @@ func TestRegisterClassModuleRejectsDuplicatePropertyAccessorParameterNames(t *te
 		})
 	}
 }
+
+
+func TestRegisterClassModuleRejectsIncompatibleImplementsParameterMetadata(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	tests := []struct {
+		name     string
+		required *ast.Parameter
+		actual   *ast.Parameter
+	}{
+		{
+			name: "ByRef contract implemented as ByVal",
+			required: &ast.Parameter{Name: "value", Type: longType, Passing: ast.ByRef},
+			actual:   &ast.Parameter{Name: "renamed", Type: longType, Passing: ast.ByVal},
+		},
+		{
+			name: "ByVal contract implemented as ByRef",
+			required: &ast.Parameter{Name: "value", Type: longType, Passing: ast.ByVal},
+			actual:   &ast.Parameter{Name: "renamed", Type: longType, Passing: ast.ByRef},
+		},
+		{
+			name: "ParamArray contract omitted by implementation",
+			required: &ast.Parameter{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true},
+			actual:   &ast.Parameter{Name: "items", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal},
+		},
+		{
+			name: "ordinary parameter implemented as ParamArray",
+			required: &ast.Parameter{Name: "value", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal},
+			actual:   &ast.Parameter{Name: "items", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true},
+		},
+		{
+			name: "Optional contract implemented as required",
+			required: &ast.Parameter{Name: "value", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("5")},
+			actual:   &ast.Parameter{Name: "renamed", Type: longType, Passing: ast.ByVal},
+		},
+		{
+			name: "different Optional default",
+			required: &ast.Parameter{Name: "value", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("5")},
+			actual:   &ast.Parameter{Name: "renamed", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("6")},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			contract := &ast.Module{
+				Name: "IArgumentContract",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+					Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Apply",
+					Parameters: []*ast.Parameter{test.required},
+				}},
+			}
+			if err := ctx.RegisterClassModule(contract); err != nil {
+				t.Fatalf("register contract: %v", err)
+			}
+
+			implementation := &ast.Module{
+				Name: "IncompatibleArgumentService",
+				Kind: ast.ClassModule,
+				Implements: []string{"IArgumentContract"},
+				Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+					Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "_IArgumentContract_Apply",
+					Parameters: []*ast.Parameter{test.actual},
+				}},
+			}
+			if err := ctx.RegisterClassModule(implementation); err == nil {
+				t.Fatal("RegisterClassModule accepted incompatible Implements parameter metadata")
+			}
+			if _, exists := ctx.classes["incompatibleargumentservice"]; exists {
+				t.Fatal("failed interface validation mutated the class registry")
+			}
+		})
+	}
+}
+
+func TestRegisterClassModuleImplementsSignatureIgnoresParameterNames(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IArgumentContract",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Apply",
+			Parameters: []*ast.Parameter{{
+				Name: "value", Type: longType, Passing: ast.ByRef,
+				Optional: true, Default: parseExpressionForContext("5"),
+			}},
+		}},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "CompatibleArgumentService",
+		Kind: ast.ClassModule,
+		Implements: []string{"IArgumentContract"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "_IArgumentContract_Apply",
+			Parameters: []*ast.Parameter{{
+				Name: "renamedValue", Type: longType, Passing: ast.ByRef,
+				Optional: true, Default: parseExpressionForContext("5"),
+			}},
+		}},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatalf("RegisterClassModule rejected compatible signature with renamed implementation parameter: %v", err)
+	}
+}
