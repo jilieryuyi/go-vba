@@ -56,3 +56,11 @@ The in-process Windows IDispatch fixture now handles `VT_VARIANT | VT_BYREF`: it
 This confirms the complete allocation → DISPPARAMS → native Invoke → VARIANT decode → caller writeback path. Existing failure-path behavior remains best-effort: `SyncByReferences` runs even when Invoke returns a failing HRESULT, with synchronization errors joined to the Invoke error. The IDispatch** E_FAIL fixture test already asserts that behavior; changing it requires an explicit compatibility decision.
 
 Commit: e50026cf.
+
+## Follow-up: real IDispatch pure [out] BSTR*
+
+The in-process Windows IDispatch fixture now handles `VT_BSTR | VT_BYREF`. It releases any existing BSTR pointer, allocates the configured replacement BSTR, and writes the new pointer to the native BSTR* cell. A new production-path regression invokes this fixture with a pure `[out] BSTR*` whose caller-side stale value is a Long; the caller receives the replacement string after synchronization.
+
+Together with the previous VARIANT* regression, this covers native BSTR* and VARIANT* replacement through actual IDispatch::Invoke. Existing fixture coverage also includes SAFEARRAY** and IDispatch** replacement.
+
+Commit: 410887d4.
