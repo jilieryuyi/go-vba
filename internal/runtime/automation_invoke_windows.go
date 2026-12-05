@@ -148,6 +148,12 @@ func automationValueFromNativeVariant(layout *nativeVARIANTARGLayout) (Automatio
 			return AutomationValue{}, err
 		}
 		value.Value = text
+	case AutomationVTArray | AutomationVTVariant:
+		array, err := automationValueFromNativeSafeArray(uintptr(binary.LittleEndian.Uint64(union)))
+		if err != nil {
+			return AutomationValue{}, err
+		}
+		value = array
 	default:
 		return AutomationValue{}, fmt.Errorf("native Invoke result VARTYPE %#x is not yet supported", value.VARTYPE)
 	}
@@ -241,4 +247,44 @@ func completeNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
 		return fmt.Errorf("EXCEPINFO deferred fill-in failed with HRESULT %#x", uint32(hr))
 	}
 	return nil
+}
+
+
+// automationValueFromNativeSafeArray copies a SAFEARRAY(VARIANT) without
+// taking ownership; the containing VARIANT remains responsible for destruction.
+func automationValueFromNativeSafeArray(pointer uintptr) (AutomationValue, error) {
+	if pointer == 0 {
+		return AutomationValue{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{}}, nil
+	}
+	dims, _, _ := procSafeArrayGetDim.Call(pointer)
+	if dims == 0 || dims > uintptr(^uint16(0)) {
+		return AutomationValue{}, fmt.Errorf("SAFEARRAY has invalid rank %d", dims)
+	}
+	bounds := make([]ArrayBound, int(dims))
+	for dimension := uint32(1); dimension <= uint32(dims); dimension++ {
+		var lower, upper int32
+		hr1, _, _ := procSafeArrayGetLBound.Call(pointer, uintptr(dimension), uintptr(unsafe.Pointer(&lower)))
+		hr2, _, _ := procSafeArrayGetUBound.Call(pointer, uintptr(dimension), uintptr(unsafe.Pointer(&upper)))
+		if int32(uint32(hr1)) < 0 || int32(uint32(hr2)) < 0 {
+			return AutomationValue{}, fmt.Errorf("read SAFEARRAY bounds for dimension %d failed", dimension)
+		}
+		bounds[len(bounds)-int(dimension)] = ArrayBound{Lower:int64(lower), Upper:int64(upper)}
+	}
+	count, err := arrayElementCount(bounds)
+	if err != nil {
+		return AutomationValue{}, fmt.Errorf("invalid native SAFEARRAY bounds: %w", err)
+	}
+	array := &NativeAutomationSafeArray{pointer:pointer}
+	items := make([]AutomationValue, count)
+	for i := range items {
+		items[i], err = array.Element(i)
+		if err != nil {
+			return AutomationValue{}, fmt.Errorf("copy native SAFEARRAY element %d: %w", i, err)
+		}
+	}
+	result := AutomationValue{VARTYPE:AutomationVTArray|AutomationVTVariant, Value:items, Bounds:bounds}
+	if err := result.Validate(); err != nil {
+		return AutomationValue{}, err
+	}
+	return result, nil
 }
