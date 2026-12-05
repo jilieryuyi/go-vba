@@ -203,6 +203,20 @@ func (a *HostArray) ArrayMetadata() (govba.HostArrayArgumentMetadata, error) {
 ```
 
 
+
+
+## Lease 生命周期错误的公开类型
+
+根包同时公开以下结构化错误别名，外部 Adapter 无需导入 `internal/interpreter` 即可通过 `errors.As` 检查：
+
+- `HostArgumentLeaseAcquireError`：获取 lease 失败，并保留此前已获取 lease 的清理错误。
+- `HostArgumentLeaseAcquirePanicError`：Adapter 在获取 lease 时 panic，并保留清理错误。
+- `HostArgumentLeaseReleaseError`：释放 lease 失败；`WritesCommitted` 表示释放发生前所有 Host 写回是否已经完成。若为 true，调用返回错误不代表 Host 写入已撤销。
+- `HostArgumentInvocationPanicError`：调用期间 panic 且 lease 清理也失败时，保留原始 panic payload 与清理错误。
+- `HostArgumentAdapterPanicError`：写回/补偿期间 Adapter panic 被转换成可检查错误。
+
+回归测试 `TestPublicSessionExposesHostLeaseReleaseError` 验证成功写回后 lease release 失败时，公开 API 返回可由 `errors.As` 识别的错误，`WritesCommitted` 为 true，且 Host 值保持已提交状态。调用方应区分“写回失败”和“写回成功但资源释放失败”，避免对后者盲目重试造成重复副作用。
+
 ## 写回失败与补偿错误
 
 公开包提供 `HostArgumentWriteError` 和 `HostArgumentRollbackError`（均为解释器错误类型的公开别名）。`HostArgumentWriteError.InputIndex` 是首先写回失败的参数位置，`Cause` 是主写回错误，`RollbackErrors` 列出每个恢复失败的位置及其原因。可通过 `errors.As` 获取结构化错误，并通过 `errors.Is` 检查主错误或补偿错误。
