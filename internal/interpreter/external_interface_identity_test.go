@@ -59,12 +59,18 @@ func TestQueryExternalInterfacePreservesHostIdentityAcrossViews(t *testing.T) {
 		t.Fatal(err)
 	}
 	typed, ok := object.(runtime.ObjectTypeProvider)
-	if !ok || typed.VBATypeName() != "IBeta" {
-		t.Fatalf("second view type = %T / %q, want IBeta", object, typed.VBATypeName())
+	if !ok {
+		t.Fatalf("second view %T does not expose ObjectTypeProvider", object)
+	}
+	if got := typed.VBATypeName(); got != "IBeta" {
+		t.Fatalf("second view type = %q, want IBeta", got)
 	}
 	identity, ok := object.(interface{ VBATypeIdentity() string })
-	if !ok || identity.VBATypeIdentity() != "host-project|HostAutomationObject" {
-		t.Fatalf("host type identity = %v, want forwarded concrete identity", identity)
+	if !ok {
+		t.Fatalf("second view %T does not expose VBATypeIdentity", object)
+	}
+	if got := identity.VBATypeIdentity(); got != "host-project|HostAutomationObject" {
+		t.Fatalf("host type identity = %q, want forwarded concrete identity", got)
 	}
 }
 
