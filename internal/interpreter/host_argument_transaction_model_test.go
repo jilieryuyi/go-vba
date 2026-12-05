@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"reflect"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -215,11 +216,13 @@ func TestMemoryHostTransactionConcurrentObserversSeeOnlyCompleteSnapshots(t *tes
 		}()
 	}
 	for observations.Load() < 100 {
+		runtime.Gosched()
 	}
 	if err := tx.commit(); err != nil {
 		t.Fatalf("commit: %v", err)
 	}
 	for observations.Load() < 200 {
+		runtime.Gosched()
 	}
 	close(stop)
 	observers.Wait()
@@ -271,5 +274,36 @@ func TestMemoryHostTransactionRejectsStaleSnapshotWithoutPartialCommit(t *testin
 	}
 	if got, want := store.readAll(), map[string]int{"first": 1, "second": 9}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("stale transaction partially overwrote Host state: got %#v, want %#v", got, want)
+	}
+}
+
+func TestMemoryHostTransactionCommitAndRollbackAreTerminal(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"first": 1})
+	committed := store.begin()
+	if err := committed.stage("first", 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := committed.commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := committed.commit(); err == nil {
+		t.Fatal("second Commit unexpectedly succeeded")
+	}
+	if err := committed.rollback(); err == nil {
+		t.Fatal("Rollback after Commit unexpectedly succeeded")
+	}
+	if err := committed.stage("first", 3); err == nil {
+		t.Fatal("Stage after Commit unexpectedly succeeded")
+	}
+
+	rolledBack := store.begin()
+	if err := rolledBack.rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err := rolledBack.rollback(); err == nil {
+		t.Fatal("second Rollback unexpectedly succeeded")
+	}
+	if err := rolledBack.commit(); err == nil {
+		t.Fatal("Commit after Rollback unexpectedly succeeded")
 	}
 }
