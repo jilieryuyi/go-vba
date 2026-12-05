@@ -1,3 +1,7 @@
+## CI note — module-aware string built-ins
+
+- Workflow `47543133800` and retry attempt 2 failed before runner allocation (both jobs: runner ID 0, zero steps). The added tests have not executed in CI.
+
 ## 2026-12-06 — Module-aware string built-ins
 
 - `InStr`, `InStrRev`, and `Replace` now inherit the active module's `Option Compare` when their Compare argument is omitted or set to -1.
