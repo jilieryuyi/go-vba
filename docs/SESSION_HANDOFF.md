@@ -1,3 +1,16 @@
+## 2026-12-05 — SAFEARRAY** output publication on failed Invoke
+
+- Added `TestNativeIDispatchInvokeFixturePublishesOutSafeArrayOnFailure` to the in-process Windows IDispatch fixture suite.
+- The fixture creates a replacement SAFEARRAY(VARIANT) with a non-zero lower bound (-2) and mixed I4/BSTR elements, stores it into the pure `[out] SAFEARRAY**` cell, and returns E_FAIL.
+- The test asserts Invoke reports failure while the caller receives an array with the original lower bound and both values intact. It then closes the call scope and verifies the fixture IDispatch reference count returns to its initial value.
+- Commit: bed569a5.
+- This exercises SAFEARRAY output decoding and caller publication on a failed HRESULT. It does not yet independently prove native SAFEARRAY destruction exactly once under every replacement/error combination; that remains a resource-ownership audit item.
+- CI remains unexecuted: recent Actions jobs have runner_id=0 / steps=0.
+
+Next: inspect the SAFEARRAY decode/ByRef cell cleanup path for ownership transfer versus copy semantics, add focused null/zero-element and replacement-failure cleanup tests, then consolidate the four VARTYPE failure-path tests.
+ 
+---
+
 ## 2026-12-05 — ByRef output publication on failed Invoke is now explicit
 
 - Added Windows IDispatch fixture regressions for pure `[out] BSTR*` and `[out] VARIANT*` when the server writes output storage and then returns E_FAIL.
