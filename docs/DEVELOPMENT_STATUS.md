@@ -1,3 +1,10 @@
+## 2026-12-06 — Class Optional default nested method call
+
+- Added `TestClassOptionalDefaultRestoresInstanceAfterNestedMethodCall`: an omitted Optional default calls a sibling instance method, then reads the class instance's private field despite a same-named caller variable.
+- Expected default result is 80 (instance field 40 read twice); caller storage remains 7. Explicit argument behavior is also checked.
+- Test commit: `65ed412a`; detailed record: `DEVLOG_2026-12-06_CLASS_OPTIONAL_DEFAULT_NESTED_CALL.md`.
+- CI verification is pending; no local Go test execution is claimed.
+
 ## 2026-12-06 — Optional-default nested-call CI follow-up
 
 - Actions runs `47541087061`, `47541105539`, and `47541125181` all failed before runner allocation: both jobs show `runner_id=0`, empty runner names, and no steps.
