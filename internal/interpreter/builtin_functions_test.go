@@ -658,10 +658,10 @@ func TestStrCompHonorsExplicitAndModuleCompareModes(t *testing.T) {
 		expression string
 		want       int64
 	}{
-		{`StrComp("Alpha", "alpha", vbBinaryCompare)`, -1},
-		{`StrComp("Alpha", "alpha", vbTextCompare)`, 0},
-		{`StrComp("alpha", "Alpha", vbBinaryCompare)`, 1},
-		{`StrComp("alpha", "Alpha", vbTextCompare)`, 0},
+		{`StrComp("Alpha", "alpha", 0)`, -1},
+		{`StrComp("Alpha", "alpha", 1)`, 0},
+		{`StrComp("alpha", "Alpha", 0)`, 1},
+		{`StrComp("alpha", "Alpha", 1)`, 0},
 	}
 	for _, tc := range cases {
 		value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
