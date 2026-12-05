@@ -1,3 +1,15 @@
+## 2026-12-06 — Interface ByRef / ByVal reference semantics
+
+- Added `TestInterfaceTypedByRefAndByValArgumentsPreserveReferenceSemantics`: a service receives interface-typed parameters and reassigns them with `Set`.
+- ByRef case verifies the caller's interface variable is rebound to the replacement concrete object.
+- ByVal case verifies local rebinding does not change the caller's variable.
+- Echo case verifies passing and returning an interface ByVal preserves the exact concrete object identity.
+- Commit: `49acf8cb`; devlog: `DEVLOG_2026-12-06_INTERFACE_BYREF_BYVAL.md`.
+- CI run `47551296910` reported both Go 1.23 jobs failed without step/log metadata; failed jobs re-run requested. No local Go test result; verification pending.
+- Next: test interface-valued object properties passed ByRef and rejection of assignments from objects that do not implement the declared interface, including no-write-on-failure behavior.
+
+---
+
 ## 2026-12-06 — Optional indexed interface properties
 
 - Added `TestImplementsOptionalIndexedPropertyUsesContractDefault`: Optional index parameters with defaults are exercised through interface Property Get/Let, both omitted and explicitly supplied by named argument. Implementation parameter names differ from the interface names.
