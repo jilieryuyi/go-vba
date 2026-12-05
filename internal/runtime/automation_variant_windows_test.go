@@ -133,9 +133,20 @@ func TestNativeAutomationVariantArgBufferCleansPartialBuild(t *testing.T) {
 	}
 }
 
-func TestAutomationTimeToOLEDateRejectsPreEpoch(t *testing.T) {
+func TestAutomationTimeToOLEDateAcceptsPreEpoch(t *testing.T) {
 	value := time.Date(1899, time.December, 29, 12, 0, 0, 0, time.UTC)
-	if _, err := automationTimeToOLEDate(value); err == nil {
-		t.Fatal("pre-epoch OLE DATE unexpectedly accepted")
+	encoded, err := automationTimeToOLEDate(value)
+	if err != nil {
+		t.Fatalf("pre-epoch OLE DATE rejected: %v", err)
+	}
+	if math.Abs(encoded-(-1.5)) > 1e-10 {
+		t.Fatalf("pre-epoch OLE DATE = %.12f, want -1.5", encoded)
+	}
+	decoded, err := oleDateToAutomationTime(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !decoded.Equal(value) {
+		t.Fatalf("round-trip date = %s, want %s", decoded, value)
 	}
 }
