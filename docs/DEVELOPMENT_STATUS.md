@@ -10844,3 +10844,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `TestBindOptionalProcedureArgumentRestoresCallerAfterDefaultError`: an unresolved name that exists only in caller scope must not leak into default evaluation, and caller execution state is restored on error.
 - Code commit: `0084591f`.
 - No Actions run was returned for this commit at inspection time; no local Go test was run. Treat both tests as unverified.
+
+
+## 2026-12-06 — Class Optional default shadowing integration coverage
+
+- Added `TestClassOptionalDefaultResolvesInstanceFieldInsteadOfCallerShadow` in `internal/interpreter/class_arguments_test.go`.
+- A class instance initializes its private `seed` field to 40; the caller has a same-named `seed=7`. Invoking a method with omitted Optional argument default `seed + 2` must return 42 and leave caller storage at 7.
+- This complements the existing `TestClassMethodOptionalDefaultUsesInstanceScope` with an arithmetic expression and explicit caller-storage preservation assertion.
+- Code commit: `c80930b2`.
+- No Actions run was returned for this commit at inspection time; no local Go test was run. Treat the new test as unverified.
