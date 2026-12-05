@@ -32,3 +32,8 @@ The invocation setup now reserves the shared project-execution frame before crea
 Added `TestCoordinatorAdmissionFailureDoesNotAllocateStaticEnvironment`. It saturates a shared `ProjectExecutionCoordinator`, attempts a Static Function invocation, and verifies `ErrProcedureDepth`, no persistent Static-local allocation, unchanged coordinator depth, and restored caller module/environment. The test is committed as `a08f75cb`. Local execution is still pending.
 
 The coordinator admission regression was extended to restore capacity and invoke the same Static Function again, verifying that the rejected attempt does not poison subsequent valid calls. Test extension commit: `b6271870`.
+
+
+## Follow-up: rejected admission must not freeze the project graph
+
+Inspection found that `ProjectExecutionCoordinator.enter` sealed the project-reference graph before checking the depth limit. A rejected admission therefore froze configuration despite admitting no frame. The check now runs first; the graph is frozen only after admission succeeds. The regression test asserts that rejected admission leaves the graph unfrozen and that the subsequent successful invocation freezes it. Production fix: `d7ddd118`; regression test: `8a80e099`.
