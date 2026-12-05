@@ -2,10 +2,10 @@ package semantic
 
 import (
 	"errors"
-	"fmt"
+	"fmt"\n\t"strconv"\n\t"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/typelib"
+	"github.com/jilieryuyi/go-vba/internal/typelib"\n\t"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 // TypeKind identifies the language-level category of a resolved VBA type.
@@ -244,4 +244,84 @@ func (a ArrayTypeDescriptor) CompatibleWith(other ArrayTypeDescriptor) bool {
 		}
 	}
 	return true
+}
+
+
+// ResolveArrayTypeDescriptor resolves an AST array declaration into a
+// host-neutral semantic contract. Fixed bounds must be compile-time integer
+// literals; an omitted lower bound uses the declaring module's Option Base.
+func (p *ProjectScopes) ResolveArrayTypeDescriptor(moduleName string, declaration *ast.VariableDeclarator) (ArrayTypeDescriptor, error) {
+	if p == nil || declaration == nil || !declaration.IsArray {
+		return ArrayTypeDescriptor{}, fmt.Errorf("%w: declaration is not an array", ErrInvalidArrayType)
+	}
+	element := ResolvedType{Name: "Variant", Kind: VariantType}
+	if declaration.Type != nil {
+		resolved, err := p.ResolveTypeReference(moduleName, declaration.Type)
+		if err != nil {
+			return ArrayTypeDescriptor{}, fmt.Errorf("%w: element %q: %v", ErrInvalidArrayType, declaration.Type.Name, err)
+		}
+		element = resolved
+	}
+	descriptor := ArrayTypeDescriptor{Element: element, Rank: len(declaration.Dimensions), Dynamic: len(declaration.Dimensions) == 0}
+	if descriptor.Dynamic {
+		return descriptor, descriptor.Validate()
+	}
+	options := p.ModuleOptions[normalizeName(moduleName)]
+	for index, dimension := range declaration.Dimensions {
+		if dimension == nil {
+			return ArrayTypeDescriptor{}, fmt.Errorf("%w: dimension %d is nil", ErrInvalidArrayType, index+1)
+		}
+		lower := int64(options.Base)
+		if dimension.Lower != nil {
+			value, ok := constantIntegerExpression(dimension.Lower)
+			if !ok {
+				return ArrayTypeDescriptor{}, fmt.Errorf("%w: dimension %d lower bound is not a constant integer", ErrInvalidArrayType, index+1)
+			}
+			lower = value
+		}
+		upper, ok := constantIntegerExpression(dimension.Upper)
+		if !ok {
+			return ArrayTypeDescriptor{}, fmt.Errorf("%w: dimension %d upper bound is not a constant integer", ErrInvalidArrayType, index+1)
+		}
+		descriptor.Bounds = append(descriptor.Bounds, ArrayDimension{Lower: lower, Upper: upper})
+	}
+	if err := descriptor.Validate(); err != nil {
+		return ArrayTypeDescriptor{}, err
+	}
+	return descriptor, nil
+}
+
+func constantIntegerExpression(expression ast.Expression) (int64, bool) {
+	switch value := expression.(type) {
+	case *ast.LiteralExpression:
+		if value.Token.Kind != token.IntegerLiteral {
+			return 0, false
+		}
+		lexeme := strings.ReplaceAll(value.Token.Lexeme, "_", "")
+		parsed, err := strconv.ParseInt(lexeme, 0, 64)
+		if err == nil {
+			return parsed, true
+		}
+		parsed, err = strconv.ParseInt(lexeme, 10, 64)
+		return parsed, err == nil
+	case *ast.ParenthesizedExpression:
+		return constantIntegerExpression(value.Inner)
+	case *ast.UnaryExpression:
+		if value.Operator.Lexeme != "-" && value.Operator.Lexeme != "+" {
+			return 0, false
+		}
+		operand, ok := constantIntegerExpression(value.Operand)
+		if !ok {
+			return 0, false
+		}
+		if value.Operator.Lexeme == "-" {
+			if operand == -1<<63 {
+				return 0, false
+			}
+			return -operand, true
+		}
+		return operand, true
+	default:
+		return 0, false
+	}
 }
