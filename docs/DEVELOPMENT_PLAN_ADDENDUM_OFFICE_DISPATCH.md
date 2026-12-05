@@ -14,7 +14,9 @@ Implementation: `internal/interpreter/office_dispatch_fixture_test.go`.
 ## Still open
 
 - [x] Exercise the fixture through imported `LibraryDescriptor` / `ImportLibrary` metadata and project the resulting member into a runtime dispatch request.
-- [ ] Add adapter contract tests for final COM argument ordering, LCID omission/injection, retval normalization, and returned object identity.
+- [x] Add a platform-neutral DISPPARAMS argument layout helper: named arguments first, positional arguments reversed, and LCID/retval metadata slots omitted.
+- [x] Force the PropertyPut/PropertyPutRef value into the first named argument slot paired with DISPID_PROPERTYPUT (-3).
+- [ ] Add adapter contract tests for LCID injection, retval normalization, and returned object identity.
 - [x] Preserve named-vs-positional source argument origin through semantic binding and runtime dispatch projection.
 - [x] Mark the PropertyPut/PropertyPutRef assigned-value slot explicitly and expose the reserved DISPID_PROPERTYPUT value (-3) for adapters.
 - [x] Reject Missing on required parameters while preserving Optional Missing and reserved LCID/retval slots.
