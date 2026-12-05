@@ -284,3 +284,21 @@ func TestStandardProcedureByRefFixedStringLocalVariablePreservesWidth(t *testing
 		t.Fatalf("result = %q, %v; want %q after local ByRef RSet", actual, err, "  abc")
 	}
 }
+
+
+func TestStandardProcedureForwardedByRefFixedStringLocalVariablePreservesWidth(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "ForwardedFixedStringByRefLocal",
+		"Private source As String\nPrivate result As String * 5\n"+
+			"Private Sub Assign(ByRef target As String * 5)\nRSet target = source\nEnd Sub\n"+
+			"Private Sub Forward(ByRef target As String * 5)\nAssign target\nEnd Sub\n"+
+			"Private Sub Run()\nDim localValue As String * 5\nForward localValue\nresult = localValue\nEnd Sub",
+		"Run")
+	got, err := module.variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "  abc" {
+		t.Fatalf("result = %q, %v; want %q after forwarded local ByRef RSet", actual, err, "  abc")
+	}
+}
