@@ -1,6 +1,6 @@
-# Host Argument Transaction API — Phase C Contract Draft
+# Host Argument Transaction API — Contract and Implementation Notes
 
-> Status: design contract only. This document does not claim that a production multi-location transaction API is implemented.
+> Status: the public capability, interpreter bridge, and Session transaction execution are implemented in source. The contract below remains normative; production-adapter certification and Go 1.23 test/race verification are pending. The in-memory conformance adapter is a test fixture, not a production Office adapter.
 
 ## 1. Scope and compatibility
 
@@ -267,6 +267,6 @@ The public Host ByRef invocation path now consumes the optional transaction capa
 
 The interpreter does not combine a transaction-enabled invocation with independent per-location leases, versioned CAS, or compensation writes. The coordinator owns the complete isolation and atomicity boundary. The legacy path remains available for invocations that do not negotiate transaction support.
 
-External adapter coverage is in `host_argument_transaction_external_conformance_test.go`: a public-package adapter is exercised through a Session invocation that updates two ByRef locations and through a VBA runtime-error path that verifies Rollback and Close without Commit. Direct coordinator tests cover read-your-writes, successful multi-location Commit, and stale-snapshot rejection without partial publication. Internal interpreter tests additionally cover mixed scalar/array atomicity, alias deduplication, overlapping/disjoint transactions, and lifecycle/error behavior.
+External adapter coverage is in `host_argument_transaction_external_conformance_test.go`: a public-package adapter is exercised through Session success and VBA runtime-error paths; direct coordinator tests cover read-your-writes, successful multi-location Commit, and stale-snapshot rejection. Failure injection additionally verifies that a returned Commit error is terminal and preserved without Rollback, Close errors do not undo committed writes, and a Commit panic reports an unknown outcome without retrying or rolling back. Internal interpreter tests additionally cover mixed scalar/array atomicity, alias deduplication, overlapping/disjoint transactions, and lifecycle/error behavior.
 
 This integration is implemented in source, but local Go compilation, targeted test execution, race detection, and full-suite verification remain pending until a functioning Go 1.23 runner provides usable logs. Do not treat committed test source as evidence that the suite passed.
