@@ -1275,3 +1275,141 @@ func TestRegisterClassModuleRejectsMismatchedObjectGetterAndPropertySetTypes(t *
 		t.Fatal("failed Property Get/Set compatibility validation mutated the class registry")
 	}
 }
+
+
+func TestRegisterClassModuleRejectsIncompatibleImplementsPropertySignatures(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	stringType := &ast.TypeReference{Name: "String"}
+	tests := []struct {
+		name             string
+		contractAccessor *ast.ProcedureDeclaration
+		actualAccessor   *ast.ProcedureDeclaration
+	}{
+		{
+			name: "Property Get return type",
+			contractAccessor: &ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: longType,
+			},
+			actualAccessor: &ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IPropertyContract_Value",
+				ReturnType: stringType,
+			},
+		},
+		{
+			name: "indexed Property Get parameter type",
+			contractAccessor: &ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+			},
+			actualAccessor: &ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IPropertyContract_Item",
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "slot", Type: stringType, Passing: ast.ByVal}},
+			},
+		},
+		{
+			name: "Property Let assigned value type",
+			contractAccessor: &ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByVal}},
+			},
+			actualAccessor: &ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IPropertyContract_Value",
+				Parameters: []*ast.Parameter{{Name: "replacement", Type: stringType, Passing: ast.ByVal}},
+			},
+		},
+		{
+			name: "indexed Property Let assigned value type",
+			contractAccessor: &ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+			},
+			actualAccessor: &ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IPropertyContract_Item",
+				Parameters: []*ast.Parameter{
+					{Name: "slot", Type: longType, Passing: ast.ByVal},
+					{Name: "replacement", Type: stringType, Passing: ast.ByVal},
+				},
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			contract := &ast.Module{
+				Name: "IPropertyContract",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{test.contractAccessor},
+			}
+			if err := ctx.RegisterClassModule(contract); err != nil {
+				t.Fatalf("register interface contract: %v", err)
+			}
+			implementation := &ast.Module{
+				Name: "IncompatiblePropertyService",
+				Kind: ast.ClassModule,
+				Implements: []string{"IPropertyContract"},
+				Declarations: []ast.Declaration{test.actualAccessor},
+			}
+			if err := ctx.RegisterClassModule(implementation); err == nil {
+				t.Fatal("RegisterClassModule accepted an incompatible Implements property signature")
+			}
+			if _, exists := ctx.classes["incompatiblepropertyservice"]; exists {
+				t.Fatal("failed interface property validation mutated the class registry")
+			}
+		})
+	}
+}
+
+func TestRegisterClassModuleAcceptsImplementsPropertySignatureWithRenamedParameters(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IPropertyContract",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "value", Type: longType, Passing: ast.ByVal},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatalf("register interface contract: %v", err)
+	}
+	implementation := &ast.Module{
+		Name: "CompatiblePropertyService",
+		Kind: ast.ClassModule,
+		Implements: []string{"IPropertyContract"},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IPropertyContract_Item",
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "slot", Type: longType, Passing: ast.ByVal}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IPropertyContract_Item",
+				Parameters: []*ast.Parameter{
+					{Name: "position", Type: longType, Passing: ast.ByVal},
+					{Name: "replacement", Type: longType, Passing: ast.ByVal},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatalf("RegisterClassModule rejected compatible property signatures with renamed parameters: %v", err)
+	}
+}
