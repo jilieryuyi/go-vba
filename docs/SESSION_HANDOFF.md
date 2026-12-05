@@ -1,3 +1,15 @@
+## 2026-12-06 — Object-valued Property Get passed through ByVal and nested ByRef
+
+- Added `TestPropertyGetObjectPassedByValThenClearedByNestedByRefKeepsPropertyReference` in `internal/interpreter/byval_property_get_object_nested_byref_test.go`.
+- Scenario: `owner.Child` Property Get supplies an object to an outer ByVal parameter; a nested ByRef procedure mutates the shared child (12→13) and clears only the outer local reference slot. The caller's `owner.Child` and `source` remain references to the same child.
+- The test also checks `owner.Child Is source` and interpreter call/execution stack restoration. Test commit: `6cc4c567`; devlog commit: `666df05a`.
+- This is ByVal consumption of a Property Get result, not a claim that arbitrary Property Get expressions are valid direct ByRef arguments. Direct ByRef rules require separate VBA assignability/write-back analysis.
+- Still unverified: no local Go test, gofmt, or vet execution. Earlier CI jobs failed before runner assignment; inspect the new run before making any validation claim.
+- Current matrix includes Object, typed interface, Variant-held object, Variant-held interface, and object-valued Property Get result forwarded through ByVal→nested ByRef.
+- Next: validate the full focused matrix once execution is available; investigate direct Property Get ByRef behavior against VBA semantics before implementing it.
+
+---
+
 ## 2026-12-06 — Variant-held interface view through nested ByVal/ByRef frames
 
 - Added `TestNestedByRefRebindingOfForwardedByValVariantInterfaceKeepsCallerView` in `internal/interpreter/byval_variant_interface_nested_byref_forwarding_test.go`.
