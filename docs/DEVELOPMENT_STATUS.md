@@ -11958,3 +11958,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Commits: `867aa1aa` (runtime fix), `bf9d67e6` (positive regression). Verification pending; CI logs are not yet available.
 
 - Follow-up regression commit `5ffee33e`: distinct UDT declarations sharing one Host ByRef identity are rejected before Host callbacks.
+
+- Added `TestHostProcedureEquivalentArrayAliasesUseSemanticRank` (`73ef0135`): two independently parsed one-dimensional array parameter declarations with separate bound AST nodes but matching Host metadata must be accepted, with only the canonical first Host snapshot read.
