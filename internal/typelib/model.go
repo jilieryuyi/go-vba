@@ -451,7 +451,11 @@ func sameAutomationPropertyIndexParameters(left, right *Member) bool {
 	}
 	for index := range leftParameters {
 		l, r := leftParameters[index], rightParameters[index]
-		if !strings.EqualFold(strings.TrimSpace(l.Type), strings.TrimSpace(r.Type)) ||
+		// Parameter names are part of the source-visible Automation
+		// contract: named arguments are resolved against the selected
+		// accessor, so a getter/setter family must expose the same names.
+		if !strings.EqualFold(strings.TrimSpace(l.Name), strings.TrimSpace(r.Name)) ||
+			!strings.EqualFold(strings.TrimSpace(l.Type), strings.TrimSpace(r.Type)) ||
 			l.Direction != r.Direction ||
 			l.ByReference != r.ByReference ||
 			l.Optional != r.Optional ||
