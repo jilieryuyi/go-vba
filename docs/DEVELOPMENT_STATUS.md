@@ -1,3 +1,9 @@
+## CI observation — nested UDT explicit AST alias test
+
+- Actions run `47581969984` completed with both Go 1.23 jobs marked failed.
+- Both job records expose `steps=null` and `logs_url=null`; no diagnostic output is available to determine whether the runner started or tests ran.
+- The nested UDT explicit AST regression's execution outcome remains unverified.
+
 ## 2026-12-06 — Nested UDT field chain with multidimensional explicit AST aliases
 
 - Extended `TestExplicitIndexExpressionResolvesUDTArrayFieldLValue` from a direct array field to a nested UDT path: `Record.Payload.Values(1, 0)`, where `Payload` is a `LeafRecord` and `Values` is a two-dimensional fixed Long array.
