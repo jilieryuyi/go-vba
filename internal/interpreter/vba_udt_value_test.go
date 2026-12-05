@@ -411,3 +411,79 @@ func mustDynamicPointArray(t *testing.T, element runtime.Variant) runtime.Varian
 	}
 	return array
 }
+
+
+func TestVBAUDTLayoutEnforcesAndRestoresDeclarationIdentity(t *testing.T) {
+	layout, err := NewVBAUDTLayout("Record", []VBAUDTFieldLayout{
+		{Name: "Value", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout.TypeIdentity = "modulea.record"
+	foreign := runtime.UserDefinedValueWithIdentity("Record", "moduleb.record", map[string]runtime.Variant{
+		"Value": runtime.Long(7),
+	})
+	if _, err := EncodeVBAUDTValue(layout, foreign); err == nil {
+		t.Fatal("same-named UDT from a different declaration was accepted")
+	}
+	local := runtime.UserDefinedValueWithIdentity("Record", "modulea.record", map[string]runtime.Variant{
+		"Value": runtime.Long(9),
+	})
+	data, err := EncodeVBAUDTValue(layout, local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := DecodeVBAUDTValue(layout, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := decoded.UserDefinedTypeIdentity()
+	if err != nil || identity != "modulea.record" {
+		t.Fatalf("decoded identity = %q, %v; want modulea.record", identity, err)
+	}
+}
+
+func TestVBAUDTNestedDecodeRestoresChildDeclarationIdentity(t *testing.T) {
+	child, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
+		{Name: "X", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child.TypeIdentity = "geometry.point"
+	parent, err := NewVBAUDTLayout("Drawing", []VBAUDTFieldLayout{
+		{Name: "Origin", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent.TypeIdentity = "geometry.drawing"
+	value := runtime.UserDefinedValueWithIdentity("Drawing", "geometry.drawing", map[string]runtime.Variant{
+		"Origin": runtime.UserDefinedValueWithIdentity("Point", "geometry.point", map[string]runtime.Variant{
+			"X": runtime.Long(12),
+		}),
+	})
+	data, err := EncodeVBAUDTValue(parent, value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := DecodeVBAUDTValue(parent, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parentIdentity, _ := decoded.UserDefinedTypeIdentity()
+	origin, err := decoded.Field("Origin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	childIdentity, _ := origin.UserDefinedTypeIdentity()
+	x, err := origin.Field("X")
+	if err != nil {
+		t.Fatal(err)
+	}
+	xValue, _ := x.Int64()
+	if parentIdentity != "geometry.drawing" || childIdentity != "geometry.point" || xValue != 12 {
+		t.Fatalf("decoded identities/value = %q/%q/%d", parentIdentity, childIdentity, xValue)
+	}
+}
