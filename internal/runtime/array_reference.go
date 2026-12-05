@@ -71,6 +71,62 @@ func (m ArrayArgumentMetadata) Validate() error {
 	return nil
 }
 
+// ValidateValue verifies that an array value and its declaration metadata
+// describe the same snapshot. It is read-only and is shared by public adapters,
+// interpreter preflight, and transactional staging.
+func (m ArrayArgumentMetadata) ValidateValue(value Variant) error {
+	if err := m.Validate(); err != nil {
+		return fmt.Errorf("invalid VBA array metadata: %w", err)
+	}
+	if value.Kind() != ArrayKind {
+		return fmt.Errorf("VBA array value has kind %s, want Array", value.Kind())
+	}
+	actualBounds, err := value.ArrayBounds()
+	if err != nil {
+		return fmt.Errorf("read VBA array bounds: %w", err)
+	}
+	if len(actualBounds) != len(m.Bounds) {
+		return fmt.Errorf("VBA array value rank %d does not match metadata rank %d", len(actualBounds), len(m.Bounds))
+	}
+	for i := range actualBounds {
+		if actualBounds[i] != m.Bounds[i] {
+			return fmt.Errorf("VBA array value bounds do not match metadata at dimension %d", i+1)
+		}
+	}
+	actualDefault, err := value.ArrayElementDefault()
+	if err != nil {
+		return fmt.Errorf("read VBA array element declaration: %w", err)
+	}
+	if !EqualUDTDeclarationShape(m.ElementDefault, actualDefault) {
+		return fmt.Errorf("VBA array element declaration does not match metadata")
+	}
+	if m.ElementTypeIdentity != "" {
+		identity := ""
+		switch actualDefault.Kind() {
+		case UserDefinedKind:
+			identity, err = actualDefault.UserDefinedTypeIdentity()
+		default:
+			if _, enumIdentity, isEnum := actualDefault.EnumType(); isEnum {
+				identity = enumIdentity
+			}
+		}
+		if err != nil || identity != m.ElementTypeIdentity {
+			return fmt.Errorf("VBA array element identity %q does not match metadata identity %q", identity, m.ElementTypeIdentity)
+		}
+	}
+	// Scalar defaults are part of the element declaration contract. UDT
+	// fields are checked recursively by EqualUDTDeclarationShape, while Object
+	// defaults are Nothing sentinels whose concrete interface type is carried
+	// separately by ObjectTypeName/ObjectTypeIdentity.
+	if actualDefault.Kind() != UserDefinedKind && actualDefault.Kind() != ObjectKind {
+		equal, compareErr := m.ElementDefault.Equal(actualDefault)
+		if compareErr != nil || !equal {
+			return fmt.Errorf("VBA array element default value does not match metadata")
+		}
+	}
+	return nil
+}
+
 // ArrayArgumentReference is an optional extension for host references that
 // represent declared VBA arrays. ArrayMetadata must describe the current
 // declaration/storage contract without calling Read; Bounds describes the
