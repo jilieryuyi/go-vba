@@ -31,6 +31,8 @@ type memoryHostTransaction struct {
 	closed      bool
 	resourceClosed bool
 	baseVersion uint64
+	savepoints map[int]map[string]int
+	nextSavepoint int
 }
 
 func newMemoryHostTransactionStore(initial map[string]int) *memoryHostTransactionStore {
@@ -48,7 +50,7 @@ func (s *memoryHostTransactionStore) begin() *memoryHostTransaction {
 	for key, value := range s.values {
 		snapshot[key] = value
 	}
-	return &memoryHostTransaction{store: s, snapshot: snapshot, staged: make(map[string]int), baseVersion: s.version}
+	return &memoryHostTransaction{store: s, snapshot: snapshot, staged: make(map[string]int), baseVersion: s.version, savepoints: make(map[int]map[string]int)}
 }
 
 func (s *memoryHostTransactionStore) beginChecked() (*memoryHostTransaction, error) {
@@ -141,6 +143,52 @@ func (tx *memoryHostTransaction) rollback() error {
 
 // close releases transaction resources after either Commit or Rollback. A
 // close error does not change whether Commit already published its writes.
+
+
+// savepoint snapshots only the transaction's staged overlay. A nested call
+// therefore shares the outer read snapshot while retaining a local rollback
+// boundary for its own writes.
+func (tx *memoryHostTransaction) savepoint() (int, error) {
+	if tx.closed {
+		return 0, errors.New("transaction is closed")
+	}
+	tx.nextSavepoint++
+	id := tx.nextSavepoint
+	copy := make(map[string]int, len(tx.staged))
+	for key, value := range tx.staged {
+		copy[key] = value
+	}
+	tx.savepoints[id] = copy
+	return id, nil
+}
+
+func (tx *memoryHostTransaction) rollbackTo(id int) error {
+	if tx.closed {
+		return errors.New("transaction is closed")
+	}
+	snapshot, exists := tx.savepoints[id]
+	if !exists {
+		return errors.New("unknown transaction savepoint")
+	}
+	tx.staged = make(map[string]int, len(snapshot))
+	for key, value := range snapshot {
+		tx.staged[key] = value
+	}
+	delete(tx.savepoints, id)
+	return nil
+}
+
+func (tx *memoryHostTransaction) releaseSavepoint(id int) error {
+	if tx.closed {
+		return errors.New("transaction is closed")
+	}
+	if _, exists := tx.savepoints[id]; !exists {
+		return errors.New("unknown transaction savepoint")
+	}
+	delete(tx.savepoints, id)
+	return nil
+}
+
 func (tx *memoryHostTransaction) close() error {
 	if !tx.closed {
 		return errors.New("cannot close an active transaction")
@@ -438,5 +486,66 @@ func TestMemoryHostTransactionStagesDuplicateLogicalLocationOnce(t *testing.T) {
 	}
 	if got, want := store.readAll(), map[string]int{"canonical-location": 20}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("duplicate alias staging produced unexpected locations: got %#v, want %#v", got, want)
+	}
+}
+
+func TestMemoryHostNestedInvocationRollbackPreservesOuterStaging(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"outer": 1, "inner": 1, "untouched": 1})
+	tx := store.begin()
+	if err := tx.stage("outer", 10); err != nil {
+		t.Fatal(err)
+	}
+	savepoint, err := tx.savepoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("inner", 20); err != nil {
+		t.Fatal(err)
+	}
+	// The nested invocation fails, but its error is handled by the outer VBA
+	// procedure. Roll back only the nested overlay, not the outer staged write.
+	if err := tx.rollbackTo(savepoint); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := tx.read("outer"); err != nil || got != 10 {
+		t.Fatalf("outer staged value lost after nested rollback: got %d, err %v", got, err)
+	}
+	if got, err := tx.read("inner"); err != nil || got != 1 {
+		t.Fatalf("nested staged value survived nested rollback: got %d, err %v", got, err)
+	}
+	if err := tx.stage("untouched", 30); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.commit(); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int{"outer": 10, "inner": 1, "untouched": 30}
+	if got := store.readAll(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("outer commit after handled nested failure = %#v, want %#v", got, want)
+	}
+}
+
+func TestMemoryHostNestedInvocationSuccessReleasesSavepointAndKeepsWrites(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"outer": 1, "inner": 1})
+	tx := store.begin()
+	if err := tx.stage("outer", 10); err != nil {
+		t.Fatal(err)
+	}
+	savepoint, err := tx.savepoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("inner", 20); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.releaseSavepoint(savepoint); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.commit(); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int{"outer": 10, "inner": 20}
+	if got := store.readAll(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("successful nested invocation writes = %#v, want %#v", got, want)
 	}
 }
