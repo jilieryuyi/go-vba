@@ -1,3 +1,13 @@
+## 2026-12-06 — ByVal UDT nested-field isolation
+
+- Added `TestByValUDTParameterNestedFieldMutationDoesNotWriteBack` in `internal/interpreter/udt_byval_nested_field_isolation_test.go`.
+- The callee receives a nested UDT ByVal, mutates `record.Payload.Value` from 7 to 107, and records the callee-local result. The caller's original field is expected to remain 7.
+- Test commit: `12c5c89d`; devlog: `docs/devlog/DEVLOG_2026-12-06_BYVAL_UDT_NESTED_FIELD_ISOLATION.md`.
+- This is coverage, not a passing-test claim. No local Go test was executed and no production runtime code changed.
+- Next: inspect the CI result; if actionable and failing, trace ByVal materialization and nested-field l-value storage; if passing, extend to UDT arrays.
+
+---
+
 ## 2026-12-06 — Nested UDT mixed ByRef aliases and ByVal snapshot
 
 - Added `TestNestedUDTFieldByRefAliasesRemainLiveBesideByValSnapshot` in `internal/interpreter/udt_nested_field_mixed_byref_byval_test.go`.
