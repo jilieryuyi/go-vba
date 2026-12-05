@@ -188,7 +188,6 @@ func VBAErrorNumberFromHRESULT(value int64) (int, bool) {
 	}
 }
 
-
 // ErrorDefinitionFor returns the canonical definition for a known VBA error.
 func ErrorDefinitionFor(number int) (ErrorDefinition, bool) {
 	definition, ok := VBAErrorCatalog[number]
