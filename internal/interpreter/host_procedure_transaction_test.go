@@ -2968,10 +2968,10 @@ func TestHostProcedureTypedArrayAliasesPartialPreserveWriteFailureRollsBackOnce(
 	}
 }
 
-func TestHostParamArrayReferenceIsReadAsDetachedValue(t *testing.T) {
+func TestHostParamArrayRejectsReferenceBeforeHostCallbacks(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
-		Name: "HostParamArrayValueSnapshot",
+		Name: "HostParamArrayReferenceRejected",
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			procedure("Consume", ast.SubProcedure, []*ast.Parameter{
@@ -2991,16 +2991,46 @@ func TestHostParamArrayReferenceIsReadAsDetachedValue(t *testing.T) {
 		failAt: map[int]error{},
 	}
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "Consume", []HostCallArgument{
-		{Value: runtime.Empty(), Reference: reference},
+		{Value: runtime.Long(42), Reference: reference},
 	})
-	if err != nil {
-		t.Fatalf("invoke ParamArray procedure: %v", err)
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("invoke ParamArray procedure = %v, want ErrUnsupportedArgument", err)
 	}
-	if reference.writes != 0 {
-		t.Fatalf("ParamArray Host reference writes = %d, want 0 (ParamArray elements are values)", reference.writes)
+	if reference.writes != 0 || len(events) != 0 {
+		t.Fatalf("ParamArray reference triggered Host callbacks: writes=%d events=%#v", reference.writes, events)
 	}
-	if len(events) != 0 {
-		t.Fatalf("ParamArray unexpectedly entered Host write transaction: %#v", events)
+}
+
+func TestHostByValArgumentRejectsReferenceBeforeHostCallbacks(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostByValReferenceRejected",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Consume", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	events := make([]string, 0)
+	reference := &transactionalHostScalarReference{
+		identity: "byval-source",
+		name: "byval",
+		events: &events,
+		value: runtime.Long(42),
+		failAt: map[int]error{},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "Consume", []HostCallArgument{
+		{Value: runtime.Long(7), Reference: reference},
+	})
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("invoke ByVal procedure = %v, want ErrUnsupportedArgument", err)
+	}
+	if reference.writes != 0 || len(events) != 0 {
+		t.Fatalf("ByVal reference triggered Host callbacks: writes=%d events=%#v", reference.writes, events)
 	}
 }
 
