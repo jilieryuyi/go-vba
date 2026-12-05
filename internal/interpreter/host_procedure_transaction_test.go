@@ -2281,15 +2281,15 @@ func TestHostProcedureErasesDynamicArrayValueAndMetadataAtomically(t *testing.T)
 		Name:moduleName, Kind:ast.StandardModule,
 		Declarations:[]ast.Declaration{
 			procedure("ClearValues", ast.SubProcedure, []*ast.Parameter{
-				{Name:"values", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef, Dimensions:[]*ast.ArrayBound{{}}},
+				{Name:"values", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef, Dimensions:[]*ast.ArrayBound{{},{}}},
 			}, nil, "Erase values"),
 		},
 	}
 	if err := evaluation.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
-	bounds := []runtime.ArrayBound{{Lower:-2, Upper:1}}
+	bounds := []runtime.ArrayBound{{Lower:-2, Upper:1}, {Lower:3, Upper:4}}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
-	_ = value.SetArrayAt([]int64{-2}, runtime.Long(12))
+	_ = value.SetArrayAt([]int64{-2, 3}, runtime.Long(12))
 	coordinator := &atomicHostTransactionCoordinator{
 		arrayValues:map[string]runtime.Variant{"array-A1":value},
 		arrayMetadata:map[string]runtime.ArrayArgumentMetadata{
