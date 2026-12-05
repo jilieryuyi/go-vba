@@ -10728,3 +10728,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 ### CI evidence for fixed-length String LSet
 
 - Push workflow run `47536183681` (run 8119) concluded failure. Both Go 1.23 jobs returned `steps: null` and `logs_url: null`; no compiler or test output is available. The code and tests therefore remain unverified by CI.
+
+## 2026-12-05 — Fixed-length String RSet
+
+- Added `ast.RSetStatement`, parser support for `RSet target = source`, and interpreter execution for fixed-length String destinations.
+- Added `RSetVBAStringValue`: right-aligns, pads on the left, and when too long retains the rightmost UTF-16 code units. Non-String operands and non-fixed destinations are rejected.
+- Added Runtime padding/truncation/UTF-16 tests, Parser tests for identifier/member expressions, and a source-to-interpreter integration test.
+- This is an initial compatibility implementation. Exact Microsoft VBA truncation behavior, particularly surrogate-pair boundaries, still requires differential verification.
