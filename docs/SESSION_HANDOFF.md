@@ -1,3 +1,13 @@
+## 2026-12-05 — Invalid Resume Label preserves recovery state
+
+- Fixed `Execute` so a named `Resume label` is resolved before nested statement, retry, or loop continuations are consumed.
+- A missing target now returns the label-resolution error without clearing pending recovery state or invoking a saved loop continuation.
+- Added `TestInvalidResumeLabelPreservesPendingRecoveryState` covering all three continuation slots and asserting the loop callback is not called.
+- Commits: implementation `292259bf15581e8ef5695f1fe1ae5c2a1966beb2`; regression `886f3affc511513c1521f192408cb45af1308816`.
+- Validation: source/test changes are committed, but no Go test result is claimed; check the corresponding Actions run for an actual runner and test steps.
+- Next: cover invalid Resume targets with an active nested handler, then exercise errors in Do pre/post conditions and mixed For Each/Do continuation paths.
+---
+
 ## 2026-12-05 — Mixed loop continuation and Resume Label coverage
 
 - Added nested host-object For Each recovery test; both enumerator factories must be called exactly once across Resume.
