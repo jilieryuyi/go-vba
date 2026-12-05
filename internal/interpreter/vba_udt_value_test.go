@@ -538,3 +538,38 @@ func TestLSetVBAUDTValueRejectsDifferentStorageSizesAndDeclarations(t *testing.T
 		t.Fatal("LSet accepted a source value from a different UDT declaration")
 	}
 }
+
+
+func TestLSetVBAUDTValuePreservesNestedDestinationDeclarationIdentity(t *testing.T) {
+	sourceLayout, err := NewVBAUDTLayout("SourceRecord", []VBAUDTFieldLayout{{Name: "Raw", Kind: runtime.LongKind, Offset: 0}})
+	if err != nil { t.Fatal(err) }
+	sourceLayout.TypeIdentity = "project:module:SourceRecord"
+	nestedLayout, err := NewVBAUDTLayout("Coordinates", []VBAUDTFieldLayout{
+		{Name: "X", Kind: runtime.IntegerKind, Offset: 0},
+		{Name: "Y", Kind: runtime.IntegerKind, Offset: 2},
+	})
+	if err != nil { t.Fatal(err) }
+	nestedLayout.TypeIdentity = "project:module:Coordinates"
+	destinationLayout, err := NewVBAUDTLayout("DestinationRecord", []VBAUDTFieldLayout{
+		{Name: "Point", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &nestedLayout},
+	})
+	if err != nil { t.Fatal(err) }
+	destinationLayout.TypeIdentity = "project:module:DestinationRecord"
+	source := runtime.UserDefinedValueWithIdentity("SourceRecord", sourceLayout.TypeIdentity, map[string]runtime.Variant{"Raw": runtime.Long(0x00020001)})
+	point := runtime.UserDefinedValueWithIdentity("Coordinates", nestedLayout.TypeIdentity, map[string]runtime.Variant{"X": runtime.Integer(0), "Y": runtime.Integer(0)})
+	destination := runtime.UserDefinedValueWithIdentity("DestinationRecord", destinationLayout.TypeIdentity, map[string]runtime.Variant{"Point": point})
+	got, err := LSetVBAUDTValue(destinationLayout, destination, sourceLayout, source)
+	if err != nil { t.Fatalf("LSet nested destination: %v", err) }
+	parentIdentity, err := got.UserDefinedTypeIdentity()
+	if err != nil || parentIdentity != destinationLayout.TypeIdentity { t.Fatalf("parent identity = %q, %v", parentIdentity, err) }
+	gotPoint, err := got.Field("Point")
+	if err != nil { t.Fatal(err) }
+	pointIdentity, err := gotPoint.UserDefinedTypeIdentity()
+	if err != nil || pointIdentity != nestedLayout.TypeIdentity { t.Fatalf("nested identity = %q, %v", pointIdentity, err) }
+	for field, want := range map[string]int64{"X": 1, "Y": 2} {
+		value, fieldErr := gotPoint.Field(field)
+		if fieldErr != nil { t.Fatal(fieldErr) }
+		actual, intErr := value.Int64()
+		if intErr != nil || actual != want { t.Fatalf("Point.%s = %d, %v; want %d", field, actual, intErr, want) }
+	}
+}
