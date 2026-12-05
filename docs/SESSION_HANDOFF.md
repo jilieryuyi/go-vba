@@ -1,3 +1,13 @@
+## 2026-12-05 — Recursive procedure handler-frame isolation
+
+- Added `TestCalleeRestoresCallersPendingResumeContinuations` in `procedure_error_state_test.go`: seeds caller statement/retry/loop continuation state, runs a callee that configures `On Error Resume Next` and handles its own error, then asserts all caller continuation identities and caller error mode are restored. Test commit: `2fa2478`.
+- Added `TestRecursiveProcedureFramesKeepIndependentErrorHandlers` in `procedure_test.go`: recursive Function frames use distinct handler modes; the base frame handles its own raised error with Resume Next and the value propagates through five callers. It also asserts call/execution stacks and handler mode return to project scope. Test commit: `b03be6b`.
+- The existing procedure implementation already snapshots/restores caller continuations and handler mode in a deferred unwind; these tests pin both ordinary and recursive call-frame contracts. No production rewrite was justified by this audit.
+- Workflow definition `.github/workflows/ci.yml` runs gofmt, `go test ./...`, and `go vet ./...` under Go 1.23. The run for `2fa2478` completed as failure, but the GitHub job record again exposed `steps=null` and `logs_url=null`; it is not actionable evidence of a code/test failure. The recursive test has not yet been run by CI.
+- Next: obtain usable runner logs/diagnostics, verify these tests compile and pass, then extend frame tests to property Get/Let/Set accessors and errors crossing class-instance method boundaries before changing production execution state.
+
+---
+
 ## 2026-12-05 — Procedure-frame Resume continuation isolation
 
 - Audited `invokeProcedure` in `internal/interpreter/context.go`: the callee snapshots caller statement/retry/loop continuations, initializes its own recovery state, and restores the caller's state in the deferred unwind alongside handler mode, environments, module/options, execution depth, and call-stack metadata.
