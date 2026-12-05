@@ -11390,3 +11390,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Verification pending; no local Go test execution is claimed.
 
 - Follow-up hardening: accessor-family validation also rejects a name that mixes method/property/constant declaration kinds and rejects invalid member kinds or invocation metadata.
+
+- Binding query hardening: reject unsupported InvokeKind values instead of treating typos as ordinary no-match results; regression test added.
