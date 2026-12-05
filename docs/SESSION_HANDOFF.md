@@ -1,3 +1,15 @@
+## 2026-12-05 — VBA error handling vs Host transaction boundary
+
+- Inspected the actual EvaluationContext procedure frame restoration and Host ByRef staging/write-back path.
+- Added two production-path regression tests: a handled inner VBA runtime error must retain inner ByRef mutations and commit only once at the outer Host boundary; an unhandled inner error must fail the outer Host call and perform no Host write-back.
+- This establishes that ordinary nested VBA Procedure frames are not transaction savepoints. Savepoints are reserved for genuinely nested/re-entrant Host transaction participants after transaction-domain and re-entrancy semantics are defined.
+- Code commits: 181d181a2f4774387199cca2781cb2abcc491fc2 (tests), 70889b070c6cc379465feda715201c4c85b85a5f (test source escaping fix).
+- Updated HOST_TRANSACTION_DESIGN.md to make the outer Host invocation the transaction boundary and preserve VBA On Error behavior.
+- Validation: no local Go execution. GitHub Actions currently reports immediate failures with job steps/log URLs unavailable; do not infer a source test failure or a pass.
+- Next: inspect exact Actions workflow and runner failure diagnostics, then execute targeted tests in a local checkout if repository access permits. After validation, assess whether Host adapter re-entrancy needs an explicit nested coordinator contract.
+
+---
+
 ## 2026-12-05 — Outer rollback closes nested savepoint stack
 
 - Completed the nested savepoint model edge cases: strict LIFO resolution, outer Commit rejection while savepoints remain active, and outer Rollback aborting every outstanding nested savepoint.
