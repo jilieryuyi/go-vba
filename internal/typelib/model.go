@@ -687,23 +687,7 @@ func (l *Library) ResolveEnumValue(enumName, memberName string) (any, error) {
 	if enumType == nil {
 		return nil, fmt.Errorf("enum %q is not declared in type library %q", enumName, l.Name)
 	}
-	if enumType.Kind != KindEnum {
-		return nil, fmt.Errorf("type %q is %s, not an enum", enumType.Name, enumType.Kind)
-	}
-	for i := range enumType.Members {
-		member := &enumType.Members[i]
-		if !strings.EqualFold(strings.TrimSpace(member.Name), strings.TrimSpace(memberName)) {
-			continue
-		}
-		if member.Kind != MemberConstant {
-			return nil, fmt.Errorf("enum %q member %q is %s, not a constant", enumType.Name, member.Name, member.Kind)
-		}
-		if member.Value == nil {
-			return nil, fmt.Errorf("enum %q member %q has no constant value", enumType.Name, member.Name)
-		}
-		return member.Value, nil
-	}
-	return nil, fmt.Errorf("enum %q has no member %q", enumType.Name, memberName)
+	return resolveEnumMemberValue(enumType, memberName)
 }
 
 
