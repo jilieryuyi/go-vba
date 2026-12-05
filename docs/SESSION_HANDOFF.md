@@ -297,3 +297,14 @@ undefined
 - Commits: `44c1eed0`, `bde8e47e`, `395f7b59`.
 - No test pass claimed; local Go tests were not run and Actions diagnostics remain unavailable.
 - Next: add the matching negative case for an unknown named argument in a real default-member call, then test Optional index omission/default evaluation through an interface view.
+
+
+---
+
+## 2026-12-06 — AST negative coverage for default-member named arguments
+
+- Added a VBA-level negative test for `slot(unknownIndex:=1)` on a typed interface default member. It asserts `errors.Is(err, ErrUnsupportedArgument)`.
+- This complements the successful named-index mapping and ByRef writeback tests: valid interface names are translated to implementation names, while unknown names are rejected at the AST dispatch boundary.
+- Commit: `799fc0ed`.
+- No passing test claim; local Go tests have not been run.
+- Next: verify Optional default arguments through interface Property Get/Set, including the case where the interface and implementation use different parameter names, then assess whether interface compatibility validation should compare Optional/ParamArray/ByRef metadata at registration time.
