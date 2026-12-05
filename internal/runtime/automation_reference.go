@@ -79,14 +79,14 @@ func AutomationByRefValue(cell *AutomationReferenceCell, baseType AutomationVART
 	if cell == nil {
 		return AutomationValue{}, fmt.Errorf("Automation ByRef value: reference cell is nil")
 	}
-	if baseType&AutomationVTByRef != 0 || baseType&AutomationVTArray != 0 {
-		return AutomationValue{}, fmt.Errorf("Automation ByRef value: base VARTYPE %#x must be an unmodified scalar type", baseType)
+	if baseType&AutomationVTByRef != 0 || (baseType&AutomationVTArray != 0 && baseType != AutomationVTArray|AutomationVTVariant) {
+		return AutomationValue{}, fmt.Errorf("Automation ByRef value: unsupported base VARTYPE %#x", baseType)
 	}
 	current, _, err := cell.Read()
 	if err != nil {
 		return AutomationValue{}, err
 	}
-	if current.VARTYPE != baseType {
+	if baseType != AutomationVTVariant && current.VARTYPE != baseType {
 		return AutomationValue{}, fmt.Errorf("Automation ByRef value: cell contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
 	}
 	return AutomationValue{VARTYPE: baseType | AutomationVTByRef, Reference: cell}, nil
@@ -117,6 +117,8 @@ func BeginAutomationReferenceTransaction(cells ...*AutomationReferenceCell) (*Au
 		staged:    make(map[*AutomationReferenceCell]AutomationValue),
 	}
 	identities := make(map[string]*AutomationReferenceCell, len(cells))
+	automationReferenceCommitMu.Lock()
+	defer automationReferenceCommitMu.Unlock()
 	for _, cell := range cells {
 		if cell == nil {
 			return nil, fmt.Errorf("Automation reference transaction: nil cell")
@@ -185,8 +187,8 @@ func (tx *AutomationReferenceTransaction) Commit() error {
 	automationReferenceCommitMu.Lock()
 	defer automationReferenceCommitMu.Unlock()
 
-	cells := make([]*AutomationReferenceCell, 0, len(tx.staged))
-	for cell := range tx.staged {
+	cells := make([]*AutomationReferenceCell, 0, len(tx.snapshots))
+	for cell := range tx.snapshots {
 		cells = append(cells, cell)
 	}
 	// Lock cells in stable identity order to avoid lock-order inversion.
