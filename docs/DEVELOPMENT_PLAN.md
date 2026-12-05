@@ -1,3 +1,14 @@
+## 2026-12-05 — Host transaction cancellation before Commit
+
+- [x] Add external-package cancellation test that cancels after VBA execution and staging but before Commit.
+- [x] Assert `context.Canceled`, unchanged Host values/version tokens, and exactly one Rollback and Close with no Commit.
+- [x] Assert Rollback receives a cancellation-detached context.
+- [ ] Obtain a real Go 1.23 CI/local result for cancellation and context propagation tests; run gofmt, `go test ./...`, race detector, and `go vet ./...`.
+- [ ] Add cancellation at the Commit boundary and document/verify no rollback or automatic retry after Commit has been attempted.
+- [ ] Verify cleanup-error aggregation when cancellation and Rollback/Close failures occur together.
+
+---
+
 ## 2026-12-05 — External Host transaction context propagation
 
 - [x] Add a public-package Session conformance test that verifies caller context values reach Begin, Read, Stage, and Commit.
