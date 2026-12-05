@@ -9280,3 +9280,20 @@ Next:
 2. Run every fixture through descriptor import → snapshot encode → snapshot decode → provider-aware validation and compare canonical model content.
 3. Add explicit Automation VARIANT tags for values not covered by scalar JSON types (e.g. Empty/Null/Error/Currency/Decimal/SAFEARRAY) without adding platform dependencies.
 4. Execute gofmt, focused tests, full tests, race, and vet on a functioning CI runner.
+
+
+## 2026-12-05 — Automation VARIANT continuation
+
+Added a portable Automation value model in `internal/typelib/automation_value.go`:
+- VARIANT categories represented: Empty, Null, Missing, Bool, I1/I2/I4/I8, UI1/UI2/UI4/UI8, R4/R8, Currency, Decimal, Date, BSTR, Error, and Array.
+- Currency/Decimal are represented as decimal text to avoid precision loss. Date is the OLE DATE floating-point value. Error retains the signed 32-bit error code.
+- SAFEARRAY stores per-dimension lower bounds and lengths, and recursively typed flattened elements. This preserves non-zero and negative lower bounds without binding the core package to Windows SAFEARRAY APIs.
+- Codec integration uses the existing tagged snapshot envelope. Validation rejects kind/payload mismatches, out-of-range integer values, non-exact R4 values, malformed array bounds/counts, and invalid nested elements.
+- Commits: `a408fb5`, `b7203d5`, `8c14d4f`, `a7cf875`, `749e3ce`.
+- CI remains unverified because GitHub Actions jobs have no allocated runner and no executed steps.
+
+Next:
+1. Define strict decimal syntax/range validation for Currency and Decimal (including scale constraints) rather than accepting arbitrary text.
+2. Add explicit VT_BYREF/VT_VARIANT and nested array/variant interoperability semantics where they belong in the runtime boundary.
+3. Build real-world Office-style TypeLib fixtures and test the full import/snapshot/provider-validation pipeline.
+4. Run formatting, focused/full tests, race, and vet when a runner is available.
