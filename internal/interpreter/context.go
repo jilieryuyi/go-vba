@@ -103,6 +103,7 @@ type moduleRuntime struct {
 }
 
 type EvaluationContext struct {
+	hostArgumentInvocationActive bool
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
 	resumeNext               bool
