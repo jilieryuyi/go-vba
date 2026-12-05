@@ -313,7 +313,7 @@ type externalPropertyReferenceKey struct {
 
 type externalPropertyArgumentIdentity struct {
 	name    string
-	value   runtime.Variant
+	value   any
 	missing bool
 }
 
@@ -327,8 +327,12 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 	}
 	argumentIdentity := make([]externalPropertyArgumentIdentity, len(arguments))
 	for i, argument := range arguments {
+		value := argument.Value
+		if variant, ok := value.(runtime.Variant); ok {
+			value = variant.Clone()
+		}
 		argumentIdentity[i] = externalPropertyArgumentIdentity{
-			name: strings.ToLower(argument.Name), value: argument.Value.Clone(), missing: argument.Missing,
+			name: strings.ToLower(argument.Name), value: value, missing: argument.Missing,
 		}
 	}
 	typeName := ""
