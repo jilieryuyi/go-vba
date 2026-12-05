@@ -1,3 +1,14 @@
+## 2026-12-05 — Host multi-location transaction design boundary
+
+- Added `docs/HOST_TRANSACTION_DESIGN.md`, a proposal for an optional coordinator + per-invocation transaction object. It defines the atomicity requirement, lifecycle, all-or-nothing capability negotiation, failure/error states, compatibility with current leases/CAS/compensation, and staged implementation phases.
+- Updated `docs/HOST_ADAPTER.md` to link the proposal and explicitly state it is not implemented or part of the current public API.
+- Design commit: `5ef5d53d7f9dba0dedcd6d9b810cdced4ee5f67e`; adapter-doc commit: `09aa53b18b8e9a7327390996cd255a72b589e9c5`.
+- Key design constraint: the new capability must provide one consistent read view and one atomic multi-location Commit. It must not be implemented as sequential CAS calls or described as compensation-based atomicity.
+- Validation: Actions Run #6590 for the public transaction-identity panic / nil-release tests failed before exposing job steps (`steps=null`, `logs_url=null`); no source-level test result is available. Documentation-only commits do not validate code.
+- Next: build an in-memory transaction fixture and observer tests proving all-old-before-Commit / all-new-after-Commit visibility, then use those tests to settle coordinator ownership, location handles, rollback/close semantics, and nested invocation behavior before adding public interfaces or changing the Session execution pipeline.
+
+---
+
 ## 2026-12-05 — Public transaction-identity panic and nil-release validation
 
 - Added `TestPublicSessionExposesTransactionIdentityCallbackPanicBeforeLeaseOrSnapshot` in `govba_test.go`. It composes split Lease and Versioned Array alias wrappers for the same Host location, makes the transaction-identity callback panic, and verifies the public structured capability error preserves the original cause. No Lease acquisition, versioned snapshot, or CAS may occur after the preflight callback fails.
