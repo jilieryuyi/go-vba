@@ -244,6 +244,13 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 		}
 		committed = append(committed, item)
 	}
+	// Erase deallocates dynamic arrays. Their next successful ReDim may
+	// establish a new rank; fixed arrays keep their declaration rank.
+	for _, item := range pending {
+		if item.cell.arrayDeclared && !item.cell.arrayFixed {
+			item.cell.arrayRank = 0
+		}
+	}
 	return nil
 }
 
