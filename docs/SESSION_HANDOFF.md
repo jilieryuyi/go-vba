@@ -1,3 +1,11 @@
+## 2026-12-05 — Commit-attempt marker finalized
+
+- Follow-up commit `2162a787f400000cb0e26d64536506f263dc0ae1` sets `commitAttempted` before invoking the adapter Commit method. This completes the earlier state-field/Rollback-guard change in `8fe7af2f9c348e87abacd17ce99c8d07d669fcc1`.
+- Re-fetched the main-branch source and test: the marker is set before the callback, Rollback skips after a Commit attempt, and the renamed regression expects no Rollback after Commit failure.
+- Go 1.23 Actions run #6896 still failed before any steps were reported; no local Go toolchain was run. The follow-up commit had no workflow run visible at handoff time.
+
+---
+
 ## 2026-12-05 — Failed Host transaction Commit is terminal
 
 - Updated `internal/interpreter/host_procedure_transaction.go` to record every Commit attempt before invoking the adapter. A returned Commit error is terminal under the public contract; GoVBA must Close but must not issue Rollback afterward.
