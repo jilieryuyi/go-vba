@@ -319,8 +319,9 @@ func (l *Library) Validate() error {
 			}
 			seenQualifiedSources[key] = true
 		}
-		if len(typ.ImplementedInterfaces) > 0 && typ.Kind != KindCoClass {
-			return fmt.Errorf("type library %q type %q declares implemented interfaces but is not a CoClass", l.Name, name)
+		if len(typ.ImplementedInterfaces) > 0 && typ.Kind != KindCoClass &&
+			typ.Kind != KindInterface && typ.Kind != KindDispatch {
+			return fmt.Errorf("type library %q type %q declares implemented interfaces but cannot implement interfaces", l.Name, name)
 		}
 		seenImplemented := make(map[string]bool, len(typ.ImplementedInterfaces))
 		defaultImplemented := ""
@@ -340,6 +341,12 @@ func (l *Library) Validate() error {
 				return fmt.Errorf("CoClass %q repeats implemented interface %q", name, reference.Name)
 			}
 			seenImplemented[key] = true
+			if (implemented.Default || implemented.Source || implemented.DefaultVTable) && typ.Kind != KindCoClass {
+				return fmt.Errorf("type %q on %s cannot carry CoClass implementation flags", name, typ.Kind)
+			}
+			if implemented.DefaultVTable && !implemented.Default {
+				return fmt.Errorf("CoClass %q marks non-default interface %q as default vtable", name, reference.Name)
+			}
 			if implemented.Default {
 				if defaultImplemented != "" {
 					return fmt.Errorf("CoClass %q declares multiple default implemented interfaces %q and %q", name, defaultImplemented, reference.Name)
