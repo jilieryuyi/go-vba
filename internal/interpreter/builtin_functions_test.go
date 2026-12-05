@@ -716,3 +716,43 @@ func TestStrCompUsesActiveModuleOptionCompare(t *testing.T) {
 		t.Fatal("root StrComp inherited module's Text comparison mode")
 	}
 }
+
+
+func TestStringSearchAndReplaceInheritModuleCompare(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Compare: semantic.CompareBinary})
+	module := &ast.Module{
+		Name: "TextSearchModule",
+		Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "Compare", Value: parseExpressionForContext("Text")}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "FindForward", ReturnType: &ast.TypeReference{Name: "Long"}, Body: parseStatementsForContext(`FindForward = InStr("aBcAb", "AB")`)},
+			&ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "FindReverse", ReturnType: &ast.TypeReference{Name: "Long"}, Body: parseStatementsForContext(`FindReverse = InStrRev("aBcAb", "AB")`)},
+			&ast.ProcedureDeclaration{Kind: ast.FunctionProcedure, Name: "ReplaceText", ReturnType: &ast.TypeReference{Name: "String"}, Body: parseStatementsForContext(`ReplaceText = Replace("aBcAb", "AB", "x")`)},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	for _, tc := range []struct{name string; want int64}{
+		{"FindForward", 1}, {"FindReverse", 4},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext("TextSearchModule."+tc.name+"()"))
+		if err != nil { t.Errorf("%s: %v", tc.name, err); continue }
+		if got, _ := value.Int64(); got != tc.want { t.Errorf("%s = %d, want %d", tc.name, got, tc.want) }
+	}
+	replaced, err := ctx.Evaluate(parseExpressionForContext("TextSearchModule.ReplaceText()"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := replaced.Text(); got != "xc" { t.Fatalf("ReplaceText = %q, want %q", got, "xc") }
+
+	// Explicit compare arguments override the module's Option Compare Text.
+	binary, err := ctx.Evaluate(parseExpressionForContext(`InStr(1, "aBcAb", "AB", 0)`))
+	if err != nil { t.Fatal(err) }
+	if got, _ := binary.Int64(); got != 0 { t.Fatalf("explicit binary InStr = %d, want 0", got) }
+	if _, err := ctx.Evaluate(parseExpressionForContext(`InStr("abc", "a", 2)`)); err == nil {
+		t.Fatal("InStr database compare must require host collation")
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Replace("abc", "a", "x", 1, -1, 2)`)); err == nil {
+		t.Fatal("Replace database compare must require host collation")
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Replace("abc", "a", "x", 1, -1, 0, 99)`)); err == nil {
+		t.Fatal("Replace must reject more than six arguments")
+	}
+}
