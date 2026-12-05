@@ -519,3 +519,45 @@ func TestBuildExternalDispatchRequestLeavesUserDefinedVARTYPEUnresolved(t *testi
 		t.Fatalf("qualified user-defined AutomationType = %#x, want unresolved", got)
 	}
 }
+
+
+func TestExternalAutomationVARTYPEMapsIntrinsicTypesCaseInsensitively(t *testing.T) {
+	tests := []struct {
+		name string
+		want runtime.AutomationVARTYPE
+	}{
+		{"Variant", runtime.AutomationVTVariant},
+		{"INTEGER", runtime.AutomationVTI2},
+		{" Long ", runtime.AutomationVTI4},
+		{"LongLong", runtime.AutomationVTI8},
+		{"Byte", runtime.AutomationVTUI1},
+		{"Boolean", runtime.AutomationVTBool},
+		{"Single", runtime.AutomationVTR4},
+		{"Double", runtime.AutomationVTR8},
+		{"Currency", runtime.AutomationVTCurrency},
+		{"Date", runtime.AutomationVTDate},
+		{"String", runtime.AutomationVTBSTR},
+		{"Object", runtime.AutomationVTDispatch},
+		{"IDispatch", runtime.AutomationVTDispatch},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := externalAutomationVARTYPE(typelib.Parameter{Type: tc.name}); got != tc.want {
+				t.Fatalf("externalAutomationVARTYPE(%q) = %#x, want %#x", tc.name, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestExternalAutomationVARTYPEDoesNotGuessQualifiedTypeByName(t *testing.T) {
+	// A user-defined type can have the same spelling as an intrinsic VBA
+	// type. The presence of a type-library identity must therefore prevent
+	// name-only VARTYPE inference; the resolver owns qualified type mapping.
+	parameter := typelib.Parameter{
+		Type:        "Long",
+		TypeLibrary: &typelib.Identity{},
+	}
+	if got := externalAutomationVARTYPE(parameter); got != runtime.AutomationVTEmpty {
+		t.Fatalf("qualified Long VARTYPE = %#x, want unspecified", got)
+	}
+}
