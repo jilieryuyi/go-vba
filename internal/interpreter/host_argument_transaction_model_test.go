@@ -19,9 +19,9 @@ type memoryHostTransactionStore struct {
 }
 
 type memoryHostTransaction struct {
-	store    *memoryHostTransactionStore
-	snapshot map[string]int
-	staged   map[string]int
+	store       *memoryHostTransactionStore
+	snapshot    map[string]int
+	staged      map[string]int
 	closed      bool
 	baseVersion uint64
 }
