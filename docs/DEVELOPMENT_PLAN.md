@@ -1,3 +1,14 @@
+## 2026-12-05 — Adapter panic containment
+
+- [x] Add external Session test for Read panic with Rollback and Close panics.
+- [x] Add external Session test for Stage panic and verify rollback.
+- [x] Preserve error-valued panic payloads with `errors.Is` through transaction panic conversion.
+- [ ] Add StageArray panic coverage and verify array transaction cleanup.
+- [ ] Test Begin partial-handle Close panic and preserve Begin error identity.
+- [ ] Verify Run #7021 and obtain full Go 1.23 test/race/vet results.
+
+---
+
 ## 2026-12-05 — Transaction cleanup error aggregation
 
 - [x] Add external Session conformance coverage for simultaneous Stage, Rollback, and Close failures.
