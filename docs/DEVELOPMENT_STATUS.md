@@ -11627,3 +11627,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Also corrected the missing composite-literal closing brace in the preceding array-element alias test.
 - Test commit: `0b25e50c`; array test correction: `538e659b`; devlog: `docs/devlog/DEVLOG_2026-12-06_NESTED_UDT_FIELD_BYREF_ALIAS.md`.
 - CI run `47557379126` failed but runner steps/logs must be inspected; no local Go test execution was performed.
+
+## 2026-12-06 — ReDim bounds from lexical constants
+
+- Replaced literal-only ReDim bound evaluation with the shared semantic constant evaluator.
+- Added `ResolveReDimBoundsInScope` so the caller can supply its lexical scope; the existing module-level API delegates through the declaring module scope.
+- Named integer constants can now be used for explicit lower/upper bounds; non-integer and runtime-dependent expressions remain rejected.
+- Regression: `TestResolveReDimBoundsEvaluatesDeclaredConstants`.
+- Commits: implementation `31fa230b`, test `26b53d8d`, devlog recorded separately.
+- Go tests not run locally; CI verification remains pending.
