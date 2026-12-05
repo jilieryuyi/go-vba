@@ -1,0 +1,138 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestImplementsIndexedPropertyGetAndLetDispatch(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IIndexedStore",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure,
+				Name: "Item", ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "value", Type: longType, Passing: ast.ByVal},
+				},
+			},
+		},
+	}
+	implementation := &ast.Module{
+		Name: "IndexedStore",
+		Kind: ast.ClassModule,
+		Implements: []string{"IIndexedStore"},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure,
+				Name: "_IIndexedStore_Item", ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "key", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("_IIndexedStore_Item = mValue + key"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure,
+				Name: "_IIndexedStore_Item",
+				Parameters: []*ast.Parameter{
+					{Name: "slot", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("mValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil {
+		t.Fatalf("register interface implementation: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim store As IIndexedStore
+Set store = New IndexedStore
+store.Item(3) = 39
+`)); err != nil {
+		t.Fatalf("write indexed property through interface: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("store.Item(3)"))
+	if err != nil {
+		t.Fatalf("read indexed property through interface: %v", err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("interface indexed property value = %v, want 42", value)
+	}
+}
+
+func TestImplementsObjectPropertySetPreservesReferenceIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	contract := &ast.Module{
+		Name: "IObjectHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure,
+				Name: "Child", ReturnType: objectType,
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure,
+				Name: "Child",
+				Parameters: []*ast.Parameter{{Name: "value", Type: objectType, Passing: ast.ByVal}},
+			},
+		},
+	}
+	implementation := &ast.Module{
+		Name: "ObjectHolder",
+		Kind: ast.ClassModule,
+		Implements: []string{"IObjectHolder"},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mChild", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure,
+				Name: "_IObjectHolder_Child", ReturnType: objectType,
+				Body: parseStatementsForContext("Set _IObjectHolder_Child = mChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertySetProcedure,
+				Name: "_IObjectHolder_Child",
+				Parameters: []*ast.Parameter{{Name: "newChild", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mChild = newChild"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil {
+		t.Fatalf("register interface implementation: %v", err)
+	}
+	child := runtime.ObjectValue(&testHostObject{})
+	if err := ctx.DeclareVariable("child", child); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim holder As IObjectHolder
+Set holder = New ObjectHolder
+Set holder.Child = child
+`)); err != nil {
+		t.Fatalf("assign object property through interface: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("holder.Child"))
+	if err != nil {
+		t.Fatalf("read object property through interface: %v", err)
+	}
+	got, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := child.Object()
+	if got != want {
+		t.Fatalf("interface Property Set object identity = %T(%p), want %T(%p)", got, got, want, want)
+	}
+}
