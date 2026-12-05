@@ -1,3 +1,13 @@
+## 2026-12-06 — Nested UDT multidimensional array ByRef aliasing
+
+- [x] Add a two-dimensional UDT array regression with mixed lower bounds.
+- [x] Pass the same nested UDT field twice ByRef and forward both aliases through another procedure.
+- [x] Assert writes through either alias are visible through the other and persist in array storage.
+- [ ] Run the focused interpreter test and full Go 1.23 suite on an allocated runner.
+- [ ] Extend coverage to distinct nested array elements and alias separation before changing production storage-proxy behavior.
+
+---
+
 ## 2026-12-06 — Class and property argument planning
 
 - [x] Route class method execution through the shared planned binder with a class-specific Optional default strategy.
