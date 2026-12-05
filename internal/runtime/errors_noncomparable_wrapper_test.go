@@ -29,3 +29,24 @@ func TestMapErrorWrappedHostWithNonComparableOuterError(t *testing.T) {
 		t.Fatal("non-comparable outer error was lost")
 	}
 }
+
+
+func TestMapErrorWrappedHostWithoutCauseAndNonComparableOuterError(t *testing.T) {
+	outer := sliceBackedError{"adapter", "context"}
+	host := NewHostError(70001, "host-defined failure", "Office.Adapter", "", 0, nil)
+	err := errors.Join(outer, fmt.Errorf("operation context: %w", host))
+
+	mapped := MapError(err)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != 70001 || mapped.Description != "host-defined failure" {
+		t.Fatalf("mapped host metadata = %#v", mapped)
+	}
+	if !errors.Is(mapped, outer) {
+		t.Fatal("non-comparable outer wrapper was lost")
+	}
+	if !errors.Is(mapped, host.(*HostError)) {
+		t.Fatal("wrapped HostError was lost")
+	}
+}
