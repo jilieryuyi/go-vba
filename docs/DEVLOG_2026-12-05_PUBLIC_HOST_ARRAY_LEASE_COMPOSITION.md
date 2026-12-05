@@ -17,8 +17,8 @@
 ## Verification
 
 - Changes and test are committed to `main`.
-- No local Go toolchain is available. No local gofmt, compile, unit, race, or vet run has been performed.
-- Previous Actions jobs failed before runner allocation (`runner_id=0`, `steps=[]`); inspect the run for this batch before drawing a source-level conclusion.
+- The current execution container has Go `go1.23.2`, but cannot resolve `github.com` (`git clone` failed with DNS resolution error), so the repository checkout is unavailable locally. No gofmt, compile, unit, race, or vet run has been performed against this source snapshot.
+- Actions Run #6334 (ID `47456261499`) for the latest code test commit failed before runner allocation (`runner_id=0`, `steps=[]`); it did not execute source steps.
 
 ## Next
 
