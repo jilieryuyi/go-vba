@@ -1,3 +1,14 @@
+## 2026-12-05 — Coordinator transaction takes precedence over per-location Lease
+
+- Changed the interpreter's Host ByRef invocation preflight so a successfully negotiated coordinator transaction skips independent per-location `HostArgumentLease` acquisition. The coordinator transaction owns isolation for the complete declared location set; acquiring the same underlying lock through both Begin and Lease could deadlock.
+- Legacy Lease acquisition is preserved when the invocation does not negotiate a complete transaction.
+- Added `TestHostProcedureCoordinatorTransactionDoesNotAcquireDuplicateHostLease`: a Host reference advertises both transaction and Lease capabilities; the test asserts the transaction lifecycle runs and Lease Acquire/Release callbacks are not invoked.
+- Updated `docs/HOST_TRANSACTION_API.md` with the precedence contract.
+- Verification: source and test were committed through GitHub Contents API; no local Go toolchain was run. CI runner allocation failures remain unresolved, so this test is not yet verified.
+- Next: audit Begin panic/partial initialization and the distinction between Commit failure, Rollback failure, and Close failure; then validate on a functioning Go 1.23 runner.
+
+---
+
 ## 2026-12-05 — Public Host transaction interfaces
 
 - Added root-package `host_argument_transaction.go` with an opaque `HostArgumentLocation`, constructor validation, optional `HostArgumentTransactionReference`, `HostArgumentTransactionCoordinator`, and lifecycle interface `HostArgumentTransaction`.
