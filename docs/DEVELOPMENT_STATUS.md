@@ -1,3 +1,13 @@
+## 2026-12-05 — Mixed ByRef and value multi-index setter
+
+- Added `TestExternalMultiIndexSetterMixedByRefAndValueArguments`.
+- The first index is a caller variable declared `[in,out]` / ByRef; the second is a side-effecting value expression; the RHS is independently side-effecting.
+- Verifies only the declared ByRef slot carries a writable reference, Host write-back updates only the caller variable, and ordinary index/RHS expressions execute once in order.
+- Commit: `8cd07e0cfd62f44af909441727dc2bc5822b9e63`.
+- CI runner allocation remains unavailable; tests have not been confirmed as executed.
+
+---
+
 ## 2026-12-05 — Multi-index setter preflight side-effect isolation
 
 - Added `TestExternalMultiIndexSetterPreflightRejectsBeforeAllSideEffects`.
