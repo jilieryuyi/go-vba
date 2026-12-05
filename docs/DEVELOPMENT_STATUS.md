@@ -1,3 +1,14 @@
+## 2026-12-05 — Named indexed setter argument binding coverage
+
+- Added `TestExternalNamedIndexedSetterBindsNamedAndOptionalArguments` for an ordinary named external property (not a default member).
+- Exercises both `widget.Item(index:=9) = 11` and positional `widget.Item(10) = 12`.
+- Verifies the dispatch retains declaration-order slots: index, omitted Optional locale as Missing, and the trailing assigned value. Also verifies Property Put and member identity.
+- This complements the existing default-member named-index/Optional test and the named write-only scalar/object setter test.
+- Commit: `17eb54f7c469c4cea150b7f9439ee9ff339af18b`.
+- Verification remains pending a functioning CI runner; do not treat workflow queue/failure metadata alone as Go test results.
+
+---
+
 ## 2026-12-05 — Named write-only Automation property execution tests
 
 - Added an interpreter-level regression test for non-default named properties that expose only a setter and no Property Get.
