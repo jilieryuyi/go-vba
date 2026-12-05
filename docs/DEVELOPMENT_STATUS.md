@@ -10182,3 +10182,6 @@ Next: investigate the failing CI runner/job without assuming a code failure; the
 - Verification is pending. The configured Go 1.23 workflow runs formatting, `go test ./...`, and `go vet ./...`; the current head has no reported check entries. No test-pass claim is made.
 
 Next: test conflicting duplicate Type Library identities and cancellation paths in graph resolution; then continue the host-neutral Type Library import pipeline. Platform-specific COM acquisition remains outside the VBA runtime and Office kernel.
+
+
+- Follow-up regression coverage: `TestProjectGraphTransitiveDependencyFailureIsAtomic` verifies that a missing transitive dependency does not replace either project's pre-existing Type Library snapshots. Test commit: `6b4bcea40da5e78194bd1883ad7a5e3059e98bdc`.
