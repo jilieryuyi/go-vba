@@ -946,3 +946,11 @@ Next:
 1. Review alias handling for duplicate descriptors and opaque-handle consistency; decide whether same identity with different handles is valid and document/test the canonical-first rule.
 2. Add transaction conformance tests for a definitive Commit error versus an ambiguous Commit error that wraps ErrHostArgumentCommitOutcomeUnknown.
 3. Obtain a functioning Go 1.23 runner and run focused, full, race, and vet checks.
+
+
+## 2026-12-06 continuation — Ambiguous Commit error conformance
+
+- Added TestHostProcedureAmbiguousCommitErrorIsPreservedWithoutRollback. The adapter returns an error wrapping ErrHostArgumentCommitOutcomeUnknown to model a transport interruption after dispatch.
+- The regression asserts both the sentinel and original adapter error remain discoverable, Commit is attempted once, Rollback is never called, and Close runs exactly once.
+- Commit: 7a2c4d13 (regression).
+- Not yet executed on a Go runner; no passing status is claimed.
