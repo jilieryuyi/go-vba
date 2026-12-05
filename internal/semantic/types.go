@@ -3,10 +3,12 @@ package semantic
 import (
 	"errors"
 	"fmt"
-	"strconv"\n\t"strings"
+	"strconv"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/typelib"\n\t"github.com/jilieryuyi/go-vba/internal/token"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 // TypeKind identifies the language-level category of a resolved VBA type.
