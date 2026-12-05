@@ -3328,7 +3328,7 @@ func TestChainedExternalObjectIndexedPropertyAssignment(t *testing.T) {
 
 type chainedAutomationObjectDocument struct {
 	requests []runtime.DispatchRequest
-	assigned runtime.Object
+	assigned runtime.Variant
 }
 
 func (*chainedAutomationObjectDocument) VBATypeName() string { return "IChainedObjectDocument" }
@@ -3337,16 +3337,12 @@ func (host *chainedAutomationObjectDocument) InvokeDispatch(request runtime.Disp
 	host.requests = append(host.requests, request)
 	switch request.InvokeKind {
 	case runtime.DispatchInvokePropertyGet:
-		return runtime.ObjectValue(host.assigned), nil
+		return host.assigned.Clone(), nil
 	case runtime.DispatchInvokePropertyPutRef:
 		if len(request.Arguments) != 2 {
 			return runtime.Variant{}, fmt.Errorf("Property PutRef received %d arguments, want 2", len(request.Arguments))
 		}
-		object, err := request.Arguments[1].Value.Object()
-		if err != nil {
-			return runtime.Variant{}, err
-		}
-		host.assigned = object
+		host.assigned = request.Arguments[1].Value.Clone()
 		return runtime.Empty(), nil
 	default:
 		return runtime.Variant{}, fmt.Errorf("unexpected object document dispatch %s/%s", request.MemberName, request.InvokeKind)
@@ -3378,7 +3374,7 @@ func TestChainedExternalObjectPropertySetUsesPutRef(t *testing.T) {
 		t.Fatalf("register chained PutRef library: %v", err)
 	}
 	child := &defaultAutomationItem{id: "chained-object-identity"}
-	document := &chainedAutomationObjectDocument{assigned: child}
+	document := &chainedAutomationObjectDocument{assigned: runtime.ObjectValue(child)}
 	root := &chainedAutomationRoot{document: document}
 	if err := ctx.DeclareVariable("application", runtime.ObjectValue(root)); err != nil {
 		t.Fatal(err)
@@ -3403,7 +3399,21 @@ func TestChainedExternalObjectPropertySetUsesPutRef(t *testing.T) {
 	if got, _ := request.Arguments[0].Value.Int64(); got != 3 {
 		t.Fatalf("chained Property Set index = %v, want 3", request.Arguments[0].Value)
 	}
-	if document.assigned != child {
-		t.Fatalf("chained Property Set changed object identity: got %p, want %p", document.assigned, child)
+	assignedObject, err := document.assigned.Object()
+	if err != nil {
+		t.Fatalf("chained Property Set value is not an object: %v", err)
+	}
+	if assignedObject != child {
+		t.Fatalf("chained Property Set changed object identity: got %p, want %p", assignedObject, child)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set application.Document.Item(4) = Nothing")); err != nil {
+		t.Fatalf("chained Property Set Nothing: %v", err)
+	}
+	if len(document.requests) != 2 || document.requests[1].InvokeKind != runtime.DispatchInvokePropertyPutRef {
+		t.Fatalf("chained Nothing assignment did not use PutRef: %#v", document.requests)
+	}
+	if document.assigned.Kind() != runtime.NothingKind {
+		t.Fatalf("chained Property Set Nothing stored %s, want Nothing", document.assigned.Kind())
 	}
 }
