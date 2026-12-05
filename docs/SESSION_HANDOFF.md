@@ -1,3 +1,15 @@
+## 2026-12-05 — Transaction rollback and close failure semantics
+
+- Extended the test-only memory transaction model with injectable Rollback and Close failures, keeping resource closure separate from transaction completion.
+- Added `TestMemoryHostTransactionRollbackFailurePreservesPrimaryAndCleanupErrors`: uses `errors.Join` to verify the original invocation failure and rollback failure remain discoverable; the in-memory fixture keeps staged values invisible and permits resource Close after failed Rollback.
+- Added `TestMemoryHostTransactionCloseFailureDoesNotUndoSuccessfulCommit`: Commit publishes both locations; a subsequent Close failure is reported independently and does not revert or misrepresent the committed values.
+- Updated `docs/HOST_TRANSACTION_DESIGN.md`: recommends separate Rollback and Close semantics and explicitly distinguishes a committed write followed by Close failure from an uncommitted write.
+- Code commit: `d661828dfd84771c54e1f7098e0e57add3184d93`; design doc commit: `ba2f9e9bc62aa821f57cfc6fdd61eb8cf6308be9`.
+- Validation: not locally executed; check Actions diagnostics after the next push. The fixture is a behavioral contract model only, not a production Host transaction API.
+- Next: test Stage/Read/Begin failures and duplicate logical-location staging, then decide whether a transaction coordinator should own location alias resolution or receive already-deduplicated opaque handles. Keep nested invocation/savepoint semantics undecided until those boundaries are tested.
+
+---
+
 ## 2026-12-05 — Transaction model lifecycle and snapshot conflict semantics
 
 - Extended the test-only memory transaction model with explicit transaction-local Begin snapshots, read-your-writes, a store version, and stale-snapshot conflict rejection.
