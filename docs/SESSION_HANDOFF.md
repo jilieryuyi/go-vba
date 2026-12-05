@@ -1,3 +1,11 @@
+## 2026-12-05 — Commit success / Close failure semantics
+
+- Added regression coverage proving a successful Commit remains published when Close later fails. Expected lifecycle: Begin=1, Commit=1, Rollback=0, Close=1; the Close error is preserved.
+- Do not automatically retry an invocation on this error: publication already succeeded and only cleanup failed.
+- Test is committed but not yet executed because the GitHub Actions runner has not provided usable test-step output.
+
+---
+
 ## 2026-12-05 — Transaction data-operation guards
 
 - Read, ReadArray, Stage, and StageArray now require an Active transaction scope and reject calls after any terminal transition or Close attempt.
