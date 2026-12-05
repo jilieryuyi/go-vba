@@ -9334,3 +9334,6 @@ Next:
 2. Add VT_ARRAY | VT_VARIANT interoperability cases, including nested arrays and empty/null elements.
 3. Build Office-style TypeLib fixtures and full import → snapshot → provider validation tests.
 4. Run gofmt, focused/full tests, race, and vet on a functioning runner.
+
+
+Clarification on ByRef layering: the interpreter/runtime already contains substantial ByRef argument binding, alias grouping, Host argument leases/transactions, and array-reference handling (for example internal/interpreter/argument_binding_plan.go, internal/runtime/host_argument_lease.go, and internal/runtime/array_reference.go). The new TypeLib AutomationValue.ReferenceID is a portable metadata/snapshot identity field; it does not replace or reimplement those runtime reference and transaction mechanisms. The next integration step should connect imported COM parameter metadata to the existing runtime argument-binding contracts rather than build a second reference-cell subsystem.
