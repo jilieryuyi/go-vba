@@ -58,9 +58,6 @@ func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []Ho
 			}
 			coordinatorIdentityChecked = true
 		}
-		if len(parameters[parameterIndex].Dimensions) != 0 || parameters[parameterIndex].IsArray {
-			return nil, fmt.Errorf("%w: Host array transaction descriptors require the combined array transaction contract", ErrUnsupportedArgument)
-		}
 		canonicalIdentity := argumentIdentity[inputIndex]
 		if canonicalIdentity == "" || canonicalIdentity != descriptor.Location.Identity {
 			return nil, fmt.Errorf("%w: Host transaction location identity for argument %d must match its canonical ByRef identity", ErrUnsupportedArgument, inputIndex+1)
@@ -157,6 +154,34 @@ func (s *hostArgumentTransactionScope) read(inputIndex int) (value runtime.Varia
 	return value, err
 }
 
+func (s *hostArgumentTransactionScope) readArray(inputIndex int) (value runtime.Variant, metadata runtime.ArrayArgumentMetadata, err error) {
+	location, ok := s.locations[inputIndex]
+	if !ok { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
+	arrayTransaction, ok := s.transaction.(runtime.HostArgumentArrayTransaction)
+	if !ok || isNilHostArrayTransaction(arrayTransaction) {
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("%w: Host transaction does not support atomic array reads", ErrUnsupportedArgument)
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction ReadArray panicked: %v", recovered) }
+	}()
+	value, metadata, err = arrayTransaction.ReadArray(context.Background(), location)
+	if err == nil { value, metadata = value.Clone(), metadata.Clone() }
+	return value, metadata, err
+}
+
+func (s *hostArgumentTransactionScope) stageArray(inputIndex int, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (err error) {
+	location, ok := s.locations[inputIndex]
+	if !ok { return fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
+	arrayTransaction, ok := s.transaction.(runtime.HostArgumentArrayTransaction)
+	if !ok || isNilHostArrayTransaction(arrayTransaction) {
+		return fmt.Errorf("%w: Host transaction does not support atomic array staging", ErrUnsupportedArgument)
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction StageArray panicked: %v", recovered) }
+	}()
+	return arrayTransaction.StageArray(context.Background(), location, value.Clone(), metadata.Clone())
+}
+
 func (s *hostArgumentTransactionScope) stage(inputIndex int, value runtime.Variant) (err error) {
 	location, ok := s.locations[inputIndex]
 	if !ok { return fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
@@ -228,6 +253,17 @@ func isNilHostTransactionHandle(handle any) bool {
 }
 
 func isNilHostArgumentTransaction(transaction runtime.HostArgumentTransaction) bool {
+	if transaction == nil { return true }
+	value := reflect.ValueOf(transaction)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
+}
+
+func isNilHostArrayTransaction(transaction runtime.HostArgumentArrayTransaction) bool {
 	if transaction == nil { return true }
 	value := reflect.ValueOf(transaction)
 	switch value.Kind() {
