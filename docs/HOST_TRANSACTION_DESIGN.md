@@ -206,6 +206,19 @@ type HostArgumentSnapshot struct {
 
 这条规则防止适配器把 Savepoint Release 错误实现成局部 Commit，从而破坏最外层 Host ByRef 调用的原子性。测试仍属于 Phase B 内存参考模型，不是生产 API 行为的实现证明。
 
+
+## 8.6 Phase C 公共 API 契约草案
+
+公共接口的语义决策已单独整理到 `docs/HOST_TRANSACTION_API.md`。当前明确了以下边界：
+
+- 事务协商单位是一次最外层 Host ByRef 调用；必须在 Host Read 和 VBA 执行前完成。
+- 每个唯一 location 提供 coordinator identity、transaction domain identity 和 domain-local location identity；解释器只传递不透明句柄，不传递原始引用或 Office 对象指针。
+- 默认兼容模式全调用回退旧协议；严格原子模式在能力不完整或跨域时、且在首次 Host Read 前拒绝。
+- 同一 Session 的 Host ByRef 同步重入继续 fail-fast；普通 VBA 过程嵌套不创建 Savepoint。
+- Commit 必须全有或全无；Savepoint Release 只合并 overlay，不是 Commit。
+
+文档目前固定语义，不提前锁定 Go 方法签名。待单独评审 context/cancellation、descriptor 构造和错误类型后，再进入公共 API 代码与 Phase C conformance suite。
+
 ## 9. 实施前必须回答的问题
 
 1. 公共 API 是由 Session 注册一个 coordinator，还是由每个 Host reference 暴露 coordinator capability？
