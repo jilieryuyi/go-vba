@@ -18,3 +18,13 @@ The GitHub connector can write repository files but this workflow has no local G
 ## Next
 
 Connect real imported Type Library descriptors to these fixtures, then add adapter contract tests for LCID omission, retval normalization, property-put named argument ordering, and returned object identity.
+
+
+## Follow-up — dispatch argument shape validation
+
+The dispatch boundary now rejects two malformed argument shapes before handing data to a host adapter:
+
+- A source-level required parameter cannot be represented by the Missing sentinel. Optional parameters remain eligible for Missing; LCID and retval slots remain reserved metadata slots.
+- Variadic values are accepted only for ParamArray parameters. ParamArray omission is represented by an empty variadic list, not Missing.
+
+Focused tests cover all four cases, including the valid Optional Missing path. These are contract-level changes; CI execution is still required before claiming they pass.
