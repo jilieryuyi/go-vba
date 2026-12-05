@@ -2,6 +2,7 @@ package typelib
 
 import (
 	"context"
+	"fmt"
 	"errors"
 	"strings"
 	"testing"
@@ -112,5 +113,42 @@ func TestBuildDependencyGraphDoesNotPublishPartialGraphOnLoadFailure(t *testing.
 	graph, err := BuildDependencyGraph(context.Background(), provider, graphTestLibrary(a.GUID, b))
 	if err == nil || graph != nil {
 		t.Fatalf("graph = %#v, error = %v; want nil graph on failure", graph, err)
+	}
+}
+
+
+func TestBuildDependencyGraphHandlesDeepDependencyChainsIteratively(t *testing.T) {
+	const depth = 4096
+	identities := make([]Identity, depth)
+	libraries := make(map[string]*Library, depth-1)
+	for i := range identities {
+		identities[i] = Identity{
+			GUID: fmt.Sprintf("{DEEP-%04d}", i),
+			Version: "1",
+			LCID: "0",
+		}
+	}
+	for i := 1; i < depth; i++ {
+		var references []Identity
+		if i+1 < depth {
+			references = []Identity{identities[i+1]}
+		}
+		libraries[identities[i].Key()] = graphTestLibrary(identities[i].GUID, references...)
+	}
+	root := graphTestLibrary(identities[0].GUID, identities[1])
+	provider := &graphTestProvider{libraries: libraries}
+	graph, err := BuildDependencyGraph(context.Background(), provider, root)
+	if err != nil {
+		t.Fatalf("BuildDependencyGraph on %d-node chain: %v", depth, err)
+	}
+	if len(graph.Order) != depth {
+		t.Fatalf("dependency order has %d entries, want %d", len(graph.Order), depth)
+	}
+	if graph.Order[0].Key() != identities[depth-1].Key() ||
+		graph.Order[depth-1].Key() != identities[0].Key() {
+		t.Fatalf("dependency-first order endpoints = %q, %q", graph.Order[0].Key(), graph.Order[depth-1].Key())
+	}
+	if err := graph.Validate(); err != nil {
+		t.Fatalf("deep graph validation: %v", err)
 	}
 }
