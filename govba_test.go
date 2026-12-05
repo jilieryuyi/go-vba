@@ -520,6 +520,7 @@ type publicVersionedHostArrayCell struct {
 	snapshots int
 	compares int
 	leases int
+	snapshotMetadataOverride *HostArrayArgumentMetadata
 }
 
 func (r *publicVersionedHostArrayCell) HostArgumentTransactionIdentity() string {
@@ -546,7 +547,9 @@ func (r *publicVersionedHostArrayCell) ArgumentReferenceIdentity() string { retu
 func (r *publicVersionedHostArrayCell) ArrayStorageIdentity() string { return "public-array:items" }
 func (r *publicVersionedHostArrayCell) ReadArrayWithMetadataAndVersion() (Value, HostArrayArgumentMetadata, string, error) {
 	r.snapshots++
-	return r.value.Clone(), r.metadata.Clone(), r.version, nil
+	metadata := r.metadata.Clone()
+	if r.snapshotMetadataOverride != nil { metadata = r.snapshotMetadataOverride.Clone() }
+	return r.value.Clone(), metadata, r.version, nil
 }
 func (r *publicVersionedHostArrayCell) CompareAndWriteArray(expected string, value Value, metadata HostArrayArgumentMetadata) (string, error) {
 	r.compares++
@@ -784,5 +787,40 @@ End Sub`
 	if err != nil { t.Fatal(err) }
 	if got, err := value.Int64(); err != nil || got != 0 {
 		t.Fatalf("array value after CAS conflict = %d, err=%v; want unchanged 0", got, err)
+	}
+}
+
+
+func TestPublicSessionRejectsHostArrayMetadataDriftBeforeExecution(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Touch(ByRef values() As Long)
+    values(0) = 99
+End Sub`
+	if err := session.RegisterModule("ArrayMetadataDriftCalls", source); err != nil { t.Fatal(err) }
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil { t.Fatal(err) }
+	cell := &publicVersionedHostArrayCell{
+		value: initial,
+		metadata: HostArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}},
+		version: "drift-v1",
+		snapshotMetadataOverride: &HostArrayArgumentMetadata{
+			ElementDefault: Long(0),
+			Bounds: []ArrayBound{{Lower: 0, Upper: 2}},
+		},
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"ArrayMetadataDriftCalls", "Touch",
+		[]HostProcedureArgument{{Name: "values", Value: initial, Reference: cell}},
+	)
+	if err == nil || !strings.Contains(err.Error(), "metadata changed after declaration preflight") {
+		t.Fatalf("metadata drift error = %v; want preflight/snapshot mismatch", err)
+	}
+	if cell.snapshots != 1 || cell.compares != 0 {
+		t.Fatalf("metadata drift snapshot/CAS = %d/%d; want 1/0", cell.snapshots, cell.compares)
+	}
+	value, err := cell.value.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	if got, err := value.Int64(); err != nil || got != 0 {
+		t.Fatalf("Host value after metadata drift = %d, err=%v; want unchanged 0", got, err)
 	}
 }
