@@ -3975,3 +3975,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `TestHostProcedureClassAliasesRequireMatchingDeclarationIdentity` (`35640c53`): ByRef Host aliases declared with the same registered Class identity are accepted; aliases declared with different Class identities are rejected before Host reads or writes.
 
 - Added `TestHostProcedureObjectAndConcreteClassAliasesAreRejectedBeforeRead` (`dd8db793`): an `As Object` view and a concrete Class declaration cannot alias one Host ByRef storage slot; the mismatch is rejected before either Host wrapper is read or written.
+
+- Fixed Host ByRef type-key normalization for interface declarations: `declaredObjectIdentity` now resolves class-module identities even when the `TypeReference` is marked `IsObject`, and the Host type-key path performs that resolution for object declarations. Added `TestHostProcedureInterfaceAliasesRequireMatchingDeclarationIdentity` (`1c650b2b`): aliases of one interface declaration are accepted; two distinct interfaces implemented by the same object are rejected before Host reads/writes.
