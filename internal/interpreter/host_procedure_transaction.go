@@ -18,7 +18,7 @@ type hostArgumentTransactionScope struct {
 	committed bool
 }
 
-func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int) (map[int]runtime.HostArgumentTransactionDescriptor, error) {
+func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int, argumentIdentity map[int]string) (map[int]runtime.HostArgumentTransactionDescriptor, error) {
 	descriptors := make(map[int]runtime.HostArgumentTransactionDescriptor)
 	var coordinatorID, domain string
 	coordinatorIdentityChecked := false
@@ -60,6 +60,10 @@ func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []Ho
 		}
 		if len(parameters[parameterIndex].Dimensions) != 0 || parameters[parameterIndex].IsArray {
 			return nil, fmt.Errorf("%w: Host array transaction descriptors require the combined array transaction contract", ErrUnsupportedArgument)
+		}
+		canonicalIdentity := argumentIdentity[inputIndex]
+		if canonicalIdentity == "" || canonicalIdentity != descriptor.Location.Identity {
+			return nil, fmt.Errorf("%w: Host transaction location identity for argument %d must match its canonical ByRef identity", ErrUnsupportedArgument, inputIndex+1)
 		}
 		if !hasTransaction {
 			hasTransaction = true
