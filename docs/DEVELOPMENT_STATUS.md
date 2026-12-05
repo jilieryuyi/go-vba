@@ -3,8 +3,8 @@
 - Unified fixed-array bound resolution with the shared semantic constant evaluator used by ReDim.
 - Fixed array bounds can now reference module constants and use supported side-effect-free integer arithmetic; omitted lower bounds continue to use the declaring module's Option Base.
 - Incomplete dimensions, unresolved/non-constant names, and non-integer constant values are rejected.
-- Added regression coverage for named constants, arithmetic bounds, multidimensional declarations, Option Base, and floating-point rejection.
-- Implementation: `f9993b17`; tests: `b24745aa`.
+- Added regression coverage for named module constants, integer arithmetic, Enum members, multidimensional bounds, Option Base, and floating-point rejection.
+- Implementation: `f9993b17`; tests: `b24745aa`, Enum coverage: `b6a6efc6`.
 - Verification pending: no local Go execution. GitHub Actions run must reach actual job steps before this change is described as tested.
 
 ---
