@@ -133,7 +133,7 @@ func (r *conformanceReference) HostArgumentTransactionDescriptor() (govba.HostAr
 	return r.coordinator, r.domain, r.location, nil
 }
 
-func TestExternalHostAdapterSessionByRefWritesMultipleLocationsWithoutTransactionNegotiation(t *testing.T) {
+func TestExternalHostAdapterSessionByRefInvocationUsesOneAtomicMultiLocationTransaction(t *testing.T) {
 	store := &conformanceStore{
 		values: map[string]govba.Value{
 			"doc:cell:A1": govba.Long(10),
