@@ -1,3 +1,13 @@
+## 2026-12-05 — Loop-aware Resume investigation and CI runner diagnosis
+
+- Inspected `executeFor`, `executeForEach`, `executeDo`, and `executeWhile`. Their bodies currently propagate nested `resumeContinuationError` directly, so a procedure-level `Resume Next` can continue after the loop statement rather than restore the active iteration. Plain `Resume` likewise lacks a loop-frame restoration path. This is a confirmed compatibility gap, not completed behavior.
+- Do not patch this by synthesizing a new loop from its original header: doing so can re-evaluate bounds/collections, repeat earlier body side effects, and lose enumerator position. The next implementation should introduce an explicit loop execution frame (loop kind, current iteration/item, evaluated bounds/step or enumerator state, body continuation, and pending Exit signal) and route Resume/Resume Next through that frame.
+- The previous Actions failures are now diagnosable at the runner-allocation layer. Run #6433 (`47461477238`) job #145487820878 completed in approximately one second with `runner_id: 0`, `runner_name: ""`, and `steps: []`; downloading logs returns 404. The workflow never reached checkout, setup-go, gofmt, tests, or vet. This is an infrastructure/runner-start failure, not evidence of a code failure or success.
+- A source formatting alignment cleanup was committed as `38ae1d251b8d664d8106377044d5ed0c8dcc389e`. No Go test result is available in this environment; do not claim formatting or tests passed until a runner executes them.
+- Recent implementation commits remain `80af052b98f612cbe38887788a215b636c38f653` (nested retry continuation) and `813e65857f6b1ac7d7a429ebcd8c00d8e9ce6895` (regression test).
+
+---
+
 ## 2026-12-05 — Nested plain Resume retry continuation
 
 - Added a separate nested retry continuation alongside the existing Resume Next continuation. Nested execution now preserves the faulting statement plus the remaining statements in its active nested statement-list path, allowing plain \`Resume\` to retry from the fault rather than re-entering the enclosing If condition and replaying earlier side effects.
