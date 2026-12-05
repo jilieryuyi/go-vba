@@ -2278,3 +2278,38 @@ func TestHostProcedureScalarAliasesRequireMatchingDeclarations(t *testing.T) {
 		})
 	}
 }
+
+
+func TestHostProcedureEnumAliasesRequireMatchingDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostEnumAliasDeclarationIdentity",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "FirstState"},
+			&ast.EnumDeclaration{Name: "SecondState"},
+			procedure("Touch", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "FirstState"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "SecondState"}, Passing: ast.ByRef},
+			}, nil, "first = first"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	firstReference := &typedAliasHostScalarReference{identity: "one-enum-storage-location", value: runtime.Long(1)}
+	secondReference := &typedAliasHostScalarReference{identity: "one-enum-storage-location", value: runtime.Long(2)}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "Touch", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: firstReference},
+		{Value: runtime.Empty(), Reference: secondReference},
+	})
+	if err == nil || !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("invocation error = %v, want ErrUnsupportedArgument for distinct Enum declarations", err)
+	}
+	if firstReference.reads != 0 || firstReference.writes != 0 ||
+		secondReference.reads != 0 || secondReference.writes != 0 {
+		t.Fatalf("Host reads/writes = first %d/%d, second %d/%d; want all zero before rejecting identity mismatch",
+			firstReference.reads, firstReference.writes, secondReference.reads, secondReference.writes)
+	}
+}
