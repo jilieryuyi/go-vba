@@ -71,6 +71,10 @@ type publicHostArrayArgumentAdapter struct {
 type publicHostArrayTransactionReferenceAdapter struct {
 	runtime.ArrayArgumentReference
 	descriptor *publicHostArgumentTransactionReferenceAdapter
+}
+
+type publicHostArrayTransactionLeaseReferenceAdapter struct {
+	*publicHostArrayTransactionReferenceAdapter
 	lease HostArgumentLease
 }
 
@@ -86,8 +90,7 @@ func (r *publicHostArrayTransactionReferenceAdapter) HostArgumentTransactionDesc
 	return r.descriptor.HostArgumentTransactionDescriptor()
 }
 
-func (r *publicHostArrayTransactionReferenceAdapter) AcquireArgumentLease() (func() error, error) {
-	if r.lease == nil { return nil, fmt.Errorf("govba: Host array transaction lease is unavailable") }
+func (r *publicHostArrayTransactionLeaseReferenceAdapter) AcquireArgumentLease() (func() error, error) {
 	return r.lease.AcquireArgumentLease()
 }
 
