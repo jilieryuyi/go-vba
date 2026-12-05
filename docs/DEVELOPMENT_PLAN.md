@@ -1,3 +1,12 @@
+## 2026-12-05 — Named indexed Property PutRef
+
+- [x] Cover named index argument on a non-default indexed Property PutRef.
+- [x] Cover positional index argument on the same setter.
+- [x] Verify Optional omission, final object value slot, dispatch kind, and object identity.
+- [ ] Run focused and full Go test suites when CI runner allocation is restored.
+
+---
+
 ## 2026-12-05 — Named indexed setter argument binding
 
 - [x] Cover named external indexed Property Put with a named index argument.
