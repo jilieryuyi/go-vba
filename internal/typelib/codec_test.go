@@ -290,3 +290,37 @@ func TestAutomationValueRejectsR4AndArrayBoundOverflow(t *testing.T) {
 		}
 	}
 }
+
+
+func TestAutomationCurrencyAndDecimalRangeValidation(t *testing.T) {
+	valid := []AutomationValue{
+		{Kind: VariantCurrency, Text: "922337203685477.5807"},
+		{Kind: VariantCurrency, Text: "-922337203685477.5808"},
+		{Kind: VariantCurrency, Text: "0.0001"},
+		{Kind: VariantDecimal, Text: "79228162514264337593543950335"},
+		{Kind: VariantDecimal, Text: "-79228162514264337593543950335"},
+		{Kind: VariantDecimal, Text: "0.0000000000000000000000000001"},
+	}
+	for _, value := range valid {
+		if err := value.Validate(); err != nil {
+			t.Errorf("%s %q unexpectedly invalid: %v", value.Kind, value.Text, err)
+		}
+	}
+
+	invalid := []AutomationValue{
+		{Kind: VariantCurrency, Text: "922337203685477.5808"},
+		{Kind: VariantCurrency, Text: "-922337203685477.5809"},
+		{Kind: VariantCurrency, Text: "1.00000"},
+		{Kind: VariantCurrency, Text: "1e3"},
+		{Kind: VariantDecimal, Text: "79228162514264337593543950336"},
+		{Kind: VariantDecimal, Text: "0.00000000000000000000000000001"},
+		{Kind: VariantDecimal, Text: "+1"},
+		{Kind: VariantDecimal, Text: "01"},
+		{Kind: VariantDecimal, Text: "1."},
+	}
+	for _, value := range invalid {
+		if err := value.Validate(); err == nil {
+			t.Errorf("%s %q unexpectedly validated", value.Kind, value.Text)
+		}
+	}
+}
