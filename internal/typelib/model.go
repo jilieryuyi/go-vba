@@ -313,6 +313,11 @@ func (l *Library) Validate() error {
 			return err
 		}
 		for _, member := range typ.Members {
+			if member.OptionalParameterCount < -1 ||
+				(member.OptionalParameterCount >= 0 && int(member.OptionalParameterCount) > len(member.Parameters)) {
+				return fmt.Errorf("member %q.%q has invalid optional parameter count %d for %d parameters",
+					name, member.Name, member.OptionalParameterCount, len(member.Parameters))
+			}
 			if member.ReturnTypeLibrary != nil {
 				if strings.TrimSpace(member.ReturnType) == "" {
 					return fmt.Errorf("member %q.%q declares a return type library without a return type", name, member.Name)
