@@ -1,3 +1,13 @@
+## 2026-12-05 — Multi-index default property setter mapping
+
+- [x] Cover two named index parameters supplied in reverse source order for Property Put.
+- [x] Cover the equivalent multi-index Property PutRef path.
+- [x] Assert TypeLib declaration-order dispatch slots and assigned object identity.
+- [ ] Verify the new and existing tests with focused and full Go test runs on an allocated runner.
+- [ ] Extend multi-index coverage to ByRef indices and index-expression evaluation order.
+
+---
+
 ## 2026-12-05 — Named indexed Property PutRef
 
 - [x] Cover named index argument on a non-default indexed Property PutRef.
