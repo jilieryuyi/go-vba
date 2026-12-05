@@ -659,6 +659,11 @@ func TestInterfaceViewSupportsNamedHostArgumentsAndByRefWriteBack(t *testing.T) 
 	if got, _ := input[0].Value.Int64(); got != 10 {
 		t.Fatalf("host input was mutated to %d, want original 10", got)
 	}
+	if _, _, err := view.InvokeMemberWithNamedArguments("Adjust", []HostCallArgument{
+		{Name: "unknown", Value: runtime.Long(1)},
+	}); err == nil {
+		t.Fatal("unknown named interface method argument should be rejected")
+	}
 }
 
 func TestInterfaceViewSupportsNamedHostPropertyLetArguments(t *testing.T) {
