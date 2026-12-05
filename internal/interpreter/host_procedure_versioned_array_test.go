@@ -27,6 +27,8 @@ type versionedHostArrayTestReference struct {
 	legacyWrites            int
 	conflictOnFirstCompare  bool
 	conflictOnCompareCall   int
+	compareErrorOnCall      int
+	compareError             error
 	externalValue           runtime.Variant
 	externalMetadata        runtime.ArrayArgumentMetadata
 }
@@ -51,6 +53,9 @@ func (r *versionedHostArrayTestReference) ReadArrayWithMetadataAndVersion() (run
 }
 func (r *versionedHostArrayTestReference) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
 	r.compareCalls++
+	if r.compareErrorOnCall > 0 && r.compareCalls == r.compareErrorOnCall {
+		return r.version, r.compareError
+	}
 	if (r.conflictOnFirstCompare && r.compareCalls == 1) || (r.conflictOnCompareCall > 0 && r.compareCalls == r.conflictOnCompareCall) {
 		r.value = r.externalValue.Clone()
 		r.metadata = r.externalMetadata.Clone()
@@ -1978,5 +1983,97 @@ func TestHostProcedureThreeVersionedArraysAggregateReverseRollbackConflicts(t *t
 		if boundsErr != nil || !reflect.DeepEqual(gotBounds, bounds) {
 			t.Errorf("%s bounds = %#v, %v; want original bounds %#v", item.name, gotBounds, boundsErr, bounds)
 		}
+	}
+}
+
+
+func TestHostProcedureVersionedArrayCASReturnedErrorDoesNotMutateLocation(t *testing.T) {
+	const moduleName = "HostVersionedArrayCASReturnedErrorAtomicity"
+	ctx, array, _ := newVersionedArrayTestFixture(t, moduleName, "ReDim Preserve values(-1 To 3): values(3) = 44", false)
+	original := array.value.Clone()
+	originalMetadata := array.metadata.Clone()
+	originalVersion := array.version
+	adapterErr := errors.New("host storage unavailable")
+	array.compareErrorOnCall = 1
+	array.compareError = adapterErr
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+	})
+	if !errors.Is(err, adapterErr) {
+		t.Fatalf("invoke error = %v, want adapter error", err)
+	}
+	if array.compareCalls != 1 {
+		t.Fatalf("CAS calls = %d, want 1", array.compareCalls)
+	}
+	if !reflect.DeepEqual(array.value, original) {
+		t.Fatalf("CAS error mutated Host array value: got %#v, want original %#v", array.value, original)
+	}
+	if !reflect.DeepEqual(array.metadata, originalMetadata) {
+		t.Fatalf("CAS error mutated Host metadata: got %#v, want original %#v", array.metadata, originalMetadata)
+	}
+	if array.version != originalVersion {
+		t.Fatalf("CAS error changed version = %q, want %q", array.version, originalVersion)
+	}
+}
+
+func TestHostProcedureReportsInconsistentStorageWhenArrayCompensationConflicts(t *testing.T) {
+	const moduleName = "HostMixedVersionedArrayCompensationConflict"
+	ctx, array, _ := newVersionedArrayTestFixture(t, moduleName,
+		"ReDim Preserve values(-1 To 3): values(3) = 44: marker = marker + 1", true)
+	scalar := &versionedHostArgumentReference{value: runtime.Long(5)}
+	scalar.externalUpdateOnCall = 1
+
+	externalBounds := []runtime.ArrayBound{{Lower: 20, Upper: 21}}
+	external, err := runtime.ArrayWithBounds(externalBounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := external.SetArrayAt([]int64{20}, runtime.Long(909)); err != nil {
+		t.Fatal(err)
+	}
+	array.conflictOnCompareCall = 2
+	array.externalValue = external
+	array.externalMetadata = runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: externalBounds}
+
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+		{Value: runtime.Empty(), Reference: scalar},
+	})
+	if !errors.Is(err, ErrHostArgumentVersionConflict) {
+		t.Fatalf("invoke error = %v, want scalar version conflict", err)
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("invoke error %T does not expose HostArgumentWriteError: %v", err, err)
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatalf("failed array compensation must report potentially inconsistent storage: %#v", writeErr.RollbackErrors)
+	}
+	if len(writeErr.RollbackErrors) != 1 {
+		t.Fatalf("rollback errors = %d, want one failed array compensation: %#v", len(writeErr.RollbackErrors), writeErr.RollbackErrors)
+	}
+	if array.compareCalls != 2 {
+		t.Fatalf("array CAS calls = %d, want initial commit + failed compensation", array.compareCalls)
+	}
+	if array.version != "v1-next-external" {
+		t.Fatalf("array version = %q, want external conflict version", array.version)
+	}
+	gotBounds, boundsErr := array.value.ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(gotBounds, externalBounds) {
+		t.Fatalf("external array bounds overwritten: %#v, %v; want %#v", gotBounds, boundsErr, externalBounds)
+	}
+	value, valueErr := array.value.ArrayAt([]int64{20})
+	if valueErr != nil {
+		t.Fatal(valueErr)
+	}
+	if got, _ := value.Int64(); got != 909 {
+		t.Fatalf("external array value = %v, want 909", value)
+	}
+	if scalar.compareCalls != 1 || scalar.writes != 0 {
+		t.Fatalf("scalar CAS/writes = %d/%d, want one conflict and no committed write", scalar.compareCalls, scalar.writes)
+	}
+	if got, _ := scalar.value.Int64(); got != 99 {
+		t.Fatalf("external scalar value = %d, want preserved 99", got)
 	}
 }
