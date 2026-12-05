@@ -1,3 +1,13 @@
+## 2026-12-06 — Nested ByVal object reference forwarding
+
+- Added `TestNestedByValObjectForwardingKeepsEachReferenceSlotIndependent` in `internal/interpreter/byval_object_nested_forwarding_test.go`.
+- Three parameter/reference slots are checked: caller, outer ByVal procedure, and inner ByVal procedure. The inner call mutates the shared object then sets its own local parameter to `Nothing`; the outer procedure must still mutate the same object. Caller should retain the object and observe Value 41 → 43.
+- Test commit: `376f63dd`; devlog: `docs/devlog/DEVLOG_2026-12-06_BYVAL_OBJECT_NESTED_FORWARDING.md`.
+- CI run `47572172203`: Linux and Windows jobs again failed with no executed steps and no logs. No local Go tests were run; this test is not verified as passing.
+- Next: investigate Actions runner/job startup; when jobs execute, inspect the diagnostics artifacts and address concrete test failures.
+
+---
+
 ## 2026-12-06 — ByVal object instance mutation versus local slot rebinding
 
 - Added `TestByValObjectParameterSharesInstanceMutationsButNotReferenceRebinding` in `internal/interpreter/byval_object_parameter_shared_instance_test.go`.
