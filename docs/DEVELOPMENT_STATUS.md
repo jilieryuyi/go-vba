@@ -11043,3 +11043,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 
 - Follow-up: bare Property Get reads now use `invokeCall` and the shared source planner/executor, including typed Optional defaults; regression test added for implicit getter access.
+
+
+## 2026-12-06 — Named Property Get through typed Host interfaces
+
+- Extended the public interpreter-side `HostObject` contract with `ReadMemberWithNamedArguments`, matching the capability already available on concrete class instances.
+- Implemented the method on `classInterfaceView`: resolve the public member against the static interface contract, translate named parameters to the private implementation's parameter names, invoke the implementation through the existing Host argument binder, and return updated values without changing the caller-visible contract names.
+- Added `TestHostObjectNamedPropertyGetThroughInterfaceView` for parameter-name translation, result correctness, returned argument-name stability, and rejection of unknown names.
+- Commits: `49efad78` (HostObject API), `4e779816` (interface-view implementation), `8a93e2c8` (regression test).
+- Verification is pending. GitHub Actions run `47547395046` failed before job steps were created (`steps: null`, `logs_url: null`); this is not source-level test evidence. No local Go test execution was available.
