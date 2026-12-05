@@ -3320,3 +3320,18 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Define explicit portable Automation VARIANT value tags (Empty/Null/Error/Currency/Decimal/SAFEARRAY).
 - [ ] Execute gofmt, focused/full tests, race, and vet on a functioning runner.
 - Commits: `6dad2d8`, `1830e43`, `fed4853`, `32c55aa`.
+
+
+## 2026-12-05 — Automation VARIANT modeling
+
+- [x] Add platform-neutral Automation VARIANT representation for scalar types and SAFEARRAY.
+- [x] Preserve exact integer widths and Currency/Decimal decimal text.
+- [x] Preserve SAFEARRAY dimensional lower bounds, lengths, and recursively typed elements.
+- [x] Integrate AutomationValue into the versioned snapshot codec.
+- [x] Validate scalar payload consistency, integer ranges, R4 representability, and SAFEARRAY bounds/counts.
+- [x] Add round-trip and invalid-payload tests for the new representation.
+- [ ] Add strict Currency/Decimal decimal parsing, scale, and range validation.
+- [ ] Add reference/ByRef VARIANT semantics at the runtime marshalling boundary.
+- [ ] Add real Office TypeLib fixture corpus and end-to-end validation.
+- [ ] Run gofmt, tests, race, and vet on an allocated runner.
+- Commits: `a408fb5`, `b7203d5`, `8c14d4f`, `a7cf875`, `749e3ce`.
