@@ -33,22 +33,33 @@ type ObjectIdentityProvider interface {
 }
 
 func objectIdentity(value Object) (uintptr, error) {
-	if value == nil {
-		return 0, nil
-	}
-	if provider, ok := value.(ObjectIdentityProvider); ok {
-		identity := provider.VBAObjectIdentity()
-		if identity == nil {
+	// Interface and host adapter views may be layered. Resolve the complete
+	// identity chain rather than unwrapping only its outermost view; otherwise
+	// Is can report False for two aliases of the same underlying object.
+	seen := make(map[uintptr]struct{})
+	for depth := 0; ; depth++ {
+		if value == nil {
 			return 0, nil
 		}
-		value = identity
+		ref := reflect.ValueOf(value)
+		if ref.Kind() != reflect.Ptr {
+			return 0, ErrNotComparable
+		}
+		if ref.IsNil() {
+			return 0, nil
+		}
+		pointer := ref.Pointer()
+		if _, exists := seen[pointer]; exists {
+			return 0, ErrNotComparable
+		}
+		seen[pointer] = struct{}{}
+		provider, ok := value.(ObjectIdentityProvider)
+		if !ok {
+			return pointer, nil
+		}
+		if depth >= 63 {
+			return 0, ErrNotComparable
+		}
+		value = provider.VBAObjectIdentity()
 	}
-	ref := reflect.ValueOf(value)
-	if ref.Kind() != reflect.Ptr {
-		return 0, ErrNotComparable
-	}
-	if ref.IsNil() {
-		return 0, nil
-	}
-	return ref.Pointer(), nil
 }
