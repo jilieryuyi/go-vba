@@ -232,12 +232,18 @@ func TestImportLibraryMapsModuleAndTypeVariables(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ImportLibrary: %v", err)
 	}
+	if variable, ok := library.FindVariable("globalcount"); !ok || variable.Name != "GlobalCount" {
+		t.Fatalf("module variable lookup = %#v, %v", variable, ok)
+	}
 	if len(library.Variables) != 2 || library.Variables[0].Name != "GlobalCount" ||
 		library.Variables[0].Flags != 0x1 || !library.Variables[1].HasValue ||
 		library.Variables[1].Value != "go" {
 		t.Fatalf("module variables = %#v", library.Variables)
 	}
 	widget, _ := library.FindType("Widget")
+	if variable, ok := widget.FindVariable("owner"); !ok || variable.Name != "Owner" {
+		t.Fatalf("type variable lookup = %#v, %v", variable, ok)
+	}
 	if len(widget.Variables) != 1 || widget.Variables[0].TypeLibrary == nil ||
 		widget.Variables[0].TypeLibrary.Key() != external.Key() {
 		t.Fatalf("type variables = %#v", widget.Variables)
