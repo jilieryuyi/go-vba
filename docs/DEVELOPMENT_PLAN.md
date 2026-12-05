@@ -3564,3 +3564,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add Runtime, Parser, and source-to-execution tests.
 - [ ] Verify truncation and surrogate-pair edge behavior against Microsoft VBA.
 - [ ] Add declaration-driven tests for module variables, procedure locals, and fixed-length String UDT fields.
+
+## 2026-12-05 — Declaration-driven fixed-length String assignment
+
+- [x] Add a parser-to-module-registration regression for `Private destination As String * 5`.
+- [x] Verify module registration carries the declared width into the runtime variable cell.
+- [x] Execute both `LSet` and `RSet` against module variables without manually mutating private runtime metadata.
+- [ ] Extend the same declaration-driven coverage to procedure locals, UDT fields, and fixed-length String arrays.
