@@ -8,29 +8,46 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
-func (c *EvaluationContext) evaluateArrayArguments(arguments []*ast.Argument) ([]int64, error) {
-	if len(arguments) == 0 {
-		return nil, fmt.Errorf("%w: array access requires at least one subscript", ErrUnsupportedArgument)
+func evaluateArrayIndexExpressions(expressions []ast.Expression, evaluate func(ast.Expression) (runtime.Variant, error)) ([]int64, error) {
+	if len(expressions) == 0 {
+		return nil, fmt.Errorf("%w: array access requires at least one subscript", ErrUnsupportedExpression)
 	}
-	indices := make([]int64, len(arguments))
-	for i, argument := range arguments {
-		if argument == nil || argument.Value == nil || argument.Name != "" {
-			return nil, fmt.Errorf("%w: array subscript %d must be positional", ErrUnsupportedArgument, i+1)
+	if evaluate == nil {
+		return nil, ErrUnsupportedExpression
+	}
+	indices := make([]int64, len(expressions))
+	for i, expression := range expressions {
+		if expression == nil {
+			return nil, fmt.Errorf("%w: array subscript %d is nil", ErrUnsupportedExpression, i+1)
 		}
-		value, err := c.Evaluate(argument.Value)
+		value, err := evaluate(expression)
 		if err != nil {
 			return nil, err
 		}
 		converted, err := runtime.Convert(value, runtime.LongKind)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("array subscript %d: %w", i+1, err)
 		}
 		indices[i], err = converted.Int64()
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("array subscript %d: %w", i+1, err)
 		}
 	}
 	return indices, nil
+}
+
+func (c *EvaluationContext) evaluateArrayArguments(arguments []*ast.Argument) ([]int64, error) {
+	if len(arguments) == 0 {
+		return nil, fmt.Errorf("%w: array access requires at least one subscript", ErrUnsupportedArgument)
+	}
+	expressions := make([]ast.Expression, len(arguments))
+	for i, argument := range arguments {
+		if argument == nil || argument.Value == nil || argument.Name != "" {
+			return nil, fmt.Errorf("%w: array subscript %d must be positional", ErrUnsupportedArgument, i+1)
+		}
+		expressions[i] = argument.Value
+	}
+	return evaluateArrayIndexExpressions(expressions, c.Evaluate)
 }
 
 func (c *EvaluationContext) evaluateArrayBounds(dimensions []*ast.ArrayBound) ([]runtime.ArrayBound, error) {
