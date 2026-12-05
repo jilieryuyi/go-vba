@@ -205,3 +205,24 @@ func TestDynamicArrayRankIsNotLockedByFailedFirstReDim(t *testing.T) {
 		t.Fatalf("successful first ReDim rank = %d, want 2", cell.arrayRank)
 	}
 }
+
+
+func TestEraseDynamicArrayAllowsReDimWithNewRank(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "DynamicRankAfterErase",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ReDim values(0 To 2): values(1) = 17")); err != nil { t.Fatalf("initial ReDim: %v", err) }
+	cell, err := ctx.modules[normalizeIdentifier(module.Name)].variables.findVariable("values")
+	if err != nil { t.Fatal(err) }
+	if cell.arrayRank != 1 { t.Fatalf("initial rank = %d, want 1", cell.arrayRank) }
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("Erase values")); err != nil { t.Fatalf("Erase dynamic array: %v", err) }
+	if cell.arrayRank != 0 { t.Fatalf("rank after Erase = %d, want 0", cell.arrayRank) }
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ReDim values(0 To 1, 0 To 1)")); err != nil { t.Fatalf("ReDim with new rank after Erase: %v", err) }
+	if cell.arrayRank != 2 { t.Fatalf("rank after reallocation = %d, want 2", cell.arrayRank) }
+}
