@@ -2,6 +2,7 @@ package govba
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
