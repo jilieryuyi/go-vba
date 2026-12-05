@@ -32,6 +32,12 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		TypeName: bound.TypeName,
 		MemberName: member.Name,
 		ReturnType: member.ReturnType,
+		ReturnTypeLibraryIdentity: externalTypeLibraryIdentity(member.ReturnTypeLibrary),
+		FunctionFlags: member.FunctionFlags,
+		CallingConvention: string(member.CallingConvention),
+		CallingConventionCode: member.CallingConventionCode,
+		HasCallingConventionCode: member.HasCallingConventionCode,
+		OptionalParameterCount: member.OptionalParameterCount,
 		DISPID: member.DISPID,
 		HasDISPID: member.HasDISPID,
 		InvokeKind: invokeKind,
@@ -45,6 +51,9 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		if (parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut) && !parameter.ByReference && !parameter.IsRetval && !parameter.IsLCID {
 			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: parameter %q has direction %q but is not ByRef", parameter.Name, parameter.Direction)
 		}
+		if err := validateExternalParameterFlags(parameter); err != nil {
+			return runtime.DispatchRequest{}, err
+		}
 		if slot.Parameter.Name != parameter.Name {
 			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: slot %d parameter mismatch: expected %q, got %q", i+1, parameter.Name, slot.Parameter.Name)
 		}
@@ -56,6 +65,9 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 			Optional: parameter.Optional,
 			HasDefault: parameter.HasDefault,
 			ParameterType: parameter.Type,
+			ParameterTypeLibraryIdentity: externalTypeLibraryIdentity(parameter.TypeLibrary),
+			ParamFlags: parameter.ParamFlags,
+			HasParamFlags: parameter.HasParamFlags,
 			IsLCID: parameter.IsLCID,
 			IsRetval: parameter.IsRetval,
 			IsParamArray: parameter.IsParamArray,
@@ -108,6 +120,40 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		request.Arguments[i] = argument
 	}
 	return request, nil
+}
+
+func externalTypeLibraryIdentity(identity *typelib.Identity) string {
+	if identity == nil {
+		return ""
+	}
+	return identity.Key()
+}
+
+func validateExternalParameterFlags(parameter typelib.Parameter) error {
+	if !parameter.HasParamFlags {
+		return nil
+	}
+	flags := parameter.ParamFlags
+	directionFlags := flags & (typelib.ParamFlagIn | typelib.ParamFlagOut)
+	if directionFlags != 0 {
+		expected := typelib.DirectionIn
+		switch directionFlags {
+		case typelib.ParamFlagOut:
+			expected = typelib.DirectionOut
+		case typelib.ParamFlagIn | typelib.ParamFlagOut:
+			expected = typelib.DirectionInOut
+		}
+		if parameter.Direction != expected {
+			return fmt.Errorf("external dispatch: parameter %q direction %q conflicts with PARAMFLAGS direction %q", parameter.Name, parameter.Direction, expected)
+		}
+	}
+	if parameter.Optional != (flags&typelib.ParamFlagOptional != 0) ||
+		parameter.HasDefault != (flags&typelib.ParamFlagHasDefault != 0) ||
+		parameter.IsRetval != (flags&typelib.ParamFlagRetval != 0) ||
+		parameter.IsLCID != (flags&typelib.ParamFlagLCID != 0) {
+		return fmt.Errorf("external dispatch: parameter %q normalized metadata conflicts with PARAMFLAGS 0x%x", parameter.Name, flags)
+	}
+	return nil
 }
 
 func dispatchInvokeKind(kind typelib.InvokeKind) (runtime.DispatchInvokeKind, error) {
