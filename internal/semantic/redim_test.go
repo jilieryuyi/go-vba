@@ -53,6 +53,39 @@ func TestResolveReDimTargetAndOptionBaseBounds(t *testing.T) {
 	}
 }
 
+
+func TestResolveReDimBoundsEvaluatesDeclaredConstants(t *testing.T) {
+	model, _ := project.New("ReDimConstants")
+	_, err := model.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{Name: "UpperLimit", Value: redimInteger("12")},
+			&ast.ConstantDeclaration{Name: "LowerLimit", Value: redimInteger("-3")},
+		},
+	}, "Main.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, ok := scopes.ModuleScope("Main")
+	if !ok {
+		t.Fatal("missing module scope")
+	}
+	bounds, err := scopes.ResolveReDimBoundsInScope(scope, "Main", []*ast.ArrayBound{{
+		Lower: &ast.IdentifierExpression{Name: "LowerLimit"},
+		Upper: &ast.IdentifierExpression{Name: "UpperLimit"},
+	}})
+	if err != nil {
+		t.Fatalf("resolve constant bounds: %v", err)
+	}
+	if len(bounds) != 1 || bounds[0] != (ArrayDimension{Lower: -3, Upper: 12}) {
+		t.Fatalf("resolved bounds = %#v, want [-3 To 12]", bounds)
+	}
+}
+
 func TestResolveReDimTargetRejectsInvalidDeclarations(t *testing.T) {
 	model, _ := project.New("ReDimSemantics")
 	_, err := model.AddModule(&ast.Module{
