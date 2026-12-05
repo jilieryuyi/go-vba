@@ -16,7 +16,14 @@ type Identity struct {
 
 // Key returns a stable, case-insensitive identity key.
 func (i Identity) Key() string {
-	return strings.ToLower(strings.TrimSpace(i.GUID)) + "|" +
+	guid := strings.TrimSpace(i.GUID)
+	// COM GUIDs are commonly rendered with braces, but the braces are not
+	// part of the identifier. Normalize them so registry lookups and
+	// qualified references agree across providers.
+	if len(guid) >= 2 && guid[0] == '{' && guid[len(guid)-1] == '}' {
+		guid = strings.TrimSpace(guid[1 : len(guid)-1])
+	}
+	return strings.ToLower(guid) + "|" +
 		strings.TrimSpace(i.Version) + "|" + strings.TrimSpace(i.LCID)
 }
 
