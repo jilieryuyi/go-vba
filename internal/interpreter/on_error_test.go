@@ -1762,16 +1762,16 @@ func TestOnErrorResumeRetriesWhilePreConditionBeforeExecutingBody(t *testing.T) 
 		}
 	}
 	program := parseStatementsForContext(
-		"On Error GoTo Handler\\n" +
-			"While 10 / divisor > 1\\n" +
-			"counter = counter + 1\\n" +
-			"divisor = 20\\n" +
-			"Wend\\n" +
-			"afterLoop = 1\\n" +
-			"GoTo Done\\n" +
-			"Handler:\\n" +
-			"divisor = 2\\n" +
-			"Resume\\n" +
+		"On Error GoTo Handler\n" +
+			"While 10 / divisor > 1\n" +
+			"counter = counter + 1\n" +
+			"divisor = 20\n" +
+			"Wend\n" +
+			"afterLoop = 1\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
 			"Done:",
 	)
 	if err := ctx.Execute(program); err != nil {
@@ -1801,15 +1801,15 @@ func TestOnErrorResumeNextSkipsWhileAfterPreConditionFailure(t *testing.T) {
 		}
 	}
 	program := parseStatementsForContext(
-		"On Error GoTo Handler\\n" +
-			"While 10 / divisor > 1\\n" +
-			"counter = counter + 1\\n" +
-			"Wend\\n" +
-			"afterLoop = 1\\n" +
-			"GoTo Done\\n" +
-			"Handler:\\n" +
-			"handlerCalls = handlerCalls + 1\\n" +
-			"Resume Next\\n" +
+		"On Error GoTo Handler\n" +
+			"While 10 / divisor > 1\n" +
+			"counter = counter + 1\n" +
+			"Wend\n" +
+			"afterLoop = 1\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"handlerCalls = handlerCalls + 1\n" +
+			"Resume Next\n" +
 			"Done:",
 	)
 	if err := ctx.Execute(program); err != nil {
