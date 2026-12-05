@@ -1,3 +1,15 @@
+## 2026-12-05 — Pure [out] BSTR* through native IDispatch Invoke
+
+- Extended the Windows in-process IDispatch fixture with a `VT_BSTR | VT_BYREF` case. It frees the incoming BSTR pointer if present, allocates the configured replacement BSTR, and stores the replacement pointer into the caller-provided BSTR* cell.
+- Added `TestNativeIDispatchInvokeFixtureWritesPureOutBSTR`: the caller starts with a Long while the formal is pure `[out] BSTR*`; native Invoke succeeds and the caller receives `COM fixture BSTR`. The call scope then owns and releases the resulting BSTR cell.
+- Together with `TestNativeIDispatchInvokeFixtureWritesPureOutVariant`, the fixture now exercises real `[out]` BSTR* and VARIANT* replacement/writeback. SAFEARRAY** and IDispatch** replacement fixture coverage already exists.
+- Commit: 410887d4.
+- CI remains unexecuted: latest Actions jobs report runner_id=0 and steps=0.
+
+Next: consolidate fixture output replacement cases and test BSTR/VARIANT/SAFEARRAY outputs when Invoke returns a failing HRESULT; document exact ownership and publication semantics before changing behavior.
+ 
+---
+
 ## 2026-12-05 — Pure [out] VARIANT* through native IDispatch Invoke
 
 - Extended the in-process Windows IDispatch fixture to handle `VT_VARIANT | VT_BYREF`: it clears the output VARIANT cell, writes a replacement Automation value into the native cell, and returns the configured HRESULT.
