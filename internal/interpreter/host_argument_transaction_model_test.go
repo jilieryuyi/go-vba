@@ -16,6 +16,7 @@ type memoryHostTransactionStore struct {
 	mu         sync.RWMutex
 	values     map[string]int
 	version    uint64
+	locationVersions map[string]uint64
 	failBegin    error
 	failRead     map[string]error
 	failStage    map[string]error
@@ -27,6 +28,7 @@ type memoryHostTransactionStore struct {
 type memoryHostTransaction struct {
 	store       *memoryHostTransactionStore
 	snapshot    map[string]int
+	snapshotVersions map[string]uint64
 	staged      map[string]int
 	closed      bool
 	resourceClosed bool
@@ -41,17 +43,23 @@ func newMemoryHostTransactionStore(initial map[string]int) *memoryHostTransactio
 	for key, value := range initial {
 		values[key] = value
 	}
-	return &memoryHostTransactionStore{values: values}
+	versions := make(map[string]uint64, len(values))
+	for key := range values {
+		versions[key] = 0
+	}
+	return &memoryHostTransactionStore{values: values, locationVersions: versions}
 }
 
 func (s *memoryHostTransactionStore) begin() *memoryHostTransaction {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	snapshot := make(map[string]int, len(s.values))
+	snapshotVersions := make(map[string]uint64, len(s.values))
 	for key, value := range s.values {
 		snapshot[key] = value
+		snapshotVersions[key] = s.locationVersions[key]
 	}
-	return &memoryHostTransaction{store: s, snapshot: snapshot, staged: make(map[string]int), baseVersion: s.version, savepoints: make(map[int]map[string]int), savepointStack: make([]int, 0)}
+	return &memoryHostTransaction{store: s, snapshot: snapshot, snapshotVersions: snapshotVersions, staged: make(map[string]int), baseVersion: s.version, savepoints: make(map[int]map[string]int), savepointStack: make([]int, 0)}
 }
 
 func (s *memoryHostTransactionStore) beginChecked() (*memoryHostTransaction, error) {
@@ -65,6 +73,7 @@ func (s *memoryHostTransactionStore) externalWrite(key string, value int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.values[key] = value
+	s.locationVersions[key]++
 	s.version++
 }
 
@@ -122,15 +131,20 @@ func (tx *memoryHostTransaction) commit() error {
 		tx.closed = true
 		return tx.store.failCommit
 	}
-	if tx.store.version != tx.baseVersion {
-		tx.closed = true
-		return errors.New("transaction snapshot conflict")
+	for key, version := range tx.snapshotVersions {
+		if tx.store.locationVersions[key] != version {
+			tx.closed = true
+			return errors.New("transaction snapshot conflict: " + key)
+		}
 	}
 	for key, value := range tx.staged {
 		tx.store.values[key] = value
 	}
 	if len(tx.staged) > 0 {
 		tx.store.version++
+		for key := range tx.staged {
+			tx.store.locationVersions[key]++
+		}
 	}
 	tx.closed = true
 	return nil
@@ -810,7 +824,13 @@ func (c *memoryHostTransactionCoordinator) beginForLocations(locations []memoryT
 	c.store.mu.RUnlock()
 	c.beginCalls++
 	return &memoryHostTransaction{
-		store: c.store, snapshot: snapshot, staged: make(map[string]int),
+		store: c.store, snapshot: snapshot, snapshotVersions: func() map[string]uint64 {
+			versions := make(map[string]uint64, len(keys))
+			for _, key := range keys {
+				versions[key] = c.store.locationVersions[key]
+			}
+			return versions
+		}(), staged: make(map[string]int),
 		baseVersion: baseVersion, savepoints: make(map[int]map[string]int),
 		savepointStack: make([]int, 0),
 	}, keys, nil
@@ -917,5 +937,74 @@ func TestMemoryHostCoordinatorRejectsForeignCoordinatorAndBeginFailure(t *testin
 	}
 	if got, want := store.readAll(), map[string]int{"first": 1}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("failed Begin changed Host state: got %#v, want %#v", got, want)
+	}
+}
+
+
+func TestMemoryHostTransactionUnrelatedLocationWriteDoesNotCauseConflict(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{
+		"first": 1, "second": 2, "unrelated": 3,
+	})
+	tx := store.begin()
+	if err := tx.stage("first", 10); err != nil {
+		t.Fatal(err)
+	}
+	// An update outside this transaction's declared/read snapshot must not
+	// invalidate it merely because the store has a global activity counter.
+	store.externalWrite("unrelated", 30)
+	if err := tx.commit(); err != nil {
+		t.Fatalf("unrelated location update caused false transaction conflict: %v", err)
+	}
+	want := map[string]int{"first": 10, "second": 2, "unrelated": 30}
+	if got := store.readAll(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("state after scoped commit = %#v, want %#v", got, want)
+	}
+}
+
+func TestMemoryHostTransactionDetectsConcurrentWriteToReadSnapshotLocation(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{
+		"written": 1, "read-only": 2, "unrelated": 3,
+	})
+	tx := store.begin()
+	if err := tx.stage("written", 10); err != nil {
+		t.Fatal(err)
+	}
+	// Even a read-only location in the transaction snapshot participates in
+	// validation; otherwise the transaction could commit from a stale view.
+	store.externalWrite("read-only", 20)
+	if err := tx.commit(); err == nil {
+		t.Fatal("commit succeeded despite a concurrent update to a snapshot location")
+	}
+	want := map[string]int{"written": 1, "read-only": 20, "unrelated": 3}
+	if got := store.readAll(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("conflicted transaction partially published: got %#v, want %#v", got, want)
+	}
+}
+
+func TestMemoryHostCoordinatorScopedSnapshotIgnoresUnrelatedConcurrentWrite(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{
+		"first": 1, "second": 2, "unrelated": 3,
+	})
+	coordinator := &memoryHostTransactionCoordinator{
+		id: "coordinator-a", domainID: "domain-a", store: store,
+	}
+	locations := []memoryTransactionLocation{
+		{coordinatorID: "coordinator-a", domainID: "domain-a", canonicalKey: "first"},
+		{coordinatorID: "coordinator-a", domainID: "domain-a", canonicalKey: "second"},
+	}
+	tx, _, err := coordinator.beginForLocations(locations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("first", 10); err != nil {
+		t.Fatal(err)
+	}
+	store.externalWrite("unrelated", 30)
+	if err := tx.commit(); err != nil {
+		t.Fatalf("unrelated write outside scoped snapshot caused conflict: %v", err)
+	}
+	want := map[string]int{"first": 10, "second": 2, "unrelated": 30}
+	if got := store.readAll(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("scoped transaction result = %#v, want %#v", got, want)
 	}
 }
