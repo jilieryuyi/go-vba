@@ -11682,3 +11682,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Existing runtime coverage separately verifies the Empty element default and defensive cloning of the input slice.
 - Commit: `74dc3e97`.
 - GitHub Actions runner allocation remains unavailable (`runner_id=0`, `steps=0`); no CI test pass is claimed.
+
+
+## 2026-12-06 — ParamArray nested values and object identity
+
+- Added runtime regression coverage proving ParamArray construction deep-clones nested language-owned arrays: later mutation of the source nested array does not alter the packed element.
+- Added an object-reference assertion proving Variant cloning preserves the underlying host/VBA object identity rather than duplicating the referenced object.
+- No production change was needed: `Variant.Clone` already recursively clones arrays while retaining object references, and the dedicated ParamArray constructor uses that clone boundary.
+- Test commit: `b01c6f38`.
+- GitHub Actions runner allocation remains unavailable (`runner_id=0`, `steps=0`); no CI test pass is claimed.
