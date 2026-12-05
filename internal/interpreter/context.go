@@ -1394,9 +1394,13 @@ func fixedStringLength(reference *ast.TypeReference) (int, bool, error) {
 }
 
 func (c *EvaluationContext) declaredObjectIdentity(reference *ast.TypeReference) string {
-	if c == nil || reference == nil || reference.IsVariant || reference.IsObject {
+	if c == nil || reference == nil || reference.IsVariant {
 		return ""
 	}
+	// Interface declarations are represented by class modules too. Resolve
+	// their declaration identity even when the TypeReference is marked
+	// IsObject; otherwise two interface views with equal names can be merged
+	// by Host ByRef alias normalization without checking their declaration.
 	if definition := c.classes[normalizeIdentifier(reference.Name)]; definition != nil {
 		return classDefinitionIdentityKey(definition.projectIdentity, definition.module.Name)
 	}
