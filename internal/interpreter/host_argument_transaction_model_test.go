@@ -1388,3 +1388,23 @@ func TestMemoryHostOuterRollbackDiscardsReleasedNestedWrites(t *testing.T) {
 		t.Fatalf("outer transaction state = %s, want RolledBack", tx.state)
 	}
 }
+
+
+func TestMemoryHostReleasedSavepointHandleCannotBeReused(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	tx := store.begin()
+	savepoint, err := tx.savepoint()
+	if err != nil { t.Fatal(err) }
+	if err := tx.stage("value", 2); err != nil { t.Fatal(err) }
+	if err := tx.releaseSavepoint(savepoint); err != nil { t.Fatal(err) }
+	if err := tx.rollbackTo(savepoint); err == nil {
+		t.Fatal("released Savepoint handle was unexpectedly reusable")
+	}
+	if got, err := tx.read("value"); err != nil || got != 2 {
+		t.Fatalf("rejected stale Savepoint changed staged value: got %d, err %v", got, err)
+	}
+	if err := tx.rollback(); err != nil { t.Fatal(err) }
+	if got := store.readAll()["value"]; got != 1 {
+		t.Fatalf("outer rollback value = %d, want 1", got)
+	}
+}
