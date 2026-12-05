@@ -3348,3 +3348,17 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Add real Office TypeLib fixture corpus and full round-trip/provider validation.
 - [ ] Run gofmt, tests, race, and vet on a functioning runner.
 - Commits: `62d75c8`, `ce4ba19`.
+
+
+## 2026-12-05 — Automation invocation metadata
+
+- [x] Represent VT_BYREF as a modifier with explicit referent and invocation-scoped reference identity.
+- [x] Represent nested VT_VARIANT values.
+- [x] Preserve SAFEARRAY element VARTYPE and validate homogeneous typed arrays versus mixed SAFEARRAY(VARIANT).
+- [x] Validate finite floating-point values and OLE DATE calendar range.
+- [x] Add round-trip and boundary tests for these semantics.
+- [ ] Implement live runtime reference cells and ByRef argument copy-in/copy-out behavior.
+- [ ] Expand nested VT_ARRAY | VT_VARIANT interoperability coverage.
+- [ ] Add Office-style TypeLib fixtures and end-to-end provider validation.
+- [ ] Run gofmt, tests, race, and vet on an allocated runner.
+- Commits: fada66b, 8b29d94, 7ad455a, fcdc2ca, 62d31fa, 7d07710, f9fad76, 7c16e02.
