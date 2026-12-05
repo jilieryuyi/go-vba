@@ -42,3 +42,6 @@ Windows-only tests were added but not executed locally. GitHub Actions run `4752
 - The test verifies the replacement lower bound, scalar and BSTR elements, exactly one Invoke callback, and the wrapper's AddRef/Release reference-count transitions.
 - This is an in-process ABI fixture, not a COM-activated server and not an Office integration test. Apartment initialization, marshaling across apartments, and actual Office server behavior remain untested.
 - Commit: `9bc7452f`.
+
+- Follow-up fixture assertions now verify DISPID 77, `DISPATCH_METHOD`, and the user-default LCID at the actual Invoke callback boundary. Commit: `14ccab4a`.
+- Latest Actions run `47524909457` still has both jobs at `runner_id=0`, empty runner name, and zero steps; this confirms the runner-allocation failure persists after adding the fixture.
