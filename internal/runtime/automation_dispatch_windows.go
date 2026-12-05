@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"reflect"
 	"unsafe"
+	"strings"
 	"encoding/binary"
 )
 
@@ -45,9 +46,18 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 			if argument.Reference == nil {
 				return nil, fmt.Errorf("native DISPPARAMS argument %d is ByRef but has no caller reference", i)
 			}
-			var err error
-			variant, err = argument.Reference.Read()
-			if err != nil { return nil, fmt.Errorf("read ByRef argument %d: %w", i, err) }
+			if !strings.EqualFold(strings.TrimSpace(argument.Direction), "out") {
+				var err error
+				variant, err = argument.Reference.Read()
+				if err != nil { return nil, fmt.Errorf("read ByRef argument %d: %w", i, err) }
+			} else {
+				// [out] storage is write-only on entry. Do not read stale caller
+				// state; seed a correctly typed zero value for the native cell.
+				base := argument.AutomationType
+				if base == AutomationVTEmpty { base = AutomationVTVariant }
+				variant, err = zeroAutomationByRefVariant(base)
+				if err != nil { return nil, fmt.Errorf("initialize [out] ByRef argument %d: %w", i, err) }
+			}
 		}
 		if argument.Missing {
 			variant = Missing()
@@ -148,4 +158,36 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 		if err := reference.Sync(); err != nil { result = errors.Join(result, err) }
 	}
 	return result
+}
+
+
+func zeroAutomationByRefVariant(base AutomationVARTYPE) (Variant, error) {
+    switch base {
+    case AutomationVTVariant:
+        return Empty(), nil
+    case AutomationVTBSTR:
+        return String(""), nil
+    case AutomationVTDispatch:
+        return Nothing(), nil
+    case AutomationVTI2:
+        return Integer(0), nil
+    case AutomationVTI4:
+        return Long(0), nil
+    case AutomationVTI8:
+        return LongLong(0), nil
+    case AutomationVTUI1:
+        return Byte(0), nil
+    case AutomationVTBool:
+        return Boolean(false), nil
+    case AutomationVTR4:
+        return Single(0), nil
+    case AutomationVTR8:
+        return Double(0), nil
+    case AutomationVTDate:
+        return Date(time.Time{}), nil
+    case AutomationVTCurrency:
+        return Currency(0), nil
+    default:
+        return Variant{}, fmt.Errorf("no typed zero value for ByRef VARTYPE %#x", base)
+    }
 }
