@@ -10417,3 +10417,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 新增 `BenchmarkBuildDependencyGraphDeepChain`（1,024 节点）和 `BenchmarkBuildDependencyGraphWideGraph`（1,024 个直接依赖），均启用 allocation reporting。
 - 基准代码提交：`1112e13db31ae817c7b87fb475eca895fb4ac1d7`。
 - 尚未运行基准，未记录或推测性能数字；当前 CI job 日志不可用，后续需在可运行的 Go 环境中采集 ns/op、B/op、allocs/op。
+
+
+## 2026-12-05 — Portable Automation VARIANT boundary validation
+
+- `internal/runtime/automation_value.go` 新增 `AutomationValue.Validate()`，检查 VARTYPE 与 payload 类型是否匹配、标量是否误带 SAFEARRAY bounds、SAFEARRAY modifier/payload 是否受支持，以及 bounds 描述的元素数量是否与 payload 一致。
+- 双向转换增加 128 层嵌套上限，覆盖嵌套 Variant 数组的编码与解码，避免恶意或损坏输入造成无界递归。
+- 新增 malformed payload、错误 bounds、元素数量不一致、不支持的 typed SAFEARRAY 和过深嵌套回归测试。
+- 实现提交：`8b1931d0c3d9991f43a96199471316d2f23e6558`；测试提交：`1ed5fcf94a93126ed8b6d65524f834e725c86908`。
+- Actions Run #7747（ID `47517829931`）的两个 Go 1.23 job 均失败，但返回 `steps=null`、`logs_url=null`，仍无可诊断的编译或测试输出。本轮不宣称测试通过。
+- 下一步：设计一等 Automation reference-cell adapter，为 VT_BYREF 保留稳定别名身份和事务性写回；禁止将 ByRef 简单解包为值拷贝。
