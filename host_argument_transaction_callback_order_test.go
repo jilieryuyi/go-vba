@@ -309,3 +309,100 @@ End Sub`
 		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/1/0/1", store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+
+type orderedIdentityArrayReference struct {
+	*orderedArrayReference
+}
+
+func (r *orderedIdentityArrayReference) ArgumentReferenceIdentity() string {
+	return r.location.Identity()
+}
+
+func (r *orderedIdentityArrayReference) ArrayStorageIdentity() string {
+	return r.location.Identity()
+}
+
+func TestExternalSessionDeduplicatesAliasedArrayByRefLocation(t *testing.T) {
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := arrayValue.SetArrayAt([]int64{0}, govba.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+
+	store := &conformanceStore{
+		versions: map[string]uint64{"doc:array:A1": 1},
+		arrayValues: map[string]govba.Value{"doc:array:A1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{
+			"doc:array:A1": {ElementDefault: govba.Long(0), Bounds: bounds},
+		},
+	}
+	events := make([]string, 0, 8)
+	coordinator := &orderedCoordinator{inner: &conformanceCoordinator{store: store}, events: &events}
+	location, err := govba.NewHostArgumentLocation("doc:array:A1", "opaque-array-A1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := &conformanceArrayReference{
+		conformanceReference: &conformanceReference{
+			coordinator: coordinator.inner,
+			domain: "document-1",
+			location: location,
+		},
+		metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+	}
+	alias := &orderedIdentityArrayReference{
+		orderedArrayReference: &orderedArrayReference{
+			conformanceArrayReference: base,
+			coordinator: coordinator,
+		},
+	}
+
+	session := govba.NewSession()
+	source := `Public Sub IncrementArrayAliases(ByRef firstValues() As Long, ByRef secondValues() As Long)
+    firstValues(0) = firstValues(0) + 1
+    secondValues(0) = secondValues(0) + 1
+End Sub`
+	if err := session.RegisterModule("ExternalArrayAlias", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "ExternalArrayAlias", "IncrementArrayAliases", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: alias},
+		{Value: govba.Empty(), Reference: alias},
+	})
+	if err != nil {
+		t.Fatalf("invoke aliased array procedure: %v", err)
+	}
+
+	wantEvents := []string{
+		"Begin",
+		"ReadArray:doc:array:A1",
+		"StageArray:doc:array:A1",
+		"Commit",
+		"Close",
+	}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("adapter callback order = %#v, want %#v", events, wantEvents)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	element, err := store.arrayValues["doc:array:A1"].ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _ := element.Int64()
+	if value != 12 {
+		t.Fatalf("aliased array element = %d, want 12", value)
+	}
+	if store.versions["doc:array:A1"] != 2 {
+		t.Fatalf("aliased array version = %d, want one increment", store.versions["doc:array:A1"])
+	}
+	if store.beginCalls != 1 || store.commitCalls != 1 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/1/0/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
