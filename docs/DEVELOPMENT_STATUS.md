@@ -10073,3 +10073,11 @@ Next: investigate the failing CI runner/job without assuming a code failure; the
 - The tests verify innermost ReDim allocation, caller-visible non-zero/negative bounds and element writes, alias visibility, and procedure-frame restoration.
 - No additional runtime semantics changed in this batch. CI for the preceding implementation remains unresolved because Go 1.23 workflow #7435 exposes no steps or logs.
 - Next engineering focus: audit Host array argument leases for parity with local ByRef semantics, especially unallocated arrays, aliases, and commit behavior.
+
+
+## 2026-12-05 — Automation property accessor index-name compatibility
+
+- Property-family validation now compares source-visible index parameter names case-insensitively across Get/Put/PutRef. Names are part of the named-argument contract; type/direction/ByRef/Optional/default/ParamArray checks remain in place.
+- Added mismatch rejection and case-insensitive acceptance tests.
+- Commits: `6725e359381769e127b3c02d28fbc298a9d84875` (implementation), `46f3f3582524231b43a22e704c441f23f120f486` (tests).
+- CI verification is pending runner allocation; test code is committed but not reported as executed.
