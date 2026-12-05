@@ -3585,3 +3585,48 @@ func TestHostLeaseAcquisitionPanicCleansEarlierLeasesAndPreservesCleanupFailure(
 	}
 }
 
+
+func TestAcquireHostArgumentLeasesReleaseIsIdempotentAfterFailure(t *testing.T) {
+	releaseFailure := errors.New("injected lease release failure")
+	events := []string{}
+	reference := &leaseAwareHostReference{
+		identity: "same-location",
+		value: runtime.Long(1),
+		events: &events,
+		releaseErr: releaseFailure,
+	}
+	release, err := acquireHostArgumentLeases([]hostArgumentLeaseRequest{
+		{key: "identity:same-location", reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("acquire leases: %v", err)
+	}
+	if reference.held != 1 {
+		t.Fatalf("lease held after acquisition = %d, want 1", reference.held)
+	}
+
+	firstErr := release()
+	if !errors.Is(firstErr, releaseFailure) {
+		t.Fatalf("first release error = %v, want injected failure", firstErr)
+	}
+	if reference.held != 0 {
+		t.Fatalf("lease held after first release = %d, want 0", reference.held)
+	}
+
+	// Cleanup may be reached through more than one deferred/error path.
+	// Re-entry must not call an Adapter's release callback a second time.
+	if secondErr := release(); secondErr != nil {
+		t.Fatalf("second release = %v, want nil idempotent result", secondErr)
+	}
+	if thirdErr := release(); thirdErr != nil {
+		t.Fatalf("third release = %v, want nil idempotent result", thirdErr)
+	}
+
+	want := []string{"acquire:same-location", "release:same-location"}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("Host callbacks = %#v, want %#v (release exactly once)", events, want)
+	}
+	if reference.held != 0 {
+		t.Fatalf("lease held after repeated release = %d, want 0", reference.held)
+	}
+}
