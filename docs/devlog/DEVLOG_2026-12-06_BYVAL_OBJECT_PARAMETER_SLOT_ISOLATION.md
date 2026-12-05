@@ -19,3 +19,9 @@ No local Go test execution was performed. No production runtime change is claime
 - Verify CI and inspect actionable job output.
 - Add a complementary case proving that ByVal object parameters retain the same object identity when passed into the callee, even though rebinding the local parameter does not write back.
 - Confirm the VBA UDT member-type restrictions from authoritative language documentation before modeling object fields in UDTs.
+
+## Follow-up verification
+
+- Reviewed the existing `TestInterfaceTypedByRefAndByValArgumentsPreserveReferenceSemantics` (introduced in commit `49acf8cb`). Its ByVal `Echo` path already checks that the returned interface value retains the same underlying object identity, so an additional duplicate identity-only test was not added.
+- Re-ran failed jobs for workflow run `47571501034`. Both Go 1.23 jobs failed again, but GitHub returned `steps: null` / `logs_url: null`; direct log retrieval returned `BlobNotFound`. The failure cause remains unobservable and cannot be attributed to the new test or runtime.
+- No local Go test execution was performed. Verification remains unresolved.
