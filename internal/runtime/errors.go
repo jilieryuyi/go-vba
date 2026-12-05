@@ -250,7 +250,7 @@ func MapError(err error) *RuntimeError {
 			}
 		}
 		cause := host.Cause
-		if err != host {
+		if !isDirectHost {
 			cause = err
 		}
 		return &RuntimeError{Number: number, Description: description, Source: host.Source, HelpFile: host.HelpFile, HelpContext: host.HelpContext, Cause: cause}
