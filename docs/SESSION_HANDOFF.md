@@ -7180,3 +7180,11 @@
 - 新增 `TestPublicSessionRejectsMismatchedHostArrayAliasTransactions`：ByRef/ArrayStorage identity 相同但 transaction identity 不同的两个 wrapper，在版本化快照之前被拒绝；已获取 Lease 仍正确释放，snapshot/CAS 均为 0。
 - 新测试提交 `23dcdca4bbdbaa1b097377551aa95cd2af6b329a` 对应 Run #6326（`47455886513`），Job 仍为 `runner_id=0`、`steps=[]`，未执行源码测试。
 - 下一轮继续补空/无效版本 token、CAS conflict sentinel、metadata drift 和后续写失败触发的跨 scalar/array compensation 测试。当前没有 Go 工具链，仍不能给出 gofmt/compile/test/race/vet 通过结论。
+
+
+### Public Host array version-token and CAS-conflict tests
+
+- 新增 `TestPublicSessionRejectsEmptyVersionedHostArrayToken`：通过 Session 调用验证空 token 返回可用 `errors.Is` 识别的 `ErrHostArrayVersionTokenInvalid`，且不会进入 CAS。
+- 新增 `TestPublicSessionPreservesHostArrayVersionConflictSentinel`：Host adapter 返回 `ErrHostArrayVersionConflict`，公开 Session 错误链保留 sentinel，数组值保持原样。
+- Run #6329（ID `47455993022`）对应 Job `145469478336` 仍在 Runner 分配前失败：`runner_id=0`、`steps=[]`，没有执行 Go 测试。
+- 当前 public Host Array 正向覆盖：单 wrapper 的 Lease + Versioned CAS + transaction identity；跨两个 alias wrapper 分别提供 Lease 与 Versioned CAS；transaction identity 不匹配时在版本快照前拒绝；空 token 与 CAS conflict sentinel。后续重点是 metadata drift、版本化快照与 metadata 不一致、CAS 后续写入失败的跨位置补偿，以及静态格式/编译检查。
