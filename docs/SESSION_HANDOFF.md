@@ -1,3 +1,15 @@
+## 2026-12-05 — Native pure [out] ownership semantics
+
+- Extended pure [out] ByRef initialization beyond typed zero values: native BSTR* cells are now reset to NULL after allocation, so a COM callee can assign a new BSTR without leaking an allocated empty string. IDispatch** remains NULL; scalar cells are zeroed; VARIANT cells are cleared to VT_EMPTY.
+- Added NativeAutomationByRefArgument.InitializeOutput and invoke it only for pure output storage. If the same caller reference is also passed to an [in,out] formal, the shared cell is not reset; the pre-resolved input value remains intact.
+- Added a Windows regression that asserts an [out] BSTR* starts NULL, simulates COM assigning a BSTR, and verifies caller writeback.
+- Commits: 98426a6c (native cell reset), a4b21f24 (dispatch integration), af502bfb (BSTR output regression).
+- CI remains unverified because GitHub Actions runners are not allocated; no tests have executed.
+
+Next: support and test SAFEARRAY** pure [out] initialization, then test BSTR/VARIANT/[out] writeback through the in-process IDispatch fixture and define whether failed Invoke calls should publish partial ByRef outputs.
+ 
+---
+
 ## 2026-12-05 — Windows native ParamArray and pure [out] ByRef boundary
 
 - Added a Windows/amd64 in-process IDispatch fixture case that receives the real DISPPARAMS built from a ParamArray call. It asserts native cArgs and the reverse COM VARTYPE sequence for expanded values followed by the fixed positional argument.
