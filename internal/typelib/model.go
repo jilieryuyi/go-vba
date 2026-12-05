@@ -413,9 +413,6 @@ func (l *Library) Validate() error {
 			}
 			seenSources[sourceKey] = true
 		}
-		if variable.Kind == VariableConstant && !variable.HasValue {
-			return fmt.Errorf("%s constant variable %q has no value", owner, name)
-		}
 		key := strings.ToLower(name)
 		if _, exists := seenTypes[key]; exists {
 			return fmt.Errorf("type library %q contains duplicate type %q", l.Name, name)
@@ -875,6 +872,9 @@ func validateVariables(owner string, variables []Variable, references map[string
 		case VariablePerInstance, VariableStatic, VariableConstant, VariableDispatch:
 		default:
 			return fmt.Errorf("%s variable %q has invalid VARKIND %q", owner, name, variable.Kind)
+		}
+		if variable.Kind == VariableConstant && !variable.HasValue {
+			return fmt.Errorf("%s constant variable %q has no value", owner, name)
 		}
 		key := strings.ToLower(name)
 		if _, exists := seen[key]; exists {
