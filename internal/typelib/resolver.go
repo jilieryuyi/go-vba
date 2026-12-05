@@ -99,6 +99,11 @@ func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) e
 	}
 	for typeIndex := range l.Types {
 		typ := &l.Types[typeIndex]
+		if typ.Kind == KindAlias && typ.BaseTypeLibrary != nil {
+			if _, err := l.ResolveTypeReferenceWithProvider(ctx, provider, typ.Name); err != nil {
+				return fmt.Errorf("type alias %q: %w", typ.Name, err)
+			}
+		}
 		for _, member := range typ.Members {
 			if member.InvokeKind != InvokePropertyGet && member.InvokeKind != InvokePropertyPut &&
 				member.InvokeKind != InvokePropertyPutRef {
