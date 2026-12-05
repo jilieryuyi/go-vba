@@ -10760,3 +10760,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 ### CI evidence for local and UDT fixed-string tests
 
 - Push workflow run `47537364884` (run 8137) concluded failure. Both Go 1.23 jobs returned `steps: null` and `logs_url: null`. There is no compiler or test output available, so the new tests remain unverified by CI.
+
+
+## 2026-12-05 — Forwarded fixed-string ByRef through UDT array field
+
+- Added positive-path interpreter coverage for forwarding a fixed-width String field from a UDT array element through two procedure frames.
+- Verified by assertion that `RSet` writes the expected padded value back to the original caller field.
+- Work batch: `docs/WORK_BATCH_2026-12-05_FORWARDED_UDT_ARRAY_BYREF.md`.
+- Verification is pending: no local Go execution; latest Actions jobs had no runner steps or logs.
