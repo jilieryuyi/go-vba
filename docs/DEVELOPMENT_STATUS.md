@@ -11120,3 +11120,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The interface exposes only the `index` parameter; the implementation uses `position`. The test requires the call to fail with `ErrUnsupportedArgument`, proving the AST dispatch path enforces the public interface contract rather than accepting implementation-private or arbitrary names.
 - Commit: `799fc0ed`.
 - Verification is pending; no local Go test run was performed.
+
+
+## 2026-12-06 — Optional defaults through typed interface properties
+
+- Added `TestInterfaceViewOptionalPropertyIndexDefaultIsApplied` to execute an Optional indexed Property Let/Get through a typed interface.
+- The public interface parameter is named `index`; the private implementation parameter is named `position`. Both declare the same Optional default expression, and the VBA caller omits the index on both setter and getter.
+- The test checks that the setter and getter each receive the default value, producing the expected result of 20.
+- Commit: `d3b7baa9`.
+- Verification pending; no local Go test run was performed.
