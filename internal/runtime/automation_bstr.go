@@ -30,7 +30,9 @@ func (value AutomationBSTR) String() string {
 }
 
 // Len returns the number of UTF-16 code units, not Unicode code points or bytes.
-func (value AutomationBSTR) Len() int { return len(value.Units) }
+func (value AutomationBSTR) Len() int {
+	return len(value.Units)
+}
 
 // ValidateLength checks that the payload can be represented by the ULONG
 // character count accepted by SysAllocStringLen on Windows.
@@ -67,9 +69,13 @@ func BSTRToAutomationValue(value AutomationBSTR) AutomationValue {
 // VariantToAutomationBSTR converts a VBA String Variant to counted UTF-16.
 func VariantToAutomationBSTR(value Variant) (AutomationBSTR, error) {
 	text, err := value.Text()
-	if err != nil { return AutomationBSTR{}, err }
+	if err != nil {
+		return AutomationBSTR{}, err
+	}
 	result := NewAutomationBSTR(text)
-	if err := result.ValidateLength(); err != nil { return AutomationBSTR{}, err }
+	if err := result.ValidateLength(); err != nil {
+		return AutomationBSTR{}, err
+	}
 	return result, nil
 }
 
