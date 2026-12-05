@@ -1,3 +1,13 @@
+## 2026-12-06 — ByVal snapshot of a complete UDT array element
+
+- Added `TestByValUDTArrayElementNestedMutationDoesNotWriteBack` in `internal/interpreter/udt_array_element_byval_snapshot_test.go`.
+- The complete `records(0)` UDT value is passed ByVal through a Variant parameter. Mutating the nested field in the callee should leave caller `records(0).Payload.Value` at 11 while the callee observes 111.
+- Test commit: `ec5ac097`; devlog: `docs/devlog/DEVLOG_2026-12-06_BYVAL_UDT_ARRAY_ELEMENT_SNAPSHOT.md`.
+- CI run was queued at first inspection; no local Go test execution and no passing-test claim.
+- Next: inspect CI, then add object-valued UDT field coverage to separate value-copy behavior from object identity.
+
+---
+
 ## 2026-12-06 — Mixed argument passing for nested fields in UDT array elements
 
 - Added `TestUDTArrayElementNestedFieldMixedByRefAndByVal` in `internal/interpreter/udt_array_element_nested_field_mixed_passing_test.go`.
