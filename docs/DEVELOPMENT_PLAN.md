@@ -1,3 +1,15 @@
+## 2026-12-05 — Property accessor signature validation
+
+- [x] Reject unsupported property InvokeKind values during semantic binding.
+- [x] Require a source-visible assigned-value parameter for Property Put/PutRef.
+- [x] Reject ParamArray as the assigned-value parameter.
+- [x] Preserve zero-argument Property Get support.
+- [ ] Add public registration tests for complete and partial accessor families.
+- [ ] Add end-to-end Let/Set tests for scalar, indexed, and default properties.
+- [ ] Verify with gofmt, focused tests, `go test ./...`, race detector, and `go vet ./...` on a functioning runner.
+
+---
+
 ## 2026-12-05 — Property accessor resolution
 
 - [x] Add case-insensitive lookup by member name and Automation InvokeKind.
