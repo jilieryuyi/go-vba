@@ -1,3 +1,10 @@
+## 2026-12-06 — Coordinator admission regression
+
+- [x] Add deterministic coverage for a saturated shared coordinator rejecting a Static Function before persistent Static storage is allocated.
+- [x] Verify coordinator depth and caller execution/module state remain unchanged on rejected admission.
+- Test commit: `a08f75cb`.
+- Local Go tests not executed; CI result pending.
+
 ## 2026-12-06 — Coordinator admission ordering
 
 - [x] Reserve the shared project-execution frame before allocating persistent Static-local storage.
