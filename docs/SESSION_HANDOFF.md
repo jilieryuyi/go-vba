@@ -1,3 +1,10 @@
+## 2026-12-06 — Explicit AST indexed UDT aliases across three procedure frames
+
+- The explicit AST UDT array-field test now passes the same UDT caller variable to two ByRef parameters, forwards both references through two procedures, and writes through both explicit `ast.IndexExpression` LValues in the terminal procedure.
+- The final caller-visible value verifies that the second alias still targets the original record after three frames.
+- Test commit: `bea1cb6d`. No local Go tests, gofmt, or vet were run.
+- Next: inspect the Actions run for this test commit; add an explicit AST multidimensional nested-UDT variant only if it exercises a different resolver path than the parsed nested-field alias test.
+
 ## CI observation — run `47581330004`
 
 Both Go 1.23 jobs completed as failed, but the connector exposed no steps or logs. The available record is insufficient to determine whether the failure came from source compilation/tests or runner/infrastructure. Do not infer a source defect or claim CI success; inspect Actions logs through repository UI when available.
