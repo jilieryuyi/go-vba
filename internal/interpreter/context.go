@@ -4613,6 +4613,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			c.resumeRetryContinuation = nil
 			loopContinuation := c.resumeLoopContinuation
 			c.resumeLoopContinuation = nil
+			resumeFailed := false
 			if resume.label != "" {
 				target, ok := labels[strings.ToLower(resume.label)]
 				if !ok {
@@ -4621,10 +4622,17 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				pc = target
 			} else if loopContinuation != nil {
 				c.handlerActive = false
-				if err := loopContinuation(resume.next); err != nil {
-					return err
+				if continuationErr := loopContinuation(resume.next); continuationErr != nil {
+					// Re-dispatch a fault raised while replaying a saved loop
+					// continuation through this procedure's normal On Error path.
+					err = continuationErr
+					resumeFailed = true
+					if c.resumeIndex >= 0 && c.resumeIndex < len(statements) {
+						statement = statements[c.resumeIndex]
+					}
+				} else {
+					pc = c.resumeIndex + 1
 				}
-				pc = c.resumeIndex + 1
 			} else if resume.next {
 				if len(continuation) > 0 {
 					insertAt := c.resumeIndex + 1
@@ -4645,11 +4653,13 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			} else {
 				pc = c.resumeIndex
 			}
-			if c.errState != nil {
-				c.errState.clear()
+			if !resumeFailed {
+				if c.errState != nil {
+					c.errState.clear()
+				}
+				c.handlerActive = false
+				continue
 			}
-			c.handlerActive = false
-			continue
 		}
 		var nestedContinuation *resumeContinuationError
 		if errors.As(err, &nestedContinuation) {
