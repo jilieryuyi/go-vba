@@ -411,3 +411,55 @@ func TestValidateRejectsInvalidFuncDescOptionalParameterCount(t *testing.T) {
 		t.Fatalf("Validate error = %v, want invalid optional parameter count", err)
 	}
 }
+
+
+func TestImportLibraryPreservesParamDescFlags(t *testing.T) {
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{PARAMDESC-FLAGS}", Version: "1", LCID: "0"},
+		Name: "ParameterFlags",
+		Types: []TypeDescriptor{{
+			Name: "IParameterFlags", Kind: KindInterface,
+			Members: []FunctionDescriptor{{
+				Name: "Configure", Kind: MemberMethod, InvokeKind: InvokeMethod,
+				Parameters: []ParameterDescriptor{
+					{
+						Name: "value", Type: "Long",
+						ParamFlags: ParamFlagIn | ParamFlagOut | ParamFlagOptional | ParamFlagHasDefault,
+						HasParamFlags: true, ByReference: true, Default: int32(42),
+					},
+					{
+						Name: "locale", Type: "Long",
+						ParamFlags: ParamFlagLCID | ParamFlagRetval | ParamFlagHasCustData,
+						HasParamFlags: true,
+					},
+				},
+			}},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("ImportLibrary: %v", err)
+	}
+	typ, _ := library.FindType("IParameterFlags")
+	member, ok := typ.FindMember("Configure")
+	if !ok || len(member.Parameters) != 2 {
+		t.Fatalf("Configure parameters not imported: %#v", member)
+	}
+	value := member.Parameters[0]
+	if value.ParamFlags != ParamFlagIn|ParamFlagOut|ParamFlagOptional|ParamFlagHasDefault ||
+		!value.HasParamFlags || value.Direction != DirectionInOut ||
+		!value.Optional || !value.HasDefault || value.Default != int32(42) || !value.ByReference {
+		t.Fatalf("input/output/default PARAMDESC flags not mapped: %#v", value)
+	}
+	locale := member.Parameters[1]
+	if locale.ParamFlags != ParamFlagLCID|ParamFlagRetval|ParamFlagHasCustData ||
+		!locale.HasParamFlags || !locale.IsLCID || !locale.IsRetval {
+		t.Fatalf("LCID/retval/custom-data PARAMDESC flags not preserved: %#v", locale)
+	}
+	clone := library.Clone()
+	cloned, _ := clone.Types[0].FindMember("Configure")
+	if cloned.Parameters[0].ParamFlags != value.ParamFlags ||
+		!cloned.Parameters[0].HasParamFlags ||
+		cloned.Parameters[1].ParamFlags != locale.ParamFlags {
+		t.Fatalf("clone lost PARAMDESC flags: %#v", cloned.Parameters)
+	}
+}
