@@ -73,3 +73,12 @@ Added regression coverage for scalar transaction Read failures, array transactio
 - Added a regression test with repeated identity descriptors and distinct opaque handles. It verifies one location per identity, deterministic first-argument selection, and canonical-handle reuse by all aliases.
 - Added panic injection for StageArray, Rollback, and Close. The regression test verifies all panic causes remain visible and cleanup continues through Close after Rollback panics.
 - These changes are committed, but CI still needs an allocated runner before Go formatting, compilation, tests, and vet can be considered verified.
+
+## Alias wrapper handle validation correction
+
+A follow-up review found that the descriptor preflight still rejected repeated storage identities when their wrapper-specific opaque handles differed. That made the deterministic canonical-handle selection in Begin unreachable for a real invocation, even though the lower-level Begin test passed.
+
+- Removed the contradictory preflight rejection. Storage identity remains the alias key; coordinator and domain consistency checks remain mandatory.
+- The transaction scope continues to route every alias through the canonical location selected by the first input argument.
+- Added an end-to-end interpreter invocation test with two ByRef wrappers for one Host cell and distinct opaque handles. It verifies that Begin receives one canonical handle and the aliased mutation commits once through one transaction.
+- The test is committed but has not yet been run in a functioning CI runner.
