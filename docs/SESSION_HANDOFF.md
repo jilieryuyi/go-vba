@@ -1,3 +1,13 @@
+## 2026-12-05 — Setter value parameter validation
+
+- Property Put/PutRef's final visible value parameter is now restricted to input-by-value semantics. Optional/defaulted, ByRef, [out], and [in,out] value parameters are rejected. Empty direction remains accepted for backward compatibility; [in] is accepted.
+- Regression tests cover each rejected mode and both accepted direction forms.
+- Commits: `5006d74344f7d37b42f6a3ee6e02d10f1d32b2f4`, `5d9ec04976be547307a511683f304833a1aef719`.
+- Not test-verified yet; distinguish GitHub commit acceptance from Go test execution.
+- Next: integration coverage for partial accessor families and assignment dispatch.
+
+---
+
 ## 2026-12-05 — Property accessor semantic validation
 
 - Direct semantic binding now accepts only Property Get, Property Put, and Property PutRef for property members; unknown values no longer slip through when callers bypass Type Library snapshot validation.
