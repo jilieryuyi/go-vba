@@ -1,3 +1,11 @@
+## 2026-12-05 — Successful Commit followed by Close failure
+
+- Added `TestHostProcedurePreservesCommittedHostValuesWhenCloseFails`: a Close error after successful Commit is surfaced, while the committed Host value remains published; Rollback is not attempted.
+- This pins the important distinction between Commit failure (no publication by contract), Commit panic (outcome unknown), and Close failure after successful Commit (publication succeeded; cleanup failed).
+- Tests not executed in a functioning Go runner in this workflow.
+
+---
+
 ## 2026-12-05 — Guard transaction data operations by lifecycle state
 
 - Added a shared `ensureActive` guard and applied it to Read, ReadArray, Stage, and StageArray. No adapter data operation is forwarded after a terminal state or after Close is attempted.
