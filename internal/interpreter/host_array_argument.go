@@ -82,39 +82,47 @@ func (c *EvaluationContext) validateHostArrayArgumentMetadata(parameter *ast.Par
 // Identity distinguishes projects; field validation prevents a Host adapter
 // from supplying a truncated or differently typed default for that identity.
 func equalHostUDTDeclarationShape(expected, actual runtime.Variant) bool {
-	if expected.Kind() != runtime.UserDefinedKind || actual.Kind() != runtime.UserDefinedKind {
+	if expected.Kind() != actual.Kind() {
 		return false
 	}
-	expectedName, expectedNameErr := expected.UserDefinedTypeName()
-	actualName, actualNameErr := actual.UserDefinedTypeName()
-	expectedIdentity, expectedIdentityErr := expected.UserDefinedTypeIdentity()
-	actualIdentity, actualIdentityErr := actual.UserDefinedTypeIdentity()
-	if expectedNameErr != nil || actualNameErr != nil || expectedIdentityErr != nil || actualIdentityErr != nil ||
-		!strings.EqualFold(expectedName, actualName) || expectedIdentity != actualIdentity {
-		return false
-	}
-	expectedFields, expectedFieldsErr := expected.Fields()
-	actualFields, actualFieldsErr := actual.Fields()
-	if expectedFieldsErr != nil || actualFieldsErr != nil || len(expectedFields) != len(actualFields) {
-		return false
-	}
-	actualByName := make(map[string]runtime.Variant, len(actualFields))
-	for name, value := range actualFields {
-		actualByName[normalizeIdentifier(name)] = value
-	}
-	for name, expectedField := range expectedFields {
-		actualField, ok := actualByName[normalizeIdentifier(name)]
-		if !ok || expectedField.Kind() != actualField.Kind() {
+	switch expected.Kind() {
+	case runtime.UserDefinedKind:
+		expectedName, expectedNameErr := expected.UserDefinedTypeName()
+		actualName, actualNameErr := actual.UserDefinedTypeName()
+		expectedIdentity, expectedIdentityErr := expected.UserDefinedTypeIdentity()
+		actualIdentity, actualIdentityErr := actual.UserDefinedTypeIdentity()
+		if expectedNameErr != nil || actualNameErr != nil || expectedIdentityErr != nil || actualIdentityErr != nil ||
+			!strings.EqualFold(expectedName, actualName) || expectedIdentity != actualIdentity {
 			return false
 		}
-		if expectedField.Kind() == runtime.UserDefinedKind &&
-			!equalHostUDTDeclarationShape(expectedField, actualField) {
+		expectedFields, expectedFieldsErr := expected.Fields()
+		actualFields, actualFieldsErr := actual.Fields()
+		if expectedFieldsErr != nil || actualFieldsErr != nil || len(expectedFields) != len(actualFields) {
 			return false
 		}
+		actualByName := make(map[string]runtime.Variant, len(actualFields))
+		for name, value := range actualFields { actualByName[normalizeIdentifier(name)] = value }
+		for name, expectedField := range expectedFields {
+			actualField, ok := actualByName[normalizeIdentifier(name)]
+			if !ok || !equalHostUDTDeclarationShape(expectedField, actualField) { return false }
+		}
+		return true
+	case runtime.ArrayKind:
+		expectedDefault, expectedErr := expected.ArrayElementDefault()
+		actualDefault, actualErr := actual.ArrayElementDefault()
+		if expectedErr != nil || actualErr != nil { return false }
+		return equalHostUDTDeclarationShape(expectedDefault, actualDefault)
+	default:
+		if expected.Kind() == runtime.LongKind {
+			wantName, wantIdentity, wantAnnotated := expected.EnumType()
+			gotName, gotIdentity, gotAnnotated := actual.EnumType()
+			if wantAnnotated || gotAnnotated {
+				return wantAnnotated && gotAnnotated && strings.EqualFold(wantName, gotName) && wantIdentity == gotIdentity
+			}
+		}
+		return true
 	}
-	return true
 }
-
 
 // hostArrayMetadataRequest is one Host ByRef array argument selected for the
 // declaration preflight. The index remains the caller's supplied-argument
