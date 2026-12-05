@@ -1,3 +1,11 @@
+## 2026-12-06 — Multidimensional explicit UDT array-field alias forwarding
+
+- The explicit AST UDT array-field regression now uses a 2-D fixed array with bounds `1 To 1` and `-1 To 0`.
+- Two ByRef aliases of the same UDT instance are forwarded through two procedures. The terminal procedure assigns the same multidimensional element through explicit AST `IndexExpression` lvalues; the caller checks `record.Values(1, 0)`.
+- Commits: `b71e61d2`, `1727a991`. The second commit added the missing second subscript to the direct explicit-expression read/write path.
+- No local Go tests, gofmt, or vet were run. Inspect Actions diagnostics; prior runs have failed without exposing steps/logs.
+- Next: validate that explicit AST index resolution preserves the same array element reference when the target is nested below a UDT field chain, not merely when the indexed array is the direct field of the ByRef UDT parameter.
+
 ## 2026-12-06 — Explicit AST indexed UDT aliases across three procedure frames
 
 - The explicit AST UDT array-field test now passes the same UDT caller variable to two ByRef parameters, forwards both references through two procedures, and writes through both explicit `ast.IndexExpression` LValues in the terminal procedure.
