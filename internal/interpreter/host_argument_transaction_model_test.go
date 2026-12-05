@@ -1350,3 +1350,41 @@ func TestRunMemoryHostTransactionAggregatesCommitAndCloseFailures(t *testing.T) 
 		t.Fatalf("failed Commit published staged value: got %#v, want %#v", got, want)
 	}
 }
+
+
+func TestMemoryHostOuterRollbackDiscardsReleasedNestedWrites(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{
+		"outer": 1,
+		"nested": 2,
+	})
+	tx := store.begin()
+
+	if err := tx.stage("outer", 10); err != nil {
+		t.Fatal(err)
+	}
+	savepoint, err := tx.savepoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("nested", 20); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.releaseSavepoint(savepoint); err != nil {
+		t.Fatal(err)
+	}
+
+	// Releasing a nested savepoint merges its writes into the parent
+	// transaction; it is not an independent commit boundary.
+	if got, err := tx.read("nested"); err != nil || got != 20 {
+		t.Fatalf("released nested write = %d, %v; want 20, nil", got, err)
+	}
+	if err := tx.rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := store.readAll(), map[string]int{"outer": 1, "nested": 2}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("outer rollback retained a released nested write: got %#v, want %#v", got, want)
+	}
+	if tx.state != memoryHostTransactionRolledBack {
+		t.Fatalf("outer transaction state = %s, want RolledBack", tx.state)
+	}
+}
