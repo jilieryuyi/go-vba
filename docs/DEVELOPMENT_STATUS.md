@@ -9914,3 +9914,12 @@
 - Verification: awaiting usable CI execution evidence; prior jobs have reported failure without steps/logs, so no test-pass claim is made.
 
 - Extended the chained PutRef regression to verify `Set ... = Nothing` also dispatches through Property PutRef and preserves the `Nothing` Variant rather than attempting scalar conversion. Follow-up test commit: `c73f3acb6f13b531c5240c1b2fda57b7b925bbb1`.
+
+
+## 2026-12-05 — Chained Automation property ByRef write-back
+
+- Added an end-to-end regression for passing application.Document.Item(indexValue) to an external Automation method whose TypeLib parameter is ByRef [in,out].
+- The fake host reads the caller reference, writes a new Long through DispatchReference.Write, and the test asserts that the indexed property is updated through its Property Put accessor.
+- The test also checks the dispatch sequence: one intermediate Document Property Get, one target Item Property Get, one UpdateValue method call, and one Item Property Put; both index slots retain the original index.
+- Test commit: e8adadb499722f232baaed5f026c1270a5cb95f1.
+- Verification remains pending a CI runner that actually executes Go test steps; no test-pass claim is made.
