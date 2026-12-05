@@ -210,8 +210,13 @@ func TestOptionalExternalOutParameterPreservesOmissionSemantics(t *testing.T) {
 			request, err := BuildExternalDispatchRequest(bound, slots)
 			if err != nil { t.Fatalf("build dispatch request: %v", err) }
 			argument := request.Arguments[0]
-			if !argument.Missing || argument.Value.Kind() != runtime.MissingKind || argument.Reference != nil {
-				t.Fatalf("omitted optional [out] slot = %#v, want Missing without a caller reference", argument)
+			if !argument.Missing || argument.Value.Kind() != runtime.MissingKind || argument.Reference != nil || argument.ByReference {
+				t.Fatalf("omitted optional [out] slot = %#v, want by-value Missing without a caller reference", argument)
+			}
+			layout, err := runtime.BuildAutomationDispatchParameters(request, nil)
+			if err != nil { t.Fatalf("build DISPPARAMS for omitted optional [out]: %v", err) }
+			if len(layout.Arguments) != 1 || layout.Arguments[0].Value.Kind() != runtime.MissingKind || layout.Arguments[0].ByReference {
+				t.Fatalf("omitted optional [out] DISPPARAMS = %#v", layout.Arguments)
 			}
 		})
 	}
