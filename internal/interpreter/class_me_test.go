@@ -66,3 +66,64 @@ func TestMeResolvesToActiveClassInstance(t *testing.T) {
 		t.Fatal("Me outside a class instance procedure must fail")
 	}
 }
+
+func TestClassMethodPropagatesUnhandledPropertyGetErrorToCaller(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "NestedAccessorFailure",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType,
+				Body: parseStatementsForContext(
+					"Err.Raise 735, \"nested.getter\", \"unhandled accessor failure\"\n" +
+						"Value = 99"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "ReadThroughMethod", ReturnType: longType,
+				Body: parseStatementsForContext("ReadThroughMethod = Me.Value"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New NestedAccessorFailure"))
+	if err != nil {
+		t.Fatalf("create instance: %v", err)
+	}
+	if err := ctx.DeclareVariable("probe", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("observed", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"observed = probe.ReadThroughMethod()\n" +
+			"observed = Err.Number",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("caller Resume Next should receive nested accessor failure: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("observed"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 735 {
+		t.Fatalf("Err.Number observed by caller = %v, want 735", value)
+	}
+	if ctx.errorNumber != 735 || ctx.errorDescription != "unhandled accessor failure" || ctx.errorSource != "nested.getter" {
+		t.Fatalf("nested error metadata = (%d, %q, %q), want (735, %q, %q)",
+			ctx.errorNumber, ctx.errorDescription, ctx.errorSource, "unhandled accessor failure", "nested.getter")
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("nested accessor failure leaked frames: callDepth=%d executeDepth=%d callStack=%#v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+	if !ctx.resumeNext || ctx.errorLabel != "" || ctx.handlerActive {
+		t.Fatalf("caller Resume Next state not retained: ResumeNext=%t ErrorLabel=%q HandlerActive=%t",
+			ctx.resumeNext, ctx.errorLabel, ctx.handlerActive)
+	}
+}
