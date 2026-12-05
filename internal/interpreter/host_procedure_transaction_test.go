@@ -2129,8 +2129,8 @@ func TestHostProcedureReadArrayFailureRollsBackAndCloses(t *testing.T) {
 		t.Fatalf("transaction lifecycle = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 	gotBounds, boundsErr := coordinator.arrayValues["array-A1"].ArrayBounds()
-	if boundsErr != nil || !reflect.DeepEqual(gotBounds, bounds) { t.Fatalf("array value changed after StageArray failure: %#v, %v", gotBounds, boundsErr) }
-	if !reflect.DeepEqual(coordinator.arrayMetadata["array-A1"].Bounds, bounds) { t.Fatalf("array metadata changed after StageArray failure: %#v", coordinator.arrayMetadata["array-A1"].Bounds) }
+	if boundsErr != nil || !reflect.DeepEqual(gotBounds, bounds) { t.Fatalf("array value changed after ReadArray failure: %#v, %v", gotBounds, boundsErr) }
+	if !reflect.DeepEqual(coordinator.arrayMetadata["array-A1"].Bounds, bounds) { t.Fatalf("array metadata changed after ReadArray failure: %#v", coordinator.arrayMetadata["array-A1"].Bounds) }
 }
 
 
