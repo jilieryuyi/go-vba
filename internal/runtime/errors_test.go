@@ -237,3 +237,17 @@ func TestMapErrorUnknownHostNumberDoesNotKeepNestedDescription(t *testing.T) {
 		t.Fatalf("mapped CallStack = %#v, want preserved nested frame", mapped.CallStack)
 	}
 }
+
+
+func TestMapErrorResumeWithoutErrorUsesVBAError20(t *testing.T) {
+	mapped := MapError(ErrResumeWithoutError)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != 20 || mapped.Description != "Resume without error" {
+		t.Fatalf("mapped Resume error = %+v, want VBA error 20", mapped)
+	}
+	if !errors.Is(mapped, ErrResumeWithoutError) {
+		t.Fatalf("mapped error does not preserve ErrResumeWithoutError cause: %v", mapped)
+	}
+}
