@@ -34,6 +34,20 @@ type NativeAutomationByRefArgument struct {
 }
 
 func BuildNativeAutomationByRefArgument(value AutomationValue, scope *AutomationResourceScope) (*NativeAutomationByRefArgument, error) {
+	if value.Reference == nil { return nil, fmt.Errorf("native ByRef builder requires a reference cell") }
+	initial, _, err := value.Reference.Read()
+	if err != nil { return nil, err }
+	return buildNativeAutomationByRefArgument(value, scope, &initial)
+}
+
+// BuildNativeAutomationByRefArgumentUninitialized allocates a zeroed native
+// cell without reading or marshaling the caller's current value. It is used
+// for pure [out] parameters, whose native storage is output-only on entry.
+func BuildNativeAutomationByRefArgumentUninitialized(value AutomationValue, scope *AutomationResourceScope) (*NativeAutomationByRefArgument, error) {
+	return buildNativeAutomationByRefArgument(value, scope, nil)
+}
+
+func buildNativeAutomationByRefArgument(value AutomationValue, scope *AutomationResourceScope, initial *AutomationValue) (*NativeAutomationByRefArgument, error) {
 	if scope == nil { return nil, fmt.Errorf("nil Automation resource scope") }
 	if value.VARTYPE&AutomationVTByRef == 0 || value.Reference == nil {
 		return nil, fmt.Errorf("native ByRef builder requires a VT_BYREF reference descriptor")
@@ -42,10 +56,12 @@ func BuildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 	if base != AutomationVTVariant && base != AutomationVTBSTR && base != AutomationVTDispatch && base != (AutomationVTArray|AutomationVTVariant) && !nativeAutomationByRefScalarSupported(base) {
 		return nil, fmt.Errorf("native VT_BYREF VARTYPE %#x is not supported", base)
 	}
-	initial, _, err := value.Reference.Read()
-	if err != nil { return nil, err }
-	if err := initial.Validate(); err != nil { return nil, err }
-	if base != AutomationVTVariant && initial.VARTYPE != base { return nil, fmt.Errorf("ByRef cell contains VARTYPE %#x, want %#x", initial.VARTYPE, base) }
+	if initial != nil {
+		if err := initial.Validate(); err != nil { return nil, err }
+		if base != AutomationVTVariant && initial.VARTYPE != base {
+			return nil, fmt.Errorf("ByRef cell contains VARTYPE %#x, want %#x", initial.VARTYPE, base)
+		}
+	}
 	// VARIANT is 24 bytes on Windows/amd64; scalar cells use an eight-byte
 	// allocation to cover the largest supported scalar payload.
 	size := uintptr(8)
@@ -57,16 +73,13 @@ func BuildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 		return nil, fmt.Errorf("CoTaskMemAlloc returned NULL")
 	}
 	result := &NativeAutomationByRefArgument{cell:value.Reference, base:base, pointer:pointer, variantCell:base == AutomationVTVariant, scope:scope}
-	if base != AutomationVTVariant { clear(unsafe.Slice((*byte)(unsafe.Pointer(pointer)), int(size))) }
-	if result.variantCell {
-		// CoTaskMemAlloc does not promise zeroed memory. Initialize the VARIANT
-		// header to VT_EMPTY before VariantClear or payload marshalling.
-		clear(unsafe.Slice((*byte)(unsafe.Pointer(pointer)), int(size)))
-	}
-	if err := result.writeNative(initial); err != nil {
-		if result.variantCell { _ = result.clearVariantCell() }
-		procCoTaskMemFree.Call(pointer)
-		return nil, err
+	clear(unsafe.Slice((*byte)(unsafe.Pointer(pointer)), int(size)))
+	if initial != nil {
+		if err := result.writeNative(*initial); err != nil {
+			if result.variantCell { _ = result.clearVariantCell() }
+			procCoTaskMemFree.Call(pointer)
+			return nil, err
+		}
 	}
 	if _, err := scope.Own(result.Close); err != nil {
 		_ = result.Close()
