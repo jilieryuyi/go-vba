@@ -164,3 +164,10 @@ The scalar transaction adapter currently wraps the public reference in a narrow 
 Until a capability-preserving composite adapter is implemented, the public adapter now rejects transaction-descriptor references that also implement `HostArgumentLease`, `VersionedHostArgumentReference`, or `HostArgumentTransactionIdentity`. It does not silently drop those capabilities. The transaction location identity remains the canonical identity exposed by the transaction wrapper.
 
 This guard is deliberately conservative: it prevents a transaction-enabled reference from accidentally bypassing lease acquisition or optimistic concurrency checks. Supporting these combinations requires an adapter representation that preserves each optional capability without falsely advertising capabilities that the underlying reference does not implement.
+
+
+## 18. Coordinator identity is a preflight snapshot
+
+The public adapter samples `Coordinator.Identity()` while validating the transaction descriptor and stores the normalized value in the runtime descriptor. The runtime coordinator adapter's `Identity()` method returns that stored value; it does not call back into the public coordinator.
+
+This keeps coordinator identity stable for the invocation and guarantees that one descriptor snapshot does not invoke an adapter callback again during later coordinator negotiation. It also prevents a stateful or panicking public identity callback from changing the coordinator identity after preflight.
