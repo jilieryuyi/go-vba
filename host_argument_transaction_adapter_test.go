@@ -196,3 +196,48 @@ func TestPublicHostTransactionAdapterRejectsUnpreservedOptionalCapabilities(t *t
 		})
 	}
 }
+
+type bridgeCoordinatorIdentityPanic struct { calls int }
+func (c *bridgeCoordinatorIdentityPanic) Identity() string {
+	c.calls++
+	panic("coordinator identity failure")
+}
+func (*bridgeCoordinatorIdentityPanic) Begin(context.Context, string, []HostArgumentLocation) (HostArgumentTransaction, error) {
+	return externalTransaction{}, nil
+}
+
+func TestPublicHostTransactionAdapterCachesCoordinatorIdentityPanic(t *testing.T) {
+	location, err := NewHostArgumentLocation("sheet!A1", "opaque")
+	if err != nil { t.Fatal(err) }
+	coordinator := &bridgeCoordinatorIdentityPanic{}
+	reference := &externalTransactionReference{coordinator: coordinator, domain: "workbook", location: location}
+	adapted, err := adaptPublicHostArgumentReference(reference)
+	if err != nil { t.Fatalf("adapt reference: %v", err) }
+	provider := adapted.(runtime.HostArgumentTransactionReference)
+	for i := 0; i < 2; i++ {
+		_, descriptorErr := provider.HostArgumentTransactionDescriptor()
+		if !errors.Is(descriptorErr, ErrInvalidHostArgumentTransaction) {
+			t.Fatalf("descriptor error = %v, want ErrInvalidHostArgumentTransaction", descriptorErr)
+		}
+	}
+	if coordinator.calls != 1 {
+		t.Fatalf("coordinator identity callback count = %d, want 1", coordinator.calls)
+	}
+}
+
+func TestPublicHostTransactionAdapterRejectsTypedNilOpaqueHandle(t *testing.T) {
+	location, err := NewHostArgumentLocation("sheet!A1", "valid")
+	if err != nil { t.Fatal(err) }
+	var typedNil *struct{ id string }
+	reference := &externalTransactionReference{
+		coordinator: bridgeInvalidCoordinator{identity: "coordinator"},
+		domain: "workbook",
+		location: HostArgumentLocation{identity: location.Identity(), handle: typedNil},
+	}
+	adapted, err := adaptPublicHostArgumentReference(reference)
+	if err != nil { t.Fatalf("adapt reference: %v", err) }
+	_, err = adapted.(runtime.HostArgumentTransactionReference).HostArgumentTransactionDescriptor()
+	if !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("descriptor error = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
+}
