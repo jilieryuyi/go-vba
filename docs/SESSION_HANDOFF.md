@@ -9173,3 +9173,16 @@ Next: audit conflicting duplicate Type Library identities and cancellation behav
 - CI run `47508987383` failed without job steps or logs (`steps=null`, `logs_url=null`). No test pass or source failure is claimed.
 
 Next: test cancellation and duplicate identities returned by transitive providers, then implement the host-neutral TYPEATTR/FUNCDESC/IMPLTYPEFLAGS import builder.
+
+
+## 2026-12-05 — Host-neutral Type Library import builder
+
+- Added `ImportLibrary(LibraryDescriptor)` to map host-supplied TYPEATTR/FUNCDESC/PARAMDESC/IMPLTYPEFLAGS projections into a validated, cloned Type Library snapshot. This package performs no COM, Windows registry, or Office calls.
+- The normalized model now preserves full implemented-interface relationships and Default/Source/Restricted/DefaultVTable flags, including interface inheritance. CoClass-only flags are rejected on other type kinds; unknown IMPLTYPEFLAGS bits are rejected.
+- Importer preserves member DISPIDs/invocation kinds, parameter direction/ByRef/optional/default/retval/LCID/ParamArray, explicit external type-library qualifiers, help strings, hidden/restricted metadata, and constants.
+- Provider-aware validation resolves imported implemented-interface targets to Interface/Dispatch types. Clone isolation covers external identity pointers.
+- Tests cover method/parameter mapping, default/source flags, interface inheritance, wrong target kind, duplicate defaults, undeclared libraries, unknown flag bits, and clone isolation.
+- Main commits: model `9b0e0410`; validation `c4d0140f`; resolver `8722b8c5`; importer `8a3bb246`; tests `24f2fe60`; inheritance `aae3cbe7`; regressions `7384133a`, `945e6605`; unknown flags `1f40894c`, `6d9b9a93`.
+- Latest Actions run `47509448488` failed without step or log details (`steps=null`, `logs_url=null`). No test pass or source failure is claimed.
+
+Next: model VARDESC variables/constants explicitly, add alias import fixtures, and expand FUNCDESC parameter/retval round-trip coverage. Keep actual COM acquisition in a separate Windows adapter.
