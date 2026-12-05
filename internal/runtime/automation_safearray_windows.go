@@ -3,7 +3,6 @@
 package runtime
 
 import (
-	"encoding/binary"
 	"fmt"
 	"runtime"
 	"syscall"
@@ -199,5 +198,3 @@ func (array *NativeAutomationSafeArray) Close() error {
 // NativeSAFEARRAYBoundSize reports the Windows SAFEARRAYBOUND ABI size.
 func NativeSAFEARRAYBoundSize() uintptr { return unsafe.Sizeof(nativeSAFEARRAYBOUND{}) }
 
-// Keep binary imported here to make the ABI element payload assumptions explicit.
-var _ = binary.LittleEndian
