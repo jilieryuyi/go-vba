@@ -52,6 +52,10 @@ type DispatchArgument struct {
 	IsRetval                      bool
 	IsParamArray                  bool
 	Reference                     DispatchReference
+	// AutomationType optionally declares the COM base VARTYPE for a ByRef
+	// argument. Zero means infer it from Value; VT_VARIANT permits replacement
+	// of the complete Variant payload by the Automation server.
+	AutomationType                AutomationVARTYPE
 }
 
 // DispatchRequest is the host-neutral invocation descriptor passed to an
