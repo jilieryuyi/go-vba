@@ -1,0 +1,180 @@
+package govba
+
+import (
+	"fmt"
+	"reflect"
+
+	"github.com/jilieryuyi/go-vba/internal/interpreter"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+// HostArgumentReference exposes a host-owned value to a VBA ByRef parameter.
+// Read and Write must address the same logical storage location.
+type HostArgumentReference interface {
+	Read() (Value, error)
+	Write(Value) error
+}
+
+// HostArgumentReferenceIdentity optionally identifies aliases of one host
+// storage location. Equal non-empty identities require interchangeable
+// Read/Write semantics and must remain stable for the duration of a call.
+type HostArgumentReferenceIdentity interface {
+	ArgumentReferenceIdentity() string
+}
+
+// HostArgumentLease optionally protects a host location for the complete
+// ByRef invocation, including read, VBA execution, write-back and compensation.
+// A successful acquisition must return a non-nil release function.
+type HostArgumentLease interface {
+	AcquireArgumentLease() (func() error, error)
+}
+
+// HostArgumentTransactionIdentity identifies the concrete lock/version domain
+// shared by lease and versioned-reference wrappers for one logical location.
+type HostArgumentTransactionIdentity interface {
+	HostArgumentTransactionIdentity() string
+}
+
+// VersionedHostArgumentReference adds optimistic concurrency to a scalar
+// host-owned ByRef location. CompareAndWrite must be failure-atomic: any
+// non-nil error guarantees that this call did not modify the location.
+type VersionedHostArgumentReference interface {
+	HostArgumentReference
+	ReadWithVersion() (Value, string, error)
+	CompareAndWrite(expectedVersion string, value Value) (newVersion string, err error)
+}
+
+// HostProcedureArgument supplies one argument to
+// Session.InvokePublicProcedureWithHostArguments. Reference is required for a
+// non-Missing ByRef parameter.
+type HostProcedureArgument struct {
+	Name      string
+	Value     Value
+	Reference HostArgumentReference
+}
+
+type publicHostArgumentReference struct {
+	reference HostArgumentReference
+}
+
+func (r *publicHostArgumentReference) Read() (runtime.Variant, error) {
+	value, err := r.reference.Read()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	return value.inner.Clone(), nil
+}
+
+func (r *publicHostArgumentReference) Write(value runtime.Variant) error {
+	return r.reference.Write(Value{inner: value.Clone()})
+}
+
+type publicHostArgumentIdentityAdapter struct {
+	runtime.ArgumentReference
+	identity HostArgumentReferenceIdentity
+}
+
+func (r *publicHostArgumentIdentityAdapter) ArgumentReferenceIdentity() string {
+	return r.identity.ArgumentReferenceIdentity()
+}
+
+type publicHostArgumentTransactionAdapter struct {
+	runtime.ArgumentReference
+	identity HostArgumentTransactionIdentity
+}
+
+func (r *publicHostArgumentTransactionAdapter) HostArgumentTransactionIdentity() string {
+	return r.identity.HostArgumentTransactionIdentity()
+}
+
+type publicHostArgumentLeaseAdapter struct {
+	runtime.ArgumentReference
+	lease HostArgumentLease
+}
+
+func (r *publicHostArgumentLeaseAdapter) AcquireArgumentLease() (func() error, error) {
+	return r.lease.AcquireArgumentLease()
+}
+
+type publicVersionedHostArgumentAdapter struct {
+	runtime.ArgumentReference
+	versioned VersionedHostArgumentReference
+}
+
+func (r *publicVersionedHostArgumentAdapter) ReadWithVersion() (runtime.Variant, string, error) {
+	value, version, err := r.versioned.ReadWithVersion()
+	if err != nil {
+		return runtime.Variant{}, version, err
+	}
+	return value.inner.Clone(), version, nil
+}
+
+func (r *publicVersionedHostArgumentAdapter) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
+	return r.versioned.CompareAndWrite(expected, Value{inner: value.Clone()})
+}
+
+func adaptPublicHostArgumentReference(reference HostArgumentReference) runtime.ArgumentReference {
+	var adapted runtime.ArgumentReference = &publicHostArgumentReference{reference: reference}
+	if identity, ok := reference.(HostArgumentReferenceIdentity); ok {
+		adapted = &publicHostArgumentIdentityAdapter{ArgumentReference: adapted, identity: identity}
+	}
+	if transaction, ok := reference.(HostArgumentTransactionIdentity); ok {
+		adapted = &publicHostArgumentTransactionAdapter{ArgumentReference: adapted, identity: transaction}
+	}
+	if versioned, ok := reference.(VersionedHostArgumentReference); ok {
+		adapted = &publicVersionedHostArgumentAdapter{ArgumentReference: adapted, versioned: versioned}
+	}
+	if lease, ok := reference.(HostArgumentLease); ok {
+		adapted = &publicHostArgumentLeaseAdapter{ArgumentReference: adapted, lease: lease}
+	}
+	return adapted
+}
+
+func isNilPublicHostArgumentReference(reference HostArgumentReference) bool {
+	if reference == nil {
+		return true
+	}
+	value := reflect.ValueOf(reference)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
+}
+
+// InvokePublicProcedureWithHostArguments invokes a public standard-module
+// procedure while preserving host-owned ByRef references. The returned slice
+// contains final argument values and retains the original reference objects.
+// Session operations must be serialized by the embedding application.
+func (s *Session) InvokePublicProcedureWithHostArguments(moduleName, procedureName string, supplied []HostProcedureArgument) (Value, []HostProcedureArgument, error) {
+	updated := append([]HostProcedureArgument(nil), supplied...)
+	if s == nil || s.context == nil {
+		return Value{}, updated, fmt.Errorf("govba: nil session")
+	}
+
+	internal := make([]interpreter.HostCallArgument, len(supplied))
+	for i, argument := range supplied {
+		if argument.Reference != nil && isNilPublicHostArgumentReference(argument.Reference) {
+			return Value{}, updated, fmt.Errorf("govba: argument %d has a typed-nil Host reference", i+1)
+		}
+		internal[i] = interpreter.HostCallArgument{
+			Name: argument.Name,
+			Value: argument.Value.inner.Clone(),
+		}
+		if argument.Reference != nil {
+			internal[i].Reference = adaptPublicHostArgumentReference(argument.Reference)
+		}
+	}
+
+	value, committed, err := s.context.InvokePublicProcedureWithHostArguments(moduleName, procedureName, internal)
+	for i := range updated {
+		if i < len(committed) {
+			updated[i].Value = Value{inner: committed[i].Value.Clone()}
+		}
+	}
+	if err != nil {
+		return Value{}, updated, err
+	}
+	return Value{inner: value.Clone()}, updated, nil
+}
