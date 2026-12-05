@@ -11228,3 +11228,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `internal/runtime/object_identity_chain_test.go` for nested aliases, cycles, and excessive chain depth.
 - Commits: `2535c426` (runtime fix), `0ca07241` (regression tests), `DEVLOG_2026-12-06_NESTED_OBJECT_IDENTITY.md` (implementation record).
 - Verification pending: prior Actions jobs have failed before runner allocation (runner ID 0, zero steps). No local Go test execution is claimed.
+
+
+## 2026-12-06 — Interface array identity through ByRef
+
+- Reviewed the existing array-element l-value path in `internal/interpreter/lvalue.go`: typed element proxies retain the declared object type/project identity and route writes through `variable.assignValue`, which applies Set validation and interface projection before storage.
+- Added `internal/interpreter/interface_array_byref_identity_test.go`. The test stores concrete instances in an interface-typed array, verifies `Is` against concrete references, passes an element ByRef to an interface-typed parameter, replaces the reference, and verifies the updated identity and interface dispatch result.
+- No runtime change was needed for this path after inspection; this commit establishes a cross-feature regression for the existing implementation.
+- Commits: `ae220bc7` (initial regression), `ca03c40b` (fixture conversion), `018d5d64` (helper cleanup), `c9fdbf5b` (development log).
+- Verification pending: CI runner allocation remains unavailable in recent runs; the new test has not been compiled or executed.
