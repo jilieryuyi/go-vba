@@ -24,6 +24,13 @@ func (m HostArrayArgumentMetadata) Clone() HostArrayArgumentMetadata {
 	return m
 }
 
+// Validate checks the public Host array declaration metadata before an
+// adapter exposes it to a VBA invocation. Bounds are inclusive; an empty
+// Bounds slice is valid only for an unallocated dynamic array.
+func (m HostArrayArgumentMetadata) Validate() error {
+	return m.toRuntime().Validate()
+}
+
 func (m HostArrayArgumentMetadata) toRuntime() runtime.ArrayArgumentMetadata {
 	bounds := make([]runtime.ArrayBound, len(m.Bounds))
 	for i, bound := range m.Bounds {
