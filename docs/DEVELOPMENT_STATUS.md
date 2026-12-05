@@ -10706,3 +10706,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 - Added a regression test proving that LSet byte reinterpretation preserves both the destination record identity and nested UDT declaration identity while updating nested field values.
 - Test commit: `85c6b5f`. This is Runtime-level coverage only; source-level `LSet` syntax and execution are not yet implemented. Test execution remains unverified pending usable CI logs.
+
+## 2026-12-05 — Source-level UDT LSet integration
+
+- Added `ast.LSetStatement` and parser support for `LSet target = source`, including nested/member l-values.
+- Added interpreter dispatch for UDT values: resolve the destination storage cell, resolve explicit layouts by declaration identity, invoke `LSetVBAUDTValue`, and write the updated destination back. This path deliberately errors for non-UDT values for now; fixed-length String LSet is not implemented yet.
+- Added parser tests for identifier and member-expression forms, plus an interpreter integration test that parses and executes VBA source and checks byte reinterpretation and destination identity preservation.
+- Commits: AST `fcd5641`, parser `1c0108c`, parser tests `98bf272`, interpreter `781e2d8`, execution test `c228e8b`. Test execution remains unverified until CI supplies usable step/log data.
