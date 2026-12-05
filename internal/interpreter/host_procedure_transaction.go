@@ -1,0 +1,182 @@
+package interpreter
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+type hostArgumentTransactionScope struct {
+	transaction runtime.HostArgumentTransaction
+	locations map[int]runtime.HostArgumentTransactionLocation
+	closed bool
+	committed bool
+}
+
+func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int) (map[int]runtime.HostArgumentTransactionDescriptor, error) {
+	descriptors := make(map[int]runtime.HostArgumentTransactionDescriptor)
+	var coordinatorID, domain string
+	var locationByIdentity = make(map[string]runtime.HostArgumentTransactionLocation)
+	hasTransaction := false
+	for inputIndex, parameterIndex := range positions {
+		if parameterIndex < 0 || parameterIndex >= len(parameters) || parameters[parameterIndex] == nil ||
+			parameters[parameterIndex].Passing != ast.ByRef || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+			continue
+		}
+		reference := supplied[inputIndex].Reference
+		if isNilHostArgumentReference(reference) {
+			continue
+		}
+		provider, ok := reference.(runtime.HostArgumentTransactionReference)
+		if !ok {
+			if hasTransaction {
+				return nil, fmt.Errorf("%w: every ByRef location in a Host transaction invocation must provide a transaction descriptor", ErrUnsupportedArgument)
+			}
+			continue
+		}
+		descriptor, err := sampleHostArgumentTransactionDescriptor(provider)
+		if err != nil {
+			return nil, fmt.Errorf("sample Host transaction descriptor for argument %d: %w", inputIndex+1, err)
+		}
+		if descriptor.Coordinator == nil || descriptor.CoordinatorID == "" || descriptor.DomainIdentity == "" ||
+			descriptor.Location.Identity == "" || descriptor.Location.Handle == nil {
+			return nil, fmt.Errorf("%w: incomplete Host transaction descriptor for argument %d", ErrUnsupportedArgument, inputIndex+1)
+		}
+		if len(parameters[parameterIndex].Dimensions) != 0 || parameters[parameterIndex].IsArray {
+			return nil, fmt.Errorf("%w: Host array transaction descriptors require the combined array transaction contract", ErrUnsupportedArgument)
+		}
+		if !hasTransaction {
+			hasTransaction = true
+			coordinatorID, domain = descriptor.CoordinatorID, descriptor.DomainIdentity
+		} else if descriptor.CoordinatorID != coordinatorID || descriptor.DomainIdentity != domain {
+			return nil, fmt.Errorf("%w: one VBA invocation cannot span multiple Host transaction coordinators or domains", ErrUnsupportedArgument)
+		}
+		if previous, exists := locationByIdentity[descriptor.Location.Identity]; exists {
+			if previous.Handle != descriptor.Location.Handle {
+				return nil, fmt.Errorf("%w: aliased Host transaction location %q has inconsistent opaque handles", ErrUnsupportedArgument, descriptor.Location.Identity)
+			}
+		} else {
+			locationByIdentity[descriptor.Location.Identity] = descriptor.Location
+		}
+		descriptors[inputIndex] = descriptor
+	}
+	if hasTransaction {
+		for inputIndex, parameterIndex := range positions {
+			if parameterIndex >= 0 && parameterIndex < len(parameters) && parameters[parameterIndex] != nil &&
+				parameters[parameterIndex].Passing == ast.ByRef && supplied[inputIndex].Value.Kind() != runtime.MissingKind {
+				if _, ok := descriptors[inputIndex]; !ok {
+					return nil, fmt.Errorf("%w: ByRef argument %d is outside the declared Host transaction", ErrUnsupportedArgument, inputIndex+1)
+				}
+			}
+		}
+	}
+	return descriptors, nil
+}
+
+func sampleHostArgumentTransactionDescriptor(provider runtime.HostArgumentTransactionReference) (descriptor runtime.HostArgumentTransactionDescriptor, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = &HostArgumentCapabilityPanicError{Capability: "transaction descriptor", Value: recovered}
+		}
+	}()
+	return provider.HostArgumentTransactionDescriptor()
+}
+
+func beginHostArgumentTransaction(descriptors map[int]runtime.HostArgumentTransactionDescriptor) (*hostArgumentTransactionScope, error) {
+	if len(descriptors) == 0 {
+		return nil, nil
+	}
+	byIdentity := make(map[string]runtime.HostArgumentTransactionLocation, len(descriptors))
+	var coordinator runtime.HostArgumentTransactionCoordinator
+	var domain string
+	for _, descriptor := range descriptors {
+		coordinator = descriptor.Coordinator
+		domain = descriptor.DomainIdentity
+		byIdentity[descriptor.Location.Identity] = descriptor.Location
+	}
+	identities := make([]string, 0, len(byIdentity))
+	for identity := range byIdentity {
+		identities = append(identities, identity)
+	}
+	sort.Strings(identities)
+	locations := make([]runtime.HostArgumentTransactionLocation, 0, len(identities))
+	for _, identity := range identities {
+		locations = append(locations, byIdentity[identity])
+	}
+	tx, err := callHostTransactionBegin(coordinator, domain, locations)
+	if err != nil {
+		return nil, fmt.Errorf("begin Host ByRef transaction: %w", err)
+	}
+	if tx == nil {
+		return nil, fmt.Errorf("%w: Host transaction coordinator returned nil transaction", ErrUnsupportedArgument)
+	}
+	scope := &hostArgumentTransactionScope{transaction: tx, locations: make(map[int]runtime.HostArgumentTransactionLocation, len(descriptors))}
+	for inputIndex, descriptor := range descriptors {
+		scope.locations[inputIndex] = descriptor.Location
+	}
+	return scope, nil
+}
+
+func callHostTransactionBegin(coordinator runtime.HostArgumentTransactionCoordinator, domain string, locations []runtime.HostArgumentTransactionLocation) (tx runtime.HostArgumentTransaction, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("Host transaction Begin panicked: %v", recovered)
+		}
+	}()
+	return coordinator.Begin(context.Background(), domain, locations)
+}
+
+func (s *hostArgumentTransactionScope) read(inputIndex int) (value runtime.Variant, err error) {
+	location, ok := s.locations[inputIndex]
+	if !ok { return runtime.Variant{}, fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
+	defer func() {
+		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Read panicked: %v", recovered) }
+	}()
+	value, err = s.transaction.Read(context.Background(), location)
+	if err == nil { value = value.Clone() }
+	return value, err
+}
+
+func (s *hostArgumentTransactionScope) stage(inputIndex int, value runtime.Variant) (err error) {
+	location, ok := s.locations[inputIndex]
+	if !ok { return fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
+	defer func() {
+		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Stage panicked: %v", recovered) }
+	}()
+	return s.transaction.Stage(context.Background(), location, value.Clone())
+}
+
+func (s *hostArgumentTransactionScope) commit() (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Commit panicked: %v", recovered) }
+	}()
+	if err = s.transaction.Commit(context.Background()); err == nil { s.committed = true }
+	return err
+}
+
+func (s *hostArgumentTransactionScope) rollback() (err error) {
+	if s == nil || s.committed || s.closed { return nil }
+	defer func() {
+		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Rollback panicked: %v", recovered) }
+	}()
+	return s.transaction.Rollback(context.Background())
+}
+
+func (s *hostArgumentTransactionScope) close() (err error) {
+	if s == nil || s.closed { return nil }
+	s.closed = true
+	defer func() {
+		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Close panicked: %v", recovered) }
+	}()
+	return s.transaction.Close()
+}
+
+func (s *hostArgumentTransactionScope) finish(primary error) error {
+	if s == nil { return primary }
+	rollbackErr := s.rollback()
+	closeErr := s.close()
+	return errors.Join(primary, rollbackErr, closeErr)
+}
