@@ -106,12 +106,15 @@ func VariantToAutomationValue(value Variant) (AutomationValue, error) {
 		if err != nil { return AutomationValue{}, err }
 		items := make([]AutomationValue, len(elements))
 		for i := range elements {
-			items[i], err = VariantToAutomationValue(elements[i])
+			items[i], err = variantToAutomationValue(elements[i], depth+1)
 			if err != nil { return AutomationValue{}, fmt.Errorf("Automation array element %d: %w", i, err) }
 		}
 		out.Value = items
 	default:
 		return AutomationValue{}, fmt.Errorf("VBA subtype %d has no supported Automation representation", value.Kind())
+	}
+	if err := out.Validate(); err != nil {
+		return AutomationValue{}, err
 	}
 	return out, nil
 }
@@ -122,6 +125,9 @@ func VariantToAutomationValue(value Variant) (AutomationValue, error) {
 func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 	if value.VARTYPE&AutomationVTByRef != 0 {
 		return Variant{}, fmt.Errorf("ByRef Automation values require an explicit reference adapter")
+	}
+	if err := value.Validate(); err != nil {
+		return Variant{}, err
 	}
 	if value.VARTYPE&AutomationVTArray != 0 {
 		if value.VARTYPE != AutomationVTArray|AutomationVTVariant {
