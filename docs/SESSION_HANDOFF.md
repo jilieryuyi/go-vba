@@ -1,3 +1,11 @@
+## 2026-12-05 — Transaction data-operation guards
+
+- Read, ReadArray, Stage, and StageArray now require an Active transaction scope and reject calls after any terminal transition or Close attempt.
+- Added `TestHostArgumentTransactionScopeRejectsAccessAfterClose` to assert local rejection and no adapter staging after Close.
+- Verify Go 1.23 tests once GitHub Actions provides a runner; do not treat the regression test as executed yet.
+
+---
+
 ## 2026-12-05 — Host transaction state machine
 
 - `hostArgumentTransactionScope` now uses explicit Active, CommitAttempted, Committed, RolledBack, and BeginFailed states. The once-only Close guard is separate so closing preserves the terminal outcome.
