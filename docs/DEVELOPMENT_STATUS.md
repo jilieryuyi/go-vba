@@ -9692,3 +9692,8 @@
 - Added parsed VBA regression for passing the same caller variable to two external [out] ByRef parameters.
 - The adapter sees a shared DispatchReferenceIdentity; a write through one parameter is immediately visible through the other, and the final caller value reflects the last write.
 - CI execution remains unverified because the runner job currently fails before executing steps.
+## 2026-12-05 — Mixed [in,out]/[out] ByRef aliases
+
+- Added parsed-source regression passing one VBA variable to both [in,out] and [out] parameters.
+- [in,out] receives the initial value, [out] receives Empty, both references retain shared identity, and writes remain visible through either alias.
+- CI remains unverified because the Go 1.23 job fails before runner steps.
