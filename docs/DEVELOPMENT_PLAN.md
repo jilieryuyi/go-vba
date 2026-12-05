@@ -1,3 +1,13 @@
+## 2026-12-06 — Procedure parameter signature validation
+
+- [x] Reject case-insensitive duplicate parameter names at runtime declaration validation.
+- [x] Reject a default expression on ParamArray declarations.
+- [x] Add regression tests for duplicate required names, duplicate Optional names, and defaulted ParamArray.
+- [ ] Run focused interpreter tests, `go test ./...`, race detector, and `go vet ./...` on a functioning Go 1.23 runner.
+- [ ] Investigate Actions jobs returning failure without steps/log URLs.
+
+---
+
 ## 2026-12-05 — Mixed multi-index ByRef/value semantics
 
 - [x] Verify a declared ByRef index retains its caller reference.
