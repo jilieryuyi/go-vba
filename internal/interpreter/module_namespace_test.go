@@ -458,3 +458,72 @@ func TestPublicModuleDynamicArrayWorksAcrossModuleExecution(t *testing.T) {
 		t.Fatalf("cross-module Public array element after Erase/ReDim = %v, want 9", value)
 	}
 }
+
+
+func TestOptionCompareIsIsolatedAcrossNestedModuleCalls(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Compare: semantic.CompareBinary})
+	booleanType := &ast.TypeReference{Name: "Boolean"}
+	makeOptions := func(mode string) []*ast.OptionStatement {
+		return []*ast.OptionStatement{{Name: "Compare", Value: parseExpressionForContext(mode)}}
+	}
+	textModule := &ast.Module{
+		Name:    "TextCompareModule",
+		Kind:    ast.StandardModule,
+		Options: makeOptions("Text"),
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "LocalTextEqual", ReturnType: booleanType,
+				Body: parseStatementsForContext(`LocalTextEqual = ("Alpha" = "alpha")`),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "CallBinaryModule", ReturnType: booleanType,
+				Body: parseStatementsForContext(`CallBinaryModule = BinaryCompareModule.LocalBinaryEqual()`),
+			},
+		},
+	}
+	binaryModule := &ast.Module{
+		Name:    "BinaryCompareModule",
+		Kind:    ast.StandardModule,
+		Options: makeOptions("Binary"),
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "LocalBinaryEqual", ReturnType: booleanType,
+				Body: parseStatementsForContext(`LocalBinaryEqual = ("Alpha" = "alpha")`),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "CallTextModule", ReturnType: booleanType,
+				Body: parseStatementsForContext(`CallTextModule = TextCompareModule.LocalTextEqual()`),
+			},
+		},
+	}
+	for _, module := range []*ast.Module{textModule, binaryModule} {
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatalf("register %s: %v", module.Name, err)
+		}
+	}
+	assertBoolean := func(expression string, want bool) {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s: %v", expression, err)
+		}
+		actual, err := value.Bool()
+		if err != nil || actual != want {
+			t.Fatalf("%s = %v, %v; want %v", expression, actual, err, want)
+		}
+	}
+	// Each procedure must use its declaring module's comparison mode.
+	assertBoolean("TextCompareModule.LocalTextEqual()", true)
+	assertBoolean("BinaryCompareModule.LocalBinaryEqual()", false)
+	// Nested calls must not overwrite the caller's comparison mode.
+	assertBoolean("TextCompareModule.CallBinaryModule()", false)
+	assertBoolean("BinaryCompareModule.CallTextModule()", true)
+	// Root evaluation must retain the context's original Binary mode.
+	value, err := ctx.Evaluate(parseExpressionForContext(`"Alpha" = "alpha"`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if equal, _ := value.Bool(); equal {
+		t.Fatal("project-root comparison inherited a module's Text mode")
+	}
+}
