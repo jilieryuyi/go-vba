@@ -1727,6 +1727,12 @@ func TestHostArgumentTransactionScopeEnforcesTerminalStateTransitions(t *testing
 	if err := scope.close(); err != nil { t.Fatalf("first Close: %v", err) }
 	if err := scope.close(); err != nil { t.Fatalf("repeated Close should be idempotent: %v", err) }
 	if coordinator.closeCalls != 1 { t.Fatalf("Close calls = %d, want 1", coordinator.closeCalls) }
+
+	closedScope := &hostArgumentTransactionScope{ctx: context.Background(), transaction: tx}
+	if err := closedScope.close(); err != nil { t.Fatalf("close active scope: %v", err) }
+	if err := closedScope.commit(); err == nil || !strings.Contains(err.Error(), "invalid in state") {
+		t.Fatalf("Commit after Close error = %v, want invalid-state error", err)
+	}
 }
 
 func TestHostProcedureClosesPartiallyInitializedTransactionWhenBeginReturnsError(t *testing.T) {
