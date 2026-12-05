@@ -1002,6 +1002,7 @@ func TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope(t *testing.T)
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			&ast.ConstantDeclaration{Name: "MaxRows", Value: integer("12")},
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Limits", Members: []*ast.EnumMember{{Name: "Max", Value: integer("20")}}},
 			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Child"},
 			&ast.UserTypeDeclaration{
 				Access: ast.PublicAccess,
@@ -1024,6 +1025,18 @@ func TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope(t *testing.T)
 						Type: &ast.TypeReference{Name: "Child"},
 						IsArray: true,
 						Dimensions: []*ast.ArrayBound{{Upper: integer("4")}},
+					},
+					{
+						Name: "EnumItems",
+						Type: &ast.TypeReference{Name: "Long"},
+						IsArray: true,
+						Dimensions: []*ast.ArrayBound{{
+							Upper: &ast.BinaryExpression{
+								Left: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "Limits"}, Name: "Max"},
+								Operator: token.Token{Lexeme: "+"},
+								Right: integer("1"),
+							},
+						}},
 					},
 				},
 				},
@@ -1075,5 +1088,13 @@ func TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope(t *testing.T)
 	}
 	if got := children.Array.Bounds[0]; got != (ArrayDimension{Lower: 0, Upper: 4}) {
 		t.Fatalf("Children bounds = %#v, want 0 To 4", got)
+	}
+
+	enumItems, err := analysis.Scopes.ResolveUDTFieldPath("Main", "Record", "EnumItems")
+	if err != nil {
+		t.Fatalf("resolve imported UDT array with Enum member bound: %v", err)
+	}
+	if got := enumItems.Array.Bounds[0]; got != (ArrayDimension{Lower: 0, Upper: 21}) {
+		t.Fatalf("EnumItems bounds = %#v, want 0 To 21", got)
 	}
 }
