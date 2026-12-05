@@ -36,3 +36,11 @@ GitHub Actions runner allocation has not been reliable in this environment. The 
 - The VBA assignment from `widget.GetInvalidChild()` must fail with `ErrInvalidInterfaceImplementation`; the runtime must not silently expose the concrete object under an interface type it does not implement.
 - Test commit: `f6f57de5`.
 - Verification remains pending; this change has not been compiled or executed in a Go test run.
+
+
+## Property Get invalid-return rejection
+
+- Added a negative Property Get case: `widget.InvalidChild` returns a host object that does not advertise the declared `IChild` interface.
+- Assignment must fail with `ErrInvalidInterfaceImplementation`, matching the existing invalid method-return contract. This closes the negative path for both external method returns and Property Get returns.
+- Test commit: `8a58a335`.
+- Verification pending; no local Go test execution is claimed.
