@@ -1,3 +1,10 @@
+## 2026-12-05 — IDispatch ByRef replacement with failing HRESULT
+
+- Extended the IDispatch fixture test so the callee replaces `IDispatch**) and then returns `E_FAIL`. The test expects Invoke to report the HRESULT failure while confirming the new object was still written back and reference counts remain balanced.
+- This covers the implementation's deliberate rule: synchronize ByRef [in,out] arguments after Invoke regardless of HRESULT, because a failing call may still have modified caller storage.
+- Commit: `24f95795`; devlog: `05ac6f5c`.
+- Windows execution remains pending; test results are not yet available.
+
 ## 2026-12-05 — IDispatch ByRef CI allocation check
 
 - Actions run `47525369906` was checked after the IDispatch** fixture commits. Both jobs still show `runner_id=0`, empty runner name, and `steps=[]`; the Windows fixture was not executed.
