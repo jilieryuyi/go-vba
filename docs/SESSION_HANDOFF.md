@@ -1,3 +1,12 @@
+## 2026-12-05 — Public Host capability callback panic surface
+
+- Added `TestPublicSessionExposesHostIdentityCapabilityPanic` in `govba_test.go`. A Host identity callback panics during ByRef preflight; the public API returns the exported `HostArgumentCapabilityPanicError`, preserves the original panic cause for `errors.Is`, and performs no Host Read/Write.
+- Together with the prior lease acquisition panic tests, this locks down two separate callback boundaries: identity sampling is converted into an ordinary structured error, while lease acquisition panic remains a structured panic payload after earlier lease cleanup.
+- Test commit: `8248fe3`; import-format follow-up: `8b24b82`.
+- Next: test transaction-identity callback panic through the public composition path and nil release callback rejection/cleanup, then document the precise public adapter failure matrix. A real multi-location transaction interface remains a separate design decision; per-location CAS plus compensation is not equivalent to an atomic Host transaction.
+
+---
+
 ## 2026-12-05 — Host lease acquisition panic cleanup contract
 
 - Extended `internal/interpreter/host_argument_lease_test.go` with `TestHostLeaseAcquisitionPanicCleansEarlierLeasesAndPreservesCleanupFailure`: a later alias/location panics during lease acquisition after an earlier lease was acquired; the earlier release is still attempted, the panic is wrapped as `HostArgumentLeaseAcquirePanicError`, and a cleanup panic remains discoverable through the error chain.
