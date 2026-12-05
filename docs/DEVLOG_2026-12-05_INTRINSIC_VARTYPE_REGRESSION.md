@@ -14,3 +14,10 @@
 ## 验收边界
 
 本轮提交的是测试代码。当前没有可用的本地 Go 1.23 执行结果；GitHub Actions 需要检查是否已分配 Runner。未获得真实测试输出前，不将测试标记为通过。
+
+## CI 复核
+
+- Actions Run `47531881502` 对应本轮测试提交，但两个 Job 均在约一秒内结束为 failure。
+- `Windows native Automation (Go 1.23)` 与 `Test (Go 1.23)` 的 `runner_id=0`、`runner_name=""`、`steps=0`。
+- 没有 Runner 实际执行 checkout、gofmt、编译或测试。因此本轮测试仍属待执行，不得记为通过，也没有证据表明源码测试失败。
+- 后续优先解决 GitHub Actions Runner 分配/执行环境问题，再运行定向测试、`go test ./...`、`go test -race ./...` 和 `go vet ./...`。
