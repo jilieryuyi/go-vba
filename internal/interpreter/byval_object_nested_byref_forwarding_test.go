@@ -40,7 +40,7 @@ func TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference(t *testi
 				Kind: ast.SubProcedure,
 				Name: "ClearByRef",
 				Parameters: []*ast.Parameter{objectParameter("value", ast.ByRef)},
-				Body: parseStatementsForContext("Set value = Nothing"),
+				Body: parseStatementsForContext("value.Value = value.Value + 1: Set value = Nothing"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
@@ -97,7 +97,7 @@ func TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference(t *testi
 	if err != nil {
 		t.Fatalf("read shared object member: %v", err)
 	}
-	if number, numberErr := value.Int64(); numberErr != nil || number != 41 {
-		t.Fatalf("caller target.Value = %v, %v; want 41; caller object must not be rebound or mutated", value, numberErr)
+	if number, numberErr := value.Int64(); numberErr != nil || number != 42 {
+		t.Fatalf("caller target.Value = %v, %v; want 42; object mutation is shared even though reference rebinding is isolated", value, numberErr)
 	}
 }
