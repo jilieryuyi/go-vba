@@ -99,3 +99,10 @@ result, err := client.InvokeReferencedPublicProcedure(
 - 正常调用完成后发生的 Lease release failure 会作为 `HostArgumentLeaseReleaseError` 返回。其 `WritesCommitted` 字段用于区分 Host 写回已经提交还是尚未完成。
 
 Lease 只保证遵守同一逻辑 Host location 的协作式互斥；它不自动构成多个 Host location 之间的全局原子事务。Adapter 必须确保同一 location 的别名共享一致的 Lease 互斥域，并避免在持有 Lease 时从其他路径绕过该互斥协议修改底层存储。
+
+## Versioned ByRef 写回的失败原子性
+
+- `VersionedArrayArgumentReference.CompareAndWriteArray` 必须把版本比较、数组值替换和声明元数据替换作为一个原子操作执行。
+- **只要返回非 nil error（包括版本冲突），适配器就必须保证数组值与元数据均未发生修改。** 解释器在当前版本化位置的 CAS 返回错误后不会使用旧 token 再做补偿；因为如果适配器先修改存储再返回错误，旧 token 可能已失效，盲目回滚既不可靠也可能覆盖并发更新。
+- 成功返回必须提供非空的新版本 token。若适配器在修改后无法提供 token，解释器会报告写回结果不确定，并将 Host 存储标记为可能不一致。
+- 无法满足“错误即未修改”保证的宿主引用，不应实现该可选版本化接口；应使用普通引用协议，并自行明确其 `Write` 的部分写入与补偿语义。
