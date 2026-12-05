@@ -1,0 +1,85 @@
+package runtime
+
+import (
+	"fmt"
+	"strings"
+)
+
+// AutomationDispatchParameters is the platform-neutral equivalent of the
+// argument-related DISPPARAMS fields. Arguments contains rgvarg order;
+// NamedDISPIDs contains the parallel rgdispidNamedArgs entries.
+type AutomationDispatchParameters struct {
+	Arguments    []DispatchArgument
+	NamedDISPIDs []int32
+}
+
+// BuildAutomationDispatchParameters arranges a resolved dispatch request for
+// IDispatch::Invoke. Named arguments occupy the first rgvarg slots and have
+// matching DISPIDs; positional arguments follow in reverse source-signature
+// order. LCID and retval slots are metadata, not caller-supplied arguments.
+// namedDISPIDs maps parameter names (case-insensitive) to resolved DISPIDs.
+func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map[string]int32) (AutomationDispatchParameters, error) {
+	result := AutomationDispatchParameters{
+		Arguments: make([]DispatchArgument, 0, len(request.Arguments)),
+		NamedDISPIDs: make([]int32, 0, len(request.Arguments)),
+	}
+	named := make([]DispatchArgument, 0, len(request.Arguments))
+	namedIDs := make([]int32, 0, len(request.Arguments))
+	positional := make([]DispatchArgument, 0, len(request.Arguments))
+	propertyValueCount := 0
+
+	for _, argument := range request.Arguments {
+		if argument.IsLCID || argument.IsRetval {
+			continue
+		}
+		if argument.IsPropertyValue {
+			propertyValueCount++
+			if request.InvokeKind != DispatchInvokePropertyPut && request.InvokeKind != DispatchInvokePropertyPutRef {
+				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: property value slot on non-setter invocation")
+			}
+			if argument.Missing {
+				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: property value parameter %q is Missing", argument.Name)
+			}
+			named = append(named, argument)
+			namedIDs = append(namedIDs, DispatchPropertyPutDISPID)
+			continue
+		}
+		if argument.Named {
+			id, ok := lookupAutomationDISPID(namedDISPIDs, argument.Name)
+			if !ok {
+				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: no named DISPID resolved for parameter %q", argument.Name)
+			}
+			named = append(named, argument)
+			namedIDs = append(namedIDs, id)
+			continue
+		}
+		positional = append(positional, argument)
+	}
+
+	isSetter := request.InvokeKind == DispatchInvokePropertyPut || request.InvokeKind == DispatchInvokePropertyPutRef
+	if isSetter && propertyValueCount != 1 {
+		return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: property setter requires exactly one property value slot, got %d", propertyValueCount)
+	}
+	if !isSetter && propertyValueCount != 0 {
+		return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: unexpected property value slot")
+	}
+
+	result.Arguments = append(result.Arguments, named...)
+	result.NamedDISPIDs = append(result.NamedDISPIDs, namedIDs...)
+	for i := len(positional) - 1; i >= 0; i-- {
+		result.Arguments = append(result.Arguments, positional[i])
+	}
+	return result, nil
+}
+
+func lookupAutomationDISPID(values map[string]int32, name string) (int32, bool) {
+	if id, ok := values[name]; ok {
+		return id, true
+	}
+	for candidate, id := range values {
+		if strings.EqualFold(strings.TrimSpace(candidate), strings.TrimSpace(name)) {
+			return id, true
+		}
+	}
+	return 0, false
+}
