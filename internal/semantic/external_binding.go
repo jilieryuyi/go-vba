@@ -78,6 +78,12 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 				if parameter.IsParamArray {
 					return nil, fmt.Errorf("external member binding: property setter %q cannot use ParamArray %q as its assigned value parameter", member.Name, parameter.Name)
 				}
+				if parameter.Optional || parameter.HasDefault {
+					return nil, fmt.Errorf("external member binding: property setter %q assigned value parameter %q cannot be Optional or have a default", member.Name, parameter.Name)
+				}
+				if parameter.ByReference || parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut {
+					return nil, fmt.Errorf("external member binding: property setter %q assigned value parameter %q must be an input value, not ByRef or output", member.Name, parameter.Name)
+				}
 				valueParameterFound = true
 				break
 			}
