@@ -64,3 +64,9 @@ The in-process Windows IDispatch fixture now handles `VT_BSTR | VT_BYREF`. It re
 Together with the previous VARIANT* regression, this covers native BSTR* and VARIANT* replacement through actual IDispatch::Invoke. Existing fixture coverage also includes SAFEARRAY** and IDispatch** replacement.
 
 Commit: 410887d4.
+
+## Follow-up: ByRef output publication when Invoke fails
+
+Added two Windows in-process IDispatch regressions. The fixture writes a replacement BSTR* or VARIANT* output and then returns E_FAIL. `InvokeNativeAutomationDispatch` returns the failing HRESULT error, but still synchronizes the ByRef output cell, so the caller receives the replacement value. Together with the existing IDispatch** E_FAIL regression, this makes the current best-effort output publication policy explicit across three pointer/value families. This is not transactional rollback; SAFEARRAY** failure replacement remains uncovered.
+
+Commit: 97d94570.
