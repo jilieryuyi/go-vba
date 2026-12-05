@@ -4616,6 +4616,17 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			if c.executeDepth > 1 {
 				return err
 			}
+			// Resolve a named Resume target before consuming any saved recovery
+			// state. An invalid label must not destroy a pending nested/loop
+			// continuation; callers may inspect or recover from the VBA error.
+			var resumeLabelTarget int
+			if resume.label != "" {
+				var ok bool
+				resumeLabelTarget, ok = labels[strings.ToLower(resume.label)]
+				if !ok {
+					return fmt.Errorf("resume label not found: %s", resume.label)
+				}
+			}
 			continuation := c.resumeContinuation
 			retryContinuation := c.resumeRetryContinuation
 			c.resumeContinuation = nil
@@ -4624,11 +4635,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			c.resumeLoopContinuation = nil
 			resumeFailed := false
 			if resume.label != "" {
-				target, ok := labels[strings.ToLower(resume.label)]
-				if !ok {
-					return fmt.Errorf("resume label not found: %s", resume.label)
-				}
-				pc = target
+				pc = resumeLabelTarget
 			} else if loopContinuation != nil {
 				c.handlerActive = false
 				if continuationErr := loopContinuation(resume.next); continuationErr != nil {
