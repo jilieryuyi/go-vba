@@ -9532,3 +9532,9 @@
 - Fixed validateUDTIdentityGraph to recurse through arbitrarily nested array-valued UDT fields, rather than recognizing only a directly UDT-typed array element default.
 - Added a runtime assignment regression: matching nested UDT identities are accepted; a same-named child UDT from another project is rejected when nested two array layers deep.
 - Commits: implementation and regression test in this batch. Go 1.23 CI must complete with usable logs before validation is claimed.
+
+## 2026-12-05 — UDT field assignment identity enforcement
+
+- Hardened Variant.SetField so assigning a UDT-typed field or array-valued field validates nested UDT declaration identities before mutating the receiver.
+- Added regression coverage for a nested array field: matching child declarations are accepted, foreign same-named declarations are rejected, and rejected assignment leaves the original field unchanged.
+- Go 1.23 CI result is pending; do not treat the commit as test-verified until the workflow passes.
