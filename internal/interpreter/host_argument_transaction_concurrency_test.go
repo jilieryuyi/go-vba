@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -201,16 +202,11 @@ func TestAtomicHostTransactionsConcurrentPartiallyOverlappingSetsCommitAtomicall
 	if !reflect.DeepEqual(got, want[winner]) {
 		t.Fatalf("published values = %#v, want complete transaction %d: %#v", got, winner+1, want[winner])
 	}
-	if coordinator.versions["sheet1!A1"] != wantVersion(winner, 0) ||
-		coordinator.versions["sheet1!B1"] != 2 ||
-		coordinator.versions["sheet1!C1"] != wantVersion(winner, 2) {
-		t.Fatalf("published versions = %#v, want only winning transaction's locations incremented", coordinator.versions)
+	wantVersions := map[int]map[string]uint64{
+		0: {"sheet1!A1": 2, "sheet1!B1": 2, "sheet1!C1": 1},
+		1: {"sheet1!A1": 1, "sheet1!B1": 2, "sheet1!C1": 2},
 	}
-}
-
-func wantVersion(winner, location int) uint64 {
-	if (winner == 0 && location == 0) || (winner == 1 && location == 2) {
-		return 2
+	if !reflect.DeepEqual(coordinator.versions, wantVersions[winner]) {
+		t.Fatalf("published versions = %#v, want complete winning transaction %d: %#v", coordinator.versions, winner+1, wantVersions[winner])
 	}
-	return 1
 }
