@@ -47,6 +47,35 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 			propertyValue = &copy
 			continue
 		}
+		if argument.IsParamArray {
+			if argument.Named || argument.Missing || argument.ByReference || argument.Reference != nil {
+				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: ParamArray %q must be supplied as positional value elements", argument.Name)
+			}
+			if argument.Value.Kind() == MissingKind {
+				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: ParamArray %q cannot use Missing as its container", argument.Name)
+			}
+			for index, value := range argument.Variadic {
+				element := DispatchArgument{
+					Name: argument.Name,
+					Value: value.Clone(),
+					Optional: false,
+					ParameterType: argument.ParameterType,
+					ParameterTypeLibraryIdentity: argument.ParameterTypeLibraryIdentity,
+					ParamFlags: argument.ParamFlags,
+					HasParamFlags: argument.HasParamFlags,
+					IsParamArray: true,
+					AutomationType: argument.AutomationType,
+				}
+				if element.Value.Kind() == MissingKind {
+					return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: ParamArray %q element %d cannot be Missing", argument.Name, index+1)
+				}
+				positional = append(positional, element)
+			}
+			continue
+		}
+		if len(argument.Variadic) > 0 {
+			return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: non-ParamArray argument %q contains variadic values", argument.Name)
+		}
 		parameterKey := strings.ToLower(strings.TrimSpace(argument.Name))
 		if parameterKey != "" {
 			if previous, exists := seenParameters[parameterKey]; exists {
