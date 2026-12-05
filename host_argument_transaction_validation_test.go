@@ -216,3 +216,14 @@ func TestDescribeHostArgumentTransactionSetRejectsEmptyInput(t *testing.T) {
 		t.Fatalf("error = %v, want ErrInvalidHostArgumentTransaction", err)
 	}
 }
+
+func TestDescribeHostArgumentTransactionReferenceRejectsZeroLocation(t *testing.T) {
+	reference := &externalTransactionReference{
+		coordinator: externalTransactionCoordinator{},
+		domain:      "document",
+		location:    govba.HostArgumentLocation{},
+	}
+	if _, err := govba.DescribeHostArgumentTransactionReference(reference); !errors.Is(err, govba.ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("error = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
+}
