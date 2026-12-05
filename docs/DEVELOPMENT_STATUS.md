@@ -11710,3 +11710,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This deliberately distinguishes passing the ParamArray array value as a single Variant argument from expanding its elements into another ParamArray. The latter is not assumed without a separately established VBA compatibility rule.
 - Test commit: `6e427fb2`.
 - GitHub Actions runner allocation remains unavailable (`runner_id=0`, `steps=0`); no CI test pass is claimed.
+
+
+## 2026-12-06 — ByVal Variant array isolation across ParamArray forwarding
+
+- Added an end-to-end nested-call regression in which an outer procedure receives ParamArray and passes that array as one ordinary ByVal Variant argument.
+- The inner procedure writes to element zero. The outer procedure then reads its own ParamArray element and must still observe the original value.
+- This pins down the value-copy boundary for Variant arrays passed ByVal; it is distinct from object-reference identity, which remains preserved for object elements inside the copied array.
+- Test commit: `b0e431d2`.
+- GitHub Actions runner allocation remains unavailable (`runner_id=0`, `steps=0`); no CI test pass is claimed.
