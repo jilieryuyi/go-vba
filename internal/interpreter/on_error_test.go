@@ -155,6 +155,35 @@ func TestOuterErrorHandlerReceivesNestedBlockFailure(t *testing.T) {
 	}
 }
 
+func TestResumeInsideNestedHandlerBlockReturnsToProcedureExecutionLoop(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"missingBeforeHandler = 1\n" +
+			"result = 42\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"If True Then\nResume Next\nEnd If\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume inside a nested handler block should resume the procedure: %v", err)
+	}
+	value, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 42 {
+		t.Fatalf("result = %v, %v; want 42", value, valueErr)
+	}
+	if ctx.handlerActive {
+		t.Fatal("procedure handler should be inactive after Resume Next")
+	}
+}
+
 func TestOnErrorResumeNextContinuesInsideNestedBlocks(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name := range map[string]bool{"innerAfter": true, "middleAfter": true, "outerAfter": true} {
