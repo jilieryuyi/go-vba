@@ -230,7 +230,7 @@ func variantToAutomationValue(value Variant, depth int) (AutomationValue, error)
 }
 
 // AutomationValueToVariant converts a validated portable Automation payload
-// back into a VBA Variant. ByRef requires a separate reference-cell adapter.
+// back into a VBA Variant. VT_BYREF descriptors read through their retained cell.
 func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 	if value.VARTYPE&AutomationVTByRef != 0 {
 		if value.Reference == nil || value.Value != nil || len(value.Bounds) != 0 {
