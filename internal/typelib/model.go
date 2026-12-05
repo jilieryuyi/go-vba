@@ -80,11 +80,29 @@ const (
 	InvokePropertyPutRef InvokeKind = "property-put-ref"
 )
 
+// CallingConvention describes the native Automation FUNCDESC calling convention.
+type CallingConvention string
+
+const (
+	CallConventionFastCall CallingConvention = "fastcall"
+	CallConventionCDecl   CallingConvention = "cdecl"
+	CallConventionPascal  CallingConvention = "pascal"
+	CallConventionMacro   CallingConvention = "macro"
+	CallConventionStdCall CallingConvention = "stdcall"
+	CallConvention市      CallingConvention = "syscall"
+	CallConventionMPW     CallingConvention = "mpw"
+	CallConventionPPC     CallingConvention = "ppc"
+)
+
 // Member describes a method, property, or constant exported by a type.
-type Member struct {
 	Name       string
 	Kind       MemberKind
 	InvokeKind InvokeKind
+	CallingConvention CallingConvention
+	FunctionFlags uint16
+	OptionalParameterCount int16
+	VTableOffset uint32
+	HasVTableOffset bool
 	DISPID     int32
 	HasDISPID  bool
 	ReturnType string
