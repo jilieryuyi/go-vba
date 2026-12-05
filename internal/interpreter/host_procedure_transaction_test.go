@@ -1741,6 +1741,54 @@ func TestHostProcedureCoordinatorTransactionDoesNotAcquireDuplicateHostLease(t *
 	}
 }
 
+func TestAtomicHostTransactionsWithOverlappingLocationsRejectStaleCommit(t *testing.T) {
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
+		versions: map[string]uint64{"cell-A1": 1},
+	}
+	location := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"}
+	firstRaw, err := coordinator.Begin(context.Background(), "workbook-1", []runtime.HostArgumentTransactionLocation{location})
+	if err != nil { t.Fatal(err) }
+	secondRaw, err := coordinator.Begin(context.Background(), "workbook-1", []runtime.HostArgumentTransactionLocation{location})
+	if err != nil { t.Fatal(err) }
+	first, second := firstRaw.(*atomicHostTransaction), secondRaw.(*atomicHostTransaction)
+	if err := first.Stage(context.Background(), location, runtime.Long(11)); err != nil { t.Fatal(err) }
+	if err := second.Stage(context.Background(), location, runtime.Long(12)); err != nil { t.Fatal(err) }
+	if err := first.Commit(context.Background()); err != nil { t.Fatalf("first Commit: %v", err) }
+	if err := second.Commit(context.Background()); err == nil || !strings.Contains(err.Error(), "transaction conflict") {
+		t.Fatalf("second Commit error = %v, want stale snapshot conflict", err)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
+		t.Fatalf("final Host value = %d, want first committed value 11", got)
+	}
+	if coordinator.versions["cell-A1"] != 2 {
+		t.Fatalf("final version = %d, want 2", coordinator.versions["cell-A1"])
+	}
+}
+
+func TestAtomicHostTransactionsWithDisjointLocationsCanBothCommit(t *testing.T) {
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10), "cell-B2": runtime.Long(20)},
+		versions: map[string]uint64{"cell-A1": 1, "cell-B2": 4},
+	}
+	firstLocation := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"}
+	secondLocation := runtime.HostArgumentTransactionLocation{Identity: "cell-B2", Handle: "opaque:cell-B2"}
+	firstRaw, err := coordinator.Begin(context.Background(), "workbook-1", []runtime.HostArgumentTransactionLocation{firstLocation})
+	if err != nil { t.Fatal(err) }
+	secondRaw, err := coordinator.Begin(context.Background(), "workbook-1", []runtime.HostArgumentTransactionLocation{secondLocation})
+	if err != nil { t.Fatal(err) }
+	first, second := firstRaw.(*atomicHostTransaction), secondRaw.(*atomicHostTransaction)
+	if err := first.Stage(context.Background(), firstLocation, runtime.Long(11)); err != nil { t.Fatal(err) }
+	if err := second.Stage(context.Background(), secondLocation, runtime.Long(21)); err != nil { t.Fatal(err) }
+	if err := first.Commit(context.Background()); err != nil { t.Fatalf("first Commit: %v", err) }
+	if err := second.Commit(context.Background()); err != nil { t.Fatalf("second Commit should not conflict on disjoint location: %v", err) }
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 { t.Fatalf("cell-A1 = %d, want 11", got) }
+	if got, _ := coordinator.values["cell-B2"].Int64(); got != 21 { t.Fatalf("cell-B2 = %d, want 21", got) }
+	if coordinator.versions["cell-A1"] != 2 || coordinator.versions["cell-B2"] != 5 {
+		t.Fatalf("versions = A1:%d B2:%d, want A1:2 B2:5", coordinator.versions["cell-A1"], coordinator.versions["cell-B2"])
+	}
+}
+
 func TestAtomicHostTransactionUsesBeginSnapshotAndReadYourWrites(t *testing.T) {
 	coordinator := &atomicHostTransactionCoordinator{
 		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
