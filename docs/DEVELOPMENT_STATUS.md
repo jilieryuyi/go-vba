@@ -9956,3 +9956,12 @@
 - This complements the existing TypeLib type/DISPID-value and cloned-Variant coverage; it does not broaden identity to transient ByRef wrapper addresses.
 - Test commit: `d8c80b78647b217b2de17420e63fb1f6088796c9`.
 - Verification: latest push workflow for the preceding head (`71fbb597`) completed as failure before usable test evidence was available; this new test is committed but not claimed as executed or passing. Re-run on a functioning Go 1.23 runner.
+
+
+## 2026-12-05 — Automation property alias receiver and ordering matrix
+
+- Added `TestExternalPropertyReferenceIdentitySeparatesReceiversAndArgumentOrder`.
+- Confirms that two distinct comparable Host receiver objects never alias, that indexed argument order is identity-bearing, and that case-insensitive member/parameter spelling still resolves to the same logical property location.
+- Together with the preceding metadata/shape matrix, this closes the unit-level identity-key dimensions before relying on alias coalescing in ByRef dispatch.
+- Test commit: `a3a87b45f9d28e6cb880d50fbfdc8fa26753af99`.
+- Verification: the latest Go 1.23 workflow still fails before exposing job steps (`steps=null`, no log URL); this is an infrastructure/runner observation, not a test assertion result. No pass is claimed.
