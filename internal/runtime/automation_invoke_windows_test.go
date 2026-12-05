@@ -19,7 +19,7 @@ func TestNativeEXCEPINFOABISizeAndOffsets(t *testing.T) {
 
 func TestAutomationValueFromNativeVariantScalars(t *testing.T) {
     cases := []struct { name string; vt AutomationVARTYPE; payload func([]byte); check func(AutomationValue) bool }{
-        {"i4", AutomationVTI4, func(b []byte) { binary.LittleEndian.PutUint32(b, uint32(int32(-37))) }, func(v AutomationValue) bool { return v.Value.(int32) == -37 }},
+        {"i4", AutomationVTI4, func(b []byte) { binary.LittleEndian.PutUint32(b, uint32(0xffffffdb)) }, func(v AutomationValue) bool { return v.Value.(int32) == -37 }},
         {"bool", AutomationVTBool, func(b []byte) { binary.LittleEndian.PutUint16(b, 0xffff) }, func(v AutomationValue) bool { return v.Value.(bool) }},
         {"r8", AutomationVTR8, func(b []byte) { binary.LittleEndian.PutUint64(b, math.Float64bits(2.5)) }, func(v AutomationValue) bool { return v.Value.(float64) == 2.5 }},
     }
@@ -61,7 +61,7 @@ func TestCopyAndClearNativeEXCEPINFO(t *testing.T) {
         bstrDescription: allocate("failed\x00operation"),
         bstrHelpFile: allocate("excel.chm"),
         dwHelpContext: 77,
-        scode: int32(0x800A0009),
+        scode: -2146828279,
     }
     copied, err := copyNativeEXCEPINFO(&native)
     if err != nil { t.Fatal(err) }
