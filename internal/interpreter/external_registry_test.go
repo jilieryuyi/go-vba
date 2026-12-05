@@ -3324,3 +3324,86 @@ func TestChainedExternalObjectIndexedPropertyAssignment(t *testing.T) {
 		t.Fatalf("root Document getter count = %d, want one for read and one for assignment", len(root.requests))
 	}
 }
+
+
+type chainedAutomationObjectDocument struct {
+	requests []runtime.DispatchRequest
+	assigned runtime.Object
+}
+
+func (*chainedAutomationObjectDocument) VBATypeName() string { return "IChainedObjectDocument" }
+
+func (host *chainedAutomationObjectDocument) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.requests = append(host.requests, request)
+	switch request.InvokeKind {
+	case runtime.DispatchInvokePropertyGet:
+		return runtime.ObjectValue(host.assigned), nil
+	case runtime.DispatchInvokePropertyPutRef:
+		if len(request.Arguments) != 2 {
+			return runtime.Variant{}, fmt.Errorf("Property PutRef received %d arguments, want 2", len(request.Arguments))
+		}
+		object, err := request.Arguments[1].Value.Object()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		host.assigned = object
+		return runtime.Empty(), nil
+	default:
+		return runtime.Variant{}, fmt.Errorf("unexpected object document dispatch %s/%s", request.MemberName, request.InvokeKind)
+	}
+}
+
+func TestChainedExternalObjectPropertySetUsesPutRef(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{CHAINED-EXTERNAL-PUTREF}", Version: "1.0", LCID: "0"},
+		Name: "ChainedExternalPutRef",
+		Types: []typelib.Type{
+			{Name: "IChainedObjectRoot", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+				Name: "Document", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "Object",
+			}}},
+			{Name: "IChainedObjectDocument", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "Object",
+					Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}}},
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "IChainedObject", Kind: typelib.KindDispatch},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register chained PutRef library: %v", err)
+	}
+	child := &defaultAutomationItem{id: "chained-object-identity"}
+	document := &chainedAutomationObjectDocument{assigned: child}
+	root := &chainedAutomationRoot{document: document}
+	if err := ctx.DeclareVariable("application", runtime.ObjectValue(root)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("child", runtime.ObjectValue(child)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set application.Document.Item(3) = child")); err != nil {
+		t.Fatalf("chained Property Set: %v", err)
+	}
+	if len(root.requests) != 1 || root.requests[0].MemberName != "Document" {
+		t.Fatalf("root Document getter dispatches = %#v, want one getter", root.requests)
+	}
+	if len(document.requests) != 1 {
+		t.Fatalf("document dispatch count = %d, want one PutRef", len(document.requests))
+	}
+	request := document.requests[0]
+	if request.MemberName != "Item" || request.InvokeKind != runtime.DispatchInvokePropertyPutRef || len(request.Arguments) != 2 {
+		t.Fatalf("chained Property Set dispatch = %#v", request)
+	}
+	if got, _ := request.Arguments[0].Value.Int64(); got != 3 {
+		t.Fatalf("chained Property Set index = %v, want 3", request.Arguments[0].Value)
+	}
+	if document.assigned != child {
+		t.Fatalf("chained Property Set changed object identity: got %p, want %p", document.assigned, child)
+	}
+}
