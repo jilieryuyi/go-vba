@@ -2417,7 +2417,6 @@ func TestExternalDispatchPanicFlowsIntoVBAErrState(t *testing.T) {
 	}
 }
 
-
 type errorExternalDispatchObject struct {
 	dispatchErr error
 }
