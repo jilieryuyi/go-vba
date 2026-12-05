@@ -1,3 +1,13 @@
+## 2026-12-05 — Multi-index setter source-order evaluation
+
+- Added `TestExternalMultiIndexSetterEvaluatesNamedIndicesOnceInSourceOrderBeforeRHS`.
+- Uses side-effecting named index expressions supplied in reverse TypeLib declaration order, followed by a side-effecting RHS.
+- Verifies expression execution order is source order (column, row, RHS), dispatch slot order is TypeLib declaration order (row, column, RHS), and all three expressions execute exactly once.
+- Commit: `2b8bd3b659bad4433432b76098b454f1be0c89a1`.
+- Test execution remains unverified pending a CI runner that actually executes Go test steps.
+
+---
+
 ## 2026-12-05 — Multi-index ByRef property setter write-back
 
 - Added `TestExternalDefaultMultiIndexByRefArgumentsWriteBack` with two named index variables supplied in reverse declaration order.
