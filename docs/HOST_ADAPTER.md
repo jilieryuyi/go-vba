@@ -205,6 +205,13 @@ func (a *HostArray) ArrayMetadata() (govba.HostArrayArgumentMetadata, error) {
 
 
 
+
+
+
+### 获取失败与部分资源清理
+
+`TestPublicSessionCleansUpEarlierLeasesWhenLaterAcquisitionFails` 覆盖多个 ByRef location 的获取中途失败：第二个 provider 在部分获取后同时返回 acquisition error 与 cleanup closure，解释器先执行该 closure，再逆序释放此前成功获取的 lease。即使部分 cleanup 返回错误，之前的 lease 仍会继续释放；原始 acquisition error 与所有 cleanup error 均可通过 `errors.Is` / `errors.As` 检查。获取失败后不会读取 Host 参数，也不会进入 VBA 执行。
+
 ## Lease 生命周期错误的公开类型
 
 根包同时公开以下结构化错误别名，外部 Adapter 无需导入 `internal/interpreter` 即可通过 `errors.As` 检查：
