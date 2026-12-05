@@ -8380,3 +8380,13 @@
 - Commit: `a3800806b37d85f4eac2534dd289ff4f662f1ccc`.
 - Test is committed but not yet verified by a functioning Go 1.23 runner. Continue to distinguish committed coverage from executed test results.
 - Next: exercise distinct Go wrapper objects that advertise the same stable array identity, then add alias-mismatch rejection cases for inconsistent identity/descriptor capabilities.
+
+
+## 2026-12-05 — Distinct array wrappers with one stable identity
+
+- Added `TestExternalSessionDeduplicatesDistinctArrayWrappersWithSameIdentity`.
+- Unlike the previous alias regression, this test creates two independent Go wrapper objects over one Host array location. Both advertise the same non-empty `ArgumentReferenceIdentity` and `ArrayStorageIdentity`.
+- The VBA procedure updates the same element through both parameters. Expected result is 27 from initial 20; adapter callbacks remain one Begin, one ReadArray, one StageArray, one Commit, and one Close; version 4 advances to 5 exactly once.
+- Commit: `6e0ead2c3a92c821b5341919b09d27c68b73683f`.
+- Test committed; Go execution remains unverified while Actions jobs fail before runner steps.
+- Next: add negative preflight cases for empty/mismatched array storage identity and verify no Begin/Read/Write occurs before rejection.
