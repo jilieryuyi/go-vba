@@ -1,3 +1,15 @@
+## 2026-12-05 — Transaction coordinator model: scoped Begin
+
+- [x] Model one coordinator and one transaction domain for a complete location set.
+- [x] Reject mixed coordinator/domain and unknown locations before Begin.
+- [x] Deduplicate aliases and snapshot only the declared canonical location scope.
+- [x] Add regression tests for one Begin and scope isolation.
+- [ ] Review transaction model lifecycle and run gofmt/go test/go vet in a trustworthy environment.
+- [ ] Define public transaction capability and Session integration only after model review.
+- [ ] Diagnose GitHub Actions failure; current job metadata still contains no step/log diagnostics.
+
+---
+
 ## 2026-12-05 — Host Location Registry foundation
 
 - [x] Centralize per-invocation Host ByRef location canonicalization.
