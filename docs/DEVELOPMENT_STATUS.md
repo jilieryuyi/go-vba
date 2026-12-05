@@ -9723,3 +9723,8 @@
 - Added parsed-source integration test for host-originated runtime.HostError metadata: Err.Number, Err.Description, and Err.Source are captured in an On Error GoTo handler.
 - The explicit host error number and source metadata are preserved, and Resume Next continues execution.
 - HelpFile/HelpContext and HRESULT-only mapping remain follow-up work; test execution is unverified due to runner startup failures.
+## 2026-12-05 — Host HelpFile/HelpContext through VBA Err
+
+- Extended the parsed external-dispatch error-handler regression to read and assert Err.HelpFile and Err.HelpContext (office-help.chm, 73).
+- Existing Err object and runtime error recording already supported these fields; this change adds end-to-end coverage rather than duplicating implementation.
+- HRESULT-only external host error integration remains next; test execution is unverified due to runner startup failures.
