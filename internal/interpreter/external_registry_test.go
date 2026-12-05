@@ -2977,3 +2977,75 @@ func TestExternalDefaultMultiIndexPutAndPutRefPreserveDeclaredSlotOrder(t *testi
 		}
 	}
 }
+
+
+type multiIndexByRefSetterHost struct {
+	requests []runtime.DispatchRequest
+}
+
+func (*multiIndexByRefSetterHost) VBATypeName() string { return "Collection" }
+func (host *multiIndexByRefSetterHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.requests = append(host.requests, request)
+	if len(request.Arguments) >= 2 {
+		if ref := request.Arguments[0].Reference; ref != nil {
+			if err := ref.Write(runtime.Long(21)); err != nil { return runtime.Variant{}, err }
+		}
+		if ref := request.Arguments[1].Reference; ref != nil {
+			if err := ref.Write(runtime.Long(31)); err != nil { return runtime.Variant{}, err }
+		}
+	}
+	return runtime.Empty(), nil
+}
+
+func TestExternalDefaultMultiIndexByRefArgumentsWriteBack(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-MULTI-BYREF-INDEX}", Version: "1.0", LCID: "0"},
+		Name: "DefaultMultiByRefIndexAutomation",
+		Types: []typelib.Type{
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "row", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+						{Name: "column", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+	host := &multiIndexByRefSetterHost{}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("rowIndex", runtime.Long(2)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("columnIndex", runtime.Long(3)); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("items(column:=columnIndex, row:=rowIndex) = 99")); err != nil {
+		t.Fatalf("assign multi-index property with ByRef indices: %v", err)
+	}
+	if len(host.requests) != 1 { t.Fatalf("dispatch count = %d, want 1", len(host.requests)) }
+	request := host.requests[0]
+	if request.InvokeKind != runtime.DispatchInvokePropertyPut || len(request.Arguments) != 3 {
+		t.Fatalf("multi-index ByRef setter dispatch = %#v", request)
+	}
+	for i, want := range []int64{2, 3} {
+		argument := request.Arguments[i]
+		if !argument.ByReference || argument.Reference == nil {
+			t.Errorf("index argument %d lost ByRef metadata: %#v", i, argument)
+		}
+		if got, _ := argument.Value.Int64(); got != want {
+			t.Errorf("initial index argument %d = %d, want %d", i, got, want)
+		}
+	}
+	for _, item := range []struct{name string; want int64}{{"rowIndex", 21}, {"columnIndex", 31}} {
+		got, err := ctx.Variables.Get(item.name)
+		if err != nil { t.Fatal(err) }
+		if value, _ := got.Int64(); value != item.want {
+			t.Errorf("%s after Host ByRef write-back = %v, want %d", item.name, got, item.want)
+		}
+	}
+	if got, _ := request.Arguments[2].Value.Int64(); got != 99 {
+		t.Fatalf("assigned value = %d, want 99", got)
+	}
+}
