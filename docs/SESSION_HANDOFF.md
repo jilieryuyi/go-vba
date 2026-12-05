@@ -1,3 +1,13 @@
+## 2026-12-05 — Mixed scalar/array cleanup handoff
+
+- Added failure-injection coverage for a mixed ByRef call: scalar Stage succeeds, StageArray returns an error, then Rollback and Close both return errors.
+- The test checks all error identities, zero partial publication (including versions), and exact lifecycle counts.
+- Commit: `3d92796705fee8821ed037cbddaeef1ad8de9f34`.
+- Run #7044 again has `steps: null` and `logs_url: null`; no usable test output.
+- Next: inspect transaction argument staging order and add callback ordering/cleanup assertions; get an independent Go 1.23 runner to execute gofmt, tests, race, and vet.
+
+---
+
 ## 2026-12-05 — Array cancellation handoff
 
 - Added Session-level cancellation tests for ReadArray and StageArray. Both cancel the original invocation context during the adapter callback and verify errors.Is(context.Canceled), no partial scalar/array publication, and Rollback/Close cleanup exactly once.
