@@ -167,12 +167,40 @@ func TestStandardProcedureByRefFixedStringRejectsMismatchedWidth(t *testing.T) {
 				t.Fatalf("RegisterModule: %v", err)
 			}
 			moduleState := ctx.modules[normalizeIdentifier(module.Name)]
+			if moduleState == nil {
+				t.Fatal("module runtime missing")
+			}
 			previousVariables, previousModule := ctx.Variables, ctx.currentModule
 			ctx.Variables, ctx.currentModule = moduleState.variables, moduleState
 			defer func() { ctx.Variables, ctx.currentModule = previousVariables, previousModule }()
+			initial := tc.argument + " = \"keep\""
+			if err := ctx.Execute(parseStatementsForContext(initial)); err != nil {
+				t.Fatalf("initialize caller storage: %v", err)
+			}
 			err := ctx.Execute(parseStatementsForContext("Assign " + tc.argument))
 			if !errors.Is(err, ErrUnsupportedArgument) {
 				t.Fatalf("Execute error = %v; want ErrUnsupportedArgument", err)
+			}
+			name := tc.argument
+			if tc.name == "fixed string array element" {
+				name = "values"
+			}
+			got, getErr := moduleState.variables.Get(name)
+			if getErr != nil {
+				t.Fatalf("read caller storage: %v", getErr)
+			}
+			if name == "values" {
+				got, getErr = got.ArrayAt([]int64{1})
+				if getErr != nil {
+					t.Fatalf("read array element: %v", getErr)
+				}
+			}
+			actual, textErr := got.Text()
+			if textErr != nil {
+				t.Fatalf("read caller string: %v", textErr)
+			}
+			if actual != "keep" && actual != "keep " {
+				t.Fatalf("caller storage changed after rejected ByRef call: %q", actual)
 			}
 		})
 	}
