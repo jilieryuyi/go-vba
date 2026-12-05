@@ -123,6 +123,9 @@ func TestCoordinatorAdmissionFailureDoesNotAllocateStaticEnvironment(t *testing.
 	if coordinator.depth() != maxProcedureCallDepth {
 		t.Fatalf("coordinator depth after rejected admission = %d, want %d", coordinator.depth(), maxProcedureCallDepth)
 	}
+	if coordinator.isFrozen() {
+		t.Fatal("rejected admission froze the project-reference graph without admitting a frame")
+	}
 	if ctx.currentModule != nil || ctx.Variables != ctx.rootVariables {
 		t.Fatal("rejected invocation did not restore caller module/environment")
 	}
@@ -145,5 +148,8 @@ func TestCoordinatorAdmissionFailureDoesNotAllocateStaticEnvironment(t *testing.
 	}
 	if coordinator.depth() != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatal("successful retry leaked coordinator or local call state")
+	}
+	if !coordinator.isFrozen() {
+		t.Fatal("successful admitted invocation did not freeze the project-reference graph")
 	}
 }
