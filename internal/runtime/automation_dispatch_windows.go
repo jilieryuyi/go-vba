@@ -154,6 +154,18 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 			if native == nil {
 				native, err = BuildNativeAutomationByRefArgument(descriptor, scope)
 				if err != nil { return nil, fmt.Errorf("marshal ByRef argument %d: %w", i, err) }
+				if strings.EqualFold(strings.TrimSpace(argument.Direction), "out") {
+					if identified, ok := argument.Reference.(DispatchReferenceIdentity); ok {
+						identity := identified.DispatchReferenceIdentity()
+						if identity == nil || !reflect.TypeOf(identity).Comparable() {
+							if err := native.InitializeOutput(); err != nil { return nil, fmt.Errorf("initialize pure [out] argument %d: %w", i, err) }
+						} else if _, hasInputAlias := initialByRefValues[identity]; !hasInputAlias {
+							if err := native.InitializeOutput(); err != nil { return nil, fmt.Errorf("initialize pure [out] argument %d: %w", i, err) }
+						}
+					} else {
+						if err := native.InitializeOutput(); err != nil { return nil, fmt.Errorf("initialize pure [out] argument %d: %w", i, err) }
+					}
+				}
 				native.SetWriteback(argument.Reference.Write)
 				nativeByCell[cell] = native
 			}
