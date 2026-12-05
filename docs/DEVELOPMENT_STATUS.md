@@ -1,3 +1,11 @@
+## 2026-12-06 — Indexed UDT array field paths
+
+- Added `ResolveUDTArrayFieldPath` for paths such as `Order.Products(2).Code`, connecting array field shape with nested element-type field lookup.
+- Checks required indices, known rank, and literal integer bounds; leaves non-constant expressions for runtime evaluation.
+- Regression coverage includes successful nested resolution, out-of-bounds indices, rank mismatch, and missing indices.
+- Commits: implementation `d93e2088`, tests `778c2122`, devlog `276e14ff`.
+- Go tests not run locally; CI verification pending.
+
 ## 2026-12-06 — UDT array field semantic descriptors
 
 - Extended `UDTFieldResolution` with optional `ArrayTypeDescriptor`, preserving the element `ResolvedType` separately from array shape.
