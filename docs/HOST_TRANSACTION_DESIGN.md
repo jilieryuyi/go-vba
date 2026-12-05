@@ -168,6 +168,32 @@ type HostArgumentSnapshot struct {
 
 新增测试覆盖 Active Close 拒绝、Commit/Rollback 失败状态区分、关闭后业务终态保留、Close 失败不改变已提交结果，以及终态调用禁止复用。此状态机仍仅属于内存参考模型，尚未成为生产 Adapter 契约。
 
+## 8.4 Phase B 参考模型补充：Panic-safe 清理与错误聚合
+
+新增 test-only `runMemoryHostTransaction` 生命周期 harness，固定以下顺序：
+
+1. 执行 VBA/业务 callback。
+2. callback 成功时执行 Commit；失败时执行 Rollback。
+3. 只要事务进入终态，就尝试 Close。
+4. 将 callback、Commit/Rollback 与 Close 的多个错误通过 `errors.Join` 聚合，保证 `errors.Is` / `errors.As` 能发现各个原因。
+5. callback panic 不被吞掉：先尝试 Rollback，再尝试 Close，最后以 `memoryHostTransactionPanicError` 重新 panic。包装值保留原始 panic payload；若 payload 是 error，则通过多错误 Unwrap 保留其错误链，同时附加 Rollback / Close 清理错误。
+
+错误语义边界：
+
+- callback error 是业务主因；Rollback 和 Close 错误是附加清理失败，不能覆盖主因。
+- Commit 成功而 Close 失败时，结果仍是“已提交，资源关闭失败”；禁止重试 Commit。
+- Commit 失败进入 CommitFailed，随后 Close 仅释放资源，不会把事务恢复为 Active。
+- Rollback 失败进入 RollbackFailed；参考模型仍丢弃本地 staged overlay，但生产 Adapter 必须明确报告 Host rollback 是否具有原子性/是否存在不确定外部状态。
+- panic cleanup 只负责尽力清理，不保证 Host Adapter 的回滚一定成功；清理错误附着在 panic wrapper 上，原 panic payload 保留。
+
+同时移除了已不再参与冲突判定的全局 `baseVersion` 快照字段及 store-wide version 计数；冲突检查完全由每个参与 location 的 snapshot version 决定。该实现仍是测试模型，不是生产 API。
+
+新增测试：
+- `TestRunMemoryHostTransactionRollsBackAndClosesAfterPanic`
+- `TestRunMemoryHostTransactionPanicPreservesRollbackAndCloseFailures`
+- `TestRunMemoryHostTransactionAggregatesCallbackCommitAndCloseErrors`
+- `TestRunMemoryHostTransactionCloseFailureDoesNotRetryCommittedWork`
+
 ## 9. 实施前必须回答的问题
 
 1. 公共 API 是由 Session 注册一个 coordinator，还是由每个 Host reference 暴露 coordinator capability？
