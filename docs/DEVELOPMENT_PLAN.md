@@ -5,6 +5,7 @@
 - [x] Aggregate callback, rollback/commit, and close errors without losing error identity.
 - [x] Verify Close failure cannot cause an already committed operation to be retried.
 - [x] Remove obsolete store-wide version/baseVersion bookkeeping; use location versions only.
+- [x] Cover Commit failure combined with Close failure without losing either cause.
 - [ ] Obtain usable Go 1.23 runner logs and run gofmt, focused tests, full tests, race detector, and vet.
 - [ ] Define production Adapter behavior for rollback failure and uncertain Host state before promoting this test model to an API.
 
