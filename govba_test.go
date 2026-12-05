@@ -594,3 +594,91 @@ End Sub`
 		t.Fatalf("Host values(3) = %d, err=%v; want 44", n, err)
 	}
 }
+
+
+type publicHostArrayAliasBase struct {
+	cell *publicVersionedHostArrayCell
+}
+func (r *publicHostArrayAliasBase) Read() (Value, error) {
+	return r.cell.Read()
+}
+func (r *publicHostArrayAliasBase) Write(value Value) error {
+	return r.cell.Write(value)
+}
+func (r *publicHostArrayAliasBase) ArrayMetadata() (HostArrayArgumentMetadata, error) {
+	return r.cell.ArrayMetadata()
+}
+func (r *publicHostArrayAliasBase) ArgumentReferenceIdentity() string {
+	return "public-array:shared-alias"
+}
+func (r *publicHostArrayAliasBase) ArrayStorageIdentity() string {
+	return "public-array:shared-alias"
+}
+func (r *publicHostArrayAliasBase) HostArgumentTransactionIdentity() string {
+	return "tx:public-array:shared-alias"
+}
+
+type publicHostArrayLeaseAlias struct {
+	*publicHostArrayAliasBase
+}
+func (r *publicHostArrayLeaseAlias) AcquireArgumentLease() (func() error, error) {
+	r.cell.leases++
+	return func() error { r.cell.leases--; return nil }, nil
+}
+
+type publicVersionedHostArrayAlias struct {
+	*publicHostArrayAliasBase
+}
+func (r *publicVersionedHostArrayAlias) ReadArrayWithMetadataAndVersion() (Value, HostArrayArgumentMetadata, string, error) {
+	return r.cell.ReadArrayWithMetadataAndVersion()
+}
+func (r *publicVersionedHostArrayAlias) CompareAndWriteArray(expected string, value Value, metadata HostArrayArgumentMetadata) (string, error) {
+	return r.cell.CompareAndWriteArray(expected, value, metadata)
+}
+
+func TestPublicSessionComposesLeaseAndVersionedArrayAcrossAliasWrappers(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub MutateAliases(ByRef first() As Long, ByRef second() As Long)
+    ReDim Preserve first(0 To 2)
+    first(2) = 44
+    second(1) = 55
+End Sub`
+	if err := session.RegisterModule("HostArrayAliasCalls", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil { t.Fatal(err) }
+	cell := &publicVersionedHostArrayCell{
+		value: initial,
+		metadata: HostArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}},
+		version: "alias-v1",
+	}
+	base := &publicHostArrayAliasBase{cell: cell}
+	leaseAlias := &publicHostArrayLeaseAlias{publicHostArrayAliasBase: base}
+	versionedAlias := &publicVersionedHostArrayAlias{publicHostArrayAliasBase: base}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"HostArrayAliasCalls", "MutateAliases",
+		[]HostProcedureArgument{
+			{Name: "first", Value: initial, Reference: leaseAlias},
+			{Name: "second", Value: initial, Reference: versionedAlias},
+		},
+	)
+	if err != nil { t.Fatalf("invoke with split Host array capabilities: %v", err) }
+	if cell.leases != 0 { t.Fatalf("Host array alias lease count = %d; want released", cell.leases) }
+	if cell.snapshots != 1 || cell.compares != 1 {
+		t.Fatalf("versioned alias snapshot/CAS = %d/%d; want 1/1", cell.snapshots, cell.compares)
+	}
+	if cell.version != "alias-v1-next" { t.Fatalf("version = %q; want alias-v1-next", cell.version) }
+	bounds, err := cell.value.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(bounds) != 1 || bounds[0] != (ArrayBound{Lower: 0, Upper: 2}) {
+		t.Fatalf("shared Host bounds = %#v; want [0,2]", bounds)
+	}
+	for index, want := range map[int64]int64{1: 55, 2: 44} {
+		value, err := cell.value.ArrayAt([]int64{index})
+		if err != nil { t.Fatalf("read shared array index %d: %v", index, err) }
+		if got, err := value.Int64(); err != nil || got != want {
+			t.Fatalf("shared array index %d = %d, err=%v; want %d", index, got, err, want)
+		}
+	}
+}
