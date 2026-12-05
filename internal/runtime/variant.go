@@ -391,7 +391,27 @@ func EqualUDTDeclarationShape(expected, actual Variant) bool {
 	case ArrayKind:
 		expectedDefault, expectedErr := expected.ArrayElementDefault()
 		actualDefault, actualErr := actual.ArrayElementDefault()
-		return expectedErr == nil && actualErr == nil && EqualUDTDeclarationShape(expectedDefault, actualDefault)
+		if expectedErr != nil || actualErr != nil || !EqualUDTDeclarationShape(expectedDefault, actualDefault) {
+			return false
+		}
+		expectedBounds, expectedBoundsErr := expected.ArrayBounds()
+		actualBounds, actualBoundsErr := actual.ArrayBounds()
+		// Two unallocated dynamic arrays carry no rank/bounds yet. An
+		// allocated and an unallocated field are different declarations.
+		if expectedBoundsErr != nil || actualBoundsErr != nil {
+			return expectedBoundsErr != nil && actualBoundsErr != nil &&
+				errors.Is(expectedBoundsErr, ErrArrayNotAllocated) &&
+				errors.Is(actualBoundsErr, ErrArrayNotAllocated)
+		}
+		if len(expectedBounds) != len(actualBounds) {
+			return false
+		}
+		for i := range expectedBounds {
+			if expectedBounds[i] != actualBounds[i] {
+				return false
+			}
+		}
+		return true
 	default:
 		if expected.Kind() == LongKind {
 			wantName, wantIdentity, wantAnnotated := expected.EnumType()
