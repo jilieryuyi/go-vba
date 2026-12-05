@@ -65,6 +65,18 @@ func (p *ProjectScopes) ResolveEnumMember(moduleName, enumName, memberName strin
 	return nil, fmt.Errorf("%w: %s.%s", ErrUnknownEnumMember, enumName, memberName)
 }
 
+
+// ResolveEnumMemberValue resolves an Enum member and evaluates its compile-time
+// value in the declaration's owning scope. This preserves imported-project
+// visibility and supports implicit ordinals as well as explicit expressions.
+func (p *ProjectScopes) ResolveEnumMemberValue(moduleName, enumName, memberName string) (ConstantValue, error) {
+	member, err := p.ResolveEnumMember(moduleName, enumName, memberName)
+	if err != nil {
+		return ConstantValue{}, err
+	}
+	return evaluateConstantSymbol(member, nil, make(map[*Symbol]bool))
+}
+
 // ResolveUDTField resolves a field declared by a visible user-defined Type.
 // Fields are read from the declaration AST so this also works for UDTs imported
 // from another loaded project without copying their type scopes.
