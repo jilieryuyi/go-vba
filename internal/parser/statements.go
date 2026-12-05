@@ -887,6 +887,13 @@ func (p *Parser) parseOnErrorStatement() ast.Statement {
 		p.advance()
 		return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.Span.End}}, Mode: ast.OnErrorDisable}
 	}
+	// MS-VBAL also reserves the signed line number -1 for resetting the
+	// current procedure's error state. It is not a branch target.
+	if target.Kind == token.Minus && p.peekN(1).Kind == token.IntegerLiteral && p.peekN(1).Lexeme == "1" {
+		p.advance()
+		end := p.advance()
+		return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end.Span.End}}, Mode: ast.OnErrorDisable}
+	}
 	if target.Kind != token.Identifier && target.Kind != token.IntegerLiteral {
 		p.errorAt(target, diagPAR145, "expected label or 0 after On Error GoTo")
 		return nil
