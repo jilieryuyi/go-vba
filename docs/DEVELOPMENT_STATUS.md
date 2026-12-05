@@ -1,3 +1,11 @@
+## 2026-12-06 — Project Reference Optional-default scope
+
+- Added `TestReferencedProjectOptionalDefaultUsesTargetModuleAfterNestedCall` to `internal/interpreter/project_execution_test.go`.
+- The test invokes a public procedure through a registered project reference. Its omitted default calls a sibling procedure and then reads a private target-module variable; the caller has a shadowing variable with the same name.
+- Expected result: 80 from target state 40; caller state remains 7 and target state remains 40.
+- Test commit: `47bec962`; details: `DEVLOG_2026-12-06_PROJECT_REFERENCE_OPTIONAL_DEFAULT_SCOPE.md`.
+- CI status must be checked before treating this test as executed.
+
 ## 2026-12-06 — Class Optional default nested method call
 
 - Added `TestClassOptionalDefaultRestoresInstanceAfterNestedMethodCall`: an omitted Optional default calls a sibling instance method, then reads the class instance's private field despite a same-named caller variable.
