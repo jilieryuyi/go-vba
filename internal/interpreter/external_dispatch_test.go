@@ -185,3 +185,43 @@ func TestBuildExternalDispatchRequestRejectsOutParameterWithoutByRef(t *testing.
 		t.Fatal("expected [out] parameter without ByRef to be rejected")
 	}
 }
+
+func TestOptionalExternalOutParameterPreservesOmissionSemantics(t *testing.T) {
+	parameter := typelib.Parameter{Name: "result", Type: "Long", Direction: typelib.DirectionOut, ByReference: true, Optional: true}
+	member := typelib.Member{Name: "Fill", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{parameter}}
+	bound := &semantic.BoundExternalMember{Member: member}
+	for _, tc := range []struct {
+		name string
+		arguments []semantic.ExternalArgument
+	}{
+		{name: "omitted", arguments: nil},
+		{name: "explicit Missing", arguments: []semantic.ExternalArgument{{Name: "result", Missing: true}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			slots, err := bound.BindArguments(tc.arguments)
+			if err != nil { t.Fatalf("bind optional [out] argument: %v", err) }
+			if len(slots) != 1 || !slots[0].Missing { t.Fatalf("bound slot = %#v, want Missing", slots) }
+			request, err := BuildExternalDispatchRequest(bound, slots)
+			if err != nil { t.Fatalf("build dispatch request: %v", err) }
+			argument := request.Arguments[0]
+			if !argument.Missing || argument.Value.Kind() != runtime.MissingKind || argument.Reference != nil {
+				t.Fatalf("omitted optional [out] slot = %#v, want Missing without a caller reference", argument)
+			}
+		})
+	}
+}
+
+func TestSuppliedOptionalExternalOutParameterRetainsWritebackReference(t *testing.T) {
+	parameter := typelib.Parameter{Name: "result", Type: "Long", Direction: typelib.DirectionOut, ByReference: true, Optional: true}
+	member := typelib.Member{Name: "Fill", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{parameter}}
+	bound := &semantic.BoundExternalMember{Member: member}
+	reference := &testDispatchReference{value: runtime.Long(9)}
+	slots, err := bound.BindArguments([]semantic.ExternalArgument{{Name: "result", Value: runtime.Long(9), Reference: reference}})
+	if err != nil { t.Fatalf("bind supplied optional [out] argument: %v", err) }
+	request, err := BuildExternalDispatchRequest(bound, slots)
+	if err != nil { t.Fatalf("build dispatch request: %v", err) }
+	argument := request.Arguments[0]
+	if argument.Missing || argument.Value.Kind() != runtime.EmptyKind || argument.Reference != reference {
+		t.Fatalf("supplied optional [out] slot = %#v, want Empty with caller reference", argument)
+	}
+}
