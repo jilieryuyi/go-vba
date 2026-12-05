@@ -21,6 +21,7 @@ func bindPlannedProcedureArguments(
 	procedureOwner *moduleRuntime,
 	moduleTarget *moduleRuntime,
 	referencedProjectTarget *EvaluationContext,
+	optionalBinder func(*ast.Parameter) (procedureArgument, error),
 ) ([]procedureArgument, error) {
 	if caller == nil || len(supplied) != len(positions) {
 		return nil, fmt.Errorf("%w: invalid argument binding plan for %s", ErrUnsupportedArgument, procedureName)
@@ -89,7 +90,13 @@ func bindPlannedProcedureArguments(
 		if parameter.ParamArray {
 			return nil, fmt.Errorf("%w: ParamArray parameter %s has no binding slot", ErrUnsupportedArgument, parameter.Name)
 		}
-		bound, err := bindOptionalProcedureArgumentInModule(defaultEvaluator, defaultModule, parameter)
+		var bound procedureArgument
+		var err error
+		if optionalBinder != nil {
+			bound, err = optionalBinder(parameter)
+		} else {
+			bound, err = bindOptionalProcedureArgumentInModule(defaultEvaluator, defaultModule, parameter)
+		}
 		if err != nil {
 			return nil, err
 		}
