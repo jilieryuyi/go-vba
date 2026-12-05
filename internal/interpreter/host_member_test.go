@@ -1969,3 +1969,56 @@ func TestExternalHostErrorMetadataFlowsThroughVBAHandler(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if got, valueErr := helpContext.Int64(); valueErr != nil || got != 73 { t.Errorf("capturedHelpContext = %v, %v; want 73", got, valueErr) }
 }
+
+
+func TestExternalHRESULTErrorMapsIntoVBAHandler(t *testing.T) {
+	host := &hostMetadataErrorDispatchHost{err: runtime.NewHRESULTError(-2147352571, fmt.Errorf("native DISP_E_TYPEMISMATCH"))}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{HOST-HRESULT-ERROR}", Version: "1.0", LCID: "0"},
+		Name: "HostHRESULTError",
+		Types: []typelib.Type{{Name: "IHostHRESULTErrorDispatchHost", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "Fail", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register external member: %v", err) }
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	for name, value := range map[string]runtime.Variant{
+		"capturedNumber": runtime.Long(0),
+		"capturedDescription": runtime.String(""),
+		"continued": runtime.Long(0),
+	} { if err := ctx.DeclareVariable(name, value); err != nil { t.Fatal(err) } }
+	source := strings.Join([]string{
+		"Option Explicit",
+		"Public Sub InvokeHandled(ByVal target As Object, ByRef errorNumber As Long, ByRef errorDescription As String, ByRef continuedValue As Long)",
+		"    On Error GoTo Handler",
+		"    target.Fail",
+		"    GoTo Done",
+		"Handler:",
+		"    errorNumber = Err.Number",
+		"    errorDescription = Err.Description",
+		"    Resume Next",
+		"Done:",
+		"    continuedValue = 42",
+		"End Sub",
+	}, "\n")
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics) }
+	module, parseDiagnostics := parser.New(tokens).ParseModule("HostHRESULTErrorModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 { t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics) }
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register parsed VBA module: %v", err) }
+	if err := ctx.Execute(parseStatementsForContext("InvokeHandled(host, capturedNumber, capturedDescription, continued)")); err != nil { t.Fatalf("execute host metadata error handler: %v", err) }
+	if !host.called { t.Fatal("host adapter was not invoked") }
+	for name, want := range map[string]int64{"capturedNumber": 13, "continued": 42} {
+		value, err := ctx.Resolve(name); if err != nil { t.Fatal(err) }
+		got, valueErr := value.Int64(); if valueErr != nil || got != want { t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want) }
+	}
+	for name, want := range map[string]string{
+		"capturedDescription": "Type mismatch",
+	} {
+		value, err := ctx.Resolve(name); if err != nil { t.Fatal(err) }
+		got, valueErr := value.Text(); if valueErr != nil || got != want { t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want) }
+	}
+}
