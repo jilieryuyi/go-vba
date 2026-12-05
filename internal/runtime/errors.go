@@ -198,6 +198,8 @@ func MapError(err error) *RuntimeError {
 	// then let each outer wrapper override only the fields it explicitly sets.
 	var host *HostError
 	if errors.As(err, &host) {
+		directHost, isDirectHost := err.(*HostError)
+		isDirectHost = isDirectHost && directHost == host
 		if mappedCause := MapError(host.Cause); mappedCause != nil {
 			copy := *mappedCause
 			copy.CallStack = append([]ErrorFrame(nil), mappedCause.CallStack...)
@@ -224,7 +226,7 @@ func MapError(err error) *RuntimeError {
 			if host.HelpContext != 0 {
 				copy.HelpContext = host.HelpContext
 			}
-			if err != host {
+			if !isDirectHost {
 				// Preserve wrappers outside the HostError as part of the cause
 				// chain. errors.As may locate a HostError through fmt.Errorf or
 				// another adapter wrapper; dropping that outer chain breaks
