@@ -11088,3 +11088,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `TestInterfaceViewPropertySetThroughVBAAssignmentSyntax`, exercising `Set slot.Value = payload` and reading the same object back through the interface.
 - Commits: `af595ce5` (fix), `0c92d817` (tests).
 - Verification remains pending: CI has not supplied usable step/log output, and no local Go test run was performed.
+
+
+## 2026-12-06 — Default indexed interface Property Set
+
+- Added `TestInterfaceViewDefaultIndexedPropertySetPreservesObjectIdentity` for the default-member syntax `Set slot(1) = payload` on a typed interface view.
+- The test declares the interface default member via `VB_UserMemId = 0`, implements indexed Property Get/Set under the private Implements names, then reads `slot(1)` and verifies the original payload object identity is preserved.
+- Commit: `390d7a2b`.
+- Verification remains pending: CI has not exposed actionable test logs and no local Go test run was performed.
