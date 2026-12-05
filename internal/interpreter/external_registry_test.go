@@ -2078,3 +2078,127 @@ func TestNestedExternalDispatchAfterCalleeGoToZeroReachesCallerHandler(t *testin
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+type stableIndexedPropertyHost struct {
+	value    runtime.Variant
+	requests []runtime.DispatchRequest
+}
+
+func (*stableIndexedPropertyHost) VBATypeName() string { return "IStableIndexedWidget" }
+func (host *stableIndexedPropertyHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.requests = append(host.requests, request)
+	switch request.InvokeKind {
+	case runtime.DispatchInvokePropertyGet:
+		return host.value.Clone(), nil
+	case runtime.DispatchInvokePropertyPut:
+		if len(request.Arguments) < 2 {
+			return runtime.Variant{}, errors.New("indexed Property Put is missing its index or value")
+		}
+		host.value = request.Arguments[len(request.Arguments)-1].Value.Clone()
+		return runtime.Empty(), nil
+	default:
+		return runtime.Variant{}, errors.New("unexpected indexed property invocation")
+	}
+}
+
+func stableIndexedPropertyLibrary() *typelib.Library {
+	return &typelib.Library{
+		Identity: typelib.Identity{GUID: "{STABLE-INDEXED-BYREF}", Version: "1.0", LCID: "0"},
+		Name: "StableIndexedByRef",
+		Types: []typelib.Type{{
+			Name: "IStableIndexedWidget",
+			Kind: typelib.KindDispatch,
+			Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet,
+					DefaultMember: true, DISPID: 0, HasDISPID: true, ReturnType: "Long",
+					Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}}},
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			},
+		}},
+	}
+}
+
+func TestExternalIndexedPropertyByRefFreezesNamedIndexAtResolution(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(stableIndexedPropertyLibrary()); err != nil {
+		t.Fatal(err)
+	}
+	host := &stableIndexedPropertyHost{value: runtime.Long(4)}
+	if err := ctx.DeclareVariable("counter", runtime.Long(2)); err != nil {
+		t.Fatal(err)
+	}
+	expression := parseExpressionForContext("widget.Item(counter)")
+	call, ok := expression.(*ast.CallExpression)
+	if !ok {
+		t.Fatalf("expression type = %T, want CallExpression", expression)
+	}
+	cell, handled, err := ctx.registeredExternalPropertyCell(host, "Item", call.Arguments)
+	if err != nil || !handled {
+		t.Fatalf("resolve named indexed property cell: handled=%v err=%v", handled, err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("counter = 9")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cell.currentValue(); err != nil {
+		t.Fatalf("read named indexed property: %v", err)
+	}
+	if err := cell.assignValue(runtime.Long(12), ast.LetAssignment); err != nil {
+		t.Fatalf("write named indexed property: %v", err)
+	}
+	if len(host.requests) != 2 {
+		t.Fatalf("dispatch count = %d, want getter and setter", len(host.requests))
+	}
+	for i, request := range host.requests {
+		if got, _ := request.Arguments[0].Value.Int64(); got != 2 {
+			t.Errorf("dispatch %d index = %v, want frozen index 2", i, request.Arguments[0].Value)
+		}
+	}
+	if got, _ := host.value.Int64(); got != 12 {
+		t.Fatalf("host property value = %v, want 12", host.value)
+	}
+}
+
+func TestExternalIndexedDefaultPropertyByRefFreezesIndexAtResolution(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(stableIndexedPropertyLibrary()); err != nil {
+		t.Fatal(err)
+	}
+	host := &stableIndexedPropertyHost{value: runtime.Long(4)}
+	if err := ctx.DeclareVariable("counter", runtime.Long(2)); err != nil {
+		t.Fatal(err)
+	}
+	expression := parseExpressionForContext("widget(counter)")
+	call, ok := expression.(*ast.CallExpression)
+	if !ok {
+		t.Fatalf("expression type = %T, want CallExpression", expression)
+	}
+	cell, handled, err := ctx.registeredExternalDefaultPropertyCell(host, call.Arguments)
+	if err != nil || !handled {
+		t.Fatalf("resolve default indexed property cell: handled=%v err=%v", handled, err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("counter = 9")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cell.currentValue(); err != nil {
+		t.Fatalf("read default indexed property: %v", err)
+	}
+	if err := cell.assignValue(runtime.Long(15), ast.LetAssignment); err != nil {
+		t.Fatalf("write default indexed property: %v", err)
+	}
+	if len(host.requests) != 2 {
+		t.Fatalf("dispatch count = %d, want getter and setter", len(host.requests))
+	}
+	for i, request := range host.requests {
+		if got, _ := request.Arguments[0].Value.Int64(); got != 2 {
+			t.Errorf("dispatch %d index = %v, want frozen index 2", i, request.Arguments[0].Value)
+		}
+	}
+	if got, _ := host.value.Int64(); got != 15 {
+		t.Fatalf("host property value = %v, want 15", host.value)
+	}
+}
