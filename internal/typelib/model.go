@@ -414,10 +414,10 @@ func validatePropertyAccessorFamilies(typ *Type) error {
 			continue
 		}
 		for _, member := range accessors[1:] {
-			if family.get != nil && family.get.HasDISPID && member.HasDISPID &&
-				family.get.DISPID != member.DISPID {
+			canonical := accessors[0]
+			if canonical.HasDISPID && member.HasDISPID && canonical.DISPID != member.DISPID {
 				return fmt.Errorf("property %q accessors have different DISPIDs (%d and %d)",
-					family.name, family.get.DISPID, member.DISPID)
+					family.name, canonical.DISPID, member.DISPID)
 			}
 			if !sameAutomationPropertyIndexParameters(accessors[0], member) {
 				return fmt.Errorf("property %q accessor %s has an incompatible index parameter contract",
