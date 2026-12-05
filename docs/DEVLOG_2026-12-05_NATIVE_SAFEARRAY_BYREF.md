@@ -33,3 +33,12 @@ Windows-only tests were added but not executed locally. GitHub Actions run `4752
 1. Add a local in-process COM fixture that replaces SAFEARRAY** during a real IDispatch::Invoke.
 2. Audit partial Invoke failures and ensure the caller synchronizes ByRef values only under the documented HRESULT/error policy.
 3. Add typed SAFEARRAY support only after the element VARTYPE conversion and destruction rules are explicitly modeled.
+
+
+## In-process IDispatch ABI fixture
+
+- Added `automation_dispatch_fixture_windows_test.go`, a Windows/amd64 in-process IDispatch vtable fixture built with `syscall.NewCallback`. The test calls the production `NativeAutomationDispatchReference.Invoke` path, so the fixture receives the real native `DISPPARAMS` layout and the real `IDispatch::Invoke` ABI.
+- The fixture validates the `VT_ARRAY | VT_VARIANT | VT_BYREF` argument, destroys the incoming SAFEARRAY as the [in,out] callee, creates a replacement SAFEARRAY(VARIANT), and writes the new pointer through SAFEARRAY**.
+- The test verifies the replacement lower bound, scalar and BSTR elements, exactly one Invoke callback, and the wrapper's AddRef/Release reference-count transitions.
+- This is an in-process ABI fixture, not a COM-activated server and not an Office integration test. Apartment initialization, marshaling across apartments, and actual Office server behavior remain untested.
+- Commit: `9bc7452f`.
