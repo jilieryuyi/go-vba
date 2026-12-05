@@ -126,4 +126,24 @@ func TestCoordinatorAdmissionFailureDoesNotAllocateStaticEnvironment(t *testing.
 	if ctx.currentModule != nil || ctx.Variables != ctx.rootVariables {
 		t.Fatal("rejected invocation did not restore caller module/environment")
 	}
+
+	// Release the synthetic saturation and prove the rejected attempt did not
+	// poison the coordinator or the procedure's subsequent valid invocation.
+	coordinator.mu.Lock()
+	coordinator.depthValue = 0
+	coordinator.frames = nil
+	coordinator.mu.Unlock()
+	result, err := ctx.invokeProcedureDeclaration(fn, state, nil)
+	if err != nil {
+		t.Fatalf("invoke after coordinator capacity was restored: %v", err)
+	}
+	if got, convErr := result.Int64(); convErr != nil || got != 1 {
+		t.Fatalf("successful retry result = %v, %v; want 1", result, convErr)
+	}
+	if len(state.staticLocals) == 0 {
+		t.Fatal("successful retry did not allocate its Static-local environment")
+	}
+	if coordinator.depth() != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatal("successful retry leaked coordinator or local call state")
+	}
 }
