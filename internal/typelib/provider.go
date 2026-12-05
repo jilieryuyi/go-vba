@@ -95,6 +95,113 @@ func (l *Library) ResolveTypeReferenceWithProvider(ctx context.Context, provider
 	}
 }
 
+
+// ResolveInterfaceInheritanceWithProvider returns the interface inheritance
+// chain in root-first depth-first order. ImplementedInterfaces on interface
+// and dispatch types are treated as their direct base-interface declarations.
+// Each identity appears once; a repeated identity on the active path is a cycle.
+func (l *Library) ResolveInterfaceInheritanceWithProvider(ctx context.Context, provider Provider, reference TypeReference) ([]TypeIdentity, error) {
+	if l == nil {
+		return nil, fmt.Errorf("type library is nil")
+	}
+	if ctx == nil {
+		return nil, fmt.Errorf("interface inheritance resolution: context is nil")
+	}
+	if provider == nil {
+		return nil, fmt.Errorf("interface inheritance resolution: provider is nil")
+	}
+	if strings.TrimSpace(reference.Name) == "" {
+		return nil, fmt.Errorf("interface reference is empty")
+	}
+	rootLibrary := l
+	if reference.Library != nil {
+		rootLibrary, _ = loadReferencedLibrary(ctx, provider, l, *reference.Library)
+		if rootLibrary == nil {
+			return nil, fmt.Errorf("interface %q: referenced library %q could not be loaded", reference.Name, reference.Library.Key())
+		}
+	}
+	chain := make([]TypeIdentity, 0)
+	visited := make(map[string]bool)
+	active := make(map[string]bool)
+	var visit func(*Library, string) error
+	visit = func(owner *Library, name string) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		typ, ok := owner.FindType(name)
+		if !ok {
+			return fmt.Errorf("interface %q does not exist in type library %q", name, owner.Identity.Key())
+		}
+		if typ.Kind == KindAlias {
+			return fmt.Errorf("interface reference %q resolves to alias; resolve the alias before traversing interface inheritance", name)
+		}
+		if typ.Kind != KindInterface && typ.Kind != KindDispatch {
+			return fmt.Errorf("type %q in library %q is %s, not an interface or dispatch type", typ.Name, owner.Identity.Key(), typ.Kind)
+		}
+		identity := typ.Identity(owner.Identity)
+		key := identity.Key()
+		if active[key] {
+			return fmt.Errorf("interface inheritance cycle at %s.%s", owner.Identity.Key(), typ.Name)
+		}
+		if visited[key] {
+			return nil
+		}
+		active[key] = true
+		visited[key] = true
+		chain = append(chain, identity)
+		for _, implemented := range typ.ImplementedInterfaces {
+			base := implemented.Reference
+			baseLibrary := owner
+			if base.Library != nil {
+				var err error
+				baseLibrary, err = loadReferencedLibrary(ctx, provider, owner, *base.Library)
+				if err != nil {
+					return fmt.Errorf("interface %q base %q: %w", typ.Name, base.Name, err)
+				}
+			}
+			if err := visit(baseLibrary, base.Name); err != nil {
+				return err
+			}
+		}
+		delete(active, key)
+		return nil
+	}
+	if err := visit(rootLibrary, reference.Name); err != nil {
+		return nil, err
+	}
+	return chain, nil
+}
+
+func loadReferencedLibrary(ctx context.Context, provider Provider, owner *Library, identity Identity) (*Library, error) {
+	if owner == nil {
+		return nil, fmt.Errorf("declaring type library is nil")
+	}
+	declared := false
+	for _, reference := range owner.References {
+		if reference.Key() == identity.Key() {
+			declared = true
+			break
+		}
+	}
+	if !declared {
+		return nil, fmt.Errorf("referenced type library %q is not declared by %q", identity.Key(), owner.Identity.Key())
+	}
+	loaded, err := provider.LoadTypeLibrary(ctx, identity)
+	if err != nil {
+		return nil, fmt.Errorf("load type library %q: %w", identity.Key(), err)
+	}
+	if loaded == nil {
+		return nil, fmt.Errorf("provider returned nil for type library %q", identity.Key())
+	}
+	if loaded.Identity.Key() != identity.Key() {
+		return nil, fmt.Errorf("provider returned type library %q, want %q", loaded.Identity.Key(), identity.Key())
+	}
+	if err := loaded.Validate(); err != nil {
+		return nil, fmt.Errorf("type library %q is invalid: %w", identity.Key(), err)
+	}
+	return loaded, nil
+}
+
 // Registry is an in-memory Provider useful for tests, embedded libraries,
 // and adapters that populate metadata from another source.
 type Registry struct {
