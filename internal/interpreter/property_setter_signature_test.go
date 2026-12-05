@@ -130,3 +130,19 @@ func TestValidatePropertySetterSignatureRejectsNilAndMissingValue(t *testing.T) 
 		t.Fatal("expected setter without a value parameter to be rejected")
 	}
 }
+
+
+func TestValidatePropertySetterSignatureRejectsDuplicateIndexAndValueName(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.PropertyLetProcedure,
+		Name: "Item",
+		Parameters: []*ast.Parameter{
+			{Name: "index", Type: longType, Passing: ast.ByVal},
+			{Name: "INDEX", Type: longType, Passing: ast.ByVal},
+		},
+	}
+	if _, _, err := validatePropertySetterSignature(procedure); err == nil {
+		t.Fatal("expected duplicate index/value parameter name to be rejected")
+	}
+}
