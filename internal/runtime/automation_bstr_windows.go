@@ -112,3 +112,21 @@ func (value *NativeAutomationBSTR) Close() error {
 	procSysFreeString.Call(ptr)
 	return nil
 }
+
+ 
+// TransferToVariant transfers this BSTR allocation to a native VARIANT. The
+// caller must immediately store the returned pointer in a VT_BSTR VARIANTARG;
+// VariantClear then becomes responsible for freeing it.
+func (value *NativeAutomationBSTR) TransferToVariant() (uintptr, error) {
+	if value == nil {
+		return 0, fmt.Errorf("nil native BSTR")
+	}
+	value.mu.Lock()
+	defer value.mu.Unlock()
+	if value.ptr == 0 {
+		return 0, fmt.Errorf("native BSTR is already closed or transferred")
+	}
+	ptr := value.ptr
+	value.ptr = 0
+	return ptr, nil
+}
