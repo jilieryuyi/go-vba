@@ -1,3 +1,10 @@
+## 2026-12-05 — Snapshot isolation and mixed scalar/array transaction boundary
+
+- Fake coordinator captures a consistent Begin snapshot for scalar values, array values, array metadata, and version tokens.
+- Scalar Read and array ReadArray now read from the captured snapshot; staged scalar/array writes are visible to subsequent reads in the same transaction.
+- Added direct regression tests for snapshot isolation/read-your-writes and for a scalar conflict rejecting a mixed scalar + array/metadata commit without partial publication.
+- API contract section 28 records that value and array declaration metadata are one atomic state and that all declared locations must be validated before any publication.
+- Next: broaden snapshot tests to mixed scalar/array reads and adapter conformance, then add production adapter race/stress validation when an adapter exists. Current tests use a deterministic fake coordinator only.
 ## 2026-12-05 — Optimistic conflict / no partial publication
 
 - Fake coordinator now captures per-location versions at Begin and validates the entire declared set before publishing any staged data.
