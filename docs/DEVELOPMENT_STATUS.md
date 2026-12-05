@@ -1,3 +1,13 @@
+## 2026-12-06 — Explicit array-index expression execution
+
+- Added `ast.IndexExpression` evaluation to the general interpreter expression evaluator. The target is evaluated once; each subscript is evaluated once, converted through VBA Long conversion, and passed to `Variant.ArrayAt` for rank and bounds enforcement.
+- Invalid target/empty index lists, nil subscripts, conversion failures, wrong rank, and out-of-range coordinates return errors. This also makes explicit IndexExpression AST nodes executable in standalone `EvaluateExpression`, not only parser-produced CallExpression array syntax.
+- Added tests for two-dimensional non-zero/negative bounds, runtime variable subscripts, exactly-once evaluation, malformed index shapes, wrong rank, and out-of-bounds access.
+- Commits: implementation `0689825d`; tests `e57f8b42`.
+- Actions run `47580178999` was queued when checked; no test result is claimed yet. No local Go test, gofmt, or vet execution is claimed.
+
+---
+
 ## 2026-12-06 — UDT array index constant evaluation
 
 - `ResolveUDTFieldPath` now resolves a field's declared type in its `DeclarationScope` when available, matching the scope-aware array element resolver. This closes the remaining split where `Array.Element` could resolve an imported UDT correctly while `UDTFieldResolution.Type` did not.
