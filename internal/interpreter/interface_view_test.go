@@ -947,3 +947,87 @@ func TestRemapHostInterfaceArgumentsValidatesAndPreservesArguments(t *testing.T)
 		t.Fatal("incompatible implementation parameter list should be rejected")
 	}
 }
+
+
+func TestHostObjectNamedPropertySetThroughInterfaceView(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object"}
+	contract := &ast.Module{
+		Name: "IObjectSlot", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: objectType,
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "stored", Type: objectType, Passing: ast.ByVal}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	payload := &ast.Module{Name: "Payload", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModule(payload); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "ObjectSlot", Kind: ast.ClassModule, Implements: []string{"IObjectSlot"},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IObjectSlot_Value",
+				ReturnType: objectType,
+				Body: parseStatementsForContext("_IObjectSlot_Value = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertySetProcedure, Name: "_IObjectSlot_Value",
+				Parameters: []*ast.Parameter{{Name: "replacement", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mValue = replacement"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim slot As IObjectSlot\nSet slot = New ObjectSlot\nDim payloadObject As Object\nSet payloadObject = New Payload")); err != nil {
+		t.Fatalf("create interface and payload objects: %v", err)
+	}
+	slotValue, err := ctx.Variables.Get("slot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostObject, err := HostObjectFromVariant(slotValue)
+	if err != nil {
+		t.Fatalf("obtain interface HostObject: %v", err)
+	}
+	payloadValue, err := ctx.Variables.Get("payloadObject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated, err := hostObject.AssignPropertyWithNamedArguments("Value", []HostCallArgument{
+		{Name: "stored", Value: payloadValue},
+	}, ast.SetAssignment)
+	if err != nil {
+		t.Fatalf("named interface Property Set: %v", err)
+	}
+	if len(updated) != 1 || updated[0].Name != "stored" {
+		t.Fatalf("Property Set updated arguments = %#v", updated)
+	}
+	got, err := hostObject.ReadMember("Value")
+	if err != nil {
+		t.Fatalf("read object Property Get: %v", err)
+	}
+	gotObject, err := got.Object()
+	if err != nil {
+		t.Fatalf("read stored object: %v", err)
+	}
+	wantObject, err := payloadValue.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotObject != wantObject {
+		t.Fatalf("Property Set stored object %T, want original object %T", gotObject, wantObject)
+	}
+}
