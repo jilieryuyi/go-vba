@@ -1,3 +1,13 @@
+## 2026-12-05 — Re-enter handler for faults during loop continuation
+
+- `Execute` no longer immediately returns an error raised by a saved loop continuation. It routes the error through the regular procedure-level error-dispatch logic using the original fault statement location.
+- The resumable loop-body helper reschedules the newly faulted retry/remaining body segment, allowing a second (or later) `Resume` to retain loop progression rather than losing the loop callback.
+- Regression added: `TestOnErrorResumeReentersHandlerForFaultDuringLoopContinuation`, with two separate faults and two handler invocations in a nested loop-resumption path.
+- Commits: `a65fd735bc15d59ed8b6fc63f296d9b3f2c51e8a`, `170079c0590f24663a5c687bab476eb3fb6888ef`, `499a6d4de22f7fa5f8368c73a6a5afe3d3db9951`.
+- Validation is pending: test added but not executed; recent Actions job data contains no runner logs/steps.
+- Next investigate repeated `Resume Next`, mixed For/For Each/Do/While nesting, and whether a fault in a postcondition or loop condition can be resumed with the same precision.
+---
+
 ## 2026-12-05 — Loop exit policy and nested For test
 
 - Shared resumable loop body now receives an explicit `allowExit` flag; removed the synthetic `ast.ExitTarget(255)` sentinel. `Do` handles `Exit Do`; `While/Wend` does not swallow loop-exit control signals.
