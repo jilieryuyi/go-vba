@@ -9682,3 +9682,8 @@
 - Added parsed-source regression for a failed Type Library `[out] Long ByRef` write-back under `On Error Resume Next`.
 - Invalid Host output is classified by `runtime.ErrDispatchReferenceWrite`; caller storage remains unchanged, `Err.Number` is populated, and the next VBA statement executes.
 - Test execution remains unverified: Actions has not allocated a runner and no local Go test run is claimed.
+## 2026-12-05 — Multiple external [out] writes and partial completion
+
+- Added parsed-source regression for two external `[out] Long ByRef` arguments: the first successful write remains visible when the second output conversion fails.
+- Caller storage after handled failure is first=10, second=2; VBA Err.Number is 13 and the procedure continues.
+- Confirms immediate ByRef write semantics, not multi-output rollback. Test execution remains unverified due to Actions runner startup failures.
