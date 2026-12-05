@@ -1158,6 +1158,17 @@ func TestEqualUDTDeclarationShapeRecursesThroughArrayFields(t *testing.T) {
 	if EqualUDTDeclarationShape(expected, boundsMismatch) {
 		t.Fatal("nested UDT array field with different bounds was accepted")
 	}
+	rankMismatchArray, err := ArrayWithBounds([]ArrayBound{
+		{Lower: 0, Upper: 1},
+		{Lower: 0, Upper: 0},
+	}, actualChild)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rankMismatch := UserDefinedValueWithIdentity("Parent", "project.parent", map[string]Variant{"Children": rankMismatchArray})
+	if EqualUDTDeclarationShape(expected, rankMismatch) {
+		t.Fatal("nested UDT array field with different rank was accepted")
+	}
 	foreignChild := UserDefinedValueWithIdentity("Child", "project.foreign", map[string]Variant{"Value": Long(0)})
 	foreignArray, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, foreignChild)
 	if err != nil {
