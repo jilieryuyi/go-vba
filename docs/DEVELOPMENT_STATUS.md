@@ -1,3 +1,12 @@
+## 2026-12-05 — Type Library [out] and [in,out] argument semantics
+
+- Fixed `BuildExternalDispatchRequest`: ordinary `[out]` parameters now enter the host boundary with `Value = Empty`, never the caller variable's previous value. The caller `DispatchReference` remains attached so the adapter can write the result back. `[in,out]` continues to receive its current value and reference.
+- Type-library validation, semantic external-member binding, and dispatch request construction now reject non-retval/non-LCID `[out]` or `[in,out]` parameters that are not marked ByRef. Retval and LCID slots remain special hidden Automation slots and are exempt from this rule.
+- Added tests for `[out]` value isolation, preserved output reference, `[in,out]` input preservation, invalid direction/ByRef combinations, and dispatch-boundary rejection.
+- Commits: `eb56ba1e239fae61c624b834275981aad02c1e30` (out value isolation), `8170166e5a5e1b1c23a904cac773063d1639b472` (typelib validation), `4cfcb52193f60e10e546c2a6ff9b84fd4a593088` (semantic binding validation), `cd03685ea2065669275d57838f3ed65b2010aa1e` (dispatch tests), `fdb134df04fe13d0cfe51ba4fc41e669f3710fb6` (metadata validation tests), `275058fe6530882221ba78b7223333c09555ad0d` (dispatch guard), `438600ffd6b474070f668ba90f4a8a4dec377103` (guard test).
+- Validation remains unverified: no local Go test run; Actions has been failing without accessible job steps or logs. Do not report tests as passing until an actionable run is available.
+- Next: verify whether optional `[out]` parameters and omitted `[out]` slots retain correct Missing/default distinctions, then test host write-back to typed VBA variables and conversion errors.
+
 ## 2026-12-05 — External Dispatch ByRef failure semantics
 
 - Documented the existing runtime contract: `DispatchReference.Write` mutates caller-owned storage immediately; writes performed before a host Dispatch error or panic remain visible. There is no implicit rollback transaction. An adapter that requires all-or-nothing behavior must stage its own changes and write only after success.
