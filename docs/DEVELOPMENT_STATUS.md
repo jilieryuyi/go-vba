@@ -1,3 +1,10 @@
+## 2026-12-05 — Native IDispatch** ByRef replacement
+
+- Extended the Windows/amd64 in-process IDispatch fixture to handle `VT_DISPATCH | VT_BYREF`. The callee releases the incoming interface pointer and assigns a separately AddRef'd replacement pointer through the IDispatch** cell.
+- The test exercises the production Invoke path and checks old/new/server object reference counts, adopted replacement pointer identity, and final cleanup balance.
+- Commits: `64983852` (fixture/test), `fd282141` (Variant constructor correction), `d0088ab9` (devlog).
+- Windows execution remains pending; this is a test addition, not a test-pass claim.
+
 ## 2026-12-05 — Latest CI allocation check
 
 - Actions run `47525016835` completed with both jobs reporting `runner_id=0`, empty runner name, and `steps=[]`. The in-process IDispatch fixture and Windows tests were not started; no test-pass claim is possible.
