@@ -8400,3 +8400,13 @@
 - Also added distinct-wrapper alias coverage in commit `6e0ead2c3a92c821b5341919b09d27c68b73683f`.
 - Tests remain committed but unverified: GitHub Actions jobs continue to fail with missing runner steps/logs, and no local Go toolchain execution is available.
 - Next: verify array identity callbacks are sampled once and panic-safe; then cover metadata consistency across aliased declarations with different VBA element types/bounds.
+
+
+## 2026-12-05 — Array identity panic containment and declaration compatibility
+
+- Hardened `snapshotHostArrayArgumentMetadata`: calls to the optional `ArrayStorageIdentity` adapter capability now go through a panic boundary and surface as `HostArgumentCapabilityPanicError`, rather than escaping the public invocation.
+- Added `TestExternalSessionContainsArrayStorageIdentityPanicBeforeTransaction`: asserts exactly one identity callback, invocation error, no transaction callbacks, and unchanged Host value/version.
+- Added `TestExternalSessionRejectsAliasedArrayMetadataIncompatibleWithSecondDeclaration`: one Long-backed array location passed as both `Long()` and `String()` ByRef declarations must be rejected during declaration preflight before Begin; Host value/version remain unchanged.
+- Implementation commit: `b0bd2a4e670bc0be7e93a31247333f7814429f61`; panic test: `8c18755961713a4632ce5f99576ebed8d3687ecf`; declaration test: `5cbee897795651388e2f7158d324ddd117058fb3`.
+- These commits are not test-verified yet. CI has been failing before runner steps, and no local Go test execution is claimed.
+- Next: extend metadata conflict coverage to bounds/rank and UDT identity, then inspect transaction descriptor callback sampling and cross-wrapper descriptor equivalence.
