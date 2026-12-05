@@ -1,3 +1,13 @@
+## 2026-12-06 — Explicit AST indexed UDT aliases across three procedure frames
+
+- Strengthened `TestExplicitIndexExpressionResolvesUDTArrayFieldLValue`: the terminal procedure now accepts two ByRef UDT parameters and performs two writes using explicit `ast.IndexExpression` LValues against each parameter's array field.
+- The caller passes the same UDT variable to both parameters. Two forwarding procedures preserve both aliases across three procedure frames. The final write through the second alias must be visible in the caller-owned record.
+- This complements the parsed-call nested multidimensional alias regression with a direct AST indexed-LValue path.
+- Test commit: `bea1cb6d`.
+- No local Go tests, gofmt, or vet execution is claimed; inspect Actions diagnostics after the workflow completes.
+
+---
+
 ## CI observation — commit `5fbc11d5`
 
 - GitHub Actions run `47581330004` completed with both jobs marked failed: `Windows native Automation (Go 1.23)` and `Test (Go 1.23)`.
