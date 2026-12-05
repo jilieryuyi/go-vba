@@ -4412,6 +4412,26 @@ func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 		if statement.PostCondition != nil {
 			matched, err := c.evaluateLoopCondition(statement.PostCondition)
 			if err != nil {
+				// The body has already completed. Resume must retry the
+				// postcondition, not restart the whole Do statement and execute
+				// the body a second time. Resume Next treats the failed
+				// postcondition as skipped and leaves the loop.
+				c.pushLoopContinuation(func(skipFault bool) error {
+					if skipFault {
+						return nil
+					}
+					retried, retryErr := c.evaluateLoopCondition(statement.PostCondition)
+					if retryErr != nil {
+						return retryErr
+					}
+					if statement.PostUntil {
+						retried = !retried
+					}
+					if !retried {
+						return nil
+					}
+					return c.executeDo(statement)
+				})
 				return err
 			}
 			if statement.PostUntil {
