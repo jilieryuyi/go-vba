@@ -144,3 +144,67 @@ func TestResolveTypeReferenceWithProviderRejectsStructurallyInvalidLoadedLibrary
 		t.Fatalf("invalid provider library error = %v, want structural validation failure", err)
 	}
 }
+
+func TestResolveEnumValueWithProviderFollowsExternalAliasChain(t *testing.T) {
+	enumIdentity := Identity{GUID: "{EXTERNAL-ENUM-LIB}", Version: "1.0", LCID: "0"}
+	external := &Library{
+		Identity: enumIdentity,
+		Name: "ExternalEnums",
+		Types: []Type{{
+			Name: "Color",
+			Kind: KindEnum,
+			Members: []Member{
+				{Name: "Red", Kind: MemberConstant, Value: int64(1)},
+				{Name: "Blue", Kind: MemberConstant, Value: int64(2)},
+			},
+		}},
+	}
+	aliasIdentity := Identity{GUID: "{ALIAS-LIB}", Version: "1.0", LCID: "0"}
+	root := &Library{
+		Identity: aliasIdentity,
+		Name: "Consumer",
+		References: []Identity{enumIdentity},
+		Types: []Type{{
+			Name: "PaletteColor",
+			Kind: KindAlias,
+			BaseType: "Color",
+			BaseTypeLibrary: &enumIdentity,
+		}},
+	}
+	registry := NewRegistry()
+	if err := registry.Register(external); err != nil {
+		t.Fatal(err)
+	}
+	value, err := root.ResolveEnumValueWithProvider(context.Background(), registry, "palettecolor", "BLUE")
+	if err != nil {
+		t.Fatalf("resolve external enum member: %v", err)
+	}
+	if value != int64(2) {
+		t.Fatalf("external enum value = %#v, want int64(2)", value)
+	}
+}
+
+func TestResolveEnumValueWithProviderRejectsNonEnumAliasTarget(t *testing.T) {
+	externalIdentity := Identity{GUID: "{EXTERNAL-NON-ENUM}", Version: "1.0", LCID: "0"}
+	external := &Library{
+		Identity: externalIdentity,
+		Name: "ExternalTypes",
+		Types: []Type{{Name: "IWidget", Kind: KindInterface}},
+	}
+	root := &Library{
+		Identity: Identity{GUID: "{NON-ENUM-ROOT}", Version: "1.0", LCID: "0"},
+		Name: "Consumer",
+		References: []Identity{externalIdentity},
+		Types: []Type{{
+			Name: "WidgetAlias", Kind: KindAlias,
+			BaseType: "IWidget", BaseTypeLibrary: &externalIdentity,
+		}},
+	}
+	registry := NewRegistry()
+	if err := registry.Register(external); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := root.ResolveEnumValueWithProvider(context.Background(), registry, "WidgetAlias", "Open"); err == nil || !strings.Contains(err.Error(), "not an enum") {
+		t.Fatalf("non-enum alias error = %v, want not-an-enum", err)
+	}
+}
