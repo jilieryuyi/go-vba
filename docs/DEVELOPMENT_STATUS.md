@@ -10836,3 +10836,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The callee mutates both ByRef aliases and the omitted optional local. The caller value is expected to retain the final ByRef value only.
 - Code commit: `5fa675db`.
 - No Actions run was returned for this commit at inspection time and no local Go test was run. Treat the test as unverified.
+
+
+## 2026-12-06 — Optional default evaluation scope isolation
+
+- Added `TestBindOptionalProcedureArgumentUsesOwnerModuleAndRestoresCaller`: the Optional default expression resolves a same-named variable from the declaring module rather than a caller shadow; the caller's Variables, currentModule, and Options are restored.
+- Added `TestBindOptionalProcedureArgumentRestoresCallerAfterDefaultError`: an unresolved name that exists only in caller scope must not leak into default evaluation, and caller execution state is restored on error.
+- Code commit: `0084591f`.
+- No Actions run was returned for this commit at inspection time; no local Go test was run. Treat both tests as unverified.
