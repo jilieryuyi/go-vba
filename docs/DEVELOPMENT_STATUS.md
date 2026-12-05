@@ -1,3 +1,8 @@
+## 2026-12-05 — Latest CI allocation check
+
+- Actions run `47525016835` completed with both jobs reporting `runner_id=0`, empty runner name, and `steps=[]`. The in-process IDispatch fixture and Windows tests were not started; no test-pass claim is possible.
+- The workflow URL is recorded in the GitHub Actions run history; the failure remains at runner allocation, not a Go compiler or test assertion.
+
 ## 2026-12-05 — IDispatch fixture metadata and CI follow-up
 
 - The in-process IDispatch fixture now asserts the actual Invoke DISPID, DISPATCH_METHOD flag, and LCID in addition to SAFEARRAY** replacement and reference counts.
