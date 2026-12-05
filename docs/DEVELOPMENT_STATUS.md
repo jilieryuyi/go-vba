@@ -11038,4 +11038,4 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Class instance method calls now use the shared planned argument executor, with a class-aware Optional-default strategy preserving instance field/procedure scope.
 - Property Let/Set index arguments now use the shared slot planner; the final value parameter remains separately bound and Property-specific Missing/default behavior is retained.
 - Added regression coverage for property setter positional-after-named preflight before mutation. See `DEVLOG_2026-12-06_CLASS_PROPERTY_ARGUMENT_PLANNING.md`.
-- Verification remains pending: no local Go execution; CI must be inspected for actionable output.
+- Verification remains pending: Go 1.23.2 is installed, but the repository could not be cloned due unavailable outbound DNS/network access. Actions run `47545865954` ended before runner assignment (`runner_id: 0`, empty steps); no test results were produced.
