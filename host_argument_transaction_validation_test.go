@@ -210,3 +210,9 @@ func TestDescribeHostArgumentTransactionSetRejectsMixedCoordinatorOrDomain(t *te
 		})
 	}
 }
+
+func TestDescribeHostArgumentTransactionSetRejectsEmptyInput(t *testing.T) {
+	if _, err := govba.DescribeHostArgumentTransactionSet(nil); !errors.Is(err, govba.ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("error = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
+}
