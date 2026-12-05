@@ -1962,9 +1962,10 @@ func TestNestedExternalDispatchErrorWithoutAvailableCallerHandlerReturnsError(t 
 			{Name: "Refresh", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, DISPID: 53, HasDISPID: true},
 		}}},
 	}
+	providerSentinel := errors.New("unhandled nested provider diagnostic")
 	hostCause := runtime.NewHostError(
 		438, "Unhandled nested provider failure", "Office.Widget.Refresh", "unhandled-help.chm", 530,
-		errors.New("unhandled nested provider diagnostic"),
+		providerSentinel,
 	)
 	host := &failingDispatchHost{cause: hostCause}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -1988,6 +1989,17 @@ func TestNestedExternalDispatchErrorWithoutAvailableCallerHandlerReturnsError(t 
 	}
 	if !strings.Contains(err.Error(), "Unhandled nested provider failure") {
 		t.Errorf("returned error = %v, want original HostError description", err)
+	}
+	var returnedHost *runtime.HostError
+	if !errors.As(err, &returnedHost) {
+		t.Fatalf("returned error chain does not expose original *runtime.HostError: %T %v", err, err)
+	}
+	if returnedHost.Number != 438 || returnedHost.Source != "Office.Widget.Refresh" ||
+		returnedHost.HelpFile != "unhandled-help.chm" || returnedHost.HelpContext != 530 {
+		t.Errorf("returned HostError metadata = %#v", returnedHost)
+	}
+	if !errors.Is(err, providerSentinel) {
+		t.Error("returned error chain does not preserve the original provider diagnostic")
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
