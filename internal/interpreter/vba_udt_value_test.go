@@ -493,3 +493,48 @@ func TestVBAUDTNestedDecodeRestoresChildDeclarationIdentity(t *testing.T) {
 		t.Fatalf("decoded identities/value = %q/%q/%d", parentIdentity, childIdentity, xValue)
 	}
 }
+
+
+func TestLSetVBAUDTValueReinterpretsSourceBytesUsingDestinationLayout(t *testing.T) {
+	sourceLayout, err := NewVBAUDTLayout("Packed", []VBAUDTFieldLayout{
+		{Name: "Bits", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil { t.Fatal(err) }
+	destinationLayout, err := NewVBAUDTLayout("Pair", []VBAUDTFieldLayout{
+		{Name: "Low", Kind: runtime.IntegerKind, Offset: 0},
+		{Name: "High", Kind: runtime.IntegerKind, Offset: 2},
+	})
+	if err != nil { t.Fatal(err) }
+	source := runtime.UserDefinedValue("Packed", map[string]runtime.Variant{"Bits": runtime.Long(0x00020001)})
+	destination := runtime.UserDefinedValueWithIdentity("Pair", "project:module:Pair", map[string]runtime.Variant{
+		"Low": runtime.Integer(0), "High": runtime.Integer(0),
+	})
+	got, err := LSetVBAUDTValue(destinationLayout, destination, sourceLayout, source)
+	if err != nil { t.Fatalf("LSet: %v", err) }
+	name, err := got.UserDefinedTypeName()
+	if err != nil || name != "Pair" { t.Fatalf("destination type = %q, %v; want Pair", name, err) }
+	identity, err := got.UserDefinedTypeIdentity()
+	if err != nil || identity != "project:module:Pair" { t.Fatalf("destination identity = %q, %v", identity, err) }
+	low, err := got.Field("Low")
+	if err != nil { t.Fatal(err) }
+	if value, _ := low.Int64(); value != 1 { t.Fatalf("Low = %d, want 1", value) }
+	high, err := got.Field("High")
+	if err != nil { t.Fatal(err) }
+	if value, _ := high.Int64(); value != 2 { t.Fatalf("High = %d, want 2", value) }
+}
+
+func TestLSetVBAUDTValueRejectsDifferentStorageSizesAndDeclarations(t *testing.T) {
+	sourceLayout, err := NewVBAUDTLayout("Source", []VBAUDTFieldLayout{{Name: "Value", Kind: runtime.LongKind, Offset: 0}})
+	if err != nil { t.Fatal(err) }
+	destinationLayout, err := NewVBAUDTLayout("Destination", []VBAUDTFieldLayout{{Name: "Value", Kind: runtime.DoubleKind, Offset: 0}})
+	if err != nil { t.Fatal(err) }
+	source := runtime.UserDefinedValue("Source", map[string]runtime.Variant{"Value": runtime.Long(1)})
+	destination := runtime.UserDefinedValue("Destination", map[string]runtime.Variant{"Value": runtime.Double(0)})
+	if _, err := LSetVBAUDTValue(destinationLayout, destination, sourceLayout, source); err == nil {
+		t.Fatal("LSet accepted layouts with different byte sizes")
+	}
+	wrongSource := runtime.UserDefinedValue("Other", map[string]runtime.Variant{"Value": runtime.Long(1)})
+	if _, err := LSetVBAUDTValue(sourceLayout, source, sourceLayout, wrongSource); err == nil {
+		t.Fatal("LSet accepted a source value from a different UDT declaration")
+	}
+}
