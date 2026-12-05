@@ -10679,3 +10679,8 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added regressions for post-decode writes to fixed Enum and nested UDT arrays, including acceptance of matching declared values.
 - Commits: `1bd7a50` (runtime fix), `4aa5aac` (regressions).
 - GitHub CI status has not yet been verified; no test-pass claim is made.
+
+## 2026-12-05 — Fixed UDT array CI execution check
+
+- Push workflow run `47534826684` was created for the fixed-array regression commit, but both jobs completed as failure with empty step lists. The Jobs API returned no step payload, and the job-log endpoint returned BlobNotFound; this provides no evidence that Go compilation or tests actually ran.
+- Focused tests and the full suite therefore remain unverified. Do not interpret the workflow conclusion alone as a source-code test failure.
