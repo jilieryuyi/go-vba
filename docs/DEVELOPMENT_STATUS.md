@@ -11989,3 +11989,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added regression coverage for forwarding the canonical identity and rejecting mismatched declaring-library metadata.
 - Commits: `2565ecd3` (runtime contract), `d391c878` (interpreter forwarding/validation), `827afb79` (tests); devlog: `docs/devlog/DEVLOG_2026-12-06_DISPATCH_DECLARING_TYPE_IDENTITY.md`.
 - Verification pending; the repository CI workflow is configured for Linux and Windows, but no completed run for this change is confirmed.
+
+
+## 2026-12-06 — Cross-library external member registration identity
+
+- Changed incremental and batch external member registration keys to include the canonical declaring `TypeIdentity`, allowing identically named interfaces/members from separate Type Libraries to coexist without overwriting each other.
+- Added optional `ExternalTypeIdentityProvider` (`VBATypeIdentity() string`) for exact host-side selection. Name-only hosts retain compatibility for unambiguous registrations; ambiguous matches now fail closed instead of choosing a library arbitrarily.
+- Added regressions for same-name declarations across two libraries, exact identity-aware selection, and rejection of ambiguous name-only lookup.
+- Commits: `eb4ea188`, `7f25eed5`, `56f3a439`, `69331a38`, `37c2e0f7`; devlog: `docs/devlog/DEVLOG_2026-12-06_EXTERNAL_REGISTRY_TYPE_IDENTITY.md`.
+- Verification pending: no local Go test/gofmt/vet run or completed CI execution is confirmed.
