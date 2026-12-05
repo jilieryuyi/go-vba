@@ -1132,15 +1132,15 @@ func TestClassPropertySetterSharedPlannerRejectsPositionalAfterNamedBeforeMutati
 	if err := ctx.DeclareVariable("item", object); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("item.Item = 99")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("item.Item(1, 2) = 99")); err != nil {
 		t.Fatal(err)
 	}
 	before, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := before.Int64(); got != 101 {
-		t.Fatalf("initial property value = %v, want 101", before)
+	if got, _ := before.Int64(); got != 102 {
+		t.Fatalf("initial property value = %v, want 102", before)
 	}
 
 	err = ctx.Execute(parseStatementsForContext("item.Item(column:=5, 7) = 8"))
@@ -1151,7 +1151,7 @@ func TestClassPropertySetterSharedPlannerRejectsPositionalAfterNamedBeforeMutati
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
-	if got, _ := after.Int64(); got != 101 {
+	if got, _ := after.Int64(); got != 102 {
 		t.Fatalf("property value changed before invalid binding was rejected: %v", after)
 	}
 }
