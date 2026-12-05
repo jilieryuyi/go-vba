@@ -128,6 +128,16 @@ func beginHostArgumentTransaction(ctx context.Context, descriptors map[int]runti
 	}
 	tx, err := callHostTransactionBegin(ctx, coordinator, domain, locations)
 	if err != nil {
+		// Begin may allocate resources before discovering an initialization
+		// failure and return both a transaction handle and an error. The
+		// transaction was never successfully opened, so do not Rollback it;
+		// Close the partial handle exactly once to release acquired resources.
+		if !isNilHostArgumentTransaction(tx) {
+			partialScope := &hostArgumentTransactionScope{
+				ctx: ctx, transaction: tx, commitAttempted: true,
+			}
+			err = partialScope.finish(err)
+		}
 		return nil, fmt.Errorf("begin Host ByRef transaction: %w", err)
 	}
 	if isNilHostArgumentTransaction(tx) {
