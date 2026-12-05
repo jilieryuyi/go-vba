@@ -1,3 +1,10 @@
+## 2026-12-06 — Positive Implements ParamArray compatibility
+
+- Added a positive registration test combining required ByRef, Optional ByVal with default, and final Variant ParamArray; implementation parameter names differ from the interface names.
+- Complements the negative metadata mismatch cases and protects the intended parameter-name independence.
+- Test commit: `78fa2064`; details: `DEVLOG_2026-12-06_IMPLEMENTS_PARAMARRAY_COMPATIBILITY.md`.
+- No local test run; CI has not exposed runner steps/logs. Verification remains pending.
+
 ## 2026-12-06 — Implements parameter metadata compatibility
 
 - Added registration-level tests for ByRef/ByVal mismatches, ParamArray presence mismatches, Optional-vs-required mismatches, and different Optional defaults.
