@@ -131,3 +131,57 @@ func TestImportLibraryRejectsUndeclaredExternalImplementedInterface(t *testing.T
 		t.Fatalf("error = %v, want undeclared external library error", err)
 	}
 }
+
+
+func TestImportLibraryPreservesInterfaceInheritance(t *testing.T) {
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{INHERIT}", Version: "1", LCID: "0"},
+		Name: "Inheritance",
+		Types: []TypeDescriptor{
+			{Name: "IBase", Kind: KindInterface},
+			{
+				Name: "IDerived", Kind: KindInterface,
+				ImplementedTypes: []ImplementedTypeDescriptor{{
+					Reference: TypeReference{Name: "IBase"},
+					Flags: ImplTypeFlagRestricted,
+				}},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("ImportLibrary: %v", err)
+	}
+	derived, _ := library.FindType("IDerived")
+	if len(derived.ImplementedInterfaces) != 1 ||
+		derived.ImplementedInterfaces[0].Reference.Name != "IBase" ||
+		!derived.ImplementedInterfaces[0].Restricted {
+		t.Fatalf("interface inheritance descriptor = %#v", derived.ImplementedInterfaces)
+	}
+	if err := library.ValidateWithProvider(context.Background(), NewRegistry()); err != nil {
+		t.Fatalf("validate interface inheritance: %v", err)
+	}
+}
+
+func TestImportLibraryRejectsNonInterfaceImplementedTarget(t *testing.T) {
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{BAD-IMPL}", Version: "1", LCID: "0"},
+		Name: "BadImplementation",
+		Types: []TypeDescriptor{
+			{Name: "TRecord", Kind: KindRecord},
+			{
+				Name: "Widget", Kind: KindCoClass,
+				ImplementedTypes: []ImplementedTypeDescriptor{{
+					Reference: TypeReference{Name: "TRecord"},
+					Flags: ImplTypeFlagDefault,
+				}},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("structural import should retain target for provider-aware validation: %v", err)
+	}
+	if err := library.ValidateWithProvider(context.Background(), NewRegistry()); err == nil ||
+		!strings.Contains(err.Error(), "want interface or dispatch") {
+		t.Fatalf("validation error = %v, want non-interface target error", err)
+	}
+}
