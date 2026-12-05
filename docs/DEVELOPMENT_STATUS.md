@@ -9561,3 +9561,4 @@
 - Kept scalar coercion and Object/Nothing handling on their existing paths.
 - Added regression coverage for direct Enum arrays and nested arrays of Enum values, including rejection of untagged/foreign declarations and acceptance of matching identities.
 - CI has continued to report failures without usable step logs; no passing test result is claimed.
+- Compatibility detail: direct numeric Long assignment to an Enum array remains supported and now inherits the array's Enum identity; foreign tagged Enum identities are rejected.
