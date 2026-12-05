@@ -1,3 +1,13 @@
+## 2026-12-05 — Mixed ByRef/value multi-index coverage
+
+- Added a mixed signature regression: first index is ByRef, second index is a side-effecting ordinary expression, and the assigned value is another side-effecting expression.
+- The test checks reference metadata, caller-variable write-back, and exactly-once execution of ordinary expressions.
+- Commit: `8cd07e0cfd62f44af909441727dc2bc5822b9e63`.
+- Tests remain unverified because CI jobs have not allocated a runner.
+- Next: inspect accessor-family signature compatibility and test getter/setter index metadata alignment.
+
+---
+
 ## 2026-12-05 — Multi-index setter preflight coverage
 
 - Added malformed multi-index assignment cases for unknown names, positional-after-named ordering, and case-insensitive duplicate names.
