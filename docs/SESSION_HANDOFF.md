@@ -1,3 +1,14 @@
+## 2026-12-06 — Qualified Optional default failure restores declaring/caller module scope
+
+- Added `TestQualifiedModuleOptionalDefaultFailureRestoresCallerScope` in `internal/interpreter/module_optional_default_error_scope_test.go`.
+- A caller invokes a public procedure in another standard module while omitting an Optional argument. The default expression calls a helper in the declaring module and raises error 718. The caller handles it with `On Error Resume Next`, then reads its own private `seed`.
+- Assertions verify caller seed remains 7, declaring-module seed remains 40, Err metadata is preserved, and module/procedure execution state is restored after the failed default evaluation.
+- Test commit: `4d44586e`; devlog: `docs/devlog/DEVLOG_2026-12-06_QUALIFIED_OPTIONAL_DEFAULT_FAILURE_SCOPE.md` (commit `4133cc28`).
+- The test source was fetched back and inspected, but has not been executed. No local Go test/gofmt/vet result exists.
+- Next: inspect parameter type-conversion and local-variable initialization transactions; add only distinct failure-boundary tests backed by actual code paths. Continue tracking CI runner allocation separately from test conclusions.
+
+---
+
 ## 2026-12-06 — Optional default evaluation failure before callee entry
 
 - Added `TestOptionalDefaultEvaluationErrorDoesNotEnterCalleeOrLeakFrame` in `internal/interpreter/procedure_optional_default_binding_error_frame_test.go`.
