@@ -1040,3 +1040,59 @@ func TestRegisterClassModuleAcceptsMatchingParamArrayAndOptionalImplementsSignat
 		t.Fatalf("RegisterClassModule rejected matching ByRef/Optional/ParamArray signature with renamed parameters: %v", err)
 	}
 }
+
+
+func TestInterfaceDispatchPreservesByRefOptionalAndParamArrayArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	contract := &ast.Module{
+		Name: "IArgumentContract",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess,
+			Kind: ast.SubProcedure,
+			Name: "Apply",
+			Parameters: []*ast.Parameter{
+				{Name: "target", Type: longType, Passing: ast.ByRef},
+				{Name: "mode", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("5")},
+				{Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true},
+			},
+		}},
+	}
+	implementation := &ast.Module{
+		Name: "ArgumentService",
+		Kind: ast.ClassModule,
+		Implements: []string{"IArgumentContract"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess,
+			Kind: ast.SubProcedure,
+			Name: "_IArgumentContract_Apply",
+			Parameters: []*ast.Parameter{
+				{Name: "destination", Type: longType, Passing: ast.ByRef},
+				{Name: "optionValue", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("5")},
+				{Name: "items", Type: variantType, Passing: ast.ByVal, ParamArray: true},
+			},
+			Body: parseStatementsForContext("destination = destination + optionValue + items(0) + items(1)"),
+		}},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil {
+		t.Fatalf("register interface and implementation: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim service As IArgumentContract
+Dim counter As Long
+Set service = New ArgumentService
+counter = 10
+service.Apply counter, , 3, 4
+`)); err != nil {
+		t.Fatalf("execute interface call: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("counter"))
+	if err != nil {
+		t.Fatalf("read caller ByRef value: %v", err)
+	}
+	if got, _ := value.Int64(); got != 22 {
+		t.Fatalf("counter after interface call = %d, want 22 (10 + default 5 + ParamArray 3 + 4)", got)
+	}
+}
