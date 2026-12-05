@@ -85,6 +85,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 			kind := args[0].Kind()
 			return runtime.Boolean(kind == runtime.ObjectKind || kind == runtime.NothingKind), nil
 		},
+		"IsMissing": builtinIsMissing,
 		"IsEmpty": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("IsEmpty", args, 1, 1); err != nil {
 				return runtime.Variant{}, err
@@ -226,6 +227,15 @@ func requireBuiltinArity(name string, arguments []runtime.Variant, minimum, maxi
 		return fmt.Errorf("%w: %s expects %d argument(s), got %d", ErrUnsupportedArgument, name, minimum, len(arguments))
 	}
 	return nil
+}
+
+// builtinIsMissing reports whether an Optional Variant received the
+// omitted-argument sentinel. Empty and Nothing are explicit values, not Missing.
+func builtinIsMissing(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("IsMissing", arguments, 1, 1); err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.Boolean(arguments[0].Kind() == runtime.MissingKind), nil
 }
 
 func builtinIsNumeric(arguments []runtime.Variant) (runtime.Variant, error) {
