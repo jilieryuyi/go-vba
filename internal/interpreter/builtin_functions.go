@@ -118,6 +118,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"CStr":        conversionBuiltin("CStr", runtime.StringKind),
 		"CDate":       conversionBuiltin("CDate", runtime.DateKind),
 		"Len":         builtinLen,
+		"LenB":        func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinLenB(args) },
 		"Hex":         builtinHex,
 		"Oct":         builtinOct,
 		"Str":         func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinStr(args) },
@@ -374,6 +375,26 @@ func builtinIntegerArgument(name string, value runtime.Variant) (int64, error) {
 	return converted.Int64()
 }
 
+
+// builtinLenB implements VBA LenB using UTF-16 byte counts for strings and
+// the active ABI layout for declared UDT values.
+func (c *EvaluationContext) builtinLenB(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("LenB", arguments, 1, 1); err != nil { return runtime.Variant{}, err }
+	value := arguments[0]
+	if value.Kind() == runtime.StringKind {
+		text, err := value.Text(); if err != nil { return runtime.Variant{}, err }
+		return runtime.Long(int32(len(utf16.Encode([]rune(text))) * 2)), nil
+	}
+	if value.Kind() == runtime.UserDefinedKind {
+		layout, ok := c.registeredVBAUDTLayout(value)
+		if !ok { return runtime.Variant{}, fmt.Errorf("LenB: UDT has no registered byte layout for its declaration identity") }
+		return runtime.Long(int32(layout.Size)), nil
+	}
+	if value.Kind() == runtime.ArrayKind { return runtime.Variant{}, fmt.Errorf("LenB: arrays do not have a scalar byte length") }
+	width, err := vbaFileValueSize(value.Kind())
+	if err != nil { return runtime.Variant{}, fmt.Errorf("LenB: %w", err) }
+	return runtime.Long(int32(width)), nil
+}
 func builtinLen(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err := requireBuiltinArity("Len", arguments, 1, 1); err != nil {
 		return runtime.Variant{}, err
