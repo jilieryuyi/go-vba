@@ -27,13 +27,21 @@ type HostArgumentTransactionReference interface {
 
 // HostArgumentTransactionCoordinator begins one transaction over the complete
 // location set. Begin must establish a consistent snapshot or fail atomically.
+// If Begin returns both a non-nil transaction and an error, the caller closes
+// that partial handle exactly once and does not call Rollback.
 type HostArgumentTransactionCoordinator interface {
 	Identity() string
 	Begin(context.Context, string, []HostArgumentTransactionLocation) (HostArgumentTransaction, error)
 }
 
 // HostArgumentTransaction stages values for a predeclared set of locations.
-// Commit must publish all staged changes or none; Rollback discards staging.
+// Commit must publish all staged changes or none. A Commit error must leave
+// storage unchanged unless it wraps ErrHostArgumentCommitOutcomeUnknown, which
+// signals that publication may have happened and must not be retried blindly.
+// Once Commit is invoked it is a terminal attempt: the caller will not invoke
+// Rollback, even when Commit returns an error or panics. Rollback is only for
+// failures before Commit is attempted. Close releases resources after the
+// terminal operation and must not alter the transaction's established outcome.
 type HostArgumentTransaction interface {
 	Read(context.Context, HostArgumentTransactionLocation) (Variant, error)
 	Stage(context.Context, HostArgumentTransactionLocation, Variant) error
