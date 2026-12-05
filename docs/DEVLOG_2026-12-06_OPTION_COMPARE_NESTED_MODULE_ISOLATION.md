@@ -10,4 +10,5 @@ Two standard modules are registered with different module-level options: one use
 
 - Test commit: `13c0f5cde9c5cef59c75b537c829f782d19f5769`.
 - CI status recorded after workflow inspection.
+- Workflow `47542537785` and its failed-job retry both failed before runner allocation: both Go 1.23 jobs report runner ID 0 and zero steps.
 - No local test run is claimed.
