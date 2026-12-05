@@ -11,7 +11,7 @@ import (
 
 func TestNativeAutomationVariantArgABIShape(t *testing.T) {
     if got := NativeAutomationVariantArgSize(); got != 24 { t.Fatalf("VARIANTARG size = %d, want 24", got) }
-    if got := unsafe.Offsetof(nativeVARIANTARGLayout{}.payload); got != 16 { t.Fatalf("union payload offset = %d, want 16-byte payload field after alignment slot?", got) }
+    if got := unsafe.Offsetof(nativeVARIANTARGLayout{}.alignment); got != 16 { t.Fatalf("union payload offset = %d, want 8-byte union start", got) }
 }
 
 func TestBuildNativeAutomationVariantArgScalarPayloads(t *testing.T) {
@@ -25,7 +25,7 @@ func TestBuildNativeAutomationVariantArgScalarPayloads(t *testing.T) {
         value, err := BuildNativeAutomationVariantArg(test.value, &scope)
         if err != nil { t.Fatal(err) }
         if value.VARTYPE() != test.wantType { t.Fatalf("VARTYPE = %#x, want %#x", value.VARTYPE(), test.wantType) }
-        if !test.check(value.layout.payload[:]) { t.Fatalf("unexpected native payload: %x", value.layout.payload) }
+        if !test.check(value.layout.unionBytes()[:]) { t.Fatalf("unexpected native payload: %x", value.layout.unionBytes()) }
         if err := scope.Close(); err != nil { t.Fatal(err) }
     }) }
 }
