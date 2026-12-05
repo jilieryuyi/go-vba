@@ -3740,3 +3740,25 @@ func TestExternalPropertyReferenceIdentitySeparatesDISPIDPresenceAndArgumentShap
 		t.Fatal("Missing and supplied index arguments shared identity")
 	}
 }
+
+
+func TestExternalPropertyReferenceIdentitySeparatesReceiversAndArgumentOrder(t *testing.T) {
+	firstReceiver := &struct{ id int }{id: 1}
+	secondReceiver := &struct{ id int }{id: 1}
+	bound := &semantic.BoundExternalMember{TypeName: "IGrid", Member: typelib.Member{Name: "Cell", DISPID: 12, HasDISPID: true}}
+	row := semantic.ExternalArgument{Name: "row", Value: runtime.Long(2)}
+	column := semantic.ExternalArgument{Name: "column", Value: runtime.Long(4)}
+
+	first := externalPropertyReferenceIdentity(firstReceiver, bound, "Cell", []semantic.ExternalArgument{row, column})
+	if first == externalPropertyReferenceIdentity(secondReceiver, bound, "Cell", []semantic.ExternalArgument{row, column}) {
+		t.Fatal("different host receivers shared one property reference identity")
+	}
+	if first == externalPropertyReferenceIdentity(firstReceiver, bound, "Cell", []semantic.ExternalArgument{column, row}) {
+		t.Fatal("reordered indexed arguments shared one property reference identity")
+	}
+	if first != externalPropertyReferenceIdentity(firstReceiver, bound, "cell", []semantic.ExternalArgument{
+		{Name: "ROW", Value: runtime.Long(2)}, {Name: "COLUMN", Value: runtime.Long(4)},
+	}) {
+		t.Fatal("case-insensitive equivalent member and argument names did not share identity")
+	}
+}
