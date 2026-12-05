@@ -1,3 +1,16 @@
+## 2026-12-05 — Intrinsic TypeLib parameter types now select native ByRef VARTYPE
+
+- `BuildExternalDispatchRequest` previously preserved the textual `ParameterType` but left `DispatchArgument.AutomationType` unset. Consequently, pure `[out]` typed parameters such as `Long` could reach the native builder as VT_VARIANT instead of VT_I4.
+- Added `externalAutomationVARTYPE`, mapping only unambiguous intrinsic names: Variant, Integer, Long, LongLong, Byte, Boolean, Single, Double, Currency, Date, String, Object, and IDispatch.
+- Parameters with an explicit external TypeLibrary identity and unknown/user-defined names remain unresolved (`AutomationVTEmpty`) rather than being guessed. This intentionally leaves aliases, enums, records, and interface-qualified types for a later metadata-aware resolver.
+- Added interpreter regressions covering all mapped intrinsic names and ensuring qualified names are not accidentally treated as built-ins.
+- Commits: 301a955a (mapping), d1711f85 (tests), 1c05a9be (identity test correction).
+- CI has not been observed executing; check latest Actions state before reporting.
+
+Next: resolve aliases and user-defined Automation types through the loaded TypeLib dependency graph, then add end-to-end `[out] Long` and `[out] String` dispatch tests proving that the native DISPPARAMS uses VT_I4|BYREF and VT_BSTR|BYREF respectively.
+ 
+---
+
 ## 2026-12-05 — SAFEARRAY output ownership and NULL result semantics
 
 - Audited `automationValueFromNativeSafeArray`: it copies each element and bounds into the portable AutomationValue; it does not take ownership of or destroy the native SAFEARRAY. The containing ByRef cell remains responsible for native destruction in `NativeAutomationByRefArgument.Close`.
