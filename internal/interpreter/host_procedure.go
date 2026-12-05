@@ -369,6 +369,16 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx co
 		return runtime.Variant{}, updated, planErr
 	}
 
+	// Missing is the explicit representation of an omitted Optional argument.
+	// It cannot simultaneously describe a Host-owned storage location: silently
+	// ignoring that reference would hide an adapter contract error.
+	for inputIndex, parameterIndex := range positions {
+		if parameterIndex >= 0 && supplied[inputIndex].Value.Kind() == runtime.MissingKind &&
+			supplied[inputIndex].Reference != nil {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: omitted Optional parameter %s cannot carry a Host reference", ErrUnsupportedArgument, parameters[parameterIndex].Name)
+		}
+	}
+
 	// Reject typed-nil references before invoking identity or optional
 	// capability methods. A typed-nil interface is not equal to nil in Go.
 	for inputIndex, parameterIndex := range positions {
