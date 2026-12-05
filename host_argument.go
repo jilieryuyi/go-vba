@@ -270,6 +270,24 @@ func (t *publicHostArgumentTransactionAdapter) Stage(ctx context.Context, locati
 	return t.transaction.Stage(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: value.Clone()})
 }
 
+func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, runtime.ArrayArgumentMetadata, error) {
+	arrayTransaction, ok := t.transaction.(HostArgumentArrayTransaction)
+	if !ok { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("%w: transaction does not implement HostArgumentArrayTransaction", ErrInvalidHostArgumentTransaction) }
+	value, metadata, err := arrayTransaction.ReadArray(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle})
+	if err != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, err }
+	converted := metadata.toRuntime()
+	if err := converted.Validate(); err != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, err }
+	return value.inner.Clone(), converted.Clone(), nil
+}
+
+func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
+	arrayTransaction, ok := t.transaction.(HostArgumentArrayTransaction)
+	if !ok { return fmt.Errorf("%w: transaction does not implement HostArgumentArrayTransaction", ErrInvalidHostArgumentTransaction) }
+	converted := metadata.Clone()
+	if err := converted.Validate(); err != nil { return err }
+	return arrayTransaction.StageArray(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(converted))
+}
+
 func (t *publicHostArgumentTransactionAdapter) Commit(ctx context.Context) error {
 	return t.transaction.Commit(ctx)
 }
@@ -310,10 +328,21 @@ func (r *publicVersionedHostArgumentAdapter) CompareAndWrite(expected string, va
 
 func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.ArgumentReference, error) {
 	if array, ok := reference.(HostArrayArgumentReference); ok {
-		if _, hasTransactionDescriptor := reference.(HostArgumentTransactionReference); hasTransactionDescriptor {
-			return nil, fmt.Errorf("%w: transaction descriptors on Host array references are not yet supported by the combined array adapter", ErrInvalidHostArgumentTransaction)
+		adapted, err := adaptPublicHostArrayArgumentReference(array)
+		if err != nil { return nil, err }
+		if transactionReference, hasTransactionDescriptor := reference.(HostArgumentTransactionReference); hasTransactionDescriptor {
+			descriptor := &publicHostArgumentTransactionReferenceAdapter{
+				ArgumentReference: adapted,
+				reference: transactionReference,
+			}
+			wrapper := &publicHostArrayTransactionReferenceAdapter{
+				ArrayArgumentReference: adapted,
+				descriptor: descriptor,
+			}
+			if lease, ok := reference.(HostArgumentLease); ok { wrapper.lease = lease }
+			return wrapper, nil
 		}
-		return adaptPublicHostArrayArgumentReference(array)
+		return adapted, nil
 	}
 	var adapted runtime.ArgumentReference = &publicHostArgumentReference{reference: reference}
 	if identity, ok := reference.(HostArgumentReferenceIdentity); ok {
