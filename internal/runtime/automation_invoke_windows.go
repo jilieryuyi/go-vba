@@ -214,16 +214,18 @@ func clearNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
 }
 
 func oleDateToAutomationTime(value float64) (time.Time, error) {
-	if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
-		return time.Time{}, fmt.Errorf("OLE DATE value %v is not supported", value)
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return time.Time{}, fmt.Errorf("OLE DATE value %v is not finite", value)
 	}
-	wholeDays := math.Floor(value)
-	if wholeDays > float64(math.MaxInt32) {
-		return time.Time{}, fmt.Errorf("OLE DATE value %v exceeds supported calendar range", value)
+	wholeDays := math.Trunc(value)
+	if wholeDays < minOLEDateDay || wholeDays > maxOLEDateDay {
+		return time.Time{}, fmt.Errorf("OLE DATE value %v is outside the Automation DATE range", value)
 	}
 	epoch := time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)
 	date := epoch.AddDate(0, 0, int(wholeDays))
-	fraction := value - wholeDays
+	// OLE DATE uses the absolute fractional part for the time of day,
+	// including when the integral day offset is negative.
+	fraction := math.Abs(value - wholeDays)
 	return date.Add(time.Duration(math.Round(fraction * float64(24*time.Hour)))), nil
 }
 
