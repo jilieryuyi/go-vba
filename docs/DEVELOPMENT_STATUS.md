@@ -1,3 +1,15 @@
+## 2026-12-05 — Preserve typed HostError through VBA error mapping
+
+- Updated `runtime.MapError` so mapping a direct `HostError` to a VBA `RuntimeError` retains the original typed HostError in the Go error chain instead of exposing only its underlying provider cause.
+- This keeps both contracts available: VBA callers receive mapped Number/Description/Source/HelpFile/HelpContext, while Go callers can still use `errors.As` for `*HostError` and `errors.Is` for the provider cause.
+- Added `TestMapErrorPreservesDirectHostErrorTypeAndCause`.
+- Added nested interpreter coverage for the same typed-error contract and for a callee that disables its own handler with `On Error GoTo 0` before a failing external dispatch.
+- Commits: `a32eb584655ec1730f9cca6db539e27db18e9159`, `35a0d885a0cfd718bdd1ed116f31788e03348301`, `6300623f3752cf1e8af191ee099574654fefe70e`.
+- No local Go test execution has been performed. GitHub Actions reports a job failure in approximately two seconds with no runner assigned and an empty step list; this points to a workflow/job startup or GitHub-side issue, not yet a demonstrated Go test failure. Do not claim tests passed.
+- Next: validate the new error-chain behavior with CI or a local Go run, then add coverage for re-enabling a handler after `On Error GoTo 0` and for wrapper chains containing multiple HostError values.
+
+---
+
 ## 2026-12-05 — Typed HostError chain and callee GoTo 0 coverage
 
 - Extended the unhandled nested external dispatch regression to verify `errors.As` discovers the original `*runtime.HostError`, and `errors.Is` still discovers the provider diagnostic sentinel after procedure unwinding.
