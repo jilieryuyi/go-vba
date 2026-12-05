@@ -1,4 +1,17 @@
 
+## 2026-12-05 — Transitive Type Library dependency closure
+
+- Added project-level dependency closure resolution for Type Libraries. A project's direct references now cause their declared Type Library dependencies to be loaded recursively, including multi-hop dependencies and cycles.
+- Every loaded library is checked against the requested identity; nil provider results, missing dependencies, invalid metadata, and identity mismatches abort the operation.
+- The resolver stages cloned snapshots, registers the complete closure in an in-memory provider, then runs `ValidateWithProvider` on every library. This makes the qualified alias, method parameter/return, CoClass default-interface, and source-interface validation effective against the complete dependency graph rather than only directly loaded libraries.
+- Both `ResolveTypeLibraries` and `ResolveTypeLibrariesGraph` now resolve and validate dependency closures before publishing. Project graph updates remain atomic: a failure in any transitive dependency prevents all staged projects from being updated.
+- Added tests for a three-library dependency chain with a cross-library alias and for atomic failure when a transitive dependency is missing.
+- Commits: `ffacc07e33c05c2fe39572a229b3cc5dfca464f9` (closure resolution), `580dbbc9a15ec68f7f5ca24727c9b6c77aff9875` (tests).
+- CI/test execution remains to be checked; no test-pass claim is made in this handoff.
+
+Next: add graph-level transitive dependency tests (including a dependency cycle and shared dependency across projects), audit import/export metadata population, and expose a host-neutral import builder for TYPEATTR/FUNCDESC/IMPLTYPEFLAGS data without introducing a Windows or Office dependency into the language core.
+
+
 ## 2026-12-05 — Qualified CoClass default and source interfaces
 
 - Added reusable `TypeReference{Name, Library}` metadata while retaining the legacy CoClass `DefaultInterface` and `SourceInterfaces` string fields for source compatibility.
