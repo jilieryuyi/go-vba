@@ -77,7 +77,7 @@ Required outcome distinctions:
 
 - Begin/Read/Stage failure before Commit: no staged values may be visible; attempt Rollback and Close.
 - Commit success + Close failure: WritesCommitted=true; callers must not retry the operation.
-- Commit failure: adapter guarantees no location was published; transaction becomes terminal.
+- Commit failure returned as an error: adapter guarantees no location was published; the Commit attempt is terminal, so GoVBA calls Close but must not call Rollback afterward. If Commit panics, publication outcome is unknown; GoVBA preserves the panic diagnostic and calls Close without issuing another terminal operation.
 - Rollback failure: state may be unknown; preserve both primary and rollback errors.
 - Panic in adapter callback: attempt cleanup, preserve panic payload, and report cleanup errors without claiming rollback success.
 
@@ -178,3 +178,12 @@ This keeps coordinator identity stable for the invocation and guarantees that on
 When an invocation successfully negotiates a complete coordinator transaction, the coordinator owns the concurrency/isolation boundary for the declared location set. GoVBA therefore does not also acquire optional per-location `HostArgumentLease` callbacks for those same locations. This avoids acquiring the same underlying lock twice when the coordinator's `Begin` implementation uses those locks to establish its snapshot. The legacy Lease protocol remains unchanged for invocations that do not negotiate a coordinator transaction.
 
 Regression coverage: `TestHostProcedureCoordinatorTransactionDoesNotAcquireDuplicateHostLease` verifies a reference that advertises both capabilities enters Begin/Commit/Close without invoking its independent Lease callback.
+
+
+## 20. Failed Commit is terminal
+
+A call to `Commit` consumes the transaction's terminal-operation slot whether it returns success or an error. On a returned error, the adapter contract guarantees that no location was published; GoVBA must not call `Rollback` after that failed Commit. It calls `Close` to release resources and returns the original Commit error together with any Close error.
+
+If the adapter panics during `Commit`, the publication outcome is unknown. GoVBA does not attempt `Rollback`, because the panic may have occurred after publication. It attempts `Close` and reports the unknown outcome; callers must not blindly retry the VBA operation.
+
+Regression coverage: `TestHostProcedureClosesAtomicTransactionAfterFailedCommitWithoutRollback` verifies a returned Commit error is followed by Close, not Rollback, and that no staged values are published.
