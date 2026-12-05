@@ -2234,6 +2234,7 @@ func TestHostProcedureScalarAliasesRequireMatchingDeclarations(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "same Long declaration", firstType: "Long", secondType: "Long"},
+		{name: "case-insensitive Long declaration", firstType: "Long", secondType: "long"},
 		{name: "Integer versus Long", firstType: "Integer", secondType: "Long", wantErr: true},
 		{name: "Variant versus Long", firstType: "Variant", secondType: "Long", wantErr: true},
 	} {
@@ -2253,25 +2254,26 @@ func TestHostProcedureScalarAliasesRequireMatchingDeclarations(t *testing.T) {
 			if err := ctx.RegisterModule(module); err != nil {
 				t.Fatalf("register module: %v", err)
 			}
-			reference := &typedAliasHostScalarReference{identity: "one-host-scalar", value: runtime.Long(7)}
+			firstReference := &typedAliasHostScalarReference{identity: "one-host-scalar", value: runtime.Long(7)}
+			secondReference := &typedAliasHostScalarReference{identity: "one-host-scalar", value: runtime.Long(99)}
 			_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Touch", []HostCallArgument{
-				{Value: runtime.Empty(), Reference: reference},
-				{Value: runtime.Empty(), Reference: reference},
+				{Value: runtime.Empty(), Reference: firstReference},
+				{Value: runtime.Empty(), Reference: secondReference},
 			})
 			if tc.wantErr {
 				if err == nil || !errors.Is(err, ErrUnsupportedArgument) {
 					t.Fatalf("invocation error = %v, want ErrUnsupportedArgument", err)
 				}
-				if reference.reads != 0 || reference.writes != 0 {
-					t.Fatalf("Host reads/writes = %d/%d, want 0/0 for incompatible aliases", reference.reads, reference.writes)
+				if firstReference.reads != 0 || firstReference.writes != 0 || secondReference.reads != 0 || secondReference.writes != 0 {
+					t.Fatalf("Host reads/writes = first %d/%d, second %d/%d; want all zero for incompatible aliases", firstReference.reads, firstReference.writes, secondReference.reads, secondReference.writes)
 				}
 				return
 			}
 			if err != nil {
 				t.Fatalf("matching scalar aliases rejected: %v", err)
 			}
-			if reference.reads != 1 {
-				t.Fatalf("Host reads = %d, want one canonical read for the shared identity", reference.reads)
+			if firstReference.reads != 1 || firstReference.writes != 1 || secondReference.reads != 0 || secondReference.writes != 0 {
+				t.Fatalf("canonical Host read/write = %d/%d, alias read/write = %d/%d; want 1/1 and 0/0", firstReference.reads, firstReference.writes, secondReference.reads, secondReference.writes)
 			}
 		})
 	}
