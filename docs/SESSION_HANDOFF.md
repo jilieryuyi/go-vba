@@ -1,4 +1,15 @@
 
+## 2026-12-06 — Interface ByRef writes remain visible after later errors
+
+- Added `TestInterfaceTypedByRefReplacementRemainsVisibleAfterLaterError`.
+- The callee validly replaces an interface-typed ByRef argument and then raises a later runtime error; the caller must observe the replacement despite the error.
+- This explicitly distinguishes invalid-assignment atomicity from blanket rollback: VBA ByRef aliases are live references, and completed assignments are not generally undone by a later procedure error.
+- Test commit: `06d05d73`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_BYREF_ERROR_VISIBILITY.md`.
+- No local Go test execution was performed; CI verification is pending.
+
+---
+
+
 ## 2026-12-06 — Interface-valued Property Get ByRef write-back
 
 - Added `TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter`.
