@@ -1,3 +1,12 @@
+## 2026-12-05 — Partial-Begin error and array clone isolation
+
+- Added partial Begin handle + returned Close error conformance test; verifies both error identities remain discoverable with `errors.Is`, no Rollback/Commit, exactly one Close, and no Host publication.
+- Added direct array transaction boundary test: mutating ReadArray results cannot mutate the transaction snapshot; mutating caller-owned Value/metadata after StageArray cannot mutate the staged overlay or committed array.
+- Commits: `74d6669228039b0750797d60c28644df409974df`, `d0b74d4181abfce1cc6944b2918e206a0b5c6673`.
+- GitHub Actions Run #7034 (ID `47488728844`) concluded failure; Go 1.23 job returned `steps: null` and `logs_url: null`. No compiler/test diagnostics; no test pass is claimed.
+
+---
+
 ## 2026-12-05 — Array and partial-Begin panic conformance
 
 - Added public Session conformance tests for ReadArray panic and StageArray panic, including a mixed scalar/array invocation to prove neither scalar values nor array values/bounds/default metadata are partially published.
