@@ -1,3 +1,12 @@
+## 2026-12-05 — Err state assertions across repeated Resume
+
+- Strengthened `TestForResumeContinuationFaultReentersErrorHandler` to capture `Err.Number` on both handler entries and after the loop completes. It now verifies that each new fault repopulates the public Err state and successful Resume clears `Err.Number` to zero.
+- This complements the existing `errState.clear` contract: public Err properties are reset on successful Resume, while the independent last-raised record remains available to the Error function semantics.
+- Commit: `d4402c22236e31db13b1b5a519bb235e1dae0987`.
+- CI for this test commit has not yet appeared in the commit-specific run lookup. The latest observed Actions runs still fail almost immediately with no step/log payload; no test result is claimed.
+- Next: add Resume Next coverage for mixed Do + For Each nesting and assert Err state when a nested continuation itself faults; continue investigating the missing Actions diagnostics.
+---
+
 ## 2026-12-05 — Re-entering On Error after resumed-loop faults
 
 - Added `TestForResumeContinuationFaultReentersErrorHandler`: a fault occurs in a For body, Resume replays the saved continuation, and the next iteration faults again. The handler must be entered a second time; expected handler hits=2, body count=2, total=3.
