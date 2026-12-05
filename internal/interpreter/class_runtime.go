@@ -1441,10 +1441,6 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 	indexCount := len(indexParameters)
 	inputs := make([]argumentPositionInput, len(supplied))
 	for i, argument := range supplied {
-		missing := argument.Value.Kind() == runtime.MissingKind
-		if missing && !indexParametersHasOptionalName(indexParameters, argument.Name, indexCount) && strings.TrimSpace(argument.Name) != "" {
-			return runtime.Variant{}, fmt.Errorf("%w: %w: required property setter index argument %s cannot be Missing", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, strings.TrimSpace(argument.Name))
-		}
 		inputs[i] = argumentPositionInput{
 			Name: strings.TrimSpace(argument.Name),
 			// Property setters accept Missing for any Optional index with a
@@ -1460,7 +1456,10 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 		return runtime.Variant{}, planErr
 	}
 	assigned := make([]bool, indexCount)
-	for _, position := range positions {
+	for i, position := range positions {
+		if supplied[i].Value.Kind() == runtime.MissingKind && !indexParameters[position].Optional {
+			return runtime.Variant{}, fmt.Errorf("%w: %w: required property setter index argument %s cannot be Missing", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, indexParameters[position].Name)
+		}
 		assigned[position] = true
 	}
 
