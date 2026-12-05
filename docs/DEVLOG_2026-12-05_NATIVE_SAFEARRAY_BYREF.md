@@ -45,3 +45,12 @@ Windows-only tests were added but not executed locally. GitHub Actions run `4752
 
 - Follow-up fixture assertions now verify DISPID 77, `DISPATCH_METHOD`, and the user-default LCID at the actual Invoke callback boundary. Commit: `14ccab4a`.
 - Latest Actions run `47524909457` still has both jobs at `runner_id=0`, empty runner name, and zero steps; this confirms the runner-allocation failure persists after adding the fixture.
+
+
+## Native IDispatch** ByRef replacement fixture
+
+- Extended the in-process IDispatch vtable fixture to handle `VT_DISPATCH | VT_BYREF` in addition to SAFEARRAY(VARIANT) ByRef.
+- The fixture simulates the callee's [in,out] ownership contract: it releases the old IDispatch reference, obtains an owned reference to the replacement object with AddRef, and stores the replacement pointer through the `IDispatch**` cell.
+- The new production-path test invokes `NativeAutomationDispatchReference.Invoke`, then verifies the old object's temporary argument reference is released, the replacement pointer is adopted without an extra AddRef, and all three fixture objects return to their original reference counts after cleanup.
+- Commits: `64983852` (fixture and test), `fd282141` (use public Variant object constructor).
+- This remains an in-process ABI fixture; Windows execution is pending CI runner availability.
