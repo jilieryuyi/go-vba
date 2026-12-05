@@ -1,3 +1,13 @@
+## 2026-12-06 — ByVal object instance mutation versus local slot rebinding
+
+- Added `TestByValObjectParameterSharesInstanceMutationsButNotReferenceRebinding` in `internal/interpreter/byval_object_parameter_shared_instance_test.go`.
+- The ByVal `Object` parameter mutates a public field (caller should observe 41 → 42), then sets its local reference to `Nothing` (caller variable should remain an object). This separates shared instance state from copied parameter-slot state.
+- Test commit: `99876666`; devlog: `docs/devlog/DEVLOG_2026-12-06_BYVAL_OBJECT_INSTANCE_MUTATION.md`.
+- No local Go tests were executed; this is not yet a passing-test claim.
+- Next: inspect Actions for this commit. If the runner starts, use uploaded logs/artifacts to verify the new test. If not, continue diagnosing runner assignment rather than altering runtime behavior without a failing reproduction.
+
+---
+
 ## 2026-12-06 — CI diagnostic artifacts and runner startup
 
 - Updated `.github/workflows/ci.yml`: Linux and Windows jobs now capture gofmt, `go test ./...`, and `go vet ./...` output and upload diagnostics with `if: always()` (14-day retention).
