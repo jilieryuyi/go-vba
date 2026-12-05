@@ -2,6 +2,7 @@ package semantic
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/source"
@@ -118,24 +119,84 @@ func comparePropertyValueType(name string, getter, setter *ast.ProcedureDeclarat
 	return nil
 }
 
+// sameParameterContract compares all source-visible metadata that affects
+// binding an index argument across the Get/Let/Set accessor family.
 func sameParameterContract(left, right *ast.Parameter) bool {
 	if left == nil || right == nil {
 		return left == right
 	}
-	return sameTypeReference(left.Type, right.Type) &&
-		left.Passing == right.Passing &&
-		left.Optional == right.Optional &&
-		left.ParamArray == right.ParamArray
+	if !strings.EqualFold(left.Name, right.Name) ||
+		!sameTypeReference(left.Type, right.Type) ||
+		left.Passing != right.Passing ||
+		left.Optional != right.Optional ||
+		left.ParamArray != right.ParamArray ||
+		left.IsArray != right.IsArray ||
+		!sameExpressionContract(left.Default, right.Default) ||
+		len(left.Dimensions) != len(right.Dimensions) {
+		return false
+	}
+	for index := range left.Dimensions {
+		leftBound, rightBound := left.Dimensions[index], right.Dimensions[index]
+		if leftBound == nil || rightBound == nil {
+			if leftBound != rightBound {
+				return false
+			}
+			continue
+		}
+		if !sameExpressionContract(leftBound.Lower, rightBound.Lower) ||
+			!sameExpressionContract(leftBound.Upper, rightBound.Upper) {
+			return false
+		}
+	}
+	return true
 }
 
 func sameTypeReference(left, right *ast.TypeReference) bool {
+	if left == nil || right == nil {
+		return left == right
+	}
 	typeName := func(reference *ast.TypeReference) string {
-		if reference == nil || reference.IsVariant || normalizeName(reference.Name) == "" {
+		if reference.IsVariant || normalizeName(reference.Name) == "" {
 			return "variant"
 		}
 		return normalizeName(reference.Name)
 	}
-	return typeName(left) == typeName(right)
+	return typeName(left) == typeName(right) &&
+		left.IsObject == right.IsObject &&
+		sameExpressionContract(left.FixedLength, right.FixedLength)
+}
+
+// sameExpressionContract compares the constant-expression forms used by
+// parameter defaults, fixed-length declarations, and array bounds. Source
+// spans are intentionally ignored.
+func sameExpressionContract(left, right ast.Expression) bool {
+	if left == nil || right == nil {
+		return left == right
+	}
+	switch l := left.(type) {
+	case *ast.IdentifierExpression:
+		r, ok := right.(*ast.IdentifierExpression)
+		return ok && strings.EqualFold(l.Name, r.Name)
+	case *ast.LiteralExpression:
+		r, ok := right.(*ast.LiteralExpression)
+		return ok && l.Token.Kind == r.Token.Kind && l.Token.Lexeme == r.Token.Lexeme
+	case *ast.UnaryExpression:
+		r, ok := right.(*ast.UnaryExpression)
+		return ok && l.Operator.Kind == r.Operator.Kind && l.Operator.Lexeme == r.Operator.Lexeme &&
+			sameExpressionContract(l.Operand, r.Operand)
+	case *ast.BinaryExpression:
+		r, ok := right.(*ast.BinaryExpression)
+		return ok && l.Operator.Kind == r.Operator.Kind && l.Operator.Lexeme == r.Operator.Lexeme &&
+			sameExpressionContract(l.Left, r.Left) && sameExpressionContract(l.Right, r.Right)
+	case *ast.ParenthesizedExpression:
+		r, ok := right.(*ast.ParenthesizedExpression)
+		return ok && sameExpressionContract(l.Inner, r.Inner)
+	case *ast.MissingExpression:
+		_, ok := right.(*ast.MissingExpression)
+		return ok
+	default:
+		return false
+	}
 }
 
 func propertySignatureDiagnostic(code string, procedure *ast.ProcedureDeclaration, message string) source.Diagnostic {
