@@ -39,6 +39,10 @@ func TestDuplicateNestedUDTMultidimensionalArrayFieldByRefAliasesSurviveForwardi
 				{Name: "left", Type: longType, Passing: ast.ByRef},
 				{Name: "right", Type: longType, Passing: ast.ByRef},
 			}, nil, "MutateMultidimensionalAliases left, right"),
+			procedure("ForwardOuterMultidimensionalAliases", ast.SubProcedure, []*ast.Parameter{
+				{Name: "outerLeft", Type: longType, Passing: ast.ByRef},
+				{Name: "outerRight", Type: longType, Passing: ast.ByRef},
+			}, nil, "ForwardMultidimensionalAliases outerLeft, outerRight"),
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -70,7 +74,7 @@ func TestDuplicateNestedUDTMultidimensionalArrayFieldByRefAliasesSurviveForwardi
 	}
 
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
-		"ForwardMultidimensionalAliases records(1, 0).Payload.Value, records(1, 0).Payload.Value",
+		"ForwardOuterMultidimensionalAliases records(1, 0).Payload.Value, records(1, 0).Payload.Value",
 	)); err != nil {
 		t.Fatalf("forward duplicate nested multidimensional UDT array-field aliases: %v", err)
 	}
