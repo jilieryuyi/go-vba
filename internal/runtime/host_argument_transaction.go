@@ -41,3 +41,13 @@ type HostArgumentTransaction interface {
 	Rollback(context.Context) error
 	Close() error
 }
+
+
+// HostArgumentArrayTransaction extends a transaction with atomic array value
+// and declaration-metadata operations. Implementations must read the value and
+// metadata from one snapshot and stage them as one indivisible replacement.
+// Scalar-only transactions need not implement this optional capability.
+type HostArgumentArrayTransaction interface {
+	ReadArray(context.Context, HostArgumentTransactionLocation) (Variant, ArrayArgumentMetadata, error)
+	StageArray(context.Context, HostArgumentTransactionLocation, Variant, ArrayArgumentMetadata) error
+}
