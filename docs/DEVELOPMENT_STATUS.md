@@ -11392,3 +11392,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Follow-up hardening: accessor-family validation also rejects a name that mixes method/property/constant declaration kinds and rejects invalid member kinds or invocation metadata.
 
 - Binding query hardening: reject unsupported InvokeKind values instead of treating typos as ordinary no-match results; regression test added.
+
+
+## 2026-12-06 — Interface ByRef invalid replacement
+
+- Added `TestInterfaceTypedByRefRejectsNonImplementingReplacementWithoutWriteback`.
+- The callee receives an interface-typed variable ByRef and attempts to replace it with an unrelated concrete class.
+- The call must fail; the caller's original implementing object reference must remain unchanged.
+- Test commit: `1b0e46b1`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_BYREF_INVALID_REPLACEMENT.md`.
+- No local Go execution was performed. Verification remains pending until CI provides actual runner steps and test logs.
