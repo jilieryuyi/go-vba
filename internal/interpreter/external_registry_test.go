@@ -3707,3 +3707,36 @@ func TestExternalPropertyReferenceIdentityIncludesTypeAndDISPID(t *testing.T) {
 		t.Fatal("different DISPIDs shared reference identity")
 	}
 }
+
+
+// TestExternalPropertyReferenceIdentitySeparatesDISPIDPresenceAndArgumentShape
+// protects the alias key against metadata and index-shape collisions. A DISPID
+// value is meaningful only together with its presence bit; argument names are
+// VBA case-insensitive, while values and Missing state remain identity-bearing.
+func TestExternalPropertyReferenceIdentitySeparatesDISPIDPresenceAndArgumentShape(t *testing.T) {
+	receiver := &struct{}{}
+	member := func(hasDISPID bool) *semantic.BoundExternalMember {
+		return &semantic.BoundExternalMember{
+			TypeName: "IGrid",
+			Member: typelib.Member{Name: "Cell", DISPID: 0, HasDISPID: hasDISPID},
+		}
+	}
+	baseArgs := []semantic.ExternalArgument{{Name: "row", Value: runtime.Long(3)}}
+	base := externalPropertyReferenceIdentity(receiver, member(false), "Cell", baseArgs)
+
+	if base == externalPropertyReferenceIdentity(receiver, member(true), "Cell", baseArgs) {
+		t.Fatal("DISPID absence and an explicitly-present zero DISPID shared identity")
+	}
+	if base != externalPropertyReferenceIdentity(receiver, member(false), "cell", []semantic.ExternalArgument{{Name: "ROW", Value: runtime.Long(3)}}) {
+		t.Fatal("case-insensitive equivalent member/index descriptors did not share identity")
+	}
+	if base == externalPropertyReferenceIdentity(receiver, member(false), "Cell", []semantic.ExternalArgument{{Name: "column", Value: runtime.Long(3)}}) {
+		t.Fatal("different named index slots shared identity")
+	}
+	if base == externalPropertyReferenceIdentity(receiver, member(false), "Cell", []semantic.ExternalArgument{{Name: "row", Value: runtime.Long(4)}}) {
+		t.Fatal("different index values shared identity")
+	}
+	if base == externalPropertyReferenceIdentity(receiver, member(false), "Cell", []semantic.ExternalArgument{{Name: "row", Value: runtime.Long(3), Missing: true}}) {
+		t.Fatal("Missing and supplied index arguments shared identity")
+	}
+}
