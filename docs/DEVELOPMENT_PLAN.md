@@ -3530,3 +3530,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add regression tests for cross-layout byte reinterpretation, destination identity preservation, size mismatch, and invalid source declaration.
 - [ ] Wire LSet into source-level lexer/parser/AST/execution after defining full VBA size-mismatch and fixed-string behavior.
 - [ ] Run focused tests and the full Go suite on a functioning runner.
+
+## 2026-12-05 — Nested declaration preservation in LSet
+
+- [x] Add an LSet regression where a four-byte source Long is reinterpreted as a nested two-Integer UDT field.
+- [x] Verify parent and nested destination declaration identities survive the byte reinterpretation.
+- [x] Verify nested destination fields receive the expected values.
+- [ ] Integrate the LSet primitive into source-level statements and settle VBA behavior for differing record lengths and fixed-length strings.
