@@ -50,8 +50,10 @@ var ErrHostArgumentVersionConflict = runtime.ErrHostArgumentVersionConflict
 
 // HostArgumentRollbackError describes a failed attempt to restore one Host-owned ByRef location.
 // HostArgumentLeaseReleaseError reports a failure while releasing invocation
-// leases. WritesCommitted distinguishes a post-commit cleanup failure from a
-// release failure on an invocation that never completed Host write-back.
+// leases. WritesCommitted is true only after every staged Host write has
+// completed successfully. It is false when write-back failed, even if some
+// locations were written before the failure; partial-commit and compensation
+// uncertainty are reported separately by HostArgumentWriteError.
 type HostArgumentLeaseReleaseError struct {
 	Cause          error
 	WritesCommitted bool
