@@ -293,3 +293,82 @@ func TestStandardProcedureByValVariantArrayPreservesObjectReferences(t *testing.
 		t.Fatalf("host object Increment calls = %d, want 1 (shared reference identity)", counter.calls)
 	}
 }
+
+// Passing the same scalar cell through two ByRef parameters must preserve
+// aliasing across an additional procedure frame. The second parameter reads
+// the value written through the first parameter, not the call-time snapshot.
+func TestStandardProcedureForwardedAliasedByRefScalarParameters(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardForwardedAliasedByRefScalars",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "IncrementAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1\nsecond = first + second"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ForwardAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "left", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "right", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("IncrementAliases left, right"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim value As Long\nvalue = 5\nForwardAliases value, value")); err != nil {
+		t.Fatalf("invoke forwarded aliased ByRef scalars: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("value"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, err := got.Int64(); err != nil || number != 12 {
+		t.Fatalf("value = %v, %v; want 12 after writes through the same forwarded cell", got, err)
+	}
+}
+
+// Parenthesized arguments force a temporary ByVal copy even when the
+// receiving parameter is declared ByRef. Mutating that temporary must not
+// overwrite the caller's cell or break the other argument's live alias.
+func TestStandardProcedureParenthesizedByRefArgumentIsIsolatedFromAlias(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardParenthesizedByRefAliasIsolation",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "MutateReferenceAndTemporary",
+				Parameters: []*ast.Parameter{
+					{Name: "target", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "copy", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("target = target + 1\ncopy = copy + 10"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim value As Long\nvalue = 5\nMutateReferenceAndTemporary value, (value)")); err != nil {
+		t.Fatalf("invoke ByRef with parenthesized temporary: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("value"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, err := got.Int64(); err != nil || number != 6 {
+		t.Fatalf("value = %v, %v; want 6 (only the true ByRef argument writes back)", got, err)
+	}
+}
