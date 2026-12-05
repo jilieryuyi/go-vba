@@ -318,3 +318,20 @@ func TestStandardProcedureByValFixedStringDoesNotWriteBack(t *testing.T) {
 		t.Fatalf("caller value = %q, %v; want unchanged fixed-width value %q after ByVal mutation", actual, err, "keep ")
 	}
 }
+
+
+func TestStandardProcedureMixedByRefByValFixedStringSameArgumentIsIsolated(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "MixedFixedStringByRefByVal",
+		"Private value As String * 5\nPrivate source As String\n"+
+			"Private Sub Mutate(ByRef target As String * 5, ByVal snapshot As String * 5)\n"+
+			"RSet target = source\nRSet snapshot = \"xyz\"\nEnd Sub",
+		"value = \"keep\"\nMutate value, value")
+	got, err := module.variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "  abc" {
+		t.Fatalf("caller value = %q, %v; want ByRef write-back %q with ByVal alias isolated", actual, err, "  abc")
+	}
+}
