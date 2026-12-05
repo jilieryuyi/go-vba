@@ -3508,3 +3508,57 @@ func TestSnapshotHostArgumentTransactionsValidatesEveryCoordinatorIdentity(t *te
 		t.Fatalf("snapshot error = %v, want mismatch attributed to argument 2", err)
 	}
 }
+
+
+type panickingIdentityHostTransactionCoordinator struct {
+	*atomicHostTransactionCoordinator
+}
+
+func (c *panickingIdentityHostTransactionCoordinator) Identity() string {
+	panic("coordinator identity unavailable")
+}
+
+func TestSnapshotHostArgumentTransactionsRejectsPanickingSecondaryCoordinatorIdentity(t *testing.T) {
+	firstCoordinator := &atomicHostTransactionCoordinator{}
+	secondCoordinator := &panickingIdentityHostTransactionCoordinator{
+		atomicHostTransactionCoordinator: &atomicHostTransactionCoordinator{},
+	}
+	first := &atomicHostTransactionReference{
+		coordinator: firstCoordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "handle-A1"},
+	}
+	secondBase := &atomicHostTransactionReference{
+		coordinator: secondCoordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-B2", Handle: "handle-B2"},
+	}
+	second := &fixedHostTransactionDescriptorReference{
+		atomicHostTransactionReference: secondBase,
+		descriptor: runtime.HostArgumentTransactionDescriptor{
+			Coordinator: secondCoordinator,
+			CoordinatorID: "atomic-host-coordinator",
+			DomainIdentity: "workbook-1",
+			Location: secondBase.location,
+		},
+	}
+	parameters := []*ast.Parameter{
+		{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+	}
+	supplied := []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	}
+
+	_, err := snapshotHostArgumentTransactions(parameters, supplied, []int{0, 1}, map[int]string{
+		0: "cell-A1",
+		1: "cell-B2",
+	})
+	if err == nil {
+		t.Fatal("snapshot succeeded; want secondary Coordinator.Identity panic to be converted to an error")
+	}
+	if !strings.Contains(err.Error(), "argument 2") {
+		t.Fatalf("snapshot error = %v, want failure attributed to argument 2", err)
+	}
+}
