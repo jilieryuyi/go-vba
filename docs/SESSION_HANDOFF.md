@@ -1,3 +1,13 @@
+## 2026-12-06 — Mixed typed UDT-array parameter identity
+
+- Added `TestMixedByRefUDTArrayAliasesAndByValSnapshotAcrossFrames` in `internal/interpreter/udt_parameter_execution_test.go`.
+- A typed UDT array is passed as two ByRef aliases and one ByVal snapshot, forwarded through `Forward` to `MutateInner`; caller UDT fields should reflect only the ByRef mutations.
+- Code commit: `dbe33a70`.
+- Actions run `47539822040` concluded failure for both Go 1.23 and Windows Native Automation jobs, but job metadata exposed no steps or logs. Treat the test as unverified.
+- Next: establish a functioning CI/local test path; then cover fixed-width String array elements and nested UDT fields in mixed parameter calls.
+
+---
+
 ## 2026-12-06 — Mixed array alias forwarding
 
 - Added `TestStandardProcedureMixedByRefAliasesAndByValArraySnapshot`: one dynamic array is passed as two ByRef aliases plus one ByVal snapshot; caller sees writes through both aliases but not the snapshot mutation.
