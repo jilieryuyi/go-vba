@@ -1390,3 +1390,17 @@ Next:
 1. Inspect the workflow run triggered by `678f9b8f`; determine whether a runner was allocated and retrieve actual job steps/logs.
 2. If CI is unavailable, continue static review of the explicit AST nested UDT array LValue path and add distinct-element coverage without duplicating the existing source-expression tests.
 3. Run focused test, full suite, race, and vet on a functioning Go 1.23 runner before updating verification status.
+
+
+## 2026-12-06 continuation — Host Enum alias declaration identity
+
+- Added `TestHostProcedureEnumAliasesRequireMatchingDeclarationIdentity` to `internal/interpreter/host_procedure_versioned_array_test.go`.
+- The test declares two distinct Enum types, passes both ByRef parameters backed by the same Host identity, and asserts rejection with `ErrUnsupportedArgument` before any Read or Write callback.
+- Commit: `d3187c45`.
+- This extends the scalar alias compatibility matrix beyond primitive Long/Integer/Variant declarations and protects declaration identity rather than display-name or underlying numeric-kind equality.
+- Test execution remains unconfirmed; the Actions failures observed on earlier commits had no runner steps.
+
+Next:
+1. Check whether the latest Actions failure is still runner allocation (runner_id=0 / no steps) or an actual compile/test failure.
+2. Continue the alias declaration matrix with UDT identity and fixed-length String width only after confirming the Enum regression compiles.
+3. Preserve the rule that incompatible aliases are rejected before Host callbacks.
