@@ -3390,3 +3390,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Add Office Dispatch signature fixtures and adapter-side LCID/retval/property-put tests.
 - [ ] Run gofmt, focused/full tests, race, and vet on a functioning runner.
 - Commits: c3665e9, 1c98d03, 883a12c, 3bcb02f, 5577e81.
+
+
+## 2026-12-05 — Automation TypeLib importer metadata regression
+
+- [x] Add a host-neutral importer regression spanning FUNCDESC calling-convention code, function flags, optional count, vtable offset, DISPID, qualified return type, and PARAMDESC direction/flags.
+- [x] Verify IMPLTYPEFLAGS default/default-vtable/source/restricted relationships survive import and snapshot cloning; verify caller-owned and clone-owned identity pointers cannot mutate the imported snapshot.
+- [ ] Run focused TypeLib tests, `go test ./...`, race, and vet on an allocated runner; resolve any failures before marking the batch accepted.
+- [ ] Add checked-in fixture-driven import → snapshot encode/decode → provider-aware validation round trips for Office-derived metadata.
+- Next: graph-level transitive dependency tests (cycle, shared dependency across projects), then reconcile remaining importer/exporter paths against TYPEATTR/FUNCDESC/IMPLTYPEFLAGS source fields.
