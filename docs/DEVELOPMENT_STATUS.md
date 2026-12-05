@@ -1,3 +1,13 @@
+## 2026-12-05 — Mixed enumerators, Do/While, and Resume Label tests
+
+- Added TestOnErrorResumeComposesNestedForEachEnumerators: nested host-object For Each loops fault in the inner loop, then Resume must preserve both enumerator instances. The test asserts each VBAForEach() factory is called exactly once.
+- Added TestOnErrorResumeComposesDoAndWhileContinuations to exercise a Do While containing a While/Wend loop with a fault in the inner body.
+- Added TestOnErrorResumeLabelDiscardsActiveLoopContinuation: Resume Done jumps to a label and must discard the pending loop callback rather than resume the abandoned loop.
+- Commits: 43c6561d750afc1b75ff45bd056a31336e8d0f80, 9d6468a16c1dc0479b0fa8ce8f310def6c9b5492, 0ee27cb81f50218bca51ae8ff058d007503b2985, 4ac3b03ab412cef1d92f437d95f7d3fd66994a27, 05403885b377ae98034228bf0b342064dca179c5.
+- Tests are committed but not executed; current GitHub Actions jobs still provide no useful runner logs. Treat all expectations as unverified until a Go test run completes.
+- Next: inspect and harden Resume Label state cleanup (including errState and saved retry/remaining state), test faulting Do pre/post conditions, then mixed For Each + Do nesting.
+---
+
 ## 2026-12-05 — Repeated Resume Next and mixed-loop regression coverage
 
 - Added `TestOnErrorResumeNextReentersHandlerForFaultDuringLoopContinuation`: a first Resume Next skips one failing statement, the resumed tail encounters a second fault, and a second handler/Resume Next continues the active For loop.
