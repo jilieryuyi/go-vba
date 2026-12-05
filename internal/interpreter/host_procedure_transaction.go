@@ -17,6 +17,7 @@ type hostArgumentTransactionScope struct {
 	locations map[int]runtime.HostArgumentTransactionLocation
 	closed bool
 	committed bool
+	commitAttempted bool
 }
 
 func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int, argumentIdentity map[int]string) (map[int]runtime.HostArgumentTransactionDescriptor, error) {
@@ -207,7 +208,7 @@ func (s *hostArgumentTransactionScope) commit() (err error) {
 }
 
 func (s *hostArgumentTransactionScope) rollback() (err error) {
-	if s == nil || s.committed || s.closed { return nil }
+	if s == nil || s.committed || s.commitAttempted || s.closed { return nil }
 	defer func() {
 		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Rollback panicked: %v", recovered) }
 	}()
