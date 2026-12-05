@@ -10,8 +10,6 @@ import (
 	"unsafe"
 )
 
-var ole32Dispatch = syscall.NewLazyDLL("ole32.dll")
-
 // NativeAutomationDispatchReference owns one IDispatch interface reference.
 // Calls are serialized against Close so the pointer cannot be released while
 // Invoke is using it. COM apartment initialization and thread affinity remain
