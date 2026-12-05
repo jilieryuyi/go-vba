@@ -342,3 +342,46 @@ func TestImportLibraryPreservesQualifiedAliasTarget(t *testing.T) {
 		t.Fatal("Library.Clone shares alias target identity")
 	}
 }
+
+
+func TestImportLibraryPreservesFuncDescCallingAndFlagMetadata(t *testing.T) {
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{FUNCDESC-META}", Version: "1", LCID: "0"},
+		Name: "FunctionMetadata",
+		Types: []TypeDescriptor{{
+			Name: "IInvoker", Kind: KindInterface,
+			Members: []FunctionDescriptor{{
+				Name: "Invoke", Kind: MemberMethod, InvokeKind: InvokeMethod,
+				CallingConvention: CallConventionStdCall,
+				FunctionFlags: FuncFlagHidden | FuncFlagRestricted | FuncFlagBindable,
+				OptionalParameterCount: -1,
+				VTableOffset: 24, HasVTableOffset: true,
+				Parameters: []ParameterDescriptor{{Name: "value", Type: "Long", Direction: DirectionIn}},
+			}},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("ImportLibrary: %v", err)
+	}
+	invoker, _ := library.FindType("IInvoker")
+	member, ok := invoker.FindMember("Invoke")
+	if !ok {
+		t.Fatal("Invoke member not imported")
+	}
+	if member.CallingConvention != CallConventionStdCall ||
+		member.FunctionFlags != FuncFlagHidden|FuncFlagRestricted|FuncFlagBindable ||
+		member.OptionalParameterCount != -1 ||
+		!member.HasVTableOffset || member.VTableOffset != 24 {
+		t.Fatalf("FUNCDESC metadata lost: %#v", member)
+	}
+	if !member.Hidden || !member.Restricted {
+		t.Fatalf("FUNCFLAGS visibility not reflected: hidden=%v restricted=%v", member.Hidden, member.Restricted)
+	}
+	clone := library.Clone()
+	clonedMember, _ := clone.Types[0].FindMember("Invoke")
+	if clonedMember.CallingConvention != member.CallingConvention ||
+		clonedMember.FunctionFlags != member.FunctionFlags ||
+		clonedMember.VTableOffset != member.VTableOffset {
+		t.Fatalf("clone lost FUNCDESC metadata: %#v", clonedMember)
+	}
+}
