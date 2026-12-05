@@ -1,3 +1,13 @@
+## 2026-12-05 — Reverse nested Resume Next and Err.Clear history
+
+- Added `TestForEachContainingDoResumeNextPreservesBothLoopLevels`: a For Each outer loop contains a Do While loop; each inner iteration raises division-by-zero, the handler executes Resume Next, and execution must continue through the remaining body and both loop levels.
+- Assertions cover four handler entries, four successful post-fault body statements, two outer enumerations, the last observed division-by-zero Err.Number, and public Err.Number reset to zero after handling.
+- Added `TestErrClearPreservesErrorFunctionAfterHandledRuntimeError`: an automatically raised division-by-zero is handled with On Error Resume Next, Err.Clear resets public Err.Number, while Error() continues to return the last raised error description.
+- Commits: `b17bb4c` (reverse nested-loop test), `a9e8ae4` (Err.Clear integration test), `5c0b974` and `9307d19` (formatting-only follow-ups).
+- CI run `47465770891` for the latest test commit failed; job diagnostics remain unavailable. No local Go execution is available in this session, so tests and gofmt are not claimed as passing.
+- Next: continue auditing Resume continuation state when a resumed continuation itself faults, and pursue actionable GitHub Actions diagnostics without changing workflow behavior speculatively.
+---
+
 ## 2026-12-05 — Resume Next across nested Do / For Each
 
 - Added `TestDoContainingForEachResumeNextPreservesBothLoopLevels` to exercise a division fault in an inner For Each nested inside an outer Do While. The handler uses Resume Next on each item; assertions cover both loop levels, all six handler entries, skipped failing statements, remaining body statements, and Err.Number clearing after successful completion.
