@@ -89,7 +89,11 @@ func TestNestedByRefRebindingOfForwardedByValInterfaceKeepsCallerView(t *testing
 	if err != nil {
 		t.Fatalf("read caller interface object: %v", err)
 	}
-	if got := object.(runtime.ObjectTypeProvider).VBATypeName(); got != "ForwardedByValViewImplementation" {
+	provider, ok := object.(runtime.ObjectTypeProvider)
+	if !ok {
+		t.Fatalf("caller interface object %T does not expose its VBA class name", object)
+	}
+	if got := provider.VBATypeName(); got != "ForwardedByValViewImplementation" {
 		t.Fatalf("caller interface view resolves to %q; want original implementation", got)
 	}
 }
