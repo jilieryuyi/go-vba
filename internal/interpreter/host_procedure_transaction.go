@@ -226,6 +226,9 @@ func (s *hostArgumentTransactionScope) readArray(inputIndex int) (value runtime.
 
 func (s *hostArgumentTransactionScope) stageArray(inputIndex int, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (err error) {
 	if err := s.ensureActive("stage array"); err != nil { return err }
+	if err := metadata.ValidateValue(value); err != nil {
+		return fmt.Errorf("Host transaction array stage for argument %d violates its declaration snapshot: %w", inputIndex+1, err)
+	}
 	location, ok := s.locations[inputIndex]
 	if !ok { return fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
 	arrayTransaction, ok := s.transaction.(runtime.HostArgumentArrayTransaction)
