@@ -1,3 +1,13 @@
+## 2026-12-05 — Indexed Property PutRef coverage
+
+- Added named and positional index execution cases for a non-default write-only Property PutRef, including an omitted Optional parameter.
+- Dispatch assertions cover Property PutRef, parameter slot order, Missing semantics, and object identity.
+- Commit: `b75da99c8d99228874649111f6ad3b7741aae739`.
+- Latest observed CI jobs have `runner_id=0` and no steps, so the workflow failure reflects runner allocation rather than a demonstrated Go test failure. No passing test claim.
+- Next: validate the complete suite in an environment that actually allocates a runner; then extend setter family coverage to multiple indices and ByRef indices.
+
+---
+
 ## 2026-12-05 — Named indexed external setter coverage
 
 - Added a test for non-default named indexed property assignment, covering named and positional index arguments with an omitted Optional parameter.
