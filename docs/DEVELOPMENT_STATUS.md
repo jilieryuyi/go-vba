@@ -10629,3 +10629,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added external-package public Session coverage for successful two-location ByRef calls: stable identity-order acquisition, Lease held during reads/write-back, reverse-order release, one write per location, and no leaked Lease.
 - Commits: `c386435fb163cc7481fad852e9af1a77d2525e7d` (test), `cf40520b91d860a7e78bb663349adff49823ee32` (devlog).
 - CI execution remains unverified; current Go 1.23 Actions jobs fail without runner steps/logs.
+
+
+## 2026-12-05 — Host Lease cleanup idempotency
+
+- Added a regression test proving cleanup is at-most-once even when the first Adapter release callback returns an error. The first error is surfaced; subsequent cleanup calls do not retry the external callback.
+- Commits: `d90f6b70c66a40e01924451946e8579e435c912b` (test), `cdffd375e9d90715dd9a6128aed874e8bd1771be` (devlog).
+- CI execution remains pending; recent Go 1.23 Actions jobs provide no step/log payload.
