@@ -9554,3 +9554,10 @@
 - Tightened direct SetField Enum assignment: untagged numeric Long values inherit the declared Enum identity, while a foreign tagged Enum is rejected.
 - Added regression coverage for direct Enum field assignment and nested Enum identities inside UDT array fields.
 - CI remains unverified because the GitHub Actions job reports failure without exposing step logs.
+
+## 2026-12-05 — Declaration-aware array element assignment
+
+- Routed SetArrayAt through the same recursive declaration identity validator used by UDT field assignment whenever the declared array element type contains UDT, Enum, or nested arrays.
+- Kept scalar coercion and Object/Nothing handling on their existing paths.
+- Added regression coverage for direct Enum arrays and nested arrays of Enum values, including rejection of untagged/foreign declarations and acceptance of matching identities.
+- CI has continued to report failures without usable step logs; no passing test result is claimed.
