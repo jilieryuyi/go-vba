@@ -47,6 +47,13 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 			propertyValue = &copy
 			continue
 		}
+		parameterKey := strings.ToLower(strings.TrimSpace(argument.Name))
+		if parameterKey != "" {
+			if previous, exists := seenParameters[parameterKey]; exists {
+				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: parameter %q is supplied more than once (also %q)", argument.Name, previous)
+			}
+			seenParameters[parameterKey] = argument.Name
+		}
 		if argument.IsParamArray {
 			if argument.Named || argument.Missing || argument.ByReference || argument.Reference != nil {
 				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: ParamArray %q must be supplied as positional value elements", argument.Name)
@@ -75,13 +82,6 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 		}
 		if len(argument.Variadic) > 0 {
 			return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: non-ParamArray argument %q contains variadic values", argument.Name)
-		}
-		parameterKey := strings.ToLower(strings.TrimSpace(argument.Name))
-		if parameterKey != "" {
-			if previous, exists := seenParameters[parameterKey]; exists {
-				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: parameter %q is supplied more than once (also %q)", argument.Name, previous)
-			}
-			seenParameters[parameterKey] = argument.Name
 		}
 		if argument.Named {
 			id, ok := lookupAutomationDISPID(namedDISPIDs, argument.Name)
