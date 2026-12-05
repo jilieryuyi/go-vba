@@ -454,3 +454,92 @@ func TestLibrarySnapshotRoundTripPreservesRawAutomationDescriptorFlags(t *testin
         t.Fatalf("FUNCDESC/PARAMDESC raw metadata lost: member=%#v parameter=%#v", member, parameter)
     }
 }
+
+
+func TestPropertyAccessorFamilySnapshotRoundTripAndLookup(t *testing.T) {
+    library, err := ImportLibrary(LibraryDescriptor{
+        Identity: Identity{GUID:"{PROPERTY-ROUNDTRIP}", Version:"1.0", LCID:"0"},
+        Name:"PropertyRoundTrip",
+        Types: []TypeDescriptor{{
+            Name:"IWidget", Kind:KindDispatch, GUID:"{I-WIDGET}",
+            Members: []FunctionDescriptor{
+                {
+                    Name:"Item", Kind:MemberProperty, InvokeKind:InvokePropertyGet,
+                    DISPID:42, HasDISPID:true, ReturnType:"Variant", DefaultMember:true,
+                    FunctionFlags:FuncFlagHidden, OptionalParameterCount:1,
+                    Parameters: []ParameterDescriptor{{
+                        Name:"row", Type:"Long", Direction:DirectionIn,
+                        ParamFlags:ParamFlagIn|ParamFlagOptional|ParamFlagHasDefault,
+                        HasParamFlags:true, Optional:true, HasDefault:true, Default:int16(2),
+                    }},
+                },
+                {
+                    Name:"Item", Kind:MemberProperty, InvokeKind:InvokePropertyPut,
+                    DISPID:42, HasDISPID:true, DefaultMember:true,
+                    Parameters: []ParameterDescriptor{
+                        {
+                            Name:"row", Type:"Long", Direction:DirectionIn,
+                            ParamFlags:ParamFlagIn|ParamFlagOptional|ParamFlagHasDefault,
+                            HasParamFlags:true, Optional:true, HasDefault:true, Default:int16(2),
+                        },
+                        {Name:"rhs", Type:"Variant", Direction:DirectionIn, ByReference:true},
+                    },
+                },
+                {
+                    Name:"Item", Kind:MemberProperty, InvokeKind:InvokePropertyPutRef,
+                    DISPID:42, HasDISPID:true, DefaultMember:true,
+                    Parameters: []ParameterDescriptor{
+                        {
+                            Name:"row", Type:"Long", Direction:DirectionIn,
+                            ParamFlags:ParamFlagIn|ParamFlagOptional|ParamFlagHasDefault,
+                            HasParamFlags:true, Optional:true, HasDefault:true, Default:int16(2),
+                        },
+                        {Name:"rhs", Type:"Object", Direction:DirectionIn, ByReference:true},
+                    },
+                },
+            },
+        }},
+    })
+    if err != nil { t.Fatalf("ImportLibrary: %v", err) }
+
+    encoded, err := MarshalLibrary(library)
+    if err != nil { t.Fatalf("MarshalLibrary: %v", err) }
+    restored, err := UnmarshalLibrary(encoded)
+    if err != nil { t.Fatalf("UnmarshalLibrary: %v", err) }
+    if !reflect.DeepEqual(library, restored) {
+        t.Fatalf("property accessor family changed during snapshot round trip:\nbefore: %#v\nafter: %#v", library, restored)
+    }
+
+    typ, ok := restored.FindType("IWidget")
+    if !ok { t.Fatal("IWidget missing after round trip") }
+    get, let, set := typ.FindPropertyAccessors("item")
+    if get == nil || let == nil || set == nil {
+        t.Fatalf("property accessors missing after round trip: get=%v let=%v set=%v", get, let, set)
+    }
+    if get.InvokeKind != InvokePropertyGet || let.InvokeKind != InvokePropertyPut ||
+        set.InvokeKind != InvokePropertyPutRef {
+        t.Fatalf("accessor kinds changed: %q %q %q", get.InvokeKind, let.InvokeKind, set.InvokeKind)
+    }
+    if get.DISPID != 42 || let.DISPID != 42 || set.DISPID != 42 ||
+        !get.DefaultMember || !let.DefaultMember || !set.DefaultMember {
+        t.Fatalf("shared dispatch/default metadata changed: %#v %#v %#v", get, let, set)
+    }
+    if got, ok := typ.FindDefaultMember(InvokePropertyGet); !ok || got != get {
+        t.Fatalf("default Property Get lookup = %#v, %v", got, ok)
+    }
+    if !let.Parameters[0].HasDefault || let.Parameters[0].Default != int16(2) ||
+        !let.Parameters[0].Optional || !let.Parameters[0].HasParamFlags {
+        t.Fatalf("setter index optional/default metadata lost: %#v", let.Parameters[0])
+    }
+
+    clone := restored.Clone()
+    clonedType, _ := clone.FindType("IWidget")
+    clonedGet, clonedLet, clonedSet := clonedType.FindPropertyAccessors("Item")
+    if clonedGet == get || clonedLet == let || clonedSet == set {
+        t.Fatal("clone accessor pointers unexpectedly alias original member slice")
+    }
+    clonedLet.Parameters[0].Default = int16(9)
+    if let.Parameters[0].Default != int16(2) {
+        t.Fatal("mutating cloned accessor changed original parameter default")
+    }
+}
