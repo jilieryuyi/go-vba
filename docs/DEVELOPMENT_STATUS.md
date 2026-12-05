@@ -11432,3 +11432,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The nested writes must remain visible through the shared original caller storage, proving that alias identity survives multiple invocation boundaries.
 - Test commit: `8220b80c`; devlog: `docs/devlog/DEVLOG_2026-12-06_NESTED_BYREF_ALIAS_FORWARDING.md`.
 - No local Go test execution was performed; CI verification is pending.
+
+## 2026-12-06 — Duplicate interface-valued ByRef aliases
+
+- Added `TestDuplicateInterfaceByRefArgumentsShareReferenceReplacement`.
+- The same interface-typed caller variable is passed to two ByRef parameters. The callee replaces the object through one parameter, observes that replacement through the other alias, and replaces it again.
+- Reviewed the runtime binding path: `bindProcedureArgumentValue` retains the resolved caller `*variable`, and `invokeProcedureDeclaration` binds each ByRef parameter to that reference using `frame.BindReference`. No production runtime change was needed for this path in this pass.
+- Test commit: `5cbd40f0`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_DUPLICATE_BYREF_ALIAS.md`.
+- No local Go test execution was performed; CI verification is pending.
