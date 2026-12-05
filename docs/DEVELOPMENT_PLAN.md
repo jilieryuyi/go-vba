@@ -3963,3 +3963,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Remove array-bound AST pointer identity from alias shape keys; retain rank in the key and rely on existing Host array metadata validation for concrete bounds.
 - [x] Add positive matching-width fixed String alias coverage while retaining mismatch rejection coverage.
 - [ ] Execute focused and full Go 1.23 suites on a functioning runner.
+
+- [x] Add Host invocation coverage proving distinct UDT declaration identities cannot alias one Host ByRef location.
