@@ -11719,3 +11719,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This pins down the value-copy boundary for Variant arrays passed ByVal; it is distinct from object-reference identity, which remains preserved for object elements inside the copied array.
 - Test commit: `b0e431d2`.
 - GitHub Actions runner allocation remains unavailable (`runner_id=0`, `steps=0`); no CI test pass is claimed.
+
+
+## 2026-12-06 — Optional Variant Missing/Empty/Nothing regression
+
+- Added an end-to-end interpreter test that passes an Optional Variant through a real function and distinguishes an omitted argument (`MissingKind`) from explicit `EmptyKind` and `NothingKind`.
+- The existing argument planner/value binder already represents omitted Optional Variant with `runtime.Missing()`; this batch adds a regression boundary and does not claim a production runtime fix.
+- Test commit: `7e405019`; import-order correction: `8b6caae6`; devlog: `docs/devlog/DEVLOG_2026-12-06_OPTIONAL_VARIANT_MISSING_EMPTY_NOTHING.md`.
+- No local Go test execution was performed. No CI run is confirmed for the latest commits; verification remains pending.
