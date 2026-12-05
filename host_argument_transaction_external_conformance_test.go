@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"strings"
 
 	govba "github.com/jilieryuyi/go-vba"
 )
@@ -23,6 +24,7 @@ type conformanceStore struct {
 	closeCalls   int
 	commitErr    error
 	closeErr     error
+	commitPanic  any
 }
 
 type conformanceCoordinator struct {
@@ -108,6 +110,9 @@ func (tx *conformanceTransaction) Commit(_ context.Context) error {
 	}
 	tx.store.commitCalls++
 	tx.closed = true
+	if tx.store.commitPanic != nil {
+		panic(tx.store.commitPanic)
+	}
 	return nil
 }
 
@@ -406,6 +411,41 @@ End Sub`
 	value, _ := store.values["doc:cell:A1"].Int64()
 	if value != 99 || store.versions["doc:cell:A1"] != 2 {
 		t.Fatalf("Host state after Close error = value %d, versions %#v; want committed 99/version 2", value, store.versions)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 1 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/1/0/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
+func TestExternalHostAdapterSessionCommitPanicReportsUnknownOutcomeWithoutRollback(t *testing.T) {
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(10)},
+		versions: map[string]uint64{"doc:cell:A1": 1},
+		commitPanic: "injected panic after publication",
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	reference := &conformanceReference{coordinator: coordinator, domain: "document-1", location: location}
+
+	session := govba.NewSession()
+	source := `Public Sub ChangeValue(ByRef value As Long)
+    value = 99
+End Sub`
+	if err := session.RegisterModule("CommitPanic", source); err != nil { t.Fatalf("register module: %v", err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "CommitPanic", "ChangeValue", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "outcome is unknown") {
+		t.Fatalf("invocation error = %v, want unknown commit outcome diagnostic", err)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 99 || store.versions["doc:cell:A1"] != 2 {
+		t.Fatalf("Host state after Commit panic = value %d, versions %#v; fixture panics after publication", value, store.versions)
 	}
 	if store.beginCalls != 1 || store.commitCalls != 1 || store.rollbackCalls != 0 || store.closeCalls != 1 {
 		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/1/0/1",
