@@ -1636,7 +1636,7 @@ func TestHostProcedureRollsBackAtomicTransactionWhenVBAExecutionFails(t *testing
 		Declarations:[]ast.Declaration{
 			procedure("MutateThenFail", ast.SubProcedure, []*ast.Parameter{
 				{Name:"value", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
-			}, nil, "value = value + 1: Err.Raise 5"),
+			}, nil, "value = value + 1: value = value / 0"),
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
