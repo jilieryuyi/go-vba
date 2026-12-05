@@ -1,3 +1,16 @@
+## 2026-12-05 — Transaction lifecycle state machine
+
+- [x] Model Active, Committed, CommitFailed, RolledBack, RollbackFailed, and Closed explicitly.
+- [x] Preserve the terminal business outcome after resource Close.
+- [x] Reject Close while Active without mutating state.
+- [x] Distinguish Commit failure from uncertain Rollback failure.
+- [x] Cover Close failure and repeated terminal operations.
+- [ ] Run gofmt, focused tests, full suite, race detector, and vet in Go 1.23 CI.
+- [ ] Review panic-safe transaction cleanup and error aggregation.
+- [ ] Promote reference model to public adapter contract only after validation.
+
+---
+
 ## 2026-12-05 — Per-location conflict model
 
 - [x] Replace global-version false conflicts with per-location versions.
