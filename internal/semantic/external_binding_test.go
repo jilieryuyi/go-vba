@@ -297,3 +297,56 @@ func TestBindExternalMemberAllowsUnspecifiedParameterDirection(t *testing.T) {
 		t.Fatalf("unspecified direction should remain compatible: %v", err)
 	}
 }
+
+
+func TestBindExternalMemberValidatesPropertyAccessorKindsAndSetterValue(t *testing.T) {
+	cases := []struct {
+		name string
+		invokeKind typelib.InvokeKind
+		parameters []typelib.Parameter
+	}{
+		{
+			name: "unknown property invoke kind",
+			invokeKind: typelib.InvokeKind("property-delete"),
+		},
+		{
+			name: "setter without value parameter",
+			invokeKind: typelib.InvokePropertyPut,
+			parameters: []typelib.Parameter{{Name: "locale", Type: "Long", IsLCID: true}},
+		},
+		{
+			name: "setter ParamArray as value",
+			invokeKind: typelib.InvokePropertyPutRef,
+			parameters: []typelib.Parameter{{Name: "items", Type: "Variant", IsParamArray: true}},
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			symbol := externalBindingFixture()
+			symbol.ExternalMember.Kind = typelib.MemberProperty
+			symbol.ExternalMember.InvokeKind = test.invokeKind
+			symbol.ExternalMember.Parameters = append([]typelib.Parameter(nil), test.parameters...)
+			if _, err := BindExternalMember(symbol); err == nil {
+				t.Fatal("expected invalid property accessor metadata to be rejected")
+			}
+		})
+	}
+}
+
+func TestBindExternalMemberAcceptsPropertyGetAndValueSetters(t *testing.T) {
+	for _, invokeKind := range []typelib.InvokeKind{typelib.InvokePropertyGet, typelib.InvokePropertyPut, typelib.InvokePropertyPutRef} {
+		t.Run(string(invokeKind), func(t *testing.T) {
+			symbol := externalBindingFixture()
+			symbol.ExternalMember.Kind = typelib.MemberProperty
+			symbol.ExternalMember.InvokeKind = invokeKind
+			if invokeKind == typelib.InvokePropertyPut || invokeKind == typelib.InvokePropertyPutRef {
+				symbol.ExternalMember.Parameters = []typelib.Parameter{{Name: "value", Type: "Variant"}}
+			} else {
+				symbol.ExternalMember.Parameters = nil
+			}
+			if _, err := BindExternalMember(symbol); err != nil {
+				t.Fatalf("valid %s accessor rejected: %v", invokeKind, err)
+			}
+		})
+	}
+}
