@@ -3514,3 +3514,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Preserve nested UDT declaration identity constraints after fixed-array UDT decoding.
 - [x] Verify matching element assignments remain accepted after decode.
 - [ ] Run focused UDT tests, `go test ./...`, race, and vet on a functioning Go runner.
+
+## 2026-12-05 — Multidimensional fixed Enum array identity
+
+- [x] Add a two-dimensional fixed Enum array UDT round-trip regression with non-zero and negative lower bounds.
+- [x] Verify both dimensions and their inclusive bounds survive binary decoding.
+- [x] Verify post-decode assignment rejects a value tagged with a different Enum declaration and accepts the matching Enum.
+- [ ] Run focused UDT tests, the complete Go suite, race, and vet on a functioning runner.
