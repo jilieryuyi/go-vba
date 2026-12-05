@@ -3883,3 +3883,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Document that Host transaction Coordinator.Identity() must be stable, non-empty, side-effect-free, and safe to call during preflight.
 - [x] Add a regression proving a panic from a secondary coordinator's Identity() is converted into a preflight error attributed to that argument.
 - [ ] Execute focused and full Go tests on a functioning runner.
+
+
+## 2026-12-06 — Descriptor snapshot and alias handle semantics
+
+- [x] Specify that transaction descriptors are sampled once per supplied ByRef argument during preflight; descriptor fields are captured as values while opaque handles remain adapter-owned and valid through Close.
+- [x] Specify deterministic alias behavior: duplicate Location.Identity values collapse to one transaction location; the first supplied argument's opaque Handle is canonical and is used for Begin and every alias operation.
+- [x] Add a regression using distinct opaque handle objects for two aliases; assert Begin receives one location and the same first handle is used for both argument indices.
+- [ ] Execute focused and full Go tests on a functioning runner.
