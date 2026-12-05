@@ -10333,3 +10333,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added a regression test that mutates cloned nested variants and arrays and verifies the source snapshot remains unchanged.
 - Commits: cd5b856 (PARAMFLAGS validation), d7e7300 (parameter import tests), 7528299 (test pointer correction), 8a23fc0 (deep clone), f930e10 (clone regression test).
 - Actions runs for these commits completed as failure before allocating a runner (runner_id=0, steps=0); this is infrastructure failure, not a Go test result. Formatting/build/test status remains unverified.
+
+
+## 2026-12-05 — Preserve raw TypeLib metadata through Dispatch
+
+- Extended the host-neutral runtime DispatchRequest with the return type's qualified Type Library identity, raw function flags, calling convention and raw convention code, and the declared optional-parameter count.
+- Extended DispatchArgument with the qualified parameter type's Type Library identity and raw PARAMFLAGS plus HasParamFlags. These are primitive/string fields so runtime remains independent of the typelib package.
+- BuildExternalDispatchRequest now copies this metadata and rejects raw PARAMFLAGS that conflict with normalized direction/Optional/default/retval/LCID fields, even if a caller bypasses Library.Validate.
+- Added tests for qualified return/parameter types, function metadata, raw PARAMFLAGS preservation, and inconsistent metadata rejection.
+- Commits: c3665e9 (runtime protocol), 1c98d03 (metadata propagation and validation), 883a12c (tests), 3bcb02f and 5577e81 (format alignment).
+- GitHub Actions run for the latest code commit did not allocate a runner (runner_id=0, zero steps); formatting, compilation, and tests remain unverified.
