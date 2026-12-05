@@ -1,0 +1,223 @@
+package typelib
+
+import (
+	"fmt"
+	"strings"
+)
+
+// IMPLTYPEFLAGS values from OLE Automation TYPEFLAGS/IMPLTYPEFLAGS.
+// They are kept as portable constants so importers need not depend on Windows.
+const (
+	ImplTypeFlagDefault       uint16 = 0x1
+	ImplTypeFlagSource        uint16 = 0x2
+	ImplTypeFlagRestricted    uint16 = 0x4
+	ImplTypeFlagDefaultVTable uint16 = 0x8
+)
+
+// LibraryDescriptor is the host-neutral input to the Type Library importer.
+// A Windows adapter may populate it from ITypeLib/ITypeInfo; tests and other
+// hosts can construct it directly without COM dependencies.
+type LibraryDescriptor struct {
+	Identity  Identity
+	Name      string
+	Major     uint16
+	Minor     uint16
+	LCID      string
+	References []Identity
+	Types     []TypeDescriptor
+	Constants []FunctionDescriptor
+}
+
+// TypeDescriptor represents the normalized fields obtained from TYPEATTR and
+// the associated ITypeInfo member/implementation descriptors.
+type TypeDescriptor struct {
+	Name             string
+	Kind             TypeKind
+	GUID             string
+	BaseType         string
+	BaseTypeLibrary  *Identity
+	DefaultInterface *TypeReference
+	SourceInterface  bool
+	Hidden           bool
+	Restricted       bool
+	Members          []FunctionDescriptor
+	ImplementedTypes []ImplementedTypeDescriptor
+}
+
+// FunctionDescriptor represents a FUNCDESC or a constant VARDESC.
+type FunctionDescriptor struct {
+	Name              string
+	Kind              MemberKind
+	InvokeKind        InvokeKind
+	DISPID            int32
+	HasDISPID         bool
+	ReturnType        string
+	ReturnTypeLibrary *Identity
+	Parameters        []ParameterDescriptor
+	Value             any
+	HelpString        string
+	Hidden            bool
+	Restricted        bool
+	DefaultMember     bool
+}
+
+// ParameterDescriptor is the host-neutral projection of ELEMDESC/PARAMDESC.
+type ParameterDescriptor struct {
+	Name         string
+	Type         string
+	TypeLibrary  *Identity
+	Direction    ParameterDirection
+	Optional     bool
+	ByReference  bool
+	HasDefault   bool
+	Default      any
+	IsRetval     bool
+	IsLCID       bool
+	IsParamArray bool
+}
+
+// ImplementedTypeDescriptor represents one GetRefTypeOfImplType relationship
+// together with its IMPLTYPEFLAGS.
+type ImplementedTypeDescriptor struct {
+	Reference TypeReference
+	Flags     uint16
+}
+
+// ImportLibrary converts host-provided descriptors into a validated,
+// independent Type Library snapshot. It deliberately performs no COM calls,
+// registry access, or platform-specific type inspection.
+func ImportLibrary(descriptor LibraryDescriptor) (*Library, error) {
+	library := &Library{
+		Identity: descriptor.Identity,
+		Name: descriptor.Name,
+		Major: descriptor.Major,
+		Minor: descriptor.Minor,
+		LCID: descriptor.LCID,
+		References: append([]Identity(nil), descriptor.References...),
+		Types: make([]Type, 0, len(descriptor.Types)),
+		Constants: importMembers(descriptor.Constants),
+	}
+	for _, source := range descriptor.Types {
+		if strings.TrimSpace(source.Name) == "" {
+			return nil, fmt.Errorf("type library importer: type name is empty")
+		}
+		typ := Type{
+			Name: source.Name,
+			Kind: source.Kind,
+			GUID: source.GUID,
+			BaseType: source.BaseType,
+			Hidden: source.Hidden,
+			Restricted: source.Restricted,
+			SourceInterface: source.SourceInterface,
+			Members: importMembers(source.Members),
+		}
+		if source.BaseTypeLibrary != nil {
+			identity := *source.BaseTypeLibrary
+			typ.BaseTypeLibrary = &identity
+		}
+		if source.DefaultInterface != nil {
+			reference := cloneTypeReference(*source.DefaultInterface)
+			typ.DefaultInterfaceRef = &reference
+			typ.DefaultInterface = reference.Name
+		}
+		for _, implemented := range source.ImplementedTypes {
+			reference := cloneTypeReference(implemented.Reference)
+			flags := implemented.Flags
+			relationship := ImplementedInterface{
+				Reference: reference,
+				Default: flags&ImplTypeFlagDefault != 0,
+				Source: flags&ImplTypeFlagSource != 0,
+				Restricted: flags&ImplTypeFlagRestricted != 0,
+				DefaultVTable: flags&ImplTypeFlagDefaultVTable != 0,
+			}
+			typ.ImplementedInterfaces = append(typ.ImplementedInterfaces, relationship)
+			if relationship.Default {
+				if typ.DefaultInterfaceRef != nil &&
+					(!strings.EqualFold(typ.DefaultInterfaceRef.Name, reference.Name) ||
+						!sameOptionalIdentity(typ.DefaultInterfaceRef.Library, reference.Library)) {
+					return nil, fmt.Errorf("type library importer: CoClass %q has conflicting default interface descriptors", typ.Name)
+				}
+				typ.DefaultInterface = reference.Name
+				typ.DefaultInterfaceRef = typeReferencePointer(reference)
+			}
+			if relationship.Source {
+				typ.SourceInterfaceRefs = append(typ.SourceInterfaceRefs, reference)
+				typ.SourceInterfaces = append(typ.SourceInterfaces, reference.Name)
+			}
+		}
+		library.Types = append(library.Types, typ)
+	}
+	if err := library.Validate(); err != nil {
+		return nil, fmt.Errorf("type library importer: %w", err)
+	}
+	return library.Clone(), nil
+}
+
+func importMembers(descriptors []FunctionDescriptor) []Member {
+	if descriptors == nil {
+		return nil
+	}
+	members := make([]Member, len(descriptors))
+	for i, source := range descriptors {
+		member := Member{
+			Name: source.Name,
+			Kind: source.Kind,
+			InvokeKind: source.InvokeKind,
+			DISPID: source.DISPID,
+			HasDISPID: source.HasDISPID,
+			ReturnType: source.ReturnType,
+			Value: source.Value,
+			HelpString: source.HelpString,
+			Hidden: source.Hidden,
+			Restricted: source.Restricted,
+			DefaultMember: source.DefaultMember,
+		}
+		if source.ReturnTypeLibrary != nil {
+			identity := *source.ReturnTypeLibrary
+			member.ReturnTypeLibrary = &identity
+		}
+		if source.Parameters != nil {
+			member.Parameters = make([]Parameter, len(source.Parameters))
+			for j, parameter := range source.Parameters {
+				member.Parameters[j] = Parameter{
+					Name: parameter.Name,
+					Type: parameter.Type,
+					Direction: parameter.Direction,
+					Optional: parameter.Optional,
+					ByReference: parameter.ByReference,
+					HasDefault: parameter.HasDefault,
+					Default: parameter.Default,
+					IsRetval: parameter.IsRetval,
+					IsLCID: parameter.IsLCID,
+					IsParamArray: parameter.IsParamArray,
+				}
+				if parameter.TypeLibrary != nil {
+					identity := *parameter.TypeLibrary
+					member.Parameters[j].TypeLibrary = &identity
+				}
+			}
+		}
+		members[i] = member
+	}
+	return members
+}
+
+func cloneTypeReference(reference TypeReference) TypeReference {
+	if reference.Library != nil {
+		identity := *reference.Library
+		reference.Library = &identity
+	}
+	return reference
+}
+
+func typeReferencePointer(reference TypeReference) *TypeReference {
+	clone := cloneTypeReference(reference)
+	return &clone
+}
+
+func sameOptionalIdentity(left, right *Identity) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return left.Key() == right.Key()
+}
