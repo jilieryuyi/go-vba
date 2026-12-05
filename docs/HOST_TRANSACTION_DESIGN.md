@@ -141,6 +141,19 @@ type HostArgumentSnapshot struct {
 
 这项约束优先于早期模型中“任何内层错误都回滚 savepoint”的宽泛描述；后者仅适用于明确建立独立嵌套 Host 事务语义的场景。
 
+## 9.2 同一 EvaluationContext 的 Host 回调重入策略
+
+当前 Session / EvaluationContext 持有可变执行状态（currentModule、错误处理帧、调用深度、调用栈和变量环境），且公开 API 明确要求嵌入方串行执行。Host 的 Read、Write、identity、lease 等回调如果在一次 Host ByRef 调用尚未结束时，再次通过同一个 Session 进入 Host ByRef API，会覆盖外层调用状态，不能被误认为普通 VBA 内部 Procedure 调用。
+
+当前生产策略采用 fail-fast：
+- 最外层 Host ByRef 入口在任何 Host capability / Read 回调前标记该 EvaluationContext 正处于 Host invocation。
+- 同一 context 的第二次 Host ByRef 入口立即返回 `ErrHostArgumentInvocationReentrant`，不读取参数、不获取 Lease、不执行 VBA。
+- 外层调用无论正常返回、返回错误或 panic，均通过 defer 清除标记。
+- 该 guard 不声称支持并发调用；Session 仍须由嵌入方串行使用。它只检测同一执行上下文中的同步回调重入。
+- 不同 EvaluationContext / Session 之间的调用不由该 guard 限制；跨 context 共享事务仍需未来 coordinator 显式定义事务域。
+
+后续若要支持真正的 Host re-entrancy，必须引入独立的 invocation context / transaction context 栈，并明确父子事务共享、savepoint、错误传播和 Host location 域。不得移除此 fail-fast guard，除非替代机制已由集成测试证明安全。
+
 ## 10. 分阶段实施建议
 
 - Phase A：只完成协议设计与失败状态矩阵，不改生产调用路径。
