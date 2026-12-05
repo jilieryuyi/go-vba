@@ -83,8 +83,9 @@ func (reference *NativeAutomationDispatchReference) Register(scope *AutomationRe
 		return fmt.Errorf("nil Automation resource scope")
 	}
 	reference.mu.Lock()
-	defer reference.mu.Unlock()
-	if reference.closed || reference.pointer == 0 {
+	closed := reference.closed || reference.pointer == 0
+	reference.mu.Unlock()
+	if closed {
 		return fmt.Errorf("IDispatch reference is closed")
 	}
 	_, err := scope.Own(reference.Close)
