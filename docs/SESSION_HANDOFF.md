@@ -1059,3 +1059,6 @@ Next:
 1. Expand alias declaration matrix to Enum/UDT/fixed String/object/interface, especially verifying identity-sensitive declarations do not collapse to display-name equality.
 2. Review conformance test transaction cleanup expectations after conflict: ensure Close is exercised when testing the adapter contract through the public lifecycle, while direct transaction contract tests remain explicit.
 3. Inspect latest Actions jobs and diagnose runner allocation failures; do not classify runner startup failures as test failures.
+
+
+- Follow-up `c3b62b4f`: the direct multi-location conflict conformance test now explicitly calls Close after the rejected Commit and asserts exactly one Close. This checks resource cleanup without changing the no-partial-publication assertion.
