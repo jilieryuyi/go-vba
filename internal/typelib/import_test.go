@@ -90,9 +90,10 @@ func TestImportLibraryClonesExternalImplementationIdentity(t *testing.T) {
 	if got := library.Types[0].ImplementedInterfaces[0].Reference.Library.GUID; got != "{EXTERNAL}" {
 		t.Fatalf("import retained caller-owned identity pointer: %q", got)
 	}
-	library.Types[0].ImplementedInterfaces[0].Reference.Library.GUID = "{CHANGED}"
-	if got := library.DefaultInterfaceRef; got != nil {
-		t.Fatalf("unexpected default descriptor: %#v", got)
+	clone := library.Clone()
+	clone.Types[0].ImplementedInterfaces[0].Reference.Library.GUID = "{CHANGED}"
+	if got := library.Types[0].ImplementedInterfaces[0].Reference.Library.GUID; got != "{EXTERNAL}" {
+		t.Fatalf("Library.Clone shares implemented-interface identity pointer: %q", got)
 	}
 }
 
