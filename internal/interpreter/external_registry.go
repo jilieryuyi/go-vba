@@ -305,7 +305,9 @@ func (reference *externalVariableReference) DispatchReferenceIdentity() any {
 
 type externalPropertyReferenceKey struct {
 	receiver  runtime.Object
+	typeName  string
 	member    string
+	dispatch  string
 	arguments string
 }
 
@@ -319,7 +321,7 @@ type externalPropertyArgumentIdentity struct {
 // proxies a shared identity when they describe the same comparable host
 // receiver, member, and already-evaluated index arguments. Non-comparable
 // receiver values deliberately fall back to per-cell identity.
-func externalPropertyReferenceIdentity(object runtime.Object, memberName string, arguments []semantic.ExternalArgument) any {
+func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.BoundExternalMember, memberName string, arguments []semantic.ExternalArgument) any {
 	if object == nil || !reflect.TypeOf(object).Comparable() {
 		return nil
 	}
@@ -329,9 +331,17 @@ func externalPropertyReferenceIdentity(object runtime.Object, memberName string,
 			name: strings.ToLower(argument.Name), value: argument.Value.Clone(), missing: argument.Missing,
 		}
 	}
+	typeName := ""
+	dispatch := ""
+	if bound != nil {
+		typeName = strings.ToLower(bound.TypeName)
+		if bound.Member != nil {
+			dispatch = fmt.Sprintf("%t:%d", bound.Member.HasDISPID, bound.Member.DISPID)
+		}
+	}
 	return externalPropertyReferenceKey{
-		receiver: object, member: strings.ToLower(memberName),
-		arguments: fmt.Sprintf("%#v", argumentIdentity),
+		receiver: object, typeName: typeName, member: strings.ToLower(memberName),
+		dispatch: dispatch, arguments: fmt.Sprintf("%#v", argumentIdentity),
 	}
 }
 
@@ -442,7 +452,7 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		}
 		return err
 	}
-	return &variable{name: memberName, readValue: read, writeValue: write, referenceIdentity: externalPropertyReferenceIdentity(object, memberName, supplied)}, true, nil
+	return &variable{name: memberName, readValue: read, writeValue: write, referenceIdentity: externalPropertyReferenceIdentity(object, getBound, memberName, supplied)}, true, nil
 }
 
 func (c *EvaluationContext) readRegisteredExternalMember(object runtime.Object, memberName string) (runtime.Variant, bool, error) {
