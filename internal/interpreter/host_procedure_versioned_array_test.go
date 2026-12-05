@@ -2412,3 +2412,47 @@ func TestHostProcedureUDTAliasesRequireMatchingDeclarationIdentity(t *testing.T)
 			first.reads, first.writes, second.reads, second.writes)
 	}
 }
+
+
+func TestHostProcedureEquivalentArrayAliasesUseSemanticRank(t *testing.T) {
+	const moduleName = "HostEquivalentArrayAliasRank"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Touch", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatalf("create array: %v", err)
+	}
+	first := &versionedHostArrayTestReference{
+		identity: "one-equivalent-array-location", value: value.Clone(),
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds}, version: "v1",
+	}
+	second := &versionedHostArrayTestReference{
+		identity: "one-equivalent-array-location", value: value.Clone(),
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds}, version: "v1",
+	}
+
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(moduleName, "Touch", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("equivalent array declarations with independent bound nodes were rejected: %v", err)
+	}
+	if first.snapshotCalls != 1 || second.snapshotCalls != 0 {
+		t.Fatalf("Host snapshots = first %d, second %d; want canonical first wrapper only", first.snapshotCalls, second.snapshotCalls)
+	}
+}
