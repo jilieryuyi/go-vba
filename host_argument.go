@@ -245,13 +245,20 @@ func (c *publicHostArgumentTransactionCoordinatorAdapter) Begin(ctx context.Cont
 		publicLocations[i] = converted
 	}
 	transaction, err := c.coordinator.Begin(ctx, domain, publicLocations)
-	if err != nil {
-		return nil, err
-	}
 	if isNilInterface(transaction) {
+		if err != nil {
+			return nil, err
+		}
 		return nil, fmt.Errorf("%w: coordinator returned a nil transaction", ErrInvalidHostArgumentTransaction)
 	}
-	return &publicHostArgumentTransactionAdapter{transaction: transaction}, nil
+	// Preserve a partially initialized transaction handle alongside Begin's
+	// error. The interpreter owns cleanup and will Close this handle once,
+	// without issuing Rollback for an unsuccessful Begin.
+	adapted := &publicHostArgumentTransactionAdapter{transaction: transaction}
+	if err != nil {
+		return adapted, err
+	}
+	return adapted, nil
 }
 
 type publicHostArgumentTransactionAdapter struct {
