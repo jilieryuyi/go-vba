@@ -335,9 +335,7 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 	dispatch := ""
 	if bound != nil {
 		typeName = strings.ToLower(bound.TypeName)
-		if bound.Member != nil {
-			dispatch = fmt.Sprintf("%t:%d", bound.Member.HasDISPID, bound.Member.DISPID)
-		}
+		dispatch = fmt.Sprintf("%t:%d", bound.Member.HasDISPID, bound.Member.DISPID)
 	}
 	return externalPropertyReferenceKey{
 		receiver: object, typeName: typeName, member: strings.ToLower(memberName),
