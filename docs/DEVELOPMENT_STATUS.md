@@ -10819,3 +10819,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The same typed UDT array is passed to two ByRef parameters and one ByVal parameter, then forwarded through an intermediate procedure. Mutations through both ByRef aliases must reach caller UDT elements; ByVal field mutations must remain isolated.
 - Code commit: `dbe33a70`.
 - Actions run `47539822040` concluded failure for both Go 1.23 and Windows Native Automation jobs. The job metadata exposed neither steps nor logs; no test pass is established.
+
+
+## 2026-12-06 — Mixed fixed-width String array-element aliases
+
+- Added `TestStandardProcedureMixedFixedStringArrayElementAliasesAndByValSnapshot`: the same fixed-width String array element is passed to two ByRef parameters and one ByVal parameter. Both ByRef writes target caller storage; the ByVal RSet remains isolated.
+- Added `TestStandardProcedureForwardedMixedFixedStringArrayElementAliasesAndByValSnapshot`: repeats the same parameter identity topology through an intermediate `Forward` procedure.
+- Code commit: `e31b6767`.
+- No Actions run was returned for this commit at inspection time; no local Go test was run. Both tests remain unverified.
