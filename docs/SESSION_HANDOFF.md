@@ -1,3 +1,11 @@
+## 2026-12-05 — CI Run #6288 diagnostic and retry
+
+- 当前 main HEAD：`e4c78c58b456ac2e61aa11b738a079c82fd0a97f`。Go 1.23 workflow Run #6288（ID `47453618211`）结束为 failure；Job `145461408561` 的 Jobs API 返回 `steps=null`、`logs_url=null`，下载日志返回 `404 BlobNotFound`。
+- 已请求对该 Run 的失败 Job 执行重跑；紧接着查询时仍只返回原失败 Job，尚未观察到新的 attempt/job。不能将该状态解释为代码编译或测试失败，也不能宣称本轮测试通过。
+- 当前工作树的 Go 1.23 验收仍缺少可诊断执行结果。下一步继续等待/检查重跑结果；若仍无 Runner steps/logs，应保留环境阻塞事实，不盲目修改源码或 CI workflow。可执行环境恢复后，按顺序运行 `gofmt -l .`、`go test ./...`、`go test -race ./...`、`go vet ./...`，重点验收 alias-provided Lease 并发回归及 Host ByRef 失败清理矩阵。
+
+---
+
 ## 2026-12-05 — CI result for alias-provided Lease regression
 
 - 测试提交 `00c36be14d4a1f770f3c269256cf7cd4b77c07d9` 对应 Go 1.23 Run #6285（ID `47453491677`）失败；Job `145460967098` 未提供 steps 或 logs URL，暂时无法诊断失败阶段及原因。
