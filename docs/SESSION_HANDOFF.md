@@ -8410,3 +8410,12 @@
 - Implementation commit: `b0bd2a4e670bc0be7e93a31247333f7814429f61`; panic test: `8c18755961713a4632ce5f99576ebed8d3687ecf`; declaration test: `5cbee897795651388e2f7158d324ddd117058fb3`.
 - These commits are not test-verified yet. CI has been failing before runner steps, and no local Go test execution is claimed.
 - Next: extend metadata conflict coverage to bounds/rank and UDT identity, then inspect transaction descriptor callback sampling and cross-wrapper descriptor equivalence.
+
+
+## 2026-12-05 — Array rank alias validation and fallback identity panic safety
+
+- Added `TestExternalSessionRejectsAliasedArrayRankMismatchBeforeTransaction`: one rank-1 Host array cannot be bound simultaneously to a rank-1 and rank-2 VBA ByRef array declaration. The shared metadata snapshot is checked against both declarations; rejection occurs before Begin and leaves Host value/version unchanged.
+- Hardened the compatibility fallback in `snapshotHostArrayArgumentMetadata`: when no invocation-wide ByRef identity snapshot is supplied, it now calls the existing panic-safe `sampleHostArgumentIdentity` helper instead of invoking `ArgumentReferenceIdentity` directly.
+- Commits: rank regression `be6475a6db1fb3ad6cf5f53935d2a0602bdc9473`; fallback safety `d7c456740b80049ea19a6d93b2077e926a9b79f8`.
+- Tests are committed but not verified by a functioning runner. Latest Actions jobs continue to fail before executable steps; no local Go execution is claimed.
+- Next: add focused coverage for UDT/Enum element declaration identity aliasing and inspect descriptor equivalence for distinct wrappers sharing a location.
