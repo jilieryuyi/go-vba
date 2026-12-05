@@ -353,3 +353,8 @@ A mixed ByRef invocation stages scalar and array writes under one transaction. I
 ## 21. Array ByRef alias deduplication at the coordinator boundary
 
 Array references may opt into alias deduplication by implementing `HostArrayArgumentReferenceIdentity`. Equal non-empty `ArgumentReferenceIdentity` and `ArrayStorageIdentity` values identify interchangeable wrappers for one array storage location. In a coordinator transaction, the canonical location is read and staged once while all aliased VBA parameters share the same array value/metadata overlay. The external conformance regression `TestExternalSessionDeduplicatesAliasedArrayByRefLocation` asserts one Begin, one ReadArray, one StageArray, one Commit, one Close, shared sequential element updates, and one version increment.
+
+
+## 22. Distinct wrappers and stable array identity
+
+Alias identity is a storage contract, not a Go object identity. Two independently allocated Go wrapper values may represent the same Host array. If both implement `HostArrayArgumentReferenceIdentity`, their non-empty `ArgumentReferenceIdentity` and `ArrayStorageIdentity` values must match the canonical Host location identity and both wrappers must be interchangeable views of the same storage. The Session transaction path deduplicates the location and shares one array snapshot/overlay. Regression: `TestExternalSessionDeduplicatesDistinctArrayWrappersWithSameIdentity`.
