@@ -718,9 +718,10 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 						return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
 					}
 				}
-				stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex, versioned: versioned, version: version}
-							}
-			}			stageByKey[key] = stage
+					stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex, versioned: versioned, version: version}
+				}
+			}
+			stageByKey[key] = stage
 			stages = append(stages, stage)
 		}
 		var cell *variable
