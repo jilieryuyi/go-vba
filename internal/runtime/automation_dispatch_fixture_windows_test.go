@@ -120,6 +120,21 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 	}
 	cellBytes := unsafe.Slice((*byte)(unsafe.Pointer(cell)), 8)
 	switch argument.vt {
+	case uint16(AutomationVTVariant|AutomationVTByRef):
+		variantCell := (*nativeVARIANTARGLayout)(unsafe.Pointer(cell))
+		if err := procVariantClear.Find(); err != nil {
+			state.err = err
+			return nativeFixtureEFail
+		}
+		hr, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(variantCell)))
+		if int32(uint32(hr)) < 0 {
+			state.err = fmt.Errorf("fixture VariantClear output cell failed: %#x", uint32(hr))
+			return nativeFixtureEFail
+		}
+		if err := populateNativeAutomationVariantArg(state.replacement, variantCell); err != nil {
+			state.err = fmt.Errorf("fixture populate VARIANT* replacement: %w", err)
+			return nativeFixtureEFail
+		}
 	case uint16(AutomationVTArray|AutomationVTVariant|AutomationVTByRef):
 		if state.replacement.VARTYPE != AutomationVTArray|AutomationVTVariant {
 			state.err = fmt.Errorf("fixture SAFEARRAY** replacement has VARTYPE %#x", state.replacement.VARTYPE)
@@ -394,4 +409,44 @@ func TestNativeIDispatchInvokeFixtureReceivesExpandedParamArray(t *testing.T) {
     if object.references != 1 { t.Fatalf("fixture references = %d, want 1", object.references) }
     runtime.KeepAlive(dispatch)
     runtime.KeepAlive(object)
+}
+
+
+// TestNativeIDispatchInvokeFixtureWritesPureOutVariant exercises a real
+// VARIANT* output through IDispatch::Invoke, including caller writeback.
+func TestNativeIDispatchInvokeFixtureWritesPureOutVariant(t *testing.T) {
+	state := &nativeAutomationDispatchFixtureState{
+		replacement: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2468)},
+	}
+	object := newNativeAutomationDispatchFixture(state)
+	objectPointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
+	dispatch, err := NewNativeAutomationDispatchReference(objectPointer)
+	if err != nil { t.Fatal(err) }
+	callerReference := &nativeDispatchByRefTestReference{value: String("stale caller value")}
+	call := AutomationInvokeCall{
+		DISPID: 77,
+		Flags: 1,
+		Parameters: AutomationDispatchParameters{Arguments: []DispatchArgument{{
+			Name: "result",
+			Value: Empty(),
+			ByReference: true,
+			Reference: callerReference,
+			Direction: "out",
+			AutomationType: AutomationVTVariant,
+		}}},
+	}
+	var scope AutomationResourceScope
+	if _, err := dispatch.Invoke(call, &scope); err != nil {
+		t.Fatalf("Invoke pure [out] VARIANT*: %v (fixture: %v)", err, state.err)
+	}
+	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
+	if got, err := callerReference.value.Int64(); err != nil || got != 2468 {
+		t.Fatalf("caller VARIANT output = %v, err=%v; want 2468", callerReference.value, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if err := dispatch.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("fixture references = %d, want 1", object.references) }
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
 }
