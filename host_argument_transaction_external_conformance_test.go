@@ -25,6 +25,8 @@ type conformanceStore struct {
 	rollbackCalls int
 	closeCalls    int
 	commitErr     error
+	stageErr      error
+	rollbackErr   error
 	closeErr      error
 	commitPanic   any
 	beginErr      error
@@ -144,7 +146,7 @@ func (tx *conformanceTransaction) Rollback(context.Context) error {
 	tx.store.rollbackCalls++
 	tx.staged = make(map[string]govba.Value)
 	tx.closed = true
-	return nil
+	return tx.store.rollbackErr
 }
 
 func (tx *conformanceTransaction) Close() error {
@@ -1007,5 +1009,55 @@ End Sub`
 	if store.commitCalls != 0 || store.rollbackCalls != 0 || store.closeCalls != 1 {
 		t.Fatalf("underlying lifecycle = Commit:%d Rollback:%d Close:%d, want 0/0/1",
 			store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
+
+func TestExternalHostAdapterSessionAggregatesStageRollbackAndCloseErrors(t *testing.T) {
+	stageFailure := errors.New("injected Stage failure")
+	rollbackFailure := errors.New("injected Rollback failure")
+	closeFailure := errors.New("injected Close failure")
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(10)},
+		versions: map[string]uint64{"doc:cell:A1": 1},
+		stageErr: stageFailure,
+		rollbackErr: rollbackFailure,
+		closeErr: closeFailure,
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	reference := &conformanceReference{coordinator: coordinator, domain: "document-1", location: location}
+
+	session := govba.NewSession()
+	source := `Public Sub ChangeValue(ByRef value As Long)
+    value = 99
+End Sub`
+	if err := session.RegisterModule("CleanupErrorAggregation", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "CleanupErrorAggregation", "ChangeValue", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: reference},
+	})
+	for name, want := range map[string]error{
+		"Stage": stageFailure,
+		"Rollback": rollbackFailure,
+		"Close": closeFailure,
+	} {
+		if !errors.Is(err, want) {
+			t.Errorf("invocation error %v does not preserve %s error %v", err, name, want)
+		}
+	}
+	if err == nil { t.Fatal("invocation unexpectedly succeeded") }
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 10 || store.versions["doc:cell:A1"] != 1 {
+		t.Fatalf("Host state after Stage/cleanup failures = value %d, versions %#v; want unchanged 10/version 1", value, store.versions)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
