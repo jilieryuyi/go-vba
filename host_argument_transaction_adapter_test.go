@@ -74,6 +74,8 @@ func (*bridgeTestTransaction) Commit(context.Context) error { return nil }
 func (*bridgeTestTransaction) Rollback(context.Context) error { return nil }
 func (*bridgeTestTransaction) Close() error { return nil }
 
+var _ HostArgumentArrayTransaction = (*bridgeTestTransaction)(nil)
+
 func TestPublicHostTransactionAdapterBridgesDescriptorAndValues(t *testing.T) {
 	handle := &struct{ id string }{id: "cell-A1"}
 	location, err := NewHostArgumentLocation("sheet1!A1", handle)
@@ -358,13 +360,6 @@ type bridgeTestArrayReference struct {
 func (r *bridgeTestArrayReference) ArrayMetadata() (HostArrayArgumentMetadata, error) {
 	return r.metadata.Clone(), nil
 }
-func (r *bridgeTestArrayReference) ArgumentReferenceIdentity() string {
-	return r.location.Identity()
-}
-func (r *bridgeTestArrayReference) ArrayStorageIdentity() string {
-	return r.location.Identity()
-}
-var _ HostArrayArgumentReferenceIdentity = (*bridgeTestArrayReference)(nil)
 
 func TestPublicHostArrayTransactionAdapterBridgesValueAndMetadata(t *testing.T) {
 	bounds := []ArrayBound{{Lower:-2, Upper:1}}
