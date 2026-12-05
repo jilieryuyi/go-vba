@@ -4,8 +4,11 @@ package runtime
 
 import (
 	"fmt"
+	"errors"
 	"runtime"
+	"reflect"
 	"unsafe"
+	"encoding/binary"
 )
 
 type nativeDISPPARAMSLayout struct {
@@ -19,6 +22,7 @@ type NativeAutomationDispatchParameters struct {
 	layout       nativeDISPPARAMSLayout
 	arguments    *NativeAutomationVariantArgBuffer
 	namedDISPIDs []int32
+	byReferences []*NativeAutomationByRefArgument
 }
 
 func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *AutomationResourceScope) (*NativeAutomationDispatchParameters, error) {
@@ -32,11 +36,18 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 		return nil, fmt.Errorf("DISPPARAMS has %d named DISPIDs for %d arguments", len(call.Parameters.NamedDISPIDs), len(call.Parameters.Arguments))
 	}
 	values := make([]AutomationValue, len(call.Parameters.Arguments))
+	byReferences := make([]*NativeAutomationByRefArgument, len(call.Parameters.Arguments))
+	aliases := make(map[any]*AutomationReferenceCell)
 	for i, argument := range call.Parameters.Arguments {
-		if argument.ByReference {
-			return nil, fmt.Errorf("native DISPPARAMS argument %d is ByRef; native reference cells are not implemented", i)
-		}
 		variant := argument.Value
+		if argument.ByReference {
+			if argument.Reference == nil {
+				return nil, fmt.Errorf("native DISPPARAMS argument %d is ByRef but has no caller reference", i)
+			}
+			var err error
+			variant, err = argument.Reference.Read()
+			if err != nil { return nil, fmt.Errorf("read ByRef argument %d: %w", i, err) }
+		}
 		if argument.Missing {
 			variant = Missing()
 		}
@@ -44,18 +55,58 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 		if err != nil {
 			return nil, fmt.Errorf("encode DISPPARAMS argument %d: %w", i, err)
 		}
-		values[i] = encoded
+		if argument.ByReference {
+			var cell *AutomationReferenceCell
+			if identified, ok := argument.Reference.(DispatchReferenceIdentity); ok {
+				identity := identified.DispatchReferenceIdentity()
+				if identity != nil && reflect.TypeOf(identity).Comparable() {
+					cell = aliases[identity]
+					if cell == nil {
+						cell, err = NewAutomationReferenceCell(fmt.Sprintf("dispatch:%T:%v", identity, identity), encoded)
+						if err != nil { return nil, err }
+						aliases[identity] = cell
+					}
+				}
+			}
+			if cell == nil {
+				cell, err = NewAutomationReferenceCell(fmt.Sprintf("dispatch-arg:%d", i), encoded)
+				if err != nil { return nil, err }
+			}
+			descriptor, err := AutomationByRefValue(cell, encoded.VARTYPE)
+			if err != nil { return nil, fmt.Errorf("prepare ByRef argument %d: %w", i, err) }
+			values[i] = descriptor
+			native, err := BuildNativeAutomationByRefArgument(descriptor, scope)
+			if err != nil { return nil, fmt.Errorf("marshal ByRef argument %d: %w", i, err) }
+			byReferences[i] = native
+		} else {
+			values[i] = encoded
+		}
 	}
-	buffer, err := BuildNativeAutomationVariantArgBuffer(values, scope)
+	bufferValues := make([]AutomationValue, len(values))
+	for i := range values {
+		if byReferences[i] != nil {
+			bufferValues[i] = AutomationValue{VARTYPE:byReferences[i].VARTYPE(), Value:nil}
+			continue
+		}
+		bufferValues[i] = values[i]
+	}
+	buffer, err := BuildNativeAutomationVariantArgBuffer(bufferValues, scope)
 	if err != nil {
 		return nil, err
 	}
 	result := &NativeAutomationDispatchParameters{
 		arguments:    buffer,
 		namedDISPIDs: append([]int32(nil), call.Parameters.NamedDISPIDs...),
+		byReferences: byReferences,
 	}
 	if buffer.Len() > 0 {
 		result.layout.rgvarg = buffer.Pointer()
+		for i, reference := range byReferences {
+			if reference == nil { continue }
+			layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(result.layout.rgvarg + uintptr(i)*unsafe.Sizeof(nativeVARIANTARGLayout{})))
+			layout.vt = uint16(reference.VARTYPE())
+			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(reference.Pointer()))
+		}
 	}
 	if len(result.namedDISPIDs) > 0 {
 		result.layout.rgdispidNamedArgs = uintptr(unsafe.Pointer(&result.namedDISPIDs[0]))
@@ -82,3 +133,19 @@ func (value *NativeAutomationDispatchParameters) KeepAlive() {
 }
 
 func NativeAutomationDISPPARAMSSize() uintptr { return unsafe.Sizeof(nativeDISPPARAMSLayout{}) }
+
+
+// SyncByReferences publishes native [in,out] scalar values to caller references.
+// The same reference identity is synchronized once, after the COM call.
+func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
+	if value == nil { return nil }
+	seen := make(map[*NativeAutomationByRefArgument]struct{}, len(value.byReferences))
+	var result error
+	for _, reference := range value.byReferences {
+		if reference == nil { continue }
+		if _, ok := seen[reference]; ok { continue }
+		seen[reference] = struct{}{}
+		if err := reference.Sync(); err != nil { result = errors.Join(result, err) }
+	}
+	return result
+}
