@@ -224,3 +224,37 @@ func TestBuildNativeDISPPARAMSSafeArrayByRefAndWriteback(t *testing.T) {
 	if err := native.SyncByReferences(); err != nil { t.Fatalf("second Sync: %v",err) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestBuildNativeDISPPARAMSOutByRefDoesNotReadCallerValue(t *testing.T) {
+    reference := &nativeDispatchByRefTestReference{value:Long(9876)}
+    call := AutomationInvokeCall{Parameters:AutomationDispatchParameters{
+        Arguments:[]DispatchArgument{{
+            Name:"result",
+            Value:Empty(),
+            ByReference:true,
+            Reference:reference,
+            Direction:"out",
+            AutomationType:AutomationVTI4,
+        }},
+    }}
+    var scope AutomationResourceScope
+    native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+    if err != nil { t.Fatal(err) }
+    layout := &native.arguments.layouts[0]
+    if layout.vt != uint16(AutomationVTI4|AutomationVTByRef) {
+        t.Fatalf("argument VARTYPE = %#x", layout.vt)
+    }
+    cellPointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+    if cellPointer == 0 { t.Fatal("out ByRef cell pointer is NULL") }
+    cell := unsafe.Slice((*byte)(unsafe.Pointer(cellPointer)), 8)
+    if got := int32(binary.LittleEndian.Uint32(cell)); got != 0 {
+        t.Fatalf("[out] cell was initialized from stale caller value: %d", got)
+    }
+    binary.LittleEndian.PutUint32(cell, 42)
+    if err := native.SyncByReferences(); err != nil { t.Fatal(err) }
+    if got, err := reference.value.Int64(); err != nil || got != 42 {
+        t.Fatalf("caller value after [out] writeback = %d, err=%v", got, err)
+    }
+    if err := scope.Close(); err != nil { t.Fatal(err) }
+}
