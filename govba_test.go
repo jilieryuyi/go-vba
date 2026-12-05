@@ -514,6 +514,8 @@ End Sub`
 
 
 type publicVersionedHostArrayCell struct {
+	identity string
+	transaction string
 	value Value
 	metadata HostArrayArgumentMetadata
 	version string
@@ -525,7 +527,7 @@ type publicVersionedHostArrayCell struct {
 }
 
 func (r *publicVersionedHostArrayCell) HostArgumentTransactionIdentity() string {
-	return "tx:public-array:items"
+	if r.transaction != "" { return r.transaction }; return "tx:public-array:items"
 }
 func (r *publicVersionedHostArrayCell) AcquireArgumentLease() (func() error, error) {
 	r.leases++
@@ -544,8 +546,10 @@ func (r *publicVersionedHostArrayCell) Write(value Value) error {
 func (r *publicVersionedHostArrayCell) ArrayMetadata() (HostArrayArgumentMetadata, error) {
 	return r.metadata.Clone(), nil
 }
-func (r *publicVersionedHostArrayCell) ArgumentReferenceIdentity() string { return "public-array:items" }
-func (r *publicVersionedHostArrayCell) ArrayStorageIdentity() string { return "public-array:items" }
+func (r *publicVersionedHostArrayCell) ArgumentReferenceIdentity() string {
+	if r.identity != "" { return r.identity }; return "public-array:items"
+}
+func (r *publicVersionedHostArrayCell) ArrayStorageIdentity() string { return r.ArgumentReferenceIdentity() }
 func (r *publicVersionedHostArrayCell) ReadArrayWithMetadataAndVersion() (Value, HostArrayArgumentMetadata, string, error) {
 	r.snapshots++
 	metadata := r.metadata.Clone()
@@ -954,5 +958,60 @@ End Sub`
 	}
 	if arrayCell.leases != 0 {
 		t.Fatalf("array lease count = %d; want released", arrayCell.leases)
+	}
+}
+
+
+func TestPublicSessionCompensatesEarlierArrayWhenLaterArrayCASConflicts(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Update(ByRef first() As Long, ByRef second() As Long)
+    first(0) = 11
+    second(0) = 22
+End Sub`
+	if err := session.RegisterModule("TwoArrayCompensationCalls", source); err != nil { t.Fatal(err) }
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil { t.Fatal(err) }
+	metadata := HostArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}}
+	first := &publicVersionedHostArrayCell{
+		identity: "array:first", transaction: "tx:first",
+		value: initial.Clone(), metadata: metadata.Clone(), version: "first-v1",
+	}
+	second := &publicVersionedHostArrayCell{
+		identity: "array:second", transaction: "tx:second",
+		value: initial.Clone(), metadata: metadata.Clone(), version: "second-v1",
+		failCASAt: 1,
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"TwoArrayCompensationCalls", "Update",
+		[]HostProcedureArgument{
+			{Name: "first", Value: initial, Reference: first},
+			{Name: "second", Value: initial, Reference: second},
+		},
+	)
+	if !errors.Is(err, ErrHostArrayVersionConflict) {
+		t.Fatalf("invocation error = %v; want second-array CAS conflict", err)
+	}
+	if first.compares != 2 {
+		t.Fatalf("first array CAS attempts = %d; want commit + reverse compensation", first.compares)
+	}
+	if second.compares != 1 {
+		t.Fatalf("second array CAS attempts = %d; want failed commit only", second.compares)
+	}
+	if first.version != "first-v1-next-next" {
+		t.Fatalf("first array version after compensation = %q; want first-v1-next-next", first.version)
+	}
+	if second.version != "second-v1" {
+		t.Fatalf("second array version = %q; failed CAS must leave it unchanged", second.version)
+	}
+	for name, cell := range map[string]*publicVersionedHostArrayCell{"first": first, "second": second} {
+		if cell.leases != 0 { t.Fatalf("%s array lease count = %d; want released", name, cell.leases) }
+		value, err := cell.value.ArrayAt([]int64{0})
+		if err != nil { t.Fatalf("%s array read: %v", name, err) }
+		if got, err := value.Int64(); err != nil || got != 0 {
+			t.Fatalf("%s array value after failed multi-array write = %d, err=%v; want original 0", name, got, err)
+		}
+		if !equalArrayArgumentMetadata(cell.metadata, metadata) {
+			t.Fatalf("%s array metadata after rollback = %#v; want original %#v", name, cell.metadata, metadata)
+		}
 	}
 }
