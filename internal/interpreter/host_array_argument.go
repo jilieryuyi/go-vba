@@ -29,7 +29,7 @@ func (c *EvaluationContext) validateHostArrayArgumentMetadata(parameter *ast.Par
 	if parameter.Type == nil || isVariantParameter(parameter) {
 		return nil
 	}
-	_, expectedKind, typed, err := c.variableDefault(parameter.Type)
+	expectedDefault, expectedKind, typed, err := c.variableDefault(parameter.Type)
 	if err != nil {
 		return fmt.Errorf("resolve array element declaration %s: %w", parameter.Name, err)
 	}
@@ -69,8 +69,50 @@ func (c *EvaluationContext) validateHostArrayArgumentMetadata(parameter *ast.Par
 		if nameErr != nil || !strings.EqualFold(actualName, udtName) || identityErr != nil || actualIdentity != expectedIdentity {
 			return fmt.Errorf("%w: Host array %s element default does not carry the declared UDT identity", ErrUnsupportedArgument, parameter.Name)
 		}
+		if !equalHostUDTDeclarationShape(expectedDefault, metadata.ElementDefault) {
+			return fmt.Errorf("%w: Host array %s element default does not match the declared UDT field structure", ErrUnsupportedArgument, parameter.Name)
+		}
 	}
 	return nil
+}
+
+
+// equalHostUDTDeclarationShape verifies the structural contract of a UDT
+// array element default after its declaration identity has been checked.
+// Identity distinguishes projects; field validation prevents a Host adapter
+// from supplying a truncated or differently typed default for that identity.
+func equalHostUDTDeclarationShape(expected, actual runtime.Variant) bool {
+	if expected.Kind() != runtime.UserDefinedKind || actual.Kind() != runtime.UserDefinedKind {
+		return false
+	}
+	expectedName, expectedNameErr := expected.UserDefinedTypeName()
+	actualName, actualNameErr := actual.UserDefinedTypeName()
+	expectedIdentity, expectedIdentityErr := expected.UserDefinedTypeIdentity()
+	actualIdentity, actualIdentityErr := actual.UserDefinedTypeIdentity()
+	if expectedNameErr != nil || actualNameErr != nil || expectedIdentityErr != nil || actualIdentityErr != nil ||
+		!strings.EqualFold(expectedName, actualName) || expectedIdentity != actualIdentity {
+		return false
+	}
+	expectedFields, expectedFieldsErr := expected.Fields()
+	actualFields, actualFieldsErr := actual.Fields()
+	if expectedFieldsErr != nil || actualFieldsErr != nil || len(expectedFields) != len(actualFields) {
+		return false
+	}
+	actualByName := make(map[string]runtime.Variant, len(actualFields))
+	for name, value := range actualFields {
+		actualByName[normalizeIdentifier(name)] = value
+	}
+	for name, expectedField := range expectedFields {
+		actualField, ok := actualByName[normalizeIdentifier(name)]
+		if !ok || expectedField.Kind() != actualField.Kind() {
+			return false
+		}
+		if expectedField.Kind() == runtime.UserDefinedKind &&
+			!equalHostUDTDeclarationShape(expectedField, actualField) {
+			return false
+		}
+	}
+	return true
 }
 
 
