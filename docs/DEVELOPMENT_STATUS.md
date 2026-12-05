@@ -1,3 +1,13 @@
+## 2026-12-06 — Multidimensional explicit UDT array-field alias forwarding
+
+- Extended `TestExplicitIndexExpressionResolvesUDTArrayFieldLValue` so the UDT field is now a two-dimensional fixed array with non-zero and negative lower bounds: first dimension `1 To 1`, second dimension `-1 To 0`.
+- Both terminal ByRef aliases now mutate the same element using explicit `ast.IndexExpression` targets with two subscripts. The same UDT value is passed through two forwarding procedures; the caller checks the final value at `record.Values(1, 0)`.
+- This combines explicit AST indexing, multidimensional bound handling, UDT field resolution, duplicate ByRef aliases, and multi-frame forwarding in one regression.
+- Test commits: `b71e61d2` (multidimensional expansion), `1727a991` (second explicit subscript correction).
+- No local Go tests, gofmt, or vet execution is claimed.
+
+---
+
 ## CI observation — explicit AST alias test commit `bea1cb6d`
 
 - Actions run `47581558043` completed with both Go 1.23 jobs marked failed.
