@@ -1783,3 +1783,64 @@ End Sub
 	got, err := value.Int64()
 	if err != nil || got != 22 { t.Fatalf("caller value = %v, %v; want 22", value, err) }
 }
+
+// retvalDispatchHost models an Automation adapter whose COM retval slot is
+// metadata-only: the actual function result is returned from InvokeDispatch.
+type retvalDispatchHost struct {
+	called bool
+	observedRetvalSlot bool
+}
+
+func (*retvalDispatchHost) VBATypeName() string { return "IRetvalDispatchHost" }
+
+func (host *retvalDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.called = true
+	if request.MemberName != "Transform" || len(request.Arguments) != 2 {
+		return runtime.Variant{}, fmt.Errorf("unexpected dispatch request: %#v", request)
+	}
+	input, retval := request.Arguments[0], request.Arguments[1]
+	inputValue, inputErr := input.Value.Int64()
+	host.observedRetvalSlot = inputErr == nil && inputValue == 7 && retval.IsRetval && retval.Missing && retval.Value.Kind() == runtime.MissingKind && retval.Reference == nil
+	if !host.observedRetvalSlot {
+		return runtime.Variant{}, fmt.Errorf("unexpected retval dispatch metadata: input=%+v retval=%+v", input, retval)
+	}
+	return runtime.Long(42), nil
+}
+
+func TestExternalRetvalIsReturnedAsVBAFunctionValue(t *testing.T) {
+	host := &retvalDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-RETVAL-RETURN}", Version: "1.0", LCID: "0"},
+		Name: "ExternalRetvalReturn",
+		Types: []typelib.Type{{Name: "IRetvalDispatchHost", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "Transform", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, ReturnType: "Long",
+			Parameters: []typelib.Parameter{
+				{Name: "input", Type: "Long", Direction: typelib.DirectionIn},
+				{Name: "result", Type: "Long", Direction: typelib.DirectionOut, IsRetval: true},
+			},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register external member: %v", err) }
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.Variables.DeclareTyped("result", runtime.Long(0), runtime.LongKind, false); err != nil { t.Fatal(err) }
+	source := `Option Explicit
+Public Sub CaptureResult(ByVal target As Object, ByRef result As Long)
+    result = target.Transform(7)
+End Sub
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics) }
+	module, parseDiagnostics := parser.New(tokens).ParseModule("ExternalRetvalReturnModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 { t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics) }
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register parsed VBA module: %v", err) }
+	if err := ctx.Execute(parseStatementsForContext("CaptureResult(host, result)")); err != nil { t.Fatalf("execute external retval call: %v", err) }
+	if !host.called { t.Fatal("external Automation adapter was not invoked") }
+	if !host.observedRetvalSlot { t.Fatal("retval was not kept as a metadata-only reserved slot") }
+	value, err := ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	got, err := value.Int64()
+	if err != nil || got != 42 { t.Fatalf("VBA function result = %v, %v; want 42", value, err) }
+}
