@@ -16,6 +16,9 @@ type memoryHostTransactionStore struct {
 	mu         sync.RWMutex
 	values     map[string]int
 	version    uint64
+	failBegin    error
+	failRead     map[string]error
+	failStage    map[string]error
 	failCommit   error
 	failRollback error
 	failClose    error
@@ -48,6 +51,13 @@ func (s *memoryHostTransactionStore) begin() *memoryHostTransaction {
 	return &memoryHostTransaction{store: s, snapshot: snapshot, staged: make(map[string]int), baseVersion: s.version}
 }
 
+func (s *memoryHostTransactionStore) beginChecked() (*memoryHostTransaction, error) {
+	if s.failBegin != nil {
+		return nil, s.failBegin
+	}
+	return s.begin(), nil
+}
+
 func (s *memoryHostTransactionStore) externalWrite(key string, value int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -58,6 +68,9 @@ func (s *memoryHostTransactionStore) externalWrite(key string, value int) {
 func (tx *memoryHostTransaction) read(key string) (int, error) {
 	if tx.closed {
 		return 0, errors.New("transaction is closed")
+	}
+	if err := tx.store.failRead[key]; err != nil {
+		return 0, err
 	}
 	if value, exists := tx.staged[key]; exists {
 		return value, nil
@@ -82,6 +95,9 @@ func (s *memoryHostTransactionStore) readAll() map[string]int {
 func (tx *memoryHostTransaction) stage(key string, value int) error {
 	if tx.closed {
 		return errors.New("transaction is closed")
+	}
+	if err := tx.store.failStage[key]; err != nil {
+		return err
 	}
 	if _, exists := tx.snapshot[key]; !exists {
 		return errors.New("unknown transaction location")
@@ -368,5 +384,59 @@ func TestMemoryHostTransactionCloseFailureDoesNotUndoSuccessfulCommit(t *testing
 	}
 	if err := tx.close(); err == nil {
 		t.Fatal("second Close unexpectedly succeeded")
+	}
+}
+
+func TestMemoryHostTransactionBeginReadAndStageFailuresAreContained(t *testing.T) {
+	beginFailure := errors.New("begin rejected")
+	store := newMemoryHostTransactionStore(map[string]int{"first": 1})
+	store.failBegin = beginFailure
+	if tx, err := store.beginChecked(); tx != nil || !errors.Is(err, beginFailure) {
+		t.Fatalf("Begin = (%v, %v), want (nil, begin failure)", tx, err)
+	}
+
+	readFailure := errors.New("snapshot read failed")
+	stageFailure := errors.New("stage rejected")
+	store.failBegin = nil
+	store.failRead = map[string]error{"first": readFailure}
+	store.failStage = map[string]error{"first": stageFailure}
+	tx, err := store.beginChecked()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.read("first"); !errors.Is(err, readFailure) {
+		t.Fatalf("Read error = %v, want injected read failure", err)
+	}
+	if err := tx.stage("first", 2); !errors.Is(err, stageFailure) {
+		t.Fatalf("Stage error = %v, want injected stage failure", err)
+	}
+	if got, want := store.readAll(), map[string]int{"first": 1}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("failed Read/Stage changed Host state: got %#v, want %#v", got, want)
+	}
+	if err := tx.rollback(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMemoryHostTransactionStagesDuplicateLogicalLocationOnce(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"canonical-location": 1})
+	tx := store.begin()
+	// Two alias wrappers resolve to the same canonical location key. Staging
+	// through the second alias replaces the first staged value, not a sibling
+	// Host location or a second commit entry.
+	if err := tx.stage("canonical-location", 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("canonical-location", 20); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := tx.read("canonical-location"); err != nil || got != 20 {
+		t.Fatalf("canonical alias read = %d, %v; want 20, nil", got, err)
+	}
+	if err := tx.commit(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := store.readAll(), map[string]int{"canonical-location": 20}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("duplicate alias staging produced unexpected locations: got %#v, want %#v", got, want)
 	}
 }
