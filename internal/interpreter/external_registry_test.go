@@ -2276,3 +2276,64 @@ func TestExternalDispatchContainsNonErrorHostPanic(t *testing.T) {
 		t.Fatalf("dispatch error = %v, want panic payload in diagnostic", err)
 	}
 }
+
+
+func TestExternalPropertyGetContainsHostPanic(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-PROPERTY-GET-PANIC}", Version: "1.0", LCID: "0"},
+		Name: "ExternalPropertyGetPanic",
+		Types: []typelib.Type{{
+			Name: "IPanicProperty",
+			Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Caption", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet,
+				Parameters: []typelib.Parameter{},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(&panicExternalDispatchObject{panicValue: "getter panic"})); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := ctx.Evaluate(parseExpressionForContext("widget.Caption"))
+	if !errors.Is(err, ErrExternalDispatchPanic) {
+		t.Fatalf("property getter error = %v, want ErrExternalDispatchPanic", err)
+	}
+	if !strings.Contains(err.Error(), "getter panic") {
+		t.Fatalf("property getter error = %v, want panic payload", err)
+	}
+}
+
+func TestExternalPropertyPutContainsHostPanic(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-PROPERTY-PUT-PANIC}", Version: "1.0", LCID: "0"},
+		Name: "ExternalPropertyPutPanic",
+		Types: []typelib.Type{{
+			Name: "IPanicProperty",
+			Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Caption", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+				Parameters: []typelib.Parameter{{Name: "rhs", Type: "String"}},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(&panicExternalDispatchObject{panicValue: "setter panic"})); err != nil {
+		t.Fatal(err)
+	}
+
+	err := ctx.Execute(parseStatementsForContext(`widget.Caption = "updated"`))
+	if !errors.Is(err, ErrExternalDispatchPanic) {
+		t.Fatalf("property setter error = %v, want ErrExternalDispatchPanic", err)
+	}
+	if !strings.Contains(err.Error(), "setter panic") {
+		t.Fatalf("property setter error = %v, want panic payload", err)
+	}
+}
