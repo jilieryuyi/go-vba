@@ -1314,3 +1314,108 @@ End Sub`
 			cell.identityCalls, cell.reads, cell.writes)
 	}
 }
+
+type publicPanickingTransactionIdentityAlias struct {
+	*publicHostArrayLeaseAlias
+	panicValue error
+	calls int
+}
+
+func (r *publicPanickingTransactionIdentityAlias) HostArgumentTransactionIdentity() string {
+	r.calls++
+	panic(r.panicValue)
+}
+
+type publicNilReleaseArrayLeaseAlias struct {
+	*publicHostArrayLeaseAlias
+	calls int
+}
+
+func (r *publicNilReleaseArrayLeaseAlias) AcquireArgumentLease() (func() error, error) {
+	r.calls++
+	return nil, nil
+}
+
+func TestPublicSessionExposesTransactionIdentityCallbackPanicBeforeLeaseOrSnapshot(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub MutateAliases(ByRef first() As Long, ByRef second() As Long)
+    first(0) = 77
+    second(1) = 88
+End Sub`
+	if err := session.RegisterModule("TransactionIdentityPanicCalls", source); err != nil {
+		t.Fatal(err)
+	}
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell := &publicVersionedHostArrayCell{
+		value: initial,
+		metadata: HostArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}},
+		version: "panic-v1",
+	}
+	base := &publicHostArrayAliasBase{cell: cell}
+	panicCause := errors.New("public transaction identity callback panic")
+	leaseAlias := &publicPanickingTransactionIdentityAlias{
+		publicHostArrayLeaseAlias: &publicHostArrayLeaseAlias{publicHostArrayAliasBase: base},
+		panicValue: panicCause,
+	}
+	versionedAlias := &publicVersionedHostArrayAlias{publicHostArrayAliasBase: base}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"TransactionIdentityPanicCalls", "MutateAliases",
+		[]HostProcedureArgument{
+			{Name: "first", Value: initial, Reference: leaseAlias},
+			{Name: "second", Value: initial, Reference: versionedAlias},
+		},
+	)
+	var capabilityErr *HostArgumentCapabilityPanicError
+	if !errors.As(err, &capabilityErr) {
+		t.Fatalf("invocation error = %T (%v); want HostArgumentCapabilityPanicError", err, err)
+	}
+	if capabilityErr.Capability != "transaction identity" || !errors.Is(err, panicCause) {
+		t.Fatalf("capability error = %#v; want transaction identity and original panic cause", capabilityErr)
+	}
+	if leaseAlias.calls != 1 || cell.leases != 0 || cell.snapshots != 0 || cell.compares != 0 {
+		t.Fatalf("callback/side-effect counts = identity %d, leases %d, snapshots %d, CAS %d; want 1/0/0/0",
+			leaseAlias.calls, cell.leases, cell.snapshots, cell.compares)
+	}
+}
+
+func TestPublicSessionRejectsNilHostLeaseReleaseCallback(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Touch(ByRef values() As Long)
+    values(0) = 12
+End Sub`
+	if err := session.RegisterModule("NilHostLeaseRelease", source); err != nil {
+		t.Fatal(err)
+	}
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell := &publicVersionedHostArrayCell{
+		value: initial,
+		metadata: HostArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}},
+		version: "nil-release-v1",
+	}
+	leaseAlias := &publicNilReleaseArrayLeaseAlias{
+		publicHostArrayLeaseAlias: &publicHostArrayLeaseAlias{
+			publicHostArrayAliasBase: &publicHostArrayAliasBase{cell: cell},
+		},
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"NilHostLeaseRelease", "Touch",
+		[]HostProcedureArgument{{Name: "values", Value: initial, Reference: leaseAlias}},
+	)
+	var acquireErr *HostArgumentLeaseAcquireError
+	if !errors.As(err, &acquireErr) {
+		t.Fatalf("invocation error = %T (%v); want HostArgumentLeaseAcquireError", err, err)
+	}
+	if acquireErr.Key == "" || !strings.Contains(err.Error(), "nil release function") {
+		t.Fatalf("lease acquisition error = %#v (%v); want nil release diagnostic", acquireErr, err)
+	}
+	if leaseAlias.calls != 1 || cell.leases != 0 || cell.snapshots != 0 || cell.compares != 0 {
+		t.Fatalf("callback/side-effect counts = acquire %d, leases %d, snapshots %d, CAS %d; want 1/0/0/0",
+			leaseAlias.calls, cell.leases, cell.snapshots, cell.compares)
+	}
+}
