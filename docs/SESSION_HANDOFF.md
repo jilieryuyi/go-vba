@@ -9198,3 +9198,15 @@ Next: model VARDESC variables/constants explicitly, add alias import fixtures, a
 - Actions run `47510065416` was queued for the latest code head at the time of inspection. Earlier runs still fail without step/log data; test and formatting execution remain unverified.
 
 Next: expand VARDESC typed constant/enum semantics and metadata round-trip fixtures, then extend FUNCDESC edge-case coverage. Windows COM acquisition remains a separate adapter.
+
+
+## 2026-12-05 — FUNCDESC calling metadata
+
+- Extended `Member` and `FunctionDescriptor` with semantic CALLCONV, raw CALLCONV code/presence, raw FUNCFLAGS, cParamsOpt, and signed oVft/presence. FUNCFLAGS hidden/restricted bits feed convenience visibility fields while raw flags remain intact.
+- cParamsOpt=-1 is retained; values below -1 or larger than parameter count are rejected. oVft uses signed int16. CALLCONV raw enum uses int32 to preserve adapter values, including unknown future codes.
+- Added regression tests for raw/semantic calling convention, flags, optional count, vtable offset, visibility, clone preservation, and invalid optional counts.
+- Corrected an intermediate TYPEATTR/FUNCFLAGS mix-up and restored the Member struct declaration during source review.
+- Main commits: `1fbe820d`, `c1563cbc`, `87bcb061`, `856246d4`, `d11e0755`, `a69de5f0`, `49af2ad0`, `be8e889f`, `b9f84cfe`, `d8c2e260`, `63667ec2`, `4f955e93`, `7a738777`, `a99c5dfa`, `c5f8f3b8`, `4a978592`, `23599873`.
+- Actions run `47510665229` failed without job steps/logs. The execution status of gofmt/tests/vet is unknown; no passing test claim is made.
+
+Next: add remaining ELEMDESC/PARAMDESC flags/default encoding and robust Property Get/Let/Set grouping.
