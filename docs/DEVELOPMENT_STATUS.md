@@ -9474,3 +9474,12 @@
 - Test commit: `452fceca1321c842d986f9f7ed6ae7418b04dea8`.
 - Separate wrapper-object alias regression: `6e0ead2c3a92c821b5341919b09d27c68b73683f`.
 - No passing test result is claimed; current Actions runner failures still expose no executed steps or diagnostics.
+
+
+## 2026-12-05 — Host array identity safety and alias declaration checks
+
+- Wrapped `ArrayStorageIdentity` sampling in a panic-safe capability boundary; panic is converted to the existing structured Host capability panic error.
+- Added public Session regressions for exactly-once array identity sampling/panic containment and for rejecting a shared array location passed under incompatible Long/String VBA array declarations.
+- Both failure cases assert rejection before transaction callbacks and unchanged Host values/versions.
+- Commits: implementation `b0bd2a4`; panic regression `8c18755`; incompatible declaration regression `5cbee89`.
+- Verification remains pending; GitHub Actions jobs still fail before executable steps.
