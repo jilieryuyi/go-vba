@@ -1,3 +1,12 @@
+## 2026-12-05 — Commit panic cleanup regression
+
+- Extended the in-memory transaction coordinator test double with a Commit-panic mode.
+- Added `TestHostProcedureCommitPanicDoesNotRollbackAndClosesTransaction`: verifies a Commit panic is surfaced as an unknown-outcome diagnostic, does not trigger Rollback, and still invokes Close exactly once.
+- Updated `docs/HOST_TRANSACTION_API.md` to distinguish a returned Commit error (contractually no publication) from a Commit panic (publication outcome unknown; automatic retry is unsafe until Host state is reconciled).
+- This test exercises interpreter cleanup with a fake adapter that panics before publication; it does not prove behavior of a production adapter that panics after its publication point. No Go toolchain run is available in this workflow.
+
+---
+
 ## 2026-12-05 — Commit-attempt marker finalized
 
 - Follow-up implementation commit `2162a787f400000cb0e26d64536506f263dc0ae1` now sets `commitAttempted` immediately before the adapter Commit callback. The prior structural commit `8fe7af2f9c348e87abacd17ce99c8d07d669fcc1` introduced the state field and Rollback guard; this follow-up completes the state transition.
