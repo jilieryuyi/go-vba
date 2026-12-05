@@ -1,3 +1,9 @@
+## 2026-12-05 — IDispatch fixture metadata and CI follow-up
+
+- The in-process IDispatch fixture now asserts the actual Invoke DISPID, DISPATCH_METHOD flag, and LCID in addition to SAFEARRAY** replacement and reference counts.
+- Commits: `14ccab4a` (fixture metadata assertions), `0e6797bc` (devlog update).
+- Latest checked Actions run `47524909457`: both jobs report `runner_id=0`, empty runner name, and zero steps. The fixture has not yet been executed by CI.
+
 ## 2026-12-05 — In-process IDispatch SAFEARRAY ByRef fixture
 
 - Added a Windows/amd64 fake IDispatch vtable fixture using `syscall.NewCallback`. It exercises the production `NativeAutomationDispatchReference.Invoke` call path and receives the real DISPPARAMS ABI.
