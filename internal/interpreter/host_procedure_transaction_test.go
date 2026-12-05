@@ -1814,3 +1814,57 @@ func TestHostProcedureArrayTransactionCommitFailureKeepsValueAndMetadataTogether
 		t.Fatalf("array metadata after rollback = %#v, want %#v", coordinator.arrayMetadata["array-A1"].Bounds, bounds)
 	}
 }
+
+
+func TestHostProcedureCommitsScalarAndArrayInOneTransaction(t *testing.T) {
+	const moduleName = "HostAtomicMixedScalarArrayTransaction"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:moduleName, Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name:"values", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef, Dimensions:[]*ast.ArrayBound{{}}},
+				{Name:"marker", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+			}, nil, "ReDim Preserve values(-1 To 3): values(3) = 44: marker = marker + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	bounds := []runtime.ArrayBound{{Lower:0, Upper:1}}
+	arrayValue, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	_ = arrayValue.SetArrayAt([]int64{0}, runtime.Long(10))
+	_ = arrayValue.SetArrayAt([]int64{1}, runtime.Long(20))
+	coordinator := &atomicHostTransactionCoordinator{
+		values:map[string]runtime.Variant{"cell-B1":runtime.Long(5)},
+		arrayValues:map[string]runtime.Variant{"array-A1":arrayValue},
+		arrayMetadata:map[string]runtime.ArrayArgumentMetadata{
+			"array-A1":{ElementDefault:runtime.Long(0), Bounds:bounds},
+		},
+	}
+	arrayReference := &atomicHostArrayTransactionReference{
+		atomicHostTransactionReference:&atomicHostTransactionReference{
+			coordinator:coordinator, domain:"workbook-1",
+			location:runtime.HostArgumentTransactionLocation{Identity:"array-A1", Handle:"opaque:array-A1"},
+		},
+		metadata:runtime.ArrayArgumentMetadata{ElementDefault:runtime.Long(0), Bounds:bounds},
+	}
+	scalarReference := &atomicHostTransactionReference{
+		coordinator:coordinator, domain:"workbook-1",
+		location:runtime.HostArgumentTransactionLocation{Identity:"cell-B1", Handle:"opaque:cell-B1"},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:arrayReference},
+		{Value:runtime.Empty(), Reference:scalarReference},
+	})
+	if err != nil { t.Fatalf("invoke mixed transaction: %v", err) }
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if got, _ := coordinator.values["cell-B1"].Int64(); got != 6 { t.Fatalf("committed scalar = %d, want 6", got) }
+	wantBounds := []runtime.ArrayBound{{Lower:-1, Upper:3}}
+	gotBounds, err := coordinator.arrayValues["array-A1"].ArrayBounds()
+	if err != nil || !reflect.DeepEqual(gotBounds, wantBounds) { t.Fatalf("committed array bounds = %#v, %v; want %#v", gotBounds, err, wantBounds) }
+	if !reflect.DeepEqual(coordinator.arrayMetadata["array-A1"].Bounds, wantBounds) {
+		t.Fatalf("committed array metadata bounds = %#v, want %#v", coordinator.arrayMetadata["array-A1"].Bounds, wantBounds)
+	}
+}
