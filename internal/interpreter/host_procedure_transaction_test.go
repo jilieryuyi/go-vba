@@ -1638,6 +1638,9 @@ func (tx *atomicHostTransaction) ReadArray(_ context.Context, location runtime.H
 	if tx.owner.panicReadArray { panic("read array exploded") }
 	if !tx.allowed[location.Identity] { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("undeclared location %q", location.Identity) }
 	if tx.owner.readArrayErr != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, tx.owner.readArrayErr }
+	if value, ok := tx.stagedArrays[location.Identity]; ok {
+		return value.Clone(), tx.stagedArrayMetadata[location.Identity].Clone(), nil
+	}
 	value, valueOK := tx.snapshotArrays[location.Identity]
 	metadata, metadataOK := tx.snapshotMetadata[location.Identity]
 	if !valueOK { value = runtime.Empty() }
