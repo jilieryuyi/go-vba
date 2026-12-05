@@ -125,3 +125,71 @@ func TestOLEDateRoundTripAfterEpoch(t *testing.T) {
 		t.Fatalf("OLE DATE round trip delta = %s", delta)
 	}
 }
+
+func TestOLEDateRoundTripBeforeEpoch(t *testing.T) {
+	cases := []struct {
+		name string
+		date time.Time
+		want float64
+	}{
+		{
+			name: "day before epoch morning",
+			date: time.Date(1899, time.December, 29, 6, 0, 0, 0, time.UTC),
+			want: -1.25,
+		},
+		{
+			name: "day before epoch evening",
+			date: time.Date(1899, time.December, 29, 18, 0, 0, 0, time.UTC),
+			want: -1.75,
+		},
+		{
+			name: "epoch morning",
+			date: time.Date(1899, time.December, 30, 6, 0, 0, 0, time.UTC),
+			want: 0.25,
+		},
+		{
+			name: "minimum supported date",
+			date: time.Date(100, time.January, 1, 0, 0, 0, 0, time.UTC),
+			want: -657434,
+		},
+		{
+			name: "maximum supported date",
+			date: time.Date(9999, time.December, 31, 0, 0, 0, 0, time.UTC),
+			want: 2958465,
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, err := automationTimeToOLEDate(test.date)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if math.Abs(encoded-test.want) > 1e-10 {
+				t.Fatalf("encoded OLE DATE = %.12f, want %.12f", encoded, test.want)
+			}
+			decoded, err := oleDateToAutomationTime(encoded)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if delta := decoded.Sub(test.date); delta < -time.Microsecond || delta > time.Microsecond {
+				t.Fatalf("OLE DATE round trip delta = %s", delta)
+			}
+		})
+	}
+}
+
+func TestOLEDateRejectsValuesOutsideAutomationRange(t *testing.T) {
+	for _, value := range []float64{-657435, 2958466, math.NaN(), math.Inf(1)} {
+		if _, err := oleDateToAutomationTime(value); err == nil {
+			t.Errorf("oleDateToAutomationTime(%v) succeeded; want range error", value)
+		}
+	}
+	for _, date := range []time.Time{
+		time.Date(99, time.December, 31, 0, 0, 0, 0, time.UTC),
+		time.Date(10000, time.January, 1, 0, 0, 0, 0, time.UTC),
+	} {
+		if _, err := automationTimeToOLEDate(date); err == nil {
+			t.Errorf("automationTimeToOLEDate(%s) succeeded; want range error", date)
+		}
+	}
+}
