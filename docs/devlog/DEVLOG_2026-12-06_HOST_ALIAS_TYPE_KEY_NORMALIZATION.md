@@ -28,3 +28,7 @@ This preserves rejection of genuinely incompatible fixed String widths while all
 ## Verification
 
 No successful Go test execution is confirmed. CI results must be checked separately; prior runs returned failed jobs without usable step logs.
+
+## UDT identity follow-up
+
+Added `TestHostProcedureUDTAliasesRequireMatchingDeclarationIdentity` (`5ffee33e`). Two distinct UDT declarations with the same field layout are bound to wrappers exposing one Host storage identity; the call must reject before either wrapper is read or written.
