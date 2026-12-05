@@ -1,3 +1,12 @@
+## 2026-12-05 — Mixed scalar/array stage and cleanup failures
+
+- Added a public Session test where scalar staging succeeds, array staging returns an error, and Rollback plus Close each return distinct errors.
+- Verifies all three error identities survive via `errors.Is`, neither scalar nor array state/version is published, and lifecycle is Begin=1, Commit=0, Rollback=1, Close=1.
+- Commit: `3d92796705fee8821ed037cbddaeef1ad8de9f34`.
+- Run #7044 (ID `47489066862`) reports failure with missing job steps/logs. Cause remains unknown; no test result is claimed.
+
+---
+
 ## 2026-12-05 — Array transaction cancellation boundaries
 
 - Added public Session tests that cancel the invocation context from inside ReadArray and StageArray. Both assert context.Canceled is preserved, no scalar/array state or version is published, and cleanup is Rollback once + Close once.
