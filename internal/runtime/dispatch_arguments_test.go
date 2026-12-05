@@ -173,7 +173,7 @@ func TestBuildAutomationDispatchParametersExpandsParamArrayInReverseCOMOrder(t *
     if len(got.Arguments) != 4 || len(got.NamedDISPIDs) != 0 {
         t.Fatalf("expanded DISPPARAMS = %#v", got)
     }
-    want := []struct{name string; kind VariantKind}{
+    want := []struct{name string; kind Kind}{
         {"rest", BooleanKind},
         {"rest", LongKind},
         {"rest", StringKind},
