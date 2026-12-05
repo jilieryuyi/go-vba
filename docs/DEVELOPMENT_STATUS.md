@@ -1,3 +1,7 @@
+## CI note — Property required-index preflight
+
+- Workflow `47542037822` could not allocate either runner: both jobs report `runner_id=0` and zero steps. The new test has not executed in CI; no pass/fail claim is made.
+
 ## 2026-12-06 — Property setter required-index preflight
 
 - Added `TestPropertyLetMissingRequiredIndexDoesNotEvaluateSuppliedIndices` in `internal/interpreter/property_setter_binding_atomicity_test.go`.
