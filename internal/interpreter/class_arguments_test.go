@@ -1032,6 +1032,15 @@ func TestClassOptionalDefaultRestoresInstanceAfterNestedMethodCall(t *testing.T)
 				ReturnType: longType,
 				Body: parseStatementsForContext("DefaultValue = fallback"),
 			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "FailingDefault",
+				Parameters: []*ast.Parameter{{
+					Name: "fallback", Type: longType, Passing: ast.ByVal,
+					Optional: true, Default: parseExpressionForContext("ReadSeed() / 0"),
+				}},
+				ReturnType: longType,
+				Body: parseStatementsForContext("FailingDefault = fallback"),
+			},
 		},
 	}
 	if err := ctx.RegisterClassModule(classModule); err != nil {
@@ -1074,5 +1083,20 @@ func TestClassOptionalDefaultRestoresInstanceAfterNestedMethodCall(t *testing.T)
 	}
 	if got, convErr := explicit.Int64(); convErr != nil || got != 9 {
 		t.Fatalf("explicit class Optional argument = %v, %v; want 9", explicit, convErr)
+	}
+
+	if _, err := ctx.Evaluate(parseExpressionForContext("service.FailingDefault()")); err == nil {
+		t.Fatal("expected Optional default evaluation to fail on division by zero")
+	}
+	if ctx.Variables != ctx.rootVariables || ctx.currentModule != nil || ctx.currentObject.Kind() != runtime.NothingKind {
+		t.Fatalf("class Optional default error leaked execution frame: variablesRoot=%v module=%v currentObject=%s",
+			ctx.Variables == ctx.rootVariables, ctx.currentModule, ctx.currentObject.Kind())
+	}
+	callerSeed, err = ctx.Resolve("seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, convErr := callerSeed.Int64(); convErr != nil || got != 7 {
+		t.Fatalf("caller seed after failed Optional default = %v, %v; want 7", callerSeed, convErr)
 	}
 }
