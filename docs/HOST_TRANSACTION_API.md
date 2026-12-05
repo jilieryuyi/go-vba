@@ -340,3 +340,11 @@ The external conformance suite cancels the invocation context from inside each a
 
 ---
 
+
+
+## 37. Mixed scalar/array failure aggregation
+
+A mixed ByRef invocation stages scalar and array writes under one transaction. If scalar staging succeeds but StageArray fails, the transaction must remain unpublished and enter the rollback/close cleanup path. Errors from the primary StageArray failure, Rollback, and Close are all independently observable; implementations should aggregate them without replacing the primary failure. The conformance test checks each identity with `errors.Is`, verifies both storage values and versions remain unchanged, and asserts exactly one Begin, no Commit, one Rollback, and one Close.
+
+---
+
