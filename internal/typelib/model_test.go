@@ -494,6 +494,32 @@ func TestLibraryValidatePropertyAccessorFamilyContracts(t *testing.T) {
 				library.Types[0].Members[2].Parameters[1].Type = "Object"
 			},
 		},
+		{
+			name: "Property Let value type must match getter return type",
+			edit: func(library *Library) {
+				library.Types[0].Members[1].Parameters[1].Type = "Long"
+			},
+			want: "Property Get return type",
+		},
+		{
+			name: "Property Let type comparison is case insensitive",
+			edit: func(library *Library) {
+				library.Types[0].Members[1].Parameters[1].Type = "variant"
+			},
+		},
+		{
+			name: "unknown getter type does not reject populated setter type",
+			edit: func(library *Library) {
+				library.Types[0].Members[0].ReturnType = ""
+				library.Types[0].Members[1].Parameters[1].Type = "Long"
+			},
+		},
+		{
+			name: "Property Set reference type may differ from getter type",
+			edit: func(library *Library) {
+				library.Types[0].Members[2].Parameters[1].Type = "IWidget"
+			},
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
