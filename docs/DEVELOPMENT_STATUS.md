@@ -10979,4 +10979,4 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added a real cross-module invocation regression proving an omitted Optional default expression resolves in the declaring standard module even when the caller has a same-named private variable.
 - The test also checks that both declaring and caller module storage remain unchanged after the call.
 - Commits: `d9c29cc0`, `d64f0816`.
-- Verification remains pending: no local Go test execution; Actions run `47543362007` failed without retrievable runner steps/logs. Do not mark the regression as passed until an actionable runner result is available.
+- Verification remains pending: no local Go test execution. Latest Actions run `47543384704` also failed with both jobs reporting `steps: null` and `logs_url: null`; direct job-log retrieval returned a missing-blob error. This is an infrastructure/runner evidence gap, not proof of a source-level failure. Do not mark the regression as passed.
