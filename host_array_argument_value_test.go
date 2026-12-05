@@ -61,3 +61,51 @@ func mustPublicHostArray(t *testing.T, bounds []govba.ArrayBound, initial govba.
 	}
 	return value
 }
+
+func TestHostArrayArgumentMetadataValidateValueRejectsInvalidMetadata(t *testing.T) {
+	value := mustPublicHostArray(t, []govba.ArrayBound{{Lower: 0, Upper: 1}}, govba.Long(0))
+	tests := []struct {
+		name     string
+		metadata govba.HostArrayArgumentMetadata
+	}{
+		{
+			name: "fixed array without bounds",
+			metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Fixed: true},
+		},
+		{
+			name: "invalid bounds",
+			metadata: govba.HostArrayArgumentMetadata{
+				ElementDefault: govba.Long(0),
+				Bounds: []govba.ArrayBound{{Lower: 2, Upper: 1}},
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := test.metadata.ValidateValue(value); err == nil {
+				t.Fatal("accepted invalid metadata while validating an array value")
+			}
+		})
+	}
+}
+
+func TestHostArrayArgumentMetadataValidateValueIsReadOnly(t *testing.T) {
+	metadata := govba.HostArrayArgumentMetadata{
+		ElementDefault: govba.Long(0),
+		Bounds: []govba.ArrayBound{{Lower: -1, Upper: 1}},
+	}
+	value := mustPublicHostArray(t, metadata.Bounds, govba.Long(0))
+	beforeValue := value.Clone()
+	beforeMetadata := metadata.Clone()
+	if err := metadata.ValidateValue(value); err != nil {
+		t.Fatal(err)
+	}
+	if !value.Equal(beforeValue) {
+		t.Fatal("ValidateValue mutated the supplied array value")
+	}
+	if len(metadata.Bounds) != len(beforeMetadata.Bounds) ||
+		metadata.Bounds[0] != beforeMetadata.Bounds[0] ||
+		metadata.ElementDefault.Kind() != beforeMetadata.ElementDefault.Kind() {
+		t.Fatal("ValidateValue mutated the supplied metadata")
+	}
+}
