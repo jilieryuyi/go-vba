@@ -28,6 +28,9 @@ func loadResolvedTypeLibrary(ctx context.Context, provider Provider, identity Id
 	if library.Identity.Key() != identity.Key() {
 		return nil, fmt.Errorf("provider returned mismatched identity %q for requested library %q", library.Identity.Key(), identity.Key())
 	}
+	if err := library.Validate(); err != nil {
+		return nil, fmt.Errorf("provider returned invalid type library %q: %w", identity.Key(), err)
+	}
 	return library, nil
 }
 
