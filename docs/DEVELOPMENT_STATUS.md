@@ -10608,3 +10608,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added an external-package (govba_test) end-to-end test for the public Host ByRef transaction adapter. Two wrappers with the same storage identity are passed to two ByRef parameters; the test checks shared staged mutation, one deduplicated transaction location, canonical first opaque handle, and one commit.
 - Commits: 48ff2f847ef8df2d389844a518151feeefc56e46 (test), 683ca4edb6638bd4c16495dae737d6b28b5cef04 (devlog).
 - This closes one public API integration-coverage gap only; no production semantics changed. Local Go 1.23 is unavailable. Latest Actions run before this test batch failed before runner allocation (both jobs had runner_id=0 and no steps/logs); the new test is not yet validated by CI.
+
+
+## 2026-12-05 — Public partial transaction Begin cleanup
+
+- Added external-package Session coverage for Begin returning a partial transaction handle and an error while Close also fails. The test checks both sentinel errors remain discoverable, Close runs exactly once, Rollback/Commit do not run, and Host state is unchanged.
+- Commits: d5af8770fb474b8d8e0089ab55a882cd66729a51 (initial integration test), c9c0ea56339277faec321d4c5320756fb5c165b5 (Close error aggregation assertion), 81352571d2951bf33fe660447a62f4c0221f5ff6 (devlog).
+- Go 1.23 execution remains pending; Actions runner allocation failures persist, so no test pass is claimed.
