@@ -1,3 +1,13 @@
+## 2026-12-05 — Mixed multi-index ByRef/value semantics
+
+- [x] Verify a declared ByRef index retains its caller reference.
+- [x] Verify an ordinary index expression remains by-value.
+- [x] Verify Host write-back updates the ByRef caller variable without converting the ordinary index into a reference.
+- [x] Verify ordinary index and RHS expressions execute once.
+- [ ] Execute focused and full Go tests on an allocated CI runner.
+
+---
+
 ## 2026-12-05 — Multi-index setter preflight isolation
 
 - [x] Reject unknown named indices before evaluating any index or RHS expression.
