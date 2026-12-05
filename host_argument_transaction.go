@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 // ErrInvalidHostArgumentLocation is returned when an adapter constructs a
@@ -72,10 +74,14 @@ type HostArgumentTransactionCoordinator interface {
 
 // HostArgumentTransaction stages updates to a declared set of Host locations.
 // Read must provide snapshot isolation plus read-your-writes. Stage must reject
-// locations not included in Begin. Commit must publish all staged locations
-// atomically or publish none. A failed Commit must leave storage unchanged.
-// Rollback discards staged changes. Close releases resources after Commit or
-// Rollback and must not change the already-established transaction outcome.
+// locations not included in Begin. A Commit error that does not wrap
+// ErrHostArgumentCommitOutcomeUnknown is a definitive failure and must leave
+// storage unchanged. If the adapter cannot determine whether publication
+// occurred (for example, a transport interruption after dispatch), it must
+// wrap ErrHostArgumentCommitOutcomeUnknown. GoVBA treats every Commit attempt
+// as terminal and never retries or automatically rolls it back.
+// Rollback discards staged changes before Commit. Close releases resources
+// after a terminal operation and must not change the established outcome.
 type HostArgumentTransaction interface {
 	Read(ctx context.Context, location HostArgumentLocation) (Value, error)
 	Stage(ctx context.Context, location HostArgumentLocation, value Value) error
