@@ -1,3 +1,14 @@
+## 2026-12-05 — Scoped transaction coordinator reference model
+
+- Extended `internal/interpreter/host_argument_transaction_model_test.go` with a test-only `memoryHostTransactionCoordinator` and `beginForLocations`.
+- It validates the complete location set before Begin, requires one non-empty coordinator identity and transaction domain, rejects coordinator/domain mismatches and unknown locations before transaction creation, deduplicates canonical aliases, and snapshots only the declared location scope.
+- Added tests: `TestMemoryHostCoordinatorBeginsOneScopedTransactionForCanonicalLocations`, `TestMemoryHostCoordinatorRejectsMixedDomainBeforeBegin`, and `TestMemoryHostCoordinatorRejectsUnknownLocationBeforeBegin`.
+- Commit: `79dd80a694cc09a7a885e4479a3e2b4b3a74e392`.
+- This remains a test-only executable reference model. No public coordinator interface or Session production integration is introduced until its failure semantics and API contract are reviewed.
+- Validation: CI diagnostics remain unavailable (job steps/log URL null); tests have not been run locally, so no pass claim is made.
+
+---
+
 ## 2026-12-05 — Invocation-local Host Location Registry
 
 - Refactored Host ByRef location grouping into `hostArgumentLocationRegistry` in `internal/interpreter/host_procedure.go`.
