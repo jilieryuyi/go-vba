@@ -3620,3 +3620,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add a rejected ByRef binding followed by a valid call, asserting procedure-frame restoration and recovery.
 - [ ] Inspect Actions logs and obtain successful focused/full Go 1.23 test runs.
 - [ ] Extend mixed parameter matrix to multiple ByRef aliases plus ByVal snapshot, including UDT/array references.
+
+
+## 2026-12-06 — Mixed array alias forwarding
+
+- [x] Test two ByRef array parameters aliasing one caller array alongside a ByVal snapshot.
+- [x] Verify caller writes through both ByRef aliases and isolation of ByVal element mutation.
+- [x] Repeat the mixed alias topology through an intermediate ByRef/ByVal forwarding procedure.
+- [ ] Obtain actionable CI logs and successful focused/full Go 1.23 test runs.
+- [ ] Extend mixed alias tests to UDT arrays and fixed-width String array elements.
