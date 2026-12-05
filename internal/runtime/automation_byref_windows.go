@@ -29,6 +29,7 @@ type NativeAutomationByRefArgument struct {
 	initialDispatch *NativeAutomationDispatchReference
 	initialDispatchPointer uintptr
 	dispatchSynced bool
+	scope *AutomationResourceScope
 	writeback func(Variant) error
 }
 
@@ -38,7 +39,7 @@ func BuildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 		return nil, fmt.Errorf("native ByRef builder requires a VT_BYREF reference descriptor")
 	}
 	base := value.VARTYPE &^ AutomationVTByRef
-	if base != AutomationVTVariant && base != AutomationVTBSTR && base != AutomationVTDispatch && !nativeAutomationByRefScalarSupported(base) {
+	if base != AutomationVTVariant && base != AutomationVTBSTR && base != AutomationVTDispatch && base != (AutomationVTArray|AutomationVTVariant) && !nativeAutomationByRefScalarSupported(base) {
 		return nil, fmt.Errorf("native VT_BYREF VARTYPE %#x is not supported", base)
 	}
 	initial, _, err := value.Reference.Read()
@@ -55,7 +56,7 @@ func BuildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 		if callErr != syscall.Errno(0) { return nil, fmt.Errorf("CoTaskMemAlloc: %w", callErr) }
 		return nil, fmt.Errorf("CoTaskMemAlloc returned NULL")
 	}
-	result := &NativeAutomationByRefArgument{cell:value.Reference, base:base, pointer:pointer, variantCell:base == AutomationVTVariant}
+	result := &NativeAutomationByRefArgument{cell:value.Reference, base:base, pointer:pointer, variantCell:base == AutomationVTVariant, scope:scope}
 	if base != AutomationVTVariant { clear(unsafe.Slice((*byte)(unsafe.Pointer(pointer)), int(size))) }
 	if result.variantCell {
 		// CoTaskMemAlloc does not promise zeroed memory. Initialize the VARIANT
@@ -86,6 +87,19 @@ func nativeAutomationByRefScalarSupported(value AutomationVARTYPE) bool {
 
 func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue) error {
 	if argument == nil || argument.pointer == 0 { return fmt.Errorf("native ByRef storage is closed") }
+	if argument.base == (AutomationVTArray|AutomationVTVariant) {
+		if value.VARTYPE != argument.base { return fmt.Errorf("native ByRef storage expects SAFEARRAY(VARIANT), got %#x", value.VARTYPE) }
+		array, err := BuildNativeAutomationSafeArray(value, argument.scope)
+		if err != nil { return err }
+		pointer, err := array.TransferToVariant()
+		if err != nil { _ = array.Close(); return err }
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(pointer))
+		return nil
+	}
+	if argument.base == (AutomationVTArray|AutomationVTVariant) {
+		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)))
+		return automationValueFromNativeSafeArray(pointer)
+	}
 	if argument.base == AutomationVTDispatch {
 		var dispatchPointer uintptr
 		if value.VARTYPE != AutomationVTDispatch { return fmt.Errorf("native ByRef storage expects VT_DISPATCH, got %#x", value.VARTYPE) }
@@ -138,6 +152,16 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 
 func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, error) {
 	if argument == nil || argument.pointer == 0 { return AutomationValue{}, fmt.Errorf("native ByRef storage is closed") }
+	if argument.base == (AutomationVTArray|AutomationVTVariant) {
+		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		arrayPointer := uintptr(binary.LittleEndian.Uint64(bytes))
+		if arrayPointer != 0 {
+			if err := procSafeArrayDestroy.Find(); err != nil { return err }
+			hr, _, _ := procSafeArrayDestroy.Call(arrayPointer)
+			if int32(uint32(hr)) < 0 { return fmt.Errorf("SafeArrayDestroy ByRef failed with HRESULT %#x", uint32(hr)) }
+			binary.LittleEndian.PutUint64(bytes, 0)
+		}
+	}
 	if argument.base == AutomationVTDispatch {
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
