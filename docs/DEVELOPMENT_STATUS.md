@@ -1,3 +1,7 @@
+## CI retry note — Option Compare nested module isolation
+
+- Workflow `47542537785` was retried; both Go 1.23 jobs again failed before runner allocation (runner ID 0, zero steps). The new regression test has not executed in CI.
+
 ## 2026-12-06 — Option Compare nested module isolation
 
 - Added `TestOptionCompareIsIsolatedAcrossNestedModuleCalls` in `internal/interpreter/module_namespace_test.go`.
