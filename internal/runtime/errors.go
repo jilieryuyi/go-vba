@@ -232,8 +232,11 @@ func MapError(err error) *RuntimeError {
 				// another adapter wrapper; dropping that outer chain breaks
 				// errors.Is/errors.As for its sentinels and typed causes.
 				copy.Cause = err
-			} else if copy.Cause == nil {
-				copy.Cause = host.Cause
+			} else {
+				// Keep the typed HostError in the chain. RuntimeError exposes
+				// the VBA-facing metadata, while callers may still use errors.As
+				// to inspect host-specific fields and errors.Is to match its cause.
+				copy.Cause = host
 			}
 			return &copy
 		}
@@ -249,7 +252,7 @@ func MapError(err error) *RuntimeError {
 				description = host.Error()
 			}
 		}
-		cause := host.Cause
+		cause := error(host)
 		if !isDirectHost {
 			cause = err
 		}
