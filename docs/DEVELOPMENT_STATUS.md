@@ -10343,3 +10343,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added tests for qualified return/parameter types, function metadata, raw PARAMFLAGS preservation, and inconsistent metadata rejection.
 - Commits: c3665e9 (runtime protocol), 1c98d03 (metadata propagation and validation), 883a12c (tests), 3bcb02f and 5577e81 (format alignment).
 - GitHub Actions run for the latest code commit did not allocate a runner (runner_id=0, zero steps); formatting, compilation, and tests remain unverified.
+
+
+## 2026-12-05 — Automation TypeLib importer metadata regression
+
+- 新增 `internal/typelib/import_metadata_regression_test.go`，覆盖 FUNCDESC calling-convention code、function flags、optional parameter count、vtable offset、DISPID、qualified return type，以及 PARAMDESC direction/raw flags 的导入保真。
+- 同时覆盖 IMPLTYPEFLAGS 的 default/default-vtable/source/restricted 关系，并验证 ImportLibrary 与 Library.Clone 不共享调用方、描述符或克隆对象的 Type Library identity 指针。
+- 提交：`c6c11b0cb8e83245d9038a4b4073ba9e7eb9f595`。
+- 计划已登记本批回归和后续 fixture/serialization 工作；CI 需以该提交后的真实 Actions 执行结果为准。本轮尚未运行本地 Go 工具链，不宣称测试通过。
+- 下一步：增加 transitive dependency graph 的 cycle/shared-dependency 跨项目测试；补齐 Office 来源 fixture 的 import → snapshot round-trip → provider-aware validation；再逐项审计导入/导出路径的 TYPEATTR/FUNCDESC/IMPLTYPEFLAGS 元数据填充。
