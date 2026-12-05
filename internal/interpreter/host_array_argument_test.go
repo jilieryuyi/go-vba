@@ -934,3 +934,73 @@ func TestSnapshotHostArrayMetadataValidatesTypedDeclarationBeforeVariantAlias(t 
 		})
 	}
 }
+
+
+func TestValidateHostArrayArgumentMetadataChecksUDTElementFieldStructure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostUDTArrayShape",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+				udtField("Count", "Long"),
+				udtField("Name", "String"),
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	ctx.currentModule = ctx.modules["hostudtarrayshape"]
+	parameter := &ast.Parameter{Name: "values", Type: udtType("Record"), IsArray: true}
+	identity := ctx.userTypeIdentity("Record")
+	if identity == "" {
+		t.Fatal("UDT declaration identity is empty")
+	}
+	makeMetadata := func(fields map[string]runtime.Variant) runtime.ArrayArgumentMetadata {
+		return runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.UserDefinedValueWithIdentity("Record", identity, fields),
+			ElementTypeIdentity: identity,
+			Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+		}
+	}
+	valid := makeMetadata(map[string]runtime.Variant{
+		"Count": runtime.Long(0),
+		"Name": runtime.String(""),
+	})
+	if err := ctx.validateHostArrayArgumentMetadata(parameter, valid); err != nil {
+		t.Fatalf("valid UDT element default rejected: %v", err)
+	}
+	cases := []struct {
+		name string
+		metadata runtime.ArrayArgumentMetadata
+	}{
+		{name: "missing field", metadata: makeMetadata(map[string]runtime.Variant{"Count": runtime.Long(0)})},
+		{name: "wrong field subtype", metadata: makeMetadata(map[string]runtime.Variant{
+			"Count": runtime.String("not a Long"),
+			"Name": runtime.String(""),
+		})},
+		{name: "unexpected field", metadata: makeMetadata(map[string]runtime.Variant{
+			"Count": runtime.Long(0),
+			"Name": runtime.String(""),
+			"Extra": runtime.Long(1),
+		})},
+		{name: "case-insensitive field names", metadata: makeMetadata(map[string]runtime.Variant{
+			"count": runtime.Long(0),
+			"name": runtime.String(""),
+		})},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ctx.validateHostArrayArgumentMetadata(parameter, tc.metadata)
+			if tc.name == "case-insensitive field names" {
+				if err != nil {
+					t.Fatalf("case-insensitive UDT field names rejected: %v", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatal("accepted UDT element default with incompatible field structure")
+			}
+		})
+	}
+}
