@@ -181,3 +181,50 @@ func TestOptionalVariantPreservesMissingEmptyAndNothingKinds(t *testing.T) {
 		})
 	}
 }
+
+
+func TestIsMissingRecognizesOnlyOmittedOptionalVariant(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	booleanType := &ast.TypeReference{Name: "Boolean"}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("CheckMissing", ast.FunctionProcedure, []*ast.Parameter{{
+			Name: "value", Passing: ast.ByVal, Optional: true, Type: variantType,
+		}}, booleanType, "CheckMissing = IsMissing(value)"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name string
+		call string
+		want bool
+	}{
+		{name: "omitted Optional Variant", call: "CheckMissing()", want: true},
+		{name: "explicit Empty", call: "CheckMissing(Empty)", want: false},
+		{name: "explicit Nothing", call: "CheckMissing(Nothing)", want: false},
+		{name: "explicit scalar", call: "CheckMissing(42)", want: false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			value, err := ctx.Evaluate(parseExpressionForContext(tc.call))
+			if err != nil {
+				t.Fatalf("evaluate %s: %v", tc.call, err)
+			}
+			got, err := value.Bool()
+			if err != nil || got != tc.want {
+				t.Fatalf("%s = %v (%v), want %v", tc.call, got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestIsMissingRequiresExactlyOneArgument(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, expression := range []string{"IsMissing()", "IsMissing(1, 2)"} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s: expected arity error", expression)
+		}
+	}
+}
