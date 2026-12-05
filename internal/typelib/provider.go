@@ -295,6 +295,11 @@ func ResolveInterfaceMemberCandidates(members []InterfaceMember, query Interface
 	if name == "" && query.DISPID == nil {
 		return nil, fmt.Errorf("interface member query requires a name or DISPID")
 	}
+	switch query.InvokeKind {
+	case "", InvokeMethod, InvokePropertyGet, InvokePropertyPut, InvokePropertyPutRef:
+	default:
+		return nil, fmt.Errorf("interface member query has invalid invocation kind %q", query.InvokeKind)
+	}
 	matches := make([]InterfaceMember, 0)
 	for _, candidate := range members {
 		if name != "" && !strings.EqualFold(candidate.Member.Name, name) {
