@@ -1012,3 +1012,18 @@ Next:
 2. Add scalar/array alias collision tests and verify optional array transaction capability behavior.
 3. Expand transaction version-conflict coverage for atomic multi-location commit: if any location is stale, none of the staged values may publish.
 4. Recheck CI runner allocation status before reporting validation.
+
+
+## 2026-12-06 continuation — Scalar/array alias collision
+
+- Added `validateHostArgumentAliasShapes` in `internal/interpreter/host_array_argument.go` and wired it immediately after the invocation-wide Host storage identity snapshot in `host_procedure.go`.
+- Any two supplied parameters sharing a non-empty Host ByRef identity must use the same storage shape (scalar or array). A scalar/array collision is rejected during preflight, before leases, array metadata reads, transactional Begin, or Host value reads. Scalar/scalar and array/array aliases remain allowed and continue through existing declaration/type/metadata validation.
+- Added table-driven coverage for both collision orders and the compatible cases in `host_array_argument_test.go`.
+- Commits: `2fa6a22b` (validator), `07bc63ed` (preflight integration), `c73e678c` (tests).
+- Test execution is not confirmed; recent Actions runs continue to fail without an established successful Go test run.
+
+Next:
+1. Add an invocation-level regression using instrumented Host references to assert scalar/array alias rejection happens before any metadata/read/lease/transaction callback.
+2. Inspect typed scalar aliases (e.g. Integer and Long) and define whether Host adapters can legally expose one storage identity through distinct VBA declarations; do not reject them solely by name without tracing coercion and staging semantics.
+3. Add transaction tests where one stale location in a multi-location set prevents publication to every other location.
+4. Recheck Actions runner allocation diagnostics.
