@@ -54,12 +54,13 @@ func DescribeHostArgumentTransactionReference(reference HostArgumentReference) (
 	if domain == "" {
 		return descriptor, fmt.Errorf("%w: empty transaction domain identity", ErrInvalidHostArgumentTransaction)
 	}
-	if strings.TrimSpace(location.Identity()) == "" || isNilInterface(location.Handle()) {
-		return descriptor, fmt.Errorf("%w: location identity and opaque handle are required", ErrInvalidHostArgumentTransaction)
+	normalizedLocation, locationErr := NewHostArgumentLocation(location.Identity(), location.Handle())
+	if locationErr != nil {
+		return descriptor, fmt.Errorf("%w: invalid location: %w", ErrInvalidHostArgumentTransaction, locationErr)
 	}
 	descriptor = HostArgumentTransactionDescriptor{
 		Coordinator: coordinator, CoordinatorID: coordinatorID,
-		DomainIdentity: domain, Location: location,
+		DomainIdentity: domain, Location: normalizedLocation,
 	}
 	return descriptor, nil
 }
