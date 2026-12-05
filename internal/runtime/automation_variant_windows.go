@@ -15,15 +15,14 @@ import (
 )
 
 var (
-	oleaut32Variant = syscall.NewLazyDLL("oleaut32.dll")
+	oleaut32Variant  = syscall.NewLazyDLL("oleaut32.dll")
 	procVariantClear = oleaut32Variant.NewProc("VariantClear")
 )
 
-// nativeVARIANTARGLayout matches the 24-byte Windows/amd64 VARIANT ABI.
-// The aligned uint64 starts the 16-byte union at offset 8.
+// nativeVARIANTARGLayout is the 24-byte Windows/amd64 VARIANT ABI layout.
 type nativeVARIANTARGLayout struct {
-	vt uint16
-	reserved [3]uint16
+	vt        uint16
+	reserved  [3]uint16
 	alignment uint64
 	unionTail [8]byte
 }
@@ -32,15 +31,14 @@ func (value *nativeVARIANTARGLayout) unionBytes() []byte {
 	return unsafe.Slice((*byte)(unsafe.Pointer(&value.alignment)), 16)
 }
 
-// NativeAutomationVariantArg owns one native VARIANTARG. Its ABI layout is
-// the first field; synchronization metadata follows the native structure.
+// NativeAutomationVariantArg owns one native VARIANTARG.
 type NativeAutomationVariantArg struct {
-	layout nativeVARIANTARGLayout
-	mu sync.Mutex
+	layout      nativeVARIANTARGLayout
+	mu          sync.Mutex
 	initialized bool
 }
 
-// BuildNativeAutomationVariantArg converts one validated scalar or BSTR value.
+// BuildNativeAutomationVariantArg converts a validated scalar or BSTR value.
 // BSTR ownership transfers to VariantClear and is tied to scope lifetime.
 func BuildNativeAutomationVariantArg(value AutomationValue, scope *AutomationResourceScope) (*NativeAutomationVariantArg, error) {
 	if scope == nil {
@@ -57,8 +55,6 @@ func BuildNativeAutomationVariantArg(value AutomationValue, scope *AutomationRes
 	return result, nil
 }
 
-// populateNativeAutomationVariantArg writes one supported value into an ABI
-// layout. It never stores Go pointers in native memory.
 func populateNativeAutomationVariantArg(value AutomationValue, layout *nativeVARIANTARGLayout) error {
 	if err := value.Validate(); err != nil {
 		return err
@@ -133,7 +129,7 @@ func (value *NativeAutomationVariantArg) VARTYPE() uint16 {
 	return value.layout.vt
 }
 
-// Clear invokes VariantClear exactly once and releases owned BSTR payloads.
+// Clear invokes VariantClear and releases owned native resources.
 func (value *NativeAutomationVariantArg) Clear() error {
 	if value == nil {
 		return nil
@@ -156,22 +152,20 @@ func (value *NativeAutomationVariantArg) Clear() error {
 }
 
 // NativeAutomationVariantArgBuffer owns a contiguous rgvarg-compatible array.
-// Its layouts are tightly packed at the native 24-byte VARIANTARG stride.
 type NativeAutomationVariantArgBuffer struct {
-	layouts []nativeVARIANTARGLayout
-	mu sync.Mutex
+	layouts     []nativeVARIANTARGLayout
+	mu          sync.Mutex
 	initialized bool
 }
 
-// BuildNativeAutomationVariantArgBuffer creates contiguous native arguments
-// in the supplied order. The caller is responsible for passing DISPPARAMS
-// order (named arguments first, followed by reversed positional arguments).
+// BuildNativeAutomationVariantArgBuffer creates a contiguous native argument
+// array in the caller-supplied COM rgvarg order.
 func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *AutomationResourceScope) (*NativeAutomationVariantArgBuffer, error) {
 	if scope == nil {
 		return nil, fmt.Errorf("nil Automation resource scope")
 	}
 	buffer := &NativeAutomationVariantArgBuffer{
-		layouts: make([]nativeVARIANTARGLayout, len(values)),
+		layouts:     make([]nativeVARIANTARGLayout, len(values)),
 		initialized: true,
 	}
 	if _, err := scope.Own(buffer.Clear); err != nil {
@@ -187,7 +181,6 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 }
 
 // Pointer returns the first VARIANTARG address, or zero for an empty rgvarg.
-// Keep the buffer reachable with runtime.KeepAlive until the native call returns.
 func (buffer *NativeAutomationVariantArgBuffer) Pointer() uintptr {
 	if buffer == nil || len(buffer.layouts) == 0 {
 		return 0
@@ -202,8 +195,7 @@ func (buffer *NativeAutomationVariantArgBuffer) Len() int {
 	return len(buffer.layouts)
 }
 
-// Clear releases all initialized elements in reverse order. It continues after
-// individual failures so one bad element cannot prevent later cleanup.
+// Clear releases all initialized elements in reverse order.
 func (buffer *NativeAutomationVariantArgBuffer) Clear() error {
 	if buffer == nil {
 		return nil
@@ -230,14 +222,12 @@ func (buffer *NativeAutomationVariantArgBuffer) Clear() error {
 	return result
 }
 
-// NativeAutomationVariantArgSize reports the Windows/amd64 VARIANT ABI size.
 func NativeAutomationVariantArgSize() uintptr {
 	return unsafe.Sizeof(nativeVARIANTARGLayout{})
 }
 
 // automationTimeToOLEDate converts a wall-clock timestamp to an OLE DATE.
-// Dates before the OLE epoch are rejected until negative DATE semantics have
-// dedicated compatibility tests. Calendar-day arithmetic is timezone-safe.
+// Dates before the OLE epoch remain unsupported pending negative DATE tests.
 func automationTimeToOLEDate(value time.Time) (float64, error) {
 	year, month, day := value.Date()
 	epoch := time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)
