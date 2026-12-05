@@ -388,3 +388,46 @@ func TestProjectGraphRejectsConflictingTypeLibraryIdentityAcrossProjects(t *test
 	}
 }
 
+
+
+func TestProjectTypeLibraryResolutionUsesNormalizedIdentity(t *testing.T) {
+	for _, resolve := range []struct {
+		name string
+		run  func(*Project, typelib.Provider) error
+	}{
+		{
+			name: "single project",
+			run: func(p *Project, provider typelib.Provider) error {
+				return p.ResolveTypeLibraries(context.Background(), provider)
+			},
+		},
+		{
+			name: "project graph",
+			run: func(p *Project, provider typelib.Provider) error {
+				return p.ResolveTypeLibrariesGraph(context.Background(), provider)
+			},
+		},
+	} {
+		t.Run(resolve.name, func(t *testing.T) {
+			project, _ := New("Client")
+			expected := typelib.Identity{GUID: "{A1B2C3D4}", Version: "1", LCID: "0"}
+			actual := typelib.Identity{GUID: "a1b2c3d4", Version: "1", LCID: "0"}
+			library := &typelib.Library{Identity: actual, Name: "Normalized"}
+			registry := typelib.NewRegistry()
+			if err := registry.Register(library); err != nil {
+				t.Fatal(err)
+			}
+			if err := project.AddReference(Reference{
+				Name: "Normalized", GUID: expected.GUID, Version: expected.Version, LCID: expected.LCID,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if err := resolve.run(project, registry); err != nil {
+				t.Fatalf("resolve normalized identity: %v", err)
+			}
+			if len(project.TypeLibraries) != 1 || project.TypeLibraries[0].Identity.Key() != expected.Key() {
+				t.Fatalf("resolved libraries = %#v", project.TypeLibraries)
+			}
+		})
+	}
+}
