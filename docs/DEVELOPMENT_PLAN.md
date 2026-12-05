@@ -1,3 +1,12 @@
+## 2026-12-06 — Distinct multidimensional nested UDT ByRef storage
+
+- [x] Add two distinct nested fields from one multidimensional UDT array as ByRef arguments.
+- [x] Forward both references through another procedure and verify independent caller writeback.
+- [ ] Run focused tests and full Go 1.23 suite on an allocated runner.
+- [ ] Add mixed ByRef aliases plus ByVal snapshot for nested multidimensional UDT fields.
+
+---
+
 ## 2026-12-06 — Nested UDT multidimensional array ByRef aliasing
 
 - [x] Add a two-dimensional UDT array regression with mixed lower bounds.
