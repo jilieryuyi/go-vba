@@ -10361,3 +10361,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 代码提交：`a381fba5e8318ef037dfa13a64005ee438b89ee6`；测试提交：`647949157277d808e40864930a40f6edd462ca94`。
 - 本轮未在本地执行 Go 工具链；CI 结果出来前不标记测试验收通过。
 - 后续：让 ValidateWithProvider 复用依赖图中的快照，减少同一依赖在一次验证中重复加载；补充深层依赖/中途取消测试。
+
+
+## 2026-12-05 — Graph-backed TypeLib validation
+
+- 新增 `internal/typelib/dependency_graph_validation.go`：`ValidateWithDependencyGraph` 要求依赖图根身份与当前库完全一致，并通过图快照解析外部类型，避免验证过程中再次访问底层 Provider。
+- 新增 `internal/typelib/dependency_graph_validation_test.go`：覆盖限定外部返回类型、错误根身份、缺失依赖节点和 context 取消。
+- 实现提交：`673f68f69aa3965942b551e8289523f9f898dcbd`；测试提交：`0b21ee467be63a6d04214a0651d3bd70c3a806cd`。
+- 本轮尚未获得可用 CI 执行环境；测试结果保持未验证状态。
+- 下一步：用同一依赖图验证跨库别名链和 Property Get/Let/Set 类型身份；补充依赖图导出字段被外部修改后的完整性校验。
