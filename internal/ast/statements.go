@@ -389,3 +389,14 @@ type ErrorStatement struct {
 }
 
 func (*ErrorStatement) statementNode() {}
+
+ 
+// LSetStatement performs a left-justified string assignment or a byte-oriented
+// assignment between compatible user-defined type values.
+type LSetStatement struct {
+	NodeBase
+	Target Expression
+	Value  Expression
+}
+
+func (*LSetStatement) statementNode() {}
