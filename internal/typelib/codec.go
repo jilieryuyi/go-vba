@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"time"
 )
 
@@ -60,6 +61,13 @@ func UnmarshalLibrary(data []byte) (*Library, error) {
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&envelope); err != nil {
 		return nil, fmt.Errorf("type library snapshot: decode envelope: %w", err)
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		if err == nil {
+			return nil, fmt.Errorf("type library snapshot: unexpected trailing JSON value")
+		}
+		return nil, fmt.Errorf("type library snapshot: trailing data: %w", err)
 	}
 	if envelope.SchemaVersion != snapshotSchemaVersion {
 		return nil, fmt.Errorf("type library snapshot: unsupported schema version %d", envelope.SchemaVersion)
@@ -190,7 +198,11 @@ func decodeSnapshotValue(value any) (any, error) {
 	if !ok {
 		return nil, fmt.Errorf("tagged value type must be a string")
 	}
-	raw, err := json.Marshal(fields["data"])
+	dataValue, exists := fields["data"]
+	if !exists || dataValue == nil {
+		return nil, fmt.Errorf("tagged value payload is missing or null")
+	}
+	raw, err := json.Marshal(dataValue)
 	if err != nil {
 		return nil, fmt.Errorf("encode tagged value payload: %w", err)
 	}
