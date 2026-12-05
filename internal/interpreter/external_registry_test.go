@@ -3158,3 +3158,65 @@ func TestExternalMultiIndexSetterPreflightRejectsBeforeAllSideEffects(t *testing
 		})
 	}
 }
+
+
+func TestExternalMultiIndexSetterMixedByRefAndValueArguments(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-MIXED-BYREF-INDEX}", Version: "1.0", LCID: "0"},
+		Name: "ExternalMixedByRefIndex",
+		Types: []typelib.Type{
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "row", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+						{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+	host := &multiIndexByRefSetterHost{}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("rowIndex", runtime.Long(2)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil { t.Fatal(err) }
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextColumn", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextColumn = sequence"),
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("items(row:=rowIndex, column:=NextColumn()) = NextValue()")); err != nil {
+		t.Fatalf("mixed ByRef/value multi-index assignment: %v", err)
+	}
+	if len(host.requests) != 1 { t.Fatalf("dispatch count = %d, want 1", len(host.requests)) }
+	request := host.requests[0]
+	if len(request.Arguments) != 3 { t.Fatalf("dispatch arguments = %#v", request.Arguments) }
+	if !request.Arguments[0].ByReference || request.Arguments[0].Reference == nil {
+		t.Fatalf("ByRef row argument lost its reference: %#v", request.Arguments[0])
+	}
+	if request.Arguments[1].ByReference || request.Arguments[1].Reference != nil {
+		t.Fatalf("ordinary column argument unexpectedly became ByRef: %#v", request.Arguments[1])
+	}
+	if got, _ := request.Arguments[1].Value.Int64(); got != 1 {
+		t.Fatalf("column expression value = %d, want 1", got)
+	}
+	if got, _ := request.Arguments[2].Value.Int64(); got != 2 {
+		t.Fatalf("RHS expression value = %d, want 2", got)
+	}
+	row, err := ctx.Variables.Get("rowIndex")
+	if err != nil { t.Fatal(err) }
+	if got, _ := row.Int64(); got != 21 {
+		t.Fatalf("ByRef row index after Host write-back = %v, want 21", row)
+	}
+	sequence, err := ctx.Variables.Get("sequence")
+	if err != nil { t.Fatal(err) }
+	if got, _ := sequence.Int64(); got != 2 {
+		t.Fatalf("ordinary index and RHS evaluation count = %v, want 2", sequence)
+	}
+}
