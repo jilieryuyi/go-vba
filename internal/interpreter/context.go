@@ -2894,8 +2894,18 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		if err != nil {
 			return err
 		}
+		if destination.Kind() == runtime.StringKind && source.Kind() == runtime.StringKind {
+			if target.fixedStringLength < 1 {
+				return fmt.Errorf("LSet: destination must be a declared fixed-length String")
+			}
+			updated, err := LSetVBAStringValue(destination, source, target.fixedStringLength)
+			if err != nil {
+				return err
+			}
+			return target.assignValue(updated, ast.LetAssignment)
+		}
 		if destination.Kind() != runtime.UserDefinedKind || source.Kind() != runtime.UserDefinedKind {
-			return fmt.Errorf("LSet: current implementation requires source and destination UDT values")
+			return fmt.Errorf("LSet: source and destination must both be fixed-length Strings or UDT values")
 		}
 		destinationLayout, ok := c.registeredVBAUDTLayout(destination)
 		if !ok {
