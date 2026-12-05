@@ -86,6 +86,15 @@ type hostArrayMetadataRequest struct {
 // snapshotHostArrayArgumentMetadata samples each explicitly identified Host
 // array storage location once, then validates the shared immutable snapshot
 // against every aliased parameter declaration. It never calls Read or Write.
+func sampleHostArrayStorageIdentity(reference runtime.ArrayArgumentReferenceIdentity) (identity string, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = &HostArgumentCapabilityPanicError{Capability: "array storage identity", Value: recovered}
+		}
+	}()
+	return reference.ArrayStorageIdentity(), nil
+}
+
 func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArrayMetadataRequest, sampledIdentities ...map[int]string) (map[int]runtime.ArrayArgumentMetadata, map[int]string, error) {
 	metadataByInput := make(map[int]runtime.ArrayArgumentMetadata, len(requests))
 	identityByInput := make(map[int]string, len(requests))
@@ -109,7 +118,11 @@ func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArr
 			}
 		}
 		if identified, ok := request.reference.(runtime.ArrayArgumentReferenceIdentity); ok {
-			identity = identified.ArrayStorageIdentity()
+			var identityErr error
+			identity, identityErr = sampleHostArrayStorageIdentity(identified)
+			if identityErr != nil {
+				return nil, nil, fmt.Errorf("sample Host array storage identity for %s: %w", request.parameter.Name, identityErr)
+			}
 			byRefIdentity := identityByInput[request.inputIndex]
 			// Implementing ArrayArgumentReferenceIdentity is an explicit
 			// opt-in to cross-wrapper metadata caching. An empty identity
