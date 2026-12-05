@@ -70,6 +70,9 @@ func (value *NativeAutomationBSTR) AutomationBSTR() (AutomationBSTR, error) {
 		return AutomationBSTR{}, nil
 	}
 	length, _, _ := procSysStringLen.Call(value.ptr)
+	if uint64(length) > uint64(^uint(0)>>1) {
+		return AutomationBSTR{}, fmt.Errorf("native BSTR length %d exceeds platform int limit", length)
+	}
 	units := make([]uint16, int(length))
 	if length > 0 {
 		native := unsafe.Slice((*uint16)(unsafe.Pointer(value.ptr)), int(length))
