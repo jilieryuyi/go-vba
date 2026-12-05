@@ -1,3 +1,13 @@
+## 2026-12-05 — Contain Host identity capability callback panics
+
+- 修复 ArgumentReferenceIdentity() 与 HostArgumentTransactionIdentity() 回调直接 panic 时逃逸解释器的问题。
+- 新增 HostArgumentCapabilityPanicError，保留能力名称和原始 panic payload；当 payload 是 error 时支持 errors.Is / errors.As。普通 identity callback panic 在 Lease acquisition 前转换为返回错误；transaction identity callback panic 在 Lease 已获取后转换为返回错误，并由现有 defer 正常释放 Lease。
+- transaction identity 配对校验改为返回 (bool, error)，两侧 callback 各采样一次；缺失能力/空身份/身份不匹配仍拒绝配对。
+- 新增 TestHostArgumentIdentityCallbacksConvertPanicsToStructuredErrors，覆盖 identity 与 transaction identity 两种 panic、错误链和单次回调。
+- 实现提交：0cc4fdfffcc7110699d9b6709fc8d1cf20b05d4f；测试提交：ecfa651ce8fc75cc7e1957ed7222c806e3529dba；公开错误别名：3a67e857e2a800b3d3832fe109940b3692e5e803；契约文档：a38bc555a99313b45bbad9b1ded327642c9a938f。
+- Go 1.23 Run #6361（ID 47457926308）failure；Jobs API 没有 steps，job log 下载返回 404 BlobNotFound。未取得可诊断执行结果；本轮未标记测试通过。需要在可用 Go 1.23 runner 上执行 gofmt -l .、go test ./...、go test -race ./...、go vet ./...。
+
+---
 ## 2026-12-05 — CI Run #6288 diagnostic and retry
 
 - 当前 main HEAD：`e4c78c58b456ac2e61aa11b738a079c82fd0a97f`。Go 1.23 workflow Run #6288（ID `47453618211`）结束为 failure；Job `145461408561` 的 Jobs API 返回 `steps=null`、`logs_url=null`，下载日志返回 `404 BlobNotFound`。
