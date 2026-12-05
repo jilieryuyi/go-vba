@@ -9539,3 +9539,10 @@
 - Added regression coverage for a nested array field: matching child declarations are accepted, foreign same-named declarations are rejected, and rejected assignment leaves the original field unchanged.
 - Go 1.23 CI result is pending; do not treat the commit as test-verified until the workflow passes.
 - Follow-up: the field-assignment regression fixture now constructs the candidate nested array directly, ensuring the foreign declaration reaches the SetField boundary rather than being rejected earlier by SetArrayAt. This isolates the behavior under test (commit: 9b1de77).
+
+## 2026-12-05 — Enum-aware UDT field assignment
+
+- Extended UDT field assignment to preserve Enum declaration identity when assigning an ordinary Long value, while rejecting a tagged Enum value from another declaration.
+- Extended recursive UDT graph validation to verify Enum metadata in nested fields instead of silently accepting a missing or foreign Enum marker.
+- Added direct regression coverage for plain numeric Enum assignment, foreign Enum rejection, and atomic preservation after a rejected write.
+- CI has not provided usable logs; execution remains unverified.
