@@ -1,3 +1,9 @@
+## CI follow-up — 2026-12-05
+
+- Push workflow for commit `966532f0a29a5b0c374b55d7fa27bb78534fa02e` was created (run `47464280130`) but its first attempt concluded `failure`; the GitHub job endpoint returned no step summaries and the log download was unavailable, so the failure cause is unknown and must not be attributed to source/tests.
+- Requested a rerun of failed job `145497086291`; GitHub accepted the rerun request. No result from the retry is available yet.
+---
+
 ## 2026-12-05 — Do precondition Resume recovery
 
 - Refactored Do execution into `executeDo` and `executeDoIteration`, so a failed precondition can be retried without entering the body twice or re-evaluating the precondition through a recursive restart.
