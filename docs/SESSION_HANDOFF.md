@@ -1,3 +1,12 @@
+## 2026-12-05 — Repeated Resume Next and mixed-loop coverage
+
+- Added a repeated Resume Next scenario where the restored tail faults a second time, requiring a second handler invocation while retaining the active For-loop continuation.
+- Added a nested For + While test to exercise composition across different loop implementations.
+- Expected values were manually traced and corrected: repeated Resume Next total=13; nested For/While total=32. Tests remain unexecuted pending a working CI runner.
+- Commits: `98ab2b2c0bb1fb9712e461b2c81b07d26958e346`, `50a0568ebb90f4c5fbd1456fce8791741da35eae`.
+- Next work: test For Each mixed nesting, Do/While continuation composition, Resume Label clearing, and faults in loop conditions.
+---
+
 ## 2026-12-05 — Re-enter handler for faults during loop continuation
 
 - `Execute` no longer immediately returns an error raised by a saved loop continuation. It routes the error through the regular procedure-level error-dispatch logic using the original fault statement location.
