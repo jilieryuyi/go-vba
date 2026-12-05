@@ -24,7 +24,14 @@ func TestBuildExternalDispatchRequestPreservesTypeLibraryMetadata(t *testing.T) 
 			{Name: "rest", Type: "Variant", Direction: typelib.DirectionIn, IsParamArray: true},
 		},
 	}
-	bound := &semantic.BoundExternalMember{LibraryIdentity: "lib-guid|1.0|0", LibraryName: "Example", TypeName: "Transformer", Member: member}
+	bound := &semantic.BoundExternalMember{
+		LibraryIdentity: "lib-guid|1.0|0", LibraryName: "Example", TypeName: "Transformer",
+		TypeIdentity: typelib.TypeIdentity{
+			Library: typelib.Identity{GUID: "{LIB-GUID}", Version: "1.0", LCID: "0"},
+			GUID: "{TRANSFORMER}", Name: "Transformer", Kind: typelib.KindDispatch,
+		},
+		Member: member,
+	}
 	slots := []semantic.BoundExternalArgument{
 		{Parameter: member.Parameters[0], Value: runtime.Long(7), Reference: &testDispatchReference{value: runtime.Long(7)}},
 		{Parameter: member.Parameters[1], Missing: true},
@@ -38,6 +45,9 @@ func TestBuildExternalDispatchRequestPreservesTypeLibraryMetadata(t *testing.T) 
 	}
 	if request.LibraryIdentity != bound.LibraryIdentity || request.LibraryName != "Example" || request.TypeName != "Transformer" {
 		t.Fatalf("dispatch identity not preserved: %#v", request)
+	}
+	if request.TypeIdentity != bound.TypeIdentity.Key() {
+		t.Fatalf("declaring type identity = %q, want %q", request.TypeIdentity, bound.TypeIdentity.Key())
 	}
 	if request.MemberName != "Transform" || request.DISPID != 42 || !request.HasDISPID || request.InvokeKind != runtime.DispatchInvokeMethod {
 		t.Fatalf("member metadata not preserved: %#v", request)
@@ -559,5 +569,21 @@ func TestExternalAutomationVARTYPEDoesNotGuessQualifiedTypeByName(t *testing.T) 
 	}
 	if got := externalAutomationVARTYPE(parameter); got != runtime.AutomationVTEmpty {
 		t.Fatalf("qualified Long VARTYPE = %#x, want unspecified", got)
+	}
+}
+
+
+func TestBuildExternalDispatchRequestRejectsMismatchedDeclaringLibraryIdentity(t *testing.T) {
+	member := typelib.Member{Name: "Run", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod}
+	bound := &semantic.BoundExternalMember{
+		LibraryIdentity: "expected-library",
+		TypeIdentity: typelib.TypeIdentity{
+			Library: typelib.Identity{GUID: "{OTHER-LIBRARY}", Version: "1.0", LCID: "0"},
+			GUID: "{I-RUNNER}", Name: "IRunner", Kind: typelib.KindDispatch,
+		},
+		Member: member,
+	}
+	if _, err := BuildExternalDispatchRequest(bound, nil); err == nil {
+		t.Fatal("expected mismatched declaring type library identity to be rejected")
 	}
 }
