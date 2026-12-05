@@ -7,6 +7,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/lexer"
 	"github.com/jilieryuyi/go-vba/internal/parser"
+	"github.com/jilieryuyi/go-vba/internal/project"
 )
 
 func parseConstantTestExpression(t *testing.T, sourceText string) ast.Expression {
@@ -100,5 +101,57 @@ func TestEvaluateConstantExpressionDetectsConstantCycles(t *testing.T) {
 	_, err := EvaluateConstantExpression(&ast.IdentifierExpression{Name: "A"}, scope)
 	if !errors.Is(err, ErrNotConstantExpression) {
 		t.Fatalf("error = %v, want constant-cycle rejection", err)
+	}
+}
+
+
+func TestResolveEnumMemberValueEvaluatesExplicitAndImplicitValues(t *testing.T) {
+	model, _ := project.New("EnumValues")
+	module := &ast.Module{
+		Name: "Definitions", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Mode", Members: []*ast.EnumMember{
+				{Name: "First"}, {Name: "Second"},
+				{Name: "Third", Value: parseConstantTestExpression(t, "10 + 2")},
+				{Name: "Fourth"},
+			}},
+		},
+	}
+	if _, err := model.AddModule(module, "Definitions.bas"); err != nil { t.Fatal(err) }
+	if _, err := model.AddModule(&ast.Module{Name: "Consumer", Kind: ast.StandardModule}, "Consumer.bas"); err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	for _, tc := range []struct { member string; want int64 }{
+		{"first", 0}, {"SECOND", 1}, {"Third", 12}, {"fourth", 13},
+	} {
+		got, err := scopes.ResolveEnumMemberValue("Consumer", "Mode", tc.member)
+		if err != nil { t.Fatalf("resolve %s: %v", tc.member, err) }
+		if got.Kind != ConstantInteger || got.Int != tc.want {
+			t.Errorf("%s = %+v, want integer %d", tc.member, got, tc.want)
+		}
+	}
+}
+
+func TestResolveImportedEnumMemberValueUsesDeclaringScope(t *testing.T) {
+	library, _ := project.New("EnumLibrary")
+	if _, err := library.AddModule(&ast.Module{
+		Name: "API", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{Access: ast.PrivateAccess, Name: "BaseValue", Value: parseConstantTestExpression(t, "20")},
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Status", Members: []*ast.EnumMember{
+				{Name: "Ready", Value: parseConstantTestExpression(t, "BaseValue + 2")},
+				{Name: "Next"},
+			}},
+		},
+	}, "API.bas"); err != nil { t.Fatal(err) }
+	consumer, _ := project.New("EnumConsumer")
+	if err := consumer.AddProjectReference("Lib", library); err != nil { t.Fatal(err) }
+	if _, err := consumer.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil { t.Fatal(err) }
+	got, err := analysis.Scopes.ResolveEnumMemberValue("Main", "Status", "Next")
+	if err != nil { t.Fatal(err) }
+	if got.Kind != ConstantInteger || got.Int != 23 {
+		t.Fatalf("imported implicit enum value = %+v, want integer 23", got)
 	}
 }
