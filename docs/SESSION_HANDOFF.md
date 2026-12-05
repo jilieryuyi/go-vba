@@ -4,7 +4,7 @@
 - `invokePropertySetter` now delegates caller-visible index layout to `planArgumentPositions`; it still binds the final Property Let/Set value parameter separately and retains host ByRef reference conversion.
 - `invokeNamedProcedure` now delegates Host positional/named/ParamArray layout to `planHostProcedureArgumentPositions`. Its ByRef alias identity, staged writes, rollback, and output synchronization remain specialized and unchanged.
 - Regression test covers positional-after-named property index rejection before mutation. Existing class suites cover ByRef, Optional defaults, ParamArray, and indexed setters.
-- Go 1.23.2 is installed, but repository checkout failed because outbound DNS/network access to github.com is unavailable. Actions run `47545865954` failed before runner assignment (`runner_id: 0`, `steps: []`); no test step ran. Verification remains pending.
+- Go 1.23.2 is installed, but repository checkout failed because outbound DNS/network access to github.com is unavailable. Latest Actions run `47546460859` has no step/log metadata; the previous detailed run `47545865954` showed `runner_id: 0` and `steps: []`, so no test step ran. Verification remains pending.
 - Devlog: `DEVLOG_2026-12-06_CLASS_PROPERTY_ARGUMENT_PLANNING.md`.
 
 ---
