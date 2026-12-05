@@ -276,3 +276,36 @@ Set store.Item(index:=4) = child
 		t.Fatalf("indexed Property Set reference = %T(%p), want %T(%p)", got, got, want, want)
 	}
 }
+
+
+func TestImplementsOptionalIndexedPropertyUsesContractDefault(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IOptionalIndexedStore",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item", ReturnType: longType, Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item", Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")}, {Name: "value", Type: longType, Passing: ast.ByVal}}},
+		},
+	}
+	implementation := &ast.Module{
+		Name: "OptionalIndexedStore",
+		Kind: ast.ClassModule,
+		Implements: []string{"IOptionalIndexedStore"},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IOptionalIndexedStore_Item", ReturnType: longType, Parameters: []*ast.Parameter{{Name: "slot", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")}}, Body: parseStatementsForContext("_IOptionalIndexedStore_Item = mValue + slot")},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IOptionalIndexedStore_Item", Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")}, {Name: "replacement", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mValue = replacement + position")},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil { t.Fatalf("register optional indexed property implementation: %v", err) }
+	if err := ctx.Execute(parseStatementsForContext("Dim store As IOptionalIndexedStore\nSet store = New OptionalIndexedStore\nstore.Item() = 40")); err != nil { t.Fatalf("assign optional indexed property with omitted index: %v", err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("store.Item()"))
+	if err != nil { t.Fatalf("read optional indexed property with omitted index: %v", err) }
+	if got, _ := value.Int64(); got != 42 { t.Fatalf("optional indexed property value = %v, want 42", value) }
+	if err := ctx.Execute(parseStatementsForContext("store.Item(index:=5) = 37")); err != nil { t.Fatalf("assign optional indexed property with explicit index: %v", err) }
+	value, err = ctx.Evaluate(parseExpressionForContext("store.Item(index:=5)"))
+	if err != nil { t.Fatalf("read optional indexed property with explicit index: %v", err) }
+	if got, _ := value.Int64(); got != 42 { t.Fatalf("explicit optional indexed property value = %v, want 42", value) }
+}
