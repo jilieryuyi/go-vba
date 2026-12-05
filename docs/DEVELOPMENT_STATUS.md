@@ -9677,3 +9677,8 @@
 - Added `runtime.ErrDispatchReferenceWrite` and wrapped caller-reference assignment/conversion failures with variable context while preserving the original cause.
 - Typed `[out] Long` regression verifies `errors.Is` and unchanged caller storage after invalid output conversion.
 - CI execution remains unverified; latest jobs fail before runner steps.
+## 2026-12-05 — External [out] write-back failure through VBA Resume Next
+
+- Added parsed-source regression for a failed Type Library `[out] Long ByRef` write-back under `On Error Resume Next`.
+- Invalid Host output is classified by `runtime.ErrDispatchReferenceWrite`; caller storage remains unchanged, `Err.Number` is populated, and the next VBA statement executes.
+- Test execution remains unverified: Actions has not allocated a runner and no local Go test run is claimed.
