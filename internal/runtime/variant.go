@@ -247,31 +247,28 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 		return fmt.Errorf("VBA array storage is inconsistent with its bounds")
 	}
 	if v.arrayDefault != nil {
-		switch v.arrayDefault.Kind() {
-		case NothingKind:
-			if value.Kind() != ObjectKind && value.Kind() != NothingKind {
-				return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
-			}
-		case EmptyKind, MissingKind:
-			// Variant arrays preserve the incoming subtype.
-		case UserDefinedKind:
-			// UDT values are not scalar-coercible. Validate the complete nested
-			// declaration graph before replacing the array element; checking only
-			// the outer name would allow a foreign nested UDT to enter the array.
+		// Declaration-bearing element types (UDTs, Enum values, and arrays
+		// containing either) require graph validation before any write. Keep
+		// this ahead of scalar conversion so nested array declarations are
+		// never accidentally treated as ordinary Variant coercions.
+		if hasDeclaredIdentity(*v.arrayDefault) {
 			if err := validateUDTIdentityGraph(*v.arrayDefault, value); err != nil {
 				return err
 			}
-		default:
-			converted, err := Convert(value, v.arrayDefault.Kind())
-			if err != nil {
-				return err
-			}
-			value = converted
-			if enumName, enumIdentity, isEnum := v.arrayDefault.EnumType(); isEnum && value.Kind() == LongKind {
-				value, err = value.WithEnumType(enumName, enumIdentity)
+		} else {
+			switch v.arrayDefault.Kind() {
+			case NothingKind:
+				if value.Kind() != ObjectKind && value.Kind() != NothingKind {
+					return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+				}
+			case EmptyKind, MissingKind:
+				// Variant arrays preserve the incoming subtype.
+			default:
+				converted, err := Convert(value, v.arrayDefault.Kind())
 				if err != nil {
 					return err
 				}
+				value = converted
 			}
 		}
 	}
