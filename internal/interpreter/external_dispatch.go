@@ -58,6 +58,9 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		} else if parameter.IsParamArray {
 			// ParamArray is represented by Variadic, including the empty case.
 			argument.Value = runtime.Empty()
+		} else if parameter.Direction == typelib.DirectionOut && !parameter.IsRetval {
+			// [out] storage is write-only on entry; never expose the caller's stale value.
+			argument.Value = runtime.Empty()
 		} else {
 			value, ok := slot.Value.(runtime.Variant)
 			if !ok {
