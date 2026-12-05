@@ -3856,3 +3856,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Assert the primary Commit error and cleanup Close error both remain discoverable through errors.Is.
 - [x] Assert failed Commit does not publish the staged Host value and interpreter module/reentrancy state is restored.
 - [ ] Execute the focused regression and full Go 1.23 suite on an allocated runner; current Actions jobs have not provided executable step logs.
+
+- [x] Add paired Commit-panic regression with outcome-unknown classification and cleanup assertions.
