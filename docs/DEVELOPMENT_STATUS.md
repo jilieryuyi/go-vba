@@ -10023,3 +10023,15 @@
 - CI status: not verified; latest workflow lookup has not yet returned a run for the final source commit. Do not infer test success.
 
 Next: integrate the same descriptor into runtime registration metadata and `ReDim` preflight. Preserve semantic declaration contracts separately from allocated runtime storage; test rank/element identity checks and ensure failed `ReDim` leaves the prior array unchanged.
+
+
+## 2026-12-05 — Runtime dynamic-array Rank locking
+
+- Added arrayRank declaration metadata to interpreter variable cells. Module array declarations initialize it from the declared dimensions; fixed arrays therefore retain their declared Rank, while unallocated dynamic arrays begin with Rank 0 (unknown).
+- executeReDim now checks a declared array's established Rank before allocating/resizing. The first successful ReDim establishes Rank for a dynamic array; later ReDim statements with a different number of dimensions are rejected before storage mutation.
+- Rank metadata is committed only after every target in a multi-target ReDim has accepted its new value. A failure during staged allocation or backing-cell commit cannot leave a partially updated Rank contract.
+- Added regression coverage for Rank locking, rejection without data/bounds mutation, and ensuring a failed first ReDim does not lock Rank.
+- Commits: variable metadata 6e35465c7b05c382e852fee0d54ad165bb99b8d4; declaration initialization fc24dd20f09975eefd0d54cdeafac2452112d97d; ReDim guard f7dd6dec0e7e8a2bc43ff52a52535fbea859a566; atomic metadata commit 2824fb81cf282a3b36e9212ba45a0b11db845736; tests 9d74a94d4a849122d5f44d8e25789fbfb74e2638.
+- CI Run #7422 failed before exposing any job steps or logs (steps=null, logs_url=null). This is not evidence of a Go test failure or success; tests remain unverified.
+
+Next: carry semantic element identity and rank metadata through procedure parameter binding and host array argument leases; enforce rank consistency for declared array parameters without breaking untyped host array references. Then add ReDim Preserve shape checks and regression tests for rank/element identity failures.
