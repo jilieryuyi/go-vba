@@ -222,8 +222,8 @@ func (s *hostArgumentTransactionScope) commit() (err error) {
 	// Commit is terminal even when it returns an error. A returned error is
 	// guaranteed not to publish any location, and Rollback must not be called
 	// after the transaction has consumed its terminal operation.
-	if s.state != hostArgumentTransactionActive {
-		return fmt.Errorf("Host transaction Commit is invalid in state %d", s.state)
+	if s.state != hostArgumentTransactionActive || s.closeAttempted {
+		return fmt.Errorf("Host transaction Commit is invalid in state %d (close attempted: %t)", s.state, s.closeAttempted)
 	}
 	s.state = hostArgumentTransactionCommitAttempted
 	defer func() {
