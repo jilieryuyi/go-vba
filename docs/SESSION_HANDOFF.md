@@ -1,3 +1,11 @@
+## 2026-12-06 — Nested UDT field chain with multidimensional explicit AST aliases
+
+- The explicit AST UDT array-field regression now traverses `Record.Payload.Values(1, 0)`: the outer UDT contains a nested UDT, which owns the 2-D fixed array.
+- Two ByRef aliases of the same outer record are forwarded through two procedures. The terminal procedure writes through explicit AST index nodes whose target is a nested member chain; the caller verifies the final value through the same nested path.
+- Commits: `b71e61d2`, `1727a991`, `d8e77d4f`.
+- No local Go tests, gofmt, or vet were run. CI diagnostic records have repeatedly omitted job steps/logs.
+- Next: test the same nested member/index chain when the array element itself is a UDT, so both the receiver chain and selected element carry user-defined type identity.
+
 CI run `47581782230` for the multidimensional explicit AST alias test commit completed with both Go 1.23 jobs marked failed, but both jobs have `steps=null` and `logs_url=null`. The test execution outcome is unverified; do not infer a source failure.
 
 ## 2026-12-06 — Multidimensional explicit UDT array-field alias forwarding
