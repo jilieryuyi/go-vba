@@ -399,20 +399,22 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx co
 		return runtime.Variant{}, updated, transactionDescriptorErr
 	}
 
-	// Optional Host leases are acquired before metadata sampling and remain
-	// held through staging, VBA execution, commit, and compensating rollback.
-// The first wrapper for a stable identity remains the staging/read proxy;
-// lease capability is negotiated independently across all wrappers for that
-// identity, selecting the first lease-capable wrapper in argument order.
+	// Legacy Host leases protect the read/execute/write-back interval only
+	// when the invocation does not use a coordinator transaction. A transaction
+	// coordinator owns the isolation boundary for its complete declared location
+	// set; acquiring independent per-location leases as well can double-lock the
+	// same storage and deadlock when Begin obtains those locks internally.
 	leaseRequests := make([]hostArgumentLeaseRequest, 0, len(supplied))
-	for inputIndex, parameterIndex := range positions {
-		if parameterIndex < 0 || parameters[parameterIndex].Passing != ast.ByRef ||
-			supplied[inputIndex].Reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
-			continue
+	if len(transactionDescriptors) == 0 {
+		for inputIndex, parameterIndex := range positions {
+			if parameterIndex < 0 || parameters[parameterIndex].Passing != ast.ByRef ||
+				supplied[inputIndex].Reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+				continue
+			}
+			reference := supplied[inputIndex].Reference
+			location := locationRegistry.forInput(inputIndex)
+			leaseRequests = append(leaseRequests, hostArgumentLeaseRequest{key: location.key, reference: reference})
 		}
-		reference := supplied[inputIndex].Reference
-		location := locationRegistry.forInput(inputIndex)
-		leaseRequests = append(leaseRequests, hostArgumentLeaseRequest{key: location.key, reference: reference})
 	}
 	releaseLeases, leaseErr := acquireHostArgumentLeases(leaseRequests)
 	if leaseErr != nil {
