@@ -3521,3 +3521,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Verify both dimensions and their inclusive bounds survive binary decoding.
 - [x] Verify post-decode assignment rejects a value tagged with a different Enum declaration and accepts the matching Enum.
 - [ ] Run focused UDT tests, the complete Go suite, race, and vet on a functioning runner.
+
+## 2026-12-05 — Layout-aware UDT LSet primitive
+
+- [x] Add an explicit-layout UDT LSet primitive that serializes the source and interprets its bytes using the destination layout.
+- [x] Preserve the destination UDT declaration identity while updating its fields.
+- [x] Reject source/destination layouts with different storage sizes rather than guessing truncation, padding, or ABI behavior.
+- [x] Add regression tests for cross-layout byte reinterpretation, destination identity preservation, size mismatch, and invalid source declaration.
+- [ ] Wire LSet into source-level lexer/parser/AST/execution after defining full VBA size-mismatch and fixed-string behavior.
+- [ ] Run focused tests and the full Go suite on a functioning runner.
