@@ -9708,3 +9708,8 @@
 - [out, retval] is reserved metadata; the DispatchMemberInvoker return Variant is the VBA function result.
 - Type Library validation rejects duplicate retval slots and retval parameters that are not required [out] parameters.
 - Added unit and parsed-source integration regressions; execution remains unverified due to Actions runner startup failures.
+## 2026-12-05 — Retval validation at semantic binding boundary
+
+- Semantic binding now independently enforces a single required [out] retval slot, including when symbols bypass Type Library registry validation.
+- Parsed-source integration asserts that ReturnType is propagated into the dispatch request.
+- Added duplicate-retval semantic binding regression; CI execution remains unverified.
