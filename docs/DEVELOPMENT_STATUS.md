@@ -1,3 +1,11 @@
+
+
+## 2026-12-05 — CI runner allocation evidence for native ByRef batch
+
+- Latest workflow run `47523306687` failed for both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)`.
+- The GitHub Actions Jobs API reports `runner_id=0`, empty `runner_name`, and `steps=[]` for both jobs; each job completed within approximately two seconds of creation. This is a pre-runner-allocation failure, not evidence that Go compilation or tests failed.
+- No tests, gofmt checks, or vet checks can be claimed as executed. Re-run after runner allocation is restored.
+
 ## 2026-12-05 — Native BSTR pointer ByRef
 
 - Added Windows/amd64 `VT_BSTR | VT_BYREF` storage. The native argument points to a BSTR* cell allocated with CoTaskMemAlloc; the initial counted UTF-16 BSTR is allocated with SysAllocStringLen through the existing NativeAutomationBSTR owner.
