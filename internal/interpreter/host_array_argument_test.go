@@ -1106,3 +1106,62 @@ func TestValidateHostArrayReadSnapshotRejectsNestedUDTArrayBoundsDrift(t *testin
 		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
 	}
 }
+
+
+func TestValidateHostArgumentAliasShapesRejectsScalarArrayCollision(t *testing.T) {
+	tests := []struct {
+		name       string
+		parameters []*ast.Parameter
+		positions  []int
+		wantErr    bool
+	}{
+		{
+			name: "scalar aliases",
+			parameters: []*ast.Parameter{
+				{Name: "left", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "right", Type: &ast.TypeReference{Name: "Integer"}, Passing: ast.ByRef},
+			},
+			positions: []int{0, 1},
+		},
+		{
+			name: "array aliases",
+			parameters: []*ast.Parameter{
+				{Name: "left", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+				{Name: "right", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			},
+			positions: []int{0, 1},
+		},
+		{
+			name: "scalar then array",
+			parameters: []*ast.Parameter{
+				{Name: "scalar", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "array", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+			},
+			positions: []int{0, 1},
+			wantErr: true,
+		},
+		{
+			name: "array then scalar",
+			parameters: []*ast.Parameter{
+				{Name: "array", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+				{Name: "scalar", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			},
+			positions: []int{0, 1},
+			wantErr: true,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := validateHostArgumentAliasShapes(test.parameters, test.positions, map[int]string{
+				0: "shared-host-location",
+				1: "shared-host-location",
+			})
+			if test.wantErr && (err == nil || !errors.Is(err, ErrUnsupportedArgument)) {
+				t.Fatalf("validation error = %v, want ErrUnsupportedArgument", err)
+			}
+			if !test.wantErr && err != nil {
+				t.Fatalf("compatible alias shape rejected: %v", err)
+			}
+		})
+	}
+}
