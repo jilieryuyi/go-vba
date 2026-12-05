@@ -54,3 +54,5 @@ Windows-only tests were added but not executed locally. GitHub Actions run `4752
 - The new production-path test invokes `NativeAutomationDispatchReference.Invoke`, then verifies the old object's temporary argument reference is released, the replacement pointer is adopted without an extra AddRef, and all three fixture objects return to their original reference counts after cleanup.
 - Commits: `64983852` (fixture and test), `fd282141` (use public Variant object constructor).
 - This remains an in-process ABI fixture; Windows execution is pending CI runner availability.
+
+- The dispatch-replacement fixture now deliberately returns `E_FAIL` after replacing the interface pointer. The test expects Invoke to report failure while still verifying that ByRef writeback published the replacement and that reference counts balance. This locks down the adapter's current policy of synchronizing [in,out] arguments even when Invoke returns a failing HRESULT. Commit: `24f95795`.
