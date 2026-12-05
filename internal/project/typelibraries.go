@@ -150,9 +150,7 @@ func (p *Project) ResolveTypeLibraries(ctx context.Context, provider typelib.Pro
 		if err := library.Validate(); err != nil {
 			return fmt.Errorf("project type libraries: provider returned invalid library for %q: %w", reference.Name, err)
 		}
-		if !strings.EqualFold(strings.TrimSpace(library.Identity.GUID), strings.TrimSpace(identity.GUID)) ||
-			strings.TrimSpace(library.Identity.Version) != strings.TrimSpace(identity.Version) ||
-			strings.TrimSpace(library.Identity.LCID) != strings.TrimSpace(identity.LCID) {
+		if library.Identity.Key() != identity.Key() {
 			return fmt.Errorf("project type libraries: provider identity mismatch for reference %q", reference.Name)
 		}
 		seen[key] = library
@@ -283,9 +281,7 @@ func (p *Project) ResolveTypeLibrariesGraph(ctx context.Context, provider typeli
 				if err := library.Validate(); err != nil {
 					return fmt.Errorf("project type libraries: provider returned invalid library for %q: %w", reference.Name, err)
 				}
-				if !strings.EqualFold(strings.TrimSpace(library.Identity.GUID), strings.TrimSpace(identity.GUID)) ||
-					strings.TrimSpace(library.Identity.Version) != strings.TrimSpace(identity.Version) ||
-					strings.TrimSpace(library.Identity.LCID) != strings.TrimSpace(identity.LCID) {
+				if library.Identity.Key() != identity.Key() {
 					return fmt.Errorf("project type libraries: provider identity mismatch for reference %q", reference.Name)
 				}
 				loaded[key] = library
