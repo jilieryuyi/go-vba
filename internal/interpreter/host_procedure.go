@@ -546,7 +546,10 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx co
 					return runtime.Variant{}, updated, fmt.Errorf("read ParamArray element: %w", err)
 				}
 			}
-			projectArguments = append(projectArguments, ProjectProcedureArgument{Value: value})
+			// ParamArray is always a value collection, never a ByRef channel.
+			// Snapshot Host-provided reads so mutable Variant payloads cannot
+			// retain adapter-owned storage beyond the read boundary.
+			projectArguments = append(projectArguments, ProjectProcedureArgument{Value: value.Clone()})
 			continue
 		}
 		parameter := parameters[parameterIndex]
