@@ -7119,3 +7119,14 @@
 - 本轮只完成远端仓库/Actions 诊断和交接文档；未运行本地 Go 工具链，也没有可执行的 CI job，因此没有测试通过结论。
 
 - 交接文档更新提交 `d392e471a2a54703fe100b4b9b6d646fddeeff29` 触发的 Run #6292（ID `47454149374`）再次复现同一状态：Job `145463220343` 在约 2 秒内结束，`runner_id=0`、无 runner name、无 steps。说明本轮新增文档也没有真正进入 Go 1.23 检查阶段；该结论仍只说明 runner 分配前失败，不说明源码是否通过。
+
+
+## 2026-12-05 — Public scalar Host ByRef API committed
+
+- 新增根包 `host_argument.go`：公开 `HostArgumentReference`、`HostArgumentReferenceIdentity`、`HostArgumentLease`、`HostArgumentTransactionIdentity`、`VersionedHostArgumentReference`、`HostProcedureArgument`，以及 `Session.InvokePublicProcedureWithHostArguments`。
+- 内部桥接器按原始 public adapter 实际实现的可选接口进行装饰，不让基础引用意外获得 Identity/Lease/Versioned 能力；`Value` 在边界处进行 Clone。当前仅公开 scalar ByRef，Array metadata / Versioned Array 尚未提升为公开 API。
+- 新增 `TestPublicSessionInvokesProcedureWithHostOwnedByRefAndLease`：验证 host-owned scalar 值由 VBA ByRef 修改、Lease 覆盖 Read/Write 并在返回前释放、更新参数快照返回给调用方。
+- 更新 `docs/HOST_ADAPTER.md` 并新增 `docs/DEVLOG_2026-12-05_PUBLIC_SCALAR_HOST_BYREF_API.md`。
+- 代码提交：`35a3e834bf4421daccc538e2f8e5d0babb413bef`；测试提交：`2b11e51e17729d792076d847d761d9925ce54e3d`、`9b3dea3f6435db04b77e93e661dfcde9efd63cf0`；文档提交：`1024e7ede415b8ad84b12f5fefb390cec3e1c059`、`81387fd8d834507471d3d4aff396f60a5932a600`。
+- 新代码提交对应 Go 1.23 Run #6296（ID `47454615441`）仍在 runner 分配前失败：Job `145464803140` 的 `runner_id=0`、`steps=[]`，约 2 秒结束。没有执行 gofmt/编译/测试步骤；不能据此判断新代码正确或错误，也不能宣称测试通过。本地 Go 工具链不可用，当前仍缺真实测试执行结果。
+- 下一步：先补齐 public Array metadata / Versioned Array adapter（包含深拷贝转换和声明身份字段），再加入独立外部调用者视角测试；之后扩展 public failure/rollback/alias concurrency 矩阵。
