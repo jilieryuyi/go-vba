@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 	"runtime"
@@ -175,13 +176,30 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 	if argument == nil || argument.cell == nil { return fmt.Errorf("native ByRef argument has no reference cell") }
 	value, err := argument.readNative()
 	if err != nil { return err }
-	if err := argument.cell.Write(value); err != nil { return err }
+	if err := argument.cell.Write(value); err != nil {
+		closeErr := closeNativeAutomationDispatchValue(value)
+		return errors.Join(err, closeErr)
+	}
 	if argument.writeback != nil {
 		converted, err := AutomationValueToVariant(value)
-		if err != nil { return err }
-		return argument.writeback(converted)
+		if err == nil { err = argument.writeback(converted) }
+		if err != nil {
+			closeErr := closeNativeAutomationDispatchValue(value)
+			if value.VARTYPE == AutomationVTDispatch {
+				_ = argument.cell.Write(AutomationValue{VARTYPE:AutomationVTDispatch})
+			}
+			return errors.Join(err, closeErr)
+		}
 	}
 	return nil
+}
+
+
+func closeNativeAutomationDispatchValue(value AutomationValue) error {
+	if value.VARTYPE != AutomationVTDispatch || value.Value == nil { return nil }
+	reference, ok := value.Value.(*NativeAutomationDispatchReference)
+	if !ok { return nil }
+	return reference.Close()
 }
 
 // SetWriteback attaches the original VBA storage writer to this native cell.
