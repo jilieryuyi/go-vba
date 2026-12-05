@@ -3003,3 +3003,36 @@ func TestHostParamArrayReferenceIsReadAsDetachedValue(t *testing.T) {
 		t.Fatalf("ParamArray unexpectedly entered Host write transaction: %#v", events)
 	}
 }
+
+func TestHostMissingOptionalArgumentRejectsReferenceBeforeHostCallbacks(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostMissingOptionalReference",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Consume", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, Optional: true},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	events := make([]string, 0)
+	reference := &transactionalHostScalarReference{
+		identity: "must-not-be-sampled",
+		name: "missing",
+		events: &events,
+		value: runtime.Long(7),
+		failAt: map[int]error{},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "Consume", []HostCallArgument{
+		{Value: runtime.Missing(), Reference: reference},
+	})
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("invoke error = %v, want ErrUnsupportedArgument", err)
+	}
+	if reference.writes != 0 || len(events) != 0 {
+		t.Fatalf("omitted Optional argument touched Host storage: writes=%d events=%#v", reference.writes, events)
+	}
+}
