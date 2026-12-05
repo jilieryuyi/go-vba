@@ -1971,8 +1971,23 @@ func TestExternalHostErrorMetadataFlowsThroughVBAHandler(t *testing.T) {
 }
 
 
+type hostHRESULTErrorDispatchHost struct {
+	err error
+	called bool
+}
+
+func (*hostHRESULTErrorDispatchHost) VBATypeName() string { return "IHostHRESULTErrorDispatchHost" }
+
+func (host *hostHRESULTErrorDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.called = true
+	if request.MemberName != "Fail" || len(request.Arguments) != 0 {
+		return runtime.Variant{}, fmt.Errorf("unexpected dispatch request: %+v", request)
+	}
+	return runtime.Empty(), host.err
+}
+
 func TestExternalHRESULTErrorMapsIntoVBAHandler(t *testing.T) {
-	host := &hostMetadataErrorDispatchHost{err: runtime.NewHRESULTError(-2147352571, fmt.Errorf("native DISP_E_TYPEMISMATCH"))}
+	host := &hostHRESULTErrorDispatchHost{err: runtime.NewHRESULTError(-2147352571, fmt.Errorf("native DISP_E_TYPEMISMATCH"))}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{HOST-HRESULT-ERROR}", Version: "1.0", LCID: "0"},
