@@ -85,7 +85,7 @@ A follow-up review found that the descriptor preflight still rejected repeated s
 
 ## Atomic dynamic-array Erase coverage
 
-- Added an end-to-end Host transaction test for a dynamic Long array passed ByRef and erased inside VBA.
+- Added an end-to-end Host transaction test for a two-dimensional dynamic Long array passed ByRef and erased inside VBA.
 - The test checks that the transaction commits the array value and declaration metadata together: the stored array remains an Array Variant but becomes unallocated, bounds become empty, Fixed remains false, and the Long element default is preserved.
 - It also checks the returned ByRef value and transaction lifecycle (one Begin, one Commit, no Rollback, one Close).
 - This is regression coverage for the existing interpreter Erase implementation; it does not claim new Erase semantics for fixed arrays or multi-target Erase.
