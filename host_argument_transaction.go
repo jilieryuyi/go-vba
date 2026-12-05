@@ -74,3 +74,14 @@ type HostArgumentTransaction interface {
 	Rollback(ctx context.Context) error
 	Close() error
 }
+
+
+// HostArgumentArrayTransaction is an optional extension implemented by a
+// transaction returned from Begin when the declared location set includes
+// Host-owned arrays. ReadArray returns the array value and declaration
+// metadata from one snapshot. StageArray stages both as one indivisible
+// replacement. Commit publishes scalar and array stages together or none.
+type HostArgumentArrayTransaction interface {
+	ReadArray(ctx context.Context, location HostArgumentLocation) (value Value, metadata HostArrayArgumentMetadata, err error)
+	StageArray(ctx context.Context, location HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error
+}
