@@ -20,6 +20,7 @@ type ProjectScopes struct {
 	Modules         map[string]*Scope
 	Procedures      map[*ast.ProcedureDeclaration]*Scope
 	Types           map[*ast.UserTypeDeclaration]*Scope
+	ModuleOptions   map[string]ModuleOptions
 }
 
 // BuildProjectScopes creates project, module, procedure and user-type scopes.
