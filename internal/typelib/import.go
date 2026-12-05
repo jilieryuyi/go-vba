@@ -98,6 +98,8 @@ type FunctionDescriptor struct {
 	Kind              MemberKind
 	InvokeKind        InvokeKind
 	CallingConvention CallingConvention
+	CallingConventionCode int16
+	HasCallingConventionCode bool
 	FunctionFlags uint16
 	OptionalParameterCount int16
 	VTableOffset int16
@@ -247,6 +249,8 @@ func importMembers(descriptors []FunctionDescriptor) []Member {
 			Kind: source.Kind,
 			InvokeKind: source.InvokeKind,
 			CallingConvention: source.CallingConvention,
+			CallingConventionCode: source.CallingConventionCode,
+			HasCallingConventionCode: source.HasCallingConventionCode,
 			FunctionFlags: source.FunctionFlags,
 			OptionalParameterCount: source.OptionalParameterCount,
 			VTableOffset: source.VTableOffset,
