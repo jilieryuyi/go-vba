@@ -11356,3 +11356,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added tests for cross-library inheritance, same-name disambiguation, cycle detection, and invalid base kinds.
 - Commits: `bf4eaa2f` (implementation), `5b2f6b68` (tests).
 - Verification pending; no local Go test execution is claimed.
+
+
+## 2026-12-06 — CoClass interface resolution
+
+- Added `CoClassInterfaceSet` and `Library.ResolveCoClassInterfacesWithProvider` to resolve default, implemented, and source interfaces into library-qualified identities.
+- Qualified external interface references and Alias chains are resolved through the provider; each hop checks declared references, provider identity, and library validity.
+- The resolver checks that targets are interface/dispatch types, reconciles the explicit default-interface reference with the IMPLTYPEFLAG_FDEFAULT projection, and deduplicates legacy/qualified source-interface projections by stable type identity.
+- Added tests for external Alias targets, default/source interface projection, default identity conflicts, and non-CoClass input.
+- Commits: `c4a0ddae` (initial resolver), `127bce5f` (preserve terminal library identity), `fcc09b6a` (deduplicate projections), `92ff8036` and `2f79f01a` (tests).
+- Verification pending; no local Go test execution is claimed.
