@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"sync"
 	"sync/atomic"
+	"strings"
 	"testing"
 )
 
@@ -25,12 +26,25 @@ type memoryHostTransactionStore struct {
 	failClose    error
 }
 
+type memoryHostTransactionState uint8
+
+const (
+	memoryHostTransactionActive memoryHostTransactionState = iota
+	memoryHostTransactionCommitted
+	memoryHostTransactionCommitFailed
+	memoryHostTransactionRolledBack
+	memoryHostTransactionRollbackFailed
+	memoryHostTransactionClosed
+)
+
 type memoryHostTransaction struct {
 	store       *memoryHostTransactionStore
 	snapshot    map[string]int
 	snapshotVersions map[string]uint64
 	staged      map[string]int
 	closed      bool
+	state       memoryHostTransactionState
+	terminalState memoryHostTransactionState
 	resourceClosed bool
 	baseVersion uint64
 	savepoints      map[int]map[string]int
@@ -129,11 +143,13 @@ func (tx *memoryHostTransaction) commit() error {
 	defer tx.store.mu.Unlock()
 	if tx.store.failCommit != nil {
 		tx.closed = true
+		tx.state = memoryHostTransactionCommitFailed
 		return tx.store.failCommit
 	}
 	for key, version := range tx.snapshotVersions {
 		if tx.store.locationVersions[key] != version {
 			tx.closed = true
+			tx.state = memoryHostTransactionCommitFailed
 			return errors.New("transaction snapshot conflict: " + key)
 		}
 	}
@@ -147,6 +163,7 @@ func (tx *memoryHostTransaction) commit() error {
 		}
 	}
 	tx.closed = true
+	tx.state = memoryHostTransactionCommitted
 	return nil
 }
 
@@ -158,7 +175,12 @@ func (tx *memoryHostTransaction) rollback() error {
 	tx.savepoints = nil
 	tx.savepointStack = nil
 	tx.closed = true
-	return tx.store.failRollback
+	if err := tx.store.failRollback; err != nil {
+		tx.state = memoryHostTransactionRollbackFailed
+		return err
+	}
+	tx.state = memoryHostTransactionRolledBack
+	return nil
 }
 
 // close releases transaction resources after either Commit or Rollback. A
@@ -219,13 +241,15 @@ func (tx *memoryHostTransaction) releaseSavepoint(id int) error {
 }
 
 func (tx *memoryHostTransaction) close() error {
-	if !tx.closed {
+	if tx.state == memoryHostTransactionActive || !tx.closed {
 		return errors.New("cannot close an active transaction")
 	}
-	if tx.resourceClosed {
+	if tx.state == memoryHostTransactionClosed || tx.resourceClosed {
 		return errors.New("transaction resources already closed")
 	}
+	tx.terminalState = tx.state
 	tx.resourceClosed = true
+	tx.state = memoryHostTransactionClosed
 	return tx.store.failClose
 }
 
@@ -378,7 +402,7 @@ func TestMemoryHostTransactionRejectsStaleSnapshotWithoutPartialCommit(t *testin
 		t.Fatal(err)
 	}
 	store.externalWrite("second", 9)
-	if err := tx.commit(); err == nil || err.Error() != "transaction snapshot conflict" {
+	if err := tx.commit(); err == nil || !strings.HasPrefix(err.Error(), "transaction snapshot conflict:") {
 		t.Fatalf("Commit error = %v, want transaction snapshot conflict", err)
 	}
 	if got, want := store.readAll(), map[string]int{"first": 1, "second": 9}; !reflect.DeepEqual(got, want) {
@@ -1002,5 +1026,85 @@ func TestMemoryHostCoordinatorScopedSnapshotIgnoresUnrelatedConcurrentWrite(t *t
 	want := map[string]int{"first": 10, "second": 2, "unrelated": 30}
 	if got := store.readAll(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("scoped transaction result = %#v, want %#v", got, want)
+	}
+}
+
+
+func TestMemoryHostTransactionLifecycleStatesAreExplicitAndTerminal(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	committed := store.begin()
+	if committed.state != memoryHostTransactionActive {
+		t.Fatalf("Begin state = %v, want Active", committed.state)
+	}
+	if err := committed.stage("value", 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := committed.commit(); err != nil {
+		t.Fatal(err)
+	}
+	if committed.state != memoryHostTransactionCommitted {
+		t.Fatalf("Commit state = %v, want Committed", committed.state)
+	}
+	if err := committed.close(); err != nil {
+		t.Fatal(err)
+	}
+	if committed.state != memoryHostTransactionClosed || committed.terminalState != memoryHostTransactionCommitted {
+		t.Fatalf("closed committed transaction state/outcome = %v/%v", committed.state, committed.terminalState)
+	}
+	if err := committed.commit(); err == nil {
+		t.Fatal("Commit after Close unexpectedly succeeded")
+	}
+	if err := committed.rollback(); err == nil {
+		t.Fatal("Rollback after Close unexpectedly succeeded")
+	}
+
+	rolledBack := store.begin()
+	if err := rolledBack.rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if rolledBack.state != memoryHostTransactionRolledBack {
+		t.Fatalf("Rollback state = %v, want RolledBack", rolledBack.state)
+	}
+	if err := rolledBack.close(); err != nil {
+		t.Fatal(err)
+	}
+	if rolledBack.terminalState != memoryHostTransactionRolledBack {
+		t.Fatalf("closed rollback outcome = %v, want RolledBack", rolledBack.terminalState)
+	}
+}
+
+func TestMemoryHostTransactionCommitAndRollbackFailuresHaveDistinctStates(t *testing.T) {
+	commitFailure := errors.New("commit rejected")
+	commitStore := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	commitStore.failCommit = commitFailure
+	commitTx := commitStore.begin()
+	if err := commitTx.commit(); !errors.Is(err, commitFailure) {
+		t.Fatalf("Commit error = %v, want injected failure", err)
+	}
+	if commitTx.state != memoryHostTransactionCommitFailed {
+		t.Fatalf("Commit failure state = %v, want CommitFailed", commitTx.state)
+	}
+	if err := commitTx.close(); err != nil {
+		t.Fatal(err)
+	}
+	if commitTx.terminalState != memoryHostTransactionCommitFailed {
+		t.Fatalf("closed commit failure outcome = %v", commitTx.terminalState)
+	}
+
+	rollbackFailure := errors.New("rollback outcome uncertain")
+	rollbackStore := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	rollbackStore.failRollback = rollbackFailure
+	rollbackTx := rollbackStore.begin()
+	if err := rollbackTx.rollback(); !errors.Is(err, rollbackFailure) {
+		t.Fatalf("Rollback error = %v, want injected failure", err)
+	}
+	if rollbackTx.state != memoryHostTransactionRollbackFailed {
+		t.Fatalf("Rollback failure state = %v, want RollbackFailed", rollbackTx.state)
+	}
+	if err := rollbackTx.close(); err != nil {
+		t.Fatal(err)
+	}
+	if rollbackTx.terminalState != memoryHostTransactionRollbackFailed {
+		t.Fatalf("closed rollback failure outcome = %v", rollbackTx.terminalState)
 	}
 }
