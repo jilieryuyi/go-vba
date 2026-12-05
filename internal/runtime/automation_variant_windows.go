@@ -24,13 +24,13 @@ type nativeVARIANTARGLayout struct {
     vt uint16
     reserved [3]uint16
     alignment uint64
-    payload [8]byte
+    unionTail [8]byte
 }
 
 // NativeAutomationVariantArg owns one native Windows/amd64 VARIANTARG.
 // The layout is the first field so Pointer addresses the ABI structure, not
 // the Go synchronization metadata. Only scalars and BSTR are currently supported.
-type NativeAutomationVariantArg struct {
+func (value *nativeVARIANTARGLayout) unionBytes() []byte {\n    return unsafe.Slice((*byte)(unsafe.Pointer(&value.alignment)), 16)\n}\n\ntype NativeAutomationVariantArg struct {
     layout nativeVARIANTARGLayout
     mu sync.Mutex
     initialized bool
@@ -48,25 +48,25 @@ func BuildNativeAutomationVariantArg(value AutomationValue, scope *AutomationRes
     switch value.VARTYPE {
     case AutomationVTEmpty, AutomationVTNull:
     case AutomationVTError, AutomationVTI4:
-        binary.LittleEndian.PutUint32(result.layout.payload[:4], uint32(value.Value.(int32)))
+        binary.LittleEndian.PutUint32(result.layout.unionBytes()[:4], uint32(value.Value.(int32)))
     case AutomationVTBool:
         var raw uint16
         if value.Value.(bool) { raw = 0xffff }
-        binary.LittleEndian.PutUint16(result.layout.payload[:2], raw)
+        binary.LittleEndian.PutUint16(result.layout.unionBytes()[:2], raw)
     case AutomationVTUI1:
-        result.layout.payload[0] = value.Value.(uint8)
+        result.layout.unionBytes()[0] = value.Value.(uint8)
     case AutomationVTI2:
-        binary.LittleEndian.PutUint16(result.layout.payload[:2], uint16(value.Value.(int16)))
+        binary.LittleEndian.PutUint16(result.layout.unionBytes()[:2], uint16(value.Value.(int16)))
     case AutomationVTI8, AutomationVTCurrency:
-        binary.LittleEndian.PutUint64(result.layout.payload[:], uint64(value.Value.(int64)))
+        binary.LittleEndian.PutUint64(result.layout.unionBytes()[:], uint64(value.Value.(int64)))
     case AutomationVTR4:
-        binary.LittleEndian.PutUint32(result.layout.payload[:4], math.Float32bits(value.Value.(float32)))
+        binary.LittleEndian.PutUint32(result.layout.unionBytes()[:4], math.Float32bits(value.Value.(float32)))
     case AutomationVTR8:
-        binary.LittleEndian.PutUint64(result.layout.payload[:], math.Float64bits(value.Value.(float64)))
+        binary.LittleEndian.PutUint64(result.layout.unionBytes()[:], math.Float64bits(value.Value.(float64)))
     case AutomationVTDate:
         date, err := automationTimeToOLEDate(value.Value.(time.Time))
         if err != nil { return nil, err }
-        binary.LittleEndian.PutUint64(result.layout.payload[:], math.Float64bits(date))
+        binary.LittleEndian.PutUint64(result.layout.unionBytes()[:], math.Float64bits(date))
     case AutomationVTBSTR:
         bstr, err := AutomationValueToBSTR(value)
         if err != nil { return nil, err }
@@ -74,7 +74,7 @@ func BuildNativeAutomationVariantArg(value AutomationValue, scope *AutomationRes
         if err != nil { return nil, err }
         ptr, err := native.TransferToVariant()
         if err != nil { _ = native.Close(); return nil, err }
-        binary.LittleEndian.PutUint64(result.layout.payload[:], uint64(ptr))
+        binary.LittleEndian.PutUint64(result.layout.unionBytes()[:], uint64(ptr))
     default:
         return nil, fmt.Errorf("native VARIANTARG marshalling does not support VARTYPE %#x", value.VARTYPE)
     }
