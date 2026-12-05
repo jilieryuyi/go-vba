@@ -469,3 +469,53 @@ func TestExternalEmptyParamArrayContributesNoAutomationArguments(t *testing.T) {
         t.Fatalf("empty ParamArray generated Automation arguments: %#v", layout)
     }
 }
+
+
+func TestBuildExternalDispatchRequestMapsIntrinsicAutomationVARTypes(t *testing.T) {
+	cases := []struct {
+		name string
+		want runtime.AutomationVARTYPE
+	}{
+		{"Variant", runtime.AutomationVTVariant},
+		{" Integer ", runtime.AutomationVTI2},
+		{"Long", runtime.AutomationVTI4},
+		{"LongLong", runtime.AutomationVTI8},
+		{"Byte", runtime.AutomationVTUI1},
+		{"Boolean", runtime.AutomationVTBool},
+		{"Single", runtime.AutomationVTR4},
+		{"Double", runtime.AutomationVTR8},
+		{"Currency", runtime.AutomationVTCurrency},
+		{"Date", runtime.AutomationVTDate},
+		{"String", runtime.AutomationVTBSTR},
+		{"Object", runtime.AutomationVTDispatch},
+		{"IDispatch", runtime.AutomationVTDispatch},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			parameter := typelib.Parameter{Name: "value", Type: test.name}
+			member := typelib.Member{Name: "Use", InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{parameter}}
+			request, err := BuildExternalDispatchRequest(
+				&semantic.BoundExternalMember{Member: member},
+				[]semantic.BoundExternalArgument{{Parameter: parameter, Value: runtime.Empty()}},
+			)
+			if err != nil { t.Fatal(err) }
+			if got := request.Arguments[0].AutomationType; got != test.want {
+				t.Fatalf("AutomationType = %#x, want %#x", got, test.want)
+			}
+		})
+	}
+}
+
+func TestBuildExternalDispatchRequestLeavesUserDefinedVARTYPEUnresolved(t *testing.T) {
+	library := &typelib.Identity{GUID: "{12345678-1234-1234-1234-123456789ABC}", Major: 1}
+	parameter := typelib.Parameter{Name: "value", Type: "Long", TypeLibrary: library}
+	member := typelib.Member{Name: "Use", InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{parameter}}
+	request, err := BuildExternalDispatchRequest(
+		&semantic.BoundExternalMember{Member: member},
+		[]semantic.BoundExternalArgument{{Parameter: parameter, Value: runtime.Empty()}},
+	)
+	if err != nil { t.Fatal(err) }
+	if got := request.Arguments[0].AutomationType; got != runtime.AutomationVTEmpty {
+		t.Fatalf("qualified user-defined AutomationType = %#x, want unresolved", got)
+	}
+}
