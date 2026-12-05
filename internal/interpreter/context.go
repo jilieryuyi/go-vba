@@ -4381,12 +4381,14 @@ func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 				// A precondition fault occurs before this iteration's body.
 				// Resume retries the condition; Resume Next skips the Do
 				// statement. Do not re-enter executeDo and evaluate it twice.
-				c.pushLoopContinuation(func(skipFault bool) error {
+				var resumePreCondition func(skipFault bool) error
+				resumePreCondition = func(skipFault bool) error {
 					if skipFault {
 						return nil
 					}
 					retried, retryErr := c.evaluateLoopCondition(statement.PreCondition)
 					if retryErr != nil {
+						c.pushLoopContinuation(resumePreCondition)
 						return retryErr
 					}
 					if statement.PreUntil {
@@ -4396,7 +4398,8 @@ func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 						return nil
 					}
 					return c.executeDoIteration(statement)
-				})
+				}
+				c.pushLoopContinuation(resumePreCondition)
 				return err
 			}
 			if statement.PreUntil {
@@ -4441,12 +4444,14 @@ func (c *EvaluationContext) executeDoIteration(statement *ast.DoStatement) error
 			// postcondition, not restart the whole Do statement and execute
 			// the body a second time. Resume Next treats the failed
 			// postcondition as skipped and leaves the loop.
-			c.pushLoopContinuation(func(skipFault bool) error {
+			var resumePostCondition func(skipFault bool) error
+			resumePostCondition = func(skipFault bool) error {
 				if skipFault {
 					return nil
 				}
 				retried, retryErr := c.evaluateLoopCondition(statement.PostCondition)
 				if retryErr != nil {
+					c.pushLoopContinuation(resumePostCondition)
 					return retryErr
 				}
 				if statement.PostUntil {
@@ -4456,7 +4461,8 @@ func (c *EvaluationContext) executeDoIteration(statement *ast.DoStatement) error
 					return nil
 				}
 				return c.executeDo(statement)
-			})
+			}
+			c.pushLoopContinuation(resumePostCondition)
 			return err
 		}
 		if statement.PostUntil {
