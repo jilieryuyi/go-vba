@@ -1,3 +1,7 @@
+## CI retry note — Option Base module isolation
+
+- Workflow `47542309149` was retried; both Go 1.23 jobs again failed before runner allocation (runner ID 0, zero steps). The test has not executed in CI.
+
 ## 2026-12-06 — Option Base module isolation
 
 - Added `TestOptionBaseIsIsolatedAcrossRegisteredModules` in `internal/interpreter/module_array_test.go`.
