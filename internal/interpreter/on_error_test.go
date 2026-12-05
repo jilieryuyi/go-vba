@@ -2162,6 +2162,7 @@ func TestOnErrorResumeRearmsDoPreConditionInsideForEachAfterRepeatedFault(t *tes
 		"divisor": runtime.Long(0),
 		"counter": runtime.Long(0),
 		"handlerCalls": runtime.Long(0),
+		"visited": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatal(err)
@@ -2173,6 +2174,7 @@ func TestOnErrorResumeRearmsDoPreConditionInsideForEachAfterRepeatedFault(t *tes
 	program := parseStatementsForContext(
 		"On Error GoTo Handler\n" +
 			"For Each item In items\n" +
+			"visited = visited + item\n" +
 			"Do While 10 / divisor > 1\n" +
 			"counter = counter + 1\n" +
 			"divisor = 20\n" +
@@ -2192,7 +2194,7 @@ func TestOnErrorResumeRearmsDoPreConditionInsideForEachAfterRepeatedFault(t *tes
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("repeated inner Do precondition faults should recover without restarting For Each: %v", err)
 	}
-	for name, want := range map[string]int64{"counter": 1, "handlerCalls": 2} {
+	for name, want := range map[string]int64{"counter": 1, "handlerCalls": 2, "visited": 3} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
 			t.Fatal(err)
@@ -2218,6 +2220,7 @@ func TestOnErrorResumeNextAfterRepeatedDoPreConditionFaultInsideForEach(t *testi
 		"divisor": runtime.Long(0),
 		"counter": runtime.Long(0),
 		"handlerCalls": runtime.Long(0),
+		"visited": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatal(err)
@@ -2229,6 +2232,7 @@ func TestOnErrorResumeNextAfterRepeatedDoPreConditionFaultInsideForEach(t *testi
 	program := parseStatementsForContext(
 		"On Error GoTo Handler\n" +
 			"For Each item In items\n" +
+			"visited = visited + item\n" +
 			"Do While 10 / divisor > 1\n" +
 			"counter = counter + 1\n" +
 			"Loop\n" +
@@ -2246,7 +2250,7 @@ func TestOnErrorResumeNextAfterRepeatedDoPreConditionFaultInsideForEach(t *testi
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("Resume Next should skip the repeatedly failing Do precondition and finish For Each: %v", err)
 	}
-	for name, want := range map[string]int64{"counter": 0, "handlerCalls": 2} {
+	for name, want := range map[string]int64{"counter": 0, "handlerCalls": 2, "visited": 3} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
 			t.Fatal(err)
