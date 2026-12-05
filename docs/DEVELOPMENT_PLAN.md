@@ -3973,3 +3973,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `TestHostProcedureEnumAliasesAcceptMatchingDeclarationIdentity` (`c55df7e3`): two ByRef parameters resolving to the same module-local Enum declaration may alias one Host storage location; the canonical wrapper is read once. The distinct-Enum rejection test remains the negative counterpart.
 
 - Added `TestHostProcedureClassAliasesRequireMatchingDeclarationIdentity` (`35640c53`): ByRef Host aliases declared with the same registered Class identity are accepted; aliases declared with different Class identities are rejected before Host reads or writes.
+
+- Added `TestHostProcedureObjectAndConcreteClassAliasesAreRejectedBeforeRead` (`dd8db793`): an `As Object` view and a concrete Class declaration cannot alias one Host ByRef storage slot; the mismatch is rejected before either Host wrapper is read or written.
