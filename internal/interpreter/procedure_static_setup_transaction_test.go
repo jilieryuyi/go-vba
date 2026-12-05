@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 // A return declaration is part of frame setup. If it cannot be initialized,
@@ -155,7 +155,6 @@ func TestCoordinatorAdmissionFailureDoesNotAllocateStaticEnvironment(t *testing.
 	}
 }
 
-
 func TestStaticFunctionPanicUnwindsFrameAndPreservesStaticLocals(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	panicOnce := true
@@ -171,7 +170,7 @@ func TestStaticFunctionPanicUnwindsFrameAndPreservesStaticLocals(t *testing.T) {
 
 	fn := procedure("PanicSafeStatic", ast.FunctionProcedure, nil,
 		&ast.TypeReference{Name: "Long"},
-		"Static counter As Long\ncounter = counter + 1\nPanicOnce\nPanicSafeStatic = counter")
+		"Static counter As Long\ncounter = counter + 1\nPanicOnce()\nPanicSafeStatic = counter")
 	fn.IsStatic = true
 	module := &ast.Module{
 		Name: "StaticPanicUnwind",
