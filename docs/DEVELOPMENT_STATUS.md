@@ -1,3 +1,11 @@
+## 2026-12-05 — Runtime Err default source and external dispatch integration
+
+- Fixed `recordRuntimeError` so a runtime failure without explicit Host `Source` metadata records the EvaluationContext's configured default source instead of leaving `Err.Source` empty. Explicit Host sources remain authoritative.
+- Added an end-to-end external Automation dispatch panic test: the VBA `On Error GoTo` handler receives the panic, reads `Err.Number`, `Err.Description`, and `Err.Source`, and resumes execution. It verifies the description retains both the panic cause and Type Library member context, and the default source is `GoVBA`.
+- Commits: `491b776db3465561526d26490cc45dc3eff3c413` (runtime fix), `55d4f3924f29780bfac395f04073ea32a7b0b7d9` (integration test), `355d74c12ebe7fa5c7303c490753f0437ebed714` (source assertion), `9a90f3d2bd3c9bc2c80d1d432b1adf6eb9a4879f` (formatting).
+- CI Runs #7053–#7055 still fail with missing job steps and logs (`steps: null`, `logs_url: null`); no source-level diagnostic is available and no test pass is claimed.
+- Next: add integration coverage for explicit HostError metadata through external dispatch and confirm HRESULT classification survives the VBA error handler.
+
 ## 2026-12-05 — External dispatch panic diagnostics
 
 - External `DispatchMemberInvoker` panics are now wrapped with the registered Type Library type/member, invocation kind, and DISPID when available. The wrapper preserves `errors.Is` identity for `ErrExternalDispatchPanic` and error-valued panic causes.
