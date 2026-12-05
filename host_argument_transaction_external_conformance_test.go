@@ -26,8 +26,12 @@ type conformanceStore struct {
 	closeCalls    int
 	commitErr     error
 	stageErr      error
+	stagePanic    any
+	readPanic     any
 	rollbackErr   error
+	rollbackPanic any
 	closeErr      error
+	closePanic    any
 	commitPanic   any
 	beginErr      error
 }
@@ -91,6 +95,7 @@ func (tx *conformanceTransaction) Read(_ context.Context, location govba.HostArg
 	if tx.closed || !tx.allowed[location.Identity()] {
 		return govba.Value{}, fmt.Errorf("read outside active transaction scope")
 	}
+	if tx.store.readPanic != nil { panic(tx.store.readPanic) }
 	if value, ok := tx.staged[location.Identity()]; ok {
 		return value, nil
 	}
@@ -104,6 +109,7 @@ func (tx *conformanceTransaction) Stage(_ context.Context, location govba.HostAr
 	if tx.store.stageErr != nil {
 		return tx.store.stageErr
 	}
+	if tx.store.stagePanic != nil { panic(tx.store.stagePanic) }
 	tx.staged[location.Identity()] = value.Clone()
 	return nil
 }
@@ -149,6 +155,7 @@ func (tx *conformanceTransaction) Rollback(context.Context) error {
 	tx.store.rollbackCalls++
 	tx.staged = make(map[string]govba.Value)
 	tx.closed = true
+	if tx.store.rollbackPanic != nil { panic(tx.store.rollbackPanic) }
 	return tx.store.rollbackErr
 }
 
@@ -157,6 +164,7 @@ func (tx *conformanceTransaction) Close() error {
 	defer tx.store.mu.Unlock()
 	tx.store.closeCalls++
 	tx.closed = true
+	if tx.store.closePanic != nil { panic(tx.store.closePanic) }
 	return tx.store.closeErr
 }
 
@@ -1058,6 +1066,55 @@ End Sub`
 	value, _ := store.values["doc:cell:A1"].Int64()
 	if value != 10 || store.versions["doc:cell:A1"] != 1 {
 		t.Fatalf("Host state after Stage/cleanup failures = value %d, versions %#v; want unchanged 10/version 1", value, store.versions)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
+
+func TestExternalHostAdapterSessionContainsReadRollbackAndClosePanics(t *testing.T) {
+	readPanic := errors.New("injected Read panic")
+	rollbackPanic := errors.New("injected Rollback panic")
+	closePanic := errors.New("injected Close panic")
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(10)},
+		versions: map[string]uint64{"doc:cell:A1": 1},
+		readPanic: readPanic,
+		rollbackPanic: rollbackPanic,
+		closePanic: closePanic,
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	reference := &conformanceReference{coordinator: coordinator, domain: "document-1", location: location}
+
+	session := govba.NewSession()
+	source := `Public Sub ChangeValue(ByRef value As Long)
+    value = 99
+End Sub`
+	if err := session.RegisterModule("AdapterPanicContainment", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "AdapterPanicContainment", "ChangeValue", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: reference},
+	})
+	if err == nil { t.Fatal("invocation unexpectedly succeeded") }
+	for _, want := range []string{"Read panicked", "Rollback panicked", "Close panicked"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("invocation error %q does not contain %q", err, want)
+		}
+	}
+	if !errors.Is(err, readPanic) {
+		t.Errorf("invocation error %v does not preserve panic error identity %v", err, readPanic)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 10 || store.versions["doc:cell:A1"] != 1 {
+		t.Fatalf("Host state after adapter panics = value %d, versions %#v; want unchanged", value, store.versions)
 	}
 	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
 		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1",
