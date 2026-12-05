@@ -120,8 +120,12 @@ func TestRegisterVBAUDTLayoutPreservesProfileTailPadding(t *testing.T) {
 	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
 		t.Fatal(err)
 	}
-	if got := ctx.udtLayouts["record"].Size; got != 8 {
-		t.Fatalf("registered size = %d, want 8 bytes including tail padding", got)
+	registered, exists := ctx.udtLayouts["identity:tailpadding.record"]
+	if !exists {
+		t.Fatal("identity-scoped layout was not registered")
+	}
+	if registered.Size != 8 || registered.TypeIdentity != "tailpadding.record" {
+		t.Fatalf("registered layout = size %d identity %q; want size 8 and tailpadding.record", registered.Size, registered.TypeIdentity)
 	}
 }
 
