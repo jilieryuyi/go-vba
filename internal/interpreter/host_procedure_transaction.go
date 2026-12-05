@@ -200,8 +200,16 @@ func (s *hostArgumentTransactionScope) stage(inputIndex int, value runtime.Varia
 }
 
 func (s *hostArgumentTransactionScope) commit() (err error) {
+	// Commit is terminal even when it returns an error. A returned error is
+	// guaranteed not to publish any location, and Rollback must not be called
+	// after the transaction has consumed its terminal operation.
+	s.commitAttempted = true
 	defer func() {
-		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Commit panicked: %v", recovered) }
+		if recovered := recover(); recovered != nil {
+			// A panic may happen after the adapter's publication point. The
+			// outcome is unknown, so do not issue another terminal operation.
+			err = fmt.Errorf("Host transaction Commit panicked; outcome is unknown: %v", recovered)
+		}
 	}()
 	if err = s.transaction.Commit(s.ctx); err == nil { s.committed = true }
 	return err
