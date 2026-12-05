@@ -181,3 +181,46 @@ func TestBuildNativeDISPPARAMSNullDispatchByRefAndWriteback(t *testing.T) {
 	}
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestBuildNativeDISPPARAMSSafeArrayByRefAndWriteback(t *testing.T) {
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower:1, Upper:2}}, Empty())
+	if err != nil { t.Fatal(err) }
+	if err := initial.SetArrayAt([]int64{1}, Long(10)); err != nil { t.Fatal(err) }
+	reference := &nativeDispatchByRefTestReference{value:initial}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name:"items", Value:initial, ByReference:true,
+			Reference:reference, AutomationType:AutomationVTArray|AutomationVTVariant,
+		}},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil { t.Fatal(err) }
+	layout := &native.arguments.layouts[0]
+	wantType := uint16(AutomationVTArray|AutomationVTVariant|AutomationVTByRef)
+	if layout.vt != wantType { t.Fatalf("argument VARTYPE = %#x, want %#x", layout.vt, wantType) }
+	cellPointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+	if cellPointer == 0 { t.Fatal("SAFEARRAY** cell pointer is NULL") }
+	arrayPointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(cellPointer)),8)))
+	if arrayPointer == 0 { t.Fatal("initial SAFEARRAY pointer is NULL") }
+	hr, _, _ := procSafeArrayDestroy.Call(arrayPointer)
+	if int32(uint32(hr)) < 0 { t.Fatalf("destroy initial SAFEARRAY: HRESULT %#x", uint32(hr)) }
+	var replacementScope AutomationResourceScope
+	replacementValue := AutomationValue{
+		VARTYPE:AutomationVTArray|AutomationVTVariant,
+		Value:[]AutomationValue{{VARTYPE:AutomationVTI4,Value:int32(77)}},
+		Bounds:[]ArrayBound{{Lower:-4,Upper:-4}},
+	}
+	replacement, err := BuildNativeAutomationSafeArray(replacementValue,&replacementScope)
+	if err != nil { t.Fatal(err) }
+	newPointer, err := replacement.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(cellPointer)),8),uint64(newPointer))
+	if err := native.SyncByReferences(); err != nil { t.Fatal(err) }
+	if reference.value.Kind()!=ArrayKind { t.Fatalf("caller value kind = %v, want Array",reference.value.Kind()) }
+	if bounds,err:=reference.value.ArrayBounds();err!=nil||len(bounds)!=1||bounds[0]!=(ArrayBound{Lower:-4,Upper:-4}) { t.Fatalf("caller array bounds = %#v, err=%v",bounds,err) }
+	if item,err:=reference.value.ArrayAt([]int64{-4});err!=nil { t.Fatal(err) } else if got,_:=item.Int64();got!=77 { t.Fatalf("caller array element = %d, want 77",got) }
+	if err := native.SyncByReferences(); err != nil { t.Fatalf("second Sync: %v",err) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
