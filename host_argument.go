@@ -127,6 +127,19 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) runtime.A
 	if lease, ok := reference.(HostArgumentLease); ok {
 		adapted = &publicHostArgumentLeaseAdapter{ArgumentReference: adapted, lease: lease}
 	}
+	// Array metadata is a separate runtime capability. The current bridge
+	// exposes it for plain array references; optional scalar decorators have
+	// distinct method sets and must not be silently erased by interface
+	// embedding. Capability composition for arrays is added in a follow-up.
+	if array, ok := reference.(HostArrayArgumentReference); ok {
+		_, hasIdentity := reference.(HostArgumentReferenceIdentity)
+		_, hasTransaction := reference.(HostArgumentTransactionIdentity)
+		_, hasLease := reference.(HostArgumentLease)
+		_, hasVersionedScalar := reference.(VersionedHostArgumentReference)
+		if !hasIdentity && !hasTransaction && !hasLease && !hasVersionedScalar {
+			adapted = &publicHostArrayArgumentAdapter{ArgumentReference: adapted, array: array}
+		}
+	}
 	return adapted
 }
 
