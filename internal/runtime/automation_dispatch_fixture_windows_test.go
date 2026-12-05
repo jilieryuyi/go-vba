@@ -29,6 +29,7 @@ type nativeAutomationDispatchFixtureState struct {
 	replacement AutomationValue
 	invoked     bool
 	err         error
+	invokeResult uintptr
 }
 
 var nativeAutomationDispatchFixtureStates sync.Map
@@ -169,6 +170,9 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 		state.err = fmt.Errorf("fixture does not support ByRef VARTYPE %#x", argument.vt)
 		return nativeFixtureEFail
 	}
+	if state.invokeResult != nativeFixtureSOK {
+		return state.invokeResult
+	}
 	return nativeFixtureSOK
 }
 
@@ -276,6 +280,7 @@ func TestNativeIDispatchInvokeFixtureReplacesDispatchByRef(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 
 	serverState := &nativeAutomationDispatchFixtureState{
+		invokeResult: nativeFixtureEFail,
 		replacement: AutomationValue{VARTYPE: AutomationVTDispatch, Value: replacementReference},
 	}
 	serverObject := newNativeAutomationDispatchFixture(serverState)
@@ -302,8 +307,8 @@ func TestNativeIDispatchInvokeFixtureReplacesDispatchByRef(t *testing.T) {
 		}}},
 	}
 	var scope AutomationResourceScope
-	if _, err := serverReference.Invoke(call, &scope); err != nil {
-		t.Fatalf("Invoke through native IDispatch fixture: %v (fixture: %v)", err, serverState.err)
+	if _, err := serverReference.Invoke(call, &scope); err == nil {
+		t.Fatal("Invoke unexpectedly succeeded; fixture was configured to return E_FAIL")
 	}
 	if !serverState.invoked || serverState.err != nil {
 		t.Fatalf("fixture invocation state: invoked=%v err=%v", serverState.invoked, serverState.err)
