@@ -1,3 +1,13 @@
+## 2026-12-05 — Typed HostError chain and callee GoTo 0 coverage
+
+- Extended the unhandled nested external dispatch regression to verify `errors.As` discovers the original `*runtime.HostError`, and `errors.Is` still discovers the provider diagnostic sentinel after procedure unwinding.
+- Added `TestNestedExternalDispatchAfterCalleeGoToZeroReachesCallerHandler`: the middle procedure first handles an error, disables its handler with `On Error GoTo 0`, then receives a failing external dispatch; the caller's independent handler must receive the HostError metadata.
+- Commits: `16a3066d9315783897f751754857e33a5a276565` and `6300623f3752cf1e8af191ee099574654fefe70e`.
+- These are test additions; no production behavior was changed. No local Go test execution has been performed. CI status must be checked before claiming these tests pass.
+- Next: continue with error-handler re-enable transitions and inspect workflow configuration/job diagnostics to explain repeated Actions failures.
+
+---
+
 ## 2026-12-05 — Preserve typed HostError through unhandled procedure unwind
 
 - Extended `TestNestedExternalDispatchErrorWithoutAvailableCallerHandlerReturnsError` to assert `errors.As` can still discover the original `*runtime.HostError` after the nested procedure stack unwinds.
