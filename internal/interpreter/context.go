@@ -2143,81 +2143,22 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 	}
 
 	parameters := procedure.Parameters
-	arguments := make([]procedureArgument, len(parameters))
-	assigned := make([]bool, len(parameters))
-	required, paramArrayIndex, signatureErr := validateProcedureParameters(parameters, true)
+	_, paramArrayIndex, signatureErr := validateProcedureParameters(parameters, true)
 	if signatureErr != nil {
 		return runtime.Variant{}, signatureErr
 	}
-	if len(call.Arguments) < required {
-		return runtime.Variant{}, fmt.Errorf("%w: %w: %s requires at least %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, procedure.Name, required, len(call.Arguments))
-	}
-	if paramArrayIndex < 0 && len(call.Arguments) > len(parameters) {
-		return runtime.Variant{}, fmt.Errorf("%w: %w: %s accepts at most %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(parameters), len(call.Arguments))
-	}
-	// Build one complete binding plan before evaluating any supplied
-	// expression. Structural, Optional, ParamArray, and required-parameter
-	// validation therefore share a single source of truth.
+	// Plan the entire call before evaluating any expression, then let the
+	// execution binder fill fixed, Optional, and ParamArray slots consistently.
 	positions, planErr := planProcedureArgumentPositions(parameters, call.Arguments, paramArrayIndex, procedure.Name)
 	if planErr != nil {
 		return runtime.Variant{}, planErr
 	}
-	paramArrayValues := make([]runtime.Variant, 0)
-	for i, argument := range call.Arguments {
-		position := positions[i]
-		if position < 0 {
-			value, err := c.Evaluate(argument.Value)
-			if err != nil {
-				return runtime.Variant{}, err
-			}
-			paramArrayValues = append(paramArrayValues, value)
-			continue
-		}
-		if assigned[position] {
-			return runtime.Variant{}, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameters[position].Name)
-		}
-		parameter := parameters[position]
-		if parameter == nil || parameter.ParamArray {
-			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, position+1, procedure.Name)
-		}
-		if parameter.Passing == ast.ByVal && len(parameter.Dimensions) > 0 {
-			return runtime.Variant{}, fmt.Errorf("%w: VBA array parameter %s cannot be passed ByVal; use a Variant parameter for value isolation", ErrUnsupportedArgument, parameter.Name)
-		}
-		bound, bindErr := bindProcedureArgumentValue(c, parameter, argument.Value, position+1)
-		if bindErr != nil {
-			return runtime.Variant{}, bindErr
-		}
-		arguments[position] = bound
-		assigned[position] = true
-	}
-
-	if paramArrayIndex >= 0 {
-		arguments[paramArrayIndex].value = runtime.Array(paramArrayValues)
-		assigned[paramArrayIndex] = true
-	}
-	for i, parameter := range parameters {
-		if assigned[i] {
-			continue
-		}
-		if parameter == nil {
-			return runtime.Variant{}, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
-		}
-		if !parameter.Optional {
-			return runtime.Variant{}, fmt.Errorf("%w: %w: omitted required parameter %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
-		}
-		defaultEvaluator := c
-		defaultModule := procedureOwner
-		if moduleTarget != nil {
-			defaultModule = moduleTarget
-			if referencedProjectTarget != nil {
-				defaultEvaluator = referencedProjectTarget
-			}
-		}
-		bound, bindErr := bindOptionalProcedureArgumentInModule(defaultEvaluator, defaultModule, parameter)
-		if bindErr != nil {
-			return runtime.Variant{}, bindErr
-		}
-		arguments[i] = bound
+	arguments, bindErr := bindPlannedProcedureArguments(
+		c, parameters, call.Arguments, positions, paramArrayIndex,
+		procedure.Name, procedureOwner, moduleTarget, referencedProjectTarget,
+	)
+	if bindErr != nil {
+		return runtime.Variant{}, bindErr
 	}
 	if moduleTarget != nil {
 		if referencedProjectTarget != nil {
