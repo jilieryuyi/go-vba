@@ -20,4 +20,5 @@ Added `TestStringSearchAndReplaceInheritModuleCompare`, covering Text module beh
 
 - Implementation: `e5b18f35`.
 - Tests: `479744fe`.
-- CI has not yet been checked for this change; no local test run is claimed.
+- Workflow `47543133800` and retry attempt 2 failed before runner allocation; both jobs report runner ID 0 and zero steps.
+- No local test run is claimed.
