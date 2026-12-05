@@ -1,0 +1,145 @@
+//go:build windows && amd64
+
+package runtime
+
+import (
+	"encoding/binary"
+	"fmt"
+	"math"
+	"runtime"
+	"syscall"
+	"time"
+	"unsafe"
+)
+
+var (
+	ole32ByRef = syscall.NewLazyDLL("ole32.dll")
+	procCoTaskMemAlloc = ole32ByRef.NewProc("CoTaskMemAlloc")
+	procCoTaskMemFree = ole32ByRef.NewProc("CoTaskMemFree")
+)
+
+// NativeAutomationByRefArgument owns native storage for one scalar VT_BYREF
+// argument. The cell is copied in before Invoke and updated after Invoke.
+type NativeAutomationByRefArgument struct {
+	cell *AutomationReferenceCell
+	base AutomationVARTYPE
+	pointer uintptr
+}
+
+func BuildNativeAutomationByRefArgument(value AutomationValue, scope *AutomationResourceScope) (*NativeAutomationByRefArgument, error) {
+	if scope == nil { return nil, fmt.Errorf("nil Automation resource scope") }
+	if value.VARTYPE&AutomationVTByRef == 0 || value.Reference == nil {
+		return nil, fmt.Errorf("native ByRef builder requires a VT_BYREF reference descriptor")
+	}
+	base := value.VARTYPE &^ AutomationVTByRef
+	if !nativeAutomationByRefScalarSupported(base) {
+		return nil, fmt.Errorf("native VT_BYREF VARTYPE %#x is not supported", base)
+	}
+	initial, _, err := value.Reference.Read()
+	if err != nil { return nil, err }
+	if err := initial.Validate(); err != nil { return nil, err }
+	if initial.VARTYPE != base { return nil, fmt.Errorf("ByRef cell contains VARTYPE %#x, want %#x", initial.VARTYPE, base) }
+	size := uintptr(8)
+	switch base {
+	case AutomationVTUI1: size = 1
+	case AutomationVTI2, AutomationVTBool: size = 2
+	case AutomationVTI4, AutomationVTR4: size = 4
+	}
+	if err := procCoTaskMemAlloc.Find(); err != nil { return nil, err }
+	pointer, _, callErr := procCoTaskMemAlloc.Call(size)
+	if pointer == 0 {
+		if callErr != syscall.Errno(0) { return nil, fmt.Errorf("CoTaskMemAlloc: %w", callErr) }
+		return nil, fmt.Errorf("CoTaskMemAlloc returned NULL")
+	}
+	result := &NativeAutomationByRefArgument{cell:value.Reference, base:base, pointer:pointer}
+	if err := result.writeNative(initial); err != nil {
+		procCoTaskMemFree.Call(pointer)
+		return nil, err
+	}
+	if _, err := scope.Own(result.Close); err != nil {
+		_ = result.Close()
+		return nil, err
+	}
+	return result, nil
+}
+
+func nativeAutomationByRefScalarSupported(value AutomationVARTYPE) bool {
+	switch value {
+	case AutomationVTI2, AutomationVTI4, AutomationVTI8, AutomationVTUI1,
+		AutomationVTBool, AutomationVTR4, AutomationVTR8, AutomationVTDate, AutomationVTCurrency:
+		return true
+	default:
+		return false
+	}
+}
+
+func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue) error {
+	if argument == nil || argument.pointer == 0 { return fmt.Errorf("native ByRef storage is closed") }
+	if value.VARTYPE != argument.base { return fmt.Errorf("native ByRef storage expects VARTYPE %#x, got %#x", argument.base, value.VARTYPE) }
+	bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+	for i := range bytes { bytes[i] = 0 }
+	switch argument.base {
+	case AutomationVTI2: binary.LittleEndian.PutUint16(bytes, uint16(value.Value.(int16)))
+	case AutomationVTI4: binary.LittleEndian.PutUint32(bytes, uint32(value.Value.(int32)))
+	case AutomationVTI8, AutomationVTCurrency: binary.LittleEndian.PutUint64(bytes, uint64(value.Value.(int64)))
+	case AutomationVTUI1: bytes[0] = value.Value.(uint8)
+	case AutomationVTBool:
+		if value.Value.(bool) { binary.LittleEndian.PutUint16(bytes, 0xffff) }
+	case AutomationVTR4: binary.LittleEndian.PutUint32(bytes, math.Float32bits(value.Value.(float32)))
+	case AutomationVTR8: binary.LittleEndian.PutUint64(bytes, math.Float64bits(value.Value.(float64)))
+	case AutomationVTDate:
+		date, err := automationTimeToOLEDate(value.Value.(time.Time)); if err != nil { return err }
+		binary.LittleEndian.PutUint64(bytes, math.Float64bits(date))
+	default: return fmt.Errorf("unsupported native ByRef VARTYPE %#x", argument.base)
+	}
+	return nil
+}
+
+func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, error) {
+	if argument == nil || argument.pointer == 0 { return AutomationValue{}, fmt.Errorf("native ByRef storage is closed") }
+	bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+	value := AutomationValue{VARTYPE:argument.base}
+	switch argument.base {
+	case AutomationVTI2: value.Value = int16(binary.LittleEndian.Uint16(bytes))
+	case AutomationVTI4: value.Value = int32(binary.LittleEndian.Uint32(bytes))
+	case AutomationVTI8, AutomationVTCurrency: value.Value = int64(binary.LittleEndian.Uint64(bytes))
+	case AutomationVTUI1: value.Value = bytes[0]
+	case AutomationVTBool: value.Value = int16(binary.LittleEndian.Uint16(bytes)) != 0
+	case AutomationVTR4: value.Value = math.Float32frombits(binary.LittleEndian.Uint32(bytes))
+	case AutomationVTR8: value.Value = math.Float64frombits(binary.LittleEndian.Uint64(bytes))
+	case AutomationVTDate:
+		date, err := oleDateToAutomationTime(math.Float64frombits(binary.LittleEndian.Uint64(bytes)))
+		if err != nil { return AutomationValue{}, err }; value.Value = date
+	default: return AutomationValue{}, fmt.Errorf("unsupported native ByRef VARTYPE %#x", argument.base)
+	}
+	if err := value.Validate(); err != nil { return AutomationValue{}, err }
+	return value, nil
+}
+
+// Sync copies the native value back into the shared reference cell.
+func (argument *NativeAutomationByRefArgument) Sync() error {
+	if argument == nil || argument.cell == nil { return fmt.Errorf("native ByRef argument has no reference cell") }
+	value, err := argument.readNative()
+	if err != nil { return err }
+	return argument.cell.Write(value)
+}
+
+func (argument *NativeAutomationByRefArgument) Pointer() uintptr {
+	if argument == nil || argument.pointer == 0 { return 0 }
+	return argument.pointer
+}
+
+func (argument *NativeAutomationByRefArgument) VARTYPE() AutomationVARTYPE {
+	if argument == nil { return 0 }
+	return argument.base | AutomationVTByRef
+}
+
+func (argument *NativeAutomationByRefArgument) Close() error {
+	if argument == nil || argument.pointer == 0 { return nil }
+	if err := procCoTaskMemFree.Find(); err != nil { return err }
+	pointer := argument.pointer
+	argument.pointer = 0
+	procCoTaskMemFree.Call(pointer)
+	runtime.KeepAlive(argument)
+	return nil
+}
