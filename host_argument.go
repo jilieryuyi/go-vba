@@ -137,6 +137,12 @@ type publicHostArgumentTransactionReferenceAdapter struct {
 
 func (r *publicHostArgumentTransactionReferenceAdapter) snapshotDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
 	r.once.Do(func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				r.descriptor = runtime.HostArgumentTransactionDescriptor{}
+				r.descriptorErr = fmt.Errorf("%w: adapter descriptor callback panicked: %v", ErrInvalidHostArgumentTransaction, recovered)
+			}
+		}()
 		coordinator, domain, location, err := r.reference.HostArgumentTransactionDescriptor()
 		if err != nil {
 			r.descriptorErr = err
@@ -258,6 +264,9 @@ func (r *publicVersionedHostArgumentAdapter) CompareAndWrite(expected string, va
 
 func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.ArgumentReference, error) {
 	if array, ok := reference.(HostArrayArgumentReference); ok {
+		if _, hasTransactionDescriptor := reference.(HostArgumentTransactionReference); hasTransactionDescriptor {
+			return nil, fmt.Errorf("%w: transaction descriptors on Host array references are not yet supported by the combined array adapter", ErrInvalidHostArgumentTransaction)
+		}
 		return adaptPublicHostArrayArgumentReference(array)
 	}
 	var adapted runtime.ArgumentReference = &publicHostArgumentReference{reference: reference}
