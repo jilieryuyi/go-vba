@@ -1,3 +1,16 @@
+## 2026-12-05 — Same-context Host callback re-entrancy guard
+
+- Added `EvaluationContext.hostArgumentInvocationActive` and fail-fast `ErrHostArgumentInvocationReentrant` at the Host ByRef entry point.
+- The guard is set before any Host identity/lease/Read callback and cleared with defer on all normal/error/panic exits. Nested entry is rejected before it can inspect parameters or mutate the outer call state.
+- Added `TestHostArgumentCallbackCannotReenterSameEvaluationContext`, exercising synchronous re-entry from a Host reference Read callback and verifying the outer invocation still commits once and the guard is cleared.
+- Re-exported the sentinel from the public root package as `govba.ErrHostArgumentInvocationReentrant`.
+- Code commits: 4dd2084a2aaef95f78d79af79eea88fd5cf273f3, 8e0b52685c1d5c54e8e48ceb939e9deac0c605b2, 8002f38d46556468aeb7203d2ccfffbae46a3b3a, 338e006de0d7bb62e40df47d45120451cc0b4da5.
+- Scope: same-context synchronous re-entry is explicitly rejected. This is not a concurrency mutex and does not make EvaluationContext safe for simultaneous goroutines. Cross-context/shared-domain transaction coordination remains future work.
+- Validation: GitHub Actions currently fails immediately with no job steps/log URL; no local Go execution available, so test pass is not claimed.
+- Next: add public API coverage for the exported error and verify panic/early-error paths clear the guard; diagnose CI runner failures before further production refactors.
+
+---
+
 ## 2026-12-05 — VBA error handling vs Host transaction boundary
 
 - Inspected the actual EvaluationContext procedure frame restoration and Host ByRef staging/write-back path.
