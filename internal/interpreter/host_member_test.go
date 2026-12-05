@@ -1570,3 +1570,73 @@ End Sub
 		if valueErr != nil || got != want { t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want) }
 	}
 }
+
+type partialOutputDispatchHost struct {
+	firstWriteErr error
+	secondWriteErr error
+}
+
+func (*partialOutputDispatchHost) VBATypeName() string { return "IPartialOutputDispatchHost" }
+
+func (host *partialOutputDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if request.MemberName != "FillBoth" || len(request.Arguments) != 2 {
+		return runtime.Variant{}, fmt.Errorf("unexpected dispatch request: %#v", request)
+	}
+	for i, argument := range request.Arguments {
+		if argument.Direction != "out" || argument.Value.Kind() != runtime.EmptyKind || argument.Reference == nil {
+			return runtime.Variant{}, fmt.Errorf("invalid [out] argument %d: %+v", i, argument)
+		}
+	}
+	if host.firstWriteErr = request.Arguments[0].Reference.Write(runtime.Long(10)); host.firstWriteErr != nil {
+		return runtime.Variant{}, host.firstWriteErr
+	}
+	host.secondWriteErr = request.Arguments[1].Reference.Write(runtime.String("not-a-number"))
+	return runtime.Variant{}, host.secondWriteErr
+}
+
+func TestExternalMultipleOutWritesKeepEarlierSuccessfulWriteWhenLaterWriteFails(t *testing.T) {
+	host := &partialOutputDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{MULTI-OUT-PARTIAL-WRITE}", Version: "1.0", LCID: "0"},
+		Name: "MultiOutPartialWrite",
+		Types: []typelib.Type{{Name: "IPartialOutputDispatchHost", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "FillBoth", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{
+				{Name: "first", Type: "Long", Direction: typelib.DirectionOut, ByReference: true},
+				{Name: "second", Type: "Long", Direction: typelib.DirectionOut, ByReference: true},
+			},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register external member: %v", err) }
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	for name, initial := range map[string]int32{"first": 1, "second": 2, "capturedError": 0} {
+		if err := ctx.Variables.DeclareTyped(name, runtime.Long(initial), runtime.LongKind, false); err != nil { t.Fatal(err) }
+	}
+
+	source := `Option Explicit
+Public Sub FillBothHandled(ByVal target As Object, ByRef first As Long, ByRef second As Long, ByRef errorNumber As Long)
+    On Error Resume Next
+    target.FillBoth first, second
+    errorNumber = Err.Number
+End Sub
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics) }
+	module, parseDiagnostics := parser.New(tokens).ParseModule("MultiOutPartialWriteModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 { t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics) }
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register parsed VBA module: %v", err) }
+	if err := ctx.Execute(parseStatementsForContext("FillBothHandled(host, first, second, capturedError)")); err != nil {
+		t.Fatalf("On Error Resume Next did not handle later output write failure: %v", err)
+	}
+	if host.firstWriteErr != nil { t.Fatalf("first output write failed unexpectedly: %v", host.firstWriteErr) }
+	if !errors.Is(host.secondWriteErr, runtime.ErrDispatchReferenceWrite) { t.Fatalf("second output write error = %v, want ErrDispatchReferenceWrite", host.secondWriteErr) }
+	for name, want := range map[string]int64{"first": 10, "second": 2, "capturedError": 13} {
+		value, err := ctx.Resolve(name)
+		if err != nil { t.Fatal(err) }
+		got, valueErr := value.Int64()
+		if valueErr != nil || got != want { t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want) }
+	}
+}
