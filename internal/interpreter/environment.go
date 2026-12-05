@@ -47,6 +47,7 @@ type variable struct {
 	fixedStringLength             int
 	readValue                     func() (runtime.Variant, error)
 	writeValue                    func(runtime.Variant, ast.AssignmentKind) error
+	referenceIdentity              any
 }
 
 func (v *variable) currentValue() (runtime.Variant, error) {
