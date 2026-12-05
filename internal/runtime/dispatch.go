@@ -18,7 +18,10 @@ const (
 // DispatchArgument is one argument slot in an Automation dispatch request.
 // Missing is distinct from Empty/Null. Direction and Optional preserve
 // signature metadata when available; Default is meaningful only when
-// HasDefault is true. Value remains a Variant so runtime stays typelib-neutral.
+// HasDefault is true. IsRetval marks a reserved COM [out, retval] slot: it is
+// metadata only, is not supplied by VBA source, and its value is returned by
+// DispatchMemberInvoker.InvokeDispatch rather than written through Reference.
+// Value remains a Variant so runtime stays typelib-neutral.
 type DispatchArgument struct {
 	Name        string
 	Value       Variant
@@ -45,6 +48,7 @@ type DispatchRequest struct {
 	LibraryName     string
 	TypeName        string
 	MemberName      string
+	ReturnType      string
 	DISPID          int32
 	HasDISPID       bool
 	InvokeKind      DispatchInvokeKind
@@ -52,6 +56,9 @@ type DispatchRequest struct {
 }
 
 // DispatchMemberInvoker is the metadata-aware Automation adapter contract.
+// Its returned Variant is the VBA-visible function result, including a COM
+// [out, retval] value normalized by the provider. IsRetval argument slots are
+// reserved metadata and must not be treated as ordinary source arguments.
 // It is optional: existing MemberInvoker and NamedMemberInvoker implementations
 // remain supported as compatibility fallbacks.
 type DispatchMemberInvoker interface {
