@@ -1,9 +1,10 @@
 ## 2026-12-06 — Imported UDT fixed-array field scope
 
-- Fixed `ResolveUDTFieldPath` to resolve fixed-array bounds using the UDT field's `DeclarationScope` when available. This preserves the declaring project's constant environment for imported UDTs instead of incorrectly looking for the source module in the consumer project's module table.
-- Added `TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope`: an imported public UDT field uses a source-module constant plus arithmetic and resolves to the expected fixed bounds.
-- Implementation: `a08edb00`; regression test: `82b2eb4c`.
-- Verification pending: Actions run `47579545112` failed before runner allocation; jobs expose no steps or logs. No local Go test/gofmt/vet execution is claimed.
+- Fixed `ResolveUDTFieldPath` to resolve fixed-array bounds using the UDT field's `DeclarationScope` when available. Imported UDTs no longer incorrectly look for the source module in the consumer project's module table.
+- Added scope-aware array element type resolution so fields whose element type is another UDT declared in the imported source module resolve with the correct project/type identity.
+- Regression coverage checks imported source-module constants plus arithmetic, imported UDT element types, bounds, and declaration provenance.
+- Commits: field-scope fix `a08edb00`; scope-aware element type resolution `01124d9c`; tests `82b2eb4c`, imported element type coverage `8b4ee4a5`.
+- Verification pending: latest Actions run is checked separately; no local Go test/gofmt/vet execution is claimed.
 
 ---
 
