@@ -1,3 +1,16 @@
+## 2026-12-05 — While precondition Resume recovery
+
+- Updated `executeWhile` to retain the failed condition phase as a loop continuation.
+- Plain `Resume` retries the condition and enters the body only if the retry succeeds; `Resume Next` skips the failed While statement.
+- If retrying the condition faults again, the continuation is re-armed before redispatch so another handler entry does not lose the While phase.
+- Factored body execution into `executeWhileIteration` to avoid replaying completed body side effects.
+- Added `TestOnErrorResumeRetriesWhilePreConditionBeforeExecutingBody` and `TestOnErrorResumeNextSkipsWhileAfterPreConditionFailure`.
+- Commits: implementation `d496ac8`, test `95c6724`, newline correction `709e982`, repeated-retry hardening `64aef1e`, devlog `41dff7b`.
+- Actions Run #6517 (`47466001964`) failed before runner allocation: job `145502841361` has `runner_id=0`, `steps=[]`, and no runner name. This does not establish a source/test failure. No local checkout was available; gofmt, compile, tests, race, and vet remain unverified.
+- Next: audit repeated faults in Do pre/post-condition continuations and mixed nested Do/While condition recovery.
+
+---
+
 ## 2026-12-05 — Reverse nested Resume Next and Err.Clear history
 
 - Added `TestForEachContainingDoResumeNextPreservesBothLoopLevels`: a For Each outer loop contains a Do While loop; each inner iteration raises division-by-zero, the handler executes Resume Next, and execution must continue through the remaining body and both loop levels.
