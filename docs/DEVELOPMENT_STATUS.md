@@ -10276,3 +10276,13 @@ Next: fixture-based import round trips and additional property index parameter e
 - Test commit: `3c21cda47c85df717aaf66e7edec1cdad62758ae`.
 - CI status: workflow uses `ubuntu-latest`, but recent jobs terminate with `runner_id=0` and no steps. Tests are not verified; no pass is claimed.
 - Next: add a deterministic fixture corpus and import-normalize-export round-trip assertions, then restore a functioning CI runner to execute gofmt, `go test ./...`, and `go vet ./...`.
+
+
+## 2026-12-05 — Versioned TypeLib snapshot codec
+
+- Added portable `MarshalLibrary` / `UnmarshalLibrary` with an explicit schema version and structural validation on both write and read.
+- Snapshot encoding preserves scalar Automation metadata values with type tags (including signed/unsigned integer widths, float32/float64, bool, string, and `time.Time`) rather than silently decoding every JSON number as float64.
+- Round-trip coverage checks library identity/version/LCID, references, type GUID/visibility, member DISPID/calling-convention/flags, qualified parameter references, variable values, typed defaults, and nil-default presence.
+- Unsupported opaque Go values fail explicitly instead of being silently degraded. Malformed tagged payloads, unknown schema/value tags, and trailing JSON are rejected.
+- Implementation: `6dad2d8de9211bb1764ecac067730082ae6a7784`; hardening: `1830e43c1ca3b741e4821a66b78db05cd981db46`; tests: `fed485399152b56bc25001b16ee4aa794b8e2d2b` and `32c55aae3ced1caa3fcc213e68b3509cafc087a8`.
+- CI remains unavailable: latest jobs terminate with `runner_id=0` and `steps=[]`; no Go test result is claimed.
