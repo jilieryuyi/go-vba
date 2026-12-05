@@ -12,6 +12,7 @@ import (
 )
 
 type hostArgumentTransactionScope struct {
+	ctx context.Context
 	transaction runtime.HostArgumentTransaction
 	locations map[int]runtime.HostArgumentTransactionLocation
 	closed bool
@@ -99,7 +100,8 @@ func sampleHostArgumentTransactionDescriptor(provider runtime.HostArgumentTransa
 	return provider.HostArgumentTransactionDescriptor()
 }
 
-func beginHostArgumentTransaction(descriptors map[int]runtime.HostArgumentTransactionDescriptor) (*hostArgumentTransactionScope, error) {
+func beginHostArgumentTransaction(ctx context.Context, descriptors map[int]runtime.HostArgumentTransactionDescriptor) (*hostArgumentTransactionScope, error) {
+	if ctx == nil { ctx = context.Background() }
 	if len(descriptors) == 0 {
 		return nil, nil
 	}
@@ -120,27 +122,27 @@ func beginHostArgumentTransaction(descriptors map[int]runtime.HostArgumentTransa
 	for _, identity := range identities {
 		locations = append(locations, byIdentity[identity])
 	}
-	tx, err := callHostTransactionBegin(coordinator, domain, locations)
+	tx, err := callHostTransactionBegin(ctx, coordinator, domain, locations)
 	if err != nil {
 		return nil, fmt.Errorf("begin Host ByRef transaction: %w", err)
 	}
 	if isNilHostArgumentTransaction(tx) {
 		return nil, fmt.Errorf("%w: Host transaction coordinator returned nil transaction", ErrUnsupportedArgument)
 	}
-	scope := &hostArgumentTransactionScope{transaction: tx, locations: make(map[int]runtime.HostArgumentTransactionLocation, len(descriptors))}
+	scope := &hostArgumentTransactionScope{ctx: ctx, transaction: tx, locations: make(map[int]runtime.HostArgumentTransactionLocation, len(descriptors))}
 	for inputIndex, descriptor := range descriptors {
 		scope.locations[inputIndex] = descriptor.Location
 	}
 	return scope, nil
 }
 
-func callHostTransactionBegin(coordinator runtime.HostArgumentTransactionCoordinator, domain string, locations []runtime.HostArgumentTransactionLocation) (tx runtime.HostArgumentTransaction, err error) {
+func callHostTransactionBegin(ctx context.Context, coordinator runtime.HostArgumentTransactionCoordinator, domain string, locations []runtime.HostArgumentTransactionLocation) (tx runtime.HostArgumentTransaction, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			err = fmt.Errorf("Host transaction Begin panicked: %v", recovered)
 		}
 	}()
-	return coordinator.Begin(context.Background(), domain, locations)
+	return coordinator.Begin(ctx, domain, locations)
 }
 
 func (s *hostArgumentTransactionScope) read(inputIndex int) (value runtime.Variant, err error) {
@@ -149,7 +151,7 @@ func (s *hostArgumentTransactionScope) read(inputIndex int) (value runtime.Varia
 	defer func() {
 		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Read panicked: %v", recovered) }
 	}()
-	value, err = s.transaction.Read(context.Background(), location)
+	value, err = s.transaction.Read(s.ctx, location)
 	if err == nil { value = value.Clone() }
 	return value, err
 }
@@ -164,7 +166,7 @@ func (s *hostArgumentTransactionScope) readArray(inputIndex int) (value runtime.
 	defer func() {
 		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction ReadArray panicked: %v", recovered) }
 	}()
-	value, metadata, err = arrayTransaction.ReadArray(context.Background(), location)
+	value, metadata, err = arrayTransaction.ReadArray(s.ctx, location)
 	if err == nil { value, metadata = value.Clone(), metadata.Clone() }
 	return value, metadata, err
 }
@@ -179,7 +181,7 @@ func (s *hostArgumentTransactionScope) stageArray(inputIndex int, value runtime.
 	defer func() {
 		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction StageArray panicked: %v", recovered) }
 	}()
-	return arrayTransaction.StageArray(context.Background(), location, value.Clone(), metadata.Clone())
+	return arrayTransaction.StageArray(s.ctx, location, value.Clone(), metadata.Clone())
 }
 
 func (s *hostArgumentTransactionScope) stage(inputIndex int, value runtime.Variant) (err error) {
@@ -188,14 +190,14 @@ func (s *hostArgumentTransactionScope) stage(inputIndex int, value runtime.Varia
 	defer func() {
 		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Stage panicked: %v", recovered) }
 	}()
-	return s.transaction.Stage(context.Background(), location, value.Clone())
+	return s.transaction.Stage(s.ctx, location, value.Clone())
 }
 
 func (s *hostArgumentTransactionScope) commit() (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Commit panicked: %v", recovered) }
 	}()
-	if err = s.transaction.Commit(context.Background()); err == nil { s.committed = true }
+	if err = s.transaction.Commit(s.ctx); err == nil { s.committed = true }
 	return err
 }
 
@@ -204,7 +206,8 @@ func (s *hostArgumentTransactionScope) rollback() (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction Rollback panicked: %v", recovered) }
 	}()
-	return s.transaction.Rollback(context.Background())
+	cleanupContext := context.WithoutCancel(s.ctx)
+	return s.transaction.Rollback(cleanupContext)
 }
 
 func (s *hostArgumentTransactionScope) close() (err error) {
