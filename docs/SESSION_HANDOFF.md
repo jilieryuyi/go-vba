@@ -658,3 +658,14 @@ undefined
 - Documentation commit: `e2bb94dd`.
 - Verification remains unavailable. Retry after a subsequent push/manual dispatch and inspect actual job logs if a runner is allocated.
 - Next implementation direction remains the nested ByVal object/reference semantics matrix; do not claim passing tests until Go 1.23 actually executes.
+
+
+---
+
+## 2026-12-06 — Mixed ByVal/ByRef object alias isolation
+
+- Added `TestStandardProcedureMixedByValByRefObjectArgumentsKeepSlotsIndependent` in `internal/interpreter/standard_procedure_mixed_byval_byref_object_test.go`.
+- The same caller object variable is passed into one procedure as both ByVal and ByRef. The callee sets the ByVal local slot to Nothing, then mutates the object through the ByRef alias. The caller must retain its object reference and observe the member change (70 → 71).
+- Test commit: `06f31150`.
+- Actions run `47572378515` again failed before any job steps: both Linux and Windows report `runner_id: 0` and `steps: []`. The new test was not executed; no pass is claimed.
+- Next: continue the object-reference matrix with mixed argument ordering and nested forwarding, while tracking runner provisioning as a separate infrastructure issue. Do not alter workflow test commands without evidence from an allocated runner.
