@@ -945,3 +945,60 @@ func TestClassMethodOptionalDefaultUsesInstanceScope(t *testing.T) {
 		t.Fatalf("class Optional default resolved in caller scope = %d, want instance field value 7", got)
 	}
 }
+
+
+func TestClassOptionalDefaultResolvesInstanceFieldInsteadOfCallerShadow(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "OptionalDefaultArithmeticScope",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "seed", Type: longType}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Class_Initialize",
+				Body: parseStatementsForContext("seed = 40"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "DefaultValue",
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{{
+					Name: "fallback", Type: longType, Passing: ast.ByVal,
+					Optional: true, Default: parseExpressionForContext("seed + 2"),
+				}},
+				Body: parseStatementsForContext("DefaultValue = fallback"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New OptionalDefaultArithmeticScope"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("service", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("seed", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := ctx.Evaluate(parseExpressionForContext("service.DefaultValue()"))
+	if err != nil {
+		t.Fatalf("invoke class method with omitted Optional: %v", err)
+	}
+	if got, err := result.Int64(); err != nil || got != 42 {
+		t.Fatalf("class Optional default = %v, %v; want instance field value 42", result, err)
+	}
+	callerSeed, err := ctx.Resolve("seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := callerSeed.Int64(); err != nil || got != 7 {
+		t.Fatalf("caller seed = %v, %v; want 7", callerSeed, err)
+	}
+}
