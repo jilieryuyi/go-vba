@@ -1,3 +1,15 @@
+## 2026-12-05 — Public Host transaction interfaces
+
+- Added root-package `host_argument_transaction.go` with an opaque `HostArgumentLocation`, constructor validation, optional `HostArgumentTransactionReference`, `HostArgumentTransactionCoordinator`, and lifecycle interface `HostArgumentTransaction`.
+- The API uses `context.Context` for Begin/Read/Stage/Commit/Rollback, keeps location handles opaque to GoVBA, and documents atomic Commit/failure guarantees and scoped identities.
+- Added `host_argument_transaction_external_test.go` in package `govba_test`. It verifies an external package can implement the capability interfaces, construct valid locations, reject missing identity/handle, and exercise the coordinator/transaction contract surface.
+- Commits: `b53bdc39136c5289b85e3ae6087492fcdd38668c`, `130ba63f3e988ee523e1467e6490de874e8812eb`.
+- Important boundary: this is the public API surface only. Session invocation does not yet negotiate or execute the new capability. Existing adapters and runtime behavior remain unchanged; do not describe multi-location atomic transactions as active until Session integration and end-to-end tests are implemented.
+- Next: implement the internal bridge and invocation negotiation before any Host Read; ensure one coordinator/domain for the complete deduplicated ByRef location set; strict-mode rejection before reads; whole-invocation compatibility fallback; transaction rollback/close/panic semantics; array metadata staged with value.
+- No local Go toolchain was run. Verify latest Actions result after the API commits; runner allocation failures observed in previous runs remain unresolved.
+
+---
+
 ## 2026-12-05 — CI recheck after Phase C contract draft
 
 - Latest run #6755 for commit `7ee56dea8d9eb452f4aa2a90b899da784e1f8b76` again failed before runner allocation. Job `Test (Go 1.23)` has `runner_id=0`, empty `runner_name`, and `steps=[]`; this is not a Go compilation or test result.
