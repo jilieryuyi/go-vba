@@ -2236,6 +2236,72 @@ func (r *leaseScalarAliasWithoutTransactionIdentity) AcquireArgumentLease() (fun
 	return func() error { r.held--; return nil }, nil
 }
 
+type panickingTransactionLeaseAlias struct {
+	*leaseOnlyScalarAlias
+	panicValue error
+}
+
+func (r *panickingTransactionLeaseAlias) HostArgumentTransactionIdentity() string {
+	panic(r.panicValue)
+}
+
+func TestHostProcedureReleasesLeaseWhenTransactionIdentityCallbackPanics(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostTransactionIdentityPanic",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "versioned", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "versioned = versioned + 1: leased = leased + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	panicValue := errors.New("transaction identity callback panic")
+	target := &versionedHostArgumentReference{value: runtime.Long(5)}
+	selected := []string{}
+	events := []string{}
+	versioned := &orderedVersionedScalarAlias{
+		identity: "transaction-panic-location", transaction: "shared-domain",
+		name: "versioned", target: target, selected: &selected,
+	}
+	lease := &panickingTransactionLeaseAlias{
+		leaseOnlyScalarAlias: &leaseOnlyScalarAlias{
+			legacyAliasedScalarReference: &legacyAliasedScalarReference{
+				identity: "transaction-panic-location", target: target,
+			},
+			target: target, transaction: "shared-domain", events: &events,
+		},
+		panicValue: panicValue,
+	}
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostTransactionIdentityPanic", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: versioned},
+		{Value: runtime.Empty(), Reference: lease},
+	})
+	var capabilityErr *HostArgumentCapabilityPanicError
+	if !errors.As(err, &capabilityErr) || capabilityErr.Capability != "transaction identity" {
+		t.Fatalf("invoke error = %#v, want structured transaction identity panic", err)
+	}
+	if !errors.Is(err, panicValue) {
+		t.Fatalf("invoke error %v does not preserve callback panic cause", err)
+	}
+	if !reflect.DeepEqual(events, []string{"lease:acquire", "lease:release:cas=0"}) {
+		t.Fatalf("lease events = %#v, want acquisition followed by cleanup", events)
+	}
+	if len(selected) != 0 || target.compareCalls != 0 {
+		t.Fatalf("versioned operations occurred before transaction validation: selected=%#v CAS=%d", selected, target.compareCalls)
+	}
+	if got, _ := target.value.Int64(); got != 5 {
+		t.Fatalf("Host value = %d, want unchanged 5", got)
+	}
+}
+
+
 func TestHostProcedureRejectsScalarLeaseWithoutTransactionIdentityCapability(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
