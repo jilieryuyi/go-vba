@@ -14,6 +14,7 @@ import (
 type memoryHostTransactionStore struct {
 	mu         sync.RWMutex
 	values     map[string]int
+	version    uint64
 	failCommit error
 }
 
@@ -21,7 +22,8 @@ type memoryHostTransaction struct {
 	store    *memoryHostTransactionStore
 	snapshot map[string]int
 	staged   map[string]int
-	closed   bool
+	closed      bool
+	baseVersion uint64
 }
 
 func newMemoryHostTransactionStore(initial map[string]int) *memoryHostTransactionStore {
@@ -39,13 +41,14 @@ func (s *memoryHostTransactionStore) begin() *memoryHostTransaction {
 	for key, value := range s.values {
 		snapshot[key] = value
 	}
-	return &memoryHostTransaction{store: s, snapshot: snapshot, staged: make(map[string]int)}
+	return &memoryHostTransaction{store: s, snapshot: snapshot, staged: make(map[string]int), baseVersion: s.version}
 }
 
 func (s *memoryHostTransactionStore) externalWrite(key string, value int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.values[key] = value
+	s.version++
 }
 
 func (tx *memoryHostTransaction) read(key string) (int, error) {
@@ -93,8 +96,15 @@ func (tx *memoryHostTransaction) commit() error {
 		tx.closed = true
 		return tx.store.failCommit
 	}
+	if tx.store.version != tx.baseVersion {
+		tx.closed = true
+		return errors.New("transaction snapshot conflict")
+	}
 	for key, value := range tx.staged {
 		tx.store.values[key] = value
+	}
+	if len(tx.staged) > 0 {
+		tx.store.version++
 	}
 	tx.closed = true
 	return nil
@@ -243,5 +253,23 @@ func TestMemoryHostTransactionReadsFromOneBeginSnapshot(t *testing.T) {
 	}
 	if got, err := tx.read("first"); err != nil || got != 2 {
 		t.Fatalf("read-your-writes = %d, %v; want 2, nil", got, err)
+	}
+}
+
+func TestMemoryHostTransactionRejectsStaleSnapshotWithoutPartialCommit(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"first": 1, "second": 1})
+	tx := store.begin()
+	if err := tx.stage("first", 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("second", 2); err != nil {
+		t.Fatal(err)
+	}
+	store.externalWrite("second", 9)
+	if err := tx.commit(); err == nil || err.Error() != "transaction snapshot conflict" {
+		t.Fatalf("Commit error = %v, want transaction snapshot conflict", err)
+	}
+	if got, want := store.readAll(), map[string]int{"first": 1, "second": 9}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("stale transaction partially overwrote Host state: got %#v, want %#v", got, want)
 	}
 }
