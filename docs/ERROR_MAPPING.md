@@ -29,6 +29,12 @@ runtime package depend on interpreter internals. Existing RuntimeError source
 metadata is retained; GoVBA is used as a fallback source only when none exists.
 The standard description comes from the Runtime VBA error catalog.
 
+## Procedure-level On Error policy
+
+The parser recognizes the reserved `On Error GoTo -1` form separately from a label target. The interpreter currently routes it through the procedure-level disable/reset path: clear the current Err properties, disable the current handler policy, and leave the active-handler state. `On Error GoTo 0` continues to disable the handler as before. Both forms are distinct from `Resume`, which clears the handled error and resumes at the saved failing statement, its successor, or a named label.
+
+The policy is activation-scoped: a called procedure starts with its own disabled handler state, and an unhandled nested error can propagate to the caller's enabled, inactive handler. Microsoft VBA reference-environment differential tests remain outstanding.
+
 ## Coverage boundary
 
 This integration covers errors that pass through EvaluationContext.Execute's
