@@ -1,3 +1,15 @@
+## 2026-12-05 — Transaction begin/read/stage and alias fixture coverage
+
+- Added fault injection for Begin, Read, and Stage to the in-memory transaction model.
+- Added `TestMemoryHostTransactionBeginReadAndStageFailuresAreContained`: Begin failure returns no transaction; Read/Stage failures preserve their causes and do not mutate externally visible Host state; the test explicitly rolls back the opened transaction.
+- Added `TestMemoryHostTransactionStagesDuplicateLogicalLocationOnce`: two aliases mapped to one canonical location stage one transaction entry, read-your-writes returns the latest value, and Commit publishes one canonical location.
+- Code commits: `37f3bf0` (fault/alias tests) and `f8b1b0942a336e1559f83de43dd4c593d0988b53` (field formatting).
+- Together with prior work, the model now exercises Begin/Read/Stage/Commit/Rollback/Close outcomes, stale snapshots, commit failure atomicity, concurrent observers, and terminal lifecycle state. It still does not model a real coordinator's capability negotiation or nested transaction behavior.
+- Validation: not locally run; inspect CI runner diagnostics for this commit. Do not interpret the in-memory model tests as production adapter conformance.
+- Next: design tests for transaction-domain mismatch and nested invocation semantics. A key unresolved policy is whether nested calls share the outer transaction (atomic outer call) or require savepoints; choose only after defining what VBA error handling and re-entrant Host calls require.
+
+---
+
 ## 2026-12-05 — Transaction rollback and close failure semantics
 
 - Extended the test-only memory transaction model with injectable Rollback and Close failures, keeping resource closure separate from transaction completion.
