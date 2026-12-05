@@ -7,6 +7,7 @@
 - Provider errors and nil results are memoized for the duration of the graph resolution. A shared missing dependency is therefore not requested repeatedly while each project's closure is validated.
 - The cache is scoped to one graph-resolution call; it does not persist stale provider results across later calls.
 - Added `TestProjectGraphMemoizesTransitiveTypeLibraryLookups`: two projects with distinct direct libraries and one shared transitive dependency must perform one provider lookup for each identity, receive independent dependency snapshots, and retain only their own direct-plus-transitive closure.
+- Added `TestProjectGraphTransitiveDependencyFailureIsAtomic`: a missing transitive dependency leaves both projects' pre-existing Type Library slices untouched.
 
 ## Commits
 
