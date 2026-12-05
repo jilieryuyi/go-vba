@@ -57,10 +57,13 @@ type DispatchMemberInvoker interface {
 }
 
 // DispatchReference exposes a caller-owned VBA storage location to an
-// Automation adapter. Writes are immediate: a value written before InvokeDispatch
-// returns an error or panics remains visible to the caller. This contract does
-// not provide transactional rollback; adapters that need all-or-nothing behavior
-// must stage their own changes and write only after the host operation succeeds.
+// Automation adapter. Write applies the caller variable's declared VBA type,
+// object-reference, and declaration-identity rules; conversion or assignment
+// failures are returned without publishing a partially converted value. Writes
+// are immediate: a successful write remains visible even if InvokeDispatch later
+// returns an error or panics. This contract does not provide transactional
+// rollback; adapters that need all-or-nothing behavior must stage their own
+// changes and write only after the host operation succeeds.
 // The interpreter applies the variable's declared type and object-reference rules.
 type DispatchReference interface {
 	Read() (Variant, error)
