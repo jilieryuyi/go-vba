@@ -70,7 +70,7 @@ func TestAutomationValueRejectsByRefAndMalformedPayload(t *testing.T) {
 }
 
 func TestVariantToAutomationValueRejectsUnsupportedVBAOnlyKind(t *testing.T) {
-	udt, err := UserDefined("Record", "record-id", map[string]Variant{"Value": Long(1)})
+	udt, err := UserDefinedValueWithIdentity("Record", "record-id", map[string]Variant{"Value": Long(1)})
 	if err != nil { t.Fatal(err) }
 	if _, err := VariantToAutomationValue(udt); err == nil {
 		t.Fatal("expected unsupported UDT conversion error")
