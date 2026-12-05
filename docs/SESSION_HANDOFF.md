@@ -1,3 +1,15 @@
+## 2026-12-05 — Semantic and dispatch direction guards
+
+- `semantic.BindExternalMember` now rejects invalid non-empty Automation parameter directions before constructing a bound call descriptor.
+- `BuildExternalDispatchRequest` repeats the same validation as a final boundary guard, so callers that construct semantic bindings directly cannot bypass it.
+- Accepted values are `in`, `out`, and `inout`; empty direction remains accepted for legacy/incomplete metadata. Existing ByRef constraints for ordinary `[out]` and `[in,out]` parameters remain unchanged.
+- Regressions cover invalid `output` and accepted empty direction.
+- Commits: `66b981a260370348509773cc14ba0182a4d448fc`, `c8605e6b531885b5b1351841a2873d53e03c7c02`; dispatch guard commits `7edb188adc0d16a43197fb7f55f4e38ed937ae69`, `2ba8ed5988e4709e5b72f7f3249e25303381eff8`.
+- Not test-verified: current Actions runner exits before allocating a runner (runner_id=0, no steps).
+- Next: consolidate a table-driven three-layer validation matrix and continue external Automation return/property semantics.
+
+---
+
 ## 2026-12-05 — Dispatch-boundary malformed direction guard
 
 - `BuildExternalDispatchRequest` now rejects any non-empty parameter direction other than `in`, `out`, or `inout`. This closes the direct-binding bypass where callers can construct a semantic binding without first registering a validated Type Library snapshot.
