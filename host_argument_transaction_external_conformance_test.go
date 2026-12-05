@@ -18,6 +18,8 @@ type conformanceStore struct {
 	mu            sync.Mutex
 	values        map[string]govba.Value
 	versions      map[string]uint64
+	arrayValues   map[string]govba.Value
+	arrayMetadata map[string]govba.HostArrayArgumentMetadata
 	beginCalls    int
 	commitCalls   int
 	rollbackCalls int
@@ -45,6 +47,8 @@ func (c *conformanceCoordinator) Begin(_ context.Context, domain string, locatio
 	allowed := make(map[string]bool, len(locations))
 	values := make(map[string]govba.Value, len(locations))
 	versions := make(map[string]uint64, len(locations))
+	arrayValues := make(map[string]govba.Value, len(locations))
+	arrayMetadata := make(map[string]govba.HostArrayArgumentMetadata, len(locations))
 	for _, location := range locations {
 		id := location.Identity()
 		if id == "" || location.Handle() == nil {
@@ -53,10 +57,14 @@ func (c *conformanceCoordinator) Begin(_ context.Context, domain string, locatio
 		allowed[id] = true
 		values[id] = c.store.values[id]
 		versions[id] = c.store.versions[id]
+		if value, ok := c.store.arrayValues[id]; ok { arrayValues[id] = value.Clone() }
+		if metadata, ok := c.store.arrayMetadata[id]; ok { arrayMetadata[id] = metadata.Clone() }
 	}
 	tx := &conformanceTransaction{
 		store: c.store, allowed: allowed, snapshot: values,
+		arraySnapshot: arrayValues, metadataSnapshot: arrayMetadata,
 		versions: versions, staged: make(map[string]govba.Value),
+		stagedArrays: make(map[string]govba.Value), stagedMetadata: make(map[string]govba.HostArrayArgumentMetadata),
 	}
 	if c.store.beginErr != nil {
 		return tx, c.store.beginErr
@@ -68,8 +76,12 @@ type conformanceTransaction struct {
 	store    *conformanceStore
 	allowed  map[string]bool
 	snapshot map[string]govba.Value
+	arraySnapshot map[string]govba.Value
+	metadataSnapshot map[string]govba.HostArrayArgumentMetadata
 	versions map[string]uint64
 	staged   map[string]govba.Value
+	stagedArrays map[string]govba.Value
+	stagedMetadata map[string]govba.HostArrayArgumentMetadata
 	closed   bool
 }
 
@@ -113,6 +125,11 @@ func (tx *conformanceTransaction) Commit(_ context.Context) error {
 		tx.store.values[id] = value
 		tx.store.versions[id]++
 	}
+	for id, value := range tx.stagedArrays {
+		tx.store.arrayValues[id] = value.Clone()
+		tx.store.arrayMetadata[id] = tx.stagedMetadata[id].Clone()
+		if _, scalarWrite := tx.staged[id]; !scalarWrite { tx.store.versions[id]++ }
+	}
 	tx.store.commitCalls++
 	tx.closed = true
 	if tx.store.commitPanic != nil {
@@ -136,6 +153,35 @@ func (tx *conformanceTransaction) Close() error {
 	tx.store.closeCalls++
 	tx.closed = true
 	return tx.store.closeErr
+}
+
+
+func (tx *conformanceTransaction) ReadArray(_ context.Context, location govba.HostArgumentLocation) (govba.Value, govba.HostArrayArgumentMetadata, error) {
+	if tx.closed || !tx.allowed[location.Identity()] {
+		return govba.Value{}, govba.HostArrayArgumentMetadata{}, fmt.Errorf("array read outside active transaction scope")
+	}
+	if value, ok := tx.stagedArrays[location.Identity()]; ok {
+		return value.Clone(), tx.stagedMetadata[location.Identity()].Clone(), nil
+	}
+	return tx.arraySnapshot[location.Identity()].Clone(), tx.metadataSnapshot[location.Identity()].Clone(), nil
+}
+
+func (tx *conformanceTransaction) StageArray(_ context.Context, location govba.HostArgumentLocation, value govba.Value, metadata govba.HostArrayArgumentMetadata) error {
+	if tx.closed || !tx.allowed[location.Identity()] {
+		return fmt.Errorf("array stage outside active transaction scope")
+	}
+	tx.stagedArrays[location.Identity()] = value.Clone()
+	tx.stagedMetadata[location.Identity()] = metadata.Clone()
+	return nil
+}
+
+type conformanceArrayReference struct {
+	*conformanceReference
+	metadata govba.HostArrayArgumentMetadata
+}
+
+func (r *conformanceArrayReference) ArrayMetadata() (govba.HostArrayArgumentMetadata, error) {
+	return r.metadata.Clone(), nil
 }
 
 type conformanceReference struct {
@@ -489,5 +535,69 @@ End Sub`
 	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 0 || store.closeCalls != 1 {
 		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/0/1",
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
+func TestExternalHostAdapterSessionCommitsScalarAndArrayValueMetadataAtomically(t *testing.T) {
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 1}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := arrayValue.SetArrayAt([]int64{0}, govba.Long(10)); err != nil { t.Fatal(err) }
+	if err := arrayValue.SetArrayAt([]int64{1}, govba.Long(20)); err != nil { t.Fatal(err) }
+
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(5)},
+		versions: map[string]uint64{"doc:cell:A1": 1, "doc:array:B1": 1},
+		arrayValues: map[string]govba.Value{"doc:array:B1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{
+			"doc:array:B1": {ElementDefault: govba.Long(0), Bounds: bounds},
+		},
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	scalarLocation, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	arrayLocation, err := govba.NewHostArgumentLocation("doc:array:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	scalarRef := &conformanceReference{coordinator: coordinator, domain: "document-1", location: scalarLocation}
+	arrayRef := &conformanceArrayReference{
+		conformanceReference: &conformanceReference{coordinator: coordinator, domain: "document-1", location: arrayLocation},
+		metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+	}
+
+	session := govba.NewSession()
+	source := `Public Sub ChangeBoth(ByRef scalar As Long, ByRef values() As Long)
+    scalar = scalar + 5
+    ReDim Preserve values(0 To 2)
+    values(2) = 77
+End Sub`
+	if err := session.RegisterModule("MixedExternalTransaction", source); err != nil { t.Fatalf("register module: %v", err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "MixedExternalTransaction", "ChangeBoth", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: scalarRef},
+		{Value: govba.Empty(), Reference: arrayRef},
+	})
+	if err != nil { t.Fatalf("invoke mixed scalar/array transaction: %v", err) }
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	scalar, _ := store.values["doc:cell:A1"].Int64()
+	gotArray := store.arrayValues["doc:array:B1"]
+	gotBounds, boundsErr := gotArray.ArrayBounds()
+	if scalar != 10 { t.Fatalf("scalar value = %d, want 10", scalar) }
+	if boundsErr != nil || len(gotBounds) != 1 || gotBounds[0] != (govba.ArrayBound{Lower: 0, Upper: 2}) {
+		t.Fatalf("array bounds = %#v, %v", gotBounds, boundsErr)
+	}
+	element, err := gotArray.ArrayAt([]int64{2})
+	if err != nil { t.Fatal(err) }
+	if value, _ := element.Int64(); value != 77 { t.Fatalf("array(2) = %v, want 77", element) }
+	metadata := store.arrayMetadata["doc:array:B1"]
+	if len(metadata.Bounds) != 1 || metadata.Bounds[0] != (govba.ArrayBound{Lower: 0, Upper: 2}) {
+		t.Fatalf("committed array metadata bounds = %#v", metadata.Bounds)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 1 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/1/0/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+	if store.versions["doc:cell:A1"] != 2 || store.versions["doc:array:B1"] != 2 {
+		t.Fatalf("versions = %#v, want both scalar and array versions incremented once", store.versions)
 	}
 }
