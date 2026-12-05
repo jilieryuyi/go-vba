@@ -1140,3 +1140,46 @@ func TestTypeIdentityFallbackRemainsLibraryQualified(t *testing.T) {
 		t.Fatal("same-named types from different libraries must remain distinct")
 	}
 }
+
+
+func TestResolveEnumValueFollowsLocalAliasesAndUsesCaseInsensitiveNames(t *testing.T) {
+	library := sampleLibrary()
+	library.Types = append(library.Types,
+		Type{Name: "Color", Kind: KindEnum, Members: []Member{
+			{Name: "Red", Kind: MemberConstant, Value: int64(1)},
+			{Name: "Blue", Kind: MemberConstant, Value: int64(2)},
+		}},
+		Type{Name: "PaletteColor", Kind: KindAlias, BaseType: "Color"},
+	)
+	value, err := library.ResolveEnumValue("palettecolor", "BLUE")
+	if err != nil {
+		t.Fatalf("resolve enum alias member: %v", err)
+	}
+	if value != int64(2) {
+		t.Fatalf("enum value = %#v, want int64(2)", value)
+	}
+}
+
+func TestResolveEnumValueRejectsInvalidTargetsAndMembers(t *testing.T) {
+	library := sampleLibrary()
+	library.Types = append(library.Types,
+		Type{Name: "Color", Kind: KindEnum, Members: []Member{
+			{Name: "MissingValue", Kind: MemberConstant},
+		}},
+	)
+	for _, test := range []struct {
+		name, enumName, memberName string
+	}{
+		{name: "non enum", enumName: "IWidget", memberName: "Open"},
+		{name: "missing member", enumName: "Color", memberName: "Green"},
+		{name: "missing value", enumName: "Color", memberName: "MissingValue"},
+		{name: "missing type", enumName: "UnknownEnum", memberName: "Green"},
+		{name: "empty member", enumName: "Color", memberName: " "},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := library.ResolveEnumValue(test.enumName, test.memberName); err == nil {
+				t.Fatal("expected enum resolution error")
+			}
+		})
+	}
+}
