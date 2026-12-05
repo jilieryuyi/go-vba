@@ -187,6 +187,7 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 }
 
 // Pointer returns the first VARIANTARG address, or zero for an empty rgvarg.
+// Keep the buffer reachable with runtime.KeepAlive until the native call returns.
 func (buffer *NativeAutomationVariantArgBuffer) Pointer() uintptr {
 	if buffer == nil || len(buffer.layouts) == 0 {
 		return 0
@@ -244,7 +245,7 @@ func automationTimeToOLEDate(value time.Time) (float64, error) {
 	if date.Before(epoch) {
 		return 0, fmt.Errorf("OLE DATE before 1899-12-30 is not yet supported")
 	}
-	days := date.Sub(epoch).Hours() / 24
+	days := float64(date.Unix()/86400 - epoch.Unix()/86400)
 	fraction := float64(value.Hour()*3600+value.Minute()*60+value.Second())/86400 +
 		float64(value.Nanosecond())/86400e9
 	return days + fraction, nil
