@@ -1,3 +1,13 @@
+## 2026-12-05 — Verify best-effort compensation after a legacy Host Write panic
+
+- 扩展 `transactionalHostScalarReference` 测试替身，使其可模拟 Host `Write` 在修改底层值后 panic；新增 `TestHostProcedureLegacyWritePanicAttemptsCurrentLocationCompensation`。
+- 验证 legacy `Write` 没有版本 Token，panic 时提交结果未知，因此解释器会尝试对当前 location 以及之前已提交的 location 执行 best-effort 逆序补偿；本测试中当前 location 的补偿成功，原值恢复，`HostArgumentWriteError` 不含 rollback errors，且原始 panic cause 保留。
+- 测试提交：`29ffe6849f86d056ff259e3edd7144f39156c8f6`。该提交的 workflow run 尚未出现在 commit-run 查询结果中，需后续复查。
+- 当前仍未取得可诊断的 Go 1.23 CI 日志；先前 Run #6263 的 Job 未提供 steps/logs URL。本地执行环境无法解析 `github.com`，尚未运行 `gofmt`、`go test ./...`、`go vet ./...`。不宣称测试通过。
+- 下一步：比较 legacy / versioned scalar / versioned array 在 Write 返回 error、panic、空 token 时的补偿边界；取得可运行 Go 1.23 的验收环境后再做完整验证。
+
+---
+
 ## 2026-12-05 — Cover versioned array adapter panic after an unknown commit outcome
 
 - 扩展 `versionedHostArrayTestReference`，允许指定 CAS 调用在模拟底层存储已接受写入后 panic；新增 `TestHostProcedureVersionedArrayPanicWithUnknownCommitOutcomeIsNotCompensated`。
