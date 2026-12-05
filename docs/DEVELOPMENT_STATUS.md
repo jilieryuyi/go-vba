@@ -10795,3 +10795,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The test asserts the caller's fixed-width storage remains `keep `, distinguishing ByVal local mutation from the ByRef alias cases above.
 - Code commit: `6ae23a94`.
 - No Actions run was returned for this commit at inspection time. The test is unverified pending a functioning runner.
+
+
+## 2026-12-05 — Mixed fixed-string parameter binding and recovery
+
+- Added `TestStandardProcedureMixedByRefByValFixedStringSameArgumentIsIsolated`: the same caller `String * 5` is supplied to both a ByRef and a ByVal parameter; the ByRef mutation writes back while the ByVal parameter's own mutation remains isolated.
+- Added `TestStandardProcedureByRefBindingFailureDoesNotPoisonNextCall`: a call rejected during second-argument ByRef binding is followed by a valid call; the test checks procedure-frame restoration and subsequent aliased mutation.
+- Code commits: `0e912419`, `d858d155`.
+- Actions run `47539351163` was returned for the mixed fixed-string test and concluded failure. The run's jobs/logs must be inspected before attributing the failure; this is not a passing test result. No run was returned for the recovery test at inspection.
