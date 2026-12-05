@@ -3335,3 +3335,16 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Add real Office TypeLib fixture corpus and end-to-end validation.
 - [ ] Run gofmt, tests, race, and vet on an allocated runner.
 - Commits: `a408fb5`, `b7203d5`, `8c14d4f`, `a7cf875`, `749e3ce`.
+
+
+## 2026-12-05 — Currency/Decimal validation
+
+- [x] Enforce Currency decimal syntax, four-digit scale, and signed 64-bit scaled range.
+- [x] Enforce Decimal decimal syntax, 28-digit scale, and 96-bit coefficient range.
+- [x] Preserve original decimal text and scale without float conversion.
+- [x] Add positive/negative boundary and malformed-input tests.
+- [ ] Add VT_BYREF / VT_VARIANT wrapper semantics and nested variant representation.
+- [ ] Add SAFEARRAY element type metadata and mixed/homogeneous array rules.
+- [ ] Add real Office TypeLib fixture corpus and full round-trip/provider validation.
+- [ ] Run gofmt, tests, race, and vet on a functioning runner.
+- Commits: `62d75c8`, `ce4ba19`.
