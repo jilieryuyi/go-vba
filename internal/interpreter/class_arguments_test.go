@@ -1002,3 +1002,77 @@ func TestClassOptionalDefaultResolvesInstanceFieldInsteadOfCallerShadow(t *testi
 		t.Fatalf("caller seed = %v, %v; want 7", callerSeed, err)
 	}
 }
+
+
+func TestClassOptionalDefaultRestoresInstanceAfterNestedMethodCall(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "OptionalDefaultNestedClassScope",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{
+				Name: "seed", Type: longType,
+			}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "SetSeed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("seed = value"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "ReadSeed",
+				ReturnType: longType, Body: parseStatementsForContext("ReadSeed = seed"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "DefaultValue",
+				Parameters: []*ast.Parameter{{
+					Name: "fallback", Type: longType, Passing: ast.ByVal,
+					Optional: true, Default: parseExpressionForContext("ReadSeed() + seed"),
+				}},
+				ReturnType: longType,
+				Body: parseStatementsForContext("DefaultValue = fallback"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New OptionalDefaultNestedClassScope"))
+	if err != nil {
+		t.Fatalf("create class instance: %v", err)
+	}
+	if err := ctx.DeclareVariable("service", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("seed", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("service.SetSeed 40")); err != nil {
+		t.Fatalf("initialize instance field: %v", err)
+	}
+
+	result, err := ctx.Evaluate(parseExpressionForContext("service.DefaultValue()"))
+	if err != nil {
+		t.Fatalf("evaluate class Optional default after nested method call: %v", err)
+	}
+	if got, convErr := runtime.Convert(result, runtime.LongKind); convErr != nil {
+		t.Fatal(convErr)
+	} else if number, _ := got.Int64(); number != 80 {
+		t.Fatalf("class Optional default = %v, want 80 (instance field 40 evaluated after nested method)", result)
+	}
+	callerSeed, err := ctx.Resolve("seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, convErr := callerSeed.Int64(); convErr != nil || got != 7 {
+		t.Fatalf("caller seed after class Optional default = %v, %v; want 7", callerSeed, convErr)
+	}
+
+	explicit, err := ctx.Evaluate(parseExpressionForContext("service.DefaultValue(9)"))
+	if err != nil {
+		t.Fatalf("call class method with explicit Optional argument: %v", err)
+	}
+	if got, convErr := explicit.Int64(); convErr != nil || got != 9 {
+		t.Fatalf("explicit class Optional argument = %v, %v; want 9", explicit, convErr)
+	}
+}
