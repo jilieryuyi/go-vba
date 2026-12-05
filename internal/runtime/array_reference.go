@@ -141,7 +141,14 @@ type HostArgumentTransactionIdentity interface {
 // atomically return the array value, its complete declaration/storage metadata,
 // and a non-empty opaque version token from one consistent snapshot.
 // CompareAndWriteArray must atomically compare that token and replace both the
-// value and metadata. A version conflict must not modify Host storage.
+// value and metadata. It must return a non-empty new token after a successful
+// replacement. Any non-nil error, including a version conflict, MUST guarantee
+// that neither the array value nor its metadata was modified. The interpreter
+// relies on this failure-atomicity guarantee: it does not attempt compensation
+// of the current versioned location after CompareAndWriteArray returns an
+// error, because the previous token may no longer be valid if the adapter
+// mutated storage before returning. An adapter that cannot provide this
+// guarantee must not implement this optional interface.
 //
 // This interface is deliberately separate from ArrayArgumentReference so
 // existing adapters remain source-compatible. The interpreter may negotiate
