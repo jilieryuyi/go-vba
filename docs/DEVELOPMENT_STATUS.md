@@ -1,3 +1,10 @@
+## 2026-12-05 — In-process IDispatch SAFEARRAY ByRef fixture
+
+- Added a Windows/amd64 fake IDispatch vtable fixture using `syscall.NewCallback`. It exercises the production `NativeAutomationDispatchReference.Invoke` call path and receives the real DISPPARAMS ABI.
+- Fixture replaces the incoming `SAFEARRAY**`: destroys the old array, creates a new SAFEARRAY(VARIANT), and writes the new pointer. Test checks lower-bound and element writeback plus IDispatch AddRef/Release counts.
+- Commit: `9bc7452f`; fixture details appended to `DEVLOG_2026-12-05_NATIVE_SAFEARRAY_BYREF.md`.
+- Scope: in-process ABI fixture only; no COM activation, apartment marshaling, or Office server integration is covered. Windows test execution remains pending due to Actions runner allocation failures.
+
 ## 2026-12-05 — Native SAFEARRAY(VARIANT) pointer ByRef
 
 - Added Windows/amd64 `VT_ARRAY | VT_VARIANT | VT_BYREF` support using a `SAFEARRAY**` pointer cell. Initial array contents/bounds use the existing SAFEARRAY(VARIANT) builder; after Invoke, readback copies the final array while retaining pointer ownership in the ByRef cell until scope cleanup.
