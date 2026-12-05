@@ -31,6 +31,7 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		LibraryName: bound.LibraryName,
 		TypeName: bound.TypeName,
 		MemberName: member.Name,
+		ReturnType: member.ReturnType,
 		DISPID: member.DISPID,
 		HasDISPID: member.HasDISPID,
 		InvokeKind: invokeKind,
@@ -167,4 +168,11 @@ func externalDefaultVariant(value any) (runtime.Variant, error) {
 	default:
 		return runtime.Variant{}, fmt.Errorf("unsupported default payload type %T", value)
 	}
+}
+
+func TestBuildExternalDispatchRequestPreservesFunctionReturnType(t *testing.T) {
+	member := typelib.Member{Name: "Convert", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, ReturnType: "Long"}
+	request, err := BuildExternalDispatchRequest(&semantic.BoundExternalMember{Member: member}, nil)
+	if err != nil { t.Fatal(err) }
+	if request.ReturnType != "Long" { t.Fatalf("dispatch return type = %q, want Long", request.ReturnType) }
 }
