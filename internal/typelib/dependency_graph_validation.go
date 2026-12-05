@@ -5,14 +5,6 @@ import (
 	"fmt"
 )
 
-// ValidateWithDependencyGraph validates this library against a previously
-// captured dependency closure. It avoids consulting the underlying Provider
-// repeatedly and ensures every cross-library lookup in this validation pass
-// observes the same dependency snapshots.
-//
-// The graph must have been built for this library's exact identity. The
-// receiver remains the authoritative root snapshot; only referenced
-// libraries are served from the graph.
 // ValidateWithProvider captures the complete declared dependency closure once,
 // then performs all cross-library validation against those stable snapshots.
 // This prevents a mutable Provider from returning different metadata for
@@ -29,6 +21,14 @@ func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) e
 }
 
 // ValidateWithDependencyGraph validates this library against a previously
+// captured dependency closure. It avoids consulting the underlying Provider
+// repeatedly and ensures every cross-library lookup in this validation pass
+// observes the same dependency snapshots.
+//
+// The graph must have been built for this library's exact identity. The
+// receiver remains the authoritative root snapshot; only referenced
+// libraries are served from the graph.
+func (l *Library) ValidateWithDependencyGraph(ctx context.Context, graph *DependencyGraph) error {
 	if l == nil {
 		return fmt.Errorf("type library graph validator: library is nil")
 	}
