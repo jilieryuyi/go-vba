@@ -1,3 +1,14 @@
+## 2026-12-06 — Nested ByRef forwarding across ByVal object and interface boundaries
+
+- Extended the Object-typed regression: nested ByRef increments the shared instance field from 41 to 42, then clears only the outer ByVal reference slot. The caller retains the original object and observes Value=42. Test commit: `13594bd8`.
+- Added `TestNestedByRefRebindingOfForwardedByValInterfaceKeepsCallerView` in `internal/interpreter/byval_interface_nested_byref_forwarding_test.go`. It verifies that a typed interface variable also remains bound to its original class implementation when an inner ByRef procedure clears the outer ByVal interface slot. Test commit: `268373bf`.
+- Added devlog `docs/devlog/DEVLOG_2026-12-06_BYVAL_INTERFACE_NESTED_BYREF_FORWARDING.md` (commit `a96f0d52`).
+- The Actions run for handoff commit `e87635df` failed before step initialization. Both Ubuntu and Windows jobs report empty steps, `runner_id: 0`, and empty runner names. This is not a Go test result.
+- Neither new test has been executed locally; no gofmt or vet result is available. Treat both as unverified until CI reaches actual steps.
+- Next: validate both tests when runners are available; then cover Variant-held interface references and interface view identity through mixed ByVal/ByRef nested frames.
+
+---
+
 ## 2026-12-06 — Distinguish object mutation from ByVal slot rebinding
 
 - Extended `TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference`: the nested ByRef procedure now increments `value.Value` from 41 to 42 before assigning `Nothing` to its parameter.
