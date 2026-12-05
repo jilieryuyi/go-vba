@@ -1,3 +1,14 @@
+## 2026-12-05 — Nested Savepoint release remains inside outer transaction
+
+- Added `TestMemoryHostOuterRollbackDiscardsReleasedNestedWrites` to the test-only Host transaction model.
+- The test stages an outer write, stages a nested write under a Savepoint, releases the Savepoint, then rolls back the outer transaction. Both writes must remain unpublished and the outer transaction must end in RolledBack.
+- This closes an important semantic gap: Savepoint Release merges nested work into the parent overlay; it is not a nested Commit. Only the outermost transaction Commit may publish Host state.
+- Commit: `6163778bb7bb0c8be98957f64c0b50dab1c2c88a`.
+- Latest observed CI run for the prior docs commit (#6747) failed before runner allocation: `runner_id=0`, no runner name, no steps. The new test has not been run locally or by a functioning CI runner.
+- Next: define the public transaction API decisions (Session/coordinator ownership, opaque location handles, strict-vs-fallback negotiation, nested invocation ownership) before moving from the Phase B model into production Session integration. Preserve existing non-transactional adapters and keep Office object-model responsibilities outside GoVBA.
+
+---
+
 ## 2026-12-05 — Remove stale store-wide version reference from transaction model
 
 - Audited `internal/interpreter/host_argument_transaction_model_test.go` against its current store structure and found a stale `tx.store.version++` reference left behind after the model moved to per-location versions. The store no longer declares a global `version` field, so this reference would prevent the test package from compiling once the workflow reaches the Go toolchain.
