@@ -252,7 +252,7 @@ func TestPublicHostTransactionAdapterPreservesSingleOptionalCapabilities(t *test
 func TestPublicHostTransactionAdapterComposesAllOptionalCapabilities(t *testing.T) {
 	location, err := NewHostArgumentLocation("sheet1!A1", "opaque-cell")
 	if err != nil { t.Fatal(err) }
-	reference := &bridgeAllCapabilitiesReference{bridgeTestReference{
+	reference := &bridgeAllCapabilitiesReference{bridgeTestReference: &bridgeTestReference{
 		coordinator: &bridgeTestCoordinator{transaction: &bridgeTestTransaction{readValue: Long(1)}},
 		location: location,
 	}}
