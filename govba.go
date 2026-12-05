@@ -558,6 +558,18 @@ func NewSession() *Session {
 	}
 }
 
+// RecordLastDllError records the native last-error value from the most recent
+// host DLL invocation. Call it immediately after the native call so another
+// operating-system call cannot overwrite the thread-local error value. VBA
+// code reads the value through Err.LastDllError; Err.Clear resets it.
+func (s *Session) RecordLastDllError(value int32) error {
+	if s == nil || s.context == nil {
+		return fmt.Errorf("govba: nil session")
+	}
+	s.context.RecordLastDllError(value)
+	return nil
+}
+
 // RegisterClassModule parses and registers one VBA Class Module source file.
 func (s *Session) RegisterClassModule(name, sourceText string) error {
 	if s == nil || s.context == nil {
