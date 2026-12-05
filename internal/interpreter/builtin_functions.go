@@ -13,6 +13,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 // BuiltinFunction implements a VBA intrinsic or an adapter-provided intrinsic.
@@ -133,6 +134,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"LTrim":       builtinTrim(-1),
 		"RTrim":       builtinTrim(1),
 		"InStr":       builtinInStr,
+		"StrComp": func(args []runtime.Variant) (runtime.Variant, error) { return builtinStrComp(args, c.Options.Compare) },
 		"Replace":     builtinReplace,
 		"Split":       builtinSplit,
 		"Join":        builtinJoin,
@@ -534,6 +536,54 @@ func builtinTrim(mode int) BuiltinFunction {
 ")
 		}
 		return runtime.String(value), nil
+	}
+}
+
+func builtinStrComp(arguments []runtime.Variant, moduleMode semantic.CompareMode) (runtime.Variant, error) {
+	if err := requireBuiltinArity("StrComp", arguments, 2, 3); err != nil {
+		return runtime.Variant{}, err
+	}
+	if arguments[0].Kind() == runtime.NullKind || arguments[1].Kind() == runtime.NullKind {
+		return runtime.Null(), nil
+	}
+	left, err := builtinStringArgument("StrComp", arguments[0])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	right, err := builtinStringArgument("StrComp", arguments[1])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	mode := moduleMode
+	if len(arguments) == 3 {
+		explicit, conversionErr := builtinIntegerArgument("StrComp", arguments[2])
+		if conversionErr != nil {
+			return runtime.Variant{}, conversionErr
+		}
+		switch explicit {
+		case -1:
+			// Keep the active module's Option Compare.
+		case 0:
+			mode = semantic.CompareBinary
+		case 1:
+			mode = semantic.CompareText
+		default:
+			return runtime.Variant{}, fmt.Errorf("StrComp: unsupported compare mode %d", explicit)
+		}
+	}
+	switch mode {
+	case semantic.CompareBinary:
+		return runtime.Long(int32(strings.Compare(left, right))), nil
+	case semantic.CompareText:
+		if strings.EqualFold(left, right) {
+			return runtime.Long(0), nil
+		}
+		// Compare folded strings to provide a stable ordering when they differ.
+		return runtime.Long(int32(strings.Compare(strings.ToLower(left), strings.ToLower(right)))), nil
+	case semantic.CompareDatabase:
+		return runtime.Variant{}, ErrUnsupportedCompare
+	default:
+		return runtime.Variant{}, fmt.Errorf("StrComp: invalid Option Compare mode %d", mode)
 	}
 }
 
