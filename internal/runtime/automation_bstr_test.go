@@ -1,0 +1,47 @@
+package runtime
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestAutomationBSTRPreservesCountedUTF16Payload(t *testing.T) {
+	input := "A\x00中🙂Z"
+	value := NewAutomationBSTR(input)
+	if got := value.String(); got != input { t.Fatalf("decoded=%q want %q", got, input) }
+	if value.Len() != 6 { t.Fatalf("UTF-16 length=%d want 6", value.Len()) }
+	if value.Units[1] != 0 { t.Fatal("embedded NUL was not preserved") }
+}
+
+func TestAutomationBSTRCloneOwnsIndependentStorage(t *testing.T) {
+	value := NewAutomationBSTR("hello")
+	clone := value.Clone()
+	clone.Units[0] = 'H'
+	if value.String() != "hello" || clone.String() != "Hello" {
+		t.Fatalf("original=%q clone=%q", value.String(), clone.String())
+	}
+}
+
+func TestAutomationBSTRAutomationValueRoundTrip(t *testing.T) {
+	input := "BSTR\x00内容"
+	encoded, err := AutomationValueToBSTR(AutomationValue{VARTYPE: AutomationVTBSTR, Value: input})
+	if err != nil { t.Fatal(err) }
+	decoded := BSTRToAutomationValue(encoded)
+	if decoded.VARTYPE != AutomationVTBSTR || decoded.Value != input {
+		t.Fatalf("decoded=%#v", decoded)
+	}
+	if _, err := AutomationValueToBSTR(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)}); err == nil {
+		t.Fatal("expected non-BSTR VARTYPE rejection")
+	}
+	if _, err := AutomationValueToBSTR(AutomationValue{VARTYPE: AutomationVTBSTR, Value: []uint16{65}}); err == nil {
+		t.Fatal("expected malformed BSTR payload rejection")
+	}
+}
+
+func TestAutomationBSTRClonePreservesEmptyAndNilShape(t *testing.T) {
+	var nilValue AutomationBSTR
+	emptyValue := NewAutomationBSTR("")
+	if nilValue.Len() != 0 || emptyValue.Len() != 0 { t.Fatal("empty BSTR length must be zero") }
+	if !reflect.DeepEqual(nilValue.Clone().Units, []uint16(nil)) { t.Fatal("nil payload clone should remain nil") }
+	if emptyValue.Clone().Units == nil { t.Fatal("constructed empty payload should preserve allocated empty slice") }
+}
