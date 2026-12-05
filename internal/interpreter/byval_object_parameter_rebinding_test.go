@@ -12,8 +12,9 @@ import (
 // slot. Rebinding that slot must not replace the caller's reference.
 func TestByValObjectParameterRebindingDoesNotReplaceCallerReference(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	original := &ast.Module{Name: "ByValOriginalObject", Kind: ast.ClassModule}
-	replacement := &ast.Module{Name: "ByValReplacementObject", Kind: ast.ClassModule}
+	contract := &ast.Module{Name: "IByValObject", Kind: ast.ClassModule}
+	original := &ast.Module{Name: "ByValOriginalObject", Kind: ast.ClassModule, Implements: []string{"IByValObject"}}
+	replacement := &ast.Module{Name: "ByValReplacementObject", Kind: ast.ClassModule, Implements: []string{"IByValObject"}}
 	helper := &ast.Module{
 		Name: "ByValObjectParameterHelpers",
 		Kind: ast.StandardModule,
@@ -23,7 +24,7 @@ func TestByValObjectParameterRebindingDoesNotReplaceCallerReference(t *testing.T
 				Name: "RebindLocalObject",
 				Parameters: []*ast.Parameter{{
 					Name: "value",
-					Type: &ast.TypeReference{Name: "ByValOriginalObject", IsObject: true},
+					Type: &ast.TypeReference{Name: "IByValObject", IsObject: true},
 					Passing: ast.ByVal,
 				}},
 				Body: parseStatementsForContext(
@@ -35,14 +36,14 @@ func TestByValObjectParameterRebindingDoesNotReplaceCallerReference(t *testing.T
 			},
 		},
 	}
-	if err := ctx.RegisterClassModules([]*ast.Module{original, replacement}); err != nil {
+	if err := ctx.RegisterClassModules([]*ast.Module{contract, original, replacement}); err != nil {
 		t.Fatalf("register classes: %v", err)
 	}
 	if err := ctx.RegisterModule(helper); err != nil {
 		t.Fatalf("register helper: %v", err)
 	}
 	if err := ctx.Execute(parseStatementsForContext(
-		"Dim target As ByValOriginalObject\n" +
+		"Dim target As IByValObject\n" +
 			"Set target = New ByValOriginalObject",
 	)); err != nil {
 		t.Fatalf("initialize caller object: %v", err)
