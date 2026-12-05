@@ -2543,3 +2543,48 @@ func TestNestedReenabledCalleeHandlerRestoresCallerHandler(t *testing.T) {
 		t.Errorf("root error state leaked: handlerActive=%t errorLabel=%q resumeNext=%t", ctx.handlerActive, ctx.errorLabel, ctx.resumeNext)
 	}
 }
+
+
+func TestGoToFromNestedBlockTargetsProcedureLabel(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"If True Then\n" +
+			"If True Then\nGoTo Finish\nEnd If\n" +
+			"result = 1\nEnd If\n" +
+			"result = 2\nfinish:\nresult = 42",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("nested GoTo should transfer to procedure label: %v", err)
+	}
+	value, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("result = %v, want 42", value)
+	}
+}
+
+func TestProcedureLabelsRejectCaseInsensitiveDuplicatesBeforeExecution(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"result = 1\nFinish:\nresult = 2\nfINISH:\nresult = 3",
+	)
+	err := ctx.Execute(program)
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "duplicate label") {
+		t.Fatalf("Execute error = %v, want duplicate-label error", err)
+	}
+	value, readErr := ctx.Variables.Get("result")
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if got, _ := value.Int64(); got != 0 {
+		t.Fatalf("result = %v; duplicate labels must be rejected before execution", value)
+	}
+}
