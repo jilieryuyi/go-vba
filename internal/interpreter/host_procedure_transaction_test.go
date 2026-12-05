@@ -2838,3 +2838,132 @@ func TestHostProcedureErasesFixedArrayWithoutDroppingBounds(t *testing.T) {
 		t.Fatalf("returned fixed ByRef array after Erase = %#v; want allocated array", updated)
 	}
 }
+
+
+func TestHostProcedureTypedArrayAliasesPartialPreserveWriteFailureRollsBackOnce(t *testing.T) {
+	for _, kind := range []string{"Enum", "UDT"} {
+		t.Run(kind, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{Name: "TypedAliasPartialWrite" + kind, Kind: ast.StandardModule}
+			var typed *ast.TypeReference
+			var elementDefault, original runtime.Variant
+			var identity string
+			var body string
+			if kind == "Enum" {
+				module.Declarations = []ast.Declaration{
+					&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+				}
+				typed = &ast.TypeReference{Name: "Mode"}
+				body = "ReDim Preserve second(-1 To 2): second(2) = 2"
+			} else {
+				module.Declarations = []ast.Declaration{
+					&ast.UserTypeDeclaration{Name: "Record", Access: ast.PublicAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+				}
+				typed = udtType("Record")
+				body = "ReDim Preserve second(-1 To 2): second(2).Value = 77"
+			}
+			module.Declarations = append(module.Declarations, procedure("ResizeAliases", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: typed, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: typed, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, body))
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatal(err)
+			}
+			ctx.currentModule = ctx.modules[normalizeIdentifier(module.Name)]
+			if kind == "Enum" {
+				_, identity = ctx.declaredEnumType(typed)
+				elementDefault, _ = runtime.Long(0).WithEnumType("Mode", identity)
+				original, _ = runtime.Long(1).WithEnumType("Mode", identity)
+			} else {
+				identity = ctx.userTypeIdentity("Record")
+				elementDefault = runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(0)})
+				original = runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(11)})
+			}
+			if identity == "" {
+				t.Fatal("typed array identity is empty")
+			}
+			oldBounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+			value, err := runtime.ArrayWithBounds(oldBounds, elementDefault)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, index := range []int64{-1, 0} {
+				if err := value.SetArrayAt([]int64{index}, original); err != nil {
+					t.Fatal(err)
+				}
+			}
+			oldMetadata := runtime.ArrayArgumentMetadata{
+				ElementDefault: elementDefault.Clone(),
+				Bounds: append([]runtime.ArrayBound(nil), oldBounds...),
+				ElementTypeIdentity: identity,
+			}
+			newBounds := []runtime.ArrayBound{{Lower: -1, Upper: 2}}
+			newMetadata := oldMetadata.Clone()
+			newMetadata.Bounds = newBounds
+			storage := &hostArrayLifecycleTestReference{
+				identity: "typed-alias-partial-" + strings.ToLower(kind),
+				value: value,
+				metadata: oldMetadata.Clone(),
+				failAfterWrites: map[int]bool{1: true},
+				metadataAfterWrite: map[int]runtime.ArrayArgumentMetadata{
+					1: newMetadata,
+					2: oldMetadata,
+				},
+			}
+			first := &transactionalHostArrayAliasReference{storage: storage, identity: storage.identity, arrayIdentity: storage.identity}
+			second := &transactionalHostArrayAliasReference{storage: storage, identity: storage.identity, arrayIdentity: storage.identity}
+
+			_, _, err = ctx.InvokePublicProcedureWithHostArguments(module.Name, "ResizeAliases", []HostCallArgument{
+				{Value: runtime.Empty(), Reference: first},
+				{Value: runtime.Empty(), Reference: second},
+			})
+			if err == nil {
+				t.Fatal("expected Host array write to fail after partial mutation")
+			}
+			var writeErr *HostArgumentWriteError
+			if !errors.As(err, &writeErr) || writeErr.InputIndex != 1 {
+				t.Fatalf("write error = %#v, want partial write failure at first shared location: %v", writeErr, err)
+			}
+			if len(writeErr.RollbackErrors) != 0 || writeErr.StorageMayBeInconsistent() {
+				t.Fatalf("successful shared-array compensation reported inconsistent storage: %#v", writeErr.RollbackErrors)
+			}
+			if storage.reads != 1 || storage.writes != 2 {
+				t.Fatalf("physical Host reads/writes = %d/%d, want 1/2 (one commit attempt and one compensation)", storage.reads, storage.writes)
+			}
+			if first.readCalls != 1 || first.writeCalls != 2 || second.readCalls != 0 || second.writeCalls != 0 {
+				t.Fatalf("wrapper reads/writes first=%d/%d second=%d/%d; want first 1/2 and second 0/0", first.readCalls, first.writeCalls, second.readCalls, second.writeCalls)
+			}
+			if first.identityCalls != 1 || second.identityCalls != 1 || first.metadataCalls+second.metadataCalls != 1 {
+				t.Fatalf("identity/metadata sampling = %d/%d and %d; want identity 1/1 and one metadata snapshot", first.identityCalls, second.identityCalls, first.metadataCalls+second.metadataCalls)
+			}
+			if !reflect.DeepEqual(storage.metadata, oldMetadata) {
+				t.Fatalf("Host declaration metadata after compensation = %#v, want %#v", storage.metadata, oldMetadata)
+			}
+			gotBounds, boundsErr := storage.value.ArrayBounds()
+			if boundsErr != nil || !reflect.DeepEqual(gotBounds, oldBounds) {
+				t.Fatalf("Host value bounds after compensation = %#v, %v; want %#v", gotBounds, boundsErr, oldBounds)
+			}
+			for _, index := range []int64{-1, 0} {
+				got, getErr := storage.value.ArrayAt([]int64{index})
+				if getErr != nil {
+					t.Fatal(getErr)
+				}
+				if kind == "Enum" {
+					name, gotIdentity, tagged := got.EnumType()
+					number, numberErr := got.Int64()
+					if !tagged || !strings.EqualFold(name, "Mode") || gotIdentity != identity || numberErr != nil || number != 1 {
+						t.Fatalf("restored Enum element %d = %v (%q/%q/%v), %v; want original declaration-tagged value", index, got, name, gotIdentity, tagged, numberErr)
+					}
+				} else {
+					name, nameErr := got.UserDefinedTypeName()
+					gotIdentity, identityErr := got.UserDefinedTypeIdentity()
+					field, fieldErr := got.Field("Value")
+					number, numberErr := field.Int64()
+					if nameErr != nil || !strings.EqualFold(name, "Record") || identityErr != nil || gotIdentity != identity || fieldErr != nil || numberErr != nil || number != 11 {
+						t.Fatalf("restored UDT element %d = %v identity=%q/%v field=%v/%v; want original Record identity and Value=11", index, got, gotIdentity, identityErr, field, numberErr)
+					}
+				}
+			}
+		})
+	}
+}
