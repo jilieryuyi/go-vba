@@ -3967,3 +3967,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add Host invocation coverage proving distinct UDT declaration identities cannot alias one Host ByRef location.
 
 - Added `TestHostProcedureEquivalentArrayAliasesUseSemanticRank` (`73ef0135`): two independently parsed one-dimensional array parameter declarations with separate bound AST nodes but matching Host metadata must be accepted, with only the canonical first Host snapshot read.
+
+- Added `TestHostProcedureUDTAliasesAcceptSameDeclarationIdentity` (`7d452e0c`): two ByRef parameters referring to the same module-local UDT declaration may share one Host storage identity, with the canonical wrapper sampled once. This complements the distinct-UDT rejection regression.
