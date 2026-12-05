@@ -17,7 +17,7 @@ Add a distinct regression case for a ByVal object parameter whose local referenc
 
 `internal/interpreter/byval_object_nested_byref_forwarding_test.go` adds `TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference`.
 
-The inner ByRef procedure clears the outer ByVal slot. The outer procedure records that its local parameter is Nothing after the nested call. The caller must still hold the original object and observe its field unchanged at 41.
+The inner ByRef procedure clears the outer ByVal slot. The inner ByRef procedure first increments the shared object's field and then assigns Nothing to its parameter. The outer procedure records that its local parameter is Nothing after the nested call. The caller must still hold the original object and observe the shared field incremented from 41 to 42. This distinguishes shared object-instance mutation from isolated ByVal reference-slot rebinding.
 
 ## Verification
 
