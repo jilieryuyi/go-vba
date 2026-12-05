@@ -131,3 +131,8 @@ The public package provides `DescribeHostArgumentTransactionSet` for adapter-sid
 - A mismatch rejects the complete set; callers must not begin a partial transaction.
 
 The helper returns validated descriptors only. It does not call `Begin`, read Host values, or change `Session` invocation behavior. The caller remains responsible for passing the complete descriptor location set to one coordinator `Begin` call.
+
+
+## 14. Canonical location validation
+
+A descriptor is normalized through `NewHostArgumentLocation` before it is returned. This ensures that descriptor implementations cannot bypass the public location constructor by returning a zero-value location or an identity containing only whitespace. Leading/trailing whitespace is removed before the descriptor is used for batch deduplication or passed to a coordinator.
