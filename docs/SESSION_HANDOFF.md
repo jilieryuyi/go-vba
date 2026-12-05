@@ -1,3 +1,14 @@
+## 2026-12-05 — Resume label abandons pending loop recovery
+
+- Audited the procedure execution boundary in `context.go`: procedure calls snapshot and restore `resumeContinuation`, `resumeRetryContinuation`, `resumeLoopContinuation`, handler state, execution depth, and caller environments in a deferred unwind. No production change was made to this already-scoped boundary.
+- Audited Resume dispatch: a valid named Resume target is resolved before recovery state is consumed; once valid, all pending statement/retry/loop continuations are detached, the program counter jumps to the target, and the handler is deactivated. This is the intended abandon-and-jump behavior.
+- Added `TestValidResumeLabelDiscardsPendingLoopRecoveryState`, complementing `TestInvalidResumeLabelPreservesPendingRecoveryState`. It asserts a valid Resume label clears all three continuation channels, does not invoke the loop continuation, and deactivates the handler.
+- Test commit: `ae7ecd4`.
+- Validation remains unconfirmed: Actions has repeatedly failed before exposing any job steps/logs, and no local Go test execution is available in this session.
+- Next: add procedure-frame regression coverage proving a callee's temporary loop continuation cannot overwrite a caller's pending continuation; then pursue actionable CI diagnostics and only refactor continuations after the behavior is pinned.
+
+---
+
 ## 2026-12-05 — Resume Next with nested loop exits
 
 - Added `TestNestedForEachResumeNextHonorsInnerExitFor`: repeated faults in nested For Each loops use Resume Next, then the resumed tail reaches the inner Exit For. Assertions cover four visits/handler entries across two outer items, skipped division results, and continuation cleanup.
