@@ -3869,3 +3869,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Run focused Host transaction tests and the full Go 1.23 suite on a functioning runner.
 
 - [x] Add end-to-end coverage for adapter Commit errors wrapping ErrHostArgumentCommitOutcomeUnknown; preserve the sentinel and adapter cause without Rollback.
+
+
+## 2026-12-06 — Validate every Host transaction coordinator descriptor
+
+- [x] Validate the actual Identity() returned by every descriptor's coordinator, rather than trusting only the first descriptor plus later CoordinatorID strings.
+- [x] Add a regression where the second ByRef descriptor claims the first coordinator ID while its coordinator reports a different identity; reject it before Begin.
+- [ ] Execute focused and full Go tests on a functioning runner.
