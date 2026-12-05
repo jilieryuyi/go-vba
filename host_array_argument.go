@@ -92,9 +92,14 @@ func (m HostArrayArgumentMetadata) ValidateValue(value Value) error {
 			return fmt.Errorf("govba: Host array value element identity does not match metadata")
 		}
 	}
-	defaultsEqual, compareErr := m.ElementDefault.inner.Equal(actualDefault)
-	if compareErr != nil || !defaultsEqual {
-		return fmt.Errorf("govba: Host array value element default does not match metadata")
+	// Scalar defaults are part of the declaration contract. Object and UDT
+	// defaults are reference/declaration values and are validated through
+	// their type identity above rather than Variant.Equal.
+	if actualDefault.Kind() != runtime.UserDefinedKind && actualDefault.Kind() != runtime.ObjectKind {
+		defaultsEqual, compareErr := m.ElementDefault.inner.Equal(actualDefault)
+		if compareErr != nil || !defaultsEqual {
+			return fmt.Errorf("govba: Host array value element default does not match metadata")
+		}
 	}
 	return nil
 }
