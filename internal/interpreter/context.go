@@ -2796,12 +2796,9 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 	}
 	switch node := statement.(type) {
 	case *ast.BlockStatement:
-		for _, child := range node.Statements {
-			if err := c.ExecuteStatement(child); err != nil {
-				return err
-			}
-		}
-		return nil
+		// Run synthetic continuation blocks through Execute so failures inside
+		// a resumed tail preserve their own remaining statements while unwinding.
+		return c.Execute(node.Statements)
 	case *ast.ExpressionStatement:
 		if member, ok := node.Expression.(*ast.MemberExpression); ok && member != nil {
 			_, err := c.evaluateCall(&ast.CallExpression{Callee: member})
