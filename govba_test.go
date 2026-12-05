@@ -1064,3 +1064,47 @@ End Sub`
 		t.Fatalf("lease counts after failed rollback = %d/%d/%d; want 0/0/0", first.leases, second.leases, third.leases)
 	}
 }
+
+
+type publicLeaseReleaseFailureCell struct {
+	value Value
+	releases int
+}
+
+func (r *publicLeaseReleaseFailureCell) Read() (Value, error) { return r.value.Clone(), nil }
+func (r *publicLeaseReleaseFailureCell) Write(value Value) error {
+	r.value = value.Clone()
+	return nil
+}
+func (r *publicLeaseReleaseFailureCell) AcquireArgumentLease() (func() error, error) {
+	return func() error {
+		r.releases++
+		return errors.New("simulated Host lease release failure")
+	}, nil
+}
+
+func TestPublicSessionExposesHostLeaseReleaseError(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Increment(ByRef amount As Long)
+    amount = amount + 1
+End Sub`
+	if err := session.RegisterModule("LeaseReleaseErrorCalls", source); err != nil { t.Fatal(err) }
+	cell := &publicLeaseReleaseFailureCell{value: Long(8)}
+	_, _, err := session.InvokePublicProcedureWithHostArguments(
+		"LeaseReleaseErrorCalls", "Increment",
+		[]HostProcedureArgument{{Name: "amount", Value: Long(8), Reference: cell}},
+	)
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &releaseErr) {
+		t.Fatalf("invocation error = %v; want *HostArgumentLeaseReleaseError", err)
+	}
+	if !releaseErr.WritesCommitted {
+		t.Fatal("WritesCommitted = false; want true because Host write completed before lease release")
+	}
+	if cell.releases != 1 {
+		t.Fatalf("lease release count = %d; want 1", cell.releases)
+	}
+	if got, valueErr := cell.value.Int64(); valueErr != nil || got != 9 {
+		t.Fatalf("Host value after release failure = %d, err=%v; want committed value 9", got, valueErr)
+	}
+}
