@@ -11960,3 +11960,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Follow-up regression commit `5ffee33e`: distinct UDT declarations sharing one Host ByRef identity are rejected before Host callbacks.
 
 - Added `TestHostProcedureEquivalentArrayAliasesUseSemanticRank` (`73ef0135`): two independently parsed one-dimensional array parameter declarations with separate bound AST nodes but matching Host metadata must be accepted, with only the canonical first Host snapshot read.
+
+- Added `TestHostProcedureUDTAliasesAcceptSameDeclarationIdentity` (`7d452e0c`): two ByRef parameters referring to the same module-local UDT declaration may share one Host storage identity, with the canonical wrapper sampled once. This complements the distinct-UDT rejection regression.
