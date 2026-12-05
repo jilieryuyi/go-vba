@@ -4,7 +4,7 @@
 - The test cancels deterministically during transaction Stage, after the VBA procedure has run and its ByRef value has been staged but before Commit. It verifies the invocation returns `context.Canceled`, Host value/version remain unchanged, and lifecycle is exactly Begin=1, Commit=0, Rollback=1, Close=1.
 - The adapter test also verifies Rollback receives a cancellation-detached context, so cleanup remains possible after caller cancellation.
 - Code/test commit: `a7527dec721143314800dc2b33b12e6b6330ad2e`.
-- No workflow run was returned yet for this push. The prior Go 1.23 Run #6997 and its rerun both failed without job steps/logs; no source-level diagnosis or successful test result is available. This test is committed but **unverified**.
+- GitHub Actions Run #7002 (ID `47487585676`) for this commit concluded `failure`; its Go 1.23 job has `steps: null` and `logs_url: null`, so no compiler/test diagnostics are available. A failed-job rerun has been requested. The prior Run #6997 showed the same no-steps/no-logs failure pattern. This is not evidence of a source-level failure or a passing test. No local Go toolchain result is available; this test is committed but **unverified**.
 - Next: obtain a functioning Go 1.23 run, then add Commit-boundary cancellation semantics and verify unknown Commit outcomes are never retried.
 
 ---
