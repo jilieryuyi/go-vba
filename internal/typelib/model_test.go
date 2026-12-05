@@ -137,6 +137,27 @@ func TestLibraryValidateRejectsInvalidAutomationMetadata(t *testing.T) {
 			want: "invalid direction",
 		},
 		{
+			name: "multiple retval parameters",
+			edit: func(library *Library) {
+				first := library.Types[0].Members[0].Parameters[0]
+				first.Direction = DirectionOut
+				first.IsRetval = true
+				second := first
+				second.Name = "secondResult"
+				library.Types[0].Members[0].Parameters = []Parameter{first, second}
+			},
+			want: "more than one retval",
+		},
+		{
+			name: "retval must be required out",
+			edit: func(library *Library) {
+				parameter := &library.Types[0].Members[0].Parameters[0]
+				parameter.Direction = DirectionInOut
+				parameter.IsRetval = true
+			},
+			want: "required [out]",
+		},
+		{
 			name: "retval and lcid",
 			edit: func(library *Library) {
 				parameter := &library.Types[0].Members[0].Parameters[0]
