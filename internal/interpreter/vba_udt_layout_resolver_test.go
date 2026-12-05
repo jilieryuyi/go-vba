@@ -366,3 +366,24 @@ func TestRegisterAndResolveSameNamedPrivateUDTLayoutsByIdentity(t *testing.T) {
 		t.Fatal("layout lookup accepted an unregistered declaration identity")
 	}
 }
+func TestBuildVBAUDTLayoutUsesLongStorageForEnumFieldsAndArrays(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	module := &ast.Module{Name: "EnumStorage", Declarations: []ast.Declaration{
+		&ast.EnumDeclaration{Name: "Status", Access: ast.PrivateAccess, Members: []*ast.EnumMember{{Name: "Ready"}, {Name: "Done"}}},
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			udtField("Current", "Status"),
+			{Name: "History", Type: udtType("Status"), IsArray: true, Dimensions: []*ast.ArrayBound{{Upper: resolverInteger("2")}}},
+		}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	profile := VBAUDTLayoutProfile{StructAlignment: 4, FieldAlignment: map[runtime.Kind]int{runtime.LongKind: 4}}
+	layout, err := ctx.BuildVBAUDTLayout("EnumStorage", "Record", profile)
+	if err != nil { t.Fatal(err) }
+	if layout.Fields[0].Kind != runtime.LongKind || layout.Fields[0].Size != 4 {
+		t.Fatalf("Enum scalar storage = %s/%d, want Long/4", layout.Fields[0].Kind, layout.Fields[0].Size)
+	}
+	if layout.Fields[1].Kind != runtime.ArrayKind || layout.Fields[1].ElementKind != runtime.LongKind || layout.Fields[1].Size != 12 {
+		t.Fatalf("Enum array storage = %#v, want three Long elements (12 bytes)", layout.Fields[1])
+	}
+	if layout.Size != 16 { t.Fatalf("record size = %d, want 16", layout.Size) }
+}
