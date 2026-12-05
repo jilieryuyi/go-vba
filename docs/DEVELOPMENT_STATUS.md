@@ -1,3 +1,9 @@
+## 2026-12-06 — Optional-default nested-call CI follow-up
+
+- Actions runs `47541087061`, `47541105539`, and `47541125181` all failed before runner allocation: both jobs show `runner_id=0`, empty runner names, and no steps.
+- The nested-module integration test has been committed but was not executed by CI. Do not interpret these runs as a Go test or compiler failure, and do not claim a pass.
+- Evidence and test scope: `DEVLOG_2026-12-06_OPTIONAL_DEFAULT_NESTED_MODULE_CALL.md`.
+
 ## 2026-12-06 — Nested module calls inside Optional defaults
 
 - Added an integration test proving that an omitted Optional default resumes in its declaring module after invoking a procedure in another standard module.
