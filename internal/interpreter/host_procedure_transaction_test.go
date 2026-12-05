@@ -1576,6 +1576,7 @@ func (c *atomicHostTransactionCoordinator) Begin(ctx context.Context, domain str
 	if domain != "workbook-1" { return nil, fmt.Errorf("unexpected domain %q", domain) }
 	c.contextValues = append(c.contextValues, ctx.Value(hostTransactionContextKey{}))
 	c.beginCalls++
+	if c.versions == nil { c.versions = make(map[string]uint64) }
 	staged := make(map[string]runtime.Variant)
 	allowed := make(map[string]bool)
 	c.lastLocations = c.lastLocations[:0]
@@ -1734,7 +1735,6 @@ func TestHostProcedureRejectsCommitWhenHostLocationChangesAfterSnapshot(t *testi
 		},
 	}
 	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
-	conflictValue := errors.New("transaction conflict")
 	coordinator := &atomicHostTransactionCoordinator{
 		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
 		versions: map[string]uint64{"cell-A1": 1},
@@ -1755,7 +1755,6 @@ func TestHostProcedureRejectsCommitWhenHostLocationChangesAfterSnapshot(t *testi
 	if err == nil || !strings.Contains(err.Error(), "transaction conflict") {
 		t.Fatalf("invoke error = %v, want transaction conflict", err)
 	}
-	if errors.Is(err, conflictValue) { t.Fatal("unexpected sentinel match") }
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 99 {
 		t.Fatalf("Host value after conflict = %d, want competing writer value 99", got)
 	}
