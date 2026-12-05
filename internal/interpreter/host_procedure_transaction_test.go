@@ -1587,8 +1587,16 @@ func (c *atomicHostTransactionCoordinator) Begin(ctx context.Context, domain str
 		c.lastHandles = append(c.lastHandles, location.Handle)
 	}
 	snapshotVersions := make(map[string]uint64, len(allowed))
-	for identity := range allowed { snapshotVersions[identity] = c.versions[identity] }
-	tx := &atomicHostTransaction{owner:c, allowed:allowed, staged:staged, stagedArrays:make(map[string]runtime.Variant), stagedArrayMetadata:make(map[string]runtime.ArrayArgumentMetadata), snapshotVersions:snapshotVersions}
+	snapshotValues := make(map[string]runtime.Variant, len(allowed))
+	snapshotArrays := make(map[string]runtime.Variant, len(allowed))
+	snapshotMetadata := make(map[string]runtime.ArrayArgumentMetadata, len(allowed))
+	for identity := range allowed {
+		snapshotVersions[identity] = c.versions[identity]
+		if value, ok := c.values[identity]; ok { snapshotValues[identity] = value.Clone() }
+		if value, ok := c.arrayValues[identity]; ok { snapshotArrays[identity] = value.Clone() }
+		if metadata, ok := c.arrayMetadata[identity]; ok { snapshotMetadata[identity] = metadata.Clone() }
+	}
+	tx := &atomicHostTransaction{owner:c, allowed:allowed, staged:staged, stagedArrays:make(map[string]runtime.Variant), stagedArrayMetadata:make(map[string]runtime.ArrayArgumentMetadata), snapshotVersions:snapshotVersions, snapshotValues:snapshotValues, snapshotArrays:snapshotArrays, snapshotMetadata:snapshotMetadata}
 	if c.beginErr != nil {
 		if c.returnTransactionOnBeginError {
 			return tx, c.beginErr
@@ -1601,6 +1609,9 @@ func (c *atomicHostTransactionCoordinator) Begin(ctx context.Context, domain str
 type atomicHostTransaction struct {
 	owner *atomicHostTransactionCoordinator
 	snapshotVersions map[string]uint64
+	snapshotValues map[string]runtime.Variant
+	snapshotArrays map[string]runtime.Variant
+	snapshotMetadata map[string]runtime.ArrayArgumentMetadata
 	allowed map[string]bool
 	staged map[string]runtime.Variant
 	stagedArrays map[string]runtime.Variant
@@ -1612,7 +1623,8 @@ func (tx *atomicHostTransaction) Read(ctx context.Context, location runtime.Host
 	if tx.owner.readErr != nil { return runtime.Variant{}, tx.owner.readErr }
 	if !tx.allowed[location.Identity] { return runtime.Variant{}, fmt.Errorf("undeclared location %q", location.Identity) }
 	if value, ok := tx.staged[location.Identity]; ok { return value.Clone(), nil }
-	return tx.owner.values[location.Identity].Clone(), nil
+	if value, ok := tx.snapshotValues[location.Identity]; ok { return value.Clone(), nil }
+	return runtime.Variant{}, nil
 }
 func (tx *atomicHostTransaction) Stage(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
 	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
@@ -1626,7 +1638,11 @@ func (tx *atomicHostTransaction) ReadArray(_ context.Context, location runtime.H
 	if tx.owner.panicReadArray { panic("read array exploded") }
 	if !tx.allowed[location.Identity] { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("undeclared location %q", location.Identity) }
 	if tx.owner.readArrayErr != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, tx.owner.readArrayErr }
-	return tx.owner.arrayValues[location.Identity].Clone(), tx.owner.arrayMetadata[location.Identity].Clone(), nil
+	value, valueOK := tx.snapshotArrays[location.Identity]
+	metadata, metadataOK := tx.snapshotMetadata[location.Identity]
+	if !valueOK { value = runtime.Empty() }
+	if !metadataOK { metadata = runtime.ArrayArgumentMetadata{} }
+	return value.Clone(), metadata.Clone(), nil
 }
 func (tx *atomicHostTransaction) StageArray(_ context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
 	if tx.owner.panicStageArray { panic("stage array exploded") }
@@ -1720,6 +1736,68 @@ func TestHostProcedureCoordinatorTransactionDoesNotAcquireDuplicateHostLease(t *
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
 		t.Fatalf("committed Host value = %d, want 11", got)
 	}
+}
+
+func TestAtomicHostTransactionUsesBeginSnapshotAndReadYourWrites(t *testing.T) {
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
+		versions: map[string]uint64{"cell-A1": 1},
+	}
+	location := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"}
+	raw, err := coordinator.Begin(context.Background(), "workbook-1", []runtime.HostArgumentTransactionLocation{location})
+	if err != nil { t.Fatal(err) }
+	tx := raw.(*atomicHostTransaction)
+	coordinator.values["cell-A1"] = runtime.Long(99)
+	coordinator.versions["cell-A1"]++
+	got, err := tx.Read(context.Background(), location)
+	if err != nil { t.Fatal(err) }
+	if number, _ := got.Int64(); number != 10 { t.Fatalf("snapshot Read = %v, want 10", got) }
+	if err := tx.Stage(context.Background(), location, runtime.Long(11)); err != nil { t.Fatal(err) }
+	got, err = tx.Read(context.Background(), location)
+	if err != nil { t.Fatal(err) }
+	if number, _ := got.Int64(); number != 11 { t.Fatalf("read-your-writes = %v, want 11", got) }
+}
+
+func TestAtomicHostTransactionConflictDoesNotPartiallyPublishScalarAndArray(t *testing.T) {
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{0}, runtime.Long(7)); err != nil { t.Fatal(err) }
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}}}
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"scalar": runtime.Long(1)},
+		arrayValues: map[string]runtime.Variant{"array": array.Clone()},
+		arrayMetadata: map[string]runtime.ArrayArgumentMetadata{"array": metadata.Clone()},
+		versions: map[string]uint64{"scalar": 1, "array": 1},
+	}
+	locations := []runtime.HostArgumentTransactionLocation{
+		{Identity: "scalar", Handle: "scalar-handle"},
+		{Identity: "array", Handle: "array-handle"},
+	}
+	raw, err := coordinator.Begin(context.Background(), "workbook-1", locations)
+	if err != nil { t.Fatal(err) }
+	tx := raw.(*atomicHostTransaction)
+	if err := tx.Stage(context.Background(), locations[0], runtime.Long(2)); err != nil { t.Fatal(err) }
+	changedArray, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 2}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := changedArray.SetArrayAt([]int64{-1}, runtime.Long(88)); err != nil { t.Fatal(err) }
+	changedMetadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: []runtime.ArrayBound{{Lower: -1, Upper: 2}}}
+	if err := tx.StageArray(context.Background(), locations[1], changedArray, changedMetadata); err != nil { t.Fatal(err) }
+	coordinator.values["scalar"] = runtime.Long(50)
+	coordinator.versions["scalar"]++
+	if err := tx.Commit(context.Background()); err == nil || !strings.Contains(err.Error(), "transaction conflict") {
+		t.Fatalf("Commit error = %v, want conflict", err)
+	}
+	if got, _ := coordinator.values["scalar"].Int64(); got != 50 { t.Fatalf("scalar = %d, want competing value 50", got) }
+	gotBounds, err := coordinator.arrayValues["array"].ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	wantBounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	if !reflect.DeepEqual(gotBounds, wantBounds) { t.Fatalf("array bounds = %#v, want original %#v", gotBounds, wantBounds) }
+	if !reflect.DeepEqual(coordinator.arrayMetadata["array"].Bounds, wantBounds) {
+		t.Fatalf("array metadata bounds = %#v, want original %#v", coordinator.arrayMetadata["array"].Bounds, wantBounds)
+	}
+	value, err := coordinator.arrayValues["array"].ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	if number, _ := value.Int64(); number != 7 { t.Fatalf("array value = %v, want original 7", value) }
 }
 
 func TestHostProcedureRejectsCommitWhenHostLocationChangesAfterSnapshot(t *testing.T) {
