@@ -1,3 +1,9 @@
+## 2026-12-05 — IDispatch ByRef identity and synchronization safeguards
+
+- Hardened ByRef dispatch reference acquisition against concurrent Close, preserved the original object wrapper when COM returns the unchanged pointer, and made pointer ownership transfer one-shot to prevent repeated Sync from turning a valid object into Nothing.
+- Failed writeback cleanup now avoids closing the caller's original wrapper when the COM pointer was unchanged.
+- Commits: `5ee24708`, `71f168f8`, `1d9ef427`, `753bb820`, `3b4aaebc`.
+
 ## 2026-12-05 — Native IDispatch ByRef concurrency hardening
 
 - Added `NativeAutomationDispatchReference.AddRefPointer`, performing closed-state validation and AddRef under the same mutex as Close. Native ByRef marshalling now uses this method to avoid a pointer-release race between reading Pointer() and acquiring the temporary COM reference.
