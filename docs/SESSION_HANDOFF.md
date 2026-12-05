@@ -1,3 +1,14 @@
+## 2026-12-05 — Property accessor semantic validation
+
+- Direct semantic binding now accepts only Property Get, Property Put, and Property PutRef for property members; unknown values no longer slip through when callers bypass Type Library snapshot validation.
+- Put/PutRef must expose a source-level assigned-value parameter after excluding hidden LCID/retval slots. ParamArray cannot occupy that value slot. Property Get may remain parameterless.
+- Regression coverage includes invalid invoke kind, missing setter value slot, ParamArray misuse, and all three supported accessor kinds.
+- Commits: `67bc3ab679d305cb9936a2e80db94194468dab9f`, `472f9aeb845edeb138661e4dbc77902f1bd0a470`.
+- Not test-verified. Continue to distinguish code committed from code verified until CI reaches an allocated runner.
+- Next: test accessor registration and full Let/Set execution paths, especially indexed/default properties.
+
+---
+
 ## 2026-12-05 — Property accessor lookup API
 
 - Added `FindMemberByInvokeKind` and `FindPropertyAccessors` to the Type Library model so Automation Property Get/Put/PutRef accessors sharing a source-level name can be resolved independently.
