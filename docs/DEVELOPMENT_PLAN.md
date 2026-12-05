@@ -3431,3 +3431,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Update regression coverage for graph mutation and missing dependency nodes.
 - [ ] Obtain successful CI execution for formatting, compilation, focused tests, full suite, race, and vet.
 - Next: add graph-backed cross-library alias/property accessor fixtures; harden graph traversal for very deep dependency chains.
+
+
+## 2026-12-05 — Transitive alias validation and graph mutation regressions
+
+- [x] Add a three-library fixture where a root member type resolves through an external alias in a middle library to an interface in a transitive dependency.
+- [x] Verify each transitive dependency is loaded exactly once while constructing the graph and graph-backed validation reuses the captured closure.
+- [x] Add graph mutation tests for dependency-first order corruption and missing ordered nodes.
+- [ ] Verify Go formatting, compilation, focused/full tests, race, and vet on a functioning runner.
+- Next: add Property Get/Let/Set cross-library identity fixtures and convert dependency traversal to an explicit stack to avoid recursion-depth sensitivity.
