@@ -28,3 +28,12 @@ The dispatch boundary now rejects two malformed argument shapes before handing d
 - Variadic values are accepted only for ParamArray parameters. ParamArray omission is represented by an empty variadic list, not Missing.
 
 Focused tests cover all four cases, including the valid Optional Missing path. These are contract-level changes; CI execution is still required before claiming they pass.
+
+
+## Follow-up — named arguments and property setter value slot
+
+Semantic argument binding now records whether each supplied parameter originated from a named VBA argument. The runtime-neutral dispatch descriptor preserves that bit together with the parameter name, allowing a platform adapter to resolve named DISPIDs without guessing from the final parameter order.
+
+For PropertyPut and PropertyPutRef, the final visible parameter (excluding reserved LCID/retval slots) is marked as the assigned property value. The runtime exposes the Automation reserved DISPID_PROPERTYPUT value (-3), so a COM adapter can encode that argument correctly.
+
+Coverage includes named source arguments in semantic binding, preservation through dispatch projection, and property setters with index arguments plus the assigned value. This is metadata preparation; actual COM DISPPARAMS packing and Windows integration remain open.
