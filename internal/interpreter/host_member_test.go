@@ -1494,7 +1494,7 @@ func TestExternalOutDispatchUsesCallerDeclaredTypeOnWriteback(t *testing.T) {
 			symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
 			if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register external member: %v", err) }
 			if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
-			if err := ctx.DeclareVariable("result", runtime.Long(7)); err != nil { t.Fatal(err) }
+			if err := ctx.Variables.DeclareTyped("result", runtime.Long(7), runtime.LongKind, false); err != nil { t.Fatal(err) }
 			_, err := ctx.Evaluate(parseExpressionForContext("host.Fill(result)"))
 			if (err != nil) != tc.wantError { t.Fatalf("dispatch error = %v, wantError %v", err, tc.wantError) }
 			if !host.observedEmptyInput { t.Fatal("adapter did not receive Empty [out] input with a live caller reference") }
