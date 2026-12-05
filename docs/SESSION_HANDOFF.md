@@ -1,3 +1,13 @@
+## 2026-12-06 — Class Optional default Private-helper resolution
+
+- Added `TestClassOptionalDefaultCanCallPrivateHelperInDeclaringClass` in `internal/interpreter/class_optional_default_helper_integration_test.go`.
+- The class's Private `GetSeed` returns 40; the caller standard module has a same-named `GetSeed` returning 7. The class method's omitted Optional default calls `GetSeed() + 2`; expected value 42 checks class-instance scope and Private helper access.
+- Test commit: `399d3cc3`; development plan/status and a focused devlog were updated.
+- Latest code Actions run `47543616201` failed with both jobs returning no steps or logs. No local Go test was run. Treat as unverified, not as a source failure or a pass.
+- Compatibility caveat: this is an internal scope-isolation probe; verify VBA's constant-expression restrictions before claiming arbitrary function calls are legal Optional defaults.
+
+---
+
 ## 2026-12-06 — Qualified module Optional default integration
 
 - Added `TestQualifiedModuleOptionalDefaultUsesDeclaringModuleDuringRealCall`.
