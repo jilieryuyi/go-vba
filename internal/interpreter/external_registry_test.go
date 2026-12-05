@@ -2814,3 +2814,48 @@ func TestExternalNamedWriteOnlyPropertyUsesMatchingSetterWithoutGetter(t *testin
 		t.Fatalf("Property Set object identity = %p, err=%v; want %p", got, err, child)
 	}
 }
+
+
+func TestExternalNamedIndexedSetterBindsNamedAndOptionalArguments(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{NAMED-INDEXED-OPTIONAL-SETTER}", Version: "1.0", LCID: "0"},
+		Name: "NamedIndexedOptionalSetter",
+		Types: []typelib.Type{{Name: "IWriteOnlyProperty", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+				Parameters: []typelib.Parameter{
+					{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+					{Name: "locale", Type: "Variant", Direction: typelib.DirectionIn, Optional: true},
+					{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+				}},
+		}}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+	host := &writeOnlyPropertyHost{}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+
+	for _, source := range []string{
+		"widget.Item(index:=9) = 11",
+		"widget.Item(10) = 12",
+	} {
+		if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+			t.Fatalf("execute %q: %v", source, err)
+		}
+	}
+	if len(host.requests) != 2 { t.Fatalf("dispatch count = %d, want 2", len(host.requests)) }
+	for i, want := range []struct{ index, value int64 }{{9, 11}, {10, 12}} {
+		request := host.requests[i]
+		if request.MemberName != "Item" || request.InvokeKind != runtime.DispatchInvokePropertyPut || len(request.Arguments) != 3 {
+			t.Fatalf("dispatch %d = %#v", i, request)
+		}
+		if got, _ := request.Arguments[0].Value.Int64(); got != want.index {
+			t.Fatalf("dispatch %d index = %d, want %d", i, got, want.index)
+		}
+		if request.Arguments[1].Value.Kind() != runtime.MissingKind {
+			t.Fatalf("dispatch %d omitted Optional locale kind = %s, want Missing", i, request.Arguments[1].Value.Kind())
+		}
+		if got, _ := request.Arguments[2].Value.Int64(); got != want.value {
+			t.Fatalf("dispatch %d assigned value = %d, want %d", i, got, want.value)
+		}
+	}
+}
