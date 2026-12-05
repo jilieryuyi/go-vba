@@ -10713,3 +10713,7 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added interpreter dispatch for UDT values: resolve the destination storage cell, resolve explicit layouts by declaration identity, invoke `LSetVBAUDTValue`, and write the updated destination back. This path deliberately errors for non-UDT values for now; fixed-length String LSet is not implemented yet.
 - Added parser tests for identifier and member-expression forms, plus an interpreter integration test that parses and executes VBA source and checks byte reinterpretation and destination identity preservation.
 - Commits: AST `fcd5641`, parser `1c0108c`, parser tests `98bf272`, interpreter `781e2d8`, execution test `c228e8b`. Test execution remains unverified until CI supplies usable step/log data.
+
+### CI evidence for source-level UDT LSet
+
+- Push workflow run `47535891112` (run 8112) concluded failure. Both Go 1.23 jobs returned `steps: null` and `logs_url: null`; the available evidence does not reveal whether compilation or tests ran. Do not interpret this as a confirmed code/test failure or a passing test result.
