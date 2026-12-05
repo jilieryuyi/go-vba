@@ -185,3 +185,21 @@ func TestImportLibraryRejectsNonInterfaceImplementedTarget(t *testing.T) {
 		t.Fatalf("validation error = %v, want non-interface target error", err)
 	}
 }
+
+
+func TestImportLibraryRejectsUnknownImplTypeFlags(t *testing.T) {
+	_, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{UNKNOWN-FLAG}", Version: "1", LCID: "0"},
+		Name: "UnknownFlags",
+		Types: []TypeDescriptor{{
+			Name: "Widget", Kind: KindCoClass,
+			ImplementedTypes: []ImplementedTypeDescriptor{{
+				Reference: TypeReference{Name: "IWidget"},
+				Flags: 0x10,
+			}},
+		}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "unknown IMPLTYPEFLAGS") {
+		t.Fatalf("error = %v, want unknown implementation flags error", err)
+	}
+}
