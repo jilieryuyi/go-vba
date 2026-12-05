@@ -9562,3 +9562,11 @@
 - Added regression coverage for direct Enum arrays and nested arrays of Enum values, including rejection of untagged/foreign declarations and acceptance of matching identities.
 - CI has continued to report failures without usable step logs; no passing test result is claimed.
 - Compatibility detail: direct numeric Long assignment to an Enum array remains supported and now inherits the array's Enum identity; foreign tagged Enum identities are rejected.
+
+## 2026-12-05 — Recursive declared-value coercion
+
+- Added a recursive assignment coercion path for declared UDT, array, Enum, Object/Nothing, and scalar values.
+- SetArrayAt now applies recursive coercion to nested typed arrays, rather than validating only declaration identities and allowing invalid leaf values through.
+- SetField now applies the same coercion to UDT and array-valued fields, including nested array leaves and scalar field conversion.
+- Added tests for nested numeric-string conversion, rejection of non-convertible nested elements without mutation, and UDT field coercion.
+- CI has not yet reported a passing run for this change; local Go tests were not executed in this environment.
