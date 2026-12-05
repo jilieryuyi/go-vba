@@ -100,13 +100,14 @@ func (value *NativeAutomationBSTR) Close() error {
 	if value == nil {
 		return nil
 	}
-	if err := procSysFreeString.Find(); err != nil {
-		return err
-	}
 	value.mu.Lock()
 	if value.done {
 		value.mu.Unlock()
 		return nil
+	}
+	if err := procSysFreeString.Find(); err != nil {
+		value.mu.Unlock()
+		return err
 	}
 	ptr := value.ptr
 	value.ptr = 0
