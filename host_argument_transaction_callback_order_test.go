@@ -498,3 +498,98 @@ End Sub`
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+
+type invalidArrayStorageIdentityReference struct {
+	*orderedArrayReference
+	storageIdentity string
+}
+
+func (r *invalidArrayStorageIdentityReference) ArgumentReferenceIdentity() string {
+	return r.location.Identity()
+}
+
+func (r *invalidArrayStorageIdentityReference) ArrayStorageIdentity() string {
+	return r.storageIdentity
+}
+
+func TestExternalSessionRejectsInvalidArrayStorageIdentityBeforeTransaction(t *testing.T) {
+	for _, testCase := range []struct {
+		name             string
+		storageIdentity  string
+	}{
+		{name: "empty"},
+		{name: "mismatch", storageIdentity: "doc:array:OTHER"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			bounds := []govba.ArrayBound{{Lower: 0, Upper: 0}}
+			arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := arrayValue.SetArrayAt([]int64{0}, govba.Long(31)); err != nil {
+				t.Fatal(err)
+			}
+			store := &conformanceStore{
+				versions: map[string]uint64{"doc:array:D1": 7},
+				arrayValues: map[string]govba.Value{"doc:array:D1": arrayValue},
+				arrayMetadata: map[string]govba.HostArrayArgumentMetadata{
+					"doc:array:D1": {ElementDefault: govba.Long(0), Bounds: bounds},
+				},
+			}
+			events := make([]string, 0, 4)
+			coordinator := &orderedCoordinator{inner: &conformanceCoordinator{store: store}, events: &events}
+			location, err := govba.NewHostArgumentLocation("doc:array:D1", "opaque-array-D1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			base := &conformanceArrayReference{
+				conformanceReference: &conformanceReference{
+					coordinator: coordinator.inner,
+					domain: "document-1",
+					location: location,
+				},
+				metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+			}
+			reference := &invalidArrayStorageIdentityReference{
+				orderedArrayReference: &orderedArrayReference{
+					conformanceArrayReference: base,
+					coordinator: coordinator,
+				},
+				storageIdentity: testCase.storageIdentity,
+			}
+
+			session := govba.NewSession()
+			source := `Public Sub TouchArray(ByRef values() As Long)
+    values(0) = 99
+End Sub`
+			if err := session.RegisterModule("InvalidArrayIdentity", source); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "InvalidArrayIdentity", "TouchArray", []govba.HostProcedureArgument{
+				{Value: govba.Empty(), Reference: reference},
+			})
+			if err == nil {
+				t.Fatal("invocation succeeded with invalid array storage identity")
+			}
+			if len(events) != 0 {
+				t.Fatalf("adapter callbacks before identity rejection = %#v, want none", events)
+			}
+
+			store.mu.Lock()
+			defer store.mu.Unlock()
+			element, readErr := store.arrayValues["doc:array:D1"].ArrayAt([]int64{0})
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			value, _ := element.Int64()
+			if value != 31 || store.versions["doc:array:D1"] != 7 {
+				t.Fatalf("Host array changed after preflight rejection: value=%d version=%d", value, store.versions["doc:array:D1"])
+			}
+			if store.beginCalls != 0 || store.commitCalls != 0 || store.rollbackCalls != 0 || store.closeCalls != 0 {
+				t.Fatalf("transaction lifecycle after preflight rejection = Begin:%d Commit:%d Rollback:%d Close:%d, want all zero",
+					store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+			}
+		})
+	}
+}
