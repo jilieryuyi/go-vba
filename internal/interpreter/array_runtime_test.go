@@ -690,6 +690,16 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 					},
 				},
 			},
+			&ast.ProcedureDeclaration{
+				Name: "ForwardSecond",
+				Kind: ast.SubProcedure,
+				Parameters: []*ast.Parameter{{
+					Name: "forwarded",
+					Passing: ast.ByRef,
+					Type: &ast.TypeReference{Name: "Record"},
+				}},
+				Body: parseStatementsForContext("SetSecond forwarded"),
+			},
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -719,7 +729,7 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 	if number, _ := value.Int64(); number != 91 {
 		t.Fatalf("record.Values(2) = %v, want 91", value)
 	}
-	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("SetSecond record")); err != nil {
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ForwardSecond record")); err != nil {
 		t.Fatalf("invoke ByRef procedure with explicit indexed UDT field target: %v", err)
 	}
 	value, err = ctx.Evaluate(parseExpressionForContext("record.Values(2)"))
