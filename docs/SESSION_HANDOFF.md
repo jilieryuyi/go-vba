@@ -1,3 +1,13 @@
+## 2026-12-06 — Mixed argument passing for nested fields in UDT array elements
+
+- Added `TestUDTArrayElementNestedFieldMixedByRefAndByVal` in `internal/interpreter/udt_array_element_nested_field_mixed_passing_test.go`.
+- The same `records(0).Payload.Value` is passed twice ByRef and once ByVal. Starting at 3, the caller field is expected to become 8 through the two live aliases; the local ByVal snapshot is expected to become 103 without writing back.
+- Test commit: `426b1abd`; test-state correction: `f95b29ac`; devlog: `docs/devlog/DEVLOG_2026-12-06_UDT_ARRAY_ELEMENT_MIXED_ARGUMENTS.md`.
+- This is regression coverage only. No local Go test execution and no production runtime change are claimed.
+- Next: verify CI, then add whole-UDT ByVal snapshots for array elements and object-valued field identity coverage.
+
+---
+
 ## 2026-12-06 — ByVal UDT nested-field isolation
 
 - Added `TestByValUDTParameterNestedFieldMutationDoesNotWriteBack` in `internal/interpreter/udt_byval_nested_field_isolation_test.go`.
