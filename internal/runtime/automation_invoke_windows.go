@@ -73,7 +73,8 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
         cleanupErr := clearNativeEXCEPINFO(&exception)
         invokeErr := NewAutomationExceptionError(int32(uint32(hr)), info)
         combined := errors.Join(invokeErr, fillErr, copyErr, cleanupErr)
-        if argumentError != 0 {
+        hresult := uint32(hr)
+        if hresult == 0x80020005 || hresult == 0x80020004 {
             return Variant{}, fmt.Errorf("IDispatch::Invoke failed at argument index %d: %w", argumentError, combined)
         }
         return Variant{}, combined
