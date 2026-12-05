@@ -3,6 +3,9 @@ package interpreter
 import (
 	"errors"
 	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestHostArgumentWriteErrorExposesPrimaryAndRollbackCauses(t *testing.T) {
@@ -58,5 +61,33 @@ func TestHostArgumentWriteErrorNilReceiverIsSafe(t *testing.T) {
 	}
 	if got := writeErr.Unwrap(); got != nil {
 		t.Fatalf("nil Unwrap() = %#v, want nil", got)
+	}
+}
+
+func TestHostProcedureUsesSharedDeclarationValidation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostSignatureValidation",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Accept", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Passing: ast.ByVal},
+				{Name: "second", Passing: ast.ByVal},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	state := ctx.modules[normalizeIdentifier("HostSignatureValidation")]
+	decl := state.procedures[normalizeIdentifier("Accept")]
+	// Simulate a malformed/stale declaration entering the Host boundary after
+	// registration. The source and Host invocation paths must reject it alike.
+	decl.Parameters[1].Name = decl.Parameters[0].Name
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+		"HostSignatureValidation", "Accept", nil,
+	)
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("Host invocation error = %v, want ErrUnsupportedArgument", err)
 	}
 }
