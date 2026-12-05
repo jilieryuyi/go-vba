@@ -1437,3 +1437,5 @@ Next:
 - Follow-up commit `5ffee33e`: added `TestHostProcedureUDTAliasesRequireMatchingDeclarationIdentity`; distinct UDT declarations mapped to one Host storage identity must reject before Read/Write.
 
 - Added `TestHostProcedureEquivalentArrayAliasesUseSemanticRank` (`73ef0135`): two independently parsed one-dimensional array parameter declarations with separate bound AST nodes but matching Host metadata must be accepted, with only the canonical first Host snapshot read.
+
+- Added `TestHostProcedureUDTAliasesAcceptSameDeclarationIdentity` (`7d452e0c`): two ByRef parameters referring to the same module-local UDT declaration may share one Host storage identity, with the canonical wrapper sampled once. This complements the distinct-UDT rejection regression.
