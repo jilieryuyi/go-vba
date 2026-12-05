@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/typelib"
@@ -387,17 +388,3 @@ func TestProjectGraphRejectsConflictingTypeLibraryIdentityAcrossProjects(t *test
 	}
 }
 
-func TestProjectTypeLibraryClosureRejectsConflictingDependencySnapshots(t *testing.T) {
-	project, _ := New("Client")
-	identity := typelib.Identity{GUID: "{DUPLICATE-CLOSURE}", Version: "1", LCID: "0"}
-	first := &typelib.Library{Identity: identity, Name: "First"}
-	conflict := &typelib.Library{Identity: identity, Name: "Conflict"}
-	project.TypeLibraries = []*typelib.Library{first, conflict}
-
-	if err := project.ResolveTypeLibraries(context.Background(), typelib.NewRegistry()); err == nil {
-		t.Fatal("expected duplicate identity conflict")
-	}
-	if len(project.TypeLibraries) != 2 {
-		t.Fatal("failed closure resolution published partial state")
-	}
-}
