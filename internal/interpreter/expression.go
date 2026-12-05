@@ -117,23 +117,11 @@ func evaluateExpression(
 		if err != nil {
 			return runtime.Variant{}, err
 		}
-		indices := make([]int64, len(node.Indices))
-		for i, expression := range node.Indices {
-			if expression == nil {
-				return runtime.Variant{}, fmt.Errorf("%w: array subscript %d is nil", ErrUnsupportedExpression, i+1)
-			}
-			value, evalErr := evaluateExpression(expression, resolve, options, call, member)
-			if evalErr != nil {
-				return runtime.Variant{}, evalErr
-			}
-			converted, convertErr := runtime.Convert(value, runtime.LongKind)
-			if convertErr != nil {
-				return runtime.Variant{}, fmt.Errorf("array subscript %d: %w", i+1, convertErr)
-			}
-			indices[i], convertErr = converted.Int64()
-			if convertErr != nil {
-				return runtime.Variant{}, fmt.Errorf("array subscript %d: %w", i+1, convertErr)
-			}
+		indices, err := evaluateArrayIndexExpressions(node.Indices, func(expression ast.Expression) (runtime.Variant, error) {
+			return evaluateExpression(expression, resolve, options, call, member)
+		})
+		if err != nil {
+			return runtime.Variant{}, err
 		}
 		value, err := array.ArrayAt(indices)
 		if err != nil {
