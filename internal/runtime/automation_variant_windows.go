@@ -226,17 +226,26 @@ func NativeAutomationVariantArgSize() uintptr {
 	return unsafe.Sizeof(nativeVARIANTARGLayout{})
 }
 
+const (
+	minOLEDateDay = -657434 // 0100-01-01
+	maxOLEDateDay = 2958465 // 9999-12-31
+)
+
 // automationTimeToOLEDate converts a wall-clock timestamp to an OLE DATE.
-// Dates before the OLE epoch remain unsupported pending negative DATE tests.
+// OLE DATE stores the day offset in the integral part and the time of day in
+// the fractional part. For dates before the epoch, both parts are negative.
 func automationTimeToOLEDate(value time.Time) (float64, error) {
 	year, month, day := value.Date()
 	epoch := time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)
 	date := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
-	if date.Before(epoch) {
-		return 0, fmt.Errorf("OLE DATE before 1899-12-30 is not yet supported")
+	days := date.Unix()/86400 - epoch.Unix()/86400
+	if days < minOLEDateDay || days > maxOLEDateDay {
+		return 0, fmt.Errorf("date %s is outside the OLE DATE range", date.Format("2006-01-02"))
 	}
-	days := float64(date.Unix()/86400 - epoch.Unix()/86400)
 	fraction := float64(value.Hour()*3600+value.Minute()*60+value.Second())/86400 +
 		float64(value.Nanosecond())/86400e9
-	return days + fraction, nil
+	if days < 0 {
+		return float64(days) - fraction, nil
+	}
+	return float64(days) + fraction, nil
 }
