@@ -2470,6 +2470,29 @@ func TestHostProcedureConvertsArrayTransactionPanicsAndStillCleansUp(t *testing.
 }
 
 
+func TestBeginHostArgumentTransactionSortsAndDeduplicatesLocations(t *testing.T) {
+	coordinator := &atomicHostTransactionCoordinator{values: map[string]runtime.Variant{}}
+	descriptors := map[int]runtime.HostArgumentTransactionDescriptor{
+		9: {Coordinator: coordinator, CoordinatorID: coordinator.Identity(), DomainIdentity: "workbook-1", Location: runtime.HostArgumentTransactionLocation{Identity: "cell-Z9", Handle: "handle-z"}},
+		5: {Coordinator: coordinator, CoordinatorID: coordinator.Identity(), DomainIdentity: "workbook-1", Location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "alias-handle-later"}},
+		2: {Coordinator: coordinator, CoordinatorID: coordinator.Identity(), DomainIdentity: "workbook-1", Location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "alias-handle-first"}},
+	}
+	scope, err := beginHostArgumentTransaction(context.Background(), descriptors)
+	if err != nil { t.Fatalf("begin transaction: %v", err) }
+	defer scope.finish(nil)
+	if !reflect.DeepEqual(coordinator.lastLocations, []string{"cell-A1", "cell-Z9"}) {
+		t.Fatalf("Begin locations = %#v, want sorted unique identities [cell-A1 cell-Z9]", coordinator.lastLocations)
+	}
+	if !reflect.DeepEqual(coordinator.lastHandles, []any{"alias-handle-first", "handle-z"}) {
+		t.Fatalf("Begin handles = %#v, want handles selected by lowest input index", coordinator.lastHandles)
+	}
+	for _, index := range []int{2, 5} {
+		if got := scope.locations[index].Handle; got != "alias-handle-first" {
+			t.Errorf("scope location for alias input %d uses handle %v, want canonical first handle", index, got)
+		}
+	}
+}
+
 func TestHostProcedureCanonicalizesDifferentHandlesForAliasedTransactionArguments(t *testing.T) {
 	const moduleName = "HostAtomicAliasedDifferentHandles"
 	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
