@@ -1,3 +1,12 @@
+## 2026-12-05 — Host transaction state machine
+
+- `hostArgumentTransactionScope` now uses explicit Active, CommitAttempted, Committed, RolledBack, and BeginFailed states. The once-only Close guard is separate so closing preserves the terminal outcome.
+- Commit is rejected outside Active; Rollback transitions before invoking adapter code; duplicate Rollback and Close are idempotent. Partial Begin error cleanup uses BeginFailed.
+- Added `TestHostArgumentTransactionScopeEnforcesTerminalStateTransitions`.
+- Tests not yet run locally; confirm Go 1.23 CI actually executes steps.
+
+---
+
 ## 2026-12-05 — Partial Begin failure cleanup
 
 - `beginHostArgumentTransaction` now handles the unusual but legal Go return shape `(nonNilTransaction, err)`: it calls Close exactly once to release partially initialized resources, skips Rollback because Begin did not complete, and preserves the original error while joining Close failure.
