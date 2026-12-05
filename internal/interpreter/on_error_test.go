@@ -2683,3 +2683,46 @@ func TestProcedureExitSignalsCannotEscapeMismatchedProcedureKind(t *testing.T) {
 		})
 	}
 }
+
+
+func TestProcedureExitSignalKindMatrix(t *testing.T) {
+	tests := []struct {
+		name         string
+		procedureKind ast.ProcedureKind
+		statement    string
+		wantError    bool
+	}{
+		{name: "Sub accepts Exit Sub", procedureKind: ast.SubProcedure, statement: "Exit Sub"},
+		{name: "Function accepts Exit Function", procedureKind: ast.FunctionProcedure, statement: "Exit Function"},
+		{name: "Property Get accepts Exit Property", procedureKind: ast.PropertyGetProcedure, statement: "Exit Property"},
+		{name: "Property Let accepts Exit Property", procedureKind: ast.PropertyLetProcedure, statement: "Exit Property"},
+		{name: "Property Set accepts Exit Property", procedureKind: ast.PropertySetProcedure, statement: "Exit Property"},
+		{name: "Function rejects Exit Sub", procedureKind: ast.FunctionProcedure, statement: "Exit Sub", wantError: true},
+		{name: "Sub rejects Exit Function", procedureKind: ast.SubProcedure, statement: "Exit Function", wantError: true},
+		{name: "Property Get rejects Exit Function", procedureKind: ast.PropertyGetProcedure, statement: "Exit Function", wantError: true},
+		{name: "Property Let rejects Exit Sub", procedureKind: ast.PropertyLetProcedure, statement: "Exit Sub", wantError: true},
+		{name: "Property Set rejects Exit Sub", procedureKind: ast.PropertySetProcedure, statement: "Exit Sub", wantError: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{Name: "ExitSignalMatrix", Declarations: []ast.Declaration{
+				procedure("CheckExit", test.procedureKind, nil, nil, test.statement),
+			}}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			err := ctx.Execute(parseStatementsForContext("CheckExit"))
+			if test.wantError {
+				if !errors.Is(err, ErrInvalidExitTarget) {
+					t.Fatalf("execution error = %v, want ErrInvalidExitTarget", err)
+				}
+			} else if err != nil {
+				t.Fatalf("matching exit should be accepted: %v", err)
+			}
+			if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+				t.Fatalf("execution state leaked: executeDepth=%d callDepth=%d callStack=%#v", ctx.executeDepth, ctx.callDepth, ctx.callStack)
+			}
+		})
+	}
+}
