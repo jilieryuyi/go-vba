@@ -1,3 +1,13 @@
+## 2026-12-05 — Runtime Err source and external dispatch integration handoff
+
+- Runtime failures without Host-provided `Source` now populate `Err.Source` from the EvaluationContext default (`GoVBA`); explicit Host source metadata is preserved.
+- Added end-to-end coverage for an external dispatch panic handled by VBA `On Error GoTo`, including reads of `Err.Number`, `Err.Description`, and `Err.Source` before `Resume Next`.
+- Commits: `491b776db3465561526d26490cc45dc3eff3c413`, `55d4f3924f29780bfac395f04073ea32a7b0b7d9`, `355d74c12ebe7fa5c7303c490753f0437ebed714`, `9a90f3d2bd3c9bc2c80d1d432b1adf6eb9a4879f`.
+- Actions continues to fail before exposing any job steps/logs; no test pass is claimed.
+- Next: test HostError/HRESULT metadata end-to-end through registered Type Library dispatch and VBA error handling.
+
+---
+
 ## 2026-12-05 — External dispatch panic diagnostics handoff
 
 - Panic diagnostics now identify the Type Library type/member and invoke kind, with DISPID included when the registered request has one.
