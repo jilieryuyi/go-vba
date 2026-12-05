@@ -3608,3 +3608,55 @@ func TestBeginHostArgumentTransactionUsesFirstDescriptorHandleForAllAliases(t *t
 		t.Fatalf("cleanup Rollback/Close = %d/%d, want 1/1", coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestHostArgumentTransactionDescriptorIsCapturedBeforeProviderMutation(t *testing.T) {
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(9)},
+	}
+	originalHandle := &struct{ name string }{name: "captured"}
+	replacementHandle := &struct{ name string }{name: "replacement"}
+	base := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: originalHandle},
+	}
+	reference := &fixedHostTransactionDescriptorReference{
+		atomicHostTransactionReference: base,
+		descriptor: runtime.HostArgumentTransactionDescriptor{
+			Coordinator: coordinator,
+			CoordinatorID: coordinator.Identity(),
+			DomainIdentity: "workbook-1",
+			Location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: originalHandle},
+		},
+	}
+	parameters := []*ast.Parameter{
+		{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+	}
+	supplied := []HostCallArgument{{Value: runtime.Empty(), Reference: reference}}
+	snapshot, err := snapshotHostArgumentTransactions(parameters, supplied, []int{0}, map[int]string{0: "cell-A1"})
+	if err != nil {
+		t.Fatalf("snapshot descriptor: %v", err)
+	}
+
+	// A provider may reuse and mutate its descriptor storage after sampling.
+	// The invocation must retain the sampled descriptor values, not re-query it.
+	reference.descriptor.CoordinatorID = "changed-after-snapshot"
+	reference.descriptor.DomainIdentity = "other-workbook"
+	reference.descriptor.Location.Identity = "cell-B2"
+	reference.descriptor.Location.Handle = replacementHandle
+
+	scope, err := beginHostArgumentTransaction(context.Background(), snapshot)
+	if err != nil {
+		t.Fatalf("begin from captured descriptor: %v", err)
+	}
+	if len(coordinator.lastLocations) != 1 || coordinator.lastLocations[0] != "cell-A1" {
+		t.Fatalf("Begin locations = %v, want captured cell-A1", coordinator.lastLocations)
+	}
+	if len(coordinator.lastHandles) != 1 || coordinator.lastHandles[0] != originalHandle {
+		t.Fatalf("Begin handles = %#v, want captured handle %#v", coordinator.lastHandles, originalHandle)
+	}
+	if err := scope.finish(nil); err != nil {
+		t.Fatalf("finish transaction: %v", err)
+	}
+}
