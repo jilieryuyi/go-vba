@@ -26,7 +26,10 @@ type HostArgumentTransactionReference interface {
 }
 
 // HostArgumentTransactionCoordinator begins one transaction over the complete
-// location set. Begin must establish a consistent snapshot or fail atomically.
+// location set. Identity must return a non-empty, stable identifier for the
+// coordinator instance; it must not vary between calls during one invocation.
+// Adapters should make Identity side-effect-free and safe to call during
+// preflight. Begin must establish a consistent snapshot or fail atomically.
 // If Begin returns both a non-nil transaction and an error, the caller closes
 // that partial handle exactly once and does not call Rollback.
 type HostArgumentTransactionCoordinator interface {
