@@ -1,3 +1,13 @@
+## 2026-12-05 — Multi-index setter evaluation-order coverage
+
+- Added a side-effecting two-index named Property Put test.
+- Source order is intentionally column then row, while TypeLib declares row then column. The test asserts source-order evaluation, declaration-order Host slots, RHS-last execution, and exactly-once evaluation.
+- Commit: `2b8bd3b659bad4433432b76098b454f1be0c89a1`.
+- CI has not yet executed tests; require a real runner and Go test steps before reporting a pass.
+- Next: multi-index malformed-call preflight with side effects and ByRef expression interactions.
+
+---
+
 ## 2026-12-05 — Multi-index ByRef setter write-back
 
 - Added a two-index default Property Put regression test. Both index arguments are ByRef and are supplied by name in reverse order.
