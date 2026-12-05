@@ -374,3 +374,6 @@ Array alias validation also enforces declared rank: the same Host array storage 
 
 
 Host transaction descriptors are sampled once per ByRef argument during invocation preflight. Adapter implementations should treat descriptor callbacks as read-only capability queries. A panic is converted to an invocation error before transaction Begin; no Host transaction callback or Host write is performed. The public Session regression `TestExternalSessionSamplesTransactionDescriptorOnceAndContainsPanic` covers both the successful one-commit path and the pre-Begin panic path.
+
+
+When multiple ByRef arguments describe the same logical location, the interpreter deduplicates the location passed to Begin. The first argument in call order supplies the canonical opaque Handle; subsequent aliases use that canonical transaction location for reads and staging. Adapter implementations must therefore ensure all handles for a shared Identity refer to the same underlying storage location. Regression coverage: `TestExternalHostAdapterAliasedDescriptorsUseFirstArgumentOpaqueHandle`.
