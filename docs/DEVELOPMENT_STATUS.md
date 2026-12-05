@@ -1,3 +1,12 @@
+## 2026-12-06 — Nested UDT aliases and versioned Host array alias commit
+
+- Extended `TestDuplicateNestedUDTMultidimensionalArrayFieldByRefAliasesSurviveForwarding` with an additional outer forwarding procedure. The same nested UDT array field element is supplied to two ByRef parameters and forwarded across three procedure frames; both aliases must observe each other's writes and the caller must read the final value.
+- Added `TestHostProcedureVersionedArrayDuplicateByRefAliasesShareOneCommit`: the same versioned Host array is passed to two ByRef array parameters; the procedure performs `ReDim Preserve` through one alias and reads/writes through the other. The test asserts one atomic snapshot, one compare-and-write, coherent updated bounds/metadata, and matching returned array snapshots.
+- Commits: `2c15aa00` (three-frame nested UDT aliases), `e900a07c` (versioned Host array alias transaction test).
+- No local Go tests, gofmt, or vet execution is claimed. CI status is pending workflow lookup.
+
+---
+
 ## 2026-12-06 — Three-frame explicit indexed UDT array ByRef forwarding
 
 - Extended `TestExplicitIndexExpressionResolvesUDTArrayFieldLValue` to exercise three procedure frames: caller → `ForwardThird` → `ForwardSecond` → `SetSecond`.
