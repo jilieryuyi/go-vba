@@ -1,3 +1,12 @@
+## 2026-12-05 — Treat failed Host transaction Commit as terminal
+
+- Fixed `hostArgumentTransactionScope`: it now records `commitAttempted` before invoking the adapter. Rollback is skipped after any Commit attempt, including a returned error.
+- This aligns production lifecycle behavior with `docs/HOST_TRANSACTION_API.md` and the in-memory transaction state machine: Commit and Rollback are mutually exclusive terminal operations. A returned Commit error guarantees no publication, and Close still runs. A Commit panic has an unknown outcome; GoVBA does not issue a second terminal operation and attempts Close.
+- Renamed and updated the commit-failure regression to `TestHostProcedureClosesAtomicTransactionAfterFailedCommitWithoutRollback`; it now expects Begin/Commit/Close = 1/1/1 and Rollback = 0.
+- No local Go toolchain was run. CI runner allocation failures remain unresolved; the new expectation is committed but not test-verified.
+
+---
+
 ## 2026-12-05 — Coordinator transaction owns isolation; avoid duplicate Lease acquisition
 
 - Updated `internal/interpreter/host_procedure.go`: when the complete ByRef invocation negotiates a coordinator transaction, GoVBA no longer acquires independent per-location `HostArgumentLease` callbacks. The coordinator's Begin/Read/Stage/Commit/Rollback/Close lifecycle is the isolation boundary for that invocation.
