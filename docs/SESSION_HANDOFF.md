@@ -8858,3 +8858,12 @@
 - Added an integration regression fixture with an `IChainedRoot.Document` getter returning an `IChainedDocument` host object, then verified chained indexed Property Get and Property Put dispatch, index/value argument order, and one receiver getter evaluation per operation.
 - Commits: interpreter change `c43978833f4bc0741a22a25a9678f08dfaddb30b`; integration test `4e5178710d4e6bfe6f485100fc52772d0bd21a4a`.
 - Verification remains pending until GitHub Actions provides usable job steps/logs; do not infer a pass from commit creation.
+
+
+## 2026-12-05 — Chained Automation Property PutRef
+
+- Added an integration regression for `Set application.Document.Item(3) = child`, where the receiver object is returned by an intermediate Automation Property Get.
+- The test asserts the intermediate getter is invoked once, the terminal member dispatch uses `DispatchInvokePropertyPutRef` (not Property Put), the index is preserved as the first argument, and the assigned object identity is preserved by the host.
+- Implementation reuses the chained receiver evaluation added in the preceding batch; no separate setter path or duplicate Office object model was introduced.
+- Test commit: `25da4332bbee60c72d8f1b90de3401d48c84f9d5`.
+- Verification: awaiting usable CI execution evidence; prior jobs have reported failure without steps/logs, so no test-pass claim is made.
