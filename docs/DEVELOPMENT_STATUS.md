@@ -1,3 +1,10 @@
+## 2026-12-06 — Implements named-argument negative cases
+
+- Added runtime regressions for unknown interface argument names, duplicate named binding, and positional-after-named ordering.
+- All cases assert failure without changing the ByRef caller variable.
+- Commit: `9ab06ffc`; devlog: `DEVLOG_2026-12-06_INTERFACE_NAMED_ARGUMENTS.md`.
+- Verification pending; no local Go run and CI logs are unavailable.
+
 ## 2026-12-06 — Implements interface named arguments
 
 - Added a real interface-typed call using reversed named arguments from the interface contract while the Private implementation uses different parameter names.
