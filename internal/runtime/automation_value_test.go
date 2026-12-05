@@ -75,3 +75,59 @@ func TestVariantToAutomationValueRejectsUnsupportedVBAOnlyKind(t *testing.T) {
 		t.Fatal("expected unsupported UDT conversion error")
 	}
 }
+
+
+func TestAutomationValueValidateRejectsMalformedPayloads(t *testing.T) {
+	tests := []struct {
+		name string
+		value AutomationValue
+	}{
+		{name: "scalar with bounds", value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7), Bounds: []ArrayBound{{Lower: 0, Upper: 0}}}},
+		{name: "empty with payload", value: AutomationValue{VARTYPE: AutomationVTEmpty, Value: int32(1)}},
+		{name: "wrong scalar payload", value: AutomationValue{VARTYPE: AutomationVTI4, Value: int64(7)}},
+		{name: "array count mismatch", value: AutomationValue{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{}, Bounds: []ArrayBound{{Lower: 0, Upper: 1}}}},
+		{name: "array without bounds", value: AutomationValue{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{{VARTYPE: AutomationVTEmpty}}}},
+		{name: "unsupported typed array", value: AutomationValue{VARTYPE: AutomationVTArray | AutomationVTI4, Value: []AutomationValue{}, Bounds: []ArrayBound{{Lower: 0, Upper: -1}}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := test.value.Validate(); err == nil {
+				t.Fatal("Validate accepted malformed Automation value")
+			}
+			if _, err := AutomationValueToVariant(test.value); err == nil {
+				t.Fatal("AutomationValueToVariant accepted malformed Automation value")
+			}
+		})
+	}
+}
+
+func TestAutomationValueValidateBoundsNestedVariantDepth(t *testing.T) {
+	value := AutomationValue{VARTYPE: AutomationVTEmpty}
+	for i := 0; i < maxAutomationVariantDepth+2; i++ {
+		value = AutomationValue{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Value: []AutomationValue{value},
+			Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		}
+	}
+	if err := value.Validate(); err == nil {
+		t.Fatal("Validate accepted excessive nested SAFEARRAY depth")
+	}
+	if _, err := AutomationValueToVariant(value); err == nil {
+		t.Fatal("AutomationValueToVariant accepted excessive nested SAFEARRAY depth")
+	}
+}
+
+func TestVariantToAutomationValueRejectsExcessiveNestedArrayDepth(t *testing.T) {
+	value := Long(1)
+	for i := 0; i < maxAutomationVariantDepth+2; i++ {
+		var err error
+		value, err = ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, value)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := VariantToAutomationValue(value); err == nil {
+		t.Fatal("VariantToAutomationValue accepted excessive nested array depth")
+	}
+}
