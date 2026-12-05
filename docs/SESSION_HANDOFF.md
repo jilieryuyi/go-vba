@@ -1,3 +1,15 @@
+## 2026-12-06 — Implements parameter metadata compatibility
+
+- Added `TestRegisterClassModuleRejectsIncompatibleImplementsParameterMetadata` covering ByRef/ByVal mismatches in both directions, ParamArray presence mismatches, Optional-vs-required mismatches, and differing Optional defaults.
+- Added `TestRegisterClassModuleImplementsSignatureIgnoresParameterNames` to preserve the intentional rule that implementation parameter names may differ from interface names while their binding metadata remains compatible.
+- The tests exercise public class registration and assert failed implementation registration does not mutate the class registry.
+- Production signature comparison already checks Passing, Optional, ParamArray, array shape/bounds, default expression, and type; this batch locks those contract fields down with registration-level regressions.
+- Code/test commit: `15648c01`.
+- Latest Actions run `47549014706` still fails with both jobs exposing `steps: null` and `logs_url: null`. No local Go execution was available; the new tests are unverified.
+- Devlog: `DEVLOG_2026-12-06_IMPLEMENTS_PARAMETER_METADATA.md`.
+
+---
+
 ## 2026-12-06 — Class and property argument planning
 
 - `classInstance.invokeCall` delegates to `bindPlannedProcedureArguments` and supplies `bindOptionalClassProcedureArgument` as its Optional strategy, preserving instance-scope defaults.
