@@ -4328,13 +4328,13 @@ func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault boo
 	}
 }
 
-func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitTarget ast.ExitTarget, continueLoop func() error) error {
+func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitTarget ast.ExitTarget, allowExit bool, continueLoop func() error) error {
 	bodyErr := c.Execute(body)
 	if bodyErr == nil {
 		return nil
 	}
 	var signal *controlFlowSignal
-	if errors.As(bodyErr, &signal) && signal.target == exitTarget {
+	if allowExit && errors.As(bodyErr, &signal) && signal.target == exitTarget {
 		return nil
 	}
 	var nested *resumeContinuationError
@@ -4349,7 +4349,7 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 			if len(continuation) > 0 {
 				if err := c.Execute(continuation); err != nil {
 					var exit *controlFlowSignal
-					if errors.As(err, &exit) && exit.target == exitTarget {
+					if allowExit && errors.As(err, &exit) && exit.target == exitTarget {
 						return nil
 					}
 					return err
@@ -4379,7 +4379,7 @@ func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 			}
 		}
 
-		if err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, func() error {
+		if err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, true, func() error {
 			// The current iteration's precondition has already been evaluated.
 			// Resume after the body must evaluate only the postcondition before
 			// beginning another iteration.
@@ -4439,7 +4439,7 @@ func (c *EvaluationContext) executeWhile(statement *ast.WhileStatement) error {
 		if !matched {
 			return nil
 		}
-		if err := c.executeResumableLoopBody(statement.Body, ast.ExitTarget(255), func() error {
+		if err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, false, func() error {
 			return c.executeWhile(statement)
 		}); err != nil {
 			return err
