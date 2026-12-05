@@ -17,6 +17,7 @@ type transactionalHostScalarReference struct {
 	value runtime.Variant
 	writes int
 	failAt map[int]error
+	panicAt map[int]any
 	events *[]string
 	name string
 }
@@ -32,6 +33,9 @@ func (r *transactionalHostScalarReference) Write(value runtime.Variant) error {
 		return err
 	}
 	r.value = value.Clone()
+	if panicValue, ok := r.panicAt[r.writes]; ok {
+		panic(panicValue)
+	}
 	return nil
 }
 
@@ -1152,5 +1156,55 @@ func TestHostProcedureTypedArrayAliasReDimPreserveRollsBackAfterLaterFailure(t *
 				t.Fatalf("marker after rollback = %d, writes=%d; want original 5 and failed+compensating writes", got, marker.writes)
 			}
 		})
+	}
+}
+
+
+func TestHostProcedureLegacyWritePanicAttemptsCurrentLocationCompensation(t *testing.T) {
+	const moduleName = "HostLegacyWritePanicCompensation"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 10"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	panicCause := errors.New("legacy Host write panicked after mutation")
+	events := []string{}
+	reference := &transactionalHostScalarReference{
+		identity: "legacy-panic-location",
+		name: "legacy",
+		events: &events,
+		value: runtime.Long(7),
+		panicAt: map[int]any{1: panicCause},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil {
+		t.Fatal("expected legacy Host Write panic to be converted to an error")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("invoke error %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	var panicErr *HostArgumentAdapterPanicError
+	if !errors.As(err, &panicErr) || !errors.Is(err, panicCause) {
+		t.Fatalf("error chain does not preserve legacy Write panic: %v", err)
+	}
+	if len(writeErr.RollbackErrors) != 0 || writeErr.StorageMayBeInconsistent() {
+		t.Fatalf("successful best-effort compensation should leave no rollback errors: %#v", writeErr)
+	}
+	if reference.writes != 2 {
+		t.Fatalf("Host Write calls = %d, want failed/panicking write plus compensation", reference.writes)
+	}
+	if got, _ := reference.value.Int64(); got != 7 {
+		t.Fatalf("Host value after compensation = %d, want original 7", got)
 	}
 }
