@@ -379,3 +379,27 @@ func decodeVBAFileDynamicUDTArray(layout VBAUDTLayout, elementDefault runtime.Va
 	}
 	return array, nil
 }
+
+
+// LSetVBAUDTValue performs the byte-oriented core of VBA LSet for two
+// explicitly laid-out UDT declarations. The layouts must have identical
+// storage sizes; this conservative contract avoids guessing ABI padding or
+// silently truncating a record when the declarations have different sizes.
+// Source bytes are interpreted using the destination layout, while the
+// destination's declared UDT identity is retained.
+func LSetVBAUDTValue(destinationLayout VBAUDTLayout, destination runtime.Variant, sourceLayout VBAUDTLayout, source runtime.Variant) (runtime.Variant, error) {
+	if destinationLayout.Size < 1 || sourceLayout.Size < 1 {
+		return runtime.Variant{}, fmt.Errorf("VBA LSet: both UDT layouts must have a positive size")
+	}
+	if destinationLayout.Size != sourceLayout.Size {
+		return runtime.Variant{}, fmt.Errorf("VBA LSet: source layout %s is %d bytes; destination layout %s is %d bytes", sourceLayout.Name, sourceLayout.Size, destinationLayout.Name, destinationLayout.Size)
+	}
+	data, err := EncodeVBAUDTValue(sourceLayout, source)
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("VBA LSet source: %w", err)
+	}
+	if len(data) != destinationLayout.Size {
+		return runtime.Variant{}, fmt.Errorf("VBA LSet: source codec emitted %d bytes; destination requires %d", len(data), destinationLayout.Size)
+	}
+	return decodeVBAUDTInto(destinationLayout, destination, data)
+}
