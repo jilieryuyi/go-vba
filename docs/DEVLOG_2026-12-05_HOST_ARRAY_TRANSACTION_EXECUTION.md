@@ -89,3 +89,10 @@ A follow-up review found that the descriptor preflight still rejected repeated s
 - The test checks that the transaction commits the array value and declaration metadata together: the stored array remains an Array Variant but becomes unallocated, bounds become empty, Fixed remains false, and the Long element default is preserved.
 - It also checks the returned ByRef value and transaction lifecycle (one Begin, one Commit, no Rollback, one Close).
 - This is regression coverage for the existing interpreter Erase implementation; it does not claim new Erase semantics for fixed arrays or multi-target Erase.
+
+## Atomic fixed-array Erase coverage
+
+- Added an end-to-end Host transaction regression test for a two-dimensional fixed Long array passed ByRef and erased by VBA.
+- Unlike a dynamic array, a fixed array must remain allocated and retain every inclusive bound after Erase; each element is reset to its declared default.
+- The test verifies both array contents and Host metadata, plus the returned ByRef value and the single Begin/Commit/Close transaction lifecycle.
+- Together with the dynamic-array Erase test, this covers the distinct fixed/dynamic storage outcomes without conflating their metadata.
