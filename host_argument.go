@@ -292,6 +292,18 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.
 	// Keep the transaction descriptor wrapper outermost so its optional
 	// capability remains visible after other public adapter wrappers.
 	if transactionReference, ok := reference.(HostArgumentTransactionReference); ok {
+		// The transaction wrapper is currently a narrow capability adapter.
+		// Reject combinations whose optional methods would otherwise be hidden
+		// by its embedded runtime.ArgumentReference interface.
+		if _, ok := reference.(HostArgumentLease); ok {
+			return nil, fmt.Errorf("%w: Host transaction descriptors cannot yet be combined with HostArgumentLease", ErrInvalidHostArgumentTransaction)
+		}
+		if _, ok := reference.(VersionedHostArgumentReference); ok {
+			return nil, fmt.Errorf("%w: Host transaction descriptors cannot yet be combined with VersionedHostArgumentReference", ErrInvalidHostArgumentTransaction)
+		}
+		if _, ok := reference.(HostArgumentTransactionIdentity); ok {
+			return nil, fmt.Errorf("%w: Host transaction descriptors cannot yet be combined with HostArgumentTransactionIdentity", ErrInvalidHostArgumentTransaction)
+		}
 		adapted = &publicHostArgumentTransactionReferenceAdapter{ArgumentReference: adapted, reference: transactionReference}
 	}
 
