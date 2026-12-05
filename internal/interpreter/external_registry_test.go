@@ -3842,7 +3842,10 @@ func TestExternalMemberRegistrationRejectsAmbiguousNameOnlyHost(t *testing.T) {
 			t.Fatalf("register %s: %v", library.Name, err)
 		}
 	}
-	if bound := ctx.registeredExternalMember(&batchRegistrationHost{}, "Identify", typelib.InvokeMethod); bound != nil {
+	if bound := ctx.registeredExternalMember(&nameOnlyExternalHost{}, "Identify", typelib.InvokeMethod); bound != nil {
 		t.Fatalf("name-only host must not choose an arbitrary library binding: %#v", bound)
 	}
 }
+
+type nameOnlyExternalHost struct{}
+func (*nameOnlyExternalHost) VBATypeName() string { return "ISharedName" }
