@@ -161,10 +161,14 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 			}
 			return fmt.Errorf("ReDim %s: %w", item.name, err)
 		}
+		committed = append(committed, item)
+	}
+	// Commit declaration metadata only after every backing cell accepted its
+	// new value; a failed multi-target ReDim must leave ranks untouched.
+	for _, item := range pending {
 		if item.cell.arrayDeclared && item.cell.arrayRank == 0 {
 			item.cell.arrayRank = item.rank
 		}
-		committed = append(committed, item)
 	}
 	return nil
 }
