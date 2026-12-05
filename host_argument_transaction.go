@@ -55,7 +55,9 @@ type HostArgumentTransactionReference interface {
 // HostArgumentTransactionCoordinator owns one atomicity domain in the Host
 // application's storage layer. Identity must be stable for the lifetime of
 // the coordinator. Begin must establish a consistent snapshot over exactly
-// the supplied locations or return an error without starting a transaction.
+// the supplied locations. If initialization fails after allocating resources,
+// it may return both a non-nil transaction handle and an error; GoVBA will
+// call Close exactly once on that partial handle and will not call Rollback.
 type HostArgumentTransactionCoordinator interface {
 	Identity() string
 	Begin(ctx context.Context, domainIdentity string, locations []HostArgumentLocation) (HostArgumentTransaction, error)
