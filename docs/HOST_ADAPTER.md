@@ -84,6 +84,19 @@ result, err := client.InvokeReferencedPublicProcedure(
 
 一个 Session 及其对象必须由宿主串行访问；当前不承诺并发安全。GoVBA 不实现 Excel、Word 或 PowerPoint 对象模型，宿主应通过该调用边界连接自己的 Office 内核。
 
+## Err.LastDllError 与宿主 DLL 调用
+
+宿主通过公开 API `Session.RecordLastDllError(value int32)` 将最近一次原生 DLL 调用的系统错误码写入当前 Session 的 VBA Err 状态。应在 DLL 调用返回后立即记录，避免后续操作覆盖操作系统的线程局部 last-error 值。
+
+```go
+// Immediately after the native call:
+if err := session.RecordLastDllError(int32(getLastError())); err != nil {
+    return err
+}
+```
+
+VBA 可通过只读属性 `Err.LastDllError` 读取该值；VBA 代码不能直接赋值。每个 Session 独立保存该值，`Err.Clear` 会将其重置为 0。GoVBA 不执行或加载原生 DLL；调用 DLL、获取系统错误码及其平台差异均由宿主负责。
+
 ## Err.Raise 的项目来源默认值
 
 - `Session.SetProjectIdentity` 设置项目身份后，`Err.Raise` 在 Source 未提供且当前 `Err.Source` 为空时，使用该项目身份作为默认 Source。
