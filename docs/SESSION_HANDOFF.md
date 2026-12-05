@@ -204,3 +204,5 @@ Next: expand the fixed-string ByRef matrix to nested UDT fields and procedure-lo
 ---
 
 undefined
+
+- Follow-up: `ReadMember` routes implicit Property Get calls through `invokeCall` (zero supplied source arguments), ensuring Optional getter defaults use the same class-scope binder as explicit calls. Regression test: `TestImplicitPropertyGetUsesSharedOptionalArgumentBinder`.
