@@ -7230,3 +7230,11 @@
 - 新增 `TestPublicSessionExposesHostLeaseReleaseError`：VBA 写回成功后 Lease release 失败，验证错误类型、`WritesCommitted=true`、恰好一次 release，以及 Host 值仍为已提交结果。这明确区分“写回失败”与“写回成功但释放失败”，防止调用方盲目重试。
 - 更新 `docs/HOST_ADAPTER.md`，新增 Lease 生命周期错误说明；新增 `docs/DEVLOG_2026-12-05_HOST_LEASE_ERROR_API.md`。
 - 本轮提交：`d277738d9ededcff22387d2dcbf0972aa7542a76`（公开错误类型）、`eb277ee2631b309251f8c93505e28fe443f19f5e`（公开 API 测试）、`afc37c1828c3ef82e9ab99efbded721308e52d71`（文档）。本地未运行 gofmt/compile/test/race/vet；需检查 CI runner 是否真正分配。
+
+
+## 2026-12-05 — Lease acquisition partial-cleanup regression
+
+- `govba_test.go` 新增 `TestPublicSessionCleansUpEarlierLeasesWhenLaterAcquisitionFails`：第一个 Host lease 获取成功，第二个获取在部分获取后返回错误及 cleanup closure；cleanup closure 自身也失败。验证公开 `HostArgumentLeaseAcquireError` 可由 `errors.As` 识别，原始 acquisition error 与 cleanup error 均由 `errors.Is` 保留。
+- 验证清理顺序严格 LIFO：`acquire:a:first`、`acquire:b:second`、`partial-cleanup:b:second`、`release:a:first`；同时断言获取失败后没有 Host Read/Write，VBA 不会开始执行。
+- 提交：`573764f`（测试）、`eaa46a1`（devlog）、`21c8444`（补齐 reflect 测试依赖）、`ec54a73`（Adapter 文档）。
+- 未运行本地编译/测试；仍需确认 GitHub Actions 是否实际分配 runner。
