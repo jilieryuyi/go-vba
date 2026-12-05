@@ -11292,3 +11292,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - `widget.OptionalChild` returns `Nothing` and is verified with `Is Nothing`. Existing method-return cases remain covered.
 - Commits: `e81848a9` (test), `fe53f167` (detailed development log).
 - Verification pending: GitHub Actions runner allocation has repeatedly failed before job startup; this expanded test has not been compiled or executed here.
+
+
+## 2026-12-06 — Reject external objects that violate declared return interfaces
+
+- Extended `internal/interpreter/external_return_interface_projection_test.go` with a host child object that does not advertise the Type Library's declared `IChild` interface.
+- A method returning that object under an `IChild` declaration must fail with `ErrInvalidInterfaceImplementation`, rather than silently exposing a falsely typed interface reference.
+- Commits: `f6f57de5` (regression), `66371d85` (development log).
+- Verification pending: no local Go test execution is claimed; prior Actions runner allocation failures remain unresolved.
