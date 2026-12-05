@@ -1,3 +1,14 @@
+## 2026-12-06 — Optional default evaluation failure before callee entry
+
+- Added `TestOptionalDefaultEvaluationErrorDoesNotEnterCalleeOrLeakFrame` in `internal/interpreter/procedure_optional_default_binding_error_frame_test.go`.
+- Scenario: caller supplies a ByRef scalar but omits an Optional ByVal parameter. The declaration default invokes a Function that raises error 717. The callee would mutate the ByRef scalar.
+- Assertions cover unchanged caller storage, caller continuation under `On Error Resume Next`, no callee-body execution, Err metadata, and restored procedure/module execution state.
+- Test commit: `19f5dce4`; devlog: `docs/devlog/DEVLOG_2026-12-06_OPTIONAL_DEFAULT_BINDING_FAILURE.md` (commit `2e53765c`).
+- This is a distinct pre-entry boundary from failure while evaluating a later explicit argument. Source was fetched back for inspection; test remains unexecuted and no local Go test/gofmt/vet result exists.
+- Next: inspect whether argument binding and frame setup preserve caller state when a declaration default references the declaring module's globals and the evaluation fails. Then prioritize a real CI runner result before expanding more tests.
+
+---
+
 ## 2026-12-06 — Procedure argument evaluation failure before callee frame entry
 
 - Added `TestLaterArgumentEvaluationErrorDoesNotEnterCalleeOrLeakFrame` in `internal/interpreter/procedure_argument_binding_error_frame_test.go`.
