@@ -148,3 +148,98 @@ func TestEvaluateExpressionLogicalOperatorsAreEager(t *testing.T) {
 		t.Fatal("False And True must be False")
 	}
 }
+
+
+func TestEvaluateExpressionExplicitArrayIndexUsesRuntimeSubscripts(t *testing.T) {
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{
+		{Lower: 1, Upper: 2},
+		{Lower: -1, Upper: 1},
+	}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{2, 0}, runtime.Long(42)); err != nil {
+		t.Fatal(err)
+	}
+
+	calls := map[string]int{}
+	resolver := func(name string) (runtime.Variant, error) {
+		calls[name]++
+		switch name {
+		case "matrix":
+			return array, nil
+		case "row":
+			return runtime.Long(2), nil
+		case "column":
+			return runtime.Long(0), nil
+		default:
+			return runtime.Variant{}, ErrUnknownIdentifier
+		}
+	}
+	expression := &ast.IndexExpression{
+		Target: &ast.IdentifierExpression{Name: "matrix"},
+		Indices: []ast.Expression{
+			&ast.IdentifierExpression{Name: "row"},
+			&ast.IdentifierExpression{Name: "column"},
+		},
+	}
+	got, err := EvaluateExpression(expression, resolver, semantic.ModuleOptions{})
+	if err != nil {
+		t.Fatalf("evaluate explicit array index: %v", err)
+	}
+	if number, _ := got.Int64(); number != 42 {
+		t.Fatalf("matrix(row, column) = %v, want 42", got)
+	}
+	for _, name := range []string{"matrix", "row", "column"} {
+		if calls[name] != 1 {
+			t.Errorf("%s evaluated %d times, want exactly once", name, calls[name])
+		}
+	}
+}
+
+func TestEvaluateExpressionExplicitArrayIndexRejectsInvalidShapeAndBounds(t *testing.T) {
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 3, Upper: 4}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver := func(name string) (runtime.Variant, error) {
+		if name == "items" {
+			return array, nil
+		}
+		return runtime.Long(9), nil
+	}
+	tests := []struct {
+		name string
+		expression ast.Expression
+	}{
+		{
+			name: "missing target",
+			expression: &ast.IndexExpression{Indices: []ast.Expression{&ast.IdentifierExpression{Name: "index"}}},
+		},
+		{
+			name: "missing index",
+			expression: &ast.IndexExpression{Target: &ast.IdentifierExpression{Name: "items"}},
+		},
+		{
+			name: "nil index",
+			expression: &ast.IndexExpression{Target: &ast.IdentifierExpression{Name: "items"}, Indices: []ast.Expression{nil}},
+		},
+		{
+			name: "out of bounds",
+			expression: &ast.IndexExpression{Target: &ast.IdentifierExpression{Name: "items"}, Indices: []ast.Expression{&ast.IdentifierExpression{Name: "index"}}},
+		},
+		{
+			name: "wrong rank",
+			expression: &ast.IndexExpression{Target: &ast.IdentifierExpression{Name: "items"}, Indices: []ast.Expression{
+				&ast.IdentifierExpression{Name: "index"}, &ast.IdentifierExpression{Name: "index"},
+			}},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, evalErr := EvaluateExpression(test.expression, resolver, semantic.ModuleOptions{}); evalErr == nil {
+				t.Fatal("expected invalid array index expression to fail")
+			}
+		})
+	}
+}
