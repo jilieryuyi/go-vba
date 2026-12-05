@@ -26,6 +26,16 @@ func bindPlannedProcedureArguments(
 	if caller == nil || len(supplied) != len(positions) {
 		return nil, fmt.Errorf("%w: invalid argument binding plan for %s", ErrUnsupportedArgument, procedureName)
 	}
+	// Revalidate the declaration contract at the execution boundary. Registration
+	// normally validates it, but plans can outlive declarations and internal
+	// callers must not bypass the same rules used by Host Automation.
+	_, declaredParamArrayIndex, signatureErr := validateProcedureParameters(parameters, true)
+	if signatureErr != nil {
+		return nil, signatureErr
+	}
+	if declaredParamArrayIndex != paramArrayIndex {
+		return nil, fmt.Errorf("%w: ParamArray index %d does not match declaration index %d in %s", ErrUnsupportedArgument, paramArrayIndex, declaredParamArrayIndex, procedureName)
+	}
 	// The position slice is an internal execution contract, not trusted input.
 	// Recompute it from the declarations and syntax before evaluating anything
 	// so stale, forged, or mismatched plans cannot redirect argument values.
