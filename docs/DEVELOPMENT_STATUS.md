@@ -10811,3 +10811,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `TestStandardProcedureForwardedMixedByRefAliasesAndByValArraySnapshot`: the same identity pattern is forwarded through an intermediate procedure frame and checked at the root caller.
 - Code commits: `f7f23c99`, `17666a0f`.
 - Actions run `47539560770` for the first test concluded failure; both Go 1.23 and Windows Native Automation jobs failed without step details or logs. No workflow run was returned for the forwarded test commit at inspection. Neither test is verified as passing.
+
+
+## 2026-12-06 — Mixed typed UDT-array aliases across procedure frames
+
+- Added `TestMixedByRefUDTArrayAliasesAndByValSnapshotAcrossFrames` in `internal/interpreter/udt_parameter_execution_test.go`.
+- The same typed UDT array is passed to two ByRef parameters and one ByVal parameter, then forwarded through an intermediate procedure. Mutations through both ByRef aliases must reach caller UDT elements; ByVal field mutations must remain isolated.
+- Code commit: `dbe33a70`.
+- Actions run `47539822040` concluded failure for both Go 1.23 and Windows Native Automation jobs. The job metadata exposed neither steps nor logs; no test pass is established.
