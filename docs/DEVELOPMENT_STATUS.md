@@ -1,3 +1,10 @@
+## 2026-12-05 — External dispatch panic diagnostics
+
+- External `DispatchMemberInvoker` panics are now wrapped with the registered Type Library type/member, invocation kind, and DISPID when available. The wrapper preserves `errors.Is` identity for `ErrExternalDispatchPanic` and error-valued panic causes.
+- Extended method, Property Get, and Property Put panic tests to assert the actionable invocation context is present in diagnostics.
+- Implementation commit: `84dc8917ec6b8c312fa7c002a1ef49510f0b6fd0`; regression commit: `2455d6a77caa77849d9e8adcd902df831791617e`.
+- Verification remains pending: recent Actions jobs have repeatedly failed before exposing steps/logs. Do not claim gofmt, tests, or vet passed until a functioning Go 1.23 runner provides results.
+- Next: continue validating external dispatch error identity and VBA `Err` propagation; prioritize obtaining actionable CI diagnostics before broadening behavior.
 ## 2026-12-05 — Mixed scalar/array stage and cleanup failures
 
 - Added a public Session test where scalar staging succeeds, array staging returns an error, and Rollback plus Close each return distinct errors.
