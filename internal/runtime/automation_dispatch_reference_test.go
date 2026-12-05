@@ -157,3 +157,23 @@ func TestBindAutomationDispatchReferencesRejectsAliasVARTYPEConflict(t *testing.
 		t.Fatal("aliased arguments with incompatible VARTYPE contracts unexpectedly accepted")
 	}
 }
+
+
+type panickingAutomationDispatchReference struct {
+	value Variant
+}
+
+func (r *panickingAutomationDispatchReference) Read() (Variant, error) { return r.value.Clone(), nil }
+func (r *panickingAutomationDispatchReference) Write(value Variant) error { r.value = value.Clone(); return nil }
+func (r *panickingAutomationDispatchReference) DispatchReferenceIdentity() any { panic("identity unavailable") }
+
+func TestBindAutomationDispatchReferencesContainsIdentityCallbackPanic(t *testing.T) {
+	ref := &panickingAutomationDispatchReference{value: Long(1)}
+	_, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "x", ByReference: true, Reference: ref}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err == nil {
+		t.Fatal("identity callback panic unexpectedly escaped or was accepted")
+	}
+}
