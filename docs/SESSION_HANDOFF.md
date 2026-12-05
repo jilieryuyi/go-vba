@@ -1,3 +1,13 @@
+## 2026-12-05 — Additional Automation HRESULT mappings handoff
+
+- Added `DISP_E_UNKNOWNINTERFACE` → 430, `DISP_E_BADVARTYPE` → 458, and `DISP_E_EXCEPTION` → 440 mappings and corresponding canonical catalog entries.
+- Tests cover helper conversion and `MapError` classification, including preservation of the underlying native error cause.
+- Commits: `863036fbea4f588fbb58780b6f3ce108a1bdac54`, `891aa9c9124f9658773f19392e3067537f00b917`, `3273bd2088e62fcfba3af36db98b1e913a6059d6`, `dbf40dcea6070512891c620d14bbacacaecd84a2`, `c87cf8fd13cc87e0465e4beb0149592ab905d695`.
+- Actions still has no usable execution logs; validation remains unresolved.
+- Next: end-to-end `Err` coverage for these HRESULTs and investigate the runner failure.
+
+---
+
 ## 2026-12-05 — HostError/HRESULT dispatch handoff
 
 - Added end-to-end registered external dispatch tests for explicit HostError metadata and native HRESULT classification.
