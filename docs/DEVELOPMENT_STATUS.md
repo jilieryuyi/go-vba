@@ -1,3 +1,10 @@
+## 2026-12-06 — Transactional Static frame setup
+
+- Changed procedure-frame initialization so Function/Property Get return-slot validation completes before persistent Static-local environment allocation.
+- Added `TestInvalidFunctionReturnTypeDoesNotAllocateStaticEnvironment`, including checks for Static storage, call depth, call stack, project execution depth, module scope, and variable environment restoration.
+- Runtime fix: `c1de722c`; regression: `04cff27c`; devlog: `DEVLOG_2026-12-06_STATIC_FRAME_SETUP_TRANSACTION.md`.
+- Local tests not executed; CI verification pending runner diagnostics.
+
 ## 2026-12-06 — Mixed ByRef/ByVal nested UDT array forwarding
 
 - Added `TestMixedByRefAndByValNestedUDTArrayForwardingAcrossFrames`: one nested UDT containing a dynamic UDT array is passed as ByRef and ByVal, forwarded across procedure frames, and checked for correct caller-visible ByRef writes and isolated ByVal writes.
