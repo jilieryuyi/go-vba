@@ -448,14 +448,20 @@ func (c *EvaluationContext) tryAssignRegisteredExternalExpression(
 	default:
 		return false, nil
 	}
-	identifier, ok := receiverExpression.(*ast.IdentifierExpression)
-	if !ok || identifier == nil { return false, nil }
-	cell, err := c.findVisibleVariable(identifier.Name)
-	if err != nil { return false, nil }
-	receiver, err := cell.currentValue()
-	if err != nil { return false, err }
+	// The receiver may itself be an external property expression (for
+	// example, application.Document.Item(1)). Evaluate it exactly once so
+	// chained Automation objects participate in the same setter dispatch path.
+	receiver, err := c.Evaluate(receiverExpression)
+	if err != nil {
+		return false, err
+	}
+	if receiver.Kind() != runtime.ObjectKind {
+		return false, nil
+	}
 	object, err := receiver.Object()
-	if err != nil { return false, nil }
+	if err != nil {
+		return false, err
+	}
 	invokeKind := typelib.InvokePropertyPut
 	if kind == ast.SetAssignment { invokeKind = typelib.InvokePropertyPutRef }
 	var bound *semantic.BoundExternalMember
