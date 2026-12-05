@@ -93,12 +93,15 @@ func (v AutomationValue) validateDepth(depth int) error {
 	if v.ReferenceID != "" || v.Referent != nil {
 		return fmt.Errorf("reference metadata requires VT_BYREF")
 	}
+	if v.Kind != VariantArray && v.ElementKind != "" {
+		return fmt.Errorf("SAFEARRAY element kind is only valid for array values")
+	}
 	if v.Kind != VariantVariant && v.Inner != nil {
 		return fmt.Errorf("nested value is only valid for VT_VARIANT")
 	}
 	switch v.Kind {
 	case VariantEmpty, VariantNull, VariantMissing:
-		if v.Inner != nil || v.Bool || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 ||
+		if v.Inner != nil || v.ElementKind != "" || v.Bool || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 ||
 			v.Text != "" || v.ErrorCode != 0 || len(v.Bounds) != 0 || len(v.Elements) != 0 {
 			return fmt.Errorf("variant %q must not carry a payload", v.Kind)
 		}
@@ -157,7 +160,12 @@ func (v AutomationValue) validateDepth(depth int) error {
 		if v.ElementKind == "" {
 			return fmt.Errorf("variant array must declare its element kind")
 		}
-		if v.ElementKind == VariantArray || v.ElementKind == VariantEmpty || v.ElementKind == VariantNull || v.ElementKind == VariantMissing {
+		switch v.ElementKind {
+		case VariantBool, VariantI1, VariantI2, VariantI4, VariantI8,
+			VariantUI1, VariantUI2, VariantUI4, VariantUI8,
+			VariantR4, VariantR8, VariantCurrency, VariantDecimal,
+			VariantDate, VariantBSTR, VariantError, VariantVariant:
+		default:
 			return fmt.Errorf("variant array has unsupported element kind %q", v.ElementKind)
 		}
 		if v.Inner != nil || v.Bool || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 || v.Text != "" || v.ErrorCode != 0 {
