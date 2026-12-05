@@ -221,9 +221,9 @@ func TestStandardProcedureByRefFixedStringRejectsMismatchedWidth(t *testing.T) {
 
 func TestStandardProcedureForwardedByRefFixedStringUDTArrayFieldPreservesWidth(t *testing.T) {
 	module := executeFixedStringByRefModule(t, "ForwardedFixedStringByRefUDTArrayField",
-		"Private Type Record\\nName As String * 5\\nEnd Type\\nPrivate records(0 To 1) As Record\\nPrivate source As String\\n"+
-			"Private Sub Assign(ByRef target As String * 5)\\nRSet target = source\\nEnd Sub\\n"+
-			"Private Sub Forward(ByRef target As String * 5)\\nAssign target\\nEnd Sub",
+		"Private Type Record\nName As String * 5\nEnd Type\nPrivate records(0 To 1) As Record\nPrivate source As String\n"+
+			"Private Sub Assign(ByRef target As String * 5)\nRSet target = source\nEnd Sub\n"+
+			"Private Sub Forward(ByRef target As String * 5)\nAssign target\nEnd Sub",
 		"Forward records(1).Name")
 	records, err := module.variables.Get("records")
 	if err != nil {
