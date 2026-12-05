@@ -1,3 +1,13 @@
+## 2026-12-05 — Preserve typed HostError through unhandled procedure unwind
+
+- Extended `TestNestedExternalDispatchErrorWithoutAvailableCallerHandlerReturnsError` to assert `errors.As` can still discover the original `*runtime.HostError` after the nested procedure stack unwinds.
+- The test also checks HostError number/source/help metadata and uses `errors.Is` to ensure the provider diagnostic sentinel remains discoverable.
+- Commit: `16a3066d9315783897f751754857e33a5a276565`.
+- This is regression coverage only; no production behavior was changed. CI has not yet reported a run for this commit and no local test execution was performed.
+- Next: add focused `On Error GoTo 0` and re-enable tests, then diagnose the Actions workflow's repeated failures from workflow configuration and job metadata rather than assuming the test code is the cause.
+
+---
+
 ## 2026-12-05 — Unhandled nested external HostError propagation
 
 - Added `TestNestedExternalDispatchErrorWithoutAvailableCallerHandlerReturnsError`.
