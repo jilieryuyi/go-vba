@@ -267,14 +267,16 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.
 	if transaction, ok := reference.(HostArgumentTransactionIdentity); ok {
 		adapted = &publicHostArgumentTransactionIdentityAdapter{ArgumentReference: adapted, identity: transaction}
 	}
-	if transactionReference, ok := reference.(HostArgumentTransactionReference); ok {
-		adapted = &publicHostArgumentTransactionReferenceAdapter{ArgumentReference: adapted, reference: transactionReference}
-	}
 	if versioned, ok := reference.(VersionedHostArgumentReference); ok {
 		adapted = &publicVersionedHostArgumentAdapter{ArgumentReference: adapted, versioned: versioned}
 	}
 	if lease, ok := reference.(HostArgumentLease); ok {
 		adapted = &publicHostArgumentLeaseAdapter{ArgumentReference: adapted, lease: lease}
+	}
+	// Keep the transaction descriptor wrapper outermost so its optional
+	// capability remains visible after other public adapter wrappers.
+	if transactionReference, ok := reference.(HostArgumentTransactionReference); ok {
+		adapted = &publicHostArgumentTransactionReferenceAdapter{ArgumentReference: adapted, reference: transactionReference}
 	}
 
 	return adapted, nil
