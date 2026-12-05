@@ -54,6 +54,15 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		if err := validateExternalParameterFlags(parameter); err != nil {
 			return runtime.DispatchRequest{}, err
 		}
+		if slot.Missing && !parameter.Optional && !parameter.IsLCID && !parameter.IsRetval {
+			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: required parameter %q cannot be Missing", parameter.Name)
+		}
+		if slot.Missing && parameter.IsParamArray {
+			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: ParamArray parameter %q must use an empty variadic list, not Missing", parameter.Name)
+		}
+		if len(slot.Variadic) > 0 && !parameter.IsParamArray {
+			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: parameter %q received variadic values but is not ParamArray", parameter.Name)
+		}
 		if slot.Parameter.Name != parameter.Name {
 			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: slot %d parameter mismatch: expected %q, got %q", i+1, parameter.Name, slot.Parameter.Name)
 		}
