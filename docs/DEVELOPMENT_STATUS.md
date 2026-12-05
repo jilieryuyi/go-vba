@@ -1,3 +1,11 @@
+## 2026-12-05 — End-to-end aliased external ByRef invocation
+
+- Added a real external Dispatch integration test that invokes `widget.Mutate counter, counter` with two ByRef parameters bound to the same VBA variable.
+- The host adapter verifies both argument references expose the same `DispatchReferenceIdentity`, writes through the first alias, reads the updated value through the second alias, writes again, and the test verifies the caller's variable receives the final value.
+- Commits: `ac98492dff9dff4edd2de6cfb31b8ccc39c496e2` (end-to-end test), `0c21004c55bf36d78f4d53093b87595529adb5e2` (test import), `3fb4e6cc08d64a305de1885c408e18022c5e6784` (formatting).
+- Validation remains unverified: no local Go test run; GitHub Actions jobs continue to fail without exposing steps or logs.
+- Next: define and test whether host writes made before a Dispatch error are retained or rolled back. This must be an explicit boundary contract rather than accidental adapter behavior.
+
 ## 2026-12-05 — External Dispatch ByRef alias identity
 
 - Added optional runtime capability `runtime.DispatchReferenceIdentity`. A DispatchReference can now expose a comparable, stable identity so host Automation adapters can recognize aliases even when argument slots use distinct wrapper objects.
