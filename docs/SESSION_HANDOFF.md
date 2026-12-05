@@ -1,3 +1,13 @@
+## 2026-12-06 — ByRef forwarding into explicit indexed UDT array fields
+
+- Extended `TestExplicitIndexExpressionResolvesUDTArrayFieldLValue` with a procedure whose ByRef UDT parameter is modified through an explicit `IndexExpression` target (`target.Values(2)`). The caller is verified to observe the updated element after the procedure returns.
+- The regression now covers direct lvalue proxy write-through and procedure argument binding/writeback through the explicit-index normalization path.
+- Test commit: `9ded8a59`.
+- No local Go test, gofmt, or vet execution is claimed. Check Actions run associated with this commit before claiming CI verification.
+- Next: test multiple forwarding frames and indexed nested UDT array elements; inspect Host array ByRef ReDim staging and rollback paths for metadata consistency.
+
+---
+
 ## 2026-12-06 — Shared array subscript evaluation
 
 - Added `evaluateArrayIndexExpressions` in `internal/interpreter/arrays.go`. Both parser-produced `CallExpression` array arguments and explicit `IndexExpression` nodes now use this shared evaluator after their syntax-specific argument validation.
