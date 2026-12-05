@@ -162,8 +162,26 @@ func (t *Type) Clone() *Type {
 	}
 	clone := *t
 	clone.Members = cloneMembers(t.Members)
+	if t.DefaultInterfaceRef != nil {
+		reference := *t.DefaultInterfaceRef
+		if reference.Library != nil {
+			identity := *reference.Library
+			reference.Library = &identity
+		}
+		clone.DefaultInterfaceRef = &reference
+	}
 	if t.SourceInterfaces != nil {
 		clone.SourceInterfaces = append([]string(nil), t.SourceInterfaces...)
+	}
+	if t.SourceInterfaceRefs != nil {
+		clone.SourceInterfaceRefs = make([]TypeReference, len(t.SourceInterfaceRefs))
+		for i, source := range t.SourceInterfaceRefs {
+			clone.SourceInterfaceRefs[i] = source
+			if source.Library != nil {
+				identity := *source.Library
+				clone.SourceInterfaceRefs[i].Library = &identity
+			}
+		}
 	}
 	return &clone
 }
