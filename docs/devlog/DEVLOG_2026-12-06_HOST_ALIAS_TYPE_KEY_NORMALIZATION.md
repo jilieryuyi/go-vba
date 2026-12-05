@@ -1,0 +1,30 @@
+# Host alias semantic type-key normalization
+
+Date: 2026-12-06
+
+## Problem
+
+The Host ByRef alias compatibility key used syntax-node addresses for fixed-length String widths and array bounds. Independently parsed but semantically equivalent declarations therefore appeared incompatible because their AST nodes had different addresses.
+
+## Implementation
+
+In `internal/interpreter/class_runtime.go`:
+
+- Fixed-length String declarations now contribute their evaluated fixed width (for example, `fixed-length:5`) to the type key.
+- Array declarations contribute rank to the alias shape key. Concrete bounds and element/storage metadata remain checked by the existing Host array metadata preflight.
+
+This preserves rejection of genuinely incompatible fixed String widths while allowing equivalent declarations to share one Host location.
+
+## Regression coverage
+
+- Existing mismatch regression: `TestHostProcedureFixedStringAliasesRequireMatchingWidthBeforeRead`.
+- New positive regression: `TestHostProcedureEquivalentFixedStringAliasesAcceptMatchingWidth`, which asserts that matching declarations are accepted and only the canonical first Host wrapper is read.
+
+## Commits
+
+- Runtime fix: `867aa1aa6b9a1573653c77001903c4740c54a022`
+- Positive regression: `bf9d67e6d7096bd4d797454bfbd0a82beecb2d3f`
+
+## Verification
+
+No successful Go test execution is confirmed. CI results must be checked separately; prior runs returned failed jobs without usable step logs.
