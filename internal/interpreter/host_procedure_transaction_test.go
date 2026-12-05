@@ -2181,8 +2181,8 @@ func TestBeginHostArgumentTransactionUsesFirstArgumentAliasHandle(t *testing.T) 
 	if !reflect.DeepEqual(coordinator.lastHandles, []any{"opaque-from-argument-1", "opaque-from-argument-3"}) {
 		t.Fatalf("canonical handles = %#v, want handles from lowest input indexes", coordinator.lastHandles)
 	}
-	if got := scope.locations[3].Handle; got != "opaque-from-argument-4" {
-		t.Fatalf("per-argument read location changed to canonical handle: %v", got)
+	if got := scope.locations[3].Handle; got != "opaque-from-argument-1" {
+		t.Fatalf("aliased argument did not use canonical transaction handle: %v", got)
 	}
 }
 
