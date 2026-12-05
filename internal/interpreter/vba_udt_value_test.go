@@ -427,6 +427,12 @@ func TestVBAUDTLayoutEnforcesAndRestoresDeclarationIdentity(t *testing.T) {
 	if _, err := EncodeVBAUDTValue(layout, foreign); err == nil {
 		t.Fatal("same-named UDT from a different declaration was accepted")
 	}
+	foreignDestination := runtime.UserDefinedValueWithIdentity("Record", "moduleb.record", map[string]runtime.Variant{
+		"Value": runtime.Long(0),
+	})
+	if _, err := decodeVBAUDTInto(layout, foreignDestination, make([]byte, 4)); err == nil {
+		t.Fatal("same-named foreign UDT destination was accepted by decode")
+	}
 	local := runtime.UserDefinedValueWithIdentity("Record", "modulea.record", map[string]runtime.Variant{
 		"Value": runtime.Long(9),
 	})
