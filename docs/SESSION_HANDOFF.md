@@ -1,3 +1,13 @@
+## 2026-12-06 — Mixed array alias forwarding
+
+- Added `TestStandardProcedureMixedByRefAliasesAndByValArraySnapshot`: one dynamic array is passed as two ByRef aliases plus one ByVal snapshot; caller sees writes through both aliases but not the snapshot mutation.
+- Added `TestStandardProcedureForwardedMixedByRefAliasesAndByValArraySnapshot`: same identity topology forwarded through an intermediate procedure frame.
+- Code commits: `f7f23c99`, `17666a0f`.
+- Actions run `47539560770` for the first test ended with both Go 1.23 and Windows Native Automation jobs failing; neither job exposed steps/logs. No run was returned for the second test commit. Treat both tests as unverified.
+- Next: get actionable CI diagnostics; then cover mixed ByRef aliases and ByVal copies for UDT arrays and fixed-width String array elements.
+
+---
+
 ## 2026-12-05 — Mixed parameter binding and call recovery
 
 - Added `TestStandardProcedureMixedByRefByValFixedStringSameArgumentIsIsolated`: one caller `String * 5` is passed to both ByRef and ByVal parameters; the ByRef callee mutation is written back and ByVal-local mutation is isolated.
