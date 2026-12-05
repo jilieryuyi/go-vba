@@ -1,4 +1,18 @@
 
+## 2026-12-05 — Cross-Type-Library alias references
+
+- Added explicit `Library.References []Identity` metadata and optional `Type.BaseTypeLibrary` for aliases whose targets are declared by another Type Library. Existing local aliases and intrinsic/external unresolved names retain their previous representation.
+- Added `ResolveTypeReferenceWithProvider`, which follows local and cross-library alias chains through the existing `Provider` abstraction. External libraries are loaded only when explicitly declared in the current library's References list.
+- Resolver checks context cancellation, missing referenced libraries, missing target types, undeclared references, and alias cycles spanning multiple libraries.
+- Deep cloning now copies the reference list and the optional alias-library identity without sharing mutable pointers.
+- Local `ResolveTypeReference` now rejects explicitly cross-library aliases instead of accidentally resolving a same-named type in the current library. Provider-less `Validate` defers type equality checks involving such aliases rather than making an incorrect local inference.
+- Added tests for successful cross-library resolution, undeclared references, missing target types, cross-library alias cycles, and clone isolation.
+- Commits: `43941aa4d67711407177ed9d5be800542a2c6f6e` (model), `46a036781004d11149566271b3a29df53e3a055e` (clone), `5d178f2f4e2670b6c4ed3e122bc662f0aa4c12fc` (resolver), `52ae4a8a43296a6ac0e158c0afd366cb6d608b0b` and `f28153f2f1f4d2d50b3c8a6fe14ce2ed453a2a5` (validation), `f2e252c07241cb101e6d0ff78ebe029ffe53f9f4` (tests), `4612b45a6707d5b42548b63e21b9457792b2a295` (provider-less validation safety).
+- Tests have not been executed in this workflow; no test-pass claim is made.
+
+Next: add provider-aware validation for Property Get/Let/Set families so cross-library alias identity is checked rather than deferred; then validate Property Set value types using interface identity and dispatch/coclass relationships without imposing scalar Property Let rules on object assignment.
+
+
 ## 2026-12-05 — Library-qualified Automation type identity and alias resolution
 
 - Added `TypeIdentity`, whose key includes the declaring Type Library identity and prefers a type GUID, falling back to the type name and kind. Same-named types from separate libraries therefore do not collapse into one identity.
