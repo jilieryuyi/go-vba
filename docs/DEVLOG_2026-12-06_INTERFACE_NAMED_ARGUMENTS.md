@@ -33,3 +33,17 @@ The interface is the caller-visible contract. Named arguments must resolve again
 ## Next
 
 Add negative runtime cases for unknown interface parameter names, duplicate parameter binding, and positional arguments after named arguments. Confirm validation happens before the implementation body and before ByRef writeback.
+
+## Negative binding coverage
+
+Added `TestInterfaceDispatchRejectsInvalidNamedArgumentsBeforeByRefMutation` with three invalid calls:
+
+- Unknown interface contract parameter name.
+- Duplicate binding of the same interface parameter.
+- Positional argument after a named argument.
+
+Each case creates a fresh interface-typed receiver and ByRef target initialized to 10. The call must fail and the target must remain 10, ensuring invalid binding is rejected before implementation-side mutation.
+
+Negative-test commit: `9ab06ffc200c1024ae8b22ae305e02b5dcd78155`.
+
+No local Go execution was run. CI must be checked separately; all coverage remains unverified until actionable runner output is available.
