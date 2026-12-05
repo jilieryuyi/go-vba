@@ -919,3 +919,93 @@ End Sub`
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+
+// cancelDuringCommitCoordinator cancels the caller context from inside the
+// terminal Commit callback. The adapter reports the cancellation without
+// publishing; the runtime must treat Commit as attempted and must not issue a
+// second terminal operation (Rollback) or retry Commit.
+type cancelDuringCommitCoordinator struct {
+	base *conformanceCoordinator
+	cancel context.CancelFunc
+	commitAttempts int
+	rollbackAttempts int
+}
+
+func (c *cancelDuringCommitCoordinator) Identity() string { return c.base.Identity() }
+
+func (c *cancelDuringCommitCoordinator) Begin(ctx context.Context, domain string, locations []govba.HostArgumentLocation) (govba.HostArgumentTransaction, error) {
+	tx, err := c.base.Begin(ctx, domain, locations)
+	if err != nil { return tx, err }
+	return &cancelDuringCommitTransaction{HostArgumentTransaction: tx, owner: c}, nil
+}
+
+type cancelDuringCommitTransaction struct {
+	govba.HostArgumentTransaction
+	owner *cancelDuringCommitCoordinator
+}
+
+func (tx *cancelDuringCommitTransaction) Commit(ctx context.Context) error {
+	tx.owner.commitAttempts++
+	tx.owner.cancel()
+	return ctx.Err()
+}
+
+func (tx *cancelDuringCommitTransaction) Rollback(ctx context.Context) error {
+	tx.owner.rollbackAttempts++
+	return tx.HostArgumentTransaction.Rollback(ctx)
+}
+
+type cancelDuringCommitReference struct {
+	*conformanceReference
+	coordinator govba.HostArgumentTransactionCoordinator
+}
+
+func (r *cancelDuringCommitReference) HostArgumentTransactionDescriptor() (govba.HostArgumentTransactionCoordinator, string, govba.HostArgumentLocation, error) {
+	return r.coordinator, r.domain, r.location, nil
+}
+
+func TestExternalHostAdapterSessionCancellationDuringCommitDoesNotRollbackOrRetry(t *testing.T) {
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(10)},
+		versions: map[string]uint64{"doc:cell:A1": 1},
+	}
+	base := &conformanceCoordinator{store: store}
+	ctx, cancel := context.WithCancel(context.Background())
+	coordinator := &cancelDuringCommitCoordinator{base: base, cancel: cancel}
+	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	reference := &cancelDuringCommitReference{
+		conformanceReference: &conformanceReference{coordinator: base, domain: "document-1", location: location},
+		coordinator: coordinator,
+	}
+
+	session := govba.NewSession()
+	source := `Public Sub ChangeValue(ByRef value As Long)
+    value = 99
+End Sub`
+	if err := session.RegisterModule("CancelDuringCommit", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(ctx, "CancelDuringCommit", "ChangeValue", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("invocation error = %v, want context.Canceled", err)
+	}
+	if coordinator.commitAttempts != 1 || coordinator.rollbackAttempts != 0 {
+		t.Fatalf("terminal callbacks = Commit:%d Rollback:%d, want 1/0",
+			coordinator.commitAttempts, coordinator.rollbackAttempts)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 10 || store.versions["doc:cell:A1"] != 1 {
+		t.Fatalf("Host state after canceled Commit = value %d, versions %#v; want unchanged 10/version 1", value, store.versions)
+	}
+	if store.commitCalls != 0 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("underlying lifecycle = Commit:%d Rollback:%d Close:%d, want 0/0/1",
+			store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
