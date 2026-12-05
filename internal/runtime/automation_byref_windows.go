@@ -289,3 +289,44 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 	runtime.KeepAlive(argument)
 	return nil
 }
+
+
+// InitializeOutput resets the native cell to the zero state required for a
+// pure [out] parameter. In particular, BSTR* and interface** cells must start
+// NULL rather than owning an allocated empty value that a callee may replace.
+func (argument *NativeAutomationByRefArgument) InitializeOutput() error {
+	if argument == nil || argument.pointer == 0 {
+		return fmt.Errorf("native ByRef storage is closed")
+	}
+	switch argument.base {
+	case AutomationVTVariant:
+		return argument.clearVariantCell()
+	case AutomationVTBSTR:
+		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
+		binary.LittleEndian.PutUint64(bytes, 0)
+		if pointer != 0 {
+			if err := procSysFreeString.Find(); err != nil { return err }
+			procSysFreeString.Call(pointer)
+		}
+	case AutomationVTDispatch:
+		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
+		binary.LittleEndian.PutUint64(bytes, 0)
+		if pointer != 0 {
+			if err := releaseNativeAutomationDispatch(pointer); err != nil { return err }
+		}
+	case AutomationVTArray | AutomationVTVariant:
+		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
+		binary.LittleEndian.PutUint64(bytes, 0)
+		if pointer != 0 {
+			if err := procSafeArrayDestroy.Find(); err != nil { return err }
+			hr, _, _ := procSafeArrayDestroy.Call(pointer)
+			if int32(uint32(hr)) < 0 { return fmt.Errorf("SafeArrayDestroy pure [out] value failed with HRESULT %#x", uint32(hr)) }
+		}
+	default:
+		clear(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8))
+	}
+	return nil
+}
