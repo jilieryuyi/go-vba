@@ -11673,3 +11673,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added runtime coverage for lower bound, upper bound, element default, and defensive element copying.
 - Commits: `e0044be4` runtime constructor; `3ed0877a` interpreter integration; `87600c58` regression.
 - CI remains blocked before runner allocation (`runner_id=0`); tests have not been executed by GitHub Actions.
+
+
+## 2026-12-06 — ParamArray caller Option Base regression
+
+- Strengthened the interpreter-level ParamArray binding test to run with caller module options `Base: 1`.
+- Asserted the packed ParamArray still has bounds `0 To 1`, proving the zero-based contract survives the full planned-argument binding path rather than only the runtime constructor.
+- Existing runtime coverage separately verifies the Empty element default and defensive cloning of the input slice.
+- Commit: `74dc3e97`.
+- GitHub Actions runner allocation remains unavailable (`runner_id=0`, `steps=0`); no CI test pass is claimed.
