@@ -7,9 +7,9 @@ import (
 )
 
 
- // loadResolvedTypeLibrary treats Provider as an untrusted extension boundary:
- // a successful call must return a non-nil snapshot for the exact requested
- // identity. Without these checks, malformed providers can cause nil dereferences
+// loadResolvedTypeLibrary treats Provider as an untrusted extension boundary:
+// a successful call must return a non-nil snapshot for the exact requested
+// identity. Without these checks, malformed providers can cause nil dereferences
  // or silently bind a type against a different library.
 func loadResolvedTypeLibrary(ctx context.Context, provider Provider, identity Identity) (*Library, error) {
 	if provider == nil {
@@ -103,7 +103,6 @@ func resolveTypeReference(ctx context.Context, provider Provider, library *Libra
 	}
 	return resolveTypeReference(ctx, provider, targetLibrary, target, visited)
 }
-
 
 
 // ResolveTypeReferenceInLibrary resolves a named type whose declaring library
