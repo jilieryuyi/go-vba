@@ -22,6 +22,15 @@ func EncodeVBAUDTValue(layout VBAUDTLayout, value runtime.Variant) ([]byte, erro
 	if typeName != "" && !strings.EqualFold(typeName, layout.Name) {
 		return nil, fmt.Errorf("VBA UDT layout %s cannot encode value of type %s", layout.Name, typeName)
 	}
+	if layout.TypeIdentity != "" {
+		identity, identityErr := value.UserDefinedTypeIdentity()
+		if identityErr != nil {
+			return nil, identityErr
+		}
+		if identity != layout.TypeIdentity {
+			return nil, fmt.Errorf("%w: VBA UDT layout %s requires declaration %s, got %s", ErrUDTTypeMismatch, layout.Name, layout.TypeIdentity, identity)
+		}
+	}
 	fields, err := value.Fields()
 	if err != nil {
 		return nil, err
@@ -35,7 +44,7 @@ func DecodeVBAUDTValue(layout VBAUDTLayout, data []byte) (runtime.Variant, error
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	return runtime.UserDefinedValue(layout.Name, fields), nil
+	return newVBAUDTLayoutValue(layout, fields), nil
 }
 
 
