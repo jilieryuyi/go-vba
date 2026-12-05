@@ -1,3 +1,14 @@
+## 2026-12-06 — Property accessor signature validation
+
+- `class_runtime.go`: class registration now applies the shared parameter validator to Property Get signatures and the full setter signature validator to Property Let/Set.
+- The full setter validator catches duplicate names across the index slots and final assigned-value slot, case-insensitively.
+- Regression coverage added to `property_setter_signature_test.go` and `class_registration_test.go`.
+- Commits: `a7624444`, `84f5e7df`, `2fd97328`.
+- CI run `47544494940` reports both Go 1.23 jobs failed but supplies no steps/logs. No local Go execution was available. Do not mark verification as passed.
+- Devlog: `DEVLOG_2026-12-06_PROPERTY_ACCESSOR_SIGNATURE_VALIDATION.md`.
+
+---
+
 ## 2026-12-06 — Procedure parameter signature validation
 
 - Production code: `internal/interpreter/argument_parameter_validation.go` rejects duplicate parameter names case-insensitively and rejects default expressions on ParamArray declarations.
