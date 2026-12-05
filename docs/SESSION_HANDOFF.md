@@ -308,3 +308,14 @@ undefined
 - Commit: `799fc0ed`.
 - No passing test claim; local Go tests have not been run.
 - Next: verify Optional default arguments through interface Property Get/Set, including the case where the interface and implementation use different parameter names, then assess whether interface compatibility validation should compare Optional/ParamArray/ByRef metadata at registration time.
+
+
+---
+
+## 2026-12-06 — Optional defaults through interface Property Let/Get
+
+- Added an end-to-end regression test for omitted Optional index arguments through a typed interface view. The contract parameter `index` maps to implementation parameter `position`; both accessor declarations use the same default expression.
+- The test assigns `slot.Value = 10` and reads `slot.Value()`, expecting the default index to be applied by both accessors.
+- Commit: `d3b7baa9`.
+- No passing test claim; local Go tests have not been run.
+- Next: cover explicit named Optional arguments through the interface view, then add direct signature-compatibility tests for ParamArray and ByRef metadata so interface registration rejects incompatible implementations before invocation.
