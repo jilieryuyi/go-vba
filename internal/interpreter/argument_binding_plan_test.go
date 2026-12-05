@@ -250,3 +250,27 @@ func TestSourceAndHostArgumentPlanningStayInLockstep(t *testing.T) {
 		})
 	}
 }
+
+func TestPlanArgumentPositionsRejectsNilParameterBeforeNamedLookup(t *testing.T) {
+	_, err := planProcedureArgumentPositions(
+		[]*ast.Parameter{nil},
+		[]*ast.Argument{{Name: "missing", Value: parseExpressionForContext("1")}},
+		-1,
+		"Malformed",
+	)
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+	}
+}
+
+func TestPlanArgumentPositionsRejectsNilParameterBeforePositionalBinding(t *testing.T) {
+	_, err := planHostProcedureArgumentPositions(
+		[]*ast.Parameter{nil},
+		[]hostArgumentBindingInput{{}},
+		-1,
+		"MalformedHost",
+	)
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+	}
+}
