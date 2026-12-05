@@ -16,7 +16,9 @@ type memoryHostTransactionStore struct {
 	mu         sync.RWMutex
 	values     map[string]int
 	version    uint64
-	failCommit error
+	failCommit   error
+	failRollback error
+	failClose    error
 }
 
 type memoryHostTransaction struct {
@@ -24,6 +26,7 @@ type memoryHostTransaction struct {
 	snapshot    map[string]int
 	staged      map[string]int
 	closed      bool
+	resourceClosed bool
 	baseVersion uint64
 }
 
@@ -117,7 +120,20 @@ func (tx *memoryHostTransaction) rollback() error {
 	}
 	tx.staged = nil
 	tx.closed = true
-	return nil
+	return tx.store.failRollback
+}
+
+// close releases transaction resources after either Commit or Rollback. A
+// close error does not change whether Commit already published its writes.
+func (tx *memoryHostTransaction) close() error {
+	if !tx.closed {
+		return errors.New("cannot close an active transaction")
+	}
+	if tx.resourceClosed {
+		return errors.New("transaction resources already closed")
+	}
+	tx.resourceClosed = true
+	return tx.store.failClose
 }
 
 func TestMemoryHostTransactionPublishesAllLocationsAtOneCommitBoundary(t *testing.T) {
@@ -305,5 +321,52 @@ func TestMemoryHostTransactionCommitAndRollbackAreTerminal(t *testing.T) {
 	}
 	if err := rolledBack.commit(); err == nil {
 		t.Fatal("Commit after Rollback unexpectedly succeeded")
+	}
+}
+
+func TestMemoryHostTransactionRollbackFailurePreservesPrimaryAndCleanupErrors(t *testing.T) {
+	primaryFailure := errors.New("VBA invocation failed")
+	rollbackFailure := errors.New("Host rollback failed")
+	store := newMemoryHostTransactionStore(map[string]int{"first": 1, "second": 2})
+	store.failRollback = rollbackFailure
+	tx := store.begin()
+	if err := tx.stage("first", 10); err != nil {
+		t.Fatal(err)
+	}
+	rollbackErr := tx.rollback()
+	aggregate := errors.Join(primaryFailure, rollbackErr)
+	if !errors.Is(aggregate, primaryFailure) || !errors.Is(aggregate, rollbackFailure) {
+		t.Fatalf("aggregate error %v does not preserve primary and rollback causes", aggregate)
+	}
+	if got, want := store.readAll(), map[string]int{"first": 1, "second": 2}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("rollback failure exposed staged writes in this model: got %#v, want %#v", got, want)
+	}
+	if err := tx.close(); err != nil {
+		t.Fatalf("close after rollback: %v", err)
+	}
+}
+
+func TestMemoryHostTransactionCloseFailureDoesNotUndoSuccessfulCommit(t *testing.T) {
+	closeFailure := errors.New("Host transaction close failed")
+	store := newMemoryHostTransactionStore(map[string]int{"first": 1, "second": 2})
+	store.failClose = closeFailure
+	tx := store.begin()
+	if err := tx.stage("first", 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("second", 20); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.commit(); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if err := tx.close(); !errors.Is(err, closeFailure) {
+		t.Fatalf("Close error = %v, want original close failure", err)
+	}
+	if got, want := store.readAll(), map[string]int{"first": 10, "second": 20}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("close failure changed committed state: got %#v, want %#v", got, want)
+	}
+	if err := tx.close(); err == nil {
+		t.Fatal("second Close unexpectedly succeeded")
 	}
 }
