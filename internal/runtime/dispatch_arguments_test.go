@@ -240,3 +240,45 @@ func TestBuildAutomationDispatchParametersRejectsInvalidParamArrayShapes(t *test
         })
     }
 }
+
+
+func TestBuildAutomationDispatchParametersPreservesOptionalMissingPositionalHole(t *testing.T) {
+    request := DispatchRequest{
+        InvokeKind:DispatchInvokeMethod,
+        Arguments:[]DispatchArgument{
+            {Name:"first", Value:Long(1)},
+            {Name:"middle", Value:Missing(), Missing:true, Optional:true},
+            {Name:"last", Value:Long(3)},
+        },
+    }
+    got, err := BuildAutomationDispatchParameters(request, nil)
+    if err != nil { t.Fatal(err) }
+    if len(got.Arguments) != 3 {
+        t.Fatalf("argument count = %d, want 3: %#v", len(got.Arguments), got.Arguments)
+    }
+    if got.Arguments[0].Name != "last" || got.Arguments[1].Name != "middle" || got.Arguments[2].Name != "first" {
+        t.Fatalf("optional positional hole moved or disappeared: %#v", got.Arguments)
+    }
+    if !got.Arguments[1].Missing || got.Arguments[1].Value.Kind() != MissingKind {
+        t.Fatalf("optional hole = %#v, want Missing sentinel", got.Arguments[1])
+    }
+}
+
+func TestBuildAutomationDispatchParametersPreservesNamedOptionalMissing(t *testing.T) {
+    request := DispatchRequest{
+        InvokeKind:DispatchInvokeMethod,
+        Arguments:[]DispatchArgument{
+            {Name:"Format", Named:true, Value:Missing(), Missing:true, Optional:true},
+            {Name:"FileName", Value:String("report.docx")},
+        },
+    }
+    got, err := BuildAutomationDispatchParameters(request, map[string]int32{"Format":17})
+    if err != nil { t.Fatal(err) }
+    if len(got.Arguments) != 2 || len(got.NamedDISPIDs) != 1 || got.NamedDISPIDs[0] != 17 {
+        t.Fatalf("named optional Missing layout = %#v", got)
+    }
+    if got.Arguments[0].Name != "Format" || !got.Arguments[0].Missing ||
+        got.Arguments[0].Value.Kind() != MissingKind || got.Arguments[1].Name != "FileName" {
+        t.Fatalf("named optional Missing was not retained in the named prefix: %#v", got.Arguments)
+    }
+}
