@@ -2520,3 +2520,71 @@ func TestHostProcedureEnumAliasesAcceptMatchingDeclarationIdentity(t *testing.T)
 		t.Fatalf("Host reads/writes = first %d/%d, second %d/%d; want canonical read only", first.reads, first.writes, second.reads, second.writes)
 	}
 }
+
+
+func TestHostProcedureClassAliasesRequireMatchingDeclarationIdentity(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		firstType string
+		secondType string
+		wantErr bool
+	}{
+		{name: "same class declaration"},
+		{name: "different class declarations", firstType: "FirstHostAliasClass", secondType: "SecondHostAliasClass", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			firstType, secondType := tc.firstType, tc.secondType
+			if firstType == "" {
+				firstType, secondType = "FirstHostAliasClass", "FirstHostAliasClass"
+			}
+			firstClass := &ast.Module{Name: "FirstHostAliasClass", Kind: ast.ClassModule}
+			secondClass := &ast.Module{Name: "SecondHostAliasClass", Kind: ast.ClassModule}
+			if err := ctx.RegisterClassModules([]*ast.Module{firstClass, secondClass}); err != nil {
+				t.Fatalf("register class modules: %v", err)
+			}
+			module := &ast.Module{
+				Name: "HostClassAliasDeclarations",
+				Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{
+					procedure("Touch", ast.SubProcedure, []*ast.Parameter{
+						{Name: "first", Type: &ast.TypeReference{Name: firstType}, Passing: ast.ByRef},
+						{Name: "second", Type: &ast.TypeReference{Name: secondType}, Passing: ast.ByRef},
+					}, nil, ""),
+				},
+			}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			if err := ctx.Execute(parseStatementsForContext("Dim seed As FirstHostAliasClass\nSet seed = New FirstHostAliasClass")); err != nil {
+				t.Fatalf("create Host argument object: %v", err)
+			}
+			value, err := ctx.Evaluate(parseExpressionForContext("seed"))
+			if err != nil {
+				t.Fatalf("read Host argument object: %v", err)
+			}
+			firstReference := &typedAliasHostScalarReference{identity: "one-class-object-storage", value: value}
+			secondReference := &typedAliasHostScalarReference{identity: "one-class-object-storage", value: value}
+			_, _, err = ctx.InvokePublicProcedureWithHostArguments(module.Name, "Touch", []HostCallArgument{
+				{Value: runtime.Empty(), Reference: firstReference},
+				{Value: runtime.Empty(), Reference: secondReference},
+			})
+			if tc.wantErr {
+				if err == nil || !errors.Is(err, ErrUnsupportedArgument) {
+					t.Fatalf("invocation error = %v, want ErrUnsupportedArgument for different class declarations", err)
+				}
+				if firstReference.reads != 0 || firstReference.writes != 0 || secondReference.reads != 0 || secondReference.writes != 0 {
+					t.Fatalf("Host reads/writes = first %d/%d, second %d/%d; want zero before rejecting class identity mismatch",
+						firstReference.reads, firstReference.writes, secondReference.reads, secondReference.writes)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("same class declaration aliases rejected: %v", err)
+			}
+			if firstReference.reads != 1 || secondReference.reads != 0 {
+				t.Fatalf("Host reads = first %d, second %d; want canonical first wrapper only", firstReference.reads, secondReference.reads)
+			}
+		})
+	}
+}
