@@ -9058,3 +9058,15 @@ Next: inspect Host array argument leases for the same unallocated-array semantic
 - CI remains unverified until a runner is allocated and executes Go test steps; no pass is claimed.
 
 Next: extend the accessor-family matrix to validate Get return type against Property Put/PutRef value types where the Automation metadata provides enough type identity, while preserving legal scalar-vs-object Let/Set pairs.
+
+
+## 2026-12-05 — Property Get / Let value-type compatibility
+
+- Type Library validation now checks Property Get's declared return type against the final source-visible Property Let value parameter when both sides provide non-empty type metadata.
+- The comparison is case-insensitive. Missing type metadata remains non-fatal rather than inventing a type. Property Set is intentionally not forced to match the getter's spelling/type string because reference assignment may be represented by a distinct COM interface descriptor; Put vs PutRef value types also remain independently modeled.
+- Added regressions for mismatched Let/Get types, case-only differences, incomplete getter type metadata, and a distinct Property Set interface type.
+- Implementation: `18a008090197b2fd5ce41edf07bea1e376a6a490`.
+- Tests: `d91e5e89987e8718812281ca2c43bd584c7f45a0`.
+- CI status must be checked separately; no local test execution is available in this workflow.
+
+Next: define a normalized Automation type-identity comparison that can resolve aliases and GUID-qualified interface types without conflating same-named types from different libraries. Then use it selectively for Property Set compatibility and cross-library descriptors.
