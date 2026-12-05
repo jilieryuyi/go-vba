@@ -11366,3 +11366,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added tests for external Alias targets, default/source interface projection, default identity conflicts, and non-CoClass input.
 - Commits: `c4a0ddae` (initial resolver), `127bce5f` (preserve terminal library identity), `fcc09b6a` (deduplicate projections), `92ff8036` and `2f79f01a` (tests).
 - Verification pending; no local Go test execution is claimed.
+
+
+## 2026-12-06 — Inherited interface member projection
+
+- Added `InterfaceMember` and `Library.ResolveInterfaceMembersWithProvider` to project members across an interface inheritance chain.
+- Member results preserve the original declaring `TypeIdentity`; same-named members with different DISPIDs remain distinct, and property accessors are not collapsed.
+- Added `FindInterfaceMembers` for case-insensitive name lookup with optional exact invocation-kind filtering. It returns all matches so callers can detect ambiguity explicitly.
+- Interface inheritance traversal now follows local and external Alias chains, including aliases that cross declared Type Library references. Root external-library load errors are propagated rather than discarded.
+- Added regressions for member ordering, declaring identities, duplicate names, property accessor preservation, lookup filtering, local/external alias chains, and alias cycles.
+- Commits: `1593a77d` (member projection), `24c397b0` (Alias-aware inheritance), `acb9bedb` (member tests), `85f3f049` (Alias tests).
+- Verification pending; no local Go test execution is claimed.
