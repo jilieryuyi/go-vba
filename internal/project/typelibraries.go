@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/typelib"
@@ -34,7 +35,10 @@ func resolveTypeLibraryClosure(ctx context.Context, provider typelib.Provider, r
 			return fmt.Errorf("project type libraries: invalid library %q: %w", library.Name, err)
 		}
 		key := library.Identity.Key()
-		if _, exists := loaded[key]; exists {
+		if existing, exists := loaded[key]; exists {
+			if !reflect.DeepEqual(existing, library) {
+				return fmt.Errorf("project type libraries: conflicting metadata for identity %q", key)
+			}
 			return nil
 		}
 		snapshot := library.Clone()
@@ -246,6 +250,9 @@ func (p *Project) ResolveTypeLibrariesGraph(ctx context.Context, provider typeli
 				return fmt.Errorf("project type libraries: project %q existing library: %w", current.Name, err)
 			}
 			key := library.Identity.Key()
+			if existing, exists := loaded[key]; exists && !reflect.DeepEqual(existing, library) {
+				return fmt.Errorf("project type libraries: project %q has conflicting metadata for identity %q", current.Name, key)
+			}
 			if !seen[key] {
 				seen[key] = true
 				libraries = append(libraries, library.Clone())
