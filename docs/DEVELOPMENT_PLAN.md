@@ -3669,3 +3669,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Run focused class argument and Optional default tests under Go 1.23.
 - [ ] Audit standard-module and class-module default binding call sites to ensure declaring scope is consistently selected.
 - [ ] Obtain actionable CI logs for workflow failures before diagnosing runtime behavior.
+
+
+## 2026-12-06 — Class Optional default member resolution
+
+- [x] Add a class-level integration test where an omitted Optional default calls a Private helper on the declaring class instance.
+- [x] Add a caller module with a same-named procedure returning a different value to detect caller-scope leakage.
+- [ ] Verify the test on a functioning Go 1.23 runner.
+- [ ] Continue reviewing Optional default expression legality against Microsoft VBA's constant-expression restrictions before treating arbitrary runtime expressions as a compatibility guarantee.
+- [ ] Audit default binding for class methods, standard modules, Property Get, Property Let, and Property Set through shared semantics.
