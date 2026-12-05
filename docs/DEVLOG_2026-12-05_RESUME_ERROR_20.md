@@ -16,7 +16,7 @@
 
 - Runtime mapping: `6025a70a3113450bbeb954585b574b543ddad991`
 - Interpreter behavior: `5b610a36ac58a82e69e52553466b043bfcb73c9a`
-- Interpreter tests: `104b6e4bee1ca131d969e47e41542e2e9ba5c0a1`
+- Interpreter tests: `104b6e4bee1ca131d969e47e41542e2e9ba5c0a1`, `3d5976a9973ab8dbb9d5fe07ac4f60c9b348f442` (all three forms: `Resume`, `Resume Next`, and `Resume label)
 - Runtime tests: `54e2b98b44c3800e4b1fb36167cad0bbc83ecca8`
 - Error mapping docs: b974b92b35e2022890f672c375dbd8392632dedc
 - Go 1.23 CI and local gofmt/go test/race/vet have not yet been verified in this environment.
