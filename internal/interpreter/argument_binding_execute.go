@@ -1,0 +1,96 @@
+package interpreter
+
+import (
+	"fmt"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+// bindPlannedProcedureArguments executes a previously validated binding plan.
+// Explicit expressions are evaluated in source order; their resulting values
+// are stored by parameter position. Missing Optional slots are then initialized
+// in the callee's declaration scope, and ParamArray elements are packed once.
+func bindPlannedProcedureArguments(
+	caller *EvaluationContext,
+	parameters []*ast.Parameter,
+	supplied []*ast.Argument,
+	positions []int,
+	paramArrayIndex int,
+	procedureName string,
+	procedureOwner *moduleRuntime,
+	moduleTarget *moduleRuntime,
+	referencedProjectTarget *EvaluationContext,
+) ([]procedureArgument, error) {
+	if caller == nil || len(supplied) != len(positions) {
+		return nil, fmt.Errorf("%w: invalid argument binding plan for %s", ErrUnsupportedArgument, procedureName)
+	}
+	arguments := make([]procedureArgument, len(parameters))
+	assigned := make([]bool, len(parameters))
+	paramArrayValues := make([]runtime.Variant, 0)
+	for inputIndex, argument := range supplied {
+		if argument == nil || argument.Value == nil {
+			return nil, fmt.Errorf("%w: missing argument at position %d", ErrUnsupportedArgument, inputIndex+1)
+		}
+		position := positions[inputIndex]
+		if position < 0 {
+			if paramArrayIndex < 0 {
+				return nil, fmt.Errorf("%w: unexpected variadic argument in call to %s", ErrUnsupportedArgument, procedureName)
+			}
+			value, err := caller.Evaluate(argument.Value)
+			if err != nil {
+				return nil, err
+			}
+			paramArrayValues = append(paramArrayValues, value)
+			continue
+		}
+		if position >= len(parameters) || parameters[position] == nil || parameters[position].ParamArray {
+			return nil, fmt.Errorf("%w: invalid parameter position %d for %s", ErrUnsupportedArgument, position+1, procedureName)
+		}
+		if assigned[position] {
+			return nil, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameters[position].Name)
+		}
+		parameter := parameters[position]
+		bound, err := bindProcedureArgumentValue(caller, parameter, argument.Value, position+1)
+		if err != nil {
+			return nil, err
+		}
+		arguments[position] = bound
+		assigned[position] = true
+	}
+	if paramArrayIndex >= 0 {
+		if paramArrayIndex >= len(parameters) || parameters[paramArrayIndex] == nil || !parameters[paramArrayIndex].ParamArray {
+			return nil, fmt.Errorf("%w: invalid ParamArray declaration in %s", ErrUnsupportedArgument, procedureName)
+		}
+		arguments[paramArrayIndex].value = runtime.Array(paramArrayValues)
+		assigned[paramArrayIndex] = true
+	}
+	defaultEvaluator := caller
+	defaultModule := procedureOwner
+	if moduleTarget != nil {
+		defaultModule = moduleTarget
+		if referencedProjectTarget != nil {
+			defaultEvaluator = referencedProjectTarget
+		}
+	}
+	for i, parameter := range parameters {
+		if assigned[i] {
+			continue
+		}
+		if parameter == nil {
+			return nil, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
+		}
+		if !parameter.Optional && !parameter.ParamArray {
+			return nil, fmt.Errorf("%w: %w: omitted required parameter %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
+		}
+		if parameter.ParamArray {
+			return nil, fmt.Errorf("%w: ParamArray parameter %s has no binding slot", ErrUnsupportedArgument, parameter.Name)
+		}
+		bound, err := bindOptionalProcedureArgumentInModule(defaultEvaluator, defaultModule, parameter)
+		if err != nil {
+			return nil, err
+		}
+		arguments[i] = bound
+	}
+	return arguments, nil
+}
