@@ -1,0 +1,57 @@
+//go:build windows && amd64
+
+package runtime
+
+import (
+	"encoding/binary"
+	"testing"
+	"unsafe"
+)
+
+type byRefTestReference struct { value Variant }
+func (r *byRefTestReference) Read() (Variant, error) { return r.value.Clone(), nil }
+func (r *byRefTestReference) Write(value Variant) error { r.value = value.Clone(); return nil }
+type byRefTestIdentity struct { *byRefTestReference; id string }
+func (r *byRefTestIdentity) DispatchReferenceIdentity() any { return r.id }
+
+func TestNativeAutomationByRefArgumentRoundTrip(t *testing.T) {
+	initial := AutomationValue{VARTYPE:AutomationVTI4, Value:int32(12)}
+	cell, err := NewAutomationReferenceCell("byref-test", initial)
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTI4)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	var written Variant
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	argument.SetWriteback(func(value Variant) error { written = value; return nil })
+	if argument.Pointer() == 0 || argument.VARTYPE() != AutomationVTI4|AutomationVTByRef {
+		t.Fatal("native ByRef argument has invalid pointer or VARTYPE")
+	}
+	binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8), 42)
+	if err := argument.Sync(); err != nil { t.Fatal(err) }
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	if got := value.Value.(int32); got != 42 { t.Fatalf("cell value = %d, want 42", got) }
+	if got, _ := written.Int64(); got != 42 { t.Fatalf("caller writeback = %d, want 42", got) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if argument.Pointer() != 0 { t.Fatal("native ByRef pointer remains after scope close") }
+}
+
+func TestNativeAutomationByRefRejectsUnsupportedTypes(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-string", AutomationValue{VARTYPE:AutomationVTBSTR, Value:"text"})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTBSTR)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	if _, err := BuildNativeAutomationByRefArgument(descriptor, &scope); err == nil {
+		t.Fatal("native ByRef builder accepted BSTR replacement semantics")
+	}
+}
+
+func TestNativeAutomationByRefNilGuards(t *testing.T) {
+	var argument *NativeAutomationByRefArgument
+	if argument.Pointer() != 0 || argument.VARTYPE() != 0 { t.Fatal("nil argument returned non-zero metadata") }
+	if err := argument.Sync(); err == nil { t.Fatal("nil argument Sync succeeded") }
+	if err := argument.Close(); err != nil { t.Fatal(err) }
+}
