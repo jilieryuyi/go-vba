@@ -267,3 +267,35 @@ func TestImportLibraryRejectsInvalidVariableDescriptors(t *testing.T) {
 		t.Fatalf("error = %v, want invalid VARKIND", err)
 	}
 }
+
+
+func TestValidateWithProviderResolvesExternalVariableTypes(t *testing.T) {
+	external := sampleLibrary()
+	external.Identity = Identity{GUID: "{VARIABLE-TARGET}", Version: "1", LCID: "0"}
+	external.Types = []Type{{Name: "IUser", Kind: KindInterface}}
+	registry := NewRegistry()
+	if err := registry.Register(external); err != nil {
+		t.Fatal(err)
+	}
+	identity := external.Identity
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{VARIABLE-OWNER}", Version: "1", LCID: "0"},
+		Name: "VariableOwner",
+		References: []Identity{identity},
+		Variables: []VariableDescriptor{{
+			Name: "CurrentUser", Type: "IUser", TypeLibrary: &identity,
+			Kind: VariableStatic, Flags: VarFlagReadOnly,
+		}},
+	})
+	if err != nil {
+		t.Fatalf("ImportLibrary: %v", err)
+	}
+	if err := library.ValidateWithProvider(context.Background(), registry); err != nil {
+		t.Fatalf("ValidateWithProvider: %v", err)
+	}
+	library.Variables[0].Type = "IMissing"
+	if err := library.ValidateWithProvider(context.Background(), registry); err == nil ||
+		!strings.Contains(err.Error(), "IMissing") {
+		t.Fatalf("error = %v, want missing external variable type", err)
+	}
+}
