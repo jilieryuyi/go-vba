@@ -170,7 +170,7 @@ func TestReDimPreserveRejectsInvalidNestedScalarWithoutChangingSource(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := leaf.StringValue(); err != nil || got != "not numeric" {
+	if got, err := leaf.Text(); err != nil || got != "not numeric" {
 		t.Fatalf("failed ReDim Preserve mutated source leaf to %q, %v", got, err)
 	}
 }
