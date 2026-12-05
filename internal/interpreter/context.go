@@ -4173,7 +4173,7 @@ func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
 				if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
 					retry := append([]ast.Statement(nil), nested.retry...)
 					remaining := append([]ast.Statement(nil), nested.remaining...)
-					c.resumeLoopContinuation = func(skipFault bool) error {
+					c.pushLoopContinuation(func(skipFault bool) error {
 						continuation := retry
 						if skipFault {
 							continuation = remaining
@@ -4191,7 +4191,7 @@ func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
 							return advanceErr
 						}
 						return runFromCurrent()
-					}
+					})
 				}
 				return bodyErr
 			}
@@ -4291,7 +4291,7 @@ func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) erro
 						}
 					}
 					return runRemaining()
-				}
+				})
 			}
 			return bodyErr
 		}
@@ -4308,6 +4308,57 @@ func (c *EvaluationContext) executeForEachBody(body []ast.Statement) (bool, erro
 		return false, err
 	}
 	return false, nil
+}
+
+// pushLoopContinuation composes nested loop recovery from innermost to
+// outermost. An outer loop must not overwrite the continuation of an inner
+// loop whose body raised the original runtime error.
+func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault bool) error) {
+	if continuation == nil {
+		return
+	}
+	previous := c.resumeLoopContinuation
+	c.resumeLoopContinuation = func(skipFault bool) error {
+		if previous != nil {
+			if err := previous(skipFault); err != nil {
+				return err
+			}
+		}
+		return continuation(skipFault)
+	}
+}
+
+func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitTarget ast.ExitTarget, continueLoop func() error) error {
+	bodyErr := c.Execute(body)
+	if bodyErr == nil {
+		return nil
+	}
+	var signal *controlFlowSignal
+	if errors.As(bodyErr, &signal) && signal.target == exitTarget {
+		return nil
+	}
+	var nested *resumeContinuationError
+	if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+		retry := append([]ast.Statement(nil), nested.retry...)
+		remaining := append([]ast.Statement(nil), nested.remaining...)
+		c.pushLoopContinuation(func(skipFault bool) error {
+			continuation := retry
+			if skipFault {
+				continuation = remaining
+			}
+			if len(continuation) > 0 {
+				if err := c.Execute(continuation); err != nil {
+					var exit *controlFlowSignal
+					if errors.As(err, &exit) && exit.target == exitTarget {
+						return nil
+					}
+					return err
+				}
+			}
+			return continueLoop()
+		})
+	}
+	return bodyErr
 }
 
 func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
@@ -4328,11 +4379,9 @@ func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 			}
 		}
 
-		if err := c.Execute(statement.Body); err != nil {
-			var signal *controlFlowSignal
-			if errors.As(err, &signal) && signal.target == ast.ExitDo {
-				return nil
-			}
+		if err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, func() error {
+			return c.executeDo(statement)
+		}); err != nil {
 			return err
 		}
 
@@ -4375,7 +4424,9 @@ func (c *EvaluationContext) executeWhile(statement *ast.WhileStatement) error {
 		if !matched {
 			return nil
 		}
-		if err := c.Execute(statement.Body); err != nil {
+		if err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, func() error {
+			return c.executeWhile(statement)
+		}); err != nil {
 			return err
 		}
 	}
