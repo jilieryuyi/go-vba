@@ -108,10 +108,21 @@ func beginHostArgumentTransaction(ctx context.Context, descriptors map[int]runti
 	byIdentity := make(map[string]runtime.HostArgumentTransactionLocation, len(descriptors))
 	var coordinator runtime.HostArgumentTransactionCoordinator
 	var domain string
-	for _, descriptor := range descriptors {
-		coordinator = descriptor.Coordinator
-		domain = descriptor.DomainIdentity
-		byIdentity[descriptor.Location.Identity] = descriptor.Location
+	inputIndexes := make([]int, 0, len(descriptors))
+	for inputIndex := range descriptors { inputIndexes = append(inputIndexes, inputIndex) }
+	sort.Ints(inputIndexes)
+	for _, inputIndex := range inputIndexes {
+		descriptor := descriptors[inputIndex]
+		if coordinator == nil {
+			coordinator = descriptor.Coordinator
+			domain = descriptor.DomainIdentity
+		}
+		// Multiple ByRef arguments may alias one Host location. Keep the
+		// first argument's opaque handle as the canonical transaction handle;
+		// map iteration must never make this choice nondeterministic.
+		if _, exists := byIdentity[descriptor.Location.Identity]; !exists {
+			byIdentity[descriptor.Location.Identity] = descriptor.Location
+		}
 	}
 	identities := make([]string, 0, len(byIdentity))
 	for identity := range byIdentity {
