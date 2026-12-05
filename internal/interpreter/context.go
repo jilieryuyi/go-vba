@@ -4163,39 +4163,12 @@ func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
 				return nil
 			}
 
-			bodyErr := c.Execute(statement.Body)
-			if bodyErr != nil {
-				var signal *controlFlowSignal
-				if errors.As(bodyErr, &signal) && signal.target == ast.ExitFor {
-					return nil
+			if err := c.executeResumableLoopBody(statement.Body, ast.ExitFor, true, func() error {
+				if advanceErr := advance(); advanceErr != nil {
+					return advanceErr
 				}
-				var nested *resumeContinuationError
-				if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
-					retry := append([]ast.Statement(nil), nested.retry...)
-					remaining := append([]ast.Statement(nil), nested.remaining...)
-					c.pushLoopContinuation(func(skipFault bool) error {
-						continuation := retry
-						if skipFault {
-							continuation = remaining
-						}
-						if len(continuation) > 0 {
-							if continuationErr := c.Execute(continuation); continuationErr != nil {
-								var exit *controlFlowSignal
-								if errors.As(continuationErr, &exit) && exit.target == ast.ExitFor {
-									return nil
-								}
-								return continuationErr
-							}
-						}
-						if advanceErr := advance(); advanceErr != nil {
-							return advanceErr
-						}
-						return runFromCurrent()
-					})
-				}
-				return bodyErr
-			}
-			if err := advance(); err != nil {
+				return runFromCurrent()
+			}); err != nil {
 				return err
 			}
 		}
@@ -4264,36 +4237,9 @@ func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) erro
 			if assignErr := c.assignForEachValue(statement.Variable, element); assignErr != nil {
 				return assignErr
 			}
-			bodyErr := c.Execute(statement.Body)
-			if bodyErr == nil {
-				continue
+			if err := c.executeResumableLoopBody(statement.Body, ast.ExitFor, true, runRemaining); err != nil {
+				return err
 			}
-			var signal *controlFlowSignal
-			if errors.As(bodyErr, &signal) && signal.target == ast.ExitFor {
-				return nil
-			}
-			var nested *resumeContinuationError
-			if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
-				retry := append([]ast.Statement(nil), nested.retry...)
-				remaining := append([]ast.Statement(nil), nested.remaining...)
-				c.pushLoopContinuation(func(skipFault bool) error {
-					continuation := retry
-					if skipFault {
-						continuation = remaining
-					}
-					if len(continuation) > 0 {
-						if continuationErr := c.Execute(continuation); continuationErr != nil {
-							var exit *controlFlowSignal
-							if errors.As(continuationErr, &exit) && exit.target == ast.ExitFor {
-								return nil
-							}
-							return continuationErr
-						}
-					}
-					return runRemaining()
-				})
-			}
-			return bodyErr
 		}
 	}
 	return runRemaining()
