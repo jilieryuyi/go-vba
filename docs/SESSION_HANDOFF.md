@@ -9210,3 +9210,15 @@ Next: expand VARDESC typed constant/enum semantics and metadata round-trip fixtu
 - Actions run `47510665229` failed without job steps/logs. The execution status of gofmt/tests/vet is unknown; no passing test claim is made.
 
 Next: add remaining ELEMDESC/PARAMDESC flags/default encoding and robust Property Get/Let/Set grouping.
+
+
+## 2026-12-05 — PARAMDESC flags and property accessor families
+
+- Added raw PARAMFLAG bits and a presence bit to Parameter/ParameterDescriptor. Standard FIN/FOUT/FLCID/FRETVAL/FOPT/FHASDEFAULT/FHASCUSTDATA constants are exposed; importer maps them to direction, optional, default-presence, LCID, and retval convenience fields.
+- Unknown PARAMFLAG bits are retained. Existing ByReference, default payload, and ParamArray remain separately represented because PARAMFLAG alone does not encode them.
+- Added tests covering IN|OUT, optional/default metadata, LCID/retval/custom-data, unknown bits, and clone preservation.
+- Strengthened property-family validation to reject duplicate Get/Let/Set descriptors of the same kind. Added tests for valid Get/Let grouping, mismatched DISPIDs, and duplicate Get.
+- Commits: `3c11c4ea`, `3094fa5e`, `6f3c5eb1`, `e48c6560`, `e46ecff6`, `d3d9cad2`.
+- Verification remains unconfirmed: recent Actions jobs have no step/log data; no local gofmt/test/vet run was available. Do not claim tests pass.
+
+Next: tighten property accessor parameter/type identity parity and add fixture-based import round trips.
