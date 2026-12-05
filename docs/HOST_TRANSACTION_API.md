@@ -208,3 +208,10 @@ Regression coverage: `TestHostProcedureClosesPartiallyInitializedTransactionWhen
 The interpreter tracks a Host transaction through explicit states: Active, CommitAttempted, Committed, RolledBack, and BeginFailed. Commit is accepted only from Active; the state changes to CommitAttempted before entering adapter code, then to Committed only after a successful return. Rollback is accepted only from Active and transitions to RolledBack before entering adapter code, making cleanup idempotent even if the callback panics or re-enters. A partial handle returned with a Begin error enters BeginFailed and is closed without Rollback. Close has its own once-only guard and does not overwrite the terminal outcome.
 
 Regression coverage: `TestHostArgumentTransactionScopeEnforcesTerminalStateTransitions` verifies duplicate Rollback/Close calls do not reach the adapter more than once and Commit after Rollback is rejected.
+
+
+## 24. No data operations after transaction termination
+
+Read, ReadArray, Stage, and StageArray are valid only while the interpreter scope is Active and before Close has been attempted. The interpreter rejects these calls locally after CommitAttempted, Committed, RolledBack, BeginFailed, or Close; it does not forward invalid operations to the adapter. This prevents accidental reuse of a transaction handle after its terminal lifecycle boundary.
+
+Regression coverage: `TestHostArgumentTransactionScopeRejectsAccessAfterClose` verifies all four data operations are rejected after Close and no staged state is changed.
