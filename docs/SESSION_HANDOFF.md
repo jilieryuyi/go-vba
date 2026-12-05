@@ -1,3 +1,14 @@
+## 2026-12-06 — UDT array index constant evaluation
+
+- In `internal/semantic/type_members.go`, resolve each UDT field's declared type using `resolveTypeReferenceInScope` when its `DeclarationScope` exists. This keeps `UDTFieldResolution.Type` consistent with `ArrayTypeDescriptor.Element` for imported UDT fields.
+- `ResolveUDTArrayFieldPath` now uses `evaluateReDimInteger` against the field's declaration scope instead of the literal-only `constantIntegerExpression`. Constant arithmetic and imported Enum members are checked against fixed bounds. Expressions that return `ErrNotConstantExpression` are deferred to runtime; other evaluator failures (e.g. overflow/division by zero) are surfaced.
+- Extended `TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope` to assert imported element type identity, in-range/out-of-range Enum-member index expressions, and runtime-dependent index deferral.
+- Commits: implementation `5e9765ce`; regression tests `433a2cd1`.
+- Actions run `47579931934` failed before runner steps/logs were exposed (`steps=null`); no local Go test, gofmt, or vet execution is claimed.
+- Next: audit index rank rules for dynamic UDT arrays and multidimensional fixed arrays, then route runtime index expressions through the interpreter's actual array access path so deferred checks are guaranteed at runtime.
+
+---
+
 ## 2026-12-06 — Imported UDT fixed-array field scope
 
 - Fixed `ResolveUDTFieldPath` in `internal/semantic/type_members.go`: array field descriptors now use `field.DeclarationScope` through `ResolveArrayTypeDescriptorInScope` when declaration provenance is available. This is required because the imported source module is not necessarily present in the consuming project's module map.
