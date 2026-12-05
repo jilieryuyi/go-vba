@@ -507,7 +507,7 @@ func TestBuildExternalDispatchRequestMapsIntrinsicAutomationVARTypes(t *testing.
 }
 
 func TestBuildExternalDispatchRequestLeavesUserDefinedVARTYPEUnresolved(t *testing.T) {
-	library := &typelib.Identity{GUID: "{12345678-1234-1234-1234-123456789ABC}", Major: 1}
+	library := &typelib.Identity{GUID: "{12345678-1234-1234-1234-123456789ABC}", Version: "1.0"}
 	parameter := typelib.Parameter{Name: "value", Type: "Long", TypeLibrary: library}
 	member := typelib.Member{Name: "Use", InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{parameter}}
 	request, err := BuildExternalDispatchRequest(
