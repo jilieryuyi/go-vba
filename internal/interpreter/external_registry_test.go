@@ -2545,3 +2545,59 @@ func TestExternalDispatchMapsHRESULTIntoVBAErrState(t *testing.T) {
 		t.Fatalf("Err.Description = %q, want original HRESULT cause", got)
 	}
 }
+
+
+func TestExternalDispatchMapsAdditionalAutomationHRESULTsIntoVBAErrState(t *testing.T) {
+	tests := []struct {
+		name   string
+		value  int32
+		number int64
+	}{
+		{name: "unknown interface", value: int32(0x80020001), number: 430},
+		{name: "bad variant type", value: int32(0x80020008), number: 458},
+		{name: "Automation exception", value: int32(0x80020009), number: 440},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterExternalTypeLibrary(externalErrorDispatchLibrary()); err != nil {
+				t.Fatal(err)
+			}
+			cause := errors.New("native Automation failure: " + test.name)
+			hostErr := runtime.NewHRESULTError(test.value, cause)
+			if err := ctx.DeclareVariable("widget", runtime.ObjectValue(&errorExternalDispatchObject{dispatchErr: hostErr})); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("capturedNumber", runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("capturedDescription", runtime.String("")); err != nil {
+				t.Fatal(err)
+			}
+
+			program := parseStatementsForContext(
+				"On Error GoTo Handler\nwidget.Ping\nGoTo Done\nHandler:\n" +
+					"capturedNumber = Err.Number\n" +
+					"capturedDescription = Err.Description\n" +
+					"Resume Next\nDone:",
+			)
+			if err := ctx.Execute(program); err != nil {
+				t.Fatalf("VBA handler should receive HRESULT error: %v", err)
+			}
+			number, err := ctx.Variables.Get("capturedNumber")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := number.Int64(); got != test.number {
+				t.Fatalf("Err.Number = %v, want %d", number, test.number)
+			}
+			description, err := ctx.Variables.Get("capturedDescription")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := description.Text(); !strings.Contains(got, cause.Error()) {
+				t.Fatalf("Err.Description = %q, want original cause %q", got, cause.Error())
+			}
+		})
+	}
+}
