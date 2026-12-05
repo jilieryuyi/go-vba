@@ -3417,3 +3417,121 @@ func TestChainedExternalObjectPropertySetUsesPutRef(t *testing.T) {
 		t.Fatalf("chained Property Set Nothing stored %s, want Nothing", document.assigned.Kind())
 	}
 }
+
+
+type chainedByRefAutomationDocument struct {
+	requests []runtime.DispatchRequest
+	value int64
+}
+
+func (*chainedByRefAutomationDocument) VBATypeName() string { return "IChainedByRefDocument" }
+
+func (host *chainedByRefAutomationDocument) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.requests = append(host.requests, request)
+	switch request.InvokeKind {
+	case runtime.DispatchInvokePropertyGet:
+		return runtime.Long(host.value), nil
+	case runtime.DispatchInvokePropertyPut:
+		if len(request.Arguments) != 2 {
+			return runtime.Variant{}, fmt.Errorf("Item Property Put received %d arguments, want 2", len(request.Arguments))
+		}
+		value, err := request.Arguments[1].Value.Int64()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		host.value = value
+		return runtime.Empty(), nil
+	default:
+		return runtime.Variant{}, fmt.Errorf("unexpected document dispatch %s/%s", request.MemberName, request.InvokeKind)
+	}
+}
+
+type chainedByRefAutomationRoot struct {
+	document *chainedByRefAutomationDocument
+	requests []runtime.DispatchRequest
+}
+
+func (*chainedByRefAutomationRoot) VBATypeName() string { return "IChainedByRefRoot" }
+
+func (host *chainedByRefAutomationRoot) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.requests = append(host.requests, request)
+	if request.MemberName == "Document" && request.InvokeKind == runtime.DispatchInvokePropertyGet {
+		return runtime.ObjectValue(host.document), nil
+	}
+	if request.MemberName == "UpdateValue" && request.InvokeKind == runtime.DispatchInvokeMethod {
+		if len(request.Arguments) != 1 || request.Arguments[0].Reference == nil {
+			return runtime.Variant{}, fmt.Errorf("UpdateValue requires one ByRef argument")
+		}
+		before, err := request.Arguments[0].Reference.Read()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		if got, _ := before.Int64(); got != host.document.value {
+			return runtime.Variant{}, fmt.Errorf("ByRef input = %v, want current Item value %d", before, host.document.value)
+		}
+		if err := request.Arguments[0].Reference.Write(runtime.Long(88)); err != nil {
+			return runtime.Variant{}, err
+		}
+		return runtime.Empty(), nil
+	}
+	return runtime.Variant{}, fmt.Errorf("unexpected root dispatch %s/%s", request.MemberName, request.InvokeKind)
+}
+
+func TestChainedExternalIndexedPropertyForwardsByRefWriteBack(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{CHAINED-EXTERNAL-BYREF}", Version: "1.0", LCID: "0"},
+		Name: "ChainedExternalByRef",
+		Types: []typelib.Type{
+			{Name: "IChainedByRefRoot", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Document", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "Object"},
+				{Name: "UpdateValue", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+					{Name: "target", Type: "Long", ByReference: true, Direction: typelib.DirectionInOut},
+				}},
+			}},
+			{Name: "IChainedByRefDocument", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "Long",
+					Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}}},
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			}},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register chained ByRef library: %v", err)
+	}
+	document := &chainedByRefAutomationDocument{value: 21}
+	root := &chainedByRefAutomationRoot{document: document}
+	if err := ctx.DeclareVariable("application", runtime.ObjectValue(root)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("indexValue", runtime.Long(3)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("application.UpdateValue(application.Document.Item(indexValue))")); err != nil {
+		t.Fatalf("invoke external method with chained property ByRef: %v", err)
+	}
+	if len(root.requests) != 2 || root.requests[0].MemberName != "Document" || root.requests[1].MemberName != "UpdateValue" {
+		t.Fatalf("root dispatch sequence = %#v, want Document Get then UpdateValue", root.requests)
+	}
+	if len(document.requests) != 2 || document.requests[0].InvokeKind != runtime.DispatchInvokePropertyGet ||
+		document.requests[1].InvokeKind != runtime.DispatchInvokePropertyPut {
+		t.Fatalf("document dispatch sequence = %#v, want Item Get then Item Put", document.requests)
+	}
+	if got, _ := document.requests[0].Arguments[0].Value.Int64(); got != 3 {
+		t.Fatalf("Item Get index = %v, want 3", document.requests[0].Arguments[0].Value)
+	}
+	if got, _ := document.requests[1].Arguments[0].Value.Int64(); got != 3 {
+		t.Fatalf("Item Put index = %v, want 3", document.requests[1].Arguments[0].Value)
+	}
+	if got, _ := document.requests[1].Arguments[1].Value.Int64(); got != 88 {
+		t.Fatalf("Item Put value = %v, want 88", document.requests[1].Arguments[1].Value)
+	}
+	if document.value != 88 {
+		t.Fatalf("host property value = %d, want 88 after ByRef write-back", document.value)
+	}
+}
