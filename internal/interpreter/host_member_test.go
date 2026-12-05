@@ -1506,3 +1506,67 @@ func TestExternalOutDispatchUsesCallerDeclaredTypeOnWriteback(t *testing.T) {
 		})
 	}
 }
+
+type failingOutputDispatchHost struct {
+	writeErr error
+	called bool
+}
+
+func (*failingOutputDispatchHost) VBATypeName() string { return "IFailingOutputDispatchHost" }
+
+func (host *failingOutputDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.called = true
+	if request.MemberName != "Fill" || len(request.Arguments) != 1 {
+		return runtime.Variant{}, fmt.Errorf("unexpected dispatch request: %#v", request)
+	}
+	argument := request.Arguments[0]
+	if argument.Direction != "out" || argument.Reference == nil || argument.Value.Kind() != runtime.EmptyKind {
+		return runtime.Variant{}, fmt.Errorf("invalid [out] argument contract: %+v", argument)
+	}
+	host.writeErr = argument.Reference.Write(runtime.String("not-a-number"))
+	return runtime.Variant{}, host.writeErr
+}
+
+func TestExternalOutWritebackFailureFlowsThroughVBAResumeNext(t *testing.T) {
+	host := &failingOutputDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{OUT-WRITEBACK-RESUME-NEXT}", Version: "1.0", LCID: "0"},
+		Name: "OutWritebackResumeNext",
+		Types: []typelib.Type{{Name: "IFailingOutputDispatchHost", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "Fill", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{{Name: "result", Type: "Long", Direction: typelib.DirectionOut, ByReference: true}},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register external member: %v", err) }
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.Variables.DeclareTyped("result", runtime.Long(7), runtime.LongKind, false); err != nil { t.Fatal(err) }
+	if err := ctx.Variables.DeclareTyped("capturedError", runtime.Long(0), runtime.LongKind, false); err != nil { t.Fatal(err) }
+
+	source := `Option Explicit
+Public Sub FillHandled(ByVal target As Object, ByRef result As Long, ByRef errorNumber As Long)
+    On Error Resume Next
+    target.Fill result
+    errorNumber = Err.Number
+    result = result + 1
+End Sub
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics) }
+	module, parseDiagnostics := parser.New(tokens).ParseModule("OutWritebackResumeNextModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 { t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics) }
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register parsed VBA module: %v", err) }
+	if err := ctx.Execute(parseStatementsForContext("FillHandled(host, result, capturedError)")); err != nil {
+		t.Fatalf("On Error Resume Next did not handle output write-back failure: %v", err)
+	}
+	if !host.called { t.Fatal("Host adapter was not invoked") }
+	if !errors.Is(host.writeErr, runtime.ErrDispatchReferenceWrite) { t.Fatalf("Host write error = %v, want ErrDispatchReferenceWrite", host.writeErr) }
+	for name, want := range map[string]int64{"result": 8, "capturedError": 5} {
+		value, err := ctx.Resolve(name)
+		if err != nil { t.Fatal(err) }
+		got, valueErr := value.Int64()
+		if valueErr != nil || got != want { t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want) }
+	}
+}
