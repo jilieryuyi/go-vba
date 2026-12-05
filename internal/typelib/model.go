@@ -670,6 +670,42 @@ func (l *Library) FindType(name string) (*Type, bool) {
 	return nil, false
 }
 
+// ResolveEnumValue resolves a named constant from an enum in this library.
+// Local aliases are followed before checking the terminal type. External aliases
+// require ResolveTypeReferenceWithProvider and are intentionally not guessed here.
+func (l *Library) ResolveEnumValue(enumName, memberName string) (any, error) {
+	if l == nil {
+		return nil, fmt.Errorf("enum resolver: type library is nil")
+	}
+	if strings.TrimSpace(memberName) == "" {
+		return nil, fmt.Errorf("enum resolver: member name is empty")
+	}
+	_, enumType, err := l.ResolveTypeReference(enumName)
+	if err != nil {
+		return nil, fmt.Errorf("resolve enum %q: %w", enumName, err)
+	}
+	if enumType == nil {
+		return nil, fmt.Errorf("enum %q is not declared in type library %q", enumName, l.Name)
+	}
+	if enumType.Kind != KindEnum {
+		return nil, fmt.Errorf("type %q is %s, not an enum", enumType.Name, enumType.Kind)
+	}
+	for i := range enumType.Members {
+		member := &enumType.Members[i]
+		if !strings.EqualFold(strings.TrimSpace(member.Name), strings.TrimSpace(memberName)) {
+			continue
+		}
+		if member.Kind != MemberConstant {
+			return nil, fmt.Errorf("enum %q member %q is %s, not a constant", enumType.Name, member.Name, member.Kind)
+		}
+		if member.Value == nil {
+			return nil, fmt.Errorf("enum %q member %q has no constant value", enumType.Name, member.Name)
+		}
+		return member.Value, nil
+	}
+	return nil, fmt.Errorf("enum %q has no member %q", enumType.Name, memberName)
+}
+
 // FindDefaultMember returns the default member accessor for the requested
 // invocation kind. A type may represent one default property with multiple
 // accessors (Get/Put/PutRef); callers must still request the correct kind.
