@@ -1,3 +1,13 @@
+
+## 2026-12-06 — Interface-valued Property Get ByRef write-back
+
+- Added `TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter`.
+- The test passes a writable interface-valued Property Get to a ByRef helper, replaces the object, and verifies that the matching Property Set publishes the new concrete object.
+- Test commit: `aabd5766`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_PROPERTY_BYREF_WRITEBACK.md`.
+- No local Go test execution was performed; CI verification is pending.
+
+---
+
 ## 2026-12-06 — Interface ByRef invalid replacement
 
 - CI run `47555801954` initially returned two failed jobs with `steps: null` and `logs_url: null`; failed jobs were re-run (attempt 2 is queued at handoff time). Verification remains pending.
