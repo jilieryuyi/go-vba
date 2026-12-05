@@ -1,3 +1,14 @@
+## 2026-12-05 — Property accessor lookup API
+
+- Added `FindMemberByInvokeKind` and `FindPropertyAccessors` to the Type Library model so Automation Property Get/Put/PutRef accessors sharing a source-level name can be resolved independently.
+- The legacy `FindMember` API remains unchanged for compatibility; new code handling properties must use the invoke-kind-aware lookup to avoid accidentally selecting the wrong accessor.
+- Tests cover all three accessors sharing a DISPID, invalid invoke kinds, missing accessors, and nil receivers.
+- Commits: `bdda249cfdb3b51bcb01d21d38ad7a5477b3ca24`, `9d595893fe30cfe716c316889cb296f28b15879e`.
+- Not test-verified locally. CI runner allocation remains the gating issue; no green run is claimed.
+- Next: integrate accessor-aware lookup in semantic/interpreter resolution and implement Let-vs-Set assignment selection without conflating object references and scalar values.
+
+---
+
 ## 2026-12-05 — Semantic and dispatch direction guards
 
 - `semantic.BindExternalMember` now rejects invalid non-empty Automation parameter directions before constructing a bound call descriptor.
