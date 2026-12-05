@@ -1,3 +1,13 @@
+## 2026-12-06 — Variant-held object reference through nested ByVal/ByRef frames
+
+- Added `TestNestedByRefRebindingOfForwardedByValVariantObjectKeepsCallerReference` in `internal/interpreter/byval_variant_object_nested_byref_forwarding_test.go`.
+- Scenario: caller stores a class instance in a Variant; outer procedure receives Variant ByVal; inner procedure receives that local Variant ByRef, increments the shared object's field (41→42), then assigns Nothing to its Variant slot. The outer local slot becomes Nothing while the caller's Variant still references the original object and observes Value=42.
+- This adds the third storage shape to the same contract matrix: Object-typed slot, interface-typed slot, and Variant-held object reference. Test commit: `2ff08a63`; devlog commit: `f4e9d508`.
+- Not verified: no local Go test/gofmt/vet run; Actions jobs continue failing before runner assignment. Treat all new forwarding tests as unverified until a runner executes steps.
+- Next: cover Variant-held interface views and multi-hop mixed ByVal/ByRef forwarding; prioritize execution and CI recovery before claiming compatibility.
+
+---
+
 ## 2026-12-06 — Latest interface-forwarding test hardening and CI status
 
 - Hardened the interface-view regression assertion to check `runtime.ObjectTypeProvider` safely rather than using an unchecked type assertion. Commit: `a472752e`.
