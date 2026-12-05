@@ -22,12 +22,13 @@ func (r *bridgeTestReference) HostArgumentTransactionDescriptor() (HostArgumentT
 }
 
 type bridgeTestCoordinator struct {
+	identityCalls int
 	transaction *bridgeTestTransaction
 	domain string
 	locations []HostArgumentLocation
 }
 
-func (*bridgeTestCoordinator) Identity() string { return "bridge-test" }
+func (c *bridgeTestCoordinator) Identity() string { c.identityCalls++; return "bridge-test" }
 func (c *bridgeTestCoordinator) Begin(_ context.Context, domain string, locations []HostArgumentLocation) (HostArgumentTransaction, error) {
 	c.domain = domain
 	c.locations = append([]HostArgumentLocation(nil), locations...)
@@ -81,6 +82,17 @@ func TestPublicHostTransactionAdapterBridgesDescriptorAndValues(t *testing.T) {
 	}
 	if reference.descriptorCalls != 1 {
 		t.Fatalf("transaction descriptor callback count = %d, want 1 across identity and descriptor access", reference.descriptorCalls)
+	}
+	if coordinator.identityCalls != 1 {
+		t.Fatalf("coordinator identity callback count = %d, want 1 during descriptor snapshot", coordinator.identityCalls)
+	}
+	for i := 0; i < 3; i++ {
+		if got := descriptor.Coordinator.Identity(); got != "bridge-test" {
+			t.Fatalf("cached coordinator identity = %q, want bridge-test", got)
+		}
+	}
+	if coordinator.identityCalls != 1 {
+		t.Fatalf("coordinator identity callback count after adapter access = %d, want 1", coordinator.identityCalls)
 	}
 
 	tx, err := descriptor.Coordinator.Begin(context.Background(), descriptor.DomainIdentity, []runtime.HostArgumentTransactionLocation{descriptor.Location})
