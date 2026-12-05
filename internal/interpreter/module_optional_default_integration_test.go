@@ -145,3 +145,38 @@ func TestQualifiedModuleOptionalByRefDefaultIsLocalAndSuppliedArgumentAliases(t 
 		t.Fatalf("caller counter after supplied ByRef = %v (%v), want 21", counter, convErr)
 	}
 }
+
+
+func TestOptionalVariantPreservesMissingEmptyAndNothingKinds(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("EchoOptional", ast.FunctionProcedure, []*ast.Parameter{{
+			Name: "value", Passing: ast.ByVal, Optional: true, Type: variantType,
+		}}, variantType, "EchoOptional = value"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name string
+		call string
+		want runtime.Kind
+	}{
+		{name: "omitted", call: "EchoOptional()", want: runtime.MissingKind},
+		{name: "explicit Empty", call: "EchoOptional(Empty)", want: runtime.EmptyKind},
+		{name: "explicit Nothing", call: "EchoOptional(Nothing)", want: runtime.NothingKind},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			value, err := ctx.Evaluate(parseExpressionForContext(tc.call))
+			if err != nil {
+				t.Fatalf("evaluate %s: %v", tc.call, err)
+			}
+			if got := value.Kind(); got != tc.want {
+				t.Fatalf("%s returned Variant kind %v, want %v", tc.call, got, tc.want)
+			}
+		})
+	}
+}
