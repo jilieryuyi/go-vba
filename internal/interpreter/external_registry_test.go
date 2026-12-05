@@ -2349,7 +2349,6 @@ func TestExternalPropertyPutContainsHostPanic(t *testing.T) {
 	}
 }
 
-
 func TestExternalDispatchPanicFlowsIntoVBAErrState(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{EXTERNAL-DISPATCH-PANIC-ERR-STATE}", Version: "1.0", LCID: "0"},
