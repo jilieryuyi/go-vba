@@ -11031,3 +11031,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Explicit expressions remain evaluated in source order; ByRef lvalue cells are retained; ParamArray is packed into a value array; omitted Optional defaults use the declaring module scope.
 - Added tests for ByRef retention, ParamArray packing, and explicit-before-default evaluation. Commits: `e0a07570`, `0488ebbb`, `1688eb89`, `4b771870`.
 - CI run `47545171295` failed without step/log metadata. No local Go execution was available; verification remains pending. See `DEVLOG_2026-12-06_ARGUMENT_EXECUTION_BINDER.md`.
+
+
+## 2026-12-06 — Class and property argument planning
+
+- Class instance method calls now use the shared planned argument executor, with a class-aware Optional-default strategy preserving instance field/procedure scope.
+- Property Let/Set index arguments now use the shared slot planner; the final value parameter remains separately bound and Property-specific Missing/default behavior is retained.
+- Added regression coverage for property setter positional-after-named preflight before mutation. See `DEVLOG_2026-12-06_CLASS_PROPERTY_ARGUMENT_PLANNING.md`.
+- Verification remains pending: no local Go execution; CI must be inspected for actionable output.
