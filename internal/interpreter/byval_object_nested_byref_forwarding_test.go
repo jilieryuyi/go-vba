@@ -25,7 +25,7 @@ func TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference(t *testi
 			},
 		},
 	}
-	objectParameter := func(name string, passing ast.ParameterPassingMode) *ast.Parameter {
+	objectParameter := func(name string, passing ast.PassingMode) *ast.Parameter {
 		return &ast.Parameter{
 			Name: name,
 			Type: &ast.TypeReference{Name: "Object", IsObject: true},
