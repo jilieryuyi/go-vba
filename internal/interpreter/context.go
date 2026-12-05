@@ -4488,17 +4488,40 @@ func (c *EvaluationContext) executeWhile(statement *ast.WhileStatement) error {
 	for {
 		matched, err := c.evaluateLoopCondition(statement.Condition)
 		if err != nil {
+			// The condition is evaluated before the body. Resume retries only
+			// this condition; Resume Next skips the While statement instead of
+			// entering the body with a fabricated truth value.
+			c.pushLoopContinuation(func(skipFault bool) error {
+				if skipFault {
+					return nil
+				}
+				retried, retryErr := c.evaluateLoopCondition(statement.Condition)
+				if retryErr != nil {
+					return retryErr
+				}
+				if !retried {
+					return nil
+				}
+				return c.executeWhileIteration(statement)
+			})
 			return err
 		}
 		if !matched {
 			return nil
 		}
-		if err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, false, func() error {
-			return c.executeWhile(statement)
-		}); err != nil {
+		if err := c.executeWhileIteration(statement); err != nil {
 			return err
 		}
 	}
+}
+
+// executeWhileIteration runs the body after its condition has succeeded.
+// Keeping condition evaluation outside this helper lets Resume retry a
+// failing condition without replaying an already completed body.
+func (c *EvaluationContext) executeWhileIteration(statement *ast.WhileStatement) error {
+	return c.executeResumableLoopBody(statement.Body, ast.ExitDo, false, func() error {
+		return c.executeWhile(statement)
+	})
 }
 
 func (c *EvaluationContext) executeSelect(statement *ast.SelectStatement) error {
